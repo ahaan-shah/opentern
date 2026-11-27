@@ -26,6 +26,12 @@ use std::sync::Arc;
 /// The most contexts one call site may ask for.
 const MAX_CONTEXTS: usize = 256;
 
+/// How deeply requests may run inside each other. A request whose state is
+/// built by statements that call back into a function holding another request
+/// nests them a few levels (the compiler counts them and allows 4); more than
+/// this means a request is running itself, which would never end.
+const MAX_NEST: usize = 16;
+
 /// One symbol and timeframe of a call site.
 #[derive(Clone, Debug)]
 pub(crate) struct SecState {
@@ -140,6 +146,12 @@ fn truthy(v: &V) -> bool {
 }
 
 pub(crate) fn security(x: &mut X, sec: &Sec, f: &mut Frame, root: Option<&Frame>) -> Result<V, Stop> {
+    if x.g.sec_nest >= MAX_NEST {
+        return Err(Stop::Err(
+            "request.security() keeps calling itself: the script's variables this request needs are built by statements that request it again."
+                .into(),
+        ));
+    }
     let tf_v = x.eval(&sec.tf, f, root)?;
     let tf_s = tf_v.as_str().unwrap_or("").trim();
     let here = x.g.tf;
@@ -279,6 +291,7 @@ fn run_on(x: &mut X, sec: &SecBody, st: &mut SecState, fr: &mut Frame) -> Result
     let saved = (x.g.index, x.g.bar_no, x.g.line);
     swap(x.g, st, sec.nested);
     let quiet = std::mem::replace(&mut x.g.quiet, true);
+    x.g.sec_nest += 1;
     (x.g.index, x.g.bar_no) = (st.count.saturating_sub(1), st.bar_no + 1);
     let r = x
         .exec(&sec.prelude, fr, None)
@@ -287,6 +300,7 @@ fn run_on(x: &mut X, sec: &SecBody, st: &mut SecState, fr: &mut Frame) -> Result
             None => Ok(V::Na),
         })
         .and_then(|v| x.exec(&sec.post, fr, None).map(|_| v));
+    x.g.sec_nest -= 1;
     swap(x.g, st, sec.nested);
     (x.g.index, x.g.bar_no) = (saved.0, saved.1);
     x.g.quiet = quiet;

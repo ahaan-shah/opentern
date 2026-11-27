@@ -306,6 +306,9 @@ pub(crate) struct G {
     /// chart bar they're read at (from the `Ctx` of the bar being run).
     pub links: opentern_series::study::Links,
     pub link_at: usize,
+    /// How many requests are running inside each other (a request whose
+    /// prelude or post calls a function holding another one nests them).
+    pub sec_nest: usize,
     /// The local day of the newest bar, and the day's first bar's time.
     pub day: (i64, i64),
     /// Series `request.security` asked for that aren't loaded yet.
@@ -346,6 +349,7 @@ impl G {
             quiet: false,
             links: Vec::new(),
             link_at: 0,
+            sec_nest: 0,
             day: (i64::MIN, 0),
             wanted: Vec::new(),
             market,
