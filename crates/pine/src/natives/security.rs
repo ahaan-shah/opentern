@@ -486,6 +486,9 @@ fn from_feed(
             V::Na
         });
     };
+    if !x.g.feeds_read.iter().any(|(s, t)| *s == symbol && *t == st.tf) {
+        x.g.feeds_read.push((symbol.clone(), st.tf));
+    }
     let bar = x.g.bar();
     let (from, to) = (x.g.open_time(bar.time), x.g.close_time(bar.time));
     let opens = |st: &SecState, b: &Bar| open_in(st.tf, b.time, &st.tz, st.market);

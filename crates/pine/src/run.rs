@@ -309,6 +309,13 @@ pub(crate) struct G {
     /// How many requests are running inside each other (a request whose
     /// prelude or post calls a function holding another one nests them).
     pub sec_nest: usize,
+    /// A request found feed bars it has never seen the start of: this run was
+    /// made before the feed loaded, so it has to run again over the history.
+    /// The app reads it through [`PineStudy::needs_replay`].
+    pub needs_replay: bool,
+    /// The feeds (symbol as written, timeframe) the requests actually read:
+    /// a feed's refresh only has to step the charts that read it.
+    pub feeds_read: Vec<(String, Timeframe)>,
     /// The local day of the newest bar, and the day's first bar's time.
     pub day: (i64, i64),
     /// Series `request.security` asked for that aren't loaded yet.
@@ -350,6 +357,8 @@ impl G {
             links: Vec::new(),
             link_at: 0,
             sec_nest: 0,
+            needs_replay: false,
+            feeds_read: Vec::new(),
             day: (i64::MIN, 0),
             wanted: Vec::new(),
             market,
@@ -1592,6 +1601,19 @@ impl PineStudy {
     /// fetches them and reruns the script.
     pub fn wanted(&self) -> &[(String, Timeframe)] {
         &self.g.wanted
+    }
+
+    /// Whether a request met feed bars it never saw the start of: the script
+    /// was run before that feed loaded and has to be run again, or its
+    /// requests would replay the whole feed on every forming-bar tick.
+    pub fn needs_replay(&self) -> bool {
+        self.g.needs_replay
+    }
+
+    /// The feeds (symbol as written, timeframe) the requests read. A feed
+    /// that changes only needs the charts whose scripts read it re-run.
+    pub fn read_feeds(&self) -> &[(String, Timeframe)] {
+        &self.g.feeds_read
     }
 
     /// `log.*` output, newest last.
