@@ -208,16 +208,44 @@ impl App {
             let mut feeds = self.feeds.write().unwrap_or_else(|e| e.into_inner());
             store_feed(&mut feeds, &key, bars)
         };
+        // Only the charts whose scripts read this feed need to move: a symbol
+        // picked on one chart must not re-run the others' indicators.
         match catch_up {
-            // The feed's history is new or was corrected: run it all.
-            CatchUp::Replay => self.each_chart(|a| a.rerun_pine()),
+            // The feed's history is new or was corrected: run it all (a
+            // script's whole history runs on a worker, so this is quick).
+            CatchUp::Replay => self.each_chart(|a| {
+                if a.scripts_use_feed(&key) {
+                    a.rerun_pine();
+                }
+            }),
             // Only the newest bars are new: step the forming bar again.
-            CatchUp::Step => self.each_chart(|a| a.update_pine()),
+            CatchUp::Step => self.each_chart(|a| {
+                if a.scripts_use_feed(&key) {
+                    a.update_pine();
+                }
+            }),
             CatchUp::None => {}
         }
     }
 
-    /// Recomputes the Pine studies on this chart (new feed data).
+    /// Whether a script on this chart reads the feed `key` (or once asked for
+    /// it): a feed that changed only needs the charts whose scripts use it.
+    fn scripts_use_feed(&self, key: &str) -> bool {
+        self.chart.studies.iter().any(|s| {
+            s.inst
+                .latest_state()
+                .and_then(|st| st.downcast_ref::<PineStudy>())
+                .is_some_and(|p| {
+                    p.wanted()
+                        .iter()
+                        .chain(p.read_feeds())
+                        .any(|(sym, tf)| opentern_pine::feed_key(sym, *tf) == key)
+                })
+        })
+    }
+
+    /// Recomputes the Pine studies on this chart from the first bar (a feed
+    /// first arrived, or its history changed).
     fn rerun_pine(&mut self) {
         let uids: Vec<u64> = self
             .scripts
@@ -433,4 +461,46 @@ mod tests {
         assert_eq!(d.app.panics, 0);
     }
 
+    /// A feed no chart's scripts read must not re-run any chart: picking a
+    /// symbol on one chart used to replay the other charts' indicators too.
+    #[test]
+    fn a_feed_no_chart_reads_reruns_nothing() {
+        use crate::drive::Driver;
+        let mut d = Driver::new("feeds-only-readers");
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("sec.pine"),
+            "//@version=5\nindicator(\"Sec\")\nplot(request.security(\"ETHUSDT\", \"5\", close), \"ETH\")\n",
+        )
+        .unwrap();
+        d.app.add_script("sec.pine");
+        let id = "pine:sec.pine";
+        d.wait(|a| {
+            a.chart.studies.iter().find(|s| s.meta().id == id).is_some_and(|s| {
+                let n = s.inst.out.plots[0].len();
+                n > 10 && !s.inst.out.plots[0][n - 2].is_nan()
+            })
+        });
+        // A feed for a symbol no script on this chart asks for.
+        let tf = Timeframe::parse("5").unwrap();
+        let seq = SEQ_BASE + d.app.feeds_state.next_seq + 1;
+        d.app.feeds_state.next_seq += 1;
+        let now = Instant::now();
+        d.app.feeds_state.reqs.insert(
+            opentern_pine::feed_key("SOLUSDT", tf),
+            FeedReq {
+                symbol: "SOLUSDT".to_string(),
+                tf,
+                seq,
+                asked: now,
+                used: now,
+                pending: true,
+            },
+        );
+        let before = d.app.chart.changed;
+        d.app.feed_fetched(seq, Ok(vec![bar(0, 1.0), bar(300_000, 2.0)]));
+        assert_eq!(d.app.chart.changed, before, "a feed nobody reads re-ran a chart");
+        assert_eq!(d.app.panics, 0);
+    }
 }
