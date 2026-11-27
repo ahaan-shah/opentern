@@ -2868,6 +2868,14 @@ impl Cx {
         let mut out = Vec::new();
         self.again += 1;
         for l in std::mem::take(&mut self.late) {
+            // A late request belongs to the top-level statement that holds it.
+            // `at_flow` was left as the last statement the main loop compiled;
+            // set it again so a request in a late statement is not mistaken for
+            // one inside a function declaration (which has no flow position).
+            self.at_flow = !matches!(
+                &self.ast[l.at],
+                Stmt::Func { .. } | Stmt::Type { .. } | Stmt::Enum { .. } | Stmt::Import { .. }
+            );
             self.frames = vec![Layout::default(); l.uids.len()];
             self.uids = l.uids;
             self.scopes = l.scopes;
