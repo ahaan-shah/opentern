@@ -1282,6 +1282,15 @@ impl Chart {
         self.touch();
     }
 
+    /// Re-steps every study on the current bars, with the plots its linked
+    /// inputs read as they stand (a feed's bars arrived, without new chart
+    /// bars): the forming bar runs again, not the whole history.
+    pub(crate) fn update_studies(&mut self) {
+        for i in self.study_order() {
+            self.run_study(i, false);
+        }
+    }
+
     fn recompute_all(&mut self) {
         for i in self.study_order() {
             self.run_study(i, true);

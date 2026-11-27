@@ -3,7 +3,8 @@
 //! (`PineStudy::wanted`); this fetches it into the shared `Feeds`
 //! (`opentern_pine::Env::feeds`, one store for every chart) and reruns the
 //! scripts. Feeds in use are refreshed once a minute, so realtime values
-//! keep moving.
+//! keep moving. A first load replays the scripts over its history; a refresh
+//! only steps them over the newest bars (see `App::update_pine`).
 
 use crate::app::App;
 use opentern_core::{Bar, Symbol, Timeframe};
@@ -186,7 +187,10 @@ impl App {
         }
     }
 
-    /// A feed arrived: store it and rerun every chart's Pine scripts.
+    /// A feed arrived: store it and bring every chart's Pine scripts up to
+    /// date. The first bars a feed brings (and any response that corrected
+    /// its history) are replayed; a refresh only steps the studies over the
+    /// newest bars.
     pub(crate) fn feed_fetched(&mut self, seq: u64, result: Result<Vec<Bar>, String>) {
         let Some((key, req)) = self.feeds_state.reqs.iter_mut().find(|(_, r)| r.seq == seq) else {
             return;
@@ -200,16 +204,16 @@ impl App {
             }
         };
         let key = key.clone();
-        let changed = {
-            let mut m = self.feeds.write().unwrap_or_else(|e| e.into_inner());
-            let same = m.get(&key).is_some_and(|old| **old == bars);
-            if !same {
-                m.insert(key, Arc::new(bars));
-            }
-            !same
+        let catch_up = {
+            let mut feeds = self.feeds.write().unwrap_or_else(|e| e.into_inner());
+            store_feed(&mut feeds, &key, bars)
         };
-        if changed {
-            self.each_chart(|a| a.rerun_pine());
+        match catch_up {
+            // The feed's history is new or was corrected: run it all.
+            CatchUp::Replay => self.each_chart(|a| a.rerun_pine()),
+            // Only the newest bars are new: step the forming bar again.
+            CatchUp::Step => self.each_chart(|a| a.update_pine()),
+            CatchUp::None => {}
         }
     }
 
@@ -232,5 +236,13 @@ impl App {
                 self.chart.set_inputs(uid, &ins);
             }
         }
+    }
+
+    /// Steps this chart's studies over the existing bars again (the call the
+    /// tick path makes), so a `request.security` context takes in the feed
+    /// bars that arrived since: only the forming bar runs again, not the
+    /// whole history (`rerun_pine`).
+    fn update_pine(&mut self) {
+        self.chart.update_studies();
     }
 }
