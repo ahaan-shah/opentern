@@ -43,6 +43,79 @@ fn bars_needed(chart: &[Bar], tf: Timeframe) -> usize {
     ((span / ms) as usize + 300).clamp(300, 20_000)
 }
 
+/// How the studies have to catch up with a feed response.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CatchUp {
+    /// The feed is new, or the response changed its history: a study has to
+    /// run it from the first bar.
+    Replay,
+    /// The stored history stands; only its newest bars are new or revised,
+    /// which stepping the forming bar takes in.
+    Step,
+    /// Nothing changed.
+    None,
+}
+
+/// Stores a feed response and says how the scripts have to catch up.
+///
+/// A response is the newest `count` bars, so as time moves on its oldest
+/// bars fall off the front while the stored feed's own history is kept: a
+/// `request.security` context reads a feed by index, so replacing the
+/// vector with the shifted window would make every bar after the drop look
+/// like a different one. The stored feed therefore takes only the new and
+/// revised bars at its end; a response that rewrote or reaches further back
+/// than the stored history replaces it and is replayed.
+fn store_feed(feeds: &mut HashMap<String, Arc<Vec<Bar>>>, key: &str, bars: Vec<Bar>) -> CatchUp {
+    let Some(old) = feeds.get(key) else {
+        feeds.insert(key.to_string(), Arc::new(bars));
+        return CatchUp::Replay;
+    };
+    match merge_feed(old, &bars) {
+        None => {
+            feeds.insert(key.to_string(), Arc::new(bars));
+            CatchUp::Replay
+        }
+        Some(merged) if merged.as_slice() == old.as_slice() => CatchUp::None,
+        Some(merged) => {
+            feeds.insert(key.to_string(), Arc::new(merged));
+            CatchUp::Step
+        }
+    }
+}
+
+/// The stored feed with a response's new and revised bars at its end, or
+/// `None` when the response rewrote (or goes further back than) that history.
+fn merge_feed(old: &[Bar], bars: &[Bar]) -> Option<Vec<Bar>> {
+    let last = old.last()?;
+    let first = bars.first()?;
+    // The stored history has to overlap the response: one that has moved
+    // past it (a long sleep) or starts before it can't be merged by time.
+    if first.time > last.time {
+        return None;
+    }
+    let start = old.binary_search_by_key(&first.time, |b| b.time).ok()?;
+    let mut merged = old.to_vec();
+    for (j, b) in bars.iter().enumerate() {
+        match merged.get(start + j) {
+            Some(had) => {
+                if had.time != b.time {
+                    return None;
+                }
+                // Only the forming (last) bar may still change; a correction
+                // further back means the history the studies ran on is wrong.
+                if had != b {
+                    if start + j + 1 != old.len() {
+                        return None;
+                    }
+                    merged[start + j] = *b;
+                }
+            }
+            None => merged.push(*b),
+        }
+    }
+    Some(merged)
+}
+
 impl App {
     /// The symbol a script's string means: a full id, or a bare ticker
     /// resolved against the watchlists (as formulas are).
