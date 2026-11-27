@@ -246,3 +246,191 @@ impl App {
         self.chart.update_studies();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use opentern_series::study::sessions;
+
+    fn bar(time: i64, close: f64) -> Bar {
+        Bar {
+            time,
+            open: close,
+            high: close,
+            low: close,
+            close,
+            volume: 1.0,
+        }
+    }
+
+    fn stored(feeds: &HashMap<String, Arc<Vec<Bar>>>, key: &str) -> Vec<Bar> {
+        feeds.get(key).map(|b| b.as_ref().clone()).unwrap_or_default()
+    }
+
+    #[test]
+    fn a_first_load_replays_and_an_unchanged_refresh_does_nothing() {
+        let mut feeds = HashMap::new();
+        let bars = vec![bar(0, 1.0), bar(60_000, 2.0)];
+        assert_eq!(store_feed(&mut feeds, "ETHUSDT|5", bars.clone()), CatchUp::Replay);
+        assert_eq!(store_feed(&mut feeds, "ETHUSDT|5", bars.clone()), CatchUp::None);
+        assert_eq!(stored(&feeds, "ETHUSDT|5"), bars);
+    }
+
+    #[test]
+    fn a_refresh_steps_over_the_new_bars_and_keeps_the_history() {
+        let mut feeds = HashMap::new();
+        let old = vec![bar(0, 1.0), bar(60_000, 2.0), bar(120_000, 3.0)];
+        assert_eq!(store_feed(&mut feeds, "ETHUSDT|5", old.clone()), CatchUp::Replay);
+        // A minute later the source sends the newest bars again: its window
+        // has moved on by one, the forming bar closed and a new one started.
+        let refresh = vec![bar(60_000, 2.0), bar(120_000, 3.5), bar(180_000, 4.0)];
+        assert_eq!(store_feed(&mut feeds, "ETHUSDT|5", refresh), CatchUp::Step);
+        // The oldest bar stays (the contexts read a feed by index); the
+        // revised and the new bar are taken.
+        assert_eq!(
+            stored(&feeds, "ETHUSDT|5"),
+            vec![bar(0, 1.0), bar(60_000, 2.0), bar(120_000, 3.5), bar(180_000, 4.0)]
+        );
+    }
+
+    #[test]
+    fn a_corrected_or_longer_history_replays() {
+        let mut feeds = HashMap::new();
+        let old = vec![bar(0, 1.0), bar(60_000, 2.0), bar(120_000, 3.0)];
+        assert_eq!(store_feed(&mut feeds, "A|5", old), CatchUp::Replay);
+        // A closed bar (not the one still forming) was corrected.
+        let corrected = vec![bar(60_000, 2.5), bar(120_000, 3.0), bar(180_000, 4.0)];
+        assert_eq!(store_feed(&mut feeds, "A|5", corrected.clone()), CatchUp::Replay);
+        assert_eq!(stored(&feeds, "A|5"), corrected);
+        // A history that reaches further back can't be merged by time.
+        let longer = vec![bar(-60_000, 0.5), bar(0, 1.0), bar(60_000, 2.5)];
+        assert_eq!(store_feed(&mut feeds, "A|5", longer.clone()), CatchUp::Replay);
+        assert_eq!(stored(&feeds, "A|5"), longer);
+        // Neither can one that no longer overlaps (the app slept).
+        let past = vec![bar(600_000, 9.0)];
+        assert_eq!(store_feed(&mut feeds, "A|5", past.clone()), CatchUp::Replay);
+        assert_eq!(stored(&feeds, "A|5"), past);
+    }
+
+    /// A refresh of a loaded feed steps the chart's scripts over the forming
+    /// bar instead of replaying them: rerun_pine goes through set_inputs,
+    /// which bumps chart.changed, while the stepping path changes only the
+    /// studies' outputs. The new feed bars must show up in them all the same.
+    #[test]
+    fn a_feed_refresh_steps_the_chart_scripts_instead_of_replaying_them() {
+        use crate::drive::Driver;
+
+        let mut d = Driver::new("feeds-refresh");
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("sec.pine"),
+            "//@version=5\nindicator(\"Sec\")\nplot(request.security(\"ETHUSDT\", \"5\", close), \"ETH\")\nplot(request.security(\"SOLUSDT\", \"15\", close), \"SOL\")\n",
+        )
+        .unwrap();
+        d.app.add_script("sec.pine");
+        let id = "pine:sec.pine";
+        // The first load comes through the hub: the script replays on it.
+        d.wait(|a| {
+            a.chart.studies.iter().find(|s| s.meta().id == id).is_some_and(|s| {
+                let n = s.inst.out.plots[0].len();
+                n > 10 && !s.inst.out.plots[0][n - 2].is_nan()
+            })
+        });
+        let key = d
+            .app
+            .feeds
+            .read()
+            .unwrap()
+            .keys()
+            .find(|k| k.starts_with("ETHUSDT|"))
+            .cloned()
+            .expect("the feed was loaded");
+        let old = d.app.feeds.read().unwrap()[&key].as_ref().clone();
+        assert!(old.len() > 10);
+        let tf = d.app.feeds_state.reqs[&key].tf;
+        let step = tf.millis().expect("a 5m feed");
+        // What the source sends a minute later: the newest bars one bar on,
+        // the bar that was forming closed and a new one started.
+        let mut refresh: Vec<Bar> = old[1..].to_vec();
+        let closed = refresh.last_mut().unwrap();
+        closed.close += 2.0;
+        closed.high = closed.high.max(closed.close);
+        closed.low = closed.low.min(closed.close);
+        let closed_close = closed.close;
+        let closed_time = closed.time;
+        refresh.push(bar(closed_time + step, closed_close));
+
+        // Answer it the way the hub does.
+        let symbol = d.app.feeds_state.reqs[&key].symbol.clone();
+        let seq = SEQ_BASE + d.app.feeds_state.next_seq + 1;
+        d.app.feeds_state.next_seq += 1;
+        let now = Instant::now();
+        d.app.feeds_state.reqs.insert(
+            key.clone(),
+            FeedReq {
+                symbol,
+                tf,
+                seq,
+                asked: now,
+                used: now,
+                pending: true,
+            },
+        );
+        let before = d.app.chart.changed;
+        d.app.feed_fetched(seq, Ok(refresh.clone()));
+        assert_eq!(d.app.chart.changed, before, "a refresh replayed the scripts");
+
+        // Their newest values are the ones a replay over the feed as it now
+        // stands gives (the refreshed bar was stepped in) ...
+        let (meta, inputs, got) = {
+            let study = d.app.chart.studies.iter().find(|s| s.meta().id == id).unwrap();
+            (study.meta(), study.inst.inputs.clone(), study.inst.out.plots[0].clone())
+        };
+        let script = d
+            .app
+            .scripts
+            .iter()
+            .find(|r| r.file == "sec.pine")
+            .and_then(|r| r.pine.clone())
+            .expect("a compiled script");
+        let mut replay = opentern_series::study::Instance::with_factory(meta, &inputs, script.factory());
+        let sess = sessions(&d.app.chart.bars, d.app.chart.tf, &d.app.chart.sym_tz);
+        replay.recompute(&d.app.chart.bars, &sess, d.app.chart.tf);
+        let want = &replay.out.plots[0];
+        assert_eq!(got.len(), want.len());
+        for i in 0..got.len() {
+            let (a, b) = (got[i], want[i]);
+            assert!(
+                (a.is_nan() && b.is_nan()) || (a - b).abs() < 1e-9,
+                "bar {i}: stepped {a} vs replayed {b}"
+            );
+        }
+        assert!(
+            (got.last().unwrap() - closed_close).abs() < 1e-9,
+            "the refreshed bar wasn't stepped in"
+        );
+
+        // A feed the script asked for but nobody had seen: its bars are
+        // history, so the script replays.
+        let key = opentern_pine::feed_key("SOLUSDT", Timeframe::parse("15").unwrap());
+        let seq = SEQ_BASE + d.app.feeds_state.next_seq + 1;
+        d.app.feeds_state.next_seq += 1;
+        d.app.feeds_state.reqs.insert(
+            key.to_string(),
+            FeedReq {
+                symbol: "SOLUSDT".to_string(),
+                tf,
+                seq,
+                asked: now,
+                used: now,
+                pending: true,
+            },
+        );
+        let before = d.app.chart.changed;
+        d.app.feed_fetched(seq, Ok(refresh));
+        assert!(d.app.chart.changed > before, "a first load didn't replay the scripts");
+        assert_eq!(d.app.panics, 0);
+    }
+
+}
