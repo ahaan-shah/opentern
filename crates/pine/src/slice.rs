@@ -8,8 +8,10 @@ use std::collections::{HashMap, HashSet};
 
 type Names = HashSet<String>;
 
-/// Methods and functions that change the object they're given.
-const CHANGES: [&str; 24] = [
+/// Methods and functions that change the object they're given. Reading one
+/// (`get`, `first`, `last`, `size` …) doesn't: a request's variables don't
+/// need recomputing just because its expression looked at them.
+const CHANGES: [&str; 21] = [
     "push",
     "unshift",
     "pop",
@@ -31,15 +33,15 @@ const CHANGES: [&str; 24] = [
     "swap_rows",
     "swap_columns",
     "reshape",
-    "first",
-    "last",
-    "get",
 ];
 
 #[derive(Clone, Default, Debug)]
 struct Use {
     reads: Names,
     writes: Names,
+    /// Like `writes`, but a function's parameters count too (they're locals
+    /// inside it, but writing one is what makes it change its argument).
+    writes_all: Names,
     /// User functions and methods called.
     calls: Names,
 }
@@ -84,6 +86,7 @@ impl Walk<'_> {
 
     fn write(&mut self, n: &str) {
         let n = root(n);
+        self.u.writes_all.insert(n.to_string());
         if !self.locals.iter().any(|l| l.contains(n)) {
             self.u.writes.insert(n.to_string());
         }
@@ -145,12 +148,9 @@ impl Walk<'_> {
             Expr::Name(n) => self.write(n),
             Expr::Dot(x, _) | Expr::Index(x, _) => self.changed(x),
             Expr::MethodCall { recv, .. } => self.changed(recv),
-            Expr::Call { callee, args } => {
+            Expr::Call { args, .. } => {
                 if let Some(a) = args.first() {
                     self.changed(&a.value);
-                }
-                if callee.contains('.') {
-                    self.write(callee);
                 }
             }
             _ => {}
@@ -240,14 +240,16 @@ impl Program {
             let mut next: HashMap<String, FnUse> = HashMap::new();
             for s in b {
                 if let Stmt::Func { name, params, body, .. } = s {
+                    // A function's parameters are locals: one of them being
+                    // written is what changes_args means, not a global write.
                     let mut w = Walk {
                         fns: &fns,
                         u: Use::default(),
-                        locals: Vec::new(),
+                        locals: vec![params.iter().map(|p| p.0.clone()).collect()],
                     };
                     w.block(body);
                     let f = next.entry(name.clone()).or_default();
-                    f.changes_args |= params.iter().any(|p| w.u.writes.contains(&p.0));
+                    f.changes_args |= params.iter().any(|p| w.u.writes_all.contains(&p.0));
                     f.u.reads.extend(w.u.reads);
                     f.u.writes.extend(w.u.writes);
                     f.u.calls.extend(w.u.calls);
