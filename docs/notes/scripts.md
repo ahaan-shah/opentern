@@ -172,9 +172,15 @@ Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current:
   `security_lower_tf`, reads its feed; a missing feed gives `na` and is listed
   in `PineStudy::wanted()`. `app/src/feeds.rs` fetches wanted feeds
   (`Request::Fetch`, seq ≥ `1 << 42`; bars to cover the chart's span), stores
-  them in `App::feeds` (one store for all charts), reruns every chart's Pine
-  studies, and refreshes feeds in use every minute. Symbols resolve like
-  formulas (`expr::resolve`). Inputs can pick symbol and timeframe.
+  them in `App::feeds` (one store for all charts), and refreshes feeds in use
+  every minute. A response is merged into the store by bar time
+  (`feeds::merge_feed`): a first load or a corrected history replays the
+  scripts that read it, while a refresh only steps the forming bar
+  (`Chart::update_studies`). Only the charts whose scripts name the feed
+  (`PineStudy::wanted()` plus the feeds a run actually read,
+  `PineStudy::read_feeds()`) are redone, so switching a symbol on one chart
+  leaves the other charts' indicators alone. Symbols resolve like formulas
+  (`expr::resolve`). Inputs can pick symbol and timeframe.
 - A feed bar counts as finished when its period has ended by the chart bar's
   close; lookahead/gaps/forming-bar repaint follow the same rules as HTF bars.
 - `run::period_end` + `calendar::last_close_in`: daily-and-longer periods of
@@ -193,6 +199,14 @@ Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current:
   (`slice.rs`), and the ones below it after (`Body::Late`, compiled last). Requests
   draw, order and log nothing (`G::quiet`). Each symbol + timeframe of a call site is a context
   (`natives/security.rs`) that catches up on bars it wasn't called on.
+- **Slicing a request**: a request made from a function that another function
+  calls is sliced at the top-level statement that made the call
+  (`Cx::at_flow`), not at the declaration (a declaration has no place in the
+  flow), so its post block can't replay that statement and re-enter itself.
+  Function parameters are locals and pure readers (`get`/`first`/`last`)
+  aren't writes; a request still nesting deeper than `MAX_NEST` returns a
+  plain error instead of overflowing the stack. Late requests set `at_flow`
+  again for their own statement in `compile_late()`.
 - **Times:** daily and longer bars are stamped 00:00 UTC of their local date, but
   scripts see the session's open and close (`open_in`/`close_in` in `run.rs`);
   `PineStudy::drawings` maps `xloc.bar_time` back. Never use `bar.time` for dates.
