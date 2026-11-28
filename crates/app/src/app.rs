@@ -1170,6 +1170,7 @@ impl App {
                 }
                 Action::ChartMenu { pos, price } => self.chart_menu = Some((self.chart.id, pos, price)),
                 Action::MoveAlert(id, price) => self.move_alert(id, price),
+                Action::ObjectTree => self.layout.widget = Some(crate::shell::Widget::ObjectTree),
                 Action::PriceMenu { price, text, pos } => {
                     self.price_menu = Some(PriceMenu {
                         chart: self.chart.id,

@@ -6260,6 +6260,9 @@ msgstr "{0} n'est pas installé"
 msgid "{0} min"
 msgstr "{0} min"
 
+msgid "{0} more"
+msgstr "{0} de plus"
+
 msgid "{0} more trades"
 msgstr "{0} transactions de plus"
 

@@ -59,6 +59,9 @@ pub enum Action {
     AlertMenu(i64, Pos2),
     /// An alert line was dragged to a new price.
     MoveAlert(i64, f64),
+    /// A pane's legend had no room for all its indicators: its "N more"
+    /// opens the Object tree, which lists them all.
+    ObjectTree,
 }
 
 /// Interaction state that isn't worth saving.
@@ -3137,6 +3140,8 @@ fn legend(
     let st = chart.style.clone();
     let prec = chart.precision();
     for (k, g) in geos.iter().enumerate() {
+        // Each pane's legend stays inside its pane.
+        let painter = painter.with_clip_rect(g.rect.intersect(plot));
         let pane_id = chart.panes[k].id;
         let mut pos = g.rect.left_top() + vec2(10.0, 8.0);
         if k == 0 && st.show_title {
@@ -3436,7 +3441,15 @@ fn legend(
         // Indicator rows: a touch larger than the symbol's, with buttons
         // big enough to hit easily.
         let sfont = theme::regular(13.5);
-        for uid in uids {
+        // As many rows as the pane has room for; when they don't all fit,
+        // the last one says how many more there are.
+        let bottom = g.rect.bottom() - 4.0;
+        for (j, &uid) in uids.iter().enumerate() {
+            let left = uids.len() - j;
+            if left > 1 && pos.y + STUDY_ROW * left as f32 > bottom && pos.y + STUDY_ROW * 2.0 > bottom {
+                more_row(ui, &painter, chart, &uids[j..], pos, pal, t, actions);
+                break;
+            }
             let Some(s) = chart.studies.iter().find(|s| s.uid == uid) else {
                 continue;
             };
@@ -3576,6 +3589,39 @@ fn legend(
         }
     }
     let _ = FontId::default();
+}
+
+/// A legend's last row when its pane can't fit all the indicators: "N more",
+/// their names in the tooltip, a click opening the Object tree.
+#[allow(clippy::too_many_arguments)]
+fn more_row(
+    ui: &mut Ui,
+    painter: &egui::Painter,
+    chart: &Chart,
+    hidden: &[u64],
+    pos: Pos2,
+    pal: &Palette,
+    t: &Theme,
+    actions: &mut Vec<Action>,
+) {
+    let slot = painter.add(egui::Shape::Noop);
+    let galley = painter.layout_no_wrap(trf!("{} more", hidden.len()), theme::regular(13.5), pal.text2);
+    let r = Rect::from_min_size(pos, galley.size());
+    let resp = ui.interact(
+        r.expand(3.0),
+        Id::new(("legend-more", chart.id, hidden[0])),
+        Sense::click(),
+    );
+    painter.galley(pos, galley, pal.text2);
+    legend_backing(painter, slot, pos, r.right(), STUDY_ROW, pal, t, resp.hovered());
+    let names: Vec<String> = hidden
+        .iter()
+        .filter_map(|u| chart.studies.iter().find(|s| s.uid == *u))
+        .map(|s| chart.study_title(s, false))
+        .collect();
+    if resp.on_hover_text(names.join("\n")).clicked() {
+        actions.push(Action::ObjectTree);
+    }
 }
 
 /// A rate published once a day (the Fed funds rate): a "Daily" tag in

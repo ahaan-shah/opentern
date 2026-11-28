@@ -84,6 +84,9 @@ Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current:
   lightweight-charts (`PriceScale::startScroll`/`scrollTo` return early when
   auto): with it on, a drag only scrolls through time. A vertical twitch used
   to end autoscale, so zooming afterwards squashed the candles.
+- A pane's legend is clipped to its pane and shows the rows that fit; the
+  last becomes "N more" (names in its tooltip; a click opens the Object
+  tree). There's no cap on indicators (TradingView caps them by plan).
 - A scroll area that holds a form needs `auto_shrink([false, true])`, or it
   shrinks to the form and its scrollbar lands mid-dialog.
 - **Chart types** (`chart/transform.rs`, `draw_series`): bars, candles, hollow,

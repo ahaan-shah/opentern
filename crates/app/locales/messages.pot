@@ -6260,6 +6260,9 @@ msgstr ""
 msgid "{0} min"
 msgstr ""
 
+msgid "{0} more"
+msgstr ""
+
 msgid "{0} more trades"
 msgstr ""
 

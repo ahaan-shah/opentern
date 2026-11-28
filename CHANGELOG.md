@@ -28,6 +28,7 @@
 ### Fixed
 - **Scripts that read another symbol can no longer crash the app.** A `request.security` call inside a helper function (common in large scripts such as SMC indicators) could run itself over and over until the app crashed, or give wrong values; it now gives the right ones, and a request that really does loop stops with a plain error. Thanks to the author of pull request #14.
 - **Scripts reading another symbol keep their live values.** Once a minute, the other symbols' prices are refreshed. That used to re-run every script on every chart from the first bar, resetting what they'd counted on live bars. Now only the scripts that read that symbol take in the new bars, and only on the newest bar; a refresh that fails keeps the prices they have. Thanks to the author of pull request #14.
+- **A legend with more indicators than fit** stays inside its pane: the last row says how many more there are (their names when you point at it), and clicking it opens the Object tree.
 - **Saving a layout straight after opening it keeps its scripts** (ones not started yet were left out). Found in pull request #12.
 - **Drawings use the colours you pick.** Long and short positions' two colour buttons set the target and stop zones (they used to change an unseen line), volume profile drawings' set the up and down volume, and price and date ranges' label follows the drawing's colour when the move is up.
 - **The active chart's outline in a multi-chart layout** follows the rounded corners of the chart area.

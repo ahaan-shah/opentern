@@ -2850,5 +2850,94 @@ mod formula_tests {
         assert_eq!(d.app.panics, 0);
     }
 
+    /// More indicators on the price pane than its legend has room for: the
+    /// rows stop inside the pane and the last says how many more, opening
+    /// the Object tree.
+    #[test]
+    fn a_full_legend_ends_in_n_more() {
+        let mut d = Driver::new("legend-more");
+        let overlays: Vec<_> = opentern_series::builtins::all()
+            .iter()
+            .filter(|m| m.placement == opentern_series::study::Placement::Overlay)
+            .take(30)
+            .collect();
+        for m in &overlays {
+            d.app.add_study(m);
+        }
+        for _ in 0..5 {
+            d.frame(vec![]);
+        }
+        let cid = d.app.chart.id;
+        let main = d.app.chart.panes[0].id;
+        let mut rows = Vec::new();
+        let mut more = None;
+        for s in d.app.chart.studies.iter().filter(|s| s.pane == main) {
+            if let Some(r) = d.ctx.read_response(egui::Id::new(("legend-title", cid, s.uid))) {
+                rows.push(r.rect);
+            }
+            if let Some(r) = d.ctx.read_response(egui::Id::new(("legend-more", cid, s.uid))) {
+                more = Some(r.rect);
+            }
+        }
+        let more = more.expect("an \"N more\" row");
+        let plot = d.app.chart_ui.main_rect;
+        assert!(rows.len() > 3, "{} rows shown", rows.len());
+        assert!(rows.len() < overlays.len(), "every row shown in a {plot:?} pane");
+        for r in rows.iter().chain([&more]) {
+            assert!(r.bottom() <= plot.bottom(), "{r:?} below the pane {plot:?}");
+        }
+        d.click(more.center());
+        d.wait(|a| a.layout.widget == Some(crate::shell::Widget::ObjectTree));
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// Every built-in on one chart at once: nothing panics, frames stay
+    /// quick, every pane gets room, and each study's values are exactly
+    /// what it gives on its own (no study disturbs another).
+    #[test]
+    fn every_builtin_on_one_chart_draws_and_computes_as_alone() {
+        let mut d = Driver::new("every-builtin");
+        let all = opentern_series::builtins::all();
+        for m in all {
+            d.app.add_study(m);
+        }
+        let started = std::time::Instant::now();
+        for _ in 0..20 {
+            d.frame(vec![]);
+        }
+        let per_frame = started.elapsed() / 20;
+        assert_eq!(d.app.panics, 0);
+        // A new chart starts with Volume on it.
+        assert!(d.app.chart.studies.len() > all.len());
+        // Generous: a debug build on a busy test machine.
+        assert!(per_frame < Duration::from_millis(250), "{per_frame:?} a frame");
+
+        let c = &d.app.chart;
+        let n = c.bars.len();
+        let sess = opentern_series::study::sessions(&c.bars, c.tf, &c.sym_tz);
+        let mut wrong = Vec::new();
+        for s in &c.studies {
+            let mut alone = opentern_series::study::Instance::new(s.meta(), &s.inst.inputs);
+            alone.recompute(&c.bars, &sess, c.tf);
+            let got = &s.inst.out.plots;
+            if got.len() != alone.out.plots.len() || got.iter().any(|p| p.len() != n) {
+                wrong.push(format!("{}: {} plots", s.meta().id, got.len()));
+                continue;
+            }
+            for (k, (a, b)) in got.iter().zip(&alone.out.plots).enumerate() {
+                if let Some(i) = (0..n).find(|&i| !((a[i].is_nan() && b[i].is_nan()) || a[i] == b[i])) {
+                    wrong.push(format!("{} plot {k} bar {i}: {} vs {}", s.meta().id, a[i], b[i]));
+                    break;
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+
+        // Each pane, however many, has some height.
+        let panes = d.app.chart.panes.len();
+        assert!(panes > 10, "{panes} panes");
+        assert!(d.app.chart.panes.iter().all(|p| p.weight > 0.0));
+    }
+
     const STRATEGY: &str = "//@version=6\nstrategy(\"EMA Cross\", overlay=true)\nf = ta.ema(close, input.int(9, \"Fast\"))\ns = ta.ema(close, input.int(21, \"Slow\"))\nif ta.crossover(f, s)\n    strategy.entry(\"Long\", strategy.long)\nif ta.crossunder(f, s)\n    strategy.entry(\"Short\", strategy.short)\n";
 }

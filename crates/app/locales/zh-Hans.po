@@ -6260,6 +6260,9 @@ msgstr "{0} 未安装"
 msgid "{0} min"
 msgstr "{0} 分钟"
 
+msgid "{0} more"
+msgstr "另外 {0} 个"
+
 msgid "{0} more trades"
 msgstr "另有 {0} 笔交易"
 
