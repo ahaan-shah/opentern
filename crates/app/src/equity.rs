@@ -777,8 +777,8 @@ pub fn show(
             body.y_range(),
             Stroke::new(1.0, crate::motion::with_alpha(t.text3, 0.5)),
         );
-        for s in 0..3 {
-            if !view.shown[s] {
+        for (s, shown) in view.shown.iter().enumerate() {
+            if !shown {
                 continue;
             }
             let a = if s == 2 { dd_axis.as_ref() } else { axis.as_ref() };
