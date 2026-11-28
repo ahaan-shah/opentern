@@ -150,21 +150,31 @@ pub(crate) enum E {
     /// A method call resolved at run time on the receiver's type: the
     /// built-in families (`array.*`, `map.*`, …) or user methods.
     Method {
-        name: Arc<str>,
         recv: Box<E>,
         args: Vec<E>,
-        /// Argument names (`None` when positional), bound at run time to
-        /// the parameters of whichever method the receiver picks.
-        names: Vec<Option<Arc<str>>>,
-        user: Vec<MethodCand>,
-        /// The receiver's type when it's plain from the source (for a
-        /// receiver that's `na`).
-        hint: Option<Arc<str>>,
+        /// What picks the method (boxed: it's large and keeps `E` small).
+        site: Box<MethodSite>,
     },
     /// A loop used as a value.
     Loop(Box<S>),
     /// `request.security`: an expression evaluated on another timeframe.
     Security(Box<Sec>),
+}
+
+/// How a method call finds its method: by name among the receiver's
+/// built-in family or the user's methods.
+#[derive(Clone, Debug)]
+pub(crate) struct MethodSite {
+    pub name: Arc<str>,
+    /// The built-in candidates, looked up once when compiled.
+    pub native: natives::NativeMethods,
+    /// Argument names (`None` when positional), bound at run time to
+    /// the parameters of whichever method the receiver picks.
+    pub names: Vec<Option<Arc<str>>>,
+    pub user: Vec<MethodCand>,
+    /// The receiver's type when it's plain from the source (for a
+    /// receiver that's `na`).
+    pub hint: Option<Arc<str>>,
 }
 
 /// A user method a call may pick.
@@ -2725,12 +2735,15 @@ impl Cx {
             });
         }
         Ok(E::Method {
-            name: Arc::from(m),
             recv: Box::new(r),
             args: argv,
-            names,
-            user,
-            hint,
+            site: Box::new(MethodSite {
+                name: Arc::from(m),
+                native: natives::NativeMethods::new(m),
+                names,
+                user,
+                hint,
+            }),
         })
     }
 
