@@ -637,6 +637,11 @@ struct Cx {
     /// The script, and the top-level statement being compiled.
     ast: Rc<ast::Block>,
     root_at: usize,
+    /// Whether `root_at` is a statement in the script's flow. Inside a
+    /// function's own body (its declaration is where it's compiled) it
+    /// isn't: a request there has no place in the flow to slice against
+    /// until the function is called, so the call site compiles it again.
+    at_flow: bool,
     slices: Option<Rc<crate::slice::Program>>,
     /// Where the top-level variables are, by declaration (line, name).
     root_slots: HashMap<(usize, String), u16>,
@@ -724,6 +729,7 @@ pub(crate) fn compile(prog: &ast::Block, version: u8, env: Env, _file: &str) -> 
         instances: 0,
         ast: Rc::new(prog.clone()),
         root_at: 0,
+        at_flow: true,
         slices: None,
         root_slots: HashMap::new(),
         wants_slice: false,
@@ -774,6 +780,10 @@ pub(crate) fn compile(prog: &ast::Block, version: u8, env: Env, _file: &str) -> 
     let mut root = Vec::new();
     for (k, s) in prog.iter().enumerate() {
         cx.root_at = k;
+        cx.at_flow = !matches!(
+            s,
+            Stmt::Func { .. } | Stmt::Type { .. } | Stmt::Enum { .. } | Stmt::Import { .. }
+        );
         root.extend(cx.block(std::slice::from_ref(s))?);
     }
     let Some(kind) = cx.kind else {
@@ -2807,9 +2817,10 @@ impl Cx {
         let outer = std::mem::take(&mut self.wants_slice);
         let mut done = self.request_body(expr, &[], &[]).map(|b| Body::Here(Box::new(b)));
         if done.is_err() && std::mem::take(&mut self.wants_slice) {
-            if !self.flags.is_empty() && self.calls.is_empty() {
-                // In a function: what the state is depends on where it's
-                // called.
+            if !self.flags.is_empty() && (self.calls.is_empty() || !self.at_flow) {
+                // In a function (or in one it calls, while the function's
+                // declaration is what's being compiled): what the state is
+                // depends on where it's called.
                 self.flags.iter_mut().for_each(|f| f.per_call = true);
                 done = Ok(Body::Here(Box::default()));
             } else {
@@ -2857,6 +2868,14 @@ impl Cx {
         let mut out = Vec::new();
         self.again += 1;
         for l in std::mem::take(&mut self.late) {
+            // A late request belongs to the top-level statement that holds it.
+            // `at_flow` was left as the last statement the main loop compiled;
+            // set it again so a request in a late statement is not mistaken for
+            // one inside a function declaration (which has no flow position).
+            self.at_flow = !matches!(
+                &self.ast[l.at],
+                Stmt::Func { .. } | Stmt::Type { .. } | Stmt::Enum { .. } | Stmt::Import { .. }
+            );
             self.frames = vec![Layout::default(); l.uids.len()];
             self.uids = l.uids;
             self.scopes = l.scopes;

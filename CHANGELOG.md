@@ -26,6 +26,8 @@
 - **Calmer side panels.** Alerts, the Object tree and data window, and Notifications have rounded rows that light up under the pointer, as the watchlist's, with more room between lines and no rules between rows. The Object tree's buttons show on hover (hidden and locked ones stay shown), drawings show their text, and its headings are in plain case.
 
 ### Fixed
+- **A `request.security` inside a function that another function calls no longer overflows the stack.** The request is sliced at the top-level statement that made the call (a declaration has no flow position), function parameters count as locals and pure array readers don't count as writes; a request that still re-enters itself nesting too deeply stops with a plain error instead of a stack overflow. A request compiled late keeps its own statement's flow position.
+- **A refreshed feed no longer replays a chart's whole history, or redraws indicators on charts that don't read it.** A feed response is merged by bar time: a first load (or corrected history) replays the scripts that read the feed, a refresh only steps the forming bar, and only those charts are touched.
 - **Saving a layout straight after opening it keeps its scripts** (ones not started yet were left out). Found in pull request #12.
 - **Drawings use the colours you pick.** Long and short positions' two colour buttons set the target and stop zones (they used to change an unseen line), volume profile drawings' set the up and down volume, and price and date ranges' label follows the drawing's colour when the move is up.
 - **The active chart's outline in a multi-chart layout** follows the rounded corners of the chart area.

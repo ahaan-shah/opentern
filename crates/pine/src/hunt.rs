@@ -424,6 +424,37 @@ fn sec_state_changed_below_the_request() {
     assert_eq!((q[0][10], q[1][10]), (10.0, 11.0));
 }
 
+/// A request inside a function that another function calls is sliced at the
+/// top-level statement that made the call, not at the inner function's
+/// declaration: otherwise its post block replays statements from the
+/// declaration onward, including the call that made it (the request ran
+/// itself until the stack ran out).
+#[test]
+fn sec_in_a_function_called_by_a_function() {
+    let b = walk(&hours(40));
+    let p = on(
+        6,
+        "var n = 0\nf() => request.security(syminfo.tickerid, \"60\", n)\ng() => f()\na = g()\nn += 1\nb = g()\nplot(a)\nplot(b)",
+        &b,
+        H1,
+        Env::default(),
+    );
+    assert_eq!((p[0][10], p[1][10]), (10.0, 11.0));
+}
+
+/// Reading an array with `array.get` doesn't change it, so a request's post
+/// block must not replay the statement whose arguments read one: when it did,
+/// a request in the function that statement called ran itself (stack
+/// overflow on the script in the bug report).
+#[test]
+fn sec_slicing_ignores_pure_array_reads() {
+    let p = run(
+        "var arr = array.new<float>(0)\nbuild() =>\n    arr.push(close)\ninner(tf) =>\n    request.security(syminfo.tickerid, tf, arr.size())\nouter(i) =>\n    inner(\"60\")\nv = outer(arr.size() > 0 ? array.get(arr, 0) : 0)\nbuild()\nplot(v)",
+        40,
+    );
+    assert_eq!(p[0][39], 39.0);
+}
+
 #[test]
 fn date_inputs_are_dates() {
     let s = load(
