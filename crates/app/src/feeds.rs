@@ -198,9 +198,11 @@ impl App {
         req.pending = false;
         let bars = match result {
             Ok(b) => b,
+            // A refresh that failed (a network blip) keeps the bars the
+            // scripts have; the next refresh tries again.
             Err(e) => {
                 crate::diag::crumb(format!("couldn't load {key} for a script: {e}"));
-                Vec::new()
+                return;
             }
         };
         let key = key.clone();
@@ -208,19 +210,18 @@ impl App {
             let mut feeds = self.feeds.write().unwrap_or_else(|e| e.into_inner());
             store_feed(&mut feeds, &key, bars)
         };
-        // Only the charts whose scripts read this feed need to move: a symbol
-        // picked on one chart must not re-run the others' indicators.
+        // Only the scripts that read this feed need to move: a symbol picked
+        // on one chart must not re-run the others' indicators.
         match catch_up {
-            // The feed's history is new or was corrected: run it all (a
-            // script's whole history runs on a worker, so this is quick).
+            // The feed's history is new or was corrected: run those scripts
+            // from the first bar (on a worker, so this is quick).
             CatchUp::Replay => self.each_chart(|a| {
-                if a.scripts_use_feed(&key) {
-                    a.rerun_pine();
-                }
+                let uids = a.feed_readers(&key);
+                a.rerun_pine(&uids);
             }),
             // Only the newest bars are new: step the forming bar again.
             CatchUp::Step => self.each_chart(|a| {
-                if a.scripts_use_feed(&key) {
+                if !a.feed_readers(&key).is_empty() {
                     a.update_pine();
                 }
             }),
@@ -228,32 +229,33 @@ impl App {
         }
     }
 
-    /// Whether a script on this chart reads the feed `key` (or once asked for
-    /// it): a feed that changed only needs the charts whose scripts use it.
-    fn scripts_use_feed(&self, key: &str) -> bool {
-        self.chart.studies.iter().any(|s| {
-            s.inst
-                .latest_state()
-                .and_then(|st| st.downcast_ref::<PineStudy>())
-                .is_some_and(|p| {
-                    p.wanted()
-                        .iter()
-                        .chain(p.read_feeds())
-                        .any(|(sym, tf)| opentern_pine::feed_key(sym, *tf) == key)
-                })
-        })
+    /// The scripts on this chart that read the feed `key` (or asked for it):
+    /// a feed that changed only needs them redone.
+    fn feed_readers(&self, key: &str) -> Vec<u64> {
+        let reads = |p: &PineStudy| {
+            p.wanted()
+                .iter()
+                .chain(p.read_feeds())
+                .any(|(sym, tf)| opentern_pine::feed_key(sym, *tf) == key)
+        };
+        self.chart
+            .studies
+            .iter()
+            .filter(|s| {
+                s.inst
+                    .latest_state()
+                    .and_then(|st| st.downcast_ref::<PineStudy>())
+                    .is_some_and(reads)
+            })
+            .map(|s| s.uid)
+            .collect()
     }
 
-    /// Recomputes the Pine studies on this chart from the first bar (a feed
-    /// first arrived, or its history changed).
-    fn rerun_pine(&mut self) {
-        let uids: Vec<u64> = self
-            .scripts
-            .iter()
-            .filter(|r| r.pine.is_some())
-            .filter_map(|r| r.uid)
-            .collect();
-        for uid in uids {
+    /// Recomputes Pine studies `uids` from the first bar (a feed they read
+    /// first arrived, or its history changed). The studies that read their
+    /// plots follow (`Chart::set_inputs`).
+    fn rerun_pine(&mut self, uids: &[u64]) {
+        for &uid in uids {
             if let Some(ins) = self
                 .chart
                 .studies
@@ -502,5 +504,135 @@ mod tests {
         d.app.feed_fetched(seq, Ok(vec![bar(0, 1.0), bar(300_000, 2.0)]));
         assert_eq!(d.app.chart.changed, before, "a feed nobody reads re-ran a chart");
         assert_eq!(d.app.panics, 0);
+    }
+
+    /// Answers the loaded feed `key` with `result`, the way the hub does
+    /// (a fresh request, then its reply).
+    fn answer(d: &mut crate::drive::Driver, key: &str, result: Result<Vec<Bar>, String>) {
+        let (symbol, tf) = {
+            let r = &d.app.feeds_state.reqs[key];
+            (r.symbol.clone(), r.tf)
+        };
+        d.app.feeds_state.next_seq += 1;
+        let seq = SEQ_BASE + d.app.feeds_state.next_seq;
+        let now = Instant::now();
+        d.app.feeds_state.reqs.insert(
+            key.to_string(),
+            FeedReq {
+                symbol,
+                tf,
+                seq,
+                asked: now,
+                used: now,
+                pending: true,
+            },
+        );
+        d.app.feed_fetched(seq, result);
+    }
+
+    /// No script's run is under way.
+    fn idle(a: &crate::app::App) -> bool {
+        a.chart.studies.iter().all(|s| !a.chart.computing(s.uid))
+    }
+
+    /// The plot `k` of the study made from `file`.
+    fn plot_of(d: &crate::drive::Driver, file: &str, k: usize) -> Vec<f64> {
+        let id = format!("pine:{file}");
+        let s = d
+            .app
+            .chart
+            .studies
+            .iter()
+            .find(|s| s.meta().id == id)
+            .expect("the script is on");
+        s.inst.out.plots[k].clone()
+    }
+
+    /// A chart with a script that reads ETHUSDT's 5-minute bars and one that
+    /// reads no feed, both plotting when they last ran (`timenow`), once the
+    /// feed is in. Returns the feed's key.
+    fn two_scripts(d: &mut crate::drive::Driver) -> String {
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("reads.pine"),
+            "//@version=5\nindicator(\"Reads\")\nplot(request.security(\"ETHUSDT\", \"5\", close))\nplot(timenow)\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("other.pine"),
+            "//@version=5\nindicator(\"Other\")\nplot(timenow)\n",
+        )
+        .unwrap();
+        d.app.add_script("reads.pine");
+        d.app.add_script("other.pine");
+        d.wait(|a| {
+            let ready = |id: &str| {
+                a.chart.studies.iter().any(|s| {
+                    s.meta().id == id
+                        && s.inst
+                            .out
+                            .plots
+                            .first()
+                            .is_some_and(|p| p.len() > 10 && !p[p.len() - 2].is_nan())
+                })
+            };
+            ready("pine:reads.pine") && ready("pine:other.pine") && idle(a)
+        });
+        let feeds = d.app.feeds.read().unwrap();
+        feeds
+            .keys()
+            .find(|k| k.starts_with("ETHUSDT|"))
+            .cloned()
+            .expect("the feed was loaded")
+    }
+
+    #[test]
+    fn a_failed_refresh_keeps_the_feed_and_the_values() {
+        let mut d = crate::drive::Driver::new("feeds-failed-refresh");
+        let key = two_scripts(&mut d);
+        let feed = d.app.feeds.read().unwrap()[&key].clone();
+        let (eth, changed) = (plot_of(&d, "reads.pine", 0), d.app.chart.changed);
+        answer(&mut d, &key, Err("timed out".into()));
+        d.frame(vec![]);
+        assert_eq!(
+            *d.app.feeds.read().unwrap()[&key],
+            *feed,
+            "the stored bars were dropped"
+        );
+        assert_eq!(d.app.chart.changed, changed, "a failed refresh re-ran the scripts");
+        let now = plot_of(&d, "reads.pine", 0);
+        assert!(now.iter().zip(&eth).all(|(a, b)| a == b || (a.is_nan() && b.is_nan())));
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// A feed whose history changed re-runs only the scripts that read it,
+    /// on a worker or inline.
+    #[test]
+    fn a_replayed_feed_reruns_only_the_scripts_that_read_it() {
+        for background in [false, true] {
+            crate::chart::jobs::IN_TESTS.with(|b| b.set(background));
+            let mut d = crate::drive::Driver::new(&format!("feeds-readers-{background}"));
+            let key = two_scripts(&mut d);
+            let (reads, other) = (plot_of(&d, "reads.pine", 1)[0], plot_of(&d, "other.pine", 0)[0]);
+            // Later than both runs, so a re-run shows in `timenow`.
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            // The source corrected a closed bar: the history changed.
+            let mut bars = d.app.feeds.read().unwrap()[&key].as_ref().clone();
+            bars[3].close += 1.0;
+            answer(&mut d, &key, Ok(bars));
+            d.wait(idle);
+            assert!(
+                plot_of(&d, "reads.pine", 1)[0] > reads,
+                "the script reading the feed wasn't re-run"
+            );
+            assert_eq!(
+                plot_of(&d, "other.pine", 0)[0],
+                other,
+                "a script reading no feed was re-run"
+            );
+            assert_eq!(d.app.panics, 0);
+        }
+        crate::chart::jobs::IN_TESTS.with(|b| b.set(false));
     }
 }

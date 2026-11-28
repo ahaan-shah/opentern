@@ -2293,3 +2293,22 @@ fn what_the_manual_says() {
         4.0
     );
 }
+
+/// A field changed through an element read with a method call
+/// (`arr.get(0).n := …`) changes the array: the request has to see it, as it
+/// does for `array.get(arr, 0).n := …`.
+#[test]
+fn sec_sees_a_field_changed_through_a_method_get() {
+    for change in [
+        "arr.get(0).n := arr.get(0).n + 1",
+        "array.get(arr, 0).n := array.get(arr, 0).n + 1",
+    ] {
+        let p = run(
+            &format!(
+                "type C\n    int n = 0\nvar arr = array.new<C>()\nif barstate.isfirst\n    arr.push(C.new())\ny = request.security(syminfo.tickerid, \"60\", arr.get(0).n)\n{change}\nplot(y)"
+            ),
+            40,
+        );
+        assert_eq!(p[0][39], 39.0, "{change}");
+    }
+}

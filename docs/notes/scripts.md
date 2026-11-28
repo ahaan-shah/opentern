@@ -176,10 +176,11 @@ Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current:
   every minute. A response is merged into the store by bar time
   (`feeds::merge_feed`): a first load or a corrected history replays the
   scripts that read it, while a refresh only steps the forming bar
-  (`Chart::update_studies`). Only the charts whose scripts name the feed
+  (`Chart::update_studies`). Only the scripts that name the feed
   (`PineStudy::wanted()` plus the feeds a run actually read,
-  `PineStudy::read_feeds()`) are redone, so switching a symbol on one chart
-  leaves the other charts' indicators alone. Symbols resolve like formulas
+  `PineStudy::read_feeds()`; `App::feed_readers`) are redone, and the studies
+  reading their plots after them, so switching a symbol on one chart leaves
+  the other indicators alone. A failed refresh keeps the stored bars. Symbols resolve like formulas
   (`expr::resolve`). Inputs can pick symbol and timeframe.
 - A feed bar counts as finished when its period has ended by the chart bar's
   close; lookahead/gaps/forming-bar repaint follow the same rules as HTF bars.
@@ -204,7 +205,8 @@ Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current:
   (`Cx::at_flow`), not at the declaration (a declaration has no place in the
   flow), so its post block can't replay that statement and re-enter itself.
   Function parameters are locals and pure readers (`get`/`first`/`last`)
-  aren't writes; a request still nesting deeper than `MAX_NEST` returns a
+  aren't writes, but a field changed through one (`arr.get(0).n := …`, like
+  `array.get(arr, 0).n := …`) still changes the array; a request still nesting deeper than `MAX_NEST` returns a
   plain error instead of overflowing the stack. Late requests set `at_flow`
   again for their own statement in `compile_late()`.
 - **Times:** daily and longer bars are stamped 00:00 UTC of their local date, but

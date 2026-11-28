@@ -148,11 +148,16 @@ impl Walk<'_> {
             Expr::Name(n) => self.write(n),
             Expr::Dot(x, _) | Expr::Index(x, _) => self.changed(x),
             Expr::MethodCall { recv, .. } => self.changed(recv),
-            Expr::Call { args, .. } => {
-                if let Some(a) = args.first() {
-                    self.changed(&a.value);
+            // `array.get(a, 0).n := …` changes `a`; `a.get(0).n := …`
+            // changes `a` too (the receiver, not the first argument).
+            Expr::Call { callee, args } => match callee.split('<').next().unwrap_or(callee).rsplit_once('.') {
+                Some((obj, _)) if !matches!(obj, "array" | "map" | "matrix") => self.write(obj),
+                _ => {
+                    if let Some(a) = args.first() {
+                        self.changed(&a.value);
+                    }
                 }
-            }
+            },
             _ => {}
         }
     }
