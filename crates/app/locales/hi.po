@@ -2166,6 +2166,9 @@ msgstr "सभी ड्रॉइंग छिपाएँ"
 msgid "Hide favorite drawings toolbar"
 msgstr "पसंदीदा ड्रॉइंग टूलबार छिपाएँ"
 
+msgid "Hide indicator legend"
+msgstr "इंडिकेटर लेजेंड छिपाएँ"
+
 msgid "Hide the drawing toolbar"
 msgstr "ड्रॉइंग टूलबार छिपाएँ"
 
@@ -4747,6 +4750,9 @@ msgstr "फ़ोल्डर में दिखाएँ"
 
 msgid "Show in the top bar"
 msgstr "ऊपरी बार में दिखाएँ"
+
+msgid "Show indicator legend"
+msgstr "इंडिकेटर लेजेंड दिखाएँ"
 
 msgid "Show labels"
 msgstr "लेबल दिखाएँ"

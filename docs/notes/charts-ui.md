@@ -84,6 +84,9 @@ Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current:
   lightweight-charts (`PriceScale::startScroll`/`scrollTo` return early when
   auto): with it on, a drag only scrolls through time. A vertical twitch used
   to end autoscale, so zooming afterwards squashed the candles.
+- The price pane's legend ends in a faint caret button (`legend_toggle`) that
+  folds its indicator and compare rows away (`Chart::legend_collapsed`, saved
+  in `ChartState`); the symbol's row stays. Lower panes don't fold.
 - A pane's legend is clipped to its pane and shows the rows that fit; the
   last becomes "N more" (names in its tooltip; a click opens the Object
   tree). There's no cap on indicators (TradingView caps them by plan).

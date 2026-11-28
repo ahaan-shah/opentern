@@ -2166,6 +2166,9 @@ msgstr "Скрыть все рисунки"
 msgid "Hide favorite drawings toolbar"
 msgstr "Скрыть панель избранных инструментов"
 
+msgid "Hide indicator legend"
+msgstr "Скрыть легенду индикаторов"
+
 msgid "Hide the drawing toolbar"
 msgstr "Скрыть панель рисования"
 
@@ -4747,6 +4750,9 @@ msgstr "Показать в папке"
 
 msgid "Show in the top bar"
 msgstr "Показать на верхней панели"
+
+msgid "Show indicator legend"
+msgstr "Показать легенду индикаторов"
 
 msgid "Show labels"
 msgstr "Показывать метки"

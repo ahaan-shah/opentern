@@ -3349,7 +3349,9 @@ fn legend(
                 pos.y += LEGEND_ROW;
             }
         }
-        if k == 0 {
+        // Collapsed, the price pane's legend keeps only the symbol's row.
+        let folded = k == 0 && chart.legend_collapsed;
+        if k == 0 && !folded {
             for ci in 0..chart.compares.len() {
                 let c = &chart.compares[ci];
                 let col = c32(c.color);
@@ -3432,22 +3434,26 @@ fn legend(
                 pos.y += LEGEND_ROW;
             }
         }
-        let uids: Vec<u64> = chart
+        let all: Vec<u64> = chart
             .studies
             .iter()
             .filter(|s| s.pane == pane_id)
             .map(|s| s.uid)
             .collect();
+        let toggle = k == 0 && !(all.is_empty() && chart.compares.is_empty());
+        let uids = if folded { Vec::new() } else { all };
         // Indicator rows: a touch larger than the symbol's, with buttons
         // big enough to hit easily.
         let sfont = theme::regular(13.5);
         // As many rows as the pane has room for; when they don't all fit,
         // the last one says how many more there are.
-        let bottom = g.rect.bottom() - 4.0;
+        // (and the collapse button under them).
+        let bottom = g.rect.bottom() - 4.0 - if toggle { TOGGLE_ROW } else { 0.0 };
         for (j, &uid) in uids.iter().enumerate() {
             let left = uids.len() - j;
             if left > 1 && pos.y + STUDY_ROW * left as f32 > bottom && pos.y + STUDY_ROW * 2.0 > bottom {
                 more_row(ui, &painter, chart, &uids[j..], pos, pal, t, actions);
+                pos.y += STUDY_ROW;
                 break;
             }
             let Some(s) = chart.studies.iter().find(|s| s.uid == uid) else {
@@ -3587,8 +3593,51 @@ fn legend(
             }
             pos.y += STUDY_ROW;
         }
+        if toggle {
+            legend_toggle(ui, &painter, chart, pos, pal, t);
+        }
     }
     let _ = FontId::default();
+}
+
+/// The collapse button's row under the price pane's legend.
+const TOGGLE_ROW: f32 = 26.0;
+
+/// Under the price pane's last legend row: folds the indicator rows away
+/// (the symbol's row stays) or brings them back. Faint until pointed at.
+fn legend_toggle(ui: &mut Ui, painter: &egui::Painter, chart: &mut Chart, pos: Pos2, pal: &Palette, t: &Theme) {
+    // Its left edge lines up with the rows' backing (`legend_backing`).
+    let r = Rect::from_min_size(pos + vec2(-6.0, -1.0), vec2(30.0, 20.0));
+    let resp = ui.interact(r, Id::new(("legend-toggle", chart.id)), Sense::click());
+    let over = motion::hover(&resp);
+    // Hovered, it's backed like a hovered legend row.
+    let fill = motion::with_alpha(pal.bg, 0.72 + 0.22 * over);
+    let stroke = Stroke::new(1.0, motion::with_alpha(t.border, 0.35 + 0.65 * over));
+    painter.add(egui::epaint::RectShape::new(
+        r,
+        CornerRadius::same(5),
+        fill,
+        stroke,
+        egui::StrokeKind::Inside,
+    ));
+    let collapsed = chart.legend_collapsed;
+    // The size of the legend rows' own buttons.
+    painter.text(
+        r.center(),
+        Align2::CENTER_CENTER,
+        if collapsed { ph::CARET_DOWN } else { ph::CARET_UP },
+        theme::regular(15.0),
+        motion::with_alpha(pal.text2, 0.55 + 0.45 * over),
+    );
+    let tip = if collapsed {
+        tr("Show indicator legend")
+    } else {
+        tr("Hide indicator legend")
+    };
+    if resp.on_hover_text(tip).clicked() {
+        chart.legend_collapsed = !collapsed;
+        chart.touch();
+    }
 }
 
 /// A legend's last row when its pane can't fit all the indicators: "N more",

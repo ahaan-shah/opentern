@@ -2166,6 +2166,9 @@ msgstr "すべての描画を隠す"
 msgid "Hide favorite drawings toolbar"
 msgstr "お気に入り描画ツールバーを隠す"
 
+msgid "Hide indicator legend"
+msgstr "インジケーターのレジェンドを隠す"
+
 msgid "Hide the drawing toolbar"
 msgstr "描画ツールバーを隠す"
 
@@ -4747,6 +4750,9 @@ msgstr "フォルダーで表示"
 
 msgid "Show in the top bar"
 msgstr "上部バーに表示"
+
+msgid "Show indicator legend"
+msgstr "インジケーターのレジェンドを表示"
 
 msgid "Show labels"
 msgstr "ラベルを表示"

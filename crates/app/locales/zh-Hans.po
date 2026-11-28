@@ -2166,6 +2166,9 @@ msgstr "隐藏所有绘图"
 msgid "Hide favorite drawings toolbar"
 msgstr "隐藏常用绘图工具栏"
 
+msgid "Hide indicator legend"
+msgstr "隐藏指标图例"
+
 msgid "Hide the drawing toolbar"
 msgstr "隐藏绘图工具栏"
 
@@ -4747,6 +4750,9 @@ msgstr "在文件夹中显示"
 
 msgid "Show in the top bar"
 msgstr "在顶栏显示"
+
+msgid "Show indicator legend"
+msgstr "显示指标图例"
 
 msgid "Show labels"
 msgstr "显示标签"

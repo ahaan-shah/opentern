@@ -2166,6 +2166,9 @@ msgstr "Ocultar todos os desenhos"
 msgid "Hide favorite drawings toolbar"
 msgstr "Ocultar barra de ferramentas favoritas"
 
+msgid "Hide indicator legend"
+msgstr "Ocultar legenda dos indicadores"
+
 msgid "Hide the drawing toolbar"
 msgstr "Ocultar a barra de desenho"
 
@@ -4747,6 +4750,9 @@ msgstr "Mostrar na pasta"
 
 msgid "Show in the top bar"
 msgstr "Mostrar na barra superior"
+
+msgid "Show indicator legend"
+msgstr "Mostrar legenda dos indicadores"
 
 msgid "Show labels"
 msgstr "Mostrar etiquetas"

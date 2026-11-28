@@ -2166,6 +2166,9 @@ msgstr "Dölj alla ritningar"
 msgid "Hide favorite drawings toolbar"
 msgstr "Dölj favoritverktygsfältet"
 
+msgid "Hide indicator legend"
+msgstr "Dölj indikatorförklaring"
+
 msgid "Hide the drawing toolbar"
 msgstr "Dölj ritverktygsfältet"
 
@@ -4747,6 +4750,9 @@ msgstr "Visa i mapp"
 
 msgid "Show in the top bar"
 msgstr "Visa i översta fältet"
+
+msgid "Show indicator legend"
+msgstr "Visa indikatorförklaring"
 
 msgid "Show labels"
 msgstr "Visa etiketter"

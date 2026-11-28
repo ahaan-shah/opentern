@@ -260,6 +260,8 @@ pub struct Chart {
     pub style_given: Option<style::ChartStyle>,
     pub log: bool,
     pub percent: bool,
+    /// The price pane's indicator rows are folded away in the legend.
+    pub legend_collapsed: bool,
     next_uid: u64,
     asked_more: bool,
     /// A date range to fit once bars arrive (the range bar's 1D…All):
@@ -411,6 +413,9 @@ pub struct ChartState {
     /// Its look was changed here; otherwise it follows workspace 1's.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub own_style: bool,
+    /// The legend's indicator rows were collapsed.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub legend_collapsed: bool,
 }
 
 /// A chart's scroll and zoom as saved: the bar width and the time at the
@@ -481,6 +486,7 @@ impl Chart {
             style_given: None,
             log: false,
             percent: false,
+            legend_collapsed: false,
             next_uid: 1,
             asked_more: false,
             fit_days: None,
@@ -508,6 +514,7 @@ impl Chart {
         c.adj = s.adj;
         c.ext = s.ext;
         c.percent = s.percent;
+        c.legend_collapsed = s.legend_collapsed;
         c.compares = s
             .compares
             .into_iter()
@@ -599,6 +606,7 @@ impl Chart {
             adj: self.adj,
             ext: self.ext,
             percent: self.percent,
+            legend_collapsed: self.legend_collapsed,
             compares: self
                 .compares
                 .iter()

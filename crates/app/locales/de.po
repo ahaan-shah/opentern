@@ -2166,6 +2166,9 @@ msgstr "Alle Zeichnungen ausblenden"
 msgid "Hide favorite drawings toolbar"
 msgstr "Favoriten-Zeichenleiste ausblenden"
 
+msgid "Hide indicator legend"
+msgstr "Indikator-Legende ausblenden"
+
 msgid "Hide the drawing toolbar"
 msgstr "Zeichenleiste ausblenden"
 
@@ -4747,6 +4750,9 @@ msgstr "Im Ordner anzeigen"
 
 msgid "Show in the top bar"
 msgstr "In der oberen Leiste anzeigen"
+
+msgid "Show indicator legend"
+msgstr "Indikator-Legende einblenden"
 
 msgid "Show labels"
 msgstr "Labels anzeigen"

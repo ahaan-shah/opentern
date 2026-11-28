@@ -2850,6 +2850,57 @@ mod formula_tests {
         assert_eq!(d.app.panics, 0);
     }
 
+    /// The button under the price pane's legend folds its indicator rows
+    /// away and brings them back; the chart remembers which.
+    #[test]
+    fn the_legend_collapses_and_expands() {
+        let mut d = Driver::new("legend-toggle");
+        for id in ["sma", "ema", "bb"] {
+            d.app.add_study(opentern_series::builtins::by_id(id).unwrap());
+        }
+        for _ in 0..3 {
+            d.frame(vec![]);
+        }
+        let cid = d.app.chart.id;
+        let uids: Vec<u64> = d.app.chart.studies.iter().map(|s| s.uid).collect();
+        let shown = |d: &Driver| {
+            uids.iter()
+                .filter(|u| d.ctx.read_response(egui::Id::new(("legend-title", cid, **u))).is_some())
+                .count()
+        };
+        assert_eq!(shown(&d), uids.len());
+        let toggle = |d: &Driver| {
+            d.ctx
+                .read_response(egui::Id::new(("legend-toggle", cid)))
+                .expect("the collapse button")
+                .rect
+        };
+        // It sits under the last row.
+        let last = d
+            .ctx
+            .read_response(egui::Id::new(("legend-title", cid, *uids.last().unwrap())))
+            .unwrap()
+            .rect;
+        assert!(toggle(&d).top() >= last.bottom(), "{:?} over {last:?}", toggle(&d));
+
+        d.click(toggle(&d).center());
+        for _ in 0..3 {
+            d.frame(vec![]);
+        }
+        assert!(d.app.chart.legend_collapsed);
+        assert_eq!(shown(&d), 0, "rows still shown");
+        assert!(d.app.chart.state().legend_collapsed, "not saved with the chart");
+        // The indicators themselves stay on the chart.
+        assert_eq!(d.app.chart.studies.len(), uids.len());
+
+        d.click(toggle(&d).center());
+        for _ in 0..3 {
+            d.frame(vec![]);
+        }
+        assert!(!d.app.chart.legend_collapsed);
+        assert_eq!(shown(&d), uids.len());
+    }
+
     /// More indicators on the price pane than its legend has room for: the
     /// rows stop inside the pane and the last says how many more, opening
     /// the Object tree.
