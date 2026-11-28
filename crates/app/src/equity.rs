@@ -4,6 +4,8 @@
 //! double-click goes back), and a click shows that bar on the price chart.
 //! The worst close-to-close drawdown is a deeper shade in the drawdown strip,
 //! and while zoomed a row gives the range's P&L, drawdown and trades.
+//! It starts at the first trade (the bar before the first fill), or with
+//! "All bars" at the first bar.
 //!
 //! Buy & hold is the whole capital at the first bar's open, as the report's
 //! Buy & hold return; drawdown runs from the bar-close equity's peak, as the
@@ -36,6 +38,8 @@ pub struct Curves {
     pub worst: Option<Worst>,
     /// Closed trades by exit bar: (exit bar, index in `Broker::trades`).
     exits: Vec<(usize, usize)>,
+    /// The bar of the first fill, if there was one.
+    pub first_fill: Option<usize>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -104,6 +108,7 @@ impl Curves {
             .map(|(k, t)| (t.exit_bar, k))
             .collect();
         exits.sort_unstable();
+        let first_fill = b.fills.iter().map(|f| f.bar).min().filter(|&i| i < n);
         Curves {
             cap,
             time: bars[..n].iter().map(|x| x.time).collect(),
@@ -113,6 +118,16 @@ impl Curves {
             dd_pct,
             worst,
             exits,
+            first_fill,
+        }
+    }
+
+    /// Where the chart starts: the bar before the first fill (so the line
+    /// sets off from zero), or the first bar.
+    pub fn start(&self, from_first_trade: bool) -> f64 {
+        match self.first_fill {
+            Some(i) if from_first_trade => i.saturating_sub(1) as f64,
+            _ => 0.0,
         }
     }
 
@@ -186,6 +201,10 @@ pub struct View {
     pub range: Option<(f64, f64)>,
     /// The strategy the range belongs to.
     pub of: u64,
+    /// Starts at the first trade rather than the first bar.
+    pub from_first_trade: bool,
+    /// The first bar it shows (`Curves::start`), set as it's drawn.
+    pub floor: f64,
 }
 
 impl Default for View {
@@ -196,6 +215,8 @@ impl Default for View {
             shown: [true; 3],
             range: None,
             of: 0,
+            from_first_trade: true,
+            floor: 0.0,
         }
     }
 }
@@ -207,9 +228,10 @@ impl View {
     /// The bars in view for `n` bars.
     pub fn span(&self, n: usize) -> (f64, f64) {
         let last = n.saturating_sub(1) as f64;
+        let floor = self.floor.min(last);
         match self.range {
-            Some((a, b)) => (a.max(0.0), b.min(last)),
-            None => (0.0, last),
+            Some((a, b)) => (a.max(floor), b.min(last)),
+            None => (floor, last),
         }
     }
 
@@ -217,24 +239,25 @@ impl View {
     /// range covers everything.
     pub fn zoom_to(&mut self, a: f64, b: f64, n: usize) {
         let last = n.saturating_sub(1) as f64;
+        let floor = self.floor.min(last);
         let (mut a, mut b) = if a <= b { (a, b) } else { (b, a) };
         if b - a < MIN_SPAN {
             let mid = (a + b) / 2.0;
             a = mid - MIN_SPAN / 2.0;
             b = mid + MIN_SPAN / 2.0;
         }
-        if a < 0.0 {
-            b -= a;
-            a = 0.0;
+        if a < floor {
+            b += floor - a;
+            a = floor;
         }
         if b > last {
             a -= b - last;
             b = last;
         }
-        self.range = if a <= 0.0 && b >= last || last < MIN_SPAN {
+        self.range = if a <= floor && b >= last || last - floor < MIN_SPAN {
             None
         } else {
-            Some((a.max(0.0), b))
+            Some((a.max(floor), b))
         };
     }
 
@@ -248,11 +271,15 @@ impl View {
     pub fn pan(&mut self, bars: f64, n: usize) {
         if let Some((a, b)) = self.range {
             let last = n.saturating_sub(1) as f64;
-            let d = bars.clamp(-a, last - b);
+            let d = bars.clamp((self.floor - a).min(0.0), (last - b).max(0.0));
             self.range = Some((a + d, b + d));
         }
     }
 }
+
+/// The settings key for where the chart starts: `all` for the first bar,
+/// else the first trade.
+pub const START_KEY: &str = "report_start";
 
 /// The settings key for the lines' colours (Strategy settings).
 pub const COLORS_KEY: &str = "report_colors";
@@ -390,6 +417,7 @@ pub fn show(
     }
     let id = ui.make_persistent_id("equity-chart");
     let font = theme::regular(11.5);
+    view.floor = c.start(view.from_first_trade);
     let (from, to) = view.span(n);
     let first = from.floor() as usize;
     let last = (to.ceil() as usize).min(n - 1);
@@ -439,6 +467,20 @@ pub fn show(
         );
     });
     view.scale = chosen;
+    // From the first trade (the strategy's own span) or all the bars.
+    let mut from_first = view.from_first_trade;
+    controls.add_enabled_ui(c.first_fill.is_some_and(|i| i > 1), |ui| {
+        crate::widgets::segmented(
+            ui,
+            t,
+            &mut from_first,
+            &[(true, tr("First trade")), (false, tr("All bars"))],
+        );
+    });
+    if from_first != view.from_first_trade {
+        view.from_first_trade = from_first;
+        view.range = None;
+    }
     let log_resp = controls
         .add_enabled_ui(log_ok, |ui| small_button(ui, t, tr("Log"), view.log && log_ok))
         .inner;
@@ -1100,6 +1142,42 @@ mod tests {
     }
 
     #[test]
+    fn starts_at_the_first_trade_or_the_first_bar() {
+        let mut b = broker(&[1000.0; 100]);
+        b.fills.push(opentern_engine::broker::Fill {
+            bar: 40,
+            time: 0,
+            price: 1.0,
+            qty: 1.0,
+            id: "L".into(),
+            comment: String::new(),
+            exit: false,
+        });
+        let bars: Vec<Bar> = (0..100).map(|i| bar(i, 1.0, 1.0)).collect();
+        let c = Curves::new(&b, &bars);
+        assert_eq!(c.first_fill, Some(40));
+        let mut v = View {
+            floor: c.start(true),
+            ..View::default()
+        };
+        // The bar before the first fill: the line sets off from zero.
+        assert_eq!(v.span(100), (39.0, 99.0));
+        // Zooming and panning stay after it; zooming out shows it all.
+        v.zoom_to(0.0, 20.0, 100);
+        assert_eq!(v.span(100), (39.0, 59.0));
+        v.pan(-50.0, 100);
+        assert_eq!(v.span(100), (39.0, 59.0));
+        v.zoom_to(10.0, 99.0, 100);
+        assert_eq!(v.range, None);
+        // All bars: from the first.
+        v.floor = c.start(false);
+        assert_eq!(v.span(100), (0.0, 99.0));
+        // No trades: the first bar either way.
+        let none = Curves::new(&broker(&[1000.0; 100]), &bars);
+        assert_eq!(none.start(true), 0.0);
+    }
+
+    #[test]
     fn zooming_stays_inside_the_data() {
         let n = 101;
         let mut v = View::default();
@@ -1201,7 +1279,7 @@ mod tests {
                             log,
                             shown: [mask & 1 != 0, mask & 2 != 0, mask & 4 != 0],
                             range,
-                            of: 0,
+                            ..View::default()
                         };
                         let hover = vec![egui::Event::PointerMoved(pos2(300.0, 150.0))];
                         frame(&ctx, &b, &c, &mut v, hover);

@@ -373,6 +373,9 @@ msgstr "全部"
 msgid "All Souls' Day"
 msgstr "追思亡者日"
 
+msgid "All bars"
+msgstr "全部K线"
+
 msgid "All caught up"
 msgstr "全部已读"
 
@@ -1980,6 +1983,9 @@ msgstr "筛选"
 #, message
 msgid "Find files: {0}"
 msgstr "查找文件：{0}"
+
+msgid "First trade"
+msgstr "首笔交易"
 
 msgid "Fisher"
 msgstr "费雪"

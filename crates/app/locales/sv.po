@@ -373,6 +373,9 @@ msgstr "Alla"
 msgid "All Souls' Day"
 msgstr "Alla själars dag"
 
+msgid "All bars"
+msgstr "Alla staplar"
+
 msgid "All caught up"
 msgstr "Allt är läst"
 
@@ -1980,6 +1983,9 @@ msgstr "Filter"
 #, message
 msgid "Find files: {0}"
 msgstr "Hitta filer: {0}"
+
+msgid "First trade"
+msgstr "Första affären"
 
 msgid "Fisher"
 msgstr "Fisher"

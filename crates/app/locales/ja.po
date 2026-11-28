@@ -373,6 +373,9 @@ msgstr "すべて"
 msgid "All Souls' Day"
 msgstr "死者の日"
 
+msgid "All bars"
+msgstr "全バー"
+
 msgid "All caught up"
 msgstr "すべて確認済み"
 
@@ -1980,6 +1983,9 @@ msgstr "フィルター"
 #, message
 msgid "Find files: {0}"
 msgstr "ファイルを検索: {0}"
+
+msgid "First trade"
+msgstr "最初のトレード"
 
 msgid "Fisher"
 msgstr "フィッシャー"

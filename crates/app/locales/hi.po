@@ -373,6 +373,9 @@ msgstr "सभी"
 msgid "All Souls' Day"
 msgstr "ऑल सोल्स डे"
 
+msgid "All bars"
+msgstr "सभी बार"
+
 msgid "All caught up"
 msgstr "सब देख लिया"
 
@@ -1980,6 +1983,9 @@ msgstr "फ़िल्टर"
 #, message
 msgid "Find files: {0}"
 msgstr "फ़ाइलें खोजें: {0}"
+
+msgid "First trade"
+msgstr "पहला ट्रेड"
 
 msgid "Fisher"
 msgstr "फ़िशर"

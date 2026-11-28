@@ -373,6 +373,9 @@ msgstr "Tout"
 msgid "All Souls' Day"
 msgstr "Commémoration des défunts"
 
+msgid "All bars"
+msgstr "Toutes les barres"
+
 msgid "All caught up"
 msgstr "Tout est lu"
 
@@ -1980,6 +1983,9 @@ msgstr "Filtrer"
 #, message
 msgid "Find files: {0}"
 msgstr "Chercher des fichiers : {0}"
+
+msgid "First trade"
+msgstr "Premier trade"
 
 msgid "Fisher"
 msgstr "Fisher"

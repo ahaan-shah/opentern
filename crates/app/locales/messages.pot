@@ -373,6 +373,9 @@ msgstr ""
 msgid "All Souls' Day"
 msgstr ""
 
+msgid "All bars"
+msgstr ""
+
 msgid "All caught up"
 msgstr ""
 
@@ -1979,6 +1982,9 @@ msgstr ""
 
 #, message
 msgid "Find files: {0}"
+msgstr ""
+
+msgid "First trade"
 msgstr ""
 
 msgid "Fisher"

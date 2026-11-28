@@ -373,6 +373,9 @@ msgstr "Все"
 msgid "All Souls' Day"
 msgstr "День поминовения усопших"
 
+msgid "All bars"
+msgstr "Все бары"
+
 msgid "All caught up"
 msgstr "Всё прочитано"
 
@@ -1980,6 +1983,9 @@ msgstr "Фильтр"
 #, message
 msgid "Find files: {0}"
 msgstr "Найти файлы: {0}"
+
+msgid "First trade"
+msgstr "С первой сделки"
 
 msgid "Fisher"
 msgstr "Фишер"

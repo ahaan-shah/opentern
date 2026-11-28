@@ -41,6 +41,12 @@ Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current:
   deeper shade of the drawdown colour in its strip. The tooltip lists the lines, the worst
   drawdown when inside it, and up to three trades that closed on the bar. Colours
   are in Strategy settings, the same for every strategy (`report_colors`).
+  **First trade / All bars** (the contributor's point on PR #9: a strategy that
+  trades late leaves most of the plot empty): by default the chart starts at the
+  bar before the first fill (`Curves::start`, so the line sets off from 0) and
+  zoom/pan stay after it (`View::floor`); All bars from the first bar. Saved in
+  `report_start` (`all` or `first`). Buy & hold still starts at the first bar's
+  open, so its line agrees with the report's figure.
 - Chart: `Chart::marks` (fills as arrows with "Long +1" labels, dashed entry→exit links,
   the open position's average price) and `Chart::paper` (paper position solid, orders
   dashed, with tags).
