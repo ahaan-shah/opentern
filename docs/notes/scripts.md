@@ -133,6 +133,39 @@ Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current:
 - Licences: mlua/Luau, rquickjs/QuickJS (MIT), swc (Apache-2.0): fine for the
   MIT app; list them in `THIRD-PARTY-LICENSES.txt` at Phase 14.
 
+## Whole-history runs off the UI thread (Nov 2026, after PR #12)
+- `app/src/chart/jobs.rs`. `Chart::run_study(i, full)` is the one place a
+  study runs from the first bar; for a script (`Instance::runs_elsewhere`:
+  has a factory, not Python) with bars it starts a `Job` on a rayon pool of
+  cores − 1 threads (max 8, 32 MB stacks for Pine's recursion) instead.
+  Built-ins stay in place (milliseconds). Python is unchanged (its own process).
+- The data is never held back: bars and ticks reach the chart at once; only
+  the script's result comes later. Meanwhile the study isn't stepped (its
+  output just grows with the bars) and its last result stays up.
+  `Chart::poll_jobs` (every frame, after the hub batch) swaps the result in,
+  steps it over the ticks since (only if the bars moved: `varip` counts runs),
+  then reruns its readers. `jobs::fits` checks the run's bars are still the
+  chart's (all but the last unchanged) or it reruns.
+- A newer run for a study drops the older `Job` (dropping cancels it;
+  `Instance::recompute_until` checks every 64 bars). A panic is caught on the
+  pool: `Chart::crashed` → the script's error ("Opentern hit an internal
+  error…"), the rest goes on. While a run is out, `after_pine_run` keeps the
+  last error and logs.
+- What's shown stays in line meanwhile (`Instance::realign`): older history
+  in front shifts plots and bar-index drawings; other new bars (symbol,
+  timeframe, chart type, ADJ) blank the script until it's back; strategies
+  always start over (their trades count bars).
+- Ticks: the hub loop uses `Chart::apply_deferred` and `settle`s each chart
+  once per batch. Brick/line charts (Renko, Kagi, Line break, P&F) step on a
+  tick when every closed bar is unchanged (`rebuild_with(true)`), instead of
+  running everything again.
+- The legend spins (11 px, after 150 ms) while a run is out.
+- Tests: `chart::jobs::tests` (same results bit for bit as in place, ticks
+  during a run, cancelling, panics, load more, bricks). `background` is off in
+  tests unless `jobs::IN_TESTS` is set on the thread.
+  `four_heavy_charts_frame_times` (ignored, release) measures the UI's longest
+  frame; `timing_heavy_script` in Pine's conformance tests the script itself.
+
 ## Feeds: other symbols and timeframes in Pine (Oct 2026)
 - `opentern_pine::Env::feeds` (`Feeds` = shared map `"SYMBOL|tf"` → bars). A
   `request.security` on another symbol, or below the chart's timeframe, or

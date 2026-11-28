@@ -370,6 +370,7 @@ impl App {
         }
         app.onboarding = crate::onboarding::wanted(&mut app.store, fresh);
         app.python_notice = crate::pywatch::PyWatch::at_launch(app.scripts_dir(), &app.egui_ctx);
+        crate::chart::jobs::set_waker(&app.egui_ctx);
         // After an update: what changed (a new workspace has onboarding instead).
         if let Some(c) = crate::whatsnew::at_launch(&mut app.store, demo)
             && app.onboarding.is_none()
@@ -1931,7 +1932,7 @@ impl App {
                 | Event::Lot { chart, .. }
                 | Event::Corporate { chart, .. }) => {
                     if chart == self.chart.id {
-                        self.chart.apply(e);
+                        self.chart.apply_deferred(e);
                     } else if self.chart.owns_compare(chart) {
                         self.chart.apply_compare(e);
                     } else if let Some(c) = self
@@ -1942,13 +1943,20 @@ impl App {
                         .find(|c| c.id == chart || c.owns_compare(chart))
                     {
                         if c.id == chart {
-                            c.apply(e);
+                            c.apply_deferred(e);
                         } else {
                             c.apply_compare(e);
                         }
                     }
                 }
             }
+        }
+        // The batch's ticks step each chart's studies once, and scripts'
+        // runs that are back go up.
+        let slots = self.slots.iter_mut().flatten().map(|s| &mut s.chart);
+        for c in std::iter::once(&mut self.chart).chain(slots) {
+            c.settle();
+            c.poll_jobs();
         }
     }
 

@@ -17,11 +17,13 @@
 - **Several drawings at once.** Ctrl+click drawings (Cmd on a Mac) to pick more than one, or hold Ctrl and drag a box from an empty spot. Drag any of them to move them all; Delete removes them all (Ctrl+Z brings them back), and their bar sets one colour or locks them. From pull request #11's idea.
 
 ### Changed
+- **Heavy scripts no longer freeze the app.** A script works through a chart's whole history whenever the history, its inputs or its code change (opening a chart, switching to four charts, loading more history, a feed arriving). That now happens on spare cores, all charts at once, while prices, the watchlist, search and alerts keep moving; the script's last result stays up and a small spinner shows in its legend row if it takes a moment. Opening four charts with a heavy script went from a freeze of over a second to none, and the scripts are ready about three times sooner. A script that crashes stops only itself and says so in its row. Live ticks on Renko, Kagi, Line break and Point & Figure charts no longer rerun scripts from the first bar, and a burst of ticks steps them once. Thanks to the author of pull request #12, who found the freeze; their Pine speed-up (method calls looked up once, not on every call) makes heavy scripts about 40% faster.
 - **Notifications pop up** as small cards at the app's top right, in the look of the dialogs, for every notification (alerts that fire, snapshots, updates, paper trading). Point at one to keep it; click it to open what it's about, or × to put it away.
 - **Neater handles.** A selected drawing's points are small white dots in a ring of its colour, a little bigger under the pointer; a text's turning knob shows a turn arrow.
 - **Calmer side panels.** Alerts, the Object tree and data window, and Notifications have rounded rows that light up under the pointer, as the watchlist's, with more room between lines and no rules between rows. The Object tree's buttons show on hover (hidden and locked ones stay shown), drawings show their text, and its headings are in plain case.
 
 ### Fixed
+- **Saving a layout straight after opening it keeps its scripts** (ones not started yet were left out). Found in pull request #12.
 - **Drawings use the colours you pick.** Long and short positions' two colour buttons set the target and stop zones (they used to change an unseen line), volume profile drawings' set the up and down volume, and price and date ranges' label follows the drawing's colour when the move is up.
 - **The active chart's outline in a multi-chart layout** follows the rounded corners of the chart area.
 - **The watchlist no longer flashes an old price** when you open a symbol: it showed the chart's cached last close for a moment, until fresh prices came in.

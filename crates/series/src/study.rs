@@ -638,6 +638,30 @@ impl Output {
         }
     }
 
+    /// Makes room for `k` bars in front (older history arrived).
+    pub fn prepend(&mut self, k: usize) {
+        fn front<T: Clone>(v: &mut Vec<T>, k: usize, x: T) {
+            v.splice(0..0, std::iter::repeat_n(x, k));
+        }
+        for r in &mut self.raw {
+            front(r, k, 0);
+        }
+        for r in &mut self.fill_raw {
+            front(r, k, 0);
+        }
+        front(&mut self.bg, k, 0);
+        front(&mut self.bar, k, 0);
+        for p in &mut self.plots {
+            front(p, k, f64::NAN);
+        }
+        for c in &mut self.colors {
+            front(c, k, 0);
+        }
+        for f in &mut self.fills {
+            front(f, k, 0);
+        }
+    }
+
     /// Colours of bars before `i`.
     pub fn write_past(&mut self, i: usize, past: &[(bool, usize, u32)]) {
         for (bar, back, c) in past {
@@ -707,6 +731,9 @@ pub struct Instance {
     /// Other indicators' plots its `Source` inputs read (set by the chart
     /// before each run).
     links: Links,
+    /// The study it replaced, whose state (a strategy's trades) shows until
+    /// this one has run (`show_meanwhile`).
+    meanwhile: Option<Box<dyn Study>>,
 }
 
 impl Instance {
@@ -753,6 +780,7 @@ impl Instance {
             meta,
             inputs,
             links: Vec::new(),
+            meanwhile: None,
         }
     }
 
@@ -778,16 +806,34 @@ impl Instance {
     /// Starts over on a new series (new history, changed inputs).
     /// The committed study state (for strategies' trades).
     pub fn state(&self) -> Option<&dyn std::any::Any> {
-        self.committed.as_any()
+        match &self.meanwhile {
+            Some(m) => m.as_any(),
+            None => self.committed.as_any(),
+        }
     }
 
     /// The state including the forming bar (a script's drawings and
     /// errors as they stand now).
     pub fn latest_state(&self) -> Option<&dyn std::any::Any> {
-        match &self.forming {
-            Some(f) => f.as_any(),
-            None => self.committed.as_any(),
+        match (&self.meanwhile, &self.forming) {
+            (Some(m), _) => m.as_any(),
+            (None, Some(f)) => f.as_any(),
+            (None, None) => self.committed.as_any(),
         }
+    }
+
+    /// Shows what `old` showed (plots, drawings, its state) until this one
+    /// has run: a script rerunning off the UI thread after new inputs or
+    /// code doesn't blank meanwhile. Only when its outputs are the same.
+    pub fn show_meanwhile(&mut self, old: Instance) {
+        if old.out.plots.len() != self.out.plots.len() || old.out.fills.len() != self.out.fills.len() {
+            return;
+        }
+        let n = self.out.bg.len().max(old.out.bg.len());
+        self.out = old.out;
+        self.out.resize(n);
+        self.drawings = old.drawings;
+        self.meanwhile = Some(old.forming.unwrap_or(old.committed));
     }
 
     /// The same study (built-in, factory or external) with new inputs.
@@ -829,12 +875,26 @@ impl Instance {
     }
 
     pub fn recompute(&mut self, bars: &[Bar], sessions: &[bool], tf: Timeframe) {
+        self.recompute_until(bars, sessions, tf, &std::sync::atomic::AtomicBool::new(false));
+    }
+
+    /// [`Instance::recompute`] that gives up when `stop` is set (checked
+    /// every few bars), for a run off the UI thread whose result is no
+    /// longer wanted. Returns whether it finished.
+    pub fn recompute_until(
+        &mut self,
+        bars: &[Bar],
+        sessions: &[bool],
+        tf: Timeframe,
+        stop: &std::sync::atomic::AtomicBool,
+    ) -> bool {
         if self.external {
             self.out.resize(bars.len());
-            return;
+            return true;
         }
         self.committed = self.build();
         self.forming = None;
+        self.meanwhile = None;
         self.done = 0;
         self.seen = 0;
         self.loaded = bars.len();
@@ -855,17 +915,27 @@ impl Instance {
         }
         self.out.bg.clear();
         self.out.bar.clear();
-        self.update(bars, sessions, tf);
+        self.update_until(bars, sessions, tf, Some(stop))
     }
 
     /// Catches up after the forming bar changed or new bars arrived: every
     /// bar but the last is final and stepped once; the last is computed on
     /// a throwaway clone.
     pub fn update(&mut self, bars: &[Bar], sessions: &[bool], tf: Timeframe) {
+        self.update_until(bars, sessions, tf, None);
+    }
+
+    fn update_until(
+        &mut self,
+        bars: &[Bar],
+        sessions: &[bool],
+        tf: Timeframe,
+        stop: Option<&std::sync::atomic::AtomicBool>,
+    ) -> bool {
         let n = bars.len();
         self.out.resize(n);
         if n == 0 || self.external {
-            return;
+            return true;
         }
         if self.loaded == 0 {
             self.loaded = n;
@@ -873,6 +943,9 @@ impl Instance {
         let session = |i: usize| sessions.get(i).copied().unwrap_or(false);
         while self.done < n - 1 {
             let i = self.done;
+            if i.is_multiple_of(64) && stop.is_some_and(|s| s.load(std::sync::atomic::Ordering::Relaxed)) {
+                return false;
+            }
             // The bar that was forming has closed.
             if i + 1 == self.seen
                 && let Some(last) = self.forming.as_ref().and_then(|f| f.as_any())
@@ -918,6 +991,35 @@ impl Instance {
         self.out.write(n - 1, &self.scratch);
         self.drawings = forming.drawings().filter(|d| !d.is_empty()).map(std::sync::Arc::new);
         self.forming = Some(forming);
+        true
+    }
+
+    /// Whether a whole-history run can go off the UI thread: a script
+    /// (built by a factory). Built-ins are fast enough to run in place.
+    pub fn runs_elsewhere(&self) -> bool {
+        self.factory.is_some() && !self.external
+    }
+
+    /// Keeps what's shown in line with the bars while a new run is on its
+    /// way: `older` bars arrived in front of the ones it was run on (its
+    /// plots and drawings move along), or, with `None`, the bars are
+    /// different ones (nothing is shown until the run is back).
+    pub fn realign(&mut self, older: Option<usize>, n: usize) {
+        match older {
+            Some(k) if k > 0 => {
+                self.out.prepend(k);
+                if let Some(d) = &self.drawings {
+                    let mut d = (**d).clone();
+                    d.shift_bars(k as i64);
+                    self.drawings = Some(std::sync::Arc::new(d));
+                }
+            }
+            Some(_) => {}
+            None => {
+                *self = self.with_inputs(&self.inputs.clone());
+                self.out.resize(n);
+            }
+        }
     }
 }
 

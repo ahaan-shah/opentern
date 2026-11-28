@@ -3612,6 +3612,9 @@ msgstr ""
 msgid "Opentern export"
 msgstr ""
 
+msgid "Opentern hit an internal error running this script."
+msgstr ""
+
 msgid "Opentern in your language"
 msgstr ""
 

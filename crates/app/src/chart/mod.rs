@@ -4,6 +4,7 @@
 
 pub mod draw;
 pub mod drawing_ui;
+pub mod jobs;
 use crate::i18n::{msg, nt};
 pub(crate) mod paint;
 pub mod profile;
@@ -279,6 +280,15 @@ pub struct Chart {
     pub pending_scripts: Vec<SavedStudy>,
     /// A script's latest error, by study, shown in its legend row.
     pub study_errors: std::collections::HashMap<u64, String>,
+    /// Scripts' whole-history runs under way off the UI thread (`jobs.rs`).
+    jobs: Vec<jobs::Job>,
+    /// Whether such runs go off the UI thread (off in tests, which read
+    /// results straight after a change).
+    pub background: bool,
+    /// Scripts that panicked on their thread, with what they said.
+    pub crashed: std::collections::HashMap<u64, String>,
+    /// Ticks arrived whose studies haven't been stepped yet (`settle`).
+    studies_due: bool,
     /// The symbol's timezone (sessions) and the display timezone.
     pub sym_tz: TimeZone,
     pub tz: TimeZone,
@@ -482,6 +492,10 @@ impl Chart {
             data_version: 0,
             pending_scripts: Vec::new(),
             study_errors: Default::default(),
+            jobs: Vec::new(),
+            background: jobs::by_default(),
+            crashed: Default::default(),
+            studies_due: false,
         };
         c.apply_timezone();
         c
@@ -756,6 +770,9 @@ impl Chart {
                 pane: s.pane,
                 uid: s.uid,
             })
+            // Scripts not started yet (a layout saved straight after
+            // loading) are kept too.
+            .chain(self.pending_scripts.iter().cloned())
             .collect()
     }
 
@@ -971,6 +988,36 @@ impl Chart {
     /// Runs study `i` over the bars, from the first (`full`) or only the
     /// new and forming ones, with the plots it reads as they stand.
     fn run_study(&mut self, i: usize, full: bool) {
+        let uid = self.studies[i].uid;
+        if full {
+            self.crashed.remove(&uid);
+            // A newer run replaces (and so cancels) one under way.
+            self.jobs.retain(|j| j.uid != uid);
+            if self.background && !self.bars.is_empty() && self.studies[i].inst.runs_elsewhere() {
+                let inst = &self.studies[i].inst;
+                let work = jobs::Work {
+                    meta: inst.meta,
+                    inputs: inst.inputs.clone(),
+                    factory: inst.factory().expect("a script has its factory"),
+                    links: self.links_for(i),
+                    bars: std::sync::Arc::new(self.bars.clone()),
+                    sessions: std::sync::Arc::new(self.sessions.clone()),
+                    tf: self.tf,
+                };
+                if let Some(job) = jobs::Job::start(uid, work) {
+                    self.jobs.push(job);
+                    // The last result stays up until the new one is back.
+                    let n = self.bars.len();
+                    self.studies[i].inst.out.resize(n);
+                    return;
+                }
+            }
+        } else if self.computing(uid) {
+            // It's stepped once its run is back.
+            let n = self.bars.len();
+            self.studies[i].inst.out.resize(n);
+            return;
+        }
         let links = self.links_for(i);
         let (bars, sess, tf) = (&self.bars, &self.sessions, self.tf);
         let s = &mut self.studies[i];
@@ -1077,9 +1124,18 @@ impl Chart {
         };
         let s = &mut self.studies[i];
         s.look = s.look.fitted(inst.meta);
-        s.inst = inst;
+        let old = std::mem::replace(&mut s.inst, inst);
         self.run_study(i, true);
+        self.keep_shown(i, old);
         self.refresh_readers(uid);
+    }
+
+    /// While study `i` reruns off the UI thread, what it showed before
+    /// stays up (see [`Instance::show_meanwhile`]).
+    fn keep_shown(&mut self, i: usize, old: Instance) {
+        if self.computing(self.studies[i].uid) {
+            self.studies[i].inst.show_meanwhile(old);
+        }
     }
 
     pub fn bars_arc(&self) -> std::sync::Arc<Vec<Bar>> {
@@ -1145,6 +1201,8 @@ impl Chart {
             return;
         };
         let pane = self.studies.remove(i).pane;
+        self.jobs.retain(|j| j.uid != uid);
+        self.crashed.remove(&uid);
         if pane != 0 && !self.studies.iter().any(|s| s.pane == pane) {
             self.panes.retain(|p| p.id != pane);
         }
@@ -1184,6 +1242,8 @@ impl Chart {
     pub fn lift_study(&mut self, uid: u64) {
         if let Some(i) = self.studies.iter().position(|s| s.uid == uid) {
             let pane = self.studies.remove(i).pane;
+            self.jobs.retain(|j| j.uid != uid);
+            self.crashed.remove(&uid);
             if pane != 0 && !self.studies.iter().any(|s| s.pane == pane) {
                 self.panes.retain(|p| p.id != pane);
             }
@@ -1200,8 +1260,10 @@ impl Chart {
             // Keeps how the study is built (a script's factory, or outputs
             // that come from a Python process).
             let was = self.studies[i].inst.levels();
-            self.studies[i].inst = self.studies[i].inst.with_inputs(inputs);
+            let fresh = self.studies[i].inst.with_inputs(inputs);
+            let old = std::mem::replace(&mut self.studies[i].inst, fresh);
             self.run_study(i, true);
+            self.keep_shown(i, old);
             self.refresh_readers(uid);
             let s = &mut self.studies[i];
             // Levels follow the inputs they're made of, unless they've
@@ -1224,6 +1286,77 @@ impl Chart {
         for i in self.study_order() {
             self.run_study(i, true);
         }
+    }
+
+    /// Whether study `uid`'s whole-history run is under way.
+    pub fn computing(&self, uid: u64) -> bool {
+        self.jobs.iter().any(|j| j.uid == uid)
+    }
+
+    /// How long study `uid`'s run has been under way, if it is.
+    pub fn computing_for(&self, uid: u64) -> Option<std::time::Duration> {
+        self.jobs.iter().find(|j| j.uid == uid).map(|j| j.started.elapsed())
+    }
+
+    /// Before the scripts rerun on new bars: see [`Instance::realign`].
+    /// A strategy's trades count bars, so it starts over rather than move.
+    fn realign_pending(&mut self, older: Option<usize>) {
+        if !self.background || !jobs::available() {
+            return;
+        }
+        let n = self.bars.len();
+        for s in &mut self.studies {
+            if s.inst.runs_elsewhere() {
+                let strategy = s.inst.state().and_then(crate::strategy::broker_of).is_some();
+                s.inst.realign(older.filter(|_| !strategy), n);
+            }
+        }
+    }
+
+    /// Takes the scripts' runs that are back (every frame). Each is
+    /// stepped over the ticks since it started, then the studies that read
+    /// it run again. Returns whether any came back.
+    pub fn poll_jobs(&mut self) -> bool {
+        if self.jobs.is_empty() {
+            return false;
+        }
+        let mut back = Vec::new();
+        self.jobs.retain(|j| match j.poll() {
+            Some(r) => {
+                back.push((j.uid, r, j.bars.clone()));
+                false
+            }
+            None => true,
+        });
+        if back.is_empty() {
+            return false;
+        }
+        for (uid, result, ran_on) in back {
+            let Some(i) = self.studies.iter().position(|s| s.uid == uid) else {
+                continue;
+            };
+            match result {
+                // The bars changed under it in a way no newer run caught:
+                // a stale result is never shown.
+                Ok(_) if !jobs::fits(&ran_on, &self.bars) => self.run_study(i, true),
+                Ok(inst) => {
+                    self.studies[i].inst = inst;
+                    // Over the ticks since it started (none: its forming bar
+                    // must not run twice, `varip` counts runs).
+                    if *ran_on != self.bars {
+                        self.run_study(i, false);
+                    }
+                    self.refresh_readers(uid);
+                }
+                Err(why) => {
+                    let n = self.bars.len();
+                    self.studies[i].inst.realign(None, n);
+                    self.crashed.insert(uid, why);
+                }
+            }
+        }
+        self.touch();
+        true
     }
 
     pub fn last_index(&self) -> f64 {
@@ -1332,6 +1465,13 @@ impl Chart {
 
     /// Applies a data event meant for this chart.
     pub fn apply(&mut self, e: Event) {
+        self.apply_deferred(e);
+        self.settle();
+    }
+
+    /// [`Chart::apply`], leaving the studies' step for ticks to
+    /// [`Chart::settle`]: a batch of ticks steps them once, on the newest.
+    pub fn apply_deferred(&mut self, e: Event) {
         let newest = match &e {
             Event::Bars { bars, .. } => bars.last(),
             Event::Tick { bar, .. } => Some(bar),
@@ -1355,7 +1495,7 @@ impl Chart {
         }
         match e {
             Event::Bars { bars, complete, .. } => self.replace_bars(bars, complete),
-            Event::Tick { bar, .. } => self.tick(bar),
+            Event::Tick { bar, .. } => self.tick_bars(bar),
             Event::Status { status, .. } => self.status = status,
             Event::Lot { min_qty, .. } => {
                 self.symbol.min_qty = min_qty;
@@ -1380,10 +1520,18 @@ impl Chart {
         };
         let following = self.following();
         self.raw = bars;
-        self.bars = self.display();
+        let shown = self.display();
+        let old = std::mem::replace(&mut self.bars, shown);
         self.complete = complete;
         self.asked_more = false;
         self.sessions = sessions(&self.bars, self.tf, &self.sym_tz);
+        // Scripts rerun off the UI thread: what they showed stays in line
+        // with the bars until then.
+        let older = old.first().and_then(|o| {
+            let k = self.bars.iter().position(|b| b.time == o.time)?;
+            jobs::fits(&old, &self.bars[k..]).then_some(k)
+        });
+        self.realign_pending(older);
         self.recompute_all();
         let saved = if was_empty { self.pending_view.take() } else { None };
         if let Some(v) = saved {
@@ -1402,6 +1550,21 @@ impl Chart {
     }
 
     fn tick(&mut self, bar: Bar) {
+        self.tick_bars(bar);
+        self.settle();
+    }
+
+    /// Steps the studies over the ticks that came since they last were.
+    pub fn settle(&mut self) {
+        if std::mem::take(&mut self.studies_due) {
+            for i in self.study_order() {
+                self.run_study(i, false);
+            }
+        }
+    }
+
+    /// A tick into the bars; the studies are stepped by `settle`.
+    fn tick_bars(&mut self, bar: Bar) {
         let following = self.following();
         // The newest bars are never scaled (no dividend comes after them).
         match self.raw.last_mut() {
@@ -1421,7 +1584,7 @@ impl Chart {
             }
             // Bricks, lines and columns: built again from all the bars.
             _ => {
-                self.rebuild();
+                self.rebuild_with(true);
                 if following {
                     self.view.right = self.last_index() + RIGHT_MARGIN;
                 }
@@ -1450,9 +1613,7 @@ impl Chart {
                 }
             }
         }
-        for i in self.study_order() {
-            self.run_study(i, false);
-        }
+        self.studies_due = true;
     }
 
     /// The bars to show: raw (or adjusted for dividends), then changed by
@@ -1478,10 +1639,22 @@ impl Chart {
     /// Builds the shown bars again from the raw ones (chart type or ADJ
     /// changed) and recomputes the studies.
     pub fn rebuild(&mut self) {
+        self.rebuild_with(false);
+    }
+
+    /// [`Chart::rebuild`]; for a `tick` that left every closed bar as it
+    /// was (a brick still forming), the studies only step over the new end.
+    fn rebuild_with(&mut self, tick: bool) {
         let following = self.following();
-        self.bars = self.display();
+        let shown = self.display();
+        let old = std::mem::replace(&mut self.bars, shown);
         self.sessions = sessions(&self.bars, self.tf, &self.sym_tz);
-        self.recompute_all();
+        if tick && !old.is_empty() && jobs::fits(&old, &self.bars) {
+            self.studies_due = true;
+        } else {
+            self.realign_pending(None);
+            self.recompute_all();
+        }
         self.data_version += 1;
         if following {
             self.view.right = self.last_index() + RIGHT_MARGIN;

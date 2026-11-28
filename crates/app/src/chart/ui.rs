@@ -3505,6 +3505,21 @@ fn legend(
                     xx = r.right() + 8.0;
                 }
             }
+            // A script working through its history (off the UI thread),
+            // once it takes long enough to notice.
+            const SPIN_AFTER: std::time::Duration = std::time::Duration::from_millis(150);
+            match chart.computing_for(uid) {
+                Some(t) if t < SPIN_AFTER => ui.ctx().request_repaint_after(SPIN_AFTER - t),
+                _ => {}
+            }
+            if chart.computing_for(uid).is_some_and(|t| t >= SPIN_AFTER) {
+                let r = Rect::from_min_size(pos2(xx, pos.y + 2.0), vec2(11.0, 11.0));
+                egui::Spinner::new()
+                    .size(11.0)
+                    .color(motion::with_alpha(pal.text, 0.5 * dim))
+                    .paint_at(ui, r);
+                xx = r.right() + 8.0;
+            }
             if let Some(err) = chart.study_errors.get(&uid) {
                 let first = err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or(err);
                 let r = painter.text(

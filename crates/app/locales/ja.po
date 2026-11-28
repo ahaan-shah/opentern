@@ -3612,6 +3612,9 @@ msgstr "Openternを起動できませんでした"
 msgid "Opentern export"
 msgstr "Openternエクスポート"
 
+msgid "Opentern hit an internal error running this script."
+msgstr "このスクリプトの実行中に Opentern で内部エラーが発生しました。"
+
 msgid "Opentern in your language"
 msgstr "あなたの言語で使える Opentern"
 
