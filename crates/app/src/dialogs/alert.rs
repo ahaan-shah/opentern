@@ -223,6 +223,7 @@ impl AlertForm {
         let max_h = (ui.ctx().content_rect().height() - 190.0).max(200.0);
         let close = frame(ui, t, title, 500.0, |ui| {
             egui::ScrollArea::vertical()
+                .auto_shrink([false, true])
                 .max_height(max_h)
                 .show(ui, |ui| self.form(ui, app, t));
             self.buttons(ui, app, editing, &mut done);

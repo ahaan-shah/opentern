@@ -129,7 +129,10 @@ fn note(ui: &mut Ui, t: &Theme, text: &str) {
 impl Providers {
     pub fn show(&mut self, ui: &mut Ui, app: &mut App, t: &Theme) -> Done {
         let mut done = Done::Keep;
-        let max_h = (ui.ctx().content_rect().height() - 190.0).max(200.0);
+        // Room for the title, the note above the fields, an error and the
+        // buttons; the fields scroll on short windows.
+        let error = if self.error.is_empty() { 0.0 } else { 26.0 };
+        let max_h = (ui.ctx().content_rect().height() - 270.0 - error).max(200.0);
         let close = frame(ui, t, tr("Data providers"), 480.0, |ui| {
             note(
                 ui,
@@ -140,6 +143,7 @@ impl Providers {
                 ),
             );
             egui::ScrollArea::vertical()
+                .auto_shrink([false, true])
                 .max_height(max_h)
                 .show(ui, |ui| self.fields(ui, t));
             if !self.error.is_empty() {

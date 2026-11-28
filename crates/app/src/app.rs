@@ -701,6 +701,13 @@ impl App {
                 &w["search:".len()..].to_uppercase(),
             ))),
             "python-notice" => Some(Modal::PythonNotice),
+            // A strategy's Properties (put one on with `script:<file>` first).
+            "strategy-props" => {
+                if let Some(uid) = self.scripts.iter().find_map(|r| r.uid) {
+                    self.open_strategy_props(uid);
+                }
+                return;
+            }
             "paper-account" => {
                 self.open_paper_account(true);
                 self.modal.take()

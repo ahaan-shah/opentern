@@ -74,9 +74,18 @@ Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current:
 - Shortcuts: Alt+T/H/V/F (trend, horizontal, vertical, Fib), Delete, Esc, Ctrl+Z/Y.
 
 ## Phase 11 (done): power features
-- Wheel on a price scale zooms its range around the midpoint. Wheel on the
-  time scale zooms horizontally around the right edge. A left-button drag to
-  the right on the time scale zooms out.
+- Wheel on a price scale zooms its range around the midpoint (hit-tested by
+  the scale's area, so it works over an alert's price tag too). Wheel on the
+  time scale zooms horizontally around the right edge. Dragging the time
+  scale uses TradingView's maths (lightweight-charts `TimeScale::scaleTo`):
+  bar width = width at the start × (right − x) / (right − x at the start), so
+  the date grabbed stays under the pointer; toward the right edge zooms out.
+- Dragging the chart pans the price only while autoscale is off, as in
+  lightweight-charts (`PriceScale::startScroll`/`scrollTo` return early when
+  auto): with it on, a drag only scrolls through time. A vertical twitch used
+  to end autoscale, so zooming afterwards squashed the candles.
+- A scroll area that holds a form needs `auto_shrink([false, true])`, or it
+  shrinks to the form and its scrollbar lands mid-dialog.
 - **Chart types** (`chart/transform.rs`, `draw_series`): bars, candles, hollow,
   columns, line, line with markers, step, area, baseline (level % of pane height),
   high-low, Heikin Ashi, Renko, Line Break, Kagi, Point & figure. HA, Renko, Line

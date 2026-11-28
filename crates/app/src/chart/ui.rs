@@ -70,6 +70,9 @@ pub struct ChartUi {
     pub hover_index: Option<usize>,
     /// Which pane a scale drag started on.
     scale_drag: Option<usize>,
+    /// The time axis being dragged: the bar width and the pointer's x
+    /// when it started.
+    time_drag: Option<(f32, f32)>,
     divider_drag: Option<usize>,
     /// Another chart's crosshair time, to mirror (multi-chart sync).
     pub sync_cross: Option<i64>,
@@ -95,6 +98,7 @@ impl Default for ChartUi {
             main_rect: Rect::NOTHING,
             hover_index: None,
             scale_drag: None,
+            time_drag: None,
             divider_drag: None,
             sync_cross: None,
             hover_time: None,
@@ -739,17 +743,19 @@ pub fn show(
     if plot_resp.dragged() && !drawing_used && !paper_used && !plus_used && !alert_used {
         let d = plot_resp.drag_delta();
         chart.view.right -= (d.x / chart.view.bar_w) as f64;
-        // Dragging vertically pans the price too, which ends autoscale.
+        // Dragging vertically pans the price only once autoscale is off
+        // (by dragging the price scale or the "A" button), as on
+        // TradingView: with it on, a drag only scrolls through time.
         if d.y.abs() > 0.0
             && let Some(k) = plot_resp
                 .interact_pointer_pos()
                 .and_then(|p| geos.iter().position(|g| g.rect.contains(p)))
+            && !chart.panes[k].scale.auto
         {
             let g = &geos[k];
             let pane = &mut chart.panes[k];
             let dv = |v: f64| g.y.value(g.y.y(v) - d.y);
             let (lo, hi) = (dv(pane.scale.lo), dv(pane.scale.hi));
-            pane.scale.auto = false;
             pane.scale.lo = lo;
             pane.scale.hi = hi;
         }
@@ -810,7 +816,7 @@ pub fn show(
     {
         let f = (f64::from(scale_resp.drag_delta().y) * 0.006).exp();
         zoom_price(&mut chart.panes[k].scale, geos[k].y.log, f);
-    } else if scale_resp.hovered()
+    } else if ui.rect_contains_pointer(scale_col)
         && let Some(f) = price_wheel
         && let Some(k) = pointer.and_then(|p| geos.iter().position(|g| g.rect.y_range().contains(p.y)))
     {
@@ -958,27 +964,32 @@ pub fn show(
             }
         }
     }
-    // Time axis: wheel or drag to zoom, keeping the right edge.
+    // Time axis: wheel or drag to zoom, keeping the right edge. A drag
+    // works as TradingView's: the bars' width follows the pointer's
+    // distance from the right edge, so the date grabbed stays under it
+    // (toward the edge squeezes the bars).
     let time_resp = ui.interact(
         time_axis,
         Id::new(("chart-time", chart.id)),
         sense(Sense::click_and_drag()),
     );
-    let time_zoom = if time_resp.dragged() {
-        let dx = time_resp.drag_delta().x;
-        let dx = if time_resp.dragged_by(egui::PointerButton::Primary) {
-            -dx
-        } else {
-            dx
-        };
-        Some(dx * 0.006)
+    if time_resp.drag_started() {
+        let x0 = ui.input(|i| i.pointer.press_origin()).map(|p| p.x);
+        cui.time_drag = x0.map(|x| (chart.view.bar_w, x));
+    }
+    if time_resp.dragged()
+        && let (Some((w0, x0)), Some(p)) = (cui.time_drag, time_resp.interact_pointer_pos())
+    {
+        let right = plot_all.right();
+        let (from, to) = (right - x0, right - p.x);
+        if from > 1.0 && to > 1.0 {
+            chart.view.bar_w = (w0 * to / from).clamp(0.4, 80.0);
+        }
     } else if time_resp.hovered() && wheel != 0.0 {
-        Some(wheel * 0.003)
-    } else {
-        None
-    };
-    if let Some(step) = time_zoom {
-        chart.view.bar_w = (chart.view.bar_w * step.exp()).clamp(0.4, 80.0);
+        chart.view.bar_w = (chart.view.bar_w * (wheel * 0.003).exp()).clamp(0.4, 80.0);
+    }
+    if time_resp.drag_stopped() {
+        cui.time_drag = None;
     }
     if time_resp.double_clicked() {
         chart.reset_view();

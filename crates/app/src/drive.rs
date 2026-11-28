@@ -930,6 +930,48 @@ mod tests {
     }
 
     #[test]
+    fn the_wheel_over_an_alert_tag_zooms_the_price_scale() {
+        use opentern_engine::alerts::{Alert, Condition, Op};
+        let mut d = Driver::new("alert-tag-wheel");
+        let s = &d.app.chart.panes[0].scale;
+        let at = (s.hi + s.lo) / 2.0;
+        d.app.save_alert(Alert {
+            symbol: d.app.chart.symbol.id.clone(),
+            condition: Condition::Price {
+                op: Op::Crossing,
+                value: at,
+            },
+            active: true,
+            ..Alert::default()
+        });
+        d.app.chart.style.alert_lines = true;
+        d.frame(vec![]);
+        d.frame(vec![]);
+        let tag = d.app.chart_ui.alert_tags.first().expect("an alert tag on the scale").1;
+        let range = |d: &Driver| d.app.chart.panes[0].scale.hi - d.app.chart.panes[0].scale.lo;
+        let before = range(&d);
+        d.scroll(tag.center(), 12.0);
+        assert!(range(&d) < before, "the wheel over an alert's price tag did nothing");
+    }
+
+    #[test]
+    fn dragging_the_chart_keeps_autoscale_on() {
+        let mut d = Driver::new("drag-autoscale");
+        assert!(d.app.chart.panes[0].scale.auto);
+        let right = d.app.chart.view.right;
+        d.drag(d.at(0.5, 0.4), d.at(0.3, 0.6));
+        assert!(d.app.chart.view.right > right);
+        assert!(d.app.chart.panes[0].scale.auto);
+
+        // With autoscale off, the same drag moves the price too.
+        d.app.chart.panes[0].scale.auto = false;
+        let lo = d.app.chart.panes[0].scale.lo;
+        d.drag(d.at(0.5, 0.4), d.at(0.5, 0.6));
+        assert!(d.app.chart.panes[0].scale.lo > lo);
+        assert!(!d.app.chart.panes[0].scale.auto);
+    }
+
+    #[test]
     fn scale_gestures_zoom_the_hovered_axis_in_the_expected_direction() {
         let mut d = Driver::new("scale-gestures");
         let price = d.at(1.0, 0.5) + vec2(12.0, 0.0);
@@ -947,13 +989,26 @@ mod tests {
 
         let range = price_range(&d);
         d.scroll(time, 12.0);
+        // Smooth scrolling hands out the wheel over a few more frames.
+        for _ in 0..60 {
+            d.frame(vec![]);
+        }
         let zoomed = d.app.chart.view.bar_w;
         assert!(zoomed > bar_w);
         assert_eq!(price_range(&d), range);
 
+        // As on TradingView, the bars' width follows the pointer's distance
+        // from the right edge: the date grabbed stays under the pointer.
+        let right = d.app.chart_ui.main_rect.right();
         d.drag(time, time + vec2(72.0, 0.0));
-        assert!(d.app.chart.view.bar_w < zoomed);
+        let squeezed = d.app.chart.view.bar_w;
+        assert!(squeezed < zoomed);
+        let want = zoomed * (right - time.x - 72.0) / (right - time.x);
+        assert!((squeezed - want).abs() < 0.05, "{squeezed} vs {want}");
         assert_eq!(price_range(&d), range);
+        // And back the other way.
+        d.drag(time, time - vec2(72.0, 0.0));
+        assert!(d.app.chart.view.bar_w > squeezed);
     }
 
     #[test]

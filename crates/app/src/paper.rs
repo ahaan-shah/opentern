@@ -890,26 +890,29 @@ impl App {
         ];
         header(ui, t, &cols);
         let mut close = None;
-        egui::ScrollArea::vertical().id_salt("paper-pos").show(ui, |ui| {
-            for p in &rows {
-                let last = prices.get(&p.symbol).copied();
-                let pnl = last.map(|l| (l - p.avg) * p.qty);
-                let cells = [
-                    (short(&p.symbol), t.text),
-                    (
-                        if p.qty > 0.0 { tr("Long") } else { tr("Short") }.to_string(),
-                        if p.qty > 0.0 { t.pos } else { t.neg },
-                    ),
-                    (qty_text(p.qty), t.text),
-                    (num(p.avg), t.text),
-                    (last.map(num).unwrap_or("—".into()), t.text2),
-                    (pnl.map(signed).unwrap_or("—".into()), tone(t, pnl.unwrap_or(0.0))),
-                ];
-                if row_with_action(ui, t, &cols, &cells, tr("Close")) {
-                    close = Some((p.symbol.clone(), last));
+        egui::ScrollArea::vertical()
+            .id_salt("paper-pos")
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                for p in &rows {
+                    let last = prices.get(&p.symbol).copied();
+                    let pnl = last.map(|l| (l - p.avg) * p.qty);
+                    let cells = [
+                        (short(&p.symbol), t.text),
+                        (
+                            if p.qty > 0.0 { tr("Long") } else { tr("Short") }.to_string(),
+                            if p.qty > 0.0 { t.pos } else { t.neg },
+                        ),
+                        (qty_text(p.qty), t.text),
+                        (num(p.avg), t.text),
+                        (last.map(num).unwrap_or("—".into()), t.text2),
+                        (pnl.map(signed).unwrap_or("—".into()), tone(t, pnl.unwrap_or(0.0))),
+                    ];
+                    if row_with_action(ui, t, &cols, &cells, tr("Close")) {
+                        close = Some((p.symbol.clone(), last));
+                    }
                 }
-            }
-        });
+            });
         if let Some((s, last)) = close {
             match last {
                 Some(l) => {
@@ -939,33 +942,36 @@ impl App {
         ];
         header(ui, t, &cols);
         let mut cancel = None;
-        egui::ScrollArea::vertical().id_salt("paper-ord").show(ui, |ui| {
-            for o in &rows {
-                let kind = if o.reduce_only {
-                    if matches!(o.kind, Kind::Limit(_)) {
-                        tr("Take profit")
+        egui::ScrollArea::vertical()
+            .id_salt("paper-ord")
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                for o in &rows {
+                    let kind = if o.reduce_only {
+                        if matches!(o.kind, Kind::Limit(_)) {
+                            tr("Take profit")
+                        } else {
+                            tr("Stop loss")
+                        }
                     } else {
-                        tr("Stop loss")
+                        o.kind.name()
+                    };
+                    let cells = [
+                        (short(&o.symbol), t.text),
+                        (
+                            if o.buy { tr("Buy") } else { tr("Sell") }.to_string(),
+                            if o.buy { t.pos } else { t.neg },
+                        ),
+                        (kind.to_string(), t.text2),
+                        (qty_text(o.qty), t.text),
+                        (o.kind.price(o.buy).map(num).unwrap_or("—".into()), t.text),
+                        (time_text(o.placed, &self.chart.tz), t.text2),
+                    ];
+                    if row_with_action(ui, t, &cols, &cells, tr("Cancel")) {
+                        cancel = Some(o.id);
                     }
-                } else {
-                    o.kind.name()
-                };
-                let cells = [
-                    (short(&o.symbol), t.text),
-                    (
-                        if o.buy { tr("Buy") } else { tr("Sell") }.to_string(),
-                        if o.buy { t.pos } else { t.neg },
-                    ),
-                    (kind.to_string(), t.text2),
-                    (qty_text(o.qty), t.text),
-                    (o.kind.price(o.buy).map(num).unwrap_or("—".into()), t.text),
-                    (time_text(o.placed, &self.chart.tz), t.text2),
-                ];
-                if row_with_action(ui, t, &cols, &cells, tr("Cancel")) {
-                    cancel = Some(o.id);
                 }
-            }
-        });
+            });
         if let Some(id) = cancel {
             self.paper.account.cancel(id);
             self.paper.status = nt!("Order cancelled.").into();

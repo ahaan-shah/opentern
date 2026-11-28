@@ -3308,6 +3308,7 @@ impl IndexEditor {
                     x += wd + 6.0;
                 }
                 egui::ScrollArea::vertical()
+                    .auto_shrink([false, true])
                     .id_salt("index-members")
                     .max_height(120.0)
                     .show(ui, |ui| {
