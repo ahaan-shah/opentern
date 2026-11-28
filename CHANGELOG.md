@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.9 (2026-11-29)
+
+Workspaces, text on lines and boxes, alert lines on the chart, position size, several drawings at once, resizable charts, heavy scripts that no longer freeze the app, and scales that zoom as on TradingView.
 
 ### New
 - **Collapse the legend.** A small button under the price chart's legend folds its indicator rows away so you can see the chart, and brings them back; each chart remembers it.
@@ -29,6 +31,7 @@
 ### Fixed
 - **Scripts that read another symbol can no longer crash the app.** A `request.security` call inside a helper function (common in large scripts such as SMC indicators) could run itself over and over until the app crashed, or give wrong values; it now gives the right ones, and a request that really does loop stops with a plain error. Thanks to the author of pull request #14.
 - **Scripts reading another symbol keep their live values.** Once a minute, the other symbols' prices are refreshed. That used to re-run every script on every chart from the first bar, resetting what they'd counted on live bars. Now only the scripts that read that symbol take in the new bars, and only on the newest bar; a refresh that fails keeps the prices they have. Thanks to the author of pull request #14.
+- **Strategy properties and Data providers fit small windows:** their settings scroll and the buttons stay in view, and form scrollbars sit at the dialog's right edge (Create alert, Data providers, Paper Trading's tables, an index's members).
 - **A legend with more indicators than fit** stays inside its pane: the last row says how many more there are (their names when you point at it), and clicking it opens the Object tree.
 - **Saving a layout straight after opening it keeps its scripts** (ones not started yet were left out). Found in pull request #12.
 - **Drawings use the colours you pick.** Long and short positions' two colour buttons set the target and stop zones (they used to change an unseen line), volume profile drawings' set the up and down volume, and price and date ranges' label follows the drawing's colour when the move is up.

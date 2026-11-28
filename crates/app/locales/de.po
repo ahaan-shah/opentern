@@ -1106,6 +1106,9 @@ msgstr "Coinbase hat keine {0}-Balken"
 msgid "Collapse panel"
 msgstr "Panel einklappen"
 
+msgid "Collapse the legend"
+msgstr "Legende einklappen"
+
 msgid "Collapse toolbar"
 msgstr "Symbolleiste einklappen"
 
@@ -1393,6 +1396,9 @@ msgstr "Krypto (Binance, Bybit, OKX, Coinbase, Kraken) und Yahoo brauchen nichts
 msgid "Crypto majors"
 msgstr "Krypto-Majors"
 
+msgid "Ctrl+click drawings, or Ctrl+drag a box around them, to move, recolour or delete them together."
+msgstr "Strg+Klick auf Zeichnungen oder ein Rahmen mit Strg+Ziehen, um sie zusammen zu verschieben, umzufärben oder zu löschen."
+
 msgid "Culture Day"
 msgstr "Tag der Kultur"
 
@@ -1637,6 +1643,9 @@ msgstr ""
 msgid "Drag across the Strategy Report's equity chart to see a range's profit, drawdown and trades. Percent, log scale and your own colours too."
 msgstr "Ziehe über den Kapitalchart im Strategiebericht, um Gewinn, Drawdown und Trades eines Bereichs zu sehen. Dazu Prozent, Log-Skala und eigene Farben."
 
+msgid "Drag the edge between charts to resize them, and press Alt+Enter to show one chart alone."
+msgstr "Zieh den Rand zwischen Charts, um ihre Größe zu ändern, und drück Alt+Enter, um einen Chart allein zu zeigen."
+
 msgid "Drag to scale · double-click to fit · right-click for options"
 msgstr "Ziehen zum Skalieren · Doppelklick zum Einpassen · Rechtsklick für Optionen"
 
@@ -1658,6 +1667,9 @@ msgstr "{what} zeichnen"
 
 msgid "Drawdown"
 msgstr "Drawdown"
+
+msgid "Drawing settings"
+msgstr "Zeicheneinstellungen"
 
 msgid "Drawing tools"
 msgstr "Zeichenwerkzeuge"
@@ -2100,6 +2112,9 @@ msgstr "Geometrische Formen"
 msgid "GitHub couldn't be reached. Check your connection and try again."
 msgstr "GitHub ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut."
 
+msgid "Give a trend line, a line or a rectangle text from the T on its bar. Drag a text's handles to size or turn it."
+msgstr "Gib einer Trendlinie, Linie oder einem Rechteck Text über das T in ihrer Leiste. Zieh an den Griffen eines Texts, um ihn zu vergrößern oder zu drehen."
+
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr "Gmail, Outlook und die meisten Anbieter verlangen ein App-Passwort: Erstelle eines in den Sicherheitseinstellungen deines Kontos."
 
@@ -2147,6 +2162,9 @@ msgstr "Hangul-Tag"
 
 msgid "Heatmap"
 msgstr "Heatmap"
+
+msgid "Heavy scripts don't freeze the app"
+msgstr "Schwere Skripte frieren die App nicht mehr ein"
 
 msgid "Heikin Ashi"
 msgstr "Heikin Ashi"
@@ -3484,6 +3502,9 @@ msgstr "Anzahl der Zeilen"
 msgid "Number of years"
 msgstr "Anzahl der Jahre"
 
+msgid "Numbered tabs above the top bar, each its own set of charts. Only the one you're on loads, so you can keep many. Alt+1 to 9 switches between them."
+msgstr "Nummerierte Tabs über der oberen Leiste, jeder mit eigenen Charts. Nur der offene lädt, also kannst du viele haben. Alt+1 bis 9 wechselt zwischen ihnen."
+
 #, message
 msgid "OANDA has no {0} bars"
 msgstr "OANDA hat keine {0}-Balken"
@@ -3667,6 +3688,9 @@ msgstr "Eröffnung"
 
 msgid "Optimize"
 msgstr "Optimieren"
+
+msgid "Or shows all bars: pick with the switch beside Regular and Percent in the Strategy Report."
+msgstr "Oder zeigt alle Bars: wähle es mit dem Schalter neben Normal und Prozent im Strategiebericht."
 
 msgid "Order cancelled."
 msgstr "Order storniert."
@@ -4335,6 +4359,9 @@ msgstr "Chartansicht zurücksetzen"
 msgid "Reset to default"
 msgstr "Auf Standard zurücksetzen"
 
+msgid "Resize and maximize charts"
+msgstr "Charts anpassen und maximieren"
+
 msgid "Respect for the Aged Day"
 msgstr "Tag der Achtung vor dem Alter"
 
@@ -4574,6 +4601,12 @@ msgstr "Skript fehlgeschlagen"
 msgid "Scripts"
 msgstr "Skripte"
 
+msgid "Scripts work through their history in the background, so prices and the rest of the app keep moving."
+msgstr "Skripte rechnen ihre Historie im Hintergrund durch, Kurse und der Rest der App laufen weiter."
+
+msgid "Scroll over the price or time scale to zoom it, as on TradingView."
+msgstr "Scroll über der Preis- oder Zeitskala, um sie zu zoomen, wie bei TradingView."
+
 msgid "Scroll to the most recent bar"
 msgstr "Zum neuesten Balken scrollen"
 
@@ -4621,6 +4654,9 @@ msgstr "Sekunden"
 
 msgid "Secret key"
 msgstr "Geheimer Schlüssel"
+
+msgid "See your price alerts as lines on the chart and drag one to move its alert. Turn them on in Chart settings → Scales and lines."
+msgstr "Sieh deine Preisalarme als Linien im Chart und zieh eine, um ihren Alarm zu verschieben. Einschalten unter Charteinstellungen → Skalen und Linien."
 
 msgid "Select all"
 msgstr "Alle auswählen"
@@ -4682,8 +4718,14 @@ msgstr "Sitzungs-Volumenprofil"
 msgid "Settings"
 msgstr "Einstellungen"
 
+msgid "Settings → Drawings sets how new drawings look. Right-click the chart for a quick menu."
+msgstr "Einstellungen → Zeichnungen legt fest, wie neue Zeichnungen aussehen. Rechtsklick auf den Chart öffnet ein schnelles Menü."
+
 msgid "Settings → Export and import → Import → Receive"
 msgstr "Einstellungen → Export und Import → Importieren → Empfangen"
+
+msgid "Several drawings at once"
+msgstr "Mehrere Zeichnungen auf einmal"
 
 msgid "Shanghai"
 msgstr ""
@@ -5206,6 +5248,9 @@ msgstr "Vorlagen"
 msgid "Text"
 msgstr "Text"
 
+msgid "Text on lines and boxes"
+msgstr "Text auf Linien und Rechtecken"
+
 msgid "Thanksgiving"
 msgstr ""
 
@@ -5257,6 +5302,9 @@ msgstr "Die Sätze der New York Fed wurden nicht geladen."
 msgid "The account was reset."
 msgstr "Das Konto wurde zurückgesetzt."
 
+msgid "The calculator on a Long or Short position's bar works out how much to trade for the risk you choose."
+msgstr "Der Rechner in der Leiste einer Long- oder Short-Position berechnet, wie viel du für dein gewähltes Risiko handeln kannst."
+
 msgid "The chart reloads when you save there"
 msgstr "Der Chart lädt neu, wenn du dort speicherst"
 
@@ -5279,6 +5327,9 @@ msgstr "Der Datendienst hat den Schlüssel abgelehnt. Prüfe ihn unter Einstellu
 
 msgid "The download came through damaged. Try again."
 msgstr "Der Download ist beschädigt angekommen. Versuche es erneut."
+
+msgid "The equity chart starts at the first trade"
+msgstr "Der Equity-Chart beginnt beim ersten Trade"
 
 msgid "The gateway URL should look like https://localhost:5000"
 msgstr "Die Gateway-URL sollte wie https://localhost:5000 aussehen"
@@ -5307,6 +5358,9 @@ msgstr "Das Skript schlug bei diesem Symbol fehl."
 #, message
 msgid "The scripts folder is too big to export."
 msgstr "Der Skriptordner ist zu groß zum Exportieren."
+
+msgid "The small button under the chart's legend hides the indicator rows, so you can see the chart."
+msgstr "Die kleine Schaltfläche unter der Legende blendet die Indikatorzeilen aus, damit du den Chart siehst."
 
 #, message
 msgid "The stop-loss has to be {0} the entry price."
@@ -6072,6 +6126,9 @@ msgstr "Vergrößern"
 
 msgid "Zoom in (drag a range)"
 msgstr "Vergrößern (Bereich ziehen)"
+
+msgid "Zoom on the scales"
+msgstr "Zoom auf den Skalen"
 
 msgid "Zurich"
 msgstr "Zürich"

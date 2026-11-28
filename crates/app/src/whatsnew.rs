@@ -33,6 +33,91 @@ pub struct Notes {
 /// changed and why it helps, not how it works.
 pub const RELEASES: &[Notes] = &[
     Notes {
+        version: "0.3.9",
+        items: &[
+            Item {
+                icon: ph::BROWSERS,
+                title: nt!("Workspaces"),
+                body: nt!(
+                    "Numbered tabs above the top bar, each its own set of charts. Only the one you're on loads, so you can keep many. Alt+1 to 9 switches between them."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::TEXT_T,
+                title: nt!("Text on lines and boxes"),
+                body: nt!(
+                    "Give a trend line, a line or a rectangle text from the T on its bar. Drag a text's handles to size or turn it."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::BELL,
+                title: nt!("Alert lines"),
+                body: nt!(
+                    "See your price alerts as lines on the chart and drag one to move its alert. Turn them on in Chart settings → Scales and lines."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::LIGHTNING,
+                title: nt!("Heavy scripts don't freeze the app"),
+                body: nt!(
+                    "Scripts work through their history in the background, so prices and the rest of the app keep moving."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::LAYOUT,
+                title: nt!("Resize and maximize charts"),
+                body: nt!("Drag the edge between charts to resize them, and press Alt+Enter to show one chart alone."),
+                image: None,
+            },
+            Item {
+                icon: ph::CALCULATOR,
+                title: nt!("Position size"),
+                body: nt!(
+                    "The calculator on a Long or Short position's bar works out how much to trade for the risk you choose."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::SELECTION_PLUS,
+                title: nt!("Several drawings at once"),
+                body: nt!(
+                    "Ctrl+click drawings, or Ctrl+drag a box around them, to move, recolour or delete them together."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::PAINT_BRUSH,
+                title: nt!("Drawing settings"),
+                body: nt!("Settings → Drawings sets how new drawings look. Right-click the chart for a quick menu."),
+                image: None,
+            },
+            Item {
+                icon: ph::CHART_LINE_UP,
+                title: nt!("The equity chart starts at the first trade"),
+                body: nt!("Or shows all bars: pick with the switch beside Regular and Percent in the Strategy Report."),
+                image: None,
+            },
+            Item {
+                icon: ph::MAGNIFYING_GLASS_PLUS,
+                title: nt!("Zoom on the scales"),
+                body: nt!("Scroll over the price or time scale to zoom it, as on TradingView."),
+                image: None,
+            },
+            Item {
+                icon: ph::CARET_UP,
+                title: nt!("Collapse the legend"),
+                body: nt!(
+                    "The small button under the chart's legend hides the indicator rows, so you can see the chart."
+                ),
+                image: None,
+            },
+        ],
+    },
+    Notes {
         version: "0.3.8",
         items: &[
             Item {
