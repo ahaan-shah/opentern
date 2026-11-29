@@ -88,13 +88,25 @@ pub fn usage_button(ui: &mut Ui, t: &Theme, used: Option<f64>, fill: Color32, si
     let rad = 7.0;
     let p = ui.painter();
     let track = motion::with_alpha(motion::lerp_color(t.text2, t.text, hover), 0.38);
-    p.circle_stroke(c, rad, Stroke::new(2.4, track));
-    if let Some(used) = used.filter(|u| *u > 0.0) {
-        let end = used.clamp(0.04, 1.0) as f32 * std::f32::consts::TAU;
-        let pts = (0..=48)
-            .map(|k| c + egui::Vec2::angled(end * k as f32 / 48.0 - std::f32::consts::FRAC_PI_2) * rad)
+    use std::f32::consts::{FRAC_PI_2, TAU};
+    // The track and the fill on the same curve (egui's circle is a coarser
+    // polygon, so they didn't line up), the track only where there's no
+    // fill (it's see-through, and showed under it).
+    let arc = |from: f32, to: f32, color: Color32| {
+        let n = ((to - from) / TAU * 96.0).ceil().max(2.0) as usize;
+        let pts = (0..=n)
+            .map(|k| c + egui::Vec2::angled(from + (to - from) * k as f32 / n as f32 - FRAC_PI_2) * rad)
             .collect();
-        p.add(egui::Shape::line(pts, Stroke::new(2.4, fill)));
+        p.add(egui::Shape::line(pts, Stroke::new(2.4, color)));
+    };
+    let end = used
+        .filter(|u| *u > 0.0)
+        .map_or(0.0, |u| u.clamp(0.04, 1.0) as f32 * TAU);
+    if end < TAU {
+        arc(end, TAU, track);
+    }
+    if end > 0.0 {
+        arc(0.0, end, fill);
     }
     resp
 }

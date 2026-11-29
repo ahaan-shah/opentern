@@ -1,6 +1,6 @@
 # Notes: alerts, background alerts, earnings, EXT
 
-Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
+Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
 
 ## Phase 8 (done): alerts
 - `opentern_engine::alerts`: `Alert` (price / drawn line / study plot / script),
@@ -11,13 +11,17 @@ Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current:
   triples; price alerts work for any symbol with a price (chart or quotes), plot alerts
   need the study on the chart; line alerts follow their drawing; script alerts
   (`alert()`, `alertcondition`) fire only for alerts newer than when they were armed
-  (deduped by bar time and message). Fired → log, toast (top right, 8 s), and a
+  (deduped by bar time and message). Fired → log, a notification (its card pops up; `notes.rs`), and a
   delivery thread: desktop notification + sound (`notify-rust`), webhook (JSON or text
   body; logs only the host), Telegram (bot token in the OS keychain via `keyring`,
   service `opentern`; chat id in settings `telegram_chat_id`). Nothing is sent when
   `OPENTERN_HEADLESS` is set.
 - UI: Create/Edit alert dialog (Alt+A, top-bar Alert, the widget's +), Alerts widget
   (state, pause/restart, edit, delete on hover), Alerts log tab (clear log).
+- The dialog's Watch is two lists, as on TradingView: the symbol's price, each
+  indicator or each line (`AlertForm::groups`), then, when the group has more than one,
+  which plot or alert (`Source::item`). Plots kept off the chart (`PlotSpec::visible`
+  false: `display.none`, data window only) aren't offered (the maintainer, Nov 2026).
 - **Gotcha (hover flicker):** a row that shows buttons on hover must test
   `ui.rect_contains_pointer(rect)`, not `resp.hovered()`: the button takes the
   hover, the row hides it, and it flickers every frame.
@@ -67,3 +71,16 @@ Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current:
   module is in `git stash` ("shelved: trade journal"); its glue (tab, App
   field, `Snap::Journal`, notes' trade link) was removed. Don't bring it
   back unless asked.
+- **Alert lines** (Nov 2026, off by default: `ChartStyle::alert_lines`, with
+  `alert_color`/`alert_width`/`alert_style` shared by all): `App::alert_lines` puts the
+  chart's active `Condition::Price` alerts on `Chart::alerts` (rebuilt only when a hash
+  of what they show changes; every grid chart via `poll_other_charts`). `chart/ui.rs`
+  draws them under the scale tags with their price tag and, near the pointer, a name
+  pill at the left; with the cross a line drags (`Action::MoveAlert` →
+  `App::move_alert`) and right-clicks (`Action::AlertMenu` → `alert_line_menu`: edit,
+  delete, colour, style, width). Their price tags do the same (`ChartUi::alert_tags`,
+  the tags' rects as last painted, made clickable after the scale's own response so
+  they win the press). The menu closes on a press only over a layer below
+  `Order::Foreground` (`layer_id_at`), so the colour picker and tooltips never close it.
+- **Delete all** (Alerts panel, the bin beside "+"): the first click arms it for 4 s
+  (a red "Delete all"; Esc disarms), the second deletes every alert.

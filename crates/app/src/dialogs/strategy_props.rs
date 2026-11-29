@@ -99,80 +99,14 @@ impl StrategyProps {
     pub fn show(&mut self, ui: &mut Ui, app: &mut App, t: &Theme) -> Done {
         let mut done = Done::Keep;
         let title = trf!("{} — properties", self.name);
+        // Room for the buttons; the form scrolls on short windows.
+        let max_h = (ui.ctx().content_rect().height() - 190.0).max(200.0);
         if frame(ui, t, &title, 440.0, |ui| {
-            let p = &mut self.p;
-            section(ui, t, tr("Capital and size"));
-            form_row(ui, t, tr("Initial capital"), |ui| {
-                number(ui, &mut p.initial_capital, 100.0, 0.01, 1e15, "");
-            });
-            form_row(ui, t, tr("Order size"), |ui| {
-                let step = if p.qty_type == QtyType::Fixed { 0.1 } else { 1.0 };
-                number(ui, &mut p.qty_value, step, 0.0, 1e12, "");
-                crate::widgets::combo("props-qty")
-                    .selected_text(match p.qty_type {
-                        QtyType::Fixed => tr("Contracts"),
-                        QtyType::Cash => tr("Cash"),
-                        QtyType::PercentOfEquity => tr("% of equity"),
-                    })
-                    .width(110.0)
-                    .show_ui(ui, |ui| {
-                        crate::widgets::option_value(ui, &mut p.qty_type, QtyType::Fixed, tr("Contracts"));
-                        crate::widgets::option_value(ui, &mut p.qty_type, QtyType::Cash, tr("Cash"));
-                        crate::widgets::option_value(ui, &mut p.qty_type, QtyType::PercentOfEquity, tr("% of equity"));
-                    });
-            });
-            form_row(ui, t, tr("Pyramiding"), |ui| {
-                let mut v = p.pyramiding.max(1) as f64;
-                number(ui, &mut v, 0.1, 1.0, 100.0, " orders");
-                p.pyramiding = v as u32;
-            });
-            section(ui, t, tr("Costs"));
-            form_row(ui, t, tr("Commission"), |ui| {
-                number(ui, &mut p.commission_value, 0.01, 0.0, 1e9, "");
-                crate::widgets::combo("props-comm")
-                    .selected_text(match p.commission {
-                        Commission::Percent => "%",
-                        Commission::CashPerContract => tr("Per contract"),
-                        Commission::CashPerOrder => tr("Per order"),
-                    })
-                    .width(110.0)
-                    .show_ui(ui, |ui| {
-                        crate::widgets::option_value(ui, &mut p.commission, Commission::Percent, "%");
-                        crate::widgets::option_value(
-                            ui,
-                            &mut p.commission,
-                            Commission::CashPerContract,
-                            tr("Per contract"),
-                        );
-                        crate::widgets::option_value(ui, &mut p.commission, Commission::CashPerOrder, tr("Per order"));
-                    });
-            });
-            form_row(ui, t, tr("Slippage"), |ui| {
-                let mut v = p.slippage as f64;
-                number(ui, &mut v, 0.1, 0.0, 10_000.0, " ticks");
-                p.slippage = v as u32;
-            });
-            section(ui, t, tr("Margin"));
-            form_row(ui, t, tr("Margin for long positions"), |ui| {
-                number(ui, &mut p.margin_long, 1.0, 0.0, 100.0, " %");
-            });
-            form_row(ui, t, tr("Margin for short positions"), |ui| {
-                number(ui, &mut p.margin_short, 1.0, 0.0, 100.0, " %");
-            });
-            section(ui, t, tr("Fills"));
-            form_row(ui, t, tr("Fill orders on bar close"), |ui| {
-                crate::widgets::checkbox(ui, &mut p.process_orders_on_close, "");
-            });
-            section(ui, t, tr("Colours"));
-            let shown = crate::equity::colors(t, &self.colors);
-            for (i, name) in [tr("Equity"), tr("Buy & hold"), tr("Drawdown")].into_iter().enumerate() {
-                form_row(ui, t, name, |ui| {
-                    let mut c = crate::chart::style::rgba(shown[i]);
-                    if super::color::color_button(ui, t, &mut c) {
-                        self.colors[i] = Some(c);
-                    }
-                });
-            }
+            // Full width, so the scrollbar sits at the dialog's right edge.
+            egui::ScrollArea::vertical()
+                .auto_shrink([false, true])
+                .max_height(max_h)
+                .show(ui, |ui| self.form(ui, t));
             let p = &mut self.p;
             let changed =
                 p.diff_json(&self.base).as_object().is_some_and(|o| !o.is_empty()) || self.colors != [None; 3];
@@ -203,5 +137,81 @@ impl StrategyProps {
             done = Done::Close;
         }
         done
+    }
+
+    fn form(&mut self, ui: &mut Ui, t: &Theme) {
+        let p = &mut self.p;
+        section(ui, t, tr("Capital and size"));
+        form_row(ui, t, tr("Initial capital"), |ui| {
+            number(ui, &mut p.initial_capital, 100.0, 0.01, 1e15, "");
+        });
+        form_row(ui, t, tr("Order size"), |ui| {
+            let step = if p.qty_type == QtyType::Fixed { 0.1 } else { 1.0 };
+            number(ui, &mut p.qty_value, step, 0.0, 1e12, "");
+            crate::widgets::combo("props-qty")
+                .selected_text(match p.qty_type {
+                    QtyType::Fixed => tr("Contracts"),
+                    QtyType::Cash => tr("Cash"),
+                    QtyType::PercentOfEquity => tr("% of equity"),
+                })
+                .width(110.0)
+                .show_ui(ui, |ui| {
+                    crate::widgets::option_value(ui, &mut p.qty_type, QtyType::Fixed, tr("Contracts"));
+                    crate::widgets::option_value(ui, &mut p.qty_type, QtyType::Cash, tr("Cash"));
+                    crate::widgets::option_value(ui, &mut p.qty_type, QtyType::PercentOfEquity, tr("% of equity"));
+                });
+        });
+        form_row(ui, t, tr("Pyramiding"), |ui| {
+            let mut v = p.pyramiding.max(1) as f64;
+            number(ui, &mut v, 0.1, 1.0, 100.0, " orders");
+            p.pyramiding = v as u32;
+        });
+        section(ui, t, tr("Costs"));
+        form_row(ui, t, tr("Commission"), |ui| {
+            number(ui, &mut p.commission_value, 0.01, 0.0, 1e9, "");
+            crate::widgets::combo("props-comm")
+                .selected_text(match p.commission {
+                    Commission::Percent => "%",
+                    Commission::CashPerContract => tr("Per contract"),
+                    Commission::CashPerOrder => tr("Per order"),
+                })
+                .width(110.0)
+                .show_ui(ui, |ui| {
+                    crate::widgets::option_value(ui, &mut p.commission, Commission::Percent, "%");
+                    crate::widgets::option_value(
+                        ui,
+                        &mut p.commission,
+                        Commission::CashPerContract,
+                        tr("Per contract"),
+                    );
+                    crate::widgets::option_value(ui, &mut p.commission, Commission::CashPerOrder, tr("Per order"));
+                });
+        });
+        form_row(ui, t, tr("Slippage"), |ui| {
+            let mut v = p.slippage as f64;
+            number(ui, &mut v, 0.1, 0.0, 10_000.0, " ticks");
+            p.slippage = v as u32;
+        });
+        section(ui, t, tr("Margin"));
+        form_row(ui, t, tr("Margin for long positions"), |ui| {
+            number(ui, &mut p.margin_long, 1.0, 0.0, 100.0, " %");
+        });
+        form_row(ui, t, tr("Margin for short positions"), |ui| {
+            number(ui, &mut p.margin_short, 1.0, 0.0, 100.0, " %");
+        });
+        section(ui, t, tr("Fills"));
+        form_row(ui, t, tr("Fill orders on bar close"), |ui| {
+            crate::widgets::checkbox(ui, &mut p.process_orders_on_close, "");
+        });
+        section(ui, t, tr("Colours"));
+        let shown = crate::equity::colors(t, &self.colors);
+        for (i, name) in [tr("Equity"), tr("Buy & hold"), tr("Drawdown")].into_iter().enumerate() {
+            form_row(ui, t, name, |ui| {
+                let mut c = crate::chart::style::rgba(shown[i]);
+                if super::color::color_button(ui, t, &mut c) {
+                    self.colors[i] = Some(c);
+                }
+            });
+        }
     }
 }

@@ -1,6 +1,6 @@
 # Notes: market overview, custom indices, Seasonality
 
-Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
+Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
 
 ## Market overview (0.2.7, Nov 2026)
 - **Top-bar button** (a drawn treemap, left of the grid button; `Alt M`;

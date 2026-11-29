@@ -11,16 +11,22 @@ use egui::{Ui, vec2};
 use opentern_engine::alerts::{Alert, Condition, Freq, Op};
 use opentern_series::study::PlotStyle;
 
-/// Something an alert can watch.
+/// Something an alert can watch: one of a group's items (the price, one
+/// of an indicator's plots or alerts, a drawn line).
 #[derive(Clone)]
 struct Source {
-    label: String,
+    /// Its group in `AlertForm::groups`.
+    group: usize,
+    /// Its name within the group; empty when the group has only it.
+    item: String,
     /// The condition with a placeholder operator/value.
     cond: Condition,
 }
 
 pub struct AlertForm {
     alert: Alert,
+    /// What's picked first: the symbol's price, each indicator, each line.
+    groups: Vec<String>,
     sources: Vec<Source>,
     sel: usize,
     op: Op,
@@ -58,8 +64,10 @@ impl App {
 
     fn alert_dialog(&mut self, edit: Option<Alert>, at: Option<f64>) {
         let price = at.or_else(|| self.last_price(&self.chart.symbol.id)).unwrap_or(0.0);
+        let mut groups = vec![self.chart.symbol.ticker().to_string()];
         let mut sources = vec![Source {
-            label: msg!("Price: {}", self.chart.symbol.ticker()),
+            group: 0,
+            item: String::new(),
             cond: Condition::Price {
                 op: Op::Crossing,
                 value: price,
@@ -67,12 +75,17 @@ impl App {
         }];
         for s in &self.chart.studies {
             let m = s.meta();
+            let group = groups.len();
+            let first = sources.len();
+            // Only what's on the chart: plots kept off it (display.none,
+            // the data window only) are a script's workings.
             for (k, p) in m.plots.iter().enumerate() {
-                if matches!(p.style, PlotStyle::Hidden | PlotStyle::Shape) {
+                if !p.visible || matches!(p.style, PlotStyle::Hidden | PlotStyle::Shape) {
                     continue;
                 }
                 sources.push(Source {
-                    label: format!("{}: {}", m.short, p.title),
+                    group,
+                    item: crate::i18n::of_study(m, p.title).to_string(),
                     cond: Condition::Plot {
                         uid: s.uid,
                         study: m.short.to_string(),
@@ -83,11 +96,21 @@ impl App {
                     },
                 });
             }
+            let any = |group| Source {
+                group,
+                item: tr("Any alert() call").to_string(),
+                cond: Condition::Script {
+                    uid: s.uid,
+                    study: m.short.to_string(),
+                    title: None,
+                },
+            };
             let run = self.scripts.iter().find(|r| r.uid == Some(s.uid));
             if let Some(script) = run.and_then(|r| r.pine.as_ref()) {
                 for title in script.alert_conditions() {
                     sources.push(Source {
-                        label: format!("{}: {title}", m.short),
+                        group,
+                        item: title.clone(),
                         cond: Condition::Script {
                             uid: s.uid,
                             study: m.short.to_string(),
@@ -95,32 +118,23 @@ impl App {
                         },
                     });
                 }
-                sources.push(Source {
-                    label: msg!("{}: any alert() call", m.short),
-                    cond: Condition::Script {
-                        uid: s.uid,
-                        study: m.short.to_string(),
-                        title: None,
-                    },
-                });
+                sources.push(any(group));
             } else if run.is_some_and(|r| r.lang.in_process()) {
                 // Luau and JavaScript have alert() but no alertcondition.
-                sources.push(Source {
-                    label: msg!("{}: any alert() call", m.short),
-                    cond: Condition::Script {
-                        uid: s.uid,
-                        study: m.short.to_string(),
-                        title: None,
-                    },
-                });
+                sources.push(any(group));
+            }
+            if sources.len() > first {
+                groups.push(crate::i18n::of_study(m, m.short).to_string());
             }
         }
         for d in &self.chart.drawings {
             if let Some(cond) = line_condition(d, Op::Crossing) {
                 sources.push(Source {
-                    label: msg!("Drawing: {} #{}", d.tool.name(), d.id),
+                    group: groups.len(),
+                    item: String::new(),
                     cond,
                 });
+                groups.push(format!("{} #{}", tr(d.tool.name()), d.id));
             }
         }
         let has_token = opentern_core::secrets::get(TELEGRAM_TOKEN).is_some();
@@ -142,6 +156,7 @@ impl App {
                 tf: self.chart.tf.label(),
                 ..Alert::default()
             },
+            groups,
             sources,
             sel: 0,
             op: Op::Crossing,
@@ -167,9 +182,11 @@ impl App {
                 Some(k) => k,
                 None => {
                     form.sources.push(Source {
-                        label: a.condition.summary(),
+                        group: form.groups.len(),
+                        item: String::new(),
                         cond: a.condition.clone(),
                     });
+                    form.groups.push(trl(&a.condition.summary()).into_owned());
                     form.sources.len() - 1
                 }
             };
@@ -223,6 +240,7 @@ impl AlertForm {
         let max_h = (ui.ctx().content_rect().height() - 190.0).max(200.0);
         let close = frame(ui, t, title, 500.0, |ui| {
             egui::ScrollArea::vertical()
+                .auto_shrink([false, true])
                 .max_height(max_h)
                 .show(ui, |ui| self.form(ui, app, t));
             self.buttons(ui, app, editing, &mut done);
@@ -237,16 +255,34 @@ impl AlertForm {
         {
             use crate::widgets::{field, pair, stacked};
             let full = ui.available_width();
-            let labels: Vec<String> = self.sources.iter().map(|s| trl(&s.label).into_owned()).collect();
+            // The price, an indicator or a line; then, for an indicator,
+            // which of its plots or alerts.
             stacked(ui, t, tr("Watch"), full, |ui| {
+                let (groups, sources) = (&self.groups, &self.sources);
+                let mut group = sources[self.sel].group;
                 crate::widgets::combo("alert-source")
                     .width(full)
-                    .selected_text(labels.get(self.sel).cloned().unwrap_or_default())
+                    .selected_text(groups[group].as_str())
                     .show_ui(ui, |ui| {
-                        for (k, l) in labels.iter().enumerate() {
-                            crate::widgets::option_value(ui, &mut self.sel, k, l);
+                        for (k, g) in groups.iter().enumerate() {
+                            crate::widgets::option_value(ui, &mut group, k, g.as_str());
                         }
                     });
+                if group != sources[self.sel].group {
+                    self.sel = sources.iter().position(|s| s.group == group).unwrap_or(0);
+                }
+                let items: Vec<usize> = (0..sources.len()).filter(|k| sources[*k].group == group).collect();
+                if items.len() > 1 {
+                    ui.add_space(6.0);
+                    crate::widgets::combo("alert-item")
+                        .width(full)
+                        .selected_text(sources[self.sel].item.as_str())
+                        .show_ui(ui, |ui| {
+                            for k in items {
+                                crate::widgets::option_value(ui, &mut self.sel, k, sources[k].item.as_str());
+                            }
+                        });
+                }
             });
             let src = self.sources[self.sel].cond.clone();
             let value_text = self.value_text.get_or_insert_with(|| number_text(self.value));
@@ -608,5 +644,34 @@ impl AlertForm {
         app.store
             .set_value(TELEGRAM_CHAT, self.chat.trim())
             .map_err(|e| msg!("Couldn't save the chat id: {e}"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::dialogs::Modal;
+    use crate::drive::Driver;
+
+    /// An indicator is one choice under Watch, its plots a second list.
+    #[test]
+    fn indicators_group_their_plots() {
+        let mut d = Driver::new("alert-groups");
+        d.app
+            .add_study(opentern_series::builtins::by_id("bb").expect("Bollinger Bands"));
+        d.frame(vec![]);
+        d.app.open_alert_dialog(None);
+        let Some(Modal::Alert(f)) = &d.app.modal else {
+            panic!("the alert dialog")
+        };
+        assert_eq!(f.groups[0], d.app.chart.symbol.ticker(), "the price first");
+        let bb = f.groups.iter().position(|g| g == "BB").expect("BB is one choice");
+        let plots: Vec<&str> = f
+            .sources
+            .iter()
+            .filter(|s| s.group == bb)
+            .map(|s| s.item.as_str())
+            .collect();
+        assert_eq!(plots.len(), 3, "{plots:?}");
+        assert_eq!(f.sources.iter().filter(|s| s.group == 0).count(), 1);
     }
 }

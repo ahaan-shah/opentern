@@ -2,8 +2,66 @@
 
 ## Unreleased
 
+### Changed
+- **Line width and style are buttons.** On a drawing's bar (and in Settings → Drawings) the width and style dropdowns are now two buttons that show the line as it is; click to step to the next width or style, right-click to go back.
+- **Choosing what an alert watches.** Watch lists the price, each indicator and each line once; an indicator's plots and alerts are in a second list under it. Plots a script keeps off the chart (`display.none`) are no longer offered.
+
 ### New
 - **Brazilian stocks (B3).** Search for a ticker or a company (`PETR4`, `ITSA4`, `Itaúsa`) and pick its B3 listing (`BMFBOVESPA:PETR4`): stocks, units, FIIs, ETFs, BDRs and the odd-lot market, from Yahoo, 15 minutes late. Daily history goes back to 2000, 1-minute bars about a week, 5- to 30-minute bars about 60 days. Dividends and splits show on the chart, prices are in reais with B3's sessions and holidays, and onboarding offers Brazilian Markets. A ticker search misses can be typed as `BMFBOVESPA:TICKER`. Search now ignores accents too.
+- **Themes in pairs.** Every dark theme has a light partner, and the moon and sun button switches between them: Tern Dark and Tern Light, Midnight and Daylight, Tokyo Night and Tokyo Day, Mocha and Latte, Graphite and Snow, Ember and Paper. Tokyo Day, Graphite and Ember are new; Nord, Gruvbox, Kanagawa, Everforest, Flexoki, Rosé Pine Dawn and Lupine are gone (if you used one, you get the nearest of the new ones). Opentern Light is now Tern Light.
+- **Charts match the theme.** Candles and the canvas take the theme's colours, and Volume's bars take the candles'. Colours you set in Chart settings are kept for the theme you set them in: switch themes and that theme's own come back.
+- **Apply to all charts.** A switch in Chart settings, beside Template, puts the look on every chart in the layout, in all its workspaces.
+- **Switch layouts from the keyboard.** Alt+PgDn and Alt+PgUp open the next and previous saved layout (Settings → Keyboard shortcuts → Workspaces).
+- **Colour and italics for text on lines and boxes.** The Text panel has its own colour for the text (it follows the line's until you pick one) and an Italic button. The Text tool has Italic too.
+
+### Fixed
+- **The agent's usage ring:** its filled part lines up with the ring under it.
+- **Pine: `na` colours on drawings mean none.** `box.new(border_color = na)`, `label.new(color = na)` and the like draw no border or background, as on TradingView; a colour left out still gets the default. A positional `na` after chart points (`box.new(p1, p2, na)`) is read in the right place too.
+- **New workspaces go at the end** of the row, not next to the one you're on.
+- **Radio buttons** in Settings no longer have their left edge cut off.
+- **The right-click menu over another chart.** In a multi-chart layout, the menu's items now work where it hangs over the next chart, instead of switching to that chart.
+- **Chart templates menu.** Saved chart templates are rows like the indicator templates: click anywhere on one to apply it, the star in front makes it the default for new charts (filled when it is), and the bin shows when you point at it.
+
+## 0.3.9 (2026-11-29)
+
+Workspaces, text on lines and boxes, alert lines on the chart, position size, several drawings at once, resizable charts, heavy scripts that no longer freeze the app, and scales that zoom as on TradingView.
+
+### New
+- **Collapse the legend.** A small button under the price chart's legend folds its indicator rows away so you can see the chart, and brings them back; each chart remembers it.
+- **Workspaces.** A row of numbered pills above the top bar, each its own set of charts: symbol, interval, indicators and multi-chart grid. Only the one shown loads and streams, so many stay cheap, and they all come back with the layout after a restart. A workspace is named after its main chart until you rename it (double-click, or right-click for Rename, Duplicate, Close and Close others); drag pills to reorder, middle-click to close. A new workspace starts blank with symbol search open. Every workspace uses workspace 1's chart settings (colours, background, grid) until you change them in that workspace. The pills scroll sideways when there are more than fit. Each chart comes back scrolled and zoomed as you left it, also after a restart. The overview, layout, full screen, snapshot and Settings buttons moved up into this row, so the chart gets a little more height. Keys, as in a browser: Ctrl+Tab and Ctrl+Shift+Tab, Alt+1 to 9, Ctrl+T new, Ctrl+W close, Ctrl+Shift+T reopen; all changeable in Settings → Keyboard shortcuts.
+- **Text you can size and turn.** Select a text and drag the handle at the end of its line to make it bigger or smaller, or the knob above it to turn it; it snaps level, upright and to the slope of the trend lines on the chart, so a label can sit along one. Its bar has the size and Bold.
+- **Text on lines and boxes.** Trend lines, rays, extended lines, arrows, horizontal and vertical lines, channels and rectangles take text from the T button on their bar: it runs along the line (a vertical line's reads upward) and sits at the left, middle or right, above, on or below it (inside a rectangle). Click the text to pick the drawing. Ideas from pull request #11, thanks to its author.
+- **Alert lines.** Chart settings → Scales and lines → Alert lines shows your active price alerts as lines, with their price on the scale and their name when you point at one. Drag a line or its price tag to move its alert; right-click either to edit or delete the alert, or change the lines' colour, width and style. Off to start with. From pull request #11's idea.
+- **Drawing settings.** Settings → Drawings sets the look every tool's new drawings start with (colour, fill, width, line, text size), with a sample of each, and what happens after a drawing: keep the tool, or go back to the cursor. From pull request #11's idea.
+- **Resize, switch and maximize charts.** In a multi-chart layout, drag the edge between charts to resize them (kept with the layout; the layout menu resets them). Alt and the arrow keys move to the chart left, right, above or below, and Alt+Enter shows the active chart alone and back (all changeable in Settings → Keyboard shortcuts). From pull request #11's idea.
+- **A right-click menu on the chart**, in the dialogs' look: reset the chart view, copy the price under the pointer, add an alert there, remove the drawings (Ctrl+Z brings them back) or the indicators (it asks once), and Chart settings. From pull request #11's idea.
+- **Position size on Long and Short positions.** The calculator button on their bar sets the account size, the risk (a % of it or an amount) and the lot size; the position shows the quantity to trade and what the stop risks and the target wins. From pull request #11's idea.
+- **Rectangles have 8 handles:** the corners and the middle of each side, so one side can be moved alone. From pull request #11's idea.
+- **The agent can do more:** switch, create, rename, reorder and close workspaces; edit any drawing and set text placement, Fib levels and position sizing; set the drawing defaults and templates; maximize charts; turn on alert lines; move alerts. It asks before deleting all alerts.
+- **Delete all alerts** from the bin beside "+" in the Alerts panel (it asks once first).
+- **Several drawings at once.** Ctrl+click drawings (Cmd on a Mac) to pick more than one, or hold Ctrl and drag a box from an empty spot. Drag any of them to move them all; Delete removes them all (Ctrl+Z brings them back), and their bar sets one colour or locks them. From pull request #11's idea.
+
+### Changed
+- **The Strategy Report's chart starts at the first trade.** A switch beside Regular and Percent, First trade or All bars, picks whether the equity chart spans just the strategy's trades (so the curve and drawdown use the whole width) or the chart's whole history; it's remembered. Thanks to the author of pull request #9 for making the case.
+- **The scales zoom as on TradingView.** The mouse wheel over the price scale zooms that scale (also a compared symbol's own scale, and over an alert's price tag), and over the time scale zooms the bars with the newest kept at the right. Dragging the time scale now goes TradingView's way: toward the right edge squeezes the bars, away widens them, and the date you grab stays under the pointer. Thanks to the author of pull request #13.
+- **Dragging the chart keeps autoscale on**, as on TradingView: it scrolls through time, so zooming afterwards still fits the candles. Price panning starts once autoscale is off (drag the price scale or click "A").
+- **Heavy scripts no longer freeze the app.** A script works through a chart's whole history whenever the history, its inputs or its code change (opening a chart, switching to four charts, loading more history, a feed arriving). That now happens on spare cores, all charts at once, while prices, the watchlist, search and alerts keep moving; the script's last result stays up and a small spinner shows in its legend row if it takes a moment. Opening four charts with a heavy script went from a freeze of over a second to none, and the scripts are ready about three times sooner. A script that crashes stops only itself and says so in its row. Live ticks on Renko, Kagi, Line break and Point & Figure charts no longer rerun scripts from the first bar, and a burst of ticks steps them once. Thanks to the author of pull request #12, who found the freeze; their Pine speed-up (method calls looked up once, not on every call) makes heavy scripts about 40% faster.
+- **Notifications pop up** as small cards at the app's top right, in the look of the dialogs, for every notification (alerts that fire, snapshots, updates, paper trading). Point at one to keep it; click it to open what it's about, or × to put it away.
+- **Neater handles.** A selected drawing's points are small white dots in a ring of its colour, a little bigger under the pointer; a text's turning knob shows a turn arrow.
+- **Calmer side panels.** Alerts, the Object tree and data window, and Notifications have rounded rows that light up under the pointer, as the watchlist's, with more room between lines and no rules between rows. The Object tree's buttons show on hover (hidden and locked ones stay shown), drawings show their text, and its headings are in plain case.
+
+### Fixed
+- **Scripts that read another symbol can no longer crash the app.** A `request.security` call inside a helper function (common in large scripts such as SMC indicators) could run itself over and over until the app crashed, or give wrong values; it now gives the right ones, and a request that really does loop stops with a plain error. Thanks to the author of pull request #14.
+- **Scripts reading another symbol keep their live values.** Once a minute, the other symbols' prices are refreshed. That used to re-run every script on every chart from the first bar, resetting what they'd counted on live bars. Now only the scripts that read that symbol take in the new bars, and only on the newest bar; a refresh that fails keeps the prices they have. Thanks to the author of pull request #14.
+- **Strategy properties and Data providers fit small windows:** their settings scroll and the buttons stay in view, and form scrollbars sit at the dialog's right edge (Create alert, Data providers, Paper Trading's tables, an index's members).
+- **A legend with more indicators than fit** stays inside its pane: the last row says how many more there are (their names when you point at it), and clicking it opens the Object tree.
+- **Saving a layout straight after opening it keeps its scripts** (ones not started yet were left out). Found in pull request #12.
+- **Drawings use the colours you pick.** Long and short positions' two colour buttons set the target and stop zones (they used to change an unseen line), volume profile drawings' set the up and down volume, and price and date ranges' label follows the drawing's colour when the move is up.
+- **The active chart's outline in a multi-chart layout** follows the rounded corners of the chart area.
+- **The watchlist no longer flashes an old price** when you open a symbol: it showed the chart's cached last close for a moment, until fresh prices came in.
+- **Currency pairs show all their decimals.** Pairs found by search or typed (EURGBP, GBPJPY, OANDA's) had 2 decimals; now 5, or 3 for yen pairs, as brokers quote them. Pairs saved before are fixed when they load.
+- **Date range sync matches the dates** on charts of different widths, and again after a resize (it assumed an 800-pixel chart). Thanks to pull request #11 for finding it.
+- **Hyperliquid prices keep the right decimals as they move.** Hyperliquid's price step depends on the price (five significant figures), so a coin that crosses 1, 10 or 1,000 (or BTC below 10,000) now shows and takes one decimal more or less right away, on the chart, in watchlists and in the DOM.
 
 ## 0.3.8 (2026-11-28)
 

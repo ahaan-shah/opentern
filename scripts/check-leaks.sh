@@ -2,7 +2,7 @@
 # Fails if anything personal or secret is about to be committed: absolute
 # home paths, private keys, common API-key shapes, databases or .env files.
 # Opentern must be downloadable by anyone and contain nothing of its
-# maintainer's (see CLAUDE.md, "Privacy & portability"). If this flags
+# maintainer's (see AGENTS.md, "Privacy & portability"). If this flags
 # something, remove the leak; don't weaken the check.
 #
 # Usage: scripts/check-leaks.sh            (tracked + staged files)

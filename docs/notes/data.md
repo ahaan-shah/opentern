@@ -1,6 +1,6 @@
 # Notes: data providers, prices and market data
 
-Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
+Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
 
 ## How data flows
 `App` sends `Request::Open { chart, symbol, tf }` → the hub starts a session thread: cache →
@@ -9,7 +9,13 @@ reconnecting with backoff; `More` loads older history (cache first). Events come
 a channel and wake the UI. **Each (re)open gets a new chart id** (`App::open_chart`);
 events for old ids are dropped. Studies update incrementally: `Instance::update` steps
 closed bars once and recomputes the forming bar on a clone. `Chart::data_version` bumps on
-every data change (scripts re-run on it).
+every data change (scripts re-run on it). A chart's last close is copied into the
+watchlist's quotes (`App::poll_data`) **only once the chart is `Status::Live`**: before
+that it shows the cache, whose last close is old (it flashed in the watchlist on open).
+**Currency pairs quote to a tenth of a pip:** `opentern_core::forex_tick` (5 decimals,
+3 for yen pairs) for pairs from Yahoo search, `Symbol::bare("FX:…")` and OANDA; the
+symbol cache lowers a saved pair's cent step on load, and `precision()` never shows
+a pair with fewer.
 
 ## Phase 9 (done): providers, calendars, dividends
 - New adapters in `opentern-data`, one file each, all on the `Provider` trait:
@@ -175,7 +181,11 @@ every data change (scripts re-run on it).
   **Only the newest 5000 candles of each interval exist** (1m ≈ 3.5 days);
   paging back stops there. Tick size isn't published: five significant
   figures, at most `6 - szDecimals` decimals, whole numbers always
-  (`tick_size`, from the mark price when the list is fetched).
+  (`opentern_core::hyperliquid_tick`). The list stores the step at the mark
+  price when it's fetched; after that it follows the price: `Symbol::tick_at`/
+  `precision_at` work it out from the price and the lot step (`min_qty` =
+  `10^-szDecimals`), and a chart (and each compared symbol) calls `retick` on
+  every new bar, so the scale, DOM, paper orders and `syminfo.mintick` keep up.
 - **Hyperliquid builder dexes (HIP-3)**: `perpDexs` names them (xyz, para, io,
   km…); each dex's `metaAndAssetCtxs` takes `"dex"` and names its markets
   `xyz:GOLD`. Ids put the dex before an underscore, `HYPERLIQUID:XYZ_GOLDUSDC.P`

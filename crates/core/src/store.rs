@@ -513,7 +513,7 @@ mod tests {
         let mut s = Store::open(dir.path()).unwrap();
         assert_eq!(s.settings(), &Settings::default());
         let mut changed = s.settings().clone();
-        changed.theme = "Opentern Light".into();
+        changed.theme = "Tern Light".into();
         changed.check_updates = false;
         s.set_settings(changed.clone()).unwrap();
         drop(s);

@@ -150,12 +150,23 @@ impl Symbol {
     /// A symbol known only by its id, until its details load.
     pub fn bare(id: &str) -> Symbol {
         let crypto = id.starts_with("BINANCE:");
+        let forex = id.starts_with("FX:");
         Symbol {
             id: id.to_string(),
             description: String::new(),
-            kind: if crypto { AssetKind::Crypto } else { AssetKind::Stock },
+            kind: if crypto {
+                AssetKind::Crypto
+            } else if forex {
+                AssetKind::Forex
+            } else {
+                AssetKind::Stock
+            },
             currency: String::new(),
-            tick_size: 0.01,
+            tick_size: if forex {
+                forex_tick(id.split_once(':').map_or(id, |(_, t)| t))
+            } else {
+                0.01
+            },
             min_qty: 0.0,
             timezone: utc(),
         }
@@ -171,14 +182,78 @@ impl Symbol {
 
     /// Decimal places implied by the tick size (0.01 → 2).
     pub fn precision(&self) -> usize {
-        let mut p = 0;
-        let mut t = self.tick_size;
-        while p < 10 && (t - t.round()).abs() > 1e-9 {
-            t *= 10.0;
-            p += 1;
+        // A currency pair saved before its step was known (0.01) still shows
+        // pips and their fraction.
+        if self.kind == AssetKind::Forex {
+            return decimals(self.tick_size).max(decimals(forex_tick(self.ticker())));
         }
-        p
+        decimals(self.tick_size)
     }
+
+    /// The price step at `px`. Hyperliquid's perpetuals have none fixed:
+    /// it follows the price (`hyperliquid_tick`, sized by the lot step);
+    /// every other market keeps its `tick_size`.
+    pub fn tick_at(&self, px: f64) -> f64 {
+        match self.hyperliquid_sz() {
+            Some(sz) if px > 0.0 && px.is_finite() => hyperliquid_tick(px, sz),
+            _ => self.tick_size,
+        }
+    }
+
+    /// Decimal places for a price of `px` (`tick_at`).
+    pub fn precision_at(&self, px: f64) -> usize {
+        decimals(self.tick_at(px))
+    }
+
+    /// Sets `tick_size` to the step at `px`; true when it changed.
+    pub fn retick(&mut self, px: f64) -> bool {
+        let t = self.tick_at(px);
+        if (t - self.tick_size).abs() > t * 1e-9 {
+            self.tick_size = t;
+            true
+        } else {
+            false
+        }
+    }
+
+    /// A Hyperliquid perpetual's size decimals, from its lot step
+    /// (`10^-szDecimals`); None for other markets or before the lot loads.
+    fn hyperliquid_sz(&self) -> Option<i64> {
+        (self.exchange() == "HYPERLIQUID" && self.id.ends_with(".P") && self.min_qty > 0.0)
+            .then(|| (-self.min_qty.log10()).round() as i64)
+    }
+}
+
+/// Decimal places in a step (0.01 → 2).
+fn decimals(tick: f64) -> usize {
+    let mut p = 0;
+    let mut t = tick;
+    while p < 10 && (t - t.round()).abs() > 1e-9 {
+        t *= 10.0;
+        p += 1;
+    }
+    p
+}
+
+/// The price step Hyperliquid allows on a perpetual at `px`: five
+/// significant figures, at most `6 - szDecimals` decimals, and whole
+/// numbers always.
+pub fn hyperliquid_tick(px: f64, sz_decimals: i64) -> f64 {
+    let most = 10f64.powi(-(6 - sz_decimals.clamp(0, 6)) as i32);
+    let sig = if px > 0.0 && px.is_finite() {
+        10f64.powi(px.log10().floor() as i32 - 4)
+    } else {
+        most
+    };
+    sig.max(most).min(1.0)
+}
+
+/// A currency pair's price step, as quoted by brokers (and TradingView):
+/// a tenth of a pip, so 5 decimals, or 3 for pairs priced in yen
+/// (USDJPY 156.123). Takes the bare pair (`EURUSD`, `GBPJPY=X`).
+pub fn forex_tick(pair: &str) -> f64 {
+    let pair: String = pair.strip_suffix("=X").unwrap_or(pair).replace(['_', '/'], "");
+    if pair.get(3..6) == Some("JPY") { 0.001 } else { 0.00001 }
 }
 
 /// The watchlist a brand-new workspace starts with: liquid, public symbols
@@ -535,6 +610,33 @@ mod tests {
     use super::*;
 
     #[test]
+    fn hyperliquid_steps_follow_the_live_price() {
+        let mut s = Symbol::bare("HYPERLIQUID:BTCUSDC.P");
+        s.min_qty = 0.00001; // szDecimals 5
+        s.tick_size = 1.0;
+        assert_eq!(s.precision_at(59_819.0), 0);
+        assert_eq!(s.precision_at(9_500.0), 1);
+        assert!(s.retick(9_500.0));
+        assert_eq!(s.precision(), 1);
+        assert!(!s.retick(9_400.0));
+        assert!(s.retick(10_200.0));
+        assert_eq!(s.tick_size, 1.0);
+        // A coin around 1, capped at 6 - szDecimals decimals.
+        let mut c = Symbol::bare("HYPERLIQUID:ARBUSDC.P");
+        c.min_qty = 0.1;
+        assert_eq!(c.precision_at(0.99), 5);
+        assert_eq!(c.precision_at(1.01), 4);
+        // Before the lot step loads, and on other markets, the fixed step.
+        c.min_qty = 0.0;
+        c.tick_size = 0.001;
+        assert_eq!(c.tick_at(0.99), 0.001);
+        let mut b = Symbol::bare("BINANCE:BTCUSDT");
+        b.min_qty = 0.00001;
+        assert!(!b.retick(9_500.0));
+        assert_eq!(b.tick_at(9_500.0), 0.01);
+    }
+
+    #[test]
     fn indices_map_both_ways() {
         assert_eq!(index_yahoo("TVC:NI225"), Some("^N225"));
         assert_eq!(index_from_yahoo("^TNX"), Some("TVC:US10Y"));
@@ -597,6 +699,15 @@ mod tests {
         assert_eq!(w[0].ticker(), "BTCUSDT");
         assert_eq!(w[0].precision(), 2);
         assert_eq!(w.iter().find(|s| s.id == "FX:EURUSD").unwrap().precision(), 5);
+        // Pairs found by search or typed: a tenth of a pip, yen pairs 3.
+        assert_eq!(Symbol::bare("FX:EURGBP").precision(), 5);
+        assert_eq!(Symbol::bare("FX:GBPJPY").precision(), 3);
+        assert_eq!(forex_tick("USDJPY=X"), 0.001);
+        assert_eq!(forex_tick("EUR_JPY"), 0.001);
+        // One saved with a cent step before still shows 5.
+        let mut old = Symbol::bare("FX:AUDUSD");
+        old.tick_size = 0.01;
+        assert_eq!(old.precision(), 5);
         assert_eq!(w.iter().find(|s| s.id == "NSE:NIFTY").unwrap().precision(), 2);
     }
 }

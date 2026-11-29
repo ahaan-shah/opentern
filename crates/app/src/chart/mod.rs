@@ -4,8 +4,9 @@
 
 pub mod draw;
 pub mod drawing_ui;
+pub mod jobs;
 use crate::i18n::{msg, nt};
-mod paint;
+pub(crate) mod paint;
 pub mod profile;
 pub mod replay;
 pub mod scale;
@@ -251,8 +252,16 @@ pub struct Chart {
     pub panes: Vec<Pane>,
     pub style: ChartStyle,
     pub view: View,
+    /// A saved view to put back once the bars are in.
+    pub pending_view: Option<SavedView>,
+    /// Its look was set in this workspace (it no longer follows workspace 1).
+    pub style_own: bool,
+    /// The look it was given from workspace 1: a change from it makes it its own.
+    pub style_given: Option<style::ChartStyle>,
     pub log: bool,
     pub percent: bool,
+    /// The price pane's indicator rows are folded away in the legend.
+    pub legend_collapsed: bool,
     next_uid: u64,
     asked_more: bool,
     /// A date range to fit once bars arrive (the range bar's 1D…All):
@@ -273,6 +282,15 @@ pub struct Chart {
     pub pending_scripts: Vec<SavedStudy>,
     /// A script's latest error, by study, shown in its legend row.
     pub study_errors: std::collections::HashMap<u64, String>,
+    /// Scripts' whole-history runs under way off the UI thread (`jobs.rs`).
+    jobs: Vec<jobs::Job>,
+    /// Whether such runs go off the UI thread (off in tests, which read
+    /// results straight after a change).
+    pub background: bool,
+    /// Scripts that panicked on their thread, with what they said.
+    pub crashed: std::collections::HashMap<u64, String>,
+    /// Ticks arrived whose studies haven't been stepped yet (`settle`).
+    studies_due: bool,
     /// The symbol's timezone (sessions) and the display timezone.
     pub sym_tz: TimeZone,
     pub tz: TimeZone,
@@ -280,6 +298,10 @@ pub struct Chart {
     pub marks: Option<std::sync::Arc<TradeMarks>>,
     /// The paper account's position and working orders on this symbol.
     pub paper: Vec<PaperLine>,
+    /// Active price alerts on this symbol, when Alert lines are on.
+    pub alerts: Vec<AlertLine>,
+    /// What `alerts` was built from (`App::alert_lines`).
+    pub alerts_sig: u64,
     /// Dividends and splits (stocks), and whether prices are adjusted for
     /// dividends (TradingView's ADJ). `raw` keeps the unadjusted bars.
     pub corporate: Option<opentern_data::yahoo::Corporate>,
@@ -302,6 +324,15 @@ pub struct Chart {
     pub compares: Vec<Compare>,
     /// Bar replay, while it's on (see `replay.rs`).
     pub replay: Option<replay::Replay>,
+}
+
+/// An active price alert drawn on the chart.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AlertLine {
+    pub id: i64,
+    pub price: f64,
+    /// Its name, or what it watches ("Price crossing 70000").
+    pub label: String,
 }
 
 #[derive(Clone, Debug)]
@@ -376,6 +407,25 @@ pub struct ChartState {
     pub compares: Vec<SavedCompare>,
     #[serde(default)]
     pub percent: bool,
+    /// Where it was scrolled and zoomed, so it comes back as it was left.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub view: Option<SavedView>,
+    /// Its look was changed here; otherwise it follows workspace 1's.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub own_style: bool,
+    /// The legend's indicator rows were collapsed.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub legend_collapsed: bool,
+}
+
+/// A chart's scroll and zoom as saved: the bar width and the time at the
+/// right edge (none: following the newest bar). A time, not a bar index,
+/// so new bars that came in meanwhile don't move it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SavedView {
+    pub bar_w: f32,
+    #[serde(default)]
+    pub right_time: Option<i64>,
 }
 
 /// An indicator template: the studies and how the panes were split.
@@ -402,6 +452,8 @@ impl Chart {
             sym_tz,
             marks: None,
             paper: Vec::new(),
+            alerts: Vec::new(),
+            alerts_sig: 0,
             corporate: None,
             extended: None,
             funding: None,
@@ -429,8 +481,12 @@ impl Chart {
             }],
             style: ChartStyle::default(),
             view: View::default(),
+            pending_view: None,
+            style_own: false,
+            style_given: None,
             log: false,
             percent: false,
+            legend_collapsed: false,
             next_uid: 1,
             asked_more: false,
             fit_days: None,
@@ -442,6 +498,10 @@ impl Chart {
             data_version: 0,
             pending_scripts: Vec::new(),
             study_errors: Default::default(),
+            jobs: Vec::new(),
+            background: jobs::by_default(),
+            crashed: Default::default(),
+            studies_due: false,
         };
         c.apply_timezone();
         c
@@ -454,6 +514,7 @@ impl Chart {
         c.adj = s.adj;
         c.ext = s.ext;
         c.percent = s.percent;
+        c.legend_collapsed = s.legend_collapsed;
         c.compares = s
             .compares
             .into_iter()
@@ -481,6 +542,8 @@ impl Chart {
         if !s.panes.is_empty() && s.panes[0].id == 0 {
             c.panes = s.panes;
         }
+        c.pending_view = s.view;
+        c.style_own = s.own_style;
         for k in 0..c.compares.len() {
             let p = c.compares[k].pane;
             if c.compares[k].mode == CompareMode::Pane && (p == 0 || !c.panes.iter().any(|x| x.id == p)) {
@@ -543,6 +606,7 @@ impl Chart {
             adj: self.adj,
             ext: self.ext,
             percent: self.percent,
+            legend_collapsed: self.legend_collapsed,
             compares: self
                 .compares
                 .iter()
@@ -557,7 +621,44 @@ impl Chart {
                     visible: c.visible,
                 })
                 .collect(),
+            view: self.saved_view(),
+            own_style: self.has_own_style(),
         }
+    }
+
+    /// Whether its look is its own: set so, or changed from the one it was
+    /// given.
+    pub fn has_own_style(&self) -> bool {
+        self.style_own || self.style_given.as_ref().is_some_and(|g| *g != self.style)
+    }
+
+    /// The view to save: none until the bars are in (then a pending one
+    /// still stands), following when it shows the newest bar.
+    fn saved_view(&self) -> Option<SavedView> {
+        if self.bars.is_empty() {
+            return self.pending_view;
+        }
+        let right_time = (!self.following()).then(|| self.time_at(self.view.right)).flatten();
+        Some(SavedView {
+            bar_w: self.view.bar_w,
+            right_time,
+        })
+    }
+
+    /// The time at a fractional bar index (past the ends by the interval).
+    fn time_at(&self, i: f64) -> Option<i64> {
+        let n = self.bars.len();
+        let step = self.tf.millis()? as f64;
+        let last = (n - 1) as f64;
+        Some(if i <= 0.0 {
+            self.bars[0].time + (i * step) as i64
+        } else if i >= last {
+            self.bars[n - 1].time + ((i - last) * step) as i64
+        } else {
+            let k = i.floor() as usize;
+            let (a, b) = (self.bars[k].time, self.bars[k + 1].time);
+            a + ((b - a) as f64 * (i - k as f64)) as i64
+        })
     }
 
     pub fn owns_compare(&self, session: u64) -> bool {
@@ -573,6 +674,14 @@ impl Chart {
         let Some(c) = self.compares.iter_mut().find(|c| c.session == id) else {
             return;
         };
+        if let Event::Bars { bars, .. } = &e
+            && let Some(b) = bars.last()
+        {
+            c.symbol.retick(b.close);
+        }
+        if let Event::Tick { bar, .. } = &e {
+            c.symbol.retick(bar.close);
+        }
         match e {
             Event::Bars { bars, .. } => c.bars = bars,
             Event::Tick { bar, .. } => match c.bars.last_mut() {
@@ -669,6 +778,9 @@ impl Chart {
                 pane: s.pane,
                 uid: s.uid,
             })
+            // Scripts not started yet (a layout saved straight after
+            // loading) are kept too.
+            .chain(self.pending_scripts.iter().cloned())
             .collect()
     }
 
@@ -695,6 +807,8 @@ impl Chart {
         self.tf = tf;
         self.bars.clear();
         self.raw.clear();
+        // Another symbol or interval starts at the newest bar.
+        self.pending_view = None;
         self.corporate = None;
         self.sessions.clear();
         self.status = Status::Loading;
@@ -882,6 +996,36 @@ impl Chart {
     /// Runs study `i` over the bars, from the first (`full`) or only the
     /// new and forming ones, with the plots it reads as they stand.
     fn run_study(&mut self, i: usize, full: bool) {
+        let uid = self.studies[i].uid;
+        if full {
+            self.crashed.remove(&uid);
+            // A newer run replaces (and so cancels) one under way.
+            self.jobs.retain(|j| j.uid != uid);
+            if self.background && !self.bars.is_empty() && self.studies[i].inst.runs_elsewhere() {
+                let inst = &self.studies[i].inst;
+                let work = jobs::Work {
+                    meta: inst.meta,
+                    inputs: inst.inputs.clone(),
+                    factory: inst.factory().expect("a script has its factory"),
+                    links: self.links_for(i),
+                    bars: std::sync::Arc::new(self.bars.clone()),
+                    sessions: std::sync::Arc::new(self.sessions.clone()),
+                    tf: self.tf,
+                };
+                if let Some(job) = jobs::Job::start(uid, work) {
+                    self.jobs.push(job);
+                    // The last result stays up until the new one is back.
+                    let n = self.bars.len();
+                    self.studies[i].inst.out.resize(n);
+                    return;
+                }
+            }
+        } else if self.computing(uid) {
+            // It's stepped once its run is back.
+            let n = self.bars.len();
+            self.studies[i].inst.out.resize(n);
+            return;
+        }
         let links = self.links_for(i);
         let (bars, sess, tf) = (&self.bars, &self.sessions, self.tf);
         let s = &mut self.studies[i];
@@ -988,9 +1132,18 @@ impl Chart {
         };
         let s = &mut self.studies[i];
         s.look = s.look.fitted(inst.meta);
-        s.inst = inst;
+        let old = std::mem::replace(&mut s.inst, inst);
         self.run_study(i, true);
+        self.keep_shown(i, old);
         self.refresh_readers(uid);
+    }
+
+    /// While study `i` reruns off the UI thread, what it showed before
+    /// stays up (see [`Instance::show_meanwhile`]).
+    fn keep_shown(&mut self, i: usize, old: Instance) {
+        if self.computing(self.studies[i].uid) {
+            self.studies[i].inst.show_meanwhile(old);
+        }
     }
 
     pub fn bars_arc(&self) -> std::sync::Arc<Vec<Bar>> {
@@ -1056,6 +1209,8 @@ impl Chart {
             return;
         };
         let pane = self.studies.remove(i).pane;
+        self.jobs.retain(|j| j.uid != uid);
+        self.crashed.remove(&uid);
         if pane != 0 && !self.studies.iter().any(|s| s.pane == pane) {
             self.panes.retain(|p| p.id != pane);
         }
@@ -1095,6 +1250,8 @@ impl Chart {
     pub fn lift_study(&mut self, uid: u64) {
         if let Some(i) = self.studies.iter().position(|s| s.uid == uid) {
             let pane = self.studies.remove(i).pane;
+            self.jobs.retain(|j| j.uid != uid);
+            self.crashed.remove(&uid);
             if pane != 0 && !self.studies.iter().any(|s| s.pane == pane) {
                 self.panes.retain(|p| p.id != pane);
             }
@@ -1111,8 +1268,10 @@ impl Chart {
             // Keeps how the study is built (a script's factory, or outputs
             // that come from a Python process).
             let was = self.studies[i].inst.levels();
-            self.studies[i].inst = self.studies[i].inst.with_inputs(inputs);
+            let fresh = self.studies[i].inst.with_inputs(inputs);
+            let old = std::mem::replace(&mut self.studies[i].inst, fresh);
             self.run_study(i, true);
+            self.keep_shown(i, old);
             self.refresh_readers(uid);
             let s = &mut self.studies[i];
             // Levels follow the inputs they're made of, unless they've
@@ -1131,10 +1290,90 @@ impl Chart {
         self.touch();
     }
 
+    /// Re-steps every study on the current bars, with the plots its linked
+    /// inputs read as they stand (a feed's bars arrived, without new chart
+    /// bars): the forming bar runs again, not the whole history.
+    pub(crate) fn update_studies(&mut self) {
+        for i in self.study_order() {
+            self.run_study(i, false);
+        }
+    }
+
     fn recompute_all(&mut self) {
         for i in self.study_order() {
             self.run_study(i, true);
         }
+    }
+
+    /// Whether study `uid`'s whole-history run is under way.
+    pub fn computing(&self, uid: u64) -> bool {
+        self.jobs.iter().any(|j| j.uid == uid)
+    }
+
+    /// How long study `uid`'s run has been under way, if it is.
+    pub fn computing_for(&self, uid: u64) -> Option<std::time::Duration> {
+        self.jobs.iter().find(|j| j.uid == uid).map(|j| j.started.elapsed())
+    }
+
+    /// Before the scripts rerun on new bars: see [`Instance::realign`].
+    /// A strategy's trades count bars, so it starts over rather than move.
+    fn realign_pending(&mut self, older: Option<usize>) {
+        if !self.background || !jobs::available() {
+            return;
+        }
+        let n = self.bars.len();
+        for s in &mut self.studies {
+            if s.inst.runs_elsewhere() {
+                let strategy = s.inst.state().and_then(crate::strategy::broker_of).is_some();
+                s.inst.realign(older.filter(|_| !strategy), n);
+            }
+        }
+    }
+
+    /// Takes the scripts' runs that are back (every frame). Each is
+    /// stepped over the ticks since it started, then the studies that read
+    /// it run again. Returns whether any came back.
+    pub fn poll_jobs(&mut self) -> bool {
+        if self.jobs.is_empty() {
+            return false;
+        }
+        let mut back = Vec::new();
+        self.jobs.retain(|j| match j.poll() {
+            Some(r) => {
+                back.push((j.uid, r, j.bars.clone()));
+                false
+            }
+            None => true,
+        });
+        if back.is_empty() {
+            return false;
+        }
+        for (uid, result, ran_on) in back {
+            let Some(i) = self.studies.iter().position(|s| s.uid == uid) else {
+                continue;
+            };
+            match result {
+                // The bars changed under it in a way no newer run caught:
+                // a stale result is never shown.
+                Ok(_) if !jobs::fits(&ran_on, &self.bars) => self.run_study(i, true),
+                Ok(inst) => {
+                    self.studies[i].inst = inst;
+                    // Over the ticks since it started (none: its forming bar
+                    // must not run twice, `varip` counts runs).
+                    if *ran_on != self.bars {
+                        self.run_study(i, false);
+                    }
+                    self.refresh_readers(uid);
+                }
+                Err(why) => {
+                    let n = self.bars.len();
+                    self.studies[i].inst.realign(None, n);
+                    self.crashed.insert(uid, why);
+                }
+            }
+        }
+        self.touch();
+        true
     }
 
     pub fn last_index(&self) -> f64 {
@@ -1243,6 +1482,13 @@ impl Chart {
 
     /// Applies a data event meant for this chart.
     pub fn apply(&mut self, e: Event) {
+        self.apply_deferred(e);
+        self.settle();
+    }
+
+    /// [`Chart::apply`], leaving the studies' step for ticks to
+    /// [`Chart::settle`]: a batch of ticks steps them once, on the newest.
+    pub fn apply_deferred(&mut self, e: Event) {
         let newest = match &e {
             Event::Bars { bars, .. } => bars.last(),
             Event::Tick { bar, .. } => Some(bar),
@@ -1255,6 +1501,8 @@ impl Chart {
         {
             self.newest = Some(*b);
             self.moved = Some(std::time::Instant::now());
+            // Hyperliquid's price step follows the price.
+            self.symbol.retick(b.close);
         }
         if self.replay_absorb(&e) {
             return;
@@ -1264,7 +1512,7 @@ impl Chart {
         }
         match e {
             Event::Bars { bars, complete, .. } => self.replace_bars(bars, complete),
-            Event::Tick { bar, .. } => self.tick(bar),
+            Event::Tick { bar, .. } => self.tick_bars(bar),
             Event::Status { status, .. } => self.status = status,
             Event::Lot { min_qty, .. } => {
                 self.symbol.min_qty = min_qty;
@@ -1289,12 +1537,29 @@ impl Chart {
         };
         let following = self.following();
         self.raw = bars;
-        self.bars = self.display();
+        let shown = self.display();
+        let old = std::mem::replace(&mut self.bars, shown);
         self.complete = complete;
         self.asked_more = false;
         self.sessions = sessions(&self.bars, self.tf, &self.sym_tz);
+        // Scripts rerun off the UI thread: what they showed stays in line
+        // with the bars until then.
+        let older = old.first().and_then(|o| {
+            let k = self.bars.iter().position(|b| b.time == o.time)?;
+            jobs::fits(&old, &self.bars[k..]).then_some(k)
+        });
+        self.realign_pending(older);
         self.recompute_all();
-        if was_empty || following {
+        let saved = if was_empty { self.pending_view.take() } else { None };
+        if let Some(v) = saved {
+            // Back as it was left: its zoom, and the same time at the right
+            // edge (or the newest bar, if it was following).
+            self.view.bar_w = v.bar_w.clamp(0.4, 80.0);
+            self.view.right = match (v.right_time, self.tf.millis()) {
+                (Some(t), Some(step)) => crate::multi::index_at(&self.bars, step, t),
+                _ => self.last_index() + RIGHT_MARGIN,
+            };
+        } else if was_empty || following {
             self.view.right = self.last_index() + RIGHT_MARGIN;
         } else {
             self.view.right += shift;
@@ -1302,6 +1567,21 @@ impl Chart {
     }
 
     fn tick(&mut self, bar: Bar) {
+        self.tick_bars(bar);
+        self.settle();
+    }
+
+    /// Steps the studies over the ticks that came since they last were.
+    pub fn settle(&mut self) {
+        if std::mem::take(&mut self.studies_due) {
+            for i in self.study_order() {
+                self.run_study(i, false);
+            }
+        }
+    }
+
+    /// A tick into the bars; the studies are stepped by `settle`.
+    fn tick_bars(&mut self, bar: Bar) {
         let following = self.following();
         // The newest bars are never scaled (no dividend comes after them).
         match self.raw.last_mut() {
@@ -1321,7 +1601,7 @@ impl Chart {
             }
             // Bricks, lines and columns: built again from all the bars.
             _ => {
-                self.rebuild();
+                self.rebuild_with(true);
                 if following {
                     self.view.right = self.last_index() + RIGHT_MARGIN;
                 }
@@ -1350,9 +1630,7 @@ impl Chart {
                 }
             }
         }
-        for i in self.study_order() {
-            self.run_study(i, false);
-        }
+        self.studies_due = true;
     }
 
     /// The bars to show: raw (or adjusted for dividends), then changed by
@@ -1378,10 +1656,22 @@ impl Chart {
     /// Builds the shown bars again from the raw ones (chart type or ADJ
     /// changed) and recomputes the studies.
     pub fn rebuild(&mut self) {
+        self.rebuild_with(false);
+    }
+
+    /// [`Chart::rebuild`]; for a `tick` that left every closed bar as it
+    /// was (a brick still forming), the studies only step over the new end.
+    fn rebuild_with(&mut self, tick: bool) {
         let following = self.following();
-        self.bars = self.display();
+        let shown = self.display();
+        let old = std::mem::replace(&mut self.bars, shown);
         self.sessions = sessions(&self.bars, self.tf, &self.sym_tz);
-        self.recompute_all();
+        if tick && !old.is_empty() && jobs::fits(&old, &self.bars) {
+            self.studies_due = true;
+        } else {
+            self.realign_pending(None);
+            self.recompute_all();
+        }
         self.data_version += 1;
         if following {
             self.view.right = self.last_index() + RIGHT_MARGIN;

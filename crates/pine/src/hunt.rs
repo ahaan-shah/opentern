@@ -424,6 +424,37 @@ fn sec_state_changed_below_the_request() {
     assert_eq!((q[0][10], q[1][10]), (10.0, 11.0));
 }
 
+/// A request inside a function that another function calls is sliced at the
+/// top-level statement that made the call, not at the inner function's
+/// declaration: otherwise its post block replays statements from the
+/// declaration onward, including the call that made it (the request ran
+/// itself until the stack ran out).
+#[test]
+fn sec_in_a_function_called_by_a_function() {
+    let b = walk(&hours(40));
+    let p = on(
+        6,
+        "var n = 0\nf() => request.security(syminfo.tickerid, \"60\", n)\ng() => f()\na = g()\nn += 1\nb = g()\nplot(a)\nplot(b)",
+        &b,
+        H1,
+        Env::default(),
+    );
+    assert_eq!((p[0][10], p[1][10]), (10.0, 11.0));
+}
+
+/// Reading an array with `array.get` doesn't change it, so a request's post
+/// block must not replay the statement whose arguments read one: when it did,
+/// a request in the function that statement called ran itself (stack
+/// overflow on the script in the bug report).
+#[test]
+fn sec_slicing_ignores_pure_array_reads() {
+    let p = run(
+        "var arr = array.new<float>(0)\nbuild() =>\n    arr.push(close)\ninner(tf) =>\n    request.security(syminfo.tickerid, tf, arr.size())\nouter(i) =>\n    inner(\"60\")\nv = outer(arr.size() > 0 ? array.get(arr, 0) : 0)\nbuild()\nplot(v)",
+        40,
+    );
+    assert_eq!(p[0][39], 39.0);
+}
+
 #[test]
 fn date_inputs_are_dates() {
     let s = load(
@@ -968,6 +999,31 @@ fn methods_pick_by_type() {
             "method kind(array<float> a) => 1\nmethod kind(map<string, float> m) => 2\nmethod kind(string s) => 3\nmethod kind(float x) => 4\nmethod kind(bool b) => 5\nmethod kind(color c) => 6\na = array.new<float>(1, 1.0)\nm = map.new<string, float>()\ns = \"x\"\nb = close > 0\nplot(a.kind() * 100000 + m.kind() * 10000 + s.kind() * 1000 + close.kind() * 100 + b.kind() * 10)"
         ),
         123450.0
+    );
+}
+
+#[test]
+fn native_methods_preserve_receiver_dispatch_and_argument_order() {
+    assert_eq!(
+        last(
+            r#"
+type Row
+    array<int> items
+method get(Row this, int i) => this.items.get(i)
+a = array.from(2, 3, 5)
+indices = array.from(2, 7)
+a.set(value = indices.pop(), index = indices.pop())
+s = a.slice(1, 3)
+s.set(0, 11)
+row = Row.new(a)
+m = map.new<int, int>()
+m.put(0, 13)
+p = chart.point.from_index(bar_index, 0)
+p.price := s.get(-1)
+plot(row.get(1) * 10000 + m.get(0) * 100 + p.price)
+"#,
+        ),
+        111307.0
     );
 }
 
@@ -2236,4 +2292,23 @@ fn what_the_manual_says() {
         last("a = array.from(1)\nn = 0\nfor x in a\n    n += 1\n    if n < 4\n        a.push(1)\nplot(n)"),
         4.0
     );
+}
+
+/// A field changed through an element read with a method call
+/// (`arr.get(0).n := …`) changes the array: the request has to see it, as it
+/// does for `array.get(arr, 0).n := …`.
+#[test]
+fn sec_sees_a_field_changed_through_a_method_get() {
+    for change in [
+        "arr.get(0).n := arr.get(0).n + 1",
+        "array.get(arr, 0).n := array.get(arr, 0).n + 1",
+    ] {
+        let p = run(
+            &format!(
+                "type C\n    int n = 0\nvar arr = array.new<C>()\nif barstate.isfirst\n    arr.push(C.new())\ny = request.security(syminfo.tickerid, \"60\", arr.get(0).n)\n{change}\nplot(y)"
+            ),
+            40,
+        );
+        assert_eq!(p[0][39], 39.0, "{change}");
+    }
 }

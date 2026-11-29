@@ -150,21 +150,31 @@ pub(crate) enum E {
     /// A method call resolved at run time on the receiver's type: the
     /// built-in families (`array.*`, `map.*`, …) or user methods.
     Method {
-        name: Arc<str>,
         recv: Box<E>,
         args: Vec<E>,
-        /// Argument names (`None` when positional), bound at run time to
-        /// the parameters of whichever method the receiver picks.
-        names: Vec<Option<Arc<str>>>,
-        user: Vec<MethodCand>,
-        /// The receiver's type when it's plain from the source (for a
-        /// receiver that's `na`).
-        hint: Option<Arc<str>>,
+        /// What picks the method (boxed: it's large and keeps `E` small).
+        site: Box<MethodSite>,
     },
     /// A loop used as a value.
     Loop(Box<S>),
     /// `request.security`: an expression evaluated on another timeframe.
     Security(Box<Sec>),
+}
+
+/// How a method call finds its method: by name among the receiver's
+/// built-in family or the user's methods.
+#[derive(Clone, Debug)]
+pub(crate) struct MethodSite {
+    pub name: Arc<str>,
+    /// The built-in candidates, looked up once when compiled.
+    pub native: natives::NativeMethods,
+    /// Argument names (`None` when positional), bound at run time to
+    /// the parameters of whichever method the receiver picks.
+    pub names: Vec<Option<Arc<str>>>,
+    pub user: Vec<MethodCand>,
+    /// The receiver's type when it's plain from the source (for a
+    /// receiver that's `na`).
+    pub hint: Option<Arc<str>>,
 }
 
 /// A user method a call may pick.
@@ -627,6 +637,11 @@ struct Cx {
     /// The script, and the top-level statement being compiled.
     ast: Rc<ast::Block>,
     root_at: usize,
+    /// Whether `root_at` is a statement in the script's flow. Inside a
+    /// function's own body (its declaration is where it's compiled) it
+    /// isn't: a request there has no place in the flow to slice against
+    /// until the function is called, so the call site compiles it again.
+    at_flow: bool,
     slices: Option<Rc<crate::slice::Program>>,
     /// Where the top-level variables are, by declaration (line, name).
     root_slots: HashMap<(usize, String), u16>,
@@ -714,6 +729,7 @@ pub(crate) fn compile(prog: &ast::Block, version: u8, env: Env, _file: &str) -> 
         instances: 0,
         ast: Rc::new(prog.clone()),
         root_at: 0,
+        at_flow: true,
         slices: None,
         root_slots: HashMap::new(),
         wants_slice: false,
@@ -764,6 +780,10 @@ pub(crate) fn compile(prog: &ast::Block, version: u8, env: Env, _file: &str) -> 
     let mut root = Vec::new();
     for (k, s) in prog.iter().enumerate() {
         cx.root_at = k;
+        cx.at_flow = !matches!(
+            s,
+            Stmt::Func { .. } | Stmt::Type { .. } | Stmt::Enum { .. } | Stmt::Import { .. }
+        );
         root.extend(cx.block(std::slice::from_ref(s))?);
     }
     let Some(kind) = cx.kind else {
@@ -2577,16 +2597,28 @@ impl Cx {
             args = &own;
         }
         let bound = bind(def.name, def.params, args, self.line)?;
-        if let Some(k) = natives::missing(def, &bound.iter().map(|b| b.is_some()).collect::<Vec<_>>()) {
+        let given: Vec<bool> = bound.iter().map(|b| b.is_some()).collect();
+        if let Some(k) = natives::missing(def, &given) {
             return Err(self.err(format!("{}() needs a value for \"{}\".", def.name, def.params[k])));
         }
-        bound
+        let mut out: Vec<E> = bound
             .into_iter()
             .map(|a| match a {
                 Some(e) => self.expr(e),
                 None => Ok(E::K(V::Na)),
             })
-            .collect()
+            .collect::<R<_>>()?;
+        // Drawings tell a colour left out (the default) from an explicit
+        // `na` (none): the left-out ones as a mask after the arguments.
+        if natives::OMITTED_MASK.contains(&def.name) {
+            let mask = given
+                .iter()
+                .enumerate()
+                .filter(|(_, g)| !**g)
+                .fold(0i64, |m, (k, _)| m | (1 << k));
+            out.push(E::K(V::Int(mask)));
+        }
+        Ok(out)
     }
 
     /// Which of the functions declared as `name` takes `args`: the first
@@ -2725,12 +2757,15 @@ impl Cx {
             });
         }
         Ok(E::Method {
-            name: Arc::from(m),
             recv: Box::new(r),
             args: argv,
-            names,
-            user,
-            hint,
+            site: Box::new(MethodSite {
+                name: Arc::from(m),
+                native: natives::NativeMethods::new(m),
+                names,
+                user,
+                hint,
+            }),
         })
     }
 
@@ -2794,9 +2829,10 @@ impl Cx {
         let outer = std::mem::take(&mut self.wants_slice);
         let mut done = self.request_body(expr, &[], &[]).map(|b| Body::Here(Box::new(b)));
         if done.is_err() && std::mem::take(&mut self.wants_slice) {
-            if !self.flags.is_empty() && self.calls.is_empty() {
-                // In a function: what the state is depends on where it's
-                // called.
+            if !self.flags.is_empty() && (self.calls.is_empty() || !self.at_flow) {
+                // In a function (or in one it calls, while the function's
+                // declaration is what's being compiled): what the state is
+                // depends on where it's called.
                 self.flags.iter_mut().for_each(|f| f.per_call = true);
                 done = Ok(Body::Here(Box::default()));
             } else {
@@ -2844,6 +2880,14 @@ impl Cx {
         let mut out = Vec::new();
         self.again += 1;
         for l in std::mem::take(&mut self.late) {
+            // A late request belongs to the top-level statement that holds it.
+            // `at_flow` was left as the last statement the main loop compiled;
+            // set it again so a request in a late statement is not mistaken for
+            // one inside a function declaration (which has no flow position).
+            self.at_flow = !matches!(
+                &self.ast[l.at],
+                Stmt::Func { .. } | Stmt::Type { .. } | Stmt::Enum { .. } | Stmt::Import { .. }
+            );
             self.frames = vec![Layout::default(); l.uids.len()];
             self.uids = l.uids;
             self.scopes = l.scopes;

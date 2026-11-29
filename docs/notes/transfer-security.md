@@ -1,6 +1,6 @@
 # Notes: export and import, security, fuzzing
 
-Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
+Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
 
 ## Export and import (Nov 2026, 0.2.6)
 - **Settings → Export and import** (`app/src/transfer.rs`, `Cat::Transfer`). Export view:

@@ -232,6 +232,9 @@ msgstr "このアプリについて"
 msgid "About {0}"
 msgstr "{0}について"
 
+msgid "Above"
+msgstr "上"
+
 msgid "Absolute"
 msgstr "絶対値"
 
@@ -247,6 +250,9 @@ msgstr "口座ID"
 msgid "Account settings"
 msgstr "口座設定"
 
+msgid "Account size"
+msgstr "口座サイズ"
+
 msgid "Account size required"
 msgstr "必要口座資金"
 
@@ -261,6 +267,9 @@ msgstr "有効"
 
 msgid "Add a strategy to the chart first. A strategy is a script that starts with strategy(…)."
 msgstr "まずチャートにストラテジーを追加してください。ストラテジーは strategy(…) で始まるスクリプトです。"
+
+msgid "Add alert at {0}"
+msgstr "{0} にアラートを追加"
 
 msgid "Add alert on {ticker} at {0}"
 msgstr "{ticker} の {0} にアラートを作成"
@@ -315,6 +324,9 @@ msgstr "配当で価格を調整"
 msgid "After"
 msgstr "指定日まで"
 
+msgid "After drawing"
+msgstr "描画後"
+
 msgid "After hours"
 msgstr "時間外"
 
@@ -332,6 +344,9 @@ msgstr "エージェントパネル"
 
 msgid "Alert"
 msgstr "アラート"
+
+msgid "Alert lines"
+msgstr "アラートライン"
 
 msgid "Alert or line from the price scale"
 msgstr "価格スケールからアラートや水平線"
@@ -357,6 +372,9 @@ msgstr "すべて"
 
 msgid "All Souls' Day"
 msgstr "死者の日"
+
+msgid "All bars"
+msgstr "全バー"
 
 msgid "All caught up"
 msgstr "すべて確認済み"
@@ -392,6 +410,9 @@ msgstr "{0}でも使用中"
 msgid "Americas"
 msgstr "南北アメリカ"
 
+msgid "Amount"
+msgstr "金額"
+
 msgid "An alert fired while Opentern was closed"
 msgstr "Opentern終了中にアラートが発動しました"
 
@@ -422,6 +443,9 @@ msgstr "注釈ツール"
 msgid "Answer a prompt"
 msgstr "質問に答える"
 
+msgid "Any alert() call"
+msgstr "任意のalert()呼び出し"
+
 msgid "Any colour you like"
 msgstr "好きな色を選べます"
 
@@ -442,6 +466,9 @@ msgstr "最良を適用"
 
 msgid "Apply defaults"
 msgstr "既定値を適用"
+
+msgid "Apply to all charts"
+msgstr "すべてのチャートに適用"
 
 msgid "Apr"
 msgstr "4月"
@@ -575,6 +602,9 @@ msgstr ""
 msgid "BOP"
 msgstr ""
 
+msgid "Back to the cursor"
+msgstr "カーソルに戻る"
+
 msgid "Background"
 msgstr "背景"
 
@@ -659,6 +689,9 @@ msgstr "ベイズ"
 msgid "Begin"
 msgstr "始める"
 
+msgid "Below"
+msgstr "下"
+
 msgid "Berchtold's Day"
 msgstr "ベルヒトルトの日"
 
@@ -683,6 +716,9 @@ msgstr "実体"
 
 msgid "Body Middle"
 msgstr "実体の中央"
+
+msgid "Bold"
+msgstr "太字"
 
 msgid "Bollinger BandWidth"
 msgstr "ボリンジャーバンド幅"
@@ -904,11 +940,23 @@ msgstr "チャネル設定"
 msgid "Chart"
 msgstr "チャート"
 
+msgid "Chart above"
+msgstr "上のチャート"
+
 msgid "Chart basic styles"
 msgstr "チャートの基本スタイル"
 
+msgid "Chart below"
+msgstr "下のチャート"
+
 msgid "Chart settings"
 msgstr "チャート設定"
+
+msgid "Chart to the left"
+msgstr "左のチャート"
+
+msgid "Chart to the right"
+msgstr "右のチャート"
 
 msgid "Chart type"
 msgstr "チャートタイプ"
@@ -1038,6 +1086,12 @@ msgstr "閉じる"
 msgid "Close ({0})"
 msgstr "閉じる ({0})"
 
+msgid "Close others"
+msgstr "他を閉じる"
+
+msgid "Close workspace"
+msgstr "ワークスペースを閉じる"
+
 msgid "Closed"
 msgstr "休場"
 
@@ -1063,6 +1117,9 @@ msgstr "Coinbaseに{0}足はありません"
 
 msgid "Collapse panel"
 msgstr "パネルをたたむ"
+
+msgid "Collapse the legend"
+msgstr "レジェンドをたたむ"
 
 msgid "Collapse toolbar"
 msgstr "ツールバーをたたむ"
@@ -1157,6 +1214,9 @@ msgstr "コピー"
 
 msgid "Copy image"
 msgstr "画像をコピー"
+
+msgid "Copy price {0}"
+msgstr "価格 {0} をコピー"
 
 msgid "Corpus Christi"
 msgstr "聖体の祝日"
@@ -1348,6 +1408,9 @@ msgstr "暗号資産(Binance、Bybit、OKX、Coinbase、Kraken)とYahooは設定
 msgid "Crypto majors"
 msgstr "主要な暗号資産"
 
+msgid "Ctrl+click drawings, or Ctrl+drag a box around them, to move, recolour or delete them together."
+msgstr "描画をCtrl+クリック、またはCtrl+ドラッグで囲むと、まとめて移動・色の変更・削除ができます。"
+
 msgid "Culture Day"
 msgstr "文化の日"
 
@@ -1369,9 +1432,6 @@ msgstr "カスタム指数"
 msgid "Custom: 7m, 3h, 2D"
 msgstr "カスタム: 7m, 3h, 2D"
 
-msgid "DATA WINDOW"
-msgstr "データウィンドウ"
-
 msgid "DAYS"
 msgstr "日"
 
@@ -1392,6 +1452,9 @@ msgstr "データの調整"
 
 msgid "Data providers"
 msgstr "データプロバイダー"
+
+msgid "Data window"
+msgstr "データウィンドウ"
 
 msgid "Date"
 msgstr "日付"
@@ -1423,6 +1486,9 @@ msgstr "奥行きのあるレイヤー、細い境界線、より鮮やかな緑
 msgid "Default"
 msgstr "既定"
 
+msgid "Default look"
+msgstr "既定の見た目"
+
 msgid "Defaults  {0}"
 msgstr "既定  {0}"
 
@@ -1431,6 +1497,18 @@ msgstr "{min}分遅延"
 
 msgid "Delete"
 msgstr "削除"
+
+msgid "Delete alert"
+msgstr "アラートを削除"
+
+msgid "Delete all"
+msgstr "すべて削除"
+
+msgid "Delete all alerts"
+msgstr "すべてのアラートを削除"
+
+msgid "Delete every alert. This can't be undone."
+msgstr "すべてのアラートを削除します。元に戻せません。"
 
 msgid "Delete folder (if empty)"
 msgstr "フォルダーを削除 (空の場合)"
@@ -1541,6 +1619,9 @@ msgstr "点線"
 msgid "Double EMA"
 msgstr "二重EMA"
 
+msgid "Double-click"
+msgstr "ダブルクリック"
+
 msgid "Double-click to put these inputs on the chart"
 msgstr "ダブルクリックでこの入力をチャートに適用"
 
@@ -1574,8 +1655,14 @@ msgstr ""
 msgid "Drag across the Strategy Report's equity chart to see a range's profit, drawdown and trades. Percent, log scale and your own colours too."
 msgstr "ストラテジーレポートの資産チャートをドラッグすると、その期間の損益・ドローダウン・取引を表示します。パーセント表示、対数スケール、好きな色にも対応。"
 
+msgid "Drag the edge between charts to resize them, and press Alt+Enter to show one chart alone."
+msgstr "チャートの間の境目をドラッグしてサイズを変え、Alt+Enterで1つのチャートだけを表示します。"
+
 msgid "Drag to scale · double-click to fit · right-click for options"
 msgstr "ドラッグで拡大縮小 · ダブルクリックで合わせる · 右クリックでオプション"
+
+msgid "Draw again with the same tool until you pick another or press Esc."
+msgstr "別のツールを選ぶか Esc を押すまで、同じツールで続けて描けます。"
 
 msgid "Draw again without picking again"
 msgstr "選び直さずにもう一度描く"
@@ -1593,12 +1680,11 @@ msgstr "{what}を描く"
 msgid "Drawdown"
 msgstr "ドローダウン"
 
+msgid "Drawing settings"
+msgstr "描画の設定"
+
 msgid "Drawing tools"
 msgstr "描画ツール"
-
-#, message
-msgid "Drawing: {0} #{1}"
-msgstr "描画: {0} #{1}"
 
 msgid "Drawings"
 msgstr "描画"
@@ -1645,6 +1731,9 @@ msgstr ""
 
 msgid "EXT"
 msgstr ""
+
+msgid "Each drawing is one go; pick the tool again for the next."
+msgstr "描画は1回ずつ。次はツールを選び直します。"
 
 msgid "Each symbol's own"
 msgstr "各銘柄の通貨"
@@ -1768,6 +1857,9 @@ msgstr "ヨーロッパ"
 
 msgid "Even trades"
 msgstr "損益なしトレード"
+
+msgid "Every chart in this layout, in all its workspaces"
+msgstr "このレイアウトのすべてのワークスペースの全チャート"
 
 msgid "Every combination"
 msgstr "全組み合わせ"
@@ -1915,6 +2007,9 @@ msgstr "フィルター"
 msgid "Find files: {0}"
 msgstr "ファイルを検索: {0}"
 
+msgid "First trade"
+msgstr "最初のトレード"
+
 msgid "Fisher"
 msgstr "フィッシャー"
 
@@ -2028,6 +2123,9 @@ msgstr "図形"
 msgid "GitHub couldn't be reached. Check your connection and try again."
 msgstr "GitHub に接続できませんでした。接続を確認して、もう一度お試しください。"
 
+msgid "Give a trend line, a line or a rectangle text from the T on its bar. Drag a text's handles to size or turn it."
+msgstr "トレンドライン、ライン、四角形にバーのTからテキストを付けられます。テキストのハンドルをドラッグして大きさや向きを変えます。"
+
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr "Gmail、Outlookなど多くのサービスではアプリパスワードが必要です。アカウントのセキュリティ設定で作成してください。"
 
@@ -2076,6 +2174,9 @@ msgstr "ハングルの日"
 msgid "Heatmap"
 msgstr "ヒートマップ"
 
+msgid "Heavy scripts don't freeze the app"
+msgstr "重いスクリプトでアプリが止まらない"
+
 msgid "Heikin Ashi"
 msgstr "平均足"
 
@@ -2093,6 +2194,9 @@ msgstr "すべての描画を隠す"
 
 msgid "Hide favorite drawings toolbar"
 msgstr "お気に入り描画ツールバーを隠す"
+
+msgid "Hide indicator legend"
+msgstr "インジケーターのレジェンドを隠す"
 
 msgid "Hide the drawing toolbar"
 msgstr "描画ツールバーを隠す"
@@ -2289,6 +2393,9 @@ msgstr "入力"
 msgid "Inputs"
 msgstr "入力"
 
+msgid "Inside"
+msgstr "内側"
+
 msgid "Install {0}"
 msgstr "{0}をインストール"
 
@@ -2304,6 +2411,9 @@ msgstr "時間足"
 #, message
 msgid "It ended with code {n}."
 msgstr "コード{n}で終了しました。"
+
+msgid "Italic"
+msgstr "斜体"
 
 msgid "JSON"
 msgstr ""
@@ -2358,6 +2468,9 @@ msgstr "アラートの監視を続ける"
 
 msgid "Keep checking, even after a restart"
 msgstr "再起動後も監視を続ける"
+
+msgid "Keep the tool"
+msgstr "ツールを保持"
 
 msgid "Keeps what's here and updates anything with the same name. A backup is saved first."
 msgstr "既存のものを残し、同名のものを更新します。先にバックアップを保存します。"
@@ -2504,8 +2617,14 @@ msgstr "新値足"
 msgid "Line color"
 msgstr "線の色"
 
+msgid "Line style: {0}"
+msgstr "線の種類: {0}"
+
 msgid "Line width"
 msgstr "線の太さ"
+
+msgid "Line width: {0}px"
+msgstr "線の太さ: {0}px"
 
 msgid "Line with breaks"
 msgstr "途切れのある線"
@@ -2571,6 +2690,9 @@ msgstr "読み込み中…"
 
 msgid "Local"
 msgstr "ローカル"
+
+msgid "Lock"
+msgstr "ロック"
 
 msgid "Lock all drawings"
 msgstr "すべての描画をロック"
@@ -2660,6 +2782,9 @@ msgstr "連敗 (ワースト5%)"
 
 msgid "Losing trades"
 msgstr "負けトレード"
+
+msgid "Lot size"
+msgstr "ロットサイズ"
 
 msgid "Low"
 msgstr "低"
@@ -2880,8 +3005,14 @@ msgstr "最大値"
 msgid "Maximize"
 msgstr "最大化する指標"
 
+msgid "Maximize chart, or show all"
+msgstr "チャートを最大化、またはすべて表示"
+
 msgid "Maximize panel"
 msgstr "パネルを最大化"
+
+msgid "Maximize this chart"
+msgstr "このチャートを最大化"
 
 msgid "May"
 msgstr "5月"
@@ -2942,6 +3073,12 @@ msgstr "中期RCI"
 
 msgid "Middle RCI Length"
 msgstr "中期RCIの期間"
+
+msgid "Middle-click"
+msgstr "中クリック"
+
+msgid "Middle|text"
+msgstr "中央"
 
 msgid "Millions, billions"
 msgstr "百万、十億"
@@ -3050,6 +3187,9 @@ msgstr "ムハッラム"
 msgid "Muhurat trading"
 msgstr "ムフーラト取引"
 
+msgid "Multi-chart"
+msgstr "マルチチャート"
+
 msgid "Multiplier"
 msgstr "倍率"
 
@@ -3126,6 +3266,9 @@ msgstr "純利益 ÷ 最大ドローダウン"
 msgid "Never"
 msgstr "なし"
 
+msgid "New"
+msgstr "新規"
+
 msgid "New Moon"
 msgstr "新月"
 
@@ -3174,15 +3317,24 @@ msgstr "新しいスクリプト"
 msgid "New section"
 msgstr "新しいセクション"
 
+msgid "New workspace"
+msgstr "新しいワークスペース"
+
 msgid "News"
 msgstr "ニュース"
 
 msgid "Next earnings {0}\nEstimate {1}"
 msgstr "次の決算 {0}\n予想 {1}"
 
+msgid "Next layout"
+msgstr "次のレイアウト"
+
 #, message
 msgid "Next rebalance {0} (1 April and 1 October)."
 msgstr "次回のリバランス: {0}(4月1日と10月1日)。"
+
+msgid "Next workspace"
+msgstr "次のワークスペース"
 
 msgid "Nine languages besides English. It follows your system's; pick another in Settings → General → Language."
 msgstr "英語のほかに9言語に対応しました。システムの言語に従い、設定 → 一般 → 言語で変更できます。"
@@ -3373,6 +3525,9 @@ msgstr "行数"
 msgid "Number of years"
 msgstr "年数"
 
+msgid "Numbered tabs above the top bar, each its own set of charts. Only the one you're on loads, so you can keep many. Alt+1 to 9 switches between them."
+msgstr "上のバーの上に番号付きのタブ。それぞれが自分のチャートを持ちます。開いているタブだけを読み込むので、たくさん置けます。Alt+1〜9で切り替え。"
+
 #, message
 msgid "OANDA has no {0} bars"
 msgstr "OANDAに{0}足はありません"
@@ -3383,9 +3538,6 @@ msgstr "OANDAがトークンを拒否しました。設定 → データプロ�
 
 msgid "OANDA · forex and CFDs"
 msgstr "OANDA · FXとCFD"
-
-msgid "OBJECT TREE"
-msgstr "オブジェクトツリー"
 
 #, message
 msgid "OKX has no {0} bars"
@@ -3400,6 +3552,9 @@ msgstr "レイアウトを開く"
 
 msgid "OUTPUT"
 msgstr "出力"
+
+msgid "Object tree"
+msgstr "オブジェクトツリー"
 
 msgid "Object tree and data window"
 msgstr "オブジェクトツリーとデータウィンドウ"
@@ -3433,6 +3588,9 @@ msgstr "オンバランスボリューム"
 
 msgid "On the chart"
 msgstr "チャート上"
+
+msgid "On the line"
+msgstr "線上"
 
 msgid "OnBalanceVolume"
 msgstr "オンバランスボリューム"
@@ -3507,6 +3665,9 @@ msgstr "Openternを起動できませんでした"
 msgid "Opentern export"
 msgstr "Openternエクスポート"
 
+msgid "Opentern hit an internal error running this script."
+msgstr "このスクリプトの実行中に Opentern で内部エラーが発生しました。"
+
 msgid "Opentern in your language"
 msgstr "あなたの言語で使える Opentern"
 
@@ -3550,6 +3711,9 @@ msgstr "始値"
 
 msgid "Optimize"
 msgstr "最適化"
+
+msgid "Or shows all bars: pick with the switch beside Regular and Percent in the Strategy Report."
+msgstr "またはすべてのバーを表示：ストラテジーレポートの通常とパーセントの横のスイッチで選べます。"
 
 msgid "Order cancelled."
 msgstr "注文を取り消しました。"
@@ -3738,6 +3902,9 @@ msgstr "パフォーマンス"
 msgid "Periods"
 msgstr "期間数"
 
+msgid "Pick a symbol"
+msgstr "シンボルを選択"
+
 #, message
 msgid "Pick at least one input to optimize."
 msgstr "最適化する入力を1つ以上選んでください。"
@@ -3799,6 +3966,9 @@ msgstr "ポート"
 msgid "Portfolio"
 msgstr "ポートフォリオ"
 
+msgid "Position size"
+msgstr "ポジションサイズ"
+
 msgid "Positions {0}"
 msgstr "ポジション {0}"
 
@@ -3828,6 +3998,12 @@ msgstr "キーを押してください"
 
 msgid "Previous 7 days"
 msgstr "過去7日間"
+
+msgid "Previous layout"
+msgstr "前のレイアウト"
+
+msgid "Previous workspace"
+msgstr "前のワークスペース"
 
 msgid "Price"
 msgstr "価格"
@@ -3863,10 +4039,6 @@ msgstr "価格 {0} ライン"
 #, message
 msgid "Price {0} {1}"
 msgstr "価格 {0} {1}"
-
-#, message
-msgid "Price: {0}"
-msgstr "価格: {0}"
 
 msgid "Prices"
 msgstr "価格"
@@ -3921,6 +4093,9 @@ msgstr "Pythonのストラテジーは別プロセスで動くため、ラボで
 
 msgid "Qty"
 msgstr "数量"
+
+msgid "Qty: {0}"
+msgstr "数量: {0}"
 
 msgid "Quantity"
 msgstr "数量"
@@ -4119,12 +4294,18 @@ msgstr "ウォッチリストから削除"
 msgid "Remove from watchlist (Shift+Enter)"
 msgstr "ウォッチリストから削除 (Shift+Enter)"
 
+msgid "Remove indicators"
+msgstr "インジケーターを削除"
+
 msgid "Remove section"
 msgstr "セクションを削除"
 
 #, message
 msgid "Remove {0}"
 msgstr "{0}を削除"
+
+msgid "Remove {0} indicators"
+msgstr "{0} 個のインジケーターを削除"
 
 msgid "Remove {k} indicators"
 msgstr "インジケーターを{k}件削除"
@@ -4147,6 +4328,9 @@ msgstr "名前を変更"
 
 msgid "Renko"
 msgstr "練行足"
+
+msgid "Reopen closed workspace"
+msgstr "閉じたワークスペースを再度開く"
 
 msgid "Replace"
 msgstr "置き換え"
@@ -4173,6 +4357,15 @@ msgstr "リセット"
 msgid "Reset account"
 msgstr "口座をリセット"
 
+msgid "Reset all"
+msgstr "すべてリセット"
+
+msgid "Reset chart sizes"
+msgstr "チャートのサイズをリセット"
+
+msgid "Reset chart view"
+msgstr "チャート表示をリセット"
+
 msgid "Reset levels"
 msgstr "水準をリセット"
 
@@ -4187,6 +4380,9 @@ msgstr "チャート表示をリセット"
 
 msgid "Reset to default"
 msgstr "デフォルトに戻す"
+
+msgid "Resize and maximize charts"
+msgstr "チャートのサイズ変更と最大化"
 
 msgid "Respect for the Aged Day"
 msgstr "敬老の日"
@@ -4245,11 +4441,17 @@ msgstr "右の足数"
 msgid "Rises and falls"
 msgstr "上昇と下落"
 
+msgid "Risk"
+msgstr "リスク"
+
 msgid "Risk/performance ratios"
 msgstr "リスク/パフォーマンス比率"
 
 msgid "Risk/reward ratio: {rr}"
 msgstr "リスクリワード比: {rr}"
+
+msgid "Risk: {0} · Reward: {1}"
+msgstr "リスク: {0} · リワード: {1}"
 
 msgid "Ruin at drawdown"
 msgstr "破産とみなすドローダウン"
@@ -4283,9 +4485,6 @@ msgstr "実行回数"
 
 msgid "S&P 500"
 msgstr ""
-
-msgid "SAVED"
-msgstr "保存済み"
 
 msgid "SCALE"
 msgstr "スケール"
@@ -4421,6 +4620,12 @@ msgstr "スクリプト失敗"
 msgid "Scripts"
 msgstr "スクリプト"
 
+msgid "Scripts work through their history in the background, so prices and the rest of the app keep moving."
+msgstr "スクリプトは履歴をバックグラウンドで計算するので、価格もアプリの他の部分も動き続けます。"
+
+msgid "Scroll over the price or time scale to zoom it, as on TradingView."
+msgstr "価格軸や時間軸の上でスクロールするとズームします。TradingViewと同じです。"
+
 msgid "Scroll to the most recent bar"
 msgstr "最新の足へスクロール"
 
@@ -4468,6 +4673,9 @@ msgstr "秒"
 
 msgid "Secret key"
 msgstr "シークレットキー"
+
+msgid "See your price alerts as lines on the chart and drag one to move its alert. Turn them on in Chart settings → Scales and lines."
+msgstr "価格アラートをチャート上のラインで表示し、ドラッグでアラートを動かせます。チャート設定 → スケールとラインでオンにします。"
 
 msgid "Select all"
 msgstr "すべて選択"
@@ -4529,8 +4737,14 @@ msgstr "セッション出来高プロファイル"
 msgid "Settings"
 msgstr "設定"
 
+msgid "Settings → Drawings sets how new drawings look. Right-click the chart for a quick menu."
+msgstr "設定 → 描画で新しい描画の見た目を決めます。チャートを右クリックするとメニューが開きます。"
+
 msgid "Settings → Export and import → Import → Receive"
 msgstr "設定 → エクスポートとインポート → インポート → 受信"
+
+msgid "Several drawings at once"
+msgstr "複数の描画をまとめて"
 
 msgid "Shanghai"
 msgstr "上海"
@@ -4583,6 +4797,9 @@ msgstr "ピアソンのRを表示"
 msgid "Show all (double-click)"
 msgstr "すべて表示（ダブルクリック）"
 
+msgid "Show all charts"
+msgstr "すべてのチャートを表示"
+
 msgid "Show favorite drawings toolbar"
 msgstr "お気に入り描画ツールバーを表示"
 
@@ -4595,11 +4812,17 @@ msgstr "フォルダーで表示"
 msgid "Show in the top bar"
 msgstr "上部バーに表示"
 
+msgid "Show indicator legend"
+msgstr "インジケーターのレジェンドを表示"
+
 msgid "Show labels"
 msgstr "ラベルを表示"
 
 msgid "Show on intervals"
 msgstr "表示する時間足"
+
+msgid "Show or hide"
+msgstr "表示/非表示"
 
 msgid "Show prices"
 msgstr "価格を表示"
@@ -5044,6 +5267,9 @@ msgstr "テンプレート"
 msgid "Text"
 msgstr "テキスト"
 
+msgid "Text on lines and boxes"
+msgstr "ラインと四角形にテキスト"
+
 msgid "Thanksgiving"
 msgstr "感謝祭"
 
@@ -5095,6 +5321,9 @@ msgstr "ニューヨーク連銀の金利を読み込めませんでした。"
 msgid "The account was reset."
 msgstr "口座をリセットしました。"
 
+msgid "The calculator on a Long or Short position's bar works out how much to trade for the risk you choose."
+msgstr "ロングやショートのポジションのバーにある計算機が、選んだリスクに合う取引量を出します。"
+
 msgid "The chart reloads when you save there"
 msgstr "そこで保存するとチャートが再読み込みされます"
 
@@ -5118,6 +5347,9 @@ msgstr "データサービスがキーを拒否しました。設定 → デー�
 msgid "The download came through damaged. Try again."
 msgstr "ダウンロードが壊れていました。もう一度お試しください。"
 
+msgid "The equity chart starts at the first trade"
+msgstr "エクイティチャートは最初のトレードから"
+
 msgid "The gateway URL should look like https://localhost:5000"
 msgstr "ゲートウェイURLは https://localhost:5000 の形式です"
 
@@ -5129,6 +5361,9 @@ msgstr "もう一方のデバイスのOpenternはバージョンが異なりま�
 
 msgid "The port should be a number, usually 587 or 465."
 msgstr "ポートは数字です。通常は587か465です。"
+
+msgid "The quantity rounds down to it; 0 for any."
+msgstr "数量はこの単位に切り下げます。0 で制限なし。"
 
 msgid "The same, and it also starts when you log in to your computer, so alerts keep working after a restart."
 msgstr "同じ動作に加え、コンピューターへのログイン時にも起動するため、再起動後もアラートが続きます。"
@@ -5142,6 +5377,9 @@ msgstr "この銘柄でスクリプトが失敗しました。"
 #, message
 msgid "The scripts folder is too big to export."
 msgstr "スクリプトフォルダーが大きすぎてエクスポートできません。"
+
+msgid "The small button under the chart's legend hides the indicator rows, so you can see the chart."
+msgstr "レジェンドの下の小さなボタンでインジケーターの行を隠し、チャートを見やすくします。"
 
 #, message
 msgid "The stop-loss has to be {0} the entry price."
@@ -5763,6 +6001,36 @@ msgstr "ウッディーズCCI"
 msgid "Working"
 msgstr "作業中"
 
+msgid "Workspace 1"
+msgstr "ワークスペース 1"
+
+msgid "Workspace 2"
+msgstr "ワークスペース 2"
+
+msgid "Workspace 3"
+msgstr "ワークスペース 3"
+
+msgid "Workspace 4"
+msgstr "ワークスペース 4"
+
+msgid "Workspace 5"
+msgstr "ワークスペース 5"
+
+msgid "Workspace 6"
+msgstr "ワークスペース 6"
+
+msgid "Workspace 7"
+msgstr "ワークスペース 7"
+
+msgid "Workspace 8"
+msgstr "ワークスペース 8"
+
+msgid "Workspace 9"
+msgstr "ワークスペース 9"
+
+msgid "Workspaces"
+msgstr "ワークスペース"
+
 #, message
 msgid "Wrote {0}"
 msgstr "{0}を書き込みました"
@@ -5877,6 +6145,9 @@ msgstr "拡大"
 
 msgid "Zoom in (drag a range)"
 msgstr "拡大 (範囲をドラッグ)"
+
+msgid "Zoom on the scales"
+msgstr "軸でズーム"
 
 msgid "Zurich"
 msgstr "チューリッヒ"
@@ -6000,9 +6271,6 @@ msgstr "{0}\nマップの{1}%\n{2}: {3}"
 msgid "{0}   Move to section"
 msgstr "{0}   セクションへ移動"
 
-msgid "{0}  (default)"
-msgstr "{0}  (既定)"
-
 msgid "{0}  Add a watchlist"
 msgstr "{0}  ウォッチリストを追加"
 
@@ -6071,6 +6339,9 @@ msgstr "{0}はインストールされていません"
 msgid "{0} min"
 msgstr "{0}分"
 
+msgid "{0} more"
+msgstr "他 {0} 件"
+
 msgid "{0} more trades"
 msgstr "他 {0} 件のトレード"
 
@@ -6133,10 +6404,6 @@ msgstr "{0}時間の上限"
 
 msgid "{0}: Yahoo no longer has this symbol; it may have been renamed or delisted. It counts at its last price. Replace it with Edit."
 msgstr "{0}: Yahooにこの銘柄がなくなりました。名称変更または上場廃止の可能性があります。最後の価格で計算しています。編集から置き換えてください。"
-
-#, message
-msgid "{0}: any alert() call"
-msgstr "{0}: 任意のalert()呼び出し"
 
 msgid "{0}d ago"
 msgstr "{0}日前"

@@ -1,6 +1,6 @@
 # Notes: charts, drawings, layouts and UI
 
-Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
+Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
 
 ## Phase 4 (done): drawings, layouts, watchlists
 - 27 tools in TradingView's groups (lines, Fib/Gann, patterns, forecasting/measure,
@@ -14,6 +14,69 @@ Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current:
   empty means `FibLevel::standard(tool)`, so older drawings and the standard set store
   nothing. Edited in the bar's Levels panel (`drawbar.rs`, an `Area` under the bar, not a
   popup: egui keeps one popup open and each level's colour picker is one).
+- **The chart's right-click menu** (`App::chart_menu`, `Action::ChartMenu { pos, price }`
+  from `chart/ui.rs`; the price only on the main pane): a small card in the dialogs'
+  look (`border_stroke`, `sheen`). Reset view, Copy price, Add alert at price
+  (`open_alert_at`), Remove drawings (`push_undo` first), Remove indicators (no
+  undo: the first click arms it, a red "Remove N indicators"), Chart settings. It
+  replaced right-click → Chart settings; the chart takes no input while it's open.
+- **Position size** (`DrawStyle::sizing: Option<Sizing>`; none = `Sizing::default()`,
+  10,000 account, 1% risk, any lot): `Sizing::qty` = risk ÷ |entry − stop|, rounded
+  down to the lot. Shown under the risk/reward ratio (left of the position when it
+  would run under the scale). The bar's calculator opens `drawbar::sizing_panel`
+  in the Fib Levels panel's place (`fib-levels-open`).
+- **Rectangle handles:** 8 (`handle_points`: the two drawn corners first, the other
+  two, then the sides' middles top/right/bottom/left); `drag` moves a time and a
+  price for a corner, one of them for a side.
+- **Settings → Drawings** (`settings.rs` `drawings_page`): after drawing, keep the
+  tool or back to the cursor (`App::back_to_cursor`, store key `after_drawing`,
+  applied where `DrawUi::finished` is read in `shell.rs`; Brush keeps its tool), and
+  each tool's default look: the same `draw_styles` the drawing bar's star saves
+  (`save_drawing_default`, `reset_drawing_default`). Rows lay their controls from the
+  right using last frame's width (`drawing-default-w`), as the bars do.
+- **Text tool** (Nov 2026, from PR #11's ideas): `DrawStyle::font` is its size,
+  `bold`, `angle` (degrees on screen). `TextBox` in `draw.rs` is the box (anchor =
+  bottom-left, turned about it); handles: anchor (moves), the baseline's right end
+  (`drag_text` 1: size from how far along the baseline), the knob `TURN_GAP` above
+  (2: turns, snapping to 0/45/90… and `line_angles`, the trend lines' slopes, within
+  3°). Text sizes for hit-tests come from `TEXT_SIZES` (a thread-local of the last
+  layouts; a guess before the first paint). Every tool's handles are
+  `draw::paint_handle`: a white dot in a ring of the drawing's colour (dark grey for
+  very light colours), a soft shadow, bigger with a halo under the pointer; the
+  text's knob is a filled disc with `ARROW_CLOCKWISE`.
+- **Text on lines and boxes** (`Tool::carries_text`): `DrawStyle::text_at`
+  (`TextAt { along: Start|Middle|End, side: Above|On|Below }`; none = `TextAt::usual`,
+  so old drawings keep their place). `carried_text` places it along the anchors' segment
+  (vertical lines bottom-up; horizontal lines stop short of their price label), turned
+  to the line; On gets a backing. Rectangles: Above/On(inside)/Below × left/middle/right.
+  Edited in the bar's Text panel (an `Area`, like Levels). Clicking the text hits the
+  drawing (`on_carried_text`). Its colour is `DrawStyle::text_color` (none follows the
+  line's); `italic` is egui's slanted rendering (`TextFormat::italics`), no italic font.
+- **Themes come in pairs** (the maintainer, Nov 2026: "no dull themes"): `THEMES` is
+  dark, light, dark, light…; `Theme::pair` names the other, and the top bar's moon/sun
+  switches to it. Tern Dark/Tern Light, Midnight/Daylight, Tokyo Night/Tokyo Day,
+  Mocha/Latte, Graphite/Snow, Ember/Paper. Settings → General shows them two or four to
+  a row so pairs sit together. Removed themes map to the nearest in `Theme::by_name`
+  (Nord, Gruvbox, Kanagawa, Everforest, Flexoki, Rosé Pine Dawn, Lupine).
+- **Chart colours per theme** (`ChartStyle::follow_theme`, called as each chart is
+  drawn in `chart_area_in`): the bars' and the canvas's colours (`ThemeColors`) belong
+  to `colors_theme`; on a theme change they're kept in `by_theme` under the old name and
+  the new theme's come back, or its own look (`ThemeColors::of`: bars in `pos`/`neg`, the
+  canvas following it). A chart's `style_given` follows too, so it stays "not its own".
+  Volume's bars take the chart's up/down body colours at 50% (`StudyLook::follow_bars`)
+  until the Style tab gives them others (`bar_colors` is what they were last set to).
+- **Apply to all charts** (Chart settings, beside Template; remembered in
+  `chart_settings_all`): `App::style_everywhere` puts the look on every chart of every
+  workspace in the layout (on Ok in the dialog, on each change on the Settings page).
+- **Width and line style** (`drawbar::width_and_line`, also in Settings → Drawings):
+  two buttons that draw their value (a line and "2px"; a solid, dashed or dotted
+  line) and cycle on click, backwards on right-click. No dropdowns (the maintainer,
+  Nov 2026).
+- **Several selected** (`DrawUi::also` besides `selected`; `select`, `all_selected`,
+  `is_selected`): Ctrl/Cmd+click toggles, Ctrl+drag from an empty spot draws a box
+  (`boxing`) that adds what it touches. Dragging a selected body moves all
+  (`group_drag`); `App::delete_selected_drawing` removes all with one undo. The bar
+  becomes `several_bar` (count, one colour, lock, delete).
 - **Drawing templates** (the bar's Template menu): named `DrawStyle`s per tool in
   `templates`, kind `drawing:<Tool::key()>` (`TemplateKind::Drawing`), apart from the
   starred style (kind `drawing`). Reset to default sets `DrawStyle::for_tool` and drops
@@ -32,6 +95,24 @@ Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current:
 - Shortcuts: Alt+T/H/V/F (trend, horizontal, vertical, Fib), Delete, Esc, Ctrl+Z/Y.
 
 ## Phase 11 (done): power features
+- Wheel on a price scale zooms its range around the midpoint (hit-tested by
+  the scale's area, so it works over an alert's price tag too). Wheel on the
+  time scale zooms horizontally around the right edge. Dragging the time
+  scale uses TradingView's maths (lightweight-charts `TimeScale::scaleTo`):
+  bar width = width at the start × (right − x) / (right − x at the start), so
+  the date grabbed stays under the pointer; toward the right edge zooms out.
+- Dragging the chart pans the price only while autoscale is off, as in
+  lightweight-charts (`PriceScale::startScroll`/`scrollTo` return early when
+  auto): with it on, a drag only scrolls through time. A vertical twitch used
+  to end autoscale, so zooming afterwards squashed the candles.
+- The price pane's legend ends in a faint caret button (`legend_toggle`) that
+  folds its indicator and compare rows away (`Chart::legend_collapsed`, saved
+  in `ChartState`); the symbol's row stays. Lower panes don't fold.
+- A pane's legend is clipped to its pane and shows the rows that fit; the
+  last becomes "N more" (names in its tooltip; a click opens the Object
+  tree). There's no cap on indicators (TradingView caps them by plan).
+- A scroll area that holds a form needs `auto_shrink([false, true])`, or it
+  shrinks to the form and its scrollbar lands mid-dialog.
 - **Chart types** (`chart/transform.rs`, `draw_series`): bars, candles, hollow,
   columns, line, line with markers, step, area, baseline (level % of pane height),
   high-low, Heikin Ashi, Renko, Line Break, Kagi, Point & figure. HA, Renko, Line
@@ -40,13 +121,61 @@ Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current:
   (Chart settings → Symbol). Bricks formed on one bar get times 1 ms apart so the
   time↔index maps stay strictly increasing. HA ticks update incrementally; the
   others rebuild everything on each tick. Not done: range bars (need ticks).
+- **Workspaces** (`workspaces.rs`, Nov 2026; the maintainer picked numbered pills
+  in their own row above the top bar, the layout menu staying in the top bar):
+  each is a whole `LayoutState` (its charts, grid, sync, sizes). Only the shown one
+  is live in `App`; the others are `Ws::saved` and nothing of them loads or
+  streams (`switch_workspace` saves the shown one, then `install_layout` the
+  other). A named layout saves them all as `LayoutSet { version: 3, current,
+  workspaces: [{ name?, layout }] }`; `LayoutSet::parse` reads older layouts as
+  one workspace. A pill's name is the one given (right-click → Rename, or a
+  double-click; empty goes back) or its main chart's ticker (chart 0 of the grid,
+  the big one). The shown pill is accent-soft with a filled number square; the
+  others muted. Drag to reorder (`drop_index`), middle-click closes, the menu has
+  Rename, Duplicate, Close, Close others. Keys (`keys::Action::WORKSPACES`, all
+  changeable): Ctrl+Tab / Ctrl+Shift+Tab, Alt+1…9, Ctrl+T (new, on the active
+  chart's symbol, interval and indicators), Ctrl+W (never the last), Ctrl+Shift+T
+  (the last 10 closed, this run only). A new workspace is a blank chart
+  (`Symbol::bare("")`: `open_chart` loads nothing, no legend or watermark, a "Pick a
+  symbol" empty state) with symbol search open. The row also holds the app's buttons
+  (`shell::app_buttons`: overview, grid, layout menu, full screen, snapshot,
+  Settings), laid out first at its right; `TOP_H` went 44 → 36. Charts keep their
+  scroll and zoom: `ChartState::view` (`SavedView { bar_w, right_time }`, none time
+  = following) goes into `Chart::pending_view` and is put back on the first bars
+  (`replace_bars`); a symbol or interval change drops it. A blank chart shows only a "Pick a
+  symbol" button (`Action::PickSymbol`; no legend, watermark, scale numbers or
+  "Loading…"). Charts in other workspaces follow workspace 1's main chart's `ChartStyle`
+  (`follow_first_style` on every switch) until their look is changed there
+  (`Chart::style_given` vs `style`; saved as `ChartState::own_style`). The blank
+  chart's button is in the dialogs' look (`rounded_gradient`: their glow as one mesh).
+  The multi-chart's active outline rounds only where it meets the chart area's corners
+  (`shell::CARD_R`). Drawings use their own colours: `Tool::two_colors` (a fill, a
+  position's stop, a volume profile's down volume) on the bar and in Settings; older
+  positions and profiles (the default blue style) keep green/red and blue/yellow. The pills
+  scroll sideways when they don't fit (hidden bar, the wheel scrolls them), and
+  `Workspaces::reveal` keeps the shown one (and "+") in sight after a switch.
+  Rows: `BAR_H` 34, `TOP_H` 32. Speed: `many_workspaces_stay_smooth` (ignored; set
+  `OPENTERN_PERF_IMPORT` to an export) imports into a scratch folder, puts a custom
+  index in each of ten workspaces and checks a frame costs the same as with one
+  (Nov 2026: 0.86 ms with 1, 0.73 ms with 11; a switch ~28 ms, slowest 54 ms). `Chord::usable` now allows Tab, Enter and
+  the arrows with Ctrl or Alt. Still: `workspaces`. The agent acts on the shown one.
 - **Multi-chart** (`multi.rs`): 15 grids for 1–8 charts; sync symbol, interval,
   crosshair (default on), time, date range. **The active chart lives in
   `App::chart`; the others in `App::slots`, swapped into place by `with_slot`**
   (panic-safe), so every "the chart" code path works per chart. Each slot has its own
   `ChartUi`, scripts and strategy runs; inactive charts poll scripts, strategies and
   paper lines each frame. Pressing a cell activates it. Layout JSON is now
-  `LayoutState { grid, sync, active, charts }` (old single-chart JSON still loads).
+  `LayoutState { grid, sync, active, cells, charts }` (old single-chart JSON still loads).
+  `cells` are dragged sizes (unit rects; `None` = the grid's own; checked by
+  `cells_fit`): `dividers` finds the edges, `move_divider` moves every cell edge at
+  that position (so the grid stays tiled) down to `MIN_W`×`MIN_H` per chart; edges
+  are interacted after the charts (they win the press) and a press on one doesn't
+  activate a chart. `Multi::maximized` (Alt+Enter, not saved) paints one chart in
+  the whole area and follows the Alt+arrows (`step_chart` → `neighbour`: the
+  nearest chart that way, in line first, wrapping round; all four directions,
+  `keys::Action::CHARTS`). Date-range sync uses the
+  leader's real plot width and re-syncs when any chart's width changes
+  (`last_view` holds every width).
   Session ids come from `chart::new_session_id()` (global). Drawings saved on one
   chart reload on other charts with the same symbol. Alerts still evaluate against
   the active chart's studies only.
@@ -82,7 +211,12 @@ Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current:
   ask again 15 s after a failure (`side::RETRY`).
   Calendar (NYSE/NSE holidays and early closes as date tiles with pills, the
   symbol's dividends and splits by year), Notifications
-  (alerts, snapshots, updates; dot on the rail when unread). Hub requests
+  (alerts, snapshots, updates; dot on the rail when unread). Every `App::notify`
+  also pops up a card (`notes::card`) at the app's top right, under the top bar
+  (over the side panel), for 6 s: the dialogs' border and green sheen (`dialogs::border_stroke`,
+  `sheen`), icon disc, title, text, × on hover; held while pointed at. Side panel
+  lists (Alerts, Object tree, Notifications) use the watchlist's rounded hover rows,
+  no rules between rows, plain-case headings (`objects::heading`, `object_row`). Hub requests
   `Hotlist` and `News` (`data/src/feeds.rs`).
 - Stills: `OPENTERN_STILL` also takes `kind:<chart type>`, `grid:<Grid>`,
   `compare:<ticker>`, `tf:<interval>`, `symbol:<id>` (e.g. `NSE:INFY`), `replay`, `screen`, `widget:<name>`.
@@ -101,7 +235,7 @@ Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current:
 ## UI pass 6 (24 Nov 2026)
 - **Look:** Tern Dark is deeper (bg #0D1016, card #13171E, elevated
   #181D25, hairline border #232A34) with a brighter green (#2FD48A, dark
-  text on it); Opentern Light is white on cool grey (#F3F5F7) with
+  text on it); Tern Light (was Opentern Light) is white on cool grey (#F3F5F7) with
   #0A9A5C. T3 Code was the structural reference only (layers, hairlines,
   roomy dialogs), not its colours (the maintainer: stay with Opentern's
   palette). `Theme::edge()` (popup/field hairline) and `Theme::field()`
@@ -180,8 +314,8 @@ Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current:
   own `--data-dir`), never "an opentern window that isn't the user's pid".
 
 ## What's new card (0.2.0)
-`whatsnew.rs`, from Magpie's: `RELEASES` (newest first, 2–4 plain points,
-optional PNG). Opens as `Modal::WhatsNew` on the first launch of a newer
+`whatsnew.rs`, from Magpie's: `RELEASES` (newest first; plain points, up to 4 for a
+small release and more for a big one, biggest and most useful first; optional PNG). Opens as `Modal::WhatsNew` on the first launch of a newer
 version (settings key `seen_version`, or the updater's
 `OPENTERN_UPDATED_FROM`); a workspace onboarded before 0.2.0 sees 0.2.0's;
 new, demo, still and headless runs start as seen. Settings → About →

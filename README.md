@@ -14,7 +14,7 @@ telemetry. Your data stays on your computer.
 
 [Website](https://ahaan-shah.github.io/opentern/) · [Install](#install) · [Features](#features) · [Scripting](#scripting) · [Keyboard](#keyboard) · [Your data](#your-data) · [Building](#building-from-source)
 
-<img src="site/media/home-dark.webp" alt="Opentern's chart with Bollinger Bands, RSI, a strategy and the watchlist" width="900">
+<img src="site/media/home-dark.webp" alt="Opentern's chart with a Supertrend strategy, a volume profile and MACD, with a row of workspaces" width="900">
 
 </div>
 
@@ -31,12 +31,32 @@ opens faster and asks your computer for less.
 - Any interval, including custom ones like 7m, 45m or 2h, with scroll-back history.
 - Log, percent and locked scales. Compare or overlay other symbols, or chart a
   formula like `BTCUSDT/ETHUSDT`.
-- Up to 8 charts in one layout, with symbol, interval, crosshair and time kept in sync.
+- **Workspaces:** a row of tabs above the top bar, each its own set of charts
+  (symbol, interval, indicators, grid). Only the one shown loads, so many stay
+  cheap. `Ctrl Tab`, `Alt 1` to `9`, `Ctrl T` and `Ctrl W`, as in a browser.
+- Up to 8 charts in one layout, with symbol, interval, crosshair and time kept in
+  sync. Drag the edges between them to resize, and `Alt Enter` shows one alone.
 - Bar replay: pick a date and play the market forward bar by bar.
 - 27 drawing tools in TradingView's groups: trend lines, Fib, pitchfork, channels,
   long/short positions, measures, anchored VWAP and volume profiles. Drawings are
-  saved per symbol.
+  saved per symbol. Star your favourites for a bar of their own over the chart.
 - Logos for coins and companies, as on TradingView.
+
+<img src="site/media/position.webp" alt="A Long position sizing the trade from the account and the risk" width="900">
+
+**Plan the trade on the chart.** Long and Short positions work out the quantity
+from your account size and risk, and show what the stop risks and the target
+wins. Pick your own Fib levels, write text along a line or inside a box, size and
+turn it, and save a drawing's style as a template. Your price alerts can show as
+lines you drag to move. Ctrl+click or box-select several drawings to move,
+colour or delete them together.
+
+<table>
+<tr>
+<td><img src="site/media/drawings.webp" alt="Text along a trend line, a demand zone, alert lines and the favourite drawings toolbar"></td>
+<td><img src="site/media/fib.webp" alt="A Fib retracement with its Levels panel open"></td>
+</tr>
+</table>
 
 **102 of TradingView's built-in indicators**, written in Rust from Pine-exact `ta.*`
 primitives, so they match TradingView's numbers. They keep TradingView's default
@@ -44,7 +64,7 @@ inputs, styles, colours and levels, with settings dialogs, saved defaults and
 indicator templates (star one to keep it in the top bar). They include the Volume
 Profile family, Ichimoku, SuperTrend, Zig Zag, Auto Fib and Pivot Points.
 
-<img src="site/media/report.webp" alt="The Strategy Report for a moving-average cross" width="900">
+<img src="site/media/report.webp" alt="The Strategy Report for a Supertrend strategy" width="900">
 
 **Backtests that match TradingView.** Checked against a TradingView Strategy
 Report on BTCUSDT 1D over 40 trades: net profit, max drawdown, profit factor and
@@ -76,7 +96,7 @@ and nothing runs until you send a message.
 <td><img src="site/media/lab.webp" alt="The Strategy Lab's optimizer heatmap"></td>
 </tr>
 <tr>
-<td><img src="site/media/multi.webp" alt="Four charts in one layout"></td>
+<td><img src="site/media/multi.webp" alt="Four charts in one layout: BTCUSDT, ETHUSDT, SPY and NIFTY"></td>
 <td><img src="site/media/screener.webp" alt="The screener"></td>
 </tr>
 </table>
@@ -103,7 +123,7 @@ agent stay beside it.
 **Seasonality.** See how the chart's symbol did in every month of every year,
 with a slider to pick the years and a count of rises and falls per month.
 
-<img src="site/media/seasonality.webp" alt="Ten years of monthly returns for RELIANCE" width="900">
+<img src="site/media/seasonality.webp" alt="Twelve years of monthly returns for RELIANCE" width="900">
 
 **Paper trading.** Several simulated accounts with market, limit, stop,
 stop-limit, trailing and bracket orders. Trade from the chart by dragging an
@@ -116,7 +136,8 @@ after a restart.
 
 **Markets.**
 - **Crypto:** Binance, Bybit, OKX, Coinbase and Kraken. Free, live and with deep history.
-  Perpetual futures on Binance, Bybit and OKX too, with their funding rates.
+  Perpetual futures on Binance, Bybit, OKX and Hyperliquid too, with their funding
+  rates, plus Hyperliquid's gold, oil, forex, index and stock perpetuals.
 - **Indices worldwide:** the S&P 500, Nasdaq, Dow, Nikkei 225, FTSE 100, DAX, CAC 40,
   Euro Stoxx 50, Hang Seng, KOSPI, ASX 200, TSX, Ibovespa and more, plus US Treasury
   yields, VIX, India VIX, the MOVE index and the dollar index (Yahoo, free).
@@ -137,8 +158,29 @@ Zurich, Tokyo, Hong Kong, Shanghai, Seoul, Taipei, Singapore, Sydney, Toronto an
 São Paulo), dividends and splits are built in. Everything is free until you
 choose to add a paid provider.
 
+**Themes in pairs.** Six dark themes, each with a light partner: Tern Dark and
+Tern Light, Midnight and Daylight, Tokyo Night and Tokyo Day, Mocha and Latte,
+Graphite and Snow, Ember and Paper. The moon and sun button switches to the other
+one of the pair, with a crossfade. Candles, the canvas and volume take the theme's
+colours, and colours you set yourself are kept for the theme you set them in.
+
+<table>
+<tr>
+<td><img src="site/media/themes/graphite.webp" alt="The Graphite theme"></td>
+<td><img src="site/media/themes/snow.webp" alt="The Snow theme"></td>
+</tr>
+<tr>
+<td><img src="site/media/themes/tokyo-night.webp" alt="The Tokyo Night theme"></td>
+<td><img src="site/media/themes/tokyo-day.webp" alt="The Tokyo Day theme"></td>
+</tr>
+<tr>
+<td><img src="site/media/themes/ember.webp" alt="The Ember theme"></td>
+<td><img src="site/media/themes/paper.webp" alt="The Paper theme"></td>
+</tr>
+</table>
+
 **Everything else.**
-- 16 themes, 8 light and 8 dark, that crossfade when you switch, and 9 interface fonts.
+- 9 interface fonts.
 - In English, German, Spanish, French, Portuguese, Swedish, Russian, Hindi, Japanese and Simplified Chinese.
 - A screener over any watchlist, with 1-week to 1-year performance columns and an
   optional script column.
@@ -164,7 +206,7 @@ What the script does on each platform:
 - **macOS:** installs `Opentern.app` (universal, Apple Silicon + Intel) into `/Applications`.
 
 The script checks every download against the release's `SHA256SUMS`. To pin a
-version, set `OPENTERN_VERSION=0.3.8`.
+version, set `OPENTERN_VERSION=0.3.9`.
 
 The app isn't notarized yet. If macOS refuses to open it the first time,
 right-click the app and choose **Open**, or run
@@ -233,7 +275,7 @@ if ta.crossunder(f, s)
 
 The shortcuts are TradingView's, and every drawing tool has one. The full list
 is in Settings → Keyboard shortcuts (the keyboard button beside the theme
-switch).
+switch), where you can change any of them.
 
 | Keys | Does |
 |---|---|
@@ -248,6 +290,9 @@ switch).
 | `Alt S` | Save a snapshot |
 | `Alt M` | Market overview |
 | `Ctrl Alt H` | Hide all drawings |
+| `Ctrl T` · `Ctrl W` · `Ctrl Shift T` | New · close · reopen a workspace |
+| `Ctrl Tab` · `Alt 1`…`9` | Next workspace · go to one |
+| `Alt` + arrows · `Alt Enter` | Move to the chart beside · show the active chart alone |
 | `Shift F` | Full screen |
 | `Ctrl Z` / `Ctrl Y` | Undo / redo |
 | `←` `→` | Step one bar |

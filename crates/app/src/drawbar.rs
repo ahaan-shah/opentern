@@ -3,14 +3,14 @@
 //! the favourite drawings toolbar (`favbar.rs`) and keeps out of its way.
 
 use crate::app::App;
-use crate::chart::draw::{DrawStyle, FIB_LEVELS, FibLevel, Tool};
+use crate::chart::draw::{Along, DrawStyle, FIB_LEVELS, FibLevel, Side, TextAt, Tool};
 use crate::dialogs::color::color_button;
 use crate::dialogs::{Modal, TemplateKind};
-use crate::i18n::{tr, trf};
+use crate::i18n::{tr, trc, trf};
 use crate::icons::ph;
 use crate::theme;
 use crate::widgets as w;
-use egui::{CornerRadius, Margin, Pos2, Rect, Stroke, vec2};
+use egui::{CornerRadius, Margin, Pos2, Rect, Stroke, pos2, vec2};
 use opentern_series::Rgba;
 use opentern_series::study::LineStyle;
 
@@ -18,10 +18,14 @@ impl App {
     pub(crate) fn drawing_bar(&mut self, ctx: &egui::Context) {
         let Some(id) = self.chart_ui.draw.selected else { return };
         let Some(d) = self.chart.drawings.iter().find(|d| d.id == id).cloned() else {
-            self.chart_ui.draw.selected = None;
+            self.chart_ui.draw.select(None);
             return;
         };
         if !self.charts_on_screen(ctx) {
+            return;
+        }
+        if !self.chart_ui.draw.also.is_empty() {
+            self.several_bar(ctx);
             return;
         }
         let t = self.t();
@@ -32,9 +36,16 @@ impl App {
         // The Fib levels panel, open for this drawing only. A panel, not a
         // popup: egui keeps one popup open, and each level's colour is one.
         let fib = matches!(d.tool, Tool::FibRetracement | Tool::FibExtension);
+        // A position's sizing panel takes the same place (one or the other).
+        let position = matches!(d.tool, Tool::LongPosition | Tool::ShortPosition);
         let levels_key = egui::Id::new("fib-levels-open");
-        let mut levels_open = fib && ctx.data(|m| m.get_temp::<u64>(levels_key)) == Some(id);
+        let mut levels_open = (fib || position) && ctx.data(|m| m.get_temp::<u64>(levels_key)) == Some(id);
         let mut levels_x = anchor.x;
+        // The Text panel (lines and boxes), the same way.
+        let text_key = egui::Id::new("drawing-text-open");
+        let carries = d.tool.carries_text();
+        let mut text_open = carries && ctx.data(|m| m.get_temp::<u64>(text_key)) == Some(id);
+        let mut text_x = anchor.x;
         let templates: Vec<String> = self
             .store
             .templates(&TemplateKind::Drawing(d.tool).key())
@@ -67,46 +78,9 @@ impl App {
                             );
                             w::vdivider(ui, &t);
                             color_button(ui, &t, &mut edit.style.color);
-                            let fills = matches!(
-                                d.tool,
-                                Tool::Rectangle
-                                    | Tool::Ellipse
-                                    | Tool::Triangle
-                                    | Tool::ParallelChannel
-                                    | Tool::PriceRange
-                                    | Tool::DateRange
-                                    | Tool::DatePriceRange
-                            );
+                            let fills = d.tool.two_colors();
                             if fills {
                                 color_button(ui, &t, &mut edit.style.fill);
-                            }
-                            crate::widgets::combo("draw-width")
-                                .width(50.0)
-                                .selected_text(trf!("{}px", edit.style.width))
-                                .show_ui(ui, |ui| {
-                                    for w in 1..=4u8 {
-                                        crate::widgets::option_value(ui, &mut edit.style.width, w, trf!("{w}px"));
-                                    }
-                                });
-                            let name = |s: LineStyle| match s {
-                                LineStyle::Solid => tr("Solid"),
-                                LineStyle::Dashed => tr("Dashed"),
-                                LineStyle::Dotted => tr("Dotted"),
-                            };
-                            crate::widgets::combo("draw-line")
-                                .width(70.0)
-                                .selected_text(name(edit.style.line))
-                                .show_ui(ui, |ui| {
-                                    for s in [LineStyle::Solid, LineStyle::Dashed, LineStyle::Dotted] {
-                                        crate::widgets::option_value(ui, &mut edit.style.line, s, name(s));
-                                    }
-                                });
-                            if matches!(d.tool, Tool::Text | Tool::ArrowUp | Tool::ArrowDown) {
-                                ui.add(
-                                    crate::widgets::field(&mut edit.text)
-                                        .hint_text(tr("Text"))
-                                        .desired_width(140.0),
-                                );
                             }
                             // Toggles and buttons as in the drawing toolbar.
                             let toggle = |ui: &mut egui::Ui, on: &mut bool, glyph: &str, tip: &str| {
@@ -114,6 +88,36 @@ impl App {
                                     *on = !*on;
                                 }
                             };
+                            if d.tool == Tool::Text {
+                                // Text has no line: its size and weight instead.
+                                text_size(ui, &mut edit.style.font);
+                                toggle(ui, &mut edit.style.bold, ph::TEXT_B, tr("Bold"));
+                                toggle(ui, &mut edit.style.italic, ph::TEXT_ITALIC, tr("Italic"));
+                            } else {
+                                width_and_line(ui, &t, &mut edit.style, BTN);
+                            }
+                            if matches!(d.tool, Tool::Text | Tool::ArrowUp | Tool::ArrowDown) {
+                                ui.add(
+                                    crate::widgets::field(&mut edit.text)
+                                        .hint_text(tr("Text"))
+                                        .desired_width(140.0),
+                                );
+                            }
+                            if carries {
+                                let r = w::tool_button(
+                                    ui,
+                                    &t,
+                                    ph::TEXT_T,
+                                    tr("Text"),
+                                    text_open || !edit.text.is_empty(),
+                                    BTN,
+                                );
+                                if r.clicked() {
+                                    text_open = !text_open;
+                                    levels_open = false;
+                                }
+                                text_x = r.rect.left();
+                            }
                             if matches!(d.tool, Tool::TrendLine | Tool::Arrow) {
                                 toggle(ui, &mut edit.style.extend_left, ph::ARROW_LINE_LEFT, tr("Extend left"));
                                 toggle(
@@ -133,6 +137,15 @@ impl App {
                                 let r = w::tool_button(ui, &t, ph::LIST_NUMBERS, tr("Levels"), levels_open, BTN);
                                 if r.clicked() {
                                     levels_open = !levels_open;
+                                    text_open = false;
+                                }
+                                levels_x = r.rect.left();
+                            }
+                            if position {
+                                let r = w::tool_button(ui, &t, ph::CALCULATOR, tr("Position size"), levels_open, BTN);
+                                if r.clicked() {
+                                    levels_open = !levels_open;
+                                    text_open = false;
                                 }
                                 levels_x = r.rect.left();
                             }
@@ -152,8 +165,9 @@ impl App {
                             let r = w::tool_button(ui, &t, ph::PALETTE, tr("Template"), false, BTN);
                             self.still_open(ui, &r, "drawing-template");
                             if r.clicked() {
-                                // The menu would sit over the levels panel.
+                                // The menu would sit over the panels.
                                 levels_open = false;
+                                text_open = false;
                             }
                             egui::Popup::menu(&r)
                                 .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
@@ -184,9 +198,20 @@ impl App {
         if levels_open {
             ctx.data_mut(|m| m.insert_temp(levels_key, id));
             let at = Pos2::new(levels_x, bar.response.rect.bottom() + 6.0);
-            fib_levels_panel(ctx, &t, at, d.tool, &mut edit.style);
+            if position {
+                sizing_panel(ctx, &t, at, &mut edit.style);
+            } else {
+                fib_levels_panel(ctx, &t, at, d.tool, &mut edit.style);
+            }
         } else {
             ctx.data_mut(|m| m.remove_temp::<u64>(levels_key));
+        }
+        if text_open {
+            ctx.data_mut(|m| m.insert_temp(text_key, id));
+            let at = Pos2::new(text_x, bar.response.rect.bottom() + 6.0);
+            text_panel(ctx, &t, at, d.tool, &mut edit);
+        } else {
+            ctx.data_mut(|m| m.remove_temp::<u64>(text_key));
         }
         if delete {
             self.delete_selected_drawing();
@@ -222,6 +247,321 @@ impl App {
         if edit != d {
             self.edit_drawing(id, |x| *x = edit);
         }
+    }
+}
+
+impl App {
+    /// The bar while several drawings are selected: how many, one colour
+    /// for all, lock and delete.
+    fn several_bar(&mut self, ctx: &egui::Context) {
+        let t = self.t();
+        let ids = self.chart_ui.draw.all_selected();
+        let picked: Vec<_> = self.chart.drawings.iter().filter(|d| ids.contains(&d.id)).collect();
+        let Some(first) = picked.first() else { return };
+        let mut color = first.style.color;
+        let mut locked = picked.iter().all(|d| d.locked);
+        let n = picked.len();
+        let (was_color, was_locked) = (color, locked);
+        let mut delete = false;
+        egui::Area::new(egui::Id::new("drawing-bar"))
+            .order(egui::Order::Foreground)
+            .pivot(egui::Align2::CENTER_TOP)
+            .fixed_pos(self.drawing_bar_anchor(ctx))
+            .show(ctx, |ui| {
+                bar_frame(ui, &t, |ui| {
+                    ui.label(
+                        egui::RichText::new(trf!("{n} drawings"))
+                            .font(theme::medium(12.5))
+                            .color(t.text2),
+                    );
+                    w::vdivider(ui, &t);
+                    color_button(ui, &t, &mut color);
+                    w::vdivider(ui, &t);
+                    let lock = if locked { ph::LOCK_SIMPLE } else { ph::LOCK_SIMPLE_OPEN };
+                    if w::tool_button(ui, &t, lock, tr("Lock"), locked, BTN).clicked() {
+                        locked = !locked;
+                    }
+                    if w::tool_button(ui, &t, ph::TRASH, tr("Remove (Delete)"), false, BTN).clicked() {
+                        delete = true;
+                    }
+                });
+            });
+        if delete {
+            self.delete_selected_drawing();
+            return;
+        }
+        if color != was_color || locked != was_locked {
+            self.chart.push_undo();
+            for d in self.chart.drawings.iter_mut().filter(|d| ids.contains(&d.id)) {
+                if color != was_color {
+                    // The fill keeps its own see-through amount.
+                    let alpha = d.style.fill.a() as u32;
+                    d.style.color = color;
+                    d.style.fill = Rgba((color.0 & 0xFFFF_FF00) | alpha);
+                }
+                d.locked = locked;
+            }
+            self.chart.drawings_changed += 1;
+        }
+    }
+}
+
+/// The floating bars' surface (`favbar.rs`): the popups' fill, edge and
+/// shadow, the same height.
+fn bar_frame(ui: &mut egui::Ui, t: &theme::Theme, add: impl FnOnce(&mut egui::Ui)) {
+    egui::Frame::new()
+        .fill(t.popup())
+        .stroke(Stroke::new(1.0, t.edge()))
+        .corner_radius(CornerRadius::same(12))
+        .inner_margin(Margin::symmetric(6, 5))
+        .shadow(ui.visuals().popup_shadow)
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 4.0;
+                ui.set_min_height(BTN);
+                ui.add_space(6.0);
+                add(ui);
+            });
+        });
+}
+
+/// A line's width and style: two buttons that show them and step to the
+/// next on a click (the one before on a right-click).
+pub(crate) fn width_and_line(ui: &mut egui::Ui, t: &theme::Theme, style: &mut DrawStyle, h: f32) {
+    let size = vec2(h + 6.0, h);
+    let width = style.width.clamp(1, 4);
+    // The line at its width and the number beside it, so the two buttons
+    // don't look alike while the line is solid.
+    let r = cycle_button(
+        ui,
+        t,
+        vec2(h + 22.0, h),
+        &trf!("Line width: {}px", width),
+        |p, rect, color| {
+            let y = rect.center().y;
+            let x = rect.left() + 9.0;
+            p.line_segment([pos2(x, y), pos2(x + 14.0, y)], Stroke::new(width as f32, color));
+            p.text(
+                pos2(x + 19.0, y),
+                egui::Align2::LEFT_CENTER,
+                trf!("{}px", width),
+                theme::medium(12.0),
+                color,
+            );
+        },
+    );
+    if r.clicked() {
+        style.width = width % 4 + 1;
+    } else if r.secondary_clicked() {
+        style.width = (width + 2) % 4 + 1;
+    }
+    let name = |s: LineStyle| match s {
+        LineStyle::Solid => tr("Solid"),
+        LineStyle::Dashed => tr("Dashed"),
+        LineStyle::Dotted => tr("Dotted"),
+    };
+    let r = cycle_button(
+        ui,
+        t,
+        size,
+        &trf!("Line style: {}", name(style.line)),
+        |p, rect, color| {
+            let y = rect.center().y;
+            let (a, b) = (pos2(rect.center().x - 9.0, y), pos2(rect.center().x + 9.0, y));
+            let s = Stroke::new(2.0, color);
+            match style.line {
+                LineStyle::Solid => {
+                    p.line_segment([a, b], s);
+                }
+                LineStyle::Dashed => p.extend(egui::Shape::dashed_line(&[a, b], s, 4.0, 3.0)),
+                LineStyle::Dotted => p.extend(egui::Shape::dotted_line(&[a, b], color, 4.0, 1.2)),
+            }
+        },
+    );
+    const ORDER: [LineStyle; 3] = [LineStyle::Solid, LineStyle::Dashed, LineStyle::Dotted];
+    let at = ORDER.iter().position(|s| *s == style.line).unwrap_or(0);
+    if r.clicked() {
+        style.line = ORDER[(at + 1) % 3];
+    } else if r.secondary_clicked() {
+        style.line = ORDER[(at + 2) % 3];
+    }
+}
+
+/// A button that draws what it shows (`tool_button`'s look, a picture for
+/// the glyph).
+fn cycle_button(
+    ui: &mut egui::Ui,
+    t: &theme::Theme,
+    size: egui::Vec2,
+    tip: &str,
+    paint: impl FnOnce(&egui::Painter, Rect, egui::Color32),
+) -> egui::Response {
+    use crate::motion;
+    let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
+    let hover = motion::toggle(ui.ctx(), resp.id, resp.hovered(), motion::MICRO);
+    if ui.is_rect_visible(rect) {
+        let p = ui.painter();
+        p.rect_filled(rect, CornerRadius::same(7), motion::with_alpha(t.hover_wash(), hover));
+        paint(p, rect, motion::lerp_color(t.text2, t.text, hover));
+    }
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tip)
+}
+
+/// The text's size, as TradingView offers them.
+const TEXT_SIZES: [u8; 11] = [10, 11, 12, 14, 16, 20, 24, 28, 32, 40, 56];
+
+pub(crate) fn text_size(ui: &mut egui::Ui, font: &mut u8) {
+    w::combo("draw-text-size")
+        .width(54.0)
+        .selected_text(font.to_string())
+        .show_ui(ui, |ui| {
+            // Sized by the handle in between: the list still shows it.
+            let mut sizes = TEXT_SIZES.to_vec();
+            if !sizes.contains(font) {
+                sizes.push(*font);
+                sizes.sort();
+            }
+            for s in sizes {
+                w::option_value(ui, font, s, s.to_string());
+            }
+        });
+}
+
+/// The Text panel under the bar for lines and boxes: the text, its colour, size
+/// and weight, italics and where it sits.
+fn text_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, tool: Tool, d: &mut crate::chart::draw::Drawing) {
+    egui::Area::new(egui::Id::new("drawing-text"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(at)
+        .show(ctx, |ui| {
+            egui::Frame::new()
+                .fill(t.popup())
+                .stroke(Stroke::new(1.0, t.edge()))
+                .corner_radius(CornerRadius::same(12))
+                .inner_margin(Margin::same(10))
+                .shadow(ui.visuals().popup_shadow)
+                .show(ui, |ui| {
+                    ui.spacing_mut().item_spacing = vec2(4.0, 8.0);
+                    let field = ui.add(w::field(&mut d.text).hint_text(tr("Text")).desired_width(236.0));
+                    if ui.memory(|m| m.focused().is_none()) && d.text.is_empty() {
+                        field.request_focus();
+                    }
+                    let style = &mut d.style;
+                    let mut place = style.text_at(tool);
+                    ui.horizontal(|ui| {
+                        let mut color = style.text_color();
+                        if color_button(ui, t, &mut color) {
+                            style.text_color = Some(color);
+                        }
+                        text_size(ui, &mut style.font);
+                        if w::tool_button(ui, t, ph::TEXT_B, tr("Bold"), style.bold, 28.0).clicked() {
+                            style.bold = !style.bold;
+                        }
+                        if w::tool_button(ui, t, ph::TEXT_ITALIC, tr("Italic"), style.italic, 28.0).clicked() {
+                            style.italic = !style.italic;
+                        }
+                        w::vdivider(ui, t);
+                        for (along, glyph, tip) in [
+                            (Along::Start, ph::TEXT_ALIGN_LEFT, tr("Left")),
+                            (Along::Middle, ph::TEXT_ALIGN_CENTER, trc("text", "Middle")),
+                            (Along::End, ph::TEXT_ALIGN_RIGHT, tr("Right")),
+                        ] {
+                            if w::tool_button(ui, t, glyph, tip, place.along == along, 28.0).clicked() {
+                                place.along = along;
+                            }
+                        }
+                        w::vdivider(ui, t);
+                        let inside = if tool == Tool::Rectangle {
+                            tr("Inside")
+                        } else {
+                            tr("On the line")
+                        };
+                        for (side, glyph, tip) in [
+                            (Side::Above, ph::ALIGN_TOP, tr("Above")),
+                            (Side::On, ph::ALIGN_CENTER_VERTICAL, inside),
+                            (Side::Below, ph::ALIGN_BOTTOM, tr("Below")),
+                        ] {
+                            if w::tool_button(ui, t, glyph, tip, place.side == side, 28.0).clicked() {
+                                place.side = side;
+                            }
+                        }
+                    });
+                    if place != style.text_at(tool) {
+                        style.text_at = (place != TextAt::usual(tool)).then_some(place);
+                    }
+                });
+        });
+}
+
+/// A long or short position's sizing: account size, risk (a share of the
+/// account or an amount) and the lot size the quantity rounds down to.
+fn sizing_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, style: &mut DrawStyle) {
+    use crate::chart::draw::Sizing;
+    let mut s = style.sizing.unwrap_or_default();
+    egui::Area::new(egui::Id::new("drawing-sizing"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(at)
+        .constrain(true)
+        .show(ctx, |ui| {
+            egui::Frame::new()
+                .fill(t.popup())
+                .stroke(Stroke::new(1.0, t.edge()))
+                .corner_radius(CornerRadius::same(12))
+                .inner_margin(Margin::same(12))
+                .shadow(ui.visuals().popup_shadow)
+                .show(ui, |ui| {
+                    ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
+                    let row = |ui: &mut egui::Ui, name: &str, add: &mut dyn FnMut(&mut egui::Ui)| {
+                        ui.horizontal(|ui| {
+                            let (r, _) = ui.allocate_exact_size(vec2(96.0, 28.0), egui::Sense::hover());
+                            ui.painter().text(
+                                r.left_center(),
+                                egui::Align2::LEFT_CENTER,
+                                name,
+                                theme::regular(13.0),
+                                t.text2,
+                            );
+                            add(ui);
+                        });
+                    };
+                    row(ui, tr("Account size"), &mut |ui| {
+                        ui.scope(|ui| {
+                            ui.set_width(150.0);
+                            w::number(
+                                ui,
+                                egui::Id::new("sizing-account"),
+                                &mut s.account,
+                                1000.0,
+                                0.0,
+                                1e12,
+                                2,
+                            );
+                        });
+                    });
+                    row(ui, tr("Risk"), &mut |ui| {
+                        ui.scope(|ui| {
+                            ui.set_width(90.0);
+                            let (step, dec) = if s.risk_pct { (0.5, 2) } else { (10.0, 2) };
+                            w::number(ui, egui::Id::new("sizing-risk"), &mut s.risk, step, 0.0, 1e12, dec);
+                        });
+                        w::segmented(ui, t, &mut s.risk_pct, &[(true, "%"), (false, tr("Amount"))]);
+                    });
+                    row(ui, tr("Lot size"), &mut |ui| {
+                        ui.scope(|ui| {
+                            ui.set_width(150.0);
+                            w::number(ui, egui::Id::new("sizing-lot"), &mut s.lot, 1.0, 0.0, 1e9, 4);
+                        })
+                        .response
+                        .on_hover_text(tr("The quantity rounds down to it; 0 for any."));
+                    });
+                });
+        });
+    if s.risk_pct {
+        s.risk = s.risk.min(100.0);
+    }
+    let now = (s != Sizing::default()).then_some(s);
+    if now != style.sizing {
+        style.sizing = now;
     }
 }
 
@@ -405,7 +745,44 @@ mod tests {
     use crate::drive::Driver;
     use crate::i18n::tr;
     use crate::icons::ph;
-    use egui::{Event, Key, Modifiers};
+    use egui::{Event, Key, Modifiers, Pos2};
+
+    /// The width and style buttons step through their values, and back
+    /// on a right-click.
+    #[test]
+    fn width_and_style_buttons_cycle() {
+        use opentern_series::study::LineStyle;
+        let mut d = Driver::new("drawing-cycle");
+        d.pick(Tool::TrendLine);
+        d.click(d.at(0.3, 0.6));
+        d.click(d.at(0.6, 0.4));
+        d.key(Key::Escape, Modifiers::NONE);
+        let id = d.app.chart.drawings.last().expect("drawn").id;
+        d.app.chart_ui.draw.selected = Some(id);
+        d.frame(vec![]);
+        let width = d.text_rect("2px").expect("the width button");
+        d.click(width.center());
+        assert_eq!(style(&d, id).width, 3);
+        let at = d.text_rect("3px").expect("shows 3px").center();
+        d.click(at);
+        let at = d.text_rect("4px").expect("shows 4px").center();
+        d.click(at);
+        assert_eq!(style(&d, id).width, 1, "wraps round");
+        let at = d.text_rect("1px").expect("shows 1px").center();
+        d.right_click(at);
+        assert_eq!(style(&d, id).width, 4, "back");
+        // The style button sits just after it.
+        let width = d.text_rect("4px").expect("shows 4px");
+        let line = Pos2::new(width.right() + 4.0 + 19.0, width.center().y);
+        d.click(line);
+        assert_eq!(style(&d, id).line, LineStyle::Dashed);
+        d.click(line);
+        assert_eq!(style(&d, id).line, LineStyle::Dotted);
+        d.click(line);
+        assert_eq!(style(&d, id).line, LineStyle::Solid);
+        d.right_click(line);
+        assert_eq!(style(&d, id).line, LineStyle::Dotted);
+    }
 
     fn open_templates(d: &mut Driver) {
         let at = d

@@ -232,6 +232,9 @@ msgstr "Über"
 msgid "About {0}"
 msgstr "Über {0}"
 
+msgid "Above"
+msgstr "Darüber"
+
 msgid "Absolute"
 msgstr "Absolut"
 
@@ -247,6 +250,9 @@ msgstr "Konto-ID"
 msgid "Account settings"
 msgstr "Kontoeinstellungen"
 
+msgid "Account size"
+msgstr "Kontogröße"
+
 msgid "Account size required"
 msgstr "Benötigte Kontogröße"
 
@@ -261,6 +267,9 @@ msgstr "Aktiv"
 
 msgid "Add a strategy to the chart first. A strategy is a script that starts with strategy(…)."
 msgstr "Füge zuerst eine Strategie zum Chart hinzu. Eine Strategie ist ein Skript, das mit strategy(…) beginnt."
+
+msgid "Add alert at {0}"
+msgstr "Alarm bei {0} hinzufügen"
 
 msgid "Add alert on {ticker} at {0}"
 msgstr "Alarm für {ticker} bei {0} erstellen"
@@ -315,6 +324,9 @@ msgstr "Kurse um Dividenden bereinigen"
 msgid "After"
 msgstr "Nach"
 
+msgid "After drawing"
+msgstr "Nach dem Zeichnen"
+
 msgid "After hours"
 msgstr "Nachbörslich"
 
@@ -332,6 +344,9 @@ msgstr "Agent-Panel"
 
 msgid "Alert"
 msgstr "Alarm"
+
+msgid "Alert lines"
+msgstr "Alarmlinien"
 
 msgid "Alert or line from the price scale"
 msgstr "Alarm oder Linie von der Preisskala"
@@ -357,6 +372,9 @@ msgstr "Alle"
 
 msgid "All Souls' Day"
 msgstr "Allerseelen"
+
+msgid "All bars"
+msgstr "Alle Balken"
 
 msgid "All caught up"
 msgstr "Alles erledigt"
@@ -392,6 +410,9 @@ msgstr "Auch belegt von {0}"
 msgid "Americas"
 msgstr "Amerika"
 
+msgid "Amount"
+msgstr "Betrag"
+
 msgid "An alert fired while Opentern was closed"
 msgstr "Ein Alarm wurde ausgelöst, während Opentern geschlossen war"
 
@@ -422,6 +443,9 @@ msgstr "Anmerkungswerkzeuge"
 msgid "Answer a prompt"
 msgstr "Auf eine Frage antworten"
 
+msgid "Any alert() call"
+msgstr "Jeder alert()-Aufruf"
+
 msgid "Any colour you like"
 msgstr "Jede Farbe, die du magst"
 
@@ -442,6 +466,9 @@ msgstr "Bestes anwenden"
 
 msgid "Apply defaults"
 msgstr "Standards anwenden"
+
+msgid "Apply to all charts"
+msgstr "Auf alle Charts anwenden"
 
 msgid "Apr"
 msgstr "Apr"
@@ -575,6 +602,9 @@ msgstr ""
 msgid "BOP"
 msgstr ""
 
+msgid "Back to the cursor"
+msgstr "Zurück zum Cursor"
+
 msgid "Background"
 msgstr "Hintergrund"
 
@@ -659,6 +689,9 @@ msgstr "Bayessch"
 msgid "Begin"
 msgstr "Los geht's"
 
+msgid "Below"
+msgstr "Darunter"
+
 msgid "Berchtold's Day"
 msgstr "Berchtoldstag"
 
@@ -683,6 +716,9 @@ msgstr "Körper"
 
 msgid "Body Middle"
 msgstr "Körpermitte"
+
+msgid "Bold"
+msgstr "Fett"
 
 msgid "Bollinger BandWidth"
 msgstr "Bollinger BandWidth"
@@ -904,11 +940,23 @@ msgstr "Kanaleinstellungen"
 msgid "Chart"
 msgstr "Chart"
 
+msgid "Chart above"
+msgstr "Chart darüber"
+
 msgid "Chart basic styles"
 msgstr "Chart-Grundstile"
 
+msgid "Chart below"
+msgstr "Chart darunter"
+
 msgid "Chart settings"
 msgstr "Charteinstellungen"
+
+msgid "Chart to the left"
+msgstr "Chart links"
+
+msgid "Chart to the right"
+msgstr "Chart rechts"
 
 msgid "Chart type"
 msgstr "Charttyp"
@@ -1038,6 +1086,12 @@ msgstr "Schließen"
 msgid "Close ({0})"
 msgstr "Schließen ({0})"
 
+msgid "Close others"
+msgstr "Andere schließen"
+
+msgid "Close workspace"
+msgstr "Arbeitsbereich schließen"
+
 msgid "Closed"
 msgstr "Geschlossen"
 
@@ -1063,6 +1117,9 @@ msgstr "Coinbase hat keine {0}-Balken"
 
 msgid "Collapse panel"
 msgstr "Panel einklappen"
+
+msgid "Collapse the legend"
+msgstr "Legende einklappen"
 
 msgid "Collapse toolbar"
 msgstr "Symbolleiste einklappen"
@@ -1157,6 +1214,9 @@ msgstr "Kopieren"
 
 msgid "Copy image"
 msgstr "Bild kopieren"
+
+msgid "Copy price {0}"
+msgstr "Preis {0} kopieren"
 
 msgid "Corpus Christi"
 msgstr "Fronleichnam"
@@ -1348,6 +1408,9 @@ msgstr "Krypto (Binance, Bybit, OKX, Coinbase, Kraken) und Yahoo brauchen nichts
 msgid "Crypto majors"
 msgstr "Krypto-Majors"
 
+msgid "Ctrl+click drawings, or Ctrl+drag a box around them, to move, recolour or delete them together."
+msgstr "Strg+Klick auf Zeichnungen oder ein Rahmen mit Strg+Ziehen, um sie zusammen zu verschieben, umzufärben oder zu löschen."
+
 msgid "Culture Day"
 msgstr "Tag der Kultur"
 
@@ -1369,9 +1432,6 @@ msgstr "Eigene Indizes"
 msgid "Custom: 7m, 3h, 2D"
 msgstr "Eigenes: 7m, 3h, 2D"
 
-msgid "DATA WINDOW"
-msgstr "DATENFENSTER"
-
 msgid "DAYS"
 msgstr "TAGE"
 
@@ -1392,6 +1452,9 @@ msgstr "Datenanpassung"
 
 msgid "Data providers"
 msgstr "Datenanbieter"
+
+msgid "Data window"
+msgstr "Datenfenster"
 
 msgid "Date"
 msgstr "Datum"
@@ -1423,6 +1486,9 @@ msgstr "Tiefere Ebenen, feine Ränder, ein frischeres Grün, und Dialoge, Menüs
 msgid "Default"
 msgstr "Standard"
 
+msgid "Default look"
+msgstr "Standardaussehen"
+
 msgid "Defaults  {0}"
 msgstr "Standards  {0}"
 
@@ -1431,6 +1497,18 @@ msgstr "{min} Min. verzögert"
 
 msgid "Delete"
 msgstr "Löschen"
+
+msgid "Delete alert"
+msgstr "Alarm löschen"
+
+msgid "Delete all"
+msgstr "Alle löschen"
+
+msgid "Delete all alerts"
+msgstr "Alle Alarme löschen"
+
+msgid "Delete every alert. This can't be undone."
+msgstr "Löscht jeden Alarm. Das lässt sich nicht rückgängig machen."
 
 msgid "Delete folder (if empty)"
 msgstr "Ordner löschen (falls leer)"
@@ -1541,6 +1619,9 @@ msgstr "Gepunktet"
 msgid "Double EMA"
 msgstr "Doppelter EMA"
 
+msgid "Double-click"
+msgstr "Doppelklick"
+
 msgid "Double-click to put these inputs on the chart"
 msgstr "Doppelklick, um diese Eingaben auf den Chart zu übernehmen"
 
@@ -1574,8 +1655,14 @@ msgstr ""
 msgid "Drag across the Strategy Report's equity chart to see a range's profit, drawdown and trades. Percent, log scale and your own colours too."
 msgstr "Ziehe über den Kapitalchart im Strategiebericht, um Gewinn, Drawdown und Trades eines Bereichs zu sehen. Dazu Prozent, Log-Skala und eigene Farben."
 
+msgid "Drag the edge between charts to resize them, and press Alt+Enter to show one chart alone."
+msgstr "Zieh den Rand zwischen Charts, um ihre Größe zu ändern, und drück Alt+Enter, um einen Chart allein zu zeigen."
+
 msgid "Drag to scale · double-click to fit · right-click for options"
 msgstr "Ziehen zum Skalieren · Doppelklick zum Einpassen · Rechtsklick für Optionen"
+
+msgid "Draw again with the same tool until you pick another or press Esc."
+msgstr "Mit demselben Werkzeug weiterzeichnen, bis du ein anderes wählst oder Esc drückst."
 
 msgid "Draw again without picking again"
 msgstr "Nochmals zeichnen, ohne neu zu wählen"
@@ -1593,12 +1680,11 @@ msgstr "{what} zeichnen"
 msgid "Drawdown"
 msgstr "Drawdown"
 
+msgid "Drawing settings"
+msgstr "Zeicheneinstellungen"
+
 msgid "Drawing tools"
 msgstr "Zeichenwerkzeuge"
-
-#, message
-msgid "Drawing: {0} #{1}"
-msgstr "Zeichnung: {0} #{1}"
 
 msgid "Drawings"
 msgstr "Zeichnungen"
@@ -1645,6 +1731,9 @@ msgstr ""
 
 msgid "EXT"
 msgstr ""
+
+msgid "Each drawing is one go; pick the tool again for the next."
+msgstr "Jede Zeichnung einzeln; für die nächste das Werkzeug erneut wählen."
 
 msgid "Each symbol's own"
 msgstr "Die des Symbols"
@@ -1768,6 +1857,9 @@ msgstr "Europa"
 
 msgid "Even trades"
 msgstr "Neutrale Trades"
+
+msgid "Every chart in this layout, in all its workspaces"
+msgstr "Jeder Chart in diesem Layout, in allen Arbeitsbereichen"
 
 msgid "Every combination"
 msgstr "Jede Kombination"
@@ -1915,6 +2007,9 @@ msgstr "Filter"
 msgid "Find files: {0}"
 msgstr "Dateien suchen: {0}"
 
+msgid "First trade"
+msgstr "Erster Trade"
+
 msgid "Fisher"
 msgstr "Fisher"
 
@@ -2028,6 +2123,9 @@ msgstr "Geometrische Formen"
 msgid "GitHub couldn't be reached. Check your connection and try again."
 msgstr "GitHub ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut."
 
+msgid "Give a trend line, a line or a rectangle text from the T on its bar. Drag a text's handles to size or turn it."
+msgstr "Gib einer Trendlinie, Linie oder einem Rechteck Text über das T in ihrer Leiste. Zieh an den Griffen eines Texts, um ihn zu vergrößern oder zu drehen."
+
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr "Gmail, Outlook und die meisten Anbieter verlangen ein App-Passwort: Erstelle eines in den Sicherheitseinstellungen deines Kontos."
 
@@ -2076,6 +2174,9 @@ msgstr "Hangul-Tag"
 msgid "Heatmap"
 msgstr "Heatmap"
 
+msgid "Heavy scripts don't freeze the app"
+msgstr "Schwere Skripte frieren die App nicht mehr ein"
+
 msgid "Heikin Ashi"
 msgstr "Heikin Ashi"
 
@@ -2093,6 +2194,9 @@ msgstr "Alle Zeichnungen ausblenden"
 
 msgid "Hide favorite drawings toolbar"
 msgstr "Favoriten-Zeichenleiste ausblenden"
+
+msgid "Hide indicator legend"
+msgstr "Indikator-Legende ausblenden"
 
 msgid "Hide the drawing toolbar"
 msgstr "Zeichenleiste ausblenden"
@@ -2289,6 +2393,9 @@ msgstr "Eingabe"
 msgid "Inputs"
 msgstr "Eingaben"
 
+msgid "Inside"
+msgstr "Innen"
+
 msgid "Install {0}"
 msgstr "{0} installieren"
 
@@ -2304,6 +2411,9 @@ msgstr "Intervall"
 #, message
 msgid "It ended with code {n}."
 msgstr "Mit Code {n} beendet."
+
+msgid "Italic"
+msgstr "Kursiv"
 
 msgid "JSON"
 msgstr "JSON"
@@ -2358,6 +2468,9 @@ msgstr "Alarme weiter prüfen"
 
 msgid "Keep checking, even after a restart"
 msgstr "Weiter prüfen, auch nach einem Neustart"
+
+msgid "Keep the tool"
+msgstr "Werkzeug behalten"
 
 msgid "Keeps what's here and updates anything with the same name. A backup is saved first."
 msgstr "Behält Vorhandenes und aktualisiert Gleichnamiges. Vorher wird ein Backup gespeichert."
@@ -2504,8 +2617,14 @@ msgstr "Linienbruch"
 msgid "Line color"
 msgstr "Linienfarbe"
 
+msgid "Line style: {0}"
+msgstr "Linienstil: {0}"
+
 msgid "Line width"
 msgstr "Linienbreite"
+
+msgid "Line width: {0}px"
+msgstr "Linienbreite: {0}px"
 
 msgid "Line with breaks"
 msgstr "Linie mit Lücken"
@@ -2571,6 +2690,9 @@ msgstr "Wird geladen…"
 
 msgid "Local"
 msgstr "Lokal"
+
+msgid "Lock"
+msgstr "Sperren"
 
 msgid "Lock all drawings"
 msgstr "Alle Zeichnungen sperren"
@@ -2660,6 +2782,9 @@ msgstr "Verlustserie, schlechteste 5 %"
 
 msgid "Losing trades"
 msgstr "Verlusttrades"
+
+msgid "Lot size"
+msgstr "Losgröße"
 
 msgid "Low"
 msgstr "Niedrig"
@@ -2880,8 +3005,14 @@ msgstr "Höchstwert"
 msgid "Maximize"
 msgstr "Maximieren"
 
+msgid "Maximize chart, or show all"
+msgstr "Chart maximieren oder alle zeigen"
+
 msgid "Maximize panel"
 msgstr "Panel maximieren"
+
+msgid "Maximize this chart"
+msgstr "Diesen Chart maximieren"
 
 msgid "May"
 msgstr "Mai"
@@ -2942,6 +3073,12 @@ msgstr "Mittlerer RCI"
 
 msgid "Middle RCI Length"
 msgstr "Länge des mittleren RCI"
+
+msgid "Middle-click"
+msgstr "Mittelklick"
+
+msgid "Middle|text"
+msgstr "Mitte"
 
 msgid "Millions, billions"
 msgstr "Millionen, Milliarden"
@@ -3050,6 +3187,9 @@ msgstr ""
 msgid "Muhurat trading"
 msgstr "Muhurat-Handel"
 
+msgid "Multi-chart"
+msgstr "Mehrfach-Chart"
+
 msgid "Multiplier"
 msgstr "Multiplikator"
 
@@ -3126,6 +3266,9 @@ msgstr "Nettogewinn ÷ max. Drawdown"
 msgid "Never"
 msgstr "Nie"
 
+msgid "New"
+msgstr "Neu"
+
 msgid "New Moon"
 msgstr "Neumond"
 
@@ -3174,15 +3317,24 @@ msgstr "Neues Skript"
 msgid "New section"
 msgstr "Neuer Abschnitt"
 
+msgid "New workspace"
+msgstr "Neuer Arbeitsbereich"
+
 msgid "News"
 msgstr "Nachrichten"
 
 msgid "Next earnings {0}\nEstimate {1}"
 msgstr "Nächste Quartalszahlen {0}\nSchätzung {1}"
 
+msgid "Next layout"
+msgstr "Nächstes Layout"
+
 #, message
 msgid "Next rebalance {0} (1 April and 1 October)."
 msgstr "Nächste Neugewichtung {0} (1. April und 1. Oktober)."
+
+msgid "Next workspace"
+msgstr "Nächster Arbeitsbereich"
 
 msgid "Nine languages besides English. It follows your system's; pick another in Settings → General → Language."
 msgstr "Neun Sprachen neben Englisch. Es folgt der Systemsprache; eine andere wählst du unter Einstellungen → Allgemein → Sprache."
@@ -3373,6 +3525,9 @@ msgstr "Anzahl der Zeilen"
 msgid "Number of years"
 msgstr "Anzahl der Jahre"
 
+msgid "Numbered tabs above the top bar, each its own set of charts. Only the one you're on loads, so you can keep many. Alt+1 to 9 switches between them."
+msgstr "Nummerierte Tabs über der oberen Leiste, jeder mit eigenen Charts. Nur der offene lädt, also kannst du viele haben. Alt+1 bis 9 wechselt zwischen ihnen."
+
 #, message
 msgid "OANDA has no {0} bars"
 msgstr "OANDA hat keine {0}-Balken"
@@ -3383,9 +3538,6 @@ msgstr "OANDA hat das Token abgelehnt. Prüfe es unter Einstellungen → Datenan
 
 msgid "OANDA · forex and CFDs"
 msgstr "OANDA · Forex und CFDs"
-
-msgid "OBJECT TREE"
-msgstr "OBJEKTBAUM"
 
 #, message
 msgid "OKX has no {0} bars"
@@ -3400,6 +3552,9 @@ msgstr "LAYOUT ÖFFNEN"
 
 msgid "OUTPUT"
 msgstr "AUSGABE"
+
+msgid "Object tree"
+msgstr "Objektbaum"
 
 msgid "Object tree and data window"
 msgstr "Objektbaum und Datenfenster"
@@ -3433,6 +3588,9 @@ msgstr "On-Balance-Volumen"
 
 msgid "On the chart"
 msgstr "Auf dem Chart"
+
+msgid "On the line"
+msgstr "Auf der Linie"
 
 msgid "OnBalanceVolume"
 msgstr "On-Balance-Volumen"
@@ -3507,6 +3665,9 @@ msgstr "Opentern konnte nicht starten"
 msgid "Opentern export"
 msgstr "Opentern-Export"
 
+msgid "Opentern hit an internal error running this script."
+msgstr "Opentern ist beim Ausführen dieses Skripts auf einen internen Fehler gestoßen."
+
 msgid "Opentern in your language"
 msgstr "Opentern in deiner Sprache"
 
@@ -3550,6 +3711,9 @@ msgstr "Eröffnung"
 
 msgid "Optimize"
 msgstr "Optimieren"
+
+msgid "Or shows all bars: pick with the switch beside Regular and Percent in the Strategy Report."
+msgstr "Oder zeigt alle Bars: wähle es mit dem Schalter neben Normal und Prozent im Strategiebericht."
 
 msgid "Order cancelled."
 msgstr "Order storniert."
@@ -3738,6 +3902,9 @@ msgstr "Performance"
 msgid "Periods"
 msgstr "Perioden"
 
+msgid "Pick a symbol"
+msgstr "Symbol wählen"
+
 #, message
 msgid "Pick at least one input to optimize."
 msgstr "Wähle mindestens eine Eingabe zum Optimieren."
@@ -3799,6 +3966,9 @@ msgstr "Port"
 msgid "Portfolio"
 msgstr "Portfolio"
 
+msgid "Position size"
+msgstr "Positionsgröße"
+
 msgid "Positions {0}"
 msgstr "Positionen {0}"
 
@@ -3828,6 +3998,12 @@ msgstr "Tasten drücken"
 
 msgid "Previous 7 days"
 msgstr "Letzte 7 Tage"
+
+msgid "Previous layout"
+msgstr "Vorheriges Layout"
+
+msgid "Previous workspace"
+msgstr "Vorheriger Arbeitsbereich"
 
 msgid "Price"
 msgstr "Preis"
@@ -3863,10 +4039,6 @@ msgstr "Preis {0} die Linie"
 #, message
 msgid "Price {0} {1}"
 msgstr "Preis {0} {1}"
-
-#, message
-msgid "Price: {0}"
-msgstr "Preis: {0}"
 
 msgid "Prices"
 msgstr "Kurse"
@@ -3921,6 +4093,9 @@ msgstr "Python-Strategien laufen in einem eigenen Prozess, daher kann das Labor 
 
 msgid "Qty"
 msgstr "Menge"
+
+msgid "Qty: {0}"
+msgstr "Menge: {0}"
 
 msgid "Quantity"
 msgstr "Menge"
@@ -4119,12 +4294,18 @@ msgstr "Aus Watchlist entfernen"
 msgid "Remove from watchlist (Shift+Enter)"
 msgstr "Aus Watchlist entfernen (Umschalt+Enter)"
 
+msgid "Remove indicators"
+msgstr "Indikatoren entfernen"
+
 msgid "Remove section"
 msgstr "Abschnitt entfernen"
 
 #, message
 msgid "Remove {0}"
 msgstr "{0} entfernen"
+
+msgid "Remove {0} indicators"
+msgstr "{0} Indikatoren entfernen"
 
 msgid "Remove {k} indicators"
 msgstr "{k} Indikatoren entfernen"
@@ -4147,6 +4328,9 @@ msgstr "Umbenennen"
 
 msgid "Renko"
 msgstr "Renko"
+
+msgid "Reopen closed workspace"
+msgstr "Geschlossenen Arbeitsbereich wieder öffnen"
 
 msgid "Replace"
 msgstr "Ersetzen"
@@ -4173,6 +4357,15 @@ msgstr "Zurücksetzen"
 msgid "Reset account"
 msgstr "Konto zurücksetzen"
 
+msgid "Reset all"
+msgstr "Alle zurücksetzen"
+
+msgid "Reset chart sizes"
+msgstr "Chartgrößen zurücksetzen"
+
+msgid "Reset chart view"
+msgstr "Chartansicht zurücksetzen"
+
 msgid "Reset levels"
 msgstr "Niveaus zurücksetzen"
 
@@ -4187,6 +4380,9 @@ msgstr "Chartansicht zurücksetzen"
 
 msgid "Reset to default"
 msgstr "Auf Standard zurücksetzen"
+
+msgid "Resize and maximize charts"
+msgstr "Charts anpassen und maximieren"
 
 msgid "Respect for the Aged Day"
 msgstr "Tag der Achtung vor dem Alter"
@@ -4245,11 +4441,17 @@ msgstr "Balken rechts"
 msgid "Rises and falls"
 msgstr "Anstiege und Rückgänge"
 
+msgid "Risk"
+msgstr "Risiko"
+
 msgid "Risk/performance ratios"
 msgstr "Risiko-/Performance-Kennzahlen"
 
 msgid "Risk/reward ratio: {rr}"
 msgstr "Chance-Risiko-Verhältnis: {rr}"
+
+msgid "Risk: {0} · Reward: {1}"
+msgstr "Risiko: {0} · Gewinn: {1}"
 
 msgid "Ruin at drawdown"
 msgstr "Ruin bei Drawdown"
@@ -4283,9 +4485,6 @@ msgstr "Läufe"
 
 msgid "S&P 500"
 msgstr ""
-
-msgid "SAVED"
-msgstr "GESPEICHERT"
 
 msgid "SCALE"
 msgstr "SKALA"
@@ -4421,6 +4620,12 @@ msgstr "Skript fehlgeschlagen"
 msgid "Scripts"
 msgstr "Skripte"
 
+msgid "Scripts work through their history in the background, so prices and the rest of the app keep moving."
+msgstr "Skripte rechnen ihre Historie im Hintergrund durch, Kurse und der Rest der App laufen weiter."
+
+msgid "Scroll over the price or time scale to zoom it, as on TradingView."
+msgstr "Scroll über der Preis- oder Zeitskala, um sie zu zoomen, wie bei TradingView."
+
 msgid "Scroll to the most recent bar"
 msgstr "Zum neuesten Balken scrollen"
 
@@ -4468,6 +4673,9 @@ msgstr "Sekunden"
 
 msgid "Secret key"
 msgstr "Geheimer Schlüssel"
+
+msgid "See your price alerts as lines on the chart and drag one to move its alert. Turn them on in Chart settings → Scales and lines."
+msgstr "Sieh deine Preisalarme als Linien im Chart und zieh eine, um ihren Alarm zu verschieben. Einschalten unter Charteinstellungen → Skalen und Linien."
 
 msgid "Select all"
 msgstr "Alle auswählen"
@@ -4529,8 +4737,14 @@ msgstr "Sitzungs-Volumenprofil"
 msgid "Settings"
 msgstr "Einstellungen"
 
+msgid "Settings → Drawings sets how new drawings look. Right-click the chart for a quick menu."
+msgstr "Einstellungen → Zeichnungen legt fest, wie neue Zeichnungen aussehen. Rechtsklick auf den Chart öffnet ein schnelles Menü."
+
 msgid "Settings → Export and import → Import → Receive"
 msgstr "Einstellungen → Export und Import → Importieren → Empfangen"
+
+msgid "Several drawings at once"
+msgstr "Mehrere Zeichnungen auf einmal"
 
 msgid "Shanghai"
 msgstr ""
@@ -4583,6 +4797,9 @@ msgstr "Pearsons R anzeigen"
 msgid "Show all (double-click)"
 msgstr "Alles zeigen (Doppelklick)"
 
+msgid "Show all charts"
+msgstr "Alle Charts zeigen"
+
 msgid "Show favorite drawings toolbar"
 msgstr "Favoriten-Zeichenleiste anzeigen"
 
@@ -4595,11 +4812,17 @@ msgstr "Im Ordner anzeigen"
 msgid "Show in the top bar"
 msgstr "In der oberen Leiste anzeigen"
 
+msgid "Show indicator legend"
+msgstr "Indikator-Legende einblenden"
+
 msgid "Show labels"
 msgstr "Labels anzeigen"
 
 msgid "Show on intervals"
 msgstr "Auf Intervallen anzeigen"
+
+msgid "Show or hide"
+msgstr "Ein- oder ausblenden"
 
 msgid "Show prices"
 msgstr "Preise anzeigen"
@@ -5044,6 +5267,9 @@ msgstr "Vorlagen"
 msgid "Text"
 msgstr "Text"
 
+msgid "Text on lines and boxes"
+msgstr "Text auf Linien und Rechtecken"
+
 msgid "Thanksgiving"
 msgstr ""
 
@@ -5095,6 +5321,9 @@ msgstr "Die Sätze der New York Fed wurden nicht geladen."
 msgid "The account was reset."
 msgstr "Das Konto wurde zurückgesetzt."
 
+msgid "The calculator on a Long or Short position's bar works out how much to trade for the risk you choose."
+msgstr "Der Rechner in der Leiste einer Long- oder Short-Position berechnet, wie viel du für dein gewähltes Risiko handeln kannst."
+
 msgid "The chart reloads when you save there"
 msgstr "Der Chart lädt neu, wenn du dort speicherst"
 
@@ -5118,6 +5347,9 @@ msgstr "Der Datendienst hat den Schlüssel abgelehnt. Prüfe ihn unter Einstellu
 msgid "The download came through damaged. Try again."
 msgstr "Der Download ist beschädigt angekommen. Versuche es erneut."
 
+msgid "The equity chart starts at the first trade"
+msgstr "Der Equity-Chart beginnt beim ersten Trade"
+
 msgid "The gateway URL should look like https://localhost:5000"
 msgstr "Die Gateway-URL sollte wie https://localhost:5000 aussehen"
 
@@ -5129,6 +5361,9 @@ msgstr "Auf dem anderen Gerät läuft eine andere Version von Opentern. Aktualis
 
 msgid "The port should be a number, usually 587 or 465."
 msgstr "Der Port sollte eine Zahl sein, meist 587 oder 465."
+
+msgid "The quantity rounds down to it; 0 for any."
+msgstr "Die Menge wird darauf abgerundet; 0 für beliebig."
 
 msgid "The same, and it also starts when you log in to your computer, so alerts keep working after a restart."
 msgstr "Dasselbe, und er startet auch, wenn du dich am Computer anmeldest, sodass Alarme nach einem Neustart weiterlaufen."
@@ -5142,6 +5377,9 @@ msgstr "Das Skript schlug bei diesem Symbol fehl."
 #, message
 msgid "The scripts folder is too big to export."
 msgstr "Der Skriptordner ist zu groß zum Exportieren."
+
+msgid "The small button under the chart's legend hides the indicator rows, so you can see the chart."
+msgstr "Die kleine Schaltfläche unter der Legende blendet die Indikatorzeilen aus, damit du den Chart siehst."
 
 #, message
 msgid "The stop-loss has to be {0} the entry price."
@@ -5763,6 +6001,36 @@ msgstr "Woodies CCI"
 msgid "Working"
 msgstr "Arbeitet"
 
+msgid "Workspace 1"
+msgstr "Arbeitsbereich 1"
+
+msgid "Workspace 2"
+msgstr "Arbeitsbereich 2"
+
+msgid "Workspace 3"
+msgstr "Arbeitsbereich 3"
+
+msgid "Workspace 4"
+msgstr "Arbeitsbereich 4"
+
+msgid "Workspace 5"
+msgstr "Arbeitsbereich 5"
+
+msgid "Workspace 6"
+msgstr "Arbeitsbereich 6"
+
+msgid "Workspace 7"
+msgstr "Arbeitsbereich 7"
+
+msgid "Workspace 8"
+msgstr "Arbeitsbereich 8"
+
+msgid "Workspace 9"
+msgstr "Arbeitsbereich 9"
+
+msgid "Workspaces"
+msgstr "Arbeitsbereiche"
+
 #, message
 msgid "Wrote {0}"
 msgstr "{0} geschrieben"
@@ -5877,6 +6145,9 @@ msgstr "Vergrößern"
 
 msgid "Zoom in (drag a range)"
 msgstr "Vergrößern (Bereich ziehen)"
+
+msgid "Zoom on the scales"
+msgstr "Zoom auf den Skalen"
 
 msgid "Zurich"
 msgstr "Zürich"
@@ -6000,9 +6271,6 @@ msgstr "{0}\n{1} % der Karte\n{2}: {3}"
 msgid "{0}   Move to section"
 msgstr "{0}   In Abschnitt verschieben"
 
-msgid "{0}  (default)"
-msgstr "{0}  (Standard)"
-
 msgid "{0}  Add a watchlist"
 msgstr "{0}  Watchlist hinzufügen"
 
@@ -6071,6 +6339,9 @@ msgstr "{0} ist nicht installiert"
 msgid "{0} min"
 msgstr "{0} Min."
 
+msgid "{0} more"
+msgstr "{0} weitere"
+
 msgid "{0} more trades"
 msgstr "{0} weitere Trades"
 
@@ -6133,10 +6404,6 @@ msgstr "{0}-Stunden-Limit"
 
 msgid "{0}: Yahoo no longer has this symbol; it may have been renamed or delisted. It counts at its last price. Replace it with Edit."
 msgstr "{0}: Yahoo führt dieses Symbol nicht mehr; es wurde vielleicht umbenannt oder dekotiert. Es zählt mit seinem letzten Preis. Ersetze es über Bearbeiten."
-
-#, message
-msgid "{0}: any alert() call"
-msgstr "{0}: jeder alert()-Aufruf"
 
 msgid "{0}d ago"
 msgstr "vor {0} T."

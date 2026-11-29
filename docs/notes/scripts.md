@@ -1,6 +1,6 @@
 # Notes: Python, Pine, Luau/JS/TS and feeds
 
-Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
+Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
 
 ## Phase 5 (done): scripting + Python
 - `python/opentern`: `indicator()`, `strategy()` (+ `strategy.entry/order/exit/close/
@@ -133,15 +133,55 @@ Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current:
 - Licences: mlua/Luau, rquickjs/QuickJS (MIT), swc (Apache-2.0): fine for the
   MIT app; list them in `THIRD-PARTY-LICENSES.txt` at Phase 14.
 
+## Whole-history runs off the UI thread (Nov 2026, after PR #12)
+- `app/src/chart/jobs.rs`. `Chart::run_study(i, full)` is the one place a
+  study runs from the first bar; for a script (`Instance::runs_elsewhere`:
+  has a factory, not Python) with bars it starts a `Job` on a rayon pool of
+  cores − 1 threads (max 8, 32 MB stacks for Pine's recursion) instead.
+  Built-ins stay in place (milliseconds). Python is unchanged (its own process).
+- The data is never held back: bars and ticks reach the chart at once; only
+  the script's result comes later. Meanwhile the study isn't stepped (its
+  output just grows with the bars) and its last result stays up.
+  `Chart::poll_jobs` (every frame, after the hub batch) swaps the result in,
+  steps it over the ticks since (only if the bars moved: `varip` counts runs),
+  then reruns its readers. `jobs::fits` checks the run's bars are still the
+  chart's (all but the last unchanged) or it reruns.
+- A newer run for a study drops the older `Job` (dropping cancels it;
+  `Instance::recompute_until` checks every 64 bars). A panic is caught on the
+  pool: `Chart::crashed` → the script's error ("Opentern hit an internal
+  error…"), the rest goes on. While a run is out, `after_pine_run` keeps the
+  last error and logs.
+- What's shown stays in line meanwhile (`Instance::realign`): older history
+  in front shifts plots and bar-index drawings; other new bars (symbol,
+  timeframe, chart type, ADJ) blank the script until it's back; strategies
+  always start over (their trades count bars).
+- Ticks: the hub loop uses `Chart::apply_deferred` and `settle`s each chart
+  once per batch. Brick/line charts (Renko, Kagi, Line break, P&F) step on a
+  tick when every closed bar is unchanged (`rebuild_with(true)`), instead of
+  running everything again.
+- The legend spins (11 px, after 150 ms) while a run is out.
+- Tests: `chart::jobs::tests` (same results bit for bit as in place, ticks
+  during a run, cancelling, panics, load more, bricks). `background` is off in
+  tests unless `jobs::IN_TESTS` is set on the thread.
+  `four_heavy_charts_frame_times` (ignored, release) measures the UI's longest
+  frame; `timing_heavy_script` in Pine's conformance tests the script itself.
+
 ## Feeds: other symbols and timeframes in Pine (Oct 2026)
 - `opentern_pine::Env::feeds` (`Feeds` = shared map `"SYMBOL|tf"` → bars). A
   `request.security` on another symbol, or below the chart's timeframe, or
   `security_lower_tf`, reads its feed; a missing feed gives `na` and is listed
   in `PineStudy::wanted()`. `app/src/feeds.rs` fetches wanted feeds
   (`Request::Fetch`, seq ≥ `1 << 42`; bars to cover the chart's span), stores
-  them in `App::feeds` (one store for all charts), reruns every chart's Pine
-  studies, and refreshes feeds in use every minute. Symbols resolve like
-  formulas (`expr::resolve`). Inputs can pick symbol and timeframe.
+  them in `App::feeds` (one store for all charts), and refreshes feeds in use
+  every minute. A response is merged into the store by bar time
+  (`feeds::merge_feed`): a first load or a corrected history replays the
+  scripts that read it, while a refresh only steps the forming bar
+  (`Chart::update_studies`). Only the scripts that name the feed
+  (`PineStudy::wanted()` plus the feeds a run actually read,
+  `PineStudy::read_feeds()`; `App::feed_readers`) are redone, and the studies
+  reading their plots after them, so switching a symbol on one chart leaves
+  the other indicators alone. A failed refresh keeps the stored bars. Symbols resolve like formulas
+  (`expr::resolve`). Inputs can pick symbol and timeframe.
 - A feed bar counts as finished when its period has ended by the chart bar's
   close; lookahead/gaps/forming-bar repaint follow the same rules as HTF bars.
 - `run::period_end` + `calendar::last_close_in`: daily-and-longer periods of
@@ -160,6 +200,15 @@ Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current:
   (`slice.rs`), and the ones below it after (`Body::Late`, compiled last). Requests
   draw, order and log nothing (`G::quiet`). Each symbol + timeframe of a call site is a context
   (`natives/security.rs`) that catches up on bars it wasn't called on.
+- **Slicing a request**: a request made from a function that another function
+  calls is sliced at the top-level statement that made the call
+  (`Cx::at_flow`), not at the declaration (a declaration has no place in the
+  flow), so its post block can't replay that statement and re-enter itself.
+  Function parameters are locals and pure readers (`get`/`first`/`last`)
+  aren't writes, but a field changed through one (`arr.get(0).n := …`, like
+  `array.get(arr, 0).n := …`) still changes the array; a request still nesting deeper than `MAX_NEST` returns a
+  plain error instead of overflowing the stack. Late requests set `at_flow`
+  again for their own statement in `compile_late()`.
 - **Times:** daily and longer bars are stamped 00:00 UTC of their local date, but
   scripts see the session's open and close (`open_in`/`close_in` in `run.rs`);
   `PineStudy::drawings` maps `xloc.bar_time` back. Never use `bar.time` for dates.

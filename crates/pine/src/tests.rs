@@ -512,6 +512,30 @@ fn points_boxes_tables_and_polylines() {
     );
 }
 
+/// A colour left out is Pine's default; an explicit or computed `na` is
+/// none (`box.new(border_color = na)` has no border), in every form.
+#[test]
+fn na_colours_mean_none_left_out_ones_the_default() {
+    let d = drawn(
+        "indicator(\"T\", overlay = true)",
+        "if barstate.islast\n    box.new(bar_index - 3, high, bar_index, low)\n    box.new(bar_index - 3, high, bar_index, low, border_color = na, bgcolor = color.red)\n    box.new(bar_index - 3, high, bar_index, low, na)\n    p1 = chart.point.from_index(bar_index - 2, low)\n    p2 = chart.point.now(high)\n    box.new(p1, p2)\n    box.new(p1, p2, na)\n    c = close > 1e9 ? color.red : na\n    label.new(bar_index, high, \"a\")\n    label.new(bar_index, high, \"b\", color = c)\n    line.new(bar_index - 1, low, bar_index, high)\n    line.new(bar_index - 1, low, bar_index, high, color = c)\n    t = table.new(position.top_right, 1, 2)\n    t.cell(0, 0, \"x\")\n    t.cell(0, 1, \"y\", text_color = na)",
+        5,
+    );
+    const BLUE: u32 = 0x2196_F3FF;
+    let b = &d.boxes;
+    assert_eq!((b[0].border_color, b[0].bgcolor), (BLUE, BLUE), "left out: blue");
+    assert_eq!(b[1].border_color, 0, "border_color = na: none");
+    assert_eq!(b[2].border_color, 0, "positional na");
+    assert_eq!(b[3].border_color, BLUE, "points, left out");
+    assert_eq!(b[4].border_color, 0, "points, positional na");
+    assert_eq!(d.labels[0].color, BLUE);
+    assert_eq!(d.labels[1].color, 0, "a computed na");
+    assert_eq!((d.lines[0].color, d.lines[1].color), (BLUE, 0));
+    let t = &d.tables[0];
+    assert_ne!(t.cells[0].text_color, 0, "the method form, left out: the default");
+    assert_eq!(t.cells[1].text_color, 0);
+}
+
 /// Daily closes of the hourly test bars (UTC days), and for each hourly
 /// bar the index of its day.
 fn days(n: usize) -> (Vec<f64>, Vec<usize>) {

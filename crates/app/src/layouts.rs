@@ -7,12 +7,13 @@ use crate::i18n::{tr, trf};
 use crate::icons::ph;
 use crate::multi::{Grid, LayoutState};
 use crate::theme::Theme;
+use crate::workspaces::LayoutSet;
 use egui::Ui;
 use opentern_core::Timeframe;
 
 impl App {
     fn chart_json(&self) -> String {
-        serde_json::to_string(&self.layout_state()).unwrap_or_default()
+        serde_json::to_string(&self.layout_set()).unwrap_or_default()
     }
 
     /// Saves the current layout now.
@@ -37,14 +38,27 @@ impl App {
             .layout_json(id)
             .ok()
             .flatten()
-            .and_then(|j| LayoutState::parse(&j))
+            .and_then(|j| LayoutSet::parse(&j))
         else {
             return;
         };
         self.layout_id = id;
         self.layout_name = info.name;
-        self.install_layout(state);
+        self.install_set(state);
         let _ = self.store.set_value("layout_id", &id.to_string());
+    }
+
+    /// Opens the saved layout `by` places on from this one (in the layout
+    /// menu's order, wrapping round).
+    pub fn step_layout(&mut self, by: isize) {
+        let ids: Vec<i64> = self.store.layouts().iter().map(|l| l.id).collect();
+        let Some(k) = ids.iter().position(|id| *id == self.layout_id) else {
+            return;
+        };
+        let n = ids.len() as isize;
+        if n > 1 {
+            self.load_layout(ids[(k as isize + by).rem_euclid(n) as usize]);
+        }
     }
 
     /// A fresh layout: Bitcoin hourly with volume.
@@ -62,13 +76,15 @@ impl App {
             grid: Grid::One,
             sync: Default::default(),
             active: 0,
+            cells: None,
             charts: vec![c.state()],
         };
-        let json = serde_json::to_string(&state).unwrap_or_default();
+        let set = LayoutSet::one(state);
+        let json = serde_json::to_string(&set).unwrap_or_default();
         if let Ok(id) = self.store.create_layout(&self.layout_name, &json) {
             self.layout_id = id;
         }
-        self.install_layout(state);
+        self.install_set(set);
         let _ = self.store.set_value("layout_id", &self.layout_id.to_string());
     }
 
@@ -163,5 +179,24 @@ impl App {
         if let Some(id) = delete {
             let _ = self.store.delete_layout(id);
         }
+    }
+}
+
+#[cfg(test)]
+mod step_tests {
+    /// Next and previous layout go round the saved ones.
+    #[test]
+    fn layouts_step_round() {
+        let mut d = crate::drive::Driver::new("layout-step");
+        d.app.save_layout_now();
+        let first = d.app.layout_id;
+        d.app.new_layout();
+        d.frame(vec![]);
+        let second = d.app.layout_id;
+        assert_ne!(first, second);
+        d.app.step_layout(1);
+        assert_eq!(d.app.layout_id, first, "wraps round");
+        d.app.step_layout(-1);
+        assert_eq!(d.app.layout_id, second);
     }
 }

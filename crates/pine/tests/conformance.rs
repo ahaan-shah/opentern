@@ -376,3 +376,65 @@ fn timing_step_overhead() {
         );
     }
 }
+
+/// A heavy community-style script (order blocks as boxes, a volume
+/// profile over the last 200 bars on every bar): a chart's first load
+/// (5000 bars) and a tick. Such runs go off the UI thread on a chart
+/// (`chart/jobs.rs`); this is how long they take.
+#[test]
+#[ignore]
+fn timing_heavy_script() {
+    const SRC: &str = r#"//@version=5
+indicator("Heavy community-style", overlay=true, max_boxes_count=500)
+len = input.int(200, "Profile length")
+rows = input.int(24, "Rows")
+var obs = array.new<box>()
+ph = ta.pivothigh(high, 5, 5)
+pl = ta.pivotlow(low, 5, 5)
+if not na(ph)
+    obs.push(box.new(bar_index - 5, ph, bar_index, ph * 0.998, bgcolor = color.new(color.red, 80)))
+if not na(pl)
+    obs.push(box.new(bar_index - 5, pl * 1.002, bar_index, pl, bgcolor = color.new(color.green, 80)))
+if obs.size() > 0
+    for i = obs.size() - 1 to 0
+        b = obs.get(i)
+        if close > b.get_top() * 1.02 or close < b.get_bottom() * 0.98
+            b.delete()
+            obs.remove(i)
+        else
+            b.set_right(bar_index)
+hi = ta.highest(high, len)
+lo = ta.lowest(low, len)
+vp = array.new_float(rows, 0)
+float poc = na
+if bar_index > len and hi > lo
+    step = (hi - lo) / rows
+    for j = 0 to len - 1
+        k = int(math.min(rows - 1, math.floor((close[j] - lo) / step)))
+        vp.set(k, vp.get(k) + volume[j])
+    poc := lo + (vp.indexof(vp.max()) + 0.5) * step
+plot(poc, "POC")
+"#;
+    let tf = Timeframe::new(1, Unit::Minute);
+    let s = compile(SRC, "heavy", Env::default()).unwrap();
+    let b = bars(5000, tf, 5);
+    let sess = sessions(&b, tf, &jiff::tz::TimeZone::UTC);
+    let meta = s.meta();
+    for _ in 0..2 {
+        let mut inst = Instance::with_factory(meta, &Inputs::default(), s.factory());
+        let t = std::time::Instant::now();
+        inst.recompute(&b, &sess, tf);
+        let full = t.elapsed();
+        let t = std::time::Instant::now();
+        let mut bb = b.clone();
+        for k in 0..20 {
+            bb[4999].close = b[4999].close * (1.0 + k as f64 * 1e-4);
+            inst.update(&bb, &sess, tf);
+        }
+        println!(
+            "5000 bars: whole history {:.0} ms, a tick {:.2} ms",
+            full.as_secs_f64() * 1e3,
+            t.elapsed().as_secs_f64() * 1e3 / 20.0
+        );
+    }
+}

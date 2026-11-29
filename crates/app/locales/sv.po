@@ -232,6 +232,9 @@ msgstr "Om"
 msgid "About {0}"
 msgstr "Om {0}"
 
+msgid "Above"
+msgstr "Ovanför"
+
 msgid "Absolute"
 msgstr "Absolut"
 
@@ -247,6 +250,9 @@ msgstr "Konto-ID"
 msgid "Account settings"
 msgstr "Kontoinställningar"
 
+msgid "Account size"
+msgstr "Kontostorlek"
+
 msgid "Account size required"
 msgstr "Nödvändig kontostorlek"
 
@@ -261,6 +267,9 @@ msgstr "Aktivt"
 
 msgid "Add a strategy to the chart first. A strategy is a script that starts with strategy(…)."
 msgstr "Lägg först till en strategi i diagrammet. En strategi är ett skript som börjar med strategy(…)."
+
+msgid "Add alert at {0}"
+msgstr "Lägg till larm vid {0}"
 
 msgid "Add alert on {ticker} at {0}"
 msgstr "Skapa larm för {ticker} vid {0}"
@@ -315,6 +324,9 @@ msgstr "Justera priser för utdelningar"
 msgid "After"
 msgstr "Efter"
 
+msgid "After drawing"
+msgstr "Efter ritning"
+
 msgid "After hours"
 msgstr "Efterhandel"
 
@@ -332,6 +344,9 @@ msgstr "Agentpanel"
 
 msgid "Alert"
 msgstr "Larm"
+
+msgid "Alert lines"
+msgstr "Larmlinjer"
 
 msgid "Alert or line from the price scale"
 msgstr "Larm eller linje från prisskalan"
@@ -357,6 +372,9 @@ msgstr "Alla"
 
 msgid "All Souls' Day"
 msgstr "Alla själars dag"
+
+msgid "All bars"
+msgstr "Alla staplar"
 
 msgid "All caught up"
 msgstr "Allt är läst"
@@ -392,6 +410,9 @@ msgstr "Används också av {0}"
 msgid "Americas"
 msgstr "Amerika"
 
+msgid "Amount"
+msgstr "Belopp"
+
 msgid "An alert fired while Opentern was closed"
 msgstr "Ett larm utlöstes medan Opentern var stängt"
 
@@ -422,6 +443,9 @@ msgstr "Anteckningsverktyg"
 msgid "Answer a prompt"
 msgstr "Svara på en fråga"
 
+msgid "Any alert() call"
+msgstr "Valfritt alert()-anrop"
+
 msgid "Any colour you like"
 msgstr "Vilken färg du vill"
 
@@ -442,6 +466,9 @@ msgstr "Använd bästa"
 
 msgid "Apply defaults"
 msgstr "Använd standard"
+
+msgid "Apply to all charts"
+msgstr "Använd på alla diagram"
 
 msgid "Apr"
 msgstr "apr"
@@ -575,6 +602,9 @@ msgstr ""
 msgid "BOP"
 msgstr ""
 
+msgid "Back to the cursor"
+msgstr "Tillbaka till markören"
+
 msgid "Background"
 msgstr "Bakgrund"
 
@@ -659,6 +689,9 @@ msgstr "Bayesiansk"
 msgid "Begin"
 msgstr "Börja"
 
+msgid "Below"
+msgstr "Nedanför"
+
 msgid "Berchtold's Day"
 msgstr "Berchtoldsdagen"
 
@@ -683,6 +716,9 @@ msgstr "Kropp"
 
 msgid "Body Middle"
 msgstr "Kroppens mitt"
+
+msgid "Bold"
+msgstr "Fet"
 
 msgid "Bollinger BandWidth"
 msgstr "Bollingerbandens bredd"
@@ -904,11 +940,23 @@ msgstr "Kanalinställningar"
 msgid "Chart"
 msgstr "Diagram"
 
+msgid "Chart above"
+msgstr "Diagrammet ovanför"
+
 msgid "Chart basic styles"
 msgstr "Diagrammets grundstilar"
 
+msgid "Chart below"
+msgstr "Diagrammet nedanför"
+
 msgid "Chart settings"
 msgstr "Diagraminställningar"
+
+msgid "Chart to the left"
+msgstr "Diagrammet till vänster"
+
+msgid "Chart to the right"
+msgstr "Diagrammet till höger"
 
 msgid "Chart type"
 msgstr "Diagramtyp"
@@ -1038,6 +1086,12 @@ msgstr "Stäng"
 msgid "Close ({0})"
 msgstr "Stäng ({0})"
 
+msgid "Close others"
+msgstr "Stäng andra"
+
+msgid "Close workspace"
+msgstr "Stäng arbetsyta"
+
 msgid "Closed"
 msgstr "Stängd"
 
@@ -1063,6 +1117,9 @@ msgstr "Coinbase har inga {0}-staplar"
 
 msgid "Collapse panel"
 msgstr "Fäll ihop panelen"
+
+msgid "Collapse the legend"
+msgstr "Fäll ihop förklaringen"
 
 msgid "Collapse toolbar"
 msgstr "Fäll ihop verktygsfältet"
@@ -1157,6 +1214,9 @@ msgstr "Kopiera"
 
 msgid "Copy image"
 msgstr "Kopiera bild"
+
+msgid "Copy price {0}"
+msgstr "Kopiera priset {0}"
 
 msgid "Corpus Christi"
 msgstr "Kristi lekamens fest"
@@ -1348,6 +1408,9 @@ msgstr "Krypto (Binance, Bybit, OKX, Coinbase, Kraken) och Yahoo kräver inget. 
 msgid "Crypto majors"
 msgstr "Stora kryptovalutor"
 
+msgid "Ctrl+click drawings, or Ctrl+drag a box around them, to move, recolour or delete them together."
+msgstr "Ctrl+klicka på ritningar, eller dra en ruta med Ctrl, för att flytta, färga om eller ta bort dem tillsammans."
+
 msgid "Culture Day"
 msgstr "Kulturdagen"
 
@@ -1369,9 +1432,6 @@ msgstr "Egna index"
 msgid "Custom: 7m, 3h, 2D"
 msgstr "Eget: 7m, 3h, 2D"
 
-msgid "DATA WINDOW"
-msgstr "DATAFÖNSTER"
-
 msgid "DAYS"
 msgstr "DAGAR"
 
@@ -1392,6 +1452,9 @@ msgstr "Datajustering"
 
 msgid "Data providers"
 msgstr "Dataleverantörer"
+
+msgid "Data window"
+msgstr "Datafönster"
 
 msgid "Date"
 msgstr "Datum"
@@ -1423,6 +1486,9 @@ msgstr "Djupare lager, tunna kanter, en friskare grön, och dialoger, menyer och
 msgid "Default"
 msgstr "Standard"
 
+msgid "Default look"
+msgstr "Standardutseende"
+
 msgid "Defaults  {0}"
 msgstr "Standard  {0}"
 
@@ -1431,6 +1497,18 @@ msgstr "{min} min fördröjt"
 
 msgid "Delete"
 msgstr "Ta bort"
+
+msgid "Delete alert"
+msgstr "Ta bort larm"
+
+msgid "Delete all"
+msgstr "Ta bort alla"
+
+msgid "Delete all alerts"
+msgstr "Ta bort alla larm"
+
+msgid "Delete every alert. This can't be undone."
+msgstr "Tar bort alla larm. Det går inte att ångra."
 
 msgid "Delete folder (if empty)"
 msgstr "Ta bort mappen (om den är tom)"
@@ -1541,6 +1619,9 @@ msgstr "Prickad"
 msgid "Double EMA"
 msgstr "Dubbel EMA"
 
+msgid "Double-click"
+msgstr "Dubbelklick"
+
 msgid "Double-click to put these inputs on the chart"
 msgstr "Dubbelklicka för att använda dessa indata i diagrammet"
 
@@ -1574,8 +1655,14 @@ msgstr ""
 msgid "Drag across the Strategy Report's equity chart to see a range's profit, drawdown and trades. Percent, log scale and your own colours too."
 msgstr "Dra över kapitaldiagrammet i Strategirapporten för att se ett intervalls vinst, nedgång och affärer. Även procent, logskala och dina egna färger."
 
+msgid "Drag the edge between charts to resize them, and press Alt+Enter to show one chart alone."
+msgstr "Dra kanten mellan diagram för att ändra storlek, och tryck Alt+Enter för att visa ett diagram ensamt."
+
 msgid "Drag to scale · double-click to fit · right-click for options"
 msgstr "Dra för att skala · dubbelklicka för att passa in · högerklicka för alternativ"
+
+msgid "Draw again with the same tool until you pick another or press Esc."
+msgstr "Rita igen med samma verktyg tills du väljer ett annat eller trycker Esc."
 
 msgid "Draw again without picking again"
 msgstr "Rita igen utan att välja om"
@@ -1593,12 +1680,11 @@ msgstr "Rita {what}"
 msgid "Drawdown"
 msgstr "Nedgång"
 
+msgid "Drawing settings"
+msgstr "Ritinställningar"
+
 msgid "Drawing tools"
 msgstr "Ritverktyg"
-
-#, message
-msgid "Drawing: {0} #{1}"
-msgstr "Ritning: {0} #{1}"
 
 msgid "Drawings"
 msgstr "Ritningar"
@@ -1645,6 +1731,9 @@ msgstr ""
 
 msgid "EXT"
 msgstr ""
+
+msgid "Each drawing is one go; pick the tool again for the next."
+msgstr "En ritning i taget; välj verktyget igen för nästa."
 
 msgid "Each symbol's own"
 msgstr "Varje symbols egen"
@@ -1768,6 +1857,9 @@ msgstr "Europa"
 
 msgid "Even trades"
 msgstr "Nollaffärer"
+
+msgid "Every chart in this layout, in all its workspaces"
+msgstr "Alla diagram i den här layouten, i alla dess arbetsytor"
 
 msgid "Every combination"
 msgstr "Alla kombinationer"
@@ -1915,6 +2007,9 @@ msgstr "Filter"
 msgid "Find files: {0}"
 msgstr "Hitta filer: {0}"
 
+msgid "First trade"
+msgstr "Första affären"
+
 msgid "Fisher"
 msgstr "Fisher"
 
@@ -2028,6 +2123,9 @@ msgstr "Geometriska former"
 msgid "GitHub couldn't be reached. Check your connection and try again."
 msgstr "Det gick inte att nå GitHub. Kontrollera anslutningen och försök igen."
 
+msgid "Give a trend line, a line or a rectangle text from the T on its bar. Drag a text's handles to size or turn it."
+msgstr "Ge en trendlinje, en linje eller en rektangel text med T:et i dess fält. Dra i en texts handtag för att ändra storlek eller vrida den."
+
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr "Gmail, Outlook och de flesta leverantörer kräver ett applösenord: skapa ett i kontots säkerhetsinställningar."
 
@@ -2076,6 +2174,9 @@ msgstr "Hanguldagen"
 msgid "Heatmap"
 msgstr "Värmekarta"
 
+msgid "Heavy scripts don't freeze the app"
+msgstr "Tunga skript fryser inte appen"
+
 msgid "Heikin Ashi"
 msgstr "Heikin Ashi"
 
@@ -2093,6 +2194,9 @@ msgstr "Dölj alla ritningar"
 
 msgid "Hide favorite drawings toolbar"
 msgstr "Dölj favoritverktygsfältet"
+
+msgid "Hide indicator legend"
+msgstr "Dölj indikatorförklaring"
 
 msgid "Hide the drawing toolbar"
 msgstr "Dölj ritverktygsfältet"
@@ -2289,6 +2393,9 @@ msgstr "Indata"
 msgid "Inputs"
 msgstr "Indata"
 
+msgid "Inside"
+msgstr "Inuti"
+
 msgid "Install {0}"
 msgstr "Installera {0}"
 
@@ -2304,6 +2411,9 @@ msgstr "Intervall"
 #, message
 msgid "It ended with code {n}."
 msgstr "Det slutade med kod {n}."
+
+msgid "Italic"
+msgstr "Kursiv"
 
 msgid "JSON"
 msgstr ""
@@ -2358,6 +2468,9 @@ msgstr "Fortsätt bevaka larm"
 
 msgid "Keep checking, even after a restart"
 msgstr "Fortsätt bevaka, även efter omstart"
+
+msgid "Keep the tool"
+msgstr "Behåll verktyget"
 
 msgid "Keeps what's here and updates anything with the same name. A backup is saved first."
 msgstr "Behåller det som finns och uppdaterar allt med samma namn. En säkerhetskopia sparas först."
@@ -2504,8 +2617,14 @@ msgstr "Linjebrott"
 msgid "Line color"
 msgstr "Linjefärg"
 
+msgid "Line style: {0}"
+msgstr "Linjestil: {0}"
+
 msgid "Line width"
 msgstr "Linjebredd"
+
+msgid "Line width: {0}px"
+msgstr "Linjebredd: {0}px"
 
 msgid "Line with breaks"
 msgstr "Linje med avbrott"
@@ -2571,6 +2690,9 @@ msgstr "Laddar…"
 
 msgid "Local"
 msgstr "Lokal"
+
+msgid "Lock"
+msgstr "Lås"
 
 msgid "Lock all drawings"
 msgstr "Lås alla ritningar"
@@ -2660,6 +2782,9 @@ msgstr "Förlustsvit, sämsta 5 %"
 
 msgid "Losing trades"
 msgstr "Förlustaffärer"
+
+msgid "Lot size"
+msgstr "Lotstorlek"
 
 msgid "Low"
 msgstr "Låg"
@@ -2880,8 +3005,14 @@ msgstr "Maxvärde"
 msgid "Maximize"
 msgstr "Maximera"
 
+msgid "Maximize chart, or show all"
+msgstr "Maximera diagrammet eller visa alla"
+
 msgid "Maximize panel"
 msgstr "Maximera panelen"
+
+msgid "Maximize this chart"
+msgstr "Maximera diagrammet"
 
 msgid "May"
 msgstr "maj"
@@ -2942,6 +3073,12 @@ msgstr "Mellan-RCI"
 
 msgid "Middle RCI Length"
 msgstr "Längd på mellan-RCI"
+
+msgid "Middle-click"
+msgstr "Mittenklick"
+
+msgid "Middle|text"
+msgstr "Mitten"
 
 msgid "Millions, billions"
 msgstr "Miljoner, miljarder"
@@ -3050,6 +3187,9 @@ msgstr ""
 msgid "Muhurat trading"
 msgstr "Muhurathandel"
 
+msgid "Multi-chart"
+msgstr "Flera diagram"
+
 msgid "Multiplier"
 msgstr "Multiplikator"
 
@@ -3126,6 +3266,9 @@ msgstr "Nettovinst ÷ största nedgång"
 msgid "Never"
 msgstr "Aldrig"
 
+msgid "New"
+msgstr "Ny"
+
 msgid "New Moon"
 msgstr "Nymåne"
 
@@ -3174,15 +3317,24 @@ msgstr "Nytt skript"
 msgid "New section"
 msgstr "Nytt avsnitt"
 
+msgid "New workspace"
+msgstr "Ny arbetsyta"
+
 msgid "News"
 msgstr "Nyheter"
 
 msgid "Next earnings {0}\nEstimate {1}"
 msgstr "Nästa rapport {0}\nPrognos {1}"
 
+msgid "Next layout"
+msgstr "Nästa layout"
+
 #, message
 msgid "Next rebalance {0} (1 April and 1 October)."
 msgstr "Nästa omviktning {0} (1 april och 1 oktober)."
+
+msgid "Next workspace"
+msgstr "Nästa arbetsyta"
 
 msgid "Nine languages besides English. It follows your system's; pick another in Settings → General → Language."
 msgstr "Nio språk utöver engelska. Appen följer systemets språk; välj ett annat i Inställningar → Allmänt → Språk."
@@ -3373,6 +3525,9 @@ msgstr "Antal rader"
 msgid "Number of years"
 msgstr "Antal år"
 
+msgid "Numbered tabs above the top bar, each its own set of charts. Only the one you're on loads, so you can keep many. Alt+1 to 9 switches between them."
+msgstr "Numrerade flikar ovanför toppfältet, var och en med egna diagram. Bara den öppna laddas, så du kan ha många. Alt+1 till 9 växlar mellan dem."
+
 #, message
 msgid "OANDA has no {0} bars"
 msgstr "OANDA har inga {0}-staplar"
@@ -3383,9 +3538,6 @@ msgstr "OANDA nekade token. Kontrollera den i Inställningar → Dataleverantör
 
 msgid "OANDA · forex and CFDs"
 msgstr "OANDA · valuta och CFD"
-
-msgid "OBJECT TREE"
-msgstr "OBJEKTTRÄD"
 
 #, message
 msgid "OKX has no {0} bars"
@@ -3400,6 +3552,9 @@ msgstr "ÖPPNA LAYOUT"
 
 msgid "OUTPUT"
 msgstr "UTDATA"
+
+msgid "Object tree"
+msgstr "Objektträd"
 
 msgid "Object tree and data window"
 msgstr "Objektträd och datafönster"
@@ -3433,6 +3588,9 @@ msgstr "On Balance-volym"
 
 msgid "On the chart"
 msgstr "I diagrammet"
+
+msgid "On the line"
+msgstr "På linjen"
 
 msgid "OnBalanceVolume"
 msgstr "On Balance-volym"
@@ -3507,6 +3665,9 @@ msgstr "Opentern kunde inte starta"
 msgid "Opentern export"
 msgstr "Opentern-export"
 
+msgid "Opentern hit an internal error running this script."
+msgstr "Opentern stötte på ett internt fel när skriptet kördes."
+
 msgid "Opentern in your language"
 msgstr "Opentern på ditt språk"
 
@@ -3550,6 +3711,9 @@ msgstr "Öppning"
 
 msgid "Optimize"
 msgstr "Optimera"
+
+msgid "Or shows all bars: pick with the switch beside Regular and Percent in the Strategy Report."
+msgstr "Eller visar alla staplar: välj med reglaget bredvid Vanlig och Procent i strategirapporten."
 
 msgid "Order cancelled."
 msgstr "Ordern avbröts."
@@ -3738,6 +3902,9 @@ msgstr "Utveckling"
 msgid "Periods"
 msgstr "Perioder"
 
+msgid "Pick a symbol"
+msgstr "Välj en symbol"
+
 #, message
 msgid "Pick at least one input to optimize."
 msgstr "Välj minst en indata att optimera."
@@ -3799,6 +3966,9 @@ msgstr "Port"
 msgid "Portfolio"
 msgstr "Portfölj"
 
+msgid "Position size"
+msgstr "Positionsstorlek"
+
 msgid "Positions {0}"
 msgstr "Positioner {0}"
 
@@ -3828,6 +3998,12 @@ msgstr "Tryck på tangenterna"
 
 msgid "Previous 7 days"
 msgstr "Senaste 7 dagarna"
+
+msgid "Previous layout"
+msgstr "Föregående layout"
+
+msgid "Previous workspace"
+msgstr "Föregående arbetsyta"
 
 msgid "Price"
 msgstr "Pris"
@@ -3863,10 +4039,6 @@ msgstr "Pris {0} linjen"
 #, message
 msgid "Price {0} {1}"
 msgstr "Pris {0} {1}"
-
-#, message
-msgid "Price: {0}"
-msgstr "Pris: {0}"
 
 msgid "Prices"
 msgstr "Priser"
@@ -3921,6 +4093,9 @@ msgstr "Python-strategier körs i en egen process, så labbet kan inte köra om 
 
 msgid "Qty"
 msgstr "Antal"
+
+msgid "Qty: {0}"
+msgstr "Antal: {0}"
 
 msgid "Quantity"
 msgstr "Kvantitet"
@@ -4119,12 +4294,18 @@ msgstr "Ta bort från bevakningslistan"
 msgid "Remove from watchlist (Shift+Enter)"
 msgstr "Ta bort från bevakningslistan (Skift+Retur)"
 
+msgid "Remove indicators"
+msgstr "Ta bort indikatorer"
+
 msgid "Remove section"
 msgstr "Ta bort avsnitt"
 
 #, message
 msgid "Remove {0}"
 msgstr "Ta bort {0}"
+
+msgid "Remove {0} indicators"
+msgstr "Ta bort {0} indikatorer"
 
 msgid "Remove {k} indicators"
 msgstr "Ta bort {k} indikatorer"
@@ -4147,6 +4328,9 @@ msgstr "Byt namn"
 
 msgid "Renko"
 msgstr "Renko"
+
+msgid "Reopen closed workspace"
+msgstr "Öppna stängd arbetsyta igen"
 
 msgid "Replace"
 msgstr "Ersätt"
@@ -4173,6 +4357,15 @@ msgstr "Återställ"
 msgid "Reset account"
 msgstr "Återställ konto"
 
+msgid "Reset all"
+msgstr "Återställ alla"
+
+msgid "Reset chart sizes"
+msgstr "Återställ diagramstorlekar"
+
+msgid "Reset chart view"
+msgstr "Återställ diagramvyn"
+
 msgid "Reset levels"
 msgstr "Återställ nivåer"
 
@@ -4187,6 +4380,9 @@ msgstr "Återställ diagramvyn"
 
 msgid "Reset to default"
 msgstr "Återställ till standard"
+
+msgid "Resize and maximize charts"
+msgstr "Ändra storlek på och maximera diagram"
 
 msgid "Respect for the Aged Day"
 msgstr "De äldres dag"
@@ -4245,11 +4441,17 @@ msgstr "Staplar till höger"
 msgid "Rises and falls"
 msgstr "Upp- och nedgångar"
 
+msgid "Risk"
+msgstr "Risk"
+
 msgid "Risk/performance ratios"
 msgstr "Risk- och resultatmått"
 
 msgid "Risk/reward ratio: {rr}"
 msgstr "Risk/vinst-kvot: {rr}"
+
+msgid "Risk: {0} · Reward: {1}"
+msgstr "Risk: {0} · Vinst: {1}"
 
 msgid "Ruin at drawdown"
 msgstr "Ruin vid nedgång"
@@ -4283,9 +4485,6 @@ msgstr "Körningar"
 
 msgid "S&P 500"
 msgstr ""
-
-msgid "SAVED"
-msgstr "SPARADE"
 
 msgid "SCALE"
 msgstr "SKALA"
@@ -4421,6 +4620,12 @@ msgstr "Skriptet misslyckades"
 msgid "Scripts"
 msgstr "Skript"
 
+msgid "Scripts work through their history in the background, so prices and the rest of the app keep moving."
+msgstr "Skript räknar igenom sin historik i bakgrunden, så priser och resten av appen fortsätter röra sig."
+
+msgid "Scroll over the price or time scale to zoom it, as on TradingView."
+msgstr "Scrolla över pris- eller tidsskalan för att zooma, som på TradingView."
+
 msgid "Scroll to the most recent bar"
 msgstr "Rulla till den senaste stapeln"
 
@@ -4468,6 +4673,9 @@ msgstr "Sekunder"
 
 msgid "Secret key"
 msgstr "Hemlig nyckel"
+
+msgid "See your price alerts as lines on the chart and drag one to move its alert. Turn them on in Chart settings → Scales and lines."
+msgstr "Se dina prislarm som linjer i diagrammet och dra en för att flytta larmet. Slå på i Diagraminställningar → Skalor och linjer."
 
 msgid "Select all"
 msgstr "Markera alla"
@@ -4529,8 +4737,14 @@ msgstr "Volymprofil per session"
 msgid "Settings"
 msgstr "Inställningar"
 
+msgid "Settings → Drawings sets how new drawings look. Right-click the chart for a quick menu."
+msgstr "Inställningar → Ritningar bestämmer hur nya ritningar ser ut. Högerklicka på diagrammet för en snabbmeny."
+
 msgid "Settings → Export and import → Import → Receive"
 msgstr "Inställningar → Exportera och importera → Importera → Ta emot"
+
+msgid "Several drawings at once"
+msgstr "Flera ritningar på en gång"
 
 msgid "Shanghai"
 msgstr ""
@@ -4583,6 +4797,9 @@ msgstr "Visa Pearsons R"
 msgid "Show all (double-click)"
 msgstr "Visa allt (dubbelklick)"
 
+msgid "Show all charts"
+msgstr "Visa alla diagram"
+
 msgid "Show favorite drawings toolbar"
 msgstr "Visa favoritverktygsfältet"
 
@@ -4595,11 +4812,17 @@ msgstr "Visa i mapp"
 msgid "Show in the top bar"
 msgstr "Visa i översta fältet"
 
+msgid "Show indicator legend"
+msgstr "Visa indikatorförklaring"
+
 msgid "Show labels"
 msgstr "Visa etiketter"
 
 msgid "Show on intervals"
 msgstr "Visa på intervall"
+
+msgid "Show or hide"
+msgstr "Visa eller dölj"
 
 msgid "Show prices"
 msgstr "Visa priser"
@@ -5044,6 +5267,9 @@ msgstr "Mallar"
 msgid "Text"
 msgstr "Text"
 
+msgid "Text on lines and boxes"
+msgstr "Text på linjer och rutor"
+
 msgid "Thanksgiving"
 msgstr ""
 
@@ -5095,6 +5321,9 @@ msgstr "New York Feds räntor kunde inte laddas."
 msgid "The account was reset."
 msgstr "Kontot återställdes."
 
+msgid "The calculator on a Long or Short position's bar works out how much to trade for the risk you choose."
+msgstr "Kalkylatorn i en lång eller kort positions fält räknar ut hur mycket du ska handla för den risk du väljer."
+
 msgid "The chart reloads when you save there"
 msgstr "Diagrammet laddas om när du sparar där"
 
@@ -5118,6 +5347,9 @@ msgstr "Datatjänsten nekade nyckeln. Kontrollera den i Inställningar → Datal
 msgid "The download came through damaged. Try again."
 msgstr "Nedladdningen kom fram skadad. Försök igen."
 
+msgid "The equity chart starts at the first trade"
+msgstr "Kapitaldiagrammet börjar vid första affären"
+
 msgid "The gateway URL should look like https://localhost:5000"
 msgstr "Gateway-URL:en ska se ut som https://localhost:5000"
 
@@ -5129,6 +5361,9 @@ msgstr "Den andra enheten kör en annan version av Opentern. Uppdatera båda och
 
 msgid "The port should be a number, usually 587 or 465."
 msgstr "Porten ska vara ett tal, oftast 587 eller 465."
+
+msgid "The quantity rounds down to it; 0 for any."
+msgstr "Antalet avrundas nedåt till den; 0 för valfritt."
 
 msgid "The same, and it also starts when you log in to your computer, so alerts keep working after a restart."
 msgstr "Samma sak, och den startar även när du loggar in på datorn, så att larmen fortsätter efter en omstart."
@@ -5142,6 +5377,9 @@ msgstr "Skriptet misslyckades för symbolen."
 #, message
 msgid "The scripts folder is too big to export."
 msgstr "Skriptmappen är för stor för att exporteras."
+
+msgid "The small button under the chart's legend hides the indicator rows, so you can see the chart."
+msgstr "Den lilla knappen under förklaringen döljer indikatorraderna så att du ser diagrammet."
 
 #, message
 msgid "The stop-loss has to be {0} the entry price."
@@ -5763,6 +6001,36 @@ msgstr "Woodies CCI"
 msgid "Working"
 msgstr "Arbetar"
 
+msgid "Workspace 1"
+msgstr "Arbetsyta 1"
+
+msgid "Workspace 2"
+msgstr "Arbetsyta 2"
+
+msgid "Workspace 3"
+msgstr "Arbetsyta 3"
+
+msgid "Workspace 4"
+msgstr "Arbetsyta 4"
+
+msgid "Workspace 5"
+msgstr "Arbetsyta 5"
+
+msgid "Workspace 6"
+msgstr "Arbetsyta 6"
+
+msgid "Workspace 7"
+msgstr "Arbetsyta 7"
+
+msgid "Workspace 8"
+msgstr "Arbetsyta 8"
+
+msgid "Workspace 9"
+msgstr "Arbetsyta 9"
+
+msgid "Workspaces"
+msgstr "Arbetsytor"
+
 #, message
 msgid "Wrote {0}"
 msgstr "Skrev {0}"
@@ -5877,6 +6145,9 @@ msgstr "Zooma in"
 
 msgid "Zoom in (drag a range)"
 msgstr "Zooma in (dra ett intervall)"
+
+msgid "Zoom on the scales"
+msgstr "Zooma på skalorna"
 
 msgid "Zurich"
 msgstr ""
@@ -6000,9 +6271,6 @@ msgstr "{0}\n{1} % av kartan\n{2}: {3}"
 msgid "{0}   Move to section"
 msgstr "{0}   Flytta till avsnitt"
 
-msgid "{0}  (default)"
-msgstr "{0}  (standard)"
-
 msgid "{0}  Add a watchlist"
 msgstr "{0}  Lägg till en bevakningslista"
 
@@ -6071,6 +6339,9 @@ msgstr "{0} är inte installerat"
 msgid "{0} min"
 msgstr "{0} min"
 
+msgid "{0} more"
+msgstr "{0} till"
+
 msgid "{0} more trades"
 msgstr "{0} affärer till"
 
@@ -6133,10 +6404,6 @@ msgstr "{0}-timmarsgräns"
 
 msgid "{0}: Yahoo no longer has this symbol; it may have been renamed or delisted. It counts at its last price. Replace it with Edit."
 msgstr "{0}: Yahoo har inte längre symbolen; den kan ha bytt namn eller avnoterats. Den räknas med sitt senaste pris. Ersätt den med Redigera."
-
-#, message
-msgid "{0}: any alert() call"
-msgstr "{0}: valfritt alert()-anrop"
 
 msgid "{0}d ago"
 msgstr "{0} d sedan"

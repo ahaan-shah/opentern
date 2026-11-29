@@ -378,6 +378,10 @@ impl App {
     /// Runtime errors and `log.*` output from the study's latest state.
     fn after_pine_run(&mut self, i: usize) {
         let Some(uid) = self.scripts[i].uid else { return };
+        // Its errors and logs stay as they were until its run is back.
+        if self.chart.computing(uid) {
+            return;
+        }
         let Some(st) = self
             .chart
             .studies
@@ -394,9 +398,15 @@ impl App {
         } else {
             return;
         };
+        // A script that panicked on its thread says so (its state is gone).
+        let crashed = self
+            .chart
+            .crashed
+            .contains_key(&uid)
+            .then(|| nt!("Opentern hit an internal error running this script.").to_string());
         let run = &mut self.scripts[i];
         // A compile error wins (the last good version is what's running).
-        run.error = run.compile_error.clone().or(error);
+        run.error = run.compile_error.clone().or(crashed).or(error);
         if !logs.is_empty() {
             run.log = logs;
         }

@@ -13,7 +13,7 @@ use crate::updater::{Phase, Updater};
 use opentern_core::{Settings, Store, Symbol, Timeframe};
 use opentern_data::{Event, Hub, Request};
 use opentern_series::Meta;
-use opentern_series::study::Inputs;
+use opentern_series::study::{Inputs, LineStyle};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
@@ -77,6 +77,12 @@ pub struct App {
     pub compare_menu: Option<(usize, egui::Pos2)>,
     /// The menu from the "+" by the price scale.
     pub price_menu: Option<PriceMenu>,
+    /// A right-clicked alert line's menu: (chart, alert, where).
+    pub alert_menu: Option<(u64, i64, egui::Pos2)>,
+    /// The workspaces above the top bar (`workspaces.rs`).
+    pub ws: crate::workspaces::Workspaces,
+    /// The chart's right-click menu: (chart, where, the price there).
+    pub chart_menu: Option<(u64, egui::Pos2, Option<f64>)>,
     /// The Settings page, when open (it takes the chart area).
     pub settings: Option<crate::settings::SettingsPage>,
     pub scripts: Vec<crate::scripting::ScriptRun>,
@@ -111,9 +117,22 @@ pub struct App {
     pub(crate) still_menu: Option<String>,
     /// `OPENTERN_STILL=measure`: show a measure once bars are in.
     still_measure: bool,
+    /// `OPENTERN_STILL=text` (or `text:select|several|panel`): sample
+    /// drawings with text; `alert-lines`: two price alerts as lines.
+    still_text: Option<String>,
+    still_alert_lines: bool,
+    /// `alert-lines:menu`: the first alert line's menu, once the lines show.
+    still_alert_menu: bool,
+    /// `chart-menu`: the chart's right-click menu, once bars are in.
+    still_chart_menu: bool,
+    /// `workspaces`: three more workspaces in the row (one renamed).
+    still_workspaces: Option<String>,
     /// `OPENTERN_STILL=fib` (or `fib:levels`): a selected Fib retracement
     /// (with its Levels panel open) once bars are in.
     still_fib: Option<bool>,
+    /// `position`, `position:sizing` or `rect`: one selected drawing of that
+    /// kind (with the sizing panel open).
+    still_tool: Option<(Tool, bool)>,
     /// `OPENTERN_STILL=price-menu`: the "+" menu by the price scale.
     still_price_menu: bool,
     /// `OPENTERN_STILL=replay:play`: start a replay once bars are in.
@@ -137,6 +156,9 @@ pub struct App {
     pub(crate) python_notice: Option<crate::pywatch::PyWatch>,
     /// Per-tool default drawing styles ("Save as default" on the drawing bar).
     pub(crate) draw_styles: HashMap<Tool, DrawStyle>,
+    /// Settings → Drawings: after each drawing, back to the cursor (else
+    /// the tool stays picked until another is, or Esc).
+    pub(crate) back_to_cursor: bool,
     /// The other charts of a multi-chart layout (`None` at the active
     /// chart's place; see `multi.rs`).
     pub slots: Vec<Option<crate::multi::Slot>>,
@@ -213,7 +235,7 @@ impl App {
             .unwrap_or((1, tr("Untitled").to_string()));
         let saved = current
             .and_then(|l| store.layout_json(l.id).ok().flatten())
-            .and_then(|j| crate::multi::LayoutState::parse(&j));
+            .and_then(|j| crate::workspaces::LayoutSet::parse(&j));
         let fresh = saved.is_none();
         let chart = {
             // A brand-new workspace: Bitcoin hourly with volume, in the
@@ -268,6 +290,9 @@ impl App {
             study_menu: None,
             compare_menu: None,
             price_menu: None,
+            alert_menu: None,
+            chart_menu: None,
+            ws: Default::default(),
             settings: None,
             scripts: Vec::new(),
             strategies: Default::default(),
@@ -290,7 +315,13 @@ impl App {
             grid_rect: egui::Rect::NOTHING,
             still_menu: None,
             still_measure: false,
+            still_text: None,
+            still_alert_lines: false,
+            still_alert_menu: false,
+            still_chart_menu: false,
+            still_workspaces: None,
             still_fib: None,
+            still_tool: None,
             still_price_menu: false,
             still_replay: false,
             still_colors: None,
@@ -302,6 +333,7 @@ impl App {
             python_notice: None,
             egui_ctx: ctx.clone(),
             draw_styles: HashMap::new(),
+            back_to_cursor: false,
             slots: vec![None],
             active: 0,
             multi: Default::default(),
@@ -313,6 +345,7 @@ impl App {
             last_frame: None,
             panics: 0,
         };
+        app.back_to_cursor = app.store.value(crate::settings::AFTER_DRAWING).as_deref() == Some("cursor");
         for t in app.store.templates("drawing") {
             if let (Some(tool), Ok(style)) = (
                 crate::chart::draw::Group::ALL
@@ -326,7 +359,7 @@ impl App {
         }
         app.send_credentials();
         match saved {
-            Some(l) => app.install_layout(l),
+            Some(l) => app.install_set(l),
             None => {
                 app.load_drawings();
                 app.open_chart();
@@ -337,6 +370,7 @@ impl App {
         }
         app.onboarding = crate::onboarding::wanted(&mut app.store, fresh);
         app.python_notice = crate::pywatch::PyWatch::at_launch(app.scripts_dir(), &app.egui_ctx);
+        crate::chart::jobs::set_waker(&app.egui_ctx);
         // After an update: what changed (a new workspace has onboarding instead).
         if let Some(c) = crate::whatsnew::at_launch(&mut app.store, demo)
             && app.onboarding.is_none()
@@ -350,7 +384,7 @@ impl App {
         if let Ok(v) = std::env::var("OPENTERN_STILL") {
             // `light`, or `theme:<name>` (e.g. theme:Tokyo Night) for screenshots.
             let name = v.split(',').find_map(|p| match p {
-                "light" => Some("Opentern Light"),
+                "light" => Some("Tern Light"),
                 p => p.strip_prefix("theme:"),
             });
             if let Some(name) = name {
@@ -382,6 +416,21 @@ impl App {
                 if let Some(m) = opentern_series::builtins::by_id(id) {
                     self.add_study(m);
                 }
+            } else if part == "grid-mix" {
+                // Four charts, each its own market and interval.
+                self.set_grid(crate::multi::Grid::Four);
+                let starter = opentern_core::starter_watchlist();
+                for (i, ticker, tf) in [(1, "ETHUSDT", "4h"), (2, "SPY", "1D"), (3, "NIFTY", "1D")] {
+                    let Some(sym) = starter.iter().find(|s| s.ticker() == ticker).cloned() else {
+                        continue;
+                    };
+                    self.activate(i);
+                    self.open_symbol(sym);
+                    if let Some(tf) = Timeframe::parse(tf) {
+                        self.set_interval(tf);
+                    }
+                }
+                self.activate(0);
             } else if let Some(g) = part.strip_prefix("grid:") {
                 if let Some(g) = crate::multi::Grid::ALL
                     .into_iter()
@@ -492,6 +541,15 @@ impl App {
                 self.still_menu = Some(m.to_string());
             } else if part == "light" {
                 // Handled in `new` (needs the egui context).
+            } else if part == "text" || part.starts_with("text:") {
+                self.still_text = Some(part.trim_start_matches("text").trim_start_matches(':').to_string());
+            } else if let Some(mode) = part.strip_prefix("workspaces") {
+                self.still_workspaces = Some(mode.trim_start_matches(':').to_string());
+            } else if part == "chart-menu" {
+                self.still_chart_menu = true;
+            } else if part == "alert-lines" || part == "alert-lines:menu" {
+                self.still_alert_lines = true;
+                self.still_alert_menu = part.ends_with(":menu");
             } else if part == "note" {
                 // A sample notification, for screenshots of the widget.
                 self.notify(
@@ -499,7 +557,6 @@ impl App {
                     "BTCUSDT",
                     "BTCUSDT — Price crossing 81650",
                     None,
-                    false,
                 );
             } else if let Some(what) = part.strip_prefix("transfer:") {
                 self.transfer_still(what);
@@ -612,6 +669,13 @@ impl App {
                 self.still_price_menu = true;
             } else if part == "fib" || part == "fib:levels" {
                 self.still_fib = Some(part == "fib:levels");
+            } else if part == "position" || part == "position:sizing" || part == "rect" {
+                let tool = if part == "rect" {
+                    Tool::Rectangle
+                } else {
+                    Tool::LongPosition
+                };
+                self.still_tool = Some((tool, part.ends_with(":sizing")));
             } else if part == "favbar" || part == "favbar:vertical" {
                 self.layout.fav_toolbar = true;
                 self.layout.fav_toolbar_vertical = part == "favbar:vertical";
@@ -654,6 +718,13 @@ impl App {
                 &w["search:".len()..].to_uppercase(),
             ))),
             "python-notice" => Some(Modal::PythonNotice),
+            // A strategy's Properties (put one on with `script:<file>` first).
+            "strategy-props" => {
+                if let Some(uid) = self.scripts.iter().find_map(|r| r.uid) {
+                    self.open_strategy_props(uid);
+                }
+                return;
+            }
             "paper-account" => {
                 self.open_paper_account(true);
                 self.modal.take()
@@ -695,6 +766,13 @@ impl App {
     /// (Re)opens the chart's data. Each opening gets a new session id, so
     /// late events from the previous symbol or interval are ignored.
     fn open_chart(&mut self) {
+        // A new workspace's blank chart: nothing to load until a symbol is
+        // picked.
+        if self.chart.symbol.id.is_empty() {
+            self.hub.send(Request::Close { chart: self.chart.id });
+            self.chart.status = opentern_data::hub::Status::Live;
+            return;
+        }
         self.chart.extended = self.extended.get(&self.chart.symbol.id).copied();
         let sym = &self.chart.symbol;
         if crate::watchlists::has_extended_hours(sym) {
@@ -723,7 +801,8 @@ impl App {
     }
 
     pub fn toggle_dark(&mut self, ctx: &egui::Context) {
-        let name = if self.t().dark { "Opentern Light" } else { "Tern Dark" };
+        // The other one of the theme's pair.
+        let name = self.t().pair;
         self.set_theme(ctx, name);
     }
 
@@ -896,7 +975,7 @@ impl App {
     }
 
     pub(crate) fn save_drawings(&mut self, force: bool) {
-        if self.chart.drawings_changed == self.drawings_saved {
+        if self.chart.drawings_changed == self.drawings_saved || self.chart.symbol.id.is_empty() {
             return;
         }
         // While a drawing is being dragged, wait for the drop.
@@ -938,10 +1017,13 @@ impl App {
         }
     }
 
+    /// Deletes every selected drawing (one undo brings them all back).
     pub fn delete_selected_drawing(&mut self) {
-        if let Some(id) = self.chart_ui.draw.selected.take() {
+        let ids = self.chart_ui.draw.all_selected();
+        self.chart_ui.draw.select(None);
+        if !ids.is_empty() {
             self.chart.push_undo();
-            self.chart.drawings.retain(|d| d.id != id);
+            self.chart.drawings.retain(|d| !ids.contains(&d.id));
             self.chart.drawings_changed += 1;
         }
     }
@@ -1094,15 +1176,19 @@ impl App {
                 Action::CompareMenu(i, pos) => self.compare_menu = Some((i, pos)),
                 Action::MoreHistory => self.hub.send(Request::More { chart: self.chart.id }),
                 Action::RemoveCompare(i) => self.remove_compare(i),
-                Action::ChartSettings => {
-                    self.modal = Some(Modal::ChartSettings(crate::dialogs::ChartSettings::new(self)))
-                }
                 Action::PaperMove(id, price) => self.paper_move(id, price),
                 Action::PaperCancel(id) => self.paper_cancel(id),
                 Action::PaperClose => {
                     let id = self.chart.symbol.id.clone();
                     self.paper_close(&id);
                 }
+                Action::AlertMenu(id, pos) => self.alert_menu = Some((self.chart.id, id, pos)),
+                Action::PickSymbol => {
+                    self.modal = Some(Modal::Symbol(crate::dialogs::SymbolSearch::new("")));
+                }
+                Action::ChartMenu { pos, price } => self.chart_menu = Some((self.chart.id, pos, price)),
+                Action::MoveAlert(id, price) => self.move_alert(id, price),
+                Action::ObjectTree => self.layout.widget = Some(crate::shell::Widget::ObjectTree),
                 Action::PriceMenu { price, text, pos } => {
                     self.price_menu = Some(PriceMenu {
                         chart: self.chart.id,
@@ -1163,6 +1249,450 @@ impl App {
             && !ctx.input(|i| i.pointer.any_down() && area.response.hovered());
         if close || clicked_outside || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.price_menu = None;
+        }
+    }
+
+    /// The chart's right-click menu, in the dialogs' look (a smaller card):
+    /// reset the view, copy the price, add an alert there, remove the
+    /// drawings (undo brings them back) or the indicators (asks once:
+    /// there's no undo for those), and Chart settings.
+    fn chart_menu(&mut self, ctx: &egui::Context) {
+        let Some((chart, pos, price)) = self.chart_menu else {
+            return;
+        };
+        if chart != self.chart.id {
+            self.chart_menu = None;
+            return;
+        }
+        use crate::icons::ph;
+        use crate::widgets as w;
+        let t = self.t();
+        let armed_id = egui::Id::new("chart-menu-remove-indicators");
+        let armed = ctx.data(|d| d.get_temp::<bool>(armed_id)).unwrap_or(false);
+        let prec = self.chart.precision();
+        let price_text = price.map(|p| crate::format::price(p, prec));
+        let drawings = self.chart.drawings.len();
+        let studies = self.chart.studies.len();
+        let remove_n = if studies == 1 {
+            tr("Remove 1 indicator").to_string()
+        } else {
+            trf!("Remove {} indicators", studies)
+        };
+        let (reset_key, alert_key) = (
+            self.keys.label(crate::keys::Action::ResetView),
+            self.keys.label(crate::keys::Action::Alert),
+        );
+        enum Pick {
+            Reset,
+            Copy(String),
+            Alert(f64),
+            Drawings,
+            Studies,
+            Settings,
+        }
+        let mut pick = None;
+        let area = egui::Area::new(egui::Id::new("chart-menu"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(pos + egui::vec2(2.0, 2.0))
+            .constrain(true)
+            .show(ctx, |ui| {
+                let frame = egui::Frame::new()
+                    .fill(t.popup())
+                    .stroke(crate::dialogs::border_stroke(&t))
+                    .corner_radius(egui::CornerRadius::same(12))
+                    .inner_margin(egui::Margin::same(6))
+                    .shadow(egui::Shadow {
+                        offset: [0, 10],
+                        blur: 28,
+                        spread: 0,
+                        color: t.shadow(),
+                    });
+                frame.show(ui, |ui| {
+                    let slots = crate::dialogs::sheen_slots(ui);
+                    ui.spacing_mut().item_spacing.y = 1.0;
+                    let alert = price_text
+                        .as_ref()
+                        .map(|p| trf!("Add alert at {}", p))
+                        .unwrap_or_default();
+                    let copy = price_text
+                        .as_ref()
+                        .map(|p| trf!("Copy price {}", p))
+                        .unwrap_or_default();
+                    let width = [
+                        w::menu_row_width(ui, true, tr("Reset chart view"), &reset_key, 0.0),
+                        w::menu_row_width(ui, true, &alert, &alert_key, 0.0),
+                        w::menu_row_width(ui, true, &copy, "", 0.0),
+                        w::menu_row_width(ui, true, &remove_n, "", 0.0),
+                    ]
+                    .into_iter()
+                    .fold(220.0f32, f32::max);
+                    ui.set_width(width);
+                    if w::menu_item(
+                        ui,
+                        &t,
+                        Some(ph::ARROWS_COUNTER_CLOCKWISE),
+                        tr("Reset chart view"),
+                        &reset_key,
+                        false,
+                    )
+                    .clicked()
+                    {
+                        pick = Some(Pick::Reset);
+                    }
+                    if let (Some(p), Some(text)) = (price, price_text.clone()) {
+                        if w::menu_item(ui, &t, Some(ph::COPY), &copy, "", false).clicked() {
+                            pick = Some(Pick::Copy(text));
+                        }
+                        if w::menu_item(ui, &t, Some(ph::ALARM), &alert, &alert_key, false).clicked() {
+                            pick = Some(Pick::Alert(p));
+                        }
+                    }
+                    w::menu_rule(ui, &t);
+                    if w::menu_row(
+                        ui,
+                        &t,
+                        Some(ph::PENCIL_SIMPLE_SLASH),
+                        tr("Remove drawings"),
+                        "",
+                        false,
+                        drawings > 0,
+                    )
+                    .clicked()
+                    {
+                        pick = Some(Pick::Drawings);
+                    }
+                    let resp = if armed {
+                        w::menu_danger(ui, &t, Some(ph::TRASH), &remove_n)
+                    } else {
+                        w::menu_row(
+                            ui,
+                            &t,
+                            Some(ph::FUNCTION),
+                            tr("Remove indicators"),
+                            "",
+                            false,
+                            studies > 0,
+                        )
+                    };
+                    if resp.clicked() {
+                        pick = Some(Pick::Studies);
+                    }
+                    w::menu_rule(ui, &t);
+                    if w::menu_item(ui, &t, Some(ph::GEAR_SIX), tr("Chart settings"), "", false).clicked() {
+                        pick = Some(Pick::Settings);
+                    }
+                    let inside = ui.min_rect().expand(6.0);
+                    crate::dialogs::sheen(ui, &t, &slots[..slots.len() - 1], inside, 11);
+                    let border = crate::dialogs::border_stroke(&t);
+                    ui.painter().set(
+                        slots[slots.len() - 1],
+                        egui::Shape::Rect(egui::epaint::RectShape::new(
+                            inside.expand(border.width),
+                            egui::CornerRadius::same(12),
+                            egui::Color32::TRANSPARENT,
+                            border,
+                            egui::StrokeKind::Inside,
+                        )),
+                    );
+                });
+            });
+        let mut close = true;
+        match pick {
+            Some(Pick::Reset) => self.chart.reset_view(),
+            Some(Pick::Copy(text)) => ctx.copy_text(text),
+            Some(Pick::Alert(p)) => self.open_alert_at(p),
+            Some(Pick::Drawings) => {
+                self.chart.push_undo();
+                self.chart.drawings.clear();
+                self.chart.drawings_changed += 1;
+                self.chart_ui.draw.select(None);
+            }
+            Some(Pick::Studies) if !armed => {
+                ctx.data_mut(|d| d.insert_temp(armed_id, true));
+                close = false;
+            }
+            Some(Pick::Studies) => {
+                let uids: Vec<u64> = self.chart.studies.iter().map(|s| s.uid).collect();
+                for uid in uids {
+                    self.chart.remove_study(uid);
+                }
+            }
+            Some(Pick::Settings) => {
+                self.modal = Some(Modal::ChartSettings(crate::dialogs::ChartSettings::new(self)));
+            }
+            None => {
+                let outside = ctx
+                    .input(|i| i.pointer.any_pressed().then(|| i.pointer.interact_pos()).flatten())
+                    .is_some_and(|p| !area.response.rect.contains(p));
+                close = outside || ctx.input(|i| i.key_pressed(egui::Key::Escape));
+            }
+        }
+        if close {
+            self.chart_menu = None;
+            ctx.data_mut(|d| d.remove::<bool>(armed_id));
+        }
+    }
+
+    /// An alert line's menu: edit or delete the alert, and the look of
+    /// every alert line (colour, width, style; saved with the chart).
+    fn alert_line_menu(&mut self, ctx: &egui::Context) {
+        let Some((chart, id, pos)) = self.alert_menu else {
+            return;
+        };
+        let alert = self
+            .alerts
+            .list
+            .iter()
+            .find(|(a, _)| a.id == id)
+            .map(|(a, _)| a.clone());
+        let (Some(alert), true) = (alert, chart == self.chart.id) else {
+            self.alert_menu = None;
+            return;
+        };
+        let t = self.t();
+        let mut style = self.chart.style.clone();
+        let (mut close, mut edit, mut delete) = (false, false, false);
+        let area = egui::Area::new(egui::Id::new("alert-line-menu"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(pos)
+            .constrain(true)
+            .show(ctx, |ui| {
+                egui::Frame::menu(ui.style()).show(ui, |ui| {
+                    use crate::icons::ph;
+                    use crate::widgets as w;
+                    ui.set_width(220.0);
+                    ui.spacing_mut().item_spacing.y = 1.0;
+                    if w::menu_item(ui, &t, Some(ph::PENCIL_SIMPLE), tr("Edit alert"), "", false).clicked() {
+                        edit = true;
+                    }
+                    if w::menu_item(ui, &t, Some(ph::TRASH), tr("Delete alert"), "", false).clicked() {
+                        delete = true;
+                    }
+                    w::menu_rule(ui, &t);
+                    ui.add_space(4.0);
+                    // The look, in a row as on the drawing bar (no lists here:
+                    // the colour picker is this menu's one popup).
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 4.0;
+                        ui.add_space(6.0);
+                        crate::dialogs::color::color_button(ui, &t, &mut style.alert_color);
+                        w::vdivider(ui, &t);
+                        for (s, glyph, tip) in [
+                            (LineStyle::Solid, ph::MINUS, tr("Solid")),
+                            (LineStyle::Dashed, ph::DOTS_THREE, tr("Dashed")),
+                            (LineStyle::Dotted, ph::DOTS_SIX, tr("Dotted")),
+                        ] {
+                            if w::tool_button(ui, &t, glyph, tip, style.alert_style == s, 28.0).clicked() {
+                                style.alert_style = s;
+                            }
+                        }
+                        w::vdivider(ui, &t);
+                        // The width as text, at the menu's size (a tool
+                        // button's glyph size is for icons).
+                        let (_, resp) = ui.allocate_exact_size(egui::vec2(40.0, 28.0), egui::Sense::click());
+                        let resp = w::tool_button_look(ui, &t, resp, "", tr("Line width"), false);
+                        ui.painter().text(
+                            resp.rect.center(),
+                            egui::Align2::CENTER_CENTER,
+                            trf!("{}px", style.alert_width),
+                            crate::theme::regular(12.5),
+                            crate::motion::lerp_color(t.text2, t.text, crate::motion::hover(&resp)),
+                        );
+                        if resp.clicked() {
+                            style.alert_width = style.alert_width % 4 + 1;
+                        }
+                    });
+                    ui.add_space(4.0);
+                });
+            });
+        if style != self.chart.style {
+            self.chart.style = style;
+        }
+        if edit {
+            self.open_alert_dialog(Some(alert));
+            close = true;
+        } else if delete {
+            self.delete_alert(id);
+            close = true;
+        }
+        // A press closes it only when it lands on a layer under the menu
+        // (the chart, a panel). The menu's own buttons, the colour picker
+        // and any tooltip are layers at its order or above, so a press there
+        // (even in the frame a popup opens or a tooltip fades) keeps it.
+        let clicked_outside = ctx
+            .input(|i| i.pointer.any_pressed().then(|| i.pointer.interact_pos()).flatten())
+            .is_some_and(|p| {
+                !area.response.rect.contains(p)
+                    && ctx
+                        .layer_id_at(p)
+                        .is_none_or(|l| l != area.response.layer_id && l.order < egui::Order::Foreground)
+            })
+            && !egui::Popup::is_any_open(ctx);
+        if close || clicked_outside || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.alert_menu = None;
+        }
+    }
+
+    /// Screenshot samples, once bars are in: drawings with text, alerts as
+    /// lines.
+    fn still_samples(&mut self) {
+        use crate::chart::draw::{Along, Anchor, Side, TextAt};
+        if let Some(mode) = self.still_text.take() {
+            let n = self.chart.bars.len();
+            let b = |k: usize| &self.chart.bars[n - k];
+            let (lo, hi) = (b(70).low, b(10).high);
+            let mk = |tool: Tool, pts: Vec<Anchor>, text: &str| Drawing {
+                id: 0,
+                tool,
+                pts,
+                style: DrawStyle::for_tool(tool),
+                text: text.into(),
+                locked: false,
+                hidden: false,
+            };
+            let mut list = vec![
+                mk(
+                    Tool::TrendLine,
+                    vec![Anchor { t: b(70).time, p: lo }, Anchor { t: b(20).time, p: hi }],
+                    "Support",
+                ),
+                mk(Tool::HorizontalLine, vec![Anchor { t: b(5).time, p: hi }], "Resistance"),
+                mk(Tool::VerticalLine, vec![Anchor { t: b(40).time, p: lo }], "FOMC"),
+                mk(
+                    Tool::Rectangle,
+                    vec![
+                        Anchor {
+                            t: b(60).time,
+                            p: lo + (hi - lo) * 0.3,
+                        },
+                        Anchor { t: b(45).time, p: lo },
+                    ],
+                    "Demand",
+                ),
+                mk(
+                    Tool::Text,
+                    vec![Anchor {
+                        t: b(35).time,
+                        p: lo + (hi - lo) * 0.45,
+                    }],
+                    "Breakout",
+                ),
+            ];
+            list[2].style.text_at = Some(TextAt {
+                along: Along::End,
+                side: Side::On,
+            });
+            list[3].style.text_at = Some(TextAt {
+                along: Along::Middle,
+                side: Side::On,
+            });
+            // Each its own colour, as a trader marks up a chart.
+            use opentern_series::Rgba;
+            for (d, c) in list.iter_mut().zip([0x00C389, 0xFF4D6A, 0x9B7BFF, 0xFFB020, 0x4DA3FF]) {
+                d.style.color = Rgba::hex(c);
+                d.style.fill = Rgba::hex(c).transp(85);
+            }
+            list[3].style.italic = true;
+            list[3].style.text_color = Some(Rgba::hex(0xFFB020));
+            list[4].style.font = 22;
+            list[4].style.bold = true;
+            list[4].style.angle = -28.0;
+            for mut d in list {
+                d.id = self.chart.next_drawing_id();
+                self.chart.drawings.push(d);
+            }
+            self.chart.drawings_changed += 1;
+            let ids: Vec<u64> = self.chart.drawings.iter().map(|d| d.id).collect();
+            match mode.as_str() {
+                "select" => self.chart_ui.draw.select(ids.last().copied()),
+                "several" => {
+                    self.chart_ui.draw.select(Some(ids[0]));
+                    self.chart_ui.draw.also = ids[1..3].to_vec();
+                }
+                "panel" => {
+                    self.chart_ui.draw.select(Some(ids[0]));
+                    self.egui_ctx
+                        .data_mut(|m| m.insert_temp(egui::Id::new("drawing-text-open"), ids[0]));
+                }
+                _ => {}
+            }
+        }
+        if let Some(mode) = self.still_workspaces.take() {
+            let starter = opentern_core::starter_watchlist();
+            let pick = |t: &str| starter.iter().find(|s| s.ticker() == t).cloned();
+            for (ticker, name) in [("ETHUSDT", None), ("NIFTY", None), ("AAPL", Some("Swing ideas"))] {
+                let Some(sym) = pick(ticker) else { continue };
+                let mut st = self.chart.state();
+                st.symbol = sym;
+                self.ws.list.push(crate::workspaces::Ws {
+                    name: name.map(str::to_string),
+                    saved: Some(crate::multi::LayoutState {
+                        version: 2,
+                        grid: crate::multi::Grid::One,
+                        sync: Default::default(),
+                        active: 0,
+                        cells: None,
+                        charts: vec![st],
+                    }),
+                });
+            }
+            if mode == "many" {
+                // A row too long for the window: it scrolls.
+                for _ in 0..9 {
+                    let st = self.chart.state();
+                    self.ws.list.push(crate::workspaces::Ws {
+                        name: None,
+                        saved: Some(crate::multi::LayoutState {
+                            version: 2,
+                            grid: crate::multi::Grid::One,
+                            sync: Default::default(),
+                            active: 0,
+                            cells: None,
+                            charts: vec![st],
+                        }),
+                    });
+                }
+                self.switch_workspace(self.ws.list.len() - 1);
+            }
+            match mode.as_str() {
+                "rename" => self.start_rename(0),
+                "new" => self.new_workspace(),
+                "blank" => {
+                    self.new_workspace();
+                    self.modal = None;
+                }
+                _ => {}
+            }
+        }
+        if self.still_chart_menu
+            && let Some(b) = self.chart.bars.last()
+        {
+            self.still_chart_menu = false;
+            let at = self.grid_rect.center() - egui::vec2(120.0, 120.0);
+            self.chart_menu = Some((self.chart.id, at, Some(b.close)));
+        }
+        if self.still_alert_menu
+            && let Some(a) = self.chart.alerts.first()
+        {
+            self.still_alert_menu = false;
+            self.alert_menu = Some((self.chart.id, a.id, self.grid_rect.center()));
+        }
+        if std::mem::take(&mut self.still_alert_lines) {
+            use opentern_engine::alerts::{Alert, Condition, Op};
+            self.chart.style.alert_lines = true;
+            let last = self.chart.bars.last().map_or(0.0, |b| b.close);
+            for (name, k) in [("", 1.04), ("Take profit", 0.95)] {
+                self.save_alert(Alert {
+                    name: name.into(),
+                    symbol: self.chart.symbol.id.clone(),
+                    condition: Condition::Price {
+                        op: Op::Crossing,
+                        value: (last * k).round(),
+                    },
+                    active: true,
+                    ..Alert::default()
+                });
+            }
         }
     }
 
@@ -1322,10 +1852,15 @@ impl App {
             return;
         }
         // A symbol on a chart shows the chart's price in the watchlist too
-        // (whichever arrived last has already reached the chart).
+        // (whichever arrived last has already reached the chart). Only once
+        // the chart is live: a chart just opened shows the cached bars
+        // first, and their last close is old (it flashed in the watchlist).
         let mut moved = Vec::new();
         let slots = self.slots.iter().flatten().map(|s| &s.chart);
-        for c in std::iter::once(&self.chart).chain(slots) {
+        for c in std::iter::once(&self.chart)
+            .chain(slots)
+            .filter(|c| c.status == opentern_data::hub::Status::Live)
+        {
             if let (Some(p), Some(q)) = (c.last_price(), self.quotes.get_mut(&c.symbol.id))
                 && q.0 != p
             {
@@ -1431,7 +1966,7 @@ impl App {
                 | Event::Lot { chart, .. }
                 | Event::Corporate { chart, .. }) => {
                     if chart == self.chart.id {
-                        self.chart.apply(e);
+                        self.chart.apply_deferred(e);
                     } else if self.chart.owns_compare(chart) {
                         self.chart.apply_compare(e);
                     } else if let Some(c) = self
@@ -1442,13 +1977,20 @@ impl App {
                         .find(|c| c.id == chart || c.owns_compare(chart))
                     {
                         if c.id == chart {
-                            c.apply(e);
+                            c.apply_deferred(e);
                         } else {
                             c.apply_compare(e);
                         }
                     }
                 }
             }
+        }
+        // The batch's ticks step each chart's studies once, and scripts'
+        // runs that are back go up.
+        let slots = self.slots.iter_mut().flatten().map(|s| &mut s.chart);
+        for c in std::iter::once(&mut self.chart).chain(slots) {
+            c.settle();
+            c.poll_jobs();
         }
     }
 
@@ -1479,7 +2021,7 @@ impl App {
         if !force && self.last_save.elapsed() < Duration::from_secs(2) {
             return;
         }
-        if let Ok(j) = serde_json::to_string(&self.layout_state())
+        if let Ok(j) = serde_json::to_string(&self.layout_set())
             && let Err(e) = self.store.save_layout(self.layout_id, &self.layout_name, &j)
         {
             crate::diag::crumb(format!("couldn't save layout: {e}"));
@@ -1603,6 +2145,19 @@ impl App {
             Action::LogScale => self.toggle_log_scale(),
             Action::PercentScale => self.toggle_percent_scale(),
             Action::AutoScale => self.toggle_auto_scale(),
+            Action::NextWorkspace => self.step_workspace(1),
+            Action::PrevWorkspace => self.step_workspace(-1),
+            Action::NewWorkspace => self.new_workspace(),
+            Action::CloseWorkspace => self.close_workspace(self.ws.current),
+            Action::ReopenWorkspace => self.reopen_workspace(),
+            Action::Workspace(n) => self.switch_workspace(n as usize - 1),
+            Action::NextLayout => self.step_layout(1),
+            Action::PrevLayout => self.step_layout(-1),
+            Action::ChartLeft => self.step_chart(-1, 0),
+            Action::ChartRight => self.step_chart(1, 0),
+            Action::ChartUp => self.step_chart(0, -1),
+            Action::ChartDown => self.step_chart(0, 1),
+            Action::MaximizeChart => self.toggle_maximized(),
             Action::Tool(tool) => self.pick_tool(tool),
         }
     }
@@ -1672,6 +2227,50 @@ impl App {
                 ctx.data_mut(|m| m.insert_temp(egui::Id::new("fib-levels-open"), id));
             }
         }
+        if let Some((tool, panel)) = self.still_tool
+            && self.chart.bars.len() > 80
+        {
+            self.still_tool = None;
+            use crate::chart::draw::Anchor;
+            let n = self.chart.bars.len();
+            let (a, b) = (self.chart.bars[n - 45], self.chart.bars[n - 12]);
+            let e = a.close;
+            let pts = if tool == Tool::Rectangle {
+                vec![
+                    Anchor { t: a.time, p: e * 1.01 },
+                    Anchor {
+                        t: b.time,
+                        p: e * 0.985,
+                    },
+                ]
+            } else {
+                vec![
+                    Anchor { t: a.time, p: e },
+                    Anchor { t: b.time, p: e * 1.03 },
+                    Anchor {
+                        t: b.time,
+                        p: e * 0.985,
+                    },
+                ]
+            };
+            let id = self.chart.next_drawing_id();
+            self.chart.drawings.push(Drawing {
+                id,
+                tool,
+                pts,
+                style: DrawStyle::for_tool(tool),
+                text: String::new(),
+                locked: false,
+                hidden: false,
+            });
+            self.chart_ui.draw.selected = Some(id);
+            if panel {
+                ctx.data_mut(|m| m.insert_temp(egui::Id::new("fib-levels-open"), id));
+            }
+        }
+        if self.chart.bars.len() > 80 {
+            self.still_samples();
+        }
         if self.still_measure && self.chart.bars.len() > 80 {
             self.still_measure = false;
             let n = self.chart.bars.len();
@@ -1687,17 +2286,11 @@ impl App {
                 Ok(m) => (nt!("Update installed"), m),
                 Err(m) => (nt!("Update failed"), m),
             };
-            self.notify(crate::icons::ph::ARROW_CIRCLE_UP, title, &body, None, false);
+            self.notify(crate::icons::ph::ARROW_CIRCLE_UP, title, &body, None);
         }
         if !was_prompt && let crate::updater::Phase::Available(r) = &self.updater.phase {
             let body = msg!("Opentern {} is ready to install from the rail.", r.version);
-            self.notify(
-                crate::icons::ph::ARROW_CIRCLE_UP,
-                nt!("Update available"),
-                &body,
-                None,
-                false,
-            );
+            self.notify(crate::icons::ph::ARROW_CIRCLE_UP, nt!("Update available"), &body, None);
         }
         self.updater.launch_check(&ctx, self.store.settings().check_updates);
         self.poll_data();
@@ -1706,6 +2299,7 @@ impl App {
         self.refresh_strategies();
         self.poll_paper();
         self.poll_funding();
+        self.alert_lines();
         self.poll_other_charts();
         self.poll_screener();
         // An index whose weights are being built again (after an edit or
@@ -1735,12 +2329,13 @@ impl App {
                 });
             self.still_colors = Some((custom, c));
         }
-        self.alert_toasts(&ctx);
         self.note_toasts(&ctx);
         self.poll_snapshot(&ctx);
         self.study_menu(&ctx);
         self.compare_menu(&ctx);
         self.price_menu(&ctx);
+        self.alert_line_menu(&ctx);
+        self.chart_menu(&ctx);
         self.autosave(false);
         self.save_drawings(false);
         self.onboarding_overlay(&ctx);
@@ -1757,6 +2352,7 @@ impl App {
                 a.poll_scripts();
                 a.refresh_strategies();
                 a.paper_lines();
+                a.alert_lines();
                 a.save_drawings(false);
             });
         }
@@ -1772,6 +2368,8 @@ impl App {
         self.study_menu = None;
         self.compare_menu = None;
         self.price_menu = None;
+        self.alert_menu = None;
+        self.chart_menu = None;
         if self.panics <= 3 {
             self.layout = Arrangement::default();
         }

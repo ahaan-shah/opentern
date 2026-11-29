@@ -232,6 +232,9 @@ msgstr "关于"
 msgid "About {0}"
 msgstr "关于 {0}"
 
+msgid "Above"
+msgstr "上方"
+
 msgid "Absolute"
 msgstr "绝对值"
 
@@ -247,6 +250,9 @@ msgstr "账户 ID"
 msgid "Account settings"
 msgstr "账户设置"
 
+msgid "Account size"
+msgstr "账户规模"
+
 msgid "Account size required"
 msgstr "所需账户规模"
 
@@ -261,6 +267,9 @@ msgstr "启用"
 
 msgid "Add a strategy to the chart first. A strategy is a script that starts with strategy(…)."
 msgstr "请先向图表添加策略。策略是以 strategy(…) 开头的脚本。"
+
+msgid "Add alert at {0}"
+msgstr "在 {0} 添加警报"
 
 msgid "Add alert on {ticker} at {0}"
 msgstr "在 {0} 为 {ticker} 创建警报"
@@ -315,6 +324,9 @@ msgstr "按股息调整价格"
 msgid "After"
 msgstr "到期日"
 
+msgid "After drawing"
+msgstr "绘制之后"
+
 msgid "After hours"
 msgstr "盘后"
 
@@ -332,6 +344,9 @@ msgstr "代理面板"
 
 msgid "Alert"
 msgstr "警报"
+
+msgid "Alert lines"
+msgstr "警报线"
 
 msgid "Alert or line from the price scale"
 msgstr "从价格刻度添加警报或水平线"
@@ -357,6 +372,9 @@ msgstr "全部"
 
 msgid "All Souls' Day"
 msgstr "追思亡者日"
+
+msgid "All bars"
+msgstr "全部K线"
 
 msgid "All caught up"
 msgstr "全部已读"
@@ -392,6 +410,9 @@ msgstr "{0}也在使用"
 msgid "Americas"
 msgstr "美洲"
 
+msgid "Amount"
+msgstr "金额"
+
 msgid "An alert fired while Opentern was closed"
 msgstr "Opentern 关闭期间触发了一个警报"
 
@@ -422,6 +443,9 @@ msgstr "注释工具"
 msgid "Answer a prompt"
 msgstr "回答提示"
 
+msgid "Any alert() call"
+msgstr "任意 alert() 调用"
+
 msgid "Any colour you like"
 msgstr "任选喜欢的颜色"
 
@@ -442,6 +466,9 @@ msgstr "应用最佳"
 
 msgid "Apply defaults"
 msgstr "应用默认值"
+
+msgid "Apply to all charts"
+msgstr "应用到所有图表"
 
 msgid "Apr"
 msgstr "4月"
@@ -575,6 +602,9 @@ msgstr ""
 msgid "BOP"
 msgstr ""
 
+msgid "Back to the cursor"
+msgstr "回到光标"
+
 msgid "Background"
 msgstr "背景"
 
@@ -659,6 +689,9 @@ msgstr "贝叶斯"
 msgid "Begin"
 msgstr "开始"
 
+msgid "Below"
+msgstr "下方"
+
 msgid "Berchtold's Day"
 msgstr "贝希托尔德日"
 
@@ -683,6 +716,9 @@ msgstr "实体"
 
 msgid "Body Middle"
 msgstr "实体中点"
+
+msgid "Bold"
+msgstr "粗体"
 
 msgid "Bollinger BandWidth"
 msgstr "布林带宽度"
@@ -904,11 +940,23 @@ msgstr "通道设置"
 msgid "Chart"
 msgstr "图表"
 
+msgid "Chart above"
+msgstr "上方图表"
+
 msgid "Chart basic styles"
 msgstr "图表基本样式"
 
+msgid "Chart below"
+msgstr "下方图表"
+
 msgid "Chart settings"
 msgstr "图表设置"
+
+msgid "Chart to the left"
+msgstr "左侧图表"
+
+msgid "Chart to the right"
+msgstr "右侧图表"
 
 msgid "Chart type"
 msgstr "图表类型"
@@ -1038,6 +1086,12 @@ msgstr "关闭"
 msgid "Close ({0})"
 msgstr "关闭 ({0})"
 
+msgid "Close others"
+msgstr "关闭其他"
+
+msgid "Close workspace"
+msgstr "关闭工作区"
+
 msgid "Closed"
 msgstr "休市"
 
@@ -1063,6 +1117,9 @@ msgstr "Coinbase 没有 {0} K 线"
 
 msgid "Collapse panel"
 msgstr "收起面板"
+
+msgid "Collapse the legend"
+msgstr "收起图例"
 
 msgid "Collapse toolbar"
 msgstr "收起工具栏"
@@ -1157,6 +1214,9 @@ msgstr "复制"
 
 msgid "Copy image"
 msgstr "复制图片"
+
+msgid "Copy price {0}"
+msgstr "复制价格 {0}"
 
 msgid "Corpus Christi"
 msgstr "基督圣体节"
@@ -1348,6 +1408,9 @@ msgstr "加密货币（Binance、Bybit、OKX、Coinbase、Kraken）和 Yahoo 无
 msgid "Crypto majors"
 msgstr "主流加密货币"
 
+msgid "Ctrl+click drawings, or Ctrl+drag a box around them, to move, recolour or delete them together."
+msgstr "按住 Ctrl 点击绘图，或按住 Ctrl 拖出一个框，即可一起移动、改色或删除它们。"
+
 msgid "Culture Day"
 msgstr "文化日"
 
@@ -1369,9 +1432,6 @@ msgstr "自定义指数"
 msgid "Custom: 7m, 3h, 2D"
 msgstr "自定义：7m, 3h, 2D"
 
-msgid "DATA WINDOW"
-msgstr "数据窗口"
-
 msgid "DAYS"
 msgstr "天"
 
@@ -1392,6 +1452,9 @@ msgstr "数据调整"
 
 msgid "Data providers"
 msgstr "数据提供商"
+
+msgid "Data window"
+msgstr "数据窗口"
 
 msgid "Date"
 msgstr "日期"
@@ -1423,6 +1486,9 @@ msgstr "更分明的层次、纤细的边框、更清新的绿色，对话框、
 msgid "Default"
 msgstr "默认"
 
+msgid "Default look"
+msgstr "默认外观"
+
 msgid "Defaults  {0}"
 msgstr "默认  {0}"
 
@@ -1431,6 +1497,18 @@ msgstr "延迟 {min} 分钟"
 
 msgid "Delete"
 msgstr "删除"
+
+msgid "Delete alert"
+msgstr "删除警报"
+
+msgid "Delete all"
+msgstr "全部删除"
+
+msgid "Delete all alerts"
+msgstr "删除所有警报"
+
+msgid "Delete every alert. This can't be undone."
+msgstr "删除所有警报，无法撤销。"
 
 msgid "Delete folder (if empty)"
 msgstr "删除文件夹（如为空）"
@@ -1541,6 +1619,9 @@ msgstr "点线"
 msgid "Double EMA"
 msgstr "双重 EMA"
 
+msgid "Double-click"
+msgstr "双击"
+
 msgid "Double-click to put these inputs on the chart"
 msgstr "双击将这些参数应用到图表"
 
@@ -1574,8 +1655,14 @@ msgstr ""
 msgid "Drag across the Strategy Report's equity chart to see a range's profit, drawdown and trades. Percent, log scale and your own colours too."
 msgstr "在策略报告的权益图上拖动，查看一段区间的盈亏、回撤和交易。还支持百分比、对数刻度和自定义颜色。"
 
+msgid "Drag the edge between charts to resize them, and press Alt+Enter to show one chart alone."
+msgstr "拖动图表之间的边缘来调整大小，按 Alt+Enter 只显示一个图表。"
+
 msgid "Drag to scale · double-click to fit · right-click for options"
 msgstr "拖动缩放 · 双击适应 · 右键查看选项"
+
+msgid "Draw again with the same tool until you pick another or press Esc."
+msgstr "继续使用同一工具绘制，直到选择其他工具或按 Esc。"
 
 msgid "Draw again without picking again"
 msgstr "无需重新选择即可再画"
@@ -1593,12 +1680,11 @@ msgstr "绘制{what}"
 msgid "Drawdown"
 msgstr "回撤"
 
+msgid "Drawing settings"
+msgstr "绘图设置"
+
 msgid "Drawing tools"
 msgstr "绘图工具"
-
-#, message
-msgid "Drawing: {0} #{1}"
-msgstr "绘图：{0} #{1}"
 
 msgid "Drawings"
 msgstr "绘图"
@@ -1645,6 +1731,9 @@ msgstr ""
 
 msgid "EXT"
 msgstr ""
+
+msgid "Each drawing is one go; pick the tool again for the next."
+msgstr "每次只画一个；下一个请重新选择工具。"
 
 msgid "Each symbol's own"
 msgstr "各品种自身货币"
@@ -1768,6 +1857,9 @@ msgstr "欧洲"
 
 msgid "Even trades"
 msgstr "持平交易"
+
+msgid "Every chart in this layout, in all its workspaces"
+msgstr "此布局中所有工作区的每个图表"
 
 msgid "Every combination"
 msgstr "所有组合"
@@ -1915,6 +2007,9 @@ msgstr "筛选"
 msgid "Find files: {0}"
 msgstr "查找文件：{0}"
 
+msgid "First trade"
+msgstr "首笔交易"
+
 msgid "Fisher"
 msgstr "费雪"
 
@@ -2028,6 +2123,9 @@ msgstr "几何图形"
 msgid "GitHub couldn't be reached. Check your connection and try again."
 msgstr "无法连接 GitHub。请检查网络连接后重试。"
 
+msgid "Give a trend line, a line or a rectangle text from the T on its bar. Drag a text's handles to size or turn it."
+msgstr "用工具栏上的 T 给趋势线、直线或矩形加上文字。拖动文字的控制点来调整大小或旋转。"
+
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr "Gmail、Outlook 等多数邮箱需要应用专用密码：请在账户的安全设置中创建。"
 
@@ -2076,6 +2174,9 @@ msgstr "韩文日"
 msgid "Heatmap"
 msgstr "热力图"
 
+msgid "Heavy scripts don't freeze the app"
+msgstr "繁重的脚本不再卡住应用"
+
 msgid "Heikin Ashi"
 msgstr "平均 K 线"
 
@@ -2093,6 +2194,9 @@ msgstr "隐藏所有绘图"
 
 msgid "Hide favorite drawings toolbar"
 msgstr "隐藏常用绘图工具栏"
+
+msgid "Hide indicator legend"
+msgstr "隐藏指标图例"
 
 msgid "Hide the drawing toolbar"
 msgstr "隐藏绘图工具栏"
@@ -2289,6 +2393,9 @@ msgstr "输入"
 msgid "Inputs"
 msgstr "参数"
 
+msgid "Inside"
+msgstr "内部"
+
 msgid "Install {0}"
 msgstr "安装 {0}"
 
@@ -2304,6 +2411,9 @@ msgstr "周期"
 #, message
 msgid "It ended with code {n}."
 msgstr "以代码 {n} 结束。"
+
+msgid "Italic"
+msgstr "斜体"
 
 msgid "JSON"
 msgstr ""
@@ -2358,6 +2468,9 @@ msgstr "继续检查警报"
 
 msgid "Keep checking, even after a restart"
 msgstr "继续检查，重启后也不停"
+
+msgid "Keep the tool"
+msgstr "保留工具"
 
 msgid "Keeps what's here and updates anything with the same name. A backup is saved first."
 msgstr "保留现有内容并更新同名项目。会先保存备份。"
@@ -2504,8 +2617,14 @@ msgstr "新价线"
 msgid "Line color"
 msgstr "线条颜色"
 
+msgid "Line style: {0}"
+msgstr "线型：{0}"
+
 msgid "Line width"
 msgstr "线宽"
+
+msgid "Line width: {0}px"
+msgstr "线宽：{0}px"
 
 msgid "Line with breaks"
 msgstr "断开线"
@@ -2571,6 +2690,9 @@ msgstr "加载中…"
 
 msgid "Local"
 msgstr "本地"
+
+msgid "Lock"
+msgstr "锁定"
 
 msgid "Lock all drawings"
 msgstr "锁定所有绘图"
@@ -2660,6 +2782,9 @@ msgstr "连续亏损（最差 5%）"
 
 msgid "Losing trades"
 msgstr "亏损交易"
+
+msgid "Lot size"
+msgstr "手数"
 
 msgid "Low"
 msgstr "低"
@@ -2880,8 +3005,14 @@ msgstr "最大值"
 msgid "Maximize"
 msgstr "最大化目标"
 
+msgid "Maximize chart, or show all"
+msgstr "最大化图表或显示全部"
+
 msgid "Maximize panel"
 msgstr "最大化面板"
+
+msgid "Maximize this chart"
+msgstr "最大化此图表"
 
 msgid "May"
 msgstr "5月"
@@ -2942,6 +3073,12 @@ msgstr "中期 RCI"
 
 msgid "Middle RCI Length"
 msgstr "中期 RCI 长度"
+
+msgid "Middle-click"
+msgstr "中键单击"
+
+msgid "Middle|text"
+msgstr "中间"
 
 msgid "Millions, billions"
 msgstr "百万、十亿"
@@ -3050,6 +3187,9 @@ msgstr "穆哈兰姆"
 msgid "Muhurat trading"
 msgstr "Muhurat 交易"
 
+msgid "Multi-chart"
+msgstr "多图表"
+
 msgid "Multiplier"
 msgstr "乘数"
 
@@ -3126,6 +3266,9 @@ msgstr "净利润 ÷ 最大回撤"
 msgid "Never"
 msgstr "永不"
 
+msgid "New"
+msgstr "新建"
+
 msgid "New Moon"
 msgstr "新月"
 
@@ -3174,15 +3317,24 @@ msgstr "新建脚本"
 msgid "New section"
 msgstr "新建分组"
 
+msgid "New workspace"
+msgstr "新建工作区"
+
 msgid "News"
 msgstr "新闻"
 
 msgid "Next earnings {0}\nEstimate {1}"
 msgstr "下次财报 {0}\n预期 {1}"
 
+msgid "Next layout"
+msgstr "下一个布局"
+
 #, message
 msgid "Next rebalance {0} (1 April and 1 October)."
 msgstr "下次再平衡 {0}（4 月 1 日和 10 月 1 日）。"
+
+msgid "Next workspace"
+msgstr "下一个工作区"
 
 msgid "Nine languages besides English. It follows your system's; pick another in Settings → General → Language."
 msgstr "除英语外新增九种语言。默认跟随系统语言，可在设置 → 常规 → 语言中更改。"
@@ -3373,6 +3525,9 @@ msgstr "行数"
 msgid "Number of years"
 msgstr "年数"
 
+msgid "Numbered tabs above the top bar, each its own set of charts. Only the one you're on loads, so you can keep many. Alt+1 to 9 switches between them."
+msgstr "顶栏上方的编号标签，每个都有自己的图表。只有打开的那个会加载，所以可以开很多。Alt+1 到 9 切换。"
+
 #, message
 msgid "OANDA has no {0} bars"
 msgstr "OANDA 没有 {0} K 线"
@@ -3383,9 +3538,6 @@ msgstr "OANDA 拒绝了令牌。请在 设置 → 数据提供商 中检查。"
 
 msgid "OANDA · forex and CFDs"
 msgstr "OANDA · 外汇与差价合约"
-
-msgid "OBJECT TREE"
-msgstr "对象树"
 
 #, message
 msgid "OKX has no {0} bars"
@@ -3400,6 +3552,9 @@ msgstr "打开布局"
 
 msgid "OUTPUT"
 msgstr "输出"
+
+msgid "Object tree"
+msgstr "对象树"
 
 msgid "Object tree and data window"
 msgstr "对象树与数据窗口"
@@ -3433,6 +3588,9 @@ msgstr "能量潮 (OBV)"
 
 msgid "On the chart"
 msgstr "在图表上"
+
+msgid "On the line"
+msgstr "线上"
 
 msgid "OnBalanceVolume"
 msgstr "能量潮 (OBV)"
@@ -3507,6 +3665,9 @@ msgstr "Opentern 无法启动"
 msgid "Opentern export"
 msgstr "Opentern 导出文件"
 
+msgid "Opentern hit an internal error running this script."
+msgstr "Opentern 运行此脚本时出现内部错误。"
+
 msgid "Opentern in your language"
 msgstr "Opentern 支持您的语言"
 
@@ -3550,6 +3711,9 @@ msgstr "开盘"
 
 msgid "Optimize"
 msgstr "优化"
+
+msgid "Or shows all bars: pick with the switch beside Regular and Percent in the Strategy Report."
+msgstr "或显示全部K线：在策略报告中用常规和百分比旁的开关选择。"
 
 msgid "Order cancelled."
 msgstr "订单已取消。"
@@ -3738,6 +3902,9 @@ msgstr "表现"
 msgid "Periods"
 msgstr "周期数"
 
+msgid "Pick a symbol"
+msgstr "选择一个代码"
+
 #, message
 msgid "Pick at least one input to optimize."
 msgstr "请至少选择一个要优化的参数。"
@@ -3799,6 +3966,9 @@ msgstr "端口"
 msgid "Portfolio"
 msgstr "投资组合"
 
+msgid "Position size"
+msgstr "仓位大小"
+
 msgid "Positions {0}"
 msgstr "持仓 {0}"
 
@@ -3828,6 +3998,12 @@ msgstr "请按键"
 
 msgid "Previous 7 days"
 msgstr "过去 7 天"
+
+msgid "Previous layout"
+msgstr "上一个布局"
+
+msgid "Previous workspace"
+msgstr "上一个工作区"
 
 msgid "Price"
 msgstr "价格"
@@ -3863,10 +4039,6 @@ msgstr "价格{0}线条"
 #, message
 msgid "Price {0} {1}"
 msgstr "价格{0} {1}"
-
-#, message
-msgid "Price: {0}"
-msgstr "价格：{0}"
 
 msgid "Prices"
 msgstr "价格"
@@ -3921,6 +4093,9 @@ msgstr "Python 策略在独立进程中运行，实验室暂时无法重新运�
 
 msgid "Qty"
 msgstr "数量"
+
+msgid "Qty: {0}"
+msgstr "数量：{0}"
 
 msgid "Quantity"
 msgstr "数量"
@@ -4119,12 +4294,18 @@ msgstr "移出自选"
 msgid "Remove from watchlist (Shift+Enter)"
 msgstr "移出自选 (Shift+Enter)"
 
+msgid "Remove indicators"
+msgstr "移除指标"
+
 msgid "Remove section"
 msgstr "移除分组"
 
 #, message
 msgid "Remove {0}"
 msgstr "移除 {0}"
+
+msgid "Remove {0} indicators"
+msgstr "移除 {0} 个指标"
 
 msgid "Remove {k} indicators"
 msgstr "移除 {k} 个指标"
@@ -4147,6 +4328,9 @@ msgstr "重命名"
 
 msgid "Renko"
 msgstr "砖形图"
+
+msgid "Reopen closed workspace"
+msgstr "重新打开已关闭的工作区"
 
 msgid "Replace"
 msgstr "替换"
@@ -4173,6 +4357,15 @@ msgstr "重置"
 msgid "Reset account"
 msgstr "重置账户"
 
+msgid "Reset all"
+msgstr "全部重置"
+
+msgid "Reset chart sizes"
+msgstr "重置图表大小"
+
+msgid "Reset chart view"
+msgstr "重置图表视图"
+
 msgid "Reset levels"
 msgstr "重置价位"
 
@@ -4187,6 +4380,9 @@ msgstr "重置图表视图"
 
 msgid "Reset to default"
 msgstr "恢复默认"
+
+msgid "Resize and maximize charts"
+msgstr "调整图表大小并最大化"
 
 msgid "Respect for the Aged Day"
 msgstr "敬老日"
@@ -4245,11 +4441,17 @@ msgstr "右侧 K 线数"
 msgid "Rises and falls"
 msgstr "涨跌"
 
+msgid "Risk"
+msgstr "风险"
+
 msgid "Risk/performance ratios"
 msgstr "风险/表现比率"
 
 msgid "Risk/reward ratio: {rr}"
 msgstr "风险回报比：{rr}"
+
+msgid "Risk: {0} · Reward: {1}"
+msgstr "风险：{0} · 收益：{1}"
 
 msgid "Ruin at drawdown"
 msgstr "破产回撤"
@@ -4283,9 +4485,6 @@ msgstr "运行次数"
 
 msgid "S&P 500"
 msgstr ""
-
-msgid "SAVED"
-msgstr "已保存"
 
 msgid "SCALE"
 msgstr "刻度"
@@ -4421,6 +4620,12 @@ msgstr "脚本失败"
 msgid "Scripts"
 msgstr "脚本"
 
+msgid "Scripts work through their history in the background, so prices and the rest of the app keep moving."
+msgstr "脚本在后台计算历史，价格和应用的其他部分照常运行。"
+
+msgid "Scroll over the price or time scale to zoom it, as on TradingView."
+msgstr "在价格轴或时间轴上滚动即可缩放，和 TradingView 一样。"
+
 msgid "Scroll to the most recent bar"
 msgstr "滚动到最新 K 线"
 
@@ -4468,6 +4673,9 @@ msgstr "秒"
 
 msgid "Secret key"
 msgstr "私密密钥"
+
+msgid "See your price alerts as lines on the chart and drag one to move its alert. Turn them on in Chart settings → Scales and lines."
+msgstr "把价格提醒显示为图表上的线，拖动一条线即可移动其提醒。在图表设置 → 坐标轴和线中开启。"
 
 msgid "Select all"
 msgstr "全选"
@@ -4529,8 +4737,14 @@ msgstr "时段成交量分布"
 msgid "Settings"
 msgstr "设置"
 
+msgid "Settings → Drawings sets how new drawings look. Right-click the chart for a quick menu."
+msgstr "设置 → 绘图决定新绘图的样子。右键点击图表打开快捷菜单。"
+
 msgid "Settings → Export and import → Import → Receive"
 msgstr "设置 → 导出与导入 → 导入 → 接收"
+
+msgid "Several drawings at once"
+msgstr "一次处理多个绘图"
 
 msgid "Shanghai"
 msgstr "上海"
@@ -4583,6 +4797,9 @@ msgstr "显示皮尔逊 R"
 msgid "Show all (double-click)"
 msgstr "显示全部（双击）"
 
+msgid "Show all charts"
+msgstr "显示所有图表"
+
 msgid "Show favorite drawings toolbar"
 msgstr "显示常用绘图工具栏"
 
@@ -4595,11 +4812,17 @@ msgstr "在文件夹中显示"
 msgid "Show in the top bar"
 msgstr "在顶栏显示"
 
+msgid "Show indicator legend"
+msgstr "显示指标图例"
+
 msgid "Show labels"
 msgstr "显示标签"
 
 msgid "Show on intervals"
 msgstr "显示的周期"
+
+msgid "Show or hide"
+msgstr "显示或隐藏"
 
 msgid "Show prices"
 msgstr "显示价格"
@@ -5044,6 +5267,9 @@ msgstr "模板"
 msgid "Text"
 msgstr "文字"
 
+msgid "Text on lines and boxes"
+msgstr "线条和矩形上的文字"
+
 msgid "Thanksgiving"
 msgstr "感恩节"
 
@@ -5095,6 +5321,9 @@ msgstr "未能加载纽约联储的利率。"
 msgid "The account was reset."
 msgstr "账户已重置。"
 
+msgid "The calculator on a Long or Short position's bar works out how much to trade for the risk you choose."
+msgstr "多头或空头持仓工具栏上的计算器，按你选择的风险算出交易数量。"
+
 msgid "The chart reloads when you save there"
 msgstr "在那里保存后图表会重新加载"
 
@@ -5118,6 +5347,9 @@ msgstr "数据服务拒绝了密钥。请在 设置 → 数据提供商 中检�
 msgid "The download came through damaged. Try again."
 msgstr "下载的文件已损坏。请重试。"
 
+msgid "The equity chart starts at the first trade"
+msgstr "资金曲线图从第一笔交易开始"
+
 msgid "The gateway URL should look like https://localhost:5000"
 msgstr "网关 URL 应类似 https://localhost:5000"
 
@@ -5129,6 +5361,9 @@ msgstr "另一台设备的 Opentern 版本不同。请更新两台设备后重�
 
 msgid "The port should be a number, usually 587 or 465."
 msgstr "端口应为数字，通常是 587 或 465。"
+
+msgid "The quantity rounds down to it; 0 for any."
+msgstr "数量向下取整到该值；0 表示不限。"
 
 msgid "The same, and it also starts when you log in to your computer, so alerts keep working after a restart."
 msgstr "同上，并且在你登录电脑时也会启动，重启后警报仍会继续。"
@@ -5142,6 +5377,9 @@ msgstr "脚本在此品种上失败。"
 #, message
 msgid "The scripts folder is too big to export."
 msgstr "脚本文件夹太大，无法导出。"
+
+msgid "The small button under the chart's legend hides the indicator rows, so you can see the chart."
+msgstr "图例下方的小按钮可隐藏指标行，让你看清图表。"
 
 #, message
 msgid "The stop-loss has to be {0} the entry price."
@@ -5763,6 +6001,36 @@ msgstr "伍迪 CCI"
 msgid "Working"
 msgstr "工作中"
 
+msgid "Workspace 1"
+msgstr "工作区 1"
+
+msgid "Workspace 2"
+msgstr "工作区 2"
+
+msgid "Workspace 3"
+msgstr "工作区 3"
+
+msgid "Workspace 4"
+msgstr "工作区 4"
+
+msgid "Workspace 5"
+msgstr "工作区 5"
+
+msgid "Workspace 6"
+msgstr "工作区 6"
+
+msgid "Workspace 7"
+msgstr "工作区 7"
+
+msgid "Workspace 8"
+msgstr "工作区 8"
+
+msgid "Workspace 9"
+msgstr "工作区 9"
+
+msgid "Workspaces"
+msgstr "工作区"
+
 #, message
 msgid "Wrote {0}"
 msgstr "已写入 {0}"
@@ -5877,6 +6145,9 @@ msgstr "放大"
 
 msgid "Zoom in (drag a range)"
 msgstr "放大（拖选范围）"
+
+msgid "Zoom on the scales"
+msgstr "在坐标轴上缩放"
 
 msgid "Zurich"
 msgstr "苏黎世"
@@ -6000,9 +6271,6 @@ msgstr "{0}\n占地图 {1}%\n{2}：{3}"
 msgid "{0}   Move to section"
 msgstr "{0}   移到分组"
 
-msgid "{0}  (default)"
-msgstr "{0}  （默认）"
-
 msgid "{0}  Add a watchlist"
 msgstr "{0}  添加自选列表"
 
@@ -6071,6 +6339,9 @@ msgstr "{0} 未安装"
 msgid "{0} min"
 msgstr "{0} 分钟"
 
+msgid "{0} more"
+msgstr "另外 {0} 个"
+
 msgid "{0} more trades"
 msgstr "另有 {0} 笔交易"
 
@@ -6133,10 +6404,6 @@ msgstr "{0} 小时限额"
 
 msgid "{0}: Yahoo no longer has this symbol; it may have been renamed or delisted. It counts at its last price. Replace it with Edit."
 msgstr "{0}：Yahoo 已没有此品种，可能已更名或退市。按最后价格计算。可通过“编辑”替换。"
-
-#, message
-msgid "{0}: any alert() call"
-msgstr "{0}：任意 alert() 调用"
 
 msgid "{0}d ago"
 msgstr "{0} 天前"

@@ -80,6 +80,8 @@ pub struct Strategies {
     /// Its lines' colours (none for the theme's), from settings key
     /// `report_colors`, read once.
     pub colors: Option<[Option<opentern_series::Rgba>; 3]>,
+    /// Whether the chart's start (`report_start`) has been read.
+    pub start_read: bool,
 }
 
 impl Strategies {
@@ -421,12 +423,21 @@ impl App {
         match self.strategies.tab {
             ReportTab::Overview => {
                 let mut view = std::mem::take(&mut self.strategies.equity);
-                // Another strategy starts from all of its bars.
+                // The first trade or all bars, as last picked.
+                if !std::mem::replace(&mut self.strategies.start_read, true) {
+                    view.from_first_trade = self.store.value(crate::equity::START_KEY).as_deref() != Some("all");
+                }
+                let from_first = view.from_first_trade;
+                // Another strategy starts zoomed out.
                 if view.of != run.uid {
                     view.range = None;
                     view.of = run.uid;
                 }
                 jump = overview(ui, t, run, &mut view, colors, &ctx);
+                if view.from_first_trade != from_first {
+                    let start = if view.from_first_trade { "first" } else { "all" };
+                    let _ = self.store.set_value(crate::equity::START_KEY, start);
+                }
                 self.strategies.equity = view;
             }
             ReportTab::Performance => performance(ui, t, &run.report, &ctx),

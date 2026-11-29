@@ -5,7 +5,7 @@
 use super::paint::{self, XMap, YMap, band_quad, polyline, rect_mesh, snap, styled_hline, styled_vline};
 use super::scale;
 use super::style::{Palette, SeriesKind, c32};
-use super::{Chart, CompareMode, StudyView};
+use super::{Chart, CompareMode, PaneScale, StudyView};
 use crate::format;
 use crate::i18n::{date, tr, trf, trm};
 use crate::icons::ph;
@@ -33,7 +33,6 @@ pub enum Action {
     /// on its legend row or price scale).
     CompareMenu(usize, Pos2),
     MoreHistory,
-    ChartSettings,
     RemoveCompare(usize),
     /// Chart trading: a paper order's line was dragged to a new price.
     PaperMove(u64, f64),
@@ -48,6 +47,21 @@ pub enum Action {
         text: String,
         pos: Pos2,
     },
+    /// A blank chart's "Pick a symbol" button.
+    PickSymbol,
+    /// The chart was right-clicked: its menu at `pos`, with the price there
+    /// (on the main pane; none on a lower one).
+    ChartMenu {
+        pos: Pos2,
+        price: Option<f64>,
+    },
+    /// An alert line was right-clicked: its menu at the position.
+    AlertMenu(i64, Pos2),
+    /// An alert line was dragged to a new price.
+    MoveAlert(i64, f64),
+    /// A pane's legend had no room for all its indicators: its "N more"
+    /// opens the Object tree, which lists them all.
+    ObjectTree,
 }
 
 /// Interaction state that isn't worth saving.
@@ -59,6 +73,9 @@ pub struct ChartUi {
     pub hover_index: Option<usize>,
     /// Which pane a scale drag started on.
     scale_drag: Option<usize>,
+    /// The time axis being dragged: the bar width and the pointer's x
+    /// when it started.
+    time_drag: Option<(f32, f32)>,
     divider_drag: Option<usize>,
     /// Another chart's crosshair time, to mirror (multi-chart sync).
     pub sync_cross: Option<i64>,
@@ -71,6 +88,10 @@ pub struct ChartUi {
     /// The price the "+" menu is open at: its crosshair line stays while
     /// the menu is up (the chart takes no pointer then).
     pub pinned_price: Option<f64>,
+    /// An alert line being dragged: (alert, price under the pointer).
+    pub alert_drag: Option<(i64, f64)>,
+    /// The alerts' price tags as last painted, to right-click or drag.
+    pub alert_tags: Vec<(i64, Rect)>,
 }
 
 impl Default for ChartUi {
@@ -80,12 +101,15 @@ impl Default for ChartUi {
             main_rect: Rect::NOTHING,
             hover_index: None,
             scale_drag: None,
+            time_drag: None,
             divider_drag: None,
             sync_cross: None,
             hover_time: None,
             season: Default::default(),
             paper_drag: None,
             pinned_price: None,
+            alert_drag: None,
+            alert_tags: Vec::new(),
         }
     }
 }
@@ -102,6 +126,42 @@ struct PaneGeo {
 
 /// How long until a countdown showing `left` ms (whole seconds, rounded
 /// down) shows the next second, a few ms past so it has turned over.
+/// A label on the price scale: its height, text, colour, a second line
+/// (the countdown) and the alert it belongs to (right-click it).
+type ScaleTag = (f32, String, Color32, Option<String>, Option<i64>);
+
+/// A rounded rectangle filled top to bottom from `top` to `bottom` (a fan
+/// of triangles from its middle, each corner its own arc).
+fn rounded_gradient(r: Rect, radius: f32, top: Color32, bottom: Color32) -> egui::Shape {
+    let radius = radius.min(r.height() / 2.0).min(r.width() / 2.0);
+    let mut pts = Vec::new();
+    // Corners clockwise from the top left, each a quarter circle.
+    let corners = [
+        (pos2(r.left() + radius, r.top() + radius), std::f32::consts::PI),
+        (pos2(r.right() - radius, r.top() + radius), 1.5 * std::f32::consts::PI),
+        (pos2(r.right() - radius, r.bottom() - radius), 0.0),
+        (pos2(r.left() + radius, r.bottom() - radius), 0.5 * std::f32::consts::PI),
+    ];
+    for (c, start) in corners {
+        for k in 0..=8 {
+            let a = start + std::f32::consts::FRAC_PI_2 * k as f32 / 8.0;
+            pts.push(c + vec2(a.cos(), a.sin()) * radius);
+        }
+    }
+    let colour = |p: Pos2| top.lerp_to_gamma(bottom, ((p.y - r.top()) / r.height()).clamp(0.0, 1.0));
+    let mut mesh = egui::Mesh::default();
+    let mid = r.center();
+    mesh.colored_vertex(mid, colour(mid));
+    for p in &pts {
+        mesh.colored_vertex(*p, colour(*p));
+    }
+    let n = pts.len() as u32;
+    for i in 0..n {
+        mesh.add_triangle(0, 1 + i, 1 + (i + 1) % n);
+    }
+    egui::Shape::mesh(mesh)
+}
+
 fn next_second(left: i64) -> std::time::Duration {
     std::time::Duration::from_millis(left.rem_euclid(1000) as u64 + 5)
 }
@@ -113,6 +173,19 @@ fn plus_rect(pane: Rect, y: f32) -> Rect {
     const S: f32 = 18.0;
     let y = y.clamp(pane.top() + S / 2.0, pane.bottom() - S / 2.0);
     Rect::from_min_size(pos2(pane.right() - S - 3.0, y - S / 2.0), vec2(S, S))
+}
+
+fn zoom_price(scale: &mut PaneScale, log: bool, factor: f64) {
+    let (lo, hi) = if log {
+        (scale.lo.ln(), scale.hi.ln())
+    } else {
+        (scale.lo, scale.hi)
+    };
+    let mid = (lo + hi) / 2.0;
+    let half = (hi - lo) / 2.0 * factor;
+    let (lo, hi) = (mid - half, mid + half);
+    scale.auto = false;
+    (scale.lo, scale.hi) = if log { (lo.exp(), hi.exp()) } else { (lo, hi) };
 }
 
 fn value_format(chart: &Chart, f: Format) -> impl Fn(f64) -> String {
@@ -565,6 +638,53 @@ pub fn show(
             }
         }
     }
+    // Alert lines: drag one to move its alert; a right-click opens its
+    // menu. Only with the cross, so drawing over one still works.
+    let mut alert_used = false;
+    if interactive
+        && !paper_used
+        && !tools.tool.is_drawing()
+        && !cui.draw.busy()
+        && let Some(g) = geos.first()
+    {
+        let tick = if chart.symbol.tick_size > 0.0 {
+            chart.symbol.tick_size
+        } else {
+            0.01
+        };
+        for a in &chart.alerts {
+            let price = match cui.alert_drag {
+                Some((id, v)) if id == a.id => v,
+                _ => a.price,
+            };
+            let yy = g.y.y(price);
+            if yy < g.rect.top() || yy > g.rect.bottom() {
+                continue;
+            }
+            let band = Rect::from_x_y_ranges(g.rect.x_range(), yy - 4.0..=yy + 4.0);
+            let r = ui.interact(band, Id::new(("alert-line", chart.id, a.id)), Sense::click_and_drag());
+            if r.hovered() || r.dragged() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
+                alert_used = true;
+            }
+            if r.dragged()
+                && let Some(p) = r.interact_pointer_pos()
+            {
+                cui.alert_drag = Some((a.id, (g.y.value(p.y) / tick).round() * tick));
+            }
+            if r.drag_stopped()
+                && let Some((id, v)) = cui.alert_drag.take()
+            {
+                actions.push(Action::MoveAlert(id, v));
+            }
+            if r.secondary_clicked()
+                && let Some(p) = r.interact_pointer_pos()
+            {
+                actions.push(Action::AlertMenu(a.id, p));
+                alert_used = true;
+            }
+        }
+    }
     let choosing = chart.replay.as_ref().is_some_and(|r| r.selecting);
     // The "+" at the crosshair's height, by the price scale: it follows the
     // pointer and wins the press over the plot, like the paper tags.
@@ -576,6 +696,7 @@ pub fn show(
         && !tools.tool.is_drawing()
         && !cui.draw.busy()
         && cui.paper_drag.is_none()
+        && cui.alert_drag.is_none()
         && let (Some(p), Some(g)) = (pointer, geos.first())
         && g.rect.contains(p)
         && !plot_resp.dragged()
@@ -603,6 +724,7 @@ pub fn show(
         plus = Some((r, motion::hover(&resp)));
     }
     let drawing_used = !paper_used
+        && !alert_used
         && !plus_used
         && interactive
         && n > 0
@@ -621,26 +743,40 @@ pub fn show(
     if (tools.tool.is_drawing() || tools.tool == super::draw::Tool::Measure) && interactive {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
     }
-    if plot_resp.dragged() && !drawing_used && !paper_used && !plus_used {
+    if plot_resp.dragged() && !drawing_used && !paper_used && !plus_used && !alert_used {
         let d = plot_resp.drag_delta();
         chart.view.right -= (d.x / chart.view.bar_w) as f64;
-        // Dragging vertically pans the price too, which ends autoscale.
+        // Dragging vertically pans the price only once autoscale is off
+        // (by dragging the price scale or the "A" button), as on
+        // TradingView: with it on, a drag only scrolls through time.
         if d.y.abs() > 0.0
             && let Some(k) = plot_resp
                 .interact_pointer_pos()
                 .and_then(|p| geos.iter().position(|g| g.rect.contains(p)))
+            && !chart.panes[k].scale.auto
         {
             let g = &geos[k];
             let pane = &mut chart.panes[k];
             let dv = |v: f64| g.y.value(g.y.y(v) - d.y);
             let (lo, hi) = (dv(pane.scale.lo), dv(pane.scale.hi));
-            pane.scale.auto = false;
             pane.scale.lo = lo;
             pane.scale.hi = hi;
         }
     }
-    if plot_resp.secondary_clicked() {
-        actions.push(Action::ChartSettings);
+    if plot_resp.secondary_clicked()
+        && !alert_used
+        && let Some(p) = plot_resp.interact_pointer_pos()
+    {
+        let tick = if chart.symbol.tick_size > 0.0 {
+            chart.symbol.tick_size
+        } else {
+            0.01
+        };
+        let price = geos
+            .first()
+            .filter(|g| g.rect.contains(p))
+            .map(|g| (g.y.value(p.y) / tick).round() * tick);
+        actions.push(Action::ChartMenu { pos: p, price });
     }
     if plot_resp.hovered() && interactive {
         let (scroll, zoom) = ui.input(|i| (i.smooth_scroll_delta, i.zoom_delta()));
@@ -661,7 +797,13 @@ pub fn show(
             chart.view.right -= (scroll.x / chart.view.bar_w) as f64;
         }
     }
-    // Price scale: drag to zoom a pane's range, double-click for auto.
+    let wheel = if interactive {
+        ui.input(|i| i.smooth_scroll_delta.y)
+    } else {
+        0.0
+    };
+    let price_wheel = (wheel != 0.0).then(|| (-f64::from(wheel) * 0.003).exp());
+    // Price scale: wheel or drag to zoom a pane's range, double-click for auto.
     let scale_resp = ui.interact(
         scale_col,
         Id::new(("chart-scale", chart.id)),
@@ -675,20 +817,13 @@ pub fn show(
     if scale_resp.dragged()
         && let Some(k) = cui.scale_drag
     {
-        let dy = scale_resp.drag_delta().y;
-        let g = &geos[k];
-        let pane = &mut chart.panes[k];
-        let f = (dy as f64 * 0.006).exp();
-        let (tlo, thi) = if g.y.log {
-            (pane.scale.lo.ln(), pane.scale.hi.ln())
-        } else {
-            (pane.scale.lo, pane.scale.hi)
-        };
-        let mid = (tlo + thi) / 2.0;
-        let half = (thi - tlo) / 2.0 * f;
-        let (nlo, nhi) = (mid - half, mid + half);
-        pane.scale.auto = false;
-        (pane.scale.lo, pane.scale.hi) = if g.y.log { (nlo.exp(), nhi.exp()) } else { (nlo, nhi) };
+        let f = (f64::from(scale_resp.drag_delta().y) * 0.006).exp();
+        zoom_price(&mut chart.panes[k].scale, geos[k].y.log, f);
+    } else if ui.rect_contains_pointer(scale_col)
+        && let Some(f) = price_wheel
+        && let Some(k) = pointer.and_then(|p| geos.iter().position(|g| g.rect.y_range().contains(p.y)))
+    {
+        zoom_price(&mut chart.panes[k].scale, geos[k].y.log, f);
     }
     if scale_resp.drag_stopped() {
         cui.scale_drag = None;
@@ -701,7 +836,43 @@ pub fn show(
         chart.panes[k].scale.auto = true;
     }
     let scale_resp = scale_resp.on_hover_cursor(egui::CursorIcon::ResizeVertical);
-    // Own scales: drag to zoom, double-click to fit, right-click for options.
+    // An alert's price tag on the scale (as last painted): a bigger target
+    // than its line. Right-click for its menu, drag to move it. Made after
+    // the scale's own response, so it wins the press.
+    if interactive
+        && !paper_used
+        && !tools.tool.is_drawing()
+        && !cui.draw.busy()
+        && let Some(g) = geos.first()
+    {
+        let tick = if chart.symbol.tick_size > 0.0 {
+            chart.symbol.tick_size
+        } else {
+            0.01
+        };
+        for (id, r) in cui.alert_tags.clone() {
+            let resp = ui.interact(r, Id::new(("alert-tag", chart.id, id)), Sense::click_and_drag());
+            if resp.hovered() || resp.dragged() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
+            }
+            if resp.dragged()
+                && let Some(p) = resp.interact_pointer_pos()
+            {
+                cui.alert_drag = Some((id, (g.y.value(p.y) / tick).round() * tick));
+            }
+            if resp.drag_stopped()
+                && let Some((id, v)) = cui.alert_drag.take()
+            {
+                actions.push(Action::MoveAlert(id, v));
+            }
+            if resp.secondary_clicked()
+                && let Some(p) = resp.interact_pointer_pos()
+            {
+                actions.push(Action::AlertMenu(id, p));
+            }
+        }
+    }
+    // Own scales: zoom independently, double-click to fit, right-click for options.
     for (ci, col, y) in owns.iter_mut() {
         let resp = ui.interact(
             *col,
@@ -709,21 +880,15 @@ pub fn show(
             sense(Sense::click_and_drag()),
         );
         let sc = &mut chart.compares[*ci].scale;
-        if resp.dragged() {
-            let f = (resp.drag_delta().y as f64 * 0.006).exp();
-            let (tl, th) = if y.log {
-                (sc.lo.ln(), sc.hi.ln())
-            } else {
-                (sc.lo, sc.hi)
-            };
-            let mid = (tl + th) / 2.0;
-            let half = (th - tl) / 2.0 * f;
-            sc.auto = false;
-            (sc.lo, sc.hi) = if y.log {
-                ((mid - half).exp(), (mid + half).exp())
-            } else {
-                (mid - half, mid + half)
-            };
+        let factor = if resp.dragged() {
+            Some((f64::from(resp.drag_delta().y) * 0.006).exp())
+        } else if resp.hovered() {
+            price_wheel
+        } else {
+            None
+        };
+        if let Some(f) = factor {
+            zoom_price(sc, y.log, f);
             (y.lo, y.hi) = (sc.lo, sc.hi);
         }
         if resp.double_clicked() {
@@ -802,15 +967,32 @@ pub fn show(
             }
         }
     }
-    // Time axis: drag to zoom, keeping the right edge.
+    // Time axis: wheel or drag to zoom, keeping the right edge. A drag
+    // works as TradingView's: the bars' width follows the pointer's
+    // distance from the right edge, so the date grabbed stays under it
+    // (toward the edge squeezes the bars).
     let time_resp = ui.interact(
         time_axis,
         Id::new(("chart-time", chart.id)),
         sense(Sense::click_and_drag()),
     );
-    if time_resp.dragged() {
-        let dx = time_resp.drag_delta().x;
-        chart.view.bar_w = (chart.view.bar_w * (dx * 0.006).exp()).clamp(0.4, 80.0);
+    if time_resp.drag_started() {
+        let x0 = ui.input(|i| i.pointer.press_origin()).map(|p| p.x);
+        cui.time_drag = x0.map(|x| (chart.view.bar_w, x));
+    }
+    if time_resp.dragged()
+        && let (Some((w0, x0)), Some(p)) = (cui.time_drag, time_resp.interact_pointer_pos())
+    {
+        let right = plot_all.right();
+        let (from, to) = (right - x0, right - p.x);
+        if from > 1.0 && to > 1.0 {
+            chart.view.bar_w = (w0 * to / from).clamp(0.4, 80.0);
+        }
+    } else if time_resp.hovered() && wheel != 0.0 {
+        chart.view.bar_w = (chart.view.bar_w * (wheel * 0.003).exp()).clamp(0.4, 80.0);
+    }
+    if time_resp.drag_stopped() {
+        cui.time_drag = None;
     }
     if time_resp.double_clicked() {
         chart.reset_view();
@@ -912,7 +1094,13 @@ pub fn show(
     }
 
     // ---- watermark
+    let blank = chart.symbol.id.is_empty();
+    if blank {
+        // A new workspace's chart: no prices, so no scale numbers either.
+        pane_ticks.iter_mut().for_each(Vec::clear);
+    }
     if chart.style.watermark
+        && !blank
         && let Some(g) = geos.first()
     {
         painter.text(
@@ -1084,9 +1272,10 @@ pub fn show(
 
     // ---- last-value labels on the price scale
     let tag_h = 18.0;
+    cui.alert_tags.clear();
     for (k, g) in geos.iter().enumerate() {
         let pane_id = chart.panes[k].id;
-        let mut tags: Vec<(f32, String, Color32, Option<String>)> = Vec::new();
+        let mut tags: Vec<ScaleTag> = Vec::new();
         if k == 0
             && let Some(b) = chart.bars.last()
         {
@@ -1113,7 +1302,42 @@ pub fn show(
                         .then(|| chart.tf.millis())
                         .flatten()
                         .map(|len| format::countdown(b.time + len - jiff::Timestamp::now().as_millisecond()));
-                tags.push((yy, text, col, countdown));
+                tags.push((yy, text, col, countdown, None));
+            }
+            // Alert lines, under the other labels' lines.
+            let a_col = c32(chart.style.alert_color);
+            for a in &chart.alerts {
+                let price = match cui.alert_drag {
+                    Some((id, v)) if id == a.id => v,
+                    _ => a.price,
+                };
+                let yy = g.y.y(price);
+                if yy < g.rect.top() || yy > g.rect.bottom() {
+                    continue;
+                }
+                styled_hline(
+                    &clip_painter(g.rect),
+                    g.rect.left(),
+                    g.rect.right(),
+                    snap(yy, ppp),
+                    Stroke::new(chart.style.alert_width.max(1) as f32, a_col),
+                    chart.style.alert_style,
+                );
+                tags.push((yy, format::price(price, prec), a_col, None, Some(a.id)));
+                // Its name at the left while the pointer is on it, as the
+                // paper orders' tags.
+                let near = pointer.is_some_and(|p| g.rect.contains(p) && (p.y - yy).abs() <= 5.0)
+                    || cui.alert_drag.is_some_and(|(id, _)| id == a.id);
+                if near {
+                    let text = format!("{}  {}", ph::ALARM, a.label);
+                    let gal = painter.layout_no_wrap(text, theme::medium(11.5), paint::text_on(a_col));
+                    let r = Rect::from_min_size(
+                        pos2(g.rect.left() + 8.0, yy - gal.size().y / 2.0 - 3.0),
+                        gal.size() + vec2(14.0, 6.0),
+                    );
+                    painter.rect_filled(r, CornerRadius::same(4), a_col);
+                    painter.galley(r.min + vec2(7.0, 3.0), gal, paint::text_on(a_col));
+                }
             }
             // The pre-market or after-hours price, unless those bars show.
             if let Some(e) = chart.extended_now().filter(|_| !chart.shows_ext()) {
@@ -1134,7 +1358,7 @@ pub fn show(
                         Some(base) if base > 0.0 => format::signed_pct((e.price / base - 1.0) * 100.0),
                         _ => format::price(e.price, prec),
                     };
-                    tags.push((yy, text, col, None));
+                    tags.push((yy, text, col, None, None));
                 }
             }
         }
@@ -1159,7 +1383,7 @@ pub fn show(
                     }
                     let ci = s.inst.out.colors[pi][n - 1] as usize;
                     let col = c32(*look.colors.get(ci).unwrap_or(&look.colors[0])).to_opaque();
-                    tags.push((g.y.y(v), fmt(v), col, None));
+                    tags.push((g.y.y(v), fmt(v), col, None, None));
                 }
             }
         }
@@ -1173,6 +1397,7 @@ pub fn show(
                     g.y.y(b.close),
                     format::price(b.close, c.symbol.precision()),
                     c32(c.color),
+                    None,
                     None,
                 ));
             }
@@ -1188,8 +1413,11 @@ pub fn show(
             .collect();
         paint::spread(&mut boxes, 1.0, g.rect.top(), g.rect.bottom());
         for (top, h, i) in boxes {
-            let (_, text, col, countdown) = &tags[i];
+            let (_, text, col, countdown, alert) = &tags[i];
             let r = Rect::from_min_size(pos2(scale_col.left() + 1.0, top), vec2(scale_w - 2.0, h));
+            if let Some(id) = alert {
+                cui.alert_tags.push((*id, r));
+            }
             let yy = top + tag_h / 2.0;
             painter.rect_filled(r, CornerRadius::same(3), *col);
             let fg = paint::text_on(*col);
@@ -1457,13 +1685,61 @@ pub fn show(
         .map(|i| i as usize)
         .or(n.checked_sub(1));
     cui.hover_index = legend_idx;
-    legend(ui, chart, &geos, legend_idx, &pal, t, &mut actions, tools.logos);
+    if !chart.symbol.id.is_empty() {
+        legend(ui, chart, &geos, legend_idx, &pal, t, &mut actions, tools.logos);
+    }
     if let Some(g) = geos.first() {
         super::drawing_ui::paint_measure(&painter, chart, &cui.draw, x, g.y, g.rect);
     }
 
     // ---- states with nothing to draw yet
-    if n == 0
+    if chart.symbol.id.is_empty()
+        && let Some(g) = geos.first()
+    {
+        // A new workspace's chart, before a symbol is picked: one button.
+        let font = theme::medium(13.5);
+        let label = format!("{}  {}", ph::MAGNIFYING_GLASS, tr("Pick a symbol"));
+        let gal = painter.layout_no_wrap(label, font, t.text);
+        let r = Rect::from_center_size(g.rect.center(), gal.size() + vec2(32.0, 18.0));
+        let resp = ui.interact(r, Id::new(("chart-pick", chart.id)), Sense::click());
+        // In the dialogs' look (Symbol search's): their fill, the green glow
+        // at the top, their border and shadow.
+        let hov = motion::toggle(ui.ctx(), resp.id, resp.hovered(), motion::MICRO);
+        let radius = 12;
+        painter.add(
+            egui::Shadow {
+                offset: [0, 10],
+                blur: 28,
+                spread: 0,
+                color: t.shadow(),
+            }
+            .as_shape(r, CornerRadius::same(radius)),
+        );
+        // The dialogs' glow (their accent tint, strongest at the top) as one
+        // smooth gradient in the button's own rounded shape.
+        let glow = {
+            let a = t.accent;
+            let q = |c: u8| (c as f32 * 0.25).round() as u8;
+            let tint = if t.dark {
+                Color32::from_rgb(q(a.r()), q(a.g()), q(a.b()))
+            } else {
+                a
+            };
+            t.popup().lerp_to_gamma(tint, if t.dark { 0.42 } else { 0.07 })
+        };
+        painter.add(rounded_gradient(r, radius as f32, glow, t.popup()));
+        painter.rect_filled(r, CornerRadius::same(radius), motion::with_alpha(t.hover_wash(), hov));
+        painter.rect_stroke(
+            r,
+            CornerRadius::same(radius),
+            crate::dialogs::border_stroke(t),
+            egui::StrokeKind::Inside,
+        );
+        painter.galley(r.center() - gal.size() / 2.0, gal, t.text);
+        if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+            actions.push(Action::PickSymbol);
+        }
+    } else if n == 0
         && let Some(g) = geos.first()
     {
         let msg = match &chart.status {
@@ -2864,6 +3140,8 @@ fn legend(
     let st = chart.style.clone();
     let prec = chart.precision();
     for (k, g) in geos.iter().enumerate() {
+        // Each pane's legend stays inside its pane.
+        let painter = painter.with_clip_rect(g.rect.intersect(plot));
         let pane_id = chart.panes[k].id;
         let mut pos = g.rect.left_top() + vec2(10.0, 8.0);
         if k == 0 && st.show_title {
@@ -3076,7 +3354,9 @@ fn legend(
                 pos.y += LEGEND_ROW;
             }
         }
-        if k == 0 {
+        // Collapsed, the price pane's legend keeps only the symbol's row.
+        let folded = k == 0 && chart.legend_collapsed;
+        if k == 0 && !folded {
             for ci in 0..chart.compares.len() {
                 let c = &chart.compares[ci];
                 let col = c32(c.color);
@@ -3159,16 +3439,28 @@ fn legend(
                 pos.y += LEGEND_ROW;
             }
         }
-        let uids: Vec<u64> = chart
+        let all: Vec<u64> = chart
             .studies
             .iter()
             .filter(|s| s.pane == pane_id)
             .map(|s| s.uid)
             .collect();
+        let toggle = k == 0 && !(all.is_empty() && chart.compares.is_empty());
+        let uids = if folded { Vec::new() } else { all };
         // Indicator rows: a touch larger than the symbol's, with buttons
         // big enough to hit easily.
         let sfont = theme::regular(13.5);
-        for uid in uids {
+        // As many rows as the pane has room for; when they don't all fit,
+        // the last one says how many more there are.
+        // (and the collapse button under them).
+        let bottom = g.rect.bottom() - 4.0 - if toggle { TOGGLE_ROW } else { 0.0 };
+        for (j, &uid) in uids.iter().enumerate() {
+            let left = uids.len() - j;
+            if left > 1 && pos.y + STUDY_ROW * left as f32 > bottom && pos.y + STUDY_ROW * 2.0 > bottom {
+                more_row(ui, &painter, chart, &uids[j..], pos, pal, t, actions);
+                pos.y += STUDY_ROW;
+                break;
+            }
             let Some(s) = chart.studies.iter().find(|s| s.uid == uid) else {
                 continue;
             };
@@ -3266,6 +3558,21 @@ fn legend(
                     xx = r.right() + 8.0;
                 }
             }
+            // A script working through its history (off the UI thread),
+            // once it takes long enough to notice.
+            const SPIN_AFTER: std::time::Duration = std::time::Duration::from_millis(150);
+            match chart.computing_for(uid) {
+                Some(t) if t < SPIN_AFTER => ui.ctx().request_repaint_after(SPIN_AFTER - t),
+                _ => {}
+            }
+            if chart.computing_for(uid).is_some_and(|t| t >= SPIN_AFTER) {
+                let r = Rect::from_min_size(pos2(xx, pos.y + 2.0), vec2(11.0, 11.0));
+                egui::Spinner::new()
+                    .size(11.0)
+                    .color(motion::with_alpha(pal.text, 0.5 * dim))
+                    .paint_at(ui, r);
+                xx = r.right() + 8.0;
+            }
             if let Some(err) = chart.study_errors.get(&uid) {
                 let first = err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or(err);
                 let r = painter.text(
@@ -3291,8 +3598,84 @@ fn legend(
             }
             pos.y += STUDY_ROW;
         }
+        if toggle {
+            legend_toggle(ui, &painter, chart, pos, pal, t);
+        }
     }
     let _ = FontId::default();
+}
+
+/// The collapse button's row under the price pane's legend.
+const TOGGLE_ROW: f32 = 26.0;
+
+/// Under the price pane's last legend row: folds the indicator rows away
+/// (the symbol's row stays) or brings them back. Faint until pointed at.
+fn legend_toggle(ui: &mut Ui, painter: &egui::Painter, chart: &mut Chart, pos: Pos2, pal: &Palette, t: &Theme) {
+    // Its left edge lines up with the rows' backing (`legend_backing`).
+    let r = Rect::from_min_size(pos + vec2(-6.0, -1.0), vec2(30.0, 20.0));
+    let resp = ui.interact(r, Id::new(("legend-toggle", chart.id)), Sense::click());
+    let over = motion::hover(&resp);
+    // Hovered, it's backed like a hovered legend row.
+    let fill = motion::with_alpha(pal.bg, 0.72 + 0.22 * over);
+    let stroke = Stroke::new(1.0, motion::with_alpha(t.border, 0.35 + 0.65 * over));
+    painter.add(egui::epaint::RectShape::new(
+        r,
+        CornerRadius::same(5),
+        fill,
+        stroke,
+        egui::StrokeKind::Inside,
+    ));
+    let collapsed = chart.legend_collapsed;
+    // The size of the legend rows' own buttons.
+    painter.text(
+        r.center(),
+        Align2::CENTER_CENTER,
+        if collapsed { ph::CARET_DOWN } else { ph::CARET_UP },
+        theme::regular(15.0),
+        motion::with_alpha(pal.text2, 0.55 + 0.45 * over),
+    );
+    let tip = if collapsed {
+        tr("Show indicator legend")
+    } else {
+        tr("Hide indicator legend")
+    };
+    if resp.on_hover_text(tip).clicked() {
+        chart.legend_collapsed = !collapsed;
+        chart.touch();
+    }
+}
+
+/// A legend's last row when its pane can't fit all the indicators: "N more",
+/// their names in the tooltip, a click opening the Object tree.
+#[allow(clippy::too_many_arguments)]
+fn more_row(
+    ui: &mut Ui,
+    painter: &egui::Painter,
+    chart: &Chart,
+    hidden: &[u64],
+    pos: Pos2,
+    pal: &Palette,
+    t: &Theme,
+    actions: &mut Vec<Action>,
+) {
+    let slot = painter.add(egui::Shape::Noop);
+    let galley = painter.layout_no_wrap(trf!("{} more", hidden.len()), theme::regular(13.5), pal.text2);
+    let r = Rect::from_min_size(pos, galley.size());
+    let resp = ui.interact(
+        r.expand(3.0),
+        Id::new(("legend-more", chart.id, hidden[0])),
+        Sense::click(),
+    );
+    painter.galley(pos, galley, pal.text2);
+    legend_backing(painter, slot, pos, r.right(), STUDY_ROW, pal, t, resp.hovered());
+    let names: Vec<String> = hidden
+        .iter()
+        .filter_map(|u| chart.studies.iter().find(|s| s.uid == *u))
+        .map(|s| chart.study_title(s, false))
+        .collect();
+    if resp.on_hover_text(names.join("\n")).clicked() {
+        actions.push(Action::ObjectTree);
+    }
 }
 
 /// A rate published once a day (the Fed funds rate): a "Daily" tag in
