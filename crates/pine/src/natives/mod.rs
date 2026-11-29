@@ -5,6 +5,7 @@
 
 mod collections;
 mod draw;
+pub(crate) use draw::OMITTED_MASK;
 mod security;
 mod strategy;
 mod ta;

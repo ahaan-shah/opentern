@@ -23,8 +23,8 @@ if barstate.islast
         y0 = ll + step * r
         y1 = y0 + step * 0.86
         hot = r == poc
-        box.new(bar_index - w, y1, bar_index - w + wu, y0, border_color=color.new(#000000, 100), bgcolor=hot ? color.new(#FFB020, 25) : color.new(#00C389, 72))
-        box.new(bar_index - w + wu, y1, bar_index, y0, border_color=color.new(#000000, 100), bgcolor=hot ? color.new(#FFB020, 45) : color.new(#FF4D6A, 72))
+        box.new(bar_index - w, y1, bar_index - w + wu, y0, border_color=na, bgcolor=hot ? color.new(#FFB020, 25) : color.new(#00C389, 72))
+        box.new(bar_index - w + wu, y1, bar_index, y0, border_color=na, bgcolor=hot ? color.new(#FFB020, 45) : color.new(#FF4D6A, 72))
     p = ll + step * (poc + 0.43)
     line.new(bar_index - len, p, bar_index + 1, p, color=color.new(#FFB020, 15), style=line.style_dashed, width=1)
     label.new(bar_index + 1, p, "POC", style=label.style_label_left, color=color.new(#FFB020, 10), textcolor=color.black, size=size.small)

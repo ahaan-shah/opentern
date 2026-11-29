@@ -1033,18 +1033,30 @@ impl X<'_> {
             Some(def) if self.g.quiet && def.effect => Ok(V::Na),
             Some(def) if !def.state => {
                 if def.params != ["*"] {
+                    // Which were left out, for drawings (`natives::OMITTED_MASK`).
+                    let mut mask = 0i64;
                     if names.iter().all(Option::is_none) {
                         // Positional arguments are already in order. The receiver
                         // is present, and omitted parameters must still read as na.
                         debug_assert_eq!(vals.len(), names.len() + 1);
+                        for k in vals.len()..def.params.len() {
+                            mask |= 1 << k;
+                        }
                         if vals.len() < def.params.len() {
                             vals.resize(def.params.len(), V::Na);
                         }
                     } else {
-                        vals = order_args(def.name, def.params, vals, names)?
-                            .into_iter()
-                            .map(Option::unwrap_or_default)
-                            .collect();
+                        let ordered = order_args(def.name, def.params, vals, names)?;
+                        for (k, v) in ordered.iter().enumerate() {
+                            if v.is_none() {
+                                mask |= 1 << k;
+                            }
+                        }
+                        vals = ordered.into_iter().map(Option::unwrap_or_default).collect();
+                    }
+                    if natives::OMITTED_MASK.contains(&def.name) {
+                        vals.resize(def.params.len(), V::Na);
+                        vals.push(V::Int(mask));
                     }
                 }
                 let mut none = None;

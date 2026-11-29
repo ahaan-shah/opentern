@@ -2597,16 +2597,28 @@ impl Cx {
             args = &own;
         }
         let bound = bind(def.name, def.params, args, self.line)?;
-        if let Some(k) = natives::missing(def, &bound.iter().map(|b| b.is_some()).collect::<Vec<_>>()) {
+        let given: Vec<bool> = bound.iter().map(|b| b.is_some()).collect();
+        if let Some(k) = natives::missing(def, &given) {
             return Err(self.err(format!("{}() needs a value for \"{}\".", def.name, def.params[k])));
         }
-        bound
+        let mut out: Vec<E> = bound
             .into_iter()
             .map(|a| match a {
                 Some(e) => self.expr(e),
                 None => Ok(E::K(V::Na)),
             })
-            .collect()
+            .collect::<R<_>>()?;
+        // Drawings tell a colour left out (the default) from an explicit
+        // `na` (none): the left-out ones as a mask after the arguments.
+        if natives::OMITTED_MASK.contains(&def.name) {
+            let mask = given
+                .iter()
+                .enumerate()
+                .filter(|(_, g)| !**g)
+                .fold(0i64, |m, (k, _)| m | (1 << k));
+            out.push(E::K(V::Int(mask)));
+        }
+        Ok(out)
     }
 
     /// Which of the functions declared as `name` takes `args`: the first

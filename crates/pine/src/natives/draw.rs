@@ -16,11 +16,41 @@ type R = Result<V, String>;
 const BLUE: u32 = 0x2196_F3FF;
 const BLACK: u32 = 0x363A_45FF;
 
-fn color_or(v: &V, d: u32) -> u32 {
-    match v {
-        V::Color(c) => *c,
-        V::Na => d,
-        _ => d,
+/// Drawing constructors that get a mask of the arguments left out after
+/// their own (the compiler adds it): a colour left out is Pine's default,
+/// an `na` one is none (`box.new(border_color = na)` has no border).
+pub(crate) const OMITTED_MASK: &[&str] = &[
+    "label.new",
+    "line.new",
+    "box.new",
+    "table.cell",
+    "linefill.new",
+    "polyline.new",
+];
+
+/// Which of `n` parameters were left out (none known: all were given).
+fn left_out(a: &[V], n: usize) -> i64 {
+    match a.get(n) {
+        Some(V::Int(m)) => *m,
+        _ => 0,
+    }
+}
+
+/// The mask as `shifted` moves the arguments: positional ones after the
+/// points move past the coordinates they replace (those are filled in).
+fn shifted_mask(mask: i64, points: usize, shift: usize) -> i64 {
+    if is_named(mask, points, shift) {
+        return mask;
+    }
+    (mask & ((1 << points) - 1)) | ((mask >> points) << shift)
+}
+
+/// Colour argument `k`: Pine's default when left out, none when `na`.
+fn color_arg(a: &[V], k: usize, mask: i64, default: u32) -> u32 {
+    if mask & (1 << k) != 0 {
+        default
+    } else {
+        color_or_none(arg(a, k))
     }
 }
 
@@ -233,11 +263,15 @@ const BOX: &[&str] = &[
 
 /// Arguments of an overload taking points first: positional ones moved
 /// past the coordinates they replace (`shift` slots), named ones as they are.
-fn shifted(a: &[V], points: usize, shift: usize) -> Vec<V> {
-    // Positional use leaves the slots after the points filled; named use
-    // leaves the coordinate slots the points replaced empty.
-    let named = a.iter().skip(points).take(shift - points).all(|v| matches!(v, V::Na));
-    if named {
+/// Positional use fills the slots after the points; named use leaves the
+/// coordinate slots the points replaced out (a positional `na` there is
+/// still positional, so this goes by what was left out, not by value).
+fn is_named(mask: i64, points: usize, shift: usize) -> bool {
+    (points..shift).all(|k| mask & (1 << k) != 0)
+}
+
+fn shifted(a: &[V], mask: i64, points: usize, shift: usize) -> Vec<V> {
+    if is_named(mask, points, shift) {
         return a.to_vec();
     }
     let mut out = vec![V::Na; shift];
@@ -275,9 +309,11 @@ pub(crate) fn defs() -> Vec<NatDef> {
         }),
         // ------------------------------------------------------------ label
         d("label.new", LABEL, |g, a, _| {
+            let mut mask = left_out(a, LABEL.len());
             let a = if is_point(g, arg(a, 0)) {
                 let p = point(g, arg(a, 0)).expect("a point");
-                let mut b = shifted(a, 1, 2);
+                let mut b = shifted(a, mask, 1, 2);
+                mask = shifted_mask(mask, 1, 2);
                 let loc = xloc(arg(&b, 3));
                 b[0] = V::Int(point_x(p, loc));
                 b[1] = V::Float(p.2);
@@ -292,9 +328,9 @@ pub(crate) fn defs() -> Vec<NatDef> {
                 yloc: name(arg(&a, 4), "yloc.", "price"),
                 text: text(arg(&a, 2)),
                 style: name(arg(&a, 6), "label.style_", "label_down"),
-                color: color_or(arg(&a, 5), BLUE),
+                color: color_arg(&a, 5, mask, BLUE),
                 // v6 made it white.
-                textcolor: color_or(arg(&a, 7), if g.version >= 6 { 0xFFFF_FFFF } else { BLACK }),
+                textcolor: color_arg(&a, 7, mask, if g.version >= 6 { 0xFFFF_FFFF } else { BLACK }),
                 size: name(arg(&a, 8), "size.", "normal"),
                 textalign: name(arg(&a, 9), "text.align_", "center"),
                 tooltip: text(arg(&a, 10)),
@@ -373,9 +409,11 @@ pub(crate) fn defs() -> Vec<NatDef> {
         d("label.all", &[], |g, _, _| all(g, DrawKind::Label)).var(),
         // ------------------------------------------------------------ line
         d("line.new", LINE, |g, a, _| {
+            let mut mask = left_out(a, LINE.len());
             let a = if is_point(g, arg(a, 0)) && is_point(g, arg(a, 1)) {
                 let (p1, p2) = (point(g, arg(a, 0)).expect("p1"), point(g, arg(a, 1)).expect("p2"));
-                let mut b = shifted(a, 2, 4);
+                let mut b = shifted(a, mask, 2, 4);
+                mask = shifted_mask(mask, 2, 4);
                 let loc = xloc(arg(&b, 4));
                 b[0] = V::Int(point_x(p1, loc));
                 b[1] = V::Float(p1.2);
@@ -392,7 +430,7 @@ pub(crate) fn defs() -> Vec<NatDef> {
                 y2: num(&a, 3),
                 xloc: xloc(arg(&a, 4)),
                 extend: name(arg(&a, 5), "extend.", "none"),
-                color: color_or(arg(&a, 6), BLUE),
+                color: color_arg(&a, 6, mask, BLUE),
                 style: name(arg(&a, 7), "line.style_", "solid"),
                 width: arg(&a, 8).f_or(1.0),
             };
@@ -472,9 +510,11 @@ pub(crate) fn defs() -> Vec<NatDef> {
         d("line.all", &[], |g, _, _| all(g, DrawKind::Line)).var(),
         // ------------------------------------------------------------ box
         d("box.new", BOX, |g, a, _| {
+            let mut mask = left_out(a, BOX.len());
             let a = if is_point(g, arg(a, 0)) && is_point(g, arg(a, 1)) {
                 let (p1, p2) = (point(g, arg(a, 0)).expect("p1"), point(g, arg(a, 1)).expect("p2"));
-                let mut b = shifted(a, 2, 4);
+                let mut b = shifted(a, mask, 2, 4);
+                mask = shifted_mask(mask, 2, 4);
                 let loc = xloc(arg(&b, 8));
                 b[0] = V::Int(point_x(p1, loc));
                 b[1] = V::Float(p1.2);
@@ -489,15 +529,15 @@ pub(crate) fn defs() -> Vec<NatDef> {
                 top: num(&a, 1),
                 right: int_x(arg(&a, 2)),
                 bottom: num(&a, 3),
-                border_color: color_or(arg(&a, 4), BLUE),
+                border_color: color_arg(&a, 4, mask, BLUE),
                 border_width: arg(&a, 5).f_or(1.0),
                 border_style: name(arg(&a, 6), "line.style_", "solid"),
                 extend: name(arg(&a, 7), "extend.", "none"),
                 xloc: xloc(arg(&a, 8)),
-                bgcolor: color_or(arg(&a, 9), BLUE),
+                bgcolor: color_arg(&a, 9, mask, BLUE),
                 text: text(arg(&a, 10)),
                 text_size: name(arg(&a, 11), "size.", "auto"),
-                text_color: color_or(arg(&a, 12), BLACK),
+                text_color: color_arg(&a, 12, mask, BLACK),
                 text_halign: name(arg(&a, 13), "text.align_", "center"),
                 text_valign: name(arg(&a, 14), "text.align_", "center"),
             };
@@ -644,7 +684,7 @@ pub(crate) fn defs() -> Vec<NatDef> {
                     text: text(arg(a, 3)),
                     width: arg(a, 4).f_or(0.0),
                     height: arg(a, 5).f_or(0.0),
-                    text_color: color_or(arg(a, 6), BLACK),
+                    text_color: color_arg(a, 6, left_out(a, 14), BLACK),
                     text_halign: name(arg(a, 7), "text.align_", "center"),
                     text_valign: name(arg(a, 8), "text.align_", "center"),
                     text_size: name(arg(a, 9), "size.", "normal"),
@@ -798,7 +838,7 @@ pub(crate) fn defs() -> Vec<NatDef> {
             let (V::Ref(l1), V::Ref(l2)) = (arg(a, 0), arg(a, 1)) else {
                 return Ok(V::Na);
             };
-            let c = color_or(arg(a, 2), value::with_transp(BLUE, 70.0));
+            let c = color_arg(a, 2, left_out(a, 3), value::with_transp(BLUE, 70.0));
             Ok(V::Ref(g.heap.draw(
                 DrawKind::Linefill,
                 Obj::Linefill {
@@ -873,7 +913,7 @@ pub(crate) fn defs() -> Vec<NatDef> {
                     xloc: loc,
                     curved: super::bool_or(a, 1, false),
                     closed: super::bool_or(a, 2, false),
-                    line_color: color_or(arg(a, 4), BLUE),
+                    line_color: color_arg(a, 4, left_out(a, 9), BLUE),
                     fill_color: color_or_none(arg(a, 5)),
                     line_style: name(arg(a, 6), "line.style_", "solid"),
                     line_width: arg(a, 7).f_or(1.0),
