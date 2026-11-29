@@ -4464,9 +4464,6 @@ msgstr "Essais"
 msgid "S&P 500"
 msgstr ""
 
-msgid "SAVED"
-msgstr "ENREGISTRÉS"
-
 msgid "SCALE"
 msgstr "ÉCHELLE"
 
@@ -6251,9 +6248,6 @@ msgstr "{0}\n{1} % de la carte\n{2} : {3}"
 
 msgid "{0}   Move to section"
 msgstr "{0}   Déplacer vers une section"
-
-msgid "{0}  (default)"
-msgstr "{0}  (par défaut)"
 
 msgid "{0}  Add a watchlist"
 msgstr "{0}  Ajouter une liste"

@@ -4464,9 +4464,6 @@ msgstr ""
 msgid "S&P 500"
 msgstr ""
 
-msgid "SAVED"
-msgstr ""
-
 msgid "SCALE"
 msgstr ""
 
@@ -6250,9 +6247,6 @@ msgid "{0}\n{1}% of the map\n{2}: {3}"
 msgstr ""
 
 msgid "{0}   Move to section"
-msgstr ""
-
-msgid "{0}  (default)"
 msgstr ""
 
 msgid "{0}  Add a watchlist"

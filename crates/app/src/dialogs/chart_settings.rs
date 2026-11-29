@@ -12,7 +12,7 @@ use crate::i18n::{tr, trf};
 use crate::icons::ph;
 use crate::motion;
 use crate::theme::{self, Theme};
-use egui::{Align, Align2, CornerRadius, Layout, Sense, Ui, pos2, vec2};
+use egui::{Align, Align2, CornerRadius, Layout, Rect, Sense, Ui, pos2, vec2};
 use opentern_series::Rgba;
 use opentern_series::study::LineStyle;
 
@@ -54,6 +54,7 @@ impl ChartSettings {
             None,
             &trf!("Template  {}", ph::CARET_DOWN),
         );
+        app.still_open(ui, &resp, "chart-template");
         egui::Popup::menu(&resp).show(|ui| {
             use crate::widgets as w;
             ui.set_width(250.0);
@@ -83,43 +84,58 @@ impl ChartSettings {
             let templates = app.store.templates("chart").to_vec();
             if !templates.is_empty() {
                 w::menu_rule(ui, t);
-                w::menu_heading(ui, t, tr("SAVED"));
             }
+            // Like the indicator templates: the whole row applies it, the
+            // star (filled for the default) sits where an icon would, and
+            // the bin shows on hover at the end.
             for tpl in templates {
-                ui.horizontal(|ui| {
-                    let label = if tpl.is_default {
-                        trf!("{}  (default)", tpl.name)
-                    } else {
-                        tpl.name.clone()
-                    };
-                    if crate::widgets::eased(ui, egui::Button::new(label)).clicked()
-                        && let Ok(s) = serde_json::from_str::<ChartStyle>(&tpl.json)
-                    {
-                        self.style = s;
-                        changed = true;
-                        ui.close();
-                    }
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if crate::widgets::eased(ui, egui::Button::new(ph::TRASH).small()).clicked() {
-                            app.delete_template(TemplateKind::Chart, &tpl.name);
-                        }
-                        let tip = if tpl.is_default {
-                            tr("Stop using as default")
-                        } else {
-                            tr("Use for new charts")
-                        };
-                        let star = if tpl.is_default { "★" } else { "☆" };
-                        if crate::widgets::eased(ui, egui::Button::new(star).small())
-                            .on_hover_text(tip)
-                            .clicked()
-                        {
-                            app.set_default_template(
-                                TemplateKind::Chart,
-                                (!tpl.is_default).then_some(tpl.name.as_str()),
-                            );
-                        }
-                    });
-                });
+                let resp = w::menu_item_trailing(ui, t, Some(" "), &tpl.name, "", false, 28.0);
+                let star_r = Rect::from_center_size(resp.rect.left_center() + vec2(18.0, 0.0), vec2(24.0, 24.0));
+                let star = ui.interact(star_r, resp.id.with("star"), Sense::click());
+                let c = if tpl.is_default {
+                    t.warn
+                } else {
+                    motion::lerp_color(t.text3, t.text, motion::hover(&star))
+                };
+                if tpl.is_default {
+                    w::filled_star(ui.painter(), star_r.center(), 6.5, c);
+                } else {
+                    ui.painter().text(
+                        star_r.center(),
+                        Align2::CENTER_CENTER,
+                        ph::STAR,
+                        theme::regular(14.0),
+                        c,
+                    );
+                }
+                let bin = Rect::from_center_size(resp.rect.right_center() - vec2(16.0, 0.0), vec2(24.0, 24.0));
+                let b = ui.interact(bin, resp.id.with("del"), Sense::click());
+                let near = motion::hover_if(&resp, resp.hovered() || b.hovered() || star.hovered());
+                if near > 0.0 {
+                    ui.painter().text(
+                        bin.center(),
+                        Align2::CENTER_CENTER,
+                        ph::TRASH,
+                        theme::regular(14.0),
+                        motion::with_alpha(motion::lerp_color(t.text3, t.neg, motion::hover(&b)), near),
+                    );
+                }
+                let tip = if tpl.is_default {
+                    tr("Stop using as default")
+                } else {
+                    tr("Use for new charts")
+                };
+                if star.on_hover_text(tip).clicked() {
+                    app.set_default_template(TemplateKind::Chart, (!tpl.is_default).then_some(tpl.name.as_str()));
+                } else if b.on_hover_text(tr("Delete")).clicked() {
+                    app.delete_template(TemplateKind::Chart, &tpl.name);
+                } else if resp.clicked()
+                    && let Ok(s) = serde_json::from_str::<ChartStyle>(&tpl.json)
+                {
+                    self.style = s;
+                    changed = true;
+                    ui.close();
+                }
             }
         });
         changed
@@ -514,4 +530,58 @@ fn canvas_tab(ui: &mut Ui, t: &Theme, s: &mut ChartStyle) -> bool {
     changed |= crate::widgets::checkbox(ui, &mut s.watermark, tr("Symbol watermark")).changed();
     let _ = c32;
     changed
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::chart::ChartStyle;
+    use crate::chart::style::SeriesKind;
+    use crate::drive::Driver;
+    use crate::i18n::trf;
+    use crate::icons::ph;
+    use egui::vec2;
+
+    /// A saved chart template applies from anywhere on its row, not just
+    /// its name; the star makes it the default, the bin deletes it.
+    #[test]
+    fn chart_template_rows_click_anywhere() {
+        let mut d = Driver::new("chart-templates");
+        let wide = ChartStyle {
+            kind: SeriesKind::ALL
+                .into_iter()
+                .find(|k| *k != d.app.chart.style.kind)
+                .unwrap(),
+            ..ChartStyle::default()
+        };
+        let kind = wide.kind;
+        d.app
+            .store
+            .save_template("chart", "Wide", &serde_json::to_string(&wide).unwrap())
+            .unwrap();
+        d.app.modal = Some(super::super::Modal::ChartSettings(super::ChartSettings::new(&d.app)));
+        d.frame(vec![]);
+        let open = |d: &mut Driver| {
+            let at = d
+                .text_rect(&trf!("Template  {}", ph::CARET_DOWN))
+                .expect("Template button")
+                .center();
+            d.click(at);
+            d.text_rect("Wide").expect("the saved template")
+        };
+        // The star, left of the name.
+        let name = open(&mut d);
+        d.click(name.left_center() - vec2(18.0, 0.0));
+        assert!(d.app.store.templates("chart")[0].is_default);
+        assert_ne!(d.app.chart.style.kind, kind, "the star doesn't apply it");
+        // Blank space at the row's middle applies it.
+        let name = d.text_rect("Wide").unwrap_or_else(|| open(&mut d));
+        d.click(name.right_center() + vec2(80.0, 0.0));
+        assert_eq!(d.app.chart.style.kind, kind);
+        // The bin at the row's end.
+        let name = open(&mut d);
+        let bin = name.left_center() + vec2(-36.0 + 250.0 - 16.0, 0.0);
+        d.move_to(bin);
+        d.click(bin);
+        assert!(d.app.store.templates("chart").is_empty());
+    }
 }

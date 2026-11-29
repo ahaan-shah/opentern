@@ -4464,9 +4464,6 @@ msgstr "Прогоны"
 msgid "S&P 500"
 msgstr ""
 
-msgid "SAVED"
-msgstr "СОХРАНЁННЫЕ"
-
 msgid "SCALE"
 msgstr "ШКАЛА"
 
@@ -6251,9 +6248,6 @@ msgstr "{0}\n{1}% карты\n{2}: {3}"
 
 msgid "{0}   Move to section"
 msgstr "{0}   В раздел"
-
-msgid "{0}  (default)"
-msgstr "{0}  (по умолчанию)"
 
 msgid "{0}  Add a watchlist"
 msgstr "{0}  Добавить список"

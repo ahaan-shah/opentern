@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **Chart templates menu.** Saved chart templates are rows like the indicator templates: click anywhere on one to apply it, the star in front makes it the default for new charts (filled when it is), and the bin shows when you point at it.
+
 ## 0.3.9 (2026-11-29)
 
 Workspaces, text on lines and boxes, alert lines on the chart, position size, several drawings at once, resizable charts, heavy scripts that no longer freeze the app, and scales that zoom as on TradingView.

@@ -4464,9 +4464,6 @@ msgstr "Körningar"
 msgid "S&P 500"
 msgstr ""
 
-msgid "SAVED"
-msgstr "SPARADE"
-
 msgid "SCALE"
 msgstr "SKALA"
 
@@ -6251,9 +6248,6 @@ msgstr "{0}\n{1} % av kartan\n{2}: {3}"
 
 msgid "{0}   Move to section"
 msgstr "{0}   Flytta till avsnitt"
-
-msgid "{0}  (default)"
-msgstr "{0}  (standard)"
 
 msgid "{0}  Add a watchlist"
 msgstr "{0}  Lägg till en bevakningslista"
