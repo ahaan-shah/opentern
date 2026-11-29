@@ -284,7 +284,10 @@ pub fn radio<V: PartialEq>(ui: &mut Ui, current: &mut V, value: V, label: impl I
         egui::TextStyle::Body,
     );
     let d = 17.0;
-    let size = vec2(d + 8.0 + galley.size().x, galley.size().y.max(24.0));
+    // The ring sits a little in from the edge, so a clip at the edge (a
+    // scroll area's) doesn't shave its stroke.
+    let inset = 2.0;
+    let size = vec2(inset + d + 8.0 + galley.size().x, galley.size().y.max(24.0));
     let (rect, mut resp) = ui.allocate_exact_size(size, Sense::click());
     let mut sel = *current == value;
     if resp.clicked() && !sel {
@@ -296,7 +299,7 @@ pub fn radio<V: PartialEq>(ui: &mut Ui, current: &mut V, value: V, label: impl I
     let hover = motion::toggle(ui.ctx(), resp.id.with("h"), resp.hovered(), motion::MICRO);
     if ui.is_rect_visible(rect) {
         let p = ui.painter();
-        let c = egui::pos2(rect.left() + d / 2.0, rect.center().y);
+        let c = egui::pos2(rect.left() + inset + d / 2.0, rect.center().y);
         // A ring that turns the accent when picked, with an accent dot
         // growing in its middle (no solid disc with a dark dot).
         let a = accent(&v);
@@ -310,7 +313,7 @@ pub fn radio<V: PartialEq>(ui: &mut Ui, current: &mut V, value: V, label: impl I
         if k > 0.01 {
             p.circle_filled(c, 4.2 * k, a);
         }
-        let pos = egui::pos2(rect.left() + d + 8.0, rect.center().y - galley.size().y / 2.0);
+        let pos = egui::pos2(rect.left() + inset + d + 8.0, rect.center().y - galley.size().y / 2.0);
         p.galley(pos, galley, v.text_color());
     }
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)

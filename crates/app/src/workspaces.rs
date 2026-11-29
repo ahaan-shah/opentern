@@ -179,7 +179,7 @@ impl App {
         }
     }
 
-    /// Ctrl+T: a new workspace after this one: a blank chart (on the
+    /// Ctrl+T: a new workspace at the end of the row: a blank chart (on the
     /// active chart's interval, with volume) and symbol search open to
     /// fill it.
     pub fn new_workspace(&mut self) {
@@ -201,7 +201,7 @@ impl App {
             charts: vec![c.state()],
         };
         self.insert_workspace(
-            self.ws.current + 1,
+            self.ws.list.len(),
             Ws {
                 name: None,
                 saved: Some(layout),
@@ -346,6 +346,29 @@ impl App {
                 c.style_given = Some(style.clone());
             }
         });
+    }
+
+    /// Chart settings' "Apply to all charts": `style` on every chart of
+    /// every workspace in this layout. They all follow workspace 1's look
+    /// again afterwards.
+    pub(crate) fn style_everywhere(&mut self, style: &crate::chart::style::ChartStyle) {
+        let first = self.ws.current == 0;
+        self.each_chart(|a| {
+            a.set_chart_style(style.clone());
+            a.chart.style_own = false;
+            a.chart.style_given = (!first).then(|| style.clone());
+        });
+        let current = self.ws.current;
+        for (i, w) in self.ws.list.iter_mut().enumerate() {
+            if i == current {
+                continue;
+            }
+            for c in w.saved.iter_mut().flat_map(|s| s.charts.iter_mut()) {
+                c.style = style.clone();
+                c.own_style = false;
+            }
+        }
+        self.ws.changed += 1;
     }
 
     /// Workspace `i`'s main chart's look (Chart settings).
@@ -671,6 +694,52 @@ mod tests {
         let back = LayoutSet::parse(&j).unwrap();
         assert_eq!(back.workspaces.len(), 1);
         assert_eq!(back.current, 0);
+    }
+
+    /// "Apply to all charts" reaches every chart of the grid and the
+    /// workspaces not shown.
+    #[test]
+    fn a_look_applied_to_all_charts() {
+        let mut d = crate::drive::Driver::new("style-everywhere");
+        d.app.new_workspace();
+        d.frame(vec![]);
+        d.app.set_grid(Grid::TwoCols);
+        d.frame(vec![]);
+        d.app.switch_workspace(0);
+        d.frame(vec![]);
+        let mut st = d.app.chart.style.clone();
+        st.up_body = opentern_series::Rgba::hex(0x123456);
+        d.app.style_everywhere(&st);
+        let mut seen = 0;
+        d.app.each_chart(|a| {
+            assert_eq!(a.chart.style.up_body, st.up_body);
+            seen += 1;
+        });
+        assert!(seen >= 1);
+        let other = d.app.ws.list[1].saved.as_ref().expect("saved");
+        assert_eq!(other.charts.len(), 2, "both charts of its grid");
+        assert!(
+            other
+                .charts
+                .iter()
+                .all(|c| c.style.up_body == st.up_body && !c.own_style)
+        );
+    }
+
+    /// A new workspace goes at the end of the row, whichever one is shown.
+    #[test]
+    fn new_workspaces_go_last() {
+        let mut d = crate::drive::Driver::new("ws-last");
+        d.app.new_workspace();
+        d.app.modal = None;
+        d.app.new_workspace();
+        d.app.modal = None;
+        assert_eq!(d.app.ws.list.len(), 3);
+        d.app.switch_workspace(0);
+        d.frame(vec![]);
+        d.app.new_workspace();
+        assert_eq!(d.app.ws.list.len(), 4);
+        assert_eq!(d.app.ws.current, 3, "the new one, at the end");
     }
 
     #[test]

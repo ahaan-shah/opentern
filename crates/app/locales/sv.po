@@ -443,6 +443,9 @@ msgstr "Anteckningsverktyg"
 msgid "Answer a prompt"
 msgstr "Svara på en fråga"
 
+msgid "Any alert() call"
+msgstr "Valfritt alert()-anrop"
+
 msgid "Any colour you like"
 msgstr "Vilken färg du vill"
 
@@ -463,6 +466,9 @@ msgstr "Använd bästa"
 
 msgid "Apply defaults"
 msgstr "Använd standard"
+
+msgid "Apply to all charts"
+msgstr "Använd på alla diagram"
 
 msgid "Apr"
 msgstr "apr"
@@ -1674,10 +1680,6 @@ msgstr "Ritinställningar"
 msgid "Drawing tools"
 msgstr "Ritverktyg"
 
-#, message
-msgid "Drawing: {0} #{1}"
-msgstr "Ritning: {0} #{1}"
-
 msgid "Drawings"
 msgstr "Ritningar"
 
@@ -1849,6 +1851,9 @@ msgstr "Europa"
 
 msgid "Even trades"
 msgstr "Nollaffärer"
+
+msgid "Every chart in this layout, in all its workspaces"
+msgstr "Alla diagram i den här layouten, i alla dess arbetsytor"
 
 msgid "Every combination"
 msgstr "Alla kombinationer"
@@ -2401,6 +2406,9 @@ msgstr "Intervall"
 msgid "It ended with code {n}."
 msgstr "Det slutade med kod {n}."
 
+msgid "Italic"
+msgstr "Kursiv"
+
 msgid "JSON"
 msgstr ""
 
@@ -2603,8 +2611,14 @@ msgstr "Linjebrott"
 msgid "Line color"
 msgstr "Linjefärg"
 
+msgid "Line style: {0}"
+msgstr "Linjestil: {0}"
+
 msgid "Line width"
 msgstr "Linjebredd"
+
+msgid "Line width: {0}px"
+msgstr "Linjebredd: {0}px"
 
 msgid "Line with breaks"
 msgstr "Linje med avbrott"
@@ -3306,6 +3320,9 @@ msgstr "Nyheter"
 msgid "Next earnings {0}\nEstimate {1}"
 msgstr "Nästa rapport {0}\nPrognos {1}"
 
+msgid "Next layout"
+msgstr "Nästa layout"
+
 #, message
 msgid "Next rebalance {0} (1 April and 1 October)."
 msgstr "Nästa omviktning {0} (1 april och 1 oktober)."
@@ -3976,6 +3993,9 @@ msgstr "Tryck på tangenterna"
 msgid "Previous 7 days"
 msgstr "Senaste 7 dagarna"
 
+msgid "Previous layout"
+msgstr "Föregående layout"
+
 msgid "Previous workspace"
 msgstr "Föregående arbetsyta"
 
@@ -4013,10 +4033,6 @@ msgstr "Pris {0} linjen"
 #, message
 msgid "Price {0} {1}"
 msgstr "Pris {0} {1}"
-
-#, message
-msgid "Price: {0}"
-msgstr "Pris: {0}"
 
 msgid "Prices"
 msgstr "Priser"
@@ -6383,10 +6399,6 @@ msgstr "{0}-timmarsgräns"
 msgid "{0}: Yahoo no longer has this symbol; it may have been renamed or delisted. It counts at its last price. Replace it with Edit."
 msgstr "{0}: Yahoo har inte längre symbolen; den kan ha bytt namn eller avnoterats. Den räknas med sitt senaste pris. Ersätt den med Redigera."
 
-#, message
-msgid "{0}: any alert() call"
-msgstr "{0}: valfritt alert()-anrop"
-
 msgid "{0}d ago"
 msgstr "{0} d sedan"
 
@@ -6558,7 +6570,4 @@ msgid "{w} windows × {p} runs on the chart's {n} bars."
 msgstr "{w} fönster × {p} körningar på diagrammets {n} staplar."
 
 msgid "{w}px"
-msgstr ""
-
-msgid "{x}px"
 msgstr ""

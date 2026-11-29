@@ -159,7 +159,7 @@ São Paulo), dividends and splits are built in. Everything is free until you
 choose to add a paid provider.
 
 **Everything else.**
-- 16 themes, 8 light and 8 dark, that crossfade when you switch, and 9 interface fonts.
+- 12 themes in dark and light pairs (the moon and sun button switches to the other of the pair) that crossfade when you switch, and 9 interface fonts. Each chart keeps its own colours for each theme.
 - In English, German, Spanish, French, Portuguese, Swedish, Russian, Hindi, Japanese and Simplified Chinese.
 - A screener over any watchlist, with 1-week to 1-year performance columns and an
   optional script column.

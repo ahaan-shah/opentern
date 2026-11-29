@@ -2475,6 +2475,33 @@ mod formula_tests {
         assert!(bad.is_empty(), "{bad:#?}");
     }
 
+    /// The right-click menu can hang over the next chart; its buttons
+    /// still work there instead of switching to that chart.
+    #[test]
+    fn chart_menu_over_another_chart_works() {
+        use crate::i18n::tr;
+        use crate::multi::Grid;
+        let mut d = Driver::new("multi-menu");
+        d.app.set_grid(Grid::TwoCols);
+        d.frame(vec![]);
+        d.frame(vec![]);
+        let full = d.app.grid_rect;
+        let mid = full.left() + full.width() * 0.5;
+        assert_eq!(d.app.active, 0);
+        d.wait(|a| !a.chart.bars.is_empty());
+        d.right_click(d.at(0.9, 0.5));
+        d.frame(vec![]);
+        assert!(d.app.chart_menu.is_some());
+        // The row reaches past its text, over the right-hand chart.
+        let text = d.text_rect(tr("Chart settings")).expect("Chart settings");
+        let at = pos2(mid + 12.0, text.center().y);
+        let menu = d.app.chart_menu.expect("open").1;
+        assert!(menu.x < mid && menu.x + 200.0 > at.x, "the menu crosses the edge");
+        d.click(at);
+        assert_eq!(d.app.active, 0, "still the chart it was opened on");
+        assert!(matches!(d.app.modal, Some(crate::dialogs::Modal::ChartSettings(_))));
+    }
+
     #[test]
     fn charts_resize_switch_and_maximize() {
         use crate::multi::Grid;

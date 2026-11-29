@@ -384,7 +384,7 @@ impl App {
         if let Ok(v) = std::env::var("OPENTERN_STILL") {
             // `light`, or `theme:<name>` (e.g. theme:Tokyo Night) for screenshots.
             let name = v.split(',').find_map(|p| match p {
-                "light" => Some("Opentern Light"),
+                "light" => Some("Tern Light"),
                 p => p.strip_prefix("theme:"),
             });
             if let Some(name) = name {
@@ -784,7 +784,8 @@ impl App {
     }
 
     pub fn toggle_dark(&mut self, ctx: &egui::Context) {
-        let name = if self.t().dark { "Opentern Light" } else { "Tern Dark" };
+        // The other one of the theme's pair.
+        let name = self.t().pair;
         self.set_theme(ctx, name);
     }
 
@@ -1568,6 +1569,8 @@ impl App {
                 along: Along::Middle,
                 side: Side::On,
             });
+            list[3].style.italic = true;
+            list[3].style.text_color = Some(opentern_series::Rgba::hex(0xF57C00));
             list[4].style.font = 22;
             list[4].style.bold = true;
             list[4].style.angle = -28.0;
@@ -2125,6 +2128,8 @@ impl App {
             Action::CloseWorkspace => self.close_workspace(self.ws.current),
             Action::ReopenWorkspace => self.reopen_workspace(),
             Action::Workspace(n) => self.switch_workspace(n as usize - 1),
+            Action::NextLayout => self.step_layout(1),
+            Action::PrevLayout => self.step_layout(-1),
             Action::ChartLeft => self.step_chart(-1, 0),
             Action::ChartRight => self.step_chart(1, 0),
             Action::ChartUp => self.step_chart(0, -1),

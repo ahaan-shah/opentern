@@ -48,6 +48,19 @@ impl App {
         let _ = self.store.set_value("layout_id", &id.to_string());
     }
 
+    /// Opens the saved layout `by` places on from this one (in the layout
+    /// menu's order, wrapping round).
+    pub fn step_layout(&mut self, by: isize) {
+        let ids: Vec<i64> = self.store.layouts().iter().map(|l| l.id).collect();
+        let Some(k) = ids.iter().position(|id| *id == self.layout_id) else {
+            return;
+        };
+        let n = ids.len() as isize;
+        if n > 1 {
+            self.load_layout(ids[(k as isize + by).rem_euclid(n) as usize]);
+        }
+    }
+
     /// A fresh layout: Bitcoin hourly with volume.
     pub fn new_layout(&mut self) {
         self.save_layout_now();
@@ -166,5 +179,24 @@ impl App {
         if let Some(id) = delete {
             let _ = self.store.delete_layout(id);
         }
+    }
+}
+
+#[cfg(test)]
+mod step_tests {
+    /// Next and previous layout go round the saved ones.
+    #[test]
+    fn layouts_step_round() {
+        let mut d = crate::drive::Driver::new("layout-step");
+        d.app.save_layout_now();
+        let first = d.app.layout_id;
+        d.app.new_layout();
+        d.frame(vec![]);
+        let second = d.app.layout_id;
+        assert_ne!(first, second);
+        d.app.step_layout(1);
+        assert_eq!(d.app.layout_id, first, "wraps round");
+        d.app.step_layout(-1);
+        assert_eq!(d.app.layout_id, second);
     }
 }

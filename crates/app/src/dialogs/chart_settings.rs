@@ -28,7 +28,12 @@ pub struct ChartSettings {
     tab: Tab,
     orig: ChartStyle,
     style: ChartStyle,
+    /// Apply to every chart in the layout (all workspaces), remembered.
+    all: bool,
 }
+
+/// Where "Apply to all charts" is remembered.
+const ALL_KEY: &str = "chart_settings_all";
 
 impl ChartSettings {
     pub fn new(app: &App) -> ChartSettings {
@@ -36,11 +41,22 @@ impl ChartSettings {
             tab: Tab::Symbol,
             orig: app.chart.style.clone(),
             style: app.chart.style.clone(),
+            all: app.store.value(ALL_KEY).is_some_and(|v| v == "1"),
         }
     }
 
     pub fn cancel(&self, app: &mut App) {
         app.set_chart_style(self.orig.clone());
+    }
+
+    /// The "Apply to all charts" switch, beside the Template button.
+    fn all_toggle(&mut self, ui: &mut Ui, app: &mut App) {
+        ui.add_space(8.0);
+        let r = crate::widgets::checkbox(ui, &mut self.all, tr("Apply to all charts"))
+            .on_hover_text(tr("Every chart in this layout, in all its workspaces"));
+        if r.changed() {
+            let _ = app.store.set_value(ALL_KEY, if self.all { "1" } else { "0" });
+        }
     }
 
     /// The Template button and its menu (save, defaults, saved ones).
@@ -78,6 +94,7 @@ impl ChartSettings {
             .clicked()
             {
                 self.style = ChartStyle::default();
+                self.style.follow_theme(t.name);
                 changed = true;
                 ui.close();
             }
@@ -130,8 +147,9 @@ impl ChartSettings {
                 } else if b.on_hover_text(tr("Delete")).clicked() {
                     app.delete_template(TemplateKind::Chart, &tpl.name);
                 } else if resp.clicked()
-                    && let Ok(s) = serde_json::from_str::<ChartStyle>(&tpl.json)
+                    && let Ok(mut s) = serde_json::from_str::<ChartStyle>(&tpl.json)
                 {
+                    s.follow_theme(t.name);
                     self.style = s;
                     changed = true;
                     ui.close();
@@ -173,9 +191,14 @@ impl ChartSettings {
             if self.template_menu(ui, app, t) {
                 changed = true;
             }
+            self.all_toggle(ui, app);
         });
         if changed {
-            app.set_chart_style(self.style.clone());
+            if self.all {
+                app.style_everywhere(&self.style);
+            } else {
+                app.set_chart_style(self.style.clone());
+            }
         }
     }
 
@@ -237,8 +260,12 @@ impl ChartSettings {
                 if self.template_menu(ui, app, t) {
                     changed = true;
                 }
+                self.all_toggle(ui, app);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if crate::widgets::primary(ui, tr("Ok")).clicked() {
+                        if self.all {
+                            app.style_everywhere(&self.style);
+                        }
                         done = Done::Close;
                     }
                     if crate::widgets::secondary(ui, tr("Cancel")).clicked() {

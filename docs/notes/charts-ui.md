@@ -50,7 +50,28 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   (vertical lines bottom-up; horizontal lines stop short of their price label), turned
   to the line; On gets a backing. Rectangles: Above/On(inside)/Below × left/middle/right.
   Edited in the bar's Text panel (an `Area`, like Levels). Clicking the text hits the
-  drawing (`on_carried_text`).
+  drawing (`on_carried_text`). Its colour is `DrawStyle::text_color` (none follows the
+  line's); `italic` is egui's slanted rendering (`TextFormat::italics`), no italic font.
+- **Themes come in pairs** (the maintainer, Nov 2026: "no dull themes"): `THEMES` is
+  dark, light, dark, light…; `Theme::pair` names the other, and the top bar's moon/sun
+  switches to it. Tern Dark/Tern Light, Midnight/Daylight, Tokyo Night/Tokyo Day,
+  Mocha/Latte, Graphite/Snow, Ember/Paper. Settings → General shows them two or four to
+  a row so pairs sit together. Removed themes map to the nearest in `Theme::by_name`
+  (Nord, Gruvbox, Kanagawa, Everforest, Flexoki, Rosé Pine Dawn, Lupine).
+- **Chart colours per theme** (`ChartStyle::follow_theme`, called as each chart is
+  drawn in `chart_area_in`): the bars' and the canvas's colours (`ThemeColors`) belong
+  to `colors_theme`; on a theme change they're kept in `by_theme` under the old name and
+  the new theme's come back, or its own look (`ThemeColors::of`: bars in `pos`/`neg`, the
+  canvas following it). A chart's `style_given` follows too, so it stays "not its own".
+  Volume's bars take the chart's up/down body colours at 50% (`StudyLook::follow_bars`)
+  until the Style tab gives them others (`bar_colors` is what they were last set to).
+- **Apply to all charts** (Chart settings, beside Template; remembered in
+  `chart_settings_all`): `App::style_everywhere` puts the look on every chart of every
+  workspace in the layout (on Ok in the dialog, on each change on the Settings page).
+- **Width and line style** (`drawbar::width_and_line`, also in Settings → Drawings):
+  two buttons that draw their value (a line and "2px"; a solid, dashed or dotted
+  line) and cycle on click, backwards on right-click. No dropdowns (the maintainer,
+  Nov 2026).
 - **Several selected** (`DrawUi::also` besides `selected`; `select`, `all_selected`,
   `is_selected`): Ctrl/Cmd+click toggles, Ctrl+drag from an empty spot draws a box
   (`boxing`) that adds what it touches. Dragging a selected body moves all
@@ -214,7 +235,7 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
 ## UI pass 6 (24 Nov 2026)
 - **Look:** Tern Dark is deeper (bg #0D1016, card #13171E, elevated
   #181D25, hairline border #232A34) with a brighter green (#2FD48A, dark
-  text on it); Opentern Light is white on cool grey (#F3F5F7) with
+  text on it); Tern Light (was Opentern Light) is white on cool grey (#F3F5F7) with
   #0A9A5C. T3 Code was the structural reference only (layers, hairlines,
   roomy dialogs), not its colours (the maintainer: stay with Opentern's
   palette). `Theme::edge()` (popup/field hairline) and `Theme::field()`

@@ -443,6 +443,9 @@ msgstr "टिप्पणी टूल"
 msgid "Answer a prompt"
 msgstr "प्रश्न का उत्तर दें"
 
+msgid "Any alert() call"
+msgstr "कोई भी alert() कॉल"
+
 msgid "Any colour you like"
 msgstr "जो रंग चाहें"
 
@@ -463,6 +466,9 @@ msgstr "सर्वोत्तम लागू करें"
 
 msgid "Apply defaults"
 msgstr "डिफ़ॉल्ट लागू करें"
+
+msgid "Apply to all charts"
+msgstr "सभी चार्ट पर लागू करें"
 
 msgid "Apr"
 msgstr "अप्रैल"
@@ -1674,10 +1680,6 @@ msgstr "ड्रॉइंग सेटिंग्स"
 msgid "Drawing tools"
 msgstr "ड्रॉइंग टूल"
 
-#, message
-msgid "Drawing: {0} #{1}"
-msgstr "ड्रॉइंग: {0} #{1}"
-
 msgid "Drawings"
 msgstr "ड्रॉइंग"
 
@@ -1849,6 +1851,9 @@ msgstr "यूरोप"
 
 msgid "Even trades"
 msgstr "बराबरी वाले ट्रेड"
+
+msgid "Every chart in this layout, in all its workspaces"
+msgstr "इस लेआउट का हर चार्ट, इसके सभी वर्कस्पेस में"
 
 msgid "Every combination"
 msgstr "हर संयोजन"
@@ -2401,6 +2406,9 @@ msgstr "अंतराल"
 msgid "It ended with code {n}."
 msgstr "कोड {n} के साथ समाप्त हुआ।"
 
+msgid "Italic"
+msgstr "इटैलिक"
+
 msgid "JSON"
 msgstr ""
 
@@ -2603,8 +2611,14 @@ msgstr "लाइन ब्रेक"
 msgid "Line color"
 msgstr "रेखा का रंग"
 
+msgid "Line style: {0}"
+msgstr "रेखा की शैली: {0}"
+
 msgid "Line width"
 msgstr "रेखा की मोटाई"
+
+msgid "Line width: {0}px"
+msgstr "रेखा की मोटाई: {0}px"
 
 msgid "Line with breaks"
 msgstr "टूटी रेखा"
@@ -3306,6 +3320,9 @@ msgstr "समाचार"
 msgid "Next earnings {0}\nEstimate {1}"
 msgstr "अगले नतीजे {0}\nअनुमान {1}"
 
+msgid "Next layout"
+msgstr "अगला लेआउट"
+
 #, message
 msgid "Next rebalance {0} (1 April and 1 October)."
 msgstr "अगला पुनर्संतुलन {0} (1 अप्रैल और 1 अक्टूबर)।"
@@ -3976,6 +3993,9 @@ msgstr "कुंजियाँ दबाएँ"
 msgid "Previous 7 days"
 msgstr "पिछले 7 दिन"
 
+msgid "Previous layout"
+msgstr "पिछला लेआउट"
+
 msgid "Previous workspace"
 msgstr "पिछला वर्कस्पेस"
 
@@ -4013,10 +4033,6 @@ msgstr "भाव रेखा को {0}"
 #, message
 msgid "Price {0} {1}"
 msgstr "भाव {0} {1}"
-
-#, message
-msgid "Price: {0}"
-msgstr "भाव: {0}"
 
 msgid "Prices"
 msgstr "भाव"
@@ -6383,10 +6399,6 @@ msgstr "{0}-घंटे की सीमा"
 msgid "{0}: Yahoo no longer has this symbol; it may have been renamed or delisted. It counts at its last price. Replace it with Edit."
 msgstr "{0}: Yahoo के पास यह सिंबल नहीं रहा; नाम बदला या डीलिस्ट हुआ हो सकता है। यह अंतिम भाव पर गिना जाता है। संपादित करें से बदलें।"
 
-#, message
-msgid "{0}: any alert() call"
-msgstr "{0}: कोई भी alert() कॉल"
-
 msgid "{0}d ago"
 msgstr "{0} दिन पहले"
 
@@ -6558,7 +6570,4 @@ msgid "{w} windows × {p} runs on the chart's {n} bars."
 msgstr "चार्ट के {n} बार पर {w} विंडो × {p} रन।"
 
 msgid "{w}px"
-msgstr ""
-
-msgid "{x}px"
 msgstr ""

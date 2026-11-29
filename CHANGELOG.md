@@ -2,7 +2,21 @@
 
 ## Unreleased
 
+### Changed
+- **Line width and style are buttons.** On a drawing's bar (and in Settings → Drawings) the width and style dropdowns are now two buttons that show the line as it is; click to step to the next width or style, right-click to go back.
+- **Choosing what an alert watches.** Watch lists the price, each indicator and each line once; an indicator's plots and alerts are in a second list under it. Plots a script keeps off the chart (`display.none`) are no longer offered.
+
+### New
+- **Themes in pairs.** Every dark theme has a light partner, and the moon and sun button switches between them: Tern Dark and Tern Light, Midnight and Daylight, Tokyo Night and Tokyo Day, Mocha and Latte, Graphite and Snow, Ember and Paper. Tokyo Day, Graphite and Ember are new; Nord, Gruvbox, Kanagawa, Everforest, Flexoki, Rosé Pine Dawn and Lupine are gone (if you used one, you get the nearest of the new ones). Opentern Light is now Tern Light.
+- **Charts match the theme.** Candles and the canvas take the theme's colours, and Volume's bars take the candles'. Colours you set in Chart settings are kept for the theme you set them in: switch themes and that theme's own come back.
+- **Apply to all charts.** A switch in Chart settings, beside Template, puts the look on every chart in the layout, in all its workspaces.
+- **Switch layouts from the keyboard.** Alt+PgDn and Alt+PgUp open the next and previous saved layout (Settings → Keyboard shortcuts → Workspaces).
+- **Colour and italics for text on lines and boxes.** The Text panel has its own colour for the text (it follows the line's until you pick one) and an Italic button. The Text tool has Italic too.
+
 ### Fixed
+- **New workspaces go at the end** of the row, not next to the one you're on.
+- **Radio buttons** in Settings no longer have their left edge cut off.
+- **The right-click menu over another chart.** In a multi-chart layout, the menu's items now work where it hangs over the next chart, instead of switching to that chart.
 - **Chart templates menu.** Saved chart templates are rows like the indicator templates: click anywhere on one to apply it, the star in front makes it the default for new charts (filled when it is), and the bin shows when you point at it.
 
 ## 0.3.9 (2026-11-29)

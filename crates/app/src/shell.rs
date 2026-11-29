@@ -1387,6 +1387,22 @@ impl App {
 
     /// One chart in `ui`'s rect (the active one, or a slot swapped in).
     pub(crate) fn chart_area_in(&mut self, ui: &mut Ui, t: &Theme) {
+        // Its colours are the app theme's (each theme keeps its own).
+        if self.chart.style.follow_theme(t.name) {
+            if let Some(g) = &mut self.chart.style_given {
+                g.follow_theme(t.name);
+            }
+            self.chart.touch();
+        }
+        let (up, down) = (self.chart.style.up_body, self.chart.style.down_body);
+        let mut bars = false;
+        for s in &mut self.chart.studies {
+            let meta = s.meta();
+            bars |= s.look.follow_bars(meta, up, down);
+        }
+        if bars {
+            self.chart.touch();
+        }
         let interactive = self.modal.is_none()
             && self.study_menu.is_none()
             && self.compare_menu.is_none()

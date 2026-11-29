@@ -10,7 +10,7 @@ use crate::i18n::{tr, trc, trf};
 use crate::icons::ph;
 use crate::theme;
 use crate::widgets as w;
-use egui::{CornerRadius, Margin, Pos2, Rect, Stroke, vec2};
+use egui::{CornerRadius, Margin, Pos2, Rect, Stroke, pos2, vec2};
 use opentern_series::Rgba;
 use opentern_series::study::LineStyle;
 
@@ -92,8 +92,9 @@ impl App {
                                 // Text has no line: its size and weight instead.
                                 text_size(ui, &mut edit.style.font);
                                 toggle(ui, &mut edit.style.bold, ph::TEXT_B, tr("Bold"));
+                                toggle(ui, &mut edit.style.italic, ph::TEXT_ITALIC, tr("Italic"));
                             } else {
-                                width_and_line(ui, &mut edit.style);
+                                width_and_line(ui, &t, &mut edit.style, BTN);
                             }
                             if matches!(d.tool, Tool::Text | Tool::ArrowUp | Tool::ArrowDown) {
                                 ui.add(
@@ -324,29 +325,86 @@ fn bar_frame(ui: &mut egui::Ui, t: &theme::Theme, add: impl FnOnce(&mut egui::Ui
         });
 }
 
-/// A line's width and style.
-pub(crate) fn width_and_line(ui: &mut egui::Ui, style: &mut DrawStyle) {
-    w::combo("draw-width")
-        .width(50.0)
-        .selected_text(trf!("{}px", style.width))
-        .show_ui(ui, |ui| {
-            for x in 1..=4u8 {
-                w::option_value(ui, &mut style.width, x, trf!("{x}px"));
-            }
-        });
+/// A line's width and style: two buttons that show them and step to the
+/// next on a click (the one before on a right-click).
+pub(crate) fn width_and_line(ui: &mut egui::Ui, t: &theme::Theme, style: &mut DrawStyle, h: f32) {
+    let size = vec2(h + 6.0, h);
+    let width = style.width.clamp(1, 4);
+    // The line at its width and the number beside it, so the two buttons
+    // don't look alike while the line is solid.
+    let r = cycle_button(
+        ui,
+        t,
+        vec2(h + 22.0, h),
+        &trf!("Line width: {}px", width),
+        |p, rect, color| {
+            let y = rect.center().y;
+            let x = rect.left() + 9.0;
+            p.line_segment([pos2(x, y), pos2(x + 14.0, y)], Stroke::new(width as f32, color));
+            p.text(
+                pos2(x + 19.0, y),
+                egui::Align2::LEFT_CENTER,
+                trf!("{}px", width),
+                theme::medium(12.0),
+                color,
+            );
+        },
+    );
+    if r.clicked() {
+        style.width = width % 4 + 1;
+    } else if r.secondary_clicked() {
+        style.width = (width + 2) % 4 + 1;
+    }
     let name = |s: LineStyle| match s {
         LineStyle::Solid => tr("Solid"),
         LineStyle::Dashed => tr("Dashed"),
         LineStyle::Dotted => tr("Dotted"),
     };
-    w::combo("draw-line")
-        .width(70.0)
-        .selected_text(name(style.line))
-        .show_ui(ui, |ui| {
-            for s in [LineStyle::Solid, LineStyle::Dashed, LineStyle::Dotted] {
-                w::option_value(ui, &mut style.line, s, name(s));
+    let r = cycle_button(
+        ui,
+        t,
+        size,
+        &trf!("Line style: {}", name(style.line)),
+        |p, rect, color| {
+            let y = rect.center().y;
+            let (a, b) = (pos2(rect.center().x - 9.0, y), pos2(rect.center().x + 9.0, y));
+            let s = Stroke::new(2.0, color);
+            match style.line {
+                LineStyle::Solid => {
+                    p.line_segment([a, b], s);
+                }
+                LineStyle::Dashed => p.extend(egui::Shape::dashed_line(&[a, b], s, 4.0, 3.0)),
+                LineStyle::Dotted => p.extend(egui::Shape::dotted_line(&[a, b], color, 4.0, 1.2)),
             }
-        });
+        },
+    );
+    const ORDER: [LineStyle; 3] = [LineStyle::Solid, LineStyle::Dashed, LineStyle::Dotted];
+    let at = ORDER.iter().position(|s| *s == style.line).unwrap_or(0);
+    if r.clicked() {
+        style.line = ORDER[(at + 1) % 3];
+    } else if r.secondary_clicked() {
+        style.line = ORDER[(at + 2) % 3];
+    }
+}
+
+/// A button that draws what it shows (`tool_button`'s look, a picture for
+/// the glyph).
+fn cycle_button(
+    ui: &mut egui::Ui,
+    t: &theme::Theme,
+    size: egui::Vec2,
+    tip: &str,
+    paint: impl FnOnce(&egui::Painter, Rect, egui::Color32),
+) -> egui::Response {
+    use crate::motion;
+    let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
+    let hover = motion::toggle(ui.ctx(), resp.id, resp.hovered(), motion::MICRO);
+    if ui.is_rect_visible(rect) {
+        let p = ui.painter();
+        p.rect_filled(rect, CornerRadius::same(7), motion::with_alpha(t.hover_wash(), hover));
+        paint(p, rect, motion::lerp_color(t.text2, t.text, hover));
+    }
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tip)
 }
 
 /// The text's size, as TradingView offers them.
@@ -369,8 +427,8 @@ pub(crate) fn text_size(ui: &mut egui::Ui, font: &mut u8) {
         });
 }
 
-/// The Text panel under the bar for lines and boxes: the text, its size
-/// and weight, and where it sits.
+/// The Text panel under the bar for lines and boxes: the text, its colour, size
+/// and weight, italics and where it sits.
 fn text_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, tool: Tool, d: &mut crate::chart::draw::Drawing) {
     egui::Area::new(egui::Id::new("drawing-text"))
         .order(egui::Order::Foreground)
@@ -391,9 +449,16 @@ fn text_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, tool: Tool, d: &m
                     let style = &mut d.style;
                     let mut place = style.text_at(tool);
                     ui.horizontal(|ui| {
+                        let mut color = style.text_color();
+                        if color_button(ui, t, &mut color) {
+                            style.text_color = Some(color);
+                        }
                         text_size(ui, &mut style.font);
                         if w::tool_button(ui, t, ph::TEXT_B, tr("Bold"), style.bold, 28.0).clicked() {
                             style.bold = !style.bold;
+                        }
+                        if w::tool_button(ui, t, ph::TEXT_ITALIC, tr("Italic"), style.italic, 28.0).clicked() {
+                            style.italic = !style.italic;
                         }
                         w::vdivider(ui, t);
                         for (along, glyph, tip) in [
@@ -680,7 +745,44 @@ mod tests {
     use crate::drive::Driver;
     use crate::i18n::tr;
     use crate::icons::ph;
-    use egui::{Event, Key, Modifiers};
+    use egui::{Event, Key, Modifiers, Pos2};
+
+    /// The width and style buttons step through their values, and back
+    /// on a right-click.
+    #[test]
+    fn width_and_style_buttons_cycle() {
+        use opentern_series::study::LineStyle;
+        let mut d = Driver::new("drawing-cycle");
+        d.pick(Tool::TrendLine);
+        d.click(d.at(0.3, 0.6));
+        d.click(d.at(0.6, 0.4));
+        d.key(Key::Escape, Modifiers::NONE);
+        let id = d.app.chart.drawings.last().expect("drawn").id;
+        d.app.chart_ui.draw.selected = Some(id);
+        d.frame(vec![]);
+        let width = d.text_rect("2px").expect("the width button");
+        d.click(width.center());
+        assert_eq!(style(&d, id).width, 3);
+        let at = d.text_rect("3px").expect("shows 3px").center();
+        d.click(at);
+        let at = d.text_rect("4px").expect("shows 4px").center();
+        d.click(at);
+        assert_eq!(style(&d, id).width, 1, "wraps round");
+        let at = d.text_rect("1px").expect("shows 1px").center();
+        d.right_click(at);
+        assert_eq!(style(&d, id).width, 4, "back");
+        // The style button sits just after it.
+        let width = d.text_rect("4px").expect("shows 4px");
+        let line = Pos2::new(width.right() + 4.0 + 19.0, width.center().y);
+        d.click(line);
+        assert_eq!(style(&d, id).line, LineStyle::Dashed);
+        d.click(line);
+        assert_eq!(style(&d, id).line, LineStyle::Dotted);
+        d.click(line);
+        assert_eq!(style(&d, id).line, LineStyle::Solid);
+        d.right_click(line);
+        assert_eq!(style(&d, id).line, LineStyle::Dotted);
+    }
 
     fn open_templates(d: &mut Driver) {
         let at = d

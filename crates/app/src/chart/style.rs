@@ -193,6 +193,71 @@ pub struct ChartStyle {
     pub scale_text: Option<Rgba>,
     pub scale_font: u8,
     pub watermark: bool,
+    /// The app theme the colours above were set for; none until the chart
+    /// is first shown (then they're the current theme's).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub colors_theme: Option<String>,
+    /// The colours set for other themes, by theme name: each theme keeps
+    /// its own (`follow_theme`).
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub by_theme: std::collections::BTreeMap<String, ThemeColors>,
+}
+
+/// The chart colours that belong to an app theme: the bars' and the
+/// canvas's.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ThemeColors {
+    pub up_body: Rgba,
+    pub down_body: Rgba,
+    pub up_border: Rgba,
+    pub down_border: Rgba,
+    pub up_wick: Rgba,
+    pub down_wick: Rgba,
+    pub line_color: Rgba,
+    pub area_top: Rgba,
+    pub area_bottom: Rgba,
+    pub baseline_up: Rgba,
+    pub baseline_down: Rgba,
+    pub background: Option<Rgba>,
+    pub gradient: bool,
+    pub background2: Option<Rgba>,
+    pub grid_vert: Option<Rgba>,
+    pub grid_horz: Option<Rgba>,
+    pub crosshair: Option<Rgba>,
+    pub scale_text: Option<Rgba>,
+}
+
+impl Default for ThemeColors {
+    fn default() -> Self {
+        ChartStyle::default().colors()
+    }
+}
+
+impl ThemeColors {
+    /// A theme's own look: bars in its up and down colours, the canvas
+    /// following it.
+    pub fn of(t: &Theme) -> ThemeColors {
+        let (up, down) = (rgba(t.pos), rgba(t.neg));
+        ThemeColors {
+            up_body: up,
+            down_body: down,
+            up_border: up,
+            down_border: down,
+            up_wick: up,
+            down_wick: down,
+            baseline_up: up,
+            baseline_down: down,
+            background: None,
+            gradient: false,
+            background2: None,
+            grid_vert: None,
+            grid_horz: None,
+            crosshair: None,
+            scale_text: None,
+            ..ChartStyle::default().colors()
+        }
+    }
 }
 
 impl Default for ChartStyle {
@@ -254,6 +319,8 @@ impl Default for ChartStyle {
             scale_text: None,
             scale_font: 12,
             watermark: true,
+            colors_theme: None,
+            by_theme: Default::default(),
         }
     }
 }
@@ -282,6 +349,83 @@ pub struct Palette {
 }
 
 impl ChartStyle {
+    /// The colours that belong to the app theme.
+    pub fn colors(&self) -> ThemeColors {
+        ThemeColors {
+            up_body: self.up_body,
+            down_body: self.down_body,
+            up_border: self.up_border,
+            down_border: self.down_border,
+            up_wick: self.up_wick,
+            down_wick: self.down_wick,
+            line_color: self.line_color,
+            area_top: self.area_top,
+            area_bottom: self.area_bottom,
+            baseline_up: self.baseline_up,
+            baseline_down: self.baseline_down,
+            background: self.background,
+            gradient: self.gradient,
+            background2: self.background2,
+            grid_vert: self.grid_vert,
+            grid_horz: self.grid_horz,
+            crosshair: self.crosshair,
+            scale_text: self.scale_text,
+        }
+    }
+
+    pub fn set_colors(&mut self, c: ThemeColors) {
+        self.up_body = c.up_body;
+        self.down_body = c.down_body;
+        self.up_border = c.up_border;
+        self.down_border = c.down_border;
+        self.up_wick = c.up_wick;
+        self.down_wick = c.down_wick;
+        self.line_color = c.line_color;
+        self.area_top = c.area_top;
+        self.area_bottom = c.area_bottom;
+        self.baseline_up = c.baseline_up;
+        self.baseline_down = c.baseline_down;
+        self.background = c.background;
+        self.gradient = c.gradient;
+        self.background2 = c.background2;
+        self.grid_vert = c.grid_vert;
+        self.grid_horz = c.grid_horz;
+        self.crosshair = c.crosshair;
+        self.scale_text = c.scale_text;
+    }
+
+    /// Makes the colours the app theme `name`'s: the ones set for it
+    /// before, else its own look. Those set for the theme it leaves are
+    /// kept for when it comes back. Colours never set for any theme (the
+    /// defaults, or a chart from before themes kept their own) take the
+    /// theme's look. Returns whether anything changed.
+    pub fn follow_theme(&mut self, name: &str) -> bool {
+        let t = Theme::by_name(name);
+        match self.colors_theme.clone() {
+            Some(n) if n == t.name => false,
+            None => {
+                if self.colors() == ChartStyle::default().colors() {
+                    self.set_colors(ThemeColors::of(&t));
+                }
+                self.by_theme.remove(t.name);
+                self.colors_theme = Some(t.name.to_string());
+                true
+            }
+            Some(old) => {
+                let now = self.colors();
+                if now == ThemeColors::of(&Theme::by_name(&old)) {
+                    self.by_theme.remove(&old);
+                } else {
+                    self.by_theme.insert(old, now);
+                }
+                let next = self.by_theme.remove(t.name).unwrap_or_else(|| ThemeColors::of(&t));
+                self.set_colors(next);
+                self.colors_theme = Some(t.name.to_string());
+                true
+            }
+        }
+    }
+
     /// How this chart type changes the bars; box sizes from `raw` (ATR by
     /// default, as TradingView).
     pub fn transform(&self, raw: &[opentern_core::Bar]) -> Transform {
@@ -375,6 +519,10 @@ pub struct StudyLook {
     /// (the Visibility tab).
     #[serde(default = "all_units")]
     pub intervals: [bool; 6],
+    /// Volume's bars in the chart's up and down colours: what they were last
+    /// set to, so a change made in the Style tab stops them following.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bar_colors: Option<Vec<Rgba>>,
 }
 
 fn yes() -> bool {
@@ -441,6 +589,7 @@ impl StudyLook {
             labels_on_scale: true,
             precision: None,
             intervals: all_units(),
+            bar_colors: None,
         }
     }
 
@@ -464,7 +613,35 @@ impl StudyLook {
         d.labels_on_scale = self.labels_on_scale;
         d.precision = self.precision;
         d.intervals = self.intervals;
+        d.bar_colors = self.bar_colors.clone();
         d
+    }
+
+    /// Volume's bars take the chart's up and down colours (half see-through,
+    /// as its own defaults are), until other colours are picked for them.
+    /// Returns whether it changed.
+    pub fn follow_bars(&mut self, meta: &Meta, up: Rgba, down: Rgba) -> bool {
+        let Some(plot) = self.plots.first_mut().filter(|_| meta.id == "volume") else {
+            return false;
+        };
+        let want = vec![up.transp(50), down.transp(50)];
+        let own: Vec<Rgba> = meta.plots[0].colors.iter().map(|c| c.1).collect();
+        let following = match &self.bar_colors {
+            Some(last) => plot.colors == *last,
+            // Never changed from its defaults (a chart from before).
+            None => plot.colors == own,
+        };
+        if !following {
+            let changed = self.bar_colors.is_some();
+            self.bar_colors = None;
+            return changed;
+        }
+        if plot.colors == want && self.bar_colors.as_ref() == Some(&want) {
+            return false;
+        }
+        plot.colors = want.clone();
+        self.bar_colors = Some(want);
+        true
     }
 }
 
@@ -617,5 +794,61 @@ pub fn paint_kind_icon(p: &egui::Painter, r: egui::Rect, kind: SeriesKind, color
                 p.circle_stroke(at(11.0, cy), 1.7 * u, thin);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Each theme keeps its own colours; one never set takes the theme's.
+    #[test]
+    fn colours_are_kept_per_theme() {
+        let mut s = ChartStyle::default();
+        assert!(s.follow_theme("Tern Dark"));
+        let dark = Theme::by_name("Tern Dark");
+        assert_eq!(s.up_body, rgba(dark.pos), "the theme's up colour");
+        assert!(!s.follow_theme("Tern Dark"), "nothing to do");
+
+        // Set for the dark theme, then off to a light one and back.
+        s.up_body = Rgba::hex(0xFFFFFF);
+        s.background = Some(Rgba::hex(0x101820));
+        s.follow_theme("Tern Light");
+        let light = Theme::by_name("Tern Light");
+        assert_eq!(s.up_body, rgba(light.pos));
+        assert_eq!(s.background, None, "the canvas follows the light theme");
+        s.down_body = Rgba::hex(0x333333);
+        s.follow_theme("Tern Dark");
+        assert_eq!(s.up_body, Rgba::hex(0xFFFFFF), "the dark look comes back");
+        assert_eq!(s.background, Some(Rgba::hex(0x101820)));
+        s.follow_theme("Tern Light");
+        assert_eq!(s.down_body, Rgba::hex(0x333333), "and the light one");
+
+        // A chart from before: its colours are the current theme's.
+        let mut old: ChartStyle = serde_json::from_str(r#"{"up_body":4294967295}"#).unwrap();
+        old.follow_theme("Midnight");
+        assert_eq!(old.up_body, Rgba(4294967295));
+        let back: ChartStyle = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(back, s);
+    }
+
+    /// Volume follows the bars' colours until it's given its own.
+    #[test]
+    fn volume_follows_the_bars() {
+        let meta = opentern_series::builtins::by_id("volume").unwrap();
+        let mut look = StudyLook::defaults(meta);
+        let (up, down) = (Rgba::hex(0x22AB94), Rgba::hex(0xF7525F));
+        assert!(look.follow_bars(meta, up, down));
+        assert_eq!(look.plots[0].colors, vec![up.transp(50), down.transp(50)]);
+        assert!(!look.follow_bars(meta, up, down), "nothing to do");
+        let white = Rgba::hex(0xFFFFFF);
+        assert!(look.follow_bars(meta, white, down), "the bars changed");
+        assert_eq!(look.plots[0].colors[0], white.transp(50));
+        // Picked in the Style tab: kept from then on.
+        look.plots[0].colors[0] = Rgba::hex(0x123456);
+        look.follow_bars(meta, up, down);
+        assert_eq!(look.plots[0].colors[0], Rgba::hex(0x123456));
+        assert!(!look.follow_bars(meta, white, white));
+        assert_eq!(look.plots[0].colors[0], Rgba::hex(0x123456));
     }
 }

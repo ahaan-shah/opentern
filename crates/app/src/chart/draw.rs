@@ -383,6 +383,11 @@ pub struct DrawStyle {
     pub levels: Option<Vec<FibLevel>>,
     /// Bold text (the Text tool, and the text on lines and boxes).
     pub bold: bool,
+    /// Italic text, the same way.
+    pub italic: bool,
+    /// The colour of a line's or a box's text; none follows the line.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text_color: Option<Rgba>,
     /// The Text tool's turn on screen, in degrees (clockwise).
     pub angle: f32,
     /// Where a line's or a box's text sits; none is the tool's usual place.
@@ -536,6 +541,8 @@ impl Default for DrawStyle {
             labels: true,
             levels: None,
             bold: false,
+            italic: false,
+            text_color: None,
             angle: 0.0,
             text_at: None,
             sizing: None,
@@ -547,6 +554,11 @@ impl DrawStyle {
     /// Where this drawing's text sits.
     pub fn text_at(&self, tool: Tool) -> TextAt {
         self.text_at.unwrap_or_else(|| TextAt::usual(tool))
+    }
+
+    /// The colour of a line's or a box's text.
+    pub fn text_color(&self) -> Rgba {
+        self.text_color.unwrap_or(self.color)
     }
 
     pub(crate) fn text_font(&self) -> FontId {
@@ -847,7 +859,11 @@ thread_local! {
 
 /// Lays out a drawing's text and remembers its size.
 fn layout_text(p: &Painter, text: &str, style: &DrawStyle, color: Color32) -> std::sync::Arc<egui::Galley> {
-    let galley = p.layout_no_wrap(text.to_string(), style.text_font(), color);
+    let mut job = egui::text::LayoutJob::simple_singleline(text.to_string(), style.text_font(), color);
+    for s in &mut job.sections {
+        s.format.italics = style.italic;
+    }
+    let galley = p.layout_job(job);
     TEXT_SIZES.with(|m| {
         let mut m = m.borrow_mut();
         if m.len() > 512 {
@@ -1444,7 +1460,7 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
     // Lines and boxes carry their text where the drawing bar puts it;
     // other tools' sits above their first point.
     if !d.text.is_empty() && d.tool.carries_text() {
-        paint_carried_text(p, d, g, c32(d.style.color), bg);
+        paint_carried_text(p, d, g, c32(d.style.text_color()), bg);
     } else if !d.text.is_empty()
         && !matches!(d.tool, Text | ArrowUp | ArrowDown)
         && let Some(&first) = pts.first()
@@ -2311,6 +2327,12 @@ mod tests {
 
         let old: DrawStyle = serde_json::from_str(r#"{"color":0,"width":1}"#).unwrap();
         assert_eq!(old.text_at(Tool::HorizontalLine), TextAt::usual(Tool::HorizontalLine));
-        assert!(!old.bold && old.angle == 0.0);
+        assert!(!old.bold && !old.italic && old.angle == 0.0);
+        // The text follows the line's colour until it has its own.
+        let mut st = DrawStyle::default();
+        assert_eq!(st.text_color(), st.color);
+        st.text_color = Some(Rgba::hex(0xFF0000));
+        st.color = Rgba::hex(0x00FF00);
+        assert_eq!(st.text_color(), Rgba::hex(0xFF0000));
     }
 }

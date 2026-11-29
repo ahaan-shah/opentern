@@ -41,6 +41,9 @@ pub enum Action {
     ReopenWorkspace,
     /// Workspace 1 to 9.
     Workspace(u8),
+    /// The next or previous saved layout (the top bar's layout menu).
+    NextLayout,
+    PrevLayout,
     /// A multi-chart layout: the chart left, right, above or below the
     /// active one, and the active one alone (and back).
     ChartLeft,
@@ -66,7 +69,7 @@ impl Action {
         Action::HideDrawings,
     ];
     pub const SCALE: [Action; 3] = [Action::LogScale, Action::PercentScale, Action::AutoScale];
-    pub const WORKSPACES: [Action; 14] = [
+    pub const WORKSPACES: [Action; 16] = [
         Action::NextWorkspace,
         Action::PrevWorkspace,
         Action::NewWorkspace,
@@ -81,6 +84,8 @@ impl Action {
         Action::Workspace(7),
         Action::Workspace(8),
         Action::Workspace(9),
+        Action::NextLayout,
+        Action::PrevLayout,
     ];
     pub const CHARTS: [Action; 5] = [
         Action::ChartLeft,
@@ -132,6 +137,8 @@ impl Action {
                 8 => nt!("Workspace 8"),
                 _ => nt!("Workspace 9"),
             },
+            Action::NextLayout => nt!("Next layout"),
+            Action::PrevLayout => nt!("Previous layout"),
             Action::ChartLeft => nt!("Chart to the left"),
             Action::ChartRight => nt!("Chart to the right"),
             Action::ChartUp => nt!("Chart above"),
@@ -176,6 +183,8 @@ impl Action {
             Action::CloseWorkspace => "Ctrl W",
             Action::ReopenWorkspace => "Ctrl Shift T",
             Action::Workspace(n) => return Chord::parse(&format!("Alt {n}")),
+            Action::NextLayout => "Alt PageDown",
+            Action::PrevLayout => "Alt PageUp",
             Action::ChartLeft => "Alt ArrowLeft",
             Action::ChartRight => "Alt ArrowRight",
             Action::ChartUp => "Alt ArrowUp",

@@ -18,6 +18,10 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   `OPENTERN_HEADLESS` is set.
 - UI: Create/Edit alert dialog (Alt+A, top-bar Alert, the widget's +), Alerts widget
   (state, pause/restart, edit, delete on hover), Alerts log tab (clear log).
+- The dialog's Watch is two lists, as on TradingView: the symbol's price, each
+  indicator or each line (`AlertForm::groups`), then, when the group has more than one,
+  which plot or alert (`Source::item`). Plots kept off the chart (`PlotSpec::visible`
+  false: `display.none`, data window only) aren't offered (the maintainer, Nov 2026).
 - **Gotcha (hover flicker):** a row that shows buttons on hover must test
   `ui.rect_contains_pointer(rect)`, not `resp.hovered()`: the button takes the
   hover, the row hides it, and it flickers every frame.

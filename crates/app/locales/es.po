@@ -443,6 +443,9 @@ msgstr "Herramientas de anotación"
 msgid "Answer a prompt"
 msgstr "Responder a una pregunta"
 
+msgid "Any alert() call"
+msgstr "Cualquier llamada alert()"
+
 msgid "Any colour you like"
 msgstr "El color que quieras"
 
@@ -463,6 +466,9 @@ msgstr "Aplicar el mejor"
 
 msgid "Apply defaults"
 msgstr "Aplicar valores por defecto"
+
+msgid "Apply to all charts"
+msgstr "Aplicar a todos los gráficos"
 
 msgid "Apr"
 msgstr "abr"
@@ -1674,10 +1680,6 @@ msgstr "Ajustes de dibujo"
 msgid "Drawing tools"
 msgstr "Herramientas de dibujo"
 
-#, message
-msgid "Drawing: {0} #{1}"
-msgstr "Dibujo: {0} #{1}"
-
 msgid "Drawings"
 msgstr "Dibujos"
 
@@ -1849,6 +1851,9 @@ msgstr "Europa"
 
 msgid "Even trades"
 msgstr "Operaciones neutras"
+
+msgid "Every chart in this layout, in all its workspaces"
+msgstr "Todos los gráficos de este diseño, en todos sus espacios de trabajo"
 
 msgid "Every combination"
 msgstr "Todas las combinaciones"
@@ -2401,6 +2406,9 @@ msgstr "Intervalo"
 msgid "It ended with code {n}."
 msgstr "Terminó con el código {n}."
 
+msgid "Italic"
+msgstr "Cursiva"
+
 msgid "JSON"
 msgstr ""
 
@@ -2603,8 +2611,14 @@ msgstr "Ruptura de línea"
 msgid "Line color"
 msgstr "Color de línea"
 
+msgid "Line style: {0}"
+msgstr "Estilo de línea: {0}"
+
 msgid "Line width"
 msgstr "Grosor de línea"
+
+msgid "Line width: {0}px"
+msgstr "Grosor de línea: {0}px"
 
 msgid "Line with breaks"
 msgstr "Línea con cortes"
@@ -3306,6 +3320,9 @@ msgstr "Noticias"
 msgid "Next earnings {0}\nEstimate {1}"
 msgstr "Próximos resultados {0}\nEstimación {1}"
 
+msgid "Next layout"
+msgstr "Diseño siguiente"
+
 #, message
 msgid "Next rebalance {0} (1 April and 1 October)."
 msgstr "Próximo reajuste {0} (1 de abril y 1 de octubre)."
@@ -3976,6 +3993,9 @@ msgstr "Pulsa las teclas"
 msgid "Previous 7 days"
 msgstr "Últimos 7 días"
 
+msgid "Previous layout"
+msgstr "Diseño anterior"
+
 msgid "Previous workspace"
 msgstr "Espacio anterior"
 
@@ -4013,10 +4033,6 @@ msgstr "Precio {0} la línea"
 #, message
 msgid "Price {0} {1}"
 msgstr "Precio {0} {1}"
-
-#, message
-msgid "Price: {0}"
-msgstr "Precio: {0}"
 
 msgid "Prices"
 msgstr "Precios"
@@ -6383,10 +6399,6 @@ msgstr "Límite de {0} horas"
 msgid "{0}: Yahoo no longer has this symbol; it may have been renamed or delisted. It counts at its last price. Replace it with Edit."
 msgstr "{0}: Yahoo ya no tiene este símbolo; quizá cambió de nombre o dejó de cotizar. Cuenta con su último precio. Reemplázalo con Editar."
 
-#, message
-msgid "{0}: any alert() call"
-msgstr "{0}: cualquier llamada alert()"
-
 msgid "{0}d ago"
 msgstr "hace {0} d"
 
@@ -6558,7 +6570,4 @@ msgid "{w} windows × {p} runs on the chart's {n} bars."
 msgstr "{w} ventanas × {p} pruebas en las {n} barras del gráfico."
 
 msgid "{w}px"
-msgstr ""
-
-msgid "{x}px"
 msgstr ""

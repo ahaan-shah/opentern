@@ -507,7 +507,8 @@ impl App {
         // As many as fit, sharing the row's width (less room for the
         // scrollbar's gutter).
         let avail = ui.available_width() - 14.0;
-        let per_row = ((avail + 10.0) / 150.0).floor().clamp(2.0, 4.0) as usize;
+        // An even number, so each dark theme sits beside its light one.
+        let per_row = if avail + 10.0 >= 4.0 * 150.0 { 4 } else { 2 };
         let card = vec2((avail - 10.0 * (per_row - 1) as f32) / per_row as f32, 92.0);
         for row in THEMES.chunks(per_row) {
             ui.horizontal(|ui| {
@@ -977,8 +978,11 @@ impl App {
                             if w::tool_button(c, t, ph::TEXT_B, tr("Bold"), style.bold, 28.0).clicked() {
                                 style.bold = !style.bold;
                             }
+                            if w::tool_button(c, t, ph::TEXT_ITALIC, tr("Italic"), style.italic, 28.0).clicked() {
+                                style.italic = !style.italic;
+                            }
                         } else if !matches!(tool, Tool::ArrowUp | Tool::ArrowDown) {
-                            crate::drawbar::width_and_line(c, &mut style);
+                            crate::drawbar::width_and_line(c, t, &mut style, 28.0);
                         }
                     }
                     let used = c.min_rect().width();

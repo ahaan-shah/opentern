@@ -623,10 +623,16 @@ impl App {
         let over = pointer
             .filter(|_| !on_edge && self.multi.dragging.is_none())
             .and_then(|p| cells.iter().position(|c| c.contains(p)));
+        // Not through something floating over the chart (the right-click
+        // menu, the drawing bar and its panels): its buttons would lose the
+        // click to the chart behind.
+        let on_top = pointer.is_some_and(|p| ui.ctx().layer_id_at(p).is_some_and(|l| l != ui.layer_id()));
         if pressed
             && let Some(i) = over
             && i != self.active
+            && !on_top
             && self.modal.is_none()
+            && self.chart_menu.is_none()
             && !egui::Popup::is_any_open(ui.ctx())
         {
             self.activate(i);

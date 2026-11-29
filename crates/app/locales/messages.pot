@@ -443,6 +443,9 @@ msgstr ""
 msgid "Answer a prompt"
 msgstr ""
 
+msgid "Any alert() call"
+msgstr ""
+
 msgid "Any colour you like"
 msgstr ""
 
@@ -462,6 +465,9 @@ msgid "Apply best"
 msgstr ""
 
 msgid "Apply defaults"
+msgstr ""
+
+msgid "Apply to all charts"
 msgstr ""
 
 msgid "Apr"
@@ -1674,10 +1680,6 @@ msgstr ""
 msgid "Drawing tools"
 msgstr ""
 
-#, message
-msgid "Drawing: {0} #{1}"
-msgstr ""
-
 msgid "Drawings"
 msgstr ""
 
@@ -1848,6 +1850,9 @@ msgid "Europe"
 msgstr ""
 
 msgid "Even trades"
+msgstr ""
+
+msgid "Every chart in this layout, in all its workspaces"
 msgstr ""
 
 msgid "Every combination"
@@ -2401,6 +2406,9 @@ msgstr ""
 msgid "It ended with code {n}."
 msgstr ""
 
+msgid "Italic"
+msgstr ""
+
 msgid "JSON"
 msgstr ""
 
@@ -2603,7 +2611,13 @@ msgstr ""
 msgid "Line color"
 msgstr ""
 
+msgid "Line style: {0}"
+msgstr ""
+
 msgid "Line width"
+msgstr ""
+
+msgid "Line width: {0}px"
 msgstr ""
 
 msgid "Line with breaks"
@@ -3306,6 +3320,9 @@ msgstr ""
 msgid "Next earnings {0}\nEstimate {1}"
 msgstr ""
 
+msgid "Next layout"
+msgstr ""
+
 #, message
 msgid "Next rebalance {0} (1 April and 1 October)."
 msgstr ""
@@ -3976,6 +3993,9 @@ msgstr ""
 msgid "Previous 7 days"
 msgstr ""
 
+msgid "Previous layout"
+msgstr ""
+
 msgid "Previous workspace"
 msgstr ""
 
@@ -4012,10 +4032,6 @@ msgstr ""
 
 #, message
 msgid "Price {0} {1}"
-msgstr ""
-
-#, message
-msgid "Price: {0}"
 msgstr ""
 
 msgid "Prices"
@@ -6383,10 +6399,6 @@ msgstr ""
 msgid "{0}: Yahoo no longer has this symbol; it may have been renamed or delisted. It counts at its last price. Replace it with Edit."
 msgstr ""
 
-#, message
-msgid "{0}: any alert() call"
-msgstr ""
-
 msgid "{0}d ago"
 msgstr ""
 
@@ -6558,7 +6570,4 @@ msgid "{w} windows × {p} runs on the chart's {n} bars."
 msgstr ""
 
 msgid "{w}px"
-msgstr ""
-
-msgid "{x}px"
 msgstr ""

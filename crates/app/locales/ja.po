@@ -443,6 +443,9 @@ msgstr "注釈ツール"
 msgid "Answer a prompt"
 msgstr "質問に答える"
 
+msgid "Any alert() call"
+msgstr "任意のalert()呼び出し"
+
 msgid "Any colour you like"
 msgstr "好きな色を選べます"
 
@@ -463,6 +466,9 @@ msgstr "最良を適用"
 
 msgid "Apply defaults"
 msgstr "既定値を適用"
+
+msgid "Apply to all charts"
+msgstr "すべてのチャートに適用"
 
 msgid "Apr"
 msgstr "4月"
@@ -1674,10 +1680,6 @@ msgstr "描画の設定"
 msgid "Drawing tools"
 msgstr "描画ツール"
 
-#, message
-msgid "Drawing: {0} #{1}"
-msgstr "描画: {0} #{1}"
-
 msgid "Drawings"
 msgstr "描画"
 
@@ -1849,6 +1851,9 @@ msgstr "ヨーロッパ"
 
 msgid "Even trades"
 msgstr "損益なしトレード"
+
+msgid "Every chart in this layout, in all its workspaces"
+msgstr "このレイアウトのすべてのワークスペースの全チャート"
 
 msgid "Every combination"
 msgstr "全組み合わせ"
@@ -2401,6 +2406,9 @@ msgstr "時間足"
 msgid "It ended with code {n}."
 msgstr "コード{n}で終了しました。"
 
+msgid "Italic"
+msgstr "斜体"
+
 msgid "JSON"
 msgstr ""
 
@@ -2603,8 +2611,14 @@ msgstr "新値足"
 msgid "Line color"
 msgstr "線の色"
 
+msgid "Line style: {0}"
+msgstr "線の種類: {0}"
+
 msgid "Line width"
 msgstr "線の太さ"
+
+msgid "Line width: {0}px"
+msgstr "線の太さ: {0}px"
 
 msgid "Line with breaks"
 msgstr "途切れのある線"
@@ -3306,6 +3320,9 @@ msgstr "ニュース"
 msgid "Next earnings {0}\nEstimate {1}"
 msgstr "次の決算 {0}\n予想 {1}"
 
+msgid "Next layout"
+msgstr "次のレイアウト"
+
 #, message
 msgid "Next rebalance {0} (1 April and 1 October)."
 msgstr "次回のリバランス: {0}(4月1日と10月1日)。"
@@ -3976,6 +3993,9 @@ msgstr "キーを押してください"
 msgid "Previous 7 days"
 msgstr "過去7日間"
 
+msgid "Previous layout"
+msgstr "前のレイアウト"
+
 msgid "Previous workspace"
 msgstr "前のワークスペース"
 
@@ -4013,10 +4033,6 @@ msgstr "価格 {0} ライン"
 #, message
 msgid "Price {0} {1}"
 msgstr "価格 {0} {1}"
-
-#, message
-msgid "Price: {0}"
-msgstr "価格: {0}"
 
 msgid "Prices"
 msgstr "価格"
@@ -6383,10 +6399,6 @@ msgstr "{0}時間の上限"
 msgid "{0}: Yahoo no longer has this symbol; it may have been renamed or delisted. It counts at its last price. Replace it with Edit."
 msgstr "{0}: Yahooにこの銘柄がなくなりました。名称変更または上場廃止の可能性があります。最後の価格で計算しています。編集から置き換えてください。"
 
-#, message
-msgid "{0}: any alert() call"
-msgstr "{0}: 任意のalert()呼び出し"
-
 msgid "{0}d ago"
 msgstr "{0}日前"
 
@@ -6558,7 +6570,4 @@ msgid "{w} windows × {p} runs on the chart's {n} bars."
 msgstr "チャートの{n}本で、{w}期間 × {p}回。"
 
 msgid "{w}px"
-msgstr ""
-
-msgid "{x}px"
 msgstr ""

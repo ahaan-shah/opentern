@@ -443,6 +443,9 @@ msgstr "注释工具"
 msgid "Answer a prompt"
 msgstr "回答提示"
 
+msgid "Any alert() call"
+msgstr "任意 alert() 调用"
+
 msgid "Any colour you like"
 msgstr "任选喜欢的颜色"
 
@@ -463,6 +466,9 @@ msgstr "应用最佳"
 
 msgid "Apply defaults"
 msgstr "应用默认值"
+
+msgid "Apply to all charts"
+msgstr "应用到所有图表"
 
 msgid "Apr"
 msgstr "4月"
@@ -1674,10 +1680,6 @@ msgstr "绘图设置"
 msgid "Drawing tools"
 msgstr "绘图工具"
 
-#, message
-msgid "Drawing: {0} #{1}"
-msgstr "绘图：{0} #{1}"
-
 msgid "Drawings"
 msgstr "绘图"
 
@@ -1849,6 +1851,9 @@ msgstr "欧洲"
 
 msgid "Even trades"
 msgstr "持平交易"
+
+msgid "Every chart in this layout, in all its workspaces"
+msgstr "此布局中所有工作区的每个图表"
 
 msgid "Every combination"
 msgstr "所有组合"
@@ -2401,6 +2406,9 @@ msgstr "周期"
 msgid "It ended with code {n}."
 msgstr "以代码 {n} 结束。"
 
+msgid "Italic"
+msgstr "斜体"
+
 msgid "JSON"
 msgstr ""
 
@@ -2603,8 +2611,14 @@ msgstr "新价线"
 msgid "Line color"
 msgstr "线条颜色"
 
+msgid "Line style: {0}"
+msgstr "线型：{0}"
+
 msgid "Line width"
 msgstr "线宽"
+
+msgid "Line width: {0}px"
+msgstr "线宽：{0}px"
 
 msgid "Line with breaks"
 msgstr "断开线"
@@ -3306,6 +3320,9 @@ msgstr "新闻"
 msgid "Next earnings {0}\nEstimate {1}"
 msgstr "下次财报 {0}\n预期 {1}"
 
+msgid "Next layout"
+msgstr "下一个布局"
+
 #, message
 msgid "Next rebalance {0} (1 April and 1 October)."
 msgstr "下次再平衡 {0}（4 月 1 日和 10 月 1 日）。"
@@ -3976,6 +3993,9 @@ msgstr "请按键"
 msgid "Previous 7 days"
 msgstr "过去 7 天"
 
+msgid "Previous layout"
+msgstr "上一个布局"
+
 msgid "Previous workspace"
 msgstr "上一个工作区"
 
@@ -4013,10 +4033,6 @@ msgstr "价格{0}线条"
 #, message
 msgid "Price {0} {1}"
 msgstr "价格{0} {1}"
-
-#, message
-msgid "Price: {0}"
-msgstr "价格：{0}"
 
 msgid "Prices"
 msgstr "价格"
@@ -6383,10 +6399,6 @@ msgstr "{0} 小时限额"
 msgid "{0}: Yahoo no longer has this symbol; it may have been renamed or delisted. It counts at its last price. Replace it with Edit."
 msgstr "{0}：Yahoo 已没有此品种，可能已更名或退市。按最后价格计算。可通过“编辑”替换。"
 
-#, message
-msgid "{0}: any alert() call"
-msgstr "{0}：任意 alert() 调用"
-
 msgid "{0}d ago"
 msgstr "{0} 天前"
 
@@ -6558,7 +6570,4 @@ msgid "{w} windows × {p} runs on the chart's {n} bars."
 msgstr "在图表的 {n} 根 K 线上，{w} 个窗口 × {p} 次运行。"
 
 msgid "{w}px"
-msgstr ""
-
-msgid "{x}px"
 msgstr ""
