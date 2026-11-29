@@ -416,6 +416,21 @@ impl App {
                 if let Some(m) = opentern_series::builtins::by_id(id) {
                     self.add_study(m);
                 }
+            } else if part == "grid-mix" {
+                // Four charts, each its own market and interval.
+                self.set_grid(crate::multi::Grid::Four);
+                let starter = opentern_core::starter_watchlist();
+                for (i, ticker, tf) in [(1, "ETHUSDT", "4h"), (2, "SPY", "1D"), (3, "NIFTY", "1D")] {
+                    let Some(sym) = starter.iter().find(|s| s.ticker() == ticker).cloned() else {
+                        continue;
+                    };
+                    self.activate(i);
+                    self.open_symbol(sym);
+                    if let Some(tf) = Timeframe::parse(tf) {
+                        self.set_interval(tf);
+                    }
+                }
+                self.activate(0);
             } else if let Some(g) = part.strip_prefix("grid:") {
                 if let Some(g) = crate::multi::Grid::ALL
                     .into_iter()
@@ -1569,8 +1584,14 @@ impl App {
                 along: Along::Middle,
                 side: Side::On,
             });
+            // Each its own colour, as a trader marks up a chart.
+            use opentern_series::Rgba;
+            for (d, c) in list.iter_mut().zip([0x00C389, 0xFF4D6A, 0x9B7BFF, 0xFFB020, 0x4DA3FF]) {
+                d.style.color = Rgba::hex(c);
+                d.style.fill = Rgba::hex(c).transp(85);
+            }
             list[3].style.italic = true;
-            list[3].style.text_color = Some(opentern_series::Rgba::hex(0xF57C00));
+            list[3].style.text_color = Some(Rgba::hex(0xFFB020));
             list[4].style.font = 22;
             list[4].style.bold = true;
             list[4].style.angle = -28.0;

@@ -66,29 +66,32 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   once the app grew (0.3.5's first tag).
 
 ## Website
-**Screenshots (refreshed 28 Nov 2026):** demo data in a seed workspace
-(`scripts/ma_cross.pine`, an MA Cross strategy with Fast/Slow inputs so the
-Lab has something to vary; five NSE sector indices written into settings
-`custom_indices`; no saved layout, or studies double up), a fresh copy per
-shot, `~/.local/bin/opentern-dev` floated to **1280x800** on ws10 (its window
-class is `opentern-dev`) and grabbed with `grim -T` (see `CLAUDE.local.md`),
-then `magick -resize 1880x1175 -quality 86` to WebP. **Every shot has
-`widget:none`** (the side panel closed; the maintainer, Nov 2026) except the
-agent's. Stills: home `script:ma_cross.pine,add:bb,add:rsi,workspaces`
-(+`light`, or `theme:<name>` for the theme deck), `tab:script`,
-`tab:strategy r,max`, `lab:heatmap,max`, `grid:Four`, `screen,max`,
-`tab:indices,max`, `symbol:NSE:RELIANCE,tf:1D,tab:seasonality,max,season-years:12`,
+**Screenshots (refreshed 29 Nov 2026):** demo data in a seed workspace whose
+`scripts/` holds `scripts/site-shots/trend_rider.pine` (a Supertrend strategy with an
+EMA filter and ATR stop and target; its inputs give the Lab something to vary) and
+`volume_profile.pine` (a profile drawn with boxes, POC tagged), a fresh copy per shot
+(no saved layout, or studies double up; the indices shot also wants NSE sector indices
+in settings `custom_indices`). A floating 1280x800 window on ws10 (a Hyprland rule with
+`float`, `size = {1280, 800}`, `workspace = "10 silent"`), `OPENTERN_STILL_NOINPUT=1`,
+grabbed with `grim -T`, then `magick -resize 1880x1175 -quality 86` to WebP. **Every
+shot has `widget:none`** except the agent's. Stills: home
+`script:trend_rider.pine,script:volume_profile.pine,add:macd,workspaces` (+`theme:<name>`
+for each theme in `site/media/themes/`; Tern Dark and Tern Light are `home-dark` and
+`home-light`), `tab:strategy r,max` and `lab:heatmap,max` and `tab:script` with the
+strategy, `grid-mix,script:trend_rider.pine` (four markets), `text,favbar,alert-lines`
+(no script), `position:sizing`, `fib:levels`, `screen,max`, `tab:indices,max`,
+`symbol:NSE:RELIANCE,tf:1D,tab:seasonality,max,season-years:12`, `overview`,
 `settings:general,scroll:300` (the themes; never show the Folders rows, their
-paths would leak), `overview`, `text,favbar,alert-lines`, `position:sizing`,
-`fib:levels`, and the agent with
+paths would leak), and the agent with
 `widget-w:400,agent:claude,claude-model:sonnet,claude:<msg>` plus
 `OPENTERN_CLAUDE` pointed at a throwaway stand-in CLI that replays one
 scripted turn (like `claude/fake_claude.py`; keep it out of the repo).
+The agent and indices shots weren't retaken on 29 Nov (older look).
 **Link previews:** `site/media/card.png` (1200x630 PNG; X won't show a WebP
 card) is the `og:image`/`twitter:image` with `twitter:card =
-summary_large_image`. It's rendered from a small HTML page (site fonts, Tern
-Dark colours, the home shot) with `chromium --headless --window-size=1200,630
---screenshot`; remake it when the home shot changes.
+summary_large_image`. It's rendered from `scripts/site-shots/card.html` (site fonts, Tern
+Dark colours, the home shot) with `chromium --headless --hide-scrollbars
+--window-size=1200,630 --screenshot`; remake it when the home shot changes.
 `site/` (static: `index.html`, `style.css`, `site.js`, fonts, `media/`) in
 Spotsie's style and Opentern's theme colours, published by `pages.yml` to
 https://ahaan-shah.github.io/opentern/ on pushes touching `site/`. Install lines

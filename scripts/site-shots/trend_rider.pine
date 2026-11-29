@@ -1,0 +1,28 @@
+//@version=5
+strategy("Supertrend Rider", overlay=true, initial_capital=10000, default_qty_type=strategy.percent_of_equity, default_qty_value=100, commission_value=0.04)
+factor = input.float(3.0, "Factor", minval=0.5, step=0.1)
+atrLen = input.int(10, "ATR Length", minval=1)
+emaLen = input.int(100, "Trend EMA", minval=1)
+rr = input.float(2.0, "Reward to risk", minval=0.5, step=0.1)
+
+[st, dir] = ta.supertrend(factor, atrLen)
+ema = ta.ema(close, emaLen)
+atr = ta.atr(atrLen)
+
+mid = plot(hl2, "Mid", display=display.none)
+up = plot(dir < 0 ? st : na, "Up trend", color=#00C389, style=plot.style_linebr, linewidth=2)
+dn = plot(dir > 0 ? st : na, "Down trend", color=#FF4D6A, style=plot.style_linebr, linewidth=2)
+fill(mid, up, color=color.new(#00C389, 85))
+fill(mid, dn, color=color.new(#FF4D6A, 85))
+plot(ema, "Trend EMA", color=color.new(#9B7BFF, 0), linewidth=2)
+
+
+longSig = ta.change(dir) < 0 and close > ema
+shortSig = ta.change(dir) > 0 and close < ema
+
+if longSig
+    strategy.entry("Long", strategy.long)
+    strategy.exit("Long exit", "Long", stop=close - atr * 1.5, limit=close + atr * 1.5 * rr)
+if shortSig
+    strategy.entry("Short", strategy.short)
+    strategy.exit("Short exit", "Short", stop=close + atr * 1.5, limit=close - atr * 1.5 * rr)
