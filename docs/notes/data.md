@@ -1,6 +1,6 @@
 # Notes: data providers, prices and market data
 
-Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
+Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
 
 ## How data flows
 `App` sends `Request::Open { chart, symbol, tf }` → the hub starts a session thread: cache →

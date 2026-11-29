@@ -1,6 +1,6 @@
 # Notes: strategies, Strategy Report, paper trading, quant tools
 
-Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
+Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
 
 ## Phase 7 (done): strategies, Strategy Report, paper trading
 - Pine `strategy.*` (`natives/strategy.rs`) drives `opentern_engine::Broker`; a Pine MA

@@ -1,6 +1,6 @@
 # Notes: alerts, background alerts, earnings, EXT
 
-Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
+Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
 
 ## Phase 8 (done): alerts
 - `opentern_engine::alerts`: `Alert` (price / drawn line / study plot / script),

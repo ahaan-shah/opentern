@@ -1,6 +1,6 @@
 # Notes: the agent panel (Claude Code and Codex)
 
-Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
+Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
 
 ## Agent panel: Claude and Codex (Oct 2026)
 - **Two agents** (`claude/agent.rs`, `Agent::{Claude, Codex}`): the rail button is

@@ -1,8 +1,8 @@
 # Opentern — design and roadmap
 
-The original plan: product bar, chart engine, layout, data, scripting, built-ins, backtester, alerts, roadmap. Section numbers (§4a, §6 …) are referenced from `CLAUDE.md` and the code. §2 (architecture) stays in `CLAUDE.md`.
+The original plan: product bar, chart engine, layout, data, scripting, built-ins, backtester, alerts, roadmap. Section numbers (§4a, §6 …) are referenced from `AGENTS.md` and the code. §2 (architecture) stays in `AGENTS.md`.
 
-Moved out of `CLAUDE.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
+Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
 
 ## 1. Product & bar
 Opentern is a local-first market analysis terminal (it never places real orders): TradingView-grade charts, multi-language
