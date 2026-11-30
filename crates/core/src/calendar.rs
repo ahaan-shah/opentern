@@ -99,7 +99,17 @@ impl Venue {
         if matches!(d.weekday(), Weekday::Saturday | Weekday::Sunday) || self.holiday(d).is_some() {
             return None;
         }
-        Some((v.open, v.close, v.lunch))
+        Some(self.regular(d))
+    }
+
+    /// The usual hours on local date `d`. B3 follows New York's clock: it
+    /// closes at 17:00 while the US is on summer time, 18:00 otherwise.
+    fn regular(self, d: Date) -> DayHours {
+        let v = self.days();
+        if self == Venue::SaoPaulo && us_summer(d) {
+            return (v.open, (17, 0), v.lunch);
+        }
+        (v.open, v.close, v.lunch)
     }
 
     /// The holiday on `d`, if the exchange is shut for one ("" = unnamed).
@@ -474,6 +484,14 @@ fn extra(m: Market, d: Date) -> Option<&'static Extra> {
     NSE_SPECIAL.iter().find(|e| date(e.date.0, e.date.1, e.date.2) == d)
 }
 
+/// Whether New York is on summer time at noon on `d`.
+fn us_summer(d: Date) -> bool {
+    let ny = TimeZone::get("America/New_York").unwrap_or(TimeZone::UTC);
+    d.to_datetime(Time::constant(12, 0, 0, 0))
+        .to_zoned(ny)
+        .is_ok_and(|z| z.offset().seconds() == -4 * 3600)
+}
+
 fn hm((h, m): Hm) -> Time {
     Time::constant(h, m, 0, 0)
 }
@@ -564,10 +582,10 @@ pub fn upcoming(m: Market, from: Date, days: i64) -> Vec<(Date, Special)> {
     for _ in 0..days.max(0) {
         if let Market::Exchange(v) = m
             && let Some((open, close, _)) = v.day(d)
-            && (open, close) != (v.days().open, v.days().close)
+            && (open, close) != (v.regular(d).0, v.regular(d).1)
         {
             out.push(
-                if matches!(d.weekday(), Weekday::Saturday | Weekday::Sunday) || open < v.days().open {
+                if matches!(d.weekday(), Weekday::Saturday | Weekday::Sunday) || open < v.regular(d).0 {
                     (d, Special::Session("Special hours".to_string(), hm(open), hm(close)))
                 } else {
                     (d, Special::EarlyClose(hm(close)))
@@ -873,6 +891,19 @@ mod tests {
         assert_eq!(
             holiday(Market::Exchange(Venue::SaoPaulo), date(2026, 2, 16)),
             Some("Carnival")
+        );
+        // B3 closes at 18:00 in the US winter and 17:00 in its summer.
+        let b3 = Market::Exchange(Venue::SaoPaulo);
+        assert_eq!(state(b3, ms("2026-11-27T20:30:00Z")), State::Open, "17:30 in November");
+        assert!(
+            matches!(state(b3, ms("2026-10-27T20:30:00Z")), State::Closed(_)),
+            "17:30 in October"
+        );
+        assert_eq!(state(b3, ms("2026-10-27T19:30:00Z")), State::Open, "16:30 in October");
+        assert!(
+            upcoming(b3, date(2026, 10, 1), 60)
+                .iter()
+                .all(|(_, s)| !matches!(s, Special::EarlyClose(_)))
         );
         assert!(matches!(state(m, ms("2026-01-12T01:00:00Z")), State::Closed(_)));
         // The "citizens' holiday" between two holidays: Tuesday 22 Sep 2026.

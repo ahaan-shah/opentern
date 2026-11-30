@@ -616,6 +616,24 @@ impl Yahoo {
             .collect())
     }
 
+    /// A B3 ticker typed in full (`BMFBOVESPA:BOVA11`), if Yahoo charts
+    /// it: its search misses some (ETFs) that its charts have.
+    pub fn b3_listing(&self, ticker: &str) -> Option<Symbol> {
+        let sym = opentern_core::b3::symbol(ticker, "", AssetKind::Stock);
+        let day = Timeframe::parse("1D")?;
+        let (_, meta) = self.chart(&sym, day, "5d").ok()?;
+        let name = meta["longName"]
+            .as_str()
+            .or(meta["shortName"].as_str())
+            .unwrap_or(ticker);
+        let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+        Some(opentern_core::b3::symbol(
+            ticker,
+            &name,
+            kind(meta["instrumentType"].as_str().unwrap_or("")),
+        ))
+    }
+
     /// Last price and previous close.
     pub fn quote(&self, sym: &Symbol) -> Result<(f64, f64)> {
         let day = Timeframe::parse("1D").ok_or_else(|| Error::Bad("No daily interval".into()))?;

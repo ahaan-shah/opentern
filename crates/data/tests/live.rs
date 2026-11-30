@@ -168,6 +168,11 @@ fn yahoo_b3() {
     let itsa4 = found.iter().find(|s| s.id == "BMFBOVESPA:ITSA4").expect("ITSA4 found");
     assert_eq!(itsa4.timezone, "America/Sao_Paulo");
     assert_eq!(itsa4.currency, "BRL");
+    // Typed in full: a real ticker comes back named; a made-up one doesn't.
+    let bova = y.b3_listing("BOVA11").expect("BOVA11 on Yahoo's charts");
+    println!("BOVA11 typed: {} ({:?})", bova.description, bova.kind);
+    assert!(bova.description.contains("IBOVESPA"), "named by Yahoo");
+    assert!(y.b3_listing("ZZZZ9").is_none(), "no such ticker");
 }
 
 /// Weeks start on Monday and months on the 1st, and the current one runs to

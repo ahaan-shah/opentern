@@ -683,18 +683,36 @@ fn markets(ui: &mut Ui, t: &Theme, st: &mut Onboarding, logos: &crate::logos::Lo
         // The market's sign in a soft disc.
         let c = pos2(r.center().x, r.top() + 54.0);
         p.circle_filled(c, 28.0, motion::lerp_color(t.hover, motion::with_alpha(GREEN, 0.18), s));
+        // "R$" is two letters, not an icon: smaller, so it weighs the same.
+        let glyph = if m == Market::Brazil {
+            theme::semibold(18.0)
+        } else {
+            egui::FontId::proportional(26.0)
+        };
         p.text(
             c,
             Align2::CENTER_CENTER,
             m.glyph(),
-            egui::FontId::proportional(26.0),
+            glyph,
             motion::lerp_color(t.text2, if t.dark { GREEN } else { GREEN_DEEP }, s),
         );
+        // Long names (German, at the narrowest window) shrink to fit.
+        let name = tr(m.name());
+        let room = r.width() - 16.0;
+        let wide = p
+            .layout_no_wrap(name.to_string(), theme::semibold(15.0), t.text)
+            .size()
+            .x;
+        let size = if wide > room {
+            (15.0 * room / wide).max(11.0)
+        } else {
+            15.0
+        };
         p.text(
             pos2(r.center().x, r.top() + 100.0),
             Align2::CENTER_TOP,
-            tr(m.name()),
-            theme::semibold(15.0),
+            name,
+            theme::semibold(size),
             t.text,
         );
         // Its first few symbols' logos, overlapping.

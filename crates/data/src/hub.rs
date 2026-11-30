@@ -2097,12 +2097,24 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String)>, out: Out
                     Yahoo::default().search(&q).ok()
                 } else if !demo && want_ex.as_deref() == Some(opentern_core::b3::EXCHANGE) {
                     // "BMFBOVESPA:ITSA" searches Yahoo for B3 listings only.
-                    Yahoo::default().search(&q).ok().map(|found| {
-                        found
-                            .into_iter()
-                            .filter(|s| s.exchange() == opentern_core::b3::EXCHANGE)
-                            .collect()
-                    })
+                    let mut found: Vec<Symbol> = Yahoo::default()
+                        .search(&q)
+                        .ok()
+                        .unwrap_or_default()
+                        .into_iter()
+                        .filter(|s| s.exchange() == opentern_core::b3::EXCHANGE)
+                        .collect();
+                    // "BMFBOVESPA:BOVA11" in full: Yahoo's search misses some
+                    // B3 tickers its charts have (ETFs), so ask the chart.
+                    if q.len() >= 4
+                        && q.chars().all(|c| c.is_ascii_alphanumeric())
+                        && !hits.iter().any(|(_, h)| h.ticker() == q)
+                        && !found.iter().any(|s| s.ticker() == q)
+                        && let Some(s) = Yahoo::default().b3_listing(&q)
+                    {
+                        found.push(s);
+                    }
+                    Some(found)
                 } else {
                     None
                 };
@@ -2267,15 +2279,6 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String)>, out: Out
                         timezone: if forex { "UTC".into() } else { "America/New_York".into() },
                     }),
                 ));
-            }
-            // "BMFBOVESPA:BOVA11" as typed: Yahoo's search misses some B3
-            // tickers its charts have (ETFs).
-            if want_ex.as_deref() == Some(opentern_core::b3::EXCHANGE)
-                && q.len() >= 4
-                && q.chars().all(|c| c.is_ascii_alphanumeric())
-                && !hits.iter().any(|(_, h)| h.ticker() == q)
-            {
-                hits.push((0, opentern_core::b3::symbol(&q, "B3", opentern_core::AssetKind::Stock)));
             }
             // No coin by that name yet: perhaps it listed today.
             let asks: Vec<String> = if !demo && want_ex.as_deref().is_none_or(|e| e == "BINANCE") {
