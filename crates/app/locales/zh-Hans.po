@@ -5180,6 +5180,9 @@ msgstr "状态"
 msgid "Status line"
 msgstr "状态行"
 
+msgid "Stay in drawing mode"
+msgstr "保持绘图模式"
+
 msgid "StdDev"
 msgstr "标准差"
 

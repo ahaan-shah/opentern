@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Changed
+- **The pencil is back on the drawing toolbar.** "Stay in drawing mode", under the magnet, keeps a drawing tool picked after each drawing; turn it off to go back to the cursor. It's the same switch as Settings → Drawings → After drawing.
 - **The Strategy Report's chart opens on "All bars"**, the same span as the report's numbers. "First trade" is a click away, and the chart remembers whichever you picked last.
 - **Line width and style are buttons.** On a drawing's bar (and in Settings → Drawings) the width and style dropdowns are now two buttons that show the line as it is; click to step to the next width or style, right-click to go back.
 - **Choosing what an alert watches.** Watch lists the price, each indicator and each line once; an indicator's plots and alerts are in a second list under it. Plots a script keeps off the chart (`display.none`) are no longer offered.

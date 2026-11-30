@@ -2616,6 +2616,42 @@ mod formula_tests {
         assert_eq!(d.app.layout.tool, Tool::Cross, "back to the cursor");
     }
 
+    /// The toolbar's pencil is Settings → Drawings → After drawing: one
+    /// switch, saved, either way round.
+    #[test]
+    fn the_pencil_is_the_after_drawing_setting() {
+        let mut d = Driver::new("pencil");
+        let pencil = |d: &mut Driver| {
+            d.text_rects(egui_phosphor::regular::PENCIL_SIMPLE)
+                .into_iter()
+                .min_by(|a, b| a.left().total_cmp(&b.left()))
+                .expect("the pencil on the toolbar")
+                .center()
+        };
+        assert!(!d.app.back_to_cursor, "on by default: the tool stays");
+        let p = pencil(&mut d);
+        d.click(p);
+        assert!(d.app.back_to_cursor, "off: back to the cursor");
+        assert_eq!(
+            d.app.store.value(crate::settings::AFTER_DRAWING).as_deref(),
+            Some("cursor")
+        );
+        d.pick(Tool::HorizontalLine);
+        d.click(d.at(0.5, 0.4));
+        assert_eq!(d.app.layout.tool, Tool::Cross);
+        // Settings changes it the other way; the pencil follows.
+        d.app.set_after_drawing(false);
+        d.click(p);
+        assert!(d.app.back_to_cursor);
+        d.click(p);
+        assert!(!d.app.back_to_cursor);
+        assert_eq!(
+            d.app.store.value(crate::settings::AFTER_DRAWING).as_deref(),
+            Some("keep")
+        );
+        assert_eq!(d.app.panics, 0);
+    }
+
     #[test]
     fn right_click_opens_the_chart_menu() {
         use crate::i18n::tr;

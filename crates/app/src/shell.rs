@@ -814,6 +814,21 @@ impl App {
             {
                 l.magnet = !l.magnet;
             }
+            // TradingView's pencil: the same switch as Settings → Drawings →
+            // After drawing (on = keep the tool).
+            if w::tool_button(
+                ui,
+                t,
+                ph::PENCIL_SIMPLE,
+                tr("Stay in drawing mode"),
+                !self.back_to_cursor,
+                36.0,
+            )
+            .clicked()
+            {
+                self.set_after_drawing(!self.back_to_cursor);
+            }
+            let l = &mut self.layout;
             let lock = if l.lock_drawings {
                 ph::LOCK_SIMPLE
             } else {

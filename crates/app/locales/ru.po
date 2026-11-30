@@ -5180,6 +5180,9 @@ msgstr "Статус"
 msgid "Status line"
 msgstr "Строка статуса"
 
+msgid "Stay in drawing mode"
+msgstr "Оставаться в режиме рисования"
+
 msgid "StdDev"
 msgstr "Ст. откл."
 

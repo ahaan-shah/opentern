@@ -5180,6 +5180,9 @@ msgstr "Status"
 msgid "Status line"
 msgstr "Linha de status"
 
+msgid "Stay in drawing mode"
+msgstr "Continuar no modo desenho"
+
 msgid "StdDev"
 msgstr "Desv. pad."
 

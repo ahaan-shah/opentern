@@ -5180,6 +5180,9 @@ msgstr "Status"
 msgid "Status line"
 msgstr "Statuszeile"
 
+msgid "Stay in drawing mode"
+msgstr "Im Zeichenmodus bleiben"
+
 msgid "StdDev"
 msgstr "StdAbw."
 

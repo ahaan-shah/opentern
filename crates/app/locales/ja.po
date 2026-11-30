@@ -5180,6 +5180,9 @@ msgstr "状態"
 msgid "Status line"
 msgstr "ステータスライン"
 
+msgid "Stay in drawing mode"
+msgstr "描画モードを維持"
+
 msgid "StdDev"
 msgstr "標準偏差"
 

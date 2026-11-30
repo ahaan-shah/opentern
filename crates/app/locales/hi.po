@@ -5180,6 +5180,9 @@ msgstr "स्थिति"
 msgid "Status line"
 msgstr "स्टेटस लाइन"
 
+msgid "Stay in drawing mode"
+msgstr "ड्रॉइंग मोड में रहें"
+
 msgid "StdDev"
 msgstr "मानक विचलन"
 

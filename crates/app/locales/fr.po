@@ -5180,6 +5180,9 @@ msgstr "Statut"
 msgid "Status line"
 msgstr "Ligne d'état"
 
+msgid "Stay in drawing mode"
+msgstr "Rester en mode dessin"
+
 msgid "StdDev"
 msgstr "Écart-type"
 

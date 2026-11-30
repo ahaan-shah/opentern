@@ -374,9 +374,11 @@ What's new reopens it. Still: `whatsnew`.
   star (`tool_menu_row`); the list stays open while starring.
 - `widgets::filled_star` draws Phosphor's filled star (the `fill` font variant,
   `theme::filled`), which lines up with the outline `ph::STAR`.
-- Drawing tools stay picked after a drawing, until another tool, the cross or Esc
-  (the maintainer, Nov 2026: no "Stay in drawing mode" setting; it was removed and
-  a saved `back_to_cursor` is ignored). Zoom is one go.
+- Drawing tools stay picked after a drawing by default, until another tool, the
+  cross or Esc. The left toolbar's pencil ("Stay in drawing mode", after the
+  magnet) is the same switch as Settings → Drawings → After drawing
+  (`App::set_after_drawing`): TradingView has it there and people expect it (the
+  maintainer, 30 Nov 2026, bringing it back). Zoom is always one go.
 - Both floating bars ask `App::charts_on_screen` before drawing.
 - Menu rows (`widgets::menu_row_tinted`) lay out the hint first and shorten the label
   with "…" to fit; `menu_row_width` sizes a menu to its rows (the tool flyouts do).
