@@ -11,6 +11,7 @@
 - **A simpler alert form.** The Name field is gone (an alert shows its ticker and message), and the Message box just says "Something to remember".
 
 ### New
+- **Type a position's prices.** The calculator on a Long or Short position's bar opens a panel with Entry, Take profit and Stop loss to type in, above the position size; ↑ and ↓ step them by a tick. Thanks to the author of pull request #17.
 - **Brazilian stocks (B3).** Search for a ticker or a company (`PETR4`, `ITSA4`, `Itaúsa`) and pick its B3 listing (`BMFBOVESPA:PETR4`): stocks, units, FIIs, ETFs, BDRs and the odd-lot market, from Yahoo, 15 minutes late. Daily history goes back to 2000, 1-minute bars about a week, 5- to 30-minute bars about 60 days. Dividends and splits show on the chart, prices are in reais with B3's sessions (to 18:00, or 17:00 while the US is on summer time) and holidays, and onboarding offers Brazilian Markets. A ticker search misses can be typed as `BMFBOVESPA:TICKER`. Thanks to the author of pull request #16. Search now ignores accents too.
 - **Order flow, a new depth of market.** Three calm tabs on a live order book: **Book** (what's waiting, grouped, with running totals), **Delta** (what was added, pulled and traded at each price over 5 s to 5 min) and **DOM** (a still price ladder with what sold and bought at each price). Turn on **Trade** to click a bid to buy or an ask to sell, as paper orders; it shows the order first, your orders sit on their rows with × to cancel, and it pauses while the book is stale. Books stay in step with Binance, Bybit, OKX, Coinbase, Kraken and Hyperliquid as each documents, and start again on a gap. More columns in ⚙.
 - **The agent reads the calendar and the order book.** It can look up market holidays and a stock's dividends, splits and earnings, and read the Order flow panel's book, delta and trades (it opens the feed itself when the panel is shut).
@@ -23,6 +24,7 @@
 - **Colour and italics for text on lines and boxes.** The Text panel has its own colour for the text (it follows the line's until you pick one) and an Italic button. The Text tool has Italic too.
 
 ### Fixed
+- **Python scripts on Windows open no console windows**, and Opentern no longer picks the Microsoft Store's `python3` stand-in (which opened a console and waited) over the Python you installed. Thanks to the author of pull request #17.
 - **Clean pre-market and after-hours candles.** Yahoo's extended-hours data has stray trades (a low of 19 on a 54 stock, a high of 306 on 219); with EXT on they drew huge wicks. They're trimmed now; real after-hours moves are kept.
 - **2-day and 5-day bars on stocks** hold that many trading days and start on a trading day; they used to count calendar days, so a bar could start on a Saturday with one session in it.
 - **Hour charts built from shorter bars have their full history.** 12h (and other whole hours Yahoo doesn't serve) came from 90-minute bars, which Yahoo keeps for 60 days; they now come from hourly bars, two years back.
@@ -33,7 +35,6 @@
 - **Buy & hold in the Strategy Report's "First trade" view** starts from zero with Equity, where the chart starts, so the two compare over the strategy's span ("All bars" keeps the report's basis, the first bar's open). Thanks to the author of pull request #9 for spotting it.
 - **Typing in the agent panel.** After clicking in the panel or selecting a message's text, typing goes back into the prompt box instead of starting a symbol search.
 - **The ladders on a thin market.** Order flow's Delta and DOM ladders centre between the best bid and ask, so both show even when the spread is wide (Coinbase's BTC-USDT, for one); before, the asks could be off the top.
-- **Python scripts on Windows open no console windows**, and Opentern no longer picks the Microsoft Store's `python3` stand-in (which opened a console and waited) over the Python you installed.
 - **The agent's usage ring:** its filled part lines up with the ring under it.
 - **Pine: `na` colours on drawings mean none.** `box.new(border_color = na)`, `label.new(color = na)` and the like draw no border or background, as on TradingView; a colour left out still gets the default. A positional `na` after chart points (`box.new(p1, p2, na)`) is read in the right place too.
 - **New workspaces go at the end** of the row, not next to the one you're on.

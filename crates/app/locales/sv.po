@@ -1894,6 +1894,9 @@ msgstr "Ange den här koden på din andra enhet"
 msgid "Enterprise value over trailing EBITDA. For the index: total EV over total EBITDA"
 msgstr "Företagsvärde genom EBITDA för tolv månader. För indexet: totalt EV genom totalt EBITDA"
 
+msgid "Entry"
+msgstr "Ingång"
+
 msgid "Entry {side}"
 msgstr "Ingång {side}"
 
@@ -4134,6 +4137,9 @@ msgstr "Pris {0} {1}"
 
 msgid "Prices"
 msgstr "Priser"
+
+msgid "Prices and position size"
+msgstr "Priser och positionsstorlek"
 
 msgid "Prices since {0}"
 msgstr "Priser sedan {0}"

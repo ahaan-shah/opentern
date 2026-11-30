@@ -539,6 +539,45 @@ mod tests {
     }
 
     #[test]
+    fn a_position_takes_typed_prices() {
+        let mut d = Driver::new("position-prices");
+        d.pick(Tool::LongPosition);
+        d.click(d.at(0.5, 0.5));
+        let long = d.app.chart.drawings.last().cloned().expect("placed");
+        assert_eq!(long.tool, Tool::LongPosition);
+        d.frame(vec![]);
+        let key = egui::Id::new("fib-levels-open");
+        let open = d.ctx.data(|m| m.get_temp::<u64>(key));
+        assert_ne!(open, Some(long.id), "placing it opens nothing");
+        // The calculator on its bar opens the panel.
+        d.ctx.data_mut(|m| m.insert_temp(key, long.id));
+        d.frame(vec![]);
+        // Type a take profit: the box right of its name.
+        let name = d.text_rect("Take profit").expect("the panel shows its prices");
+        let decimals = d.app.chart.precision();
+        let target = ((long.pts[0].p * 1.1) * 100.0).round() / 100.0;
+        d.click(pos2(name.left() + 96.0 + 8.0 + 40.0, name.center().y));
+        d.key(Key::A, Modifiers::COMMAND);
+        d.frame(vec![Event::Text(format!("{target:.decimals$}"))]);
+        d.key(Key::Enter, Modifiers::NONE);
+        d.frame(vec![]);
+        let now = d.app.chart.drawings.iter().find(|x| x.id == long.id).unwrap();
+        assert!(
+            (now.pts[1].p - target).abs() < 1e-6,
+            "take profit typed: {} vs {target}",
+            now.pts[1].p
+        );
+        assert_eq!(now.pts[0].p, long.pts[0].p, "the entry stays");
+        assert_eq!(now.pts[2].p, long.pts[2].p, "the stop stays");
+        // One undo puts it back.
+        d.key(Key::Escape, Modifiers::NONE);
+        d.key(Key::Z, Modifiers::COMMAND);
+        let back = d.app.chart.drawings.iter().find(|x| x.id == long.id).unwrap();
+        assert_eq!(back.pts[1].p, long.pts[1].p, "undo");
+        assert_eq!(d.app.panics, 0);
+    }
+
+    #[test]
     fn one_click_tools_and_drawings_persist_per_symbol() {
         let mut d = Driver::new("persist");
         for tool in [Tool::HorizontalLine, Tool::LongPosition, Tool::Text, Tool::VerticalLine] {

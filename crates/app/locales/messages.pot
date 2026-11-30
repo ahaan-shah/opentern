@@ -1894,6 +1894,9 @@ msgstr ""
 msgid "Enterprise value over trailing EBITDA. For the index: total EV over total EBITDA"
 msgstr ""
 
+msgid "Entry"
+msgstr ""
+
 msgid "Entry {side}"
 msgstr ""
 
@@ -4133,6 +4136,9 @@ msgid "Price {0} {1}"
 msgstr ""
 
 msgid "Prices"
+msgstr ""
+
+msgid "Prices and position size"
 msgstr ""
 
 msgid "Prices since {0}"

@@ -3,7 +3,7 @@
 //! the favourite drawings toolbar (`favbar.rs`) and keeps out of its way.
 
 use crate::app::App;
-use crate::chart::draw::{Along, DrawStyle, FIB_LEVELS, FibLevel, Side, TextAt, Tool};
+use crate::chart::draw::{Along, DrawStyle, Drawing, FIB_LEVELS, FibLevel, Side, TextAt, Tool};
 use crate::dialogs::color::color_button;
 use crate::dialogs::{Modal, TemplateKind};
 use crate::i18n::{tr, trc, trf};
@@ -142,7 +142,14 @@ impl App {
                                 levels_x = r.rect.left();
                             }
                             if position {
-                                let r = w::tool_button(ui, &t, ph::CALCULATOR, tr("Position size"), levels_open, BTN);
+                                let r = w::tool_button(
+                                    ui,
+                                    &t,
+                                    ph::CALCULATOR,
+                                    tr("Prices and position size"),
+                                    levels_open,
+                                    BTN,
+                                );
                                 if r.clicked() {
                                     levels_open = !levels_open;
                                     text_open = false;
@@ -199,7 +206,12 @@ impl App {
             ctx.data_mut(|m| m.insert_temp(levels_key, id));
             let at = Pos2::new(levels_x, bar.response.rect.bottom() + 6.0);
             if position {
-                sizing_panel(ctx, &t, at, &mut edit.style);
+                let tick = if self.chart.symbol.tick_size > 0.0 {
+                    self.chart.symbol.tick_size
+                } else {
+                    0.01
+                };
+                position_panel(ctx, &t, at, &mut edit, tick, self.chart.precision());
             } else {
                 fib_levels_panel(ctx, &t, at, d.tool, &mut edit.style);
             }
@@ -493,11 +505,21 @@ fn text_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, tool: Tool, d: &m
         });
 }
 
-/// A long or short position's sizing: account size, risk (a share of the
-/// account or an amount) and the lot size the quantity rounds down to.
-fn sizing_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, style: &mut DrawStyle) {
+/// A long or short position's panel: its prices typed in (entry, take
+/// profit, stop loss; `tick` steps them with ↑/↓, shown to `decimals`
+/// places), then its sizing: account size, risk (a share of the account or
+/// an amount) and the lot size the quantity rounds down to.
+fn position_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, d: &mut Drawing, tick: f64, decimals: usize) {
     use crate::chart::draw::Sizing;
+    let style = &mut d.style;
     let mut s = style.sizing.unwrap_or_default();
+    // Entry, target and stop: the position's three points.
+    let mut prices = [0.0; 3];
+    for (p, a) in prices.iter_mut().zip(&d.pts) {
+        *p = a.p;
+    }
+    let has_prices = d.pts.len() >= 3;
+    let mut divider = None;
     egui::Area::new(egui::Id::new("drawing-sizing"))
         .order(egui::Order::Foreground)
         .fixed_pos(at)
@@ -524,6 +546,24 @@ fn sizing_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, style: &mut Dra
                             add(ui);
                         });
                     };
+                    if has_prices {
+                        let fields = [
+                            (0, tr("Entry"), "position-entry"),
+                            (1, tr("Take profit"), "position-target"),
+                            (2, tr("Stop loss"), "position-stop"),
+                        ];
+                        for (k, name, key) in fields {
+                            row(ui, name, &mut |ui| {
+                                ui.scope(|ui| {
+                                    ui.set_width(150.0);
+                                    w::number(ui, egui::Id::new(key), &mut prices[k], tick, 0.0, 1e12, decimals);
+                                });
+                            });
+                        }
+                        // The divider spans the panel, drawn once its width is known.
+                        let (r, _) = ui.allocate_exact_size(vec2(1.0, 1.0), egui::Sense::hover());
+                        divider = Some(r.center().y);
+                    }
                     row(ui, tr("Account size"), &mut |ui| {
                         ui.scope(|ui| {
                             ui.set_width(150.0);
@@ -554,6 +594,10 @@ fn sizing_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, style: &mut Dra
                         .response
                         .on_hover_text(tr("The quantity rounds down to it; 0 for any."));
                     });
+                    if let Some(y) = divider {
+                        ui.painter()
+                            .hline(ui.min_rect().x_range(), y, Stroke::new(1.0, t.edge()));
+                    }
                 });
         });
     if s.risk_pct {
@@ -562,6 +606,13 @@ fn sizing_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, style: &mut Dra
     let now = (s != Sizing::default()).then_some(s);
     if now != style.sizing {
         style.sizing = now;
+    }
+    if has_prices {
+        for (a, p) in d.pts.iter_mut().zip(prices) {
+            if p > 0.0 && p.is_finite() {
+                a.p = p;
+            }
+        }
     }
 }
 
