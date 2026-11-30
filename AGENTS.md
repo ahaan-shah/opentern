@@ -212,6 +212,16 @@ reaches `fstream.binance.com` and `ws.kraken.com` (Jio blocks the first and
 mostly resets the second). Not built (on purpose or for later): the exchange
 picker / "Combined" book, market Buy/Sell buttons, a Trades list.
 
+**Waiting on others (0.3.10 shipped 30 Nov 2026):**
+- **PR #8** (`calc_on_order_fills`): we asked the author for the closing_tick
+  bar's OHLC (did TradingView fill a fill-callback market order on the same
+  tick?) and Pine Logs for the bar where TradingView ran 3 passes to our 4. The
+  oracle README in `crates/pine/tests/oracles/order_fills/` has what's matched
+  and what's open. Their live take-profit miss awaits a retest on 0.3.10 (PR #18
+  may explain it, unproven).
+- **Issue #15** (EXT with IBKR/Alpaca): close it only if the reporter says it
+  works on 0.3.10.
+
 **What's left, in order:**
 1. **The maintainer's UI/UX feedback**, folded in iteratively. Use the Magpie-style
    widgets in `widgets.rs`, not egui's checkbox/ComboBox/selectable_value/Button.
