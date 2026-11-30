@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.10 (2026-11-30)
+
+Order flow, a new depth of market; themes in dark and light pairs; Brazilian stocks; strategy orders that wait and fill on live bars; typed position prices; an agent that reads the calendar and the order book; extended hours from Interactive Brokers and Alpaca; and the drawing pencil back on the toolbar.
 
 ### Changed
 - **The pencil is back on the drawing toolbar.** "Stay in drawing mode", under the magnet, keeps a drawing tool picked after each drawing; turn it off to go back to the cursor. It's the same switch as Settings → Drawings → After drawing.

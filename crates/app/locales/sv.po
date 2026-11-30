@@ -155,6 +155,9 @@ msgstr "En snabb, lokal terminal för marknadsanalys."
 msgid "A full check of the Pine engine and the other languages fixed many errors and added over 80 missing functions."
 msgstr "En fullständig genomgång av Pine-motorn och de andra språken rättade många fel och lade till över 80 saknade funktioner."
 
+msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
+msgstr "En orderbok i realtid i tre flikar: Book, Delta och DOM. Slå på Trade för att klicka på ett pris och lägga en pappersorder."
+
 #, message
 msgid "A market order has no price to move."
 msgstr "En marknadsorder har inget pris att flytta."
@@ -427,6 +430,9 @@ msgstr "Ett applösenord, inte din inloggning"
 
 msgid "An empty list"
 msgstr "En tom lista"
+
+msgid "An order a strategy places while a bar is still forming now waits and fills, as on TradingView."
+msgstr "En order som en strategi lägger medan en stapel fortfarande bildas väntar nu och fylls, som på TradingView."
 
 msgid "An update no longer sits at 100%. A slow or dropped connection picks up where it stopped, and if it can't finish you'll see why and can try again."
 msgstr "En uppdatering fastnar inte längre på 100 %. En långsam eller bruten anslutning fortsätter där den slutade, och om den inte kan bli klar ser du varför och kan försöka igen."
@@ -780,6 +786,9 @@ msgstr "Annandag jul"
 
 msgid "Brazilian Markets"
 msgstr "Brasilianska marknader"
+
+msgid "Brazilian stocks"
+msgstr "Brasilianska aktier"
 
 msgid "Brush"
 msgstr "Pensel"
@@ -1930,6 +1939,9 @@ msgstr "Alla diagram i den här layouten, i alla dess arbetsytor"
 msgid "Every combination"
 msgstr "Alla kombinationer"
 
+msgid "Every dark theme has a light partner, and the moon and sun button switches between them. Charts take the theme's colours."
+msgstr "Varje mörkt tema har en ljus partner, och mån- och solknappen växlar mellan dem. Diagrammen får temats färger."
+
 msgid "Every in-sample window starts at the first bar"
 msgstr "Varje urvalsfönster börjar vid första stapeln"
 
@@ -2002,6 +2014,9 @@ msgstr "Förläng åt höger"
 
 msgid "Extend to last bar"
 msgstr "Förläng till sista stapeln"
+
+msgid "Extended hours"
+msgstr "Utökade handelstider"
 
 msgid "Extended line"
 msgstr "Förlängd linje"
@@ -2479,6 +2494,9 @@ msgstr ""
 
 msgid "Interval"
 msgstr "Intervall"
+
+msgid "It can look up market holidays, dividends, splits and earnings, and read the order book."
+msgstr "Den kan slå upp börshelgdagar, utdelningar, splittar och rapporter och läsa orderboken."
 
 #, message
 msgid "It ended with code {n}."
@@ -5183,6 +5201,9 @@ msgstr "Statusrad"
 msgid "Stay in drawing mode"
 msgstr "Stanna i ritläge"
 
+msgid "Stay in drawing mode, under the magnet, keeps a drawing tool picked after each drawing."
+msgstr "Stanna i ritläge, under magneten, håller ett ritverktyg valt efter varje ritning."
+
 msgid "StdDev"
 msgstr "Std.avv."
 
@@ -5212,6 +5233,9 @@ msgstr "Stokastisk RSI"
 
 msgid "Stocks"
 msgstr "Aktier"
+
+msgid "Stocks, FIIs and ETFs from B3, 15 minutes late. Search for a ticker like PETR4."
+msgstr "Aktier, FII:er och ETF:er från B3, 15 minuter fördröjda. Sök efter en ticker som PETR4."
 
 msgid "Stop"
 msgstr "Stoppa"
@@ -5248,6 +5272,9 @@ msgstr "Stoppat."
 
 msgid "Stop|order"
 msgstr "Stopp"
+
+msgid "Strategies on live bars"
+msgstr "Strategier på live-staplar"
 
 msgid "Strategy"
 msgstr "Strategi"
@@ -5470,6 +5497,12 @@ msgstr "New York Feds räntor kunde inte laddas."
 msgid "The account was reset."
 msgstr "Kontot återställdes."
 
+msgid "The agent knows more"
+msgstr "Agenten vet mer"
+
+msgid "The calculator on a Long or Short position opens Entry, Take profit and Stop loss to type in."
+msgstr "Räknaren på en Long- eller Short-position öppnar Ingång, Take profit och Stop loss att skriva in."
+
 msgid "The calculator on a Long or Short position's bar works out how much to trade for the risk you choose."
 msgstr "Kalkylatorn i en lång eller kort positions fält räknar ut hur mycket du ska handla för den risk du väljer."
 
@@ -5507,6 +5540,9 @@ msgstr "Installationskommandot försöker igen när en anslutning bryts och ladd
 
 msgid "The other device runs a different version of Opentern. Update both, then try again."
 msgstr "Den andra enheten kör en annan version av Opentern. Uppdatera båda och försök igen."
+
+msgid "The pencil is back"
+msgstr "Pennan är tillbaka"
 
 msgid "The port should be a number, usually 587 or 465."
 msgstr "Porten ska vara ett tal, oftast 587 eller 465."
@@ -5546,6 +5582,9 @@ msgstr "Webhook-URL:en ska börja med https://"
 
 msgid "Theme"
 msgstr "Tema"
+
+msgid "Themes in pairs"
+msgstr "Teman i par"
 
 #, message
 msgid "There are no bars to test on yet."
@@ -5775,11 +5814,17 @@ msgstr "tisdag"
 msgid "Turn on to trade from the ladder (paper only)"
 msgstr "Slå på för att handla från stegen (bara papper)"
 
+msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
+msgstr "Slå på förmarknad och eftermarknad i diagraminställningarna. De kommer nu också från Interactive Brokers och Alpaca."
+
 msgid "Type"
 msgstr "Typ"
 
 msgid "Type a number"
 msgstr "Skriv ett tal"
+
+msgid "Type a position's prices"
+msgstr "Skriv in en positions priser"
 
 msgid "Type anywhere"
 msgstr "Skriv var som helst"

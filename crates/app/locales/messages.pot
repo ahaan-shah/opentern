@@ -155,6 +155,9 @@ msgstr ""
 msgid "A full check of the Pine engine and the other languages fixed many errors and added over 80 missing functions."
 msgstr ""
 
+msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
+msgstr ""
+
 #, message
 msgid "A market order has no price to move."
 msgstr ""
@@ -426,6 +429,9 @@ msgid "An app password, not your login"
 msgstr ""
 
 msgid "An empty list"
+msgstr ""
+
+msgid "An order a strategy places while a bar is still forming now waits and fills, as on TradingView."
 msgstr ""
 
 msgid "An update no longer sits at 100%. A slow or dropped connection picks up where it stopped, and if it can't finish you'll see why and can try again."
@@ -779,6 +785,9 @@ msgid "Boxing Day"
 msgstr ""
 
 msgid "Brazilian Markets"
+msgstr ""
+
+msgid "Brazilian stocks"
 msgstr ""
 
 msgid "Brush"
@@ -1930,6 +1939,9 @@ msgstr ""
 msgid "Every combination"
 msgstr ""
 
+msgid "Every dark theme has a light partner, and the moon and sun button switches between them. Charts take the theme's colours."
+msgstr ""
+
 msgid "Every in-sample window starts at the first bar"
 msgstr ""
 
@@ -2001,6 +2013,9 @@ msgid "Extend right"
 msgstr ""
 
 msgid "Extend to last bar"
+msgstr ""
+
+msgid "Extended hours"
 msgstr ""
 
 msgid "Extended line"
@@ -2478,6 +2493,9 @@ msgid "Interactive Brokers"
 msgstr ""
 
 msgid "Interval"
+msgstr ""
+
+msgid "It can look up market holidays, dividends, splits and earnings, and read the order book."
 msgstr ""
 
 #, message
@@ -5183,6 +5201,9 @@ msgstr ""
 msgid "Stay in drawing mode"
 msgstr ""
 
+msgid "Stay in drawing mode, under the magnet, keeps a drawing tool picked after each drawing."
+msgstr ""
+
 msgid "StdDev"
 msgstr ""
 
@@ -5211,6 +5232,9 @@ msgid "Stochastic RSI"
 msgstr ""
 
 msgid "Stocks"
+msgstr ""
+
+msgid "Stocks, FIIs and ETFs from B3, 15 minutes late. Search for a ticker like PETR4."
 msgstr ""
 
 msgid "Stop"
@@ -5247,6 +5271,9 @@ msgid "Stopped."
 msgstr ""
 
 msgid "Stop|order"
+msgstr ""
+
+msgid "Strategies on live bars"
 msgstr ""
 
 msgid "Strategy"
@@ -5470,6 +5497,12 @@ msgstr ""
 msgid "The account was reset."
 msgstr ""
 
+msgid "The agent knows more"
+msgstr ""
+
+msgid "The calculator on a Long or Short position opens Entry, Take profit and Stop loss to type in."
+msgstr ""
+
 msgid "The calculator on a Long or Short position's bar works out how much to trade for the risk you choose."
 msgstr ""
 
@@ -5506,6 +5539,9 @@ msgid "The install command tries again when a connection drops, and downloads so
 msgstr ""
 
 msgid "The other device runs a different version of Opentern. Update both, then try again."
+msgstr ""
+
+msgid "The pencil is back"
 msgstr ""
 
 msgid "The port should be a number, usually 587 or 465."
@@ -5545,6 +5581,9 @@ msgid "The webhook URL should start with https://"
 msgstr ""
 
 msgid "Theme"
+msgstr ""
+
+msgid "Themes in pairs"
 msgstr ""
 
 #, message
@@ -5775,10 +5814,16 @@ msgstr ""
 msgid "Turn on to trade from the ladder (paper only)"
 msgstr ""
 
+msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
+msgstr ""
+
 msgid "Type"
 msgstr ""
 
 msgid "Type a number"
+msgstr ""
+
+msgid "Type a position's prices"
 msgstr ""
 
 msgid "Type anywhere"

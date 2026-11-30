@@ -155,6 +155,9 @@ msgstr "快速、本地优先的市场分析终端。"
 msgid "A full check of the Pine engine and the other languages fixed many errors and added over 80 missing functions."
 msgstr "全面检查了 Pine 引擎和其他语言，修复了许多错误，并补充了 80 多个缺失的函数。"
 
+msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
+msgstr "三个标签页中的实时订单簿：Book、Delta 和 DOM。打开 Trade 后，点击价格即可下模拟单。"
+
 #, message
 msgid "A market order has no price to move."
 msgstr "市价单没有可移动的价格。"
@@ -427,6 +430,9 @@ msgstr "应用专用密码，不是登录密码"
 
 msgid "An empty list"
 msgstr "空列表"
+
+msgid "An order a strategy places while a bar is still forming now waits and fills, as on TradingView."
+msgstr "K 线仍在形成时策略下的订单，现在会等待并成交，与 TradingView 一致。"
 
 msgid "An update no longer sits at 100%. A slow or dropped connection picks up where it stopped, and if it can't finish you'll see why and can try again."
 msgstr "更新不会再停在 100%。缓慢或中断的连接会从中断处继续；如果无法完成，您会看到原因并可以重试。"
@@ -780,6 +786,9 @@ msgstr "节礼日"
 
 msgid "Brazilian Markets"
 msgstr "巴西市场"
+
+msgid "Brazilian stocks"
+msgstr "巴西股票"
 
 msgid "Brush"
 msgstr "画笔"
@@ -1930,6 +1939,9 @@ msgstr "此布局中所有工作区的每个图表"
 msgid "Every combination"
 msgstr "所有组合"
 
+msgid "Every dark theme has a light partner, and the moon and sun button switches between them. Charts take the theme's colours."
+msgstr "每个深色主题都有一个浅色搭档，月亮和太阳按钮可在两者之间切换。图表采用主题的颜色。"
+
 msgid "Every in-sample window starts at the first bar"
 msgstr "每个样本内窗口都从第一根 K 线开始"
 
@@ -2002,6 +2014,9 @@ msgstr "向右延伸"
 
 msgid "Extend to last bar"
 msgstr "延伸到最后一根 K 线"
+
+msgid "Extended hours"
+msgstr "延长交易时段"
 
 msgid "Extended line"
 msgstr "延长线"
@@ -2479,6 +2494,9 @@ msgstr ""
 
 msgid "Interval"
 msgstr "周期"
+
+msgid "It can look up market holidays, dividends, splits and earnings, and read the order book."
+msgstr "它可以查询市场假日、分红、拆股和财报，并读取订单簿。"
 
 #, message
 msgid "It ended with code {n}."
@@ -5183,6 +5201,9 @@ msgstr "状态行"
 msgid "Stay in drawing mode"
 msgstr "保持绘图模式"
 
+msgid "Stay in drawing mode, under the magnet, keeps a drawing tool picked after each drawing."
+msgstr "磁铁下方的「保持绘图模式」会在每次绘图后保持绘图工具选中。"
+
 msgid "StdDev"
 msgstr "标准差"
 
@@ -5212,6 +5233,9 @@ msgstr "随机 RSI"
 
 msgid "Stocks"
 msgstr "股票"
+
+msgid "Stocks, FIIs and ETFs from B3, 15 minutes late. Search for a ticker like PETR4."
+msgstr "来自 B3 的股票、FII 和 ETF，延迟 15 分钟。搜索 PETR4 这样的代码即可。"
 
 msgid "Stop"
 msgstr "停止"
@@ -5248,6 +5272,9 @@ msgstr "已停止。"
 
 msgid "Stop|order"
 msgstr "止损单"
+
+msgid "Strategies on live bars"
+msgstr "实时 K 线上的策略"
 
 msgid "Strategy"
 msgstr "策略"
@@ -5470,6 +5497,12 @@ msgstr "未能加载纽约联储的利率。"
 msgid "The account was reset."
 msgstr "账户已重置。"
 
+msgid "The agent knows more"
+msgstr "智能体知道得更多"
+
+msgid "The calculator on a Long or Short position opens Entry, Take profit and Stop loss to type in."
+msgstr "多头或空头持仓上的计算器可打开入场、止盈和止损供输入。"
+
 msgid "The calculator on a Long or Short position's bar works out how much to trade for the risk you choose."
 msgstr "多头或空头持仓工具栏上的计算器，按你选择的风险算出交易数量。"
 
@@ -5507,6 +5540,9 @@ msgstr "连接中断时，安装命令会自动重试；临时文件夹已满时
 
 msgid "The other device runs a different version of Opentern. Update both, then try again."
 msgstr "另一台设备的 Opentern 版本不同。请更新两台设备后重试。"
+
+msgid "The pencil is back"
+msgstr "铅笔回来了"
 
 msgid "The port should be a number, usually 587 or 465."
 msgstr "端口应为数字，通常是 587 或 465。"
@@ -5546,6 +5582,9 @@ msgstr "Webhook URL 应以 https:// 开头"
 
 msgid "Theme"
 msgstr "主题"
+
+msgid "Themes in pairs"
+msgstr "成对主题"
 
 #, message
 msgid "There are no bars to test on yet."
@@ -5775,11 +5814,17 @@ msgstr "星期二"
 msgid "Turn on to trade from the ladder (paper only)"
 msgstr "开启后可从价格阶梯交易（仅模拟）"
 
+msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
+msgstr "在图表设置中打开盘前和盘后。现在也可来自 Interactive Brokers 和 Alpaca。"
+
 msgid "Type"
 msgstr "类型"
 
 msgid "Type a number"
 msgstr "输入数字"
+
+msgid "Type a position's prices"
+msgstr "输入持仓价格"
 
 msgid "Type anywhere"
 msgstr "随处输入"

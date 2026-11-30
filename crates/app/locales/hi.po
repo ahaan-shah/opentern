@@ -155,6 +155,9 @@ msgstr "तेज़, लोकल-फ़र्स्ट मार्केट �
 msgid "A full check of the Pine engine and the other languages fixed many errors and added over 80 missing functions."
 msgstr "Pine इंजन और दूसरी भाषाओं की पूरी जाँच से कई गलतियाँ ठीक हुईं और 80 से ज़्यादा छूटे हुए फ़ंक्शन जुड़े।"
 
+msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
+msgstr "तीन टैब में लाइव ऑर्डर बुक: Book, Delta और DOM। किसी कीमत पर क्लिक करके पेपर ऑर्डर लगाने के लिए Trade चालू करें।"
+
 #, message
 msgid "A market order has no price to move."
 msgstr "मार्केट ऑर्डर में बदलने के लिए कोई भाव नहीं होता।"
@@ -427,6 +430,9 @@ msgstr "ऐप पासवर्ड, आपका लॉगिन नहीं"
 
 msgid "An empty list"
 msgstr "खाली सूची"
+
+msgid "An order a strategy places while a bar is still forming now waits and fills, as on TradingView."
+msgstr "बार बनते समय स्ट्रैटेजी जो ऑर्डर लगाती है, वह अब रुकता है और भर जाता है, TradingView की तरह।"
 
 msgid "An update no longer sits at 100%. A slow or dropped connection picks up where it stopped, and if it can't finish you'll see why and can try again."
 msgstr "अपडेट अब 100% पर अटका नहीं रहता। धीमा या टूटा कनेक्शन वहीं से आगे बढ़ता है जहाँ रुका था, और अगर पूरा न हो सके तो आपको वजह दिखेगी और आप फिर से कोशिश कर सकेंगे।"
@@ -780,6 +786,9 @@ msgstr "बॉक्सिंग डे"
 
 msgid "Brazilian Markets"
 msgstr "ब्राज़ीलियाई बाज़ार"
+
+msgid "Brazilian stocks"
+msgstr "ब्राज़ील के शेयर"
 
 msgid "Brush"
 msgstr "ब्रश"
@@ -1930,6 +1939,9 @@ msgstr "इस लेआउट का हर चार्ट, इसके स�
 msgid "Every combination"
 msgstr "हर संयोजन"
 
+msgid "Every dark theme has a light partner, and the moon and sun button switches between them. Charts take the theme's colours."
+msgstr "हर डार्क थीम का एक लाइट साथी है, और चाँद-सूरज बटन उनके बीच बदलता है। चार्ट थीम के रंग लेते हैं।"
+
 msgid "Every in-sample window starts at the first bar"
 msgstr "हर इन-सैंपल विंडो पहले बार से शुरू होती है"
 
@@ -2002,6 +2014,9 @@ msgstr "दाएँ बढ़ाएँ"
 
 msgid "Extend to last bar"
 msgstr "अंतिम बार तक बढ़ाएँ"
+
+msgid "Extended hours"
+msgstr "विस्तारित ट्रेडिंग घंटे"
 
 msgid "Extended line"
 msgstr "विस्तारित रेखा"
@@ -2479,6 +2494,9 @@ msgstr ""
 
 msgid "Interval"
 msgstr "अंतराल"
+
+msgid "It can look up market holidays, dividends, splits and earnings, and read the order book."
+msgstr "यह बाज़ार की छुट्टियाँ, डिविडेंड, स्प्लिट और नतीजे देख सकता है, और ऑर्डर बुक पढ़ सकता है।"
 
 #, message
 msgid "It ended with code {n}."
@@ -5183,6 +5201,9 @@ msgstr "स्टेटस लाइन"
 msgid "Stay in drawing mode"
 msgstr "ड्रॉइंग मोड में रहें"
 
+msgid "Stay in drawing mode, under the magnet, keeps a drawing tool picked after each drawing."
+msgstr "ड्रॉइंग मोड में रहें, मैग्नेट के नीचे, हर ड्रॉइंग के बाद ड्रॉइंग टूल चुना हुआ रखता है।"
+
 msgid "StdDev"
 msgstr "मानक विचलन"
 
@@ -5212,6 +5233,9 @@ msgstr "स्टोकेस्टिक RSI"
 
 msgid "Stocks"
 msgstr "शेयर"
+
+msgid "Stocks, FIIs and ETFs from B3, 15 minutes late. Search for a ticker like PETR4."
+msgstr "B3 के शेयर, FII और ETF, 15 मिनट की देरी से। PETR4 जैसा टिकर खोजें।"
 
 msgid "Stop"
 msgstr "रोकें"
@@ -5248,6 +5272,9 @@ msgstr "रुका।"
 
 msgid "Stop|order"
 msgstr "स्टॉप"
+
+msgid "Strategies on live bars"
+msgstr "लाइव बार पर स्ट्रैटेजी"
 
 msgid "Strategy"
 msgstr "रणनीति"
@@ -5470,6 +5497,12 @@ msgstr "न्यूयॉर्क फ़ेड की दरें लोड �
 msgid "The account was reset."
 msgstr "खाता रीसेट हुआ।"
 
+msgid "The agent knows more"
+msgstr "एजेंट अब ज़्यादा जानता है"
+
+msgid "The calculator on a Long or Short position opens Entry, Take profit and Stop loss to type in."
+msgstr "Long या Short पोज़िशन का कैलकुलेटर Entry, Take profit और Stop loss टाइप करने के लिए खोलता है।"
+
 msgid "The calculator on a Long or Short position's bar works out how much to trade for the risk you choose."
 msgstr "लॉन्ग या शॉर्ट पोज़िशन के बार का कैलकुलेटर बताता है कि आपके चुने जोखिम के लिए कितना ट्रेड करें।"
 
@@ -5507,6 +5540,9 @@ msgstr "कनेक्शन टूटने पर इंस्टॉल क�
 
 msgid "The other device runs a different version of Opentern. Update both, then try again."
 msgstr "दूसरे डिवाइस पर Opentern का अलग संस्करण है। दोनों अपडेट करके फिर कोशिश करें।"
+
+msgid "The pencil is back"
+msgstr "पेंसिल वापस आ गई"
 
 msgid "The port should be a number, usually 587 or 465."
 msgstr "पोर्ट संख्या होनी चाहिए, आमतौर पर 587 या 465।"
@@ -5546,6 +5582,9 @@ msgstr "वेबहुक URL https:// से शुरू होना चा�
 
 msgid "Theme"
 msgstr "थीम"
+
+msgid "Themes in pairs"
+msgstr "जोड़ी में थीम"
 
 #, message
 msgid "There are no bars to test on yet."
@@ -5775,11 +5814,17 @@ msgstr "मंगलवार"
 msgid "Turn on to trade from the ladder (paper only)"
 msgstr "लैडर से ट्रेड करने के लिए चालू करें (सिर्फ़ पेपर)"
 
+msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
+msgstr "चार्ट सेटिंग्स में प्री-मार्केट और आफ़्टर आवर्स चालू करें। ये अब Interactive Brokers और Alpaca से भी आते हैं।"
+
 msgid "Type"
 msgstr "प्रकार"
 
 msgid "Type a number"
 msgstr "संख्या टाइप करें"
+
+msgid "Type a position's prices"
+msgstr "पोज़िशन की कीमतें टाइप करें"
 
 msgid "Type anywhere"
 msgstr "कहीं भी टाइप करें"

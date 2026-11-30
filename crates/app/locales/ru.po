@@ -155,6 +155,9 @@ msgstr "Быстрый локальный терминал для анализа
 msgid "A full check of the Pine engine and the other languages fixed many errors and added over 80 missing functions."
 msgstr "Полная проверка движка Pine и других языков исправила множество ошибок и добавила более 80 недостающих функций."
 
+msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
+msgstr "Живой стакан на трёх вкладках: Book, Delta и DOM. Включите Trade, чтобы нажать на цену и выставить бумажный ордер."
+
 #, message
 msgid "A market order has no price to move."
 msgstr "У рыночной заявки нет цены, которую можно сдвинуть."
@@ -427,6 +430,9 @@ msgstr "Пароль приложения, а не ваш обычный"
 
 msgid "An empty list"
 msgstr "Пустой список"
+
+msgid "An order a strategy places while a bar is still forming now waits and fills, as on TradingView."
+msgstr "Ордер, выставленный стратегией, пока бар ещё формируется, теперь ждёт и исполняется, как в TradingView."
 
 msgid "An update no longer sits at 100%. A slow or dropped connection picks up where it stopped, and if it can't finish you'll see why and can try again."
 msgstr "Обновление больше не замирает на 100 %. Медленное или оборванное соединение продолжает с того места, где остановилось, а если завершить не удаётся, вы увидите причину и сможете повторить попытку."
@@ -780,6 +786,9 @@ msgstr "День подарков"
 
 msgid "Brazilian Markets"
 msgstr "Рынки Бразилии"
+
+msgid "Brazilian stocks"
+msgstr "Бразильские акции"
 
 msgid "Brush"
 msgstr "Кисть"
@@ -1930,6 +1939,9 @@ msgstr "Все графики этого макета во всех его ра�
 msgid "Every combination"
 msgstr "Все комбинации"
 
+msgid "Every dark theme has a light partner, and the moon and sun button switches between them. Charts take the theme's colours."
+msgstr "У каждой тёмной темы есть светлая пара, а кнопка с луной и солнцем переключает между ними. Графики берут цвета темы."
+
 msgid "Every in-sample window starts at the first bar"
 msgstr "Каждое окно выборки начинается с первого бара"
 
@@ -2002,6 +2014,9 @@ msgstr "Продлить вправо"
 
 msgid "Extend to last bar"
 msgstr "Продлить до последнего бара"
+
+msgid "Extended hours"
+msgstr "Расширенные часы"
 
 msgid "Extended line"
 msgstr "Продолженная линия"
@@ -2479,6 +2494,9 @@ msgstr ""
 
 msgid "Interval"
 msgstr "Интервал"
+
+msgid "It can look up market holidays, dividends, splits and earnings, and read the order book."
+msgstr "Он находит биржевые выходные, дивиденды, сплиты и отчёты и читает стакан."
 
 #, message
 msgid "It ended with code {n}."
@@ -5183,6 +5201,9 @@ msgstr "Строка статуса"
 msgid "Stay in drawing mode"
 msgstr "Оставаться в режиме рисования"
 
+msgid "Stay in drawing mode, under the magnet, keeps a drawing tool picked after each drawing."
+msgstr "«Оставаться в режиме рисования» под магнитом оставляет инструмент выбранным после каждого рисунка."
+
 msgid "StdDev"
 msgstr "Ст. откл."
 
@@ -5212,6 +5233,9 @@ msgstr "Стохастический RSI"
 
 msgid "Stocks"
 msgstr "Акции"
+
+msgid "Stocks, FIIs and ETFs from B3, 15 minutes late. Search for a ticker like PETR4."
+msgstr "Акции, FII и ETF с B3 с задержкой 15 минут. Найдите тикер, например PETR4."
 
 msgid "Stop"
 msgstr "Остановить"
@@ -5248,6 +5272,9 @@ msgstr "Остановлено."
 
 msgid "Stop|order"
 msgstr "Стоп"
+
+msgid "Strategies on live bars"
+msgstr "Стратегии на живых барах"
 
 msgid "Strategy"
 msgstr "Стратегия"
@@ -5470,6 +5497,12 @@ msgstr "Не удалось загрузить ставки ФРБ Нью-Йор
 msgid "The account was reset."
 msgstr "Счёт сброшен."
 
+msgid "The agent knows more"
+msgstr "Агент знает больше"
+
+msgid "The calculator on a Long or Short position opens Entry, Take profit and Stop loss to type in."
+msgstr "Калькулятор позиции Long или Short открывает поля Вход, Тейк-профит и Стоп-лосс для ввода."
+
 msgid "The calculator on a Long or Short position's bar works out how much to trade for the risk you choose."
 msgstr "Калькулятор на панели длинной или короткой позиции считает, сколько торговать при выбранном риске."
 
@@ -5507,6 +5540,9 @@ msgstr "Команда установки повторяет попытку пр
 
 msgid "The other device runs a different version of Opentern. Update both, then try again."
 msgstr "На другом устройстве другая версия Opentern. Обновите обе и попробуйте снова."
+
+msgid "The pencil is back"
+msgstr "Карандаш вернулся"
 
 msgid "The port should be a number, usually 587 or 465."
 msgstr "Порт должен быть числом, обычно 587 или 465."
@@ -5546,6 +5582,9 @@ msgstr "URL вебхука должен начинаться с https://"
 
 msgid "Theme"
 msgstr "Тема"
+
+msgid "Themes in pairs"
+msgstr "Темы парами"
 
 #, message
 msgid "There are no bars to test on yet."
@@ -5775,11 +5814,17 @@ msgstr "вторник"
 msgid "Turn on to trade from the ladder (paper only)"
 msgstr "Включите, чтобы торговать из стакана (только бумажная)"
 
+msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
+msgstr "Включите премаркет и постмаркет в настройках графика. Теперь они приходят и от Interactive Brokers и Alpaca."
+
 msgid "Type"
 msgstr "Тип"
 
 msgid "Type a number"
 msgstr "Введите число"
+
+msgid "Type a position's prices"
+msgstr "Цены позиции вручную"
 
 msgid "Type anywhere"
 msgstr "Печатайте где угодно"

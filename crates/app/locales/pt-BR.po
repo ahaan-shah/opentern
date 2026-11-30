@@ -155,6 +155,9 @@ msgstr "Um terminal de análise de mercado rápido e local."
 msgid "A full check of the Pine engine and the other languages fixed many errors and added over 80 missing functions."
 msgstr "Uma revisão completa do motor Pine e das outras linguagens corrigiu muitos erros e adicionou mais de 80 funções que faltavam."
 
+msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
+msgstr "Um livro de ofertas ao vivo em três abas: Book, Delta e DOM. Ative Trade para clicar num preço e enviar uma ordem simulada."
+
 #, message
 msgid "A market order has no price to move."
 msgstr "Uma ordem a mercado não tem preço para mover."
@@ -427,6 +430,9 @@ msgstr "Uma senha de app, não a da sua conta"
 
 msgid "An empty list"
 msgstr "Uma lista vazia"
+
+msgid "An order a strategy places while a bar is still forming now waits and fills, as on TradingView."
+msgstr "Uma ordem que a estratégia envia enquanto a barra ainda se forma agora espera e é executada, como no TradingView."
 
 msgid "An update no longer sits at 100%. A slow or dropped connection picks up where it stopped, and if it can't finish you'll see why and can try again."
 msgstr "Uma atualização não fica mais parada em 100%. Uma conexão lenta ou interrompida continua de onde parou e, se não puder terminar, você vê o motivo e pode tentar de novo."
@@ -780,6 +786,9 @@ msgstr "Boxing Day"
 
 msgid "Brazilian Markets"
 msgstr "Mercados brasileiros"
+
+msgid "Brazilian stocks"
+msgstr "Ações brasileiras"
 
 msgid "Brush"
 msgstr "Pincel"
@@ -1930,6 +1939,9 @@ msgstr "Todos os gráficos deste layout, em todos os seus espaços de trabalho"
 msgid "Every combination"
 msgstr "Todas as combinações"
 
+msgid "Every dark theme has a light partner, and the moon and sun button switches between them. Charts take the theme's colours."
+msgstr "Cada tema escuro tem um par claro, e o botão de lua e sol alterna entre eles. Os gráficos usam as cores do tema."
+
 msgid "Every in-sample window starts at the first bar"
 msgstr "Cada janela da amostra começa na primeira barra"
 
@@ -2002,6 +2014,9 @@ msgstr "Estender à direita"
 
 msgid "Extend to last bar"
 msgstr "Estender até a última barra"
+
+msgid "Extended hours"
+msgstr "Horário estendido"
 
 msgid "Extended line"
 msgstr "Linha estendida"
@@ -2479,6 +2494,9 @@ msgstr ""
 
 msgid "Interval"
 msgstr "Intervalo"
+
+msgid "It can look up market holidays, dividends, splits and earnings, and read the order book."
+msgstr "Ele consulta feriados do mercado, dividendos, desdobramentos e resultados, e lê o livro de ofertas."
 
 #, message
 msgid "It ended with code {n}."
@@ -5183,6 +5201,9 @@ msgstr "Linha de status"
 msgid "Stay in drawing mode"
 msgstr "Continuar no modo desenho"
 
+msgid "Stay in drawing mode, under the magnet, keeps a drawing tool picked after each drawing."
+msgstr "Continuar no modo desenho, abaixo do ímã, mantém uma ferramenta de desenho escolhida após cada desenho."
+
 msgid "StdDev"
 msgstr "Desv. pad."
 
@@ -5212,6 +5233,9 @@ msgstr "RSI estocástico"
 
 msgid "Stocks"
 msgstr "Ações"
+
+msgid "Stocks, FIIs and ETFs from B3, 15 minutes late. Search for a ticker like PETR4."
+msgstr "Ações, FIIs e ETFs da B3, com 15 minutos de atraso. Busque um ticker como PETR4."
 
 msgid "Stop"
 msgstr "Parar"
@@ -5248,6 +5272,9 @@ msgstr "Parado."
 
 msgid "Stop|order"
 msgstr "Stop"
+
+msgid "Strategies on live bars"
+msgstr "Estratégias em barras ao vivo"
 
 msgid "Strategy"
 msgstr "Estratégia"
@@ -5470,6 +5497,12 @@ msgstr "As taxas do Fed de Nova York não carregaram."
 msgid "The account was reset."
 msgstr "A conta foi redefinida."
 
+msgid "The agent knows more"
+msgstr "O agente sabe mais"
+
+msgid "The calculator on a Long or Short position opens Entry, Take profit and Stop loss to type in."
+msgstr "A calculadora de uma posição Long ou Short abre Entrada, Take profit e Stop loss para digitar."
+
 msgid "The calculator on a Long or Short position's bar works out how much to trade for the risk you choose."
 msgstr "A calculadora na barra de uma posição comprada ou vendida calcula quanto operar para o risco que você escolher."
 
@@ -5507,6 +5540,9 @@ msgstr "O comando de instalação tenta de novo quando a conexão cai e baixa em
 
 msgid "The other device runs a different version of Opentern. Update both, then try again."
 msgstr "O outro dispositivo usa outra versão do Opentern. Atualize os dois e tente de novo."
+
+msgid "The pencil is back"
+msgstr "O lápis voltou"
 
 msgid "The port should be a number, usually 587 or 465."
 msgstr "A porta deve ser um número, normalmente 587 ou 465."
@@ -5546,6 +5582,9 @@ msgstr "A URL do webhook deve começar com https://"
 
 msgid "Theme"
 msgstr "Tema"
+
+msgid "Themes in pairs"
+msgstr "Temas em pares"
 
 #, message
 msgid "There are no bars to test on yet."
@@ -5775,11 +5814,17 @@ msgstr "terça-feira"
 msgid "Turn on to trade from the ladder (paper only)"
 msgstr "Ligue para operar pela escada (só simulado)"
 
+msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
+msgstr "Ative o pré-mercado e o after-market nas configurações do gráfico. Agora eles também vêm da Interactive Brokers e da Alpaca."
+
 msgid "Type"
 msgstr "Tipo"
 
 msgid "Type a number"
 msgstr "Digite um número"
+
+msgid "Type a position's prices"
+msgstr "Digite os preços de uma posição"
 
 msgid "Type anywhere"
 msgstr "Digite em qualquer lugar"

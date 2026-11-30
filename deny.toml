@@ -21,7 +21,13 @@ version = 2
 # with why, so a new one still shows up.
 unmaintained = "workspace"
 yanked = "deny"
-ignore = []
+ignore = [
+    # curve25519-dalek 4.1.3 (through spake2, device handoff): the bug is in
+    # its AVX-512 backend, which is only compiled on nightly Rust. Opentern
+    # builds on stable, so it isn't in the app. Drop this once spake2 moves to
+    # curve25519-dalek >= 5.1 (the maintainer's call, 30 Nov 2026).
+    { id = "RUSTSEC-2026-0620", reason = "AVX-512 backend only built on nightly; Opentern builds on stable" },
+]
 
 [licenses]
 version = 2

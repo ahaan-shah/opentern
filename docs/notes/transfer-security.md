@@ -71,7 +71,10 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
 - **cargo-deny** (`deny.toml`, CI job `deny`): crates.io only, an allow-list
   of licences, yanked crates fail. Known and accepted: rustix's xattr and
   tokio's `AsyncFd` "unsound" notices (no fix yet; neither is called), and
-  zbus/zvariant unmaintained (via notify-rust).
+  zbus/zvariant unmaintained (via notify-rust). Ignored (both `deny.toml` and
+  `.cargo/audit.toml`, 30 Nov 2026): RUSTSEC-2026-0620, curve25519-dalek 4's
+  AVX-512 backend (via spake2), compiled only on nightly; we build on stable.
+  Drop it when spake2 moves to curve25519-dalek 5.1+.
 - **Permissions:** Windows Firewall and macOS Local Network ask once. `NetHelp` offers the way
   back: `handoff::firewall` runs `opentern --allow-firewall` elevated (clears the exe's block
   rules, adds rule "Opentern transfer" for port 47811; stays after uninstalling on a per-user

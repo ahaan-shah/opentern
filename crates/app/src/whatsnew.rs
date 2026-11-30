@@ -33,6 +33,69 @@ pub struct Notes {
 /// changed and why it helps, not how it works.
 pub const RELEASES: &[Notes] = &[
     Notes {
+        version: "0.3.10",
+        items: &[
+            Item {
+                icon: ph::CHART_BAR_HORIZONTAL,
+                title: nt!("Order flow"),
+                body: nt!(
+                    "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::MOON,
+                title: nt!("Themes in pairs"),
+                body: nt!(
+                    "Every dark theme has a light partner, and the moon and sun button switches between them. Charts take the theme's colours."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::GLOBE,
+                title: nt!("Brazilian stocks"),
+                body: nt!("Stocks, FIIs and ETFs from B3, 15 minutes late. Search for a ticker like PETR4."),
+                image: None,
+            },
+            Item {
+                icon: ph::LIGHTNING,
+                title: nt!("Strategies on live bars"),
+                body: nt!(
+                    "An order a strategy places while a bar is still forming now waits and fills, as on TradingView."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::CALCULATOR,
+                title: nt!("Type a position's prices"),
+                body: nt!(
+                    "The calculator on a Long or Short position opens Entry, Take profit and Stop loss to type in."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::ROBOT,
+                title: nt!("The agent knows more"),
+                body: nt!("It can look up market holidays, dividends, splits and earnings, and read the order book."),
+                image: None,
+            },
+            Item {
+                icon: ph::CLOCK,
+                title: nt!("Extended hours"),
+                body: nt!(
+                    "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::PENCIL_SIMPLE,
+                title: nt!("The pencil is back"),
+                body: nt!("Stay in drawing mode, under the magnet, keeps a drawing tool picked after each drawing."),
+                image: None,
+            },
+        ],
+    },
+    Notes {
         version: "0.3.9",
         items: &[
             Item {
