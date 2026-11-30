@@ -184,6 +184,12 @@ msgstr "En släpande stopp följer priset; den kan inte flyttas."
 msgid "A value"
 msgstr "Ett värde"
 
+msgid "AB=CD {0}"
+msgstr "AB=CD {0}"
+
+msgid "ABCD pattern"
+msgstr "ABCD-mönster"
+
 msgid "ACCOUNTS"
 msgstr "KONTON"
 
@@ -862,6 +868,9 @@ msgstr "Beräknas på ett bredare urval av affärer sedan 1 mars 2016; tidigare 
 
 msgid "Calendar"
 msgstr "Kalender"
+
+msgid "Callout"
+msgstr "Pratbubbla"
 
 msgid "Camarilla"
 msgstr ""
@@ -1851,6 +1860,9 @@ msgstr "Ansträngning"
 msgid "Elder Force Index"
 msgstr "Elders kraftindex"
 
+msgid "Elliott impulse wave (1-2-3-4-5)"
+msgstr "Elliott-impulsvåg (1-2-3-4-5)"
+
 msgid "Ellipse"
 msgstr "Ellips"
 
@@ -2063,6 +2075,9 @@ msgstr "Minsta antal affärer"
 msgid "Fib retracement"
 msgstr "Fib-rekyl"
 
+msgid "Fib time zone"
+msgstr "Fib-tidszoner"
+
 msgid "Fibonacci"
 msgstr "Fibonacci"
 
@@ -2099,6 +2114,9 @@ msgstr "Fisher-transform"
 
 msgid "Fixed range volume profile"
 msgstr "Volymprofil med fast intervall"
+
+msgid "Flat top/bottom"
+msgstr "Platt topp/botten"
 
 msgid "Floor"
 msgstr "Floor"
@@ -2252,6 +2270,12 @@ msgstr ""
 msgid "Hangul Proclamation Day"
 msgstr "Hanguldagen"
 
+msgid "Head"
+msgstr "Huvud"
+
+msgid "Head and shoulders"
+msgstr "Huvud och skuldror"
+
 msgid "Heatmap"
 msgstr "Värmekarta"
 
@@ -2296,6 +2320,9 @@ msgstr "Högsta-lägsta"
 
 msgid "Highlight big orders"
 msgstr "Markera stora ordrar"
+
+msgid "Highlighter"
+msgstr "Överstrykningspenna"
 
 msgid "High|price"
 msgstr "Högsta"
@@ -2593,6 +2620,9 @@ msgstr "Koreas grundande"
 msgid "Kraken has no {0} bars"
 msgstr "Kraken har inga {0}-staplar"
 
+msgid "Labels"
+msgstr "Etiketter"
+
 msgid "Labels on price scale"
 msgstr "Etiketter på prisskalan"
 
@@ -2673,6 +2703,9 @@ msgstr "Staplar till vänster"
 #, message
 msgid "Left members out of {0}"
 msgstr "Utelämnade medlemmar ur {0}"
+
+msgid "Left shoulder"
+msgstr "Vänster skuldra"
 
 msgid "Length"
 msgstr "Längd"
@@ -3184,6 +3217,9 @@ msgstr "Minuter"
 
 msgid "Model"
 msgstr "Modell"
+
+msgid "Modified Schiff"
+msgstr "Modifierad Schiff"
 
 msgid "Momentum"
 msgstr "Momentum"
@@ -3835,6 +3871,9 @@ msgstr "Orderstorlek"
 msgid "Orders {0}"
 msgstr "Order {0}"
 
+msgid "Original"
+msgstr "Original"
+
 msgid "Oscillator MA Type"
 msgstr "Oscillatorns medelvärdestyp"
 
@@ -3969,6 +4008,9 @@ msgstr "Pausa larm"
 
 msgid "Peace Memorial Day"
 msgstr "Fredens minnesdag"
+
+msgid "Pearson's R"
+msgstr "Pearsons R"
 
 msgid "Per contract"
 msgstr "Per kontrakt"
@@ -4132,6 +4174,9 @@ msgstr "Prisavvikelse för vändning (%)"
 
 msgid "Price grouping"
 msgstr "Prisgruppering"
+
+msgid "Price label"
+msgstr "Prisetikett"
 
 msgid "Price labels"
 msgstr "Prisetiketter"
@@ -4370,6 +4415,9 @@ msgstr "Gör om"
 msgid "Refresh"
 msgstr "Uppdatera"
 
+msgid "Regression trend"
+msgstr "Regressionstrend"
+
 msgid "Regular"
 msgstr "Normal"
 
@@ -4575,6 +4623,9 @@ msgstr "Höger"
 msgid "Right Bars"
 msgstr "Staplar till höger"
 
+msgid "Right shoulder"
+msgstr "Höger skuldra"
+
 msgid "Rises and falls"
 msgstr "Upp- och nedgångar"
 
@@ -4741,6 +4792,9 @@ msgstr "Skalor och linjer"
 
 msgid "Scales text"
 msgstr "Skalornas text"
+
+msgid "Schiff"
+msgstr "Schiff"
 
 msgid "Screener"
 msgstr "Aktiefilter"
@@ -5161,6 +5215,9 @@ msgstr "Standardfel"
 msgid "Standard Error Bands"
 msgstr "Standardfelsband"
 
+msgid "Standard deviations"
+msgstr "Standardavvikelser"
+
 msgid "Star tools in the drawing toolbar's lists for a small bar over the chart. Turn it on with the star in the drawing toolbar."
 msgstr "Stjärnmärk verktyg i ritverktygsfältets listor så hamnar de i ett litet fält över diagrammet. Slå på det med stjärnan i ritverktygsfältet."
 
@@ -5191,6 +5248,9 @@ msgstr "Startade en repris vid {0}"
 
 msgid "Starting capital"
 msgstr "Startkapital"
+
+msgid "Stats"
+msgstr "Statistik"
 
 msgid "Status"
 msgstr "Status"
@@ -5397,6 +5457,9 @@ msgstr "Ta en ögonblicksbild (Alt+S)"
 
 msgid "Take profit"
 msgstr "Ta hem vinst"
+
+msgid "Target {0}"
+msgstr "Mål {0}"
 
 msgid "Target {lo}%"
 msgstr "Mål {lo} %"
@@ -6757,6 +6820,9 @@ msgstr "{n}{plus} år"
 
 msgid "{p} runs of {combos} combinations on the chart's {n} bars."
 msgstr "{p} körningar av {combos} kombinationer på diagrammets {n} staplar."
+
+msgid "{sign}{0} ({1})\n{bars} bars, {2} · {3}°"
+msgstr "{sign}{0} ({1})\n{bars} staplar, {2} · {3}°"
 
 msgid "{sign}{0} ({1}) {sign}{2}\n{nb} bars, {time}"
 msgstr "{sign}{0} ({1}) {sign}{2}\n{nb} staplar, {time}"

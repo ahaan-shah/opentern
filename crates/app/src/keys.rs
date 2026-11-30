@@ -383,6 +383,13 @@ mod tests {
         let km = Keymap::default();
         let mut seen = HashMap::new();
         for a in Action::all() {
+            // The newer drawing tools have no default key (see `Tool::shortcut`).
+            if let Action::Tool(t) = a
+                && t.shortcut().is_empty()
+            {
+                assert_eq!(km.chord(a), None, "{a:?}");
+                continue;
+            }
             let c = km.chord(a).unwrap_or_else(|| panic!("{a:?} has no default"));
             assert!(c.usable() || a == Action::FullScreen, "{a:?}: {c:?}");
             if let Some(b) = seen.insert(c, a) {

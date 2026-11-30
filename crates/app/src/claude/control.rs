@@ -850,11 +850,11 @@ impl App {
             .collect::<Result<_, _>>()?;
         let need = match tool {
             Tool::LongPosition | Tool::ShortPosition => 3,
-            Tool::Path | Tool::Brush => 2,
+            Tool::Path | Tool::Brush | Tool::Highlighter => 2,
             t => t.points(),
         };
         let ok = match tool {
-            Tool::Path | Tool::Brush => pts.len() >= need,
+            Tool::Path | Tool::Brush | Tool::Highlighter => pts.len() >= need,
             _ => pts.len() == need,
         };
         if !ok {
@@ -862,7 +862,7 @@ impl App {
                 Tool::LongPosition | Tool::ShortPosition => {
                     "3 points: entry, then target and stop (both at the time the box ends)".to_string()
                 }
-                Tool::Path | Tool::Brush => "2 or more points".to_string(),
+                Tool::Path | Tool::Brush | Tool::Highlighter => "2 or more points".to_string(),
                 _ => format!("{need} point{}", if need == 1 { "" } else { "s" }),
             };
             return Err(format!("{} takes {what}.", tool.name()));
@@ -2568,5 +2568,67 @@ mod drive_tests {
         ok(&call(&mut d, "order_flow", json!({"action": "open", "tab": "delta"})));
         assert_eq!(d.app.layout.widget, Some(crate::shell::Widget::Dom));
         assert_eq!(d.app.panics, 0);
+    }
+
+    /// The agent draws the newer tools: a Schiff pitchfork with levels, a
+    /// regression with its deviation, a line with stats, patterns by
+    /// their points; wrong options are refused plainly.
+    #[test]
+    fn the_agent_draws_patterns_and_pitchfork_styles() {
+        use crate::chart::draw::{Fork, Tool};
+        let mut d = Driver::new("agent-patterns");
+        d.wait(|a| a.chart.bars.len() > 60);
+        let pt = |k: i64, p: &str| json!({"bars_ago": k, "price": p});
+        let r = ok(&call(
+            &mut d,
+            "drawings",
+            json!({"action": "add", "drawings": [
+                {"tool": "pitchfork", "points": [pt(40, "low"), pt(30, "high"), pt(20, "low")],
+                 "pitchfork_style": "modified_schiff", "levels": [0.5, 1], "background": true},
+                {"tool": "regression_trend", "points": [pt(50, "close"), pt(5, "close")], "deviation": 1.5},
+                {"tool": "trend_line", "points": [pt(30, "low"), pt(3, "high")], "stats": true},
+                {"tool": "head_shoulders", "points": [pt(40, "low"), pt(35, "high"), pt(30, "low"), pt(25, "high"), pt(20, "low"), pt(15, "high"), pt(10, "low")]},
+                {"tool": "elliott_impulse", "points": [pt(30, "low"), pt(25, "high"), pt(20, "low"), pt(15, "high"), pt(10, "low"), pt(5, "high")]},
+                {"tool": "abcd", "points": [pt(30, "low"), pt(25, "high"), pt(20, "low"), pt(15, "high")]},
+                {"tool": "fib_time_zone", "points": [pt(40, "low"), pt(35, "low")], "levels": [0, 1, 2, 3, 5]},
+                {"tool": "callout", "points": [pt(10, "high"), pt(5, "high")], "text": "Breakout"},
+                {"tool": "price_label", "points": [pt(2, "close")]},
+                {"tool": "flat_top_bottom", "points": [pt(30, "low"), pt(10, "low"), pt(30, "high")]},
+                {"tool": "highlighter", "points": [pt(30, "high"), pt(20, "high"), pt(10, "high")]}
+            ]}),
+        ));
+        assert!(r.contains("added"), "{r}");
+        let ds = &d.app.chart.drawings;
+        assert_eq!(ds.len(), 11);
+        assert_eq!(ds[0].style.fork, Fork::ModifiedSchiff);
+        assert!(ds[0].style.background);
+        assert_eq!(ds[0].style.levels.as_ref().map(|l| l.len()), Some(2));
+        assert_eq!(ds[0].style.levels.as_ref().unwrap()[0].color, ds[0].style.color);
+        assert_eq!(ds[1].style.deviation(), 1.5);
+        assert!(ds[2].style.stats);
+        assert_eq!(ds[3].tool, Tool::HeadShoulders);
+        let list = ok(&call(&mut d, "drawings", json!({"action": "list"})));
+        assert!(list.contains("\"pitchfork_style\": \"modified_schiff\""), "{list}");
+        assert!(list.contains("\"deviation\": 1.5"), "{list}");
+
+        for (bad, says) in [
+            (
+                json!({"tool": "pitchfork", "points": [pt(40, "low"), pt(30, "high"), pt(20, "low")], "pitchfork_style": "inside"}),
+                "pitchfork_style is",
+            ),
+            (
+                json!({"tool": "head_shoulders", "points": [pt(40, "low"), pt(30, "high")]}),
+                "7 points",
+            ),
+            (
+                json!({"tool": "rectangle", "points": [pt(40, "low"), pt(30, "high")], "stats": true}),
+                "stats is for",
+            ),
+        ] {
+            let r = call(&mut d, "drawings", json!({"action": "add", "drawings": [bad]}));
+            let t = r["content"][0]["text"].as_str().unwrap_or("");
+            assert!(r["isError"].as_bool().unwrap_or(false) && t.contains(says), "{t}");
+        }
+        assert_eq!(d.app.chart.drawings.len(), 11);
     }
 }

@@ -3,7 +3,7 @@
 //! the favourite drawings toolbar (`favbar.rs`) and keeps out of its way.
 
 use crate::app::App;
-use crate::chart::draw::{Along, DrawStyle, Drawing, FIB_LEVELS, FibLevel, Side, TextAt, Tool};
+use crate::chart::draw::{Along, DrawStyle, Drawing, FIB_LEVELS, FibLevel, Fork, Side, TextAt, Tool};
 use crate::dialogs::color::color_button;
 use crate::dialogs::{Modal, TemplateKind};
 use crate::i18n::{tr, trc, trf};
@@ -33,9 +33,10 @@ impl App {
         let mut edit = d.clone();
         let mut delete = false;
         let mut save_default = false;
-        // The Fib levels panel, open for this drawing only. A panel, not a
-        // popup: egui keeps one popup open, and each level's colour is one.
-        let fib = matches!(d.tool, Tool::FibRetracement | Tool::FibExtension);
+        // The levels panel (Fibs, time zones, pitchforks), open for this
+        // drawing only. A panel, not a popup: egui keeps one popup open,
+        // and each level's colour is one.
+        let fib = d.tool.has_levels();
         // A position's sizing panel takes the same place (one or the other).
         let position = matches!(d.tool, Tool::LongPosition | Tool::ShortPosition);
         let levels_key = egui::Id::new("fib-levels-open");
@@ -88,7 +89,7 @@ impl App {
                                     *on = !*on;
                                 }
                             };
-                            if d.tool == Tool::Text {
+                            if d.tool.is_text() {
                                 // Text has no line: its size and weight instead.
                                 text_size(ui, &mut edit.style.font);
                                 toggle(ui, &mut edit.style.bold, ph::TEXT_B, tr("Bold"));
@@ -96,7 +97,7 @@ impl App {
                             } else {
                                 width_and_line(ui, &t, &mut edit.style, BTN);
                             }
-                            if matches!(d.tool, Tool::Text | Tool::ArrowUp | Tool::ArrowDown) {
+                            if matches!(d.tool, Tool::Text | Tool::ArrowUp | Tool::ArrowDown | Tool::Callout) {
                                 ui.add(
                                     crate::widgets::field(&mut edit.text)
                                         .hint_text(tr("Text"))
@@ -127,13 +128,49 @@ impl App {
                                     tr("Extend right"),
                                 );
                             }
-                            if fib {
+                            if d.tool.has_stats() {
+                                toggle(ui, &mut edit.style.stats, ph::INFO, tr("Stats"));
+                            }
+                            if d.tool == Tool::Pitchfork {
+                                let mut fork = edit.style.fork;
+                                w::combo("pitchfork-style")
+                                    .width(132.0)
+                                    .selected_text(tr(fork.name()))
+                                    .show_ui(ui, |ui| {
+                                        for f in Fork::ALL {
+                                            w::option_value(ui, &mut fork, f, tr(f.name()));
+                                        }
+                                    });
+                                edit.style.fork = fork;
+                            }
+                            if d.tool == Tool::RegressionTrend {
+                                ui.scope(|ui| {
+                                    ui.set_width(64.0);
+                                    let mut dev = edit.style.deviation();
+                                    w::number(ui, egui::Id::new("regression-dev"), &mut dev, 0.5, 0.0, 10.0, 1);
+                                    if dev != edit.style.deviation() {
+                                        edit.style.deviation = (dev != 2.0).then_some(dev);
+                                    }
+                                })
+                                .response
+                                .on_hover_text(tr("Standard deviations"));
                                 toggle(
                                     ui,
                                     &mut edit.style.extend_right,
                                     ph::ARROW_LINE_RIGHT,
-                                    tr("Extend lines right"),
+                                    tr("Extend right"),
                                 );
+                                toggle(ui, &mut edit.style.labels, ph::TAG, tr("Pearson's R"));
+                            }
+                            if fib {
+                                if matches!(d.tool, Tool::FibRetracement | Tool::FibExtension) {
+                                    toggle(
+                                        ui,
+                                        &mut edit.style.extend_right,
+                                        ph::ARROW_LINE_RIGHT,
+                                        tr("Extend lines right"),
+                                    );
+                                }
                                 let r = w::tool_button(ui, &t, ph::LIST_NUMBERS, tr("Levels"), levels_open, BTN);
                                 if r.clicked() {
                                     levels_open = !levels_open;
@@ -161,6 +198,9 @@ impl App {
                                 Tool::HorizontalLine | Tool::HorizontalRay | Tool::FibRetracement | Tool::FibExtension
                             ) {
                                 toggle(ui, &mut edit.style.labels, ph::TAG, tr("Price labels"));
+                            }
+                            if d.tool == Tool::FibTimeZone {
+                                toggle(ui, &mut edit.style.labels, ph::TAG, tr("Labels"));
                             }
                             w::vdivider(ui, &t);
                             let lock = if edit.locked {
@@ -676,10 +716,15 @@ fn templates_menu(ui: &mut egui::Ui, t: &theme::Theme, names: &[String], pick: &
     }
 }
 
-/// The Fib levels under the bar: each one on or off, its value and colour,
-/// remove it; add a level by its value; back to the standard ones.
+/// The levels under the bar: each one on or off, its value and colour,
+/// remove it; add a level by its value; back to the standard ones. A
+/// pitchfork's has its background switch too.
 fn fib_levels_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, tool: Tool, style: &mut DrawStyle) {
     let mut levels = style.fib_levels(tool);
+    let standard = style.standard_levels(tool);
+    // Time zones count bars: whole numbers.
+    let (step, decimals) = if tool == Tool::FibTimeZone { (1.0, 0) } else { (0.01, 3) };
+    let mut background = style.background;
     let before = levels.clone();
     let new_key = egui::Id::new("fib-level-new");
     let mut typed: String = ctx.data(|m| m.get_temp(new_key)).unwrap_or_default();
@@ -707,7 +752,15 @@ fn fib_levels_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, tool: Tool,
                                 ui.push_id(i, |ui| {
                                     ui.horizontal(|ui| {
                                         w::checkbox(ui, &mut l.on, "");
-                                        w::number(ui, ui.id().with("value"), &mut l.value, 0.01, -100.0, 100.0, 3);
+                                        w::number(
+                                            ui,
+                                            ui.id().with("value"),
+                                            &mut l.value,
+                                            step,
+                                            -100.0,
+                                            1000.0,
+                                            decimals,
+                                        );
                                         color_button(ui, t, &mut l.color);
                                         if w::tool_button(ui, t, ph::X, tr("Remove"), false, 26.0).clicked() {
                                             remove = Some(i);
@@ -727,26 +780,31 @@ fn fib_levels_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, tool: Tool,
                         if (enter || add)
                             && let Some(value) = parse_level(&typed)
                         {
-                            let col = FIB_LEVELS[levels.len() % FIB_LEVELS.len()].1;
-                            levels.push(FibLevel {
-                                value,
-                                color: Rgba::hex(col),
-                                on: true,
-                            });
+                            let color = if matches!(tool, Tool::Pitchfork | Tool::FibTimeZone) {
+                                style.color
+                            } else {
+                                Rgba::hex(FIB_LEVELS[levels.len() % FIB_LEVELS.len()].1)
+                            };
+                            levels.push(FibLevel { value, color, on: true });
                             levels.sort_by(|a, b| a.value.total_cmp(&b.value));
                             typed.clear();
                         }
                     });
+                    if tool == Tool::Pitchfork {
+                        ui.add_space(2.0);
+                        w::checkbox(ui, &mut background, tr("Background"));
+                    }
                     ui.add_space(2.0);
                     if w::text_link(ui, t, tr("Reset levels")).clicked() {
-                        levels = FibLevel::standard(tool);
+                        levels = standard.clone();
                     }
                 });
         });
     ctx.data_mut(|m| m.insert_temp(new_key, typed));
+    style.background = background;
     if levels != before {
         // The standard set is stored as none, so it follows the defaults.
-        style.levels = (levels != FibLevel::standard(tool)).then_some(levels);
+        style.levels = (levels != standard).then_some(levels);
     }
 }
 
@@ -913,5 +971,81 @@ mod tests {
         let d = Driver::open(dir);
         assert_eq!(d.app.drawing_template(Tool::FibRetracement, "Swing"), Some(swing));
         assert!(!d.app.draw_styles.contains_key(&Tool::FibRetracement));
+    }
+
+    /// Each newer tool is placed with its clicks (the highlighter by a
+    /// drag), and its bar shows when it's selected.
+    #[test]
+    fn newer_tools_place_with_their_clicks() {
+        let mut d = Driver::new("drawing-newer");
+        for tool in [
+            Tool::RegressionTrend,
+            Tool::FlatTopBottom,
+            Tool::FibTimeZone,
+            Tool::Abcd,
+            Tool::HeadShoulders,
+            Tool::ElliottImpulse,
+            Tool::Callout,
+            Tool::PriceLabel,
+        ] {
+            let before = d.app.chart.drawings.len();
+            d.pick(tool);
+            let n = tool.points();
+            for k in 0..n {
+                let fx = 0.15 + 0.7 * k as f32 / n.max(2) as f32;
+                let fy = if k % 2 == 0 { 0.65 } else { 0.35 };
+                d.click(d.at(fx, fy));
+            }
+            d.key(Key::Escape, Modifiers::NONE);
+            assert_eq!(d.app.chart.drawings.len(), before + 1, "{tool:?} placed");
+            let last = d.app.chart.drawings.last().unwrap().clone();
+            assert_eq!((last.tool, last.pts.len()), (tool, n), "{tool:?}");
+            d.app.chart_ui.draw.selected = Some(last.id);
+            d.frame(vec![]);
+            assert!(d.text_rect(tr(tool.name())).is_some(), "{tool:?}'s bar");
+            d.key(Key::Escape, Modifiers::NONE);
+        }
+        d.pick(Tool::Highlighter);
+        d.drag(d.at(0.2, 0.5), d.at(0.6, 0.4));
+        let hl = d.app.chart.drawings.last().unwrap();
+        assert_eq!(hl.tool, Tool::Highlighter);
+        assert!(hl.pts.len() >= 3, "{}", hl.pts.len());
+    }
+
+    /// A pitchfork's bar picks its style; its Levels panel turns levels on
+    /// and shades the bands.
+    #[test]
+    fn pitchfork_style_and_levels_from_its_bar() {
+        use crate::chart::draw::Fork;
+        let mut d = Driver::new("drawing-fork");
+        d.pick(Tool::Pitchfork);
+        d.click(d.at(0.2, 0.6));
+        d.click(d.at(0.4, 0.3));
+        d.click(d.at(0.5, 0.6));
+        d.key(Key::Escape, Modifiers::NONE);
+        let id = d.app.chart.drawings.last().unwrap().id;
+        d.app.chart_ui.draw.selected = Some(id);
+        d.frame(vec![]);
+        let combo = d.text_rect(tr("Original")).expect("the style menu").center();
+        d.click(combo);
+        let schiff = d
+            .labelled_rects()
+            .into_iter()
+            .filter(|(s, _, _)| s == tr("Schiff"))
+            .map(|(_, r, _)| r.center())
+            .next_back()
+            .expect("Schiff listed");
+        d.click(schiff);
+        assert_eq!(style(&d, id).fork, Fork::Schiff);
+        let levels = d
+            .labelled_rects()
+            .into_iter()
+            .find(|(s, _, _)| s == ph::LIST_NUMBERS)
+            .map(|(_, r, _)| r.center())
+            .expect("the Levels button");
+        d.click(levels);
+        let bg = d.text_rect(tr("Background")).expect("the Background switch").center();
+        d.click(bg);
+        assert!(style(&d, id).background);
     }
 }

@@ -184,6 +184,12 @@ msgstr ""
 msgid "A value"
 msgstr ""
 
+msgid "AB=CD {0}"
+msgstr ""
+
+msgid "ABCD pattern"
+msgstr ""
+
 msgid "ACCOUNTS"
 msgstr ""
 
@@ -861,6 +867,9 @@ msgid "Calculated from a broader set of trades since 1 March 2016; earlier value
 msgstr ""
 
 msgid "Calendar"
+msgstr ""
+
+msgid "Callout"
 msgstr ""
 
 msgid "Camarilla"
@@ -1851,6 +1860,9 @@ msgstr ""
 msgid "Elder Force Index"
 msgstr ""
 
+msgid "Elliott impulse wave (1-2-3-4-5)"
+msgstr ""
+
 msgid "Ellipse"
 msgstr ""
 
@@ -2063,6 +2075,9 @@ msgstr ""
 msgid "Fib retracement"
 msgstr ""
 
+msgid "Fib time zone"
+msgstr ""
+
 msgid "Fibonacci"
 msgstr ""
 
@@ -2098,6 +2113,9 @@ msgid "Fisher Transform"
 msgstr ""
 
 msgid "Fixed range volume profile"
+msgstr ""
+
+msgid "Flat top/bottom"
 msgstr ""
 
 msgid "Floor"
@@ -2252,6 +2270,12 @@ msgstr ""
 msgid "Hangul Proclamation Day"
 msgstr ""
 
+msgid "Head"
+msgstr ""
+
+msgid "Head and shoulders"
+msgstr ""
+
 msgid "Heatmap"
 msgstr ""
 
@@ -2295,6 +2319,9 @@ msgid "High-low"
 msgstr ""
 
 msgid "Highlight big orders"
+msgstr ""
+
+msgid "Highlighter"
 msgstr ""
 
 msgid "High|price"
@@ -2593,6 +2620,9 @@ msgstr ""
 msgid "Kraken has no {0} bars"
 msgstr ""
 
+msgid "Labels"
+msgstr ""
+
 msgid "Labels on price scale"
 msgstr ""
 
@@ -2672,6 +2702,9 @@ msgstr ""
 
 #, message
 msgid "Left members out of {0}"
+msgstr ""
+
+msgid "Left shoulder"
 msgstr ""
 
 msgid "Length"
@@ -3183,6 +3216,9 @@ msgid "Minutes"
 msgstr ""
 
 msgid "Model"
+msgstr ""
+
+msgid "Modified Schiff"
 msgstr ""
 
 msgid "Momentum"
@@ -3835,6 +3871,9 @@ msgstr ""
 msgid "Orders {0}"
 msgstr ""
 
+msgid "Original"
+msgstr ""
+
 msgid "Oscillator MA Type"
 msgstr ""
 
@@ -3968,6 +4007,9 @@ msgid "Pause alerts"
 msgstr ""
 
 msgid "Peace Memorial Day"
+msgstr ""
+
+msgid "Pearson's R"
 msgstr ""
 
 msgid "Per contract"
@@ -4131,6 +4173,9 @@ msgid "Price deviation for reversals (%)"
 msgstr ""
 
 msgid "Price grouping"
+msgstr ""
+
+msgid "Price label"
 msgstr ""
 
 msgid "Price labels"
@@ -4370,6 +4415,9 @@ msgstr ""
 msgid "Refresh"
 msgstr ""
 
+msgid "Regression trend"
+msgstr ""
+
 msgid "Regular"
 msgstr ""
 
@@ -4575,6 +4623,9 @@ msgstr ""
 msgid "Right Bars"
 msgstr ""
 
+msgid "Right shoulder"
+msgstr ""
+
 msgid "Rises and falls"
 msgstr ""
 
@@ -4740,6 +4791,9 @@ msgid "Scales and lines"
 msgstr ""
 
 msgid "Scales text"
+msgstr ""
+
+msgid "Schiff"
 msgstr ""
 
 msgid "Screener"
@@ -5161,6 +5215,9 @@ msgstr ""
 msgid "Standard Error Bands"
 msgstr ""
 
+msgid "Standard deviations"
+msgstr ""
+
 msgid "Star tools in the drawing toolbar's lists for a small bar over the chart. Turn it on with the star in the drawing toolbar."
 msgstr ""
 
@@ -5190,6 +5247,9 @@ msgid "Started a replay at {0}"
 msgstr ""
 
 msgid "Starting capital"
+msgstr ""
+
+msgid "Stats"
 msgstr ""
 
 msgid "Status"
@@ -5396,6 +5456,9 @@ msgid "Take a snapshot (Alt+S)"
 msgstr ""
 
 msgid "Take profit"
+msgstr ""
+
+msgid "Target {0}"
 msgstr ""
 
 msgid "Target {lo}%"
@@ -6756,6 +6819,9 @@ msgid "{n}{plus} yrs"
 msgstr ""
 
 msgid "{p} runs of {combos} combinations on the chart's {n} bars."
+msgstr ""
+
+msgid "{sign}{0} ({1})\n{bars} bars, {2} · {3}°"
 msgstr ""
 
 msgid "{sign}{0} ({1}) {sign}{2}\n{nb} bars, {time}"

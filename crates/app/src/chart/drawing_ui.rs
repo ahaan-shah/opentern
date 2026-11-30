@@ -229,16 +229,16 @@ pub fn handle(
 
     // ---- placing a new drawing
     if tools.tool.is_drawing() {
-        if tools.tool == Tool::Brush {
+        if tools.tool.is_brush() {
             if resp.drag_started()
                 && let Some(p) = origin
             {
                 let a = anchor_at(chart, p);
                 let mut d = draw::start(
                     chart.next_drawing_id(),
-                    Tool::Brush,
+                    tools.tool,
                     a,
-                    (tools.style)(Tool::Brush),
+                    (tools.style)(tools.tool),
                     &geo(chart, x, y, rect).tm,
                     span,
                 );

@@ -52,6 +52,25 @@ pub enum Tool {
     AnchoredVwap,
     FixedRangeVolumeProfile,
     AnchoredVolumeProfile,
+    /// A linear regression of the closes between two times, with lines a
+    /// number of standard deviations above and below.
+    RegressionTrend,
+    /// A trend line and a flat line over the same span (triangles, wedges).
+    FlatTopBottom,
+    /// Vertical lines at Fibonacci multiples of the bars between two points.
+    FibTimeZone,
+    /// A, B, C and D, with the ratios of the legs and where AB = CD.
+    Abcd,
+    /// Seven points, the neckline and its measured target.
+    HeadShoulders,
+    /// An Elliott impulse: the start and waves 1 to 5.
+    ElliottImpulse,
+    /// A wide, see-through brush.
+    Highlighter,
+    /// Text in a bubble pointing at a spot.
+    Callout,
+    /// A bubble with the price at a spot.
+    PriceLabel,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -105,9 +124,11 @@ impl Group {
                 VerticalLine,
                 CrossLine,
                 ParallelChannel,
+                RegressionTrend,
+                FlatTopBottom,
             ],
-            Group::Fib => &[FibRetracement, FibExtension, Pitchfork],
-            Group::Patterns => &[Path, Triangle],
+            Group::Fib => &[FibRetracement, FibExtension, FibTimeZone, Pitchfork],
+            Group::Patterns => &[Path, Triangle, Abcd, HeadShoulders, ElliottImpulse],
             Group::Forecast => &[
                 LongPosition,
                 ShortPosition,
@@ -118,8 +139,8 @@ impl Group {
                 DateRange,
                 DatePriceRange,
             ],
-            Group::Shapes => &[Rectangle, Ellipse, Brush],
-            Group::Text => &[Text],
+            Group::Shapes => &[Rectangle, Ellipse, Brush, Highlighter],
+            Group::Text => &[Text, Callout, PriceLabel],
             Group::Icons => &[ArrowUp, ArrowDown],
         }
     }
@@ -134,7 +155,7 @@ impl Tool {
     }
 
     /// Every tool, in the toolbar's order (the groups, then the bottom ones).
-    pub const ALL: [Tool; 32] = {
+    pub const ALL: [Tool; 41] = {
         use Tool::*;
         [
             Cross,
@@ -148,11 +169,17 @@ impl Tool {
             VerticalLine,
             CrossLine,
             ParallelChannel,
+            RegressionTrend,
+            FlatTopBottom,
             FibRetracement,
             FibExtension,
+            FibTimeZone,
             Pitchfork,
             Path,
             Triangle,
+            Abcd,
+            HeadShoulders,
+            ElliottImpulse,
             LongPosition,
             ShortPosition,
             AnchoredVwap,
@@ -164,7 +191,10 @@ impl Tool {
             Rectangle,
             Ellipse,
             Brush,
+            Highlighter,
             Text,
+            Callout,
+            PriceLabel,
             ArrowUp,
             ArrowDown,
             Measure,
@@ -176,6 +206,8 @@ impl Tool {
     /// H, V, C, F and Alt Shift R), else Alt Shift and a letter, clear of
     /// TradingView's other Alt keys (G, I, L, P, R, S, W, Z on their own).
     /// The default only: what a tool's key is now is in `keys::Keymap`.
+    /// Tools TradingView gives no key, added once the Alt Shift letters ran
+    /// out, have none ("": set one in Settings → Keyboard shortcuts).
     pub fn shortcut(self) -> &'static str {
         use Tool::*;
         match self {
@@ -211,6 +243,8 @@ impl Tool {
             AnchoredVwap => "Alt Shift V",
             FixedRangeVolumeProfile => "Alt Shift G",
             AnchoredVolumeProfile => "Alt Shift A",
+            RegressionTrend | FlatTopBottom | FibTimeZone | Abcd | HeadShoulders | ElliottImpulse | Highlighter
+            | Callout | PriceLabel => "",
         }
     }
 
@@ -249,6 +283,15 @@ impl Tool {
             AnchoredVwap => nt!("Anchored VWAP"),
             FixedRangeVolumeProfile => nt!("Fixed range volume profile"),
             AnchoredVolumeProfile => nt!("Anchored volume profile"),
+            RegressionTrend => nt!("Regression trend"),
+            FlatTopBottom => nt!("Flat top/bottom"),
+            FibTimeZone => nt!("Fib time zone"),
+            Abcd => nt!("ABCD pattern"),
+            HeadShoulders => nt!("Head and shoulders"),
+            ElliottImpulse => nt!("Elliott impulse wave (1-2-3-4-5)"),
+            Highlighter => nt!("Highlighter"),
+            Callout => nt!("Callout"),
+            PriceLabel => nt!("Price label"),
         }
     }
 
@@ -287,6 +330,15 @@ impl Tool {
             AnchoredVwap => ph::ANCHOR_SIMPLE,
             FixedRangeVolumeProfile => ph::CHART_BAR_HORIZONTAL,
             AnchoredVolumeProfile => ph::ALIGN_LEFT,
+            RegressionTrend => ph::CHART_SCATTER,
+            FlatTopBottom => ph::ALIGN_TOP,
+            FibTimeZone => ph::COLUMNS,
+            Abcd => ph::WAVE_TRIANGLE,
+            HeadShoulders => ph::MOUNTAINS,
+            ElliottImpulse => ph::WAVE_SAWTOOTH,
+            Highlighter => ph::HIGHLIGHTER,
+            Callout => ph::CHAT_TEXT,
+            PriceLabel => ph::TAG,
         }
     }
 
@@ -306,10 +358,14 @@ impl Tool {
             | LongPosition
             | ShortPosition
             | AnchoredVwap
-            | AnchoredVolumeProfile => 1,
-            ParallelChannel | FibExtension | Pitchfork | Triangle => 3,
+            | AnchoredVolumeProfile
+            | PriceLabel => 1,
+            ParallelChannel | FibExtension | Pitchfork | Triangle | FlatTopBottom => 3,
+            Abcd => 4,
+            ElliottImpulse => 6,
+            HeadShoulders => 7,
             Path => usize::MAX,
-            Brush => 0,
+            Brush | Highlighter => 0,
             _ => 2,
         }
     }
@@ -331,7 +387,34 @@ impl Tool {
                 | ShortPosition
                 | FixedRangeVolumeProfile
                 | AnchoredVolumeProfile
+                | RegressionTrend
+                | FlatTopBottom
+                | Abcd
+                | HeadShoulders
         )
+    }
+
+    /// Drawn by dragging, point after point (the brushes).
+    pub fn is_brush(self) -> bool {
+        matches!(self, Tool::Brush | Tool::Highlighter)
+    }
+
+    /// Tools that are text, with a size and weight instead of a line.
+    pub fn is_text(self) -> bool {
+        matches!(self, Tool::Text | Tool::Callout | Tool::PriceLabel)
+    }
+
+    /// Tools with a list of levels (the Levels panel).
+    pub fn has_levels(self) -> bool {
+        matches!(
+            self,
+            Tool::FibRetracement | Tool::FibExtension | Tool::FibTimeZone | Tool::Pitchfork
+        )
+    }
+
+    /// Lines that can show their stats (change, bars, time and angle).
+    pub fn has_stats(self) -> bool {
+        matches!(self, Tool::TrendLine | Tool::Ray | Tool::ExtendedLine | Tool::Arrow)
     }
 
     pub fn is_drawing(self) -> bool {
@@ -397,6 +480,49 @@ pub struct DrawStyle {
     /// none is `Sizing::default()`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sizing: Option<Sizing>,
+    /// Lines: a label with the change, bars, time and angle (TradingView's
+    /// Info line is a trend line with this on).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub stats: bool,
+    /// Pitchforks: where the median starts.
+    #[serde(skip_serializing_if = "Fork::is_original")]
+    pub fork: Fork,
+    /// Pitchforks: the bands between levels shaded in their colours.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub background: bool,
+    /// Regression trend: how many standard deviations its outer lines sit
+    /// from the middle; none is 2.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub deviation: Option<f64>,
+}
+
+/// A pitchfork's style, as TradingView's: where its median line starts.
+/// Original: at the first point. Schiff: halfway in price between the
+/// first and second points, at the first's time. Modified Schiff: halfway
+/// between them in time and price. The tines always run through the
+/// second and third points, parallel to the median.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Fork {
+    #[default]
+    Original,
+    Schiff,
+    ModifiedSchiff,
+}
+
+impl Fork {
+    pub const ALL: [Fork; 3] = [Fork::Original, Fork::Schiff, Fork::ModifiedSchiff];
+
+    fn is_original(&self) -> bool {
+        *self == Fork::Original
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Fork::Original => nt!("Original"),
+            Fork::Schiff => nt!("Schiff"),
+            Fork::ModifiedSchiff => nt!("Modified Schiff"),
+        }
+    }
 }
 
 /// How a long or short position is sized, as TradingView's tool: the
@@ -508,23 +634,80 @@ pub struct FibLevel {
 
 impl FibLevel {
     /// TradingView's levels for the tool. The retracement starts with
-    /// those above 1 off, as it has always been drawn here.
+    /// those above 1 off, as it has always been drawn here. A pitchfork's
+    /// and a time zone's take the drawing's colour (`DrawStyle::standard_levels`).
     pub fn standard(tool: Tool) -> Vec<FibLevel> {
-        FIB_LEVELS
-            .iter()
+        let list: &[(f64, u32)] = match tool {
+            Tool::Pitchfork => &PITCHFORK_LEVELS,
+            Tool::FibTimeZone => &TIME_ZONES,
+            _ => &FIB_LEVELS,
+        };
+        list.iter()
             .map(|&(value, col)| FibLevel {
                 value,
                 color: Rgba::hex(col),
-                on: tool != Tool::FibRetracement || value <= 1.0,
+                on: match tool {
+                    Tool::FibRetracement => value <= 1.0,
+                    // The tines, as a pitchfork has always been drawn.
+                    Tool::Pitchfork => value == 1.0,
+                    _ => true,
+                },
             })
             .collect()
     }
 }
 
+/// A pitchfork's levels: fractions of the distance from the median to a
+/// tine (1 is the tines), on both sides.
+pub const PITCHFORK_LEVELS: [(f64, u32); 9] = [
+    (0.25, 0),
+    (0.382, 0),
+    (0.5, 0),
+    (0.618, 0),
+    (0.75, 0),
+    (1.0, 0),
+    (1.5, 0),
+    (1.75, 0),
+    (2.0, 0),
+];
+
+/// Fib time zones: multiples of the bars between the two points.
+pub const TIME_ZONES: [(f64, u32); 11] = [
+    (0.0, 0),
+    (1.0, 0),
+    (2.0, 0),
+    (3.0, 0),
+    (5.0, 0),
+    (8.0, 0),
+    (13.0, 0),
+    (21.0, 0),
+    (34.0, 0),
+    (55.0, 0),
+    (89.0, 0),
+];
+
 impl DrawStyle {
-    /// The Fib levels to draw, in the order they were set.
+    /// The levels to draw, in the order they were set.
     pub fn fib_levels(&self, tool: Tool) -> Vec<FibLevel> {
-        self.levels.clone().unwrap_or_else(|| FibLevel::standard(tool))
+        self.levels.clone().unwrap_or_else(|| self.standard_levels(tool))
+    }
+
+    /// The tool's standard levels for this style: a pitchfork's and a time
+    /// zone's are all in the drawing's colour, so they follow it until
+    /// the levels are edited.
+    pub fn standard_levels(&self, tool: Tool) -> Vec<FibLevel> {
+        let mut v = FibLevel::standard(tool);
+        if matches!(tool, Tool::Pitchfork | Tool::FibTimeZone) {
+            for l in &mut v {
+                l.color = self.color;
+            }
+        }
+        v
+    }
+
+    /// The regression trend's deviations.
+    pub fn deviation(&self) -> f64 {
+        self.deviation.filter(|d| d.is_finite()).unwrap_or(2.0)
     }
 }
 
@@ -546,6 +729,10 @@ impl Default for DrawStyle {
             angle: 0.0,
             text_at: None,
             sizing: None,
+            stats: false,
+            fork: Fork::Original,
+            background: false,
+            deviation: None,
         }
     }
 }
@@ -650,6 +837,34 @@ impl DrawStyle {
                 color: Rgba::hex(0x2962FF),
                 fill: Rgba::hex(0x2962FF).transp(80),
                 width: 1,
+                ..d
+            },
+            RegressionTrend => DrawStyle {
+                fill: Rgba::hex(0x2962FF).transp(88),
+                width: 1,
+                ..d
+            },
+            FibTimeZone => DrawStyle {
+                color: Rgba::hex(0x787B86),
+                width: 1,
+                ..d
+            },
+            Abcd => DrawStyle {
+                color: Rgba::hex(0x089981),
+                fill: Rgba::hex(0x089981).transp(85),
+                ..d
+            },
+            HeadShoulders => DrawStyle {
+                fill: Rgba::hex(0x2962FF).transp(85),
+                ..d
+            },
+            ElliottImpulse => DrawStyle {
+                color: Rgba::hex(0x2962FF),
+                ..d
+            },
+            Highlighter => DrawStyle {
+                color: Rgba::hex(0xFFEB3B).transp(50),
+                width: 2,
                 ..d
             },
             _ => d,
@@ -1094,6 +1309,250 @@ fn position_parts(d: &Drawing, g: &Geo) -> Option<(f32, f32, f64, f64, f64)> {
     Some((x0, x1, e.p, t.p, s.p))
 }
 
+/// A pitchfork on screen: where its median starts, the second and third
+/// points, and the median's direction (from the start through the middle
+/// of the second and third).
+struct ForkGeo {
+    start: Pos2,
+    b: Pos2,
+    c: Pos2,
+    mid: Pos2,
+}
+
+impl ForkGeo {
+    fn of(d: &Drawing, pts: &[Pos2]) -> Option<ForkGeo> {
+        let (a, b) = (*pts.first()?, *pts.get(1)?);
+        let c = pts.get(2).copied().unwrap_or(b);
+        let start = match d.style.fork {
+            Fork::Original => a,
+            Fork::Schiff => pos2(a.x, (a.y + b.y) / 2.0),
+            Fork::ModifiedSchiff => pos2((a.x + b.x) / 2.0, (a.y + b.y) / 2.0),
+        };
+        Some(ForkGeo {
+            start,
+            b,
+            c,
+            mid: pos2((b.x + c.x) / 2.0, (b.y + c.y) / 2.0),
+        })
+    }
+
+    /// From `q`, along the median's direction to past the right edge.
+    fn far(&self, q: Pos2, r: Rect) -> Pos2 {
+        let dir = self.mid - self.start;
+        if dir.x.abs() < 1e-3 {
+            q
+        } else {
+            let k = (r.right() + 10.0 - q.x) / dir.x;
+            q + dir * k.max(0.0)
+        }
+    }
+
+    /// Where a level's two lines start: `value` of the way from the
+    /// middle to each tine's point.
+    fn level(&self, value: f64) -> [Pos2; 2] {
+        let v = value as f32;
+        [self.mid + (self.b - self.mid) * v, self.mid + (self.c - self.mid) * v]
+    }
+
+    /// Every line drawn, as segments: the median, then each level's two.
+    fn segments(&self, d: &Drawing, r: Rect) -> Vec<(Pos2, Pos2)> {
+        let mut v = vec![(self.start, self.far(self.mid, r))];
+        for l in shown_levels(d) {
+            for q in self.level(l.value) {
+                v.push((q, self.far(q, r)));
+            }
+        }
+        v
+    }
+}
+
+/// A regression trend's fit over the bars between its points: the first
+/// and last bar's index, the line's price at each, the standard deviation
+/// of the closes around it and Pearson's R.
+struct Fit {
+    i0: usize,
+    i1: usize,
+    at0: f64,
+    at1: f64,
+    sd: f64,
+    r: f64,
+}
+
+fn regression(d: &Drawing, g: &Geo) -> Option<Fit> {
+    let n = g.tm.bars.len();
+    if n < 2 || d.pts.len() < 2 {
+        return None;
+    }
+    let idx = |t: i64| g.tm.index(t).round().clamp(0.0, (n - 1) as f64) as usize;
+    let (a, b) = (idx(d.pts[0].t), idx(d.pts[1].t));
+    let (i0, i1) = (a.min(b), a.max(b));
+    if i1 - i0 < 1 {
+        return None;
+    }
+    let ys: Vec<f64> = g.tm.bars[i0..=i1].iter().map(|b| b.close).collect();
+    let m = ys.len() as f64;
+    let mx = (m - 1.0) / 2.0;
+    let my = ys.iter().sum::<f64>() / m;
+    let (mut sxy, mut sxx, mut syy) = (0.0, 0.0, 0.0);
+    for (k, y) in ys.iter().enumerate() {
+        let (dx, dy) = (k as f64 - mx, y - my);
+        sxy += dx * dy;
+        sxx += dx * dx;
+        syy += dy * dy;
+    }
+    let slope = sxy / sxx;
+    let at = |k: f64| my + slope * (k - mx);
+    let var = ys
+        .iter()
+        .enumerate()
+        .map(|(k, y)| (y - at(k as f64)).powi(2))
+        .sum::<f64>()
+        / m;
+    let r = if syy > 0.0 { sxy / (sxx * syy).sqrt() } else { 0.0 };
+    Some(Fit {
+        i0,
+        i1,
+        at0: at(0.0),
+        at1: at(m - 1.0),
+        sd: var.sqrt(),
+        r,
+    })
+}
+
+/// The regression trend's three lines on screen (upper, middle, lower),
+/// extended right when asked.
+fn regression_lines(d: &Drawing, g: &Geo, f: &Fit) -> [(Pos2, Pos2); 3] {
+    let dev = f.sd * d.style.deviation();
+    let (x0, x1) = (g.tm.x.x(f.i0 as f64), g.tm.x.x(f.i1 as f64));
+    [dev, 0.0, -dev].map(|off| {
+        let (a, b) = (pos2(x0, g.y.y(f.at0 + off)), pos2(x1, g.y.y(f.at1 + off)));
+        extend(a, b, false, d.style.extend_right, g.rect)
+    })
+}
+
+/// A flat top/bottom: the trend line's two points and the flat line's
+/// ends (over the same span, at the third point's price).
+fn flat_parts(pts: &[Pos2]) -> Option<[Pos2; 4]> {
+    let (a, b) = (*pts.first()?, *pts.get(1)?);
+    let y = pts.get(2).map_or(a.y, |c| c.y);
+    Some([a, b, pos2(b.x, y), pos2(a.x, y)])
+}
+
+/// A Fib time zone's lines: each level shown and its x.
+fn time_zones(d: &Drawing, g: &Geo) -> Vec<(FibLevel, f32)> {
+    let (Some(a), Some(b)) = (d.pts.first(), d.pts.get(1)) else {
+        return Vec::new();
+    };
+    let (ia, ib) = (g.tm.index(a.t), g.tm.index(b.t));
+    let step = ib - ia;
+    shown_levels(d)
+        .into_iter()
+        .filter(|l| step.abs() >= 0.5 || l.value == 0.0)
+        .map(|l| (l, g.tm.x.x(ia + step * l.value)))
+        .collect()
+}
+
+/// The head and shoulders' neckline price at bar index `i` (through the
+/// two lows, or highs, either side of the head) and its measured target:
+/// the head's distance from the neckline, from the neckline at the last
+/// point the other way.
+fn neckline(d: &Drawing, g: &Geo) -> Option<(impl Fn(f64) -> f64, f64)> {
+    let p = &d.pts;
+    if p.len() < 5 {
+        return None;
+    }
+    let (i2, i4) = (g.tm.index(p[2].t), g.tm.index(p[4].t));
+    let (p2, p4) = (p[2].p, p[4].p);
+    let at = move |i: f64| {
+        if (i4 - i2).abs() < 1e-9 {
+            p2
+        } else {
+            p2 + (p4 - p2) * (i - i2) / (i4 - i2)
+        }
+    };
+    let target = p.get(6).map_or(f64::NAN, |last| {
+        at(g.tm.index(last.t)) - (p[3].p - at(g.tm.index(p[3].t)))
+    });
+    Some((at, target))
+}
+
+/// Text in the drawing's colour, with a backing in the chart's, above a
+/// point (or below it).
+fn tag(p: &Painter, at: Pos2, above: bool, text: &str, color: Color32, bg: Color32) {
+    let g = p.layout_no_wrap(text.to_string(), theme::semibold(12.0), color);
+    let align = if above {
+        Align2::CENTER_BOTTOM
+    } else {
+        Align2::CENTER_TOP
+    };
+    let at = at + vec2(0.0, if above { -6.0 } else { 6.0 });
+    let r = align.anchor_size(at, g.size() + vec2(8.0, 2.0));
+    p.rect_filled(r, CornerRadius::same(3), bg.gamma_multiply(0.85));
+    p.galley(r.min + vec2(4.0, 1.0), g, color);
+}
+
+/// How long a span of time is, as the measures show it.
+fn span_text(ms: i64) -> String {
+    let span = ms.abs();
+    let (days, hours, mins) = (span / 86_400_000, span / 3_600_000 % 24, span / 60_000 % 60);
+    match (days, hours, mins) {
+        (d, 0, _) if d > 0 => format!("{d}d"),
+        (d, h, _) if d > 0 => format!("{d}d {h}h"),
+        (_, h, 0) if h > 0 => format!("{h}h"),
+        (_, h, m) if h > 0 => format!("{h}h {m}m"),
+        (_, _, m) => format!("{m}m"),
+    }
+}
+
+/// A line's stats: the change, its percent, the bars and time between its
+/// points and its angle on screen.
+fn stats_text(d: &Drawing, g: &Geo) -> Option<String> {
+    let (a, b) = (d.pts.first()?, d.pts.get(1)?);
+    let dp = b.p - a.p;
+    let pct = if a.p != 0.0 { dp / a.p * 100.0 } else { 0.0 };
+    let bars = (g.tm.index(b.t) - g.tm.index(a.t)).round() as i64;
+    let v = g.pos(*b) - g.pos(*a);
+    let angle = (-v.y).atan2(v.x.abs().max(1e-6)).to_degrees();
+    let sign = if dp >= 0.0 { "+" } else { "−" };
+    Some(trf!(
+        "{sign}{} ({})\n{bars} bars, {} · {:.1}°",
+        format::price(dp.abs(), g.decimals),
+        format::signed_pct(pct),
+        span_text(b.t - a.t),
+        angle
+    ))
+}
+
+/// A box of text in the drawing's colour with white text: a callout's or
+/// a price label's, sized by its font.
+fn bubble_galley(p: &Painter, d: &Drawing, text: &str) -> std::sync::Arc<egui::Galley> {
+    layout_text(p, text, &d.style, Color32::WHITE)
+}
+
+/// Its padding around the text.
+const BUBBLE_PAD: Vec2 = vec2(8.0, 5.0);
+
+/// A callout's box (centred on its second point) or a price label's
+/// (above and right of its point, its tail at the bottom left).
+fn bubble_rect(d: &Drawing, g: &Geo, text: &str) -> Option<Rect> {
+    let size = text_size(text, &d.style) + BUBBLE_PAD * 2.0;
+    match d.tool {
+        Tool::Callout => Some(Rect::from_center_size(g.pos(*d.pts.get(1)?), size)),
+        _ => {
+            let at = g.pos(*d.pts.first()?);
+            Some(Rect::from_min_size(at + vec2(0.0, -10.0 - size.y), size))
+        }
+    }
+}
+
+/// What a price label shows.
+fn price_label_text(d: &Drawing, g: &Geo) -> String {
+    d.pts
+        .first()
+        .map(|a| format::price(a.p, g.decimals))
+        .unwrap_or_default()
+}
+
 /// Paints a drawing. `sel` draws its handles.
 pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
     use Tool::*;
@@ -1221,28 +1680,240 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
             }
         }
         Pitchfork if pts.len() >= 2 => {
-            let (a, b) = (pts[0], pts[1]);
-            let c = pts.get(2).copied().unwrap_or(b);
-            let mid = pos2((b.x + c.x) / 2.0, (b.y + c.y) / 2.0);
-            let dir = mid - a;
-            let far = |q: Pos2| {
-                if dir.x.abs() < 1e-3 {
-                    q
-                } else {
-                    let k = (r.right() + 10.0 - q.x) / dir.x;
-                    q + dir * k.max(0.0)
+            let Some(f) = ForkGeo::of(d, &pts) else { return };
+            let levels = shown_levels(d);
+            if d.style.background {
+                // Bands from the median out, each in the colour of the
+                // level at its outer edge.
+                let mut inner = [f.mid, f.mid];
+                for l in levels.iter().filter(|l| l.value > 0.0) {
+                    let outer = f.level(l.value);
+                    for k in 0..2 {
+                        let (q0, q1) = (inner[k], outer[k]);
+                        p.add(Shape::convex_polygon(
+                            vec![q0, f.far(q0, r), f.far(q1, r), q1],
+                            c32(l.color).gamma_multiply(0.12),
+                            Stroke::NONE,
+                        ));
+                    }
+                    inner = outer;
                 }
-            };
-            line(p, a, far(mid), s, d.style.line);
-            line(p, b, far(b), s, d.style.line);
-            line(p, c, far(c), s, d.style.line);
-            line(p, b, c, Stroke::new(1.0, s.color.gamma_multiply(0.7)), LineStyle::Solid);
+            }
+            line(p, f.start, f.far(f.mid, r), s, d.style.line);
+            for l in &levels {
+                let ls = Stroke::new(s.width, c32(l.color));
+                for q in f.level(l.value) {
+                    line(p, q, f.far(q, r), ls, d.style.line);
+                }
+            }
+            // The handle: the first point to the middle, then across the
+            // second and third (as far as the widest level reaches).
+            let thin = Stroke::new(1.0, s.color.gamma_multiply(0.7));
+            if f.start != pts[0] {
+                p.extend(Shape::dashed_line(&[pts[0], f.start], thin, 4.0, 3.0));
+            }
+            line(p, f.start, f.mid, thin, LineStyle::Solid);
+            let reach = levels.iter().map(|l| l.value).fold(1.0_f64, f64::max);
+            let [eb, ec] = f.level(reach);
+            line(p, eb, ec, thin, LineStyle::Solid);
         }
         Path | Brush if pts.len() >= 2 => {
             p.add(Shape::Path(PathShape::line(
                 pts.clone(),
                 PathStroke::new(s.width, s.color),
             )));
+        }
+        Highlighter if pts.len() >= 2 => {
+            p.add(Shape::Path(PathShape::line(
+                pts.clone(),
+                PathStroke::new(highlighter_width(&d.style), c32(d.style.color)),
+            )));
+        }
+        RegressionTrend => {
+            if let Some(f) = regression(d, g) {
+                let [up, mid, lo] = regression_lines(d, g, &f);
+                p.add(Shape::convex_polygon(vec![up.0, up.1, lo.1, lo.0], fill, Stroke::NONE));
+                line(p, up.0, up.1, s, d.style.line);
+                line(p, lo.0, lo.1, s, d.style.line);
+                line(
+                    p,
+                    mid.0,
+                    mid.1,
+                    Stroke::new(s.width, s.color.gamma_multiply(0.8)),
+                    LineStyle::Dashed,
+                );
+                if d.style.labels {
+                    // Pearson's R, by the middle line's end (kept on the pane).
+                    let end = pos2(g.tm.x.x(f.i1 as f64), g.y.y(f.at1));
+                    let at = pos2(
+                        end.x.min(r.right() - 30.0),
+                        end.y.clamp(r.top() + 4.0, r.bottom() - 24.0),
+                    );
+                    tag(p, at, false, &format!("R {:.2}", f.r), s.color, bg);
+                }
+            } else if pts.len() >= 2 {
+                line(p, pts[0], pts[1], s, LineStyle::Dashed);
+            }
+        }
+        FlatTopBottom if pts.len() >= 2 => {
+            let Some([a, b, e, c]) = flat_parts(&pts) else { return };
+            // Filled while the lines don't cross.
+            if pts.len() >= 3 && (a.y - c.y) * (b.y - e.y) >= 0.0 {
+                p.add(Shape::convex_polygon(vec![a, b, e, c], fill, Stroke::NONE));
+            }
+            line(p, a, b, s, d.style.line);
+            if pts.len() >= 3 {
+                line(p, c, e, s, d.style.line);
+            }
+        }
+        FibTimeZone if !pts.is_empty() => {
+            if pts.len() >= 2 {
+                let thin = Stroke::new(1.0, s.color.gamma_multiply(0.7));
+                p.extend(Shape::dashed_line(&[pts[0], pts[1]], thin, 5.0, 4.0));
+            }
+            for (l, x) in time_zones(d, g) {
+                let c = c32(l.color);
+                line(
+                    p,
+                    pos2(x, r.top()),
+                    pos2(x, r.bottom()),
+                    Stroke::new(s.width, c),
+                    d.style.line,
+                );
+                if d.style.labels {
+                    p.text(
+                        pos2(x + 4.0, r.bottom() - 4.0),
+                        Align2::LEFT_BOTTOM,
+                        format!("{}", l.value),
+                        theme::regular(11.0),
+                        c,
+                    );
+                }
+            }
+        }
+        Abcd if pts.len() >= 2 => {
+            for t in pts.windows(3) {
+                p.add(Shape::convex_polygon(t.to_vec(), fill, Stroke::NONE));
+            }
+            for w in pts.windows(2) {
+                line(p, w[0], w[1], s, d.style.line);
+            }
+            let thin = Stroke::new(1.0, s.color.gamma_multiply(0.7));
+            let ratio = |x: f64, y: f64| if x.abs() > 0.0 { (y / x).abs() } else { 0.0 };
+            let q = &d.pts;
+            // BC as a share of AB on the A–C line, CD of BC on B–D.
+            for k in 0..pts.len().saturating_sub(2) {
+                let (x, y) = (pts[k], pts[k + 2]);
+                p.extend(Shape::dashed_line(&[x, y], thin, 5.0, 4.0));
+                let v = ratio(q[k + 1].p - q[k].p, q[k + 2].p - q[k + 1].p);
+                tag(p, x + (y - x) / 2.0, false, &format!("{v:.3}"), s.color, bg);
+            }
+            // Where D makes AB = CD, in price and time.
+            if pts.len() >= 3 {
+                let price = q[2].p + (q[1].p - q[0].p);
+                let i = g.tm.index(q[2].t) + g.tm.index(q[1].t) - g.tm.index(q[0].t);
+                let (x0, x1, y) = (pts[2].x, g.tm.x.x(i), g.y.y(price));
+                p.extend(Shape::dashed_line(
+                    &[pos2(x0.min(x1), y), pos2(x0.max(x1), y)],
+                    thin,
+                    3.0,
+                    3.0,
+                ));
+                tag(
+                    p,
+                    pos2(x0.max(x1), y),
+                    q[1].p < q[0].p,
+                    &trf!("AB=CD {}", format::price(price, g.decimals)),
+                    s.color,
+                    bg,
+                );
+            }
+            for (k, name) in ["A", "B", "C", "D"].iter().enumerate().take(pts.len()) {
+                tag(p, pts[k], peak(&pts, k), name, s.color, bg);
+            }
+        }
+        HeadShoulders if pts.len() >= 2 => {
+            if pts.len() >= 3 {
+                for k in (0..pts.len() - 2).step_by(2) {
+                    p.add(Shape::convex_polygon(pts[k..k + 3].to_vec(), fill, Stroke::NONE));
+                }
+            }
+            for w in pts.windows(2) {
+                line(p, w[0], w[1], s, d.style.line);
+            }
+            if let Some((at, target)) = neckline(d, g) {
+                // The neckline over the whole pattern.
+                let (i0, i1) = (g.tm.index(d.pts[0].t), g.tm.index(d.pts[d.pts.len() - 1].t));
+                let ends = [i0, i1].map(|i| pos2(g.tm.x.x(i), g.y.y(at(i))));
+                line(p, ends[0], ends[1], s, LineStyle::Dashed);
+                if target.is_finite() {
+                    let x = pts[6].x;
+                    let y = g.y.y(target);
+                    let thin = Stroke::new(1.0, s.color.gamma_multiply(0.8));
+                    p.extend(Shape::dashed_line(&[pts[6], pos2(x, y)], thin, 3.0, 3.0));
+                    p.hline(x - 24.0..=x + 24.0, y, Stroke::new(s.width, s.color));
+                    let top = d.pts[3].p > at(g.tm.index(d.pts[3].t));
+                    tag(
+                        p,
+                        pos2(x, y),
+                        !top,
+                        &trf!("Target {}", format::price(target, g.decimals)),
+                        s.color,
+                        bg,
+                    );
+                }
+            }
+            for (k, name) in [(1, tr("Left shoulder")), (3, tr("Head")), (5, tr("Right shoulder"))] {
+                if k < pts.len() {
+                    tag(p, pts[k], peak(&pts, k), name, s.color, bg);
+                }
+            }
+        }
+        ElliottImpulse if pts.len() >= 2 => {
+            for w in pts.windows(2) {
+                line(p, w[0], w[1], s, d.style.line);
+            }
+            for k in 1..pts.len() {
+                tag(p, pts[k], peak(&pts, k), &k.to_string(), s.color, bg);
+            }
+        }
+        Callout if pts.len() >= 2 => {
+            let galley = bubble_galley(p, d, shown_text(d));
+            if let Some(rect) = bubble_rect(d, g, shown_text(d)) {
+                let col = c32(d.style.color);
+                let tip = pts[0];
+                if !rect.contains(tip) {
+                    let n = (tip - rect.center()).normalized();
+                    let side = vec2(-n.y, n.x) * 7.0;
+                    p.add(Shape::convex_polygon(
+                        vec![tip, rect.center() + side, rect.center() - side],
+                        col,
+                        Stroke::NONE,
+                    ));
+                }
+                p.rect_filled(rect, CornerRadius::same(5), col);
+                p.galley(rect.min + BUBBLE_PAD, galley, Color32::WHITE);
+            }
+        }
+        PriceLabel if !pts.is_empty() => {
+            let text = price_label_text(d, g);
+            let galley = bubble_galley(p, d, &text);
+            if let Some(rect) = bubble_rect(d, g, &text) {
+                let col = c32(d.style.color);
+                let tip = pts[0];
+                p.add(Shape::convex_polygon(
+                    vec![
+                        tip,
+                        rect.left_bottom() + vec2(14.0, -1.0),
+                        rect.left_bottom() + vec2(4.0, -1.0),
+                    ],
+                    col,
+                    Stroke::NONE,
+                ));
+                p.rect_filled(rect, CornerRadius::same(5), col);
+                p.galley(rect.min + BUBBLE_PAD, galley, Color32::WHITE);
+                p.circle_filled(tip, 2.5, col);
+            }
         }
         Triangle if pts.len() >= 2 => {
             let poly = pts.clone();
@@ -1457,12 +2128,33 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
             }
         }
     }
+    if d.style.stats
+        && d.tool.has_stats()
+        && pts.len() >= 2
+        && let Some(text) = stats_text(d, g)
+    {
+        let galley = p.layout_no_wrap(text, theme::medium(12.0), s.color.to_opaque());
+        let size = galley.size() + vec2(14.0, 8.0);
+        // Beside the second point, away from the line.
+        let below = pts[1].y >= pts[0].y;
+        let at = pts[1] + vec2(10.0, if below { 10.0 } else { -10.0 - size.y });
+        let mut box_ = Rect::from_min_size(at, size);
+        box_ = box_.translate(vec2((r.right() - 4.0 - box_.right()).min(0.0), 0.0));
+        p.rect_filled(box_, CornerRadius::same(5), bg.gamma_multiply(0.92));
+        p.rect_stroke(
+            box_,
+            CornerRadius::same(5),
+            Stroke::new(1.0, s.color.gamma_multiply(0.6)),
+            egui::StrokeKind::Inside,
+        );
+        p.galley(box_.min + vec2(7.0, 4.0), galley, s.color.to_opaque());
+    }
     // Lines and boxes carry their text where the drawing bar puts it;
     // other tools' sits above their first point.
     if !d.text.is_empty() && d.tool.carries_text() {
         paint_carried_text(p, d, g, c32(d.style.text_color()), bg);
     } else if !d.text.is_empty()
-        && !matches!(d.tool, Text | ArrowUp | ArrowDown)
+        && !matches!(d.tool, Text | ArrowUp | ArrowDown | Callout)
         && let Some(&first) = pts.first()
     {
         p.text(
@@ -1516,6 +2208,22 @@ fn paint_handle(p: &Painter, q: Pos2, color: Color32, knob: bool, hover: bool) {
     } else {
         p.circle_filled(q, rad - 2.0, Color32::WHITE);
     }
+}
+
+/// Whether point `k` of a zigzag is a high (its label goes above): higher
+/// than the point before it, or than the one after for the first.
+fn peak(pts: &[Pos2], k: usize) -> bool {
+    let y = pts[k].y;
+    match (k.checked_sub(1).and_then(|i| pts.get(i)), pts.get(k + 1)) {
+        (Some(prev), _) => y < prev.y,
+        (None, Some(next)) => y < next.y,
+        _ => true,
+    }
+}
+
+/// A highlighter's stroke: wide, by its width step.
+fn highlighter_width(st: &DrawStyle) -> f32 {
+    6.0 + st.width.clamp(1, 4) as f32 * 5.0
 }
 
 /// Saved before these tools had colours of their own: the default style's.
@@ -1757,6 +2465,25 @@ pub fn handle_points(d: &Drawing, g: &Geo) -> Vec<Pos2> {
                 pos2(a.x, my),
             ]
         }
+        Tool::Highlighter => d.pts.first().map(|a| vec![g.pos(*a)]).unwrap_or_default(),
+        // On the middle line's ends: only the times count.
+        Tool::RegressionTrend => match regression(d, g) {
+            Some(f) => {
+                let (x0, x1) = (g.tm.x.x(f.i0 as f64), g.tm.x.x(f.i1 as f64));
+                let (a, b) = (pos2(x0, g.y.y(f.at0)), pos2(x1, g.y.y(f.at1)));
+                // In the order of the points.
+                if g.tm.index(d.pts[0].t) <= g.tm.index(d.pts[1].t) {
+                    vec![a, b]
+                } else {
+                    vec![b, a]
+                }
+            }
+            None => d.pts.iter().map(|a| g.pos(*a)).collect(),
+        },
+        Tool::FlatTopBottom if d.pts.len() >= 3 => {
+            let (a, b) = (g.pos(d.pts[0]), g.pos(d.pts[1]));
+            vec![a, b, pos2((a.x + b.x) / 2.0, g.y.y(d.pts[2].p))]
+        }
         Tool::LongPosition | Tool::ShortPosition if d.pts.len() >= 3 => {
             let x0 = g.tm.x(d.pts[0].t);
             let x1 = g.tm.x(d.pts[1].t);
@@ -1829,8 +2556,29 @@ pub fn hit(d: &Drawing, g: &Geo, p: Pos2) -> Option<Part> {
             }
             rect.contains(p)
         }
-        Pitchfork if pts.len() >= 3 => point_in_poly(p, &[pts[0], pts[1], pts[2]]) || near_seg(pts[1], pts[2]),
-        Path | Brush => pts.windows(2).any(|w| near_seg(w[0], w[1])),
+        Pitchfork if pts.len() >= 3 => {
+            point_in_poly(p, &[pts[0], pts[1], pts[2]])
+                || near_seg(pts[1], pts[2])
+                || ForkGeo::of(d, &pts).is_some_and(|f| f.segments(d, r).into_iter().any(|(a, b)| near_seg(a, b)))
+        }
+        Path | Brush | Abcd | HeadShoulders | ElliottImpulse => pts.windows(2).any(|w| near_seg(w[0], w[1])),
+        Highlighter => {
+            let reach = highlighter_width(&d.style) / 2.0 + 2.0;
+            pts.windows(2).any(|w| dist_to_segment(p, w[0], w[1]) <= reach)
+        }
+        RegressionTrend => regression(d, g).is_some_and(|f| {
+            let [up, mid, lo] = regression_lines(d, g, &f);
+            point_in_poly(p, &[up.0, up.1, lo.1, lo.0]) || [up, mid, lo].iter().any(|l| near_seg(l.0, l.1))
+        }),
+        FlatTopBottom => {
+            flat_parts(&pts).is_some_and(|q| point_in_poly(p, &q) || near_seg(q[0], q[1]) || near_seg(q[2], q[3]))
+        }
+        FibTimeZone => time_zones(d, g).iter().any(|(_, x)| (p.x - x).abs() <= NEAR),
+        Callout => {
+            bubble_rect(d, g, shown_text(d)).is_some_and(|b| b.expand(2.0).contains(p))
+                || pts.len() >= 2 && near_seg(pts[0], pts[1])
+        }
+        PriceLabel => bubble_rect(d, g, &price_label_text(d, g)).is_some_and(|b| b.expand(2.0).contains(p)),
         Triangle if pts.len() >= 3 => point_in_poly(p, &pts),
         LongPosition | ShortPosition => position_parts(d, g).is_some_and(|(x0, x1, e, t, s)| {
             let ys = [g.y.y(e), g.y.y(t), g.y.y(s)];
@@ -1914,6 +2662,10 @@ pub fn drag(d: &mut Drawing, part: Part, from: Anchor, to: Anchor, tm: &TimeMap)
                 if let Some(a) = d.pts.first_mut() {
                     a.t = to.t;
                 }
+            }
+            Tool::FlatTopBottom if k == 2 && d.pts.len() >= 3 => {
+                // The flat line's handle moves its price only.
+                d.pts[2] = Anchor { t: d.pts[0].t, p: to.p };
             }
             Tool::ParallelChannel if k == 2 && d.pts.len() >= 3 => {
                 // The middle handle of the second line sets the channel width.
@@ -1999,12 +2751,19 @@ pub fn magnet(bar: Option<&Bar>, price: f64, y: &YMap, py: f32) -> f64 {
 #[cfg(test)]
 mod tests {
 
-    /// Every tool has a shortcut, none twice; TradingView's are kept.
+    /// No shortcut twice; TradingView's are kept. The tools added once
+    /// the Alt Shift letters ran out have none.
     #[test]
     fn every_tool_has_its_own_shortcut() {
         let mut seen = std::collections::HashSet::new();
         for t in Tool::ALL {
-            assert!(!t.shortcut().is_empty(), "{t:?}");
+            if t.shortcut().is_empty() {
+                assert!(
+                    Tool::ALL.iter().position(|x| *x == t) > Tool::ALL.iter().position(|x| *x == Tool::Cross),
+                    "{t:?}"
+                );
+                continue;
+            }
             assert!(seen.insert(t.shortcut()), "{t:?} shares {}", t.shortcut());
         }
         for g in Group::ALL {
@@ -2334,5 +3093,153 @@ mod tests {
         st.text_color = Some(Rgba::hex(0xFF0000));
         st.color = Rgba::hex(0x00FF00);
         assert_eq!(st.text_color(), Rgba::hex(0xFF0000));
+    }
+
+    fn drawing(tool: Tool, pts: Vec<Anchor>) -> Drawing {
+        text_at(tool, pts, "")
+    }
+
+    fn h(k: i64) -> i64 {
+        k * 3_600_000
+    }
+
+    /// Pitchforks drawn before styles and levels look as they did (the
+    /// tines only, in the drawing's colour); Schiff styles move the
+    /// median's start; levels sit between the median and the tines.
+    #[test]
+    fn pitchfork_styles_and_levels() {
+        let b = bars();
+        let g = geo(&b);
+        let old = r#"{"id":1,"tool":"Pitchfork","pts":[{"t":0,"p":2.0},{"t":7200000,"p":8.0},{"t":14400000,"p":4.0}],
+            "style":{"color":4278190335,"width":2}}"#;
+        let mut d: Drawing = serde_json::from_str(old).unwrap();
+        let shown = shown_levels(&d);
+        assert_eq!(shown.iter().map(|l| l.value).collect::<Vec<_>>(), [1.0]);
+        assert_eq!(shown[0].color, d.style.color, "follows the drawing's colour");
+        let json = serde_json::to_string(&d.style).unwrap();
+        assert!(!json.contains("fork") && !json.contains("background") && !json.contains("levels"));
+
+        let pts: Vec<Pos2> = d.pts.iter().map(|a| g.pos(*a)).collect();
+        let f = ForkGeo::of(&d, &pts).unwrap();
+        assert_eq!(f.start, pts[0]);
+        assert_eq!(f.mid, pos2((pts[1].x + pts[2].x) / 2.0, (pts[1].y + pts[2].y) / 2.0));
+        // Level 1 is the tines; 0.5 halfway to them.
+        assert_eq!(f.level(1.0), [pts[1], pts[2]]);
+        let [h0, _] = f.level(0.5);
+        assert!((h0 - (f.mid + (pts[1] - f.mid) * 0.5)).length() < 1e-3);
+        d.style.fork = Fork::Schiff;
+        let f = ForkGeo::of(&d, &pts).unwrap();
+        assert_eq!(f.start, pos2(pts[0].x, (pts[0].y + pts[1].y) / 2.0));
+        d.style.fork = Fork::ModifiedSchiff;
+        let f = ForkGeo::of(&d, &pts).unwrap();
+        assert_eq!(f.start, pos2((pts[0].x + pts[1].x) / 2.0, (pts[0].y + pts[1].y) / 2.0));
+        // The lines are hit, past the three points.
+        let (q, far) = f.segments(&d, g.rect)[1];
+        assert_eq!(hit(&d, &g, q + (far - q) * 0.8), Some(Part::Body));
+
+        let mut levels = d.style.standard_levels(Tool::Pitchfork);
+        levels.iter_mut().find(|l| l.value == 0.5).unwrap().on = true;
+        d.style.levels = Some(levels);
+        d.style.background = true;
+        let back: Drawing = serde_json::from_str(&serde_json::to_string(&d).unwrap()).unwrap();
+        assert_eq!(back, d);
+        assert_eq!(shown_levels(&back).len(), 2);
+    }
+
+    /// A regression over a straight line fits it exactly (no deviation, R
+    /// of 1), whichever way round its points were placed.
+    #[test]
+    fn regression_fits_the_closes() {
+        let b: Vec<Bar> = (0..10)
+            .map(|i| Bar {
+                time: h(i),
+                open: 1.0,
+                high: 9.0,
+                low: 0.0,
+                close: 1.0 + i as f64 * 0.5,
+                volume: 1.0,
+            })
+            .collect();
+        let g = geo(&b);
+        let d = drawing(
+            Tool::RegressionTrend,
+            vec![Anchor { t: h(8), p: 0.0 }, Anchor { t: h(2), p: 0.0 }],
+        );
+        let f = regression(&d, &g).unwrap();
+        assert_eq!((f.i0, f.i1), (2, 8));
+        assert!((f.at0 - 2.0).abs() < 1e-9 && (f.at1 - 5.0).abs() < 1e-9);
+        assert!(f.sd < 1e-9 && (f.r - 1.0).abs() < 1e-9);
+        let hp = handle_points(&d, &g);
+        assert_eq!(hp[0], pos2(g.tm.x.x(8.0), g.y.y(5.0)), "handles in the points' order");
+        assert_eq!(d.style.deviation(), 2.0);
+    }
+
+    /// The head and shoulders' target: the head's height over the neckline,
+    /// from the neckline at the last point the other way.
+    #[test]
+    fn head_and_shoulders_target() {
+        let b = bars();
+        let g = geo(&b);
+        let ps = [3.0, 6.0, 4.0, 9.0, 5.0, 6.5, 3.0];
+        let d = drawing(
+            Tool::HeadShoulders,
+            ps.iter()
+                .enumerate()
+                .map(|(i, &p)| Anchor { t: h(i as i64), p })
+                .collect(),
+        );
+        let (at, target) = neckline(&d, &g).unwrap();
+        // Neckline: 4 at bar 2 and 5 at bar 4, so 4.5 under the head (bar 3)
+        // and 6 at the end (bar 6). The head stands 4.5 over it.
+        assert!((at(3.0) - 4.5).abs() < 1e-9);
+        assert!((target - (6.0 - 4.5)).abs() < 1e-9);
+    }
+
+    /// Time zones fall at Fibonacci multiples of the bars between the points.
+    #[test]
+    fn fib_time_zones_step_in_bars() {
+        let b = bars();
+        let g = geo(&b);
+        let d = drawing(
+            Tool::FibTimeZone,
+            vec![Anchor { t: h(1), p: 5.0 }, Anchor { t: h(2), p: 5.0 }],
+        );
+        let xs: Vec<f32> = time_zones(&d, &g).iter().map(|z| z.1).collect();
+        let want: Vec<f32> = [1.0, 2.0, 3.0, 4.0, 6.0, 9.0, 14.0, 22.0, 35.0, 56.0, 90.0]
+            .iter()
+            .map(|&i| g.tm.x.x(i))
+            .collect();
+        assert_eq!(xs, want);
+        assert_eq!(hit(&d, &g, pos2(g.tm.x.x(4.0) + 2.0, 50.0)), Some(Part::Body));
+    }
+
+    /// A flat top/bottom's third handle moves the flat line's price only.
+    #[test]
+    fn flat_line_moves_in_price() {
+        let b = bars();
+        let g = geo(&b);
+        let mut d = drawing(
+            Tool::FlatTopBottom,
+            vec![
+                Anchor { t: h(1), p: 2.0 },
+                Anchor { t: h(5), p: 6.0 },
+                Anchor { t: h(3), p: 8.0 },
+            ],
+        );
+        let hp = handle_points(&d, &g);
+        assert_eq!(hp[2], pos2((hp[0].x + hp[1].x) / 2.0, g.y.y(8.0)));
+        drag(
+            &mut d,
+            Part::Point(2),
+            Anchor { t: h(3), p: 8.0 },
+            Anchor { t: h(7), p: 9.0 },
+            &g.tm,
+        );
+        assert_eq!(d.pts[2], Anchor { t: h(1), p: 9.0 });
+        assert_eq!(
+            hit(&d, &g, g.pos(Anchor { t: h(3), p: 6.0 })),
+            Some(Part::Body),
+            "between the lines"
+        );
     }
 }

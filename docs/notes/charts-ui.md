@@ -14,6 +14,36 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   empty means `FibLevel::standard(tool)`, so older drawings and the standard set store
   nothing. Edited in the bar's Levels panel (`drawbar.rs`, an `Area` under the bar, not a
   popup: egui keeps one popup open and each level's colour picker is one).
+- **Newer tools (Dec 2026)**, picked as the ones a trader uses for quick analysis:
+  Regression trend, Flat top/bottom (Lines), Fib time zone (Fib), ABCD, Head and
+  shoulders, Elliott impulse (Patterns), Highlighter (Shapes; a brush, `Tool::is_brush`),
+  Callout and Price label (Text; `Tool::is_text`: size and weight, no line). They have
+  no default key (`Tool::shortcut` is "": the Alt Shift letters ran out); keys can be
+  set in Settings. Skipped on purpose: Gann, Fib fans/arcs/spirals/circles, cycles,
+  XABCD and the other harmonics, Elliott corrections and combos, ghost feed, sector,
+  image/post/idea. TradingView's Info line is the **Stats** switch on trend lines, rays,
+  extended lines and arrows (`DrawStyle::stats`: change, %, bars, time, angle).
+  - Regression trend: least squares of the closes between its points' bars
+    (`regression`; prices ignored, handles sit on the middle line), outer lines at
+    `DrawStyle::deviation` (none = 2) standard deviations, Pearson's R as a label.
+  - Head and shoulders: 7 points; neckline through points 2 and 4 (in bar index), target
+    = neckline at the last point minus the head's height over it (`neckline`).
+  - ABCD: the BC/AB and CD/BC ratios on the dashed A–C and B–D lines, and where AB = CD
+    (price C + B − A at C's bar + B − A bars).
+  - Fib time zone: lines at `idx(A) + level × (idx(B) − idx(A))` bars; levels in
+    `DrawStyle::levels` (`TIME_ZONES`, 0 1 2 3 5 8 … 89), whole numbers in the panel.
+- **Pitchfork styles and levels** (replaces PR #19's 3-or-5 switch): `DrawStyle::fork`
+  (`Fork::Original | Schiff | ModifiedSchiff`, TradingView's names; the median starts at
+  A, at A's time halfway to B's price, or halfway to B in both; the tines always run
+  through B and C parallel to it). Levels are fractions of the median-to-tine distance on
+  both sides (`PITCHFORK_LEVELS`, 0.25 … 2; 1 is the tines and the only one on, so old
+  pitchforks look the same), edited in the Levels panel with a Background switch
+  (`DrawStyle::background`: bands shaded in each outer level's colour). A pitchfork's and
+  a time zone's standard levels take the drawing's colour (`DrawStyle::standard_levels`)
+  until they're edited. Inside pitchfork isn't offered (unsure of TradingView's
+  geometry for it).
+- `OPENTERN_STILL=drawings:<lines|fork|patterns|notes>[:select]` places the newer tools
+  on the chart's swings for screenshots (`App::still_new_drawings`).
 - **The chart's right-click menu** (`App::chart_menu`, `Action::ChartMenu { pos, price }`
   from `chart/ui.rs`; the price only on the main pane): a small card in the dialogs'
   look (`border_stroke`, `sheen`). Reset view, Copy price, Add alert at price

@@ -973,7 +973,7 @@ impl App {
                         if fills {
                             crate::dialogs::color::color_button(c, t, &mut style.fill);
                         }
-                        if tool == Tool::Text {
+                        if tool.is_text() {
                             crate::drawbar::text_size(c, &mut style.font);
                             if w::tool_button(c, t, ph::TEXT_B, tr("Bold"), style.bold, 28.0).clicked() {
                                 style.bold = !style.bold;
@@ -997,7 +997,7 @@ impl App {
                     );
                     let p = ui.painter();
                     let col = crate::chart::style::c32(style.color);
-                    if tool == Tool::Text {
+                    if tool.is_text() {
                         let font = style.text_font();
                         p.text(
                             sample.center(),

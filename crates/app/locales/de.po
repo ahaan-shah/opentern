@@ -184,6 +184,12 @@ msgstr "Ein Trailing-Stop folgt dem Preis; er lässt sich nicht verschieben."
 msgid "A value"
 msgstr "Ein Wert"
 
+msgid "AB=CD {0}"
+msgstr "AB=CD {0}"
+
+msgid "ABCD pattern"
+msgstr "ABCD-Muster"
+
 msgid "ACCOUNTS"
 msgstr "KONTEN"
 
@@ -862,6 +868,9 @@ msgstr "Seit dem 1. März 2016 aus einer breiteren Auswahl von Geschäften berec
 
 msgid "Calendar"
 msgstr "Kalender"
+
+msgid "Callout"
+msgstr "Sprechblase"
 
 msgid "Camarilla"
 msgstr "Camarilla"
@@ -1851,6 +1860,9 @@ msgstr "Denkaufwand"
 msgid "Elder Force Index"
 msgstr "Elder Force Index"
 
+msgid "Elliott impulse wave (1-2-3-4-5)"
+msgstr "Elliott-Impulswelle (1-2-3-4-5)"
+
 msgid "Ellipse"
 msgstr "Ellipse"
 
@@ -2063,6 +2075,9 @@ msgstr "Mindestanzahl Trades"
 msgid "Fib retracement"
 msgstr "Fib-Retracement"
 
+msgid "Fib time zone"
+msgstr "Fib-Zeitzonen"
+
 msgid "Fibonacci"
 msgstr "Fibonacci"
 
@@ -2099,6 +2114,9 @@ msgstr "Fisher-Transformation"
 
 msgid "Fixed range volume profile"
 msgstr "Volumenprofil (fester Bereich)"
+
+msgid "Flat top/bottom"
+msgstr "Flache Ober-/Unterseite"
 
 msgid "Floor"
 msgstr "Floor"
@@ -2252,6 +2270,12 @@ msgstr ""
 msgid "Hangul Proclamation Day"
 msgstr "Hangul-Tag"
 
+msgid "Head"
+msgstr "Kopf"
+
+msgid "Head and shoulders"
+msgstr "Kopf-Schulter"
+
 msgid "Heatmap"
 msgstr "Heatmap"
 
@@ -2296,6 +2320,9 @@ msgstr "Hoch-Tief"
 
 msgid "Highlight big orders"
 msgstr "Große Orders hervorheben"
+
+msgid "Highlighter"
+msgstr "Textmarker"
 
 msgid "High|price"
 msgstr "Hoch"
@@ -2593,6 +2620,9 @@ msgstr "Gründungstag Koreas"
 msgid "Kraken has no {0} bars"
 msgstr "Kraken hat keine {0}-Balken"
 
+msgid "Labels"
+msgstr "Beschriftungen"
+
 msgid "Labels on price scale"
 msgstr "Labels auf der Preisskala"
 
@@ -2673,6 +2703,9 @@ msgstr "Balken links"
 #, message
 msgid "Left members out of {0}"
 msgstr "Mitglieder von {0} ausgelassen"
+
+msgid "Left shoulder"
+msgstr "Linke Schulter"
 
 msgid "Length"
 msgstr "Länge"
@@ -3184,6 +3217,9 @@ msgstr "Minuten"
 
 msgid "Model"
 msgstr "Modell"
+
+msgid "Modified Schiff"
+msgstr "Modifizierte Schiff"
 
 msgid "Momentum"
 msgstr "Momentum"
@@ -3835,6 +3871,9 @@ msgstr "Ordergröße"
 msgid "Orders {0}"
 msgstr "Orders {0}"
 
+msgid "Original"
+msgstr "Original"
+
 msgid "Oscillator MA Type"
 msgstr "MA-Typ des Oszillators"
 
@@ -3969,6 +4008,9 @@ msgstr "Alarme pausieren"
 
 msgid "Peace Memorial Day"
 msgstr "Friedensgedenktag"
+
+msgid "Pearson's R"
+msgstr "Pearson-R"
 
 msgid "Per contract"
 msgstr "Pro Kontrakt"
@@ -4132,6 +4174,9 @@ msgstr "Preisabweichung für Umkehr (%)"
 
 msgid "Price grouping"
 msgstr "Preisgruppierung"
+
+msgid "Price label"
+msgstr "Preisetikett"
 
 msgid "Price labels"
 msgstr "Preislabels"
@@ -4370,6 +4415,9 @@ msgstr "Wiederholen"
 msgid "Refresh"
 msgstr "Aktualisieren"
 
+msgid "Regression trend"
+msgstr "Regressionstrend"
+
 msgid "Regular"
 msgstr "Normal"
 
@@ -4575,6 +4623,9 @@ msgstr "Rechts"
 msgid "Right Bars"
 msgstr "Balken rechts"
 
+msgid "Right shoulder"
+msgstr "Rechte Schulter"
+
 msgid "Rises and falls"
 msgstr "Anstiege und Rückgänge"
 
@@ -4741,6 +4792,9 @@ msgstr "Skalen und Linien"
 
 msgid "Scales text"
 msgstr "Skalentext"
+
+msgid "Schiff"
+msgstr "Schiff"
 
 msgid "Screener"
 msgstr "Screener"
@@ -5161,6 +5215,9 @@ msgstr "Standardfehler"
 msgid "Standard Error Bands"
 msgstr "Standardfehler-Bänder"
 
+msgid "Standard deviations"
+msgstr "Standardabweichungen"
+
 msgid "Star tools in the drawing toolbar's lists for a small bar over the chart. Turn it on with the star in the drawing toolbar."
 msgstr "Markiere Werkzeuge in den Listen der Zeichenleiste mit einem Stern, und sie liegen in einer kleinen Leiste über dem Chart. Einschalten mit dem Stern in der Zeichenleiste."
 
@@ -5191,6 +5248,9 @@ msgstr "Replay bei {0} gestartet"
 
 msgid "Starting capital"
 msgstr "Startkapital"
+
+msgid "Stats"
+msgstr "Statistik"
 
 msgid "Status"
 msgstr "Status"
@@ -5397,6 +5457,9 @@ msgstr "Snapshot aufnehmen (Alt+S)"
 
 msgid "Take profit"
 msgstr "Take-Profit"
+
+msgid "Target {0}"
+msgstr "Ziel {0}"
 
 msgid "Target {lo}%"
 msgstr "Ziel {lo}%"
@@ -6757,6 +6820,9 @@ msgstr "{n}{plus} Jahre"
 
 msgid "{p} runs of {combos} combinations on the chart's {n} bars."
 msgstr "{p} Läufe von {combos} Kombinationen auf den {n} Balken des Charts."
+
+msgid "{sign}{0} ({1})\n{bars} bars, {2} · {3}°"
+msgstr "{sign}{0} ({1})\n{bars} Balken, {2} · {3}°"
 
 msgid "{sign}{0} ({1}) {sign}{2}\n{nb} bars, {time}"
 msgstr "{sign}{0} ({1}) {sign}{2}\n{nb} Balken, {time}"

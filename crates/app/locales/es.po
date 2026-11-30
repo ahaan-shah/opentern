@@ -184,6 +184,12 @@ msgstr "Un stop dinámico sigue al precio; no se puede mover."
 msgid "A value"
 msgstr "Un valor"
 
+msgid "AB=CD {0}"
+msgstr "AB=CD {0}"
+
+msgid "ABCD pattern"
+msgstr "Patrón ABCD"
+
 msgid "ACCOUNTS"
 msgstr "CUENTAS"
 
@@ -862,6 +868,9 @@ msgstr "Calculada con un conjunto más amplio de operaciones desde el 1 de marzo
 
 msgid "Calendar"
 msgstr "Calendario"
+
+msgid "Callout"
+msgstr "Globo"
 
 msgid "Camarilla"
 msgstr ""
@@ -1851,6 +1860,9 @@ msgstr "Esfuerzo"
 msgid "Elder Force Index"
 msgstr "Índice de fuerza de Elder"
 
+msgid "Elliott impulse wave (1-2-3-4-5)"
+msgstr "Onda de impulso de Elliott (1-2-3-4-5)"
+
 msgid "Ellipse"
 msgstr "Elipse"
 
@@ -2063,6 +2075,9 @@ msgstr "Mínimo de operaciones"
 msgid "Fib retracement"
 msgstr "Retroceso de Fibonacci"
 
+msgid "Fib time zone"
+msgstr "Zonas temporales de Fibonacci"
+
 msgid "Fibonacci"
 msgstr "Fibonacci"
 
@@ -2099,6 +2114,9 @@ msgstr "Transformada de Fisher"
 
 msgid "Fixed range volume profile"
 msgstr "Perfil de volumen de rango fijo"
+
+msgid "Flat top/bottom"
+msgstr "Techo/suelo plano"
 
 msgid "Floor"
 msgstr "Floor"
@@ -2252,6 +2270,12 @@ msgstr ""
 msgid "Hangul Proclamation Day"
 msgstr "Día del Hangul"
 
+msgid "Head"
+msgstr "Cabeza"
+
+msgid "Head and shoulders"
+msgstr "Hombro-cabeza-hombro"
+
 msgid "Heatmap"
 msgstr "Mapa de calor"
 
@@ -2296,6 +2320,9 @@ msgstr "Máximo-mínimo"
 
 msgid "Highlight big orders"
 msgstr "Resaltar órdenes grandes"
+
+msgid "Highlighter"
+msgstr "Resaltador"
 
 msgid "High|price"
 msgstr "Máximo"
@@ -2593,6 +2620,9 @@ msgstr "Día de la Fundación de Corea"
 msgid "Kraken has no {0} bars"
 msgstr "Kraken no tiene barras de {0}"
 
+msgid "Labels"
+msgstr "Etiquetas"
+
 msgid "Labels on price scale"
 msgstr "Etiquetas en la escala de precios"
 
@@ -2673,6 +2703,9 @@ msgstr "Barras a la izquierda"
 #, message
 msgid "Left members out of {0}"
 msgstr "Dejó fuera miembros de {0}"
+
+msgid "Left shoulder"
+msgstr "Hombro izquierdo"
 
 msgid "Length"
 msgstr "Longitud"
@@ -3184,6 +3217,9 @@ msgstr "Minutos"
 
 msgid "Model"
 msgstr "Modelo"
+
+msgid "Modified Schiff"
+msgstr "Schiff modificado"
 
 msgid "Momentum"
 msgstr "Momento"
@@ -3835,6 +3871,9 @@ msgstr "Tamaño de la orden"
 msgid "Orders {0}"
 msgstr "Órdenes {0}"
 
+msgid "Original"
+msgstr "Original"
+
 msgid "Oscillator MA Type"
 msgstr "Tipo de media del oscilador"
 
@@ -3969,6 +4008,9 @@ msgstr "Pausar alertas"
 
 msgid "Peace Memorial Day"
 msgstr "Día de la Paz"
+
+msgid "Pearson's R"
+msgstr "R de Pearson"
 
 msgid "Per contract"
 msgstr "Por contrato"
@@ -4132,6 +4174,9 @@ msgstr "Desviación del precio para el giro (%)"
 
 msgid "Price grouping"
 msgstr "Agrupar precios"
+
+msgid "Price label"
+msgstr "Etiqueta de precio"
 
 msgid "Price labels"
 msgstr "Etiquetas de precio"
@@ -4370,6 +4415,9 @@ msgstr "Rehacer"
 msgid "Refresh"
 msgstr "Actualizar"
 
+msgid "Regression trend"
+msgstr "Tendencia de regresión"
+
 msgid "Regular"
 msgstr "Normal"
 
@@ -4575,6 +4623,9 @@ msgstr "Derecha"
 msgid "Right Bars"
 msgstr "Barras a la derecha"
 
+msgid "Right shoulder"
+msgstr "Hombro derecho"
+
 msgid "Rises and falls"
 msgstr "Subidas y bajadas"
 
@@ -4741,6 +4792,9 @@ msgstr "Escalas y líneas"
 
 msgid "Scales text"
 msgstr "Texto de las escalas"
+
+msgid "Schiff"
+msgstr "Schiff"
 
 msgid "Screener"
 msgstr "Filtro de valores"
@@ -5161,6 +5215,9 @@ msgstr "Error estándar"
 msgid "Standard Error Bands"
 msgstr "Bandas de error estándar"
 
+msgid "Standard deviations"
+msgstr "Desviaciones estándar"
+
 msgid "Star tools in the drawing toolbar's lists for a small bar over the chart. Turn it on with the star in the drawing toolbar."
 msgstr "Marca con una estrella herramientas en las listas de la barra de dibujo y tendrás una pequeña barra sobre el gráfico. Actívala con la estrella de la barra de dibujo."
 
@@ -5191,6 +5248,9 @@ msgstr "Inició una repetición en {0}"
 
 msgid "Starting capital"
 msgstr "Capital inicial"
+
+msgid "Stats"
+msgstr "Estadísticas"
 
 msgid "Status"
 msgstr "Estado"
@@ -5397,6 +5457,9 @@ msgstr "Hacer una captura (Alt+S)"
 
 msgid "Take profit"
 msgstr "Toma de beneficios"
+
+msgid "Target {0}"
+msgstr "Objetivo {0}"
 
 msgid "Target {lo}%"
 msgstr "Objetivo {lo}%"
@@ -6757,6 +6820,9 @@ msgstr "{n}{plus} años"
 
 msgid "{p} runs of {combos} combinations on the chart's {n} bars."
 msgstr "{p} pruebas de {combos} combinaciones en las {n} barras del gráfico."
+
+msgid "{sign}{0} ({1})\n{bars} bars, {2} · {3}°"
+msgstr "{sign}{0} ({1})\n{bars} barras, {2} · {3}°"
 
 msgid "{sign}{0} ({1}) {sign}{2}\n{nb} bars, {time}"
 msgstr "{sign}{0} ({1}) {sign}{2}\n{nb} barras, {time}"

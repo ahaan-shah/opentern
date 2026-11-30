@@ -1458,7 +1458,7 @@ impl App {
         // go, as on TradingView.
         if finished
             && (self.layout.tool == Tool::Zoom
-                || (self.back_to_cursor && self.layout.tool.is_drawing() && self.layout.tool != Tool::Brush))
+                || (self.back_to_cursor && self.layout.tool.is_drawing() && !self.layout.tool.is_brush()))
         {
             self.layout.tool = Tool::Cross;
         }

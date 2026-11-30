@@ -7,7 +7,7 @@
 use super::control::{flag, norm, num, snake, st};
 use super::tools::{error, pretty, text};
 use crate::app::App;
-use crate::chart::draw::{Along, DrawStyle, Drawing, FibLevel, Side, Sizing, TextAt, Tool};
+use crate::chart::draw::{Along, DrawStyle, Drawing, FibLevel, Fork, Side, Sizing, TextAt, Tool};
 use crate::dialogs::TemplateKind;
 use opentern_series::Rgba;
 use opentern_series::study::LineStyle;
@@ -68,8 +68,42 @@ pub fn style_from(tool: Tool, d: &Value, style: &mut DrawStyle) -> Result<(), St
     if let Some(v) = flag(d, "bold") {
         style.bold = v;
     }
-    if let Some(v) = flag(d, "price_labels") {
+    if let Some(v) = flag(d, "price_labels").or_else(|| flag(d, "labels")) {
         style.labels = v;
+    }
+    if let Some(v) = flag(d, "stats") {
+        if !tool.has_stats() {
+            return Err("stats is for trend_line, ray, extended_line and arrow.".into());
+        }
+        style.stats = v;
+    }
+    if d.get("pitchfork_style").is_some() {
+        if tool != Tool::Pitchfork {
+            return Err("pitchfork_style is for pitchfork.".into());
+        }
+        style.fork = match norm(st(d, "pitchfork_style")).as_str() {
+            "original" | "andrews" => Fork::Original,
+            "schiff" => Fork::Schiff,
+            "modifiedschiff" => Fork::ModifiedSchiff,
+            o => {
+                return Err(format!(
+                    "pitchfork_style is original, schiff or modified_schiff, not \"{o}\"."
+                ));
+            }
+        };
+    }
+    if let Some(v) = flag(d, "background") {
+        if tool != Tool::Pitchfork {
+            return Err("background is for pitchfork.".into());
+        }
+        style.background = v;
+    }
+    if let Some(v) = num(d, "deviation") {
+        if tool != Tool::RegressionTrend {
+            return Err("deviation is for regression_trend.".into());
+        }
+        let v = v.clamp(0.0, 10.0);
+        style.deviation = (v != 2.0).then_some(v);
     }
     if let Some(a) = num(d, "angle") {
         if tool != Tool::Text {
@@ -107,13 +141,13 @@ pub fn style_from(tool: Tool, d: &Value, style: &mut DrawStyle) -> Result<(), St
     // Fib levels: numbers, or {value, color?, on?}; an empty list removes
     // them all; "standard" goes back to TradingView's.
     if let Some(l) = d.get("levels") {
-        if !matches!(tool, Tool::FibRetracement | Tool::FibExtension) {
-            return Err("levels are for fib_retracement and fib_extension.".into());
+        if !tool.has_levels() {
+            return Err("levels are for fib_retracement, fib_extension, fib_time_zone and pitchfork.".into());
         }
         if l.as_str().is_some_and(|s| norm(s) == "standard") {
             style.levels = None;
         } else {
-            let standard = FibLevel::standard(tool);
+            let standard = style.standard_levels(tool);
             let items = l.as_array().ok_or("levels is a list (or \"standard\").")?;
             let mut out = Vec::new();
             for v in items {
@@ -195,8 +229,19 @@ pub fn style_json(d: &Drawing) -> Value {
             "side": snake(&format!("{:?}", at.side)),
         });
     }
-    if matches!(d.tool, Tool::FibRetracement | Tool::FibExtension) {
-        let levels = s.levels.clone().unwrap_or_else(|| FibLevel::standard(d.tool));
+    if d.tool.has_stats() && s.stats {
+        out["stats"] = json!(true);
+    }
+    if d.tool == Tool::Pitchfork {
+        out["pitchfork_style"] = json!(snake(&format!("{:?}", s.fork)));
+        out["background"] = json!(s.background);
+    }
+    if d.tool == Tool::RegressionTrend {
+        out["deviation"] = json!(s.deviation());
+        out["labels"] = json!(s.labels);
+    }
+    if d.tool.has_levels() {
+        let levels = s.fib_levels(d.tool);
         out["levels"] = json!(
             levels
                 .iter()

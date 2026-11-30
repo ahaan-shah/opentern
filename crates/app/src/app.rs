@@ -120,6 +120,9 @@ pub struct App {
     /// `OPENTERN_STILL=text` (or `text:select|several|panel`): sample
     /// drawings with text; `alert-lines`: two price alerts as lines.
     still_text: Option<String>,
+    /// `OPENTERN_STILL=drawings:<lines|fork|patterns|notes>[:select]`: the
+    /// newer drawing tools on the bars (the last one selected).
+    still_drawings: Option<String>,
     still_alert_lines: bool,
     /// `alert-lines:menu`: the first alert line's menu, once the lines show.
     still_alert_menu: bool,
@@ -316,6 +319,7 @@ impl App {
             still_menu: None,
             still_measure: false,
             still_text: None,
+            still_drawings: None,
             still_alert_lines: false,
             still_alert_menu: false,
             still_chart_menu: false,
@@ -541,6 +545,8 @@ impl App {
                 self.still_menu = Some(m.to_string());
             } else if part == "light" {
                 // Handled in `new` (needs the egui context).
+            } else if let Some(set) = part.strip_prefix("drawings:") {
+                self.still_drawings = Some(set.to_string());
             } else if part == "text" || part.starts_with("text:") {
                 self.still_text = Some(part.trim_start_matches("text").trim_start_matches(':').to_string());
             } else if let Some(mode) = part.strip_prefix("workspaces") {
@@ -1575,10 +1581,124 @@ impl App {
         }
     }
 
+    /// `drawings:<set>`: the newer tools placed on the chart's swings.
+    fn still_new_drawings(&mut self, spec: &str) {
+        use crate::chart::draw::{Anchor, Fork};
+        let bars = &self.chart.bars;
+        let n = bars.len();
+        // Swing highs and lows over the last 120 bars, alternating.
+        let from = n.saturating_sub(120);
+        let mut piv: Vec<(usize, f64, bool)> = Vec::new();
+        for i in from + 3..n - 3 {
+            let win = &bars[i - 3..=i + 3];
+            let hi = win.iter().all(|b| b.high <= bars[i].high);
+            let lo = win.iter().all(|b| b.low >= bars[i].low);
+            for (is, p, high) in [(hi, bars[i].high, true), (lo, bars[i].low, false)] {
+                if !is {
+                    continue;
+                }
+                match piv.last_mut() {
+                    Some(l) if l.2 == high => {
+                        if (high && p > l.1) || (!high && p < l.1) {
+                            *l = (i, p, high);
+                        }
+                    }
+                    _ => piv.push((i, p, high)),
+                }
+            }
+        }
+        let at = |k: usize| Anchor {
+            t: bars[n - k].time,
+            p: bars[n - k].close,
+        };
+        let pv = |k: usize| {
+            let (i, p, _) = piv[piv.len().saturating_sub(k).min(piv.len() - 1)];
+            Anchor { t: bars[i].time, p }
+        };
+        let mk = |tool: Tool, pts: Vec<Anchor>| Drawing {
+            id: 0,
+            tool,
+            pts,
+            style: DrawStyle::for_tool(tool),
+            text: String::new(),
+            locked: false,
+            hidden: false,
+        };
+        let (set, select) = spec.split_once(':').map_or((spec, false), |(s, m)| (s, m == "select"));
+        let mut list = match set {
+            "lines" => {
+                let mut trend = mk(Tool::TrendLine, vec![pv(6), pv(2)]);
+                trend.style.stats = true;
+                let (a, b) = (pv(5), pv(3));
+                let flat = mk(Tool::FlatTopBottom, vec![a, b, Anchor { t: a.t, p: pv(4).p }]);
+                vec![mk(Tool::RegressionTrend, vec![at(110), at(30)]), flat, trend]
+            }
+            "fork" if piv.len() >= 3 => {
+                let mut f = mk(Tool::Pitchfork, vec![pv(5), pv(4), pv(3)]);
+                f.style.fork = Fork::Schiff;
+                f.style.background = true;
+                let mut levels = f.style.standard_levels(Tool::Pitchfork);
+                for l in &mut levels {
+                    l.on = [0.5, 1.0, 1.5].contains(&l.value);
+                }
+                levels[2].color = opentern_series::Rgba::hex(0x089981);
+                levels[6].color = opentern_series::Rgba::hex(0xFF9800);
+                f.style.levels = Some(levels);
+                let tz = mk(Tool::FibTimeZone, vec![at(118), at(112)]);
+                vec![tz, f]
+            }
+            "patterns" if piv.len() >= 7 => vec![
+                mk(Tool::ElliottImpulse, (1..=6).rev().map(pv).collect()),
+                mk(Tool::Abcd, (1..=4).rev().map(|k| pv(k + 8)).collect()),
+                mk(Tool::HeadShoulders, (1..=7).rev().map(|k| pv(k + 3)).collect()),
+            ],
+            "notes" => {
+                let mut c = mk(
+                    Tool::Callout,
+                    vec![
+                        pv(2),
+                        Anchor {
+                            t: at(30).t,
+                            p: pv(2).p * 1.02,
+                        },
+                    ],
+                );
+                c.text = "Failed breakout".into();
+                let hl = mk(
+                    Tool::Highlighter,
+                    (60..=90)
+                        .rev()
+                        .step_by(3)
+                        .map(|k| Anchor {
+                            t: at(k).t,
+                            p: bars[n - k].high,
+                        })
+                        .collect(),
+                );
+                vec![hl, c, mk(Tool::PriceLabel, vec![pv(1)])]
+            }
+            _ => Vec::new(),
+        };
+        if set == "patterns" && list.len() == 3 {
+            list[0].style.color = opentern_series::Rgba::hex(0xFF9800);
+        }
+        for mut d in list {
+            d.id = self.chart.next_drawing_id();
+            self.chart.drawings.push(d);
+        }
+        self.chart.drawings_changed += 1;
+        if select {
+            self.chart_ui.draw.select(self.chart.drawings.last().map(|d| d.id));
+        }
+    }
+
     /// Screenshot samples, once bars are in: drawings with text, alerts as
     /// lines.
     fn still_samples(&mut self) {
         use crate::chart::draw::{Along, Anchor, Side, TextAt};
+        if let Some(spec) = self.still_drawings.take() {
+            self.still_new_drawings(&spec);
+        }
         if let Some(mode) = self.still_text.take() {
             let n = self.chart.bars.len();
             let b = |k: usize| &self.chart.bars[n - k];

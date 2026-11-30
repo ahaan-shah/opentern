@@ -184,6 +184,12 @@ msgstr "トレーリングストップは価格に追従するため、動かせ
 msgid "A value"
 msgstr "値"
 
+msgid "AB=CD {0}"
+msgstr "AB=CD {0}"
+
+msgid "ABCD pattern"
+msgstr "ABCDパターン"
+
 msgid "ACCOUNTS"
 msgstr "アカウント"
 
@@ -862,6 +868,9 @@ msgstr "2016年3月1日以降はより広い取引から算出。それ以前の
 
 msgid "Calendar"
 msgstr "カレンダー"
+
+msgid "Callout"
+msgstr "吹き出し"
 
 msgid "Camarilla"
 msgstr "カマリラ"
@@ -1851,6 +1860,9 @@ msgstr "思考レベル"
 msgid "Elder Force Index"
 msgstr "エルダー勢力指数"
 
+msgid "Elliott impulse wave (1-2-3-4-5)"
+msgstr "エリオット推進波 (1-2-3-4-5)"
+
 msgid "Ellipse"
 msgstr "楕円"
 
@@ -2063,6 +2075,9 @@ msgstr "最少トレード数"
 msgid "Fib retracement"
 msgstr "フィボリトレースメント"
 
+msgid "Fib time zone"
+msgstr "フィボナッチ・タイムゾーン"
+
 msgid "Fibonacci"
 msgstr "フィボナッチ"
 
@@ -2099,6 +2114,9 @@ msgstr "フィッシャー変換"
 
 msgid "Fixed range volume profile"
 msgstr "固定範囲出来高プロファイル"
+
+msgid "Flat top/bottom"
+msgstr "フラットトップ/ボトム"
 
 msgid "Floor"
 msgstr "フロア"
@@ -2252,6 +2270,12 @@ msgstr ""
 msgid "Hangul Proclamation Day"
 msgstr "ハングルの日"
 
+msgid "Head"
+msgstr "ヘッド"
+
+msgid "Head and shoulders"
+msgstr "ヘッドアンドショルダー"
+
 msgid "Heatmap"
 msgstr "ヒートマップ"
 
@@ -2296,6 +2320,9 @@ msgstr "高値-安値"
 
 msgid "Highlight big orders"
 msgstr "大口注文を強調"
+
+msgid "Highlighter"
+msgstr "蛍光ペン"
 
 msgid "High|price"
 msgstr "高値"
@@ -2593,6 +2620,9 @@ msgstr "開天節"
 msgid "Kraken has no {0} bars"
 msgstr "Krakenに{0}足はありません"
 
+msgid "Labels"
+msgstr "ラベル"
+
 msgid "Labels on price scale"
 msgstr "価格スケール上のラベル"
 
@@ -2673,6 +2703,9 @@ msgstr "左の足数"
 #, message
 msgid "Left members out of {0}"
 msgstr "{0}の構成銘柄を除外しました"
+
+msgid "Left shoulder"
+msgstr "左肩"
 
 msgid "Length"
 msgstr "期間"
@@ -3184,6 +3217,9 @@ msgstr "分"
 
 msgid "Model"
 msgstr "モデル"
+
+msgid "Modified Schiff"
+msgstr "修正シフ"
 
 msgid "Momentum"
 msgstr "モメンタム"
@@ -3835,6 +3871,9 @@ msgstr "注文サイズ"
 msgid "Orders {0}"
 msgstr "注文 {0}"
 
+msgid "Original"
+msgstr "オリジナル"
+
 msgid "Oscillator MA Type"
 msgstr "オシレーターのMAタイプ"
 
@@ -3969,6 +4008,9 @@ msgstr "アラートを停止"
 
 msgid "Peace Memorial Day"
 msgstr "平和記念日"
+
+msgid "Pearson's R"
+msgstr "ピアソンのR"
 
 msgid "Per contract"
 msgstr "1枚あたり"
@@ -4132,6 +4174,9 @@ msgstr "反転の価格偏差 (%)"
 
 msgid "Price grouping"
 msgstr "価格のまとめ"
+
+msgid "Price label"
+msgstr "価格ラベル"
 
 msgid "Price labels"
 msgstr "価格ラベル"
@@ -4370,6 +4415,9 @@ msgstr "やり直す"
 msgid "Refresh"
 msgstr "更新"
 
+msgid "Regression trend"
+msgstr "回帰トレンド"
+
 msgid "Regular"
 msgstr "標準"
 
@@ -4575,6 +4623,9 @@ msgstr "右"
 msgid "Right Bars"
 msgstr "右の足数"
 
+msgid "Right shoulder"
+msgstr "右肩"
+
 msgid "Rises and falls"
 msgstr "上昇と下落"
 
@@ -4741,6 +4792,9 @@ msgstr "スケールと線"
 
 msgid "Scales text"
 msgstr "スケールの文字"
+
+msgid "Schiff"
+msgstr "シフ"
 
 msgid "Screener"
 msgstr "スクリーナー"
@@ -5161,6 +5215,9 @@ msgstr "標準誤差"
 msgid "Standard Error Bands"
 msgstr "標準誤差バンド"
 
+msgid "Standard deviations"
+msgstr "標準偏差"
+
 msgid "Star tools in the drawing toolbar's lists for a small bar over the chart. Turn it on with the star in the drawing toolbar."
 msgstr "描画ツールバーの一覧でツールに星を付けると、チャートの上の小さなバーに並びます。描画ツールバーの星でオンにします。"
 
@@ -5191,6 +5248,9 @@ msgstr "{0}からリプレイを開始しました"
 
 msgid "Starting capital"
 msgstr "開始資金"
+
+msgid "Stats"
+msgstr "統計"
 
 msgid "Status"
 msgstr "状態"
@@ -5397,6 +5457,9 @@ msgstr "スナップショットを撮る (Alt+S)"
 
 msgid "Take profit"
 msgstr "テイクプロフィット"
+
+msgid "Target {0}"
+msgstr "目標 {0}"
 
 msgid "Target {lo}%"
 msgstr "誘導目標 {lo}%"
@@ -6757,6 +6820,9 @@ msgstr "{n}{plus}年"
 
 msgid "{p} runs of {combos} combinations on the chart's {n} bars."
 msgstr "チャートの{n}本で、{combos}通りのうち{p}回実行。"
+
+msgid "{sign}{0} ({1})\n{bars} bars, {2} · {3}°"
+msgstr "{sign}{0} ({1})\n{bars}本、{2} · {3}°"
 
 msgid "{sign}{0} ({1}) {sign}{2}\n{nb} bars, {time}"
 msgstr "{sign}{0} ({1}) {sign}{2}\n{nb}本、{time}"

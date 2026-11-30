@@ -184,6 +184,12 @@ msgstr "跟踪止损跟随价格，无法移动。"
 msgid "A value"
 msgstr "数值"
 
+msgid "AB=CD {0}"
+msgstr "AB=CD {0}"
+
+msgid "ABCD pattern"
+msgstr "ABCD 形态"
+
 msgid "ACCOUNTS"
 msgstr "账户"
 
@@ -862,6 +868,9 @@ msgstr "自 2016 年 3 月 1 日起按更广泛的交易计算；此前的数值
 
 msgid "Calendar"
 msgstr "日历"
+
+msgid "Callout"
+msgstr "标注气泡"
 
 msgid "Camarilla"
 msgstr "卡玛利拉"
@@ -1851,6 +1860,9 @@ msgstr "思考强度"
 msgid "Elder Force Index"
 msgstr "艾达尔力度指数"
 
+msgid "Elliott impulse wave (1-2-3-4-5)"
+msgstr "艾略特推动浪 (1-2-3-4-5)"
+
 msgid "Ellipse"
 msgstr "椭圆"
 
@@ -2063,6 +2075,9 @@ msgstr "最少交易数"
 msgid "Fib retracement"
 msgstr "斐波那契回撤"
 
+msgid "Fib time zone"
+msgstr "斐波那契时间周期"
+
 msgid "Fibonacci"
 msgstr "斐波那契"
 
@@ -2099,6 +2114,9 @@ msgstr "费雪变换"
 
 msgid "Fixed range volume profile"
 msgstr "固定范围成交量分布"
+
+msgid "Flat top/bottom"
+msgstr "平顶/平底"
 
 msgid "Floor"
 msgstr "Floor"
@@ -2252,6 +2270,12 @@ msgstr ""
 msgid "Hangul Proclamation Day"
 msgstr "韩文日"
 
+msgid "Head"
+msgstr "头部"
+
+msgid "Head and shoulders"
+msgstr "头肩形态"
+
 msgid "Heatmap"
 msgstr "热力图"
 
@@ -2296,6 +2320,9 @@ msgstr "高低图"
 
 msgid "Highlight big orders"
 msgstr "突出显示大单"
+
+msgid "Highlighter"
+msgstr "荧光笔"
 
 msgid "High|price"
 msgstr "最高"
@@ -2593,6 +2620,9 @@ msgstr "开天节"
 msgid "Kraken has no {0} bars"
 msgstr "Kraken 没有 {0} K 线"
 
+msgid "Labels"
+msgstr "标签"
+
 msgid "Labels on price scale"
 msgstr "价格刻度上的标签"
 
@@ -2673,6 +2703,9 @@ msgstr "左侧 K 线数"
 #, message
 msgid "Left members out of {0}"
 msgstr "已将成分移出 {0}"
+
+msgid "Left shoulder"
+msgstr "左肩"
 
 msgid "Length"
 msgstr "长度"
@@ -3184,6 +3217,9 @@ msgstr "分钟"
 
 msgid "Model"
 msgstr "模型"
+
+msgid "Modified Schiff"
+msgstr "改良希夫"
 
 msgid "Momentum"
 msgstr "动量"
@@ -3835,6 +3871,9 @@ msgstr "订单规模"
 msgid "Orders {0}"
 msgstr "挂单 {0}"
 
+msgid "Original"
+msgstr "原始"
+
 msgid "Oscillator MA Type"
 msgstr "震荡指标均线类型"
 
@@ -3969,6 +4008,9 @@ msgstr "暂停警报"
 
 msgid "Peace Memorial Day"
 msgstr "和平纪念日"
+
+msgid "Pearson's R"
+msgstr "皮尔逊 R"
 
 msgid "Per contract"
 msgstr "每张合约"
@@ -4132,6 +4174,9 @@ msgstr "反转价格偏差 (%)"
 
 msgid "Price grouping"
 msgstr "价格合并"
+
+msgid "Price label"
+msgstr "价格标签"
 
 msgid "Price labels"
 msgstr "价格标签"
@@ -4370,6 +4415,9 @@ msgstr "重做"
 msgid "Refresh"
 msgstr "刷新"
 
+msgid "Regression trend"
+msgstr "回归趋势"
+
 msgid "Regular"
 msgstr "常规"
 
@@ -4575,6 +4623,9 @@ msgstr "右"
 msgid "Right Bars"
 msgstr "右侧 K 线数"
 
+msgid "Right shoulder"
+msgstr "右肩"
+
 msgid "Rises and falls"
 msgstr "涨跌"
 
@@ -4741,6 +4792,9 @@ msgstr "刻度与线条"
 
 msgid "Scales text"
 msgstr "刻度文字"
+
+msgid "Schiff"
+msgstr "希夫"
 
 msgid "Screener"
 msgstr "筛选器"
@@ -5161,6 +5215,9 @@ msgstr "标准误差"
 msgid "Standard Error Bands"
 msgstr "标准误差带"
 
+msgid "Standard deviations"
+msgstr "标准差"
+
 msgid "Star tools in the drawing toolbar's lists for a small bar over the chart. Turn it on with the star in the drawing toolbar."
 msgstr "在绘图工具栏的列表中为工具加星，它们就会出现在图表上方的小工具栏里。用绘图工具栏中的星标打开它。"
 
@@ -5191,6 +5248,9 @@ msgstr "已从 {0} 开始回放"
 
 msgid "Starting capital"
 msgstr "起始资金"
+
+msgid "Stats"
+msgstr "统计"
 
 msgid "Status"
 msgstr "状态"
@@ -5397,6 +5457,9 @@ msgstr "截取快照 (Alt+S)"
 
 msgid "Take profit"
 msgstr "止盈"
+
+msgid "Target {0}"
+msgstr "目标 {0}"
 
 msgid "Target {lo}%"
 msgstr "目标 {lo}%"
@@ -6757,6 +6820,9 @@ msgstr "{n}{plus} 年"
 
 msgid "{p} runs of {combos} combinations on the chart's {n} bars."
 msgstr "在图表的 {n} 根 K 线上，从 {combos} 种组合中运行 {p} 次。"
+
+msgid "{sign}{0} ({1})\n{bars} bars, {2} · {3}°"
+msgstr "{sign}{0} ({1})\n{bars} 根K线，{2} · {3}°"
 
 msgid "{sign}{0} ({1}) {sign}{2}\n{nb} bars, {time}"
 msgstr "{sign}{0} ({1}) {sign}{2}\n{nb} 根 K 线，{time}"
