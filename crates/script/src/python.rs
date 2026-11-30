@@ -31,14 +31,23 @@ pub fn install_sdk(dir: &Path) -> std::io::Result<PathBuf> {
     Ok(pkg.join("_runner.py"))
 }
 
-/// The Python to use: `OPENTERN_PYTHON`, else `python3`, else `python`.
+/// The Python to use: `OPENTERN_PYTHON`, else `python3`, else `python`
+/// (`python` first on Windows: python.org's installer registers only that
+/// name, and a `python3` there is often the Microsoft Store's stand-in,
+/// which opens a console and waits).
 pub fn interpreter() -> Option<String> {
     if let Ok(p) = std::env::var("OPENTERN_PYTHON") {
         return Some(p);
     }
-    ["python3", "python"].into_iter().find_map(|c| {
-        Command::new(c)
+    let names = if cfg!(windows) {
+        ["python", "python3"]
+    } else {
+        ["python3", "python"]
+    };
+    names.into_iter().find_map(|c| {
+        hidden(Command::new(c))
             .arg("--version")
+            .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status()
@@ -46,6 +55,19 @@ pub fn interpreter() -> Option<String> {
             .filter(|s| s.success())
             .map(|_| c.to_string())
     })
+}
+
+/// A command that opens no console window on Windows (the app has none
+/// of its own, so Windows would give each Python process one).
+fn hidden(mut cmd: Command) -> Command {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    #[cfg(not(windows))]
+    let _ = &mut cmd;
+    cmd
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -137,7 +159,7 @@ struct Process {
 
 impl Process {
     fn spawn(python: &str, runner: &Path, script: &Path) -> std::io::Result<Process> {
-        let mut child = Command::new(python)
+        let mut child = hidden(Command::new(python))
             .arg("-u")
             .arg(runner)
             .arg(script)

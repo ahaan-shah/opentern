@@ -33,6 +33,7 @@
 - **Buy & hold in the Strategy Report's "First trade" view** starts from zero with Equity, where the chart starts, so the two compare over the strategy's span ("All bars" keeps the report's basis, the first bar's open). Thanks to the author of pull request #9 for spotting it.
 - **Typing in the agent panel.** After clicking in the panel or selecting a message's text, typing goes back into the prompt box instead of starting a symbol search.
 - **The ladders on a thin market.** Order flow's Delta and DOM ladders centre between the best bid and ask, so both show even when the spread is wide (Coinbase's BTC-USDT, for one); before, the asks could be off the top.
+- **Python scripts on Windows open no console windows**, and Opentern no longer picks the Microsoft Store's `python3` stand-in (which opened a console and waited) over the Python you installed.
 - **The agent's usage ring:** its filled part lines up with the ring under it.
 - **Pine: `na` colours on drawings mean none.** `box.new(border_color = na)`, `label.new(color = na)` and the like draw no border or background, as on TradingView; a colour left out still gets the default. A positional `na` after chart points (`box.new(p1, p2, na)`) is read in the right place too.
 - **New workspaces go at the end** of the row, not next to the one you're on.
