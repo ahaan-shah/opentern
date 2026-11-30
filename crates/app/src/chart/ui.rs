@@ -3290,6 +3290,7 @@ fn draw_plot_arrow(p: &Painter, x: f32, bar: &Bar, y: &YMap, len: f32, up: bool,
     ));
 }
 
+#[allow(clippy::too_many_arguments)]
 fn draw_shape(
     p: &Painter,
     spec: &opentern_series::study::ShapeSpec,

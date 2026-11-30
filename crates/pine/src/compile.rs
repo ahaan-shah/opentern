@@ -992,7 +992,7 @@ fn eval_fixed(
             }
         }
         E::Nat { f, args, .. } if f.pure => {
-            let vals: Vec<V> = args.iter().map(|a| evaluate(a)).collect::<Option<_>>()?;
+            let vals: Vec<V> = args.iter().map(&evaluate).collect::<Option<_>>()?;
             let mut g = crate::run::G::scratch(env.clone(), version);
             (f.f)(&mut g, &vals, &mut None).ok()?
         }
@@ -3929,9 +3929,7 @@ impl Cx {
         expr: &E,
     ) -> Option<impl Fn(&opentern_series::study::Inputs) -> Option<V> + Send + Sync + std::panic::RefUnwindSafe + use<>>
     {
-        let Some(fixed) = self.resolve(expr).filter(|_| self.const_value(expr).is_none()) else {
-            return None;
-        };
+        let fixed = self.resolve(expr).filter(|_| self.const_value(expr).is_none())?;
         let definitions: Vec<_> = self
             .inputs
             .iter()
