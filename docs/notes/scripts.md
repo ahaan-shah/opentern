@@ -16,6 +16,11 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   crate is only used for the Python notice, `pywatch.rs`).
 - Verified: the SDK's RSI (pure Python) equals the Rust built-in RSI bar for bar on the
   demo chart (`drive::tests::python_script_…`).
+- **Windows:** `python::interpreter` tries `python` before `python3` (python.org's
+  installer registers only `python`; a `python3` is usually the Microsoft Store's
+  stand-in in `WindowsApps`, which opens a console and waits, hanging the tests), and
+  every Python process starts with `CREATE_NO_WINDOW` (`python::hidden`): the app has
+  no console, so Windows would give each one a window. `OPENTERN_PYTHON` still wins.
 
 ## Phase 6 (done): Pine v1
 - Pine steps 1–2: v5/v6 syntax incl. `var`/`varip`, tuples, functions, `if`/`switch`

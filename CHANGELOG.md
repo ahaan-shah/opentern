@@ -14,6 +14,7 @@
 - **Colour and italics for text on lines and boxes.** The Text panel has its own colour for the text (it follows the line's until you pick one) and an Italic button. The Text tool has Italic too.
 
 ### Fixed
+- **Python scripts on Windows open no console windows**, and Opentern no longer picks the Microsoft Store's `python3` stand-in (which opened a console and waited) over the Python you installed.
 - **The agent's usage ring:** its filled part lines up with the ring under it.
 - **Pine: `na` colours on drawings mean none.** `box.new(border_color = na)`, `label.new(color = na)` and the like draw no border or background, as on TradingView; a colour left out still gets the default. A positional `na` after chart points (`box.new(p1, p2, na)`) is read in the right place too.
 - **New workspaces go at the end** of the row, not next to the one you're on.
