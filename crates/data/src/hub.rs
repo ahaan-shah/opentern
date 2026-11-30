@@ -600,7 +600,7 @@ fn fetch_bars(
     let mut series = if base == tf {
         bars
     } else {
-        resample::resample(&bars, tf, &tz)
+        resample::resample_at(&bars, tf, &tz, round_the_clock(symbol))
     };
     let skip = series.len().saturating_sub(count);
     series.drain(..skip);
@@ -798,6 +798,31 @@ pub fn delayed_minutes(sym: &Symbol) -> Option<u32> {
 }
 
 /// Whether Yahoo serves a symbol (its quotes come from Yahoo's quote API).
+/// The source for a US stock's pre-market and after-hours bars (EXT): the
+/// one that serves it, asked for those hours. `None` where it has none.
+fn extended_provider(sym: &Symbol) -> Option<Arc<dyn Provider>> {
+    if yahoo_routed(sym) {
+        return Some(Arc::new(Yahoo::extended()));
+    }
+    let c = creds().read().unwrap_or_else(|e| e.into_inner()).clone();
+    match sym.exchange() {
+        "IBKR" => Some(Arc::new(
+            crate::ibkr::Ibkr::new(c.ibkr.as_deref().unwrap_or("https://localhost:5000")).outside_rth(true),
+        )),
+        "NASDAQ" | "NYSE" | "AMEX" => {
+            let (k, s, sip) = c.alpaca?;
+            Some(Arc::new(crate::alpaca::Alpaca::new(&k, &s, sip).extended(true)))
+        }
+        _ => None,
+    }
+}
+
+/// Markets whose intraday bars start at midnight, not at the first bar of
+/// the day (`resample::resample_at`): crypto trades round the clock.
+fn round_the_clock(sym: &Symbol) -> bool {
+    opentern_core::calendar::Market::of(sym) == opentern_core::calendar::Market::Crypto
+}
+
 fn yahoo_routed(sym: &Symbol) -> bool {
     let c = creds().read().unwrap_or_else(|e| e.into_inner());
     match sym.exchange() {
@@ -1032,18 +1057,16 @@ impl Session {
         cmds: Receiver<Cmd>,
         out: Out,
     ) {
-        // Pre- and after-hours bars: Yahoo's, for US stocks and funds on
-        // intraday intervals. Cached apart from the regular-hours ones.
+        // Pre- and after-hours bars, for US stocks and funds on intraday
+        // intervals, from whichever source serves the symbol (Yahoo,
+        // Alpaca or IBKR). Cached apart from the regular-hours ones.
         let ext = ext
             && !demo
             && tf.is_intraday()
-            && opentern_core::calendar::Market::of(&symbol) == opentern_core::calendar::Market::Us
-            && yahoo_routed(&symbol);
-        let provider: Arc<dyn Provider> = if ext {
-            Arc::new(Yahoo::extended())
-        } else {
-            provider_for(&symbol, demo)
-        };
+            && opentern_core::calendar::Market::of(&symbol) == opentern_core::calendar::Market::Us;
+        let extended = ext.then(|| extended_provider(&symbol)).flatten();
+        let ext = extended.is_some();
+        let provider: Arc<dyn Provider> = extended.unwrap_or_else(|| provider_for(&symbol, demo));
         let cache_id = if ext {
             format!("{}#ext", symbol.id)
         } else {
@@ -1108,7 +1131,7 @@ impl Session {
         if self.base == self.tf {
             bars.to_vec()
         } else {
-            resample::resample(bars, self.tf, &self.tz)
+            resample::resample_at(bars, self.tf, &self.tz, round_the_clock(&self.symbol))
         }
     }
 
@@ -1368,7 +1391,7 @@ impl Session {
         let bar = if self.base == self.tf {
             Some(b)
         } else {
-            resample::resample_last(&self.bars, self.tf, &self.tz)
+            resample::resample_last_at(&self.bars, self.tf, &self.tz, round_the_clock(&self.symbol))
         };
         if let Some(bar) = bar {
             self.out.send(Event::Tick { chart: self.chart, bar });
@@ -2267,6 +2290,15 @@ mod tests {
             min_qty: 0.0,
             timezone: "UTC".into(),
         }
+    }
+
+    /// EXT comes from the source that serves the symbol: IBKR asks its
+    /// gateway; crypto and India have no extended hours to ask for.
+    #[test]
+    fn extended_hours_come_from_the_symbols_source() {
+        assert!(extended_provider(&Symbol::bare("IBKR:AAPL")).is_some());
+        assert!(extended_provider(&Symbol::bare("BINANCE:BTCUSDT")).is_none());
+        assert!(extended_provider(&Symbol::bare("OANDA:EURUSD")).is_none());
     }
 
     #[test]

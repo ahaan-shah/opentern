@@ -371,6 +371,22 @@ impl App {
         self.ws.changed += 1;
     }
 
+    /// EXT on or off for every chart in the layout, in all its workspaces
+    /// (Chart settings with "Apply to all charts").
+    pub(crate) fn ext_everywhere(&mut self, on: bool) {
+        self.each_chart(|a| a.set_ext(on));
+        let current = self.ws.current;
+        for (i, w) in self.ws.list.iter_mut().enumerate() {
+            if i == current {
+                continue;
+            }
+            for c in w.saved.iter_mut().flat_map(|s| s.charts.iter_mut()) {
+                c.ext = on;
+            }
+        }
+        self.ws.changed += 1;
+    }
+
     /// Workspace `i`'s main chart's look (Chart settings).
     fn ws_main_style(&self, i: usize) -> Option<crate::chart::style::ChartStyle> {
         if i == self.ws.current {
@@ -724,6 +740,37 @@ mod tests {
                 .iter()
                 .all(|c| c.style.up_body == st.up_body && !c.own_style)
         );
+    }
+
+    /// Extended hours from Chart settings: one chart, or with "Apply to all
+    /// charts" every chart of the grid and the workspaces not shown; the
+    /// dialog's Cancel puts this chart back.
+    #[test]
+    fn extended_hours_for_one_chart_or_all() {
+        let mut d = crate::drive::Driver::new("ext-everywhere");
+        d.app.new_workspace();
+        d.frame(vec![]);
+        d.app.set_grid(Grid::TwoCols);
+        d.frame(vec![]);
+        d.app.switch_workspace(0);
+        d.frame(vec![]);
+        let dialog = crate::dialogs::ChartSettings::new(&d.app);
+        d.app.set_ext(true);
+        assert!(d.app.chart.ext);
+        dialog.cancel(&mut d.app);
+        assert!(!d.app.chart.ext, "Cancel: back as it was");
+        d.app.ext_everywhere(true);
+        let mut seen = 0;
+        d.app.each_chart(|a| {
+            assert!(a.chart.ext);
+            seen += 1;
+        });
+        assert!(seen >= 1);
+        let other = d.app.ws.list[1].saved.as_ref().expect("saved");
+        assert!(other.charts.len() == 2 && other.charts.iter().all(|c| c.ext));
+        d.app.ext_everywhere(false);
+        assert!(!d.app.chart.ext);
+        assert!(d.app.ws.list[1].saved.as_ref().unwrap().charts.iter().all(|c| !c.ext));
     }
 
     /// A new workspace goes at the end of the row, whichever one is shown.

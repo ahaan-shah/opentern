@@ -168,7 +168,42 @@ impl Cache {
             c.drop_yahoo_now_points()?;
             c.set_meta("yahoo_now_points", "1")?;
         }
+        // Alpaca's intraday bars used to keep pre-market and after hours in
+        // the regular-hours series (EXT off): remove those once (Nov 2026).
+        if c.meta("us_regular_only").is_none() {
+            c.drop_us_extended_bars()?;
+            c.set_meta("us_regular_only", "1")?;
+        }
+        // Extended-hours series saved before stray prints were trimmed
+        // (`yahoo::trim_bad_prints`, Nov 2026): fetched again.
+        if c.meta("ext_trimmed").is_none() {
+            c.conn.execute("DELETE FROM bars WHERE sym LIKE '%#ext'", [])?;
+            c.set_meta("ext_trimmed", "1")?;
+        }
         Ok(c)
+    }
+
+    /// US stocks' intraday bars outside the regular session, from series
+    /// that are meant to be regular hours only (not `#ext`).
+    fn drop_us_extended_bars(&self) -> Result<()> {
+        let tx = self.conn.unchecked_transaction()?;
+        let stray: Vec<(String, String, i64)> = tx
+            .prepare(
+                "SELECT sym, tf, t FROM bars WHERE substr(tf, -1) IN ('s', 'm', 'h') AND sym NOT LIKE '%#%'
+                   AND (sym LIKE 'NASDAQ:%' OR sym LIKE 'NYSE:%' OR sym LIKE 'AMEX:%' OR sym LIKE 'IBKR:%')",
+            )?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<Result<Vec<_>>>()?
+            .into_iter()
+            .filter(|(_, _, t)| !opentern_core::calendar::us_regular(*t))
+            .collect();
+        for (sym, tf, t) in stray {
+            tx.execute(
+                "DELETE FROM bars WHERE sym = ?1 AND tf = ?2 AND t = ?3",
+                rusqlite::params![sym, tf, t],
+            )?;
+        }
+        tx.commit()
     }
 
     fn drop_yahoo_now_points(&self) -> Result<()> {
@@ -354,6 +389,43 @@ mod open_race_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Once: US stocks' regular-hours series lose bars outside the session
+    /// (Alpaca kept them); `#ext` series and crypto keep theirs.
+    #[test]
+    fn us_regular_series_drop_extended_bars_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let tf = Timeframe::parse("1m").unwrap();
+        let ms = |s: &str| s.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+        let bar = |t: &str| Bar {
+            time: ms(t),
+            open: 1.0,
+            high: 1.0,
+            low: 1.0,
+            close: 1.0,
+            volume: 1.0,
+        };
+        // Monday 30 Nov 2026: 13:00Z is pre-market, 15:00Z regular.
+        let bars = [bar("2026-11-30T13:00:00Z"), bar("2026-11-30T15:00:00Z")];
+        {
+            let c = Cache::open(dir.path()).unwrap();
+            for sym in ["NASDAQ:AAPL", "NASDAQ:AAPL#ext", "BINANCE:BTCUSDT"] {
+                c.save(sym, tf, &bars).unwrap();
+            }
+            c.conn
+                .execute("DELETE FROM meta WHERE key IN ('us_regular_only', 'ext_trimmed')", [])
+                .unwrap();
+        }
+        let c = Cache::open(dir.path()).unwrap();
+        let n = |sym: &str| -> i64 {
+            c.conn
+                .query_row("SELECT count(*) FROM bars WHERE sym = ?1", [sym], |r| r.get(0))
+                .unwrap()
+        };
+        assert_eq!(n("NASDAQ:AAPL"), 1, "the pre-market bar is gone");
+        assert_eq!(n("NASDAQ:AAPL#ext"), 0, "extended series fetched again, trimmed");
+        assert_eq!(n("BINANCE:BTCUSDT"), 2);
+    }
 
     #[test]
     fn clearing_empties_bars_keeps_symbols_and_shrinks_the_file() {

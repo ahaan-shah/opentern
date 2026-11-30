@@ -30,6 +30,9 @@ pub struct ChartSettings {
     style: ChartStyle,
     /// Apply to every chart in the layout (all workspaces), remembered.
     all: bool,
+    /// Extended trading hours (the chart's EXT), and what it was.
+    ext: bool,
+    orig_ext: bool,
 }
 
 /// Where "Apply to all charts" is remembered.
@@ -42,11 +45,23 @@ impl ChartSettings {
             orig: app.chart.style.clone(),
             style: app.chart.style.clone(),
             all: app.store.value(ALL_KEY).is_some_and(|v| v == "1"),
+            ext: app.chart.ext,
+            orig_ext: app.chart.ext,
         }
     }
 
     pub fn cancel(&self, app: &mut App) {
         app.set_chart_style(self.orig.clone());
+        app.set_ext(self.orig_ext);
+    }
+
+    /// EXT to this chart, or to all of them with "Apply to all charts".
+    fn apply_ext(&self, app: &mut App) {
+        if self.all {
+            app.ext_everywhere(self.ext);
+        } else {
+            app.set_ext(self.ext);
+        }
     }
 
     /// The "Apply to all charts" switch, beside the Template button.
@@ -166,6 +181,8 @@ impl ChartSettings {
             // Changed elsewhere (a template, the right-click menu): follow it.
             self.style = app.chart.style.clone();
         }
+        // EXT changed by its button below the chart: follow it.
+        self.ext = app.chart.ext;
         // Short names when the page is narrow, so all four fit.
         let narrow = ui.available_width() < 560.0;
         crate::widgets::segmented(
@@ -186,6 +203,9 @@ impl ChartSettings {
             Tab::Scales => scales_tab(ui, t, &mut self.style),
             Tab::Canvas => canvas_tab(ui, t, &mut self.style),
         };
+        if self.tab == Tab::Symbol && session_rows(ui, t, &mut self.ext) {
+            self.apply_ext(app);
+        }
         ui.add_space(14.0);
         ui.horizontal(|ui| {
             if self.template_menu(ui, app, t) {
@@ -252,6 +272,10 @@ impl ChartSettings {
                             Tab::Scales => scales_tab(ui, t, &mut self.style),
                             Tab::Canvas => canvas_tab(ui, t, &mut self.style),
                         };
+                        // This chart follows at once; all of them on Ok.
+                        if self.tab == Tab::Symbol && session_rows(ui, t, &mut self.ext) {
+                            app.set_ext(self.ext);
+                        }
                     });
                 });
             });
@@ -265,6 +289,9 @@ impl ChartSettings {
                     if crate::widgets::primary(ui, tr("Ok")).clicked() {
                         if self.all {
                             app.style_everywhere(&self.style);
+                            if self.ext != self.orig_ext {
+                                app.ext_everywhere(self.ext);
+                            }
                         }
                         done = Done::Close;
                     }
@@ -312,6 +339,20 @@ fn up_down(ui: &mut Ui, t: &Theme, label: &str, up: &mut Rgba, down: &mut Rgba, 
         }
         changed |= color_button(ui, t, up);
         changed |= color_button(ui, t, down);
+    });
+    changed
+}
+
+/// The trading session: regular hours, or with pre-market and after hours
+/// (US stocks and funds, intraday; the EXT button below the chart).
+fn session_rows(ui: &mut Ui, t: &Theme, ext: &mut bool) -> bool {
+    ui.add_space(10.0);
+    section(ui, t, tr("Session"));
+    let mut changed = false;
+    form_row(ui, t, tr("Extended trading hours"), |ui| {
+        changed = crate::widgets::checkbox(ui, ext, "")
+            .on_hover_text(tr("Pre-market and after hours for US stocks, on intraday charts"))
+            .changed();
     });
     changed
 }

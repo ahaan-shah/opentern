@@ -4061,6 +4061,9 @@ msgstr "प्रकाश गुरुपर्व श्री गुरु �
 msgid "Pre-market"
 msgstr "बाज़ार से पहले"
 
+msgid "Pre-market and after hours for US stocks, on intraday charts"
+msgstr "अमेरिकी शेयरों के लिए प्री-मार्केट और आफ़्टर-आवर्स, इंट्राडे चार्ट पर"
+
 msgid "Pre/post market price label"
 msgstr "बाज़ार से पहले/बाद भाव लेबल"
 

@@ -1071,6 +1071,13 @@ impl App {
         self.open_chart();
     }
 
+    /// EXT on or off for the active chart (reloads it only if it changes).
+    pub fn set_ext(&mut self, on: bool) {
+        if self.chart.ext != on {
+            self.toggle_ext();
+        }
+    }
+
     /// Pre- and after-hours bars on or off (EXT): the chart loads again.
     pub fn toggle_ext(&mut self) {
         self.chart.ext = !self.chart.ext;

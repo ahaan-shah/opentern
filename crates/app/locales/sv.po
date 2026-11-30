@@ -4061,6 +4061,9 @@ msgstr ""
 msgid "Pre-market"
 msgstr "Förhandel"
 
+msgid "Pre-market and after hours for US stocks, on intraday charts"
+msgstr "Förhandel och efterhandel för amerikanska aktier, på intradagsdiagram"
+
 msgid "Pre/post market price label"
 msgstr "Prisetikett för för-/efterhandel"
 

@@ -165,6 +165,62 @@ pub(crate) fn parse_chart(v: &serde_json::Value, daily: bool) -> Result<(Vec<Bar
 /// TradingView's. Anywhere else it's dropped: in session Yahoo's own bar for
 /// a new period comes with the next poll, and a session its bars skip is
 /// `OwnBar`'s.
+/// The closing print Yahoo's history keeps as a bar of its own on some
+/// days (seen on early closes: 27 Nov 2026, AAPL, a 5-minute bar with no
+/// volume at 13:00): it starts as the session ends, so it isn't the
+/// session's. One with volume stays (nothing traded is lost). Regular-hours
+/// series only (after hours begin there).
+fn drop_close_prints(bars: &mut Vec<Bar>, m: opentern_core::calendar::Market) {
+    bars.retain(|b| !(b.volume == 0.0 && opentern_core::calendar::closes_at(m, b.time)));
+}
+
+/// Outside regular hours, a wick more than this far beyond the bar's own
+/// open and close and its neighbours' prices is a stray print.
+const STRAY: f64 = 0.10;
+
+/// Yahoo's pre-market and after-hours bars carry stray prints: NVDA's 1h
+/// had 148 of 12,105 with wicks like a low of 19.03 on an open of 54.52 and
+/// a close of 54.59 (10 Jan 2024, 17:00), or a high of 306 on 219.5, and a
+/// few whose open or close was the stray (a close of 56.80 between bars at
+/// 95.3 and 95.2, 21 May 2024). Outside regular hours, in order:
+/// - an open or close that far from the bars either side, which agree with
+///   each other, takes theirs (the previous close, the next open);
+/// - a high or low that far beyond the bar's open and close and the
+///   prices either side is trimmed to the body.
+///
+/// A real move (an earnings reaction) carries on in the next bar, so the
+/// neighbours don't agree and nothing changes.
+fn trim_bad_prints(bars: &mut [Bar]) {
+    let far = |v: f64, from: f64| (v - from).abs() > from.abs() * STRAY;
+    for i in 0..bars.len() {
+        if opentern_core::calendar::us_regular(bars[i].time) {
+            continue;
+        }
+        let prev = i.checked_sub(1).map(|j| bars[j].close);
+        let next = bars.get(i + 1).map(|b| b.open);
+        let b = &mut bars[i];
+        if let (Some(p), Some(n)) = (prev, next)
+            && !far(n, p)
+        {
+            if far(b.open, p) && far(b.open, n) {
+                b.open = p;
+            }
+            if far(b.close, p) && far(b.close, n) {
+                b.close = n;
+            }
+        }
+        let near = [Some(b.open), Some(b.close), prev, next];
+        let top = near.iter().flatten().fold(f64::MIN, |a, &x| a.max(x));
+        let bottom = near.iter().flatten().fold(f64::MAX, |a, &x| a.min(x));
+        if b.high > top * (1.0 + STRAY) || b.high < b.open.max(b.close) {
+            b.high = b.open.max(b.close);
+        }
+        if b.low < bottom * (1.0 - STRAY) || b.low > b.open.min(b.close) {
+            b.low = b.open.min(b.close);
+        }
+    }
+}
+
 fn fold_now_point(bars: &mut Vec<Bar>, meta: &serde_json::Value, step: i64, prepost: bool) {
     let n = bars.len();
     if n < 2 {
@@ -465,6 +521,11 @@ impl Yahoo {
         let (mut bars, meta) = parse_chart(&v, !tf.is_intraday())?;
         if let Some(step) = tf.millis().filter(|_| tf.is_intraday()) {
             fold_now_point(&mut bars, &meta, step, self.prepost);
+            if self.prepost {
+                trim_bad_prints(&mut bars);
+            } else {
+                drop_close_prints(&mut bars, opentern_core::calendar::Market::of(sym));
+            }
         }
         // Splits Yahoo hasn't (fully) adjusted these bars for.
         let splits = parse_events(&v).splits;
@@ -767,6 +828,95 @@ pub(crate) fn urlencode(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Stray after-hours prints lose their wick; regular hours, and a real
+    /// after-hours move (open and close moved with it), keep theirs.
+    #[test]
+    fn stray_prints_outside_regular_hours_are_trimmed() {
+        let ms = |t: &str| t.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+        let bar = |t: &str, o: f64, h: f64, l: f64, c: f64| Bar {
+            time: ms(t),
+            open: o,
+            high: h,
+            low: l,
+            close: c,
+            volume: 0.0,
+        };
+        let mut b = vec![
+            bar("2024-01-10T21:00:00Z", 54.5, 54.6, 54.4, 54.5),
+            // As seen: 17:00 New York, a low of 19.03.
+            bar("2024-01-10T22:00:00Z", 54.52, 62.72, 19.03, 54.59),
+            bar("2024-01-10T23:00:00Z", 54.6, 54.7, 54.5, 54.6),
+            // An earnings reaction: the price moved, open to close.
+            bar("2024-01-11T00:00:00Z", 54.6, 61.0, 54.5, 60.8),
+            // Regular hours keep whatever they have.
+            bar("2024-01-11T15:00:00Z", 60.0, 80.0, 40.0, 60.5),
+        ];
+        trim_bad_prints(&mut b);
+        assert_eq!((b[1].high, b[1].low), (54.59, 54.52), "stray both ways");
+        // A stray close between agreeing neighbours (21 May 2024, as seen),
+        // and the next bar's wick down to it.
+        let mut c = vec![
+            bar("2024-05-21T19:00:00Z", 95.08, 95.40, 95.01, 95.35),
+            bar("2024-05-21T20:00:00Z", 95.386, 95.386, 56.798, 56.798),
+            bar("2024-05-21T21:00:00Z", 95.249, 95.2525, 63.213, 95.2525),
+            bar("2024-05-21T22:00:00Z", 95.2525, 95.35, 95.23, 95.28),
+        ];
+        trim_bad_prints(&mut c);
+        assert_eq!((c[1].close, c[1].low), (95.249, 95.249));
+        assert_eq!(c[2].low, 95.249);
+        // A stray open (8 Oct 2024).
+        let mut o = vec![
+            bar("2024-10-08T21:00:00Z", 132.54, 132.83, 132.54, 132.825),
+            bar("2024-10-08T22:00:00Z", 87.08, 132.71, 82.0, 132.71),
+            bar("2024-10-08T23:00:00Z", 132.72, 133.04, 132.68, 133.0),
+        ];
+        trim_bad_prints(&mut o);
+        assert_eq!((o[1].open, o[1].low), (132.825, 132.71));
+        assert_eq!((b[3].high, b[3].low), (61.0, 54.5), "a real move stays");
+        assert_eq!((b[4].high, b[4].low), (80.0, 40.0), "regular hours untouched");
+    }
+
+    /// The early close's closing print goes; a real bar at the same time
+    /// (with volume) and the session's own bars stay.
+    #[test]
+    fn close_prints_are_dropped() {
+        let ms = |t: &str| t.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+        let bar = |t: &str, v: f64, o: f64| Bar {
+            time: ms(t),
+            open: o,
+            high: 359.0,
+            low: 358.5,
+            close: 358.9,
+            volume: v,
+        };
+        let flat = |t: &str| Bar {
+            time: ms(t),
+            open: 358.98,
+            high: 358.98,
+            low: 358.98,
+            close: 358.98,
+            volume: 0.0,
+        };
+        let us = opentern_core::calendar::Market::Us;
+        // Friday 27 Nov 2026 closes at 13:00 New York (18:00 UTC).
+        let mut b = vec![bar("2026-11-27T17:55:00Z", 900.0, 358.7), flat("2026-11-27T18:00:00Z")];
+        drop_close_prints(&mut b, us);
+        assert_eq!(b.len(), 1);
+        let mut b = vec![
+            bar("2026-11-27T17:55:00Z", 900.0, 358.7),
+            bar("2026-11-27T18:00:00Z", 5.0, 358.7),
+        ];
+        drop_close_prints(&mut b, us);
+        assert_eq!(b.len(), 2, "a bar with trades isn't a print");
+        let mut b = vec![flat("2026-11-27T17:00:00Z")];
+        drop_close_prints(&mut b, us);
+        assert_eq!(b.len(), 1, "flat in the session: a quiet bar");
+        // As seen: not flat, but no volume, at the early close.
+        let mut b = vec![bar("2026-11-27T18:00:00Z", 0.0, 358.77)];
+        drop_close_prints(&mut b, us);
+        assert!(b.is_empty());
+    }
 
     #[test]
     fn yahoos_now_point_joins_its_bar() {

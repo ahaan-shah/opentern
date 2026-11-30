@@ -13,6 +13,8 @@
 ### New
 - **Order flow, a new depth of market.** Three calm tabs on a live order book: **Book** (what's waiting, grouped, with running totals), **Delta** (what was added, pulled and traded at each price over 5 s to 5 min) and **DOM** (a still price ladder with what sold and bought at each price). Turn on **Trade** to click a bid to buy or an ask to sell, as paper orders; it shows the order first, your orders sit on their rows with × to cancel, and it pauses while the book is stale. Books stay in step with Binance, Bybit, OKX, Coinbase, Kraken and Hyperliquid as each documents, and start again on a gap. More columns in ⚙.
 - **The agent reads the calendar and the order book.** It can look up market holidays and a stock's dividends, splits and earnings, and read the Order flow panel's book, delta and trades (it opens the feed itself when the panel is shut).
+- **Extended trading hours in Chart settings.** Symbol → Session turns pre-market and after hours on or off, like the EXT button; with "Apply to all charts" it sets every chart at once.
+- **EXT with Interactive Brokers and Alpaca.** Pre-market and after-hours bars now come from IBKR's gateway or Alpaca when they're your source for US stocks, not only from Yahoo. Thanks to the author of issue #15.
 - **Themes in pairs.** Every dark theme has a light partner, and the moon and sun button switches between them: Tern Dark and Tern Light, Midnight and Daylight, Tokyo Night and Tokyo Day, Mocha and Latte, Graphite and Snow, Ember and Paper. Tokyo Day, Graphite and Ember are new; Nord, Gruvbox, Kanagawa, Everforest, Flexoki, Rosé Pine Dawn and Lupine are gone (if you used one, you get the nearest of the new ones). Opentern Light is now Tern Light.
 - **Charts match the theme.** Candles and the canvas take the theme's colours, and Volume's bars take the candles'. Colours you set in Chart settings are kept for the theme you set them in: switch themes and that theme's own come back.
 - **Apply to all charts.** A switch in Chart settings, beside Template, puts the look on every chart in the layout, in all its workspaces.
@@ -20,6 +22,13 @@
 - **Colour and italics for text on lines and boxes.** The Text panel has its own colour for the text (it follows the line's until you pick one) and an Italic button. The Text tool has Italic too.
 
 ### Fixed
+- **Clean pre-market and after-hours candles.** Yahoo's extended-hours data has stray trades (a low of 19 on a 54 stock, a high of 306 on 219); with EXT on they drew huge wicks. They're trimmed now; real after-hours moves are kept.
+- **2-day and 5-day bars on stocks** hold that many trading days and start on a trading day; they used to count calendar days, so a bar could start on a Saturday with one session in it.
+- **Hour charts built from shorter bars have their full history.** 12h (and other whole hours Yahoo doesn't serve) came from 90-minute bars, which Yahoo keeps for 60 days; they now come from hourly bars, two years back.
+- **Crypto bars line up on the oldest loaded day too.** 3-minute and other built intervals could start at odd minutes (12:01, 12:04) on the first day of history; they now start at midnight, as the exchange's own.
+- **No stray bar after an early close.** On days the market closes early (the day after Thanksgiving), intraday charts no longer end with an empty bar just after the close.
+- **US stocks on Alpaca with EXT off** show regular hours only, with hourly bars from 09:30; pre-market and after-hours bars and trades used to show anyway.
+- **Interactive Brokers stocks follow US market hours and holidays** (the market dot, closed days), and show the EXT button.
 - **Buy & hold in the Strategy Report's "First trade" view** starts from zero with Equity, where the chart starts, so the two compare over the strategy's span ("All bars" keeps the report's basis, the first bar's open). Thanks to the author of pull request #9 for spotting it.
 - **Typing in the agent panel.** After clicking in the panel or selecting a message's text, typing goes back into the prompt box instead of starting a symbol search.
 - **The ladders on a thin market.** Order flow's Delta and DOM ladders centre between the best bid and ask, so both show even when the spread is wide (Coinbase's BTC-USDT, for one); before, the asks could be off the top.

@@ -1,7 +1,10 @@
 //! Alpaca market data for US stocks: REST bars (split-adjusted) and the
 //! live trade stream, built into bars. The free plan's feed is IEX (a
 //! slice of the market's volume); accounts with SIP get the full tape.
-//! Needs an Alpaca key id and secret.
+//! Needs an Alpaca key id and secret. Alpaca's intraday bars and trades
+//! include pre-market and after hours: kept only when made `extended` (the
+//! chart's EXT); otherwise regular hours, with hours and 4 hours built
+//! from 30-minute bars so they start at 09:30 (Alpaca's start on the hour).
 
 use crate::builder::BarBuilder;
 use crate::provider::{self, Error, Live, Provider, Result};
@@ -18,6 +21,8 @@ pub struct Alpaca {
     key: String,
     secret: String,
     sip: bool,
+    /// Pre-market and after-hours bars and trades too (EXT on).
+    extended: bool,
 }
 
 impl Alpaca {
@@ -27,7 +32,13 @@ impl Alpaca {
             key: key.into(),
             secret: secret.into(),
             sip,
+            extended: false,
         }
+    }
+
+    /// With pre-market and after-hours bars and trades (the chart's EXT).
+    pub fn extended(self, on: bool) -> Alpaca {
+        Alpaca { extended: on, ..self }
     }
 
     fn feed(&self) -> &'static str {
@@ -53,6 +64,9 @@ impl Alpaca {
         let v = self.get(&url)?;
         let tz = jiff::tz::TimeZone::get(&sym.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
         let mut bars = parse_bars(&v, !tf.is_intraday(), &tz)?;
+        if tf.is_intraday() && !self.extended {
+            bars.retain(|b| opentern_core::calendar::us_regular(b.time));
+        }
         bars.sort_by_key(|b| b.time);
         Ok((bars, v["next_page_token"].as_str().map(|s| s.to_string())))
     }
@@ -114,8 +128,11 @@ pub(crate) fn parse_trades(v: &serde_json::Value) -> Vec<(i64, f64, f64)> {
 
 impl Provider for Alpaca {
     fn natives(&self) -> Vec<Timeframe> {
+        // Regular hours: Alpaca's hours start on the clock hour (09:00 holds
+        // pre-market), so they're built from 30 minutes, from 09:30.
         ["1m", "5m", "15m", "30m", "1h", "4h", "1D", "1W", "1M"]
             .iter()
+            .filter(|s| self.extended || !matches!(**s, "1h" | "4h"))
             .filter_map(|s| Timeframe::parse(s))
             .collect()
     }
@@ -180,6 +197,9 @@ impl Provider for Alpaca {
                 go = sink(Live::Idle);
             }
             for (t, p, s) in trades {
+                if !self.extended && !opentern_core::calendar::us_regular(t) {
+                    continue;
+                }
                 go &= sink(Live::Bar(builder.trade(t, p, s)));
             }
             if !go {
@@ -193,6 +213,20 @@ impl Provider for Alpaca {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Regular hours (EXT off) build hours from 30 minutes, from 09:30;
+    /// with EXT, Alpaca's own hours (which start on the clock hour).
+    #[test]
+    fn regular_hours_build_hours_from_the_open() {
+        let hour = Timeframe::parse("1h").unwrap();
+        let plain = Alpaca::new("k", "s", false);
+        assert!(!plain.natives().contains(&hour));
+        assert_eq!(
+            crate::resample::choose_base(hour, &plain.natives()),
+            Timeframe::parse("30m")
+        );
+        assert!(Alpaca::new("k", "s", false).extended(true).natives().contains(&hour));
+    }
 
     #[test]
     fn parses_bars_trades_and_errors() {

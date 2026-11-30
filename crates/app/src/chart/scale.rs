@@ -238,4 +238,96 @@ mod tests {
         let ticks = time_ticks(&bars, 0, 30, 30.0, 80.0, tf, &TimeZone::UTC);
         assert!(ticks.iter().any(|t| t.label.contains(':')));
     }
+
+    /// Every label on the time axis is true of the bar it sits on, and sits
+    /// where that changes: a year label is that bar's year (and the bar
+    /// before is another year), a month its month, a day its date, a time
+    /// its local time. Across intervals, zooms, a US stock's sessions (the
+    /// clock change, Thanksgiving) and crypto, in the chart's time zone.
+    #[test]
+    fn every_time_label_is_true_of_its_bar() {
+        use opentern_data::resample::{resample_at, to_utc_midnight};
+        let ny = TimeZone::get("America/New_York").unwrap();
+        let ms = |s: &str| s.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+        let bar = |t: i64| Bar {
+            time: t,
+            open: 1.0,
+            high: 1.0,
+            low: 1.0,
+            close: 1.0,
+            volume: 1.0,
+        };
+        // US: regular sessions, 2 Feb 2026 to 1 Dec 2026 (the clock changes
+        // 8 Mar and 1 Nov, Thanksgiving, the early close).
+        let mut us = Vec::new();
+        let mut t = ms("2026-02-02T00:00:00Z");
+        while t < ms("2026-12-01T00:00:00Z") {
+            if opentern_core::calendar::us_regular(t) {
+                us.push(bar(t));
+            }
+            t += 60_000;
+        }
+        let crypto: Vec<Bar> = (0..(200 * 1440))
+            .map(|i| bar(ms("2026-05-01T00:00:00Z") + i * 60_000))
+            .collect();
+        let months = [
+            "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+        ];
+        let mut checked = 0;
+        for (name, minutes, tz, round) in [("US", &us, &ny, false), ("crypto", &crypto, &TimeZone::UTC, true)] {
+            for iv in ["1m", "5m", "1h", "4h", "1D", "1W", "1M"] {
+                let tf = Timeframe::parse(iv).unwrap();
+                let bars: Vec<Bar> = if tf.is_intraday() {
+                    resample_at(minutes, tf, tz, round)
+                } else {
+                    let days: Vec<Bar> = minutes
+                        .iter()
+                        .map(|b| Bar {
+                            time: to_utc_midnight(b.time, tz),
+                            ..*b
+                        })
+                        .collect();
+                    resample_at(&days, tf, &TimeZone::UTC, round)
+                };
+                // Daily and longer bars are stamped at UTC midnight of their date.
+                let zone = if tf.is_intraday() { tz.clone() } else { TimeZone::UTC };
+                let at = |i: usize| {
+                    jiff::Timestamp::from_millisecond(bars[i].time)
+                        .unwrap()
+                        .to_zoned(zone.clone())
+                };
+                for bar_w in [0.5f32, 2.0, 6.0, 20.0, 60.0] {
+                    // The last 300 bars or so, as a chart would show them.
+                    let first = bars.len().saturating_sub(300);
+                    let ticks = time_ticks(&bars, first, bars.len() - 1, bar_w, 80.0, tf, tz);
+                    let what = format!("{name} {iv} at {bar_w}px");
+                    let min_bars = (80.0 / bar_w).ceil() as usize;
+                    for w in ticks.windows(2) {
+                        assert!(w[0].index < w[1].index, "{what}: in order");
+                        assert!(w[1].index - w[0].index >= min_bars, "{what}: crowded");
+                    }
+                    for tk in &ticks {
+                        let (z, p) = (at(tk.index), at(tk.index - 1));
+                        let ok = match tk.weight {
+                            70 => tk.label == z.year().to_string() && z.year() != p.year(),
+                            60 => {
+                                tk.label == months[(z.month() - 1) as usize]
+                                    && (z.month(), z.year()) != (p.month(), p.year())
+                            }
+                            50 => tk.label == z.day().to_string() && z.date() != p.date(),
+                            20..=34 => tk.label == format!("{:02}:{:02}", z.hour(), z.minute()) && z.date() == p.date(),
+                            _ => false,
+                        };
+                        assert!(
+                            ok,
+                            "{what}: \"{}\" (weight {}) on {} after {}",
+                            tk.label, tk.weight, z, p
+                        );
+                        checked += 1;
+                    }
+                }
+            }
+        }
+        assert!(checked > 300, "{checked} labels checked");
+    }
 }

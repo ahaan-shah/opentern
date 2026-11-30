@@ -2,7 +2,8 @@
 //! service IBKR provides; run it and log in, then point Opentern at it).
 //! History from `marketdata/history`, live prices by polling snapshots once
 //! a second. Needs market-data subscriptions on the IBKR account. Symbols
-//! are `IBKR:AAPL` (stocks, smart-routed).
+//! are `IBKR:AAPL` (stocks, smart-routed). Regular hours only, unless
+//! made with `outside_rth` (the chart's EXT: pre-market and after hours).
 
 use crate::builder::BarBuilder;
 use crate::provider::{self, Error, Live, Provider, Result, num};
@@ -14,6 +15,8 @@ use std::time::{Duration, Instant};
 pub struct Ibkr {
     agent: ureq::Agent,
     base: String,
+    /// Pre-market and after-hours bars and prices too (EXT on).
+    outside_rth: bool,
 }
 
 pub fn bar_size(tf: Timeframe) -> Option<String> {
@@ -126,7 +129,19 @@ impl Ibkr {
             .tls_config(ureq::tls::TlsConfig::builder().disable_verification(local).build())
             .build()
             .into();
-        Ibkr { agent, base }
+        Ibkr {
+            agent,
+            base,
+            outside_rth: false,
+        }
+    }
+
+    /// With pre-market and after-hours bars (the chart's EXT).
+    pub fn outside_rth(self, on: bool) -> Ibkr {
+        Ibkr {
+            outside_rth: on,
+            ..self
+        }
     }
 
     fn get(&self, path: &str) -> Result<serde_json::Value> {
@@ -154,9 +169,17 @@ impl Ibkr {
     fn history(&self, sym: &Symbol, tf: Timeframe, n: usize, end: Option<i64>) -> Result<Vec<Bar>> {
         let size = bar_size(tf).ok_or_else(|| Error::Bad(format!("IBKR has no {} bars", tf.label())))?;
         let conid = self.conid(sym)?;
+        let q = self.history_path(&conid, &size, tf, n, end);
+        let tz = jiff::tz::TimeZone::get(&sym.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
+        parse_history(&self.get(&q)?, !tf.is_intraday(), &tz)
+    }
+
+    /// The gateway's history request for `n` bars of `size`, ending at `end`.
+    fn history_path(&self, conid: &str, size: &str, tf: Timeframe, n: usize, end: Option<i64>) -> String {
         let mut q = format!(
-            "/iserver/marketdata/history?conid={conid}&period={}&bar={size}&outsideRth=false",
-            period(tf, n)
+            "/iserver/marketdata/history?conid={conid}&period={}&bar={size}&outsideRth={}",
+            period(tf, n),
+            self.outside_rth
         );
         if let Some(e) = end {
             let t = jiff::Timestamp::from_millisecond(e)
@@ -164,8 +187,7 @@ impl Ibkr {
                 .unwrap_or_default();
             q += &format!("&startTime={t}");
         }
-        let tz = jiff::tz::TimeZone::get(&sym.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
-        parse_history(&self.get(&q)?, !tf.is_intraday(), &tz)
+        q
     }
 }
 
@@ -217,7 +239,13 @@ impl Provider for Ibkr {
                 if let Some((price, volume)) = parse_snapshot(&self.get(&path)?) {
                     let dv = prev_volume.map(|p| (volume - p).max(0.0)).unwrap_or(0.0);
                     prev_volume = Some(volume);
-                    if !sink(Live::Bar(builder.trade(provider::now_ms(), price, dv))) {
+                    let now = provider::now_ms();
+                    // The snapshot moves in pre-market and after hours too:
+                    // with EXT off those prices aren't the chart's.
+                    if !self.outside_rth && !opentern_core::calendar::us_regular(now) {
+                        continue;
+                    }
+                    if !sink(Live::Bar(builder.trade(now, price, dv))) {
                         return Ok(());
                     }
                     continue;
@@ -254,6 +282,23 @@ mod tests {
         ] {
             assert!(!is_loopback(bad), "{bad}");
         }
+    }
+
+    /// EXT asks the gateway for pre-market and after hours; without it,
+    /// regular hours only.
+    #[test]
+    fn ext_asks_for_outside_regular_hours() {
+        let tf = Timeframe::parse("5m").unwrap();
+        let plain = Ibkr::new("https://localhost:5000");
+        assert!(
+            plain
+                .history_path("265598", "5mins", tf, 100, None)
+                .contains("&outsideRth=false")
+        );
+        let ext = Ibkr::new("https://localhost:5000").outside_rth(true);
+        let q = ext.history_path("265598", "5mins", tf, 100, None);
+        assert!(q.starts_with("/iserver/marketdata/history?conid=265598&"), "{q}");
+        assert!(q.contains("&bar=5mins&outsideRth=true"), "{q}");
     }
 
     #[test]

@@ -4061,6 +4061,9 @@ msgstr ""
 msgid "Pre-market"
 msgstr "盘前"
 
+msgid "Pre-market and after hours for US stocks, on intraday charts"
+msgstr "美股的盘前和盘后交易，用于日内图表"
+
 msgid "Pre/post market price label"
 msgstr "盘前/盘后价格标签"
 

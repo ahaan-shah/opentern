@@ -4061,6 +4061,9 @@ msgstr ""
 msgid "Pre-market"
 msgstr "До открытия"
 
+msgid "Pre-market and after hours for US stocks, on intraday charts"
+msgstr "Премаркет и постмаркет для акций США, на внутридневных графиках"
+
 msgid "Pre/post market price label"
 msgstr "Метка цены до/после рынка"
 

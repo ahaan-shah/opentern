@@ -4061,6 +4061,9 @@ msgstr ""
 msgid "Pre-market"
 msgstr "Vorbörslich"
 
+msgid "Pre-market and after hours for US stocks, on intraday charts"
+msgstr "Vorbörse und nachbörslicher Handel für US-Aktien, auf Intraday-Charts"
+
 msgid "Pre/post market price label"
 msgstr "Preislabel vor-/nachbörslich"
 

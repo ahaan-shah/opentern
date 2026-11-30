@@ -31,6 +31,14 @@ fn local_day(t: i64, tz: &TimeZone) -> i64 {
     days_from_date(d)
 }
 
+/// The start of `t`'s local day in `tz`, as ms.
+fn local_midnight(t: i64, tz: &TimeZone) -> i64 {
+    jiff::Timestamp::from_millisecond(t)
+        .ok()
+        .and_then(|ts| ts.to_zoned(tz.clone()).start_of_day().ok())
+        .map_or(t - t.rem_euclid(DAY), |z| z.timestamp().as_millisecond())
+}
+
 fn days_from_date(d: Date) -> i64 {
     let epoch = Date::constant(1970, 1, 1);
     epoch.until(d).map(|s| s.get_days() as i64).unwrap_or(0)
@@ -68,35 +76,81 @@ pub(crate) fn calendar_bucket(t: i64, tf: Timeframe) -> i64 {
 }
 
 /// Resamples `base` (oldest first) into `tf`. `tz` is the exchange
-/// timezone, used for the start of each intraday day.
+/// timezone, used for the start of each intraday day: each day's first bar
+/// (a stock's session open, 04:00 with pre-market).
 pub fn resample(base: &[Bar], tf: Timeframe, tz: &TimeZone) -> Vec<Bar> {
+    resample_at(base, tf, tz, false)
+}
+
+/// `resample`, for a market that trades `round_the_clock` (crypto) or
+/// not (stocks, forex, futures):
+/// - Intraday days start at local midnight round the clock, whatever the
+///   first bar (Binance's own 3m bars are on that grid; a fetch that began
+///   mid-day put the first day's bars off it: 12:01, 12:04, ...), else at
+///   each day's first bar.
+/// - Several days (2D, 5D) are that many calendar days round the clock,
+///   else that many weekdays, so each holds that many sessions (holidays
+///   aside) and is stamped at its first one; counting calendar days made a
+///   stock's 2D start on a Saturday with one session in it. Both count
+///   from 1970, so a bar never moves as more history loads.
+pub fn resample_at(base: &[Bar], tf: Timeframe, tz: &TimeZone, round_the_clock: bool) -> Vec<Bar> {
     let mut out: Vec<Bar> = Vec::new();
     let len = tf.millis();
     let mut day = i64::MIN;
     let mut anchor = 0;
+    let mut last_id = None;
     for b in base {
-        let key = if tf.is_intraday() {
+        let (id, stamp) = if tf.is_intraday() {
             let d = local_day(b.time, tz);
             if d != day {
                 day = d;
-                anchor = b.time;
+                anchor = if round_the_clock {
+                    local_midnight(b.time, tz)
+                } else {
+                    b.time
+                };
             }
             let len = len.unwrap_or(60_000);
-            anchor + (b.time - anchor).div_euclid(len) * len
+            let key = anchor + (b.time - anchor).div_euclid(len) * len;
+            (key, key)
+        } else if let Some(id) = weekday_bucket(b.time, tf, round_the_clock) {
+            (id, b.time)
         } else {
-            calendar_bucket(b.time, tf)
+            let key = calendar_bucket(b.time, tf);
+            (key, key)
         };
         match out.last_mut() {
-            Some(last) if last.time == key => *last = merge(last, b),
-            _ => out.push(Bar { time: key, ..*b }),
+            Some(last) if last_id == Some(id) => *last = merge(last, b),
+            _ => out.push(Bar { time: stamp, ..*b }),
         }
+        last_id = Some(id);
     }
     out
+}
+
+/// Several days of a market closed at weekends: the bucket of `t` (a bar
+/// stamped at UTC midnight), counting weekdays since 1970. `None` for other
+/// intervals and for markets open every day.
+fn weekday_bucket(t: i64, tf: Timeframe, round_the_clock: bool) -> Option<i64> {
+    if round_the_clock || tf.unit != Unit::Day || tf.count <= 1 {
+        return None;
+    }
+    let day = t.div_euclid(DAY);
+    // 1970-01-01 was a Thursday: count from Monday 1969-12-29.
+    let (week, dow) = ((day + 3).div_euclid(7), (day + 3).rem_euclid(7));
+    // A weekend bar (rare: a special session) goes with its Friday.
+    let weekday = week * 5 + dow.min(4);
+    Some(weekday.div_euclid(tf.count as i64))
 }
 
 /// Recomputes just the last target bar from the tail of `base`: enough to
 /// follow a live stream without resampling everything on each tick.
 pub fn resample_last(base: &[Bar], tf: Timeframe, tz: &TimeZone) -> Option<Bar> {
+    resample_last_at(base, tf, tz, false)
+}
+
+/// `resample_last` with `resample_at`'s `round_the_clock`.
+pub fn resample_last_at(base: &[Bar], tf: Timeframe, tz: &TimeZone, round_the_clock: bool) -> Option<Bar> {
     let last = base.last()?;
     // For intraday targets, the bucket depends on the first bar of the
     // local day; for longer ones a bucket never spans more than a few
@@ -109,18 +163,21 @@ pub fn resample_last(base: &[Bar], tf: Timeframe, tz: &TimeZone) -> Option<Bar> 
         }
         i
     } else {
-        let key = calendar_bucket(last.time, tf);
+        let id = |t: i64| weekday_bucket(t, tf, round_the_clock).unwrap_or_else(|| calendar_bucket(t, tf));
+        let key = id(last.time);
         let mut i = base.len() - 1;
-        while i > 0 && calendar_bucket(base[i - 1].time, tf) == key {
+        while i > 0 && id(base[i - 1].time) == key {
             i -= 1;
         }
         i
     };
-    resample(&base[start..], tf, tz).pop()
+    resample_at(&base[start..], tf, tz, round_the_clock).pop()
 }
 
 /// The interval to fetch from a provider to build `tf`: `tf` itself if the
-/// provider has it, else the longest native interval that divides it.
+/// provider has it, else the longest native interval that divides it. For
+/// whole hours, a whole-hour base first: Yahoo keeps 2 years of 1h bars but
+/// 60 days of 90m ones, and 12h built from 90m stopped two months back.
 pub fn choose_base(tf: Timeframe, natives: &[Timeframe]) -> Option<Timeframe> {
     if natives.contains(&tf) {
         return Some(tf);
@@ -139,10 +196,13 @@ pub fn choose_base(tf: Timeframe, natives: &[Timeframe]) -> Option<Timeframe> {
             _ => false,
         },
     };
+    const HOUR: i64 = 3_600_000;
+    let whole_hours = |t: &Timeframe| t.is_intraday() && t.millis().is_some_and(|m| m % HOUR == 0);
+    let hours = whole_hours(&tf);
     natives
         .iter()
         .filter(|b| fits(b))
-        .max_by_key(|b| b.millis().unwrap_or(i64::MAX))
+        .max_by_key(|b| (hours && whole_hours(b), b.millis().unwrap_or(i64::MAX)))
         .copied()
 }
 
@@ -273,6 +333,192 @@ mod tests {
         }
     }
 
+    /// Every odd interval, on a US stock (sessions, a weekend, Thanksgiving,
+    /// the early close after it, the clock change) and on crypto (24/7):
+    /// each minute lands in exactly one bar, OHLCV merge right, intraday
+    /// bars start at the day's first bar (the session open) plus whole
+    /// steps and never cross days, longer ones start on their calendar
+    /// boundary, and following the stream gives the same last bar.
+    #[test]
+    fn odd_intervals_keep_every_bar_once_and_start_where_they_should() {
+        let ny = TimeZone::get("America/New_York").unwrap();
+        let ms = |s: &str| s.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+        // US: 26 Oct to 4 Dec 2026, regular sessions from the calendar.
+        let mut us = Vec::new();
+        let mut t = ms("2026-10-26T00:00:00Z");
+        let mut k = 0.0f64;
+        while t < ms("2026-12-05T00:00:00Z") {
+            if opentern_core::calendar::us_regular(t) {
+                k += 1.0;
+                let p = 100.0 + (k * 0.37).sin() * 5.0;
+                us.push(bar(t, p, p + 0.5 + (k % 3.0), p - 0.5, p + 0.1, 1.0 + k % 7.0));
+            }
+            t += 60_000;
+        }
+        assert!(
+            us.iter().any(|b| b.time == ms("2026-11-27T17:59:00Z")),
+            "the early close's last minute"
+        );
+        assert!(!us.iter().any(|b| b.time == ms("2026-11-27T18:00:00Z")));
+        assert!(
+            !us.iter()
+                .any(|b| b.time >= ms("2026-11-26T00:00:00Z") && b.time < ms("2026-11-27T00:00:00Z"))
+        );
+        // Crypto: 1 Oct to 30 Nov 2026, every minute.
+        let crypto: Vec<Bar> = (0..(61 * 1440))
+            .map(|i| {
+                let p = 50.0 + ((i as f64) * 0.011).cos() * 3.0;
+                bar(
+                    ms("2026-10-01T00:00:00Z") + i * 60_000,
+                    p,
+                    p + 1.0,
+                    p - 1.0,
+                    p + 0.2,
+                    2.0,
+                )
+            })
+            .collect();
+        let intraday = ["3m", "7m", "9m", "13m", "45m", "2h", "3h", "5h", "7h", "9h", "12h"];
+        let longer = ["2D", "3D", "5D", "1W", "2W", "3W", "1M", "2M", "3M", "6M", "12M"];
+        for (name, base, tz) in [("US", &us, &ny), ("crypto", &crypto, &TimeZone::UTC)] {
+            let round = name == "crypto";
+            let days: Vec<Bar> = resample_at(
+                &base
+                    .iter()
+                    .map(|b| Bar {
+                        time: to_utc_midnight(b.time, tz),
+                        ..*b
+                    })
+                    .collect::<Vec<_>>(),
+                tf("1D"),
+                &TimeZone::UTC,
+                round,
+            );
+            // Each local day's first bar (the session open, or 00:00).
+            let mut first_of: std::collections::HashMap<i64, i64> = std::collections::HashMap::new();
+            for b in base.iter() {
+                first_of.entry(local_day(b.time, tz)).or_insert(b.time);
+            }
+            for t in intraday.iter().chain(&longer) {
+                let target = tf(t);
+                let (src, z) = if target.is_intraday() {
+                    (base, tz)
+                } else {
+                    (&days, &TimeZone::UTC)
+                };
+                let out = resample_at(src, target, z, round);
+                let what = format!("{name} {t}");
+                assert!(out.windows(2).all(|w| w[0].time < w[1].time), "{what}: in order");
+                // Each source bar in the last output bar starting at or before it.
+                let mut groups: Vec<Vec<&Bar>> = vec![Vec::new(); out.len()];
+                for b in src.iter() {
+                    let i = out.partition_point(|o| o.time <= b.time);
+                    assert!(i > 0, "{what}: a bar before the first");
+                    groups[i - 1].push(b);
+                }
+                for (o, g) in out.iter().zip(&groups) {
+                    assert!(!g.is_empty(), "{what}: an empty bar at {}", o.time);
+                    assert_eq!(o.open, g[0].open, "{what}: open");
+                    assert_eq!(o.close, g[g.len() - 1].close, "{what}: close");
+                    assert_eq!(
+                        o.high,
+                        g.iter().map(|b| b.high).fold(f64::MIN, f64::max),
+                        "{what}: high"
+                    );
+                    assert_eq!(o.low, g.iter().map(|b| b.low).fold(f64::MAX, f64::min), "{what}: low");
+                    let v: f64 = g.iter().map(|b| b.volume).sum();
+                    assert!((o.volume - v).abs() < 1e-6, "{what}: volume");
+                    // Weeks, months and round-the-clock days are stamped at
+                    // their calendar start (checked below); the rest at
+                    // their first bar.
+                    let calendar =
+                        matches!(target.unit, Unit::Week | Unit::Month) || (round && target.unit == Unit::Day);
+                    if !calendar {
+                        assert_eq!(o.time, g[0].time, "{what}: stamped at its first bar");
+                    }
+                }
+                if target.is_intraday() {
+                    let len = target.millis().unwrap();
+                    for (o, g) in out.iter().zip(&groups) {
+                        let day = local_day(o.time, z);
+                        assert!(g.iter().all(|b| local_day(b.time, z) == day), "{what}: crosses a day");
+                        let first = first_of[&day];
+                        assert_eq!((o.time - first) % len, 0, "{what}: off the day's grid");
+                    }
+                    // Longer than a US session: one bar a day.
+                    if name == "US" && len > 390 * 60_000 {
+                        let sessions = days.len();
+                        assert_eq!(out.len(), sessions, "{what}: one bar per session");
+                    }
+                } else {
+                    for o in &out {
+                        let d = date_from_days(o.time.div_euclid(DAY));
+                        let n = target.count as i64;
+                        match target.unit {
+                            Unit::Week => assert_eq!(d.weekday(), jiff::civil::Weekday::Monday, "{what}"),
+                            Unit::Month => {
+                                assert_eq!(d.day(), 1, "{what}: the 1st");
+                                let m = d.year() as i64 * 12 + d.month() as i64 - 1;
+                                assert_eq!(m % n, 0, "{what}: on its boundary ({d})");
+                            }
+                            _ if round => assert_eq!(o.time.div_euclid(DAY) % n, 0, "{what}: on its boundary"),
+                            // Weekdays: never on a weekend.
+                            _ => {
+                                use jiff::civil::Weekday::{Saturday, Sunday};
+                                assert!(!matches!(d.weekday(), Saturday | Sunday), "{what}: on {d}, a weekend");
+                            }
+                        }
+                    }
+                }
+                // Several weekdays: at most n sessions a bar, and most hold
+                // all n (holidays and the ends aside).
+                if !round && target.unit == Unit::Day {
+                    let n = target.count as usize;
+                    assert!(
+                        groups.iter().all(|g| g.len() <= n),
+                        "{what}: more than {n} sessions in a bar"
+                    );
+                    let full = groups.iter().filter(|g| g.len() == n).count();
+                    assert!(
+                        full * 10 >= out.len() * 7,
+                        "{what}: only {full} of {} bars full",
+                        out.len()
+                    );
+                }
+                // Following the stream: the last bar from the tail alone.
+                for cut in [src.len() / 3, src.len() / 2, src.len()] {
+                    let full = resample_at(&src[..cut], target, z, round);
+                    assert_eq!(
+                        resample_last_at(&src[..cut], target, z, round).as_ref(),
+                        full.last(),
+                        "{what}: stream at {cut}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// Crypto days start at midnight even when the data starts mid-day:
+    /// 3-minute bars from 12:01 land on Binance's grid (12:00, 12:03, ...),
+    /// not on 12:01, 12:04; a stock keeps its first bar (the session open).
+    #[test]
+    fn round_the_clock_days_start_at_midnight() {
+        let noon = 1_795_953_600_000; // 2026-11-29 12:00 UTC
+        let base: Vec<Bar> = (1..200)
+            .map(|i| bar(noon + i * 60_000, 1.0, 1.0, 1.0, 1.0, 1.0))
+            .collect();
+        let out = resample_at(&base, tf("3m"), &TimeZone::UTC, true);
+        assert_eq!(out[0].time, noon);
+        assert_eq!(out[0].volume, 2.0, "12:01 and 12:02");
+        assert!(out.iter().all(|b| b.time % 180_000 == 0));
+        assert_eq!(
+            resample_last_at(&base, tf("3m"), &TimeZone::UTC, true).as_ref(),
+            out.last()
+        );
+        let first_bar = resample(&base, tf("3m"), &TimeZone::UTC);
+        assert_eq!(first_bar[0].time, noon + 60_000);
+    }
+
     #[test]
     fn picks_the_longest_dividing_native_interval() {
         let natives: Vec<Timeframe> = ["1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "1D", "1W", "1M"]
@@ -286,5 +532,28 @@ mod tests {
         assert_eq!(choose_base(tf("2W"), &natives), Some(tf("1W")));
         assert_eq!(choose_base(tf("3M"), &natives), Some(tf("1M")));
         assert_eq!(choose_base(tf("4h"), &natives), Some(tf("4h")));
+        // Yahoo's: whole hours come from 1h (2 years kept), not 90m (60 days).
+        let yahoo: Vec<Timeframe> = ["1m", "2m", "5m", "15m", "30m", "90m", "1h", "1D", "1W", "1M"]
+            .into_iter()
+            .map(tf)
+            .collect();
+        for (t, base) in [
+            ("12h", "1h"),
+            ("3h", "1h"),
+            ("6h", "1h"),
+            ("9h", "1h"),
+            ("4h", "1h"),
+            ("90m", "90m"),
+            ("180m", "1h"),
+            ("270m", "90m"),
+            ("45m", "15m"),
+            ("9m", "1m"),
+            ("10m", "5m"),
+            ("3D", "1D"),
+            ("3W", "1W"),
+            ("6M", "1M"),
+        ] {
+            assert_eq!(choose_base(tf(t), &yahoo), Some(tf(base)), "{t}");
+        }
     }
 }

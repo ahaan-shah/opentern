@@ -53,6 +53,76 @@ fn binance_history_and_stream() {
     open(btc, "45m", true);
 }
 
+/// EXT on Yahoo (the source with no keys): AAPL's 5-minute bars include
+/// pre-market and after hours with EXT on, and none with it off; NVDA's
+/// with EXT have no stray prints left (148 wild wicks before trimming).
+#[test]
+#[ignore]
+fn yahoo_ext_on_and_off() {
+    let aapl = opentern_core::starter_watchlist()
+        .into_iter()
+        .find(|s| s.id == "NASDAQ:AAPL")
+        .unwrap();
+    let mut nvda = aapl.clone();
+    nvda.id = "NASDAQ:NVDA".into();
+    for (aapl, ext, iv) in [(aapl.clone(), true, "5m"), (aapl, false, "5m"), (nvda, true, "1h")] {
+        let dir = tempfile::tempdir().unwrap();
+        let hub = Hub::start(dir.path().to_path_buf(), false, Arc::new(|| {}));
+        hub.send(Request::Open {
+            chart: 1,
+            symbol: aapl.clone(),
+            tf: Timeframe::parse(iv).unwrap(),
+            ext,
+        });
+        let deadline = Instant::now() + Duration::from_secs(40);
+        let mut got = None;
+        while Instant::now() < deadline && got.is_none() {
+            for e in hub.poll() {
+                if let Event::Bars { bars, .. } = e {
+                    got = Some(bars);
+                }
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        let bars = got.expect("no bars");
+        let outside = bars
+            .iter()
+            .filter(|b| !opentern_core::calendar::us_regular(b.time))
+            .count();
+        println!(
+            "{} {iv} ext {ext}: {} bars, {outside} outside regular hours",
+            aapl.id,
+            bars.len()
+        );
+        let wild = bars
+            .iter()
+            .filter(|b| b.high > 1.3 * b.close || b.low < 0.7 * b.close)
+            .count();
+        println!("   wicks over 30% from the close: {wild}");
+        for (i, b) in bars
+            .iter()
+            .enumerate()
+            .filter(|(_, b)| b.high > 1.3 * b.close || b.low < 0.7 * b.close)
+        {
+            let around: Vec<_> = bars[i.saturating_sub(1)..(i + 2).min(bars.len())]
+                .iter()
+                .map(|x| (x.open, x.high, x.low, x.close))
+                .collect();
+            println!(
+                "     {} {:?}",
+                jiff::Timestamp::from_millisecond(b.time).unwrap(),
+                around
+            );
+        }
+        assert_eq!(wild, 0, "stray prints trimmed");
+        if ext {
+            assert!(outside > 0, "EXT on: pre-market and after hours");
+        } else {
+            assert_eq!(outside, 0, "EXT off: regular hours only");
+        }
+    }
+}
+
 #[test]
 #[ignore]
 fn yahoo_history() {
@@ -1134,4 +1204,83 @@ fn fed_funds_rate_from_the_new_york_fed() {
     println!("EFFR: {} days, last {last:?}", days.len());
     open(opentern_core::fed_funds(), "1D", false);
     open(opentern_core::fed_funds(), "1W", false);
+}
+
+/// Our resampler against the source's own bars: for each interval Binance
+/// (BTCUSDT) or Yahoo (AAPL) serves itself, the same bars built from a
+/// shorter one must match, bar for bar (times and OHLC), leaving out the
+/// forming bar. Volume differences are only reported: Yahoo's own 1h
+/// volume can disagree with its 5m and 30m (AAPL 23 Oct 2026 14:30, where
+/// those two agree with each other and with ours).
+#[test]
+#[ignore]
+fn resampled_bars_match_the_sources_own() {
+    use opentern_data::provider::Provider;
+    use opentern_data::resample::resample;
+    let tf = |s: &str| Timeframe::parse(s).unwrap();
+    let check = |what: &str, native: &[opentern_core::Bar], built: &[opentern_core::Bar]| {
+        let mut n = 0;
+        let mut bad = Vec::new();
+        // Leave out the forming bar and the first built one (it may lack
+        // the start of its bucket).
+        for b in built.iter().skip(1).take(built.len().saturating_sub(2)) {
+            let Some(a) = native.iter().find(|a| a.time == b.time) else {
+                bad.push(format!("no native bar at {}", b.time));
+                continue;
+            };
+            n += 1;
+            let close = |x: f64, y: f64| (x - y).abs() <= 1e-6 * x.abs().max(1.0);
+            let at = jiff::Timestamp::from_millisecond(b.time).unwrap();
+            if !(close(a.open, b.open) && close(a.high, b.high) && close(a.low, b.low) && close(a.close, b.close)) {
+                bad.push(format!("{at}: native {a:?} built {b:?}"));
+            } else if (a.volume - b.volume).abs() > 0.005 * a.volume.max(1.0) {
+                println!(
+                    "   {what}: volume differs at {at}: native {} built {}",
+                    a.volume, b.volume
+                );
+            }
+        }
+        println!("{what}: {n} bars compared, {} differ", bad.len());
+        for b in bad.iter().take(4) {
+            println!("   {b}");
+        }
+        assert!(n > 0, "{what}: nothing to compare");
+        bad.len()
+    };
+    let mut failures = 0;
+    let btc = Symbol::bare("BINANCE:BTCUSDT");
+    let binance = opentern_data::binance::Binance::default();
+    for (target, base, n) in [
+        ("3m", "1m", 600),
+        ("2h", "1h", 600),
+        ("6h", "1h", 900),
+        ("8h", "1h", 900),
+        ("12h", "1h", 900),
+        ("1w", "1d", 400),
+        ("1M", "1d", 900),
+    ] {
+        let native = binance.latest(&btc, tf(target), 300).unwrap();
+        let base_bars = binance.latest(&btc, tf(base), n).unwrap();
+        let built = opentern_data::resample::resample_at(&base_bars, tf(target), &jiff::tz::TimeZone::UTC, true);
+        failures += check(&format!("Binance {target} from {base}"), &native, &built);
+    }
+    let aapl = opentern_core::starter_watchlist()
+        .into_iter()
+        .find(|s| s.id == "NASDAQ:AAPL")
+        .unwrap();
+    let yahoo = opentern_data::yahoo::Yahoo::default();
+    let ny = jiff::tz::TimeZone::get("America/New_York").unwrap();
+    for (target, base, z) in [
+        ("90m", "30m", ny.clone()),
+        ("1h", "30m", ny.clone()),
+        ("1h", "5m", ny.clone()),
+        ("1W", "1D", jiff::tz::TimeZone::UTC),
+        ("1M", "1D", jiff::tz::TimeZone::UTC),
+    ] {
+        let native = yahoo.latest(&aapl, tf(target), 0).unwrap();
+        let base_bars = yahoo.latest(&aapl, tf(base), 0).unwrap();
+        let built = resample(&base_bars, tf(target), &z);
+        failures += check(&format!("Yahoo AAPL {target} from {base}"), &native, &built);
+    }
+    assert_eq!(failures, 0, "resampled bars differ from the source's own");
 }

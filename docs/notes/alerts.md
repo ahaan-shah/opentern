@@ -64,9 +64,20 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   quarters, US), Yahoo `calendarEvents` (next date), merged within 5
   days; carried in `Corporate::earnings`, drawn as E markers (upcoming
   ones placed past the last bar by time). Demo stocks get made-up ones.
-- **EXT**: `Request::Open { ext }`; US stocks on Yahoo get
-  `includePrePost=true`, cached as `<id>#ext`; `Chart::ext` (saved),
-  shading in `draw_ext_hours`. Still `ext`.
+- **EXT**: `Request::Open { ext }`; the source that serves the symbol
+  gives the extended bars (`hub::extended_provider`, issue #15, Nov 2026):
+  Yahoo `includePrePost=true`, IBKR `outsideRth=true`
+  (`Ibkr::outside_rth`), Alpaca everything (`Alpaca::extended`); cached
+  as `<id>#ext`; `Chart::ext` (saved), shading in `draw_ext_hours`. Still
+  `ext`. Chart settings → Symbol → Session (the maintainer, 30 Nov 2026:
+  "a universal EXT"): `App::set_ext`, and with Apply to all charts
+  `App::ext_everywhere` (every chart and the saved ones in other
+  workspaces; the modal on Ok, the Settings page at once). With EXT off, Alpaca's bars and trades and IBKR's live snapshots
+  are cut to the regular session (`calendar::us_regular`), and Alpaca's
+  1h/4h are built from 30 minutes so they start at 09:30 (its own start on
+  the clock hour). `IBKR:` stocks are `Market::Us` (sessions, holidays,
+  EXT). Neither IBKR nor Alpaca has been run against a real account; the
+  issue's author has an IBKR gateway.
 - **Journal: shelved** (the maintainer, 2 Nov 2026: "don't want it"). The
   module is in `git stash` ("shelved: trade journal"); its glue (tab, App
   field, `Snap::Journal`, notes' trade link) was removed. Don't bring it

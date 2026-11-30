@@ -26,6 +26,36 @@ a pair with fewer.
   download for keys, quotes polled 1/s), `ibkr.rs` (Client Portal gateway, snapshots
   polled 1/s). **The four keyed ones are written from their documented APIs and tested
   on recorded replies only; nobody has run them against a real account yet.**
+- **Resampling rules** (`resample.rs`, checked 30 Nov 2026): intervals a
+  source lacks are built from the longest native one that divides them,
+  a whole-hour base first for whole hours (Yahoo's 90m keeps 60 days, its
+  1h 2 years: 12h from 90m stopped in September). Intraday days start at
+  their first bar (a stock's session open; 04:00 with EXT) or, for crypto,
+  at midnight (`resample_at`, `hub::round_the_clock`: a fetch from 12:01
+  put the first day's 3m bars off Binance's grid). Longer than a session
+  (7h, 9h, 12h on a US stock): one bar a session. Weeks start Monday,
+  months on the 1st, 3M/6M/12M on quarters, halves, years.
+  `odd_intervals_keep_every_bar_once_and_start_where_they_should` checks
+  3/7/9/13/45m, 2/3/5/7/9/12h, 2/3/5D, 1/2/3W, 1/2/3/6/12M on a US stock
+  (Thanksgiving, the early close, the clock change) and crypto;
+  `resampled_bars_match_the_sources_own` (live) builds Binance's 3m, 2h,
+  6h, 8h, 12h, 1w, 1M and Yahoo's 90m, 1h, 1W, 1M from shorter ones and
+  matches them bar for bar. **Several days** (2D, 5D): round the clock,
+  calendar days from 1970; otherwise weekdays from 1970
+  (`weekday_bucket`), stamped at each bar's first session, so a stock's
+  2D holds 2 sessions (holidays aside) and never starts on a weekend
+  (calendar days made Saturday bars with one session). No source to
+  match: Binance counts its own 3d from each pair's first day (BTC and
+  ETH on one grid, SOL and PEPE on others), Yahoo's 3mo from wherever the
+  request starts, its 5d is irregular. 3M/6M/12M stay calendar quarters,
+  halves and years (stable however much history loads). The time axis:
+  `scale::every_time_label_is_true_of_its_bar`.
+- **Yahoo's extended-hours bars carry stray prints** (NVDA 1h: 148 of
+  12,105, wicks to 19 on 54, 306 on 219, an unadjusted ~1000 near the June
+  2024 split): `yahoo::trim_bad_prints` fixes an open or close more than
+  10% from agreeing neighbours, then trims wicks that far beyond the body
+  and neighbours, outside regular hours only. Yahoo gives no volume
+  there (0).
 - Shared: `builder.rs` (`BarBuilder`: trades/prices → bars on the resampler's grid),
   `provider::{page_back, page_forward, ws_candles, get_json_with, split_pair, …}`,
   `creds.rs` (`Credentials`, `Debug` redacts). Routing in `hub::provider_for` by

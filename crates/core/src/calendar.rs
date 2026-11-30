@@ -170,6 +170,8 @@ impl Market {
             // to Friday evening New York, like forex.
             "COMEX" | "NYMEX" | "CBOT" | "CME" | "ICEUS" | "ICEEUR" => Market::Forex,
             "BINANCE" | "BYBIT" | "OKX" | "COINBASE" | "KRAKEN" | "HYPERLIQUID" => Market::Crypto,
+            // IBKR:AAPL: a US stock, smart-routed (`opentern_data::ibkr`).
+            "IBKR" if matches!(kind, AssetKind::Stock | AssetKind::Fund) => Market::Us,
             _ => match kind {
                 AssetKind::Crypto => Market::Crypto,
                 AssetKind::Forex => Market::Forex,
@@ -801,6 +803,12 @@ pub fn session_day(m: Market, t: i64) -> Option<i64> {
 /// Four hours of US after-hours trading after each close.
 const AFTER_HOURS: i64 = 4 * 3_600_000;
 
+/// Whether `t` (ms) is in a US regular session (holidays and early closes
+/// counted): what a chart shows with EXT off.
+pub fn us_regular(t: i64) -> bool {
+    state(Market::Us, t) == State::Open
+}
+
 /// Whether prices can move at `t` (ms): the market is open, or US stocks
 /// are in pre-market or after hours.
 pub fn trading(m: Market, t: i64) -> bool {
@@ -822,6 +830,22 @@ pub fn closed_between(m: Market, from: i64, to: i64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// IBKR:AAPL is a US stock (EXT, sessions, holidays); the regular
+    /// session is 09:30 to 16:00 New York on trading days.
+    #[test]
+    fn ibkr_stocks_are_us_and_the_regular_session() {
+        assert_eq!(Market::of(&crate::Symbol::bare("IBKR:AAPL")), Market::Us);
+        assert!(has_extended_hours(&crate::Symbol::bare("IBKR:AAPL")));
+        let ms = |s: &str| s.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+        // Monday 30 Nov 2026, New York is UTC-5.
+        assert!(!us_regular(ms("2026-11-30T14:29:00Z")), "pre-market");
+        assert!(us_regular(ms("2026-11-30T14:30:00Z")));
+        assert!(us_regular(ms("2026-11-30T20:59:00Z")));
+        assert!(!us_regular(ms("2026-11-30T21:00:00Z")), "after hours");
+        assert!(!us_regular(ms("2026-11-26T15:00:00Z")), "Thanksgiving");
+        assert!(!us_regular(ms("2026-11-28T15:00:00Z")), "Saturday");
+    }
 
     #[test]
     fn world_exchanges_keep_their_hours() {
