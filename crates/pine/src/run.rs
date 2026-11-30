@@ -1792,7 +1792,10 @@ impl PineStudy {
         if day != g.day.0 {
             g.day = (day, b.time);
         }
-        if new_session && let Some(br) = &mut g.broker {
+        if new_session
+            && let Some(br) = &mut g.broker
+            && !br.fill_bar_started()
+        {
             br.new_day();
         }
         let result = if g.broker.as_ref().is_some_and(|br| br.props.calc_on_order_fills) {
@@ -1842,7 +1845,9 @@ impl PineStudy {
 
     fn fill_bar(&mut self, index: usize, bar: &Bar) -> R<()> {
         let broker = self.g.broker.as_mut().unwrap();
-        broker.begin_fill_bar(index, bar);
+        if !broker.fill_bar_started() {
+            broker.begin_fill_bar(index, bar);
+        }
         // Whether a fill can follow the closing calculation, which would
         // run the script again.
         let close_fills = broker.props.process_orders_on_close || self.prog.fills_at_close;
@@ -1898,6 +1903,23 @@ impl PineStudy {
         })();
         self.g.heap.end_recalculations();
         result
+    }
+
+    fn carry_from(&mut self, last: &dyn std::any::Any, bar: Option<&Bar>) {
+        if let Some(p) = last.downcast_ref::<PineStudy>()
+            && Arc::ptr_eq(&p.prog, &self.prog)
+        {
+            self.root.carry(&p.root, &p.prog.layout, &p.prog.funcs);
+            if let Some(bar) = bar
+                && p.error.is_none()
+                && let (Some(broker), Some(last)) = (&mut self.g.broker, &p.g.broker)
+                && broker.props.calc_on_order_fills
+                && let Some(previous) = p.g.bars.get(0)
+                && previous.time == bar.time
+            {
+                broker.resume_fill_bar(last, previous, bar);
+            }
+        }
     }
 
     fn collect(&mut self) {
@@ -1972,11 +1994,11 @@ impl Study for PineStudy {
     }
 
     fn carry(&mut self, last: &dyn std::any::Any) {
-        if let Some(p) = last.downcast_ref::<PineStudy>()
-            && Arc::ptr_eq(&p.prog, &self.prog)
-        {
-            self.root.carry(&p.root, &p.prog.layout, &p.prog.funcs);
-        }
+        self.carry_from(last, None);
+    }
+
+    fn carry_bar(&mut self, last: &dyn std::any::Any, bar: &Bar) {
+        self.carry_from(last, Some(bar));
     }
 
     fn levels(&self) -> Vec<(f64, Option<u32>)> {

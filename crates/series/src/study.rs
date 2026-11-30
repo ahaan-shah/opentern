@@ -587,6 +587,12 @@ pub trait Study: StudyClone + Send {
     /// stepped (Pine's `varip`): the forming bar's study before this tick.
     fn carry(&mut self, _last: &dyn std::any::Any) {}
 
+    /// Invoked by the instance before stepping the updated or just-confirmed bar.
+    #[doc(hidden)]
+    fn carry_bar(&mut self, last: &dyn std::any::Any, _bar: &Bar) {
+        self.carry(last);
+    }
+
     /// The price (and colour, when an input sets it) of each of the
     /// study's levels, for studies whose inputs move them. Empty = as in
     /// its [`Meta`].
@@ -950,7 +956,7 @@ impl Instance {
             if i + 1 == self.seen
                 && let Some(last) = self.forming.as_ref().and_then(|f| f.as_any())
             {
-                self.committed.carry(last);
+                self.committed.carry_bar(last, &bars[i]);
             }
             self.scratch.reset();
             let c = Ctx {
@@ -972,7 +978,7 @@ impl Instance {
         if self.seen == n
             && let Some(last) = self.forming.as_ref().and_then(|f| f.as_any())
         {
-            forming.carry(last);
+            forming.carry_bar(last, &bars[n - 1]);
         }
         self.seen = n;
         self.scratch.reset();
