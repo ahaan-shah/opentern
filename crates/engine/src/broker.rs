@@ -1469,10 +1469,16 @@ impl Broker {
                 };
                 Self::oca(&order, filled, &mut self.pending);
                 if filled > 0.0 {
-                    // The opening leg is a separate broker event. Keep the
-                    // recalculation between the two legs of a reversal.
-                    if cursor.reversal.is_some() {
-                        return true;
+                    // A reversal's opening leg fills in the same group: the
+                    // script never sees the flat position between the legs
+                    // (TradingView, shared_tick oracle). Risk rules still
+                    // apply after the closing leg.
+                    if let Some((order, price)) = cursor.reversal.take() {
+                        self.check_risk(cursor.price);
+                        if !self.halted() {
+                            let opened = self.execute_at_price(&order, price);
+                            Self::oca(&order, opened, &mut self.pending);
+                        }
                     }
                     filled_here = true;
                 }

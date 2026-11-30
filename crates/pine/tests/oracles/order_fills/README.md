@@ -5,9 +5,13 @@ and On history bar tick off. Use Pine Logs and the Strategy Tester trade list to
 record the symbol, timeframe, bar timestamps, and each execution's position.
 The Rust regressions assert the Opentern contract on synthetic OHLC.
 
+TradingView results came in on pull request #8 (Nov 2026, BYBIT:SOLUSDT.P
+history, Bar Magnifier off). `crates/pine/tests/oracles.rs` runs these
+scripts and holds Opentern to them.
+
 | Status | Script | TradingView observation to capture |
 | --- | --- | --- |
-| BLOCKED-ORACLE | `closing_tick.pine` | Whether a fill at the close shares the ordinary close execution and when a market order from an on-close fill callback can execute. Compare equity during a next-open callback with the bar's close and fill price. |
-| BLOCKED-ORACLE | `shared_tick.pine` | Whether a callback interleaves two already eligible orders at the same price. In reversal mode, count the executions and observe whether a flat intermediate position is visible. |
-| BLOCKED-ORACLE | `conditional_state.pine` | Whether a conditional varip local visited only before close contributes history, how a new UDT's ordinary field rolls back, and how a var and a varip reference to the same array share mutations. |
-| BLOCKED-ORACLE | `path.pine` | Whether limit crossings between vertices yield an execution before the next vertex and whether a successor misses a consumed extreme. |
+| PARTLY | `closing_tick.pine` | Ladder: four fills on one bar (matches). On bar close off: A and its close both filled on the next bar at 171.80, with `immediately` too; Opentern fills a market close sent from a fill one tick later (the next vertex) unless `immediately`. Needs that bar's OHLC to tell whether 171.80 was only the open. The On bar close run wasn't reported. |
+| DONE | `shared_tick.pine` | Cancel mode: both A and B fill before the callback can cancel B. Reversal: +1 → -1 → -1, no flat position in between (Opentern used to show one; fixed). |
+| PARTLY | `conditional_state.pine` | First callback `local=1 previous=NaN object=1/1 aliasSize=1 sameSize=0`, next `local=2 previous=1 object=2/2 aliasSize=2 sameSize=0`. Matched except `sameSize`: TradingView keeps the var array and its varip alias apart; Opentern shares them. |
+| DONE | `path.pine` | A, B and TP fill on the target bar; C only on the next bar, at the high already passed. |

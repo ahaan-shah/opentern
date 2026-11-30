@@ -26,6 +26,7 @@
 
 ### Fixed
 - **Live strategy orders no longer vanish.** On a strategy with `calc_on_every_tick`, an order sent while a bar is still forming used to be dropped on the bar's next update, so it never filled. It now waits and fills when price gets there, as on TradingView, with or without `calc_on_order_fills`. Thanks to the author of pull request #18.
+- **`calc_on_order_fills` closer to TradingView**, checked against TradingView runs from the author of pull request #8. When an order reverses a position, the script no longer runs once in between with the position flat. An object made during a fill recalculation keeps the values it was given, and a `varip` value set only during a fill recalculation now shows in its history (`x[1]`).
 - **Python scripts on Windows open no console windows**, and Opentern no longer picks the Microsoft Store's `python3` stand-in (which opened a console and waited) over the Python you installed. Thanks to the author of pull request #17.
 - **Clean pre-market and after-hours candles.** Yahoo's extended-hours data has stray trades (a low of 19 on a 54 stock, a high of 306 on 219); with EXT on they drew huge wicks. They're trimmed now; real after-hours moves are kept.
 - **2-day and 5-day bars on stocks** hold that many trading days and start on a trading day; they used to count calendar days, so a bar could start on a Saturday with one session in it.

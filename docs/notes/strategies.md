@@ -9,11 +9,16 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   `allow_entry_in`, running max drawdown/run-up, and **pyramiding fixed to TradingView's
   rule** (0 and 1 = one entry). `docs/metrics.md` records the fill model.
 - With `calc_on_order_fills`, Pine resumes the simulated OHLC path after
-  each fill group. Fills at one tick are grouped, and a reversal exposes
-  the closing and opening legs separately. The ordinary closing calculation
+  each fill group. Fills at one tick are grouped, and a reversal's two
+  legs are one group: the script never sees the flat position between them
+  (TradingView, the shared_tick oracle). The ordinary closing calculation
   runs after the path's callbacks. Rollback keeps the broker and `varip`
-  state, and each bar commits history and equity once. TradingView cases
-  awaiting external confirmation are listed in `crates/pine/tests/oracles/order_fills/`.
+  state, and each bar commits history and equity once. An object made during the bar
+  keeps its ordinary fields through a rollback, and a `varip` set only on
+  a rolled-back execution still goes into its history. TradingView's
+  results for the cases in `crates/pine/tests/oracles/order_fills/` (its
+  README has what's matched and what isn't) are held by
+  `crates/pine/tests/oracles.rs`.
   Cost: the committed state is saved only on a bar that can run more than
   once (a fill on the path, or `process_orders_on_close`, `immediately` or
   `strategy.risk.*`, which `Program::fills_at_close` finds at compile time).

@@ -191,6 +191,9 @@ impl Frame {
             let i = slot as usize;
             self.v[i] = previous.v[i].clone();
             self.inited[i] = previous.inited[i];
+            // Set on an execution that was rolled back, it still goes into
+            // the history (TradingView, conditional_state oracle).
+            self.touched[i] = previous.touched[i];
             if let V::Ref(id) = self.v[i] {
                 roots.push(id);
             }

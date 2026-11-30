@@ -638,7 +638,9 @@ plot(saw_flat ? 1 : 0)
     let b = run.broker().unwrap();
     let fills: Vec<_> = b.fills.iter().map(|f| (f.id.as_str(), f.exit, f.price)).collect();
     assert_eq!(fills, [("A", false, 100.0), ("R", true, 110.0), ("R", false, 110.0)]);
-    assert_eq!(out.plots[0], [0.0, 1.0, 1.0]);
+    // TradingView never shows a flat position between the two legs
+    // (shared_tick oracle, reversal mode: +1, then -1).
+    assert_eq!(out.plots[0], [0.0, 0.0, 0.0]);
     assert_eq!(b.trades.len(), 1);
     assert_eq!(b.position, [0.0, -1.0, -1.0]);
 }

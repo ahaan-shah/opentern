@@ -1,5 +1,5 @@
 //@version=6
-// BLOCKED-ORACLE. Run on historical candles. Repeat with "On bar close"
+// TradingView oracle (status in README.md). Run on historical candles. Repeat with "On bar close"
 // disabled in Properties, then with immediate exits enabled. With On bar
 // close disabled, also run with the ladder enabled to fill on the fourth tick.
 strategy("COOF closing tick oracle", calc_on_order_fills=true, process_orders_on_close=true)

@@ -1,5 +1,5 @@
 //@version=6
-// BLOCKED-ORACLE. Run once per mode. Compare Pine Logs and the trade list.
+// TradingView oracle (status in README.md). Run once per mode. Compare Pine Logs and the trade list.
 strategy("COOF shared tick oracle", calc_on_order_fills=true, pyramiding=2, margin_long=0, margin_short=0)
 int first = input.int(20, "Signal bar")
 bool reverse = input.bool(false, "Reverse instead of cancelling")

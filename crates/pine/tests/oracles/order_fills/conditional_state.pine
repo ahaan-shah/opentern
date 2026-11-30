@@ -1,5 +1,5 @@
 //@version=6
-// BLOCKED-ORACLE. Inspect history and aliasing on historical fill executions.
+// TradingView oracle (status in README.md). Inspect history and aliasing on historical fill executions.
 strategy("COOF conditional state oracle", calc_on_order_fills=true)
 int first = input.int(20, "Signal bar")
 type Counts

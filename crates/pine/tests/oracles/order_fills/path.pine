@@ -1,5 +1,5 @@
 //@version=6
-// BLOCKED-ORACLE. Pick a historical bar with low < open < high and with
+// TradingView oracle (status in README.md). Pick a historical bar with low < open < high and with
 // the open closer to the high than to the low. Set Signal bar to its predecessor.
 strategy("COOF path oracle", calc_on_order_fills=true, pyramiding=2)
 int signal = input.int(20, "Signal bar")

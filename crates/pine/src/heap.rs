@@ -418,9 +418,12 @@ impl Heap {
             match p.as_deref() {
                 Some(Obj::Udt { ty, .. }) if types.get(*ty as usize).is_some() => {
                     if next.objs[i].is_none() {
-                        let fields = new_udts[&id].clone();
-                        next.new_udts.insert(id, fields.clone());
-                        next.objs[i] = Some(Arc::new(Obj::Udt { ty: *ty, fields }));
+                        // An object made on this bar has no earlier state to
+                        // go back to: it's kept as the last execution left
+                        // it, ordinary fields too (TradingView,
+                        // conditional_state oracle).
+                        next.new_udts.insert(id, new_udts[&id].clone());
+                        next.objs[i] = p.clone();
                     }
                     next.retain_udt_fields(p.as_deref(), types, id, &mut roots);
                     if born.contains(&id)
