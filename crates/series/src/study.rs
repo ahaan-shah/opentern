@@ -417,12 +417,38 @@ pub enum FillBetween {
     HLines(usize, usize),
 }
 
+type ResolveFillVisibility = dyn Fn(&Inputs) -> bool + Send + Sync + std::panic::RefUnwindSafe;
+
+#[derive(Clone)]
+pub struct FillVisibility(std::sync::Arc<ResolveFillVisibility>);
+
+impl FillVisibility {
+    pub fn new(resolve: impl Fn(&Inputs) -> bool + Send + Sync + std::panic::RefUnwindSafe + 'static) -> Self {
+        Self(std::sync::Arc::new(resolve))
+    }
+}
+
+impl std::fmt::Debug for FillVisibility {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("FillVisibility")
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct FillSpec {
     pub title: &'static str,
     pub between: FillBetween,
     pub colors: Vec<(&'static str, Rgba)>,
     pub visible: bool,
+    pub visibility: Option<FillVisibility>,
+}
+
+impl FillSpec {
+    pub fn visible_with(&self, inputs: &Inputs) -> bool {
+        self.visibility
+            .as_ref()
+            .map_or(self.visible, |resolve| resolve.0(inputs))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -885,6 +911,7 @@ impl Study for NullStudy {
 pub struct Instance {
     pub meta: &'static Meta,
     resolved_plots: Vec<Option<PlotSpec>>,
+    fill_visibility: Vec<bool>,
     pub inputs: Inputs,
     pub out: Output,
     /// What the study has drawn (after the latest bar), if anything.
@@ -958,6 +985,7 @@ impl Instance {
             scratch: Out::new(meta.plots.len(), meta.fills.len()),
             meta,
             resolved_plots: meta.plots.iter().map(|p| p.resolved(&inputs)).collect(),
+            fill_visibility: meta.fills.iter().map(|f| f.visible_with(&inputs)).collect(),
             inputs,
             links: Vec::new(),
             meanwhile: None,
@@ -966,6 +994,10 @@ impl Instance {
 
     pub fn plot_spec(&self, index: usize) -> &PlotSpec {
         self.resolved_plots[index].as_ref().unwrap_or(&self.meta.plots[index])
+    }
+
+    pub fn fill_visible(&self, index: usize) -> bool {
+        self.fill_visibility[index]
     }
 
     pub fn plot_offset(&self, index: usize) -> i64 {

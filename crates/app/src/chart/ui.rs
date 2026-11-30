@@ -2493,7 +2493,7 @@ fn draw_study_fills(
     let meta = s.meta();
     for (fi, f) in meta.fills.iter().enumerate() {
         let look = &s.look.fills[fi];
-        if !look.visible {
+        if !look.visible_for(f, s.inst.fill_visible(fi)) {
             continue;
         }
         match f.between {
@@ -4210,6 +4210,41 @@ plot(close, show_last=1, offset=-99999, trackprice=true)
         });
         out.textures_delta.clear();
         out.shapes.into_iter().map(|clipped| clipped.shape).collect()
+    }
+
+    #[test]
+    fn input_var_display_toggles_plots_and_fill_in_the_painter() {
+        use opentern_series::study::Value;
+        let (mut s, bars) = study(
+            r#"//@version=6
+indicator("Display aliases")
+show = input.bool(false, "Show")
+var plotDisplay = show ? display.all : display.status_line
+var fillDisplay = show ? display.all : display.none
+p1 = plot(close, display=plotDisplay)
+p2 = plot(close + 1, display=plotDisplay)
+fill(p1, p2, display=fillDisplay)
+"#,
+        );
+        for show in [false, true, false] {
+            let mut inputs = s.inst.inputs.clone();
+            inputs.set("show", Value::Bool(show));
+            s.inst = s.inst.with_inputs(&inputs);
+            s.inst.recompute(&bars, &[], Timeframe::new(1, Unit::Minute));
+            assert_eq!(s.plot_shown(0, Display::PANE), show);
+            assert!(s.plot_shown(0, Display::STATUS_LINE));
+
+            let shapes = paint_study(&s, &bars);
+            let plots = shapes
+                .iter()
+                .filter(|shape| matches!(shape, egui::Shape::Path(_)))
+                .count();
+            let fills = shapes
+                .iter()
+                .filter(|shape| matches!(shape, egui::Shape::Mesh(_)))
+                .count();
+            assert_eq!((plots, fills), if show { (2, 1) } else { (0, 0) });
+        }
     }
 
     #[test]

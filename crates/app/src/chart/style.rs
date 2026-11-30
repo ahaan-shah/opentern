@@ -556,10 +556,25 @@ pub struct HLineLook {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FillLook {
     pub visible: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visibility_override: Option<bool>,
     pub colors: Vec<Rgba>,
 }
 
 /// One indicator's Style tab.
+impl FillLook {
+    pub fn visible_for(&self, spec: &opentern_series::study::FillSpec, resolved: bool) -> bool {
+        if spec.visibility.is_none() {
+            return self.visible;
+        }
+        self.visibility_override.unwrap_or(if self.visible == spec.visible {
+            resolved
+        } else {
+            self.visible
+        })
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct StudyLook {
     pub plots: Vec<PlotLook>,
@@ -641,6 +656,7 @@ impl StudyLook {
                 .iter()
                 .map(|f| FillLook {
                     visible: f.visible,
+                    visibility_override: None,
                     colors: f.colors.iter().map(|c| c.1).collect(),
                 })
                 .collect(),

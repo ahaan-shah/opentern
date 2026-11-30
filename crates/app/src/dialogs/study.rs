@@ -428,7 +428,14 @@ impl StudySettings {
         for (i, spec) in meta.fills.iter().enumerate() {
             let f = &mut self.look.fills[i];
             ui.horizontal(|ui| {
-                changed |= crate::widgets::checkbox(ui, &mut f.visible, of_study(meta, spec.title)).changed();
+                let mut visible = f.visible_for(spec, spec.visible_with(&self.inputs));
+                if crate::widgets::checkbox(ui, &mut visible, of_study(meta, spec.title)).changed() {
+                    f.visible = visible;
+                    if spec.visibility.is_some() {
+                        f.visibility_override = Some(visible);
+                    }
+                    changed = true;
+                }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     for c in f.colors.iter_mut().rev() {
                         changed |= color_button(ui, t, c);

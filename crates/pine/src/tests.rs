@@ -1335,3 +1335,79 @@ fn corpus_dpo_centering_updates_offset_without_recompile() {
     inputs.set("centered", Value::Bool(false));
     assert_eq!(original.with_inputs(&inputs).plot_offset(0), 0);
 }
+
+#[test]
+fn display_inputs_resolve_directly_and_through_immutable_vars() {
+    use opentern_series::study::{Display, Instance, Value};
+
+    let script = compile(
+        r#"//@version=6
+indicator("Display inputs")
+show = input.bool(false, "Show")
+var plotDisplay = show ? display.all : display.status_line
+var fillDisplay = show ? display.all : display.none
+p1 = plot(close, display=plotDisplay)
+p2 = plot(close + 1, display=plotDisplay)
+plot(open, display=show ? display.all : display.status_line)
+fill(p1, p2, display=fillDisplay)
+fill(p1, p2, display=show ? display.all : display.none)
+"#,
+        "display_inputs.pine",
+        Env::default(),
+    )
+    .unwrap();
+    let meta = script.meta();
+    let mut study = Instance::with_factory(meta, &meta.default_inputs(), script.factory());
+    for show in [false, true, false] {
+        let mut inputs = study.inputs.clone();
+        inputs.set("show", Value::Bool(show));
+        study = study.with_inputs(&inputs);
+        for pi in 0..3 {
+            let display = study.plot_spec(pi).display();
+            assert_eq!(display.contains(Display::PANE), show);
+            assert!(display.contains(Display::STATUS_LINE));
+        }
+        assert_eq!(study.fill_visible(0), show);
+        assert_eq!(study.fill_visible(1), show);
+        assert!(!meta.fills[0].visible);
+    }
+}
+
+#[test]
+fn reassigned_var_is_not_a_fixed_input_expression() {
+    use opentern_series::study::{Display, Instance, Value};
+
+    let script = compile(
+        r#"//@version=6
+indicator("Mutable display")
+show = input.bool(false, "Show")
+var mask = show ? display.all : display.status_line
+if bar_index > 0
+    mask := display.none
+plot(close, display=mask)
+plot(mask == display.none ? 1 : 0)
+"#,
+        "mutable_display.pine",
+        Env::default(),
+    )
+    .unwrap();
+    let meta = script.meta();
+    let mut inputs = meta.default_inputs();
+    for show in [false, true] {
+        inputs.set("show", Value::Bool(show));
+        let study = Instance::with_factory(meta, &inputs, script.factory());
+        assert_eq!(study.plot_spec(0).display(), Display::ALL);
+        let out = script.study(&inputs).run(&bars(3), H1);
+        assert_eq!(out.plots[1], [0.0, 1.0, 1.0]);
+    }
+
+    let source = r#"//@version=6
+indicator("Mutable offset")
+var shift = input.int(1)
+if bar_index > 0
+    shift += 1
+plot(close, offset=shift)
+"#;
+    let err = compile(source, "mutable_offset.pine", Env::default()).err().unwrap();
+    assert!(err.to_string().contains("offset"));
+}

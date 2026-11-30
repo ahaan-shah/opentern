@@ -11,8 +11,9 @@ use crate::value::{self, V};
 use crate::{Env, Error};
 use opentern_series::color::Rgba;
 use opentern_series::study::{
-    ArrowSize, Category, Display, FillBetween, FillSpec, Format, HLineSpec, InputKind, InputSpec, LineStyle, Location,
-    Meta, Offset, Placement, PlotInput, PlotOptions, PlotSpec, PlotStyle, ShapeKind, ShapeSpec, Value,
+    ArrowSize, Category, Display, FillBetween, FillSpec, FillVisibility, Format, HLineSpec, InputKind, InputSpec,
+    LineStyle, Location, Meta, Offset, Placement, PlotInput, PlotOptions, PlotSpec, PlotStyle, ShapeKind, ShapeSpec,
+    Value,
 };
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -386,6 +387,7 @@ pub(crate) struct FillDef {
     pub between: FillBetween,
     pub palette: Vec<u32>,
     pub visible: bool,
+    pub visibility: Option<FillVisibility>,
 }
 
 #[derive(Clone, Debug)]
@@ -665,6 +667,8 @@ struct Cx {
     /// What variables made only of constants and inputs are, in terms of
     /// those.
     known: HashMap<Var, E>,
+    // Fixed-expression consumers may resolve these, but runtime reads keep the var slot.
+    input_vars: HashMap<Var, E>,
     /// Types of variables, for overloads and methods.
     slot_types: HashMap<Var, String>,
     /// Colour constants in a variable's defining expression, so a plot
@@ -743,6 +747,7 @@ pub(crate) fn compile(prog: &ast::Block, version: u8, env: Env, _file: &str) -> 
         types: Vec::new(),
         type_defaults: Vec::new(),
         known: HashMap::new(),
+        input_vars: HashMap::new(),
         slot_types: HashMap::new(),
         palettes: HashMap::new(),
         line: 0,
@@ -878,6 +883,7 @@ pub(crate) fn meta(p: &Program, file: &str) -> &'static Meta {
             between: f.between,
             colors: pal(&f.palette, "Color"),
             visible: f.visible,
+            visibility: f.visibility.clone(),
         })
         .collect();
     Box::leak(Box::new(Meta {
@@ -1749,6 +1755,11 @@ impl Cx {
                     self.known.insert(var, k);
                 }
                 self.defs.insert(var, Def::Value(Rc::new(value.clone()), line));
+            } else if persist == Persist::Var
+                && !self.mutable.contains(&(line, names[0].clone()))
+                && let Some(k) = known.filter(|k| !has_source(k))
+            {
+                self.input_vars.insert(var, k);
             }
             if let Some(t) = ty {
                 self.slot_types.insert(var, t);
@@ -1956,6 +1967,7 @@ impl Cx {
     /// `e` in terms of constants and inputs only, if that's all it's made
     /// of: an expression that means the same in any frame.
     fn resolve(&self, e: &E) -> Option<E> {
+        let fixed = |var| self.known.get(&var).or_else(|| self.input_vars.get(&var)).cloned();
         let sub = |x: &E| self.resolve(x).map(Box::new);
         let block = |body: &Block| match body.as_slice() {
             [(line, S::Expr(value))] => Some(vec![(*line, S::Expr(self.resolve(value)?))]),
@@ -1963,8 +1975,8 @@ impl Cx {
         };
         Some(match e {
             E::K(_) | E::In(_) | E::InSrc(_) => e.clone(),
-            E::L(s) => self.known.get(&(self.uid(), *s))?.clone(),
-            E::G(s) => self.known.get(&(0, *s))?.clone(),
+            E::L(s) => fixed((self.uid(), *s))?,
+            E::G(s) => fixed((0, *s))?,
             E::Neg(x) => E::Neg(sub(x)?),
             E::Not(x) => E::Not(sub(x)?),
             E::Bin(op, a, b) => E::Bin(*op, sub(a)?, sub(b)?),
@@ -3904,6 +3916,19 @@ impl Cx {
         expr: &E,
         apply: impl Fn(&mut PlotSpec, V) + Send + Sync + std::panic::RefUnwindSafe + 'static,
     ) -> Option<PlotInput> {
+        let evaluate = self.input_expression(expr)?;
+        Some(PlotInput::new(move |inputs, spec| {
+            if let Some(value) = evaluate(inputs) {
+                apply(spec, value);
+            }
+        }))
+    }
+
+    fn input_expression(
+        &self,
+        expr: &E,
+    ) -> Option<impl Fn(&opentern_series::study::Inputs) -> Option<V> + Send + Sync + std::panic::RefUnwindSafe + use<>>
+    {
         let Some(fixed) = self.resolve(expr).filter(|_| self.const_value(expr).is_none()) else {
             return None;
         };
@@ -3915,7 +3940,7 @@ impl Cx {
             .collect();
         let env = self.env.clone();
         let version = self.version;
-        Some(PlotInput::new(move |inputs, spec| {
+        Some(move |inputs: &opentern_series::study::Inputs| {
             let input = |i: u16| {
                 let (id, conv, default) = &definitions[i as usize];
                 match inputs.values.get(*id) {
@@ -3930,10 +3955,8 @@ impl Cx {
                     None => default.clone(),
                 }
             };
-            if let Some(value) = eval_fixed(&fixed, &input, &|_| None, &env, version) {
-                apply(spec, value);
-            }
-        }))
+            eval_fixed(&fixed, &input, &|_| None, &env, version)
+        })
     }
 
     fn plot_offset(&mut self, source: Option<&Expr>) -> R<(Offset, Option<PlotInput>)> {
@@ -4580,12 +4603,27 @@ impl Cx {
         let title = self
             .const_str(if gradient { b[6] } else { b[3] })?
             .unwrap_or_else(|| "Background".into());
-        let visible = !self.display_none(&args)?;
+        let display = b[7].map(|expr| self.expr(expr)).transpose()?;
+        let visible = match display.as_ref().and_then(|expr| self.eval_default(expr)) {
+            Some(V::Display(mask)) => mask.contains(Display::PANE),
+            Some(V::Str(name)) => matches!(name.as_ref(), "display.all" | "display.pane"),
+            _ => true,
+        };
+        let visibility = display
+            .as_ref()
+            .and_then(|expr| self.input_expression(expr))
+            .map(|evaluate| {
+                FillVisibility::new(move |inputs| match evaluate(inputs) {
+                    Some(V::Display(mask)) => mask.contains(Display::PANE),
+                    _ => visible,
+                })
+            });
         self.fills.push(FillDef {
             title,
             between,
             palette,
             visible,
+            visibility,
         });
         let i = (self.fills.len() - 1) as u16;
         before.extend(color.map(|color| S::FillColor { i, color }));
