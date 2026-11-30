@@ -1825,6 +1825,9 @@ msgstr "Saisissez ce code sur votre autre appareil"
 msgid "Enterprise value over trailing EBITDA. For the index: total EV over total EBITDA"
 msgstr "Valeur d'entreprise sur EBITDA des douze derniers mois. Pour l'indice : EV totale sur EBITDA total"
 
+msgid "Entry"
+msgstr "Entrée"
+
 msgid "Entry {side}"
 msgstr "Entrée {side}"
 
@@ -4036,6 +4039,9 @@ msgstr "Prix {0} {1}"
 
 msgid "Prices"
 msgstr "Prix"
+
+msgid "Prices and position size"
+msgstr "Prix et taille de la position"
 
 msgid "Prices since {0}"
 msgstr "Prix depuis {0}"

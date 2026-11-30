@@ -1825,6 +1825,9 @@ msgstr "यह कोड दूसरे डिवाइस पर डाले�
 msgid "Enterprise value over trailing EBITDA. For the index: total EV over total EBITDA"
 msgstr "पिछले बारह महीनों के EBITDA पर उद्यम मूल्य। सूचकांक के लिए: कुल EV बटा कुल EBITDA"
 
+msgid "Entry"
+msgstr "एंट्री"
+
 msgid "Entry {side}"
 msgstr "प्रवेश {side}"
 
@@ -4036,6 +4039,9 @@ msgstr "भाव {0} {1}"
 
 msgid "Prices"
 msgstr "भाव"
+
+msgid "Prices and position size"
+msgstr "भाव और पोज़िशन का आकार"
 
 msgid "Prices since {0}"
 msgstr "{0} से भाव"

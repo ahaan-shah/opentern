@@ -1825,6 +1825,9 @@ msgstr "もう一方のデバイスでこのコードを入力"
 msgid "Enterprise value over trailing EBITDA. For the index: total EV over total EBITDA"
 msgstr "企業価値 ÷ 直近12か月のEBITDA。指数では合計EV ÷ 合計EBITDA"
 
+msgid "Entry"
+msgstr "エントリー"
+
 msgid "Entry {side}"
 msgstr "{side} 仕掛け"
 
@@ -4036,6 +4039,9 @@ msgstr "価格 {0} {1}"
 
 msgid "Prices"
 msgstr "価格"
+
+msgid "Prices and position size"
+msgstr "価格とポジションサイズ"
 
 msgid "Prices since {0}"
 msgstr "{0}からの価格"

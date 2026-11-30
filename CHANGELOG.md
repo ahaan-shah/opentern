@@ -7,6 +7,7 @@
 - **Choosing what an alert watches.** Watch lists the price, each indicator and each line once; an indicator's plots and alerts are in a second list under it. Plots a script keeps off the chart (`display.none`) are no longer offered.
 
 ### New
+- **Type a position's prices.** Long and Short positions open a panel when placed (and from the calculator on their bar) with Entry, Take profit and Stop loss to type in, above the position size; ↑ and ↓ step them by a tick.
 - **Themes in pairs.** Every dark theme has a light partner, and the moon and sun button switches between them: Tern Dark and Tern Light, Midnight and Daylight, Tokyo Night and Tokyo Day, Mocha and Latte, Graphite and Snow, Ember and Paper. Tokyo Day, Graphite and Ember are new; Nord, Gruvbox, Kanagawa, Everforest, Flexoki, Rosé Pine Dawn and Lupine are gone (if you used one, you get the nearest of the new ones). Opentern Light is now Tern Light.
 - **Charts match the theme.** Candles and the canvas take the theme's colours, and Volume's bars take the candles'. Colours you set in Chart settings are kept for the theme you set them in: switch themes and that theme's own come back.
 - **Apply to all charts.** A switch in Chart settings, beside Template, puts the look on every chart in the layout, in all its workspaces.

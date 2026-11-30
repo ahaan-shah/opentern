@@ -1825,6 +1825,9 @@ msgstr "在另一台设备上输入此代码"
 msgid "Enterprise value over trailing EBITDA. For the index: total EV over total EBITDA"
 msgstr "企业价值与过去十二个月 EBITDA 之比。指数：总 EV 除以总 EBITDA"
 
+msgid "Entry"
+msgstr "入场"
+
 msgid "Entry {side}"
 msgstr "{side}入场"
 
@@ -4036,6 +4039,9 @@ msgstr "价格{0} {1}"
 
 msgid "Prices"
 msgstr "价格"
+
+msgid "Prices and position size"
+msgstr "价格和仓位大小"
 
 msgid "Prices since {0}"
 msgstr "{0} 起的价格"

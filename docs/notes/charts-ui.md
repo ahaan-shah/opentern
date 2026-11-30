@@ -23,8 +23,11 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
 - **Position size** (`DrawStyle::sizing: Option<Sizing>`; none = `Sizing::default()`,
   10,000 account, 1% risk, any lot): `Sizing::qty` = risk ÷ |entry − stop|, rounded
   down to the lot. Shown under the risk/reward ratio (left of the position when it
-  would run under the scale). The bar's calculator opens `drawbar::sizing_panel`
-  in the Fib Levels panel's place (`fib-levels-open`).
+  would run under the scale). The bar's calculator opens `drawbar::position_panel`
+  in the Fib Levels panel's place (`fib-levels-open`): entry, take profit and stop
+  loss typed in (`pts[0..3].p`, ↑/↓ step a tick), then the sizing. A position just
+  placed opens it by itself (`drawbar::open_panel`, from `chart_area_in` on
+  `finished`), so its prices can be typed rather than dragged.
 - **Rectangle handles:** 8 (`handle_points`: the two drawn corners first, the other
   two, then the sides' middles top/right/bottom/left); `drag` moves a time and a
   price for a corner, one of them for a side.

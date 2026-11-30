@@ -1426,6 +1426,18 @@ impl App {
         };
         let actions = crate::chart::ui::show(ui, &mut self.chart, &mut self.chart_ui, t, interactive, &tools);
         let finished = self.chart_ui.draw.finished;
+        // A position just placed opens its panel, to type its prices in.
+        if finished
+            && matches!(self.layout.tool, Tool::LongPosition | Tool::ShortPosition)
+            && let Some(id) = self.chart_ui.draw.selected
+            && self
+                .chart
+                .drawings
+                .iter()
+                .any(|d| d.id == id && matches!(d.tool, Tool::LongPosition | Tool::ShortPosition))
+        {
+            crate::drawbar::open_panel(ui.ctx(), id);
+        }
         // A drawing tool stays picked until another is (or Esc), unless
         // Settings → Drawings says back to the cursor; zooming is always one
         // go, as on TradingView.
