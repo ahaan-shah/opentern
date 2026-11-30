@@ -127,7 +127,7 @@ with a slider to pick the years and a count of rises and falls per month.
 
 **Paper trading.** Several simulated accounts with market, limit, stop,
 stop-limit, trailing and bracket orders. Trade from the chart by dragging an
-order's tag, or from the depth-of-market ladder.
+order's tag, or from the Order flow ladder.
 
 **Alerts.** Alerts can watch a price, a drawn line, an indicator plot or a
 script's `alert()`. They reach you as a desktop notification with sound, a
@@ -185,8 +185,8 @@ colours, and colours you set yourself are kept for the theme you set them in.
 - A screener over any watchlist, with 1-week to 1-year performance columns and an
   optional script column.
 - Watchlists with sections, laid out like TradingView's, plus hotlists (crypto, US
-  and Indian stocks), news, a calendar, depth of market and an object tree in the
-  right-hand widgets.
+  and Indian stocks), news, a calendar, order flow (depth of market) and an object
+  tree in the right-hand widgets.
 - Named layouts, chart templates and indicator templates, all of which you can
   export and import as JSON.
 - Opentern updates itself: a quiet **Update available** appears on the right,

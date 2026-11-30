@@ -65,6 +65,9 @@ msgstr "%b '%y"
 msgid "%d %b"
 msgstr "%d. %b"
 
+msgid "%d %b %H:%M:%S"
+msgstr "%d. %b %H:%M:%S"
+
 msgid "%d %b %Y"
 msgstr "%d. %b %Y"
 
@@ -226,6 +229,9 @@ msgstr "ATR-Multiplikator"
 msgid "ATR length"
 msgstr "ATR-Länge"
 
+msgid "AVG"
+msgstr "Ø"
+
 msgid "About"
 msgstr "Über"
 
@@ -357,9 +363,6 @@ msgstr "Alarme"
 msgid "Alerts in this file send to {0}."
 msgstr "Alarme in dieser Datei senden an {0}."
 
-msgid "Alerts log"
-msgstr "Alarmprotokoll"
-
 msgid "Alerts only fire while Opentern is open."
 msgstr "Alarme lösen nur aus, solange Opentern offen ist."
 
@@ -412,6 +415,9 @@ msgstr "Amerika"
 
 msgid "Amount"
 msgstr "Betrag"
+
+msgid "Amounts in"
+msgstr "Mengen in"
 
 msgid "An alert fired while Opentern was closed"
 msgstr "Ein Alarm wurde ausgelöst, während Opentern geschlossen war"
@@ -506,11 +512,14 @@ msgstr "Christi Himmelfahrt"
 msgid "Asia-Pacific"
 msgstr "Asien-Pazifik"
 
-msgid "Ask"
-msgstr "Brief"
-
 msgid "Ask first"
 msgstr "Zuerst fragen"
+
+msgid "Asks"
+msgstr ""
+
+msgid "Asks added (+) or pulled (−) in the last {win}"
+msgstr "In den letzten {win} hinzugefügte (+) oder zurückgezogene (−) Asks"
 
 msgid "Attach files"
 msgstr "Dateien anhängen"
@@ -536,6 +545,9 @@ msgstr "Auto-Fib-Extension"
 msgid "Auto Fib Retracement"
 msgstr "Auto-Fib-Retracement"
 
+msgid "Auto-center"
+msgstr "Automatisch zentrieren"
+
 msgid "Average"
 msgstr "Durchschnitt"
 
@@ -547,6 +559,9 @@ msgstr "Average Directional Index"
 
 msgid "Average True Range"
 msgstr "Average True Range"
+
+msgid "Average {0}"
+msgstr "Durchschnitt {0}"
 
 msgid "Avg"
 msgstr "Ø"
@@ -598,6 +613,9 @@ msgstr ""
 
 msgid "BOP"
 msgstr ""
+
+msgid "Back to alerts"
+msgstr "Zurück zu den Alarmen"
 
 msgid "Back to the cursor"
 msgstr "Zurück zum Cursor"
@@ -698,8 +716,11 @@ msgstr "Beste: {0}  →  {1} ({2}), {3} Trades"
 msgid "Beta"
 msgstr "Beta"
 
-msgid "Bid"
-msgstr "Geld"
+msgid "Bids"
+msgstr ""
+
+msgid "Bids added (+) or pulled (−) in the last {win}"
+msgstr "In den letzten {win} hinzugefügte (+) oder zurückgezogene (−) Bids"
 
 #, message
 msgid "Binance has no {0} bars"
@@ -726,8 +747,23 @@ msgstr "Bollinger-Bänder"
 msgid "Bollinger Bands %B"
 msgstr "Bollinger-Bänder %B"
 
+msgid "Book"
+msgstr "Orderbuch"
+
 msgid "Borders"
 msgstr "Rahmen"
+
+msgid "Bought"
+msgstr "Gekauft"
+
+msgid "Bought here by buyers lifting asks, since {since}"
+msgstr "Hier von Käufern gekauft, die Asks nehmen, seit {since}"
+
+msgid "Bought minus sold here in the last {win}"
+msgstr "Gekauft minus verkauft hier in den letzten {win}"
+
+msgid "Bought minus sold here, since {since}"
+msgstr "Gekauft minus verkauft hier, seit {since}"
 
 #, message
 msgid "Bought {qty} {sym} at {price}"
@@ -772,6 +808,9 @@ msgstr "Kauforder ausgeführt."
 #, message
 msgid "Bybit has no {0} bars"
 msgstr "Bybit hat keine {0}-Balken"
+
+msgid "B−S"
+msgstr "K−V"
 
 msgid "CAGR"
 msgstr ""
@@ -825,6 +864,15 @@ msgstr "Canada Day"
 msgid "Cancel"
 msgstr "Abbrechen"
 
+msgid "Cancel the working orders on this symbol"
+msgstr "Offene Orders für dieses Symbol stornieren"
+
+msgid "Cancel this order"
+msgstr "Diese Order stornieren"
+
+msgid "Cancel {orders}"
+msgstr "{orders} stornieren"
+
 msgid "Candles"
 msgstr "Kerzen"
 
@@ -842,6 +890,9 @@ msgstr "Barmittel"
 
 msgid "Categories"
 msgstr "Kategorien"
+
+msgid "Center on the last price"
+msgstr "Auf den letzten Kurs zentrieren"
 
 msgid "Centered"
 msgstr "Zentriert"
@@ -1053,8 +1104,8 @@ msgstr "Cache leeren"
 msgid "Clear everything?"
 msgstr "Alles löschen?"
 
-msgid "Clear log"
-msgstr "Protokoll leeren"
+msgid "Clear history"
+msgstr "Verlauf löschen"
 
 msgid "Clear price cache"
 msgstr "Kurs-Cache leeren"
@@ -1083,6 +1134,9 @@ msgstr "Schließen ({0})"
 msgid "Close others"
 msgstr "Andere schließen"
 
+msgid "Close the position at market"
+msgstr "Position zum Marktpreis schließen"
+
 msgid "Close workspace"
 msgstr "Arbeitsbereich schließen"
 
@@ -1095,6 +1149,9 @@ msgstr "{0} geschlossen."
 
 msgid "Closes {0}"
 msgstr "Schließt {0}"
+
+msgid "Close|position"
+msgstr "Glattstellen"
 
 msgid "Close|price"
 msgstr "Schluss"
@@ -1168,6 +1225,9 @@ msgstr "Indizes verglichen"
 
 msgid "Compared with"
 msgstr "Verglichen mit"
+
+msgid "Connecting"
+msgstr "Verbinde"
 
 msgid "Connection dropped, trying again"
 msgstr "Verbindung abgebrochen, neuer Versuch"
@@ -1435,6 +1495,9 @@ msgstr "DI-Länge"
 msgid "DM"
 msgstr ""
 
+msgid "DOM"
+msgstr ""
+
 msgid "Daily"
 msgstr "Täglich"
 
@@ -1543,14 +1606,14 @@ msgstr "{0} gelöscht."
 msgid "Deleted {f}."
 msgstr "{f} gelöscht."
 
+msgid "Delta"
+msgstr ""
+
 msgid "Deny"
 msgstr "Ablehnen"
 
 msgid "Depth"
 msgstr "Tiefe"
-
-msgid "Depth of market"
-msgstr "Markttiefe"
 
 msgid "Detrended Price Oscillator"
 msgstr "Detrended Price Oscillator"
@@ -2207,6 +2270,9 @@ msgstr "Hoch"
 msgid "High-low"
 msgstr "Hoch-Tief"
 
+msgid "Highlight big orders"
+msgstr "Große Orders hervorheben"
+
 msgid "High|price"
 msgstr "Hoch"
 
@@ -2221,6 +2287,9 @@ msgstr "Verlauf"
 
 msgid "History {0}"
 msgstr "Verlauf {0}"
+
+msgid "History|alerts"
+msgstr "Verlauf"
 
 msgid "Holi"
 msgstr ""
@@ -2729,6 +2798,9 @@ msgstr "Länge des langen RoC"
 
 msgid "Long position"
 msgstr "Long-Position"
+
+msgid "Long {0}"
+msgstr ""
 
 msgid "Look at the chart"
 msgstr "Chart ansehen"
@@ -3537,7 +3609,6 @@ msgstr "OANDA · Forex und CFDs"
 msgid "OKX has no {0} bars"
 msgstr "OKX hat keine {0}-Balken"
 
-#, message
 msgid "OKX's perpetual order book counts contracts, so it isn't shown. Binance and Bybit perpetuals have one."
 msgstr "Das Orderbuch der OKX-Perpetuals zählt Kontrakte und wird daher nicht angezeigt. Binance- und Bybit-Perpetuals haben eines."
 
@@ -3604,6 +3675,9 @@ msgstr "Deckkraft"
 msgid "Open Local Network settings"
 msgstr "Einstellungen für lokales Netzwerk öffnen"
 
+msgid "Open Order flow"
+msgstr "Orderflow öffnen"
+
 msgid "Open P&L"
 msgstr "Offene G&V"
 
@@ -3644,6 +3718,9 @@ msgstr "{0} im Editor öffnen"
 
 msgid "Open, high, low and close values"
 msgstr "Eröffnungs-, Hoch-, Tief- und Schlusswerte"
+
+msgid "Opened Order flow"
+msgstr "Orderflow geöffnet"
 
 #, message
 msgid "Opened {0}"
@@ -3712,6 +3789,12 @@ msgstr "Oder zeigt alle Bars: wähle es mit dem Schalter neben Normal und Prozen
 msgid "Order cancelled."
 msgstr "Order storniert."
 
+msgid "Order flow"
+msgstr "Orderflow"
+
+msgid "Order flow settings"
+msgstr "Einstellungen Orderflow"
+
 #, message
 msgid "Order moved to {0}."
 msgstr "Order auf {0} verschoben."
@@ -3769,6 +3852,9 @@ msgstr "Überblick"
 
 msgid "P&L, worst 5%"
 msgstr "G&V, schlechteste 5 %"
+
+msgid "PAPER"
+msgstr ""
 
 msgid "PAT"
 msgstr "Nettoergebnis"
@@ -4014,6 +4100,9 @@ msgstr "Kurs-Cache"
 msgid "Price deviation for reversals (%)"
 msgstr "Preisabweichung für Umkehr (%)"
 
+msgid "Price grouping"
+msgstr "Preisgruppierung"
+
 msgid "Price labels"
 msgstr "Preislabels"
 
@@ -4185,14 +4274,26 @@ msgstr "Aus Cache gelesen"
 msgid "Read the Strategy Report"
 msgstr "Strategiebericht lesen"
 
+msgid "Read the calendar"
+msgstr "Kalender lesen"
+
 msgid "Read the chart's bars"
 msgstr "Balken des Charts lesen"
+
+msgid "Read the order book"
+msgstr "Orderbuch lesen"
+
+msgid "Read the order book's changes"
+msgstr "Änderungen im Orderbuch lesen"
 
 msgid "Read the scripting guide"
 msgstr "Skript-Anleitung lesen"
 
 msgid "Read the seasonality"
 msgstr "Saisonalität lesen"
+
+msgid "Read the trades"
+msgstr "Trades lesen"
 
 #, message
 msgid "Read {0}"
@@ -4223,6 +4324,9 @@ msgstr "Empfangen"
 
 msgid "Receiving from {peer}"
 msgstr "Empfange von {peer}"
+
+msgid "Reconnecting"
+msgstr "Verbinde neu"
 
 msgid "Rectangle"
 msgstr "Rechteck"
@@ -4375,6 +4479,9 @@ msgstr "Chartansicht zurücksetzen"
 msgid "Reset to default"
 msgstr "Auf Standard zurücksetzen"
 
+msgid "Reset traded"
+msgstr "Gehandelt zurücksetzen"
+
 msgid "Resize and maximize charts"
 msgstr "Charts anpassen und maximieren"
 
@@ -4389,6 +4496,9 @@ msgstr "Werkseinstellungen wiederherstellen"
 
 msgid "Restore panel"
 msgstr "Panel wiederherstellen"
+
+msgid "Resyncing"
+msgstr "Synchronisiere"
 
 msgid "Return"
 msgstr "Rendite"
@@ -4470,6 +4580,9 @@ msgstr "Führe das in einem Terminal aus"
 
 msgid "Run-up"
 msgstr "Run-up"
+
+msgid "Running total from the best price"
+msgstr "Laufende Summe ab dem besten Kurs"
 
 msgid "Running…"
 msgstr "Läuft…"
@@ -4779,6 +4892,9 @@ msgstr "Länge des kurzen RoC"
 msgid "Short position"
 msgstr "Short-Position"
 
+msgid "Short {0}"
+msgstr ""
+
 msgid "Show"
 msgstr "Anzeigen"
 
@@ -4799,6 +4915,9 @@ msgstr "Favoriten-Zeichenleiste anzeigen"
 
 msgid "Show files ({0})"
 msgstr "Dateien anzeigen ({0})"
+
+msgid "Show history"
+msgstr "Verlauf anzeigen"
 
 msgid "Show in folder"
 msgstr "Im Ordner anzeigen"
@@ -4900,6 +5019,9 @@ msgstr "Langsame Länge"
 msgid "Slow length"
 msgstr "Langsame Länge"
 
+msgid "Small numbers: added (+) or pulled (−) in the last {win}"
+msgstr "Kleine Zahlen: in den letzten {win} hinzugefügt (+) oder zurückgezogen (−)"
+
 msgid "Smallest max drawdown"
 msgstr "Kleinster max. Drawdown"
 
@@ -4924,6 +5046,15 @@ msgstr "Snapshot gespeichert"
 msgid "Snapshots"
 msgstr "Snapshots"
 
+msgid "Sold"
+msgstr "Verkauft"
+
+msgid "Sold and bought"
+msgstr "Verkauft und gekauft"
+
+msgid "Sold here by sellers hitting bids, since {since}"
+msgstr "Hier von Verkäufern verkauft, die Bids nehmen, seit {since}"
+
 #, message
 msgid "Sold {qty} {sym} at {price}"
 msgstr "{qty} {sym} zu {price} verkauft"
@@ -4933,6 +5064,9 @@ msgstr "Durchgezogen"
 
 msgid "Someone entered the wrong code."
 msgstr "Jemand hat den falschen Code eingegeben."
+
+msgid "Something to remember"
+msgstr "Etwas zum Merken"
 
 msgid "Something went wrong in the run."
 msgstr "Beim Lauf ist etwas schiefgegangen."
@@ -4973,11 +5107,17 @@ msgstr "Split oder Bonus"
 msgid "Sports Day"
 msgstr "Tag des Sports"
 
+msgid "Spread {0}"
+msgstr ""
+
 msgid "Spring Bank Holiday"
 msgstr "Spring Bank Holiday"
 
 msgid "StDev"
 msgstr "StdAbw."
+
+msgid "Stale"
+msgstr "Veraltet"
 
 msgid "Standard Deviation"
 msgstr "Standardabweichung"
@@ -4993,6 +5133,9 @@ msgstr "Markiere Werkzeuge in den Listen der Zeichenleiste mit einem Stern, und 
 
 msgid "Start"
 msgstr "Start"
+
+msgid "Start Sold and Bought again from now"
+msgstr "Verkauft und Gekauft ab jetzt neu zählen"
 
 #, message
 msgid "Start a helper: {0}"
@@ -5207,12 +5350,6 @@ msgstr "Bild des Charts aufnehmen"
 msgid "Take a snapshot (Alt+S)"
 msgstr "Snapshot aufnehmen (Alt+S)"
 
-msgid "Take it off the chart before moving it."
-msgstr "Entferne es vor dem Verschieben vom Chart."
-
-msgid "Take its scripts off the chart before renaming it."
-msgstr "Entferne seine Skripte vor dem Umbenennen vom Chart."
-
 msgid "Take profit"
 msgstr "Take-Profit"
 
@@ -5406,9 +5543,8 @@ msgstr "Es gibt schon ein Konto mit diesem Namen."
 msgid "There's already something called {name} there."
 msgstr "Dort gibt es schon etwas namens {name}."
 
-#, message
-msgid "There's no free order book for this market. The DOM works for crypto exchanges."
-msgstr "Für diesen Markt gibt es kein kostenloses Orderbuch. Die Markttiefe funktioniert für Kryptobörsen."
+msgid "There's no free order book for this market. Crypto exchanges have one."
+msgstr "Für diesen Markt gibt es kein freies Orderbuch. Kryptobörsen haben eines."
 
 msgid "There's no image or file on the clipboard."
 msgstr "Kein Bild und keine Datei in der Zwischenablage."
@@ -5528,11 +5664,20 @@ msgstr "Offene Trades gesamt"
 msgid "Total trades"
 msgstr "Trades gesamt"
 
+msgid "Trade"
+msgstr "Handeln"
+
 msgid "Trade #"
 msgstr "Trade-Nr."
 
+msgid "Trade is on: click a bid to buy there, an ask to sell there. Paper trading only."
+msgstr "Handeln ist an: Klick auf einen Bid kauft dort, auf einen Ask verkauft dort. Nur Papierhandel."
+
 msgid "Trade {0} · {1}"
 msgstr "Trade {0} · {1}"
+
+msgid "Traded"
+msgstr "Gehandelt"
 
 msgid "Trades"
 msgstr "Trades"
@@ -5542,6 +5687,9 @@ msgstr "Trade-Analyse"
 
 msgid "Trading Sessions"
 msgstr "Handelssitzungen"
+
+msgid "Trading pauses until the book is live"
+msgstr "Handel pausiert, bis das Orderbuch live ist"
 
 msgid "Trading range"
 msgstr "Handelsspanne"
@@ -5605,6 +5753,9 @@ msgstr "Di"
 
 msgid "Tuesday"
 msgstr "Dienstag"
+
+msgid "Turn on to trade from the ladder (paper only)"
+msgstr "Einschalten, um aus der Leiter zu handeln (nur Papierhandel)"
 
 msgid "Type"
 msgstr "Typ"
@@ -5864,6 +6015,9 @@ msgstr ""
 msgid "WMA Length"
 msgstr "WMA-Länge"
 
+msgid "Waiting at this price"
+msgstr "Wartet zu diesem Kurs"
+
 msgid "Waiting for Windows"
 msgstr "Warte auf Windows"
 
@@ -5872,6 +6026,18 @@ msgstr "Warte auf das andere Gerät"
 
 msgid "Waiting for your answer"
 msgstr "Wartet auf deine Antwort"
+
+msgid "Waiting to buy"
+msgstr "Wartet auf Kauf"
+
+msgid "Waiting to buy. Click a row here to buy at that price."
+msgstr "Wartet auf Kauf. Klick auf eine Zeile hier kauft zu diesem Kurs."
+
+msgid "Waiting to sell"
+msgstr "Wartet auf Verkauf"
+
+msgid "Waiting to sell. Click a row here to sell at that price."
+msgstr "Wartet auf Verkauf. Klick auf eine Zeile hier verkauft zu diesem Kurs."
 
 msgid "Walk-forward"
 msgstr "Walk-Forward"
@@ -5972,6 +6138,9 @@ msgstr "Williams-Fraktale"
 
 msgid "Win %"
 msgstr "Gewinn %"
+
+msgid "Window"
+msgstr "Zeitfenster"
 
 msgid "Windows didn't allow it. Try again"
 msgstr "Windows hat es nicht erlaubt. Erneut versuchen"
@@ -6186,9 +6355,6 @@ msgstr "z. B. Nifty Auto"
 msgid "e.g. Swing setup"
 msgstr "z. B. Swing-Setup"
 
-msgid "e.g. {{ticker}} crossed at {{close}}"
-msgstr "z. B. {{ticker}} kreuzte bei {{close}}"
-
 msgid "from"
 msgstr "von"
 
@@ -6292,9 +6458,6 @@ msgstr "{0} ({1})\n{bars} Balken, {time}"
 msgid "{0} MB of prices on this computer"
 msgstr "{0} MB Kurse auf diesem Computer"
 
-msgid "{0} alerts fired"
-msgstr "{0} Alarme ausgelöst"
-
 #, message
 msgid "{0} bars aren't available for this symbol."
 msgstr "{0}-Balken sind für dieses Symbol nicht verfügbar."
@@ -6367,6 +6530,7 @@ msgstr "{0} Symbole in {took}; {1} ließen sich nicht ausführen."
 msgid "{0} windows in {took}."
 msgstr "{0} Fenster in {took}."
 
+#, message
 msgid "{0} {1} {2} at {3}"
 msgstr "{0} {1} {2} zu {3}"
 
@@ -6550,9 +6714,6 @@ msgstr "{text}\n{0}\nFrühere Kurse angepasst"
 msgid "{tip}\nClick to put the best of these on the chart"
 msgstr "{tip}\nKlicken, um die besten davon auf den Chart zu übernehmen"
 
-msgid "{tip} {0} at {1}"
-msgstr "{tip} {0} bei {1}"
-
 #, message
 msgid "{title} {0} the price"
 msgstr "{title} {0} den Preis"
@@ -6560,11 +6721,15 @@ msgstr "{title} {0} den Preis"
 msgid "{unsaved} scripts have unsaved changes. Save them to include them."
 msgstr "{unsaved} Skripte haben ungespeicherte Änderungen. Speichere sie, um sie einzuschließen."
 
+#, message
 msgid "{what} placed."
 msgstr "{what} platziert."
 
 msgid "{what}, and Python has full access to this computer. Nothing will run until you press Run in the Script Editor."
 msgstr "{what}, und Python hat vollen Zugriff auf diesen Computer. Nichts läuft, bis du im Skript-Editor auf Ausführen drückst."
+
+msgid "{word} · made-up book (demo)"
+msgstr "{word} · ausgedachtes Orderbuch (Demo)"
 
 msgid "{w} windows × {p} runs on the chart's {n} bars."
 msgstr "{w} Fenster × {p} Läufe auf den {n} Balken des Charts."

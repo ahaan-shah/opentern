@@ -109,7 +109,15 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   paper_trading, alerts, open_panel; seasonality and custom_index
   (`claude/markets.rs`: list/get/compare/create/edit/rebalance/delete/open;
   member lookups are a `Batch` with an `IndexJob`, saved via
-  `App::upsert_index`, answered with the board once settled). Slow work answers later
+  `App::upsert_index`, answered with the board once settled); calendar and
+  order_flow (`claude/flow.rs`, Nov 2026: calendar reads the Calendar panel's
+  holidays and the chart symbol's dividends, splits and earnings; order_flow
+  reads book/delta/traded/trades from the Order flow feed through
+  `App::dom_feed`/`dom_grid` (the panel's own numbers; the feed starts if the
+  panel is shut and `Wait::OrderFlow` waits up to 15 s for it) and opens the
+  panel). Typing after a click in the panel (on a message, selecting text)
+  goes on in the prompt box, not to symbol search (`claude_note_click`,
+  `claude_type_on`, before `App::shortcuts`). Slow work answers later
   (`control::Wait`, polled in `poll_claude`): bars back to a date (pages of
   `Request::More`, 45 s cap; also open_symbol/set_timeframe wait for bars),
   screener and lab runs, the snapshot (`Snap::Agent`, PNG at 1 px per point,

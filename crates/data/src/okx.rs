@@ -262,7 +262,7 @@ impl Provider for Okx {
             .to_string();
         provider::ws_candles(
             WS_HOST,
-            8443,
+            443,
             "/ws/v5/business",
             &sub,
             Some(("ping", Duration::from_secs(20))),

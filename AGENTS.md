@@ -188,7 +188,7 @@ Key decisions:
 | Crate | What it owns |
 |---|---|
 | `opentern-core` | `Bar`, `Timeframe`, `Symbol`, `starter_watchlist()`, SQLite workspace (`db.rs` migrations: v1 settings, v2 layouts/templates/indicator_defaults/favorites, v3 drawings/watchlists), `Store` (named layouts, templates, drawings per symbol, watchlists, `value`/`set_value` for app keys like `layout_id`), self-updater, `transfer.rs` (export files, import), `handoff.rs` (device to device) |
-| `opentern-data` | `Hub`, `overview.rs` (market overview boards), providers `binance.rs`, `yahoo.rs`, `demo.rs`, **`expr.rs` (symbol maths: `BTCUSDT/ETHUSDT`, `(A + B)/2`; legs joined on time; quotes derived from legs)**, `cache.rs`, `resample.rs` |
+| `opentern-data` | `Hub`, `overview.rs` (market overview boards), providers `binance.rs`, `yahoo.rs`, `demo.rs`, **`expr.rs` (symbol maths: `BTCUSDT/ETHUSDT`, `(A + B)/2`; legs joined on time; quotes derived from legs)**, `cache.rs`, `resample.rs`, `book/` (live order books and trades for the Order flow panel) |
 | `opentern-series` | `ta.rs` (Pine-exact primitives; highest/lowest use a monotonic queue), `study.rs` (`Instance` with built-in, `with_factory` (Pine) and `external` (Python) modes; `Out`/`Output` with palette colours plus `raw` colours, `bg`, `bar`; `PlotStyle::Shape` + `ShapeSpec`; `InputKind::Text`), `builtins/` (62 indicators) |
 | `opentern-script` | **Luau / JavaScript / TypeScript (Phase 13)**: `host.rs` (all semantics: declarations → `Decl`/`Meta`, `HostState` per-bar runtime with `ta.*` by call order, plots, `state` snapshots, strategy → `opentern_engine::Broker`), `inproc.rs` (`Lang`/`Vm` traits, `compile` = load + 60-bar dry run to find plots, `ScriptStudy`), `luau.rs` (mlua, Luau vendored), `js.rs` (rquickjs; TS via `swc_ts_fast_strip`, types blanked so lines match). Python host: SDK embedded from `python/opentern/` and unpacked to `<workspace>/python`; one worker process per script (`_runner.py`, JSON lines); reload on file change; errors and prints returned |
 | `opentern-engine` | `quant/` (Phase 12: `optimize.rs` grid/random/Bayesian + heatmap, `gp.rs` Gaussian process + expected improvement, `walkforward.rs`, `montecarlo.rs`, `portfolio.rs`, `export.rs` CSV; all take a `run(values, bars) -> Broker` closure so any in-process language works; seeded and deterministic), `broker.rs` (TradingView-style emulator: next-open market fills, intrabar O→H→L→C / O→L→H→C path for stops/limits, gaps, reversals, pyramiding, brackets and tick exits, commission, slippage, qty types, process_orders_on_close, run-up/drawdown per trade, equity incl. intrabar) and `report.rs` (Strategy Report metrics) |
@@ -204,6 +204,13 @@ one; every message's context names the scripts folder. Add new
 user-facing changes to a fresh `## Unreleased` section at the top of
 `CHANGELOG.md` as they land; at release time rename it and follow
 `docs/notes/release.md`.
+
+**Order flow (the depth-of-market panel)** was rebuilt and committed 30 Nov
+2026 (`docs/notes/strategies.md` → "Order flow"). Still to do: rerun
+`order_books_stay_in_sync` for Binance perps and Kraken on a network that
+reaches `fstream.binance.com` and `ws.kraken.com` (Jio blocks the first and
+mostly resets the second). Not built (on purpose or for later): the exchange
+picker / "Combined" book, market Buy/Sell buttons, a Trades list.
 
 **What's left, in order:**
 1. **The maintainer's UI/UX feedback**, folded in iteratively. Use the Magpie-style
@@ -287,7 +294,7 @@ OPENTERN_PERF_IMPORT=<export> cargo test --release -p opentern -- --ignored many
 Stills also take `compare:<ticker>:scale|pane`, `favbar` or `favbar:vertical` (the favourite drawings toolbar), `measure` (a quick measure once
 bars are in), `fib` or `fib:levels` (a selected Fib, its Levels panel open), `price-menu` (the "+" menu by the price scale), `text` or `text:select|several|panel` (sample drawings with text), `alert-lines` or `alert-lines:menu` (two price alerts as lines; the first one's menu open), `note` (a sample notification), `chart-menu` (the right-click menu), `workspaces` (three more in the row; `:rename`, `:new`, `:blank` or `:many`), `position` or `position:sizing` (a selected Long position, its sizing panel open), `rect` (a selected rectangle), `tab:<name>`, `max` (bottom panel
 maximized), `trades` (Strategy Report → List of trades), `gradient` (gradient canvas), `replay:play` (a replay under way) and
-`lang:<code>` (e.g. `lang:ja`) and `settings:<general|chart|providers|shortcuts|about>` (add `scroll-end` to start at the bottom).
+`lang:<code>` (e.g. `lang:ja`) and `settings:<general|chart|providers|shortcuts|about>` (add `scroll-end` to start at the bottom), `alert-history` (the Alerts panel's history, sample entries), `dom:book|delta|dom|trade` (the Order flow panel on a tab).
 `crates/app/src/drive.rs` drives the real app headlessly (synthetic mouse/keys, demo
 data): use it for interaction tests. `OPENTERN_STILL=indicators|symbol|chart-settings|
 study:<id>|save-template` opens a dialog at launch for screenshots; `script:<file>` puts a

@@ -322,13 +322,27 @@ pub fn radio<V: PartialEq>(ui: &mut Ui, current: &mut V, value: V, label: impl I
 /// A segmented control (dialog tabs and small either/or choices) with a
 /// sliding highlight. Returns true when the choice changed.
 pub fn segmented<V: PartialEq + Copy>(ui: &mut Ui, t: &Theme, current: &mut V, options: &[(V, &str)]) -> bool {
+    segmented_within(ui, t, current, options, f32::INFINITY)
+}
+
+/// `segmented`, its options closer together (down to half the usual
+/// padding) to stay within `max_w` where it can.
+pub fn segmented_within<V: PartialEq + Copy>(
+    ui: &mut Ui,
+    t: &Theme,
+    current: &mut V,
+    options: &[(V, &str)],
+    max_w: f32,
+) -> bool {
     let id = ui.next_auto_id().with("seg");
     let font = theme::medium(12.5);
     let galleys: Vec<_> = options
         .iter()
         .map(|(_, o)| ui.painter().layout_no_wrap(o.to_string(), font.clone(), t.text))
         .collect();
-    let widths: Vec<f32> = galleys.iter().map(|g| g.size().x + 24.0).collect();
+    let text: f32 = galleys.iter().map(|g| g.size().x).sum();
+    let pad = ((max_w - 6.0 - text) / options.len().max(1) as f32).clamp(12.0, 24.0);
+    let widths: Vec<f32> = galleys.iter().map(|g| g.size().x + pad).collect();
     let total: f32 = widths.iter().sum::<f32>() + 6.0;
     let (rect, _) = ui.allocate_exact_size(vec2(total, 32.0), Sense::hover());
     let p = ui.painter().clone();

@@ -309,31 +309,149 @@ fn yahoo_dividends_and_splits_reach_the_chart() {
     assert!(got, "no corporate event");
 }
 
+/// Waits for a live book on `sym` (up to `secs`), then watches it.
+fn watch_book(sym: &Symbol, secs: u64) -> opentern_data::book::Snapshot {
+    use opentern_data::book::{Feed, Status};
+    let feed = Feed::start(sym, false, 0.0, Arc::new(|| {}));
+    let start = Instant::now();
+    while feed.snapshot().status != Status::Live && start.elapsed() < Duration::from_secs(30) {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let live_after = start.elapsed();
+    std::thread::sleep(Duration::from_secs(secs));
+    let s = feed.snapshot();
+    println!(
+        "{}: {:?} after {:.1}s, {} bids, {} asks, best {:?} / {:?}, resyncs {} ({}), trades {:?} fit/not, last {:?}",
+        sym.id,
+        s.status,
+        live_after.as_secs_f64(),
+        s.bids.len(),
+        s.asks.len(),
+        s.bids.first(),
+        s.asks.first(),
+        s.resyncs,
+        s.resync_why,
+        s.sides,
+        s.last.map(|t| (t.price, t.side))
+    );
+    (*s).clone()
+}
+
+/// Coinbase's book against its own REST book (`product_book`), every 20 s
+/// for `BOOK_SECS` (default 300): of the REST top 25 levels each side, how
+/// many our book has at the same size. Judged only where both best prices
+/// agree (the two are read a moment apart, and a moving market changes
+/// most levels in that moment); a book out of step misses most even then.
 #[test]
 #[ignore]
-fn order_books_from_crypto_exchanges() {
-    for id in [
-        "BINANCE:BTCUSDT",
-        "BYBIT:BTCUSDT",
-        "OKX:BTCUSDT",
-        "COINBASE:BTCUSD",
-        "KRAKEN:BTCUSD",
-    ] {
-        let sym = opentern_core::Symbol::bare(id);
-        match opentern_data::depth::book(&sym, 0.0, false) {
-            Ok(b) => {
-                assert!(!b.bids.is_empty() && !b.asks.is_empty(), "{id}: empty book");
-                assert!(b.bids[0].0 < b.asks[0].0, "{id}: crossed book");
-                println!(
-                    "{id}: {} bids, {} asks, spread {}",
-                    b.bids.len(),
-                    b.asks.len(),
-                    b.asks[0].0 - b.bids[0].0
-                );
-            }
-            Err(e) => println!("{id}: {e}"),
+fn coinbase_book_matches_rest() {
+    use opentern_data::book::{Feed, Status};
+    let secs: u64 = std::env::var("BOOK_SECS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(300);
+    let feed = Feed::start(&Symbol::bare("COINBASE:BTCUSD"), false, 0.0, Arc::new(|| {}));
+    let start = Instant::now();
+    while feed.snapshot().status != Status::Live && start.elapsed() < Duration::from_secs(30) {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let url = "https://api.coinbase.com/api/v3/brokerage/market/product_book?product_id=BTC-USD&limit=25";
+    let side = |v: &serde_json::Value, k: &str| -> Vec<(f64, f64)> {
+        v["pricebook"][k]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|r| Some((r["price"].as_str()?.parse().ok()?, r["size"].as_str()?.parse().ok()?)))
+            .collect()
+    };
+    let mut worst = 1.0f64;
+    let mut judged = 0;
+    while start.elapsed() < Duration::from_secs(secs) {
+        std::thread::sleep(Duration::from_secs(20));
+        let body = ureq::get(url).call().unwrap().body_mut().read_to_string().unwrap();
+        let rest: serde_json::Value = serde_json::from_str(&body).unwrap();
+        let s = feed.snapshot();
+        let share = |ours: &[(f64, f64)], theirs: &[(f64, f64)]| {
+            let hit = theirs
+                .iter()
+                .filter(|(p, q)| ours.iter().any(|(a, b)| a == p && (b - q).abs() < 1e-9))
+                .count();
+            hit as f64 / theirs.len().max(1) as f64
+        };
+        let (b, a) = (
+            share(&s.bids, &side(&rest, "bids")),
+            share(&s.asks, &side(&rest, "asks")),
+        );
+        let same_top = s.bids.first().map(|x| x.0) == side(&rest, "bids").first().map(|x| x.0)
+            && s.asks.first().map(|x| x.0) == side(&rest, "asks").first().map(|x| x.0);
+        if same_top {
+            worst = worst.min(b).min(a);
+            judged += 1;
+        }
+        println!(
+            "{:>4}s {:?} resyncs {} | bids {:.0}% asks {:.0}% same | ours {:?}/{:?} theirs {:?}/{:?} | {} bids {} asks",
+            start.elapsed().as_secs(),
+            s.status,
+            s.resyncs,
+            b * 100.0,
+            a * 100.0,
+            s.bids.first().map(|x| x.0),
+            s.asks.first().map(|x| x.0),
+            side(&rest, "bids").first().map(|x| x.0),
+            side(&rest, "asks").first().map(|x| x.0),
+            s.bids.len(),
+            s.asks.len(),
+        );
+    }
+    assert!(judged > 0, "the best prices never agreed");
+    assert!(
+        worst > 0.5,
+        "out of step: at worst {:.0}% of the REST levels",
+        worst * 100.0
+    );
+}
+
+/// Live books stay in step with each exchange: no resyncs over a minute,
+/// never crossed, and the aggressor flag fits the book (a buyer takes at
+/// or above the middle).
+#[test]
+#[ignore]
+fn order_books_stay_in_sync() {
+    let secs = std::env::var("BOOK_SECS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(60);
+    let ids: Vec<String> = match std::env::var("BOOK_IDS") {
+        Ok(v) => v.split(',').map(str::to_string).collect(),
+        Err(_) => [
+            "BINANCE:BTCUSDT",
+            "BINANCE:BTCUSDT.P",
+            "BYBIT:BTCUSDT",
+            "BYBIT:BTCUSDT.P",
+            "OKX:BTCUSDT",
+            "COINBASE:BTCUSD",
+            "KRAKEN:BTCUSD",
+            "HYPERLIQUID:BTCUSDC.P",
+        ]
+        .map(String::from)
+        .to_vec(),
+    };
+    let handles: Vec<_> = ids
+        .into_iter()
+        .map(|id| std::thread::spawn(move || (id.clone(), watch_book(&Symbol::bare(&id), secs))))
+        .collect();
+    let mut bad = Vec::new();
+    for h in handles {
+        let (id, s) = h.join().unwrap();
+        let live = s.status == opentern_data::book::Status::Live;
+        let crossed = matches!((s.bids.first(), s.asks.first()), (Some(b), Some(a)) if b.0 >= a.0);
+        let (fit, not) = s.sides;
+        let fits = fit + not < 20 || f64::from(fit) / f64::from(fit + not) > 0.6;
+        if !live || crossed || s.bids.is_empty() || s.asks.is_empty() || s.resyncs > 0 || !fits {
+            bad.push(id);
         }
     }
+    assert!(bad.is_empty(), "out of step: {bad:?}");
 }
 
 /// India's hotlist: the NIFTY 50 from Yahoo's spark quotes, in three batches.
@@ -914,14 +1032,8 @@ fn hyperliquid_perpetuals() {
     let mins = (next - now()) / 60_000;
     println!("funding {:+.5}%/h, next in {mins} min", rate * 100.0);
     assert!(rate.abs() < 0.01 && (0..=60).contains(&mins));
-    let book = opentern_data::depth::book(&btc, last.close, false).unwrap();
-    println!(
-        "book: {} bids, {} asks, best {:?} / {:?}",
-        book.bids.len(),
-        book.asks.len(),
-        book.bids.first(),
-        book.asks.first()
-    );
+    let _ = last;
+    let book = watch_book(&btc, 3);
     assert!(!book.bids.is_empty() && book.bids[0].0 < book.asks[0].0);
     // Builder-deployed dexes: gold, silver, Brent, the euro, the S&P 500.
     let builders: Vec<&Symbol> = list.iter().filter(|s| s.ticker().contains('_')).collect();
@@ -960,7 +1072,7 @@ fn hyperliquid_perpetuals() {
     });
     println!("gold stream: {got:?}");
     assert!(got.is_some(), "no live gold bar");
-    let book = opentern_data::depth::book(gold, 0.0, false).unwrap();
+    let book = watch_book(gold, 3);
     assert!(!book.bids.is_empty());
 }
 

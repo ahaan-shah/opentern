@@ -72,12 +72,6 @@ pub enum Request {
         seq: u64,
         symbol: Symbol,
     },
-    /// The order book for the DOM widget (`last` seeds the demo book).
-    Depth {
-        seq: u64,
-        symbol: Symbol,
-        last: f64,
-    },
     /// Top movers for the Hotlists widget.
     Hotlist {
         seq: u64,
@@ -193,11 +187,6 @@ pub enum Event {
         seq: u64,
         market: crate::overview::Market,
         result: Result<HashMap<String, crate::overview::Price>, String>,
-    },
-    /// The answer to a `Request::Depth`.
-    Depth {
-        seq: u64,
-        result: Result<crate::depth::Book, String>,
     },
     /// Part of the answer to a `Request::Peek`: (id, last, previous close).
     Peek {
@@ -369,13 +358,6 @@ fn manager(dir: PathBuf, demo: bool, rx: Receiver<Request>, out: Out) {
                 let _ = std::thread::Builder::new().name("data-overview".into()).spawn(move || {
                     let result = crate::overview::prices(market, &keys, demo).map_err(|e| e.to_string());
                     out.send(Event::OverviewPrices { seq, market, result });
-                });
-            }
-            Request::Depth { seq, symbol, last } => {
-                let out = out.clone();
-                let _ = std::thread::Builder::new().name("data-depth".into()).spawn(move || {
-                    let result = crate::depth::book(&symbol, last, demo).map_err(|e| e.to_string());
-                    out.send(Event::Depth { seq, result });
                 });
             }
             Request::News { seq, symbol } => {

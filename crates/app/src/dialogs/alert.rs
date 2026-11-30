@@ -358,17 +358,10 @@ impl AlertForm {
                 }),
             );
             crate::widgets::form_rule(ui, t);
-            stacked(ui, t, tr("Name"), full, |ui| {
-                ui.add(
-                    field(&mut self.alert.name)
-                        .hint_text(app.chart.symbol.ticker())
-                        .desired_width(full),
-                );
-            });
             stacked(ui, t, tr("Message"), full, |ui| {
                 ui.add(
                     crate::widgets::area(&mut self.alert.message)
-                        .hint_text(tr("e.g. {{ticker}} crossed at {{close}}"))
+                        .hint_text(tr("Something to remember"))
                         .desired_rows(2)
                         .desired_width(full),
                 );

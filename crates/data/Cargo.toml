@@ -10,6 +10,7 @@ homepage.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+crc32fast = "1.5"
 crossbeam-channel = "0.5.15"
 flate2 = "1.1"
 jiff = "0.2.37"

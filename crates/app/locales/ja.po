@@ -65,6 +65,9 @@ msgstr "%y年%-m月"
 msgid "%d %b"
 msgstr "%-m月%-d日"
 
+msgid "%d %b %H:%M:%S"
+msgstr "%-m月%-d日 %H:%M:%S"
+
 msgid "%d %b %Y"
 msgstr "%Y年%-m月%-d日"
 
@@ -226,6 +229,9 @@ msgstr "ATR 倍率"
 msgid "ATR length"
 msgstr "ATR 期間"
 
+msgid "AVG"
+msgstr "平均"
+
 msgid "About"
 msgstr "このアプリについて"
 
@@ -357,9 +363,6 @@ msgstr "アラート"
 msgid "Alerts in this file send to {0}."
 msgstr "このファイルのアラートは{0}に送信されます。"
 
-msgid "Alerts log"
-msgstr "アラートログ"
-
 msgid "Alerts only fire while Opentern is open."
 msgstr "アラートはOpenternを開いている間だけ発動します。"
 
@@ -412,6 +415,9 @@ msgstr "南北アメリカ"
 
 msgid "Amount"
 msgstr "金額"
+
+msgid "Amounts in"
+msgstr "数量の単位"
 
 msgid "An alert fired while Opentern was closed"
 msgstr "Opentern終了中にアラートが発動しました"
@@ -506,11 +512,14 @@ msgstr "キリスト昇天祭"
 msgid "Asia-Pacific"
 msgstr "アジア太平洋"
 
-msgid "Ask"
-msgstr "売気配"
-
 msgid "Ask first"
 msgstr "先に確認"
+
+msgid "Asks"
+msgstr "売り板"
+
+msgid "Asks added (+) or pulled (−) in the last {win}"
+msgstr "直近{win}に追加 (+) または取り消し (−) された売り注文"
 
 msgid "Attach files"
 msgstr "ファイルを添付"
@@ -536,6 +545,9 @@ msgstr "自動フィボエクステンション"
 msgid "Auto Fib Retracement"
 msgstr "自動フィボリトレースメント"
 
+msgid "Auto-center"
+msgstr "自動で中央に"
+
 msgid "Average"
 msgstr "平均"
 
@@ -547,6 +559,9 @@ msgstr "平均方向性指数 (ADX)"
 
 msgid "Average True Range"
 msgstr "アベレージトゥルーレンジ (ATR)"
+
+msgid "Average {0}"
+msgstr "平均 {0}"
 
 msgid "Avg"
 msgstr "平均"
@@ -598,6 +613,9 @@ msgstr ""
 
 msgid "BOP"
 msgstr ""
+
+msgid "Back to alerts"
+msgstr "アラートに戻る"
 
 msgid "Back to the cursor"
 msgstr "カーソルに戻る"
@@ -698,8 +716,11 @@ msgstr "最良: {0}  →  {1} ({2})、{3}トレード"
 msgid "Beta"
 msgstr "ベータ"
 
-msgid "Bid"
-msgstr "買気配"
+msgid "Bids"
+msgstr "買い板"
+
+msgid "Bids added (+) or pulled (−) in the last {win}"
+msgstr "直近{win}に追加 (+) または取り消し (−) された買い注文"
 
 #, message
 msgid "Binance has no {0} bars"
@@ -726,8 +747,23 @@ msgstr "ボリンジャーバンド"
 msgid "Bollinger Bands %B"
 msgstr "ボリンジャーバンド %B"
 
+msgid "Book"
+msgstr "板"
+
 msgid "Borders"
 msgstr "枠線"
+
+msgid "Bought"
+msgstr "買われた"
+
+msgid "Bought here by buyers lifting asks, since {since}"
+msgstr "売り板を買い上がった買い手の約定、{since}から"
+
+msgid "Bought minus sold here in the last {win}"
+msgstr "直近{win}のこの価格の買い − 売り"
+
+msgid "Bought minus sold here, since {since}"
+msgstr "この価格の買い − 売り、{since}から"
 
 #, message
 msgid "Bought {qty} {sym} at {price}"
@@ -772,6 +808,9 @@ msgstr "買い注文が約定しました。"
 #, message
 msgid "Bybit has no {0} bars"
 msgstr "Bybitに{0}足はありません"
+
+msgid "B−S"
+msgstr "買−売"
 
 msgid "CAGR"
 msgstr ""
@@ -825,6 +864,15 @@ msgstr "カナダ・デー"
 msgid "Cancel"
 msgstr "キャンセル"
 
+msgid "Cancel the working orders on this symbol"
+msgstr "この銘柄の未約定注文を取り消す"
+
+msgid "Cancel this order"
+msgstr "この注文を取り消す"
+
+msgid "Cancel {orders}"
+msgstr "{orders}件を取り消す"
+
 msgid "Candles"
 msgstr "ローソク足"
 
@@ -842,6 +890,9 @@ msgstr "現金"
 
 msgid "Categories"
 msgstr "カテゴリー"
+
+msgid "Center on the last price"
+msgstr "最終価格を中央に"
 
 msgid "Centered"
 msgstr "中央"
@@ -1053,8 +1104,8 @@ msgstr "キャッシュを消去"
 msgid "Clear everything?"
 msgstr "すべて消去しますか?"
 
-msgid "Clear log"
-msgstr "ログを消去"
+msgid "Clear history"
+msgstr "履歴を消去"
 
 msgid "Clear price cache"
 msgstr "価格キャッシュを消去"
@@ -1083,6 +1134,9 @@ msgstr "閉じる ({0})"
 msgid "Close others"
 msgstr "他を閉じる"
 
+msgid "Close the position at market"
+msgstr "ポジションを成行で決済"
+
 msgid "Close workspace"
 msgstr "ワークスペースを閉じる"
 
@@ -1095,6 +1149,9 @@ msgstr "{0}を決済しました。"
 
 msgid "Closes {0}"
 msgstr "{0}終了"
+
+msgid "Close|position"
+msgstr "決済"
 
 msgid "Close|price"
 msgstr "終値"
@@ -1168,6 +1225,9 @@ msgstr "指数を比較しました"
 
 msgid "Compared with"
 msgstr "比較対象"
+
+msgid "Connecting"
+msgstr "接続中"
 
 msgid "Connection dropped, trying again"
 msgstr "接続が切れました。もう一度試しています"
@@ -1435,6 +1495,9 @@ msgstr "DI 期間"
 msgid "DM"
 msgstr ""
 
+msgid "DOM"
+msgstr ""
+
 msgid "Daily"
 msgstr "日次"
 
@@ -1543,14 +1606,14 @@ msgstr "{0}を削除しました。"
 msgid "Deleted {f}."
 msgstr "{f}を削除しました。"
 
+msgid "Delta"
+msgstr "デルタ"
+
 msgid "Deny"
 msgstr "拒否"
 
 msgid "Depth"
 msgstr "板"
-
-msgid "Depth of market"
-msgstr "板情報"
 
 msgid "Detrended Price Oscillator"
 msgstr "トレンド除去価格オシレーター"
@@ -2207,6 +2270,9 @@ msgstr "高"
 msgid "High-low"
 msgstr "高値-安値"
 
+msgid "Highlight big orders"
+msgstr "大口注文を強調"
+
 msgid "High|price"
 msgstr "高値"
 
@@ -2221,6 +2287,9 @@ msgstr "期間"
 
 msgid "History {0}"
 msgstr "履歴 {0}"
+
+msgid "History|alerts"
+msgstr "履歴"
 
 msgid "Holi"
 msgstr "ホーリー"
@@ -2729,6 +2798,9 @@ msgstr "長期RoCの期間"
 
 msgid "Long position"
 msgstr "買いポジション"
+
+msgid "Long {0}"
+msgstr "ロング {0}"
 
 msgid "Look at the chart"
 msgstr "チャートを見る"
@@ -3537,7 +3609,6 @@ msgstr "OANDA · FXとCFD"
 msgid "OKX has no {0} bars"
 msgstr "OKXに{0}足はありません"
 
-#, message
 msgid "OKX's perpetual order book counts contracts, so it isn't shown. Binance and Bybit perpetuals have one."
 msgstr "OKXの無期限板は枚数表示のため表示されません。BinanceとBybitの無期限にはあります。"
 
@@ -3604,6 +3675,9 @@ msgstr "不透明度"
 msgid "Open Local Network settings"
 msgstr "ローカルネットワーク設定を開く"
 
+msgid "Open Order flow"
+msgstr "オーダーフローを開く"
+
 msgid "Open P&L"
 msgstr "評価損益"
 
@@ -3644,6 +3718,9 @@ msgstr "{0}をエディターで開く"
 
 msgid "Open, high, low and close values"
 msgstr "始値、高値、安値、終値"
+
+msgid "Opened Order flow"
+msgstr "オーダーフローを開いた"
 
 #, message
 msgid "Opened {0}"
@@ -3712,6 +3789,12 @@ msgstr "またはすべてのバーを表示：ストラテジーレポートの
 msgid "Order cancelled."
 msgstr "注文を取り消しました。"
 
+msgid "Order flow"
+msgstr "オーダーフロー"
+
+msgid "Order flow settings"
+msgstr "オーダーフローの設定"
+
 #, message
 msgid "Order moved to {0}."
 msgstr "注文を{0}に移動しました。"
@@ -3769,6 +3852,9 @@ msgstr "概要"
 
 msgid "P&L, worst 5%"
 msgstr "損益 (ワースト5%)"
+
+msgid "PAPER"
+msgstr "ペーパー"
 
 msgid "PAT"
 msgstr "純利益"
@@ -4014,6 +4100,9 @@ msgstr "価格キャッシュ"
 msgid "Price deviation for reversals (%)"
 msgstr "反転の価格偏差 (%)"
 
+msgid "Price grouping"
+msgstr "価格のまとめ"
+
 msgid "Price labels"
 msgstr "価格ラベル"
 
@@ -4185,14 +4274,26 @@ msgstr "キャッシュから読み込み"
 msgid "Read the Strategy Report"
 msgstr "ストラテジーレポートを読む"
 
+msgid "Read the calendar"
+msgstr "カレンダーを読む"
+
 msgid "Read the chart's bars"
 msgstr "チャートの足を読む"
+
+msgid "Read the order book"
+msgstr "板を読む"
+
+msgid "Read the order book's changes"
+msgstr "板の変化を読む"
 
 msgid "Read the scripting guide"
 msgstr "スクリプトガイドを読む"
 
 msgid "Read the seasonality"
 msgstr "季節性を読む"
+
+msgid "Read the trades"
+msgstr "約定を読む"
 
 #, message
 msgid "Read {0}"
@@ -4223,6 +4324,9 @@ msgstr "受信"
 
 msgid "Receiving from {peer}"
 msgstr "{peer}から受信中"
+
+msgid "Reconnecting"
+msgstr "再接続中"
 
 msgid "Rectangle"
 msgstr "長方形"
@@ -4375,6 +4479,9 @@ msgstr "チャート表示をリセット"
 msgid "Reset to default"
 msgstr "デフォルトに戻す"
 
+msgid "Reset traded"
+msgstr "約定をリセット"
+
 msgid "Resize and maximize charts"
 msgstr "チャートのサイズ変更と最大化"
 
@@ -4389,6 +4496,9 @@ msgstr "初期設定に戻す"
 
 msgid "Restore panel"
 msgstr "パネルを元に戻す"
+
+msgid "Resyncing"
+msgstr "再同期中"
 
 msgid "Return"
 msgstr "リターン"
@@ -4470,6 +4580,9 @@ msgstr "ターミナルで実行してください"
 
 msgid "Run-up"
 msgstr "ランアップ"
+
+msgid "Running total from the best price"
+msgstr "最良気配からの累計"
 
 msgid "Running…"
 msgstr "実行中…"
@@ -4779,6 +4892,9 @@ msgstr "短期RoCの期間"
 msgid "Short position"
 msgstr "売りポジション"
 
+msgid "Short {0}"
+msgstr "ショート {0}"
+
 msgid "Show"
 msgstr "表示"
 
@@ -4799,6 +4915,9 @@ msgstr "お気に入り描画ツールバーを表示"
 
 msgid "Show files ({0})"
 msgstr "ファイルを表示 ({0})"
+
+msgid "Show history"
+msgstr "履歴を表示"
 
 msgid "Show in folder"
 msgstr "フォルダーで表示"
@@ -4900,6 +5019,9 @@ msgstr "長期期間"
 msgid "Slow length"
 msgstr "長期期間"
 
+msgid "Small numbers: added (+) or pulled (−) in the last {win}"
+msgstr "小さい数字: 直近{win}に追加 (+) または取り消し (−)"
+
 msgid "Smallest max drawdown"
 msgstr "最小の最大ドローダウン"
 
@@ -4924,6 +5046,15 @@ msgstr "スナップショットを保存しました"
 msgid "Snapshots"
 msgstr "スナップショット"
 
+msgid "Sold"
+msgstr "売られた"
+
+msgid "Sold and bought"
+msgstr "売られた・買われた"
+
+msgid "Sold here by sellers hitting bids, since {since}"
+msgstr "買い板に売り叩いた売り手の約定、{since}から"
+
 #, message
 msgid "Sold {qty} {sym} at {price}"
 msgstr "{sym}を{qty}、{price}で売りました"
@@ -4933,6 +5064,9 @@ msgstr "実線"
 
 msgid "Someone entered the wrong code."
 msgstr "誤ったコードが入力されました。"
+
+msgid "Something to remember"
+msgstr "メモしておきたいこと"
 
 msgid "Something went wrong in the run."
 msgstr "実行中に問題が発生しました。"
@@ -4973,11 +5107,17 @@ msgstr "分割または無償交付"
 msgid "Sports Day"
 msgstr "スポーツの日"
 
+msgid "Spread {0}"
+msgstr "スプレッド {0}"
+
 msgid "Spring Bank Holiday"
 msgstr "春の銀行休業日"
 
 msgid "StDev"
 msgstr "標準偏差"
+
+msgid "Stale"
+msgstr "停滞"
 
 msgid "Standard Deviation"
 msgstr "標準偏差"
@@ -4993,6 +5133,9 @@ msgstr "描画ツールバーの一覧でツールに星を付けると、チャ
 
 msgid "Start"
 msgstr "開始"
+
+msgid "Start Sold and Bought again from now"
+msgstr "売られた・買われたを今からやり直す"
 
 #, message
 msgid "Start a helper: {0}"
@@ -5207,12 +5350,6 @@ msgstr "チャートの画像を撮る"
 msgid "Take a snapshot (Alt+S)"
 msgstr "スナップショットを撮る (Alt+S)"
 
-msgid "Take it off the chart before moving it."
-msgstr "移動する前にチャートから外してください。"
-
-msgid "Take its scripts off the chart before renaming it."
-msgstr "名前を変える前に、そのスクリプトをチャートから外してください。"
-
 msgid "Take profit"
 msgstr "テイクプロフィット"
 
@@ -5406,9 +5543,8 @@ msgstr "この名前の口座はすでにあります。"
 msgid "There's already something called {name} there."
 msgstr "{name}という名前のものがすでにあります。"
 
-#, message
-msgid "There's no free order book for this market. The DOM works for crypto exchanges."
-msgstr "この市場には無料の板情報がありません。板は暗号資産取引所で使えます。"
+msgid "There's no free order book for this market. Crypto exchanges have one."
+msgstr "この市場には無料の板情報がありません。暗号資産の取引所にはあります。"
 
 msgid "There's no image or file on the clipboard."
 msgstr "クリップボードに画像もファイルもありません。"
@@ -5528,11 +5664,20 @@ msgstr "未決済トレード数"
 msgid "Total trades"
 msgstr "総トレード数"
 
+msgid "Trade"
+msgstr "取引"
+
 msgid "Trade #"
 msgstr "トレード番号"
 
+msgid "Trade is on: click a bid to buy there, an ask to sell there. Paper trading only."
+msgstr "取引オン: 買い板をクリックでその価格で買い、売り板をクリックでその価格で売り。ペーパートレードのみ。"
+
 msgid "Trade {0} · {1}"
 msgstr "トレード {0} · {1}"
+
+msgid "Traded"
+msgstr "約定"
 
 msgid "Trades"
 msgstr "トレード"
@@ -5542,6 +5687,9 @@ msgstr "トレード分析"
 
 msgid "Trading Sessions"
 msgstr "取引セッション"
+
+msgid "Trading pauses until the book is live"
+msgstr "板がライブになるまで取引は止まります"
 
 msgid "Trading range"
 msgstr "取引期間"
@@ -5605,6 +5753,9 @@ msgstr "火"
 
 msgid "Tuesday"
 msgstr "火曜日"
+
+msgid "Turn on to trade from the ladder (paper only)"
+msgstr "オンにすると板から取引できます (ペーパーのみ)"
 
 msgid "Type"
 msgstr "種類"
@@ -5864,6 +6015,9 @@ msgstr ""
 msgid "WMA Length"
 msgstr "WMA 期間"
 
+msgid "Waiting at this price"
+msgstr "この価格で待機中"
+
 msgid "Waiting for Windows"
 msgstr "Windowsを待っています"
 
@@ -5872,6 +6026,18 @@ msgstr "もう一方のデバイスを待っています"
 
 msgid "Waiting for your answer"
 msgstr "回答を待っています"
+
+msgid "Waiting to buy"
+msgstr "買い待ち"
+
+msgid "Waiting to buy. Click a row here to buy at that price."
+msgstr "買い待ち。ここの行をクリックするとその価格で買います。"
+
+msgid "Waiting to sell"
+msgstr "売り待ち"
+
+msgid "Waiting to sell. Click a row here to sell at that price."
+msgstr "売り待ち。ここの行をクリックするとその価格で売ります。"
 
 msgid "Walk-forward"
 msgstr "ウォークフォワード"
@@ -5972,6 +6138,9 @@ msgstr "ウィリアムズ・フラクタル"
 
 msgid "Win %"
 msgstr "勝率 %"
+
+msgid "Window"
+msgstr "期間"
 
 msgid "Windows didn't allow it. Try again"
 msgstr "Windowsが許可しませんでした。再試行"
@@ -6186,9 +6355,6 @@ msgstr "例: Nifty Auto"
 msgid "e.g. Swing setup"
 msgstr "例: スイング設定"
 
-msgid "e.g. {{ticker}} crossed at {{close}}"
-msgstr "例: {{ticker}} が {{close}} で交差"
-
 msgid "from"
 msgstr "開始"
 
@@ -6292,9 +6458,6 @@ msgstr "{0} ({1})\n{bars}本、{time}"
 msgid "{0} MB of prices on this computer"
 msgstr "このコンピューターに{0} MBの価格"
 
-msgid "{0} alerts fired"
-msgstr "{0}件のアラートが発動"
-
 #, message
 msgid "{0} bars aren't available for this symbol."
 msgstr "この銘柄では{0}足を利用できません。"
@@ -6367,6 +6530,7 @@ msgstr "{took}で{0}銘柄、{1}銘柄は実行できませんでした。"
 msgid "{0} windows in {took}."
 msgstr "{took}で{0}期間。"
 
+#, message
 msgid "{0} {1} {2} at {3}"
 msgstr "{0} {1} {2} @ {3}"
 
@@ -6550,9 +6714,6 @@ msgstr "{text}\n{0}\n過去の価格は調整済み"
 msgid "{tip}\nClick to put the best of these on the chart"
 msgstr "{tip}\nクリックで最良の値をチャートに適用"
 
-msgid "{tip} {0} at {1}"
-msgstr "{tip} {0} @ {1}"
-
 #, message
 msgid "{title} {0} the price"
 msgstr "{title} {0} 価格"
@@ -6560,11 +6721,15 @@ msgstr "{title} {0} 価格"
 msgid "{unsaved} scripts have unsaved changes. Save them to include them."
 msgstr "{unsaved}個のスクリプトに未保存の変更があります。含めるには保存してください。"
 
+#, message
 msgid "{what} placed."
 msgstr "{what}を発注しました。"
 
 msgid "{what}, and Python has full access to this computer. Nothing will run until you press Run in the Script Editor."
 msgstr "{what}。Pythonはこのコンピューターに完全にアクセスできます。スクリプトエディターで「実行」を押すまで何も実行されません。"
+
+msgid "{word} · made-up book (demo)"
+msgstr "{word} · 架空の板 (デモ)"
 
 msgid "{w} windows × {p} runs on the chart's {n} bars."
 msgstr "チャートの{n}本で、{w}期間 × {p}回。"

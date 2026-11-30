@@ -13,6 +13,7 @@ pub mod auth;
 pub mod codex;
 pub mod control;
 pub mod effort;
+pub mod flow;
 pub mod mark;
 pub mod markets;
 pub mod more;
@@ -289,6 +290,13 @@ pub struct Claude {
     pub limits: Vec<Window>,
     pub limits_at: i64,
     pub input: String,
+    /// Where the panel was drawn and whether its prompt box showed, last
+    /// frame.
+    pub panel: Option<egui::Rect>,
+    pub prompt_shown: bool,
+    /// The last click was in the panel (on a message, selecting text):
+    /// typing then goes to the prompt box, not to symbol search.
+    pub typing_home: bool,
     /// The mode and model new chats start with (the last ones picked).
     pub mode: Mode,
     pub model: String,
@@ -1356,6 +1364,44 @@ impl App {
         list
     }
 
+    /// Notes whether a click landed in the agent panel (before the panels
+    /// draw, against last frame's place).
+    pub(crate) fn claude_note_click(&mut self, ctx: &egui::Context) {
+        let Some(at) = ctx.input(|i| i.pointer.any_pressed().then(|| i.pointer.press_origin()).flatten()) else {
+            return;
+        };
+        self.claude.typing_home = self.layout.widget == Some(crate::shell::Widget::Claude)
+            && self.claude.panel.is_some_and(|r| r.contains(at));
+    }
+
+    /// Text typed with nothing focused, after a click in the panel: the
+    /// prompt box takes focus, cursor at the end, and (drawn later this
+    /// frame) takes the text. True when it did.
+    pub(crate) fn claude_type_on(&mut self, ctx: &egui::Context) -> bool {
+        let (chord, typed) = ctx.input(|i| {
+            let typed: String = i
+                .events
+                .iter()
+                .filter_map(|e| match e {
+                    egui::Event::Text(s) => Some(s.as_str()),
+                    _ => None,
+                })
+                .collect();
+            (i.modifiers.alt || i.modifiers.command || i.modifiers.ctrl, typed)
+        });
+        // 1–3 answer a question the agent asked (`claude_widget`).
+        if chord || typed.is_empty() || (self.claude.waiting() && matches!(typed.as_str(), "1" | "2" | "3")) {
+            return false;
+        }
+        let id = egui::Id::new("claude-input");
+        let mut state = egui::TextEdit::load_state(ctx, id).unwrap_or_default();
+        let end = egui::text::CCursor::new(self.claude.input.chars().count());
+        state.cursor.set_char_range(Some(egui::text::CCursorRange::one(end)));
+        state.store(ctx, id);
+        ctx.memory_mut(|m| m.request_focus(id));
+        true
+    }
+
     pub(crate) fn claude_widget(&mut self, ui: &mut Ui, t: &Theme) {
         self.claude_load();
         self.claude.unseen = false;
@@ -1375,6 +1421,8 @@ impl App {
         };
         let now = ui.input(|i| i.time);
         let full = ui.max_rect();
+        self.claude.panel = Some(full);
+        self.claude.prompt_shown = false;
         if self.claude.agent.is_none() {
             self.claude_picker(ui, t, now);
             return;
@@ -2610,6 +2658,7 @@ impl App {
                     .max_height(MAX_LINES * LINE_H)
                     .stick_to_bottom(true)
                     .show(ui, |ui| {
+                        self.claude.prompt_shown = true;
                         ui.add(
                             egui::TextEdit::multiline(&mut self.claude.input)
                                 .id(input_id)
@@ -3291,6 +3340,16 @@ pub fn tool_label(name: &str, input: &Value, asking: bool) -> Option<String> {
         "alerts" => (msg!("Alerts: {}", s("action")), msg!("Alerts: {}", s("action"))),
         "open_panel" => (msg!("Opened {}", s("tab")), msg!("Open {}", s("tab"))),
         "seasonality" => (nt!("Read the seasonality").into(), nt!("Read the seasonality").into()),
+        "calendar" => (nt!("Read the calendar").into(), nt!("Read the calendar").into()),
+        "order_flow" => match s("action").as_str() {
+            "open" => (nt!("Opened Order flow").into(), nt!("Open Order flow").into()),
+            "delta" => (
+                nt!("Read the order book's changes").into(),
+                nt!("Read the order book's changes").into(),
+            ),
+            "traded" | "trades" => (nt!("Read the trades").into(), nt!("Read the trades").into()),
+            _ => (nt!("Read the order book").into(), nt!("Read the order book").into()),
+        },
         "custom_index" => match s("action").as_str() {
             "create" => (
                 msg!("Made the index {}", s("name")),
@@ -3404,6 +3463,8 @@ fn tool_icon(name: &str) -> &'static str {
         "alerts" => ph::ALARM,
         "open_panel" => ph::LAYOUT,
         "seasonality" => ph::CALENDAR_BLANK,
+        "calendar" => ph::CALENDAR_DOTS,
+        "order_flow" => ph::ROWS,
         "custom_index" => ph::CHART_PIE_SLICE,
         _ => ph::WRENCH,
     }
@@ -5177,6 +5238,39 @@ mod tests {
     /// Ctrl+V with no text to paste looks for an image (egui-winit eats
     /// the press, so only the V's release arrives); a typed "v" or a text
     /// paste doesn't. Shift+Enter is a new line, not a send.
+    /// A click in the panel (a message, selected text) takes focus off the
+    /// prompt box; typing after it goes on in the box, not to symbol
+    /// search. After a click on the chart, typing searches as before.
+    #[test]
+    fn typing_after_a_click_in_the_panel_goes_to_the_prompt() {
+        let mut d = crate::drive::Driver::new("claude-type-on");
+        d.app.layout.widget = Some(crate::shell::Widget::Claude);
+        d.app.claude_load();
+        d.app.claude.agent = Some(Agent::Claude);
+        d.app.claude.cli = Some(Some(PathBuf::from("claude")));
+        d.app.claude.auth.insert(Agent::Claude, auth::Auth::In);
+        for _ in 0..20 {
+            d.frame(vec![]);
+        }
+        let panel = d.app.claude.panel.expect("the panel drew");
+        assert!(d.app.claude.prompt_shown);
+        d.click(panel.center_top() + vec2(0.0, 120.0));
+        d.frame(vec![]);
+        assert!(!d.ctx.memory(|m| m.has_focus(egui::Id::new("claude-input"))));
+        d.frame(vec![egui::Event::Text("h".into())]);
+        d.frame(vec![egui::Event::Text("i".into())]);
+        assert!(d.app.modal.is_none(), "no symbol search");
+        assert_eq!(d.app.claude.input, "hi");
+        assert!(d.ctx.memory(|m| m.has_focus(egui::Id::new("claude-input"))));
+        // The chart, then typing: symbol search.
+        d.ctx.memory_mut(|m| m.surrender_focus(egui::Id::new("claude-input")));
+        d.click(egui::pos2(panel.left() - 300.0, panel.center().y));
+        d.frame(vec![]);
+        d.frame(vec![egui::Event::Text("b".into())]);
+        assert!(matches!(d.app.modal, Some(crate::dialogs::Modal::Symbol(_))));
+        assert_eq!(d.app.claude.input, "hi");
+    }
+
     #[test]
     fn ctrl_v_and_shift_enter() {
         let mut d = crate::drive::Driver::new("claude-ctrlv");

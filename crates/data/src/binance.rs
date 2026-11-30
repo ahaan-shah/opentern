@@ -100,6 +100,16 @@ fn websocket(path: &str) -> Result<(provider::Socket, std::net::TcpStream)> {
     Err(last)
 }
 
+/// A spot market-data websocket on `path` (the order book uses this).
+pub(crate) fn spot_websocket(path: &str) -> Result<(provider::Socket, std::net::TcpStream)> {
+    websocket(path)
+}
+
+/// A futures market-data websocket on `path`.
+pub(crate) fn futures_websocket(path: &str) -> Result<(provider::Socket, std::net::TcpStream)> {
+    provider::websocket(FSTREAM.0, FSTREAM.1, path)
+}
+
 /// Binance's name for an interval, if it has one.
 pub fn interval(tf: Timeframe) -> Option<String> {
     use opentern_core::Unit::*;

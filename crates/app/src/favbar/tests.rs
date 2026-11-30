@@ -358,6 +358,21 @@ fn the_arrangement_remembers_the_bar() {
 }
 
 #[test]
+fn an_arrangement_with_the_old_alerts_log_tab_still_loads() {
+    // As eframe stores it (RON), and as JSON.
+    let ron_saved = "(widget_w:300.0,tab:Some(AlertLog),panel_h:333.0,toolbar:true)";
+    let a: Arrangement = ron::from_str(ron_saved).unwrap();
+    assert_eq!(a.tab, None);
+    assert_eq!((a.widget_w, a.panel_h, a.toolbar), (300.0, 333.0, true));
+    let a: Arrangement = ron::from_str("(tab:Some(Paper))").unwrap();
+    assert_eq!(a.tab, Some(Tab::Paper));
+    let a: Arrangement = serde_json::from_str(r#"{"tab":"AlertLog","panel_h":333.0}"#).unwrap();
+    assert_eq!((a.tab, a.panel_h), (None, 333.0));
+    let a: Arrangement = serde_json::from_str(r#"{"tab":"Editor"}"#).unwrap();
+    assert_eq!(a.tab, Some(Tab::Editor));
+}
+
+#[test]
 fn every_tool_key_round_trips() {
     for tool in Tool::ALL {
         assert_eq!(Tool::from_key(&tool.key()), Some(tool));

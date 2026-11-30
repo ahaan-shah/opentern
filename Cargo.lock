@@ -3282,6 +3282,7 @@ dependencies = [
  "rayon",
  "resvg",
  "rfd",
+ "ron",
  "serde",
  "serde_json",
  "sys-locale",
@@ -3316,6 +3317,7 @@ dependencies = [
 name = "opentern-data"
 version = "0.3.9"
 dependencies = [
+ "crc32fast",
  "crossbeam-channel",
  "flate2",
  "jiff",

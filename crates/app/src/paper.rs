@@ -908,7 +908,7 @@ impl App {
                         (last.map(num).unwrap_or("—".into()), t.text2),
                         (pnl.map(signed).unwrap_or("—".into()), tone(t, pnl.unwrap_or(0.0))),
                     ];
-                    if row_with_action(ui, t, &cols, &cells, tr("Close")) {
+                    if row_with_action(ui, t, &cols, &cells, trc("position", "Close")) {
                         close = Some((p.symbol.clone(), last));
                     }
                 }

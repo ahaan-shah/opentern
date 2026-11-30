@@ -548,6 +548,41 @@ impl App {
             } else if part == "alert-lines" || part == "alert-lines:menu" {
                 self.still_alert_lines = true;
                 self.still_alert_menu = part.ends_with(":menu");
+            } else if let Some(tab) = part.strip_prefix("dom:") {
+                // The Order flow panel on a tab (`dom:book|delta|dom`,
+                // `dom:trade` = the DOM with Trade on).
+                use crate::dom::DomTab;
+                self.layout.widget = Some(crate::shell::Widget::Dom);
+                let tab = match tab {
+                    "delta" => DomTab::Delta,
+                    "dom" | "trade" => DomTab::Dom,
+                    _ => DomTab::Book,
+                };
+                self.dom.still(tab, part.ends_with("trade"));
+            } else if part == "alert-history" {
+                // The Alerts panel's history, with made-up entries (not saved).
+                self.layout.widget = Some(crate::shell::Widget::Alerts);
+                self.alerts.history = true;
+                let now = crate::alerts::now_ms();
+                for (k, (name, message)) in [
+                    ("BTCUSDT", "BTCUSDT — Price crossing 81650"),
+                    (
+                        "ETH breakout",
+                        "Watch the volume on the retest before adding to the position",
+                    ),
+                    ("AAPL", "AAPL — Price crossing 231.5"),
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    self.alerts.log.push(crate::alerts::Fired {
+                        alert_id: k as i64,
+                        name: name.into(),
+                        symbol: name.into(),
+                        time: now - k as i64 * 3_600_000,
+                        message: message.into(),
+                    });
+                }
             } else if part == "note" {
                 // A sample notification, for screenshots of the widget.
                 self.notify(
@@ -1926,7 +1961,6 @@ impl App {
                     result,
                 } => self.fetched(seq, &symbol, tf, result),
                 e @ (Event::Hotlist { .. } | Event::News { .. }) => self.side_event(e),
-                Event::Depth { seq, result } => self.dom_event(seq, result),
                 Event::Overview { seq, market, result } => self.overview_event(seq, market, result),
                 Event::OverviewPrices { seq, market, result } => self.overview_prices(seq, market, result),
                 Event::Fundamentals { symbol, result, .. } => self.indices_fundamentals(&symbol, result),
@@ -2043,6 +2077,15 @@ impl App {
             if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
                 self.settings = None;
             }
+            return;
+        }
+        // After a click in the agent panel (on a message, selecting its
+        // text), typing goes on in its prompt box, not to symbol search.
+        if self.claude.typing_home
+            && self.claude.prompt_shown
+            && self.layout.widget == Some(crate::shell::Widget::Claude)
+            && self.claude_type_on(ctx)
+        {
             return;
         }
         let events = ctx.input(|i| i.events.clone());
@@ -2296,6 +2339,7 @@ impl App {
         self.python_notice();
         self.refresh_strategies();
         self.poll_paper();
+        self.dom_tick();
         self.poll_funding();
         self.alert_lines();
         self.poll_other_charts();
@@ -2310,6 +2354,7 @@ impl App {
         self.poll_alerts();
         self.poll_claude();
         self.poll_overview(&ctx);
+        self.claude_note_click(&ctx);
         self.shortcuts(&ctx);
         self.shell(ui);
         self.drawing_bar(&ctx);

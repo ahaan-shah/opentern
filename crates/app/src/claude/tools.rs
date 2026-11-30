@@ -286,6 +286,25 @@ pub fn specs() -> Value {
             &["tab"]
         ),
         tool(
+            "calendar",
+            "The Calendar panel (read only): market holidays, early closes and special sessions (e.g. Muhurat trading) in the next days, and the active chart symbol's dividends, splits and earnings (reported EPS against the estimate, and the next report). Without markets: the chart's exchange, the US and India.",
+            json!({
+                "markets": {"type": "array", "items": {"type": "string"}, "description": "us, india, all, or an exchange's city: london, frankfurt, paris, zurich, tokyo, hong kong, shanghai, seoul, taipei, singapore, sydney, toronto, sao paulo."},
+                "days": {"type": "integer", "description": "How far ahead (default 120, at most 365)."},
+            }),
+            &[]
+        ),
+        tool(
+            "order_flow",
+            "The Order flow panel: the live order book and trades of the active chart's crypto symbol, from its exchange (stocks and forex have none). Actions: book {levels?, group?} what's waiting, grouped, with running totals (the Book tab); delta {window?: 5s|30s|1m|5m, levels?} per price around the last trade: bids and asks added or pulled, bought and sold, over the window (the Delta tab); traded {levels?} bought and sold at each price since the panel started or was reset (the DOM tab's Sold and Bought); trades {seconds?: at most 300} the tape a second at a time; open {tab?: book|delta|dom} shows the panel. levels: per side (default 20, at most 100); group: the price step, one of group_choices. Amounts are in the base asset. The feed starts if the panel is closed; the first read can wait a few seconds.",
+            json!({
+                "action": s("book, delta, traded, trades or open."),
+                "levels": t("integer"), "group": t("number"), "window": t("string"),
+                "seconds": t("integer"), "tab": t("string"),
+            }),
+            &["action"]
+        ),
+        tool(
             "seasonality",
             "The Seasonality tab: the active chart symbol's monthly returns (% each month vs the month before, whole_year vs last year's close), a row per year, and per column how many rises and falls and the average. Open another symbol first to see its. from_year/to_year pick the years (and move the tab's slider); without them, the years the tab shows.",
             json!({"from_year": t("integer"), "to_year": t("integer")}),
@@ -561,6 +580,8 @@ impl App {
             "workspaces" => self.tool_workspaces(a),
             "open_panel" => self.tool_open_panel(a),
             "seasonality" => return self.tool_seasonality((chat, request, id), a),
+            "calendar" => self.tool_calendar(a),
+            "order_flow" => return self.tool_order_flow((chat, request, id), a),
             "custom_index" => return self.tool_custom_index((chat, request, id), a),
             "market_overview" => return self.tool_overview((chat, request, id), a),
             other => error(format!("Opentern has no tool called {other}.")),

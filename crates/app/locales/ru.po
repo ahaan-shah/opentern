@@ -65,6 +65,9 @@ msgstr "%b '%y"
 msgid "%d %b"
 msgstr "%d %b"
 
+msgid "%d %b %H:%M:%S"
+msgstr ""
+
 msgid "%d %b %Y"
 msgstr "%d %b %Y"
 
@@ -226,6 +229,9 @@ msgstr "Множитель ATR"
 msgid "ATR length"
 msgstr "Длина ATR"
 
+msgid "AVG"
+msgstr "СР"
+
 msgid "About"
 msgstr "О программе"
 
@@ -357,9 +363,6 @@ msgstr "Оповещения"
 msgid "Alerts in this file send to {0}."
 msgstr "Оповещения из этого файла отправляются на {0}."
 
-msgid "Alerts log"
-msgstr "Журнал оповещений"
-
 msgid "Alerts only fire while Opentern is open."
 msgstr "Оповещения срабатывают, только пока Opentern открыт."
 
@@ -412,6 +415,9 @@ msgstr "Америка"
 
 msgid "Amount"
 msgstr "Сумма"
+
+msgid "Amounts in"
+msgstr "Объём в"
 
 msgid "An alert fired while Opentern was closed"
 msgstr "Пока Opentern был закрыт, сработало оповещение"
@@ -506,11 +512,14 @@ msgstr "Вознесение"
 msgid "Asia-Pacific"
 msgstr "Азия и Океания"
 
-msgid "Ask"
-msgstr "Продажа"
-
 msgid "Ask first"
 msgstr "Сначала спрашивать"
+
+msgid "Asks"
+msgstr "Аски"
+
+msgid "Asks added (+) or pulled (−) in the last {win}"
+msgstr "Аски, добавленные (+) или снятые (−) за последние {win}"
 
 msgid "Attach files"
 msgstr "Прикрепить файлы"
@@ -536,6 +545,9 @@ msgstr "Авторасширение Фибоначчи"
 msgid "Auto Fib Retracement"
 msgstr "Автокоррекция Фибоначчи"
 
+msgid "Auto-center"
+msgstr "Автоцентровка"
+
 msgid "Average"
 msgstr "Среднее"
 
@@ -547,6 +559,9 @@ msgstr "Средний индекс направленности (ADX)"
 
 msgid "Average True Range"
 msgstr "Средний истинный диапазон (ATR)"
+
+msgid "Average {0}"
+msgstr "Средняя {0}"
 
 msgid "Avg"
 msgstr "Сред."
@@ -598,6 +613,9 @@ msgstr ""
 
 msgid "BOP"
 msgstr ""
+
+msgid "Back to alerts"
+msgstr "Назад к оповещениям"
 
 msgid "Back to the cursor"
 msgstr "Вернуться к курсору"
@@ -698,8 +716,11 @@ msgstr "Лучший: {0}  →  {1} ({2}), сделок: {3}"
 msgid "Beta"
 msgstr "Бета"
 
-msgid "Bid"
-msgstr "Покупка"
+msgid "Bids"
+msgstr "Биды"
+
+msgid "Bids added (+) or pulled (−) in the last {win}"
+msgstr "Биды, добавленные (+) или снятые (−) за последние {win}"
 
 #, message
 msgid "Binance has no {0} bars"
@@ -726,8 +747,23 @@ msgstr "Полосы Боллинджера"
 msgid "Bollinger Bands %B"
 msgstr "Полосы Боллинджера %B"
 
+msgid "Book"
+msgstr "Стакан"
+
 msgid "Borders"
 msgstr "Границы"
+
+msgid "Bought"
+msgstr "Куплено"
+
+msgid "Bought here by buyers lifting asks, since {since}"
+msgstr "Куплено здесь покупателями по аскам, с {since}"
+
+msgid "Bought minus sold here in the last {win}"
+msgstr "Куплено минус продано здесь за последние {win}"
+
+msgid "Bought minus sold here, since {since}"
+msgstr "Куплено минус продано здесь, с {since}"
 
 #, message
 msgid "Bought {qty} {sym} at {price}"
@@ -772,6 +808,9 @@ msgstr "Заявка на покупку исполнена."
 #, message
 msgid "Bybit has no {0} bars"
 msgstr "У Bybit нет баров {0}"
+
+msgid "B−S"
+msgstr "П−П"
 
 msgid "CAGR"
 msgstr ""
@@ -825,6 +864,15 @@ msgstr "День Канады"
 msgid "Cancel"
 msgstr "Отмена"
 
+msgid "Cancel the working orders on this symbol"
+msgstr "Отменить активные заявки по этому символу"
+
+msgid "Cancel this order"
+msgstr "Отменить эту заявку"
+
+msgid "Cancel {orders}"
+msgstr "Отменить: {orders}"
+
 msgid "Candles"
 msgstr "Свечи"
 
@@ -842,6 +890,9 @@ msgstr "Наличные"
 
 msgid "Categories"
 msgstr "Категории"
+
+msgid "Center on the last price"
+msgstr "Центрировать на последней цене"
 
 msgid "Centered"
 msgstr "По центру"
@@ -1053,8 +1104,8 @@ msgstr "Очистить кэш"
 msgid "Clear everything?"
 msgstr "Очистить всё?"
 
-msgid "Clear log"
-msgstr "Очистить журнал"
+msgid "Clear history"
+msgstr "Очистить историю"
 
 msgid "Clear price cache"
 msgstr "Очистить кэш цен"
@@ -1083,6 +1134,9 @@ msgstr "Закрыть ({0})"
 msgid "Close others"
 msgstr "Закрыть остальные"
 
+msgid "Close the position at market"
+msgstr "Закрыть позицию по рынку"
+
 msgid "Close workspace"
 msgstr "Закрыть рабочую область"
 
@@ -1095,6 +1149,9 @@ msgstr "{0}: закрыто."
 
 msgid "Closes {0}"
 msgstr "Закрытие в {0}"
+
+msgid "Close|position"
+msgstr "Закрыть"
 
 msgid "Close|price"
 msgstr "Закрытие"
@@ -1168,6 +1225,9 @@ msgstr "Индексы сравнены"
 
 msgid "Compared with"
 msgstr "В сравнении с"
+
+msgid "Connecting"
+msgstr "Подключение"
 
 msgid "Connection dropped, trying again"
 msgstr "Соединение прервалось, повторная попытка"
@@ -1435,6 +1495,9 @@ msgstr "Длина DI"
 msgid "DM"
 msgstr ""
 
+msgid "DOM"
+msgstr ""
+
 msgid "Daily"
 msgstr "Дневной"
 
@@ -1543,14 +1606,14 @@ msgstr "{0}: удалено."
 msgid "Deleted {f}."
 msgstr "{f}: удалено."
 
+msgid "Delta"
+msgstr "Дельта"
+
 msgid "Deny"
 msgstr "Отклонить"
 
 msgid "Depth"
 msgstr "Глубина"
-
-msgid "Depth of market"
-msgstr "Стакан заявок"
 
 msgid "Detrended Price Oscillator"
 msgstr "Осциллятор цены без тренда"
@@ -2207,6 +2270,9 @@ msgstr "Высокое"
 msgid "High-low"
 msgstr "Максимум-минимум"
 
+msgid "Highlight big orders"
+msgstr "Выделять крупные заявки"
+
 msgid "High|price"
 msgstr "Максимум"
 
@@ -2221,6 +2287,9 @@ msgstr "История"
 
 msgid "History {0}"
 msgstr "История {0}"
+
+msgid "History|alerts"
+msgstr "История"
 
 msgid "Holi"
 msgstr "Холи"
@@ -2729,6 +2798,9 @@ msgstr "Длина длинного RoC"
 
 msgid "Long position"
 msgstr "Длинная позиция"
+
+msgid "Long {0}"
+msgstr "Лонг {0}"
 
 msgid "Look at the chart"
 msgstr "Посмотреть график"
@@ -3537,7 +3609,6 @@ msgstr "OANDA · форекс и CFD"
 msgid "OKX has no {0} bars"
 msgstr "У OKX нет баров {0}"
 
-#, message
 msgid "OKX's perpetual order book counts contracts, so it isn't shown. Binance and Bybit perpetuals have one."
 msgstr "Стакан бессрочных контрактов OKX считает контракты, поэтому не показан. У Binance и Bybit он есть."
 
@@ -3604,6 +3675,9 @@ msgstr "Непрозрачность"
 msgid "Open Local Network settings"
 msgstr "Открыть настройки локальной сети"
 
+msgid "Open Order flow"
+msgstr "Открыть поток ордеров"
+
 msgid "Open P&L"
 msgstr "Открытая P&L"
 
@@ -3644,6 +3718,9 @@ msgstr "Открыть {0} в редакторе"
 
 msgid "Open, high, low and close values"
 msgstr "Значения открытия, максимума, минимума и закрытия"
+
+msgid "Opened Order flow"
+msgstr "Открыл поток ордеров"
 
 #, message
 msgid "Opened {0}"
@@ -3712,6 +3789,12 @@ msgstr "Или показывает все бары: выберите перек
 msgid "Order cancelled."
 msgstr "Заявка отменена."
 
+msgid "Order flow"
+msgstr "Поток ордеров"
+
+msgid "Order flow settings"
+msgstr "Настройки потока ордеров"
+
 #, message
 msgid "Order moved to {0}."
 msgstr "Заявка перенесена на {0}."
@@ -3769,6 +3852,9 @@ msgstr "Обзор"
 
 msgid "P&L, worst 5%"
 msgstr "P&L, худшие 5%"
+
+msgid "PAPER"
+msgstr "БУМАЖНАЯ"
 
 msgid "PAT"
 msgstr "Чистая прибыль"
@@ -4014,6 +4100,9 @@ msgstr "Кэш цен"
 msgid "Price deviation for reversals (%)"
 msgstr "Отклонение цены для разворота (%)"
 
+msgid "Price grouping"
+msgstr "Группировка цен"
+
 msgid "Price labels"
 msgstr "Метки цен"
 
@@ -4185,14 +4274,26 @@ msgstr "Прочитано из кэша"
 msgid "Read the Strategy Report"
 msgstr "Прочитать отчёт о стратегии"
 
+msgid "Read the calendar"
+msgstr "Прочитать календарь"
+
 msgid "Read the chart's bars"
 msgstr "Прочитать бары графика"
+
+msgid "Read the order book"
+msgstr "Прочитать стакан"
+
+msgid "Read the order book's changes"
+msgstr "Прочитать изменения стакана"
 
 msgid "Read the scripting guide"
 msgstr "Прочитать руководство по скриптам"
 
 msgid "Read the seasonality"
 msgstr "Прочитать сезонность"
+
+msgid "Read the trades"
+msgstr "Прочитать сделки"
 
 #, message
 msgid "Read {0}"
@@ -4223,6 +4324,9 @@ msgstr "Получить"
 
 msgid "Receiving from {peer}"
 msgstr "Получение от {peer}"
+
+msgid "Reconnecting"
+msgstr "Переподключение"
 
 msgid "Rectangle"
 msgstr "Прямоугольник"
@@ -4375,6 +4479,9 @@ msgstr "Сбросить вид графика"
 msgid "Reset to default"
 msgstr "Сбросить по умолчанию"
 
+msgid "Reset traded"
+msgstr "Сбросить сделки"
+
 msgid "Resize and maximize charts"
 msgstr "Меняйте размер графиков и разворачивайте их"
 
@@ -4389,6 +4496,9 @@ msgstr "Вернуть заводские настройки"
 
 msgid "Restore panel"
 msgstr "Восстановить панель"
+
+msgid "Resyncing"
+msgstr "Пересинхронизация"
 
 msgid "Return"
 msgstr "Доходность"
@@ -4470,6 +4580,9 @@ msgstr "Выполните это в терминале"
 
 msgid "Run-up"
 msgstr "Рост"
+
+msgid "Running total from the best price"
+msgstr "Накопленный итог от лучшей цены"
 
 msgid "Running…"
 msgstr "Выполняется…"
@@ -4779,6 +4892,9 @@ msgstr "Длина короткого RoC"
 msgid "Short position"
 msgstr "Короткая позиция"
 
+msgid "Short {0}"
+msgstr "Шорт {0}"
+
 msgid "Show"
 msgstr "Показать"
 
@@ -4799,6 +4915,9 @@ msgstr "Показать панель избранных инструменто�
 
 msgid "Show files ({0})"
 msgstr "Показать файлы ({0})"
+
+msgid "Show history"
+msgstr "Показать историю"
 
 msgid "Show in folder"
 msgstr "Показать в папке"
@@ -4900,6 +5019,9 @@ msgstr "Медленная длина"
 msgid "Slow length"
 msgstr "Медленная длина"
 
+msgid "Small numbers: added (+) or pulled (−) in the last {win}"
+msgstr "Мелкие числа: добавлено (+) или снято (−) за последние {win}"
+
 msgid "Smallest max drawdown"
 msgstr "Наименьшая макс. просадка"
 
@@ -4924,6 +5046,15 @@ msgstr "Снимок сохранён"
 msgid "Snapshots"
 msgstr "Снимки"
 
+msgid "Sold"
+msgstr "Продано"
+
+msgid "Sold and bought"
+msgstr "Продано и куплено"
+
+msgid "Sold here by sellers hitting bids, since {since}"
+msgstr "Продано здесь продавцами по бидам, с {since}"
+
 #, message
 msgid "Sold {qty} {sym} at {price}"
 msgstr "Продано {qty} {sym} по {price}"
@@ -4933,6 +5064,9 @@ msgstr "Сплошная"
 
 msgid "Someone entered the wrong code."
 msgstr "Кто-то ввёл неверный код."
+
+msgid "Something to remember"
+msgstr "Что нужно запомнить"
 
 msgid "Something went wrong in the run."
 msgstr "При прогоне что-то пошло не так."
@@ -4973,11 +5107,17 @@ msgstr "Сплит или бонус"
 msgid "Sports Day"
 msgstr "День спорта"
 
+msgid "Spread {0}"
+msgstr "Спред {0}"
+
 msgid "Spring Bank Holiday"
 msgstr "Весенний банковский выходной"
 
 msgid "StDev"
 msgstr "Ст. откл."
+
+msgid "Stale"
+msgstr "Устарело"
 
 msgid "Standard Deviation"
 msgstr "Стандартное отклонение"
@@ -4993,6 +5133,9 @@ msgstr "Отметьте инструменты звёздочкой в спис
 
 msgid "Start"
 msgstr "Начало"
+
+msgid "Start Sold and Bought again from now"
+msgstr "Начать Продано и Куплено заново с этого момента"
 
 #, message
 msgid "Start a helper: {0}"
@@ -5207,12 +5350,6 @@ msgstr "Сделать снимок графика"
 msgid "Take a snapshot (Alt+S)"
 msgstr "Сделать снимок (Alt+S)"
 
-msgid "Take it off the chart before moving it."
-msgstr "Уберите его с графика перед перемещением."
-
-msgid "Take its scripts off the chart before renaming it."
-msgstr "Уберите его скрипты с графика перед переименованием."
-
 msgid "Take profit"
 msgstr "Тейк-профит"
 
@@ -5406,9 +5543,8 @@ msgstr "Счёт с таким именем уже есть."
 msgid "There's already something called {name} there."
 msgstr "Там уже есть {name}."
 
-#, message
-msgid "There's no free order book for this market. The DOM works for crypto exchanges."
-msgstr "Для этого рынка нет бесплатного стакана. Стакан работает для криптобирж."
+msgid "There's no free order book for this market. Crypto exchanges have one."
+msgstr "Для этого рынка нет бесплатного стакана. У криптобирж он есть."
 
 msgid "There's no image or file on the clipboard."
 msgstr "В буфере обмена нет изображения или файла."
@@ -5528,11 +5664,20 @@ msgstr "Всего открытых сделок"
 msgid "Total trades"
 msgstr "Всего сделок"
 
+msgid "Trade"
+msgstr "Торговля"
+
 msgid "Trade #"
 msgstr "Сделка №"
 
+msgid "Trade is on: click a bid to buy there, an ask to sell there. Paper trading only."
+msgstr "Торговля включена: щёлкните по биду, чтобы купить там, по аску — чтобы продать там. Только бумажная торговля."
+
 msgid "Trade {0} · {1}"
 msgstr "Сделка {0} · {1}"
+
+msgid "Traded"
+msgstr "Сделки"
 
 msgid "Trades"
 msgstr "Сделки"
@@ -5542,6 +5687,9 @@ msgstr "Анализ сделок"
 
 msgid "Trading Sessions"
 msgstr "Торговые сессии"
+
+msgid "Trading pauses until the book is live"
+msgstr "Торговля приостановлена, пока стакан не в сети"
 
 msgid "Trading range"
 msgstr "Период торговли"
@@ -5605,6 +5753,9 @@ msgstr "вт"
 
 msgid "Tuesday"
 msgstr "вторник"
+
+msgid "Turn on to trade from the ladder (paper only)"
+msgstr "Включите, чтобы торговать из стакана (только бумажная)"
 
 msgid "Type"
 msgstr "Тип"
@@ -5864,6 +6015,9 @@ msgstr ""
 msgid "WMA Length"
 msgstr "Длина WMA"
 
+msgid "Waiting at this price"
+msgstr "Ждёт по этой цене"
+
 msgid "Waiting for Windows"
 msgstr "Ожидание Windows"
 
@@ -5872,6 +6026,18 @@ msgstr "Ожидание другого устройства"
 
 msgid "Waiting for your answer"
 msgstr "Ждёт вашего ответа"
+
+msgid "Waiting to buy"
+msgstr "Ждёт покупки"
+
+msgid "Waiting to buy. Click a row here to buy at that price."
+msgstr "Ждёт покупки. Щёлкните по строке здесь, чтобы купить по этой цене."
+
+msgid "Waiting to sell"
+msgstr "Ждёт продажи"
+
+msgid "Waiting to sell. Click a row here to sell at that price."
+msgstr "Ждёт продажи. Щёлкните по строке здесь, чтобы продать по этой цене."
 
 msgid "Walk-forward"
 msgstr "Walk-forward"
@@ -5972,6 +6138,9 @@ msgstr "Фракталы Уильямса"
 
 msgid "Win %"
 msgstr "% прибыльных"
+
+msgid "Window"
+msgstr "Окно"
 
 msgid "Windows didn't allow it. Try again"
 msgstr "Windows не разрешила. Повторить"
@@ -6186,9 +6355,6 @@ msgstr "напр. Nifty Auto"
 msgid "e.g. Swing setup"
 msgstr "напр. Свинг-набор"
 
-msgid "e.g. {{ticker}} crossed at {{close}}"
-msgstr "напр. {{ticker}} пересёк {{close}}"
-
 msgid "from"
 msgstr "от"
 
@@ -6292,9 +6458,6 @@ msgstr "{0} ({1})\nбаров: {bars}, {time}"
 msgid "{0} MB of prices on this computer"
 msgstr "{0} МБ цен на этом компьютере"
 
-msgid "{0} alerts fired"
-msgstr "Сработало оповещений: {0}"
-
 #, message
 msgid "{0} bars aren't available for this symbol."
 msgstr "Бары {0} недоступны для этого символа."
@@ -6367,6 +6530,7 @@ msgstr "Символов: {0}, за {took}; не удалось: {1}."
 msgid "{0} windows in {took}."
 msgstr "Окон: {0}, за {took}."
 
+#, message
 msgid "{0} {1} {2} at {3}"
 msgstr "{0} {1} {2} по {3}"
 
@@ -6550,9 +6714,6 @@ msgstr "{text}\n{0}\nПрежние цены скорректированы"
 msgid "{tip}\nClick to put the best of these on the chart"
 msgstr "{tip}\nЩёлкните, чтобы применить лучшие на графике"
 
-msgid "{tip} {0} at {1}"
-msgstr "{tip} {0} на {1}"
-
 #, message
 msgid "{title} {0} the price"
 msgstr "{title} {0} цену"
@@ -6560,11 +6721,15 @@ msgstr "{title} {0} цену"
 msgid "{unsaved} scripts have unsaved changes. Save them to include them."
 msgstr "Скриптов с несохранёнными изменениями: {unsaved}. Сохраните их, чтобы включить."
 
+#, message
 msgid "{what} placed."
 msgstr "{what}: выставлено."
 
 msgid "{what}, and Python has full access to this computer. Nothing will run until you press Run in the Script Editor."
 msgstr "{what}, а у Python полный доступ к этому компьютеру. Ничего не запустится, пока вы не нажмёте «Запустить» в редакторе скриптов."
+
+msgid "{word} · made-up book (demo)"
+msgstr "{word} · выдуманный стакан (демо)"
 
 msgid "{w} windows × {p} runs on the chart's {n} bars."
 msgstr "Окон: {w} × прогонов: {p}, баров на графике: {n}."

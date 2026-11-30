@@ -7,7 +7,7 @@
 //! chart reloads when they change.
 
 use crate::app::App;
-use crate::i18n::{msg, nt, tr, trf, trm};
+use crate::i18n::{msg, tr, trf, trm};
 use crate::icons::ph;
 use crate::motion;
 use crate::scripting::Lang;
@@ -760,14 +760,6 @@ impl App {
         }
     }
 
-    /// Whether a script in `path` (a file, or anything in a folder) is on
-    /// the chart: those keep their place until taken off it.
-    fn on_chart_under(&self, path: &str) -> bool {
-        self.scripts
-            .iter()
-            .any(|r| r.file == path || r.file.starts_with(&format!("{path}/")))
-    }
-
     /// Open tabs, and the explorer's state, follow a file or folder that
     /// moved from `from` to `to`.
     fn follow_move(&mut self, from: &str, to: &str) {
@@ -809,10 +801,6 @@ impl App {
         if dest == from {
             return;
         }
-        if self.on_chart_under(from) {
-            self.editor.status = nt!("Take its scripts off the chart before renaming it.").into();
-            return;
-        }
         if root.join(&dest).exists() {
             self.editor.status = msg!("There's already something called {name} there.");
             return;
@@ -822,16 +810,13 @@ impl App {
             return;
         }
         self.follow_move(from, &dest);
+        self.follow_script_move(from, &dest);
     }
 
     /// Moves a script into folder `dir` ("" is the scripts folder itself).
     fn move_script(&mut self, file: &str, dir: &str) {
         let dest = join_path(dir, base_name(file));
         if dest == file || parent_dir(file) == dir {
-            return;
-        }
-        if self.on_chart_under(file) {
-            self.editor.status = nt!("Take it off the chart before moving it.").into();
             return;
         }
         let root = self.scripts_dir();
@@ -842,6 +827,7 @@ impl App {
         match std::fs::rename(root.join(file), root.join(&dest)) {
             Ok(()) => {
                 self.follow_move(file, &dest);
+                self.follow_script_move(file, &dest);
                 if !dir.is_empty() {
                     self.editor.open_dirs.insert(dir.to_string());
                 }
@@ -1335,9 +1321,7 @@ impl App {
                                         1,
                                     );
                                     item(ui, ph::COPY, tr("Duplicate"), 2);
-                                    if !on_chart {
-                                        item(ui, ph::PENCIL_SIMPLE, tr("Rename"), 4);
-                                    }
+                                    item(ui, ph::PENCIL_SIMPLE, tr("Rename"), 4);
                                     item(ui, ph::ARROW_SQUARE_OUT, tr("Open in your editor"), 5);
                                     if !on_chart {
                                         w::menu_rule(ui, t);
@@ -2974,13 +2958,21 @@ mod tests {
                 .any(|s| s.meta().id == "pine:ideas/momentum/rsi.pine")
         });
 
-        // On the chart, it stays put; off it, it moves and its tab follows.
-        d.app.move_script("ideas/momentum/rsi.pine", "");
-        assert!(root.join("ideas/momentum/rsi.pine").exists());
-        d.app.scripts.clear();
+        // On the chart too, it moves; its tab and its study follow, in place.
+        let uid = d.app.scripts[0].uid;
         d.app.move_script("ideas/momentum/rsi.pine", "");
         assert!(root.join("rsi.pine").exists());
         assert_eq!(d.app.editor.doc().unwrap().key, "rsi.pine");
+        assert_eq!(d.app.scripts[0].file, "rsi.pine");
+        assert_eq!(d.app.scripts[0].uid, uid);
+        assert!(d.app.chart.studies.iter().any(|s| s.meta().id == "pine:rsi.pine"));
+
+        // Renamed, it keeps its language and stays on the chart.
+        d.app.rename_path("rsi.pine", "Momentum");
+        assert!(root.join("Momentum.pine").exists());
+        assert_eq!(d.app.scripts[0].uid, uid);
+        assert!(d.app.chart.studies.iter().any(|s| s.meta().id == "pine:Momentum.pine"));
+        assert!(d.app.chart.saved_studies().iter().all(|s| s.id != "pine:rsi.pine"));
 
         // Folders rename; only empty ones delete.
         d.app.rename_path("ideas", "research");

@@ -65,6 +65,9 @@ msgstr "%b '%y"
 msgid "%d %b"
 msgstr "%-d %b"
 
+msgid "%d %b %H:%M:%S"
+msgstr "%-d %b %H:%M:%S"
+
 msgid "%d %b %Y"
 msgstr "%-d %b %Y"
 
@@ -226,6 +229,9 @@ msgstr "ATR-multiplikator"
 msgid "ATR length"
 msgstr "ATR-längd"
 
+msgid "AVG"
+msgstr "SNITT"
+
 msgid "About"
 msgstr "Om"
 
@@ -357,9 +363,6 @@ msgstr "Larm"
 msgid "Alerts in this file send to {0}."
 msgstr "Larm i den här filen skickas till {0}."
 
-msgid "Alerts log"
-msgstr "Larmlogg"
-
 msgid "Alerts only fire while Opentern is open."
 msgstr "Larm utlöses bara när Opentern är öppet."
 
@@ -412,6 +415,9 @@ msgstr "Amerika"
 
 msgid "Amount"
 msgstr "Belopp"
+
+msgid "Amounts in"
+msgstr "Mängder i"
 
 msgid "An alert fired while Opentern was closed"
 msgstr "Ett larm utlöstes medan Opentern var stängt"
@@ -506,11 +512,14 @@ msgstr "Kristi himmelsfärdsdag"
 msgid "Asia-Pacific"
 msgstr "Asien och Stillahavsområdet"
 
-msgid "Ask"
-msgstr "Sälj"
-
 msgid "Ask first"
 msgstr "Fråga först"
+
+msgid "Asks"
+msgstr "Säljbud"
+
+msgid "Asks added (+) or pulled (−) in the last {win}"
+msgstr "Säljbud tillagda (+) eller borttagna (−) de senaste {win}"
 
 msgid "Attach files"
 msgstr "Bifoga filer"
@@ -536,6 +545,9 @@ msgstr "Automatisk Fib-förlängning"
 msgid "Auto Fib Retracement"
 msgstr "Automatisk Fib-rekyl"
 
+msgid "Auto-center"
+msgstr "Centrera automatiskt"
+
 msgid "Average"
 msgstr "Medelvärde"
 
@@ -547,6 +559,9 @@ msgstr "Genomsnittligt riktningsindex (ADX)"
 
 msgid "Average True Range"
 msgstr "Genomsnittligt sant intervall (ATR)"
+
+msgid "Average {0}"
+msgstr "Snitt {0}"
 
 msgid "Avg"
 msgstr "Medel"
@@ -598,6 +613,9 @@ msgstr ""
 
 msgid "BOP"
 msgstr ""
+
+msgid "Back to alerts"
+msgstr "Tillbaka till larmen"
 
 msgid "Back to the cursor"
 msgstr "Tillbaka till markören"
@@ -698,8 +716,11 @@ msgstr "Bäst: {0}  →  {1} ({2}), {3} affärer"
 msgid "Beta"
 msgstr "Beta"
 
-msgid "Bid"
-msgstr "Köp"
+msgid "Bids"
+msgstr "Köpbud"
+
+msgid "Bids added (+) or pulled (−) in the last {win}"
+msgstr "Köpbud tillagda (+) eller borttagna (−) de senaste {win}"
 
 #, message
 msgid "Binance has no {0} bars"
@@ -726,8 +747,23 @@ msgstr "Bollingerband"
 msgid "Bollinger Bands %B"
 msgstr "Bollingerband %B"
 
+msgid "Book"
+msgstr "Orderbok"
+
 msgid "Borders"
 msgstr "Kanter"
+
+msgid "Bought"
+msgstr "Köpt"
+
+msgid "Bought here by buyers lifting asks, since {since}"
+msgstr "Köpt här av köpare som tar säljbud, sedan {since}"
+
+msgid "Bought minus sold here in the last {win}"
+msgstr "Köpt minus sålt här de senaste {win}"
+
+msgid "Bought minus sold here, since {since}"
+msgstr "Köpt minus sålt här, sedan {since}"
 
 #, message
 msgid "Bought {qty} {sym} at {price}"
@@ -772,6 +808,9 @@ msgstr "Köpordern utförd."
 #, message
 msgid "Bybit has no {0} bars"
 msgstr "Bybit har inga {0}-staplar"
+
+msgid "B−S"
+msgstr "K−S"
 
 msgid "CAGR"
 msgstr ""
@@ -825,6 +864,15 @@ msgstr "Kanadas nationaldag"
 msgid "Cancel"
 msgstr "Avbryt"
 
+msgid "Cancel the working orders on this symbol"
+msgstr "Avbryt de väntande ordrarna för den här symbolen"
+
+msgid "Cancel this order"
+msgstr "Avbryt den här ordern"
+
+msgid "Cancel {orders}"
+msgstr "Avbryt {orders}"
+
 msgid "Candles"
 msgstr "Ljus"
 
@@ -842,6 +890,9 @@ msgstr "Kontanter"
 
 msgid "Categories"
 msgstr "Kategorier"
+
+msgid "Center on the last price"
+msgstr "Centrera på senaste priset"
 
 msgid "Centered"
 msgstr "Centrerad"
@@ -1053,8 +1104,8 @@ msgstr "Töm cache"
 msgid "Clear everything?"
 msgstr "Rensa allt?"
 
-msgid "Clear log"
-msgstr "Rensa logg"
+msgid "Clear history"
+msgstr "Rensa historik"
 
 msgid "Clear price cache"
 msgstr "Töm priscachen"
@@ -1083,6 +1134,9 @@ msgstr "Stäng ({0})"
 msgid "Close others"
 msgstr "Stäng andra"
 
+msgid "Close the position at market"
+msgstr "Stäng positionen till marknadspris"
+
 msgid "Close workspace"
 msgstr "Stäng arbetsyta"
 
@@ -1095,6 +1149,9 @@ msgstr "Stängde {0}."
 
 msgid "Closes {0}"
 msgstr "Stänger {0}"
+
+msgid "Close|position"
+msgstr "Stäng"
 
 msgid "Close|price"
 msgstr "Stängning"
@@ -1168,6 +1225,9 @@ msgstr "Jämförde indexen"
 
 msgid "Compared with"
 msgstr "Jämfört med"
+
+msgid "Connecting"
+msgstr "Ansluter"
 
 msgid "Connection dropped, trying again"
 msgstr "Anslutningen bröts, försöker igen"
@@ -1435,6 +1495,9 @@ msgstr "DI-längd"
 msgid "DM"
 msgstr ""
 
+msgid "DOM"
+msgstr ""
+
 msgid "Daily"
 msgstr "Dagligen"
 
@@ -1543,14 +1606,14 @@ msgstr "Tog bort {0}."
 msgid "Deleted {f}."
 msgstr "Tog bort {f}."
 
+msgid "Delta"
+msgstr ""
+
 msgid "Deny"
 msgstr "Neka"
 
 msgid "Depth"
 msgstr "Djup"
-
-msgid "Depth of market"
-msgstr "Marknadsdjup"
 
 msgid "Detrended Price Oscillator"
 msgstr "Trendrensad prisoscillator"
@@ -2207,6 +2270,9 @@ msgstr "Hög"
 msgid "High-low"
 msgstr "Högsta-lägsta"
 
+msgid "Highlight big orders"
+msgstr "Markera stora ordrar"
+
 msgid "High|price"
 msgstr "Högsta"
 
@@ -2221,6 +2287,9 @@ msgstr "Historik"
 
 msgid "History {0}"
 msgstr "Historik {0}"
+
+msgid "History|alerts"
+msgstr "Historik"
 
 msgid "Holi"
 msgstr ""
@@ -2729,6 +2798,9 @@ msgstr "Längd på lång RoC"
 
 msgid "Long position"
 msgstr "Lång position"
+
+msgid "Long {0}"
+msgstr "Lång {0}"
 
 msgid "Look at the chart"
 msgstr "Titta på diagrammet"
@@ -3537,7 +3609,6 @@ msgstr "OANDA · valuta och CFD"
 msgid "OKX has no {0} bars"
 msgstr "OKX har inga {0}-staplar"
 
-#, message
 msgid "OKX's perpetual order book counts contracts, so it isn't shown. Binance and Bybit perpetuals have one."
 msgstr "Orderboken för OKX-perpetuals räknar kontrakt, så den visas inte. Binance- och Bybit-perpetuals har en."
 
@@ -3604,6 +3675,9 @@ msgstr "Opacitet"
 msgid "Open Local Network settings"
 msgstr "Öppna inställningar för lokalt nätverk"
 
+msgid "Open Order flow"
+msgstr "Öppna orderflöde"
+
 msgid "Open P&L"
 msgstr "Öppet resultat"
 
@@ -3644,6 +3718,9 @@ msgstr "Öppna {0} i redigeraren"
 
 msgid "Open, high, low and close values"
 msgstr "Öppnings-, högsta, lägsta och stängningsvärden"
+
+msgid "Opened Order flow"
+msgstr "Öppnade orderflöde"
 
 #, message
 msgid "Opened {0}"
@@ -3712,6 +3789,12 @@ msgstr "Eller visar alla staplar: välj med reglaget bredvid Vanlig och Procent 
 msgid "Order cancelled."
 msgstr "Ordern avbröts."
 
+msgid "Order flow"
+msgstr "Orderflöde"
+
+msgid "Order flow settings"
+msgstr "Inställningar för orderflöde"
+
 #, message
 msgid "Order moved to {0}."
 msgstr "Ordern flyttades till {0}."
@@ -3769,6 +3852,9 @@ msgstr "Översikt"
 
 msgid "P&L, worst 5%"
 msgstr "Resultat, sämsta 5 %"
+
+msgid "PAPER"
+msgstr "PAPPER"
 
 msgid "PAT"
 msgstr "Nettoresultat"
@@ -4014,6 +4100,9 @@ msgstr "Priscache"
 msgid "Price deviation for reversals (%)"
 msgstr "Prisavvikelse för vändning (%)"
 
+msgid "Price grouping"
+msgstr "Prisgruppering"
+
 msgid "Price labels"
 msgstr "Prisetiketter"
 
@@ -4185,14 +4274,26 @@ msgstr "Läst från cache"
 msgid "Read the Strategy Report"
 msgstr "Läs strategirapporten"
 
+msgid "Read the calendar"
+msgstr "Läs kalendern"
+
 msgid "Read the chart's bars"
 msgstr "Läs diagrammets staplar"
+
+msgid "Read the order book"
+msgstr "Läs orderboken"
+
+msgid "Read the order book's changes"
+msgstr "Läs orderbokens ändringar"
 
 msgid "Read the scripting guide"
 msgstr "Läs skriptguiden"
 
 msgid "Read the seasonality"
 msgstr "Läs säsongsmönstret"
+
+msgid "Read the trades"
+msgstr "Läs affärerna"
 
 #, message
 msgid "Read {0}"
@@ -4223,6 +4324,9 @@ msgstr "Ta emot"
 
 msgid "Receiving from {peer}"
 msgstr "Tar emot från {peer}"
+
+msgid "Reconnecting"
+msgstr "Återansluter"
 
 msgid "Rectangle"
 msgstr "Rektangel"
@@ -4375,6 +4479,9 @@ msgstr "Återställ diagramvyn"
 msgid "Reset to default"
 msgstr "Återställ till standard"
 
+msgid "Reset traded"
+msgstr "Nollställ handlat"
+
 msgid "Resize and maximize charts"
 msgstr "Ändra storlek på och maximera diagram"
 
@@ -4389,6 +4496,9 @@ msgstr "Återställ fabriksinställningar"
 
 msgid "Restore panel"
 msgstr "Återställ panelen"
+
+msgid "Resyncing"
+msgstr "Synkar om"
 
 msgid "Return"
 msgstr "Avkastning"
@@ -4470,6 +4580,9 @@ msgstr "Kör det här i en terminal"
 
 msgid "Run-up"
 msgstr "Uppgång"
+
+msgid "Running total from the best price"
+msgstr "Löpande summa från bästa pris"
 
 msgid "Running…"
 msgstr "Kör…"
@@ -4779,6 +4892,9 @@ msgstr "Längd på kort RoC"
 msgid "Short position"
 msgstr "Kort position"
 
+msgid "Short {0}"
+msgstr "Kort {0}"
+
 msgid "Show"
 msgstr "Visa"
 
@@ -4799,6 +4915,9 @@ msgstr "Visa favoritverktygsfältet"
 
 msgid "Show files ({0})"
 msgstr "Visa filer ({0})"
+
+msgid "Show history"
+msgstr "Visa historik"
 
 msgid "Show in folder"
 msgstr "Visa i mapp"
@@ -4900,6 +5019,9 @@ msgstr "Långsam längd"
 msgid "Slow length"
 msgstr "Långsam längd"
 
+msgid "Small numbers: added (+) or pulled (−) in the last {win}"
+msgstr "Små tal: tillagt (+) eller borttaget (−) de senaste {win}"
+
 msgid "Smallest max drawdown"
 msgstr "Minsta största nedgång"
 
@@ -4924,6 +5046,15 @@ msgstr "Ögonblicksbild sparad"
 msgid "Snapshots"
 msgstr "Ögonblicksbilder"
 
+msgid "Sold"
+msgstr "Sålt"
+
+msgid "Sold and bought"
+msgstr "Sålt och köpt"
+
+msgid "Sold here by sellers hitting bids, since {since}"
+msgstr "Sålt här av säljare som tar köpbud, sedan {since}"
+
 #, message
 msgid "Sold {qty} {sym} at {price}"
 msgstr "Sålde {qty} {sym} för {price}"
@@ -4933,6 +5064,9 @@ msgstr "Heldragen"
 
 msgid "Someone entered the wrong code."
 msgstr "Någon angav fel kod."
+
+msgid "Something to remember"
+msgstr "Något att komma ihåg"
 
 msgid "Something went wrong in the run."
 msgstr "Något gick fel i körningen."
@@ -4973,11 +5107,17 @@ msgstr "Split eller fondemission"
 msgid "Sports Day"
 msgstr "Idrottens dag"
 
+msgid "Spread {0}"
+msgstr ""
+
 msgid "Spring Bank Holiday"
 msgstr "Brittisk vårhelgdag"
 
 msgid "StDev"
 msgstr "Std.avv."
+
+msgid "Stale"
+msgstr "Inaktuell"
 
 msgid "Standard Deviation"
 msgstr "Standardavvikelse"
@@ -4993,6 +5133,9 @@ msgstr "Stjärnmärk verktyg i ritverktygsfältets listor så hamnar de i ett li
 
 msgid "Start"
 msgstr "Start"
+
+msgid "Start Sold and Bought again from now"
+msgstr "Börja om Sålt och Köpt från nu"
 
 #, message
 msgid "Start a helper: {0}"
@@ -5207,12 +5350,6 @@ msgstr "Ta en bild av diagrammet"
 msgid "Take a snapshot (Alt+S)"
 msgstr "Ta en ögonblicksbild (Alt+S)"
 
-msgid "Take it off the chart before moving it."
-msgstr "Ta bort det från diagrammet innan du flyttar det."
-
-msgid "Take its scripts off the chart before renaming it."
-msgstr "Ta bort dess skript från diagrammet innan du byter namn."
-
 msgid "Take profit"
 msgstr "Ta hem vinst"
 
@@ -5406,9 +5543,8 @@ msgstr "Det finns redan ett konto med det namnet."
 msgid "There's already something called {name} there."
 msgstr "Det finns redan något som heter {name} där."
 
-#, message
-msgid "There's no free order book for this market. The DOM works for crypto exchanges."
-msgstr "Det finns ingen gratis orderbok för den här marknaden. Marknadsdjupet fungerar för kryptobörser."
+msgid "There's no free order book for this market. Crypto exchanges have one."
+msgstr "Det finns ingen gratis orderbok för den här marknaden. Kryptobörser har en."
 
 msgid "There's no image or file on the clipboard."
 msgstr "Ingen bild eller fil i urklipp."
@@ -5528,11 +5664,20 @@ msgstr "Totalt öppna affärer"
 msgid "Total trades"
 msgstr "Totalt antal affärer"
 
+msgid "Trade"
+msgstr "Handla"
+
 msgid "Trade #"
 msgstr "Affär nr"
 
+msgid "Trade is on: click a bid to buy there, an ask to sell there. Paper trading only."
+msgstr "Handla är på: klicka på ett köpbud för att köpa där, ett säljbud för att sälja där. Bara pappershandel."
+
 msgid "Trade {0} · {1}"
 msgstr "Affär {0} · {1}"
+
+msgid "Traded"
+msgstr "Handlat"
 
 msgid "Trades"
 msgstr "Affärer"
@@ -5542,6 +5687,9 @@ msgstr "Affärsanalys"
 
 msgid "Trading Sessions"
 msgstr "Handelssessioner"
+
+msgid "Trading pauses until the book is live"
+msgstr "Handeln pausas tills orderboken är live"
 
 msgid "Trading range"
 msgstr "Handelsperiod"
@@ -5605,6 +5753,9 @@ msgstr "tis"
 
 msgid "Tuesday"
 msgstr "tisdag"
+
+msgid "Turn on to trade from the ladder (paper only)"
+msgstr "Slå på för att handla från stegen (bara papper)"
 
 msgid "Type"
 msgstr "Typ"
@@ -5864,6 +6015,9 @@ msgstr ""
 msgid "WMA Length"
 msgstr "WMA-längd"
 
+msgid "Waiting at this price"
+msgstr "Väntar på det här priset"
+
 msgid "Waiting for Windows"
 msgstr "Väntar på Windows"
 
@@ -5872,6 +6026,18 @@ msgstr "Väntar på den andra enheten"
 
 msgid "Waiting for your answer"
 msgstr "Väntar på ditt svar"
+
+msgid "Waiting to buy"
+msgstr "Väntar på köp"
+
+msgid "Waiting to buy. Click a row here to buy at that price."
+msgstr "Väntar på köp. Klicka på en rad här för att köpa till det priset."
+
+msgid "Waiting to sell"
+msgstr "Väntar på sälj"
+
+msgid "Waiting to sell. Click a row here to sell at that price."
+msgstr "Väntar på sälj. Klicka på en rad här för att sälja till det priset."
 
 msgid "Walk-forward"
 msgstr "Walk-forward"
@@ -5972,6 +6138,9 @@ msgstr "Williams fraktaler"
 
 msgid "Win %"
 msgstr "Vinst %"
+
+msgid "Window"
+msgstr "Fönster"
 
 msgid "Windows didn't allow it. Try again"
 msgstr "Windows tillät det inte. Försök igen"
@@ -6186,9 +6355,6 @@ msgstr "t.ex. Nifty Auto"
 msgid "e.g. Swing setup"
 msgstr "t.ex. Swingupplägg"
 
-msgid "e.g. {{ticker}} crossed at {{close}}"
-msgstr "t.ex. {{ticker}} korsade vid {{close}}"
-
 msgid "from"
 msgstr "från"
 
@@ -6292,9 +6458,6 @@ msgstr "{0} ({1})\n{bars} staplar, {time}"
 msgid "{0} MB of prices on this computer"
 msgstr "{0} MB priser på den här datorn"
 
-msgid "{0} alerts fired"
-msgstr "{0} larm utlöstes"
-
 #, message
 msgid "{0} bars aren't available for this symbol."
 msgstr "{0}-staplar finns inte för symbolen."
@@ -6367,6 +6530,7 @@ msgstr "{0} symboler på {took}; {1} kunde inte köras."
 msgid "{0} windows in {took}."
 msgstr "{0} fönster på {took}."
 
+#, message
 msgid "{0} {1} {2} at {3}"
 msgstr "{0} {1} {2} för {3}"
 
@@ -6550,9 +6714,6 @@ msgstr "{text}\n{0}\nTidigare priser justerade"
 msgid "{tip}\nClick to put the best of these on the chart"
 msgstr "{tip}\nKlicka för att använda de bästa i diagrammet"
 
-msgid "{tip} {0} at {1}"
-msgstr "{tip} {0} vid {1}"
-
 #, message
 msgid "{title} {0} the price"
 msgstr "{title} {0} priset"
@@ -6560,11 +6721,15 @@ msgstr "{title} {0} priset"
 msgid "{unsaved} scripts have unsaved changes. Save them to include them."
 msgstr "{unsaved} skript har osparade ändringar. Spara dem för att ta med dem."
 
+#, message
 msgid "{what} placed."
 msgstr "{what}: lagd."
 
 msgid "{what}, and Python has full access to this computer. Nothing will run until you press Run in the Script Editor."
 msgstr "{what}, och Python har full åtkomst till datorn. Inget körs förrän du trycker på Kör i Skriptredigeraren."
+
+msgid "{word} · made-up book (demo)"
+msgstr "{word} · påhittad orderbok (demo)"
 
 msgid "{w} windows × {p} runs on the chart's {n} bars."
 msgstr "{w} fönster × {p} körningar på diagrammets {n} staplar."

@@ -143,9 +143,9 @@ mod tests {
     fn books_and_lists() {
         json_target(
             "book",
-            json!({"lastUpdateId":1,"bids":[["100.5","2.0"],["100.4","1.5"]],"asks":[["100.6","0.7"]]}),
+            json!({"topic":"orderbook.1000.BTCUSDT","type":"snapshot","data":{"u":1,"b":[["100.5","2.0"]],"a":[["100.6","0.7"]]}}),
             |v| {
-                crate::depth::fuzz_books(v);
+                crate::book::fuzz_messages(v);
             },
         );
         json_target(

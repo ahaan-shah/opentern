@@ -251,6 +251,10 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   explorer the keyboard (`tree_focus`, a press elsewhere or Esc takes it
   back); `App::shortcuts` stands down while `tree_has_keys`. Ctrl+C/X put
   the path on the clipboard as text too, so Ctrl+V arrives as a paste.
+- **Renaming or moving a script that's on a chart** (`App::follow_script_move`):
+  each run takes the new path and recompiles in place (Python gets a new
+  worker), keeping its uid, inputs, look and pane; other workspaces, every
+  saved layout's study ids and the strategy settings key follow.
 - **Watchlist switcher:** a sideways-scrolling strip of names
   (`list_tab`), hidden with one list.
 - **Calendar:** every `Venue` by region, folded by default (remembered

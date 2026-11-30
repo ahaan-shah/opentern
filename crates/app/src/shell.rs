@@ -82,7 +82,7 @@ impl Widget {
             Widget::Alerts => nt!("Alerts"),
             Widget::ObjectTree => nt!("Object tree and data window"),
             Widget::Hotlists => nt!("Hotlists"),
-            Widget::Dom => nt!("Depth of market"),
+            Widget::Dom => nt!("Order flow"),
             Widget::Calendar => nt!("Calendar"),
             Widget::News => nt!("News"),
             Widget::Notifications => nt!("Notifications"),
@@ -104,11 +104,10 @@ pub enum Tab {
     Report,
     Lab,
     Paper,
-    AlertLog,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 8] = [
+    pub const ALL: [Tab; 7] = [
         Tab::Screener,
         Tab::Seasonality,
         Tab::Indices,
@@ -116,7 +115,6 @@ impl Tab {
         Tab::Report,
         Tab::Lab,
         Tab::Paper,
-        Tab::AlertLog,
     ];
 
     pub fn title(self) -> &'static str {
@@ -128,7 +126,6 @@ impl Tab {
             Tab::Report => nt!("Strategy Report"),
             Tab::Lab => nt!("Strategy Lab"),
             Tab::Paper => nt!("Paper Trading"),
-            Tab::AlertLog => nt!("Alerts log"),
         }
     }
 }
@@ -139,6 +136,7 @@ impl Tab {
 pub struct Arrangement {
     pub widget: Option<Widget>,
     pub widget_w: f32,
+    #[serde(deserialize_with = "known_tab")]
     pub tab: Option<Tab>,
     pub panel_h: f32,
     pub tool: Tool,
@@ -164,6 +162,21 @@ pub struct Arrangement {
     pub fav_toolbar_at: Option<[f32; 2]>,
     /// Folded down to its handle.
     pub fav_toolbar_collapsed: bool,
+}
+
+/// A tab that's gone (the Alerts log, now in the Alerts panel) reads as
+/// none, so the rest of the arrangement is kept.
+fn known_tab<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Tab>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Saved {
+        Tab(Tab),
+        Gone(serde::de::IgnoredAny),
+    }
+    Ok(match Option::<Saved>::deserialize(d)? {
+        Some(Saved::Tab(t)) => Some(t),
+        _ => None,
+    })
 }
 
 impl Default for Arrangement {
@@ -1376,7 +1389,6 @@ impl App {
                     Tab::Report => self.report_tab(ui, t),
                     Tab::Lab => self.lab_tab(ui, t),
                     Tab::Paper => self.paper_tab(ui, t),
-                    Tab::AlertLog => self.alert_log_tab(ui, t),
                 }
             }
         }

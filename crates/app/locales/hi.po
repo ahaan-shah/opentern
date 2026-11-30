@@ -65,6 +65,9 @@ msgstr "%b '%y"
 msgid "%d %b"
 msgstr "%-d %b"
 
+msgid "%d %b %H:%M:%S"
+msgstr "%-d %b %H:%M:%S"
+
 msgid "%d %b %Y"
 msgstr "%-d %b %Y"
 
@@ -226,6 +229,9 @@ msgstr "ATR गुणक"
 msgid "ATR length"
 msgstr "ATR लंबाई"
 
+msgid "AVG"
+msgstr "औसत"
+
 msgid "About"
 msgstr "परिचय"
 
@@ -357,9 +363,6 @@ msgstr "अलर्ट"
 msgid "Alerts in this file send to {0}."
 msgstr "इस फ़ाइल के अलर्ट {0} पर भेजे जाते हैं।"
 
-msgid "Alerts log"
-msgstr "अलर्ट लॉग"
-
 msgid "Alerts only fire while Opentern is open."
 msgstr "अलर्ट तभी चलते हैं जब Opentern खुला हो।"
 
@@ -412,6 +415,9 @@ msgstr "अमेरिका"
 
 msgid "Amount"
 msgstr "राशि"
+
+msgid "Amounts in"
+msgstr "मात्रा इसमें"
 
 msgid "An alert fired while Opentern was closed"
 msgstr "Opentern बंद रहते एक अलर्ट चला"
@@ -506,11 +512,14 @@ msgstr "असेंशन दिवस"
 msgid "Asia-Pacific"
 msgstr "एशिया-प्रशांत"
 
-msgid "Ask"
-msgstr "आस्क"
-
 msgid "Ask first"
 msgstr "पहले पूछें"
+
+msgid "Asks"
+msgstr "आस्क"
+
+msgid "Asks added (+) or pulled (−) in the last {win}"
+msgstr "पिछले {win} में जोड़े (+) या हटाए (−) गए आस्क"
 
 msgid "Attach files"
 msgstr "फ़ाइलें जोड़ें"
@@ -536,6 +545,9 @@ msgstr "ऑटो फ़िब एक्सटेंशन"
 msgid "Auto Fib Retracement"
 msgstr "ऑटो फ़िब रिट्रेसमेंट"
 
+msgid "Auto-center"
+msgstr "अपने आप बीच में"
+
 msgid "Average"
 msgstr "औसत"
 
@@ -547,6 +559,9 @@ msgstr "औसत दिशात्मक सूचकांक (ADX)"
 
 msgid "Average True Range"
 msgstr "औसत ट्रू रेंज (ATR)"
+
+msgid "Average {0}"
+msgstr "औसत {0}"
 
 msgid "Avg"
 msgstr "औसत"
@@ -598,6 +613,9 @@ msgstr ""
 
 msgid "BOP"
 msgstr ""
+
+msgid "Back to alerts"
+msgstr "अलर्ट पर वापस"
 
 msgid "Back to the cursor"
 msgstr "कर्सर पर वापस"
@@ -698,8 +716,11 @@ msgstr "सर्वोत्तम: {0}  →  {1} ({2}), {3} ट्रेड"
 msgid "Beta"
 msgstr "बीटा"
 
-msgid "Bid"
+msgid "Bids"
 msgstr "बिड"
+
+msgid "Bids added (+) or pulled (−) in the last {win}"
+msgstr "पिछले {win} में जोड़ी (+) या हटाई (−) गई बिड"
 
 #, message
 msgid "Binance has no {0} bars"
@@ -726,8 +747,23 @@ msgstr "बोलिंजर बैंड"
 msgid "Bollinger Bands %B"
 msgstr "बोलिंजर बैंड %B"
 
+msgid "Book"
+msgstr "बुक"
+
 msgid "Borders"
 msgstr "किनारे"
+
+msgid "Bought"
+msgstr "खरीदा"
+
+msgid "Bought here by buyers lifting asks, since {since}"
+msgstr "आस्क लेने वाले खरीदारों ने यहाँ खरीदा, {since} से"
+
+msgid "Bought minus sold here in the last {win}"
+msgstr "पिछले {win} में यहाँ खरीदा घटा बेचा"
+
+msgid "Bought minus sold here, since {since}"
+msgstr "यहाँ खरीदा घटा बेचा, {since} से"
 
 #, message
 msgid "Bought {qty} {sym} at {price}"
@@ -772,6 +808,9 @@ msgstr "खरीद ऑर्डर भरा गया।"
 #, message
 msgid "Bybit has no {0} bars"
 msgstr "Bybit के पास {0} बार नहीं हैं"
+
+msgid "B−S"
+msgstr "ख−बे"
 
 msgid "CAGR"
 msgstr ""
@@ -825,6 +864,15 @@ msgstr "कनाडा दिवस"
 msgid "Cancel"
 msgstr "रद्द करें"
 
+msgid "Cancel the working orders on this symbol"
+msgstr "इस सिंबल के बाकी ऑर्डर रद्द करें"
+
+msgid "Cancel this order"
+msgstr "यह ऑर्डर रद्द करें"
+
+msgid "Cancel {orders}"
+msgstr "{orders} रद्द करें"
+
 msgid "Candles"
 msgstr "कैंडल"
 
@@ -842,6 +890,9 @@ msgstr "नकद"
 
 msgid "Categories"
 msgstr "श्रेणियाँ"
+
+msgid "Center on the last price"
+msgstr "आखिरी भाव पर बीच में लाएँ"
 
 msgid "Centered"
 msgstr "केंद्रित"
@@ -1053,8 +1104,8 @@ msgstr "कैश साफ़ करें"
 msgid "Clear everything?"
 msgstr "सब साफ़ करें?"
 
-msgid "Clear log"
-msgstr "लॉग साफ़ करें"
+msgid "Clear history"
+msgstr "इतिहास साफ़ करें"
 
 msgid "Clear price cache"
 msgstr "भाव कैश साफ़ करें"
@@ -1083,6 +1134,9 @@ msgstr "बंद करें ({0})"
 msgid "Close others"
 msgstr "बाकी बंद करें"
 
+msgid "Close the position at market"
+msgstr "पोज़िशन मार्केट पर बंद करें"
+
 msgid "Close workspace"
 msgstr "वर्कस्पेस बंद करें"
 
@@ -1095,6 +1149,9 @@ msgstr "{0} बंद किया।"
 
 msgid "Closes {0}"
 msgstr "{0} पर बंद"
+
+msgid "Close|position"
+msgstr "स्क्वेयर ऑफ़"
 
 msgid "Close|price"
 msgstr "बंद"
@@ -1168,6 +1225,9 @@ msgstr "सूचकांकों की तुलना की"
 
 msgid "Compared with"
 msgstr "इससे तुलना"
+
+msgid "Connecting"
+msgstr "जुड़ रहा है"
 
 msgid "Connection dropped, trying again"
 msgstr "कनेक्शन टूट गया, फिर से कोशिश हो रही है"
@@ -1435,6 +1495,9 @@ msgstr "DI लंबाई"
 msgid "DM"
 msgstr ""
 
+msgid "DOM"
+msgstr ""
+
 msgid "Daily"
 msgstr "दैनिक"
 
@@ -1543,14 +1606,14 @@ msgstr "{0} हटाया गया।"
 msgid "Deleted {f}."
 msgstr "{f} हटाई गई।"
 
+msgid "Delta"
+msgstr "डेल्टा"
+
 msgid "Deny"
 msgstr "मना करें"
 
 msgid "Depth"
 msgstr "गहराई"
-
-msgid "Depth of market"
-msgstr "बाज़ार की गहराई"
 
 msgid "Detrended Price Oscillator"
 msgstr "डीट्रेंडेड प्राइस ऑसिलेटर"
@@ -2207,6 +2270,9 @@ msgstr "अधिक"
 msgid "High-low"
 msgstr "उच्च-निम्न"
 
+msgid "Highlight big orders"
+msgstr "बड़े ऑर्डर उभारें"
+
 msgid "High|price"
 msgstr "उच्च"
 
@@ -2221,6 +2287,9 @@ msgstr "इतिहास"
 
 msgid "History {0}"
 msgstr "इतिहास {0}"
+
+msgid "History|alerts"
+msgstr "इतिहास"
 
 msgid "Holi"
 msgstr "होली"
@@ -2729,6 +2798,9 @@ msgstr "लंबी अवधि RoC लंबाई"
 
 msgid "Long position"
 msgstr "लॉन्ग पोज़िशन"
+
+msgid "Long {0}"
+msgstr "लॉन्ग {0}"
 
 msgid "Look at the chart"
 msgstr "चार्ट देखें"
@@ -3537,7 +3609,6 @@ msgstr "OANDA · फ़ॉरेक्स और CFD"
 msgid "OKX has no {0} bars"
 msgstr "OKX के पास {0} बार नहीं हैं"
 
-#, message
 msgid "OKX's perpetual order book counts contracts, so it isn't shown. Binance and Bybit perpetuals have one."
 msgstr "OKX की परपेचुअल ऑर्डर बुक कॉन्ट्रैक्ट गिनती है, इसलिए नहीं दिखाई जाती। Binance और Bybit परपेचुअल में है।"
 
@@ -3604,6 +3675,9 @@ msgstr "अपारदर्शिता"
 msgid "Open Local Network settings"
 msgstr "स्थानीय नेटवर्क सेटिंग्स खोलें"
 
+msgid "Open Order flow"
+msgstr "ऑर्डर फ़्लो खोलें"
+
 msgid "Open P&L"
 msgstr "खुला लाभ-हानि"
 
@@ -3644,6 +3718,9 @@ msgstr "{0} एडिटर में खोलें"
 
 msgid "Open, high, low and close values"
 msgstr "खुला, उच्च, निम्न और बंद मान"
+
+msgid "Opened Order flow"
+msgstr "ऑर्डर फ़्लो खोला"
 
 #, message
 msgid "Opened {0}"
@@ -3712,6 +3789,12 @@ msgstr "या सभी बार दिखाता है: स्ट्रै
 msgid "Order cancelled."
 msgstr "ऑर्डर रद्द हुआ।"
 
+msgid "Order flow"
+msgstr "ऑर्डर फ़्लो"
+
+msgid "Order flow settings"
+msgstr "ऑर्डर फ़्लो की सेटिंग"
+
 #, message
 msgid "Order moved to {0}."
 msgstr "ऑर्डर {0} पर ले जाया गया।"
@@ -3769,6 +3852,9 @@ msgstr "अवलोकन"
 
 msgid "P&L, worst 5%"
 msgstr "लाभ-हानि, सबसे खराब 5%"
+
+msgid "PAPER"
+msgstr "पेपर"
 
 msgid "PAT"
 msgstr "शुद्ध लाभ"
@@ -4014,6 +4100,9 @@ msgstr "भाव कैश"
 msgid "Price deviation for reversals (%)"
 msgstr "रिवर्सल के लिए भाव विचलन (%)"
 
+msgid "Price grouping"
+msgstr "भाव समूह"
+
 msgid "Price labels"
 msgstr "भाव लेबल"
 
@@ -4185,14 +4274,26 @@ msgstr "कैश से पढ़ा"
 msgid "Read the Strategy Report"
 msgstr "स्ट्रैटेजी रिपोर्ट पढ़ें"
 
+msgid "Read the calendar"
+msgstr "कैलेंडर पढ़ें"
+
 msgid "Read the chart's bars"
 msgstr "चार्ट के बार पढ़ें"
+
+msgid "Read the order book"
+msgstr "ऑर्डर बुक पढ़ें"
+
+msgid "Read the order book's changes"
+msgstr "ऑर्डर बुक के बदलाव पढ़ें"
 
 msgid "Read the scripting guide"
 msgstr "स्क्रिप्टिंग गाइड पढ़ें"
 
 msgid "Read the seasonality"
 msgstr "मौसमी रुझान पढ़ें"
+
+msgid "Read the trades"
+msgstr "ट्रेड पढ़ें"
 
 #, message
 msgid "Read {0}"
@@ -4223,6 +4324,9 @@ msgstr "प्राप्त करें"
 
 msgid "Receiving from {peer}"
 msgstr "{peer} से प्राप्त हो रहा है"
+
+msgid "Reconnecting"
+msgstr "फिर से जुड़ रहा है"
 
 msgid "Rectangle"
 msgstr "आयत"
@@ -4375,6 +4479,9 @@ msgstr "चार्ट दृश्य रीसेट करें"
 msgid "Reset to default"
 msgstr "डिफ़ॉल्ट पर रीसेट करें"
 
+msgid "Reset traded"
+msgstr "ट्रेड हुआ रीसेट करें"
+
 msgid "Resize and maximize charts"
 msgstr "चार्ट्स का आकार बदलें और बड़ा करें"
 
@@ -4389,6 +4496,9 @@ msgstr "फ़ैक्टरी डिफ़ॉल्ट लौटाएँ"
 
 msgid "Restore panel"
 msgstr "पैनल पहले जैसा करें"
+
+msgid "Resyncing"
+msgstr "फिर से सिंक हो रहा है"
 
 msgid "Return"
 msgstr "रिटर्न"
@@ -4470,6 +4580,9 @@ msgstr "इसे टर्मिनल में चलाएँ"
 
 msgid "Run-up"
 msgstr "रन-अप"
+
+msgid "Running total from the best price"
+msgstr "सबसे अच्छे भाव से चलता जोड़"
 
 msgid "Running…"
 msgstr "चल रहा है…"
@@ -4779,6 +4892,9 @@ msgstr "छोटी अवधि RoC लंबाई"
 msgid "Short position"
 msgstr "शॉर्ट पोज़िशन"
 
+msgid "Short {0}"
+msgstr "शॉर्ट {0}"
+
 msgid "Show"
 msgstr "दिखाएँ"
 
@@ -4799,6 +4915,9 @@ msgstr "पसंदीदा ड्रॉइंग टूलबार दिख
 
 msgid "Show files ({0})"
 msgstr "फ़ाइलें दिखाएँ ({0})"
+
+msgid "Show history"
+msgstr "इतिहास दिखाएँ"
 
 msgid "Show in folder"
 msgstr "फ़ोल्डर में दिखाएँ"
@@ -4900,6 +5019,9 @@ msgstr "धीमी लंबाई"
 msgid "Slow length"
 msgstr "धीमी लंबाई"
 
+msgid "Small numbers: added (+) or pulled (−) in the last {win}"
+msgstr "छोटी संख्या: पिछले {win} में जोड़ा (+) या हटाया (−)"
+
 msgid "Smallest max drawdown"
 msgstr "सबसे कम अधिकतम ड्रॉडाउन"
 
@@ -4924,6 +5046,15 @@ msgstr "स्नैपशॉट सहेजा गया"
 msgid "Snapshots"
 msgstr "स्नैपशॉट"
 
+msgid "Sold"
+msgstr "बेचा"
+
+msgid "Sold and bought"
+msgstr "बेचा और खरीदा"
+
+msgid "Sold here by sellers hitting bids, since {since}"
+msgstr "बिड लेने वाले विक्रेताओं ने यहाँ बेचा, {since} से"
+
 #, message
 msgid "Sold {qty} {sym} at {price}"
 msgstr "{qty} {sym} {price} पर बेचा"
@@ -4933,6 +5064,9 @@ msgstr "ठोस"
 
 msgid "Someone entered the wrong code."
 msgstr "किसी ने गलत कोड डाला।"
+
+msgid "Something to remember"
+msgstr "कुछ याद रखने के लिए"
 
 msgid "Something went wrong in the run."
 msgstr "रन में कुछ गड़बड़ हुई।"
@@ -4973,11 +5107,17 @@ msgstr "स्प्लिट या बोनस"
 msgid "Sports Day"
 msgstr "खेल दिवस"
 
+msgid "Spread {0}"
+msgstr "स्प्रेड {0}"
+
 msgid "Spring Bank Holiday"
 msgstr "वसंत बैंक अवकाश"
 
 msgid "StDev"
 msgstr "मानक विचलन"
+
+msgid "Stale"
+msgstr "पुराना"
 
 msgid "Standard Deviation"
 msgstr "मानक विचलन"
@@ -4993,6 +5133,9 @@ msgstr "ड्रॉइंग टूलबार की सूचियों �
 
 msgid "Start"
 msgstr "प्रारंभ"
+
+msgid "Start Sold and Bought again from now"
+msgstr "बेचा और खरीदा अभी से फिर शुरू करें"
 
 #, message
 msgid "Start a helper: {0}"
@@ -5207,12 +5350,6 @@ msgstr "चार्ट का चित्र लें"
 msgid "Take a snapshot (Alt+S)"
 msgstr "स्नैपशॉट लें (Alt+S)"
 
-msgid "Take it off the chart before moving it."
-msgstr "ले जाने से पहले चार्ट से हटाएँ।"
-
-msgid "Take its scripts off the chart before renaming it."
-msgstr "नाम बदलने से पहले इसकी स्क्रिप्ट चार्ट से हटाएँ।"
-
 msgid "Take profit"
 msgstr "टेक प्रॉफ़िट"
 
@@ -5406,9 +5543,8 @@ msgstr "इस नाम का खाता पहले से है।"
 msgid "There's already something called {name} there."
 msgstr "वहाँ {name} नाम से पहले से कुछ है।"
 
-#, message
-msgid "There's no free order book for this market. The DOM works for crypto exchanges."
-msgstr "इस बाज़ार की मुफ़्त ऑर्डर बुक नहीं है। बाज़ार की गहराई क्रिप्टो एक्सचेंजों पर चलती है।"
+msgid "There's no free order book for this market. Crypto exchanges have one."
+msgstr "इस मार्केट की कोई मुफ़्त ऑर्डर बुक नहीं है। क्रिप्टो एक्सचेंजों की होती है।"
 
 msgid "There's no image or file on the clipboard."
 msgstr "क्लिपबोर्ड पर चित्र या फ़ाइल नहीं है।"
@@ -5528,11 +5664,20 @@ msgstr "कुल खुले ट्रेड"
 msgid "Total trades"
 msgstr "कुल ट्रेड"
 
+msgid "Trade"
+msgstr "ट्रेड"
+
 msgid "Trade #"
 msgstr "ट्रेड सं."
 
+msgid "Trade is on: click a bid to buy there, an ask to sell there. Paper trading only."
+msgstr "ट्रेड चालू है: बिड पर क्लिक करें तो वहाँ खरीदें, आस्क पर तो वहाँ बेचें। सिर्फ़ पेपर ट्रेडिंग।"
+
 msgid "Trade {0} · {1}"
 msgstr "ट्रेड {0} · {1}"
+
+msgid "Traded"
+msgstr "ट्रेड हुआ"
 
 msgid "Trades"
 msgstr "ट्रेड"
@@ -5542,6 +5687,9 @@ msgstr "ट्रेड विश्लेषण"
 
 msgid "Trading Sessions"
 msgstr "ट्रेडिंग सत्र"
+
+msgid "Trading pauses until the book is live"
+msgstr "बुक लाइव होने तक ट्रेडिंग रुकी है"
 
 msgid "Trading range"
 msgstr "ट्रेडिंग अवधि"
@@ -5605,6 +5753,9 @@ msgstr "मंगल"
 
 msgid "Tuesday"
 msgstr "मंगलवार"
+
+msgid "Turn on to trade from the ladder (paper only)"
+msgstr "लैडर से ट्रेड करने के लिए चालू करें (सिर्फ़ पेपर)"
 
 msgid "Type"
 msgstr "प्रकार"
@@ -5864,6 +6015,9 @@ msgstr ""
 msgid "WMA Length"
 msgstr "WMA लंबाई"
 
+msgid "Waiting at this price"
+msgstr "इस भाव पर इंतज़ार"
+
 msgid "Waiting for Windows"
 msgstr "Windows की प्रतीक्षा"
 
@@ -5872,6 +6026,18 @@ msgstr "दूसरे डिवाइस की प्रतीक्षा"
 
 msgid "Waiting for your answer"
 msgstr "आपके उत्तर की प्रतीक्षा"
+
+msgid "Waiting to buy"
+msgstr "खरीदने का इंतज़ार"
+
+msgid "Waiting to buy. Click a row here to buy at that price."
+msgstr "खरीदने का इंतज़ार। उस भाव पर खरीदने के लिए यहाँ किसी पंक्ति पर क्लिक करें।"
+
+msgid "Waiting to sell"
+msgstr "बेचने का इंतज़ार"
+
+msgid "Waiting to sell. Click a row here to sell at that price."
+msgstr "बेचने का इंतज़ार। उस भाव पर बेचने के लिए यहाँ किसी पंक्ति पर क्लिक करें।"
 
 msgid "Walk-forward"
 msgstr "वॉक-फ़ॉरवर्ड"
@@ -5972,6 +6138,9 @@ msgstr "विलियम्स फ़्रैक्टल"
 
 msgid "Win %"
 msgstr "जीत %"
+
+msgid "Window"
+msgstr "विंडो"
 
 msgid "Windows didn't allow it. Try again"
 msgstr "Windows ने अनुमति नहीं दी। फिर कोशिश करें"
@@ -6186,9 +6355,6 @@ msgstr "जैसे Nifty Auto"
 msgid "e.g. Swing setup"
 msgstr "जैसे स्विंग सेटअप"
 
-msgid "e.g. {{ticker}} crossed at {{close}}"
-msgstr "जैसे {{ticker}} ने {{close}} पर पार किया"
-
 msgid "from"
 msgstr "से"
 
@@ -6292,9 +6458,6 @@ msgstr "{0} ({1})\n{bars} बार, {time}"
 msgid "{0} MB of prices on this computer"
 msgstr "इस कंप्यूटर पर {0} MB भाव"
 
-msgid "{0} alerts fired"
-msgstr "{0} अलर्ट चले"
-
 #, message
 msgid "{0} bars aren't available for this symbol."
 msgstr "इस सिंबल के लिए {0} बार उपलब्ध नहीं हैं।"
@@ -6367,6 +6530,7 @@ msgstr "{took} में {0} सिंबल; {1} नहीं चल सके�
 msgid "{0} windows in {took}."
 msgstr "{took} में {0} विंडो।"
 
+#, message
 msgid "{0} {1} {2} at {3}"
 msgstr "{0} {1} {2} @ {3}"
 
@@ -6550,9 +6714,6 @@ msgstr "{text}\n{0}\nपिछले भाव समायोजित"
 msgid "{tip}\nClick to put the best of these on the chart"
 msgstr "{tip}\nइनमें से सर्वोत्तम चार्ट पर लगाने के लिए क्लिक करें"
 
-msgid "{tip} {0} at {1}"
-msgstr "{tip} {0} @ {1}"
-
 #, message
 msgid "{title} {0} the price"
 msgstr "{title} {0} भाव"
@@ -6560,11 +6721,15 @@ msgstr "{title} {0} भाव"
 msgid "{unsaved} scripts have unsaved changes. Save them to include them."
 msgstr "{unsaved} स्क्रिप्ट में बिना सहेजे बदलाव हैं। शामिल करने के लिए सहेजें।"
 
+#, message
 msgid "{what} placed."
 msgstr "{what} लगाया गया।"
 
 msgid "{what}, and Python has full access to this computer. Nothing will run until you press Run in the Script Editor."
 msgstr "{what}, और Python की इस कंप्यूटर पर पूरी पहुँच है। स्क्रिप्ट एडिटर में चलाएँ दबाने तक कुछ नहीं चलेगा।"
+
+msgid "{word} · made-up book (demo)"
+msgstr "{word} · काल्पनिक बुक (डेमो)"
 
 msgid "{w} windows × {p} runs on the chart's {n} bars."
 msgstr "चार्ट के {n} बार पर {w} विंडो × {p} रन।"

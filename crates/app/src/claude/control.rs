@@ -47,6 +47,10 @@ pub enum Wait {
         rebalance: bool,
         note: String,
     },
+    /// The order book coming in, then the `order_flow` read.
+    OrderFlow {
+        args: Value,
+    },
 }
 
 pub struct Waiting {
@@ -286,6 +290,14 @@ impl App {
                             r["content"][0]["text"] = json!(format!("{note}\n{t}"));
                         }
                         Some(r)
+                    } else {
+                        None
+                    }
+                }
+                Wait::OrderFlow { args } => {
+                    let args = args.clone();
+                    if self.order_flow_settled() || age > super::flow::FLOW_WAIT {
+                        Some(self.order_flow_answer(&args))
                     } else {
                         None
                     }
@@ -2497,5 +2509,64 @@ mod drive_tests {
             json!({"action": "delete", "name": "Apple only"}),
         ));
         assert!(d.app.indices.defs.is_empty());
+    }
+
+    /// The Calendar and Order flow tools read what the panels show.
+    #[test]
+    fn the_agent_reads_the_calendar_and_order_flow() {
+        let mut d = Driver::new("agent-calendar-flow");
+        d.wait(|a| !a.chart.bars.is_empty());
+        let cal: Value = serde_json::from_str(&ok(&call(&mut d, "calendar", json!({"days": 365})))).unwrap();
+        let markets: Vec<&str> = cal["holidays"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|m| m["market"].as_str())
+            .collect();
+        assert_eq!(markets, ["US", "India"]);
+        assert!(
+            !cal["holidays"][0]["days"].as_array().unwrap().is_empty(),
+            "a year has US holidays"
+        );
+        assert!(
+            cal["corporate"].as_str().unwrap().starts_with("None"),
+            "a coin has no dividends"
+        );
+        let cal: Value =
+            serde_json::from_str(&ok(&call(&mut d, "calendar", json!({"markets": ["Hong Kong", "nse"]})))).unwrap();
+        assert_eq!(cal["holidays"][0]["market"], "Hong Kong");
+        assert_eq!(cal["holidays"][1]["market"], "India");
+        let bad = call(&mut d, "calendar", json!({"markets": ["Atlantis"]}));
+        assert!(bad["isError"].as_bool().unwrap_or(false));
+
+        // The feed starts for the read (the panel is closed) and is waited for.
+        assert!(d.app.layout.widget != Some(crate::shell::Widget::Dom));
+        let book: Value =
+            serde_json::from_str(&ok(&call(&mut d, "order_flow", json!({"action": "book", "levels": 5})))).unwrap();
+        assert_eq!(book["bids"].as_array().unwrap().len(), 5);
+        assert_eq!(book["asks"].as_array().unwrap().len(), 5);
+        let (bid, ask) = (
+            book["bids"][0]["price"].as_f64().unwrap(),
+            book["asks"][0]["price"].as_f64().unwrap(),
+        );
+        assert!(bid < ask, "{bid} < {ask}");
+        assert!(book["bids"][1]["price"].as_f64().unwrap() < bid, "best first");
+        let total = book["bids"][4]["total"].as_f64().unwrap();
+        let sum: f64 = book["bids"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|l| l["amount"].as_f64().unwrap())
+            .sum();
+        assert!((total - sum).abs() < 1e-6, "running total {total} vs {sum}");
+        for action in ["delta", "traded", "trades"] {
+            let v: Value = serde_json::from_str(&ok(&call(&mut d, "order_flow", json!({"action": action})))).unwrap();
+            assert!(v["totals"].is_object(), "{action}: {v}");
+        }
+        let bad = call(&mut d, "order_flow", json!({"action": "delta", "window": "2h"}));
+        assert!(bad["isError"].as_bool().unwrap_or(false));
+        ok(&call(&mut d, "order_flow", json!({"action": "open", "tab": "delta"})));
+        assert_eq!(d.app.layout.widget, Some(crate::shell::Widget::Dom));
+        assert_eq!(d.app.panics, 0);
     }
 }

@@ -7,11 +7,10 @@
 
 use crate::app::App;
 use crate::chart::draw::Tool;
-use crate::i18n::{msg, nt, tr, trf, trm};
-use crate::shell::small_button;
+use crate::i18n::{msg, nt, tr, trc, trf, trm};
 use crate::theme::{self, Theme};
 use crossbeam_channel::{Sender, unbounded};
-use egui::{Align, Align2, Color32, CornerRadius, Layout, Sense, Stroke, Ui, pos2, vec2};
+use egui::{Align, Align2, CornerRadius, Layout, Sense, Ui, pos2, vec2};
 use opentern_core::Timeframe;
 use opentern_engine::alerts::{Alert, Condition, Freq, Watch};
 use serde::{Deserialize, Serialize};
@@ -99,6 +98,8 @@ pub struct Alerts {
     delivery: Option<std::thread::JoinHandle<()>>,
     /// Alerts whose symbol or study isn't on the chart.
     pub watcher: crate::watcher::Watcher,
+    /// The Alerts panel shows what fired instead of the alerts.
+    pub history: bool,
 }
 
 pub fn now_ms() -> i64 {
@@ -202,6 +203,7 @@ impl Alerts {
             tx,
             delivery,
             watcher: crate::watcher::Watcher::new(scripts),
+            history: false,
         }
     }
 
@@ -723,20 +725,50 @@ impl App {
 
     /// The Alerts widget: every alert, its state, and what it does.
     pub(crate) fn alerts_widget(&mut self, ui: &mut Ui, t: &Theme) {
+        use crate::icons::ph;
+        let history = self.alerts.history;
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new(tr("Alerts")).font(theme::semibold(14.0)));
+            let title = if history {
+                trc("alerts", "History")
+            } else {
+                tr("Alerts")
+            };
+            ui.label(egui::RichText::new(title).font(theme::semibold(14.0)));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if crate::widgets::tool_button(ui, t, crate::icons::ph::PLUS, tr("Create alert (Alt+A)"), false, 26.0)
-                    .clicked()
-                {
+                if history {
+                    if crate::widgets::tool_button(ui, t, ph::CLOCK_COUNTER_CLOCKWISE, tr("Back to alerts"), true, 26.0)
+                        .clicked()
+                    {
+                        self.alerts.history = false;
+                    }
+                    if !self.alerts.log.is_empty()
+                        && crate::widgets::tool_button(ui, t, ph::TRASH, tr("Clear history"), false, 26.0).clicked()
+                    {
+                        if let Err(e) = self.store.clear_alert_log() {
+                            crate::diag::crumb(format!("couldn't clear the alert log: {e}"));
+                        }
+                        self.alerts.log.clear();
+                    }
+                    return;
+                }
+                if crate::widgets::tool_button(ui, t, ph::PLUS, tr("Create alert (Alt+A)"), false, 26.0).clicked() {
                     self.open_alert_dialog(None);
                 }
                 if !self.alerts.list.is_empty() {
                     self.delete_all_button(ui, t);
                 }
+                if crate::widgets::tool_button(ui, t, ph::CLOCK_COUNTER_CLOCKWISE, tr("Show history"), false, 26.0)
+                    .clicked()
+                {
+                    self.alerts.history = true;
+                }
             });
         });
         ui.add_space(6.0);
+        if history {
+            self.alert_history(ui, t);
+            return;
+        }
         if self.alerts.list.is_empty() {
             crate::widgets::empty_state(ui, t, crate::icons::ph::ALARM, tr("No alerts yet"));
             return;
@@ -855,20 +887,8 @@ impl App {
         }
     }
 
-    /// The Alerts log tab.
-    pub(crate) fn alert_log_tab(&mut self, ui: &mut Ui, t: &Theme) {
-        ui.horizontal(|ui| {
-            ui.label(egui::RichText::new(trf!("{} alerts fired", self.alerts.log.len())).color(t.text2));
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if !self.alerts.log.is_empty() && small_button(ui, t, tr("Clear log"), false).clicked() {
-                    if let Err(e) = self.store.clear_alert_log() {
-                        crate::diag::crumb(format!("couldn't clear the alert log: {e}"));
-                    }
-                    self.alerts.log.clear();
-                }
-            });
-        });
-        ui.add_space(6.0);
+    /// What fired, newest first: the alert's name and when, then its message.
+    fn alert_history(&mut self, ui: &mut Ui, t: &Theme) {
         if self.alerts.log.is_empty() {
             crate::widgets::empty_state(
                 ui,
@@ -878,70 +898,43 @@ impl App {
             );
             return;
         }
-        let cols = [
-            (tr("Time"), 150.0),
-            (tr("Alert"), 160.0),
-            (tr("Symbol"), 120.0),
-            (tr("Message"), 480.0),
-        ];
-        let w: f32 = cols.iter().map(|c| c.1).sum();
-        // As wide as its columns; scrolls sideways in a narrow panel.
-        egui::ScrollArea::horizontal().id_salt("alert-log-h").show(ui, |ui| {
-            let (hr, _) = ui.allocate_exact_size(vec2(w, 24.0), Sense::hover());
-            let mut x = hr.left();
-            for (name, cw) in cols {
-                ui.painter().text(
-                    pos2(x + 8.0, hr.center().y),
-                    Align2::LEFT_CENTER,
-                    name,
-                    theme::medium(12.0),
-                    t.text3,
-                );
-                x += cw;
-            }
-            ui.painter()
-                .hline(hr.x_range(), hr.bottom(), Stroke::new(1.0, t.border));
-            let tz = self.chart.tz.clone();
-            let n = self.alerts.log.len();
-            egui::ScrollArea::vertical()
-                .id_salt("alert-log")
-                .auto_shrink([false; 2])
-                .show_rows(ui, 24.0, n, |ui, range| {
-                    for k in range {
-                        let f = &self.alerts.log[k];
-                        let (r, resp) = ui.allocate_exact_size(vec2(w, 24.0), Sense::hover());
-                        ui.painter().rect_filled(
-                            r,
-                            CornerRadius::same(4),
-                            crate::motion::with_alpha(t.hover_wash(), crate::motion::hover(&resp)),
-                        );
-                        let time = jiff::Timestamp::from_millisecond(f.time)
-                            .map(|ts| ts.to_zoned(tz.clone()).strftime("%Y-%m-%d %H:%M:%S").to_string())
-                            .unwrap_or_default();
-                        let sym = f.symbol.rsplit(':').next().unwrap_or(&f.symbol).to_string();
-                        let cells: [(String, Color32); 4] = [
-                            (time, t.text2),
-                            (f.name.clone(), t.text),
-                            (sym, t.text),
-                            (shown(&f.symbol, &f.message), t.text2),
-                        ];
-                        let mut x = r.left();
-                        for ((_, cw), (text, c)) in cols.iter().zip(cells) {
-                            let cell = egui::Rect::from_min_size(pos2(x, r.top()), vec2(cw - 8.0, 24.0));
-                            ui.painter_at(cell).text(
-                                pos2(x + 8.0, r.center().y),
-                                Align2::LEFT_CENTER,
-                                text,
-                                theme::regular(12.5),
-                                c,
-                            );
-                            x += cw;
-                        }
-                        ui.painter()
-                            .hline(r.x_range(), r.bottom(), Stroke::new(1.0, t.border.gamma_multiply(0.5)));
+        const ROW: f32 = 52.0;
+        let tz = self.chart.tz.clone();
+        let n = self.alerts.log.len();
+        egui::ScrollArea::vertical()
+            .id_salt("alert-history")
+            .auto_shrink([false; 2])
+            .show_rows(ui, ROW, n, |ui, range| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                for k in range {
+                    let f = &self.alerts.log[k];
+                    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::hover());
+                    let p = ui.painter();
+                    p.rect_filled(
+                        r,
+                        CornerRadius::same(8),
+                        crate::motion::with_alpha(t.hover_wash(), crate::motion::hover(&resp)),
+                    );
+                    let time = jiff::Timestamp::from_millisecond(f.time)
+                        .map(|ts| crate::i18n::date(&ts.to_zoned(tz.clone()), "%d %b %H:%M:%S"))
+                        .unwrap_or_default();
+                    let (y1, y2) = (r.top() + 17.0, r.top() + 36.0);
+                    let small = theme::regular(11.5);
+                    let tw = p.layout_no_wrap(time.clone(), small.clone(), t.text3).size().x;
+                    p.text(pos2(r.right() - 10.0, y1), Align2::RIGHT_CENTER, time, small, t.text3);
+                    let font = theme::medium(13.5);
+                    let name = crate::format::elide_to(p, &f.name, &font, r.width() - tw - 30.0);
+                    p.text(pos2(r.left() + 10.0, y1), Align2::LEFT_CENTER, name, font, t.text);
+                    let font = theme::regular(12.5);
+                    let message = shown(&f.symbol, &f.message);
+                    let what = crate::format::elide_to(p, &message, &font, r.width() - 20.0);
+                    p.text(pos2(r.left() + 10.0, y2), Align2::LEFT_CENTER, &what, font, t.text2);
+                    // Cut short: the whole message on hover.
+                    if what != message {
+                        resp.on_hover_text(message);
                     }
-                });
-        });
+                }
+            });
     }
 }
 

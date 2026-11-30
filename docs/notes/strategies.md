@@ -93,12 +93,64 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   bar's, so legend numbers differ slightly while a bar is open.
 - **Gotcha:** bottom-panel tab bodies render in `ui.new_child` with a clip rect; content
   taller than the panel used to grow it and push the tab strip under the range bar.
-- **DOM widget** (Oct 2026, `app/src/dom.rs`, rail icon "Depth of market"):
-  `Request::Depth` → `opentern_data::depth::book` (Binance, Bybit, OKX, Coinbase,
-  Kraken public REST; verified live; demo book made up), polled 1/s while open.
-  Ladder Buy | Bid | Price | Ask | Sell; a click places a paper limit (near side)
-  or stop (far side); working orders show on their rows. Stocks/forex: plain
-  "no free order book" message.
+- **Order flow** (the depth-of-market panel, rebuilt 29 Nov 2026; renamed
+  30 Nov from "Depth of market", since DOM is one of its tabs).
+  Design agreed with the maintainer: minimal and calm, three tabs on one feed,
+  extra columns off until turned on in ⚙. Mockups that were approved:
+  scratchpad only (not in the repo); the compact 320 px DOM is the target.
+  - **Data** (`data/src/book/`): `Feed::start(sym, demo, price, wake)` runs a
+    thread per open panel; `Feed::snapshot()` → `Snapshot` (top 2000 levels
+    per side, one `Slice` per second of book changes and trades for 300 s,
+    traded totals since `since`, `heard`, `status`, `resyncs`, `sides`).
+    Publishes ≤15/s; every message goes into the numbers. One reader thread
+    per websocket into one channel (two sockets for Binance perps: depth on
+    `/public`, aggTrade on `/market`; reading them in turn lagged trades).
+    `venues.rs` has each exchange's documented sync rule (top of file);
+    gaps/bad checksums → `Flow::Resync` → reconnect. Verified live
+    (`order_books_stay_in_sync`, 60 s, 8 venues, 0 resyncs; `sides` = trades
+    whose aggressor fits the book: Binance 99%, Bybit 99%, Kraken 100%,
+    OKX 98%, Binance perp 86%, Hyperliquid 91%, Coinbase ~66–79% because its
+    trades come in 250 ms batches). Coinbase Advanced Trade `side` is the
+    MAKER's: checked trade-by-trade against the Exchange feed
+    (`coinbase_sides_compared`, 452/452 same). OKX's checksum is now always 0
+    (retired): skipped when 0, `seqId`/`prevSeqId` still checked; OKX also
+    moved to port 443 (notice: 8443 retiring), candles too. Hyperliquid sends
+    only ~20 levels whole each block (`State::refresh`). Demo: a made-up book
+    that waits for the chart's price (`Feed::hint`) and follows it.
+    `book::tests::probe` (ignored) dumps any websocket's first messages.
+  - **UI** (`app/src/dom/`): `view.rs` is pure (grouping: bids round down,
+    asks up; trades by aggressor side; `ladder`, `levels`, `amount` never
+    shows a nonzero as 0). `mod.rs`: tab strip + status dot + ⚙; Book
+    (Price | Amount | Total), Delta (window 5s–5m, Price | Bids | Asks |
+    Traded, summary line), DOM (Bids | Sold | Price | Bought | Asks, + Total /
+    B−S / in-cell Change via ⚙ when wide enough). The DOM ladder is fixed
+    price slots (`dom_anchor`), auto-centre only when the pointer is off it.
+    **Trade** toggle (off at launch, marked PAPER): click a bid = buy, ask =
+    sell, limit below/stop above the chart's last price (paper engine's
+    truth); press and release must hit the same cell, the ladder not moved
+    in the last 400 ms, the book live (fresh < 5 s). Order tags with ×
+    cancel; AVG dashed line; footer only with a position/orders. Settings in
+    the store key `dom_settings`. The feed stops 3 s after the panel closes
+    (`dom_tick`). Still: `dom:book|delta|dom|trade` (`trade` also places
+    sample paper orders in the throwaway workspace and fakes a hover).
+  - **Narrow panels** (checked by eye at 220/260/320, dark and light, English,
+    German, Russian): a control row wider than the panel widens everything
+    under it past the edge (egui grows the parent), so every row is measured
+    first. Menus use `MENU_PAD` and size to their label (`menu_width`); the
+    DOM row puts the menus on a second line when Trade + both don't fit, and
+    drops the centre button first; Delta's window buttons tighten
+    (`widgets::segmented_within`); its summary goes name-over-value in thirds;
+    tabs tighten; column names end in "…"; the footer's buttons drop to a
+    second line (`footer_fits`, which the ladder also uses to size the rows).
+    Sold/Bought show from 280 px inside (a 320 px panel).
+  - **Centring:** the ladders centre between the best bid and ask
+    (`centre_row`), not on the last trade (`focus_row`, which is still the
+    marked row): a thin book's spread can be wider than half the ladder
+    (Coinbase BTC-USDT, ~$30), and centring on a trade at the bid hid every
+    ask (reported as "Coinbase looks broken"). The book itself was right:
+    `coinbase_book_matches_rest` (live, ignored) checks it against
+    Coinbase's REST book every 20 s.
+  - The agent reads it with `order_flow` (`docs/notes/agents.md`).
 
 ## Phase 12 (done): quant tools
 - **Strategy Lab** bottom tab (`app/src/lab.rs`) on the strategy picked in the

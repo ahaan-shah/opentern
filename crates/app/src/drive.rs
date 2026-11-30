@@ -2347,7 +2347,7 @@ mod formula_tests {
         let mut d = Driver::new("narrow-tabs");
         d.screen = vec2(760.0, 640.0);
         d.app.layout.widget = Some(crate::shell::Widget::Watchlist);
-        for tab in [Tab::AlertLog, Tab::Screener, Tab::ALL[4]] {
+        for tab in [Tab::Paper, Tab::Screener, Tab::ALL[4]] {
             d.app.layout.tab = Some(tab);
             for _ in 0..60 {
                 d.frame(vec![]);
@@ -3015,6 +3015,35 @@ mod formula_tests {
         let panes = d.app.chart.panes.len();
         assert!(panes > 10, "{panes} panes");
         assert!(d.app.chart.panes.iter().all(|p| p.weight > 0.0));
+    }
+
+    /// The Alerts panel's history button shows what fired, and back.
+    #[test]
+    fn alert_history_is_in_the_alerts_panel() {
+        use crate::icons::ph;
+        let mut d = Driver::new("alert-history");
+        d.app.layout.widget = Some(crate::shell::Widget::Alerts);
+        for _ in 0..30 {
+            d.frame(vec![]);
+        }
+        assert!(!d.texts().iter().any(|s| s == "Alerts log"), "no bottom tab");
+        let button = d.text_rects(ph::CLOCK_COUNTER_CLOCKWISE)[0];
+        d.click(button.center());
+        assert!(d.app.alerts.history);
+        assert!(d.texts().iter().any(|s| s == "Nothing has fired yet"));
+        d.app.alerts.log.push(crate::alerts::Fired {
+            alert_id: 1,
+            name: "BTC breakout".into(),
+            symbol: "BINANCE:BTCUSDT".into(),
+            time: 1_764_000_000_000,
+            message: "Check the volume".into(),
+        });
+        let texts = d.texts();
+        assert!(texts.iter().any(|s| s == "BTC breakout"));
+        assert!(texts.iter().any(|s| s == "Check the volume"));
+        let button = d.text_rects(ph::CLOCK_COUNTER_CLOCKWISE)[0];
+        d.click(button.center());
+        assert!(!d.app.alerts.history);
     }
 
     const STRATEGY: &str = "//@version=6\nstrategy(\"EMA Cross\", overlay=true)\nf = ta.ema(close, input.int(9, \"Fast\"))\ns = ta.ema(close, input.int(21, \"Slow\"))\nif ta.crossover(f, s)\n    strategy.entry(\"Long\", strategy.long)\nif ta.crossunder(f, s)\n    strategy.entry(\"Short\", strategy.short)\n";

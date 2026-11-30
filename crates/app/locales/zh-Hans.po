@@ -65,6 +65,9 @@ msgstr "%y年%-m月"
 msgid "%d %b"
 msgstr "%-m月%-d日"
 
+msgid "%d %b %H:%M:%S"
+msgstr "%-m月%-d日 %H:%M:%S"
+
 msgid "%d %b %Y"
 msgstr "%Y年%-m月%-d日"
 
@@ -226,6 +229,9 @@ msgstr "ATR 乘数"
 msgid "ATR length"
 msgstr "ATR 长度"
 
+msgid "AVG"
+msgstr "均价"
+
 msgid "About"
 msgstr "关于"
 
@@ -357,9 +363,6 @@ msgstr "警报"
 msgid "Alerts in this file send to {0}."
 msgstr "此文件中的警报会发送到 {0}。"
 
-msgid "Alerts log"
-msgstr "警报日志"
-
 msgid "Alerts only fire while Opentern is open."
 msgstr "只有 Opentern 打开时警报才会触发。"
 
@@ -412,6 +415,9 @@ msgstr "美洲"
 
 msgid "Amount"
 msgstr "金额"
+
+msgid "Amounts in"
+msgstr "数量单位"
 
 msgid "An alert fired while Opentern was closed"
 msgstr "Opentern 关闭期间触发了一个警报"
@@ -506,11 +512,14 @@ msgstr "耶稣升天节"
 msgid "Asia-Pacific"
 msgstr "亚太"
 
-msgid "Ask"
-msgstr "卖价"
-
 msgid "Ask first"
 msgstr "先询问"
+
+msgid "Asks"
+msgstr "卖盘"
+
+msgid "Asks added (+) or pulled (−) in the last {win}"
+msgstr "最近{win}内新增 (+) 或撤销 (−) 的卖单"
 
 msgid "Attach files"
 msgstr "附加文件"
@@ -536,6 +545,9 @@ msgstr "自动斐波那契扩展"
 msgid "Auto Fib Retracement"
 msgstr "自动斐波那契回撤"
 
+msgid "Auto-center"
+msgstr "自动居中"
+
 msgid "Average"
 msgstr "平均"
 
@@ -547,6 +559,9 @@ msgstr "平均趋向指数 (ADX)"
 
 msgid "Average True Range"
 msgstr "平均真实波幅 (ATR)"
+
+msgid "Average {0}"
+msgstr "均价 {0}"
 
 msgid "Avg"
 msgstr "平均"
@@ -598,6 +613,9 @@ msgstr ""
 
 msgid "BOP"
 msgstr ""
+
+msgid "Back to alerts"
+msgstr "返回警报"
 
 msgid "Back to the cursor"
 msgstr "回到光标"
@@ -698,8 +716,11 @@ msgstr "最佳：{0}  →  {1} ({2})，{3} 笔交易"
 msgid "Beta"
 msgstr "贝塔"
 
-msgid "Bid"
-msgstr "买价"
+msgid "Bids"
+msgstr "买盘"
+
+msgid "Bids added (+) or pulled (−) in the last {win}"
+msgstr "最近{win}内新增 (+) 或撤销 (−) 的买单"
 
 #, message
 msgid "Binance has no {0} bars"
@@ -726,8 +747,23 @@ msgstr "布林带"
 msgid "Bollinger Bands %B"
 msgstr "布林带 %B"
 
+msgid "Book"
+msgstr "盘口"
+
 msgid "Borders"
 msgstr "边框"
+
+msgid "Bought"
+msgstr "买入"
+
+msgid "Bought here by buyers lifting asks, since {since}"
+msgstr "买方主动吃卖单在此成交，自{since}起"
+
+msgid "Bought minus sold here in the last {win}"
+msgstr "最近{win}内此价位买入减卖出"
+
+msgid "Bought minus sold here, since {since}"
+msgstr "此价位买入减卖出，自{since}起"
 
 #, message
 msgid "Bought {qty} {sym} at {price}"
@@ -772,6 +808,9 @@ msgstr "买单已成交。"
 #, message
 msgid "Bybit has no {0} bars"
 msgstr "Bybit 没有 {0} K 线"
+
+msgid "B−S"
+msgstr "买−卖"
 
 msgid "CAGR"
 msgstr ""
@@ -825,6 +864,15 @@ msgstr "加拿大国庆日"
 msgid "Cancel"
 msgstr "取消"
 
+msgid "Cancel the working orders on this symbol"
+msgstr "撤销此品种的挂单"
+
+msgid "Cancel this order"
+msgstr "撤销此订单"
+
+msgid "Cancel {orders}"
+msgstr "撤销 {orders} 笔"
+
 msgid "Candles"
 msgstr "K 线图"
 
@@ -842,6 +890,9 @@ msgstr "现金"
 
 msgid "Categories"
 msgstr "分类"
+
+msgid "Center on the last price"
+msgstr "以最新价居中"
 
 msgid "Centered"
 msgstr "居中"
@@ -1053,8 +1104,8 @@ msgstr "清除缓存"
 msgid "Clear everything?"
 msgstr "全部清除？"
 
-msgid "Clear log"
-msgstr "清除日志"
+msgid "Clear history"
+msgstr "清除历史"
 
 msgid "Clear price cache"
 msgstr "清除价格缓存"
@@ -1083,6 +1134,9 @@ msgstr "关闭 ({0})"
 msgid "Close others"
 msgstr "关闭其他"
 
+msgid "Close the position at market"
+msgstr "按市价平仓"
+
 msgid "Close workspace"
 msgstr "关闭工作区"
 
@@ -1095,6 +1149,9 @@ msgstr "已平仓 {0}。"
 
 msgid "Closes {0}"
 msgstr "{0} 收市"
+
+msgid "Close|position"
+msgstr "平仓"
 
 msgid "Close|price"
 msgstr "收盘"
@@ -1168,6 +1225,9 @@ msgstr "已对比指数"
 
 msgid "Compared with"
 msgstr "对比对象"
+
+msgid "Connecting"
+msgstr "连接中"
 
 msgid "Connection dropped, trying again"
 msgstr "连接已中断，正在重试"
@@ -1435,6 +1495,9 @@ msgstr "DI 长度"
 msgid "DM"
 msgstr ""
 
+msgid "DOM"
+msgstr ""
+
 msgid "Daily"
 msgstr "每日"
 
@@ -1543,14 +1606,14 @@ msgstr "已删除 {0}。"
 msgid "Deleted {f}."
 msgstr "已删除 {f}。"
 
+msgid "Delta"
+msgstr "差值"
+
 msgid "Deny"
 msgstr "拒绝"
 
 msgid "Depth"
 msgstr "深度"
-
-msgid "Depth of market"
-msgstr "市场深度"
 
 msgid "Detrended Price Oscillator"
 msgstr "去趋势价格震荡指标"
@@ -2207,6 +2270,9 @@ msgstr "高"
 msgid "High-low"
 msgstr "高低图"
 
+msgid "Highlight big orders"
+msgstr "突出显示大单"
+
 msgid "High|price"
 msgstr "最高"
 
@@ -2221,6 +2287,9 @@ msgstr "历史"
 
 msgid "History {0}"
 msgstr "历史 {0}"
+
+msgid "History|alerts"
+msgstr "历史"
 
 msgid "Holi"
 msgstr "洒红节"
@@ -2729,6 +2798,9 @@ msgstr "长期 RoC 长度"
 
 msgid "Long position"
 msgstr "多头持仓"
+
+msgid "Long {0}"
+msgstr "多头 {0}"
 
 msgid "Look at the chart"
 msgstr "查看图表"
@@ -3537,7 +3609,6 @@ msgstr "OANDA · 外汇与差价合约"
 msgid "OKX has no {0} bars"
 msgstr "OKX 没有 {0} K 线"
 
-#, message
 msgid "OKX's perpetual order book counts contracts, so it isn't shown. Binance and Bybit perpetuals have one."
 msgstr "OKX 永续合约的订单簿以张数计，因此不显示。Binance 和 Bybit 的永续合约有订单簿。"
 
@@ -3604,6 +3675,9 @@ msgstr "不透明度"
 msgid "Open Local Network settings"
 msgstr "打开本地网络设置"
 
+msgid "Open Order flow"
+msgstr "打开订单流"
+
 msgid "Open P&L"
 msgstr "浮动盈亏"
 
@@ -3644,6 +3718,9 @@ msgstr "在编辑器中打开 {0}"
 
 msgid "Open, high, low and close values"
 msgstr "开、高、低、收数值"
+
+msgid "Opened Order flow"
+msgstr "已打开订单流"
 
 #, message
 msgid "Opened {0}"
@@ -3712,6 +3789,12 @@ msgstr "或显示全部K线：在策略报告中用常规和百分比旁的开�
 msgid "Order cancelled."
 msgstr "订单已取消。"
 
+msgid "Order flow"
+msgstr "订单流"
+
+msgid "Order flow settings"
+msgstr "订单流设置"
+
 #, message
 msgid "Order moved to {0}."
 msgstr "订单已移至 {0}。"
@@ -3769,6 +3852,9 @@ msgstr "概览"
 
 msgid "P&L, worst 5%"
 msgstr "盈亏（最差 5%）"
+
+msgid "PAPER"
+msgstr "模拟"
 
 msgid "PAT"
 msgstr "净利润"
@@ -4014,6 +4100,9 @@ msgstr "价格缓存"
 msgid "Price deviation for reversals (%)"
 msgstr "反转价格偏差 (%)"
 
+msgid "Price grouping"
+msgstr "价格合并"
+
 msgid "Price labels"
 msgstr "价格标签"
 
@@ -4185,14 +4274,26 @@ msgstr "从缓存读取"
 msgid "Read the Strategy Report"
 msgstr "读取策略报告"
 
+msgid "Read the calendar"
+msgstr "读取日历"
+
 msgid "Read the chart's bars"
 msgstr "读取图表 K 线"
+
+msgid "Read the order book"
+msgstr "读取订单簿"
+
+msgid "Read the order book's changes"
+msgstr "读取订单簿变化"
 
 msgid "Read the scripting guide"
 msgstr "读取脚本指南"
 
 msgid "Read the seasonality"
 msgstr "读取季节性"
+
+msgid "Read the trades"
+msgstr "读取成交"
 
 #, message
 msgid "Read {0}"
@@ -4223,6 +4324,9 @@ msgstr "接收"
 
 msgid "Receiving from {peer}"
 msgstr "正在从 {peer} 接收"
+
+msgid "Reconnecting"
+msgstr "重新连接中"
 
 msgid "Rectangle"
 msgstr "矩形"
@@ -4375,6 +4479,9 @@ msgstr "重置图表视图"
 msgid "Reset to default"
 msgstr "恢复默认"
 
+msgid "Reset traded"
+msgstr "重置成交"
+
 msgid "Resize and maximize charts"
 msgstr "调整图表大小并最大化"
 
@@ -4389,6 +4496,9 @@ msgstr "恢复出厂默认值"
 
 msgid "Restore panel"
 msgstr "还原面板"
+
+msgid "Resyncing"
+msgstr "重新同步中"
 
 msgid "Return"
 msgstr "收益率"
@@ -4470,6 +4580,9 @@ msgstr "在终端中运行此命令"
 
 msgid "Run-up"
 msgstr "上涨"
+
+msgid "Running total from the best price"
+msgstr "从最优价起的累计"
 
 msgid "Running…"
 msgstr "运行中…"
@@ -4779,6 +4892,9 @@ msgstr "短期 RoC 长度"
 msgid "Short position"
 msgstr "空头持仓"
 
+msgid "Short {0}"
+msgstr "空头 {0}"
+
 msgid "Show"
 msgstr "显示"
 
@@ -4799,6 +4915,9 @@ msgstr "显示常用绘图工具栏"
 
 msgid "Show files ({0})"
 msgstr "显示文件 ({0})"
+
+msgid "Show history"
+msgstr "显示历史"
 
 msgid "Show in folder"
 msgstr "在文件夹中显示"
@@ -4900,6 +5019,9 @@ msgstr "慢线长度"
 msgid "Slow length"
 msgstr "慢线长度"
 
+msgid "Small numbers: added (+) or pulled (−) in the last {win}"
+msgstr "小数字：最近{win}内新增 (+) 或撤销 (−)"
+
 msgid "Smallest max drawdown"
 msgstr "最小的最大回撤"
 
@@ -4924,6 +5046,15 @@ msgstr "快照已保存"
 msgid "Snapshots"
 msgstr "快照"
 
+msgid "Sold"
+msgstr "卖出"
+
+msgid "Sold and bought"
+msgstr "卖出和买入"
+
+msgid "Sold here by sellers hitting bids, since {since}"
+msgstr "卖方主动砸买单在此成交，自{since}起"
+
 #, message
 msgid "Sold {qty} {sym} at {price}"
 msgstr "以 {price} 卖出 {qty} {sym}"
@@ -4933,6 +5064,9 @@ msgstr "实线"
 
 msgid "Someone entered the wrong code."
 msgstr "有人输入了错误的代码。"
+
+msgid "Something to remember"
+msgstr "要记住的内容"
 
 msgid "Something went wrong in the run."
 msgstr "运行中出现问题。"
@@ -4973,11 +5107,17 @@ msgstr "拆股或送股"
 msgid "Sports Day"
 msgstr "体育日"
 
+msgid "Spread {0}"
+msgstr "价差 {0}"
+
 msgid "Spring Bank Holiday"
 msgstr "春季银行假日"
 
 msgid "StDev"
 msgstr "标准差"
+
+msgid "Stale"
+msgstr "已停滞"
 
 msgid "Standard Deviation"
 msgstr "标准差"
@@ -4993,6 +5133,9 @@ msgstr "在绘图工具栏的列表中为工具加星，它们就会出现在图
 
 msgid "Start"
 msgstr "起点"
+
+msgid "Start Sold and Bought again from now"
+msgstr "从现在起重新统计卖出和买入"
 
 #, message
 msgid "Start a helper: {0}"
@@ -5207,12 +5350,6 @@ msgstr "截取图表图片"
 msgid "Take a snapshot (Alt+S)"
 msgstr "截取快照 (Alt+S)"
 
-msgid "Take it off the chart before moving it."
-msgstr "请先将其从图表移除再移动。"
-
-msgid "Take its scripts off the chart before renaming it."
-msgstr "请先将其脚本从图表移除再重命名。"
-
 msgid "Take profit"
 msgstr "止盈"
 
@@ -5406,9 +5543,8 @@ msgstr "已有同名账户。"
 msgid "There's already something called {name} there."
 msgstr "那里已有名为 {name} 的项目。"
 
-#, message
-msgid "There's no free order book for this market. The DOM works for crypto exchanges."
-msgstr "此市场没有免费订单簿。市场深度适用于加密货币交易所。"
+msgid "There's no free order book for this market. Crypto exchanges have one."
+msgstr "此市场没有免费的订单簿。加密货币交易所有。"
 
 msgid "There's no image or file on the clipboard."
 msgstr "剪贴板中没有图片或文件。"
@@ -5528,11 +5664,20 @@ msgstr "未平仓交易总数"
 msgid "Total trades"
 msgstr "交易总数"
 
+msgid "Trade"
+msgstr "交易"
+
 msgid "Trade #"
 msgstr "交易编号"
 
+msgid "Trade is on: click a bid to buy there, an ask to sell there. Paper trading only."
+msgstr "交易已开启：点击买盘在该价买入，点击卖盘在该价卖出。仅限模拟交易。"
+
 msgid "Trade {0} · {1}"
 msgstr "交易 {0} · {1}"
+
+msgid "Traded"
+msgstr "成交"
 
 msgid "Trades"
 msgstr "交易"
@@ -5542,6 +5687,9 @@ msgstr "交易分析"
 
 msgid "Trading Sessions"
 msgstr "交易时段"
+
+msgid "Trading pauses until the book is live"
+msgstr "订单簿实时之前暂停交易"
 
 msgid "Trading range"
 msgstr "交易区间"
@@ -5605,6 +5753,9 @@ msgstr "周二"
 
 msgid "Tuesday"
 msgstr "星期二"
+
+msgid "Turn on to trade from the ladder (paper only)"
+msgstr "开启后可从价格阶梯交易（仅模拟）"
 
 msgid "Type"
 msgstr "类型"
@@ -5864,6 +6015,9 @@ msgstr ""
 msgid "WMA Length"
 msgstr "WMA 长度"
 
+msgid "Waiting at this price"
+msgstr "在此价位等待"
+
 msgid "Waiting for Windows"
 msgstr "正在等待 Windows"
 
@@ -5872,6 +6026,18 @@ msgstr "正在等待另一台设备"
 
 msgid "Waiting for your answer"
 msgstr "正在等待你的回答"
+
+msgid "Waiting to buy"
+msgstr "等待买入"
+
+msgid "Waiting to buy. Click a row here to buy at that price."
+msgstr "等待买入。点击此处一行即在该价买入。"
+
+msgid "Waiting to sell"
+msgstr "等待卖出"
+
+msgid "Waiting to sell. Click a row here to sell at that price."
+msgstr "等待卖出。点击此处一行即在该价卖出。"
 
 msgid "Walk-forward"
 msgstr "滚动优化"
@@ -5972,6 +6138,9 @@ msgstr "威廉分形"
 
 msgid "Win %"
 msgstr "胜率 %"
+
+msgid "Window"
+msgstr "窗口"
 
 msgid "Windows didn't allow it. Try again"
 msgstr "Windows 未允许。重试"
@@ -6186,9 +6355,6 @@ msgstr "如 Nifty Auto"
 msgid "e.g. Swing setup"
 msgstr "如 波段配置"
 
-msgid "e.g. {{ticker}} crossed at {{close}}"
-msgstr "如 {{ticker}} 在 {{close}} 穿越"
-
 msgid "from"
 msgstr "从"
 
@@ -6292,9 +6458,6 @@ msgstr "{0} ({1})\n{bars} 根 K 线，{time}"
 msgid "{0} MB of prices on this computer"
 msgstr "这台电脑上有 {0} MB 价格数据"
 
-msgid "{0} alerts fired"
-msgstr "{0} 个警报已触发"
-
 #, message
 msgid "{0} bars aren't available for this symbol."
 msgstr "此品种没有 {0} K 线。"
@@ -6367,6 +6530,7 @@ msgstr "{took} 内 {0} 个品种，{1} 个无法运行。"
 msgid "{0} windows in {took}."
 msgstr "{took} 内 {0} 个窗口。"
 
+#, message
 msgid "{0} {1} {2} at {3}"
 msgstr "{0} {1} {2} @ {3}"
 
@@ -6550,9 +6714,6 @@ msgstr "{text}\n{0}\n此前价格已调整"
 msgid "{tip}\nClick to put the best of these on the chart"
 msgstr "{tip}\n点击将其中最佳应用到图表"
 
-msgid "{tip} {0} at {1}"
-msgstr "{tip} {0} @ {1}"
-
 #, message
 msgid "{title} {0} the price"
 msgstr "{title} {0} 价格"
@@ -6560,11 +6721,15 @@ msgstr "{title} {0} 价格"
 msgid "{unsaved} scripts have unsaved changes. Save them to include them."
 msgstr "{unsaved} 个脚本有未保存的更改。保存后才会包含在内。"
 
+#, message
 msgid "{what} placed."
 msgstr "{what}已提交。"
 
 msgid "{what}, and Python has full access to this computer. Nothing will run until you press Run in the Script Editor."
 msgstr "{what}，而 Python 可完全访问这台电脑。在脚本编辑器中点击“运行”之前，不会运行任何内容。"
+
+msgid "{word} · made-up book (demo)"
+msgstr "{word} · 虚构的订单簿（演示）"
 
 msgid "{w} windows × {p} runs on the chart's {n} bars."
 msgstr "在图表的 {n} 根 K 线上，{w} 个窗口 × {p} 次运行。"

@@ -4,13 +4,13 @@
 
 pub mod alpaca;
 pub mod binance;
+pub mod book;
 pub mod builder;
 pub mod bybit;
 pub mod cache;
 pub mod coinbase;
 pub mod creds;
 pub mod demo;
-pub mod depth;
 pub mod earnings;
 pub mod expr;
 pub mod feeds;

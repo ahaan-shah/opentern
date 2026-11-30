@@ -302,6 +302,41 @@ fn inputs_json(i: &Inputs) -> serde_json::Value {
 /// Walks the scripts folder: (script files, folders), relative paths with
 /// `/`, sorted case-blind. Hidden folders and Python's caches are skipped;
 /// depth is capped so a link loop can't run away.
+/// The study id prefixes of scripts (`pine:ideas/rsi.pine`).
+const SCRIPT_IDS: [&str; 5] = ["pine", "py", "luau", "js", "ts"];
+
+/// Where `path` is after `from` moved to `to` (it, or something in it).
+fn moved_path(path: &str, from: &str, to: &str) -> Option<String> {
+    if path == from {
+        Some(to.to_string())
+    } else {
+        path.strip_prefix(&format!("{from}/"))
+            .map(|rest| format!("{to}/{rest}"))
+    }
+}
+
+/// Renames study ids anywhere in a saved layout; true if any changed.
+fn rewrite_ids(v: &mut serde_json::Value, id: &dyn Fn(&str) -> Option<String>) -> bool {
+    match v {
+        serde_json::Value::Object(m) => {
+            let mut any = false;
+            for (k, x) in m.iter_mut() {
+                if k == "id"
+                    && let Some(n) = x.as_str().and_then(id)
+                {
+                    *x = n.into();
+                    any = true;
+                } else {
+                    any |= rewrite_ids(x, id);
+                }
+            }
+            any
+        }
+        serde_json::Value::Array(a) => a.iter_mut().fold(false, |any, x| rewrite_ids(x, id) | any),
+        _ => false,
+    }
+}
+
 pub fn scan_scripts(root: &std::path::Path) -> (Vec<String>, Vec<String>) {
     fn walk(root: &std::path::Path, rel: &str, depth: usize, files: &mut Vec<String>, dirs: &mut Vec<String>) {
         if depth > 8 {
@@ -377,6 +412,84 @@ impl App {
     /// Puts a script on the chart.
     pub fn add_script(&mut self, file: &str) {
         self.start_script(file, None);
+    }
+
+    /// A script file or folder was renamed or moved from `from` to `to`
+    /// (paths in the scripts folder): the scripts on every chart follow it,
+    /// keeping their place, inputs and look, and so do the other
+    /// workspaces, the saved layouts and the strategy settings.
+    pub(crate) fn follow_script_move(&mut self, from: &str, to: &str) {
+        let moved = |k: &str| moved_path(k, from, to);
+        let id = |id: &str| {
+            let (lang, file) = id.split_once(':')?;
+            SCRIPT_IDS
+                .contains(&lang)
+                .then(|| moved(file).map(|f| format!("{lang}:{f}")))?
+        };
+        let (root, sdk) = (self.scripts_dir(), self.sdk_dir());
+        self.each_chart(|a| {
+            for i in 0..a.scripts.len() {
+                let Some(dest) = moved(&a.scripts[i].file) else {
+                    continue;
+                };
+                let run = &mut a.scripts[i];
+                run.file = dest.clone();
+                if let Some(r) = &mut run.restore {
+                    r.id = format!("{}:{dest}", crate::pine_host::lang_key(run.lang));
+                }
+                if run.lang.in_process() {
+                    a.compile_pine(i);
+                } else if run.runner.is_some() {
+                    let ctx = a.egui_ctx.clone();
+                    run.runner = Some(python::Runner::start(
+                        root.join(&dest),
+                        sdk.clone(),
+                        std::sync::Arc::new(move || ctx.request_repaint()),
+                    ));
+                    // Its study takes the new name with its next output.
+                    run.signature.clear();
+                    run.sent_version = u64::MAX;
+                    run.in_flight = false;
+                }
+            }
+            for s in &mut a.chart.pending_scripts {
+                if let Some(n) = id(&s.id) {
+                    s.id = n;
+                }
+            }
+        });
+        for w in &mut self.ws.list {
+            for c in w.saved.iter_mut().flat_map(|l| l.charts.iter_mut()) {
+                for s in &mut c.studies {
+                    if let Some(n) = id(&s.id) {
+                        s.id = n;
+                    }
+                }
+            }
+        }
+        // Saved layouts name their scripts too.
+        let layouts: Vec<(i64, String)> = self.store.layouts().iter().map(|l| (l.id, l.name.clone())).collect();
+        for (lid, name) in layouts {
+            let Ok(Some(json)) = self.store.layout_json(lid) else {
+                continue;
+            };
+            let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&json) else {
+                continue;
+            };
+            if rewrite_ids(&mut v, &id) {
+                let _ = self.store.save_layout(lid, &name, &v.to_string());
+            }
+        }
+        for file in self.script_files() {
+            let Some(old) = moved_path(&file, to, from) else {
+                continue;
+            };
+            let over = self.strategy_overrides(&old);
+            if over.as_object().is_some_and(|o| !o.is_empty()) {
+                self.set_strategy_overrides(&old, serde_json::json!({}));
+                self.set_strategy_overrides(&file, over);
+            }
+        }
     }
 
     /// Whether this is an imported Python script nobody has agreed to run.

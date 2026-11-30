@@ -17,7 +17,7 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   service `opentern`; chat id in settings `telegram_chat_id`). Nothing is sent when
   `OPENTERN_HEADLESS` is set.
 - UI: Create/Edit alert dialog (Alt+A, top-bar Alert, the widget's +), Alerts widget
-  (state, pause/restart, edit, delete on hover), Alerts log tab (clear log).
+  (state, pause/restart, edit, delete on hover); its clock button swaps the list for the History of what fired (`Alerts::history`, bin clears it). There is no Alerts log tab any more: an arrangement saved with it opens with no tab (`shell::known_tab`).
 - The dialog's Watch is two lists, as on TradingView: the symbol's price, each
   indicator or each line (`AlertForm::groups`), then, when the group has more than one,
   which plot or alert (`Source::item`). Plots kept off the chart (`PlotSpec::visible`

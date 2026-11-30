@@ -5,8 +5,13 @@
 ### Changed
 - **Line width and style are buttons.** On a drawing's bar (and in Settings → Drawings) the width and style dropdowns are now two buttons that show the line as it is; click to step to the next width or style, right-click to go back.
 - **Choosing what an alert watches.** Watch lists the price, each indicator and each line once; an indicator's plots and alerts are in a second list under it. Plots a script keeps off the chart (`display.none`) are no longer offered.
+- **Alert history is in the Alerts panel.** The clock button at its top shows what fired (the bin clears it) and goes back to your alerts; the Alerts log tab at the bottom is gone.
+- **Rename scripts that are on the chart.** Rename (and moving into a folder) in the Script Editor's explorer now works for scripts on a chart too: they stay on it with their inputs and look, and saved layouts follow the new name.
+- **A simpler alert form.** The Name field is gone (an alert shows its ticker and message), and the Message box just says "Something to remember".
 
 ### New
+- **Order flow, a new depth of market.** Three calm tabs on a live order book: **Book** (what's waiting, grouped, with running totals), **Delta** (what was added, pulled and traded at each price over 5 s to 5 min) and **DOM** (a still price ladder with what sold and bought at each price). Turn on **Trade** to click a bid to buy or an ask to sell, as paper orders; it shows the order first, your orders sit on their rows with × to cancel, and it pauses while the book is stale. Books stay in step with Binance, Bybit, OKX, Coinbase, Kraken and Hyperliquid as each documents, and start again on a gap. More columns in ⚙.
+- **The agent reads the calendar and the order book.** It can look up market holidays and a stock's dividends, splits and earnings, and read the Order flow panel's book, delta and trades (it opens the feed itself when the panel is shut).
 - **Themes in pairs.** Every dark theme has a light partner, and the moon and sun button switches between them: Tern Dark and Tern Light, Midnight and Daylight, Tokyo Night and Tokyo Day, Mocha and Latte, Graphite and Snow, Ember and Paper. Tokyo Day, Graphite and Ember are new; Nord, Gruvbox, Kanagawa, Everforest, Flexoki, Rosé Pine Dawn and Lupine are gone (if you used one, you get the nearest of the new ones). Opentern Light is now Tern Light.
 - **Charts match the theme.** Candles and the canvas take the theme's colours, and Volume's bars take the candles'. Colours you set in Chart settings are kept for the theme you set them in: switch themes and that theme's own come back.
 - **Apply to all charts.** A switch in Chart settings, beside Template, puts the look on every chart in the layout, in all its workspaces.
@@ -14,6 +19,8 @@
 - **Colour and italics for text on lines and boxes.** The Text panel has its own colour for the text (it follows the line's until you pick one) and an Italic button. The Text tool has Italic too.
 
 ### Fixed
+- **Typing in the agent panel.** After clicking in the panel or selecting a message's text, typing goes back into the prompt box instead of starting a symbol search.
+- **The ladders on a thin market.** Order flow's Delta and DOM ladders centre between the best bid and ask, so both show even when the spread is wide (Coinbase's BTC-USDT, for one); before, the asks could be off the top.
 - **The agent's usage ring:** its filled part lines up with the ring under it.
 - **Pine: `na` colours on drawings mean none.** `box.new(border_color = na)`, `label.new(color = na)` and the like draw no border or background, as on TradingView; a colour left out still gets the default. A positional `na` after chart points (`box.new(p1, p2, na)`) is read in the right place too.
 - **New workspaces go at the end** of the row, not next to the one you're on.
