@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **Pitchfork with 5 lines.** The button with dashed lines on a selected Pitchfork's bar adds a dashed line halfway between the median and each tine; click it again for the usual 3.
+
 ## 0.3.10 (2026-11-30)
 
 Order flow, a new depth of market; themes in dark and light pairs; Brazilian stocks; strategy orders that wait and fill on live bars; typed position prices; an agent that reads the calendar and the order book; extended hours from Interactive Brokers and Alpaca; and the drawing pencil back on the toolbar.

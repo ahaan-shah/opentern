@@ -578,6 +578,46 @@ mod tests {
     }
 
     #[test]
+    fn a_pitchfork_draws_3_or_5_lines() {
+        use crate::chart::draw::DrawStyle;
+        let mut d = Driver::new("pitchfork-lines");
+        d.pick(Tool::Pitchfork);
+        d.click(d.at(0.3, 0.5));
+        d.click(d.at(0.5, 0.3));
+        d.click(d.at(0.5, 0.7));
+        let fork = d.app.chart.drawings.last().cloned().expect("placed");
+        assert_eq!(fork.tool, Tool::Pitchfork);
+        assert!(!fork.style.fork_halves, "3 lines to start with");
+        // 3 lines aren't saved as a setting, so older drawings read the same.
+        let json = serde_json::to_string(&fork.style).unwrap();
+        assert!(!json.contains("fork_halves"), "{json}");
+        let old: DrawStyle = serde_json::from_str(r#"{"width":2}"#).unwrap();
+        assert!(!old.fork_halves);
+        // 5 lines, as the bar's button sets it; drawn without trouble.
+        d.app.edit_drawing(fork.id, |x| x.style.fork_halves = true);
+        for _ in 0..3 {
+            d.frame(vec![]);
+        }
+        let now = d.app.chart.drawings.iter().find(|x| x.id == fork.id).unwrap();
+        assert!(now.style.fork_halves);
+        assert!(
+            serde_json::to_string(&now.style)
+                .unwrap()
+                .contains("\"fork_halves\":true")
+        );
+        // The agent: lines 3 or 5, on a pitchfork only.
+        let mut s = DrawStyle::for_tool(Tool::Pitchfork);
+        crate::claude::more::style_from(Tool::Pitchfork, &serde_json::json!({"lines": 5}), &mut s).unwrap();
+        assert!(s.fork_halves);
+        crate::claude::more::style_from(Tool::Pitchfork, &serde_json::json!({"lines": 3}), &mut s).unwrap();
+        assert!(!s.fork_halves);
+        assert!(crate::claude::more::style_from(Tool::Pitchfork, &serde_json::json!({"lines": 4}), &mut s).is_err());
+        assert!(crate::claude::more::style_from(Tool::TrendLine, &serde_json::json!({"lines": 5}), &mut s).is_err());
+        assert_eq!(crate::claude::more::style_json(now)["lines"], 5);
+        assert_eq!(d.app.panics, 0);
+    }
+
+    #[test]
     fn one_click_tools_and_drawings_persist_per_symbol() {
         let mut d = Driver::new("persist");
         for tool in [Tool::HorizontalLine, Tool::LongPosition, Tool::Text, Tool::VerticalLine] {

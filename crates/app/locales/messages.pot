@@ -131,6 +131,9 @@ msgstr ""
 msgid "3M return"
 msgstr ""
 
+msgid "5 lines"
+msgstr ""
+
 msgid "5-hour limit"
 msgstr ""
 

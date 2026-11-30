@@ -131,6 +131,9 @@ msgstr "24घं वॉल्यूम"
 msgid "3M return"
 msgstr "3 माह रिटर्न"
 
+msgid "5 lines"
+msgstr "5 रेखाएँ"
+
 msgid "5-hour limit"
 msgstr "5 घंटे की सीमा"
 

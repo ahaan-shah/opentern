@@ -167,6 +167,17 @@ pub fn style_from(tool: Tool, d: &Value, style: &mut DrawStyle) -> Result<(), St
         }
         style.sizing = (s != Sizing::default()).then_some(s);
     }
+    // A pitchfork's lines: 3, or 5 with dashed ones halfway to each tine.
+    if let Some(v) = d.get("lines") {
+        if tool != Tool::Pitchfork {
+            return Err("lines is for pitchfork.".into());
+        }
+        style.fork_halves = match v.as_u64() {
+            Some(3) => false,
+            Some(5) => true,
+            _ => return Err("A pitchfork's lines are 3 or 5.".into()),
+        };
+    }
     Ok(())
 }
 
@@ -203,6 +214,9 @@ pub fn style_json(d: &Drawing) -> Value {
                 .map(|l| json!({"value": l.value, "color": hex(l.color), "on": l.on}))
                 .collect::<Vec<_>>()
         );
+    }
+    if d.tool == Tool::Pitchfork {
+        out["lines"] = json!(if s.fork_halves { 5 } else { 3 });
     }
     if matches!(d.tool, Tool::LongPosition | Tool::ShortPosition) && d.pts.len() >= 3 {
         let z = s.sizing.unwrap_or_default();

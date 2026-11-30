@@ -131,6 +131,9 @@ msgstr "Объём за 24ч"
 msgid "3M return"
 msgstr "Доходность 3М"
 
+msgid "5 lines"
+msgstr "5 линий"
+
 msgid "5-hour limit"
 msgstr "Лимит на 5 часов"
 

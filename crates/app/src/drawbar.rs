@@ -156,6 +156,10 @@ impl App {
                                 }
                                 levels_x = r.rect.left();
                             }
+                            if d.tool == Tool::Pitchfork {
+                                // 3 lines or 5: dashed ones halfway to each tine.
+                                toggle(ui, &mut edit.style.fork_halves, ph::LIST_DASHES, tr("5 lines"));
+                            }
                             if matches!(
                                 d.tool,
                                 Tool::HorizontalLine | Tool::HorizontalRay | Tool::FibRetracement | Tool::FibExtension

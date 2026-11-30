@@ -131,6 +131,9 @@ msgstr "Volume 24h"
 msgid "3M return"
 msgstr "Retorno 3M"
 
+msgid "5 lines"
+msgstr "5 linhas"
+
 msgid "5-hour limit"
 msgstr "Limite de 5 horas"
 

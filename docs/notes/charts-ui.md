@@ -10,6 +10,9 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
 - Select, move (body or handles), Delete, Esc, undo/redo (Ctrl+Z/Y, top bar buttons),
   floating toolbar (colours, width, style, text, extend, labels, lock, "use this style
   for new drawings" → templates kind `drawing`, name = `Tool::key()`).
+- **Pitchfork lines:** 3, or 5 with `DrawStyle::fork_halves` (dashed, a little softer, halfway between
+  the median and each tine: `mid.lerp(b|c, 0.5)` extended like the others). Off isn't saved, so
+  older drawings read the same. The bar's `LIST_DASHES` toggle; the agent's `lines: 3|5`.
 - **Fib levels** (retracement and extension) are `DrawStyle::levels` (value, colour, on);
   empty means `FibLevel::standard(tool)`, so older drawings and the standard set store
   nothing. Edited in the bar's Levels panel (`drawbar.rs`, an `Area` under the bar, not a

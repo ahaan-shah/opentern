@@ -397,6 +397,10 @@ pub struct DrawStyle {
     /// none is `Sizing::default()`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sizing: Option<Sizing>,
+    /// Pitchforks: 5 lines instead of 3, a dashed one halfway between the
+    /// median and each tine. Off (and not saved) for the usual 3.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub fork_halves: bool,
 }
 
 /// How a long or short position is sized, as TradingView's tool: the
@@ -546,6 +550,7 @@ impl Default for DrawStyle {
             angle: 0.0,
             text_at: None,
             sizing: None,
+            fork_halves: false,
         }
     }
 }
@@ -1236,6 +1241,14 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
             line(p, a, far(mid), s, d.style.line);
             line(p, b, far(b), s, d.style.line);
             line(p, c, far(c), s, d.style.line);
+            // 5 lines: halfway between the median and each tine, dashed and
+            // a little softer, so the median and the tines stay the frame.
+            if d.style.fork_halves {
+                let soft = Stroke::new(s.width.min(1.5), s.color.gamma_multiply(0.75));
+                for q in [mid.lerp(b, 0.5), mid.lerp(c, 0.5)] {
+                    line(p, q, far(q), soft, LineStyle::Dashed);
+                }
+            }
             line(p, b, c, Stroke::new(1.0, s.color.gamma_multiply(0.7)), LineStyle::Solid);
         }
         Path | Brush if pts.len() >= 2 => {
