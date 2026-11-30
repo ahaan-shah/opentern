@@ -497,6 +497,9 @@ msgstr "abril"
 msgid "Area"
 msgstr "Área"
 
+msgid "Area with breaks"
+msgstr "Área com interrupções"
+
 msgid "Arnaud Legoux Moving Average"
 msgstr "Média móvel Arnaud Legoux"
 
@@ -5269,6 +5272,12 @@ msgstr "Desv. pad."
 
 msgid "Step line"
 msgstr "Linha em degraus"
+
+msgid "Step line with breaks"
+msgstr "Linha em degraus com interrupções"
+
+msgid "Step line with diamonds"
+msgstr "Linha em degraus com losangos"
 
 msgid "Step one bar"
 msgstr "Avançar uma barra"

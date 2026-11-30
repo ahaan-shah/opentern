@@ -7,7 +7,7 @@ use crate::i18n::nt;
 use crate::theme::Theme;
 use egui::Color32;
 use opentern_series::Rgba;
-use opentern_series::study::{LineStyle, Meta, PlotStyle};
+use opentern_series::study::{Inputs, LineStyle, Meta, PlotStyle};
 use serde::{Deserialize, Serialize};
 
 pub fn c32(c: Rgba) -> Color32 {
@@ -485,9 +485,63 @@ impl ChartStyle {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PlotLook {
     pub visible: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display_override: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pine_style: Option<PlotStyle>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style_override: Option<PlotStyle>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width_override: Option<u8>,
     pub colors: Vec<Rgba>,
     pub width: u8,
     pub style: PlotStyle,
+}
+
+impl PlotLook {
+    pub fn style_for(
+        &self,
+        declared: &opentern_series::study::PlotSpec,
+        resolved: &opentern_series::study::PlotSpec,
+    ) -> PlotStyle {
+        if declared.options.is_none() {
+            return self.style;
+        }
+        let default = self.pine_style.unwrap_or(declared.style);
+        self.style_override.unwrap_or(if self.style == default {
+            resolved.style
+        } else {
+            self.style
+        })
+    }
+
+    pub fn width_for(
+        &self,
+        declared: &opentern_series::study::PlotSpec,
+        resolved: &opentern_series::study::PlotSpec,
+    ) -> u8 {
+        if declared.options.is_none() {
+            return self.width;
+        }
+        self.width_override.unwrap_or(if self.width == declared.width {
+            resolved.width
+        } else {
+            self.width
+        })
+    }
+
+    pub fn display(&self, spec: &opentern_series::study::PlotSpec) -> opentern_series::study::Display {
+        use opentern_series::study::Display;
+        if spec.options.is_none() {
+            return if self.visible { Display::ALL } else { Display::NONE };
+        }
+        match self.display_override.filter(|_| spec.editable()) {
+            Some(true) => Display::ALL,
+            Some(false) => Display::NONE,
+            None if spec.editable() && spec.display().contains(Display::PANE) && !self.visible => Display::NONE,
+            None => spec.display(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -561,7 +615,11 @@ impl StudyLook {
                 .plots
                 .iter()
                 .map(|p| PlotLook {
-                    visible: p.visible,
+                    visible: p.options.is_some() || p.visible,
+                    display_override: None,
+                    pine_style: p.options.as_ref().map(|_| p.style),
+                    style_override: None,
+                    width_override: None,
                     colors: p.colors.iter().map(|c| c.1).collect(),
                     width: p.width,
                     style: p.style,
@@ -595,11 +653,27 @@ impl StudyLook {
 
     /// Fits a saved look to the study's current shape (a plot added in a
     /// newer version keeps its default; extra saved entries are dropped).
-    pub fn fitted(&self, meta: &Meta) -> StudyLook {
+    pub fn fitted(&self, meta: &Meta, inputs: &Inputs) -> StudyLook {
         let mut d = StudyLook::defaults(meta);
-        for (a, b) in d.plots.iter_mut().zip(&self.plots) {
-            if a.colors.len() == b.colors.len() {
+        for ((a, b), spec) in d.plots.iter_mut().zip(&self.plots).zip(&meta.plots) {
+            let resolved = spec.resolved(inputs);
+            let editable = resolved.as_ref().unwrap_or(spec).editable();
+            if editable && a.colors.len() == b.colors.len() {
                 *a = b.clone();
+                if spec.options.is_some() && !spec.visible && a.display_override.is_none() {
+                    // Older layouts saved the script's pane default in this flag.
+                    a.visible = true;
+                }
+                if b.pine_style.is_none()
+                    && matches!(
+                        (spec.style, a.style),
+                        (PlotStyle::AreaBr, PlotStyle::Area)
+                            | (PlotStyle::StepLineBr | PlotStyle::StepLineDiamond, PlotStyle::StepLine)
+                    )
+                {
+                    a.style = spec.style;
+                }
+                a.pine_style = spec.options.as_ref().map(|_| spec.style);
             }
         }
         for (a, b) in d.hlines.iter_mut().zip(&self.hlines) {

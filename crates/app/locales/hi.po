@@ -497,6 +497,9 @@ msgstr "अप्रैल"
 msgid "Area"
 msgstr "एरिया"
 
+msgid "Area with breaks"
+msgstr "अंतराल के साथ क्षेत्र"
+
 msgid "Arnaud Legoux Moving Average"
 msgstr "आर्नो लेगू मूविंग एवरेज"
 
@@ -5269,6 +5272,12 @@ msgstr "मानक विचलन"
 
 msgid "Step line"
 msgstr "स्टेप लाइन"
+
+msgid "Step line with breaks"
+msgstr "अंतराल के साथ स्टेप लाइन"
+
+msgid "Step line with diamonds"
+msgstr "हीरे के साथ स्टेप लाइन"
 
 msgid "Step one bar"
 msgstr "एक बार आगे"

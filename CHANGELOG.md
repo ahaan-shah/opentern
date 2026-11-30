@@ -7,6 +7,11 @@
 - **Pitchfork styles and levels.** A Pitchfork's bar picks Original, Schiff or Modified Schiff, and its Levels panel adds lines between and beyond the tines (0.25 to 2, each with its own colour) with a shaded background if you like. Thanks to the author of pull request #19, whose halfway lines started this.
 - **Stats on lines.** The info button on a Trend line, Ray, Extended line or Arrow shows its change, percent, bars, time and angle beside it.
 
+
+### Fixed
+- Pine plot outputs honor independent display destinations, per-plot formatting and pane placement.
+- Pine plots keep numeric shape values and support additional plot styles, arrow sizing and candle colors.
+
 ## 0.3.10 (2026-11-30)
 
 Order flow, a new depth of market; themes in dark and light pairs; Brazilian stocks; strategy orders that wait and fill on live bars; typed position prices; an agent that reads the calendar and the order book; extended hours from Interactive Brokers and Alpaca; and the drawing pencil back on the toolbar.

@@ -497,6 +497,9 @@ msgstr "april"
 msgid "Area"
 msgstr "Yta"
 
+msgid "Area with breaks"
+msgstr "Yta med avbrott"
+
 msgid "Arnaud Legoux Moving Average"
 msgstr "Arnaud Legoux-medelvärde"
 
@@ -5269,6 +5272,12 @@ msgstr "Std.avv."
 
 msgid "Step line"
 msgstr "Trappstegslinje"
+
+msgid "Step line with breaks"
+msgstr "Steglinje med avbrott"
+
+msgid "Step line with diamonds"
+msgstr "Steglinje med romber"
 
 msgid "Step one bar"
 msgstr "Stega en stapel"

@@ -497,6 +497,9 @@ msgstr "April"
 msgid "Area"
 msgstr "Fläche"
 
+msgid "Area with breaks"
+msgstr "Fläche mit Unterbrechungen"
+
 msgid "Arnaud Legoux Moving Average"
 msgstr "Arnaud-Legoux-Durchschnitt"
 
@@ -5269,6 +5272,12 @@ msgstr "StdAbw."
 
 msgid "Step line"
 msgstr "Stufenlinie"
+
+msgid "Step line with breaks"
+msgstr "Stufenlinie mit Unterbrechungen"
+
+msgid "Step line with diamonds"
+msgstr "Stufenlinie mit Rauten"
 
 msgid "Step one bar"
 msgstr "Einen Balken weiter"

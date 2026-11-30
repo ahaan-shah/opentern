@@ -1139,7 +1139,11 @@ impl App {
             .indicator_default(meta.id)
             .and_then(|j| serde_json::from_str::<StudyDefault>(j).ok())
         {
-            Some(d) => (d.inputs.normalized(meta), d.look.fitted(meta)),
+            Some(d) => {
+                let inputs = d.inputs.normalized(meta);
+                let look = d.look.fitted(meta, &inputs);
+                (inputs, look)
+            }
             None => (meta.default_inputs(), StudyLook::defaults(meta)),
         }
     }

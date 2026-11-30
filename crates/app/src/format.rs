@@ -13,6 +13,13 @@ pub fn price(v: f64, decimals: usize) -> String {
     format!("{v:.decimals$}")
 }
 
+pub fn plot_percent(value: f64, decimals: usize) -> String {
+    if !value.is_finite() {
+        return "—".into();
+    }
+    format!("{value:.decimals$}%")
+}
+
 /// A number with thousands separators: 20,068.36.
 pub fn grouped(v: f64, decimals: usize) -> String {
     if !v.is_finite() {

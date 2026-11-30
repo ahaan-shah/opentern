@@ -497,6 +497,9 @@ msgstr "avril"
 msgid "Area"
 msgstr "Aire"
 
+msgid "Area with breaks"
+msgstr "Aire avec coupures"
+
 msgid "Arnaud Legoux Moving Average"
 msgstr "Moyenne mobile d'Arnaud Legoux"
 
@@ -5269,6 +5272,12 @@ msgstr "Écart-type"
 
 msgid "Step line"
 msgstr "Ligne en escalier"
+
+msgid "Step line with breaks"
+msgstr "Ligne en escalier avec coupures"
+
+msgid "Step line with diamonds"
+msgstr "Ligne en escalier avec losanges"
 
 msgid "Step one bar"
 msgstr "Avancer d'une barre"

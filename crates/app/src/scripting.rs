@@ -193,6 +193,7 @@ fn python_meta(file: &str, desc: &python::Meta, out: &python::Output) -> &'stati
             visible: true,
             base: 0.0,
             shape: None,
+            options: None,
         })
         .collect();
     let hlines = out

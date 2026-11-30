@@ -121,6 +121,7 @@ pub(crate) fn line(title: &'static str, color: Rgba) -> PlotSpec {
         visible: true,
         base: 0.0,
         shape: None,
+        options: None,
     }
 }
 

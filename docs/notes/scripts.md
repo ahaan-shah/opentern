@@ -62,6 +62,16 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   palette of that variable's colours (`Cx::palettes`).
 - What's left of TradingView's list and why is at the end of `docs/indicators.md`.
 
+### Pine plot output metadata
+
+Pine plots keep the computed series in their existing output slots. A display mask
+controls pane/autoscale, status line, Data Window and price scale independently.
+Input-qualified plot settings are resolved when the study instance is built, and a
+source window applies `show_last` before the screen offset. Shape and character
+triggers are derived from the series at draw time. Text and candle component
+colours carry their own per-bar data. A forced overlay uses the main pane's scale
+while the study and its fills keep their original pane.
+
 ## Phase 10 (done): Pine v2
 - Collections and types: `array.*`, `map.*`, `matrix.*`, `type` (UDTs, `copy()`),
   `method`, `for [i, x] in`, `enum` + `input.enum` (a member's value is its title, which

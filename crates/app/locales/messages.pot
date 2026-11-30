@@ -497,6 +497,9 @@ msgstr ""
 msgid "Area"
 msgstr ""
 
+msgid "Area with breaks"
+msgstr ""
+
 msgid "Arnaud Legoux Moving Average"
 msgstr ""
 
@@ -5268,6 +5271,12 @@ msgid "StdDev"
 msgstr ""
 
 msgid "Step line"
+msgstr ""
+
+msgid "Step line with breaks"
+msgstr ""
+
+msgid "Step line with diamonds"
 msgstr ""
 
 msgid "Step one bar"

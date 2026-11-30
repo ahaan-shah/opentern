@@ -134,9 +134,12 @@ pub enum PlotStyle {
     /// A line that breaks at `na` (`plot.style_linebr`).
     LineBr,
     StepLine,
+    StepLineDiamond,
+    StepLineBr,
     Histogram,
     Columns,
     Area,
+    AreaBr,
     Circles,
     Cross,
     /// A marker per bar (`plotshape` / `plotchar`); see [`ShapeSpec`].
@@ -187,13 +190,16 @@ pub struct ShapeSpec {
 }
 
 impl PlotStyle {
-    pub const ALL: [PlotStyle; 8] = [
+    pub const ALL: [PlotStyle; 11] = [
         PlotStyle::Line,
         PlotStyle::LineBr,
         PlotStyle::StepLine,
+        PlotStyle::StepLineDiamond,
+        PlotStyle::StepLineBr,
         PlotStyle::Histogram,
         PlotStyle::Columns,
         PlotStyle::Area,
+        PlotStyle::AreaBr,
         PlotStyle::Circles,
         PlotStyle::Cross,
     ];
@@ -203,9 +209,12 @@ impl PlotStyle {
             PlotStyle::Line => "Line",
             PlotStyle::LineBr => "Line with breaks",
             PlotStyle::StepLine => "Step line",
+            PlotStyle::StepLineDiamond => "Step line with diamonds",
+            PlotStyle::StepLineBr => "Step line with breaks",
             PlotStyle::Histogram => "Histogram",
             PlotStyle::Columns => "Columns",
             PlotStyle::Area => "Area",
+            PlotStyle::AreaBr => "Area with breaks",
             PlotStyle::Circles => "Circles",
             PlotStyle::Cross => "Cross",
             PlotStyle::Shape => "Shapes",
@@ -235,6 +244,93 @@ pub enum Offset {
     },
 }
 
+impl Offset {
+    pub fn value(self, inputs: &Inputs) -> i64 {
+        match self {
+            Self::Fixed(n) => n,
+            Self::Input { id, sign, add } => sign.saturating_mul(inputs.int(id)).saturating_add(add),
+        }
+    }
+}
+
+/// Destinations controlled by Pine's display argument.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Display(u8);
+
+impl Display {
+    pub const NONE: Self = Self(0);
+    pub const PANE: Self = Self(1);
+    pub const STATUS_LINE: Self = Self(2);
+    pub const DATA_WINDOW: Self = Self(4);
+    pub const PRICE_SCALE: Self = Self(8);
+    pub const ALL: Self = Self(15);
+
+    pub fn contains(self, target: Self) -> bool {
+        self.0 & target.0 == target.0
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        Some(match name {
+            "display.none" => Self::NONE,
+            "display.pane" => Self::PANE,
+            "display.status_line" => Self::STATUS_LINE,
+            "display.data_window" => Self::DATA_WINDOW,
+            "display.price_scale" => Self::PRICE_SCALE,
+            "display.all" => Self::ALL,
+            _ => return None,
+        })
+    }
+
+    pub fn union(self, rhs: Self) -> Self {
+        Self(self.0 | rhs.0)
+    }
+
+    pub fn without(self, rhs: Self) -> Self {
+        Self(self.0 & !rhs.0)
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct ArrowSize {
+    pub min: f32,
+    pub max: f32,
+    pub up: bool,
+}
+
+type ResolvePlot = dyn Fn(&Inputs, &mut PlotSpec) + Send + Sync + std::panic::RefUnwindSafe;
+
+#[derive(Clone)]
+pub struct PlotInput(std::sync::Arc<ResolvePlot>);
+
+impl PlotInput {
+    pub fn new(resolve: impl Fn(&Inputs, &mut PlotSpec) + Send + Sync + std::panic::RefUnwindSafe + 'static) -> Self {
+        Self(std::sync::Arc::new(resolve))
+    }
+}
+
+impl std::fmt::Debug for PlotInput {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("PlotInput")
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct PlotOptions {
+    pub display: Display,
+    pub trackprice: bool,
+    pub join: bool,
+    pub editable: bool,
+    pub show_last: Option<Offset>,
+    pub format: Option<Format>,
+    pub precision: Option<u8>,
+    pub force_overlay: bool,
+    pub linestyle: LineStyle,
+    pub arrow: Option<ArrowSize>,
+    pub character: Option<std::sync::Arc<str>>,
+    pub auxiliary_colors: bool,
+    pub inputs: Vec<PlotInput>,
+}
+
 #[derive(Clone, Debug)]
 pub struct PlotSpec {
     pub title: &'static str,
@@ -249,6 +345,60 @@ pub struct PlotSpec {
     pub base: f64,
     /// For `PlotStyle::Shape`.
     pub shape: Option<ShapeSpec>,
+    pub options: Option<PlotOptions>,
+}
+
+impl PlotSpec {
+    pub fn resolved(&self, inputs: &Inputs) -> Option<Self> {
+        let options = self.options.as_ref()?;
+        if options.inputs.is_empty() {
+            return None;
+        }
+        let mut spec = self.clone();
+        for resolve in &options.inputs {
+            resolve.0(inputs, &mut spec);
+        }
+        Some(spec)
+    }
+
+    pub fn display(&self) -> Display {
+        self.options.as_ref().map_or(Display::ALL, |options| options.display)
+    }
+
+    pub fn editable(&self) -> bool {
+        self.options.as_ref().is_none_or(|options| options.editable)
+    }
+
+    pub fn pane(&self, study_pane: u64) -> u64 {
+        if self.options.as_ref().is_some_and(|options| options.force_overlay) {
+            0
+        } else {
+            study_pane
+        }
+    }
+
+    pub fn shows_source(&self, index: usize, len: usize, inputs: &Inputs) -> bool {
+        let start = self
+            .options
+            .as_ref()
+            .and_then(|options| options.show_last)
+            .map_or(0, |count| len.saturating_sub(count.value(inputs).max(0) as usize));
+        (start..len).contains(&index)
+    }
+
+    pub fn format(&self, study: Format) -> Format {
+        let Some(options) = &self.options else { return study };
+        let inherited = match study {
+            Format::Fixed(d) | Format::Percent(d) => Some(d),
+            _ => None,
+        };
+        let precision = options.precision.or(inherited);
+        match options.format.unwrap_or(study) {
+            Format::Volume => Format::Volume,
+            Format::Percent(d) => Format::Percent(precision.unwrap_or(d)),
+            f => precision.map_or(f, Format::Fixed),
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -325,6 +475,8 @@ pub enum Format {
     Price,
     /// A fixed number of decimals.
     Fixed(u8),
+    /// Values already expressed in percentage points.
+    Percent(u8),
     /// 1.2K, 3.4M, as for volume.
     Volume,
 }
@@ -360,10 +512,8 @@ impl Meta {
 
     /// The bar shift of plot `i` for these inputs.
     pub fn offset(&self, i: usize, inputs: &Inputs) -> i64 {
-        match self.plots[i].offset {
-            Offset::Fixed(n) => n,
-            Offset::Input { id, sign, add } => sign * inputs.int(id) + add,
-        }
+        let plot = &self.plots[i];
+        plot.resolved(inputs).as_ref().unwrap_or(plot).offset.value(inputs)
     }
 }
 
@@ -534,6 +684,8 @@ pub struct Out {
     pub fills: Vec<u8>,
     /// A colour computed by a script (0xRRGGBBAA; 0 = use the palette).
     pub raw: Vec<u32>,
+    /// Text or wick colour, followed by candle border colour.
+    pub auxiliary: Vec<[u32; 2]>,
     pub fill_raw: Vec<u32>,
     /// Background colour for this bar (`bgcolor`), 0 for none.
     pub bg: u32,
@@ -551,6 +703,7 @@ impl Out {
             colors: vec![0; plots],
             fills: vec![0; fills],
             raw: vec![0; plots],
+            auxiliary: vec![[0; 2]; plots],
             fill_raw: vec![0; fills],
             bg: 0,
             bar: 0,
@@ -563,6 +716,7 @@ impl Out {
         self.colors.fill(0);
         self.fills.fill(0);
         self.raw.fill(0);
+        self.auxiliary.fill([0; 2]);
         self.fill_raw.fill(0);
         self.bg = 0;
         self.bar = 0;
@@ -618,6 +772,8 @@ pub struct Output {
     pub colors: Vec<Vec<u8>>,
     pub fills: Vec<Vec<u8>>,
     pub raw: Vec<Vec<u32>>,
+    /// Empty channels belong to plots that have no auxiliary colours.
+    pub auxiliary: Vec<Option<Vec<[u32; 2]>>>,
     pub fill_raw: Vec<Vec<u32>>,
     pub bg: Vec<u32>,
     pub bar: Vec<u32>,
@@ -627,6 +783,9 @@ impl Output {
     pub fn resize(&mut self, n: usize) {
         for r in &mut self.raw {
             r.resize(n, 0);
+        }
+        for r in self.auxiliary.iter_mut().flatten() {
+            r.resize(n, [0; 2]);
         }
         for r in &mut self.fill_raw {
             r.resize(n, 0);
@@ -654,6 +813,9 @@ impl Output {
         }
         for r in &mut self.fill_raw {
             front(r, k, 0);
+        }
+        for r in self.auxiliary.iter_mut().flatten() {
+            front(r, k, [0; 2]);
         }
         front(&mut self.bg, k, 0);
         front(&mut self.bar, k, 0);
@@ -692,6 +854,11 @@ impl Output {
         for (p, v) in self.raw.iter_mut().zip(&o.raw) {
             p[i] = *v;
         }
+        for (p, v) in self.auxiliary.iter_mut().zip(&o.auxiliary) {
+            if let Some(slot) = p.as_mut().and_then(|p| p.get_mut(i)) {
+                *slot = *v;
+            }
+        }
         for (p, v) in self.fill_raw.iter_mut().zip(&o.fill_raw) {
             p[i] = *v;
         }
@@ -717,6 +884,7 @@ impl Study for NullStudy {
 /// A study running on a series.
 pub struct Instance {
     pub meta: &'static Meta,
+    resolved_plots: Vec<Option<PlotSpec>>,
     pub inputs: Inputs,
     pub out: Output,
     /// What the study has drawn (after the latest bar), if anything.
@@ -774,6 +942,11 @@ impl Instance {
                 colors: vec![Vec::new(); meta.plots.len()],
                 fills: vec![Vec::new(); meta.fills.len()],
                 raw: vec![Vec::new(); meta.plots.len()],
+                auxiliary: meta
+                    .plots
+                    .iter()
+                    .map(|p| p.options.as_ref().is_some_and(|o| o.auxiliary_colors).then(Vec::new))
+                    .collect(),
                 fill_raw: vec![Vec::new(); meta.fills.len()],
                 bg: Vec::new(),
                 bar: Vec::new(),
@@ -784,10 +957,19 @@ impl Instance {
             drawings: None,
             scratch: Out::new(meta.plots.len(), meta.fills.len()),
             meta,
+            resolved_plots: meta.plots.iter().map(|p| p.resolved(&inputs)).collect(),
             inputs,
             links: Vec::new(),
             meanwhile: None,
         }
+    }
+
+    pub fn plot_spec(&self, index: usize) -> &PlotSpec {
+        self.resolved_plots[index].as_ref().unwrap_or(&self.meta.plots[index])
+    }
+
+    pub fn plot_offset(&self, index: usize) -> i64 {
+        self.plot_spec(index).offset.value(&self.inputs)
     }
 
     /// The `Source` inputs set to another indicator's plot: (input id,

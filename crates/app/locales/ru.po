@@ -497,6 +497,9 @@ msgstr "апрель"
 msgid "Area"
 msgstr "Область"
 
+msgid "Area with breaks"
+msgstr "Область с разрывами"
+
 msgid "Arnaud Legoux Moving Average"
 msgstr "Скользящая средняя Арно Легу"
 
@@ -5269,6 +5272,12 @@ msgstr "Ст. откл."
 
 msgid "Step line"
 msgstr "Ступенчатая линия"
+
+msgid "Step line with breaks"
+msgstr "Ступенчатая линия с разрывами"
+
+msgid "Step line with diamonds"
+msgstr "Ступенчатая линия с ромбами"
 
 msgid "Step one bar"
 msgstr "Шаг на один бар"

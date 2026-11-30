@@ -319,32 +319,69 @@ impl StudySettings {
 
     fn style_tab(&mut self, ui: &mut Ui, t: &Theme, meta: &opentern_series::Meta) -> bool {
         let mut changed = false;
-        for (i, spec) in meta.plots.iter().enumerate() {
+        for (i, declared) in meta.plots.iter().enumerate() {
+            let resolved = declared.resolved(&self.inputs);
+            let spec = resolved.as_ref().unwrap_or(declared);
             if spec.style == PlotStyle::Hidden {
+                continue;
+            }
+            if !spec.editable() {
                 continue;
             }
             let fixed_style = matches!(spec.style, PlotStyle::Shape | PlotStyle::Candle | PlotStyle::OhlcBar);
             let look = &mut self.look.plots[i];
+            let mut toggle = None;
             ui.horizontal(|ui| {
-                changed |= crate::widgets::checkbox(ui, &mut look.visible, of_study(meta, spec.title)).changed();
+                use opentern_series::study::Display;
+                let mut visible = look.display(spec) != Display::NONE;
+                if crate::widgets::checkbox(ui, &mut visible, of_study(meta, spec.title)).changed() {
+                    look.visible = visible;
+                    if spec.options.is_some() {
+                        look.display_override = Some(visible);
+                        toggle = Some(visible);
+                    }
+                    changed = true;
+                }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if !fixed_style {
+                        let mut style = look.style_for(declared, spec);
+                        let mut width = look.width_for(declared, spec);
                         crate::widgets::combo(("plot-style", i))
                             .width(110.0)
-                            .selected_text(tr(look.style.name()))
+                            .selected_text(tr(style.name()))
                             .show_ui(ui, |ui| {
                                 for s in PlotStyle::ALL {
-                                    changed |=
-                                        crate::widgets::option_value(ui, &mut look.style, s, tr(s.name())).changed();
+                                    if spec.options.is_none()
+                                        && matches!(
+                                            s,
+                                            PlotStyle::StepLineDiamond | PlotStyle::StepLineBr | PlotStyle::AreaBr
+                                        )
+                                    {
+                                        continue;
+                                    }
+                                    if crate::widgets::option_value(ui, &mut style, s, tr(s.name())).changed() {
+                                        if spec.options.is_some() {
+                                            look.style_override = Some(style);
+                                        } else {
+                                            look.style = style;
+                                        }
+                                        changed = true;
+                                    }
                                 }
                             });
                         crate::widgets::combo(("plot-width", i))
                             .width(50.0)
-                            .selected_text(trf!("{}px", look.width))
+                            .selected_text(trf!("{}px", width))
                             .show_ui(ui, |ui| {
                                 for w in 1..=4u8 {
-                                    changed |=
-                                        crate::widgets::option_value(ui, &mut look.width, w, trf!("{w}px")).changed();
+                                    if crate::widgets::option_value(ui, &mut width, w, trf!("{w}px")).changed() {
+                                        if spec.options.is_some() {
+                                            look.width_override = Some(width);
+                                        } else {
+                                            look.width = width;
+                                        }
+                                        changed = true;
+                                    }
                                 }
                             });
                     }
@@ -353,6 +390,13 @@ impl StudySettings {
                     }
                 });
             });
+            if let Some(visible) = toggle
+                && matches!(spec.style, PlotStyle::Candle | PlotStyle::OhlcBar)
+            {
+                for child in self.look.plots.iter_mut().skip(i + 1).take(3) {
+                    child.display_override = Some(visible);
+                }
+            }
         }
         if !meta.hlines.is_empty() {
             section(ui, t, tr("Levels"));

@@ -5,7 +5,7 @@
 //! Pine). The whole state is `Clone`, which is how the forming bar is
 //! computed and rolled back.
 
-use crate::compile::{Bin, Block, Conv, E, Field, Func, Layout, MethodCand, PlotHow, Program, S, This};
+use crate::compile::{Bin, Block, Conv, E, Field, Func, Layout, MethodCand, Program, S, This};
 use crate::heap::{Drawings, Heap, Obj};
 
 /// `chart.point` is a built-in object type with these fields.
@@ -238,6 +238,7 @@ pub(crate) struct OutBuf {
     pub vals: Vec<f64>,
     pub cols: Vec<u8>,
     pub raw: Vec<u32>,
+    pub auxiliary: Vec<[u32; 2]>,
     pub fill_cols: Vec<u8>,
     pub fill_raw: Vec<u32>,
     pub bg: u32,
@@ -250,12 +251,17 @@ impl OutBuf {
         self.vals.fill(f64::NAN);
         self.cols.fill(0);
         self.raw.fill(0);
+        self.auxiliary.fill([0; 2]);
         self.fill_cols.fill(0);
         self.fill_raw.fill(0);
         self.bg = 0;
         self.bar = 0;
         self.past.clear();
     }
+}
+
+fn auxiliary_color(value: &V) -> u32 {
+    value.color().filter(|color| *color != 0).unwrap_or(INVISIBLE)
 }
 
 /// An `alert()` call or a triggered `alertcondition`.
@@ -502,6 +508,15 @@ pub(crate) fn neg(v: &V) -> V {
 }
 
 pub(crate) fn binary(op: Bin, a: &V, b: &V) -> V {
+    if let (V::Display(a), V::Display(b)) = (a, b) {
+        return match op {
+            Bin::Add => V::Display(a.union(*b)),
+            Bin::Sub => V::Display(a.without(*b)),
+            Bin::Eq => V::Bool(a == b),
+            Bin::Ne => V::Bool(a != b),
+            _ => V::Na,
+        };
+    }
     match op {
         Bin::Eq => V::Bool(a.equals(b)),
         // IEEE semantics, as Pine's runtime: `na != x` is true.
@@ -1358,30 +1373,51 @@ impl X<'_> {
             }
             S::Break => Err(Stop::Break),
             S::Continue => Err(Stop::Continue),
-            S::Plot { i, val, color, how } => {
+            S::Plot {
+                i,
+                val,
+                color,
+                text_color,
+            } => {
                 let v = self.eval(val, f, root)?;
                 let i = *i as usize;
-                match how {
-                    PlotHow::Value => self.g.out.vals[i] = v.f(),
-                    PlotHow::Flag => {
-                        self.g.out.vals[i] = if v.truthy() { 1.0 } else { f64::NAN };
-                    }
-                    PlotHow::Arrow => {
-                        let x = v.f();
-                        if x > 0.0 {
-                            self.g.out.vals[i] = x;
-                        } else if x < 0.0 {
-                            self.g.out.vals[i + 1] = x;
-                        }
-                    }
-                }
+                self.g.out.vals[i] = v.f();
                 if let Some(c) = color {
                     let c = self.eval(c, f, root)?;
                     self.plot_color(i, &c);
                 }
+                if let Some(c) = text_color {
+                    let color = self.eval(c, f, root)?;
+                    self.g.out.auxiliary[i][0] = auxiliary_color(&color);
+                }
                 Ok(V::Na)
             }
-            S::Candle { i, o, h, l, c, color } => {
+            S::Arrow { i, val, up, down } => {
+                let x = self.eval(val, f, root)?.f();
+                let i = *i as usize;
+                if x > 0.0 {
+                    self.g.out.vals[i] = x;
+                } else if x < 0.0 {
+                    self.g.out.vals[i + 1] = x;
+                }
+                for (i, color) in [(i, up), (i + 1, down)] {
+                    if let Some(color) = color {
+                        let color = self.eval(color, f, root)?;
+                        self.plot_color(i, &color);
+                    }
+                }
+                Ok(V::Na)
+            }
+            S::Candle {
+                i,
+                o,
+                h,
+                l,
+                c,
+                color,
+                wick,
+                border,
+            } => {
                 let i = *i as usize;
                 let vals = [
                     self.eval(o, f, root)?,
@@ -1395,6 +1431,12 @@ impl X<'_> {
                 if let Some(c) = color {
                     let c = self.eval(c, f, root)?;
                     self.plot_color(i, &c);
+                }
+                for (channel, color) in [wick, border].into_iter().enumerate() {
+                    if let Some(color) = color {
+                        let color = self.eval(color, f, root)?;
+                        self.g.out.auxiliary[i][channel] = auxiliary_color(&color);
+                    }
                 }
                 Ok(V::Na)
             }
@@ -1569,6 +1611,7 @@ impl PineStudy {
             vals: vec![f64::NAN; prog.plots.len()],
             cols: vec![0; prog.plots.len()],
             raw: vec![0; prog.plots.len()],
+            auxiliary: vec![[0; 2]; prog.plots.len()],
             fill_cols: vec![0; prog.fills.len()],
             fill_raw: vec![0; prog.fills.len()],
             bg: 0,
@@ -1645,6 +1688,12 @@ impl PineStudy {
             colors: vec![Vec::with_capacity(bars.len()); n_plots],
             fills: vec![Vec::with_capacity(bars.len()); n_fills],
             raw: vec![Vec::with_capacity(bars.len()); n_plots],
+            auxiliary: self
+                .prog
+                .plots
+                .iter()
+                .map(|p| p.options.auxiliary_colors.then(|| Vec::with_capacity(bars.len())))
+                .collect(),
             fill_raw: vec![Vec::with_capacity(bars.len()); n_fills],
             bg: Vec::with_capacity(bars.len()),
             bar: Vec::with_capacity(bars.len()),
@@ -1654,6 +1703,7 @@ impl PineStudy {
             colors: vec![0; n_plots],
             fills: vec![0; n_fills],
             raw: vec![0; n_plots],
+            auxiliary: vec![[0; 2]; n_plots],
             fill_raw: vec![0; n_fills],
             bg: 0,
             bar: 0,
@@ -1676,6 +1726,7 @@ impl PineStudy {
             o.colors.fill(0);
             o.fills.fill(0);
             o.raw.fill(0);
+            o.auxiliary.fill([0; 2]);
             o.fill_raw.fill(0);
             o.bg = 0;
             o.bar = 0;
@@ -1685,6 +1736,9 @@ impl PineStudy {
                 out.plots[k].push(o.values[k]);
                 out.colors[k].push(o.colors[k]);
                 out.raw[k].push(o.raw[k]);
+                if let Some(colors) = &mut out.auxiliary[k] {
+                    colors.push(o.auxiliary[k]);
+                }
             }
             for k in 0..n_fills {
                 out.fills[k].push(o.fills[k]);
@@ -1994,6 +2048,7 @@ impl Study for PineStudy {
         }
         o.colors.copy_from_slice(&out.cols);
         o.raw.copy_from_slice(&out.raw);
+        o.auxiliary.copy_from_slice(&out.auxiliary);
         o.fills.copy_from_slice(&out.fill_cols);
         o.fill_raw.copy_from_slice(&out.fill_raw);
         o.bg = out.bg;

@@ -180,6 +180,19 @@ impl StudyView {
         self.visible && self.look.intervals[style::unit_index(tf.unit)]
     }
 
+    pub fn plot_shown(&self, plot: usize, target: opentern_series::study::Display) -> bool {
+        self.look.plots[plot]
+            .display(self.inst.plot_spec(plot))
+            .contains(target)
+    }
+
+    pub fn plot_source(&self, plot: usize, screen: usize, len: usize) -> Option<usize> {
+        let inputs = &self.inst.inputs;
+        let src = (screen as i64).checked_sub(self.inst.plot_offset(plot))?;
+        let src = usize::try_from(src).ok()?;
+        self.inst.plot_spec(plot).shows_source(src, len, inputs).then_some(src)
+    }
+
     /// "RSI 14 close 14": the legend title.
     pub fn title(&self, with_inputs: bool) -> String {
         let s = self.inst.inputs.summary(self.meta());
@@ -870,10 +883,11 @@ impl Chart {
             },
         };
         let uid = self.claim_uid(want);
+        let inst = Instance::new(meta, inputs);
         self.studies.push(StudyView {
             uid,
-            inst: Instance::new(meta, inputs),
-            look: look.fitted(meta),
+            look: look.fitted(meta, &inst.inputs),
+            inst,
             visible: true,
             pane,
         });
@@ -926,7 +940,7 @@ impl Chart {
         let uid = self.claim_uid(want);
         self.studies.push(StudyView {
             uid,
-            look: look.fitted(meta),
+            look: look.fitted(meta, &inst.inputs),
             inst,
             visible,
             pane,
@@ -1131,7 +1145,7 @@ impl Chart {
             return;
         };
         let s = &mut self.studies[i];
-        s.look = s.look.fitted(inst.meta);
+        s.look = s.look.fitted(inst.meta, &inst.inputs);
         let old = std::mem::replace(&mut s.inst, inst);
         self.run_study(i, true);
         self.keep_shown(i, old);
@@ -2633,6 +2647,54 @@ mod tests {
         let back = Chart::from_state(3, serde_json::from_str(&json).unwrap());
         assert_eq!(back.studies.len(), 1);
         assert_eq!(back.panes.len(), 1);
+    }
+
+    #[test]
+    fn pine_layout_restores_overrides_using_saved_editability_input() {
+        use opentern_series::study::{Display, PlotStyle};
+
+        let source = r#"//@version=6
+indicator("Editable look")
+enabled = input.bool(false, "Enabled")
+plot(close, editable=enabled, display=display.pane)
+plot(open, editable=false)
+"#;
+        let script = opentern_pine::compile(source, "editable.pine", Default::default()).unwrap();
+        let meta = script.meta();
+        let mut c = chart();
+        let inst = Instance::with_factory(meta, &meta.default_inputs(), script.factory());
+        let uid = c.add_instance(inst, StudyLook::defaults(meta), None, true);
+        let study = c.study_mut(uid).unwrap();
+        assert!(!study.inst.plot_spec(0).editable());
+        let mut inputs = study.inst.inputs.clone();
+        inputs.set("enabled", Value::Bool(true));
+        c.set_inputs(uid, &inputs);
+
+        let study = c.study_mut(uid).unwrap();
+        assert!(study.inst.plot_spec(0).editable());
+        let look = &mut study.look.plots[0];
+        look.style_override = Some(PlotStyle::LineBr);
+        look.width_override = Some(4);
+        look.display_override = Some(true);
+        look.colors[0] = opentern_series::Rgba::hex(0x123456);
+        let saved_look = look.clone();
+        // Stale data for a permanently locked plot must still be discarded.
+        study.look.plots[1] = saved_look.clone();
+
+        let json = serde_json::to_string(&c.state()).unwrap();
+        let mut restored = Chart::from_state(2, serde_json::from_str(&json).unwrap());
+        let saved = restored.pending_scripts.pop().unwrap();
+        let inst = Instance::with_factory(meta, &saved.inputs, script.factory());
+        restored.add_instance_as(inst, saved.look, Some(saved.pane), saved.visible, saved.uid);
+        let study = restored.study_mut(uid).unwrap();
+        let look = &study.look.plots[0];
+        let resolved = study.inst.plot_spec(0);
+        assert!(resolved.editable());
+        assert_eq!(*look, saved_look);
+        assert_eq!(look.style_for(&meta.plots[0], resolved), PlotStyle::LineBr);
+        assert_eq!(look.width_for(&meta.plots[0], resolved), 4);
+        assert_eq!(look.display(resolved), Display::ALL);
+        assert_eq!(study.look.plots[1], StudyLook::defaults(meta).plots[1]);
     }
 
     #[test]
