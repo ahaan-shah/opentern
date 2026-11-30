@@ -22,6 +22,22 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   marked changed. Recalculations reuse places free when the bar began; before
   that the object table grew every bar (a label strategy took 23 s on 20,000
   bars).
+- **Live bars keep the broker between updates** (PR #18, Nov 2026). Each
+  update of the forming bar used to restart the broker from the last
+  closed bar while `varip` carried on, so an order sent on one update
+  vanished on the next and never filled. Now `Study::carry_bar` →
+  `Broker::resume_fill_bar` carries pending orders, lots and fills
+  forward when the strategy has `calc_on_every_tick`, with or without
+  `calc_on_order_fills` (without it, fills on the update don't rerun the
+  script). Without `calc_on_every_tick`, TradingView runs a live bar only
+  at its close, so every update still starts from the last closed bar
+  (and the live bar ends up as history has it; `hunt` checks that). The
+  update's path is only
+  what's new since the last one: a new high, a new low, the new close.
+  We only see bar snapshots, not ticks, so a dip between two updates
+  that sets no new low doesn't fill. Tests:
+  `crates/pine/tests/pending_across_updates.rs` (incl. a live bar
+  filling like the same bar run as history).
 - `app/src/strategy.rs`: strategy runs are rebuilt only when `data_version`, `changed` or
   a Python result (`ScriptRun::out_seq`) changes; Python strategies replay their
   `intents` through a broker. Strategy Report tab: Overview (KPI cards, compact on short

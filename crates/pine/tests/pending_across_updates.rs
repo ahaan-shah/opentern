@@ -23,8 +23,18 @@ fn pine(state: Option<&dyn Any>) -> &PineStudy {
 
 #[test]
 fn realtime_pending_limit_survives_to_the_confirmed_bar() {
+    pending_limit_survives(true);
+}
+
+/// The same without `calc_on_order_fills`: the order mustn't be lost either.
+#[test]
+fn realtime_pending_limit_survives_without_recalculating_on_fills() {
+    pending_limit_survives(false);
+}
+
+fn pending_limit_survives(fills: bool) {
     let source = r#"//@version=6
-strategy("PCE Pending Across Updates", overlay=true, calc_on_every_tick=true, calc_on_order_fills=true, process_orders_on_close=false)
+strategy("PCE Pending Across Updates", overlay=true, calc_on_every_tick=true, calc_on_order_fills=COOF, process_orders_on_close=false)
 
 const int seed = timestamp("28 Nov 2026 20:00 +0000")
 const int target = timestamp("29 Nov 2026 08:00 +0000")
@@ -43,8 +53,9 @@ if time == target and barstate.isrealtime and not barstate.isconfirmed and strat
 if time >= target and time <= nextBar
     string exitId = strategy.closedtrades > 0 ? strategy.closedtrades.exit_id(0) : "-"
     log.info("PCE_STATE time={0} rt={1} confirmed={2} new={3} close={4} low={5} submitted={6} open={7} closed={8} exit={9}", time, barstate.isrealtime, barstate.isconfirmed, barstate.isnew, close, low, submitted, strategy.opentrades, strategy.closedtrades, exitId)
-"#;
-    let script = compile(source, "pending_across_updates.pine", Env::default()).unwrap();
+"#
+    .replace("COOF", if fills { "true" } else { "false" });
+    let script = compile(&source, "pending_across_updates.pine", Env::default()).unwrap();
     let mut instance = Instance::with_factory(script.meta(), &Inputs::default(), script.factory());
     let tf = Timeframe::new(4, Unit::Hour);
 
@@ -111,4 +122,55 @@ if time >= target and time <= nextBar
     let successor = pine(instance.latest_state()).broker().unwrap();
     assert_eq!(successor.trades.len(), 1);
     assert!(successor.lots.is_empty());
+}
+
+/// An order waiting from a closed bar fills once on the live bar, at the
+/// same price and bar as when that bar is later run as history.
+#[test]
+fn a_live_bar_fills_like_history() {
+    for coof in [false, true] {
+        let source = r#"//@version=6
+strategy("Live like history", overlay=true, calc_on_order_fills=COOF)
+if bar_index == 2
+    strategy.entry("L", strategy.long, qty=1, limit=96)
+if strategy.position_size > 0
+    strategy.exit("X", "L", limit=104, stop=90)
+"#
+        .replace("COOF", if coof { "true" } else { "false" });
+        let script = compile(&source, "live_like_history.pine", Env::default()).unwrap();
+        let tf = Timeframe::new(1, Unit::Hour);
+        let h = 3_600_000;
+        let mut bars: Vec<Bar> = (0..3).map(|i| bar((i * h, 100.0, 100.5, 99.5, 100.0, 1.0))).collect();
+        let mut live = Instance::with_factory(script.meta(), &Inputs::default(), script.factory());
+        live.recompute(&bars, &[], tf);
+        // The live bar: up to 101, down through the limit to 95, close 97.
+        let updates = [
+            (100.0, 100.0, 100.0, 100.0),
+            (100.0, 101.0, 100.0, 100.5),
+            (100.0, 101.0, 98.0, 98.5),
+            (100.0, 101.0, 95.0, 96.0),
+            (100.0, 101.0, 95.0, 97.0),
+        ];
+        bars.push(bar((3 * h, 100.0, 100.0, 100.0, 100.0, 1.0)));
+        for (o, hi, lo, c) in updates {
+            *bars.last_mut().unwrap() = bar((3 * h, o, hi, lo, c, 1.0));
+            live.update(&bars, &[], tf);
+        }
+        bars.push(bar((4 * h, 97.0, 97.0, 97.0, 97.0, 1.0)));
+        live.update(&bars, &[], tf);
+
+        let mut history = Instance::with_factory(script.meta(), &Inputs::default(), script.factory());
+        history.recompute(&bars, &[], tf);
+        let fills = |i: &Instance| {
+            pine(i.state())
+                .broker()
+                .unwrap()
+                .fills
+                .iter()
+                .map(|f| (f.id.clone(), f.bar, f.price))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(fills(&live), [("L".to_string(), 3, 96.0)], "calc_on_order_fills={coof}");
+        assert_eq!(fills(&live), fills(&history), "calc_on_order_fills={coof}");
+    }
 }

@@ -44,6 +44,9 @@ pub struct Props {
     pub slippage: u32,
     pub process_orders_on_close: bool,
     pub calc_on_order_fills: bool,
+    /// Runs on every update of a live bar, its orders kept between updates;
+    /// off, a live bar's orders are as if it ran once, at the close.
+    pub calc_on_every_tick: bool,
     /// The symbol's tick size (for slippage and tick-based exits).
     pub mintick: f64,
     /// Margin for longs and shorts, percent (100 = no leverage).
@@ -97,6 +100,7 @@ impl Default for Props {
             slippage: 0,
             process_orders_on_close: false,
             calc_on_order_fills: false,
+            calc_on_every_tick: false,
             mintick: 0.01,
             margin_long: 100.0,
             margin_short: 100.0,
@@ -152,6 +156,7 @@ impl Props {
                 .and_then(|x| x.as_bool())
                 .unwrap_or(false),
             calc_on_order_fills: v.get("calc_on_order_fills").and_then(|x| x.as_bool()).unwrap_or(false),
+            calc_on_every_tick: v.get("calc_on_every_tick").and_then(|x| x.as_bool()).unwrap_or(false),
             mintick: if mintick > 0.0 { mintick } else { d.mintick },
             margin_long: f("margin_long", margin),
             margin_short: f("margin_short", margin),
@@ -184,6 +189,7 @@ impl Props {
             "slippage": self.slippage,
             "process_orders_on_close": self.process_orders_on_close,
             "calc_on_order_fills": self.calc_on_order_fills,
+            "calc_on_every_tick": self.calc_on_every_tick,
             "margin_long": self.margin_long,
             "margin_short": self.margin_short,
             "close_entries_rule": if self.close_any { "ANY" } else { "FIFO" },
@@ -1629,6 +1635,7 @@ mod tests {
             slippage: 3,
             process_orders_on_close: true,
             calc_on_order_fills: true,
+            calc_on_every_tick: true,
             mintick: 0.5,
             margin_long: 50.0,
             margin_short: 25.0,
@@ -1641,7 +1648,7 @@ mod tests {
         assert_eq!(Props::from_json(&p.to_json(), 0.5, 0.0), p);
         let base = Props::default();
         let d = p.diff_json(&base);
-        assert_eq!(d.as_object().map(|o| o.len()), Some(13));
+        assert_eq!(d.as_object().map(|o| o.len()), Some(14));
         let mut q = base.clone();
         q.slippage = 2;
         assert_eq!(q.diff_json(&base), serde_json::json!({"slippage": 2}));

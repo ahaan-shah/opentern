@@ -1798,7 +1798,13 @@ impl PineStudy {
         {
             br.new_day();
         }
-        let result = if g.broker.as_ref().is_some_and(|br| br.props.calc_on_order_fills) {
+        // A forming bar's later updates resume where the last one left off
+        // (`resume_fill_bar`), with or without recalculating on fills.
+        let result = if g
+            .broker
+            .as_ref()
+            .is_some_and(|br| br.props.calc_on_order_fills || br.fill_bar_started())
+        {
             self.fill_bar(index, &b)
         } else {
             if let Some(br) = &mut g.broker {
@@ -1848,9 +1854,12 @@ impl PineStudy {
         if !broker.fill_bar_started() {
             broker.begin_fill_bar(index, bar);
         }
+        // Without `calc_on_order_fills` (a resumed forming bar), fills
+        // don't run the script again: it runs once, at this update's close.
+        let recalc = broker.props.calc_on_order_fills;
         // Whether a fill can follow the closing calculation, which would
         // run the script again.
-        let close_fills = broker.props.process_orders_on_close || self.prog.fills_at_close;
+        let close_fills = recalc && (broker.props.process_orders_on_close || self.prog.fills_at_close);
         self.g.heap.begin_recalculations();
         // The last committed Pine state, saved only on a bar the script can
         // run on more than once: copying it is most of the cost.
@@ -1890,13 +1899,17 @@ impl PineStudy {
 
         let result = (|| {
             while self.g.broker.as_mut().unwrap().next_bar_fill_group() {
-                calculate(self, true)?;
+                if recalc {
+                    calculate(self, true)?;
+                }
             }
             // Keep the ordinary closing calculation after the path's last callback.
             calculate(self, close_fills)?;
             self.g.broker.as_mut().unwrap().begin_close_fills();
             while self.g.broker.as_mut().unwrap().next_bar_fill_group() {
-                calculate(self, true)?;
+                if recalc {
+                    calculate(self, true)?;
+                }
             }
             self.g.broker.as_mut().unwrap().finish_fill_bar(bar);
             Ok(())
@@ -1913,7 +1926,7 @@ impl PineStudy {
             if let Some(bar) = bar
                 && p.error.is_none()
                 && let (Some(broker), Some(last)) = (&mut self.g.broker, &p.g.broker)
-                && broker.props.calc_on_order_fills
+                && broker.props.calc_on_every_tick
                 && let Some(previous) = p.g.bars.get(0)
                 && previous.time == bar.time
             {
