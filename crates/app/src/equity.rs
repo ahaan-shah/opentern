@@ -8,7 +8,9 @@
 //! "All bars" at the first bar.
 //!
 //! Buy & hold is the whole capital at the first bar's open, as the report's
-//! Buy & hold return; drawdown runs from the bar-close equity's peak, as the
+//! Buy & hold return; from the first trade it starts where the chart does
+//! (the close of the bar before the first fill), so it sets off from zero
+//! with equity and the two compare over the strategy's span. Drawdown runs from the bar-close equity's peak, as the
 //! Performance tab's Max equity drawdown.
 
 use crate::i18n::{date, tr, trf};
@@ -29,6 +31,10 @@ pub struct Curves {
     pub pnl: Vec<f64>,
     /// Buy & hold's profit: the capital at the first bar's open.
     pub hold: Vec<f64>,
+    /// The same from where the "First trade" view starts: the capital at
+    /// the close of the bar before the first fill (the first bar's open
+    /// when the first fill is on it).
+    pub hold_first: Vec<f64>,
     /// Equity under its running peak (zero or below), in money and as a
     /// percent of the peak (none while the peak isn't above zero).
     pub dd: Vec<f64>,
@@ -56,17 +62,19 @@ impl Curves {
         let n = b.equity.len().min(bars.len());
         let cap = b.props.initial_capital;
         let equity = &b.equity[..n];
+        let first_fill = b.fills.iter().map(|f| f.bar).min().filter(|&i| i < n);
+        let from = |base: f64| -> Vec<f64> {
+            bars[..n]
+                .iter()
+                .map(|x| if base > 0.0 { cap * (x.close / base - 1.0) } else { 0.0 })
+                .collect()
+        };
         let first_open = bars.first().map_or(0.0, |x| x.open);
-        let hold = bars[..n]
-            .iter()
-            .map(|x| {
-                if first_open > 0.0 {
-                    cap * (x.close / first_open - 1.0)
-                } else {
-                    0.0
-                }
-            })
-            .collect();
+        let hold = from(first_open);
+        let hold_first = match first_fill {
+            Some(i) if i > 0 => from(bars[i - 1].close),
+            _ => hold.clone(),
+        };
         let mut dd = Vec::with_capacity(n);
         let mut dd_pct = Vec::with_capacity(n);
         let mut peak = f64::MIN;
@@ -108,12 +116,12 @@ impl Curves {
             .map(|(k, t)| (t.exit_bar, k))
             .collect();
         exits.sort_unstable();
-        let first_fill = b.fills.iter().map(|f| f.bar).min().filter(|&i| i < n);
         Curves {
             cap,
             time: bars[..n].iter().map(|x| x.time).collect(),
             pnl: equity.iter().map(|e| e - cap).collect(),
             hold,
+            hold_first,
             dd,
             dd_pct,
             worst,
@@ -343,10 +351,12 @@ impl Axis {
     }
 }
 
-/// The chart's values for bar `i` on `scale`.
-fn value(c: &Curves, series: usize, i: usize, scale: Scale) -> Option<f64> {
+/// The chart's values for bar `i` on `scale`; buy & hold from where the
+/// chart starts when it starts at the first trade.
+fn value(c: &Curves, series: usize, i: usize, scale: Scale, from_first: bool) -> Option<f64> {
     let money = match series {
         0 => c.pnl[i],
+        1 if from_first => c.hold_first[i],
         1 => c.hold[i],
         _ => {
             return match scale {
@@ -435,7 +445,7 @@ pub fn show(
     let mut hi = 0.0f64;
     for s in [0, 1].into_iter().filter(|s| view.shown[*s]) {
         for i in first..=last {
-            if let Some(v) = value(c, s, i, scale) {
+            if let Some(v) = value(c, s, i, scale, view.from_first_trade) {
                 lo = lo.min(v);
                 hi = hi.max(v);
             }
@@ -661,13 +671,13 @@ pub fn show(
         pc.hline(main.x_range(), base_y, zero);
         if hold_on {
             let pts: Vec<Pos2> = (first..=last)
-                .filter_map(|i| Some(pos2(xs(i as f64), a.y(value(c, 1, i, scale)?))))
+                .filter_map(|i| Some(pos2(xs(i as f64), a.y(value(c, 1, i, scale, view.from_first_trade)?))))
                 .collect();
             line(&pc, pts, Stroke::new(1.2, colors[1]));
         }
         if eq_on {
             let pts: Vec<Pos2> = (first..=last)
-                .filter_map(|i| Some(pos2(xs(i as f64), a.y(value(c, 0, i, scale)?))))
+                .filter_map(|i| Some(pos2(xs(i as f64), a.y(value(c, 0, i, scale, view.from_first_trade)?))))
                 .collect();
             pc.add(area(&pts, base_y, colors[0], t));
             line(&pc, pts, Stroke::new(1.8, colors[0]));
@@ -676,7 +686,9 @@ pub fn show(
     }
     let mut dd_axis = None;
     if dd_on {
-        let low = (first..=last).filter_map(|i| value(c, 2, i, scale)).fold(0.0, f64::min);
+        let low = (first..=last)
+            .filter_map(|i| value(c, 2, i, scale, view.from_first_trade))
+            .fold(0.0, f64::min);
         let a = Axis {
             lo: if low < 0.0 { low * 1.08 } else { -1.0 },
             hi: 0.0,
@@ -703,7 +715,7 @@ pub fn show(
                 run.clear();
             };
             for i in first..=last {
-                match value(c, 2, i, scale) {
+                match value(c, 2, i, scale, view.from_first_trade) {
                     Some(v) => run.push(pos2(xs(i as f64), a.y(v))),
                     None => flush(&mut run),
                 }
@@ -714,7 +726,7 @@ pub fn show(
             if let Some(w) = c.worst {
                 let end = w.recovered.unwrap_or(n - 1);
                 let pts: Vec<Pos2> = (w.peak.max(first)..=end.min(last))
-                    .filter_map(|i| Some(pos2(xs(i as f64), a.y(value(c, 2, i, scale)?))))
+                    .filter_map(|i| Some(pos2(xs(i as f64), a.y(value(c, 2, i, scale, view.from_first_trade)?))))
                     .collect();
                 if pts.len() > 1 {
                     pc.add(fill_to(&pts, top_y, crate::motion::with_alpha(colors[2], 0.38)));
@@ -824,7 +836,7 @@ pub fn show(
                 continue;
             }
             let a = if s == 2 { dd_axis.as_ref() } else { axis.as_ref() };
-            if let (Some(a), Some(v)) = (a, value(c, s, i, scale)) {
+            if let (Some(a), Some(v)) = (a, value(c, s, i, scale, view.from_first_trade)) {
                 pc.circle_filled(pos2(x, a.y(v)), 3.0, colors[s]);
             }
         }
@@ -931,7 +943,7 @@ fn tooltip(
         if !view.shown[s] {
             continue;
         }
-        let v = value(c, s, i, scale);
+        let v = value(c, s, i, scale, view.from_first_trade);
         let text = v.map_or_else(|| "—".into(), |v| money_or_pct(scale, v, f));
         let col = v.map_or(t.text, |v| if s == 2 { t.text } else { tone(t, v) });
         rows.push((Some(colors[s]), names[s].to_string(), text, col));
@@ -1139,6 +1151,47 @@ mod tests {
         assert_eq!((all.trades, all.won), (4, 3));
         assert_eq!(c.closed_on(2).collect::<Vec<_>>(), [1]);
         assert_eq!(c.closed_on(4).count(), 0);
+    }
+
+    /// From the first trade, buy & hold sets off from zero where equity
+    /// does (the close of the bar before the first fill), so the two
+    /// compare; all bars keep the report's basis (the first bar's open).
+    #[test]
+    fn buy_and_hold_starts_with_the_first_trade_view() {
+        let bars: Vec<Bar> = [(10.0, 11.0), (11.0, 20.0), (20.0, 22.0), (22.0, 30.0)]
+            .iter()
+            .enumerate()
+            .map(|(i, (o, c))| bar(i as i64, *o, *c))
+            .collect();
+        let mut b = broker(&[1000.0, 1000.0, 1000.0, 1100.0]);
+        b.fills.push(opentern_engine::broker::Fill {
+            bar: 2,
+            time: 0,
+            price: 20.0,
+            qty: 1.0,
+            id: "L".into(),
+            comment: String::new(),
+            exit: false,
+        });
+        let c = Curves::new(&b, &bars);
+        let start = c.start(true) as usize;
+        assert_eq!(start, 1);
+        let (eq, all, first) = (
+            value(&c, 0, start, Scale::Money, true).unwrap(),
+            value(&c, 1, start, Scale::Money, false).unwrap(),
+            value(&c, 1, start, Scale::Money, true).unwrap(),
+        );
+        assert_eq!(eq, 0.0);
+        assert!((all - 1000.0).abs() < 1e-9, "all bars: up from the first open");
+        assert_eq!(first, 0.0, "first trade: from zero, with equity");
+        let last = value(&c, 1, 3, Scale::Money, true).unwrap();
+        assert!((last - 1000.0 * (30.0 / 20.0 - 1.0)).abs() < 1e-9);
+        let pct = value(&c, 1, 3, Scale::Percent, true).unwrap();
+        assert!((pct - 50.0).abs() < 1e-9);
+        // A first fill on the first bar has no bar before it: the open.
+        b.fills[0].bar = 0;
+        let c = Curves::new(&b, &bars);
+        assert_eq!(c.hold_first, c.hold);
     }
 
     #[test]
