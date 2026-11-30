@@ -4,8 +4,8 @@
 //! double-click goes back), and a click shows that bar on the price chart.
 //! The worst close-to-close drawdown is a deeper shade in the drawdown strip,
 //! and while zoomed a row gives the range's P&L, drawdown and trades.
-//! It starts at the first trade (the bar before the first fill), or with
-//! "All bars" at the first bar.
+//! It starts at the first bar ("All bars", the report's span), or with
+//! "First trade" at the bar before the first fill; the last pick is kept.
 //!
 //! Buy & hold is the whole capital at the first bar's open, as the report's
 //! Buy & hold return; from the first trade it starts where the chart does
@@ -223,7 +223,7 @@ impl Default for View {
             shown: [true; 3],
             range: None,
             of: 0,
-            from_first_trade: true,
+            from_first_trade: false,
             floor: 0.0,
         }
     }

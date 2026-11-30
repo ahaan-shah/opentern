@@ -423,9 +423,10 @@ impl App {
         match self.strategies.tab {
             ReportTab::Overview => {
                 let mut view = std::mem::take(&mut self.strategies.equity);
-                // The first trade or all bars, as last picked.
+                // All bars (the report's own span), or the first trade if
+                // that was last picked.
                 if !std::mem::replace(&mut self.strategies.start_read, true) {
-                    view.from_first_trade = self.store.value(crate::equity::START_KEY).as_deref() != Some("all");
+                    view.from_first_trade = self.store.value(crate::equity::START_KEY).as_deref() == Some("first");
                 }
                 let from_first = view.from_first_trade;
                 // Another strategy starts zoomed out.

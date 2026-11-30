@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Changed
+- **The Strategy Report's chart opens on "All bars"**, the same span as the report's numbers. "First trade" is a click away, and the chart remembers whichever you picked last.
 - **Line width and style are buttons.** On a drawing's bar (and in Settings → Drawings) the width and style dropdowns are now two buttons that show the line as it is; click to step to the next width or style, right-click to go back.
 - **Choosing what an alert watches.** Watch lists the price, each indicator and each line once; an indicator's plots and alerts are in a second list under it. Plots a script keeps off the chart (`display.none`) are no longer offered.
 - **Alert history is in the Alerts panel.** The clock button at its top shows what fired (the bin clears it) and goes back to your alerts; the Alerts log tab at the bottom is gone.
