@@ -409,8 +409,11 @@ struct PriceHit {
 struct BarExecution {
     path: [f64; 4],
     vertex: usize,
+    last_vertex: usize,
     at_vertex: bool,
     price: f64,
+    /// A resumed path starts at the last update's already processed close.
+    previous_tick: bool,
     margin_due: bool,
     on_close: bool,
     /// Orders created or changed at this point cannot execute here.
@@ -782,7 +785,8 @@ impl Broker {
         let mut hit = self.limit_hit(limit, buy, cursor.price, end)?;
         // The verification level is a trigger within the bar, including
         // for other orders evaluated after reaching that same tick.
-        if !(cursor.vertex == 0 && cursor.at_vertex) && cursor.price == self.limit_level(limit, buy) {
+        if !(cursor.vertex == 0 && cursor.at_vertex && !cursor.on_close) && cursor.price == self.limit_level(limit, buy)
+        {
             hit.fill = limit;
         }
         Some(hit)
@@ -1245,9 +1249,77 @@ impl Broker {
         self.execution = Some(BarExecution {
             path: Self::path(bar),
             vertex: 0,
+            last_vertex: 3,
             at_vertex: true,
             price: bar.open,
+            previous_tick: false,
             margin_due: true,
+            on_close: false,
+            deferred: Vec::new(),
+            reversal: None,
+        });
+    }
+
+    pub fn fill_bar_started(&self) -> bool {
+        self.execution.is_some()
+    }
+
+    /// Carry the effects of an earlier update on the same bar into the broker
+    /// from the preceding confirmed bar. Close samples and their statistics
+    /// stay at the confirmed prefix until this step records its own close.
+    pub fn resume_fill_bar(&mut self, last: &Self, previous: &Bar, bar: &Bar) {
+        debug_assert_eq!(previous.time, bar.time);
+        self.props.clone_from(&last.props);
+        self.risk.clone_from(&last.risk);
+        self.pending.clone_from(&last.pending);
+        self.lots.clone_from(&last.lots);
+        self.fills.extend_from_slice(&last.fills[self.fills.len()..]);
+        self.trades.extend_from_slice(&last.trades[self.trades.len()..]);
+        self.margin_calls
+            .extend_from_slice(&last.margin_calls[self.margin_calls.len()..]);
+        self.net_profit = last.net_profit;
+        self.commission_paid = last.commission_paid;
+        self.bar = last.bar;
+        self.time = last.time;
+        self.mark = previous.close;
+
+        // A snapshot exposes only newly extended extremes and its new close.
+        let mut path = [previous.close; 4];
+        let mut last_vertex = 0;
+        if previous != bar {
+            let [_, first, second, close] = Self::path(&Bar {
+                open: previous.close,
+                high: if bar.high > previous.high {
+                    bar.high
+                } else {
+                    previous.close
+                },
+                low: if bar.low < previous.low {
+                    bar.low
+                } else {
+                    previous.close
+                },
+                ..*bar
+            });
+            for price in [first, second] {
+                if price != previous.close {
+                    last_vertex += 1;
+                    path[last_vertex] = price;
+                }
+            }
+            if last_vertex == 0 || path[last_vertex] != close {
+                last_vertex += 1;
+                path[last_vertex] = close;
+            }
+        }
+        self.execution = Some(BarExecution {
+            path,
+            vertex: 0,
+            last_vertex,
+            at_vertex: last_vertex == 0,
+            price: previous.close,
+            previous_tick: true,
+            margin_due: false,
             on_close: false,
             deferred: Vec::new(),
             reversal: None,
@@ -1278,7 +1350,18 @@ impl Broker {
             .as_mut()
             .expect("begin_fill_bar must precede begin_close_fills");
         cursor.on_close = true;
-        cursor.deferred.clear();
+        if cursor.previous_tick {
+            // With no new tick, allow this calculation's submissions at
+            // the close. Orders already waiting keep waiting for a new tick.
+            let submitted = std::mem::take(&mut cursor.deferred);
+            cursor.deferred.extend(self.pending.iter().filter_map(|o| {
+                let was_submitted = submitted.iter().any(|(id, kind)| *kind == o.kind && *id == o.id);
+                (!was_submitted).then(|| (o.id.clone(), o.kind))
+            }));
+            cursor.previous_tick = false;
+        } else {
+            cursor.deferred.clear();
+        }
     }
 
     pub fn finish_fill_bar(&mut self, bar: &Bar) {
@@ -1345,8 +1428,9 @@ impl Broker {
                     let (price, action) = self.path_order(o, cursor, end)?;
                     if !price.is_finite()
                         || (price == cursor.price
-                            && !o.immediately
-                            && cursor.deferred.iter().any(|(id, kind)| *kind == o.kind && *id == o.id))
+                            && (cursor.previous_tick
+                                || (!o.immediately
+                                    && cursor.deferred.iter().any(|(id, kind)| *kind == o.kind && *id == o.id))))
                     {
                         return None;
                     }
@@ -1410,7 +1494,7 @@ impl Broker {
                     return true;
                 }
             }
-            if cursor.vertex == 3 {
+            if cursor.vertex == cursor.last_vertex {
                 return false;
             }
             self.update_fill_trails(cursor.price, cursor.price);
@@ -1420,10 +1504,15 @@ impl Broker {
 
     fn move_fill_price(&mut self, cursor: &mut BarExecution, price: f64) {
         let a = cursor.price;
+        if cursor.previous_tick {
+            self.update_fill_trails(price, price);
+            cursor.previous_tick = false;
+        } else if a != price {
+            self.update_fill_trails(a, price);
+        }
         if a == price {
             return;
         }
-        self.update_fill_trails(a, price);
         for lot in &mut self.lots {
             lot.hi = lot.hi.max(price);
             lot.lo = lot.lo.min(price);
