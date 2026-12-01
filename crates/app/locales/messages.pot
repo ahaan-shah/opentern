@@ -1286,6 +1286,9 @@ msgstr ""
 msgid "Compared with"
 msgstr ""
 
+msgid "Confirm inputs"
+msgstr ""
+
 msgid "Connecting"
 msgstr ""
 

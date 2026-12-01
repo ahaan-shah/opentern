@@ -936,8 +936,11 @@ impl App {
         }
         self.save_script();
         if !self.scripts.iter().any(|r| r.file == file) {
-            self.add_script(&file);
-            self.editor.status = msg!("Added {file} to the chart.");
+            if self.add_script(&file) {
+                self.editor.status.clear();
+            } else {
+                self.editor.status = msg!("Added {file} to the chart.");
+            }
         } else {
             self.editor.status = msg!("Updated {file} on the chart.");
         }

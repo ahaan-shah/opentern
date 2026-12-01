@@ -20,7 +20,7 @@ pub(crate) use opentern_core::bartime::{close_in, day_of, local_day, market_of, 
 use opentern_core::calendar::Market;
 use opentern_core::{Bar, Timeframe, Unit};
 use opentern_engine::{Broker, Props};
-use opentern_series::study::{Ctx, Inputs, Out, Study, Value};
+use opentern_series::study::{Ctx, Inputs, Out, Study};
 use std::collections::VecDeque;
 use std::sync::Arc;
 
@@ -1525,50 +1525,12 @@ impl PineStudy {
         let mut srcs = Vec::new();
         for d in &prog.inputs {
             let id = d.spec.id;
-            let text = |inputs: &Inputs| -> String {
-                match inputs.values.get(id).unwrap_or(&d.spec.default) {
-                    Value::Text(t) => t.clone(),
-                    Value::Int(i) => i.to_string(),
-                    Value::Float(f) => value::fmt_num(*f),
-                    Value::Bool(b) => b.to_string(),
-                }
-            };
-            let v = match d.conv {
-                Conv::Int => V::Int(match inputs.values.get(id) {
-                    Some(_) => inputs.int(id),
-                    None => match &d.spec.default {
-                        Value::Int(i) => *i,
-                        _ => 0,
-                    },
-                }),
-                Conv::Float => V::Float(match inputs.values.get(id) {
-                    Some(_) => inputs.float(id),
-                    None => match &d.spec.default {
-                        Value::Float(f) => *f,
-                        Value::Int(i) => *i as f64,
-                        _ => 0.0,
-                    },
-                }),
-                Conv::Bool => V::Bool(match inputs.values.get(id) {
-                    Some(_) => inputs.bool(id),
-                    None => matches!(d.spec.default, Value::Bool(true)),
-                }),
-                Conv::Str | Conv::Source => V::str(text(inputs)),
-                Conv::Time => natives::date_of_input(&prog.env, &text(inputs))
-                    .or(match &d.spec.default {
-                        Value::Text(t) => natives::date_of_input(&prog.env, t),
-                        _ => None,
-                    })
-                    .map_or(V::Na, V::Int),
-                Conv::Color => V::Color(parse_hex(&text(inputs)).unwrap_or(0)),
-                Conv::IntChoice => V::Int(text(inputs).parse::<f64>().map(|x| x as i64).unwrap_or(0)),
-                Conv::FloatChoice => V::Float(text(inputs).parse().unwrap_or(0.0)),
-            };
+            let v = d.conv.read(id, &d.spec.default, &prog.env, inputs);
             if d.conv == Conv::Source {
-                let t = text(inputs);
-                srcs.push(match Field::by_name(&t) {
+                let t = v.as_str().unwrap_or("");
+                srcs.push(match Field::by_name(t) {
                     Some(f) => Src::Field(f),
-                    None if opentern_series::study::parse_link(&t).is_some() => Src::Link(id),
+                    None if opentern_series::study::parse_link(t).is_some() => Src::Link(id),
                     None => Src::Field(Field::Close),
                 });
             } else {

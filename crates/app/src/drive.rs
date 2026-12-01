@@ -1540,10 +1540,8 @@ mod tests {
         assert_eq!(d.app.panics, 0);
     }
 
-    /// Adding Correlation Coefficient opens its settings with the symbol
-    /// search (its symbol input has `confirm = true`); the search finds a
-    /// ticker from part of it, and picking it sets the input. Esc in the
-    /// search goes back to the settings, not out of them.
+    /// The bundled script keeps its immediate symbol search and applies
+    /// the chosen symbol on confirmation, before its first chart run.
     #[test]
     fn correlation_asks_for_its_symbol_with_the_real_search() {
         let mut d = Driver::new("correlation-pick");
@@ -1555,36 +1553,38 @@ mod tests {
             bundled: Some(b.category),
         };
         assert!(crate::dialogs::add_entry(&mut d.app, entry));
-        let picking =
-            |a: &crate::app::App| matches!(&a.modal, Some(crate::dialogs::Modal::Study(s)) if s.picking.is_some());
+        let picking = |a: &crate::app::App| matches!(&a.modal, Some(crate::dialogs::Modal::ConfirmInputs(s)) if s.picking.is_some());
         assert!(picking(&d.app), "the search opens at once");
         d.frame(vec![]);
         for ch in "ETH".chars() {
             d.frame(vec![Event::Text(ch.to_string())]);
         }
         d.wait(|a| match &a.modal {
-            Some(crate::dialogs::Modal::Study(s)) => s
+            Some(crate::dialogs::Modal::ConfirmInputs(s)) => s
                 .picking
                 .as_ref()
                 .is_some_and(|(_, s)| s.query == "ETH" && s.got == s.seq),
             _ => false,
         });
         d.key(Key::Enter, Modifiers::NONE);
-        d.wait(|a| matches!(&a.modal, Some(crate::dialogs::Modal::Study(s)) if s.picking.is_none()));
+        d.wait(|a| matches!(&a.modal, Some(crate::dialogs::Modal::ConfirmInputs(s)) if s.picking.is_none()));
         let cc = format!("pine:{}", b.file);
-        let s = d.app.chart.studies.iter().find(|s| s.meta().id == cc).unwrap();
-        let sym = s.inst.inputs.text("symbol").to_string();
-        assert_eq!(sym, "BINANCE:ETHUSDT", "the top match, as in the symbol search");
-        // Esc in a reopened search keeps the settings open.
-        if let Some(crate::dialogs::Modal::Study(st)) = d.app.modal.take() {
-            d.app.modal = Some(crate::dialogs::Modal::Study(st.picking("symbol")));
-        }
-        d.frame(vec![]);
+        assert!(d.app.chart.studies.iter().all(|s| s.meta().id != cc));
+        let symbol_button = format!("{}  BINANCE:ETHUSDT", crate::icons::ph::MAGNIFYING_GLASS);
+        let selected = d.text_rect(&symbol_button).unwrap();
+        d.click(selected.center());
+        assert!(picking(&d.app));
         d.key(Key::Escape, Modifiers::NONE);
         d.frame(vec![]);
-        assert!(matches!(&d.app.modal, Some(crate::dialogs::Modal::Study(s)) if s.picking.is_none()));
+        assert!(matches!(&d.app.modal, Some(crate::dialogs::Modal::ConfirmInputs(s)) if s.picking.is_none()));
+        let ok = d.text_rect(crate::i18n::tr("Ok")).unwrap();
+        d.click(ok.center());
         let s = d.app.chart.studies.iter().find(|s| s.meta().id == cc).unwrap();
-        assert_eq!(s.inst.inputs.text("symbol"), sym, "Esc changed nothing");
+        assert_eq!(
+            s.inst.inputs.text("symbol"),
+            "BINANCE:ETHUSDT",
+            "Esc keeps the prior selection"
+        );
         assert_eq!(d.app.panics, 0);
     }
 
@@ -1604,7 +1604,11 @@ mod tests {
         .unwrap();
         let file = crate::sources::BUNDLED[0].file;
         assert!(!dir.join(file).exists(), "nothing on disk");
-        d.app.add_script(file);
+        assert!(d.app.add_script(file));
+        d.frame(vec![]);
+        d.key(Key::Escape, Modifiers::NONE);
+        let ok = d.text_rect(crate::i18n::tr("Ok")).unwrap();
+        d.click(ok.center());
         d.app.add_script("goog.pine");
         let cc = format!("pine:{file}");
         let ready = |a: &crate::app::App, id: &str| {

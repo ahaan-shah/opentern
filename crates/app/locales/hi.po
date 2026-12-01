@@ -1286,6 +1286,9 @@ msgstr "सूचकांकों की तुलना की"
 msgid "Compared with"
 msgstr "इससे तुलना"
 
+msgid "Confirm inputs"
+msgstr "इनपुट की पुष्टि करें"
+
 msgid "Connecting"
 msgstr "जुड़ रहा है"
 

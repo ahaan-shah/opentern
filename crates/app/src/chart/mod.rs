@@ -1136,7 +1136,16 @@ impl Chart {
         if !with_inputs {
             return s.title(false);
         }
-        let summary = s.inst.inputs.summary_with(s.meta(), |text| {
+        self.study_title_at(s, opentern_series::study::InputSurface::StatusLine)
+    }
+
+    pub fn study_title_at(&self, s: &StudyView, surface: opentern_series::study::InputSurface) -> String {
+        let summary = s.inst.inputs.summary_with(s.meta(), surface, |spec, text| {
+            if matches!(spec.kind, opentern_series::study::InputKind::Time) {
+                let ms = opentern_pine::parse_input_time(text, &self.sym_tz)?;
+                let date = jiff::Timestamp::from_millisecond(ms).ok()?.to_zoned(self.tz.clone());
+                return Some(date.strftime("%Y-%m-%d %H:%M:%S").to_string());
+            }
             let (uid, plot) = opentern_series::study::parse_link(text)?;
             Some(match self.studies.iter().find(|x| x.uid == uid) {
                 Some(src) => format!(

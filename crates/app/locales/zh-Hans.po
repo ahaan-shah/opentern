@@ -1286,6 +1286,9 @@ msgstr "已对比指数"
 msgid "Compared with"
 msgstr "对比对象"
 
+msgid "Confirm inputs"
+msgstr "确认输入"
+
 msgid "Connecting"
 msgstr "连接中"
 

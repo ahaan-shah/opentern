@@ -1375,7 +1375,7 @@ fn timestamp(g: &mut G, a: &[V], _: &mut Option<Ta>) -> R {
         .unwrap_or(V::Na))
 }
 
-fn parse_date(s: &str, tz: &jiff::tz::TimeZone) -> Option<i64> {
+pub(crate) fn parse_date(s: &str, tz: &jiff::tz::TimeZone) -> Option<i64> {
     let s = s.trim();
     if let Ok(ts) = s.parse::<Timestamp>() {
         return Some(ts.as_millisecond());
@@ -1414,7 +1414,7 @@ fn parse_date(s: &str, tz: &jiff::tz::TimeZone) -> Option<i64> {
     None
 }
 
-/// A date input's text: "2024-01-31 09:30" in the exchange's timezone.
+/// Keep the exchange-local default text when it preserves the instant exactly.
 pub(crate) fn input_date(env: &crate::Env, t: i64) -> String {
     let tz = jiff::tz::TimeZone::get(&env.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
     let pat = if t.rem_euclid(60_000) == 0 {
@@ -1422,13 +1422,17 @@ pub(crate) fn input_date(env: &crate::Env, t: i64) -> String {
     } else {
         "yyyy-MM-dd HH:mm:ss"
     };
-    format_time(t, pat, &tz)
+    let text = format_time(t, pat, &tz);
+    if parse_date(&text, &tz) == Some(t) {
+        text
+    } else {
+        t.to_string()
+    }
 }
 
 pub(crate) fn date_of_input(env: &crate::Env, s: &str) -> Option<i64> {
     let tz = jiff::tz::TimeZone::get(&env.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
-    // A saved number is a time already.
-    s.trim().parse::<i64>().ok().or_else(|| parse_date(s, &tz))
+    crate::parse_input_time(s, &tz)
 }
 
 /// "+0300", "-05:00", "+3".

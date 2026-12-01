@@ -29,6 +29,7 @@ pub(crate) fn colour(id: &'static str, title: &'static str, c: Rgba) -> InputSpe
         kind: InputKind::Color,
         default: Value::Text(format!("#{:08X}", c.0)),
         group: None,
+        presentation: Default::default(),
     }
 }
 

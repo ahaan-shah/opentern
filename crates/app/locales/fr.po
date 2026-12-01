@@ -1286,6 +1286,9 @@ msgstr "Indices comparés"
 msgid "Compared with"
 msgstr "Comparé à"
 
+msgid "Confirm inputs"
+msgstr "Confirmer les paramètres"
+
 msgid "Connecting"
 msgstr "Connexion"
 

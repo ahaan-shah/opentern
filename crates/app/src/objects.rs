@@ -8,7 +8,7 @@ use crate::i18n::{tr, trc};
 use crate::icons::ph;
 use crate::theme::{self, Theme};
 use egui::{CornerRadius, Sense, Ui, pos2, vec2};
-use opentern_series::study::{Display, Format};
+use opentern_series::study::{Display, Format, InputSurface};
 
 impl App {
     pub(crate) fn objects_widget(&mut self, ui: &mut Ui, t: &Theme) {
@@ -35,7 +35,7 @@ impl App {
                 .chart
                 .studies
                 .iter()
-                .map(|s| self.chart.study_title(s, true))
+                .map(|s| self.chart.study_title_at(s, InputSurface::Other))
                 .collect();
             for (k, s) in self.chart.studies.iter_mut().enumerate() {
                 let eye = if s.visible { ph::EYE } else { ph::EYE_SLASH };
@@ -189,7 +189,7 @@ impl App {
                 continue;
             }
             ui.add_space(8.0);
-            let title = c.study_title(s, true);
+            let title = c.study_title_at(s, InputSurface::DataWindow);
             ui.horizontal(|ui| {
                 ui.add_space(4.0);
                 ui.add(egui::Label::new(egui::RichText::new(&title).font(theme::medium(12.5))).truncate())

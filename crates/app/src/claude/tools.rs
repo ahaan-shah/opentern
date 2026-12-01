@@ -476,7 +476,9 @@ impl App {
                 if !self.script_files().contains(&f) {
                     return Some(error(format!("There's no {f} in the scripts folder.")));
                 }
-                self.add_script(&f);
+                if self.add_script(&f) {
+                    return Some(text(format!("Confirm the inputs for {f} in Opentern.")));
+                }
                 match self.scripts.last().and_then(|r| r.compile_error.clone()) {
                     Some(e) => error(format!("Added, but it doesn't compile: {e}")),
                     None => text(format!("{f} is on the chart.")),

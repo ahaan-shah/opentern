@@ -34,6 +34,10 @@ impl V {
         }
     }
 
+    pub fn is_number(&self) -> bool {
+        matches!(self, V::Int(_) | V::Float(_))
+    }
+
     /// As a float; `na` (and non-numbers) are NaN.
     pub fn f(&self) -> f64 {
         match self {

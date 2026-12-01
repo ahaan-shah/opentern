@@ -3,6 +3,7 @@
 //! chart (Cancel puts things back).
 
 use super::color::color_button;
+use super::study_inputs::{InputPicker, input_form, show_input_picker};
 use super::{Done, form_row, frame, section};
 use crate::app::App;
 use crate::chart::StudyLook;
@@ -11,7 +12,7 @@ use crate::i18n::{nt, of_study, tr, trf};
 use crate::icons::ph;
 use crate::theme::Theme;
 use egui::{Align, Layout, Ui};
-use opentern_series::study::{InputKind, Inputs, LineStyle, PlotStyle, Source, Value};
+use opentern_series::study::{InputKind, InputSurface, Inputs, LineStyle, PlotStyle, Source, Value};
 
 #[derive(Clone, Copy, PartialEq)]
 enum Tab {
@@ -27,16 +28,13 @@ pub struct StudySettings {
     inputs: Inputs,
     look: StudyLook,
     /// The symbol search open over the dialog, for this input.
-    pub(crate) picking: Option<(&'static str, Box<super::SymbolSearch>)>,
+    pub(crate) picking: InputPicker,
 }
 
 /// The other indicators' plots study `me`'s `Source` inputs can read
 /// ("indicator on indicator"): (link key, name). Never a study that
 /// already reads `me`, directly or through others (that would be a loop).
 pub(crate) fn link_choices(chart: &crate::chart::Chart, me: u64) -> Vec<(String, String)> {
-    if !chart.studies.iter().any(|s| s.uid == me) {
-        return Vec::new();
-    }
     let readers = chart.readers_of(me);
     chart
         .studies
@@ -44,7 +42,7 @@ pub(crate) fn link_choices(chart: &crate::chart::Chart, me: u64) -> Vec<(String,
         .filter(|s| s.uid != me && !readers.contains(&s.uid))
         .flat_map(|s| {
             let meta = s.meta();
-            let name = chart.study_title(s, true);
+            let name = chart.study_title_at(s, InputSurface::Other);
             meta.plots
                 .iter()
                 .enumerate()
@@ -67,6 +65,65 @@ pub fn line_style_name(s: LineStyle) -> &'static str {
     }
 }
 
+/// A freshly compiled study waiting for confirmation before it joins the chart.
+pub struct ConfirmInputs {
+    pending: Option<(crate::scripting::ScriptRun, opentern_pine::Script)>,
+    inputs: Inputs,
+    pub(crate) picking: InputPicker,
+}
+
+impl ConfirmInputs {
+    pub(crate) fn new(run: crate::scripting::ScriptRun, script: opentern_pine::Script) -> Self {
+        let inputs = script.meta().default_inputs();
+        let mut confirmed = script.meta().inputs.iter().filter(|spec| spec.presentation.confirm);
+        // Keep the symbol search shortcut for scripts that ask for just one symbol.
+        let picking = match (confirmed.next(), confirmed.next()) {
+            (Some(spec), None) if matches!(spec.kind, InputKind::Symbol) && spec.is_active(&inputs) => {
+                Some((spec.id, Box::new(super::SymbolSearch::for_input())))
+            }
+            _ => None,
+        };
+        Self {
+            pending: Some((run, script)),
+            inputs,
+            picking,
+        }
+    }
+
+    pub(crate) fn show(&mut self, ui: &mut Ui, app: &mut App, t: &Theme) -> Done {
+        let Some((_, script)) = &self.pending else {
+            return Done::Close;
+        };
+        if self.picking.is_some() {
+            show_input_picker(ui, app, t, &mut self.picking, &mut self.inputs);
+            return Done::Keep;
+        }
+        let mut accept = false;
+        let mut cancel = false;
+        let closed = frame(ui, t, tr("Confirm inputs"), 480.0, |ui| {
+            let meta = script.meta();
+            ui.label(of_study(meta, meta.name));
+            egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
+                ui.set_width(480.0 - 12.0);
+                input_form(ui, t, meta, &app.chart, None, &mut self.inputs, &mut self.picking);
+            });
+            ui.separator();
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                accept = crate::widgets::primary(ui, tr("Ok")).clicked();
+                cancel = crate::widgets::secondary(ui, tr("Cancel")).clicked();
+            });
+        });
+        if accept && let Some((run, script)) = self.pending.take() {
+            app.attach_confirmed_pine(run, script, std::mem::take(&mut self.inputs));
+        }
+        if accept || cancel || closed {
+            Done::Close
+        } else {
+            Done::Keep
+        }
+    }
+}
+
 impl StudySettings {
     pub fn new(app: &App, uid: u64) -> Option<StudySettings> {
         let s = app.chart.studies.iter().find(|s| s.uid == uid)?;
@@ -84,13 +141,6 @@ impl StudySettings {
         })
     }
 
-    /// With the symbol search open for `input`.
-    pub fn picking(mut self, input: &'static str) -> StudySettings {
-        self.tab = Tab::Inputs;
-        self.picking = Some((input, Box::new(super::SymbolSearch::for_input())));
-        self
-    }
-
     pub fn cancel(&self, app: &mut App) {
         app.chart.set_inputs(self.uid, &self.orig.0);
         if let Some(s) = app.chart.study_mut(self.uid) {
@@ -104,22 +154,15 @@ impl StudySettings {
         };
         // A symbol input's search, in place of the settings until it's done
         // (Esc or its X goes back to them).
-        if let Some((id, search)) = &mut self.picking {
-            let back = ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
-            let done = search.show(ui, app, t);
-            if let Some(sym) = search.picked.take() {
-                self.inputs.set(id, Value::Text(sym.id.clone()));
+        if self.picking.is_some() {
+            if show_input_picker(ui, app, t, &mut self.picking, &mut self.inputs) {
                 app.chart.set_inputs(self.uid, &self.inputs);
                 if let Some(s) = app.chart.studies.iter().find(|s| s.uid == self.uid) {
                     self.inputs = s.inst.inputs.clone();
                 }
-                self.picking = None;
-            } else if back || matches!(done, Done::Close) {
-                self.picking = None;
             }
             return Done::Keep;
         }
-        let links = link_choices(&app.chart, self.uid);
         let mut done = Done::Keep;
         let mut inputs_changed = false;
         let mut look_changed = false;
@@ -138,7 +181,17 @@ impl StudySettings {
             egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
                 ui.set_width(480.0 - 12.0);
                 match self.tab {
-                    Tab::Inputs => inputs_changed = self.inputs_tab(ui, t, meta, &links),
+                    Tab::Inputs => {
+                        inputs_changed = input_form(
+                            ui,
+                            t,
+                            meta,
+                            &app.chart,
+                            Some(self.uid),
+                            &mut self.inputs,
+                            &mut self.picking,
+                        );
+                    }
                     Tab::Style => look_changed = self.style_tab(ui, t, meta),
                     Tab::Visibility => {
                         section(ui, t, tr("Show on intervals"));
@@ -227,14 +280,6 @@ impl StudySettings {
             done = Done::Close;
         }
         done
-    }
-
-    fn inputs_tab(&mut self, ui: &mut Ui, t: &Theme, meta: &opentern_series::Meta, links: &[(String, String)]) -> bool {
-        let (changed, pick) = input_rows(ui, t, meta, &mut self.inputs, links, true);
-        if let Some(id) = pick {
-            self.picking = Some((id, Box::new(super::SymbolSearch::for_input())));
-        }
-        changed
     }
 
     fn style_tab(&mut self, ui: &mut Ui, t: &Theme, meta: &opentern_series::Meta) -> bool {
@@ -404,7 +449,7 @@ pub(crate) fn input_rows(
                     changed = true;
                 }
             }
-            (InputKind::Float { min, max, step }, Value::Float(v)) => {
+            (InputKind::Float { min, max, step } | InputKind::Price { min, max, step }, Value::Float(v)) => {
                 let places = crate::widgets::decimals_of(*step)
                     .max(crate::widgets::decimals_of(*v))
                     .max(1);
@@ -430,13 +475,20 @@ pub(crate) fn input_rows(
                     }
                 });
             }
-            (InputKind::Text, Value::Text(v)) => {
+            (
+                InputKind::Text
+                | InputKind::TextArea
+                | InputKind::Time
+                | InputKind::Timeframe { options: None, .. }
+                | InputKind::Session { options: None },
+                Value::Text(v),
+            ) => {
                 changed |= ui.add(crate::widgets::field(v).desired_width(180.0)).changed();
             }
-            (InputKind::Symbol { .. }, Value::Text(v)) if !search => {
+            (InputKind::Symbol, Value::Text(v)) if !search => {
                 changed |= ui.add(crate::widgets::field(v).desired_width(180.0)).changed();
             }
-            (InputKind::Symbol { .. }, Value::Text(v)) => {
+            (InputKind::Symbol, Value::Text(v)) => {
                 let shown = if v.is_empty() { "—" } else { v.as_str() };
                 let r = crate::widgets::button(
                     ui,
@@ -456,7 +508,15 @@ pub(crate) fn input_rows(
                     changed = true;
                 }
             }
-            (InputKind::Choice(opts), Value::Text(v)) => {
+            (
+                InputKind::Choice(opts)
+                | InputKind::NumericChoice { options: opts, .. }
+                | InputKind::Timeframe {
+                    options: Some(opts), ..
+                }
+                | InputKind::Session { options: Some(opts) },
+                Value::Text(v),
+            ) => {
                 crate::widgets::combo(spec.id)
                     .width(180.0)
                     .selected_text(of_study(meta, v))

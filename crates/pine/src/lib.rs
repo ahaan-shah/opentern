@@ -95,6 +95,19 @@ pub fn parse_timeframe(s: &str) -> Option<opentern_core::Timeframe> {
     natives::parse_tf(s)
 }
 
+/// The Pine string for a timeframe choice.
+pub fn timeframe_string(tf: opentern_core::Timeframe, version: u8) -> String {
+    natives::tf_string(tf, version)
+}
+
+/// Reads a saved input.time timestamp, including legacy exchange-local text.
+pub fn parse_input_time(text: &str, exchange_zone: &jiff::tz::TimeZone) -> Option<i64> {
+    text.trim()
+        .parse::<i64>()
+        .ok()
+        .or_else(|| natives::parse_date(text, exchange_zone))
+}
+
 impl Default for Env {
     fn default() -> Self {
         Env {
