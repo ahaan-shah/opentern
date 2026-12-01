@@ -8,7 +8,7 @@ or the right note in the same commit. `CLAUDE.md` only imports this file (`@AGEN
 so Claude Code reads it too. Sibling project and design reference: `~/projects/magpie`
 (read its `CLAUDE.md`; a lot is reused from it, see `docs/design.md` §3).
 
-**Status (Dec 2026, v0.3.11):** Phases 0–13 built and committed (one commit per phase, as the
+**Status (Dec 2026, v0.3.12):** Phases 0–13 built and committed (one commit per phase, as the
 maintainer asked), plus most loose ends. Phase 14 (ship) has started: the repo is
 public on GitHub (since v0.1.2, 21 Oct 2026); releases build for Linux, macOS and Windows.
 Read "Resume here" below first.
@@ -212,7 +212,7 @@ reaches `fstream.binance.com` and `ws.kraken.com` (Jio blocks the first and
 mostly resets the second). Not built (on purpose or for later): the exchange
 picker / "Combined" book, market Buy/Sell buttons, a Trades list.
 
-**Waiting on others (0.3.11 shipped 1 Dec 2026, Antigravity its headline):**
+**Waiting on others (0.3.12 shipped 2 Dec 2026: the screener's indicator columns and cross filters, 10 s Yahoo charts):**
 - **PR #8** (`calc_on_order_fills`): their TradingView runs settled
   closing_tick (fixed 1 Dec 2026). Still open in the oracle README in
   `crates/pine/tests/oracles/order_fills/`: TradingView's 3 passes to our 4 on
