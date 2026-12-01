@@ -665,6 +665,10 @@ struct Cx {
     known: HashMap<Var, E>,
     // Fixed-expression consumers may resolve these, but runtime reads keep the var slot.
     input_vars: HashMap<Var, E>,
+    /// Set when a ternary with a constant condition dropped a series
+    /// branch: the folded value is fixed, but Pine still types the whole
+    /// expression as a series (`true ? 0 : bar_index` is no plot offset).
+    dropped_series: bool,
     /// Types of variables, for overloads and methods.
     slot_types: HashMap<Var, String>,
     /// Colour constants in a variable's defining expression, so a plot
@@ -743,6 +747,7 @@ pub(crate) fn compile(prog: &ast::Block, version: u8, env: Env, _file: &str) -> 
         type_defaults: Vec::new(),
         known: HashMap::new(),
         input_vars: HashMap::new(),
+        dropped_series: false,
         slot_types: HashMap::new(),
         palettes: HashMap::new(),
         line: 0,
@@ -2262,13 +2267,11 @@ impl Cx {
             Expr::Ternary(c, a, b) => {
                 let c = self.expr(c)?;
                 let (a, b) = (self.expr(a)?, self.expr(b)?);
-                // Keep a series branch visible to fixed-expression validation even
-                // when the constant condition prevents it from running.
-                if let E::K(v) = &c
-                    && self
-                        .resolve(if v.truthy() { &b } else { &a })
-                        .is_some_and(|e| !has_source(&e))
-                {
+                if let E::K(v) = &c {
+                    let dropped = if v.truthy() { &b } else { &a };
+                    if self.resolve(dropped).is_none_or(|e| has_source(&e)) {
+                        self.dropped_series = true;
+                    }
                     return Ok(if v.truthy() { a } else { b });
                 }
                 E::Tern(Box::new(c), Box::new(a), Box::new(b))
@@ -3944,9 +3947,14 @@ impl Cx {
         let Some(source) = source else {
             return Ok((Offset::Fixed(0), None));
         };
+        let dropped = std::mem::take(&mut self.dropped_series);
         let expr = self.expr(source)?;
+        let series = std::mem::replace(&mut self.dropped_series, dropped);
         let error = || self.err("A plot's offset must be a fixed expression of constants and inputs.");
-        let fixed = self.resolve(&expr).filter(|e| !has_source(e)).ok_or_else(error)?;
+        let fixed = self
+            .resolve(&expr)
+            .filter(|e| !series && !has_source(e))
+            .ok_or_else(error)?;
         let offset = Offset::Fixed(self.eval_default(&fixed).and_then(|v| v.i()).ok_or_else(error)?);
         let input = self.plot_input_expr(&fixed, |plot, value| {
             if let Some(offset) = value.i() {
