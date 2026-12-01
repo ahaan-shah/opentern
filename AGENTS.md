@@ -218,8 +218,12 @@ picker / "Combined" book, market Buy/Sell buttons, a Trades list.
   `crates/pine/tests/oracles/order_fills/`: TradingView's 3 passes to our 4 on
   the public repro bar (no trade changes). Their live take-profit miss awaits
   a retest on 0.3.10 (PR #18 may explain it, unproven).
-- **Issue #15** (EXT with IBKR/Alpaca): close it only if the reporter says it
-  works on 0.3.10.
+- **Issue #15** (IBKR): EXT confirmed working on 0.3.10. The reporter sees
+  wrong volume on IBKR intraday bars; we asked (1 Dec 2026) for the history
+  reply's `volumeFactor`, one bar's volume in Opentern against TWS, and
+  whether live bars are off too. Likely cause: `ibkr.rs` ignores
+  `volumeFactor` (and maybe field 87's units). Don't ask for raw gateway
+  data: it's licensed to them and can carry their account number.
 
 **What's left, in order:**
 1. **The maintainer's UI/UX feedback**, folded in iteratively. Use the Magpie-style
