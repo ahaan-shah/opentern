@@ -106,7 +106,7 @@ if strategy.closedtrades == 1 and strategy.closedtrades.exit_id(0) == "TP"
 
 #[test]
 fn same_tick_orders_fill_before_one_callback() {
-    for (on_close, bar, passes) in [(false, 1, [1.0, 3.0, 4.0]), (true, 0, [2.0, 3.0, 4.0])] {
+    for (on_close, bar, passes) in [(false, 1, [1.0, 3.0, 4.0]), (true, 0, [1.0, 2.0, 3.0])] {
         let source = format!(
             r#"//@version=6
 strategy("COOF shared tick", calc_on_order_fills=true, process_orders_on_close={on_close}, pyramiding=2)
@@ -159,7 +159,7 @@ plot(saw_one ? 1 : 0)
 }
 
 #[test]
-fn orders_created_or_replaced_by_a_group_callback_wait_for_the_next_tick() {
+fn orders_created_or_replaced_after_the_opening_fills_get_the_open_tick() {
     let (run, out) = run(
         r#"//@version=6
 strategy("COOF deferred group", calc_on_order_fills=true, pyramiding=4)
@@ -185,8 +185,8 @@ plot(passes)
         [
             ("A", 1, 100.0),
             ("B", 1, 100.0),
-            ("new", 1, 110.0),
-            ("replaced", 1, 110.0)
+            ("new", 1, 100.0),
+            ("replaced", 1, 100.0)
         ]
     );
     assert_eq!(out.plots[0], [1.0, 4.0, 5.0]);
@@ -307,7 +307,7 @@ if strategy.closedtrades == 1 and not seen and strategy.closedtrades.exit_id(0) 
 }
 
 #[test]
-fn process_orders_on_close_recalculates_and_commits_final_output() {
+fn process_orders_on_close_fills_dont_run_the_bar_again() {
     let (run, out) = run(
         r#"//@version=6
 strategy("COOF at close", calc_on_order_fills=true, process_orders_on_close=true)
@@ -324,8 +324,10 @@ plot(strategy.closedtrades)
     assert_eq!(b.fills.len(), 2);
     assert_eq!((b.fills[0].bar, b.fills[0].price), (0, 100.0));
     assert_eq!((b.fills[1].bar, b.fills[1].price), (1, 105.0));
-    assert_eq!(out.plots[0], [1.0, 0.0, 0.0]);
-    assert_eq!(out.plots[1], [0.0, 1.0, 1.0]);
+    // The script first sees each fill on the next bar (TradingView,
+    // closing_tick oracle with process_orders_on_close).
+    assert_eq!(out.plots[0], [0.0, 1.0, 0.0]);
+    assert_eq!(out.plots[1], [0.0, 0.0, 1.0]);
     assert_eq!(b.equity.len(), 3);
 }
 
@@ -438,19 +440,24 @@ plot(close[1])
 
 #[test]
 fn market_created_by_fill_waits_for_a_later_tick() {
+    // A fills at the open before the open tick, so B (sent from A's fill)
+    // fills on the open tick (TradingView, closing_tick oracle); C, sent
+    // from B's fill, waits for the next tick.
     let (run, _) = run(
         r#"//@version=6
-strategy("COOF successive market", calc_on_order_fills=true, pyramiding=2)
+strategy("COOF successive market", calc_on_order_fills=true, pyramiding=3)
 if bar_index == 0
     strategy.entry("A", strategy.long)
 if strategy.opentrades == 1
     strategy.entry("B", strategy.long)
+if strategy.opentrades == 2
+    strategy.entry("C", strategy.long)
 "#,
         &bars(),
     );
     let b = run.broker().unwrap();
     let fills: Vec<_> = b.fills.iter().map(|f| (f.id.as_str(), f.bar, f.price)).collect();
-    assert_eq!(fills, [("A", 1, 100.0), ("B", 1, 110.0)]);
+    assert_eq!(fills, [("A", 1, 100.0), ("B", 1, 100.0), ("C", 1, 110.0)]);
 }
 
 #[test]
@@ -637,7 +644,7 @@ plot(saw_flat ? 1 : 0)
     );
     let b = run.broker().unwrap();
     let fills: Vec<_> = b.fills.iter().map(|f| (f.id.as_str(), f.exit, f.price)).collect();
-    assert_eq!(fills, [("A", false, 100.0), ("R", true, 110.0), ("R", false, 110.0)]);
+    assert_eq!(fills, [("A", false, 100.0), ("R", true, 100.0), ("R", false, 100.0)]);
     // TradingView never shows a flat position between the two legs
     // (shared_tick oracle, reversal mode: +1, then -1).
     assert_eq!(out.plots[0], [0.0, 0.0, 0.0]);

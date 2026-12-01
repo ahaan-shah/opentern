@@ -426,6 +426,20 @@ struct BarExecution {
     deferred: Vec<(String, OrderKind)>,
     /// The opening leg of a reversal after the closing leg has filled.
     reversal: Option<(Order, f64)>,
+    /// Orders carried into a bar fill at its open before the open tick, so
+    /// orders their callbacks send can still fill on that tick (TradingView,
+    /// the closing_tick oracle: a market close sent from the entry's fill
+    /// filled at the same open).
+    open_tick: OpenTick,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum OpenTick {
+    /// Nothing has filled at the open yet.
+    Waiting,
+    /// Orders filled at the open; the next group gets the open tick.
+    Due,
+    Used,
 }
 
 #[derive(Clone, Copy)]
@@ -1263,6 +1277,7 @@ impl Broker {
             on_close: false,
             deferred: Vec::new(),
             reversal: None,
+            open_tick: OpenTick::Waiting,
         });
     }
 
@@ -1329,6 +1344,7 @@ impl Broker {
             on_close: false,
             deferred: Vec::new(),
             reversal: None,
+            open_tick: OpenTick::Used,
         });
     }
 
@@ -1410,6 +1426,22 @@ impl Broker {
     }
 
     fn advance_to_fill_group(&mut self, cursor: &mut BarExecution) -> bool {
+        if cursor.open_tick == OpenTick::Due {
+            cursor.open_tick = OpenTick::Used;
+            cursor.deferred.clear();
+        }
+        let filled = self.advance_within_bar(cursor);
+        if filled && cursor.open_tick == OpenTick::Waiting {
+            cursor.open_tick = if cursor.vertex == 0 && cursor.at_vertex && !cursor.previous_tick {
+                OpenTick::Due
+            } else {
+                OpenTick::Used
+            };
+        }
+        filled
+    }
+
+    fn advance_within_bar(&mut self, cursor: &mut BarExecution) -> bool {
         let mut filled_here = false;
         loop {
             if let Some((order, price)) = cursor.reversal.take()

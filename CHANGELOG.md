@@ -7,6 +7,9 @@
 - **Pitchfork styles and levels.** A Pitchfork's bar picks Original, Schiff or Modified Schiff, and its Levels panel adds lines between and beyond the tines (0.25 to 2, each with its own colour) with a shaded background. New pitchforks look like TradingView's: shaded, with green halfway lines and blue tines. Thanks to the author of pull request #19, whose halfway lines started this.
 - **Stats on lines.** The info button on a Trend line, Ray, Extended line or Arrow shows its change, percent, bars, time and angle beside it.
 
+### Fixed
+- **Strategies with "recalculate after order is filled" match TradingView in two more cases.** An order sent right after a fill at a bar's open now fills at that same open, not at the next high or low. And a fill at the close (with "fill orders on bar close") no longer runs the script again on that bar, so it sees the new position on the next bar, as on TradingView. Thanks to the author of pull request #8 for the TradingView runs that showed both.
+
 ## 0.3.10 (2026-11-30)
 
 Order flow, a new depth of market; themes in dark and light pairs; Brazilian stocks; strategy orders that wait and fill on live bars; typed position prices; an agent that reads the calendar and the order book; extended hours from Interactive Brokers and Alpaca; and the drawing pencil back on the toolbar.

@@ -96,6 +96,73 @@ fn closing_tick_ladder_fills_four_times_on_one_bar() {
     assert_eq!(bars, [21, 21, 21, 21]);
 }
 
+/// The `open=` count of each log line on one bar.
+fn open_counts(run: &PineStudy, bar: usize) -> Vec<String> {
+    logs(run)
+        .iter()
+        .filter(|l| l.starts_with(&format!("bar={bar} ")))
+        .map(|l| l.split(' ').nth(2).unwrap().to_string())
+        .collect()
+}
+
+/// TradingView (BYBIT:SOLUSDT.P 4h, 2022-01-04 12:00 UTC, O 171.795): with
+/// order execution delayed a tick, A fills at the next bar's open and the
+/// market close sent from its fill callback fills at that same open price.
+/// The fill at the open comes before the open tick, so the callback's order
+/// gets the open tick; later callbacks wait for the next tick as usual.
+#[test]
+fn closing_tick_callback_close_fills_on_the_open_tick() {
+    let run = run(
+        "closing_tick.pine",
+        &[("process_orders_on_close=true", "process_orders_on_close=false")],
+    );
+    assert_eq!(
+        fills(&run),
+        [
+            ("A".into(), false, 21, 100.0),
+            ("Close entry(s) order A".into(), true, 21, 100.0)
+        ]
+    );
+    // Three passes: after A, after its close, at the bar's close.
+    assert_eq!(open_counts(&run, 21), ["open=1", "open=0", "open=0"]);
+}
+
+#[test]
+fn closing_tick_immediate_close_fills_on_the_open_tick() {
+    let run = run(
+        "closing_tick.pine",
+        &[
+            ("process_orders_on_close=true", "process_orders_on_close=false"),
+            ("input.bool(false, \"Immediate exit\")", "true"),
+        ],
+    );
+    assert_eq!(
+        fills(&run),
+        [
+            ("A".into(), false, 21, 100.0),
+            ("Close entry(s) order A".into(), true, 21, 100.0)
+        ]
+    );
+}
+
+/// TradingView, same bars with orders filled at the close: A fills at the
+/// signal bar's close with no extra pass there; the script first sees it on
+/// the next bar, whose close fills the exit. One pass per bar.
+#[test]
+fn closing_tick_on_bar_close_runs_once_per_bar() {
+    let run = run("closing_tick.pine", &[]);
+    assert_eq!(
+        fills(&run),
+        [
+            ("A".into(), false, 20, 100.0),
+            ("Close entry(s) order A".into(), true, 21, 95.0)
+        ]
+    );
+    assert_eq!(open_counts(&run, 20), ["open=0"]);
+    assert_eq!(open_counts(&run, 21), ["open=1"]);
+    assert_eq!(open_counts(&run, 22), ["open=0"]);
+}
+
 #[test]
 fn conditional_state_keeps_a_new_object_and_varip_history() {
     let run = run("conditional_state.pine", &[]);

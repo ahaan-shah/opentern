@@ -1860,9 +1860,6 @@ impl PineStudy {
         // Without `calc_on_order_fills` (a resumed forming bar), fills
         // don't run the script again: it runs once, at this update's close.
         let recalc = broker.props.calc_on_order_fills;
-        // Whether a fill can follow the closing calculation, which would
-        // run the script again.
-        let close_fills = recalc && (broker.props.process_orders_on_close || self.prog.fills_at_close);
         self.g.heap.begin_recalculations();
         // The last committed Pine state, saved only on a bar the script can
         // run on more than once: copying it is most of the cost.
@@ -1887,8 +1884,9 @@ impl PineStudy {
                     study.g.heap = heap.rollback(std::mem::take(&mut study.g.heap), &study.prog.types, refs);
                 }
                 None if executions != 0 => {
-                    // `close_fills` rules this out; never carry on from a
-                    // calculation that should have been undone.
+                    // Only a calculation that can be followed saves the
+                    // state; never carry on from one that should have been
+                    // undone.
                     return Err(Stop::Err(
                         "Opentern couldn't recalculate this bar after an order fill.".into(),
                     ));
@@ -1906,14 +1904,14 @@ impl PineStudy {
                     calculate(self, true)?;
                 }
             }
-            // Keep the ordinary closing calculation after the path's last callback.
-            calculate(self, close_fills)?;
-            self.g.broker.as_mut().unwrap().begin_close_fills();
-            while self.g.broker.as_mut().unwrap().next_bar_fill_group() {
-                if recalc {
-                    calculate(self, true)?;
-                }
-            }
+            // Keep the ordinary closing calculation after the path's last
+            // callback. Orders it fills at the close don't run the script
+            // again: TradingView shows the position from the next bar
+            // (closing_tick oracle with process_orders_on_close).
+            calculate(self, false)?;
+            let broker = self.g.broker.as_mut().unwrap();
+            broker.begin_close_fills();
+            while broker.next_bar_fill_group() {}
             self.g.broker.as_mut().unwrap().finish_fill_bar(bar);
             Ok(())
         })();

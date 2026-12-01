@@ -213,12 +213,11 @@ mostly resets the second). Not built (on purpose or for later): the exchange
 picker / "Combined" book, market Buy/Sell buttons, a Trades list.
 
 **Waiting on others (0.3.10 shipped 30 Nov 2026):**
-- **PR #8** (`calc_on_order_fills`): we asked the author for the closing_tick
-  bar's OHLC (did TradingView fill a fill-callback market order on the same
-  tick?) and Pine Logs for the bar where TradingView ran 3 passes to our 4. The
-  oracle README in `crates/pine/tests/oracles/order_fills/` has what's matched
-  and what's open. Their live take-profit miss awaits a retest on 0.3.10 (PR #18
-  may explain it, unproven).
+- **PR #8** (`calc_on_order_fills`): their TradingView runs settled
+  closing_tick (fixed 1 Dec 2026). Still open in the oracle README in
+  `crates/pine/tests/oracles/order_fills/`: TradingView's 3 passes to our 4 on
+  the public repro bar (no trade changes). Their live take-profit miss awaits
+  a retest on 0.3.10 (PR #18 may explain it, unproven).
 - **Issue #15** (EXT with IBKR/Alpaca): close it only if the reporter says it
   works on 0.3.10.
 
