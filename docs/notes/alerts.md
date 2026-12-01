@@ -82,6 +82,18 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   module is in `git stash` ("shelved: trade journal"); its glue (tab, App
   field, `Snap::Journal`, notes' trade link) was removed. Don't bring it
   back unless asked.
+- **Alert bells on the scale** (Dec 2026, on by default: `ChartStyle::alert_tags`): `App::alert_lines`
+  fills `chart.alerts` when either `alert_tags` or `alert_lines` is on. Each alert's scale tag reads
+  `ph::BELL` and its price (the scale widens for the bell only while there are alerts); click it →
+  `Action::EditAlert` → the alert dialog on that alert; drag it → `MoveAlert` (the line shows while
+  dragging even with lines off); right-click → its menu. The line, its hover name and its own
+  drag/right-click need `alert_lines`. The agent: `alert_lines {scale}`.
+- **Undo for alert moves:** the chart's undo history holds `Step::Drawings` or
+  `Step::AlertPrice(id, old)`; `App::move_alert` pushes the old price (`push_alert_undo`).
+  Ctrl+Z/Y, Ctrl+Shift+Z and the top bar's buttons go through `App::undo_step`/`redo_step`,
+  which set the alert's price and hand the replaced one back (`Chart::kept_alert`); an alert
+  deleted since is skipped. Only moves on the chart (and the agent's `move`) are undoable,
+  not edits in the alert dialog.
 - **Alert lines** (Nov 2026, off by default: `ChartStyle::alert_lines`, with
   `alert_color`/`alert_width`/`alert_style` shared by all): `App::alert_lines` puts the
   chart's active `Condition::Price` alerts on `Chart::alerts` (rebuilt only when a hash

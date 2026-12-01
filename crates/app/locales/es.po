@@ -372,6 +372,9 @@ msgstr "Alertas"
 msgid "Alerts in this file send to {0}."
 msgstr "Las alertas de este archivo se envían a {0}."
 
+msgid "Alerts on the price scale"
+msgstr "Alertas en la escala de precios"
+
 msgid "Alerts only fire while Opentern is open."
 msgstr "Las alertas solo saltan mientras Opentern está abierto."
 

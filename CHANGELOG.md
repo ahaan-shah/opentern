@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **Your price alerts on the price scale.** Each active price alert shows as a bell and its price on the chart's price scale: click it to edit the alert, drag it to move the alert to another price (a line shows where while you drag; Ctrl+Z puts it back if it moved by accident), right-click it for its menu. Turn it off in Chart settings → Scales and lines → Alerts on the price scale; Alert lines there still adds a line across the chart.
+
 ## 0.3.11 (2026-12-01)
 
 Antigravity joins Claude and Codex in the agent panel; nine more drawing tools; pitchfork styles and stats on lines; Pine plots, backgrounds and gradient fills as on TradingView; and panes that fold away when their indicators are hidden.

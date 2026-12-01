@@ -372,6 +372,9 @@ msgstr "Alarme"
 msgid "Alerts in this file send to {0}."
 msgstr "Alarme in dieser Datei senden an {0}."
 
+msgid "Alerts on the price scale"
+msgstr "Alarme auf der Preisskala"
+
 msgid "Alerts only fire while Opentern is open."
 msgstr "Alarme lösen nur aus, solange Opentern offen ist."
 

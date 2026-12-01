@@ -372,6 +372,9 @@ msgstr "Оповещения"
 msgid "Alerts in this file send to {0}."
 msgstr "Оповещения из этого файла отправляются на {0}."
 
+msgid "Alerts on the price scale"
+msgstr "Оповещения на шкале цен"
+
 msgid "Alerts only fire while Opentern is open."
 msgstr "Оповещения срабатывают, только пока Opentern открыт."
 
