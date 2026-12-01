@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **A position's size box shows only when you need it.** The box with the risk/reward ratio, quantity, risk and reward appears while a Long or Short position is selected or under the pointer; the target and stop labels stay as before.
+
 ## 0.3.11 (2026-12-01)
 
 Antigravity joins Claude and Codex in the agent panel; nine more drawing tools; pitchfork styles and stats on lines; Pine plots, backgrounds and gradient fills as on TradingView; and panes that fold away when their indicators are hidden.
