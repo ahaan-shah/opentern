@@ -634,8 +634,8 @@ pub struct FibLevel {
 
 impl FibLevel {
     /// TradingView's levels for the tool. The retracement starts with
-    /// those above 1 off, as it has always been drawn here. A pitchfork's
-    /// and a time zone's take the drawing's colour (`DrawStyle::standard_levels`).
+    /// those above 1 off, as it has always been drawn here. A time zone's
+    /// take the drawing's colour (`DrawStyle::standard_levels`).
     pub fn standard(tool: Tool) -> Vec<FibLevel> {
         let list: &[(f64, u32)] = match tool {
             Tool::Pitchfork => &PITCHFORK_LEVELS,
@@ -648,8 +648,8 @@ impl FibLevel {
                 color: Rgba::hex(col),
                 on: match tool {
                     Tool::FibRetracement => value <= 1.0,
-                    // The tines, as a pitchfork has always been drawn.
-                    Tool::Pitchfork => value == 1.0,
+                    // TradingView's: halfway and the tines.
+                    Tool::Pitchfork => value == 0.5 || value == 1.0,
                     _ => true,
                 },
             })
@@ -660,15 +660,15 @@ impl FibLevel {
 /// A pitchfork's levels: fractions of the distance from the median to a
 /// tine (1 is the tines), on both sides.
 pub const PITCHFORK_LEVELS: [(f64, u32); 9] = [
-    (0.25, 0),
-    (0.382, 0),
-    (0.5, 0),
-    (0.618, 0),
-    (0.75, 0),
-    (1.0, 0),
-    (1.5, 0),
-    (1.75, 0),
-    (2.0, 0),
+    (0.25, 0xFFB74D),
+    (0.382, 0x81C784),
+    (0.5, 0x089981),
+    (0.618, 0x089981),
+    (0.75, 0x00BCD4),
+    (1.0, 0x2962FF),
+    (1.5, 0x9575CD),
+    (1.75, 0xE91E63),
+    (2.0, 0xF23645),
 ];
 
 /// Fib time zones: multiples of the bars between the two points.
@@ -689,15 +689,29 @@ pub const TIME_ZONES: [(f64, u32); 11] = [
 impl DrawStyle {
     /// The levels to draw, in the order they were set.
     pub fn fib_levels(&self, tool: Tool) -> Vec<FibLevel> {
-        self.levels.clone().unwrap_or_else(|| self.standard_levels(tool))
+        match &self.levels {
+            Some(l) => l.clone(),
+            // A pitchfork drawn before levels: its tines, in its colour.
+            None if tool == Tool::Pitchfork => vec![FibLevel {
+                value: 1.0,
+                color: self.color,
+                on: true,
+            }],
+            None => self.standard_levels(tool),
+        }
     }
 
-    /// The tool's standard levels for this style: a pitchfork's and a time
-    /// zone's are all in the drawing's colour, so they follow it until
-    /// the levels are edited.
+    /// Whether the levels are kept even when they're the standard ones: a
+    /// pitchfork's are, as none means one drawn before levels.
+    pub fn keeps_levels(tool: Tool) -> bool {
+        tool == Tool::Pitchfork
+    }
+
+    /// The tool's standard levels for this style: a time zone's are all in
+    /// the drawing's colour, so they follow it until the levels are edited.
     pub fn standard_levels(&self, tool: Tool) -> Vec<FibLevel> {
         let mut v = FibLevel::standard(tool);
-        if matches!(tool, Tool::Pitchfork | Tool::FibTimeZone) {
+        if tool == Tool::FibTimeZone {
             for l in &mut v {
                 l.color = self.color;
             }
@@ -796,8 +810,11 @@ impl DrawStyle {
                 width: 1,
                 ..d
             },
+            // TradingView's: shaded, halfway lines and the tines.
             Pitchfork => DrawStyle {
                 color: Rgba::hex(0xF23645),
+                levels: Some(FibLevel::standard(Pitchfork)),
+                background: true,
                 ..d
             },
             Brush => DrawStyle {
@@ -1692,7 +1709,7 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
                         let (q0, q1) = (inner[k], outer[k]);
                         p.add(Shape::convex_polygon(
                             vec![q0, f.far(q0, r), f.far(q1, r), q1],
-                            c32(l.color).gamma_multiply(0.12),
+                            c32(l.color).gamma_multiply(0.18),
                             Stroke::NONE,
                         ));
                     }
@@ -1706,16 +1723,16 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
                     line(p, q, f.far(q, r), ls, d.style.line);
                 }
             }
-            // The handle: the first point to the middle, then across the
-            // second and third (as far as the widest level reaches).
-            let thin = Stroke::new(1.0, s.color.gamma_multiply(0.7));
+            // The handle: across the second and third points (as far as
+            // the widest level reaches), in the median's colour; a Schiff's
+            // start joins the first point with a dashed line.
             if f.start != pts[0] {
+                let thin = Stroke::new(1.0, s.color.gamma_multiply(0.7));
                 p.extend(Shape::dashed_line(&[pts[0], f.start], thin, 4.0, 3.0));
             }
-            line(p, f.start, f.mid, thin, LineStyle::Solid);
             let reach = levels.iter().map(|l| l.value).fold(1.0_f64, f64::max);
             let [eb, ec] = f.level(reach);
-            line(p, eb, ec, thin, LineStyle::Solid);
+            line(p, eb, ec, s, d.style.line);
         }
         Path | Brush if pts.len() >= 2 => {
             p.add(Shape::Path(PathShape::line(
@@ -3144,6 +3161,13 @@ mod tests {
         let back: Drawing = serde_json::from_str(&serde_json::to_string(&d).unwrap()).unwrap();
         assert_eq!(back, d);
         assert_eq!(shown_levels(&back).len(), 2);
+
+        // A new one is TradingView's: shaded, green halfway lines, blue tines.
+        let new = DrawStyle::for_tool(Tool::Pitchfork);
+        let on: Vec<_> = new.fib_levels(Tool::Pitchfork).into_iter().filter(|l| l.on).collect();
+        assert_eq!(on.iter().map(|l| l.value).collect::<Vec<_>>(), [0.5, 1.0]);
+        assert_eq!(on[1].color, Rgba::hex(0x2962FF));
+        assert!(new.background);
     }
 
     /// A regression over a straight line fits it exactly (no deviation, R

@@ -4,7 +4,7 @@
 
 ### New
 - **Nine more drawing tools.** Regression trend (a regression channel with standard-deviation lines and Pearson's R), Flat top/bottom, Fib time zone, ABCD pattern (with the leg ratios and where AB = CD), Head and shoulders (with its neckline and measured target), Elliott impulse wave, Highlighter, Callout and Price label. They're in the toolbar's groups and the agent can draw them. They have no keyboard shortcut yet; set one in Settings → Keyboard shortcuts.
-- **Pitchfork styles and levels.** A Pitchfork's bar picks Original, Schiff or Modified Schiff, and its Levels panel adds lines between and beyond the tines (0.25 to 2, each with its own colour) with a shaded background if you like. Thanks to the author of pull request #19, whose halfway lines started this.
+- **Pitchfork styles and levels.** A Pitchfork's bar picks Original, Schiff or Modified Schiff, and its Levels panel adds lines between and beyond the tines (0.25 to 2, each with its own colour) with a shaded background. New pitchforks look like TradingView's: shaded, with green halfway lines and blue tines. Thanks to the author of pull request #19, whose halfway lines started this.
 - **Stats on lines.** The info button on a Trend line, Ray, Extended line or Arrow shows its change, percent, bars, time and angle beside it.
 
 ## 0.3.10 (2026-11-30)

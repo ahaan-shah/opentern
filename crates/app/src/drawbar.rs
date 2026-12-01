@@ -804,7 +804,7 @@ fn fib_levels_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, tool: Tool,
     style.background = background;
     if levels != before {
         // The standard set is stored as none, so it follows the defaults.
-        style.levels = (levels != standard).then_some(levels);
+        style.levels = (levels != standard || DrawStyle::keeps_levels(tool)).then_some(levels);
     }
 }
 
@@ -1013,7 +1013,7 @@ mod tests {
     }
 
     /// A pitchfork's bar picks its style; its Levels panel turns levels on
-    /// and shades the bands.
+    /// and its bands' shading.
     #[test]
     fn pitchfork_style_and_levels_from_its_bar() {
         use crate::chart::draw::Fork;
@@ -1044,8 +1044,10 @@ mod tests {
             .map(|(_, r, _)| r.center())
             .expect("the Levels button");
         d.click(levels);
+        // Shaded from the start, as TradingView's.
+        assert!(style(&d, id).background);
         let bg = d.text_rect(tr("Background")).expect("the Background switch").center();
         d.click(bg);
-        assert!(style(&d, id).background);
+        assert!(!style(&d, id).background);
     }
 }

@@ -2603,7 +2603,10 @@ mod drive_tests {
         assert_eq!(ds[0].style.fork, Fork::ModifiedSchiff);
         assert!(ds[0].style.background);
         assert_eq!(ds[0].style.levels.as_ref().map(|l| l.len()), Some(2));
-        assert_eq!(ds[0].style.levels.as_ref().unwrap()[0].color, ds[0].style.color);
+        assert_eq!(
+            ds[0].style.levels.as_ref().unwrap()[0].color,
+            opentern_series::Rgba::hex(0x089981)
+        );
         assert_eq!(ds[1].style.deviation(), 1.5);
         assert!(ds[2].style.stats);
         assert_eq!(ds[3].tool, Tool::HeadShoulders);

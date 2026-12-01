@@ -145,7 +145,7 @@ pub fn style_from(tool: Tool, d: &Value, style: &mut DrawStyle) -> Result<(), St
             return Err("levels are for fib_retracement, fib_extension, fib_time_zone and pitchfork.".into());
         }
         if l.as_str().is_some_and(|s| norm(s) == "standard") {
-            style.levels = None;
+            style.levels = DrawStyle::keeps_levels(tool).then(|| style.standard_levels(tool));
         } else {
             let standard = style.standard_levels(tool);
             let items = l.as_array().ok_or("levels is a list (or \"standard\").")?;

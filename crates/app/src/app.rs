@@ -1583,7 +1583,7 @@ impl App {
 
     /// `drawings:<set>`: the newer tools placed on the chart's swings.
     fn still_new_drawings(&mut self, spec: &str) {
-        use crate::chart::draw::{Anchor, Fork};
+        use crate::chart::draw::Anchor;
         let bars = &self.chart.bars;
         let n = bars.len();
         // Swing highs and lows over the last 120 bars, alternating.
@@ -1634,16 +1634,8 @@ impl App {
                 vec![mk(Tool::RegressionTrend, vec![at(110), at(30)]), flat, trend]
             }
             "fork" if piv.len() >= 3 => {
-                let mut f = mk(Tool::Pitchfork, vec![pv(5), pv(4), pv(3)]);
-                f.style.fork = Fork::Schiff;
-                f.style.background = true;
-                let mut levels = f.style.standard_levels(Tool::Pitchfork);
-                for l in &mut levels {
-                    l.on = [0.5, 1.0, 1.5].contains(&l.value);
-                }
-                levels[2].color = opentern_series::Rgba::hex(0x089981);
-                levels[6].color = opentern_series::Rgba::hex(0xFF9800);
-                f.style.levels = Some(levels);
+                // As a new one is drawn: TradingView's look.
+                let f = mk(Tool::Pitchfork, vec![pv(5), pv(4), pv(3)]);
                 let tz = mk(Tool::FibTimeZone, vec![at(118), at(112)]);
                 vec![tz, f]
             }

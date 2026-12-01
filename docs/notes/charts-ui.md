@@ -36,10 +36,13 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   (`Fork::Original | Schiff | ModifiedSchiff`, TradingView's names; the median starts at
   A, at A's time halfway to B's price, or halfway to B in both; the tines always run
   through B and C parallel to it). Levels are fractions of the median-to-tine distance on
-  both sides (`PITCHFORK_LEVELS`, 0.25 … 2; 1 is the tines and the only one on, so old
-  pitchforks look the same), edited in the Levels panel with a Background switch
-  (`DrawStyle::background`: bands shaded in each outer level's colour). A pitchfork's and
-  a time zone's standard levels take the drawing's colour (`DrawStyle::standard_levels`)
+  both sides (`PITCHFORK_LEVELS`, 0.25 … 2, TradingView's look from the maintainer's
+  screenshot: 0.5 green and 1 blue on, bands shaded, median and handle red), edited in
+  the Levels panel with a Background switch (`DrawStyle::background`: bands shaded in each
+  outer level's colour). New pitchforks get them from `DrawStyle::for_tool`; a pitchfork's
+  levels are always stored (`DrawStyle::keeps_levels`), because none means one drawn
+  before levels, which keeps its old look (the tines only, in its colour). A time zone's
+  standard levels take the drawing's colour (`DrawStyle::standard_levels`)
   until they're edited. Inside pitchfork isn't offered (unsure of TradingView's
   geometry for it).
 - `OPENTERN_STILL=drawings:<lines|fork|patterns|notes>[:select]` places the newer tools
