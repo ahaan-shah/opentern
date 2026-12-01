@@ -461,6 +461,15 @@ msgstr "Anteckningsverktyg"
 msgid "Answer a prompt"
 msgstr "Svara på en fråga"
 
+msgid "Antigravity asks before it edits files or runs commands."
+msgstr "Antigravity frågar innan det ändrar filer eller kör kommandon."
+
+msgid "Antigravity doesn't share usage limits with apps."
+msgstr "Antigravity delar inte sina användningsgränser med appar."
+
+msgid "Antigravity's auto mode: it decides what's safe and asks when it isn't."
+msgstr "Antigravitys autoläge: det avgör vad som är säkert och frågar när det inte är det."
+
 msgid "Any alert() call"
 msgstr "Valfritt alert()-anrop"
 

@@ -1,4 +1,4 @@
-# Notes: the agent panel (Claude Code and Codex)
+# Notes: the agent panel (Claude Code, Codex and Antigravity)
 
 Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
 
@@ -268,8 +268,8 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   `CLAUDE_AGENT_SDK_CLIENT_APP=opentern/<version>` (`process::command`, chats and
   the model list), sent as `x-client-app` (`live_client_app`, ignored, checks it
   with the real CLI, a made-up home and a local stand-in server). Codex has
-  `clientInfo`. No Claude SDK, Sign in with ChatGPT or Antigravity (the
-  maintainer's call). The logos stay (the maintainer's call), credited in the README, the website and
+  `clientInfo`. No Claude SDK or Sign in with ChatGPT (the maintainer's call).
+  Antigravity was added 1 Dec 2026, once Google's terms allowed it (below). The logos stay (the maintainer's call), credited in the README, the website and
   THIRD-PARTY-LICENSES (not in Settings: the maintainer's call).
 - **Model shown, never "Default"**: `config_model` reads `ANTHROPIC_MODEL` /
   `~/.claude/settings.json` (aliases via `model_id`) and Codex's
@@ -291,3 +291,102 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   headers elide to their column. Windows `open_url` uses
   `rundll32 url.dll,FileProtocolHandler` (`explorer <url>` opened
   Documents for long news links).
+
+## Antigravity (Dec 2026, `claude/acp.rs`)
+- **Terms first** (the maintainer: "exactly how Google allows it"). Google's
+  Antigravity Additional Terms §6 (rewritten 1 Dec 2026, antigravity.google/terms)
+  permit "running the unmodified Antigravity harness through its supported
+  interfaces—such as wrapping it with a third-party UI (e.g., via agent client
+  protocol)", plus MCP servers. Forbidden: its OAuth tokens or entitlements in
+  other software, modifying or bypassing the runtime, using it as a raw model
+  proxy, sharing or pooling one person's plan. Penalty: Antigravity access only,
+  "no impact on your broader Google account". A Google collaborator's stricter
+  pre-rewrite line (issue #1493 on google-antigravity/antigravity-cli: a human
+  drives the session; no system identity overrides; no account rotation) is met
+  too. So, and keep it so:
+  - The user's own unmodified `agy acp`, only `--process-per-session` added.
+    Never `--dangerously-skip-permissions`, `--override_user_agent_name`,
+    `--gemini-dir`, `--cloud_code_endpoint`, `--use_stubby_auth`.
+  - Sign-in only in the user's terminal (the gate shows `agy`, Google's own
+    advice). The app never sends `authenticate` for a Google sign-in, never
+    reads `~/.gemini`. The one `authenticate` is `gemini-api-key`, only when
+    `GEMINI_API_KEY` is already set (agy reads it itself).
+  - One account (agy's): `accounts::var` is "" so nothing is ever switched.
+  - Every turn is a message the user sent. No background chats.
+  - agy's system prompt is untouched (its `_meta.antigravity.systemPrompt.append`
+    is not used): Opentern's facts go in a new session's first message
+    (`<opentern_about>`), the context block in every message, as for the others.
+  - `clientInfo` = opentern, truthfully.
+  - Models are whatever agy's session offers. Google offers third-party models
+    (Claude etc.) only to some IDEs; we don't work around that.
+- **Protocol** (checked against agy 1.5.21 with a throwaway HOME, no account):
+  JSON-RPC lines on stdio. `initialize` (protocolVersion 1, fs/terminal off: agy
+  uses its own file and shell tools), `session/new {cwd, mcpServers}` (or
+  `session/resume` for an older chat; a failed resume starts a new one),
+  `session/prompt`, `session/cancel` (Stop), `session/set_mode` (Ask first →
+  "default", Auto → "auto", else "accept-edits"; `acp::mode_for`), model via a
+  "model" config option or `session/set_model`. Updates: message and thought
+  chunks, `tool_call`/`tool_call_update` (kinds mapped to the panel's Bash, Edit,
+  Write, Read, Grep, WebFetch; the app's tools by name, `acp::own_tool`),
+  `usage_update`. `session/request_permission` → the approval cards (options by
+  kind: allow_once, allow_always, reject_once). Unauthenticated `session/new` or
+  `session/list` answer -32000 "Authentication required": the sign-in check is a
+  short-lived `agy acp`'s `session/list` in the scripts folder (starts nothing;
+  `acp::signed_in`), and a turn that hits it brings the gate back
+  (`acp::SIGNED_OUT`).
+- **The app's tools** reach agy as an HTTP MCP server per chat (`acp::Mcp`):
+  127.0.0.1, random port, a random bearer secret in the `session/new` headers;
+  plain JSON replies (no SSE stream: GET is 405). Each call is an `Event::Mcp`
+  answered by `claude_mcp` on the UI thread; the connection waits (5 min cap).
+  agy needs `--process-per-session` for HTTP MCP servers (its ACP docs; the
+  `mcpCapabilities.http` flag shows only with it).
+- No usage windows: the usage card says "Antigravity doesn't share usage
+  limits with apps." (with the info icon) instead of "Shows after your first
+  message."; this chat's tokens still show (`usage_update`'s `used` = context,
+  the prompt reply's `usage`: input is `inputTokens` minus `cachedReadTokens`,
+  assumed to include them, unchecked). Why (ACP doesn't report them; agy shows quota only in its own
+  terminal, `/usage`, and getting it otherwise would mean using the sign-in
+  outside agy; agy 1.5.21 advertises no /usage to apps: its ACP commands are
+  goal, compact, schedule, browser, plan, grill-me, learn, agy-customizations,
+  antigravity-guide, run-workflow, swarm). **Effort**: the session's
+  `thought_level` option (agy 1.5.21's config options: `model`, `thought_level`,
+  `mode`), its levels given to every listed model, the current value as the
+  default; a pick goes as `session/set_config_option` before the next prompt
+  (`acp::apply_effort`). No model list before a chat (they come with each session,
+  saved as `agy_models`). Logo: lobe-icons' "antigravity-color" (MIT,
+  `assets/antigravity.svg`, drawn in its own colours by `mark::paint_mark`; the maintainer's call,
+  credited in THIRD-PARTY-LICENSES, the README and the site); accent `agent::AGY`.
+- **Auto still asks before the app's tools** (the maintainer's first try, 1 Dec
+  2026, free plan). Not us: agy's log showed `session/set_mode` → "mode set to
+  auto", and Google's docs say "MCP tools default to Ask", whatever the mode.
+  agy offered only Allow and Deny (no allow_always). Google's way out is the
+  user's own rule `mcp(opentern/*)` in `permissions.allow` of
+  `~/.gemini/antigravity-cli/settings.json`. First a hint showed that rule
+  (`Item::Hint`, kept so those chats load); then the maintainer chose T3 Code's
+  way: **in Auto the panel answers agy's ask for the app's own tools (Allow
+  once) itself**; Ask first shows it, and agy's other asks always show. The app
+  never edits agy's settings.
+- **How T3 Code does it** (read 1 Dec 2026, pingdotgg/t3code
+  `AntigravityAcpSupport.ts`, `AntigravityUsage.ts`, docs/user): effort is the
+  session's config option of category `thought_level` (a select), set with
+  `session/set_config_option`; models are the option with id `model` (entries
+  may be groups). Modes: `default`, `auto`, `auto_edit`, `yolo`. In Auto it
+  answers agy's permission asks for its own MCP server "allow" itself. Usage:
+  "T3 Code does not read your Google account's Antigravity allowances"; it
+  counts tokens from agy's local conversation files. It also installs its own
+  agy and runs Google sign-in in its UI (we don't).
+- Opentern writes what each agy session offers to its diagnostics log
+  (`agy session`: modes and config options; `agy commands`: the slash
+  commands advertised over ACP), names only.
+- agy 1.5.21 titles the app's tools "Run mcp_opentern_<tool>" (`own_tool`
+  matches that). Modes (agy 1.5.21): default, accept-edits, auto, plan. Slow first replies
+  on the free plan were Google's "HTTP 503: No capacity available for model
+  gemini-4-hydrogen-high", retried by agy (its log:
+  `~/.gemini/antigravity-cli/log/acp-worker-*.log`).
+- Checked live with the maintainer's agy: a turn, tool calls through the HTTP
+  MCP server, Auto mode. Not yet: the model option's shape (the menu listed
+  agy's models), resume of an older chat, the API-key path. `live_signed_in` (ignored) asks the installed agy whether it's
+  signed in. Tests: `acp::tests` (a stand-in agy for a whole turn, the MCP
+  server's secret).
+- Still: `agent:antigravity` picks it.
+

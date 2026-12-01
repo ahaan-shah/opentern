@@ -27,7 +27,7 @@ refers to a section of `docs/design.md`.
 | `docs/notes/alerts.md` | Alert engine and delivery, `--daemon`, `watcher.rs`, earnings, EXT, the shelved journal |
 | `docs/notes/data.md` | Data flow, providers and their gotchas, calendars, corporate actions, commodities, indices and rates, perpetuals, delisted pairs, logos, special sessions, pre-market, robustness, the Yahoo price feed, splits |
 | `docs/notes/markets.md` | Market overview, custom indices, Seasonality |
-| `docs/notes/agents.md` | The agent panel: Claude Code and Codex protocols, tools, look, attachments, sign-in, accounts |
+| `docs/notes/agents.md` | The agent panel: Claude Code, Codex and Antigravity (ACP; Google's terms) protocols, tools, look, attachments, sign-in, accounts |
 | `docs/notes/transfer-security.md` | Export and import, device handoff, untrusted-input rules, fuzzing, cargo-deny |
 | `docs/notes/i18n.md` | Languages: how text is translated, catalogs, fonts, adding a text or a language |
 | `docs/notes/release.md` | CI and packaging, website and screenshots, the release checklist |
@@ -140,8 +140,8 @@ their own from the first launch. Nothing about the maintainer may be baked in.
   legend tooltip and the README. **No CoinGecko** (removed Nov 2026, the
   maintainer's call: its keyless API is "for testing" and needs a visible
   credit; prices come from the exchanges anyway). The agent
-  panel (`docs/notes/agents.md`) only talks through the user's own Claude Code or
-  Codex CLI, and only after they send a message (or open Codex's model menu):
+  panel (`docs/notes/agents.md`) only talks through the user's own Claude Code,
+  Codex or Antigravity CLI (`agy acp`, strictly as Google's terms allow; see the note), and only after they send a message (or open Codex's model menu):
   nothing starts at launch.
 - **Logs stay local** and are redacted: no API keys, tokens or account IDs, even in panic
   reports.

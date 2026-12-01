@@ -461,6 +461,15 @@ msgstr "注释工具"
 msgid "Answer a prompt"
 msgstr "回答提示"
 
+msgid "Antigravity asks before it edits files or runs commands."
+msgstr "Antigravity 在编辑文件或运行命令前会先询问。"
+
+msgid "Antigravity doesn't share usage limits with apps."
+msgstr "Antigravity 不会向应用提供用量限制。"
+
+msgid "Antigravity's auto mode: it decides what's safe and asks when it isn't."
+msgstr "Antigravity 的自动模式：它自行判断哪些操作安全，不安全时会询问。"
+
 msgid "Any alert() call"
 msgstr "任意 alert() 调用"
 

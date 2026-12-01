@@ -517,10 +517,10 @@ impl App {
                 self.layout.widget_w = w;
             } else if let Some(m) = part.strip_prefix("agent:") {
                 // Picks an agent on the panel (skips the picker).
-                let a = if m == "codex" {
-                    crate::claude::Agent::Codex
-                } else {
-                    crate::claude::Agent::Claude
+                let a = match m {
+                    "codex" => crate::claude::Agent::Codex,
+                    "antigravity" | "agy" => crate::claude::Agent::Antigravity,
+                    _ => crate::claude::Agent::Claude,
                 };
                 self.claude_switch(a, None, 0.0);
             } else if let Some(m) = part.strip_prefix("claude-model:") {

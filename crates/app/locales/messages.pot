@@ -461,6 +461,15 @@ msgstr ""
 msgid "Answer a prompt"
 msgstr ""
 
+msgid "Antigravity asks before it edits files or runs commands."
+msgstr ""
+
+msgid "Antigravity doesn't share usage limits with apps."
+msgstr ""
+
+msgid "Antigravity's auto mode: it decides what's safe and asks when it isn't."
+msgstr ""
+
 msgid "Any alert() call"
 msgstr ""
 

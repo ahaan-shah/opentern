@@ -461,6 +461,15 @@ msgstr "注釈ツール"
 msgid "Answer a prompt"
 msgstr "質問に答える"
 
+msgid "Antigravity asks before it edits files or runs commands."
+msgstr "Antigravity はファイルの編集やコマンドの実行の前に確認します。"
+
+msgid "Antigravity doesn't share usage limits with apps."
+msgstr "Antigravity は利用上限をアプリに共有しません。"
+
+msgid "Antigravity's auto mode: it decides what's safe and asks when it isn't."
+msgstr "Antigravity の自動モード：安全かどうかを自分で判断し、安全でないときは確認します。"
+
 msgid "Any alert() call"
 msgstr "任意のalert()呼び出し"
 

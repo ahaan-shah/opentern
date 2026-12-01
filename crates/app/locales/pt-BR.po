@@ -461,6 +461,15 @@ msgstr "Ferramentas de anotação"
 msgid "Answer a prompt"
 msgstr "Responder a uma pergunta"
 
+msgid "Antigravity asks before it edits files or runs commands."
+msgstr "O Antigravity pergunta antes de editar arquivos ou executar comandos."
+
+msgid "Antigravity doesn't share usage limits with apps."
+msgstr "O Antigravity não compartilha os limites de uso com apps."
+
+msgid "Antigravity's auto mode: it decides what's safe and asks when it isn't."
+msgstr "O modo automático do Antigravity: ele decide o que é seguro e pergunta quando não é."
+
 msgid "Any alert() call"
 msgstr "Qualquer chamada alert()"
 

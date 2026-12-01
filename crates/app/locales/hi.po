@@ -461,6 +461,15 @@ msgstr "टिप्पणी टूल"
 msgid "Answer a prompt"
 msgstr "प्रश्न का उत्तर दें"
 
+msgid "Antigravity asks before it edits files or runs commands."
+msgstr "Antigravity फ़ाइलें बदलने या कमांड चलाने से पहले पूछता है।"
+
+msgid "Antigravity doesn't share usage limits with apps."
+msgstr "Antigravity अपनी उपयोग सीमाएँ ऐप्स के साथ साझा नहीं करता।"
+
+msgid "Antigravity's auto mode: it decides what's safe and asks when it isn't."
+msgstr "Antigravity का ऑटो मोड: वह तय करता है कि क्या सुरक्षित है, और जब नहीं होता तब पूछता है।"
+
 msgid "Any alert() call"
 msgstr "कोई भी alert() कॉल"
 

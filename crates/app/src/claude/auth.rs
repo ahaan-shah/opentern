@@ -1,10 +1,11 @@
 //! Whether the user is signed in to an agent's CLI. Claude Code answers
 //! `claude auth status` (JSON, `loggedIn`), Codex `codex login status` (exit
-//! 0 when signed in). Both checked against claude-code 2.1.332 and codex-cli
+//! 0 when signed in), Antigravity a short-lived `agy acp`'s `session/list`
+//! (`acp::signed_in`). Both checked against claude-code 2.1.332 and codex-cli
 //! 0.172.
 //!
 //! Signing in happens outside the app: the panel shows the CLI's own login
-//! command (`claude auth login`, `codex login`) to run in a terminal. The app
+//! command (`claude auth login`, `codex login`, `agy`) to run in a terminal. The app
 //! never starts a login, and never sees a code or a token.
 
 use super::Agent;
@@ -49,12 +50,23 @@ fn command(agent: Agent, exe: &Path) -> Command {
 
 /// Asks the CLI on a thread. Only a clear "signed out" counts: an older CLI
 /// without the command, or one that hangs, isn't held against the user.
-pub fn check(agent: Agent, exe: &Path, wake: impl Fn() + Send + 'static) -> Receiver<bool> {
+/// `cwd`: the folder chats run in (agy keeps per-folder state; the
+/// scripts folder is the one it already knows).
+pub fn check(agent: Agent, exe: &Path, cwd: &Path, wake: impl Fn() + Send + 'static) -> Receiver<bool> {
     let (tx, rx) = unbounded();
+    if agent == Agent::Antigravity {
+        let (exe, cwd) = (exe.to_path_buf(), cwd.to_path_buf());
+        let _ = std::thread::Builder::new().name("agent-auth".into()).spawn(move || {
+            let _ = tx.send(super::acp::signed_in(&exe, &cwd, std::time::Duration::from_secs(15)));
+            wake();
+        });
+        return rx;
+    }
     let mut cmd = command(agent, exe);
     match agent {
         Agent::Claude => cmd.args(["auth", "status", "--json"]),
         Agent::Codex => cmd.args(["login", "status"]),
+        Agent::Antigravity => unreachable!("asked over ACP"),
     };
     let _ = std::thread::Builder::new().name("agent-auth".into()).spawn(move || {
         let signed_in = match cmd
@@ -106,6 +118,7 @@ fn signed_in(agent: Agent, ok: bool, out: &str) -> bool {
             }
         }
         Agent::Codex => ok || !out.to_lowercase().contains("not logged in"),
+        Agent::Antigravity => ok,
     }
 }
 
@@ -114,7 +127,8 @@ fn signed_in(agent: Agent, ok: bool, out: &str) -> bool {
 /// never runs it: Anthropic doesn't let apps offer Claude's sign-in.
 pub fn login_command(agent: Agent, exe: &Path) -> String {
     let dir = super::accounts::current(agent);
-    let inherited = std::env::var_os(super::accounts::var(agent)).is_some();
+    let var = super::accounts::var(agent);
+    let inherited = !var.is_empty() && std::env::var_os(var).is_some();
     login_text(
         agent,
         &exe.to_string_lossy(),
@@ -141,6 +155,8 @@ fn login_text(agent: Agent, exe: &str, plain: bool, dir: &str, inherited: bool, 
     let login = match agent {
         Agent::Claude => format!("{cli} auth login"),
         Agent::Codex => format!("{cli} login"),
+        // agy signs in when it starts in a terminal (Google's own advice).
+        Agent::Antigravity => cli,
     };
     match (dir.is_empty(), windows) {
         (true, _) if !inherited => login,

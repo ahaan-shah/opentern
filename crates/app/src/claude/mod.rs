@@ -7,6 +7,7 @@
 //! Nothing runs until the user sends a message: no process, no network.
 
 pub mod accounts;
+pub mod acp;
 pub mod agent;
 pub mod attach;
 pub mod auth;
@@ -72,6 +73,15 @@ pub enum Item {
     Note {
         text: String,
         error: bool,
+    },
+    /// A note with something to copy under it. Antigravity's settings
+    /// hint used it (1 Dec 2026, before Auto answered for the app's tools);
+    /// kept so chats saved then still load.
+    Hint {
+        text: String,
+        code: String,
+        /// The code block's language label.
+        lang: String,
     },
 }
 
@@ -185,6 +195,11 @@ struct Saved {
     claude_models: Vec<(String, String)>,
     #[serde(default)]
     codex_limits: Vec<Window>,
+    #[serde(default)]
+    agy_model: String,
+    /// Antigravity's models as its last session listed them.
+    #[serde(default)]
+    agy_models: Vec<(String, String)>,
     /// Each agent's open chat, for switching back.
     #[serde(default)]
     last: Vec<(Agent, u64)>,
@@ -240,6 +255,12 @@ pub struct Claude {
     claude_models_rx: Option<crossbeam_channel::Receiver<Vec<effort::Model>>>,
     pub codex_limits: Vec<Window>,
     codex_cli: Option<Option<PathBuf>>,
+    /// Antigravity's model for new chats ("" = its own default) and the
+    /// models its sessions offer (they come with each session; agy has no
+    /// way to list them before one).
+    pub agy_model: String,
+    pub agy_models: Vec<(String, String)>,
+    agy_cli: Option<Option<PathBuf>>,
     /// When the picker first showed (its entrance).
     picker_shown: Option<f64>,
     /// Codex's model list, while it's being fetched.
@@ -430,6 +451,7 @@ impl Claude {
         match a {
             Agent::Claude => &self.model,
             Agent::Codex => &self.codex_model,
+            Agent::Antigravity => &self.agy_model,
         }
     }
 
@@ -437,6 +459,8 @@ impl Claude {
         match a {
             Agent::Claude => &self.limits,
             Agent::Codex => &self.codex_limits,
+            // agy doesn't report usage limits over ACP.
+            Agent::Antigravity => &[],
         }
     }
 
@@ -455,7 +479,35 @@ impl Claude {
                 .find(|(k, _)| k == id)
                 .map(|(_, n)| n.clone())
                 .unwrap_or_else(|| codex_name(id)),
+            Agent::Antigravity => self
+                .agy_models
+                .iter()
+                .find(|(k, _)| k == id)
+                .map(|(_, n)| n.clone())
+                .unwrap_or_else(|| id.to_string()),
         }
+    }
+
+    /// The models agy's latest session offered. A pick that's gone goes
+    /// back to agy's own default.
+    fn set_agy_models(&mut self, list: Vec<effort::Model>) {
+        if list.is_empty() {
+            return;
+        }
+        let list = self.learn(list);
+        let gone = |m: &str| !m.is_empty() && !list.iter().any(|(k, _)| k == m);
+        if gone(&self.agy_model) {
+            self.agy_model.clear();
+        }
+        for c in self.chats.iter_mut().filter(|c| c.agent == Agent::Antigravity) {
+            if gone(&c.model) {
+                c.model.clear();
+            }
+        }
+        if self.agy_models != list {
+            self.agy_models = list;
+        }
+        self.dirty = true;
     }
 
     /// Codex's models as it lists them now. Ones picked earlier that are
@@ -522,7 +574,7 @@ impl Claude {
         match (self.levels.get(&id), a) {
             (Some(l), _) => l.clone(),
             (None, Agent::Claude) => effort::claude_levels(),
-            (None, Agent::Codex) => effort::Levels::default(),
+            (None, Agent::Codex | Agent::Antigravity) => effort::Levels::default(),
         }
     }
 
@@ -551,6 +603,8 @@ impl Claude {
         match a {
             Agent::Claude => !self.claude_models_asked,
             Agent::Codex => !self.codex_models_fresh && self.models_rx.is_none() && !self.models_asked,
+            // They come with each session.
+            Agent::Antigravity => false,
         }
     }
 
@@ -563,7 +617,7 @@ impl Claude {
             .cloned()
             .or_else(|| match a {
                 Agent::Codex => self.codex_models.first().map(|(k, _)| k.clone()),
-                Agent::Claude => None,
+                Agent::Claude | Agent::Antigravity => None,
             })
     }
 
@@ -595,6 +649,7 @@ impl Claude {
                     .map(|(k, l)| (k.to_string(), l.to_string())),
             ),
             Agent::Codex => v.extend(self.codex_models.iter().cloned()),
+            Agent::Antigravity => v.extend(self.agy_models.iter().cloned()),
         }
         if let Some(m) = known
             && !v.iter().any(|(k, _)| *k == m)
@@ -612,6 +667,7 @@ impl Claude {
         match a {
             Agent::Claude => self.cli.get_or_insert_with(|| a.find()).clone(),
             Agent::Codex => self.codex_cli.get_or_insert_with(|| a.find()).clone(),
+            Agent::Antigravity => self.agy_cli.get_or_insert_with(|| a.find()).clone(),
         }
     }
 }
@@ -677,6 +733,8 @@ impl App {
         c.codex_models = s.codex_models;
         c.claude_models = s.claude_models;
         c.codex_limits = s.codex_limits;
+        c.agy_model = s.agy_model;
+        c.agy_models = s.agy_models;
         c.last = s.last.into_iter().collect();
         c.defaults = s.defaults.into_iter().collect();
         c.levels = s.levels.into_iter().collect();
@@ -707,6 +765,8 @@ impl App {
             codex_models: c.codex_models.clone(),
             claude_models: c.claude_models.clone(),
             codex_limits: c.codex_limits.clone(),
+            agy_model: c.agy_model.clone(),
+            agy_models: c.agy_models.clone(),
             last: c.last.iter().map(|(a, id)| (*a, *id)).collect(),
             defaults: c.defaults.iter().map(|(a, m)| (*a, m.clone())).collect(),
             levels: c.levels.iter().map(|(m, l)| (m.clone(), l.clone())).collect(),
@@ -831,7 +891,7 @@ impl App {
     fn claude_system(&self, agent: Agent) -> String {
         let p = match agent {
             Agent::Claude => "mcp__opentern__",
-            Agent::Codex => "",
+            Agent::Codex | Agent::Antigravity => "",
         };
         let text = format!(
             "You're running inside Opentern, a local market analysis terminal (TradingView-style charts, Pine Script \
@@ -1087,20 +1147,24 @@ impl App {
             match agent {
                 Agent::Claude => self.claude.limits = ws,
                 Agent::Codex => self.claude.codex_limits = ws,
+                Agent::Antigravity => {}
             }
             self.claude.limits_at = now_ms();
             self.claude.dirty = true;
             return;
         }
         if let Event::Models(list) = e {
-            self.claude.set_codex_models(list);
+            match agent {
+                Agent::Antigravity => self.claude.set_agy_models(list),
+                _ => self.claude.set_codex_models(list),
+            }
             return;
         }
         if let Event::Effort { model, level } = e {
             // What it runs at when none is picked.
             let l = match agent {
                 Agent::Claude => self.claude.levels.entry(model).or_insert_with(effort::claude_levels),
-                Agent::Codex => self.claude.levels.entry(model).or_default(),
+                Agent::Codex | Agent::Antigravity => self.claude.levels.entry(model).or_default(),
             };
             l.default = Some(level);
             self.claude.dirty = true;
@@ -1108,6 +1172,7 @@ impl App {
         }
         let mut exited = false;
         let mut done = false;
+        let mut signed_out = false;
         let Some(chat) = self.claude.chat_mut(id) else { return };
         match e {
             Event::Init { session, model } => {
@@ -1174,6 +1239,8 @@ impl App {
                 chat.busy = false;
                 chat.thinking = false;
                 chat.updated = now_ms();
+                // agy stays up when it finds it isn't signed in.
+                signed_out = error && message.starts_with(acp::SIGNED_OUT);
                 if error {
                     chat.items.push(Item::Note {
                         text: message,
@@ -1236,6 +1303,11 @@ impl App {
         if done {
             // What came in meanwhile goes now, as Claude Code does.
             self.claude_send_queued(id);
+        }
+        if signed_out {
+            self.claude_unqueue(id);
+            self.claude.clients.remove(&id);
+            self.claude.auth.remove(&agent);
         }
         if exited {
             self.claude_unqueue(id);
@@ -1303,6 +1375,7 @@ impl App {
         match agent {
             Agent::Claude => self.claude.model = model.to_string(),
             Agent::Codex => self.claude.codex_model = model.to_string(),
+            Agent::Antigravity => self.claude.agy_model = model.to_string(),
         }
         // An effort the new model doesn't take becomes one it does.
         let picked = self
@@ -1488,6 +1561,7 @@ impl App {
                     match agent {
                         Agent::Claude => self.claude.cli = None,
                         Agent::Codex => self.claude.codex_cli = None,
+                        Agent::Antigravity => self.claude.agy_cli = None,
                     }
                 }
             });
@@ -1525,11 +1599,12 @@ impl App {
         };
         let ctx = self.egui_ctx.clone();
         let wake = move || ctx.request_repaint();
+        let cwd = self.scripts_dir();
         let state = self
             .claude
             .auth
             .entry(agent)
-            .or_insert_with(|| auth::Auth::Checking(auth::check(agent, &exe, wake)));
+            .or_insert_with(|| auth::Auth::Checking(auth::check(agent, &exe, &cwd, wake)));
         match state {
             auth::Auth::In => return true,
             auth::Auth::Checking(rx) => match rx.try_recv() {
@@ -1974,6 +2049,8 @@ impl App {
                 c.models_rx = None;
                 c.models_asked = false;
             }
+            // One account only: never switched.
+            Agent::Antigravity => {}
         }
         if self
             .claude
@@ -2364,6 +2441,16 @@ impl App {
                             ui.add(egui::Label::new(RichText::new(trm(text)).color(t.text2).size(12.5)).wrap());
                         });
                     }
+                    Item::Hint { text, code, lang } => {
+                        ui.horizontal_top(|ui| {
+                            ui.spacing_mut().item_spacing.x = 8.0;
+                            ui.label(RichText::new(ph::INFO).color(t.text3).size(14.0));
+                            ui.add(egui::Label::new(RichText::new(trm(text)).color(t.text2).size(12.5)).wrap());
+                        });
+                        ui.add_space(4.0);
+                        let block = format!("```{lang}\n{code}\n```");
+                        markdown(ui, t, &block, (chat.id, i), &scripts, &mut open_file);
+                    }
                     Item::Tool { .. } => {}
                 }
                 i += 1;
@@ -2746,6 +2833,7 @@ self.claude_still_menu(ui, &resp, "mode");
                                     match agent {
                                         Agent::Claude => tr("Claude asks before it edits files or runs commands."),
                                         Agent::Codex => tr("Codex asks before it edits files or runs anything it doesn't know is safe."),
+                                        Agent::Antigravity => tr("Antigravity asks before it edits files or runs commands."),
                                     },
                                 ),
                                 (
@@ -2758,6 +2846,9 @@ self.claude_still_menu(ui, &resp, "mode");
                                         }
                                         Agent::Codex => {
                                             tr("Codex works freely in your scripts folder and asks before going outside it.")
+                                        }
+                                        Agent::Antigravity => {
+                                            tr("Antigravity's auto mode: it decides what's safe and asks when it isn't.")
                                         }
                                     },
                                 ),
@@ -2814,6 +2905,7 @@ self.claude.footer.push(resp.rect);
                                     self.claude.models_asked = true;
                                     self.claude.models_rx = Some(codex::models(exe, dir));
                                 }
+                                Agent::Antigravity => {}
                             }
                         }
                         if !open {
@@ -2931,7 +3023,21 @@ self.claude.footer.push(resp.rect);
                 ui.spacing_mut().item_spacing.y = 4.0;
                 let agent = self.claude.current();
                 let limits = self.claude.limits_for(agent);
-                if limits.is_empty() {
+                if agent == Agent::Antigravity {
+                    // agy doesn't send the account's limits to apps (`acp.rs`).
+                    ui.horizontal_top(|ui| {
+                        ui.spacing_mut().item_spacing.x = 8.0;
+                        ui.label(RichText::new(ph::INFO).color(t.text3).size(14.0));
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(tr("Antigravity doesn't share usage limits with apps."))
+                                    .color(t.text2)
+                                    .size(12.0),
+                            )
+                            .wrap(),
+                        );
+                    });
+                } else if limits.is_empty() {
                     ui.label(
                         RichText::new(tr("Shows after your first message."))
                             .color(t.text3)
@@ -3100,11 +3206,13 @@ fn config_model(a: Agent) -> Option<String> {
             let text = std::fs::read_to_string(dir.join("config.toml")).ok()?;
             toml_model(&text)
         }
+        // agy's own settings aren't read; its session names the model.
+        Agent::Antigravity => None,
     }?;
     let m = m.trim().to_string();
     (!m.is_empty()).then(|| match a {
         Agent::Claude => model_id(&m),
-        Agent::Codex => m,
+        Agent::Codex | Agent::Antigravity => m,
     })
 }
 
@@ -5200,7 +5308,8 @@ mod tests {
             d.frame(vec![]);
         }
         assert_eq!(d.app.claude.agent, None);
-        assert_eq!(d.app.claude.cards.len(), 2, "picker cards");
+        assert_eq!(d.app.claude.cards.len(), 3, "picker cards");
+        assert_eq!(d.app.claude.cards[2].0, Agent::Antigravity);
         let (a, r, _) = d.app.claude.cards[1];
         assert_eq!(a, Agent::Codex);
         d.click(r.center());
@@ -5689,7 +5798,7 @@ mod tests {
                 d.click(again.center());
                 // The click forgets the old answer (a headless app doesn't
                 // ask for a new one by itself).
-                let rx = auth::check(agent, &exe, || {});
+                let rx = auth::check(agent, &exe, &std::env::temp_dir(), || {});
                 d.app.claude.auth.insert(agent, auth::Auth::Checking(rx));
                 d.wait(|a| !matches!(a.claude.auth.get(&agent), Some(auth::Auth::Checking(_))));
                 assert_eq!(matches!(d.app.claude.auth.get(&agent), Some(auth::Auth::In)), signed_in);
