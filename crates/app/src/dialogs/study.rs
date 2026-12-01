@@ -45,12 +45,16 @@ pub(crate) fn link_choices(chart: &crate::chart::Chart, me: u64) -> Vec<(String,
         .flat_map(|s| {
             let meta = s.meta();
             let name = chart.study_title(s, true);
-            meta.plots.iter().enumerate().map(move |(i, p)| {
-                (
-                    opentern_series::study::link_key(s.uid, i),
-                    format!("{name} · {}", of_study(meta, p.title)),
-                )
-            })
+            meta.plots
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| !p.style.colors_only())
+                .map(move |(i, p)| {
+                    (
+                        opentern_series::study::link_key(s.uid, i),
+                        format!("{name} · {}", of_study(meta, p.title)),
+                    )
+                })
         })
         .collect()
 }
@@ -328,7 +332,8 @@ impl StudySettings {
             if !spec.editable() {
                 continue;
             }
-            let fixed_style = matches!(spec.style, PlotStyle::Shape | PlotStyle::Candle | PlotStyle::OhlcBar);
+            let fixed_style = matches!(spec.style, PlotStyle::Shape | PlotStyle::Candle | PlotStyle::OhlcBar)
+                || spec.style.colors_only();
             let look = &mut self.look.plots[i];
             let mut toggle = None;
             ui.horizontal(|ui| {

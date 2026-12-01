@@ -257,8 +257,10 @@ fn plot_colours_map_to_the_palette() {
     assert!(out.colors[0].iter().all(|c| *c <= 1));
     assert!(out.raw[0].iter().all(|c| *c == 0));
     assert_eq!(out.raw[1][3], 0x030000FF);
-    assert_ne!(out.bg[0], 0);
-    assert_eq!(out.bg[1], 0);
+    // bgcolor is a colour plot of its own: shown where its colour isn't na.
+    assert_eq!(s.meta().plots[2].style, opentern_series::study::PlotStyle::Background);
+    assert!(out.plots[2][0].is_finite());
+    assert!(out.plots[2][1].is_nan());
 }
 
 #[test]

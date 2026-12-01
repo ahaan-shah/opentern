@@ -686,6 +686,9 @@ msgstr "バンドとチャネル"
 msgid "Bar change values"
 msgstr "足の変化値"
 
+msgid "Bar color"
+msgstr "バーの色"
+
 msgid "Bar replay"
 msgstr "バーリプレイ"
 

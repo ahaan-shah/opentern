@@ -182,7 +182,9 @@ impl App {
         }
         row(ui, tr("Volume"), format::compact_for(b.volume, &c.symbol));
         for s in &c.studies {
-            let shown = |pi: usize| s.shown(c.tf) && s.plot_shown(pi, Display::DATA_WINDOW);
+            let shown = |pi: usize| {
+                s.shown(c.tf) && !s.meta().plots[pi].style.colors_only() && s.plot_shown(pi, Display::DATA_WINDOW)
+            };
             if !(0..s.meta().plots.len()).any(shown) {
                 continue;
             }

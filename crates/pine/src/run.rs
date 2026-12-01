@@ -241,9 +241,6 @@ pub(crate) struct OutBuf {
     pub auxiliary: Vec<[u32; 2]>,
     pub fill_cols: Vec<u8>,
     pub fill_raw: Vec<u32>,
-    pub bg: u32,
-    pub bar: u32,
-    pub past: Vec<(bool, usize, u32)>,
 }
 
 impl OutBuf {
@@ -254,9 +251,6 @@ impl OutBuf {
         self.auxiliary.fill([0; 2]);
         self.fill_cols.fill(0);
         self.fill_raw.fill(0);
-        self.bg = 0;
-        self.bar = 0;
-        self.past.clear();
     }
 }
 
@@ -1392,6 +1386,16 @@ impl X<'_> {
                 }
                 Ok(V::Na)
             }
+            S::ColorPlot { i, color } => {
+                let i = *i as usize;
+                let c = self.eval(color, f, root)?;
+                // `na` or a fully transparent colour paints nothing.
+                if c.color().is_some_and(|c| c & 0xFF != 0) {
+                    self.g.out.vals[i] = 1.0;
+                    self.plot_color(i, &c);
+                }
+                Ok(V::Na)
+            }
             S::Arrow { i, val, up, down } => {
                 let x = self.eval(val, f, root)?.f();
                 let i = *i as usize;
@@ -1451,27 +1455,6 @@ impl X<'_> {
                         None => self.g.out.fill_raw[i] = if c == 0 { INVISIBLE } else { c },
                     },
                     None => self.g.out.fill_raw[i] = INVISIBLE,
-                }
-                Ok(V::Na)
-            }
-            S::Bg(c) => {
-                if let Some(c) = self.eval(c, f, root)?.color()
-                    && c & 0xFF != 0
-                {
-                    self.g.out.bg = c;
-                }
-                Ok(V::Na)
-            }
-            S::Past(bar, back, c) => {
-                let c = self.eval(c, f, root)?.color().filter(|c| c & 0xFF != 0);
-                self.g.out.past.push((*bar, *back, c.unwrap_or(0)));
-                Ok(V::Na)
-            }
-            S::BarColor(c) => {
-                if let Some(c) = self.eval(c, f, root)?.color()
-                    && c & 0xFF != 0
-                {
-                    self.g.out.bar = c;
                 }
                 Ok(V::Na)
             }
@@ -1614,9 +1597,6 @@ impl PineStudy {
             auxiliary: vec![[0; 2]; prog.plots.len()],
             fill_cols: vec![0; prog.fills.len()],
             fill_raw: vec![0; prog.fills.len()],
-            bg: 0,
-            bar: 0,
-            past: Vec::new(),
         };
         PineStudy {
             root: Frame::new(&prog.layout),
@@ -2049,9 +2029,6 @@ impl Study for PineStudy {
         o.auxiliary.copy_from_slice(&out.auxiliary);
         o.fills.copy_from_slice(&out.fill_cols);
         o.fill_raw.copy_from_slice(&out.fill_raw);
-        o.bg = out.bg;
-        o.bar = out.bar;
-        o.past.clone_from(&out.past);
     }
 
     fn as_any(&self) -> Option<&dyn std::any::Any> {

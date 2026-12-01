@@ -292,7 +292,7 @@ fn autoscale_plot(
         return;
     }
     let style = s.look.plots[plot].style(spec);
-    if style == PlotStyle::Hidden {
+    if style == PlotStyle::Hidden || spec.style.colors_only() {
         return;
     }
     // Shapes away from the price don't stretch the scale.
@@ -323,23 +323,75 @@ fn autoscale_plot(
     }
 }
 
-/// Background colours (`bgcolor`) of the bars `first..=last`.
-fn draw_bg(p: &Painter, s: &StudyView, x: &XMap, first: usize, last: usize, rect: Rect) {
-    let bg = &s.inst.out.bg;
-    if bg.is_empty() {
-        return;
-    }
+/// A plot's colour as drawn: its palette entry (as the user coloured
+/// it) or the script's own colour that bar. `None` when invisible.
+fn look_color(s: &StudyView, plot: usize, c: Col) -> Option<Color32> {
+    let colors = &s.look.plots[plot].colors;
+    let c = match c {
+        Col::Pal(k) => *colors.get(k as usize).or(colors.first())?,
+        Col::Raw(r) => opentern_series::Rgba(r),
+    };
+    (c.0 & 0xFF != 0).then(|| c32(c))
+}
+
+/// Background colours of the bars `first..=last` on pane `pane`: a
+/// built-in's or another host's single background, and each Pine
+/// `bgcolor` layer in order (translucent ones stack, as on TradingView).
+#[allow(clippy::too_many_arguments)]
+fn draw_bg(p: &Painter, s: &StudyView, pane: u64, x: &XMap, first: usize, last: usize, n: usize, rect: Rect) {
     let mut mesh = Mesh::default();
     let half = x.bar_w / 2.0;
-    let end = last.min(bg.len().saturating_sub(1));
-    for (j, &c) in bg.iter().enumerate().take(end + 1).skip(first) {
-        if c != 0 {
-            let cx = x.x(j as f64);
-            let r = Rect::from_x_y_ranges((cx - half)..=(cx + half), rect.y_range());
-            rect_mesh(&mut mesh, r, c32(opentern_series::Rgba(c)));
+    let band = |mesh: &mut Mesh, j: usize, c: Color32| {
+        let cx = x.x(j as f64);
+        let r = Rect::from_x_y_ranges((cx - half)..=(cx + half), rect.y_range());
+        rect_mesh(mesh, r, c);
+    };
+    let bg = &s.inst.out.bg;
+    if s.pane == pane && !bg.is_empty() {
+        let end = last.min(bg.len().saturating_sub(1));
+        for (j, &c) in bg.iter().enumerate().take(end + 1).skip(first) {
+            if c != 0 {
+                band(&mut mesh, j, c32(opentern_series::Rgba(c)));
+            }
+        }
+    }
+    for pi in 0..s.meta().plots.len() {
+        let spec = s.inst.plot_spec(pi);
+        if spec.style != PlotStyle::Background || spec.pane(s.pane) != pane || !s.plot_shown(pi, Display::PANE) {
+            continue;
+        }
+        for (j, _, c) in visible_plot_points(s, pi, first, last, n) {
+            if let Some(c) = look_color(s, pi, c) {
+                band(&mut mesh, j, c);
+            }
         }
     }
     p.add(mesh);
+}
+
+/// The colour `barcolor` gives the chart's bar `i`: the last script to set
+/// one wins, from any pane (as on TradingView).
+fn bar_override(chart: &Chart, i: usize) -> Option<Color32> {
+    let n = chart.bars.len();
+    let mut out = None;
+    for s in chart.studies.iter().filter(|s| s.shown(chart.tf)) {
+        if s.pane == 0
+            && let Some(c) = s.inst.out.bar.get(i).copied().filter(|c| *c != 0)
+        {
+            out = Some(c32(opentern_series::Rgba(c)));
+        }
+        for pi in 0..s.meta().plots.len() {
+            if s.inst.plot_spec(pi).style != PlotStyle::BarColor || !s.plot_shown(pi, Display::PANE) {
+                continue;
+            }
+            if let Some((_, _, c)) = visible_plot_points(s, pi, i, i, n).next()
+                && let Some(c) = look_color(s, pi, c)
+            {
+                out = Some(c);
+            }
+        }
+    }
+    out
 }
 
 fn bar_color(chart: &Chart, i: usize, b: &Bar) -> bool {
@@ -1226,8 +1278,8 @@ pub fn show(
             };
             draw_study(&p, &chart.bars, s, 0, &bottom_y, &x, first, last, n, ppp, g.rect);
         }
-        for s in chart.studies.iter().filter(|s| s.pane == 0 && s.shown(chart.tf)) {
-            draw_bg(&p, s, &x, first, last, g.rect);
+        for s in chart.studies.iter().filter(|s| s.shown(chart.tf)) {
+            draw_bg(&p, s, 0, &x, first, last, n, g.rect);
         }
         if chart.ext {
             draw_ext_hours(&p, chart, &x, first, last, g.rect);
@@ -1258,7 +1310,7 @@ pub fn show(
         let pane_id = chart.panes[k].id;
         let p = clip_painter(g.rect);
         for s in chart.studies.iter().filter(|s| s.pane == pane_id && s.shown(chart.tf)) {
-            draw_bg(&p, s, &x, first, last, g.rect);
+            draw_bg(&p, s, pane_id, &x, first, last, n, g.rect);
         }
         for c in chart
             .compares
@@ -1460,7 +1512,10 @@ pub fn show(
                 }
                 for (pi, look) in s.look.plots.iter().enumerate() {
                     let spec = s.inst.plot_spec(pi);
-                    if spec.pane(s.pane) != pane_id || !s.plot_shown(pi, Display::PRICE_SCALE) {
+                    if spec.pane(s.pane) != pane_id
+                        || spec.style.colors_only()
+                        || !s.plot_shown(pi, Display::PRICE_SCALE)
+                    {
                         continue;
                     }
                     // Preserve the established offset policy for scale labels.
@@ -2400,16 +2455,8 @@ fn draw_series(p: &Painter, chart: &Chart, y: &YMap, x: &XMap, first: usize, las
                 let cx = snap(x.x(i as f64), ppp);
                 let (yo, yc, yh, yl) = (y.y(b.open), y.y(b.close), y.y(b.high), y.y(b.low));
                 // `barcolor` from a script on the chart wins.
-                let over = chart
-                    .studies
-                    .iter()
-                    .filter(|s| s.pane == 0 && s.shown(chart.tf))
-                    .filter_map(|s| s.inst.out.bar.get(i).copied())
-                    .rfind(|c| *c != 0);
-                let pick = |u, d| match over {
-                    Some(c) => c32(opentern_series::Rgba(c)),
-                    None => c32(if up { u } else { d }),
-                };
+                let over = bar_override(chart, i);
+                let pick = |u, d| over.unwrap_or_else(|| c32(if up { u } else { d }));
                 if st.kind == SeriesKind::Bars {
                     let c = pick(st.up_body, st.down_body);
                     let w = wick_w.max(1.0);
@@ -2764,7 +2811,8 @@ fn draw_study(
                     p.line_segment([c - vec2(0.0, r), c + vec2(0.0, r)], st);
                 }
             }
-            PlotStyle::Hidden => {}
+            // Drawn behind the pane and on the bars (`draw_bg`, `bar_override`).
+            PlotStyle::Hidden | PlotStyle::Background | PlotStyle::BarColor => {}
             PlotStyle::Candle | PlotStyle::OhlcBar => {
                 let candles = style == PlotStyle::Candle;
                 let bw = x.bar_w;
@@ -3840,7 +3888,7 @@ fn legend(
             {
                 for (pi, look) in s.look.plots.iter().enumerate() {
                     let spec = s.inst.plot_spec(pi);
-                    if !s.plot_shown(pi, Display::STATUS_LINE) || !s.shown(chart.tf) {
+                    if spec.style.colors_only() || !s.plot_shown(pi, Display::STATUS_LINE) || !s.shown(chart.tf) {
                         continue;
                     }
                     let fmt = value_format(chart, spec.format(s.meta().format));
@@ -4212,6 +4260,63 @@ plot(close, show_last=1, offset=-99999, trackprice=true)
         });
         out.textures_delta.clear();
         out.shapes.into_iter().map(|clipped| clipped.shape).collect()
+    }
+
+    /// Background bands drawn for a study on pane 7, as (bar, colour).
+    fn bands(s: &StudyView, bars: &[Bar]) -> Vec<(usize, Color32)> {
+        let ctx = egui::Context::default();
+        let mut out = ctx.run_ui(Default::default(), |ui| {
+            let rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(100.0, 100.0));
+            let x = XMap {
+                right: 90.0,
+                right_index: 4.0,
+                bar_w: 20.0,
+            };
+            draw_bg(ui.painter(), s, 7, &x, 0, 4, bars.len(), rect);
+        });
+        out.textures_delta.clear();
+        let mut found = Vec::new();
+        for shape in out.shapes {
+            if let egui::Shape::Mesh(m) = shape.shape {
+                for quad in m.vertices.chunks(4) {
+                    let bar = ((quad[0].pos.x - 90.0 + 10.0) / 20.0 + 4.0).floor() as usize;
+                    found.push((bar, quad[0].color));
+                }
+            }
+        }
+        found
+    }
+
+    /// Each `bgcolor` is a layer of its own (TradingView stacks them), with
+    /// its title, `show_last`, `offset` and `display`, and the Style tab's
+    /// checkbox hides it.
+    #[test]
+    fn bgcolor_layers_stack_and_follow_their_options() {
+        let (mut s, bars) = study(
+            r#"//@version=6
+indicator("Layers")
+bgcolor(color.new(color.red, 80), title="Red")
+bgcolor(bar_index == 1 ? color.blue : na, title="Blue", offset=2)
+bgcolor(color.green, title="Green", show_last=1)
+bgcolor(color.black, display=display.none)
+barcolor(close > 12 ? color.yellow : na)
+"#,
+        );
+        let titles: Vec<_> = s.meta().plots.iter().map(|p| p.title).collect();
+        assert_eq!(titles, ["Red", "Blue", "Green", "Background", "Bar color"]);
+        let got = bands(&s, &bars);
+        let on = |bar: usize| got.iter().filter(|(b, _)| *b == bar).count();
+        // Red on every bar; blue moved from bar 1 to 3; green on the last only.
+        assert_eq!((0..5).map(on).collect::<Vec<_>>(), [1, 1, 1, 2, 2]);
+        s.look.plots[0].visible = Some(false);
+        assert_eq!(bands(&s, &bars).len(), 2);
+        // Colour plots have no value to show anywhere else.
+        assert!(bounds(&s, 0, 7).is_empty());
+        assert!(paint_study(&s, &bars).iter().all(|shape| match shape {
+            egui::Shape::Mesh(m) => m.vertices.is_empty(),
+            egui::Shape::Vec(v) => v.is_empty(),
+            _ => false,
+        }));
     }
 
     #[test]

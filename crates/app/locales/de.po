@@ -686,6 +686,9 @@ msgstr "Bänder und Kanäle"
 msgid "Bar change values"
 msgstr "Werte der Balkenänderung"
 
+msgid "Bar color"
+msgstr "Balkenfarbe"
+
 msgid "Bar replay"
 msgstr "Balken-Replay"
 

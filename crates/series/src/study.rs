@@ -151,6 +151,10 @@ pub enum PlotStyle {
     OhlcBar,
     /// A value that isn't drawn by itself (the parts of a candle plot).
     Hidden,
+    /// Pine's `bgcolor`: a colour behind each bar, the value is unused.
+    Background,
+    /// Pine's `barcolor`: a colour for each of the chart's bars.
+    BarColor,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -221,7 +225,15 @@ impl PlotStyle {
             PlotStyle::Candle => "Candles",
             PlotStyle::OhlcBar => "Bars",
             PlotStyle::Hidden => "Hidden",
+            PlotStyle::Background => "Background",
+            PlotStyle::BarColor => "Bar color",
         }
+    }
+
+    /// Only a colour per bar, no value to show: no line, status line,
+    /// Data window, price label or alert.
+    pub fn colors_only(self) -> bool {
+        matches!(self, PlotStyle::Background | PlotStyle::BarColor)
     }
 }
 

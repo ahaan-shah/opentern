@@ -686,6 +686,9 @@ msgstr "बैंड और चैनल"
 msgid "Bar change values"
 msgstr "बार बदलाव के मान"
 
+msgid "Bar color"
+msgstr "बार का रंग"
+
 msgid "Bar replay"
 msgstr "बार रीप्ले"
 

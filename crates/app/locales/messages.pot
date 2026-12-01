@@ -686,6 +686,9 @@ msgstr ""
 msgid "Bar change values"
 msgstr ""
 
+msgid "Bar color"
+msgstr ""
+
 msgid "Bar replay"
 msgstr ""
 

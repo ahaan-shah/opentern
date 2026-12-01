@@ -686,6 +686,9 @@ msgstr "Bandas e canais"
 msgid "Bar change values"
 msgstr "Valores de variação da barra"
 
+msgid "Bar color"
+msgstr "Cor da barra"
+
 msgid "Bar replay"
 msgstr "Replay de barras"
 

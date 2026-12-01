@@ -684,6 +684,7 @@ impl App {
                     .plots
                     .iter()
                     .enumerate()
+                    .filter(|(_, p)| !p.style.colors_only())
                     .filter_map(|(i, p)| {
                         let v = st.inst.out.plots.get(i)?.get(n.checked_sub(1)?)?;
                         Some((

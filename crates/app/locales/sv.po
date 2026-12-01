@@ -686,6 +686,9 @@ msgstr "Band och kanaler"
 msgid "Bar change values"
 msgstr "Stapelns förändring"
 
+msgid "Bar color"
+msgstr "Stapelfärg"
+
 msgid "Bar replay"
 msgstr "Stapelrepris"
 

@@ -686,6 +686,9 @@ msgstr "轨道与通道"
 msgid "Bar change values"
 msgstr "K 线涨跌值"
 
+msgid "Bar color"
+msgstr "K线颜色"
+
 msgid "Bar replay"
 msgstr "K 线回放"
 

@@ -287,6 +287,11 @@ pub(crate) enum S {
         up: Option<E>,
         down: Option<E>,
     },
+    /// `bgcolor`/`barcolor`: plot `i` holds only a colour.
+    ColorPlot {
+        i: u16,
+        color: E,
+    },
     /// `plotcandle`/`plotbar`: four values in plots `i..i+4`.
     Candle {
         i: u16,
@@ -302,10 +307,6 @@ pub(crate) enum S {
         i: u16,
         color: E,
     },
-    Bg(E),
-    BarColor(E),
-    /// `bgcolor`/`barcolor` (true) with a negative offset: this many bars back.
-    Past(bool, usize, E),
     Many(Vec<S>),
     AlertCond {
         i: u16,
@@ -3554,59 +3555,7 @@ impl Cx {
                 None
             }
             "fill" => self.fill(args)?,
-            "bgcolor" | "barcolor" => {
-                let b = bind(
-                    callee,
-                    &[
-                        "color",
-                        "offset",
-                        "editable",
-                        "show_last",
-                        "title",
-                        "display",
-                        "force_overlay",
-                        "transp",
-                    ],
-                    args,
-                    line,
-                )?;
-                let Some(c) = b[0] else {
-                    return Err(self.err(format!("{callee}() needs a colour.")));
-                };
-                let mut c = self.expr(c)?;
-                if let Some(t) = b[7] {
-                    let t = self.expr(t)?;
-                    let f = natives::lookup("color.new").expect("color.new");
-                    c = self.nat(f, vec![c, t]);
-                }
-                if self.display_none(args)? {
-                    c = E::K(V::Na);
-                }
-                let mut back = 0;
-                // Shifted right: the colour of `offset` bars ago.
-                if let Some(o) = b[1] {
-                    let o = self.expr(o)?;
-                    let k = self.eval_default(&o).and_then(|v| v.i()).unwrap_or(0);
-                    back = k.min(0).unsigned_abs() as usize;
-                    if k > 0 && !matches!(c, E::K(_)) {
-                        let slot = self.new_slot();
-                        let d = self.depth();
-                        self.need_hist(d, slot, k as usize);
-                        c = E::HistOf {
-                            slot,
-                            val: Box::new(c),
-                            idx: Box::new(E::K(V::Int(k))),
-                        };
-                    }
-                }
-                Some(if back > 0 {
-                    S::Past(callee == "barcolor", back, c)
-                } else if callee == "bgcolor" {
-                    S::Bg(c)
-                } else {
-                    S::BarColor(c)
-                })
-            }
+            "bgcolor" | "barcolor" => Some(self.color_plot(callee, args)?),
             "alertcondition" => {
                 let b = bind(callee, &["condition", "title", "message"], args, line)?;
                 let Some(cond) = b[0] else {
@@ -4340,6 +4289,68 @@ impl Cx {
             val,
             up: up_color,
             down: down_color,
+        })
+    }
+
+    /// `bgcolor` and `barcolor`, as TradingView keeps them: a plot of its
+    /// own with a title, a colour in the Style tab, `editable`,
+    /// `show_last`, `display`, `offset` and (for `bgcolor`) `force_overlay`.
+    fn color_plot(&mut self, callee: &str, args: &[Arg]) -> R<S> {
+        let b = bind(
+            callee,
+            &[
+                "color",
+                "offset",
+                "editable",
+                "show_last",
+                "title",
+                "display",
+                "force_overlay",
+                "transp",
+            ],
+            args,
+            self.line,
+        )?;
+        if b[0].is_none() {
+            return Err(self.err(format!("{callee}() needs a colour.")));
+        }
+        let (color, mut palette) = self.color_arg(b[0], 0)?;
+        let mut color = color.unwrap_or_else(|| E::K(V::Color(palette[0])));
+        if let Some(t) = b[7] {
+            // v4's transp argument.
+            let t = self.expr(t)?;
+            if let Some(tv) = self.const_or_default(&t) {
+                palette = palette.iter().map(|c| value::with_transp(*c, tv.f())).collect();
+            }
+            let f = natives::lookup("color.new").expect("color.new");
+            color = self.nat(f, vec![color, t]);
+        }
+        let background = callee == "bgcolor";
+        let (offset, offset_input) = self.plot_offset(b[1])?;
+        let common = [b[2], b[3], b[5], if background { b[6] } else { None }];
+        let mut options = self.plot_options(&common, 0, false)?;
+        options.inputs.extend(offset_input);
+        let title = self
+            .const_str(b[4])?
+            .unwrap_or_else(|| if background { "Background" } else { "Bar color" }.into());
+        self.plots.push(PlotDef {
+            title,
+            style: if background {
+                PlotStyle::Background
+            } else {
+                PlotStyle::BarColor
+            },
+            palette,
+            width: 1,
+            offset,
+            visible: options.display.contains(Display::PANE),
+            base: 0.0,
+            shape: None,
+            options,
+        });
+        Ok(S::ColorPlot {
+            i: (self.plots.len() - 1) as u16,
+            color,
         })
     }
 

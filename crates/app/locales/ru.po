@@ -686,6 +686,9 @@ msgstr "Полосы и каналы"
 msgid "Bar change values"
 msgstr "Значения изменения бара"
 
+msgid "Bar color"
+msgstr "Цвет баров"
+
 msgid "Bar replay"
 msgstr "Воспроизведение баров"
 

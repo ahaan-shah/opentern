@@ -1309,14 +1309,18 @@ fn hlines_follow_their_inputs() {
 
 #[test]
 fn background_offsets() {
-    let mut st = load(
+    let s = load(
         6,
         "bgcolor(bar_index == 2 ? color.red : na, offset = 2)",
         Env::default(),
-    )
-    .study(&Inputs::default());
-    let out = st.run(&hours(8), H1);
-    assert_eq!(out.bg.iter().position(|c| *c != 0), Some(4));
+    );
+    let out = s.study(&Inputs::default()).run(&hours(8), H1);
+    // A colour plot, shifted on screen like any plot.
+    let shown = out.plots[0]
+        .iter()
+        .position(|v| v.is_finite())
+        .map(|i| i as i64 + s.meta().offset(0, &Inputs::default()));
+    assert_eq!(shown, Some(4));
 }
 
 /// Runs every script in `tests/scripts` (or `PINE_DIR`) on several kinds of
@@ -2130,17 +2134,18 @@ fn background_offsets_to_the_left() {
         Env::default(),
     );
     let out = s.study(&Inputs::default()).run(&hours(9), H1);
-    assert_eq!(
-        (
-            out.bg.iter().position(|c| *c != 0),
-            out.bar.iter().position(|c| *c != 0)
-        ),
-        (Some(3), Some(5))
-    );
+    let shown = |k: usize| {
+        out.plots[k]
+            .iter()
+            .position(|v| v.is_finite())
+            .map(|i| i as i64 + s.meta().offset(k, &Inputs::default()))
+    };
+    assert_eq!((shown(0), shown(1)), (Some(3), Some(5)));
     let b = hours(9);
     let mut inst = opentern_series::study::Instance::with_factory(s.meta(), &Inputs::default(), s.factory());
     inst.recompute(&b, &[true; 9], H1);
-    assert_eq!((inst.out.bg, inst.out.bar), (out.bg, out.bar));
+    let same = |a: &[f64], b: &[f64]| a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits());
+    assert!(same(&inst.out.plots[0], &out.plots[0]) && same(&inst.out.plots[1], &out.plots[1]));
 }
 
 #[test]
