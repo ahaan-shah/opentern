@@ -666,8 +666,10 @@ impl StudyLook {
                 a.style = a.style.filter(|s| *s != spec.style && !older_plain(*s));
             }
         }
-        for (a, b) in d.hlines.iter_mut().zip(&self.hlines) {
-            *a = b.clone();
+        for ((a, b), spec) in d.hlines.iter_mut().zip(&self.hlines).zip(&meta.hlines) {
+            if spec.editable {
+                *a = b.clone();
+            }
         }
         for ((a, b), spec) in d.fills.iter_mut().zip(&self.fills).zip(&meta.fills) {
             if a.colors.len() == b.colors.len() {

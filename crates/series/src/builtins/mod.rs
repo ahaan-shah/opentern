@@ -156,6 +156,7 @@ pub(crate) fn hline(title: &'static str, value: f64, color: Rgba) -> HLineSpec {
         style: LineStyle::Dashed,
         width: 1,
         visible: true,
+        editable: true,
     }
 }
 

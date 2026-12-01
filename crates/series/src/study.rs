@@ -406,15 +406,14 @@ impl PlotSpec {
 
     pub fn format(&self, study: Format) -> Format {
         let Some(options) = &self.options else { return study };
-        let inherited = match study {
-            Format::Fixed(d) | Format::Percent(d) => Some(d),
-            _ => None,
-        };
-        let precision = options.precision.or(inherited);
+        // The plot's own format wins; without one it takes the script's,
+        // and its own precision either way.
+        let precision = options.precision;
         match options.format.unwrap_or(study) {
             Format::Volume => Format::Volume,
             Format::Percent(d) => Format::Percent(precision.unwrap_or(d)),
-            f => precision.map_or(f, Format::Fixed),
+            Format::Fixed(d) => Format::Fixed(precision.unwrap_or(d)),
+            Format::Price => precision.map_or(Format::Price, Format::Fixed),
         }
     }
 }
@@ -427,6 +426,9 @@ pub struct HLineSpec {
     pub style: LineStyle,
     pub width: u8,
     pub visible: bool,
+    /// Pine's `editable`: false keeps the script's look and leaves it out
+    /// of the Style tab.
+    pub editable: bool,
 }
 
 #[derive(Clone, Copy, Debug)]

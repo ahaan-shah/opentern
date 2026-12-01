@@ -959,7 +959,7 @@ fn shape_location(name: Option<&str>) -> Location {
 
 fn plot_format(name: Option<&str>) -> Option<Format> {
     match name {
-        Some("format.price") => Some(Format::Price),
+        Some("format.price" | "format.mintick") => Some(Format::Price),
         Some("format.percent") => Some(Format::Percent(2)),
         Some("format.volume") => Some(Format::Volume),
         _ => None,
@@ -3718,6 +3718,7 @@ impl Cx {
             let e = self.expr(&f)?;
             if let Some(V::Str(s)) = self.const_or_default(&e) {
                 self.format = match s.as_ref() {
+                    "format.price" | "format.mintick" => Format::Price,
                     "format.volume" => Format::Volume,
                     "format.percent" => Format::Percent(2),
                     _ => self.format,
@@ -4509,6 +4510,7 @@ impl Cx {
         };
         let width = self.const_num(b[4])?.unwrap_or(1.0).clamp(1.0, 10.0) as u8;
         let visible = !self.display_none(args)?;
+        let editable = self.const_num(b[5])?.is_none_or(|v| v != 0.0);
         self.hlines.push(HLineSpec {
             title: leak(title),
             value: price,
@@ -4516,6 +4518,7 @@ impl Cx {
             style,
             width,
             visible,
+            editable,
         });
         Ok(())
     }

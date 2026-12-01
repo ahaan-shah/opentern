@@ -384,10 +384,13 @@ impl StudySettings {
                 }
             }
         }
-        if !meta.hlines.is_empty() {
+        if meta.hlines.iter().any(|h| h.editable) {
             section(ui, t, tr("Levels"));
         }
         for (i, spec) in meta.hlines.iter().enumerate() {
+            if !spec.editable {
+                continue;
+            }
             let h = &mut self.look.hlines[i];
             ui.horizontal(|ui| {
                 changed |= crate::widgets::checkbox(ui, &mut h.visible, of_study(meta, spec.title)).changed();

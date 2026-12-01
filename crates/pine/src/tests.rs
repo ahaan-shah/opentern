@@ -247,6 +247,19 @@ fn inputs_become_settings() {
 }
 
 #[test]
+fn hline_editable_and_mintick_format() {
+    let src = "//@version=6\nindicator(\"H\", format=format.mintick)\nhline(50, editable=false)\nhline(70)\nplot(close, format=format.mintick)";
+    let s = compile(src, "h.pine", Env::default()).unwrap();
+    let m = s.meta();
+    assert_eq!((m.hlines[0].editable, m.hlines[1].editable), (false, true));
+    assert!(matches!(m.format, opentern_series::study::Format::Price));
+    assert!(matches!(
+        m.plots[0].format(opentern_series::study::Format::Fixed(2)),
+        opentern_series::study::Format::Price
+    ));
+}
+
+#[test]
 fn plot_colours_map_to_the_palette() {
     let src = "//@version=5\nindicator(\"C\")\nplot(close, color = close > close[1] ? color.green : color.red)\n\
                plot(close, color = color.rgb(bar_index % 256, 0, 0))\nbgcolor(bar_index % 2 == 0 ? color.new(color.blue, 80) : na)";

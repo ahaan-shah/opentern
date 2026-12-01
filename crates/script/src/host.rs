@@ -521,6 +521,7 @@ impl Decl {
                 style: h.style,
                 width: 1,
                 visible: true,
+                editable: true,
             })
             .collect();
         Box::leak(Box::new(Meta {
