@@ -307,7 +307,7 @@ maximized), `trades` (Strategy Report → List of trades), `gradient` (gradient 
 `crates/app/src/drive.rs` drives the real app headlessly (synthetic mouse/keys, demo
 data): use it for interaction tests. `OPENTERN_STILL=indicators|symbol|chart-settings|
 study:<id>|save-template` opens a dialog at launch for screenshots; `script:<file>` puts a
-workspace script on the chart and `add:<id>` a built-in (comma-separate several). `OPENTERN_PYTHON` picks the interpreter.
+workspace script on the chart, `add:<id>` a built-in and `hide:<id>` hides one added before it (comma-separate several). `OPENTERN_PYTHON` picks the interpreter.
 ```bash
 cargo test --release -p opentern-pine --test conformance -- --ignored --nocapture --test-threads=1  # Pine timing
 ```

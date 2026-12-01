@@ -506,11 +506,12 @@ pub fn show(
 
     // ---- panes
     let total_w: f32 = chart.panes.iter().map(|p| p.weight.max(0.05)).sum();
+    let heights = pane_heights(ui.ctx(), chart, plot_all.height(), total_w);
     let mut y = plot_all.top();
     let mut geos: Vec<PaneGeo> = Vec::new();
     let pane_count = chart.panes.len();
     for (k, pane) in chart.panes.iter().enumerate() {
-        let h = plot_all.height() * pane.weight.max(0.05) / total_w;
+        let h = heights[k];
         let bottom = if k + 1 == pane_count { plot_all.bottom() } else { y + h };
         let rect = Rect::from_min_max(pos2(plot_all.left(), y), pos2(plot_all.right(), bottom));
         y = bottom;
@@ -1138,6 +1139,10 @@ pub fn show(
     let _ = time_resp.on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
     // Pane dividers.
     for (k, g) in geos.iter().enumerate().skip(1) {
+        // A folded pane keeps its size for when it opens again.
+        if pane_folded(chart, chart.panes[k].id) || pane_folded(chart, chart.panes[k - 1].id) {
+            continue;
+        }
         let yk = g.rect.top();
         let r = Rect::from_min_max(pos2(plot_all.left(), yk - 3.0), pos2(full.right(), yk + 3.0));
         let resp = ui.interact(r, Id::new(("chart-divider", chart.id, k)), Sense::drag());
@@ -3540,6 +3545,42 @@ const LEGEND_BUTTONS: f32 = 5.0 * (LEGEND_BTN + 2.0);
 const LEGEND_BTN: f32 = 24.0;
 const STUDY_ROW: f32 = 24.0;
 
+/// A pane (not the main one) whose indicators are all hidden.
+fn pane_folded(chart: &Chart, pane: u64) -> bool {
+    let mut studies = chart.studies.iter().filter(|s| s.pane == pane).peekable();
+    pane != 0 && studies.peek().is_some() && studies.all(|s| !s.visible)
+}
+
+/// Each pane's height. A pane whose indicators are all hidden eases down
+/// to a strip that still shows their legend rows (so they can be shown
+/// again), and back up when one is shown; the other panes share the
+/// height it frees.
+fn pane_heights(ctx: &egui::Context, chart: &Chart, total: f32, total_w: f32) -> Vec<f32> {
+    let mut out = Vec::with_capacity(chart.panes.len());
+    let mut open = Vec::with_capacity(chart.panes.len());
+    let mut freed = 0.0;
+    for p in &chart.panes {
+        let full = total * p.weight.max(0.05) / total_w;
+        let rows = chart.studies.iter().filter(|s| s.pane == p.id).count();
+        let hidden = pane_folded(chart, p.id);
+        let t = crate::motion::toggle(ctx, Id::new(("pane-fold", chart.id, p.id)), hidden, 0.25);
+        let strip = (8.0 + rows as f32 * LEGEND_ROW + 4.0).min(full);
+        let h = crate::motion::lerp(full, strip, t);
+        freed += full - h;
+        out.push(h);
+        open.push(!hidden);
+    }
+    let room: f32 = out.iter().zip(&open).filter(|(_, o)| **o).map(|(h, _)| *h).sum();
+    if room > 0.0 {
+        for (h, o) in out.iter_mut().zip(&open) {
+            if *o {
+                *h += freed * *h / room;
+            }
+        }
+    }
+    out
+}
+
 #[allow(clippy::too_many_arguments)]
 fn legend(
     ui: &mut Ui,
@@ -4334,6 +4375,43 @@ plot(close, show_last=1, offset=-99999, trackprice=true)
         });
         out.textures_delta.clear();
         out.shapes.into_iter().map(|clipped| clipped.shape).collect()
+    }
+
+    /// Hiding every indicator in a pane folds it to a strip for its legend
+    /// over a few frames, the main pane taking the room; showing one opens
+    /// it again.
+    #[test]
+    fn a_pane_with_only_hidden_indicators_folds_to_its_legend() {
+        let sym = opentern_core::starter_watchlist().remove(0);
+        let mut chart = Chart::new(1, sym, Timeframe::parse("1h").unwrap());
+        let rsi = opentern_series::builtins::by_id("rsi").unwrap();
+        chart.add_study(rsi, &rsi.default_inputs(), super::super::StudyLook::defaults(rsi), None);
+        assert_eq!(chart.panes.len(), 2);
+        let ctx = egui::Context::default();
+        let total_w: f32 = chart.panes.iter().map(|p| p.weight.max(0.05)).sum();
+        let at = |chart: &Chart, time: f64| {
+            let mut heights = Vec::new();
+            let input = egui::RawInput {
+                time: Some(time),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| heights = pane_heights(ui.ctx(), chart, 600.0, total_w));
+            out.textures_delta.clear();
+            heights
+        };
+        let open = at(&chart, 0.0);
+        assert!(open[1] > 100.0);
+        chart.studies[0].visible = false;
+        let _ = at(&chart, 0.0);
+        let midway = at(&chart, 0.1);
+        let folded = at(&chart, 1.0);
+        let strip = 8.0 + LEGEND_ROW + 4.0;
+        assert!(midway[1] < open[1] && midway[1] > strip);
+        assert!((folded[1] - strip).abs() < 0.01);
+        assert!((folded[0] + folded[1] - 600.0).abs() < 0.01);
+        chart.studies[0].visible = true;
+        let _ = at(&chart, 1.1);
+        assert!((at(&chart, 2.0)[1] - open[1]).abs() < 0.01);
     }
 
     /// The fills' mesh triangles for a study on pane 7, and their colours.

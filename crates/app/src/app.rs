@@ -420,6 +420,11 @@ impl App {
                 if let Some(m) = opentern_series::builtins::by_id(id) {
                     self.add_study(m);
                 }
+            } else if let Some(id) = part.strip_prefix("hide:") {
+                // An indicator added before it, hidden (its pane folds).
+                for s in self.chart.studies.iter_mut().filter(|s| s.meta().id == id) {
+                    s.visible = false;
+                }
             } else if part == "grid-mix" {
                 // Four charts, each its own market and interval.
                 self.set_grid(crate::multi::Grid::Four);
