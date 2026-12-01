@@ -8,7 +8,7 @@ use crate::i18n::{tr, trc};
 use crate::icons::ph;
 use crate::theme::{self, Theme};
 use egui::{CornerRadius, Sense, Ui, pos2, vec2};
-use opentern_series::study::Format;
+use opentern_series::study::{Display, Format};
 
 impl App {
     pub(crate) fn objects_widget(&mut self, ui: &mut Ui, t: &Theme) {
@@ -182,6 +182,12 @@ impl App {
         }
         row(ui, tr("Volume"), format::compact_for(b.volume, &c.symbol));
         for s in &c.studies {
+            let shown = |pi: usize| {
+                s.meta().plots[pi].options.is_none() || (s.shown(c.tf) && s.plot_shown(pi, Display::DATA_WINDOW))
+            };
+            if !(0..s.meta().plots.len()).any(shown) {
+                continue;
+            }
             ui.add_space(8.0);
             let title = c.study_title(s, true);
             ui.horizontal(|ui| {
@@ -190,16 +196,17 @@ impl App {
                     .on_hover_text(&title);
             });
             for (pi, spec) in s.meta().plots.iter().enumerate() {
-                let off = s.meta().offset(pi, &s.inst.inputs);
-                let src = i as i64 - off;
-                let v = if src >= 0 && (src as usize) < c.bars.len() {
-                    s.inst.out.plots[pi][src as usize]
-                } else {
-                    f64::NAN
-                };
-                let text = match s.meta().format {
+                if !shown(pi) {
+                    continue;
+                }
+                let v = s
+                    .plot_source(pi, i, c.bars.len())
+                    .and_then(|src| s.inst.out.plots[pi].get(src).copied())
+                    .unwrap_or(f64::NAN);
+                let text = match s.inst.plot_spec(pi).format(s.meta().format) {
                     Format::Price => format::price(v, prec),
                     Format::Fixed(d) => format::price(v, d as usize),
+                    Format::Percent(d) => format::plot_percent(v, d as usize),
                     Format::Volume => format::compact_for(v, &c.symbol),
                 };
                 row(ui, crate::i18n::of_study(s.meta(), spec.title), text);

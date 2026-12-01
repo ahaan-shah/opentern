@@ -317,7 +317,7 @@ fn shapes_and_candles() {
     let b = bars(3);
     let out = s.study(&Inputs::default()).run(&b, H1);
     assert_eq!(out.plots[0][0], 1.0);
-    assert!(out.plots[1][0].is_nan() && out.plots[1][1] == 1.0);
+    assert_eq!(out.plots[1], [0.0, 1.0, 0.0]);
     assert_eq!(out.plots[5][2], b[2].close);
 }
 
@@ -1005,4 +1005,409 @@ fn tradingview_ta_matches_builtins() {
             .count();
         assert!(both > 300, "{lib}: only {both} bars to compare");
     }
+}
+
+#[test]
+fn plot_display_masks_keep_the_value_and_accept_bound_arguments() {
+    use opentern_series::study::Display;
+    let script = compile(
+        r#"//@version=6
+indicator("Display")
+mixed = display.status_line + display.data_window
+plot(close)
+plot(close, display=display.all)
+plot(close, display=display.none)
+plot(close, display=display.pane)
+plot(close, display=display.status_line)
+plot(close, display=display.data_window)
+plot(close, display=display.price_scale)
+plot(close, display=display.all - display.pane)
+plot(close, display=display.all - display.status_line)
+plot(close, display=display.all - display.data_window)
+plot(close, display=display.all - display.price_scale)
+plot(close, display=mixed)
+plot(close, display=display.price_scale + display.status_line)
+plot(close, "positional", color.green, 1, plot.style_line, false, 0, 0, false, true, 5, display.data_window)
+plot(close, display=(mixed + display.pane) - display.status_line)
+"#,
+        "display.pine",
+        Env::default(),
+    )
+    .unwrap();
+    let expected = [
+        Display::ALL,
+        Display::ALL,
+        Display::NONE,
+        Display::PANE,
+        Display::STATUS_LINE,
+        Display::DATA_WINDOW,
+        Display::PRICE_SCALE,
+        Display::ALL.without(Display::PANE),
+        Display::ALL.without(Display::STATUS_LINE),
+        Display::ALL.without(Display::DATA_WINDOW),
+        Display::ALL.without(Display::PRICE_SCALE),
+        Display::STATUS_LINE.union(Display::DATA_WINDOW),
+        Display::PRICE_SCALE.union(Display::STATUS_LINE),
+        Display::DATA_WINDOW,
+        Display::PANE.union(Display::DATA_WINDOW),
+    ];
+    let b = bars(8);
+    let out = script.study(&Inputs::default()).run(&b, H1);
+    for ((spec, values), expected) in script.meta().plots.iter().zip(&out.plots).zip(expected) {
+        assert_eq!(spec.display(), expected);
+        assert!(values.iter().zip(&b).all(|(value, bar)| *value == bar.close));
+    }
+}
+
+#[test]
+fn plot_properties_and_styles_survive_compilation() {
+    use opentern_series::study::{Display, Format, LineStyle, PlotStyle};
+    let script = compile(
+        r#"//@version=6
+indicator("Properties", overlay=false, precision=4)
+last = input.int(2, "Last")
+plot(close, "full", color.green, 2, plot.style_stepline_diamond, true, 11, 3, false, false, last, display.pane, format.percent, 3, true, plot.linestyle_dashed)
+plot(close, style=plot.style_steplinebr)
+plot(close, style=plot.style_areabr, format=format.volume, precision=8)
+plot(close, style=plot.style_area)
+plot(close, style=plot.style_cross, join=true)
+"#, "properties.pine", Env::default()
+    ).unwrap();
+    let meta = script.meta();
+    let p = &meta.plots[0];
+    let opts = p.options.as_ref().unwrap();
+    assert_eq!(p.style, PlotStyle::StepLineDiamond);
+    assert_eq!(meta.plots[1].style, PlotStyle::StepLineBr);
+    assert_eq!(meta.plots[2].style, PlotStyle::AreaBr);
+    assert_eq!(meta.plots[3].style, PlotStyle::Area);
+    assert!(meta.plots[4].options.as_ref().unwrap().join);
+    assert_eq!(p.base, 11.0);
+    assert!(opts.trackprice && !p.editable());
+    assert_eq!(p.display(), Display::PANE);
+    assert_eq!(opts.linestyle, LineStyle::Dashed);
+    assert_eq!(p.pane(9), 0);
+    assert_eq!(meta.plots[1].pane(9), 9);
+    assert_eq!(p.format(meta.format), Format::Percent(3));
+    assert_eq!(meta.plots[2].format(meta.format), Format::Volume);
+    let mut inputs = meta.default_inputs();
+    assert_eq!(meta.offset(0, &inputs), 3);
+    assert!(!p.shows_source(5, 8, &inputs));
+    assert!(p.shows_source(6, 8, &inputs));
+    inputs
+        .values
+        .insert("last".into(), opentern_series::study::Value::Int(1));
+    assert!(!p.shows_source(6, 8, &inputs));
+    assert!(p.shows_source(7, 8, &inputs));
+    assert_eq!(script.study(&inputs).run(&bars(8), H1).plots[0].len(), 8);
+}
+
+#[test]
+fn shapes_arrows_and_candles_keep_series_and_independent_colors() {
+    use opentern_series::study::{Display, Format};
+    let script = compile(
+        r#"//@version=6
+indicator("Glyphs")
+t = bar_index % 2 == 0 ? color.red : color.green
+plotchar(bar_index, char="X", text="note", textcolor=t, display=display.status_line + display.data_window)
+plotshape(bar_index - 2, text="word", textcolor=t)
+x = bar_index == 3 ? na : bar_index - 1
+plotarrow(x, colorup=t, colordown=t, minheight=4, maxheight=24, show_last=3, display=display.pane + display.data_window, force_overlay=true)
+plotcandle(bar_index == 1 ? na : open, high, low, close, color=t, wickcolor=color.blue, bordercolor=t, show_last=2, display=display.pane, precision=3, force_overlay=true)
+plotbar(open, high, low, close, color=t, display=display.data_window, format=format.volume)
+"#, "glyphs.pine", Env::default()
+    ).unwrap();
+    let meta = script.meta();
+    let out = script.study(&Inputs::default()).run(&bars(4), H1);
+    assert_eq!(out.plots[0], [0.0, 1.0, 2.0, 3.0]);
+    assert_eq!(out.plots[1], [-2.0, -1.0, 0.0, 1.0]);
+    assert_eq!(meta.plots[0].options.as_ref().unwrap().character.as_deref(), Some("X"));
+    assert_eq!(out.auxiliary[0], out.auxiliary[1]);
+    assert_ne!(
+        out.auxiliary[0].as_ref().unwrap()[0][0],
+        out.auxiliary[0].as_ref().unwrap()[1][0]
+    );
+    let arrow = meta.plots[2].options.as_ref().unwrap().arrow.unwrap();
+    assert_eq!((arrow.min, arrow.max), (4.0, 24.0));
+    assert!(arrow.up && !meta.plots[3].options.as_ref().unwrap().arrow.unwrap().up);
+    assert_eq!(out.plots[2][2], 1.0);
+    assert_eq!(out.plots[3][0], -1.0);
+    for i in [1, 3] {
+        assert!(out.plots[2][i].is_nan() && out.plots[3][i].is_nan());
+    }
+    assert_eq!(meta.plots[2].display(), Display::PANE.union(Display::DATA_WINDOW));
+    assert_eq!(meta.plots[2].pane(2), 0);
+    let actual_color = |p: usize, i: usize| {
+        if out.raw[p][i] == 0 {
+            meta.plots[p].colors[out.colors[p][i] as usize].1.0
+        } else {
+            out.raw[p][i]
+        }
+    };
+    assert_eq!(actual_color(2, 2), 0xF23645FF);
+    assert_eq!(actual_color(3, 0), 0xF23645FF);
+    assert_ne!(actual_color(2, 2), actual_color(2, 1));
+    assert!(out.plots[4][1].is_nan());
+    assert_eq!(out.plots[5][1], bars(4)[1].high);
+    assert_ne!(
+        out.auxiliary[4].as_ref().unwrap()[0][0],
+        out.auxiliary[4].as_ref().unwrap()[0][1]
+    );
+    assert_eq!(
+        out.auxiliary[4].as_ref().unwrap()[0][0],
+        out.auxiliary[4].as_ref().unwrap()[1][0]
+    );
+    assert_ne!(
+        out.auxiliary[4].as_ref().unwrap()[0][1],
+        out.auxiliary[4].as_ref().unwrap()[1][1]
+    );
+    assert_eq!(meta.plots[4].pane(2), 0);
+    assert_eq!(meta.plots[4].format(meta.format), Format::Fixed(3));
+    assert_eq!(meta.plots[8].format(meta.format), Format::Volume);
+}
+
+#[test]
+fn plot_options_follow_changed_inputs_without_recompiling() {
+    use opentern_series::study::{Display, Format, Instance, LineStyle, Value};
+    let script = compile(
+        r#"//@version=6
+indicator("Inputs")
+enabled = input.bool(false, "Enabled")
+count = input.int(1, "Count")
+d = enabled ? display.pane + display.status_line : display.data_window
+plot(close, display=d, show_last=count * 2, editable=enabled, trackprice=enabled,
+     histbase=count, join=enabled, precision=count, linestyle=enabled ? plot.linestyle_dotted : plot.linestyle_solid)
+"#,
+        "inputs.pine",
+        Env::default(),
+    )
+    .unwrap();
+    let meta = script.meta();
+    let original = Instance::with_factory(meta, &meta.default_inputs(), script.factory());
+    let p = original.plot_spec(0);
+    assert_eq!(p.display(), Display::DATA_WINDOW);
+    assert!(!p.editable());
+    assert!(!p.shows_source(2, 5, &original.inputs));
+    let mut inputs = original.inputs.clone();
+    inputs.set("enabled", Value::Bool(true));
+    inputs.set("count", Value::Int(2));
+    let changed = original.with_inputs(&inputs);
+    let p = changed.plot_spec(0);
+    assert_eq!(p.display(), Display::PANE.union(Display::STATUS_LINE));
+    assert!(p.editable());
+    assert!(p.shows_source(2, 5, &changed.inputs));
+    assert_eq!(p.base, 2.0);
+    assert_eq!(p.format(meta.format), Format::Fixed(2));
+    let options = p.options.as_ref().unwrap();
+    assert!(options.trackprice && options.join);
+    assert_eq!(options.linestyle, LineStyle::Dotted);
+}
+
+#[test]
+fn plot_width_style_and_shape_metadata_follow_input_changes() {
+    use opentern_series::study::{Instance, Location, PlotStyle, ShapeKind, Value};
+
+    let script = compile(
+        r#"//@version=6
+indicator("Input plots")
+wide = input.bool(false, "Wide")
+glyph = input.string("X", "Glyph")
+plot(close, linewidth=wide ? 4 : 1, style=wide ? plot.style_linebr : plot.style_line)
+plotshape(close, style=wide ? shape.diamond : shape.circle, location=wide ? location.absolute : location.top)
+plotchar(close, char=glyph, location=wide ? location.bottom : location.abovebar)
+"#,
+        "input_plots.pine",
+        Env::default(),
+    )
+    .unwrap();
+    let meta = script.meta();
+    let original = Instance::with_factory(meta, &meta.default_inputs(), script.factory());
+    let mut inputs = original.inputs.clone();
+    inputs.set("wide", Value::Bool(true));
+    inputs.set("glyph", Value::Text("Y".into()));
+    let updated = original.with_inputs(&inputs);
+
+    let props = |study: &Instance| {
+        let line = study.plot_spec(0);
+        let shape = study.plot_spec(1).shape.as_ref().unwrap();
+        let char_spec = study.plot_spec(2);
+        let glyph = char_spec
+            .options
+            .as_ref()
+            .unwrap()
+            .character
+            .as_deref()
+            .unwrap()
+            .to_string();
+        (
+            line.width,
+            line.style,
+            shape.kind,
+            shape.location,
+            glyph,
+            char_spec.shape.as_ref().unwrap().location,
+        )
+    };
+    assert_eq!(
+        props(&original),
+        (
+            1,
+            PlotStyle::Line,
+            ShapeKind::Circle,
+            Location::Top,
+            "X".into(),
+            Location::AboveBar
+        )
+    );
+    assert_eq!(
+        props(&updated),
+        (
+            4,
+            PlotStyle::LineBr,
+            ShapeKind::Diamond,
+            Location::Absolute,
+            "Y".into(),
+            Location::Bottom
+        )
+    );
+}
+
+#[test]
+fn general_plot_offsets_follow_inputs_and_reject_series() {
+    use opentern_series::study::{Instance, Value};
+
+    let script = compile(
+        r#"//@version=6
+indicator("Shift")
+left = input.int(2, "Left")
+right = input.int(3, "Right")
+center = input.bool(true, "Center")
+shift = switch center
+    true => -(left + right * 2)
+    => right
+plot(close, offset=shift)
+plotshape(close, offset=center ? -left * right : 0)
+plotchar(close, offset=left + right)
+plotarrow(close, offset=center ? right : left)
+"#,
+        "shift.pine",
+        Env::default(),
+    )
+    .unwrap();
+    let meta = script.meta();
+    let original = Instance::with_factory(meta, &meta.default_inputs(), script.factory());
+    let offsets = |study: &Instance| (0..5).map(|p| study.plot_offset(p)).collect::<Vec<_>>();
+    assert_eq!(offsets(&original), [-8, -6, 5, 3, 3]);
+    let mut inputs = original.inputs.clone();
+    inputs.set("left", Value::Int(7));
+    inputs.set("right", Value::Int(5));
+    assert_eq!(offsets(&original.with_inputs(&inputs)), [-17, -35, 12, 5, 5]);
+    inputs.set("center", Value::Bool(false));
+    assert_eq!(offsets(&original.with_inputs(&inputs)), [5, 0, 12, 7, 7]);
+
+    for expression in [
+        "int(close)",
+        "input.int(2) + bar_index",
+        "input.source(close)",
+        "true ? 0 : bar_index",
+    ] {
+        let source = format!("//@version=6\nindicator(\"Bad offset\")\nplot(close, offset={expression})");
+        assert!(
+            compile(&source, "bad_offset.pine", Env::default()).is_err(),
+            "{expression}"
+        );
+    }
+}
+
+#[test]
+fn corpus_dpo_centering_updates_offset_without_recompile() {
+    use opentern_series::study::{Instance, Value};
+
+    let source = include_str!("../tests/corpus/dpo.pine");
+    let script = compile(source, "dpo.pine", Env::default()).unwrap();
+    let meta = script.meta();
+    let original = Instance::with_factory(meta, &meta.default_inputs(), script.factory());
+    assert_eq!(original.plot_offset(0), 0);
+    let mut inputs = original.inputs.clone();
+    inputs.set("centered", Value::Bool(true));
+    assert_eq!(original.with_inputs(&inputs).plot_offset(0), -11);
+    inputs.set("length", Value::Int(10));
+    assert_eq!(original.with_inputs(&inputs).plot_offset(0), -6);
+    inputs.set("centered", Value::Bool(false));
+    assert_eq!(original.with_inputs(&inputs).plot_offset(0), 0);
+}
+
+#[test]
+fn display_inputs_resolve_directly_and_through_immutable_vars() {
+    use opentern_series::study::{Display, Instance, Value};
+
+    let script = compile(
+        r#"//@version=6
+indicator("Display inputs")
+show = input.bool(false, "Show")
+var plotDisplay = show ? display.all : display.status_line
+var fillDisplay = show ? display.all : display.none
+p1 = plot(close, display=plotDisplay)
+p2 = plot(close + 1, display=plotDisplay)
+plot(open, display=show ? display.all : display.status_line)
+fill(p1, p2, display=fillDisplay)
+fill(p1, p2, display=show ? display.all : display.none)
+"#,
+        "display_inputs.pine",
+        Env::default(),
+    )
+    .unwrap();
+    let meta = script.meta();
+    let mut study = Instance::with_factory(meta, &meta.default_inputs(), script.factory());
+    for show in [false, true, false] {
+        let mut inputs = study.inputs.clone();
+        inputs.set("show", Value::Bool(show));
+        study = study.with_inputs(&inputs);
+        for pi in 0..3 {
+            let display = study.plot_spec(pi).display();
+            assert_eq!(display.contains(Display::PANE), show);
+            assert!(display.contains(Display::STATUS_LINE));
+        }
+        assert_eq!(study.fill_visible(0), show);
+        assert_eq!(study.fill_visible(1), show);
+        assert!(!meta.fills[0].visible);
+    }
+}
+
+#[test]
+fn reassigned_var_is_not_a_fixed_input_expression() {
+    use opentern_series::study::{Display, Instance, Value};
+
+    let script = compile(
+        r#"//@version=6
+indicator("Mutable display")
+show = input.bool(false, "Show")
+var mask = show ? display.all : display.status_line
+if bar_index > 0
+    mask := display.none
+plot(close, display=mask)
+plot(mask == display.none ? 1 : 0)
+"#,
+        "mutable_display.pine",
+        Env::default(),
+    )
+    .unwrap();
+    let meta = script.meta();
+    let mut inputs = meta.default_inputs();
+    for show in [false, true] {
+        inputs.set("show", Value::Bool(show));
+        let study = Instance::with_factory(meta, &inputs, script.factory());
+        assert_eq!(study.plot_spec(0).display(), Display::ALL);
+        let out = script.study(&inputs).run(&bars(3), H1);
+        assert_eq!(out.plots[1], [0.0, 1.0, 1.0]);
+    }
+
+    let source = r#"//@version=6
+indicator("Mutable offset")
+var shift = input.int(1)
+if bar_index > 0
+    shift += 1
+plot(close, offset=shift)
+"#;
+    let err = compile(source, "mutable_offset.pine", Env::default()).err().unwrap();
+    assert!(err.to_string().contains("offset"));
 }

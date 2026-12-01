@@ -11,8 +11,9 @@ use crate::value::{self, V};
 use crate::{Env, Error};
 use opentern_series::color::Rgba;
 use opentern_series::study::{
-    Category, FillBetween, FillSpec, Format, HLineSpec, InputKind, InputSpec, LineStyle, Location, Meta, Offset,
-    Placement, PlotSpec, PlotStyle, ShapeKind, ShapeSpec, Value,
+    ArrowSize, Category, Display, FillBetween, FillSpec, FillVisibility, Format, HLineSpec, InputKind, InputSpec,
+    LineStyle, Location, Meta, Offset, Placement, PlotInput, PlotOptions, PlotSpec, PlotStyle, ShapeKind, ShapeSpec,
+    Value,
 };
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -278,7 +279,13 @@ pub(crate) enum S {
         i: u16,
         val: E,
         color: Option<E>,
-        how: PlotHow,
+        text_color: Option<E>,
+    },
+    Arrow {
+        i: u16,
+        val: E,
+        up: Option<E>,
+        down: Option<E>,
     },
     /// `plotcandle`/`plotbar`: four values in plots `i..i+4`.
     Candle {
@@ -288,6 +295,8 @@ pub(crate) enum S {
         l: E,
         c: E,
         color: Option<E>,
+        wick: Option<E>,
+        border: Option<E>,
     },
     FillColor {
         i: u16,
@@ -302,15 +311,6 @@ pub(crate) enum S {
         i: u16,
         cond: E,
     },
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum PlotHow {
-    Value,
-    /// `plotshape`/`plotchar` away from the price: shown where truthy.
-    Flag,
-    /// `plotarrow`: up arrow in plot `i` when > 0, down in `i + 1` when < 0.
-    Arrow,
 }
 
 /// Statements with their source lines (for runtime errors).
@@ -378,6 +378,7 @@ pub(crate) struct PlotDef {
     pub visible: bool,
     pub base: f64,
     pub shape: Option<(ShapeKind, Location, String, f32)>,
+    pub options: PlotOptions,
 }
 
 #[derive(Clone, Debug)]
@@ -386,6 +387,7 @@ pub(crate) struct FillDef {
     pub between: FillBetween,
     pub palette: Vec<u32>,
     pub visible: bool,
+    pub visibility: Option<FillVisibility>,
 }
 
 #[derive(Clone, Debug)]
@@ -661,6 +663,8 @@ struct Cx {
     /// What variables made only of constants and inputs are, in terms of
     /// those.
     known: HashMap<Var, E>,
+    // Fixed-expression consumers may resolve these, but runtime reads keep the var slot.
+    input_vars: HashMap<Var, E>,
     /// Types of variables, for overloads and methods.
     slot_types: HashMap<Var, String>,
     /// Colour constants in a variable's defining expression, so a plot
@@ -738,6 +742,7 @@ pub(crate) fn compile(prog: &ast::Block, version: u8, env: Env, _file: &str) -> 
         types: Vec::new(),
         type_defaults: Vec::new(),
         known: HashMap::new(),
+        input_vars: HashMap::new(),
         slot_types: HashMap::new(),
         palettes: HashMap::new(),
         line: 0,
@@ -854,6 +859,7 @@ pub(crate) fn meta(p: &Program, file: &str) -> &'static Meta {
             offset: d.offset,
             visible: d.visible,
             base: d.base,
+            options: Some(d.options.clone()),
             shape: d.shape.as_ref().map(|(kind, location, text, size)| ShapeSpec {
                 kind: *kind,
                 location: *location,
@@ -870,6 +876,7 @@ pub(crate) fn meta(p: &Program, file: &str) -> &'static Meta {
             between: f.between,
             colors: pal(&f.palette, "Color"),
             visible: f.visible,
+            visibility: f.visibility.clone(),
         })
         .collect();
     Box::leak(Box::new(Meta {
@@ -892,6 +899,131 @@ pub(crate) fn meta(p: &Program, file: &str) -> &'static Meta {
 }
 
 // ------------------------------------------------------------ helpers
+
+fn plot_style(name: Option<&str>) -> PlotStyle {
+    match name {
+        Some("plot.style_linebr") => PlotStyle::LineBr,
+        Some("plot.style_stepline") => PlotStyle::StepLine,
+        Some("plot.style_stepline_diamond") => PlotStyle::StepLineDiamond,
+        Some("plot.style_steplinebr") => PlotStyle::StepLineBr,
+        Some("plot.style_histogram") => PlotStyle::Histogram,
+        Some("plot.style_columns") => PlotStyle::Columns,
+        Some("plot.style_area") => PlotStyle::Area,
+        Some("plot.style_areabr") => PlotStyle::AreaBr,
+        Some("plot.style_circles") => PlotStyle::Circles,
+        Some("plot.style_cross") => PlotStyle::Cross,
+        _ => PlotStyle::Line,
+    }
+}
+
+fn shape_kind(name: Option<&str>) -> ShapeKind {
+    match name {
+        Some("shape.cross") => ShapeKind::Cross,
+        Some("shape.triangleup") => ShapeKind::TriangleUp,
+        Some("shape.triangledown") => ShapeKind::TriangleDown,
+        Some("shape.flag") => ShapeKind::Flag,
+        Some("shape.circle") => ShapeKind::Circle,
+        Some("shape.arrowup") => ShapeKind::ArrowUp,
+        Some("shape.arrowdown") => ShapeKind::ArrowDown,
+        Some("shape.labelup") => ShapeKind::LabelUp,
+        Some("shape.labeldown") => ShapeKind::LabelDown,
+        Some("shape.square") => ShapeKind::Square,
+        Some("shape.diamond") => ShapeKind::Diamond,
+        _ => ShapeKind::XCross,
+    }
+}
+
+fn shape_location(name: Option<&str>) -> Location {
+    match name {
+        Some("location.belowbar") => Location::BelowBar,
+        Some("location.top") => Location::Top,
+        Some("location.bottom") => Location::Bottom,
+        Some("location.absolute") => Location::Absolute,
+        _ => Location::AboveBar,
+    }
+}
+
+fn plot_format(name: Option<&str>) -> Option<Format> {
+    match name {
+        Some("format.price") => Some(Format::Price),
+        Some("format.percent") => Some(Format::Percent(2)),
+        Some("format.volume") => Some(Format::Volume),
+        _ => None,
+    }
+}
+
+fn plot_linestyle(name: Option<&str>) -> LineStyle {
+    match name {
+        Some("plot.linestyle_dashed") => LineStyle::Dashed,
+        Some("plot.linestyle_dotted") => LineStyle::Dotted,
+        _ => LineStyle::Solid,
+    }
+}
+
+fn eval_fixed(
+    e: &E,
+    input: &impl Fn(u16) -> V,
+    resolve: &impl Fn(&E) -> Option<E>,
+    env: &Arc<Env>,
+    version: u8,
+) -> Option<V> {
+    let evaluate = |e: &E| eval_fixed(e, input, resolve, env, version);
+    Some(match e {
+        E::K(v) => v.clone(),
+        E::In(i) => input(*i),
+        E::L(_) | E::G(_) => return evaluate(&resolve(e)?),
+        E::Neg(x) => crate::run::neg(&evaluate(x)?),
+        E::Not(x) => V::Bool(!evaluate(x)?.truthy()),
+        E::Bin(op, a, b) => crate::run::binary(*op, &evaluate(a)?, &evaluate(b)?),
+        E::And(a, b, _) => V::Bool(evaluate(a)?.truthy() && evaluate(b)?.truthy()),
+        E::Or(a, b, _) => V::Bool(evaluate(a)?.truthy() || evaluate(b)?.truthy()),
+        E::Tern(c, a, b) => {
+            if evaluate(c)?.truthy() {
+                evaluate(a)?
+            } else {
+                evaluate(b)?
+            }
+        }
+        E::Nat { f, args, .. } if f.pure => {
+            let vals: Vec<V> = args.iter().map(&evaluate).collect::<Option<_>>()?;
+            let mut g = crate::run::G::scratch(env.clone(), version);
+            (f.f)(&mut g, &vals, &mut None).ok()?
+        }
+        E::If(branches, otherwise) => {
+            let one = |b: &Block| match b.as_slice() {
+                [(_, S::Expr(x))] => evaluate(x),
+                _ => None,
+            };
+            for (c, b) in branches {
+                if evaluate(c)?.truthy() {
+                    return one(b);
+                }
+            }
+            return one(otherwise.as_ref()?);
+        }
+        E::Switch(subj, cases) => {
+            let subj = match subj {
+                Some(x) => Some(evaluate(x)?),
+                None => None,
+            };
+            for (c, b) in cases {
+                let hit = match (c, &subj) {
+                    (None, _) => true,
+                    (Some(c), Some(v)) => evaluate(c)?.same(v),
+                    (Some(c), None) => evaluate(c)?.truthy(),
+                };
+                if hit {
+                    return match b.as_slice() {
+                        [(_, S::Expr(x))] => evaluate(x),
+                        _ => None,
+                    };
+                }
+            }
+            return None;
+        }
+        _ => return None,
+    })
+}
 
 /// Matches call arguments to parameter names: positional first, then
 /// named. Returns one entry per parameter.
@@ -956,6 +1088,9 @@ pub(crate) fn constant(name: &str) -> Option<V> {
         && let Some((_, rgb)) = value::COLORS.iter().find(|(n, _)| *n == c)
     {
         return Some(V::Color(value::opaque(*rgb)));
+    }
+    if let Some(display) = Display::from_name(name) {
+        return Some(V::Display(display));
     }
     let v = match name {
         "math.pi" => V::Float(std::f64::consts::PI),
@@ -1079,6 +1214,13 @@ fn base_type(t: &str) -> String {
     t.split('<').next().unwrap_or(t).to_string()
 }
 
+fn block_value(block: &Block) -> Option<&E> {
+    match block.as_slice() {
+        [(_, S::Expr(expr))] => Some(expr),
+        _ => None,
+    }
+}
+
 fn has_source(e: &E) -> bool {
     match e {
         E::InSrc(_) => true,
@@ -1086,6 +1228,18 @@ fn has_source(e: &E) -> bool {
         E::Bin(_, a, b) | E::And(a, b, _) | E::Or(a, b, _) => has_source(a) || has_source(b),
         E::Tern(a, b, c) => has_source(a) || has_source(b) || has_source(c),
         E::Nat { args, .. } => args.iter().any(has_source),
+        E::If(branches, fallback) => {
+            branches
+                .iter()
+                .any(|(cond, block)| has_source(cond) || block_value(block).is_some_and(has_source))
+                || fallback.as_ref().and_then(block_value).is_some_and(has_source)
+        }
+        E::Switch(subject, branches) => {
+            subject.as_deref().is_some_and(has_source)
+                || branches.iter().any(|(cond, block)| {
+                    cond.as_ref().is_some_and(has_source) || block_value(block).is_some_and(has_source)
+                })
+        }
         _ => false,
     }
 }
@@ -1594,6 +1748,11 @@ impl Cx {
                     self.known.insert(var, k);
                 }
                 self.defs.insert(var, Def::Value(Rc::new(value.clone()), line));
+            } else if persist == Persist::Var
+                && !self.mutable.contains(&(line, names[0].clone()))
+                && let Some(k) = known.filter(|k| !has_source(k))
+            {
+                self.input_vars.insert(var, k);
             }
             if let Some(t) = ty {
                 self.slot_types.insert(var, t);
@@ -1801,17 +1960,48 @@ impl Cx {
     /// `e` in terms of constants and inputs only, if that's all it's made
     /// of: an expression that means the same in any frame.
     fn resolve(&self, e: &E) -> Option<E> {
+        let fixed = |var| self.known.get(&var).or_else(|| self.input_vars.get(&var)).cloned();
         let sub = |x: &E| self.resolve(x).map(Box::new);
+        let block = |body: &Block| match body.as_slice() {
+            [(line, S::Expr(value))] => Some(vec![(*line, S::Expr(self.resolve(value)?))]),
+            _ => None,
+        };
         Some(match e {
             E::K(_) | E::In(_) | E::InSrc(_) => e.clone(),
-            E::L(s) => self.known.get(&(self.uid(), *s))?.clone(),
-            E::G(s) => self.known.get(&(0, *s))?.clone(),
+            E::L(s) => fixed((self.uid(), *s))?,
+            E::G(s) => fixed((0, *s))?,
             E::Neg(x) => E::Neg(sub(x)?),
             E::Not(x) => E::Not(sub(x)?),
             E::Bin(op, a, b) => E::Bin(*op, sub(a)?, sub(b)?),
             E::And(a, b, l) => E::And(sub(a)?, sub(b)?, *l),
             E::Or(a, b, l) => E::Or(sub(a)?, sub(b)?, *l),
             E::Tern(c, a, b) => E::Tern(sub(c)?, sub(a)?, sub(b)?),
+            E::If(branches, fallback) => E::If(
+                branches
+                    .iter()
+                    .map(|(cond, body)| Some((self.resolve(cond)?, block(body)?)))
+                    .collect::<Option<_>>()?,
+                match fallback {
+                    Some(body) => Some(block(body)?),
+                    None => None,
+                },
+            ),
+            E::Switch(subject, branches) => E::Switch(
+                match subject {
+                    Some(subject) => Some(sub(subject)?),
+                    None => None,
+                },
+                branches
+                    .iter()
+                    .map(|(cond, body)| {
+                        let cond = match cond {
+                            Some(cond) => Some(self.resolve(cond)?),
+                            None => None,
+                        };
+                        Some((cond, block(body)?))
+                    })
+                    .collect::<Option<_>>()?,
+            ),
             E::Nat { f, args, site } if f.pure => E::Nat {
                 f,
                 args: args.iter().map(|a| self.resolve(a)).collect::<Option<_>>()?,
@@ -1832,6 +2022,18 @@ impl Cx {
                 E::Neg(x) | E::Not(x) => inputs(x),
                 E::Bin(_, a, b) | E::And(a, b, _) | E::Or(a, b, _) => inputs(a) || inputs(b),
                 E::Tern(a, b, c) => inputs(a) || inputs(b) || inputs(c),
+                E::If(branches, fallback) => {
+                    branches
+                        .iter()
+                        .any(|(cond, block)| inputs(cond) || block_value(block).is_some_and(inputs))
+                        || fallback.as_ref().and_then(block_value).is_some_and(inputs)
+                }
+                E::Switch(subject, branches) => {
+                    subject.as_deref().is_some_and(inputs)
+                        || branches.iter().any(|(cond, block)| {
+                            cond.as_ref().is_some_and(inputs) || block_value(block).is_some_and(inputs)
+                        })
+                }
                 E::Nat { args, .. } => args.iter().any(inputs),
                 _ => false,
             }
@@ -2060,7 +2262,13 @@ impl Cx {
             Expr::Ternary(c, a, b) => {
                 let c = self.expr(c)?;
                 let (a, b) = (self.expr(a)?, self.expr(b)?);
-                if let E::K(v) = &c {
+                // Keep a series branch visible to fixed-expression validation even
+                // when the constant condition prevents it from running.
+                if let E::K(v) = &c
+                    && self
+                        .resolve(if v.truthy() { &b } else { &a })
+                        .is_some_and(|e| !has_source(&e))
+                {
                     return Ok(if v.truthy() { a } else { b });
                 }
                 E::Tern(Box::new(c), Box::new(a), Box::new(b))
@@ -3295,61 +3503,13 @@ impl Cx {
     /// Evaluates an expression of constants and inputs with the inputs'
     /// default values.
     fn eval_default(&self, e: &E) -> Option<V> {
-        Some(match e {
-            E::K(v) => v.clone(),
-            E::In(i) => self.input_default(*i),
-            E::L(_) | E::G(_) => return self.eval_default(&self.resolve(e)?),
-            E::Neg(x) => crate::run::neg(&self.eval_default(x)?),
-            E::Not(x) => V::Bool(!self.eval_default(x)?.truthy()),
-            E::Bin(op, a, b) => crate::run::binary(*op, &self.eval_default(a)?, &self.eval_default(b)?),
-            E::And(a, b, _) => V::Bool(self.eval_default(a)?.truthy() && self.eval_default(b)?.truthy()),
-            E::Or(a, b, _) => V::Bool(self.eval_default(a)?.truthy() || self.eval_default(b)?.truthy()),
-            E::Tern(c, a, b) => {
-                if self.eval_default(c)?.truthy() {
-                    self.eval_default(a)?
-                } else {
-                    self.eval_default(b)?
-                }
-            }
-            E::Nat { f, args, .. } if f.pure => {
-                let vals: Vec<V> = args.iter().map(|a| self.eval_default(a)).collect::<Option<_>>()?;
-                let mut g = crate::run::G::scratch(self.env.clone(), self.version);
-                (f.f)(&mut g, &vals, &mut None).ok()?
-            }
-            E::If(branches, otherwise) => {
-                let one = |b: &Block| match b.as_slice() {
-                    [(_, S::Expr(x))] => self.eval_default(x),
-                    _ => None,
-                };
-                for (c, b) in branches {
-                    if self.eval_default(c)?.truthy() {
-                        return one(b);
-                    }
-                }
-                return one(otherwise.as_ref()?);
-            }
-            E::Switch(subj, cases) => {
-                let subj = match subj {
-                    Some(x) => Some(self.eval_default(x)?),
-                    None => None,
-                };
-                for (c, b) in cases {
-                    let hit = match (c, &subj) {
-                        (None, _) => true,
-                        (Some(c), Some(v)) => self.eval_default(c)?.same(v),
-                        (Some(c), None) => self.eval_default(c)?.truthy(),
-                    };
-                    if hit {
-                        return match b.as_slice() {
-                            [(_, S::Expr(x))] => self.eval_default(x),
-                            _ => None,
-                        };
-                    }
-                }
-                return None;
-            }
-            _ => return None,
-        })
+        eval_fixed(
+            e,
+            &|i| self.input_default(i),
+            &|e| self.resolve(e),
+            &self.env,
+            self.version,
+        )
     }
 
     // -------------------------------------------------------- outputs
@@ -3599,7 +3759,7 @@ impl Cx {
             if let Some(V::Str(s)) = self.const_or_default(&e) {
                 self.format = match s.as_ref() {
                     "format.volume" => Format::Volume,
-                    "format.percent" => Format::Fixed(2),
+                    "format.percent" => Format::Percent(2),
                     _ => self.format,
                 };
             }
@@ -3607,7 +3767,12 @@ impl Cx {
         if let Some(p) = precision {
             let e = self.expr(&p)?;
             if let Some(v) = self.const_or_default(&e).and_then(|v| v.i()) {
-                self.format = Format::Fixed(v.clamp(0, 16) as u8);
+                let precision = v.clamp(0, 16) as u8;
+                self.format = match self.format {
+                    Format::Volume => Format::Volume,
+                    Format::Percent(_) => Format::Percent(precision),
+                    _ => Format::Fixed(precision),
+                };
             }
         }
         if self.title.is_empty() {
@@ -3719,6 +3884,146 @@ impl Cx {
         t.filter(|s| !s.is_empty()).unwrap_or_else(|| "Plot".into())
     }
 
+    fn plot_input(
+        &mut self,
+        source: Option<&Expr>,
+        apply: impl Fn(&mut PlotSpec, V) + Send + Sync + std::panic::RefUnwindSafe + 'static,
+    ) -> R<Option<PlotInput>> {
+        let Some(source) = source else { return Ok(None) };
+        let expr = self.expr(source)?;
+        Ok(self.plot_input_expr(&expr, apply))
+    }
+
+    fn plot_input_expr(
+        &self,
+        expr: &E,
+        apply: impl Fn(&mut PlotSpec, V) + Send + Sync + std::panic::RefUnwindSafe + 'static,
+    ) -> Option<PlotInput> {
+        let evaluate = self.input_expression(expr)?;
+        Some(PlotInput::new(move |inputs, spec| {
+            if let Some(value) = evaluate(inputs) {
+                apply(spec, value);
+            }
+        }))
+    }
+
+    fn input_expression(
+        &self,
+        expr: &E,
+    ) -> Option<impl Fn(&opentern_series::study::Inputs) -> Option<V> + Send + Sync + std::panic::RefUnwindSafe + use<>>
+    {
+        let fixed = self.resolve(expr).filter(|_| self.const_value(expr).is_none())?;
+        let definitions: Vec<_> = self
+            .inputs
+            .iter()
+            .enumerate()
+            .map(|(i, d)| (d.spec.id, d.conv, self.input_default(i as u16)))
+            .collect();
+        let env = self.env.clone();
+        let version = self.version;
+        Some(move |inputs: &opentern_series::study::Inputs| {
+            let input = |i: u16| {
+                let (id, conv, default) = &definitions[i as usize];
+                match inputs.values.get(*id) {
+                    Some(Value::Bool(v)) => V::Bool(*v),
+                    Some(Value::Int(v)) => V::Int(*v),
+                    Some(Value::Float(v)) => V::Float(*v),
+                    Some(Value::Text(v)) => match conv {
+                        Conv::IntChoice => V::Int(v.parse::<f64>().map(|v| v as i64).unwrap_or(0)),
+                        Conv::FloatChoice => V::Float(v.parse().unwrap_or(0.0)),
+                        _ => V::str(v.as_str()),
+                    },
+                    None => default.clone(),
+                }
+            };
+            eval_fixed(&fixed, &input, &|_| None, &env, version)
+        })
+    }
+
+    fn plot_offset(&mut self, source: Option<&Expr>) -> R<(Offset, Option<PlotInput>)> {
+        let Some(source) = source else {
+            return Ok((Offset::Fixed(0), None));
+        };
+        let expr = self.expr(source)?;
+        let error = || self.err("A plot's offset must be a fixed expression of constants and inputs.");
+        let fixed = self.resolve(&expr).filter(|e| !has_source(e)).ok_or_else(error)?;
+        let offset = Offset::Fixed(self.eval_default(&fixed).and_then(|v| v.i()).ok_or_else(error)?);
+        let input = self.plot_input_expr(&fixed, |plot, value| {
+            if let Some(offset) = value.i() {
+                plot.offset = Offset::Fixed(offset);
+            }
+        });
+        Ok((offset, input))
+    }
+
+    fn plot_options(&mut self, bound: &[Option<&Expr>], first: usize, formatted: bool) -> R<PlotOptions> {
+        let editable = self.const_num(bound[first])?.is_none_or(|value| value != 0.0);
+        let show_last = bound[first + 1]
+            .map(|e| self.expr(e))
+            .transpose()?
+            .and_then(|e| self.offset_of(&e).ok());
+        let display = match bound[first + 2] {
+            Some(e) => {
+                let e = self.expr(e)?;
+                match self.eval_default(&e) {
+                    Some(V::Display(mask)) => mask,
+                    _ => Display::ALL,
+                }
+            }
+            None => Display::ALL,
+        };
+        let (format, precision, overlay) = if formatted {
+            let format = plot_format(self.const_str(bound[first + 3])?.as_deref());
+            (
+                format,
+                self.const_num(bound[first + 4])?.map(|v| v.clamp(0.0, 16.0) as u8),
+                first + 5,
+            )
+        } else {
+            (None, None, first + 3)
+        };
+        let mut inputs = Vec::new();
+        inputs.extend(self.plot_input(bound[first], |p, v| p.options.as_mut().unwrap().editable = v.truthy())?);
+        inputs.extend(self.plot_input(bound[first + 1], |p, v| {
+            if let Some(count) = v.i() {
+                p.options.as_mut().unwrap().show_last = Some(Offset::Fixed(count));
+            }
+        })?);
+        inputs.extend(self.plot_input(bound[first + 2], |p, v| {
+            if let V::Display(mask) = v {
+                p.options.as_mut().unwrap().display = mask;
+            }
+        })?);
+        if formatted {
+            inputs.extend(self.plot_input(bound[first + 3], |p, v| {
+                p.options.as_mut().unwrap().format = plot_format(v.as_str());
+            })?);
+            inputs.extend(self.plot_input(bound[first + 4], |p, v| {
+                p.options.as_mut().unwrap().precision = v.i().map(|v| v.clamp(0, 16) as u8);
+            })?);
+        }
+        Ok(PlotOptions {
+            inputs,
+            editable,
+            show_last,
+            display,
+            format,
+            precision,
+            force_overlay: self.const_num(bound[overlay])?.is_some_and(|v| v != 0.0),
+            trackprice: false,
+            join: false,
+            linestyle: LineStyle::Solid,
+            arrow: None,
+            character: None,
+            auxiliary_colors: false,
+        })
+    }
+
+    /// An omitted auxiliary colour is left to the renderer's default.
+    fn auxiliary_color(&mut self, e: Option<&Expr>) -> R<Option<E>> {
+        e.map(|e| self.expr(e)).transpose()
+    }
+
     fn plot(&mut self, args: &[Arg]) -> R<S> {
         let b = bind(
             "plot",
@@ -3762,42 +4067,46 @@ impl Cx {
             }
         }
         let width = self.const_num(b[3])?.unwrap_or(1.0).clamp(1.0, 10.0) as u8;
-        let style = match self.const_str(b[4])?.as_deref() {
-            Some("plot.style_linebr") => PlotStyle::LineBr,
-            Some("plot.style_stepline" | "plot.style_stepline_diamond" | "plot.style_steplinebr") => {
-                PlotStyle::StepLine
-            }
-            Some("plot.style_histogram") => PlotStyle::Histogram,
-            Some("plot.style_columns") => PlotStyle::Columns,
-            Some("plot.style_area" | "plot.style_areabr") => PlotStyle::Area,
-            Some("plot.style_circles") => PlotStyle::Circles,
-            Some("plot.style_cross") => PlotStyle::Cross,
-            _ => PlotStyle::Line,
-        };
+        let style = plot_style(self.const_str(b[4])?.as_deref());
         let base = self.const_num(b[6])?.unwrap_or(0.0);
-        let offset = match b[7] {
-            Some(e) => {
-                let e = self.expr(e)?;
-                self.offset_of(&e)?
-            }
-            None => Offset::Fixed(0),
-        };
-        let visible = !self.display_none(args)?;
+        let (offset, offset_input) = self.plot_offset(b[7])?;
+        let mut options = self.plot_options(&b, 9, true)?;
+        options.inputs.extend(offset_input);
+        options.inputs.extend(self.plot_input(b[3], |p, v| {
+            p.width = v.f_or(1.0).clamp(1.0, 10.0) as u8;
+        })?);
+        options
+            .inputs
+            .extend(self.plot_input(b[4], |p, v| p.style = plot_style(v.as_str()))?);
+        options.trackprice = self.const_num(b[5])?.is_some_and(|v| v != 0.0);
+        options.join = self.const_num(b[8])?.is_some_and(|v| v != 0.0);
+        options.linestyle = plot_linestyle(self.const_str(b[15])?.as_deref());
+        options
+            .inputs
+            .extend(self.plot_input(b[5], |p, v| p.options.as_mut().unwrap().trackprice = v.truthy())?);
+        options.inputs.extend(self.plot_input(b[6], |p, v| p.base = v.f())?);
+        options
+            .inputs
+            .extend(self.plot_input(b[8], |p, v| p.options.as_mut().unwrap().join = v.truthy())?);
+        options.inputs.extend(self.plot_input(b[15], |p, v| {
+            p.options.as_mut().unwrap().linestyle = plot_linestyle(v.as_str())
+        })?);
         self.plots.push(PlotDef {
             title: self.plot_title(title),
             style,
             palette,
             width,
             offset,
-            visible,
+            visible: options.display.contains(Display::PANE),
             base,
             shape: None,
+            options,
         });
         Ok(S::Plot {
             i: (self.plots.len() - 1) as u16,
             val,
             color,
-            how: PlotHow::Value,
+            text_color: None,
         })
     }
 
@@ -3828,6 +4137,7 @@ impl Cx {
             e => {
                 let e = self.expr(e)?;
                 match self.eval_default(&e) {
+                    Some(V::Display(mask)) => mask.contains(Display::PANE),
                     Some(V::Str(s)) => matches!(s.as_ref(), "display.all" | "display.pane"),
                     _ => true,
                 }
@@ -3895,31 +4205,11 @@ impl Cx {
         let title = self.const_str(b[1])?;
         let style = self.const_str(b[2])?;
         let (kind, ch) = if shape {
-            let k = match style.as_deref() {
-                Some("shape.cross") => ShapeKind::Cross,
-                Some("shape.triangleup") => ShapeKind::TriangleUp,
-                Some("shape.triangledown") => ShapeKind::TriangleDown,
-                Some("shape.flag") => ShapeKind::Flag,
-                Some("shape.circle") => ShapeKind::Circle,
-                Some("shape.arrowup") => ShapeKind::ArrowUp,
-                Some("shape.arrowdown") => ShapeKind::ArrowDown,
-                Some("shape.labelup") => ShapeKind::LabelUp,
-                Some("shape.labeldown") => ShapeKind::LabelDown,
-                Some("shape.square") => ShapeKind::Square,
-                Some("shape.diamond") => ShapeKind::Diamond,
-                _ => ShapeKind::XCross,
-            };
-            (k, String::new())
+            (shape_kind(style.as_deref()), String::new())
         } else {
             (ShapeKind::Char, style.unwrap_or_else(|| "★".into()))
         };
-        let location = match self.const_str(b[3])?.as_deref() {
-            Some("location.belowbar") => Location::BelowBar,
-            Some("location.top") => Location::Top,
-            Some("location.bottom") => Location::Bottom,
-            Some("location.absolute") => Location::Absolute,
-            _ => Location::AboveBar,
-        };
+        let location = shape_location(self.const_str(b[3])?.as_deref());
         let (mut color, mut palette) = self.color_arg(b[4], opentern_series::color::tv::BLUE.0)?;
         if let Some(t) = b[15] {
             let t = self.expr(t)?;
@@ -3931,40 +4221,43 @@ impl Cx {
                 color = Some(self.nat(f, vec![c, t]));
             }
         }
-        let offset = match b[5] {
-            Some(e) => {
-                let e = self.expr(e)?;
-                self.offset_of(&e)?
-            }
-            None => Offset::Fixed(0),
-        };
+        let (offset, offset_input) = self.plot_offset(b[5])?;
         let text = self.const_str(b[6])?.unwrap_or_default();
         let size = Self::shape_size(self.const_str(b[9])?.as_deref());
-        let visible = !self.display_none(args)?;
-        let label = if kind == ShapeKind::Char {
-            if text.is_empty() { ch } else { format!("{ch}\n{text}") }
+        let common = [b[8], b[10], b[11], b[12], b[13], b[14]];
+        let mut options = self.plot_options(&common, 0, true)?;
+        options.inputs.extend(offset_input);
+        options.character = (!shape).then(|| Arc::from(ch));
+        if shape {
+            options.inputs.extend(self.plot_input(b[2], |p, v| {
+                p.shape.as_mut().unwrap().kind = shape_kind(v.as_str());
+            })?);
         } else {
-            text
-        };
+            options.inputs.extend(self.plot_input(b[2], |p, v| {
+                p.options.as_mut().unwrap().character = Some(Arc::from(v.as_str().unwrap_or("★")));
+            })?);
+        }
+        options.inputs.extend(self.plot_input(b[3], |p, v| {
+            p.shape.as_mut().unwrap().location = shape_location(v.as_str());
+        })?);
+        let text_color = self.auxiliary_color(b[7])?;
+        options.auxiliary_colors = text_color.is_some();
         self.plots.push(PlotDef {
             title: self.plot_title(title),
             style: PlotStyle::Shape,
             palette,
             width: 1,
             offset,
-            visible,
+            visible: options.display.contains(Display::PANE),
             base: 0.0,
-            shape: Some((kind, location, label, size)),
+            shape: Some((kind, location, text, size)),
+            options,
         });
         Ok(S::Plot {
             i: (self.plots.len() - 1) as u16,
             val,
             color,
-            how: if location == Location::Absolute {
-                PlotHow::Value
-            } else {
-                PlotHow::Flag
-            },
+            text_color,
         })
     }
 
@@ -3982,6 +4275,9 @@ impl Cx {
                 "editable",
                 "show_last",
                 "display",
+                "format",
+                "precision",
+                "force_overlay",
             ],
             args,
             self.line,
@@ -3992,35 +4288,50 @@ impl Cx {
         let val = self.expr(series)?;
         let title = self.const_str(b[1])?;
         let title = self.plot_title(title);
-        let (_, up) = self.color_arg(b[2], value::opaque(0x4CAF50))?;
-        let (_, down) = self.color_arg(b[3], value::opaque(0xFF5252))?;
-        let offset = match b[4] {
-            Some(e) => {
-                let e = self.expr(e)?;
-                self.offset_of(&e)?
+        let (up_color, up) = self.color_arg(b[2], value::opaque(0x4CAF50))?;
+        let (down_color, down) = self.color_arg(b[3], value::opaque(0xFF5252))?;
+        let (offset, offset_input) = self.plot_offset(b[4])?;
+        let mut options = self.plot_options(&b, 7, true)?;
+        options.inputs.extend(offset_input);
+        options.inputs.extend(self.plot_input(b[5], |p, v| {
+            if let Some(arrow) = &mut p.options.as_mut().unwrap().arrow {
+                arrow.min = v.f().max(0.0) as f32;
             }
-            None => Offset::Fixed(0),
-        };
+        })?);
+        options.inputs.extend(self.plot_input(b[6], |p, v| {
+            if let Some(arrow) = &mut p.options.as_mut().unwrap().arrow {
+                arrow.max = v.f().max(0.0) as f32;
+            }
+        })?);
+        let min = self.const_num(b[5])?.unwrap_or(5.0).max(0.0) as f32;
+        let max = self.const_num(b[6])?.unwrap_or(100.0).max(min as f64) as f32;
         for (suffix, kind, loc, pal) in [
             ("up", ShapeKind::ArrowUp, Location::BelowBar, up),
             ("down", ShapeKind::ArrowDown, Location::AboveBar, down),
         ] {
+            let mut options = options.clone();
+            options.arrow = Some(ArrowSize {
+                min,
+                max,
+                up: kind == ShapeKind::ArrowUp,
+            });
             self.plots.push(PlotDef {
                 title: format!("{title} {suffix}"),
                 style: PlotStyle::Shape,
                 palette: pal,
                 width: 1,
                 offset,
-                visible: true,
+                visible: options.display.contains(Display::PANE),
                 base: 0.0,
                 shape: Some((kind, loc, String::new(), 13.0)),
+                options,
             });
         }
-        Ok(S::Plot {
+        Ok(S::Arrow {
             i: (self.plots.len() - 2) as u16,
             val,
-            color: None,
-            how: PlotHow::Arrow,
+            up: up_color,
+            down: down_color,
         })
     }
 
@@ -4081,17 +4392,29 @@ impl Cx {
         } else {
             PlotStyle::OhlcBar
         };
-        let visible = !self.display_none(args)?;
+        let candle = callee == "plotcandle";
+        let mut common = if candle {
+            let common = [b[7], b[8], b[10], b[11], b[12], b[13]];
+            self.plot_options(&common, 0, true)?
+        } else {
+            self.plot_options(&b, 6, true)?
+        };
+        let wick = if candle { self.auxiliary_color(b[6])? } else { None };
+        let border = if candle { self.auxiliary_color(b[9])? } else { None };
+        common.auxiliary_colors = wick.is_some() || border.is_some();
         for (k, part) in ["", " high", " low", " close"].iter().enumerate() {
+            let mut options = common.clone();
+            options.auxiliary_colors &= k == 0;
             self.plots.push(PlotDef {
                 title: format!("{title}{part}"),
                 style: if k == 0 { style } else { PlotStyle::Hidden },
                 palette: if k == 0 { palette.clone() } else { vec![0] },
                 width: 1,
                 offset: Offset::Fixed(0),
-                visible,
+                visible: options.display.contains(Display::PANE),
                 base: 0.0,
                 shape: None,
+                options,
             });
         }
         Ok(S::Candle {
@@ -4101,6 +4424,8 @@ impl Cx {
             l,
             c,
             color,
+            wick,
+            border,
         })
     }
 
@@ -4259,12 +4584,27 @@ impl Cx {
         let title = self
             .const_str(if gradient { b[6] } else { b[3] })?
             .unwrap_or_else(|| "Background".into());
-        let visible = !self.display_none(&args)?;
+        let display = b[7].map(|expr| self.expr(expr)).transpose()?;
+        let visible = match display.as_ref().and_then(|expr| self.eval_default(expr)) {
+            Some(V::Display(mask)) => mask.contains(Display::PANE),
+            Some(V::Str(name)) => matches!(name.as_ref(), "display.all" | "display.pane"),
+            _ => true,
+        };
+        let visibility = display
+            .as_ref()
+            .and_then(|expr| self.input_expression(expr))
+            .map(|evaluate| {
+                FillVisibility::new(move |inputs| match evaluate(inputs) {
+                    Some(V::Display(mask)) => mask.contains(Display::PANE),
+                    _ => visible,
+                })
+            });
         self.fills.push(FillDef {
             title,
             between,
             palette,
             visible,
+            visibility,
         });
         let i = (self.fills.len() - 1) as u16;
         before.extend(color.map(|color| S::FillColor { i, color }));

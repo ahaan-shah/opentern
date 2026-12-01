@@ -497,6 +497,9 @@ msgstr "4月"
 msgid "Area"
 msgstr "エリア"
 
+msgid "Area with breaks"
+msgstr "途切れのあるエリア"
+
 msgid "Arnaud Legoux Moving Average"
 msgstr "アルノー・ルグー移動平均"
 
@@ -5269,6 +5272,12 @@ msgstr "標準偏差"
 
 msgid "Step line"
 msgstr "ステップライン"
+
+msgid "Step line with breaks"
+msgstr "途切れのあるステップライン"
+
+msgid "Step line with diamonds"
+msgstr "ひし形付きステップライン"
 
 msgid "Step one bar"
 msgstr "1本進める"

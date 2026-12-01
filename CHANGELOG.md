@@ -9,6 +9,7 @@
 
 ### Fixed
 - **Strategies with "recalculate after order is filled" match TradingView in two more cases.** An order sent right after a fill at a bar's open now fills at that same open, not at the next high or low. And a fill at the close (with "fill orders on bar close") no longer runs the script again on that bar, so it sees the new position on the next bar, as on TradingView. Thanks to the author of pull request #8 for the TradingView runs that showed both.
+- **Pine plots look and read as on TradingView.** `display` now picks each place on its own (the chart, the status line, the Data window and the price scale), and a plot follows its `format`, `precision`, `trackprice`, `show_last`, `editable`, `force_overlay` and `linestyle`. Step line with diamonds, Step line with breaks and Area with breaks are drawn as such, `plotarrow` sizes its arrows by value, `plotcandle` takes wick and border colours, and settings that come from inputs update as you change them. Thanks to the author of pull request #20.
 
 ## 0.3.10 (2026-11-30)
 

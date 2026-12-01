@@ -14,6 +14,7 @@ pub enum V {
     Float(f64),
     /// 0xRRGGBBAA.
     Color(u32),
+    Display(opentern_series::study::Display),
     Str(Arc<str>),
     Tuple(Arc<[V]>),
     /// A heap object (array, map, matrix, user type, drawing).
@@ -104,6 +105,7 @@ impl V {
             V::Str(_) => "string",
             V::Tuple(_) => "tuple",
             V::Ref(_) => "object",
+            V::Display(_) => "plot_display",
         }
     }
 
@@ -113,6 +115,7 @@ impl V {
             (V::Na, _) | (_, V::Na) => false,
             (V::Str(a), V::Str(b)) => a == b,
             (V::Color(a), V::Color(b)) => a == b,
+            (V::Display(a), V::Display(b)) => a == b,
             (V::Bool(a), V::Bool(b)) => a == b,
             (V::Int(a), V::Int(b)) => a == b,
             (V::Ref(a), V::Ref(b)) => a == b,

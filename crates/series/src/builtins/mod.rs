@@ -121,6 +121,7 @@ pub(crate) fn line(title: &'static str, color: Rgba) -> PlotSpec {
         visible: true,
         base: 0.0,
         shape: None,
+        options: None,
     }
 }
 
@@ -175,6 +176,7 @@ pub(crate) fn fill_h(title: &'static str, a: usize, b: usize, color: Rgba) -> Fi
         between: FillBetween::HLines(a, b),
         colors: vec![("Color", color)],
         visible: true,
+        visibility: None,
     }
 }
 
@@ -184,6 +186,7 @@ pub(crate) fn fill_p(title: &'static str, a: usize, b: usize, color: Rgba) -> Fi
         between: FillBetween::Plots(a, b),
         colors: vec![("Color", color)],
         visible: true,
+        visibility: None,
     }
 }
 

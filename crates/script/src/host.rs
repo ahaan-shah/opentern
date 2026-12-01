@@ -508,6 +508,7 @@ impl Decl {
                 visible: true,
                 base: 0.0,
                 shape: None,
+                options: None,
             })
             .collect();
         let hlines = self

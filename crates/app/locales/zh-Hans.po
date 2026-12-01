@@ -497,6 +497,9 @@ msgstr "四月"
 msgid "Area"
 msgstr "面积图"
 
+msgid "Area with breaks"
+msgstr "带间断的区域"
+
 msgid "Arnaud Legoux Moving Average"
 msgstr "Arnaud Legoux 移动平均线"
 
@@ -5269,6 +5272,12 @@ msgstr "标准差"
 
 msgid "Step line"
 msgstr "阶梯线"
+
+msgid "Step line with breaks"
+msgstr "带间断的阶梯线"
+
+msgid "Step line with diamonds"
+msgstr "带斜方形标记的阶梯线"
 
 msgid "Step one bar"
 msgstr "前进一根 K 线"
