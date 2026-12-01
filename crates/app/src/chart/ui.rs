@@ -2525,6 +2525,54 @@ fn draw_series(p: &Painter, chart: &Chart, y: &YMap, x: &XMap, first: usize, las
     }
 }
 
+/// One bar's piece of a gradient fill between two plots: strips whose
+/// colour runs from the top colour at the top value to the bottom colour
+/// at the bottom value (held beyond them), as on TradingView.
+fn gradient_band(
+    mesh: &mut Mesh,
+    x: &XMap,
+    y: &YMap,
+    (j0, a0, b0): (usize, f64, f64),
+    (j1, a1, b1): (usize, f64, f64),
+    ((top, top_c), (bottom, bottom_c)): ((f64, Color32), (f64, Color32)),
+) {
+    const STRIPS: usize = 8;
+    let at = |v: f64| {
+        let t = if top == bottom {
+            0.0
+        } else {
+            ((top - v) / (top - bottom)).clamp(0.0, 1.0) as f32
+        };
+        lerp_color(top_c, bottom_c, t)
+    };
+    let (x0, x1) = (x.x(j0 as f64), x.x(j1 as f64));
+    let edge = |u: f64| {
+        let (v0, v1) = (a0 + (b0 - a0) * u, a1 + (b1 - a1) * u);
+        [(pos2(x0, y.y(v0)), at(v0)), (pos2(x1, y.y(v1)), at(v1))]
+    };
+    let mut prev = edge(0.0);
+    for k in 1..=STRIPS {
+        let next = edge(k as f64 / STRIPS as f64);
+        let i = mesh.vertices.len() as u32;
+        for (pos, c) in [prev[0], prev[1], next[1], next[0]] {
+            mesh.colored_vertex(pos, c);
+        }
+        mesh.add_triangle(i, i + 1, i + 2);
+        mesh.add_triangle(i, i + 2, i + 3);
+        prev = next;
+    }
+}
+
+fn lerp_color(a: Color32, b: Color32, t: f32) -> Color32 {
+    let mix = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
+    Color32::from_rgba_premultiplied(
+        mix(a.r(), b.r()),
+        mix(a.g(), b.g()),
+        mix(a.b(), b.b()),
+        mix(a.a(), b.a()),
+    )
+}
+
 #[allow(clippy::too_many_arguments)]
 fn draw_study_fills(
     p: &Painter,
@@ -2540,7 +2588,8 @@ fn draw_study_fills(
     let meta = s.meta();
     for (fi, f) in meta.fills.iter().enumerate() {
         let look = &s.look.fills[fi];
-        if !look.visible(s.inst.fill_visible(fi)) {
+        let resolved = s.inst.fill_visible(fi);
+        if !(if f.editable { look.visible(resolved) } else { resolved }) {
             continue;
         }
         match f.between {
@@ -2558,17 +2607,42 @@ fn draw_study_fills(
                 let pb: std::collections::HashMap<usize, f64> = plot_points(s, b, first.saturating_sub(1), last + 1, n)
                     .map(|(j, v, _)| (j, v))
                     .collect();
+                // Bars where both plots have a value; `fillgaps` bridges the rest.
+                let both: Vec<(usize, f64, f64)> = pa
+                    .iter()
+                    .filter_map(|&(j, va, _)| Some((j, va, *pb.get(&j)?)))
+                    .collect();
                 let off_a = s.inst.plot_offset(a);
+                let src_of = |j: usize| usize::try_from(j as i64 - off_a).ok();
+                let start = f.show_last.map_or(0, |k| n.saturating_sub(k));
+                let ends = |j: usize| {
+                    let [top, bottom] = f.gradient?;
+                    let src = src_of(j)?;
+                    let value = |k: usize| s.inst.out.plots[k].get(src).copied().filter(|v| v.is_finite());
+                    let color = |k: usize| {
+                        let raw = s.inst.out.raw[k].get(src).copied().unwrap_or(0);
+                        let c = if raw != 0 {
+                            Col::Raw(raw)
+                        } else {
+                            Col::Pal(s.inst.out.colors[k].get(src).copied().unwrap_or(0))
+                        };
+                        look_color(s, k, c)
+                    };
+                    Some(((value(top)?, color(top)?), (value(bottom)?, color(bottom)?)))
+                };
                 let mut mesh = Mesh::default();
-                for w in pa.windows(2) {
-                    let ((j0, a0, _), (j1, a1, _)) = (w[0], w[1]);
-                    if j1 != j0 + 1 {
+                for w in both.windows(2) {
+                    let ((j0, a0, b0), (j1, a1, b1)) = (w[0], w[1]);
+                    if (j1 != j0 + 1 && !f.fill_gaps) || src_of(j1).is_none_or(|src| src < start) {
                         continue;
                     }
-                    let (Some(&b0), Some(&b1)) = (pb.get(&j0), pb.get(&j1)) else {
+                    if f.gradient.is_some() {
+                        if let Some(g) = ends(j0) {
+                            gradient_band(&mut mesh, x, y, (j0, a0, b0), (j1, a1, b1), g);
+                        }
                         continue;
-                    };
-                    let src = (j0 as i64 - off_a).max(0) as usize;
+                    }
+                    let src = src_of(j0).unwrap_or(0);
                     let ci = s.inst.out.fills[fi].get(src).copied().unwrap_or(0) as usize;
                     let raw = s
                         .inst
@@ -4260,6 +4334,78 @@ plot(close, show_last=1, offset=-99999, trackprice=true)
         });
         out.textures_delta.clear();
         out.shapes.into_iter().map(|clipped| clipped.shape).collect()
+    }
+
+    /// The fills' mesh triangles for a study on pane 7, and their colours.
+    fn fill_mesh(s: &StudyView, bars: &[Bar]) -> Vec<Vec<Color32>> {
+        let ctx = egui::Context::default();
+        let mut out = ctx.run_ui(Default::default(), |ui| {
+            let rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(100.0, 100.0));
+            let x = XMap {
+                right: 90.0,
+                right_index: 4.0,
+                bar_w: 20.0,
+            };
+            let y = YMap {
+                top: 0.0,
+                bottom: 100.0,
+                lo: 0.0,
+                hi: 20.0,
+                log: false,
+            };
+            draw_study_fills(ui.painter(), s, &y, &x, 0, 4, bars.len(), 1.0, rect);
+        });
+        out.textures_delta.clear();
+        out.shapes
+            .into_iter()
+            .filter_map(|c| match c.shape {
+                egui::Shape::Mesh(m) => Some(m.vertices.iter().map(|v| v.color).collect()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// TradingView's gradient fill: top colour at the top value, bottom
+    /// colour at the bottom value, not just the top colour.
+    #[test]
+    fn gradient_fills_run_from_top_to_bottom_colour() {
+        let (s, bars) = study(
+            r#"//@version=6
+indicator("Gradient")
+a = plot(high)
+b = plot(low)
+fill(a, b, top_value=high, bottom_value=low, top_color=color.red, bottom_color=color.blue)
+"#,
+        );
+        let meshes = fill_mesh(&s, &bars);
+        let colors: Vec<Color32> = meshes.concat();
+        assert!(!colors.is_empty());
+        // Pine's color.red and color.blue.
+        let (red, blue) = (
+            c32(opentern_series::Rgba(0xF23645FF)),
+            c32(opentern_series::Rgba(0x2196F3FF)),
+        );
+        assert!(colors.contains(&red) && colors.contains(&blue), "{colors:?}");
+        // Nothing shows the hidden top and bottom values.
+        assert_eq!(s.meta().fills[0].gradient, Some([2, 3]));
+        assert!(!s.plot_shown(2, Display::STATUS_LINE) && !s.plot_shown(3, Display::DATA_WINDOW));
+    }
+
+    #[test]
+    fn fills_follow_fillgaps_and_show_last() {
+        let source = |extra: &str| {
+            format!(
+                "//@version=6\nindicator(\"Gaps\")\na = plot(bar_index == 2 ? na : high)\nb = plot(low)\nfill(a, b, color=color.red{extra})\n"
+            )
+        };
+        let quads = |extra: &str| {
+            let (s, bars) = study(&source(extra));
+            fill_mesh(&s, &bars).concat().len() / 6
+        };
+        // Bars 0-1 and 3-4 join; bar 2 is a gap.
+        assert_eq!(quads(""), 2);
+        assert_eq!(quads(", fillgaps=true"), 3);
+        assert_eq!(quads(", show_last=2"), 1);
     }
 
     /// Background bands drawn for a study on pane 7, as (bar, colour).

@@ -459,6 +459,15 @@ pub struct FillSpec {
     pub colors: Vec<(&'static str, Rgba)>,
     pub visible: bool,
     pub visibility: Option<FillVisibility>,
+    /// Pine's gradient fill: the hidden plots holding its top and bottom
+    /// values, their colours the top and bottom colours each bar.
+    pub gradient: Option<[usize; 2]>,
+    /// Pine's `fillgaps`: bridge bars where a plot is `na`.
+    pub fill_gaps: bool,
+    /// Pine's `show_last`: only the last this many bars.
+    pub show_last: Option<usize>,
+    /// Pine's `editable`: false keeps it out of the Style tab.
+    pub editable: bool,
 }
 
 impl FillSpec {

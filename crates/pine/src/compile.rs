@@ -389,6 +389,10 @@ pub(crate) struct FillDef {
     pub palette: Vec<u32>,
     pub visible: bool,
     pub visibility: Option<FillVisibility>,
+    pub gradient: Option<[usize; 2]>,
+    pub fill_gaps: bool,
+    pub show_last: Option<usize>,
+    pub editable: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -883,6 +887,10 @@ pub(crate) fn meta(p: &Program, file: &str) -> &'static Meta {
             colors: pal(&f.palette, "Color"),
             visible: f.visible,
             visibility: f.visibility.clone(),
+            gradient: f.gradient,
+            fill_gaps: f.fill_gaps,
+            show_last: f.show_last,
+            editable: f.editable,
         })
         .collect();
     Box::leak(Box::new(Meta {
@@ -4587,9 +4595,45 @@ impl Cx {
             _ => return Err(self.err("fill() needs two plots or two hlines, not one of each.")),
         };
         let default = value::with_transp(value::opaque(0x2196F3), 90.0);
-        // Gradient fills use the top colour.
-        let colour_arg = if gradient { b[4].or(b[5]) } else { b[2] };
+        // A gradient's top and bottom values go into hidden plots, their
+        // colours each bar's top and bottom colours.
+        let mut gradient_plots = None;
+        if gradient {
+            let mut ends = [0; 2];
+            for (k, (value, color)) in [(b[2], b[4]), (b[3], b[5])].into_iter().enumerate() {
+                let Some(value) = value else {
+                    return Err(self.err("A gradient fill needs top_value and bottom_value."));
+                };
+                let val = self.expr(value)?;
+                let (color, palette) = self.color_arg(color, default)?;
+                let mut options = self.plot_options(&[None; 4], 0, false)?;
+                options.display = Display::NONE;
+                self.plots.push(PlotDef {
+                    title: if k == 0 { "Gradient top" } else { "Gradient bottom" }.into(),
+                    style: PlotStyle::Hidden,
+                    palette,
+                    width: 1,
+                    offset: Offset::Fixed(0),
+                    visible: false,
+                    base: 0.0,
+                    shape: None,
+                    options,
+                });
+                ends[k] = self.plots.len() - 1;
+                before.push(S::Plot {
+                    i: ends[k] as u16,
+                    val,
+                    color,
+                    text_color: None,
+                });
+            }
+            gradient_plots = Some(ends);
+        }
+        let colour_arg = if gradient { None } else { b[2] };
         let (mut color, mut palette) = self.color_arg(colour_arg, default)?;
+        if gradient {
+            palette.clear();
+        }
         if !gradient && let Some(t) = b[8] {
             let t = self.expr(t)?;
             if let Some(tv) = self.const_or_default(&t) {
@@ -4618,12 +4662,24 @@ impl Cx {
                     _ => visible,
                 })
             });
+        let (editable, show_last, fill_gaps) = if gradient {
+            (b[9], None, b[8])
+        } else {
+            (b[4], b[5], b[6])
+        };
+        let editable = self.const_num(editable)?.is_none_or(|v| v != 0.0);
+        let show_last = self.const_num(show_last)?.map(|v| v.max(0.0) as usize);
+        let fill_gaps = self.const_num(fill_gaps)?.is_some_and(|v| v != 0.0);
         self.fills.push(FillDef {
             title,
             between,
             palette,
             visible,
             visibility,
+            gradient: gradient_plots,
+            fill_gaps,
+            show_last,
+            editable,
         });
         let i = (self.fills.len() - 1) as u16;
         before.extend(color.map(|color| S::FillColor { i, color }));

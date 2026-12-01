@@ -408,10 +408,13 @@ impl StudySettings {
                 });
             });
         }
-        if !meta.fills.is_empty() {
+        if meta.fills.iter().any(|f| f.editable) {
             section(ui, t, tr("Fills"));
         }
         for (i, spec) in meta.fills.iter().enumerate() {
+            if !spec.editable {
+                continue;
+            }
             let f = &mut self.look.fills[i];
             ui.horizontal(|ui| {
                 let mut visible = f.visible(spec.visible_with(&self.inputs));
@@ -420,7 +423,8 @@ impl StudySettings {
                     changed = true;
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    for c in f.colors.iter_mut().rev() {
+                    // A gradient's colours come from the script each bar.
+                    for c in f.colors.iter_mut().rev().filter(|_| spec.gradient.is_none()) {
                         changed |= color_button(ui, t, c);
                     }
                 });

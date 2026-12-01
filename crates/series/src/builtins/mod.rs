@@ -177,6 +177,10 @@ pub(crate) fn fill_h(title: &'static str, a: usize, b: usize, color: Rgba) -> Fi
         colors: vec![("Color", color)],
         visible: true,
         visibility: None,
+        gradient: None,
+        fill_gaps: false,
+        show_last: None,
+        editable: true,
     }
 }
 
@@ -187,6 +191,10 @@ pub(crate) fn fill_p(title: &'static str, a: usize, b: usize, color: Rgba) -> Fi
         colors: vec![("Color", color)],
         visible: true,
         visibility: None,
+        gradient: None,
+        fill_gaps: false,
+        show_last: None,
+        editable: true,
     }
 }
 
