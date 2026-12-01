@@ -78,7 +78,7 @@ every trade size agree to the cent.
 - The **Strategy Lab**: a grid, random or Bayesian optimizer with a heatmap,
   walk-forward analysis, Monte Carlo and portfolio backtests across a watchlist.
 
-<img src="site/media/agent.webp" alt="Claude beside the chart, after building a strategy" width="900">
+<img src="site/media/agent.webp" alt="Claude Code beside the chart, after writing a strategy and reading its Strategy Report" width="900">
 
 **An agent beside the chart.** If you use [Claude Code](https://claude.com/claude-code)
 OpenAI's [Codex CLI](https://github.com/openai/codex) or Google's

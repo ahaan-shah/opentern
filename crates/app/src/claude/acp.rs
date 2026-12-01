@@ -88,6 +88,8 @@ struct State {
     open: HashMap<String, (Value, Value)>,
     /// Tool calls by id: (step name, input), kept for their results.
     calls: HashMap<String, (String, Value)>,
+    /// Tool calls that name the app's server outright (`surely_ours`).
+    ours: std::collections::HashSet<String>,
     /// Tokens this turn, when agy reports them only in updates.
     usage: Usage,
     /// agy's slash commands were written to the log.
@@ -602,6 +604,37 @@ fn own_tool(title: &str, call: &Value) -> Option<String> {
     None
 }
 
+/// Whether a tool call names the app's own server outright
+/// ("Run mcp_opentern_get_chart", "opentern/get_chart", …). Only these are
+/// allowed without asking in Auto: a bare "snapshot" could be another MCP
+/// server's tool, which `own_tool` would still show by our name.
+fn surely_ours(call: &Value) -> bool {
+    if call["kind"] != "other" && !call["kind"].is_null() {
+        return false;
+    }
+    let names = [call["title"].as_str(), call["_meta"]["toolName"].as_str()];
+    names.into_iter().flatten().any(|t| {
+        t.split_whitespace().any(|w| {
+            [
+                format!("mcp_{SERVER}_"),
+                format!("mcp__{SERVER}__"),
+                format!("{SERVER}/"),
+                format!("{SERVER}:"),
+                format!("{SERVER}."),
+            ]
+            .iter()
+            .filter_map(|p| w.strip_prefix(p.as_str()))
+            .any(|name| {
+                super::tools::specs()
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .any(|s| s["name"].as_str() == Some(name))
+            })
+        })
+    })
+}
+
 /// ACP diff content as `+ ` / `- ` lines for the approval card.
 fn diff_of(content: &Value) -> String {
     let mut out = Vec::new();
@@ -873,8 +906,12 @@ fn handle(v: &Value, stdin: &Mutex<ChildStdin>, st: &mut State) -> Vec<Event> {
                     Some(k) if call["kind"].is_null() && call["title"].is_null() => k,
                     _ => step(call),
                 };
-                // Auto: the app's own tools go ahead (see the top of the file).
+                // Auto: the app's own tools go ahead (see the top of the file),
+                // only when the call names our server outright.
+                let ours = surely_ours(call)
+                    || (call["title"].is_null() && call["toolCallId"].as_str().is_some_and(|i| st.ours.contains(i)));
                 if st.mode == Mode::Auto
+                    && ours
                     && tool.starts_with(&format!("mcp__{SERVER}__"))
                     && let Some(o) = choose(&p["options"], true, false)
                 {
@@ -927,6 +964,9 @@ fn handle(v: &Value, stdin: &Mutex<ChildStdin>, st: &mut State) -> Vec<Event> {
             let id = u["toolCallId"].as_str().unwrap_or("").to_string();
             let (name, input) = step(u);
             st.calls.insert(id.clone(), (name.clone(), input.clone()));
+            if surely_ours(u) {
+                st.ours.insert(id.clone());
+            }
             if name != "Think" {
                 out.push(Event::ToolUse {
                     id: id.clone(),
@@ -1128,18 +1168,21 @@ impl Mcp {
 }
 
 /// One HTTP request: (method, headers in lower case, body).
-fn http_request(r: &mut BufReader<TcpStream>) -> Option<(String, HashMap<String, String>, Vec<u8>)> {
+/// One line of at most 8 KB (a longer one ends the connection).
+fn line_of(r: &mut BufReader<TcpStream>) -> Option<String> {
     let mut line = String::new();
-    if r.read_line(&mut line).ok()? == 0 {
-        return None;
-    }
+    let n = r.by_ref().take(8192).read_line(&mut line).ok()?;
+    (n > 0 && line.ends_with('\n')).then_some(line)
+}
+
+fn http_request(r: &mut BufReader<TcpStream>) -> Option<(String, HashMap<String, String>, Vec<u8>)> {
+    let line = line_of(r)?;
     let method = line.split_whitespace().next()?.to_string();
     let path = line.split_whitespace().nth(1)?.to_string();
     let mut headers = HashMap::new();
     headers.insert(":path".to_string(), path);
     loop {
-        let mut h = String::new();
-        r.read_line(&mut h).ok()?;
+        let h = line_of(r)?;
         let h = h.trim_end();
         if h.is_empty() {
             break;
@@ -1175,6 +1218,11 @@ fn respond(s: &mut TcpStream, status: &str, body: Option<&Value>) -> std::io::Re
     s.flush()
 }
 
+/// Compares in time that doesn't depend on where they differ.
+fn same(a: &[u8], b: &[u8]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).fold(0u8, |d, (x, y)| d | (x ^ y)) == 0
+}
+
 fn serve(
     conn: TcpStream,
     secret: &str,
@@ -1189,7 +1237,7 @@ fn serve(
     while let Some((method, headers, body)) = http_request(&mut r) {
         let ok = headers
             .get("authorization")
-            .is_some_and(|a| *a == format!("Bearer {secret}"))
+            .is_some_and(|a| same(a.as_bytes(), format!("Bearer {secret}").as_bytes()))
             && headers.get(":path").is_some_and(|p| p == "/mcp");
         let sent = if !ok {
             respond(&mut out, "401 Unauthorized", None)
@@ -1287,6 +1335,20 @@ mod tests {
         // A shell call named like a tool is still a shell call.
         let (n, _) = step(&json!({"kind": "execute", "title": "get_chart", "rawInput": {"command": "echo"}}));
         assert_eq!(n, "Bash");
+    }
+
+    #[test]
+    fn only_calls_that_name_our_server_go_ahead_unasked() {
+        let call = |title: &str| json!({"kind": "other", "title": title});
+        assert!(surely_ours(&call("Run mcp_opentern_snapshot")));
+        assert!(surely_ours(&call("opentern/get_chart")));
+        // Another server's tool with one of our names.
+        assert!(!surely_ours(&call("snapshot")));
+        assert!(!surely_ours(&call("other/snapshot")));
+        assert!(!surely_ours(&call("Run mcp_other_snapshot")));
+        assert!(!surely_ours(&call("Run mcp_opentern_not_a_tool")));
+        // A shell call is never ours.
+        assert!(!surely_ours(&json!({"kind": "execute", "title": "opentern/get_chart"})));
     }
 
     #[test]

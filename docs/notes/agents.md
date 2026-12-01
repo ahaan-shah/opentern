@@ -383,6 +383,14 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   on the free plan were Google's "HTTP 503: No capacity available for model
   gemini-4-hydrogen-high", retried by agy (its log:
   `~/.gemini/antigravity-cli/log/acp-worker-*.log`).
+- **Review (1 Dec 2026):** Auto answers agy's ask only when the call names our
+  server outright (`surely_ours`: "Run mcp_opentern_<tool>", "opentern/<tool>",
+  …), never on a bare tool name another MCP server in agy could share. The MCP
+  server reads lines of at most 8 KB, compares the secret in constant time, and
+  needs it on every request (a browser's CORS preflight gets 401, so web pages
+  can't call it). The secret lives only in memory and agy's `session/new`; it
+  dies with the chat's process (new port and secret each time). Logs carry
+  names only (`agy session`, `agy commands`).
 - Checked live with the maintainer's agy: a turn, tool calls through the HTTP
   MCP server, Auto mode. Not yet: the model option's shape (the menu listed
   agy's models), resume of an older chat, the API-key path. `live_signed_in` (ignored) asks the installed agy whether it's

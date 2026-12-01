@@ -211,6 +211,11 @@ h1 { font-size: clamp(36px, 5vw, 60px); line-height: 1.08; }
   transition: background .15s, color .15s;
 }
 .tabs button:hover { background: var(--wash); color: var(--text); }
+/* The agents' tabs carry each agent's logo. */
+.agents { --tabs: 190px; }
+.agents > .sub { position: relative; left: calc((var(--tabs) + var(--tabs-gap)) / 2); }
+.agent-tabs button { display: flex; align-items: center; gap: 10px; padding: 11px 14px; }
+.agent-tabs img, .agent-tabs svg { flex: none; width: 20px; height: 20px; }
 .tabs button[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 13%, transparent); color: var(--accent-text); font-weight: 500; }
 .tabs button:focus-visible, .seg button:focus-visible, .copy:focus-visible, .nav:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .frames {
@@ -332,6 +337,7 @@ footer a { color: var(--text2); }
   .facts { grid-template-columns: 1fr 1fr; }
   .tour { --side: 16px; }
   .tour > h2 { padding-left: 0; }
+  .agents > .sub { left: 0; }
   .tour-body { grid-template-columns: 1fr; gap: 16px; }
   .tabs {
     flex-direction: row; overflow-x: auto; gap: 4px;
