@@ -291,27 +291,27 @@ fn autoscale_plot(
     if spec.pane(s.pane) != pane || !s.plot_shown(plot, Display::PANE) {
         return;
     }
-    let style = s.look.plots[plot].style_for(&s.meta().plots[plot], spec);
-    if spec.options.is_some() && style == PlotStyle::Hidden {
+    let style = s.look.plots[plot].style(spec);
+    if style == PlotStyle::Hidden {
         return;
     }
+    // Shapes away from the price don't stretch the scale.
     if spec.style == PlotStyle::Shape
-        && (spec.options.is_none()
-            || spec
-                .shape
-                .as_ref()
-                .is_none_or(|shape| shape.location != Location::Absolute))
+        && spec
+            .shape
+            .as_ref()
+            .is_none_or(|shape| shape.location != Location::Absolute)
     {
         return;
     }
-    if spec.options.is_some() && matches!(style, PlotStyle::Area | PlotStyle::Columns | PlotStyle::Histogram) {
+    if matches!(style, PlotStyle::Area | PlotStyle::Columns | PlotStyle::Histogram) {
         grow(spec.base);
     }
     if let Some(src) = tracked_source(s, plot, len) {
         grow(s.inst.out.plots[plot][src]);
     }
     for (j, v, _) in visible_plot_points(s, plot, first, last, len) {
-        if spec.options.is_some() && matches!(spec.style, PlotStyle::Candle | PlotStyle::OhlcBar) {
+        if matches!(spec.style, PlotStyle::Candle | PlotStyle::OhlcBar) {
             if let Some(values) = s.plot_source(plot, j, len).and_then(|src| ohlc(s, plot, src)) {
                 for value in values {
                     grow(value);
@@ -1210,8 +1210,8 @@ pub fn show(
             .filter(|s| s.pane == 0 && s.shown(chart.tf) && s.meta().placement == Placement::Bottom)
         {
             let mut vmax = 0.0f64;
-            for (pi, look) in s.look.plots.iter().enumerate() {
-                if look.visible {
+            for pi in 0..s.look.plots.len() {
+                if s.plot_shown(pi, Display::PANE) {
                     for (_, v, _) in plot_points(s, pi, first, last, n) {
                         vmax = vmax.max(v);
                     }
@@ -1477,7 +1477,7 @@ pub fn show(
                     let col = c32(*look.colors.get(ci).unwrap_or(&look.colors[0])).to_opaque();
                     let fmt = value_format(chart, spec.format(s.meta().format));
                     let yy = g.y.y(v);
-                    let yy = if spec.options.is_some() && !s.plot_shown(pi, Display::PANE) {
+                    let yy = if !s.plot_shown(pi, Display::PANE) {
                         yy.clamp(g.rect.top(), g.rect.bottom())
                     } else {
                         yy
@@ -2493,7 +2493,7 @@ fn draw_study_fills(
     let meta = s.meta();
     for (fi, f) in meta.fills.iter().enumerate() {
         let look = &s.look.fills[fi];
-        if !look.visible_for(f, s.inst.fill_visible(fi)) {
+        if !look.visible(s.inst.fill_visible(fi)) {
             continue;
         }
         match f.between {
@@ -2590,9 +2590,8 @@ fn draw_study(
             Col::Pal(ci) => c32(*look.colors.get(ci as usize).unwrap_or(&look.colors[0])),
             Col::Raw(r) => c32(opentern_series::Rgba(r)),
         };
-        let declared = &s.meta().plots[pi];
-        let style = look.style_for(declared, spec);
-        let width = look.width_for(declared, spec) as f32;
+        let style = look.style(spec);
+        let width = look.width(spec) as f32;
         let options = spec.options.as_ref();
         let pts: Vec<(usize, f64, Col)> = visible_plot_points(s, pi, first, last, n).collect();
         if let Some(src) = tracked_source(s, pi, n) {
@@ -2655,7 +2654,7 @@ fn draw_study(
                         }
                     }
                     if step && let Some(lp) = run.last().copied() {
-                        run.extend(step_turn(lp, pt, options.is_some()));
+                        run.extend(step_turn(lp, pt));
                         if style == PlotStyle::StepLineDiamond && lp.y != pt.y {
                             let d = width.max(2.0);
                             p.add(egui::Shape::convex_polygon(
@@ -2843,7 +2842,8 @@ fn draw_study(
                         .fold(0.0, f64::max)
                 });
                 for (j, v, ci) in pts {
-                    if options.is_some() && shape.location != Location::Absolute && v == 0.0 {
+                    // Away from the price, a shape marks a true (non-zero) value.
+                    if shape.location != Location::Absolute && v == 0.0 {
                         continue;
                     }
                     let Some(src) = s.plot_source(pi, j, n) else { continue };
@@ -3251,8 +3251,9 @@ fn draw_paper(p: &Painter, lines: &[super::PaperLine], drag: Option<(u64, f64)>,
 
 /// One `plotshape`/`plotchar` marker.
 #[allow(clippy::too_many_arguments)]
-fn step_turn(from: Pos2, to: Pos2, midpoint: bool) -> [Pos2; 2] {
-    let x = if midpoint { (from.x + to.x) / 2.0 } else { to.x };
+/// A step line turns halfway between bars, as on TradingView.
+fn step_turn(from: Pos2, to: Pos2) -> [Pos2; 2] {
+    let x = (from.x + to.x) / 2.0;
     [pos2(x, from.y), pos2(x, to.y)]
 }
 
@@ -3839,7 +3840,7 @@ fn legend(
             {
                 for (pi, look) in s.look.plots.iter().enumerate() {
                     let spec = s.inst.plot_spec(pi);
-                    if !s.plot_shown(pi, Display::STATUS_LINE) || (spec.options.is_some() && !s.shown(chart.tf)) {
+                    if !s.plot_shown(pi, Display::STATUS_LINE) || !s.shown(chart.tf) {
                         continue;
                     }
                     let fmt = value_format(chart, spec.format(s.meta().format));
@@ -4134,7 +4135,8 @@ plot(close, display=display.none)
 
         // Port a pre-mask layout where the status-only plot had visible=false.
         let mut saved = s.look.clone();
-        saved.plots[0].visible = false;
+        saved.version = 0;
+        saved.plots[0].visible = Some(false);
         let restored = saved.fitted(s.meta(), &s.inst.inputs);
         assert_eq!(
             restored.plots[0].display(s.inst.plot_spec(0)),
@@ -4170,8 +4172,7 @@ plot(close, show_last=1, offset=-99999, trackprice=true)
         assert!(bounds(&s, 5, 7).is_empty());
         assert!(!s.inst.plot_spec(7).editable());
         let mut overridden = s.look.clone();
-        overridden.plots[7].visible = false;
-        overridden.plots[7].display_override = Some(false);
+        overridden.plots[7].visible = Some(false);
         assert!(
             overridden.fitted(s.meta(), &s.inst.inputs).plots[7]
                 .display(s.inst.plot_spec(7))
@@ -4323,8 +4324,8 @@ plot(bar_index == 2 ? na : close, linewidth=changed ? 4 : 1,
         assert_eq!(s.plot_source(0, 1, bars.len()), Some(0));
 
         // Choosing the old defaults manually while the input has changed still sets an override.
-        s.look.plots[0].style_override = Some(PlotStyle::Line);
-        s.look.plots[0].width_override = Some(1);
+        s.look.plots[0].style = Some(PlotStyle::Line);
+        s.look.plots[0].width = Some(1);
         let saved = serde_json::to_string(&s.look).unwrap();
         let restored: super::super::style::StudyLook = serde_json::from_str(&saved).unwrap();
         s.look = restored.fitted(s.meta(), &s.inst.inputs);
@@ -4334,7 +4335,7 @@ plot(bar_index == 2 ? na : close, linewidth=changed ? 4 : 1,
     #[test]
     fn step_turn_and_arrow_lengths_are_deterministic() {
         assert_eq!(
-            step_turn(pos2(0.0, 10.0), pos2(6.0, 15.0), true),
+            step_turn(pos2(0.0, 10.0), pos2(6.0, 15.0)),
             [pos2(3.0, 10.0), pos2(3.0, 15.0)]
         );
         assert_eq!(arrow_length(10.0, 10.0, 4.0, 24.0), 24.0);

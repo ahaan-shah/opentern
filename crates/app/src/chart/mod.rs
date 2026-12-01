@@ -2633,7 +2633,7 @@ mod tests {
         let mut c = chart();
         add(&mut c, "bb");
         let rsi = add(&mut c, "rsi");
-        c.study_mut(rsi).unwrap().look.plots[0].width = 3;
+        c.study_mut(rsi).unwrap().look.plots[0].width = Some(3);
         c.style.up_body = opentern_series::Rgba::hex(0x123456);
         let json = serde_json::to_string(&c.state()).unwrap();
         let back = Chart::from_state(2, serde_json::from_str(&json).unwrap());
@@ -2641,12 +2641,31 @@ mod tests {
         assert_eq!(back.panes.len(), 2);
         assert_eq!(back.style.up_body, c.style.up_body);
         let r = back.studies.iter().find(|s| s.meta().id == "rsi").unwrap();
-        assert_eq!(r.look.plots[0].width, 3);
+        assert_eq!(r.look.plots[0].width, Some(3));
         // A layout naming a study that doesn't exist still loads.
         let json = json.replace("\"rsi\"", "\"no-such-study\"");
         let back = Chart::from_state(3, serde_json::from_str(&json).unwrap());
         assert_eq!(back.studies.len(), 1);
         assert_eq!(back.panes.len(), 1);
+    }
+
+    /// A look saved by 0.3.10 and earlier holds every value; only the ones
+    /// that differ from the indicator's own count as the user's.
+    #[test]
+    fn older_looks_keep_only_real_changes() {
+        let meta = by_id("rsi").unwrap();
+        let mut look = serde_json::to_value(StudyLook::defaults(meta)).unwrap();
+        look.as_object_mut().unwrap().remove("version");
+        let plot = &mut look["plots"][0];
+        plot["visible"] = true.into();
+        plot["width"] = 3.into();
+        plot["style"] = serde_json::to_value(meta.plots[0].style).unwrap();
+        let old: StudyLook = serde_json::from_value(look).unwrap();
+        let fitted = old.fitted(meta, &meta.default_inputs());
+        assert_eq!(fitted.plots[0].visible, None);
+        assert_eq!(fitted.plots[0].style, None);
+        assert_eq!(fitted.plots[0].width, Some(3));
+        assert_eq!(fitted.version, StudyLook::defaults(meta).version);
     }
 
     #[test]
@@ -2673,9 +2692,9 @@ plot(open, editable=false)
         let study = c.study_mut(uid).unwrap();
         assert!(study.inst.plot_spec(0).editable());
         let look = &mut study.look.plots[0];
-        look.style_override = Some(PlotStyle::LineBr);
-        look.width_override = Some(4);
-        look.display_override = Some(true);
+        look.style = Some(PlotStyle::LineBr);
+        look.width = Some(4);
+        look.visible = Some(true);
         look.colors[0] = opentern_series::Rgba::hex(0x123456);
         let saved_look = look.clone();
         // Stale data for a permanently locked plot must still be discarded.
@@ -2691,8 +2710,8 @@ plot(open, editable=false)
         let resolved = study.inst.plot_spec(0);
         assert!(resolved.editable());
         assert_eq!(*look, saved_look);
-        assert_eq!(look.style_for(&meta.plots[0], resolved), PlotStyle::LineBr);
-        assert_eq!(look.width_for(&meta.plots[0], resolved), 4);
+        assert_eq!(look.style(resolved), PlotStyle::LineBr);
+        assert_eq!(look.width(resolved), 4);
         assert_eq!(look.display(resolved), Display::ALL);
         assert_eq!(study.look.plots[1], StudyLook::defaults(meta).plots[1]);
     }

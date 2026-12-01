@@ -332,39 +332,23 @@ impl StudySettings {
             let look = &mut self.look.plots[i];
             let mut toggle = None;
             ui.horizontal(|ui| {
-                use opentern_series::study::Display;
-                let mut visible = look.display(spec) != Display::NONE;
+                let mut visible = look.display(spec) != opentern_series::study::Display::NONE;
                 if crate::widgets::checkbox(ui, &mut visible, of_study(meta, spec.title)).changed() {
-                    look.visible = visible;
-                    if spec.options.is_some() {
-                        look.display_override = Some(visible);
-                        toggle = Some(visible);
-                    }
+                    look.visible = Some(visible);
+                    toggle = Some(visible);
                     changed = true;
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if !fixed_style {
-                        let mut style = look.style_for(declared, spec);
-                        let mut width = look.width_for(declared, spec);
+                        let mut style = look.style(spec);
+                        let mut width = look.width(spec);
                         crate::widgets::combo(("plot-style", i))
                             .width(110.0)
                             .selected_text(tr(style.name()))
                             .show_ui(ui, |ui| {
                                 for s in PlotStyle::ALL {
-                                    if spec.options.is_none()
-                                        && matches!(
-                                            s,
-                                            PlotStyle::StepLineDiamond | PlotStyle::StepLineBr | PlotStyle::AreaBr
-                                        )
-                                    {
-                                        continue;
-                                    }
                                     if crate::widgets::option_value(ui, &mut style, s, tr(s.name())).changed() {
-                                        if spec.options.is_some() {
-                                            look.style_override = Some(style);
-                                        } else {
-                                            look.style = style;
-                                        }
+                                        look.style = Some(style);
                                         changed = true;
                                     }
                                 }
@@ -375,11 +359,7 @@ impl StudySettings {
                             .show_ui(ui, |ui| {
                                 for w in 1..=4u8 {
                                     if crate::widgets::option_value(ui, &mut width, w, trf!("{w}px")).changed() {
-                                        if spec.options.is_some() {
-                                            look.width_override = Some(width);
-                                        } else {
-                                            look.width = width;
-                                        }
+                                        look.width = Some(width);
                                         changed = true;
                                     }
                                 }
@@ -390,11 +370,12 @@ impl StudySettings {
                     }
                 });
             });
+            // A candle's high, low and close parts follow it.
             if let Some(visible) = toggle
                 && matches!(spec.style, PlotStyle::Candle | PlotStyle::OhlcBar)
             {
                 for child in self.look.plots.iter_mut().skip(i + 1).take(3) {
-                    child.display_override = Some(visible);
+                    child.visible = Some(visible);
                 }
             }
         }
@@ -428,12 +409,9 @@ impl StudySettings {
         for (i, spec) in meta.fills.iter().enumerate() {
             let f = &mut self.look.fills[i];
             ui.horizontal(|ui| {
-                let mut visible = f.visible_for(spec, spec.visible_with(&self.inputs));
+                let mut visible = f.visible(spec.visible_with(&self.inputs));
                 if crate::widgets::checkbox(ui, &mut visible, of_study(meta, spec.title)).changed() {
-                    f.visible = visible;
-                    if spec.visibility.is_some() {
-                        f.visibility_override = Some(visible);
-                    }
+                    f.visible = Some(visible);
                     changed = true;
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {

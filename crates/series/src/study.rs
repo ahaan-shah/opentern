@@ -361,8 +361,14 @@ impl PlotSpec {
         Some(spec)
     }
 
+    /// Where the plot shows by default: Pine's `display`, or everywhere
+    /// for a built-in plot unless it starts hidden.
     pub fn display(&self) -> Display {
-        self.options.as_ref().map_or(Display::ALL, |options| options.display)
+        match &self.options {
+            Some(options) => options.display,
+            None if self.visible => Display::ALL,
+            None => Display::NONE,
+        }
     }
 
     pub fn editable(&self) -> bool {
