@@ -467,6 +467,9 @@ msgstr "Antigravity frågar innan det ändrar filer eller kör kommandon."
 msgid "Antigravity doesn't share usage limits with apps."
 msgstr "Antigravity delar inte sina användningsgränser med appar."
 
+msgid "Antigravity in the agent panel"
+msgstr "Antigravity i agentpanelen"
+
 msgid "Antigravity's auto mode: it decides what's safe and asks when it isn't."
 msgstr "Antigravitys autoläge: det avgör vad som är säkert och frågar när det inte är det."
 
@@ -2252,6 +2255,9 @@ msgstr "Jag förstår"
 msgid "Gradient"
 msgstr "Toning"
 
+msgid "Gradient fills, stacked backgrounds and bar colours, and plots that follow their own format and display."
+msgstr "Gradientfyllningar, staplade bakgrunder och stapelfärger, och plottar som följer sitt eget format och sin visning."
+
 msgid "Greater than"
 msgstr "Större än"
 
@@ -2303,6 +2309,9 @@ msgstr "Heikin Ashi"
 msgid "Hidden"
 msgstr "Dold"
 
+msgid "Hidden indicators fold away"
+msgstr "Dolda indikatorer fälls ihop"
+
 msgid "Hide"
 msgstr "Dölj"
 
@@ -2311,6 +2320,9 @@ msgstr "Dölj VWAP på 1D eller högre"
 
 msgid "Hide all drawings"
 msgstr "Dölj alla ritningar"
+
+msgid "Hide every indicator in a pane and it shrinks to its legend, so the chart gets the room."
+msgstr "Dölj alla indikatorer i en ruta så krymper den till sin förklaring och diagrammet får plats."
 
 msgid "Hide favorite drawings toolbar"
 msgstr "Dölj favoritverktygsfältet"
@@ -3483,6 +3495,9 @@ msgstr "Nästa arbetsyta"
 msgid "Nine languages besides English. It follows your system's; pick another in Settings → General → Language."
 msgstr "Nio språk utöver engelska. Appen följer systemets språk; välj ett annat i Inställningar → Allmänt → Språk."
 
+msgid "Nine more drawing tools"
+msgstr "Nio nya ritverktyg"
+
 msgid "No alerts yet"
 msgstr "Inga larm än"
 
@@ -4082,11 +4097,20 @@ msgstr "Välj din agent"
 msgid "Pick your first chart"
 msgstr "Välj ditt första diagram"
 
+msgid "Pine plots as on TradingView"
+msgstr "Pine-plottar som på TradingView"
+
 msgid "Pine, Luau and JavaScript scripts stay sealed inside Opentern. They are safer alternatives."
 msgstr "Pine-, Luau- och JavaScript-skript hålls inneslutna i Opentern. De är säkrare alternativ."
 
 msgid "Pitchfork"
 msgstr "Högaffel"
+
+msgid "Pitchforks and line stats"
+msgstr "Pitchforks och linjestatistik"
+
+msgid "Pitchforks come in Schiff and Modified Schiff with shaded levels, and lines can show their change, bars and angle."
+msgstr "Pitchforks finns nu som Schiff och Modified Schiff med skuggade nivåer, och linjer kan visa sin förändring, staplar och vinkel."
 
 msgid "Pivot High"
 msgstr "Pivåhögsta"
@@ -4432,6 +4456,9 @@ msgstr "Uppdatera"
 
 msgid "Regression trend"
 msgstr "Regressionstrend"
+
+msgid "Regression trend, Head and shoulders, ABCD, Elliott wave, Fib time zone, Flat top/bottom, Highlighter, Callout and Price label."
+msgstr "Regressionstrend, Huvud och axlar, ABCD, Elliottvåg, Fib-tidszon, Platt topp/botten, Överstrykningspenna, Pratbubbla och Prisetikett."
 
 msgid "Regular"
 msgstr "Normal"
@@ -6037,6 +6064,9 @@ msgstr "Markering av uppåttrend"
 
 msgid "Use Exponential MA"
 msgstr "Använd exponentiellt MA"
+
+msgid "Use Google's Antigravity CLI beside Claude and Codex. It runs your own agy with your own sign-in, sees the chart and uses the same tools."
+msgstr "Använd Googles Antigravity CLI bredvid Claude och Codex. Den kör din egen agy med din egen inloggning, ser diagrammet och använder samma verktyg."
 
 msgid "Use for new charts"
 msgstr "Använd för nya diagram"

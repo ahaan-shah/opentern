@@ -467,6 +467,9 @@ msgstr "O Antigravity pergunta antes de editar arquivos ou executar comandos."
 msgid "Antigravity doesn't share usage limits with apps."
 msgstr "O Antigravity não compartilha os limites de uso com apps."
 
+msgid "Antigravity in the agent panel"
+msgstr "Antigravity no painel do agente"
+
 msgid "Antigravity's auto mode: it decides what's safe and asks when it isn't."
 msgstr "O modo automático do Antigravity: ele decide o que é seguro e pergunta quando não é."
 
@@ -2252,6 +2255,9 @@ msgstr "Entendi"
 msgid "Gradient"
 msgstr "Gradiente"
 
+msgid "Gradient fills, stacked backgrounds and bar colours, and plots that follow their own format and display."
+msgstr "Preenchimentos em degradê, fundos e cores de barra empilhados, e plots que seguem seu próprio formato e exibição."
+
 msgid "Greater than"
 msgstr "Maior que"
 
@@ -2303,6 +2309,9 @@ msgstr "Heikin Ashi"
 msgid "Hidden"
 msgstr "Oculto"
 
+msgid "Hidden indicators fold away"
+msgstr "Indicadores ocultos se recolhem"
+
 msgid "Hide"
 msgstr "Ocultar"
 
@@ -2311,6 +2320,9 @@ msgstr "Ocultar VWAP em 1D ou acima"
 
 msgid "Hide all drawings"
 msgstr "Ocultar todos os desenhos"
+
+msgid "Hide every indicator in a pane and it shrinks to its legend, so the chart gets the room."
+msgstr "Oculte todos os indicadores de um painel e ele encolhe até a legenda, para o gráfico ganhar espaço."
 
 msgid "Hide favorite drawings toolbar"
 msgstr "Ocultar barra de ferramentas favoritas"
@@ -3483,6 +3495,9 @@ msgstr "Próximo espaço"
 msgid "Nine languages besides English. It follows your system's; pick another in Settings → General → Language."
 msgstr "Nove idiomas além do inglês. Ele segue o do sistema; escolha outro em Configurações → Geral → Idioma."
 
+msgid "Nine more drawing tools"
+msgstr "Mais nove ferramentas de desenho"
+
 msgid "No alerts yet"
 msgstr "Nenhum alerta ainda"
 
@@ -4082,11 +4097,20 @@ msgstr "Escolha seu agente"
 msgid "Pick your first chart"
 msgstr "Escolha seu primeiro gráfico"
 
+msgid "Pine plots as on TradingView"
+msgstr "Plots do Pine como no TradingView"
+
 msgid "Pine, Luau and JavaScript scripts stay sealed inside Opentern. They are safer alternatives."
 msgstr "Scripts Pine, Luau e JavaScript ficam isolados dentro do Opentern. São alternativas mais seguras."
 
 msgid "Pitchfork"
 msgstr "Garfo"
+
+msgid "Pitchforks and line stats"
+msgstr "Pitchforks e estatísticas de linhas"
+
+msgid "Pitchforks come in Schiff and Modified Schiff with shaded levels, and lines can show their change, bars and angle."
+msgstr "Os Pitchforks vêm em Schiff e Schiff modificado com níveis sombreados, e as linhas podem mostrar sua variação, barras e ângulo."
 
 msgid "Pivot High"
 msgstr "Pivô máximo"
@@ -4432,6 +4456,9 @@ msgstr "Atualizar"
 
 msgid "Regression trend"
 msgstr "Tendência de regressão"
+
+msgid "Regression trend, Head and shoulders, ABCD, Elliott wave, Fib time zone, Flat top/bottom, Highlighter, Callout and Price label."
+msgstr "Tendência de regressão, Ombro-cabeça-ombro, ABCD, Onda de Elliott, Zona de tempo de Fibonacci, Topo/fundo plano, Marca-texto, Balão e Etiqueta de preço."
 
 msgid "Regular"
 msgstr "Normal"
@@ -6037,6 +6064,9 @@ msgstr "Destaque de tendência de alta"
 
 msgid "Use Exponential MA"
 msgstr "Usar média exponencial"
+
+msgid "Use Google's Antigravity CLI beside Claude and Codex. It runs your own agy with your own sign-in, sees the chart and uses the same tools."
+msgstr "Use a CLI do Antigravity do Google ao lado do Claude e do Codex. Ela roda o seu próprio agy com o seu próprio login, vê o gráfico e usa as mesmas ferramentas."
 
 msgid "Use for new charts"
 msgstr "Usar em novos gráficos"

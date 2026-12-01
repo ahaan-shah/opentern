@@ -467,6 +467,9 @@ msgstr "Antigravity 在编辑文件或运行命令前会先询问。"
 msgid "Antigravity doesn't share usage limits with apps."
 msgstr "Antigravity 不会向应用提供用量限制。"
 
+msgid "Antigravity in the agent panel"
+msgstr "代理面板支持 Antigravity"
+
 msgid "Antigravity's auto mode: it decides what's safe and asks when it isn't."
 msgstr "Antigravity 的自动模式：它自行判断哪些操作安全，不安全时会询问。"
 
@@ -2252,6 +2255,9 @@ msgstr "知道了"
 msgid "Gradient"
 msgstr "渐变"
 
+msgid "Gradient fills, stacked backgrounds and bar colours, and plots that follow their own format and display."
+msgstr "渐变填充、可叠加的背景和 K 线颜色，以及遵循自身格式和显示设置的绘图。"
+
 msgid "Greater than"
 msgstr "大于"
 
@@ -2303,6 +2309,9 @@ msgstr "平均 K 线"
 msgid "Hidden"
 msgstr "隐藏"
 
+msgid "Hidden indicators fold away"
+msgstr "隐藏的指标会折叠"
+
 msgid "Hide"
 msgstr "隐藏"
 
@@ -2311,6 +2320,9 @@ msgstr "在 1D 及以上隐藏 VWAP"
 
 msgid "Hide all drawings"
 msgstr "隐藏所有绘图"
+
+msgid "Hide every indicator in a pane and it shrinks to its legend, so the chart gets the room."
+msgstr "隐藏某个窗格中的所有指标后，它会缩成只剩图例，为图表腾出空间。"
 
 msgid "Hide favorite drawings toolbar"
 msgstr "隐藏常用绘图工具栏"
@@ -3483,6 +3495,9 @@ msgstr "下一个工作区"
 msgid "Nine languages besides English. It follows your system's; pick another in Settings → General → Language."
 msgstr "除英语外新增九种语言。默认跟随系统语言，可在设置 → 常规 → 语言中更改。"
 
+msgid "Nine more drawing tools"
+msgstr "新增九种绘图工具"
+
 msgid "No alerts yet"
 msgstr "暂无警报"
 
@@ -4082,11 +4097,20 @@ msgstr "选择你的代理"
 msgid "Pick your first chart"
 msgstr "选择你的第一张图表"
 
+msgid "Pine plots as on TradingView"
+msgstr "与 TradingView 一致的 Pine 绘图"
+
 msgid "Pine, Luau and JavaScript scripts stay sealed inside Opentern. They are safer alternatives."
 msgstr "Pine、Luau 和 JavaScript 脚本被隔离在 Opentern 内，是更安全的选择。"
 
 msgid "Pitchfork"
 msgstr "音叉线"
+
+msgid "Pitchforks and line stats"
+msgstr "叉形线与线条统计"
+
+msgid "Pitchforks come in Schiff and Modified Schiff with shaded levels, and lines can show their change, bars and angle."
+msgstr "叉形线新增 Schiff 和修正 Schiff 样式及带阴影的分级，线条可显示其涨跌、K 线数和角度。"
 
 msgid "Pivot High"
 msgstr "枢轴高点"
@@ -4432,6 +4456,9 @@ msgstr "刷新"
 
 msgid "Regression trend"
 msgstr "回归趋势"
+
+msgid "Regression trend, Head and shoulders, ABCD, Elliott wave, Fib time zone, Flat top/bottom, Highlighter, Callout and Price label."
+msgstr "回归趋势、头肩形、ABCD、艾略特波浪、斐波那契时间周期、平顶/平底、荧光笔、标注框和价格标签。"
 
 msgid "Regular"
 msgstr "常规"
@@ -6037,6 +6064,9 @@ msgstr "上升趋势高亮"
 
 msgid "Use Exponential MA"
 msgstr "使用指数均线"
+
+msgid "Use Google's Antigravity CLI beside Claude and Codex. It runs your own agy with your own sign-in, sees the chart and uses the same tools."
+msgstr "在 Claude 和 Codex 旁使用 Google 的 Antigravity CLI。它用你自己的登录运行你自己的 agy，能看到图表并使用相同的工具。"
 
 msgid "Use for new charts"
 msgstr "用于新图表"

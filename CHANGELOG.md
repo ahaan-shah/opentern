@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.11 (2026-12-01)
+
+Antigravity joins Claude and Codex in the agent panel; nine more drawing tools; pitchfork styles and stats on lines; Pine plots, backgrounds and gradient fills as on TradingView; and panes that fold away when their indicators are hidden.
 
 ### New
 - **Antigravity in the agent panel.** If you use Google's Antigravity CLI (`agy`), pick it beside Claude and Codex. Opentern starts your own `agy` over the Agent Client Protocol, the way Google's terms allow: your own sign-in (run `agy` in a terminal once), agy's own models and permissions, and nothing runs until you send a message. It sees the chart and uses the same tools as the other agents. In Auto, Opentern's own tools run without asking; the effort slider sets agy's thinking level.

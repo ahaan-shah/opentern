@@ -467,6 +467,9 @@ msgstr "Antigravity はファイルの編集やコマンドの実行の前に確
 msgid "Antigravity doesn't share usage limits with apps."
 msgstr "Antigravity は利用上限をアプリに共有しません。"
 
+msgid "Antigravity in the agent panel"
+msgstr "エージェントパネルに Antigravity"
+
 msgid "Antigravity's auto mode: it decides what's safe and asks when it isn't."
 msgstr "Antigravity の自動モード：安全かどうかを自分で判断し、安全でないときは確認します。"
 
@@ -2252,6 +2255,9 @@ msgstr "了解"
 msgid "Gradient"
 msgstr "グラデーション"
 
+msgid "Gradient fills, stacked backgrounds and bar colours, and plots that follow their own format and display."
+msgstr "グラデーションの塗り、重なる背景とバーの色、そして自分の形式と表示に従うプロット。"
+
 msgid "Greater than"
 msgstr "より大きい"
 
@@ -2303,6 +2309,9 @@ msgstr "平均足"
 msgid "Hidden"
 msgstr "非表示"
 
+msgid "Hidden indicators fold away"
+msgstr "非表示のインジケーターは折りたたまれます"
+
 msgid "Hide"
 msgstr "隠す"
 
@@ -2311,6 +2320,9 @@ msgstr "1D以上でVWAPを隠す"
 
 msgid "Hide all drawings"
 msgstr "すべての描画を隠す"
+
+msgid "Hide every indicator in a pane and it shrinks to its legend, so the chart gets the room."
+msgstr "ペインのインジケーターをすべて非表示にすると凡例だけに縮み、チャートが広くなります。"
 
 msgid "Hide favorite drawings toolbar"
 msgstr "お気に入り描画ツールバーを隠す"
@@ -3483,6 +3495,9 @@ msgstr "次のワークスペース"
 msgid "Nine languages besides English. It follows your system's; pick another in Settings → General → Language."
 msgstr "英語のほかに9言語に対応しました。システムの言語に従い、設定 → 一般 → 言語で変更できます。"
 
+msgid "Nine more drawing tools"
+msgstr "描画ツールが9つ追加"
+
 msgid "No alerts yet"
 msgstr "アラートはまだありません"
 
@@ -4082,11 +4097,20 @@ msgstr "エージェントを選択"
 msgid "Pick your first chart"
 msgstr "最初のチャートを選択"
 
+msgid "Pine plots as on TradingView"
+msgstr "TradingView と同じ Pine のプロット"
+
 msgid "Pine, Luau and JavaScript scripts stay sealed inside Opentern. They are safer alternatives."
 msgstr "Pine、Luau、JavaScriptのスクリプトはOpentern内に隔離されます。より安全な選択肢です。"
 
 msgid "Pitchfork"
 msgstr "ピッチフォーク"
+
+msgid "Pitchforks and line stats"
+msgstr "ピッチフォークとラインの統計"
+
+msgid "Pitchforks come in Schiff and Modified Schiff with shaded levels, and lines can show their change, bars and angle."
+msgstr "ピッチフォークに Schiff と Modified Schiff が加わり、レベルの塗りも付きました。ラインには変化、バー数、角度を表示できます。"
 
 msgid "Pivot High"
 msgstr "ピボット高値"
@@ -4432,6 +4456,9 @@ msgstr "更新"
 
 msgid "Regression trend"
 msgstr "回帰トレンド"
+
+msgid "Regression trend, Head and shoulders, ABCD, Elliott wave, Fib time zone, Flat top/bottom, Highlighter, Callout and Price label."
+msgstr "回帰トレンド、ヘッドアンドショルダー、ABCD、エリオット波動、フィボナッチタイムゾーン、フラットトップ/ボトム、ハイライター、吹き出し、価格ラベル。"
 
 msgid "Regular"
 msgstr "標準"
@@ -6037,6 +6064,9 @@ msgstr "上昇トレンドの強調"
 
 msgid "Use Exponential MA"
 msgstr "指数MAを使う"
+
+msgid "Use Google's Antigravity CLI beside Claude and Codex. It runs your own agy with your own sign-in, sees the chart and uses the same tools."
+msgstr "Claude や Codex と並べて Google の Antigravity CLI を使えます。あなた自身のサインインで自分の agy を動かし、チャートを見て同じツールを使います。"
 
 msgid "Use for new charts"
 msgstr "新しいチャートに使う"

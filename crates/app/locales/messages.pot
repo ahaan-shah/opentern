@@ -467,6 +467,9 @@ msgstr ""
 msgid "Antigravity doesn't share usage limits with apps."
 msgstr ""
 
+msgid "Antigravity in the agent panel"
+msgstr ""
+
 msgid "Antigravity's auto mode: it decides what's safe and asks when it isn't."
 msgstr ""
 
@@ -2252,6 +2255,9 @@ msgstr ""
 msgid "Gradient"
 msgstr ""
 
+msgid "Gradient fills, stacked backgrounds and bar colours, and plots that follow their own format and display."
+msgstr ""
+
 msgid "Greater than"
 msgstr ""
 
@@ -2303,6 +2309,9 @@ msgstr ""
 msgid "Hidden"
 msgstr ""
 
+msgid "Hidden indicators fold away"
+msgstr ""
+
 msgid "Hide"
 msgstr ""
 
@@ -2310,6 +2319,9 @@ msgid "Hide VWAP on 1D or Above"
 msgstr ""
 
 msgid "Hide all drawings"
+msgstr ""
+
+msgid "Hide every indicator in a pane and it shrinks to its legend, so the chart gets the room."
 msgstr ""
 
 msgid "Hide favorite drawings toolbar"
@@ -3483,6 +3495,9 @@ msgstr ""
 msgid "Nine languages besides English. It follows your system's; pick another in Settings → General → Language."
 msgstr ""
 
+msgid "Nine more drawing tools"
+msgstr ""
+
 msgid "No alerts yet"
 msgstr ""
 
@@ -4082,10 +4097,19 @@ msgstr ""
 msgid "Pick your first chart"
 msgstr ""
 
+msgid "Pine plots as on TradingView"
+msgstr ""
+
 msgid "Pine, Luau and JavaScript scripts stay sealed inside Opentern. They are safer alternatives."
 msgstr ""
 
 msgid "Pitchfork"
+msgstr ""
+
+msgid "Pitchforks and line stats"
+msgstr ""
+
+msgid "Pitchforks come in Schiff and Modified Schiff with shaded levels, and lines can show their change, bars and angle."
 msgstr ""
 
 msgid "Pivot High"
@@ -4431,6 +4455,9 @@ msgid "Refresh"
 msgstr ""
 
 msgid "Regression trend"
+msgstr ""
+
+msgid "Regression trend, Head and shoulders, ABCD, Elliott wave, Fib time zone, Flat top/bottom, Highlighter, Callout and Price label."
 msgstr ""
 
 msgid "Regular"
@@ -6036,6 +6063,9 @@ msgid "Uptrend Highlighter"
 msgstr ""
 
 msgid "Use Exponential MA"
+msgstr ""
+
+msgid "Use Google's Antigravity CLI beside Claude and Codex. It runs your own agy with your own sign-in, sees the chart and uses the same tools."
 msgstr ""
 
 msgid "Use for new charts"

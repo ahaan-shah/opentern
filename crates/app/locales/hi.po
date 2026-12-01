@@ -467,6 +467,9 @@ msgstr "Antigravity फ़ाइलें बदलने या कमांड
 msgid "Antigravity doesn't share usage limits with apps."
 msgstr "Antigravity अपनी उपयोग सीमाएँ ऐप्स के साथ साझा नहीं करता।"
 
+msgid "Antigravity in the agent panel"
+msgstr "एजेंट पैनल में Antigravity"
+
 msgid "Antigravity's auto mode: it decides what's safe and asks when it isn't."
 msgstr "Antigravity का ऑटो मोड: वह तय करता है कि क्या सुरक्षित है, और जब नहीं होता तब पूछता है।"
 
@@ -2252,6 +2255,9 @@ msgstr "समझ गया"
 msgid "Gradient"
 msgstr "ग्रेडिएंट"
 
+msgid "Gradient fills, stacked backgrounds and bar colours, and plots that follow their own format and display."
+msgstr "ग्रेडिएंट फ़िल, एक के ऊपर एक बैकग्राउंड और बार रंग, और ऐसे प्लॉट जो अपने फ़ॉर्मेट और डिस्प्ले का पालन करते हैं।"
+
 msgid "Greater than"
 msgstr "से अधिक"
 
@@ -2303,6 +2309,9 @@ msgstr "हाइकिन आशी"
 msgid "Hidden"
 msgstr "छिपा हुआ"
 
+msgid "Hidden indicators fold away"
+msgstr "छिपे इंडिकेटर सिमट जाते हैं"
+
 msgid "Hide"
 msgstr "छिपाएँ"
 
@@ -2311,6 +2320,9 @@ msgstr "1D या ऊपर VWAP छिपाएँ"
 
 msgid "Hide all drawings"
 msgstr "सभी ड्रॉइंग छिपाएँ"
+
+msgid "Hide every indicator in a pane and it shrinks to its legend, so the chart gets the room."
+msgstr "किसी पेन के सारे इंडिकेटर छिपाएँ तो वह सिमटकर अपनी लेजेंड भर रह जाता है, ताकि चार्ट को जगह मिले।"
 
 msgid "Hide favorite drawings toolbar"
 msgstr "पसंदीदा ड्रॉइंग टूलबार छिपाएँ"
@@ -3483,6 +3495,9 @@ msgstr "अगला वर्कस्पेस"
 msgid "Nine languages besides English. It follows your system's; pick another in Settings → General → Language."
 msgstr "अंग्रेज़ी के अलावा नौ भाषाएँ। यह आपके सिस्टम की भाषा अपनाता है; दूसरी भाषा सेटिंग्स → सामान्य → भाषा में चुनें।"
 
+msgid "Nine more drawing tools"
+msgstr "नौ और ड्रॉइंग टूल"
+
 msgid "No alerts yet"
 msgstr "अभी कोई अलर्ट नहीं"
 
@@ -4082,11 +4097,20 @@ msgstr "अपना एजेंट चुनें"
 msgid "Pick your first chart"
 msgstr "अपना पहला चार्ट चुनें"
 
+msgid "Pine plots as on TradingView"
+msgstr "TradingView जैसे Pine प्लॉट"
+
 msgid "Pine, Luau and JavaScript scripts stay sealed inside Opentern. They are safer alternatives."
 msgstr "Pine, Luau और JavaScript स्क्रिप्ट Opentern के भीतर सीमित रहती हैं। ये ज़्यादा सुरक्षित विकल्प हैं।"
 
 msgid "Pitchfork"
 msgstr "पिचफ़ोर्क"
+
+msgid "Pitchforks and line stats"
+msgstr "पिचफ़ोर्क और लाइन आँकड़े"
+
+msgid "Pitchforks come in Schiff and Modified Schiff with shaded levels, and lines can show their change, bars and angle."
+msgstr "पिचफ़ोर्क अब Schiff और Modified Schiff में छायांकित स्तरों के साथ आते हैं, और लाइनें अपना बदलाव, बार और कोण दिखा सकती हैं।"
 
 msgid "Pivot High"
 msgstr "पिवट उच्च"
@@ -4432,6 +4456,9 @@ msgstr "ताज़ा करें"
 
 msgid "Regression trend"
 msgstr "रिग्रेशन ट्रेंड"
+
+msgid "Regression trend, Head and shoulders, ABCD, Elliott wave, Fib time zone, Flat top/bottom, Highlighter, Callout and Price label."
+msgstr "रिग्रेशन ट्रेंड, हेड एंड शोल्डर्स, ABCD, इलियट वेव, फ़िब टाइम ज़ोन, फ़्लैट टॉप/बॉटम, हाइलाइटर, कॉलआउट और प्राइस लेबल।"
 
 msgid "Regular"
 msgstr "सामान्य"
@@ -6037,6 +6064,9 @@ msgstr "अपट्रेंड हाइलाइटर"
 
 msgid "Use Exponential MA"
 msgstr "एक्सपोनेंशियल MA इस्तेमाल करें"
+
+msgid "Use Google's Antigravity CLI beside Claude and Codex. It runs your own agy with your own sign-in, sees the chart and uses the same tools."
+msgstr "Claude और Codex के साथ Google का Antigravity CLI इस्तेमाल करें। यह आपके अपने साइन-इन से आपका अपना agy चलाता है, चार्ट देखता है और वही टूल इस्तेमाल करता है।"
 
 msgid "Use for new charts"
 msgstr "नए चार्ट के लिए इस्तेमाल करें"

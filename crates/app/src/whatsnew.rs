@@ -33,6 +33,49 @@ pub struct Notes {
 /// changed and why it helps, not how it works.
 pub const RELEASES: &[Notes] = &[
     Notes {
+        version: "0.3.11",
+        items: &[
+            Item {
+                icon: ph::ROBOT,
+                title: nt!("Antigravity in the agent panel"),
+                body: nt!(
+                    "Use Google's Antigravity CLI beside Claude and Codex. It runs your own agy with your own sign-in, sees the chart and uses the same tools."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::PENCIL_SIMPLE_LINE,
+                title: nt!("Nine more drawing tools"),
+                body: nt!(
+                    "Regression trend, Head and shoulders, ABCD, Elliott wave, Fib time zone, Flat top/bottom, Highlighter, Callout and Price label."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::GIT_FORK,
+                title: nt!("Pitchforks and line stats"),
+                body: nt!(
+                    "Pitchforks come in Schiff and Modified Schiff with shaded levels, and lines can show their change, bars and angle."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::GRADIENT,
+                title: nt!("Pine plots as on TradingView"),
+                body: nt!(
+                    "Gradient fills, stacked backgrounds and bar colours, and plots that follow their own format and display."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::ROWS,
+                title: nt!("Hidden indicators fold away"),
+                body: nt!("Hide every indicator in a pane and it shrinks to its legend, so the chart gets the room."),
+                image: None,
+            },
+        ],
+    },
+    Notes {
         version: "0.3.10",
         items: &[
             Item {
