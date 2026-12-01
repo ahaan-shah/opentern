@@ -143,6 +143,9 @@ msgstr "6 माह रिटर्न"
 msgid "A Python script runs in your own system's Python. Based on the code, it can read and change your files and go online, and that includes code an agent writes for you. Only run the ones you trust."
 msgstr "Python स्क्रिप्ट आपके सिस्टम के Python में चलती है। कोड के अनुसार यह आपकी फ़ाइलें पढ़ और बदल सकती है और इंटरनेट पर जा सकती है; एजेंट का लिखा कोड भी। केवल भरोसेमंद स्क्रिप्ट चलाएँ।"
 
+msgid "A cross on any of the last this many bars"
+msgstr "पिछले इतने बार में से किसी पर भी पार करना"
+
 msgid "A deeper equity chart"
 msgstr "गहरा इक्विटी चार्ट"
 
@@ -288,6 +291,9 @@ msgstr "{0} पर अलर्ट जोड़ें"
 
 msgid "Add alert on {ticker} at {0}"
 msgstr "{ticker} पर {0} का अलर्ट बनाएँ"
+
+msgid "Add another indicator"
+msgstr "एक और इंडिकेटर जोड़ें"
 
 msgid "Add filter"
 msgstr "फ़िल्टर जोड़ें"
@@ -649,6 +655,9 @@ msgstr "अलर्ट पर वापस"
 
 msgid "Back to the cursor"
 msgstr "कर्सर पर वापस"
+
+msgid "Back to the indicator's defaults"
+msgstr "इंडिकेटर की डिफ़ॉल्ट सेटिंग पर वापस जाएँ"
 
 msgid "Background"
 msgstr "पृष्ठभूमि"
@@ -1185,6 +1194,9 @@ msgstr "वर्कस्पेस बंद करें"
 msgid "Closed"
 msgstr "बंद"
 
+msgid "Closed bars"
+msgstr "केवल बंद बार"
+
 #, message
 msgid "Closed {0}."
 msgstr "{0} बंद किया।"
@@ -1392,6 +1404,9 @@ msgstr "डेटा सेवा से संपर्क नहीं हो 
 msgid "Couldn't reach {0}: {err}"
 msgstr "{0} से संपर्क नहीं हो सका: {err}"
 
+msgid "Couldn't read this script."
+msgstr "यह स्क्रिप्ट पढ़ी नहीं जा सकी।"
+
 #, message
 msgid "Couldn't read {0}: {e}"
 msgstr "{0} नहीं पढ़ा जा सका: {e}"
@@ -1482,6 +1497,9 @@ msgstr "क्रॉस"
 
 msgid "Cross line"
 msgstr "क्रॉस लाइन"
+
+msgid "Crossed above and crossed below"
+msgstr "ऊपर क्रॉस और नीचे क्रॉस"
 
 msgid "Crosshair"
 msgstr "क्रॉसहेयर"
@@ -2068,6 +2086,9 @@ msgstr "तेज़ लंबाई"
 
 msgid "Fast length"
 msgstr "तेज़ लंबाई"
+
+msgid "Faster stock prices"
+msgstr "तेज़ शेयर भाव"
 
 msgid "Favorite drawings toolbar"
 msgstr "पसंदीदा ड्रॉइंग टूलबार"
@@ -2720,6 +2741,9 @@ msgstr "{0} के सदस्य छोड़ें"
 
 msgid "Leave out of the index"
 msgstr "सूचकांक से बाहर रखें"
+
+msgid "Leave out the bar that's still forming"
+msgstr "जो बार अभी बन रहा है उसे छोड़ दें"
 
 msgid "Left"
 msgstr "बाएँ"
@@ -4243,6 +4267,9 @@ msgstr "भाव"
 msgid "Prices and position size"
 msgstr "भाव और पोज़िशन का आकार"
 
+msgid "Prices are asked for every 5 minutes while a market is closed, and Opentern backs off when Yahoo limits requests."
+msgstr "बाज़ार बंद रहने पर भाव हर 5 मिनट में माँगे जाते हैं, और Yahoo के अनुरोध सीमित करने पर Opentern रुककर चलता है।"
+
 msgid "Prices since {0}"
 msgstr "{0} से भाव"
 
@@ -4305,6 +4332,9 @@ msgstr "तिमाही"
 
 msgid "Quarterly"
 msgstr "त्रैमासिक"
+
+msgid "Quieter when markets are shut"
+msgstr "बाज़ार बंद होने पर शांत"
 
 msgid "RCI"
 msgstr ""
@@ -4838,6 +4868,9 @@ msgstr "स्केल टेक्स्ट"
 msgid "Schiff"
 msgstr "शिफ़"
 
+msgid "Screen for tickers whose RSI just crossed 60, not ones already above it. Works on any column, against a number or another column, within the last few bars."
+msgstr "वे टिकर ढूँढें जिनका RSI अभी 60 के पार गया, न कि जो पहले से ऊपर हैं। किसी भी कॉलम पर, किसी संख्या या दूसरे कॉलम के मुक़ाबले, पिछले कुछ बार में काम करता है।"
+
 msgid "Screener"
 msgstr "स्क्रीनर"
 
@@ -4981,6 +5014,9 @@ msgstr "सेटिंग्स → निर्यात और आयात �
 
 msgid "Several drawings at once"
 msgstr "एक साथ कई ड्रॉइंग्स"
+
+msgid "Several indicators in the screener"
+msgstr "स्क्रीनर में कई इंडिकेटर"
 
 msgid "Shanghai"
 msgstr "शंघाई"
@@ -5345,6 +5381,9 @@ msgstr "शेयर"
 msgid "Stocks, FIIs and ETFs from B3, 15 minutes late. Search for a ticker like PETR4."
 msgstr "B3 के शेयर, FII और ETF, 15 मिनट की देरी से। PETR4 जैसा टिकर खोजें।"
 
+msgid "Stocks, indices and forex on your charts update every 10 seconds while their market is open, and 1-minute charts now move with every update."
+msgstr "आपके चार्ट पर शेयर, इंडेक्स और फ़ॉरेक्स बाज़ार खुला रहने तक हर 10 सेकंड में अपडेट होते हैं, और 1-मिनट चार्ट अब हर अपडेट के साथ चलते हैं।"
+
 msgid "Stop"
 msgstr "रोकें"
 
@@ -5592,6 +5631,9 @@ msgstr "प्रति विंडो {0} संयोजन हैं, ग्
 #, message
 msgid "That's {combos} combinations, more than the grid's {MAX_GRID}. Narrow the ranges or use Random or Bayesian."
 msgstr "{combos} संयोजन हैं, ग्रिड की सीमा {MAX_GRID} से अधिक। रेंज घटाएँ या यादृच्छिक या बेज़ियन चुनें।"
+
+msgid "The + beside the indicator adds another, up to 15, each its own column with its own settings. Search the list, and hide the columns you don't need."
+msgstr "इंडिकेटर के पास का + एक और जोड़ता है, 15 तक, हर एक का अपना कॉलम और अपनी सेटिंग्स। सूची में खोजें, और जिन कॉलम की ज़रूरत नहीं उन्हें छिपाएँ।"
 
 #, message
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
@@ -6292,9 +6334,6 @@ msgstr "जब यह"
 msgid "When the price is"
 msgstr "जब भाव"
 
-msgid "Which plot to show (0 is the first)"
-msgstr "कौन-सा प्लॉट दिखाएँ (0 पहला है)"
-
 msgid "Whit Monday"
 msgstr "व्हिट सोमवार"
 
@@ -6418,8 +6457,12 @@ msgid "Yahoo has no {0} bars"
 msgstr "Yahoo के पास {0} बार नहीं हैं"
 
 #, message
-msgid "Yahoo is limiting requests right now."
-msgstr "Yahoo अभी अनुरोध सीमित कर रहा है।"
+msgid "Yahoo is limiting requests. Trying again in 2 min."
+msgstr "Yahoo अनुरोध सीमित कर रहा है। 2 मिनट में फिर कोशिश होगी।"
+
+#, message
+msgid "Yahoo is limiting requests. Trying again in {min} min."
+msgstr "Yahoo अनुरोध सीमित कर रहा है। {min} मिनट में फिर कोशिश होगी।"
 
 #, message
 msgid "Yahoo is limiting requests; try again in a minute."
@@ -6504,6 +6547,9 @@ msgstr "ऊपर"
 msgid "auto"
 msgstr "ऑटो"
 
+msgid "bars"
+msgstr "बार"
+
 msgid "below"
 msgstr "नीचे"
 
@@ -6525,6 +6571,12 @@ msgstr "चार्ट दृश्य"
 
 msgid "close"
 msgstr "बंद"
+
+msgid "crossed above"
+msgstr "ऊपर पार किया"
+
+msgid "crossed below"
+msgstr "नीचे पार किया"
 
 msgid "e.g. Nifty Auto"
 msgstr "जैसे Nifty Auto"

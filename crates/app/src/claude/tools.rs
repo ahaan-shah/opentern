@@ -221,12 +221,12 @@ pub fn specs() -> Value {
         ),
         tool(
             "screener",
-            "The Screener tab. Actions: get (setup, presets, fields); set or run, either taking {universe?: a watchlist or preset name, timeframe?, filters?: [{field, op: above|below, value}], script?: {builtin, plot?} or {file, plot?}}; results. run waits for the results (filtered rows, best change first). Fields: last, change, perf_week, perf_month, volume, rel_volume, rsi, sma50, sma200, atr, script.",
+            "The Screener tab. Actions: get (setup, presets, fields); set or run, either taking {universe?: a watchlist or preset name, timeframe?, filters?: [{field, op: above|below|crossed_above|crossed_below, value or against (another field, e.g. rsi crossed_above script for its MA, last above sma50), within? (crosses: on any of the last N bars, 1-20, default 1), closed? (true: leave out the bar still forming)}] (crossed_above 60 = above 60 now and at or below it the bar before: a fresh cross, not already above), scripts?: [{builtin or file, plot?, inputs?: {input id: value}}] (up to 15 script columns, in order; replaces them all; [] clears), script?: one such (the same as a list of one)}; results. run waits for the results (filtered rows, best change first). Fields: last, change, perf_week, perf_month, volume, rel_volume, rsi, sma50, sma200, atr, then script, script_2, … for the script columns (get names them).",
             json!({
                 "action": s("get, set, run or results."),
                 "universe": t("string"), "timeframe": t("string"),
                 "filters": {"type": "array", "items": {"type": "object"}},
-                "script": t("object"), "top": t("integer"),
+                "script": t("object"), "scripts": {"type": "array", "items": {"type": "object"}, "description": "Script columns: [{builtin or file, plot?, inputs?}]."}, "top": t("integer"),
             }),
             &["action"]
         ),

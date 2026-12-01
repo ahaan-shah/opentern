@@ -1,9 +1,9 @@
 //! The Screener tab: a list of symbols (a watchlist or a preset), each
 //! fetched once and measured (last, change, performance, volume, RSI,
-//! distance from moving averages, ATR), optionally with a script's value
-//! (a built-in or a Pine script run on every symbol, on a thread pool, in
-//! the AmiBroker "exploration" spirit). Filters keep the rows that match;
-//! clicking a row opens it on the chart.
+//! distance from moving averages, ATR), plus a column for each script
+//! added (a built-in or a Pine script with its own inputs, run on every
+//! symbol on a thread pool, in the AmiBroker "exploration" spirit).
+//! Filters keep the rows that match; clicking a row opens it on the chart.
 
 use crate::app::App;
 use crate::i18n::{msg, nt, tr, trm};
@@ -20,7 +20,14 @@ use std::collections::HashMap;
 /// Bars fetched per symbol (enough for a 200 SMA with room to warm up).
 const BARS: usize = 400;
 
+/// How long a box takes to grow in or shrink away (seconds).
+const ANIM: f32 = 0.22;
+
+/// The most indicator boxes (script columns) at once.
+pub const MAX_SCRIPTS: usize = 15;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(from = "FieldRepr", into = "FieldRepr")]
 pub enum Field {
     Last,
     Change,
@@ -34,11 +41,74 @@ pub enum Field {
     Sma50,
     Sma200,
     Atr,
+    /// The script column at this index of `ScreenSetup::scripts`.
+    Script(u8),
+}
+
+/// How a `Field` is saved. "Script" is a save from before several script
+/// columns (Dec 2026): the first one.
+#[derive(Clone, Copy, Serialize, Deserialize)]
+enum FieldRepr {
+    Last,
+    Change,
+    PerfWeek,
+    PerfMonth,
+    PerfHalf,
+    PerfYear,
+    Volume,
+    RelVolume,
+    Rsi,
+    Sma50,
+    Sma200,
+    Atr,
     Script,
+    ScriptCol(u8),
+}
+
+impl From<FieldRepr> for Field {
+    fn from(r: FieldRepr) -> Field {
+        match r {
+            FieldRepr::Last => Field::Last,
+            FieldRepr::Change => Field::Change,
+            FieldRepr::PerfWeek => Field::PerfWeek,
+            FieldRepr::PerfMonth => Field::PerfMonth,
+            FieldRepr::PerfHalf => Field::PerfHalf,
+            FieldRepr::PerfYear => Field::PerfYear,
+            FieldRepr::Volume => Field::Volume,
+            FieldRepr::RelVolume => Field::RelVolume,
+            FieldRepr::Rsi => Field::Rsi,
+            FieldRepr::Sma50 => Field::Sma50,
+            FieldRepr::Sma200 => Field::Sma200,
+            FieldRepr::Atr => Field::Atr,
+            FieldRepr::Script => Field::Script(0),
+            FieldRepr::ScriptCol(i) => Field::Script(i),
+        }
+    }
+}
+
+impl From<Field> for FieldRepr {
+    fn from(f: Field) -> FieldRepr {
+        match f {
+            Field::Last => FieldRepr::Last,
+            Field::Change => FieldRepr::Change,
+            Field::PerfWeek => FieldRepr::PerfWeek,
+            Field::PerfMonth => FieldRepr::PerfMonth,
+            Field::PerfHalf => FieldRepr::PerfHalf,
+            Field::PerfYear => FieldRepr::PerfYear,
+            Field::Volume => FieldRepr::Volume,
+            Field::RelVolume => FieldRepr::RelVolume,
+            Field::Rsi => FieldRepr::Rsi,
+            Field::Sma50 => FieldRepr::Sma50,
+            Field::Sma200 => FieldRepr::Sma200,
+            Field::Atr => FieldRepr::Atr,
+            Field::Script(i) => FieldRepr::ScriptCol(i),
+        }
+    }
 }
 
 impl Field {
-    pub const ALL: [Field; 13] = [
+    /// The columns every run has (script columns come after them).
+    pub const FIXED: [Field; 12] = [
         Field::Last,
         Field::Change,
         Field::PerfWeek,
@@ -51,9 +121,41 @@ impl Field {
         Field::Sma50,
         Field::Sma200,
         Field::Atr,
-        Field::Script,
     ];
 
+    /// The fixed columns, then one per indicator box with a script in it.
+    pub fn all(scripts: &[ScriptCol]) -> Vec<Field> {
+        let cols = scripts
+            .iter()
+            .enumerate()
+            .take(MAX_SCRIPTS)
+            .filter(|(_, c)| c.script != ScreenScript::None)
+            .map(|(i, _)| Field::Script(i as u8));
+        Field::FIXED.into_iter().chain(cols).collect()
+    }
+
+    /// The agent's name for it: `rsi`, `perf_week`, `script` (the first
+    /// script column), `script_2`, …
+    pub fn key(self) -> String {
+        match self {
+            Field::Script(0) => "script".into(),
+            Field::Script(i) => format!("script_{}", i + 1),
+            f => {
+                let d = format!("{f:?}");
+                let mut out = String::new();
+                for (k, c) in d.char_indices() {
+                    if c.is_uppercase() && k > 0 {
+                        out.push('_');
+                    }
+                    out.push(c.to_ascii_lowercase());
+                }
+                out
+            }
+        }
+    }
+
+    /// A fixed column's name (a script column's comes from its script:
+    /// `App::screen_col_name`).
     pub fn name(self) -> &'static str {
         match self {
             Field::Last => nt!("Price"),
@@ -68,7 +170,7 @@ impl Field {
             Field::Sma50 => nt!("vs SMA 50 %"),
             Field::Sma200 => nt!("vs SMA 200 %"),
             Field::Atr => nt!("ATR %"),
-            Field::Script => nt!("Script"),
+            Field::Script(_) => nt!("Script"),
         }
     }
 
@@ -91,6 +193,48 @@ impl Field {
 pub enum Op {
     Above,
     Below,
+    /// Above now and at or below one bar before, on one of the last
+    /// `within` bars.
+    CrossedAbove,
+    CrossedBelow,
+}
+
+impl Op {
+    pub const ALL: [Op; 4] = [Op::Above, Op::Below, Op::CrossedAbove, Op::CrossedBelow];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Op::Above => nt!("above"),
+            Op::Below => nt!("below"),
+            Op::CrossedAbove => nt!("crossed above"),
+            Op::CrossedBelow => nt!("crossed below"),
+        }
+    }
+
+    /// The agent's name for it.
+    pub fn key(self) -> &'static str {
+        match self {
+            Op::Above => "above",
+            Op::Below => "below",
+            Op::CrossedAbove => "crossed_above",
+            Op::CrossedBelow => "crossed_below",
+        }
+    }
+
+    pub fn crosses(self) -> bool {
+        matches!(self, Op::CrossedAbove | Op::CrossedBelow)
+    }
+}
+
+/// The most bars a cross may be looked for in.
+pub const MAX_WITHIN: u32 = 20;
+
+/// Values kept per column: enough for a cross `MAX_WITHIN` bars back,
+/// one more when the forming bar is skipped.
+const KEEP: usize = MAX_WITHIN as usize + 2;
+
+fn one() -> u32 {
+    1
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -98,9 +242,33 @@ pub struct Filter {
     pub field: Field,
     pub op: Op,
     pub value: f64,
+    /// Another column to compare with instead of `value` ("RSI crossed
+    /// above its MA", "Price above SMA").
+    #[serde(default)]
+    pub against: Option<Field>,
+    /// For a cross: on one of the last this many bars.
+    #[serde(default = "one")]
+    pub within: u32,
+    /// Leave out the bar that's still forming (a cross at noon on a daily
+    /// bar can undo itself by the close).
+    #[serde(default)]
+    pub closed: bool,
 }
 
-/// What a script column runs.
+impl Filter {
+    pub fn new(field: Field, op: Op, value: f64) -> Filter {
+        Filter {
+            field,
+            op,
+            value,
+            against: None,
+            within: 1,
+            closed: false,
+        }
+    }
+}
+
+/// What a script column runs (`None` only in old saves).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub enum ScreenScript {
     #[default]
@@ -118,6 +286,35 @@ pub enum Universe {
     Preset(String),
 }
 
+/// An indicator box: its script and plot (`None`: empty, no column), and
+/// its inputs (`None`: the script's defaults, or a built-in's saved
+/// defaults).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ScriptCol {
+    pub script: ScreenScript,
+    #[serde(default)]
+    pub inputs: Option<Inputs>,
+}
+
+impl ScriptCol {
+    pub fn new(script: ScreenScript) -> ScriptCol {
+        ScriptCol { script, inputs: None }
+    }
+
+    pub fn plot(&self) -> usize {
+        match &self.script {
+            ScreenScript::Builtin(_, p) | ScreenScript::Pine(_, p) => *p,
+            ScreenScript::None => 0,
+        }
+    }
+
+    pub fn set_plot(&mut self, plot: usize) {
+        if let ScreenScript::Builtin(_, p) | ScreenScript::Pine(_, p) = &mut self.script {
+            *p = plot;
+        }
+    }
+}
+
 /// Saved between launches (settings key `screener`).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
@@ -125,7 +322,60 @@ pub struct ScreenSetup {
     pub universe: Universe,
     pub tf: String,
     pub filters: Vec<Filter>,
-    pub script: ScreenScript,
+    /// The indicator boxes, in order; each with a script is a column. The
+    /// toolbar always shows at least one.
+    pub scripts: Vec<ScriptCol>,
+    /// Columns kept out of the table (Hidden, top right).
+    pub hidden: Vec<Field>,
+    /// The one script column of saves before Dec 2026 (moved into
+    /// `scripts` on load).
+    #[serde(skip_serializing)]
+    script: ScreenScript,
+}
+
+impl ScreenSetup {
+    /// An old save's single script becomes the first box; filters on
+    /// columns that are gone go.
+    pub(crate) fn migrated(mut self) -> ScreenSetup {
+        let old = std::mem::take(&mut self.script);
+        if self.scripts.is_empty() && old != ScreenScript::None {
+            self.scripts.push(ScriptCol::new(old));
+        }
+        self.scripts.truncate(MAX_SCRIPTS);
+        let cols = Field::all(&self.scripts);
+        let fine = |f: &Field| !matches!(f, Field::Script(_)) || cols.contains(f);
+        self.filters
+            .retain(|f| fine(&f.field) && f.against.as_ref().is_none_or(fine));
+        self
+    }
+
+    /// Takes away box `i`; filters on its column go, and ones on later
+    /// columns follow them down.
+    pub fn remove_script(&mut self, i: usize) {
+        if i >= self.scripts.len() {
+            return;
+        }
+        self.scripts.remove(i);
+        let gone = Field::Script(i as u8);
+        self.filters.retain(|f| f.field != gone && f.against != Some(gone));
+        self.hidden.retain(|f| *f != gone);
+        let down = |f: &mut Field| {
+            if let Field::Script(k) = f
+                && *k as usize > i
+            {
+                *k -= 1;
+            }
+        };
+        for f in &mut self.filters {
+            down(&mut f.field);
+            if let Some(a) = &mut f.against {
+                down(a);
+            }
+        }
+        for f in &mut self.hidden {
+            down(f);
+        }
+    }
 }
 
 impl Default for ScreenSetup {
@@ -134,6 +384,8 @@ impl Default for ScreenSetup {
             universe: Universe::Preset(nt!("Crypto majors").into()),
             tf: "1D".into(),
             filters: Vec::new(),
+            scripts: Vec::new(),
+            hidden: Vec::new(),
             script: ScreenScript::None,
         }
     }
@@ -143,6 +395,11 @@ impl Default for ScreenSetup {
 pub struct Row {
     pub symbol: Symbol,
     pub values: HashMap<Field, f64>,
+    /// Each column's last values, oldest first, all the same length and
+    /// ending on the latest bar (NaN where there's none).
+    pub series: HashMap<Field, Vec<f64>>,
+    /// The latest bar is still forming.
+    pub forming: bool,
     pub error: Option<String>,
     pub done: bool,
 }
@@ -153,14 +410,51 @@ impl Row {
     }
 
     pub(crate) fn passes(&self, filters: &[Filter]) -> bool {
-        filters.iter().all(|f| {
+        filters.iter().all(|f| self.meets(f))
+    }
+
+    /// One filter. Above and below look at the last bar (the last closed
+    /// one with `closed`); a cross at any of the last `within` bars.
+    pub(crate) fn meets(&self, f: &Filter) -> bool {
+        let Some(s) = self.series.get(&f.field).filter(|s| !s.is_empty()) else {
+            // Rows from before series were kept: the latest value only.
             let v = self.get(f.field);
-            v.is_finite()
+            let o = f.against.map_or(f.value, |a| self.get(a));
+            return v.is_finite()
+                && o.is_finite()
                 && match f.op {
-                    Op::Above => v > f.value,
-                    Op::Below => v < f.value,
-                }
-        })
+                    Op::Above => v > o,
+                    Op::Below => v < o,
+                    _ => false,
+                };
+        };
+        let other: Option<&Vec<f64>> = f.against.and_then(|a| self.series.get(&a));
+        if f.against.is_some() && other.is_none() {
+            return false;
+        }
+        let o = |j: usize| other.map_or(f.value, |x| x.get(j).copied().unwrap_or(f64::NAN));
+        let skip = usize::from(f.closed && self.forming);
+        let Some(end) = s.len().checked_sub(1 + skip) else {
+            return false;
+        };
+        let ok = |j: usize| s[j].is_finite() && o(j).is_finite();
+        match f.op {
+            Op::Above => ok(end) && s[end] > o(end),
+            Op::Below => ok(end) && s[end] < o(end),
+            Op::CrossedAbove | Op::CrossedBelow => {
+                let up = f.op == Op::CrossedAbove;
+                let first = (end + 1).saturating_sub(f.within.clamp(1, MAX_WITHIN) as usize).max(1);
+                (first..=end).any(|j| {
+                    ok(j)
+                        && ok(j - 1)
+                        && if up {
+                            s[j] > o(j) && s[j - 1] <= o(j - 1)
+                        } else {
+                            s[j] < o(j) && s[j - 1] >= o(j - 1)
+                        }
+                })
+            }
+        }
     }
 }
 
@@ -168,8 +462,16 @@ impl Row {
 struct Computed {
     run: u64,
     id: String,
-    values: HashMap<Field, f64>,
+    measured: Measured,
     error: Option<String>,
+}
+
+/// One symbol's columns: their latest values and recent ones.
+#[derive(Default)]
+struct Measured {
+    values: HashMap<Field, f64>,
+    series: HashMap<Field, Vec<f64>>,
+    forming: bool,
 }
 
 pub struct Screener {
@@ -184,6 +486,19 @@ pub struct Screener {
     rx: crossbeam_channel::Receiver<Computed>,
     pub status: String,
     loaded: bool,
+    /// The script column whose settings are open.
+    pub editing: Option<usize>,
+    /// The box whose settings show, kept while the panel folds away.
+    panel: Option<usize>,
+    /// A box just added (it grows in) and one going (it shrinks away
+    /// before it's removed), with when.
+    born: Option<(usize, f64)>,
+    dying: Option<(usize, f64)>,
+    /// The search in the Add script list.
+    add_query: String,
+    /// Pine scripts' declarations by file, with the file's time when it
+    /// was compiled (a column's name, plots and inputs).
+    metas: HashMap<String, (Option<std::time::SystemTime>, &'static opentern_series::Meta)>,
 }
 
 impl Default for Screener {
@@ -200,6 +515,12 @@ impl Default for Screener {
             rx,
             status: String::new(),
             loaded: false,
+            editing: None,
+            panel: None,
+            born: None,
+            dying: None,
+            add_query: String::new(),
+            metas: HashMap::new(),
         }
     }
 }
@@ -313,40 +634,58 @@ pub fn preset(name: &str) -> Vec<Symbol> {
         .unwrap_or_default()
 }
 
-/// What runs on each symbol's bars, prepared on the UI thread.
+/// What one script column runs on each symbol's bars, prepared on the UI
+/// thread.
 #[derive(Clone)]
 enum Job {
+    /// A script that couldn't be read: the column stays empty.
     None,
     Builtin(&'static opentern_series::Meta, Inputs, usize),
-    Pine(String, String, opentern_pine::Env, usize),
+    Pine(Box<PineJob>),
 }
 
-fn last_of(
+/// A Pine column's job: source, file, environment, plot, and inputs
+/// (`None`: its defaults).
+#[derive(Clone)]
+struct PineJob {
+    src: String,
+    file: String,
+    env: opentern_pine::Env,
+    plot: usize,
+    inputs: Option<Inputs>,
+}
+
+/// A study's plot over every bar.
+fn plot_of(
     meta: &'static opentern_series::Meta,
     inputs: &Inputs,
     bars: &[Bar],
     sess: &[bool],
     tf: Timeframe,
     plot: usize,
-) -> f64 {
+) -> Vec<f64> {
     let mut inst = Instance::new(meta, inputs);
     inst.recompute(bars, sess, tf);
-    inst.out
-        .plots
-        .get(plot)
-        .and_then(|p| p.last().copied())
-        .unwrap_or(f64::NAN)
+    inst.out.plots.get(plot).cloned().unwrap_or_default()
 }
 
-pub(crate) fn builtin_last(id: &str, len: Option<i64>, bars: &[Bar], sess: &[bool], tf: Timeframe) -> f64 {
+fn builtin_plot(id: &str, len: Option<i64>, bars: &[Bar], sess: &[bool], tf: Timeframe) -> Vec<f64> {
     let Some(m) = opentern_series::builtins::by_id(id) else {
-        return f64::NAN;
+        return Vec::new();
     };
     let mut ins = m.default_inputs();
     if let Some(l) = len {
         ins.set("length", Value::Int(l));
     }
-    last_of(m, &ins, bars, sess, tf, 0)
+    plot_of(m, &ins, bars, sess, tf, 0)
+}
+
+#[cfg(test)]
+pub(crate) fn builtin_last(id: &str, len: Option<i64>, bars: &[Bar], sess: &[bool], tf: Timeframe) -> f64 {
+    builtin_plot(id, len, bars, sess, tf)
+        .last()
+        .copied()
+        .unwrap_or(f64::NAN)
 }
 
 /// The close at or before `t`.
@@ -355,16 +694,33 @@ pub(crate) fn close_at(bars: &[Bar], t: i64) -> Option<f64> {
     (i > 0).then(|| bars[i - 1].close)
 }
 
-/// Every column for one symbol.
-fn measure(bars: &[Bar], tf: Timeframe, tz: &jiff::tz::TimeZone, job: &Job) -> Result<HashMap<Field, f64>, String> {
+/// Every column for one symbol: its last `KEEP` values (the latest is the
+/// table's).
+fn measure(bars: &[Bar], tf: Timeframe, tz: &jiff::tz::TimeZone, jobs: &[Job]) -> Result<Measured, String> {
     let n = bars.len();
     let last = bars.last().ok_or(nt!("No bars came back."))?;
     let sess = sessions(bars, tf, tz);
-    let mut v = HashMap::new();
-    v.insert(Field::Last, last.close);
-    if n >= 2 && bars[n - 2].close != 0.0 {
-        v.insert(Field::Change, (last.close / bars[n - 2].close - 1.0) * 100.0);
-    }
+    let from = n.saturating_sub(KEEP);
+    let mut series: HashMap<Field, Vec<f64>> = HashMap::new();
+    // A column from a value for bar i.
+    let mut put = |f: Field, at: &dyn Fn(usize) -> f64| {
+        series.insert(f, (from..n).map(at).collect());
+    };
+    let pct = |a: f64, b: f64| {
+        if b != 0.0 && b.is_finite() {
+            (a / b - 1.0) * 100.0
+        } else {
+            f64::NAN
+        }
+    };
+    put(Field::Last, &|i| bars[i].close);
+    put(Field::Change, &|i| {
+        if i == 0 {
+            f64::NAN
+        } else {
+            pct(bars[i].close, bars[i - 1].close)
+        }
+    });
     let day = 86_400_000;
     for (f, days) in [
         (Field::PerfWeek, 7),
@@ -372,49 +728,70 @@ fn measure(bars: &[Bar], tf: Timeframe, tz: &jiff::tz::TimeZone, job: &Job) -> R
         (Field::PerfHalf, 182),
         (Field::PerfYear, 365),
     ] {
-        if let Some(c) = close_at(bars, last.time - days * day).filter(|c| *c != 0.0) {
-            v.insert(f, (last.close / c - 1.0) * 100.0);
-        }
+        put(f, &|i| {
+            close_at(&bars[..=i], bars[i].time - days * day).map_or(f64::NAN, |c| pct(bars[i].close, c))
+        });
     }
-    v.insert(Field::Volume, last.volume);
-    if n > 21 {
-        let avg = bars[n - 21..n - 1].iter().map(|b| b.volume).sum::<f64>() / 20.0;
-        if avg > 0.0 {
-            v.insert(Field::RelVolume, last.volume / avg);
+    put(Field::Volume, &|i| bars[i].volume);
+    put(Field::RelVolume, &|i| {
+        if i < 20 {
+            return f64::NAN;
         }
-    }
-    v.insert(Field::Rsi, builtin_last("rsi", None, bars, &sess, tf));
+        let avg = bars[i - 20..i].iter().map(|b| b.volume).sum::<f64>() / 20.0;
+        if avg > 0.0 { bars[i].volume / avg } else { f64::NAN }
+    });
+    let rsi = builtin_plot("rsi", None, bars, &sess, tf);
+    put(Field::Rsi, &|i| rsi.get(i).copied().unwrap_or(f64::NAN));
     for (f, len) in [(Field::Sma50, 50), (Field::Sma200, 200)] {
-        let sma = builtin_last("sma", Some(len), bars, &sess, tf);
-        if sma.is_finite() && sma != 0.0 {
-            v.insert(f, (last.close / sma - 1.0) * 100.0);
-        }
+        let sma = builtin_plot("sma", Some(len), bars, &sess, tf);
+        put(f, &|i| sma.get(i).map_or(f64::NAN, |s| pct(bars[i].close, *s)));
     }
-    let atr = builtin_last("atr", None, bars, &sess, tf);
-    if atr.is_finite() && last.close != 0.0 {
-        v.insert(Field::Atr, atr / last.close * 100.0);
-    }
-    match job {
-        Job::None => {}
-        Job::Builtin(m, ins, plot) => {
-            v.insert(Field::Script, last_of(m, ins, bars, &sess, tf, *plot));
+    let atr = builtin_plot("atr", None, bars, &sess, tf);
+    put(Field::Atr, &|i| {
+        let a = atr.get(i).copied().unwrap_or(f64::NAN);
+        if bars[i].close != 0.0 {
+            a / bars[i].close * 100.0
+        } else {
+            f64::NAN
         }
-        Job::Pine(src, file, env, plot) => {
-            let script = opentern_pine::compile(src, file, env.clone()).map_err(|e| e.to_string())?;
-            let meta = script.meta();
-            let inst_val = {
-                let mut inst = Instance::with_factory(meta, &meta.default_inputs(), script.factory());
+    });
+    for (k, job) in jobs.iter().enumerate().take(MAX_SCRIPTS) {
+        let field = Field::Script(k as u8);
+        let plot = match job {
+            Job::None => continue,
+            Job::Builtin(m, ins, plot) => plot_of(m, ins, bars, &sess, tf, *plot),
+            Job::Pine(j) => {
+                let PineJob {
+                    src,
+                    file,
+                    env,
+                    plot,
+                    inputs,
+                } = &**j;
+                let script = opentern_pine::compile(src, file, env.clone()).map_err(|e| e.to_string())?;
+                let meta = script.meta();
+                let ins = match inputs {
+                    Some(i) => i.normalized(meta),
+                    None => meta.default_inputs(),
+                };
+                let mut inst = Instance::with_factory(meta, &ins, script.factory());
                 inst.recompute(bars, &sess, tf);
-                inst.out
-                    .plots
-                    .get(*plot)
-                    .and_then(|p| p.last().copied())
-                    .unwrap_or(f64::NAN)
-            };
-            v.insert(Field::Script, inst_val);
-        }
+                inst.out.plots.get(*plot).cloned().unwrap_or_default()
+            }
+        };
+        put(field, &|i| plot.get(i).copied().unwrap_or(f64::NAN));
     }
-    Ok(v)
+    let values = series
+        .iter()
+        .filter_map(|(f, s)| s.last().filter(|v| v.is_finite()).map(|v| (*f, *v)))
+        .collect();
+    let now = jiff::Timestamp::now().as_millisecond();
+    let forming = tf.millis().is_some_and(|ms| last.time + ms > now);
+    Ok(Measured {
+        values,
+        series,
+        forming,
+    })
 }
 
 impl App {
@@ -445,6 +822,11 @@ impl App {
     /// Starts a run: every symbol's bars are fetched; each is measured on
     /// the thread pool when it arrives.
     pub fn run_screener(&mut self) {
+        self.screener_load();
+        // Pine columns' names and plots come from their declarations.
+        for f in self.pine_columns() {
+            self.pine_meta(&f);
+        }
         let symbols = self.screener_symbols();
         let Some(tf) = Timeframe::parse(&self.screener.setup.tf) else {
             return;
@@ -458,6 +840,8 @@ impl App {
             .map(|s| Row {
                 symbol: s.clone(),
                 values: HashMap::new(),
+                series: HashMap::new(),
+                forming: false,
                 error: None,
                 done: false,
             })
@@ -475,6 +859,8 @@ impl App {
     }
 
     pub(crate) fn save_screener(&mut self) {
+        // Never write over a save that hasn't been read yet.
+        self.screener_load();
         if let Ok(j) = serde_json::to_string(&self.screener.setup) {
             let _ = self.store.set_value("screener", &j);
         }
@@ -491,48 +877,160 @@ impl App {
         };
         let symbol = row.symbol.clone();
         let tf = Timeframe::parse(&sc.setup.tf).unwrap_or(Timeframe::parse("1D").expect("valid"));
-        let job = self.screen_job(&symbol);
+        let jobs = self.screen_jobs(&symbol);
         let (tx, run) = (sc.tx.clone(), sc.run);
         let ctx = self.egui_ctx.clone();
         rayon::spawn(move || {
             let tz = jiff::tz::TimeZone::get(&symbol.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
-            let (values, error) = match result.and_then(|bars| {
-                std::panic::catch_unwind(|| measure(&bars, tf, &tz, &job))
+            let (measured, error) = match result.and_then(|bars| {
+                std::panic::catch_unwind(|| measure(&bars, tf, &tz, &jobs))
                     .unwrap_or_else(|_| Err(nt!("The script crashed.").into()))
             }) {
-                Ok(v) => (v, None),
-                Err(e) => (HashMap::new(), Some(e)),
+                Ok(m) => (m, None),
+                Err(e) => (Measured::default(), Some(e)),
             };
             let _ = tx.send(Computed {
                 run,
                 id: symbol.id.clone(),
-                values,
+                measured,
                 error,
             });
             ctx.request_repaint();
         });
     }
 
-    fn screen_job(&self, symbol: &Symbol) -> Job {
-        match &self.screener.setup.script {
-            ScreenScript::None => Job::None,
-            ScreenScript::Builtin(id, plot) => match opentern_series::builtins::by_id(id) {
-                Some(m) => {
-                    let (ins, _) = self.study_defaults(m);
-                    Job::Builtin(m, ins, *plot)
-                }
-                None => Job::None,
-            },
-            ScreenScript::Pine(file, _) if !opentern_core::transfer::stays_inside(file) => Job::None,
-            ScreenScript::Pine(file, plot) => match std::fs::read_to_string(self.scripts_dir().join(file)) {
-                Ok(src) => Job::Pine(src, file.clone(), self.pine_env_for(symbol), *plot),
-                Err(_) => Job::None,
-            },
+    fn screen_jobs(&self, symbol: &Symbol) -> Vec<Job> {
+        self.screener
+            .setup
+            .scripts
+            .iter()
+            .map(|col| match &col.script {
+                ScreenScript::None => Job::None,
+                ScreenScript::Builtin(id, plot) => match opentern_series::builtins::by_id(id) {
+                    Some(m) => Job::Builtin(m, self.builtin_inputs(m, col), *plot),
+                    None => Job::None,
+                },
+                ScreenScript::Pine(file, _) if !opentern_core::transfer::stays_inside(file) => Job::None,
+                ScreenScript::Pine(file, plot) => match std::fs::read_to_string(self.scripts_dir().join(file)) {
+                    Ok(src) => Job::Pine(Box::new(PineJob {
+                        src,
+                        file: file.clone(),
+                        env: self.pine_env_for(symbol),
+                        plot: *plot,
+                        inputs: col.inputs.clone(),
+                    })),
+                    Err(_) => Job::None,
+                },
+            })
+            .collect()
+    }
+
+    /// A built-in column's inputs: its own, else the indicator's saved
+    /// defaults.
+    fn builtin_inputs(&self, m: &'static opentern_series::Meta, col: &ScriptCol) -> Inputs {
+        match &col.inputs {
+            Some(i) => i.normalized(m),
+            None => self.study_defaults(m).0,
         }
     }
 
+    /// The Pine files of the script columns.
+    fn pine_columns(&self) -> Vec<String> {
+        self.screener
+            .setup
+            .scripts
+            .iter()
+            .filter_map(|c| match &c.script {
+                ScreenScript::Pine(f, _) => Some(f.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// A Pine file's declaration, compiled again only when the file has
+    /// changed (each compile keeps its declaration for good).
+    pub(crate) fn pine_meta(&mut self, file: &str) -> Option<&'static opentern_series::Meta> {
+        if !opentern_core::transfer::stays_inside(file) {
+            return None;
+        }
+        let path = self.scripts_dir().join(file);
+        let time = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
+        if let Some((t, m)) = self.screener.metas.get(file)
+            && *t == time
+        {
+            return Some(*m);
+        }
+        let src = std::fs::read_to_string(&path).ok()?;
+        let env = self.pine_env_for(&self.chart.symbol);
+        let meta = opentern_pine::compile(&src, file, env).ok()?.meta();
+        self.screener.metas.insert(file.to_string(), (time, meta));
+        Some(meta)
+    }
+
+    /// A script column's declaration, when it's known.
+    fn col_meta(&self, col: &ScriptCol) -> Option<&'static opentern_series::Meta> {
+        match &col.script {
+            ScreenScript::Builtin(id, _) => opentern_series::builtins::by_id(id),
+            ScreenScript::Pine(f, _) => self.screener.metas.get(f).map(|(_, m)| *m),
+            ScreenScript::None => None,
+        }
+    }
+
+    /// A column's inputs as they'll run.
+    fn col_inputs(&self, col: &ScriptCol) -> Option<Inputs> {
+        let m = self.col_meta(col)?;
+        Some(match (&col.script, &col.inputs) {
+            (ScreenScript::Builtin(..), _) => self.builtin_inputs(m, col),
+            (_, Some(i)) => i.normalized(m),
+            _ => m.default_inputs(),
+        })
+    }
+
+    /// A script column's heading, as the chart's legend names a study:
+    /// "RSI 14 close", "MACD 12 26 9 · Signal", "my_script 20".
+    pub(crate) fn screen_col_name(&self, i: usize) -> String {
+        let Some(col) = self.screener.setup.scripts.get(i) else {
+            return tr("Script").to_string();
+        };
+        let meta = self.col_meta(col);
+        let base = match (&col.script, meta) {
+            (ScreenScript::Builtin(_, _), Some(m)) => tr(m.short).to_string(),
+            (ScreenScript::Pine(f, _), _) => f.trim_end_matches(".pine").rsplit('/').next().unwrap_or(f).to_string(),
+            (ScreenScript::Builtin(id, _), None) => id.clone(),
+            (ScreenScript::None, _) => tr("Script").to_string(),
+        };
+        let mut name = base;
+        if let (Some(m), Some(ins)) = (meta, self.col_inputs(col)) {
+            // The numbers of its first group of inputs: "RSI 14" (not its
+            // smoothing), "MACD 12 26 9".
+            let first = m.inputs.first().and_then(|i| i.group);
+            let nums: Vec<String> = m
+                .inputs
+                .iter()
+                .filter(|i| i.group == first)
+                .filter_map(|i| match ins.values.get(i.id)? {
+                    Value::Int(v) => Some(v.to_string()),
+                    Value::Float(v) => Some(format!("{v}")),
+                    _ => None,
+                })
+                .collect();
+            if !nums.is_empty() {
+                name = format!("{name} {}", nums.join(" "));
+            }
+            // The plot, when it isn't the main one.
+            if col.plot() > 0
+                && let Some(p) = m.plots.get(col.plot())
+                && p.title != m.short
+            {
+                name = format!("{name} · {}", crate::i18n::of_study(m, p.title));
+            }
+        }
+        name
+    }
+
     /// Results from the pool.
-    pub(crate) fn poll_screener(&mut self) {
+    /// Reads the saved setup once (before anything can save over it).
+    fn screener_load(&mut self) {
         if !self.screener.loaded {
             self.screener.loaded = true;
             if let Some(s) = self
@@ -540,9 +1038,13 @@ impl App {
                 .value("screener")
                 .and_then(|j| serde_json::from_str::<ScreenSetup>(&j).ok())
             {
-                self.screener.setup = s;
+                self.screener.setup = s.migrated();
             }
         }
+    }
+
+    pub(crate) fn poll_screener(&mut self) {
+        self.screener_load();
         let sc = &mut self.screener;
         let mut got = false;
         while let Ok(c) = sc.rx.try_recv() {
@@ -551,7 +1053,9 @@ impl App {
             }
             got = true;
             if let Some(r) = sc.rows.iter_mut().find(|r| r.symbol.id == c.id && !r.done) {
-                r.values = c.values;
+                r.values = c.measured.values;
+                r.series = c.measured.series;
+                r.forming = c.measured.forming;
                 r.error = c.error;
                 r.done = true;
                 sc.pending = sc.pending.saturating_sub(1);
@@ -571,89 +1075,111 @@ impl App {
     }
 
     pub(crate) fn screener_tab(&mut self, ui: &mut Ui, t: &Theme) {
-        // ---- toolbar (two rows in a narrow panel)
-        let narrow = ui.available_width() < crate::paper::STACKED;
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 6.0;
-            let current = self.universe_name();
-            crate::widgets::combo("screen-universe")
-                .selected_text(match &self.screener.setup.universe {
-                    Universe::Preset(_) => tr(&current).to_string(),
-                    _ => current,
-                })
-                .width(170.0)
-                .truncate()
-                .show_ui(ui, |ui| {
-                    for (name, _) in presets() {
-                        let u = Universe::Preset(name.into());
-                        if crate::widgets::option(ui, self.screener.setup.universe == u, tr(name)).clicked() {
-                            self.screener.setup.universe = u;
-                        }
-                    }
-                    ui.separator();
-                    for wl in self.watchlists.clone() {
-                        let u = Universe::Watchlist(wl.id);
-                        if crate::widgets::option(
-                            ui,
-                            self.screener.setup.universe == u,
-                            format!("{}  {}", ph::LIST_BULLETS, wl.name),
-                        )
-                        .clicked()
-                        {
-                            self.screener.setup.universe = u;
-                        }
-                    }
-                });
-            crate::widgets::combo("screen-tf")
-                .selected_text(self.screener.setup.tf.clone())
-                .width(60.0)
-                .show_ui(ui, |ui| {
-                    for tf in ["15m", "1h", "4h", "1D", "1W"] {
-                        let on = self.screener.setup.tf == tf;
-                        if crate::widgets::option(ui, on, tf).clicked() {
-                            self.screener.setup.tf = tf.into();
-                        }
-                    }
-                });
-            if !narrow {
-                self.screener_run_bar(ui, t);
-            }
-        });
-        if narrow {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 6.0;
-                self.screener_run_bar(ui, t);
+        // ---- toolbar: where, how often, the indicator boxes, Run (wraps
+        // onto more rows as boxes are added or the panel narrows)
+        if self.screener.setup.scripts.is_empty() {
+            self.screener.setup.scripts.push(ScriptCol::new(ScreenScript::None));
+        }
+        self.screener_toolbar(ui, t);
+        // The open box's settings unfold under the toolbar (and fold away).
+        if let Some(e) = self.screener.editing {
+            self.screener.panel = Some(e);
+        }
+        if self.screener.panel.is_some() {
+            let open = self.screener.editing.is_some();
+            let fold = egui::Id::new("screen-settings-fold");
+            crate::widgets::unfold(ui, fold, open, |ui| {
+                ui.add_space(4.0);
+                self.screener_script_settings(ui, t);
             });
+            if !open && crate::motion::toggle(ui.ctx(), fold, false, crate::motion::STANDARD) <= 0.0 {
+                self.screener.panel = None;
+            }
         }
         ui.add_space(4.0);
         // ---- filters
+        let field_names: Vec<(Field, String)> = Field::all(&self.screener.setup.scripts)
+            .into_iter()
+            .map(|f| (f, self.field_name(f)))
+            .collect();
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
             let mut remove = None;
             for (k, f) in self.screener.setup.filters.iter_mut().enumerate() {
+                // One filter: its controls in a soft outlined group.
                 egui::Frame::new()
-                    .fill(t.elevated)
-                    .corner_radius(6)
-                    .inner_margin(egui::Margin::symmetric(6, 2))
+                    .stroke(egui::Stroke::new(1.0, t.border))
+                    .corner_radius(10)
+                    .inner_margin(egui::Margin::symmetric(4, 3))
                     .show(ui, |ui| {
                         ui.horizontal(|ui| {
+                            let shown = field_names
+                                .iter()
+                                .find(|(x, _)| *x == f.field)
+                                .map_or(String::new(), |(_, n)| n.clone());
                             crate::widgets::combo(("flt-field", k))
-                                .selected_text(tr(f.field.name()))
+                                .selected_text(shown)
                                 .width(110.0)
+                                .truncate()
                                 .show_ui(ui, |ui| {
-                                    for fld in Field::ALL {
-                                        crate::widgets::option_value(ui, &mut f.field, fld, tr(fld.name()));
+                                    for (fld, name) in &field_names {
+                                        crate::widgets::option_value(ui, &mut f.field, *fld, name.as_str());
                                     }
                                 });
                             crate::widgets::combo(("flt-op", k))
-                                .selected_text(if f.op == Op::Above { tr("above") } else { tr("below") })
-                                .width(64.0)
+                                .selected_text(tr(f.op.name()))
+                                .width(110.0)
                                 .show_ui(ui, |ui| {
-                                    crate::widgets::option_value(ui, &mut f.op, Op::Above, tr("above"));
-                                    crate::widgets::option_value(ui, &mut f.op, Op::Below, tr("below"));
+                                    for op in Op::ALL {
+                                        crate::widgets::option_value(ui, &mut f.op, op, tr(op.name()));
+                                    }
                                 });
-                            ui.add(egui::DragValue::new(&mut f.value).speed(0.1).max_decimals(4));
-                            if crate::widgets::eased(ui, egui::Button::new(ph::X).small()).clicked() {
+                            // What it's compared with: a number, or another column.
+                            let against = f.against.and_then(|a| field_names.iter().find(|(x, _)| *x == a));
+                            crate::widgets::combo(("flt-to", k))
+                                .selected_text(against.map_or(tr("Value").to_string(), |(_, n)| n.clone()))
+                                .width(96.0)
+                                .truncate()
+                                .show_ui(ui, |ui| {
+                                    crate::widgets::option_value(ui, &mut f.against, None, tr("Value"));
+                                    for (fld, name) in field_names.iter().filter(|(x, _)| *x != f.field) {
+                                        crate::widgets::option_value(ui, &mut f.against, Some(*fld), name.as_str());
+                                    }
+                                });
+                            if f.against.is_none() {
+                                let places = crate::widgets::decimals_of(f.value).clamp(1, 4);
+                                crate::widgets::number(
+                                    ui,
+                                    ui.id().with(("flt-value", k)),
+                                    &mut f.value,
+                                    0.1,
+                                    f64::MIN,
+                                    f64::MAX,
+                                    places,
+                                );
+                            }
+                            if f.op.crosses() {
+                                let mut n = f.within as f64;
+                                if crate::widgets::number(
+                                    ui,
+                                    ui.id().with(("flt-within", k)),
+                                    &mut n,
+                                    1.0,
+                                    1.0,
+                                    MAX_WITHIN as f64,
+                                    0,
+                                ) {
+                                    f.within = n as u32;
+                                }
+                                ui.label(egui::RichText::new(tr("bars")).color(t.text3))
+                                    .on_hover_text(tr("A cross on any of the last this many bars"));
+                            }
+                            crate::widgets::checkbox(ui, &mut f.closed, tr("Closed bars"))
+                                .on_hover_text(tr("Leave out the bar that's still forming"));
+                            if crate::widgets::button(ui, crate::widgets::Kind::Secondary, true, Some(ph::X), "")
+                                .on_hover_text(tr("Remove"))
+                                .clicked()
+                            {
                                 remove = Some(k);
                             }
                         });
@@ -671,22 +1197,36 @@ impl App {
             )
             .clicked()
             {
-                self.screener.setup.filters.push(Filter {
-                    field: Field::Change,
-                    op: Op::Above,
-                    value: 0.0,
-                });
+                self.screener
+                    .setup
+                    .filters
+                    .push(Filter::new(Field::Change, Op::Above, 0.0));
             }
         });
         ui.add_space(6.0);
         // ---- table
-        let cols: Vec<Field> = Field::ALL
-            .into_iter()
-            .filter(|f| *f != Field::Script || self.screener.setup.script != ScreenScript::None)
+        let hidden = self.screener.setup.hidden.clone();
+        let cols: Vec<Field> = field_names
+            .iter()
+            .map(|(f, _)| *f)
+            .filter(|f| !hidden.contains(f))
             .collect();
+        let name_of = |f: &Field| {
+            field_names
+                .iter()
+                .find(|(x, _)| x == f)
+                .map_or(String::new(), |(_, n)| n.clone())
+        };
         let sym_w = 130.0;
-        // Headings fit, with the sort arrow, in any language.
-        let heads = crate::widgets::widest(ui, theme::medium(12.0), cols.iter().map(|f| tr(f.name()))) + 28.0;
+        // Headings fit, with the sort arrow, in any language (a script's
+        // long name is cut short instead).
+        let heads = crate::widgets::widest(
+            ui,
+            theme::medium(12.0),
+            cols.iter()
+                .filter(|f| !matches!(f, Field::Script(_)))
+                .map(|f| tr(f.name())),
+        ) + 28.0;
         let least = heads.max(96.0);
         let col_w = ((ui.available_width() - sym_w) / cols.len() as f32).clamp(least, least.max(130.0));
         let table_w = sym_w + col_w * cols.len() as f32;
@@ -707,18 +1247,38 @@ impl App {
                 for f in &cols {
                     let (r, resp) = ui.allocate_exact_size(vec2(col_w, row_h), Sense::click());
                     let (sf, desc) = self.screener.sort;
+                    let name = name_of(f);
                     let label = if sf == *f {
-                        format!("{} {}", tr(f.name()), if desc { "↓" } else { "↑" })
+                        format!("{name} {}", if desc { "↓" } else { "↑" })
                     } else {
-                        tr(f.name()).to_string()
+                        name.clone()
                     };
-                    ui.painter().text(
-                        r.right_center() - vec2(6.0, 0.0),
-                        egui::Align2::RIGHT_CENTER,
+                    let galley = ui.painter().layout(
                         label,
                         theme::medium(12.0),
                         if sf == *f { t.accent } else { t.text3 },
+                        f32::INFINITY,
                     );
+                    let galley = if galley.size().x > col_w - 12.0 {
+                        let mut job = egui::text::LayoutJob::single_section(
+                            galley.text().to_string(),
+                            egui::TextFormat::simple(theme::medium(12.0), if sf == *f { t.accent } else { t.text3 }),
+                        );
+                        job.wrap = egui::text::TextWrapping::truncate_at_width(col_w - 12.0);
+                        ui.painter().layout_job(job)
+                    } else {
+                        galley
+                    };
+                    ui.painter().galley(
+                        egui::pos2(r.right() - 6.0 - galley.size().x, r.center().y - galley.size().y / 2.0),
+                        galley,
+                        t.text3,
+                    );
+                    let resp = if matches!(f, Field::Script(_)) {
+                        resp.on_hover_text(name)
+                    } else {
+                        resp
+                    };
                     if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                         self.screener.sort = (*f, if sf == *f { !desc } else { true });
                     }
@@ -821,85 +1381,576 @@ impl App {
         }
     }
 
-    /// The script column: none, a built-in, or a Pine file, and its plot.
-    /// The script to screen with, Run, and how the run is going.
+    /// The toolbar, flowing onto more rows as boxes are added or the
+    /// panel narrows: where, how often, each indicator box (whole, with
+    /// its plot, settings and ×), +, Run; Hidden on the right of the first
+    /// row. Each piece's width is last frame's.
+    fn screener_toolbar(&mut self, ui: &mut Ui, t: &Theme) {
+        #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+        enum Piece {
+            Universe,
+            Tf,
+            Box(usize),
+            Plus,
+            Run,
+        }
+        let n = self.screener.setup.scripts.len();
+        let mut pieces = vec![Piece::Universe, Piece::Tf];
+        pieces.extend((0..n).map(Piece::Box));
+        if n < MAX_SCRIPTS {
+            pieces.push(Piece::Plus);
+        }
+        pieces.push(Piece::Run);
+        let gap = 6.0;
+        let width_of = |ui: &Ui, p: Piece| -> f32 {
+            ui.data(|d| d.get_temp::<f32>(egui::Id::new(("screen-piece", p))))
+                .unwrap_or(match p {
+                    Piece::Universe => 180.0,
+                    Piece::Tf => 70.0,
+                    Piece::Box(_) => 300.0,
+                    Piece::Plus => 32.0,
+                    Piece::Run => 160.0,
+                })
+        };
+        let hidden_w = ui
+            .data(|d| d.get_temp::<f32>(egui::Id::new("screen-hidden-w")))
+            .unwrap_or(130.0);
+        let full = ui.available_width();
+        let mut rows: Vec<Vec<Piece>> = vec![Vec::new()];
+        let mut used = 0.0;
+        for p in pieces {
+            let w = width_of(ui, p);
+            let room = if rows.len() == 1 { full - hidden_w - gap } else { full };
+            let row = rows.last_mut().expect("a row");
+            if !row.is_empty() && used + gap + w > room {
+                rows.push(vec![p]);
+                used = w;
+            } else {
+                used += if row.is_empty() { w } else { gap + w };
+                row.push(p);
+            }
+        }
+        let mut remove = None;
+        for (r, row) in rows.iter().enumerate() {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = gap;
+                for p in row {
+                    // A box growing in or shrinking away: drawn at its full
+                    // width, clipped to the part that shows, faded.
+                    let now = ui.input(|i| i.time);
+                    let grow = match (*p, self.screener.born, self.screener.dying) {
+                        (Piece::Box(k), _, Some((d, at))) if d == k => {
+                            let q = ((now - at) as f32 / ANIM).clamp(0.0, 1.0);
+                            if q >= 1.0 {
+                                remove = Some(k);
+                            }
+                            ui.ctx().request_repaint();
+                            Some((1.0 - crate::motion::smooth(q), true))
+                        }
+                        (Piece::Box(k), Some((b, at)), _) if b == k => {
+                            let f = crate::motion::appear(ui.ctx(), at, 0.0, ANIM);
+                            if f >= 1.0 {
+                                self.screener.born = None;
+                            }
+                            Some((f, false))
+                        }
+                        _ => None,
+                    };
+                    if let (Some((f, going)), Piece::Box(k)) = (grow, *p) {
+                        let full = width_of(ui, *p);
+                        let h = ui
+                            .data(|d| d.get_temp::<f32>(egui::Id::new("screen-piece-h")))
+                            .unwrap_or(32.0);
+                        let (slot, _) = ui.allocate_exact_size(vec2(full * f, h), Sense::hover());
+                        let mut child = ui.new_child(
+                            egui::UiBuilder::new()
+                                .max_rect(egui::Rect::from_min_size(slot.min, vec2(full, h)))
+                                .layout(Layout::left_to_right(Align::Center)),
+                        );
+                        child.set_clip_rect(slot.intersect(ui.clip_rect()));
+                        child.multiply_opacity(f);
+                        child.spacing_mut().item_spacing.x = gap;
+                        if going {
+                            child.disable();
+                        }
+                        let _ = self.box_group(&mut child, t, k);
+                        if !going {
+                            let w = child.min_rect().width();
+                            ui.data_mut(|d| d.insert_temp(egui::Id::new(("screen-piece", *p)), w));
+                        }
+                        continue;
+                    }
+                    let rect = ui
+                        .scope(|ui| {
+                            ui.spacing_mut().item_spacing.x = gap;
+                            match *p {
+                                Piece::Universe => self.screener_universe(ui),
+                                Piece::Tf => self.screener_tf(ui),
+                                Piece::Box(k) => {
+                                    if self.box_group(ui, t, k) && self.screener.dying.is_none() {
+                                        let now = ui.input(|i| i.time);
+                                        self.screener.dying = Some((k, now));
+                                        if self.screener.editing == Some(k) {
+                                            self.screener.editing = None;
+                                        }
+                                    }
+                                }
+                                Piece::Plus => {
+                                    if crate::widgets::button(
+                                        ui,
+                                        crate::widgets::Kind::Secondary,
+                                        true,
+                                        Some(ph::PLUS),
+                                        "",
+                                    )
+                                    .on_hover_text(tr("Add another indicator"))
+                                    .clicked()
+                                    {
+                                        let now = ui.input(|i| i.time);
+                                        self.screener.born = Some((self.screener.setup.scripts.len(), now));
+                                        self.screener.setup.scripts.push(ScriptCol::new(ScreenScript::None));
+                                        self.save_screener();
+                                    }
+                                }
+                                Piece::Run => self.screener_run_bar(ui, t),
+                            }
+                        })
+                        .response
+                        .rect;
+                    ui.data_mut(|d| d.insert_temp(egui::Id::new(("screen-piece", *p)), rect.width()));
+                    if matches!(p, Piece::Box(_)) {
+                        ui.data_mut(|d| d.insert_temp(egui::Id::new("screen-piece-h"), rect.height()));
+                    }
+                }
+                if r == 0 {
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        let rect = ui.scope(|ui| self.hidden_picker(ui, t)).response.rect;
+                        ui.data_mut(|d| d.insert_temp(egui::Id::new("screen-hidden-w"), rect.width()));
+                    });
+                }
+            });
+        }
+        if let Some(k) = remove {
+            self.screener.dying = None;
+            self.remove_box(k);
+        }
+    }
+
+    /// Hidden (top right): every column with a checkbox; tick one to keep
+    /// it out of the table. Styled as the indicator boxes.
+    fn hidden_picker(&mut self, ui: &mut Ui, t: &Theme) {
+        let fields = Field::all(&self.screener.setup.scripts);
+        let count = fields.iter().filter(|f| self.screener.setup.hidden.contains(f)).count();
+        let names: Vec<(Field, String)> = fields.iter().map(|f| (*f, self.field_name(*f))).collect();
+        let shown_id = egui::Id::new("screen-hidden-shown");
+        let mut toggle = None;
+        let r = crate::widgets::combo("screen-hidden")
+            .selected_text(format!("{}  {}  {count}", ph::EYE_SLASH, tr("Hidden")))
+            .height(360.0)
+            .close_on_click_outside()
+            .show_ui(ui, |ui| {
+                ui.set_width(250.0);
+                let mut q: String = ui.data(|d| d.get_temp(shown_id.with("q"))).unwrap_or_default();
+                let search = crate::widgets::search_field(ui, t, &mut q, tr("Search"), ui.available_width());
+                if !ui.data(|d| d.get_temp::<bool>(shown_id).unwrap_or(false)) {
+                    search.request_focus();
+                    ui.data_mut(|d| d.insert_temp(shown_id, true));
+                }
+                ui.add_space(4.0);
+                let ql = q.trim().to_lowercase();
+                egui::ScrollArea::vertical().max_height(340.0).show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 1.0;
+                    let mut any = false;
+                    for (f, name) in &names {
+                        if !ql.is_empty() && !name.to_lowercase().contains(&ql) {
+                            continue;
+                        }
+                        any = true;
+                        // Ticked = hidden, with the app's own checkbox.
+                        let mut hide = self.screener.setup.hidden.contains(f);
+                        ui.horizontal(|ui| {
+                            ui.add_space(8.0);
+                            if crate::widgets::checkbox(ui, &mut hide, name.as_str()).changed() {
+                                toggle = Some(*f);
+                            }
+                        });
+                    }
+                    if !any {
+                        ui.add_space(8.0);
+                        ui.vertical_centered(|ui| ui.label(egui::RichText::new(tr("No matches")).color(t.text3)));
+                        ui.add_space(8.0);
+                    }
+                });
+                ui.data_mut(|d| d.insert_temp(shown_id.with("q"), q));
+            });
+        if !egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&r.response)) {
+            ui.data_mut(|d| {
+                d.insert_temp(shown_id, false);
+                d.insert_temp(shown_id.with("q"), String::new());
+            });
+        }
+        if let Some(f) = toggle {
+            let h = &mut self.screener.setup.hidden;
+            if let Some(i) = h.iter().position(|x| *x == f) {
+                h.remove(i);
+            } else {
+                h.push(f);
+            }
+            self.save_screener();
+        }
+    }
+
+    fn screener_universe(&mut self, ui: &mut Ui) {
+        let current = self.universe_name();
+        crate::widgets::combo("screen-universe")
+            .selected_text(match &self.screener.setup.universe {
+                Universe::Preset(_) => tr(&current).to_string(),
+                _ => current,
+            })
+            .width(170.0)
+            .truncate()
+            .show_ui(ui, |ui| {
+                for (name, _) in presets() {
+                    let u = Universe::Preset(name.into());
+                    if crate::widgets::option(ui, self.screener.setup.universe == u, tr(name)).clicked() {
+                        self.screener.setup.universe = u;
+                    }
+                }
+                ui.separator();
+                for wl in self.watchlists.clone() {
+                    let u = Universe::Watchlist(wl.id);
+                    if crate::widgets::option(
+                        ui,
+                        self.screener.setup.universe == u,
+                        format!("{}  {}", ph::LIST_BULLETS, wl.name),
+                    )
+                    .clicked()
+                    {
+                        self.screener.setup.universe = u;
+                    }
+                }
+            });
+    }
+
+    fn screener_tf(&mut self, ui: &mut Ui) {
+        crate::widgets::combo("screen-tf")
+            .selected_text(self.screener.setup.tf.clone())
+            .width(60.0)
+            .show_ui(ui, |ui| {
+                for tf in ["15m", "1h", "4h", "1D", "1W"] {
+                    let on = self.screener.setup.tf == tf;
+                    if crate::widgets::option(ui, on, tf).clicked() {
+                        self.screener.setup.tf = tf.into();
+                    }
+                }
+            });
+    }
+
+    /// Run, and how the run is going.
     fn screener_run_bar(&mut self, ui: &mut Ui, t: &Theme) {
-        self.script_picker(ui, t);
         if crate::widgets::button(ui, crate::widgets::Kind::Primary, true, Some(ph::PLAY), tr("Run"))
             .on_hover_text(tr("Fetch and measure every symbol"))
             .clicked()
         {
             self.run_screener();
         }
-        ui.add(egui::Label::new(egui::RichText::new(trm(&self.screener.status)).color(t.text3)).truncate());
+        if !self.screener.status.is_empty() {
+            ui.label(egui::RichText::new(trm(&self.screener.status)).color(t.text3));
+        }
     }
 
-    fn script_picker(&mut self, ui: &mut Ui, _t: &Theme) {
-        let current = match &self.screener.setup.script {
-            ScreenScript::None => tr("No script").to_string(),
-            ScreenScript::Builtin(id, _) => opentern_series::builtins::by_id(id)
-                .map(|m| m.short.to_string())
-                .unwrap_or_else(|| id.clone()),
-            ScreenScript::Pine(f, _) => f.clone(),
+    /// A column's name for the filters and the table.
+    fn field_name(&self, f: Field) -> String {
+        match f {
+            Field::Script(i) => self.screen_col_name(i as usize),
+            f => tr(f.name()).to_string(),
+        }
+    }
+
+    /// One indicator box: its searchable list, its plot (for a script
+    /// with several), its settings and (with more than one box) a ×.
+    /// Returns whether × was pressed.
+    fn box_group(&mut self, ui: &mut Ui, t: &Theme, k: usize) -> bool {
+        let n = self.screener.setup.scripts.len();
+        let mut remove = false;
+        self.script_box(ui, t, k);
+        let col = self.screener.setup.scripts[k].clone();
+        let meta = self.col_meta(&col);
+        // Which plot to read, for a script with several.
+        if let Some(m) = meta.filter(|m| m.plots.len() > 1) {
+            let mut plot = col.plot();
+            let r = crate::widgets::combo(("screen-plot", k))
+                .selected_text(m.plots.get(plot).map_or(tr("Plot").to_string(), |p| {
+                    crate::i18n::of_study(m, p.title).to_string()
+                }))
+                .width(110.0)
+                .truncate()
+                .show_ui(ui, |ui| {
+                    let mut c = false;
+                    for (i, p) in m.plots.iter().enumerate() {
+                        c |=
+                            crate::widgets::option_value(ui, &mut plot, i, crate::i18n::of_study(m, p.title)).changed();
+                    }
+                    c
+                });
+            if r.inner == Some(true) {
+                self.screener.setup.scripts[k].set_plot(plot);
+                self.save_screener();
+            }
+        }
+        if meta.is_some_and(|m| !m.inputs.is_empty()) {
+            let open = self.screener.editing == Some(k);
+            let gear = crate::widgets::button(
+                ui,
+                if open {
+                    crate::widgets::Kind::Primary
+                } else {
+                    crate::widgets::Kind::Secondary
+                },
+                true,
+                Some(ph::SLIDERS_HORIZONTAL),
+                "",
+            )
+            .on_hover_text(tr("Settings"));
+            if gear.clicked() {
+                self.screener.editing = if open { None } else { Some(k) };
+            }
+        }
+        if n > 1
+            && crate::widgets::button(ui, crate::widgets::Kind::Secondary, true, Some(ph::X), "")
+                .on_hover_text(tr("Remove"))
+                .clicked()
+        {
+            remove = true;
+        }
+        remove
+    }
+
+    /// Takes away box `k`, its column's values and filters with it.
+    fn remove_box(&mut self, k: usize) {
+        self.screener.setup.remove_script(k);
+        self.screener.editing = match self.screener.editing {
+            Some(e) if e == k => None,
+            Some(e) if e > k => Some(e - 1),
+            e => e,
         };
-        crate::widgets::combo("screen-script")
-            .selected_text(format!("{}  {current}", ph::FUNCTION))
+        // Later columns move down one.
+        let moved = |f: Field| match f {
+            Field::Script(i) if i as usize == k => None,
+            Field::Script(i) if i as usize > k => Some(Field::Script(i - 1)),
+            f => Some(f),
+        };
+        for r in &mut self.screener.rows {
+            r.values = r.values.drain().filter_map(|(f, v)| Some((moved(f)?, v))).collect();
+            r.series = r.series.drain().filter_map(|(f, v)| Some((moved(f)?, v))).collect();
+        }
+        if matches!(self.screener.sort.0, Field::Script(_)) {
+            self.screener.sort = (Field::Change, true);
+        }
+        self.save_screener();
+    }
+
+    /// One indicator box: No script, the Pine files and the built-ins,
+    /// with a search at the top (typing goes there when it opens; Enter
+    /// takes the first match).
+    fn script_box(&mut self, ui: &mut Ui, t: &Theme, k: usize) {
+        let mut pick = None;
+        let shown_id = egui::Id::new(("screen-box-shown", k));
+        let current = self.screener.setup.scripts[k].script.clone();
+        let label = match &current {
+            ScreenScript::None => tr("No script").to_string(),
+            _ => self.screen_col_name(k),
+        };
+        let r = crate::widgets::combo(("screen-script", k))
+            .selected_text(format!("{}  {label}", ph::FUNCTION))
             .width(180.0)
             .truncate()
             .height(360.0)
+            .close_on_click_outside()
             .show_ui(ui, |ui| {
-                if crate::widgets::option(ui, self.screener.setup.script == ScreenScript::None, tr("No script"))
-                    .clicked()
-                {
-                    self.screener.setup.script = ScreenScript::None;
+                // As the timezone list: a search on top, rows with a grey
+                // note on the right, rules between the groups.
+                ui.set_width(270.0);
+                let q = &mut self.screener.add_query;
+                let search = crate::widgets::search_field(ui, t, q, tr("Search"), ui.available_width());
+                if !ui.data(|d| d.get_temp::<bool>(shown_id).unwrap_or(false)) {
+                    search.request_focus();
+                    ui.data_mut(|d| d.insert_temp(shown_id, true));
                 }
+                ui.add_space(4.0);
+                let words: Vec<String> = q.to_lowercase().split_whitespace().map(String::from).collect();
+                let hit = |texts: &[&str]| {
+                    let all = texts.join(" ").to_lowercase();
+                    words.iter().all(|w| all.contains(w.as_str()))
+                };
                 let pine: Vec<String> = self
                     .script_files()
                     .into_iter()
-                    .filter(|f| f.ends_with(".pine"))
+                    .filter(|f| f.ends_with(".pine") && hit(&[f]))
                     .collect();
-                if !pine.is_empty() {
-                    ui.separator();
+                let builtins: Vec<&'static opentern_series::Meta> = opentern_series::builtins::all()
+                    .iter()
+                    .filter(|m| !m.plots.is_empty() && hit(&[tr(m.name), m.name, m.short, m.id]))
+                    .collect();
+                if search.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    pick = pine
+                        .first()
+                        .map(|f| ScreenScript::Pine(f.clone(), 0))
+                        .or_else(|| builtins.first().map(|m| ScreenScript::Builtin(m.id.into(), 0)));
                 }
-                for f in pine {
-                    let s = ScreenScript::Pine(f.clone(), 0);
-                    if crate::widgets::option(
-                        ui,
-                        matches!(&self.screener.setup.script, ScreenScript::Pine(x, _) if *x == f),
-                        &f,
-                    )
-                    .clicked()
-                    {
-                        self.screener.setup.script = s;
+                egui::ScrollArea::vertical().max_height(340.0).show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 1.0;
+                    let mut groups = 0;
+                    if words.is_empty() {
+                        if crate::widgets::menu_item(ui, t, None, tr("No script"), "", current == ScreenScript::None)
+                            .clicked()
+                        {
+                            pick = Some(ScreenScript::None);
+                        }
+                        groups += 1;
                     }
-                }
-                ui.separator();
-                for m in opentern_series::builtins::all().iter().filter(|m| !m.plots.is_empty()) {
-                    let on = matches!(&self.screener.setup.script, ScreenScript::Builtin(x, _) if x == m.id);
-                    if crate::widgets::option(ui, on, tr(m.name)).clicked() {
-                        self.screener.setup.script = ScreenScript::Builtin(m.id.into(), 0);
+                    if !pine.is_empty() {
+                        if groups > 0 {
+                            crate::widgets::menu_rule(ui, t);
+                        }
+                        groups += 1;
                     }
-                }
-            });
-        // Which plot of a built-in to read.
-        if let ScreenScript::Builtin(id, plot) = &mut self.screener.setup.script
-            && let Some(m) = opentern_series::builtins::by_id(id)
-            && m.plots.len() > 1
-        {
-            crate::widgets::combo("screen-plot")
-                .selected_text(m.plots.get(*plot).map_or(tr("Plot"), |p| tr(p.title)))
-                .width(110.0)
-                .show_ui(ui, |ui| {
-                    for (k, p) in m.plots.iter().enumerate() {
-                        crate::widgets::option_value(ui, plot, k, tr(p.title));
+                    for f in &pine {
+                        let on = matches!(&current, ScreenScript::Pine(x, _) if x == f);
+                        let name = f.trim_end_matches(".pine");
+                        if crate::widgets::menu_item(ui, t, None, name, "Pine", on).clicked() {
+                            pick = Some(ScreenScript::Pine(f.clone(), 0));
+                        }
+                    }
+                    if !builtins.is_empty() && groups > 0 {
+                        crate::widgets::menu_rule(ui, t);
+                    }
+                    for m in &builtins {
+                        let on = matches!(&current, ScreenScript::Builtin(x, _) if x == m.id);
+                        let short = if tr(m.short) == tr(m.name) { "" } else { tr(m.short) };
+                        if crate::widgets::menu_item(ui, t, None, tr(m.name), short, on).clicked() {
+                            pick = Some(ScreenScript::Builtin(m.id.into(), 0));
+                        }
+                    }
+                    if pine.is_empty() && builtins.is_empty() {
+                        ui.add_space(8.0);
+                        ui.vertical_centered(|ui| ui.label(egui::RichText::new(tr("No matches")).color(t.text3)));
+                        ui.add_space(8.0);
                     }
                 });
+                if pick.is_some() {
+                    ui.close();
+                }
+            });
+        let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&r.response));
+        let was = ui.data(|d| d.get_temp::<bool>(shown_id).unwrap_or(false));
+        if !open && was {
+            ui.data_mut(|d| d.insert_temp(shown_id, false));
+            self.screener.add_query.clear();
         }
-        if let ScreenScript::Pine(_, plot) = &mut self.screener.setup.script {
-            ui.add(egui::DragValue::new(plot).range(0..=63).prefix("plot "))
-                .on_hover_text(tr("Which plot to show (0 is the first)"));
+        let Some(s) = pick else { return };
+        self.screener.add_query.clear();
+        // The same script again keeps its settings; another starts fresh.
+        let same = match (&s, &current) {
+            (ScreenScript::Pine(a, _), ScreenScript::Pine(b, _)) => a == b,
+            (ScreenScript::Builtin(a, _), ScreenScript::Builtin(b, _)) => a == b,
+            _ => false,
+        };
+        if same {
+            return;
         }
-        let _ = Layout::left_to_right(Align::Center);
+        if let ScreenScript::Pine(f, _) = &s {
+            let f = f.clone();
+            self.pine_meta(&f);
+        }
+        let had = current != ScreenScript::None;
+        self.screener.setup.scripts[k] = ScriptCol::new(s.clone());
+        // Its old column's values and filters don't fit the new script.
+        if had || s == ScreenScript::None {
+            self.screener
+                .setup
+                .filters
+                .retain(|f| f.field != Field::Script(k as u8) && f.against != Some(Field::Script(k as u8)));
+            for r in &mut self.screener.rows {
+                r.values.remove(&Field::Script(k as u8));
+                r.series.remove(&Field::Script(k as u8));
+            }
+        }
+        if s == ScreenScript::None && self.screener.editing == Some(k) {
+            self.screener.editing = None;
+        }
+        self.save_screener();
+    }
+
+    /// The open indicator box's settings (its inputs). They apply on the
+    /// next Run.
+    fn screener_script_settings(&mut self, ui: &mut Ui, t: &Theme) {
+        let Some(k) = self.screener.panel.filter(|k| *k < self.screener.setup.scripts.len()) else {
+            self.screener.editing = None;
+            self.screener.panel = None;
+            return;
+        };
+        if let ScreenScript::Pine(f, _) = &self.screener.setup.scripts[k].script {
+            let f = f.clone();
+            self.pine_meta(&f);
+        }
+        let col = self.screener.setup.scripts[k].clone();
+        let meta = self.col_meta(&col);
+        let mut inputs = self.col_inputs(&col);
+        let mut changed = false;
+        let mut reset = false;
+        let mut close = false;
+        egui::Frame::new()
+            .fill(t.elevated)
+            .corner_radius(8)
+            .inner_margin(egui::Margin::symmetric(12, 8))
+            .show(ui, |ui| {
+                ui.set_max_width(460.0);
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new(self.screen_col_name(k)).font(theme::semibold(13.0)));
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if crate::widgets::button(ui, crate::widgets::Kind::Secondary, true, Some(ph::X), "")
+                            .on_hover_text(tr("Close"))
+                            .clicked()
+                        {
+                            close = true;
+                        }
+                        if col.inputs.is_some()
+                            && crate::widgets::button(ui, crate::widgets::Kind::Secondary, true, None, tr("Reset"))
+                                .on_hover_text(tr("Back to the indicator's defaults"))
+                                .clicked()
+                        {
+                            reset = true;
+                        }
+                    });
+                });
+                let Some(m) = meta else {
+                    ui.label(egui::RichText::new(tr("Couldn't read this script.")).color(t.text3));
+                    return;
+                };
+                egui::ScrollArea::vertical()
+                    .id_salt(("screen-settings", k))
+                    .max_height(220.0)
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        if let Some(ins) = inputs.as_mut() {
+                            changed |= crate::dialogs::study::input_rows(ui, t, m, ins, &[], false).0;
+                        }
+                    });
+            });
+        let col = &mut self.screener.setup.scripts[k];
+        if changed && inputs.is_some() {
+            col.inputs = inputs;
+        }
+        if reset {
+            col.inputs = None;
+        }
+        if changed || reset {
+            self.save_screener();
+        }
+        if close {
+            self.screener.editing = None;
+        }
     }
 }
 
@@ -926,7 +1977,7 @@ mod tests {
     #[test]
     fn measures_and_filters() {
         let tf = Timeframe::parse("1D").unwrap();
-        let v = measure(&bars(300), tf, &jiff::tz::TimeZone::UTC, &Job::None).unwrap();
+        let v = measure(&bars(300), tf, &jiff::tz::TimeZone::UTC, &[]).unwrap().values;
         assert!((v[&Field::Last] - 249.5).abs() < 1e-9);
         assert!(v[&Field::Change] > 0.0);
         assert!(v[&Field::Rsi] > 70.0, "a steady climb is overbought");
@@ -934,12 +1985,24 @@ mod tests {
         let row = Row {
             symbol: Symbol::bare("X"),
             values: v,
+            series: HashMap::new(),
+            forming: false,
             error: None,
             done: true,
         };
-        let f = |field, op, value| Filter { field, op, value };
+        let f = Filter::new;
         assert!(row.passes(&[f(Field::Rsi, Op::Above, 50.0)]));
         assert!(!row.passes(&[f(Field::Rsi, Op::Above, 50.0), f(Field::Change, Op::Below, 0.0)]));
+    }
+
+    fn pine_job(src: &str, env: &opentern_pine::Env, inputs: Option<Inputs>) -> Job {
+        Job::Pine(Box::new(PineJob {
+            src: src.into(),
+            file: "t.pine".into(),
+            env: env.clone(),
+            plot: 0,
+            inputs,
+        }))
     }
 
     #[test]
@@ -957,8 +2020,195 @@ mod tests {
             feeds: Default::default(),
         };
         let src = "//@version=5\nindicator(\"t\")\nplot(close - close[10])\n";
-        let job = Job::Pine(src.into(), "t.pine".into(), env, 0);
-        let v = measure(&bars(100), tf, &jiff::tz::TimeZone::UTC, &job).unwrap();
-        assert!((v[&Field::Script] - 5.0).abs() < 1e-9);
+        let job = pine_job(src, &env, None);
+        let v = measure(&bars(100), tf, &jiff::tz::TimeZone::UTC, &[job])
+            .unwrap()
+            .values;
+        assert!((v[&Field::Script(0)] - 5.0).abs() < 1e-9);
+        // Its own inputs: a length of 4 instead of 10.
+        let src = "//@version=5\nindicator(\"t\")\nn = input.int(10, \"n\")\nplot(close - close[n])\n";
+        let mut ins = Inputs::default();
+        ins.set("n", Value::Int(4));
+        let jobs = [pine_job(src, &env, None), pine_job(src, &env, Some(ins))];
+        let v = measure(&bars(100), tf, &jiff::tz::TimeZone::UTC, &jobs).unwrap().values;
+        assert!((v[&Field::Script(0)] - 5.0).abs() < 1e-9);
+        assert!(
+            (v[&Field::Script(1)] - 2.0).abs() < 1e-9,
+            "{:?}",
+            v.get(&Field::Script(1))
+        );
+    }
+
+    /// Several built-in columns, each with its own inputs: RSI 14 and RSI 2.
+    #[test]
+    fn several_script_columns_with_their_own_inputs() {
+        let tf = Timeframe::parse("1D").unwrap();
+        let m = opentern_series::builtins::by_id("rsi").unwrap();
+        let mut short = m.default_inputs();
+        short.set("length", Value::Int(2));
+        let mut b = bars(120);
+        // A last bar that falls hard: a 2-bar RSI drops far more than a 14.
+        let c = b[118].close;
+        b[119].close = c - 30.0;
+        b[119].low = c - 31.0;
+        let jobs = [Job::Builtin(m, m.default_inputs(), 0), Job::Builtin(m, short, 0)];
+        let v = measure(&b, tf, &jiff::tz::TimeZone::UTC, &jobs).unwrap().values;
+        let (r14, r2) = (v[&Field::Script(0)], v[&Field::Script(1)]);
+        assert!((r14 - v[&Field::Rsi]).abs() < 1e-9, "the default is the fixed RSI (14)");
+        assert!(r2 < r14, "{r2} vs {r14}");
+    }
+
+    /// Saves from before several columns load: their one script is the
+    /// first column, and a filter on "Script" filters it.
+    #[test]
+    fn old_saves_become_the_first_column() {
+        let old = r#"{"universe":{"Preset":"Crypto majors"},"tf":"1D","filters":[{"field":"Script","op":"Above","value":50.0},{"field":"Rsi","op":"Below","value":30.0}],"script":{"Builtin":["rsi",0]}}"#;
+        let s = serde_json::from_str::<ScreenSetup>(old).unwrap().migrated();
+        assert_eq!(s.scripts, [ScriptCol::new(ScreenScript::Builtin("rsi".into(), 0))]);
+        assert_eq!(s.filters[0].field, Field::Script(0));
+        assert_eq!(s.filters[1].field, Field::Rsi);
+        // Saved again and read back: the same.
+        let again: ScreenSetup = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(again.migrated().scripts, s.scripts);
+        // No script: no columns, and the filter on it goes.
+        let none = r#"{"filters":[{"field":"Script","op":"Above","value":1.0}],"script":"None"}"#;
+        let s = serde_json::from_str::<ScreenSetup>(none).unwrap().migrated();
+        assert!(s.scripts.is_empty() && s.filters.is_empty());
+    }
+
+    #[test]
+    fn removing_a_column_moves_the_filters_on_later_ones() {
+        let mut s = ScreenSetup::default();
+        for id in ["rsi", "macd", "atr"] {
+            s.scripts.push(ScriptCol::new(ScreenScript::Builtin(id.into(), 0)));
+        }
+        let f = |k| Filter::new(Field::Script(k), Op::Above, 0.0);
+        s.filters = vec![f(0), f(1), f(2)];
+        s.hidden = vec![Field::Rsi, Field::Script(1), Field::Script(2)];
+        s.remove_script(1);
+        assert_eq!(s.scripts.len(), 2);
+        assert_eq!(s.hidden, [Field::Rsi, Field::Script(1)]);
+        assert_eq!(
+            s.filters.iter().map(|x| x.field).collect::<Vec<_>>(),
+            [Field::Script(0), Field::Script(1)]
+        );
+    }
+
+    fn row_of(series: &[(Field, &[f64])], forming: bool) -> Row {
+        Row {
+            symbol: Symbol::bare("X"),
+            values: series.iter().map(|(f, s)| (*f, *s.last().unwrap())).collect(),
+            series: series.iter().map(|(f, s)| (*f, s.to_vec())).collect(),
+            forming,
+            error: None,
+            done: true,
+        }
+    }
+
+    /// "RSI crossed above 60": a fresh cross, not already above.
+    #[test]
+    fn crossing_a_value_is_a_fresh_cross() {
+        let up = Filter::new(Field::Rsi, Op::CrossedAbove, 60.0);
+        let fresh = row_of(&[(Field::Rsi, &[50.0, 55.0, 58.0, 63.0])], false);
+        let already = row_of(&[(Field::Rsi, &[61.0, 64.0, 66.0, 70.0])], false);
+        let touched = row_of(&[(Field::Rsi, &[55.0, 60.0, 62.0])], false);
+        assert!(fresh.meets(&up));
+        assert!(!already.meets(&up), "above all along isn't a cross");
+        assert!(touched.meets(&up), "from exactly 60 up counts");
+        assert!(already.meets(&Filter::new(Field::Rsi, Op::Above, 60.0)));
+        // Crossed below, and 70 instead of 60.
+        let down = Filter::new(Field::Rsi, Op::CrossedBelow, 70.0);
+        assert!(row_of(&[(Field::Rsi, &[75.0, 72.0, 68.0])], false).meets(&down));
+        assert!(!row_of(&[(Field::Rsi, &[75.0, 72.0, 71.0])], false).meets(&down));
+    }
+
+    #[test]
+    fn a_cross_within_the_last_bars() {
+        // Crossed three bars ago, still above.
+        let r = row_of(&[(Field::Rsi, &[50.0, 58.0, 62.0, 64.0, 66.0])], false);
+        let mut f = Filter::new(Field::Rsi, Op::CrossedAbove, 60.0);
+        assert!(!r.meets(&f), "not on the last bar");
+        f.within = 2;
+        assert!(!r.meets(&f));
+        f.within = 3;
+        assert!(r.meets(&f));
+    }
+
+    /// With closed bars only, the forming bar is left out: a cross it
+    /// makes doesn't count yet, one the last closed bar made does.
+    #[test]
+    fn closed_bars_leave_out_the_forming_one() {
+        let mut f = Filter::new(Field::Rsi, Op::CrossedAbove, 60.0);
+        f.closed = true;
+        let forming_cross = row_of(&[(Field::Rsi, &[50.0, 55.0, 61.0])], true);
+        assert!(!forming_cross.meets(&f));
+        let closed_cross = row_of(&[(Field::Rsi, &[55.0, 61.0, 59.0])], true);
+        assert!(closed_cross.meets(&f));
+        // A bar that's done counts as closed.
+        assert!(row_of(&[(Field::Rsi, &[50.0, 55.0, 61.0])], false).meets(&f));
+    }
+
+    /// Against another column: price crossing above its SMA-relative
+    /// stand-in, RSI above a script column.
+    #[test]
+    fn against_another_column() {
+        let r = row_of(
+            &[
+                (Field::Rsi, &[40.0, 48.0, 55.0]),
+                (Field::Script(0), &[45.0, 50.0, 52.0]),
+            ],
+            false,
+        );
+        let mut f = Filter::new(Field::Rsi, Op::CrossedAbove, 0.0);
+        f.against = Some(Field::Script(0));
+        assert!(r.meets(&f));
+        f.op = Op::Below;
+        assert!(!r.meets(&f));
+        // A column that isn't there doesn't match.
+        f.op = Op::Above;
+        f.against = Some(Field::Script(3));
+        assert!(!r.meets(&f));
+    }
+
+    /// The table's latest values are the series' ends, and the series line
+    /// up bar for bar.
+    #[test]
+    fn series_end_on_the_latest_values() {
+        let tf = Timeframe::parse("1D").unwrap();
+        let m = measure(&bars(300), tf, &jiff::tz::TimeZone::UTC, &[]).unwrap();
+        for (f, s) in &m.series {
+            assert_eq!(s.len(), KEEP, "{f:?}");
+            if let Some(v) = m.values.get(f) {
+                assert_eq!(s.last(), Some(v));
+            }
+        }
+        assert!(!m.forming, "old bars are done");
+    }
+
+    #[test]
+    fn field_keys_for_the_agent() {
+        let b = |id: &str| ScriptCol::new(ScreenScript::Builtin(id.into(), 0));
+        // An empty box in the middle has no column; the others keep their place.
+        let boxes = [b("rsi"), ScriptCol::new(ScreenScript::None), b("macd")];
+        let keys: Vec<String> = Field::all(&boxes).iter().map(|f| f.key()).collect();
+        assert_eq!(
+            keys,
+            [
+                "last",
+                "change",
+                "perf_week",
+                "perf_month",
+                "perf_half",
+                "perf_year",
+                "volume",
+                "rel_volume",
+                "rsi",
+                "sma50",
+                "sma200",
+                "atr",
+                "script",
+                "script_3"
+            ]
+        );
     }
 }

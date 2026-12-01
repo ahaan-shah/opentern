@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.12 (2026-12-02)
+
+A bigger screener (several indicators, each with its own settings, and crossed above/below filters), faster stock prices on charts, quieter polling while markets are shut, and a gentler response when Yahoo limits requests.
+
+### New
+- **Several indicators in the screener.** The + beside the indicator box adds another (up to 15, each growing in smoothly), each its own column named after it ("RSI 7", "MACD 12 26 9"). The sliders button by a box sets its inputs (RSI length and the rest); × takes it away. Filters can use any of them.
+- **Search the screener's indicator list.** Each box's list has a search at the top, as the timezone list does; Enter takes the first match.
+- **"Crossed above" and "crossed below" in screener filters.** "RSI crossed above 60" finds tickers whose RSI just crossed 60, not ones already above it. It works on any column, including every indicator box, with any value. Compare with another column instead of a number ("RSI crossed above its MA", "Price above SMA"), look back up to 20 bars ("crossed in the last 3 bars"), and tick Closed bars to leave out the bar that's still forming. The agent can set them too.
+- **Hide screener columns.** Hidden, at the top right, lists every column with a checkbox; tick the ones you don't want in the table.
+
+### Changed
+- **Screener filters look like one group**: an outlined card instead of a grey patch behind the controls.
+- **Faster prices on your charts.** A Yahoo symbol (stocks, indices, forex) updates every 10 seconds while its market trades, instead of 30: on every chart in a layout, on compared symbols and for alerts.
+- **Yahoo prices rest while their market is shut.** Charts, alerts, the watchlist and other quotes are asked for at their usual pace from 5 minutes before the market opens to 5 minutes after it closes (US stocks: with pre-market and after hours), and every 5 minutes otherwise. Each market follows its own hours. Prices from your own Alpaca, OANDA, Upstox or IBKR account follow the same hours (OANDA every 10 seconds, the others every 30, within their limits).
+- **When Yahoo limits requests, Opentern backs off.** Every Yahoo request pauses for 2 minutes (longer if it happens again) instead of each chart retrying, which could make the block last longer; then they resume gently. Charts say "Yahoo is limiting requests" meanwhile.
+
+### Fixed
+- **1-minute Yahoo charts move with the price.** The forming bar used to change only once a minute (Yahoo leaves it empty until the minute ends); it now follows each poll.
+
 ## 0.3.11 (2026-12-01)
 
 Antigravity joins Claude and Codex in the agent panel; nine more drawing tools; pitchfork styles and stats on lines; Pine plots, backgrounds and gradient fills as on TradingView; and panes that fold away when their indicators are hidden.

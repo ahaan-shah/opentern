@@ -143,6 +143,9 @@ msgstr ""
 msgid "A Python script runs in your own system's Python. Based on the code, it can read and change your files and go online, and that includes code an agent writes for you. Only run the ones you trust."
 msgstr ""
 
+msgid "A cross on any of the last this many bars"
+msgstr ""
+
 msgid "A deeper equity chart"
 msgstr ""
 
@@ -287,6 +290,9 @@ msgid "Add alert at {0}"
 msgstr ""
 
 msgid "Add alert on {ticker} at {0}"
+msgstr ""
+
+msgid "Add another indicator"
 msgstr ""
 
 msgid "Add filter"
@@ -648,6 +654,9 @@ msgid "Back to alerts"
 msgstr ""
 
 msgid "Back to the cursor"
+msgstr ""
+
+msgid "Back to the indicator's defaults"
 msgstr ""
 
 msgid "Background"
@@ -1185,6 +1194,9 @@ msgstr ""
 msgid "Closed"
 msgstr ""
 
+msgid "Closed bars"
+msgstr ""
+
 #, message
 msgid "Closed {0}."
 msgstr ""
@@ -1392,6 +1404,9 @@ msgstr ""
 msgid "Couldn't reach {0}: {err}"
 msgstr ""
 
+msgid "Couldn't read this script."
+msgstr ""
+
 #, message
 msgid "Couldn't read {0}: {e}"
 msgstr ""
@@ -1481,6 +1496,9 @@ msgid "Cross"
 msgstr ""
 
 msgid "Cross line"
+msgstr ""
+
+msgid "Crossed above and crossed below"
 msgstr ""
 
 msgid "Crosshair"
@@ -2067,6 +2085,9 @@ msgid "Fast Length"
 msgstr ""
 
 msgid "Fast length"
+msgstr ""
+
+msgid "Faster stock prices"
 msgstr ""
 
 msgid "Favorite drawings toolbar"
@@ -2719,6 +2740,9 @@ msgid "Leave members out of {0}"
 msgstr ""
 
 msgid "Leave out of the index"
+msgstr ""
+
+msgid "Leave out the bar that's still forming"
 msgstr ""
 
 msgid "Left"
@@ -4243,6 +4267,9 @@ msgstr ""
 msgid "Prices and position size"
 msgstr ""
 
+msgid "Prices are asked for every 5 minutes while a market is closed, and Opentern backs off when Yahoo limits requests."
+msgstr ""
+
 msgid "Prices since {0}"
 msgstr ""
 
@@ -4304,6 +4331,9 @@ msgid "Quarter"
 msgstr ""
 
 msgid "Quarterly"
+msgstr ""
+
+msgid "Quieter when markets are shut"
 msgstr ""
 
 msgid "RCI"
@@ -4838,6 +4868,9 @@ msgstr ""
 msgid "Schiff"
 msgstr ""
 
+msgid "Screen for tickers whose RSI just crossed 60, not ones already above it. Works on any column, against a number or another column, within the last few bars."
+msgstr ""
+
 msgid "Screener"
 msgstr ""
 
@@ -4980,6 +5013,9 @@ msgid "Settings → Export and import → Import → Receive"
 msgstr ""
 
 msgid "Several drawings at once"
+msgstr ""
+
+msgid "Several indicators in the screener"
 msgstr ""
 
 msgid "Shanghai"
@@ -5345,6 +5381,9 @@ msgstr ""
 msgid "Stocks, FIIs and ETFs from B3, 15 minutes late. Search for a ticker like PETR4."
 msgstr ""
 
+msgid "Stocks, indices and forex on your charts update every 10 seconds while their market is open, and 1-minute charts now move with every update."
+msgstr ""
+
 msgid "Stop"
 msgstr ""
 
@@ -5591,6 +5630,9 @@ msgstr ""
 
 #, message
 msgid "That's {combos} combinations, more than the grid's {MAX_GRID}. Narrow the ranges or use Random or Bayesian."
+msgstr ""
+
+msgid "The + beside the indicator adds another, up to 15, each its own column with its own settings. Search the list, and hide the columns you don't need."
 msgstr ""
 
 #, message
@@ -6292,9 +6334,6 @@ msgstr ""
 msgid "When the price is"
 msgstr ""
 
-msgid "Which plot to show (0 is the first)"
-msgstr ""
-
 msgid "Whit Monday"
 msgstr ""
 
@@ -6418,7 +6457,11 @@ msgid "Yahoo has no {0} bars"
 msgstr ""
 
 #, message
-msgid "Yahoo is limiting requests right now."
+msgid "Yahoo is limiting requests. Trying again in 2 min."
+msgstr ""
+
+#, message
+msgid "Yahoo is limiting requests. Trying again in {min} min."
 msgstr ""
 
 #, message
@@ -6504,6 +6547,9 @@ msgstr ""
 msgid "auto"
 msgstr ""
 
+msgid "bars"
+msgstr ""
+
 msgid "below"
 msgstr ""
 
@@ -6524,6 +6570,12 @@ msgid "chart view"
 msgstr ""
 
 msgid "close"
+msgstr ""
+
+msgid "crossed above"
+msgstr ""
+
+msgid "crossed below"
 msgstr ""
 
 msgid "e.g. Nifty Auto"

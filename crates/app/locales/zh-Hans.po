@@ -143,6 +143,9 @@ msgstr "6 个月收益"
 msgid "A Python script runs in your own system's Python. Based on the code, it can read and change your files and go online, and that includes code an agent writes for you. Only run the ones you trust."
 msgstr "Python 脚本在你系统自带的 Python 中运行。视代码而定，它可以读取和修改你的文件并访问网络，代理为你编写的代码也一样。只运行你信任的脚本。"
 
+msgid "A cross on any of the last this many bars"
+msgstr "在最近这么多根 K 线中的任意一根上穿越"
+
 msgid "A deeper equity chart"
 msgstr "更深入的权益图"
 
@@ -288,6 +291,9 @@ msgstr "在 {0} 添加警报"
 
 msgid "Add alert on {ticker} at {0}"
 msgstr "在 {0} 为 {ticker} 创建警报"
+
+msgid "Add another indicator"
+msgstr "再添加一个指标"
 
 msgid "Add filter"
 msgstr "添加筛选"
@@ -649,6 +655,9 @@ msgstr "返回警报"
 
 msgid "Back to the cursor"
 msgstr "回到光标"
+
+msgid "Back to the indicator's defaults"
+msgstr "恢复指标的默认设置"
 
 msgid "Background"
 msgstr "背景"
@@ -1185,6 +1194,9 @@ msgstr "关闭工作区"
 msgid "Closed"
 msgstr "休市"
 
+msgid "Closed bars"
+msgstr "仅已收盘的 K 线"
+
 #, message
 msgid "Closed {0}."
 msgstr "已平仓 {0}。"
@@ -1392,6 +1404,9 @@ msgstr "无法连接数据服务。"
 msgid "Couldn't reach {0}: {err}"
 msgstr "无法连接 {0}：{err}"
 
+msgid "Couldn't read this script."
+msgstr "无法读取此脚本。"
+
 #, message
 msgid "Couldn't read {0}: {e}"
 msgstr "无法读取 {0}：{e}"
@@ -1482,6 +1497,9 @@ msgstr "十字"
 
 msgid "Cross line"
 msgstr "十字线"
+
+msgid "Crossed above and crossed below"
+msgstr "上穿和下穿"
 
 msgid "Crosshair"
 msgstr "十字光标"
@@ -2068,6 +2086,9 @@ msgstr "快线长度"
 
 msgid "Fast length"
 msgstr "快线长度"
+
+msgid "Faster stock prices"
+msgstr "股价更新更快"
 
 msgid "Favorite drawings toolbar"
 msgstr "常用绘图工具栏"
@@ -2720,6 +2741,9 @@ msgstr "将成分移出 {0}"
 
 msgid "Leave out of the index"
 msgstr "移出指数"
+
+msgid "Leave out the bar that's still forming"
+msgstr "不计入仍在形成的 K 线"
 
 msgid "Left"
 msgstr "左"
@@ -4243,6 +4267,9 @@ msgstr "价格"
 msgid "Prices and position size"
 msgstr "价格和仓位大小"
 
+msgid "Prices are asked for every 5 minutes while a market is closed, and Opentern backs off when Yahoo limits requests."
+msgstr "休市期间每 5 分钟获取一次价格，Yahoo 限制请求时 Opentern 会主动退让。"
+
 msgid "Prices since {0}"
 msgstr "{0} 起的价格"
 
@@ -4305,6 +4332,9 @@ msgstr "季度"
 
 msgid "Quarterly"
 msgstr "每季"
+
+msgid "Quieter when markets are shut"
+msgstr "休市时更安静"
 
 msgid "RCI"
 msgstr ""
@@ -4838,6 +4868,9 @@ msgstr "刻度文字"
 msgid "Schiff"
 msgstr "希夫"
 
+msgid "Screen for tickers whose RSI just crossed 60, not ones already above it. Works on any column, against a number or another column, within the last few bars."
+msgstr "筛选 RSI 刚刚上穿 60 的股票，而不是早已在其上方的。适用于任何列，可对比数值或另一列，并可限定最近几根K线内。"
+
 msgid "Screener"
 msgstr "筛选器"
 
@@ -4981,6 +5014,9 @@ msgstr "设置 → 导出与导入 → 导入 → 接收"
 
 msgid "Several drawings at once"
 msgstr "一次处理多个绘图"
+
+msgid "Several indicators in the screener"
+msgstr "筛选器支持多个指标"
 
 msgid "Shanghai"
 msgstr "上海"
@@ -5345,6 +5381,9 @@ msgstr "股票"
 msgid "Stocks, FIIs and ETFs from B3, 15 minutes late. Search for a ticker like PETR4."
 msgstr "来自 B3 的股票、FII 和 ETF，延迟 15 分钟。搜索 PETR4 这样的代码即可。"
 
+msgid "Stocks, indices and forex on your charts update every 10 seconds while their market is open, and 1-minute charts now move with every update."
+msgstr "图表上的股票、指数和外汇在市场开盘期间每 10 秒更新一次，1 分钟图现在每次更新都会跟着变动。"
+
 msgid "Stop"
 msgstr "停止"
 
@@ -5592,6 +5631,9 @@ msgstr "每个窗口有 {0} 种组合，超过网格上限 {1}。请缩小范围
 #, message
 msgid "That's {combos} combinations, more than the grid's {MAX_GRID}. Narrow the ranges or use Random or Bayesian."
 msgstr "共有 {combos} 种组合，超过网格上限 {MAX_GRID}。请缩小范围，或使用随机或贝叶斯。"
+
+msgid "The + beside the indicator adds another, up to 15, each its own column with its own settings. Search the list, and hide the columns you don't need."
+msgstr "点指标旁的 + 可再加一个，最多 15 个，每个都有自己的列和设置。可以搜索列表，并隐藏不需要的列。"
 
 #, message
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
@@ -6292,9 +6334,6 @@ msgstr "条件"
 msgid "When the price is"
 msgstr "当价格"
 
-msgid "Which plot to show (0 is the first)"
-msgstr "显示哪条绘图线（0 为第一条）"
-
 msgid "Whit Monday"
 msgstr "圣灵降临节星期一"
 
@@ -6418,8 +6457,12 @@ msgid "Yahoo has no {0} bars"
 msgstr "Yahoo 没有 {0} K 线"
 
 #, message
-msgid "Yahoo is limiting requests right now."
-msgstr "Yahoo 目前正在限制请求。"
+msgid "Yahoo is limiting requests. Trying again in 2 min."
+msgstr "Yahoo 正在限制请求，2 分钟后重试。"
+
+#, message
+msgid "Yahoo is limiting requests. Trying again in {min} min."
+msgstr "Yahoo 正在限制请求，{min} 分钟后重试。"
 
 #, message
 msgid "Yahoo is limiting requests; try again in a minute."
@@ -6504,6 +6547,9 @@ msgstr "高于"
 msgid "auto"
 msgstr "自动"
 
+msgid "bars"
+msgstr "根 K 线"
+
 msgid "below"
 msgstr "低于"
 
@@ -6525,6 +6571,12 @@ msgstr "图表视图"
 
 msgid "close"
 msgstr "收盘"
+
+msgid "crossed above"
+msgstr "上穿"
+
+msgid "crossed below"
+msgstr "下穿"
 
 msgid "e.g. Nifty Auto"
 msgstr "如 Nifty Auto"

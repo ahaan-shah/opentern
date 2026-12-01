@@ -143,6 +143,9 @@ msgstr "Rendement 6M"
 msgid "A Python script runs in your own system's Python. Based on the code, it can read and change your files and go online, and that includes code an agent writes for you. Only run the ones you trust."
 msgstr "Un script Python s'exécute dans le Python de votre système. Selon son code, il peut lire et modifier vos fichiers et aller en ligne, y compris le code qu'un agent écrit pour vous. N'exécutez que ceux auxquels vous faites confiance."
 
+msgid "A cross on any of the last this many bars"
+msgstr "Un croisement sur l'une des dernières barres indiquées"
+
 msgid "A deeper equity chart"
 msgstr "Un graphique du capital plus complet"
 
@@ -288,6 +291,9 @@ msgstr "Ajouter une alerte à {0}"
 
 msgid "Add alert on {ticker} at {0}"
 msgstr "Créer une alerte sur {ticker} à {0}"
+
+msgid "Add another indicator"
+msgstr "Ajouter un autre indicateur"
 
 msgid "Add filter"
 msgstr "Ajouter un filtre"
@@ -649,6 +655,9 @@ msgstr "Retour aux alertes"
 
 msgid "Back to the cursor"
 msgstr "Revenir au curseur"
+
+msgid "Back to the indicator's defaults"
+msgstr "Revenir aux valeurs par défaut de l'indicateur"
 
 msgid "Background"
 msgstr "Arrière-plan"
@@ -1185,6 +1194,9 @@ msgstr "Fermer l’espace"
 msgid "Closed"
 msgstr "Fermé"
 
+msgid "Closed bars"
+msgstr "Barres clôturées"
+
 #, message
 msgid "Closed {0}."
 msgstr "{0} fermé."
@@ -1392,6 +1404,9 @@ msgstr "Le service de données est injoignable."
 msgid "Couldn't reach {0}: {err}"
 msgstr "{0} injoignable : {err}"
 
+msgid "Couldn't read this script."
+msgstr "Impossible de lire ce script."
+
 #, message
 msgid "Couldn't read {0}: {e}"
 msgstr "Lecture de {0} impossible : {e}"
@@ -1482,6 +1497,9 @@ msgstr "Croix"
 
 msgid "Cross line"
 msgstr "Ligne en croix"
+
+msgid "Crossed above and crossed below"
+msgstr "Croise à la hausse et croise à la baisse"
 
 msgid "Crosshair"
 msgstr "Réticule"
@@ -2068,6 +2086,9 @@ msgstr "Longueur rapide"
 
 msgid "Fast length"
 msgstr "Longueur rapide"
+
+msgid "Faster stock prices"
+msgstr "Cours des actions plus rapides"
 
 msgid "Favorite drawings toolbar"
 msgstr "Barre des dessins favoris"
@@ -2720,6 +2741,9 @@ msgstr "Exclure des membres de {0}"
 
 msgid "Leave out of the index"
 msgstr "Exclure de l'indice"
+
+msgid "Leave out the bar that's still forming"
+msgstr "Laisser de côté la barre encore en formation"
 
 msgid "Left"
 msgstr "Gauche"
@@ -4243,6 +4267,9 @@ msgstr "Prix"
 msgid "Prices and position size"
 msgstr "Prix et taille de la position"
 
+msgid "Prices are asked for every 5 minutes while a market is closed, and Opentern backs off when Yahoo limits requests."
+msgstr "Marché fermé, les cours sont demandés toutes les 5 minutes, et Opentern ralentit quand Yahoo limite les requêtes."
+
 msgid "Prices since {0}"
 msgstr "Prix depuis {0}"
 
@@ -4305,6 +4332,9 @@ msgstr "Trimestre"
 
 msgid "Quarterly"
 msgstr "Trimestriel"
+
+msgid "Quieter when markets are shut"
+msgstr "Plus discret quand les marchés sont fermés"
 
 msgid "RCI"
 msgstr ""
@@ -4838,6 +4868,9 @@ msgstr "Texte des échelles"
 msgid "Schiff"
 msgstr "Schiff"
 
+msgid "Screen for tickers whose RSI just crossed 60, not ones already above it. Works on any column, against a number or another column, within the last few bars."
+msgstr "Trouvez les valeurs dont le RSI vient de croiser 60, pas celles déjà au-dessus. Fonctionne sur toute colonne, face à un nombre ou une autre colonne, sur les dernières barres."
+
 msgid "Screener"
 msgstr "Filtre de valeurs"
 
@@ -4981,6 +5014,9 @@ msgstr "Paramètres → Exporter et importer → Importer → Recevoir"
 
 msgid "Several drawings at once"
 msgstr "Plusieurs dessins à la fois"
+
+msgid "Several indicators in the screener"
+msgstr "Plusieurs indicateurs dans le screener"
 
 msgid "Shanghai"
 msgstr ""
@@ -5345,6 +5381,9 @@ msgstr "Actions"
 msgid "Stocks, FIIs and ETFs from B3, 15 minutes late. Search for a ticker like PETR4."
 msgstr "Actions, FII et ETF de la B3, avec 15 minutes de retard. Cherchez un ticker comme PETR4."
 
+msgid "Stocks, indices and forex on your charts update every 10 seconds while their market is open, and 1-minute charts now move with every update."
+msgstr "Les actions, indices et devises de vos graphiques se mettent à jour toutes les 10 secondes pendant l'ouverture de leur marché, et les graphiques 1 minute suivent chaque mise à jour."
+
 msgid "Stop"
 msgstr "Arrêter"
 
@@ -5592,6 +5631,9 @@ msgstr "Cela fait {0} combinaisons par fenêtre, plus que les {1} de la grille. 
 #, message
 msgid "That's {combos} combinations, more than the grid's {MAX_GRID}. Narrow the ranges or use Random or Bayesian."
 msgstr "Cela fait {combos} combinaisons, plus que les {MAX_GRID} de la grille. Resserrez les plages ou utilisez Aléatoire ou Bayésienne."
+
+msgid "The + beside the indicator adds another, up to 15, each its own column with its own settings. Search the list, and hide the columns you don't need."
+msgstr "Le + à côté de l'indicateur en ajoute un autre, jusqu'à 15, chacun avec sa colonne et ses réglages. Cherchez dans la liste et masquez les colonnes inutiles."
 
 #, message
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
@@ -6292,9 +6334,6 @@ msgstr "Quand c'est"
 msgid "When the price is"
 msgstr "Quand le prix"
 
-msgid "Which plot to show (0 is the first)"
-msgstr "Quel tracé afficher (0 est le premier)"
-
 msgid "Whit Monday"
 msgstr "Lundi de Pentecôte"
 
@@ -6418,8 +6457,12 @@ msgid "Yahoo has no {0} bars"
 msgstr "Yahoo n'a pas de barres {0}"
 
 #, message
-msgid "Yahoo is limiting requests right now."
-msgstr "Yahoo limite les requêtes en ce moment."
+msgid "Yahoo is limiting requests. Trying again in 2 min."
+msgstr "Yahoo limite les requêtes. Nouvel essai dans 2 min."
+
+#, message
+msgid "Yahoo is limiting requests. Trying again in {min} min."
+msgstr "Yahoo limite les requêtes. Nouvel essai dans {min} min."
 
 #, message
 msgid "Yahoo is limiting requests; try again in a minute."
@@ -6504,6 +6547,9 @@ msgstr "au-dessus"
 msgid "auto"
 msgstr "auto"
 
+msgid "bars"
+msgstr "barres"
+
 msgid "below"
 msgstr "en dessous"
 
@@ -6525,6 +6571,12 @@ msgstr "vue du graphique"
 
 msgid "close"
 msgstr "clôture"
+
+msgid "crossed above"
+msgstr "a croisé au-dessus"
+
+msgid "crossed below"
+msgstr "a croisé en dessous"
 
 msgid "e.g. Nifty Auto"
 msgstr "par ex. Nifty Auto"

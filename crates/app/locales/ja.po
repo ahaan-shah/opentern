@@ -143,6 +143,9 @@ msgstr "6か月リターン"
 msgid "A Python script runs in your own system's Python. Based on the code, it can read and change your files and go online, and that includes code an agent writes for you. Only run the ones you trust."
 msgstr "Pythonスクリプトはお使いのシステムのPythonで動きます。コードによってはファイルの読み書きやインターネット接続ができ、エージェントが書いたコードも同様です。信頼できるものだけを実行してください。"
 
+msgid "A cross on any of the last this many bars"
+msgstr "直近この本数のどこかで抜けたもの"
+
 msgid "A deeper equity chart"
 msgstr "さらに詳しい資産チャート"
 
@@ -288,6 +291,9 @@ msgstr "{0} にアラートを追加"
 
 msgid "Add alert on {ticker} at {0}"
 msgstr "{ticker} の {0} にアラートを作成"
+
+msgid "Add another indicator"
+msgstr "インジケーターをもう1つ追加"
 
 msgid "Add filter"
 msgstr "フィルターを追加"
@@ -649,6 +655,9 @@ msgstr "アラートに戻る"
 
 msgid "Back to the cursor"
 msgstr "カーソルに戻る"
+
+msgid "Back to the indicator's defaults"
+msgstr "インジケーターの既定値に戻す"
 
 msgid "Background"
 msgstr "背景"
@@ -1185,6 +1194,9 @@ msgstr "ワークスペースを閉じる"
 msgid "Closed"
 msgstr "休場"
 
+msgid "Closed bars"
+msgstr "確定足のみ"
+
 #, message
 msgid "Closed {0}."
 msgstr "{0}を決済しました。"
@@ -1392,6 +1404,9 @@ msgstr "データサービスに接続できません。"
 msgid "Couldn't reach {0}: {err}"
 msgstr "{0}に接続できません: {err}"
 
+msgid "Couldn't read this script."
+msgstr "このスクリプトを読み込めませんでした。"
+
 #, message
 msgid "Couldn't read {0}: {e}"
 msgstr "{0}を読み込めません: {e}"
@@ -1482,6 +1497,9 @@ msgstr "十字"
 
 msgid "Cross line"
 msgstr "十字線"
+
+msgid "Crossed above and crossed below"
+msgstr "上抜けと下抜け"
 
 msgid "Crosshair"
 msgstr "クロスヘア"
@@ -2068,6 +2086,9 @@ msgstr "短期期間"
 
 msgid "Fast length"
 msgstr "短期期間"
+
+msgid "Faster stock prices"
+msgstr "株価の更新が速く"
 
 msgid "Favorite drawings toolbar"
 msgstr "お気に入り描画ツールバー"
@@ -2720,6 +2741,9 @@ msgstr "{0}の構成銘柄を除外"
 
 msgid "Leave out of the index"
 msgstr "指数から除外"
+
+msgid "Leave out the bar that's still forming"
+msgstr "形成中の足を除く"
 
 msgid "Left"
 msgstr "左"
@@ -4243,6 +4267,9 @@ msgstr "価格"
 msgid "Prices and position size"
 msgstr "価格とポジションサイズ"
 
+msgid "Prices are asked for every 5 minutes while a market is closed, and Opentern backs off when Yahoo limits requests."
+msgstr "市場が閉まっている間は 5 分ごとに価格を取得し、Yahoo がリクエストを制限したときは Opentern が間隔をあけます。"
+
 msgid "Prices since {0}"
 msgstr "{0}からの価格"
 
@@ -4305,6 +4332,9 @@ msgstr "四半期"
 
 msgid "Quarterly"
 msgstr "四半期"
+
+msgid "Quieter when markets are shut"
+msgstr "市場が閉まっているときは控えめに"
 
 msgid "RCI"
 msgstr ""
@@ -4838,6 +4868,9 @@ msgstr "スケールの文字"
 msgid "Schiff"
 msgstr "シフ"
 
+msgid "Screen for tickers whose RSI just crossed 60, not ones already above it. Works on any column, against a number or another column, within the last few bars."
+msgstr "RSI がちょうど 60 を上抜けた銘柄を探せます(すでに上にある銘柄は除外)。どの列でも、数値や別の列を基準に、直近数本の足で使えます。"
+
 msgid "Screener"
 msgstr "スクリーナー"
 
@@ -4981,6 +5014,9 @@ msgstr "設定 → エクスポートとインポート → インポート → 
 
 msgid "Several drawings at once"
 msgstr "複数の描画をまとめて"
+
+msgid "Several indicators in the screener"
+msgstr "スクリーナーで複数のインジケーター"
 
 msgid "Shanghai"
 msgstr "上海"
@@ -5345,6 +5381,9 @@ msgstr "株式"
 msgid "Stocks, FIIs and ETFs from B3, 15 minutes late. Search for a ticker like PETR4."
 msgstr "B3の株式、FII、ETF（15分遅れ）。PETR4のようなティッカーで検索できます。"
 
+msgid "Stocks, indices and forex on your charts update every 10 seconds while their market is open, and 1-minute charts now move with every update."
+msgstr "チャート上の株式・指数・FX は市場が開いている間 10 秒ごとに更新され、1 分足チャートも毎回の更新で動くようになりました。"
+
 msgid "Stop"
 msgstr "停止"
 
@@ -5592,6 +5631,9 @@ msgstr "期間あたり{0}通りで、グリッドの上限{1}を超えていま
 #, message
 msgid "That's {combos} combinations, more than the grid's {MAX_GRID}. Narrow the ranges or use Random or Bayesian."
 msgstr "{combos}通りで、グリッドの上限{MAX_GRID}を超えています。範囲を狭めるか、ランダムまたはベイズを使ってください。"
+
+msgid "The + beside the indicator adds another, up to 15, each its own column with its own settings. Search the list, and hide the columns you don't need."
+msgstr "インジケーターの横の + で追加できます(最大15個)。それぞれに列と設定があります。リストを検索し、不要な列は非表示にできます。"
 
 #, message
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
@@ -6292,9 +6334,6 @@ msgstr "条件"
 msgid "When the price is"
 msgstr "価格が次のとき"
 
-msgid "Which plot to show (0 is the first)"
-msgstr "表示するプロット (0が最初)"
-
 msgid "Whit Monday"
 msgstr "聖霊降臨祭の月曜日"
 
@@ -6418,8 +6457,12 @@ msgid "Yahoo has no {0} bars"
 msgstr "Yahooに{0}足はありません"
 
 #, message
-msgid "Yahoo is limiting requests right now."
-msgstr "Yahooが現在リクエストを制限しています。"
+msgid "Yahoo is limiting requests. Trying again in 2 min."
+msgstr "Yahooがリクエストを制限しています。2分後に再試行します。"
+
+#, message
+msgid "Yahoo is limiting requests. Trying again in {min} min."
+msgstr "Yahooがリクエストを制限しています。{min}分後に再試行します。"
 
 #, message
 msgid "Yahoo is limiting requests; try again in a minute."
@@ -6504,6 +6547,9 @@ msgstr "上"
 msgid "auto"
 msgstr "自動"
 
+msgid "bars"
+msgstr "本"
+
 msgid "below"
 msgstr "下"
 
@@ -6525,6 +6571,12 @@ msgstr "チャート表示"
 
 msgid "close"
 msgstr "終値"
+
+msgid "crossed above"
+msgstr "上抜け"
+
+msgid "crossed below"
+msgstr "下抜け"
 
 msgid "e.g. Nifty Auto"
 msgstr "例: Nifty Auto"

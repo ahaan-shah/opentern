@@ -1,16 +1,42 @@
 //! Yahoo Finance's public chart API, for stocks, ETFs, indices and forex.
 //! Unofficial and best effort: history is limited for short intervals
 //! (1m: 7 days, up to 30m: 60 days, 1h: 2 years) and quotes may be delayed.
-//! "Live" is a poll every 30 seconds.
+//! "Live" is a poll every 10 seconds while the symbol's market trades,
+//! from 5 minutes before the open to 5 after the close, and every 5
+//! minutes while it's shut.
 
 use crate::provider::{self, Error, Live, Provider, Result};
 use crate::resample::to_utc_midnight;
 use opentern_core::{AssetKind, Bar, Symbol, Timeframe};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const CHART: &str = "https://query1.finance.yahoo.com/v8/finance/chart";
 const SEARCH: &str = "https://query2.finance.yahoo.com/v1/finance/search";
-const POLL: Duration = Duration::from_secs(30);
+/// Charts (every pane, compared symbols, alerts' feeds) while their market
+/// trades. The watchlist's batch stays at 30 s (`hub::QUOTE_EVERY`).
+const POLL: i64 = 10_000;
+/// While the market is shut: a safety net (holidays the calendar doesn't
+/// know, a late print).
+const POLL_SHUT: i64 = 300_000;
+
+/// A bar started from Yahoo's live point, polled again: it keeps the
+/// open, high and low it had, until Yahoo's own bar (with volume) comes.
+fn keep_forming(b: &mut Bar, before: Bar) {
+    if b.time == before.time && b.volume == 0.0 && before.volume == 0.0 {
+        b.open = before.open;
+        b.high = b.high.max(before.high);
+        b.low = b.low.min(before.low);
+    }
+}
+
+/// Whether a chart last polled at `at` (ms) is due again at `now`: every
+/// 10 s while its market trades (US stocks: with pre-market and after
+/// hours) or is within 5 minutes of it, else every 5 minutes.
+fn poll_due(m: opentern_core::calendar::Market, at: i64, now: i64) -> bool {
+    use opentern_core::calendar::{closed_between, near_trading};
+    let age = now - at;
+    age >= POLL_SHUT || (age >= POLL && (near_trading(m, now) || closed_between(m, at, now)))
+}
 
 pub struct Yahoo {
     agent: ureq::Agent,
@@ -245,6 +271,23 @@ fn fold_now_point(bars: &mut Vec<Bar>, meta: &serde_json::Value, step: i64, prep
     let end = prev.time + step;
     let joins = p.time > prev.time && (p.time < end || (!in_session && p.time == end));
     bars.pop();
+    // In session, past the last bar: Yahoo leaves the forming bar empty
+    // (1m: all minute long) and sends the live price only as this point.
+    // It starts that bar, on the session's grid, until Yahoo's own comes.
+    // Only within the same session; a session Yahoo's bars skip is left
+    // to `OwnBar`.
+    if in_session && p.time >= end && from.is_some_and(|f| prev.time >= f) {
+        let time = prev.time + (p.time - prev.time) / step * step;
+        bars.push(Bar {
+            time,
+            open: p.close,
+            high: p.close,
+            low: p.close,
+            close: p.close,
+            volume: 0.0,
+        });
+        return;
+    }
     if joins {
         let last = bars.last_mut().expect("two bars");
         last.close = p.close;
@@ -667,13 +710,22 @@ impl Provider for Yahoo {
     }
 
     fn stream(&self, sym: &Symbol, tf: Timeframe, sink: &mut dyn FnMut(Live) -> bool) -> Result<()> {
-        let mut last_poll = Instant::now();
+        let market = opentern_core::calendar::Market::of(sym);
+        let mut last_poll = provider::now_ms();
         let mut since = provider::now_ms() - tf.millis().unwrap_or(86_400_000) * 2;
         let mut own = OwnBar::default();
+        let mut forming: Option<Bar> = None;
         loop {
-            if last_poll.elapsed() >= POLL {
-                last_poll = Instant::now();
-                let (bars, meta) = self.since_with_meta(sym, tf, since)?;
+            let now = provider::now_ms();
+            if poll_due(market, last_poll, now) {
+                last_poll = now;
+                let (mut bars, meta) = self.since_with_meta(sym, tf, since)?;
+                // A bar started from Yahoo's live point (`fold_now_point`)
+                // keeps its open, high and low from the polls before.
+                if let (Some(b), Some(f)) = (bars.last_mut(), forming) {
+                    keep_forming(b, f);
+                }
+                forming = bars.last().copied().filter(|b| b.volume == 0.0);
                 let newest = bars.last().copied();
                 for b in bars {
                     since = b.time;
@@ -853,6 +905,38 @@ pub(crate) fn urlencode(s: &str) -> String {
 mod tests {
     use super::*;
 
+    #[test]
+    fn charts_poll_slowly_while_their_market_is_shut() {
+        use opentern_core::calendar::Market;
+        let ms = |s: &str| s.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+        let due = poll_due;
+        // Wed 2 Dec 2026. NSE trades 03:45–10:00 UTC.
+        let open = ms("2026-12-02T05:00:00Z");
+        assert!(!due(Market::India, open, open + POLL - 1));
+        assert!(due(Market::India, open, open + POLL));
+        // Shut: only every 5 minutes.
+        let night = ms("2026-12-02T18:00:00Z");
+        assert!(!due(Market::India, night, night + POLL));
+        assert!(!due(Market::India, night, night + 60_000));
+        assert!(due(Market::India, night, night + POLL_SHUT));
+        // Fast from 5 minutes before the open (03:40) to 5 after the close (10:05).
+        let early = ms("2026-12-02T03:40:30Z");
+        assert!(due(Market::India, early - POLL, early));
+        let too_early = ms("2026-12-02T03:30:00Z");
+        assert!(!due(Market::India, too_early - POLL, too_early));
+        let late = ms("2026-12-02T10:04:00Z");
+        assert!(due(Market::India, late - POLL, late));
+        // Then 5 minutes apart.
+        let later = ms("2026-12-02T10:20:00Z");
+        assert!(!due(Market::India, later - POLL, later));
+        // US pre-market (from 04:00 New York, 09:00 UTC in December).
+        let pre = ms("2026-12-02T09:30:00Z");
+        assert!(due(Market::Us, pre, pre + POLL));
+        // Saturday: US shut all day.
+        let sat = ms("2026-12-05T16:00:00Z");
+        assert!(!due(Market::Us, sat, sat + POLL));
+    }
+
     /// Stray after-hours prints lose their wick; regular hours, and a real
     /// after-hours move (open and close moved with it), keep theirs.
     #[test]
@@ -943,6 +1027,30 @@ mod tests {
     }
 
     #[test]
+    fn a_forming_bar_keeps_its_open_high_and_low() {
+        let bar = |t: i64, o: f64, h: f64, l: f64, c: f64, v: f64| Bar {
+            time: t,
+            open: o,
+            high: h,
+            low: l,
+            close: c,
+            volume: v,
+        };
+        let first = bar(60_000, 10.0, 10.0, 10.0, 10.0, 0.0);
+        let mut next = bar(60_000, 9.5, 9.5, 9.5, 9.5, 0.0);
+        keep_forming(&mut next, first);
+        assert_eq!(next, bar(60_000, 10.0, 10.0, 9.5, 9.5, 0.0));
+        // Yahoo's own bar replaces it whole.
+        let mut real = bar(60_000, 9.9, 10.2, 9.4, 9.6, 500.0);
+        keep_forming(&mut real, next);
+        assert_eq!(real, bar(60_000, 9.9, 10.2, 9.4, 9.6, 500.0));
+        // A new minute starts fresh.
+        let mut later = bar(120_000, 9.7, 9.7, 9.7, 9.7, 0.0);
+        keep_forming(&mut later, next);
+        assert_eq!(later.open, 9.7);
+    }
+
+    #[test]
     fn yahoos_now_point_joins_its_bar() {
         // NVDA, 11-12 Nov 2026 (seconds): 15m bars, session 14:30-21:00 UTC.
         let m15 = 900_000;
@@ -977,13 +1085,27 @@ mod tests {
         fold_now_point(&mut b, &meta(1794499786), m15, false);
         assert_eq!(b.len(), 2);
         assert_eq!((b[1].close, b[1].high), (166.95, 166.95));
-        // In session, past the last bar: dropped (Yahoo's own bar comes next
-        // poll; a session its bars skip is left to `OwnBar`).
+        // In session, past the last bar (Yahoo leaves the forming bar
+        // empty): it starts that bar, on the grid.
         let mut b = vec![bar(1794498300, 165.0, 5.0), bar(1794499200, 166.69, 9.0)];
         b.push(bar(1794500200, 167.1, 0.0));
         fold_now_point(&mut b, &meta(1794500200), m15, false);
-        assert_eq!(b.len(), 2);
-        assert_eq!(b[1].close, 166.69);
+        assert_eq!(b.len(), 3);
+        assert_eq!(
+            (b[2].time, b[2].open, b[2].close, b[2].volume),
+            (1794500100 * 1000, 167.1, 167.1, 0.0)
+        );
+        // Two empty bars back: still on the grid.
+        let mut b = vec![bar(1794498300, 165.0, 5.0), bar(1794499200, 166.69, 9.0)];
+        b.push(bar(1794501100, 167.2, 0.0));
+        fold_now_point(&mut b, &meta(1794501100), m15, false);
+        assert_eq!(b[2].time, 1794501000 * 1000);
+        // The first point of a session, the last bar yesterday's: dropped
+        // (the session's grid isn't known from it; `OwnBar` covers it).
+        let mut b = base();
+        b.push(bar(1794493900, 170.0, 0.0));
+        fold_now_point(&mut b, &meta(1794493900), m15, false);
+        assert_eq!(b, base());
         // A real bar (volume, on the grid) is left alone.
         let mut b = base();
         b.push(bar(1794412800, 173.7, 3.0));

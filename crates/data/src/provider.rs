@@ -180,6 +180,81 @@ static YAHOO_AT: AtomicUsize = AtomicUsize::new(0);
 /// How long the first host gets before the other is asked.
 const YAHOO_FIRST: Duration = Duration::from_secs(5);
 
+/// Yahoo's throttle, shared by every request to it: the first 429 pauses
+/// them all (2 minutes, doubling on each block after, up to 15) instead of
+/// every chart retrying on both hosts, which can stretch a block. After a
+/// pause requests go out half a second apart for a minute, so a dozen
+/// charts reloading don't arrive as a burst. Yahoo publishes no limits.
+pub(crate) struct Cool {
+    /// Until when nothing is sent (ms).
+    until: AtomicI64,
+    /// Blocks in a row (reset by an answer).
+    strikes: AtomicUsize,
+    /// The next free send time while easing back in (ms).
+    next: std::sync::Mutex<i64>,
+}
+
+const COOL_FIRST: i64 = 2 * 60_000;
+const COOL_MAX: i64 = 15 * 60_000;
+const COOL_EASE: i64 = 60_000;
+const COOL_GAP: i64 = 500;
+
+impl Cool {
+    pub(crate) const fn new() -> Cool {
+        Cool {
+            until: AtomicI64::new(0),
+            strikes: AtomicUsize::new(0),
+            next: std::sync::Mutex::new(0),
+        }
+    }
+
+    /// Err while paused; else how long to wait before sending (ms).
+    pub(crate) fn hold(&self, now: i64) -> Result<i64> {
+        let until = self.until.load(Ordering::Relaxed);
+        if now < until {
+            let min = (until - now + 59_999) / 60_000;
+            return Err(Error::Down(format!(
+                "Yahoo is limiting requests. Trying again in {min} min."
+            )));
+        }
+        if until == 0 || now >= until + COOL_EASE {
+            return Ok(0);
+        }
+        let mut next = self.next.lock().unwrap_or_else(|e| e.into_inner());
+        let slot = (*next).max(now);
+        *next = slot + COOL_GAP;
+        Ok((slot - now).min(COOL_EASE))
+    }
+
+    /// A 429: pause everything. Answers already on their way while paused
+    /// don't count as another block.
+    pub(crate) fn limited(&self, now: i64) {
+        if now < self.until.load(Ordering::Relaxed) {
+            return;
+        }
+        let n = self.strikes.fetch_add(1, Ordering::Relaxed).min(3) as u32;
+        let until = now + (COOL_FIRST << n).min(COOL_MAX);
+        self.until.store(until, Ordering::Relaxed);
+        *self.next.lock().unwrap_or_else(|e| e.into_inner()) = until;
+    }
+
+    /// Yahoo answered.
+    pub(crate) fn answered(&self) {
+        self.strikes.store(0, Ordering::Relaxed);
+    }
+}
+
+pub(crate) static YAHOO_COOL: Cool = Cool::new();
+
+/// Waits out Yahoo's pause (`Cool`), or says it's on.
+pub(crate) fn yahoo_hold() -> Result<()> {
+    let wait = YAHOO_COOL.hold(now_ms())?;
+    if wait > 0 {
+        std::thread::sleep(Duration::from_millis(wait as u64));
+    }
+    Ok(())
+}
+
 /// A Yahoo GET on whichever host answers: the one that answered last gets
 /// `YAHOO_FIRST`, then the other is asked (a slow or failing host, seen
 /// for NSE charts in Nov 2026: 502s after 15 s on query1 while query2
@@ -191,6 +266,7 @@ fn yahoo_get(
     first: Duration,
     path: &str,
 ) -> Result<serde_json::Value> {
+    yahoo_hold()?;
     let start = at.load(Ordering::Relaxed);
     let mut last = Fail::Connect;
     for k in 0..hosts.len() {
@@ -199,7 +275,13 @@ fn yahoo_get(
         match fetch_json(agent, &format!("{}{path}", hosts[i]), limit) {
             Ok(v) => {
                 at.store(i, Ordering::Relaxed);
+                YAHOO_COOL.answered();
                 return Ok(v);
+            }
+            // Limited: the other host is the same Yahoo, so pause instead.
+            Err(Fail::Status(429)) => {
+                YAHOO_COOL.limited(now_ms());
+                return Err(Error::Down("Yahoo is limiting requests. Trying again in 2 min.".into()));
             }
             Err(Fail::Status(404)) => {
                 return Err(Error::Bad(format!("{GONE}. It may have been renamed or delisted.")));
@@ -211,7 +293,6 @@ fn yahoo_get(
         }
     }
     Err(match last {
-        Fail::Status(429) => Error::Down("Yahoo is limiting requests right now.".into()),
         Fail::Status(c) => Error::Down(format!("Yahoo isn't answering right now (error {c}).")),
         Fail::Slow => Error::Down("Yahoo is too slow to answer right now.".into()),
         Fail::Connect if net_ok() => Error::Down("Couldn't reach Yahoo.".into()),
@@ -498,6 +579,42 @@ pub(crate) fn split_pair(t: &str) -> Option<(&str, &str)> {
 #[cfg(test)]
 mod yahoo_host_tests {
     use super::*;
+
+    #[test]
+    fn a_block_pauses_every_yahoo_request_then_eases_back() {
+        let c = Cool::new();
+        let t = 1_000_000;
+        assert_eq!(c.hold(t).unwrap(), 0);
+        c.limited(t);
+        let e = c.hold(t + 1_000).unwrap_err().to_string();
+        assert!(e.contains("2 min"), "{e}");
+        // Other requests' 429s during the pause don't lengthen it.
+        c.limited(t + 5_000);
+        assert!(c.hold(t + COOL_FIRST - 1).is_err());
+        // After it: half a second apart for a minute.
+        let back = t + COOL_FIRST;
+        assert_eq!(c.hold(back).unwrap(), 0);
+        assert_eq!(c.hold(back).unwrap(), COOL_GAP);
+        assert_eq!(c.hold(back).unwrap(), 2 * COOL_GAP);
+        assert_eq!(c.hold(back + COOL_EASE).unwrap(), 0);
+        // A second block in a row: twice as long, then up to 15 minutes.
+        c.limited(back + COOL_EASE);
+        assert!(c.hold(back + COOL_EASE + 2 * COOL_FIRST - 1).is_err());
+        assert!(c.hold(back + COOL_EASE + 2 * COOL_FIRST).is_ok());
+        let mut now = back + COOL_EASE + 2 * COOL_FIRST;
+        for _ in 0..5 {
+            c.limited(now);
+            now += COOL_MAX;
+        }
+        c.limited(now);
+        assert!(c.hold(now + COOL_MAX - 1).is_err());
+        assert!(c.hold(now + COOL_MAX).is_ok());
+        // An answer resets the count: the next block is 2 minutes again.
+        c.answered();
+        let later = now + COOL_MAX + COOL_EASE;
+        c.limited(later);
+        assert!(c.hold(later + COOL_FIRST).is_ok());
+    }
     use std::io::{Read, Write};
 
     /// A local server answering every request with `status` and `body`

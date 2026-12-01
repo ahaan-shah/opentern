@@ -33,6 +33,43 @@ pub struct Notes {
 /// changed and why it helps, not how it works.
 pub const RELEASES: &[Notes] = &[
     Notes {
+        version: "0.3.12",
+        items: &[
+            Item {
+                icon: ph::COLUMNS,
+                title: nt!("Several indicators in the screener"),
+                body: nt!(
+                    "The + beside the indicator adds another, up to 15, each its own column with its own settings. Search the list, and hide the columns you don't need."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::FUNNEL,
+                title: nt!("Crossed above and crossed below"),
+                body: nt!(
+                    "Screen for tickers whose RSI just crossed 60, not ones already above it. Works on any column, against a number or another column, within the last few bars."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::CHART_LINE_UP,
+                title: nt!("Faster stock prices"),
+                body: nt!(
+                    "Stocks, indices and forex on your charts update every 10 seconds while their market is open, and 1-minute charts now move with every update."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::CLOCK,
+                title: nt!("Quieter when markets are shut"),
+                body: nt!(
+                    "Prices are asked for every 5 minutes while a market is closed, and Opentern backs off when Yahoo limits requests."
+                ),
+                image: None,
+            },
+        ],
+    },
+    Notes {
         version: "0.3.11",
         items: &[
             Item {

@@ -7,7 +7,7 @@
 //! Ratios are as Yahoo reports them (trailing twelve months); margins and
 //! growth are fractions here and percent in the app.
 
-use crate::provider::{Error, Result};
+use crate::provider::{self, Error, Result};
 use opentern_core::{AssetKind, Symbol};
 use std::sync::Mutex;
 
@@ -70,6 +70,8 @@ pub(crate) fn session() -> &'static Mutex<Option<(String, String)>> {
 }
 
 pub(crate) fn text(agent: &ureq::Agent, url: &str, cookie: Option<&str>) -> Result<(u16, String, Vec<String>)> {
+    // Every caller asks Yahoo: its shared pause (`provider::Cool`) applies.
+    provider::yahoo_hold()?;
     let mut req = agent.get(url);
     if let Some(c) = cookie {
         req = req.header("Cookie", c);
@@ -89,6 +91,11 @@ pub(crate) fn text(agent: &ureq::Agent, url: &str, cookie: Option<&str>) -> Resu
         .map(str::to_string)
         .collect();
     let status = resp.status().as_u16();
+    if status == 429 {
+        provider::YAHOO_COOL.limited(provider::now_ms());
+    } else if status < 400 {
+        provider::YAHOO_COOL.answered();
+    }
     let body = resp
         .body_mut()
         .with_config()

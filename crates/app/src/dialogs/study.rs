@@ -230,91 +230,7 @@ impl StudySettings {
     }
 
     fn inputs_tab(&mut self, ui: &mut Ui, t: &Theme, meta: &opentern_series::Meta, links: &[(String, String)]) -> bool {
-        let mut changed = false;
-        let mut pick: Option<&'static str> = None;
-        let mut group: Option<&str> = None;
-        for spec in &meta.inputs {
-            if spec.group != group {
-                group = spec.group;
-                if let Some(g) = group {
-                    section(ui, t, of_study(meta, g));
-                }
-            }
-            let mut value = self.inputs.values.get(spec.id).cloned().unwrap_or(spec.default.clone());
-            form_row(ui, t, of_study(meta, spec.title), |ui| match (&spec.kind, &mut value) {
-                (InputKind::Int { min, max, step }, Value::Int(v)) => {
-                    let mut x = *v as f64;
-                    let id = ui.id().with(("input", spec.id));
-                    if crate::widgets::number(ui, id, &mut x, *step as f64, *min as f64, *max as f64, 0) {
-                        *v = x as i64;
-                        changed = true;
-                    }
-                }
-                (InputKind::Float { min, max, step }, Value::Float(v)) => {
-                    let places = crate::widgets::decimals_of(*step)
-                        .max(crate::widgets::decimals_of(*v))
-                        .max(1);
-                    let id = ui.id().with(("input", spec.id));
-                    changed |= crate::widgets::number(ui, id, v, *step, *min, *max, places);
-                }
-                (InputKind::Bool, Value::Bool(v)) => {
-                    changed |= crate::widgets::checkbox(ui, v, "").changed();
-                }
-                (InputKind::Source, Value::Text(v)) => {
-                    // A linked source shows the indicator and plot it reads.
-                    let shown = match links.iter().find(|(key, _)| key == v) {
-                        Some((_, name)) => name.clone(),
-                        None if opentern_series::study::parse_link(v).is_some() => "—".to_string(),
-                        None => tr(v).to_string(),
-                    };
-                    crate::widgets::combo(spec.id).selected_text(shown).show_ui(ui, |ui| {
-                        for s in Source::ALL {
-                            changed |=
-                                crate::widgets::option_value(ui, v, s.name().to_string(), tr(s.name())).changed();
-                        }
-                        for (key, name) in links {
-                            changed |= crate::widgets::option_value(ui, v, key.clone(), name.as_str()).changed();
-                        }
-                    });
-                }
-                (InputKind::Text, Value::Text(v)) => {
-                    changed |= ui.add(crate::widgets::field(v).desired_width(180.0)).changed();
-                }
-                (InputKind::Symbol { .. }, Value::Text(v)) => {
-                    let shown = if v.is_empty() { "—" } else { v.as_str() };
-                    let r = crate::widgets::button(
-                        ui,
-                        crate::widgets::Kind::Secondary,
-                        true,
-                        Some(ph::MAGNIFYING_GLASS),
-                        shown,
-                    );
-                    if r.clicked() {
-                        pick = Some(spec.id);
-                    }
-                }
-                (InputKind::Color, Value::Text(v)) => {
-                    let mut c = crate::scripting::parse_color(v);
-                    if color_button(ui, t, &mut c) {
-                        *v = format!("#{:08X}", c.0);
-                        changed = true;
-                    }
-                }
-                (InputKind::Choice(opts), Value::Text(v)) => {
-                    crate::widgets::combo(spec.id)
-                        .width(180.0)
-                        .selected_text(of_study(meta, v))
-                        .show_ui(ui, |ui| {
-                            for o in opts.iter() {
-                                changed |=
-                                    crate::widgets::option_value(ui, v, o.to_string(), of_study(meta, o)).changed();
-                            }
-                        });
-                }
-                _ => {}
-            });
-            self.inputs.set(spec.id, value);
-        }
+        let (changed, pick) = input_rows(ui, t, meta, &mut self.inputs, links, true);
         if let Some(id) = pick {
             self.picking = Some((id, Box::new(super::SymbolSearch::for_input())));
         }
@@ -454,4 +370,105 @@ impl StudySettings {
         });
         changed
     }
+}
+
+/// A study's inputs as form rows (the Inputs tab; the screener's script
+/// settings too). `links`: other plots a source can read. `search`: a
+/// symbol input opens the symbol search (its id comes back); else it's a
+/// text field. Returns whether anything changed.
+pub(crate) fn input_rows(
+    ui: &mut Ui,
+    t: &Theme,
+    meta: &opentern_series::Meta,
+    inputs: &mut Inputs,
+    links: &[(String, String)],
+    search: bool,
+) -> (bool, Option<&'static str>) {
+    let mut changed = false;
+    let mut pick: Option<&'static str> = None;
+    let mut group: Option<&str> = None;
+    for spec in &meta.inputs {
+        if spec.group != group {
+            group = spec.group;
+            if let Some(g) = group {
+                section(ui, t, of_study(meta, g));
+            }
+        }
+        let mut value = inputs.values.get(spec.id).cloned().unwrap_or(spec.default.clone());
+        form_row(ui, t, of_study(meta, spec.title), |ui| match (&spec.kind, &mut value) {
+            (InputKind::Int { min, max, step }, Value::Int(v)) => {
+                let mut x = *v as f64;
+                let id = ui.id().with(("input", spec.id));
+                if crate::widgets::number(ui, id, &mut x, *step as f64, *min as f64, *max as f64, 0) {
+                    *v = x as i64;
+                    changed = true;
+                }
+            }
+            (InputKind::Float { min, max, step }, Value::Float(v)) => {
+                let places = crate::widgets::decimals_of(*step)
+                    .max(crate::widgets::decimals_of(*v))
+                    .max(1);
+                let id = ui.id().with(("input", spec.id));
+                changed |= crate::widgets::number(ui, id, v, *step, *min, *max, places);
+            }
+            (InputKind::Bool, Value::Bool(v)) => {
+                changed |= crate::widgets::checkbox(ui, v, "").changed();
+            }
+            (InputKind::Source, Value::Text(v)) => {
+                // A linked source shows the indicator and plot it reads.
+                let shown = match links.iter().find(|(key, _)| key == v) {
+                    Some((_, name)) => name.clone(),
+                    None if opentern_series::study::parse_link(v).is_some() => "—".to_string(),
+                    None => tr(v).to_string(),
+                };
+                crate::widgets::combo(spec.id).selected_text(shown).show_ui(ui, |ui| {
+                    for s in Source::ALL {
+                        changed |= crate::widgets::option_value(ui, v, s.name().to_string(), tr(s.name())).changed();
+                    }
+                    for (key, name) in links {
+                        changed |= crate::widgets::option_value(ui, v, key.clone(), name.as_str()).changed();
+                    }
+                });
+            }
+            (InputKind::Text, Value::Text(v)) => {
+                changed |= ui.add(crate::widgets::field(v).desired_width(180.0)).changed();
+            }
+            (InputKind::Symbol { .. }, Value::Text(v)) if !search => {
+                changed |= ui.add(crate::widgets::field(v).desired_width(180.0)).changed();
+            }
+            (InputKind::Symbol { .. }, Value::Text(v)) => {
+                let shown = if v.is_empty() { "—" } else { v.as_str() };
+                let r = crate::widgets::button(
+                    ui,
+                    crate::widgets::Kind::Secondary,
+                    true,
+                    Some(ph::MAGNIFYING_GLASS),
+                    shown,
+                );
+                if r.clicked() {
+                    pick = Some(spec.id);
+                }
+            }
+            (InputKind::Color, Value::Text(v)) => {
+                let mut c = crate::scripting::parse_color(v);
+                if color_button(ui, t, &mut c) {
+                    *v = format!("#{:08X}", c.0);
+                    changed = true;
+                }
+            }
+            (InputKind::Choice(opts), Value::Text(v)) => {
+                crate::widgets::combo(spec.id)
+                    .width(180.0)
+                    .selected_text(of_study(meta, v))
+                    .show_ui(ui, |ui| {
+                        for o in opts.iter() {
+                            changed |= crate::widgets::option_value(ui, v, o.to_string(), of_study(meta, o)).changed();
+                        }
+                    });
+            }
+            _ => {}
+        });
+        inputs.set(spec.id, value);
+    }
+    (changed, pick)
 }

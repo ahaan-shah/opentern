@@ -124,14 +124,27 @@ fn crypto_closes_agree_across_exchanges() {
     ] {
         let x = closed(&daily(&b, &sym(ours, AssetKind::Crypto, "UTC"), 40));
         let y = closed(&daily(&c, &sym(other, AssetKind::Crypto, "UTC"), 40));
-        let common: Vec<_> = x.keys().filter(|t| y.contains_key(t)).collect();
+        // Coinbase's own bad bars: a close its next open is far from (a
+        // market that never shuts can't gap; 13 Nov 2026 closed at its low,
+        // 64,113, and opened the next day at 68,237).
+        let joins = |t: &i64| {
+            y.range(t + 1..)
+                .next()
+                .is_none_or(|(_, n)| rel(y[t].close, n.open) < 0.01)
+        };
+        let common: Vec<_> = x.keys().filter(|t| y.contains_key(t) && joins(t)).collect();
         assert!(common.len() >= 25, "{ours}: only {} common days", common.len());
         let mut diffs: Vec<f64> = common.iter().map(|t| rel(x[t].close, y[t].close)).collect();
         diffs.sort_by(f64::total_cmp);
         let (median, worst) = (diffs[diffs.len() / 2], diffs[diffs.len() - 1]);
+        let far: Vec<String> = common
+            .iter()
+            .filter(|t| rel(x[t].close, y[t].close) >= 0.01)
+            .map(|t| format!("{t}: {} vs {}", x[t].close, y[t].close))
+            .collect();
         assert!(
             worst < 0.01,
-            "{ours} vs {other}: a close differs by {:.2}%",
+            "{ours} vs {other}: a close differs by {:.2}% ({far:?})",
             worst * 100.0
         );
         assert!(median < 0.003, "{ours} vs {other}: median gap {:.3}%", median * 100.0);

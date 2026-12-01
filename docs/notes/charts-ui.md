@@ -234,6 +234,30 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   Uses the new hub **`Request::Fetch`** (one-off bars, cache first, 4 worker
   threads; also meant for portfolio backtests and `request.security` on other
   symbols). Settings saved under the `screener` key.
+- **Screener indicator boxes** (Dec 2026, the maintainer's design): `ScreenSetup::scripts`
+  is a list of boxes (up to `MAX_SCRIPTS` = 15; `ScreenScript::None` = an empty box, no
+  column), added with + beside the last. `Field::Script(i)` is box i's column (saved as
+  `ScriptCol(i)`; old saves' `"Script"` and `script` load as box 0: `migrated`). Each box:
+  a searchable list (as the timezone picker: `search_field`, `menu_item` rows with a grey
+  note, `menu_rule`s), its plot, settings (sliders button: an inline panel with the
+  chart's own inputs form, `dialogs::study::input_rows`) and ×. Names: the short name and
+  the numbers of the first input group ("RSI 14", "MACD 12 26 9"), the plot when it isn't
+  the main one (`screen_col_name`). Pine metas are cached by file and mtime
+  (`pine_meta`; each compile leaks its `Meta`). The toolbar flows pieces into rows by
+  last frame's widths (`screener_toolbar`) so a box never squeezes. Hidden (top right,
+  `setup.hidden`, the app's checkbox: ticked = hidden) keeps columns out of the table.
+  Boxes grow in and shrink away (`ANIM`, drawn full width in a clipped child); the
+  settings panel unfolds with `widgets::unfold` (height eased, last frame's height). The setup is read before any run or
+  save (`screener_load`; a still's run once saved defaults over it). The agent's tool
+  takes `scripts: [{builtin|file, plot?, inputs?}]`; fields `script`, `script_2`, … by box.
+- **Screener crosses** (Dec 2026): `Op::{CrossedAbove, CrossedBelow}`; a `Filter` may
+  compare `against` another column, look `within` 1–`MAX_WITHIN` (20) bars, and skip the
+  forming bar (`closed`). `measure` keeps each column's last `KEEP` values aligned bar for
+  bar (`Row::series`) and whether the last bar is still forming (its start plus the
+  timeframe after now: a daily stock bar counts as forming until midnight, so Closed
+  bars then looks at the day before). Crossed above = above now and at or below on the
+  bar before (`Row::meets`). The agent: `op: crossed_above|crossed_below`, `against`,
+  `within`, `closed`.
 - **Snapshot** (camera, Alt+S): download PNG to `<workspace>/snapshots/` or copy.
 - **Widgets** (`side.rs`, `notes.rs`): Hotlists (Binance 24h tickers; Yahoo
   predefined screeners for US stocks), News (`feeds::news`, all sources at once

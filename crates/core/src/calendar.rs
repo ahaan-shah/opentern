@@ -833,6 +833,15 @@ pub fn trading(m: Market, t: i64) -> bool {
     state(m, t) == State::Open || (m == Market::Us && us_extended(t).is_some())
 }
 
+/// How long before the open and after the close prices are asked for as
+/// often as while trading: a safe margin around the session.
+pub const MARGIN: i64 = 5 * 60_000;
+
+/// Whether `t` is in trading hours or within `MARGIN` of them.
+pub fn near_trading(m: Market, t: i64) -> bool {
+    trading(m, t) || trading(m, t + MARGIN) || trading(m, t - MARGIN)
+}
+
 /// Whether trading ended for a while somewhere in `(from, to]`: a price
 /// fetched at `from` may have moved before the market shut, so it's worth
 /// one more look. US sessions end with their after hours. Markets with no
