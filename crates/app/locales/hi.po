@@ -378,6 +378,9 @@ msgstr "अलर्ट"
 msgid "Alerts in this file send to {0}."
 msgstr "इस फ़ाइल के अलर्ट {0} पर भेजे जाते हैं।"
 
+msgid "Alerts on the price scale"
+msgstr "प्राइस स्केल पर अलर्ट"
+
 msgid "Alerts only fire while Opentern is open."
 msgstr "अलर्ट तभी चलते हैं जब Opentern खुला हो।"
 

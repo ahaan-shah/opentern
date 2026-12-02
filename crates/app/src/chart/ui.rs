@@ -59,6 +59,8 @@ pub enum Action {
     AlertMenu(i64, Pos2),
     /// An alert line was dragged to a new price.
     MoveAlert(i64, f64),
+    /// An alert's bell on the price scale was clicked: edit that alert.
+    EditAlert(i64),
     /// A pane's legend had no room for all its indicators: its "N more"
     /// opens the Object tree, which lists them all.
     ObjectTree,
@@ -446,6 +448,12 @@ pub fn show(
     let prec = chart.precision();
     let widest = chart.bars.iter().rev().take(500).map(|b| b.high).fold(0.0f64, f64::max);
     let sample = format!("{}0", format::price(widest.max(1.0) * 10.0, prec));
+    // An alert's tag has its bell in front of the price.
+    let sample = if chart.style.alert_tags && !chart.alerts.is_empty() {
+        format!("{} {sample}", ph::BELL)
+    } else {
+        sample
+    };
     let label_w = painter.layout_no_wrap(sample, scale_font.clone(), pal.text).size().x;
     let scale_w = (label_w + 18.0).clamp(56.0, 140.0);
     // Compared symbols on a scale of their own get a column each, right of
@@ -778,9 +786,11 @@ pub fn show(
         }
     }
     // Alert lines: drag one to move its alert; a right-click opens its
-    // menu. Only with the cross, so drawing over one still works.
+    // menu. Only with the cross, so drawing over one still works, and
+    // only while the lines show (the bells on the scale are on their own).
     let mut alert_used = false;
     if interactive
+        && chart.style.alert_lines
         && !paper_used
         && !tools.tool.is_drawing()
         && !cui.draw.busy()
@@ -975,9 +985,9 @@ pub fn show(
         chart.panes[k].scale.auto = true;
     }
     let scale_resp = scale_resp.on_hover_cursor(egui::CursorIcon::ResizeVertical);
-    // An alert's price tag on the scale (as last painted): a bigger target
-    // than its line. Right-click for its menu, drag to move it. Made after
-    // the scale's own response, so it wins the press.
+    // An alert's bell and price on the scale (as last painted): click it to
+    // edit the alert, drag it to move it, right-click for its menu. Made
+    // after the scale's own response, so it wins the press.
     if interactive
         && !paper_used
         && !tools.tool.is_drawing()
@@ -994,6 +1004,13 @@ pub fn show(
             if resp.hovered() || resp.dragged() {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
             }
+            if resp.clicked() {
+                actions.push(Action::EditAlert(id));
+            }
+            let resp = match chart.alerts.iter().find(|a| a.id == id) {
+                Some(a) if cui.alert_drag.is_none() => resp.on_hover_text(a.label.clone()),
+                _ => resp,
+            };
             if resp.dragged()
                 && let Some(p) = resp.interact_pointer_pos()
             {
@@ -1448,9 +1465,12 @@ pub fn show(
                         .map(|len| format::countdown(b.time + len - jiff::Timestamp::now().as_millisecond()));
                 tags.push((yy, text, col, countdown, None));
             }
-            // Alert lines, under the other labels' lines.
+            // Price alerts: a bell and the price on the scale, and a line
+            // under the other labels' lines when Alert lines are on (or
+            // while its bell is dragged, to show where it's going).
             let a_col = c32(chart.style.alert_color);
             for a in &chart.alerts {
+                let dragged = cui.alert_drag.is_some_and(|(id, _)| id == a.id);
                 let price = match cui.alert_drag {
                     Some((id, v)) if id == a.id => v,
                     _ => a.price,
@@ -1459,19 +1479,28 @@ pub fn show(
                 if yy < g.rect.top() || yy > g.rect.bottom() {
                     continue;
                 }
-                styled_hline(
-                    &clip_painter(g.rect),
-                    g.rect.left(),
-                    g.rect.right(),
-                    snap(yy, ppp),
-                    Stroke::new(chart.style.alert_width.max(1) as f32, a_col),
-                    chart.style.alert_style,
-                );
-                tags.push((yy, format::price(price, prec), a_col, None, Some(a.id)));
-                // Its name at the left while the pointer is on it, as the
-                // paper orders' tags.
-                let near = pointer.is_some_and(|p| g.rect.contains(p) && (p.y - yy).abs() <= 5.0)
-                    || cui.alert_drag.is_some_and(|(id, _)| id == a.id);
+                if chart.style.alert_lines || dragged {
+                    styled_hline(
+                        &clip_painter(g.rect),
+                        g.rect.left(),
+                        g.rect.right(),
+                        snap(yy, ppp),
+                        Stroke::new(chart.style.alert_width.max(1) as f32, a_col),
+                        chart.style.alert_style,
+                    );
+                }
+                let text = if chart.style.alert_tags {
+                    format!("{} {}", ph::BELL, format::price(price, prec))
+                } else {
+                    format::price(price, prec)
+                };
+                tags.push((yy, text, a_col, None, Some(a.id)));
+                // Its name at the left while the pointer is on its line, as
+                // the paper orders' tags (the bell's own tooltip names it
+                // without the line).
+                let near = (chart.style.alert_lines
+                    && pointer.is_some_and(|p| g.rect.contains(p) && (p.y - yy).abs() <= 5.0))
+                    || dragged;
                 if near {
                     let text = format!("{}  {}", ph::ALARM, a.label);
                     let gal = painter.layout_no_wrap(text, theme::medium(11.5), paint::text_on(a_col));

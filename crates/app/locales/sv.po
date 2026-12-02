@@ -378,6 +378,9 @@ msgstr "Larm"
 msgid "Alerts in this file send to {0}."
 msgstr "Larm i den här filen skickas till {0}."
 
+msgid "Alerts on the price scale"
+msgstr "Larm på prisskalan"
+
 msgid "Alerts only fire while Opentern is open."
 msgstr "Larm utlöses bara när Opentern är öppet."
 

@@ -481,11 +481,12 @@ impl App {
         }
     }
 
-    /// The active chart's price alerts as lines, when Alert lines are on.
-    /// Rebuilt only when something they show changes.
+    /// The active chart's price alerts, for their bells on the price scale
+    /// and (when Alert lines are on) their lines. Rebuilt only when
+    /// something they show changes.
     pub(crate) fn alert_lines(&mut self) {
         use std::hash::{Hash, Hasher};
-        let on = self.chart.style.alert_lines;
+        let on = self.chart.style.alert_lines || self.chart.style.alert_tags;
         let price_alerts = || {
             self.alerts.list.iter().filter_map(|(a, _)| match a.condition {
                 Condition::Price { value, .. } if on && a.active && a.symbol == self.chart.symbol.id => {
@@ -517,15 +518,60 @@ impl App {
         self.chart.alerts_sig = sig;
     }
 
-    /// An alert line dragged to `price`: the alert watches that price now.
+    /// An alert line or bell dragged to `price`: the alert watches that
+    /// price now, and undo puts the old one back.
     pub(crate) fn move_alert(&mut self, id: i64, price: f64) {
-        let Some((a, _)) = self.alerts.list.iter().find(|(a, _)| a.id == id) else {
-            return;
-        };
+        if let Some(was) = self.set_alert_price(id, price)
+            && was != price
+        {
+            self.chart.push_alert_undo(id, was);
+        }
+    }
+
+    /// Sets a price alert's price; the price it had, or none when there's
+    /// no such price alert.
+    fn set_alert_price(&mut self, id: i64, price: f64) -> Option<f64> {
+        let (a, _) = self.alerts.list.iter().find(|(a, _)| a.id == id)?;
         let mut a = a.clone();
-        if let Condition::Price { value, .. } = &mut a.condition {
-            *value = price;
+        let Condition::Price { value, .. } = &mut a.condition else {
+            return None;
+        };
+        let was = std::mem::replace(value, price);
+        if was != price {
             self.save_alert(a);
+        }
+        Some(was)
+    }
+
+    /// Ctrl+Z (and the top bar's Undo): the chart's last step back, a
+    /// drawing change or an alert moved on the chart. An alert deleted since
+    /// is skipped, so a press always undoes something if it can.
+    pub(crate) fn undo_step(&mut self) {
+        while let Some(step) = self.chart.undo() {
+            match step {
+                crate::chart::Undone::Drawings => return,
+                crate::chart::Undone::AlertPrice(id, price) => {
+                    if let Some(was) = self.set_alert_price(id, price) {
+                        self.chart.kept_alert(true, id, was);
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    /// Ctrl+Y (and the top bar's Redo), the same way.
+    pub(crate) fn redo_step(&mut self) {
+        while let Some(step) = self.chart.redo() {
+            match step {
+                crate::chart::Undone::Drawings => return,
+                crate::chart::Undone::AlertPrice(id, price) => {
+                    if let Some(was) = self.set_alert_price(id, price) {
+                        self.chart.kept_alert(false, id, was);
+                        return;
+                    }
+                }
+            }
         }
     }
 

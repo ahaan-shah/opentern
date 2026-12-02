@@ -477,6 +477,86 @@ mod tests {
     /// Alert lines are off until switched on; then a price alert shows as
     /// a line that drags to a new price and right-clicks to its menu.
     #[test]
+    fn an_alerts_bell_on_the_scale_edits_and_moves_it() {
+        use opentern_engine::alerts::{Alert, Condition, Op};
+        let mut d = Driver::new("alert-bells");
+        let main = d.app.chart_ui.main_rect;
+        let s = d.app.chart.panes[0].scale.clone();
+        let at = s.lo + (s.hi - s.lo) * 0.5;
+        d.app.save_alert(Alert {
+            symbol: d.app.chart.symbol.id.clone(),
+            name: "Half way".into(),
+            condition: Condition::Price {
+                op: Op::Crossing,
+                value: at,
+            },
+            active: true,
+            ..Alert::default()
+        });
+        let id = d.app.alerts.list.last().unwrap().0.id;
+        for _ in 0..3 {
+            d.frame(vec![]);
+        }
+        // A bell and its price on the scale; no line across the chart.
+        assert!(!d.app.chart.style.alert_lines);
+        let bell = crate::icons::ph::BELL;
+        assert!(
+            d.texts().iter().any(|t| t.starts_with(bell)),
+            "the bell's tag is painted"
+        );
+        let (tid, tag) = *d.app.chart_ui.alert_tags.first().expect("its tag on the scale");
+        assert_eq!(tid, id);
+        // The scale widened for the bell, so the chart is measured again.
+        let now = d.app.chart_ui.main_rect;
+        assert!(now.right() < main.right(), "the scale made room for the bell");
+        assert!(
+            tag.left() >= now.right() - 1.0,
+            "on the price scale, right of the chart: tag {tag:?} chart {now:?}"
+        );
+        // A click opens the alert to edit.
+        d.click(tag.center());
+        match &d.app.modal {
+            Some(crate::dialogs::Modal::Alert(f)) => assert_eq!(f.value, at, "this alert, its price"),
+            _ => panic!("the alert dialog opens"),
+        }
+        d.app.modal = None;
+        d.frame(vec![]);
+        // Dragging the bell down moves the alert to a lower price.
+        let (_, tag) = d.app.chart_ui.alert_tags[0];
+        d.drag(tag.center(), tag.center() + vec2(0.0, 60.0));
+        let moved = match &d.app.alerts.list.iter().find(|(a, _)| a.id == id).unwrap().0.condition {
+            Condition::Price { value, .. } => *value,
+            _ => unreachable!(),
+        };
+        assert!(moved < at, "dragged down to a lower price: {moved} vs {at}");
+        assert!(d.app.modal.is_none(), "a drag isn't a click");
+        let price_of = |d: &Driver| match &d.app.alerts.list.iter().find(|(a, _)| a.id == id).unwrap().0.condition {
+            Condition::Price { value, .. } => *value,
+            _ => unreachable!(),
+        };
+        // Moved by accident: Ctrl+Z puts it back, Ctrl+Y moves it again.
+        d.key(Key::Z, Modifiers::COMMAND);
+        assert_eq!(price_of(&d), at, "undo puts the alert back");
+        d.key(Key::Y, Modifiers::COMMAND);
+        assert_eq!(price_of(&d), moved, "redo moves it again");
+        // Undo goes back in order, drawings and alerts alike: a line drawn
+        // after the move comes off first, then the alert goes back.
+        d.app.add_horizontal_line(at);
+        assert_eq!(d.app.chart.drawings.len(), 1);
+        d.key(Key::Escape, Modifiers::NONE);
+        d.key(Key::Z, Modifiers::COMMAND);
+        assert!(d.app.chart.drawings.is_empty(), "the line first");
+        assert_eq!(price_of(&d), moved, "the alert not yet");
+        d.key(Key::Z, Modifiers::COMMAND);
+        assert_eq!(price_of(&d), at, "then the alert");
+        // Both off: nothing on the chart.
+        d.app.chart.style.alert_tags = false;
+        d.frame(vec![]);
+        assert!(d.app.chart.alerts.is_empty());
+        assert_eq!(d.app.panics, 0);
+    }
+
+    #[test]
     fn alert_lines_show_move_and_open_their_menu() {
         use crate::i18n::tr;
         use opentern_engine::alerts::{Alert, Condition, Op};
@@ -498,7 +578,9 @@ mod tests {
             ..Alert::default()
         });
         d.frame(vec![]);
-        assert!(d.app.chart.alerts.is_empty(), "off by default");
+        // On the scale as a bell by default; the lines are off.
+        assert_eq!(d.app.chart.alerts.len(), 1, "the bell on the scale");
+        assert!(!d.app.chart.style.alert_lines, "lines off by default");
         d.app.chart.style.alert_lines = true;
         d.frame(vec![]);
         assert_eq!(d.app.chart.alerts.len(), 1);

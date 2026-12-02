@@ -547,7 +547,7 @@ impl App {
                     .inner
                     .clicked()
                 {
-                    self.chart.undo();
+                    self.undo_step();
                 }
                 let redo_tip = self.keys.tip(tr("Redo"), Action::Redo);
                 let can_redo = self.chart.can_redo();
@@ -558,7 +558,7 @@ impl App {
                     .inner
                     .clicked()
                 {
-                    self.chart.redo();
+                    self.redo_step();
                 }
             });
         });

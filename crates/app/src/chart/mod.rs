@@ -284,8 +284,8 @@ pub struct Chart {
     pub drawings: Vec<draw::Drawing>,
     /// Bumped when drawings change, so they get saved.
     pub drawings_changed: u64,
-    undo: Vec<Vec<draw::Drawing>>,
-    redo: Vec<Vec<draw::Drawing>>,
+    undo: Vec<Step>,
+    redo: Vec<Step>,
     /// Bumped on every change worth saving.
     pub changed: u64,
     /// Bumped whenever the bars change (scripts re-run on it).
@@ -337,6 +337,22 @@ pub struct Chart {
     pub compares: Vec<Compare>,
     /// Bar replay, while it's on (see `replay.rs`).
     pub replay: Option<replay::Replay>,
+}
+
+/// One step in a chart's undo history: its drawings as they were, or a
+/// price alert's price before it was moved on the chart.
+#[derive(Clone, Debug)]
+enum Step {
+    Drawings(Vec<draw::Drawing>),
+    AlertPrice(i64, f64),
+}
+
+/// What an undo or redo step was. An alert's price is for the app to set
+/// (alerts aren't the chart's); drawings are already back.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Undone {
+    Drawings,
+    AlertPrice(i64, f64),
 }
 
 /// An active price alert drawn on the chart.
@@ -1793,25 +1809,60 @@ impl Chart {
 
     /// Remembers the drawings as they are, before a change (for undo).
     pub fn push_undo(&mut self) {
-        self.undo.push(self.drawings.clone());
+        self.push_step(Step::Drawings(self.drawings.clone()));
+    }
+
+    /// Remembers a price alert's price before it's moved on the chart, so
+    /// undo puts it back (`App::undo_step` does, the alerts being the app's).
+    pub fn push_alert_undo(&mut self, id: i64, price: f64) {
+        self.push_step(Step::AlertPrice(id, price));
+    }
+
+    fn push_step(&mut self, step: Step) {
+        self.undo.push(step);
         if self.undo.len() > 100 {
             self.undo.remove(0);
         }
         self.redo.clear();
     }
 
-    pub fn undo(&mut self) -> bool {
-        let Some(prev) = self.undo.pop() else { return false };
-        self.redo.push(std::mem::replace(&mut self.drawings, prev));
-        self.drawings_changed += 1;
-        true
+    /// One step back. Drawings are put back here; an alert's price is
+    /// handed to the app, which sets it and calls `kept_alert` with the
+    /// price it replaced, for redo.
+    pub fn undo(&mut self) -> Option<Undone> {
+        match self.undo.pop()? {
+            Step::Drawings(prev) => {
+                self.redo
+                    .push(Step::Drawings(std::mem::replace(&mut self.drawings, prev)));
+                self.drawings_changed += 1;
+                Some(Undone::Drawings)
+            }
+            Step::AlertPrice(id, price) => Some(Undone::AlertPrice(id, price)),
+        }
     }
 
-    pub fn redo(&mut self) -> bool {
-        let Some(next) = self.redo.pop() else { return false };
-        self.undo.push(std::mem::replace(&mut self.drawings, next));
-        self.drawings_changed += 1;
-        true
+    /// One step forward again, the same way as `undo`.
+    pub fn redo(&mut self) -> Option<Undone> {
+        match self.redo.pop()? {
+            Step::Drawings(next) => {
+                self.undo
+                    .push(Step::Drawings(std::mem::replace(&mut self.drawings, next)));
+                self.drawings_changed += 1;
+                Some(Undone::Drawings)
+            }
+            Step::AlertPrice(id, price) => Some(Undone::AlertPrice(id, price)),
+        }
+    }
+
+    /// After the app undid (`to_redo`) or redid an alert move: the price it
+    /// replaced, so the other direction can put it back.
+    pub fn kept_alert(&mut self, to_redo: bool, id: i64, price: f64) {
+        let step = Step::AlertPrice(id, price);
+        if to_redo {
+            self.redo.push(step);
+        } else {
+            self.undo.push(step);
+        }
     }
 
     pub fn can_undo(&self) -> bool {

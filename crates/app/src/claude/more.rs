@@ -480,6 +480,9 @@ impl App {
                 if let Some(v) = flag(a, "on") {
                     s.alert_lines = v;
                 }
+                if let Some(v) = flag(a, "scale") {
+                    s.alert_tags = v;
+                }
                 if let Some(c) = a.get("color").and_then(colour) {
                     s.alert_color = c;
                 }
@@ -494,6 +497,7 @@ impl App {
                 }
                 let out = json!({
                     "alert_lines": s.alert_lines,
+                    "alert_bells_on_scale": s.alert_tags,
                     "color": hex(s.alert_color),
                     "width": s.alert_width,
                     "line_style": snake(&format!("{:?}", s.alert_style)),

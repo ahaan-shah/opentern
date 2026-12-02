@@ -378,6 +378,9 @@ msgstr "警报"
 msgid "Alerts in this file send to {0}."
 msgstr "此文件中的警报会发送到 {0}。"
 
+msgid "Alerts on the price scale"
+msgstr "价格刻度上的警报"
+
 msgid "Alerts only fire while Opentern is open."
 msgstr "只有 Opentern 打开时警报才会触发。"
 

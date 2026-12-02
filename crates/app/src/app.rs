@@ -1245,6 +1245,12 @@ impl App {
                 }
                 Action::ChartMenu { pos, price } => self.chart_menu = Some((self.chart.id, pos, price)),
                 Action::MoveAlert(id, price) => self.move_alert(id, price),
+                Action::EditAlert(id) => {
+                    if let Some((a, _)) = self.alerts.list.iter().find(|(a, _)| a.id == id) {
+                        let a = a.clone();
+                        self.open_alert_dialog(Some(a));
+                    }
+                }
                 Action::ObjectTree => self.layout.widget = Some(crate::shell::Widget::ObjectTree),
                 Action::PriceMenu { price, text, pos } => {
                     self.price_menu = Some(PriceMenu {
@@ -1861,7 +1867,7 @@ impl App {
 
     /// A horizontal line at `price` on the active chart, in the style new
     /// ones get, selected (as if drawn with the tool).
-    fn add_horizontal_line(&mut self, price: f64) {
+    pub(crate) fn add_horizontal_line(&mut self, price: f64) {
         let tool = Tool::HorizontalLine;
         let Some(t) = self.chart.bars.last().map(|b| b.time) else {
             return;
@@ -2260,7 +2266,7 @@ impl App {
                     modifiers,
                     ..
                 } if modifiers.command && modifiers.shift => {
-                    self.chart.redo();
+                    self.redo_step();
                 }
                 egui::Event::Key {
                     key: egui::Key::Delete | egui::Key::Backspace,
@@ -2307,10 +2313,10 @@ impl App {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!full));
             }
             Action::Undo => {
-                self.chart.undo();
+                self.undo_step();
             }
             Action::Redo => {
-                self.chart.redo();
+                self.redo_step();
             }
             Action::HideDrawings => self.layout.hide_drawings = !self.layout.hide_drawings,
             Action::LogScale => self.toggle_log_scale(),

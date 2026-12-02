@@ -172,6 +172,9 @@ pub struct ChartStyle {
     pub ext_price_line: bool,
     pub study_labels: bool,
     pub high_low_labels: bool,
+    /// Active price alerts as a bell and their price on the price scale
+    /// (click one to edit its alert, drag it to move it). On by default.
+    pub alert_tags: bool,
     /// Active price alerts on the chart as lines (drag one to move it;
     /// right-click for its look, shared by all of them).
     pub alert_lines: bool,
@@ -303,6 +306,7 @@ impl Default for ChartStyle {
             ext_price_line: true,
             study_labels: true,
             high_low_labels: false,
+            alert_tags: true,
             alert_lines: false,
             alert_color: Rgba::hex(0xFF9800),
             alert_width: 1,

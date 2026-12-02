@@ -378,6 +378,9 @@ msgstr "アラート"
 msgid "Alerts in this file send to {0}."
 msgstr "このファイルのアラートは{0}に送信されます。"
 
+msgid "Alerts on the price scale"
+msgstr "価格スケールにアラート"
+
 msgid "Alerts only fire while Opentern is open."
 msgstr "アラートはOpenternを開いている間だけ発動します。"
 
