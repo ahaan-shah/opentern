@@ -356,7 +356,8 @@ impl Indicators {
         if let Some(e) = add
             && add_entry(app, e)
         {
-            return Done::Keep;
+            // Hand the chart over to placement or the new confirmation dialog.
+            return Done::Close;
         }
         done
     }

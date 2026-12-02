@@ -1233,12 +1233,22 @@ impl App {
         for a in actions {
             match a {
                 Action::StudySettings(uid) => {
+                    self.chart_ui.input_markers.select(Some(uid));
                     if let Some(s) = crate::dialogs::StudySettings::new(self, uid) {
                         self.modal = Some(Modal::Study(s));
                     }
                 }
                 Action::RemoveStudy(uid) => self.chart.remove_study(uid),
-                Action::StudyMenu(uid, pos) => self.study_menu = Some((uid, pos)),
+                Action::SelectStudy(uid) => self.chart_ui.input_markers.select(Some(uid)),
+                Action::StudyMenu(uid, pos) => {
+                    self.chart_ui.input_markers.select(Some(uid));
+                    self.study_menu = Some((uid, pos));
+                }
+                Action::ConfirmStudyInputs => {
+                    if let Some(dialog) = self.chart_ui.input_markers.confirmed() {
+                        self.modal = Some(Modal::ConfirmInputs(dialog));
+                    }
+                }
                 Action::StudySource(uid) => self.open_study_source(uid),
                 Action::CompareMenu(i, pos) => self.compare_menu = Some((i, pos)),
                 Action::MoreHistory => self.hub.send(Request::More { chart: self.chart.id }),
@@ -2006,6 +2016,13 @@ impl App {
                         }
                         close = true;
                     }
+                    if crate::chart::input_markers::has_markers(meta)
+                        && w::menu_item(ui, &t, Some(ph::CROSSHAIR), tr("Reset points"), "", false).clicked()
+                        && let Some(study) = self.chart.studies.iter().find(|s| s.uid == uid)
+                    {
+                        self.chart_ui.input_markers.reset(study);
+                        close = true;
+                    }
                     if Self::has_source(meta.id)
                         && w::menu_item(ui, &t, Some(ph::CODE), tr("Source code"), "", false).clicked()
                     {
@@ -2213,6 +2230,13 @@ impl App {
     /// TradingView's keys: start typing for symbol search, `/` for
     /// indicators, Alt+R to reset the chart.
     fn shortcuts(&mut self, ctx: &egui::Context) {
+        if self.modal.is_none()
+            && self.study_menu.is_none()
+            && ctx.input(|i| i.key_pressed(egui::Key::Escape))
+            && self.chart_ui.input_markers.cancel_placement()
+        {
+            return;
+        }
         if self.modal.is_some() || ctx.egui_wants_keyboard_input() || self.editor.tree_has_keys(ctx) {
             return;
         }
