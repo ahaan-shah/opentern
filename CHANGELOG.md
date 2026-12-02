@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **Favourite bars styles in the top bar.** Star a style in the Bars style menu (Candles, Line, Heikin Ashi…) and it sits in the top bar as its own button, as starred intervals do; click one to switch the chart to it. The menu opens from the caret beside them.
+
 ## 0.3.13 (2026-12-02)
 
 Pine inputs that work like TradingView's, with time and price points you place and drag on the chart; price alerts on the price scale; exact prices and dates for drawings; and a price scale that can fit the candles alone.

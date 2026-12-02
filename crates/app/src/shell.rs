@@ -496,7 +496,24 @@ impl App {
                 self.interval_menu(ui, t);
                 w::vdivider(ui, t);
 
-                self.chart_type_menu(ui, t);
+                // Starred bars styles inline (as the intervals), the rest in
+                // the menu; with none starred, just the style button.
+                let styles = self.bars_styles();
+                if styles.is_empty() {
+                    self.chart_type_menu(ui, t, false);
+                } else {
+                    let kind = self.chart.style.kind;
+                    let shown = styles.iter().copied().chain((!styles.contains(&kind)).then_some(kind));
+                    for k in shown {
+                        let paint = |p: &egui::Painter, r: Rect, c: egui::Color32| {
+                            crate::chart::style::paint_kind_icon(p, r, k, c)
+                        };
+                        if w::bar_icon_toggle(ui, t, tr(k.name()), kind == k, paint).clicked() {
+                            self.set_bars_style(k);
+                        }
+                    }
+                    self.chart_type_menu(ui, t, true);
+                }
                 if w::bar_button(
                     ui,
                     t,
@@ -619,30 +636,48 @@ impl App {
             });
     }
 
-    fn chart_type_menu(&mut self, ui: &mut Ui, t: &Theme) {
+    /// The bars style menu: every style, a star beside each to pin it to the
+    /// top bar. Opened from the current style's icon, or from a caret when
+    /// starred styles sit beside it (`caret`).
+    fn chart_type_menu(&mut self, ui: &mut Ui, t: &Theme, caret: bool) {
         let kind = self.chart.style.kind;
-        let resp = w::bar_icon_button(ui, t, tr("Bars style"), |p, r, c| {
-            crate::chart::style::paint_kind_icon(p, r, kind, c)
-        });
-        self.still_open(ui, &resp, "type");
-        egui::Popup::menu(&resp).show(|ui| {
-            ui.set_width(210.0);
-            ui.spacing_mut().item_spacing.y = 1.0;
-            for k in SeriesKind::ALL {
-                if k == SeriesKind::HeikinAshi {
-                    w::menu_rule(ui, t);
+        let resp = if caret {
+            w::bar_button(ui, t, Some(ph::CARET_DOWN), "", tr("Bars style"), false)
+        } else {
+            w::bar_icon_button(ui, t, tr("Bars style"), |p, r, c| {
+                crate::chart::style::paint_kind_icon(p, r, kind, c)
+            })
+        };
+        // One id whichever button opens it: starring the first style swaps
+        // the style's icon for the caret, and the menu must stay open.
+        let menu_id = Id::new("bars-style-menu");
+        if self.still_menu.as_deref() == Some("type") {
+            self.still_menu = None;
+            egui::Popup::open_id(ui.ctx(), menu_id);
+        }
+        let favs = self.bars_styles();
+        egui::Popup::menu(&resp)
+            .id(menu_id)
+            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+            .show(|ui| {
+                ui.set_width(236.0);
+                ui.spacing_mut().item_spacing.y = 1.0;
+                for k in SeriesKind::ALL {
+                    if k == SeriesKind::HeikinAshi {
+                        w::menu_rule(ui, t);
+                    }
+                    let on = self.chart.style.kind == k;
+                    let paint =
+                        |p: &egui::Painter, r: Rect, c: egui::Color32| crate::chart::style::paint_kind_icon(p, r, k, c);
+                    let row = w::menu_item_painted_trailing(ui, t, paint, tr(k.name()), on, 32.0);
+                    if row_star(ui, t, &row, favs.contains(&k)) {
+                        self.toggle_bars_style_favorite(k);
+                    } else if row.clicked() {
+                        self.set_bars_style(k);
+                        ui.close();
+                    }
                 }
-                let on = self.chart.style.kind == k;
-                let paint =
-                    |p: &egui::Painter, r: Rect, c: egui::Color32| crate::chart::style::paint_kind_icon(p, r, k, c);
-                if w::menu_item_painted(ui, t, paint, tr(k.name()), on).clicked() {
-                    let mut s = self.chart.style.clone();
-                    s.kind = k;
-                    self.set_chart_style(s);
-                    ui.close();
-                }
-            }
-        });
+            });
     }
 
     /// Indicator templates: save the current set, apply, star or delete
@@ -1517,6 +1552,44 @@ fn interval_name(tf: Timeframe) -> String {
         (Unit::Month, 1) => tr("1 month").into(),
         (Unit::Month, _) => trf!("{n} months"),
     }
+}
+
+/// The star at a menu row's right end that pins it to the top bar: filled
+/// when starred, else a quiet outline on every row (so it's plain that a
+/// style can be starred), brighter while the row is pointed at. True when
+/// it was clicked.
+fn row_star(ui: &mut Ui, t: &Theme, row: &egui::Response, fav: bool) -> bool {
+    let star_rect = Rect::from_center_size(pos2(row.rect.right() - 16.0, row.rect.center().y), vec2(24.0, 24.0));
+    let star = ui.interact(star_rect, row.id.with("star"), Sense::click());
+    let hover = motion::toggle(
+        ui.ctx(),
+        row.id.with("star-row"),
+        row.hovered() || star.hovered(),
+        motion::MICRO,
+    );
+    let star_alpha = if fav { 1.0 } else { 0.45 + 0.55 * hover };
+    {
+        let p = ui.painter();
+        if fav {
+            w::filled_star(p, star_rect.center(), 6.5, t.warn);
+        } else {
+            let c = motion::lerp_color(t.text3, t.text, motion::hover(&star));
+            p.text(
+                star_rect.center(),
+                Align2::CENTER_CENTER,
+                ph::STAR,
+                theme::regular(14.0),
+                motion::with_alpha(c, star_alpha),
+            );
+        }
+    }
+    star.on_hover_text(if fav {
+        tr("Remove from the top bar")
+    } else {
+        tr("Show in the top bar")
+    })
+    .on_hover_cursor(egui::CursorIcon::PointingHand)
+    .clicked()
 }
 
 /// One row of the interval menu. The star sits just right of the name

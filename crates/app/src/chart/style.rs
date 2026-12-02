@@ -69,6 +69,27 @@ impl SeriesKind {
         SeriesKind::PointFigure,
     ];
 
+    /// The key a favourite is saved under (stable across versions).
+    pub fn key(self) -> &'static str {
+        match self {
+            SeriesKind::Candles => "candles",
+            SeriesKind::HollowCandles => "hollow_candles",
+            SeriesKind::Bars => "bars",
+            SeriesKind::HeikinAshi => "heikin_ashi",
+            SeriesKind::Line => "line",
+            SeriesKind::LineMarkers => "line_markers",
+            SeriesKind::StepLine => "step_line",
+            SeriesKind::Area => "area",
+            SeriesKind::Baseline => "baseline",
+            SeriesKind::Columns => "columns",
+            SeriesKind::HighLow => "high_low",
+            SeriesKind::Renko => "renko",
+            SeriesKind::LineBreak => "line_break",
+            SeriesKind::Kagi => "kagi",
+            SeriesKind::PointFigure => "point_figure",
+        }
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             SeriesKind::Candles => nt!("Candles"),

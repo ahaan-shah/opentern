@@ -194,6 +194,9 @@ const FRAME_CAP: f32 = 144.0;
 /// Intervals shown in the top bar until someone stars their own.
 pub const DEFAULT_INTERVALS: [&str; 6] = ["1m", "5m", "15m", "1h", "4h", "1D"];
 
+/// The favourites kind for bars styles starred into the top bar.
+pub const BARS_STYLE_FAVS: &str = "bars_style";
+
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, store: Store, demo: bool) -> App {
         let layout: Arrangement = cc
@@ -1145,6 +1148,30 @@ impl App {
         }
         if let Err(e) = self.store.set_favorites("interval", &list) {
             crate::diag::crumb(format!("couldn't save favourites: {e}"));
+        }
+    }
+
+    /// The bars styles starred to sit in the top bar, in the menu's order
+    /// (none until someone stars one: the bar shows just the style button).
+    pub fn bars_styles(&self) -> Vec<crate::chart::style::SeriesKind> {
+        use crate::chart::style::SeriesKind;
+        let favs = self.store.favorites(BARS_STYLE_FAVS);
+        SeriesKind::ALL
+            .into_iter()
+            .filter(|k| favs.iter().any(|f| f == k.key()))
+            .collect()
+    }
+
+    pub fn toggle_bars_style_favorite(&mut self, kind: crate::chart::style::SeriesKind) {
+        self.toggle_favorite(BARS_STYLE_FAVS, kind.key());
+    }
+
+    /// Switches the active chart to another bars style.
+    pub fn set_bars_style(&mut self, kind: crate::chart::style::SeriesKind) {
+        if self.chart.style.kind != kind {
+            let mut s = self.chart.style.clone();
+            s.kind = kind;
+            self.set_chart_style(s);
         }
     }
 
