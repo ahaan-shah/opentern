@@ -561,6 +561,8 @@ impl App {
                 self.still_workspaces = Some(mode.trim_start_matches(':').to_string());
             } else if part == "chart-menu" {
                 self.still_chart_menu = true;
+            } else if part == "calendar" {
+                // The first date picker opens itself (`widgets::date_picker`).
             } else if part == "alerts" {
                 // Two price alerts with the default look: on the scale only.
                 self.still_alerts = true;

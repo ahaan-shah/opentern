@@ -4,14 +4,13 @@
 
 ### New
 - **Your price alerts on the price scale.** Each active price alert shows as a tag with an alarm clock and its price on the chart's price scale: click it to edit the alert, drag it to move the alert to another price (a line shows where while you drag; Ctrl+Z puts it back if it moved by accident), right-click it for its menu. Turn it off in Chart settings → Scales and lines → Alerts on the price scale; Alert lines there still adds a line across the chart. Thanks to the author of pull request #23.
+- **Pine input settings as on TradingView.** Inputs can share a row (`inline`), show help under an info icon (`tooltip`) and grey out until another input turns them on (`active`); values can show in the legend and Data Window on their own (`display`); scripts that ask for confirmation open a dialog before they run. Timeframe, session, time and text-area inputs get their own controls, and a time input has a calendar to pick the day from (the screener's script settings too). Thanks to the author of pull request #21.
 - **Always show stats** on a Long or Short position (the calculator on its toolbar) keeps that box on the chart, as TradingView's option does. It's off by default.
 
 ### Changed
 - **A position's size box shows only when you need it.** The box with the risk/reward ratio, quantity, risk and reward appears while a Long or Short position is selected or under the pointer; the target and stop labels stay as before. Thanks to the author of pull request #22.
 - **Alerts are listed by their message.** In the Alerts panel each alert's title is the first line of its message, with the ticker leading the line under it ("SPX price crossing 7788.6"), so you can tell what each one is for. An alert without a message keeps the ticker as its title. The tag on the price scale shows the message when you point at it.
 
-### Fixed
-- **Pine input settings.** Inputs can share rows, show multiline help and enable fields based on other inputs. Pine values can appear independently in the status line and Data Window. Scripts that ask for confirmation open a dialog before they run.
 
 ## 0.3.12 (2026-12-02)
 

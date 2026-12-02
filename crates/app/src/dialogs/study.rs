@@ -428,6 +428,7 @@ pub(crate) fn input_rows(
     inputs: &mut Inputs,
     links: &[(String, String)],
     search: bool,
+    tz: &jiff::tz::TimeZone,
 ) -> (bool, Option<&'static str>) {
     let mut changed = false;
     let mut pick: Option<&'static str> = None;
@@ -478,12 +479,15 @@ pub(crate) fn input_rows(
             (
                 InputKind::Text
                 | InputKind::TextArea
-                | InputKind::Time
                 | InputKind::Timeframe { options: None, .. }
                 | InputKind::Session { options: None },
                 Value::Text(v),
             ) => {
                 changed |= ui.add(crate::widgets::field(v).desired_width(180.0)).changed();
+            }
+            (InputKind::Time, Value::Text(v)) => {
+                let id = ui.id().with(("input", spec.id));
+                changed |= super::study_inputs::time_input(ui, t, id, v, tz, tz);
             }
             (InputKind::Symbol, Value::Text(v)) if !search => {
                 changed |= ui.add(crate::widgets::field(v).desired_width(180.0)).changed();

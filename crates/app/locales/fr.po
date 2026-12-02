@@ -23,6 +23,9 @@ msgstr "« {0} » n'est pas une adresse e-mail."
 msgid "% of equity"
 msgstr "% du capital"
 
+msgid "%B %Y"
+msgstr ""
+
 msgid "%D"
 msgstr ""
 
@@ -42,6 +45,9 @@ msgid "%K Smoothing"
 msgstr "Lissage de %K"
 
 msgid "%R"
+msgstr ""
+
+msgid "%a"
 msgstr ""
 
 msgid "%a %H:%M"
@@ -4113,6 +4119,9 @@ msgstr "Performance"
 
 msgid "Periods"
 msgstr "Périodes"
+
+msgid "Pick a date"
+msgstr "Choisir une date"
 
 msgid "Pick a symbol"
 msgstr "Choisissez un symbole"

@@ -1885,6 +1885,8 @@ impl App {
     /// The open indicator box's settings (its inputs). They apply on the
     /// next Run.
     fn screener_script_settings(&mut self, ui: &mut Ui, t: &Theme) {
+        // Time inputs show in the chart's time zone.
+        let tz = self.chart.tz.clone();
         let Some(k) = self.screener.panel.filter(|k| *k < self.screener.setup.scripts.len()) else {
             self.screener.editing = None;
             self.screener.panel = None;
@@ -1934,7 +1936,7 @@ impl App {
                     .auto_shrink([false, true])
                     .show(ui, |ui| {
                         if let Some(ins) = inputs.as_mut() {
-                            changed |= crate::dialogs::study::input_rows(ui, t, m, ins, &[], false).0;
+                            changed |= crate::dialogs::study::input_rows(ui, t, m, ins, &[], false, &tz).0;
                         }
                     });
             });

@@ -1248,6 +1248,127 @@ pub fn copy_button(ui: &mut Ui, t: &Theme, text: &str, rect: Rect, id: egui::Id,
     tick(p, rect.center(), icon * 0.9, k, t.accent);
 }
 
+/// A calendar button that opens a month to pick a day from: the month and
+/// year with arrows, the weekdays, then the days (Monday first). The day
+/// shown as picked is `value`; returns the day clicked.
+pub fn date_picker(
+    ui: &mut Ui,
+    t: &Theme,
+    id: egui::Id,
+    value: Option<jiff::civil::Date>,
+) -> Option<jiff::civil::Date> {
+    use jiff::ToSpan;
+    use jiff::civil::Date;
+    let today = jiff::Zoned::now().date();
+    let r = tool_button(ui, t, ph::CALENDAR_BLANK, crate::i18n::tr("Pick a date"), false, 32.0);
+    let month_key = id.with("month");
+    if r.clicked() {
+        let first = value.unwrap_or(today).first_of_month();
+        ui.data_mut(|d| d.insert_temp(month_key, first));
+    }
+    // For screenshots: `OPENTERN_STILL=…,calendar` opens the first one once.
+    let shown = egui::Id::new("still-calendar-shown");
+    if std::env::var("OPENTERN_STILL").is_ok_and(|s| s.split(',').any(|p| p == "calendar"))
+        && !ui.data(|d| d.get_temp::<bool>(shown).unwrap_or(false))
+    {
+        ui.data_mut(|d| d.insert_temp(shown, true));
+        egui::Popup::open_id(ui.ctx(), egui::Popup::default_response_id(&r));
+    }
+    let mut picked = None;
+    egui::Popup::menu(&r)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| {
+            let mut month: Date = ui
+                .data(|d| d.get_temp(month_key))
+                .unwrap_or_else(|| value.unwrap_or(today).first_of_month());
+            const CELL: egui::Vec2 = vec2(34.0, 30.0);
+            ui.spacing_mut().item_spacing = vec2(0.0, 2.0);
+            // ‹ November 2026 ›
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 0.0;
+                if tool_button(ui, t, ph::CARET_LEFT, "", false, 30.0).clicked() {
+                    month = month.checked_sub(1.month()).unwrap_or(month);
+                }
+                let (title, _) = ui.allocate_exact_size(vec2(CELL.x * 7.0 - 60.0, 30.0), Sense::hover());
+                let z = month.to_zoned(jiff::tz::TimeZone::UTC).ok();
+                let text = z.map(|z| crate::i18n::date(&z, "%B %Y")).unwrap_or_default();
+                ui.painter()
+                    .text(title.center(), Align2::CENTER_CENTER, text, theme::medium(13.0), t.text);
+                if tool_button(ui, t, ph::CARET_RIGHT, "", false, 30.0).clicked() {
+                    month = month.checked_add(1.month()).unwrap_or(month);
+                }
+            });
+            // Mon … Sun, then six weeks of days.
+            let start = month
+                .checked_sub((month.weekday().to_monday_zero_offset() as i64).days())
+                .unwrap_or(month);
+            ui.horizontal(|ui| {
+                for k in 0..7 {
+                    let (cell, _) = ui.allocate_exact_size(CELL, Sense::hover());
+                    let z = start
+                        .checked_add((k as i64).days())
+                        .ok()
+                        .and_then(|d| d.to_zoned(jiff::tz::TimeZone::UTC).ok());
+                    let name = z.map(|z| crate::i18n::date(&z, "%a")).unwrap_or_default();
+                    ui.painter().text(
+                        cell.center(),
+                        Align2::CENTER_CENTER,
+                        name,
+                        theme::regular(11.5),
+                        t.text3,
+                    );
+                }
+            });
+            for week in 0..6 {
+                ui.horizontal(|ui| {
+                    for k in 0..7 {
+                        let Ok(day) = start.checked_add(((week * 7 + k) as i64).days()) else {
+                            continue;
+                        };
+                        let (cell, resp) = ui.allocate_exact_size(CELL, Sense::click());
+                        let hover = motion::toggle(ui.ctx(), resp.id, resp.hovered(), motion::MICRO);
+                        let p = ui.painter();
+                        let inner = cell.shrink2(vec2(2.0, 1.0));
+                        let radius = CornerRadius::same(7);
+                        let chosen = value == Some(day);
+                        if chosen {
+                            p.rect_filled(inner, radius, t.accent_soft());
+                        } else {
+                            p.rect_filled(inner, radius, motion::with_alpha(t.hover_wash(), hover));
+                        }
+                        let color = if chosen {
+                            t.accent_ink()
+                        } else if day == today {
+                            t.accent
+                        } else if day.month() != month.month() {
+                            t.text3
+                        } else {
+                            t.text
+                        };
+                        let font = if chosen || day == today {
+                            theme::semibold(12.5)
+                        } else {
+                            theme::regular(12.5)
+                        };
+                        p.text(
+                            inner.center(),
+                            Align2::CENTER_CENTER,
+                            day.day().to_string(),
+                            font,
+                            color,
+                        );
+                        if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                            picked = Some(day);
+                            ui.close();
+                        }
+                    }
+                });
+            }
+            ui.data_mut(|d| d.insert_temp(month_key, month));
+        });
+    picked
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,6 +1,6 @@
 //! Input controls shared by study settings and the Pine confirmation dialog.
 
-use super::{Done, SymbolSearch, color::color_button, form_row, section, study::link_choices};
+use super::{Done, SymbolSearch, color::color_button, section, study::link_choices};
 use crate::app::App;
 use crate::chart::Chart;
 use crate::i18n::{of_study, tr};
@@ -9,6 +9,9 @@ use egui::{Id, Ui};
 use jiff::civil::{Date, Time};
 use opentern_core::Timeframe;
 use opentern_series::study::{InputDisplay, InputKind, InputSpec, Inputs, Meta, Source, Value};
+
+/// The label column, as `form_row`'s.
+const LABEL_W: f32 = 170.0;
 
 pub(crate) type InputPicker = Option<(&'static str, Box<SymbolSearch>)>;
 
@@ -100,18 +103,18 @@ pub(crate) fn input_form(
         for row in group.rows {
             let tooltip = |ui: &mut Ui| {
                 if let Some(tooltip) = row.tooltip() {
-                    ui.label(
-                        egui::RichText::new(ph::QUESTION)
-                            .font(theme::regular(14.0))
-                            .color(t.text2),
-                    )
-                    .on_hover_text(tooltip);
+                    ui.label(egui::RichText::new(ph::INFO).font(theme::regular(14.0)).color(t.text3))
+                        .on_hover_text(tooltip);
                 }
             };
-            let mut field = |ui: &mut Ui, spec: &InputSpec| {
+            let first = row.fields[0];
+            let first_active = first.is_active(inputs);
+            let rest: Vec<(&InputSpec, bool)> = row.fields[1..].iter().map(|s| (*s, s.is_active(inputs))).collect();
+            // One input's control; an inactive one is greyed and ignores edits.
+            let mut control = |ui: &mut Ui, spec: &InputSpec| {
                 let active = spec.is_active(inputs);
                 let mut value = inputs.values.get(spec.id).unwrap_or(&spec.default).clone();
-                let mut control = |ui: &mut Ui| {
+                ui.add_enabled_ui(active, |ui| {
                     let ctx = ControlContext {
                         t,
                         meta,
@@ -122,37 +125,40 @@ pub(crate) fn input_form(
                         inputs.set(spec.id, value.clone());
                         changed = true;
                     }
-                };
-                if row.inline.is_none() {
-                    ui.horizontal(|ui| {
-                        ui.add_enabled_ui(active, |ui| form_row(ui, t, of_study(meta, spec.title), control));
-                        tooltip(ui);
-                    });
-                } else {
-                    ui.add_enabled_ui(active, |ui| {
-                        ui.horizontal(|ui| {
-                            if !spec.title.is_empty() {
-                                w::field_label(ui, t, of_study(meta, spec.title));
-                            }
-                            control(ui);
-                        });
-                    });
+                });
+            };
+            // The first input's title in the label column, as every row; an
+            // inline row's other inputs follow with their titles beside them.
+            let label = |ui: &mut Ui, spec: &InputSpec, active: bool| {
+                if !spec.title.is_empty() {
+                    let c = if active { t.text2 } else { t.text3 };
+                    ui.label(
+                        egui::RichText::new(of_study(meta, spec.title))
+                            .font(theme::regular(13.0))
+                            .color(c),
+                    );
                 }
             };
-            if row.inline.is_some() {
-                ui.horizontal_wrapped(|ui| {
-                    let (last, before) = row.fields.split_last().expect("input row has a field");
-                    for spec in before {
-                        field(ui, spec);
-                    }
-                    ui.horizontal(|ui| {
-                        field(ui, last);
-                        tooltip(ui);
-                    });
-                });
-            } else {
-                field(ui, row.fields[0]);
-            }
+            ui.horizontal(|ui| {
+                let galley = ui.painter().layout(
+                    of_study(meta, first.title).to_string(),
+                    theme::regular(13.0),
+                    t.text2,
+                    LABEL_W - 12.0,
+                );
+                let h = (galley.size().y + 8.0).max(34.0);
+                let (r, _) = ui.allocate_exact_size(egui::vec2(LABEL_W, h), egui::Sense::hover());
+                let c = if first_active { t.text2 } else { t.text3 };
+                ui.painter()
+                    .galley(egui::pos2(r.left(), r.center().y - galley.size().y / 2.0), galley, c);
+                control(ui, first);
+                for (spec, active) in rest {
+                    ui.add_space(6.0);
+                    label(ui, spec, active);
+                    control(ui, spec);
+                }
+                tooltip(ui);
+            });
         }
     }
     changed
@@ -221,7 +227,7 @@ fn input_control(
             timeframe_input(ui, id, v, ctx.chart.tf, *version)
         }
         (InputKind::Session { options: None }, Value::Text(v)) => session_input(ui, id, v),
-        (InputKind::Time, Value::Text(v)) => time_input(ui, id, v, ctx.chart),
+        (InputKind::Time, Value::Text(v)) => time_input(ui, ctx.t, id, v, &ctx.chart.tz, &ctx.chart.sym_tz),
         (InputKind::Symbol, Value::Text(v)) => {
             let shown = if v.is_empty() { "—" } else { v.as_str() };
             if w::button(ui, w::Kind::Secondary, true, Some(ph::MAGNIFYING_GLASS), shown).clicked() {
@@ -338,45 +344,60 @@ fn session_input(ui: &mut Ui, id: Id, value: &mut String) -> bool {
 
 fn session_end(ui: &mut Ui, id: Id, current: Time) -> Option<Time> {
     let shown = current.strftime("%H:%M").to_string();
-    let (text, edited) = draft_field(ui, id, &shown, 55.0, "HH:MM");
-    let mut selected = shown;
-    let mut changed = false;
-    w::combo(id.with("menu"))
-        .width(25.0)
-        .selected_text("")
-        .show_ui(ui, |ui| {
-            for minutes in (0..24 * 60).step_by(30) {
-                let key = format!("{:02}:{:02}", minutes / 60, minutes % 60);
-                changed |= w::option_value(ui, &mut selected, key.clone(), key).changed();
-            }
-        });
-    if edited && let Ok(time) = Time::strptime("%H:%M", text.trim()) {
-        return Some(time);
-    }
-    if changed {
-        Time::strptime("%H:%M", &selected).ok()
+    let (text, edited) = draft_field(ui, id, &shown, 72.0, "HH:MM");
+    if edited {
+        Time::strptime("%H:%M", text.trim()).ok()
     } else {
         None
     }
 }
 
-fn time_input(ui: &mut Ui, id: Id, value: &mut String, chart: &Chart) -> bool {
-    let date = opentern_pine::parse_input_time(value, &chart.sym_tz)
+/// A time input: its date (typed, or picked from a month) and its time,
+/// shown in `tz`; legacy text values are read in the symbol's `sym_tz`.
+pub(crate) fn time_input(
+    ui: &mut Ui,
+    t: &Theme,
+    id: Id,
+    value: &mut String,
+    tz: &jiff::tz::TimeZone,
+    sym_tz: &jiff::tz::TimeZone,
+) -> bool {
+    let date = opentern_pine::parse_input_time(value, sym_tz)
         .and_then(|ms| jiff::Timestamp::from_millisecond(ms).ok())
-        .map(|ts| ts.to_zoned(chart.tz.clone()));
+        .map(|ts| ts.to_zoned(tz.clone()));
     let day = date.as_ref().map(|z| z.date().to_string()).unwrap_or_default();
-    let clock = date.as_ref().map(|z| z.time().to_string()).unwrap_or_default();
+    // Seconds only when it has some.
+    let clock = date
+        .as_ref()
+        .map(|z| {
+            let pat = if z.time().second() == 0 { "%H:%M" } else { "%H:%M:%S" };
+            z.time().strftime(pat).to_string()
+        })
+        .unwrap_or_default();
+    let current = date.as_ref().map(|z| z.date());
     let ((day, day_changed), (clock, clock_changed)) = ui
         .horizontal(|ui| {
-            let day = draft_field(ui, id.with("date"), &day, 92.0, "YYYY-MM-DD");
-            let time = draft_field(ui, id.with("time"), &clock, 88.0, "HH:MM");
+            let day = draft_field(ui, id.with("date"), &day, 118.0, "YYYY-MM-DD");
+            // A month to pick the day from, beside the typed date.
+            let picked = w::date_picker(ui, t, id.with("calendar"), current);
+            let time = draft_field(ui, id.with("time"), &clock, 80.0, "HH:MM");
+            let day = match picked {
+                Some(d) => (d.to_string(), true),
+                None => day,
+            };
             (day, time)
         })
         .inner;
+    // A day picked with no time yet starts at midnight.
+    let clock = if clock.trim().is_empty() && day_changed {
+        "00:00".to_string()
+    } else {
+        clock
+    };
     if (day_changed || clock_changed)
         && let Ok(date) = Date::strptime("%Y-%m-%d", day.trim())
         && let Ok(time) = clock.trim().parse::<Time>()
-        && let Ok(zoned) = date.to_datetime(time).to_zoned(chart.tz.clone())
+        && let Ok(zoned) = date.to_datetime(time).to_zoned(tz.clone())
     {
         let ms = zoned.timestamp().as_millisecond().to_string();
         if ms != *value {
@@ -475,7 +496,7 @@ plot(x + y)
         d.frame(vec![]);
         let a = rect(&mut d, "Threshold field");
         let b = rect(&mut d, "Upper field");
-        let tooltip = rect(&mut d, ph::QUESTION);
+        let tooltip = rect(&mut d, ph::INFO);
         assert!((a.center().y - b.center().y).abs() <= 2.0);
         assert!(a.right() < b.left() && b.right() < tooltip.left());
         d.move_to(tooltip.center());
@@ -692,6 +713,13 @@ plot(at)
         replace_text(&mut d, "2023-11-14", "2023-11-15");
         let ms = opentern_pine::parse_input_time(study(&d).inst.inputs.text("timestamp_field"), &zone);
         assert_eq!(ms, Some(1_700_086_400_000));
+        // The calendar beside the date picks a day and keeps the time.
+        click(&mut d, ph::CALENDAR_BLANK);
+        assert!(d.text_rect("November 2023").is_some(), "the date's month");
+        click(&mut d, "17");
+        let ms = opentern_pine::parse_input_time(study(&d).inst.inputs.text("timestamp_field"), &zone);
+        assert_eq!(ms, Some(1_700_259_200_000));
+        assert!(d.text_rect("November 2023").is_none(), "closed after picking");
         click(&mut d, "2.375");
         d.key(Key::ArrowUp, Modifiers::NONE);
         assert_eq!(study(&d).inst.inputs.float("price_field"), 2.475);

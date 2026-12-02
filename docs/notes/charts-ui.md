@@ -462,3 +462,11 @@ What's new reopens it. Still: `whatsnew`.
   "!" whose tooltip names the other; pressing them runs the one the user set
   (`Keymap::action`). Rows have no gaps (lines sit midway); their rule stops at a
   gutter on the right holding the pencil and, once changed, a reset.
+
+## Date picker (Dec 2026)
+`widgets::date_picker(ui, t, id, value) -> Option<Date>`: a calendar button that opens a
+month (Monday first, today in the accent, the picked day on `accent_soft`; the month and
+weekday names through `i18n::date`). The maintainer's rule: **every typed date in the app
+gets one beside it.** Today that's Pine `input.time` (`study_inputs::time_input`, in study
+Settings and the screener's script settings). Keep it above `widgets.rs`'s tests module:
+the translation extractor stops there. Still: `OPENTERN_STILL=…,calendar`.
