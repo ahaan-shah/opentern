@@ -61,6 +61,15 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   loss typed in (`pts[0..3].p`, ↑/↓ step a tick), then the sizing. A position
   just placed doesn't open it (the maintainer, Nov 2026: it covered the
   drawing); the calculator is one click.
+- **Typed coordinates** (issue #25, Dec 2026): a horizontal line's or ray's price
+  is a number field right in its bar (`drawbar::price_field`; ↑/↓ a tick; negative
+  allowed for spreads). Every other tool with `Tool::coords` (per point `Coord::Both`,
+  `Price` or `Time`; none for brushes, paths and positions) gets the crosshair
+  button, which opens `drawbar::coords_panel` in the same place as the Levels and
+  Text panels (`drawing-coords-open`; one of them at a time): price, then date
+  (typed or from `widgets::date_picker`) and time via `dialogs::time_input`, in the
+  chart's time zone. A typed time moves to the open of the bar it falls in
+  (`draw::bar_open`; past either end, whole intervals). Greyed out while locked.
 - **Rectangle handles:** 8 (`handle_points`: the two drawn corners first, the other
   two, then the sides' middles top/right/bottom/left); `drag` moves a time and a
   price for a corner, one of them for a side.

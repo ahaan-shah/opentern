@@ -3,7 +3,7 @@
 //! the favourite drawings toolbar (`favbar.rs`) and keeps out of its way.
 
 use crate::app::App;
-use crate::chart::draw::{Along, DrawStyle, Drawing, FIB_LEVELS, FibLevel, Fork, Side, TextAt, Tool};
+use crate::chart::draw::{Along, Coord, DrawStyle, Drawing, FIB_LEVELS, FibLevel, Fork, Side, TextAt, Tool};
 use crate::dialogs::color::color_button;
 use crate::dialogs::{Modal, TemplateKind};
 use crate::i18n::{tr, trc, trf};
@@ -47,6 +47,18 @@ impl App {
         let carries = d.tool.carries_text();
         let mut text_open = carries && ctx.data(|m| m.get_temp::<u64>(text_key)) == Some(id);
         let mut text_x = anchor.x;
+        // The Coordinates panel: each point's price and time typed in.
+        let coords_key = egui::Id::new("drawing-coords-open");
+        let coords = d.tool.coords(d.pts.len());
+        let has_coords = !coords.is_empty() && d.tool != Tool::HorizontalLine;
+        let mut coords_open = has_coords && ctx.data(|m| m.get_temp::<u64>(coords_key)) == Some(id);
+        let mut coords_x = anchor.x;
+        let tick = if self.chart.symbol.tick_size > 0.0 {
+            self.chart.symbol.tick_size
+        } else {
+            0.01
+        };
+        let decimals = self.chart.precision();
         let templates: Vec<String> = self
             .store
             .templates(&TemplateKind::Drawing(d.tool).key())
@@ -116,6 +128,7 @@ impl App {
                                 if r.clicked() {
                                     text_open = !text_open;
                                     levels_open = false;
+                                    coords_open = false;
                                 }
                                 text_x = r.rect.left();
                             }
@@ -175,6 +188,7 @@ impl App {
                                 if r.clicked() {
                                     levels_open = !levels_open;
                                     text_open = false;
+                                    coords_open = false;
                                 }
                                 levels_x = r.rect.left();
                             }
@@ -190,6 +204,7 @@ impl App {
                                 if r.clicked() {
                                     levels_open = !levels_open;
                                     text_open = false;
+                                    coords_open = false;
                                 }
                                 levels_x = r.rect.left();
                             }
@@ -201,6 +216,25 @@ impl App {
                             }
                             if d.tool == Tool::FibTimeZone {
                                 toggle(ui, &mut edit.style.labels, ph::TAG, tr("Labels"));
+                            }
+                            // A horizontal line's or ray's price, typed in.
+                            if matches!(d.tool, Tool::HorizontalLine | Tool::HorizontalRay)
+                                && let Some(a) = edit.pts.first_mut()
+                            {
+                                ui.add_enabled_ui(!edit.locked, |ui| {
+                                    price_field(ui, egui::Id::new("drawing-price"), &mut a.p, tick, decimals);
+                                })
+                                .response
+                                .on_hover_text(tr("Price"));
+                            }
+                            if has_coords {
+                                let r = w::tool_button(ui, &t, ph::CROSSHAIR, tr("Coordinates"), coords_open, BTN);
+                                if r.clicked() {
+                                    coords_open = !coords_open;
+                                    levels_open = false;
+                                    text_open = false;
+                                }
+                                coords_x = r.rect.left();
                             }
                             w::vdivider(ui, &t);
                             let lock = if edit.locked {
@@ -215,6 +249,7 @@ impl App {
                                 // The menu would sit over the panels.
                                 levels_open = false;
                                 text_open = false;
+                                coords_open = false;
                             }
                             egui::Popup::menu(&r)
                                 .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
@@ -246,12 +281,7 @@ impl App {
             ctx.data_mut(|m| m.insert_temp(levels_key, id));
             let at = Pos2::new(levels_x, bar.response.rect.bottom() + 6.0);
             if position {
-                let tick = if self.chart.symbol.tick_size > 0.0 {
-                    self.chart.symbol.tick_size
-                } else {
-                    0.01
-                };
-                position_panel(ctx, &t, at, &mut edit, tick, self.chart.precision());
+                position_panel(ctx, &t, at, &mut edit, tick, decimals);
             } else {
                 fib_levels_panel(ctx, &t, at, d.tool, &mut edit.style);
             }
@@ -264,6 +294,22 @@ impl App {
             text_panel(ctx, &t, at, d.tool, &mut edit);
         } else {
             ctx.data_mut(|m| m.remove_temp::<u64>(text_key));
+        }
+        if coords_open {
+            ctx.data_mut(|m| m.insert_temp(coords_key, id));
+            let at = Pos2::new(coords_x, bar.response.rect.bottom() + 6.0);
+            let chart = &self.chart;
+            let step = chart.tf.millis().unwrap_or(30 * 86_400_000);
+            let place = Place {
+                tick,
+                decimals,
+                tz: &chart.tz,
+                sym_tz: &chart.sym_tz,
+                bar_open: &|ms| crate::chart::draw::bar_open(&chart.bars, step, ms),
+            };
+            coords_panel(ctx, &t, at, &coords, &mut edit, &place);
+        } else {
+            ctx.data_mut(|m| m.remove_temp::<u64>(coords_key));
         }
         if delete {
             self.delete_selected_drawing();
@@ -655,6 +701,121 @@ fn position_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, d: &mut Drawi
             }
         }
     }
+}
+
+/// A price typed in: steps of a tick with ↑/↓, shown to the chart's
+/// decimals. Prices may be negative (spreads, symbol maths).
+fn price_field(ui: &mut egui::Ui, id: egui::Id, p: &mut f64, tick: f64, decimals: usize) {
+    let mut v = *p;
+    w::number(ui, id, &mut v, tick, -1e15, 1e15, decimals);
+    if v.is_finite() {
+        *p = v;
+    }
+}
+
+/// What the Coordinates panel needs from the chart: how prices step and
+/// show, the time zones times show in, and the bar a typed time is in.
+struct Place<'a> {
+    tick: f64,
+    decimals: usize,
+    tz: &'a jiff::tz::TimeZone,
+    sym_tz: &'a jiff::tz::TimeZone,
+    bar_open: &'a dyn Fn(i64) -> i64,
+}
+
+/// The Coordinates panel under the bar: each point's price and its date
+/// and time (in the chart's time zone; a typed time moves to the open of
+/// the bar it's in), as the tool has them.
+fn coords_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, coords: &[Coord], d: &mut Drawing, place: &Place) {
+    let prices = coords.iter().any(|c| *c != Coord::Time);
+    let times = coords.iter().any(|c| *c != Coord::Price);
+    let numbered = coords.len() > 1;
+    let locked = d.locked;
+    egui::Area::new(egui::Id::new("drawing-coords"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(at)
+        .constrain(true)
+        .show(ctx, |ui| {
+            egui::Frame::new()
+                .fill(t.popup())
+                .stroke(Stroke::new(1.0, t.edge()))
+                .corner_radius(CornerRadius::same(12))
+                .inner_margin(Margin::same(12))
+                .shadow(ui.visuals().popup_shadow)
+                .show(ui, |ui| {
+                    ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
+                    ui.add_enabled_ui(!locked, |ui| {
+                        const NUM: f32 = 20.0;
+                        // As wide as the widest price's field (`w::number` sizes its own),
+                        // so the dates line up.
+                        let shown: Vec<String> = d.pts.iter().map(|a| format!("{:.*}", place.decimals, a.p)).collect();
+                        let price_w =
+                            (w::widest(ui, egui::FontId::proportional(14.0), shown.iter().map(|s| s.as_str())) + 34.0)
+                                .clamp(56.0, 160.0)
+                                .max(w::widest(ui, theme::medium(12.0), [tr("Price")]));
+                        let head = |ui: &mut egui::Ui, w: f32, text: &str| {
+                            let (r, _) = ui.allocate_exact_size(vec2(w, 16.0), egui::Sense::hover());
+                            ui.painter().text(
+                                r.left_center(),
+                                egui::Align2::LEFT_CENTER,
+                                text,
+                                theme::medium(12.0),
+                                t.text2,
+                            );
+                        };
+                        ui.horizontal(|ui| {
+                            if numbered {
+                                head(ui, NUM, "");
+                            }
+                            if prices {
+                                head(ui, price_w, tr("Price"));
+                            }
+                            if times {
+                                head(ui, 120.0, tr("Date and time"));
+                            }
+                        });
+                        for (k, (c, a)) in coords.iter().zip(d.pts.iter_mut()).enumerate() {
+                            ui.push_id(k, |ui| {
+                                ui.horizontal(|ui| {
+                                    if numbered {
+                                        let (r, _) = ui.allocate_exact_size(vec2(NUM, 28.0), egui::Sense::hover());
+                                        ui.painter().text(
+                                            r.left_center(),
+                                            egui::Align2::LEFT_CENTER,
+                                            (k + 1).to_string(),
+                                            theme::regular(13.0),
+                                            t.text3,
+                                        );
+                                    }
+                                    if prices {
+                                        ui.scope(|ui| {
+                                            ui.set_width(price_w);
+                                            if *c != Coord::Time {
+                                                price_field(
+                                                    ui,
+                                                    ui.id().with("price"),
+                                                    &mut a.p,
+                                                    place.tick,
+                                                    place.decimals,
+                                                );
+                                            }
+                                        });
+                                    }
+                                    if times && *c != Coord::Price {
+                                        let mut ms = a.t.to_string();
+                                        let id = ui.id().with("time");
+                                        if crate::dialogs::time_input(ui, t, id, &mut ms, place.tz, place.sym_tz)
+                                            && let Ok(v) = ms.parse::<i64>()
+                                        {
+                                            a.t = (place.bar_open)(v);
+                                        }
+                                    }
+                                });
+                            });
+                        }
+                    });
+                });
+        });
 }
 
 /// Its buttons' side, as on the favourite drawings toolbar.
@@ -1050,5 +1211,84 @@ mod tests {
         let bg = d.text_rect(tr("Background")).expect("the Background switch").center();
         d.click(bg);
         assert!(!style(&d, id).background);
+    }
+
+    /// Issue #25: a horizontal line's price typed into its bar; a trend
+    /// line's points typed into its Coordinates panel, times moving to
+    /// their bar's open.
+    #[test]
+    fn prices_and_times_typed_in() {
+        let mut d = Driver::new("drawing-coords");
+        d.pick(Tool::HorizontalLine);
+        d.click(d.at(0.5, 0.5));
+        d.key(Key::Escape, Modifiers::NONE);
+        let id = d.app.chart.drawings.last().expect("drawn").id;
+        d.app.chart_ui.draw.selected = Some(id);
+        d.frame(vec![]);
+        let dec = d.app.chart.precision();
+        let p = d.app.chart.drawings.last().unwrap().pts[0].p;
+        let field = d
+            .text_rect(&format!("{p:.dec$}"))
+            .expect("the price in the bar")
+            .center();
+        assert!(
+            !d.labelled_rects().iter().any(|(s, _, _)| s == ph::CROSSHAIR),
+            "a horizontal line has only its price"
+        );
+        let typed = (p * 1.1 * 100.0).round() / 100.0;
+        type_into(&mut d, field, &format!("{typed}"));
+        assert_eq!(d.app.chart.drawings.last().unwrap().pts[0].p, typed);
+        d.key(Key::Escape, Modifiers::NONE);
+        d.key(Key::Escape, Modifiers::NONE);
+
+        d.pick(Tool::TrendLine);
+        d.click(d.at(0.3, 0.6));
+        d.click(d.at(0.6, 0.4));
+        d.key(Key::Escape, Modifiers::NONE);
+        let line = d.app.chart.drawings.last().unwrap().clone();
+        assert_eq!(line.tool, Tool::TrendLine);
+        d.app.chart_ui.draw.selected = Some(line.id);
+        d.frame(vec![]);
+        let button = d
+            .labelled_rects()
+            .into_iter()
+            .find(|(s, _, _)| s == ph::CROSSHAIR)
+            .map(|(_, r, _)| r.center())
+            .expect("the Coordinates button");
+        d.click(button);
+        assert!(d.text_rect(tr("Date and time")).is_some(), "the panel opened");
+        // The second point: a new price, then a bar's date and time.
+        let p1 = line.pts[1].p;
+        let field = d.text_rects(&format!("{p1:.dec$}")).last().expect("its price").center();
+        let typed = (p1 * 0.9 * 100.0).round() / 100.0;
+        type_into(&mut d, field, &format!("{typed}"));
+        let tz = d.app.chart.tz.clone();
+        let shown = |ms: i64| jiff::Timestamp::from_millisecond(ms).unwrap().to_zoned(tz.clone());
+        let was = shown(line.pts[1].t);
+        let bars = &d.app.chart.bars;
+        let target = bars[bars.len() / 3].time;
+        let to = shown(target);
+        let day = d.text_rects(&was.date().to_string()).last().expect("its date").center();
+        type_into(&mut d, day, &to.date().to_string());
+        let clock = d
+            .text_rects(&was.time().strftime("%H:%M").to_string())
+            .last()
+            .map(|r| r.center());
+        if let Some(clock) = clock {
+            type_into(&mut d, clock, &to.time().strftime("%H:%M").to_string());
+        }
+        d.key(Key::Tab, Modifiers::NONE);
+        let now = d.app.chart.drawings.iter().find(|x| x.id == line.id).unwrap().clone();
+        assert_eq!(now.pts[1].p, typed);
+        assert_eq!(now.pts[1].t, target, "{} → {}", was, to);
+        assert_eq!(now.pts[0], line.pts[0], "the first point stays");
+    }
+
+    /// Clicks into a field, selects what's there and types over it.
+    fn type_into(d: &mut Driver, at: Pos2, text: &str) {
+        d.click(at);
+        d.key(Key::A, Modifiers::COMMAND);
+        d.frame(vec![Event::Text(text.into())]);
+        d.frame(vec![]);
     }
 }

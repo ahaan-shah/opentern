@@ -1325,6 +1325,9 @@ msgstr "转换线"
 msgid "Conversion Line Length"
 msgstr "转换线长度"
 
+msgid "Coordinates"
+msgstr "坐标"
+
 #, message
 msgid "Copied to {name}."
 msgstr "已复制到 {name}。"
@@ -1593,6 +1596,9 @@ msgstr "日期"
 
 msgid "Date and price range"
 msgstr "日期与价格范围"
+
+msgid "Date and time"
+msgstr "日期和时间"
 
 msgid "Date range"
 msgstr "日期范围"

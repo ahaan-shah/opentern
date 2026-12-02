@@ -774,6 +774,60 @@ impl DrawStyle {
     }
 }
 
+/// What can be typed for one of a drawing's points in the drawing bar's
+/// Coordinates panel.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Coord {
+    Both,
+    Price,
+    Time,
+}
+
+impl Tool {
+    /// What can be typed for each of a drawing's `n` points, in order;
+    /// empty for tools placed some other way (brushes, paths, positions,
+    /// which have their own panel).
+    pub fn coords(self, n: usize) -> Vec<Coord> {
+        use Tool::*;
+        let k = match self.points() {
+            1..=7 => self.points().min(n),
+            _ => return Vec::new(),
+        };
+        match self {
+            LongPosition | ShortPosition => Vec::new(),
+            HorizontalLine => vec![Coord::Price; k],
+            // Only their times count.
+            VerticalLine
+            | AnchoredVwap
+            | AnchoredVolumeProfile
+            | FixedRangeVolumeProfile
+            | RegressionTrend
+            | FibTimeZone => vec![Coord::Time; k],
+            // The third point is a price: the second line's, or the flat one's.
+            ParallelChannel | FlatTopBottom => (0..k)
+                .map(|i| if i == 2 { Coord::Price } else { Coord::Both })
+                .collect(),
+            _ => vec![Coord::Both; k],
+        }
+    }
+}
+
+/// The open time of the bar `t` falls in: the bars', or past either end
+/// a whole number of `step`s from them. `t` itself without bars.
+pub fn bar_open(bars: &[Bar], step: i64, t: i64) -> i64 {
+    let (Some(first), Some(last)) = (bars.first(), bars.last()) else {
+        return t;
+    };
+    let step = step.max(1);
+    if t < first.time {
+        first.time - (first.time - t + step - 1) / step * step
+    } else if t >= last.time {
+        last.time + (t - last.time) / step * step
+    } else {
+        bars[bars.partition_point(|b| b.time <= t) - 1].time
+    }
+}
+
 impl Tool {
     /// Tools whose text runs along them or sits on their box, placed from
     /// the drawing bar's Text panel.
@@ -3273,5 +3327,36 @@ mod tests {
             Some(Part::Body),
             "between the lines"
         );
+    }
+
+    /// A typed time moves to the open of the bar it's in, also past
+    /// either end; with no bars it stays as typed.
+    #[test]
+    fn typed_times_move_to_their_bar() {
+        let b = bars();
+        let h = 3_600_000;
+        assert_eq!(bar_open(&b, h, 3 * h), 3 * h);
+        assert_eq!(bar_open(&b, h, 3 * h + 1), 3 * h);
+        assert_eq!(bar_open(&b, h, 4 * h - 1), 3 * h);
+        assert_eq!(bar_open(&b, h, 12 * h + 5), 12 * h, "past the last");
+        assert_eq!(bar_open(&b, h, -1), -h, "before the first");
+        assert_eq!(bar_open(&b, h, -2 * h), -2 * h);
+        assert_eq!(bar_open(&[], h, 7), 7);
+    }
+
+    /// What the Coordinates panel offers per tool.
+    #[test]
+    fn coordinates_per_tool() {
+        use Coord::*;
+        assert_eq!(Tool::HorizontalLine.coords(1), [Price]);
+        assert_eq!(Tool::HorizontalRay.coords(1), [Both]);
+        assert_eq!(Tool::TrendLine.coords(2), [Both, Both]);
+        assert_eq!(Tool::VerticalLine.coords(1), [Time]);
+        assert_eq!(Tool::RegressionTrend.coords(2), [Time, Time]);
+        assert_eq!(Tool::ParallelChannel.coords(3), [Both, Both, Price]);
+        assert_eq!(Tool::HeadShoulders.coords(7).len(), 7);
+        for none in [Tool::LongPosition, Tool::Path, Tool::Brush, Tool::Highlighter] {
+            assert!(none.coords(5).is_empty(), "{none:?}");
+        }
     }
 }

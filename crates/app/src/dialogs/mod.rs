@@ -25,6 +25,7 @@ pub(crate) use indicators::{Entry, add_entry};
 #[cfg(test)]
 pub(crate) use study::link_choices;
 pub use study::{ConfirmInputs, StudySettings};
+pub(crate) use study_inputs::time_input;
 pub use symbol::SymbolSearch;
 
 pub enum Modal {

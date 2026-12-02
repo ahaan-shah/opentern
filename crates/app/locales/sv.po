@@ -1325,6 +1325,9 @@ msgstr "Konverteringslinje"
 msgid "Conversion Line Length"
 msgstr "Konverteringslinjens längd"
 
+msgid "Coordinates"
+msgstr "Koordinater"
+
 #, message
 msgid "Copied to {name}."
 msgstr "Kopierat till {name}."
@@ -1593,6 +1596,9 @@ msgstr "Datum"
 
 msgid "Date and price range"
 msgstr "Datum- och prisintervall"
+
+msgid "Date and time"
+msgstr "Datum och tid"
 
 msgid "Date range"
 msgstr "Datumintervall"

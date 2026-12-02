@@ -724,13 +724,14 @@ impl App {
                 self.still_price_menu = true;
             } else if part == "fib" || part == "fib:levels" {
                 self.still_fib = Some(part == "fib:levels");
-            } else if part == "position" || part == "position:sizing" || part == "rect" {
-                let tool = if part == "rect" {
-                    Tool::Rectangle
-                } else {
-                    Tool::LongPosition
+            } else if ["position", "position:sizing", "rect", "hline", "trend", "trend:coords"].contains(&part) {
+                let tool = match part {
+                    "rect" => Tool::Rectangle,
+                    "hline" => Tool::HorizontalLine,
+                    "trend" | "trend:coords" => Tool::TrendLine,
+                    _ => Tool::LongPosition,
                 };
-                self.still_tool = Some((tool, part.ends_with(":sizing")));
+                self.still_tool = Some((tool, part.ends_with(":sizing") || part.ends_with(":coords")));
             } else if part == "favbar" || part == "favbar:vertical" {
                 self.layout.fav_toolbar = true;
                 self.layout.fav_toolbar_vertical = part == "favbar:vertical";
@@ -2431,6 +2432,10 @@ impl App {
                         p: e * 0.985,
                     },
                 ]
+            } else if tool == Tool::HorizontalLine {
+                vec![Anchor { t: a.time, p: e }]
+            } else if tool == Tool::TrendLine {
+                vec![Anchor { t: a.time, p: e }, Anchor { t: b.time, p: b.close }]
             } else {
                 vec![
                     Anchor { t: a.time, p: e },
@@ -2453,7 +2458,12 @@ impl App {
             });
             self.chart_ui.draw.selected = Some(id);
             if panel {
-                ctx.data_mut(|m| m.insert_temp(egui::Id::new("fib-levels-open"), id));
+                let key = if tool == Tool::TrendLine {
+                    "drawing-coords-open"
+                } else {
+                    "fib-levels-open"
+                };
+                ctx.data_mut(|m| m.insert_temp(egui::Id::new(key), id));
             }
         }
         if self.chart.bars.len() > 80 {

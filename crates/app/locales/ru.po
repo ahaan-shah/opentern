@@ -1325,6 +1325,9 @@ msgstr "Линия конверсии"
 msgid "Conversion Line Length"
 msgstr "Длина линии конверсии"
 
+msgid "Coordinates"
+msgstr "Координаты"
+
 #, message
 msgid "Copied to {name}."
 msgstr "Скопировано в {name}."
@@ -1593,6 +1596,9 @@ msgstr "Дата"
 
 msgid "Date and price range"
 msgstr "Диапазон дат и цен"
+
+msgid "Date and time"
+msgstr "Дата и время"
 
 msgid "Date range"
 msgstr "Диапазон дат"

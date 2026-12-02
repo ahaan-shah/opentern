@@ -1325,6 +1325,9 @@ msgstr ""
 msgid "Conversion Line Length"
 msgstr ""
 
+msgid "Coordinates"
+msgstr ""
+
 #, message
 msgid "Copied to {name}."
 msgstr ""
@@ -1592,6 +1595,9 @@ msgid "Date"
 msgstr ""
 
 msgid "Date and price range"
+msgstr ""
+
+msgid "Date and time"
 msgstr ""
 
 msgid "Date range"

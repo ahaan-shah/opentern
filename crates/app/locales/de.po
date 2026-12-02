@@ -1325,6 +1325,9 @@ msgstr "Conversion Line"
 msgid "Conversion Line Length"
 msgstr "Länge der Conversion Line"
 
+msgid "Coordinates"
+msgstr "Koordinaten"
+
 #, message
 msgid "Copied to {name}."
 msgstr "Nach {name} kopiert."
@@ -1593,6 +1596,9 @@ msgstr "Datum"
 
 msgid "Date and price range"
 msgstr "Datums- und Preisspanne"
+
+msgid "Date and time"
+msgstr "Datum und Uhrzeit"
 
 msgid "Date range"
 msgstr "Datumsspanne"

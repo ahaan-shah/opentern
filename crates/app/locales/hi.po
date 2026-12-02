@@ -1325,6 +1325,9 @@ msgstr "कन्वर्ज़न लाइन"
 msgid "Conversion Line Length"
 msgstr "कन्वर्ज़न लाइन लंबाई"
 
+msgid "Coordinates"
+msgstr "निर्देशांक"
+
 #, message
 msgid "Copied to {name}."
 msgstr "{name} में कॉपी हुआ।"
@@ -1593,6 +1596,9 @@ msgstr "तारीख"
 
 msgid "Date and price range"
 msgstr "तारीख और भाव सीमा"
+
+msgid "Date and time"
+msgstr "तारीख और समय"
 
 msgid "Date range"
 msgstr "तारीख सीमा"

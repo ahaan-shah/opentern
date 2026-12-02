@@ -1325,6 +1325,9 @@ msgstr "転換線"
 msgid "Conversion Line Length"
 msgstr "転換線の期間"
 
+msgid "Coordinates"
+msgstr "座標"
+
 #, message
 msgid "Copied to {name}."
 msgstr "{name}にコピーしました。"
@@ -1593,6 +1596,9 @@ msgstr "日付"
 
 msgid "Date and price range"
 msgstr "日付と価格の範囲"
+
+msgid "Date and time"
+msgstr "日付と時刻"
 
 msgid "Date range"
 msgstr "日付範囲"
