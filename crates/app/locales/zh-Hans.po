@@ -425,6 +425,9 @@ msgstr "Alpaca · 美股"
 msgid "Also used by {0}"
 msgstr "{0}也在使用"
 
+msgid "Always show stats"
+msgstr "始终显示统计"
+
 msgid "Americas"
 msgstr "美洲"
 

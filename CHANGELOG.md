@@ -2,8 +2,11 @@
 
 ## Unreleased
 
+### New
+- **Always show stats** on a Long or Short position (the calculator on its toolbar) keeps that box on the chart, as TradingView's option does. It's off by default.
+
 ### Changed
-- **A position's size box shows only when you need it.** The box with the risk/reward ratio, quantity, risk and reward appears while a Long or Short position is selected or under the pointer; the target and stop labels stay as before.
+- **A position's size box shows only when you need it.** The box with the risk/reward ratio, quantity, risk and reward appears while a Long or Short position is selected or under the pointer; the target and stop labels stay as before. Thanks to the author of pull request #22.
 
 ## 0.3.12 (2026-12-02)
 

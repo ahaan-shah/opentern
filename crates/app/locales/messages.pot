@@ -425,6 +425,9 @@ msgstr ""
 msgid "Also used by {0}"
 msgstr ""
 
+msgid "Always show stats"
+msgstr ""
+
 msgid "Americas"
 msgstr ""
 

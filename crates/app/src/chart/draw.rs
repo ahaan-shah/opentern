@@ -481,7 +481,9 @@ pub struct DrawStyle {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sizing: Option<Sizing>,
     /// Lines: a label with the change, bars, time and angle (TradingView's
-    /// Info line is a trend line with this on).
+    /// Info line is a trend line with this on). Long and short positions:
+    /// the size box shows even when the position isn't selected or
+    /// pointed at (TradingView's "Always show stats").
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub stats: bool,
     /// Pitchforks: where the median starts.
@@ -2021,8 +2023,10 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
                 // The size: how much to buy or sell so the stop loses the
                 // risk asked for, and what that wins at the target. Only
                 // while the position is selected or pointed at (or being
-                // placed), so a chart full of them stays readable.
-                if sel {
+                // placed), so a chart full of them stays readable, unless
+                // "Always show stats" is on (TradingView's option, off by
+                // default).
+                if sel || d.style.stats {
                     let sizing = d.style.sizing.unwrap_or_default();
                     let mut text = trf!("Risk/reward ratio: {rr:.2}");
                     if let Some((q, risk)) = sizing.qty(e, st) {

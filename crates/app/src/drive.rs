@@ -602,6 +602,30 @@ mod tests {
         d.frame(vec![]);
         assert_eq!(d.app.chart_ui.draw.hovered, Some(long.id), "the pointer is on it");
         assert!(boxed(&mut d), "shown while pointed at");
+        // "Always show stats", ticked in the position's panel, keeps it with
+        // the pointer away and nothing selected.
+        d.app.chart_ui.draw.selected = Some(long.id);
+        d.frame(vec![]);
+        d.ctx
+            .data_mut(|m| m.insert_temp(egui::Id::new("fib-levels-open"), long.id));
+        d.frame(vec![]);
+        let check = d.text_rect("Always show stats").expect("the panel has the checkbox");
+        d.click(check.center());
+        d.frame(vec![]);
+        let now = d
+            .app
+            .chart
+            .drawings
+            .iter()
+            .find(|x| x.id == long.id)
+            .expect("still there");
+        assert!(now.style.stats, "ticked");
+        d.key(Key::Escape, Modifiers::NONE);
+        d.app.chart_ui.draw.selected = None;
+        d.move_to(d.at(0.95, 0.05));
+        d.frame(vec![]);
+        assert_eq!(d.app.chart_ui.draw.hovered, None);
+        assert!(boxed(&mut d), "always shown");
         assert_eq!(d.app.panics, 0);
     }
 

@@ -55,7 +55,7 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   replaced right-click → Chart settings; the chart takes no input while it's open.
 - **Position size** (`DrawStyle::sizing: Option<Sizing>`; none = `Sizing::default()`,
   10,000 account, 1% risk, any lot): `Sizing::qty` = risk ÷ |entry − stop|, rounded
-  down to the lot. Shown (only while selected, hovered or being placed: `paint`'s `sel`) under the risk/reward ratio (left of the position when it
+  down to the lot. Shown (only while selected, hovered or being placed: `paint`'s `sel`; always with `DrawStyle::stats`, the panel's "Always show stats", off by default as on TradingView) under the risk/reward ratio (left of the position when it
   would run under the scale). The bar's calculator opens `drawbar::position_panel`
   in the Fib Levels panel's place (`fib-levels-open`): entry, take profit and stop
   loss typed in (`pts[0..3].p`, ↑/↓ step a tick), then the sizing. A position

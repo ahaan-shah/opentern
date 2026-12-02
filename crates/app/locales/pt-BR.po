@@ -425,6 +425,9 @@ msgstr "Alpaca · ações dos EUA"
 msgid "Also used by {0}"
 msgstr "Também usado por {0}"
 
+msgid "Always show stats"
+msgstr "Sempre mostrar as estatísticas"
+
 msgid "Americas"
 msgstr "Américas"
 
