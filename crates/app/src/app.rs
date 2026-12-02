@@ -194,6 +194,10 @@ const FRAME_CAP: f32 = 144.0;
 /// Intervals shown in the top bar until someone stars their own.
 pub const DEFAULT_INTERVALS: [&str; 6] = ["1m", "5m", "15m", "1h", "4h", "1D"];
 
+/// Set once someone stars or unstars an interval: from then on an empty
+/// list means none starred, not the defaults.
+const INTERVALS_SET: &str = "intervals_set";
+
 /// The favourites kind for bars styles starred into the top bar.
 pub const BARS_STYLE_FAVS: &str = "bars_style";
 
@@ -1126,9 +1130,14 @@ impl App {
         self.open_chart();
     }
 
+    /// The intervals starred into the top bar, shortest first: the six
+    /// defaults until someone stars or unstars one, then theirs (none at
+    /// all once they've unstarred every one: the bar shows the current
+    /// interval beside the menu, as the bars styles).
     pub fn intervals(&self) -> Vec<Timeframe> {
         let favs = self.store.favorites("interval");
-        let list: Vec<&str> = if favs.is_empty() {
+        let customised = self.store.value(INTERVALS_SET).is_some_and(|v| v == "1");
+        let list: Vec<&str> = if favs.is_empty() && !customised {
             DEFAULT_INTERVALS.to_vec()
         } else {
             favs.iter().map(|s| s.as_str()).collect()
@@ -1146,7 +1155,11 @@ impl App {
         } else {
             list.push(key);
         }
-        if let Err(e) = self.store.set_favorites("interval", &list) {
+        if let Err(e) = self
+            .store
+            .set_favorites("interval", &list)
+            .and_then(|_| self.store.set_value(INTERVALS_SET, "1"))
+        {
             crate::diag::crumb(format!("couldn't save favourites: {e}"));
         }
     }

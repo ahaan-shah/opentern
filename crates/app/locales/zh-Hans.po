@@ -2606,6 +2606,9 @@ msgstr ""
 msgid "Interval"
 msgstr "周期"
 
+msgid "Intervals"
+msgstr "周期"
+
 msgid "It can look up market holidays, dividends, splits and earnings, and read the order book."
 msgstr "它可以查询市场假日、分红、拆股和财报，并读取订单簿。"
 

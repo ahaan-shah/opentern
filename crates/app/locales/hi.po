@@ -2606,6 +2606,9 @@ msgstr ""
 msgid "Interval"
 msgstr "अंतराल"
 
+msgid "Intervals"
+msgstr "अंतराल"
+
 msgid "It can look up market holidays, dividends, splits and earnings, and read the order book."
 msgstr "यह बाज़ार की छुट्टियाँ, डिविडेंड, स्प्लिट और नतीजे देख सकता है, और ऑर्डर बुक पढ़ सकता है।"
 

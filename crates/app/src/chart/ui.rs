@@ -544,7 +544,8 @@ pub fn show(
             for (_, v) in compare_points(chart, first, last).into_iter().flat_map(|(_, pts)| pts) {
                 grow(v);
             }
-            for b in &chart.bars[first.min(n - 1)..=last] {
+            // A chart narrower than a bar can have `last` before `first`.
+            for b in chart.bars.get(first.min(n - 1)..=last).unwrap_or(&[]) {
                 if chart.style.kind.is_line() {
                     grow(b.close);
                 } else {

@@ -78,18 +78,8 @@ pub fn bar_button(ui: &mut Ui, t: &Theme, icon: Option<&str>, text: &str, tip: &
 }
 
 /// A square top-bar button showing a drawn icon (`paint` gets the icon's
-/// rect and colour).
-pub fn bar_icon_button(
-    ui: &mut Ui,
-    t: &Theme,
-    tip: &str,
-    paint: impl FnOnce(&egui::Painter, Rect, Color32),
-) -> Response {
-    bar_icon_toggle(ui, t, tip, false, paint)
-}
-
-/// `bar_icon_button` that can show as selected (`active`), like the
-/// current interval: the icon in the accent colour.
+/// rect and colour); `active` shows it selected, like the current
+/// interval: the icon in the accent colour.
 pub fn bar_icon_toggle(
     ui: &mut Ui,
     t: &Theme,

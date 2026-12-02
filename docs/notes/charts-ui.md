@@ -497,3 +497,14 @@ as the chart's right-click menu: checkboxes for Auto, **Scale price chart only**
 With `price_only`, autoscale on the main pane skips every study (plots, drawings, labels);
 compared symbols still count; panes below keep fitting their own plots. Turning it on
 switches auto back on. The agent: `chart_view scale {price_only}`. Still: `scale-menu`.
+
+## Top bar: starred intervals and styles, fitting narrow windows (Dec 2026)
+Intervals and bars styles behave alike: starred ones inline, the current one always shown (in
+the accent), then a caret opening the menu; menus have a fixed id (`interval-menu`,
+`bars-style-menu`) so starring, which changes the buttons before the caret, doesn't close
+them, and every row shows a faint star (`interval_row`, `row_star`). An empty interval list
+means the six defaults only until `intervals_set` is stored (the first star or unstar).
+`top_bar` fits by priority: each item's width as last drawn (`top-bar-widths` in egui data);
+when they don't fit, starred styles other than the current one go first, then starred
+intervals, then redo, undo, Replay, Alert, templates, Indicators, the bars style group and
+compare, down to the ticker and the interval. Tests read `top-bar-shown` (test builds only).

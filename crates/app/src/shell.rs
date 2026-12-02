@@ -459,124 +459,280 @@ impl App {
                 ui.set_clip_rect(ui.max_rect().intersect(ui.clip_rect()));
                 ui.spacing_mut().item_spacing.x = 2.0;
 
+                // What fits: each item's width as last drawn; when they don't
+                // all fit, the starred bars styles and intervals other than
+                // the current one go first (styles, then intervals, from the
+                // right), then the tools one by one from the right, down to
+                // the ticker and the interval.
+                let widths_id = Id::new("top-bar-widths");
+                let mut widths: std::collections::HashMap<String, f32> =
+                    ui.data(|d| d.get_temp(widths_id)).unwrap_or_default();
+                let intervals = self.intervals();
+                let tf_now = self.chart.tf;
+                let styles = self.bars_styles();
+                let kind = self.chart.style.kind;
+                // (key, priority: 0 always stays, higher goes first)
+                let mut plan: Vec<(String, u32)> = vec![("ticker".into(), 0), ("compare".into(), 83)];
+                for tf in &intervals {
+                    plan.push((format!("iv:{}", tf.label()), if *tf == tf_now { 0 } else { 100 }));
+                }
+                if !intervals.contains(&tf_now) {
+                    plan.push(("iv-now".into(), 0));
+                }
+                plan.push(("iv-menu".into(), 0));
+                for k in &styles {
+                    if *k != kind {
+                        plan.push((format!("bs:{}", k.key()), 101));
+                    }
+                }
+                plan.push(("bars".into(), 84));
+                for (key, pri) in [
+                    ("indicators", 85),
+                    ("templates", 86),
+                    ("alert", 87),
+                    ("replay", 88),
+                    ("undo", 89),
+                    ("redo", 90),
+                ] {
+                    plan.push((key.into(), pri));
+                }
+                let width_of = |k: &str| widths.get(k).copied().unwrap_or(34.0);
+                // Dividers sit before the interval, style, alert and undo groups.
+                let div_w = widths.get("div").copied().unwrap_or(9.0);
+                let groups: [&[&str]; 4] = [
+                    &["iv"],
+                    &["bs:", "bars", "indicators", "templates"],
+                    &["alert", "replay"],
+                    &["undo", "redo"],
+                ];
+                let in_group = |k: &str, g: &[&str]| {
+                    g.iter().any(|p| {
+                        k == *p || (p.ends_with(':') && k.starts_with(p)) || (*p == "iv" && k.starts_with("iv"))
+                    })
+                };
+                let mut shown: Vec<bool> = vec![true; plan.len()];
+                let room = ui.available_width();
+                loop {
+                    let mut total: f32 = plan
+                        .iter()
+                        .zip(&shown)
+                        .filter(|(_, on)| **on)
+                        .map(|((k, _), _)| width_of(k))
+                        .sum();
+                    for g in groups {
+                        if plan.iter().zip(&shown).any(|((k, _), on)| *on && in_group(k, g)) {
+                            total += div_w;
+                        }
+                    }
+                    if total <= room {
+                        break;
+                    }
+                    // The highest priority still shown, the rightmost of equals.
+                    let drop = plan
+                        .iter()
+                        .enumerate()
+                        .filter(|(i, (_, p))| shown[*i] && *p > 0)
+                        .max_by_key(|(i, (_, p))| (*p, *i))
+                        .map(|(i, _)| i);
+                    match drop {
+                        Some(i) => shown[i] = false,
+                        None => break,
+                    }
+                }
+                #[cfg(test)]
+                {
+                    let keys: Vec<String> = plan
+                        .iter()
+                        .zip(&shown)
+                        .filter(|(_, on)| **on)
+                        .map(|((k, _), _)| k.clone())
+                        .collect();
+                    ui.data_mut(|d| d.insert_temp(Id::new("top-bar-shown"), keys));
+                }
+                let show = |k: &str| plan.iter().zip(&shown).any(|((key, _), on)| *on && key == k);
+                let group_shown = |g: &[&str]| plan.iter().zip(&shown).any(|((k, _), on)| *on && in_group(k, g));
+                macro_rules! measured {
+                    ($key:expr, $body:block) => {{
+                        let x0 = ui.cursor().min.x;
+                        $body;
+                        widths.insert($key.to_string(), ui.cursor().min.x - x0);
+                    }};
+                }
+
                 // Symbol search: TradingView opens it when you start typing.
                 let ticker = self.chart.symbol.ticker().to_string();
-                if w::bar_button(
-                    ui,
-                    t,
-                    Some(ph::MAGNIFYING_GLASS),
-                    &ticker,
-                    tr("Symbol search (start typing anywhere)"),
-                    false,
-                )
-                .clicked()
-                {
-                    self.modal = Some(Modal::Symbol(crate::dialogs::SymbolSearch::new("")));
-                }
+                measured!("ticker", {
+                    if w::bar_button(
+                        ui,
+                        t,
+                        Some(ph::MAGNIFYING_GLASS),
+                        &ticker,
+                        tr("Symbol search (start typing anywhere)"),
+                        false,
+                    )
+                    .clicked()
+                    {
+                        self.modal = Some(Modal::Symbol(crate::dialogs::SymbolSearch::new("")));
+                    }
+                });
                 // The chart's own controls stand down while the overview
                 // shows (search stays: picking a symbol opens its chart).
                 if self.overview_open() {
                     ui.disable();
                 }
-                if w::bar_button(ui, t, Some(ph::PLUS_CIRCLE), "", tr("Compare or add symbol"), false).clicked() {
-                    self.modal = Some(Modal::Symbol(crate::dialogs::SymbolSearch::for_compare()));
-                }
-                w::vdivider(ui, t);
-
-                // Favourite intervals inline, the rest in a menu.
-                for tf in self.intervals() {
-                    let active = self.chart.tf == tf;
-                    if w::bar_button(ui, t, None, &tf.label(), "", active).clicked() {
-                        self.set_interval_synced(tf);
-                    }
-                }
-                if !self.intervals().contains(&self.chart.tf) {
-                    w::bar_button(ui, t, None, &self.chart.tf.label(), "", true);
-                }
-                self.interval_menu(ui, t);
-                w::vdivider(ui, t);
-
-                // Starred bars styles inline (as the intervals), the rest in
-                // the menu; with none starred, just the style button.
-                let styles = self.bars_styles();
-                if styles.is_empty() {
-                    self.chart_type_menu(ui, t, false);
-                } else {
-                    let kind = self.chart.style.kind;
-                    let shown = styles.iter().copied().chain((!styles.contains(&kind)).then_some(kind));
-                    for k in shown {
-                        let paint = |p: &egui::Painter, r: Rect, c: egui::Color32| {
-                            crate::chart::style::paint_kind_icon(p, r, k, c)
-                        };
-                        if w::bar_icon_toggle(ui, t, tr(k.name()), kind == k, paint).clicked() {
-                            self.set_bars_style(k);
+                if show("compare") {
+                    measured!("compare", {
+                        if w::bar_button(ui, t, Some(ph::PLUS_CIRCLE), "", tr("Compare or add symbol"), false).clicked()
+                        {
+                            self.modal = Some(Modal::Symbol(crate::dialogs::SymbolSearch::for_compare()));
                         }
+                    });
+                }
+                measured!("div", {
+                    w::vdivider(ui, t);
+                });
+
+                // Starred intervals inline, the rest in the menu; the
+                // current one always shows, beside the menu when not starred.
+                for tf in &intervals {
+                    let key = format!("iv:{}", tf.label());
+                    if show(&key) {
+                        measured!(key, {
+                            if w::bar_button(ui, t, None, &tf.label(), "", tf_now == *tf).clicked() {
+                                self.set_interval_synced(*tf);
+                            }
+                        });
                     }
-                    self.chart_type_menu(ui, t, true);
                 }
-                if w::bar_button(
-                    ui,
-                    t,
-                    Some(ph::FUNCTION),
-                    tr("Indicators"),
-                    tr("Indicators, metrics and strategies (/)"),
-                    false,
-                )
-                .clicked()
-                {
-                    let has = !self.store.favorites("indicator").is_empty();
-                    self.modal = Some(Modal::Indicators(crate::dialogs::Indicators::new(has)));
+                if !intervals.contains(&tf_now) {
+                    measured!("iv-now", {
+                        w::bar_button(ui, t, None, &tf_now.label(), "", true);
+                    });
                 }
-                self.templates_menu(ui, t);
-                w::vdivider(ui, t);
-                if w::bar_button(
-                    ui,
-                    t,
-                    Some(ph::ALARM),
-                    label(tr("Alert")),
-                    tr("Create alert (Alt+A)"),
-                    false,
-                )
-                .clicked()
-                {
-                    self.open_alert_dialog(None);
+                measured!("iv-menu", {
+                    self.interval_menu(ui, t);
+                });
+
+                // Bars styles the same way: starred ones inline, the current
+                // one always, then the menu.
+                if group_shown(groups[1]) {
+                    w::vdivider(ui, t);
                 }
-                if w::bar_button(
-                    ui,
-                    t,
-                    Some(ph::REWIND),
-                    label(tr("Replay")),
-                    tr("Bar replay"),
-                    self.chart.replay.is_some(),
-                )
-                .clicked()
-                {
-                    self.chart.toggle_replay();
+                for k in &styles {
+                    let key = format!("bs:{}", k.key());
+                    if *k != kind && show(&key) {
+                        measured!(key, {
+                            let k = *k;
+                            let paint = |p: &egui::Painter, r: Rect, c: egui::Color32| {
+                                crate::chart::style::paint_kind_icon(p, r, k, c)
+                            };
+                            if w::bar_icon_toggle(ui, t, tr(k.name()), false, paint).clicked() {
+                                self.set_bars_style(k);
+                            }
+                        });
+                    }
                 }
-                w::vdivider(ui, t);
+                if show("bars") {
+                    measured!("bars", {
+                        let paint = |p: &egui::Painter, r: Rect, c: egui::Color32| {
+                            crate::chart::style::paint_kind_icon(p, r, kind, c)
+                        };
+                        w::bar_icon_toggle(ui, t, tr(kind.name()), true, paint);
+                        self.chart_type_menu(ui, t);
+                    });
+                }
+                if show("indicators") {
+                    measured!("indicators", {
+                        if w::bar_button(
+                            ui,
+                            t,
+                            Some(ph::FUNCTION),
+                            tr("Indicators"),
+                            tr("Indicators, metrics and strategies (/)"),
+                            false,
+                        )
+                        .clicked()
+                        {
+                            let has = !self.store.favorites("indicator").is_empty();
+                            self.modal = Some(Modal::Indicators(crate::dialogs::Indicators::new(has)));
+                        }
+                    });
+                }
+                if show("templates") {
+                    measured!("templates", {
+                        self.templates_menu(ui, t);
+                    });
+                }
+                if group_shown(groups[2]) {
+                    w::vdivider(ui, t);
+                }
+                if show("alert") {
+                    measured!("alert", {
+                        if w::bar_button(
+                            ui,
+                            t,
+                            Some(ph::ALARM),
+                            label(tr("Alert")),
+                            tr("Create alert (Alt+A)"),
+                            false,
+                        )
+                        .clicked()
+                        {
+                            self.open_alert_dialog(None);
+                        }
+                    });
+                }
+                if show("replay") {
+                    measured!("replay", {
+                        if w::bar_button(
+                            ui,
+                            t,
+                            Some(ph::REWIND),
+                            label(tr("Replay")),
+                            tr("Bar replay"),
+                            self.chart.replay.is_some(),
+                        )
+                        .clicked()
+                        {
+                            self.chart.toggle_replay();
+                        }
+                    });
+                }
+                if group_shown(groups[3]) {
+                    w::vdivider(ui, t);
+                }
                 // Undo and redo look like the drawing toolbar's buttons.
-                let undo_tip = self.keys.tip(tr("Undo"), Action::Undo);
-                let can_undo = self.chart.can_undo();
-                if ui
-                    .add_enabled_ui(can_undo, |ui| {
-                        w::tool_button(ui, t, ph::ARROW_U_UP_LEFT, &undo_tip, false, 30.0)
-                    })
-                    .inner
-                    .clicked()
-                {
-                    self.undo_step();
+                if show("undo") {
+                    measured!("undo", {
+                        let undo_tip = self.keys.tip(tr("Undo"), Action::Undo);
+                        let can_undo = self.chart.can_undo();
+                        if ui
+                            .add_enabled_ui(can_undo, |ui| {
+                                w::tool_button(ui, t, ph::ARROW_U_UP_LEFT, &undo_tip, false, 30.0)
+                            })
+                            .inner
+                            .clicked()
+                        {
+                            self.undo_step();
+                        }
+                    });
                 }
-                let redo_tip = self.keys.tip(tr("Redo"), Action::Redo);
-                let can_redo = self.chart.can_redo();
-                if ui
-                    .add_enabled_ui(can_redo, |ui| {
-                        w::tool_button(ui, t, ph::ARROW_U_UP_RIGHT, &redo_tip, false, 30.0)
-                    })
-                    .inner
-                    .clicked()
-                {
-                    self.redo_step();
+                if show("redo") {
+                    measured!("redo", {
+                        let redo_tip = self.keys.tip(tr("Redo"), Action::Redo);
+                        let can_redo = self.chart.can_redo();
+                        if ui
+                            .add_enabled_ui(can_redo, |ui| {
+                                w::tool_button(ui, t, ph::ARROW_U_UP_RIGHT, &redo_tip, false, 30.0)
+                            })
+                            .inner
+                            .clicked()
+                        {
+                            self.redo_step();
+                        }
+                    });
                 }
+                ui.data_mut(|d| d.insert_temp(widths_id, widths));
             });
         });
     }
@@ -585,9 +741,16 @@ impl App {
     /// beside each to pin it to the top bar, and a field for a custom one
     /// ("7m", "3h").
     fn interval_menu(&mut self, ui: &mut Ui, t: &Theme) {
-        let resp = w::bar_button(ui, t, Some(ph::CARET_DOWN), "", "", false);
-        self.still_open(ui, &resp, "interval");
+        let resp = w::bar_button(ui, t, Some(ph::CARET_DOWN), "", tr("Intervals"), false);
+        // A fixed id: starring or unstarring changes the buttons before
+        // this one, and the menu must stay open (as the bars style menu).
+        let menu_id = Id::new("interval-menu");
+        if self.still_menu.as_deref() == Some("interval") {
+            self.still_menu = None;
+            egui::Popup::open_id(ui.ctx(), menu_id);
+        }
         egui::Popup::menu(&resp)
+            .id(menu_id)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| {
                 ui.set_width(196.0);
@@ -636,20 +799,12 @@ impl App {
             });
     }
 
-    /// The bars style menu: every style, a star beside each to pin it to the
-    /// top bar. Opened from the current style's icon, or from a caret when
-    /// starred styles sit beside it (`caret`).
-    fn chart_type_menu(&mut self, ui: &mut Ui, t: &Theme, caret: bool) {
-        let kind = self.chart.style.kind;
-        let resp = if caret {
-            w::bar_button(ui, t, Some(ph::CARET_DOWN), "", tr("Bars style"), false)
-        } else {
-            w::bar_icon_button(ui, t, tr("Bars style"), |p, r, c| {
-                crate::chart::style::paint_kind_icon(p, r, kind, c)
-            })
-        };
-        // One id whichever button opens it: starring the first style swaps
-        // the style's icon for the caret, and the menu must stay open.
+    /// The bars style menu, from the caret after the styles: every style, a
+    /// star beside each to pin it to the top bar (as the interval menu).
+    fn chart_type_menu(&mut self, ui: &mut Ui, t: &Theme) {
+        let resp = w::bar_button(ui, t, Some(ph::CARET_DOWN), "", tr("Bars style"), false);
+        // A fixed id: starring changes the buttons before this one, and the
+        // menu must stay open.
         let menu_id = Id::new("bars-style-menu");
         if self.still_menu.as_deref() == Some("type") {
             self.still_menu = None;
@@ -1536,6 +1691,11 @@ pub(crate) fn small_button(ui: &mut Ui, t: &Theme, text: &str, active: bool) -> 
 }
 
 /// "1 minute", "3 hours", "1 week": TradingView's long interval names.
+#[cfg(test)]
+pub(crate) fn interval_name_for_tests(tf: Timeframe) -> String {
+    interval_name(tf)
+}
+
 fn interval_name(tf: Timeframe) -> String {
     let n = tf.count;
     match (tf.unit, n) {
@@ -1592,9 +1752,9 @@ fn row_star(ui: &mut Ui, t: &Theme, row: &egui::Response, fav: bool) -> bool {
     .clicked()
 }
 
-/// One row of the interval menu. The star sits just right of the name
-/// column and shows on hover (always, once starred). Returns (picked,
-/// star clicked).
+/// One row of the interval menu. The star sits at the row's right end, a
+/// quiet outline until starred (as the bars style menu's `row_star`).
+/// Returns (picked, star clicked).
 fn interval_row(ui: &mut Ui, t: &Theme, tf: Timeframe, current: bool, fav: bool) -> (bool, bool) {
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::click());
     let star_rect = Rect::from_center_size(pos2(rect.right() - 16.0, rect.center().y), vec2(24.0, 24.0));
@@ -1612,8 +1772,10 @@ fn interval_row(ui: &mut Ui, t: &Theme, tf: Timeframe, current: bool, fav: bool)
         theme::regular(13.5),
         if current { t.accent } else { t.text },
     );
-    let star_alpha = if fav { 1.0 } else { hover };
-    if star_alpha > 0.0 {
+    // A quiet star on every row (brighter under the pointer), so it's plain
+    // that intervals can be starred; filled once starred.
+    let star_alpha = if fav { 1.0 } else { 0.45 + 0.55 * hover };
+    {
         let c = if fav {
             t.warn
         } else {

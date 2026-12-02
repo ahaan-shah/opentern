@@ -2606,6 +2606,9 @@ msgstr "Interactive Brokers"
 msgid "Interval"
 msgstr "Intervall"
 
+msgid "Intervals"
+msgstr "Intervalle"
+
 msgid "It can look up market holidays, dividends, splits and earnings, and read the order book."
 msgstr "Er kann Börsenfeiertage, Dividenden, Splits und Quartalszahlen nachschlagen und das Orderbuch lesen."
 

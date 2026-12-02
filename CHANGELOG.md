@@ -5,6 +5,13 @@
 ### New
 - **Favourite bars styles in the top bar.** Star a style in the Bars style menu (Candles, Line, Heikin Ashi…) and it sits in the top bar as its own button, as starred intervals do; click one to switch the chart to it. The menu opens from the caret beside them. Thanks to the author of pull request #28.
 
+### Changed
+- **Intervals and bars styles work the same way.** Both menus show a star on every row and stay open while you star and unstar, so you can pick several at once. The current interval or style always shows beside its menu button, including when nothing is starred (unstarring every interval no longer brings the default six back).
+- **The top bar fits narrow windows.** As the window narrows, starred styles and intervals other than the current one step out first, then the other tools one by one from the right, down to the ticker and the interval.
+
+### Fixed
+- **A very narrow chart no longer stops drawing.** A chart in a many-chart layout could be narrower than one bar, which crashed its price scale.
+
 ## 0.3.13 (2026-12-02)
 
 Pine inputs that work like TradingView's, with time and price points you place and drag on the chart; price alerts on the price scale; exact prices and dates for drawings; and a price scale that can fit the candles alone.

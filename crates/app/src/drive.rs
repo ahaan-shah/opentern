@@ -822,6 +822,126 @@ mod tests {
         assert_eq!(d.app.panics, 0);
     }
 
+    /// The interval menu stays open while stars are clicked; with every
+    /// interval unstarred, the bar shows the current one beside the menu
+    /// button, as the bars styles do.
+    #[test]
+    fn the_interval_menu_stays_open_while_starring() {
+        let mut d = Driver::new("interval-stars");
+        d.app.still_menu = Some("interval".into());
+        for _ in 0..3 {
+            d.frame(vec![]);
+        }
+        let star = crate::icons::ph::STAR;
+        let starred = d.app.intervals();
+        assert_eq!(starred.len(), 6, "the defaults");
+        // Every row shows a star, not only the one pointed at.
+        let stars = d.texts().iter().filter(|t| t.as_str() == star).count();
+        assert!(
+            stars >= opentern_core::Timeframe::STANDARD.len() - starred.len(),
+            "a star on each row: {stars}"
+        );
+        for tf in starred {
+            let name = crate::shell::interval_name_for_tests(tf);
+            let row = d.text_rect(&name).unwrap_or_else(|| panic!("the menu is open: {name}"));
+            // Starred rows draw a filled star (not a glyph): it sits at the
+            // row's right end, 16 px in from the menu's edge.
+            let right = row.left() - 10.0 + 196.0;
+            d.click(egui::pos2(right - 16.0, row.center().y));
+            d.frame(vec![]);
+        }
+        assert!(d.app.intervals().is_empty(), "all unstarred: {:?}", d.app.intervals());
+        assert!(
+            d.text_rect(&crate::shell::interval_name_for_tests(
+                opentern_core::Timeframe::parse("1h").unwrap()
+            ))
+            .is_some(),
+            "the menu stayed open"
+        );
+        d.key(Key::Escape, Modifiers::NONE);
+        d.frame(vec![]);
+        let shown: Vec<String> = d
+            .ctx
+            .data(|m| m.get_temp(egui::Id::new("top-bar-shown")))
+            .unwrap_or_default();
+        assert!(
+            shown.contains(&"iv-now".to_string()),
+            "the current interval beside the menu: {shown:?}"
+        );
+        assert!(
+            !shown.iter().any(|k| k.starts_with("iv:")),
+            "no starred ones: {shown:?}"
+        );
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// A narrow window drops starred buttons first, then the tools from the
+    /// right, down to the ticker and the interval.
+    #[test]
+    fn the_top_bar_drops_starred_buttons_first() {
+        use crate::chart::style::SeriesKind;
+        let mut d = Driver::new("top-bar-fit");
+        for k in [SeriesKind::Line, SeriesKind::Area, SeriesKind::HeikinAshi] {
+            d.app.toggle_bars_style_favorite(k);
+        }
+        let shown = |d: &mut Driver, w: f32| -> Vec<String> {
+            d.screen = vec2(w, 700.0);
+            for _ in 0..4 {
+                d.frame(vec![]);
+            }
+            d.ctx
+                .data(|m| m.get_temp(egui::Id::new("top-bar-shown")))
+                .unwrap_or_default()
+        };
+        let wide = shown(&mut d, 2400.0);
+        assert!(
+            wide.iter().any(|k| k == "redo") && wide.iter().filter(|k| k.starts_with("bs:")).count() == 3,
+            "{wide:?}"
+        );
+        let tools = [
+            "compare",
+            "bars",
+            "indicators",
+            "templates",
+            "alert",
+            "replay",
+            "undo",
+            "redo",
+        ];
+        for w in [1500.0, 1200.0, 1000.0, 800.0, 600.0, 400.0] {
+            let s = shown(&mut d, w);
+            let has = |k: &str| s.iter().any(|x| x == k);
+            // A tool only goes once every starred extra has.
+            if tools.iter().any(|t| !has(t)) {
+                assert!(
+                    !s.iter().any(|k| k.starts_with("bs:")),
+                    "styles before tools at {w}: {s:?}"
+                );
+                assert!(
+                    !s.iter()
+                        .any(|k| k.starts_with("iv:") && *k != format!("iv:{}", d.app.chart.tf.label())),
+                    "intervals before tools at {w}: {s:?}"
+                );
+            }
+            // Tools go from the right.
+            for pair in tools.windows(2) {
+                assert!(
+                    has(pair[0]) || !has(pair[1]),
+                    "{} before {} at {w}: {s:?}",
+                    pair[1],
+                    pair[0]
+                );
+            }
+            assert!(has("ticker") && has("iv-menu"), "the ticker and interval stay at {w}");
+        }
+        let tiny = shown(&mut d, 120.0);
+        assert!(
+            !tiny.iter().any(|k| tools.contains(&k.as_str())),
+            "only the ticker and interval: {tiny:?}"
+        );
+        assert_eq!(d.app.panics, 0);
+    }
+
     #[test]
     fn one_click_tools_and_drawings_persist_per_symbol() {
         let mut d = Driver::new("persist");

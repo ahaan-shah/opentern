@@ -2606,6 +2606,9 @@ msgstr ""
 msgid "Interval"
 msgstr "Intervall"
 
+msgid "Intervals"
+msgstr "Intervall"
+
 msgid "It can look up market holidays, dividends, splits and earnings, and read the order book."
 msgstr "Den kan slå upp börshelgdagar, utdelningar, splittar och rapporter och läsa orderboken."
 
