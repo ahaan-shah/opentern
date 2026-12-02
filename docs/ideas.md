@@ -120,3 +120,20 @@ someone who uses the app for a while keeps history the free sources lose.
   `drop_us_extended_bars`, the `ext_trimmed` one) can't be undone from the
   source once it has dropped those dates; future ones should fix bars in place
   where they can.
+
+## News sentiment from a provider the user adds (Dec 2026)
+A sentiment summary for a stock in the News panel (attention, positive/negative tone,
+mention count over recent days), from any provider or score, not one vendor. From the
+maintainer, after issue #24 (Adanos) was declined.
+- **Settings → Data providers gets a News section**: the provider's key (OS keychain,
+  as the other keys) and a switch for showing sentiment in the News sidebar.
+- **Switch on:** the summary shows above the headlines for every supported stock.
+- **Switch off:** News shows a folded "Sentiment" row for the stock; opening it is the
+  only thing that fetches, for that stock only. No clutter, and no requests nobody asked for.
+- **Rules worth keeping from #24's proposal:** nothing fetched by default, without a key,
+  in demo mode or while News is closed; off the UI thread; reuse a recent result per
+  symbol; no background polling; respect `Retry-After`; a reply for another symbol never
+  replaces the current one; no data or an error never shows as "neutral"; separate from
+  candles, strategies, alerts and trading.
+- **Before picking a provider:** a free tier that's usable for one person, terms that
+  allow showing and briefly caching the numbers, and a company likely to last.
