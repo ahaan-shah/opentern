@@ -82,12 +82,12 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   module is in `git stash` ("shelved: trade journal"); its glue (tab, App
   field, `Snap::Journal`, notes' trade link) was removed. Don't bring it
   back unless asked.
-- **Alert bells on the scale** (Dec 2026, on by default: `ChartStyle::alert_tags`): `App::alert_lines`
+- **Alert tags on the scale** (Dec 2026, on by default: `ChartStyle::alert_tags`): `App::alert_lines`
   fills `chart.alerts` when either `alert_tags` or `alert_lines` is on. Each alert's scale tag reads
-  `ph::BELL` and its price (the scale widens for the bell only while there are alerts); click it →
+  `ph::ALARM` (alerts' icon everywhere; the bells are notifications) and its price (the scale widens for the icon only while there are alerts); click it →
   `Action::EditAlert` → the alert dialog on that alert; drag it → `MoveAlert` (the line shows while
   dragging even with lines off); right-click → its menu. The line, its hover name and its own
-  drag/right-click need `alert_lines`. The agent: `alert_lines {scale}`.
+  drag/right-click need `alert_lines`. The agent: `alert_lines {scale}`. Still: `OPENTERN_STILL=alerts`.
 - **Undo for alert moves:** the chart's undo history holds `Step::Drawings` or
   `Step::AlertPrice(id, old)`; `App::move_alert` pushes the old price (`push_alert_undo`).
   Ctrl+Z/Y, Ctrl+Shift+Z and the top bar's buttons go through `App::undo_step`/`redo_step`,

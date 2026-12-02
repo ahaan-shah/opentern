@@ -497,7 +497,7 @@ impl App {
                 }
                 let out = json!({
                     "alert_lines": s.alert_lines,
-                    "alert_bells_on_scale": s.alert_tags,
+                    "alerts_on_scale": s.alert_tags,
                     "color": hex(s.alert_color),
                     "width": s.alert_width,
                     "line_style": snake(&format!("{:?}", s.alert_style)),

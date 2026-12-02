@@ -59,7 +59,7 @@ pub enum Action {
     AlertMenu(i64, Pos2),
     /// An alert line was dragged to a new price.
     MoveAlert(i64, f64),
-    /// An alert's bell on the price scale was clicked: edit that alert.
+    /// An alert's tag on the price scale was clicked: edit that alert.
     EditAlert(i64),
     /// A pane's legend had no room for all its indicators: its "N more"
     /// opens the Object tree, which lists them all.
@@ -448,9 +448,9 @@ pub fn show(
     let prec = chart.precision();
     let widest = chart.bars.iter().rev().take(500).map(|b| b.high).fold(0.0f64, f64::max);
     let sample = format!("{}0", format::price(widest.max(1.0) * 10.0, prec));
-    // An alert's tag has its bell in front of the price.
+    // An alert's tag has its alarm clock in front of the price.
     let sample = if chart.style.alert_tags && !chart.alerts.is_empty() {
-        format!("{} {sample}", ph::BELL)
+        format!("{} {sample}", ph::ALARM)
     } else {
         sample
     };
@@ -787,7 +787,7 @@ pub fn show(
     }
     // Alert lines: drag one to move its alert; a right-click opens its
     // menu. Only with the cross, so drawing over one still works, and
-    // only while the lines show (the bells on the scale are on their own).
+    // only while the lines show (the tags on the scale are on their own).
     let mut alert_used = false;
     if interactive
         && chart.style.alert_lines
@@ -985,7 +985,7 @@ pub fn show(
         chart.panes[k].scale.auto = true;
     }
     let scale_resp = scale_resp.on_hover_cursor(egui::CursorIcon::ResizeVertical);
-    // An alert's bell and price on the scale (as last painted): click it to
+    // An alert's tag on the scale (as last painted): click it to
     // edit the alert, drag it to move it, right-click for its menu. Made
     // after the scale's own response, so it wins the press.
     if interactive
@@ -1465,9 +1465,9 @@ pub fn show(
                         .map(|len| format::countdown(b.time + len - jiff::Timestamp::now().as_millisecond()));
                 tags.push((yy, text, col, countdown, None));
             }
-            // Price alerts: a bell and the price on the scale, and a line
+            // Price alerts: an alarm clock and the price on the scale, and a line
             // under the other labels' lines when Alert lines are on (or
-            // while its bell is dragged, to show where it's going).
+            // while its tag is dragged, to show where it's going).
             let a_col = c32(chart.style.alert_color);
             for a in &chart.alerts {
                 let dragged = cui.alert_drag.is_some_and(|(id, _)| id == a.id);
@@ -1490,13 +1490,13 @@ pub fn show(
                     );
                 }
                 let text = if chart.style.alert_tags {
-                    format!("{} {}", ph::BELL, format::price(price, prec))
+                    format!("{} {}", ph::ALARM, format::price(price, prec))
                 } else {
                     format::price(price, prec)
                 };
                 tags.push((yy, text, a_col, None, Some(a.id)));
                 // Its name at the left while the pointer is on its line, as
-                // the paper orders' tags (the bell's own tooltip names it
+                // the paper orders' tags (the tag's own tooltip names it
                 // without the line).
                 let near = (chart.style.alert_lines
                     && pointer.is_some_and(|p| g.rect.contains(p) && (p.y - yy).abs() <= 5.0))

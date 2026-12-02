@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### New
-- **Your price alerts on the price scale.** Each active price alert shows as a bell and its price on the chart's price scale: click it to edit the alert, drag it to move the alert to another price (a line shows where while you drag; Ctrl+Z puts it back if it moved by accident), right-click it for its menu. Turn it off in Chart settings → Scales and lines → Alerts on the price scale; Alert lines there still adds a line across the chart.
+- **Your price alerts on the price scale.** Each active price alert shows as a tag with an alarm clock and its price on the chart's price scale: click it to edit the alert, drag it to move the alert to another price (a line shows where while you drag; Ctrl+Z puts it back if it moved by accident), right-click it for its menu. Turn it off in Chart settings → Scales and lines → Alerts on the price scale; Alert lines there still adds a line across the chart.
 - **Always show stats** on a Long or Short position (the calculator on its toolbar) keeps that box on the chart, as TradingView's option does. It's off by default.
 
 ### Changed

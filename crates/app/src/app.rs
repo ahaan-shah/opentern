@@ -124,6 +124,8 @@ pub struct App {
     /// newer drawing tools on the bars (the last one selected).
     still_drawings: Option<String>,
     still_alert_lines: bool,
+    /// `alerts`: two price alerts, as tags on the price scale.
+    still_alerts: bool,
     /// `alert-lines:menu`: the first alert line's menu, once the lines show.
     still_alert_menu: bool,
     /// `chart-menu`: the chart's right-click menu, once bars are in.
@@ -321,6 +323,7 @@ impl App {
             still_text: None,
             still_drawings: None,
             still_alert_lines: false,
+            still_alerts: false,
             still_alert_menu: false,
             still_chart_menu: false,
             still_workspaces: None,
@@ -558,8 +561,12 @@ impl App {
                 self.still_workspaces = Some(mode.trim_start_matches(':').to_string());
             } else if part == "chart-menu" {
                 self.still_chart_menu = true;
+            } else if part == "alerts" {
+                // Two price alerts with the default look: on the scale only.
+                self.still_alerts = true;
             } else if part == "alert-lines" || part == "alert-lines:menu" {
                 self.still_alert_lines = true;
+                self.still_alerts = true;
                 self.still_alert_menu = part.ends_with(":menu");
             } else if let Some(tab) = part.strip_prefix("dom:") {
                 // The Order flow panel on a tab (`dom:book|delta|dom`,
@@ -1846,9 +1853,11 @@ impl App {
             self.still_alert_menu = false;
             self.alert_menu = Some((self.chart.id, a.id, self.grid_rect.center()));
         }
-        if std::mem::take(&mut self.still_alert_lines) {
+        if std::mem::take(&mut self.still_alerts) {
             use opentern_engine::alerts::{Alert, Condition, Op};
-            self.chart.style.alert_lines = true;
+            if std::mem::take(&mut self.still_alert_lines) {
+                self.chart.style.alert_lines = true;
+            }
             let last = self.chart.bars.last().map_or(0.0, |b| b.close);
             for (name, k) in [("", 1.04), ("Take profit", 0.95)] {
                 self.save_alert(Alert {

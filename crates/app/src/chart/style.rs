@@ -172,7 +172,7 @@ pub struct ChartStyle {
     pub ext_price_line: bool,
     pub study_labels: bool,
     pub high_low_labels: bool,
-    /// Active price alerts as a bell and their price on the price scale
+    /// Active price alerts as a tag (alarm clock and price) on the price scale
     /// (click one to edit its alert, drag it to move it). On by default.
     pub alert_tags: bool,
     /// Active price alerts on the chart as lines (drag one to move it;

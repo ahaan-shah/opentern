@@ -481,7 +481,7 @@ impl App {
         }
     }
 
-    /// The active chart's price alerts, for their bells on the price scale
+    /// The active chart's price alerts, for their tags on the price scale
     /// and (when Alert lines are on) their lines. Rebuilt only when
     /// something they show changes.
     pub(crate) fn alert_lines(&mut self) {
@@ -518,7 +518,7 @@ impl App {
         self.chart.alerts_sig = sig;
     }
 
-    /// An alert line or bell dragged to `price`: the alert watches that
+    /// An alert line or tag dragged to `price`: the alert watches that
     /// price now, and undo puts the old one back.
     pub(crate) fn move_alert(&mut self, id: i64, price: f64) {
         if let Some(was) = self.set_alert_price(id, price)
