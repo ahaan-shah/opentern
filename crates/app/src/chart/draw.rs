@@ -2019,32 +2019,36 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
                     sc,
                 );
                 // The size: how much to buy or sell so the stop loses the
-                // risk asked for, and what that wins at the target.
-                let sizing = d.style.sizing.unwrap_or_default();
-                let mut text = trf!("Risk/reward ratio: {rr:.2}");
-                if let Some((q, risk)) = sizing.qty(e, st) {
-                    text.push('\n');
-                    text.push_str(&trf!("Qty: {}", sizing.qty_text(q)));
-                    text.push('\n');
-                    text.push_str(&trf!(
-                        "Risk: {} · Reward: {}",
-                        format::price(risk, 2),
-                        format::price(q * (t - e).abs(), 2)
-                    ));
+                // risk asked for, and what that wins at the target. Only
+                // while the position is selected or pointed at (or being
+                // placed), so a chart full of them stays readable.
+                if sel {
+                    let sizing = d.style.sizing.unwrap_or_default();
+                    let mut text = trf!("Risk/reward ratio: {rr:.2}");
+                    if let Some((q, risk)) = sizing.qty(e, st) {
+                        text.push('\n');
+                        text.push_str(&trf!("Qty: {}", sizing.qty_text(q)));
+                        text.push('\n');
+                        text.push_str(&trf!(
+                            "Risk: {} · Reward: {}",
+                            format::price(risk, 2),
+                            format::price(q * (t - e).abs(), 2)
+                        ));
+                    }
+                    // Right of the position, or left of it when that would
+                    // run under the price scale.
+                    let w = p
+                        .layout_no_wrap(text.clone(), theme::medium(12.0), Color32::WHITE)
+                        .size()
+                        .x
+                        + 12.0;
+                    let (at, align) = if x1 + 6.0 + w > g.rect.right() && x0 - 6.0 - w > g.rect.left() {
+                        (pos2(x0 - 6.0, ye), Align2::RIGHT_CENTER)
+                    } else {
+                        (pos2(x1 + 6.0, ye), Align2::LEFT_CENTER)
+                    };
+                    label(p, at, align, &text, Color32::WHITE, Color32::from_gray(90));
                 }
-                // Right of the position, or left of it when that would run
-                // under the price scale.
-                let w = p
-                    .layout_no_wrap(text.clone(), theme::medium(12.0), Color32::WHITE)
-                    .size()
-                    .x
-                    + 12.0;
-                let (at, align) = if x1 + 6.0 + w > g.rect.right() && x0 - 6.0 - w > g.rect.left() {
-                    (pos2(x0 - 6.0, ye), Align2::RIGHT_CENTER)
-                } else {
-                    (pos2(x1 + 6.0, ye), Align2::LEFT_CENTER)
-                };
-                label(p, at, align, &text, Color32::WHITE, Color32::from_gray(90));
             }
         }
         AnchoredVwap if !d.pts.is_empty() => {

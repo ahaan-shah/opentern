@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **A position's size box shows only when you need it.** The box with the risk/reward ratio, quantity, risk and reward appears while a Long or Short position is selected or under the pointer; the target and stop labels stay as before.
+
 ## 0.3.12 (2026-12-02)
 
 A bigger screener (several indicators, each with its own settings, and crossed above/below filters), faster stock prices on charts, quieter polling while markets are shut, and a gentler response when Yahoo limits requests.

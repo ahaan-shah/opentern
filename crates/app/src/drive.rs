@@ -578,6 +578,34 @@ mod tests {
     }
 
     #[test]
+    fn a_positions_size_box_shows_when_selected_or_pointed_at() {
+        let mut d = Driver::new("position-box");
+        d.pick(Tool::LongPosition);
+        d.click(d.at(0.4, 0.5));
+        let long = d.app.chart.drawings.last().cloned().expect("placed");
+        assert_eq!(long.tool, Tool::LongPosition);
+        let boxed = |d: &mut Driver| d.texts().iter().any(|t| t.contains("Risk/reward ratio"));
+        let labelled = |d: &mut Driver| d.texts().iter().any(|t| t.starts_with("Target:"));
+        // Just placed, it's selected: the box shows.
+        assert_eq!(d.app.chart_ui.draw.selected, Some(long.id));
+        assert!(boxed(&mut d), "selected");
+        // Nothing selected and the pointer elsewhere: only the target and stop labels.
+        d.key(Key::Escape, Modifiers::NONE);
+        d.app.chart_ui.draw.selected = None;
+        d.move_to(d.at(0.95, 0.05));
+        d.frame(vec![]);
+        assert!(!boxed(&mut d), "hidden when neither selected nor pointed at");
+        assert!(labelled(&mut d), "the target and stop labels stay");
+        // Pointing at the position (inside its target zone, just right of
+        // where it was placed) brings it back.
+        d.move_to(d.at(0.4, 0.5) + vec2(12.0, -6.0));
+        d.frame(vec![]);
+        assert_eq!(d.app.chart_ui.draw.hovered, Some(long.id), "the pointer is on it");
+        assert!(boxed(&mut d), "shown while pointed at");
+        assert_eq!(d.app.panics, 0);
+    }
+
+    #[test]
     fn one_click_tools_and_drawings_persist_per_symbol() {
         let mut d = Driver::new("persist");
         for tool in [Tool::HorizontalLine, Tool::LongPosition, Tool::Text, Tool::VerticalLine] {
