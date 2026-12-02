@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### New
-- **Favourite bars styles in the top bar.** Star a style in the Bars style menu (Candles, Line, Heikin Ashi…) and it sits in the top bar as its own button, as starred intervals do; click one to switch the chart to it. The menu opens from the caret beside them.
+- **Favourite bars styles in the top bar.** Star a style in the Bars style menu (Candles, Line, Heikin Ashi…) and it sits in the top bar as its own button, as starred intervals do; click one to switch the chart to it. The menu opens from the caret beside them. Thanks to the author of pull request #28.
 
 ## 0.3.13 (2026-12-02)
 
