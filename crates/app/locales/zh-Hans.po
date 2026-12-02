@@ -189,6 +189,9 @@ msgstr "特别交易时段"
 msgid "A steadier install line"
 msgstr "更可靠的安装命令"
 
+msgid "A top bar that fits"
+msgstr "适应宽度的顶栏"
+
 #, message
 msgid "A trailing stop follows the price; it can't be moved."
 msgstr "跟踪止损跟随价格，无法移动。"
@@ -2129,6 +2132,9 @@ msgstr "常用绘图工具栏"
 msgid "Favorites"
 msgstr "收藏"
 
+msgid "Favourite bars styles"
+msgstr "收藏的K线样式"
+
 msgid "Feb"
 msgstr "2月"
 
@@ -2521,6 +2527,9 @@ msgstr "已导入。在脚本编辑器中点击“运行”即可启动。"
 
 msgid "Importing"
 msgstr "正在导入"
+
+msgid "In a narrow window, starred buttons step out first, then the other tools, so the ticker and interval always stay in reach."
+msgstr "窗口较小时，先隐藏收藏的按钮，再一个一个隐藏其他工具，代码和周期始终可用。"
 
 msgid "In a pane of its own, below"
 msgstr "在下方独立窗格中"
@@ -5361,6 +5370,9 @@ msgstr "标准误差带"
 
 msgid "Standard deviations"
 msgstr "标准差"
+
+msgid "Star Candles, Line or any style in the Bars style menu and it sits in the top bar, one click away. Intervals and styles now work the same way: stars on every row, and the menu stays open while you pick."
+msgstr "在K线样式菜单中为K线图、线形图或任何样式加星，它就会出现在顶栏，一键切换。周期和样式现在用法相同：每行都有星标，选择时菜单保持打开。"
 
 msgid "Star tools in the drawing toolbar's lists for a small bar over the chart. Turn it on with the star in the drawing toolbar."
 msgstr "在绘图工具栏的列表中为工具加星，它们就会出现在图表上方的小工具栏里。用绘图工具栏中的星标打开它。"

@@ -189,6 +189,9 @@ msgstr "Особая сессия"
 msgid "A steadier install line"
 msgstr "Более надёжная команда установки"
 
+msgid "A top bar that fits"
+msgstr "Верхняя панель, которая помещается"
+
 #, message
 msgid "A trailing stop follows the price; it can't be moved."
 msgstr "Скользящий стоп следует за ценой; сдвинуть его нельзя."
@@ -2129,6 +2132,9 @@ msgstr "Панель избранных инструментов"
 msgid "Favorites"
 msgstr "Избранное"
 
+msgid "Favourite bars styles"
+msgstr "Избранные стили баров"
+
 msgid "Feb"
 msgstr "февр."
 
@@ -2521,6 +2527,9 @@ msgstr "Импортировано. Нажмите «Запустить» в р�
 
 msgid "Importing"
 msgstr "Импорт"
+
+msgid "In a narrow window, starred buttons step out first, then the other tools, so the ticker and interval always stay in reach."
+msgstr "В узком окне сначала уходят отмеченные кнопки, затем остальные инструменты, так что тикер и интервал всегда под рукой."
 
 msgid "In a pane of its own, below"
 msgstr "В отдельной панели ниже"
@@ -5361,6 +5370,9 @@ msgstr "Полосы стандартной ошибки"
 
 msgid "Standard deviations"
 msgstr "Стандартные отклонения"
+
+msgid "Star Candles, Line or any style in the Bars style menu and it sits in the top bar, one click away. Intervals and styles now work the same way: stars on every row, and the menu stays open while you pick."
+msgstr "Отметьте «Свечи», «Линия» или любой стиль в меню «Стиль баров», и он появится в верхней панели — в один щелчок. Интервалы и стили теперь работают одинаково: звёздочки в каждой строке, а меню остаётся открытым, пока вы выбираете."
 
 msgid "Star tools in the drawing toolbar's lists for a small bar over the chart. Turn it on with the star in the drawing toolbar."
 msgstr "Отметьте инструменты звёздочкой в списках панели рисования — они появятся на небольшой панели над графиком. Включается звёздочкой на панели рисования."

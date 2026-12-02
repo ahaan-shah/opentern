@@ -189,6 +189,9 @@ msgstr "En särskild handelsdag"
 msgid "A steadier install line"
 msgstr "Ett stabilare installationskommando"
 
+msgid "A top bar that fits"
+msgstr "En toppfält som får plats"
+
 #, message
 msgid "A trailing stop follows the price; it can't be moved."
 msgstr "En släpande stopp följer priset; den kan inte flyttas."
@@ -2129,6 +2132,9 @@ msgstr "Favoritverktygsfält"
 msgid "Favorites"
 msgstr "Favoriter"
 
+msgid "Favourite bars styles"
+msgstr "Favoritstilar för staplar"
+
 msgid "Feb"
 msgstr "feb"
 
@@ -2521,6 +2527,9 @@ msgstr "Importerat. Tryck på Kör i Skriptredigeraren för att starta."
 
 msgid "Importing"
 msgstr "Importerar"
+
+msgid "In a narrow window, starred buttons step out first, then the other tools, so the ticker and interval always stay in reach."
+msgstr "I ett smalt fönster försvinner först de stjärnmärkta knapparna, sedan de andra verktygen, så att ticker och intervall alltid finns nära till hands."
 
 msgid "In a pane of its own, below"
 msgstr "I en egen ruta under"
@@ -5361,6 +5370,9 @@ msgstr "Standardfelsband"
 
 msgid "Standard deviations"
 msgstr "Standardavvikelser"
+
+msgid "Star Candles, Line or any style in the Bars style menu and it sits in the top bar, one click away. Intervals and styles now work the same way: stars on every row, and the menu stays open while you pick."
+msgstr "Stjärnmärk Ljus, Linje eller någon annan stil i menyn Stapelstil så hamnar den i toppfältet, ett klick bort. Intervall och stilar fungerar nu likadant: stjärnor på varje rad, och menyn är öppen medan du väljer."
 
 msgid "Star tools in the drawing toolbar's lists for a small bar over the chart. Turn it on with the star in the drawing toolbar."
 msgstr "Stjärnmärk verktyg i ritverktygsfältets listor så hamnar de i ett litet fält över diagrammet. Slå på det med stjärnan i ritverktygsfältet."

@@ -189,6 +189,9 @@ msgstr ""
 msgid "A steadier install line"
 msgstr ""
 
+msgid "A top bar that fits"
+msgstr ""
+
 #, message
 msgid "A trailing stop follows the price; it can't be moved."
 msgstr ""
@@ -2129,6 +2132,9 @@ msgstr ""
 msgid "Favorites"
 msgstr ""
 
+msgid "Favourite bars styles"
+msgstr ""
+
 msgid "Feb"
 msgstr ""
 
@@ -2520,6 +2526,9 @@ msgid "Imported. Press Run in the Script Editor to start it."
 msgstr ""
 
 msgid "Importing"
+msgstr ""
+
+msgid "In a narrow window, starred buttons step out first, then the other tools, so the ticker and interval always stay in reach."
 msgstr ""
 
 msgid "In a pane of its own, below"
@@ -5360,6 +5369,9 @@ msgid "Standard Error Bands"
 msgstr ""
 
 msgid "Standard deviations"
+msgstr ""
+
+msgid "Star Candles, Line or any style in the Bars style menu and it sits in the top bar, one click away. Intervals and styles now work the same way: stars on every row, and the menu stays open while you pick."
 msgstr ""
 
 msgid "Star tools in the drawing toolbar's lists for a small bar over the chart. Turn it on with the star in the drawing toolbar."

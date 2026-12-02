@@ -33,6 +33,27 @@ pub struct Notes {
 /// changed and why it helps, not how it works.
 pub const RELEASES: &[Notes] = &[
     Notes {
+        version: "0.3.14",
+        items: &[
+            Item {
+                icon: ph::STAR,
+                title: nt!("Favourite bars styles"),
+                body: nt!(
+                    "Star Candles, Line or any style in the Bars style menu and it sits in the top bar, one click away. Intervals and styles now work the same way: stars on every row, and the menu stays open while you pick."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::ARROWS_IN_LINE_HORIZONTAL,
+                title: nt!("A top bar that fits"),
+                body: nt!(
+                    "In a narrow window, starred buttons step out first, then the other tools, so the ticker and interval always stay in reach."
+                ),
+                image: None,
+            },
+        ],
+    },
+    Notes {
         version: "0.3.13",
         items: &[
             Item {

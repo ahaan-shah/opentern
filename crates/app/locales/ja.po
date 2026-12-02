@@ -189,6 +189,9 @@ msgstr "特別セッション"
 msgid "A steadier install line"
 msgstr "より確実なインストールコマンド"
 
+msgid "A top bar that fits"
+msgstr "収まるトップバー"
+
 #, message
 msgid "A trailing stop follows the price; it can't be moved."
 msgstr "トレーリングストップは価格に追従するため、動かせません。"
@@ -2129,6 +2132,9 @@ msgstr "お気に入り描画ツールバー"
 msgid "Favorites"
 msgstr "お気に入り"
 
+msgid "Favourite bars styles"
+msgstr "お気に入りのバーのスタイル"
+
 msgid "Feb"
 msgstr "2月"
 
@@ -2521,6 +2527,9 @@ msgstr "インポートしました。スクリプトエディターで「実行
 
 msgid "Importing"
 msgstr "インポート中"
+
+msgid "In a narrow window, starred buttons step out first, then the other tools, so the ticker and interval always stay in reach."
+msgstr "狭いウィンドウでは、まずお気に入りのボタンが、次にほかのツールが隠れ、ティッカーと時間足はいつも手の届く所に残ります。"
 
 msgid "In a pane of its own, below"
 msgstr "下の専用ペイン"
@@ -5361,6 +5370,9 @@ msgstr "標準誤差バンド"
 
 msgid "Standard deviations"
 msgstr "標準偏差"
+
+msgid "Star Candles, Line or any style in the Bars style menu and it sits in the top bar, one click away. Intervals and styles now work the same way: stars on every row, and the menu stays open while you pick."
+msgstr "バーのスタイルのメニューでローソク足やラインなどにスターを付けると、トップバーにワンクリックで並びます。時間足とスタイルは同じ使い方になりました。すべての行にスターがあり、選ぶ間メニューは開いたままです。"
 
 msgid "Star tools in the drawing toolbar's lists for a small bar over the chart. Turn it on with the star in the drawing toolbar."
 msgstr "描画ツールバーの一覧でツールに星を付けると、チャートの上の小さなバーに並びます。描画ツールバーの星でオンにします。"

@@ -189,6 +189,9 @@ msgstr "Une séance spéciale"
 msgid "A steadier install line"
 msgstr "Une commande d'installation plus fiable"
 
+msgid "A top bar that fits"
+msgstr "Une barre qui s'adapte"
+
 #, message
 msgid "A trailing stop follows the price; it can't be moved."
 msgstr "Un stop suiveur suit le prix ; il ne peut pas être déplacé."
@@ -2129,6 +2132,9 @@ msgstr "Barre des dessins favoris"
 msgid "Favorites"
 msgstr "Favoris"
 
+msgid "Favourite bars styles"
+msgstr "Styles de barres favoris"
+
 msgid "Feb"
 msgstr "févr."
 
@@ -2521,6 +2527,9 @@ msgstr "Importé. Cliquez sur Exécuter dans l'Éditeur de scripts pour le lance
 
 msgid "Importing"
 msgstr "Importation"
+
+msgid "In a narrow window, starred buttons step out first, then the other tools, so the ticker and interval always stay in reach."
+msgstr "Dans une fenêtre étroite, les boutons favoris s'effacent d'abord, puis les autres outils, pour que le ticker et l'intervalle restent toujours à portée."
 
 msgid "In a pane of its own, below"
 msgstr "Dans son propre volet, en dessous"
@@ -5361,6 +5370,9 @@ msgstr "Bandes d'erreur type"
 
 msgid "Standard deviations"
 msgstr "Écarts-types"
+
+msgid "Star Candles, Line or any style in the Bars style menu and it sits in the top bar, one click away. Intervals and styles now work the same way: stars on every row, and the menu stays open while you pick."
+msgstr "Marquez Bougies, Ligne ou tout autre style dans le menu Style de barres et il s'installe dans la barre du haut, à un clic. Les intervalles et les styles fonctionnent désormais pareil : une étoile sur chaque ligne, et le menu reste ouvert pendant que vous choisissez."
 
 msgid "Star tools in the drawing toolbar's lists for a small bar over the chart. Turn it on with the star in the drawing toolbar."
 msgstr "Marquez des outils d'une étoile dans les listes de la barre de dessin pour une petite barre au-dessus du graphique. Activez-la avec l'étoile de la barre de dessin."

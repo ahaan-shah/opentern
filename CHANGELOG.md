@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.14 (2026-12-03)
+
+Favourite bars styles in the top bar, intervals and styles that work the same way, a top bar that fits narrow windows, and a fix for live strategies using `calc_on_order_fills`.
 
 ### New
 - **Favourite bars styles in the top bar.** Star a style in the Bars style menu (Candles, Line, Heikin Ashi…) and it sits in the top bar as its own button, as starred intervals do; click one to switch the chart to it. The menu opens from the caret beside them. Thanks to the author of pull request #28.

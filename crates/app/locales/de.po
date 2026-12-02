@@ -189,6 +189,9 @@ msgstr "Eine Sondersitzung"
 msgid "A steadier install line"
 msgstr "Ein zuverlässigerer Installationsbefehl"
 
+msgid "A top bar that fits"
+msgstr "Eine Leiste, die passt"
+
 #, message
 msgid "A trailing stop follows the price; it can't be moved."
 msgstr "Ein Trailing-Stop folgt dem Preis; er lässt sich nicht verschieben."
@@ -2129,6 +2132,9 @@ msgstr "Favoriten-Zeichenleiste"
 msgid "Favorites"
 msgstr "Favoriten"
 
+msgid "Favourite bars styles"
+msgstr "Lieblings-Balkenstile"
+
 msgid "Feb"
 msgstr "Feb"
 
@@ -2521,6 +2527,9 @@ msgstr "Importiert. Drücke im Skript-Editor auf Ausführen, um es zu starten."
 
 msgid "Importing"
 msgstr "Wird importiert"
+
+msgid "In a narrow window, starred buttons step out first, then the other tools, so the ticker and interval always stay in reach."
+msgstr "In einem schmalen Fenster treten zuerst die markierten Schaltflächen zurück, dann die übrigen Werkzeuge, sodass Ticker und Intervall immer erreichbar bleiben."
 
 msgid "In a pane of its own, below"
 msgstr "In einem eigenen Bereich darunter"
@@ -5361,6 +5370,9 @@ msgstr "Standardfehler-Bänder"
 
 msgid "Standard deviations"
 msgstr "Standardabweichungen"
+
+msgid "Star Candles, Line or any style in the Bars style menu and it sits in the top bar, one click away. Intervals and styles now work the same way: stars on every row, and the menu stays open while you pick."
+msgstr "Markiere Kerzen, Linie oder einen anderen Stil im Menü Balkenstil, und er sitzt mit einem Klick erreichbar in der oberen Leiste. Intervalle und Stile funktionieren jetzt gleich: Sterne in jeder Zeile, und das Menü bleibt offen, während du auswählst."
 
 msgid "Star tools in the drawing toolbar's lists for a small bar over the chart. Turn it on with the star in the drawing toolbar."
 msgstr "Markiere Werkzeuge in den Listen der Zeichenleiste mit einem Stern, und sie liegen in einer kleinen Leiste über dem Chart. Einschalten mit dem Stern in der Zeichenleiste."

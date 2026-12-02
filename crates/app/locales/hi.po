@@ -189,6 +189,9 @@ msgstr "विशेष सत्र"
 msgid "A steadier install line"
 msgstr "ज़्यादा भरोसेमंद इंस्टॉल कमांड"
 
+msgid "A top bar that fits"
+msgstr "फ़िट होने वाला टॉप बार"
+
 #, message
 msgid "A trailing stop follows the price; it can't be moved."
 msgstr "ट्रेलिंग स्टॉप भाव के साथ चलता है; इसे हटाया नहीं जा सकता।"
@@ -2129,6 +2132,9 @@ msgstr "पसंदीदा ड्रॉइंग टूलबार"
 msgid "Favorites"
 msgstr "पसंदीदा"
 
+msgid "Favourite bars styles"
+msgstr "पसंदीदा बार स्टाइल"
+
 msgid "Feb"
 msgstr "फ़र"
 
@@ -2521,6 +2527,9 @@ msgstr "आयात हुआ। शुरू करने के लिए स
 
 msgid "Importing"
 msgstr "आयात हो रहा है"
+
+msgid "In a narrow window, starred buttons step out first, then the other tools, so the ticker and interval always stay in reach."
+msgstr "संकरी विंडो में पहले स्टार वाले बटन हटते हैं, फिर बाकी टूल, ताकि टिकर और इंटरवल हमेशा पहुँच में रहें।"
 
 msgid "In a pane of its own, below"
 msgstr "नीचे अपने अलग पेन में"
@@ -5361,6 +5370,9 @@ msgstr "मानक त्रुटि बैंड"
 
 msgid "Standard deviations"
 msgstr "मानक विचलन"
+
+msgid "Star Candles, Line or any style in the Bars style menu and it sits in the top bar, one click away. Intervals and styles now work the same way: stars on every row, and the menu stays open while you pick."
+msgstr "बार स्टाइल मेनू में कैंडल, लाइन या कोई भी स्टाइल स्टार करें और वह टॉप बार में एक क्लिक पर रहेगा। इंटरवल और स्टाइल अब एक जैसे काम करते हैं: हर पंक्ति पर स्टार, और चुनते समय मेनू खुला रहता है।"
 
 msgid "Star tools in the drawing toolbar's lists for a small bar over the chart. Turn it on with the star in the drawing toolbar."
 msgstr "ड्रॉइंग टूलबार की सूचियों में टूल पर स्टार लगाएँ, वे चार्ट के ऊपर एक छोटे बार में आ जाएँगे। इसे ड्रॉइंग टूलबार के स्टार से चालू करें।"
