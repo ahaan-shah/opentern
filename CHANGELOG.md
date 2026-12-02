@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **`calc_on_order_fills` orders survive subsequent live updates.** An order created by a fill recalculation on a forming bar is no longer lost on the bar's next update when `calc_on_every_tick` is off, matching TradingView.
+
 ## 0.3.13 (2026-12-02)
 
 Pine inputs that work like TradingView's, with time and price points you place and drag on the chart; price alerts on the price scale; exact prices and dates for drawings; and a price scale that can fit the candles alone.

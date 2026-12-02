@@ -124,6 +124,74 @@ if time >= target and time <= nextBar
     assert!(successor.lots.is_empty());
 }
 
+#[test]
+fn realtime_fill_callback_order_survives_without_calculating_on_every_tick() {
+    let source = r#"//@version=6
+strategy("Realtime fill callback", calc_on_order_fills=true, calc_on_every_tick=false, process_orders_on_close=false, pyramiding=2)
+
+if bar_index == 0 and barstate.isconfirmed
+    strategy.entry("E", strategy.long, qty=1)
+
+varip bool submitted = false
+if bar_index == 1 and barstate.isrealtime and not barstate.isconfirmed and strategy.opentrades == 1 and not submitted
+    strategy.entry("CB", strategy.long, qty=1, limit=99)
+    submitted := true
+    log.info("submitted CB")
+
+plot(submitted ? 1 : 0)
+"#;
+    let script = compile(source, "realtime_fill_callback.pine", Env::default()).unwrap();
+    let mut instance = Instance::with_factory(script.meta(), &Inputs::default(), script.factory());
+    let tf = Timeframe::new(1, Unit::Hour);
+    let hour = 3_600_000;
+    let mut bars = vec![bar((0, 100.0, 100.0, 100.0, 100.0, 1.0))];
+    instance.recompute(&bars, &[], tf);
+
+    // E fills on the opening update. CB's limit is below every price so far.
+    bars.push(bar((hour, 100.0, 100.0, 100.0, 100.0, 1.0)));
+    instance.update(&bars, &[], tf);
+    let opening = pine(instance.latest_state());
+    let broker = opening.broker().unwrap();
+    assert_eq!(broker.fills.len(), 1);
+    assert_eq!(broker.fills[0].id, "E");
+    assert_eq!(broker.pending.len(), 1);
+    assert_eq!(broker.pending[0].id, "CB");
+    assert_eq!(broker.pending[0].limit, Some(99.0));
+    assert_eq!(
+        opening
+            .logs()
+            .iter()
+            .filter(|log| log.ends_with("submitted CB"))
+            .count(),
+        1
+    );
+
+    let assert_filled = |study: &PineStudy, phase: &str| {
+        let broker = study.broker().unwrap();
+        let fills: Vec<_> = broker
+            .fills
+            .iter()
+            .map(|fill| (fill.id.as_str(), fill.bar, fill.price, fill.qty))
+            .collect();
+        assert_eq!(fills, [("E", 1, 100.0, 1.0), ("CB", 1, 99.0, 1.0)], "{phase}");
+        let lots: Vec<_> = broker.lots.iter().map(|lot| (lot.id.as_str(), lot.qty)).collect();
+        assert_eq!(lots, [("E", 1.0), ("CB", 1.0)], "{phase}");
+        assert!(broker.pending.is_empty(), "{phase}");
+        assert!(!study.logs().iter().any(|log| log.ends_with("submitted CB")), "{phase}");
+    };
+
+    // The next update of the same bar crosses the limit with the guard still set.
+    bars[1] = bar((hour, 100.0, 100.0, 98.0, 98.0, 2.0));
+    instance.update(&bars, &[], tf);
+    assert_eq!(instance.out.plots[0][1], 1.0, "the varip guard survives the update");
+    assert_filled(pine(instance.latest_state()), "second update of the same bar");
+
+    bars[1] = bar((hour, 100.0, 101.0, 98.0, 100.0, 3.0));
+    bars.push(bar((2 * hour, 100.0, 100.0, 100.0, 100.0, 1.0)));
+    instance.update(&bars, &[], tf);
+    assert_filled(pine(instance.state()), "confirmed bar");
+}
+
 /// An order waiting from a closed bar fills once on the live bar, at the
 /// same price and bar as when that bar is later run as history.
 #[test]
