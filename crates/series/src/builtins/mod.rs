@@ -48,6 +48,7 @@ pub(crate) fn int(id: &'static str, title: &'static str, default: i64, min: i64,
         kind: InputKind::Int { min, max, step: 1 },
         default: Value::Int(default),
         group: None,
+        presentation: Default::default(),
     }
 }
 
@@ -62,6 +63,7 @@ pub(crate) fn float(id: &'static str, title: &'static str, default: f64, min: f6
         kind: InputKind::Float { min, max, step },
         default: Value::Float(default),
         group: None,
+        presentation: Default::default(),
     }
 }
 
@@ -72,6 +74,7 @@ pub(crate) fn source(default: &str) -> InputSpec {
         kind: InputKind::Source,
         default: Value::Text(default.into()),
         group: None,
+        presentation: Default::default(),
     }
 }
 
@@ -87,6 +90,7 @@ pub(crate) fn choice(
         kind: InputKind::Choice(options),
         default: Value::Text(default.into()),
         group: None,
+        presentation: Default::default(),
     }
 }
 
@@ -97,6 +101,7 @@ pub(crate) fn flag(id: &'static str, title: &'static str, default: bool) -> Inpu
         kind: InputKind::Bool,
         default: Value::Bool(default),
         group: None,
+        presentation: Default::default(),
     }
 }
 

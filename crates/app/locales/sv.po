@@ -1286,6 +1286,9 @@ msgstr "Jämförde indexen"
 msgid "Compared with"
 msgstr "Jämfört med"
 
+msgid "Confirm inputs"
+msgstr "Bekräfta inmatningar"
+
 msgid "Connecting"
 msgstr "Ansluter"
 

@@ -304,10 +304,22 @@ study's plot on the same chart: `study:<uid>:<plot>` (`opentern_series::study::l
   that EMA; KC, Median and Volatility Stop add an ATR of the real bars, so only their
   source-only lines are compared.
 
-## Symbol inputs (Nov 2026)
-Pine's `input.symbol` is `InputKind::Symbol { confirm }` (Text value). The settings show
-a button that opens the symbol search inside the dialog (`StudySettings::picking`, a
-`SymbolSearch` with `Pick::Input`; `Modal::search_mut` routes search results to it; Esc
-goes back to the settings). `confirm = true` opens it when the study is added from the
-Indicators dialog (`dialogs::indicators::add_entry`); Correlation Coefficient sets it.
+## Pine input settings
+Pine's input metadata in `InputSpec::presentation` controls the Inputs tab, status line
+and Data Window. The compiler resolves `active` from immutable constants and input
+values, including immutable `var` input aliases. The form evaluates it against the
+current draft. Inactive fields keep their values. Input titles inferred from a single
+declaration leave the historical IDs intact for saved values and source links.
+Ambiguous declarations retain the previous fallback label.
 
+An explicitly added Pine script that asks for confirmation pauses between compilation
+and chart attachment. The dialog shows the inputs marked `confirm = true` and owns the
+draft until OK. Restores and recompiles use their existing values. A single confirmed
+symbol still opens the symbol picker directly. The same search is available within
+both input dialogs, and Escape from search returns to the form. Correlation Coefficient
+uses this path.
+
+Pine timeframe, session, multiline text, time and price each have Settings controls.
+Timestamps entered in Settings are saved as milliseconds. Exact defaults keep
+their exchange-local text and older saved timestamp text is still accepted. Interactive time and price markers and pairing
+are outside this Settings implementation.

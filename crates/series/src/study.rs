@@ -106,15 +106,77 @@ pub enum InputKind {
     Bool,
     Source,
     Choice(&'static [&'static str]),
+    /// Numeric choices with older, rounded keys that still identify one option.
+    NumericChoice {
+        options: &'static [&'static str],
+        legacy: &'static [(&'static str, &'static str)],
+    },
     /// Free text (script inputs).
     Text,
+    TextArea,
+    Timeframe {
+        options: Option<&'static [&'static str]>,
+        version: u8,
+    },
+    Session {
+        options: Option<&'static [&'static str]>,
+    },
+    /// A timestamp in milliseconds, stored as text for existing layouts.
+    Time,
+    Price {
+        min: f64,
+        max: f64,
+        step: f64,
+    },
     /// A colour, stored as "#RRGGBBAA" text.
     Color,
-    /// A symbol ("NASDAQ:GOOG"), picked with the symbol search. `confirm`
-    /// (Pine's `confirm = true`) opens the settings when the study is added.
-    Symbol {
-        confirm: bool,
-    },
+    /// A symbol ("NASDAQ:GOOG"), picked with the symbol search.
+    Symbol,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum InputDisplay {
+    #[default]
+    Legacy,
+    None,
+    All,
+    StatusLine,
+    DataWindow,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InputSurface {
+    StatusLine,
+    DataWindow,
+    Other,
+}
+
+type InputPredicate = dyn Fn(&Inputs) -> bool + Send + Sync + std::panic::RefUnwindSafe;
+
+/// An enablement rule supplied by a script compiler. It only reads settings values.
+#[derive(Clone)]
+pub struct InputCondition(std::sync::Arc<InputPredicate>);
+
+impl InputCondition {
+    pub fn new(rule: impl Fn(&Inputs) -> bool + Send + Sync + std::panic::RefUnwindSafe + 'static) -> Self {
+        Self(std::sync::Arc::new(rule))
+    }
+}
+
+impl std::fmt::Debug for InputCondition {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("InputCondition")
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct InputPresentation {
+    pub tooltip: Option<&'static str>,
+    pub inline: Option<&'static str>,
+    pub display: InputDisplay,
+    /// With no predicate the field is enabled.
+    pub active: Option<InputCondition>,
+    pub confirm: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -125,6 +187,25 @@ pub struct InputSpec {
     pub default: Value,
     /// A heading the input is grouped under in the Inputs tab.
     pub group: Option<&'static str>,
+    pub presentation: InputPresentation,
+}
+
+impl InputSpec {
+    pub fn is_active(&self, inputs: &Inputs) -> bool {
+        self.presentation.active.as_ref().is_none_or(|rule| (rule.0)(inputs))
+    }
+
+    fn shows_on(&self, surface: InputSurface) -> bool {
+        match (self.presentation.display, surface) {
+            (InputDisplay::Legacy, _) | (_, InputSurface::Other) => {
+                !matches!(self.kind, InputKind::Bool | InputKind::Color)
+            }
+            (InputDisplay::All, _)
+            | (InputDisplay::StatusLine, InputSurface::StatusLine)
+            | (InputDisplay::DataWindow, InputSurface::DataWindow) => true,
+            _ => false,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -628,16 +709,35 @@ impl Inputs {
             let ok = match (&spec.kind, v) {
                 (InputKind::Int { min, max, .. }, Value::Int(x)) => Some(Value::Int((*x).clamp(*min, *max))),
                 (InputKind::Int { min, max, .. }, Value::Float(x)) => Some(Value::Int((*x as i64).clamp(*min, *max))),
-                (InputKind::Float { min, max, .. }, Value::Float(x)) => Some(Value::Float(x.clamp(*min, *max))),
-                (InputKind::Float { min, max, .. }, Value::Int(x)) => Some(Value::Float((*x as f64).clamp(*min, *max))),
+                (InputKind::Float { min, max, .. } | InputKind::Price { min, max, .. }, Value::Float(x)) => {
+                    Some(Value::Float(x.clamp(*min, *max)))
+                }
+                (InputKind::Float { min, max, .. } | InputKind::Price { min, max, .. }, Value::Int(x)) => {
+                    Some(Value::Float((*x as f64).clamp(*min, *max)))
+                }
                 (InputKind::Bool, Value::Bool(_)) => Some(v.clone()),
                 (InputKind::Source, Value::Text(s))
                     if Source::ALL.iter().any(|x| x.name() == s) || parse_link(s).is_some() =>
                 {
                     Some(v.clone())
                 }
-                (InputKind::Choice(opts), Value::Text(s)) if opts.contains(&s.as_str()) => Some(v.clone()),
-                (InputKind::Text | InputKind::Symbol { .. }, Value::Text(_)) => Some(v.clone()),
+                (InputKind::Choice(opts) | InputKind::NumericChoice { options: opts, .. }, Value::Text(s))
+                    if opts.contains(&s.as_str()) =>
+                {
+                    Some(v.clone())
+                }
+                (InputKind::NumericChoice { legacy, .. }, Value::Text(s)) => legacy
+                    .iter()
+                    .find(|(old, _)| *old == s.as_str())
+                    .map(|(_, current)| Value::Text((*current).to_owned())),
+                (InputKind::Timeframe { options, .. } | InputKind::Session { options }, Value::Text(s))
+                    if options.is_none_or(|opts| opts.contains(&s.as_str())) =>
+                {
+                    Some(v.clone())
+                }
+                (InputKind::Text | InputKind::TextArea | InputKind::Time | InputKind::Symbol, Value::Text(_)) => {
+                    Some(v.clone())
+                }
                 (InputKind::Color, Value::Text(t)) if t.starts_with('#') => Some(v.clone()),
                 _ => None,
             };
@@ -648,17 +748,21 @@ impl Inputs {
         out
     }
 
-    /// The input values in the legend, with `show` naming a text value
-    /// that isn't plain (a linked source).
-    pub fn summary_with(&self, meta: &Meta, show: impl Fn(&str) -> Option<String>) -> String {
+    /// The input values for a display surface, with a formatter for special text values.
+    pub fn summary_with(
+        &self,
+        meta: &Meta,
+        surface: InputSurface,
+        show: impl Fn(&InputSpec, &str) -> Option<String>,
+    ) -> String {
         meta.inputs
             .iter()
-            .filter(|i| !matches!(i.kind, InputKind::Color))
-            .filter_map(|i| match self.values.get(i.id)? {
+            .filter(|spec| spec.shows_on(surface))
+            .filter_map(|spec| match self.values.get(spec.id)? {
                 Value::Int(v) => Some(v.to_string()),
                 Value::Float(v) => Some(trim_float(*v)),
-                Value::Text(s) => Some(show(s).unwrap_or_else(|| s.clone())),
-                Value::Bool(_) => None,
+                Value::Text(s) => Some(show(spec, s).unwrap_or_else(|| s.clone())),
+                Value::Bool(v) => Some(v.to_string()),
             })
             .collect::<Vec<_>>()
             .join(" ")
@@ -666,17 +770,7 @@ impl Inputs {
 
     /// The input values in the legend: "RSI 14 close".
     pub fn summary(&self, meta: &Meta) -> String {
-        meta.inputs
-            .iter()
-            .filter(|i| !matches!(i.kind, InputKind::Color))
-            .filter_map(|i| match self.values.get(i.id)? {
-                Value::Int(v) => Some(v.to_string()),
-                Value::Float(v) => Some(trim_float(*v)),
-                Value::Text(s) => Some(s.clone()),
-                Value::Bool(_) => None,
-            })
-            .collect::<Vec<_>>()
-            .join(" ")
+        self.summary_with(meta, InputSurface::Other, |_, _| None)
     }
 }
 

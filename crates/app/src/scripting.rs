@@ -176,6 +176,7 @@ fn input_spec(d: &python::InputDesc) -> InputSpec {
         kind,
         default,
         group: None,
+        presentation: Default::default(),
     }
 }
 
@@ -412,8 +413,8 @@ impl App {
     }
 
     /// Puts a script on the chart.
-    pub fn add_script(&mut self, file: &str) {
-        self.start_script(file, None);
+    pub fn add_script(&mut self, file: &str) -> bool {
+        self.start_script(file, None)
     }
 
     /// A script file or folder was renamed or moved from `from` to `to`
@@ -526,13 +527,14 @@ impl App {
         }
     }
 
-    fn start_script(&mut self, file: &str, restore: Option<SavedStudy>) {
-        let Some(lang) = Lang::of(file) else { return };
+    fn start_script(&mut self, file: &str, restore: Option<SavedStudy>) -> bool {
+        let Some(lang) = Lang::of(file) else { return false };
         // Saved layouts name their scripts, and layouts can come from a file.
         if !opentern_core::transfer::stays_inside(file) {
             crate::diag::crumb("a saved script path leaves the scripts folder: not started");
-            return;
+            return false;
         }
+        let confirm = lang == Lang::Pine && restore.is_none();
         let held = self.python_held(file);
         if held {
             self.notify(
@@ -581,8 +583,9 @@ impl App {
         });
         if lang.in_process() {
             let i = self.scripts.len() - 1;
-            self.compile_pine(i);
+            return self.compile_on_chart(i, confirm);
         }
+        false
     }
 
     /// Starts the scripts of a freshly loaded layout, and forgets scripts

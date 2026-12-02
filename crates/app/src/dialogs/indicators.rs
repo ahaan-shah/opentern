@@ -11,7 +11,6 @@ use crate::motion;
 use crate::theme::{self, Theme};
 use egui::{Align2, CornerRadius, Sense, Ui, pos2, vec2};
 use opentern_series::builtins;
-use opentern_series::study::InputKind;
 use opentern_series::study::{Category, Meta};
 
 #[derive(Clone, Copy, PartialEq)]
@@ -363,31 +362,15 @@ impl Indicators {
     }
 }
 
-/// Puts a row's indicator on the chart. One that asks for a symbol (Pine's
-/// `confirm = true`, as on Correlation Coefficient) opens its settings with
-/// the symbol search, and this says so (true).
+/// Adds an indicator or opens its input confirmation dialog.
 pub(crate) fn add_entry(app: &mut App, e: Entry) -> bool {
-    let before: Vec<u64> = app.chart.studies.iter().map(|s| s.uid).collect();
     match e {
-        Entry::Builtin(m) => app.add_study(m),
+        Entry::Builtin(m) => {
+            app.add_study(m);
+            false
+        }
         Entry::Script { file, .. } => app.add_script(&file),
     }
-    let new = app.chart.studies.iter().find(|s| !before.contains(&s.uid));
-    let ask = new.and_then(|s| {
-        let i = s
-            .meta()
-            .inputs
-            .iter()
-            .find(|i| matches!(i.kind, InputKind::Symbol { confirm: true }))?;
-        Some((s.uid, i.id))
-    });
-    if let Some((uid, input)) = ask
-        && let Some(settings) = super::StudySettings::new(app, uid)
-    {
-        app.modal = Some(super::Modal::Study(settings.picking(input)));
-        return true;
-    }
-    false
 }
 
 fn category_icon(c: Category) -> &'static str {

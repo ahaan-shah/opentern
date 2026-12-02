@@ -10,6 +10,7 @@ pub mod paper_account;
 pub mod providers;
 pub mod strategy_props;
 pub(crate) mod study;
+mod study_inputs;
 mod symbol;
 
 use crate::app::App;
@@ -21,15 +22,16 @@ pub use chart_settings::ChartSettings;
 pub use indicators::Indicators;
 #[cfg(test)]
 pub(crate) use indicators::{Entry, add_entry};
-pub use study::StudySettings;
 #[cfg(test)]
 pub(crate) use study::link_choices;
+pub use study::{ConfirmInputs, StudySettings};
 pub use symbol::SymbolSearch;
 
 pub enum Modal {
     Symbol(SymbolSearch),
     Indicators(Indicators),
     Study(StudySettings),
+    ConfirmInputs(Box<ConfirmInputs>),
     ChartSettings(ChartSettings),
     SaveTemplate {
         kind: TemplateKind,
@@ -160,6 +162,7 @@ impl Modal {
         match self {
             Modal::Symbol(s) => Some(s),
             Modal::Study(s) => s.picking.as_mut().map(|(_, s)| s.as_mut()),
+            Modal::ConfirmInputs(s) => s.picking.as_mut().map(|(_, s)| s.as_mut()),
             _ => None,
         }
     }
@@ -191,6 +194,7 @@ impl App {
                     Modal::Symbol(s) => s.show(ui, self, &t),
                     Modal::Indicators(s) => s.show(ui, self, &t),
                     Modal::Study(s) => s.show(ui, self, &t),
+                    Modal::ConfirmInputs(s) => s.show(ui, self, &t),
                     Modal::ChartSettings(s) => s.show(ui, self, &t),
                     Modal::SaveTemplate { kind, name } => save_template(ui, self, &t, *kind, name),
                     Modal::Interval(text) => interval(ui, self, &t, text),

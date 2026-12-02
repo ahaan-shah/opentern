@@ -11,9 +11,9 @@ use crate::value::{self, V};
 use crate::{Env, Error};
 use opentern_series::color::Rgba;
 use opentern_series::study::{
-    ArrowSize, Category, Display, FillBetween, FillSpec, FillVisibility, Format, HLineSpec, InputKind, InputSpec,
-    LineStyle, Location, Meta, Offset, Placement, PlotInput, PlotOptions, PlotSpec, PlotStyle, ShapeKind, ShapeSpec,
-    Value,
+    ArrowSize, Category, Display, FillBetween, FillSpec, FillVisibility, Format, HLineSpec, InputCondition,
+    InputDisplay, InputKind, InputPresentation, InputSpec, Inputs, LineStyle, Location, Meta, Offset, Placement,
+    PlotInput, PlotOptions, PlotSpec, PlotStyle, ShapeKind, ShapeSpec, Value,
 };
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -357,7 +357,7 @@ pub(crate) enum Conv {
     Str,
     Source,
     Color,
-    /// A date, as text in the exchange's timezone.
+    /// A timestamp, with support for legacy text in the exchange's timezone.
     Time,
     IntChoice,
     FloatChoice,
@@ -367,6 +367,17 @@ pub(crate) enum Conv {
 pub(crate) struct InputDef {
     pub spec: InputSpec,
     pub conv: Conv,
+    untitled: bool,
+}
+
+impl InputDef {
+    fn infer_title(&mut self, name: &str) {
+        if self.untitled && name != "_" {
+            // The id still comes from the previous fallback, for saved values and links.
+            self.spec.title = leak(name.to_owned());
+            self.untitled = false;
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -674,8 +685,13 @@ struct Cx {
     /// branch: the folded value is fixed, but Pine still types the whole
     /// expression as a series (`true ? 0 : bar_index` is no plot offset).
     dropped_series: bool,
+    /// Keep the same qualifier through aliases used as input arguments.
+    series_folded_vars: HashSet<Var>,
+    used_series_folded_var: bool,
     /// Types of variables, for overloads and methods.
     slot_types: HashMap<Var, String>,
+    /// Slots whose original expression also meets the qualifier rules for `active`.
+    input_qualified: HashSet<Var>,
     /// Colour constants in a variable's defining expression, so a plot
     /// coloured by that variable gets the palette (`color = zoneColor`).
     palettes: HashMap<Var, Vec<u32>>,
@@ -753,7 +769,10 @@ pub(crate) fn compile(prog: &ast::Block, version: u8, env: Env, _file: &str) -> 
         known: HashMap::new(),
         input_vars: HashMap::new(),
         dropped_series: false,
+        series_folded_vars: HashSet::new(),
+        used_series_folded_var: false,
         slot_types: HashMap::new(),
+        input_qualified: HashSet::new(),
         palettes: HashMap::new(),
         line: 0,
         kind: None,
@@ -1096,6 +1115,60 @@ fn slug(title: &str) -> String {
     if s.is_empty() { "input".into() } else { s }
 }
 
+fn is_input_call(callee: &str) -> bool {
+    callee == "input" || callee.starts_with("input.")
+}
+
+fn has_input_call(e: &Expr) -> bool {
+    match e {
+        Expr::Call { callee, args } => is_input_call(callee) || args.iter().any(|a| has_input_call(&a.value)),
+        Expr::Unary(_, x) | Expr::Dot(x, _) => has_input_call(x),
+        Expr::Binary(_, a, b) | Expr::Index(a, b) => has_input_call(a) || has_input_call(b),
+        Expr::Ternary(c, a, b) => has_input_call(c) || has_input_call(a) || has_input_call(b),
+        Expr::MethodCall { recv, args, .. } => has_input_call(recv) || args.iter().any(|a| has_input_call(&a.value)),
+        _ => false,
+    }
+}
+
+/// Keep established option keys where they represent the value exactly.
+fn input_option(v: &V) -> String {
+    match v {
+        V::Str(s) => s.to_string(),
+        V::Int(n) => n.to_string(),
+        V::Float(n) => {
+            let text = value::fmt_num(*n);
+            if text.parse::<f64>() == Ok(*n) {
+                text
+            } else {
+                n.to_string()
+            }
+        }
+        v => value::fmt_num(v.f()),
+    }
+}
+
+fn numeric_choices(values: &[V], options: &'static [&'static str]) -> InputKind {
+    let old: Vec<_> = values.iter().map(|value| value::fmt_num(value.f())).collect();
+    let mut counts = HashMap::new();
+    for key in &old {
+        *counts.entry(key.as_str()).or_insert(0_usize) += 1;
+    }
+    let legacy: Vec<_> = old
+        .iter()
+        .zip(options)
+        .filter(|(old, current)| old.as_str() != **current && counts[old.as_str()] == 1)
+        .map(|(old, current)| (leak(old.clone()), *current))
+        .collect();
+    if legacy.is_empty() {
+        InputKind::Choice(options)
+    } else {
+        InputKind::NumericChoice {
+            options,
+            legacy: Box::leak(legacy.into_boxed_slice()),
+        }
+    }
+}
+
 /// A constant's value (`color.red`, `plot.style_line`, `math.pi`, …).
 pub(crate) fn constant(name: &str) -> Option<V> {
     if let Some(c) = name.strip_prefix("color.")
@@ -1258,6 +1331,52 @@ fn has_source(e: &E) -> bool {
     }
 }
 
+fn visit_input_indices(e: &E, visit: &mut impl FnMut(u16)) {
+    match e {
+        E::In(i) | E::InSrc(i) => visit(*i),
+        E::Neg(x) | E::Not(x) => visit_input_indices(x, visit),
+        E::Bin(_, a, b) | E::And(a, b, _) | E::Or(a, b, _) => {
+            visit_input_indices(a, visit);
+            visit_input_indices(b, visit);
+        }
+        E::Tern(c, a, b) => {
+            visit_input_indices(c, visit);
+            visit_input_indices(a, visit);
+            visit_input_indices(b, visit);
+        }
+        E::Nat { args, .. } => {
+            for arg in args {
+                visit_input_indices(arg, visit);
+            }
+        }
+        E::If(branches, fallback) => {
+            for (cond, body) in branches {
+                visit_input_indices(cond, visit);
+                if let Some(value) = block_value(body) {
+                    visit_input_indices(value, visit);
+                }
+            }
+            if let Some(value) = fallback.as_ref().and_then(block_value) {
+                visit_input_indices(value, visit);
+            }
+        }
+        E::Switch(subject, branches) => {
+            if let Some(subject) = subject {
+                visit_input_indices(subject, visit);
+            }
+            for (cond, body) in branches {
+                if let Some(cond) = cond {
+                    visit_input_indices(cond, visit);
+                }
+                if let Some(value) = block_value(body) {
+                    visit_input_indices(value, visit);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
 fn const_of(e: &E) -> Option<V> {
     match e {
         E::K(v) => Some(v.clone()),
@@ -1412,11 +1531,13 @@ impl Cx {
                 persist,
                 names,
                 ty,
+                chart_qualified,
                 value,
                 line,
             } => {
                 self.line = *line;
-                self.decl(*persist, names, ty.as_deref(), value).map(Some)
+                self.decl(*persist, names, ty.as_deref(), value, *chart_qualified)
+                    .map(Some)
             }
             Stmt::Assign { name, op, value, line } => {
                 self.line = *line;
@@ -1707,7 +1828,14 @@ impl Cx {
         self.types.iter().position(|x| x.name == t)
     }
 
-    fn decl(&mut self, persist: Persist, names: &[String], declared: Option<&str>, value: &Expr) -> R<S> {
+    fn decl(
+        &mut self,
+        persist: Persist,
+        names: &[String],
+        declared: Option<&str>,
+        value: &Expr,
+        chart_qualified: bool,
+    ) -> R<S> {
         // Outputs that return a handle: p = plot(...), h = hline(...).
         if names.len() == 1
             && let Expr::Call { callee, args } = value
@@ -1735,14 +1863,38 @@ impl Cx {
             let st = self.output_call(callee, args)?;
             return Ok(st.flatten().unwrap_or(S::Expr(E::K(V::Na))));
         }
-        let mut e = self.expr(value)?;
+        let first_input = self.inputs.len();
+        let (mut e, dropped_series) = self.expr_and_dropped_series(value)?;
+        let added = &mut self.inputs[first_input..];
+        if let [name] = names
+            && has_input_call(value)
+            && let [input] = added
+        {
+            input.infer_title(name);
+        } else if let (Expr::Tuple(items), E::Tuple(values)) = (value, &e)
+            && names.len() == items.len()
+        {
+            for ((name, item), compiled) in names.iter().zip(items).zip(values) {
+                if has_input_call(item) {
+                    let mut ids = HashSet::new();
+                    visit_input_indices(compiled, &mut |id| {
+                        if id as usize >= first_input {
+                            ids.insert(id as usize - first_input);
+                        }
+                    });
+                    if ids.len() == 1 {
+                        added[*ids.iter().next().unwrap()].infer_title(name);
+                    }
+                }
+            }
+        }
         let d = self.depth();
         let uid = self.uid();
         let line = self.line;
         // A `var` that's a constant and never changes is one too.
         let constant = persist == Persist::Var && names.len() == 1 && self.const_value(&e).is_some();
-        let fixed =
-            |cx: &Cx, n: &str| (persist == Persist::No || constant) && !cx.mutable.contains(&(line, n.to_string()));
+        let immutable = |cx: &Cx, n: &str| !cx.mutable.contains(&(line, n.to_string()));
+        let fixed = |cx: &Cx, n: &str| (persist == Persist::No || constant) && immutable(cx, n);
         if names.len() == 1 {
             let ty = declared.map(str::to_string).or_else(|| self.infer(value));
             // `float x = 5` is 5.0 (it matters to v5's division).
@@ -1754,18 +1906,27 @@ impl Cx {
             let known = self.resolve(&e);
             let slot = self.new_slot();
             let var = (uid, slot);
+            if dropped_series {
+                self.series_folded_vars.insert(var);
+            }
             if d == 0 && self.local == 0 {
                 self.root_slots.insert((line, names[0].clone()), slot);
             }
-            if fixed(self, &names[0]) {
+            let fixed = fixed(self, &names[0]);
+            let input_var = persist == Persist::Var && immutable(self, &names[0]);
+            if !chart_qualified
+                && (fixed || input_var)
+                && known.as_ref().is_some_and(|expr| !has_source(expr))
+                && self.is_input_qualified(value)
+            {
+                self.input_qualified.insert(var);
+            }
+            if fixed {
                 if let Some(k) = known {
                     self.known.insert(var, k);
                 }
                 self.defs.insert(var, Def::Value(Rc::new(value.clone()), line));
-            } else if persist == Persist::Var
-                && !self.mutable.contains(&(line, names[0].clone()))
-                && let Some(k) = known.filter(|k| !has_source(k))
-            {
+            } else if input_var && let Some(k) = known.filter(|k| !has_source(k)) {
                 self.input_vars.insert(var, k);
             }
             if let Some(t) = ty {
@@ -1954,7 +2115,14 @@ impl Cx {
                     | "str.replace_all" | "str.substring" | "str.trim" | "str.repeat" | "str.format_time"
                     | "str.match" | "array.join" => "string",
                     "input.color" | "color.new" | "color.rgb" | "color.from_gradient" => "color",
-                    "input" | "nz" | "fixnan" | "ta.valuewhen" => return self.infer(&args.first()?.value),
+                    "input" => {
+                        let defval = args
+                            .iter()
+                            .find(|a| a.name.as_deref() == Some("defval"))
+                            .or_else(|| args.first().filter(|a| a.name.is_none()))?;
+                        return self.infer(&defval.value);
+                    }
+                    "nz" | "fixnan" | "ta.valuewhen" => return self.infer(&args.first()?.value),
                     "ta.change" | "math.abs" | "math.max" | "math.min" => match self.infer(&args.first()?.value)? {
                         t if t == "bool" => "bool",
                         _ => "float",
@@ -2027,33 +2195,119 @@ impl Cx {
         .filter(|r| matches!(r, E::InSrc(_)) || !has_source(r))
     }
 
+    /// Check the source too: folding a ternary must not hide a series or a reassigned
+    /// variable in its unused branch.
+    fn is_input_qualified(&self, e: &Expr) -> bool {
+        let qualified = |e: &Expr| self.is_input_qualified(e);
+        let bool_arg = |e: &Expr| self.version < 6 || self.infer(e).is_none_or(|t| t == "bool");
+        match e {
+            Expr::Int(_) | Expr::Float(_) | Expr::Str(_) | Expr::Bool(_) | Expr::Color(_) | Expr::Na => true,
+            Expr::Name(n) => match self.lookup(n) {
+                Some(Bind::Slot { depth, slot }) => self.input_qualified.contains(&(self.uids[depth], slot)),
+                Some(_) => false,
+                None => {
+                    constant_in(self.version, n).is_some()
+                        || natives::lookup(n).is_some_and(|d| d.var && d.pure)
+                        || self
+                            .lib_consts
+                            .contains_key(&self.in_lib(n, |cx, n| cx.lib_consts.contains_key(n)))
+                        || n.rsplit_once('.').is_some_and(|(en, member)| {
+                            self.enums
+                                .get(&self.in_lib(en, |cx, n| cx.enums.contains_key(n)))
+                                .is_some_and(|members| members.iter().any(|(m, _)| m == member))
+                        })
+                }
+            },
+            Expr::Call { callee, args } => {
+                !self
+                    .fnames
+                    .contains_key(&self.in_lib(callee, |cx, n| cx.fnames.contains_key(n)))
+                    && ((is_input_call(callee) && callee != "input.source")
+                        || natives::lookup(callee).is_some_and(|f| f.pure))
+                    && args.iter().all(|a| qualified(&a.value))
+            }
+            Expr::Unary("not", x) => bool_arg(x) && qualified(x),
+            Expr::Unary(_, x) => qualified(x),
+            Expr::Binary("and" | "or", a, b) => bool_arg(a) && bool_arg(b) && qualified(a) && qualified(b),
+            Expr::Binary(_, a, b) => qualified(a) && qualified(b),
+            Expr::Ternary(c, a, b) => {
+                let compatible = match (self.infer(a).as_deref(), self.infer(b).as_deref()) {
+                    (Some(a), Some(b)) if a == "bool" || b == "bool" => a == b,
+                    _ => true,
+                };
+                compatible && bool_arg(c) && qualified(c) && qualified(a) && qualified(b)
+            }
+            Expr::Tuple(items) => items.iter().all(qualified),
+            _ => false,
+        }
+    }
+
+    fn input_condition(&mut self, e: &Expr) -> R<Option<InputCondition>> {
+        let error = |cx: &Self| cx.err("The input's \"active\" must be a constant or input bool.");
+        if !self.is_input_qualified(e) {
+            return Err(error(self));
+        }
+        let compiled = self.expr(e)?;
+        let expr = self
+            .resolve(&compiled)
+            .filter(|e| !has_source(e))
+            .ok_or_else(|| error(self))?;
+        let Some(V::Bool(default)) = self.eval_default(&expr) else {
+            return Err(error(self));
+        };
+        let mut deps = HashMap::new();
+        visit_input_indices(&expr, &mut |i| {
+            let input = &self.inputs[i as usize];
+            deps.insert(i, (input.spec.id, input.spec.default.clone(), input.conv));
+        });
+        if deps.is_empty() {
+            return Ok((!default).then(|| InputCondition::new(|_| false)));
+        }
+        // Metadata outlives the program. Keep the environment needed by pure
+        // natives and legacy input times, without retaining its feeds or libraries.
+        let env = Arc::new(Env {
+            tickerid: self.env.tickerid.clone(),
+            description: self.env.description.clone(),
+            mintick: self.env.mintick,
+            currency: self.env.currency.clone(),
+            kind: self.env.kind.clone(),
+            min_qty: self.env.min_qty,
+            timezone: self.env.timezone.clone(),
+            libraries: Vec::new(),
+            feeds: Default::default(),
+        });
+        let version = self.version;
+        Ok(Some(InputCondition::new(move |inputs| {
+            let read = |i| {
+                let (id, default, conv) = &deps[&i];
+                conv.read(id, default, &env, inputs)
+            };
+            matches!(eval_fixed(&expr, &read, &|_| None, &env, version), Some(V::Bool(true)))
+        })))
+    }
+
     /// A compile-time constant's value, through named constants. An
     /// input's value isn't one.
     fn const_value(&self, e: &E) -> Option<V> {
-        fn inputs(e: &E) -> bool {
-            match e {
-                E::In(_) | E::InSrc(_) => true,
-                E::Neg(x) | E::Not(x) => inputs(x),
-                E::Bin(_, a, b) | E::And(a, b, _) | E::Or(a, b, _) => inputs(a) || inputs(b),
-                E::Tern(a, b, c) => inputs(a) || inputs(b) || inputs(c),
-                E::If(branches, fallback) => {
-                    branches
-                        .iter()
-                        .any(|(cond, block)| inputs(cond) || block_value(block).is_some_and(inputs))
-                        || fallback.as_ref().and_then(block_value).is_some_and(inputs)
-                }
-                E::Switch(subject, branches) => {
-                    subject.as_deref().is_some_and(inputs)
-                        || branches.iter().any(|(cond, block)| {
-                            cond.as_ref().is_some_and(inputs) || block_value(block).is_some_and(inputs)
-                        })
-                }
-                E::Nat { args, .. } => args.iter().any(inputs),
-                _ => false,
-            }
-        }
         let r = self.resolve(e)?;
-        (!inputs(&r)).then(|| self.eval_default(&r)).flatten()
+        let mut has_inputs = false;
+        visit_input_indices(&r, &mut |_| has_inputs = true);
+        (!has_inputs).then(|| self.eval_default(&r)).flatten()
+    }
+
+    fn input_const_value(&mut self, source: &Expr) -> R<Option<V>> {
+        let (expr, dropped_series) = self.expr_and_dropped_series(source)?;
+        Ok((!dropped_series).then(|| self.const_value(&expr)).flatten())
+    }
+
+    fn expr_and_dropped_series(&mut self, source: &Expr) -> R<(E, bool)> {
+        let previous_series = std::mem::take(&mut self.dropped_series);
+        let previous_alias = std::mem::take(&mut self.used_series_folded_var);
+        let expr = self.expr(source);
+        let dropped = self.dropped_series || self.used_series_folded_var;
+        self.dropped_series |= previous_series;
+        self.used_series_folded_var |= previous_alias;
+        Ok((expr?, dropped))
     }
 
     fn func(
@@ -2319,7 +2573,9 @@ impl Cx {
 
     /// Reads a variable found in scope `k`.
     fn var(&mut self, n: &str, k: usize, depth: usize, slot: u16) -> R<E> {
-        let known = self.known.get(&(self.uids[depth], slot));
+        let var = (self.uids[depth], slot);
+        self.used_series_folded_var |= self.series_folded_vars.contains(&var);
+        let known = self.known.get(&var);
         if let Some(sd) = self.secs.last().map(|s| s.depth)
             && depth < sd
         {
@@ -2645,7 +2901,7 @@ impl Cx {
         {
             return self.new_udt(ti, args);
         }
-        if callee.starts_with("input") && (callee == "input" || callee.starts_with("input.")) {
+        if is_input_call(callee) {
             return self.input(callee, args);
         }
         if matches!(
@@ -3234,8 +3490,7 @@ impl Cx {
         {
             return Ok(e.clone());
         }
-        // Positions as in the manual; the ones that only lay out the
-        // Inputs tab are read past.
+        // Parameter order follows the overloads in the reference manual.
         const NUMBER: &[&str] = &[
             "defval", "title", "minval", "maxval", "step", "tooltip", "inline", "group", "confirm", "display", "active",
         ];
@@ -3249,6 +3504,10 @@ impl Cx {
             "defval", "title", "type", "minval", "maxval", "confirm", "step", "options", "tooltip", "inline", "group",
         ];
         const ANY: &[&str] = &["defval", "title", "tooltip", "inline", "group", "display", "active"];
+        const SOURCE: &[&str] = &[
+            "defval", "title", "tooltip", "inline", "group", "display", "active", "confirm",
+        ];
+        const TEXT_AREA: &[&str] = &["defval", "title", "tooltip", "group", "confirm", "display", "active"];
         let options_third = matches!(
             args.get(2),
             Some(Arg {
@@ -3271,38 +3530,77 @@ impl Cx {
             "input.int" | "input.float" if options_third => CHOICE,
             "input.int" | "input.float" => NUMBER,
             "input.string" | "input.session" | "input.timeframe" | "input.enum" => CHOICE,
+            "input.source" if self.version >= 6 => SOURCE,
+            "input.text_area" if self.version >= 6 => TEXT_AREA,
             "input.bool" | "input.color" | "input.source" | "input.symbol" | "input.text_area" | "input.time"
             | "input.price" => PLAIN,
             _ => return Err(self.err(format!("Unknown input type \"{callee}\"."))),
         };
         let b = bind(callee, params, args, self.line)?;
+        let arg = |name: &str| params.iter().position(|p| *p == name).and_then(|k| b[k]);
         let get = |cx: &mut Cx, name: &str| -> R<Option<V>> {
-            let Some(k) = params.iter().position(|p| *p == name) else {
-                return Ok(None);
-            };
-            match b[k] {
+            match arg(name) {
                 Some(e) => {
-                    let e = cx.expr(e)?;
-                    Ok(Some(cx.const_value(&e).ok_or_else(|| {
+                    Ok(Some(cx.input_const_value(e)?.ok_or_else(|| {
                         cx.err(format!("The input's \"{name}\" must be a constant."))
                     })?))
                 }
                 None => Ok(None),
             }
         };
-        let title = get(self, "title")?.and_then(|v| v.as_str().map(|s| s.to_string()));
-        let group = get(self, "group")?.and_then(|v| v.as_str().map(|s| s.to_string()));
+        let text = |cx: &mut Cx, name: &str| -> R<Option<String>> {
+            get(cx, name)?
+                .map(|v| {
+                    v.as_str()
+                        .map(str::to_owned)
+                        .ok_or_else(|| cx.err(format!("The input's \"{name}\" must be a string.")))
+                })
+                .transpose()
+        };
+        let title = text(self, "title")?;
+        let untitled = title.is_none();
+        let group = text(self, "group")?;
+        let tooltip = text(self, "tooltip")?;
+        let inline = text(self, "inline")?;
         let minval = get(self, "minval")?;
         let maxval = get(self, "maxval")?;
         let step = get(self, "step")?;
-        let confirm = get(self, "confirm")?;
-        let options: Vec<V> = match params.iter().position(|p| *p == "options").and_then(|k| b[k]) {
+        let confirm = match get(self, "confirm")? {
+            None | Some(V::Bool(false)) => false,
+            Some(V::Bool(true)) => true,
+            _ => return Err(self.err("The input's \"confirm\" must be a constant bool.")),
+        };
+        let display = match get(self, "display")? {
+            None => None,
+            Some(V::Display(Display::ALL)) => Some(InputDisplay::All),
+            Some(V::Display(Display::NONE)) => Some(InputDisplay::None),
+            Some(V::Display(Display::STATUS_LINE)) => Some(InputDisplay::StatusLine),
+            Some(V::Display(Display::DATA_WINDOW)) => Some(InputDisplay::DataWindow),
+            _ => {
+                return Err(self.err(
+                    "Input display must be display.all, display.none, display.status_line or display.data_window.",
+                ));
+            }
+        };
+        let active = arg("active").map(|e| self.input_condition(e)).transpose()?.flatten();
+        // input.source's default is a bar field.
+        let defval_expr = b[0].ok_or_else(|| self.err(format!("{callee}() needs a default value.")))?;
+        let options: Vec<V> = match arg("options") {
             Some(Expr::Tuple(items)) => {
+                if callee == "input.enum"
+                    && let Expr::Name(default) = defval_expr
+                    && let Some((en, _)) = default.rsplit_once('.')
+                    && (!items
+                        .iter()
+                        .all(|e| matches!(e, Expr::Name(n) if n.rsplit_once('.').is_some_and(|(ty, _)| ty == en)))
+                        || !items.contains(defval_expr))
+                {
+                    return Err(self.err("Input options must contain the default member and belong to its enum."));
+                }
                 let mut out = Vec::new();
                 for it in items {
-                    let e = self.expr(it)?;
                     out.push(
-                        self.const_value(&e)
+                        self.input_const_value(it)?
                             .ok_or_else(|| self.err("Input options must be constants."))?,
                     );
                 }
@@ -3311,9 +3609,6 @@ impl Cx {
             Some(_) => return Err(self.err("Input options go in square brackets: options = [\"A\", \"B\"].")),
             None => Vec::new(),
         };
-        // input.source's default is a bar field, not a constant.
-        let defval_expr = b[0].ok_or_else(|| self.err(format!("{callee}() needs a default value.")))?;
-        // input.enum offers the enum's titles (or the listed members).
         let options = if callee == "input.enum" {
             let en = match defval_expr {
                 Expr::Name(n) => n.rsplit_once('.').map(|(e, _)| e.to_string()),
@@ -3321,7 +3616,7 @@ impl Cx {
             }
             .filter(|e| self.enums.contains_key(e))
             .ok_or_else(|| self.err("input.enum() needs an enum member as its default, like Signal.buy."))?;
-            if options.is_empty() {
+            if arg("options").is_none() {
                 self.enums[&en].iter().map(|(_, t)| V::str(t.clone())).collect()
             } else {
                 options
@@ -3337,20 +3632,18 @@ impl Cx {
         let defval = if is_source {
             V::str(src_default.clone().unwrap_or_else(|| "close".into()))
         } else {
-            let e = self.expr(defval_expr)?;
-            self.const_value(&e)
+            self.input_const_value(defval_expr)?
                 .ok_or_else(|| self.err("An input's default value must be a constant."))?
         };
-        let opts_text = |opts: &[V]| -> &'static [&'static str] {
-            let v: Vec<&'static str> = opts
-                .iter()
-                .map(|o| {
-                    leak(match o {
-                        V::Str(s) => s.to_string(),
-                        other => value::fmt_num(other.f()),
-                    })
-                })
-                .collect();
+        let selected = options.iter().find(|o| {
+            (o.type_name() == defval.type_name() || (o.is_number() && defval.is_number())) && o.equals(&defval)
+        });
+        if arg("options").is_some() && selected.is_none() {
+            return Err(self.err("The input's default value must be in its options."));
+        }
+        let choice_default = || Value::Text(input_option(selected.unwrap_or(&defval)));
+        let opts_text = || -> &'static [&'static str] {
+            let v: Vec<&'static str> = options.iter().map(|o| leak(input_option(o))).collect();
             Box::leak(v.into_boxed_slice())
         };
         let (kind, default, conv) = if is_source {
@@ -3370,13 +3663,13 @@ impl Cx {
                     (InputKind::Bool, Value::Bool(defval.truthy()), Conv::Bool)
                 }
                 ("input.int", _) | ("input", V::Int(_)) if !options.is_empty() => (
-                    InputKind::Choice(opts_text(&options)),
-                    Value::Text(value::fmt_num(defval.f())),
+                    numeric_choices(&options, opts_text()),
+                    choice_default(),
                     Conv::IntChoice,
                 ),
                 ("input.float", _) | ("input", V::Float(_)) if !options.is_empty() => (
-                    InputKind::Choice(opts_text(&options)),
-                    Value::Text(value::fmt_num(defval.f())),
+                    numeric_choices(&options, opts_text()),
+                    choice_default(),
                     Conv::FloatChoice,
                 ),
                 ("input.int", _) | ("input", V::Int(_)) => (
@@ -3388,29 +3681,50 @@ impl Cx {
                     Value::Int(defval.i().unwrap_or(0)),
                     Conv::Int,
                 ),
-                ("input.float" | "input.price", _) | ("input", V::Float(_)) => (
+                ("input.float", _) | ("input", V::Float(_)) => (
                     InputKind::Float {
                         min: minval.as_ref().map(|v| v.f()).filter(|f| !f.is_nan()).unwrap_or(-1e15),
                         max: maxval.as_ref().map(|v| v.f()).filter(|f| !f.is_nan()).unwrap_or(1e15),
-                        step: step.as_ref().map(|v| v.f()).filter(|f| !f.is_nan()).unwrap_or(0.1),
+                        step: step
+                            .as_ref()
+                            .map(|v| v.f())
+                            .filter(|f| f.is_finite() && *f > 0.0)
+                            .unwrap_or(1.0),
                     },
                     Value::Float(defval.f()),
                     Conv::Float,
                 ),
-                ("input.symbol", _) => (
-                    InputKind::Symbol {
-                        confirm: confirm.as_ref().is_some_and(|v| v.truthy()),
+                ("input.price", _) => (
+                    InputKind::Price {
+                        min: -1e15,
+                        max: 1e15,
+                        step: 0.1,
+                    },
+                    Value::Float(defval.f()),
+                    Conv::Float,
+                ),
+                ("input.time", _) => (
+                    InputKind::Time,
+                    Value::Text(natives::input_date(&self.env, defval.i().unwrap_or(0))),
+                    Conv::Time,
+                ),
+                ("input.text_area" | "input.timeframe" | "input.session" | "input.symbol", _) => (
+                    match callee {
+                        "input.text_area" => InputKind::TextArea,
+                        "input.timeframe" => InputKind::Timeframe {
+                            options: arg("options").map(|_| opts_text()),
+                            version: self.version,
+                        },
+                        "input.session" => InputKind::Session {
+                            options: arg("options").map(|_| opts_text()),
+                        },
+                        _ => InputKind::Symbol,
                     },
                     Value::Text(defval.as_str().unwrap_or("").into()),
                     Conv::Str,
                 ),
-                ("input.time", _) => (
-                    InputKind::Text,
-                    Value::Text(natives::input_date(&self.env, defval.i().unwrap_or(0))),
-                    Conv::Time,
-                ),
                 (_, _) if !options.is_empty() => (
-                    InputKind::Choice(opts_text(&options)),
+                    InputKind::Choice(opts_text()),
                     Value::Text(defval.as_str().unwrap_or("").into()),
                     Conv::Str,
                 ),
@@ -3424,6 +3738,11 @@ impl Cx {
         let title = title.unwrap_or_else(|| match conv {
             Conv::Source => "Source".into(),
             _ => format!("Input {}", self.inputs.len() + 1),
+        });
+        let display = display.unwrap_or(if matches!(kind, InputKind::Bool | InputKind::Color) {
+            InputDisplay::None
+        } else {
+            InputDisplay::All
         });
         let mut id = slug(&title);
         let base = id.clone();
@@ -3440,8 +3759,16 @@ impl Cx {
                 kind,
                 default,
                 group: group.map(leak),
+                presentation: InputPresentation {
+                    tooltip: tooltip.map(leak),
+                    inline: inline.map(leak),
+                    display,
+                    active,
+                    confirm,
+                },
             },
             conv,
+            untitled,
         });
         let i = (self.inputs.len() - 1) as u16;
         let e = if conv == Conv::Source { E::InSrc(i) } else { E::In(i) };
@@ -3456,17 +3783,10 @@ impl Cx {
     }
 
     fn input_default(&self, i: u16) -> V {
-        let d = &self.inputs[i as usize];
-        match (&d.spec.default, d.conv) {
-            (Value::Int(x), _) => V::Int(*x),
-            (Value::Float(x), _) => V::Float(*x),
-            (Value::Bool(x), _) => V::Bool(*x),
-            (Value::Text(t), Conv::Time) => natives::date_of_input(&self.env, t).map_or(V::Na, V::Int),
-            (Value::Text(t), Conv::IntChoice) => V::Int(t.parse().unwrap_or(0)),
-            (Value::Text(t), Conv::FloatChoice) => V::Float(t.parse().unwrap_or(0.0)),
-            (Value::Text(t), Conv::Color) => V::Color(crate::run::parse_hex(t).unwrap_or(0)),
-            (Value::Text(t), _) => V::str(t.as_str()),
-        }
+        let input = &self.inputs[i as usize];
+        input
+            .conv
+            .read(input.spec.id, &input.spec.default, &self.env, &Inputs::default())
     }
 
     /// `±input + k`, as (input, sign, k); constants have no input.
@@ -3871,31 +4191,19 @@ impl Cx {
     fn input_expression(
         &self,
         expr: &E,
-    ) -> Option<impl Fn(&opentern_series::study::Inputs) -> Option<V> + Send + Sync + std::panic::RefUnwindSafe + use<>>
-    {
+    ) -> Option<impl Fn(&Inputs) -> Option<V> + Send + Sync + std::panic::RefUnwindSafe + use<>> {
         let fixed = self.resolve(expr).filter(|_| self.const_value(expr).is_none())?;
         let definitions: Vec<_> = self
             .inputs
             .iter()
-            .enumerate()
-            .map(|(i, d)| (d.spec.id, d.conv, self.input_default(i as u16)))
+            .map(|d| (d.spec.id, d.conv, d.spec.default.clone()))
             .collect();
         let env = self.env.clone();
         let version = self.version;
-        Some(move |inputs: &opentern_series::study::Inputs| {
+        Some(move |inputs: &Inputs| {
             let input = |i: u16| {
                 let (id, conv, default) = &definitions[i as usize];
-                match inputs.values.get(*id) {
-                    Some(Value::Bool(v)) => V::Bool(*v),
-                    Some(Value::Int(v)) => V::Int(*v),
-                    Some(Value::Float(v)) => V::Float(*v),
-                    Some(Value::Text(v)) => match conv {
-                        Conv::IntChoice => V::Int(v.parse::<f64>().map(|v| v as i64).unwrap_or(0)),
-                        Conv::FloatChoice => V::Float(v.parse().unwrap_or(0.0)),
-                        _ => V::str(v.as_str()),
-                    },
-                    None => default.clone(),
-                }
+                conv.read(id, default, &env, inputs)
             };
             eval_fixed(&fixed, &input, &|_| None, &env, version)
         })
@@ -4690,6 +4998,55 @@ impl Cx {
             0 | 1 => before.pop(),
             _ => Some(S::Many(before)),
         })
+    }
+}
+
+impl Conv {
+    pub(crate) fn read(self, id: &str, default: &Value, env: &Env, inputs: &Inputs) -> V {
+        let text = || match inputs.values.get(id).unwrap_or(default) {
+            Value::Text(t) => t.clone(),
+            Value::Int(i) => i.to_string(),
+            Value::Float(f) => value::fmt_num(*f),
+            Value::Bool(b) => b.to_string(),
+        };
+        match self {
+            Conv::Int => V::Int(match inputs.values.get(id) {
+                Some(_) => inputs.int(id),
+                None => match default {
+                    Value::Int(i) => *i,
+                    _ => 0,
+                },
+            }),
+            Conv::Float => V::Float(match inputs.values.get(id) {
+                Some(_) => inputs.float(id),
+                None => match default {
+                    Value::Float(f) => *f,
+                    Value::Int(i) => *i as f64,
+                    _ => 0.0,
+                },
+            }),
+            Conv::Bool => V::Bool(match inputs.values.get(id) {
+                Some(_) => inputs.bool(id),
+                None => matches!(default, Value::Bool(true)),
+            }),
+            Conv::Str | Conv::Source => V::str(text()),
+            Conv::Time => natives::date_of_input(env, &text())
+                .or_else(|| match default {
+                    Value::Text(t) => natives::date_of_input(env, t),
+                    _ => None,
+                })
+                .map_or(V::Na, V::Int),
+            Conv::Color => V::Color(crate::run::parse_hex(&text()).unwrap_or(0)),
+            Conv::IntChoice => {
+                let text = text();
+                V::Int(
+                    text.parse::<i64>()
+                        .or_else(|_| text.parse::<f64>().map(|n| n as i64))
+                        .unwrap_or(0),
+                )
+            }
+            Conv::FloatChoice => V::Float(text().parse().unwrap_or(0.0)),
+        }
     }
 }
 

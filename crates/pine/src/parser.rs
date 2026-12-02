@@ -450,6 +450,7 @@ impl Parser {
         } else {
             Persist::No
         };
+        let chart_qualified = matches!(c.peek(), Some(Tok::Ident(q)) if matches!(q.as_str(), "simple" | "series"));
         let ty = try_type(&mut c);
         if ty.is_none() && c.eat_op("[") {
             // [a, b] = … only if the brackets hold plain names.
@@ -480,6 +481,7 @@ impl Parser {
                     persist,
                     names,
                     ty: None,
+                    chart_qualified: false,
                     value,
                     line: ln,
                 });
@@ -514,6 +516,7 @@ impl Parser {
                         return Ok(Stmt::Decl {
                             persist,
                             names: vec![name],
+                            chart_qualified: chart_qualified && ty.is_some(),
                             ty,
                             value,
                             line: ln,

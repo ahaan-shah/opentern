@@ -66,6 +66,8 @@ pub enum Stmt {
         names: Vec<String>,
         /// The declared type, if written (`float x = …`, `Point p = …`).
         ty: Option<String>,
+        /// An explicitly chart-dependent qualifier (simple or series).
+        chart_qualified: bool,
         value: Expr,
         line: usize,
     },

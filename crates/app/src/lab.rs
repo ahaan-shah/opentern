@@ -195,7 +195,7 @@ struct Target {
 
 fn to_value(spec: Option<&InputKind>, v: &PValue) -> Value {
     match (spec, v) {
-        (Some(InputKind::Float { .. }), PValue::Int(x)) => Value::Float(*x as f64),
+        (Some(InputKind::Float { .. } | InputKind::Price { .. }), PValue::Int(x)) => Value::Float(*x as f64),
         (_, PValue::Int(x)) => Value::Int(*x),
         (_, PValue::Float(x)) => Value::Float(*x),
         (_, PValue::Bool(x)) => Value::Bool(*x),
@@ -250,7 +250,7 @@ fn default_row(spec: &opentern_series::study::InputSpec) -> Option<ParamRow> {
                 step: ((to - from) / 10).max(1),
             }
         }
-        (InputKind::Float { min, max, step }, d) => {
+        (InputKind::Float { min, max, step } | InputKind::Price { min, max, step }, d) => {
             let d = match d {
                 Value::Float(v) => *v,
                 Value::Int(v) => *v as f64,
@@ -264,7 +264,15 @@ fn default_row(spec: &opentern_series::study::InputSpec) -> Option<ParamRow> {
             Range::Float { from, to, step: st }
         }
         (InputKind::Bool, _) => Range::Bool,
-        (InputKind::Choice(opts), _) => Range::Choice(opts.iter().map(|s| s.to_string()).collect()),
+        (
+            InputKind::Choice(opts)
+            | InputKind::NumericChoice { options: opts, .. }
+            | InputKind::Timeframe {
+                options: Some(opts), ..
+            }
+            | InputKind::Session { options: Some(opts) },
+            _,
+        ) => Range::Choice(opts.iter().map(|s| s.to_string()).collect()),
         (InputKind::Source, _) => Range::Choice(Source::ALL.iter().map(|s| s.name().to_string()).collect()),
         _ => return None,
     };
@@ -2197,6 +2205,7 @@ mod tests {
             },
             default: Value::Int(14),
             group: None,
+            presentation: Default::default(),
         };
         let r = default_row(&spec).expect("row");
         assert_eq!(
@@ -2217,6 +2226,7 @@ mod tests {
             },
             default: Value::Float(2.0),
             group: None,
+            presentation: Default::default(),
         };
         match default_row(&f).expect("row").range {
             Range::Float { from, to, step } => {

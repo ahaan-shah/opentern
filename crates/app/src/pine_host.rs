@@ -9,7 +9,7 @@ use crate::i18n::{msg, nt};
 use crate::scripting::Lang;
 use opentern_core::AssetKind;
 use opentern_pine::{Env, Kind, PineStudy};
-use opentern_series::study::{Category, Format, Instance, Meta, Placement};
+use opentern_series::study::{Category, Format, Inputs, Instance, Meta, Placement};
 use std::time::{Duration, Instant};
 
 fn kind_name(k: AssetKind) -> &'static str {
@@ -210,6 +210,11 @@ impl App {
 
     /// Compiles script `i` and puts (or updates) its study on the chart.
     pub(crate) fn compile_pine(&mut self, i: usize) {
+        self.compile_on_chart(i, false);
+    }
+
+    /// Returns true if this addition is waiting for input confirmation.
+    pub(crate) fn compile_on_chart(&mut self, i: usize, confirm: bool) -> bool {
         let path = self.scripts_dir().join(&self.scripts[i].file);
         let env = self.pine_env();
         let read = crate::sources::script_source(&self.scripts_dir(), &self.scripts[i].file);
@@ -222,7 +227,7 @@ impl App {
             Err(e) => {
                 run.compile_error = Some(msg!("Couldn't read {}: {e}", run.file));
                 run.error = run.compile_error.clone();
-                return;
+                return false;
             }
         };
         let lang = run.lang;
@@ -244,7 +249,7 @@ impl App {
                 if run.uid.is_none() {
                     self.placeholder(i);
                 }
-                return;
+                return false;
             }
         };
         run.compile_error = None;
@@ -266,8 +271,34 @@ impl App {
         if script.kind() == Kind::Library {
             run.compile_error = Some(nt!("This is a library: import it from another script.").into());
             run.error = run.compile_error.clone();
-            return;
+            return false;
         }
+        if confirm
+            && let Compiled::Pine(pine) = &script
+            && pine.meta().inputs.iter().any(|spec| spec.presentation.confirm)
+        {
+            let run = self.scripts.remove(i);
+            let dialog = crate::dialogs::ConfirmInputs::new(run, pine.clone());
+            self.modal = Some(crate::dialogs::Modal::ConfirmInputs(Box::new(dialog)));
+            return true;
+        }
+        self.attach_script(i, script, None);
+        false
+    }
+
+    pub(crate) fn attach_confirmed_pine(
+        &mut self,
+        run: crate::scripting::ScriptRun,
+        script: opentern_pine::Script,
+        inputs: Inputs,
+    ) {
+        let i = self.scripts.len();
+        self.scripts.push(run);
+        self.attach_script(i, Compiled::Pine(script), Some(inputs));
+    }
+
+    fn attach_script(&mut self, i: usize, script: Compiled, confirmed: Option<Inputs>) {
+        let run = &mut self.scripts[i];
         let meta = script.meta();
         let restore = run.restore.take();
         let inputs = match (&restore, run.uid) {
@@ -279,7 +310,7 @@ impl App {
                 .find(|s| s.uid == uid)
                 .map(|s| s.inst.inputs.clone())
                 .unwrap_or_default(),
-            (None, None) => meta.default_inputs(),
+            (None, None) => confirmed.unwrap_or_else(|| meta.default_inputs()),
         };
         let inst = Instance::with_factory(meta, &inputs, script.factory());
         let run = &mut self.scripts[i];

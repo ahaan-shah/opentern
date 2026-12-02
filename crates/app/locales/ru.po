@@ -1286,6 +1286,9 @@ msgstr "Индексы сравнены"
 msgid "Compared with"
 msgstr "В сравнении с"
 
+msgid "Confirm inputs"
+msgstr "Подтвердить параметры"
+
 msgid "Connecting"
 msgstr "Подключение"
 

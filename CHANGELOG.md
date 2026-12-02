@@ -10,6 +10,9 @@
 - **A position's size box shows only when you need it.** The box with the risk/reward ratio, quantity, risk and reward appears while a Long or Short position is selected or under the pointer; the target and stop labels stay as before. Thanks to the author of pull request #22.
 - **Alerts are listed by their message.** In the Alerts panel each alert's title is the first line of its message, with the ticker leading the line under it ("SPX price crossing 7788.6"), so you can tell what each one is for. An alert without a message keeps the ticker as its title. The tag on the price scale shows the message when you point at it.
 
+### Fixed
+- **Pine input settings.** Inputs can share rows, show multiline help and enable fields based on other inputs. Pine values can appear independently in the status line and Data Window. Scripts that ask for confirmation open a dialog before they run.
+
 ## 0.3.12 (2026-12-02)
 
 A bigger screener (several indicators, each with its own settings, and crossed above/below filters), faster stock prices on charts, quieter polling while markets are shut, and a gentler response when Yahoo limits requests.
