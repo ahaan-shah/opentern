@@ -378,6 +378,9 @@ msgstr "Alertas"
 msgid "Alerts in this file send to {0}."
 msgstr "Las alertas de este archivo se envían a {0}."
 
+msgid "Alerts on the price scale"
+msgstr "Alertas en la escala de precios"
+
 msgid "Alerts only fire while Opentern is open."
 msgstr "Las alertas solo saltan mientras Opentern está abierto."
 
@@ -6945,6 +6948,18 @@ msgstr "{study}: cualquier llamada alert()"
 
 msgid "{text}\n{0}\nEarlier prices adjusted"
 msgstr "{text}\n{0}\nPrecios anteriores ajustados"
+
+msgid "{ticker} price {0} the line"
+msgstr "{ticker} precio {0} la línea"
+
+msgid "{ticker} price {0} {1}"
+msgstr "{ticker} precio {0} {1}"
+
+msgid "{ticker} {study}: any alert() call"
+msgstr "{ticker} {study}: cualquier llamada alert()"
+
+msgid "{ticker} {title} {0} the price"
+msgstr "{ticker} {title} {0} el precio"
 
 msgid "{tip}\nClick to put the best of these on the chart"
 msgstr "{tip}\nHaz clic para llevar el mejor al gráfico"

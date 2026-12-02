@@ -378,6 +378,9 @@ msgstr "Larm"
 msgid "Alerts in this file send to {0}."
 msgstr "Larm i den här filen skickas till {0}."
 
+msgid "Alerts on the price scale"
+msgstr "Larm på prisskalan"
+
 msgid "Alerts only fire while Opentern is open."
 msgstr "Larm utlöses bara när Opentern är öppet."
 
@@ -6945,6 +6948,18 @@ msgstr "{study}: valfritt alert()-anrop"
 
 msgid "{text}\n{0}\nEarlier prices adjusted"
 msgstr "{text}\n{0}\nTidigare priser justerade"
+
+msgid "{ticker} price {0} the line"
+msgstr "{ticker} pris {0} linjen"
+
+msgid "{ticker} price {0} {1}"
+msgstr "{ticker} pris {0} {1}"
+
+msgid "{ticker} {study}: any alert() call"
+msgstr "{ticker} {study}: valfritt alert()-anrop"
+
+msgid "{ticker} {title} {0} the price"
+msgstr "{ticker} {title} {0} priset"
 
 msgid "{tip}\nClick to put the best of these on the chart"
 msgstr "{tip}\nKlicka för att använda de bästa i diagrammet"

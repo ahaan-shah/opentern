@@ -82,6 +82,18 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   module is in `git stash` ("shelved: trade journal"); its glue (tab, App
   field, `Snap::Journal`, notes' trade link) was removed. Don't bring it
   back unless asked.
+- **Alert tags on the scale** (Dec 2026, on by default: `ChartStyle::alert_tags`): `App::alert_lines`
+  fills `chart.alerts` when either `alert_tags` or `alert_lines` is on. Each alert's scale tag reads
+  `ph::ALARM` (alerts' icon everywhere; the bells are notifications) and its price (the scale widens for the icon only while there are alerts); click it →
+  `Action::EditAlert` → the alert dialog on that alert; drag it → `MoveAlert` (the line shows while
+  dragging even with lines off); right-click → its menu. The line, its hover name and its own
+  drag/right-click need `alert_lines`. The agent: `alert_lines {scale}`. Still: `OPENTERN_STILL=alerts`.
+- **Undo for alert moves:** the chart's undo history holds `Step::Drawings` or
+  `Step::AlertPrice(id, old)`; `App::move_alert` pushes the old price (`push_alert_undo`).
+  Ctrl+Z/Y, Ctrl+Shift+Z and the top bar's buttons go through `App::undo_step`/`redo_step`,
+  which set the alert's price and hand the replaced one back (`Chart::kept_alert`); an alert
+  deleted since is skipped. Only moves on the chart (and the agent's `move`) are undoable,
+  not edits in the alert dialog.
 - **Alert lines** (Nov 2026, off by default: `ChartStyle::alert_lines`, with
   `alert_color`/`alert_width`/`alert_style` shared by all): `App::alert_lines` puts the
   chart's active `Condition::Price` alerts on `Chart::alerts` (rebuilt only when a hash
@@ -93,5 +105,8 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   the tags' rects as last painted, made clickable after the scale's own response so
   they win the press). The menu closes on a press only over a layer below
   `Order::Foreground` (`layer_id_at`), so the colour picker and tooltips never close it.
+- **List titles** (Alerts panel): `title(a)` = the message's first line, else the name; the line
+  under it is `condition_on` ("SPX price crossing 7788.6"). With neither, the ticker is the title
+  and the condition has no ticker. The scale tag's hover name uses `title` too.
 - **Delete all** (Alerts panel, the bin beside "+"): the first click arms it for 4 s
   (a red "Delete all"; Esc disarms), the second deletes every alert.

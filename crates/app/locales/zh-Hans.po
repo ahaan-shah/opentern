@@ -378,6 +378,9 @@ msgstr "警报"
 msgid "Alerts in this file send to {0}."
 msgstr "此文件中的警报会发送到 {0}。"
 
+msgid "Alerts on the price scale"
+msgstr "价格刻度上的警报"
+
 msgid "Alerts only fire while Opentern is open."
 msgstr "只有 Opentern 打开时警报才会触发。"
 
@@ -6945,6 +6948,18 @@ msgstr "{study}：任意 alert() 调用"
 
 msgid "{text}\n{0}\nEarlier prices adjusted"
 msgstr "{text}\n{0}\n此前价格已调整"
+
+msgid "{ticker} price {0} the line"
+msgstr "{ticker} 价格{0}线条"
+
+msgid "{ticker} price {0} {1}"
+msgstr "{ticker} 价格{0} {1}"
+
+msgid "{ticker} {study}: any alert() call"
+msgstr "{ticker} {study}：任意 alert() 调用"
+
+msgid "{ticker} {title} {0} the price"
+msgstr "{ticker} {title} {0} 价格"
 
 msgid "{tip}\nClick to put the best of these on the chart"
 msgstr "{tip}\n点击将其中最佳应用到图表"

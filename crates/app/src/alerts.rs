@@ -398,6 +398,32 @@ pub(crate) fn condition(c: &Condition) -> String {
     }
 }
 
+/// What an alert is called where it's listed: the first line of its
+/// message, else its name (the agent's alerts have one).
+fn title(a: &Alert) -> Option<&str> {
+    let message = a.message.lines().map(str::trim).find(|l| !l.is_empty());
+    message.or(Some(a.name.trim()).filter(|n| !n.is_empty()))
+}
+
+/// What an alert watches, led by its ticker ("SPX price crossing 7788.6"),
+/// for the alerts list, whose rows are titled by the message.
+fn condition_on(ticker: &str, c: &Condition) -> String {
+    let op = |o: &opentern_engine::alerts::Op| tr(o.name()).to_lowercase();
+    match c {
+        Condition::Price { op: o, value } => trf!("{ticker} price {} {}", op(o), num(*value)),
+        Condition::Line { op: o, .. } => trf!("{ticker} price {} the line", op(o)),
+        Condition::Plot {
+            title,
+            op: o,
+            value: Some(v),
+            ..
+        } => format!("{ticker} {title} {} {}", op(o), num(*v)),
+        Condition::Plot { title, op: o, .. } => trf!("{ticker} {title} {} the price", op(o)),
+        Condition::Script { study, title: None, .. } => trf!("{ticker} {study}: any alert() call"),
+        Condition::Script { .. } => format!("{ticker} {}", c.summary()),
+    }
+}
+
 fn num(v: f64) -> String {
     let s = format!("{v:.8}");
     s.trim_end_matches('0').trim_end_matches('.').to_string()
@@ -481,11 +507,12 @@ impl App {
         }
     }
 
-    /// The active chart's price alerts as lines, when Alert lines are on.
-    /// Rebuilt only when something they show changes.
+    /// The active chart's price alerts, for their tags on the price scale
+    /// and (when Alert lines are on) their lines. Rebuilt only when
+    /// something they show changes.
     pub(crate) fn alert_lines(&mut self) {
         use std::hash::{Hash, Hasher};
-        let on = self.chart.style.alert_lines;
+        let on = self.chart.style.alert_lines || self.chart.style.alert_tags;
         let price_alerts = || {
             self.alerts.list.iter().filter_map(|(a, _)| match a.condition {
                 Condition::Price { value, .. } if on && a.active && a.symbol == self.chart.symbol.id => {
@@ -496,7 +523,7 @@ impl App {
         };
         let mut h = std::collections::hash_map::DefaultHasher::new();
         for (a, value) in price_alerts() {
-            (a.id, value.to_bits(), &a.name, &a.condition.summary()).hash(&mut h);
+            (a.id, value.to_bits(), &a.name, &a.message, &a.condition.summary()).hash(&mut h);
         }
         let sig = h.finish();
         if sig == self.chart.alerts_sig {
@@ -506,26 +533,67 @@ impl App {
             .map(|(a, value)| crate::chart::AlertLine {
                 id: a.id,
                 price: value,
-                label: if a.name.is_empty() {
-                    condition(&a.condition)
-                } else {
-                    a.name.clone()
-                },
+                label: title(a).map_or_else(|| condition(&a.condition), str::to_string),
             })
             .collect();
         self.chart.alerts = lines;
         self.chart.alerts_sig = sig;
     }
 
-    /// An alert line dragged to `price`: the alert watches that price now.
+    /// An alert line or tag dragged to `price`: the alert watches that
+    /// price now, and undo puts the old one back.
     pub(crate) fn move_alert(&mut self, id: i64, price: f64) {
-        let Some((a, _)) = self.alerts.list.iter().find(|(a, _)| a.id == id) else {
-            return;
-        };
+        if let Some(was) = self.set_alert_price(id, price)
+            && was != price
+        {
+            self.chart.push_alert_undo(id, was);
+        }
+    }
+
+    /// Sets a price alert's price; the price it had, or none when there's
+    /// no such price alert.
+    fn set_alert_price(&mut self, id: i64, price: f64) -> Option<f64> {
+        let (a, _) = self.alerts.list.iter().find(|(a, _)| a.id == id)?;
         let mut a = a.clone();
-        if let Condition::Price { value, .. } = &mut a.condition {
-            *value = price;
+        let Condition::Price { value, .. } = &mut a.condition else {
+            return None;
+        };
+        let was = std::mem::replace(value, price);
+        if was != price {
             self.save_alert(a);
+        }
+        Some(was)
+    }
+
+    /// Ctrl+Z (and the top bar's Undo): the chart's last step back, a
+    /// drawing change or an alert moved on the chart. An alert deleted since
+    /// is skipped, so a press always undoes something if it can.
+    pub(crate) fn undo_step(&mut self) {
+        while let Some(step) = self.chart.undo() {
+            match step {
+                crate::chart::Undone::Drawings => return,
+                crate::chart::Undone::AlertPrice(id, price) => {
+                    if let Some(was) = self.set_alert_price(id, price) {
+                        self.chart.kept_alert(true, id, was);
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    /// Ctrl+Y (and the top bar's Redo), the same way.
+    pub(crate) fn redo_step(&mut self) {
+        while let Some(step) = self.chart.redo() {
+            match step {
+                crate::chart::Undone::Drawings => return,
+                crate::chart::Undone::AlertPrice(id, price) => {
+                    if let Some(was) = self.set_alert_price(id, price) {
+                        self.chart.kept_alert(false, id, was);
+                        return;
+                    }
+                }
+            }
         }
     }
 
@@ -801,14 +869,15 @@ impl App {
                 } else {
                     (tr("Stopped"), t.text3)
                 };
-                // Name, what it watches, then its state: each line its own
-                // step down, with room above and below.
+                // Its message (else its name), what it watches with the
+                // ticker, then its state: each line its own step down, with
+                // room above and below. With neither, the ticker is the title.
                 let (y1, y2, y3) = (r.top() + 19.0, r.top() + 38.0, r.top() + 55.0);
                 p.circle_filled(pos2(r.left() + 13.0, y1), 3.5, c);
-                let name = if a.name.is_empty() {
-                    a.symbol.rsplit(':').next().unwrap_or(&a.symbol).to_string()
-                } else {
-                    a.name.clone()
+                let ticker = a.symbol.rsplit(':').next().unwrap_or(&a.symbol);
+                let (name, what) = match title(a) {
+                    Some(m) => (m.to_string(), condition_on(ticker, &a.condition)),
+                    None => (ticker.to_string(), condition(&a.condition)),
                 };
                 // Clear of the buttons that show on hover.
                 let room = r.width() - 28.0 - if inside { 84.0 } else { 8.0 };
@@ -816,7 +885,7 @@ impl App {
                 let name = crate::format::elide_to(p, &name, &font, room);
                 p.text(pos2(r.left() + 26.0, y1), Align2::LEFT_CENTER, name, font, t.text);
                 let font = theme::regular(12.5);
-                let what = crate::format::elide_to(p, &condition(&a.condition), &font, r.width() - 34.0);
+                let what = crate::format::elide_to(p, &what, &font, r.width() - 34.0);
                 p.text(pos2(r.left() + 26.0, y2), Align2::LEFT_CENTER, what, font, t.text2);
                 let (line, c) = match self.alerts.watcher.error(a.id) {
                     Some(e) if a.active => (trm(e).into_owned(), t.warn),
