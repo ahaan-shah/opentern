@@ -321,5 +321,14 @@ uses this path.
 
 Pine timeframe, session, multiline text, time and price each have Settings controls.
 Timestamps entered in Settings are saved as milliseconds. Exact defaults keep
-their exchange-local text and older saved timestamp text is still accepted. Interactive time and price markers and pairing
-are outside this Settings implementation.
+their exchange-local text and older saved timestamp text is still accepted.
+
+When a Pine study is selected, interactive time and price inputs show chart
+markers on the study's pane (the price pane for an overlay). A time and a
+price with the same group and inline key form a point if each is unique in
+that row. The markers use the study's inputs and don't affect scaling. Drag
+updates the inputs live, with the drawing magnet available for prices.
+When adding a script, place confirmed coordinates on the main chart before
+the confirmation dialog. Reset points places all coordinates in declaration
+order and applies them together at the end. Esc discards a reset, and closing
+its prompt suspends it until Reset points is picked again.

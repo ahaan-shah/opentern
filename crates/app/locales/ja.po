@@ -4638,6 +4638,9 @@ msgstr "チャート表示をリセット"
 msgid "Reset levels"
 msgstr "水準をリセット"
 
+msgid "Reset points"
+msgstr "ポイントをリセット"
+
 msgid "Reset settings"
 msgstr "設定をリセット"
 
@@ -4975,6 +4978,9 @@ msgstr "レイアウトを選択"
 
 msgid "Select none"
 msgstr "選択を解除"
+
+msgid "Select {0} on the chart"
+msgstr "チャートで{0}を選択"
 
 msgid "Sell"
 msgstr "売り"

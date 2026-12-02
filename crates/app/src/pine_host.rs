@@ -278,8 +278,14 @@ impl App {
             && pine.meta().inputs.iter().any(|spec| spec.presentation.confirm)
         {
             let run = self.scripts.remove(i);
-            let dialog = crate::dialogs::ConfirmInputs::new(run, pine.clone());
-            self.modal = Some(crate::dialogs::Modal::ConfirmInputs(Box::new(dialog)));
+            let dialog = Box::new(crate::dialogs::ConfirmInputs::new(run, pine.clone()));
+            if let Some(dialog) = self
+                .chart_ui
+                .input_markers
+                .start_confirm(dialog, pine.meta(), &self.chart.symbol.id)
+            {
+                self.modal = Some(crate::dialogs::Modal::ConfirmInputs(dialog));
+            }
             return true;
         }
         self.attach_script(i, script, None);
@@ -293,8 +299,12 @@ impl App {
         inputs: Inputs,
     ) {
         let i = self.scripts.len();
+        let interactive = crate::chart::input_markers::has_markers(script.meta());
         self.scripts.push(run);
         self.attach_script(i, Compiled::Pine(script), Some(inputs));
+        if interactive {
+            self.chart_ui.input_markers.select(self.scripts[i].uid);
+        }
     }
 
     fn attach_script(&mut self, i: usize, script: Compiled, confirmed: Option<Inputs>) {

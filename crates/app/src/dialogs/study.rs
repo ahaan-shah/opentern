@@ -90,6 +90,10 @@ impl ConfirmInputs {
         }
     }
 
+    pub(crate) fn place(&mut self, draft: Inputs) {
+        self.inputs.values.extend(draft.values);
+    }
+
     pub(crate) fn show(&mut self, ui: &mut Ui, app: &mut App, t: &Theme) -> Done {
         let Some((_, script)) = &self.pending else {
             return Done::Close;

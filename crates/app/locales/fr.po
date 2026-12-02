@@ -4638,6 +4638,9 @@ msgstr "Réinitialiser la vue"
 msgid "Reset levels"
 msgstr "Réinitialiser les niveaux"
 
+msgid "Reset points"
+msgstr "Réinitialiser les points"
+
 msgid "Reset settings"
 msgstr "Réinitialiser les paramètres"
 
@@ -4975,6 +4978,9 @@ msgstr "Choisir une disposition"
 
 msgid "Select none"
 msgstr "Ne rien sélectionner"
+
+msgid "Select {0} on the chart"
+msgstr "Sélectionner {0} sur le graphique"
 
 msgid "Sell"
 msgstr "Vendre"

@@ -4638,6 +4638,9 @@ msgstr ""
 msgid "Reset levels"
 msgstr ""
 
+msgid "Reset points"
+msgstr ""
+
 msgid "Reset settings"
 msgstr ""
 
@@ -4974,6 +4977,9 @@ msgid "Select layout"
 msgstr ""
 
 msgid "Select none"
+msgstr ""
+
+msgid "Select {0} on the chart"
 msgstr ""
 
 msgid "Sell"

@@ -4638,6 +4638,9 @@ msgstr "Сбросить вид графика"
 msgid "Reset levels"
 msgstr "Сбросить уровни"
 
+msgid "Reset points"
+msgstr "Сбросить точки"
+
 msgid "Reset settings"
 msgstr "Сбросить настройки"
 
@@ -4975,6 +4978,9 @@ msgstr "Выбрать макет"
 
 msgid "Select none"
 msgstr "Снять выбор"
+
+msgid "Select {0} on the chart"
+msgstr "Выберите {0} на графике"
 
 msgid "Sell"
 msgstr "Продать"

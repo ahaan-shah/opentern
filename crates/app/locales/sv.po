@@ -4638,6 +4638,9 @@ msgstr "Återställ diagramvyn"
 msgid "Reset levels"
 msgstr "Återställ nivåer"
 
+msgid "Reset points"
+msgstr "Återställ punkter"
+
 msgid "Reset settings"
 msgstr "Återställ inställningar"
 
@@ -4975,6 +4978,9 @@ msgstr "Välj layout"
 
 msgid "Select none"
 msgstr "Avmarkera alla"
+
+msgid "Select {0} on the chart"
+msgstr "Välj {0} i diagrammet"
 
 msgid "Sell"
 msgstr "Sälj"

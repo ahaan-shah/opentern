@@ -4638,6 +4638,9 @@ msgstr "Chartansicht zurücksetzen"
 msgid "Reset levels"
 msgstr "Niveaus zurücksetzen"
 
+msgid "Reset points"
+msgstr "Punkte zurücksetzen"
+
 msgid "Reset settings"
 msgstr "Einstellungen zurücksetzen"
 
@@ -4975,6 +4978,9 @@ msgstr "Layout wählen"
 
 msgid "Select none"
 msgstr "Keine auswählen"
+
+msgid "Select {0} on the chart"
+msgstr "{0} im Chart auswählen"
 
 msgid "Sell"
 msgstr "Verkaufen"
