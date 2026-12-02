@@ -1719,17 +1719,23 @@ mod tests {
             }
             assert!(d.texts().iter().any(|t| t == crate::i18n::tr("Price")), "{tab:?} draws");
         }
-        // A bid row a few rows under the market.
+        // A bid row well under the market: the demo book keeps moving, and
+        // a row just under it can fill, or end up above the price (a stop,
+        // not a limit), before the test looks. Only the ladder's own price
+        // column counts, not other numbers on screen.
         let best = d.app.dom.feed.as_ref().unwrap().snapshot().bids[0].0;
         let bids_x = d.text_rects(crate::i18n::tr("Bids"))[0].center().x;
-        let row = d
+        let price = d.text_rects(crate::i18n::tr("Price"))[0];
+        let mut below: Vec<(f64, f32)> = d
             .labelled_rects()
             .into_iter()
-            .filter_map(|(s, r, _)| s.parse::<f64>().ok().map(|p| (p, r)))
+            .filter(|(_, r, _)| (r.center().x - price.center().x).abs() < 40.0 && r.top() > price.bottom())
+            .filter_map(|(s, r, _)| s.parse::<f64>().ok().map(|p| (p, r.center().y)))
             .filter(|(p, _)| *p < best - 1e-9)
-            .max_by(|a, b| a.0.total_cmp(&b.0))
-            .map(|(p, r)| (p, r.center().y))
-            .expect("a bid row");
+            .collect();
+        below.sort_by(|a, b| b.0.total_cmp(&a.0));
+        assert!(below.len() > 8, "the ladder shows rows under the market: {below:?}");
+        let row = below[8];
         let at = egui::pos2(bids_x, row.1);
         d.click(at);
         assert!(d.app.paper.account.orders.is_empty(), "Trade is off");
