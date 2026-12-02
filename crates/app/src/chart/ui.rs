@@ -2,6 +2,7 @@
 //! paints series, studies, crosshair, legend and scale labels, the way
 //! TradingView arranges them.
 
+use super::input_markers::InputMarkers;
 use super::paint::{self, XMap, YMap, band_quad, polyline, rect_mesh, snap, styled_hline, styled_vline};
 use super::scale;
 use super::style::{Palette, SeriesKind, c32};
@@ -25,6 +26,8 @@ const LEGEND_ROW: f32 = 20.0;
 #[derive(Clone, Debug, PartialEq)]
 pub enum Action {
     StudySettings(u64),
+    SelectStudy(u64),
+    ConfirmStudyInputs,
     RemoveStudy(u64),
     StudyMenu(u64, Pos2),
     /// The legend's code button: open the study's source in the editor.
@@ -69,6 +72,7 @@ pub enum Action {
 /// Interaction state that isn't worth saving.
 pub struct ChartUi {
     pub draw: super::drawing_ui::DrawUi,
+    pub(crate) input_markers: InputMarkers,
     /// Where the main pane was last frame (the drawing toolbar sits on it).
     pub main_rect: Rect,
     /// The bar under the crosshair (for the data window).
@@ -100,6 +104,7 @@ impl Default for ChartUi {
     fn default() -> Self {
         ChartUi {
             draw: Default::default(),
+            input_markers: Default::default(),
             main_rect: Rect::NOTHING,
             hover_index: None,
             scale_drag: None,
@@ -117,13 +122,13 @@ impl Default for ChartUi {
 }
 
 /// One pane's place on screen and value range this frame.
-struct PaneGeo {
-    rect: Rect,
-    y: YMap,
+pub(super) struct PaneGeo {
+    pub(super) rect: Rect,
+    pub(super) y: YMap,
     /// Decimals (or volume style) for this pane's labels.
-    format: Format,
+    pub(super) format: Format,
     /// Base value for percent mode (main pane only).
-    pct_base: Option<f64>,
+    pub(super) pct_base: Option<f64>,
 }
 
 /// How long until a countdown showing `left` ms (whole seconds, rounded
@@ -190,7 +195,7 @@ fn zoom_price(scale: &mut PaneScale, log: bool, factor: f64) {
     (scale.lo, scale.hi) = if log { (lo.exp(), hi.exp()) } else { (lo, hi) };
 }
 
-fn value_format(chart: &Chart, f: Format) -> impl Fn(f64) -> String {
+pub(super) fn value_format(chart: &Chart, f: Format) -> impl Fn(f64) -> String {
     let p = chart.precision();
     let market = format::market_of(&chart.symbol);
     move |v: f64| match f {
@@ -716,15 +721,29 @@ pub fn show(
         }
     }
 
+    // Placement owns chart clicks until it finishes or is suspended.
+    cui.input_markers.validate(chart);
+    let placing = interactive && cui.input_markers.is_placing();
+    let interactive = interactive && !placing;
+
     // ---- interaction
-    let pointer = ui.ctx().pointer_hover_pos().filter(|_| interactive);
+    let pointer = ui.ctx().pointer_hover_pos().filter(|_| interactive || placing);
     let sense = |s: Sense| if interactive { s } else { Sense::hover() };
-    let plot_resp = ui.interact(
-        plot_all,
-        Id::new(("chart-plot", chart.id)),
-        sense(Sense::click_and_drag()),
+    let plot_sense = if interactive || placing {
+        Sense::click_and_drag()
+    } else {
+        Sense::hover()
+    };
+    let plot_resp = ui.interact(plot_all, Id::new(("chart-plot", chart.id)), plot_sense);
+    let choosing = chart.replay.as_ref().is_some_and(|r| r.selecting);
+    let markers_used = cui.input_markers.drag(
+        ui,
+        chart,
+        &geos,
+        x,
+        interactive && n > 0 && !choosing && !tools.tool.is_drawing() && !cui.draw.busy(),
+        tools.magnet,
     );
-    // Drawings get the pointer first on the main pane.
     let main_x = XMap {
         right: plot_all.right(),
         right_index: chart.view.right,
@@ -834,7 +853,6 @@ pub fn show(
             }
         }
     }
-    let choosing = chart.replay.as_ref().is_some_and(|r| r.selecting);
     // The "+" at the crosshair's height, by the price scale: it follows the
     // pointer and wins the press over the plot, like the paper tags.
     let mut plus: Option<(Rect, f32)> = None;
@@ -872,7 +890,8 @@ pub fn show(
         plus_used = resp.hovered() || resp.is_pointer_button_down_on() || resp.clicked();
         plus = Some((r, motion::hover(&resp)));
     }
-    let drawing_used = !paper_used
+    let drawing_used = !markers_used
+        && !paper_used
         && !alert_used
         && !plus_used
         && interactive
@@ -892,7 +911,18 @@ pub fn show(
     if (tools.tool.is_drawing() || tools.tool == super::draw::Tool::Measure) && interactive {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
     }
-    if plot_resp.dragged() && !drawing_used && !paper_used && !plus_used && !alert_used {
+    if interactive
+        && plot_resp.clicked_by(egui::PointerButton::Primary)
+        && !markers_used
+        && !drawing_used
+        && !paper_used
+        && !alert_used
+        && !plus_used
+        && !choosing
+    {
+        cui.input_markers.select(None);
+    }
+    if plot_resp.dragged() && !markers_used && !drawing_used && !paper_used && !plus_used && !alert_used {
         let d = plot_resp.drag_delta();
         chart.view.right -= (d.x / chart.view.bar_w) as f64;
         // Dragging vertically pans the price only once autoscale is off
@@ -912,7 +942,8 @@ pub fn show(
             pane.scale.hi = hi;
         }
     }
-    if plot_resp.secondary_clicked()
+    if interactive
+        && plot_resp.secondary_clicked()
         && !alert_used
         && let Some(p) = plot_resp.interact_pointer_pos()
     {
@@ -927,7 +958,7 @@ pub fn show(
             .map(|g| (g.y.value(p.y) / tick).round() * tick);
         actions.push(Action::ChartMenu { pos: p, price });
     }
-    if plot_resp.hovered() && interactive {
+    if plot_resp.hovered() && (interactive || placing) {
         let (scroll, zoom) = ui.input(|i| (i.smooth_scroll_delta, i.zoom_delta()));
         let mut factor = zoom;
         if scroll.y != 0.0 {
@@ -1846,7 +1877,8 @@ pub fn show(
         }
     }
     // ---- bar replay: choosing where to start
-    if choosing
+    if !placing
+        && choosing
         && let Some(hi) = hover_idx
         && n > 0
     {
@@ -1867,6 +1899,9 @@ pub fn show(
         }
     }
 
+    if n > 0 {
+        cui.input_markers.paint(ui, chart, &geos, x, scale_col, time_axis, t);
+    }
     // ---- legend
     let legend_idx = hover_idx
         .filter(|i| *i >= 0.0 && (*i as usize) < n)
@@ -1874,7 +1909,21 @@ pub fn show(
         .or(n.checked_sub(1));
     cui.hover_index = legend_idx;
     if !chart.symbol.id.is_empty() {
-        legend(ui, chart, &geos, legend_idx, &pal, t, &mut actions, tools.logos);
+        if placing {
+            let mut display = ui.new_child(egui::UiBuilder::new().disabled());
+            legend(
+                &mut display,
+                chart,
+                &geos,
+                legend_idx,
+                &pal,
+                t,
+                &mut actions,
+                tools.logos,
+            );
+        } else {
+            legend(ui, chart, &geos, legend_idx, &pal, t, &mut actions, tools.logos);
+        }
     }
     if let Some(g) = geos.first() {
         super::drawing_ui::paint_measure(&painter, chart, &cui.draw, x, g.y, g.rect);
@@ -1972,10 +2021,18 @@ pub fn show(
             chart.view.right = chart.last_index() + super::RIGHT_MARGIN;
         }
     }
-    if chart.replay.is_some()
+    if !placing
+        && chart.replay.is_some()
         && let Some(g) = geos.first()
     {
         super::replay::controls(ui, chart, t, g.rect);
+    }
+    if placing
+        && cui
+            .input_markers
+            .place(ui, chart, &geos, &plot_resp, x, t, tools.magnet)
+    {
+        actions.push(Action::ConfirmStudyInputs);
     }
     let _ = scale_resp;
     actions
@@ -4080,6 +4137,8 @@ fn legend(
             }
             if title_resp.double_clicked() {
                 actions.push(Action::StudySettings(uid));
+            } else if title_resp.clicked() {
+                actions.push(Action::SelectStudy(uid));
             }
             if title_resp.secondary_clicked() {
                 actions.push(Action::StudyMenu(uid, title_rect.left_bottom()));

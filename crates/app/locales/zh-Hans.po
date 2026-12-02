@@ -4638,6 +4638,9 @@ msgstr "重置图表视图"
 msgid "Reset levels"
 msgstr "重置价位"
 
+msgid "Reset points"
+msgstr "重置点"
+
 msgid "Reset settings"
 msgstr "重置设置"
 
@@ -4975,6 +4978,9 @@ msgstr "选择布局"
 
 msgid "Select none"
 msgstr "全不选"
+
+msgid "Select {0} on the chart"
+msgstr "在图表上选择{0}"
 
 msgid "Sell"
 msgstr "卖出"

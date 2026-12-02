@@ -640,6 +640,9 @@ plot(base + extra + o)
         d.frame(vec![]);
         assert!(d.app.chart.studies.iter().all(|s| s.meta().id != "pine:phase1.pine"));
         assert!(d.app.scripts.iter().all(|r| r.file != "phase1.pine"));
+        assert!(d.app.modal.is_none());
+        d.click(d.at(0.65, 0.4));
+        d.click(d.at(0.70, 0.55));
         assert!(d.text_rect("First required").is_some());
         assert!(d.text_rect("Second required").is_some());
         assert!(d.text_rect("Adjustable price").is_none());
@@ -652,6 +655,8 @@ plot(base + extra + o)
         assert!(d.app.chart.studies.iter().all(|s| s.meta().id != "pine:phase1.pine"));
         assert!(d.app.add_script("phase1.pine"));
         d.frame(vec![]);
+        d.click(d.at(0.65, 0.4));
+        d.click(d.at(0.70, 0.55));
         click(&mut d, "227");
         d.key(Key::ArrowUp, Modifiers::NONE);
         click(&mut d, "5.5");

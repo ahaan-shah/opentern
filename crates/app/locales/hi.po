@@ -4638,6 +4638,9 @@ msgstr "चार्ट व्यू रीसेट करें"
 msgid "Reset levels"
 msgstr "स्तर रीसेट करें"
 
+msgid "Reset points"
+msgstr "बिंदु रीसेट करें"
+
 msgid "Reset settings"
 msgstr "सेटिंग्स रीसेट करें"
 
@@ -4975,6 +4978,9 @@ msgstr "लेआउट चुनें"
 
 msgid "Select none"
 msgstr "कुछ न चुनें"
+
+msgid "Select {0} on the chart"
+msgstr "चार्ट पर {0} चुनें"
 
 msgid "Sell"
 msgstr "बेचें"
