@@ -6949,6 +6949,18 @@ msgstr "{study} : tout appel alert()"
 msgid "{text}\n{0}\nEarlier prices adjusted"
 msgstr "{text}\n{0}\nPrix antérieurs ajustés"
 
+msgid "{ticker} price {0} the line"
+msgstr "{ticker} prix {0} la ligne"
+
+msgid "{ticker} price {0} {1}"
+msgstr "{ticker} prix {0} {1}"
+
+msgid "{ticker} {study}: any alert() call"
+msgstr "{ticker} {study} : tout appel alert()"
+
+msgid "{ticker} {title} {0} the price"
+msgstr "{ticker} {title} {0} le prix"
+
 msgid "{tip}\nClick to put the best of these on the chart"
 msgstr "{tip}\nCliquez pour appliquer les meilleurs au graphique"
 

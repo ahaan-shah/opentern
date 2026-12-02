@@ -105,5 +105,8 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   the tags' rects as last painted, made clickable after the scale's own response so
   they win the press). The menu closes on a press only over a layer below
   `Order::Foreground` (`layer_id_at`), so the colour picker and tooltips never close it.
+- **List titles** (Alerts panel): `title(a)` = the message's first line, else the name; the line
+  under it is `condition_on` ("SPX price crossing 7788.6"). With neither, the ticker is the title
+  and the condition has no ticker. The scale tag's hover name uses `title` too.
 - **Delete all** (Alerts panel, the bin beside "+"): the first click arms it for 4 s
   (a red "Delete all"; Esc disarms), the second deletes every alert.

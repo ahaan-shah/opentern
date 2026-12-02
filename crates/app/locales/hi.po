@@ -6949,6 +6949,18 @@ msgstr "{study}: कोई भी alert() कॉल"
 msgid "{text}\n{0}\nEarlier prices adjusted"
 msgstr "{text}\n{0}\nपिछले भाव समायोजित"
 
+msgid "{ticker} price {0} the line"
+msgstr "{ticker} भाव रेखा को {0}"
+
+msgid "{ticker} price {0} {1}"
+msgstr "{ticker} भाव {0} {1}"
+
+msgid "{ticker} {study}: any alert() call"
+msgstr "{ticker} {study}: कोई भी alert() कॉल"
+
+msgid "{ticker} {title} {0} the price"
+msgstr "{ticker} {title} {0} भाव"
+
 msgid "{tip}\nClick to put the best of these on the chart"
 msgstr "{tip}\nइनमें से सर्वोत्तम चार्ट पर लगाने के लिए क्लिक करें"
 

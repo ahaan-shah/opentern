@@ -3226,6 +3226,36 @@ mod formula_tests {
         assert!(d.app.chart.panes.iter().all(|p| p.weight > 0.0));
     }
 
+    /// The Alerts panel titles each alert by its message, its ticker leading
+    /// the condition below; one without a message keeps the ticker as title.
+    #[test]
+    fn alerts_are_titled_by_their_message() {
+        use opentern_engine::alerts::{Alert, Condition, Op};
+        let mut d = Driver::new("alert-titles");
+        d.app.layout.widget = Some(crate::shell::Widget::Alerts);
+        for (message, value) in [("Breakout: check the volume\nsecond line", 80000.0), ("", 70000.0)] {
+            d.app.save_alert(Alert {
+                symbol: "BINANCE:BTCUSDT".into(),
+                message: message.into(),
+                condition: Condition::Price {
+                    op: Op::Crossing,
+                    value,
+                },
+                active: true,
+                ..Alert::default()
+            });
+        }
+        for _ in 0..10 {
+            d.frame(vec![]);
+        }
+        let texts = d.texts();
+        assert!(texts.iter().any(|s| s == "Breakout: check the volume"), "{texts:?}");
+        assert!(!texts.iter().any(|s| s.contains("second line")), "only the first line");
+        assert!(texts.iter().any(|s| s == "BTCUSDT price crossing 80000"), "{texts:?}");
+        assert!(texts.iter().any(|s| s == "BTCUSDT"), "no message: the ticker");
+        assert!(texts.iter().any(|s| s == "Price crossing 70000"), "{texts:?}");
+    }
+
     /// The Alerts panel's history button shows what fired, and back.
     #[test]
     fn alert_history_is_in_the_alerts_panel() {

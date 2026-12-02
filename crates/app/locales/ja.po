@@ -6949,6 +6949,18 @@ msgstr "{study}: 任意のalert()呼び出し"
 msgid "{text}\n{0}\nEarlier prices adjusted"
 msgstr "{text}\n{0}\n過去の価格は調整済み"
 
+msgid "{ticker} price {0} the line"
+msgstr "{ticker} 価格 {0} ライン"
+
+msgid "{ticker} price {0} {1}"
+msgstr "{ticker} 価格 {0} {1}"
+
+msgid "{ticker} {study}: any alert() call"
+msgstr "{ticker} {study}: 任意のalert()呼び出し"
+
+msgid "{ticker} {title} {0} the price"
+msgstr "{ticker} {title} {0} 価格"
+
 msgid "{tip}\nClick to put the best of these on the chart"
 msgstr "{tip}\nクリックで最良の値をチャートに適用"
 
