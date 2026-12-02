@@ -590,6 +590,9 @@ msgstr ""
 msgid "Auto Fib Retracement"
 msgstr ""
 
+msgid "Auto fits the candles; indicators far from the price go off screen"
+msgstr ""
+
 msgid "Auto-center"
 msgstr ""
 
@@ -4881,6 +4884,12 @@ msgid "Saved."
 msgstr ""
 
 msgid "Scale and more"
+msgstr ""
+
+msgid "Scale price chart only"
+msgstr ""
+
+msgid "Scale settings"
 msgstr ""
 
 msgid "Scales"

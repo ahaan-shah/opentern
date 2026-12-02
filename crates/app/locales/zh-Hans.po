@@ -590,6 +590,9 @@ msgstr "自动斐波那契扩展"
 msgid "Auto Fib Retracement"
 msgstr "自动斐波那契回撤"
 
+msgid "Auto fits the candles; indicators far from the price go off screen"
+msgstr "自动只适配K线；偏离价格的指标会在屏幕之外"
+
 msgid "Auto-center"
 msgstr "自动居中"
 
@@ -4882,6 +4885,12 @@ msgstr "已保存。"
 
 msgid "Scale and more"
 msgstr "刻度及更多"
+
+msgid "Scale price chart only"
+msgstr "仅缩放价格图表"
+
+msgid "Scale settings"
+msgstr "刻度设置"
 
 msgid "Scales"
 msgstr "刻度"

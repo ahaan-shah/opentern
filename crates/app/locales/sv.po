@@ -590,6 +590,9 @@ msgstr "Automatisk Fib-förlängning"
 msgid "Auto Fib Retracement"
 msgstr "Automatisk Fib-rekyl"
 
+msgid "Auto fits the candles; indicators far from the price go off screen"
+msgstr "Auto anpassar sig efter ljusen; indikatorer långt från priset hamnar utanför skärmen"
+
 msgid "Auto-center"
 msgstr "Centrera automatiskt"
 
@@ -4882,6 +4885,12 @@ msgstr "Sparat."
 
 msgid "Scale and more"
 msgstr "Skala med mera"
+
+msgid "Scale price chart only"
+msgstr "Skala endast prisdiagrammet"
+
+msgid "Scale settings"
+msgstr "Skalinställningar"
 
 msgid "Scales"
 msgstr "Skalor"

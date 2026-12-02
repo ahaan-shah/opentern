@@ -590,6 +590,9 @@ msgstr "Extensión Fib automática"
 msgid "Auto Fib Retracement"
 msgstr "Retroceso Fib automático"
 
+msgid "Auto fits the candles; indicators far from the price go off screen"
+msgstr "Auto se ajusta a las velas; los indicadores lejos del precio quedan fuera de la pantalla"
+
 msgid "Auto-center"
 msgstr "Centrar solo"
 
@@ -4882,6 +4885,12 @@ msgstr "Guardado."
 
 msgid "Scale and more"
 msgstr "Escala y más"
+
+msgid "Scale price chart only"
+msgstr "Escalar solo el gráfico de precios"
+
+msgid "Scale settings"
+msgstr "Ajustes de escala"
 
 msgid "Scales"
 msgstr "Escalas"

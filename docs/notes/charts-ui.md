@@ -479,3 +479,12 @@ weekday names through `i18n::date`). The maintainer's rule: **every typed date i
 gets one beside it.** Today that's Pine `input.time` (`study_inputs::time_input`, in study
 Settings and the screener's script settings). Keep it above `widgets.rs`'s tests module:
 the translation extractor stops there. Still: `OPENTERN_STILL=…,calendar`.
+
+## Price scale menu (Dec 2026, issue #26)
+Right-click on the main pane's price scale (`Action::ScaleMenu`) opens `App::scale_menu`, framed
+as the chart's right-click menu: checkboxes for Auto, **Scale price chart only**
+(`ChartStyle::price_only`), Log and Percent (the A, L, % buttons), then Scale settings
+(`ChartSettings::scales`, the Scales tab, which has the same checkbox). Toggles keep it open.
+With `price_only`, autoscale on the main pane skips every study (plots, drawings, labels);
+compared symbols still count; panes below keep fitting their own plots. Turning it on
+switches auto back on. The agent: `chart_view scale {price_only}`. Still: `scale-menu`.

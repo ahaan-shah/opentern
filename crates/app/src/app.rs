@@ -83,6 +83,8 @@ pub struct App {
     pub ws: crate::workspaces::Workspaces,
     /// The chart's right-click menu: (chart, where, the price there).
     pub chart_menu: Option<(u64, egui::Pos2, Option<f64>)>,
+    /// The price scale's right-click menu: on which chart, where.
+    pub scale_menu: Option<(u64, egui::Pos2)>,
     /// The Settings page, when open (it takes the chart area).
     pub settings: Option<crate::settings::SettingsPage>,
     pub scripts: Vec<crate::scripting::ScriptRun>,
@@ -133,6 +135,8 @@ pub struct App {
     still_alert_menu: bool,
     /// `chart-menu`: the chart's right-click menu, once bars are in.
     still_chart_menu: bool,
+    /// `scale-menu`: the price scale's right-click menu.
+    still_scale_menu: bool,
     /// `workspaces`: three more workspaces in the row (one renamed).
     still_workspaces: Option<String>,
     /// `OPENTERN_STILL=fib` (or `fib:levels`): a selected Fib retracement
@@ -300,6 +304,7 @@ impl App {
             price_menu: None,
             alert_menu: None,
             chart_menu: None,
+            scale_menu: None,
             ws: Default::default(),
             settings: None,
             scripts: Vec::new(),
@@ -330,6 +335,7 @@ impl App {
             still_select: None,
             still_alert_menu: false,
             still_chart_menu: false,
+            still_scale_menu: false,
             still_workspaces: None,
             still_fib: None,
             still_tool: None,
@@ -567,6 +573,8 @@ impl App {
                 self.still_chart_menu = true;
             } else if let Some(id) = part.strip_prefix("select:") {
                 self.still_select = Some(id.to_string());
+            } else if part == "scale-menu" {
+                self.still_scale_menu = true;
             } else if part == "calendar" {
                 // The first date picker opens itself (`widgets::date_picker`).
             } else if part == "alerts" {
@@ -1270,6 +1278,7 @@ impl App {
                     self.modal = Some(Modal::Symbol(crate::dialogs::SymbolSearch::new("")));
                 }
                 Action::ChartMenu { pos, price } => self.chart_menu = Some((self.chart.id, pos, price)),
+                Action::ScaleMenu(pos) => self.scale_menu = Some((self.chart.id, pos)),
                 Action::MoveAlert(id, price) => self.move_alert(id, price),
                 Action::EditAlert(id) => {
                     if let Some((a, _)) = self.alerts.list.iter().find(|(a, _)| a.id == id) {
@@ -1345,6 +1354,103 @@ impl App {
     /// reset the view, copy the price, add an alert there, remove the
     /// drawings (undo brings them back) or the indicators (asks once:
     /// there's no undo for those), and Chart settings.
+    /// The price scale's right-click menu, as on TradingView: auto, scale
+    /// the price chart only, log and percent (the A, L and % under the
+    /// scale), then Scale settings. Toggles keep it open.
+    fn scale_menu(&mut self, ctx: &egui::Context) {
+        let Some((chart, pos)) = self.scale_menu else {
+            return;
+        };
+        if chart != self.chart.id {
+            self.scale_menu = None;
+            return;
+        }
+        use crate::icons::ph;
+        use crate::widgets as w;
+        let t = self.t();
+        let mut auto = self.chart.panes.first().is_some_and(|p| p.scale.auto);
+        let mut price_only = self.chart.style.price_only;
+        let mut log = self.chart.log;
+        let mut percent = self.chart.percent;
+        let mut settings = false;
+        // Opened by the pointer at the scale: it opens to the left, so it
+        // stays on the window.
+        let area = egui::Area::new(egui::Id::new("scale-menu"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(pos + egui::vec2(2.0, 2.0))
+            .pivot(egui::Align2::RIGHT_TOP)
+            .constrain(true)
+            .show(ctx, |ui| {
+                let frame = egui::Frame::new()
+                    .fill(t.popup())
+                    .stroke(crate::dialogs::border_stroke(&t))
+                    .corner_radius(egui::CornerRadius::same(12))
+                    .inner_margin(egui::Margin::same(6))
+                    .shadow(egui::Shadow {
+                        offset: [0, 10],
+                        blur: 28,
+                        spread: 0,
+                        color: t.shadow(),
+                    });
+                frame.show(ui, |ui| {
+                    let slots = crate::dialogs::sheen_slots(ui);
+                    ui.spacing_mut().item_spacing.y = 1.0;
+                    ui.set_width(w::menu_row_width(ui, true, tr("Auto (fits data to screen)"), "", 0.0).max(220.0));
+                    w::checkbox(ui, &mut auto, tr("Auto (fits data to screen)"));
+                    w::checkbox(ui, &mut price_only, tr("Scale price chart only"))
+                        .on_hover_text(tr("Auto fits the candles; indicators far from the price go off screen"));
+                    w::checkbox(ui, &mut log, tr("Log scale"));
+                    w::checkbox(ui, &mut percent, tr("Percent scale"));
+                    w::menu_rule(ui, &t);
+                    if w::menu_item(ui, &t, Some(ph::GEAR_SIX), tr("Scale settings"), "", false).clicked() {
+                        settings = true;
+                    }
+                    let inside = ui.min_rect().expand(6.0);
+                    crate::dialogs::sheen(ui, &t, &slots[..slots.len() - 1], inside, 11);
+                    let border = crate::dialogs::border_stroke(&t);
+                    ui.painter().set(
+                        slots[slots.len() - 1],
+                        egui::Shape::Rect(egui::epaint::RectShape::new(
+                            inside.expand(border.width),
+                            egui::CornerRadius::same(12),
+                            egui::Color32::TRANSPARENT,
+                            border,
+                            egui::StrokeKind::Inside,
+                        )),
+                    );
+                });
+            });
+        if auto != self.chart.panes.first().is_some_and(|p| p.scale.auto) {
+            self.toggle_auto_scale();
+        }
+        if price_only != self.chart.style.price_only {
+            let mut s = self.chart.style.clone();
+            s.price_only = price_only;
+            if price_only && let Some(p) = self.chart.panes.first_mut() {
+                // Turning it on means "fit the candles": auto again.
+                p.scale.auto = true;
+            }
+            self.set_chart_style(s);
+        }
+        if log != self.chart.log {
+            self.toggle_log_scale();
+        }
+        if percent != self.chart.percent {
+            self.toggle_percent_scale();
+        }
+        if settings {
+            self.scale_menu = None;
+            self.modal = Some(Modal::ChartSettings(crate::dialogs::ChartSettings::scales(self)));
+            return;
+        }
+        let outside = ctx
+            .input(|i| i.pointer.any_pressed().then(|| i.pointer.interact_pos()).flatten())
+            .is_some_and(|p| !area.response.rect.contains(p));
+        if outside || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.scale_menu = None;
+        }
+    }
+
     fn chart_menu(&mut self, ctx: &egui::Context) {
         let Some((chart, pos, price)) = self.chart_menu else {
             return;
@@ -1858,6 +1964,11 @@ impl App {
                 }
                 _ => {}
             }
+        }
+        if self.still_scale_menu && !self.chart.bars.is_empty() {
+            self.still_scale_menu = false;
+            let at = egui::pos2(self.grid_rect.right() - 30.0, self.grid_rect.top() + 160.0);
+            self.scale_menu = Some((self.chart.id, at));
         }
         if self.still_chart_menu
             && let Some(b) = self.chart.bars.last()
@@ -2577,6 +2688,7 @@ impl App {
         self.price_menu(&ctx);
         self.alert_line_menu(&ctx);
         self.chart_menu(&ctx);
+        self.scale_menu(&ctx);
         self.autosave(false);
         self.save_drawings(false);
         self.onboarding_overlay(&ctx);

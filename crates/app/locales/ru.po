@@ -590,6 +590,9 @@ msgstr "Авторасширение Фибоначчи"
 msgid "Auto Fib Retracement"
 msgstr "Автокоррекция Фибоначчи"
 
+msgid "Auto fits the candles; indicators far from the price go off screen"
+msgstr "Авто подстраивается под свечи; индикаторы далеко от цены уходят за экран"
+
 msgid "Auto-center"
 msgstr "Автоцентровка"
 
@@ -4882,6 +4885,12 @@ msgstr "Сохранено."
 
 msgid "Scale and more"
 msgstr "Шкала и прочее"
+
+msgid "Scale price chart only"
+msgstr "Масштабировать только график цены"
+
+msgid "Scale settings"
+msgstr "Настройки шкалы"
 
 msgid "Scales"
 msgstr "Шкалы"

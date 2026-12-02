@@ -590,6 +590,9 @@ msgstr "ऑटो फ़िब एक्सटेंशन"
 msgid "Auto Fib Retracement"
 msgstr "ऑटो फ़िब रिट्रेसमेंट"
 
+msgid "Auto fits the candles; indicators far from the price go off screen"
+msgstr "ऑटो केवल कैंडल्स पर फ़िट होता है; भाव से दूर के इंडिकेटर स्क्रीन से बाहर रहते हैं"
+
 msgid "Auto-center"
 msgstr "अपने आप बीच में"
 
@@ -4882,6 +4885,12 @@ msgstr "सहेजा गया।"
 
 msgid "Scale and more"
 msgstr "स्केल और अन्य"
+
+msgid "Scale price chart only"
+msgstr "केवल प्राइस चार्ट को स्केल करें"
+
+msgid "Scale settings"
+msgstr "स्केल सेटिंग्स"
 
 msgid "Scales"
 msgstr "स्केल"

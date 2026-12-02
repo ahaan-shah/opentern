@@ -570,9 +570,14 @@ impl App {
                 {
                     p.scale.auto = v;
                 }
+                if let Some(v) = flag(a, "price_only") {
+                    let mut s = self.chart.style.clone();
+                    s.price_only = v;
+                    self.set_chart_style(s);
+                }
                 self.chart.touch();
                 text(format!(
-                    "Scale: {}{}.",
+                    "Scale: {}{}{}.",
                     if self.chart.log {
                         "log"
                     } else if self.chart.percent {
@@ -582,6 +587,11 @@ impl App {
                     },
                     if self.chart.panes.first().is_some_and(|p| p.scale.auto) {
                         ", auto"
+                    } else {
+                        ""
+                    },
+                    if self.chart.style.price_only {
+                        ", price chart only"
                     } else {
                         ""
                     }

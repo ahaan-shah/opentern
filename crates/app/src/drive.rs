@@ -556,6 +556,49 @@ mod tests {
         assert_eq!(d.app.panics, 0);
     }
 
+    /// Right-click on the price scale opens its menu; "Scale price chart
+    /// only" fits the candles and leaves a far-off indicator off screen.
+    #[test]
+    fn scale_price_chart_only_fits_the_candles() {
+        let mut d = Driver::new("price-only");
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("far.pine"),
+            "//@version=6\nindicator(\"Far\", overlay = true)\nplot(close * 1.5, \"Far line\")\n",
+        )
+        .unwrap();
+        d.app.add_script("far.pine");
+        for _ in 0..5 {
+            d.frame(vec![]);
+        }
+        // The far line sits at 1.5× the price; the candles in view stay
+        // well within a third of the last close.
+        let close = d.app.chart.bars.last().unwrap().close;
+        let hi = d.app.chart.panes[0].scale.hi;
+        assert!(hi > close * 1.45, "the far line stretches the scale: {hi} vs {close}");
+        // The menu, from a right-click on the scale.
+        let main = d.app.chart_ui.main_rect;
+        d.right_click(egui::pos2(main.right() + 20.0, main.center().y));
+        d.frame(vec![]);
+        assert!(d.app.scale_menu.is_some(), "the menu opens");
+        let item = d.text_rect(crate::i18n::tr("Scale price chart only")).expect("its row");
+        d.click(item.center());
+        d.frame(vec![]);
+        assert!(d.app.chart.style.price_only, "ticked");
+        assert!(d.app.scale_menu.is_some(), "toggles keep the menu open");
+        let hi = d.app.chart.panes[0].scale.hi;
+        assert!(hi < close * 1.3, "fits the candles: {hi} vs {close}");
+        assert!(
+            d.app.chart.studies.iter().any(|s| s.meta().id == "pine:far.pine"),
+            "the indicator stays"
+        );
+        // Escape closes it.
+        d.key(Key::Escape, Modifiers::NONE);
+        assert!(d.app.scale_menu.is_none());
+        assert_eq!(d.app.panics, 0);
+    }
+
     #[test]
     fn alert_lines_show_move_and_open_their_menu() {
         use crate::i18n::tr;

@@ -50,6 +50,14 @@ impl ChartSettings {
         }
     }
 
+    /// Open on the Scales tab (the price scale's menu → Scale settings).
+    pub fn scales(app: &App) -> ChartSettings {
+        ChartSettings {
+            tab: Tab::Scales,
+            ..ChartSettings::new(app)
+        }
+    }
+
     pub fn cancel(&self, app: &mut App) {
         app.set_chart_style(self.orig.clone());
         app.set_ext(self.orig_ext);
@@ -536,6 +544,7 @@ fn scales_tab(ui: &mut Ui, t: &Theme, s: &mut ChartStyle) -> bool {
     let mut changed = false;
     section(ui, t, tr("Price scale"));
     for (v, label) in [
+        (&mut s.price_only, tr("Scale price chart only")),
         (&mut s.last_price_label, tr("Symbol last price label")),
         (&mut s.last_price_line, tr("Symbol last price line")),
         (&mut s.countdown, tr("Countdown to bar close")),

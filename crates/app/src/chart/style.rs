@@ -172,6 +172,10 @@ pub struct ChartStyle {
     pub ext_price_line: bool,
     pub study_labels: bool,
     pub high_low_labels: bool,
+    /// Auto-scaling fits the main price scale to the candles only
+    /// (TradingView's "Scale price chart only"): indicators still draw,
+    /// and parts of them far from the price sit off screen.
+    pub price_only: bool,
     /// Active price alerts as a tag (alarm clock and price) on the price scale
     /// (click one to edit its alert, drag it to move it). On by default.
     pub alert_tags: bool,
@@ -306,6 +310,7 @@ impl Default for ChartStyle {
             ext_price_line: true,
             study_labels: true,
             high_low_labels: false,
+            price_only: false,
             alert_tags: true,
             alert_lines: false,
             alert_color: Rgba::hex(0xFF9800),

@@ -590,6 +590,9 @@ msgstr "自動フィボエクステンション"
 msgid "Auto Fib Retracement"
 msgstr "自動フィボリトレースメント"
 
+msgid "Auto fits the candles; indicators far from the price go off screen"
+msgstr "自動はローソク足に合わせます。価格から外れたインジケーターは画面外になります"
+
 msgid "Auto-center"
 msgstr "自動で中央に"
 
@@ -4882,6 +4885,12 @@ msgstr "保存しました。"
 
 msgid "Scale and more"
 msgstr "スケールなど"
+
+msgid "Scale price chart only"
+msgstr "価格チャートのみをスケール"
+
+msgid "Scale settings"
+msgstr "スケール設定"
 
 msgid "Scales"
 msgstr "スケール"

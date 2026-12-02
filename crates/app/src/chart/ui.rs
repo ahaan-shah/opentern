@@ -62,6 +62,9 @@ pub enum Action {
     AlertMenu(i64, Pos2),
     /// An alert line was dragged to a new price.
     MoveAlert(i64, f64),
+    /// The main price scale was right-clicked: its menu (auto, price chart
+    /// only, log, percent, scale settings).
+    ScaleMenu(Pos2),
     /// An alert's tag on the price scale was clicked: edit that alert.
     EditAlert(i64),
     /// A pane's legend had no room for all its indicators: its "N more"
@@ -599,7 +602,14 @@ pub fn show(
             };
             i >= first as f64 - 0.5 && i <= last as f64 + 0.5
         };
-        for s in chart.studies.iter().filter(|s| s.pane == pane.id && s.shown(chart.tf)) {
+        // "Scale price chart only": the main pane fits the candles (and
+        // compared symbols) and leaves its indicators out.
+        let price_only = main && chart.style.price_only;
+        for s in chart
+            .studies
+            .iter()
+            .filter(|s| !price_only && s.pane == pane.id && s.shown(chart.tf))
+        {
             if let Some(d) = &s.inst.drawings {
                 for l in d.labels.iter().filter(|l| in_view(l.x, l.xloc)) {
                     if l.yloc.as_ref() == "price" {
@@ -647,7 +657,7 @@ pub fn show(
                 }
             }
         }
-        if main {
+        if main && !price_only {
             for s in chart.studies.iter().filter(|s| s.pane != 0 && s.shown(chart.tf)) {
                 for pi in 0..s.meta().plots.len() {
                     autoscale_plot(s, pi, pane.id, first, last, n, &mut grow);
@@ -1014,6 +1024,13 @@ pub fn show(
             .and_then(|p| geos.iter().position(|g| p.y >= g.rect.top() && p.y <= g.rect.bottom()))
     {
         chart.panes[k].scale.auto = true;
+    }
+    // Right-click on the main pane's scale: its menu.
+    if scale_resp.secondary_clicked()
+        && let Some(p) = scale_resp.interact_pointer_pos()
+        && geos.first().is_some_and(|g| g.rect.y_range().contains(p.y))
+    {
+        actions.push(Action::ScaleMenu(p));
     }
     let scale_resp = scale_resp.on_hover_cursor(egui::CursorIcon::ResizeVertical);
     // An alert's tag on the scale (as last painted): click it to
