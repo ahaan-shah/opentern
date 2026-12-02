@@ -44,7 +44,7 @@ const captions = [
   "Write Pine Script, Python, Luau, JavaScript or TypeScript. Save, and the chart reloads.",
   "TradingView’s Strategy Report, with the same tabs, metrics and trade list.",
   "Optimize a strategy’s inputs and see the best ones on a heatmap, walk it forward, or stress it with Monte Carlo.",
-  "Claude Code, Codex or Antigravity, beside the chart: it writes the strategy, checks it, and reads you the results.",
+  "Claude Code, Codex or Antigravity, beside the chart: anything you can do in Opentern, it can do too.",
   "Up to eight charts at once, with symbol, interval, crosshair and time kept in sync.",
   "Screen a watchlist on price, change, volume and RSI, or any script of your own.",
   "Build your own index, weighted by free float like NSE’s, and see its valuation, growth, margins and returns from a month to a year, member by member.",
