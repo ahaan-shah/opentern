@@ -1324,3 +1324,113 @@ fn resampled_bars_match_the_sources_own() {
     }
     assert_eq!(failures, 0, "resampled bars differ from the source's own");
 }
+
+/// Thirty US stocks charted at once, as in a big multi-chart day: each
+/// chart's Yahoo poll should come every 10 s while New York trades (run it
+/// during market hours). Prints each one's poll gaps and price moves.
+#[test]
+#[ignore]
+fn yahoo_charts_poll_every_ten_seconds() {
+    const TICKERS: [&str; 30] = [
+        "NASDAQ:AAPL",
+        "NASDAQ:MSFT",
+        "NASDAQ:NVDA",
+        "NASDAQ:AMZN",
+        "NASDAQ:GOOGL",
+        "NASDAQ:META",
+        "NASDAQ:TSLA",
+        "NASDAQ:AVGO",
+        "NASDAQ:COST",
+        "NASDAQ:NFLX",
+        "NASDAQ:AMD",
+        "NASDAQ:ADBE",
+        "NASDAQ:PEP",
+        "NASDAQ:CSCO",
+        "NASDAQ:INTC",
+        "NYSE:JPM",
+        "NYSE:V",
+        "NYSE:WMT",
+        "NYSE:XOM",
+        "NYSE:UNH",
+        "NYSE:MA",
+        "NYSE:JNJ",
+        "NYSE:PG",
+        "NYSE:HD",
+        "NYSE:KO",
+        "NYSE:BAC",
+        "NYSE:CVX",
+        "NYSE:DIS",
+        "NYSE:MCD",
+        "NYSE:CRM",
+    ];
+    let tf = std::env::var("POLL_TF").unwrap_or("1m".into());
+    let secs: u64 = std::env::var("POLL_SECS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(75);
+    let dir = tempfile::tempdir().unwrap();
+    let hub = Hub::start(dir.path().to_path_buf(), false, Arc::new(|| {}));
+    for (i, t) in TICKERS.iter().enumerate() {
+        hub.send(Request::Open {
+            chart: i as u64 + 1,
+            symbol: Symbol::bare(t),
+            tf: Timeframe::parse(&tf).unwrap(),
+            ext: false,
+        });
+    }
+    let start = Instant::now();
+    // Per chart: when history came, each poll's time (ticks within a
+    // second are one poll) and the prices seen.
+    let mut loaded = [None::<f64>; 30];
+    let mut polls: Vec<Vec<f64>> = vec![Vec::new(); 30];
+    let mut prices: Vec<Vec<f64>> = vec![Vec::new(); 30];
+    let mut errors: Vec<Option<String>> = vec![None; 30];
+    while start.elapsed() < Duration::from_secs(secs) {
+        for e in hub.poll() {
+            let at = start.elapsed().as_secs_f64();
+            match e {
+                Event::Bars { chart, .. } if (1..=30).contains(&chart) => {
+                    loaded[chart as usize - 1].get_or_insert(at);
+                }
+                Event::Tick { chart, bar } if (1..=30).contains(&chart) => {
+                    let k = chart as usize - 1;
+                    if polls[k].last().is_none_or(|&p| at - p > 1.0) {
+                        polls[k].push(at);
+                        prices[k].push(bar.close);
+                    } else if let Some(p) = prices[k].last_mut() {
+                        *p = bar.close;
+                    }
+                }
+                Event::Status {
+                    chart,
+                    status: Status::Error(m) | Status::Offline(m),
+                } if (1..=30).contains(&chart) => {
+                    errors[chart as usize - 1] = Some(m);
+                }
+                _ => {}
+            }
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    println!("ticker|history at s|polls|gaps s|distinct prices|first→last|error");
+    for (k, t) in TICKERS.iter().enumerate() {
+        let gaps: Vec<String> = polls[k].windows(2).map(|w| format!("{:.1}", w[1] - w[0])).collect();
+        let mut distinct = prices[k].clone();
+        distinct.dedup();
+        if std::env::var("POLL_PRICES").is_ok() {
+            println!("  {t} prices: {:?}", prices[k]);
+        }
+        println!(
+            "{t}|{}|{}|{}|{}|{}|{}",
+            loaded[k].map(|s| format!("{s:.1}")).unwrap_or("—".into()),
+            polls[k].len(),
+            gaps.join(" "),
+            distinct.len(),
+            match (prices[k].first(), prices[k].last()) {
+                (Some(a), Some(b)) => format!("{a} → {b}"),
+                _ => "—".into(),
+            },
+            errors[k].clone().unwrap_or_default(),
+        );
+    }
+}

@@ -355,6 +355,32 @@ a pair with fewer.
   spark gives the extended-hours price. **Forex (`=X`) stays on
   `Yahoo::quote`: spark rounds it to 4 decimals.** A ticker spark leaves
   out is asked on its own. Formulas/indices are recomputed once per batch.
+- **A Yahoo chart's live poll** (`yahoo::poll_due`, Dec 2026): every 10 s
+  while the symbol's market trades, every 5 min while it's shut. That is
+  every chart session: each pane, compared symbols and the alert watcher's
+  feeds (the maintainer's call; the watchlist batch stays at 30 s). Both
+  this and the quote worker count as trading from 5 min before the open
+  to 5 min after the close (`calendar::near_trading`, `MARGIN`).
+  Keyed quotes (`hub::keyed_due`) follow the same hours at each provider's
+  pace (`keyed_every`): OANDA 10 s; Alpaca, Upstox and IBKR 30 s (their
+  limits: 200/min, 250/min and 1,000 per 30 min, 50 history calls/min, and
+  their charts poll too). Live check 1 Dec 2026: 30 US charts at once,
+  every gap 9.6–10.7 s for 95 s, no errors.
+- **Yahoo's shared pause** (`provider::Cool`, `YAHOO_COOL`, Dec 2026): the
+  first 429 on any Yahoo request (`yahoo_get` or `fundamentals::text`, which
+  every Yahoo call goes through) pauses them all for 2 min (doubling on
+  each block in a row, up to 15; an answer resets it), without trying the
+  other host. Requests during the pause fail at once with "Yahoo is
+  limiting requests. Trying again in N min." (no network); afterwards they
+  go out 0.5 s apart for a minute. Yahoo publishes no limits; community
+  reports say blocks follow bursts and last minutes to an hour.
+- **Yahoo leaves the forming intraday bar empty** (1m: the whole minute)
+  and sends the live price as one extra point stamped `regularMarketTime`.
+  `fold_now_point` starts the forming bar from that point, on the session's
+  grid (only when the last bar is in the same session), and the stream's
+  `keep_forming` keeps its open, high and low across polls until Yahoo's
+  own bar (with volume) replaces it. Before Dec 2026 the point was dropped,
+  so a 1m chart's price moved only once a minute.
 - **`overview::sparks` caches each reply for 15 s**, so the overview's
   30 s prices, its full board (`2y` answers `5d`) and the quote worker share
   fetches (`overview::spark_requests()` counts them). The quote worker also

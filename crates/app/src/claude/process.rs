@@ -130,7 +130,7 @@ pub enum Event {
         message: String,
     },
     Limits(Vec<Window>),
-    /// The models the account can use. Codex only.
+    /// The models the account can use (Codex, Antigravity).
     Models(Vec<Model>),
     /// What a model runs at when no effort is picked.
     Effort {
@@ -158,6 +158,7 @@ pub enum Event {
 pub enum Client {
     Claude(ClaudeCode),
     Codex(super::codex::Codex),
+    Agy(super::acp::Agy),
 }
 
 impl Client {
@@ -165,6 +166,7 @@ impl Client {
         Ok(match l.agent {
             super::agent::Agent::Claude => Client::Claude(ClaudeCode::start(l, wake)?),
             super::agent::Agent::Codex => Client::Codex(super::codex::Codex::start(l, wake)?),
+            super::agent::Agent::Antigravity => Client::Agy(super::acp::Agy::start(l, wake)?),
         })
     }
 
@@ -172,6 +174,7 @@ impl Client {
         match self {
             Client::Claude(c) => &c.events,
             Client::Codex(c) => &c.events,
+            Client::Agy(c) => &c.events,
         }
     }
 
@@ -181,6 +184,7 @@ impl Client {
         match self {
             Client::Claude(c) => c.send(context, super::attach::blocks(files), text),
             Client::Codex(c) => c.send(context, files, text),
+            Client::Agy(c) => c.send(context, files, text),
         }
     }
 
@@ -188,6 +192,7 @@ impl Client {
         match self {
             Client::Claude(c) => c.allow(request, input, always),
             Client::Codex(c) => c.answer(request, true, always.is_some()),
+            Client::Agy(c) => c.answer(request, true, always.is_some()),
         }
     }
 
@@ -195,6 +200,7 @@ impl Client {
         match self {
             Client::Claude(c) => c.deny(request),
             Client::Codex(c) => c.answer(request, false, false),
+            Client::Agy(c) => c.answer(request, false, false),
         }
     }
 
@@ -203,6 +209,7 @@ impl Client {
         match self {
             Client::Claude(c) => c.mcp_reply(request, response),
             Client::Codex(c) => c.tool_reply(request, &response),
+            Client::Agy(c) => c.tool_reply(request, response),
         }
     }
 
@@ -210,6 +217,7 @@ impl Client {
         match self {
             Client::Claude(c) => c.interrupt(),
             Client::Codex(c) => c.interrupt(),
+            Client::Agy(c) => c.interrupt(),
         }
     }
 
@@ -217,6 +225,7 @@ impl Client {
         match self {
             Client::Claude(c) => c.set_mode(mode),
             Client::Codex(c) => c.set_mode(mode),
+            Client::Agy(c) => c.set_mode(mode),
         }
     }
 
@@ -225,6 +234,10 @@ impl Client {
     pub fn set_effort(&mut self, level: &str) -> bool {
         match self {
             Client::Claude(_) => false,
+            Client::Agy(c) => {
+                c.set_effort(level);
+                true
+            }
             Client::Codex(c) => {
                 c.set_effort(level);
                 true

@@ -508,6 +508,7 @@ impl Decl {
                 visible: true,
                 base: 0.0,
                 shape: None,
+                options: None,
             })
             .collect();
         let hlines = self
@@ -520,6 +521,7 @@ impl Decl {
                 style: h.style,
                 width: 1,
                 visible: true,
+                editable: true,
             })
             .collect();
         Box::leak(Box::new(Meta {

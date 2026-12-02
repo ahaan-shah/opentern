@@ -193,6 +193,7 @@ fn python_meta(file: &str, desc: &python::Meta, out: &python::Output) -> &'stati
             visible: true,
             base: 0.0,
             shape: None,
+            options: None,
         })
         .collect();
     let hlines = out
@@ -205,6 +206,7 @@ fn python_meta(file: &str, desc: &python::Meta, out: &python::Output) -> &'stati
             style: line_style(&h.style),
             width: 1,
             visible: true,
+            editable: true,
         })
         .collect();
     let short = if desc.short.is_empty() {

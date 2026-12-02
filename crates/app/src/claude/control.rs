@@ -1307,10 +1307,10 @@ impl App {
             .map(|r| {
                 let mut o = serde_json::Map::new();
                 o.insert("symbol".into(), json!(r.symbol.id));
-                for f in Field::ALL {
+                for f in Field::all(&setup.scripts) {
                     let v = r.get(f);
                     if v.is_finite() {
-                        o.insert(snake(&format!("{f:?}")), json!((v * 1e4).round() / 1e4));
+                        o.insert(f.key(), json!((v * 1e4).round() / 1e4));
                     }
                 }
                 Value::Object(o)
@@ -1329,12 +1329,16 @@ impl App {
             "passing_filters": rows.len(),
             "rows": out,
             "errors": errors,
-            "fields": "change, perf_week, perf_month, sma50, sma200 and atr are percentages; rsi is RSI(14); script is the script column",
+            "fields": "change, perf_week, perf_month, sma50, sma200 and atr are percentages; rsi is RSI(14); script, script_2, … are the script columns",
+            "scripts": Field::all(&setup.scripts).into_iter().filter_map(|f| match f {
+                Field::Script(i) => Some(json!({"column": f.key(), "name": self.screen_col_name(i as usize)})),
+                _ => None,
+            }).collect::<Vec<_>>(),
         }))
     }
 
     pub(crate) fn tool_screener(&mut self, (chat, request, id): (u64, &str, &Value), a: &Value) -> Option<Value> {
-        use crate::screener::{Field, Filter, Op, ScreenScript, Universe};
+        use crate::screener::{Field, Filter, Op, ScreenScript, ScriptCol, Universe};
         self.poll_screener();
         let action = st(a, "action");
         if matches!(action, "set" | "run") {
@@ -1367,49 +1371,113 @@ impl App {
                     None => return Some(error(format!("\"{tf}\" isn't a timeframe."))),
                 }
             }
+            // Script columns: `scripts` (a list) or `script` (one; null clears).
+            let cols: Option<Vec<Value>> = match (a.get("scripts"), a.get("script")) {
+                (Some(Value::Array(v)), _) => Some(v.clone()),
+                (_, Some(Value::Null)) => Some(Vec::new()),
+                (_, Some(v)) => Some(vec![v.clone()]),
+                _ => None,
+            };
+            if let Some(cols) = cols {
+                let mut out = Vec::new();
+                for c in cols.iter().take(crate::screener::MAX_SCRIPTS) {
+                    let plot = num(c, "plot").unwrap_or(0.0) as usize;
+                    let b = st(c, "builtin");
+                    let f = st(c, "file");
+                    let script = if !f.is_empty() {
+                        ScreenScript::Pine(f.to_string(), plot)
+                    } else if !b.is_empty() {
+                        let all = opentern_series::builtins::all();
+                        match opentern_series::builtins::by_id(&b.to_lowercase())
+                            .or_else(|| all.iter().find(|m| norm(m.name) == norm(b) || norm(m.short) == norm(b)))
+                        {
+                            Some(m) => ScreenScript::Builtin(m.id.to_string(), plot),
+                            None => return Some(error(format!("There's no built-in called \"{b}\"."))),
+                        }
+                    } else {
+                        return Some(error("Each script needs a \"builtin\" or a \"file\"."));
+                    };
+                    let inputs = c.get("inputs").and_then(Value::as_object).map(|o| {
+                        let mut ins = opentern_series::study::Inputs::default();
+                        for (k, v) in o {
+                            let val = match v {
+                                Value::Bool(b) => opentern_series::study::Value::Bool(*b),
+                                Value::Number(n) if n.is_i64() => {
+                                    opentern_series::study::Value::Int(n.as_i64().unwrap_or(0))
+                                }
+                                Value::Number(n) => opentern_series::study::Value::Float(n.as_f64().unwrap_or(0.0)),
+                                Value::String(t) => opentern_series::study::Value::Text(t.clone()),
+                                _ => continue,
+                            };
+                            ins.set(k, val);
+                        }
+                        ins
+                    });
+                    out.push(ScriptCol { script, inputs });
+                }
+                let n = out.len();
+                self.screener.setup.scripts = out;
+                self.screener
+                    .setup
+                    .filters
+                    .retain(|f| !matches!(f.field, Field::Script(i) if i as usize >= n));
+                self.screener.editing = None;
+            }
             if let Some(fs) = a.get("filters").and_then(Value::as_array) {
                 let mut out = Vec::new();
+                let fields = Field::all(&self.screener.setup.scripts);
+                let find = |name: &str| {
+                    let want = norm(name);
+                    fields.iter().copied().find(|x| {
+                        norm(&x.key()) == want
+                            || norm(x.name()) == want && !matches!(x, Field::Script(_))
+                            || matches!(x, Field::Script(i) if norm(&self.screen_col_name(*i as usize)) == want)
+                    })
+                };
+                let unknown = |name: &str| {
+                    error(format!(
+                        "No screener field \"{name}\". Fields: {}.",
+                        fields.iter().map(|x| x.key()).collect::<Vec<_>>().join(", ")
+                    ))
+                };
                 for f in fs {
-                    let want = norm(st(f, "field"));
-                    let Some(field) = Field::ALL
-                        .into_iter()
-                        .find(|x| norm(&format!("{x:?}")) == want || norm(x.name()) == want)
-                    else {
-                        return Some(error(format!(
-                            "No screener field \"{}\". Fields: {}.",
-                            st(f, "field"),
-                            Field::ALL.map(|x| snake(&format!("{x:?}"))).join(", ")
-                        )));
+                    let Some(field) = find(st(f, "field")) else {
+                        return Some(unknown(st(f, "field")));
                     };
-                    let op = if matches!(norm(st(f, "op")).as_str(), "below" | "lt" | "lessthan") {
-                        Op::Below
-                    } else {
-                        Op::Above
+                    let op = match norm(st(f, "op")).as_str() {
+                        "below" | "lt" | "lessthan" => Op::Below,
+                        "crossedabove" | "crossesabove" | "crossabove" | "crossedup" | "crossup" => Op::CrossedAbove,
+                        "crossedbelow" | "crossesbelow" | "crossbelow" | "crosseddown" | "crossdown" => {
+                            Op::CrossedBelow
+                        }
+                        "above" | "gt" | "greaterthan" | "" => Op::Above,
+                        other => {
+                            return Some(error(format!(
+                                "No filter op \"{other}\". Ops: above, below, crossed_above, crossed_below."
+                            )));
+                        }
                     };
-                    let Some(value) = num(f, "value") else {
-                        return Some(error("Each filter needs a numeric \"value\"."));
+                    let against = match st(f, "against") {
+                        "" => None,
+                        a => match find(a) {
+                            Some(x) => Some(x),
+                            None => return Some(unknown(a)),
+                        },
                     };
-                    out.push(Filter { field, op, value });
+                    let value = num(f, "value");
+                    if value.is_none() && against.is_none() {
+                        return Some(error("Each filter needs a numeric \"value\" or an \"against\" field."));
+                    }
+                    out.push(Filter {
+                        field,
+                        op,
+                        value: value.unwrap_or(0.0),
+                        against,
+                        within: (num(f, "within").unwrap_or(1.0) as u32).clamp(1, crate::screener::MAX_WITHIN),
+                        closed: flag(f, "closed").unwrap_or(false),
+                    });
                 }
                 self.screener.setup.filters = out;
-            }
-            if let Some(s) = a.get("script") {
-                let plot = num(s, "plot").unwrap_or(0.0) as usize;
-                let b = st(s, "builtin");
-                let f = st(s, "file");
-                self.screener.setup.script = if !f.is_empty() {
-                    ScreenScript::Pine(f.to_string(), plot)
-                } else if !b.is_empty() {
-                    let all = opentern_series::builtins::all();
-                    match opentern_series::builtins::by_id(&b.to_lowercase())
-                        .or_else(|| all.iter().find(|m| norm(m.name) == norm(b)))
-                    {
-                        Some(m) => ScreenScript::Builtin(m.id.to_string(), plot),
-                        None => return Some(error(format!("There's no built-in called \"{b}\"."))),
-                    }
-                } else {
-                    ScreenScript::None
-                };
             }
             self.save_screener();
         }
@@ -1436,19 +1504,36 @@ impl App {
                 pretty(&json!({
                     "universe": self.universe_name(),
                     "timeframe": s.tf,
-                    "filters": s.filters.iter().map(|f| json!({
-                        "field": snake(&format!("{:?}", f.field)),
-                        "op": if f.op == Op::Above { "above" } else { "below" },
-                        "value": f.value,
-                    })).collect::<Vec<_>>(),
-                    "script": match &s.script {
-                        ScreenScript::None => Value::Null,
-                        ScreenScript::Builtin(id, p) => json!({"builtin": id, "plot": p}),
-                        ScreenScript::Pine(f, p) => json!({"file": f, "plot": p}),
-                    },
+                    "filters": s.filters.iter().map(|f| {
+                        let mut o = json!({"field": f.field.key(), "op": f.op.key()});
+                        match f.against {
+                            Some(a) => o["against"] = json!(a.key()),
+                            None => o["value"] = json!(f.value),
+                        }
+                        if f.op.crosses() {
+                            o["within"] = json!(f.within);
+                        }
+                        if f.closed {
+                            o["closed"] = json!(true);
+                        }
+                        o
+                    }).collect::<Vec<_>>(),
+                    "scripts": s.scripts.iter().enumerate().filter(|(_, c)| c.script != ScreenScript::None).map(|(i, c)| {
+                        let mut o = match &c.script {
+                            ScreenScript::Builtin(id, p) => json!({"builtin": id, "plot": p}),
+                            ScreenScript::Pine(f, p) => json!({"file": f, "plot": p}),
+                            ScreenScript::None => json!({}),
+                        };
+                        o["column"] = json!(Field::Script(i as u8).key());
+                        o["name"] = json!(self.screen_col_name(i));
+                        if let Some(ins) = &c.inputs {
+                            o["inputs"] = serde_json::to_value(&ins.values).unwrap_or(Value::Null);
+                        }
+                        o
+                    }).collect::<Vec<_>>(),
                     "presets": crate::screener::presets().iter().map(|(n, _)| *n).collect::<Vec<_>>(),
                     "watchlists": self.watchlists.iter().map(|w| w.name.clone()).collect::<Vec<_>>(),
-                    "fields": Field::ALL.map(|x| snake(&format!("{x:?}"))),
+                    "fields": Field::all(&s.scripts).iter().map(|x| x.key()).collect::<Vec<_>>(),
                 }))
             }
         })
@@ -2231,6 +2316,37 @@ mod drive_tests {
         ));
         assert!(r.contains("\"symbols\": 1"), "{r}");
         assert_eq!(d.app.layout.tab, Some(crate::shell::Tab::Screener));
+        // Two indicators with their own settings, and cross filters: on a
+        // value, against another column, within bars, closed bars only.
+        ok(&call(
+            &mut d,
+            "screener",
+            json!({"action": "set",
+            "scripts": [{"builtin": "rsi", "inputs": {"length": 7}}, {"builtin": "macd", "plot": 1}],
+            "filters": [
+                {"field": "script", "op": "crossed_above", "value": 70, "within": 3, "closed": true},
+                {"field": "rsi", "op": "crossed_below", "against": "script_2"},
+            ]}),
+        ));
+        use crate::screener::{Field, Op};
+        let f = &d.app.screener.setup.filters;
+        assert_eq!(
+            (f[0].op, f[0].value, f[0].within, f[0].closed),
+            (Op::CrossedAbove, 70.0, 3, true)
+        );
+        assert_eq!((f[1].op, f[1].against), (Op::CrossedBelow, Some(Field::Script(1))));
+        let r = ok(&call(&mut d, "screener", json!({"action": "get"})));
+        assert!(
+            r.contains("\"crossed_above\"") && r.contains("\"against\": \"script_2\""),
+            "{r}"
+        );
+        assert!(r.contains("RSI 7"), "{r}");
+        let bad = call(
+            &mut d,
+            "screener",
+            json!({"action": "set", "filters": [{"field": "rsi", "op": "sideways", "value": 1}]}),
+        );
+        assert!(bad["isError"] == json!(true), "{bad}");
 
         // Paper trading and alerts.
         ok(&call(

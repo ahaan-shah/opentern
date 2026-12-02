@@ -121,6 +121,7 @@ pub(crate) fn line(title: &'static str, color: Rgba) -> PlotSpec {
         visible: true,
         base: 0.0,
         shape: None,
+        options: None,
     }
 }
 
@@ -155,6 +156,7 @@ pub(crate) fn hline(title: &'static str, value: f64, color: Rgba) -> HLineSpec {
         style: LineStyle::Dashed,
         width: 1,
         visible: true,
+        editable: true,
     }
 }
 
@@ -175,6 +177,11 @@ pub(crate) fn fill_h(title: &'static str, a: usize, b: usize, color: Rgba) -> Fi
         between: FillBetween::HLines(a, b),
         colors: vec![("Color", color)],
         visible: true,
+        visibility: None,
+        gradient: None,
+        fill_gaps: false,
+        show_last: None,
+        editable: true,
     }
 }
 
@@ -184,6 +191,11 @@ pub(crate) fn fill_p(title: &'static str, a: usize, b: usize, color: Rgba) -> Fi
         between: FillBetween::Plots(a, b),
         colors: vec![("Color", color)],
         visible: true,
+        visibility: None,
+        gradient: None,
+        fill_gaps: false,
+        show_last: None,
+        editable: true,
     }
 }
 

@@ -143,6 +143,9 @@ msgstr "6か月リターン"
 msgid "A Python script runs in your own system's Python. Based on the code, it can read and change your files and go online, and that includes code an agent writes for you. Only run the ones you trust."
 msgstr "Pythonスクリプトはお使いのシステムのPythonで動きます。コードによってはファイルの読み書きやインターネット接続ができ、エージェントが書いたコードも同様です。信頼できるものだけを実行してください。"
 
+msgid "A cross on any of the last this many bars"
+msgstr "直近この本数のどこかで抜けたもの"
+
 msgid "A deeper equity chart"
 msgstr "さらに詳しい資産チャート"
 
@@ -289,6 +292,9 @@ msgstr "{0} にアラートを追加"
 msgid "Add alert on {ticker} at {0}"
 msgstr "{ticker} の {0} にアラートを作成"
 
+msgid "Add another indicator"
+msgstr "インジケーターをもう1つ追加"
+
 msgid "Add filter"
 msgstr "フィルターを追加"
 
@@ -419,6 +425,9 @@ msgstr "Alpaca · 米国株"
 msgid "Also used by {0}"
 msgstr "{0}でも使用中"
 
+msgid "Always show stats"
+msgstr "統計を常に表示"
+
 msgid "Americas"
 msgstr "南北アメリカ"
 
@@ -461,6 +470,18 @@ msgstr "注釈ツール"
 msgid "Answer a prompt"
 msgstr "質問に答える"
 
+msgid "Antigravity asks before it edits files or runs commands."
+msgstr "Antigravity はファイルの編集やコマンドの実行の前に確認します。"
+
+msgid "Antigravity doesn't share usage limits with apps."
+msgstr "Antigravity は利用上限をアプリに共有しません。"
+
+msgid "Antigravity in the agent panel"
+msgstr "エージェントパネルに Antigravity"
+
+msgid "Antigravity's auto mode: it decides what's safe and asks when it isn't."
+msgstr "Antigravity の自動モード：安全かどうかを自分で判断し、安全でないときは確認します。"
+
 msgid "Any alert() call"
 msgstr "任意のalert()呼び出し"
 
@@ -496,6 +517,9 @@ msgstr "4月"
 
 msgid "Area"
 msgstr "エリア"
+
+msgid "Area with breaks"
+msgstr "途切れのあるエリア"
 
 msgid "Arnaud Legoux Moving Average"
 msgstr "アルノー・ルグー移動平均"
@@ -635,6 +659,9 @@ msgstr "アラートに戻る"
 msgid "Back to the cursor"
 msgstr "カーソルに戻る"
 
+msgid "Back to the indicator's defaults"
+msgstr "インジケーターの既定値に戻す"
+
 msgid "Background"
 msgstr "背景"
 
@@ -682,6 +709,9 @@ msgstr "バンドとチャネル"
 
 msgid "Bar change values"
 msgstr "足の変化値"
+
+msgid "Bar color"
+msgstr "バーの色"
 
 msgid "Bar replay"
 msgstr "バーリプレイ"
@@ -1167,6 +1197,9 @@ msgstr "ワークスペースを閉じる"
 msgid "Closed"
 msgstr "休場"
 
+msgid "Closed bars"
+msgstr "確定足のみ"
+
 #, message
 msgid "Closed {0}."
 msgstr "{0}を決済しました。"
@@ -1374,6 +1407,9 @@ msgstr "データサービスに接続できません。"
 msgid "Couldn't reach {0}: {err}"
 msgstr "{0}に接続できません: {err}"
 
+msgid "Couldn't read this script."
+msgstr "このスクリプトを読み込めませんでした。"
+
 #, message
 msgid "Couldn't read {0}: {e}"
 msgstr "{0}を読み込めません: {e}"
@@ -1464,6 +1500,9 @@ msgstr "十字"
 
 msgid "Cross line"
 msgstr "十字線"
+
+msgid "Crossed above and crossed below"
+msgstr "上抜けと下抜け"
 
 msgid "Crosshair"
 msgstr "クロスヘア"
@@ -2051,6 +2090,9 @@ msgstr "短期期間"
 msgid "Fast length"
 msgstr "短期期間"
 
+msgid "Faster stock prices"
+msgstr "株価の更新が速く"
+
 msgid "Favorite drawings toolbar"
 msgstr "お気に入り描画ツールバー"
 
@@ -2237,6 +2279,9 @@ msgstr "了解"
 msgid "Gradient"
 msgstr "グラデーション"
 
+msgid "Gradient fills, stacked backgrounds and bar colours, and plots that follow their own format and display."
+msgstr "グラデーションの塗り、重なる背景とバーの色、そして自分の形式と表示に従うプロット。"
+
 msgid "Greater than"
 msgstr "より大きい"
 
@@ -2288,6 +2333,9 @@ msgstr "平均足"
 msgid "Hidden"
 msgstr "非表示"
 
+msgid "Hidden indicators fold away"
+msgstr "非表示のインジケーターは折りたたまれます"
+
 msgid "Hide"
 msgstr "隠す"
 
@@ -2296,6 +2344,9 @@ msgstr "1D以上でVWAPを隠す"
 
 msgid "Hide all drawings"
 msgstr "すべての描画を隠す"
+
+msgid "Hide every indicator in a pane and it shrinks to its legend, so the chart gets the room."
+msgstr "ペインのインジケーターをすべて非表示にすると凡例だけに縮み、チャートが広くなります。"
 
 msgid "Hide favorite drawings toolbar"
 msgstr "お気に入り描画ツールバーを隠す"
@@ -2693,6 +2744,9 @@ msgstr "{0}の構成銘柄を除外"
 
 msgid "Leave out of the index"
 msgstr "指数から除外"
+
+msgid "Leave out the bar that's still forming"
+msgstr "形成中の足を除く"
 
 msgid "Left"
 msgstr "左"
@@ -3468,6 +3522,9 @@ msgstr "次のワークスペース"
 msgid "Nine languages besides English. It follows your system's; pick another in Settings → General → Language."
 msgstr "英語のほかに9言語に対応しました。システムの言語に従い、設定 → 一般 → 言語で変更できます。"
 
+msgid "Nine more drawing tools"
+msgstr "描画ツールが9つ追加"
+
 msgid "No alerts yet"
 msgstr "アラートはまだありません"
 
@@ -4067,11 +4124,20 @@ msgstr "エージェントを選択"
 msgid "Pick your first chart"
 msgstr "最初のチャートを選択"
 
+msgid "Pine plots as on TradingView"
+msgstr "TradingView と同じ Pine のプロット"
+
 msgid "Pine, Luau and JavaScript scripts stay sealed inside Opentern. They are safer alternatives."
 msgstr "Pine、Luau、JavaScriptのスクリプトはOpentern内に隔離されます。より安全な選択肢です。"
 
 msgid "Pitchfork"
 msgstr "ピッチフォーク"
+
+msgid "Pitchforks and line stats"
+msgstr "ピッチフォークとラインの統計"
+
+msgid "Pitchforks come in Schiff and Modified Schiff with shaded levels, and lines can show their change, bars and angle."
+msgstr "ピッチフォークに Schiff と Modified Schiff が加わり、レベルの塗りも付きました。ラインには変化、バー数、角度を表示できます。"
 
 msgid "Pivot High"
 msgstr "ピボット高値"
@@ -4204,6 +4270,9 @@ msgstr "価格"
 msgid "Prices and position size"
 msgstr "価格とポジションサイズ"
 
+msgid "Prices are asked for every 5 minutes while a market is closed, and Opentern backs off when Yahoo limits requests."
+msgstr "市場が閉まっている間は 5 分ごとに価格を取得し、Yahoo がリクエストを制限したときは Opentern が間隔をあけます。"
+
 msgid "Prices since {0}"
 msgstr "{0}からの価格"
 
@@ -4266,6 +4335,9 @@ msgstr "四半期"
 
 msgid "Quarterly"
 msgstr "四半期"
+
+msgid "Quieter when markets are shut"
+msgstr "市場が閉まっているときは控えめに"
 
 msgid "RCI"
 msgstr ""
@@ -4417,6 +4489,9 @@ msgstr "更新"
 
 msgid "Regression trend"
 msgstr "回帰トレンド"
+
+msgid "Regression trend, Head and shoulders, ABCD, Elliott wave, Fib time zone, Flat top/bottom, Highlighter, Callout and Price label."
+msgstr "回帰トレンド、ヘッドアンドショルダー、ABCD、エリオット波動、フィボナッチタイムゾーン、フラットトップ/ボトム、ハイライター、吹き出し、価格ラベル。"
 
 msgid "Regular"
 msgstr "標準"
@@ -4796,6 +4871,9 @@ msgstr "スケールの文字"
 msgid "Schiff"
 msgstr "シフ"
 
+msgid "Screen for tickers whose RSI just crossed 60, not ones already above it. Works on any column, against a number or another column, within the last few bars."
+msgstr "RSI がちょうど 60 を上抜けた銘柄を探せます(すでに上にある銘柄は除外)。どの列でも、数値や別の列を基準に、直近数本の足で使えます。"
+
 msgid "Screener"
 msgstr "スクリーナー"
 
@@ -4939,6 +5017,9 @@ msgstr "設定 → エクスポートとインポート → インポート → 
 
 msgid "Several drawings at once"
 msgstr "複数の描画をまとめて"
+
+msgid "Several indicators in the screener"
+msgstr "スクリーナーで複数のインジケーター"
 
 msgid "Shanghai"
 msgstr "上海"
@@ -5270,6 +5351,12 @@ msgstr "標準偏差"
 msgid "Step line"
 msgstr "ステップライン"
 
+msgid "Step line with breaks"
+msgstr "途切れのあるステップライン"
+
+msgid "Step line with diamonds"
+msgstr "ひし形付きステップライン"
+
 msgid "Step one bar"
 msgstr "1本進める"
 
@@ -5296,6 +5383,9 @@ msgstr "株式"
 
 msgid "Stocks, FIIs and ETFs from B3, 15 minutes late. Search for a ticker like PETR4."
 msgstr "B3の株式、FII、ETF（15分遅れ）。PETR4のようなティッカーで検索できます。"
+
+msgid "Stocks, indices and forex on your charts update every 10 seconds while their market is open, and 1-minute charts now move with every update."
+msgstr "チャート上の株式・指数・FX は市場が開いている間 10 秒ごとに更新され、1 分足チャートも毎回の更新で動くようになりました。"
 
 msgid "Stop"
 msgstr "停止"
@@ -5544,6 +5634,9 @@ msgstr "期間あたり{0}通りで、グリッドの上限{1}を超えていま
 #, message
 msgid "That's {combos} combinations, more than the grid's {MAX_GRID}. Narrow the ranges or use Random or Bayesian."
 msgstr "{combos}通りで、グリッドの上限{MAX_GRID}を超えています。範囲を狭めるか、ランダムまたはベイズを使ってください。"
+
+msgid "The + beside the indicator adds another, up to 15, each its own column with its own settings. Search the list, and hide the columns you don't need."
+msgstr "インジケーターの横の + で追加できます(最大15個)。それぞれに列と設定があります。リストを検索し、不要な列は非表示にできます。"
 
 #, message
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
@@ -6017,6 +6110,9 @@ msgstr "上昇トレンドの強調"
 msgid "Use Exponential MA"
 msgstr "指数MAを使う"
 
+msgid "Use Google's Antigravity CLI beside Claude and Codex. It runs your own agy with your own sign-in, sees the chart and uses the same tools."
+msgstr "Claude や Codex と並べて Google の Antigravity CLI を使えます。あなた自身のサインインで自分の agy を動かし、チャートを見て同じツールを使います。"
+
 msgid "Use for new charts"
 msgstr "新しいチャートに使う"
 
@@ -6241,9 +6337,6 @@ msgstr "条件"
 msgid "When the price is"
 msgstr "価格が次のとき"
 
-msgid "Which plot to show (0 is the first)"
-msgstr "表示するプロット (0が最初)"
-
 msgid "Whit Monday"
 msgstr "聖霊降臨祭の月曜日"
 
@@ -6367,8 +6460,12 @@ msgid "Yahoo has no {0} bars"
 msgstr "Yahooに{0}足はありません"
 
 #, message
-msgid "Yahoo is limiting requests right now."
-msgstr "Yahooが現在リクエストを制限しています。"
+msgid "Yahoo is limiting requests. Trying again in 2 min."
+msgstr "Yahooがリクエストを制限しています。2分後に再試行します。"
+
+#, message
+msgid "Yahoo is limiting requests. Trying again in {min} min."
+msgstr "Yahooがリクエストを制限しています。{min}分後に再試行します。"
 
 #, message
 msgid "Yahoo is limiting requests; try again in a minute."
@@ -6453,6 +6550,9 @@ msgstr "上"
 msgid "auto"
 msgstr "自動"
 
+msgid "bars"
+msgstr "本"
+
 msgid "below"
 msgstr "下"
 
@@ -6474,6 +6574,12 @@ msgstr "チャート表示"
 
 msgid "close"
 msgstr "終値"
+
+msgid "crossed above"
+msgstr "上抜け"
+
+msgid "crossed below"
+msgstr "下抜け"
 
 msgid "e.g. Nifty Auto"
 msgstr "例: Nifty Auto"

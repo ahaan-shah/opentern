@@ -7,7 +7,7 @@ use crate::i18n::nt;
 use crate::theme::Theme;
 use egui::Color32;
 use opentern_series::Rgba;
-use opentern_series::study::{LineStyle, Meta, PlotStyle};
+use opentern_series::study::{Display, Inputs, LineStyle, Meta, PlotSpec, PlotStyle};
 use serde::{Deserialize, Serialize};
 
 pub fn c32(c: Rgba) -> Color32 {
@@ -482,12 +482,39 @@ impl ChartStyle {
     }
 }
 
+/// One plot's look. `None` follows the script (its declared value, or
+/// the one its inputs give); `Some` is the user's own choice.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PlotLook {
-    pub visible: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visible: Option<bool>,
     pub colors: Vec<Rgba>,
-    pub width: u8,
-    pub style: PlotStyle,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<PlotStyle>,
+}
+
+impl PlotLook {
+    /// `spec` is the plot as its inputs resolve it. A plot the script
+    /// marks `editable=false` keeps the script's look.
+    pub fn style(&self, spec: &PlotSpec) -> PlotStyle {
+        self.style.filter(|_| spec.editable()).unwrap_or(spec.style)
+    }
+
+    pub fn width(&self, spec: &PlotSpec) -> u8 {
+        self.width.filter(|_| spec.editable()).unwrap_or(spec.width)
+    }
+
+    /// Where the plot shows. Ticking a plot on in the Style tab shows it
+    /// everywhere, unticking hides it everywhere.
+    pub fn display(&self, spec: &PlotSpec) -> Display {
+        match self.visible.filter(|_| spec.editable()) {
+            Some(true) => Display::ALL,
+            Some(false) => Display::NONE,
+            None => spec.display(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -499,10 +526,19 @@ pub struct HLineLook {
     pub width: u8,
 }
 
+/// One fill's look; `visible: None` follows the script.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FillLook {
-    pub visible: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visible: Option<bool>,
     pub colors: Vec<Rgba>,
+}
+
+impl FillLook {
+    /// `resolved`: whether the script shows it with the current inputs.
+    pub fn visible(&self, resolved: bool) -> bool {
+        self.visible.unwrap_or(resolved)
+    }
 }
 
 /// One indicator's Style tab.
@@ -523,7 +559,14 @@ pub struct StudyLook {
     /// set to, so a change made in the Style tab stops them following.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bar_colors: Option<Vec<Rgba>>,
+    /// 1 since plot and fill settings became optional (Dec 2026). A look
+    /// saved before holds every value, so `fitted` keeps only the ones
+    /// that differ from the script's.
+    #[serde(default)]
+    pub version: u8,
 }
+
+const LOOK_VERSION: u8 = 1;
 
 fn yes() -> bool {
     true
@@ -561,10 +604,10 @@ impl StudyLook {
                 .plots
                 .iter()
                 .map(|p| PlotLook {
-                    visible: p.visible,
+                    visible: None,
                     colors: p.colors.iter().map(|c| c.1).collect(),
-                    width: p.width,
-                    style: p.style,
+                    width: None,
+                    style: None,
                 })
                 .collect(),
             hlines: meta
@@ -582,7 +625,7 @@ impl StudyLook {
                 .fills
                 .iter()
                 .map(|f| FillLook {
-                    visible: f.visible,
+                    visible: None,
                     colors: f.colors.iter().map(|c| c.1).collect(),
                 })
                 .collect(),
@@ -590,24 +633,48 @@ impl StudyLook {
             precision: None,
             intervals: all_units(),
             bar_colors: None,
+            version: LOOK_VERSION,
         }
     }
 
     /// Fits a saved look to the study's current shape (a plot added in a
     /// newer version keeps its default; extra saved entries are dropped).
-    pub fn fitted(&self, meta: &Meta) -> StudyLook {
+    pub fn fitted(&self, meta: &Meta, inputs: &Inputs) -> StudyLook {
         let mut d = StudyLook::defaults(meta);
-        for (a, b) in d.plots.iter_mut().zip(&self.plots) {
-            if a.colors.len() == b.colors.len() {
+        for ((a, b), spec) in d.plots.iter_mut().zip(&self.plots).zip(&meta.plots) {
+            let resolved = spec.resolved(inputs);
+            if !resolved.as_ref().unwrap_or(spec).editable() || a.colors.len() != b.colors.len() {
+                continue;
+            }
+            a.colors.clone_from(&b.colors);
+            // Layouts saved before these were optional hold the declared
+            // value; only a different one is the user's choice. Pine's
+            // "with breaks" styles used to be saved as their plain ones.
+            let older_plain = |style| {
+                matches!(
+                    (spec.style, style),
+                    (PlotStyle::AreaBr, PlotStyle::Area)
+                        | (PlotStyle::StepLineBr | PlotStyle::StepLineDiamond, PlotStyle::StepLine)
+                )
+            };
+            a.visible = b.visible;
+            a.width = b.width;
+            a.style = b.style;
+            if self.version < LOOK_VERSION {
+                a.visible = a.visible.filter(|v| *v != spec.display().contains(Display::PANE));
+                a.width = a.width.filter(|w| *w != spec.width);
+                a.style = a.style.filter(|s| *s != spec.style && !older_plain(*s));
+            }
+        }
+        for ((a, b), spec) in d.hlines.iter_mut().zip(&self.hlines).zip(&meta.hlines) {
+            if spec.editable {
                 *a = b.clone();
             }
         }
-        for (a, b) in d.hlines.iter_mut().zip(&self.hlines) {
-            *a = b.clone();
-        }
-        for (a, b) in d.fills.iter_mut().zip(&self.fills) {
+        for ((a, b), spec) in d.fills.iter_mut().zip(&self.fills).zip(&meta.fills) {
             if a.colors.len() == b.colors.len() {
-                *a = b.clone();
+                a.colors.clone_from(&b.colors);
+                a.visible = b.visible.filter(|v| self.version == LOOK_VERSION || *v != spec.visible);
             }
         }
         d.labels_on_scale = self.labels_on_scale;

@@ -274,6 +274,32 @@ pub fn checkbox(ui: &mut Ui, on: &mut bool, label: impl Into<egui::WidgetText>) 
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
+/// Content that unfolds and folds smoothly: its height eases with `open`
+/// (and it fades), clipped meanwhile; the full height is last frame's.
+pub fn unfold(ui: &mut Ui, id: egui::Id, open: bool, add: impl FnOnce(&mut Ui)) {
+    let k = motion::toggle(ui.ctx(), id, open, motion::STANDARD);
+    if k <= 0.0 {
+        return;
+    }
+    let full: f32 = ui.data(|d| d.get_temp(id.with("h"))).unwrap_or(0.0);
+    let top = ui.cursor().min;
+    let w = ui.available_width();
+    let mut child = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(Rect::from_min_size(top, vec2(w, f32::INFINITY)))
+            .layout(egui::Layout::top_down(egui::Align::Min)),
+    );
+    child.multiply_opacity(k);
+    let shown = if k < 1.0 { full * k } else { f32::INFINITY };
+    let mut clip = child.clip_rect();
+    clip.max.y = clip.max.y.min(top.y + shown);
+    child.set_clip_rect(clip);
+    add(&mut child);
+    let h = child.min_rect().height();
+    ui.data_mut(|d| d.insert_temp(id.with("h"), h));
+    ui.allocate_exact_size(vec2(w, if k < 1.0 { (full * k).min(h) } else { h }), Sense::hover());
+}
+
 /// A round radio button. Drop-in for `Ui::radio_value`.
 pub fn radio<V: PartialEq>(ui: &mut Ui, current: &mut V, value: V, label: impl Into<egui::WidgetText>) -> Response {
     let v = ui.visuals().clone();
@@ -417,7 +443,12 @@ pub fn button(ui: &mut Ui, kind: Kind, enabled: bool, icon: Option<&str>, label:
         None => label.to_string(),
     };
     let galley = ui.painter().layout_no_wrap(text, font, v.text_color());
-    let size = vec2((galley.size().x + 28.0).max(72.0), 32.0);
+    // An icon alone is a square (the screener's +, settings and ×).
+    let size = if label.is_empty() {
+        vec2(32.0, 32.0)
+    } else {
+        vec2((galley.size().x + 28.0).max(72.0), 32.0)
+    };
     let sense = if enabled { Sense::click() } else { Sense::hover() };
     let (rect, resp) = ui.allocate_exact_size(size, sense);
     let hover = motion::toggle(ui.ctx(), resp.id.with("h"), enabled && resp.hovered(), motion::MICRO);
@@ -761,12 +792,6 @@ fn easing(ui: &mut Ui, id: egui::Id, add: impl FnOnce(&mut Ui) -> Response) -> R
     resp
 }
 
-/// One of egui's own widgets, with its hover eased in.
-pub fn eased(ui: &mut Ui, widget: impl egui::Widget) -> Response {
-    let id = ui.next_auto_id();
-    easing(ui, id, |ui| ui.add(widget))
-}
-
 /// egui's combo box with a caret instead of the filled triangle. Stands in
 /// for `egui::ComboBox::from_id_salt`.
 pub fn combo(id: impl std::hash::Hash + std::fmt::Debug) -> Combo {
@@ -813,6 +838,15 @@ impl Combo {
     pub fn truncate(self) -> Combo {
         Combo {
             inner: self.inner.truncate(),
+            ..self
+        }
+    }
+
+    /// Stays open while clicking inside (a search field in the list);
+    /// pick rows close it with `ui.close()`.
+    pub fn close_on_click_outside(self) -> Combo {
+        Combo {
+            inner: self.inner.close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
             ..self
         }
     }

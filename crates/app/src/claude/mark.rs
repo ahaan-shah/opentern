@@ -1,11 +1,16 @@
 //! The panel's marks. The agents' face (the rail button, the agent picker)
 //! is drawn by hand. The Claude mark is rendered once from
 //! `assets/claude.svg` into a white mask, then tinted and rotated for the
-//! spinner.
+//! spinner. Antigravity's mark (`assets/antigravity.svg`) is drawn the same
+//! way, in its own colours: only `color`'s alpha is used.
 //!
 //! The glyph is Simple Icons' "Claude" (CC0-1.0,
 //! https://simpleicons.org). The Claude logo is a trademark of Anthropic; it's used
 //! here only to name the integration with the user's own Claude Code.
+//! Antigravity's is LobeHub's lobe-icons "antigravity-color" (MIT,
+//! https://github.com/lobehub/lobe-icons); Antigravity and its logo are
+//! trademarks of Google, used only to name the integration with the user's
+//! own Antigravity CLI.
 
 use crate::motion;
 use crate::theme::Theme;
@@ -16,41 +21,72 @@ use resvg::{tiny_skia, usvg};
 pub const CLAUDE: Color32 = Color32::from_rgb(0xD9, 0x77, 0x57);
 
 const SVG: &str = include_str!("../../assets/claude.svg");
+const AGY_SVG: &str = include_str!("../../assets/antigravity.svg");
 const PX: u32 = 128;
 
-fn texture(ctx: &egui::Context) -> Option<TextureHandle> {
-    let id = egui::Id::new("claude-mark");
+/// A logo drawn from an SVG.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Mark {
+    Claude,
+    Antigravity,
+}
+
+fn texture_of(ctx: &egui::Context, mark: Mark) -> Option<TextureHandle> {
+    let (name, svg) = match mark {
+        Mark::Claude => ("claude-mark", SVG),
+        Mark::Antigravity => ("agy-mark", AGY_SVG),
+    };
+    let id = egui::Id::new(name);
     if let Some(t) = ctx.data(|d| d.get_temp::<TextureHandle>(id)) {
         return Some(t);
     }
-    let tree = usvg::Tree::from_str(SVG, &usvg::Options::default()).ok()?;
+    let tree = usvg::Tree::from_str(svg, &usvg::Options::default()).ok()?;
     let mut pm = tiny_skia::Pixmap::new(PX, PX)?;
     let k = PX as f32 / tree.size().width().max(tree.size().height());
     resvg::render(&tree, tiny_skia::Transform::from_scale(k, k), &mut pm.as_mut());
     let img = egui::ColorImage::from_rgba_premultiplied([PX as usize, PX as usize], pm.data());
-    let tex = ctx.load_texture("claude-mark", img, egui::TextureOptions::LINEAR);
+    let tex = ctx.load_texture(name, img, egui::TextureOptions::LINEAR);
     ctx.data_mut(|d| d.insert_temp(id, tex.clone()));
     Some(tex)
 }
 
 /// Paints the mark in `rect`, tinted, turned by `angle` radians.
 pub fn paint(ui: &Ui, rect: Rect, color: Color32, angle: f32) {
-    let Some(tex) = texture(ui.ctx()) else { return };
+    paint_mark(ui, rect, Mark::Claude, color, angle);
+}
+
+/// Paints `mark` in `rect`, tinted, turned by `angle` radians.
+pub fn paint_mark(ui: &Ui, rect: Rect, mark: Mark, color: Color32, angle: f32) {
+    let Some(tex) = texture_of(ui.ctx(), mark) else { return };
     egui::Image::new(&tex)
-        .tint(color)
+        .tint(own(mark, color))
         .rotate(angle, vec2(0.5, 0.5))
         .paint_at(ui, rect);
 }
 
 /// Paints the mark upright on any painter.
 pub fn paint_flat(p: &egui::Painter, rect: Rect, color: Color32) {
-    let Some(tex) = texture(p.ctx()) else { return };
+    paint_mark_flat(p, rect, Mark::Claude, color);
+}
+
+/// Paints `mark` upright on any painter.
+pub fn paint_mark_flat(p: &egui::Painter, rect: Rect, mark: Mark, color: Color32) {
+    let Some(tex) = texture_of(p.ctx(), mark) else { return };
     p.image(
         tex.id(),
         rect,
         Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
-        color,
+        own(mark, color),
     );
+}
+
+/// The tint for `mark`: Claude's is a white mask tinted `color`;
+/// Antigravity's keeps its own colours, faded with `color`.
+fn own(mark: Mark, color: Color32) -> Color32 {
+    match mark {
+        Mark::Claude => color,
+        Mark::Antigravity => Color32::from_white_alpha(color.a()),
+    }
 }
 
 /// The agents' face: a disc in the theme's colours with two pill-shaped eyes

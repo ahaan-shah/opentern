@@ -9,7 +9,7 @@ mod indicators;
 pub mod paper_account;
 pub mod providers;
 pub mod strategy_props;
-mod study;
+pub(crate) mod study;
 mod symbol;
 
 use crate::app::App;

@@ -78,10 +78,11 @@ every trade size agree to the cent.
 - The **Strategy Lab**: a grid, random or Bayesian optimizer with a heatmap,
   walk-forward analysis, Monte Carlo and portfolio backtests across a watchlist.
 
-<img src="site/media/agent.webp" alt="Claude beside the chart, after building a strategy" width="900">
+<img src="site/media/agent.webp" alt="Claude Code beside the chart, after writing a strategy and reading its Strategy Report" width="900">
 
 **An agent beside the chart.** If you use [Claude Code](https://claude.com/claude-code)
-or OpenAI's [Codex CLI](https://github.com/openai/codex), ask it to write a
+OpenAI's [Codex CLI](https://github.com/openai/codex) or Google's
+[Antigravity CLI](https://antigravity.google/docs/getting-started?tab=cli), ask it to write a
 strategy, explain an indicator or read your backtest. It sees the chart, writes
 scripts in your scripts folder, checks they compile, puts them on the chart and
 reads the Strategy Report. Pick your agent the first time you open the panel and
@@ -206,7 +207,7 @@ What the script does on each platform:
 - **macOS:** installs `Opentern.app` (universal, Apple Silicon + Intel) into `/Applications`.
 
 The script checks every download against the release's `SHA256SUMS`. To pin a
-version, set `OPENTERN_VERSION=0.3.10`.
+version, set `OPENTERN_VERSION=0.3.12`.
 
 The app isn't notarized yet. If macOS refuses to open it the first time,
 right-click the app and choose **Open**, or run
@@ -361,7 +362,7 @@ The licenses of everything Opentern includes are in
 **Scripts and agents run on your computer.** Python scripts run in your own
 Python interpreter with the same access to your files, network and computer as
 any program you start; Opentern doesn't sandbox them. The agent panel starts
-Claude Code or Codex, which can read and write files, run commands and run
+Claude Code, Codex or the Antigravity CLI, which can read and write files, run commands and run
 scripts on your computer, within the permissions you give it (Ask first or
 Auto). Read a script before you run it, and only give an agent the access you'd
 give any program. Opentern holds back Python scripts that arrive in an imported
@@ -379,5 +380,5 @@ affiliated with the New York Fed.
 
 Pine Script® and TradingView® are trademarks of TradingView, Inc. Claude and the
 Claude logo are trademarks of Anthropic. OpenAI, Codex and the OpenAI logo are
-trademarks of OpenAI. Opentern is an independent project, not affiliated with or
+trademarks of OpenAI. Google, Antigravity and the Antigravity logo are trademarks of Google LLC. Opentern is an independent project, not affiliated with or
 endorsed by any of them.

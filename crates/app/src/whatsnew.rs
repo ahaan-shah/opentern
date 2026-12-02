@@ -33,6 +33,86 @@ pub struct Notes {
 /// changed and why it helps, not how it works.
 pub const RELEASES: &[Notes] = &[
     Notes {
+        version: "0.3.12",
+        items: &[
+            Item {
+                icon: ph::COLUMNS,
+                title: nt!("Several indicators in the screener"),
+                body: nt!(
+                    "The + beside the indicator adds another, up to 15, each its own column with its own settings. Search the list, and hide the columns you don't need."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::FUNNEL,
+                title: nt!("Crossed above and crossed below"),
+                body: nt!(
+                    "Screen for tickers whose RSI just crossed 60, not ones already above it. Works on any column, against a number or another column, within the last few bars."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::CHART_LINE_UP,
+                title: nt!("Faster stock prices"),
+                body: nt!(
+                    "Stocks, indices and forex on your charts update every 10 seconds while their market is open, and 1-minute charts now move with every update."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::CLOCK,
+                title: nt!("Quieter when markets are shut"),
+                body: nt!(
+                    "Prices are asked for every 5 minutes while a market is closed, and Opentern backs off when Yahoo limits requests."
+                ),
+                image: None,
+            },
+        ],
+    },
+    Notes {
+        version: "0.3.11",
+        items: &[
+            Item {
+                icon: ph::ROBOT,
+                title: nt!("Antigravity in the agent panel"),
+                body: nt!(
+                    "Use Google's Antigravity CLI beside Claude and Codex. It runs your own agy with your own sign-in, sees the chart and uses the same tools."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::PENCIL_SIMPLE_LINE,
+                title: nt!("Nine more drawing tools"),
+                body: nt!(
+                    "Regression trend, Head and shoulders, ABCD, Elliott wave, Fib time zone, Flat top/bottom, Highlighter, Callout and Price label."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::GIT_FORK,
+                title: nt!("Pitchforks and line stats"),
+                body: nt!(
+                    "Pitchforks come in Schiff and Modified Schiff with shaded levels, and lines can show their change, bars and angle."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::GRADIENT,
+                title: nt!("Pine plots as on TradingView"),
+                body: nt!(
+                    "Gradient fills, stacked backgrounds and bar colours, and plots that follow their own format and display."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::ROWS,
+                title: nt!("Hidden indicators fold away"),
+                body: nt!("Hide every indicator in a pane and it shrinks to its legend, so the chart gets the room."),
+                image: None,
+            },
+        ],
+    },
+    Notes {
         version: "0.3.10",
         items: &[
             Item {

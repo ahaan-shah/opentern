@@ -143,6 +143,9 @@ msgstr "Доходность 6М"
 msgid "A Python script runs in your own system's Python. Based on the code, it can read and change your files and go online, and that includes code an agent writes for you. Only run the ones you trust."
 msgstr "Скрипт Python запускается в Python вашей системы. В зависимости от кода он может читать и менять ваши файлы и выходить в интернет, в том числе код, который пишет для вас агент. Запускайте только те, которым доверяете."
 
+msgid "A cross on any of the last this many bars"
+msgstr "Пересечение на любом из последних указанных баров"
+
 msgid "A deeper equity chart"
 msgstr "Более подробный график капитала"
 
@@ -289,6 +292,9 @@ msgstr "Оповещение на {0}"
 msgid "Add alert on {ticker} at {0}"
 msgstr "Создать оповещение по {ticker} на {0}"
 
+msgid "Add another indicator"
+msgstr "Добавить ещё индикатор"
+
 msgid "Add filter"
 msgstr "Добавить фильтр"
 
@@ -419,6 +425,9 @@ msgstr "Alpaca · акции США"
 msgid "Also used by {0}"
 msgstr "Также используется: {0}"
 
+msgid "Always show stats"
+msgstr "Всегда показывать статистику"
+
 msgid "Americas"
 msgstr "Америка"
 
@@ -461,6 +470,18 @@ msgstr "Инструменты аннотаций"
 msgid "Answer a prompt"
 msgstr "Ответить на вопрос"
 
+msgid "Antigravity asks before it edits files or runs commands."
+msgstr "Antigravity спрашивает, прежде чем менять файлы или запускать команды."
+
+msgid "Antigravity doesn't share usage limits with apps."
+msgstr "Antigravity не передаёт приложениям свои лимиты использования."
+
+msgid "Antigravity in the agent panel"
+msgstr "Antigravity в панели агента"
+
+msgid "Antigravity's auto mode: it decides what's safe and asks when it isn't."
+msgstr "Автоматический режим Antigravity: он сам решает, что безопасно, и спрашивает, когда не уверен."
+
 msgid "Any alert() call"
 msgstr "Любой вызов alert()"
 
@@ -496,6 +517,9 @@ msgstr "апрель"
 
 msgid "Area"
 msgstr "Область"
+
+msgid "Area with breaks"
+msgstr "Область с разрывами"
 
 msgid "Arnaud Legoux Moving Average"
 msgstr "Скользящая средняя Арно Легу"
@@ -635,6 +659,9 @@ msgstr "Назад к оповещениям"
 msgid "Back to the cursor"
 msgstr "Вернуться к курсору"
 
+msgid "Back to the indicator's defaults"
+msgstr "Вернуть настройки индикатора по умолчанию"
+
 msgid "Background"
 msgstr "Фон"
 
@@ -682,6 +709,9 @@ msgstr "Полосы и каналы"
 
 msgid "Bar change values"
 msgstr "Значения изменения бара"
+
+msgid "Bar color"
+msgstr "Цвет баров"
 
 msgid "Bar replay"
 msgstr "Воспроизведение баров"
@@ -1167,6 +1197,9 @@ msgstr "Закрыть рабочую область"
 msgid "Closed"
 msgstr "Закрыто"
 
+msgid "Closed bars"
+msgstr "Только закрытые бары"
+
 #, message
 msgid "Closed {0}."
 msgstr "{0}: закрыто."
@@ -1374,6 +1407,9 @@ msgstr "Служба данных недоступна."
 msgid "Couldn't reach {0}: {err}"
 msgstr "{0} недоступен: {err}"
 
+msgid "Couldn't read this script."
+msgstr "Не удалось прочитать этот скрипт."
+
 #, message
 msgid "Couldn't read {0}: {e}"
 msgstr "Не удалось прочитать {0}: {e}"
@@ -1464,6 +1500,9 @@ msgstr "Крест"
 
 msgid "Cross line"
 msgstr "Перекрёстная линия"
+
+msgid "Crossed above and crossed below"
+msgstr "Пересёк вверх и пересёк вниз"
 
 msgid "Crosshair"
 msgstr "Перекрестие"
@@ -2051,6 +2090,9 @@ msgstr "Быстрая длина"
 msgid "Fast length"
 msgstr "Быстрая длина"
 
+msgid "Faster stock prices"
+msgstr "Более быстрые котировки акций"
+
 msgid "Favorite drawings toolbar"
 msgstr "Панель избранных инструментов"
 
@@ -2237,6 +2279,9 @@ msgstr "Понятно"
 msgid "Gradient"
 msgstr "Градиент"
 
+msgid "Gradient fills, stacked backgrounds and bar colours, and plots that follow their own format and display."
+msgstr "Градиентные заливки, наложенные фоны и цвета баров, и графики, которые следуют своему формату и отображению."
+
 msgid "Greater than"
 msgstr "Больше чем"
 
@@ -2288,6 +2333,9 @@ msgstr "Хейкен-Аши"
 msgid "Hidden"
 msgstr "Скрыто"
 
+msgid "Hidden indicators fold away"
+msgstr "Скрытые индикаторы сворачиваются"
+
 msgid "Hide"
 msgstr "Скрыть"
 
@@ -2296,6 +2344,9 @@ msgstr "Скрывать VWAP на 1D и выше"
 
 msgid "Hide all drawings"
 msgstr "Скрыть все рисунки"
+
+msgid "Hide every indicator in a pane and it shrinks to its legend, so the chart gets the room."
+msgstr "Скройте все индикаторы на панели, и она сожмётся до легенды, освобождая место для графика."
 
 msgid "Hide favorite drawings toolbar"
 msgstr "Скрыть панель избранных инструментов"
@@ -2693,6 +2744,9 @@ msgstr "Исключить участников {0}"
 
 msgid "Leave out of the index"
 msgstr "Исключить из индекса"
+
+msgid "Leave out the bar that's still forming"
+msgstr "Не учитывать бар, который ещё формируется"
 
 msgid "Left"
 msgstr "Слева"
@@ -3468,6 +3522,9 @@ msgstr "Следующая рабочая область"
 msgid "Nine languages besides English. It follows your system's; pick another in Settings → General → Language."
 msgstr "Девять языков помимо английского. Язык берётся из системы; другой можно выбрать в разделе Настройки → Общие → Язык."
 
+msgid "Nine more drawing tools"
+msgstr "Ещё девять инструментов рисования"
+
 msgid "No alerts yet"
 msgstr "Оповещений пока нет"
 
@@ -4067,11 +4124,20 @@ msgstr "Выберите агента"
 msgid "Pick your first chart"
 msgstr "Выберите первый график"
 
+msgid "Pine plots as on TradingView"
+msgstr "Графики Pine как в TradingView"
+
 msgid "Pine, Luau and JavaScript scripts stay sealed inside Opentern. They are safer alternatives."
 msgstr "Скрипты Pine, Luau и JavaScript изолированы внутри Opentern. Это более безопасный вариант."
 
 msgid "Pitchfork"
 msgstr "Вилы"
+
+msgid "Pitchforks and line stats"
+msgstr "Вилы и статистика линий"
+
+msgid "Pitchforks come in Schiff and Modified Schiff with shaded levels, and lines can show their change, bars and angle."
+msgstr "Вилы Эндрюса теперь бывают Schiff и Modified Schiff с заливкой уровней, а линии могут показывать своё изменение, число баров и угол."
 
 msgid "Pivot High"
 msgstr "Максимум пивота"
@@ -4204,6 +4270,9 @@ msgstr "Цены"
 msgid "Prices and position size"
 msgstr "Цены и размер позиции"
 
+msgid "Prices are asked for every 5 minutes while a market is closed, and Opentern backs off when Yahoo limits requests."
+msgstr "Пока рынок закрыт, цены запрашиваются раз в 5 минут, а когда Yahoo ограничивает запросы, Opentern делает паузу."
+
 msgid "Prices since {0}"
 msgstr "Цены с {0}"
 
@@ -4266,6 +4335,9 @@ msgstr "Квартал"
 
 msgid "Quarterly"
 msgstr "Квартальный"
+
+msgid "Quieter when markets are shut"
+msgstr "Тише, когда рынки закрыты"
 
 msgid "RCI"
 msgstr ""
@@ -4417,6 +4489,9 @@ msgstr "Обновить"
 
 msgid "Regression trend"
 msgstr "Тренд регрессии"
+
+msgid "Regression trend, Head and shoulders, ABCD, Elliott wave, Fib time zone, Flat top/bottom, Highlighter, Callout and Price label."
+msgstr "Канал регрессии, Голова и плечи, ABCD, Волна Эллиотта, Временные зоны Фибоначчи, Плоская вершина/дно, Маркер, Выноска и Метка цены."
 
 msgid "Regular"
 msgstr "Обычный"
@@ -4796,6 +4871,9 @@ msgstr "Текст шкал"
 msgid "Schiff"
 msgstr "Вилы Шиффа"
 
+msgid "Screen for tickers whose RSI just crossed 60, not ones already above it. Works on any column, against a number or another column, within the last few bars."
+msgstr "Находите тикеры, у которых RSI только что пересёк 60, а не те, что уже выше. Работает с любым столбцом, с числом или другим столбцом, на последних барах."
+
 msgid "Screener"
 msgstr "Скринер"
 
@@ -4939,6 +5017,9 @@ msgstr "Настройки → Экспорт и импорт → Импорт �
 
 msgid "Several drawings at once"
 msgstr "Несколько рисунков сразу"
+
+msgid "Several indicators in the screener"
+msgstr "Несколько индикаторов в скринере"
 
 msgid "Shanghai"
 msgstr "Шанхай"
@@ -5270,6 +5351,12 @@ msgstr "Ст. откл."
 msgid "Step line"
 msgstr "Ступенчатая линия"
 
+msgid "Step line with breaks"
+msgstr "Ступенчатая линия с разрывами"
+
+msgid "Step line with diamonds"
+msgstr "Ступенчатая линия с ромбами"
+
 msgid "Step one bar"
 msgstr "Шаг на один бар"
 
@@ -5296,6 +5383,9 @@ msgstr "Акции"
 
 msgid "Stocks, FIIs and ETFs from B3, 15 minutes late. Search for a ticker like PETR4."
 msgstr "Акции, FII и ETF с B3 с задержкой 15 минут. Найдите тикер, например PETR4."
+
+msgid "Stocks, indices and forex on your charts update every 10 seconds while their market is open, and 1-minute charts now move with every update."
+msgstr "Акции, индексы и валюты на графиках обновляются каждые 10 секунд, пока рынок открыт, а минутные графики теперь меняются с каждым обновлением."
 
 msgid "Stop"
 msgstr "Остановить"
@@ -5544,6 +5634,9 @@ msgstr "Это {0} комбинаций на окно, больше лимита
 #, message
 msgid "That's {combos} combinations, more than the grid's {MAX_GRID}. Narrow the ranges or use Random or Bayesian."
 msgstr "Это {combos} комбинаций, больше лимита сетки {MAX_GRID}. Сузьте диапазоны или выберите случайный или байесовский поиск."
+
+msgid "The + beside the indicator adds another, up to 15, each its own column with its own settings. Search the list, and hide the columns you don't need."
+msgstr "Кнопка + рядом с индикатором добавляет ещё один, до 15, каждый со своим столбцом и настройками. Ищите по списку и скрывайте ненужные столбцы."
 
 #, message
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
@@ -6017,6 +6110,9 @@ msgstr "Подсветка восходящего тренда"
 msgid "Use Exponential MA"
 msgstr "Экспоненциальная средняя"
 
+msgid "Use Google's Antigravity CLI beside Claude and Codex. It runs your own agy with your own sign-in, sees the chart and uses the same tools."
+msgstr "Используйте Antigravity CLI от Google рядом с Claude и Codex. Он запускает ваш собственный agy с вашим входом, видит график и пользуется теми же инструментами."
+
 msgid "Use for new charts"
 msgstr "Для новых графиков"
 
@@ -6241,9 +6337,6 @@ msgstr "Когда"
 msgid "When the price is"
 msgstr "Когда цена"
 
-msgid "Which plot to show (0 is the first)"
-msgstr "Какую линию показывать (0 — первая)"
-
 msgid "Whit Monday"
 msgstr "Духов день"
 
@@ -6367,8 +6460,12 @@ msgid "Yahoo has no {0} bars"
 msgstr "У Yahoo нет баров {0}"
 
 #, message
-msgid "Yahoo is limiting requests right now."
-msgstr "Yahoo сейчас ограничивает запросы."
+msgid "Yahoo is limiting requests. Trying again in 2 min."
+msgstr "Yahoo ограничивает запросы. Повторная попытка через 2 мин."
+
+#, message
+msgid "Yahoo is limiting requests. Trying again in {min} min."
+msgstr "Yahoo ограничивает запросы. Повторная попытка через {min} мин."
 
 #, message
 msgid "Yahoo is limiting requests; try again in a minute."
@@ -6453,6 +6550,9 @@ msgstr "выше"
 msgid "auto"
 msgstr "авто"
 
+msgid "bars"
+msgstr "баров"
+
 msgid "below"
 msgstr "ниже"
 
@@ -6474,6 +6574,12 @@ msgstr "вид графика"
 
 msgid "close"
 msgstr "закрытие"
+
+msgid "crossed above"
+msgstr "пересёк вверх"
+
+msgid "crossed below"
+msgstr "пересёк вниз"
 
 msgid "e.g. Nifty Auto"
 msgstr "напр. Nifty Auto"

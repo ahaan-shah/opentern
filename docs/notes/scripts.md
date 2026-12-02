@@ -62,6 +62,36 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   palette of that variable's colours (`Cx::palettes`).
 - What's left of TradingView's list and why is at the end of `docs/indicators.md`.
 
+### Pine plot output metadata
+
+Pine plots keep the computed series in their existing output slots. A display mask
+(`Display`) controls pane/autoscale, status line, Data Window and price scale
+independently. Input-qualified plot settings are resolved when the study instance is
+built (`PlotSpec::resolved`), and a source window applies `show_last` before the screen
+offset. Shape and character triggers are derived from the series at draw time (a
+non-zero value away from the price). Text and candle component colours carry their own
+per-bar data. A forced overlay uses the main pane's scale while the study and its fills
+keep their original pane.
+
+- **The user's look** (`PlotLook`, `FillLook`): `visible`, `width` and `style` are
+  `Option`s, `None` following the script and `Some` the user's choice, for built-ins
+  and Pine alike. `StudyLook::version` 0 marks a look saved by 0.3.10 or earlier,
+  where every value was stored; `fitted` keeps only those that differ from the
+  declared ones. `editable=false` ignores the user's look.
+- **`bgcolor`/`barcolor`** compile to plots of their own (`PlotStyle::Background`,
+  `PlotStyle::BarColor`, `colors_only()`), one per call, so layers stack and each has
+  its options. Value 1 where the colour isn't `na`. They are left out of autoscale,
+  the status line, price labels, the Data Window, alerts, source links and the
+  agent's values. `Output::bg`/`bar` remain for Python, Luau and JS.
+- **Gradient fills** put their top and bottom values into two hidden plots
+  (`display.none`) whose colours are the per-bar top and bottom colours;
+  `FillSpec::gradient` points at them and the chart draws strips between.
+- **Not done:** `indicator(scale=…)` (no left or no-scale mode yet) and
+  `behind_chart`/`explicit_plot_zorder` (draw order to check against TradingView).
+- **Constant ternaries** still fold at compile time; `Cx::dropped_series` remembers
+  that a series branch was dropped, so `offset = true ? 0 : bar_index` stays an error.
+
+
 ## Phase 10 (done): Pine v2
 - Collections and types: `array.*`, `map.*`, `matrix.*`, `type` (UDTs, `copy()`),
   `method`, `for [i, x] in`, `enum` + `input.enum` (a member's value is its title, which

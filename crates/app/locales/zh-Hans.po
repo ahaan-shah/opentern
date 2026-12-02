@@ -143,6 +143,9 @@ msgstr "6 个月收益"
 msgid "A Python script runs in your own system's Python. Based on the code, it can read and change your files and go online, and that includes code an agent writes for you. Only run the ones you trust."
 msgstr "Python 脚本在你系统自带的 Python 中运行。视代码而定，它可以读取和修改你的文件并访问网络，代理为你编写的代码也一样。只运行你信任的脚本。"
 
+msgid "A cross on any of the last this many bars"
+msgstr "在最近这么多根 K 线中的任意一根上穿越"
+
 msgid "A deeper equity chart"
 msgstr "更深入的权益图"
 
@@ -289,6 +292,9 @@ msgstr "在 {0} 添加警报"
 msgid "Add alert on {ticker} at {0}"
 msgstr "在 {0} 为 {ticker} 创建警报"
 
+msgid "Add another indicator"
+msgstr "再添加一个指标"
+
 msgid "Add filter"
 msgstr "添加筛选"
 
@@ -419,6 +425,9 @@ msgstr "Alpaca · 美股"
 msgid "Also used by {0}"
 msgstr "{0}也在使用"
 
+msgid "Always show stats"
+msgstr "始终显示统计"
+
 msgid "Americas"
 msgstr "美洲"
 
@@ -461,6 +470,18 @@ msgstr "注释工具"
 msgid "Answer a prompt"
 msgstr "回答提示"
 
+msgid "Antigravity asks before it edits files or runs commands."
+msgstr "Antigravity 在编辑文件或运行命令前会先询问。"
+
+msgid "Antigravity doesn't share usage limits with apps."
+msgstr "Antigravity 不会向应用提供用量限制。"
+
+msgid "Antigravity in the agent panel"
+msgstr "代理面板支持 Antigravity"
+
+msgid "Antigravity's auto mode: it decides what's safe and asks when it isn't."
+msgstr "Antigravity 的自动模式：它自行判断哪些操作安全，不安全时会询问。"
+
 msgid "Any alert() call"
 msgstr "任意 alert() 调用"
 
@@ -496,6 +517,9 @@ msgstr "四月"
 
 msgid "Area"
 msgstr "面积图"
+
+msgid "Area with breaks"
+msgstr "带间断的区域"
 
 msgid "Arnaud Legoux Moving Average"
 msgstr "Arnaud Legoux 移动平均线"
@@ -635,6 +659,9 @@ msgstr "返回警报"
 msgid "Back to the cursor"
 msgstr "回到光标"
 
+msgid "Back to the indicator's defaults"
+msgstr "恢复指标的默认设置"
+
 msgid "Background"
 msgstr "背景"
 
@@ -682,6 +709,9 @@ msgstr "轨道与通道"
 
 msgid "Bar change values"
 msgstr "K 线涨跌值"
+
+msgid "Bar color"
+msgstr "K线颜色"
 
 msgid "Bar replay"
 msgstr "K 线回放"
@@ -1167,6 +1197,9 @@ msgstr "关闭工作区"
 msgid "Closed"
 msgstr "休市"
 
+msgid "Closed bars"
+msgstr "仅已收盘的 K 线"
+
 #, message
 msgid "Closed {0}."
 msgstr "已平仓 {0}。"
@@ -1374,6 +1407,9 @@ msgstr "无法连接数据服务。"
 msgid "Couldn't reach {0}: {err}"
 msgstr "无法连接 {0}：{err}"
 
+msgid "Couldn't read this script."
+msgstr "无法读取此脚本。"
+
 #, message
 msgid "Couldn't read {0}: {e}"
 msgstr "无法读取 {0}：{e}"
@@ -1464,6 +1500,9 @@ msgstr "十字"
 
 msgid "Cross line"
 msgstr "十字线"
+
+msgid "Crossed above and crossed below"
+msgstr "上穿和下穿"
 
 msgid "Crosshair"
 msgstr "十字光标"
@@ -2051,6 +2090,9 @@ msgstr "快线长度"
 msgid "Fast length"
 msgstr "快线长度"
 
+msgid "Faster stock prices"
+msgstr "股价更新更快"
+
 msgid "Favorite drawings toolbar"
 msgstr "常用绘图工具栏"
 
@@ -2237,6 +2279,9 @@ msgstr "知道了"
 msgid "Gradient"
 msgstr "渐变"
 
+msgid "Gradient fills, stacked backgrounds and bar colours, and plots that follow their own format and display."
+msgstr "渐变填充、可叠加的背景和 K 线颜色，以及遵循自身格式和显示设置的绘图。"
+
 msgid "Greater than"
 msgstr "大于"
 
@@ -2288,6 +2333,9 @@ msgstr "平均 K 线"
 msgid "Hidden"
 msgstr "隐藏"
 
+msgid "Hidden indicators fold away"
+msgstr "隐藏的指标会折叠"
+
 msgid "Hide"
 msgstr "隐藏"
 
@@ -2296,6 +2344,9 @@ msgstr "在 1D 及以上隐藏 VWAP"
 
 msgid "Hide all drawings"
 msgstr "隐藏所有绘图"
+
+msgid "Hide every indicator in a pane and it shrinks to its legend, so the chart gets the room."
+msgstr "隐藏某个窗格中的所有指标后，它会缩成只剩图例，为图表腾出空间。"
 
 msgid "Hide favorite drawings toolbar"
 msgstr "隐藏常用绘图工具栏"
@@ -2693,6 +2744,9 @@ msgstr "将成分移出 {0}"
 
 msgid "Leave out of the index"
 msgstr "移出指数"
+
+msgid "Leave out the bar that's still forming"
+msgstr "不计入仍在形成的 K 线"
 
 msgid "Left"
 msgstr "左"
@@ -3468,6 +3522,9 @@ msgstr "下一个工作区"
 msgid "Nine languages besides English. It follows your system's; pick another in Settings → General → Language."
 msgstr "除英语外新增九种语言。默认跟随系统语言，可在设置 → 常规 → 语言中更改。"
 
+msgid "Nine more drawing tools"
+msgstr "新增九种绘图工具"
+
 msgid "No alerts yet"
 msgstr "暂无警报"
 
@@ -4067,11 +4124,20 @@ msgstr "选择你的代理"
 msgid "Pick your first chart"
 msgstr "选择你的第一张图表"
 
+msgid "Pine plots as on TradingView"
+msgstr "与 TradingView 一致的 Pine 绘图"
+
 msgid "Pine, Luau and JavaScript scripts stay sealed inside Opentern. They are safer alternatives."
 msgstr "Pine、Luau 和 JavaScript 脚本被隔离在 Opentern 内，是更安全的选择。"
 
 msgid "Pitchfork"
 msgstr "音叉线"
+
+msgid "Pitchforks and line stats"
+msgstr "叉形线与线条统计"
+
+msgid "Pitchforks come in Schiff and Modified Schiff with shaded levels, and lines can show their change, bars and angle."
+msgstr "叉形线新增 Schiff 和修正 Schiff 样式及带阴影的分级，线条可显示其涨跌、K 线数和角度。"
 
 msgid "Pivot High"
 msgstr "枢轴高点"
@@ -4204,6 +4270,9 @@ msgstr "价格"
 msgid "Prices and position size"
 msgstr "价格和仓位大小"
 
+msgid "Prices are asked for every 5 minutes while a market is closed, and Opentern backs off when Yahoo limits requests."
+msgstr "休市期间每 5 分钟获取一次价格，Yahoo 限制请求时 Opentern 会主动退让。"
+
 msgid "Prices since {0}"
 msgstr "{0} 起的价格"
 
@@ -4266,6 +4335,9 @@ msgstr "季度"
 
 msgid "Quarterly"
 msgstr "每季"
+
+msgid "Quieter when markets are shut"
+msgstr "休市时更安静"
 
 msgid "RCI"
 msgstr ""
@@ -4417,6 +4489,9 @@ msgstr "刷新"
 
 msgid "Regression trend"
 msgstr "回归趋势"
+
+msgid "Regression trend, Head and shoulders, ABCD, Elliott wave, Fib time zone, Flat top/bottom, Highlighter, Callout and Price label."
+msgstr "回归趋势、头肩形、ABCD、艾略特波浪、斐波那契时间周期、平顶/平底、荧光笔、标注框和价格标签。"
 
 msgid "Regular"
 msgstr "常规"
@@ -4796,6 +4871,9 @@ msgstr "刻度文字"
 msgid "Schiff"
 msgstr "希夫"
 
+msgid "Screen for tickers whose RSI just crossed 60, not ones already above it. Works on any column, against a number or another column, within the last few bars."
+msgstr "筛选 RSI 刚刚上穿 60 的股票，而不是早已在其上方的。适用于任何列，可对比数值或另一列，并可限定最近几根K线内。"
+
 msgid "Screener"
 msgstr "筛选器"
 
@@ -4939,6 +5017,9 @@ msgstr "设置 → 导出与导入 → 导入 → 接收"
 
 msgid "Several drawings at once"
 msgstr "一次处理多个绘图"
+
+msgid "Several indicators in the screener"
+msgstr "筛选器支持多个指标"
 
 msgid "Shanghai"
 msgstr "上海"
@@ -5270,6 +5351,12 @@ msgstr "标准差"
 msgid "Step line"
 msgstr "阶梯线"
 
+msgid "Step line with breaks"
+msgstr "带间断的阶梯线"
+
+msgid "Step line with diamonds"
+msgstr "带斜方形标记的阶梯线"
+
 msgid "Step one bar"
 msgstr "前进一根 K 线"
 
@@ -5296,6 +5383,9 @@ msgstr "股票"
 
 msgid "Stocks, FIIs and ETFs from B3, 15 minutes late. Search for a ticker like PETR4."
 msgstr "来自 B3 的股票、FII 和 ETF，延迟 15 分钟。搜索 PETR4 这样的代码即可。"
+
+msgid "Stocks, indices and forex on your charts update every 10 seconds while their market is open, and 1-minute charts now move with every update."
+msgstr "图表上的股票、指数和外汇在市场开盘期间每 10 秒更新一次，1 分钟图现在每次更新都会跟着变动。"
 
 msgid "Stop"
 msgstr "停止"
@@ -5544,6 +5634,9 @@ msgstr "每个窗口有 {0} 种组合，超过网格上限 {1}。请缩小范围
 #, message
 msgid "That's {combos} combinations, more than the grid's {MAX_GRID}. Narrow the ranges or use Random or Bayesian."
 msgstr "共有 {combos} 种组合，超过网格上限 {MAX_GRID}。请缩小范围，或使用随机或贝叶斯。"
+
+msgid "The + beside the indicator adds another, up to 15, each its own column with its own settings. Search the list, and hide the columns you don't need."
+msgstr "点指标旁的 + 可再加一个，最多 15 个，每个都有自己的列和设置。可以搜索列表，并隐藏不需要的列。"
 
 #, message
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
@@ -6017,6 +6110,9 @@ msgstr "上升趋势高亮"
 msgid "Use Exponential MA"
 msgstr "使用指数均线"
 
+msgid "Use Google's Antigravity CLI beside Claude and Codex. It runs your own agy with your own sign-in, sees the chart and uses the same tools."
+msgstr "在 Claude 和 Codex 旁使用 Google 的 Antigravity CLI。它用你自己的登录运行你自己的 agy，能看到图表并使用相同的工具。"
+
 msgid "Use for new charts"
 msgstr "用于新图表"
 
@@ -6241,9 +6337,6 @@ msgstr "条件"
 msgid "When the price is"
 msgstr "当价格"
 
-msgid "Which plot to show (0 is the first)"
-msgstr "显示哪条绘图线（0 为第一条）"
-
 msgid "Whit Monday"
 msgstr "圣灵降临节星期一"
 
@@ -6367,8 +6460,12 @@ msgid "Yahoo has no {0} bars"
 msgstr "Yahoo 没有 {0} K 线"
 
 #, message
-msgid "Yahoo is limiting requests right now."
-msgstr "Yahoo 目前正在限制请求。"
+msgid "Yahoo is limiting requests. Trying again in 2 min."
+msgstr "Yahoo 正在限制请求，2 分钟后重试。"
+
+#, message
+msgid "Yahoo is limiting requests. Trying again in {min} min."
+msgstr "Yahoo 正在限制请求，{min} 分钟后重试。"
 
 #, message
 msgid "Yahoo is limiting requests; try again in a minute."
@@ -6453,6 +6550,9 @@ msgstr "高于"
 msgid "auto"
 msgstr "自动"
 
+msgid "bars"
+msgstr "根 K 线"
+
 msgid "below"
 msgstr "低于"
 
@@ -6474,6 +6574,12 @@ msgstr "图表视图"
 
 msgid "close"
 msgstr "收盘"
+
+msgid "crossed above"
+msgstr "上穿"
+
+msgid "crossed below"
+msgstr "下穿"
 
 msgid "e.g. Nifty Auto"
 msgstr "如 Nifty Auto"

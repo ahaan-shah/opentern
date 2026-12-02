@@ -8,7 +8,7 @@ or the right note in the same commit. `CLAUDE.md` only imports this file (`@AGEN
 so Claude Code reads it too. Sibling project and design reference: `~/projects/magpie`
 (read its `CLAUDE.md`; a lot is reused from it, see `docs/design.md` §3).
 
-**Status (Nov 2026, v0.3.10):** Phases 0–13 built and committed (one commit per phase, as the
+**Status (Dec 2026, v0.3.12):** Phases 0–13 built and committed (one commit per phase, as the
 maintainer asked), plus most loose ends. Phase 14 (ship) has started: the repo is
 public on GitHub (since v0.1.2, 21 Oct 2026); releases build for Linux, macOS and Windows.
 Read "Resume here" below first.
@@ -27,7 +27,7 @@ refers to a section of `docs/design.md`.
 | `docs/notes/alerts.md` | Alert engine and delivery, `--daemon`, `watcher.rs`, earnings, EXT, the shelved journal |
 | `docs/notes/data.md` | Data flow, providers and their gotchas, calendars, corporate actions, commodities, indices and rates, perpetuals, delisted pairs, logos, special sessions, pre-market, robustness, the Yahoo price feed, splits |
 | `docs/notes/markets.md` | Market overview, custom indices, Seasonality |
-| `docs/notes/agents.md` | The agent panel: Claude Code and Codex protocols, tools, look, attachments, sign-in, accounts |
+| `docs/notes/agents.md` | The agent panel: Claude Code, Codex and Antigravity (ACP; Google's terms) protocols, tools, look, attachments, sign-in, accounts |
 | `docs/notes/transfer-security.md` | Export and import, device handoff, untrusted-input rules, fuzzing, cargo-deny |
 | `docs/notes/i18n.md` | Languages: how text is translated, catalogs, fonts, adding a text or a language |
 | `docs/notes/release.md` | CI and packaging, website and screenshots, the release checklist |
@@ -140,8 +140,8 @@ their own from the first launch. Nothing about the maintainer may be baked in.
   legend tooltip and the README. **No CoinGecko** (removed Nov 2026, the
   maintainer's call: its keyless API is "for testing" and needs a visible
   credit; prices come from the exchanges anyway). The agent
-  panel (`docs/notes/agents.md`) only talks through the user's own Claude Code or
-  Codex CLI, and only after they send a message (or open Codex's model menu):
+  panel (`docs/notes/agents.md`) only talks through the user's own Claude Code,
+  Codex or Antigravity CLI (`agy acp`, strictly as Google's terms allow; see the note), and only after they send a message (or open Codex's model menu):
   nothing starts at launch.
 - **Logs stay local** and are redacted: no API keys, tokens or account IDs, even in panic
   reports.
@@ -212,14 +212,18 @@ reaches `fstream.binance.com` and `ws.kraken.com` (Jio blocks the first and
 mostly resets the second). Not built (on purpose or for later): the exchange
 picker / "Combined" book, market Buy/Sell buttons, a Trades list.
 
-**Waiting on others (0.3.10 shipped 30 Nov 2026):**
+**Waiting on others (0.3.12 shipped 2 Dec 2026: the screener's indicator columns and cross filters, 10 s Yahoo charts):**
 - **PR #8** (`calc_on_order_fills`): their TradingView runs settled
   closing_tick (fixed 1 Dec 2026). Still open in the oracle README in
   `crates/pine/tests/oracles/order_fills/`: TradingView's 3 passes to our 4 on
   the public repro bar (no trade changes). Their live take-profit miss awaits
   a retest on 0.3.10 (PR #18 may explain it, unproven).
-- **Issue #15** (EXT with IBKR/Alpaca): close it only if the reporter says it
-  works on 0.3.10.
+- **Issue #15** (IBKR): EXT confirmed working on 0.3.10. The reporter sees
+  wrong volume on IBKR intraday bars; we asked (1 Dec 2026) for the history
+  reply's `volumeFactor`, one bar's volume in Opentern against TWS, and
+  whether live bars are off too. Likely cause: `ibkr.rs` ignores
+  `volumeFactor` (and maybe field 87's units). Don't ask for raw gateway
+  data: it's licensed to them and can carry their account number.
 
 **What's left, in order:**
 1. **The maintainer's UI/UX feedback**, folded in iteratively. Use the Magpie-style
@@ -307,7 +311,7 @@ maximized), `trades` (Strategy Report → List of trades), `gradient` (gradient 
 `crates/app/src/drive.rs` drives the real app headlessly (synthetic mouse/keys, demo
 data): use it for interaction tests. `OPENTERN_STILL=indicators|symbol|chart-settings|
 study:<id>|save-template` opens a dialog at launch for screenshots; `script:<file>` puts a
-workspace script on the chart and `add:<id>` a built-in (comma-separate several). `OPENTERN_PYTHON` picks the interpreter.
+workspace script on the chart, `add:<id>` a built-in and `hide:<id>` hides one added before it (comma-separate several). `OPENTERN_PYTHON` picks the interpreter.
 ```bash
 cargo test --release -p opentern-pine --test conformance -- --ignored --nocapture --test-threads=1  # Pine timing
 ```

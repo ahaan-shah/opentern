@@ -143,6 +143,9 @@ msgstr "Avkastning 6M"
 msgid "A Python script runs in your own system's Python. Based on the code, it can read and change your files and go online, and that includes code an agent writes for you. Only run the ones you trust."
 msgstr "Ett Python-skript körs i ditt eget systems Python. Beroende på koden kan det läsa och ändra dina filer och gå ut på nätet, även kod som en agent skriver åt dig. Kör bara skript du litar på."
 
+msgid "A cross on any of the last this many bars"
+msgstr "En korsning på någon av de senaste staplarna"
+
 msgid "A deeper equity chart"
 msgstr "Ett djupare kapitaldiagram"
 
@@ -289,6 +292,9 @@ msgstr "Lägg till larm vid {0}"
 msgid "Add alert on {ticker} at {0}"
 msgstr "Skapa larm för {ticker} vid {0}"
 
+msgid "Add another indicator"
+msgstr "Lägg till en indikator till"
+
 msgid "Add filter"
 msgstr "Lägg till filter"
 
@@ -419,6 +425,9 @@ msgstr "Alpaca · amerikanska aktier"
 msgid "Also used by {0}"
 msgstr "Används också av {0}"
 
+msgid "Always show stats"
+msgstr "Visa alltid statistik"
+
 msgid "Americas"
 msgstr "Amerika"
 
@@ -461,6 +470,18 @@ msgstr "Anteckningsverktyg"
 msgid "Answer a prompt"
 msgstr "Svara på en fråga"
 
+msgid "Antigravity asks before it edits files or runs commands."
+msgstr "Antigravity frågar innan det ändrar filer eller kör kommandon."
+
+msgid "Antigravity doesn't share usage limits with apps."
+msgstr "Antigravity delar inte sina användningsgränser med appar."
+
+msgid "Antigravity in the agent panel"
+msgstr "Antigravity i agentpanelen"
+
+msgid "Antigravity's auto mode: it decides what's safe and asks when it isn't."
+msgstr "Antigravitys autoläge: det avgör vad som är säkert och frågar när det inte är det."
+
 msgid "Any alert() call"
 msgstr "Valfritt alert()-anrop"
 
@@ -496,6 +517,9 @@ msgstr "april"
 
 msgid "Area"
 msgstr "Yta"
+
+msgid "Area with breaks"
+msgstr "Yta med avbrott"
 
 msgid "Arnaud Legoux Moving Average"
 msgstr "Arnaud Legoux-medelvärde"
@@ -635,6 +659,9 @@ msgstr "Tillbaka till larmen"
 msgid "Back to the cursor"
 msgstr "Tillbaka till markören"
 
+msgid "Back to the indicator's defaults"
+msgstr "Tillbaka till indikatorns standardvärden"
+
 msgid "Background"
 msgstr "Bakgrund"
 
@@ -682,6 +709,9 @@ msgstr "Band och kanaler"
 
 msgid "Bar change values"
 msgstr "Stapelns förändring"
+
+msgid "Bar color"
+msgstr "Stapelfärg"
 
 msgid "Bar replay"
 msgstr "Stapelrepris"
@@ -1167,6 +1197,9 @@ msgstr "Stäng arbetsyta"
 msgid "Closed"
 msgstr "Stängd"
 
+msgid "Closed bars"
+msgstr "Bara stängda staplar"
+
 #, message
 msgid "Closed {0}."
 msgstr "Stängde {0}."
@@ -1374,6 +1407,9 @@ msgstr "Når inte datatjänsten."
 msgid "Couldn't reach {0}: {err}"
 msgstr "Når inte {0}: {err}"
 
+msgid "Couldn't read this script."
+msgstr "Det gick inte att läsa skriptet."
+
 #, message
 msgid "Couldn't read {0}: {e}"
 msgstr "Det gick inte att läsa {0}: {e}"
@@ -1464,6 +1500,9 @@ msgstr "Kors"
 
 msgid "Cross line"
 msgstr "Korslinje"
+
+msgid "Crossed above and crossed below"
+msgstr "Korsade uppåt och korsade nedåt"
 
 msgid "Crosshair"
 msgstr "Hårkors"
@@ -2051,6 +2090,9 @@ msgstr "Snabb längd"
 msgid "Fast length"
 msgstr "Snabb längd"
 
+msgid "Faster stock prices"
+msgstr "Snabbare aktiekurser"
+
 msgid "Favorite drawings toolbar"
 msgstr "Favoritverktygsfält"
 
@@ -2237,6 +2279,9 @@ msgstr "Jag förstår"
 msgid "Gradient"
 msgstr "Toning"
 
+msgid "Gradient fills, stacked backgrounds and bar colours, and plots that follow their own format and display."
+msgstr "Gradientfyllningar, staplade bakgrunder och stapelfärger, och plottar som följer sitt eget format och sin visning."
+
 msgid "Greater than"
 msgstr "Större än"
 
@@ -2288,6 +2333,9 @@ msgstr "Heikin Ashi"
 msgid "Hidden"
 msgstr "Dold"
 
+msgid "Hidden indicators fold away"
+msgstr "Dolda indikatorer fälls ihop"
+
 msgid "Hide"
 msgstr "Dölj"
 
@@ -2296,6 +2344,9 @@ msgstr "Dölj VWAP på 1D eller högre"
 
 msgid "Hide all drawings"
 msgstr "Dölj alla ritningar"
+
+msgid "Hide every indicator in a pane and it shrinks to its legend, so the chart gets the room."
+msgstr "Dölj alla indikatorer i en ruta så krymper den till sin förklaring och diagrammet får plats."
 
 msgid "Hide favorite drawings toolbar"
 msgstr "Dölj favoritverktygsfältet"
@@ -2693,6 +2744,9 @@ msgstr "Utelämna medlemmar ur {0}"
 
 msgid "Leave out of the index"
 msgstr "Utelämna ur indexet"
+
+msgid "Leave out the bar that's still forming"
+msgstr "Utelämna stapeln som fortfarande bildas"
 
 msgid "Left"
 msgstr "Vänster"
@@ -3468,6 +3522,9 @@ msgstr "Nästa arbetsyta"
 msgid "Nine languages besides English. It follows your system's; pick another in Settings → General → Language."
 msgstr "Nio språk utöver engelska. Appen följer systemets språk; välj ett annat i Inställningar → Allmänt → Språk."
 
+msgid "Nine more drawing tools"
+msgstr "Nio nya ritverktyg"
+
 msgid "No alerts yet"
 msgstr "Inga larm än"
 
@@ -4067,11 +4124,20 @@ msgstr "Välj din agent"
 msgid "Pick your first chart"
 msgstr "Välj ditt första diagram"
 
+msgid "Pine plots as on TradingView"
+msgstr "Pine-plottar som på TradingView"
+
 msgid "Pine, Luau and JavaScript scripts stay sealed inside Opentern. They are safer alternatives."
 msgstr "Pine-, Luau- och JavaScript-skript hålls inneslutna i Opentern. De är säkrare alternativ."
 
 msgid "Pitchfork"
 msgstr "Högaffel"
+
+msgid "Pitchforks and line stats"
+msgstr "Pitchforks och linjestatistik"
+
+msgid "Pitchforks come in Schiff and Modified Schiff with shaded levels, and lines can show their change, bars and angle."
+msgstr "Pitchforks finns nu som Schiff och Modified Schiff med skuggade nivåer, och linjer kan visa sin förändring, staplar och vinkel."
 
 msgid "Pivot High"
 msgstr "Pivåhögsta"
@@ -4204,6 +4270,9 @@ msgstr "Priser"
 msgid "Prices and position size"
 msgstr "Priser och positionsstorlek"
 
+msgid "Prices are asked for every 5 minutes while a market is closed, and Opentern backs off when Yahoo limits requests."
+msgstr "När marknaden är stängd hämtas priser var 5:e minut, och Opentern backar när Yahoo begränsar förfrågningar."
+
 msgid "Prices since {0}"
 msgstr "Priser sedan {0}"
 
@@ -4266,6 +4335,9 @@ msgstr "Kvartal"
 
 msgid "Quarterly"
 msgstr "Kvartalsvis"
+
+msgid "Quieter when markets are shut"
+msgstr "Lugnare när marknaderna är stängda"
 
 msgid "RCI"
 msgstr ""
@@ -4417,6 +4489,9 @@ msgstr "Uppdatera"
 
 msgid "Regression trend"
 msgstr "Regressionstrend"
+
+msgid "Regression trend, Head and shoulders, ABCD, Elliott wave, Fib time zone, Flat top/bottom, Highlighter, Callout and Price label."
+msgstr "Regressionstrend, Huvud och axlar, ABCD, Elliottvåg, Fib-tidszon, Platt topp/botten, Överstrykningspenna, Pratbubbla och Prisetikett."
 
 msgid "Regular"
 msgstr "Normal"
@@ -4796,6 +4871,9 @@ msgstr "Skalornas text"
 msgid "Schiff"
 msgstr "Schiff"
 
+msgid "Screen for tickers whose RSI just crossed 60, not ones already above it. Works on any column, against a number or another column, within the last few bars."
+msgstr "Hitta tickers vars RSI precis korsade 60, inte dem som redan låg över. Fungerar på alla kolumner, mot ett tal eller en annan kolumn, inom de senaste staplarna."
+
 msgid "Screener"
 msgstr "Aktiefilter"
 
@@ -4939,6 +5017,9 @@ msgstr "Inställningar → Exportera och importera → Importera → Ta emot"
 
 msgid "Several drawings at once"
 msgstr "Flera ritningar på en gång"
+
+msgid "Several indicators in the screener"
+msgstr "Flera indikatorer i screenern"
 
 msgid "Shanghai"
 msgstr ""
@@ -5270,6 +5351,12 @@ msgstr "Std.avv."
 msgid "Step line"
 msgstr "Trappstegslinje"
 
+msgid "Step line with breaks"
+msgstr "Steglinje med avbrott"
+
+msgid "Step line with diamonds"
+msgstr "Steglinje med romber"
+
 msgid "Step one bar"
 msgstr "Stega en stapel"
 
@@ -5296,6 +5383,9 @@ msgstr "Aktier"
 
 msgid "Stocks, FIIs and ETFs from B3, 15 minutes late. Search for a ticker like PETR4."
 msgstr "Aktier, FII:er och ETF:er från B3, 15 minuter fördröjda. Sök efter en ticker som PETR4."
+
+msgid "Stocks, indices and forex on your charts update every 10 seconds while their market is open, and 1-minute charts now move with every update."
+msgstr "Aktier, index och valutor i dina diagram uppdateras var 10:e sekund medan marknaden är öppen, och 1-minutersdiagram rör sig nu vid varje uppdatering."
 
 msgid "Stop"
 msgstr "Stoppa"
@@ -5544,6 +5634,9 @@ msgstr "Det blir {0} kombinationer per fönster, fler än rutnätets {1}. Minska
 #, message
 msgid "That's {combos} combinations, more than the grid's {MAX_GRID}. Narrow the ranges or use Random or Bayesian."
 msgstr "Det blir {combos} kombinationer, fler än rutnätets {MAX_GRID}. Minska intervallen eller använd Slumpmässig eller Bayesiansk."
+
+msgid "The + beside the indicator adds another, up to 15, each its own column with its own settings. Search the list, and hide the columns you don't need."
+msgstr "+ bredvid indikatorn lägger till en till, upp till 15, var och en med egen kolumn och egna inställningar. Sök i listan och dölj kolumner du inte behöver."
 
 #, message
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
@@ -6017,6 +6110,9 @@ msgstr "Markering av uppåttrend"
 msgid "Use Exponential MA"
 msgstr "Använd exponentiellt MA"
 
+msgid "Use Google's Antigravity CLI beside Claude and Codex. It runs your own agy with your own sign-in, sees the chart and uses the same tools."
+msgstr "Använd Googles Antigravity CLI bredvid Claude och Codex. Den kör din egen agy med din egen inloggning, ser diagrammet och använder samma verktyg."
+
 msgid "Use for new charts"
 msgstr "Använd för nya diagram"
 
@@ -6241,9 +6337,6 @@ msgstr "När det är"
 msgid "When the price is"
 msgstr "När priset är"
 
-msgid "Which plot to show (0 is the first)"
-msgstr "Vilken plott som visas (0 är den första)"
-
 msgid "Whit Monday"
 msgstr "Annandag pingst"
 
@@ -6367,8 +6460,12 @@ msgid "Yahoo has no {0} bars"
 msgstr "Yahoo har inga {0}-staplar"
 
 #, message
-msgid "Yahoo is limiting requests right now."
-msgstr "Yahoo begränsar förfrågningar just nu."
+msgid "Yahoo is limiting requests. Trying again in 2 min."
+msgstr "Yahoo begränsar förfrågningarna. Nytt försök om 2 min."
+
+#, message
+msgid "Yahoo is limiting requests. Trying again in {min} min."
+msgstr "Yahoo begränsar förfrågningarna. Nytt försök om {min} min."
 
 #, message
 msgid "Yahoo is limiting requests; try again in a minute."
@@ -6453,6 +6550,9 @@ msgstr "över"
 msgid "auto"
 msgstr "auto"
 
+msgid "bars"
+msgstr "staplar"
+
 msgid "below"
 msgstr "under"
 
@@ -6474,6 +6574,12 @@ msgstr "diagramvy"
 
 msgid "close"
 msgstr "stängning"
+
+msgid "crossed above"
+msgstr "korsade uppåt"
+
+msgid "crossed below"
+msgstr "korsade nedåt"
 
 msgid "e.g. Nifty Auto"
 msgstr "t.ex. Nifty Auto"

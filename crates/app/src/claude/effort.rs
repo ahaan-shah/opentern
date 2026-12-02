@@ -124,6 +124,8 @@ pub fn configured(a: Agent) -> Option<String> {
             let text = std::fs::read_to_string(dir?.join("config.toml")).ok()?;
             super::toml_value(&text, "model_reasoning_effort")
         }
+        // The panel doesn't set agy's effort.
+        Agent::Antigravity => None,
     }?;
     let level = level.trim().to_lowercase();
     (!level.is_empty() && level != "auto" && level != "unset").then_some(level)

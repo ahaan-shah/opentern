@@ -420,6 +420,11 @@ impl App {
                 if let Some(m) = opentern_series::builtins::by_id(id) {
                     self.add_study(m);
                 }
+            } else if let Some(id) = part.strip_prefix("hide:") {
+                // An indicator added before it, hidden (its pane folds).
+                for s in self.chart.studies.iter_mut().filter(|s| s.meta().id == id) {
+                    s.visible = false;
+                }
             } else if part == "grid-mix" {
                 // Four charts, each its own market and interval.
                 self.set_grid(crate::multi::Grid::Four);
@@ -512,10 +517,10 @@ impl App {
                 self.layout.widget_w = w;
             } else if let Some(m) = part.strip_prefix("agent:") {
                 // Picks an agent on the panel (skips the picker).
-                let a = if m == "codex" {
-                    crate::claude::Agent::Codex
-                } else {
-                    crate::claude::Agent::Claude
+                let a = match m {
+                    "codex" => crate::claude::Agent::Codex,
+                    "antigravity" | "agy" => crate::claude::Agent::Antigravity,
+                    _ => crate::claude::Agent::Claude,
                 };
                 self.claude_switch(a, None, 0.0);
             } else if let Some(m) = part.strip_prefix("claude-model:") {
@@ -1139,7 +1144,11 @@ impl App {
             .indicator_default(meta.id)
             .and_then(|j| serde_json::from_str::<StudyDefault>(j).ok())
         {
-            Some(d) => (d.inputs.normalized(meta), d.look.fitted(meta)),
+            Some(d) => {
+                let inputs = d.inputs.normalized(meta);
+                let look = d.look.fitted(meta, &inputs);
+                (inputs, look)
+            }
             None => (meta.default_inputs(), StudyLook::defaults(meta)),
         }
     }

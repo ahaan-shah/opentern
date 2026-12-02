@@ -72,8 +72,8 @@ pub fn style_from(tool: Tool, d: &Value, style: &mut DrawStyle) -> Result<(), St
         style.labels = v;
     }
     if let Some(v) = flag(d, "stats") {
-        if !tool.has_stats() {
-            return Err("stats is for trend_line, ray, extended_line and arrow.".into());
+        if !tool.has_stats() && !matches!(tool, Tool::LongPosition | Tool::ShortPosition) {
+            return Err("stats is for trend_line, ray, extended_line, arrow, long_position and short_position.".into());
         }
         style.stats = v;
     }
@@ -229,7 +229,7 @@ pub fn style_json(d: &Drawing) -> Value {
             "side": snake(&format!("{:?}", at.side)),
         });
     }
-    if d.tool.has_stats() && s.stats {
+    if (d.tool.has_stats() || matches!(d.tool, Tool::LongPosition | Tool::ShortPosition)) && s.stats {
         out["stats"] = json!(true);
     }
     if d.tool == Tool::Pitchfork {

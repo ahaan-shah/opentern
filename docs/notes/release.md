@@ -86,7 +86,20 @@ paths would leak), and the agent with
 `widget-w:400,agent:claude,claude-model:sonnet,claude:<msg>` plus
 `OPENTERN_CLAUDE` pointed at a throwaway stand-in CLI that replays one
 scripted turn (like `claude/fake_claude.py`; keep it out of the repo).
-The agent and indices shots weren't retaken on 29 Nov (older look).
+The indices shot wasn't retaken on 29 Nov (older look). **The agent section**
+(1 Dec 2026) has a tab per agent with its logo (`site/media/agents/`: Claude's
+Simple Icons mark in its colour, OpenAI's Simple Icons glyph inline so it
+follows the theme, Antigravity's lobe-icons mark; trademarks credited in the
+footer) and a shot each: `agent-claude.webp` (also `agent.webp`, the README's
+and the tour's), `agent-codex.webp`, `agent-antigravity.webp`. Each is
+`widget-w:400,agent:<claude|codex|antigravity>,claude:<msg>` (+`claude-model:sonnet`
+for Claude) with `OPENTERN_CLAUDE` / `OPENTERN_CODEX` / `OPENTERN_AGY` pointed at a
+throwaway stand-in that speaks that CLI's protocol and calls Opentern's real
+tools (agy's through the app's MCP server), so the chart shows real work: Claude
+writes and backtests `trend_rider.pine`, Codex draws a Fib and a 1%-risk long
+from the last pullback, Antigravity marks support and resistance from swing
+points. Codex's shot runs with an empty `CODEX_HOME` so the user's own config
+doesn't show. Keep the stand-ins out of the repo.
 **Link previews:** `site/media/card.png` (1200x630 PNG; X won't show a WebP
 card) is the `og:image`/`twitter:image` with `twitter:card =
 summary_large_image`. It's rendered from `scripts/site-shots/card.html` (site fonts, Tern

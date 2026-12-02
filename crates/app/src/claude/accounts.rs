@@ -5,6 +5,9 @@
 //! the first (`~/.claude-work`, `~/.codex-personal`); the panel lists them
 //! and passes the chosen one to every CLI it starts.
 //!
+//! Antigravity has one account, its own: the app never picks another (it
+//! has no supported way to, and switching accounts isn't the app's job).
+//!
 //! An account is its folder as a string; "" is the CLI's own default (the
 //! variable removed, never set to the default folder: Claude Code would
 //! then look for `.claude.json` inside it).
@@ -31,6 +34,8 @@ pub fn var(agent: Agent) -> &'static str {
     match agent {
         Agent::Claude => "CLAUDE_CONFIG_DIR",
         Agent::Codex => "CODEX_HOME",
+        // None: agy's own account only.
+        Agent::Antigravity => "",
     }
 }
 
@@ -44,6 +49,7 @@ fn prefix(agent: Agent) -> &'static str {
     match agent {
         Agent::Claude => ".claude",
         Agent::Codex => ".codex",
+        Agent::Antigravity => ".gemini",
     }
 }
 
@@ -58,6 +64,9 @@ fn normalise(agent: Agent, dir: &str) -> String {
 
 /// The account the app was launched with (its environment).
 pub fn launched(agent: Agent) -> String {
+    if var(agent).is_empty() {
+        return String::new();
+    }
     std::env::var(var(agent))
         .map(|d| normalise(agent, &d))
         .unwrap_or_default()
@@ -68,6 +77,7 @@ fn is_account(agent: Agent, dir: &Path) -> bool {
     let marks: &[&str] = match agent {
         Agent::Claude => &[".credentials.json", ".claude.json", "settings.json"],
         Agent::Codex => &["auth.json", "config.toml"],
+        Agent::Antigravity => return false,
     };
     dir.is_dir() && marks.iter().any(|m| dir.join(m).exists())
 }
@@ -87,6 +97,9 @@ pub fn list(agent: Agent) -> Vec<Account> {
             });
         }
     };
+    if var(agent).is_empty() {
+        return out;
+    }
     add(launched(agent));
     if let Some(h) = home()
         && let Ok(rd) = std::fs::read_dir(&h)
@@ -141,6 +154,9 @@ pub fn current(agent: Agent) -> String {
 }
 
 pub fn set_current(agent: Agent, dir: &str) {
+    if var(agent).is_empty() {
+        return;
+    }
     if let Ok(mut m) = chosen().write() {
         m.insert(agent, normalise(agent, dir));
     }
@@ -148,6 +164,9 @@ pub fn set_current(agent: Agent, dir: &str) {
 
 /// Points `cmd` at `dir`'s account.
 pub fn apply(cmd: &mut Command, agent: Agent, dir: &str) {
+    if var(agent).is_empty() {
+        return;
+    }
     if dir.is_empty() {
         cmd.env_remove(var(agent));
     } else {

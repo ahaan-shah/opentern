@@ -143,6 +143,9 @@ msgstr ""
 msgid "A Python script runs in your own system's Python. Based on the code, it can read and change your files and go online, and that includes code an agent writes for you. Only run the ones you trust."
 msgstr ""
 
+msgid "A cross on any of the last this many bars"
+msgstr ""
+
 msgid "A deeper equity chart"
 msgstr ""
 
@@ -289,6 +292,9 @@ msgstr ""
 msgid "Add alert on {ticker} at {0}"
 msgstr ""
 
+msgid "Add another indicator"
+msgstr ""
+
 msgid "Add filter"
 msgstr ""
 
@@ -419,6 +425,9 @@ msgstr ""
 msgid "Also used by {0}"
 msgstr ""
 
+msgid "Always show stats"
+msgstr ""
+
 msgid "Americas"
 msgstr ""
 
@@ -461,6 +470,18 @@ msgstr ""
 msgid "Answer a prompt"
 msgstr ""
 
+msgid "Antigravity asks before it edits files or runs commands."
+msgstr ""
+
+msgid "Antigravity doesn't share usage limits with apps."
+msgstr ""
+
+msgid "Antigravity in the agent panel"
+msgstr ""
+
+msgid "Antigravity's auto mode: it decides what's safe and asks when it isn't."
+msgstr ""
+
 msgid "Any alert() call"
 msgstr ""
 
@@ -495,6 +516,9 @@ msgid "April"
 msgstr ""
 
 msgid "Area"
+msgstr ""
+
+msgid "Area with breaks"
 msgstr ""
 
 msgid "Arnaud Legoux Moving Average"
@@ -635,6 +659,9 @@ msgstr ""
 msgid "Back to the cursor"
 msgstr ""
 
+msgid "Back to the indicator's defaults"
+msgstr ""
+
 msgid "Background"
 msgstr ""
 
@@ -681,6 +708,9 @@ msgid "Bands and channels"
 msgstr ""
 
 msgid "Bar change values"
+msgstr ""
+
+msgid "Bar color"
 msgstr ""
 
 msgid "Bar replay"
@@ -1167,6 +1197,9 @@ msgstr ""
 msgid "Closed"
 msgstr ""
 
+msgid "Closed bars"
+msgstr ""
+
 #, message
 msgid "Closed {0}."
 msgstr ""
@@ -1374,6 +1407,9 @@ msgstr ""
 msgid "Couldn't reach {0}: {err}"
 msgstr ""
 
+msgid "Couldn't read this script."
+msgstr ""
+
 #, message
 msgid "Couldn't read {0}: {e}"
 msgstr ""
@@ -1463,6 +1499,9 @@ msgid "Cross"
 msgstr ""
 
 msgid "Cross line"
+msgstr ""
+
+msgid "Crossed above and crossed below"
 msgstr ""
 
 msgid "Crosshair"
@@ -2051,6 +2090,9 @@ msgstr ""
 msgid "Fast length"
 msgstr ""
 
+msgid "Faster stock prices"
+msgstr ""
+
 msgid "Favorite drawings toolbar"
 msgstr ""
 
@@ -2237,6 +2279,9 @@ msgstr ""
 msgid "Gradient"
 msgstr ""
 
+msgid "Gradient fills, stacked backgrounds and bar colours, and plots that follow their own format and display."
+msgstr ""
+
 msgid "Greater than"
 msgstr ""
 
@@ -2288,6 +2333,9 @@ msgstr ""
 msgid "Hidden"
 msgstr ""
 
+msgid "Hidden indicators fold away"
+msgstr ""
+
 msgid "Hide"
 msgstr ""
 
@@ -2295,6 +2343,9 @@ msgid "Hide VWAP on 1D or Above"
 msgstr ""
 
 msgid "Hide all drawings"
+msgstr ""
+
+msgid "Hide every indicator in a pane and it shrinks to its legend, so the chart gets the room."
 msgstr ""
 
 msgid "Hide favorite drawings toolbar"
@@ -2692,6 +2743,9 @@ msgid "Leave members out of {0}"
 msgstr ""
 
 msgid "Leave out of the index"
+msgstr ""
+
+msgid "Leave out the bar that's still forming"
 msgstr ""
 
 msgid "Left"
@@ -3468,6 +3522,9 @@ msgstr ""
 msgid "Nine languages besides English. It follows your system's; pick another in Settings → General → Language."
 msgstr ""
 
+msgid "Nine more drawing tools"
+msgstr ""
+
 msgid "No alerts yet"
 msgstr ""
 
@@ -4067,10 +4124,19 @@ msgstr ""
 msgid "Pick your first chart"
 msgstr ""
 
+msgid "Pine plots as on TradingView"
+msgstr ""
+
 msgid "Pine, Luau and JavaScript scripts stay sealed inside Opentern. They are safer alternatives."
 msgstr ""
 
 msgid "Pitchfork"
+msgstr ""
+
+msgid "Pitchforks and line stats"
+msgstr ""
+
+msgid "Pitchforks come in Schiff and Modified Schiff with shaded levels, and lines can show their change, bars and angle."
 msgstr ""
 
 msgid "Pivot High"
@@ -4204,6 +4270,9 @@ msgstr ""
 msgid "Prices and position size"
 msgstr ""
 
+msgid "Prices are asked for every 5 minutes while a market is closed, and Opentern backs off when Yahoo limits requests."
+msgstr ""
+
 msgid "Prices since {0}"
 msgstr ""
 
@@ -4265,6 +4334,9 @@ msgid "Quarter"
 msgstr ""
 
 msgid "Quarterly"
+msgstr ""
+
+msgid "Quieter when markets are shut"
 msgstr ""
 
 msgid "RCI"
@@ -4416,6 +4488,9 @@ msgid "Refresh"
 msgstr ""
 
 msgid "Regression trend"
+msgstr ""
+
+msgid "Regression trend, Head and shoulders, ABCD, Elliott wave, Fib time zone, Flat top/bottom, Highlighter, Callout and Price label."
 msgstr ""
 
 msgid "Regular"
@@ -4796,6 +4871,9 @@ msgstr ""
 msgid "Schiff"
 msgstr ""
 
+msgid "Screen for tickers whose RSI just crossed 60, not ones already above it. Works on any column, against a number or another column, within the last few bars."
+msgstr ""
+
 msgid "Screener"
 msgstr ""
 
@@ -4938,6 +5016,9 @@ msgid "Settings → Export and import → Import → Receive"
 msgstr ""
 
 msgid "Several drawings at once"
+msgstr ""
+
+msgid "Several indicators in the screener"
 msgstr ""
 
 msgid "Shanghai"
@@ -5270,6 +5351,12 @@ msgstr ""
 msgid "Step line"
 msgstr ""
 
+msgid "Step line with breaks"
+msgstr ""
+
+msgid "Step line with diamonds"
+msgstr ""
+
 msgid "Step one bar"
 msgstr ""
 
@@ -5295,6 +5382,9 @@ msgid "Stocks"
 msgstr ""
 
 msgid "Stocks, FIIs and ETFs from B3, 15 minutes late. Search for a ticker like PETR4."
+msgstr ""
+
+msgid "Stocks, indices and forex on your charts update every 10 seconds while their market is open, and 1-minute charts now move with every update."
 msgstr ""
 
 msgid "Stop"
@@ -5543,6 +5633,9 @@ msgstr ""
 
 #, message
 msgid "That's {combos} combinations, more than the grid's {MAX_GRID}. Narrow the ranges or use Random or Bayesian."
+msgstr ""
+
+msgid "The + beside the indicator adds another, up to 15, each its own column with its own settings. Search the list, and hide the columns you don't need."
 msgstr ""
 
 #, message
@@ -6017,6 +6110,9 @@ msgstr ""
 msgid "Use Exponential MA"
 msgstr ""
 
+msgid "Use Google's Antigravity CLI beside Claude and Codex. It runs your own agy with your own sign-in, sees the chart and uses the same tools."
+msgstr ""
+
 msgid "Use for new charts"
 msgstr ""
 
@@ -6241,9 +6337,6 @@ msgstr ""
 msgid "When the price is"
 msgstr ""
 
-msgid "Which plot to show (0 is the first)"
-msgstr ""
-
 msgid "Whit Monday"
 msgstr ""
 
@@ -6367,7 +6460,11 @@ msgid "Yahoo has no {0} bars"
 msgstr ""
 
 #, message
-msgid "Yahoo is limiting requests right now."
+msgid "Yahoo is limiting requests. Trying again in 2 min."
+msgstr ""
+
+#, message
+msgid "Yahoo is limiting requests. Trying again in {min} min."
 msgstr ""
 
 #, message
@@ -6453,6 +6550,9 @@ msgstr ""
 msgid "auto"
 msgstr ""
 
+msgid "bars"
+msgstr ""
+
 msgid "below"
 msgstr ""
 
@@ -6473,6 +6573,12 @@ msgid "chart view"
 msgstr ""
 
 msgid "close"
+msgstr ""
+
+msgid "crossed above"
+msgstr ""
+
+msgid "crossed below"
 msgstr ""
 
 msgid "e.g. Nifty Auto"

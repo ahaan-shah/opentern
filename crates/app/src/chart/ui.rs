@@ -15,7 +15,7 @@ use egui::epaint::Mesh;
 use egui::{Align2, Color32, CornerRadius, FontId, Id, Painter, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
 use opentern_core::Bar;
 use opentern_data::Status;
-use opentern_series::study::{FillBetween, Format, Placement, PlotStyle};
+use opentern_series::study::{Display, FillBetween, Format, LineStyle, Location, Placement, PlotStyle};
 
 const TIME_AXIS_H: f32 = 28.0;
 const DIVIDER: f32 = 1.0;
@@ -194,6 +194,7 @@ fn value_format(chart: &Chart, f: Format) -> impl Fn(f64) -> String {
     move |v: f64| match f {
         Format::Price => format::price(v, p),
         Format::Fixed(d) => format::price(v, d as usize),
+        Format::Percent(d) => format::plot_percent(v, d as usize),
         Format::Volume => format::big(v, market),
     }
 }
@@ -215,15 +216,16 @@ fn plot_points<'a>(
     last: usize,
     n: usize,
 ) -> impl Iterator<Item = (usize, f64, Col)> + 'a {
-    let off = s.meta().offset(p, &s.inst.inputs);
+    let off = s.inst.plot_offset(p);
     let vals = &s.inst.out.plots[p];
     let cols = &s.inst.out.colors[p];
     let raw = s.inst.out.raw.get(p);
     // Screen index j shows source index j - off; future bars (offset > 0)
     // can extend past the last real bar.
-    let end = if off > 0 { last + off as usize } else { last };
-    (first..=end).filter_map(move |j| {
-        let src = j as i64 - off;
+    let shift = off.max(0) as usize;
+    let end = last.saturating_add(shift);
+    (first.max(shift)..=end).filter_map(move |j| {
+        let src = i64::try_from(j).ok()?.checked_sub(off)?;
         if src < 0 || src as usize >= n {
             return None;
         }
@@ -237,23 +239,159 @@ fn plot_points<'a>(
     })
 }
 
-/// Background colours (`bgcolor`) of the bars `first..=last`.
-fn draw_bg(p: &Painter, s: &StudyView, x: &XMap, first: usize, last: usize, rect: Rect) {
-    let bg = &s.inst.out.bg;
-    if bg.is_empty() {
+fn visible_plot_points(
+    s: &StudyView,
+    plot: usize,
+    first: usize,
+    last: usize,
+    len: usize,
+) -> impl Iterator<Item = (usize, f64, Col)> + '_ {
+    plot_points(s, plot, first, last, len).filter(move |(j, _, _)| s.plot_source(plot, *j, len).is_some())
+}
+
+fn auxiliary(s: &StudyView, plot: usize, src: usize, channel: usize) -> Option<Color32> {
+    let color = s.inst.out.auxiliary.get(plot)?.as_ref()?.get(src)?[channel];
+    (color != 0).then(|| c32(opentern_series::Rgba(color)))
+}
+
+fn ohlc(s: &StudyView, plot: usize, src: usize) -> Option<[f64; 4]> {
+    let values = [0, 1, 2, 3].map(|part| {
+        s.inst
+            .out
+            .plots
+            .get(plot + part)
+            .and_then(|values| values.get(src))
+            .copied()
+            .unwrap_or(f64::NAN)
+    });
+    values.iter().all(|v| v.is_finite()).then_some(values)
+}
+
+fn tracked_source(s: &StudyView, plot: usize, n: usize) -> Option<usize> {
+    let spec = s.inst.plot_spec(plot);
+    if !spec.options.as_ref().is_some_and(|options| options.trackprice) {
+        return None;
+    }
+    (0..n)
+        .rev()
+        .take_while(|&src| spec.shows_source(src, n, &s.inst.inputs))
+        .find(|&src| s.inst.out.plots[plot].get(src).is_some_and(|v| v.is_finite()))
+}
+
+fn autoscale_plot(
+    s: &StudyView,
+    plot: usize,
+    pane: u64,
+    first: usize,
+    last: usize,
+    len: usize,
+    mut grow: impl FnMut(f64),
+) {
+    let spec = s.inst.plot_spec(plot);
+    if spec.pane(s.pane) != pane || !s.plot_shown(plot, Display::PANE) {
         return;
     }
+    let style = s.look.plots[plot].style(spec);
+    if style == PlotStyle::Hidden || spec.style.colors_only() {
+        return;
+    }
+    // Shapes away from the price don't stretch the scale.
+    if spec.style == PlotStyle::Shape
+        && spec
+            .shape
+            .as_ref()
+            .is_none_or(|shape| shape.location != Location::Absolute)
+    {
+        return;
+    }
+    if matches!(style, PlotStyle::Area | PlotStyle::Columns | PlotStyle::Histogram) {
+        grow(spec.base);
+    }
+    if let Some(src) = tracked_source(s, plot, len) {
+        grow(s.inst.out.plots[plot][src]);
+    }
+    for (j, v, _) in visible_plot_points(s, plot, first, last, len) {
+        if matches!(spec.style, PlotStyle::Candle | PlotStyle::OhlcBar) {
+            if let Some(values) = s.plot_source(plot, j, len).and_then(|src| ohlc(s, plot, src)) {
+                for value in values {
+                    grow(value);
+                }
+            }
+        } else {
+            grow(v);
+        }
+    }
+}
+
+/// A plot's colour as drawn: its palette entry (as the user coloured
+/// it) or the script's own colour that bar. `None` when invisible.
+fn look_color(s: &StudyView, plot: usize, c: Col) -> Option<Color32> {
+    let colors = &s.look.plots[plot].colors;
+    let c = match c {
+        Col::Pal(k) => *colors.get(k as usize).or(colors.first())?,
+        Col::Raw(r) => opentern_series::Rgba(r),
+    };
+    (c.0 & 0xFF != 0).then(|| c32(c))
+}
+
+/// Background colours of the bars `first..=last` on pane `pane`: a
+/// built-in's or another host's single background, and each Pine
+/// `bgcolor` layer in order (translucent ones stack, as on TradingView).
+#[allow(clippy::too_many_arguments)]
+fn draw_bg(p: &Painter, s: &StudyView, pane: u64, x: &XMap, first: usize, last: usize, n: usize, rect: Rect) {
     let mut mesh = Mesh::default();
     let half = x.bar_w / 2.0;
-    let end = last.min(bg.len().saturating_sub(1));
-    for (j, &c) in bg.iter().enumerate().take(end + 1).skip(first) {
-        if c != 0 {
-            let cx = x.x(j as f64);
-            let r = Rect::from_x_y_ranges((cx - half)..=(cx + half), rect.y_range());
-            rect_mesh(&mut mesh, r, c32(opentern_series::Rgba(c)));
+    let band = |mesh: &mut Mesh, j: usize, c: Color32| {
+        let cx = x.x(j as f64);
+        let r = Rect::from_x_y_ranges((cx - half)..=(cx + half), rect.y_range());
+        rect_mesh(mesh, r, c);
+    };
+    let bg = &s.inst.out.bg;
+    if s.pane == pane && !bg.is_empty() {
+        let end = last.min(bg.len().saturating_sub(1));
+        for (j, &c) in bg.iter().enumerate().take(end + 1).skip(first) {
+            if c != 0 {
+                band(&mut mesh, j, c32(opentern_series::Rgba(c)));
+            }
+        }
+    }
+    for pi in 0..s.meta().plots.len() {
+        let spec = s.inst.plot_spec(pi);
+        if spec.style != PlotStyle::Background || spec.pane(s.pane) != pane || !s.plot_shown(pi, Display::PANE) {
+            continue;
+        }
+        for (j, _, c) in visible_plot_points(s, pi, first, last, n) {
+            if let Some(c) = look_color(s, pi, c) {
+                band(&mut mesh, j, c);
+            }
         }
     }
     p.add(mesh);
+}
+
+/// The colour `barcolor` gives the chart's bar `i`: the last script to set
+/// one wins, from any pane (as on TradingView).
+fn bar_override(chart: &Chart, i: usize) -> Option<Color32> {
+    let n = chart.bars.len();
+    let mut out = None;
+    for s in chart.studies.iter().filter(|s| s.shown(chart.tf)) {
+        if s.pane == 0
+            && let Some(c) = s.inst.out.bar.get(i).copied().filter(|c| *c != 0)
+        {
+            out = Some(c32(opentern_series::Rgba(c)));
+        }
+        for pi in 0..s.meta().plots.len() {
+            if s.inst.plot_spec(pi).style != PlotStyle::BarColor || !s.plot_shown(pi, Display::PANE) {
+                continue;
+            }
+            if let Some((_, _, c)) = visible_plot_points(s, pi, i, i, n).next()
+                && let Some(c) = look_color(s, pi, c)
+            {
+                out = Some(c);
+            }
+        }
+    }
+    out
 }
 
 fn bar_color(chart: &Chart, i: usize, b: &Bar) -> bool {
@@ -368,11 +506,12 @@ pub fn show(
 
     // ---- panes
     let total_w: f32 = chart.panes.iter().map(|p| p.weight.max(0.05)).sum();
+    let heights = pane_heights(ui.ctx(), chart, plot_all.height(), total_w);
     let mut y = plot_all.top();
     let mut geos: Vec<PaneGeo> = Vec::new();
     let pane_count = chart.panes.len();
     for (k, pane) in chart.panes.iter().enumerate() {
-        let h = plot_all.height() * pane.weight.max(0.05) / total_w;
+        let h = heights[k];
         let bottom = if k + 1 == pane_count { plot_all.bottom() } else { y + h };
         let rect = Rect::from_min_max(pos2(plot_all.left(), y), pos2(plot_all.right(), bottom));
         y = bottom;
@@ -486,19 +625,19 @@ pub fn show(
                     }
                 }
             }
-            for (pi, look) in s.look.plots.iter().enumerate() {
-                if look.visible {
-                    if s.meta().plots[pi].style == PlotStyle::Shape {
-                        continue;
-                    }
-                    for (_, v, _) in plot_points(s, pi, first, last, n) {
-                        grow(v);
-                    }
-                }
+            for pi in 0..s.meta().plots.len() {
+                autoscale_plot(s, pi, pane.id, first, last, n, &mut grow);
             }
             for h in s.look.hlines.iter().filter(|h| h.visible) {
                 if !main {
                     grow(h.value);
+                }
+            }
+        }
+        if main {
+            for s in chart.studies.iter().filter(|s| s.pane != 0 && s.shown(chart.tf)) {
+                for pi in 0..s.meta().plots.len() {
+                    autoscale_plot(s, pi, pane.id, first, last, n, &mut grow);
                 }
             }
         }
@@ -1000,6 +1139,10 @@ pub fn show(
     let _ = time_resp.on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
     // Pane dividers.
     for (k, g) in geos.iter().enumerate().skip(1) {
+        // A folded pane keeps its size for when it opens again.
+        if pane_folded(chart, chart.panes[k].id) || pane_folded(chart, chart.panes[k - 1].id) {
+            continue;
+        }
         let yk = g.rect.top();
         let r = Rect::from_min_max(pos2(plot_all.left(), yk - 3.0), pos2(full.right(), yk + 3.0));
         let resp = ui.interact(r, Id::new(("chart-divider", chart.id, k)), Sense::drag());
@@ -1076,6 +1219,7 @@ pub fn show(
                             Format::Volume => format::compact_for(v, &chart.symbol),
                             Format::Price => format::price(v, d.max(chart.precision().min(d))),
                             Format::Fixed(_) => format::price(v, d),
+                            Format::Percent(d) => format::plot_percent(v, d as usize),
                         };
                         (v, if s.is_empty() { fmt(v) } else { s })
                     })
@@ -1123,8 +1267,8 @@ pub fn show(
             .filter(|s| s.pane == 0 && s.shown(chart.tf) && s.meta().placement == Placement::Bottom)
         {
             let mut vmax = 0.0f64;
-            for (pi, look) in s.look.plots.iter().enumerate() {
-                if look.visible {
+            for pi in 0..s.look.plots.len() {
+                if s.plot_shown(pi, Display::PANE) {
                     for (_, v, _) in plot_points(s, pi, first, last, n) {
                         vmax = vmax.max(v);
                     }
@@ -1137,10 +1281,10 @@ pub fn show(
                 hi: vmax.max(1e-12),
                 log: false,
             };
-            draw_study(&p, &chart.bars, s, &bottom_y, &x, first, last, n, ppp, g.rect);
+            draw_study(&p, &chart.bars, s, 0, &bottom_y, &x, first, last, n, ppp, g.rect);
         }
-        for s in chart.studies.iter().filter(|s| s.pane == 0 && s.shown(chart.tf)) {
-            draw_bg(&p, s, &x, first, last, g.rect);
+        for s in chart.studies.iter().filter(|s| s.shown(chart.tf)) {
+            draw_bg(&p, s, 0, &x, first, last, n, g.rect);
         }
         if chart.ext {
             draw_ext_hours(&p, chart, &x, first, last, g.rect);
@@ -1149,12 +1293,12 @@ pub fn show(
         draw_series(&p, chart, &g.y, &x, first, last, ppp, g.rect);
         draw_compares(&p, chart, &g.y, &x, first, last, &owns);
         super::profile::paint_overlays(&p, chart, &g.y, &x, first, last, g.rect);
-        for s in chart
-            .studies
-            .iter()
-            .filter(|s| s.pane == 0 && s.shown(chart.tf) && s.meta().placement == Placement::Overlay)
-        {
-            draw_study(&p, &chart.bars, s, &g.y, &x, first, last, n, ppp, g.rect);
+        for s in chart.studies.iter().filter(|s| {
+            s.shown(chart.tf)
+                && ((s.pane == 0 && s.meta().placement == Placement::Overlay)
+                    || (s.pane != 0 && s.meta().plots.iter().any(|plot| plot.pane(s.pane) == 0)))
+        }) {
+            draw_study(&p, &chart.bars, s, 0, &g.y, &x, first, last, n, ppp, g.rect);
         }
         if let Some(m) = &chart.marks {
             draw_trades(&p, m, &chart.bars, &g.y, &x, first, last, g.rect);
@@ -1171,7 +1315,7 @@ pub fn show(
         let pane_id = chart.panes[k].id;
         let p = clip_painter(g.rect);
         for s in chart.studies.iter().filter(|s| s.pane == pane_id && s.shown(chart.tf)) {
-            draw_bg(&p, s, &x, first, last, g.rect);
+            draw_bg(&p, s, pane_id, &x, first, last, n, g.rect);
         }
         for c in chart
             .compares
@@ -1186,7 +1330,7 @@ pub fn show(
                 super::profile::paint_seasonality(&p, years, &g.y, g.rect, pal.text2);
                 continue;
             }
-            draw_study(&p, &chart.bars, s, &g.y, &x, first, last, n, ppp, g.rect);
+            draw_study(&p, &chart.bars, s, pane_id, &g.y, &x, first, last, n, ppp, g.rect);
         }
         // Divider line above the pane.
         painter.hline(
@@ -1366,24 +1510,39 @@ pub fn show(
             for s in chart
                 .studies
                 .iter()
-                .filter(|s| s.pane == pane_id && s.shown(chart.tf) && s.look.labels_on_scale)
+                .filter(|s| s.shown(chart.tf) && s.look.labels_on_scale)
             {
                 if s.meta().placement == Placement::Bottom || n == 0 {
                     continue;
                 }
-                let fmt = value_format(chart, s.meta().format);
                 for (pi, look) in s.look.plots.iter().enumerate() {
-                    let off = s.meta().offset(pi, &s.inst.inputs);
-                    if !look.visible || off != 0 {
+                    let spec = s.inst.plot_spec(pi);
+                    if spec.pane(s.pane) != pane_id
+                        || spec.style.colors_only()
+                        || !s.plot_shown(pi, Display::PRICE_SCALE)
+                    {
                         continue;
                     }
-                    let v = s.inst.out.plots[pi][n - 1];
-                    if !v.is_finite() {
+                    // Preserve the established offset policy for scale labels.
+                    if s.inst.plot_offset(pi) != 0 {
                         continue;
                     }
-                    let ci = s.inst.out.colors[pi][n - 1] as usize;
+                    let Some(src) = s.plot_source(pi, n - 1, n) else {
+                        continue;
+                    };
+                    let Some(v) = s.inst.out.plots[pi].get(src).copied().filter(|v| v.is_finite()) else {
+                        continue;
+                    };
+                    let ci = s.inst.out.colors[pi][src] as usize;
                     let col = c32(*look.colors.get(ci).unwrap_or(&look.colors[0])).to_opaque();
-                    tags.push((g.y.y(v), fmt(v), col, None, None));
+                    let fmt = value_format(chart, spec.format(s.meta().format));
+                    let yy = g.y.y(v);
+                    let yy = if !s.plot_shown(pi, Display::PANE) {
+                        yy.clamp(g.rect.top(), g.rect.bottom())
+                    } else {
+                        yy
+                    };
+                    tags.push((yy, fmt(v), col, None, None));
                 }
             }
         }
@@ -2301,16 +2460,8 @@ fn draw_series(p: &Painter, chart: &Chart, y: &YMap, x: &XMap, first: usize, las
                 let cx = snap(x.x(i as f64), ppp);
                 let (yo, yc, yh, yl) = (y.y(b.open), y.y(b.close), y.y(b.high), y.y(b.low));
                 // `barcolor` from a script on the chart wins.
-                let over = chart
-                    .studies
-                    .iter()
-                    .filter(|s| s.pane == 0 && s.shown(chart.tf))
-                    .filter_map(|s| s.inst.out.bar.get(i).copied())
-                    .rfind(|c| *c != 0);
-                let pick = |u, d| match over {
-                    Some(c) => c32(opentern_series::Rgba(c)),
-                    None => c32(if up { u } else { d }),
-                };
+                let over = bar_override(chart, i);
+                let pick = |u, d| over.unwrap_or_else(|| c32(if up { u } else { d }));
                 if st.kind == SeriesKind::Bars {
                     let c = pick(st.up_body, st.down_body);
                     let w = wick_w.max(1.0);
@@ -2379,10 +2530,57 @@ fn draw_series(p: &Painter, chart: &Chart, y: &YMap, x: &XMap, first: usize, las
     }
 }
 
+/// One bar's piece of a gradient fill between two plots: strips whose
+/// colour runs from the top colour at the top value to the bottom colour
+/// at the bottom value (held beyond them), as on TradingView.
+fn gradient_band(
+    mesh: &mut Mesh,
+    x: &XMap,
+    y: &YMap,
+    (j0, a0, b0): (usize, f64, f64),
+    (j1, a1, b1): (usize, f64, f64),
+    ((top, top_c), (bottom, bottom_c)): ((f64, Color32), (f64, Color32)),
+) {
+    const STRIPS: usize = 8;
+    let at = |v: f64| {
+        let t = if top == bottom {
+            0.0
+        } else {
+            ((top - v) / (top - bottom)).clamp(0.0, 1.0) as f32
+        };
+        lerp_color(top_c, bottom_c, t)
+    };
+    let (x0, x1) = (x.x(j0 as f64), x.x(j1 as f64));
+    let edge = |u: f64| {
+        let (v0, v1) = (a0 + (b0 - a0) * u, a1 + (b1 - a1) * u);
+        [(pos2(x0, y.y(v0)), at(v0)), (pos2(x1, y.y(v1)), at(v1))]
+    };
+    let mut prev = edge(0.0);
+    for k in 1..=STRIPS {
+        let next = edge(k as f64 / STRIPS as f64);
+        let i = mesh.vertices.len() as u32;
+        for (pos, c) in [prev[0], prev[1], next[1], next[0]] {
+            mesh.colored_vertex(pos, c);
+        }
+        mesh.add_triangle(i, i + 1, i + 2);
+        mesh.add_triangle(i, i + 2, i + 3);
+        prev = next;
+    }
+}
+
+fn lerp_color(a: Color32, b: Color32, t: f32) -> Color32 {
+    let mix = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
+    Color32::from_rgba_premultiplied(
+        mix(a.r(), b.r()),
+        mix(a.g(), b.g()),
+        mix(a.b(), b.b()),
+        mix(a.a(), b.a()),
+    )
+}
+
 #[allow(clippy::too_many_arguments)]
-fn draw_study(
+fn draw_study_fills(
     p: &Painter,
-    bars: &[Bar],
     s: &StudyView,
     y: &YMap,
     x: &XMap,
@@ -2393,10 +2591,10 @@ fn draw_study(
     rect: Rect,
 ) {
     let meta = s.meta();
-    // Levels and their fills first, under the plots.
     for (fi, f) in meta.fills.iter().enumerate() {
         let look = &s.look.fills[fi];
-        if !look.visible {
+        let resolved = s.inst.fill_visible(fi);
+        if !(if f.editable { look.visible(resolved) } else { resolved }) {
             continue;
         }
         match f.between {
@@ -2414,17 +2612,42 @@ fn draw_study(
                 let pb: std::collections::HashMap<usize, f64> = plot_points(s, b, first.saturating_sub(1), last + 1, n)
                     .map(|(j, v, _)| (j, v))
                     .collect();
-                let off_a = meta.offset(a, &s.inst.inputs);
+                // Bars where both plots have a value; `fillgaps` bridges the rest.
+                let both: Vec<(usize, f64, f64)> = pa
+                    .iter()
+                    .filter_map(|&(j, va, _)| Some((j, va, *pb.get(&j)?)))
+                    .collect();
+                let off_a = s.inst.plot_offset(a);
+                let src_of = |j: usize| usize::try_from(j as i64 - off_a).ok();
+                let start = f.show_last.map_or(0, |k| n.saturating_sub(k));
+                let ends = |j: usize| {
+                    let [top, bottom] = f.gradient?;
+                    let src = src_of(j)?;
+                    let value = |k: usize| s.inst.out.plots[k].get(src).copied().filter(|v| v.is_finite());
+                    let color = |k: usize| {
+                        let raw = s.inst.out.raw[k].get(src).copied().unwrap_or(0);
+                        let c = if raw != 0 {
+                            Col::Raw(raw)
+                        } else {
+                            Col::Pal(s.inst.out.colors[k].get(src).copied().unwrap_or(0))
+                        };
+                        look_color(s, k, c)
+                    };
+                    Some(((value(top)?, color(top)?), (value(bottom)?, color(bottom)?)))
+                };
                 let mut mesh = Mesh::default();
-                for w in pa.windows(2) {
-                    let ((j0, a0, _), (j1, a1, _)) = (w[0], w[1]);
-                    if j1 != j0 + 1 {
+                for w in both.windows(2) {
+                    let ((j0, a0, b0), (j1, a1, b1)) = (w[0], w[1]);
+                    if (j1 != j0 + 1 && !f.fill_gaps) || src_of(j1).is_none_or(|src| src < start) {
                         continue;
                     }
-                    let (Some(&b0), Some(&b1)) = (pb.get(&j0), pb.get(&j1)) else {
+                    if f.gradient.is_some() {
+                        if let Some(g) = ends(j0) {
+                            gradient_band(&mut mesh, x, y, (j0, a0, b0), (j1, a1, b1), g);
+                        }
                         continue;
-                    };
-                    let src = (j0 as i64 - off_a).max(0) as usize;
+                    }
+                    let src = src_of(j0).unwrap_or(0);
                     let ci = s.inst.out.fills[fi].get(src).copied().unwrap_or(0) as usize;
                     let raw = s
                         .inst
@@ -2465,25 +2688,83 @@ fn draw_study(
             h.style,
         );
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw_study(
+    p: &Painter,
+    bars: &[Bar],
+    s: &StudyView,
+    pane: u64,
+    y: &YMap,
+    x: &XMap,
+    first: usize,
+    last: usize,
+    n: usize,
+    ppp: f32,
+    rect: Rect,
+) {
+    if s.pane == pane {
+        draw_study_fills(p, s, y, x, first, last, n, ppp, rect);
+    }
     for (pi, look) in s.look.plots.iter().enumerate() {
-        if !look.visible {
+        let spec = s.inst.plot_spec(pi);
+        if spec.pane(s.pane) != pane || !s.plot_shown(pi, Display::PANE) {
             continue;
         }
         let color = |c: Col| match c {
             Col::Pal(ci) => c32(*look.colors.get(ci as usize).unwrap_or(&look.colors[0])),
             Col::Raw(r) => c32(opentern_series::Rgba(r)),
         };
-        let width = look.width as f32;
-        let pts: Vec<(usize, f64, Col)> = plot_points(s, pi, first, last, n).collect();
-        match look.style {
-            PlotStyle::Line | PlotStyle::LineBr | PlotStyle::StepLine => {
-                let breaks = look.style == PlotStyle::LineBr;
-                let step = look.style == PlotStyle::StepLine;
+        let style = look.style(spec);
+        let width = look.width(spec) as f32;
+        let options = spec.options.as_ref();
+        let pts: Vec<(usize, f64, Col)> = visible_plot_points(s, pi, first, last, n).collect();
+        if let Some(src) = tracked_source(s, pi, n) {
+            let ci = s
+                .inst
+                .out
+                .raw
+                .get(pi)
+                .and_then(|c| c.get(src))
+                .copied()
+                .filter(|c| *c != 0)
+                .map_or_else(|| Col::Pal(s.inst.out.colors[pi][src]), Col::Raw);
+            styled_hline(
+                p,
+                rect.left(),
+                rect.right(),
+                y.y(s.inst.out.plots[pi][src]),
+                Stroke::new(1.0, color(ci)),
+                LineStyle::Dotted,
+            );
+        }
+        if options.is_some_and(|o| o.join) && matches!(style, PlotStyle::Circles | PlotStyle::Cross) {
+            for pair in pts.windows(2) {
+                let [(j0, v0, _), (j1, v1, ci)] = [pair[0], pair[1]];
+                p.line_segment(
+                    [pos2(x.x(j0 as f64), y.y(v0)), pos2(x.x(j1 as f64), y.y(v1))],
+                    Stroke::new(1.0, color(ci)),
+                );
+            }
+        }
+        match style {
+            PlotStyle::Line
+            | PlotStyle::LineBr
+            | PlotStyle::StepLine
+            | PlotStyle::StepLineDiamond
+            | PlotStyle::StepLineBr => {
+                let breaks = matches!(style, PlotStyle::LineBr | PlotStyle::StepLineBr);
+                let step = matches!(
+                    style,
+                    PlotStyle::StepLine | PlotStyle::StepLineDiamond | PlotStyle::StepLineBr
+                );
+                let linestyle = options.map_or(LineStyle::Solid, |o| o.linestyle);
                 let mut run: Vec<Pos2> = Vec::new();
                 let mut run_col = Col::Pal(0);
                 let mut prev_j: Option<usize> = None;
                 let flush = |run: &mut Vec<Pos2>, ci: Col| {
-                    polyline(p, std::mem::take(run), Stroke::new(width, color(ci)));
+                    plot_line(p, std::mem::take(run), Stroke::new(width, color(ci)), linestyle);
                 };
                 for (j, v, ci) in pts {
                     let pt = pos2(x.x(j as f64), y.y(v));
@@ -2499,7 +2780,20 @@ fn draw_study(
                         }
                     }
                     if step && let Some(lp) = run.last().copied() {
-                        run.push(pos2(pt.x, lp.y));
+                        run.extend(step_turn(lp, pt));
+                        if style == PlotStyle::StepLineDiamond && lp.y != pt.y {
+                            let d = width.max(2.0);
+                            p.add(egui::Shape::convex_polygon(
+                                vec![
+                                    pt - vec2(d, 0.0),
+                                    pt - vec2(0.0, d),
+                                    pt + vec2(d, 0.0),
+                                    pt + vec2(0.0, d),
+                                ],
+                                color(ci),
+                                Stroke::NONE,
+                            ));
+                        }
                     }
                     run.push(pt);
                     run_col = ci;
@@ -2508,10 +2802,10 @@ fn draw_study(
                 flush(&mut run, run_col);
             }
             PlotStyle::Histogram | PlotStyle::Columns => {
-                let base = meta.plots[pi].base;
+                let base = spec.base;
                 let yb = y.y(base).clamp(rect.top(), rect.bottom());
                 let bw = x.bar_w;
-                let w = if look.style == PlotStyle::Columns {
+                let w = if style == PlotStyle::Columns {
                     if bw >= 3.0 {
                         (bw * 0.8).round()
                     } else {
@@ -2532,21 +2826,55 @@ fn draw_study(
                 }
                 p.add(mesh);
             }
-            PlotStyle::Area => {
-                let base = y.y(meta.plots[pi].base).clamp(rect.top(), rect.bottom());
-                let line: Vec<Pos2> = pts.iter().map(|(j, v, _)| pos2(x.x(*j as f64), y.y(*v))).collect();
-                let c = color(pts.first().map(|p| p.2).unwrap_or(Col::Pal(0)));
+            PlotStyle::Area | PlotStyle::AreaBr => {
+                let base = y.y(spec.base).clamp(rect.top(), rect.bottom());
                 let mut mesh = Mesh::default();
-                paint::area_under(
-                    &mut mesh,
-                    &line,
-                    base,
-                    c.gamma_multiply(0.35),
-                    c.gamma_multiply(0.35),
-                    rect.top(),
-                );
-                p.add(mesh);
-                polyline(p, line, Stroke::new(width, c));
+                if let Some(options) = options {
+                    let linestyle = if style == PlotStyle::Area {
+                        options.linestyle
+                    } else {
+                        LineStyle::Solid
+                    };
+                    let mut paths = Vec::new();
+                    let mut run: Vec<Pos2> = Vec::new();
+                    let mut run_color = Color32::TRANSPARENT;
+                    for pair in pts.windows(2) {
+                        let [(j0, v0, _), (j1, v1, ci)] = [pair[0], pair[1]];
+                        if style == PlotStyle::AreaBr && j1 != j0 + 1 {
+                            if !run.is_empty() {
+                                paths.push((std::mem::take(&mut run), run_color));
+                            }
+                            continue;
+                        }
+                        let line = [pos2(x.x(j0 as f64), y.y(v0)), pos2(x.x(j1 as f64), y.y(v1))];
+                        let c = color(ci);
+                        let fill = c.gamma_multiply(0.35);
+                        paint::area_under(&mut mesh, &line, base, fill, fill, rect.top());
+                        if c != run_color && !run.is_empty() {
+                            paths.push((std::mem::take(&mut run), run_color));
+                        }
+                        if run.is_empty() {
+                            run.push(line[0]);
+                        }
+                        run.push(line[1]);
+                        run_color = c;
+                    }
+                    p.add(mesh);
+                    paths.push((run, run_color));
+                    for (line, c) in paths {
+                        plot_line(p, line, Stroke::new(width, c), linestyle);
+                    }
+                } else {
+                    let line = pts
+                        .iter()
+                        .map(|(j, v, _)| pos2(x.x(*j as f64), y.y(*v)))
+                        .collect::<Vec<_>>();
+                    let c = color(pts.first().map_or(Col::Pal(0), |p| p.2));
+                    let fill = c.gamma_multiply(0.35);
+                    paint::area_under(&mut mesh, &line, base, fill, fill, rect.top());
+                    p.add(mesh);
+                    polyline(p, line, Stroke::new(width, c));
+                }
             }
             PlotStyle::Circles => {
                 for (j, v, ci) in pts {
@@ -2562,19 +2890,10 @@ fn draw_study(
                     p.line_segment([c - vec2(0.0, r), c + vec2(0.0, r)], st);
                 }
             }
-            PlotStyle::Hidden => {}
+            // Drawn behind the pane and on the bars (`draw_bg`, `bar_override`).
+            PlotStyle::Hidden | PlotStyle::Background | PlotStyle::BarColor => {}
             PlotStyle::Candle | PlotStyle::OhlcBar => {
-                // Opens are this plot; highs, lows and closes the next three.
-                let part = |k: usize, i: usize| {
-                    s.inst
-                        .out
-                        .plots
-                        .get(pi + k)
-                        .and_then(|v| v.get(i))
-                        .copied()
-                        .unwrap_or(f64::NAN)
-                };
-                let candles = look.style == PlotStyle::Candle;
+                let candles = style == PlotStyle::Candle;
                 let bw = x.bar_w;
                 let body_w = if bw >= 3.0 {
                     (bw * 0.7).round().max(1.0)
@@ -2582,29 +2901,46 @@ fn draw_study(
                     1.0 / ppp
                 };
                 let mut mesh = Mesh::default();
-                for (j, o, ci) in pts {
-                    let (h, l, c) = (part(1, j), part(2, j), part(3, j));
-                    if !(h.is_finite() && l.is_finite() && c.is_finite()) {
-                        continue;
-                    }
+                for (j, _, ci) in pts {
+                    let Some(src) = s.plot_source(pi, j, n) else { continue };
+                    let Some([o, h, l, c]) = ohlc(s, pi, src) else { continue };
+                    let (h, l) = (h.max(o).max(l).max(c), l.min(o).min(h).min(c));
                     let col = color(ci);
+                    let wick = auxiliary(s, pi, src, 0).unwrap_or(col);
                     let cx = snap(x.x(j as f64), ppp);
                     let line_w = (1.0 / ppp).max(1.0);
                     rect_mesh(
                         &mut mesh,
                         Rect::from_min_max(pos2(cx - line_w / 2.0, y.y(h)), pos2(cx + line_w / 2.0, y.y(l))),
-                        col,
+                        wick,
                     );
                     if candles {
                         let (top, bottom) = (y.y(o.max(c)), y.y(o.min(c)));
-                        rect_mesh(
-                            &mut mesh,
-                            Rect::from_min_max(
-                                pos2(cx - body_w / 2.0, top),
-                                pos2(cx + body_w / 2.0, bottom.max(top + 1.0 / ppp)),
-                            ),
-                            col,
+                        let body = Rect::from_min_max(
+                            pos2(cx - body_w / 2.0, top),
+                            pos2(cx + body_w / 2.0, bottom.max(top + 1.0 / ppp)),
                         );
+                        if let Some(border) = auxiliary(s, pi, src, 1) {
+                            let stroke = (1.0 / ppp).min(body.width() / 2.0).min(body.height() / 2.0);
+                            // Draw the border around the body without covering a transparent fill.
+                            for edge in [
+                                Rect::from_min_max(body.min, pos2(body.right(), body.top() + stroke)),
+                                Rect::from_min_max(pos2(body.left(), body.bottom() - stroke), body.max),
+                                Rect::from_min_max(
+                                    pos2(body.left(), body.top() + stroke),
+                                    pos2(body.left() + stroke, body.bottom() - stroke),
+                                ),
+                                Rect::from_min_max(
+                                    pos2(body.right() - stroke, body.top() + stroke),
+                                    pos2(body.right(), body.bottom() - stroke),
+                                ),
+                            ] {
+                                rect_mesh(&mut mesh, edge, border);
+                            }
+                            rect_mesh(&mut mesh, body.shrink(stroke), col);
+                        } else {
+                            rect_mesh(&mut mesh, body, col);
+                        }
                     } else {
                         let tick = (body_w / 2.0).max(2.0);
                         let (yo, yc) = (y.y(o), y.y(c));
@@ -2623,22 +2959,49 @@ fn draw_study(
                 p.add(mesh);
             }
             PlotStyle::Shape => {
-                let Some(spec) = &meta.plots[pi].shape else { continue };
+                let Some(shape) = &spec.shape else { continue };
+                let arrow = options.and_then(|o| o.arrow);
+                let arrow_max = arrow.map(|arrow| {
+                    let other = if arrow.up { pi + 1 } else { pi - 1 };
+                    pts.iter()
+                        .map(|p| p.1.abs())
+                        .chain(visible_plot_points(s, other, first, last, n).map(|(_, v, _)| v.abs()))
+                        .fold(0.0, f64::max)
+                });
                 for (j, v, ci) in pts {
-                    let src = j as i64 - meta.offset(pi, &s.inst.inputs);
-                    let Some(b) = (src >= 0).then(|| bars.get(src as usize)).flatten() else {
+                    // Away from the price, a shape marks a true (non-zero) value.
+                    if shape.location != Location::Absolute && v == 0.0 {
                         continue;
-                    };
-                    draw_shape(p, spec, pos2(x.x(j as f64), 0.0), v, b, y, rect, color(ci));
+                    }
+                    let Some(src) = s.plot_source(pi, j, n) else { continue };
+                    let Some(b) = bars.get(src) else { continue };
+                    if let Some((arrow, max)) = arrow.zip(arrow_max) {
+                        let len = arrow_length(v, max, arrow.min, arrow.max.max(arrow.min));
+                        draw_plot_arrow(p, x.x(j as f64), b, y, len, arrow.up, color(ci));
+                    } else {
+                        draw_shape(
+                            p,
+                            shape,
+                            pos2(x.x(j as f64), 0.0),
+                            v,
+                            b,
+                            y,
+                            rect,
+                            color(ci),
+                            options.and_then(|o| o.character.as_deref()),
+                            auxiliary(s, pi, src, 0),
+                        );
+                    }
                 }
             }
         }
     }
-    if let Some(d) = &s.inst.drawings {
+    if s.pane == pane
+        && let Some(d) = &s.inst.drawings
+    {
         super::scripted::paint(p, d, bars, x, y, rect);
     }
 }
-
 /// A strategy's trades: dashed links from entry to exit, an arrow at each
 /// fill, and its order label when there's room (TradingView's look).
 #[allow(clippy::too_many_arguments)]
@@ -3015,6 +3378,47 @@ fn draw_paper(p: &Painter, lines: &[super::PaperLine], drag: Option<(u64, f64)>,
 
 /// One `plotshape`/`plotchar` marker.
 #[allow(clippy::too_many_arguments)]
+/// A step line turns halfway between bars, as on TradingView.
+fn step_turn(from: Pos2, to: Pos2) -> [Pos2; 2] {
+    let x = (from.x + to.x) / 2.0;
+    [pos2(x, from.y), pos2(x, to.y)]
+}
+
+fn plot_line(p: &Painter, points: Vec<Pos2>, stroke: Stroke, style: LineStyle) {
+    if points.len() < 2 {
+        polyline(p, points, stroke);
+        return;
+    }
+    match style {
+        LineStyle::Solid => polyline(p, points, stroke),
+        LineStyle::Dashed => p.extend(egui::Shape::dashed_line(&points, stroke, 6.0, 4.0)),
+        LineStyle::Dotted => p.extend(egui::Shape::dotted_line(&points, stroke.color, 3.0, stroke.width / 2.0)),
+    }
+}
+
+fn arrow_length(value: f64, largest: f64, min: f32, max: f32) -> f32 {
+    let relative = if largest > 0.0 {
+        (value.abs() / largest).min(1.0) as f32
+    } else {
+        0.0
+    };
+    min + (max - min) * relative
+}
+
+fn draw_plot_arrow(p: &Painter, x: f32, bar: &Bar, y: &YMap, len: f32, up: bool, color: Color32) {
+    let (price, dir) = if up { (bar.low, 1.0) } else { (bar.high, -1.0) };
+    let tip = pos2(x, y.y(price) + 4.0 * dir);
+    let head = len.min(7.0);
+    let base = tip + vec2(0.0, head * dir);
+    p.line_segment([base, tip + vec2(0.0, len * dir)], Stroke::new(2.0, color));
+    p.add(egui::Shape::convex_polygon(
+        vec![tip, base + vec2(head / 2.0, 0.0), base - vec2(head / 2.0, 0.0)],
+        color,
+        Stroke::NONE,
+    ));
+}
+
+#[allow(clippy::too_many_arguments)]
 fn draw_shape(
     p: &Painter,
     spec: &opentern_series::study::ShapeSpec,
@@ -3024,8 +3428,10 @@ fn draw_shape(
     y: &YMap,
     rect: Rect,
     c: Color32,
+    character: Option<&str>,
+    text_color: Option<Color32>,
 ) {
-    use opentern_series::study::{Location, ShapeKind};
+    use opentern_series::study::ShapeKind;
     let sz = spec.size;
     let gap = 4.0;
     let (cy, below) = match spec.location {
@@ -3042,11 +3448,21 @@ fn draw_shape(
         vec![c0 + vec2(0.0, d * h), c0 + vec2(h, -d * h), c0 + vec2(-h, -d * h)]
     };
     match spec.kind {
-        ShapeKind::TriangleUp | ShapeKind::ArrowUp => {
-            p.add(egui::Shape::convex_polygon(tri(true), c, Stroke::NONE));
+        ShapeKind::TriangleUp | ShapeKind::TriangleDown => {
+            p.add(egui::Shape::convex_polygon(
+                tri(spec.kind == ShapeKind::TriangleUp),
+                c,
+                Stroke::NONE,
+            ));
         }
-        ShapeKind::TriangleDown | ShapeKind::ArrowDown => {
-            p.add(egui::Shape::convex_polygon(tri(false), c, Stroke::NONE));
+        ShapeKind::ArrowUp | ShapeKind::ArrowDown => {
+            let d = if spec.kind == ShapeKind::ArrowUp { -1.0 } else { 1.0 };
+            p.add(egui::Shape::convex_polygon(
+                vec![c0 + vec2(0.0, d * h), c0 + vec2(h, 0.0), c0 - vec2(h, 0.0)],
+                c,
+                Stroke::NONE,
+            ));
+            p.line_segment([c0, c0 - vec2(0.0, d * h)], Stroke::new(sz / 3.0, c));
         }
         ShapeKind::Circle => {
             p.circle_filled(c0, h, c);
@@ -3088,15 +3504,24 @@ fn draw_shape(
         }
         ShapeKind::LabelUp | ShapeKind::LabelDown => {
             let text = if spec.text.is_empty() { " " } else { spec.text };
-            let g = p.layout_no_wrap(text.to_string(), theme::medium(11.0), paint::text_on(c));
+            let text_color = text_color.unwrap_or_else(|| paint::text_on(c));
+            let g = p.layout_no_wrap(text.to_string(), theme::medium(11.0), text_color);
             let r = Rect::from_center_size(c0, g.size() + vec2(10.0, 6.0));
             p.rect_filled(r, CornerRadius::same(3), c);
-            p.galley(r.min + vec2(5.0, 3.0), g, paint::text_on(c));
+            p.galley(r.min + vec2(5.0, 3.0), g, text_color);
             return;
         }
         ShapeKind::Char => {
-            p.text(c0, Align2::CENTER_CENTER, spec.text, theme::medium(sz), c);
-            return;
+            p.text(
+                c0,
+                Align2::CENTER_CENTER,
+                character.unwrap_or(spec.text),
+                theme::medium(sz),
+                c,
+            );
+            if character.is_none() {
+                return;
+            }
         }
     }
     if !spec.text.is_empty() {
@@ -3106,7 +3531,7 @@ fn draw_shape(
             Align2::CENTER_CENTER,
             spec.text,
             theme::regular(11.0),
-            c,
+            text_color.unwrap_or(c),
         );
     }
 }
@@ -3119,6 +3544,42 @@ const LEGEND_BUTTONS: f32 = 5.0 * (LEGEND_BTN + 2.0);
 /// A study row's button, and the row's height.
 const LEGEND_BTN: f32 = 24.0;
 const STUDY_ROW: f32 = 24.0;
+
+/// A pane (not the main one) whose indicators are all hidden.
+fn pane_folded(chart: &Chart, pane: u64) -> bool {
+    let mut studies = chart.studies.iter().filter(|s| s.pane == pane).peekable();
+    pane != 0 && studies.peek().is_some() && studies.all(|s| !s.visible)
+}
+
+/// Each pane's height. A pane whose indicators are all hidden eases down
+/// to a strip that still shows their legend rows (so they can be shown
+/// again), and back up when one is shown; the other panes share the
+/// height it frees.
+fn pane_heights(ctx: &egui::Context, chart: &Chart, total: f32, total_w: f32) -> Vec<f32> {
+    let mut out = Vec::with_capacity(chart.panes.len());
+    let mut open = Vec::with_capacity(chart.panes.len());
+    let mut freed = 0.0;
+    for p in &chart.panes {
+        let full = total * p.weight.max(0.05) / total_w;
+        let rows = chart.studies.iter().filter(|s| s.pane == p.id).count();
+        let hidden = pane_folded(chart, p.id);
+        let t = crate::motion::toggle(ctx, Id::new(("pane-fold", chart.id, p.id)), hidden, 0.25);
+        let strip = (8.0 + rows as f32 * LEGEND_ROW + 4.0).min(full);
+        let h = crate::motion::lerp(full, strip, t);
+        freed += full - h;
+        out.push(h);
+        open.push(!hidden);
+    }
+    let room: f32 = out.iter().zip(&open).filter(|(_, o)| **o).map(|(h, _)| *h).sum();
+    if room > 0.0 {
+        for (h, o) in out.iter_mut().zip(&open) {
+            if *o {
+                *h += freed * *h / room;
+            }
+        }
+    }
+    out
+}
 
 #[allow(clippy::too_many_arguments)]
 fn legend(
@@ -3540,18 +4001,16 @@ fn legend(
                 && s.visible
                 && let Some(i) = idx
             {
-                let fmt = value_format(chart, s.meta().format);
                 for (pi, look) in s.look.plots.iter().enumerate() {
-                    if !look.visible {
+                    let spec = s.inst.plot_spec(pi);
+                    if spec.style.colors_only() || !s.plot_shown(pi, Display::STATUS_LINE) || !s.shown(chart.tf) {
                         continue;
                     }
-                    let off = s.meta().offset(pi, &s.inst.inputs);
-                    let src = i as i64 - off;
-                    let (v, ci) = if src >= 0 && (src as usize) < n {
-                        (s.inst.out.plots[pi][src as usize], s.inst.out.colors[pi][src as usize])
-                    } else {
-                        (f64::NAN, 0)
-                    };
+                    let fmt = value_format(chart, spec.format(s.meta().format));
+                    let (v, ci) = s
+                        .plot_source(pi, i, n)
+                        .and_then(|src| s.inst.out.plots[pi].get(src).map(|v| (*v, s.inst.out.colors[pi][src])))
+                        .unwrap_or((f64::NAN, 0));
                     let col = c32(*look.colors.get(ci as usize).unwrap_or(&look.colors[0])).to_opaque();
                     let text = if v.is_finite() { fmt(v) } else { "—".into() };
                     let r = painter.text(pos2(xx, pos.y), Align2::LEFT_TOP, text, sfont.clone(), col);
@@ -3763,6 +4222,455 @@ fn legend_backing(
 mod tests {
     use super::next_second;
     use std::time::Duration;
+
+    use super::*;
+    use opentern_core::{Timeframe, Unit};
+    use opentern_series::study::Instance;
+
+    fn study(source: &str) -> (StudyView, Vec<Bar>) {
+        let script = opentern_pine::compile(source, "plots.pine", Default::default()).unwrap();
+        let meta = script.meta();
+        let mut inst = Instance::with_factory(meta, &meta.default_inputs(), script.factory());
+        let bars = (0..5)
+            .map(|i| Bar {
+                time: 60_000 * i,
+                open: 10.0 + i as f64,
+                high: 12.0 + i as f64,
+                low: 9.0 + i as f64,
+                close: 11.0 + i as f64,
+                volume: 100.0,
+            })
+            .collect::<Vec<_>>();
+        inst.recompute(&bars, &[], Timeframe::new(1, Unit::Minute));
+        (
+            StudyView {
+                uid: 3,
+                inst,
+                look: super::super::style::StudyLook::defaults(meta),
+                visible: true,
+                pane: 7,
+            },
+            bars,
+        )
+    }
+
+    fn bounds(s: &StudyView, pi: usize, pane: u64) -> Vec<f64> {
+        let mut values = Vec::new();
+        autoscale_plot(s, pi, pane, 0, 4, 5, |value| values.push(value));
+        values
+    }
+
+    #[test]
+    fn plot_destinations_and_overlay_are_independent() {
+        let (s, _) = study(
+            r#"//@version=6
+indicator("Display", overlay=false)
+plot(close, display=display.status_line + display.data_window)
+plot(close, display=display.price_scale, force_overlay=true)
+plot(close, display=display.pane)
+plot(close, display=display.pane, force_overlay=true)
+plot(close, display=display.none)
+"#,
+        );
+        let destinations = [
+            Display::PANE,
+            Display::STATUS_LINE,
+            Display::DATA_WINDOW,
+            Display::PRICE_SCALE,
+        ];
+        let expected = [
+            [false, true, true, false],
+            [false, false, false, true],
+            [true, false, false, false],
+            [true, false, false, false],
+            [false, false, false, false],
+        ];
+        for (i, expected) in expected.into_iter().enumerate() {
+            assert_eq!(destinations.map(|d| s.plot_shown(i, d)), expected);
+        }
+        assert!(bounds(&s, 0, 7).is_empty());
+        assert!(bounds(&s, 1, 0).is_empty());
+        assert!(bounds(&s, 2, 0).is_empty());
+        assert_eq!(bounds(&s, 2, 7).len(), 5);
+        assert!(bounds(&s, 3, 7).is_empty());
+        assert_eq!(bounds(&s, 3, 0).len(), 5);
+        assert!(bounds(&s, 4, 7).is_empty());
+
+        // Port a pre-mask layout where the status-only plot had visible=false.
+        let mut saved = s.look.clone();
+        saved.version = 0;
+        saved.plots[0].visible = Some(false);
+        let restored = saved.fitted(s.meta(), &s.inst.inputs);
+        assert_eq!(
+            restored.plots[0].display(s.inst.plot_spec(0)),
+            Display::STATUS_LINE.union(Display::DATA_WINDOW)
+        );
+        let current = serde_json::to_string(&restored).unwrap();
+        let _: super::super::style::StudyLook = serde_json::from_str(&current).unwrap();
+    }
+
+    #[test]
+    fn chart_plot_range_respects_source_window_ohlc_and_style() {
+        let (s, _) = study(
+            r#"//@version=6
+indicator("Range")
+plot(close, offset=1, show_last=2, style=plot.style_histogram, histbase=-10)
+plot(close, style=plot.style_areabr, histbase=-30)
+plot(close, style=plot.style_area, histbase=-40)
+plotcandle(bar_index == 1 ? na : open, high, bar_index == 1 ? -999 : low, close)
+plot(1.235, format=format.percent, precision=2, editable=false)
+plot(close, show_last=1, offset=-99999, trackprice=true)
+"#,
+        );
+        assert_eq!(
+            visible_plot_points(&s, 0, 0, 4, 5).map(|p| p.0).collect::<Vec<_>>(),
+            [4, 5]
+        );
+        assert_eq!(s.inst.out.plots[0].len(), 5);
+        assert_eq!(bounds(&s, 0, 7), [-10.0, 14.0, 15.0]);
+        assert!(!bounds(&s, 1, 7).contains(&-30.0));
+        assert!(bounds(&s, 2, 7).contains(&-40.0));
+        assert!(ohlc(&s, 3, 1).is_none());
+        assert!(!bounds(&s, 3, 7).contains(&-999.0));
+        assert!(bounds(&s, 5, 7).is_empty());
+        assert!(!s.inst.plot_spec(7).editable());
+        let mut overridden = s.look.clone();
+        overridden.plots[7].visible = Some(false);
+        assert!(
+            overridden.fitted(s.meta(), &s.inst.inputs).plots[7]
+                .display(s.inst.plot_spec(7))
+                .contains(Display::PANE)
+        );
+        let spec = s.inst.plot_spec(7);
+        let Format::Percent(d) = spec.format(s.meta().format) else {
+            panic!("expected percent")
+        };
+        assert_eq!(format::plot_percent(s.inst.out.plots[7][0], d as usize), "1.24%");
+        assert_eq!(s.inst.out.plots[7][0], 1.235);
+        assert_eq!(bounds(&s, 8, 7), [15.0]);
+    }
+
+    fn painted(source: &str) -> Vec<egui::Shape> {
+        let (s, bars) = study(source);
+        paint_study(&s, &bars)
+    }
+
+    fn paint_study(s: &StudyView, bars: &[Bar]) -> Vec<egui::Shape> {
+        let ctx = egui::Context::default();
+        let mut out = ctx.run_ui(Default::default(), |ui| {
+            let rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(100.0, 100.0));
+            let x = XMap {
+                right: 90.0,
+                right_index: 4.0,
+                bar_w: 20.0,
+            };
+            let y = YMap {
+                top: 0.0,
+                bottom: 100.0,
+                lo: 0.0,
+                hi: 20.0,
+                log: false,
+            };
+            draw_study(ui.painter(), bars, s, 7, &y, &x, 0, 4, bars.len(), 1.0, rect);
+        });
+        out.textures_delta.clear();
+        out.shapes.into_iter().map(|clipped| clipped.shape).collect()
+    }
+
+    /// Hiding every indicator in a pane folds it to a strip for its legend
+    /// over a few frames, the main pane taking the room; showing one opens
+    /// it again.
+    #[test]
+    fn a_pane_with_only_hidden_indicators_folds_to_its_legend() {
+        let sym = opentern_core::starter_watchlist().remove(0);
+        let mut chart = Chart::new(1, sym, Timeframe::parse("1h").unwrap());
+        let rsi = opentern_series::builtins::by_id("rsi").unwrap();
+        chart.add_study(rsi, &rsi.default_inputs(), super::super::StudyLook::defaults(rsi), None);
+        assert_eq!(chart.panes.len(), 2);
+        let ctx = egui::Context::default();
+        let total_w: f32 = chart.panes.iter().map(|p| p.weight.max(0.05)).sum();
+        let at = |chart: &Chart, time: f64| {
+            let mut heights = Vec::new();
+            let input = egui::RawInput {
+                time: Some(time),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| heights = pane_heights(ui.ctx(), chart, 600.0, total_w));
+            out.textures_delta.clear();
+            heights
+        };
+        let open = at(&chart, 0.0);
+        assert!(open[1] > 100.0);
+        chart.studies[0].visible = false;
+        let _ = at(&chart, 0.0);
+        let midway = at(&chart, 0.1);
+        let folded = at(&chart, 1.0);
+        let strip = 8.0 + LEGEND_ROW + 4.0;
+        assert!(midway[1] < open[1] && midway[1] > strip);
+        assert!((folded[1] - strip).abs() < 0.01);
+        assert!((folded[0] + folded[1] - 600.0).abs() < 0.01);
+        chart.studies[0].visible = true;
+        let _ = at(&chart, 1.1);
+        assert!((at(&chart, 2.0)[1] - open[1]).abs() < 0.01);
+    }
+
+    /// The fills' mesh triangles for a study on pane 7, and their colours.
+    fn fill_mesh(s: &StudyView, bars: &[Bar]) -> Vec<Vec<Color32>> {
+        let ctx = egui::Context::default();
+        let mut out = ctx.run_ui(Default::default(), |ui| {
+            let rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(100.0, 100.0));
+            let x = XMap {
+                right: 90.0,
+                right_index: 4.0,
+                bar_w: 20.0,
+            };
+            let y = YMap {
+                top: 0.0,
+                bottom: 100.0,
+                lo: 0.0,
+                hi: 20.0,
+                log: false,
+            };
+            draw_study_fills(ui.painter(), s, &y, &x, 0, 4, bars.len(), 1.0, rect);
+        });
+        out.textures_delta.clear();
+        out.shapes
+            .into_iter()
+            .filter_map(|c| match c.shape {
+                egui::Shape::Mesh(m) => Some(m.vertices.iter().map(|v| v.color).collect()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// TradingView's gradient fill: top colour at the top value, bottom
+    /// colour at the bottom value, not just the top colour.
+    #[test]
+    fn gradient_fills_run_from_top_to_bottom_colour() {
+        let (s, bars) = study(
+            r#"//@version=6
+indicator("Gradient")
+a = plot(high)
+b = plot(low)
+fill(a, b, top_value=high, bottom_value=low, top_color=color.red, bottom_color=color.blue)
+"#,
+        );
+        let meshes = fill_mesh(&s, &bars);
+        let colors: Vec<Color32> = meshes.concat();
+        assert!(!colors.is_empty());
+        // Pine's color.red and color.blue.
+        let (red, blue) = (
+            c32(opentern_series::Rgba(0xF23645FF)),
+            c32(opentern_series::Rgba(0x2196F3FF)),
+        );
+        assert!(colors.contains(&red) && colors.contains(&blue), "{colors:?}");
+        // Nothing shows the hidden top and bottom values.
+        assert_eq!(s.meta().fills[0].gradient, Some([2, 3]));
+        assert!(!s.plot_shown(2, Display::STATUS_LINE) && !s.plot_shown(3, Display::DATA_WINDOW));
+    }
+
+    #[test]
+    fn fills_follow_fillgaps_and_show_last() {
+        let source = |extra: &str| {
+            format!(
+                "//@version=6\nindicator(\"Gaps\")\na = plot(bar_index == 2 ? na : high)\nb = plot(low)\nfill(a, b, color=color.red{extra})\n"
+            )
+        };
+        let quads = |extra: &str| {
+            let (s, bars) = study(&source(extra));
+            fill_mesh(&s, &bars).concat().len() / 6
+        };
+        // Bars 0-1 and 3-4 join; bar 2 is a gap.
+        assert_eq!(quads(""), 2);
+        assert_eq!(quads(", fillgaps=true"), 3);
+        assert_eq!(quads(", show_last=2"), 1);
+    }
+
+    /// Background bands drawn for a study on pane 7, as (bar, colour).
+    fn bands(s: &StudyView, bars: &[Bar]) -> Vec<(usize, Color32)> {
+        let ctx = egui::Context::default();
+        let mut out = ctx.run_ui(Default::default(), |ui| {
+            let rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(100.0, 100.0));
+            let x = XMap {
+                right: 90.0,
+                right_index: 4.0,
+                bar_w: 20.0,
+            };
+            draw_bg(ui.painter(), s, 7, &x, 0, 4, bars.len(), rect);
+        });
+        out.textures_delta.clear();
+        let mut found = Vec::new();
+        for shape in out.shapes {
+            if let egui::Shape::Mesh(m) = shape.shape {
+                for quad in m.vertices.chunks(4) {
+                    let bar = ((quad[0].pos.x - 90.0 + 10.0) / 20.0 + 4.0).floor() as usize;
+                    found.push((bar, quad[0].color));
+                }
+            }
+        }
+        found
+    }
+
+    /// Each `bgcolor` is a layer of its own (TradingView stacks them), with
+    /// its title, `show_last`, `offset` and `display`, and the Style tab's
+    /// checkbox hides it.
+    #[test]
+    fn bgcolor_layers_stack_and_follow_their_options() {
+        let (mut s, bars) = study(
+            r#"//@version=6
+indicator("Layers")
+bgcolor(color.new(color.red, 80), title="Red")
+bgcolor(bar_index == 1 ? color.blue : na, title="Blue", offset=2)
+bgcolor(color.green, title="Green", show_last=1)
+bgcolor(color.black, display=display.none)
+barcolor(close > 12 ? color.yellow : na)
+"#,
+        );
+        let titles: Vec<_> = s.meta().plots.iter().map(|p| p.title).collect();
+        assert_eq!(titles, ["Red", "Blue", "Green", "Background", "Bar color"]);
+        let got = bands(&s, &bars);
+        let on = |bar: usize| got.iter().filter(|(b, _)| *b == bar).count();
+        // Red on every bar; blue moved from bar 1 to 3; green on the last only.
+        assert_eq!((0..5).map(on).collect::<Vec<_>>(), [1, 1, 1, 2, 2]);
+        s.look.plots[0].visible = Some(false);
+        assert_eq!(bands(&s, &bars).len(), 2);
+        // Colour plots have no value to show anywhere else.
+        assert!(bounds(&s, 0, 7).is_empty());
+        assert!(paint_study(&s, &bars).iter().all(|shape| match shape {
+            egui::Shape::Mesh(m) => m.vertices.is_empty(),
+            egui::Shape::Vec(v) => v.is_empty(),
+            _ => false,
+        }));
+    }
+
+    #[test]
+    fn input_var_display_toggles_plots_and_fill_in_the_painter() {
+        use opentern_series::study::Value;
+        let (mut s, bars) = study(
+            r#"//@version=6
+indicator("Display aliases")
+show = input.bool(false, "Show")
+var plotDisplay = show ? display.all : display.status_line
+var fillDisplay = show ? display.all : display.none
+p1 = plot(close, display=plotDisplay)
+p2 = plot(close + 1, display=plotDisplay)
+fill(p1, p2, display=fillDisplay)
+"#,
+        );
+        for show in [false, true, false] {
+            let mut inputs = s.inst.inputs.clone();
+            inputs.set("show", Value::Bool(show));
+            s.inst = s.inst.with_inputs(&inputs);
+            s.inst.recompute(&bars, &[], Timeframe::new(1, Unit::Minute));
+            assert_eq!(s.plot_shown(0, Display::PANE), show);
+            assert!(s.plot_shown(0, Display::STATUS_LINE));
+
+            let shapes = paint_study(&s, &bars);
+            let plots = shapes
+                .iter()
+                .filter(|shape| matches!(shape, egui::Shape::Path(_)))
+                .count();
+            let fills = shapes
+                .iter()
+                .filter(|shape| matches!(shape, egui::Shape::Mesh(_)))
+                .count();
+            assert_eq!((plots, fills), if show { (2, 1) } else { (0, 0) });
+        }
+    }
+
+    #[test]
+    fn line_and_area_breaks_and_marker_join_reach_the_painter() {
+        let script = |plot: &str| {
+            format!(
+                r#"//@version=6
+indicator("Paint")
+x = bar_index == 2 ? na : close
+{plot}
+"#
+            )
+        };
+        let paths = |plot: &str| {
+            painted(&script(plot))
+                .iter()
+                .filter(|s| matches!(s, egui::Shape::Path(_)))
+                .count()
+        };
+        assert_eq!(paths("plot(x, style=plot.style_line)"), 1);
+        assert_eq!(paths("plot(x, style=plot.style_linebr)"), 2);
+        assert_eq!(paths("plot(x, style=plot.style_areabr)"), 2);
+        assert_eq!(paths("plot(x, style=plot.style_area)"), 1);
+        let segments = |plot: &str| {
+            painted(&script(plot))
+                .iter()
+                .filter(|s| matches!(s, egui::Shape::LineSegment { .. }))
+                .count()
+        };
+        assert!(
+            segments("plot(x, style=plot.style_circles, join=true)") > segments("plot(x, style=plot.style_circles)")
+        );
+        assert!(segments("plot(x, linestyle=plot.linestyle_dashed)") > 0);
+        let dots = |plot: &str| {
+            painted(&script(plot))
+                .iter()
+                .filter(|s| matches!(s, egui::Shape::Circle(_)))
+                .count()
+        };
+        assert!(
+            dots("plot(x, show_last=1, offset=-99999, trackprice=true)") > dots("plot(x, show_last=1, offset=-99999)")
+        );
+        assert_eq!(paths("plot(x, display=display.data_window)"), 0);
+    }
+
+    #[test]
+    fn input_line_geometry_follows_defaults_and_keeps_style_overrides() {
+        use opentern_series::study::Value;
+        let (mut s, bars) = study(
+            r#"//@version=6
+indicator("Input paint")
+changed = input.bool(false, "Changed")
+plot(bar_index == 2 ? na : close, linewidth=changed ? 4 : 1,
+     style=changed ? plot.style_linebr : plot.style_line, offset=changed ? 1 : 0)
+"#,
+        );
+        let lines = |s: &StudyView| {
+            paint_study(s, &bars)
+                .into_iter()
+                .filter_map(|shape| {
+                    if let egui::Shape::Path(path) = shape {
+                        Some((path.stroke.width, path.points[0].x))
+                    } else {
+                        None
+                    }
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(lines(&s), [(1.0, 10.0)]);
+        let mut inputs = s.inst.inputs.clone();
+        inputs.set("changed", Value::Bool(true));
+        s.inst = s.inst.with_inputs(&inputs);
+        s.inst.recompute(&bars, &[], Timeframe::new(1, Unit::Minute));
+        assert_eq!(lines(&s), [(4.0, 30.0), (4.0, 90.0)]);
+        assert_eq!(s.plot_source(0, 1, bars.len()), Some(0));
+
+        // Choosing the old defaults manually while the input has changed still sets an override.
+        s.look.plots[0].style = Some(PlotStyle::Line);
+        s.look.plots[0].width = Some(1);
+        let saved = serde_json::to_string(&s.look).unwrap();
+        let restored: super::super::style::StudyLook = serde_json::from_str(&saved).unwrap();
+        s.look = restored.fitted(s.meta(), &s.inst.inputs);
+        assert_eq!(lines(&s), [(1.0, 30.0)]);
+    }
+
+    #[test]
+    fn step_turn_and_arrow_lengths_are_deterministic() {
+        assert_eq!(
+            step_turn(pos2(0.0, 10.0), pos2(6.0, 15.0)),
+            [pos2(3.0, 10.0), pos2(3.0, 15.0)]
+        );
+        assert_eq!(arrow_length(10.0, 10.0, 4.0, 24.0), 24.0);
+        let small = arrow_length(-1.0, 10.0, 4.0, 24.0);
+        assert!((4.0..arrow_length(5.0, 10.0, 4.0, 24.0)).contains(&small));
+    }
 
     /// The countdown wakes just after its shown second turns over, whenever
     /// the frame that asks happens to be.

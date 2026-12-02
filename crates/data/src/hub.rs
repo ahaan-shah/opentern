@@ -1444,11 +1444,37 @@ impl Quoter {
 }
 
 /// A Yahoo quote is asked for this often while its market trades (US
-/// stocks: with pre-market and after hours)…
+/// stocks: with pre-market and after hours), from 5 minutes before the
+/// open to 5 minutes after the close (`calendar::near_trading`)…
 const QUOTE_EVERY: i64 = 30_000;
 /// …and this often while it's shut, as a safety net (one more look right
 /// after the close catches the final price).
 const QUOTE_SHUT: i64 = 300_000;
+
+/// How often a keyed provider's quote (two daily bars, one request) is
+/// asked for while its market trades, within each provider's published
+/// limits: OANDA allows 120 requests a second; Alpaca's free plan 200 a
+/// minute; Upstox 250 a minute and 1,000 per 30 minutes; IBKR's history
+/// 50 a minute. Those three also carry the charts' own polls, so they
+/// stay at 30 s.
+fn keyed_every(sym: &Symbol) -> i64 {
+    match sym.exchange() {
+        "OANDA" => 10_000,
+        _ => QUOTE_EVERY,
+    }
+}
+
+/// Whether a keyed symbol last asked for at `at` is due at `now`: at its
+/// provider's pace while its market trades (5 minutes either side
+/// included), one more look after the close, else every 5 minutes.
+fn keyed_due(sym: &Symbol, at: Option<i64>, now: i64) -> bool {
+    let Some(at) = at else { return true };
+    let m = opentern_core::calendar::Market::of(sym);
+    let age = now - at;
+    age >= QUOTE_SHUT
+        || (age >= keyed_every(sym)
+            && (opentern_core::calendar::near_trading(m, now) || opentern_core::calendar::closed_between(m, at, now)))
+}
 
 /// The quote worker's Yahoo symbols, fetched together: spark answers
 /// twenty a request and shares its replies with the market overview
@@ -1471,7 +1497,8 @@ impl YahooQuotes {
         let age = now - at;
         age >= QUOTE_SHUT
             || (age >= QUOTE_EVERY
-                && (opentern_core::calendar::trading(m, now) || opentern_core::calendar::closed_between(m, at, now)))
+                && (opentern_core::calendar::near_trading(m, now)
+                    || opentern_core::calendar::closed_between(m, at, now)))
     }
 
     fn poll(&mut self, yahoo: &Yahoo, q: &std::cell::RefCell<Quoter>) {
@@ -1619,6 +1646,8 @@ fn quote_worker(symbols: Vec<Symbol>, demo: bool, cmds: Receiver<Cmd>, out: Out)
     let (pair_tx, pair_rx) = unbounded();
     let mut pair_streams = PairStreams::default();
     let mut keyed_poll: Option<Instant> = None;
+    // When each keyed symbol's quote was last asked for (ms).
+    let mut keyed_tried: HashMap<String, i64> = HashMap::new();
     let mut backoff = Duration::from_secs(1);
     loop {
         let mut poll_yahoo = |keyed_poll: &mut Option<Instant>| {
@@ -1634,17 +1663,23 @@ fn quote_worker(symbols: Vec<Symbol>, demo: bool, cmds: Receiver<Cmd>, out: Out)
             if !streamed.is_empty() {
                 q.borrow().formulas(&streamed);
             }
-            // Keyed providers' symbols (Alpaca, Upstox, …): two daily bars
-            // every 30 seconds.
             if keyed_poll.is_none_or(|t| t.elapsed() > Duration::from_secs(30)) {
                 *keyed_poll = Some(Instant::now());
                 for s in others.iter().filter(|s| streams_quotes(s)) {
                     pair_streams.start(s, &pair_tx);
                 }
-                for s in others.iter().filter(|s| !yahoo_routed(s) && !streams_quotes(s)) {
-                    if let Some((last, prev)) = daily_quote(s) {
-                        q.borrow_mut().send(s.id.clone(), last, prev);
-                    }
+            }
+            // Keyed providers' symbols (Alpaca, Upstox, …): two daily bars,
+            // as often as the provider's limits allow while the market
+            // trades (`keyed_due`).
+            let now = crate::provider::now_ms();
+            for s in others.iter().filter(|s| !yahoo_routed(s) && !streams_quotes(s)) {
+                if !keyed_due(s, keyed_tried.get(&s.id).copied(), now) {
+                    continue;
+                }
+                keyed_tried.insert(s.id.clone(), now);
+                if let Some((last, prev)) = daily_quote(s) {
+                    q.borrow_mut().send(s.id.clone(), last, prev);
                 }
             }
         };
@@ -2334,6 +2369,25 @@ mod tests {
             min_qty: 0.0,
             timezone: "UTC".into(),
         }
+    }
+
+    /// Keyed quotes follow market hours: at the provider's pace while it
+    /// trades (OANDA 10 s, the rest 30 s), every 5 minutes while shut.
+    #[test]
+    fn keyed_quotes_follow_market_hours() {
+        let ms = |s: &str| s.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+        let (ibkr, fx) = (Symbol::bare("IBKR:AAPL"), Symbol::bare("OANDA:EUR_USD"));
+        // Wed 2 Dec 2026, 15:00 UTC: New York and forex both trade.
+        let open = ms("2026-12-02T15:00:00Z");
+        assert!(keyed_due(&ibkr, None, open));
+        assert!(!keyed_due(&ibkr, Some(open - 20_000), open));
+        assert!(keyed_due(&ibkr, Some(open - QUOTE_EVERY), open));
+        assert!(keyed_due(&fx, Some(open - 10_000), open));
+        // Saturday: both shut, so 5 minutes apart.
+        let sat = ms("2026-12-05T15:00:00Z");
+        assert!(!keyed_due(&ibkr, Some(sat - QUOTE_EVERY), sat));
+        assert!(!keyed_due(&fx, Some(sat - QUOTE_EVERY), sat));
+        assert!(keyed_due(&fx, Some(sat - QUOTE_SHUT), sat));
     }
 
     /// EXT comes from the source that serves the symbol: IBKR asks its

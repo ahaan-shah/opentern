@@ -80,7 +80,7 @@ impl App {
             // Only what's on the chart: plots kept off it (display.none,
             // the data window only) are a script's workings.
             for (k, p) in m.plots.iter().enumerate() {
-                if !p.visible || matches!(p.style, PlotStyle::Hidden | PlotStyle::Shape) {
+                if !p.visible || (matches!(p.style, PlotStyle::Hidden | PlotStyle::Shape) || p.style.colors_only()) {
                     continue;
                 }
                 sources.push(Source {

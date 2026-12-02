@@ -3,12 +3,46 @@
 ## Unreleased
 
 ### New
+- **Always show stats** on a Long or Short position (the calculator on its toolbar) keeps that box on the chart, as TradingView's option does. It's off by default.
+
+### Changed
+- **A position's size box shows only when you need it.** The box with the risk/reward ratio, quantity, risk and reward appears while a Long or Short position is selected or under the pointer; the target and stop labels stay as before. Thanks to the author of pull request #22.
+
+## 0.3.12 (2026-12-02)
+
+A bigger screener (several indicators, each with its own settings, and crossed above/below filters), faster stock prices on charts, quieter polling while markets are shut, and a gentler response when Yahoo limits requests.
+
+### New
+- **Several indicators in the screener.** The + beside the indicator box adds another (up to 15, each growing in smoothly), each its own column named after it ("RSI 7", "MACD 12 26 9"). The sliders button by a box sets its inputs (RSI length and the rest); × takes it away. Filters can use any of them.
+- **Search the screener's indicator list.** Each box's list has a search at the top, as the timezone list does; Enter takes the first match.
+- **"Crossed above" and "crossed below" in screener filters.** "RSI crossed above 60" finds tickers whose RSI just crossed 60, not ones already above it. It works on any column, including every indicator box, with any value. Compare with another column instead of a number ("RSI crossed above its MA", "Price above SMA"), look back up to 20 bars ("crossed in the last 3 bars"), and tick Closed bars to leave out the bar that's still forming. The agent can set them too.
+- **Hide screener columns.** Hidden, at the top right, lists every column with a checkbox; tick the ones you don't want in the table.
+
+### Changed
+- **Screener filters look like one group**: an outlined card instead of a grey patch behind the controls.
+- **Faster prices on your charts.** A Yahoo symbol (stocks, indices, forex) updates every 10 seconds while its market trades, instead of 30: on every chart in a layout, on compared symbols and for alerts.
+- **Yahoo prices rest while their market is shut.** Charts, alerts, the watchlist and other quotes are asked for at their usual pace from 5 minutes before the market opens to 5 minutes after it closes (US stocks: with pre-market and after hours), and every 5 minutes otherwise. Each market follows its own hours. Prices from your own Alpaca, OANDA, Upstox or IBKR account follow the same hours (OANDA every 10 seconds, the others every 30, within their limits).
+- **When Yahoo limits requests, Opentern backs off.** Every Yahoo request pauses for 2 minutes (longer if it happens again) instead of each chart retrying, which could make the block last longer; then they resume gently. Charts say "Yahoo is limiting requests" meanwhile.
+
+### Fixed
+- **1-minute Yahoo charts move with the price.** The forming bar used to change only once a minute (Yahoo leaves it empty until the minute ends); it now follows each poll.
+
+## 0.3.11 (2026-12-01)
+
+Antigravity joins Claude and Codex in the agent panel; nine more drawing tools; pitchfork styles and stats on lines; Pine plots, backgrounds and gradient fills as on TradingView; and panes that fold away when their indicators are hidden.
+
+### New
+- **Antigravity in the agent panel.** If you use Google's Antigravity CLI (`agy`), pick it beside Claude and Codex. Opentern starts your own `agy` over the Agent Client Protocol, the way Google's terms allow: your own sign-in (run `agy` in a terminal once), agy's own models and permissions, and nothing runs until you send a message. It sees the chart and uses the same tools as the other agents. In Auto, Opentern's own tools run without asking; the effort slider sets agy's thinking level.
 - **Nine more drawing tools.** Regression trend (a regression channel with standard-deviation lines and Pearson's R), Flat top/bottom, Fib time zone, ABCD pattern (with the leg ratios and where AB = CD), Head and shoulders (with its neckline and measured target), Elliott impulse wave, Highlighter, Callout and Price label. They're in the toolbar's groups and the agent can draw them. They have no keyboard shortcut yet; set one in Settings → Keyboard shortcuts.
 - **Pitchfork styles and levels.** A Pitchfork's bar picks Original, Schiff or Modified Schiff, and its Levels panel adds lines between and beyond the tines (0.25 to 2, each with its own colour) with a shaded background. New pitchforks look like TradingView's: shaded, with green halfway lines and blue tines. Thanks to the author of pull request #19, whose halfway lines started this.
 - **Stats on lines.** The info button on a Trend line, Ray, Extended line or Arrow shows its change, percent, bars, time and angle beside it.
 
 ### Fixed
 - **Strategies with "recalculate after order is filled" match TradingView in two more cases.** An order sent right after a fill at a bar's open now fills at that same open, not at the next high or low. And a fill at the close (with "fill orders on bar close") no longer runs the script again on that bar, so it sees the new position on the next bar, as on TradingView. Thanks to the author of pull request #8 for the TradingView runs that showed both.
+- **Pine plots look and read as on TradingView.** `display` now picks each place on its own (the chart, the status line, the Data window and the price scale), and a plot follows its `format`, `precision`, `trackprice`, `show_last`, `editable`, `force_overlay` and `linestyle`. Step line with diamonds, Step line with breaks and Area with breaks are drawn as such (and offered for every indicator), `plotarrow` sizes its arrows by value, `plotcandle` takes wick and border colours, and settings that come from inputs update as you change them. Thanks to the author of pull request #20.
+- **Backgrounds and bar colours from Pine scripts.** Each `bgcolor` is its own layer, so several stack as on TradingView instead of the last one winning, and each has its title, checkbox and colour in the Style tab with `show_last`, `display`, `offset` and `force_overlay`. `barcolor` works the same way, and from a script in its own pane too.
+- **Hidden indicators fold their pane away.** Hide every indicator in a pane below the chart and the pane shrinks smoothly to a strip with just their legend, so the chart gets the room; show one again from its legend and the pane opens back to its size.
+- **Gradient fills.** `fill()` with a top and bottom value and colour now shades each bar from one colour to the other, not just in the top colour. Fills also follow `fillgaps`, `show_last` and `editable`, and `hline(editable=false)` stays out of the Style tab.
 
 ## 0.3.10 (2026-11-30)
 

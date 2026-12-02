@@ -1,11 +1,12 @@
-//! The coding agents the panel can talk to: Claude Code and Codex, each the
-//! CLI the user installed and signed in to. Names, logos, colours and where
-//! to find each CLI live here; the protocols are in `process.rs` (Claude
-//! Code) and `codex.rs`.
+//! The coding agents the panel can talk to: Claude Code, Codex and
+//! Antigravity, each the CLI the user installed and signed in to. Names,
+//! logos, colours and where to find each CLI live here; the protocols are
+//! in `process.rs` (Claude Code), `codex.rs` and `acp.rs` (Antigravity).
 //!
 //! Codex's mark is Phosphor's `OPEN_AI_LOGO` glyph (MIT, bundled with the
 //! icon font). OpenAI and Codex are trademarks of OpenAI; the mark is used
-//! only to name the integration with the user's own Codex CLI.
+//! only to name the integration with the user's own Codex CLI. Antigravity's
+//! mark is in `mark.rs`.
 
 use super::mark;
 use crate::icons::ph;
@@ -19,15 +20,17 @@ pub enum Agent {
     #[default]
     Claude,
     Codex,
+    Antigravity,
 }
 
 impl Agent {
-    pub const ALL: [Agent; 2] = [Agent::Claude, Agent::Codex];
+    pub const ALL: [Agent; 3] = [Agent::Claude, Agent::Codex, Agent::Antigravity];
 
     pub fn name(self) -> &'static str {
         match self {
             Agent::Claude => "Claude",
             Agent::Codex => "Codex",
+            Agent::Antigravity => "Antigravity",
         }
     }
 
@@ -36,6 +39,7 @@ impl Agent {
         match self {
             Agent::Claude => "Claude Code",
             Agent::Codex => "Codex",
+            Agent::Antigravity => "Antigravity CLI",
         }
     }
 
@@ -44,6 +48,7 @@ impl Agent {
         match self {
             Agent::Claude => "claude",
             Agent::Codex => "codex",
+            Agent::Antigravity => "agy",
         }
     }
 
@@ -52,6 +57,7 @@ impl Agent {
         match self {
             Agent::Claude => "https://code.claude.com/docs/en/setup",
             Agent::Codex => "https://developers.openai.com/codex/cli",
+            Agent::Antigravity => "https://antigravity.google/docs/getting-started?tab=cli",
         }
     }
 
@@ -60,21 +66,24 @@ impl Agent {
         match self {
             Agent::Claude => "OPENTERN_CLAUDE",
             Agent::Codex => "OPENTERN_CODEX",
+            Agent::Antigravity => "OPENTERN_AGY",
         }
     }
 
-    /// The agent's colour: Claude's terracotta; Codex is monochrome.
+    /// The agent's colour: Claude's terracotta; Codex is monochrome;
+    /// Antigravity a calm blue.
     pub fn accent(self, t: &Theme) -> Color32 {
         match self {
             Agent::Claude => mark::CLAUDE,
             Agent::Codex => t.text,
+            Agent::Antigravity => AGY,
         }
     }
 
     /// Text and icons drawn on the accent.
     pub fn on_accent(self, t: &Theme) -> Color32 {
         match self {
-            Agent::Claude => Color32::WHITE,
+            Agent::Claude | Agent::Antigravity => Color32::WHITE,
             Agent::Codex => t.bg,
         }
     }
@@ -174,6 +183,8 @@ impl Agent {
         let tail = ["vendor", triple, "bin", "codex.exe"];
         let found = match self {
             Agent::Claude => vec![at(&["@anthropic-ai", "claude-code", "bin", "claude.exe"])],
+            // Installed natively, never through npm.
+            Agent::Antigravity => Vec::new(),
             Agent::Codex => [
                 &["@openai", "codex", "node_modules", "@openai", &pkg][..],
                 &["@openai", &pkg][..],
@@ -189,10 +200,14 @@ impl Agent {
     }
 }
 
+/// Antigravity's accent.
+pub const AGY: Color32 = Color32::from_rgb(0x4C, 0x8D, 0xF6);
+
 /// Paints an agent's logo in `rect`, tinted, turned by `angle` radians.
 pub fn paint(ui: &Ui, rect: Rect, agent: Agent, color: Color32, angle: f32) {
     match agent {
         Agent::Claude => mark::paint(ui, rect, color, angle),
+        Agent::Antigravity => mark::paint_mark(ui, rect, mark::Mark::Antigravity, color, angle),
         Agent::Codex => {
             let size = rect.height() * 1.02;
             let galley =
@@ -212,6 +227,7 @@ pub fn paint(ui: &Ui, rect: Rect, agent: Agent, color: Color32, angle: f32) {
 pub fn paint_flat(p: &egui::Painter, rect: Rect, agent: Agent, color: Color32) {
     match agent {
         Agent::Claude => mark::paint_flat(p, rect, color),
+        Agent::Antigravity => mark::paint_mark_flat(p, rect, mark::Mark::Antigravity, color),
         Agent::Codex => {
             let size = rect.height() * 1.02;
             p.text(

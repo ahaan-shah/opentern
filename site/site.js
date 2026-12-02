@@ -44,32 +44,41 @@ const captions = [
   "Write Pine Script, Python, Luau, JavaScript or TypeScript. Save, and the chart reloads.",
   "TradingView’s Strategy Report, with the same tabs, metrics and trade list.",
   "Optimize a strategy’s inputs and see the best ones on a heatmap, walk it forward, or stress it with Monte Carlo.",
-  "Claude Code or Codex, beside the chart: it writes the strategy, checks it, and reads you the results.",
+  "Claude Code, Codex or Antigravity, beside the chart: it writes the strategy, checks it, and reads you the results.",
   "Up to eight charts at once, with symbol, interval, crosshair and time kept in sync.",
   "Screen a watchlist on price, change, volume and RSI, or any script of your own.",
   "Build your own index, weighted by free float like NSE’s, and see its valuation, growth, margins and returns from a month to a year, member by member.",
   "Every month of every year at a glance, with a slider to pick the years.",
   "Sixteen themes and nine fonts, data providers, symbol logos and updates, all in one calm page.",
 ];
-const tabs = [...document.querySelectorAll(".tabs button")];
-const frames = [...document.querySelectorAll(".frames img")];
-const caption = document.querySelector(".caption");
-function show(i) {
-  tabs.forEach((t, j) => t.setAttribute("aria-selected", String(i === j)));
-  frames.forEach((f, j) => f.classList.toggle("on", i === j));
-  caption.textContent = captions[i];
+// Each tabbed section (the tour, the agents): its own tabs, frames and caption.
+function tabbed(section, captions) {
+  const tabs = [...section.querySelectorAll(".tabs button")];
+  const frames = [...section.querySelectorAll(".frames img")];
+  const caption = section.querySelector(".caption");
+  function show(i) {
+    tabs.forEach((t, j) => t.setAttribute("aria-selected", String(i === j)));
+    frames.forEach((f, j) => f.classList.toggle("on", i === j));
+    caption.textContent = captions[i];
+  }
+  tabs.forEach((t, i) => t.addEventListener("click", () => show(i)));
+  section.querySelector(".tabs").addEventListener("keydown", (e) => {
+    const i = tabs.findIndex((t) => t.getAttribute("aria-selected") === "true");
+    const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const n = (i + d + tabs.length) % tabs.length;
+    show(n);
+    tabs[n].focus();
+  });
+  show(0);
 }
-tabs.forEach((t, i) => t.addEventListener("click", () => show(i)));
-document.querySelector(".tabs").addEventListener("keydown", (e) => {
-  const i = tabs.findIndex((t) => t.getAttribute("aria-selected") === "true");
-  const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
-  if (!d) return;
-  e.preventDefault();
-  const n = (i + d + tabs.length) % tabs.length;
-  show(n);
-  tabs[n].focus();
-});
-show(0);
+tabbed(document.querySelector("#tour"), captions);
+tabbed(document.querySelector("#agent"), [
+  "Claude Code wrote a Supertrend strategy, checked it, put it on the chart and read back the Strategy Report.",
+  "Codex found the last pullback, measured it with a Fib and drew a long sized to risk 1% of a 10k account.",
+  "Antigravity marked the support zones price keeps bouncing from and the swing high overhead.",
+]);
 
 // Install: pick the visitor's platform, copy on click.
 function pick(os) {

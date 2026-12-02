@@ -634,6 +634,7 @@ fn position_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, d: &mut Drawi
                         .response
                         .on_hover_text(tr("The quantity rounds down to it; 0 for any."));
                     });
+                    w::checkbox(ui, &mut style.stats, tr("Always show stats"));
                     if let Some(y) = divider {
                         ui.painter()
                             .hline(ui.min_rect().x_range(), y, Stroke::new(1.0, t.edge()));
