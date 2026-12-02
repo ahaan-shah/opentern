@@ -20,6 +20,7 @@ refers to a section of `docs/design.md`.
 
 | File | What's in it |
 |---|---|
+| `docs/ui-guide.md` | **How the app looks: read before changing anything on screen.** Our widgets, dialogs, surfaces, colours, icon meanings, wording, and the mistakes we've fixed after merging |
 | `docs/design.md` | The plan: product bar, chart engine (§4), layout (§4a), customization (§4b), data (§5), scripting (§6), built-ins (§6a), backtester (§7), alerts (§8), roadmap (§9), deps, testing, licensing, sources, measured timings |
 | `docs/notes/charts-ui.md` | Drawings, layouts, watchlists, chart types, multi-chart, replay, screener, widgets, UI passes 4–6, onboarding, themes, shortcuts, What's new, Windows notes |
 | `docs/notes/scripts.md` | Python host, Pine engine (v1, v2, libraries), built-ins wave 2, Luau/JS/TS, feeds (`request.security` on other symbols) |
@@ -79,7 +80,9 @@ refers to a section of `docs/design.md`.
   public, publishing packages and force-pushes. Approval for one doesn't carry to the next.
 - **They test before you release.** Build it, run it locally, let them try it and iterate.
 - **Design taste:** clean, calm, modern, subtle. Accent colour is used sparingly. Error text
-  is plain and human, not red stack traces.
+  is plain and human, not red stack traces. The concrete rules are in `docs/ui-guide.md`;
+  when a review fixes a new kind of UI mismatch, add it to that guide's table.
+  Contributors read `CONTRIBUTING.md`.
 - **Less is more: no gratuitous text** (the maintainer, Oct 2026). No captions explaining a
   control, no eyebrow labels over a single list ("APPLY"), no bylines, no reassurance
   lines, no sub-lines under empty states (`widgets::empty_state` takes only an icon and a

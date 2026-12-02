@@ -1,0 +1,47 @@
+# Contributing to Opentern
+
+Thanks for helping. Bug reports, fixes and new features are all welcome.
+
+## Before you start
+
+- **Something big?** Open an issue first and say what you'd like to do, so we can
+  agree on the scope before you write it.
+- **One change per pull request.** Smaller pull requests get reviewed and merged sooner.
+- **Read the briefing.** `AGENTS.md` has the project's decisions and rules, and
+  points to the notes for each part of the app. If you use a coding agent (Claude
+  Code, Codex and the like), it reads `AGENTS.md` by itself.
+
+## Anything on screen
+
+Read [`docs/ui-guide.md`](docs/ui-guide.md) first: our widgets, colours, icons and
+wording. Pull requests that bring their own look get a commit on top to match it,
+so following the guide gets your work in as you wrote it.
+
+Every text the user sees is translated: wrap it in `tr(..)` or `trf!(..)` and update
+the catalogs (`docs/notes/i18n.md`).
+
+## Checks
+
+Run these before you push; CI runs them too:
+
+```bash
+cargo fmt --all
+cargo clippy --all-targets -- -D warnings
+cargo test --all
+scripts/check-leaks.sh
+```
+
+## Keep it public and generic
+
+Anyone can download Opentern and use it as their own, so a pull request must not
+carry anything personal: no API keys, account details, home-folder paths, private
+scripts or your own notes and planning files. Keep those outside the repository
+(or in a git-ignored file), not in the branch you open the pull request from. See
+"Privacy & portability" in `AGENTS.md`.
+
+## In the pull request
+
+- Say what it does, why, and how you checked it.
+- For anything on screen, add screenshots: dark and light theme, at the window's
+  smallest size (1000×640).
+- Fill in the checklist in the template.
