@@ -3570,15 +3570,17 @@ impl Cx {
             Some(V::Bool(true)) => true,
             _ => return Err(self.err("The input's \"confirm\" must be a constant bool.")),
         };
+        let input_surfaces = Display::STATUS_LINE.union(Display::DATA_WINDOW);
+        // The extra bits in the shared Display::ALL can only occur together
+        // in masks composed from input display constants.
         let display = match get(self, "display")? {
             None => None,
-            Some(V::Display(Display::ALL)) => Some(InputDisplay::All),
-            Some(V::Display(Display::NONE)) => Some(InputDisplay::None),
-            Some(V::Display(Display::STATUS_LINE)) => Some(InputDisplay::StatusLine),
-            Some(V::Display(Display::DATA_WINDOW)) => Some(InputDisplay::DataWindow),
+            Some(V::Display(mask)) if [input_surfaces, Display::ALL].contains(&mask.union(input_surfaces)) => {
+                Some(mask)
+            }
             _ => {
                 return Err(self.err(
-                    "Input display must be display.all, display.none, display.status_line or display.data_window.",
+                    "Input display must be a combination of display.all, display.none, display.status_line or display.data_window.",
                 ));
             }
         };
@@ -3740,9 +3742,9 @@ impl Cx {
             _ => format!("Input {}", self.inputs.len() + 1),
         });
         let display = display.unwrap_or(if matches!(kind, InputKind::Bool | InputKind::Color) {
-            InputDisplay::None
+            Display::NONE
         } else {
-            InputDisplay::All
+            Display::ALL
         });
         let mut id = slug(&title);
         let base = id.clone();
@@ -3762,7 +3764,7 @@ impl Cx {
                 presentation: InputPresentation {
                     tooltip: tooltip.map(leak),
                     inline: inline.map(leak),
-                    display,
+                    display: InputDisplay::Mask(display),
                     active,
                     confirm,
                 },

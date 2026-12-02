@@ -67,9 +67,9 @@ plot(length)
     assert_eq!(fields[0].presentation.inline, Some("range"));
     assert_eq!(fields[1].presentation.inline, Some("range"));
     assert_eq!(fields[0].presentation.tooltip, Some("One\nTwo"));
-    assert_eq!(fields[0].presentation.display, InputDisplay::All);
-    assert_eq!(fields[2].presentation.display, InputDisplay::None);
-    assert_eq!(fields[3].presentation.display, InputDisplay::None);
+    assert_eq!(fields[0].presentation.display, InputDisplay::Mask(Display::ALL));
+    assert_eq!(fields[2].presentation.display, InputDisplay::Mask(Display::NONE));
+    assert_eq!(fields[3].presentation.display, InputDisplay::Mask(Display::NONE));
     assert!(fields[0].presentation.confirm && fields[4].presentation.confirm);
     assert!(!fields[1].presentation.confirm);
     assert!(matches!(fields[1].kind, InputKind::Float { step: 1.0, .. }));
@@ -83,6 +83,68 @@ plot(length)
         inputs.summary_with(meta, InputSurface::DataWindow, |_, _| None),
         "5 close false On 4 9"
     );
+}
+
+#[test]
+fn input_display_preserves_composed_masks() {
+    let script = script(
+        r#"
+disp = display.all - display.status_line
+input.int(1, display = disp)
+input.int(2, display = display.all - display.data_window)
+input.int(3, display = display.status_line + display.data_window)
+input.int(4, display = display.status_line - display.status_line)
+input.int(5, display = display.all)
+input.int(6, display = display.none)
+input.int(7, display = display.status_line)
+input.int(8, display = display.data_window)
+input.int(9, display = display.all - (display.status_line + display.data_window))
+plot(close)
+"#,
+    )
+    .unwrap();
+    let meta = script.meta();
+    let masks: Vec<_> = meta.inputs.iter().map(|spec| spec.presentation.display).collect();
+    let both = Display::STATUS_LINE.union(Display::DATA_WINDOW);
+    assert_eq!(
+        masks,
+        [
+            Display::ALL.without(Display::STATUS_LINE),
+            Display::ALL.without(Display::DATA_WINDOW),
+            both,
+            Display::NONE,
+            Display::ALL,
+            Display::NONE,
+            Display::STATUS_LINE,
+            Display::DATA_WINDOW,
+            Display::ALL.without(both),
+        ]
+        .map(InputDisplay::Mask)
+    );
+    let inputs = meta.default_inputs();
+    assert_eq!(
+        inputs.summary_with(meta, InputSurface::StatusLine, |_, _| None),
+        "2 3 5 7"
+    );
+    assert_eq!(
+        inputs.summary_with(meta, InputSurface::DataWindow, |_, _| None),
+        "1 3 5 8"
+    );
+    assert_eq!(inputs.summary(meta), "1 2 3 4 5 6 7 8 9");
+}
+
+#[test]
+fn input_display_rejects_plot_only_destinations() {
+    for display in [
+        "display.pane",
+        "display.price_scale",
+        "display.status_line + display.pane",
+    ] {
+        let err = script(&format!("input.int(1, display = {display})\nplot(close)"))
+            .err()
+            .unwrap_or_else(|| panic!("expected {display} to be rejected"));
+        assert!(err.to_string().contains("Input display must be"), "{err}");
+    }
 }
 
 #[test]
