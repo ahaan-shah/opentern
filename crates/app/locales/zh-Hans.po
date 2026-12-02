@@ -482,8 +482,8 @@ msgstr "回答提示"
 msgid "Antigravity asks before it edits files or runs commands."
 msgstr "Antigravity 在编辑文件或运行命令前会先询问。"
 
-msgid "Antigravity doesn't share usage limits with apps."
-msgstr "Antigravity 不会向应用提供用量限制。"
+msgid "Antigravity doesn't share usage limits with apps. To see yours, run this in a terminal:"
+msgstr "Antigravity 不会向应用提供用量限制。要查看你的上限，请在终端中运行："
 
 msgid "Antigravity in the agent panel"
 msgstr "代理面板支持 Antigravity"

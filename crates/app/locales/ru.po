@@ -482,8 +482,8 @@ msgstr "Ответить на вопрос"
 msgid "Antigravity asks before it edits files or runs commands."
 msgstr "Antigravity спрашивает, прежде чем менять файлы или запускать команды."
 
-msgid "Antigravity doesn't share usage limits with apps."
-msgstr "Antigravity не передаёт приложениям свои лимиты использования."
+msgid "Antigravity doesn't share usage limits with apps. To see yours, run this in a terminal:"
+msgstr "Antigravity не передаёт приложениям свои лимиты использования. Чтобы увидеть свои, выполните это в терминале:"
 
 msgid "Antigravity in the agent panel"
 msgstr "Antigravity в панели агента"

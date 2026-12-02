@@ -11,6 +11,7 @@
 - **Always show stats** on a Long or Short position (the calculator on its toolbar) keeps that box on the chart, as TradingView's option does. It's off by default.
 
 ### Changed
+- **Antigravity's usage card shows how to see your limits.** Antigravity doesn't share them with apps, so the card now gives the command to run in a terminal, `agy usage`, with a copy button.
 - **A position's size box shows only when you need it.** The box with the risk/reward ratio, quantity, risk and reward appears while a Long or Short position is selected or under the pointer; the target and stop labels stay as before. Thanks to the author of pull request #22.
 - **Alerts are listed by their message.** In the Alerts panel each alert's title is the first line of its message, with the ticker leading the line under it ("SPX price crossing 7788.6"), so you can tell what each one is for. An alert without a message keeps the ticker as its title. The tag on the price scale shows the message when you point at it.
 

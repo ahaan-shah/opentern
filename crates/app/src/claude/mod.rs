@@ -3030,13 +3030,20 @@ self.claude.footer.push(resp.rect);
                         ui.label(RichText::new(ph::INFO).color(t.text3).size(14.0));
                         ui.add(
                             egui::Label::new(
-                                RichText::new(tr("Antigravity doesn't share usage limits with apps."))
-                                    .color(t.text2)
-                                    .size(12.0),
+                                RichText::new(tr(
+                                    "Antigravity doesn't share usage limits with apps. To see yours, run this in a terminal:",
+                                ))
+                                .color(t.text2)
+                                .size(12.0),
                             )
                             .wrap(),
                         );
                     });
+                    // `agy usage` (agy 1.5.22): the user runs it, as Google's
+                    // terms allow; the app never runs it for them.
+                    ui.add_space(4.0);
+                    let w = ui.available_width();
+                    login_box(ui, t, "agy usage", w, egui::Id::new("agy-usage-copy"));
                 } else if limits.is_empty() {
                     ui.label(
                         RichText::new(tr("Shows after your first message."))

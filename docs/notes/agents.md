@@ -341,8 +341,13 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   agy needs `--process-per-session` for HTTP MCP servers (its ACP docs; the
   `mcpCapabilities.http` flag shows only with it).
 - No usage windows: the usage card says "Antigravity doesn't share usage
-  limits with apps." (with the info icon) instead of "Shows after your first
-  message."; this chat's tokens still show (`usage_update`'s `used` = context,
+  limits with apps. To see yours, run this in a terminal:" (with the info icon)
+  and `agy usage` in the sign-in gate's copyable box (`login_box`; agy 1.5.22's
+  command, announced on X by an Antigravity account 2 Dec 2026) instead of
+  "Shows after your first message.". **The app never runs `agy usage` itself**:
+  Google's terms don't mention usage, and the only answer on it (Google's forum,
+  23 Nov 2026) said apps running the quota check for the user isn't supported
+  on consumer plans. Revisit if Google says otherwise. this chat's tokens still show (`usage_update`'s `used` = context,
   the prompt reply's `usage`: input is `inputTokens` minus `cachedReadTokens`,
   assumed to include them, unchecked). Why (ACP doesn't report them; agy shows quota only in its own
   terminal, `/usage`, and getting it otherwise would mean using the sign-in

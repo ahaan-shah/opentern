@@ -482,8 +482,8 @@ msgstr "प्रश्न का उत्तर दें"
 msgid "Antigravity asks before it edits files or runs commands."
 msgstr "Antigravity फ़ाइलें बदलने या कमांड चलाने से पहले पूछता है।"
 
-msgid "Antigravity doesn't share usage limits with apps."
-msgstr "Antigravity अपनी उपयोग सीमाएँ ऐप्स के साथ साझा नहीं करता।"
+msgid "Antigravity doesn't share usage limits with apps. To see yours, run this in a terminal:"
+msgstr "Antigravity अपनी उपयोग सीमाएँ ऐप्स के साथ साझा नहीं करता। अपनी सीमाएँ देखने के लिए, इसे टर्मिनल में चलाएँ:"
 
 msgid "Antigravity in the agent panel"
 msgstr "एजेंट पैनल में Antigravity"
