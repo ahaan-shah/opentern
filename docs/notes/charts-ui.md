@@ -204,6 +204,15 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   index in each of ten workspaces and checks a frame costs the same as with one
   (Nov 2026: 0.86 ms with 1, 0.73 ms with 11; a switch ~28 ms, slowest 54 ms). `Chord::usable` now allows Tab, Enter and
   the arrows with Ctrl or Alt. Still: `workspaces`. The agent acts on the shown one.
+- **Favourite bars styles** (Dec 2026): favourites kind `bars_style` (`app::BARS_STYLE_FAVS`, keys
+  `SeriesKind::key`), `App::bars_styles` in `SeriesKind::ALL` order. With none starred the top bar
+  keeps the single style button (`chart_type_menu(.., caret: false)`); with some, each is a
+  `w::bar_icon_toggle` (the current one in the accent; the current style too if it isn't
+  starred), then a caret opens the menu. The menu's rows are `w::menu_item_painted_trailing`
+  with `shell::row_star`: unlike the interval rows, every row shows a quiet outline star (with
+  hover-only stars nobody found the feature). The popup has a fixed id (`bars-style-menu`): starring
+  the first style swaps the icon button for the caret, which would otherwise close it. It closes
+  only on a pick or a click outside.
 - **Multi-chart** (`multi.rs`): 15 grids for 1–8 charts; sync symbol, interval,
   crosshair (default on), time, date range. **The active chart lives in
   `App::chart`; the others in `App::slots`, swapped into place by `with_slot`**

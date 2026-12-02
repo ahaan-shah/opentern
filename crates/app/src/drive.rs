@@ -755,6 +755,74 @@ mod tests {
     }
 
     #[test]
+    fn starred_bars_styles_sit_in_the_top_bar() {
+        use crate::chart::style::SeriesKind;
+        let mut d = Driver::new("bars-style-favs");
+        assert!(d.app.bars_styles().is_empty(), "none starred to start with");
+        // Starred in any order, shown in the menu's order.
+        d.app.toggle_bars_style_favorite(SeriesKind::Line);
+        d.app.toggle_bars_style_favorite(SeriesKind::Candles);
+        assert_eq!(d.app.bars_styles(), vec![SeriesKind::Candles, SeriesKind::Line]);
+        for _ in 0..3 {
+            d.frame(vec![]);
+        }
+        // A starred style's button switches the chart to it.
+        d.app.set_bars_style(SeriesKind::Line);
+        d.frame(vec![]);
+        assert_eq!(d.app.chart.style.kind, SeriesKind::Line);
+        // Unstarring takes it off the bar.
+        d.app.toggle_bars_style_favorite(SeriesKind::Line);
+        assert_eq!(d.app.bars_styles(), vec![SeriesKind::Candles]);
+        d.frame(vec![]);
+        assert_eq!(d.app.panics, 0);
+        // The stars are kept with the workspace.
+        let dir = d.dir.clone();
+        d.app.on_exit_for_tests();
+        std::mem::forget(d);
+        let again = Driver::open(dir);
+        assert_eq!(again.app.bars_styles(), vec![SeriesKind::Candles]);
+    }
+
+    #[test]
+    fn the_bars_style_menu_stars_a_style_into_the_top_bar() {
+        use crate::chart::style::SeriesKind;
+        let mut d = Driver::new("bars-style-menu");
+        d.app.still_menu = Some("type".into());
+        for _ in 0..3 {
+            d.frame(vec![]);
+        }
+        // Every row shows its star, not only the one pointed at, so it's
+        // plain that a style can be starred.
+        let star = crate::icons::ph::STAR;
+        let stars = d.texts().iter().filter(|t| t.as_str() == star).count();
+        // (The drawing toolbar's favourites button is a star too.)
+        assert!(stars >= SeriesKind::ALL.len(), "a star on each row: {stars}");
+        // Clicking Line's star pins it to the top bar and keeps the menu open.
+        let line = d.text_rect(crate::i18n::tr("Line")).expect("the menu is open");
+        let row_y = line.center().y;
+        let stars_at: Vec<egui::Rect> = d
+            .all_texts()
+            .into_iter()
+            .filter(|(t, _)| t.as_str() == star)
+            .map(|(_, r)| r)
+            .collect();
+        let on_line = stars_at
+            .iter()
+            .find(|r| (r.center().y - row_y).abs() < 8.0)
+            .copied()
+            .expect("Line's star");
+        d.click(on_line.center());
+        assert_eq!(d.app.bars_styles(), vec![SeriesKind::Line], "starred into the top bar");
+        assert!(d.text_rect(crate::i18n::tr("Candles")).is_some(), "the menu stays open");
+        assert_eq!(
+            d.app.chart.style.kind,
+            SeriesKind::Candles,
+            "starring doesn't switch the style"
+        );
+        assert_eq!(d.app.panics, 0);
+    }
+
+    #[test]
     fn one_click_tools_and_drawings_persist_per_symbol() {
         let mut d = Driver::new("persist");
         for tool in [Tool::HorizontalLine, Tool::LongPosition, Tool::Text, Tool::VerticalLine] {

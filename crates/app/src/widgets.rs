@@ -85,12 +85,28 @@ pub fn bar_icon_button(
     tip: &str,
     paint: impl FnOnce(&egui::Painter, Rect, Color32),
 ) -> Response {
+    bar_icon_toggle(ui, t, tip, false, paint)
+}
+
+/// `bar_icon_button` that can show as selected (`active`), like the
+/// current interval: the icon in the accent colour.
+pub fn bar_icon_toggle(
+    ui: &mut Ui,
+    t: &Theme,
+    tip: &str,
+    active: bool,
+    paint: impl FnOnce(&egui::Painter, Rect, Color32),
+) -> Response {
     let (rect, resp) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::click());
     let hover = motion::toggle(ui.ctx(), resp.id, resp.hovered(), motion::MICRO);
     if ui.is_rect_visible(rect) {
         let p = ui.painter();
         p.rect_filled(rect, CornerRadius::same(7), motion::with_alpha(t.hover_wash(), hover));
-        let c = motion::lerp_color(t.text2, t.text, hover.max(0.35));
+        let c = if active {
+            t.accent
+        } else {
+            motion::lerp_color(t.text2, t.text, hover.max(0.35))
+        };
         paint(p, Rect::from_center_size(rect.center(), vec2(17.0, 17.0)), c);
     }
     let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
@@ -968,15 +984,18 @@ pub fn menu_row(
     menu_row_tinted(ui, t, icon, label, hint, selected, enabled, None, 0.0)
 }
 
-/// A menu row whose icon is drawn by `paint` (rect, colour).
-pub fn menu_item_painted(
+/// A menu row whose icon is drawn by `paint` (rect, colour), leaving
+/// `trail` points free at its right end for the caller's own button (a
+/// star), as `menu_item_trailing`.
+pub fn menu_item_painted_trailing(
     ui: &mut Ui,
     t: &Theme,
     paint: impl FnOnce(&egui::Painter, Rect, Color32),
     label: &str,
     selected: bool,
+    trail: f32,
 ) -> Response {
-    let resp = menu_row_tinted(ui, t, Some(" "), label, "", selected, true, None, 0.0);
+    let resp = menu_row_tinted(ui, t, Some(" "), label, "", selected, true, None, trail);
     if ui.is_rect_visible(resp.rect) {
         let c = if selected { t.accent } else { t.text2 };
         let icon = Rect::from_center_size(
