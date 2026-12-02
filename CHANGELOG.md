@@ -1,20 +1,21 @@
 # Changelog
 
-## Unreleased
+## 0.3.13 (2026-12-02)
+
+Pine inputs that work like TradingView's, with time and price points you place and drag on the chart; price alerts on the price scale; exact prices and dates for drawings; and a price scale that can fit the candles alone.
 
 ### New
-- **Scale price chart only.** Right-click the price scale for its menu: auto, log and percent, and "Scale price chart only", which fits the scale to the candles so an indicator drawn far from the price (a distant support or resistance zone) no longer squashes them; the indicator still draws, off screen until you drag the scale out. Also in Chart settings → Scales and lines. Thanks to the reporter of issue #26.
+- **Pine input settings as on TradingView.** Inputs can share a row (`inline`), show help under an info icon (`tooltip`) and grey out until another input turns them on (`active`); values can show in the legend and Data Window on their own (`display`); scripts that ask for confirmation open a dialog before they run. Timeframe, session, time and text-area inputs get their own controls, and a time input has a calendar to pick the day from (the screener's script settings too). Thanks to the author of pull request #21.
 - **Pine input points.** Select an indicator on the chart to drag its time and price markers. Use Reset points in its menu to place them again. Scripts that ask for interactive inputs let you place them before the confirmation dialog. Thanks to the author of pull request #27.
 - **Your price alerts on the price scale.** Each active price alert shows as a tag with an alarm clock and its price on the chart's price scale: click it to edit the alert, drag it to move the alert to another price (a line shows where while you drag; Ctrl+Z puts it back if it moved by accident), right-click it for its menu. Turn it off in Chart settings → Scales and lines → Alerts on the price scale; Alert lines there still adds a line across the chart. Thanks to the author of pull request #23.
-- **Pine input settings as on TradingView.** Inputs can share a row (`inline`), show help under an info icon (`tooltip`) and grey out until another input turns them on (`active`); values can show in the legend and Data Window on their own (`display`); scripts that ask for confirmation open a dialog before they run. Timeframe, session, time and text-area inputs get their own controls, and a time input has a calendar to pick the day from (the screener's script settings too). Thanks to the author of pull request #21.
 - **Type a drawing's exact price.** A horizontal line or ray shows its price in its toolbar: type a new one (or step it a tick with ↑/↓) instead of dragging the line into place. Trend lines, rays, channels, rectangles, Fibs, patterns, text and the other drawings get a Coordinates button (the crosshair) that lists each point's price, date and time to type in; a vertical line, anchored VWAP or volume profile shows just its times. A typed time goes to the start of the bar it falls in. Thanks to the author of issue #25 for the idea.
+- **Scale price chart only.** Right-click the price scale for its menu: auto, log and percent, and "Scale price chart only", which fits the scale to the candles so an indicator drawn far from the price (a distant support or resistance zone) no longer squashes them; the indicator still draws, off screen until you drag the scale out. Also in Chart settings → Scales and lines. Thanks to the reporter of issue #26.
 - **Always show stats** on a Long or Short position (the calculator on its toolbar) keeps that box on the chart, as TradingView's option does. It's off by default.
 
 ### Changed
-- **Antigravity's usage card shows how to see your limits.** Antigravity doesn't share them with apps, so the card now gives the command to run in a terminal, `agy usage`, with a copy button.
 - **A position's size box shows only when you need it.** The box with the risk/reward ratio, quantity, risk and reward appears while a Long or Short position is selected or under the pointer; the target and stop labels stay as before. Thanks to the author of pull request #22.
 - **Alerts are listed by their message.** In the Alerts panel each alert's title is the first line of its message, with the ticker leading the line under it ("SPX price crossing 7788.6"), so you can tell what each one is for. An alert without a message keeps the ticker as its title. The tag on the price scale shows the message when you point at it.
-
+- **Antigravity's usage card shows how to see your limits.** Antigravity doesn't share them with apps, so the card now gives the command to run in a terminal, `agy usage`, with a copy button.
 
 ## 0.3.12 (2026-12-02)
 

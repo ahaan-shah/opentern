@@ -146,6 +146,9 @@ msgstr "50 SMA"
 msgid "6M return"
 msgstr "6 个月收益"
 
+msgid "A Long or Short position shows its size box while it's selected or under the pointer, or all the time with Always show stats."
+msgstr "多头或空头持仓在被选中或指针悬停时显示其数量框，开启始终显示统计后则一直显示。"
+
 msgid "A Python script runs in your own system's Python. Based on the code, it can read and change your files and go online, and that includes code an agent writes for you. Only run the ones you trust."
 msgstr "Python 脚本在你系统自带的 Python 中运行。视代码而定，它可以读取和修改你的文件并访问网络，代理为你编写的代码也一样。只运行你信任的脚本。"
 
@@ -2020,6 +2023,9 @@ msgstr "每个样本内窗口都从第一根 K 线开始"
 msgid "Every index (Esc)"
 msgstr "所有指数 (Esc)"
 
+msgid "Every price alert shows as a tag on the scale: click it to edit, drag it to move, Ctrl+Z if it moved by accident. The Alerts panel lists alerts by their message."
+msgstr "每个价格警报都在刻度上显示为标签：点击编辑，拖动移动，误移时按 Ctrl+Z。警报面板按消息列出警报。"
+
 msgid "Every result has its price and day change. Star one into your watchlist, and find coins by name (\"bitcoin\") even with a typo."
 msgstr "每条结果都显示价格和当日涨跌。点星标加入自选，还可按名称查找币种（如 bitcoin），打错字也能找到。"
 
@@ -2032,6 +2038,9 @@ msgstr "每次"
 #, message
 msgid "Everything else came in, but this computer can't save these scripts: {0}. Rename them on the other device and export again."
 msgstr "其余内容已导入，但这台电脑无法保存这些脚本：{0}。请在另一台设备上重命名后重新导出。"
+
+msgid "Exact prices and dates for drawings"
+msgstr "绘图的精确价格和日期"
 
 msgid "Exchange"
 msgstr "交易所"
@@ -2578,6 +2587,9 @@ msgstr "输入"
 
 msgid "Inputs"
 msgstr "参数"
+
+msgid "Inputs share rows, show help and grey out until another turns them on. Time inputs have a calendar, and a script's time and price points can be placed and dragged right on the chart."
+msgstr "输入可以共用一行、显示帮助，并在另一个输入开启前不可用。时间输入带有日历，脚本的时间和价格点可以直接在图表上放置和拖动。"
 
 msgid "Inside"
 msgstr "内部"
@@ -4148,6 +4160,9 @@ msgstr "选择你的代理"
 msgid "Pick your first chart"
 msgstr "选择你的第一张图表"
 
+msgid "Pine inputs as on TradingView"
+msgstr "与 TradingView 一样的 Pine 输入"
+
 msgid "Pine plots as on TradingView"
 msgstr "与 TradingView 一致的 Pine 绘图"
 
@@ -4255,6 +4270,9 @@ msgstr "价格震荡指标"
 
 msgid "Price Volume Trend"
 msgstr "价量趋势"
+
+msgid "Price alerts on the price scale"
+msgstr "价格刻度上的价格警报"
 
 msgid "Price cache"
 msgstr "价格缓存"
@@ -4728,6 +4746,9 @@ msgstr "右侧 K 线数"
 msgid "Right shoulder"
 msgstr "右肩"
 
+msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
+msgstr "右键点击价格刻度使其适配K线，偏离价格的指标不再让K线变小。"
+
 msgid "Rises and falls"
 msgstr "涨跌"
 
@@ -4891,6 +4912,9 @@ msgstr "仅缩放价格图表"
 
 msgid "Scale settings"
 msgstr "刻度设置"
+
+msgid "Scale the price chart only"
+msgstr "仅缩放价格图表"
 
 msgid "Scales"
 msgstr "刻度"
@@ -5850,6 +5874,9 @@ msgstr "请勾选要变化的参数。"
 msgid "Ticked members of {0}"
 msgstr "已勾选 {0} 的成分"
 
+msgid "Tidier positions"
+msgstr "更简明的持仓"
+
 msgid "Tiles show the regular session. Hover one for its extended-hours price."
 msgstr "方块显示常规时段。悬停可查看延长时段价格。"
 
@@ -6011,6 +6038,9 @@ msgstr "在图表设置中打开盘前和盘后。现在也可来自 Interactive
 
 msgid "Type"
 msgstr "类型"
+
+msgid "Type a horizontal line's price in its toolbar, or any drawing's points under Coordinates, with a calendar for the date."
+msgstr "在工具栏中输入水平线的价格，或在坐标中输入任何绘图的点，日期可用日历选择。"
 
 msgid "Type a number"
 msgstr "输入数字"

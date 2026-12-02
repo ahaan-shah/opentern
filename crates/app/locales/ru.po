@@ -146,6 +146,9 @@ msgstr "SMA 50"
 msgid "6M return"
 msgstr "Доходность 6М"
 
+msgid "A Long or Short position shows its size box while it's selected or under the pointer, or all the time with Always show stats."
+msgstr "Длинная или короткая позиция показывает блок размера, когда она выбрана или под указателем, или всегда с «Всегда показывать статистику»."
+
 msgid "A Python script runs in your own system's Python. Based on the code, it can read and change your files and go online, and that includes code an agent writes for you. Only run the ones you trust."
 msgstr "Скрипт Python запускается в Python вашей системы. В зависимости от кода он может читать и менять ваши файлы и выходить в интернет, в том числе код, который пишет для вас агент. Запускайте только те, которым доверяете."
 
@@ -2020,6 +2023,9 @@ msgstr "Каждое окно выборки начинается с перво�
 msgid "Every index (Esc)"
 msgstr "Все индексы (Esc)"
 
+msgid "Every price alert shows as a tag on the scale: click it to edit, drag it to move, Ctrl+Z if it moved by accident. The Alerts panel lists alerts by their message."
+msgstr "Каждое ценовое оповещение показано меткой на шкале: щёлкните, чтобы изменить, перетащите, чтобы сдвинуть, Ctrl+Z, если сдвинули случайно. Панель оповещений показывает их по сообщению."
+
 msgid "Every result has its price and day change. Star one into your watchlist, and find coins by name (\"bitcoin\") even with a typo."
 msgstr "У каждого результата есть цена и изменение за день. Отметьте звёздочкой, чтобы добавить в список; монеты можно искать по названию («bitcoin»), даже с опечаткой."
 
@@ -2032,6 +2038,9 @@ msgstr "Каждый раз"
 #, message
 msgid "Everything else came in, but this computer can't save these scripts: {0}. Rename them on the other device and export again."
 msgstr "Остальное импортировано, но этот компьютер не может сохранить эти скрипты: {0}. Переименуйте их на другом устройстве и экспортируйте снова."
+
+msgid "Exact prices and dates for drawings"
+msgstr "Точные цены и даты для рисунков"
 
 msgid "Exchange"
 msgstr "Биржа"
@@ -2578,6 +2587,9 @@ msgstr "Ввод"
 
 msgid "Inputs"
 msgstr "Параметры"
+
+msgid "Inputs share rows, show help and grey out until another turns them on. Time inputs have a calendar, and a script's time and price points can be placed and dragged right on the chart."
+msgstr "Параметры делят строку, показывают подсказку и становятся неактивными, пока другой их не включит. У параметров времени есть календарь, а точки времени и цены скрипта можно ставить и перетаскивать прямо на графике."
 
 msgid "Inside"
 msgstr "Внутри"
@@ -4148,6 +4160,9 @@ msgstr "Выберите агента"
 msgid "Pick your first chart"
 msgstr "Выберите первый график"
 
+msgid "Pine inputs as on TradingView"
+msgstr "Входные параметры Pine как в TradingView"
+
 msgid "Pine plots as on TradingView"
 msgstr "Графики Pine как в TradingView"
 
@@ -4255,6 +4270,9 @@ msgstr "Осциллятор цены"
 
 msgid "Price Volume Trend"
 msgstr "Тренд цены и объёма"
+
+msgid "Price alerts on the price scale"
+msgstr "Оповещения о цене на шкале цен"
 
 msgid "Price cache"
 msgstr "Кэш цен"
@@ -4728,6 +4746,9 @@ msgstr "Баров справа"
 msgid "Right shoulder"
 msgstr "Правое плечо"
 
+msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
+msgstr "Щёлкните правой кнопкой по шкале цен, чтобы подогнать её под свечи: индикатор далеко от цены больше их не сжимает."
+
 msgid "Rises and falls"
 msgstr "Рост и падение"
 
@@ -4891,6 +4912,9 @@ msgstr "Масштабировать только график цены"
 
 msgid "Scale settings"
 msgstr "Настройки шкалы"
+
+msgid "Scale the price chart only"
+msgstr "Масштабировать только график цены"
 
 msgid "Scales"
 msgstr "Шкалы"
@@ -5850,6 +5874,9 @@ msgstr "Отметьте параметры для перебора."
 msgid "Ticked members of {0}"
 msgstr "Отмечены участники {0}"
 
+msgid "Tidier positions"
+msgstr "Аккуратные позиции"
+
 msgid "Tiles show the regular session. Hover one for its extended-hours price."
 msgstr "Плитки показывают основную сессию. Наведите, чтобы увидеть цену вне сессии."
 
@@ -6011,6 +6038,9 @@ msgstr "Включите премаркет и постмаркет в наст�
 
 msgid "Type"
 msgstr "Тип"
+
+msgid "Type a horizontal line's price in its toolbar, or any drawing's points under Coordinates, with a calendar for the date."
+msgstr "Введите цену горизонтальной линии в её панели или точки любого рисунка в разделе Координаты, с календарём для даты."
 
 msgid "Type a number"
 msgstr "Введите число"

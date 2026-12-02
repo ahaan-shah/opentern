@@ -146,6 +146,9 @@ msgstr "50 SMA"
 msgid "6M return"
 msgstr "6 माह रिटर्न"
 
+msgid "A Long or Short position shows its size box while it's selected or under the pointer, or all the time with Always show stats."
+msgstr "लॉन्ग या शॉर्ट पोज़िशन अपना साइज़ बॉक्स तब दिखाती है जब वह चुनी हो या पॉइंटर उस पर हो, या हमेशा, आँकड़े हमेशा दिखाएँ के साथ।"
+
 msgid "A Python script runs in your own system's Python. Based on the code, it can read and change your files and go online, and that includes code an agent writes for you. Only run the ones you trust."
 msgstr "Python स्क्रिप्ट आपके सिस्टम के Python में चलती है। कोड के अनुसार यह आपकी फ़ाइलें पढ़ और बदल सकती है और इंटरनेट पर जा सकती है; एजेंट का लिखा कोड भी। केवल भरोसेमंद स्क्रिप्ट चलाएँ।"
 
@@ -2020,6 +2023,9 @@ msgstr "हर इन-सैंपल विंडो पहले बार स
 msgid "Every index (Esc)"
 msgstr "सभी सूचकांक (Esc)"
 
+msgid "Every price alert shows as a tag on the scale: click it to edit, drag it to move, Ctrl+Z if it moved by accident. The Alerts panel lists alerts by their message."
+msgstr "हर भाव अलर्ट स्केल पर एक टैग के रूप में दिखता है: बदलने के लिए क्लिक करें, हटाने के लिए खींचें, गलती से हटा हो तो Ctrl+Z। अलर्ट पैनल अलर्ट को उनके संदेश से दिखाता है।"
+
 msgid "Every result has its price and day change. Star one into your watchlist, and find coins by name (\"bitcoin\") even with a typo."
 msgstr "हर नतीजे में भाव और दिन का बदलाव दिखता है। तारे से वॉचलिस्ट में जोड़ें और कॉइन नाम से (\"bitcoin\") खोजें, वर्तनी गलत हो तब भी।"
 
@@ -2032,6 +2038,9 @@ msgstr "हर बार"
 #, message
 msgid "Everything else came in, but this computer can't save these scripts: {0}. Rename them on the other device and export again."
 msgstr "बाकी सब आ गया, पर यह कंप्यूटर ये स्क्रिप्ट नहीं सहेज सकता: {0}। दूसरे डिवाइस पर नाम बदलकर फिर निर्यात करें।"
+
+msgid "Exact prices and dates for drawings"
+msgstr "ड्रॉइंग के लिए सटीक भाव और तारीख"
 
 msgid "Exchange"
 msgstr "एक्सचेंज"
@@ -2578,6 +2587,9 @@ msgstr "इनपुट"
 
 msgid "Inputs"
 msgstr "इनपुट"
+
+msgid "Inputs share rows, show help and grey out until another turns them on. Time inputs have a calendar, and a script's time and price points can be placed and dragged right on the chart."
+msgstr "इनपुट एक पंक्ति साझा करते हैं, मदद दिखाते हैं और तब तक धुंधले रहते हैं जब तक कोई दूसरा उन्हें चालू न करे। समय इनपुट में कैलेंडर है, और स्क्रिप्ट के समय और भाव पॉइंट चार्ट पर ही रखे और खींचे जा सकते हैं।"
 
 msgid "Inside"
 msgstr "अंदर"
@@ -4148,6 +4160,9 @@ msgstr "अपना एजेंट चुनें"
 msgid "Pick your first chart"
 msgstr "अपना पहला चार्ट चुनें"
 
+msgid "Pine inputs as on TradingView"
+msgstr "TradingView जैसे Pine इनपुट"
+
 msgid "Pine plots as on TradingView"
 msgstr "TradingView जैसे Pine प्लॉट"
 
@@ -4255,6 +4270,9 @@ msgstr "प्राइस ऑसिलेटर"
 
 msgid "Price Volume Trend"
 msgstr "प्राइस वॉल्यूम ट्रेंड"
+
+msgid "Price alerts on the price scale"
+msgstr "प्राइस स्केल पर भाव अलर्ट"
 
 msgid "Price cache"
 msgstr "भाव कैश"
@@ -4728,6 +4746,9 @@ msgstr "दाएँ बार"
 msgid "Right shoulder"
 msgstr "राइट शोल्डर"
 
+msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
+msgstr "प्राइस स्केल पर राइट-क्लिक करके उसे कैंडल्स पर फ़िट करें, ताकि भाव से दूर का इंडिकेटर उन्हें दबा न दे।"
+
 msgid "Rises and falls"
 msgstr "उतार-चढ़ाव"
 
@@ -4891,6 +4912,9 @@ msgstr "केवल प्राइस चार्ट को स्केल �
 
 msgid "Scale settings"
 msgstr "स्केल सेटिंग्स"
+
+msgid "Scale the price chart only"
+msgstr "केवल प्राइस चार्ट को स्केल करें"
 
 msgid "Scales"
 msgstr "स्केल"
@@ -5850,6 +5874,9 @@ msgstr "बदलने वाले इनपुट चुनें।"
 msgid "Ticked members of {0}"
 msgstr "{0} के सदस्य चुने"
 
+msgid "Tidier positions"
+msgstr "साफ़-सुथरी पोज़िशन"
+
 msgid "Tiles show the regular session. Hover one for its extended-hours price."
 msgstr "टाइल नियमित सत्र दिखाती हैं। विस्तारित घंटों का भाव देखने के लिए ऊपर ले जाएँ।"
 
@@ -6011,6 +6038,9 @@ msgstr "चार्ट सेटिंग्स में प्री-मा�
 
 msgid "Type"
 msgstr "प्रकार"
+
+msgid "Type a horizontal line's price in its toolbar, or any drawing's points under Coordinates, with a calendar for the date."
+msgstr "क्षैतिज रेखा का भाव उसके टूलबार में लिखें, या किसी भी ड्रॉइंग के पॉइंट निर्देशांक में, तारीख के लिए कैलेंडर के साथ।"
 
 msgid "Type a number"
 msgstr "संख्या टाइप करें"

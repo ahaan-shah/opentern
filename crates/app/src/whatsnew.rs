@@ -33,6 +33,51 @@ pub struct Notes {
 /// changed and why it helps, not how it works.
 pub const RELEASES: &[Notes] = &[
     Notes {
+        version: "0.3.13",
+        items: &[
+            Item {
+                icon: ph::SLIDERS_HORIZONTAL,
+                title: nt!("Pine inputs as on TradingView"),
+                body: nt!(
+                    "Inputs share rows, show help and grey out until another turns them on. Time inputs have a calendar, and a script's time and price points can be placed and dragged right on the chart."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::ALARM,
+                title: nt!("Price alerts on the price scale"),
+                body: nt!(
+                    "Every price alert shows as a tag on the scale: click it to edit, drag it to move, Ctrl+Z if it moved by accident. The Alerts panel lists alerts by their message."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::CROSSHAIR,
+                title: nt!("Exact prices and dates for drawings"),
+                body: nt!(
+                    "Type a horizontal line's price in its toolbar, or any drawing's points under Coordinates, with a calendar for the date."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::ARROWS_OUT_LINE_VERTICAL,
+                title: nt!("Scale the price chart only"),
+                body: nt!(
+                    "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::CALCULATOR,
+                title: nt!("Tidier positions"),
+                body: nt!(
+                    "A Long or Short position shows its size box while it's selected or under the pointer, or all the time with Always show stats."
+                ),
+                image: None,
+            },
+        ],
+    },
+    Notes {
         version: "0.3.12",
         items: &[
             Item {

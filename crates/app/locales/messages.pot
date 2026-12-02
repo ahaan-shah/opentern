@@ -146,6 +146,9 @@ msgstr ""
 msgid "6M return"
 msgstr ""
 
+msgid "A Long or Short position shows its size box while it's selected or under the pointer, or all the time with Always show stats."
+msgstr ""
+
 msgid "A Python script runs in your own system's Python. Based on the code, it can read and change your files and go online, and that includes code an agent writes for you. Only run the ones you trust."
 msgstr ""
 
@@ -2020,6 +2023,9 @@ msgstr ""
 msgid "Every index (Esc)"
 msgstr ""
 
+msgid "Every price alert shows as a tag on the scale: click it to edit, drag it to move, Ctrl+Z if it moved by accident. The Alerts panel lists alerts by their message."
+msgstr ""
+
 msgid "Every result has its price and day change. Star one into your watchlist, and find coins by name (\"bitcoin\") even with a typo."
 msgstr ""
 
@@ -2031,6 +2037,9 @@ msgstr ""
 
 #, message
 msgid "Everything else came in, but this computer can't save these scripts: {0}. Rename them on the other device and export again."
+msgstr ""
+
+msgid "Exact prices and dates for drawings"
 msgstr ""
 
 msgid "Exchange"
@@ -2577,6 +2586,9 @@ msgid "Input"
 msgstr ""
 
 msgid "Inputs"
+msgstr ""
+
+msgid "Inputs share rows, show help and grey out until another turns them on. Time inputs have a calendar, and a script's time and price points can be placed and dragged right on the chart."
 msgstr ""
 
 msgid "Inside"
@@ -4148,6 +4160,9 @@ msgstr ""
 msgid "Pick your first chart"
 msgstr ""
 
+msgid "Pine inputs as on TradingView"
+msgstr ""
+
 msgid "Pine plots as on TradingView"
 msgstr ""
 
@@ -4254,6 +4269,9 @@ msgid "Price Oscillator"
 msgstr ""
 
 msgid "Price Volume Trend"
+msgstr ""
+
+msgid "Price alerts on the price scale"
 msgstr ""
 
 msgid "Price cache"
@@ -4728,6 +4746,9 @@ msgstr ""
 msgid "Right shoulder"
 msgstr ""
 
+msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
+msgstr ""
+
 msgid "Rises and falls"
 msgstr ""
 
@@ -4890,6 +4911,9 @@ msgid "Scale price chart only"
 msgstr ""
 
 msgid "Scale settings"
+msgstr ""
+
+msgid "Scale the price chart only"
 msgstr ""
 
 msgid "Scales"
@@ -5850,6 +5874,9 @@ msgstr ""
 msgid "Ticked members of {0}"
 msgstr ""
 
+msgid "Tidier positions"
+msgstr ""
+
 msgid "Tiles show the regular session. Hover one for its extended-hours price."
 msgstr ""
 
@@ -6010,6 +6037,9 @@ msgid "Turn pre-market and after hours on in Chart settings. They now also come 
 msgstr ""
 
 msgid "Type"
+msgstr ""
+
+msgid "Type a horizontal line's price in its toolbar, or any drawing's points under Coordinates, with a calendar for the date."
 msgstr ""
 
 msgid "Type a number"

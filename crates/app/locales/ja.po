@@ -146,6 +146,9 @@ msgstr "50 SMA"
 msgid "6M return"
 msgstr "6か月リターン"
 
+msgid "A Long or Short position shows its size box while it's selected or under the pointer, or all the time with Always show stats."
+msgstr "買いポジションと売りポジションは、選択中かポインターが上にあるときにサイズの枠を表示します。統計を常に表示をオンにすると常に表示します。"
+
 msgid "A Python script runs in your own system's Python. Based on the code, it can read and change your files and go online, and that includes code an agent writes for you. Only run the ones you trust."
 msgstr "Pythonスクリプトはお使いのシステムのPythonで動きます。コードによってはファイルの読み書きやインターネット接続ができ、エージェントが書いたコードも同様です。信頼できるものだけを実行してください。"
 
@@ -2020,6 +2023,9 @@ msgstr "各インサンプル期間は最初の足から始まります"
 msgid "Every index (Esc)"
 msgstr "全指数 (Esc)"
 
+msgid "Every price alert shows as a tag on the scale: click it to edit, drag it to move, Ctrl+Z if it moved by accident. The Alerts panel lists alerts by their message."
+msgstr "価格アラートはスケール上のタグで表示されます。クリックで編集、ドラッグで移動、誤って動かしたら Ctrl+Z。アラートパネルはメッセージで一覧表示します。"
+
 msgid "Every result has its price and day change. Star one into your watchlist, and find coins by name (\"bitcoin\") even with a typo."
 msgstr "検索結果ごとに価格と当日の変化を表示。星でウォッチリストに追加でき、コインは名前(「bitcoin」)で、打ち間違いがあっても見つかります。"
 
@@ -2032,6 +2038,9 @@ msgstr "毎回"
 #, message
 msgid "Everything else came in, but this computer can't save these scripts: {0}. Rename them on the other device and export again."
 msgstr "ほかはすべて取り込みましたが、このコンピューターでは次のスクリプトを保存できません: {0}。もう一方のデバイスで名前を変えて再度エクスポートしてください。"
+
+msgid "Exact prices and dates for drawings"
+msgstr "描画の正確な価格と日付"
 
 msgid "Exchange"
 msgstr "取引所"
@@ -2578,6 +2587,9 @@ msgstr "入力"
 
 msgid "Inputs"
 msgstr "入力"
+
+msgid "Inputs share rows, show help and grey out until another turns them on. Time inputs have a calendar, and a script's time and price points can be placed and dragged right on the chart."
+msgstr "入力は行を共有し、ヘルプを表示し、別の入力がオンにするまでグレーになります。時刻の入力にはカレンダーがあり、スクリプトの時刻と価格のポイントはチャート上で置いてドラッグできます。"
 
 msgid "Inside"
 msgstr "内側"
@@ -4148,6 +4160,9 @@ msgstr "エージェントを選択"
 msgid "Pick your first chart"
 msgstr "最初のチャートを選択"
 
+msgid "Pine inputs as on TradingView"
+msgstr "TradingView と同じ Pine の入力"
+
 msgid "Pine plots as on TradingView"
 msgstr "TradingView と同じ Pine のプロット"
 
@@ -4255,6 +4270,9 @@ msgstr "価格オシレーター"
 
 msgid "Price Volume Trend"
 msgstr "価格出来高トレンド"
+
+msgid "Price alerts on the price scale"
+msgstr "価格スケールに価格アラート"
 
 msgid "Price cache"
 msgstr "価格キャッシュ"
@@ -4728,6 +4746,9 @@ msgstr "右の足数"
 msgid "Right shoulder"
 msgstr "右肩"
 
+msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
+msgstr "価格スケールを右クリックしてローソク足に合わせると、価格から外れたインジケーターでローソク足がつぶれなくなります。"
+
 msgid "Rises and falls"
 msgstr "上昇と下落"
 
@@ -4891,6 +4912,9 @@ msgstr "価格チャートのみをスケール"
 
 msgid "Scale settings"
 msgstr "スケール設定"
+
+msgid "Scale the price chart only"
+msgstr "価格チャートのみをスケール"
 
 msgid "Scales"
 msgstr "スケール"
@@ -5850,6 +5874,9 @@ msgstr "変化させる入力にチェックを入れてください。"
 msgid "Ticked members of {0}"
 msgstr "{0}の構成銘柄を選択しました"
 
+msgid "Tidier positions"
+msgstr "すっきりしたポジション"
+
 msgid "Tiles show the regular session. Hover one for its extended-hours price."
 msgstr "タイルは通常取引の値です。カーソルを合わせると時間外価格を表示します。"
 
@@ -6011,6 +6038,9 @@ msgstr "チャート設定でプレマーケットとアフターアワーをオ
 
 msgid "Type"
 msgstr "種類"
+
+msgid "Type a horizontal line's price in its toolbar, or any drawing's points under Coordinates, with a calendar for the date."
+msgstr "水平線の価格はツールバーで、どの描画のポイントも座標で入力できます。日付にはカレンダーがあります。"
 
 msgid "Type a number"
 msgstr "数字を入力"

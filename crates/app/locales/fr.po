@@ -146,6 +146,9 @@ msgstr "SMA 50"
 msgid "6M return"
 msgstr "Rendement 6M"
 
+msgid "A Long or Short position shows its size box while it's selected or under the pointer, or all the time with Always show stats."
+msgstr "Une position longue ou courte affiche son encadré de taille quand elle est sélectionnée ou sous le pointeur, ou tout le temps avec « Toujours afficher les statistiques »."
+
 msgid "A Python script runs in your own system's Python. Based on the code, it can read and change your files and go online, and that includes code an agent writes for you. Only run the ones you trust."
 msgstr "Un script Python s'exécute dans le Python de votre système. Selon son code, il peut lire et modifier vos fichiers et aller en ligne, y compris le code qu'un agent écrit pour vous. N'exécutez que ceux auxquels vous faites confiance."
 
@@ -2020,6 +2023,9 @@ msgstr "Chaque fenêtre d'échantillon commence à la première barre"
 msgid "Every index (Esc)"
 msgstr "Tous les indices (Échap)"
 
+msgid "Every price alert shows as a tag on the scale: click it to edit, drag it to move, Ctrl+Z if it moved by accident. The Alerts panel lists alerts by their message."
+msgstr "Chaque alerte de prix apparaît en étiquette sur l'échelle : cliquez pour la modifier, faites-la glisser pour la déplacer, Ctrl+Z si elle a bougé par erreur. Le panneau Alertes les affiche par leur message."
+
 msgid "Every result has its price and day change. Star one into your watchlist, and find coins by name (\"bitcoin\") even with a typo."
 msgstr "Chaque résultat affiche son prix et sa variation du jour. Ajoutez-en un à votre liste avec l'étoile, et trouvez les cryptos par nom (« bitcoin »), même avec une faute de frappe."
 
@@ -2032,6 +2038,9 @@ msgstr "À chaque fois"
 #, message
 msgid "Everything else came in, but this computer can't save these scripts: {0}. Rename them on the other device and export again."
 msgstr "Tout le reste a été importé, mais cet ordinateur ne peut pas enregistrer ces scripts : {0}. Renommez-les sur l'autre appareil et exportez à nouveau."
+
+msgid "Exact prices and dates for drawings"
+msgstr "Prix et dates exacts pour les dessins"
 
 msgid "Exchange"
 msgstr "Bourse"
@@ -2578,6 +2587,9 @@ msgstr "Entrée"
 
 msgid "Inputs"
 msgstr "Paramètres"
+
+msgid "Inputs share rows, show help and grey out until another turns them on. Time inputs have a calendar, and a script's time and price points can be placed and dragged right on the chart."
+msgstr "Les entrées partagent une ligne, affichent une aide et sont grisées jusqu'à ce qu'une autre les active. Les entrées de temps ont un calendrier, et les points de temps et de prix d'un script se placent et se déplacent sur le graphique."
 
 msgid "Inside"
 msgstr "À l'intérieur"
@@ -4148,6 +4160,9 @@ msgstr "Choisissez votre agent"
 msgid "Pick your first chart"
 msgstr "Choisissez votre premier graphique"
 
+msgid "Pine inputs as on TradingView"
+msgstr "Entrées Pine comme sur TradingView"
+
 msgid "Pine plots as on TradingView"
 msgstr "Les tracés Pine comme sur TradingView"
 
@@ -4255,6 +4270,9 @@ msgstr "Oscillateur de prix"
 
 msgid "Price Volume Trend"
 msgstr "Price Volume Trend"
+
+msgid "Price alerts on the price scale"
+msgstr "Alertes de prix sur l'échelle de prix"
 
 msgid "Price cache"
 msgstr "Cache des prix"
@@ -4728,6 +4746,9 @@ msgstr "Barres à droite"
 msgid "Right shoulder"
 msgstr "Épaule droite"
 
+msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
+msgstr "Clic droit sur l'échelle de prix pour l'ajuster aux bougies : un indicateur loin du prix ne les écrase plus."
+
 msgid "Rises and falls"
 msgstr "Hausses et baisses"
 
@@ -4891,6 +4912,9 @@ msgstr "Mettre à l'échelle le graphique des prix uniquement"
 
 msgid "Scale settings"
 msgstr "Paramètres de l'échelle"
+
+msgid "Scale the price chart only"
+msgstr "Mettre à l'échelle le graphique des prix uniquement"
 
 msgid "Scales"
 msgstr "Échelles"
@@ -5850,6 +5874,9 @@ msgstr "Cochez les paramètres à faire varier."
 msgid "Ticked members of {0}"
 msgstr "Membres de {0} cochés"
 
+msgid "Tidier positions"
+msgstr "Positions plus nettes"
+
 msgid "Tiles show the regular session. Hover one for its extended-hours price."
 msgstr "Les blocs montrent la séance normale. Survolez-en un pour son prix hors séance."
 
@@ -6011,6 +6038,9 @@ msgstr "Activez la pré-ouverture et l'après-clôture dans les paramètres du g
 
 msgid "Type"
 msgstr "Type"
+
+msgid "Type a horizontal line's price in its toolbar, or any drawing's points under Coordinates, with a calendar for the date."
+msgstr "Tapez le prix d'une ligne horizontale dans sa barre, ou les points de n'importe quel dessin sous Coordonnées, avec un calendrier pour la date."
 
 msgid "Type a number"
 msgstr "Tapez un nombre"

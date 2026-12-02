@@ -146,6 +146,9 @@ msgstr "SMA 50"
 msgid "6M return"
 msgstr "Avkastning 6M"
 
+msgid "A Long or Short position shows its size box while it's selected or under the pointer, or all the time with Always show stats."
+msgstr "En lång eller kort position visar sin storleksruta när den är vald eller under pekaren, eller hela tiden med Visa alltid statistik."
+
 msgid "A Python script runs in your own system's Python. Based on the code, it can read and change your files and go online, and that includes code an agent writes for you. Only run the ones you trust."
 msgstr "Ett Python-skript körs i ditt eget systems Python. Beroende på koden kan det läsa och ändra dina filer och gå ut på nätet, även kod som en agent skriver åt dig. Kör bara skript du litar på."
 
@@ -2020,6 +2023,9 @@ msgstr "Varje urvalsfönster börjar vid första stapeln"
 msgid "Every index (Esc)"
 msgstr "Alla index (Esc)"
 
+msgid "Every price alert shows as a tag on the scale: click it to edit, drag it to move, Ctrl+Z if it moved by accident. The Alerts panel lists alerts by their message."
+msgstr "Varje prislarm visas som en etikett på skalan: klicka för att ändra, dra för att flytta, Ctrl+Z om det flyttades av misstag. Larmpanelen listar larm efter deras meddelande."
+
 msgid "Every result has its price and day change. Star one into your watchlist, and find coins by name (\"bitcoin\") even with a typo."
 msgstr "Varje träff visar pris och dagens förändring. Stjärnmärk en till bevakningslistan, och hitta mynt efter namn (\"bitcoin\") även med stavfel."
 
@@ -2032,6 +2038,9 @@ msgstr "Varje gång"
 #, message
 msgid "Everything else came in, but this computer can't save these scripts: {0}. Rename them on the other device and export again."
 msgstr "Allt annat importerades, men den här datorn kan inte spara dessa skript: {0}. Byt namn på dem på den andra enheten och exportera igen."
+
+msgid "Exact prices and dates for drawings"
+msgstr "Exakta priser och datum för ritningar"
 
 msgid "Exchange"
 msgstr "Börs"
@@ -2578,6 +2587,9 @@ msgstr "Indata"
 
 msgid "Inputs"
 msgstr "Indata"
+
+msgid "Inputs share rows, show help and grey out until another turns them on. Time inputs have a calendar, and a script's time and price points can be placed and dragged right on the chart."
+msgstr "Indata delar rad, visar hjälp och blir gråa tills en annan slår på dem. Tidsindata har en kalender, och ett skripts tids- och prispunkter kan placeras och dras direkt i diagrammet."
 
 msgid "Inside"
 msgstr "Inuti"
@@ -4148,6 +4160,9 @@ msgstr "Välj din agent"
 msgid "Pick your first chart"
 msgstr "Välj ditt första diagram"
 
+msgid "Pine inputs as on TradingView"
+msgstr "Pine-indata som i TradingView"
+
 msgid "Pine plots as on TradingView"
 msgstr "Pine-plottar som på TradingView"
 
@@ -4255,6 +4270,9 @@ msgstr "Prisoscillator"
 
 msgid "Price Volume Trend"
 msgstr "Pris-volymtrend"
+
+msgid "Price alerts on the price scale"
+msgstr "Prislarm på prisskalan"
 
 msgid "Price cache"
 msgstr "Priscache"
@@ -4728,6 +4746,9 @@ msgstr "Staplar till höger"
 msgid "Right shoulder"
 msgstr "Höger skuldra"
 
+msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
+msgstr "Högerklicka på prisskalan för att anpassa den efter ljusen, så att en indikator långt från priset inte längre trycker ihop dem."
+
 msgid "Rises and falls"
 msgstr "Upp- och nedgångar"
 
@@ -4891,6 +4912,9 @@ msgstr "Skala endast prisdiagrammet"
 
 msgid "Scale settings"
 msgstr "Skalinställningar"
+
+msgid "Scale the price chart only"
+msgstr "Skala endast prisdiagrammet"
 
 msgid "Scales"
 msgstr "Skalor"
@@ -5850,6 +5874,9 @@ msgstr "Markera indata att variera."
 msgid "Ticked members of {0}"
 msgstr "Markerade medlemmar i {0}"
 
+msgid "Tidier positions"
+msgstr "Snyggare positioner"
+
 msgid "Tiles show the regular session. Hover one for its extended-hours price."
 msgstr "Rutorna visar den ordinarie handeln. Håll pekaren över en för priset utanför ordinarie tider."
 
@@ -6011,6 +6038,9 @@ msgstr "Slå på förmarknad och eftermarknad i diagraminställningarna. De komm
 
 msgid "Type"
 msgstr "Typ"
+
+msgid "Type a horizontal line's price in its toolbar, or any drawing's points under Coordinates, with a calendar for the date."
+msgstr "Skriv en horisontell linjes pris i dess verktygsfält, eller punkterna för vilken ritning som helst under Koordinater, med en kalender för datumet."
 
 msgid "Type a number"
 msgstr "Skriv ett tal"
