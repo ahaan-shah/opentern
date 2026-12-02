@@ -1923,7 +1923,7 @@ impl PineStudy {
             if let Some(bar) = bar
                 && p.error.is_none()
                 && let (Some(broker), Some(last)) = (&mut self.g.broker, &p.g.broker)
-                && broker.props.calc_on_every_tick
+                && (broker.props.calc_on_every_tick || broker.props.calc_on_order_fills)
                 && let Some(previous) = p.g.bars.get(0)
                 && previous.time == bar.time
             {

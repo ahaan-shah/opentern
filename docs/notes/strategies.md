@@ -35,10 +35,11 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   closed bar while `varip` carried on, so an order sent on one update
   vanished on the next and never filled. Now `Study::carry_bar` →
   `Broker::resume_fill_bar` carries pending orders, lots and fills
-  forward when the strategy has `calc_on_every_tick`, with or without
-  `calc_on_order_fills` (without it, fills on the update don't rerun the
-  script). Without `calc_on_every_tick`, TradingView runs a live bar only
-  at its close, so every update still starts from the last closed bar
+  forward when the strategy has `calc_on_every_tick` or
+  `calc_on_order_fills`. The latter runs the script after intrabar fills
+  even with `calc_on_every_tick` off. With neither setting, TradingView
+  runs the script on a live bar only at its close, so every update still
+  starts from the last closed bar
   (and the live bar ends up as history has it; `hunt` checks that). The
   update's path is only
   what's new since the last one: a new high, a new low, the new close.

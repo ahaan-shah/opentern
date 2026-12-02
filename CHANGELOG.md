@@ -11,6 +11,7 @@
 
 ### Fixed
 - **A very narrow chart no longer stops drawing.** A chart in a many-chart layout could be narrower than one bar, which crashed its price scale.
+- **`calc_on_order_fills` orders survive subsequent live updates.** An order created by a fill recalculation on a forming bar is no longer lost on the bar's next update when `calc_on_every_tick` is off, matching TradingView. Thanks to the author of pull request #29.
 
 ## 0.3.13 (2026-12-02)
 
