@@ -99,11 +99,15 @@ input.int(6, display = display.none)
 input.int(7, display = display.status_line)
 input.int(8, display = display.data_window)
 input.int(9, display = display.all - (display.status_line + display.data_window))
-plot(close)
+const plot_display status = display.status_line
+both = status + display.data_window
+input.int(10, display = both - status)
+plot(close, display = display.pane + display.price_scale)
 "#,
     )
     .unwrap();
     let meta = script.meta();
+    assert_eq!(meta.plots[0].display(), Display::PANE.union(Display::PRICE_SCALE));
     let masks: Vec<_> = meta.inputs.iter().map(|spec| spec.presentation.display).collect();
     let both = Display::STATUS_LINE.union(Display::DATA_WINDOW);
     assert_eq!(
@@ -118,6 +122,7 @@ plot(close)
             Display::STATUS_LINE,
             Display::DATA_WINDOW,
             Display::ALL.without(both),
+            Display::DATA_WINDOW,
         ]
         .map(InputDisplay::Mask)
     );
@@ -128,23 +133,66 @@ plot(close)
     );
     assert_eq!(
         inputs.summary_with(meta, InputSurface::DataWindow, |_, _| None),
-        "1 3 5 8"
+        "1 3 5 8 10"
     );
-    assert_eq!(inputs.summary(meta), "1 2 3 4 5 6 7 8 9");
+    assert_eq!(inputs.summary(meta), "1 2 3 4 5 6 7 8 9 10");
 }
 
 #[test]
 fn input_display_rejects_plot_only_destinations() {
-    for display in [
-        "display.pane",
-        "display.price_scale",
-        "display.status_line + display.pane",
+    for (aliases, display) in [
+        ("", "display.pane"),
+        ("", "display.price_scale"),
+        ("", "display.status_line + display.pane"),
+        ("", "display.pane + display.price_scale"),
+        ("", "display.pane - display.pane"),
+        (
+            "const plot_display plotOnly = display.price_scale\n",
+            "plotOnly - plotOnly",
+        ),
+        (
+            "plotOnly = display.pane + display.price_scale\nconst plot_display disp = plotOnly - plotOnly\n",
+            "disp",
+        ),
+        ("disp = true ? display.all : display.pane\n", "disp"),
     ] {
-        let err = script(&format!("input.int(1, display = {display})\nplot(close)"))
+        let err = script(&format!("{aliases}input.int(1, display = {display})\nplot(close)"))
             .err()
             .unwrap_or_else(|| panic!("expected {display} to be rejected"));
         assert!(err.to_string().contains("Input display must be"), "{err}");
     }
+}
+
+#[test]
+fn input_display_checks_imported_const_aliases() {
+    let library = r#"//@version=6
+library("DisplayMasks")
+export const plot_display status = display.status_line
+export const plot_display visible = display.all - status
+const plot_display pane = display.pane
+export const plot_display hidden = pane - pane
+"#;
+    let compile_mask = |alias| {
+        compile(
+            &format!(
+                "//@version=6\nindicator(\"Inputs\")\nimport author/DisplayMasks/1 as masks\ninput.int(1, display = masks.{alias})\nplot(close)"
+            ),
+            "inputs.pine",
+            Env {
+                libraries: vec![("DisplayMasks".into(), library.into())],
+                ..Env::default()
+            },
+        )
+    };
+    let script = compile_mask("visible").unwrap();
+    assert_eq!(
+        script.meta().inputs[0].presentation.display,
+        InputDisplay::Mask(Display::ALL.without(Display::STATUS_LINE))
+    );
+    let err = compile_mask("hidden")
+        .err()
+        .expect("expected the plot-only alias to be rejected");
+    assert!(err.to_string().contains("Input display must be"), "{err}");
 }
 
 #[test]
