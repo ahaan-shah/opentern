@@ -324,6 +324,7 @@ impl InputMarkers {
         Some(dialog)
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn place(
         &mut self,
         ui: &Ui,
@@ -468,6 +469,7 @@ impl InputMarkers {
         Some((study, pane_geo(chart, geos, study_pane(study))?))
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn paint(
         &self,
         ui: &Ui,
@@ -532,30 +534,37 @@ impl InputMarkers {
     }
 }
 
+/// "Select … on the chart" at the bottom of the pane, as Bar Replay's
+/// "Click a bar to start from it": the floating bars' surface, a close button.
 fn placement_prompt(ui: &Ui, chart: u64, pane: Rect, theme: &Theme, label: &str) -> (Rect, bool) {
+    const BTN: f32 = 32.0;
+    const PAD: f32 = 5.0;
     let text = trf!("Select {} on the chart", label);
-    let mut job =
-        egui::text::LayoutJob::single_section(text, egui::TextFormat::simple(theme::medium(13.0), theme.text));
-    job.wrap = egui::text::TextWrapping::truncate_at_width((pane.width() - 60.0).max(0.0));
+    let font = theme::regular(12.5);
+    let mut job = egui::text::LayoutJob::single_section(text, egui::TextFormat::simple(font, theme.text));
+    job.wrap = egui::text::TextWrapping::truncate_at_width((pane.width() - 80.0).max(0.0));
     let galley = ui.fonts_mut(|f| f.layout_job(job));
+    let h = BTN + PAD * 2.0;
     let rect = Rect::from_center_size(
-        pos2(pane.center().x, pane.bottom() - 23.0),
-        vec2(galley.size().x + 44.0, 30.0),
+        pos2(pane.center().x, pane.bottom() - h / 2.0 - 12.0),
+        vec2(12.0 + galley.size().x + 8.0 + BTN + PAD, h),
     );
+    let radius = CornerRadius::same(12);
     let painter = ui.painter();
-    painter.rect_filled(rect, CornerRadius::same(6), theme.popup());
-    painter.rect_stroke(
+    painter.add(ui.visuals().popup_shadow.as_shape(rect, radius));
+    painter.rect(
         rect,
-        CornerRadius::same(6),
-        Stroke::new(1.0, theme.border),
+        radius,
+        theme.popup(),
+        Stroke::new(1.0, theme.edge()),
         egui::StrokeKind::Inside,
     );
     painter.galley(
-        pos2(rect.left() + 10.0, rect.center().y - galley.size().y / 2.0),
+        pos2(rect.left() + 12.0, rect.center().y - galley.size().y / 2.0),
         galley,
         theme.text,
     );
-    let close = Rect::from_center_size(pos2(rect.right() - 16.0, rect.center().y), Vec2::splat(24.0));
+    let close = Rect::from_min_size(pos2(rect.right() - PAD - BTN, rect.top() + PAD), Vec2::splat(BTN));
     let resp = ui.interact(close, Id::new(("input-placement-close", chart)), Sense::click());
     let closed = crate::widgets::tool_button_look(ui, theme, resp, crate::icons::ph::X, tr("Close"), false).clicked();
     (rect, closed)

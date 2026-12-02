@@ -1145,7 +1145,13 @@ impl Chart {
             if matches!(spec.kind, opentern_series::study::InputKind::Time) {
                 let ms = opentern_pine::parse_input_time(text, &self.sym_tz)?;
                 let date = jiff::Timestamp::from_millisecond(ms).ok()?.to_zoned(self.tz.clone());
-                return Some(date.strftime("%Y-%m-%d %H:%M:%S").to_string());
+                // Seconds only when it has some, as in the Settings field.
+                let pat = if date.second() == 0 {
+                    "%Y-%m-%d %H:%M"
+                } else {
+                    "%Y-%m-%d %H:%M:%S"
+                };
+                return Some(date.strftime(pat).to_string());
             }
             let (uid, plot) = opentern_series::study::parse_link(text)?;
             Some(match self.studies.iter().find(|x| x.uid == uid) {

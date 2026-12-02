@@ -126,6 +126,9 @@ pub struct App {
     still_alert_lines: bool,
     /// `alerts`: two price alerts, as tags on the price scale.
     still_alerts: bool,
+    /// `select:<id>`: that study selected once it's on the chart (its
+    /// time and price inputs show as markers).
+    still_select: Option<String>,
     /// `alert-lines:menu`: the first alert line's menu, once the lines show.
     still_alert_menu: bool,
     /// `chart-menu`: the chart's right-click menu, once bars are in.
@@ -324,6 +327,7 @@ impl App {
             still_drawings: None,
             still_alert_lines: false,
             still_alerts: false,
+            still_select: None,
             still_alert_menu: false,
             still_chart_menu: false,
             still_workspaces: None,
@@ -561,6 +565,8 @@ impl App {
                 self.still_workspaces = Some(mode.trim_start_matches(':').to_string());
             } else if part == "chart-menu" {
                 self.still_chart_menu = true;
+            } else if let Some(id) = part.strip_prefix("select:") {
+                self.still_select = Some(id.to_string());
             } else if part == "calendar" {
                 // The first date picker opens itself (`widgets::date_picker`).
             } else if part == "alerts" {
@@ -1865,6 +1871,17 @@ impl App {
         {
             self.still_alert_menu = false;
             self.alert_menu = Some((self.chart.id, a.id, self.grid_rect.center()));
+        }
+        if let Some(id) = &self.still_select
+            && let Some(uid) = self
+                .chart
+                .studies
+                .iter()
+                .find(|s| s.meta().id == id.as_str())
+                .map(|s| s.uid)
+        {
+            self.still_select = None;
+            self.chart_ui.input_markers.select(Some(uid));
         }
         if std::mem::take(&mut self.still_alerts) {
             use opentern_engine::alerts::{Alert, Condition, Op};
