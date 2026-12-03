@@ -138,10 +138,7 @@ pub enum InputKind {
 pub enum InputDisplay {
     #[default]
     Legacy,
-    None,
-    All,
-    StatusLine,
-    DataWindow,
+    Mask(Display),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -200,10 +197,8 @@ impl InputSpec {
             (InputDisplay::Legacy, _) | (_, InputSurface::Other) => {
                 !matches!(self.kind, InputKind::Bool | InputKind::Color)
             }
-            (InputDisplay::All, _)
-            | (InputDisplay::StatusLine, InputSurface::StatusLine)
-            | (InputDisplay::DataWindow, InputSurface::DataWindow) => true,
-            _ => false,
+            (InputDisplay::Mask(mask), InputSurface::StatusLine) => mask.contains(Display::STATUS_LINE),
+            (InputDisplay::Mask(mask), InputSurface::DataWindow) => mask.contains(Display::DATA_WINDOW),
         }
     }
 }
