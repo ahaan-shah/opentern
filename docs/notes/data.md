@@ -440,6 +440,18 @@ a pair with fewer.
   (Bajaj Finance's June 2025 1:2 split + 4:1 bonus shows as 2:1, prices
   adjusted ×10), so never adjust by ratio alone. Markers read "Split or
   bonus" on NSE/BSE.
+- **Yahoo sometimes adjusts a split only part of the way back** (Dec
+  2026): TRENT's 4 Jun 2026 3:2 bonus is adjusted from 1 Jan 2026 only, so
+  its daily bars drop ×1.5 that day and show no gap on the date (also
+  CONCOR, GPIL, MOTILALOFS on 1 Jan of their split year; ANANTRAJ 2006).
+  When the date shows no gap, `split_adjust` (`partial_adjustment`) looks
+  back up to a year for an overnight gap within 3% of the listed ratio
+  (ratios ≥ 1.25 only) and divides the bars before it. It does nothing
+  if a jump *back* by the ratio sits anywhere from that year to a week
+  past the date: Yahoo has one-day bad prints at ×2 or ×½ (M&M and TCS
+  28 Jul 2005, VEDL 13 Oct 2004, L&T 27 Sep 2006, the day before its
+  split) that must stay as they are. Checked against every NIFTY 500
+  stock's whole Yahoo history: only those five change.
 - **Yahoo ends intraday replies with a "now" point** (time =
   `regularMarketTime`, flat, no volume, off the grid). `fold_now_point`
   moves the last bar with it when it falls inside it, or right at its end

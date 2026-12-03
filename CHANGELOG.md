@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **No false price gap where Yahoo adjusted a split only part of the way back.** Yahoo sometimes adjusts prices for a split or bonus only back to the start of that year, so the chart dropped (or jumped) by the split's ratio on an ordinary day: TRENT on 1 Jan 2026, CONCOR on 1 Jan 2025, GPIL and MOTILALOFS on 1 Jan 2024. Opentern now finishes the adjustment, and leaves real moves and Yahoo's one-day bad prints alone.
+
 ## 0.3.14 (2026-12-03)
 
 Favourite bars styles in the top bar, intervals and styles that work the same way, a top bar that fits narrow windows, and a fix for live strategies using `calc_on_order_fills`.

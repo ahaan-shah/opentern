@@ -474,19 +474,29 @@ pub fn split_adjust(bars: &[Bar], splits: &[(i64, f64)], tz: &jiff::tz::TimeZone
             continue;
         }
         let k = bars.partition_point(|b| day(b.time) < date);
-        if k == 0 || k >= bars.len() || day(bars[k].time) - date > 7 * 86_400_000 {
+        if k == 0 {
             continue;
         }
-        let (before, after) = (bars[k - 1].close, bars[k].open);
-        if before <= 0.0 || after <= 0.0 {
-            continue;
+        let mut f = None;
+        if k < bars.len() && day(bars[k].time) - date <= 7 * 86_400_000 {
+            let (before, after) = (bars[k - 1].close, bars[k].open);
+            if before > 0.0 && after > 0.0 {
+                let gap = (before / after).ln();
+                // Small ratios can't be told apart from an ordinary day's move.
+                let listed = ratio.ln().abs() >= 1.2f64.ln() && (gap - ratio.ln()).abs() < 0.4 * ratio.ln().abs();
+                f = if listed { Some(ratio) } else { clean_ratio(gap) };
+            }
         }
-        let gap = (before / after).ln();
-        // Small ratios can't be told apart from an ordinary day's move.
-        let listed = ratio.ln().abs() >= 1.2f64.ln() && (gap - ratio.ln()).abs() < 0.4 * ratio.ln().abs();
-        let f = if listed { Some(ratio) } else { clean_ratio(gap) };
+        // No gap on the date: Yahoo may have adjusted only part of the way
+        // back (TRENT's June 2026 3:2 bonus, adjusted from 1 Jan 2026 only).
+        let mut at = k;
+        if f.is_none()
+            && let Some(j) = partial_adjustment(bars, k, date, ratio, &day)
+        {
+            (at, f) = (j, Some(ratio));
+        }
         if let Some(f) = f {
-            for x in factor.iter_mut().take(k) {
+            for x in factor.iter_mut().take(at) {
                 *x /= f;
             }
             any = true;
@@ -505,6 +515,39 @@ pub fn split_adjust(bars: &[Bar], splits: &[(i64, f64)], tz: &jiff::tz::TimeZone
             })
             .collect()
     })
+}
+
+/// Where Yahoo stopped adjusting for a split it adjusted only part of the
+/// way back: the bar (before `k`, the split date's, and within a year of
+/// it) that opens off its previous close by the listed ratio, within 3%.
+/// The closest match wins. Ratios under 1.25 (or over 1/1.25) are left
+/// alone: a day's move could fake them. So is a window where the prices
+/// also jump back by the ratio: that's a bad day in Yahoo's history (M&M
+/// and TCS at double the price on 28 Jul 2005), not an adjustment's edge.
+fn partial_adjustment(bars: &[Bar], k: usize, date: i64, ratio: f64, day: &impl Fn(i64) -> i64) -> Option<usize> {
+    let want = ratio.ln();
+    if !want.is_finite() || want.abs() < 1.25f64.ln() {
+        return None;
+    }
+    // Every gap from a week before the year to a week after the date: a
+    // jump back may sit on the split date itself (L&T, 27–28 Sep 2006).
+    let week = 7 * 86_400_000;
+    let from = date - 366 * 86_400_000;
+    let end = bars.partition_point(|b| day(b.time) <= date + week);
+    let gaps: Vec<(usize, f64)> = (1..end)
+        .rev()
+        .take_while(|&j| day(bars[j].time) >= from - week)
+        .filter(|&j| bars[j - 1].close > 0.0 && bars[j].open > 0.0)
+        .map(|j| (j, (bars[j - 1].close / bars[j].open).ln()))
+        .collect();
+    let near = |g: f64, to: f64| (g - to).abs() < 1.03f64.ln();
+    if gaps.iter().any(|&(_, g)| (g + want).abs() < 0.1 * want.abs()) {
+        return None;
+    }
+    gaps.iter()
+        .filter(|&&(j, g)| j < k && day(bars[j].time) >= from && near(g, want))
+        .min_by(|a, b| (a.1 - want).abs().total_cmp(&(b.1 - want).abs()))
+        .map(|&(j, _)| j)
 }
 
 /// A gap (log of before ÷ after) that is a split's or bonus's factor
@@ -1152,6 +1195,107 @@ mod tests {
         // Reverse split 1-for-5.
         let rev = split_adjust(&mk(&[2.0, 2.1, 10.4]), &[(2 * day, 0.2)], &utc).expect("adjusted");
         assert!((rev[0].close - 10.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_split_adjusted_only_part_of_the_way_back_is_finished() {
+        // TRENT on Yahoo: a 3:2 bonus on 4 Jun 2026, prices divided by 1.5
+        // from 1 Jan 2026 only, so 31 Dec 2025's 4279 drops to 2852.67.
+        let day = 86_400_000;
+        let mk = |bars: &[(f64, f64)]| -> Vec<Bar> {
+            bars.iter()
+                .enumerate()
+                .map(|(i, &(open, close))| Bar {
+                    time: i as i64 * day,
+                    open,
+                    high: open.max(close),
+                    low: open.min(close),
+                    close,
+                    volume: 100.0,
+                })
+                .collect()
+        };
+        let utc = jiff::tz::TimeZone::UTC;
+        let yahoo = mk(&[
+            (4225.0, 4279.0),
+            (2852.667, 2864.933),
+            (2866.667, 2939.733),
+            (2950.0, 2960.0),
+            (2961.0, 2970.0), // the bonus date: no gap, already adjusted
+            (2972.0, 2980.0),
+        ]);
+        let adj = split_adjust(&yahoo, &[(4 * day, 1.5)], &utc).expect("adjusted");
+        assert!((adj[0].close - 4279.0 / 1.5).abs() < 1e-9);
+        assert_eq!(adj[0].volume, 150.0);
+        assert_eq!(adj[1].close, 2864.933);
+        // Done once, there's nothing left to do.
+        assert!(split_adjust(&adj, &[(4 * day, 1.5)], &utc).is_none());
+        // Correctly adjusted prices, or a fall that isn't the ratio, stay.
+        let calm = mk(&[(100.0, 100.0), (99.0, 101.0), (101.0, 100.0), (100.0, 102.0)]);
+        assert!(split_adjust(&calm, &[(3 * day, 1.5)], &utc).is_none());
+        let crash = mk(&[(100.0, 100.0), (60.0, 61.0), (61.0, 62.0), (62.0, 62.0)]);
+        assert!(split_adjust(&crash, &[(3 * day, 1.5)], &utc).is_none());
+        // Small ratios are never looked for, and nor are gaps over a year old.
+        let small = mk(&[(120.0, 120.0), (100.0, 100.0), (100.0, 100.0)]);
+        assert!(split_adjust(&small, &[(2 * day, 1.2)], &utc).is_none());
+        assert!(split_adjust(&yahoo, &[(400 * day, 1.5)], &utc).is_none());
+    }
+
+    #[test]
+    fn correct_prices_are_never_changed_by_the_partial_fix() {
+        let day = 86_400_000;
+        let mk = |closes: &[f64]| -> Vec<Bar> {
+            closes
+                .iter()
+                .enumerate()
+                .map(|(i, c)| Bar {
+                    time: i as i64 * day,
+                    open: *c,
+                    high: *c,
+                    low: *c,
+                    close: *c,
+                    volume: 100.0,
+                })
+                .collect()
+        };
+        let utc = jiff::tz::TimeZone::UTC;
+        let closes = |b: &[Bar]| b.iter().map(|b| b.close).collect::<Vec<_>>();
+        // Fully adjusted, with a real 3:2-sized crash after the bonus date:
+        // only gaps before the date are ever looked at.
+        let after = mk(&[100.0, 101.0, 102.0, 68.0, 68.0]);
+        assert!(split_adjust(&after, &[(2 * day, 1.5)], &utc).is_none());
+        // A real crash near the ratio but not on it (a demerger, ×1.65).
+        let demerger = mk(&[165.0, 100.0, 100.0, 101.0]);
+        assert!(split_adjust(&demerger, &[(3 * day, 1.5)], &utc).is_none());
+        // Raw prices with the gap on the date: that gap is the split, and a
+        // ratio-sized fall earlier stays a fall.
+        let raw = mk(&[150.0, 100.0, 100.0, 66.6667, 66.0]);
+        let adj = split_adjust(&raw, &[(3 * day, 1.5)], &utc).expect("adjusted");
+        let want = [100.0, 100.0 / 1.5, 100.0 / 1.5];
+        assert!(adj[..3].iter().zip(want).all(|(b, w)| (b.close - w).abs() < 1e-9));
+        assert_eq!(closes(&adj[3..]), vec![66.6667, 66.0]);
+        // Two splits, both already adjusted: nothing.
+        let calm = mk(&[50.0, 51.0, 50.5, 52.0, 51.0, 51.5]);
+        assert!(split_adjust(&calm, &[(day, 2.0), (4 * day, 1.5)], &utc).is_none());
+        // A bad day at double the price inside the year before a 2:1
+        // split (M&M and TCS on Yahoo, 28 Jul 2005): not an adjustment.
+        let spike = mk(&[81.8, 81.8, 164.7, 81.8, 85.2, 85.8]);
+        assert!(split_adjust(&spike, &[(5 * day, 2.0)], &utc).is_none());
+        // And one at half the price (VEDL, 13 Oct 2004).
+        let dip = mk(&[18.2, 18.2, 9.1, 18.2, 17.3, 17.6]);
+        assert!(split_adjust(&dip, &[(5 * day, 2.0)], &utc).is_none());
+        // A bad day just before the split date, the jump back on it (L&T,
+        // 27 Sep 2006, a day before its 2:1 split's listed date).
+        let eve = mk(&[295.4, 290.1, 291.0, 143.9, 299.3, 282.8]);
+        assert!(split_adjust(&eve, &[(4 * day, 2.0)], &utc).is_none());
+        // A reverse split adjusted correctly, with a rise of its ratio
+        // over a year before: left alone.
+        let mut old = mk(&[10.0, 50.0]);
+        old.extend(mk(&[50.0; 3]).into_iter().map(|b| Bar {
+            time: b.time + 500 * day,
+            ..b
+        }));
+        assert!(split_adjust(&old, &[(501 * day, 0.2)], &utc).is_none());
     }
 
     #[test]
