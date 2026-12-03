@@ -1238,6 +1238,7 @@ mod tests {
             Tool::Abcd,
             Tool::HeadShoulders,
             Tool::ElliottImpulse,
+            Tool::ElliottCorrection,
             Tool::Callout,
             Tool::PriceLabel,
         ] {
@@ -1263,6 +1264,23 @@ mod tests {
         let hl = d.app.chart.drawings.last().unwrap();
         assert_eq!(hl.tool, Tool::Highlighter);
         assert!(hl.pts.len() >= 3, "{}", hl.pts.len());
+    }
+
+    /// The Elliott correction: a start without a label, then a, b and c.
+    #[test]
+    fn an_elliott_correction_is_labelled_a_b_c() {
+        let mut d = Driver::new("drawing-elliott");
+        d.pick(Tool::ElliottCorrection);
+        for (x, y) in [(0.2, 0.3), (0.35, 0.6), (0.5, 0.45), (0.65, 0.75)] {
+            d.click(d.at(x, y));
+        }
+        d.key(Key::Escape, Modifiers::NONE);
+        assert_eq!(d.app.chart.drawings.len(), 1, "four clicks place it");
+        let count = |t: &[String], s: &str| t.iter().filter(|x| x.as_str() == s).count();
+        let t = d.texts();
+        for s in ["a", "b", "c"] {
+            assert_eq!(count(&t, s), 1, "{s}");
+        }
     }
 
     /// A pitchfork's bar picks its style; its Levels panel turns levels on

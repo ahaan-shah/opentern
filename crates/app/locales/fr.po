@@ -1935,6 +1935,9 @@ msgstr "Effort"
 msgid "Elder Force Index"
 msgstr "Elder Force Index"
 
+msgid "Elliott correction wave (a-b-c)"
+msgstr "Vague de correction d'Elliott (a-b-c)"
+
 msgid "Elliott impulse wave (1-2-3-4-5)"
 msgstr "Vague d'impulsion d'Elliott (1-2-3-4-5)"
 

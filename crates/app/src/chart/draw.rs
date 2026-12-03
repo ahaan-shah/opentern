@@ -65,6 +65,8 @@ pub enum Tool {
     HeadShoulders,
     /// An Elliott impulse: the start and waves 1 to 5.
     ElliottImpulse,
+    /// An Elliott correction: the start and waves a, b and c.
+    ElliottCorrection,
     /// A wide, see-through brush.
     Highlighter,
     /// Text in a bubble pointing at a spot.
@@ -128,7 +130,7 @@ impl Group {
                 FlatTopBottom,
             ],
             Group::Fib => &[FibRetracement, FibExtension, FibTimeZone, Pitchfork],
-            Group::Patterns => &[Path, Triangle, Abcd, HeadShoulders, ElliottImpulse],
+            Group::Patterns => &[Path, Triangle, Abcd, HeadShoulders, ElliottImpulse, ElliottCorrection],
             Group::Forecast => &[
                 LongPosition,
                 ShortPosition,
@@ -155,7 +157,7 @@ impl Tool {
     }
 
     /// Every tool, in the toolbar's order (the groups, then the bottom ones).
-    pub const ALL: [Tool; 41] = {
+    pub const ALL: [Tool; 42] = {
         use Tool::*;
         [
             Cross,
@@ -180,6 +182,7 @@ impl Tool {
             Abcd,
             HeadShoulders,
             ElliottImpulse,
+            ElliottCorrection,
             LongPosition,
             ShortPosition,
             AnchoredVwap,
@@ -243,8 +246,8 @@ impl Tool {
             AnchoredVwap => "Alt Shift V",
             FixedRangeVolumeProfile => "Alt Shift G",
             AnchoredVolumeProfile => "Alt Shift A",
-            RegressionTrend | FlatTopBottom | FibTimeZone | Abcd | HeadShoulders | ElliottImpulse | Highlighter
-            | Callout | PriceLabel => "",
+            RegressionTrend | FlatTopBottom | FibTimeZone | Abcd | HeadShoulders | ElliottImpulse
+            | ElliottCorrection | Highlighter | Callout | PriceLabel => "",
         }
     }
 
@@ -289,6 +292,7 @@ impl Tool {
             Abcd => nt!("ABCD pattern"),
             HeadShoulders => nt!("Head and shoulders"),
             ElliottImpulse => nt!("Elliott impulse wave (1-2-3-4-5)"),
+            ElliottCorrection => nt!("Elliott correction wave (a-b-c)"),
             Highlighter => nt!("Highlighter"),
             Callout => nt!("Callout"),
             PriceLabel => nt!("Price label"),
@@ -336,6 +340,7 @@ impl Tool {
             Abcd => ph::WAVE_TRIANGLE,
             HeadShoulders => ph::MOUNTAINS,
             ElliottImpulse => ph::WAVE_SAWTOOTH,
+            ElliottCorrection => ph::WAVE_SQUARE,
             Highlighter => ph::HIGHLIGHTER,
             Callout => ph::CHAT_TEXT,
             PriceLabel => ph::TAG,
@@ -361,7 +366,7 @@ impl Tool {
             | AnchoredVolumeProfile
             | PriceLabel => 1,
             ParallelChannel | FibExtension | Pitchfork | Triangle | FlatTopBottom => 3,
-            Abcd => 4,
+            Abcd | ElliottCorrection => 4,
             ElliottImpulse => 6,
             HeadShoulders => 7,
             Path => usize::MAX,
@@ -931,7 +936,7 @@ impl DrawStyle {
                 fill: Rgba::hex(0x2962FF).transp(85),
                 ..d
             },
-            ElliottImpulse => DrawStyle {
+            ElliottImpulse | ElliottCorrection => DrawStyle {
                 color: Rgba::hex(0x2962FF),
                 ..d
             },
@@ -1972,12 +1977,18 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
                 }
             }
         }
-        ElliottImpulse if pts.len() >= 2 => {
+        ElliottImpulse | ElliottCorrection if pts.len() >= 2 => {
             for w in pts.windows(2) {
                 line(p, w[0], w[1], s, d.style.line);
             }
-            for k in 1..pts.len() {
-                tag(p, pts[k], peak(&pts, k), &k.to_string(), s.color, bg);
+            // The start has no label.
+            let names: &[&str] = if d.tool == ElliottImpulse {
+                &["1", "2", "3", "4", "5"]
+            } else {
+                &["a", "b", "c"]
+            };
+            for (k, name) in (1..pts.len()).zip(names) {
+                tag(p, pts[k], peak(&pts, k), name, s.color, bg);
             }
         }
         Callout if pts.len() >= 2 => {
@@ -2670,7 +2681,9 @@ pub fn hit(d: &Drawing, g: &Geo, p: Pos2) -> Option<Part> {
                 || near_seg(pts[1], pts[2])
                 || ForkGeo::of(d, &pts).is_some_and(|f| f.segments(d, r).into_iter().any(|(a, b)| near_seg(a, b)))
         }
-        Path | Brush | Abcd | HeadShoulders | ElliottImpulse => pts.windows(2).any(|w| near_seg(w[0], w[1])),
+        Path | Brush | Abcd | HeadShoulders | ElliottImpulse | ElliottCorrection => {
+            pts.windows(2).any(|w| near_seg(w[0], w[1]))
+        }
         Highlighter => {
             let reach = highlighter_width(&d.style) / 2.0 + 2.0;
             pts.windows(2).any(|w| dist_to_segment(p, w[0], w[1]) <= reach)

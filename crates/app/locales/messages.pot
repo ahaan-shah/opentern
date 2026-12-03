@@ -1935,6 +1935,9 @@ msgstr ""
 msgid "Elder Force Index"
 msgstr ""
 
+msgid "Elliott correction wave (a-b-c)"
+msgstr ""
+
 msgid "Elliott impulse wave (1-2-3-4-5)"
 msgstr ""
 

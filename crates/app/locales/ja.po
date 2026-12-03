@@ -1935,6 +1935,9 @@ msgstr "思考レベル"
 msgid "Elder Force Index"
 msgstr "エルダー勢力指数"
 
+msgid "Elliott correction wave (a-b-c)"
+msgstr "エリオット修正波 (a-b-c)"
+
 msgid "Elliott impulse wave (1-2-3-4-5)"
 msgstr "エリオット推進波 (1-2-3-4-5)"
 

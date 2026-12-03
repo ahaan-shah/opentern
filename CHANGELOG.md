@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### New
+- **Elliott correction wave (a-b-c).** Beside the impulse wave in the Patterns tools: click where the correction starts, then waves a, b and c.
 - **Drawing templates can keep the text.** Saving a template from a drawing with text on it (a trend line, a rectangle, a callout and the rest) offers **Keep text**: ticked, the template saves the text too and applying it puts the text back. It's off by default, so a template is the look alone unless you ask. Templates without text change only the look. Thanks to the author of pull request #32.
 - **Antigravity's usage limits in the agent panel.** Opening the usage card runs Antigravity's own `agy usage` and shows your weekly limit as a meter, with when it refreshes, like Claude's and Codex's. It only runs when you open the card. Needs agy 1.5.22 or newer.
 
