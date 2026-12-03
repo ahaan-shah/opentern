@@ -103,6 +103,7 @@ impl ChartSettings {
                 app.modal = Some(super::Modal::SaveTemplate {
                     kind: TemplateKind::Chart,
                     name: String::new(),
+                    keep_text: false,
                 });
                 ui.close();
             }

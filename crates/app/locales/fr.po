@@ -2691,6 +2691,9 @@ msgstr "Continuer à surveiller les alertes"
 msgid "Keep checking, even after a restart"
 msgstr "Continuer, même après un redémarrage"
 
+msgid "Keep text"
+msgstr "Garder le texte"
+
 msgid "Keep the tool"
 msgstr "Garder l’outil"
 

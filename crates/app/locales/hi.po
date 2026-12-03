@@ -2691,6 +2691,9 @@ msgstr "अलर्ट जाँचते रहें"
 msgid "Keep checking, even after a restart"
 msgstr "जाँचते रहें, रीस्टार्ट के बाद भी"
 
+msgid "Keep text"
+msgstr "टेक्स्ट रखें"
+
 msgid "Keep the tool"
 msgstr "टूल बना रहे"
 

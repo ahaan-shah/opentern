@@ -819,6 +819,7 @@ impl App {
             "save-template" => Some(Modal::SaveTemplate {
                 kind: TemplateKind::Indicators,
                 name: String::new(),
+                keep_text: false,
             }),
             s => s.strip_prefix("study:").and_then(|id| {
                 let uid = self.chart.studies.iter().find(|x| x.meta().id == id)?.uid;
@@ -957,14 +958,26 @@ impl App {
         }
     }
 
-    /// What a drawing template of this tool saves: the selected drawing's
-    /// look and text, else the look new drawings get.
-    fn drawing_template_now(&self, tool: Tool) -> DrawingTemplate {
+    /// The selected drawing of this tool, which a template of it is saved from.
+    fn drawing_for_template(&self, tool: Tool) -> Option<&Drawing> {
         self.chart_ui
             .draw
             .selected
             .and_then(|id| self.chart.drawings.iter().find(|d| d.id == id && d.tool == tool))
-            .map(DrawingTemplate::of)
+    }
+
+    /// The text a drawing template of this tool could keep, if there is any.
+    pub(crate) fn drawing_text_now(&self, tool: Tool) -> Option<&str> {
+        self.drawing_for_template(tool)
+            .map(|d| d.text.as_str())
+            .filter(|t| !t.trim().is_empty())
+    }
+
+    /// What a drawing template of this tool saves: the selected drawing's
+    /// look (and its text, when asked), else the look new drawings get.
+    fn drawing_template_now(&self, tool: Tool, keep_text: bool) -> DrawingTemplate {
+        self.drawing_for_template(tool)
+            .map(|d| DrawingTemplate::of(d, keep_text))
             .unwrap_or_else(|| DrawingTemplate {
                 style: self
                     .draw_styles
@@ -1254,7 +1267,8 @@ impl App {
         }
     }
 
-    pub fn save_template(&mut self, kind: TemplateKind, name: &str) {
+    /// `keep_text`: a drawing template keeps the drawing's text too.
+    pub fn save_template(&mut self, kind: TemplateKind, name: &str, keep_text: bool) {
         let json = match kind {
             TemplateKind::Chart => serde_json::to_string(&self.chart.style),
             TemplateKind::Indicators => serde_json::to_string(&StudyTemplate {
@@ -1262,8 +1276,8 @@ impl App {
                 studies: self.chart.saved_studies(),
                 panes: self.chart.panes.clone(),
             }),
-            // The selected drawing's look and text, else what new ones would get.
-            TemplateKind::Drawing(tool) => serde_json::to_string(&self.drawing_template_now(tool)),
+            // The selected drawing's look (and text, if kept), else what new ones would get.
+            TemplateKind::Drawing(tool) => serde_json::to_string(&self.drawing_template_now(tool, keep_text)),
         };
         if let Ok(j) = json
             && let Err(e) = self.store.save_template(&kind.key(), name, &j)

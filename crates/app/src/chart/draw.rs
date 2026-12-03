@@ -960,7 +960,7 @@ pub struct Drawing {
 }
 
 /// What a drawing template keeps: the look, and the text typed on the
-/// drawing. Its JSON is the style's with a `text` beside it, so templates
+/// drawing when the user chose to keep it. Its JSON is the style's with a `text` beside it, so templates
 /// from before the text was kept still read.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DrawingTemplate {
@@ -971,10 +971,12 @@ pub struct DrawingTemplate {
 }
 
 impl DrawingTemplate {
-    pub fn of(d: &Drawing) -> DrawingTemplate {
+    /// `d`'s look, and its text when `keep_text` (off by default in the
+    /// Save template dialog: most templates are for the look alone).
+    pub fn of(d: &Drawing, keep_text: bool) -> DrawingTemplate {
         DrawingTemplate {
             style: d.style.clone(),
-            text: d.text.clone(),
+            text: if keep_text { d.text.clone() } else { String::new() },
         }
     }
 

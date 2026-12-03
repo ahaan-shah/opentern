@@ -2691,6 +2691,9 @@ msgstr ""
 msgid "Keep checking, even after a restart"
 msgstr ""
 
+msgid "Keep text"
+msgstr ""
+
 msgid "Keep the tool"
 msgstr ""
 

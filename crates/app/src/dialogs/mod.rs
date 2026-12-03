@@ -37,6 +37,8 @@ pub enum Modal {
     SaveTemplate {
         kind: TemplateKind,
         name: String,
+        /// A drawing template: keep the drawing's text too.
+        keep_text: bool,
     },
     /// "Change interval": opened by typing a number.
     Interval(String),
@@ -197,7 +199,9 @@ impl App {
                     Modal::Study(s) => s.show(ui, self, &t),
                     Modal::ConfirmInputs(s) => s.show(ui, self, &t),
                     Modal::ChartSettings(s) => s.show(ui, self, &t),
-                    Modal::SaveTemplate { kind, name } => save_template(ui, self, &t, *kind, name),
+                    Modal::SaveTemplate { kind, name, keep_text } => {
+                        save_template(ui, self, &t, *kind, name, keep_text)
+                    }
                     Modal::Interval(text) => interval(ui, self, &t, text),
                     Modal::Alert(f) => f.show(ui, self, &t),
                     Modal::Providers(p) => p.show(ui, self, &t),
@@ -253,7 +257,14 @@ impl App {
     }
 }
 
-fn save_template(ui: &mut Ui, app: &mut App, t: &Theme, kind: TemplateKind, name: &mut String) -> Done {
+fn save_template(
+    ui: &mut Ui,
+    app: &mut App,
+    t: &Theme,
+    kind: TemplateKind,
+    name: &mut String,
+    keep_text: &mut bool,
+) -> Done {
     let title = match kind {
         TemplateKind::Chart => tr("Save chart template"),
         TemplateKind::Indicators => tr("Save indicator template"),
@@ -297,6 +308,13 @@ fn save_template(ui: &mut Ui, app: &mut App, t: &Theme, kind: TemplateKind, name
                 .color(t.warn),
             );
         }
+        // Offered only when the drawing has text; off, a template is the look alone.
+        if let TemplateKind::Drawing(tool) = kind
+            && app.drawing_text_now(tool).is_some()
+        {
+            ui.add_space(8.0);
+            crate::widgets::checkbox(ui, keep_text, tr("Keep text"));
+        }
         ui.add_space(14.0);
         // A row, not a right-to-left layout: that one takes all the height a
         // modal offers and stretched this dialog down the screen.
@@ -315,7 +333,7 @@ fn save_template(ui: &mut Ui, app: &mut App, t: &Theme, kind: TemplateKind, name
             )
             .clicked();
             if (ok || enter) && !name.trim().is_empty() {
-                app.save_template(kind, name.trim());
+                app.save_template(kind, name.trim(), *keep_text);
                 done = Done::Close;
             }
         });

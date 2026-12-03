@@ -849,6 +849,7 @@ impl App {
                     self.modal = Some(Modal::SaveTemplate {
                         kind: TemplateKind::Indicators,
                         name: String::new(),
+                        keep_text: false,
                     });
                     ui.close();
                 }

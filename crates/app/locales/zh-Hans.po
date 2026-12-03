@@ -2691,6 +2691,9 @@ msgstr "继续检查警报"
 msgid "Keep checking, even after a restart"
 msgstr "继续检查，重启后也不停"
 
+msgid "Keep text"
+msgstr "保留文字"
+
 msgid "Keep the tool"
 msgstr "保留工具"
 

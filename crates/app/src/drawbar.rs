@@ -327,6 +327,7 @@ impl App {
                 self.modal = Some(Modal::SaveTemplate {
                     kind: TemplateKind::Drawing(d.tool),
                     name: String::new(),
+                    keep_text: false,
                 });
                 return;
             }
@@ -1139,8 +1140,9 @@ mod tests {
         assert!(!d.app.draw_styles.contains_key(&Tool::FibRetracement));
     }
 
-    /// A template keeps the text typed on a drawing, for every tool; one
-    /// without text (or from before text was kept) leaves the drawing's own.
+    /// A template keeps the text typed on a drawing when "Keep text" is
+    /// ticked (off by default), for every tool; one without text (or from
+    /// before text was kept) leaves the drawing's own.
     #[test]
     fn drawing_templates_keep_the_text() {
         use crate::chart::draw::DrawingTemplate;
@@ -1153,18 +1155,42 @@ mod tests {
         let text = |d: &Driver| d.app.chart.drawings.iter().find(|x| x.id == id).unwrap().text.clone();
         d.app.chart_ui.draw.selected = Some(id);
         // Saved before it has any text, then with some, through the menu.
-        d.app.save_template(TemplateKind::Drawing(Tool::TrendLine), "Plain");
+        d.app
+            .save_template(TemplateKind::Drawing(Tool::TrendLine), "Plain", true);
         d.app.edit_drawing(id, |x| {
             x.text = "Support".into();
             x.style.width = 4;
         });
+        let save_as = |d: &mut Driver, name: &str, keep: bool| {
+            d.frame(vec![]);
+            open_templates(d);
+            let save = d.text_rect(tr("Save template as")).expect("Save template as").center();
+            d.click(save);
+            d.frame(vec![]);
+            d.frame(vec![Event::Text(name.into())]);
+            if keep {
+                let r = d.text_rect(tr("Keep text")).expect("Keep text offered").center();
+                d.click(r);
+            }
+            let ok = d.text_rect(tr("Save")).expect("Save").center();
+            d.click(ok);
+            assert!(d.app.modal.is_none(), "saved");
+        };
+        // Left as it is, the box keeps only the look.
+        save_as(&mut d, "Look", false);
+        let look = d.app.drawing_template(Tool::TrendLine, "Look").unwrap();
+        assert_eq!((look.style.width, look.text.as_str()), (4, ""));
+        save_as(&mut d, "Named", true);
+        // Not offered for a drawing without text.
+        d.app.edit_drawing(id, |x| x.text.clear());
         d.frame(vec![]);
         open_templates(&mut d);
         let save = d.text_rect(tr("Save template as")).expect("Save template as").center();
         d.click(save);
         d.frame(vec![]);
-        d.frame(vec![Event::Text("Named".into())]);
-        d.key(Key::Enter, Modifiers::NONE);
+        assert!(d.text_rect(tr("Keep text")).is_none());
+        d.key(Key::Escape, Modifiers::NONE);
+        d.frame(vec![]);
 
         // Applied by a click: the look and the text come back.
         d.app.edit_drawing(id, |x| {
@@ -1191,7 +1217,7 @@ mod tests {
             any.tool = tool;
             any.style = DrawStyle::for_tool(tool);
             any.text = "Note".into();
-            let t = DrawingTemplate::of(&any);
+            let t = DrawingTemplate::of(&any, true);
             let json = serde_json::to_string(&t).unwrap();
             assert_eq!(serde_json::from_str::<DrawingTemplate>(&json).unwrap(), t, "{tool:?}");
             let old = serde_json::to_string(&any.style).unwrap();

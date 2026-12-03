@@ -2691,6 +2691,9 @@ msgstr "アラートの監視を続ける"
 msgid "Keep checking, even after a restart"
 msgstr "再起動後も監視を続ける"
 
+msgid "Keep text"
+msgstr "テキストを保持"
+
 msgid "Keep the tool"
 msgstr "ツールを保持"
 

@@ -123,7 +123,8 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   (`group_drag`); `App::delete_selected_drawing` removes all with one undo. The bar
   becomes `several_bar` (count, one colour, lock, delete).
 - **Drawing templates** (the bar's Template menu): named `DrawingTemplate`s (the `DrawStyle`,
-  flattened, plus the drawing's `text`; one without text leaves the drawing's own) per tool in
+  flattened, plus the drawing's `text` only when "Keep text" is ticked in Save template, off by
+  default and offered only when the drawing has text; one without text leaves the drawing's own) per tool in
   `templates`, kind `drawing:<Tool::key()>` (`TemplateKind::Drawing`), apart from the
   starred style (kind `drawing`). Reset to default sets `DrawStyle::for_tool` and drops
   the starred style; named ones stay. Export and import carry them with no extra code.

@@ -2691,6 +2691,9 @@ msgstr "Alarme weiter prüfen"
 msgid "Keep checking, even after a restart"
 msgstr "Weiter prüfen, auch nach einem Neustart"
 
+msgid "Keep text"
+msgstr "Text behalten"
+
 msgid "Keep the tool"
 msgstr "Werkzeug behalten"
 

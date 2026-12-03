@@ -2691,6 +2691,9 @@ msgstr "Fortsätt bevaka larm"
 msgid "Keep checking, even after a restart"
 msgstr "Fortsätt bevaka, även efter omstart"
 
+msgid "Keep text"
+msgstr "Behåll text"
+
 msgid "Keep the tool"
 msgstr "Behåll verktyget"
 

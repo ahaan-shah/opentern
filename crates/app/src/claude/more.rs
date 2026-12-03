@@ -416,10 +416,13 @@ impl App {
                 match norm(st(a, "do")).as_str() {
                     "save" => {
                         let kind = TemplateKind::Drawing(d.tool);
-                        match serde_json::to_string(&crate::chart::draw::DrawingTemplate::of(&d)) {
+                        let keep = a.get("keep_text").and_then(Value::as_bool).unwrap_or(false);
+                        let tpl = crate::chart::draw::DrawingTemplate::of(&d, keep);
+                        match serde_json::to_string(&tpl) {
                             Ok(j) => {
                                 let _ = self.store.save_template(&kind.key(), name, &j);
-                                text(format!("Saved {}'s look and text as \"{name}\".", d.tool.name()))
+                                let what = if tpl.text.is_empty() { "look" } else { "look and text" };
+                                text(format!("Saved {}'s {what} as \"{name}\".", d.tool.name()))
                             }
                             Err(e) => error(e.to_string()),
                         }

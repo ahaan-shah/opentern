@@ -2691,6 +2691,9 @@ msgstr "Продолжать проверять оповещения"
 msgid "Keep checking, even after a restart"
 msgstr "Продолжать, даже после перезагрузки"
 
+msgid "Keep text"
+msgstr "Оставить текст"
+
 msgid "Keep the tool"
 msgstr "Оставить инструмент"
 
