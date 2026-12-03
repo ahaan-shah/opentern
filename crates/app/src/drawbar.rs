@@ -331,8 +331,8 @@ impl App {
                 return;
             }
             Some(Pick::Apply(name)) => {
-                if let Some(style) = self.drawing_template(d.tool, &name) {
-                    edit.style = style;
+                if let Some(tpl) = self.drawing_template(d.tool, &name) {
+                    tpl.apply(&mut edit);
                 }
             }
             Some(Pick::Delete(name)) => self.delete_template(TemplateKind::Drawing(d.tool), &name),
@@ -1013,6 +1013,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use crate::chart::draw::{DrawStyle, Tool};
+    use crate::dialogs::TemplateKind;
     use crate::drive::Driver;
     use crate::i18n::tr;
     use crate::icons::ph;
@@ -1102,7 +1103,7 @@ mod tests {
         d.key(Key::Enter, Modifiers::NONE);
         assert!(d.app.modal.is_none(), "saved");
         assert_eq!(
-            d.app.drawing_template(Tool::FibRetracement, "Swing"),
+            d.app.drawing_template(Tool::FibRetracement, "Swing").map(|t| t.style),
             Some(swing.clone())
         );
         // Not offered to the extension.
@@ -1131,8 +1132,72 @@ mod tests {
         d.app.on_exit_for_tests();
         std::mem::forget(d);
         let d = Driver::open(dir);
-        assert_eq!(d.app.drawing_template(Tool::FibRetracement, "Swing"), Some(swing));
+        assert_eq!(
+            d.app.drawing_template(Tool::FibRetracement, "Swing").map(|t| t.style),
+            Some(swing)
+        );
         assert!(!d.app.draw_styles.contains_key(&Tool::FibRetracement));
+    }
+
+    /// A template keeps the text typed on a drawing, for every tool; one
+    /// without text (or from before text was kept) leaves the drawing's own.
+    #[test]
+    fn drawing_templates_keep_the_text() {
+        use crate::chart::draw::DrawingTemplate;
+        let mut d = Driver::new("drawing-template-text");
+        d.pick(Tool::TrendLine);
+        d.click(d.at(0.3, 0.3));
+        d.click(d.at(0.6, 0.7));
+        d.key(Key::Escape, Modifiers::NONE);
+        let id = d.app.chart.drawings.last().expect("drawn").id;
+        let text = |d: &Driver| d.app.chart.drawings.iter().find(|x| x.id == id).unwrap().text.clone();
+        d.app.chart_ui.draw.selected = Some(id);
+        // Saved before it has any text, then with some, through the menu.
+        d.app.save_template(TemplateKind::Drawing(Tool::TrendLine), "Plain");
+        d.app.edit_drawing(id, |x| {
+            x.text = "Support".into();
+            x.style.width = 4;
+        });
+        d.frame(vec![]);
+        open_templates(&mut d);
+        let save = d.text_rect(tr("Save template as")).expect("Save template as").center();
+        d.click(save);
+        d.frame(vec![]);
+        d.frame(vec![Event::Text("Named".into())]);
+        d.key(Key::Enter, Modifiers::NONE);
+
+        // Applied by a click: the look and the text come back.
+        d.app.edit_drawing(id, |x| {
+            x.text = "Other".into();
+            x.style.width = 1;
+        });
+        d.app.chart_ui.draw.selected = Some(id);
+        d.frame(vec![]);
+        open_templates(&mut d);
+        let item = d.text_rect("Named").expect("listed").center();
+        d.click(item);
+        assert_eq!(text(&d), "Support");
+        assert_eq!(style(&d, id).width, 4);
+        // The one without text changes the look only.
+        let plain = d.app.drawing_template(Tool::TrendLine, "Plain").unwrap();
+        d.app.edit_drawing(id, |x| plain.apply(x));
+        assert_eq!(text(&d), "Support", "its own text stays");
+        assert_eq!(style(&d, id).width, DrawStyle::for_tool(Tool::TrendLine).width);
+
+        // Every tool's look and text make the round trip, and a template
+        // saved as a bare style (before text was kept) still reads.
+        let mut any = d.app.chart.drawings.last().unwrap().clone();
+        for tool in Tool::ALL {
+            any.tool = tool;
+            any.style = DrawStyle::for_tool(tool);
+            any.text = "Note".into();
+            let t = DrawingTemplate::of(&any);
+            let json = serde_json::to_string(&t).unwrap();
+            assert_eq!(serde_json::from_str::<DrawingTemplate>(&json).unwrap(), t, "{tool:?}");
+            let old = serde_json::to_string(&any.style).unwrap();
+            let old: DrawingTemplate = serde_json::from_str(&old).unwrap();
+            assert_eq!((old.style, old.text.as_str()), (any.style.clone(), ""), "{tool:?}");
+        }
     }
 
     /// Each newer tool is placed with its clicks (the highlighter by a
