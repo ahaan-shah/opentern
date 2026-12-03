@@ -8,7 +8,7 @@ or the right note in the same commit. `CLAUDE.md` only imports this file (`@AGEN
 so Claude Code reads it too. Sibling project and design reference: `~/projects/magpie`
 (read its `CLAUDE.md`; a lot is reused from it, see `docs/design.md` §3).
 
-**Status (Dec 2026, v0.3.13):** Phases 0–13 built and committed (one commit per phase, as the
+**Status (Dec 2026, v0.3.14):** Phases 0–13 built and committed (one commit per phase, as the
 maintainer asked), plus most loose ends. Phase 14 (ship) has started: the repo is
 public on GitHub (since v0.1.2, 21 Oct 2026); releases build for Linux, macOS and Windows.
 Read "Resume here" below first.
@@ -215,21 +215,18 @@ reaches `fstream.binance.com` and `ws.kraken.com` (Jio blocks the first and
 mostly resets the second). Not built (on purpose or for later): the exchange
 picker / "Combined" book, market Buy/Sell buttons, a Trades list.
 
-**Waiting on others (0.3.13 shipped 2 Dec 2026: Pine inputs as on TradingView with chart markers (PRs #21, #27), alerts on the price scale (#23), exact drawing coordinates (issue #25), "Scale price chart only" (issue #26)):**
-- **Issue #26** ("Scale price chart only") and **#25** (typed drawing coordinates):
-  built and shipped in 0.3.13; the maintainer asked not to close them (2 Dec 2026).
-  Leave them for the maintainer.
-- **PR #8** (`calc_on_order_fills`): their TradingView runs settled
-  closing_tick (fixed 1 Dec 2026). Still open in the oracle README in
-  `crates/pine/tests/oracles/order_fills/`: TradingView's 3 passes to our 4 on
-  the public repro bar (no trade changes). Their live take-profit miss awaits
-  a retest on 0.3.10 (PR #18 may explain it, unproven).
-- **Issue #15** (IBKR): EXT confirmed working on 0.3.10. The reporter sees
-  wrong volume on IBKR intraday bars; we asked (1 Dec 2026) for the history
-  reply's `volumeFactor`, one bar's volume in Opentern against TWS, and
-  whether live bars are off too. Likely cause: `ibkr.rs` ignores
-  `volumeFactor` (and maybe field 87's units). Don't ask for raw gateway
-  data: it's licensed to them and can carry their account number.
+**Waiting on others (0.3.14 shipped 3 Dec 2026; no issues or PRs open):**
+- **`calc_on_order_fills`** (PR #8 merged 27 Nov, follow-up PR #29 merged 2 Dec):
+  still open in the oracle README in `crates/pine/tests/oracles/order_fills/`:
+  TradingView's 3 passes to our 4 on the public repro bar (no trade changes).
+  The contributor's live take-profit miss awaits their retest.
+- **Issue #15** (IBKR, closed 1 Dec 2026): EXT works. The reporter saw wrong
+  volume on IBKR intraday bars; we asked for the history reply's
+  `volumeFactor`, one bar's volume in Opentern against TWS, and whether live
+  bars are off too. No answer yet; if one comes, it's on the closed issue.
+  Likely cause: `ibkr.rs` ignores `volumeFactor` (and maybe field 87's units).
+  Don't ask for raw gateway data: it's licensed to them and can carry their
+  account number.
 
 **What's left, in order:**
 1. **The maintainer's UI/UX feedback**, folded in iteratively. Use the Magpie-style
