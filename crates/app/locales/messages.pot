@@ -488,10 +488,19 @@ msgstr ""
 msgid "Antigravity asks before it edits files or runs commands."
 msgstr ""
 
-msgid "Antigravity doesn't share usage limits with apps. To see yours, run this in a terminal:"
+msgid "Antigravity couldn't be started."
+msgstr ""
+
+msgid "Antigravity didn't share your usage."
 msgstr ""
 
 msgid "Antigravity in the agent panel"
+msgstr ""
+
+msgid "Antigravity took too long to answer."
+msgstr ""
+
+msgid "Antigravity's answer couldn't be read."
 msgstr ""
 
 msgid "Antigravity's auto mode: it decides what's safe and asks when it isn't."
@@ -6109,6 +6118,9 @@ msgid "Up/Down"
 msgstr ""
 
 msgid "UpDown Length"
+msgstr ""
+
+msgid "Update Antigravity to see your usage here."
 msgstr ""
 
 msgid "Update available"

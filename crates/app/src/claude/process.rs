@@ -752,6 +752,8 @@ fn order(name: &str) -> u8 {
 /// A plain name for a usage window (Codex's are `w<minutes>`).
 /// A usage window's length, in minutes.
 pub fn window_minutes(name: &str) -> Option<i64> {
+    // "w10080@Gemini Models": a window of one of agy's model groups.
+    let name = name.split_once('@').map_or(name, |(w, _)| w);
     match name {
         "five_hour" => Some(300),
         n if n.starts_with("seven_day") => Some(10080),
@@ -760,6 +762,9 @@ pub fn window_minutes(name: &str) -> Option<i64> {
 }
 
 pub fn window_name(name: &str) -> String {
+    if let Some((w, group)) = name.split_once('@') {
+        return format!("{group} · {}", window_name(w));
+    }
     if let Some(m) = name.strip_prefix('w').and_then(|m| m.parse::<i64>().ok()) {
         return match m {
             300 => tr("5-hour limit").into(),

@@ -488,11 +488,20 @@ msgstr "Auf eine Frage antworten"
 msgid "Antigravity asks before it edits files or runs commands."
 msgstr "Antigravity fragt, bevor es Dateien bearbeitet oder Befehle ausführt."
 
-msgid "Antigravity doesn't share usage limits with apps. To see yours, run this in a terminal:"
-msgstr "Antigravity teilt seine Nutzungslimits nicht mit Apps. Um deine zu sehen, führe dies in einem Terminal aus:"
+msgid "Antigravity couldn't be started."
+msgstr "Antigravity konnte nicht gestartet werden."
+
+msgid "Antigravity didn't share your usage."
+msgstr "Antigravity hat deine Nutzung nicht mitgeteilt."
 
 msgid "Antigravity in the agent panel"
 msgstr "Antigravity im Agenten-Panel"
+
+msgid "Antigravity took too long to answer."
+msgstr "Antigravity hat zu lange für eine Antwort gebraucht."
+
+msgid "Antigravity's answer couldn't be read."
+msgstr "Die Antwort von Antigravity konnte nicht gelesen werden."
 
 msgid "Antigravity's auto mode: it decides what's safe and asks when it isn't."
 msgstr "Der Auto-Modus von Antigravity: Es entscheidet, was sicher ist, und fragt, wenn es das nicht ist."
@@ -6110,6 +6119,9 @@ msgstr "Auf/Ab"
 
 msgid "UpDown Length"
 msgstr "UpDown-Länge"
+
+msgid "Update Antigravity to see your usage here."
+msgstr "Aktualisiere Antigravity, um deine Nutzung hier zu sehen."
 
 msgid "Update available"
 msgstr "Update verfügbar"

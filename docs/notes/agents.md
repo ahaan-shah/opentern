@@ -340,18 +340,25 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   answered by `claude_mcp` on the UI thread; the connection waits (5 min cap).
   agy needs `--process-per-session` for HTTP MCP servers (its ACP docs; the
   `mcpCapabilities.http` flag shows only with it).
-- No usage windows: the usage card says "Antigravity doesn't share usage
-  limits with apps. To see yours, run this in a terminal:" (with the info icon)
-  and `agy usage` in the sign-in gate's copyable box (`login_box`; agy 1.5.22's
-  command, announced on X by an Antigravity account 2 Dec 2026) instead of
-  "Shows after your first message.". **The app never runs `agy usage` itself**:
-  Google's terms don't mention usage, and the only answer on it (Google's forum,
-  23 Nov 2026) said apps running the quota check for the user isn't supported
-  on consumer plans. Revisit if Google says otherwise. this chat's tokens still show (`usage_update`'s `used` = context,
+- **Usage windows come from `agy usage --json`** (agy 1.5.22+; `acp::usage`),
+  run when the user opens the usage card, never in the background or on a
+  timer. Terms: §6 (re-read 3 Dec 2026) allows "using the Antigravity CLI in
+  headless mode" and says nothing about quota; the user's own unmodified agy
+  signs itself in and the app never sees its tokens; an Antigravity team
+  member answered "yes" on X (2 Dec 2026) to T3 Code checking usage. That
+  replaces the forum answer of 23 Nov 2026 the app went by before (when the
+  card only showed the command to copy). `agy --version` comes first: older
+  agy has no `usage` and might take it for a prompt. Each group's buckets
+  become `Window`s (`weekly` → `w10080`; with several groups the name is
+  `w10080@<group>`, shown "Gemini Models · Weekly limit"), used = 1 −
+  `remaining_fraction`, saved as `agy_limits`. The card asks as it opens
+  (spinner until the first answer, then the last answer while a new one
+  comes; agy takes ~8 s), errors in plain words. Note: agy finds its
+  sign-in even with a throwaway HOME (the keyring), so `agy usage` from a
+  test reads the real account: use a stand-in `OPENTERN_AGY` script.
+  Still: `agent:antigravity,claude-menu:usage` also asks. This chat's tokens still show (`usage_update`'s `used` = context,
   the prompt reply's `usage`: input is `inputTokens` minus `cachedReadTokens`,
-  assumed to include them, unchecked). Why (ACP doesn't report them; agy shows quota only in its own
-  terminal, `/usage`, and getting it otherwise would mean using the sign-in
-  outside agy; agy 1.5.21 advertises no /usage to apps: its ACP commands are
+  assumed to include them, unchecked). ACP carries no quota (agy 1.5.21's ACP commands are
   goal, compact, schedule, browser, plan, grill-me, learn, agy-customizations,
   antigravity-guide, run-workflow, swarm). **Effort**: the session's
   `thought_level` option (agy 1.5.21's config options: `model`, `thought_level`,

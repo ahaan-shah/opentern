@@ -197,6 +197,9 @@ struct Saved {
     codex_limits: Vec<Window>,
     #[serde(default)]
     agy_model: String,
+    /// Antigravity's quota, as `agy usage` last gave it.
+    #[serde(default)]
+    agy_limits: Vec<Window>,
     /// Antigravity's models as its last session listed them.
     #[serde(default)]
     agy_models: Vec<(String, String)>,
@@ -261,6 +264,11 @@ pub struct Claude {
     pub agy_model: String,
     pub agy_models: Vec<(String, String)>,
     agy_cli: Option<Option<PathBuf>>,
+    /// Antigravity's quota (`acp::usage`, asked when the usage card opens),
+    /// the answer on its way, and why the last ask failed.
+    pub agy_limits: Vec<Window>,
+    agy_usage_rx: Option<crossbeam_channel::Receiver<Result<Vec<Window>, String>>>,
+    agy_usage_error: Option<String>,
     /// When the picker first showed (its entrance).
     picker_shown: Option<f64>,
     /// Codex's model list, while it's being fetched.
@@ -459,8 +467,8 @@ impl Claude {
         match a {
             Agent::Claude => &self.limits,
             Agent::Codex => &self.codex_limits,
-            // agy doesn't report usage limits over ACP.
-            Agent::Antigravity => &[],
+            // Not over ACP: `agy usage`, when the card opens.
+            Agent::Antigravity => &self.agy_limits,
         }
     }
 
@@ -734,6 +742,7 @@ impl App {
         c.claude_models = s.claude_models;
         c.codex_limits = s.codex_limits;
         c.agy_model = s.agy_model;
+        c.agy_limits = s.agy_limits;
         c.agy_models = s.agy_models;
         c.last = s.last.into_iter().collect();
         c.defaults = s.defaults.into_iter().collect();
@@ -766,6 +775,7 @@ impl App {
             claude_models: c.claude_models.clone(),
             codex_limits: c.codex_limits.clone(),
             agy_model: c.agy_model.clone(),
+            agy_limits: c.agy_limits.clone(),
             agy_models: c.agy_models.clone(),
             last: c.last.iter().map(|(a, id)| (*a, *id)).collect(),
             defaults: c.defaults.iter().map(|(a, m)| (*a, m.clone())).collect(),
@@ -1814,6 +1824,11 @@ impl App {
                     t.accent
                 };
                 let usage = style::usage_button(ui, t, used, fill, 34.0);
+                let opened = usage.clicked() || self.claude.still_menu.as_deref() == Some("usage");
+                if opened && agent == Agent::Antigravity {
+                    self.claude_agy_usage();
+                }
+                self.claude_agy_usage_answer();
                 self.claude_still_menu(ui, &usage, "usage");
                 egui::Popup::menu(&usage)
                     // Under the header's right edge, so it stays in the pane.
@@ -3007,6 +3022,39 @@ self.claude.footer.push(resp.rect);
         }
     }
 
+    /// Asks `agy usage` for Antigravity's quota (the user opened the usage
+    /// card; never in the background).
+    fn claude_agy_usage(&mut self) {
+        if self.claude.agy_usage_rx.is_some() {
+            return;
+        }
+        let Some(exe) = self.claude.cli_for(Agent::Antigravity) else {
+            return;
+        };
+        let (tx, rx) = crossbeam_channel::bounded(1);
+        let ctx = self.egui_ctx.clone();
+        let _ = std::thread::Builder::new().name("agy-usage".into()).spawn(move || {
+            let _ = tx.send(acp::usage(&exe));
+            ctx.request_repaint();
+        });
+        self.claude.agy_usage_rx = Some(rx);
+    }
+
+    fn claude_agy_usage_answer(&mut self) {
+        let Some(answer) = self.claude.agy_usage_rx.as_ref().and_then(|rx| rx.try_recv().ok()) else {
+            return;
+        };
+        self.claude.agy_usage_rx = None;
+        match answer {
+            Ok(ws) => {
+                self.claude.agy_limits = ws;
+                self.claude.agy_usage_error = None;
+                self.claude_save();
+            }
+            Err(e) => self.claude.agy_usage_error = Some(e),
+        }
+    }
+
     /// Opens a composer menu for a screenshot, once the composer has been
     /// laid out (menus anchor to its top edge).
     fn claude_still_menu(&mut self, ui: &Ui, resp: &egui::Response, name: &str) {
@@ -3024,26 +3072,23 @@ self.claude.footer.push(resp.rect);
                 let agent = self.claude.current();
                 let limits = self.claude.limits_for(agent);
                 if agent == Agent::Antigravity {
-                    // agy doesn't send the account's limits to apps (`acp.rs`).
-                    ui.horizontal_top(|ui| {
-                        ui.spacing_mut().item_spacing.x = 8.0;
-                        ui.label(RichText::new(ph::INFO).color(t.text3).size(14.0));
-                        ui.add(
-                            egui::Label::new(
-                                RichText::new(tr(
-                                    "Antigravity doesn't share usage limits with apps. To see yours, run this in a terminal:",
-                                ))
-                                .color(t.text2)
-                                .size(12.0),
-                            )
-                            .wrap(),
-                        );
-                    });
-                    // `agy usage` (agy 1.5.22): the user runs it, as Google's
-                    // terms allow; the app never runs it for them.
-                    ui.add_space(4.0);
-                    let w = ui.available_width();
-                    login_box(ui, t, "agy usage", w, egui::Id::new("agy-usage-copy"));
+                    // Full width from the first frame (the popup keeps its
+                    // first size), so the meters fit when they arrive.
+                    ui.set_min_width(ui.available_width());
+                    // From `agy usage`, asked as the card opened.
+                    let asking = self.claude.agy_usage_rx.is_some();
+                    if let Some(e) = self.claude.agy_usage_error.as_ref().filter(|_| !asking) {
+                        ui.horizontal_top(|ui| {
+                            ui.spacing_mut().item_spacing.x = 8.0;
+                            ui.label(RichText::new(ph::INFO).color(t.text3).size(14.0));
+                            ui.add(egui::Label::new(RichText::new(e).color(t.text2).size(12.0)).wrap());
+                        });
+                        if !limits.is_empty() {
+                            ui.add_space(8.0);
+                        }
+                    } else if asking && limits.is_empty() {
+                        ui.vertical_centered(|ui| agent::spinner(ui, 18.0, agent, agent.tint(t)));
+                    }
                 } else if limits.is_empty() {
                     ui.label(
                         RichText::new(tr("Shows after your first message."))

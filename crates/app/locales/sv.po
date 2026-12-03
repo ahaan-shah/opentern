@@ -488,11 +488,20 @@ msgstr "Svara på en fråga"
 msgid "Antigravity asks before it edits files or runs commands."
 msgstr "Antigravity frågar innan det ändrar filer eller kör kommandon."
 
-msgid "Antigravity doesn't share usage limits with apps. To see yours, run this in a terminal:"
-msgstr "Antigravity delar inte sina användningsgränser med appar. Kör detta i en terminal för att se dina:"
+msgid "Antigravity couldn't be started."
+msgstr "Antigravity kunde inte startas."
+
+msgid "Antigravity didn't share your usage."
+msgstr "Antigravity delade inte din användning."
 
 msgid "Antigravity in the agent panel"
 msgstr "Antigravity i agentpanelen"
+
+msgid "Antigravity took too long to answer."
+msgstr "Antigravity tog för lång tid att svara."
+
+msgid "Antigravity's answer couldn't be read."
+msgstr "Antigravitys svar kunde inte läsas."
 
 msgid "Antigravity's auto mode: it decides what's safe and asks when it isn't."
 msgstr "Antigravitys autoläge: det avgör vad som är säkert och frågar när det inte är det."
@@ -6110,6 +6119,9 @@ msgstr "Upp/ned"
 
 msgid "UpDown Length"
 msgstr "UpDown-längd"
+
+msgid "Update Antigravity to see your usage here."
+msgstr "Uppdatera Antigravity för att se din användning här."
 
 msgid "Update available"
 msgstr "Uppdatering finns"

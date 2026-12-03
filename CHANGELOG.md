@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### New
+- **Antigravity's usage limits in the agent panel.** Opening the usage card runs Antigravity's own `agy usage` and shows your weekly limit as a meter, with when it refreshes, like Claude's and Codex's. It only runs when you open the card. Needs agy 1.5.22 or newer.
+
 ### Fixed
 - **No false price gap where Yahoo adjusted a split only part of the way back.** Yahoo sometimes adjusts prices for a split or bonus only back to the start of that year, so the chart dropped (or jumped) by the split's ratio on an ordinary day: TRENT on 1 Jan 2026, CONCOR on 1 Jan 2025, GPIL and MOTILALOFS on 1 Jan 2024. Opentern now finishes the adjustment, and leaves real moves and Yahoo's one-day bad prints alone.
 

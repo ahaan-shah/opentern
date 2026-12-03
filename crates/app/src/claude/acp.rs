@@ -33,7 +33,8 @@
 //! - `clientInfo` names Opentern truthfully.
 
 use super::effort::Model;
-use super::process::{Event, Launch, Mode, Usage};
+use super::process::{Event, Launch, Mode, Usage, Window};
+use crate::i18n::tr;
 use crossbeam_channel::{Receiver, Sender, bounded, unbounded};
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -1281,9 +1282,159 @@ fn serve(
     }
 }
 
+/// The account's quota, from the user's own `agy usage --json` (agy
+/// 1.5.22+): Google's terms allow the unmodified CLI headless, and it signs
+/// in by itself; the app never sees its tokens. Run only when the user
+/// opens the usage card, never in the background. Older agy has no such
+/// command (and might take "usage" for a prompt), so the version comes first.
+pub fn usage(exe: &std::path::Path) -> Result<Vec<Window>, String> {
+    let version = run(exe, &["--version"], Duration::from_secs(10))?;
+    if !version_at_least(&version, (1, 5, 22)) {
+        return Err(tr("Update Antigravity to see your usage here.").into());
+    }
+    let out = run(exe, &["usage", "--json"], Duration::from_secs(30))?;
+    let v: Value =
+        serde_json::from_str(out.trim()).map_err(|_| tr("Antigravity's answer couldn't be read.").to_string())?;
+    parse_usage(&v)
+}
+
+/// The windows in `agy usage --json`'s answer: each group's buckets, as
+/// used (1 − remaining) and when they refresh.
+fn parse_usage(v: &Value) -> Result<Vec<Window>, String> {
+    if v["status"].as_str() != Some("SUCCESS") {
+        return Err(v["error"]
+            .as_str()
+            .or(v["response"].as_str())
+            .map(|e| e.trim().to_string())
+            .filter(|e| !e.is_empty())
+            .unwrap_or_else(|| tr("Antigravity didn't share your usage.").into()));
+    }
+    let groups = v["command"]["data"]["groups"].as_array().cloned().unwrap_or_default();
+    let several = groups.len() > 1;
+    let mut out = Vec::new();
+    for g in &groups {
+        for b in g["buckets"].as_array().into_iter().flatten() {
+            let Some(left) = b["remaining_fraction"].as_f64() else {
+                continue;
+            };
+            let base = match b["window"].as_str() {
+                Some("weekly") => "w10080".to_string(),
+                Some("daily") => "w1440".to_string(),
+                Some("monthly") => "w43200".to_string(),
+                _ => b["name"].as_str().unwrap_or("").to_string(),
+            };
+            let group = g["name"].as_str().unwrap_or("");
+            out.push(Window {
+                name: if several && !group.is_empty() {
+                    format!("{base}@{group}")
+                } else {
+                    base
+                },
+                used: (1.0 - left).clamp(0.0, 1.0),
+                resets: b["reset_time"]
+                    .as_str()
+                    .and_then(|t| t.parse::<jiff::Timestamp>().ok())
+                    .map_or(0, |t| t.as_second()),
+            });
+        }
+    }
+    if out.is_empty() {
+        return Err(tr("Antigravity didn't share your usage.").into());
+    }
+    Ok(out)
+}
+
+/// "1.5.22" (or "agy 1.5.22 …") is at least `min`.
+fn version_at_least(text: &str, min: (u64, u64, u64)) -> bool {
+    text.split_whitespace()
+        .find_map(|w| {
+            let mut n = w.trim_start_matches('v').split('.').map(|p| p.parse::<u64>().ok());
+            Some((n.next()??, n.next()??, n.next().flatten().unwrap_or(0)))
+        })
+        .is_some_and(|v| v >= min)
+}
+
+/// One short agy command (not `acp`), its output once it exits; killed
+/// after `limit`.
+fn run(exe: &std::path::Path, args: &[&str], limit: Duration) -> Result<String, String> {
+    let mut cmd = Command::new(exe);
+    cmd.args(args);
+    super::process::not_nested(&mut cmd);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    let mut child = cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|_| tr("Antigravity couldn't be started.").to_string())?;
+    let mut sout = child.stdout.take().expect("piped");
+    let reader = std::thread::spawn(move || {
+        let mut s = String::new();
+        let _ = sout.read_to_string(&mut s);
+        s
+    });
+    let start = std::time::Instant::now();
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(s)) => break s,
+            Ok(None) if start.elapsed() < limit => std::thread::sleep(Duration::from_millis(50)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(tr("Antigravity took too long to answer.").into());
+            }
+        }
+    };
+    let out = reader.join().unwrap_or_default();
+    // `agy usage --json` reports its own failures in its JSON.
+    if !status.success() && !out.trim_start().starts_with('{') {
+        return Err(tr("Antigravity didn't share your usage.").into());
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn usage_is_read_from_agy_usage_json() {
+        // agy 1.5.22's answer, trimmed.
+        let v = json!({"conversation_id":"","status":"SUCCESS","response":"Gemini Models\tWeekly Limit Remaining\t90%\t2026-12-08T10:48:01Z\n",
+            "command":{"name":"usage","data":{"description":"…","groups":[{"name":"Gemini Models","description":"…",
+            "buckets":[{"id":"gemini-weekly","name":"Weekly Limit Remaining","window":"weekly",
+            "remaining_fraction":0.8996415734291077,"reset_time":"2026-12-08T10:48:01Z"}]}]}}});
+        let w = parse_usage(&v).unwrap();
+        assert_eq!(w.len(), 1);
+        assert_eq!(w[0].name, "w10080");
+        assert!((w[0].used - 0.1003584265708923).abs() < 1e-12);
+        assert_eq!(w[0].resets, 1_796_726_881);
+        // Two groups: each window names its group.
+        let mut two = v.clone();
+        let g = two["command"]["data"]["groups"][0].clone();
+        let mut other = g.clone();
+        other["name"] = json!("Other Models");
+        two["command"]["data"]["groups"] = json!([g, other]);
+        let w = parse_usage(&two).unwrap();
+        assert_eq!(w[1].name, "w10080@Other Models");
+        // A failure says what agy said; an empty answer is an error too.
+        let err = json!({"status":"ERROR","error":"Not signed in"});
+        assert_eq!(parse_usage(&err).unwrap_err(), "Not signed in");
+        assert!(parse_usage(&json!({"status":"SUCCESS","command":{"data":{"groups":[]}}})).is_err());
+    }
+
+    #[test]
+    fn only_agy_with_the_usage_command_is_asked() {
+        assert!(version_at_least("1.5.22", (1, 5, 22)));
+        assert!(version_at_least("agy 1.6.0 (abc)", (1, 5, 22)));
+        assert!(version_at_least("v2.0", (1, 5, 22)));
+        assert!(!version_at_least("1.5.21", (1, 5, 22)));
+        assert!(!version_at_least("unknown", (1, 5, 22)));
+    }
 
     #[test]
     fn permission_answers_pick_agys_options() {

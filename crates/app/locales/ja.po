@@ -488,11 +488,20 @@ msgstr "質問に答える"
 msgid "Antigravity asks before it edits files or runs commands."
 msgstr "Antigravity はファイルの編集やコマンドの実行の前に確認します。"
 
-msgid "Antigravity doesn't share usage limits with apps. To see yours, run this in a terminal:"
-msgstr "Antigravity は利用上限をアプリに共有しません。自分の上限を見るには、ターミナルでこれを実行します:"
+msgid "Antigravity couldn't be started."
+msgstr "Antigravity を起動できませんでした。"
+
+msgid "Antigravity didn't share your usage."
+msgstr "Antigravity から使用量を取得できませんでした。"
 
 msgid "Antigravity in the agent panel"
 msgstr "エージェントパネルに Antigravity"
+
+msgid "Antigravity took too long to answer."
+msgstr "Antigravity の応答に時間がかかりすぎました。"
+
+msgid "Antigravity's answer couldn't be read."
+msgstr "Antigravity の応答を読み取れませんでした。"
 
 msgid "Antigravity's auto mode: it decides what's safe and asks when it isn't."
 msgstr "Antigravity の自動モード：安全かどうかを自分で判断し、安全でないときは確認します。"
@@ -6110,6 +6119,9 @@ msgstr "上/下"
 
 msgid "UpDown Length"
 msgstr "UpDown 期間"
+
+msgid "Update Antigravity to see your usage here."
+msgstr "ここで使用量を見るには Antigravity を更新してください。"
 
 msgid "Update available"
 msgstr "更新があります"
