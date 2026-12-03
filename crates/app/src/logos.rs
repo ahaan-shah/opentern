@@ -1143,6 +1143,14 @@ fn badge(s: &Symbol) -> Option<(Color32, &'static str)> {
             "N225" | "NI225" => (rgb(0xBC002D), "225"),
             _ => return None,
         }),
+        // The stock index futures wear their index's badge, as on TradingView.
+        AssetKind::Futures => Some(match t.trim_end_matches("1!") {
+            "ES" | "MES" => (rgb(0xC8102E), "500"),
+            "NQ" | "MNQ" => (rgb(0x0091C8), "100"),
+            "YM" | "MYM" => (rgb(0x0B3D91), "30"),
+            "RTY" | "M2K" => (rgb(0x6D2077), "2K"),
+            _ => return None,
+        }),
         // Ones we have no drawing for.
         AssetKind::Commodity if opentern_core::commodity_of(s).is_none() => Some((rgb(0x5B6472), ph::BARN)),
         _ => None,
@@ -1278,6 +1286,19 @@ mod tests {
                 None => assert!(badge(&s).is_some(), "{} has no icon", s.id),
             }
         }
+        // Every future has a flag or its index's badge.
+        for s in opentern_core::futures() {
+            assert!(
+                flag_of(&s).is_some() != badge(&s).is_some(),
+                "{}: one icon, flag or badge",
+                s.id
+            );
+        }
+        let es = opentern_core::futures()
+            .into_iter()
+            .find(|s| s.id == opentern_core::ES_FUTURES)
+            .unwrap();
+        assert_eq!(badge(&es).map(|b| b.1), Some("500"));
     }
 
     /// Downloaded logos, mangled: every kind still gives a picture or

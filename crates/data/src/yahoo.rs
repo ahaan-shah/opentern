@@ -75,10 +75,14 @@ pub fn ticker(id: &str) -> String {
         ("BMFBOVESPA", t) => format!("{t}.SA"),
         ("FX", t) => format!("{t}=X"),
         // Commodities: TradingView's continuous contract → Yahoo's front month.
-        ("COMEX" | "NYMEX" | "CBOT" | "CME" | "ICEUS" | "ICEEUR", t) if t.ends_with("1!") => match &t[..t.len() - 2] {
-            "BRN" => "BZ=F".into(),
-            root => format!("{root}=F"),
-        },
+        ("COMEX" | "NYMEX" | "CBOT" | "CME" | "CME_MINI" | "CBOT_MINI" | "ICEUS" | "ICEEUR", t)
+            if t.ends_with("1!") =>
+        {
+            match &t[..t.len() - 2] {
+                "BRN" => "BZ=F".into(),
+                root => format!("{root}=F"),
+            }
+        }
         (_, t) => t.into(),
     }
 }
@@ -1334,6 +1338,12 @@ mod tests {
         assert_eq!(id_for("CMX", "GC=F"), "COMEX:GC1!");
         assert_eq!(ticker("CBOT:ZQ1!"), "ZQ=F");
         assert_eq!(id_for("CBT", "ZQ=F"), "CBOT:ZQ1!");
+        // The E-minis (Yahoo tags them CME and CBT, as its search does).
+        assert_eq!(ticker("CME_MINI:ES1!"), "ES=F");
+        assert_eq!(ticker("CBOT_MINI:YM1!"), "YM=F");
+        assert_eq!(id_for("CME", "NQ=F"), "CME_MINI:NQ1!");
+        assert_eq!(id_for("CBT", "YM=F"), "CBOT_MINI:YM1!");
+        assert_eq!(id_for("CME", "RTY=F"), "CME_MINI:RTY1!");
         assert_eq!(ticker("FX:EURUSD"), "EURUSD=X");
         assert_eq!(id_for("NSI", "RELIANCE.NS"), "NSE:RELIANCE");
         assert_eq!(id_for("NSI", "^NSEI"), "NSE:NIFTY");

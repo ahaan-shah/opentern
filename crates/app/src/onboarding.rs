@@ -92,7 +92,9 @@ impl Market {
             timezone: match id.split(':').next() {
                 Some("NSE" | "BSE") => "Asia/Kolkata",
                 Some(opentern_core::b3::EXCHANGE) => opentern_core::b3::TIMEZONE,
-                Some("NASDAQ" | "NYSE" | "AMEX" | "COMEX" | "NYMEX" | "ICEEUR" | "CBOT") => "America/New_York",
+                Some("NASDAQ" | "NYSE" | "AMEX" | "COMEX" | "NYMEX" | "ICEEUR" | "CBOT" | "CME_MINI" | "CBOT_MINI") => {
+                    "America/New_York"
+                }
                 _ => "UTC",
             }
             .into(),

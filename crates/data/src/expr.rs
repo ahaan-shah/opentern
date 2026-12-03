@@ -307,7 +307,8 @@ pub fn guess_currency(id: &str) -> String {
     match ex {
         "NSE" | "BSE" => "INR".into(),
         opentern_core::b3::EXCHANGE => "BRL".into(),
-        "AMEX" | "NASDAQ" | "NYSE" | "ARCA" | "BATS" | "CBOE" | "COMEX" | "NYMEX" | "CBOT" | "CME" => "USD".into(),
+        "AMEX" | "NASDAQ" | "NYSE" | "ARCA" | "BATS" | "CBOE" | "COMEX" | "NYMEX" | "CBOT" | "CME" | "CME_MINI"
+        | "CBOT_MINI" => "USD".into(),
         "FX" | "OANDA" if t.replace('_', "").len() == 6 => t.replace('_', "")[3..].to_string(),
         "BINANCE" | "BYBIT" | "OKX" | "COINBASE" | "KRAKEN" | "HYPERLIQUID" => {
             let t = t.replace(['-', '/'], "");

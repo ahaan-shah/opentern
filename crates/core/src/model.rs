@@ -333,18 +333,31 @@ pub fn commodities() -> Vec<Symbol> {
 /// served by Yahoo's front month (`ZQ=F`). Hours like the commodities'.
 pub const FED_FUNDS_FUTURES: &str = "CBOT:ZQ1!";
 
+/// The US stock index futures (E-minis), on CME Globex nearly round the clock.
+pub const ES_FUTURES: &str = "CME_MINI:ES1!";
+pub const NQ_FUTURES: &str = "CME_MINI:NQ1!";
+pub const YM_FUTURES: &str = "CBOT_MINI:YM1!";
+pub const RTY_FUTURES: &str = "CME_MINI:RTY1!";
+
 pub fn futures() -> Vec<Symbol> {
-    vec![Symbol {
-        id: FED_FUNDS_FUTURES.into(),
-        // Priced as 100 minus the month's average rate; CBOT's tick for the
-        // front month is a quarter of a basis point.
-        description: "30-Day Fed Funds Futures".into(),
+    let s = |id: &str, description: &str, tick_size| Symbol {
+        id: id.into(),
+        description: description.into(),
         kind: AssetKind::Futures,
         currency: "USD".into(),
-        tick_size: 0.0025,
+        tick_size,
         min_qty: 0.0,
         timezone: "America/New_York".into(),
-    }]
+    };
+    vec![
+        // Priced as 100 minus the month's average rate; CBOT's tick for the
+        // front month is a quarter of a basis point.
+        s(FED_FUNDS_FUTURES, "30-Day Fed Funds Futures", 0.0025),
+        s(ES_FUTURES, "E-mini S&P 500 Futures", 0.25),
+        s(NQ_FUTURES, "E-mini Nasdaq-100 Futures", 0.25),
+        s(YM_FUTURES, "E-mini Dow Futures", 1.0),
+        s(RTY_FUTURES, "E-mini Russell 2000 Futures", 0.1),
+    ]
 }
 
 /// Indices, rates and volatility, served by Yahoo: (our id, Yahoo's
@@ -525,6 +538,47 @@ pub fn search_aliases(id: &str) -> &'static [&'static str] {
             "FED FUNDS FUTURE",
             "30-DAY FED FUNDS",
             "30 DAY FED FUNDS",
+        ],
+        ES_FUTURES => &[
+            "ES",
+            "ES=F",
+            "ES1",
+            "E-MINI S&P",
+            "E-MINI S&P 500",
+            "EMINI S&P",
+            "S&P FUTURES",
+            "S&P 500 FUTURES",
+            "SPX FUTURES",
+        ],
+        NQ_FUTURES => &[
+            "NQ",
+            "NQ=F",
+            "NQ1",
+            "E-MINI NASDAQ",
+            "E-MINI NASDAQ-100",
+            "EMINI NASDAQ",
+            "NASDAQ FUTURES",
+            "NASDAQ 100 FUTURES",
+            "NDX FUTURES",
+        ],
+        YM_FUTURES => &[
+            "YM",
+            "YM=F",
+            "YM1",
+            "E-MINI DOW",
+            "EMINI DOW",
+            "DOW FUTURES",
+            "DOW JONES FUTURES",
+        ],
+        RTY_FUTURES => &[
+            "RTY",
+            "RTY=F",
+            "RTY1",
+            "E-MINI RUSSELL",
+            "E-MINI RUSSELL 2000",
+            "EMINI RUSSELL",
+            "RUSSELL FUTURES",
+            "RUSSELL 2000 FUTURES",
         ],
         _ => &[],
     }

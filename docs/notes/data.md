@@ -190,6 +190,11 @@ a pair with fewer.
   Tick 0.0025 (CBOT's front month), hours and the 10-minute delay like the commodities,
   the US flag as its icon, search aliases "ZQ", "ZQ=F", "fed funds futures". Before
   this, `ZQ=F` opened only as a raw Yahoo ticker (no name, wrong tick, no delay tag).
+- **Stock index futures** (Dec 2026): `CME_MINI:ES1!`, `NQ1!`, `RTY1!` and
+  `CBOT_MINI:YM1!` (TradingView's names) in `opentern_core::futures()`, from Yahoo's
+  `ES=F` etc. (search tags them `CME`/`CBT`; `id_for` maps them back). Ticks 0.25,
+  0.25, 1, 0.1; hours as the commodities' (`CME_MINI`/`CBOT_MINI` → `Market::Forex`);
+  the 10-minute delay by kind. Icons: their index's badge (`logos::badge`).
 - **Perpetuals** (`….P`, TradingView's name): `Binance::perp()` (fapi; its
   market streams are under `/market/ws/` since late 2026: the old `/ws/`
   path connects and sends nothing), `Bybit::perp()` (`category=linear`),

@@ -178,7 +178,8 @@ impl Market {
             "FX" | "OANDA" => Market::Forex,
             // Commodity futures trade nearly round the clock, Sunday evening
             // to Friday evening New York, like forex.
-            "COMEX" | "NYMEX" | "CBOT" | "CME" | "ICEUS" | "ICEEUR" => Market::Forex,
+            // So do the stock index ones (E-minis).
+            "COMEX" | "NYMEX" | "CBOT" | "CME" | "CME_MINI" | "CBOT_MINI" | "ICEUS" | "ICEEUR" => Market::Forex,
             "BINANCE" | "BYBIT" | "OKX" | "COINBASE" | "KRAKEN" | "HYPERLIQUID" => Market::Crypto,
             // IBKR:AAPL: a US stock, smart-routed (`opentern_data::ibkr`).
             "IBKR" if matches!(kind, AssetKind::Stock | AssetKind::Fund) => Market::Us,
