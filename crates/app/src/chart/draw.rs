@@ -959,6 +959,34 @@ pub struct Drawing {
     pub hidden: bool,
 }
 
+/// What a drawing template keeps: the look, and the text typed on the
+/// drawing. Its JSON is the style's with a `text` beside it, so templates
+/// from before the text was kept still read.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct DrawingTemplate {
+    #[serde(flatten)]
+    pub style: DrawStyle,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub text: String,
+}
+
+impl DrawingTemplate {
+    pub fn of(d: &Drawing) -> DrawingTemplate {
+        DrawingTemplate {
+            style: d.style.clone(),
+            text: d.text.clone(),
+        }
+    }
+
+    /// Puts the look and the text on `d`. One without text leaves `d`'s own.
+    pub fn apply(self, d: &mut Drawing) {
+        d.style = self.style;
+        if !self.text.is_empty() {
+            d.text = self.text;
+        }
+    }
+}
+
 /// What part of a drawing the pointer is on.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Part {

@@ -1,7 +1,7 @@
 //! The app: owns the workspace, theme, updater, data hub, the chart and the
 //! window arrangement, and runs each frame behind a crash shield.
 
-use crate::chart::draw::{DrawStyle, Drawing, Tool};
+use crate::chart::draw::{DrawStyle, Drawing, DrawingTemplate, Tool};
 use crate::chart::style::ChartStyle;
 use crate::chart::ui::{Action, ChartUi};
 use crate::chart::{Chart, StudyDefault, StudyLook, StudyTemplate};
@@ -957,20 +957,26 @@ impl App {
         }
     }
 
-    /// The style a drawing template of this tool saves: the selected
-    /// drawing's, else the one new drawings get.
-    fn drawing_style_now(&self, tool: Tool) -> DrawStyle {
+    /// What a drawing template of this tool saves: the selected drawing's
+    /// look and text, else the look new drawings get.
+    fn drawing_template_now(&self, tool: Tool) -> DrawingTemplate {
         self.chart_ui
             .draw
             .selected
             .and_then(|id| self.chart.drawings.iter().find(|d| d.id == id && d.tool == tool))
-            .map(|d| d.style.clone())
-            .or_else(|| self.draw_styles.get(&tool).cloned())
-            .unwrap_or_else(|| DrawStyle::for_tool(tool))
+            .map(DrawingTemplate::of)
+            .unwrap_or_else(|| DrawingTemplate {
+                style: self
+                    .draw_styles
+                    .get(&tool)
+                    .cloned()
+                    .unwrap_or_else(|| DrawStyle::for_tool(tool)),
+                text: String::new(),
+            })
     }
 
-    /// A saved drawing template's style, if it's still there and readable.
-    pub(crate) fn drawing_template(&self, tool: Tool, name: &str) -> Option<DrawStyle> {
+    /// A saved drawing template, if it's still there and readable.
+    pub(crate) fn drawing_template(&self, tool: Tool, name: &str) -> Option<DrawingTemplate> {
         let t = self
             .store
             .templates(&TemplateKind::Drawing(tool).key())
@@ -1256,8 +1262,8 @@ impl App {
                 studies: self.chart.saved_studies(),
                 panes: self.chart.panes.clone(),
             }),
-            // The selected drawing's style, else what new ones would get.
-            TemplateKind::Drawing(tool) => serde_json::to_string(&self.drawing_style_now(tool)),
+            // The selected drawing's look and text, else what new ones would get.
+            TemplateKind::Drawing(tool) => serde_json::to_string(&self.drawing_template_now(tool)),
         };
         if let Ok(j) = json
             && let Err(e) = self.store.save_template(&kind.key(), name, &j)

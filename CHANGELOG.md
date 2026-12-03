@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### New
+- **Drawing templates keep the text.** Saving a template from a drawing with text on it (a trend line, a rectangle, a callout and the rest) saves the text too, and applying it puts the text back. Templates without text change only the look.
 - **Antigravity's usage limits in the agent panel.** Opening the usage card runs Antigravity's own `agy usage` and shows your weekly limit as a meter, with when it refreshes, like Claude's and Codex's. It only runs when you open the card. Needs agy 1.5.22 or newer.
 
 ### Fixed

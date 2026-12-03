@@ -416,10 +416,10 @@ impl App {
                 match norm(st(a, "do")).as_str() {
                     "save" => {
                         let kind = TemplateKind::Drawing(d.tool);
-                        match serde_json::to_string(&d.style) {
+                        match serde_json::to_string(&crate::chart::draw::DrawingTemplate::of(&d)) {
                             Ok(j) => {
                                 let _ = self.store.save_template(&kind.key(), name, &j);
-                                text(format!("Saved {}'s look as \"{name}\".", d.tool.name()))
+                                text(format!("Saved {}'s look and text as \"{name}\".", d.tool.name()))
                             }
                             Err(e) => error(e.to_string()),
                         }
@@ -429,10 +429,10 @@ impl App {
                         text(format!("Deleted \"{name}\"."))
                     }
                     _ => match self.drawing_template(d.tool, name) {
-                        Some(style) => {
+                        Some(tpl) => {
                             self.chart.push_undo();
                             if let Some(x) = self.chart.drawings.iter_mut().find(|x| x.id == id) {
-                                x.style = style;
+                                tpl.apply(x);
                             }
                             self.chart.drawings_changed += 1;
                             text(format!("Applied \"{name}\"."))
