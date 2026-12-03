@@ -1176,6 +1176,9 @@ msgstr ""
 msgid "Claude asks before it edits files or runs commands."
 msgstr ""
 
+msgid "Cleaner candles"
+msgstr ""
+
 msgid "Clear all"
 msgstr ""
 
@@ -1856,6 +1859,9 @@ msgid "Duplicate"
 msgstr ""
 
 msgid "Dussehra"
+msgstr ""
+
+msgid "E-mini S&P 500, Nasdaq-100, Dow and Russell 2000 futures are in search under Futures. Type ES, NQ, YM or RTY. Each wears its index's badge."
 msgstr ""
 
 msgid "EBIT"
@@ -3608,6 +3614,9 @@ msgstr ""
 msgid "No daily history for this symbol."
 msgstr ""
 
+msgid "No false gaps after splits"
+msgstr ""
+
 msgid "No favorites yet"
 msgstr ""
 
@@ -5314,6 +5323,9 @@ msgstr ""
 msgid "Solid"
 msgstr ""
 
+msgid "Some stocks showed a sudden drop or jump on 1 January where Yahoo had only partly adjusted for a split or bonus. Those charts are smooth again."
+msgstr ""
+
 msgid "Someone entered the wrong code."
 msgstr ""
 
@@ -5678,6 +5690,9 @@ msgid "Template  {0}"
 msgstr ""
 
 msgid "Templates"
+msgstr ""
+
+msgid "Templates that keep the text"
 msgstr ""
 
 msgid "Text"
@@ -6084,6 +6099,9 @@ msgstr ""
 msgid "US Markets"
 msgstr ""
 
+msgid "US index futures"
+msgstr ""
+
 msgid "US large caps"
 msgstr ""
 
@@ -6433,10 +6451,16 @@ msgstr ""
 msgid "When the price is"
 msgstr ""
 
+msgid "When you save a drawing template, tick Keep text and applying it puts the text back too."
+msgstr ""
+
 msgid "Whit Monday"
 msgstr ""
 
 msgid "Wick"
+msgstr ""
+
+msgid "Wicks stop at the edge of the candle's body instead of running through it."
 msgstr ""
 
 msgid "Width %"

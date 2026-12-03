@@ -1176,6 +1176,9 @@ msgstr "Claude Code сам решает, что безопасно, и спра�
 msgid "Claude asks before it edits files or runs commands."
 msgstr "Claude спрашивает перед изменением файлов и запуском команд."
 
+msgid "Cleaner candles"
+msgstr "Аккуратные свечи"
+
 msgid "Clear all"
 msgstr "Очистить всё"
 
@@ -1857,6 +1860,9 @@ msgstr "Дублировать"
 
 msgid "Dussehra"
 msgstr "Дуссехра"
+
+msgid "E-mini S&P 500, Nasdaq-100, Dow and Russell 2000 futures are in search under Futures. Type ES, NQ, YM or RTY. Each wears its index's badge."
+msgstr "Фьючерсы E-mini на S&P 500, Nasdaq-100, Dow и Russell 2000 есть в поиске, в разделе «Фьючерсы». Введите ES, NQ, YM или RTY. У каждого значок его индекса."
 
 msgid "EBIT"
 msgstr ""
@@ -3608,6 +3614,9 @@ msgstr "Для этого рынка нет фундаментальных да�
 msgid "No daily history for this symbol."
 msgstr "Нет дневной истории по этому символу."
 
+msgid "No false gaps after splits"
+msgstr "Без ложных разрывов после сплитов"
+
 msgid "No favorites yet"
 msgstr "Избранного пока нет"
 
@@ -5314,6 +5323,9 @@ msgstr "Продано {qty} {sym} по {price}"
 msgid "Solid"
 msgstr "Сплошная"
 
+msgid "Some stocks showed a sudden drop or jump on 1 January where Yahoo had only partly adjusted for a split or bonus. Those charts are smooth again."
+msgstr "У некоторых акций 1 января был внезапный обвал или скачок там, где Yahoo лишь частично учёл сплит или бонусные акции. Теперь эти графики снова ровные."
+
 msgid "Someone entered the wrong code."
 msgstr "Кто-то ввёл неверный код."
 
@@ -5679,6 +5691,9 @@ msgstr "Шаблон  {0}"
 
 msgid "Templates"
 msgstr "Шаблоны"
+
+msgid "Templates that keep the text"
+msgstr "Шаблоны, сохраняющие текст"
 
 msgid "Text"
 msgstr "Текст"
@@ -6084,6 +6099,9 @@ msgstr ""
 msgid "US Markets"
 msgstr "Рынки США"
 
+msgid "US index futures"
+msgstr "Фьючерсы на индексы США"
+
 msgid "US large caps"
 msgstr "Крупные компании США"
 
@@ -6433,11 +6451,17 @@ msgstr "Когда"
 msgid "When the price is"
 msgstr "Когда цена"
 
+msgid "When you save a drawing template, tick Keep text and applying it puts the text back too."
+msgstr "При сохранении шаблона рисунка отметьте «Оставить текст» — тогда при применении вернётся и текст."
+
 msgid "Whit Monday"
 msgstr "Духов день"
 
 msgid "Wick"
 msgstr "Тень"
+
+msgid "Wicks stop at the edge of the candle's body instead of running through it."
+msgstr "Тени останавливаются у края тела свечи, а не проходят сквозь него."
 
 msgid "Width %"
 msgstr "Ширина %"

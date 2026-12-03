@@ -33,6 +33,39 @@ pub struct Notes {
 /// changed and why it helps, not how it works.
 pub const RELEASES: &[Notes] = &[
     Notes {
+        version: "0.3.15",
+        items: &[
+            Item {
+                icon: ph::CHART_LINE_UP,
+                title: nt!("US index futures"),
+                body: nt!(
+                    "E-mini S&P 500, Nasdaq-100, Dow and Russell 2000 futures are in search under Futures. Type ES, NQ, YM or RTY. Each wears its index's badge."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::CALENDAR_CHECK,
+                title: nt!("No false gaps after splits"),
+                body: nt!(
+                    "Some stocks showed a sudden drop or jump on 1 January where Yahoo had only partly adjusted for a split or bonus. Those charts are smooth again."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::TEXT_T,
+                title: nt!("Templates that keep the text"),
+                body: nt!("When you save a drawing template, tick Keep text and applying it puts the text back too."),
+                image: None,
+            },
+            Item {
+                icon: ph::CHART_BAR,
+                title: nt!("Cleaner candles"),
+                body: nt!("Wicks stop at the edge of the candle's body instead of running through it."),
+                image: None,
+            },
+        ],
+    },
+    Notes {
         version: "0.3.14",
         items: &[
             Item {

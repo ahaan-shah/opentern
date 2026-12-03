@@ -1176,6 +1176,9 @@ msgstr "O Claude Code decide o que é seguro e só pergunta quando tem dúvida."
 msgid "Claude asks before it edits files or runs commands."
 msgstr "O Claude pergunta antes de editar arquivos ou rodar comandos."
 
+msgid "Cleaner candles"
+msgstr "Velas mais limpas"
+
 msgid "Clear all"
 msgstr "Limpar tudo"
 
@@ -1857,6 +1860,9 @@ msgstr "Duplicar"
 
 msgid "Dussehra"
 msgstr ""
+
+msgid "E-mini S&P 500, Nasdaq-100, Dow and Russell 2000 futures are in search under Futures. Type ES, NQ, YM or RTY. Each wears its index's badge."
+msgstr "Os futuros E-mini do S&P 500, Nasdaq-100, Dow e Russell 2000 estão na busca, em Futuros. Digite ES, NQ, YM ou RTY. Cada um traz o selo do seu índice."
 
 msgid "EBIT"
 msgstr ""
@@ -3608,6 +3614,9 @@ msgstr "Sem fundamentos para este mercado."
 msgid "No daily history for this symbol."
 msgstr "Sem histórico diário para este símbolo."
 
+msgid "No false gaps after splits"
+msgstr "Sem lacunas falsas após desdobramentos"
+
 msgid "No favorites yet"
 msgstr "Nenhum favorito ainda"
 
@@ -5314,6 +5323,9 @@ msgstr "Vendeu {qty} {sym} a {price}"
 msgid "Solid"
 msgstr "Contínua"
 
+msgid "Some stocks showed a sudden drop or jump on 1 January where Yahoo had only partly adjusted for a split or bonus. Those charts are smooth again."
+msgstr "Algumas ações mostravam uma queda ou alta súbita em 1º de janeiro, onde o Yahoo só tinha ajustado em parte um desdobramento ou bonificação. Esses gráficos voltaram a ser contínuos."
+
 msgid "Someone entered the wrong code."
 msgstr "Alguém digitou o código errado."
 
@@ -5679,6 +5691,9 @@ msgstr "Modelo  {0}"
 
 msgid "Templates"
 msgstr "Modelos"
+
+msgid "Templates that keep the text"
+msgstr "Modelos que mantêm o texto"
 
 msgid "Text"
 msgstr "Texto"
@@ -6084,6 +6099,9 @@ msgstr ""
 msgid "US Markets"
 msgstr "Mercados dos EUA"
 
+msgid "US index futures"
+msgstr "Futuros de índices dos EUA"
+
 msgid "US large caps"
 msgstr "Grandes empresas dos EUA"
 
@@ -6433,11 +6451,17 @@ msgstr "Quando estiver"
 msgid "When the price is"
 msgstr "Quando o preço"
 
+msgid "When you save a drawing template, tick Keep text and applying it puts the text back too."
+msgstr "Ao salvar um modelo de desenho, marque Manter texto e, ao aplicá-lo, o texto também volta."
+
 msgid "Whit Monday"
 msgstr "Segunda-feira de Pentecostes"
 
 msgid "Wick"
 msgstr "Pavio"
+
+msgid "Wicks stop at the edge of the candle's body instead of running through it."
+msgstr "Os pavios param na borda do corpo da vela em vez de atravessá-lo."
 
 msgid "Width %"
 msgstr "Largura %"

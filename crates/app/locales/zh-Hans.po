@@ -1176,6 +1176,9 @@ msgstr "由 Claude Code 判断是否安全，仅在不确定时询问。"
 msgid "Claude asks before it edits files or runs commands."
 msgstr "Claude 在编辑文件或运行命令前会询问。"
 
+msgid "Cleaner candles"
+msgstr "更清爽的 K 线"
+
 msgid "Clear all"
 msgstr "全部清除"
 
@@ -1857,6 +1860,9 @@ msgstr "复制一份"
 
 msgid "Dussehra"
 msgstr "十胜节"
+
+msgid "E-mini S&P 500, Nasdaq-100, Dow and Russell 2000 futures are in search under Futures. Type ES, NQ, YM or RTY. Each wears its index's badge."
+msgstr "标普 500、纳斯达克 100、道琼斯和罗素 2000 的 E-mini 期货已加入搜索的“期货”分类。输入 ES、NQ、YM 或 RTY 即可。每个都带有其指数的徽标。"
 
 msgid "EBIT"
 msgstr ""
@@ -3608,6 +3614,9 @@ msgstr "此市场没有公司基本面数据。"
 msgid "No daily history for this symbol."
 msgstr "此品种没有日线历史。"
 
+msgid "No false gaps after splits"
+msgstr "拆股后不再出现虚假缺口"
+
 msgid "No favorites yet"
 msgstr "暂无收藏"
 
@@ -5314,6 +5323,9 @@ msgstr "以 {price} 卖出 {qty} {sym}"
 msgid "Solid"
 msgstr "实线"
 
+msgid "Some stocks showed a sudden drop or jump on 1 January where Yahoo had only partly adjusted for a split or bonus. Those charts are smooth again."
+msgstr "部分股票在 1 月 1 日出现突然的下跌或跳涨，原因是 Yahoo 只对拆股或送股做了部分调整。这些图表现已恢复连贯。"
+
 msgid "Someone entered the wrong code."
 msgstr "有人输入了错误的代码。"
 
@@ -5679,6 +5691,9 @@ msgstr "模板  {0}"
 
 msgid "Templates"
 msgstr "模板"
+
+msgid "Templates that keep the text"
+msgstr "保留文字的模板"
 
 msgid "Text"
 msgstr "文字"
@@ -6084,6 +6099,9 @@ msgstr ""
 msgid "US Markets"
 msgstr "美国市场"
 
+msgid "US index futures"
+msgstr "美国股指期货"
+
 msgid "US large caps"
 msgstr "美国大盘股"
 
@@ -6433,11 +6451,17 @@ msgstr "条件"
 msgid "When the price is"
 msgstr "当价格"
 
+msgid "When you save a drawing template, tick Keep text and applying it puts the text back too."
+msgstr "保存绘图模板时勾选“保留文字”，应用时文字也会一并恢复。"
+
 msgid "Whit Monday"
 msgstr "圣灵降临节星期一"
 
 msgid "Wick"
 msgstr "影线"
+
+msgid "Wicks stop at the edge of the candle's body instead of running through it."
+msgstr "影线在实体边缘停止，不再穿过实体。"
 
 msgid "Width %"
 msgstr "宽度 %"

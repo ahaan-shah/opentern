@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.15 (2026-12-04)
+
+US stock index futures, no more false gaps where Yahoo half-adjusted a split, drawing templates that can keep their text, and cleaner candle wicks.
 
 ### New
 - **Drawing templates can keep the text.** Saving a template from a drawing with text on it (a trend line, a rectangle, a callout and the rest) offers **Keep text**: ticked, the template saves the text too and applying it puts the text back. It's off by default, so a template is the look alone unless you ask. Templates without text change only the look. Thanks to the author of pull request #32.

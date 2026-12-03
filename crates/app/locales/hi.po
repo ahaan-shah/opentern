@@ -1176,6 +1176,9 @@ msgstr "Claude Code खुद तय करता है कि क्या स
 msgid "Claude asks before it edits files or runs commands."
 msgstr "Claude फ़ाइल बदलने या कमांड चलाने से पहले पूछता है।"
 
+msgid "Cleaner candles"
+msgstr "साफ़ कैंडल"
+
 msgid "Clear all"
 msgstr "सब साफ़ करें"
 
@@ -1857,6 +1860,9 @@ msgstr "प्रतिलिपि"
 
 msgid "Dussehra"
 msgstr "दशहरा"
+
+msgid "E-mini S&P 500, Nasdaq-100, Dow and Russell 2000 futures are in search under Futures. Type ES, NQ, YM or RTY. Each wears its index's badge."
+msgstr "S&P 500, Nasdaq-100, Dow और Russell 2000 के E-mini फ़्यूचर्स अब खोज में फ़्यूचर्स के अंतर्गत हैं। ES, NQ, YM या RTY टाइप करें। हर एक पर उसके इंडेक्स का बैज है।"
 
 msgid "EBIT"
 msgstr ""
@@ -3608,6 +3614,9 @@ msgstr "इस बाज़ार के लिए कंपनी फ़ंड�
 msgid "No daily history for this symbol."
 msgstr "इस सिंबल का दैनिक इतिहास नहीं है।"
 
+msgid "No false gaps after splits"
+msgstr "स्प्लिट के बाद कोई झूठा गैप नहीं"
+
 msgid "No favorites yet"
 msgstr "अभी कोई पसंदीदा नहीं"
 
@@ -5314,6 +5323,9 @@ msgstr "{qty} {sym} {price} पर बेचा"
 msgid "Solid"
 msgstr "ठोस"
 
+msgid "Some stocks showed a sudden drop or jump on 1 January where Yahoo had only partly adjusted for a split or bonus. Those charts are smooth again."
+msgstr "कुछ शेयरों में 1 जनवरी को अचानक गिरावट या उछाल दिखता था, जहाँ Yahoo ने स्प्लिट या बोनस को केवल आंशिक रूप से समायोजित किया था। वे चार्ट अब फिर से सही हैं।"
+
 msgid "Someone entered the wrong code."
 msgstr "किसी ने गलत कोड डाला।"
 
@@ -5679,6 +5691,9 @@ msgstr "टेम्पलेट  {0}"
 
 msgid "Templates"
 msgstr "टेम्पलेट"
+
+msgid "Templates that keep the text"
+msgstr "टेक्स्ट रखने वाले टेम्पलेट"
 
 msgid "Text"
 msgstr "टेक्स्ट"
@@ -6084,6 +6099,9 @@ msgstr ""
 msgid "US Markets"
 msgstr "अमेरिकी बाज़ार"
 
+msgid "US index futures"
+msgstr "अमेरिकी इंडेक्स फ़्यूचर्स"
+
 msgid "US large caps"
 msgstr "अमेरिकी लार्ज कैप"
 
@@ -6433,11 +6451,17 @@ msgstr "जब यह"
 msgid "When the price is"
 msgstr "जब भाव"
 
+msgid "When you save a drawing template, tick Keep text and applying it puts the text back too."
+msgstr "ड्रॉइंग टेम्पलेट सहेजते समय टेक्स्ट रखें चुनें, तो उसे लागू करने पर टेक्स्ट भी वापस आ जाता है।"
+
 msgid "Whit Monday"
 msgstr "व्हिट सोमवार"
 
 msgid "Wick"
 msgstr "बत्ती"
+
+msgid "Wicks stop at the edge of the candle's body instead of running through it."
+msgstr "विक अब कैंडल की बॉडी के किनारे पर रुकती हैं, उसके आर-पार नहीं जातीं।"
 
 msgid "Width %"
 msgstr "चौड़ाई %"

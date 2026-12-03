@@ -1176,6 +1176,9 @@ msgstr "Claude Code entscheidet, was sicher ist, und fragt nur im Zweifel."
 msgid "Claude asks before it edits files or runs commands."
 msgstr "Claude fragt, bevor es Dateien bearbeitet oder Befehle ausführt."
 
+msgid "Cleaner candles"
+msgstr "Sauberere Kerzen"
+
 msgid "Clear all"
 msgstr "Alle löschen"
 
@@ -1857,6 +1860,9 @@ msgstr "Duplizieren"
 
 msgid "Dussehra"
 msgstr ""
+
+msgid "E-mini S&P 500, Nasdaq-100, Dow and Russell 2000 futures are in search under Futures. Type ES, NQ, YM or RTY. Each wears its index's badge."
+msgstr "E-mini-Futures auf S&P 500, Nasdaq-100, Dow und Russell 2000 sind in der Suche unter Futures. Tippe ES, NQ, YM oder RTY. Jeder trägt das Abzeichen seines Index."
 
 msgid "EBIT"
 msgstr ""
@@ -3608,6 +3614,9 @@ msgstr "Keine Fundamentaldaten für diesen Markt."
 msgid "No daily history for this symbol."
 msgstr "Keine Tageshistorie für dieses Symbol."
 
+msgid "No false gaps after splits"
+msgstr "Keine falschen Lücken nach Splits"
+
 msgid "No favorites yet"
 msgstr "Noch keine Favoriten"
 
@@ -5314,6 +5323,9 @@ msgstr "{qty} {sym} zu {price} verkauft"
 msgid "Solid"
 msgstr "Durchgezogen"
 
+msgid "Some stocks showed a sudden drop or jump on 1 January where Yahoo had only partly adjusted for a split or bonus. Those charts are smooth again."
+msgstr "Manche Aktien zeigten am 1. Januar einen plötzlichen Sprung oder Absturz, wo Yahoo einen Split oder Bonus nur teilweise bereinigt hatte. Diese Charts sind wieder glatt."
+
 msgid "Someone entered the wrong code."
 msgstr "Jemand hat den falschen Code eingegeben."
 
@@ -5679,6 +5691,9 @@ msgstr "Vorlage  {0}"
 
 msgid "Templates"
 msgstr "Vorlagen"
+
+msgid "Templates that keep the text"
+msgstr "Vorlagen, die den Text behalten"
 
 msgid "Text"
 msgstr "Text"
@@ -6084,6 +6099,9 @@ msgstr ""
 msgid "US Markets"
 msgstr "US-Märkte"
 
+msgid "US index futures"
+msgstr "US-Index-Futures"
+
 msgid "US large caps"
 msgstr "US-Large-Caps"
 
@@ -6433,11 +6451,17 @@ msgstr "Wenn es"
 msgid "When the price is"
 msgstr "Wenn der Preis"
 
+msgid "When you save a drawing template, tick Keep text and applying it puts the text back too."
+msgstr "Hake beim Speichern einer Zeichnungsvorlage „Text behalten“ an, dann setzt das Anwenden auch den Text wieder ein."
+
 msgid "Whit Monday"
 msgstr "Pfingstmontag"
 
 msgid "Wick"
 msgstr "Docht"
+
+msgid "Wicks stop at the edge of the candle's body instead of running through it."
+msgstr "Dochte enden am Rand des Kerzenkörpers, statt durch ihn hindurchzulaufen."
 
 msgid "Width %"
 msgstr "Breite %"

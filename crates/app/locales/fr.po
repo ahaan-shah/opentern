@@ -1176,6 +1176,9 @@ msgstr "Claude Code décide de ce qui est sûr et ne demande qu'en cas de doute.
 msgid "Claude asks before it edits files or runs commands."
 msgstr "Claude demande avant de modifier des fichiers ou d'exécuter des commandes."
 
+msgid "Cleaner candles"
+msgstr "Des bougies plus nettes"
+
 msgid "Clear all"
 msgstr "Tout effacer"
 
@@ -1857,6 +1860,9 @@ msgstr "Dupliquer"
 
 msgid "Dussehra"
 msgstr ""
+
+msgid "E-mini S&P 500, Nasdaq-100, Dow and Russell 2000 futures are in search under Futures. Type ES, NQ, YM or RTY. Each wears its index's badge."
+msgstr "Les contrats à terme E-mini sur le S&P 500, le Nasdaq-100, le Dow et le Russell 2000 sont dans la recherche, sous Contrats à terme. Tapez ES, NQ, YM ou RTY. Chacun porte le badge de son indice."
 
 msgid "EBIT"
 msgstr ""
@@ -3608,6 +3614,9 @@ msgstr "Pas de fondamentaux pour ce marché."
 msgid "No daily history for this symbol."
 msgstr "Pas d'historique quotidien pour ce symbole."
 
+msgid "No false gaps after splits"
+msgstr "Plus de faux écarts après les divisions"
+
 msgid "No favorites yet"
 msgstr "Aucun favori"
 
@@ -5314,6 +5323,9 @@ msgstr "{qty} {sym} vendus à {price}"
 msgid "Solid"
 msgstr "Continu"
 
+msgid "Some stocks showed a sudden drop or jump on 1 January where Yahoo had only partly adjusted for a split or bonus. Those charts are smooth again."
+msgstr "Certaines actions montraient une chute ou un bond soudain le 1er janvier, là où Yahoo n'avait ajusté qu'en partie une division ou une attribution gratuite. Ces graphiques sont de nouveau continus."
+
 msgid "Someone entered the wrong code."
 msgstr "Quelqu'un a saisi un mauvais code."
 
@@ -5679,6 +5691,9 @@ msgstr "Modèle  {0}"
 
 msgid "Templates"
 msgstr "Modèles"
+
+msgid "Templates that keep the text"
+msgstr "Des modèles qui gardent le texte"
 
 msgid "Text"
 msgstr "Texte"
@@ -6084,6 +6099,9 @@ msgstr ""
 msgid "US Markets"
 msgstr "Marchés américains"
 
+msgid "US index futures"
+msgstr "Contrats à terme sur indices US"
+
 msgid "US large caps"
 msgstr "Grandes valeurs américaines"
 
@@ -6433,11 +6451,17 @@ msgstr "Quand c'est"
 msgid "When the price is"
 msgstr "Quand le prix"
 
+msgid "When you save a drawing template, tick Keep text and applying it puts the text back too."
+msgstr "En enregistrant un modèle de dessin, cochez Garder le texte : l'appliquer remet aussi le texte."
+
 msgid "Whit Monday"
 msgstr "Lundi de Pentecôte"
 
 msgid "Wick"
 msgstr "Mèche"
+
+msgid "Wicks stop at the edge of the candle's body instead of running through it."
+msgstr "Les mèches s'arrêtent au bord du corps de la bougie au lieu de le traverser."
 
 msgid "Width %"
 msgstr "Largeur %"

@@ -1176,6 +1176,9 @@ msgstr "Claude Code avgör vad som är säkert och frågar bara när det är os�
 msgid "Claude asks before it edits files or runs commands."
 msgstr "Claude frågar innan det redigerar filer eller kör kommandon."
 
+msgid "Cleaner candles"
+msgstr "Renare ljus"
+
 msgid "Clear all"
 msgstr "Rensa allt"
 
@@ -1857,6 +1860,9 @@ msgstr "Duplicera"
 
 msgid "Dussehra"
 msgstr ""
+
+msgid "E-mini S&P 500, Nasdaq-100, Dow and Russell 2000 futures are in search under Futures. Type ES, NQ, YM or RTY. Each wears its index's badge."
+msgstr "E-mini-terminer på S&P 500, Nasdaq-100, Dow och Russell 2000 finns i sökningen under Terminer. Skriv ES, NQ, YM eller RTY. Var och en bär sitt indexets märke."
 
 msgid "EBIT"
 msgstr ""
@@ -3608,6 +3614,9 @@ msgstr "Inga bolagsfundamenta för den här marknaden."
 msgid "No daily history for this symbol."
 msgstr "Ingen daglig historik för symbolen."
 
+msgid "No false gaps after splits"
+msgstr "Inga falska luckor efter splittar"
+
 msgid "No favorites yet"
 msgstr "Inga favoriter än"
 
@@ -5314,6 +5323,9 @@ msgstr "Sålde {qty} {sym} för {price}"
 msgid "Solid"
 msgstr "Heldragen"
 
+msgid "Some stocks showed a sudden drop or jump on 1 January where Yahoo had only partly adjusted for a split or bonus. Those charts are smooth again."
+msgstr "Vissa aktier visade ett plötsligt fall eller hopp den 1 januari där Yahoo bara delvis justerat för en split eller fondemission. De diagrammen är jämna igen."
+
 msgid "Someone entered the wrong code."
 msgstr "Någon angav fel kod."
 
@@ -5679,6 +5691,9 @@ msgstr "Mall  {0}"
 
 msgid "Templates"
 msgstr "Mallar"
+
+msgid "Templates that keep the text"
+msgstr "Mallar som behåller texten"
 
 msgid "Text"
 msgstr "Text"
@@ -6084,6 +6099,9 @@ msgstr ""
 msgid "US Markets"
 msgstr "USA-marknader"
 
+msgid "US index futures"
+msgstr "Terminer på amerikanska index"
+
 msgid "US large caps"
 msgstr "Stora USA-bolag"
 
@@ -6433,11 +6451,17 @@ msgstr "När det är"
 msgid "When the price is"
 msgstr "När priset är"
 
+msgid "When you save a drawing template, tick Keep text and applying it puts the text back too."
+msgstr "När du sparar en ritmall, kryssa i Behåll text så kommer texten tillbaka när du använder den."
+
 msgid "Whit Monday"
 msgstr "Annandag pingst"
 
 msgid "Wick"
 msgstr "Veke"
+
+msgid "Wicks stop at the edge of the candle's body instead of running through it."
+msgstr "Vekar slutar vid ljusets kropp i stället för att gå rakt igenom den."
 
 msgid "Width %"
 msgstr "Bredd %"

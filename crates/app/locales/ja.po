@@ -1176,6 +1176,9 @@ msgstr "Claude Codeが安全性を判断し、確信がないときだけ確認�
 msgid "Claude asks before it edits files or runs commands."
 msgstr "Claudeはファイル編集やコマンド実行の前に確認します。"
 
+msgid "Cleaner candles"
+msgstr "すっきりしたローソク足"
+
 msgid "Clear all"
 msgstr "すべて消去"
 
@@ -1857,6 +1860,9 @@ msgstr "複製"
 
 msgid "Dussehra"
 msgstr "ダシェラー"
+
+msgid "E-mini S&P 500, Nasdaq-100, Dow and Russell 2000 futures are in search under Futures. Type ES, NQ, YM or RTY. Each wears its index's badge."
+msgstr "S&P 500、Nasdaq-100、ダウ、Russell 2000 の E-mini 先物を、検索の「先物」から開けます。ES、NQ、YM、RTY と入力してください。それぞれ指数のバッジが付きます。"
 
 msgid "EBIT"
 msgstr ""
@@ -3608,6 +3614,9 @@ msgstr "この市場の企業ファンダメンタルズはありません。"
 msgid "No daily history for this symbol."
 msgstr "この銘柄の日足履歴はありません。"
 
+msgid "No false gaps after splits"
+msgstr "分割後の誤ったギャップを解消"
+
 msgid "No favorites yet"
 msgstr "お気に入りはまだありません"
 
@@ -5314,6 +5323,9 @@ msgstr "{sym}を{qty}、{price}で売りました"
 msgid "Solid"
 msgstr "実線"
 
+msgid "Some stocks showed a sudden drop or jump on 1 January where Yahoo had only partly adjusted for a split or bonus. Those charts are smooth again."
+msgstr "Yahoo が株式分割や無償交付を一部しか調整していなかった銘柄で、1月1日に急落や急騰が表示されていました。これらのチャートは正しくつながります。"
+
 msgid "Someone entered the wrong code."
 msgstr "誤ったコードが入力されました。"
 
@@ -5679,6 +5691,9 @@ msgstr "テンプレート  {0}"
 
 msgid "Templates"
 msgstr "テンプレート"
+
+msgid "Templates that keep the text"
+msgstr "テキストを保持するテンプレート"
 
 msgid "Text"
 msgstr "テキスト"
@@ -6084,6 +6099,9 @@ msgstr ""
 msgid "US Markets"
 msgstr "米国市場"
 
+msgid "US index futures"
+msgstr "米国株価指数先物"
+
 msgid "US large caps"
 msgstr "米国大型株"
 
@@ -6433,11 +6451,17 @@ msgstr "条件"
 msgid "When the price is"
 msgstr "価格が次のとき"
 
+msgid "When you save a drawing template, tick Keep text and applying it puts the text back too."
+msgstr "描画テンプレートを保存するときに「テキストを保持」をオンにすると、適用時にテキストも戻ります。"
+
 msgid "Whit Monday"
 msgstr "聖霊降臨祭の月曜日"
 
 msgid "Wick"
 msgstr "ヒゲ"
+
+msgid "Wicks stop at the edge of the candle's body instead of running through it."
+msgstr "ヒゲが実体を貫かず、実体の端で止まるようになりました。"
 
 msgid "Width %"
 msgstr "幅 %"
