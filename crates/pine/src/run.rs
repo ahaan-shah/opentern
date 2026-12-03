@@ -1809,7 +1809,12 @@ impl PineStudy {
             if let Some(br) = &mut g.broker {
                 br.open_bar(index, &b);
             }
-            self.execute().map(|()| {
+            let result = if g.forming && g.broker.as_ref().is_some_and(|br| !br.props.calc_on_every_tick) {
+                Ok(())
+            } else {
+                self.execute()
+            };
+            result.map(|()| {
                 if let Some(br) = &mut self.g.broker {
                     br.close_bar(&b);
                 }
@@ -1853,9 +1858,8 @@ impl PineStudy {
         if !broker.fill_bar_started() {
             broker.begin_fill_bar(index, bar);
         }
-        // Without `calc_on_order_fills` (a resumed forming bar), fills
-        // don't run the script again: it runs once, at this update's close.
         let recalc = broker.props.calc_on_order_fills;
+        let ordinary = !self.g.forming || broker.props.calc_on_every_tick;
         self.g.heap.begin_recalculations();
         // The last committed Pine state, saved only on a bar the script can
         // run on more than once: copying it is most of the cost.
@@ -1904,11 +1908,14 @@ impl PineStudy {
             // callback. Orders it fills at the close don't run the script
             // again: TradingView shows the position from the next bar
             // (closing_tick oracle with process_orders_on_close).
-            calculate(self, false)?;
+            if ordinary {
+                calculate(self, false)?;
+                let broker = self.g.broker.as_mut().unwrap();
+                broker.begin_close_fills();
+                while broker.next_bar_fill_group() {}
+            }
             let broker = self.g.broker.as_mut().unwrap();
-            broker.begin_close_fills();
-            while broker.next_bar_fill_group() {}
-            self.g.broker.as_mut().unwrap().finish_fill_bar(bar);
+            broker.finish_fill_bar(bar);
             Ok(())
         })();
         self.g.heap.end_recalculations();
@@ -1928,6 +1935,10 @@ impl PineStudy {
                 && previous.time == bar.time
             {
                 broker.resume_fill_bar(last, previous, bar);
+                if last.props.calc_on_order_fills && !last.props.calc_on_every_tick {
+                    // A tick with no new fill still shows the last callback's output.
+                    self.g.out.clone_from(&p.g.out);
+                }
             }
         }
     }

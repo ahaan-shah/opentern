@@ -755,6 +755,8 @@ fn measure(bars: &[Bar], tf: Timeframe, tz: &jiff::tz::TimeZone, jobs: &[Job]) -
             f64::NAN
         }
     });
+    let now = jiff::Timestamp::now().as_millisecond();
+    let forming = tf.millis().is_some_and(|ms| last.time + ms > now);
     for (k, job) in jobs.iter().enumerate().take(MAX_SCRIPTS) {
         let field = Field::Script(k as u8);
         let plot = match job {
@@ -775,7 +777,11 @@ fn measure(bars: &[Bar], tf: Timeframe, tz: &jiff::tz::TimeZone, jobs: &[Job]) -
                     None => meta.default_inputs(),
                 };
                 let mut inst = Instance::with_factory(meta, &ins, script.factory());
-                inst.recompute(bars, &sess, tf);
+                if script.kind() == opentern_pine::Kind::Strategy {
+                    inst.recompute_with_last(bars, &sess, tf, forming);
+                } else {
+                    inst.recompute(bars, &sess, tf);
+                }
                 inst.out.plots.get(*plot).cloned().unwrap_or_default()
             }
         };
@@ -785,8 +791,6 @@ fn measure(bars: &[Bar], tf: Timeframe, tz: &jiff::tz::TimeZone, jobs: &[Job]) -
         .iter()
         .filter_map(|(f, s)| s.last().filter(|v| v.is_finite()).map(|v| (*f, *v)))
         .collect();
-    let now = jiff::Timestamp::now().as_millisecond();
-    let forming = tf.millis().is_some_and(|ms| last.time + ms > now);
     Ok(Measured {
         values,
         series,
@@ -2005,6 +2009,43 @@ mod tests {
             plot: 0,
             inputs,
         }))
+    }
+
+    #[test]
+    fn pine_strategy_column_respects_the_last_bar_phase() {
+        let tf = Timeframe::parse("1D").unwrap();
+        let env = opentern_pine::Env::default();
+        let jobs = [
+            pine_job(
+                "//@version=6\nstrategy(\"t\", calc_on_every_tick=false)\nplot(bar_index)\n",
+                &env,
+                None,
+            ),
+            pine_job(
+                "//@version=6\nindicator(\"t\")\nplot(barstate.isconfirmed ? 1 : 0)\n",
+                &env,
+                None,
+            ),
+        ];
+        let closed = bars(2);
+        let shift = jiff::Timestamp::now().as_millisecond() - closed[1].time;
+        let forming = closed
+            .iter()
+            .map(|bar| Bar {
+                time: bar.time + shift,
+                ..*bar
+            })
+            .collect::<Vec<_>>();
+        for (bars, is_forming, strategy_value) in [(&forming, true, 0.0), (&closed, false, 1.0)] {
+            let result = measure(bars, tf, &jiff::tz::TimeZone::UTC, &jobs).unwrap();
+            assert_eq!(result.forming, is_forming);
+            assert_eq!(
+                result.values[&Field::Script(1)],
+                0.0,
+                "indicator keeps its existing behavior"
+            );
+            assert_eq!(result.values[&Field::Script(0)], strategy_value, "forming={is_forming}");
+        }
     }
 
     #[test]

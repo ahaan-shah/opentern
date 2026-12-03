@@ -1028,6 +1028,8 @@ impl Chart {
     /// new and forming ones, with the plots it reads as they stand.
     fn run_study(&mut self, i: usize, full: bool) {
         let uid = self.studies[i].uid;
+        let last_forming = !crate::strategy::is_pine_strategy(&self.studies[i].inst)
+            || crate::strategy::last_bar_forming(&self.symbol, self.tf, &self.bars, self.replaying());
         if full {
             self.crashed.remove(&uid);
             // A newer run replaces (and so cancels) one under way.
@@ -1042,6 +1044,7 @@ impl Chart {
                     bars: std::sync::Arc::new(self.bars.clone()),
                     sessions: std::sync::Arc::new(self.sessions.clone()),
                     tf: self.tf,
+                    last_forming,
                 };
                 if let Some(job) = jobs::Job::start(uid, work) {
                     self.jobs.push(job);
@@ -1062,9 +1065,9 @@ impl Chart {
         let s = &mut self.studies[i];
         s.inst.set_links(links);
         if full {
-            s.inst.recompute(bars, sess, tf);
+            s.inst.recompute_with_last(bars, sess, tf, last_forming);
         } else {
-            s.inst.update(bars, sess, tf);
+            s.inst.update_with_last(bars, sess, tf, last_forming);
         }
     }
 
@@ -1406,7 +1409,17 @@ impl Chart {
                     self.studies[i].inst = inst;
                     // Over the ticks since it started (none: its forming bar
                     // must not run twice, `varip` counts runs).
-                    if *ran_on != self.bars {
+                    let inst = &self.studies[i].inst;
+                    if *ran_on != self.bars
+                        || (crate::strategy::is_pine_strategy(inst)
+                            && inst.last_is_closed()
+                                == crate::strategy::last_bar_forming(
+                                    &self.symbol,
+                                    self.tf,
+                                    &self.bars,
+                                    self.replaying(),
+                                ))
+                    {
                         self.run_study(i, false);
                     }
                     self.refresh_readers(uid);
@@ -1619,10 +1632,31 @@ impl Chart {
 
     /// Steps the studies over the ticks that came since they last were.
     pub fn settle(&mut self) {
-        if std::mem::take(&mut self.studies_due) {
+        let ticks = std::mem::take(&mut self.studies_due);
+        let close = !ticks
+            && !self.bars.is_empty()
+            && self.studies.iter().any(|s| {
+                !s.inst.last_is_closed() && !self.computing(s.uid) && crate::strategy::is_pine_strategy(&s.inst)
+            })
+            && !crate::strategy::last_bar_forming(&self.symbol, self.tf, &self.bars, self.replaying());
+        if ticks {
             for i in self.study_order() {
                 self.run_study(i, false);
             }
+        } else if close {
+            let mut due = Vec::new();
+            for s in &self.studies {
+                if !s.inst.last_is_closed() && !self.computing(s.uid) && crate::strategy::is_pine_strategy(&s.inst) {
+                    due.push(s.uid);
+                    due.extend(self.readers_of(s.uid));
+                }
+            }
+            for i in self.study_order() {
+                if due.contains(&self.studies[i].uid) {
+                    self.run_study(i, false);
+                }
+            }
+            self.touch();
         }
     }
 

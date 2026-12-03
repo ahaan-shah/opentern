@@ -221,13 +221,15 @@ impl Watcher {
         }
         let r = self.runs.get_mut(&a.id)?;
         let inst = r.inst.as_mut()?;
-        if r.version != f.version {
+        let last_forming = !crate::strategy::is_pine_strategy(inst)
+            || crate::strategy::last_bar_forming(&f.symbol, f.tf, &f.bars, false);
+        if r.version != f.version || inst.last_is_closed() == last_forming {
             let tz = jiff::tz::TimeZone::get(&f.symbol.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
             let s = sessions(&f.bars, f.tf, &tz);
             if r.resets != f.resets {
-                inst.recompute(&f.bars, &s, f.tf);
+                inst.recompute_with_last(&f.bars, &s, f.tf, last_forming);
             } else {
-                inst.update(&f.bars, &s, f.tf);
+                inst.update_with_last(&f.bars, &s, f.tf, last_forming);
             }
             r.version = f.version;
             r.resets = f.resets;

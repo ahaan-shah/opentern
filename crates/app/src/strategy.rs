@@ -103,6 +103,13 @@ pub(crate) fn broker_of(state: &dyn std::any::Any) -> Option<&Broker> {
     }
 }
 
+pub(crate) fn is_pine_strategy(inst: &Instance) -> bool {
+    inst.latest_state()
+        .and_then(|state| state.downcast_ref::<PineStudy>())
+        .and_then(PineStudy::broker)
+        .is_some()
+}
+
 /// Whether the last of `bars` is still forming: the market is open and its
 /// period hasn't ended. (A daily stock bar after 16:00, or any bar while
 /// replaying, is finished.)
@@ -126,13 +133,12 @@ pub(crate) fn last_bar_forming(symbol: &Symbol, tf: Timeframe, bars: &[Bar], rep
     now < end
 }
 
-/// A strategy study's broker as TradingView reports it. A strategy runs
-/// once per closed bar, so while the last bar is still forming the script
-/// hasn't run on it: its signals don't count yet, but orders placed on the
-/// last closed bar fill on it (at its open, or along its path so far).
+/// The broker to show for a strategy study. Pine's latest state includes
+/// the fills and script executions permitted by the bar's current phase.
 pub(crate) fn closed_broker(inst: &Instance, bars: &[Bar], forming: bool) -> Option<Broker> {
-    if !forming {
-        return inst.latest_state().and_then(broker_of).cloned();
+    let latest = inst.latest_state();
+    if !forming || is_pine_strategy(inst) {
+        return latest.and_then(broker_of).cloned();
     }
     let mut b = inst.state().and_then(broker_of).cloned()?;
     if let Some(i) = bars.len().checked_sub(1) {
@@ -1087,6 +1093,274 @@ fn properties(ui: &mut Ui, t: &Theme, run: &StrategyRun, bars: &[Bar], sym: &str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn flat_forming_bars() -> [Bar; 2] {
+        std::array::from_fn(|i| Bar {
+            time: i as i64 * 60_000,
+            open: 100.0,
+            high: 100.0,
+            low: 100.0,
+            close: 100.0,
+            volume: 1.0,
+        })
+    }
+
+    #[test]
+    fn coof_only_projection_excludes_orders_from_the_ordinary_forming_calculation() {
+        let source = r#"//@version=6
+strategy("COOF without a triggering fill", calc_on_order_fills=true, calc_on_every_tick=false, process_orders_on_close=true)
+if bar_index == 1
+    strategy.entry("S", strategy.long, qty=1)
+"#;
+        let script = opentern_pine::compile(source, "coof_without_trigger.pine", Default::default()).unwrap();
+        let bars = flat_forming_bars();
+        let tf = Timeframe::parse("1m").unwrap();
+        let mut inst = Instance::with_factory(script.meta(), &script.meta().default_inputs(), script.factory());
+        inst.recompute(&bars, &[], tf);
+
+        let committed = inst.state().and_then(broker_of).unwrap();
+        assert!(committed.pending.is_empty());
+        assert!(committed.fills.is_empty());
+        assert_eq!(committed.position_size(), 0.0);
+        let latest = inst.latest_state().and_then(broker_of).unwrap();
+        assert_eq!(
+            (latest.props.calc_on_order_fills, latest.props.calc_on_every_tick),
+            (true, false)
+        );
+        assert!(latest.fills.is_empty());
+
+        let projected = closed_broker(&inst, &bars, true).unwrap();
+        assert_eq!(
+            projected.fills, committed.fills,
+            "there was no fill to authorize a Pine callback on the forming bar"
+        );
+        assert!(projected.pending.is_empty());
+        assert!(projected.trades.is_empty());
+        assert_eq!(projected.position_size(), 0.0);
+
+        inst.update_with_last(&bars, &[], tf, false);
+        let closed = closed_broker(&inst, &bars, false).unwrap();
+        assert_eq!(closed.fills.len(), 1);
+        assert_eq!((closed.fills[0].id.as_str(), closed.fills[0].bar), ("S", 1));
+        assert_eq!(closed.position_size(), 1.0);
+
+        let mut history = inst.with_inputs(&inst.inputs);
+        history.recompute_with_last(&bars, &[], tf, false);
+        assert_eq!(closed_broker(&history, &bars, false).unwrap(), closed);
+        let next = Bar {
+            time: 120_000,
+            ..bars[1]
+        };
+        let bars = [bars[0], bars[1], next];
+        inst.update(&bars, &[], tf);
+        assert_eq!(inst.state().and_then(broker_of), Some(&closed));
+    }
+
+    #[test]
+    fn coof_only_projects_a_callback_exit_and_defers_the_ordinary_exit() {
+        let bars = flat_forming_bars();
+        let tf = Timeframe::parse("1m").unwrap();
+        // E is waiting from the confirmed bar. The first execution on the
+        // forming bar is its fill callback. The next ordinary calculation
+        // may only run when the bar is confirmed.
+        let [callback, mut ordinary] = [1, 2].map(|exit_execution| {
+            let source = format!(
+                r#"//@version=6
+strategy("COOF exit timing", calc_on_order_fills=true, calc_on_every_tick=false)
+if bar_index == 0 and barstate.isconfirmed
+    strategy.entry("E", strategy.long, qty=1)
+varip int executions = 0
+if barstate.isrealtime and bar_index == 1
+    executions += 1
+    if executions == {exit_execution} and strategy.position_size > 0
+        strategy.close("E", immediately=true)
+"#
+            );
+            let script = opentern_pine::compile(&source, "coof_exit_timing.pine", Default::default()).unwrap();
+            let mut inst = Instance::with_factory(script.meta(), &script.meta().default_inputs(), script.factory());
+            inst.recompute(&bars, &[], tf);
+            inst
+        });
+
+        assert_eq!(
+            callback.state().and_then(broker_of),
+            ordinary.state().and_then(broker_of)
+        );
+        let committed = callback.state().and_then(broker_of).unwrap();
+        assert!(committed.fills.is_empty());
+        assert_eq!(committed.pending.len(), 1);
+        assert_eq!(committed.pending[0].id, "E");
+        let callback_broker = closed_broker(&callback, &bars, true).unwrap();
+        assert_eq!(callback_broker.fills.len(), 2);
+        assert_eq!(callback_broker.trades.len(), 1);
+        assert!(callback_broker.fills[1].exit);
+        ordinary.update(&bars, &[], tf);
+        let ordinary_broker = closed_broker(&ordinary, &bars, true).unwrap();
+        assert_eq!(ordinary_broker.fills, callback_broker.fills[..1]);
+        assert!(ordinary_broker.trades.is_empty());
+        assert_eq!(ordinary_broker.position_size(), 1.0);
+
+        ordinary.update_with_last(&bars, &[], tf, false);
+        let closed = closed_broker(&ordinary, &bars, false).unwrap();
+        assert_eq!(closed.fills, callback_broker.fills);
+        assert_eq!(closed.trades, callback_broker.trades);
+    }
+
+    #[test]
+    fn coof_only_carries_the_waiting_order_until_a_realtime_callback() {
+        let source = r#"//@version=6
+strategy("COOF carried cancellation", calc_on_order_fills=true, calc_on_every_tick=false, process_orders_on_close=false)
+if bar_index == 0 and barstate.isconfirmed
+    strategy.entry("E", strategy.long, qty=1, limit=99)
+if barstate.isrealtime and not barstate.isconfirmed
+    if strategy.position_size == 0
+        strategy.cancel("E")
+    else
+        strategy.exit("X", "E", limit=101)
+"#;
+        let script = opentern_pine::compile(source, "coof_carried_cancellation.pine", Default::default()).unwrap();
+        let inputs = script.meta().default_inputs();
+        let tf = Timeframe::parse("1m").unwrap();
+        let mut bars = flat_forming_bars();
+        let mut live = Instance::with_factory(script.meta(), &inputs, script.factory());
+        live.recompute(&bars, &[], tf);
+
+        let committed = live.state().and_then(broker_of).unwrap();
+        assert_eq!(committed.pending.len(), 1);
+        assert_eq!(committed.pending[0].id, "E");
+        let first = live.latest_state().and_then(broker_of).unwrap();
+        assert!(first.fills.is_empty());
+        assert_eq!(first.pending, committed.pending);
+
+        bars[1].low = 98.0;
+        bars[1].high = 103.0;
+        bars[1].close = 101.0;
+        live.update(&bars, &[], tf);
+        let carried = closed_broker(&live, &bars, true).unwrap();
+
+        let mut fresh = live.with_inputs(&inputs);
+        fresh.recompute(&bars, &[], tf);
+        let recomputed = fresh.latest_state().and_then(broker_of).unwrap();
+        let fills: Vec<_> = recomputed
+            .fills
+            .iter()
+            .map(|fill| (fill.id.as_str(), fill.bar, fill.price))
+            .collect();
+        assert_eq!(fills, [("E", 1, 99.0), ("X", 1, 101.0)]);
+        assert_eq!(recomputed.trades.len(), 1);
+        assert_eq!(carried.fills, recomputed.fills);
+        assert_eq!(carried.trades, recomputed.trades);
+        assert_eq!(carried.pending, recomputed.pending);
+        assert_eq!(carried.position_size(), recomputed.position_size());
+    }
+
+    #[test]
+    fn forming_fill_callback_trade_survives_projection_after_recompute() {
+        let bars = [
+            Bar {
+                time: 0,
+                open: 100.0,
+                high: 100.0,
+                low: 100.0,
+                close: 100.0,
+                volume: 1.0,
+            },
+            Bar {
+                time: 60_000,
+                open: 100.0,
+                high: 102.0,
+                low: 100.0,
+                close: 102.0,
+                volume: 1.0,
+            },
+        ];
+        let tf = Timeframe::parse("1m").unwrap();
+        for every_tick in [true, false] {
+            let source = format!(
+                r#"//@version=6
+strategy("Forming callback trade", calc_on_every_tick={every_tick}, calc_on_order_fills=true)
+if bar_index == 0
+    strategy.entry("E", strategy.long, qty=1)
+if barstate.isrealtime and strategy.position_size > 0
+    strategy.exit("X", "E", limit=101)
+"#
+            );
+            let script = opentern_pine::compile(&source, "forming_callback.pine", Default::default()).unwrap();
+            let inputs = script.meta().default_inputs();
+            let mut old = Instance::with_factory(script.meta(), &inputs, script.factory());
+            old.recompute(&bars, &[], tf);
+            assert!(old.state().and_then(broker_of).unwrap().fills.is_empty());
+
+            let mut replacement = old.with_inputs(&inputs);
+            replacement.show_meanwhile(old);
+            let meanwhile = closed_broker(&replacement, &bars, true).unwrap();
+            assert_eq!(meanwhile.trades.len(), 1);
+            assert_eq!(meanwhile.fills.len(), 2);
+
+            replacement.recompute(&bars, &[], tf);
+            assert!(replacement.state().and_then(broker_of).unwrap().fills.is_empty());
+            let latest = replacement.latest_state().and_then(broker_of).unwrap();
+            assert_eq!(latest.fills, meanwhile.fills);
+            assert_eq!(latest.trades, meanwhile.trades);
+            let exit = &latest.fills[1];
+            assert_eq!((exit.id.as_str(), exit.bar, exit.price), ("X", 1, 101.0));
+            assert!(exit.exit);
+            assert_eq!(latest.position_size(), 0.0);
+
+            let projected = closed_broker(&replacement, &bars, true).unwrap();
+            assert_eq!(projected.fills, latest.fills, "calc_on_every_tick={every_tick}");
+            assert_eq!(projected.trades, latest.trades);
+            assert_eq!(projected.position_size(), latest.position_size());
+            assert_eq!(projected.equity, latest.equity);
+            assert_eq!(meanwhile.equity, latest.equity);
+            let chart_marks = marks(&projected);
+            assert_eq!(chart_marks.fills.len(), 2);
+            assert_eq!(chart_marks.links.len(), 1);
+            assert_eq!(Report::new(&projected, &bars).all.total_trades, 1);
+        }
+    }
+
+    #[test]
+    fn forming_tick_execution_is_projected_only_when_enabled() {
+        let bars: [Bar; 2] = std::array::from_fn(|i| Bar {
+            time: i as i64 * 60_000,
+            open: 100.0,
+            high: 100.0,
+            low: 100.0,
+            close: 100.0,
+            volume: 1.0,
+        });
+        let tf = Timeframe::parse("1m").unwrap();
+        for every_tick in [false, true] {
+            let source = format!(
+                r#"//@version=6
+strategy("Forming tick execution", calc_on_every_tick={every_tick}, calc_on_order_fills=false)
+if bar_index == 0
+    strategy.entry("E", strategy.long, qty=1)
+if barstate.isrealtime and strategy.position_size > 0
+    strategy.close("E", immediately=true)
+"#
+            );
+            let script = opentern_pine::compile(&source, "forming_tick.pine", Default::default()).unwrap();
+            let mut inst = Instance::with_factory(script.meta(), &script.meta().default_inputs(), script.factory());
+            inst.recompute(&bars, &[], tf);
+            let latest = inst.latest_state().and_then(broker_of).unwrap();
+            let projected = closed_broker(&inst, &bars, true).unwrap();
+            assert_eq!(&projected, latest);
+            if every_tick {
+                assert_eq!(projected.fills.len(), 2);
+                assert_eq!(projected.trades.len(), 1);
+            } else {
+                assert_eq!(projected.fills.len(), 1);
+                assert!(projected.trades.is_empty());
+                assert_eq!(projected.position_size(), 1.0);
+                inst.update_with_last(&bars, &[], tf, false);
+                let closed = closed_broker(&inst, &bars, false).unwrap();
+                assert_eq!(closed.fills.len(), 2);
+                assert_eq!(closed.trades.len(), 1);
+            }
+        }
+    }
 
     #[test]
     fn number_formatting() {

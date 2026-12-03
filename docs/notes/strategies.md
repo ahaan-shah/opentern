@@ -37,7 +37,9 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   `Broker::resume_fill_bar` carries pending orders, lots and fills
   forward when the strategy has `calc_on_every_tick` or
   `calc_on_order_fills`. The latter runs the script after intrabar fills
-  even with `calc_on_every_tick` off. With neither setting, TradingView
+  even with `calc_on_every_tick` off. Ordinary calculations on a forming
+  bar require `calc_on_every_tick`. Confirmation runs the ordinary close
+  calculation for all strategies. With neither setting, TradingView
   runs the script on a live bar only at its close, so every update still
   starts from the last closed bar
   (and the live bar ends up as history has it; `hunt` checks that). The
@@ -102,9 +104,10 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   `PaperLine::order` tags are drag handles (`Action::PaperMove` →
   `Account::modify`), the × beside a tag cancels it or closes the position.
 - **TradingView parity fixes (21 Oct 2026, the maintainer saw different numbers):**
-  the report used the state after running the script on the *forming* bar
-  (TradingView runs strategies once per closed bar; now `strategy::closed_broker`
-  + `last_bar_forming`, also in the Lab); cash/%-of-equity orders are sized when
+  the report used to include signals from close-only strategies on the *forming*
+  bar. Pine execution now uses the current bar phase, and `strategy::closed_broker`
+  uses the resulting broker for Strategy Report, chart marks and Strategy Lab.
+  Cash/%-of-equity orders are sized when
   placed at that bar's close and floored to `Props::min_qty` (`min_qty_for`:
   1 for stocks/funds/indices/futures, fractional for crypto/forex, unverified);
   v6 margin (default 100, v5 0; `pine_version` goes into the props) refuses
