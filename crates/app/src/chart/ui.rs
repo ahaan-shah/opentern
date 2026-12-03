@@ -2587,14 +2587,22 @@ fn draw_series(p: &Painter, chart: &Chart, y: &YMap, x: &XMap, first: usize, las
                     );
                     continue;
                 }
-                if st.show_wick && !bricks {
-                    rect_mesh(
-                        &mut wicks,
-                        Rect::from_min_max(pos2(cx - wick_w / 2.0, yh), pos2(cx + wick_w / 2.0, yl.max(yh + px))),
-                        pick(st.up_wick, st.down_wick),
-                    );
-                }
                 let (top, bot) = (yo.min(yc), yo.max(yc).max(yo.min(yc) + px));
+                if st.show_wick && !bricks {
+                    let left = cx - wick_w / 2.0;
+                    let right = cx + wick_w / 2.0;
+                    let color = pick(st.up_wick, st.down_wick);
+                    if st.kind == SeriesKind::Candles {
+                        rect_mesh(&mut wicks, Rect::from_min_max(pos2(left, yh), pos2(right, top)), color);
+                        rect_mesh(&mut wicks, Rect::from_min_max(pos2(left, bot), pos2(right, yl)), color);
+                    } else {
+                        rect_mesh(
+                            &mut wicks,
+                            Rect::from_min_max(pos2(left, yh), pos2(right, yl.max(yh + px))),
+                            color,
+                        );
+                    }
+                }
                 let body = Rect::from_min_max(pos2(cx - body_w / 2.0, top), pos2(cx + body_w / 2.0, bot));
                 let hollow = st.kind == SeriesKind::HollowCandles && b.close > b.open;
                 if st.show_body && !hollow {
@@ -4454,6 +4462,77 @@ plot(close, show_last=1, offset=-99999, trackprice=true)
         assert_eq!(format::plot_percent(s.inst.out.plots[7][0], d as usize), "1.24%");
         assert_eq!(s.inst.out.plots[7][0], 1.235);
         assert_eq!(bounds(&s, 8, 7), [15.0]);
+    }
+
+    #[test]
+    fn standard_candle_wicks_stop_at_the_body() {
+        let sym = opentern_core::starter_watchlist().remove(0);
+        let mut chart = Chart::new(1, sym, Timeframe::parse("1h").unwrap());
+        chart.style.kind = SeriesKind::Candles;
+        chart.style.show_wick = true;
+        chart.style.show_body = true;
+        chart.style.show_borders = false;
+        chart.bars = vec![Bar {
+            time: 0,
+            open: 8.0,
+            high: 14.0,
+            low: 6.0,
+            close: 12.0,
+            volume: 100.0,
+        }];
+        let rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(100.0, 100.0));
+        let x = XMap {
+            right: 50.0,
+            right_index: 0.0,
+            bar_w: chart.view.bar_w,
+        };
+        let y = YMap {
+            top: 0.0,
+            bottom: 100.0,
+            lo: 0.0,
+            hi: 20.0,
+            log: false,
+        };
+        let ctx = egui::Context::default();
+        for (open, close) in [(8.0, 12.0), (12.0, 8.0), (10.0, 10.0)] {
+            chart.bars[0].open = open;
+            chart.bars[0].close = close;
+            let mut out = ctx.run_ui(Default::default(), |ui| {
+                draw_series(ui.painter(), &chart, &y, &x, 0, 0, 1.0, rect);
+            });
+            out.textures_delta.clear();
+            let meshes: Vec<_> = out
+                .shapes
+                .into_iter()
+                .filter_map(|clipped| match clipped.shape {
+                    egui::Shape::Mesh(mesh) => Some(mesh),
+                    _ => None,
+                })
+                .collect();
+            let [wicks, body] = meshes.as_slice() else {
+                panic!("expected wick and body meshes");
+            };
+            let body = body.calc_bounds();
+            if open == close {
+                assert_eq!(body.height(), 1.0);
+            }
+            let spans: Vec<_> = wicks
+                .vertices
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|quad| {
+                    let top = quad.iter().map(|v| v.pos.y).fold(f32::INFINITY, f32::min);
+                    let bottom = quad.iter().map(|v| v.pos.y).fold(f32::NEG_INFINITY, f32::max);
+                    (top, bottom)
+                })
+                .collect();
+            assert_eq!(
+                spans,
+                [(y.y(14.0), body.top()), (body.bottom(), y.y(6.0))],
+                "wick spans for open={open}, close={close}"
+            );
+        }
     }
 
     fn painted(source: &str) -> Vec<egui::Shape> {
