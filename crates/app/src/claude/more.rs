@@ -391,11 +391,17 @@ impl App {
                 let list: Vec<Value> = tools
                     .into_iter()
                     .filter_map(|t| {
-                        let names: Vec<String> = self
+                        // Each name, with the text it puts on a drawing if it keeps one.
+                        let names: Vec<Value> = self
                             .store
                             .templates(&TemplateKind::Drawing(t).key())
                             .iter()
-                            .map(|x| x.name.clone())
+                            .map(
+                                |x| match self.drawing_template(t, &x.name).filter(|d| !d.text.is_empty()) {
+                                    Some(d) => json!({"name": x.name, "text": d.text}),
+                                    None => json!(x.name),
+                                },
+                            )
                             .collect();
                         (!names.is_empty()).then(|| json!({"tool": snake(&format!("{t:?}")), "templates": names}))
                     })

@@ -960,8 +960,8 @@ pub struct Drawing {
 }
 
 /// What a drawing template keeps: the look, and the text typed on the
-/// drawing when the user chose to keep it. Its JSON is the style's with a `text` beside it, so templates
-/// from before the text was kept still read.
+/// drawing when the user chose to keep it. Its JSON is the style's with a
+/// `text` beside it, so templates from before the text was kept still read.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DrawingTemplate {
     #[serde(flatten)]

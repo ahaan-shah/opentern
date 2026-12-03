@@ -2095,12 +2095,22 @@ mod drive_tests {
             "drawings",
             json!({"action": "template", "id": id, "name": "Red", "do": "save"}),
         ));
+        // The look alone by default; the text too only when asked.
+        let r = ok(&call(
+            &mut d,
+            "drawings",
+            json!({"action": "template", "id": id, "name": "Floor", "do": "save", "keep_text": true}),
+        ));
+        assert!(r.contains("look and text"), "{r}");
         let t = ok(&call(
             &mut d,
             "drawings",
             json!({"action": "templates", "tool": "trend_line"}),
         ));
-        assert!(t.contains("Red"), "{t}");
+        let list: serde_json::Value = serde_json::from_str(&t).unwrap();
+        let names = list[0]["templates"].as_array().unwrap();
+        assert!(names.contains(&json!("Red")), "{t}");
+        assert!(names.contains(&json!({"name": "Floor", "text": "Floor"})), "{t}");
 
         // Alert lines and alerts.
         let r = ok(&call(
