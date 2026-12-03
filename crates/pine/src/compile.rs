@@ -471,11 +471,6 @@ enum Def {
     Param,
 }
 
-struct LibConst {
-    value: V,
-    input_display: bool,
-}
-
 /// A `request.security` expression being compiled.
 struct SecCx {
     /// The depth of its frame.
@@ -697,8 +692,6 @@ struct Cx {
     slot_types: HashMap<Var, String>,
     /// Slots whose original expression also meets the qualifier rules for `active`.
     input_qualified: HashSet<Var>,
-    /// Constant aliases made exclusively from input display literals and +/-.
-    input_display_aliases: HashSet<Var>,
     /// Colour constants in a variable's defining expression, so a plot
     /// coloured by that variable gets the palette (`color = zoneColor`).
     palettes: HashMap<Var, Vec<u32>>,
@@ -731,7 +724,7 @@ struct Cx {
     again: usize,
     input_cache: HashMap<(usize, String), E>,
     /// Constants of the imported libraries, as `alias.NAME`.
-    lib_consts: HashMap<String, LibConst>,
+    lib_consts: HashMap<String, V>,
     timeframe: Option<String>,
     timeframe_gaps: bool,
     requests: bool,
@@ -780,7 +773,6 @@ pub(crate) fn compile(prog: &ast::Block, version: u8, env: Env, _file: &str) -> 
         used_series_folded_var: false,
         slot_types: HashMap::new(),
         input_qualified: HashSet::new(),
-        input_display_aliases: HashSet::new(),
         palettes: HashMap::new(),
         line: 0,
         kind: None,
@@ -1786,7 +1778,6 @@ impl Cx {
                     Stmt::Decl {
                         persist: Persist::No,
                         names,
-                        chart_qualified,
                         value,
                         line,
                         ..
@@ -1796,14 +1787,7 @@ impl Cx {
                             && let Ok(e) = self.expr(value)
                             && let Some(v) = self.const_value(&e)
                         {
-                            let input_display = !chart_qualified && self.is_input_display(value);
-                            self.lib_consts.insert(
-                                format!("{alias}.{}", names[0]),
-                                LibConst {
-                                    value: v,
-                                    input_display,
-                                },
-                            );
+                            self.lib_consts.insert(format!("{alias}.{}", names[0]), v);
                         }
                     }
                     _ => {}
@@ -1939,9 +1923,6 @@ impl Cx {
             }
             if fixed {
                 if let Some(k) = known {
-                    if !chart_qualified && self.is_input_display(value) {
-                        self.input_display_aliases.insert(var);
-                    }
                     self.known.insert(var, k);
                 }
                 self.defs.insert(var, Def::Value(Rc::new(value.clone()), line));
@@ -2317,30 +2298,6 @@ impl Cx {
     fn input_const_value(&mut self, source: &Expr) -> R<Option<V>> {
         let (expr, dropped_series) = self.expr_and_dropped_series(source)?;
         Ok((!dropped_series).then(|| self.const_value(&expr)).flatten())
-    }
-
-    /// Check the source because folding can erase a disallowed display operand.
-    fn is_input_display(&self, source: &Expr) -> bool {
-        match source {
-            Expr::Name(name) => match self.lookup(name) {
-                Some(Bind::Slot { depth, slot }) => self.input_display_aliases.contains(&(self.uids[depth], slot)),
-                Some(_) => false,
-                None => match Display::from_name(name) {
-                    Some(mask) => matches!(
-                        mask,
-                        Display::ALL | Display::NONE | Display::STATUS_LINE | Display::DATA_WINDOW
-                    ),
-                    None => {
-                        let name = self.in_lib(name, |cx, name| cx.lib_consts.contains_key(name));
-                        self.lib_consts
-                            .get(&name)
-                            .is_some_and(|constant| constant.input_display)
-                    }
-                },
-            },
-            Expr::Binary("+" | "-", a, b) => self.is_input_display(a) && self.is_input_display(b),
-            _ => false,
-        }
     }
 
     fn expr_and_dropped_series(&mut self, source: &Expr) -> R<(E, bool)> {
@@ -2764,8 +2721,8 @@ impl Cx {
             return Ok(E::K(v));
         }
         let lib = self.in_lib(n, |cx, n| cx.lib_consts.contains_key(n));
-        if let Some(constant) = self.lib_consts.get(&lib) {
-            return Ok(E::K(constant.value.clone()));
+        if let Some(v) = self.lib_consts.get(&lib) {
+            return Ok(E::K(v.clone()));
         }
         if let Some((en, m)) = n.rsplit_once('.')
             && let en = self.in_lib(en, |cx, e| cx.enums.contains_key(e))
@@ -3613,14 +3570,13 @@ impl Cx {
             Some(V::Bool(true)) => true,
             _ => return Err(self.err("The input's \"confirm\" must be a constant bool.")),
         };
-        let display = match (arg("display"), get(self, "display")?) {
-            (None, _) => None,
-            (Some(source), Some(V::Display(mask))) if self.is_input_display(source) => Some(mask),
-            _ => {
-                return Err(self.err(
-                    "Input display must be a combination of display.all, display.none, display.status_line or display.data_window.",
-                ));
-            }
+        // Any constant display value, as in TradingView (`display.all - display.status_line`,
+        // even `display.status_line + display.pane`); an input only uses the status-line
+        // and Data Window parts.
+        let display = match get(self, "display")? {
+            None => None,
+            Some(V::Display(mask)) => Some(mask),
+            _ => return Err(self.err("Input display must be a constant display value.")),
         };
         let active = arg("active").map(|e| self.input_condition(e)).transpose()?.flatten();
         // input.source's default is a bar field.

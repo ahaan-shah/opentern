@@ -139,60 +139,50 @@ plot(close, display = display.pane + display.price_scale)
 }
 
 #[test]
-fn input_display_rejects_plot_only_destinations() {
-    for (aliases, display) in [
-        ("", "display.pane"),
-        ("", "display.price_scale"),
-        ("", "display.status_line + display.pane"),
-        ("", "display.pane + display.price_scale"),
-        ("", "display.pane - display.pane"),
-        (
-            "const plot_display plotOnly = display.price_scale\n",
-            "plotOnly - plotOnly",
-        ),
-        (
-            "plotOnly = display.pane + display.price_scale\nconst plot_display disp = plotOnly - plotOnly\n",
-            "disp",
-        ),
-        ("disp = true ? display.all : display.pane\n", "disp"),
-    ] {
-        let err = script(&format!("{aliases}input.int(1, display = {display})\nplot(close)"))
-            .err()
-            .unwrap_or_else(|| panic!("expected {display} to be rejected"));
-        assert!(err.to_string().contains("Input display must be"), "{err}");
+fn input_display_takes_any_constant_display_like_tradingview() {
+    // Both compile on TradingView; an input only uses the status-line and Data Window parts.
+    let script = script(
+        r#"
+a = input.int(1, "A", display = display.all - display.status_line)
+b = input.int(2, "B", display = display.status_line + display.pane)
+c = input.int(3, "C", display = display.pane + display.price_scale)
+plot(close)
+"#,
+    )
+    .unwrap();
+    let meta = script.meta();
+    let inputs = meta.default_inputs();
+    assert_eq!(inputs.summary_with(meta, InputSurface::StatusLine, |_, _| None), "2");
+    assert_eq!(inputs.summary_with(meta, InputSurface::DataWindow, |_, _| None), "1");
+    for display in ["1", "true", "\"all\""] {
+        let err = script_err(&format!("input.int(1, display = {display})\nplot(close)"));
+        assert!(err.contains("Input display must be"), "{err}");
     }
 }
 
+fn script_err(body: &str) -> String {
+    script(body).err().expect("expected a compile error").to_string()
+}
+
 #[test]
-fn input_display_checks_imported_const_aliases() {
+fn input_display_takes_imported_constants() {
     let library = r#"//@version=6
 library("DisplayMasks")
-export const plot_display status = display.status_line
-export const plot_display visible = display.all - status
-const plot_display pane = display.pane
-export const plot_display hidden = pane - pane
+export const plot_display visible = display.all - display.status_line
 "#;
-    let compile_mask = |alias| {
-        compile(
-            &format!(
-                "//@version=6\nindicator(\"Inputs\")\nimport author/DisplayMasks/1 as masks\ninput.int(1, display = masks.{alias})\nplot(close)"
-            ),
-            "inputs.pine",
-            Env {
-                libraries: vec![("DisplayMasks".into(), library.into())],
-                ..Env::default()
-            },
-        )
-    };
-    let script = compile_mask("visible").unwrap();
+    let script = compile(
+        "//@version=6\nindicator(\"Inputs\")\nimport author/DisplayMasks/1 as masks\ninput.int(1, display = masks.visible)\nplot(close)",
+        "inputs.pine",
+        Env {
+            libraries: vec![("DisplayMasks".into(), library.into())],
+            ..Env::default()
+        },
+    )
+    .unwrap();
     assert_eq!(
         script.meta().inputs[0].presentation.display,
         InputDisplay::Mask(Display::ALL.without(Display::STATUS_LINE))
     );
-    let err = compile_mask("hidden")
-        .err()
-        .expect("expected the plot-only alias to be rejected");
-    assert!(err.to_string().contains("Input display must be"), "{err}");
 }
 
 #[test]
