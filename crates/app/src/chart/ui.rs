@@ -2588,11 +2588,20 @@ fn draw_series(p: &Painter, chart: &Chart, y: &YMap, x: &XMap, first: usize, las
                     continue;
                 }
                 let (top, bot) = (yo.min(yc), yo.max(yc).max(yo.min(yc) + px));
+                let hollow = st.kind == SeriesKind::HollowCandles && b.close > b.open;
+                let filled = st.show_body && !hollow;
+                let bc = pick(st.up_border, st.down_border);
+                let fill = pick(st.up_body, st.down_body);
+                // A border the same colour as the fill would be invisible,
+                // unless there is no fill.
+                let bordered = (st.show_borders || hollow) && bw >= 3.0 && (!filled || bc != fill);
                 if st.show_wick && !bricks {
                     let left = cx - wick_w / 2.0;
                     let right = cx + wick_w / 2.0;
                     let color = pick(st.up_wick, st.down_wick);
-                    if st.kind == SeriesKind::Candles {
+                    // The wick stops at the body, as on TradingView; with
+                    // nothing drawn there it runs through, high to low.
+                    if filled || bordered {
                         rect_mesh(&mut wicks, Rect::from_min_max(pos2(left, yh), pos2(right, top)), color);
                         rect_mesh(&mut wicks, Rect::from_min_max(pos2(left, bot), pos2(right, yl)), color);
                     } else {
@@ -2604,36 +2613,31 @@ fn draw_series(p: &Painter, chart: &Chart, y: &YMap, x: &XMap, first: usize, las
                     }
                 }
                 let body = Rect::from_min_max(pos2(cx - body_w / 2.0, top), pos2(cx + body_w / 2.0, bot));
-                let hollow = st.kind == SeriesKind::HollowCandles && b.close > b.open;
-                if st.show_body && !hollow {
-                    rect_mesh(&mut bodies, body, pick(st.up_body, st.down_body));
+                if filled {
+                    rect_mesh(&mut bodies, body, fill);
                 }
-                if (st.show_borders || hollow) && bw >= 3.0 {
-                    let bc = pick(st.up_border, st.down_border);
-                    let fill = pick(st.up_body, st.down_body);
-                    if hollow || bc != fill {
-                        let w = px.max(1.0);
-                        rect_mesh(
-                            &mut bodies,
-                            Rect::from_min_max(body.min, pos2(body.right(), body.top() + w)),
-                            bc,
-                        );
-                        rect_mesh(
-                            &mut bodies,
-                            Rect::from_min_max(pos2(body.left(), body.bottom() - w), body.max),
-                            bc,
-                        );
-                        rect_mesh(
-                            &mut bodies,
-                            Rect::from_min_max(body.min, pos2(body.left() + w, body.bottom())),
-                            bc,
-                        );
-                        rect_mesh(
-                            &mut bodies,
-                            Rect::from_min_max(pos2(body.right() - w, body.top()), body.max),
-                            bc,
-                        );
-                    }
+                if bordered {
+                    let w = px.max(1.0);
+                    rect_mesh(
+                        &mut bodies,
+                        Rect::from_min_max(body.min, pos2(body.right(), body.top() + w)),
+                        bc,
+                    );
+                    rect_mesh(
+                        &mut bodies,
+                        Rect::from_min_max(pos2(body.left(), body.bottom() - w), body.max),
+                        bc,
+                    );
+                    rect_mesh(
+                        &mut bodies,
+                        Rect::from_min_max(body.min, pos2(body.left() + w, body.bottom())),
+                        bc,
+                    );
+                    rect_mesh(
+                        &mut bodies,
+                        Rect::from_min_max(pos2(body.right() - w, body.top()), body.max),
+                        bc,
+                    );
                 }
             }
             p.add(wicks);
@@ -4533,6 +4537,73 @@ plot(close, show_last=1, offset=-99999, trackprice=true)
                 "wick spans for open={open}, close={close}"
             );
         }
+    }
+
+    #[test]
+    fn wicks_stop_at_any_drawn_body() {
+        let sym = opentern_core::starter_watchlist().remove(0);
+        let mut chart = Chart::new(1, sym, Timeframe::parse("1h").unwrap());
+        chart.bars = vec![Bar {
+            time: 0,
+            open: 8.0,
+            high: 14.0,
+            low: 6.0,
+            close: 12.0,
+            volume: 100.0,
+        }];
+        let rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(100.0, 100.0));
+        let x = XMap {
+            right: 50.0,
+            right_index: 0.0,
+            bar_w: 10.0,
+        };
+        let y = YMap {
+            top: 0.0,
+            bottom: 100.0,
+            lo: 0.0,
+            hi: 20.0,
+            log: false,
+        };
+        let ctx = egui::Context::default();
+        // The wick quads' vertical spans (wicks are painted first).
+        let spans = |chart: &Chart| {
+            let mut out = ctx.run_ui(Default::default(), |ui| {
+                draw_series(ui.painter(), chart, &y, &x, 0, 0, 1.0, rect);
+            });
+            out.textures_delta.clear();
+            let egui::Shape::Mesh(wicks) = &out.shapes[0].shape else {
+                panic!("expected the wick mesh first");
+            };
+            wicks
+                .vertices
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|q| {
+                    let ys = q.iter().map(|v| v.pos.y);
+                    (
+                        ys.clone().fold(f32::INFINITY, f32::min),
+                        ys.fold(f32::NEG_INFINITY, f32::max),
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        let split = vec![(y.y(14.0), y.y(12.0)), (y.y(8.0), y.y(6.0))];
+        let through = vec![(y.y(14.0), y.y(6.0))];
+        // A rising hollow candle: an empty body inside a border.
+        chart.style.kind = SeriesKind::HollowCandles;
+        assert_eq!(spans(&chart), split);
+        chart.style.kind = SeriesKind::HeikinAshi;
+        assert_eq!(spans(&chart), split);
+        // Nothing drawn where the body is: one wick, high to low.
+        chart.style.kind = SeriesKind::Candles;
+        chart.style.show_body = false;
+        chart.style.show_borders = false;
+        assert_eq!(spans(&chart), through);
+        // Borders alone, even in the body's colour, still stop it.
+        chart.style.show_borders = true;
+        chart.style.up_border = chart.style.up_body;
+        assert_eq!(spans(&chart), split);
     }
 
     fn painted(source: &str) -> Vec<egui::Shape> {
