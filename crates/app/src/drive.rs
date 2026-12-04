@@ -2926,6 +2926,29 @@ mod formula_tests {
         assert!(matches!(d.app.modal, Some(crate::dialogs::Modal::ChartSettings(_))));
     }
 
+    /// The synced crosshair carries the price as well as the time, so the
+    /// other charts draw its horizontal line too (it mirrored the time alone).
+    #[test]
+    fn the_synced_crosshair_carries_its_price() {
+        use crate::multi::Grid;
+        let mut d = Driver::new("crosshair-sync");
+        d.app.set_grid(Grid::TwoCols);
+        d.frame(vec![]);
+        d.frame(vec![]);
+        d.wait(|a| !a.chart.bars.is_empty());
+        let full = d.app.grid_rect;
+        d.move_to(pos2(full.left() + full.width() * 0.25, full.center().y));
+        d.frame(vec![]);
+        let (t, price) = d.app.multi.cross.expect("the pointer's crosshair");
+        let price = price.expect("a price over the price pane");
+        let mirrored = d.app.with_slot(1, |a| a.chart_ui.sync_cross).flatten();
+        assert_eq!(
+            mirrored,
+            Some((t, Some(price))),
+            "the next chart mirrors the line, price and all"
+        );
+    }
+
     #[test]
     fn charts_resize_switch_and_maximize() {
         use crate::multi::Grid;

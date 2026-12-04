@@ -86,10 +86,13 @@ pub struct ChartUi {
     /// when it started.
     time_drag: Option<(f32, f32)>,
     divider_drag: Option<usize>,
-    /// Another chart's crosshair time, to mirror (multi-chart sync).
-    pub sync_cross: Option<i64>,
+    /// Another chart's crosshair to mirror (multi-chart sync): its time, and
+    /// the price under it when that chart showed one.
+    pub sync_cross: Option<(i64, Option<f64>)>,
     /// The time under this chart's crosshair, if the pointer is on it.
     pub hover_time: Option<i64>,
+    /// The price under it, when the pointer is on the price pane.
+    pub hover_price: Option<f64>,
     /// Seasonality's numbers, until the bars change.
     pub season: super::profile::SeasonCache,
     /// A paper order being dragged: (order, price under the pointer).
@@ -115,6 +118,7 @@ impl Default for ChartUi {
             divider_drag: None,
             sync_cross: None,
             hover_time: None,
+            hover_price: None,
             season: Default::default(),
             paper_drag: None,
             pinned_price: None,
@@ -1875,11 +1879,17 @@ pub fn show(
     }
 
     cui.hover_time = hover_idx.and_then(|hi| time_at_index(chart, hi));
+    // The price the mirrored crosshair shows: only the price pane has one.
+    cui.hover_price = match (hover_idx, pointer) {
+        (Some(_), Some(p)) => geos.first().filter(|g| g.rect.contains(p)).map(|g| g.y.value(p.y)),
+        _ => None,
+    };
     if hover_idx.is_none()
-        && let Some(t0) = cui.sync_cross
+        && let Some((t0, price)) = cui.sync_cross
         && n > 0
     {
-        // Another chart's crosshair, mirrored at the same time.
+        // Another chart's crosshair, mirrored at the same time and price.
+        let stroke = Stroke::new(1.0, pal.crosshair);
         let step = chart.tf.millis().unwrap_or(86_400_000);
         let i = crate::multi::index_at(&chart.bars, step, t0).round();
         let xx = snap(x.x(i), ppp);
@@ -1889,9 +1899,42 @@ pub fn show(
                 xx,
                 plot_all.top(),
                 plot_all.bottom(),
-                Stroke::new(1.0, pal.crosshair),
+                stroke,
                 chart.style.crosshair_style,
             );
+            // The time under it, as the chart's own crosshair shows it.
+            let text = format::crosshair_time(t0, chart.tf, &chart.tz);
+            let w = painter
+                .layout_no_wrap(text.clone(), small.clone(), Color32::WHITE)
+                .size()
+                .x
+                + 16.0;
+            let r = Rect::from_center_size(pos2(xx, time_axis.center().y), vec2(w, tag_h + 2.0));
+            paint::scale_tag(&painter, r, &text, pal.label_bg, small.clone());
+        }
+        // Its price, when that chart had one: off this one's scale, no line.
+        if let (Some(price), Some(g)) = (price, geos.first()) {
+            let y = snap(g.y.y(price), ppp);
+            if y >= g.rect.top() && y <= g.rect.bottom() {
+                styled_hline(
+                    &painter,
+                    g.rect.left(),
+                    g.rect.right(),
+                    y,
+                    stroke,
+                    chart.style.crosshair_style,
+                );
+                // Its price on the scale, as the chart's own crosshair does.
+                let text = match g.pct_base {
+                    Some(base) if base > 0.0 => format::signed_pct((price / base - 1.0) * 100.0),
+                    _ => value_format(chart, g.format)(price),
+                };
+                let r = Rect::from_min_size(
+                    pos2(scale_col.left() + 1.0, y - tag_h / 2.0),
+                    vec2(scale_w - 2.0, tag_h),
+                );
+                paint::scale_tag(&painter, r, &text, pal.label_bg, scale_font.clone());
+            }
         }
     }
     // ---- bar replay: choosing where to start

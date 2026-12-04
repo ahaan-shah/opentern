@@ -10,6 +10,7 @@
 - **XABCD pattern.** The harmonic pattern beside ABCD in the Patterns tools: click X, A, B, C and D. It shows each leg's ratio (AB/XA, BC/AB, CD/BC and AD/XA) for spotting a Gartley, Bat, Butterfly or Crab.
 
 ### Fixed
+- **The synced crosshair brings its price and both labels.** In a multi-chart layout the other charts mirrored the vertical line alone; they now also draw the horizontal line at the same price, with the time on the time axis and the price on the price scale, as the chart under the pointer does.
 - **HYPE shows Hyperliquid's logo** on every exchange and as a perpetual, instead of a plain letter.
 - **Strategies that calculate at the close wait for it on live bars.** Without `calc_on_every_tick`, a Pine strategy no longer runs on the bar that's still forming: no orders, alerts or plots there until it closes, as on TradingView. Trades that fill on the live bar (with `calc_on_order_fills` or `calc_on_every_tick`) now show in the Strategy Report and on the chart. Thanks to the author of pull request #33.
 
