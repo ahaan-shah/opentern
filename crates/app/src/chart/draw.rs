@@ -65,8 +65,12 @@ pub enum Tool {
     HeadShoulders,
     /// An Elliott impulse: the start and waves 1 to 5.
     ElliottImpulse,
-    /// An Elliott correction: the start and waves a, b and c.
+    /// An Elliott correction: the start and waves A, B and C.
     ElliottCorrection,
+    /// An Elliott triangle: the start and waves A to E.
+    ElliottTriangle,
+    /// A harmonic pattern: X, A, B, C and D, with the legs' ratios.
+    Xabcd,
     /// A wide, see-through brush.
     Highlighter,
     /// Text in a bubble pointing at a spot.
@@ -130,7 +134,16 @@ impl Group {
                 FlatTopBottom,
             ],
             Group::Fib => &[FibRetracement, FibExtension, FibTimeZone, Pitchfork],
-            Group::Patterns => &[Path, Triangle, Abcd, HeadShoulders, ElliottImpulse, ElliottCorrection],
+            Group::Patterns => &[
+                Path,
+                Triangle,
+                Abcd,
+                Xabcd,
+                HeadShoulders,
+                ElliottImpulse,
+                ElliottCorrection,
+                ElliottTriangle,
+            ],
             Group::Forecast => &[
                 LongPosition,
                 ShortPosition,
@@ -157,7 +170,7 @@ impl Tool {
     }
 
     /// Every tool, in the toolbar's order (the groups, then the bottom ones).
-    pub const ALL: [Tool; 42] = {
+    pub const ALL: [Tool; 44] = {
         use Tool::*;
         [
             Cross,
@@ -180,9 +193,11 @@ impl Tool {
             Path,
             Triangle,
             Abcd,
+            Xabcd,
             HeadShoulders,
             ElliottImpulse,
             ElliottCorrection,
+            ElliottTriangle,
             LongPosition,
             ShortPosition,
             AnchoredVwap,
@@ -247,7 +262,7 @@ impl Tool {
             FixedRangeVolumeProfile => "Alt Shift G",
             AnchoredVolumeProfile => "Alt Shift A",
             RegressionTrend | FlatTopBottom | FibTimeZone | Abcd | HeadShoulders | ElliottImpulse
-            | ElliottCorrection | Highlighter | Callout | PriceLabel => "",
+            | ElliottCorrection | ElliottTriangle | Xabcd | Highlighter | Callout | PriceLabel => "",
         }
     }
 
@@ -292,7 +307,9 @@ impl Tool {
             Abcd => nt!("ABCD pattern"),
             HeadShoulders => nt!("Head and shoulders"),
             ElliottImpulse => nt!("Elliott impulse wave (1-2-3-4-5)"),
-            ElliottCorrection => nt!("Elliott correction wave (a-b-c)"),
+            ElliottCorrection => nt!("Elliott correction wave (A-B-C)"),
+            ElliottTriangle => nt!("Elliott triangle wave (A-B-C-D-E)"),
+            Xabcd => nt!("XABCD pattern"),
             Highlighter => nt!("Highlighter"),
             Callout => nt!("Callout"),
             PriceLabel => nt!("Price label"),
@@ -341,6 +358,8 @@ impl Tool {
             HeadShoulders => ph::MOUNTAINS,
             ElliottImpulse => ph::WAVE_SAWTOOTH,
             ElliottCorrection => ph::WAVE_SQUARE,
+            ElliottTriangle => ph::TRIANGLE_DASHED,
+            Xabcd => ph::BUTTERFLY,
             Highlighter => ph::HIGHLIGHTER,
             Callout => ph::CHAT_TEXT,
             PriceLabel => ph::TAG,
@@ -367,7 +386,8 @@ impl Tool {
             | PriceLabel => 1,
             ParallelChannel | FibExtension | Pitchfork | Triangle | FlatTopBottom => 3,
             Abcd | ElliottCorrection => 4,
-            ElliottImpulse => 6,
+            Xabcd => 5,
+            ElliottImpulse | ElliottTriangle => 6,
             HeadShoulders => 7,
             Path => usize::MAX,
             Brush | Highlighter => 0,
@@ -395,6 +415,7 @@ impl Tool {
                 | RegressionTrend
                 | FlatTopBottom
                 | Abcd
+                | Xabcd
                 | HeadShoulders
         )
     }
@@ -932,11 +953,11 @@ impl DrawStyle {
                 fill: Rgba::hex(0x089981).transp(85),
                 ..d
             },
-            HeadShoulders => DrawStyle {
+            HeadShoulders | Xabcd => DrawStyle {
                 fill: Rgba::hex(0x2962FF).transp(85),
                 ..d
             },
-            ElliottImpulse | ElliottCorrection => DrawStyle {
+            ElliottImpulse | ElliottCorrection | ElliottTriangle => DrawStyle {
                 color: Rgba::hex(0x2962FF),
                 ..d
             },
@@ -1940,6 +1961,39 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
                 tag(p, pts[k], peak(&pts, k), name, s.color, bg);
             }
         }
+        Xabcd if pts.len() >= 2 => {
+            // The two triangles, XAB and BCD.
+            for k in [0, 2] {
+                if let Some(t) = pts.get(k..k + 3) {
+                    p.add(Shape::convex_polygon(t.to_vec(), fill, Stroke::NONE));
+                }
+            }
+            for w in pts.windows(2) {
+                line(p, w[0], w[1], s, d.style.line);
+            }
+            // Each leg as a share of the one it retraces, on a dashed line
+            // between their ends: AB/XA on X–B, BC/AB on A–C, CD/BC on
+            // B–D, and AD/XA (D against the whole XA leg) on X–D.
+            let thin = Stroke::new(1.0, s.color.gamma_multiply(0.7));
+            let q = &d.pts;
+            // (a, b, c): the leg b→c against a→b, shown between a's and c's points.
+            for (a, b, c) in [(0, 1, 2), (1, 2, 3), (2, 3, 4), (0, 1, 4)] {
+                let (Some(&x), Some(&y)) = (pts.get(a), pts.get(c)) else {
+                    continue;
+                };
+                let leg = q[b].p - q[a].p;
+                let v = if leg.abs() > 0.0 {
+                    ((q[c].p - q[b].p) / leg).abs()
+                } else {
+                    0.0
+                };
+                p.extend(Shape::dashed_line(&[x, y], thin, 5.0, 4.0));
+                tag(p, x + (y - x) / 2.0, false, &format!("{v:.3}"), s.color, bg);
+            }
+            for (k, name) in ["X", "A", "B", "C", "D"].iter().enumerate().take(pts.len()) {
+                tag(p, pts[k], peak(&pts, k), name, s.color, bg);
+            }
+        }
         HeadShoulders if pts.len() >= 2 => {
             if pts.len() >= 3 {
                 for k in (0..pts.len() - 2).step_by(2) {
@@ -1977,15 +2031,15 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
                 }
             }
         }
-        ElliottImpulse | ElliottCorrection if pts.len() >= 2 => {
+        ElliottImpulse | ElliottCorrection | ElliottTriangle if pts.len() >= 2 => {
             for w in pts.windows(2) {
                 line(p, w[0], w[1], s, d.style.line);
             }
             // The start has no label.
-            let names: &[&str] = if d.tool == ElliottImpulse {
-                &["1", "2", "3", "4", "5"]
-            } else {
-                &["a", "b", "c"]
+            let names: &[&str] = match d.tool {
+                ElliottImpulse => &["1", "2", "3", "4", "5"],
+                ElliottCorrection => &["A", "B", "C"],
+                _ => &["A", "B", "C", "D", "E"],
             };
             for (k, name) in (1..pts.len()).zip(names) {
                 tag(p, pts[k], peak(&pts, k), name, s.color, bg);
@@ -2681,7 +2735,7 @@ pub fn hit(d: &Drawing, g: &Geo, p: Pos2) -> Option<Part> {
                 || near_seg(pts[1], pts[2])
                 || ForkGeo::of(d, &pts).is_some_and(|f| f.segments(d, r).into_iter().any(|(a, b)| near_seg(a, b)))
         }
-        Path | Brush | Abcd | HeadShoulders | ElliottImpulse | ElliottCorrection => {
+        Path | Brush | Abcd | Xabcd | HeadShoulders | ElliottImpulse | ElliottCorrection | ElliottTriangle => {
             pts.windows(2).any(|w| near_seg(w[0], w[1]))
         }
         Highlighter => {

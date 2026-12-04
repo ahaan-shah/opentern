@@ -1941,11 +1941,14 @@ msgstr "Ansträngning"
 msgid "Elder Force Index"
 msgstr "Elders kraftindex"
 
-msgid "Elliott correction wave (a-b-c)"
-msgstr "Elliott-korrigeringsvåg (a-b-c)"
+msgid "Elliott correction wave (A-B-C)"
+msgstr "Elliott-korrigeringsvåg (A-B-C)"
 
 msgid "Elliott impulse wave (1-2-3-4-5)"
 msgstr "Elliott-impulsvåg (1-2-3-4-5)"
+
+msgid "Elliott triangle wave (A-B-C-D-E)"
+msgstr "Elliott-triangelvåg (A-B-C-D-E)"
 
 msgid "Ellipse"
 msgstr "Ellips"
@@ -6539,6 +6542,9 @@ msgstr "Arbetsytor"
 #, message
 msgid "Wrote {0}"
 msgstr "Skrev {0}"
+
+msgid "XABCD pattern"
+msgstr "XABCD-mönster"
 
 msgid "Xetra"
 msgstr ""

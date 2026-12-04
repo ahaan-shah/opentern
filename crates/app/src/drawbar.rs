@@ -1239,6 +1239,8 @@ mod tests {
             Tool::HeadShoulders,
             Tool::ElliottImpulse,
             Tool::ElliottCorrection,
+            Tool::ElliottTriangle,
+            Tool::Xabcd,
             Tool::Callout,
             Tool::PriceLabel,
         ] {
@@ -1266,20 +1268,49 @@ mod tests {
         assert!(hl.pts.len() >= 3, "{}", hl.pts.len());
     }
 
-    /// The Elliott correction: a start without a label, then a, b and c.
+    /// The Elliott correction and triangle: a start without a label, then
+    /// their waves, lettered like the impulse's degree (1-5, then A-B-C).
     #[test]
-    fn an_elliott_correction_is_labelled_a_b_c() {
-        let mut d = Driver::new("drawing-elliott");
-        d.pick(Tool::ElliottCorrection);
-        for (x, y) in [(0.2, 0.3), (0.35, 0.6), (0.5, 0.45), (0.65, 0.75)] {
+    fn elliott_corrections_and_triangles_are_lettered() {
+        let clicks = [(0.2, 0.3), (0.3, 0.6), (0.4, 0.4), (0.5, 0.55), (0.6, 0.45), (0.7, 0.5)];
+        for (tool, names) in [
+            (Tool::ElliottCorrection, &["A", "B", "C"][..]),
+            (Tool::ElliottTriangle, &["A", "B", "C", "D", "E"][..]),
+        ] {
+            let mut d = Driver::new("drawing-elliott");
+            // The chart already shows some of the letters (the scale's "A").
+            let count = |t: &[String], s: &str| t.iter().filter(|x| x.as_str() == s).count();
+            let before = d.texts();
+            d.pick(tool);
+            for &(x, y) in &clicks[..=names.len()] {
+                d.click(d.at(x, y));
+            }
+            d.key(Key::Escape, Modifiers::NONE);
+            assert_eq!(d.app.chart.drawings.len(), 1, "{tool:?}: its clicks place it");
+            let t = d.texts();
+            for s in names {
+                assert_eq!(count(&t, s), count(&before, s) + 1, "{tool:?}: {s}");
+            }
+        }
+    }
+
+    /// XABCD: five clicks; its points lettered and each leg's ratio shown
+    /// (AB/XA, BC/AB, CD/BC and AD/XA).
+    #[test]
+    fn an_xabcd_pattern_shows_its_ratios() {
+        let mut d = Driver::new("drawing-xabcd");
+        d.pick(Tool::Xabcd);
+        for (x, y) in [(0.2, 0.7), (0.35, 0.3), (0.5, 0.5), (0.65, 0.4), (0.8, 0.6)] {
             d.click(d.at(x, y));
         }
         d.key(Key::Escape, Modifiers::NONE);
-        assert_eq!(d.app.chart.drawings.len(), 1, "four clicks place it");
-        let count = |t: &[String], s: &str| t.iter().filter(|x| x.as_str() == s).count();
+        assert_eq!(d.app.chart.drawings.len(), 1, "five clicks place it");
+        let q = &d.app.chart.drawings[0].pts;
+        let r = |a: usize, b: usize, c: usize| format!("{:.3}", ((q[c].p - q[b].p) / (q[b].p - q[a].p)).abs());
+        let want = [r(0, 1, 2), r(1, 2, 3), r(2, 3, 4), r(0, 1, 4)];
         let t = d.texts();
-        for s in ["a", "b", "c"] {
-            assert_eq!(count(&t, s), 1, "{s}");
+        for s in ["X", "A", "B", "C", "D"].iter().map(|s| s.to_string()).chain(want) {
+            assert!(t.contains(&s), "{s} in {t:?}");
         }
     }
 

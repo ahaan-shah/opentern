@@ -1941,11 +1941,14 @@ msgstr "思考强度"
 msgid "Elder Force Index"
 msgstr "艾达尔力度指数"
 
-msgid "Elliott correction wave (a-b-c)"
-msgstr "艾略特调整浪 (a-b-c)"
+msgid "Elliott correction wave (A-B-C)"
+msgstr "艾略特调整浪 (A-B-C)"
 
 msgid "Elliott impulse wave (1-2-3-4-5)"
 msgstr "艾略特推动浪 (1-2-3-4-5)"
+
+msgid "Elliott triangle wave (A-B-C-D-E)"
+msgstr "艾略特三角形浪 (A-B-C-D-E)"
 
 msgid "Ellipse"
 msgstr "椭圆"
@@ -6539,6 +6542,9 @@ msgstr "工作区"
 #, message
 msgid "Wrote {0}"
 msgstr "已写入 {0}"
+
+msgid "XABCD pattern"
+msgstr "XABCD 形态"
 
 msgid "Xetra"
 msgstr ""

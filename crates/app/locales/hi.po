@@ -1941,11 +1941,14 @@ msgstr "प्रयास"
 msgid "Elder Force Index"
 msgstr "एल्डर फ़ोर्स इंडेक्स"
 
-msgid "Elliott correction wave (a-b-c)"
-msgstr "इलियट करेक्शन वेव (a-b-c)"
+msgid "Elliott correction wave (A-B-C)"
+msgstr "इलियट करेक्शन वेव (A-B-C)"
 
 msgid "Elliott impulse wave (1-2-3-4-5)"
 msgstr "इलियट इम्पल्स वेव (1-2-3-4-5)"
+
+msgid "Elliott triangle wave (A-B-C-D-E)"
+msgstr "इलियट ट्रायंगल वेव (A-B-C-D-E)"
 
 msgid "Ellipse"
 msgstr "दीर्घवृत्त"
@@ -6539,6 +6542,9 @@ msgstr "वर्कस्पेस"
 #, message
 msgid "Wrote {0}"
 msgstr "{0} लिखा"
+
+msgid "XABCD pattern"
+msgstr "XABCD पैटर्न"
 
 msgid "Xetra"
 msgstr ""

@@ -1856,6 +1856,11 @@ impl App {
                 mk(Tool::ElliottImpulse, (5..=10).rev().map(pv).collect()),
                 mk(Tool::ElliottCorrection, (2..=5).rev().map(pv).collect()),
             ],
+            // A harmonic pattern, then an Elliott triangle.
+            "harmonic" if piv.len() >= 10 => vec![
+                mk(Tool::Xabcd, (6..=10).rev().map(pv).collect()),
+                mk(Tool::ElliottTriangle, (1..=6).rev().map(pv).collect()),
+            ],
             "notes" => {
                 let mut c = mk(
                     Tool::Callout,

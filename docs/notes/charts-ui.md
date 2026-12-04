@@ -20,11 +20,14 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   Callout and Price label (Text; `Tool::is_text`: size and weight, no line). They have
   no default key (`Tool::shortcut` is "": the Alt Shift letters ran out); keys can be
   set in Settings. Skipped on purpose: Gann, Fib fans/arcs/spirals/circles, cycles,
-  XABCD and the other harmonics, Elliott triangles and combos, ghost feed, sector,
+  the named harmonics (Cypher, three drives), Elliott combos (W-X-Y), ghost feed, sector,
   image/post/idea. TradingView's Info line is the **Stats** switch on trend lines, rays,
   extended lines and arrows (`DrawStyle::stats`: change, %, bars, time, angle).
-  - Elliott correction (Dec 2026, a later request): the impulse's drawing with four points,
-    the start without a label, then a, b, c.
+  - Elliott correction and triangle (Dec 2026; the correction from PR #34): the impulse's
+    drawing with four or six points, the start without a label, then A-B-C or A-B-C-D-E.
+    Upper case, as the impulse's 1-5 are the same (Minor) degree; there's no degree setting.
+  - XABCD (Dec 2026): five points, the XAB and BCD triangles filled, dashed lines with
+    AB/XA (on X–B), BC/AB (A–C), CD/BC (B–D) and AD/XA (X–D); no named-pattern guess.
   - Regression trend: least squares of the closes between its points' bars
     (`regression`; prices ignored, handles sit on the middle line), outer lines at
     `DrawStyle::deviation` (none = 2) standard deviations, Pearson's R as a label.
