@@ -1797,6 +1797,16 @@ impl PineStudy {
         {
             br.new_day();
         }
+        // A strategy that only calculates at the close shows nothing on a
+        // forming bar until a fill runs it (`calc_on_order_fills`), not the
+        // last bar's plots again. A resumed bar keeps its last callback's.
+        if g.forming
+            && let Some(br) = &g.broker
+            && !br.props.calc_on_every_tick
+            && !br.fill_bar_started()
+        {
+            g.out.reset();
+        }
         // A forming bar's later updates resume where the last one left off
         // (`resume_fill_bar`), with or without recalculating on fills.
         let result = if g

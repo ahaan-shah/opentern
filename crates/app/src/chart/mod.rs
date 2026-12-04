@@ -1632,32 +1632,39 @@ impl Chart {
 
     /// Steps the studies over the ticks that came since they last were.
     pub fn settle(&mut self) {
-        let ticks = std::mem::take(&mut self.studies_due);
-        let close = !ticks
-            && !self.bars.is_empty()
-            && self.studies.iter().any(|s| {
-                !s.inst.last_is_closed() && !self.computing(s.uid) && crate::strategy::is_pine_strategy(&s.inst)
-            })
-            && !crate::strategy::last_bar_forming(&self.symbol, self.tf, &self.bars, self.replaying());
-        if ticks {
+        if std::mem::take(&mut self.studies_due) {
             for i in self.study_order() {
                 self.run_study(i, false);
             }
-        } else if close {
-            let mut due = Vec::new();
-            for s in &self.studies {
-                if !s.inst.last_is_closed() && !self.computing(s.uid) && crate::strategy::is_pine_strategy(&s.inst) {
-                    due.push(s.uid);
-                    due.extend(self.readers_of(s.uid));
-                }
-            }
-            for i in self.study_order() {
-                if due.contains(&self.studies[i].uid) {
-                    self.run_study(i, false);
-                }
-            }
-            self.touch();
+            return;
         }
+        // A Pine strategy waiting for its bar to close runs once it has,
+        // even with no tick to bring it (the clock passed the bar's end).
+        let waiting: Vec<u64> = self
+            .studies
+            .iter()
+            .filter(|s| {
+                !s.inst.last_is_closed() && !self.computing(s.uid) && crate::strategy::is_pine_strategy(&s.inst)
+            })
+            .map(|s| s.uid)
+            .collect();
+        if waiting.is_empty()
+            || self.bars.is_empty()
+            || crate::strategy::last_bar_forming(&self.symbol, self.tf, &self.bars, self.replaying())
+        {
+            return;
+        }
+        let mut due = Vec::new();
+        for uid in waiting {
+            due.push(uid);
+            due.extend(self.readers_of(uid));
+        }
+        for i in self.study_order() {
+            if due.contains(&self.studies[i].uid) {
+                self.run_study(i, false);
+            }
+        }
+        self.touch();
     }
 
     /// A tick into the bars; the studies are stepped by `settle`.

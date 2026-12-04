@@ -38,8 +38,11 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   forward when the strategy has `calc_on_every_tick` or
   `calc_on_order_fills`. The latter runs the script after intrabar fills
   even with `calc_on_every_tick` off. Ordinary calculations on a forming
-  bar require `calc_on_every_tick`. Confirmation runs the ordinary close
-  calculation for all strategies. With neither setting, TradingView
+  bar require `calc_on_every_tick`; without it the forming bar shows no
+  plots (until a fill callback runs) and places no orders. Confirmation
+  (`Instance::update_with_last(.., false)`, from `last_bar_forming`) runs
+  the ordinary close calculation for all strategies, once: the next bar
+  keeps that state (`Instance::last_closed`). With neither setting, TradingView
   runs the script on a live bar only at its close, so every update still
   starts from the last closed bar
   (and the live bar ends up as history has it; `hunt` checks that). The

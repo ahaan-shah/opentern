@@ -777,12 +777,22 @@ fn measure(bars: &[Bar], tf: Timeframe, tz: &jiff::tz::TimeZone, jobs: &[Job]) -
                     None => meta.default_inputs(),
                 };
                 let mut inst = Instance::with_factory(meta, &ins, script.factory());
-                if script.kind() == opentern_pine::Kind::Strategy {
-                    inst.recompute_with_last(bars, &sess, tf, forming);
-                } else {
+                if script.kind() != opentern_pine::Kind::Strategy {
                     inst.recompute(bars, &sess, tf);
+                    inst.out.plots.get(*plot).cloned().unwrap_or_default()
+                } else {
+                    inst.recompute_with_last(bars, &sess, tf, forming);
+                    let mut plot = inst.out.plots.get(*plot).cloned().unwrap_or_default();
+                    // A strategy that hasn't run on the forming bar (it
+                    // calculates at the close) reads as of the last closed one.
+                    if let [.., before, last] = plot.as_mut_slice()
+                        && forming
+                        && last.is_nan()
+                    {
+                        *last = *before;
+                    }
+                    plot
                 }
-                inst.out.plots.get(*plot).cloned().unwrap_or_default()
             }
         };
         put(field, &|i| plot.get(i).copied().unwrap_or(f64::NAN));

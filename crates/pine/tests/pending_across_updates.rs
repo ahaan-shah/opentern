@@ -242,3 +242,58 @@ if strategy.position_size > 0
         assert_eq!(fills(&live), fills(&history), "calc_on_order_fills={coof}");
     }
 }
+
+/// A strategy that calculates only at the close doesn't run on a forming
+/// bar: no plots there (not the last bar's again), no alerts, no orders.
+/// Confirming the bar runs it once, and the next bar keeps that run.
+#[test]
+fn a_close_only_strategy_waits_for_the_close() {
+    for fills in [false, true] {
+        let source = format!(
+            r#"//@version=6
+strategy("Close only", calc_on_every_tick=false, calc_on_order_fills={fills})
+varip int runs = 0
+if barstate.isrealtime
+    runs += 1
+    alert("ran", alert.freq_all)
+    strategy.entry("L", strategy.long, qty=1)
+plot(close)
+plotshape(bar_index == 1)
+plot(runs)
+"#
+        );
+        let script = compile(&source, "close_only.pine", Env::default()).unwrap();
+        let mut instance = Instance::with_factory(script.meta(), &Inputs::default(), script.factory());
+        let tf = Timeframe::new(1, Unit::Minute);
+        let mut bars: Vec<Bar> = (0..3)
+            .map(|i| bar((i * 60_000, 100.0, 101.0, 99.0, 100.0 + i as f64, 1.0)))
+            .collect();
+        instance.recompute(&bars, &[], tf);
+        for tick in [102.5, 103.0] {
+            bars[2].close = tick;
+            instance.update(&bars, &[], tf);
+            let study = pine(instance.latest_state());
+            assert!(study.alerts().is_empty(), "fills={fills}");
+            assert!(study.broker().unwrap().pending.is_empty(), "fills={fills}");
+            let last: Vec<f64> = instance.out.plots.iter().map(|p| p[2]).collect();
+            assert!(last.iter().all(|v| v.is_nan()), "fills={fills}: {last:?}");
+            assert_eq!(instance.out.plots[1][1], 1.0, "the closed bar keeps its shape");
+        }
+
+        instance.update_with_last(&bars, &[], tf, false);
+        let study = pine(instance.latest_state());
+        assert_eq!(study.alerts().len(), 1, "fills={fills}");
+        assert_eq!(study.broker().unwrap().pending.len(), 1, "fills={fills}");
+        assert_eq!(instance.out.plots[0][2], 103.0);
+        assert_eq!(instance.out.plots[2][2], 1.0, "fills={fills}: runs once at the close");
+
+        bars.push(bar((180_000, 103.0, 103.0, 103.0, 103.0, 1.0)));
+        instance.update(&bars, &[], tf);
+        assert_eq!(
+            instance.out.plots[2][2], 1.0,
+            "fills={fills}: the closed bar doesn't run again"
+        );
+        let broker = pine(instance.latest_state()).broker().unwrap();
+        assert_eq!(broker.fills.len(), 1, "fills={fills}: its order fills on the next bar");
+    }
+}

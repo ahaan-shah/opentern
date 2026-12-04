@@ -215,7 +215,7 @@ reaches `fstream.binance.com` and `ws.kraken.com` (Jio blocks the first and
 mostly resets the second). Not built (on purpose or for later): the exchange
 picker / "Combined" book, market Buy/Sell buttons, a Trades list.
 
-**Waiting on others (0.3.15 shipped 4 Dec 2026; no issues open; PRs #33 and #34 await review):**
+**Waiting on others (0.3.15 shipped 4 Dec 2026; no issues open; PR #33 merged locally 4 Dec, not pushed; PR #34 awaits review):**
 - **`calc_on_order_fills`** (PR #8 merged 27 Nov, follow-up PR #29 merged 2 Dec):
   still open in the oracle README in `crates/pine/tests/oracles/order_fills/`:
   TradingView's 3 passes to our 4 on the public repro bar (no trade changes).
