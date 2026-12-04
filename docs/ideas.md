@@ -73,54 +73,6 @@ that are on Import → From another device. Click one to send.
   unverified across two real machines (Windows Firewall, macOS local network
   prompt); discovery leans on that even more.
 
-## Upstox Analytics Token for complete Indian history (Nov 2026)
-Yahoo's bars skip some special sessions (Muhurat on 8 Nov 2026, 12 Nov
-2023, 2010–2016's, the 2024 drill Saturdays; see docs/notes/data.md "Special
-sessions"). NSE's own files would fill them, but NSE's terms forbid the app
-fetching them, so the licensed route is the user's own broker.
-
-- Upstox's normal access tokens expire daily, but its newer **Analytics
-  Token** is long-lived and read-only, meant for historical data without
-  the daily login (announced on the developer portal; length and cost not
-  checked). Read-only also means it can't place orders.
-- Opentern's Upstox adapter (`crates/data/src/upstox.rs`) expects a normal
-  token and has never run against a real account. Supporting the
-  Analytics Token is a small change: accept it in Settings → Data
-  providers and use it for history (and quotes, if it allows them).
-- **Check first** with a real account: do Upstox's daily candles include
-  the Muhurat sessions (e.g. SBIN on 8 Nov 2026: 1023.20 / 1025.00 /
-  1015.10 / 1016.00)? If not, this doesn't help.
-- Others considered (from memory, unchecked): Angel One and Fyers are free
-  but need a daily or fortnightly login (or storing a TOTP secret); Dhan's
-  data API may need a paid plan; Zerodha and Groww are paid with daily
-  tokens.
-
-## The bar cache as a real archive (Nov 2026)
-Every chart opened saves its bars in the local cache (`data/src/cache.rs`),
-and scrolling back reads it before the network, so bars a source has since
-dropped (Yahoo's 1m after 7 days, 5m/30m/90m after 60, 1h after 2 years)
-stay. But it's a cache, not an archive. The maintainer wants it kept, so
-someone who uses the app for a while keeps history the free sources lose.
-
-- **Not wiped when far behind:** `Session::load` clears a series more than
-  `wanted()` bars behind (5,000: about 13 trading days of 1m) and starts
-  over. Keep the old bars instead, fetch the newest window, and leave the gap
-  between them as a gap (or fill what the source still has).
-- **Splits adjust, not delete:** a split or bonus adjusted into the
-  provider's history clears the series today (`history_changed`). Adjust the
-  stored bars by the ratio instead (`yahoo::split_adjust` and the split
-  events are already there), so old intraday history survives.
-- **Optional recording:** a setting to record the watchlist's 1m bars in
-  the background (only base timeframes are stored, so 1m covers every
-  intraday chart). Mind the size (a symbol's 1m is ~100k bars a year) and
-  the no-telemetry rule: only the user's own data sources, as now.
-- **Export and import** leaves the cache out today: an option to include it,
-  so a new computer keeps the archive.
-- **Cleanups** that drop bars on purpose (`cache.rs`: `drop_yahoo_now_points`,
-  `drop_us_extended_bars`, the `ext_trimmed` one) can't be undone from the
-  source once it has dropped those dates; future ones should fix bars in place
-  where they can.
-
 ## News sentiment from a provider the user adds (Dec 2026)
 A sentiment summary for a stock in the News panel (attention, positive/negative tone,
 mention count over recent days), from any provider or score, not one vendor. From the
