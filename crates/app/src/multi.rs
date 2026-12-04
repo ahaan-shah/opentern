@@ -336,8 +336,9 @@ pub struct Multi {
     pub maximized: Option<usize>,
     /// The divider being dragged.
     dragging: Option<Divider>,
-    /// The time under the pointer on whichever chart it's over.
-    pub cross_time: Option<i64>,
+    /// The crosshair on whichever chart the pointer is over: its time, and
+    /// the price under it (none on an indicator's pane).
+    pub cross: Option<(i64, Option<f64>)>,
     /// What was last pushed to the others: the leader, its (right-edge
     /// time, visible span) and every chart's plot width (a resize re-syncs).
     last_view: Option<(usize, i64, i64, Vec<u32>)>,
@@ -579,7 +580,7 @@ impl App {
         self.favbar.charts_pass = ui.ctx().cumulative_pass_nr();
         let n = self.chart_count();
         if n <= 1 {
-            self.multi.cross_time = None;
+            self.multi.cross = None;
             self.chart_cell(ui, t, full, 0);
             return;
         }
@@ -642,24 +643,24 @@ impl App {
             if !cell.is_positive() {
                 continue;
             }
-            let sync_t = if self.multi.sync.crosshair && over != Some(i) {
-                self.multi.cross_time
+            let sync = if self.multi.sync.crosshair && over != Some(i) {
+                self.multi.cross
             } else {
                 None
             };
-            let hover_t = self
+            let hover = self
                 .with_slot(i, |a| {
-                    a.chart_ui.sync_cross = sync_t;
+                    a.chart_ui.sync_cross = sync;
                     a.chart_cell(ui, t, *cell, i);
-                    a.chart_ui.hover_time
+                    a.chart_ui.hover_time.map(|t| (t, a.chart_ui.hover_price))
                 })
                 .flatten();
             if over == Some(i) {
-                cross = hover_t;
+                cross = hover;
             }
         }
-        if self.multi.cross_time != cross {
-            self.multi.cross_time = cross;
+        if self.multi.cross != cross {
+            self.multi.cross = cross;
             ui.ctx().request_repaint();
         }
         // The active chart's outline (none when it's shown alone).
