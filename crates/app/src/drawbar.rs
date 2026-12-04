@@ -1329,18 +1329,25 @@ mod tests {
             // A workspace each: Windows can't remove the last one while
             // its database is still open, so it would carry its drawing.
             let mut d = Driver::new(&format!("drawing-{tool:?}"));
-            // The chart already shows some of the letters (the scale's "A").
-            let count = |t: &[String], s: &str| t.iter().filter(|x| x.as_str() == s).count();
-            let before = d.texts();
             d.pick(tool);
-            for &(x, y) in &clicks[..=names.len()] {
+            let used = &clicks[..=names.len()];
+            for &(x, y) in used {
                 d.click(d.at(x, y));
             }
             d.key(Key::Escape, Modifiers::NONE);
             assert_eq!(d.app.chart.drawings.len(), 1, "{tool:?}: its clicks place it");
-            let t = d.texts();
+            // Only the letters where the pattern is: the rest of the screen
+            // has its own ("C" in the legend, "A" on the scale), and those
+            // come and go between frames.
+            let mut area = egui::Rect::NOTHING;
+            for &(x, y) in used {
+                area.extend_with(d.at(x, y));
+            }
+            let area = area.expand(40.0);
+            let t = d.all_texts();
             for s in names {
-                assert_eq!(count(&t, s), count(&before, s) + 1, "{tool:?}: {s}");
+                let n = t.iter().filter(|(x, r)| x == s && area.contains(r.center())).count();
+                assert_eq!(n, 1, "{tool:?}: {s}");
             }
         }
     }
