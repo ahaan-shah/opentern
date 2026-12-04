@@ -81,14 +81,57 @@ tabbed(document.querySelector("#agent"), [
 ]);
 
 // Install: pick the visitor's platform, copy on click.
-function pick(os) {
-  document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.os === os)));
-  document.querySelectorAll(".installer [data-os]:not(button)").forEach((el) => (el.hidden = el.dataset.os !== os));
+const seg = document.querySelector(".seg");
+const panes = document.querySelector(".panes");
+const pill = document.createElement("span");
+pill.className = "pill";
+seg.prepend(pill);
+seg.classList.add("ready");
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+// The pill under the selected tab (`slide`: moving there, else jumping).
+function place(slide) {
+  const b = seg.querySelector('[aria-selected="true"]');
+  pill.style.transition = slide ? "" : "none";
+  pill.style.width = `${b.offsetWidth}px`;
+  pill.style.transform = `translateX(${b.offsetLeft}px)`;
 }
-document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => pick(b.dataset.os)));
+function pick(os, animate = false) {
+  const was = panes.offsetHeight;
+  document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.os === os)));
+  const shown = [];
+  document.querySelectorAll(".installer [data-os]:not(button)").forEach((el) => {
+    el.hidden = el.dataset.os !== os;
+    if (!el.hidden) shown.push(el);
+  });
+  place(animate);
+  if (!animate || calm()) return;
+  for (const el of shown) {
+    el.classList.remove("entering");
+    void el.offsetWidth;
+    el.classList.add("entering");
+  }
+  // From the old height to the new one, then back to fitting its content.
+  const now = panes.offsetHeight;
+  if (now === was) return;
+  panes.classList.add("moving");
+  panes.style.height = `${was}px`;
+  void panes.offsetHeight;
+  panes.style.height = `${now}px`;
+  const done = (e) => {
+    if (e && e.target !== panes) return;
+    panes.style.height = "";
+    panes.classList.remove("moving");
+    panes.removeEventListener("transitionend", done);
+  };
+  panes.addEventListener("transitionend", done);
+}
+document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => pick(b.dataset.os, true)));
+addEventListener("resize", () => place(false));
+document.fonts?.ready.then(() => place(false));
 const platform = navigator.userAgentData?.platform || navigator.platform || navigator.userAgent;
 if (/Win/i.test(platform)) pick("win");
 else if (/Mac/i.test(platform)) pick("mac");
+else pick("linux");
 
 document.querySelectorAll(".copy").forEach((btn) => {
   btn.addEventListener("click", async () => {
