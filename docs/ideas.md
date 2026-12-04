@@ -137,3 +137,16 @@ maintainer, after issue #24 (Adanos) was declined.
   candles, strategies, alerts and trading.
 - **Before picking a provider:** a free tier that's usable for one person, terms that
   allow showing and briefly caching the numbers, and a company likely to last.
+
+## Stablecoin market caps (Dec 2026)
+Add market caps for stablecoins, including USDT and USDC.
+Add TradingView-style crypto market caps: TOTAL (top 125), TOTAL2 (excluding BTC),
+TOTAL3 (excluding BTC and ETH), and TOTALES (excluding stablecoins).
+- **Source: Yahoo** (already used, keyless): `v7/finance/quote` gives `marketCap` and
+  `circulatingSupply` for crypto, and the `all_cryptocurrencies_us` screener ranks every
+  coin by market cap. Filter its junk (a "MICRO30826" claimed $5.9T, Dec 2026) and
+  staked/wrapped copies (stETH would count ETH twice).
+- **No market cap history** from Yahoo: price history × today's supply, then save each
+  day's real value so it becomes exact over time.
+- **Not DefiLlama** (the maintainer, Dec 2026): it has stablecoin supply history but no
+  other coins' supply, and its terms (personal use, no copying, steep fines) are too risky.
