@@ -10,6 +10,7 @@
 - **XABCD pattern.** The harmonic pattern beside ABCD in the Patterns tools: click X, A, B, C and D. It shows each leg's ratio (AB/XA, BC/AB, CD/BC and AD/XA) for spotting a Gartley, Bat, Butterfly or Crab.
 
 ### Fixed
+- **A drawing's panel no longer comes back open.** Leaving a Long or Short position's prices and size panel (or a Fib's levels, a line's text or a drawing's coordinates) open and deselecting the drawing used to bring the panel back the next time it was selected; it now opens shut.
 - **HYPE shows Hyperliquid's logo** on every exchange and as a perpetual, instead of a plain letter.
 - **Strategies that calculate at the close wait for it on live bars.** Without `calc_on_every_tick`, a Pine strategy no longer runs on the bar that's still forming: no orders, alerts or plots there until it closes, as on TradingView. Trades that fill on the live bar (with `calc_on_order_fills` or `calc_on_every_tick`) now show in the Strategy Report and on the chart. Thanks to the author of pull request #33.
 

@@ -16,9 +16,16 @@ use opentern_series::study::LineStyle;
 
 impl App {
     pub(crate) fn drawing_bar(&mut self, ctx: &egui::Context) {
-        let Some(id) = self.chart_ui.draw.selected else { return };
+        // With nothing selected the bar isn't drawn, so its panels can't
+        // close themselves: forget them here, or selecting the same drawing
+        // again would bring its panel back open.
+        let Some(id) = self.chart_ui.draw.selected else {
+            close_panels(ctx);
+            return;
+        };
         let Some(d) = self.chart.drawings.iter().find(|d| d.id == id).cloned() else {
             self.chart_ui.draw.select(None);
+            close_panels(ctx);
             return;
         };
         if !self.charts_on_screen(ctx) {
@@ -407,6 +414,19 @@ impl App {
 
 /// The floating bars' surface (`favbar.rs`): the popups' fill, edge and
 /// shadow, the same height.
+/// The drawing bar's panels (levels or a position's prices and size, text,
+/// coordinates), each remembered by the drawing it's open for.
+const PANELS: [&str; 3] = ["fib-levels-open", "drawing-text-open", "drawing-coords-open"];
+
+/// Closes every drawing panel.
+fn close_panels(ctx: &egui::Context) {
+    ctx.data_mut(|m| {
+        for key in PANELS {
+            m.remove_temp::<u64>(egui::Id::new(key));
+        }
+    });
+}
+
 fn bar_frame(ui: &mut egui::Ui, t: &theme::Theme, add: impl FnOnce(&mut egui::Ui)) {
     egui::Frame::new()
         .fill(t.popup())
@@ -1266,6 +1286,35 @@ mod tests {
         let hl = d.app.chart.drawings.last().unwrap();
         assert_eq!(hl.tool, Tool::Highlighter);
         assert!(hl.pts.len() >= 3, "{}", hl.pts.len());
+    }
+
+    /// A panel left open closes with the selection: selecting the drawing
+    /// again shows its bar with every panel shut.
+    #[test]
+    fn drawing_panels_close_when_the_drawing_is_deselected() {
+        let mut d = Driver::new("drawing-panels-close");
+        d.pick(Tool::LongPosition);
+        d.click(d.at(0.5, 0.5));
+        d.key(Key::Escape, Modifiers::NONE);
+        let id = d.app.chart.drawings.last().expect("placed").id;
+        let open = |d: &Driver, key: &str| d.ctx.data(|m| m.get_temp::<u64>(egui::Id::new(key))) == Some(id);
+        d.app.chart_ui.draw.select(Some(id));
+        d.frame(vec![]);
+        for key in ["fib-levels-open", "drawing-text-open", "drawing-coords-open"] {
+            d.ctx.data_mut(|m| m.insert_temp(egui::Id::new(key), id));
+        }
+        d.frame(vec![]);
+        assert!(d.text_rect(tr("Take profit")).is_some(), "the prices panel is open");
+        // Deselected, then selected again.
+        d.app.chart_ui.draw.select(None);
+        d.frame(vec![]);
+        d.app.chart_ui.draw.select(Some(id));
+        d.frame(vec![]);
+        for key in ["fib-levels-open", "drawing-text-open", "drawing-coords-open"] {
+            assert!(!open(&d, key), "{key} closed");
+        }
+        assert!(d.text_rect(tr("Take profit")).is_none(), "the prices panel stays shut");
+        assert!(d.text_rect(tr(Tool::LongPosition.name())).is_some(), "the bar shows");
     }
 
     /// The Elliott correction and triangle: a start without a label, then
