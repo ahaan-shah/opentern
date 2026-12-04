@@ -354,6 +354,9 @@ msgstr "Lade till {0} i diagrammet"
 msgid "Added {file} to the chart."
 msgstr "{file} har lagts till i diagrammet."
 
+msgid "Address"
+msgstr "Adress"
+
 msgid "Address, like 192.168.1.20"
 msgstr "Adress, t.ex. 192.168.1.20"
 
@@ -1331,6 +1334,9 @@ msgstr "Bekräfta inmatningar"
 msgid "Connecting"
 msgstr "Ansluter"
 
+msgid "Connecting directly until it's back. Check that it's running, or set a proxy in Settings → Data providers."
+msgstr "Ansluter direkt tills den är tillbaka. Kontrollera att den körs, eller ange en proxy under Inställningar → Dataleverantörer."
+
 msgid "Connection dropped, trying again"
 msgstr "Anslutningen bröts, försöker igen"
 
@@ -2252,6 +2258,9 @@ msgstr "Följ appens tema"
 
 msgid "Font"
 msgstr "Typsnitt"
+
+msgid "For networks that block the data sources. Every connection goes through it; one that doesn't answer stops loading rather than connecting directly. Leave it empty to use your computer's proxy, if it has one, while it answers."
+msgstr "För nätverk som blockerar datakällorna. Alla anslutningar går genom den; svarar den inte laddas inget i stället för att ansluta direkt. Lämna tomt för att använda datorns proxy, om den har en som svarar."
 
 msgid "Forecasting and measurement tools"
 msgstr "Prognos- och mätverktyg"
@@ -3801,6 +3810,9 @@ msgstr "Inget hittades"
 msgid "Nothing has fired yet"
 msgstr "Inget har utlösts än"
 
+msgid "Nothing loads until it's back. Check that it's running, or change or clear it in Settings → Data providers."
+msgstr "Inget laddas förrän den är tillbaka. Kontrollera att den körs, eller ändra eller ta bort den under Inställningar → Dataleverantörer."
+
 msgid "Nothing matches"
 msgstr "Inga träffar"
 
@@ -4164,6 +4176,9 @@ msgstr ""
 msgid "Password"
 msgstr "Lösenord"
 
+msgid "Password saved in your keychain"
+msgstr "Lösenordet sparat i din nyckelring"
+
 msgid "Paste an image"
 msgstr "Klistra in en bild"
 
@@ -4437,6 +4452,9 @@ msgstr "Lönsamma fönster"
 
 msgid "Properties"
 msgstr "Egenskaper"
+
+msgid "Proxy"
+msgstr "Proxy"
 
 msgid "Published by the New York Fed around 9:00 a.m. New York time, for the previous business day."
 msgstr "Publiceras av New York Fed runt 9.00 New York-tid, för föregående bankdag."
@@ -5892,6 +5910,9 @@ msgstr "Pennan är tillbaka"
 msgid "The port should be a number, usually 587 or 465."
 msgstr "Porten ska vara ett tal, oftast 587 eller 465."
 
+msgid "The proxy isn't answering"
+msgstr "Proxyn svarar inte"
+
 msgid "The quantity rounds down to it; 0 for any."
 msgstr "Antalet avrundas nedåt till den; 0 för valfritt."
 
@@ -6317,6 +6338,9 @@ msgstr "Använd exponentiellt MA"
 msgid "Use Google's Antigravity CLI beside Claude and Codex. It runs your own agy with your own sign-in, sees the chart and uses the same tools."
 msgstr "Använd Googles Antigravity CLI bredvid Claude och Codex. Den kör din egen agy med din egen inloggning, ser diagrammet och använder samma verktyg."
 
+msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
+msgstr "Använd en adress som socks5://127.0.0.1:7890 eller http://127.0.0.1:7890"
+
 msgid "Use for new charts"
 msgstr "Använd för nya diagram"
 
@@ -6346,6 +6370,9 @@ msgstr "Använde indexen"
 
 msgid "Used the screener"
 msgstr "Använde aktiefiltret"
+
+msgid "Using your computer's proxy: {u}"
+msgstr "Använder datorns proxy: {u}"
 
 #, message
 msgid "Using {0}."
@@ -6724,11 +6751,20 @@ msgstr "Din adress"
 msgid "Your chat id (e.g. from @userinfobot)"
 msgstr "Ditt chatt-id (t.ex. från @userinfobot)"
 
+msgid "Your computer's proxy ({u}) isn't answering: connecting directly"
+msgstr "Datorns proxy ({u}) svarar inte: ansluter direkt"
+
+msgid "Your computer's proxy isn't answering"
+msgstr "Datorns proxy svarar inte"
+
 msgid "Your conversations with your agents show up here."
 msgstr "Dina samtal med agenterna visas här."
 
 msgid "Your own shortcuts"
 msgstr "Egna kortkommandon"
+
+msgid "Your proxy isn't answering"
+msgstr "Din proxy svarar inte"
 
 msgid "Your watchlists, layouts, drawings, alerts and scripts stay."
 msgstr "Dina bevakningslistor, layouter, ritningar, larm och skript finns kvar."

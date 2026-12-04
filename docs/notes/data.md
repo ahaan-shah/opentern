@@ -537,3 +537,46 @@ a pair with fewer.
   ABEV3); Phosphor has no real sign, so its tile shows "R$". Not yet: a B3
   board in the market overview, B3 hotlists, logos for B3 companies.
 - Verified live by `live::yahoo_b3`.
+
+## Proxy (Dec 2026, issue #36)
+- `opentern_core::net`: `route()` picks Direct or a proxy: the one typed in
+  Settings → Data providers (settings key `proxy`, its password in the keychain
+  as `proxy-password`) always; else the computer's (`ALL_PROXY`/`HTTPS_PROXY`/
+  `HTTP_PROXY`, then `scutil --proxy`, GNOME's `gsettings`, Windows' Internet
+  settings via `reg query`; looked up every 5 min) while it answers a TCP probe
+  (every 30 s). A typed proxy that doesn't answer is not bypassed (it may be there
+  for privacy). `http://` (CONNECT) and `socks5://`/`socks5h://`; the proxy
+  resolves host names (blocked sites' names are often answered falsely).
+- HTTP: every agent starts from `net::agent_builder()` (it also overrides ureq's
+  own env proxy, which had no fallback); long-lived sources hold
+  `provider::Shared`, which derefs to the agent for the current route, so a
+  change applies at once. Live streams: `provider::websocket` dials through
+  `net::dial` (CONNECT or SOCKS5 handshake, then TLS). IBKR's gateway on this
+  machine, and anything on localhost, goes direct.
+- UI: never blocks on a check (`system_now`, `answering_now` ask in the
+  background). `proxywatch.rs`: a thread asks every 10 s (`net::check`; answers
+  last 30 s) and wakes the UI only when the answer changes; the frame then shows
+  or clears a red notice (`App::notify_alert`/`clear_alert`, key "proxy"): typed
+  proxy down = "nothing loads", the computer's = "connecting directly". It stays
+  until put away or the proxy answers; put away, it's back only after the next stop.
+- **The agent CLIs** (`claude/proxy.rs`, `core/src/relay.rs`): with a proxy set
+  (typed, or the computer's), each CLI the panel starts gets `HTTPS_PROXY`,
+  `HTTP_PROXY`, `ALL_PROXY` (both cases) = `http://opentern:<token>@127.0.0.1:<port>`
+  and `NO_PROXY` = this machine (plus the computer's own exceptions, only for the
+  computer's proxy). The relay speaks HTTP to them (Claude Code has no SOCKS; Codex's
+  is partial) and `net::dial` onward, so it follows `route()` and the real proxy's
+  password stays in the app. Hardening: binds 127.0.0.1 only, Basic token compared in
+  constant time (407 without), CONNECT and absolute `http://` only (path-only onward,
+  proxy headers dropped, `Connection: close`), 16 KiB heads, 15 s to send one, at most
+  128 connections, one shared relay (`relay::shared`, a `Weak`) that stops when the
+  last `Lease` (held by each CLI's session or short-lived command) goes. A typed proxy
+  with a relay that won't start points the CLI at a dead port: no quiet direct path.
+  Checked (Dec 2026) with the real CLIs, throwaway homes and made-up keys
+  (`claude::proxy::tests::real_clis_go_through_the_relay`, ignored): Claude Code and
+  Codex reached their APIs only through it (`ss` showed no other connection). agy
+  went through it too, but **it finds the real sign-in even with a throwaway HOME and
+  no D-Bus**: a test run sent one real "hi" on the account, so agy is out of that test.
+  Its leak check (all connections through the relay) is still to do, with an account
+  made for testing. Tests: `net::tests` (both handshakes against fakes) and
+  `provider::proxy_live` (ignored: Yahoo and a Binance stream through an in-test
+  forwarding proxy; a dead typed proxy fails; a dead computer proxy goes direct).

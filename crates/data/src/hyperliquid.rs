@@ -21,13 +21,13 @@ const PAGE: i64 = 4000;
 const HOUR: i64 = 3_600_000;
 
 pub struct Hyperliquid {
-    agent: ureq::Agent,
+    agent: provider::Shared,
 }
 
 impl Default for Hyperliquid {
     fn default() -> Self {
         Hyperliquid {
-            agent: provider::agent(),
+            agent: provider::Shared,
         }
     }
 }

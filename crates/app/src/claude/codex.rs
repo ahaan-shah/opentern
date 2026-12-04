@@ -57,6 +57,8 @@ pub struct Codex {
     stdin: Arc<Mutex<ChildStdin>>,
     st: Arc<Mutex<State>>,
     pub events: Receiver<Event>,
+    /// The proxy relay, while Codex runs.
+    _relay: super::proxy::Lease,
 }
 
 fn write(stdin: &Mutex<ChildStdin>, v: &Value) {
@@ -77,6 +79,7 @@ impl Codex {
         let mut cmd = Command::new(&l.exe);
         cmd.arg("app-server");
         super::accounts::apply(&mut cmd, l.agent, &l.account);
+        let relay = super::proxy::apply(&mut cmd);
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
@@ -166,6 +169,7 @@ impl Codex {
             stdin,
             st,
             events,
+            _relay: relay,
         })
     }
 
@@ -313,6 +317,7 @@ fn ask_models(exe: &std::path::Path, cwd: &std::path::Path, limit: std::time::Du
         super::Agent::Codex,
         &super::accounts::current(super::Agent::Codex),
     );
+    let _relay = super::proxy::apply(&mut cmd);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

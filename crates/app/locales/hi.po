@@ -354,6 +354,9 @@ msgstr "{0} चार्ट पर जोड़ा गया"
 msgid "Added {file} to the chart."
 msgstr "{file} चार्ट पर जोड़ी गई।"
 
+msgid "Address"
+msgstr "पता"
+
 msgid "Address, like 192.168.1.20"
 msgstr "पता, जैसे 192.168.1.20"
 
@@ -1331,6 +1334,9 @@ msgstr "इनपुट की पुष्टि करें"
 msgid "Connecting"
 msgstr "जुड़ रहा है"
 
+msgid "Connecting directly until it's back. Check that it's running, or set a proxy in Settings → Data providers."
+msgstr "उसके लौटने तक सीधे जुड़ रहे हैं। देखें कि वह चल रहा है, या सेटिंग्स → डेटा प्रदाता में प्रॉक्सी डालें।"
+
 msgid "Connection dropped, trying again"
 msgstr "कनेक्शन टूट गया, फिर से कोशिश हो रही है"
 
@@ -2252,6 +2258,9 @@ msgstr "ऐप थीम के अनुसार"
 
 msgid "Font"
 msgstr "फ़ॉन्ट"
+
+msgid "For networks that block the data sources. Every connection goes through it; one that doesn't answer stops loading rather than connecting directly. Leave it empty to use your computer's proxy, if it has one, while it answers."
+msgstr "उन नेटवर्क के लिए जो डेटा स्रोतों को रोकते हैं। हर कनेक्शन इसी से जाता है; जवाब न दे तो सीधे जुड़ने के बजाय कुछ लोड नहीं होता। खाली छोड़ें तो आपके कंप्यूटर का प्रॉक्सी, अगर है और जवाब देता है, इस्तेमाल होगा।"
 
 msgid "Forecasting and measurement tools"
 msgstr "पूर्वानुमान और माप टूल"
@@ -3801,6 +3810,9 @@ msgstr "कुछ नहीं मिला"
 msgid "Nothing has fired yet"
 msgstr "अभी कुछ नहीं चला"
 
+msgid "Nothing loads until it's back. Check that it's running, or change or clear it in Settings → Data providers."
+msgstr "उसके लौटने तक कुछ लोड नहीं होगा। देखें कि वह चल रहा है, या सेटिंग्स → डेटा प्रदाता में उसे बदलें या हटाएँ।"
+
 msgid "Nothing matches"
 msgstr "कोई मेल नहीं"
 
@@ -4164,6 +4176,9 @@ msgstr "पेरिस"
 msgid "Password"
 msgstr "पासवर्ड"
 
+msgid "Password saved in your keychain"
+msgstr "पासवर्ड आपकी कीचेन में सहेजा गया"
+
 msgid "Paste an image"
 msgstr "चित्र पेस्ट करें"
 
@@ -4437,6 +4452,9 @@ msgstr "लाभप्रद विंडो"
 
 msgid "Properties"
 msgstr "गुण"
+
+msgid "Proxy"
+msgstr "प्रॉक्सी"
 
 msgid "Published by the New York Fed around 9:00 a.m. New York time, for the previous business day."
 msgstr "न्यूयॉर्क फ़ेड द्वारा न्यूयॉर्क समय के अनुसार लगभग सुबह 9:00 बजे, पिछले कारोबारी दिन के लिए प्रकाशित।"
@@ -5892,6 +5910,9 @@ msgstr "पेंसिल वापस आ गई"
 msgid "The port should be a number, usually 587 or 465."
 msgstr "पोर्ट संख्या होनी चाहिए, आमतौर पर 587 या 465।"
 
+msgid "The proxy isn't answering"
+msgstr "प्रॉक्सी जवाब नहीं दे रहा"
+
 msgid "The quantity rounds down to it; 0 for any."
 msgstr "मात्रा इसके नीचे पूर्णांकित होती है; कोई भी हो तो 0।"
 
@@ -6317,6 +6338,9 @@ msgstr "एक्सपोनेंशियल MA इस्तेमाल क�
 msgid "Use Google's Antigravity CLI beside Claude and Codex. It runs your own agy with your own sign-in, sees the chart and uses the same tools."
 msgstr "Claude और Codex के साथ Google का Antigravity CLI इस्तेमाल करें। यह आपके अपने साइन-इन से आपका अपना agy चलाता है, चार्ट देखता है और वही टूल इस्तेमाल करता है।"
 
+msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
+msgstr "socks5://127.0.0.1:7890 या http://127.0.0.1:7890 जैसा पता लिखें"
+
 msgid "Use for new charts"
 msgstr "नए चार्ट के लिए इस्तेमाल करें"
 
@@ -6346,6 +6370,9 @@ msgstr "सूचकांक इस्तेमाल किए"
 
 msgid "Used the screener"
 msgstr "स्क्रीनर इस्तेमाल किया"
+
+msgid "Using your computer's proxy: {u}"
+msgstr "आपके कंप्यूटर का प्रॉक्सी इस्तेमाल हो रहा है: {u}"
 
 #, message
 msgid "Using {0}."
@@ -6724,11 +6751,20 @@ msgstr "आपका पता"
 msgid "Your chat id (e.g. from @userinfobot)"
 msgstr "आपकी चैट आईडी (जैसे @userinfobot से)"
 
+msgid "Your computer's proxy ({u}) isn't answering: connecting directly"
+msgstr "आपके कंप्यूटर का प्रॉक्सी ({u}) जवाब नहीं दे रहा: सीधे जुड़ रहे हैं"
+
+msgid "Your computer's proxy isn't answering"
+msgstr "आपके कंप्यूटर का प्रॉक्सी जवाब नहीं दे रहा"
+
 msgid "Your conversations with your agents show up here."
 msgstr "एजेंटों से आपकी बातचीत यहाँ दिखेगी।"
 
 msgid "Your own shortcuts"
 msgstr "अपने शॉर्टकट"
+
+msgid "Your proxy isn't answering"
+msgstr "आपका प्रॉक्सी जवाब नहीं दे रहा"
 
 msgid "Your watchlists, layouts, drawings, alerts and scripts stay."
 msgstr "आपकी वॉचलिस्ट, लेआउट, ड्रॉइंग, अलर्ट और स्क्रिप्ट बने रहेंगे।"

@@ -17,7 +17,7 @@ const WS_HOST: &str = "stream.data.alpaca.markets";
 const EPOCH: &str = "2016-01-01T00:00:00Z";
 
 pub struct Alpaca {
-    agent: ureq::Agent,
+    agent: provider::Shared,
     key: String,
     secret: String,
     sip: bool,
@@ -28,7 +28,7 @@ pub struct Alpaca {
 impl Alpaca {
     pub fn new(key: &str, secret: &str, sip: bool) -> Alpaca {
         Alpaca {
-            agent: provider::agent(),
+            agent: provider::Shared,
             key: key.into(),
             secret: secret.into(),
             sip,

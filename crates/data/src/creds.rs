@@ -34,6 +34,8 @@ pub mod keys {
     pub const ALPACA_SECRET: &str = "alpaca-secret";
     pub const OANDA_TOKEN: &str = "oanda-token";
     pub const UPSTOX_TOKEN: &str = "upstox-token";
+    /// The proxy's password, when it has one (its address is a setting).
+    pub const PROXY_PASSWORD: &str = "proxy-password";
 }
 
 #[cfg(test)]

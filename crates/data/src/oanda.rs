@@ -10,7 +10,7 @@ use std::io::BufRead;
 use std::time::Duration;
 
 pub struct Oanda {
-    agent: ureq::Agent,
+    agent: provider::Shared,
     token: String,
     account: String,
     live: bool,
@@ -96,7 +96,7 @@ pub(crate) fn parse_price(v: &serde_json::Value) -> Option<(i64, f64)> {
 impl Oanda {
     pub fn new(token: &str, account: &str, live: bool) -> Oanda {
         Oanda {
-            agent: provider::agent(),
+            agent: provider::Shared,
             token: token.into(),
             account: account.into(),
             live,
@@ -188,7 +188,7 @@ impl Provider for Oanda {
         );
         // A stream: no overall timeout, but give up if it goes quiet (OANDA
         // sends a heartbeat every 5 seconds).
-        let agent: ureq::Agent = ureq::Agent::config_builder()
+        let agent: ureq::Agent = opentern_core::net::agent_builder()
             .timeout_global(None)
             .timeout_recv_body(Some(Duration::from_secs(30)))
             .build()

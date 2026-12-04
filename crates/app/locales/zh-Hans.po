@@ -354,6 +354,9 @@ msgstr "已将 {0} 添加到图表"
 msgid "Added {file} to the chart."
 msgstr "已将 {file} 添加到图表。"
 
+msgid "Address"
+msgstr "地址"
+
 msgid "Address, like 192.168.1.20"
 msgstr "地址，如 192.168.1.20"
 
@@ -1331,6 +1334,9 @@ msgstr "确认输入"
 msgid "Connecting"
 msgstr "连接中"
 
+msgid "Connecting directly until it's back. Check that it's running, or set a proxy in Settings → Data providers."
+msgstr "恢复之前将直接连接。请检查它是否在运行，或在 设置 → 数据提供商 中设置代理。"
+
 msgid "Connection dropped, trying again"
 msgstr "连接已中断，正在重试"
 
@@ -2252,6 +2258,9 @@ msgstr "跟随应用主题"
 
 msgid "Font"
 msgstr "字体"
+
+msgid "For networks that block the data sources. Every connection goes through it; one that doesn't answer stops loading rather than connecting directly. Leave it empty to use your computer's proxy, if it has one, while it answers."
+msgstr "用于屏蔽数据源的网络。所有连接都经过它；它不响应时会停止加载，而不是直接连接。留空则在电脑有代理且可用时使用电脑的代理。"
 
 msgid "Forecasting and measurement tools"
 msgstr "预测与测量工具"
@@ -3801,6 +3810,9 @@ msgstr "未找到"
 msgid "Nothing has fired yet"
 msgstr "尚未触发"
 
+msgid "Nothing loads until it's back. Check that it's running, or change or clear it in Settings → Data providers."
+msgstr "恢复之前不会加载任何内容。请检查它是否在运行，或在 设置 → 数据提供商 中更改或清除它。"
+
 msgid "Nothing matches"
 msgstr "没有匹配项"
 
@@ -4164,6 +4176,9 @@ msgstr "巴黎"
 msgid "Password"
 msgstr "密码"
 
+msgid "Password saved in your keychain"
+msgstr "密码已保存在钥匙串中"
+
 msgid "Paste an image"
 msgstr "粘贴图片"
 
@@ -4437,6 +4452,9 @@ msgstr "盈利窗口"
 
 msgid "Properties"
 msgstr "属性"
+
+msgid "Proxy"
+msgstr "代理"
 
 msgid "Published by the New York Fed around 9:00 a.m. New York time, for the previous business day."
 msgstr "由纽约联储于纽约时间上午 9:00 左右公布，对应上一个工作日。"
@@ -5892,6 +5910,9 @@ msgstr "铅笔回来了"
 msgid "The port should be a number, usually 587 or 465."
 msgstr "端口应为数字，通常是 587 或 465。"
 
+msgid "The proxy isn't answering"
+msgstr "代理没有响应"
+
 msgid "The quantity rounds down to it; 0 for any."
 msgstr "数量向下取整到该值；0 表示不限。"
 
@@ -6317,6 +6338,9 @@ msgstr "使用指数均线"
 msgid "Use Google's Antigravity CLI beside Claude and Codex. It runs your own agy with your own sign-in, sees the chart and uses the same tools."
 msgstr "在 Claude 和 Codex 旁使用 Google 的 Antigravity CLI。它用你自己的登录运行你自己的 agy，能看到图表并使用相同的工具。"
 
+msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
+msgstr "请使用类似 socks5://127.0.0.1:7890 或 http://127.0.0.1:7890 的地址"
+
 msgid "Use for new charts"
 msgstr "用于新图表"
 
@@ -6346,6 +6370,9 @@ msgstr "已使用指数"
 
 msgid "Used the screener"
 msgstr "已使用筛选器"
+
+msgid "Using your computer's proxy: {u}"
+msgstr "正在使用电脑的代理：{u}"
 
 #, message
 msgid "Using {0}."
@@ -6724,11 +6751,20 @@ msgstr "你的地址"
 msgid "Your chat id (e.g. from @userinfobot)"
 msgstr "你的聊天 ID（如从 @userinfobot 获取）"
 
+msgid "Your computer's proxy ({u}) isn't answering: connecting directly"
+msgstr "电脑的代理（{u}）没有响应：直接连接"
+
+msgid "Your computer's proxy isn't answering"
+msgstr "电脑的代理没有响应"
+
 msgid "Your conversations with your agents show up here."
 msgstr "你与代理的对话会显示在这里。"
 
 msgid "Your own shortcuts"
 msgstr "自定义快捷键"
+
+msgid "Your proxy isn't answering"
+msgstr "你的代理没有响应"
 
 msgid "Your watchlists, layouts, drawings, alerts and scripts stay."
 msgstr "你的自选、布局、绘图、警报和脚本都会保留。"

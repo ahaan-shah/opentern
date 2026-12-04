@@ -354,6 +354,9 @@ msgstr ""
 msgid "Added {file} to the chart."
 msgstr ""
 
+msgid "Address"
+msgstr ""
+
 msgid "Address, like 192.168.1.20"
 msgstr ""
 
@@ -1331,6 +1334,9 @@ msgstr ""
 msgid "Connecting"
 msgstr ""
 
+msgid "Connecting directly until it's back. Check that it's running, or set a proxy in Settings → Data providers."
+msgstr ""
+
 msgid "Connection dropped, trying again"
 msgstr ""
 
@@ -2251,6 +2257,9 @@ msgid "Follow the app theme"
 msgstr ""
 
 msgid "Font"
+msgstr ""
+
+msgid "For networks that block the data sources. Every connection goes through it; one that doesn't answer stops loading rather than connecting directly. Leave it empty to use your computer's proxy, if it has one, while it answers."
 msgstr ""
 
 msgid "Forecasting and measurement tools"
@@ -3801,6 +3810,9 @@ msgstr ""
 msgid "Nothing has fired yet"
 msgstr ""
 
+msgid "Nothing loads until it's back. Check that it's running, or change or clear it in Settings → Data providers."
+msgstr ""
+
 msgid "Nothing matches"
 msgstr ""
 
@@ -4164,6 +4176,9 @@ msgstr ""
 msgid "Password"
 msgstr ""
 
+msgid "Password saved in your keychain"
+msgstr ""
+
 msgid "Paste an image"
 msgstr ""
 
@@ -4436,6 +4451,9 @@ msgid "Profitable windows"
 msgstr ""
 
 msgid "Properties"
+msgstr ""
+
+msgid "Proxy"
 msgstr ""
 
 msgid "Published by the New York Fed around 9:00 a.m. New York time, for the previous business day."
@@ -5892,6 +5910,9 @@ msgstr ""
 msgid "The port should be a number, usually 587 or 465."
 msgstr ""
 
+msgid "The proxy isn't answering"
+msgstr ""
+
 msgid "The quantity rounds down to it; 0 for any."
 msgstr ""
 
@@ -6317,6 +6338,9 @@ msgstr ""
 msgid "Use Google's Antigravity CLI beside Claude and Codex. It runs your own agy with your own sign-in, sees the chart and uses the same tools."
 msgstr ""
 
+msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
+msgstr ""
+
 msgid "Use for new charts"
 msgstr ""
 
@@ -6345,6 +6369,9 @@ msgid "Used the indices"
 msgstr ""
 
 msgid "Used the screener"
+msgstr ""
+
+msgid "Using your computer's proxy: {u}"
 msgstr ""
 
 #, message
@@ -6724,10 +6751,19 @@ msgstr ""
 msgid "Your chat id (e.g. from @userinfobot)"
 msgstr ""
 
+msgid "Your computer's proxy ({u}) isn't answering: connecting directly"
+msgstr ""
+
+msgid "Your computer's proxy isn't answering"
+msgstr ""
+
 msgid "Your conversations with your agents show up here."
 msgstr ""
 
 msgid "Your own shortcuts"
+msgstr ""
+
+msgid "Your proxy isn't answering"
 msgstr ""
 
 msgid "Your watchlists, layouts, drawings, alerts and scripts stay."

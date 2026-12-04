@@ -18,7 +18,7 @@ const API: &str = "https://api.upstox.com";
 const MASTER: &str = "https://assets.upstox.com/market-quote/instruments/exchange";
 
 pub struct Upstox {
-    agent: ureq::Agent,
+    agent: provider::Shared,
     token: String,
 }
 
@@ -131,7 +131,7 @@ fn date(ms: i64) -> String {
 impl Upstox {
     pub fn new(token: &str) -> Upstox {
         Upstox {
-            agent: provider::agent(),
+            agent: provider::Shared,
             token: token.into(),
         }
     }

@@ -60,6 +60,9 @@ light/dark work.
 - Hover: `t.hover_wash()`. Edges: `t.edge()` / `t.border`.
 - Up/down/warning: `t.pos`, `t.neg`, `t.warn`. Errors are plain words in
   `t.warn` or `t.text2`, never a red stack trace.
+- A notification about something wrong *right now* (the proxy is down) is
+  `App::notify_alert`: red-tinted card that stays until put away or cleared by
+  its key. Everything else is `App::notify` (a few seconds, accent colours).
 
 ## 5. Icons mean one thing each
 
@@ -69,6 +72,7 @@ Icons are Phosphor (`crate::icons::ph`). Keep their meanings:
 |---|---|
 | Alerts (anything about a price alert) | `ph::ALARM` |
 | Notifications | `ph::BELL_SIMPLE` |
+| Can't reach the internet or a source (proxy down, market data failed) | `ph::CLOUD_SLASH` |
 | A tooltip / more info next to a control | `ph::INFO` in `t.text3` |
 | Pick a date | `ph::CALENDAR_BLANK` (via `w::date_picker`) |
 | Close | `ph::X` |

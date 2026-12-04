@@ -354,6 +354,9 @@ msgstr "{0}をチャートに追加しました"
 msgid "Added {file} to the chart."
 msgstr "{file}をチャートに追加しました。"
 
+msgid "Address"
+msgstr "アドレス"
+
 msgid "Address, like 192.168.1.20"
 msgstr "アドレス(例: 192.168.1.20)"
 
@@ -1331,6 +1334,9 @@ msgstr "入力を確認"
 msgid "Connecting"
 msgstr "接続中"
 
+msgid "Connecting directly until it's back. Check that it's running, or set a proxy in Settings → Data providers."
+msgstr "復旧するまで直接接続します。起動しているか確認するか、設定 → データプロバイダーでプロキシを設定してください。"
+
 msgid "Connection dropped, trying again"
 msgstr "接続が切れました。もう一度試しています"
 
@@ -2252,6 +2258,9 @@ msgstr "アプリのテーマに合わせる"
 
 msgid "Font"
 msgstr "フォント"
+
+msgid "For networks that block the data sources. Every connection goes through it; one that doesn't answer stops loading rather than connecting directly. Leave it empty to use your computer's proxy, if it has one, while it answers."
+msgstr "データソースがブロックされるネットワーク向け。すべての接続がこれを通ります。応答しない場合は直接接続せず読み込みを止めます。空欄にすると、コンピューターのプロキシ（あり、応答する場合）を使います。"
 
 msgid "Forecasting and measurement tools"
 msgstr "予測と計測ツール"
@@ -3801,6 +3810,9 @@ msgstr "見つかりません"
 msgid "Nothing has fired yet"
 msgstr "まだ発動していません"
 
+msgid "Nothing loads until it's back. Check that it's running, or change or clear it in Settings → Data providers."
+msgstr "復旧するまで何も読み込まれません。起動しているか確認するか、設定 → データプロバイダーで変更または削除してください。"
+
 msgid "Nothing matches"
 msgstr "一致なし"
 
@@ -4164,6 +4176,9 @@ msgstr "パリ"
 msgid "Password"
 msgstr "パスワード"
 
+msgid "Password saved in your keychain"
+msgstr "パスワードはキーチェーンに保存済み"
+
 msgid "Paste an image"
 msgstr "画像を貼り付け"
 
@@ -4437,6 +4452,9 @@ msgstr "利益が出た期間"
 
 msgid "Properties"
 msgstr "プロパティ"
+
+msgid "Proxy"
+msgstr "プロキシ"
 
 msgid "Published by the New York Fed around 9:00 a.m. New York time, for the previous business day."
 msgstr "ニューヨーク連銀がニューヨーク時間の午前9時ごろ、前営業日分を公表します。"
@@ -5892,6 +5910,9 @@ msgstr "鉛筆が戻りました"
 msgid "The port should be a number, usually 587 or 465."
 msgstr "ポートは数字です。通常は587か465です。"
 
+msgid "The proxy isn't answering"
+msgstr "プロキシが応答しません"
+
 msgid "The quantity rounds down to it; 0 for any."
 msgstr "数量はこの単位に切り下げます。0 で制限なし。"
 
@@ -6317,6 +6338,9 @@ msgstr "指数MAを使う"
 msgid "Use Google's Antigravity CLI beside Claude and Codex. It runs your own agy with your own sign-in, sees the chart and uses the same tools."
 msgstr "Claude や Codex と並べて Google の Antigravity CLI を使えます。あなた自身のサインインで自分の agy を動かし、チャートを見て同じツールを使います。"
 
+msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
+msgstr "socks5://127.0.0.1:7890 や http://127.0.0.1:7890 のようなアドレスを入力してください"
+
 msgid "Use for new charts"
 msgstr "新しいチャートに使う"
 
@@ -6346,6 +6370,9 @@ msgstr "指数を使いました"
 
 msgid "Used the screener"
 msgstr "スクリーナーを使いました"
+
+msgid "Using your computer's proxy: {u}"
+msgstr "コンピューターのプロキシを使用中: {u}"
 
 #, message
 msgid "Using {0}."
@@ -6724,11 +6751,20 @@ msgstr "自分のアドレス"
 msgid "Your chat id (e.g. from @userinfobot)"
 msgstr "チャットID (例: @userinfobot で取得)"
 
+msgid "Your computer's proxy ({u}) isn't answering: connecting directly"
+msgstr "コンピューターのプロキシ ({u}) が応答しません: 直接接続します"
+
+msgid "Your computer's proxy isn't answering"
+msgstr "コンピューターのプロキシが応答しません"
+
 msgid "Your conversations with your agents show up here."
 msgstr "エージェントとの会話がここに表示されます。"
 
 msgid "Your own shortcuts"
 msgstr "自分のショートカット"
+
+msgid "Your proxy isn't answering"
+msgstr "プロキシが応答しません"
 
 msgid "Your watchlists, layouts, drawings, alerts and scripts stay."
 msgstr "ウォッチリスト、レイアウト、描画、アラート、スクリプトは残ります。"

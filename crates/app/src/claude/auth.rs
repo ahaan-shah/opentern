@@ -63,12 +63,14 @@ pub fn check(agent: Agent, exe: &Path, cwd: &Path, wake: impl Fn() + Send + 'sta
         return rx;
     }
     let mut cmd = command(agent, exe);
+    let relay = super::proxy::apply(&mut cmd);
     match agent {
         Agent::Claude => cmd.args(["auth", "status", "--json"]),
         Agent::Codex => cmd.args(["login", "status"]),
         Agent::Antigravity => unreachable!("asked over ACP"),
     };
     let _ = std::thread::Builder::new().name("agent-auth".into()).spawn(move || {
+        let _relay = relay;
         let signed_in = match cmd
             .stdin(Stdio::null())
             .stdout(Stdio::piped())

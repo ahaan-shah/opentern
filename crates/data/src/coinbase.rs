@@ -11,13 +11,13 @@ const WS_HOST: &str = "ws-feed.exchange.coinbase.com";
 const PAGE: i64 = 300;
 
 pub struct Coinbase {
-    agent: ureq::Agent,
+    agent: provider::Shared,
 }
 
 impl Default for Coinbase {
     fn default() -> Self {
         Coinbase {
-            agent: provider::agent(),
+            agent: provider::Shared,
         }
     }
 }

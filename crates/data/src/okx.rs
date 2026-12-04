@@ -15,13 +15,13 @@ const WS_HOST: &str = "ws.okx.com";
 const PAGE: usize = 100;
 
 pub struct Okx {
-    agent: ureq::Agent,
+    agent: provider::Shared,
 }
 
 impl Default for Okx {
     fn default() -> Self {
         Okx {
-            agent: provider::agent(),
+            agent: provider::Shared,
         }
     }
 }

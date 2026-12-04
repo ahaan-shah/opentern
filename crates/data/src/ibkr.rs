@@ -124,7 +124,14 @@ impl Ibkr {
         // The gateway uses a self-signed certificate; only trust that on
         // this machine.
         let local = is_loopback(&base);
-        let agent: ureq::Agent = ureq::Agent::config_builder()
+        // The gateway on this machine is reached directly; one elsewhere
+        // through the proxy, if there is one.
+        let builder = if local {
+            ureq::Agent::config_builder().proxy(None)
+        } else {
+            opentern_core::net::agent_builder()
+        };
+        let agent: ureq::Agent = builder
             .timeout_global(Some(Duration::from_secs(20)))
             .tls_config(ureq::tls::TlsConfig::builder().disable_verification(local).build())
             .build()

@@ -166,6 +166,8 @@ pub struct App {
     /// notice); `None` once it has shown on this computer, or in headless,
     /// still and test runs.
     pub(crate) python_notice: Option<crate::pywatch::PyWatch>,
+    /// Which proxy isn't answering, as last shown (`proxywatch`).
+    pub(crate) proxy_down: Option<crate::proxywatch::Down>,
     /// Per-tool default drawing styles ("Save as default" on the drawing bar).
     pub(crate) draw_styles: HashMap<Tool, DrawStyle>,
     /// Settings → Drawings: after each drawing, back to the cursor (else
@@ -230,6 +232,9 @@ impl App {
         }
         crate::popups::install(ctx);
         let theme = ThemeState::new(ctx, &store.settings().theme);
+        // The proxy before anything connects (its password, if any, comes
+        // from the keychain with the keys).
+        opentern_core::net::set_typed(store.value(crate::dialogs::providers::PROXY).as_deref());
         let wake_ctx = ctx.clone();
         let hub = Hub::start(
             store.dir().join("cache"),
@@ -355,6 +360,7 @@ impl App {
             logos,
             folders,
             python_notice: None,
+            proxy_down: None,
             egui_ctx: ctx.clone(),
             draw_styles: HashMap::new(),
             back_to_cursor: false,
@@ -394,6 +400,7 @@ impl App {
         }
         app.onboarding = crate::onboarding::wanted(&mut app.store, fresh);
         app.python_notice = crate::pywatch::PyWatch::at_launch(app.scripts_dir(), &app.egui_ctx);
+        crate::proxywatch::start(&app.egui_ctx);
         crate::chart::jobs::set_waker(&app.egui_ctx);
         // After an update: what changed (a new workspace has onboarding instead).
         if let Some(c) = crate::whatsnew::at_launch(&mut app.store, demo)
@@ -2766,6 +2773,7 @@ impl App {
                 });
             self.still_colors = Some((custom, c));
         }
+        self.proxy_notice();
         self.note_toasts(&ctx);
         self.poll_snapshot(&ctx);
         self.study_menu(&ctx);

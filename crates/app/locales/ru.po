@@ -354,6 +354,9 @@ msgstr "{0} добавлено на график"
 msgid "Added {file} to the chart."
 msgstr "{file} добавлен на график."
 
+msgid "Address"
+msgstr "Адрес"
+
 msgid "Address, like 192.168.1.20"
 msgstr "Адрес, например 192.168.1.20"
 
@@ -1331,6 +1334,9 @@ msgstr "Подтвердить параметры"
 msgid "Connecting"
 msgstr "Подключение"
 
+msgid "Connecting directly until it's back. Check that it's running, or set a proxy in Settings → Data providers."
+msgstr "Пока он не вернётся, подключение идёт напрямую. Проверьте, что он запущен, или задайте прокси в Настройки → Поставщики данных."
+
 msgid "Connection dropped, trying again"
 msgstr "Соединение прервалось, повторная попытка"
 
@@ -2252,6 +2258,9 @@ msgstr "Как тема приложения"
 
 msgid "Font"
 msgstr "Шрифт"
+
+msgid "For networks that block the data sources. Every connection goes through it; one that doesn't answer stops loading rather than connecting directly. Leave it empty to use your computer's proxy, if it has one, while it answers."
+msgstr "Для сетей, где источники данных заблокированы. Все подключения идут через него; если он не отвечает, ничего не загружается, а не подключается напрямую. Оставьте пустым, чтобы использовать прокси компьютера, если он есть и отвечает."
 
 msgid "Forecasting and measurement tools"
 msgstr "Инструменты прогноза и измерения"
@@ -3801,6 +3810,9 @@ msgstr "Ничего не найдено"
 msgid "Nothing has fired yet"
 msgstr "Пока ничего не сработало"
 
+msgid "Nothing loads until it's back. Check that it's running, or change or clear it in Settings → Data providers."
+msgstr "Пока он не вернётся, ничего не загружается. Проверьте, что он запущен, или измените либо удалите его в Настройки → Поставщики данных."
+
 msgid "Nothing matches"
 msgstr "Ничего не найдено"
 
@@ -4164,6 +4176,9 @@ msgstr "Париж"
 msgid "Password"
 msgstr "Пароль"
 
+msgid "Password saved in your keychain"
+msgstr "Пароль сохранён в связке ключей"
+
 msgid "Paste an image"
 msgstr "Вставить изображение"
 
@@ -4437,6 +4452,9 @@ msgstr "Прибыльные окна"
 
 msgid "Properties"
 msgstr "Свойства"
+
+msgid "Proxy"
+msgstr "Прокси"
 
 msgid "Published by the New York Fed around 9:00 a.m. New York time, for the previous business day."
 msgstr "Публикуется ФРБ Нью-Йорка около 9:00 по нью-йоркскому времени за предыдущий рабочий день."
@@ -5892,6 +5910,9 @@ msgstr "Карандаш вернулся"
 msgid "The port should be a number, usually 587 or 465."
 msgstr "Порт должен быть числом, обычно 587 или 465."
 
+msgid "The proxy isn't answering"
+msgstr "Прокси не отвечает"
+
 msgid "The quantity rounds down to it; 0 for any."
 msgstr "Количество округляется вниз до него; 0 — любое."
 
@@ -6317,6 +6338,9 @@ msgstr "Экспоненциальная средняя"
 msgid "Use Google's Antigravity CLI beside Claude and Codex. It runs your own agy with your own sign-in, sees the chart and uses the same tools."
 msgstr "Используйте Antigravity CLI от Google рядом с Claude и Codex. Он запускает ваш собственный agy с вашим входом, видит график и пользуется теми же инструментами."
 
+msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
+msgstr "Укажите адрес вида socks5://127.0.0.1:7890 или http://127.0.0.1:7890"
+
 msgid "Use for new charts"
 msgstr "Для новых графиков"
 
@@ -6346,6 +6370,9 @@ msgstr "Использованы индексы"
 
 msgid "Used the screener"
 msgstr "Использован скринер"
+
+msgid "Using your computer's proxy: {u}"
+msgstr "Используется прокси компьютера: {u}"
 
 #, message
 msgid "Using {0}."
@@ -6724,11 +6751,20 @@ msgstr "Ваш адрес"
 msgid "Your chat id (e.g. from @userinfobot)"
 msgstr "ID вашего чата (напр. от @userinfobot)"
 
+msgid "Your computer's proxy ({u}) isn't answering: connecting directly"
+msgstr "Прокси компьютера ({u}) не отвечает: прямое подключение"
+
+msgid "Your computer's proxy isn't answering"
+msgstr "Прокси компьютера не отвечает"
+
 msgid "Your conversations with your agents show up here."
 msgstr "Здесь появятся ваши беседы с агентами."
 
 msgid "Your own shortcuts"
 msgstr "Свои горячие клавиши"
+
+msgid "Your proxy isn't answering"
+msgstr "Ваш прокси не отвечает"
 
 msgid "Your watchlists, layouts, drawings, alerts and scripts stay."
 msgstr "Списки, макеты, рисунки, оповещения и скрипты останутся."

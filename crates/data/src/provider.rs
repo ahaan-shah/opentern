@@ -2,7 +2,7 @@
 //! websocket plumbing.
 
 use opentern_core::{Bar, Symbol, Timeframe};
-use std::net::{TcpStream, ToSocketAddrs};
+use std::net::TcpStream;
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 use std::time::Duration;
 
@@ -73,8 +73,38 @@ pub trait Provider: Send + Sync {
     fn stream(&self, sym: &Symbol, tf: Timeframe, sink: &mut dyn FnMut(Live) -> bool) -> Result<()>;
 }
 
+/// The agent a long-lived source keeps: always the one for the proxy route
+/// now, built again when the route changes (a proxy set in Settings, or
+/// the computer's proxy stopping answering), so no source is left on the
+/// old one.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Shared;
+
+impl std::ops::Deref for Shared {
+    type Target = ureq::Agent;
+
+    fn deref(&self) -> &ureq::Agent {
+        type Current = Option<(opentern_core::net::Route, &'static ureq::Agent)>;
+        static CURRENT: std::sync::RwLock<Current> = std::sync::RwLock::new(None);
+        let route = opentern_core::net::route();
+        if let Ok(g) = CURRENT.read()
+            && let Some((r, a)) = g.as_ref()
+            && *r == route
+        {
+            return a;
+        }
+        // Kept for good: routes change rarely, and a request still in
+        // flight may hold the old one.
+        let a: &'static ureq::Agent = Box::leak(Box::new(agent()));
+        if let Ok(mut g) = CURRENT.write() {
+            *g = Some((route, a));
+        }
+        a
+    }
+}
+
 pub(crate) fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder()
+    opentern_core::net::agent_builder()
         .timeout_global(Some(Duration::from_secs(20)))
         // A blocked host often swallows the connection attempt; give up on
         // it soon so a fallback host gets its turn.
@@ -312,11 +342,8 @@ pub(crate) type Socket = tungstenite::WebSocket<tungstenite::stream::MaybeTlsStr
 /// handle requests between messages.
 pub(crate) fn websocket(host: &str, port: u16, path: &str) -> Result<(Socket, TcpStream)> {
     // Without a timeout a blocked host keeps a connect hanging for minutes.
-    let tcp = (host, port)
-        .to_socket_addrs()
-        .map_err(|_| Error::Offline)?
-        .find_map(|a| TcpStream::connect_timeout(&a, Duration::from_secs(8)).ok())
-        .ok_or(Error::Offline)?;
+    // Through the proxy when there is one.
+    let tcp = opentern_core::net::dial(host, port, Duration::from_secs(8)).map_err(|_| Error::Offline)?;
     tcp.set_read_timeout(Some(Duration::from_secs(10)))
         .map_err(|_| Error::Offline)?;
     let handle = tcp.try_clone().map_err(|_| Error::Offline)?;
@@ -784,5 +811,109 @@ mod alive_tests {
     #[test]
     fn a_quiet_connection_that_answers_pings_stays() {
         assert!(run(&mut client(true), 1000).is_ok());
+    }
+}
+
+/// Through a real proxy (network): a small forwarding proxy in this test
+/// only, then Yahoo over HTTP and a Binance live stream through it; and a
+/// computer proxy that doesn't answer falls back to a direct connection.
+#[cfg(test)]
+mod proxy_live {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// An HTTP `CONNECT` proxy on this machine; counts the tunnels it made.
+    fn forwarder() -> (u16, Arc<AtomicUsize>) {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let count = Arc::new(AtomicUsize::new(0));
+        let c = count.clone();
+        std::thread::spawn(move || {
+            for client in l.incoming().flatten() {
+                let c = c.clone();
+                std::thread::spawn(move || {
+                    let mut client = client;
+                    let mut head = Vec::new();
+                    let mut b = [0u8; 1];
+                    while !head.ends_with(b"\r\n\r\n") {
+                        if client.read(&mut b).unwrap_or(0) == 0 {
+                            return;
+                        }
+                        head.push(b[0]);
+                    }
+                    let line = String::from_utf8_lossy(&head).to_string();
+                    let target = line.split_whitespace().nth(1).unwrap_or("").to_string();
+                    let Ok(up) = TcpStream::connect(&target) else { return };
+                    c.fetch_add(1, Ordering::SeqCst);
+                    client.write_all(b"HTTP/1.1 200 OK\r\n\r\n").unwrap();
+                    let (mut a, mut b2) = (client.try_clone().unwrap(), up.try_clone().unwrap());
+                    let mut up2 = up;
+                    let mut cl2 = client;
+                    std::thread::spawn(move || {
+                        let _ = std::io::copy(&mut a, &mut up2);
+                    });
+                    let _ = std::io::copy(&mut b2, &mut cl2);
+                });
+            }
+        });
+        (port, count)
+    }
+
+    #[test]
+    #[ignore]
+    fn requests_and_streams_go_through_the_proxy() {
+        let (port, count) = forwarder();
+        opentern_core::net::set_typed(Some(&format!("http://127.0.0.1:{port}")));
+        // HTTP: Yahoo, through the shared agent.
+        let v = get_json(
+            &Shared,
+            "https://query1.finance.yahoo.com/v8/finance/chart/AAPL?range=5d&interval=1d",
+        )
+        .expect("Yahoo through the proxy");
+        assert!(v["chart"]["result"][0]["meta"]["regularMarketPrice"].is_number());
+        let after_http = count.load(Ordering::SeqCst);
+        assert!(after_http >= 1, "the request went through the proxy");
+        // A live stream: Binance's, through the same proxy.
+        let (mut ws, _) =
+            websocket("data-stream.binance.vision", 443, "/ws/btcusdt@trade").expect("stream through the proxy");
+        assert!(
+            count.load(Ordering::SeqCst) > after_http,
+            "the stream went through the proxy"
+        );
+        let mut got = false;
+        for _ in 0..40 {
+            if let Ok(tungstenite::Message::Text(_)) = ws.read() {
+                got = true;
+                break;
+            }
+        }
+        assert!(got, "a trade came through");
+        // A typed proxy that doesn't answer: no quiet direct connection.
+        let dead = TcpListener::bind("127.0.0.1:0").unwrap();
+        let dead_port = dead.local_addr().unwrap().port();
+        drop(dead);
+        opentern_core::net::set_typed(Some(&format!("http://127.0.0.1:{dead_port}")));
+        assert!(
+            get_json(
+                &Shared,
+                "https://query1.finance.yahoo.com/v8/finance/chart/AAPL?range=5d&interval=1d"
+            )
+            .is_err()
+        );
+        // The computer's proxy that doesn't answer: direct.
+        opentern_core::net::set_typed(None);
+        // SAFETY: this ignored test runs alone.
+        unsafe {
+            std::env::set_var("HTTPS_PROXY", format!("http://127.0.0.1:{dead_port}"));
+        }
+        let v = get_json(
+            &Shared,
+            "https://query1.finance.yahoo.com/v8/finance/chart/AAPL?range=5d&interval=1d",
+        )
+        .expect("direct when the computer's proxy is down");
+        assert!(v["chart"]["result"][0]["meta"]["regularMarketPrice"].is_number());
     }
 }

@@ -4,7 +4,7 @@
 
 use super::{Done, frame};
 use crate::app::App;
-use crate::i18n::{msg, nt, tr, trm};
+use crate::i18n::{msg, nt, tr, trf, trm};
 use crate::theme::Theme;
 use egui::Ui;
 use opentern_core::secrets;
@@ -15,6 +15,8 @@ pub const ALPACA_SIP: &str = "alpaca_sip";
 pub const OANDA_ACCOUNT: &str = "oanda_account";
 pub const OANDA_LIVE: &str = "oanda_live";
 pub const IBKR_URL: &str = "ibkr_url";
+/// The proxy's address, without its password (`opentern_core::net`).
+pub const PROXY: &str = "proxy";
 /// The non-secret provider settings.
 pub const SETTINGS: [&str; 4] = [ALPACA_SIP, OANDA_ACCOUNT, OANDA_LIVE, IBKR_URL];
 
@@ -28,6 +30,11 @@ pub struct Providers {
     upstox_token: String,
     ibkr_on: bool,
     ibkr_url: String,
+    /// The proxy typed (its password shows only as saved).
+    proxy: String,
+    proxy_password: bool,
+    /// The address as saved (only that one is checked for answering).
+    saved_proxy: String,
     /// Which secrets are already saved (fields stay empty: paste to replace).
     have: [bool; 4],
     error: String,
@@ -65,9 +72,15 @@ impl App {
     pub(crate) fn send_credentials(&self) {
         let settings = self.provider_settings();
         let tx = self.hub.sender();
+        let proxy = self.store.value(PROXY).filter(|p| p.contains('@'));
         let _ = std::thread::Builder::new().name("credentials".into()).spawn(move || {
             if std::env::var_os("OPENTERN_HEADLESS").is_some() {
                 return;
+            }
+            if let Some(p) = proxy
+                && let Some(pass) = secrets::get(keys::PROXY_PASSWORD)
+            {
+                opentern_core::net::set_typed(Some(&opentern_core::net::join_password(&p, &pass)));
             }
             let c = load_credentials(&settings);
             let _ = tx.send(opentern_data::Request::Credentials(c));
@@ -101,6 +114,9 @@ impl App {
             } else {
                 v(IBKR_URL)
             },
+            proxy: v(PROXY),
+            saved_proxy: v(PROXY),
+            proxy_password: v(PROXY).contains('@') && secrets::get(keys::PROXY_PASSWORD).is_some(),
             have,
             error: String::new(),
             saved: false,
@@ -244,6 +260,52 @@ impl Providers {
                 ui.add(crate::widgets::field(&mut self.ibkr_url).desired_width(ui.available_width().min(260.0)));
             });
         }
+        super::section_caps(ui, t, tr("Proxy"));
+        let proxy_tip = tr(
+            "For networks that block the data sources. Every connection goes through it; one that doesn't \
+             answer stops loading rather than connecting directly. Leave it empty to use your computer's \
+             proxy, if it has one, while it answers.",
+        );
+        let pass = self.proxy_password;
+        form_row(ui, t, tr("Address"), &mut |ui| {
+            let hint = if pass {
+                tr("Password saved in your keychain")
+            } else {
+                "socks5://127.0.0.1:7890"
+            };
+            ui.add(
+                crate::widgets::field(&mut self.proxy)
+                    .hint_text(hint)
+                    .desired_width(ui.available_width().min(260.0)),
+            )
+            .on_hover_text(proxy_tip);
+        });
+        // What connections go through now.
+        let typed = self.proxy.trim();
+        let line = if typed.is_empty() {
+            match opentern_core::net::system_now() {
+                Some(u) => match opentern_core::net::answering_now(&u) {
+                    Some(true) => Some((trf!("Using your computer's proxy: {u}"), t.text3)),
+                    Some(false) => Some((
+                        trf!("Your computer's proxy ({u}) isn't answering: connecting directly"),
+                        t.text3,
+                    )),
+                    None => None,
+                },
+                None => None,
+            }
+        } else if typed == self.saved_proxy.as_str() && opentern_core::net::answering_now(typed) == Some(false) {
+            Some((tr("The proxy isn't answering").to_string(), t.warn))
+        } else {
+            None
+        };
+        if line.is_none() && (!typed.is_empty() || opentern_core::net::system_now().is_some()) {
+            // An answer is on its way from the background check.
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
+        }
+        if let Some((text, color)) = line {
+            ui.label(egui::RichText::new(text).color(color).size(11.5));
+        }
     }
 
     /// The Settings page's version: no frame, Save in line.
@@ -306,6 +368,10 @@ impl Providers {
         if !self.upstox_token.trim().is_empty() {
             put(keys::UPSTOX_TOKEN, &self.upstox_token)?;
         }
+        let proxy = self.proxy.trim().to_string();
+        if !proxy.is_empty() && opentern_core::net::parse(&proxy).is_none() {
+            return Err(nt!("Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890").into());
+        }
         let url = if self.ibkr_on { self.ibkr_url.trim() } else { "" };
         if self.ibkr_on && !url.starts_with("http") {
             return Err(nt!("The gateway URL should look like https://localhost:5000").into());
@@ -319,6 +385,32 @@ impl Providers {
         ] {
             app.store.set_value(k, v).map_err(|e| msg!("Couldn't save: {e}"))?;
         }
+        // The proxy: its address in settings, a password in the keychain
+        // (kept when the address is typed again without it).
+        let (address, password) = opentern_core::net::split_password(&proxy);
+        let address = if proxy.is_empty() { String::new() } else { address };
+        let password = match password {
+            Some(p) => {
+                put(keys::PROXY_PASSWORD, &p)?;
+                Some(p)
+            }
+            None if address.contains('@') => secrets::get(keys::PROXY_PASSWORD),
+            None => {
+                put(keys::PROXY_PASSWORD, "")?;
+                None
+            }
+        };
+        app.store
+            .set_value(PROXY, &address)
+            .map_err(|e| msg!("Couldn't save: {e}"))?;
+        let full = match &password {
+            Some(p) => opentern_core::net::join_password(&address, p),
+            None => address.clone(),
+        };
+        opentern_core::net::set_typed(Some(&full));
+        self.proxy = address.clone();
+        self.proxy_password = password.is_some();
+        self.saved_proxy = address;
         // New keys take effect at once: hand them over and reopen the chart.
         let c = load_credentials(&app.provider_settings());
         app.hub.send(opentern_data::Request::Credentials(c));

@@ -99,7 +99,7 @@ impl Limits {
 }
 
 fn agent(l: &Limits) -> ureq::Agent {
-    ureq::Agent::config_builder()
+    crate::net::agent_builder()
         .timeout_resolve(Some(l.resolve))
         .timeout_connect(Some(l.connect))
         .timeout_send_request(Some(l.response))

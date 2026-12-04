@@ -319,6 +319,10 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   - `clientInfo` = opentern, truthfully.
   - Models are whatever agy's session offers. Google offers third-party models
     (Claude etc.) only to some IDEs; we don't work around that.
+- **Proxy:** agy reads `HTTPS_PROXY` (Go) and goes through the relay like the
+  others (`docs/notes/data.md` → Proxy); §6 says nothing about network proxies
+  (re-read 4 Dec 2026). Never run the real agy from a test, even with a throwaway
+  HOME and no D-Bus: it still finds the sign-in and uses the account.
 - **Protocol** (checked against agy 1.5.21 with a throwaway HOME, no account):
   JSON-RPC lines on stdio. `initialize` (protocolVersion 1, fs/terminal off: agy
   uses its own file and shell tools), `session/new {cwd, mcpServers}` (or

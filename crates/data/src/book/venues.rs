@@ -143,7 +143,7 @@ impl BinanceSeq {
 pub(crate) struct Binance {
     pair: String,
     perp: bool,
-    agent: ureq::Agent,
+    agent: provider::Shared,
     seq: Option<BinanceSeq>,
     waiting: Vec<Depth>,
 }
@@ -153,7 +153,7 @@ impl Binance {
         Binance {
             pair,
             perp,
-            agent: provider::agent(),
+            agent: provider::Shared,
             seq: None,
             waiting: Vec::new(),
         }

@@ -479,7 +479,7 @@ fn candidates(s: &Symbol, slugs: &HashSet<String>) -> Vec<String> {
 }
 
 fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder()
+    opentern_core::net::agent_builder()
         .timeout_global(Some(std::time::Duration::from_secs(5)))
         .http_status_as_error(false)
         .build()

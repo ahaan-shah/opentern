@@ -146,6 +146,12 @@ their own from the first launch. Nothing about the maintainer may be baked in.
   panel (`docs/notes/agents.md`) only talks through the user's own Claude Code,
   Codex or Antigravity CLI (`agy acp`, strictly as Google's terms allow; see the note), and only after they send a message (or open Codex's model menu):
   nothing starts at launch.
+- **Proxy** (issue #36, `core/src/net.rs`): every outside connection goes through
+  `net::agent_builder()` / `net::dial()`. A proxy typed in Settings is always used (no
+  silent direct fallback: it may be there for privacy); the computer's (env, macOS,
+  GNOME, Windows) only while it answers. Never for this machine. Password in the keychain.
+  The agent CLIs get it through `core/src/relay.rs` (127.0.0.1 only, a one-time token,
+  only while a CLI runs and a proxy is set); a red notice shows while it's down.
 - **Logs stay local** and are redacted: no API keys, tokens or account IDs, even in panic
   reports.
 - **Private test material stays out of the repo.** The maintainer's own Pine scripts and

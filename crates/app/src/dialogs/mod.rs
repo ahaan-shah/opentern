@@ -425,6 +425,17 @@ pub fn section_beta(ui: &mut Ui, t: &Theme, title: &str) {
     ui.add_space(2.0);
 }
 
+/// A heading like the providers' (small capitals), without the Beta tag.
+pub fn section_caps(ui: &mut Ui, t: &Theme, title: &str) {
+    ui.add_space(6.0);
+    ui.label(
+        egui::RichText::new(title.to_uppercase())
+            .font(theme::semibold(11.0))
+            .color(t.text3),
+    );
+    ui.add_space(2.0);
+}
+
 pub fn section(ui: &mut Ui, t: &Theme, title: &str) {
     ui.add_space(10.0);
     ui.label(egui::RichText::new(title).font(theme::semibold(13.0)).color(t.text));

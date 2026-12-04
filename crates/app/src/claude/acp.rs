@@ -107,6 +107,8 @@ pub struct Agy {
     st: Arc<Mutex<State>>,
     pub events: Receiver<Event>,
     mcp: Mcp,
+    /// The proxy relay, while agy runs.
+    _relay: super::proxy::Lease,
 }
 
 fn write(stdin: &Mutex<ChildStdin>, v: &Value) {
@@ -170,6 +172,7 @@ impl Agy {
         let (tx, events) = unbounded();
         let mcp = Mcp::start(tx.clone(), wake.clone())?;
         let mut cmd = command(&l.exe);
+        let relay = super::proxy::apply(&mut cmd);
         // Each session in a worker of its own: agy needs it for an HTTP
         // MCP server (its ACP docs).
         cmd.arg("--process-per-session");
@@ -221,6 +224,7 @@ impl Agy {
             st,
             events,
             mcp,
+            _relay: relay,
         })
     }
 
@@ -1035,7 +1039,9 @@ fn finished(u: &Value) -> Option<bool> {
 /// "Authentication required" counts as signed out.
 pub fn signed_in(exe: &std::path::Path, cwd: &std::path::Path, limit: Duration) -> bool {
     let _ = std::fs::create_dir_all(cwd);
-    let child = command(exe)
+    let mut cmd = command(exe);
+    let _relay = super::proxy::apply(&mut cmd);
+    let child = cmd
         .current_dir(cwd)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -1360,6 +1366,7 @@ fn run(exe: &std::path::Path, args: &[&str], limit: Duration) -> Result<String, 
     let mut cmd = Command::new(exe);
     cmd.args(args);
     super::process::not_nested(&mut cmd);
+    let _relay = super::proxy::apply(&mut cmd);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

@@ -10,13 +10,13 @@ const REST: &str = "https://api.kraken.com";
 const WS_HOST: &str = "ws.kraken.com";
 
 pub struct Kraken {
-    agent: ureq::Agent,
+    agent: provider::Shared,
 }
 
 impl Default for Kraken {
     fn default() -> Self {
         Kraken {
-            agent: provider::agent(),
+            agent: provider::Shared,
         }
     }
 }

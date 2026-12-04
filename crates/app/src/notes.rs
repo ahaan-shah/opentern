@@ -17,6 +17,9 @@ pub struct Note {
     pub body: String,
     /// A file or folder the note is about (opened on click).
     pub path: Option<std::path::PathBuf>,
+    /// Something wrong right now (the proxy isn't answering): tinted red,
+    /// its card stays until put away or until the app clears it by this key.
+    pub alert: Option<&'static str>,
 }
 
 #[derive(Default)]
@@ -35,7 +38,37 @@ impl App {
             title: title.into(),
             body: body.into(),
             path,
+            alert: None,
         };
+        self.push_note(n);
+    }
+
+    /// A notification about something wrong right now: tinted red, and its
+    /// card stays until put away or until [`App::clear_alert`] with `key`.
+    pub fn notify_alert(&mut self, key: &'static str, icon: &'static str, title: &str, body: &str) {
+        self.clear_alert(key);
+        let n = Note {
+            time: jiff::Timestamp::now().as_millisecond(),
+            icon,
+            title: title.into(),
+            body: body.into(),
+            path: None,
+            alert: Some(key),
+        };
+        self.push_note(n);
+    }
+
+    /// Puts away the card of the alert with `key` (the problem is over);
+    /// the entry stays in the Notifications list.
+    pub fn clear_alert(&mut self, key: &'static str) {
+        let before = self.notes.toasts.len();
+        self.notes.toasts.retain(|(n, _)| n.alert != Some(key));
+        if self.notes.toasts.len() != before {
+            self.egui_ctx.request_repaint();
+        }
+    }
+
+    fn push_note(&mut self, n: Note) {
         self.notes.toasts.push((n.clone(), Instant::now()));
         self.notes.list.insert(0, n);
         self.notes.list.truncate(200);
@@ -51,11 +84,21 @@ impl App {
     /// about, or puts it away.
     pub(crate) fn note_toasts(&mut self, ctx: &egui::Context) {
         const SHOWN: f32 = 6.0;
-        self.notes.toasts.retain(|(_, t)| t.elapsed().as_secs_f32() < SHOWN);
+        self.notes
+            .toasts
+            .retain(|(n, t)| n.alert.is_some() || t.elapsed().as_secs_f32() < SHOWN);
         if self.notes.toasts.is_empty() {
             return;
         }
-        ctx.request_repaint_after(std::time::Duration::from_millis(50));
+        // Alerts that have faded in only wait to be put away.
+        let moving = self
+            .notes
+            .toasts
+            .iter()
+            .any(|(n, t)| n.alert.is_none() || t.elapsed().as_secs_f32() < 0.2);
+        if moving {
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
+        }
         let t = self.t();
         const W: f32 = 320.0;
         // The app's top right corner, just under the top bar (over the side
@@ -74,7 +117,11 @@ impl App {
         let n = self.notes.toasts.len();
         for (k, (note, born)) in self.notes.toasts.iter().enumerate().rev().take(4) {
             let age = born.elapsed().as_secs_f32();
-            let alpha = (age / 0.15).min((SHOWN - age) / 0.5).clamp(0.0, 1.0);
+            let alpha = if note.alert.is_some() {
+                (age / 0.15).clamp(0.0, 1.0)
+            } else {
+                (age / 0.15).min((SHOWN - age) / 0.5).clamp(0.0, 1.0)
+            };
             let area = egui::Area::new(egui::Id::new(("note-card", k, note.time)))
                 .fixed_pos(pos2(right - W, y))
                 .order(egui::Order::Foreground)
@@ -144,14 +191,9 @@ impl App {
                         p.rect_filled(r, 8, crate::motion::with_alpha(t.hover_wash(), hover));
                     }
                     let disc = egui::pos2(r.left() + 20.0, r.top() + 14.0 + 11.0);
-                    p.circle_filled(disc, 14.0, t.accent_soft());
-                    p.text(
-                        disc,
-                        egui::Align2::CENTER_CENTER,
-                        n.icon,
-                        theme::regular(14.0),
-                        t.accent,
-                    );
+                    let (soft, ink) = tint(t, n);
+                    p.circle_filled(disc, 14.0, soft);
+                    p.text(disc, egui::Align2::CENTER_CENTER, n.icon, theme::regular(14.0), ink);
                     let ty = r.top() + 14.0 + 9.0;
                     let time = p.text(
                         egui::pos2(r.right() - 10.0, ty),
@@ -191,8 +233,13 @@ impl App {
 fn card(ui: &mut Ui, t: &Theme, n: &Note, _newest: bool) -> Option<bool> {
     const W: f32 = 320.0;
     let mut closed = false;
+    let fill = if n.alert.is_some() {
+        t.popup().lerp_to_gamma(t.neg, if t.dark { 0.18 } else { 0.10 })
+    } else {
+        t.popup()
+    };
     let frame = egui::Frame::new()
-        .fill(t.popup())
+        .fill(fill)
         .stroke(crate::dialogs::border_stroke(t))
         .corner_radius(CornerRadius::same(14))
         .inner_margin(egui::Margin::same(14))
@@ -208,13 +255,14 @@ fn card(ui: &mut Ui, t: &Theme, n: &Note, _newest: bool) -> Option<bool> {
         ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = 12.0;
             let (disc, _) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::hover());
-            ui.painter().circle_filled(disc.center(), 15.0, t.accent_soft());
+            let (soft, ink) = tint(t, n);
+            ui.painter().circle_filled(disc.center(), 15.0, soft);
             ui.painter().text(
                 disc.center(),
                 egui::Align2::CENTER_CENTER,
                 n.icon,
                 theme::regular(15.0),
-                t.accent,
+                ink,
             );
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 3.0;
@@ -265,4 +313,67 @@ fn card(ui: &mut Ui, t: &Theme, n: &Note, _newest: bool) -> Option<bool> {
     });
     let _ = resp;
     Some(closed)
+}
+
+/// A note's icon disc and icon colours: the accent's, or red for an alert.
+fn tint(t: &Theme, n: &Note) -> (egui::Color32, egui::Color32) {
+    if n.alert.is_some() {
+        let soft = if t.dark {
+            t.bg.lerp_to_gamma(t.neg, 0.22)
+        } else {
+            egui::Color32::WHITE.lerp_to_gamma(t.neg, 0.14)
+        };
+        (soft, t.neg)
+    } else {
+        (t.accent_soft(), t.accent)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::proxywatch::Down;
+    use std::time::{Duration, Instant};
+
+    fn alerts(d: &crate::drive::Driver) -> usize {
+        d.app.notes.toasts.iter().filter(|(n, _)| n.alert.is_some()).count()
+    }
+
+    #[test]
+    fn the_proxy_notice_stays_until_put_away_or_the_proxy_is_back() {
+        let mut d = crate::drive::Driver::new("proxy-notice");
+        d.frame(vec![]);
+        d.app.proxy_changed(Some(Down::Typed));
+        // Long past an ordinary card's few seconds: still there.
+        for (_, t) in &mut d.app.notes.toasts {
+            *t = Instant::now() - Duration::from_secs(60);
+        }
+        d.frame(vec![]);
+        assert_eq!(alerts(&d), 1);
+        assert_eq!(d.app.notes.list[0].title, "Your proxy isn't answering");
+        // Still down: no second card, no second entry.
+        let entries = d.app.notes.list.len();
+        d.app.proxy_changed(Some(Down::Typed));
+        assert_eq!((alerts(&d), d.app.notes.list.len()), (1, entries));
+        // Back: it goes by itself (the entry stays in the list).
+        d.app.proxy_changed(None);
+        d.frame(vec![]);
+        assert_eq!(alerts(&d), 0);
+        assert_eq!(d.app.notes.list.len(), entries);
+
+        // The computer's proxy: its own words; a click puts it away, and
+        // it stays away while the proxy is still down.
+        d.app.proxy_changed(Some(Down::Computer));
+        d.frame(vec![]);
+        assert_eq!(d.app.notes.list[0].title, "Your computer's proxy isn't answering");
+        let right = d.ctx.content_rect().right() - 12.0;
+        let top = d.app.grid_rect.top() + 10.0;
+        d.click(egui::pos2(right - 220.0, top + 30.0));
+        assert_eq!(alerts(&d), 0, "put away");
+        d.app.proxy_changed(Some(Down::Computer));
+        assert_eq!(alerts(&d), 0, "not again for the same stop");
+        // Back, then down again: a new card.
+        d.app.proxy_changed(None);
+        d.app.proxy_changed(Some(Down::Computer));
+        assert_eq!(alerts(&d), 1);
+    }
 }

@@ -24,7 +24,7 @@ static FAPI_AT: AtomicUsize = AtomicUsize::new(0);
 const FSTREAM: (&str, u16) = ("fstream.binance.com", 443);
 
 pub struct Binance {
-    agent: ureq::Agent,
+    agent: provider::Shared,
     /// USDⓈ-M perpetual futures instead of spot.
     perp: bool,
 }
@@ -32,7 +32,7 @@ pub struct Binance {
 impl Default for Binance {
     fn default() -> Self {
         Binance {
-            agent: provider::agent(),
+            agent: provider::Shared,
             perp: false,
         }
     }

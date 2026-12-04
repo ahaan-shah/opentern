@@ -354,6 +354,9 @@ msgstr "Adicionou {0} ao gráfico"
 msgid "Added {file} to the chart."
 msgstr "{file} adicionado ao gráfico."
 
+msgid "Address"
+msgstr "Endereço"
+
 msgid "Address, like 192.168.1.20"
 msgstr "Endereço, como 192.168.1.20"
 
@@ -1331,6 +1334,9 @@ msgstr "Confirmar entradas"
 msgid "Connecting"
 msgstr "Conectando"
 
+msgid "Connecting directly until it's back. Check that it's running, or set a proxy in Settings → Data providers."
+msgstr "Conectando diretamente até ele voltar. Veja se ele está rodando, ou defina um proxy em Configurações → Provedores de dados."
+
 msgid "Connection dropped, trying again"
 msgstr "A conexão caiu, tentando de novo"
 
@@ -2252,6 +2258,9 @@ msgstr "Seguir o tema do app"
 
 msgid "Font"
 msgstr "Fonte"
+
+msgid "For networks that block the data sources. Every connection goes through it; one that doesn't answer stops loading rather than connecting directly. Leave it empty to use your computer's proxy, if it has one, while it answers."
+msgstr "Para redes que bloqueiam as fontes de dados. Toda conexão passa por ele; se não responder, nada carrega em vez de conectar diretamente. Deixe vazio para usar o proxy do seu computador, se houver e estiver respondendo."
 
 msgid "Forecasting and measurement tools"
 msgstr "Ferramentas de previsão e medição"
@@ -3801,6 +3810,9 @@ msgstr "Nada encontrado"
 msgid "Nothing has fired yet"
 msgstr "Nada disparou ainda"
 
+msgid "Nothing loads until it's back. Check that it's running, or change or clear it in Settings → Data providers."
+msgstr "Nada carrega até ele voltar. Veja se ele está rodando, ou altere ou apague-o em Configurações → Provedores de dados."
+
 msgid "Nothing matches"
 msgstr "Nada encontrado"
 
@@ -4164,6 +4176,9 @@ msgstr ""
 msgid "Password"
 msgstr "Senha"
 
+msgid "Password saved in your keychain"
+msgstr "Senha salva no seu chaveiro"
+
 msgid "Paste an image"
 msgstr "Colar uma imagem"
 
@@ -4437,6 +4452,9 @@ msgstr "Janelas lucrativas"
 
 msgid "Properties"
 msgstr "Propriedades"
+
+msgid "Proxy"
+msgstr "Proxy"
 
 msgid "Published by the New York Fed around 9:00 a.m. New York time, for the previous business day."
 msgstr "Publicada pelo Fed de Nova York por volta das 9h, horário de Nova York, para o dia útil anterior."
@@ -5892,6 +5910,9 @@ msgstr "O lápis voltou"
 msgid "The port should be a number, usually 587 or 465."
 msgstr "A porta deve ser um número, normalmente 587 ou 465."
 
+msgid "The proxy isn't answering"
+msgstr "O proxy não está respondendo"
+
 msgid "The quantity rounds down to it; 0 for any."
 msgstr "A quantidade é arredondada para baixo; 0 para qualquer."
 
@@ -6317,6 +6338,9 @@ msgstr "Usar média exponencial"
 msgid "Use Google's Antigravity CLI beside Claude and Codex. It runs your own agy with your own sign-in, sees the chart and uses the same tools."
 msgstr "Use a CLI do Antigravity do Google ao lado do Claude e do Codex. Ela roda o seu próprio agy com o seu próprio login, vê o gráfico e usa as mesmas ferramentas."
 
+msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
+msgstr "Use um endereço como socks5://127.0.0.1:7890 ou http://127.0.0.1:7890"
+
 msgid "Use for new charts"
 msgstr "Usar em novos gráficos"
 
@@ -6346,6 +6370,9 @@ msgstr "Usou os índices"
 
 msgid "Used the screener"
 msgstr "Usou o rastreador"
+
+msgid "Using your computer's proxy: {u}"
+msgstr "Usando o proxy do seu computador: {u}"
 
 #, message
 msgid "Using {0}."
@@ -6724,11 +6751,20 @@ msgstr "Seu endereço"
 msgid "Your chat id (e.g. from @userinfobot)"
 msgstr "Seu ID de chat (ex. pelo @userinfobot)"
 
+msgid "Your computer's proxy ({u}) isn't answering: connecting directly"
+msgstr "O proxy do seu computador ({u}) não responde: conectando diretamente"
+
+msgid "Your computer's proxy isn't answering"
+msgstr "O proxy do seu computador não está respondendo"
+
 msgid "Your conversations with your agents show up here."
 msgstr "Suas conversas com seus agentes aparecem aqui."
 
 msgid "Your own shortcuts"
 msgstr "Seus próprios atalhos"
+
+msgid "Your proxy isn't answering"
+msgstr "Seu proxy não está respondendo"
 
 msgid "Your watchlists, layouts, drawings, alerts and scripts stay."
 msgstr "Suas listas, layouts, desenhos, alertas e scripts ficam."

@@ -19,6 +19,7 @@ pub mod mark;
 pub mod markets;
 pub mod more;
 pub mod process;
+pub mod proxy;
 pub mod style;
 pub mod tools;
 

@@ -18,7 +18,7 @@ opentern-core = { version = "0.3.15", path = "../core" }
 rusqlite = { version = "0.41.1", features = ["bundled"] }
 serde_json = "1.0.151"
 tungstenite = { version = "0.28.0", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
-ureq = "3.4.2"
+ureq = { version = "3.4.2", features = ["socks-proxy"] }
 
 [dev-dependencies]
 tempfile = "3.27.0"

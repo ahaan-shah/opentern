@@ -136,7 +136,8 @@ fn deliver(d: &Delivery) {
     }
     if !d.webhook.trim().is_empty() {
         let json = serde_json::from_str::<serde_json::Value>(&d.body).is_ok();
-        let r = ureq::post(d.webhook.trim())
+        let r = opentern_core::net::agent()
+            .post(d.webhook.trim())
             .header(
                 "Content-Type",
                 if json {
@@ -157,7 +158,10 @@ fn deliver(d: &Delivery) {
             Ok(token) => {
                 let url = format!("https://api.telegram.org/bot{token}/sendMessage");
                 let text = format!("{}\n{}", d.title, d.body);
-                if let Err(e) = ureq::post(&url).send_form([("chat_id", chat.as_str()), ("text", text.as_str())]) {
+                if let Err(e) = opentern_core::net::agent()
+                    .post(&url)
+                    .send_form([("chat_id", chat.as_str()), ("text", text.as_str())])
+                {
                     // Never log the URL (it holds the token).
                     let msg = e.to_string().replace(&token, "…");
                     crate::diag::crumb(format!("telegram failed: {msg}"));

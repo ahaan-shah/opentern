@@ -252,12 +252,15 @@ pub struct ClaudeCode {
     stdin: Arc<Mutex<ChildStdin>>,
     pub events: Receiver<Event>,
     seq: u64,
+    /// The proxy relay, while Claude Code runs.
+    _relay: super::proxy::Lease,
 }
 
 impl ClaudeCode {
     pub fn start(l: &Launch, wake: Arc<dyn Fn() + Send + Sync>) -> std::io::Result<ClaudeCode> {
         let mcp = json!({"mcpServers": {SERVER: {"type": "sdk", "name": SERVER}}}).to_string();
         let mut cmd = command(&l.exe, &l.account);
+        let relay = super::proxy::apply(&mut cmd);
         cmd.args([
             "-p",
             "--input-format",
@@ -341,6 +344,7 @@ impl ClaudeCode {
             stdin,
             events,
             seq: 0,
+            _relay: relay,
         })
     }
 
@@ -466,6 +470,7 @@ pub fn models(exe: PathBuf, cwd: PathBuf) -> Receiver<Vec<Model>> {
         // A new workspace has no scripts folder until something is saved.
         let _ = std::fs::create_dir_all(&cwd);
         let mut cmd = command(&exe, &super::accounts::current(super::Agent::Claude));
+        let _relay = super::proxy::apply(&mut cmd);
         cmd.args([
             "-p",
             "--input-format",
