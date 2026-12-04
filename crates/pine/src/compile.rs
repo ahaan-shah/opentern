@@ -1059,26 +1059,32 @@ fn eval_fixed(
 }
 
 /// Matches call arguments to parameter names: positional first, then
-/// named. Returns one entry per parameter.
+/// named. Returns one entry per parameter. Giving a parameter twice is an
+/// error, as it is on TradingView (it used to keep the last one silently).
 fn bind<'a>(fname: &str, params: &[&str], args: &'a [Arg], line: usize) -> R<Vec<Option<&'a Expr>>> {
     let mut out: Vec<Option<&Expr>> = vec![None; params.len()];
     let mut pos = 0;
     for a in args {
-        match &a.name {
+        let (k, n) = match &a.name {
             None => {
-                if pos >= params.len() {
+                let k = pos;
+                if k >= params.len() {
                     return Err(Error::at(line, format!("Too many arguments for {fname}().")));
                 }
-                out[pos] = Some(&a.value);
                 pos += 1;
+                (k, params[k])
             }
             Some(n) => match params.iter().position(|p| p == n) {
-                Some(k) => out[k] = Some(&a.value),
+                Some(k) => (k, n.as_str()),
                 // Arguments that only matter on TradingView's servers.
-                None if IGNORED_ARGS.contains(&n.as_str()) => {}
+                None if IGNORED_ARGS.contains(&n.as_str()) => continue,
                 None => return Err(Error::at(line, format!("{fname}() has no argument called \"{n}\"."))),
             },
+        };
+        if out[k].is_some() {
+            return Err(Error::at(line, format!("{fname}() has \"{n}\" twice.")));
         }
+        out[k] = Some(&a.value);
     }
     Ok(out)
 }
