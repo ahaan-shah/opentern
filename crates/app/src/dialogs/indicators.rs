@@ -298,39 +298,47 @@ impl Indicators {
                                     theme::regular(14.0),
                                     star_col,
                                 );
-                                ui.painter().text(
-                                    pos2(rect.left() + 36.0, rect.center().y),
-                                    Align2::LEFT_CENTER,
-                                    // The person's own titles stay as they wrote them.
-                                    match &e {
-                                        Entry::Script {
-                                            bundled: None, name, ..
-                                        } => name.as_str(),
-                                        _ => tr(e.name()),
-                                    },
-                                    theme::regular(13.5),
-                                    t.text,
-                                );
-                                ui.painter().text(
+                                // The person's own titles stay as they wrote them.
+                                let name = match &e {
+                                    Entry::Script {
+                                        bundled: None, name, ..
+                                    } => name.as_str(),
+                                    _ => tr(e.name()),
+                                };
+                                let kind = match &e {
+                                    Entry::Script {
+                                        bundled: None,
+                                        strategy,
+                                        ..
+                                    } => {
+                                        if *strategy {
+                                            tr("Strategy")
+                                        } else {
+                                            tr("Indicator")
+                                        }
+                                    }
+                                    _ => e.category().map_or("", |c| tr(c.name())),
+                                };
+                                let kind_rect = ui.painter().text(
                                     pos2(rect.right() - 12.0, rect.center().y),
                                     Align2::RIGHT_CENTER,
-                                    match &e {
-                                        Entry::Script {
-                                            bundled: None,
-                                            strategy,
-                                            ..
-                                        } => {
-                                            if *strategy {
-                                                tr("Strategy")
-                                            } else {
-                                                tr("Indicator")
-                                            }
-                                        }
-                                        _ => e.category().map_or("", |c| tr(c.name())),
-                                    },
+                                    kind,
                                     theme::regular(12.0),
                                     t.text3,
                                 );
+                                // A long name stops short of its kind, whole
+                                // on hover.
+                                let font = theme::regular(13.5);
+                                let max_w = (kind_rect.left() - 16.0 - (rect.left() + 36.0)).max(40.0);
+                                let shown = crate::format::elide_to(ui.painter(), name, &font, max_w);
+                                ui.painter().text(
+                                    pos2(rect.left() + 36.0, rect.center().y),
+                                    Align2::LEFT_CENTER,
+                                    &shown,
+                                    font,
+                                    t.text,
+                                );
+                                let resp = if shown != name { resp.on_hover_text(name) } else { resp };
                                 if star_resp
                                     .on_hover_text(if fav {
                                         tr("Remove from favorites")
@@ -410,5 +418,42 @@ mod tests {
             Some("Py RSI".into())
         );
         assert_eq!(declaration("plot(close)"), (None, None));
+    }
+}
+
+#[cfg(test)]
+mod long_name_tests {
+    use super::*;
+
+    /// A long script name stops short of its kind ("Strategy") instead of
+    /// running under it.
+    #[test]
+    fn a_long_script_name_stops_before_its_kind() {
+        let mut d = crate::drive::Driver::new("indicators-long-name");
+        d.screen = egui::vec2(1000.0, 640.0);
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("long.pine"),
+            "//@version=6\nstrategy(\"Trend Combo | G-FRAMA regime + breakout re-entry + chandelier exit\", overlay=true)\nplot(close)\n",
+        )
+        .unwrap();
+        let mut dialog = Indicators::new(false);
+        dialog.tab = Tab::Mine;
+        d.app.modal = Some(crate::dialogs::Modal::Indicators(dialog));
+        for _ in 0..4 {
+            d.frame(vec![]);
+        }
+        let texts = d.all_texts();
+        let name = texts
+            .iter()
+            .find(|(t, _)| t.starts_with("Trend Combo"))
+            .expect("the script is listed");
+        assert!(name.0.ends_with('…'), "cut: {}", name.0);
+        let kind = texts
+            .iter()
+            .find(|(t, r)| t == tr("Strategy") && (r.center().y - name.1.center().y).abs() < 4.0)
+            .expect("its kind");
+        assert!(name.1.right() < kind.1.left(), "{:?} runs into {:?}", name.1, kind.1);
     }
 }

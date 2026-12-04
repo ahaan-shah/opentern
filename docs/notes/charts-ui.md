@@ -342,8 +342,20 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   saved layout's study ids and the strategy settings key follow.
 - **Watchlist switcher:** a sideways-scrolling strip of names
   (`list_tab`), hidden with one list.
-- **Calendar:** every `Venue` by region, folded by default (remembered
-  as `+<name>` in the folded set when opened).
+- **Calendar (Dec 2026, `side.rs`):** a market picker at the top right
+  (`calendar_picker`: a menu of checkboxes, `CAL_MARKETS`, saved as
+  `calendar_markets`; US and India until picked; still
+  `menu:calendar-markets`) and three views: **Upcoming** (economic releases
+  from `opentern_core::economy` for the picked markets' economies, plus
+  their holidays, early closes and special sessions, one row when several
+  markets share a day off; Today / This week / Later over 45 days, in this
+  computer's time; the next release today counts down), **Holidays** (each
+  picked market's own list, folding, remembered in `calendar_folded`), and
+  the chart's symbol (dividends and splits, only when it has any). Names sit
+  in one column; a second flag tucks in behind the first. Release dates are
+  listed in `core/src/economy.rs` with their sources: add the next year's as
+  they're published (India's CPI/GDP, euro area and UK inflation aren't in:
+  their calendars only load in a browser).
 - **Selected/on fill** (`Theme::accent_soft`): the accent steeped into
   near-black (white in light themes): a deep, rich green, with
   `accent_ink` text and `accent_edge` borders. A grey "lift" and a plain

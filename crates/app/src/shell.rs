@@ -1333,6 +1333,11 @@ impl App {
                     ui.horizontal(|ui| {
                         ui.set_height(26.0);
                         ui.label(egui::RichText::new(tr(widget.title())).font(theme::semibold(14.0)));
+                        if widget == Widget::Calendar {
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                self.calendar_picker(ui, t);
+                            });
+                        }
                         if widget == Widget::Notifications && !self.notes.list.is_empty() {
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                 if small_button(ui, t, tr("Clear all"), false).clicked() {

@@ -455,9 +455,6 @@ msgstr ""
 msgid "Always show stats"
 msgstr ""
 
-msgid "Americas"
-msgstr ""
-
 msgid "Amount"
 msgstr ""
 
@@ -579,9 +576,6 @@ msgid "Arrow mark up"
 msgstr ""
 
 msgid "Ascension Day"
-msgstr ""
-
-msgid "Asia-Pacific"
 msgstr ""
 
 msgid "Ask first"
@@ -813,6 +807,12 @@ msgstr ""
 msgid "Black Consciousness Day"
 msgstr ""
 
+msgid "BoE rate decision"
+msgstr ""
+
+msgid "BoJ rate decision"
+msgstr ""
+
 msgid "Body"
 msgstr ""
 
@@ -924,6 +924,9 @@ msgid "CHARTS IN THIS WINDOW"
 msgstr ""
 
 msgid "CHOP"
+msgstr ""
+
+msgid "CPI"
 msgstr ""
 
 msgid "CRSI"
@@ -1771,9 +1774,6 @@ msgstr ""
 msgid "Dividend {0} {1}\nEx-date {2}"
 msgstr ""
 
-msgid "Dividends and splits"
-msgstr ""
-
 msgid "Divisor"
 msgstr ""
 
@@ -1898,6 +1898,9 @@ msgid "EBITDA"
 msgstr ""
 
 msgid "EBITDA margin"
+msgstr ""
+
+msgid "ECB rate decision"
 msgstr ""
 
 msgid "EMA"
@@ -2053,9 +2056,6 @@ msgstr ""
 msgid "Euronext Paris"
 msgstr ""
 
-msgid "Europe"
-msgstr ""
-
 msgid "Even trades"
 msgstr ""
 
@@ -2091,6 +2091,9 @@ msgstr ""
 
 #, message
 msgid "Everything else came in, but this computer can't save these scripts: {0}. Rename them on the other device and export again."
+msgstr ""
+
+msgid "Ex-date"
 msgstr ""
 
 msgid "Exact prices and dates for drawings"
@@ -2190,6 +2193,9 @@ msgid "Feb"
 msgstr ""
 
 msgid "February"
+msgstr ""
+
+msgid "Fed rate decision"
 msgstr ""
 
 msgid "Feed"
@@ -2331,6 +2337,9 @@ msgid "Futures"
 msgstr ""
 
 msgid "Futures prices from free sources are about 10 minutes behind the exchange. Daily closes are the official settlements."
+msgstr ""
+
+msgid "GDP"
 msgstr ""
 
 msgid "Gainers"
@@ -2484,6 +2493,9 @@ msgid "History|alerts"
 msgstr ""
 
 msgid "Holi"
+msgstr ""
+
+msgid "Holidays"
 msgstr ""
 
 msgid "Hollow candles"
@@ -2712,6 +2724,9 @@ msgstr ""
 msgid "Jaw Offset"
 msgstr ""
 
+msgid "Jobs report"
+msgstr ""
+
 msgid "Jul"
 msgstr ""
 
@@ -2832,6 +2847,9 @@ msgstr ""
 
 #, message
 msgid "Last rebalanced {0}."
+msgstr ""
+
+msgid "Later"
 msgstr ""
 
 msgid "Layout {n}"
@@ -3269,6 +3287,9 @@ msgstr ""
 msgid "Market overview"
 msgstr ""
 
+msgid "Markets"
+msgstr ""
+
 msgid "Martin Luther King Jr. Day"
 msgstr ""
 
@@ -3524,12 +3545,6 @@ msgid "NEW SCRIPT HERE"
 msgstr ""
 
 msgid "NIFTY 500"
-msgstr ""
-
-msgid "NSE · BSE"
-msgstr ""
-
-msgid "NYSE · NASDAQ"
 msgstr ""
 
 msgid "Name"
@@ -3799,6 +3814,9 @@ msgid "Not installed"
 msgstr ""
 
 msgid "Not yet tried with a real account. Compare its prices with another source before relying on them."
+msgstr ""
+
+msgid "Nothing coming up"
 msgstr ""
 
 msgid "Nothing defined yet."
@@ -4126,6 +4144,9 @@ msgstr ""
 msgid "PAT margin"
 msgstr ""
 
+msgid "PCE inflation"
+msgstr ""
+
 msgid "POC"
 msgstr ""
 
@@ -4260,6 +4281,9 @@ msgstr ""
 
 #, message
 msgid "Pick at least one input to optimize."
+msgstr ""
+
+msgid "Pick the markets to follow"
 msgstr ""
 
 msgid "Pick two different inputs."
@@ -4493,6 +4517,9 @@ msgid "Quarterly"
 msgstr ""
 
 msgid "Quieter when markets are shut"
+msgstr ""
+
+msgid "RBI rate decision"
 msgstr ""
 
 msgid "RCI"
@@ -6013,6 +6040,9 @@ msgstr ""
 msgid "This strategy has no inputs to vary."
 msgstr ""
 
+msgid "This week"
+msgstr ""
+
 msgid "Thu"
 msgstr ""
 
@@ -6258,6 +6288,9 @@ msgstr ""
 msgid "UpDown Length"
 msgstr ""
 
+msgid "Upcoming"
+msgstr ""
+
 msgid "Update Antigravity to see your usage here."
 msgstr ""
 
@@ -6382,6 +6415,15 @@ msgstr ""
 
 #, message
 msgid "Using {0}."
+msgstr ""
+
+msgid "Usually moves markets a lot"
+msgstr ""
+
+msgid "Usually moves markets little"
+msgstr ""
+
+msgid "Usually moves markets some"
 msgstr ""
 
 msgid "VI +"
@@ -6863,10 +6905,19 @@ msgstr ""
 msgid "https://…"
 msgstr ""
 
+msgid "in a minute"
+msgstr ""
+
 msgid "in use"
 msgstr ""
 
+msgid "in {0} h {1} min"
+msgstr ""
+
 msgid "in {0} weeks"
+msgstr ""
+
+msgid "in {m} min"
 msgstr ""
 
 msgid "in {n} days"
@@ -6967,6 +7018,9 @@ msgid "{0} copy"
 msgstr ""
 
 msgid "{0} days"
+msgstr ""
+
+msgid "{0} dividend"
 msgstr ""
 
 msgid "{0} h {1} min"

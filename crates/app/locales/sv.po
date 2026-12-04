@@ -455,9 +455,6 @@ msgstr "Används också av {0}"
 msgid "Always show stats"
 msgstr "Visa alltid statistik"
 
-msgid "Americas"
-msgstr "Amerika"
-
 msgid "Amount"
 msgstr "Belopp"
 
@@ -580,9 +577,6 @@ msgstr "Pilmarkering upp"
 
 msgid "Ascension Day"
 msgstr "Kristi himmelsfärdsdag"
-
-msgid "Asia-Pacific"
-msgstr "Asien och Stillahavsområdet"
 
 msgid "Ask first"
 msgstr "Fråga först"
@@ -813,6 +807,12 @@ msgstr "Binance har inga {0}-staplar"
 msgid "Black Consciousness Day"
 msgstr "Svarta medvetandets dag"
 
+msgid "BoE rate decision"
+msgstr "BoE:s räntebesked"
+
+msgid "BoJ rate decision"
+msgstr "BoJ:s räntebesked"
+
 msgid "Body"
 msgstr "Kropp"
 
@@ -925,6 +925,9 @@ msgstr "DIAGRAM I DETTA FÖNSTER"
 
 msgid "CHOP"
 msgstr ""
+
+msgid "CPI"
+msgstr "KPI"
 
 msgid "CRSI"
 msgstr ""
@@ -1771,9 +1774,6 @@ msgstr "Utdelning"
 msgid "Dividend {0} {1}\nEx-date {2}"
 msgstr "Utdelning {0} {1}\nX-dag {2}"
 
-msgid "Dividends and splits"
-msgstr "Utdelningar och splittar"
-
 msgid "Divisor"
 msgstr "Divisor"
 
@@ -1899,6 +1899,9 @@ msgstr ""
 
 msgid "EBITDA margin"
 msgstr "EBITDA-marginal"
+
+msgid "ECB rate decision"
+msgstr "ECB:s räntebesked"
 
 msgid "EMA"
 msgstr ""
@@ -2053,9 +2056,6 @@ msgstr "Suddgummi"
 msgid "Euronext Paris"
 msgstr ""
 
-msgid "Europe"
-msgstr "Europa"
-
 msgid "Even trades"
 msgstr "Nollaffärer"
 
@@ -2092,6 +2092,9 @@ msgstr "Varje gång"
 #, message
 msgid "Everything else came in, but this computer can't save these scripts: {0}. Rename them on the other device and export again."
 msgstr "Allt annat importerades, men den här datorn kan inte spara dessa skript: {0}. Byt namn på dem på den andra enheten och exportera igen."
+
+msgid "Ex-date"
+msgstr "X-dag"
 
 msgid "Exact prices and dates for drawings"
 msgstr "Exakta priser och datum för ritningar"
@@ -2191,6 +2194,9 @@ msgstr "feb"
 
 msgid "February"
 msgstr "februari"
+
+msgid "Fed rate decision"
+msgstr "Feds räntebesked"
 
 msgid "Feed"
 msgstr "Flöde"
@@ -2332,6 +2338,9 @@ msgstr "Terminer"
 
 msgid "Futures prices from free sources are about 10 minutes behind the exchange. Daily closes are the official settlements."
 msgstr "Terminspriser från gratiskällor ligger cirka 10 minuter efter börsen. Dagsstängningar är de officiella avräkningspriserna."
+
+msgid "GDP"
+msgstr "BNP"
 
 msgid "Gainers"
 msgstr "Vinnare"
@@ -2485,6 +2494,9 @@ msgstr "Historik"
 
 msgid "Holi"
 msgstr ""
+
+msgid "Holidays"
+msgstr "Helgdagar"
 
 msgid "Hollow candles"
 msgstr "Ihåliga ljus"
@@ -2712,6 +2724,9 @@ msgstr "Käkens längd"
 msgid "Jaw Offset"
 msgstr "Käkens förskjutning"
 
+msgid "Jobs report"
+msgstr "Jobbrapport"
+
 msgid "Jul"
 msgstr "jul"
 
@@ -2833,6 +2848,9 @@ msgstr "Senast"
 #, message
 msgid "Last rebalanced {0}."
 msgstr "Senast omviktat {0}."
+
+msgid "Later"
+msgstr "Senare"
 
 msgid "Layout {n}"
 msgstr "Layout {n}"
@@ -3269,6 +3287,9 @@ msgstr "Marknaden öppen"
 msgid "Market overview"
 msgstr "Marknadsöversikt"
 
+msgid "Markets"
+msgstr "Marknader"
+
 msgid "Martin Luther King Jr. Day"
 msgstr "Martin Luther King-dagen"
 
@@ -3524,12 +3545,6 @@ msgid "NEW SCRIPT HERE"
 msgstr "NYTT SKRIPT HÄR"
 
 msgid "NIFTY 500"
-msgstr ""
-
-msgid "NSE · BSE"
-msgstr ""
-
-msgid "NYSE · NASDAQ"
 msgstr ""
 
 msgid "Name"
@@ -3800,6 +3815,9 @@ msgstr "Inte installerat"
 
 msgid "Not yet tried with a real account. Compare its prices with another source before relying on them."
 msgstr "Ännu inte provat med ett riktigt konto. Jämför priserna med en annan källa innan du förlitar dig på dem."
+
+msgid "Nothing coming up"
+msgstr "Inget på gång"
 
 msgid "Nothing defined yet."
 msgstr "Inget definierat än."
@@ -4126,6 +4144,9 @@ msgstr "Nettoresultat"
 msgid "PAT margin"
 msgstr "Nettomarginal"
 
+msgid "PCE inflation"
+msgstr "PCE-inflation"
+
 msgid "POC"
 msgstr ""
 
@@ -4261,6 +4282,9 @@ msgstr "Välj en symbol"
 #, message
 msgid "Pick at least one input to optimize."
 msgstr "Välj minst en indata att optimera."
+
+msgid "Pick the markets to follow"
+msgstr "Välj marknaderna du följer"
 
 msgid "Pick two different inputs."
 msgstr "Välj två olika indata."
@@ -4494,6 +4518,9 @@ msgstr "Kvartalsvis"
 
 msgid "Quieter when markets are shut"
 msgstr "Lugnare när marknaderna är stängda"
+
+msgid "RBI rate decision"
+msgstr "RBI:s räntebesked"
 
 msgid "RCI"
 msgstr ""
@@ -6013,6 +6040,9 @@ msgstr "Strategin kan inte kompileras för andra symboler."
 msgid "This strategy has no inputs to vary."
 msgstr "Strategin har inga indata att variera."
 
+msgid "This week"
+msgstr "Den här veckan"
+
 msgid "Thu"
 msgstr "tor"
 
@@ -6258,6 +6288,9 @@ msgstr "Upp/ned"
 msgid "UpDown Length"
 msgstr "UpDown-längd"
 
+msgid "Upcoming"
+msgstr "Kommande"
+
 msgid "Update Antigravity to see your usage here."
 msgstr "Uppdatera Antigravity för att se din användning här."
 
@@ -6383,6 +6416,15 @@ msgstr "Använder datorns proxy: {u}"
 #, message
 msgid "Using {0}."
 msgstr "Använder {0}."
+
+msgid "Usually moves markets a lot"
+msgstr "Rör ofta marknaden mycket"
+
+msgid "Usually moves markets little"
+msgstr "Rör sällan marknaden"
+
+msgid "Usually moves markets some"
+msgstr "Rör ofta marknaden en del"
 
 msgid "VI +"
 msgstr ""
@@ -6863,11 +6905,20 @@ msgstr ""
 msgid "https://…"
 msgstr ""
 
+msgid "in a minute"
+msgstr "om en minut"
+
 msgid "in use"
 msgstr "används"
 
+msgid "in {0} h {1} min"
+msgstr "om {0} h {1} min"
+
 msgid "in {0} weeks"
 msgstr "om {0} veckor"
+
+msgid "in {m} min"
+msgstr "om {m} min"
 
 msgid "in {n} days"
 msgstr "om {n} dagar"
@@ -6968,6 +7019,9 @@ msgstr "{0} kopia"
 
 msgid "{0} days"
 msgstr "{0} dagar"
+
+msgid "{0} dividend"
+msgstr "Utdelning {0}"
 
 msgid "{0} h {1} min"
 msgstr "{0} h {1} min"

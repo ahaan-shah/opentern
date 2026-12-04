@@ -455,9 +455,6 @@ msgstr "Также используется: {0}"
 msgid "Always show stats"
 msgstr "Всегда показывать статистику"
 
-msgid "Americas"
-msgstr "Америка"
-
 msgid "Amount"
 msgstr "Сумма"
 
@@ -580,9 +577,6 @@ msgstr "Метка стрелка вверх"
 
 msgid "Ascension Day"
 msgstr "Вознесение"
-
-msgid "Asia-Pacific"
-msgstr "Азия и Океания"
 
 msgid "Ask first"
 msgstr "Сначала спрашивать"
@@ -813,6 +807,12 @@ msgstr "У Binance нет баров {0}"
 msgid "Black Consciousness Day"
 msgstr "День чёрного самосознания"
 
+msgid "BoE rate decision"
+msgstr "Решение Банка Англии по ставке"
+
+msgid "BoJ rate decision"
+msgstr "Решение Банка Японии по ставке"
+
 msgid "Body"
 msgstr "Тело"
 
@@ -925,6 +925,9 @@ msgstr "ГРАФИКИ В ЭТОМ ОКНЕ"
 
 msgid "CHOP"
 msgstr ""
+
+msgid "CPI"
+msgstr "ИПЦ"
 
 msgid "CRSI"
 msgstr ""
@@ -1771,9 +1774,6 @@ msgstr "Дивиденд"
 msgid "Dividend {0} {1}\nEx-date {2}"
 msgstr "Дивиденд {0} {1}\nЭкс-дата {2}"
 
-msgid "Dividends and splits"
-msgstr "Дивиденды и сплиты"
-
 msgid "Divisor"
 msgstr "Делитель"
 
@@ -1899,6 +1899,9 @@ msgstr ""
 
 msgid "EBITDA margin"
 msgstr "Маржа EBITDA"
+
+msgid "ECB rate decision"
+msgstr "Решение ЕЦБ по ставке"
 
 msgid "EMA"
 msgstr ""
@@ -2053,9 +2056,6 @@ msgstr "Ластик"
 msgid "Euronext Paris"
 msgstr ""
 
-msgid "Europe"
-msgstr "Европа"
-
 msgid "Even trades"
 msgstr "Нулевые сделки"
 
@@ -2092,6 +2092,9 @@ msgstr "Каждый раз"
 #, message
 msgid "Everything else came in, but this computer can't save these scripts: {0}. Rename them on the other device and export again."
 msgstr "Остальное импортировано, но этот компьютер не может сохранить эти скрипты: {0}. Переименуйте их на другом устройстве и экспортируйте снова."
+
+msgid "Ex-date"
+msgstr "Экс-дата"
 
 msgid "Exact prices and dates for drawings"
 msgstr "Точные цены и даты для рисунков"
@@ -2191,6 +2194,9 @@ msgstr "февр."
 
 msgid "February"
 msgstr "февраль"
+
+msgid "Fed rate decision"
+msgstr "Решение ФРС по ставке"
 
 msgid "Feed"
 msgstr "Поток"
@@ -2332,6 +2338,9 @@ msgstr "Фьючерсы"
 
 msgid "Futures prices from free sources are about 10 minutes behind the exchange. Daily closes are the official settlements."
 msgstr "Цены фьючерсов из бесплатных источников отстают от биржи примерно на 10 минут. Дневные закрытия — официальные расчётные цены."
+
+msgid "GDP"
+msgstr "ВВП"
 
 msgid "Gainers"
 msgstr "Лидеры роста"
@@ -2485,6 +2494,9 @@ msgstr "История"
 
 msgid "Holi"
 msgstr "Холи"
+
+msgid "Holidays"
+msgstr "Выходные"
 
 msgid "Hollow candles"
 msgstr "Пустые свечи"
@@ -2712,6 +2724,9 @@ msgstr "Длина челюсти"
 msgid "Jaw Offset"
 msgstr "Сдвиг челюсти"
 
+msgid "Jobs report"
+msgstr "Отчёт о занятости"
+
 msgid "Jul"
 msgstr "июль"
 
@@ -2833,6 +2848,9 @@ msgstr "Последняя"
 #, message
 msgid "Last rebalanced {0}."
 msgstr "Последняя ребалансировка: {0}."
+
+msgid "Later"
+msgstr "Позже"
 
 msgid "Layout {n}"
 msgstr "Макет {n}"
@@ -3269,6 +3287,9 @@ msgstr "Рынок открыт"
 msgid "Market overview"
 msgstr "Обзор рынка"
 
+msgid "Markets"
+msgstr "Рынки"
+
 msgid "Martin Luther King Jr. Day"
 msgstr "День Мартина Лютера Кинга"
 
@@ -3524,12 +3545,6 @@ msgid "NEW SCRIPT HERE"
 msgstr "НОВЫЙ СКРИПТ"
 
 msgid "NIFTY 500"
-msgstr ""
-
-msgid "NSE · BSE"
-msgstr ""
-
-msgid "NYSE · NASDAQ"
 msgstr ""
 
 msgid "Name"
@@ -3800,6 +3815,9 @@ msgstr "Не установлено"
 
 msgid "Not yet tried with a real account. Compare its prices with another source before relying on them."
 msgstr "Ещё не проверено на реальном счёте. Сверьте цены с другим источником, прежде чем полагаться на них."
+
+msgid "Nothing coming up"
+msgstr "Ничего не ожидается"
 
 msgid "Nothing defined yet."
 msgstr "Пока ничего не определено."
@@ -4126,6 +4144,9 @@ msgstr "Чистая прибыль"
 msgid "PAT margin"
 msgstr "Чистая маржа"
 
+msgid "PCE inflation"
+msgstr "Инфляция PCE"
+
 msgid "POC"
 msgstr ""
 
@@ -4261,6 +4282,9 @@ msgstr "Выберите символ"
 #, message
 msgid "Pick at least one input to optimize."
 msgstr "Выберите хотя бы один параметр для оптимизации."
+
+msgid "Pick the markets to follow"
+msgstr "Выберите рынки для отслеживания"
 
 msgid "Pick two different inputs."
 msgstr "Выберите два разных параметра."
@@ -4494,6 +4518,9 @@ msgstr "Квартальный"
 
 msgid "Quieter when markets are shut"
 msgstr "Тише, когда рынки закрыты"
+
+msgid "RBI rate decision"
+msgstr "Решение RBI по ставке"
 
 msgid "RCI"
 msgstr ""
@@ -6013,6 +6040,9 @@ msgstr "Эту стратегию нельзя скомпилировать дл
 msgid "This strategy has no inputs to vary."
 msgstr "У этой стратегии нет параметров для перебора."
 
+msgid "This week"
+msgstr "На этой неделе"
+
 msgid "Thu"
 msgstr "чт"
 
@@ -6258,6 +6288,9 @@ msgstr "Вверх/вниз"
 msgid "UpDown Length"
 msgstr "Длина UpDown"
 
+msgid "Upcoming"
+msgstr "Предстоящее"
+
 msgid "Update Antigravity to see your usage here."
 msgstr "Обновите Antigravity, чтобы видеть здесь использование."
 
@@ -6383,6 +6416,15 @@ msgstr "Используется прокси компьютера: {u}"
 #, message
 msgid "Using {0}."
 msgstr "Используется {0}."
+
+msgid "Usually moves markets a lot"
+msgstr "Обычно сильно двигает рынки"
+
+msgid "Usually moves markets little"
+msgstr "Обычно слабо двигает рынки"
+
+msgid "Usually moves markets some"
+msgstr "Обычно заметно двигает рынки"
 
 msgid "VI +"
 msgstr ""
@@ -6863,11 +6905,20 @@ msgstr ""
 msgid "https://…"
 msgstr ""
 
+msgid "in a minute"
+msgstr "через минуту"
+
 msgid "in use"
 msgstr "используется"
 
+msgid "in {0} h {1} min"
+msgstr "через {0} ч {1} мин"
+
 msgid "in {0} weeks"
 msgstr "через {0} нед."
+
+msgid "in {m} min"
+msgstr "через {m} мин"
 
 msgid "in {n} days"
 msgstr "через {n} дн."
@@ -6968,6 +7019,9 @@ msgstr "{0} копия"
 
 msgid "{0} days"
 msgstr "{0} дн."
+
+msgid "{0} dividend"
+msgstr "Дивиденд {0}"
 
 msgid "{0} h {1} min"
 msgstr "{0} ч {1} мин"

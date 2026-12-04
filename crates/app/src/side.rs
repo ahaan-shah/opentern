@@ -25,6 +25,21 @@ pub struct Side {
     /// The Calendar's folded sections, by title (settings key
     /// `calendar_folded`; read on first use).
     folded: Option<std::collections::HashSet<String>>,
+    /// The Calendar's view.
+    pub cal_tab: CalTab,
+    /// The markets it follows, by key (settings key `calendar_markets`;
+    /// read on first use).
+    cal_markets: Option<Vec<String>>,
+}
+
+/// The Calendar's views.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CalTab {
+    #[default]
+    Upcoming,
+    Holidays,
+    /// The chart's symbol: its dividends and splits.
+    Symbol,
 }
 
 impl Default for Side {
@@ -40,6 +55,8 @@ impl Default for Side {
             news_for: None,
             news_busy: None,
             folded: None,
+            cal_tab: CalTab::default(),
+            cal_markets: None,
         }
     }
 }
@@ -303,14 +320,109 @@ impl App {
         }
     }
 
+    /// The markets the Calendar follows (settings key `calendar_markets`;
+    /// US and India until picked).
+    fn cal_picked(&mut self) -> Vec<&'static CalMarket> {
+        if self.side.cal_markets.is_none() {
+            let saved: Option<Vec<String>> = self
+                .store
+                .value(MARKETS_KEY)
+                .and_then(|s| serde_json::from_str(&s).ok());
+            self.side.cal_markets = Some(saved.unwrap_or_else(|| vec!["us".into(), "india".into()]));
+        }
+        let keys = self.side.cal_markets.as_deref().unwrap_or_default();
+        CAL_MARKETS.iter().filter(|m| keys.iter().any(|k| k == m.key)).collect()
+    }
+
+    fn cal_toggle(&mut self, key: &str) {
+        let _ = self.cal_picked();
+        let list = self.side.cal_markets.get_or_insert_with(Vec::new);
+        match list.iter().position(|k| k == key) {
+            Some(i) => {
+                list.remove(i);
+            }
+            None => list.push(key.to_string()),
+        }
+        let json = serde_json::to_string(list).unwrap_or_default();
+        let _ = self.store.set_value(MARKETS_KEY, &json);
+    }
+
+    /// The market picker at the top right of the Calendar: the markets
+    /// followed, and a menu to tick them.
+    pub(crate) fn calendar_picker(&mut self, ui: &mut Ui, t: &Theme) {
+        let picked = self.cal_picked();
+        let names: Vec<&str> = picked.iter().map(|m| tr(m.short)).collect();
+        let label = match names.len() {
+            0 => tr("Markets").to_string(),
+            1..=3 => names.join(" · "),
+            n => format!("{} · {} +{}", names[0], names[1], n - 2),
+        };
+        let resp = crate::shell::small_button(ui, t, &format!("{label}  {}", ph::CARET_DOWN), false);
+        self.still_open(ui, &resp, "calendar-markets");
+        let mut toggle = None;
+        egui::Popup::menu(&resp)
+            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+            .show(|ui| {
+                // A fixed width: a right-to-left layout here would take
+                // all the room offered.
+                const W: f32 = 250.0;
+                ui.set_width(W);
+                ui.spacing_mut().item_spacing.y = 0.0;
+                // A box's edge shows on the menu's surface.
+                ui.visuals_mut().widgets.inactive.bg_stroke = egui::Stroke::new(1.0, t.text3);
+                let mut heading = None;
+                for m in CAL_MARKETS {
+                    if m.region != heading {
+                        heading = m.region;
+                        if let Some(h) = m.region {
+                            crate::widgets::menu_rule(ui, t);
+                            crate::widgets::menu_heading(ui, t, tr(h));
+                        }
+                    }
+                    let mut on = picked.iter().any(|p| p.key == m.key);
+                    let row = ui
+                        .horizontal(|ui| {
+                            ui.add_space(8.0);
+                            if crate::widgets::checkbox(ui, &mut on, tr(m.name)).changed() {
+                                toggle = Some(m.key);
+                            }
+                        })
+                        .response;
+                    ui.painter().text(
+                        pos2(row.rect.left() + W - 8.0, row.rect.center().y),
+                        egui::Align2::RIGHT_CENTER,
+                        m.note,
+                        theme::regular(11.5),
+                        t.text3,
+                    );
+                }
+            });
+        if let Some(k) = toggle {
+            self.cal_toggle(k);
+        }
+    }
+
     pub(crate) fn calendar_widget(&mut self, ui: &mut Ui, t: &Theme) {
-        use opentern_core::calendar::{Market, Special, upcoming};
-        let today = jiff::Zoned::now().date();
         if self.side.folded.is_none() {
             let saved = self.store.value(FOLDED_KEY).unwrap_or_default();
             self.side.folded = Some(serde_json::from_str(&saved).unwrap_or_default());
         }
-        let folded = self.side.folded.clone().unwrap_or_default();
+        let corporate = self
+            .chart
+            .corporate
+            .as_ref()
+            .is_some_and(|c| !c.dividends.is_empty() || !c.splits.is_empty());
+        if !corporate && self.side.cal_tab == CalTab::Symbol {
+            self.side.cal_tab = CalTab::Upcoming;
+        }
+        let ticker = self.chart.symbol.ticker().to_string();
+        let mut options = vec![(CalTab::Upcoming, tr("Upcoming")), (CalTab::Holidays, tr("Holidays"))];
+        if corporate {
+            options.push((CalTab::Symbol, ticker.as_str()));
+        }
+        crate::widgets::segmented_within(ui, t, &mut self.side.cal_tab, &options, ui.available_width());
+        ui.add_space(8.0);
+        let picked = self.cal_picked();
         let mut toggled: Vec<String> = Vec::new();
         egui::ScrollArea::vertical()
             .id_salt("calendar")
@@ -318,151 +430,10 @@ impl App {
             .show(ui, |ui| {
                 ui.set_max_width(ui.available_width());
                 ui.spacing_mut().item_spacing.y = 2.0;
-                // The chart's own exchange first, when it's another country's;
-                // then the US and India (open), then every other exchange the
-                // app knows, by region, folded until opened.
-                use opentern_core::calendar::Venue;
-                let here = match Market::of(&self.chart.symbol) {
-                    Market::Exchange(v) => Some(v),
-                    _ => None,
-                };
-                // (market, title, note, open by default, region heading)
-                let mut entries: Vec<(Market, &str, &str, bool, Option<&str>)> = Vec::new();
-                if let Some(v) = here {
-                    entries.push((Market::Exchange(v), tr(v.name().1), v.name().0, true, None));
-                }
-                entries.push((Market::Us, tr("US Markets"), tr("NYSE · NASDAQ"), true, None));
-                entries.push((Market::India, tr("Indian Markets"), tr("NSE · BSE"), true, None));
-                let regions: [(&str, &[Venue]); 3] = [
-                    (
-                        tr("Europe"),
-                        &[Venue::London, Venue::Frankfurt, Venue::Paris, Venue::Zurich],
-                    ),
-                    (
-                        tr("Asia-Pacific"),
-                        &[
-                            Venue::Tokyo,
-                            Venue::HongKong,
-                            Venue::Shanghai,
-                            Venue::Seoul,
-                            Venue::Taipei,
-                            Venue::Singapore,
-                            Venue::Sydney,
-                        ],
-                    ),
-                    (tr("Americas"), &[Venue::Toronto, Venue::SaoPaulo]),
-                ];
-                for (region, venues) in regions {
-                    let mut first = true;
-                    for v in venues.iter().filter(|v| Some(**v) != here) {
-                        let head = first.then_some(region);
-                        first = false;
-                        entries.push((Market::Exchange(*v), tr(v.name().1), v.name().0, false, head));
-                    }
-                }
-                for (m, name, exchanges, open_default, region) in entries {
-                    if let Some(r) = region {
-                        ui.add_space(8.0);
-                        ui.label(egui::RichText::new(r).font(crate::theme::medium(12.0)).color(t.text3));
-                        ui.add_space(2.0);
-                    }
-                    // Sections open by default are remembered when folded;
-                    // the others when opened ("+name").
-                    let key = if open_default {
-                        name.to_string()
-                    } else {
-                        format!("+{name}")
-                    };
-                    let shut = folded.contains(&key) == open_default;
-                    if section_head(ui, t, name, exchanges, Some(shut)) {
-                        toggled.push(key);
-                    }
-                    if shut {
-                        ui.add_space(if open_default { 6.0 } else { 0.0 });
-                        continue;
-                    }
-                    let list = upcoming(m, today, 120);
-                    if list.is_empty() {
-                        ui.label(egui::RichText::new(tr("No holidays in the next four months.")).color(t.text3));
-                    }
-                    for (d, what) in list.iter().take(8) {
-                        let (title, pill, tone) = match what {
-                            Special::Holiday(n) => (tr(n).to_string(), tr("Closed").to_string(), t.text2),
-                            Special::EarlyClose(at) => (
-                                tr("Early close").to_string(),
-                                trf!("Closes {}", at.strftime("%H:%M")),
-                                t.warn,
-                            ),
-                            Special::Session(n, open, close) => (
-                                tr(n).to_string(),
-                                format!("{}–{}", open.strftime("%H:%M"), close.strftime("%H:%M")),
-                                t.accent,
-                            ),
-                        };
-                        let sub = format!(
-                            "{} · {}",
-                            tr(&d.strftime("%A").to_string()),
-                            relative_days((*d - today).get_days())
-                        );
-                        holiday_row(ui, t, *d, *d == today, &title, &sub, &pill, tone);
-                    }
-                    ui.add_space(14.0);
-                }
-                if let Some(c) = &self.chart.corporate {
-                    let mut ev: Vec<(i64, bool, f64)> = c
-                        .dividends
-                        .iter()
-                        .map(|(ts, amt)| (*ts, true, *amt))
-                        .chain(c.splits.iter().map(|(ts, r)| (*ts, false, *r)))
-                        .collect();
-                    if ev.is_empty() {
-                        return;
-                    }
-                    ev.sort_by_key(|e| std::cmp::Reverse(e.0));
-                    let name = tr("Dividends and splits");
-                    let shut = folded.contains(name);
-                    ui.add_space(10.0);
-                    if section_head(ui, t, name, self.chart.symbol.ticker(), Some(shut)) {
-                        toggled.push(name.to_string());
-                    }
-                    if shut {
-                        return;
-                    }
-                    let cur = currency_prefix(&self.chart.symbol);
-                    // Yahoo lists Indian bonus issues as splits too.
-                    let split = if matches!(self.chart.symbol.exchange(), "NSE" | "BSE") {
-                        tr("Split or bonus")
-                    } else {
-                        tr("Split")
-                    };
-                    let mut year = None;
-                    for (ts, dividend, v) in ev.iter().take(12) {
-                        let Ok(z) =
-                            jiff::Timestamp::from_millisecond(*ts).map(|x| x.to_zoned(self.chart.sym_tz.clone()))
-                        else {
-                            continue;
-                        };
-                        if year != Some(z.year()) {
-                            year = Some(z.year());
-                            ui.add_space(if ev.first().is_some_and(|f| f.0 == *ts) {
-                                0.0
-                            } else {
-                                6.0
-                            });
-                            ui.label(
-                                egui::RichText::new(z.year().to_string())
-                                    .font(theme::medium(11.5))
-                                    .color(t.text3),
-                            );
-                        }
-                        let (what, amount) = if *dividend {
-                            (tr("Dividend"), format!("{cur}{}", amount(*v)))
-                        } else {
-                            (split, format!("{}:1", amount(*v)))
-                        };
-                        let upcoming = z.date() >= today;
-                        corporate_row(ui, t, &date(&z, "%d %b"), what, &amount, upcoming);
-                    }
+                match self.side.cal_tab {
+                    CalTab::Upcoming => self.calendar_upcoming(ui, t, &picked),
+                    CalTab::Holidays => calendar_holidays(ui, t, &picked, self.side.folded.as_ref(), &mut toggled),
+                    CalTab::Symbol => self.calendar_symbol(ui, t),
                 }
             });
         if !toggled.is_empty() {
@@ -476,10 +447,557 @@ impl App {
             let _ = self.store.set_value(FOLDED_KEY, &json);
         }
     }
+
+    /// What's coming for the markets followed: economic releases, holidays,
+    /// early closes and special sessions (one row when several markets
+    /// share one), and the chart's dividends, in this computer's time:
+    /// Today, This week, then Later.
+    fn calendar_upcoming(&mut self, ui: &mut Ui, t: &Theme, picked: &[&'static CalMarket]) {
+        use opentern_core::calendar::{Special, upcoming};
+        use opentern_core::economy::{Region, releases};
+        if picked.is_empty() {
+            crate::widgets::empty_state(ui, t, ph::CALENDAR_BLANK, tr("Pick the markets to follow"));
+            return;
+        }
+        let tz = jiff::tz::TimeZone::system();
+        let now = jiff::Timestamp::now();
+        let now_ms = now.as_millisecond();
+        let today = now.to_zoned(tz.clone()).date();
+        const DAYS: i64 = 45;
+        let end = today.checked_add(jiff::Span::new().days(DAYS)).unwrap_or(today);
+        // The week ends on Sunday.
+        let week_end = today
+            .checked_add(jiff::Span::new().days((7 - today.weekday().to_monday_one_offset() as i64) % 7))
+            .unwrap_or(today);
+        let local = |ms: i64| {
+            jiff::Timestamp::from_millisecond(ms)
+                .map(|ts| ts.to_zoned(tz.clone()))
+                .ok()
+        };
+        let mut rows: Vec<CalRow> = Vec::new();
+        // Economic releases.
+        let mut regions: Vec<Region> = Vec::new();
+        for m in picked {
+            if let Some(r) = Region::of(m.market)
+                && !regions.contains(&r)
+            {
+                regions.push(r);
+            }
+        }
+        let from = today.yesterday().unwrap_or(today);
+        let to = end.tomorrow().unwrap_or(end);
+        for r in releases(&regions, from, to) {
+            let (day, sort) = match r.at.and_then(local) {
+                Some(z) => (z.date(), z.timestamp().as_millisecond()),
+                // No set time: its own day, after the timed ones.
+                None => (r.day, i64::MAX / 2),
+            };
+            if day < today || day > end {
+                continue;
+            }
+            rows.push(CalRow {
+                day,
+                sort,
+                flags: vec![r.region.flag()],
+                title: release_name(r.name).to_string(),
+                sub: String::new(),
+                at: r.at,
+                impact: r.impact,
+                pill: None,
+            });
+        }
+        // Holidays, early closes and special sessions; one row when several
+        // markets keep the same one.
+        for m in picked {
+            for (d, what) in upcoming(m.market, today, DAYS + 1) {
+                let (title, pill, tone) = match &what {
+                    Special::Holiday(n) => (tr(n).to_string(), tr("Closed").to_string(), t.text2),
+                    Special::EarlyClose(at) => (
+                        tr("Early close").to_string(),
+                        trf!("Closes {}", at.strftime("%H:%M")),
+                        t.warn,
+                    ),
+                    Special::Session(n, open, close) => (
+                        tr(n).to_string(),
+                        format!("{}–{}", open.strftime("%H:%M"), close.strftime("%H:%M")),
+                        t.accent,
+                    ),
+                };
+                // The same day off under two names ("Christmas Day",
+                // "Christmas"): one row, the shorter name.
+                let same = |a: &str, b: &str| {
+                    let (a, b) = (a.to_lowercase(), b.to_lowercase());
+                    a.contains(&b) || b.contains(&a)
+                };
+                match rows.iter_mut().find(|r| {
+                    r.day == d
+                        && r.impact == 0
+                        && !r.flags.is_empty()
+                        && same(&r.title, &title)
+                        && r.pill.as_ref().is_some_and(|p| p.0 == pill)
+                }) {
+                    Some(r) => {
+                        r.flags.push(m.flag);
+                        r.sub = format!("{} · {}", r.sub, tr(m.short));
+                        if title.chars().count() < r.title.chars().count() {
+                            r.title = title;
+                        }
+                    }
+                    None => rows.push(CalRow {
+                        day: d,
+                        sort: i64::MIN / 2,
+                        flags: vec![m.flag],
+                        title,
+                        sub: tr(m.short).to_string(),
+                        at: None,
+                        impact: 0,
+                        pill: Some((pill, tone)),
+                    }),
+                }
+            }
+        }
+        // The chart's own dividends ahead, if any are announced.
+        if let Some(c) = &self.chart.corporate {
+            let cur = currency_prefix(&self.chart.symbol);
+            for (ts, v) in &c.dividends {
+                if let Some(z) = local(*ts)
+                    && z.date() >= today
+                    && z.date() <= end
+                {
+                    rows.push(CalRow {
+                        day: z.date(),
+                        sort: i64::MIN / 4,
+                        flags: Vec::new(),
+                        title: trf!("{} dividend", self.chart.symbol.ticker()),
+                        sub: format!("{cur}{}", amount(*v)),
+                        at: None,
+                        impact: 0,
+                        pill: Some((tr("Ex-date").to_string(), t.accent)),
+                    });
+                }
+            }
+        }
+        rows.sort_by_key(|r| (r.day, r.sort));
+        if rows.is_empty() {
+            crate::widgets::empty_state(ui, t, ph::CALENDAR_CHECK, tr("Nothing coming up"));
+            return;
+        }
+        // The next timed release still to come, today: its countdown.
+        let next = rows
+            .iter()
+            .position(|r| r.day == today && r.at.is_some_and(|a| a > now_ms));
+        if next.is_some() {
+            ui.ctx().request_repaint_after(Duration::from_secs(20));
+        }
+        let mut group = None;
+        for (i, r) in rows.iter().enumerate() {
+            let g = if r.day == today {
+                0
+            } else if r.day <= week_end {
+                1
+            } else {
+                2
+            };
+            if group != Some(g) {
+                group = Some(g);
+                ui.add_space(if i == 0 { 0.0 } else { 8.0 });
+                let (name, c) = match g {
+                    0 => (tr("Today"), t.accent),
+                    1 => (tr("This week"), t.text3),
+                    _ => (tr("Later"), t.text3),
+                };
+                ui.label(egui::RichText::new(name).font(theme::medium(12.0)).color(c));
+                ui.add_space(2.0);
+            }
+            let when = match g {
+                0 => {
+                    r.at.and_then(local)
+                        .map(|z| z.strftime("%H:%M").to_string())
+                        .unwrap_or_default()
+                }
+                1 => tr(&r.day.strftime("%a").to_string()).to_string(),
+                _ => date(
+                    &r.day.to_zoned(tz.clone()).unwrap_or_else(|_| now.to_zoned(tz.clone())),
+                    "%d %b",
+                )
+                .trim_start_matches('0')
+                .to_string(),
+            };
+            // Further out the time moves under the name.
+            let mut sub = r.sub.clone();
+            if g > 0
+                && let Some(z) = r.at.and_then(local)
+            {
+                sub = z.strftime("%H:%M").to_string();
+            }
+            let countdown = (Some(i) == next).then(|| until(r.at.unwrap_or(now_ms) - now_ms));
+            let past = r.day == today && r.at.is_some_and(|a| a <= now_ms);
+            cal_row(ui, t, &self.logos, r, &when, &sub, countdown.as_deref(), past);
+        }
+    }
+
+    /// The chart's dividends and splits, newest first, by year.
+    fn calendar_symbol(&mut self, ui: &mut Ui, t: &Theme) {
+        let Some(c) = &self.chart.corporate else { return };
+        let today = jiff::Zoned::now().date();
+        let mut ev: Vec<(i64, bool, f64)> = c
+            .dividends
+            .iter()
+            .map(|(ts, amt)| (*ts, true, *amt))
+            .chain(c.splits.iter().map(|(ts, r)| (*ts, false, *r)))
+            .collect();
+        ev.sort_by_key(|e| std::cmp::Reverse(e.0));
+        let cur = currency_prefix(&self.chart.symbol);
+        // Yahoo lists Indian bonus issues as splits too.
+        let split = if matches!(self.chart.symbol.exchange(), "NSE" | "BSE") {
+            tr("Split or bonus")
+        } else {
+            tr("Split")
+        };
+        let mut year = None;
+        for (ts, dividend, v) in ev.iter().take(24) {
+            let Ok(z) = jiff::Timestamp::from_millisecond(*ts).map(|x| x.to_zoned(self.chart.sym_tz.clone())) else {
+                continue;
+            };
+            if year != Some(z.year()) {
+                year = Some(z.year());
+                ui.add_space(if ev.first().is_some_and(|f| f.0 == *ts) {
+                    0.0
+                } else {
+                    6.0
+                });
+                ui.label(
+                    egui::RichText::new(z.year().to_string())
+                        .font(theme::medium(11.5))
+                        .color(t.text3),
+                );
+            }
+            let (what, amount) = if *dividend {
+                (tr("Dividend"), format!("{cur}{}", amount(*v)))
+            } else {
+                (split, format!("{}:1", amount(*v)))
+            };
+            corporate_row(ui, t, &date(&z, "%d %b"), what, &amount, z.date() >= today);
+        }
+    }
 }
 
 /// A section title with a quieter note on the right.
 const FOLDED_KEY: &str = "calendar_folded";
+const MARKETS_KEY: &str = "calendar_markets";
+
+/// A market the Calendar can follow.
+pub(crate) struct CalMarket {
+    /// Saved as this.
+    key: &'static str,
+    market: opentern_core::calendar::Market,
+    /// In the picker's label and under merged rows ("US").
+    short: &'static str,
+    /// In the picker's menu and as a Holidays section ("US Markets").
+    name: &'static str,
+    /// Its exchanges, quieter beside the name.
+    note: &'static str,
+    /// Its flag (flag-icons' code).
+    flag: &'static str,
+    /// The menu's heading it falls under.
+    region: Option<&'static str>,
+}
+
+/// Every market the Calendar knows, as the picker lists them.
+const CAL_MARKETS: &[CalMarket] = {
+    use opentern_core::calendar::{Market as M, Venue as V};
+    const fn m(
+        key: &'static str,
+        market: M,
+        short: &'static str,
+        name: &'static str,
+        note: &'static str,
+        flag: &'static str,
+        region: Option<&'static str>,
+    ) -> CalMarket {
+        CalMarket {
+            key,
+            market,
+            short,
+            name,
+            note,
+            flag,
+            region,
+        }
+    }
+    const EU: Option<&str> = Some("Europe");
+    const AP: Option<&str> = Some("Asia-Pacific");
+    const AM: Option<&str> = Some("Americas");
+    &[
+        m("us", M::Us, "US", "US Markets", "NYSE · NASDAQ", "us", None),
+        m("india", M::India, "India", "Indian Markets", "NSE · BSE", "in", None),
+        m("london", M::Exchange(V::London), "London", "London", "LSE", "gb", EU),
+        m(
+            "frankfurt",
+            M::Exchange(V::Frankfurt),
+            "Frankfurt",
+            "Frankfurt",
+            "Xetra",
+            "de",
+            EU,
+        ),
+        m("paris", M::Exchange(V::Paris), "Paris", "Paris", "Euronext", "fr", EU),
+        m("zurich", M::Exchange(V::Zurich), "Zurich", "Zurich", "SIX", "ch", EU),
+        m("tokyo", M::Exchange(V::Tokyo), "Tokyo", "Tokyo", "JPX", "jp", AP),
+        m(
+            "hongkong",
+            M::Exchange(V::HongKong),
+            "Hong Kong",
+            "Hong Kong",
+            "HKEX",
+            "hk",
+            AP,
+        ),
+        m(
+            "shanghai",
+            M::Exchange(V::Shanghai),
+            "Shanghai",
+            "Shanghai",
+            "SSE",
+            "cn",
+            AP,
+        ),
+        m("seoul", M::Exchange(V::Seoul), "Seoul", "Seoul", "KRX", "kr", AP),
+        m("taipei", M::Exchange(V::Taipei), "Taipei", "Taipei", "TWSE", "tw", AP),
+        m(
+            "singapore",
+            M::Exchange(V::Singapore),
+            "Singapore",
+            "Singapore",
+            "SGX",
+            "sg",
+            AP,
+        ),
+        m("sydney", M::Exchange(V::Sydney), "Sydney", "Sydney", "ASX", "au", AP),
+        m(
+            "toronto",
+            M::Exchange(V::Toronto),
+            "Toronto",
+            "Toronto",
+            "TSX",
+            "ca",
+            AM,
+        ),
+        m(
+            "saopaulo",
+            M::Exchange(V::SaoPaulo),
+            "São Paulo",
+            "São Paulo",
+            "B3",
+            "br",
+            AM,
+        ),
+    ]
+};
+
+/// One row of Upcoming.
+struct CalRow {
+    /// Its day here.
+    day: jiff::civil::Date,
+    /// Its order within the day: markets first, then by time.
+    sort: i64,
+    flags: Vec<&'static str>,
+    title: String,
+    sub: String,
+    /// When (ms), for a timed release.
+    at: Option<i64>,
+    /// A release's 1–3; 0 for anything else.
+    impact: u8,
+    /// A market day's pill and its colour.
+    pill: Option<(String, egui::Color32)>,
+}
+
+/// An economic release's name, translated.
+fn release_name(n: &str) -> &str {
+    match n {
+        "Fed rate decision" => tr("Fed rate decision"),
+        "CPI" => tr("CPI"),
+        "Jobs report" => tr("Jobs report"),
+        "GDP" => tr("GDP"),
+        "PCE inflation" => tr("PCE inflation"),
+        "RBI rate decision" => tr("RBI rate decision"),
+        "ECB rate decision" => tr("ECB rate decision"),
+        "BoE rate decision" => tr("BoE rate decision"),
+        "BoJ rate decision" => tr("BoJ rate decision"),
+        _ => n,
+    }
+}
+
+/// How long until something, for a countdown ("in 2 h 14 min").
+fn until(ms: i64) -> String {
+    let m = (ms.max(0) + 59_999) / 60_000;
+    match m {
+        0..=1 => tr("in a minute").to_string(),
+        2..=59 => trf!("in {m} min"),
+        _ => trf!("in {} h {} min", m / 60, m % 60),
+    }
+}
+
+/// An Upcoming row: when, flags, the name with a line under it, and the
+/// release's impact dots or the market day's pill.
+#[allow(clippy::too_many_arguments)]
+fn cal_row(
+    ui: &mut Ui,
+    t: &Theme,
+    logos: &crate::logos::Logos,
+    r: &CalRow,
+    when: &str,
+    sub: &str,
+    countdown: Option<&str>,
+    past: bool,
+) {
+    let w = ui.available_width();
+    let two = countdown.is_some() || !sub.is_empty();
+    let h = if two { 40.0 } else { 30.0 };
+    let (rect, resp) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
+    let p = ui.painter();
+    let cy = rect.center().y;
+    // The date lines up with the group's heading.
+    p.text(
+        pos2(rect.left(), cy),
+        egui::Align2::LEFT_CENTER,
+        when,
+        theme::regular(12.0),
+        t.text2,
+    );
+    // One flag slot, so every name starts in the same column: a second
+    // market's flag tucks in behind the first, to its left.
+    let fx = rect.left() + 62.0;
+    for (k, f) in r.flags.iter().enumerate().rev() {
+        let c = pos2(fx - k as f32 * 9.0, cy);
+        if k + 1 < r.flags.len() || k > 0 {
+            p.circle_filled(c, 8.0, t.bg);
+        }
+        logos.paint_flag(p, t, f, c, 7.0);
+    }
+    let x = fx + 7.0 + 11.0;
+    // Right side: dots or a pill.
+    let mut right = rect.right() - 4.0;
+    if r.impact > 0 {
+        for k in (0..3).rev() {
+            let on = k < r.impact;
+            p.circle_filled(
+                pos2(right - 2.5, cy),
+                2.4,
+                if on {
+                    t.warn
+                } else {
+                    crate::motion::with_alpha(t.text3, 0.4)
+                },
+            );
+            right -= 7.0;
+        }
+        right -= 6.0;
+        ui.interact(
+            egui::Rect::from_x_y_ranges(right..=rect.right(), rect.y_range()),
+            ui.id().with(("impact", r.day, &r.title)),
+            Sense::hover(),
+        )
+        .on_hover_text(match r.impact {
+            3 => tr("Usually moves markets a lot"),
+            2 => tr("Usually moves markets some"),
+            _ => tr("Usually moves markets little"),
+        });
+    } else if let Some((pill, tone)) = &r.pill {
+        let font = theme::medium(11.0);
+        let pw = p.layout_no_wrap(pill.clone(), font.clone(), *tone).size().x + 14.0;
+        let pr = egui::Rect::from_center_size(pos2(right - pw / 2.0, cy), vec2(pw, 20.0));
+        p.rect_filled(pr, 10, crate::motion::with_alpha(*tone, 0.14));
+        p.text(pr.center(), egui::Align2::CENTER_CENTER, pill, font, *tone);
+        right = pr.left() - 8.0;
+    }
+    let max_w = (right - x).max(20.0);
+    let title_font = theme::medium(13.0);
+    let shown = crate::format::elide_to(p, &r.title, &title_font, max_w);
+    let ty = if two { rect.top() + 4.0 } else { cy - 8.0 };
+    p.text(
+        pos2(x, ty),
+        egui::Align2::LEFT_TOP,
+        &shown,
+        title_font,
+        if past { t.text3 } else { t.text },
+    );
+    if let Some(c) = countdown {
+        p.text(
+            pos2(x, rect.bottom() - 5.0),
+            egui::Align2::LEFT_BOTTOM,
+            c,
+            theme::semibold(11.5),
+            t.accent,
+        );
+    } else if !sub.is_empty() {
+        let f = theme::regular(11.5);
+        p.text(
+            pos2(x, rect.bottom() - 5.0),
+            egui::Align2::LEFT_BOTTOM,
+            crate::format::elide_to(p, sub, &f, max_w),
+            f,
+            t.text3,
+        );
+    }
+    if shown != r.title {
+        resp.on_hover_text(&r.title);
+    }
+}
+
+/// Each followed market's holidays, early closes and special sessions
+/// for the next four months, in a section that folds.
+fn calendar_holidays(
+    ui: &mut Ui,
+    t: &Theme,
+    picked: &[&'static CalMarket],
+    folded: Option<&std::collections::HashSet<String>>,
+    toggled: &mut Vec<String>,
+) {
+    use opentern_core::calendar::{Special, upcoming};
+    if picked.is_empty() {
+        crate::widgets::empty_state(ui, t, ph::CALENDAR_BLANK, tr("Pick the markets to follow"));
+        return;
+    }
+    let today = jiff::Zoned::now().date();
+    for m in picked {
+        let name = tr(m.name);
+        let shut = folded.is_some_and(|f| f.contains(name));
+        if section_head(ui, t, name, m.note, Some(shut)) {
+            toggled.push(name.to_string());
+        }
+        if shut {
+            ui.add_space(4.0);
+            continue;
+        }
+        let list = upcoming(m.market, today, 120);
+        if list.is_empty() {
+            ui.label(egui::RichText::new(tr("No holidays in the next four months.")).color(t.text3));
+        }
+        for (d, what) in list.iter().take(8) {
+            let (title, pill, tone) = match what {
+                Special::Holiday(n) => (tr(n).to_string(), tr("Closed").to_string(), t.text2),
+                Special::EarlyClose(at) => (
+                    tr("Early close").to_string(),
+                    trf!("Closes {}", at.strftime("%H:%M")),
+                    t.warn,
+                ),
+                Special::Session(n, open, close) => (
+                    tr(n).to_string(),
+                    format!("{}–{}", open.strftime("%H:%M"), close.strftime("%H:%M")),
+                    t.accent,
+                ),
+            };
+            let sub = format!(
+                "{} · {}",
+                tr(&d.strftime("%A").to_string()),
+                relative_days((*d - today).get_days())
+            );
+            holiday_row(ui, t, *d, *d == today, &title, &sub, &pill, tone);
+        }
+        ui.add_space(12.0);
+    }
+}
 
 /// A section's title row. With `folded` (Some), it's a toggle: a caret
 /// before the title, and a click (returned) folds or opens it.
@@ -644,5 +1162,45 @@ fn amount(v: f64) -> String {
     match s.split_once('.') {
         Some((_, f)) if f.len() >= 2 => s.to_string(),
         _ => format!("{v:.2}"),
+    }
+}
+
+#[cfg(test)]
+mod calendar_tests {
+    use super::*;
+
+    /// The picker's ticks are saved, and with none the Calendar asks for
+    /// some instead of showing an empty list.
+    #[test]
+    fn calendar_markets_are_picked_and_kept() {
+        let mut d = crate::drive::Driver::new("calendar-markets");
+        d.app.layout.widget = Some(crate::shell::Widget::Calendar);
+        d.frame(vec![]);
+        let keys = |d: &crate::drive::Driver| {
+            d.app
+                .store
+                .value(MARKETS_KEY)
+                .and_then(|s| serde_json::from_str::<Vec<String>>(&s).ok())
+        };
+        assert_eq!(d.app.cal_picked().len(), 2, "US and India to start");
+        d.app.cal_toggle("london");
+        assert_eq!(keys(&d), Some(vec!["us".into(), "india".into(), "london".into()]));
+        for k in ["us", "india", "london"] {
+            d.app.cal_toggle(k);
+        }
+        d.frame(vec![]);
+        d.frame(vec![]);
+        assert!(d.text_rect(tr("Pick the markets to follow")).is_some());
+        assert!(
+            d.all_texts().iter().any(|(t, _)| t.starts_with(tr("Markets"))),
+            "the picker says what to do"
+        );
+    }
+
+    #[test]
+    fn countdowns_read_plainly() {
+        assert_eq!(until(30_000), "in a minute");
+        assert_eq!(until(14 * 60_000), "in 14 min");
+        assert_eq!(until((2 * 60 + 14) * 60_000), "in 2 h 14 min");
     }
 }

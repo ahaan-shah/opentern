@@ -6,6 +6,7 @@ mod b3_list;
 pub mod bartime;
 pub mod calendar;
 pub mod db;
+pub mod economy;
 #[doc(hidden)]
 pub mod fuzzing;
 pub mod handoff;

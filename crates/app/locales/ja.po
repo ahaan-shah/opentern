@@ -455,9 +455,6 @@ msgstr "{0}でも使用中"
 msgid "Always show stats"
 msgstr "統計を常に表示"
 
-msgid "Americas"
-msgstr "南北アメリカ"
-
 msgid "Amount"
 msgstr "金額"
 
@@ -580,9 +577,6 @@ msgstr "上矢印マーク"
 
 msgid "Ascension Day"
 msgstr "キリスト昇天祭"
-
-msgid "Asia-Pacific"
-msgstr "アジア太平洋"
 
 msgid "Ask first"
 msgstr "先に確認"
@@ -813,6 +807,12 @@ msgstr "Binanceに{0}足はありません"
 msgid "Black Consciousness Day"
 msgstr "黒人意識の日"
 
+msgid "BoE rate decision"
+msgstr "BoE 政策金利発表"
+
+msgid "BoJ rate decision"
+msgstr "日銀 政策金利発表"
+
 msgid "Body"
 msgstr "実体"
 
@@ -925,6 +925,9 @@ msgstr "このウィンドウのチャート"
 
 msgid "CHOP"
 msgstr ""
+
+msgid "CPI"
+msgstr "CPI"
 
 msgid "CRSI"
 msgstr ""
@@ -1771,9 +1774,6 @@ msgstr "配当"
 msgid "Dividend {0} {1}\nEx-date {2}"
 msgstr "配当 {0} {1}\n権利落ち日 {2}"
 
-msgid "Dividends and splits"
-msgstr "配当と分割"
-
 msgid "Divisor"
 msgstr "除数"
 
@@ -1899,6 +1899,9 @@ msgstr ""
 
 msgid "EBITDA margin"
 msgstr "EBITDA マージン"
+
+msgid "ECB rate decision"
+msgstr "ECB 政策金利発表"
 
 msgid "EMA"
 msgstr ""
@@ -2053,9 +2056,6 @@ msgstr "消しゴム"
 msgid "Euronext Paris"
 msgstr ""
 
-msgid "Europe"
-msgstr "ヨーロッパ"
-
 msgid "Even trades"
 msgstr "損益なしトレード"
 
@@ -2092,6 +2092,9 @@ msgstr "毎回"
 #, message
 msgid "Everything else came in, but this computer can't save these scripts: {0}. Rename them on the other device and export again."
 msgstr "ほかはすべて取り込みましたが、このコンピューターでは次のスクリプトを保存できません: {0}。もう一方のデバイスで名前を変えて再度エクスポートしてください。"
+
+msgid "Ex-date"
+msgstr "権利落ち日"
 
 msgid "Exact prices and dates for drawings"
 msgstr "描画の正確な価格と日付"
@@ -2191,6 +2194,9 @@ msgstr "2月"
 
 msgid "February"
 msgstr "2月"
+
+msgid "Fed rate decision"
+msgstr "FRB 政策金利発表"
 
 msgid "Feed"
 msgstr "フィード"
@@ -2332,6 +2338,9 @@ msgstr "先物"
 
 msgid "Futures prices from free sources are about 10 minutes behind the exchange. Daily closes are the official settlements."
 msgstr "無料データ元の先物価格は取引所より約10分遅れます。日足の終値は公式の清算値です。"
+
+msgid "GDP"
+msgstr "GDP"
 
 msgid "Gainers"
 msgstr "値上がり"
@@ -2485,6 +2494,9 @@ msgstr "履歴"
 
 msgid "Holi"
 msgstr "ホーリー"
+
+msgid "Holidays"
+msgstr "休場日"
 
 msgid "Hollow candles"
 msgstr "中空ローソク足"
@@ -2712,6 +2724,9 @@ msgstr "ジョーの期間"
 msgid "Jaw Offset"
 msgstr "ジョーのオフセット"
 
+msgid "Jobs report"
+msgstr "雇用統計"
+
 msgid "Jul"
 msgstr "7月"
 
@@ -2833,6 +2848,9 @@ msgstr "現在値"
 #, message
 msgid "Last rebalanced {0}."
 msgstr "前回のリバランス: {0}。"
+
+msgid "Later"
+msgstr "それ以降"
 
 msgid "Layout {n}"
 msgstr "レイアウト {n}"
@@ -3269,6 +3287,9 @@ msgstr "市場は開場中"
 msgid "Market overview"
 msgstr "マーケット概要"
 
+msgid "Markets"
+msgstr "市場"
+
 msgid "Martin Luther King Jr. Day"
 msgstr "キング牧師記念日"
 
@@ -3524,12 +3545,6 @@ msgid "NEW SCRIPT HERE"
 msgstr "ここに新規スクリプト"
 
 msgid "NIFTY 500"
-msgstr ""
-
-msgid "NSE · BSE"
-msgstr ""
-
-msgid "NYSE · NASDAQ"
 msgstr ""
 
 msgid "Name"
@@ -3800,6 +3815,9 @@ msgstr "未インストール"
 
 msgid "Not yet tried with a real account. Compare its prices with another source before relying on them."
 msgstr "実口座ではまだ試されていません。頼る前に別のデータ元と価格を比べてください。"
+
+msgid "Nothing coming up"
+msgstr "予定はありません"
 
 msgid "Nothing defined yet."
 msgstr "まだ定義がありません。"
@@ -4126,6 +4144,9 @@ msgstr "純利益"
 msgid "PAT margin"
 msgstr "純利益率"
 
+msgid "PCE inflation"
+msgstr "PCE インフレ"
+
 msgid "POC"
 msgstr ""
 
@@ -4261,6 +4282,9 @@ msgstr "シンボルを選択"
 #, message
 msgid "Pick at least one input to optimize."
 msgstr "最適化する入力を1つ以上選んでください。"
+
+msgid "Pick the markets to follow"
+msgstr "フォローする市場を選択"
 
 msgid "Pick two different inputs."
 msgstr "異なる入力を2つ選んでください。"
@@ -4494,6 +4518,9 @@ msgstr "四半期"
 
 msgid "Quieter when markets are shut"
 msgstr "市場が閉まっているときは控えめに"
+
+msgid "RBI rate decision"
+msgstr "RBI 政策金利発表"
 
 msgid "RCI"
 msgstr ""
@@ -6013,6 +6040,9 @@ msgstr "このストラテジーは他の銘柄向けにコンパイルできま
 msgid "This strategy has no inputs to vary."
 msgstr "このストラテジーには変化させる入力がありません。"
 
+msgid "This week"
+msgstr "今週"
+
 msgid "Thu"
 msgstr "木"
 
@@ -6258,6 +6288,9 @@ msgstr "上/下"
 msgid "UpDown Length"
 msgstr "UpDown 期間"
 
+msgid "Upcoming"
+msgstr "今後の予定"
+
 msgid "Update Antigravity to see your usage here."
 msgstr "ここで使用量を見るには Antigravity を更新してください。"
 
@@ -6383,6 +6416,15 @@ msgstr "コンピューターのプロキシを使用中: {u}"
 #, message
 msgid "Using {0}."
 msgstr "{0}を使用中。"
+
+msgid "Usually moves markets a lot"
+msgstr "市場への影響: 大"
+
+msgid "Usually moves markets little"
+msgstr "市場への影響: 小"
+
+msgid "Usually moves markets some"
+msgstr "市場への影響: 中"
 
 msgid "VI +"
 msgstr ""
@@ -6863,11 +6905,20 @@ msgstr ""
 msgid "https://…"
 msgstr ""
 
+msgid "in a minute"
+msgstr "1 分以内"
+
 msgid "in use"
 msgstr "使用中"
 
+msgid "in {0} h {1} min"
+msgstr "{0} 時間 {1} 分後"
+
 msgid "in {0} weeks"
 msgstr "{0}週間後"
+
+msgid "in {m} min"
+msgstr "{m} 分後"
 
 msgid "in {n} days"
 msgstr "{n}日後"
@@ -6968,6 +7019,9 @@ msgstr "{0} コピー"
 
 msgid "{0} days"
 msgstr "{0}日"
+
+msgid "{0} dividend"
+msgstr "{0} 配当"
 
 msgid "{0} h {1} min"
 msgstr "{0}時間{1}分"

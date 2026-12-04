@@ -1199,6 +1199,33 @@ impl Logos {
         None
     }
 
+    /// Paints a country's flag (flag-icons' code, `us`) as a disc of radius
+    /// `r` at `c`; its letters while it loads, or with logos off.
+    pub fn paint_flag(&self, p: &egui::Painter, t: &Theme, code: &str, c: Pos2, r: f32) {
+        let s = Symbol::bare(&format!("FLAG:{code}"));
+        match self.texture_key(p.ctx(), format!("flag-{code}"), &s) {
+            Some(tex) => {
+                let rect = egui::Rect::from_center_size(c, egui::vec2(r * 2.0, r * 2.0));
+                p.image(
+                    tex.id(),
+                    rect,
+                    egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                    Color32::WHITE,
+                );
+            }
+            None => {
+                p.circle_filled(c, r, t.hover_wash());
+                p.text(
+                    c,
+                    egui::Align2::CENTER_CENTER,
+                    code.to_uppercase(),
+                    crate::theme::semibold(r * 0.75),
+                    t.text3,
+                );
+            }
+        }
+    }
+
     /// Paints a symbol's logo as a disc of radius `r` at `c`.
     pub fn paint(&self, p: &egui::Painter, t: &Theme, s: &Symbol, c: Pos2, r: f32) {
         let stand = stand_in(s);

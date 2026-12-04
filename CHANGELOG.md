@@ -9,8 +9,10 @@
 - **The market overview picks its market from a dropdown,** and its top-bar button has a new icon.
 - **Elliott correction and triangle waves.** Beside the impulse wave in the Patterns tools: the correction (A-B-C) and the triangle (A-B-C-D-E). Click where it starts, then each wave. Thanks to the author of pull request #34 for the correction.
 - **XABCD pattern.** The harmonic pattern beside ABCD in the Patterns tools: click X, A, B, C and D. It shows each leg's ratio (AB/XA, BC/AB, CD/BC and AD/XA) for spotting a Gartley, Bat, Butterfly or Crab.
+- **An economic calendar.** The Calendar shows what's coming for the markets you follow: rate decisions (the Fed, RBI, ECB, Bank of England, Bank of Japan), US inflation, jobs, GDP and PCE, beside market holidays, early closes and special sessions, grouped into Today, This week and Later in your time, with a countdown to the next release today. Pick the markets from the menu at its top right; Holidays has each market's own list, and the chart's symbol its dividends and splits. Release dates come from the official schedules and ship with the app: no new connections.
 
 ### Fixed
+- **Long script names stay clear of their label** in the Indicators dialog, cut with "…" and whole on hover.
 - **The synced crosshair brings its price and both labels.** In a multi-chart layout the other charts mirrored the vertical line alone; now they show the time on the time axis too, and charts of the same symbol also draw the horizontal line with its price on the price scale, as the chart under the pointer does. Thanks to the author of pull request #35.
 - **A drawing's panel no longer comes back open.** Leaving a Long or Short position's prices and size panel (or a Fib's levels, a line's text or a drawing's coordinates) open and deselecting the drawing used to bring the panel back the next time it was selected; it now opens shut. Thanks to the author of pull request #38.
 - **HYPE shows Hyperliquid's logo** on every exchange and as a perpetual, instead of a plain letter.

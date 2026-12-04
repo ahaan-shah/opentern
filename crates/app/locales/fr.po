@@ -455,9 +455,6 @@ msgstr "Aussi utilisé par {0}"
 msgid "Always show stats"
 msgstr "Toujours afficher les statistiques"
 
-msgid "Americas"
-msgstr "Amériques"
-
 msgid "Amount"
 msgstr "Montant"
 
@@ -580,9 +577,6 @@ msgstr "Repère flèche haut"
 
 msgid "Ascension Day"
 msgstr "Ascension"
-
-msgid "Asia-Pacific"
-msgstr "Asie-Pacifique"
 
 msgid "Ask first"
 msgstr "Demander d'abord"
@@ -813,6 +807,12 @@ msgstr "Binance n'a pas de barres {0}"
 msgid "Black Consciousness Day"
 msgstr "Jour de la conscience noire"
 
+msgid "BoE rate decision"
+msgstr "Décision de taux de la BoE"
+
+msgid "BoJ rate decision"
+msgstr "Décision de taux de la BoJ"
+
 msgid "Body"
 msgstr "Corps"
 
@@ -925,6 +925,9 @@ msgstr "GRAPHIQUES DE CETTE FENÊTRE"
 
 msgid "CHOP"
 msgstr ""
+
+msgid "CPI"
+msgstr "IPC"
 
 msgid "CRSI"
 msgstr ""
@@ -1771,9 +1774,6 @@ msgstr "Dividende"
 msgid "Dividend {0} {1}\nEx-date {2}"
 msgstr "Dividende {0} {1}\nDate ex {2}"
 
-msgid "Dividends and splits"
-msgstr "Dividendes et divisions"
-
 msgid "Divisor"
 msgstr "Diviseur"
 
@@ -1899,6 +1899,9 @@ msgstr ""
 
 msgid "EBITDA margin"
 msgstr "Marge EBITDA"
+
+msgid "ECB rate decision"
+msgstr "Décision de taux de la BCE"
 
 msgid "EMA"
 msgstr ""
@@ -2053,9 +2056,6 @@ msgstr "Gomme"
 msgid "Euronext Paris"
 msgstr ""
 
-msgid "Europe"
-msgstr "Europe"
-
 msgid "Even trades"
 msgstr "Transactions neutres"
 
@@ -2092,6 +2092,9 @@ msgstr "À chaque fois"
 #, message
 msgid "Everything else came in, but this computer can't save these scripts: {0}. Rename them on the other device and export again."
 msgstr "Tout le reste a été importé, mais cet ordinateur ne peut pas enregistrer ces scripts : {0}. Renommez-les sur l'autre appareil et exportez à nouveau."
+
+msgid "Ex-date"
+msgstr "Date ex"
 
 msgid "Exact prices and dates for drawings"
 msgstr "Prix et dates exacts pour les dessins"
@@ -2191,6 +2194,9 @@ msgstr "févr."
 
 msgid "February"
 msgstr "février"
+
+msgid "Fed rate decision"
+msgstr "Décision de taux de la Fed"
 
 msgid "Feed"
 msgstr "Flux"
@@ -2332,6 +2338,9 @@ msgstr "Contrats à terme"
 
 msgid "Futures prices from free sources are about 10 minutes behind the exchange. Daily closes are the official settlements."
 msgstr "Les prix des contrats à terme de sources gratuites ont environ 10 minutes de retard sur la bourse. Les clôtures quotidiennes sont les cours de compensation officiels."
+
+msgid "GDP"
+msgstr "PIB"
 
 msgid "Gainers"
 msgstr "Hausses"
@@ -2485,6 +2494,9 @@ msgstr "Historique"
 
 msgid "Holi"
 msgstr ""
+
+msgid "Holidays"
+msgstr "Jours fériés"
 
 msgid "Hollow candles"
 msgstr "Chandeliers creux"
@@ -2712,6 +2724,9 @@ msgstr "Longueur de la mâchoire"
 msgid "Jaw Offset"
 msgstr "Décalage de la mâchoire"
 
+msgid "Jobs report"
+msgstr "Rapport sur l'emploi"
+
 msgid "Jul"
 msgstr "juil."
 
@@ -2833,6 +2848,9 @@ msgstr "Dernier"
 #, message
 msgid "Last rebalanced {0}."
 msgstr "Dernier rééquilibrage : {0}."
+
+msgid "Later"
+msgstr "Plus tard"
 
 msgid "Layout {n}"
 msgstr "Disposition {n}"
@@ -3269,6 +3287,9 @@ msgstr "Marché ouvert"
 msgid "Market overview"
 msgstr "Vue du marché"
 
+msgid "Markets"
+msgstr "Marchés"
+
 msgid "Martin Luther King Jr. Day"
 msgstr "Martin Luther King Jr. Day"
 
@@ -3524,12 +3545,6 @@ msgid "NEW SCRIPT HERE"
 msgstr "NOUVEAU SCRIPT ICI"
 
 msgid "NIFTY 500"
-msgstr ""
-
-msgid "NSE · BSE"
-msgstr ""
-
-msgid "NYSE · NASDAQ"
 msgstr ""
 
 msgid "Name"
@@ -3800,6 +3815,9 @@ msgstr "Non installé"
 
 msgid "Not yet tried with a real account. Compare its prices with another source before relying on them."
 msgstr "Pas encore essayé avec un compte réel. Comparez ses prix à une autre source avant de vous y fier."
+
+msgid "Nothing coming up"
+msgstr "Rien à venir"
 
 msgid "Nothing defined yet."
 msgstr "Rien de défini."
@@ -4126,6 +4144,9 @@ msgstr "Résultat net"
 msgid "PAT margin"
 msgstr "Marge nette"
 
+msgid "PCE inflation"
+msgstr "Inflation PCE"
+
 msgid "POC"
 msgstr ""
 
@@ -4261,6 +4282,9 @@ msgstr "Choisissez un symbole"
 #, message
 msgid "Pick at least one input to optimize."
 msgstr "Choisissez au moins un paramètre à optimiser."
+
+msgid "Pick the markets to follow"
+msgstr "Choisissez les marchés à suivre"
 
 msgid "Pick two different inputs."
 msgstr "Choisissez deux paramètres différents."
@@ -4494,6 +4518,9 @@ msgstr "Trimestriel"
 
 msgid "Quieter when markets are shut"
 msgstr "Plus discret quand les marchés sont fermés"
+
+msgid "RBI rate decision"
+msgstr "Décision de taux de la RBI"
 
 msgid "RCI"
 msgstr ""
@@ -6013,6 +6040,9 @@ msgstr "Cette stratégie ne peut pas être compilée pour d'autres symboles."
 msgid "This strategy has no inputs to vary."
 msgstr "Cette stratégie n'a aucun paramètre à faire varier."
 
+msgid "This week"
+msgstr "Cette semaine"
+
 msgid "Thu"
 msgstr "jeu."
 
@@ -6258,6 +6288,9 @@ msgstr "Hausse/baisse"
 msgid "UpDown Length"
 msgstr "Longueur UpDown"
 
+msgid "Upcoming"
+msgstr "À venir"
+
 msgid "Update Antigravity to see your usage here."
 msgstr "Mets à jour Antigravity pour voir ton utilisation ici."
 
@@ -6383,6 +6416,15 @@ msgstr "Proxy de votre ordinateur utilisé : {u}"
 #, message
 msgid "Using {0}."
 msgstr "{0} est utilisé."
+
+msgid "Usually moves markets a lot"
+msgstr "Fait souvent bouger les marchés"
+
+msgid "Usually moves markets little"
+msgstr "Fait peu bouger les marchés"
+
+msgid "Usually moves markets some"
+msgstr "Fait un peu bouger les marchés"
 
 msgid "VI +"
 msgstr ""
@@ -6863,11 +6905,20 @@ msgstr ""
 msgid "https://…"
 msgstr ""
 
+msgid "in a minute"
+msgstr "dans une minute"
+
 msgid "in use"
 msgstr "utilisé"
 
+msgid "in {0} h {1} min"
+msgstr "dans {0} h {1} min"
+
 msgid "in {0} weeks"
 msgstr "dans {0} semaines"
+
+msgid "in {m} min"
+msgstr "dans {m} min"
 
 msgid "in {n} days"
 msgstr "dans {n} jours"
@@ -6968,6 +7019,9 @@ msgstr "{0} copie"
 
 msgid "{0} days"
 msgstr "{0} jours"
+
+msgid "{0} dividend"
+msgstr "Dividende {0}"
 
 msgid "{0} h {1} min"
 msgstr "{0} h {1} min"

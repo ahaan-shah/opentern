@@ -455,9 +455,6 @@ msgstr "{0} भी इसका उपयोग करता है"
 msgid "Always show stats"
 msgstr "आँकड़े हमेशा दिखाएँ"
 
-msgid "Americas"
-msgstr "अमेरिका"
-
 msgid "Amount"
 msgstr "राशि"
 
@@ -580,9 +577,6 @@ msgstr "ऊपर तीर चिह्न"
 
 msgid "Ascension Day"
 msgstr "असेंशन दिवस"
-
-msgid "Asia-Pacific"
-msgstr "एशिया-प्रशांत"
 
 msgid "Ask first"
 msgstr "पहले पूछें"
@@ -813,6 +807,12 @@ msgstr "Binance के पास {0} बार नहीं हैं"
 msgid "Black Consciousness Day"
 msgstr "अश्वेत चेतना दिवस"
 
+msgid "BoE rate decision"
+msgstr "BoE ब्याज दर फ़ैसला"
+
+msgid "BoJ rate decision"
+msgstr "BoJ ब्याज दर फ़ैसला"
+
 msgid "Body"
 msgstr "बॉडी"
 
@@ -925,6 +925,9 @@ msgstr "इस विंडो के चार्ट"
 
 msgid "CHOP"
 msgstr ""
+
+msgid "CPI"
+msgstr "CPI"
 
 msgid "CRSI"
 msgstr ""
@@ -1771,9 +1774,6 @@ msgstr "लाभांश"
 msgid "Dividend {0} {1}\nEx-date {2}"
 msgstr "लाभांश {0} {1}\nएक्स-तारीख {2}"
 
-msgid "Dividends and splits"
-msgstr "लाभांश और स्प्लिट"
-
 msgid "Divisor"
 msgstr "भाजक"
 
@@ -1899,6 +1899,9 @@ msgstr ""
 
 msgid "EBITDA margin"
 msgstr "EBITDA मार्जिन"
+
+msgid "ECB rate decision"
+msgstr "ECB ब्याज दर फ़ैसला"
 
 msgid "EMA"
 msgstr ""
@@ -2053,9 +2056,6 @@ msgstr "रबर"
 msgid "Euronext Paris"
 msgstr ""
 
-msgid "Europe"
-msgstr "यूरोप"
-
 msgid "Even trades"
 msgstr "बराबरी वाले ट्रेड"
 
@@ -2092,6 +2092,9 @@ msgstr "हर बार"
 #, message
 msgid "Everything else came in, but this computer can't save these scripts: {0}. Rename them on the other device and export again."
 msgstr "बाकी सब आ गया, पर यह कंप्यूटर ये स्क्रिप्ट नहीं सहेज सकता: {0}। दूसरे डिवाइस पर नाम बदलकर फिर निर्यात करें।"
+
+msgid "Ex-date"
+msgstr "एक्स-डेट"
 
 msgid "Exact prices and dates for drawings"
 msgstr "ड्रॉइंग के लिए सटीक भाव और तारीख"
@@ -2191,6 +2194,9 @@ msgstr "फ़र"
 
 msgid "February"
 msgstr "फ़रवरी"
+
+msgid "Fed rate decision"
+msgstr "फ़ेड ब्याज दर फ़ैसला"
 
 msgid "Feed"
 msgstr "फ़ीड"
@@ -2332,6 +2338,9 @@ msgstr "फ़्यूचर्स"
 
 msgid "Futures prices from free sources are about 10 minutes behind the exchange. Daily closes are the official settlements."
 msgstr "मुफ़्त स्रोतों के फ़्यूचर्स भाव एक्सचेंज से लगभग 10 मिनट पीछे हैं। दैनिक बंद भाव आधिकारिक सेटलमेंट हैं।"
+
+msgid "GDP"
+msgstr "GDP"
 
 msgid "Gainers"
 msgstr "बढ़त वाले"
@@ -2485,6 +2494,9 @@ msgstr "इतिहास"
 
 msgid "Holi"
 msgstr "होली"
+
+msgid "Holidays"
+msgstr "छुट्टियाँ"
 
 msgid "Hollow candles"
 msgstr "खोखली कैंडल"
@@ -2712,6 +2724,9 @@ msgstr "जॉ लंबाई"
 msgid "Jaw Offset"
 msgstr "जॉ ऑफ़सेट"
 
+msgid "Jobs report"
+msgstr "रोज़गार रिपोर्ट"
+
 msgid "Jul"
 msgstr "जुल"
 
@@ -2833,6 +2848,9 @@ msgstr "अंतिम"
 #, message
 msgid "Last rebalanced {0}."
 msgstr "पिछला पुनर्संतुलन {0}।"
+
+msgid "Later"
+msgstr "बाद में"
 
 msgid "Layout {n}"
 msgstr "लेआउट {n}"
@@ -3269,6 +3287,9 @@ msgstr "बाज़ार खुला"
 msgid "Market overview"
 msgstr "बाज़ार अवलोकन"
 
+msgid "Markets"
+msgstr "बाज़ार"
+
 msgid "Martin Luther King Jr. Day"
 msgstr "मार्टिन लूथर किंग जूनियर दिवस"
 
@@ -3524,12 +3545,6 @@ msgid "NEW SCRIPT HERE"
 msgstr "यहाँ नई स्क्रिप्ट"
 
 msgid "NIFTY 500"
-msgstr ""
-
-msgid "NSE · BSE"
-msgstr ""
-
-msgid "NYSE · NASDAQ"
 msgstr ""
 
 msgid "Name"
@@ -3800,6 +3815,9 @@ msgstr "इंस्टॉल नहीं"
 
 msgid "Not yet tried with a real account. Compare its prices with another source before relying on them."
 msgstr "अभी असली खाते से नहीं जाँचा गया। भरोसा करने से पहले भाव दूसरे स्रोत से मिलाएँ।"
+
+msgid "Nothing coming up"
+msgstr "आगे कुछ नहीं"
 
 msgid "Nothing defined yet."
 msgstr "अभी कुछ परिभाषित नहीं।"
@@ -4126,6 +4144,9 @@ msgstr "शुद्ध लाभ"
 msgid "PAT margin"
 msgstr "शुद्ध मार्जिन"
 
+msgid "PCE inflation"
+msgstr "PCE महँगाई"
+
 msgid "POC"
 msgstr ""
 
@@ -4261,6 +4282,9 @@ msgstr "सिंबल चुनें"
 #, message
 msgid "Pick at least one input to optimize."
 msgstr "ऑप्टिमाइज़ के लिए कम से कम एक इनपुट चुनें।"
+
+msgid "Pick the markets to follow"
+msgstr "जिन बाज़ारों पर नज़र रखनी है, चुनें"
 
 msgid "Pick two different inputs."
 msgstr "दो अलग इनपुट चुनें।"
@@ -4494,6 +4518,9 @@ msgstr "त्रैमासिक"
 
 msgid "Quieter when markets are shut"
 msgstr "बाज़ार बंद होने पर शांत"
+
+msgid "RBI rate decision"
+msgstr "RBI ब्याज दर फ़ैसला"
 
 msgid "RCI"
 msgstr ""
@@ -6013,6 +6040,9 @@ msgstr "यह स्ट्रैटेजी दूसरे सिंबल �
 msgid "This strategy has no inputs to vary."
 msgstr "इस स्ट्रैटेजी में बदलने योग्य इनपुट नहीं हैं।"
 
+msgid "This week"
+msgstr "इस हफ़्ते"
+
 msgid "Thu"
 msgstr "गुरु"
 
@@ -6258,6 +6288,9 @@ msgstr "ऊपर/नीचे"
 msgid "UpDown Length"
 msgstr "UpDown लंबाई"
 
+msgid "Upcoming"
+msgstr "आगामी"
+
 msgid "Update Antigravity to see your usage here."
 msgstr "अपना उपयोग यहाँ देखने के लिए Antigravity अपडेट करें।"
 
@@ -6383,6 +6416,15 @@ msgstr "आपके कंप्यूटर का प्रॉक्सी �
 #, message
 msgid "Using {0}."
 msgstr "{0} इस्तेमाल में।"
+
+msgid "Usually moves markets a lot"
+msgstr "आमतौर पर बाज़ार को बहुत हिलाता है"
+
+msgid "Usually moves markets little"
+msgstr "आमतौर पर बाज़ार को कम हिलाता है"
+
+msgid "Usually moves markets some"
+msgstr "आमतौर पर बाज़ार को कुछ हिलाता है"
 
 msgid "VI +"
 msgstr ""
@@ -6863,11 +6905,20 @@ msgstr ""
 msgid "https://…"
 msgstr ""
 
+msgid "in a minute"
+msgstr "एक मिनट में"
+
 msgid "in use"
 msgstr "इस्तेमाल में"
 
+msgid "in {0} h {1} min"
+msgstr "{0} घंटे {1} मिनट में"
+
 msgid "in {0} weeks"
 msgstr "{0} सप्ताह में"
+
+msgid "in {m} min"
+msgstr "{m} मिनट में"
 
 msgid "in {n} days"
 msgstr "{n} दिन में"
@@ -6968,6 +7019,9 @@ msgstr "{0} प्रति"
 
 msgid "{0} days"
 msgstr "{0} दिन"
+
+msgid "{0} dividend"
+msgstr "{0} डिविडेंड"
 
 msgid "{0} h {1} min"
 msgstr "{0} घं {1} मि"

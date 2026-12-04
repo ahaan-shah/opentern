@@ -123,3 +123,5 @@ state that's hard to reach, add a still for it.
 | #23 | A bell for price alerts → `ph::ALARM` (the bell means notifications) |
 | #27 | A plain 6 px box for a chart prompt → the floating-bar surface Bar Replay uses |
 | #27 | Times shown with ":00" seconds → seconds only when not zero |
+| — | A long script name ran under its "Strategy" label (Indicators) → names stop before the label (`elide_to`), whole on hover |
+| — | Unticked checkboxes invisible in a menu (their edge matched the surface) → a `t.text3` edge in menus |

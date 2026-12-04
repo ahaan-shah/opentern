@@ -455,9 +455,6 @@ msgstr "{0}也在使用"
 msgid "Always show stats"
 msgstr "始终显示统计"
 
-msgid "Americas"
-msgstr "美洲"
-
 msgid "Amount"
 msgstr "金额"
 
@@ -580,9 +577,6 @@ msgstr "向上箭头标记"
 
 msgid "Ascension Day"
 msgstr "耶稣升天节"
-
-msgid "Asia-Pacific"
-msgstr "亚太"
 
 msgid "Ask first"
 msgstr "先询问"
@@ -813,6 +807,12 @@ msgstr "Binance 没有 {0} K 线"
 msgid "Black Consciousness Day"
 msgstr "黑人觉醒日"
 
+msgid "BoE rate decision"
+msgstr "英国央行利率决议"
+
+msgid "BoJ rate decision"
+msgstr "日本央行利率决议"
+
 msgid "Body"
 msgstr "实体"
 
@@ -925,6 +925,9 @@ msgstr "此窗口中的图表"
 
 msgid "CHOP"
 msgstr ""
+
+msgid "CPI"
+msgstr "CPI"
 
 msgid "CRSI"
 msgstr ""
@@ -1771,9 +1774,6 @@ msgstr "股息"
 msgid "Dividend {0} {1}\nEx-date {2}"
 msgstr "股息 {0} {1}\n除息日 {2}"
 
-msgid "Dividends and splits"
-msgstr "股息与拆股"
-
 msgid "Divisor"
 msgstr "除数"
 
@@ -1899,6 +1899,9 @@ msgstr ""
 
 msgid "EBITDA margin"
 msgstr "EBITDA 利润率"
+
+msgid "ECB rate decision"
+msgstr "欧洲央行利率决议"
 
 msgid "EMA"
 msgstr ""
@@ -2053,9 +2056,6 @@ msgstr "橡皮擦"
 msgid "Euronext Paris"
 msgstr ""
 
-msgid "Europe"
-msgstr "欧洲"
-
 msgid "Even trades"
 msgstr "持平交易"
 
@@ -2092,6 +2092,9 @@ msgstr "每次"
 #, message
 msgid "Everything else came in, but this computer can't save these scripts: {0}. Rename them on the other device and export again."
 msgstr "其余内容已导入，但这台电脑无法保存这些脚本：{0}。请在另一台设备上重命名后重新导出。"
+
+msgid "Ex-date"
+msgstr "除息日"
 
 msgid "Exact prices and dates for drawings"
 msgstr "绘图的精确价格和日期"
@@ -2191,6 +2194,9 @@ msgstr "2月"
 
 msgid "February"
 msgstr "二月"
+
+msgid "Fed rate decision"
+msgstr "美联储利率决议"
 
 msgid "Feed"
 msgstr "数据源"
@@ -2332,6 +2338,9 @@ msgstr "期货"
 
 msgid "Futures prices from free sources are about 10 minutes behind the exchange. Daily closes are the official settlements."
 msgstr "免费数据源的期货价格比交易所晚约 10 分钟。日收盘价为官方结算价。"
+
+msgid "GDP"
+msgstr "GDP"
 
 msgid "Gainers"
 msgstr "涨幅榜"
@@ -2485,6 +2494,9 @@ msgstr "历史"
 
 msgid "Holi"
 msgstr "洒红节"
+
+msgid "Holidays"
+msgstr "休市日"
 
 msgid "Hollow candles"
 msgstr "空心 K 线"
@@ -2712,6 +2724,9 @@ msgstr "颚线长度"
 msgid "Jaw Offset"
 msgstr "颚线偏移"
 
+msgid "Jobs report"
+msgstr "非农就业报告"
+
 msgid "Jul"
 msgstr "7月"
 
@@ -2833,6 +2848,9 @@ msgstr "最新价"
 #, message
 msgid "Last rebalanced {0}."
 msgstr "上次再平衡：{0}。"
+
+msgid "Later"
+msgstr "之后"
 
 msgid "Layout {n}"
 msgstr "布局 {n}"
@@ -3269,6 +3287,9 @@ msgstr "开市"
 msgid "Market overview"
 msgstr "市场概览"
 
+msgid "Markets"
+msgstr "市场"
+
 msgid "Martin Luther King Jr. Day"
 msgstr "马丁·路德·金纪念日"
 
@@ -3524,12 +3545,6 @@ msgid "NEW SCRIPT HERE"
 msgstr "在此新建脚本"
 
 msgid "NIFTY 500"
-msgstr ""
-
-msgid "NSE · BSE"
-msgstr ""
-
-msgid "NYSE · NASDAQ"
 msgstr ""
 
 msgid "Name"
@@ -3800,6 +3815,9 @@ msgstr "未安装"
 
 msgid "Not yet tried with a real account. Compare its prices with another source before relying on them."
 msgstr "尚未用真实账户验证。使用前请与其他数据源核对价格。"
+
+msgid "Nothing coming up"
+msgstr "近期没有安排"
 
 msgid "Nothing defined yet."
 msgstr "尚无定义。"
@@ -4126,6 +4144,9 @@ msgstr "净利润"
 msgid "PAT margin"
 msgstr "净利率"
 
+msgid "PCE inflation"
+msgstr "PCE 通胀"
+
 msgid "POC"
 msgstr ""
 
@@ -4261,6 +4282,9 @@ msgstr "选择一个代码"
 #, message
 msgid "Pick at least one input to optimize."
 msgstr "请至少选择一个要优化的参数。"
+
+msgid "Pick the markets to follow"
+msgstr "选择要关注的市场"
 
 msgid "Pick two different inputs."
 msgstr "请选择两个不同的参数。"
@@ -4494,6 +4518,9 @@ msgstr "每季"
 
 msgid "Quieter when markets are shut"
 msgstr "休市时更安静"
+
+msgid "RBI rate decision"
+msgstr "印度央行利率决议"
 
 msgid "RCI"
 msgstr ""
@@ -6013,6 +6040,9 @@ msgstr "此策略无法为其他品种编译。"
 msgid "This strategy has no inputs to vary."
 msgstr "此策略没有可变化的参数。"
 
+msgid "This week"
+msgstr "本周"
+
 msgid "Thu"
 msgstr "周四"
 
@@ -6258,6 +6288,9 @@ msgstr "上/下"
 msgid "UpDown Length"
 msgstr "涨跌长度"
 
+msgid "Upcoming"
+msgstr "即将到来"
+
 msgid "Update Antigravity to see your usage here."
 msgstr "更新 Antigravity 以在此查看用量。"
 
@@ -6383,6 +6416,15 @@ msgstr "正在使用电脑的代理：{u}"
 #, message
 msgid "Using {0}."
 msgstr "正在使用 {0}。"
+
+msgid "Usually moves markets a lot"
+msgstr "通常对市场影响很大"
+
+msgid "Usually moves markets little"
+msgstr "通常对市场影响较小"
+
+msgid "Usually moves markets some"
+msgstr "通常对市场有一定影响"
 
 msgid "VI +"
 msgstr ""
@@ -6863,11 +6905,20 @@ msgstr ""
 msgid "https://…"
 msgstr ""
 
+msgid "in a minute"
+msgstr "一分钟内"
+
 msgid "in use"
 msgstr "使用中"
 
+msgid "in {0} h {1} min"
+msgstr "{0} 小时 {1} 分钟后"
+
 msgid "in {0} weeks"
 msgstr "{0} 周后"
+
+msgid "in {m} min"
+msgstr "{m} 分钟后"
 
 msgid "in {n} days"
 msgstr "{n} 天后"
@@ -6968,6 +7019,9 @@ msgstr "{0} 副本"
 
 msgid "{0} days"
 msgstr "{0} 天"
+
+msgid "{0} dividend"
+msgstr "{0} 股息"
 
 msgid "{0} h {1} min"
 msgstr "{0} 小时 {1} 分"
