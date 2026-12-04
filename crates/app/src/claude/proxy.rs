@@ -74,9 +74,18 @@ pub fn apply(cmd: &mut Command) -> Lease {
 mod tests {
     use super::*;
 
+    /// A variable the CLI gets. Windows' names ignore case (HTTPS_PROXY
+    /// and https_proxy are one), so compare as it does.
     fn env(cmd: &Command, k: &str) -> Option<String> {
         cmd.get_envs()
-            .find(|(n, _)| *n == k)
+            .filter(|(n, _)| {
+                if cfg!(windows) {
+                    n.eq_ignore_ascii_case(k)
+                } else {
+                    *n == k
+                }
+            })
+            .last()
             .and_then(|(_, v)| v.map(|v| v.to_string_lossy().to_string()))
     }
 
