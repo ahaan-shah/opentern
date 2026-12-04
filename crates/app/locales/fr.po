@@ -265,6 +265,9 @@ msgstr "MOY"
 msgid "About"
 msgstr "À propos"
 
+msgid "About 150 more coins and tokenized stocks show their logo instead of a letter."
+msgstr "Environ 150 cryptos et actions tokenisées de plus affichent leur logo au lieu d'une lettre."
+
 msgid "About {0}"
 msgstr "À propos de {0}"
 
@@ -466,6 +469,9 @@ msgstr "Une alerte s'est déclenchée pendant qu'Opentern était fermé"
 
 msgid "An app password, not your login"
 msgstr "Un mot de passe d'application, pas celui de votre compte"
+
+msgid "An economic calendar"
+msgstr "Un calendrier économique"
 
 msgid "An empty list"
 msgstr "Une liste vide"
@@ -1107,6 +1113,9 @@ msgstr "Graphiques"
 
 msgid "Charts download their prices again when you open them. Older minute and hour bars may not come back: data sources only keep recent ones (Yahoo: about a week of 1-minute bars, 60 days of 15-minute). Muhurat and other special sessions recorded live won't come back either."
 msgstr "Les graphiques retéléchargent leurs prix à l'ouverture. Les anciennes barres de minutes et d'heures peuvent ne pas revenir : les sources ne gardent que les récentes (Yahoo : environ une semaine de barres d'une minute, 60 jours de 15 minutes). Les séances Muhurat et autres séances spéciales enregistrées en direct ne reviendront pas non plus."
+
+msgid "Charts for markets and indices"
+msgstr "Graphiques des marchés et des indices"
 
 msgid "Charts, scripts and backtests. All on your own machine."
 msgstr "Graphiques, scripts et backtests. Tout sur votre machine."
@@ -1980,8 +1989,14 @@ msgstr "Effort"
 msgid "Elder Force Index"
 msgstr "Elder Force Index"
 
+msgid "Elliott and XABCD patterns"
+msgstr "Figures Elliott et XABCD"
+
 msgid "Elliott correction wave (A-B-C)"
 msgstr "Vague de correction d'Elliott (A-B-C)"
+
+msgid "Elliott corrections and triangles, and the XABCD harmonic pattern with its leg ratios, are in the Patterns tools."
+msgstr "Les corrections et triangles d'Elliott, et la figure harmonique XABCD avec ses ratios, sont dans les outils Figures."
 
 msgid "Elliott impulse wave (1-2-3-4-5)"
 msgstr "Vague d'impulsion d'Elliott (1-2-3-4-5)"
@@ -3471,6 +3486,9 @@ msgstr "Phases de la lune"
 msgid "More"
 msgstr "Plus"
 
+msgid "More logos"
+msgstr "Plus de logos"
+
 msgid "More scripts run"
 msgstr "Plus de scripts fonctionnent"
 
@@ -3944,6 +3962,9 @@ msgstr "Oui"
 
 msgid "On Balance Volume"
 msgstr "On Balance Volume"
+
+msgid "On a network that blocks market data, add a proxy in Settings → Data providers, or Opentern uses your computer's. A red notice shows if it stops answering."
+msgstr "Sur un réseau qui bloque les données de marché, ajoutez un proxy dans Paramètres → Fournisseurs de données, ou Opentern utilise celui de votre ordinateur. Un avis rouge s'affiche s'il ne répond plus."
 
 msgid "On the chart"
 msgstr "Sur le graphique"
@@ -4494,6 +4515,9 @@ msgstr "Propriétés"
 
 msgid "Proxy"
 msgstr "Proxy"
+
+msgid "Proxy support"
+msgstr "Prise en charge des proxys"
 
 msgid "Published by the New York Fed around 9:00 a.m. New York time, for the previous business day."
 msgstr "Publié par la Fed de New York vers 9 h, heure de New York, pour le jour ouvré précédent."
@@ -5684,6 +5708,9 @@ msgstr "Paramètres du labo"
 msgid "Strategy Report"
 msgstr "Rapport de stratégie"
 
+msgid "Strategy entries are blue or red and exits magenta, with the order's name and quantity under each. Choose what shows in the strategy's Properties."
+msgstr "Les entrées d'une stratégie sont bleues ou rouges et les sorties magenta, avec le nom et la quantité de l'ordre dessous. Choisissez ce qui s'affiche dans les Propriétés de la stratégie."
+
 msgid "Strategy outperformance"
 msgstr "Surperformance de la stratégie"
 
@@ -5887,6 +5914,9 @@ msgstr "Cela fait {combos} combinaisons, plus que les {MAX_GRID} de la grille. R
 msgid "The + beside the indicator adds another, up to 15, each its own column with its own settings. Search the list, and hide the columns you don't need."
 msgstr "Le + à côté de l'indicateur en ajoute un autre, jusqu'à 15, chacun avec sa colonne et ses réglages. Cherchez dans la liste et masquez les colonnes inutiles."
 
+msgid "The Calendar lists rate decisions, inflation, jobs and GDP releases beside market holidays, with a countdown to the next one. Pick your markets at its top right."
+msgstr "Le Calendrier liste les décisions de taux, l'inflation, l'emploi et le PIB à côté des jours fériés des marchés, avec un compte à rebours jusqu'à la prochaine publication. Choisissez vos marchés en haut à droite."
+
 #, message
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
 msgstr "Le taux des fonds fédéraux est publié une fois par jour. Choisissez 1D ou plus."
@@ -5945,6 +5975,9 @@ msgstr "L'URL de la passerelle doit ressembler à https://localhost:5000"
 
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "La commande d'installation réessaie quand la connexion se coupe et télécharge ailleurs quand le dossier temporaire est plein."
+
+msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
+msgstr "L'aperçu des marchés et l'onglet Indices ont des graphiques : performance, meilleurs et pires, rotation, corrélation, valorisation et plus. Choisissez-en un à côté de la carte de chaleur."
 
 msgid "The other device runs a different version of Opentern. Update both, then try again."
 msgstr "L'autre appareil utilise une version différente d'Opentern. Mettez les deux à jour, puis réessayez."
@@ -6149,6 +6182,9 @@ msgstr "Transaction n°"
 
 msgid "Trade is on: click a bid to buy there, an ask to sell there. Paper trading only."
 msgstr "Trader est activé : cliquez sur une demande pour acheter là, sur une offre pour vendre là. Trading fictif uniquement."
+
+msgid "Trade marks as on TradingView"
+msgstr "Marques de trades comme sur TradingView"
 
 msgid "Trade {0} · {1}"
 msgstr "Transaction {0} · {1}"

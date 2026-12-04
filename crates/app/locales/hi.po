@@ -265,6 +265,9 @@ msgstr "औसत"
 msgid "About"
 msgstr "परिचय"
 
+msgid "About 150 more coins and tokenized stocks show their logo instead of a letter."
+msgstr "लगभग 150 और कॉइन और टोकनाइज़्ड शेयर अब अक्षर की जगह अपना लोगो दिखाते हैं।"
+
 msgid "About {0}"
 msgstr "{0} के बारे में"
 
@@ -466,6 +469,9 @@ msgstr "Opentern बंद रहते एक अलर्ट चला"
 
 msgid "An app password, not your login"
 msgstr "ऐप पासवर्ड, आपका लॉगिन नहीं"
+
+msgid "An economic calendar"
+msgstr "आर्थिक कैलेंडर"
 
 msgid "An empty list"
 msgstr "खाली सूची"
@@ -1107,6 +1113,9 @@ msgstr "चार्ट"
 
 msgid "Charts download their prices again when you open them. Older minute and hour bars may not come back: data sources only keep recent ones (Yahoo: about a week of 1-minute bars, 60 days of 15-minute). Muhurat and other special sessions recorded live won't come back either."
 msgstr "चार्ट खोलने पर भाव फिर डाउनलोड होते हैं। पुराने मिनट और घंटे के बार शायद वापस न आएँ: डेटा स्रोत केवल हाल के रखते हैं (Yahoo: 1 मिनट के बार लगभग एक सप्ताह, 15 मिनट के 60 दिन)। लाइव रिकॉर्ड किए मुहूर्त और अन्य विशेष सत्र भी वापस नहीं आएँगे।"
+
+msgid "Charts for markets and indices"
+msgstr "बाज़ारों और इंडेक्स के चार्ट"
 
 msgid "Charts, scripts and backtests. All on your own machine."
 msgstr "चार्ट, स्क्रिप्ट और बैकटेस्ट। सब आपकी अपनी मशीन पर।"
@@ -1980,8 +1989,14 @@ msgstr "प्रयास"
 msgid "Elder Force Index"
 msgstr "एल्डर फ़ोर्स इंडेक्स"
 
+msgid "Elliott and XABCD patterns"
+msgstr "Elliott और XABCD पैटर्न"
+
 msgid "Elliott correction wave (A-B-C)"
 msgstr "इलियट करेक्शन वेव (A-B-C)"
+
+msgid "Elliott corrections and triangles, and the XABCD harmonic pattern with its leg ratios, are in the Patterns tools."
+msgstr "Elliott करेक्शन और ट्रायंगल, और XABCD हार्मोनिक पैटर्न अपने अनुपातों के साथ, पैटर्न टूल्स में हैं।"
 
 msgid "Elliott impulse wave (1-2-3-4-5)"
 msgstr "इलियट इम्पल्स वेव (1-2-3-4-5)"
@@ -3471,6 +3486,9 @@ msgstr "चंद्र कलाएँ"
 msgid "More"
 msgstr "और"
 
+msgid "More logos"
+msgstr "और लोगो"
+
 msgid "More scripts run"
 msgstr "अब ज़्यादा स्क्रिप्ट चलती हैं"
 
@@ -3944,6 +3962,9 @@ msgstr "चालू"
 
 msgid "On Balance Volume"
 msgstr "ऑन बैलेंस वॉल्यूम"
+
+msgid "On a network that blocks market data, add a proxy in Settings → Data providers, or Opentern uses your computer's. A red notice shows if it stops answering."
+msgstr "अगर आपका नेटवर्क मार्केट डेटा रोकता है, तो सेटिंग्स → डेटा प्रदाता में प्रॉक्सी डालें, या Opentern आपके कंप्यूटर का प्रॉक्सी इस्तेमाल करेगा। उसके जवाब न देने पर लाल सूचना दिखती है।"
 
 msgid "On the chart"
 msgstr "चार्ट पर"
@@ -4494,6 +4515,9 @@ msgstr "गुण"
 
 msgid "Proxy"
 msgstr "प्रॉक्सी"
+
+msgid "Proxy support"
+msgstr "प्रॉक्सी सपोर्ट"
 
 msgid "Published by the New York Fed around 9:00 a.m. New York time, for the previous business day."
 msgstr "न्यूयॉर्क फ़ेड द्वारा न्यूयॉर्क समय के अनुसार लगभग सुबह 9:00 बजे, पिछले कारोबारी दिन के लिए प्रकाशित।"
@@ -5684,6 +5708,9 @@ msgstr "स्ट्रैटेजी लैब सेटिंग्स"
 msgid "Strategy Report"
 msgstr "स्ट्रैटेजी रिपोर्ट"
 
+msgid "Strategy entries are blue or red and exits magenta, with the order's name and quantity under each. Choose what shows in the strategy's Properties."
+msgstr "स्ट्रैटेजी की एंट्री नीली या लाल और एग्ज़िट मैजेंटा दिखती हैं, नीचे ऑर्डर का नाम और मात्रा के साथ। क्या दिखे, यह स्ट्रैटेजी की प्रॉपर्टीज़ में चुनें।"
+
 msgid "Strategy outperformance"
 msgstr "स्ट्रैटेजी का बेहतर प्रदर्शन"
 
@@ -5887,6 +5914,9 @@ msgstr "{combos} संयोजन हैं, ग्रिड की सीम�
 msgid "The + beside the indicator adds another, up to 15, each its own column with its own settings. Search the list, and hide the columns you don't need."
 msgstr "इंडिकेटर के पास का + एक और जोड़ता है, 15 तक, हर एक का अपना कॉलम और अपनी सेटिंग्स। सूची में खोजें, और जिन कॉलम की ज़रूरत नहीं उन्हें छिपाएँ।"
 
+msgid "The Calendar lists rate decisions, inflation, jobs and GDP releases beside market holidays, with a countdown to the next one. Pick your markets at its top right."
+msgstr "कैलेंडर में ब्याज दर फ़ैसले, महँगाई, रोज़गार और GDP के आँकड़े बाज़ार की छुट्टियों के साथ दिखते हैं, अगले वाले तक उलटी गिनती के साथ। ऊपर दाईं ओर अपने बाज़ार चुनें।"
+
 #, message
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
 msgstr "फ़ेड फ़ंड्स दर दिन में एक बार प्रकाशित होती है। 1D या उससे लंबा चुनें।"
@@ -5945,6 +5975,9 @@ msgstr "गेटवे URL https://localhost:5000 जैसा होना च
 
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "कनेक्शन टूटने पर इंस्टॉल कमांड फिर से कोशिश करता है, और अस्थायी फ़ोल्डर भर जाने पर कहीं और डाउनलोड करता है।"
+
+msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
+msgstr "मार्केट ओवरव्यू और इंडेक्स टैब में चार्ट आए: प्रदर्शन, सबसे आगे और पीछे, रोटेशन, सहसंबंध, मूल्यांकन और भी। हीटमैप के पास से चुनें।"
 
 msgid "The other device runs a different version of Opentern. Update both, then try again."
 msgstr "दूसरे डिवाइस पर Opentern का अलग संस्करण है। दोनों अपडेट करके फिर कोशिश करें।"
@@ -6149,6 +6182,9 @@ msgstr "ट्रेड सं."
 
 msgid "Trade is on: click a bid to buy there, an ask to sell there. Paper trading only."
 msgstr "ट्रेड चालू है: बिड पर क्लिक करें तो वहाँ खरीदें, आस्क पर तो वहाँ बेचें। सिर्फ़ पेपर ट्रेडिंग।"
+
+msgid "Trade marks as on TradingView"
+msgstr "TradingView जैसे ट्रेड निशान"
 
 msgid "Trade {0} · {1}"
 msgstr "ट्रेड {0} · {1}"

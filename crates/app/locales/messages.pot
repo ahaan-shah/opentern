@@ -265,6 +265,9 @@ msgstr ""
 msgid "About"
 msgstr ""
 
+msgid "About 150 more coins and tokenized stocks show their logo instead of a letter."
+msgstr ""
+
 msgid "About {0}"
 msgstr ""
 
@@ -465,6 +468,9 @@ msgid "An alert fired while Opentern was closed"
 msgstr ""
 
 msgid "An app password, not your login"
+msgstr ""
+
+msgid "An economic calendar"
 msgstr ""
 
 msgid "An empty list"
@@ -1106,6 +1112,9 @@ msgid "Charts"
 msgstr ""
 
 msgid "Charts download their prices again when you open them. Older minute and hour bars may not come back: data sources only keep recent ones (Yahoo: about a week of 1-minute bars, 60 days of 15-minute). Muhurat and other special sessions recorded live won't come back either."
+msgstr ""
+
+msgid "Charts for markets and indices"
 msgstr ""
 
 msgid "Charts, scripts and backtests. All on your own machine."
@@ -1980,7 +1989,13 @@ msgstr ""
 msgid "Elder Force Index"
 msgstr ""
 
+msgid "Elliott and XABCD patterns"
+msgstr ""
+
 msgid "Elliott correction wave (A-B-C)"
+msgstr ""
+
+msgid "Elliott corrections and triangles, and the XABCD harmonic pattern with its leg ratios, are in the Patterns tools."
 msgstr ""
 
 msgid "Elliott impulse wave (1-2-3-4-5)"
@@ -3471,6 +3486,9 @@ msgstr ""
 msgid "More"
 msgstr ""
 
+msgid "More logos"
+msgstr ""
+
 msgid "More scripts run"
 msgstr ""
 
@@ -3943,6 +3961,9 @@ msgid "On"
 msgstr ""
 
 msgid "On Balance Volume"
+msgstr ""
+
+msgid "On a network that blocks market data, add a proxy in Settings → Data providers, or Opentern uses your computer's. A red notice shows if it stops answering."
 msgstr ""
 
 msgid "On the chart"
@@ -4493,6 +4514,9 @@ msgid "Properties"
 msgstr ""
 
 msgid "Proxy"
+msgstr ""
+
+msgid "Proxy support"
 msgstr ""
 
 msgid "Published by the New York Fed around 9:00 a.m. New York time, for the previous business day."
@@ -5684,6 +5708,9 @@ msgstr ""
 msgid "Strategy Report"
 msgstr ""
 
+msgid "Strategy entries are blue or red and exits magenta, with the order's name and quantity under each. Choose what shows in the strategy's Properties."
+msgstr ""
+
 msgid "Strategy outperformance"
 msgstr ""
 
@@ -5887,6 +5914,9 @@ msgstr ""
 msgid "The + beside the indicator adds another, up to 15, each its own column with its own settings. Search the list, and hide the columns you don't need."
 msgstr ""
 
+msgid "The Calendar lists rate decisions, inflation, jobs and GDP releases beside market holidays, with a countdown to the next one. Pick your markets at its top right."
+msgstr ""
+
 #, message
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
 msgstr ""
@@ -5944,6 +5974,9 @@ msgid "The gateway URL should look like https://localhost:5000"
 msgstr ""
 
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
+msgstr ""
+
+msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr ""
 
 msgid "The other device runs a different version of Opentern. Update both, then try again."
@@ -6148,6 +6181,9 @@ msgid "Trade #"
 msgstr ""
 
 msgid "Trade is on: click a bid to buy there, an ask to sell there. Paper trading only."
+msgstr ""
+
+msgid "Trade marks as on TradingView"
 msgstr ""
 
 msgid "Trade {0} · {1}"

@@ -33,6 +33,57 @@ pub struct Notes {
 /// changed and why it helps, not how it works.
 pub const RELEASES: &[Notes] = &[
     Notes {
+        version: "0.3.16",
+        items: &[
+            Item {
+                icon: ph::CHART_PIE_SLICE,
+                title: nt!("Charts for markets and indices"),
+                body: nt!(
+                    "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::CALENDAR_DOTS,
+                title: nt!("An economic calendar"),
+                body: nt!(
+                    "The Calendar lists rate decisions, inflation, jobs and GDP releases beside market holidays, with a countdown to the next one. Pick your markets at its top right."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::GLOBE,
+                title: nt!("Proxy support"),
+                body: nt!(
+                    "On a network that blocks market data, add a proxy in Settings → Data providers, or Opentern uses your computer's. A red notice shows if it stops answering."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::ARROWS_DOWN_UP,
+                title: nt!("Trade marks as on TradingView"),
+                body: nt!(
+                    "Strategy entries are blue or red and exits magenta, with the order's name and quantity under each. Choose what shows in the strategy's Properties."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::SHAPES,
+                title: nt!("Elliott and XABCD patterns"),
+                body: nt!(
+                    "Elliott corrections and triangles, and the XABCD harmonic pattern with its leg ratios, are in the Patterns tools."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::IMAGE_SQUARE,
+                title: nt!("More logos"),
+                body: nt!("About 150 more coins and tokenized stocks show their logo instead of a letter."),
+                image: None,
+            },
+        ],
+    },
+    Notes {
         version: "0.3.15",
         items: &[
             Item {

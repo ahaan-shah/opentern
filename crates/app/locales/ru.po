@@ -265,6 +265,9 @@ msgstr "СР"
 msgid "About"
 msgstr "О программе"
 
+msgid "About 150 more coins and tokenized stocks show their logo instead of a letter."
+msgstr "Ещё около 150 монет и токенизированных акций показывают логотип вместо буквы."
+
 msgid "About {0}"
 msgstr "О {0}"
 
@@ -466,6 +469,9 @@ msgstr "Пока Opentern был закрыт, сработало оповеще
 
 msgid "An app password, not your login"
 msgstr "Пароль приложения, а не ваш обычный"
+
+msgid "An economic calendar"
+msgstr "Экономический календарь"
 
 msgid "An empty list"
 msgstr "Пустой список"
@@ -1107,6 +1113,9 @@ msgstr "Графики"
 
 msgid "Charts download their prices again when you open them. Older minute and hour bars may not come back: data sources only keep recent ones (Yahoo: about a week of 1-minute bars, 60 days of 15-minute). Muhurat and other special sessions recorded live won't come back either."
 msgstr "Графики заново загрузят цены при открытии. Старые минутные и часовые бары могут не вернуться: источники хранят только недавние (Yahoo: около недели минутных баров, 60 дней 15-минутных). Записанные вживую сессии Мухурат и другие особые сессии тоже не вернутся."
+
+msgid "Charts for markets and indices"
+msgstr "Графики рынков и индексов"
 
 msgid "Charts, scripts and backtests. All on your own machine."
 msgstr "Графики, скрипты и бэктесты. Всё на вашем компьютере."
@@ -1980,8 +1989,14 @@ msgstr "Усилие"
 msgid "Elder Force Index"
 msgstr "Индекс силы Элдера"
 
+msgid "Elliott and XABCD patterns"
+msgstr "Паттерны Эллиотта и XABCD"
+
 msgid "Elliott correction wave (A-B-C)"
 msgstr "Коррекционная волна Эллиотта (A-B-C)"
+
+msgid "Elliott corrections and triangles, and the XABCD harmonic pattern with its leg ratios, are in the Patterns tools."
+msgstr "Коррекции и треугольники Эллиотта, а также гармонический паттерн XABCD с соотношениями, есть в инструментах паттернов."
 
 msgid "Elliott impulse wave (1-2-3-4-5)"
 msgstr "Импульсная волна Эллиотта (1-2-3-4-5)"
@@ -3471,6 +3486,9 @@ msgstr "Фазы Луны"
 msgid "More"
 msgstr "Ещё"
 
+msgid "More logos"
+msgstr "Больше логотипов"
+
 msgid "More scripts run"
 msgstr "Работает больше скриптов"
 
@@ -3944,6 +3962,9 @@ msgstr "Вкл."
 
 msgid "On Balance Volume"
 msgstr "Балансовый объём"
+
+msgid "On a network that blocks market data, add a proxy in Settings → Data providers, or Opentern uses your computer's. A red notice shows if it stops answering."
+msgstr "Если сеть блокирует рыночные данные, добавьте прокси в Настройки → Поставщики данных, или Opentern возьмёт прокси компьютера. Красное уведомление появится, если он перестанет отвечать."
 
 msgid "On the chart"
 msgstr "На графике"
@@ -4494,6 +4515,9 @@ msgstr "Свойства"
 
 msgid "Proxy"
 msgstr "Прокси"
+
+msgid "Proxy support"
+msgstr "Поддержка прокси"
 
 msgid "Published by the New York Fed around 9:00 a.m. New York time, for the previous business day."
 msgstr "Публикуется ФРБ Нью-Йорка около 9:00 по нью-йоркскому времени за предыдущий рабочий день."
@@ -5684,6 +5708,9 @@ msgstr "Настройки лаборатории"
 msgid "Strategy Report"
 msgstr "Отчёт о стратегии"
 
+msgid "Strategy entries are blue or red and exits magenta, with the order's name and quantity under each. Choose what shows in the strategy's Properties."
+msgstr "Входы стратегии синие или красные, выходы пурпурные, под ними имя и объём ордера. Что показывать, выберите в свойствах стратегии."
+
 msgid "Strategy outperformance"
 msgstr "Превосходство стратегии"
 
@@ -5887,6 +5914,9 @@ msgstr "Это {combos} комбинаций, больше лимита сетк
 msgid "The + beside the indicator adds another, up to 15, each its own column with its own settings. Search the list, and hide the columns you don't need."
 msgstr "Кнопка + рядом с индикатором добавляет ещё один, до 15, каждый со своим столбцом и настройками. Ищите по списку и скрывайте ненужные столбцы."
 
+msgid "The Calendar lists rate decisions, inflation, jobs and GDP releases beside market holidays, with a countdown to the next one. Pick your markets at its top right."
+msgstr "Календарь показывает решения по ставкам, инфляцию, занятость и ВВП рядом с выходными биржами, с обратным отсчётом до ближайшего события. Выберите рынки справа вверху."
+
 #, message
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
 msgstr "Ставка по федеральным фондам публикуется раз в день. Выберите 1D или больше."
@@ -5945,6 +5975,9 @@ msgstr "URL шлюза должен быть вида https://localhost:5000"
 
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "Команда установки повторяет попытку при обрыве соединения и загружает в другое место, если временная папка заполнена."
+
+msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
+msgstr "Обзор рынка и вкладка «Индексы» получили графики: доходность, лидеры и аутсайдеры, ротация, корреляция, оценка и другое. Выберите рядом с тепловой картой."
 
 msgid "The other device runs a different version of Opentern. Update both, then try again."
 msgstr "На другом устройстве другая версия Opentern. Обновите обе и попробуйте снова."
@@ -6149,6 +6182,9 @@ msgstr "Сделка №"
 
 msgid "Trade is on: click a bid to buy there, an ask to sell there. Paper trading only."
 msgstr "Торговля включена: щёлкните по биду, чтобы купить там, по аску — чтобы продать там. Только бумажная торговля."
+
+msgid "Trade marks as on TradingView"
+msgstr "Метки сделок как в TradingView"
 
 msgid "Trade {0} · {1}"
 msgstr "Сделка {0} · {1}"

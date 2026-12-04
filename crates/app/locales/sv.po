@@ -265,6 +265,9 @@ msgstr "SNITT"
 msgid "About"
 msgstr "Om"
 
+msgid "About 150 more coins and tokenized stocks show their logo instead of a letter."
+msgstr "Omkring 150 fler kryptovalutor och tokeniserade aktier visar sin logotyp i stället för en bokstav."
+
 msgid "About {0}"
 msgstr "Om {0}"
 
@@ -466,6 +469,9 @@ msgstr "Ett larm utlöstes medan Opentern var stängt"
 
 msgid "An app password, not your login"
 msgstr "Ett applösenord, inte din inloggning"
+
+msgid "An economic calendar"
+msgstr "En ekonomisk kalender"
 
 msgid "An empty list"
 msgstr "En tom lista"
@@ -1107,6 +1113,9 @@ msgstr "Diagram"
 
 msgid "Charts download their prices again when you open them. Older minute and hour bars may not come back: data sources only keep recent ones (Yahoo: about a week of 1-minute bars, 60 days of 15-minute). Muhurat and other special sessions recorded live won't come back either."
 msgstr "Diagrammen laddar ner sina priser igen när du öppnar dem. Äldre minut- och timstaplar kommer kanske inte tillbaka: datakällor sparar bara de senaste (Yahoo: ungefär en vecka av 1-minutsstaplar, 60 dagar av 15-minuters). Muhurat och andra särskilda handelsdagar som spelats in live kommer inte heller tillbaka."
+
+msgid "Charts for markets and indices"
+msgstr "Diagram för marknader och index"
 
 msgid "Charts, scripts and backtests. All on your own machine."
 msgstr "Diagram, skript och backtester. Allt på din egen dator."
@@ -1980,8 +1989,14 @@ msgstr "Ansträngning"
 msgid "Elder Force Index"
 msgstr "Elders kraftindex"
 
+msgid "Elliott and XABCD patterns"
+msgstr "Elliott- och XABCD-mönster"
+
 msgid "Elliott correction wave (A-B-C)"
 msgstr "Elliott-korrigeringsvåg (A-B-C)"
+
+msgid "Elliott corrections and triangles, and the XABCD harmonic pattern with its leg ratios, are in the Patterns tools."
+msgstr "Elliottkorrektioner och trianglar, och det harmoniska XABCD-mönstret med sina kvoter, finns bland mönsterverktygen."
 
 msgid "Elliott impulse wave (1-2-3-4-5)"
 msgstr "Elliott-impulsvåg (1-2-3-4-5)"
@@ -3471,6 +3486,9 @@ msgstr "Månfaser"
 msgid "More"
 msgstr "Mer"
 
+msgid "More logos"
+msgstr "Fler logotyper"
+
 msgid "More scripts run"
 msgstr "Fler skript fungerar"
 
@@ -3944,6 +3962,9 @@ msgstr "På"
 
 msgid "On Balance Volume"
 msgstr "On Balance-volym"
+
+msgid "On a network that blocks market data, add a proxy in Settings → Data providers, or Opentern uses your computer's. A red notice shows if it stops answering."
+msgstr "På ett nätverk som blockerar marknadsdata lägger du till en proxy under Inställningar → Dataleverantörer, annars använder Opentern datorns. En röd notis visas om den slutar svara."
 
 msgid "On the chart"
 msgstr "I diagrammet"
@@ -4494,6 +4515,9 @@ msgstr "Egenskaper"
 
 msgid "Proxy"
 msgstr "Proxy"
+
+msgid "Proxy support"
+msgstr "Proxystöd"
 
 msgid "Published by the New York Fed around 9:00 a.m. New York time, for the previous business day."
 msgstr "Publiceras av New York Fed runt 9.00 New York-tid, för föregående bankdag."
@@ -5684,6 +5708,9 @@ msgstr "Inställningar för Strategilabbet"
 msgid "Strategy Report"
 msgstr "Strategirapport"
 
+msgid "Strategy entries are blue or red and exits magenta, with the order's name and quantity under each. Choose what shows in the strategy's Properties."
+msgstr "En strategis köp är blå eller röda och avslut magenta, med orderns namn och antal under. Välj vad som visas i strategins egenskaper."
+
 msgid "Strategy outperformance"
 msgstr "Strategins överavkastning"
 
@@ -5887,6 +5914,9 @@ msgstr "Det blir {combos} kombinationer, fler än rutnätets {MAX_GRID}. Minska 
 msgid "The + beside the indicator adds another, up to 15, each its own column with its own settings. Search the list, and hide the columns you don't need."
 msgstr "+ bredvid indikatorn lägger till en till, upp till 15, var och en med egen kolumn och egna inställningar. Sök i listan och dölj kolumner du inte behöver."
 
+msgid "The Calendar lists rate decisions, inflation, jobs and GDP releases beside market holidays, with a countdown to the next one. Pick your markets at its top right."
+msgstr "Kalendern visar räntebesked, inflation, jobb- och BNP-siffror bredvid börsernas helgdagar, med en nedräkning till nästa. Välj dina marknader uppe till höger."
+
 #, message
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
 msgstr "Fed funds-räntan publiceras en gång om dagen. Välj 1D eller längre."
@@ -5945,6 +5975,9 @@ msgstr "Gateway-URL:en ska se ut som https://localhost:5000"
 
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "Installationskommandot försöker igen när en anslutning bryts och laddar ned någon annanstans när den tillfälliga mappen är full."
+
+msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
+msgstr "Marknadsöversikten och fliken Index får diagram: utveckling, vinnare och förlorare, rotation, korrelation, värdering med mera. Välj ett bredvid värmekartan."
 
 msgid "The other device runs a different version of Opentern. Update both, then try again."
 msgstr "Den andra enheten kör en annan version av Opentern. Uppdatera båda och försök igen."
@@ -6149,6 +6182,9 @@ msgstr "Affär nr"
 
 msgid "Trade is on: click a bid to buy there, an ask to sell there. Paper trading only."
 msgstr "Handla är på: klicka på ett köpbud för att köpa där, ett säljbud för att sälja där. Bara pappershandel."
+
+msgid "Trade marks as on TradingView"
+msgstr "Affärsmarkeringar som på TradingView"
 
 msgid "Trade {0} · {1}"
 msgstr "Affär {0} · {1}"

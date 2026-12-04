@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.16 (2026-12-05)
+
+Charts for markets and indices, an economic calendar, proxy support (the agent panel too), TradingView-style trade marks for strategies, new Elliott and XABCD patterns, and logos for about 150 more coins and tokenized stocks.
 
 ### New
 - **Charts for markets and indices.** The market overview and the Indices tab get a chart picker: **Performance** (lines from the same start), **Leaders and laggards** (ranked bars), **Returns by period** (every period at once), **Rotation** (relative rotation: who's leading, weakening, lagging or improving), **Correlation**, **Valuation** (P/E, EV/EBITDA or a margin against the change, sized by market cap) and **Contribution** (who moved the total). In the market overview they compare sectors, or a sector's stocks once you zoom into it; the heatmap is a button beside the picker. On an index they compare its members; in Compare, the indices (the two share the chart picked). **All** shows every chart at once as small cards; click one to open it. Table stays one click away. Hover anything for its numbers, click it to open it; hover a hidden name in Performance's list to see its line without adding it.

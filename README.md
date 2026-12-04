@@ -207,7 +207,7 @@ What the script does on each platform:
 - **macOS:** installs `Opentern.app` (universal, Apple Silicon + Intel) into `/Applications`.
 
 The script checks every download against the release's `SHA256SUMS`. To pin a
-version, set `OPENTERN_VERSION=0.3.15`.
+version, set `OPENTERN_VERSION=0.3.16`.
 
 Or download `Opentern-macos-universal.dmg` from the
 [latest release](https://github.com/ahaan-shah/opentern/releases/latest), open it
