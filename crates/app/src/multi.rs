@@ -339,6 +339,9 @@ pub struct Multi {
     /// The crosshair on whichever chart the pointer is over: its time, and
     /// the price under it (none on an indicator's pane).
     pub cross: Option<(i64, Option<f64>)>,
+    /// The symbol of the chart that crosshair is on: only charts of the
+    /// same symbol mirror its price (on another, it would mean nothing).
+    pub cross_symbol: String,
     /// What was last pushed to the others: the leader, its (right-edge
     /// time, visible span) and every chart's plot width (a resize re-syncs).
     last_view: Option<(usize, i64, i64, Vec<u32>)>,
@@ -648,20 +651,28 @@ impl App {
             } else {
                 None
             };
+            let leader = self.multi.cross_symbol.clone();
             let hover = self
                 .with_slot(i, |a| {
-                    a.chart_ui.sync_cross = sync;
+                    let same = a.chart.symbol.id == leader;
+                    a.chart_ui.sync_cross = sync.map(|(t, price)| (t, price.filter(|_| same)));
                     a.chart_cell(ui, t, *cell, i);
-                    a.chart_ui.hover_time.map(|t| (t, a.chart_ui.hover_price))
+                    a.chart_ui
+                        .hover_time
+                        .map(|t| ((t, a.chart_ui.hover_price), a.chart.symbol.id.clone()))
                 })
                 .flatten();
             if over == Some(i) {
                 cross = hover;
             }
         }
+        let (cross, symbol) = cross.unzip();
         if self.multi.cross != cross {
             self.multi.cross = cross;
             ui.ctx().request_repaint();
+        }
+        if let Some(symbol) = symbol {
+            self.multi.cross_symbol = symbol;
         }
         // The active chart's outline (none when it's shown alone).
         if let Some(r) = cells.get(self.active).filter(|_| self.multi.maximized.is_none()) {

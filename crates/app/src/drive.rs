@@ -2947,6 +2947,18 @@ mod formula_tests {
             Some((t, Some(price))),
             "the next chart mirrors the line, price and all"
         );
+        // Another symbol on it: the time still, its price line no (the
+        // number would mean nothing on that chart).
+        let other = opentern_core::starter_watchlist()
+            .into_iter()
+            .find(|s| s.id != d.app.chart.symbol.id)
+            .unwrap();
+        d.app.with_slot(1, |a| a.open_symbol(other));
+        d.move_to(pos2(full.left() + full.width() * 0.25, full.center().y + 4.0));
+        d.frame(vec![]);
+        d.frame(vec![]);
+        let mirrored = d.app.with_slot(1, |a| a.chart_ui.sync_cross).flatten();
+        assert!(matches!(mirrored, Some((_, None))), "{mirrored:?}");
     }
 
     #[test]
