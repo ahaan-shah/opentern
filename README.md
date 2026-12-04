@@ -209,8 +209,12 @@ What the script does on each platform:
 The script checks every download against the release's `SHA256SUMS`. To pin a
 version, set `OPENTERN_VERSION=0.3.15`.
 
-The app isn't notarized yet. If macOS refuses to open it the first time,
-right-click the app and choose **Open**, or run
+Or download `Opentern-macos-universal.dmg` from the
+[latest release](https://github.com/ahaan-shah/opentern/releases/latest), open it
+and drag Opentern into Applications.
+
+The app isn't notarized yet. If macOS refuses to open it the first time, go to
+System Settings → Privacy & Security and click **Open Anyway**, or run
 `xattr -dr com.apple.quarantine /Applications/Opentern.app`.
 
 ### Windows (one line)

@@ -86,7 +86,9 @@ function pick(os) {
   document.querySelectorAll(".installer [data-os]:not(button)").forEach((el) => (el.hidden = el.dataset.os !== os));
 }
 document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => pick(b.dataset.os)));
-if (/Win/i.test(navigator.userAgentData?.platform || navigator.platform || navigator.userAgent)) pick("win");
+const platform = navigator.userAgentData?.platform || navigator.platform || navigator.userAgent;
+if (/Win/i.test(platform)) pick("win");
+else if (/Mac/i.test(platform)) pick("mac");
 
 document.querySelectorAll(".copy").forEach((btn) => {
   btn.addEventListener("click", async () => {

@@ -116,10 +116,16 @@
   <p class="sub reveal">Paste this into a terminal. It downloads the latest release, checks it, and puts Opentern in your apps.</p>
   <div class="installer reveal">
     <div class="seg" role="tablist" aria-label="Platform">
-      <button role="tab" data-os="unix" aria-selected="true">Linux &amp; macOS</button>
+      <button role="tab" data-os="linux" aria-selected="true">Linux</button>
+      <button role="tab" data-os="mac" aria-selected="false">macOS</button>
       <button role="tab" data-os="win" aria-selected="false">Windows</button>
     </div>
-    <div class="cmd" data-os="unix">
+    <div class="cmd" data-os="linux">
+      <span class="prompt">$</span>
+      <code>curl -fsSL https://raw.githubusercontent.com/ahaan-shah/opentern/main/install.sh | sh</code>
+      <button class="copy" type="button">Copy</button>
+    </div>
+    <div class="cmd" data-os="mac" hidden>
       <span class="prompt">$</span>
       <code>curl -fsSL https://raw.githubusercontent.com/ahaan-shah/opentern/main/install.sh | sh</code>
       <button class="copy" type="button">Copy</button>
@@ -129,14 +135,20 @@
       <code>irm https://raw.githubusercontent.com/ahaan-shah/opentern/main/install.ps1 | iex</code>
       <button class="copy" type="button">Copy</button>
     </div>
-    <p class="note" data-os="unix">Paste this in your terminal</p>
+    <p class="note" data-os="linux">Paste this in your terminal</p>
+    <p class="note" data-os="mac" hidden>Paste this in Terminal</p>
     <p class="note" data-os="win" hidden>Paste this in PowerShell</p>
+    <div class="direct" data-os="mac" hidden>
+      <p>If you prefer downloading directly, open the <code>.dmg</code> and drag Opentern into Applications. It runs on Apple Silicon and Intel Macs.</p>
+      <a class="btn primary" href="https://github.com/ahaan-shah/opentern/releases/latest/download/Opentern-macos-universal.dmg" download><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M10 3v10m0 0-4-4m4 4 4-4M4 16.5h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Download Opentern-macos-universal.dmg</a>
+      <p class="first-open">The app isn’t notarized by Apple yet, so the first time macOS won’t open it: go to System Settings → Privacy &amp; Security and click <strong>Open Anyway</strong>.</p>
+    </div>
     <div class="direct" data-os="win" hidden>
       <p>If you prefer downloading directly, you can install the <code>.exe</code> and set it up the way you’re used to on Windows.</p>
       <a class="btn primary" href="https://github.com/ahaan-shah/opentern/releases/latest/download/Opentern-windows-setup.exe" download><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M10 3v10m0 0-4-4m4 4 4-4M4 16.5h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Download Opentern-windows-setup.exe</a>
     </div>
   </div>
-  <p class="fine reveal">Portable archives, ARM builds and the macOS disk image are on the <a href="https://github.com/ahaan-shah/opentern/releases/latest">latest release</a>.</p>
+  <p class="fine reveal">Portable archives and ARM builds are on the <a href="https://github.com/ahaan-shah/opentern/releases/latest">latest release</a>.</p>
 </section>
 
 <section id="markets" class="solo">
