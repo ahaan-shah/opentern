@@ -5337,6 +5337,9 @@ msgstr "シグナル線のMAタイプ"
 msgid "Signal Smoothing"
 msgstr "シグナルの平滑化"
 
+msgid "Signal labels"
+msgstr "シグナルラベル"
+
 msgid "Signal line"
 msgstr "シグナル線"
 
@@ -6092,6 +6095,9 @@ msgstr "トレード"
 
 msgid "Trades analysis"
 msgstr "トレード分析"
+
+msgid "Trades on chart"
+msgstr "チャート上の取引"
 
 msgid "Trading Sessions"
 msgstr "取引セッション"

@@ -5337,6 +5337,9 @@ msgstr "Signallinjens medelvärdestyp"
 msgid "Signal Smoothing"
 msgstr "Signalutjämning"
 
+msgid "Signal labels"
+msgstr "Signaletiketter"
+
 msgid "Signal line"
 msgstr "Signallinje"
 
@@ -6092,6 +6095,9 @@ msgstr "Affärer"
 
 msgid "Trades analysis"
 msgstr "Affärsanalys"
+
+msgid "Trades on chart"
+msgstr "Affärer i diagrammet"
 
 msgid "Trading Sessions"
 msgstr "Handelssessioner"

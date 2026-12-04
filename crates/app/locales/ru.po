@@ -5337,6 +5337,9 @@ msgstr "Тип средней сигнальной линии"
 msgid "Signal Smoothing"
 msgstr "Сглаживание сигнала"
 
+msgid "Signal labels"
+msgstr "Метки сигналов"
+
 msgid "Signal line"
 msgstr "Сигнальная линия"
 
@@ -6092,6 +6095,9 @@ msgstr "Сделки"
 
 msgid "Trades analysis"
 msgstr "Анализ сделок"
+
+msgid "Trades on chart"
+msgstr "Сделки на графике"
 
 msgid "Trading Sessions"
 msgstr "Торговые сессии"

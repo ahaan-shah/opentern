@@ -1172,6 +1172,7 @@ mod tests {
             id: "L".into(),
             comment: String::new(),
             exit: false,
+            reversal_close: None,
         });
         let c = Curves::new(&b, &bars);
         let start = c.start(true) as usize;
@@ -1205,6 +1206,7 @@ mod tests {
             id: "L".into(),
             comment: String::new(),
             exit: false,
+            reversal_close: None,
         });
         let bars: Vec<Bar> = (0..100).map(|i| bar(i, 1.0, 1.0)).collect();
         let c = Curves::new(&b, &bars);

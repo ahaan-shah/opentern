@@ -5337,6 +5337,9 @@ msgstr "Type de moyenne de la ligne de signal"
 msgid "Signal Smoothing"
 msgstr "Lissage du signal"
 
+msgid "Signal labels"
+msgstr "Étiquettes de signal"
+
 msgid "Signal line"
 msgstr "Ligne de signal"
 
@@ -6092,6 +6095,9 @@ msgstr "Transactions"
 
 msgid "Trades analysis"
 msgstr "Analyse des transactions"
+
+msgid "Trades on chart"
+msgstr "Transactions sur le graphique"
 
 msgid "Trading Sessions"
 msgstr "Séances de négociation"

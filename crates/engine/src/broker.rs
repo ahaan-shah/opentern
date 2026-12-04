@@ -375,6 +375,9 @@ pub struct Fill {
     pub comment: String,
     /// True for exits (closing fills).
     pub exit: bool,
+    /// For an opening reversal leg, the index of its closing fill in the broker's fill log.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reversal_close: Option<usize>,
 }
 
 /// `strategy.risk.*` rules, and what they've led to.
@@ -424,8 +427,8 @@ struct BarExecution {
     on_close: bool,
     /// Orders created or changed at this point cannot execute here.
     deferred: Vec<(String, OrderKind)>,
-    /// The opening leg of a reversal after the closing leg has filled.
-    reversal: Option<(Order, f64)>,
+    /// The opening leg and the fill index of its already executed closing leg.
+    reversal: Option<(Order, f64, usize)>,
     /// Orders carried into a bar fill at its open before the open tick, so
     /// orders their callbacks send can still fill on that tick (TradingView,
     /// the closing_tick oracle: a market close sent from the entry's fill
@@ -831,7 +834,7 @@ impl Broker {
     }
 
     /// Opens or adds to a position; returns the quantity filled.
-    fn open(&mut self, o: &Order, qty: f64, price: f64) -> f64 {
+    fn open(&mut self, o: &Order, qty: f64, price: f64, reversal_close: Option<usize>) -> f64 {
         if qty <= 0.0 || !qty.is_finite() {
             return 0.0;
         }
@@ -862,6 +865,7 @@ impl Broker {
             id: o.id.clone(),
             comment: o.comment.clone(),
             exit: false,
+            reversal_close,
         });
         qty
     }
@@ -936,6 +940,7 @@ impl Broker {
                 id: exit_id.to_string(),
                 comment: comment.to_string(),
                 exit: true,
+                reversal_close: None,
             });
         }
         sold
@@ -952,10 +957,10 @@ impl Broker {
     /// Executes an entry/order/close that has triggered at `price`;
     /// returns the quantity filled.
     fn execute(&mut self, o: &Order, price: f64) -> f64 {
-        self.execute_at_price(o, self.fill_price(o, price))
+        self.execute_at_price(o, self.fill_price(o, price), None)
     }
 
-    fn execute_at_price(&mut self, o: &Order, p: f64) -> f64 {
+    fn execute_at_price(&mut self, o: &Order, p: f64, reversal_close: Option<usize>) -> f64 {
         match o.kind {
             OrderKind::Close => {
                 let open = self.open_qty(&o.id);
@@ -983,6 +988,7 @@ impl Broker {
                     }
                     return 0.0;
                 }
+                let close_index = self.fills.len();
                 let mut filled = 0.0;
                 if opposite {
                     // Reverse: close everything first.
@@ -999,11 +1005,13 @@ impl Broker {
                 if let Some(max) = self.risk.max_position_size {
                     qty = qty.min(max - self.position_size().abs());
                 }
-                filled + self.open(o, qty, p)
+                let reversal_close = (filled > 0.0).then_some(close_index).or(reversal_close);
+                filled + self.open(o, qty, p, reversal_close)
             }
             OrderKind::Order => {
                 let pos = self.position_size();
                 let mut qty = o.qty.unwrap_or_else(|| self.default_qty(p));
+                let close_index = self.fills.len();
                 let mut filled = 0.0;
                 // Against the position, an order reduces it first.
                 if (pos > 0.0 && !o.long) || (pos < 0.0 && o.long) {
@@ -1012,7 +1020,8 @@ impl Broker {
                     qty -= q;
                 }
                 if qty > 1e-12 {
-                    filled += self.open(o, qty, p);
+                    let reversal_close = (filled > 0.0).then_some(close_index).or(reversal_close);
+                    filled += self.open(o, qty, p, reversal_close);
                 }
                 filled
             }
@@ -1444,10 +1453,10 @@ impl Broker {
     fn advance_within_bar(&mut self, cursor: &mut BarExecution) -> bool {
         let mut filled_here = false;
         loop {
-            if let Some((order, price)) = cursor.reversal.take()
+            if let Some((order, price, close_index)) = cursor.reversal.take()
                 && !self.halted()
             {
-                let filled = self.execute_at_price(&order, price);
+                let filled = self.execute_at_price(&order, price, Some(close_index));
                 Self::oca(&order, filled, &mut self.pending);
                 if filled > 0.0 {
                     return true;
@@ -1505,10 +1514,10 @@ impl Broker {
                     // script never sees the flat position between the legs
                     // (TradingView, shared_tick oracle). Risk rules still
                     // apply after the closing leg.
-                    if let Some((order, price)) = cursor.reversal.take() {
+                    if let Some((order, price, close_index)) = cursor.reversal.take() {
                         self.check_risk(cursor.price);
                         if !self.halted() {
-                            let opened = self.execute_at_price(&order, price);
+                            let opened = self.execute_at_price(&order, price, Some(close_index));
                             Self::oca(&order, opened, &mut self.pending);
                         }
                     }
@@ -1584,21 +1593,22 @@ impl Broker {
                 OrderKind::Order => order.qty.unwrap_or_else(|| self.default_qty(execution_price)),
                 _ => pos.abs(),
             };
+            let close_index = self.fills.len();
             let closed = self.close("", qty.min(pos.abs()), execution_price, &order.id, &order.comment);
             if closed > 0.0 {
                 if order.kind == OrderKind::Entry {
                     if self.props.allow_entry_in.is_none_or(|long| long == order.long) {
-                        cursor.reversal = Some((order.clone(), execution_price));
+                        cursor.reversal = Some((order.clone(), execution_price, close_index));
                     }
                 } else if qty - closed > 1e-12 {
                     let mut rest = order.clone();
                     rest.qty = Some(qty - closed);
-                    cursor.reversal = Some((rest, execution_price));
+                    cursor.reversal = Some((rest, execution_price, close_index));
                 }
                 return closed;
             }
         }
-        self.execute_at_price(order, execution_price)
+        self.execute_at_price(order, execution_price, None)
     }
 
     fn track_extremes(&mut self, eq: f64) {
