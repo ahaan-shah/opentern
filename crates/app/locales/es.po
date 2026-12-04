@@ -1915,6 +1915,12 @@ msgstr "Longitud de la EMA"
 msgid "EOM"
 msgstr ""
 
+msgid "EPS estimate {0}"
+msgstr "EPS estimado {0}"
+
+msgid "EPS {0}"
+msgstr "EPS {0}"
+
 msgid "EV/EBITDA"
 msgstr ""
 
@@ -1935,6 +1941,9 @@ msgstr "Festivo bancario de mayo"
 
 msgid "Early close"
 msgstr "Cierre anticipado"
+
+msgid "Earnings"
+msgstr "Resultados"
 
 msgid "Earnings {0}\nReported EPS {1}\nEstimate {2}"
 msgstr "Resultados {0}\nBPA publicado {1}\nEstimación {2}"
@@ -2053,6 +2062,12 @@ msgstr "Capital"
 msgid "Eraser"
 msgstr "Borrador"
 
+msgid "Est. {0}"
+msgstr "Est. {0}"
+
+msgid "Estimate {0}"
+msgstr "Estimación {0}"
+
 msgid "Euronext Paris"
 msgstr ""
 
@@ -2092,9 +2107,6 @@ msgstr "Cada vez"
 #, message
 msgid "Everything else came in, but this computer can't save these scripts: {0}. Rename them on the other device and export again."
 msgstr "Todo lo demás se importó, pero este equipo no puede guardar estos scripts: {0}. Cámbiales el nombre en el otro dispositivo y exporta de nuevo."
-
-msgid "Ex-date"
-msgstr "Fecha ex"
 
 msgid "Exact prices and dates for drawings"
 msgstr "Precios y fechas exactos para los dibujos"
@@ -3691,6 +3703,9 @@ msgstr "No hay datos fundamentales para este mercado."
 
 msgid "No daily history for this symbol."
 msgstr "No hay historial diario de este símbolo."
+
+msgid "No dividends, splits or earnings"
+msgstr "Sin dividendos, splits ni resultados"
 
 msgid "No false gaps after splits"
 msgstr "Sin huecos falsos tras los splits"
@@ -7022,6 +7037,9 @@ msgstr "{0} días"
 
 msgid "{0} dividend"
 msgstr "Dividendo de {0}"
+
+msgid "{0} earnings"
+msgstr "Resultados de {0}"
 
 msgid "{0} h {1} min"
 msgstr "{0} h {1} min"

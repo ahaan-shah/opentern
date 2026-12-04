@@ -1915,6 +1915,12 @@ msgstr "EMA लंबाई"
 msgid "EOM"
 msgstr ""
 
+msgid "EPS estimate {0}"
+msgstr "EPS अनुमान {0}"
+
+msgid "EPS {0}"
+msgstr "EPS {0}"
+
 msgid "EV/EBITDA"
 msgstr ""
 
@@ -1935,6 +1941,9 @@ msgstr "मई का बैंक अवकाश"
 
 msgid "Early close"
 msgstr "जल्दी बंद"
+
+msgid "Earnings"
+msgstr "नतीजे"
 
 msgid "Earnings {0}\nReported EPS {1}\nEstimate {2}"
 msgstr "नतीजे {0}\nघोषित EPS {1}\nअनुमान {2}"
@@ -2053,6 +2062,12 @@ msgstr "इक्विटी"
 msgid "Eraser"
 msgstr "रबर"
 
+msgid "Est. {0}"
+msgstr "अनु. {0}"
+
+msgid "Estimate {0}"
+msgstr "अनुमान {0}"
+
 msgid "Euronext Paris"
 msgstr ""
 
@@ -2092,9 +2107,6 @@ msgstr "हर बार"
 #, message
 msgid "Everything else came in, but this computer can't save these scripts: {0}. Rename them on the other device and export again."
 msgstr "बाकी सब आ गया, पर यह कंप्यूटर ये स्क्रिप्ट नहीं सहेज सकता: {0}। दूसरे डिवाइस पर नाम बदलकर फिर निर्यात करें।"
-
-msgid "Ex-date"
-msgstr "एक्स-डेट"
 
 msgid "Exact prices and dates for drawings"
 msgstr "ड्रॉइंग के लिए सटीक भाव और तारीख"
@@ -3691,6 +3703,9 @@ msgstr "इस बाज़ार के लिए कंपनी फ़ंड�
 
 msgid "No daily history for this symbol."
 msgstr "इस सिंबल का दैनिक इतिहास नहीं है।"
+
+msgid "No dividends, splits or earnings"
+msgstr "कोई डिविडेंड, स्प्लिट या नतीजे नहीं"
 
 msgid "No false gaps after splits"
 msgstr "स्प्लिट के बाद कोई झूठा गैप नहीं"
@@ -7022,6 +7037,9 @@ msgstr "{0} दिन"
 
 msgid "{0} dividend"
 msgstr "{0} डिविडेंड"
+
+msgid "{0} earnings"
+msgstr "{0} के नतीजे"
 
 msgid "{0} h {1} min"
 msgstr "{0} घं {1} मि"

@@ -1283,14 +1283,18 @@ mod tests {
         let f = file_in(from.path());
         export(from.path(), &Item::ALL, &f).unwrap();
         let seed = std::fs::read(&f).unwrap();
-        let to = tempfile::tempdir().unwrap();
-        let outside = to.path().parent().unwrap().to_path_buf();
+        // The workspace in a folder of its own, so other programs' temp
+        // files never count as written next to it.
+        let room = tempfile::tempdir().unwrap();
+        let outside = room.path().to_path_buf();
+        let to = outside.join("workspace");
+        std::fs::create_dir_all(&to).unwrap();
         let before: Vec<_> = std::fs::read_dir(&outside)
             .unwrap()
             .flatten()
             .map(|e| e.file_name())
             .collect();
-        let probe = to.path().join("probe.opentern");
+        let probe = to.as_path().join("probe.opentern");
         // Imports touch the database: a fifth of the usual rounds.
         let rounds = (crate::fuzzing::rounds() / 5).max(50);
         // SAFETY: only read by this test's fuzz run.
@@ -1298,7 +1302,7 @@ mod tests {
         crate::fuzzing::bytes_target("import file", &seed, |b| {
             std::fs::write(&probe, b).unwrap();
             let _ = inspect(&probe);
-            let _ = apply(to.path(), &probe, &Item::ALL, Mode::Merge);
+            let _ = apply(to.as_path(), &probe, &Item::ALL, Mode::Merge);
         });
         // Byte flips mostly break the zip's own checksums; a hostile file is
         // a good zip with bad contents: mutate what's inside and re-zip.
@@ -1355,7 +1359,7 @@ mod tests {
             std::fs::write(&probe, b).unwrap();
             let ok = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 let _ = inspect(&probe);
-                apply(to.path(), &probe, &Item::ALL, Mode::Merge)
+                apply(to.as_path(), &probe, &Item::ALL, Mode::Merge)
             }));
             match ok {
                 Ok(Ok(())) => applied += 1,

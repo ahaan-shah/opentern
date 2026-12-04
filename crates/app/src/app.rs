@@ -556,6 +556,13 @@ impl App {
             } else if let Some(m) = part.strip_prefix("claude:") {
                 self.layout.widget = Some(crate::shell::Widget::Claude);
                 self.still_claude = Some(m.to_string());
+            } else if let Some(v) = part.strip_prefix("calendar:") {
+                // The Calendar's view: upcoming, holidays or symbol.
+                self.side.cal_tab = match v {
+                    "holidays" => crate::side::CalTab::Holidays,
+                    "symbol" => crate::side::CalTab::Symbol,
+                    _ => crate::side::CalTab::Upcoming,
+                };
             } else if let Some(w) = part.strip_prefix("widget:") {
                 self.layout.widget = crate::shell::Widget::ALL.into_iter().find(|x| {
                     let w = w.to_lowercase();

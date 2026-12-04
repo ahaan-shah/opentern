@@ -1915,6 +1915,12 @@ msgstr "Длина EMA"
 msgid "EOM"
 msgstr ""
 
+msgid "EPS estimate {0}"
+msgstr "Прогноз EPS {0}"
+
+msgid "EPS {0}"
+msgstr "EPS {0}"
+
 msgid "EV/EBITDA"
 msgstr ""
 
@@ -1935,6 +1941,9 @@ msgstr "Майский банковский выходной"
 
 msgid "Early close"
 msgstr "Раннее закрытие"
+
+msgid "Earnings"
+msgstr "Отчётность"
 
 msgid "Earnings {0}\nReported EPS {1}\nEstimate {2}"
 msgstr "Отчёт {0}\nEPS факт {1}\nПрогноз {2}"
@@ -2053,6 +2062,12 @@ msgstr "Капитал"
 msgid "Eraser"
 msgstr "Ластик"
 
+msgid "Est. {0}"
+msgstr "Прогн. {0}"
+
+msgid "Estimate {0}"
+msgstr "Прогноз {0}"
+
 msgid "Euronext Paris"
 msgstr ""
 
@@ -2092,9 +2107,6 @@ msgstr "Каждый раз"
 #, message
 msgid "Everything else came in, but this computer can't save these scripts: {0}. Rename them on the other device and export again."
 msgstr "Остальное импортировано, но этот компьютер не может сохранить эти скрипты: {0}. Переименуйте их на другом устройстве и экспортируйте снова."
-
-msgid "Ex-date"
-msgstr "Экс-дата"
 
 msgid "Exact prices and dates for drawings"
 msgstr "Точные цены и даты для рисунков"
@@ -3691,6 +3703,9 @@ msgstr "Для этого рынка нет фундаментальных да�
 
 msgid "No daily history for this symbol."
 msgstr "Нет дневной истории по этому символу."
+
+msgid "No dividends, splits or earnings"
+msgstr "Нет дивидендов, сплитов и отчётности"
 
 msgid "No false gaps after splits"
 msgstr "Без ложных разрывов после сплитов"
@@ -7022,6 +7037,9 @@ msgstr "{0} дн."
 
 msgid "{0} dividend"
 msgstr "Дивиденд {0}"
+
+msgid "{0} earnings"
+msgstr "Отчётность {0}"
 
 msgid "{0} h {1} min"
 msgstr "{0} ч {1} мин"

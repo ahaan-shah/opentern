@@ -1915,6 +1915,12 @@ msgstr ""
 msgid "EOM"
 msgstr ""
 
+msgid "EPS estimate {0}"
+msgstr ""
+
+msgid "EPS {0}"
+msgstr ""
+
 msgid "EV/EBITDA"
 msgstr ""
 
@@ -1934,6 +1940,9 @@ msgid "Early May Bank Holiday"
 msgstr ""
 
 msgid "Early close"
+msgstr ""
+
+msgid "Earnings"
 msgstr ""
 
 msgid "Earnings {0}\nReported EPS {1}\nEstimate {2}"
@@ -2053,6 +2062,12 @@ msgstr ""
 msgid "Eraser"
 msgstr ""
 
+msgid "Est. {0}"
+msgstr ""
+
+msgid "Estimate {0}"
+msgstr ""
+
 msgid "Euronext Paris"
 msgstr ""
 
@@ -2091,9 +2106,6 @@ msgstr ""
 
 #, message
 msgid "Everything else came in, but this computer can't save these scripts: {0}. Rename them on the other device and export again."
-msgstr ""
-
-msgid "Ex-date"
 msgstr ""
 
 msgid "Exact prices and dates for drawings"
@@ -3690,6 +3702,9 @@ msgid "No company fundamentals for this market."
 msgstr ""
 
 msgid "No daily history for this symbol."
+msgstr ""
+
+msgid "No dividends, splits or earnings"
 msgstr ""
 
 msgid "No false gaps after splits"
@@ -7021,6 +7036,9 @@ msgid "{0} days"
 msgstr ""
 
 msgid "{0} dividend"
+msgstr ""
+
+msgid "{0} earnings"
 msgstr ""
 
 msgid "{0} h {1} min"

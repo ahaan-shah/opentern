@@ -3295,6 +3295,27 @@ fn draw_execution_marks(
     }
 }
 
+/// One dividend (`D`), split (`S`) or earnings (`E` beat, `m` missed, `e`
+/// to come) disc, as on TradingView; the Calendar draws the same.
+pub(crate) fn corporate_mark(p: &Painter, center: Pos2, r: f32, kind: char) {
+    let col = match kind {
+        'D' => Color32::from_rgb(0x00, 0x89, 0x7B),
+        'S' => Color32::from_rgb(0xFF, 0x98, 0x00),
+        'E' => Color32::from_rgb(0x08, 0x99, 0x81),
+        'm' => Color32::from_rgb(0xF2, 0x36, 0x45),
+        _ => Color32::from_rgb(0x78, 0x7B, 0x86),
+    };
+    let kind = if matches!(kind, 'e' | 'm') { 'E' } else { kind };
+    p.circle_filled(center, r, col);
+    p.text(
+        center,
+        Align2::CENTER_CENTER,
+        kind.to_string(),
+        egui::FontId::proportional(r * 1.36),
+        Color32::WHITE,
+    );
+}
+
 /// Dividends (D), splits (S) and earnings (E) along the bottom of the
 /// price pane, as on TradingView, with the details on hover.
 #[allow(clippy::too_many_arguments)]
@@ -3400,22 +3421,7 @@ fn draw_corporate(
         if center.x < rect.left() || center.x > rect.right() {
             continue;
         }
-        let col = match kind {
-            'D' => Color32::from_rgb(0x00, 0x89, 0x7B),
-            'S' => Color32::from_rgb(0xFF, 0x98, 0x00),
-            'E' => Color32::from_rgb(0x08, 0x99, 0x81),
-            'm' => Color32::from_rgb(0xF2, 0x36, 0x45),
-            _ => Color32::from_rgb(0x78, 0x7B, 0x86),
-        };
-        let kind = if matches!(kind, 'e' | 'm') { 'E' } else { kind };
-        p.circle_filled(center, r, col);
-        p.text(
-            center,
-            Align2::CENTER_CENTER,
-            kind.to_string(),
-            egui::FontId::proportional(9.5),
-            Color32::WHITE,
-        );
+        corporate_mark(p, center, r, kind);
         if hover.is_some_and(|h| h.distance(center) <= r + 2.0) {
             tip = Some(text);
         }

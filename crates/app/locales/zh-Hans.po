@@ -1915,6 +1915,12 @@ msgstr "EMA 长度"
 msgid "EOM"
 msgstr ""
 
+msgid "EPS estimate {0}"
+msgstr "EPS 预期 {0}"
+
+msgid "EPS {0}"
+msgstr "EPS {0}"
+
 msgid "EV/EBITDA"
 msgstr ""
 
@@ -1935,6 +1941,9 @@ msgstr "五月初银行假日"
 
 msgid "Early close"
 msgstr "提前收市"
+
+msgid "Earnings"
+msgstr "财报"
 
 msgid "Earnings {0}\nReported EPS {1}\nEstimate {2}"
 msgstr "财报 {0}\n实际 EPS {1}\n预期 {2}"
@@ -2053,6 +2062,12 @@ msgstr "权益"
 msgid "Eraser"
 msgstr "橡皮擦"
 
+msgid "Est. {0}"
+msgstr "预期 {0}"
+
+msgid "Estimate {0}"
+msgstr "预期 {0}"
+
 msgid "Euronext Paris"
 msgstr ""
 
@@ -2092,9 +2107,6 @@ msgstr "每次"
 #, message
 msgid "Everything else came in, but this computer can't save these scripts: {0}. Rename them on the other device and export again."
 msgstr "其余内容已导入，但这台电脑无法保存这些脚本：{0}。请在另一台设备上重命名后重新导出。"
-
-msgid "Ex-date"
-msgstr "除息日"
 
 msgid "Exact prices and dates for drawings"
 msgstr "绘图的精确价格和日期"
@@ -3691,6 +3703,9 @@ msgstr "此市场没有公司基本面数据。"
 
 msgid "No daily history for this symbol."
 msgstr "此品种没有日线历史。"
+
+msgid "No dividends, splits or earnings"
+msgstr "没有股息、拆股或财报"
 
 msgid "No false gaps after splits"
 msgstr "拆股后不再出现虚假缺口"
@@ -7022,6 +7037,9 @@ msgstr "{0} 天"
 
 msgid "{0} dividend"
 msgstr "{0} 股息"
+
+msgid "{0} earnings"
+msgstr "{0} 财报"
 
 msgid "{0} h {1} min"
 msgstr "{0} 小时 {1} 分"

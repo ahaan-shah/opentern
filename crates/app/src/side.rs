@@ -407,11 +407,14 @@ impl App {
             let saved = self.store.value(FOLDED_KEY).unwrap_or_default();
             self.side.folded = Some(serde_json::from_str(&saved).unwrap_or_default());
         }
-        let corporate = self
-            .chart
-            .corporate
-            .as_ref()
-            .is_some_and(|c| !c.dividends.is_empty() || !c.splits.is_empty());
+        // Every stock gets its own view (earnings, even with no dividends or
+        // splits), and anything else that has events (a fund's dividends).
+        let corporate = opentern_data::earnings::applies(&self.chart.symbol)
+            || self
+                .chart
+                .corporate
+                .as_ref()
+                .is_some_and(|c| !c.dividends.is_empty() || !c.splits.is_empty() || !c.earnings.is_empty());
         if !corporate && self.side.cal_tab == CalTab::Symbol {
             self.side.cal_tab = CalTab::Upcoming;
         }
@@ -432,7 +435,10 @@ impl App {
                 ui.spacing_mut().item_spacing.y = 2.0;
                 match self.side.cal_tab {
                     CalTab::Upcoming => self.calendar_upcoming(ui, t, &picked),
-                    CalTab::Holidays => calendar_holidays(ui, t, &picked, self.side.folded.as_ref(), &mut toggled),
+                    CalTab::Holidays => {
+                        let today = jiff::Timestamp::now().to_zoned(self.chart.tz.clone()).date();
+                        calendar_holidays(ui, t, &picked, today, self.side.folded.as_ref(), &mut toggled)
+                    }
                     CalTab::Symbol => self.calendar_symbol(ui, t),
                 }
             });
@@ -459,7 +465,8 @@ impl App {
             crate::widgets::empty_state(ui, t, ph::CALENDAR_BLANK, tr("Pick the markets to follow"));
             return;
         }
-        let tz = jiff::tz::TimeZone::system();
+        // The chart's time zone (Exchange, UTC, this computer's or a city).
+        let tz = self.chart.tz.clone();
         let now = jiff::Timestamp::now();
         let now_ms = now.as_millisecond();
         let today = now.to_zoned(tz.clone()).date();
@@ -504,6 +511,7 @@ impl App {
                 at: r.at,
                 impact: r.impact,
                 pill: None,
+                mark: None,
             });
         }
         // Holidays, early closes and special sessions; one row when several
@@ -552,29 +560,48 @@ impl App {
                         at: None,
                         impact: 0,
                         pill: Some((pill, tone)),
+                        mark: None,
                     }),
                 }
             }
         }
-        // The chart's own dividends ahead, if any are announced.
+        // The chart's own dividends and earnings ahead. Their dates are the
+        // exchange's days (kept as UTC midnight), so never shifted.
         if let Some(c) = &self.chart.corporate {
+            let day_of = |ms: i64| {
+                jiff::Timestamp::from_millisecond(ms)
+                    .ok()
+                    .map(|t| t.to_zoned(jiff::tz::TimeZone::UTC).date())
+            };
+            let ticker = self.chart.symbol.ticker().to_string();
             let cur = currency_prefix(&self.chart.symbol);
-            for (ts, v) in &c.dividends {
-                if let Some(z) = local(*ts)
-                    && z.date() >= today
-                    && z.date() <= end
+            let mut add = |ms: i64, mark: char, title: String, sub: String| {
+                if let Some(d) = day_of(ms)
+                    && d >= today
+                    && d <= end
                 {
                     rows.push(CalRow {
-                        day: z.date(),
+                        day: d,
                         sort: i64::MIN / 4,
                         flags: Vec::new(),
-                        title: trf!("{} dividend", self.chart.symbol.ticker()),
-                        sub: format!("{cur}{}", amount(*v)),
+                        title,
+                        sub,
                         at: None,
                         impact: 0,
-                        pill: Some((tr("Ex-date").to_string(), t.accent)),
+                        pill: None,
+                        mark: Some(mark),
                     });
                 }
+            };
+            for (ts, v) in &c.dividends {
+                add(*ts, 'D', trf!("{} dividend", ticker), format!("{cur}{}", amount(*v)));
+            }
+            for e in c.earnings.iter().filter(|e| e.eps.is_none()) {
+                let sub = e
+                    .estimate
+                    .map(|est| trf!("EPS estimate {}", eps2(est)))
+                    .unwrap_or_default();
+                add(e.time, 'e', trf!("{} earnings", ticker), sub);
             }
         }
         rows.sort_by_key(|r| (r.day, r.sort));
@@ -616,12 +643,7 @@ impl App {
                         .unwrap_or_default()
                 }
                 1 => tr(&r.day.strftime("%a").to_string()).to_string(),
-                _ => date(
-                    &r.day.to_zoned(tz.clone()).unwrap_or_else(|_| now.to_zoned(tz.clone())),
-                    "%d %b",
-                )
-                .trim_start_matches('0')
-                .to_string(),
+                _ => day_month(&r.day.to_zoned(tz.clone()).unwrap_or_else(|_| now.to_zoned(tz.clone()))),
             };
             // Further out the time moves under the name.
             let mut sub = r.sub.clone();
@@ -636,17 +658,18 @@ impl App {
         }
     }
 
-    /// The chart's dividends and splits, newest first, by year.
+    /// The chart's dividends, splits and earnings: anything still to come
+    /// first, then the rest newest first by year, each with its disc as on
+    /// the chart.
     fn calendar_symbol(&mut self, ui: &mut Ui, t: &Theme) {
-        let Some(c) = &self.chart.corporate else { return };
-        let today = jiff::Zoned::now().date();
-        let mut ev: Vec<(i64, bool, f64)> = c
-            .dividends
-            .iter()
-            .map(|(ts, amt)| (*ts, true, *amt))
-            .chain(c.splits.iter().map(|(ts, r)| (*ts, false, *r)))
-            .collect();
-        ev.sort_by_key(|e| std::cmp::Reverse(e.0));
+        let none = tr("No dividends, splits or earnings");
+        let Some(c) = &self.chart.corporate else {
+            crate::widgets::empty_state(ui, t, ph::CALENDAR_BLANK, none);
+            return;
+        };
+        // The events' dates are the exchange's days, kept as UTC midnight.
+        let utc = jiff::tz::TimeZone::UTC;
+        let today = jiff::Timestamp::now().to_zoned(utc.clone()).date();
         let cur = currency_prefix(&self.chart.symbol);
         // Yahoo lists Indian bonus issues as splits too.
         let split = if matches!(self.chart.symbol.exchange(), "NSE" | "BSE") {
@@ -654,30 +677,75 @@ impl App {
         } else {
             tr("Split")
         };
-        let mut year = None;
-        for (ts, dividend, v) in ev.iter().take(24) {
-            let Ok(z) = jiff::Timestamp::from_millisecond(*ts).map(|x| x.to_zoned(self.chart.sym_tz.clone())) else {
-                continue;
-            };
-            if year != Some(z.year()) {
-                year = Some(z.year());
-                ui.add_space(if ev.first().is_some_and(|f| f.0 == *ts) {
-                    0.0
-                } else {
-                    6.0
-                });
-                ui.label(
-                    egui::RichText::new(z.year().to_string())
-                        .font(theme::medium(11.5))
-                        .color(t.text3),
-                );
-            }
-            let (what, amount) = if *dividend {
-                (tr("Dividend"), format!("{cur}{}", amount(*v)))
+        // (when, disc, what, value, value's colour, more on hover)
+        let mut ev: Vec<(i64, char, &str, String, egui::Color32, String)> = Vec::new();
+        for (ts, v) in &c.dividends {
+            ev.push((
+                *ts,
+                'D',
+                tr("Dividend"),
+                format!("{cur}{}", amount(*v)),
+                t.text,
+                String::new(),
+            ));
+        }
+        for (ts, ratio) in &c.splits {
+            let value = if *ratio >= 1.0 {
+                format!("{}:1", amount(*ratio))
             } else {
-                (split, format!("{}:1", amount(*v)))
+                format!("1:{}", amount(1.0 / ratio))
             };
-            corporate_row(ui, t, &date(&z, "%d %b"), what, &amount, z.date() >= today);
+            ev.push((*ts, 'S', split, value, t.text, String::new()));
+        }
+        for e in &c.earnings {
+            let (kind, value, col) = match (e.eps, e.estimate) {
+                (None, est) => ('e', est.map(|x| trf!("Est. {}", eps2(x))).unwrap_or_default(), t.text3),
+                (Some(eps), Some(est)) if eps < est => ('m', trf!("EPS {}", eps2(eps)), t.neg),
+                (Some(eps), Some(_)) => ('E', trf!("EPS {}", eps2(eps)), t.pos),
+                (Some(eps), None) => ('E', trf!("EPS {}", eps2(eps)), t.text),
+            };
+            let mut tip = e.estimate.map(|x| trf!("Estimate {}", eps2(x))).unwrap_or_default();
+            if let Some(sp) = e.surprise {
+                tip.push_str(&trf!("\nSurprise {}{:.2}%", if sp >= 0.0 { "+" } else { "" }, sp));
+            }
+            ev.push((e.time, kind, tr("Earnings"), value, col, tip));
+        }
+        if ev.is_empty() {
+            crate::widgets::empty_state(ui, t, ph::CALENDAR_BLANK, none);
+            return;
+        }
+        let day = |ms: i64| {
+            jiff::Timestamp::from_millisecond(ms)
+                .map(|x| x.to_zoned(utc.clone()))
+                .ok()
+        };
+        // Still to come, soonest first; then the past, newest first.
+        let (mut ahead, mut past): (Vec<_>, Vec<_>) = ev
+            .into_iter()
+            .partition(|e| day(e.0).is_some_and(|z| z.date() >= today));
+        ahead.sort_by_key(|e| e.0);
+        past.sort_by_key(|e| std::cmp::Reverse(e.0));
+        let heading = |ui: &mut Ui, text: String, color: egui::Color32, first: bool| {
+            ui.add_space(if first { 0.0 } else { 8.0 });
+            ui.label(egui::RichText::new(text).font(theme::medium(12.0)).color(color));
+            ui.add_space(2.0);
+        };
+        if !ahead.is_empty() {
+            heading(ui, tr("Upcoming").to_string(), t.accent, true);
+            for (ms, kind, what, value, col, tip) in &ahead {
+                if let Some(z) = day(*ms) {
+                    corporate_row(ui, t, *kind, &day_month(&z), what, value, *col, true, tip);
+                }
+            }
+        }
+        let mut year = None;
+        for (ms, kind, what, value, col, tip) in past.iter().take(40) {
+            let Some(z) = day(*ms) else { continue };
+            if year != Some(z.year()) {
+                heading(ui, z.year().to_string(), t.text3, year.is_none() && ahead.is_empty());
+                year = Some(z.year());
+            }
+            corporate_row(ui, t, *kind, &day_month(&z), what, value, *col, false, tip);
         }
     }
 }
@@ -810,6 +878,8 @@ struct CalRow {
     impact: u8,
     /// A market day's pill and its colour.
     pill: Option<(String, egui::Color32)>,
+    /// The chart symbol's own event, drawn as on the chart: `D`, `S`, `e`.
+    mark: Option<char>,
 }
 
 /// An economic release's name, translated.
@@ -867,13 +937,16 @@ fn cal_row(
     );
     // One flag slot, so every name starts in the same column: a second
     // market's flag tucks in behind the first, to its left.
-    let fx = rect.left() + 62.0;
+    let fx = rect.left() + 72.0;
     for (k, f) in r.flags.iter().enumerate().rev() {
-        let c = pos2(fx - k as f32 * 9.0, cy);
-        if k + 1 < r.flags.len() || k > 0 {
+        let c = pos2(fx - k as f32 * 7.0, cy);
+        if r.flags.len() > 1 {
             p.circle_filled(c, 8.0, t.bg);
         }
         logos.paint_flag(p, t, f, c, 7.0);
+    }
+    if let Some(kind) = r.mark {
+        crate::chart::ui::corporate_mark(p, pos2(fx, cy), 7.0, kind);
     }
     let x = fx + 7.0 + 11.0;
     // Right side: dots or a pill.
@@ -951,6 +1024,7 @@ fn calendar_holidays(
     ui: &mut Ui,
     t: &Theme,
     picked: &[&'static CalMarket],
+    today: jiff::civil::Date,
     folded: Option<&std::collections::HashSet<String>>,
     toggled: &mut Vec<String>,
 ) {
@@ -959,7 +1033,6 @@ fn calendar_holidays(
         crate::widgets::empty_state(ui, t, ph::CALENDAR_BLANK, tr("Pick the markets to follow"));
         return;
     }
-    let today = jiff::Zoned::now().date();
     for m in picked {
         let name = tr(m.name);
         let shut = folded.is_some_and(|f| f.contains(name));
@@ -1115,31 +1188,48 @@ fn holiday_row(
     }
 }
 
-/// One dividend or split: date, kind and amount on a line.
-fn corporate_row(ui: &mut Ui, t: &Theme, date: &str, what: &str, amount: &str, upcoming: bool) {
+/// One dividend, split or earnings report: its disc, date, kind and
+/// value on a line.
+#[allow(clippy::too_many_arguments)]
+fn corporate_row(
+    ui: &mut Ui,
+    t: &Theme,
+    kind: char,
+    date: &str,
+    what: &str,
+    value: &str,
+    value_color: egui::Color32,
+    upcoming: bool,
+    tip: &str,
+) {
     let w = ui.available_width();
-    let (rect, _) = ui.allocate_exact_size(vec2(w, 26.0), Sense::hover());
+    let (rect, resp) = ui.allocate_exact_size(vec2(w, 28.0), Sense::hover());
+    if !tip.is_empty() {
+        resp.on_hover_text(tip);
+    }
     let p = ui.painter();
+    let cy = rect.center().y;
+    crate::chart::ui::corporate_mark(p, pos2(rect.left() + 7.0, cy), 7.0, kind);
     p.text(
-        rect.left_center(),
+        pos2(rect.left() + 24.0, cy),
         egui::Align2::LEFT_CENTER,
         date,
         theme::regular(12.5),
         if upcoming { t.accent } else { t.text2 },
     );
     p.text(
-        rect.left_center() + vec2(64.0, 0.0),
+        pos2(rect.left() + 82.0, cy),
         egui::Align2::LEFT_CENTER,
         what,
         theme::regular(12.5),
         t.text,
     );
     p.text(
-        rect.right_center(),
+        pos2(rect.right() - 4.0, cy),
         egui::Align2::RIGHT_CENTER,
-        amount,
+        value,
         theme::medium(12.5),
-        t.text,
+        value_color,
     );
 }
 
@@ -1153,6 +1243,16 @@ fn currency_prefix(sym: &opentern_core::Symbol) -> &'static str {
         ("GBP", _) => "£",
         _ => "",
     }
+}
+
+/// "2 Nov": the day without its leading zero, in the language's order.
+fn day_month(z: &jiff::Zoned) -> String {
+    date(z, "%d %b").trim_start_matches('0').to_string()
+}
+
+/// Earnings per share, to the cent: 2.9106 → "2.91".
+fn eps2(v: f64) -> String {
+    format!("{v:.2}")
 }
 
 /// 25 → "25.00", 0.2375 → "0.2375".
@@ -1195,6 +1295,54 @@ mod calendar_tests {
             d.all_texts().iter().any(|(t, _)| t.starts_with(tr("Markets"))),
             "the picker says what to do"
         );
+    }
+
+    /// A stock with earnings but no dividends or splits (ABNB) gets its own
+    /// view, each event with its disc; a coin gets none.
+    #[test]
+    fn every_stock_gets_its_own_view() {
+        let mut d = crate::drive::Driver::new("calendar-stock-view");
+        d.app.layout.widget = Some(crate::shell::Widget::Calendar);
+        d.app.chart.symbol = opentern_core::Symbol {
+            kind: opentern_core::AssetKind::Stock,
+            ..opentern_core::Symbol::bare("NASDAQ:ABNB")
+        };
+        let day = 86_400_000;
+        let now = jiff::Timestamp::now().as_millisecond() / day * day;
+        d.app.chart.corporate = Some(opentern_data::yahoo::Corporate {
+            dividends: Vec::new(),
+            splits: Vec::new(),
+            earnings: vec![
+                opentern_data::earnings::Earning {
+                    time: now - 90 * day,
+                    eps: Some(0.26),
+                    estimate: Some(0.30),
+                    surprise: Some(-13.3),
+                },
+                opentern_data::earnings::Earning {
+                    time: now + 40 * day,
+                    eps: None,
+                    estimate: Some(0.8212),
+                    surprise: None,
+                },
+            ],
+        });
+        d.app.side.cal_tab = CalTab::Symbol;
+        d.frame(vec![]);
+        d.frame(vec![]);
+        let texts: Vec<String> = d.all_texts().into_iter().map(|t| t.0).collect();
+        assert!(texts.iter().any(|t| t == "ABNB"), "its tab");
+        assert!(texts.iter().any(|t| t == "EPS 0.26"), "{texts:?}");
+        assert!(texts.iter().any(|t| t == "Est. 0.82"), "to the cent");
+        assert_eq!(d.app.side.cal_tab, CalTab::Symbol);
+        // A coin: no such view, back to Upcoming.
+        d.app.chart.symbol = opentern_core::Symbol {
+            kind: opentern_core::AssetKind::Crypto,
+            ..opentern_core::Symbol::bare("BINANCE:BTCUSDT")
+        };
+        d.app.chart.corporate = None;
+        d.frame(vec![]);
+        assert_eq!(d.app.side.cal_tab, CalTab::Upcoming);
     }
 
     #[test]

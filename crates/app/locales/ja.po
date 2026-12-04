@@ -1915,6 +1915,12 @@ msgstr "EMA 期間"
 msgid "EOM"
 msgstr ""
 
+msgid "EPS estimate {0}"
+msgstr "EPS 予想 {0}"
+
+msgid "EPS {0}"
+msgstr "EPS {0}"
+
 msgid "EV/EBITDA"
 msgstr ""
 
@@ -1935,6 +1941,9 @@ msgstr "5月初旬の銀行休業日"
 
 msgid "Early close"
 msgstr "短縮取引"
+
+msgid "Earnings"
+msgstr "決算"
 
 msgid "Earnings {0}\nReported EPS {1}\nEstimate {2}"
 msgstr "決算 {0}\n実績EPS {1}\n予想 {2}"
@@ -2053,6 +2062,12 @@ msgstr "資産"
 msgid "Eraser"
 msgstr "消しゴム"
 
+msgid "Est. {0}"
+msgstr "予想 {0}"
+
+msgid "Estimate {0}"
+msgstr "予想 {0}"
+
 msgid "Euronext Paris"
 msgstr ""
 
@@ -2092,9 +2107,6 @@ msgstr "毎回"
 #, message
 msgid "Everything else came in, but this computer can't save these scripts: {0}. Rename them on the other device and export again."
 msgstr "ほかはすべて取り込みましたが、このコンピューターでは次のスクリプトを保存できません: {0}。もう一方のデバイスで名前を変えて再度エクスポートしてください。"
-
-msgid "Ex-date"
-msgstr "権利落ち日"
 
 msgid "Exact prices and dates for drawings"
 msgstr "描画の正確な価格と日付"
@@ -3691,6 +3703,9 @@ msgstr "この市場の企業ファンダメンタルズはありません。"
 
 msgid "No daily history for this symbol."
 msgstr "この銘柄の日足履歴はありません。"
+
+msgid "No dividends, splits or earnings"
+msgstr "配当・分割・決算はありません"
 
 msgid "No false gaps after splits"
 msgstr "分割後の誤ったギャップを解消"
@@ -7022,6 +7037,9 @@ msgstr "{0}日"
 
 msgid "{0} dividend"
 msgstr "{0} 配当"
+
+msgid "{0} earnings"
+msgstr "{0} 決算"
 
 msgid "{0} h {1} min"
 msgstr "{0}時間{1}分"

@@ -348,10 +348,16 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   `menu:calendar-markets`) and three views: **Upcoming** (economic releases
   from `opentern_core::economy` for the picked markets' economies, plus
   their holidays, early closes and special sessions, one row when several
-  markets share a day off; Today / This week / Later over 45 days, in this
-  computer's time; the next release today counts down), **Holidays** (each
-  picked market's own list, folding, remembered in `calendar_folded`), and
-  the chart's symbol (dividends and splits, only when it has any). Names sit
+  markets share a day off; Today / This week / Later over 45 days, in the
+  chart's time zone (`Chart::tz`: Exchange, UTC, this computer's or a city);
+  the next release today counts down; the chart's own dividends and next
+  earnings too), **Holidays** (each picked market's own list, folding,
+  remembered in `calendar_folded`), and the chart's symbol (every stock, and
+  anything with events: dividends, splits and earnings with the chart's
+  D/S/E discs, `chart::ui::corporate_mark`; still to come first, then by
+  year; earnings beat green, missed red, the estimate and surprise on
+  hover). Corporate dates are exchange days kept as UTC midnight: never
+  shifted by a time zone. Still `calendar:<upcoming|holidays|symbol>`. Names sit
   in one column; a second flag tucks in behind the first. Release dates are
   listed in `core/src/economy.rs` with their sources: add the next year's as
   they're published (India's CPI/GDP, euro area and UK inflation aren't in:

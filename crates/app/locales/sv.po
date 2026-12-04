@@ -1915,6 +1915,12 @@ msgstr "EMA-längd"
 msgid "EOM"
 msgstr ""
 
+msgid "EPS estimate {0}"
+msgstr "Uppskattad vinst/aktie {0}"
+
+msgid "EPS {0}"
+msgstr "Vinst/aktie {0}"
+
 msgid "EV/EBITDA"
 msgstr ""
 
@@ -1935,6 +1941,9 @@ msgstr "Brittisk helgdag i maj"
 
 msgid "Early close"
 msgstr "Tidig stängning"
+
+msgid "Earnings"
+msgstr "Rapporter"
 
 msgid "Earnings {0}\nReported EPS {1}\nEstimate {2}"
 msgstr "Rapport {0}\nRapporterad vinst per aktie {1}\nPrognos {2}"
@@ -2053,6 +2062,12 @@ msgstr "Kapital"
 msgid "Eraser"
 msgstr "Suddgummi"
 
+msgid "Est. {0}"
+msgstr "Upps. {0}"
+
+msgid "Estimate {0}"
+msgstr "Uppskattning {0}"
+
 msgid "Euronext Paris"
 msgstr ""
 
@@ -2092,9 +2107,6 @@ msgstr "Varje gång"
 #, message
 msgid "Everything else came in, but this computer can't save these scripts: {0}. Rename them on the other device and export again."
 msgstr "Allt annat importerades, men den här datorn kan inte spara dessa skript: {0}. Byt namn på dem på den andra enheten och exportera igen."
-
-msgid "Ex-date"
-msgstr "X-dag"
 
 msgid "Exact prices and dates for drawings"
 msgstr "Exakta priser och datum för ritningar"
@@ -3691,6 +3703,9 @@ msgstr "Inga bolagsfundamenta för den här marknaden."
 
 msgid "No daily history for this symbol."
 msgstr "Ingen daglig historik för symbolen."
+
+msgid "No dividends, splits or earnings"
+msgstr "Inga utdelningar, splittar eller rapporter"
 
 msgid "No false gaps after splits"
 msgstr "Inga falska luckor efter splittar"
@@ -7022,6 +7037,9 @@ msgstr "{0} dagar"
 
 msgid "{0} dividend"
 msgstr "Utdelning {0}"
+
+msgid "{0} earnings"
+msgstr "{0}-rapport"
 
 msgid "{0} h {1} min"
 msgstr "{0} h {1} min"
