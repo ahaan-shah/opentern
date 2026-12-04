@@ -63,6 +63,7 @@ pub(super) struct Work {
     pub bars: Arc<Vec<Bar>>,
     pub sessions: Arc<Vec<bool>>,
     pub tf: Timeframe,
+    pub last_forming: bool,
 }
 
 /// A run under way. Dropping it cancels it.
@@ -96,7 +97,7 @@ impl Job {
             let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 let mut inst = Instance::with_factory(w.meta, &w.inputs, w.factory);
                 inst.set_links(w.links);
-                inst.recompute_until(&w.bars, &w.sessions, w.tf, &cancel)
+                inst.recompute_until_with_last(&w.bars, &w.sessions, w.tf, w.last_forming, &cancel)
                     .then_some(inst)
             }));
             let sent = match run {

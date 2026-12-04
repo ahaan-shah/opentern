@@ -1040,6 +1040,8 @@ pub struct Instance {
     committed: Box<dyn Study>,
     /// The state after the forming bar (thrown away on the next update).
     forming: Option<Box<dyn Study>>,
+    /// The newest bar's confirmed result, kept separate in case its data is revised.
+    last_closed: Option<(Bar, Box<dyn Study>)>,
     /// Bars stepped into `committed`.
     /// How many bars there were on the last update.
     seen: usize,
@@ -1082,6 +1084,7 @@ impl Instance {
             external,
             committed,
             forming: None,
+            last_closed: None,
             out: Output {
                 plots: vec![Vec::new(); meta.plots.len()],
                 colors: vec![Vec::new(); meta.plots.len()],
@@ -1153,11 +1156,16 @@ impl Instance {
     /// The state including the forming bar (a script's drawings and
     /// errors as they stand now).
     pub fn latest_state(&self) -> Option<&dyn std::any::Any> {
-        match (&self.meanwhile, &self.forming) {
-            (Some(m), _) => m.as_any(),
-            (None, Some(f)) => f.as_any(),
-            (None, None) => self.committed.as_any(),
-        }
+        self.meanwhile
+            .as_ref()
+            .or_else(|| self.last_closed.as_ref().map(|(_, state)| state))
+            .or(self.forming.as_ref())
+            .unwrap_or(&self.committed)
+            .as_any()
+    }
+
+    pub fn last_is_closed(&self) -> bool {
+        self.last_closed.is_some()
     }
 
     /// Shows what `old` showed (plots, drawings, its state) until this one
@@ -1171,7 +1179,12 @@ impl Instance {
         self.out = old.out;
         self.out.resize(n);
         self.drawings = old.drawings;
-        self.meanwhile = Some(old.forming.unwrap_or(old.committed));
+        self.meanwhile = Some(
+            old.meanwhile
+                .or_else(|| old.last_closed.map(|(_, state)| state))
+                .or(old.forming)
+                .unwrap_or(old.committed),
+        );
     }
 
     /// The same study (built-in, factory or external) with new inputs.
@@ -1213,7 +1226,12 @@ impl Instance {
     }
 
     pub fn recompute(&mut self, bars: &[Bar], sessions: &[bool], tf: Timeframe) {
-        self.recompute_until(bars, sessions, tf, &std::sync::atomic::AtomicBool::new(false));
+        self.recompute_with_last(bars, sessions, tf, true);
+    }
+
+    /// Recomputes a series whose newest bar may already be confirmed.
+    pub fn recompute_with_last(&mut self, bars: &[Bar], sessions: &[bool], tf: Timeframe, forming: bool) {
+        self.recompute_until_with_last(bars, sessions, tf, forming, &std::sync::atomic::AtomicBool::new(false));
     }
 
     /// [`Instance::recompute`] that gives up when `stop` is set (checked
@@ -1226,16 +1244,29 @@ impl Instance {
         tf: Timeframe,
         stop: &std::sync::atomic::AtomicBool,
     ) -> bool {
+        self.recompute_until_with_last(bars, sessions, tf, true, stop)
+    }
+
+    /// Cancellable recomputation with an explicit phase for the newest bar.
+    pub fn recompute_until_with_last(
+        &mut self,
+        bars: &[Bar],
+        sessions: &[bool],
+        tf: Timeframe,
+        forming: bool,
+        stop: &std::sync::atomic::AtomicBool,
+    ) -> bool {
         if self.external {
             self.out.resize(bars.len());
             return true;
         }
         self.committed = self.build();
         self.forming = None;
+        self.last_closed = None;
         self.meanwhile = None;
         self.done = 0;
         self.seen = 0;
-        self.loaded = bars.len();
+        self.loaded = bars.len() + usize::from(!forming && !bars.is_empty());
         for v in &mut self.out.plots {
             v.clear();
         }
@@ -1253,14 +1284,19 @@ impl Instance {
         }
         self.out.bg.clear();
         self.out.bar.clear();
-        self.update_until(bars, sessions, tf, Some(stop))
+        self.update_until(bars, sessions, tf, forming, Some(stop))
     }
 
     /// Catches up after the forming bar changed or new bars arrived: every
     /// bar but the last is final and stepped once; the last is computed on
     /// a throwaway clone.
     pub fn update(&mut self, bars: &[Bar], sessions: &[bool], tf: Timeframe) {
-        self.update_until(bars, sessions, tf, None);
+        self.update_with_last(bars, sessions, tf, true);
+    }
+
+    /// Steps new bars and updates or confirms the newest one.
+    pub fn update_with_last(&mut self, bars: &[Bar], sessions: &[bool], tf: Timeframe, forming: bool) {
+        self.update_until(bars, sessions, tf, forming, None);
     }
 
     fn update_until(
@@ -1268,6 +1304,7 @@ impl Instance {
         bars: &[Bar],
         sessions: &[bool],
         tf: Timeframe,
+        last_forming: bool,
         stop: Option<&std::sync::atomic::AtomicBool>,
     ) -> bool {
         let n = bars.len();
@@ -1276,7 +1313,7 @@ impl Instance {
             return true;
         }
         if self.loaded == 0 {
-            self.loaded = n;
+            self.loaded = n + usize::from(!last_forming);
         }
         let session = |i: usize| sessions.get(i).copied().unwrap_or(false);
         while self.done < n - 1 {
@@ -1284,7 +1321,15 @@ impl Instance {
             if i.is_multiple_of(64) && stop.is_some_and(|s| s.load(std::sync::atomic::Ordering::Relaxed)) {
                 return false;
             }
-            // The bar that was forming has closed.
+            if i + 1 == self.seen
+                && let Some((bar, state)) = self.last_closed.take()
+                && bar == bars[i]
+            {
+                self.committed = state;
+                self.done += 1;
+                continue;
+            }
+            // The bar that was forming has closed or its final snapshot changed.
             if i + 1 == self.seen
                 && let Some(last) = self.forming.as_ref().and_then(|f| f.as_any())
             {
@@ -1306,11 +1351,13 @@ impl Instance {
             self.out.write(i, &self.scratch);
             self.done += 1;
         }
-        let mut forming = self.committed.clone_box();
+        let mut last = self.committed.clone_box();
         if self.seen == n
-            && let Some(last) = self.forming.as_ref().and_then(|f| f.as_any())
+            && let Some(previous) = self.forming.as_ref().and_then(|f| f.as_any())
         {
-            forming.carry_bar(last, &bars[n - 1]);
+            last.carry_bar(previous, &bars[n - 1]);
+        } else {
+            self.forming = None;
         }
         self.seen = n;
         self.scratch.reset();
@@ -1319,16 +1366,21 @@ impl Instance {
             index: n - 1,
             new_session: session(n - 1),
             tf,
-            forming: true,
+            forming: last_forming,
             count: n,
             last_time: bars[n - 1].time,
             loaded: self.loaded,
             links: &self.links,
         };
-        forming.step(&c, &mut self.scratch);
+        last.step(&c, &mut self.scratch);
         self.out.write(n - 1, &self.scratch);
-        self.drawings = forming.drawings().filter(|d| !d.is_empty()).map(std::sync::Arc::new);
-        self.forming = Some(forming);
+        self.drawings = last.drawings().filter(|d| !d.is_empty()).map(std::sync::Arc::new);
+        if last_forming {
+            self.last_closed = None;
+            self.forming = Some(last);
+        } else {
+            self.last_closed = Some((bars[n - 1], last));
+        }
         true
     }
 

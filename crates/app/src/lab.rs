@@ -188,8 +188,8 @@ struct Target {
     build: Option<Build>,
     tf: Timeframe,
     tz: jiff::tz::TimeZone,
-    /// The chart's forming bar's time: a run whose bars end on it skips
-    /// the strategy's signals there, like the Strategy Report.
+    /// The chart's forming bar's time, so a run ending there uses the
+    /// Strategy Report's forming-bar projection.
     forming_at: Option<i64>,
 }
 
@@ -225,8 +225,8 @@ fn run_study(
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let mut inst = Instance::with_factory(meta, inputs, factory.clone());
         let sess = sessions(bars, tf, tz);
-        inst.recompute(bars, &sess, tf);
         let forming = forming_at.is_some() && bars.last().map(|b| b.time) == forming_at;
+        inst.recompute_with_last(bars, &sess, tf, forming || !crate::strategy::is_pine_strategy(&inst));
         closed_broker(&inst, bars, forming)
     }))
     .ok()
