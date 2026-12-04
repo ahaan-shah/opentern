@@ -412,8 +412,6 @@ impl App {
     }
 }
 
-/// The floating bars' surface (`favbar.rs`): the popups' fill, edge and
-/// shadow, the same height.
 /// The drawing bar's panels (levels or a position's prices and size, text,
 /// coordinates), each remembered by the drawing it's open for.
 const PANELS: [&str; 3] = ["fib-levels-open", "drawing-text-open", "drawing-coords-open"];
@@ -427,6 +425,8 @@ fn close_panels(ctx: &egui::Context) {
     });
 }
 
+/// The floating bars' surface (`favbar.rs`): the popups' fill, edge and
+/// shadow, the same height.
 fn bar_frame(ui: &mut egui::Ui, t: &theme::Theme, add: impl FnOnce(&mut egui::Ui)) {
     egui::Frame::new()
         .fill(t.popup())
