@@ -2505,6 +2505,220 @@ mod drive_tests {
         assert!(mb.board.members.iter().all(|m| m.change[0].is_finite()));
     }
 
+    /// Real indices of real stocks (network): every chart's number is the
+    /// table's, and Contribution adds up to the index's own move.
+    #[test]
+    #[ignore]
+    fn live_index_charts_match_the_table() {
+        use crate::analysis::contributions;
+        use crate::indices::Metric;
+        use opentern_data::overview::Period;
+        let mut d = Driver::live("analysis-live");
+        for (name, syms) in [
+            (
+                "Banks",
+                json!([
+                    "NSE:HDFCBANK",
+                    "NSE:ICICIBANK",
+                    "NSE:SBIN",
+                    "NSE:KOTAKBANK",
+                    "NSE:AXISBANK"
+                ]),
+            ),
+            ("IT", json!(["NSE:TCS", "NSE:INFY", "NSE:HCLTECH", "NSE:WIPRO"])),
+            ("US Tech", json!(["AAPL", "MSFT", "NVDA", "GOOGL"])),
+        ] {
+            ok(&call(
+                &mut d,
+                "custom_index",
+                json!({"action": "create", "name": name, "symbols": syms}),
+            ));
+        }
+        d.app.layout.tab = Some(crate::shell::Tab::Indices);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(240);
+        loop {
+            d.frame(vec![]);
+            let tickers: Vec<String> = d.app.indices.defs.iter().map(|x| x.ticker.clone()).collect();
+            let done = tickers.iter().all(|t| {
+                d.app.indices.by_ticker(t).is_some_and(|x| x.ready())
+                    && d.app.index_board(t).is_some_and(|b| b.waiting == 0)
+            });
+            if done {
+                break;
+            }
+            assert!(std::time::Instant::now() < deadline, "indices never loaded");
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        let pairs = [
+            (Metric::Ret1M, Period::Month),
+            (Metric::Ret3M, Period::Quarter),
+            (Metric::Ret6M, Period::HalfYear),
+            (Metric::Ret1Y, Period::Year),
+        ];
+        let mut bad = Vec::new();
+        let tickers: Vec<String> = d.app.indices.defs.iter().map(|x| x.ticker.clone()).collect();
+        for t in &tickers {
+            let board = d.app.index_board(t).unwrap();
+            let q = crate::app::App::index_quotes(d.app.demo, &d.app.quotes).clone();
+            let set = d.app.indices.index_set(t, &q).unwrap();
+            let bench = set.bench.as_ref().unwrap();
+            println!("{t}: {} members", set.items.len());
+            for it in &set.items {
+                let row = board.rows.iter().find(|r| r.symbol.id == it.key).unwrap();
+                for (m, p) in pairs {
+                    let (a, b) = (it.change(p), row.values.get(&m).copied().unwrap_or(f64::NAN));
+                    if a.is_finite() != b.is_finite() || (a.is_finite() && (a - b).abs() > 1e-6) {
+                        bad.push(format!("{t} {} {}: chart {a:.4} table {b:.4}", it.key, p.label()));
+                    }
+                }
+                let day = it.change(Period::Day);
+                if (day - row.change).abs() > 1e-6 {
+                    bad.push(format!("{t} {} 1D: chart {day:.4} table {:.4}", it.key, row.change));
+                }
+            }
+            for (m, p) in pairs {
+                let (a, b) = (bench.change(p), board.index.get(&m).copied().unwrap_or(f64::NAN));
+                if a.is_finite() != b.is_finite() || (a.is_finite() && (a - b).abs() > 1e-6) {
+                    bad.push(format!("{t} index {}: chart {a:.4} table {b:.4}", p.label()));
+                }
+            }
+            for p in Period::ALL {
+                let sum: f64 = contributions(&set, p).iter().map(|c| c.1).sum();
+                println!(
+                    "  {:>3}  index {:+7.2}%  contributions {:+7.2}%",
+                    p.label(),
+                    bench.change(p),
+                    sum
+                );
+            }
+        }
+        let cmp = d.app.indices.compare_set();
+        for it in &cmp.items {
+            let board = d.app.index_board(&it.key).unwrap();
+            for (m, p) in pairs {
+                let (a, b) = (it.change(p), board.index.get(&m).copied().unwrap_or(f64::NAN));
+                if a.is_finite() != b.is_finite() || (a.is_finite() && (a - b).abs() > 1e-6) {
+                    bad.push(format!("compare {} {}: chart {a:.4} table {b:.4}", it.key, p.label()));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{bad:#?}");
+    }
+
+    /// Every chart, on an index, on Compare and on the market overview,
+    /// at a day and a year: drawn, hovered all over and clicked, with
+    /// clicks landing where they should.
+    #[test]
+    fn every_chart_draws_hovers_and_clicks() {
+        use crate::analysis::Chart;
+        use crate::indices::View;
+        use opentern_data::overview::{Market, Period};
+        let mut d = Driver::new("analysis-charts");
+        for (name, syms) in [
+            ("Big Tech", json!(["AAPL", "NVDA", "MSFT", "QQQ"])),
+            ("Funds", json!(["SPY", "QQQ"])),
+        ] {
+            ok(&call(
+                &mut d,
+                "custom_index",
+                json!({"action": "create", "name": name, "symbols": syms, "weighting": "equal"}),
+            ));
+        }
+        let sweep = |d: &mut Driver| {
+            for y in (40..900).step_by(37) {
+                for x in (0..1400).step_by(53) {
+                    d.move_to(egui::pos2(x as f32, y as f32));
+                }
+            }
+        };
+        for compare in [false, true] {
+            for c in Chart::ALL {
+                if compare && c == Chart::Contribution {
+                    continue;
+                }
+                for p in [Period::Day, Period::Year] {
+                    d.app.layout.tab = Some(crate::shell::Tab::Indices);
+                    d.app.indices.compare = compare;
+                    d.app.indices.map = false;
+                    d.app.indices.period = p;
+                    if !compare {
+                        d.app.indices.open = d.app.indices.defs.first().map(|x| x.ticker.clone());
+                    }
+                    d.app.indices.view = View::of(Some(c));
+                    d.frame(vec![]);
+                    sweep(&mut d);
+                }
+            }
+        }
+        // Compare follows the index page's chart; Contribution shows the
+        // table there and stays picked for the index.
+        d.app.indices.compare = true;
+        d.app.indices.view = View::of(Some(Chart::Rotation));
+        assert_eq!(d.app.compare_view(), View::Chart(Chart::Rotation));
+        d.app.indices.view = View::of(Some(Chart::Contribution));
+        assert_eq!(d.app.compare_view(), View::Table);
+        d.frame(vec![]);
+        assert_eq!(d.app.indices.view, View::Chart(Chart::Contribution));
+        // The market: by sector, then one sector's stocks.
+        d.app.set_overview(true);
+        d.wait(|a| a.overview.boards.contains_key(&Market::Us));
+        for sector in [None, Some("Technology")] {
+            for c in [
+                Chart::Performance,
+                Chart::Ranking,
+                Chart::Returns,
+                Chart::Rotation,
+                Chart::Correlation,
+                Chart::Contribution,
+            ] {
+                for p in [Period::Day, Period::Month] {
+                    d.app.set_overview(true);
+                    d.app.overview.sector = sector.map(str::to_string);
+                    d.app.overview.chart = Some(c);
+                    d.app.overview.period = p;
+                    d.frame(vec![]);
+                    sweep(&mut d);
+                }
+            }
+        }
+        // A chart opened from All: Esc goes back to All, then out.
+        d.app.set_overview(true);
+        d.app.overview.sector = None;
+        d.app.overview.chart = Some(Chart::Ranking);
+        d.app.overview.from_all = true;
+        d.frame(vec![]);
+        d.key(egui::Key::Escape, egui::Modifiers::NONE);
+        assert_eq!(d.app.overview.chart, Some(Chart::All));
+        assert!(d.app.layout.overview, "still open");
+        d.key(egui::Key::Escape, egui::Modifiers::NONE);
+        assert!(!d.app.layout.overview, "All: Esc leaves");
+        // The same in the Indices tab.
+        d.app.layout.tab = Some(crate::shell::Tab::Indices);
+        d.app.indices.compare = true;
+        d.app.indices.view = View::Chart(Chart::Rotation);
+        d.app.indices.from_all = true;
+        d.frame(vec![]);
+        d.key(egui::Key::Escape, egui::Modifiers::NONE);
+        assert_eq!(d.app.indices.view, View::Chart(Chart::All));
+        // A sector's bar in Leaders and laggards zooms into it.
+        d.app.set_overview(true);
+        d.app.overview.sector = None;
+        d.app.overview.chart = Some(Chart::Ranking);
+        for _ in 0..60 {
+            d.frame(vec![]);
+        }
+        let first = d
+            .text_rect("Technology")
+            .or_else(|| d.text_rect("Finance"))
+            .expect("a sector's name");
+        d.click(first.center());
+        assert!(d.app.overview.sector.is_some(), "a click on a sector zooms into it");
+        // The heatmap button brings the map back.
+        d.app.overview.chart = Some(Chart::Performance);
+        d.frame(vec![]);
+        assert!(d.app.layout.overview);
+    }
+
     #[test]
     fn indices_search_and_the_map_toggle() {
         use egui::{Key, Modifiers};

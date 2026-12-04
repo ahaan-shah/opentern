@@ -50,6 +50,9 @@ msgstr ""
 msgid "%a"
 msgstr ""
 
+msgid "%a %-d %b %Y"
+msgstr "%Y年%-m月%-d日 %a"
+
 msgid "%a %H:%M"
 msgstr "%a %H:%M"
 
@@ -195,6 +198,9 @@ msgstr "适应宽度的顶栏"
 #, message
 msgid "A trailing stop follows the price; it can't be moved."
 msgstr "跟踪止损跟随价格，无法移动。"
+
+msgid "A valuation or quality measure across, the change over the period up the side"
+msgstr "横轴为估值或质量指标，纵轴为该期间涨跌"
 
 msgid "A value"
 msgstr "数值"
@@ -368,6 +374,9 @@ msgstr "第 {0} 笔交易后"
 
 msgid "Against market, stop and trailing fills; limits fill at their price"
 msgstr "用于市价、止损和跟踪成交；限价按其价格成交"
+
+msgid "Against {0}"
+msgstr "相对 {0}"
 
 msgid "Agent"
 msgstr "代理"
@@ -1087,6 +1096,9 @@ msgstr "右侧图表"
 msgid "Chart type"
 msgstr "图表类型"
 
+msgid "Charts"
+msgstr "图表"
+
 msgid "Charts download their prices again when you open them. Older minute and hour bars may not come back: data sources only keep recent ones (Yahoo: about a week of 1-minute bars, 60 days of 15-minute). Muhurat and other special sessions recorded live won't come back either."
 msgstr "图表打开时会重新下载价格。较早的分钟和小时 K 线可能无法恢复：数据源只保留近期数据（Yahoo：1 分钟线约一周，15 分钟线 60 天）。实时记录的 Muhurat 等特别时段也无法恢复。"
 
@@ -1340,6 +1352,9 @@ msgstr "继续"
 msgid "Contracts"
 msgstr "合约"
 
+msgid "Contribution"
+msgstr "贡献"
+
 msgid "Conversion Line"
 msgstr "转换线"
 
@@ -1367,6 +1382,9 @@ msgstr "复制价格 {0}"
 
 msgid "Corpus Christi"
 msgstr "基督圣体节"
+
+msgid "Correlation"
+msgstr "相关性"
 
 msgid "Correlation Coefficient"
 msgstr "相关系数"
@@ -1897,6 +1915,9 @@ msgstr ""
 msgid "Each drawing is one go; pick the tool again for the next."
 msgstr "每次只画一个；下一个请重新选择工具。"
 
+msgid "Each one's change over the period, from the same start"
+msgstr "从同一起点算起，各自在该期间的涨跌"
+
 msgid "Each symbol's own"
 msgstr "各品种自身货币"
 
@@ -2031,6 +2052,9 @@ msgstr "欧洲"
 
 msgid "Even trades"
 msgstr "持平交易"
+
+msgid "Every chart at once. Click one to open it"
+msgstr "一次查看所有图表。点击某个即可打开"
 
 msgid "Every chart in this layout, in all its workspaces"
 msgstr "此布局中所有工作区的每个图表"
@@ -2483,6 +2507,9 @@ msgstr "热门榜"
 msgid "Hours"
 msgstr "小时"
 
+msgid "How closely their daily moves went together over the period, from −1 to 1"
+msgstr "该期间每日涨跌的同步程度，从 −1 到 1"
+
 msgid "How far back its prices go"
 msgstr "价格可追溯多久"
 
@@ -2491,6 +2518,9 @@ msgstr "价格高于或低于 200 日均线的幅度"
 
 msgid "How far the price is above or below its 50-day average"
 msgstr "价格高于或低于 50 日均线的幅度"
+
+msgid "How much each one added to or took from the total move"
+msgstr "每一项对整体涨跌贡献或拖累了多少"
 
 msgid "Hull Moving Average"
 msgstr "赫尔移动平均线"
@@ -2548,6 +2578,9 @@ msgstr "已导入。在脚本编辑器中点击“运行”即可启动。"
 
 msgid "Importing"
 msgstr "正在导入"
+
+msgid "Improving"
+msgstr "改善"
 
 msgid "In a narrow window, starred buttons step out first, then the other tools, so the ticker and interval always stay in reach."
 msgstr "窗口较小时，先隐藏收藏的按钮，再一个一个隐藏其他工具，代码和周期始终可用。"
@@ -2758,6 +2791,9 @@ msgstr "勤劳感谢日"
 msgid "Labour Day"
 msgstr "劳动节"
 
+msgid "Lagging"
+msgstr "落后"
+
 msgid "Lagging Span"
 msgstr "迟行线"
 
@@ -2794,6 +2830,15 @@ msgstr "布局 {n}"
 
 msgid "Layouts"
 msgstr "布局"
+
+msgid "Leaders"
+msgstr "领涨"
+
+msgid "Leaders and laggards"
+msgstr "领涨与领跌"
+
+msgid "Leading"
+msgstr "领先"
 
 msgid "Leading Span A"
 msgstr "先行线 A"
@@ -3347,6 +3392,9 @@ msgstr "改良希夫"
 msgid "Momentum"
 msgstr "动量"
 
+msgid "Momentum ↑"
+msgstr "动量 ↑"
+
 msgid "Mon"
 msgstr "周一"
 
@@ -3704,6 +3752,9 @@ msgstr "没有匹配的品种。"
 msgid "No symbols yet"
 msgstr "暂无品种"
 
+msgid "No valuation numbers yet"
+msgstr "暂无估值数据"
+
 msgid "No working orders."
 msgstr "没有挂单。"
 
@@ -3732,6 +3783,9 @@ msgstr "K 线不足：每一步需要 {0} 根样本内 K 线及其后若干根�
 msgid "Not enough buying power for this order."
 msgstr "购买力不足，无法下单。"
 
+msgid "Not enough weeks of history yet"
+msgstr "历史周数尚不足"
+
 msgid "Not installed"
 msgstr "未安装"
 
@@ -3752,6 +3806,9 @@ msgstr "没有匹配项"
 
 msgid "Nothing on the chart yet"
 msgstr "图表上暂无内容"
+
+msgid "Nothing to chart yet"
+msgstr "暂无可显示的内容"
 
 msgid "Nothing traded yet."
 msgstr "暂无交易。"
@@ -4487,6 +4544,9 @@ msgstr "范围"
 msgid "Rank Correlation Index"
 msgstr "秩相关指数"
 
+msgid "Ranked by their change over the period"
+msgstr "按该期间涨跌排序"
+
 msgid "Rate Of Change"
 msgstr "变动率"
 
@@ -4547,6 +4607,9 @@ msgstr "再平衡 {0}"
 msgid "Rebalanced {0}"
 msgstr "已再平衡 {0}"
 
+msgid "Rebalances"
+msgstr "再平衡"
+
 msgid "Rebalancing…"
 msgstr "正在再平衡…"
 
@@ -4591,6 +4654,15 @@ msgstr "相对活力指数"
 
 msgid "Relative Volatility Index"
 msgstr "相对波动率指数"
+
+msgid "Relative rotation, from weekly closes: strength against the benchmark across, and whether that strength is rising up the side. Tails show the last six weeks"
+msgstr "基于周收盘价的相对轮动：横轴为相对基准的强度，纵轴为该强度是否在上升。尾迹显示最近六周"
+
+msgid "Relative strength"
+msgstr "相对强度"
+
+msgid "Relative strength →"
+msgstr "相对强度 →"
 
 msgid "Release notes"
 msgstr "更新说明"
@@ -4755,6 +4827,9 @@ msgstr "初始资金收益率"
 msgid "Returns"
 msgstr "收益"
 
+msgid "Returns by period"
+msgstr "各期间收益"
+
 msgid "Rev growth"
 msgstr "营收增长"
 
@@ -4802,6 +4877,9 @@ msgstr "风险回报比：{rr}"
 
 msgid "Risk: {0} · Reward: {1}"
 msgstr "风险：{0} · 收益：{1}"
+
+msgid "Rotation"
+msgstr "轮动"
 
 msgid "Ruin at drawdown"
 msgstr "破产回撤"
@@ -5770,6 +5848,9 @@ msgstr "多头或空头持仓上的计算器可打开入场、止盈和止损供
 msgid "The calculator on a Long or Short position's bar works out how much to trade for the risk you choose."
 msgstr "多头或空头持仓工具栏上的计算器，按你选择的风险算出交易数量。"
 
+msgid "The change over every period at once"
+msgstr "一次查看所有期间的涨跌"
+
 msgid "The chart reloads when you save there"
 msgstr "在那里保存后图表会重新加载"
 
@@ -5843,6 +5924,9 @@ msgstr "止盈必须{0}入场价。"
 
 msgid "The webhook URL should start with https://"
 msgstr "Webhook URL 应以 https:// 开头"
+
+msgid "The {n} largest"
+msgstr "规模最大的 {n} 个"
 
 msgid "Theme"
 msgstr "主题"
@@ -6400,6 +6484,9 @@ msgstr "自选：{0}"
 msgid "Watchlists"
 msgstr "自选列表"
 
+msgid "Weakening"
+msgstr "转弱"
+
 msgid "Webhook"
 msgstr "Webhook"
 
@@ -6873,6 +6960,9 @@ msgstr "每笔订单 {0}"
 msgid "{0} runs in {took}."
 msgstr "{took} 内运行 {0} 次。"
 
+msgid "{0} starts at {1}"
+msgstr "{0}从 {1} 起"
+
 msgid "{0} steps"
 msgstr "{0} 步"
 
@@ -6956,6 +7046,9 @@ msgstr "{bars} 根 K 线，{time}"
 
 msgid "{combos} combinations: too many for every combination. Use Random or Bayesian."
 msgstr "{combos} 种组合太多，无法全部尝试。请使用随机或贝叶斯。"
+
+msgid "{count} others"
+msgstr "其他 {count} 个"
 
 #, message
 msgid "{dir} already has a {0}."

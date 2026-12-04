@@ -131,6 +131,10 @@ pub struct Member {
     /// Daily closes, oldest first (the last three months or so), for the
     /// hover card's line.
     pub closes: Vec<f32>,
+    /// Daily closes over about the last 13 months, oldest first, as (bar
+    /// time in Unix seconds, close), for the overview's charts. Shared, as
+    /// boards are cloned often.
+    pub history: std::sync::Arc<[(i64, f32)]>,
     /// What `prices` looks the member up by (a Yahoo ticker or a Binance
     /// pair); empty when it isn't refreshed between boards.
     pub key: String,
@@ -573,6 +577,17 @@ pub fn changes(times: &[i64], closes: &[f64], last: f64, day: Option<f64>, now_s
     out
 }
 
+/// About the last 13 months of closes, by UTC day, for the charts.
+pub fn history(times: &[i64], closes: &[f64]) -> std::sync::Arc<[(i64, f32)]> {
+    let cut = times.last().map_or(0, |l| l - 400 * 86_400);
+    times
+        .iter()
+        .zip(closes)
+        .filter(|(t, c)| **t >= cut && c.is_finite() && **c > 0.0)
+        .map(|(t, c)| (*t, *c as f32))
+        .collect()
+}
+
 /// The last ~3 months of closes for the hover card.
 fn tail(closes: &[f64]) -> Vec<f32> {
     let v: Vec<f32> = closes.iter().filter(|c| c.is_finite()).map(|c| *c as f32).collect();
@@ -1010,6 +1025,7 @@ fn stock_board(market: Market, listed: Vec<Listed>, dir: &Path) -> Result<Board>
                 price: q.price,
                 change,
                 closes: tail(&s.closes),
+                history: history(&s.times, &s.closes),
                 key: y.clone(),
                 ext: q.ext,
             })
@@ -1373,6 +1389,7 @@ fn crypto_board(dir: &Path) -> Result<Board> {
                 price,
                 change,
                 closes: Vec::new(),
+                history: Default::default(),
                 key: String::new(),
                 ext: None,
             }
@@ -1423,6 +1440,7 @@ fn crypto_board(dir: &Path) -> Result<Board> {
                 }
             }
             m.closes = tail(c);
+            m.history = history(t, c);
         }
         if let Some((open, last)) = day {
             m.change[Period::Day.index()] = (last / open - 1.0) * 100.0;
@@ -1587,6 +1605,7 @@ fn made_up(market: Market) -> Board {
                 price,
                 change: changes(&times, &closes, price, Some(day), now_s),
                 closes: tail(&closes),
+                history: history(&times, &closes),
                 key: String::new(),
                 ext,
             }

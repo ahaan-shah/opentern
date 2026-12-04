@@ -50,6 +50,9 @@ msgstr ""
 msgid "%a"
 msgstr ""
 
+msgid "%a %-d %b %Y"
+msgstr "%Y年%-m月%-d日 (%a)"
+
 msgid "%a %H:%M"
 msgstr "%-m月%-d日(%a)%H:%M"
 
@@ -195,6 +198,9 @@ msgstr "収まるトップバー"
 #, message
 msgid "A trailing stop follows the price; it can't be moved."
 msgstr "トレーリングストップは価格に追従するため、動かせません。"
+
+msgid "A valuation or quality measure across, the change over the period up the side"
+msgstr "横軸にバリュエーションや質の指標、縦軸に期間中の変化"
 
 msgid "A value"
 msgstr "値"
@@ -368,6 +374,9 @@ msgstr "{0}回目の取引後"
 
 msgid "Against market, stop and trailing fills; limits fill at their price"
 msgstr "成行・逆指値・トレーリングの約定に適用。指値は指定価格で約定します"
+
+msgid "Against {0}"
+msgstr "{0}比"
 
 msgid "Agent"
 msgstr "エージェント"
@@ -1087,6 +1096,9 @@ msgstr "右のチャート"
 msgid "Chart type"
 msgstr "チャートタイプ"
 
+msgid "Charts"
+msgstr "チャート"
+
 msgid "Charts download their prices again when you open them. Older minute and hour bars may not come back: data sources only keep recent ones (Yahoo: about a week of 1-minute bars, 60 days of 15-minute). Muhurat and other special sessions recorded live won't come back either."
 msgstr "チャートを開くと価格を再ダウンロードします。古い分足・時間足は戻らないことがあります。データ元は直近分しか保持しません(Yahoo: 1分足は約1週間、15分足は60日)。ライブで記録したムフーラト等の特別セッションも戻りません。"
 
@@ -1340,6 +1352,9 @@ msgstr "続ける"
 msgid "Contracts"
 msgstr "枚数"
 
+msgid "Contribution"
+msgstr "寄与"
+
 msgid "Conversion Line"
 msgstr "転換線"
 
@@ -1367,6 +1382,9 @@ msgstr "価格 {0} をコピー"
 
 msgid "Corpus Christi"
 msgstr "聖体の祝日"
+
+msgid "Correlation"
+msgstr "相関"
 
 msgid "Correlation Coefficient"
 msgstr "相関係数"
@@ -1897,6 +1915,9 @@ msgstr ""
 msgid "Each drawing is one go; pick the tool again for the next."
 msgstr "描画は1回ずつ。次はツールを選び直します。"
 
+msgid "Each one's change over the period, from the same start"
+msgstr "同じ起点からの、期間中のそれぞれの変化"
+
 msgid "Each symbol's own"
 msgstr "各銘柄の通貨"
 
@@ -2031,6 +2052,9 @@ msgstr "ヨーロッパ"
 
 msgid "Even trades"
 msgstr "損益なしトレード"
+
+msgid "Every chart at once. Click one to open it"
+msgstr "すべてのチャートを一度に表示。クリックで開きます"
 
 msgid "Every chart in this layout, in all its workspaces"
 msgstr "このレイアウトのすべてのワークスペースの全チャート"
@@ -2483,6 +2507,9 @@ msgstr "ホットリスト"
 msgid "Hours"
 msgstr "時間"
 
+msgid "How closely their daily moves went together over the period, from −1 to 1"
+msgstr "期間中の日々の動きがどれだけ連動したか（−1〜1）"
+
 msgid "How far back its prices go"
 msgstr "価格データがさかのぼれる期間"
 
@@ -2491,6 +2518,9 @@ msgstr "価格が200日平均からどれだけ離れているか"
 
 msgid "How far the price is above or below its 50-day average"
 msgstr "価格が50日平均からどれだけ離れているか"
+
+msgid "How much each one added to or took from the total move"
+msgstr "全体の動きにそれぞれがどれだけ寄与したか"
 
 msgid "Hull Moving Average"
 msgstr "ハル移動平均"
@@ -2548,6 +2578,9 @@ msgstr "インポートしました。スクリプトエディターで「実行
 
 msgid "Importing"
 msgstr "インポート中"
+
+msgid "Improving"
+msgstr "改善"
 
 msgid "In a narrow window, starred buttons step out first, then the other tools, so the ticker and interval always stay in reach."
 msgstr "狭いウィンドウでは、まずお気に入りのボタンが、次にほかのツールが隠れ、ティッカーと時間足はいつも手の届く所に残ります。"
@@ -2758,6 +2791,9 @@ msgstr "勤労感謝の日"
 msgid "Labour Day"
 msgstr "メーデー"
 
+msgid "Lagging"
+msgstr "劣後"
+
 msgid "Lagging Span"
 msgstr "遅行スパン"
 
@@ -2794,6 +2830,15 @@ msgstr "レイアウト {n}"
 
 msgid "Layouts"
 msgstr "レイアウト"
+
+msgid "Leaders"
+msgstr "上位"
+
+msgid "Leaders and laggards"
+msgstr "上位と下位"
+
+msgid "Leading"
+msgstr "先行"
 
 msgid "Leading Span A"
 msgstr "先行スパンA"
@@ -3347,6 +3392,9 @@ msgstr "修正シフ"
 msgid "Momentum"
 msgstr "モメンタム"
 
+msgid "Momentum ↑"
+msgstr "モメンタム ↑"
+
 msgid "Mon"
 msgstr "月"
 
@@ -3704,6 +3752,9 @@ msgstr "一致する銘柄はありません。"
 msgid "No symbols yet"
 msgstr "銘柄はまだありません"
 
+msgid "No valuation numbers yet"
+msgstr "バリュエーションの数値はまだありません"
+
 msgid "No working orders."
 msgstr "有効な注文はありません。"
 
@@ -3732,6 +3783,9 @@ msgstr "足が足りません。各ステップにはインサンプル{0}本と
 msgid "Not enough buying power for this order."
 msgstr "この注文には買付余力が足りません。"
 
+msgid "Not enough weeks of history yet"
+msgstr "まだ十分な週数の履歴がありません"
+
 msgid "Not installed"
 msgstr "未インストール"
 
@@ -3752,6 +3806,9 @@ msgstr "一致なし"
 
 msgid "Nothing on the chart yet"
 msgstr "チャートにはまだ何もありません"
+
+msgid "Nothing to chart yet"
+msgstr "まだ表示するものがありません"
 
 msgid "Nothing traded yet."
 msgstr "まだ取引がありません。"
@@ -4487,6 +4544,9 @@ msgstr "範囲"
 msgid "Rank Correlation Index"
 msgstr "順位相関指数"
 
+msgid "Ranked by their change over the period"
+msgstr "期間中の変化で順位付け"
+
 msgid "Rate Of Change"
 msgstr "変化率 (ROC)"
 
@@ -4547,6 +4607,9 @@ msgstr "{0}をリバランス"
 msgid "Rebalanced {0}"
 msgstr "{0}をリバランスしました"
 
+msgid "Rebalances"
+msgstr "リバランス"
+
 msgid "Rebalancing…"
 msgstr "リバランス中…"
 
@@ -4591,6 +4654,15 @@ msgstr "相対活力指数"
 
 msgid "Relative Volatility Index"
 msgstr "相対ボラティリティ指数"
+
+msgid "Relative rotation, from weekly closes: strength against the benchmark across, and whether that strength is rising up the side. Tails show the last six weeks"
+msgstr "週足終値による相対ローテーション：横軸はベンチマークに対する強さ、縦軸はその強さが高まっているか。軌跡は直近6週間"
+
+msgid "Relative strength"
+msgstr "相対的な強さ"
+
+msgid "Relative strength →"
+msgstr "相対的な強さ →"
 
 msgid "Release notes"
 msgstr "リリースノート"
@@ -4755,6 +4827,9 @@ msgstr "初期資金比リターン"
 msgid "Returns"
 msgstr "リターン"
 
+msgid "Returns by period"
+msgstr "期間別リターン"
+
 msgid "Rev growth"
 msgstr "増収率"
 
@@ -4802,6 +4877,9 @@ msgstr "リスクリワード比: {rr}"
 
 msgid "Risk: {0} · Reward: {1}"
 msgstr "リスク: {0} · リワード: {1}"
+
+msgid "Rotation"
+msgstr "ローテーション"
 
 msgid "Ruin at drawdown"
 msgstr "破産とみなすドローダウン"
@@ -5770,6 +5848,9 @@ msgstr "ロングまたはショートのポジションの電卓から、エン
 msgid "The calculator on a Long or Short position's bar works out how much to trade for the risk you choose."
 msgstr "ロングやショートのポジションのバーにある計算機が、選んだリスクに合う取引量を出します。"
 
+msgid "The change over every period at once"
+msgstr "すべての期間の変化を一度に"
+
 msgid "The chart reloads when you save there"
 msgstr "そこで保存するとチャートが再読み込みされます"
 
@@ -5843,6 +5924,9 @@ msgstr "テイクプロフィットは建値より{0}にしてください。"
 
 msgid "The webhook URL should start with https://"
 msgstr "Webhook URLは https:// で始めてください"
+
+msgid "The {n} largest"
+msgstr "上位{n}件（規模順）"
 
 msgid "Theme"
 msgstr "テーマ"
@@ -6400,6 +6484,9 @@ msgstr "ウォッチリスト: {0}"
 msgid "Watchlists"
 msgstr "ウォッチリスト"
 
+msgid "Weakening"
+msgstr "減速"
+
 msgid "Webhook"
 msgstr "Webhook"
 
@@ -6873,6 +6960,9 @@ msgstr "注文あたり {0}"
 msgid "{0} runs in {took}."
 msgstr "{took}で{0}回実行。"
 
+msgid "{0} starts at {1}"
+msgstr "{0}は{1}から"
+
 msgid "{0} steps"
 msgstr "{0}ステップ"
 
@@ -6956,6 +7046,9 @@ msgstr "{bars}本、{time}"
 
 msgid "{combos} combinations: too many for every combination. Use Random or Bayesian."
 msgstr "{combos}通りは多すぎて総当たりできません。ランダムまたはベイズを使ってください。"
+
+msgid "{count} others"
+msgstr "その他{count}件"
 
 #, message
 msgid "{dir} already has a {0}."

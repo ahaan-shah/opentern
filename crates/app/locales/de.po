@@ -50,6 +50,9 @@ msgstr ""
 msgid "%a"
 msgstr ""
 
+msgid "%a %-d %b %Y"
+msgstr "%a, %-d. %b %Y"
+
 msgid "%a %H:%M"
 msgstr "%a %H:%M"
 
@@ -195,6 +198,9 @@ msgstr "Eine Leiste, die passt"
 #, message
 msgid "A trailing stop follows the price; it can't be moved."
 msgstr "Ein Trailing-Stop folgt dem Preis; er lässt sich nicht verschieben."
+
+msgid "A valuation or quality measure across, the change over the period up the side"
+msgstr "Waagerecht eine Bewertungs- oder Qualitätskennzahl, senkrecht die Veränderung im Zeitraum"
 
 msgid "A value"
 msgstr "Ein Wert"
@@ -368,6 +374,9 @@ msgstr "Nach Trade {0}"
 
 msgid "Against market, stop and trailing fills; limits fill at their price"
 msgstr "Gegen Market-, Stop- und Trailing-Ausführungen; Limits werden zu ihrem Preis ausgeführt"
+
+msgid "Against {0}"
+msgstr "Gegenüber {0}"
 
 msgid "Agent"
 msgstr "Agent"
@@ -1087,6 +1096,9 @@ msgstr "Chart rechts"
 msgid "Chart type"
 msgstr "Charttyp"
 
+msgid "Charts"
+msgstr "Diagramme"
+
 msgid "Charts download their prices again when you open them. Older minute and hour bars may not come back: data sources only keep recent ones (Yahoo: about a week of 1-minute bars, 60 days of 15-minute). Muhurat and other special sessions recorded live won't come back either."
 msgstr "Charts laden ihre Kurse beim Öffnen neu. Ältere Minuten- und Stundenbalken kommen womöglich nicht zurück: Datenquellen behalten nur aktuelle (Yahoo: etwa eine Woche 1-Minuten-Balken, 60 Tage 15-Minuten-Balken). Live aufgezeichnete Muhurat- und andere Sondersitzungen kommen ebenfalls nicht zurück."
 
@@ -1340,6 +1352,9 @@ msgstr "Weiter"
 msgid "Contracts"
 msgstr "Kontrakte"
 
+msgid "Contribution"
+msgstr "Beitrag"
+
 msgid "Conversion Line"
 msgstr "Conversion Line"
 
@@ -1367,6 +1382,9 @@ msgstr "Preis {0} kopieren"
 
 msgid "Corpus Christi"
 msgstr "Fronleichnam"
+
+msgid "Correlation"
+msgstr "Korrelation"
 
 msgid "Correlation Coefficient"
 msgstr "Korrelationskoeffizient"
@@ -1897,6 +1915,9 @@ msgstr ""
 msgid "Each drawing is one go; pick the tool again for the next."
 msgstr "Jede Zeichnung einzeln; für die nächste das Werkzeug erneut wählen."
 
+msgid "Each one's change over the period, from the same start"
+msgstr "Die Veränderung jedes Einzelnen im Zeitraum, vom selben Start aus"
+
 msgid "Each symbol's own"
 msgstr "Die des Symbols"
 
@@ -2031,6 +2052,9 @@ msgstr "Europa"
 
 msgid "Even trades"
 msgstr "Neutrale Trades"
+
+msgid "Every chart at once. Click one to open it"
+msgstr "Alle Diagramme auf einmal. Zum Öffnen eines anklicken"
 
 msgid "Every chart in this layout, in all its workspaces"
 msgstr "Jeder Chart in diesem Layout, in allen Arbeitsbereichen"
@@ -2483,6 +2507,9 @@ msgstr "Hotlists"
 msgid "Hours"
 msgstr "Stunden"
 
+msgid "How closely their daily moves went together over the period, from −1 to 1"
+msgstr "Wie eng ihre täglichen Bewegungen im Zeitraum zusammenliefen, von −1 bis 1"
+
 msgid "How far back its prices go"
 msgstr "Wie weit die Kurse zurückreichen"
 
@@ -2491,6 +2518,9 @@ msgstr "Wie weit der Preis über oder unter seinem 200-Tage-Durchschnitt liegt"
 
 msgid "How far the price is above or below its 50-day average"
 msgstr "Wie weit der Preis über oder unter seinem 50-Tage-Durchschnitt liegt"
+
+msgid "How much each one added to or took from the total move"
+msgstr "Wie viel jedes Einzelne zur Gesamtbewegung beitrug oder davon abzog"
 
 msgid "Hull Moving Average"
 msgstr "Hull Moving Average"
@@ -2548,6 +2578,9 @@ msgstr "Importiert. Drücke im Skript-Editor auf Ausführen, um es zu starten."
 
 msgid "Importing"
 msgstr "Wird importiert"
+
+msgid "Improving"
+msgstr "Aufholend"
 
 msgid "In a narrow window, starred buttons step out first, then the other tools, so the ticker and interval always stay in reach."
 msgstr "In einem schmalen Fenster treten zuerst die markierten Schaltflächen zurück, dann die übrigen Werkzeuge, sodass Ticker und Intervall immer erreichbar bleiben."
@@ -2758,6 +2791,9 @@ msgstr "Tag des Dankes für die Arbeit"
 msgid "Labour Day"
 msgstr "Tag der Arbeit"
 
+msgid "Lagging"
+msgstr "Nachzügler"
+
 msgid "Lagging Span"
 msgstr "Lagging Span"
 
@@ -2794,6 +2830,15 @@ msgstr "Layout {n}"
 
 msgid "Layouts"
 msgstr "Layouts"
+
+msgid "Leaders"
+msgstr "Gewinner"
+
+msgid "Leaders and laggards"
+msgstr "Gewinner und Verlierer"
+
+msgid "Leading"
+msgstr "Führend"
 
 msgid "Leading Span A"
 msgstr "Leading Span A"
@@ -3347,6 +3392,9 @@ msgstr "Modifizierte Schiff"
 msgid "Momentum"
 msgstr "Momentum"
 
+msgid "Momentum ↑"
+msgstr "Momentum ↑"
+
 msgid "Mon"
 msgstr "Mo"
 
@@ -3704,6 +3752,9 @@ msgstr "Keine passenden Symbole."
 msgid "No symbols yet"
 msgstr "Noch keine Symbole"
 
+msgid "No valuation numbers yet"
+msgstr "Noch keine Bewertungszahlen"
+
 msgid "No working orders."
 msgstr "Keine offenen Orders."
 
@@ -3732,6 +3783,9 @@ msgstr "Zu wenige Balken: Jeder Schritt braucht {0} In-Sample-Balken und einige 
 msgid "Not enough buying power for this order."
 msgstr "Nicht genug Kaufkraft für diese Order."
 
+msgid "Not enough weeks of history yet"
+msgstr "Noch nicht genug Wochen an Verlauf"
+
 msgid "Not installed"
 msgstr "Nicht installiert"
 
@@ -3752,6 +3806,9 @@ msgstr "Keine Treffer"
 
 msgid "Nothing on the chart yet"
 msgstr "Noch nichts auf dem Chart"
+
+msgid "Nothing to chart yet"
+msgstr "Noch nichts darzustellen"
 
 msgid "Nothing traded yet."
 msgstr "Noch nichts gehandelt."
@@ -4487,6 +4544,9 @@ msgstr "Spanne"
 msgid "Rank Correlation Index"
 msgstr "Rank Correlation Index"
 
+msgid "Ranked by their change over the period"
+msgstr "Nach ihrer Veränderung im Zeitraum sortiert"
+
 msgid "Rate Of Change"
 msgstr "Rate of Change"
 
@@ -4547,6 +4607,9 @@ msgstr "{0} neu gewichten"
 msgid "Rebalanced {0}"
 msgstr "{0} neu gewichtet"
 
+msgid "Rebalances"
+msgstr "Umschichtungen"
+
 msgid "Rebalancing…"
 msgstr "Wird neu gewichtet…"
 
@@ -4591,6 +4654,15 @@ msgstr "Relative Vigor Index"
 
 msgid "Relative Volatility Index"
 msgstr "Relative Volatility Index"
+
+msgid "Relative rotation, from weekly closes: strength against the benchmark across, and whether that strength is rising up the side. Tails show the last six weeks"
+msgstr "Relative Rotation aus Wochenschlusskursen: waagerecht die Stärke gegenüber der Benchmark, senkrecht, ob diese Stärke zunimmt. Die Linien zeigen die letzten sechs Wochen"
+
+msgid "Relative strength"
+msgstr "Relative Stärke"
+
+msgid "Relative strength →"
+msgstr "Relative Stärke →"
 
 msgid "Release notes"
 msgstr "Versionshinweise"
@@ -4755,6 +4827,9 @@ msgstr "Rendite auf Startkapital"
 msgid "Returns"
 msgstr "Renditen"
 
+msgid "Returns by period"
+msgstr "Rendite nach Zeitraum"
+
 msgid "Rev growth"
 msgstr "Umsatzwachst."
 
@@ -4802,6 +4877,9 @@ msgstr "Chance-Risiko-Verhältnis: {rr}"
 
 msgid "Risk: {0} · Reward: {1}"
 msgstr "Risiko: {0} · Gewinn: {1}"
+
+msgid "Rotation"
+msgstr "Rotation"
 
 msgid "Ruin at drawdown"
 msgstr "Ruin bei Drawdown"
@@ -5770,6 +5848,9 @@ msgstr "Der Rechner an einer Long- oder Short-Position öffnet Einstieg, Take Pr
 msgid "The calculator on a Long or Short position's bar works out how much to trade for the risk you choose."
 msgstr "Der Rechner in der Leiste einer Long- oder Short-Position berechnet, wie viel du für dein gewähltes Risiko handeln kannst."
 
+msgid "The change over every period at once"
+msgstr "Die Veränderung über alle Zeiträume auf einmal"
+
 msgid "The chart reloads when you save there"
 msgstr "Der Chart lädt neu, wenn du dort speicherst"
 
@@ -5843,6 +5924,9 @@ msgstr "Der Take-Profit muss {0} dem Einstiegspreis liegen."
 
 msgid "The webhook URL should start with https://"
 msgstr "Die Webhook-URL sollte mit https:// beginnen"
+
+msgid "The {n} largest"
+msgstr "Die {n} größten"
 
 msgid "Theme"
 msgstr "Design"
@@ -6400,6 +6484,9 @@ msgstr "Watchlist: {0}"
 msgid "Watchlists"
 msgstr "Watchlists"
 
+msgid "Weakening"
+msgstr "Nachlassend"
+
 msgid "Webhook"
 msgstr "Webhook"
 
@@ -6873,6 +6960,9 @@ msgstr "{0} pro Order"
 msgid "{0} runs in {took}."
 msgstr "{0} Läufe in {took}."
 
+msgid "{0} starts at {1}"
+msgstr "{0} beginnt bei {1}"
+
 msgid "{0} steps"
 msgstr "{0} Schritte"
 
@@ -6956,6 +7046,9 @@ msgstr "{bars} Balken, {time}"
 
 msgid "{combos} combinations: too many for every combination. Use Random or Bayesian."
 msgstr "{combos} Kombinationen: zu viele, um jede zu testen. Nutze Zufällig oder Bayessch."
+
+msgid "{count} others"
+msgstr "{count} weitere"
 
 #, message
 msgid "{dir} already has a {0}."

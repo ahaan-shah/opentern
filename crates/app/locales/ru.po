@@ -50,6 +50,9 @@ msgstr ""
 msgid "%a"
 msgstr ""
 
+msgid "%a %-d %b %Y"
+msgstr ""
+
 msgid "%a %H:%M"
 msgstr ""
 
@@ -195,6 +198,9 @@ msgstr "Верхняя панель, которая помещается"
 #, message
 msgid "A trailing stop follows the price; it can't be moved."
 msgstr "Скользящий стоп следует за ценой; сдвинуть его нельзя."
+
+msgid "A valuation or quality measure across, the change over the period up the side"
+msgstr "По горизонтали показатель оценки или качества, по вертикали изменение за период"
 
 msgid "A value"
 msgstr "Значение"
@@ -368,6 +374,9 @@ msgstr "После сделки {0}"
 
 msgid "Against market, stop and trailing fills; limits fill at their price"
 msgstr "Для рыночных, стоп- и скользящих исполнений; лимитные исполняются по своей цене"
+
+msgid "Against {0}"
+msgstr "Относительно {0}"
 
 msgid "Agent"
 msgstr "Агент"
@@ -1087,6 +1096,9 @@ msgstr "График справа"
 msgid "Chart type"
 msgstr "Тип графика"
 
+msgid "Charts"
+msgstr "Графики"
+
 msgid "Charts download their prices again when you open them. Older minute and hour bars may not come back: data sources only keep recent ones (Yahoo: about a week of 1-minute bars, 60 days of 15-minute). Muhurat and other special sessions recorded live won't come back either."
 msgstr "Графики заново загрузят цены при открытии. Старые минутные и часовые бары могут не вернуться: источники хранят только недавние (Yahoo: около недели минутных баров, 60 дней 15-минутных). Записанные вживую сессии Мухурат и другие особые сессии тоже не вернутся."
 
@@ -1340,6 +1352,9 @@ msgstr "Продолжить"
 msgid "Contracts"
 msgstr "Контракты"
 
+msgid "Contribution"
+msgstr "Вклад"
+
 msgid "Conversion Line"
 msgstr "Линия конверсии"
 
@@ -1367,6 +1382,9 @@ msgstr "Копировать цену {0}"
 
 msgid "Corpus Christi"
 msgstr "Праздник Тела Христова"
+
+msgid "Correlation"
+msgstr "Корреляция"
 
 msgid "Correlation Coefficient"
 msgstr "Коэффициент корреляции"
@@ -1897,6 +1915,9 @@ msgstr ""
 msgid "Each drawing is one go; pick the tool again for the next."
 msgstr "Один рисунок за раз; для следующего выберите инструмент снова."
 
+msgid "Each one's change over the period, from the same start"
+msgstr "Изменение каждого за период от одной точки"
+
 msgid "Each symbol's own"
 msgstr "Своя у каждого символа"
 
@@ -2031,6 +2052,9 @@ msgstr "Европа"
 
 msgid "Even trades"
 msgstr "Нулевые сделки"
+
+msgid "Every chart at once. Click one to open it"
+msgstr "Все графики сразу. Нажмите на один, чтобы открыть его"
 
 msgid "Every chart in this layout, in all its workspaces"
 msgstr "Все графики этого макета во всех его рабочих областях"
@@ -2483,6 +2507,9 @@ msgstr "Лидеры рынка"
 msgid "Hours"
 msgstr "Часы"
 
+msgid "How closely their daily moves went together over the period, from −1 to 1"
+msgstr "Насколько согласованно шли их дневные движения за период, от −1 до 1"
+
 msgid "How far back its prices go"
 msgstr "С какого времени есть цены"
 
@@ -2491,6 +2518,9 @@ msgstr "Насколько цена выше или ниже 200-дневной 
 
 msgid "How far the price is above or below its 50-day average"
 msgstr "Насколько цена выше или ниже 50-дневной средней"
+
+msgid "How much each one added to or took from the total move"
+msgstr "Сколько каждый добавил к общему движению или отнял от него"
 
 msgid "Hull Moving Average"
 msgstr "Скользящая средняя Хала"
@@ -2548,6 +2578,9 @@ msgstr "Импортировано. Нажмите «Запустить» в р�
 
 msgid "Importing"
 msgstr "Импорт"
+
+msgid "Improving"
+msgstr "Улучшение"
 
 msgid "In a narrow window, starred buttons step out first, then the other tools, so the ticker and interval always stay in reach."
 msgstr "В узком окне сначала уходят отмеченные кнопки, затем остальные инструменты, так что тикер и интервал всегда под рукой."
@@ -2758,6 +2791,9 @@ msgstr "День благодарения труду"
 msgid "Labour Day"
 msgstr "День труда"
 
+msgid "Lagging"
+msgstr "Отстающие"
+
 msgid "Lagging Span"
 msgstr "Запаздывающая линия"
 
@@ -2794,6 +2830,15 @@ msgstr "Макет {n}"
 
 msgid "Layouts"
 msgstr "Макеты"
+
+msgid "Leaders"
+msgstr "Лидеры"
+
+msgid "Leaders and laggards"
+msgstr "Лидеры и отстающие"
+
+msgid "Leading"
+msgstr "Лидеры"
 
 msgid "Leading Span A"
 msgstr "Опережающая линия A"
@@ -3347,6 +3392,9 @@ msgstr "Модифицированные вилы Шиффа"
 msgid "Momentum"
 msgstr "Импульс"
 
+msgid "Momentum ↑"
+msgstr "Импульс ↑"
+
 msgid "Mon"
 msgstr "пн"
 
@@ -3704,6 +3752,9 @@ msgstr "Символы не найдены."
 msgid "No symbols yet"
 msgstr "Символов пока нет"
 
+msgid "No valuation numbers yet"
+msgstr "Пока нет показателей оценки"
+
 msgid "No working orders."
 msgstr "Нет активных заявок."
 
@@ -3732,6 +3783,9 @@ msgstr "Мало баров: каждому шагу нужно {0} баров �
 msgid "Not enough buying power for this order."
 msgstr "Недостаточно средств для этой заявки."
 
+msgid "Not enough weeks of history yet"
+msgstr "Пока недостаточно недель истории"
+
 msgid "Not installed"
 msgstr "Не установлено"
 
@@ -3752,6 +3806,9 @@ msgstr "Ничего не найдено"
 
 msgid "Nothing on the chart yet"
 msgstr "На графике пока ничего нет"
+
+msgid "Nothing to chart yet"
+msgstr "Пока нечего показать"
 
 msgid "Nothing traded yet."
 msgstr "Сделок пока не было."
@@ -4487,6 +4544,9 @@ msgstr "Диапазон"
 msgid "Rank Correlation Index"
 msgstr "Индекс ранговой корреляции"
 
+msgid "Ranked by their change over the period"
+msgstr "По изменению за период"
+
 msgid "Rate Of Change"
 msgstr "Скорость изменения"
 
@@ -4547,6 +4607,9 @@ msgstr "Ребалансировать {0}"
 msgid "Rebalanced {0}"
 msgstr "Ребалансировано: {0}"
 
+msgid "Rebalances"
+msgstr "Ребалансировки"
+
 msgid "Rebalancing…"
 msgstr "Ребалансировка…"
 
@@ -4591,6 +4654,15 @@ msgstr "Индекс относительной бодрости"
 
 msgid "Relative Volatility Index"
 msgstr "Индекс относительной волатильности"
+
+msgid "Relative rotation, from weekly closes: strength against the benchmark across, and whether that strength is rising up the side. Tails show the last six weeks"
+msgstr "Относительная ротация по недельным закрытиям: по горизонтали сила относительно ориентира, по вертикали — растёт ли эта сила. Хвосты показывают последние шесть недель"
+
+msgid "Relative strength"
+msgstr "Относительная сила"
+
+msgid "Relative strength →"
+msgstr "Относительная сила →"
 
 msgid "Release notes"
 msgstr "Список изменений"
@@ -4755,6 +4827,9 @@ msgstr "Доходность на начальный капитал"
 msgid "Returns"
 msgstr "Доходность"
 
+msgid "Returns by period"
+msgstr "Доходность по периодам"
+
 msgid "Rev growth"
 msgstr "Рост выручки"
 
@@ -4802,6 +4877,9 @@ msgstr "Соотношение риск/прибыль: {rr}"
 
 msgid "Risk: {0} · Reward: {1}"
 msgstr "Риск: {0} · Прибыль: {1}"
+
+msgid "Rotation"
+msgstr "Ротация"
 
 msgid "Ruin at drawdown"
 msgstr "Разорение при просадке"
@@ -5770,6 +5848,9 @@ msgstr "Калькулятор позиции Long или Short открывае
 msgid "The calculator on a Long or Short position's bar works out how much to trade for the risk you choose."
 msgstr "Калькулятор на панели длинной или короткой позиции считает, сколько торговать при выбранном риске."
 
+msgid "The change over every period at once"
+msgstr "Изменение сразу за все периоды"
+
 msgid "The chart reloads when you save there"
 msgstr "График обновляется, когда вы сохраняете там"
 
@@ -5843,6 +5924,9 @@ msgstr "Тейк-профит должен быть {0} цены входа."
 
 msgid "The webhook URL should start with https://"
 msgstr "URL вебхука должен начинаться с https://"
+
+msgid "The {n} largest"
+msgstr "Крупнейшие: {n}"
 
 msgid "Theme"
 msgstr "Тема"
@@ -6400,6 +6484,9 @@ msgstr "Список: {0}"
 msgid "Watchlists"
 msgstr "Списки"
 
+msgid "Weakening"
+msgstr "Ослабление"
+
 msgid "Webhook"
 msgstr "Вебхук"
 
@@ -6873,6 +6960,9 @@ msgstr "{0} за заявку"
 msgid "{0} runs in {took}."
 msgstr "Прогонов: {0}, за {took}."
 
+msgid "{0} starts at {1}"
+msgstr "{0}: от {1}"
+
 msgid "{0} steps"
 msgstr "Шагов: {0}"
 
@@ -6956,6 +7046,9 @@ msgstr "баров: {bars}, {time}"
 
 msgid "{combos} combinations: too many for every combination. Use Random or Bayesian."
 msgstr "Комбинаций: {combos} — слишком много для полного перебора. Выберите случайный или байесовский поиск."
+
+msgid "{count} others"
+msgstr "Другие: {count}"
 
 #, message
 msgid "{dir} already has a {0}."

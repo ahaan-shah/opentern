@@ -29,13 +29,24 @@ impl Driver {
     }
 
     pub fn open(dir: std::path::PathBuf) -> Driver {
+        Driver::open_as(dir, true)
+    }
+
+    /// Real data from the real services (ignored tests only).
+    pub fn live(name: &str) -> Driver {
+        let dir = std::env::temp_dir().join(format!("opentern-drive-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        Driver::open_as(dir, false)
+    }
+
+    fn open_as(dir: std::path::PathBuf, demo: bool) -> Driver {
         // SAFETY: tests in this binary share these values and never remove them.
         unsafe {
             std::env::set_var("OPENTERN_HEADLESS", "1");
         }
         let store = opentern_core::Store::open(&dir).expect("open store");
         let ctx = egui::Context::default();
-        let app = App::with_context(&ctx, Default::default(), store, true);
+        let app = App::with_context(&ctx, Default::default(), store, demo);
         let mut d = Driver {
             ctx,
             app,
@@ -1118,31 +1129,36 @@ mod tests {
 
     #[test]
     fn the_overview_header_fits_the_smallest_window() {
-        let mut d = Driver::new("overview-narrow");
-        d.screen = vec2(1000.0, 640.0);
-        d.app.layout.overview = true;
-        for _ in 0..5 {
-            d.frame(vec![]);
+        // The heatmap, and the chart with the longest name.
+        for chart in [None, Some(crate::analysis::Chart::Ranking)] {
+            let mut d = Driver::new(&format!("overview-narrow-{}", chart.is_some()));
+            d.screen = vec2(1000.0, 640.0);
+            d.app.layout.overview = true;
+            d.app.overview.chart = chart;
+            for _ in 0..5 {
+                d.frame(vec![]);
+            }
+            let all = d.all_texts();
+            let at = |name: &str| all.iter().filter(|(t, _)| t == name).map(|x| x.1).collect::<Vec<_>>();
+            let picker = if chart.is_some() { "Leaders" } else { "Charts" };
+            let heads: Vec<Rect> = ["US Markets", picker]
+                .iter()
+                .map(|n| *at(n).first().unwrap_or_else(|| panic!("{n} not drawn: {all:?}")))
+                .collect();
+            // The period buttons on the same row.
+            let row = heads[0].center().y;
+            let periods: Vec<Rect> = ["1W", "YTD", "1Y"]
+                .iter()
+                .filter_map(|n| at(n).into_iter().find(|r| (r.center().y - row).abs() < 6.0))
+                .collect();
+            assert_eq!(periods.len(), 3, "the periods share the market's row");
+            let mut row_items: Vec<Rect> = heads.iter().chain(&periods).copied().collect();
+            row_items.sort_by(|a, b| a.left().total_cmp(&b.left()));
+            for w in row_items.windows(2) {
+                assert!(w[0].right() <= w[1].left(), "overlap: {w:?}");
+            }
+            assert!(row_items.last().unwrap().right() < 1000.0);
         }
-        let all = d.all_texts();
-        let at = |name: &str| all.iter().filter(|(t, _)| t == name).map(|x| x.1).collect::<Vec<_>>();
-        let tabs: Vec<Rect> = ["US Markets", "Indian Markets", "Crypto"]
-            .iter()
-            .map(|n| *at(n).first().unwrap_or_else(|| panic!("{n} not drawn: {all:?}")))
-            .collect();
-        // The period buttons on the same row.
-        let row = tabs[0].center().y;
-        let periods: Vec<Rect> = ["1W", "YTD", "1Y"]
-            .iter()
-            .filter_map(|n| at(n).into_iter().find(|r| (r.center().y - row).abs() < 6.0))
-            .collect();
-        assert_eq!(periods.len(), 3, "the periods share the tabs' row");
-        let mut row_items: Vec<Rect> = tabs.iter().chain(&periods).copied().collect();
-        row_items.sort_by(|a, b| a.left().total_cmp(&b.left()));
-        for w in row_items.windows(2) {
-            assert!(w[0].right() <= w[1].left(), "overlap: {w:?}");
-        }
-        assert!(row_items.last().unwrap().right() < 1000.0);
     }
 
     #[test]

@@ -5,8 +5,9 @@
 //! a sector's name zooms into it, Esc goes back. Data from
 //! `opentern_data::overview` (`Request::Overview`).
 
+use crate::analysis::{self, Chart, ChartState, Item, Set};
 use crate::app::App;
-use crate::i18n::{tr, trf, trm};
+use crate::i18n::{nt, tr, trf, trm};
 use crate::icons::ph;
 use crate::motion::{self, lerp_color, with_alpha};
 use crate::theme::{self, Theme};
@@ -33,6 +34,13 @@ pub struct Overview {
     pub period: Period,
     /// The sector zoomed into.
     pub sector: Option<String>,
+    /// A chart in the heatmap's place (by sector, or a sector's stocks).
+    pub chart: Option<Chart>,
+    /// The chart was opened from All: Esc goes back there.
+    pub from_all: bool,
+    pub charts: ChartState,
+    /// The charts' data, on what it was built from.
+    set: Option<(u64, std::sync::Arc<Set>)>,
     pub boards: HashMap<Market, Board>,
     pub errors: HashMap<Market, String>,
     /// When each market last failed.
@@ -70,12 +78,21 @@ impl Overview {
         Overview {
             market: v["market"].as_str().and_then(Market::from_key).unwrap_or_default(),
             period: v["period"].as_str().and_then(Period::from_label).unwrap_or_default(),
+            chart: v["chart"]
+                .as_str()
+                .and_then(Chart::from_key)
+                .filter(|c| *c != Chart::Map),
             ..Default::default()
         }
     }
 
     fn json(&self) -> String {
-        serde_json::json!({"market": self.market.key(), "period": self.period.label()}).to_string()
+        serde_json::json!({
+            "market": self.market.key(),
+            "period": self.period.label(),
+            "chart": self.chart.map(Chart::key),
+        })
+        .to_string()
     }
 
     pub fn loading(&self, m: Market) -> bool {
@@ -262,14 +279,15 @@ pub fn weighted(members: &[(&Member, f64)], p: Period, sizing: Sizing) -> f64 {
     if w > 0.0 { s / w } else { f64::NAN }
 }
 
-/// The overview's top-bar button: a little treemap.
+/// The overview's top-bar button.
 pub fn button(ui: &mut Ui, t: &Theme, active: bool, keys: &crate::keys::Keymap) -> egui::Response {
-    map_button(
+    w::bar_button(
         ui,
         t,
-        active,
-        30.0,
+        Some(ph::PRESENTATION_CHART),
+        "",
         &keys.tip(tr("Market overview"), crate::keys::Action::Overview),
+        active,
     )
 }
 
@@ -572,8 +590,24 @@ impl App {
             }
             return;
         };
-        let out = self.heat_map_scrolled(ui, t, &board, map, &self.overview_spec(), m.key());
-        if let Some(click) = out {
+        if let Some(chart) = self.overview.chart {
+            let set = self.market_set(&board);
+            let mut c = ui.new_child(egui::UiBuilder::new().max_rect(map.shrink2(vec2(4.0, 0.0))));
+            c.set_clip_rect(map.intersect(ui.clip_rect()));
+            let period = self.overview.period;
+            match analysis::show(&mut c, t, &set, chart, period, &mut self.overview.charts) {
+                Some(analysis::Out::Chart(c)) => {
+                    self.overview.chart = Some(c);
+                    self.overview.from_all = true;
+                    self.save_overview();
+                }
+                Some(analysis::Out::Open(key)) => match board.members.iter().find(|m| m.symbol.id == key) {
+                    Some(m) if self.overview.sector.is_some() => self.open_symbol_synced(m.symbol.clone()),
+                    _ => self.overview.sector = Some(key),
+                },
+                None => {}
+            }
+        } else if let Some(click) = self.heat_map_scrolled(ui, t, &board, map, &self.overview_spec(), m.key()) {
             match click {
                 Click::Tile(sym) => self.open_symbol_synced(sym),
                 Click::Sector(s) => self.overview.sector = Some(s),
@@ -584,15 +618,34 @@ impl App {
             && ui.input(|i| i.key_pressed(egui::Key::Escape))
             && self.overview.sector.take().is_none()
         {
-            self.set_overview(false);
+            // A chart opened from All goes back to All; else out.
+            if self.overview.from_all && self.overview.chart.is_some_and(|c| c != Chart::All) {
+                self.overview.chart = Some(Chart::All);
+                self.overview.from_all = false;
+                self.save_overview();
+            } else {
+                self.set_overview(false);
+            }
         }
     }
 
     fn overview_header(&mut self, ui: &mut Ui, t: &Theme) {
         ui.spacing_mut().item_spacing.x = 4.0;
         let mut market = self.overview.market;
-        let opts: Vec<(Market, &str)> = Market::ALL.iter().map(|m| (*m, tr(m.label()))).collect();
-        if w::segmented(ui, t, &mut market, &opts) {
+        let widest = w::widest(
+            ui,
+            egui::TextStyle::Body.resolve(ui.style()),
+            Market::ALL.iter().map(|m| tr(m.label())),
+        );
+        w::combo("overview-market")
+            .selected_text(tr(market.label()))
+            .width((widest + 34.0).max(110.0))
+            .show_ui(ui, |ui| {
+                for m in Market::ALL {
+                    w::option_value(ui, &mut market, m, tr(m.label()));
+                }
+            });
+        if market != self.overview.market {
             self.overview.market = market;
             self.overview.sector = None;
             self.save_overview();
@@ -601,7 +654,7 @@ impl App {
             }
         }
         ui.add_space(6.0);
-        let narrow = ui.max_rect().width() < 640.0;
+        let narrow = ui.max_rect().width() < 700.0;
         if !narrow {
             ui.label(
                 egui::RichText::new(self.overview.market.universe())
@@ -611,11 +664,37 @@ impl App {
             ui.add_space(2.0);
         }
         w::vdivider(ui, t);
-        for p in Period::ALL {
-            if w::bar_button(ui, t, None, tr(p.label()), "", self.overview.period == p).clicked() {
-                self.overview.period = p;
-                self.save_overview();
-            }
+        // The heatmap, or a chart in its place.
+        if map_button(ui, t, self.overview.chart.is_none(), 30.0, tr("Heatmap")).clicked()
+            && self.overview.chart.is_some()
+        {
+            self.overview.chart = None;
+            self.overview.from_all = false;
+            self.save_overview();
+        }
+        // Stocks here have no valuation numbers.
+        let offered = [
+            Chart::All,
+            Chart::Performance,
+            Chart::Ranking,
+            Chart::Returns,
+            Chart::Rotation,
+            Chart::Correlation,
+            Chart::Contribution,
+        ];
+        // The period buttons keep their room; the picker gives way.
+        let chips: f32 = Period::ALL
+            .iter()
+            .map(|p| w::widest(ui, theme::medium(13.0), [tr(p.label())]).max(14.0) + 20.0)
+            .sum();
+        let room = ui.available_width() - chips - 64.0;
+        if analysis::picker(ui, t, "overview-chart", &mut self.overview.chart, &offered, room) {
+            self.overview.from_all = false;
+            self.save_overview();
+        }
+        w::vdivider(ui, t);
+        if analysis::periods(ui, t, &mut self.overview.period, self.overview.chart) {
+            self.save_overview();
         }
         if let Some(s) = self.overview.sector.clone() {
             w::vdivider(ui, t);
@@ -667,6 +746,28 @@ impl App {
                 .on_hover_text(w);
             }
         });
+    }
+
+    /// The market (or the sector zoomed into) for the charts: by sector,
+    /// or the sector's stocks. Built again when the board, its prices or
+    /// the zoom change.
+    pub(crate) fn market_set(&mut self, board: &Board) -> std::sync::Arc<Set> {
+        use std::hash::{Hash, Hasher};
+        let only = self.overview.sector.clone();
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        (board.market.key(), &only, board.at, board.members.len()).hash(&mut h);
+        for m in &board.members {
+            m.price.to_bits().hash(&mut h);
+        }
+        let key = h.finish();
+        if let Some((k, s)) = &self.overview.set
+            && *k == key
+        {
+            return s.clone();
+        }
+        let set = std::sync::Arc::new(market_set(board, only.as_deref()));
+        self.overview.set = Some((key, set.clone()));
+        set
     }
 
     /// The map in `map`, scrolling down to the sectors too small for it.
@@ -1028,6 +1129,155 @@ impl App {
     }
 }
 
+/// See [`App::market_set`].
+fn market_set(board: &Board, only: Option<&str>) -> Set {
+    let today = analysis::now();
+    let sizing = board.sizing;
+    let size_text = |v: f64| {
+        if sizing == Sizing::Equal || !v.is_finite() {
+            String::new()
+        } else {
+            money(v, &board.currency, board.market)
+        }
+    };
+    let groups = sectors(board, None);
+    let hist =
+        |m: &Member| analysis::with_now(m.history.iter().map(|(d, c)| (*d, *c as f64)).collect(), m.price, today);
+    // What a group was worth when each period began, counting the members
+    // `weighted` counts (those with a change).
+    let start_of = |members: &[(&Member, f64)]| {
+        let mut out = [0.0; opentern_data::overview::PERIODS];
+        for p in Period::ALL {
+            for (m, wt) in members {
+                let c = m.change(p);
+                if c.is_finite() && c > -100.0 {
+                    out[p.index()] += if sizing == Sizing::MarketCap {
+                        wt / (1.0 + c / 100.0)
+                    } else {
+                        *wt
+                    };
+                }
+            }
+        }
+        out
+    };
+    let per_period = |members: &[(&Member, f64)]| {
+        let mut c = [f64::NAN; opentern_data::overview::PERIODS];
+        for p in Period::ALL {
+            c[p.index()] = weighted(members, p, sizing);
+        }
+        c
+    };
+    // Every member's line once; sectors and the market are baskets of them.
+    let lines: HashMap<&str, Vec<(i64, f64)>> = groups
+        .iter()
+        .flat_map(|g| g.2.iter())
+        .filter(|(m, _)| only.is_none_or(|s| s == m.sector))
+        .map(|(m, _)| (m.symbol.id.as_str(), hist(m)))
+        .collect();
+    let basket_of = |members: &[(&Member, f64)]| {
+        let parts: Vec<(&[(i64, f64)], f64)> = members
+            .iter()
+            .filter_map(|(m, w)| lines.get(m.symbol.id.as_str()).map(|l| (l.as_slice(), *w)))
+            .filter(|(l, _)| l.len() > 1)
+            .collect();
+        analysis::basket(&parts)
+    };
+    // Each period's line from the members `weighted` counts for it.
+    let lines_of = |members: &[(&Member, f64)]| {
+        let per: [analysis::Hist; opentern_data::overview::PERIODS] = std::array::from_fn(|i| {
+            let p = Period::ALL[i];
+            let with: Vec<(&Member, f64)> = members
+                .iter()
+                .filter(|(m, _)| m.change(p).is_finite())
+                .copied()
+                .collect();
+            basket_of(&with)
+        });
+        Some(Box::new(per))
+    };
+    let size_label = match sizing {
+        Sizing::Volume => nt!("24h volume"),
+        _ => nt!("Market cap"),
+    };
+    match only {
+        Some(sector) => {
+            let Some(g) = groups.iter().find(|g| g.0 == sector) else {
+                return Set::default();
+            };
+            let items =
+                g.2.iter()
+                    .map(|(m, w)| Item {
+                        key: m.symbol.id.clone(),
+                        name: short(m),
+                        size: *w,
+                        size_text: size_text(m.cap),
+                        change: m.change,
+                        history: lines.get(m.symbol.id.as_str()).cloned().unwrap_or_default(),
+                        values: HashMap::new(),
+                        start: Some(start_of(&[(*m, *w)])),
+                        lines: None,
+                    })
+                    .collect();
+            let bench = Item {
+                key: g.0.clone(),
+                name: tr(&g.0).to_string(),
+                size: g.1,
+                size_text: size_text(g.1),
+                change: per_period(&g.2),
+                history: basket_of(&g.2),
+                values: HashMap::new(),
+                start: None,
+                lines: lines_of(&g.2),
+            };
+            Set {
+                id: format!("overview:{}:{sector}", board.market.key()),
+                items,
+                bench: Some(bench),
+                parts: true,
+                size_label,
+                from_last: false,
+            }
+        }
+        None => {
+            let items = groups
+                .iter()
+                .map(|g| Item {
+                    key: g.0.clone(),
+                    name: tr(&g.0).to_string(),
+                    size: g.1,
+                    size_text: size_text(g.1),
+                    change: per_period(&g.2),
+                    history: basket_of(&g.2),
+                    values: HashMap::new(),
+                    start: Some(start_of(&g.2)),
+                    lines: lines_of(&g.2),
+                })
+                .collect();
+            let all: Vec<(&Member, f64)> = groups.iter().flat_map(|g| g.2.iter().copied()).collect();
+            let bench = Item {
+                key: String::new(),
+                name: board.market.universe().to_string(),
+                size: all.iter().map(|x| x.1).sum(),
+                size_text: String::new(),
+                change: per_period(&all),
+                history: basket_of(&all),
+                values: HashMap::new(),
+                start: None,
+                lines: lines_of(&all),
+            };
+            Set {
+                id: format!("overview:{}", board.market.key()),
+                items,
+                bench: Some(bench),
+                parts: true,
+                size_label,
+                from_last: false,
+            }
+        }
+    }
+}
+
 pub enum Click {
     Tile(opentern_core::Symbol),
     Sector(String),
@@ -1129,6 +1379,97 @@ pub(crate) fn legend(ui: &mut Ui, t: &Theme, period: Period, board: Option<&Boar
 
 #[cfg(test)]
 mod tests {
+    /// Against real boards (network): the charts' numbers agree with the
+    /// heatmap's and with each other. Prints the market's own move per
+    /// period, to hold against the index (S&P 500, NIFTY 500).
+    #[test]
+    #[ignore]
+    fn live_market_charts_add_up() {
+        use crate::analysis::{changes_of, contributions, now};
+        let dir = std::env::temp_dir().join(format!("opentern-live-charts-{}", std::process::id()));
+        for m in [Market::Us, Market::India] {
+            let b = opentern_data::overview::board(m, &dir, false).expect("a board");
+            let set = super::market_set(&b, None);
+            // Every member's own line ends at its change.
+            let mut off = Vec::new();
+            for x in &b.members {
+                let h =
+                    crate::analysis::with_now(x.history.iter().map(|(d, c)| (*d, *c as f64)).collect(), x.price, now());
+                let l = changes_of(&h, now());
+                for p in Period::ALL {
+                    if (l[p.index()] - x.change(p)).abs() > 0.01 && x.change(p).is_finite() {
+                        off.push(format!(
+                            "{} {} {:+.2} vs {:+.2}",
+                            x.symbol.id,
+                            p.label(),
+                            l[p.index()],
+                            x.change(p)
+                        ));
+                    }
+                }
+            }
+            println!(
+                "  members whose line is off: {} {:?}",
+                off.len(),
+                &off[..off.len().min(6)]
+            );
+            let bench = set.bench.as_ref().unwrap();
+            let line: Vec<f64> = Period::ALL
+                .iter()
+                .map(|p| changes_of(bench.lines.as_ref().map_or(&bench.history, |l| &l[p.index()]), now())[p.index()])
+                .collect();
+            println!("{m:?}: {} members, {} sectors", b.members.len(), set.items.len());
+            for p in Period::ALL {
+                let sum: f64 = contributions(&set, p).iter().map(|c| c.1).sum();
+                println!(
+                    "  {:>3}  market {:+7.2}%  its line {:+7.2}%  contributions {:+7.2}%",
+                    p.label(),
+                    bench.change(p),
+                    line[p.index()],
+                    sum
+                );
+                // The market's line ends at its move, and so do its
+                // contributions.
+                assert!(
+                    (line[p.index()] - bench.change(p)).abs() < 0.05,
+                    "{p:?}: line {} vs {}",
+                    line[p.index()],
+                    bench.change(p)
+                );
+                assert!(
+                    (sum - bench.change(p)).abs() < 0.05,
+                    "{p:?}: {sum} vs {}",
+                    bench.change(p)
+                );
+            }
+            // Every sector's chart change is the heatmap's sector label.
+            for g in sectors(&b, None) {
+                let it = set.items.iter().find(|i| i.key == g.0).unwrap();
+                for p in Period::ALL {
+                    let want = weighted(&g.2, p, b.sizing);
+                    assert!(
+                        (it.change(p) - want).abs() < 1e-9 || (!want.is_finite() && !it.change(p).is_finite()),
+                        "{}",
+                        g.0
+                    );
+                }
+                let l: Vec<f64> = Period::ALL
+                    .iter()
+                    .map(|p| changes_of(it.lines.as_ref().map_or(&it.history, |l| &l[p.index()]), now())[p.index()])
+                    .collect();
+                println!(
+                    "    {:<24} 1M {:+6.2}% (line {:+6.2}%)  1Y {:+6.2}% (line {:+6.2}%)",
+                    g.0,
+                    it.change(Period::Month),
+                    l[Period::Month.index()],
+                    it.change(Period::Year),
+                    l[Period::Year.index()]
+                );
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     use super::*;
 
     #[test]
@@ -1175,6 +1516,7 @@ mod tests {
             price: 1.0,
             change: [ch; opentern_data::overview::PERIODS],
             closes: Vec::new(),
+            history: Default::default(),
             key: String::new(),
             ext: None,
         };

@@ -50,6 +50,9 @@ msgstr ""
 msgid "%a"
 msgstr ""
 
+msgid "%a %-d %b %Y"
+msgstr ""
+
 msgid "%a %H:%M"
 msgstr ""
 
@@ -194,6 +197,9 @@ msgstr ""
 
 #, message
 msgid "A trailing stop follows the price; it can't be moved."
+msgstr ""
+
+msgid "A valuation or quality measure across, the change over the period up the side"
 msgstr ""
 
 msgid "A value"
@@ -367,6 +373,9 @@ msgid "After trade {0}"
 msgstr ""
 
 msgid "Against market, stop and trailing fills; limits fill at their price"
+msgstr ""
+
+msgid "Against {0}"
 msgstr ""
 
 msgid "Agent"
@@ -1087,6 +1096,9 @@ msgstr ""
 msgid "Chart type"
 msgstr ""
 
+msgid "Charts"
+msgstr ""
+
 msgid "Charts download their prices again when you open them. Older minute and hour bars may not come back: data sources only keep recent ones (Yahoo: about a week of 1-minute bars, 60 days of 15-minute). Muhurat and other special sessions recorded live won't come back either."
 msgstr ""
 
@@ -1340,6 +1352,9 @@ msgstr ""
 msgid "Contracts"
 msgstr ""
 
+msgid "Contribution"
+msgstr ""
+
 msgid "Conversion Line"
 msgstr ""
 
@@ -1366,6 +1381,9 @@ msgid "Copy price {0}"
 msgstr ""
 
 msgid "Corpus Christi"
+msgstr ""
+
+msgid "Correlation"
 msgstr ""
 
 msgid "Correlation Coefficient"
@@ -1897,6 +1915,9 @@ msgstr ""
 msgid "Each drawing is one go; pick the tool again for the next."
 msgstr ""
 
+msgid "Each one's change over the period, from the same start"
+msgstr ""
+
 msgid "Each symbol's own"
 msgstr ""
 
@@ -2030,6 +2051,9 @@ msgid "Europe"
 msgstr ""
 
 msgid "Even trades"
+msgstr ""
+
+msgid "Every chart at once. Click one to open it"
 msgstr ""
 
 msgid "Every chart in this layout, in all its workspaces"
@@ -2483,6 +2507,9 @@ msgstr ""
 msgid "Hours"
 msgstr ""
 
+msgid "How closely their daily moves went together over the period, from −1 to 1"
+msgstr ""
+
 msgid "How far back its prices go"
 msgstr ""
 
@@ -2490,6 +2517,9 @@ msgid "How far the price is above or below its 200-day average"
 msgstr ""
 
 msgid "How far the price is above or below its 50-day average"
+msgstr ""
+
+msgid "How much each one added to or took from the total move"
 msgstr ""
 
 msgid "Hull Moving Average"
@@ -2547,6 +2577,9 @@ msgid "Imported. Press Run in the Script Editor to start it."
 msgstr ""
 
 msgid "Importing"
+msgstr ""
+
+msgid "Improving"
 msgstr ""
 
 msgid "In a narrow window, starred buttons step out first, then the other tools, so the ticker and interval always stay in reach."
@@ -2758,6 +2791,9 @@ msgstr ""
 msgid "Labour Day"
 msgstr ""
 
+msgid "Lagging"
+msgstr ""
+
 msgid "Lagging Span"
 msgstr ""
 
@@ -2793,6 +2829,15 @@ msgid "Layout {n}"
 msgstr ""
 
 msgid "Layouts"
+msgstr ""
+
+msgid "Leaders"
+msgstr ""
+
+msgid "Leaders and laggards"
+msgstr ""
+
+msgid "Leading"
 msgstr ""
 
 msgid "Leading Span A"
@@ -3347,6 +3392,9 @@ msgstr ""
 msgid "Momentum"
 msgstr ""
 
+msgid "Momentum ↑"
+msgstr ""
+
 msgid "Mon"
 msgstr ""
 
@@ -3704,6 +3752,9 @@ msgstr ""
 msgid "No symbols yet"
 msgstr ""
 
+msgid "No valuation numbers yet"
+msgstr ""
+
 msgid "No working orders."
 msgstr ""
 
@@ -3732,6 +3783,9 @@ msgstr ""
 msgid "Not enough buying power for this order."
 msgstr ""
 
+msgid "Not enough weeks of history yet"
+msgstr ""
+
 msgid "Not installed"
 msgstr ""
 
@@ -3751,6 +3805,9 @@ msgid "Nothing matches"
 msgstr ""
 
 msgid "Nothing on the chart yet"
+msgstr ""
+
+msgid "Nothing to chart yet"
 msgstr ""
 
 msgid "Nothing traded yet."
@@ -4487,6 +4544,9 @@ msgstr ""
 msgid "Rank Correlation Index"
 msgstr ""
 
+msgid "Ranked by their change over the period"
+msgstr ""
+
 msgid "Rate Of Change"
 msgstr ""
 
@@ -4547,6 +4607,9 @@ msgstr ""
 msgid "Rebalanced {0}"
 msgstr ""
 
+msgid "Rebalances"
+msgstr ""
+
 msgid "Rebalancing…"
 msgstr ""
 
@@ -4590,6 +4653,15 @@ msgid "Relative Vigor Index"
 msgstr ""
 
 msgid "Relative Volatility Index"
+msgstr ""
+
+msgid "Relative rotation, from weekly closes: strength against the benchmark across, and whether that strength is rising up the side. Tails show the last six weeks"
+msgstr ""
+
+msgid "Relative strength"
+msgstr ""
+
+msgid "Relative strength →"
 msgstr ""
 
 msgid "Release notes"
@@ -4755,6 +4827,9 @@ msgstr ""
 msgid "Returns"
 msgstr ""
 
+msgid "Returns by period"
+msgstr ""
+
 msgid "Rev growth"
 msgstr ""
 
@@ -4801,6 +4876,9 @@ msgid "Risk/reward ratio: {rr}"
 msgstr ""
 
 msgid "Risk: {0} · Reward: {1}"
+msgstr ""
+
+msgid "Rotation"
 msgstr ""
 
 msgid "Ruin at drawdown"
@@ -5770,6 +5848,9 @@ msgstr ""
 msgid "The calculator on a Long or Short position's bar works out how much to trade for the risk you choose."
 msgstr ""
 
+msgid "The change over every period at once"
+msgstr ""
+
 msgid "The chart reloads when you save there"
 msgstr ""
 
@@ -5842,6 +5923,9 @@ msgid "The take-profit has to be {0} the entry price."
 msgstr ""
 
 msgid "The webhook URL should start with https://"
+msgstr ""
+
+msgid "The {n} largest"
 msgstr ""
 
 msgid "Theme"
@@ -6400,6 +6484,9 @@ msgstr ""
 msgid "Watchlists"
 msgstr ""
 
+msgid "Weakening"
+msgstr ""
+
 msgid "Webhook"
 msgstr ""
 
@@ -6873,6 +6960,9 @@ msgstr ""
 msgid "{0} runs in {took}."
 msgstr ""
 
+msgid "{0} starts at {1}"
+msgstr ""
+
 msgid "{0} steps"
 msgstr ""
 
@@ -6955,6 +7045,9 @@ msgid "{bars} bars, {time}"
 msgstr ""
 
 msgid "{combos} combinations: too many for every combination. Use Random or Bayesian."
+msgstr ""
+
+msgid "{count} others"
 msgstr ""
 
 #, message

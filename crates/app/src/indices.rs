@@ -24,6 +24,7 @@
 //! Members' daily bars come by `Request::Fetch` (seqs from `SEQ_BASE`), their
 //! fundamentals by `Request::Fundamentals` (Yahoo, `opentern_data::fundamentals`).
 
+use crate::analysis::{self, Chart, ChartState, Item, Set};
 use crate::app::App;
 use crate::dialogs::{Done, Modal, frame};
 use crate::i18n::{msg, nt, tr, trf, trm};
@@ -1295,6 +1296,27 @@ pub enum View {
     #[default]
     Table,
     Map,
+    /// One of `analysis`'s charts.
+    Chart(Chart),
+}
+
+impl View {
+    /// As the chart picker shows it: nothing for the table.
+    fn chart(self) -> Option<Chart> {
+        match self {
+            View::Table => None,
+            View::Map => Some(Chart::Map),
+            View::Chart(c) => Some(c),
+        }
+    }
+
+    pub(crate) fn of(c: Option<Chart>) -> View {
+        match c {
+            None => View::Table,
+            Some(Chart::Map) => View::Map,
+            Some(c) => View::Chart(c),
+        }
+    }
 }
 
 /// What a click on the board opens.
@@ -1357,6 +1379,12 @@ pub struct Indices {
     data: HashMap<String, MemberData>,
     seq: u64,
     pub view: View,
+    /// What the charts remember (Valuation's measure, lines turned off).
+    pub charts: ChartState,
+    /// The chart was opened from All: Esc goes back there.
+    pub from_all: bool,
+    /// The charts' data per index (or "compare"), on `version`.
+    sets: HashMap<String, (u64, Arc<Set>)>,
     /// What colours the treemap.
     pub metric: Metric,
     /// The table's order: a metric (or `None` = weight / name), descending?
@@ -1397,6 +1425,9 @@ impl Indices {
             data: HashMap::new(),
             seq: 0,
             view: View::Table,
+            charts: ChartState::default(),
+            from_all: false,
+            sets: HashMap::new(),
             metric: Metric::Ret1M,
             sort: (None, true),
             version: 0,
@@ -1658,6 +1689,7 @@ impl Indices {
                     price: r.price,
                     change: changes_of(bars, day),
                     closes: bars[from..].iter().map(|b| b.close as f32).collect(),
+                    history: Default::default(),
                     key: String::new(),
                     ext: None,
                 });
@@ -1672,6 +1704,144 @@ impl Indices {
         };
         self.map_board = Some((self.version, out.clone()));
         out
+    }
+}
+
+/// Daily closes over about the last 13 months (one a day, at its bar's
+/// time in Unix seconds), for the charts.
+fn chart_history(bars: &[Bar], now: i64) -> Vec<(i64, f64)> {
+    let from = bars.partition_point(|b| b.time.div_euclid(1000) < now - 400 * 86_400);
+    let mut out: Vec<(i64, f64)> = Vec::with_capacity(bars.len() - from);
+    for b in &bars[from..] {
+        let t = b.time.div_euclid(1000);
+        if !(b.close.is_finite() && b.close > 0.0) {
+            continue;
+        }
+        match out.last_mut() {
+            Some(l) if l.0.div_euclid(86_400) == t.div_euclid(86_400) => l.1 = b.close,
+            _ => out.push((t, b.close)),
+        }
+    }
+    out
+}
+
+impl Indices {
+    /// One index's members (and the index itself) for the charts.
+    pub(crate) fn index_set(&mut self, ticker: &str, quotes: &HashMap<String, (f64, f64)>) -> Option<Arc<Set>> {
+        if let Some((v, s)) = self.sets.get(ticker)
+            && *v == self.version
+        {
+            return Some(s.clone());
+        }
+        let def = self.by_ticker(ticker)?.clone();
+        let c = self.calcs.get(ticker)?;
+        let today = analysis::now();
+        let mut items = Vec::new();
+        for r in &c.board.rows {
+            if !(r.included && r.weight.is_finite() && r.weight > 0.0) {
+                continue;
+            }
+            let Some(Some(Ok(bars))) = self.data.get(&r.symbol.id).map(|d| d.bars.as_ref()) else {
+                continue;
+            };
+            let history = chart_history(bars, today);
+            let mut change = analysis::changes_of(&history, history.last().map_or(today, |l| l.0));
+            // The day's change as the board shows it, with a live quote.
+            if quotes.contains_key(&r.symbol.id) && r.change.is_finite() {
+                change[Period::Day.index()] = r.change;
+            }
+            items.push(Item {
+                key: r.symbol.id.clone(),
+                name: r.symbol.ticker().to_string(),
+                size: r.weight,
+                size_text: format!("{:.1}%", r.weight),
+                change,
+                history,
+                values: r.values.clone(),
+                start: None,
+                lines: None,
+            });
+        }
+        items.sort_by(|a, b| b.size.total_cmp(&a.size));
+        let history = chart_history(&c.series, today);
+        let mut change = analysis::changes_of(&history, history.last().map_or(today, |l| l.0));
+        if c.board.change.is_finite() {
+            change[Period::Day.index()] = c.board.change;
+        }
+        let bench = Item {
+            key: def.ticker.clone(),
+            name: def.name.clone(),
+            size: f64::NAN,
+            size_text: String::new(),
+            change,
+            history,
+            values: c.board.index.clone(),
+            start: None,
+            lines: None,
+        };
+        let set = Arc::new(Set {
+            id: format!("index:{ticker}"),
+            items,
+            bench: (bench.history.len() > 1).then_some(bench),
+            parts: true,
+            size_label: nt!("Weight"),
+            from_last: true,
+        });
+        self.sets.insert(ticker.to_string(), (self.version, set.clone()));
+        Some(set)
+    }
+
+    /// Every index, for Compare's charts.
+    pub(crate) fn compare_set(&mut self) -> Arc<Set> {
+        const KEY: &str = "\u{0}compare";
+        if let Some((v, s)) = self.sets.get(KEY)
+            && *v == self.version
+        {
+            return s.clone();
+        }
+        let today = analysis::now();
+        let mut items = Vec::new();
+        for d in &self.defs {
+            let Some(c) = self.calcs.get(&d.ticker) else { continue };
+            if !d.ready() || c.series.len() < 2 {
+                continue;
+            }
+            let history = chart_history(&c.series, today);
+            let mut change = analysis::changes_of(&history, history.last().map_or(today, |l| l.0));
+            if c.board.change.is_finite() {
+                change[Period::Day.index()] = c.board.change;
+            }
+            let cap = c.board.total_cap;
+            items.push(Item {
+                key: d.ticker.clone(),
+                name: d.name.clone(),
+                size: cap,
+                size_text: if cap.is_finite() && cap > 0.0 {
+                    crate::format::compact(cap)
+                } else {
+                    String::new()
+                },
+                change,
+                history,
+                values: c.board.index.clone(),
+                start: None,
+                lines: None,
+            });
+        }
+        items.sort_by(|a, b| match (a.size.is_finite(), b.size.is_finite()) {
+            (true, true) => b.size.total_cmp(&a.size),
+            (x, y) => y.cmp(&x),
+        });
+        let set = Arc::new(Set {
+            id: "compare".into(),
+            items,
+            bench: None,
+            parts: false,
+            size_label: nt!("Market cap"),
+            from_last: true,
+        });
+        self.sets.insert(KEY.to_string(), (self.version, set.clone()));
+        set
     }
 }
 
@@ -1712,17 +1882,47 @@ impl App {
     /// Asks for whatever any index's members are missing (the list shows
     /// every index's value, Compare every board).
     pub(crate) fn indices_want(&mut self) {
-        let need: Vec<Symbol> = self.indices.defs.iter().flat_map(|d| d.needs()).collect();
+        // A few requests out at a time, the index on screen first: asking
+        // for every member of every index at once queued them in no useful
+        // order and made Yahoo slow down.
+        const BARS_OUT: usize = 8;
+        const FUND_OUT: usize = 3;
+        let open = (!self.indices.compare && !self.indices.map)
+            .then(|| self.indices.open.clone())
+            .flatten();
+        let mut need: Vec<Symbol> = Vec::new();
+        let first = self.indices.defs.iter().filter(|d| Some(&d.ticker) == open.as_ref());
+        let rest = self.indices.defs.iter().filter(|d| Some(&d.ticker) != open.as_ref());
+        for d in first.chain(rest) {
+            for m in d.needs() {
+                if !need.iter().any(|n| n.id == m.id) {
+                    need.push(m);
+                }
+            }
+        }
         let today = jiff::Zoned::now().date();
+        // Out: asked lately and not answered since.
+        let waiting = |asked: Option<(Instant, jiff::civil::Date)>, at: Option<Instant>| {
+            asked.is_some_and(|(t, _)| t.elapsed() < Duration::from_secs(60) && at.is_none_or(|a| a < t))
+        };
+        let (mut bars_out, mut fund_out) = (0, 0);
+        for d in self.indices.data.values() {
+            bars_out += usize::from(waiting(d.bars_asked, d.bars_at));
+            fund_out += usize::from(waiting(d.fund_asked, d.fund_at));
+        }
         for m in need {
+            if bars_out >= BARS_OUT && fund_out >= FUND_OUT {
+                break;
+            }
             let d = self.indices.data.entry(m.id.clone()).or_default();
-            let bars = due(d.bars_asked, matches!(d.bars, Some(Ok(_))), today);
-            let fund = due(d.fund_asked, matches!(d.fund, Some(Ok(_))), today);
+            let bars = bars_out < BARS_OUT && due(d.bars_asked, matches!(d.bars, Some(Ok(_))), today);
+            let fund = fund_out < FUND_OUT && due(d.fund_asked, matches!(d.fund, Some(Ok(_))), today);
             if !(bars || fund) {
                 continue;
             }
             self.indices.seq += 1;
             if bars {
+                bars_out += 1;
                 d.bars_asked = Some((Instant::now(), today));
                 self.hub.send(Request::Fetch {
                     seq: SEQ_BASE + self.indices.seq,
@@ -1732,6 +1932,7 @@ impl App {
                 });
             }
             if fund {
+                fund_out += 1;
                 d.fund_asked = Some((Instant::now(), today));
                 self.hub.send(Request::Fundamentals {
                     seq: self.indices.seq,
@@ -1920,6 +2121,19 @@ impl App {
             }
         });
         ui.allocate_rect(rect, Sense::hover());
+        // A chart opened from All: Esc goes back to All.
+        let deep = matches!(self.indices.view, View::Chart(c) if c != Chart::All);
+        if self.indices.from_all
+            && deep
+            && !self.indices.map
+            && self.modal.is_none()
+            && self.indices.search.is_none()
+            && ui.ctx().memory(|m| m.focused().is_none())
+            && ui.input(|i| i.key_pressed(egui::Key::Escape))
+        {
+            self.indices.view = View::Chart(Chart::All);
+            self.indices.from_all = false;
+        }
     }
 
     /// A card per index (name, value, day change), and Compare on top
@@ -2079,6 +2293,14 @@ impl App {
             return;
         };
         let now = self.index_now(&def);
+        let set = {
+            let q = App::index_quotes(self.demo, &self.quotes);
+            self.indices.index_set(&def.ticker, q)
+        };
+        // Every chart, even while members' numbers load (one without
+        // them yet says so).
+        let offered = Chart::ALL;
+        let view_before = self.indices.view;
         let mut rebalance = false;
         let spinning = self.rebalance_running(&def);
         // ---- header: name, value, change; view, rebalance and edit. Fixed
@@ -2094,7 +2316,7 @@ impl App {
                 .max_rect(row(0.0))
                 .layout(egui::Layout::right_to_left(egui::Align::Center)),
         );
-        hc.set_clip_rect(row(0.0).intersect(ui.clip_rect()));
+        hc.set_clip_rect(row(0.0).expand2(vec2(0.0, 3.0)).intersect(ui.clip_rect()));
         hc.scope(|ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
             if w::tool_button(ui, t, ph::PENCIL_SIMPLE, "", false, 28.0).clicked() {
@@ -2109,7 +2331,14 @@ impl App {
                 rebalance = true;
             }
             if !two_rows {
-                view_switch(ui, t, &mut self.indices.view, &mut self.indices.metric);
+                view_switch(
+                    ui,
+                    t,
+                    "index-view",
+                    &mut self.indices.view,
+                    &mut self.indices.metric,
+                    &offered,
+                );
             }
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                 ui.set_clip_rect(ui.max_rect().intersect(ui.clip_rect()));
@@ -2169,9 +2398,19 @@ impl App {
                     .max_rect(row(1.0))
                     .layout(egui::Layout::left_to_right(egui::Align::Center)),
             );
-            rc.set_clip_rect(row(1.0).intersect(ui.clip_rect()));
+            rc.set_clip_rect(row(1.0).expand2(vec2(0.0, 3.0)).intersect(ui.clip_rect()));
             rc.spacing_mut().item_spacing.x = 6.0;
-            view_switch(&mut rc, t, &mut self.indices.view, &mut self.indices.metric);
+            view_switch(
+                &mut rc,
+                t,
+                "index-view",
+                &mut self.indices.view,
+                &mut self.indices.metric,
+                &offered,
+            );
+        }
+        if self.indices.view != view_before {
+            self.indices.from_all = false;
         }
         if rebalance {
             self.rebalance_index(&def.ticker);
@@ -2180,6 +2419,14 @@ impl App {
         let mut body = ui.new_child(egui::UiBuilder::new().max_rect(body_rect));
         body.set_clip_rect(body_rect.intersect(ui.clip_rect()));
         let ui = &mut body;
+        if let View::Chart(chart) = self.indices.view {
+            let Some(set) = set else { return };
+            if let Some(key) = self.chart_body(ui, t, &set, chart) {
+                let sym = board.rows.iter().find(|r| r.symbol.id == key).map(|r| r.symbol.clone());
+                self.index_click(sym.map(Click::Symbol));
+            }
+            return;
+        }
         kpi_strip(ui, t, &board.index);
         ui.add_space(10.0);
         let rows: Vec<TRow> = board.rows.iter().map(TRow::of).collect();
@@ -2218,6 +2465,7 @@ impl App {
                 self.indices.metric,
                 board.waiting > 0,
             ),
+            View::Chart(_) => None,
         };
         self.index_click(click);
     }
@@ -2239,14 +2487,10 @@ impl App {
                 .max_rect(head)
                 .layout(egui::Layout::left_to_right(egui::Align::Center)),
         );
-        hc.set_clip_rect(head.intersect(ui.clip_rect()));
+        hc.set_clip_rect(head.expand2(vec2(0.0, 3.0)).intersect(ui.clip_rect()));
         hc.scope(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
-            for p in Period::ALL {
-                if w::bar_button(ui, t, None, tr(p.label()), "", self.indices.period == p).clicked() {
-                    self.indices.period = p;
-                }
-            }
+            analysis::periods(ui, t, &mut self.indices.period, None);
             if let Some(z) = self.indices.zoom.clone() {
                 w::vdivider(ui, t);
                 let label = format!("{z}  {}", ph::X);
@@ -2333,9 +2577,27 @@ impl App {
                 .max_rect(head)
                 .layout(egui::Layout::right_to_left(egui::Align::Center)),
         );
-        hc.set_clip_rect(head.intersect(ui.clip_rect()));
+        hc.set_clip_rect(head.expand2(vec2(0.0, 3.0)).intersect(ui.clip_rect()));
         hc.spacing_mut().item_spacing.x = 6.0;
-        view_switch(&mut hc, t, &mut self.indices.view, &mut self.indices.metric);
+        let set = self.indices.compare_set();
+        // Indices aren't parts of a whole: no Contribution.
+        // The index page's choice; Contribution shows the table here,
+        // and is kept for when an index opens again.
+        let offered: Vec<Chart> = Chart::ALL.into_iter().filter(|c| *c != Chart::Contribution).collect();
+        let mut view = self.compare_view();
+        let before = view;
+        view_switch(
+            &mut hc,
+            t,
+            "compare-view",
+            &mut view,
+            &mut self.indices.metric,
+            &offered,
+        );
+        if view != before {
+            self.indices.view = view;
+            self.indices.from_all = false;
+        }
         if hc.available_width() > 150.0 {
             hc.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                 ui.add(
@@ -2347,7 +2609,12 @@ impl App {
         let mut body = ui.new_child(egui::UiBuilder::new().max_rect(body_rect));
         body.set_clip_rect(body_rect.intersect(ui.clip_rect()));
         let ui = &mut body;
-        let click = match self.indices.view {
+        if let View::Chart(chart) = self.compare_view() {
+            let key = self.chart_body(ui, t, &set, chart);
+            self.index_click(key.map(Click::Index));
+            return;
+        }
+        let click = match self.compare_view() {
             View::Table => metric_table(
                 ui,
                 t,
@@ -2369,8 +2636,44 @@ impl App {
                     .collect();
                 treemap(ui, t, &self.logos, &items, self.indices.metric, waiting)
             }
+            View::Chart(_) => None,
         };
         self.index_click(click);
+    }
+
+    /// What Compare shows: the index page's view, but the table for
+    /// Contribution (indices don't add up to a total).
+    pub(crate) fn compare_view(&self) -> View {
+        match self.indices.view {
+            View::Chart(Chart::Contribution) => View::Table,
+            v => v,
+        }
+    }
+
+    /// A chart under the header: the period buttons, then the chart. A
+    /// click on an item gives its key.
+    fn chart_body(&mut self, ui: &mut Ui, t: &Theme, set: &Set, chart: Chart) -> Option<String> {
+        let whole = ui.max_rect();
+        let bar = Rect::from_min_size(whole.min, vec2(whole.width(), 30.0));
+        let mut bc = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(bar)
+                .layout(egui::Layout::left_to_right(egui::Align::Center)),
+        );
+        bc.set_clip_rect(bar.intersect(ui.clip_rect()));
+        bc.spacing_mut().item_spacing.x = 4.0;
+        analysis::periods(&mut bc, t, &mut self.indices.period, Some(chart));
+        let area = Rect::from_min_max(pos2(whole.left(), bar.bottom() + 10.0), whole.max);
+        let mut c = ui.new_child(egui::UiBuilder::new().max_rect(area));
+        c.set_clip_rect(area.intersect(ui.clip_rect()));
+        match analysis::show(&mut c, t, set, chart, self.indices.period, &mut self.indices.charts)? {
+            analysis::Out::Open(key) => Some(key),
+            analysis::Out::Chart(c) => {
+                self.indices.view = View::Chart(c);
+                self.indices.from_all = true;
+                None
+            }
+        }
     }
 
     /// Whether a "Rebalance now" on `def` is still under way: until every
@@ -2549,19 +2852,43 @@ fn change_pill(p: &egui::Painter, t: &Theme, at: egui::Pos2, ch: f64) {
 }
 
 /// Table | Map, and the metric the map colours by.
-fn view_switch(ui: &mut Ui, t: &Theme, view: &mut View, metric: &mut Metric) {
-    w::segmented(ui, t, view, &[(View::Table, tr("Table")), (View::Map, tr("Map"))]);
-    if *view == View::Map {
-        // Narrower in a narrow pane (laid out either way round).
-        let room = ui.available_width() - 4.0;
-        w::combo("index-map-metric")
-            .selected_text(tr(metric.name()))
-            .width(room.clamp(96.0, 150.0))
-            .show_ui(ui, |ui| {
-                for m in Metric::ALL {
-                    w::option_value(ui, metric, m, tr(m.name()));
-                }
-            });
+fn view_switch(ui: &mut Ui, t: &Theme, id: &str, view: &mut View, metric: &mut Metric, offered: &[Chart]) {
+    // Laid out either way round: the table, the chart picker, then the
+    // map's colouring while the map shows.
+    let rtl = ui.layout().prefer_right_to_left();
+    let table = |ui: &mut Ui, view: &mut View| {
+        if w::bar_button(ui, t, Some(ph::TABLE), tr("Table"), "", *view == View::Table).clicked() {
+            *view = View::Table;
+        }
+    };
+    let pick = |ui: &mut Ui, view: &mut View| {
+        let mut c = view.chart();
+        if analysis::picker(ui, t, id, &mut c, offered, 200.0) {
+            *view = View::of(c);
+        }
+    };
+    let colour = |ui: &mut Ui, view: &View, metric: &mut Metric| {
+        if *view == View::Map {
+            // Narrower in a narrow pane.
+            let room = ui.available_width() - 4.0;
+            w::combo("index-map-metric")
+                .selected_text(tr(metric.name()))
+                .width(room.clamp(96.0, 150.0))
+                .show_ui(ui, |ui| {
+                    for m in Metric::ALL {
+                        w::option_value(ui, metric, m, tr(m.name()));
+                    }
+                });
+        }
+    };
+    if rtl {
+        colour(ui, view, metric);
+        pick(ui, view);
+        table(ui, view);
+    } else {
+        table(ui, view);
+        pick(ui, view);
+        colour(ui, view, metric);
     }
 }
 
@@ -3947,6 +4274,9 @@ mod incremental {
             data,
             seq: 0,
             view: View::Table,
+            charts: ChartState::default(),
+            from_all: false,
+            sets: HashMap::new(),
             metric: Metric::Ret1M,
             sort: (None, true),
             version: 0,

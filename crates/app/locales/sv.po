@@ -50,6 +50,9 @@ msgstr ""
 msgid "%a"
 msgstr ""
 
+msgid "%a %-d %b %Y"
+msgstr ""
+
 msgid "%a %H:%M"
 msgstr ""
 
@@ -195,6 +198,9 @@ msgstr "En toppfält som får plats"
 #, message
 msgid "A trailing stop follows the price; it can't be moved."
 msgstr "En släpande stopp följer priset; den kan inte flyttas."
+
+msgid "A valuation or quality measure across, the change over the period up the side"
+msgstr "Vågrätt ett mått på värdering eller kvalitet, lodrätt förändringen under perioden"
 
 msgid "A value"
 msgstr "Ett värde"
@@ -368,6 +374,9 @@ msgstr "Efter affär {0}"
 
 msgid "Against market, stop and trailing fills; limits fill at their price"
 msgstr "Mot marknads-, stopp- och släpande avslut; limitorder fylls till sitt pris"
+
+msgid "Against {0}"
+msgstr "Mot {0}"
 
 msgid "Agent"
 msgstr "Agent"
@@ -1087,6 +1096,9 @@ msgstr "Diagrammet till höger"
 msgid "Chart type"
 msgstr "Diagramtyp"
 
+msgid "Charts"
+msgstr "Diagram"
+
 msgid "Charts download their prices again when you open them. Older minute and hour bars may not come back: data sources only keep recent ones (Yahoo: about a week of 1-minute bars, 60 days of 15-minute). Muhurat and other special sessions recorded live won't come back either."
 msgstr "Diagrammen laddar ner sina priser igen när du öppnar dem. Äldre minut- och timstaplar kommer kanske inte tillbaka: datakällor sparar bara de senaste (Yahoo: ungefär en vecka av 1-minutsstaplar, 60 dagar av 15-minuters). Muhurat och andra särskilda handelsdagar som spelats in live kommer inte heller tillbaka."
 
@@ -1340,6 +1352,9 @@ msgstr "Fortsätt"
 msgid "Contracts"
 msgstr "Kontrakt"
 
+msgid "Contribution"
+msgstr "Bidrag"
+
 msgid "Conversion Line"
 msgstr "Konverteringslinje"
 
@@ -1367,6 +1382,9 @@ msgstr "Kopiera priset {0}"
 
 msgid "Corpus Christi"
 msgstr "Kristi lekamens fest"
+
+msgid "Correlation"
+msgstr "Korrelation"
 
 msgid "Correlation Coefficient"
 msgstr "Korrelationskoefficient"
@@ -1897,6 +1915,9 @@ msgstr ""
 msgid "Each drawing is one go; pick the tool again for the next."
 msgstr "En ritning i taget; välj verktyget igen för nästa."
 
+msgid "Each one's change over the period, from the same start"
+msgstr "Var och ens förändring under perioden, från samma start"
+
 msgid "Each symbol's own"
 msgstr "Varje symbols egen"
 
@@ -2031,6 +2052,9 @@ msgstr "Europa"
 
 msgid "Even trades"
 msgstr "Nollaffärer"
+
+msgid "Every chart at once. Click one to open it"
+msgstr "Alla diagram på en gång. Klicka på ett för att öppna det"
 
 msgid "Every chart in this layout, in all its workspaces"
 msgstr "Alla diagram i den här layouten, i alla dess arbetsytor"
@@ -2483,6 +2507,9 @@ msgstr "Topplistor"
 msgid "Hours"
 msgstr "Timmar"
 
+msgid "How closely their daily moves went together over the period, from −1 to 1"
+msgstr "Hur nära deras dagliga rörelser följde varandra under perioden, från −1 till 1"
+
 msgid "How far back its prices go"
 msgstr "Hur långt tillbaka priserna går"
 
@@ -2491,6 +2518,9 @@ msgstr "Hur långt priset är över eller under sitt 200-dagarsmedelvärde"
 
 msgid "How far the price is above or below its 50-day average"
 msgstr "Hur långt priset är över eller under sitt 50-dagarsmedelvärde"
+
+msgid "How much each one added to or took from the total move"
+msgstr "Hur mycket var och en lade till eller drog från hela rörelsen"
 
 msgid "Hull Moving Average"
 msgstr "Hull-medelvärde"
@@ -2548,6 +2578,9 @@ msgstr "Importerat. Tryck på Kör i Skriptredigeraren för att starta."
 
 msgid "Importing"
 msgstr "Importerar"
+
+msgid "Improving"
+msgstr "Förbättras"
 
 msgid "In a narrow window, starred buttons step out first, then the other tools, so the ticker and interval always stay in reach."
 msgstr "I ett smalt fönster försvinner först de stjärnmärkta knapparna, sedan de andra verktygen, så att ticker och intervall alltid finns nära till hands."
@@ -2758,6 +2791,9 @@ msgstr "Arbetets tacksägelsedag"
 msgid "Labour Day"
 msgstr "Första maj"
 
+msgid "Lagging"
+msgstr "Eftersläpande"
+
 msgid "Lagging Span"
 msgstr "Eftersläpande linje"
 
@@ -2794,6 +2830,15 @@ msgstr "Layout {n}"
 
 msgid "Layouts"
 msgstr "Layouter"
+
+msgid "Leaders"
+msgstr "Vinnare"
+
+msgid "Leaders and laggards"
+msgstr "Vinnare och förlorare"
+
+msgid "Leading"
+msgstr "Ledande"
 
 msgid "Leading Span A"
 msgstr "Ledande linje A"
@@ -3347,6 +3392,9 @@ msgstr "Modifierad Schiff"
 msgid "Momentum"
 msgstr "Momentum"
 
+msgid "Momentum ↑"
+msgstr "Momentum ↑"
+
 msgid "Mon"
 msgstr "mån"
 
@@ -3704,6 +3752,9 @@ msgstr "Inga symboler matchar."
 msgid "No symbols yet"
 msgstr "Inga symboler än"
 
+msgid "No valuation numbers yet"
+msgstr "Inga värderingssiffror än"
+
 msgid "No working orders."
 msgstr "Inga aktiva order."
 
@@ -3732,6 +3783,9 @@ msgstr "För få staplar: varje steg kräver {0} staplar inom urvalet och några
 msgid "Not enough buying power for this order."
 msgstr "Inte tillräcklig köpkraft för ordern."
 
+msgid "Not enough weeks of history yet"
+msgstr "Inte tillräckligt många veckors historik än"
+
 msgid "Not installed"
 msgstr "Inte installerat"
 
@@ -3752,6 +3806,9 @@ msgstr "Inga träffar"
 
 msgid "Nothing on the chart yet"
 msgstr "Inget i diagrammet än"
+
+msgid "Nothing to chart yet"
+msgstr "Inget att visa än"
 
 msgid "Nothing traded yet."
 msgstr "Inget har handlats än."
@@ -4487,6 +4544,9 @@ msgstr "Intervall"
 msgid "Rank Correlation Index"
 msgstr "Rangkorrelationsindex"
 
+msgid "Ranked by their change over the period"
+msgstr "Rangordnade efter förändring under perioden"
+
 msgid "Rate Of Change"
 msgstr "Förändringstakt"
 
@@ -4547,6 +4607,9 @@ msgstr "Vikta om {0}"
 msgid "Rebalanced {0}"
 msgstr "Viktade om {0}"
 
+msgid "Rebalances"
+msgstr "Ombalanseringar"
+
 msgid "Rebalancing…"
 msgstr "Viktar om…"
 
@@ -4591,6 +4654,15 @@ msgstr "Relativt vigörindex"
 
 msgid "Relative Volatility Index"
 msgstr "Relativt volatilitetsindex"
+
+msgid "Relative rotation, from weekly closes: strength against the benchmark across, and whether that strength is rising up the side. Tails show the last six weeks"
+msgstr "Relativ rotation från veckostängningar: vågrätt styrkan mot jämförelseindexet, lodrätt om styrkan ökar. Svansarna visar de senaste sex veckorna"
+
+msgid "Relative strength"
+msgstr "Relativ styrka"
+
+msgid "Relative strength →"
+msgstr "Relativ styrka →"
 
 msgid "Release notes"
 msgstr "Versionsnyheter"
@@ -4755,6 +4827,9 @@ msgstr "Avkastning på startkapital"
 msgid "Returns"
 msgstr "Avkastning"
 
+msgid "Returns by period"
+msgstr "Avkastning per period"
+
 msgid "Rev growth"
 msgstr "Oms.tillväxt"
 
@@ -4802,6 +4877,9 @@ msgstr "Risk/vinst-kvot: {rr}"
 
 msgid "Risk: {0} · Reward: {1}"
 msgstr "Risk: {0} · Vinst: {1}"
+
+msgid "Rotation"
+msgstr "Rotation"
 
 msgid "Ruin at drawdown"
 msgstr "Ruin vid nedgång"
@@ -5770,6 +5848,9 @@ msgstr "Räknaren på en Long- eller Short-position öppnar Ingång, Take profit
 msgid "The calculator on a Long or Short position's bar works out how much to trade for the risk you choose."
 msgstr "Kalkylatorn i en lång eller kort positions fält räknar ut hur mycket du ska handla för den risk du väljer."
 
+msgid "The change over every period at once"
+msgstr "Förändringen över alla perioder på en gång"
+
 msgid "The chart reloads when you save there"
 msgstr "Diagrammet laddas om när du sparar där"
 
@@ -5843,6 +5924,9 @@ msgstr "Vinsthemtagningen måste ligga {0} ingångspriset."
 
 msgid "The webhook URL should start with https://"
 msgstr "Webhook-URL:en ska börja med https://"
+
+msgid "The {n} largest"
+msgstr "De {n} största"
 
 msgid "Theme"
 msgstr "Tema"
@@ -6400,6 +6484,9 @@ msgstr "Bevakningslista: {0}"
 msgid "Watchlists"
 msgstr "Bevakningslistor"
 
+msgid "Weakening"
+msgstr "Försvagas"
+
 msgid "Webhook"
 msgstr "Webhook"
 
@@ -6873,6 +6960,9 @@ msgstr "{0} per order"
 msgid "{0} runs in {took}."
 msgstr "{0} körningar på {took}."
 
+msgid "{0} starts at {1}"
+msgstr "{0} börjar vid {1}"
+
 msgid "{0} steps"
 msgstr "{0} steg"
 
@@ -6956,6 +7046,9 @@ msgstr "{bars} staplar, {time}"
 
 msgid "{combos} combinations: too many for every combination. Use Random or Bayesian."
 msgstr "{combos} kombinationer: för många för att prova alla. Använd Slumpmässig eller Bayesiansk."
+
+msgid "{count} others"
+msgstr "{count} till"
 
 #, message
 msgid "{dir} already has a {0}."

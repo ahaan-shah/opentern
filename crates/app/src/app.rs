@@ -729,6 +729,21 @@ impl App {
                 self.indices.compare = true;
             } else if part == "index-map" {
                 self.indices.view = crate::indices::View::Map;
+            } else if let Some(c) = part
+                .strip_prefix("analysis:")
+                .and_then(crate::analysis::Chart::from_key)
+            {
+                // Every chart picker on `c` (the heatmap's has no Map).
+                if c != crate::analysis::Chart::Map {
+                    self.overview.chart = Some(c);
+                }
+                self.indices.view = crate::indices::View::of(Some(c));
+            } else if let Some(y) = part
+                .strip_prefix("analysis-scroll:")
+                .and_then(|v| v.parse::<f32>().ok())
+            {
+                self.egui_ctx
+                    .data_mut(|d| d.insert_temp(egui::Id::new("analysis-scroll"), y));
             } else if part == "index-overview" {
                 self.indices.map = true;
             } else if part == "index-edit" {

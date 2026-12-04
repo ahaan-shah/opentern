@@ -50,6 +50,9 @@ msgstr ""
 msgid "%a"
 msgstr ""
 
+msgid "%a %-d %b %Y"
+msgstr ""
+
 msgid "%a %H:%M"
 msgstr ""
 
@@ -195,6 +198,9 @@ msgstr "फ़िट होने वाला टॉप बार"
 #, message
 msgid "A trailing stop follows the price; it can't be moved."
 msgstr "ट्रेलिंग स्टॉप भाव के साथ चलता है; इसे हटाया नहीं जा सकता।"
+
+msgid "A valuation or quality measure across, the change over the period up the side"
+msgstr "आड़े में मूल्यांकन या गुणवत्ता का पैमाना, खड़े में अवधि का बदलाव"
 
 msgid "A value"
 msgstr "एक मान"
@@ -368,6 +374,9 @@ msgstr "ट्रेड {0} के बाद"
 
 msgid "Against market, stop and trailing fills; limits fill at their price"
 msgstr "मार्केट, स्टॉप और ट्रेलिंग ऑर्डर पर लागू; लिमिट अपने भाव पर भरते हैं"
+
+msgid "Against {0}"
+msgstr "{0} के मुकाबले"
 
 msgid "Agent"
 msgstr "एजेंट"
@@ -1087,6 +1096,9 @@ msgstr "दाईं ओर का चार्ट"
 msgid "Chart type"
 msgstr "चार्ट प्रकार"
 
+msgid "Charts"
+msgstr "चार्ट"
+
 msgid "Charts download their prices again when you open them. Older minute and hour bars may not come back: data sources only keep recent ones (Yahoo: about a week of 1-minute bars, 60 days of 15-minute). Muhurat and other special sessions recorded live won't come back either."
 msgstr "चार्ट खोलने पर भाव फिर डाउनलोड होते हैं। पुराने मिनट और घंटे के बार शायद वापस न आएँ: डेटा स्रोत केवल हाल के रखते हैं (Yahoo: 1 मिनट के बार लगभग एक सप्ताह, 15 मिनट के 60 दिन)। लाइव रिकॉर्ड किए मुहूर्त और अन्य विशेष सत्र भी वापस नहीं आएँगे।"
 
@@ -1340,6 +1352,9 @@ msgstr "जारी रखें"
 msgid "Contracts"
 msgstr "कॉन्ट्रैक्ट"
 
+msgid "Contribution"
+msgstr "योगदान"
+
 msgid "Conversion Line"
 msgstr "कन्वर्ज़न लाइन"
 
@@ -1367,6 +1382,9 @@ msgstr "कीमत {0} कॉपी करें"
 
 msgid "Corpus Christi"
 msgstr "कॉर्पस क्रिस्टी"
+
+msgid "Correlation"
+msgstr "सहसंबंध"
 
 msgid "Correlation Coefficient"
 msgstr "सहसंबंध गुणांक"
@@ -1897,6 +1915,9 @@ msgstr ""
 msgid "Each drawing is one go; pick the tool again for the next."
 msgstr "हर ड्रॉइंग एक बार में; अगली के लिए टूल फिर चुनें।"
 
+msgid "Each one's change over the period, from the same start"
+msgstr "अवधि में हर एक का बदलाव, एक ही शुरुआत से"
+
 msgid "Each symbol's own"
 msgstr "हर सिंबल की अपनी"
 
@@ -2031,6 +2052,9 @@ msgstr "यूरोप"
 
 msgid "Even trades"
 msgstr "बराबरी वाले ट्रेड"
+
+msgid "Every chart at once. Click one to open it"
+msgstr "सभी चार्ट एक साथ। किसी एक को खोलने के लिए क्लिक करें"
 
 msgid "Every chart in this layout, in all its workspaces"
 msgstr "इस लेआउट का हर चार्ट, इसके सभी वर्कस्पेस में"
@@ -2483,6 +2507,9 @@ msgstr "हॉटलिस्ट"
 msgid "Hours"
 msgstr "घंटे"
 
+msgid "How closely their daily moves went together over the period, from −1 to 1"
+msgstr "अवधि में उनकी दैनिक चालें कितनी साथ चलीं, −1 से 1 तक"
+
 msgid "How far back its prices go"
 msgstr "भाव कितने पीछे तक हैं"
 
@@ -2491,6 +2518,9 @@ msgstr "भाव अपने 200-दिन औसत से कितना �
 
 msgid "How far the price is above or below its 50-day average"
 msgstr "भाव अपने 50-दिन औसत से कितना ऊपर या नीचे है"
+
+msgid "How much each one added to or took from the total move"
+msgstr "कुल चाल में हर एक ने कितना जोड़ा या घटाया"
 
 msgid "Hull Moving Average"
 msgstr "हल मूविंग एवरेज"
@@ -2548,6 +2578,9 @@ msgstr "आयात हुआ। शुरू करने के लिए स
 
 msgid "Importing"
 msgstr "आयात हो रहा है"
+
+msgid "Improving"
+msgstr "सुधरते"
 
 msgid "In a narrow window, starred buttons step out first, then the other tools, so the ticker and interval always stay in reach."
 msgstr "संकरी विंडो में पहले स्टार वाले बटन हटते हैं, फिर बाकी टूल, ताकि टिकर और इंटरवल हमेशा पहुँच में रहें।"
@@ -2758,6 +2791,9 @@ msgstr "श्रम आभार दिवस"
 msgid "Labour Day"
 msgstr "मज़दूर दिवस"
 
+msgid "Lagging"
+msgstr "पीछे"
+
 msgid "Lagging Span"
 msgstr "लैगिंग स्पैन"
 
@@ -2794,6 +2830,15 @@ msgstr "लेआउट {n}"
 
 msgid "Layouts"
 msgstr "लेआउट"
+
+msgid "Leaders"
+msgstr "आगे"
+
+msgid "Leaders and laggards"
+msgstr "आगे और पीछे"
+
+msgid "Leading"
+msgstr "आगे"
 
 msgid "Leading Span A"
 msgstr "लीडिंग स्पैन A"
@@ -3347,6 +3392,9 @@ msgstr "मॉडिफ़ाइड शिफ़"
 msgid "Momentum"
 msgstr "मोमेंटम"
 
+msgid "Momentum ↑"
+msgstr "मोमेंटम ↑"
+
 msgid "Mon"
 msgstr "सोम"
 
@@ -3704,6 +3752,9 @@ msgstr "कोई सिंबल मेल नहीं खाता।"
 msgid "No symbols yet"
 msgstr "अभी कोई सिंबल नहीं"
 
+msgid "No valuation numbers yet"
+msgstr "अभी मूल्यांकन के आंकड़े नहीं"
+
 msgid "No working orders."
 msgstr "कोई सक्रिय ऑर्डर नहीं।"
 
@@ -3732,6 +3783,9 @@ msgstr "बार कम हैं: हर चरण को {0} इन-सैं
 msgid "Not enough buying power for this order."
 msgstr "इस ऑर्डर के लिए क्रय शक्ति कम है।"
 
+msgid "Not enough weeks of history yet"
+msgstr "अभी पर्याप्त हफ़्तों का इतिहास नहीं"
+
 msgid "Not installed"
 msgstr "इंस्टॉल नहीं"
 
@@ -3752,6 +3806,9 @@ msgstr "कोई मेल नहीं"
 
 msgid "Nothing on the chart yet"
 msgstr "चार्ट पर अभी कुछ नहीं"
+
+msgid "Nothing to chart yet"
+msgstr "अभी दिखाने को कुछ नहीं"
 
 msgid "Nothing traded yet."
 msgstr "अभी कोई ट्रेड नहीं।"
@@ -4487,6 +4544,9 @@ msgstr "रेंज"
 msgid "Rank Correlation Index"
 msgstr "रैंक सहसंबंध सूचकांक"
 
+msgid "Ranked by their change over the period"
+msgstr "अवधि में बदलाव के क्रम में"
+
 msgid "Rate Of Change"
 msgstr "परिवर्तन दर"
 
@@ -4547,6 +4607,9 @@ msgstr "{0} पुनर्संतुलित करें"
 msgid "Rebalanced {0}"
 msgstr "{0} पुनर्संतुलित किया"
 
+msgid "Rebalances"
+msgstr "रीबैलेंस"
+
 msgid "Rebalancing…"
 msgstr "पुनर्संतुलन हो रहा है…"
 
@@ -4591,6 +4654,15 @@ msgstr "सापेक्ष ओज सूचकांक"
 
 msgid "Relative Volatility Index"
 msgstr "सापेक्ष अस्थिरता सूचकांक"
+
+msgid "Relative rotation, from weekly closes: strength against the benchmark across, and whether that strength is rising up the side. Tails show the last six weeks"
+msgstr "साप्ताहिक क्लोज़ से रिलेटिव रोटेशन: आड़े में बेंचमार्क के मुकाबले मज़बूती, खड़े में वह मज़बूती बढ़ रही है या नहीं। पूंछ पिछले छह हफ़्ते दिखाती है"
+
+msgid "Relative strength"
+msgstr "सापेक्ष मज़बूती"
+
+msgid "Relative strength →"
+msgstr "सापेक्ष मज़बूती →"
 
 msgid "Release notes"
 msgstr "रिलीज़ नोट"
@@ -4755,6 +4827,9 @@ msgstr "प्रारंभिक पूँजी पर रिटर्न"
 msgid "Returns"
 msgstr "रिटर्न"
 
+msgid "Returns by period"
+msgstr "अवधि अनुसार रिटर्न"
+
 msgid "Rev growth"
 msgstr "आय वृद्धि"
 
@@ -4802,6 +4877,9 @@ msgstr "जोखिम/लाभ अनुपात: {rr}"
 
 msgid "Risk: {0} · Reward: {1}"
 msgstr "जोखिम: {0} · लाभ: {1}"
+
+msgid "Rotation"
+msgstr "रोटेशन"
 
 msgid "Ruin at drawdown"
 msgstr "इस ड्रॉडाउन पर बर्बादी"
@@ -5770,6 +5848,9 @@ msgstr "Long या Short पोज़िशन का कैलकुलेट�
 msgid "The calculator on a Long or Short position's bar works out how much to trade for the risk you choose."
 msgstr "लॉन्ग या शॉर्ट पोज़िशन के बार का कैलकुलेटर बताता है कि आपके चुने जोखिम के लिए कितना ट्रेड करें।"
 
+msgid "The change over every period at once"
+msgstr "सभी अवधियों का बदलाव एक साथ"
+
 msgid "The chart reloads when you save there"
 msgstr "वहाँ सहेजने पर चार्ट फिर लोड होता है"
 
@@ -5843,6 +5924,9 @@ msgstr "टेक-प्रॉफ़िट प्रवेश भाव से {
 
 msgid "The webhook URL should start with https://"
 msgstr "वेबहुक URL https:// से शुरू होना चाहिए"
+
+msgid "The {n} largest"
+msgstr "सबसे बड़े {n}"
 
 msgid "Theme"
 msgstr "थीम"
@@ -6400,6 +6484,9 @@ msgstr "वॉचलिस्ट: {0}"
 msgid "Watchlists"
 msgstr "वॉचलिस्ट"
 
+msgid "Weakening"
+msgstr "कमज़ोर होते"
+
 msgid "Webhook"
 msgstr "वेबहुक"
 
@@ -6873,6 +6960,9 @@ msgstr "{0} प्रति ऑर्डर"
 msgid "{0} runs in {took}."
 msgstr "{took} में {0} रन।"
 
+msgid "{0} starts at {1}"
+msgstr "{0} {1} से शुरू होता है"
+
 msgid "{0} steps"
 msgstr "{0} चरण"
 
@@ -6956,6 +7046,9 @@ msgstr "{bars} बार, {time}"
 
 msgid "{combos} combinations: too many for every combination. Use Random or Bayesian."
 msgstr "{combos} संयोजन: सबको आज़माने के लिए बहुत अधिक। यादृच्छिक या बेज़ियन चुनें।"
+
+msgid "{count} others"
+msgstr "{count} अन्य"
 
 #, message
 msgid "{dir} already has a {0}."

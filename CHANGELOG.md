@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### New
+- **Charts for markets and indices.** The market overview and the Indices tab get a chart picker: **Performance** (lines from the same start), **Leaders and laggards** (ranked bars), **Returns by period** (every period at once), **Rotation** (relative rotation: who's leading, weakening, lagging or improving), **Correlation**, **Valuation** (P/E, EV/EBITDA or a margin against the change, sized by market cap) and **Contribution** (who moved the total). In the market overview they compare sectors, or a sector's stocks once you zoom into it; the heatmap is a button beside the picker. On an index they compare its members; in Compare, the indices (the two share the chart picked). **All** shows every chart at once as small cards; click one to open it. Table stays one click away. Hover anything for its numbers, click it to open it; hover a hidden name in Performance's list to see its line without adding it.
+- **The open index loads first.** The Indices tab fetches a few members at a time, the index on screen before the rest, instead of asking Yahoo for every member of every index at once.
+- **The market overview picks its market from a dropdown,** and its top-bar button has a new icon.
 - **Elliott correction and triangle waves.** Beside the impulse wave in the Patterns tools: the correction (A-B-C) and the triangle (A-B-C-D-E). Click where it starts, then each wave. Thanks to the author of pull request #34 for the correction.
 - **XABCD pattern.** The harmonic pattern beside ABCD in the Patterns tools: click X, A, B, C and D. It shows each leg's ratio (AB/XA, BC/AB, CD/BC and AD/XA) for spotting a Gartley, Bat, Butterfly or Crab.
 

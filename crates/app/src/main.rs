@@ -19,6 +19,7 @@ macro_rules! shortcut {
 
 use crate::i18n::tr;
 mod alerts;
+mod analysis;
 mod app;
 mod chart;
 mod claude;

@@ -3,7 +3,7 @@
 Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
 
 ## Market overview (0.2.7, Nov 2026)
-- **Top-bar button** (a drawn treemap, left of the grid button; `Alt M`;
+- **Top-bar button** (`ph::PRESENTATION_CHART`, left of the grid button; `Alt M`;
   `Arrangement::overview`, saved). Open, it takes the chart area *and* the
   bottom panel's place (no drawing toolbar, range bar or bottom panel); the
   side panel and rail stay. Settings still wins over it. The chart controls
@@ -72,6 +72,89 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   `Wait::Overview`). Tests: `drive::tests::market_overview_…`,
   `control::drive_tests::the_agent_reads_and_opens_the_market_overview`,
   data unit tests, and `live::overview_boards` (ignored, real services).
+
+## Charts for markets and indices (Dec 2026)
+- `analysis.rs`: one module draws every chart from a `Set` (items biggest
+  first, an optional `bench` the items belong to, `parts` when they add up
+  to it). Callers build and cache the set on their own version, keep a
+  `ChartState` (Valuation's measure, Performance lines toggled in its
+  legend) and get a clicked item's key back. Charts: Performance (lines
+  rebased at the period's base close; bench dashed; legend toggles, the
+  bench and the 8 biggest on by default; hover readout; click a line to
+  open it), Leaders and laggards (bars slide to their new rank; the
+  bench's change dashed), Returns by period (the period buttons pick the
+  sort column), Rotation (RRG from weekly closes: RS = 100·item/bench,
+  RS-Ratio = 100·RS/SMA10, RS-Momentum = 100·Ratio/SMA5, six-week tails;
+  bench = the items' average in Compare; names skip where they'd
+  overlap), Correlation (daily changes over the period, the 20 biggest),
+  Valuation (any non-return `Metric`, axes kept to the middle 90%,
+  medians dashed) and Contribution (each one's change × its weight at the
+  period's start; past 17, the 8 biggest each way plus "N others").
+  Performance needs 1W and Correlation 1M: shorter periods are dimmed in
+  `analysis::periods`. Every chart eases in; tooltips on the picker's rows
+  say what each one shows.
+- **Market overview:** the market is a dropdown; the treemap button (the
+  heatmap) and the chart picker sit before the periods; the chart is saved
+  in the `overview` setting (`chart`). By sector, or a zoomed sector's
+  stocks (`market_set`: sectors and the market are `analysis::basket`s of
+  their members' lines, each day weighted by what each member was worth the
+  day before, so with caps it's the total cap's move). `Member::history`
+  keeps ~13 months of daily closes (`Arc`, as boards are cloned per frame).
+  No Valuation (no fundamentals for 500 stocks). The top-bar button is
+  `ph::PRESENTATION_CHART` now.
+- **Indices:** `View::Chart(Chart)` beside Table and Map; the header has a
+  Table button and the picker (Map is a choice in it). The index page
+  compares members (bench = the index); Compare compares indices (no
+  Contribution). Charts hide the KPI tiles to give the chart the height.
+  Sets cached on `Indices::version` (`index_set`, `compare_set`).
+- **Measured as the heatmap measures:** every line is (Unix seconds,
+  value), and a period's base is the last close at or before now minus
+  the period, to the second (`analysis::base_time`, as
+  `overview::changes`): a US bar stamped at the 14:30 UTC open is still
+  "after" a month ago at 11:45 UTC, so by-day bases were a day off (MMM
+  read −1.54% for +7.86%). Sector and market lines are per period
+  (`Item::lines`), built from the members `weighted` counts for it; a
+  member without a close on a day counts as unchanged (so a basket is the
+  holdings' worth exactly); `with_now` doesn't add the last close again
+  as a new day before the open; Contribution uses `Item::start` (what
+  the counted members were worth at the start). Checked live 4 Dec 2026
+  (`overview::tests::live_market_charts_add_up`, ignored): every stock's
+  line, every sector's and the market's equal the heatmap's numbers for
+  every period (one NSE 1D differs: Yahoo's own day change, see Special
+  sessions); the US board's market moved −1.69% 1M / +7.61% YTD against
+  the S&P 500's −2.15% / +8.19%, NIFTY 500's +4.44% / +0.50% against
+  +5.70% / +0.82% (full cap at price, the indices float).
+- **All:** a scrolling page of cards: Performance across the top, the
+  rest in rows that share the width (up to 3 a row, at least 360 px each),
+  cards 280–380 px tall (two rows to a screen when there's room) so every
+  chart is whole and readable. While cards draw, `preview` is on: a short
+  legend (the lines drawn, as many as fit), Ranking and Returns keep the
+  top and bottom that fit, Correlation the 10 biggest, Contribution 5 a
+  side, Rotation and Valuation fewer names, no pickers; hover cards stay;
+  a click on a card opens its chart (`Out::Chart`). A card notes the
+  period it shows when not the one picked (Rotation: Weekly). Still
+  `analysis-scroll:<px>` starts it scrolled.
+- **Readability for many items:** Rotation draws tails for the 12 biggest
+  (6 on a card) and a dot for the rest; each axis reaches just past the
+  farthest head (tails held at the edge); names try four spots around a
+  dot, clear of other names, dots and the corners' names. Valuation's
+  bubbles shrink with crowding and its names do the same dance. Correlation
+  is green (together) to red (opposite), not the accent.
+- **Index charts measure as the Indices table does** (`Set::from_last`:
+  back from each line's latest close, `price_measures`), the overview's as
+  its heatmap does (from now). Contribution's total is the bench's own
+  move; a gap the members don't explain (a rebalance in the period) is its
+  own grey "Rebalances" bar. Checked live (`control::drive_tests::
+  live_index_charts_match_the_table`, ignored): every member's and index's
+  1D/1M/3M/6M/1Y equals the table's to 1e-6, in Compare too; Contribution
+  adds up exactly for unrebalanced indices.
+- Compare and the index page share `Indices::view`; Compare shows the
+  table while Contribution is picked (`App::compare_view`), without
+  changing it. The period buttons (`analysis::periods`) put the picked one
+  on `accent_soft`, everywhere periods show (overview, Indices map,
+  charts). Hovering a hidden name in Performance's legend draws its line.
+- Still: `analysis:<all|performance|ranking|returns|rotation|correlation|valuation|contribution|map>`
+  sets every picker. Test: `control::drive_tests::every_chart_draws_hovers_and_clicks`.
 
 ## Seasonality, custom indices, agent accounts (30 Oct 2026, for 0.2.3)
 - **Seasonality** bottom tab (`seasonal.rs`): the active chart's monthly
