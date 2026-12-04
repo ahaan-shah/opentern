@@ -1941,6 +1941,9 @@ msgstr "प्रयास"
 msgid "Elder Force Index"
 msgstr "एल्डर फ़ोर्स इंडेक्स"
 
+msgid "Elliott correction wave (a-b-c)"
+msgstr "इलियट करेक्शन वेव (a-b-c)"
+
 msgid "Elliott impulse wave (1-2-3-4-5)"
 msgstr "इलियट इम्पल्स वेव (1-2-3-4-5)"
 

@@ -1851,6 +1851,11 @@ impl App {
                 mk(Tool::Abcd, (1..=4).rev().map(|k| pv(k + 8)).collect()),
                 mk(Tool::HeadShoulders, (1..=7).rev().map(|k| pv(k + 3)).collect()),
             ],
+            // An impulse and the correction that follows it.
+            "elliott" if piv.len() >= 10 => vec![
+                mk(Tool::ElliottImpulse, (5..=10).rev().map(pv).collect()),
+                mk(Tool::ElliottCorrection, (2..=5).rev().map(pv).collect()),
+            ],
             "notes" => {
                 let mut c = mk(
                     Tool::Callout,

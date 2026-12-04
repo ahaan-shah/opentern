@@ -1941,6 +1941,9 @@ msgstr "Усилие"
 msgid "Elder Force Index"
 msgstr "Индекс силы Элдера"
 
+msgid "Elliott correction wave (a-b-c)"
+msgstr "Коррекционная волна Эллиотта (a-b-c)"
+
 msgid "Elliott impulse wave (1-2-3-4-5)"
 msgstr "Импульсная волна Эллиотта (1-2-3-4-5)"
 

@@ -2728,6 +2728,7 @@ mod drive_tests {
                 {"tool": "trend_line", "points": [pt(30, "low"), pt(3, "high")], "stats": true},
                 {"tool": "head_shoulders", "points": [pt(40, "low"), pt(35, "high"), pt(30, "low"), pt(25, "high"), pt(20, "low"), pt(15, "high"), pt(10, "low")]},
                 {"tool": "elliott_impulse", "points": [pt(30, "low"), pt(25, "high"), pt(20, "low"), pt(15, "high"), pt(10, "low"), pt(5, "high")]},
+                {"tool": "elliott_correction", "points": [pt(30, "high"), pt(25, "low"), pt(20, "high"), pt(15, "low")]},
                 {"tool": "abcd", "points": [pt(30, "low"), pt(25, "high"), pt(20, "low"), pt(15, "high")]},
                 {"tool": "fib_time_zone", "points": [pt(40, "low"), pt(35, "low")], "levels": [0, 1, 2, 3, 5]},
                 {"tool": "callout", "points": [pt(10, "high"), pt(5, "high")], "text": "Breakout"},
@@ -2738,7 +2739,7 @@ mod drive_tests {
         ));
         assert!(r.contains("added"), "{r}");
         let ds = &d.app.chart.drawings;
-        assert_eq!(ds.len(), 11);
+        assert_eq!(ds.len(), 12);
         assert_eq!(ds[0].style.fork, Fork::ModifiedSchiff);
         assert!(ds[0].style.background);
         assert_eq!(ds[0].style.levels.as_ref().map(|l| l.len()), Some(2));
@@ -2771,6 +2772,6 @@ mod drive_tests {
             let t = r["content"][0]["text"].as_str().unwrap_or("");
             assert!(r["isError"].as_bool().unwrap_or(false) && t.contains(says), "{t}");
         }
-        assert_eq!(d.app.chart.drawings.len(), 11);
+        assert_eq!(d.app.chart.drawings.len(), 12);
     }
 }
