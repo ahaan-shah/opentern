@@ -282,6 +282,9 @@ workspace.
   formatted text (several edits silently missed; check with grep after editing).
 - The demo provider slices one fixed path per series (history, paging and the live bar
   agree) with a gentle pull to its start price.
+- **Each `Driver::new` needs its own name**, even in a loop: on Windows the last
+  workspace can't be removed while its database is open, so a reused name
+  starts with the last run's drawings (CI failed on that, Dec 2026).
 - Missing values print as "—" (fonts lack "∅"). Range-bar clock repaints per minute.
 - Area-specific gotchas live in the notes (data and providers: `docs/notes/data.md`).
 

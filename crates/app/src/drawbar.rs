@@ -1277,7 +1277,9 @@ mod tests {
             (Tool::ElliottCorrection, &["A", "B", "C"][..]),
             (Tool::ElliottTriangle, &["A", "B", "C", "D", "E"][..]),
         ] {
-            let mut d = Driver::new("drawing-elliott");
+            // A workspace each: Windows can't remove the last one while
+            // its database is still open, so it would carry its drawing.
+            let mut d = Driver::new(&format!("drawing-{tool:?}"));
             // The chart already shows some of the letters (the scale's "A").
             let count = |t: &[String], s: &str| t.iter().filter(|x| x.as_str() == s).count();
             let before = d.texts();
