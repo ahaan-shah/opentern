@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **A drawing keeps its style, colour and text when a script gives it a `chart.point` and the rest as plain values** (`label.new(chart.point.new(…), "BOS", xloc.bar_index, color = …)`): the arguments after the point slid into the wrong slots, so an internal structure line came out solid instead of dashed and a label's text colour went missing inside a blue bubble. Smart Money Concepts' BOS and CHoCH now look as on TradingView.
+- **A script that gives the same argument twice is told so** — `label.new(x, y, "a", text = "b")` says `label.new() has "text" twice.` instead of keeping one of them and drawing something else, as TradingView does.
+
 ## 0.3.16 (2026-12-05)
 
 Charts for markets and indices, an economic calendar, proxy support (the agent panel too), TradingView-style trade marks for strategies, new Elliott and XABCD patterns, and logos for about 150 more coins and tokenized stocks.
