@@ -5355,6 +5355,9 @@ msgstr "MA-Typ der Signallinie"
 msgid "Signal Smoothing"
 msgstr "Signalglättung"
 
+msgid "Signal labels"
+msgstr "Signalbeschriftungen"
+
 msgid "Signal line"
 msgstr "Signallinie"
 
@@ -6113,6 +6116,9 @@ msgstr "Trades"
 
 msgid "Trades analysis"
 msgstr "Trade-Analyse"
+
+msgid "Trades on chart"
+msgstr "Trades im Chart"
 
 msgid "Trading Sessions"
 msgstr "Handelssitzungen"

@@ -80,9 +80,14 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   restarts there (`Curves::hold_first`) so the two compare over that stretch.
   The last pick is saved in `report_start` (`all` or `first`; unset = all).
   The report's numbers always use the whole span.
-- Chart: `Chart::marks` (fills as arrows with "Long +1" labels, dashed entry→exit links,
-  the open position's average price) and `Chart::paper` (paper position solid, orders
-  dashed, with tags).
+- Chart: `Chart::marks` (execution arrows, dashed entry→exit links, and the open position's
+  average price) and `Chart::paper` (paper position solid, orders dashed, with tags).
+  Entry arrows follow the new side, and closing fills are magenta in either direction.
+  A reversal shows one entry arrow for the total transacted quantity. The broker keeps
+  both fills and records their relationship on the opening fill.
+  Strategy settings → Style saves **Trades on chart**, **Signal labels**, and **Quantity**
+  per script. Labels show the order's comment or ID and the signed quantity on separate
+  rows when zoom allows. The style controls affect execution marks.
 - Paper trading: `opentern_engine::paper::Account` (market/limit/stop/stop-limit/
   trailing, brackets as OCO, netting, commission), fed by the chart's last bar or quotes
   (paper symbols are added to the quote subscription), saved as JSON under the settings

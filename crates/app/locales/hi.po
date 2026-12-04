@@ -5355,6 +5355,9 @@ msgstr "सिग्नल लाइन MA प्रकार"
 msgid "Signal Smoothing"
 msgstr "सिग्नल स्मूदिंग"
 
+msgid "Signal labels"
+msgstr "सिग्नल लेबल"
+
 msgid "Signal line"
 msgstr "सिग्नल लाइन"
 
@@ -6113,6 +6116,9 @@ msgstr "ट्रेड"
 
 msgid "Trades analysis"
 msgstr "ट्रेड विश्लेषण"
+
+msgid "Trades on chart"
+msgstr "चार्ट पर ट्रेड"
 
 msgid "Trading Sessions"
 msgstr "ट्रेडिंग सत्र"

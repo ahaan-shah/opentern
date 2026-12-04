@@ -5355,6 +5355,9 @@ msgstr "信号线均线类型"
 msgid "Signal Smoothing"
 msgstr "信号平滑"
 
+msgid "Signal labels"
+msgstr "信号标签"
+
 msgid "Signal line"
 msgstr "信号线"
 
@@ -6113,6 +6116,9 @@ msgstr "交易"
 
 msgid "Trades analysis"
 msgstr "交易分析"
+
+msgid "Trades on chart"
+msgstr "图表上的交易"
 
 msgid "Trading Sessions"
 msgstr "交易时段"

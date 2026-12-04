@@ -3188,39 +3188,8 @@ fn draw_trades(
             3.0,
         ));
     }
-    let room = x.bar_w >= 6.0;
-    let font = egui::FontId::proportional(10.5);
-    // Several fills on one bar stack their labels.
-    let mut stack: std::collections::HashMap<(usize, bool), f32> = std::collections::HashMap::new();
-    for f in m.fills.iter().filter(|f| f.bar >= first && f.bar <= last) {
-        let Some(bar) = bars.get(f.bar) else { continue };
-        let cx = x.x(f.bar as f64);
-        let c = if f.buy { BUY } else { SELL };
-        let py = y.y(f.price);
-        let s = 5.0;
-        // An arrow pointing at the fill price, from below (buys) or above.
-        let tri = if f.buy {
-            vec![pos2(cx, py), pos2(cx - s, py + s * 1.4), pos2(cx + s, py + s * 1.4)]
-        } else {
-            vec![pos2(cx, py), pos2(cx - s, py - s * 1.4), pos2(cx + s, py - s * 1.4)]
-        };
-        p.add(egui::Shape::convex_polygon(tri, c, Stroke::NONE));
-        if room {
-            let off = stack.entry((f.bar, f.buy)).or_insert(0.0);
-            let galley = p.layout_no_wrap(f.label.clone(), font.clone(), Color32::WHITE);
-            let size = galley.size() + vec2(8.0, 4.0);
-            let top = if f.buy {
-                y.y(bar.low) + 10.0 + *off
-            } else {
-                y.y(bar.high) - 10.0 - size.y - *off
-            };
-            *off += size.y + 2.0;
-            let r = Rect::from_min_size(pos2(cx - size.x / 2.0, top), size);
-            if r.intersects(rect) {
-                p.rect_filled(r, CornerRadius::same(3), c);
-                p.galley(r.min + vec2(4.0, 2.0), galley, Color32::WHITE);
-            }
-        }
+    if m.style.trades {
+        draw_execution_marks(p, m, bars, y, x, first, last, rect);
     }
     if let Some((avg, long)) = m.position {
         let yy = y.y(avg);
@@ -3231,6 +3200,105 @@ fn draw_trades(
             6.0,
             4.0,
         ));
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw_execution_marks(
+    p: &Painter,
+    m: &super::TradeMarks,
+    bars: &[Bar],
+    y: &YMap,
+    x: &XMap,
+    first: usize,
+    last: usize,
+    rect: Rect,
+) {
+    const LONG: Color32 = Color32::from_rgb(0x29, 0x62, 0xFF);
+    const SHORT: Color32 = Color32::from_rgb(0xFF, 0x17, 0x44);
+    const EXIT: Color32 = Color32::from_rgb(0xD5, 0x00, 0xF9);
+    const ARROW_HEIGHT: f32 = 14.0;
+    let room = x.bar_w >= 6.0;
+    let font = egui::FontId::proportional(10.5);
+    let text_color = p
+        .ctx()
+        .style_of(p.ctx().theme())
+        .visuals
+        .widgets
+        .noninteractive
+        .fg_stroke
+        .color;
+    let mut stack: std::collections::HashMap<(usize, bool), f32> = std::collections::HashMap::new();
+
+    for f in m.fills.iter().filter(|f| f.bar >= first && f.bar <= last) {
+        let Some(bar) = bars.get(f.bar) else { continue };
+        let buy = f.qty > 0.0;
+        let color = if f.exit {
+            EXIT
+        } else if buy {
+            LONG
+        } else {
+            SHORT
+        };
+        let side = if buy { 1.0 } else { -1.0 };
+        let cx = x.x(f.bar as f64);
+        let price_y = y.y(f.price);
+        let candle_edge = if buy {
+            y.y(bar.low).max(price_y)
+        } else {
+            y.y(bar.high).min(price_y)
+        };
+        let offset = stack.entry((f.bar, buy)).or_default();
+        let gap = if f.exit { 7.0 } else { 4.0 };
+        let tip = candle_edge + side * (gap + *offset);
+        let shoulder = tip + side * 5.0;
+        let tail = tip + side * ARROW_HEIGHT;
+        p.line_segment([pos2(cx, shoulder), pos2(cx, tail)], Stroke::new(3.0, color));
+        p.add(egui::Shape::convex_polygon(
+            vec![pos2(cx, tip), pos2(cx - 5.0, shoulder), pos2(cx + 5.0, shoulder)],
+            color,
+            Stroke::NONE,
+        ));
+        if f.exit {
+            let crossbar = tip - side * 3.0;
+            p.line_segment(
+                [pos2(cx - 5.5, crossbar), pos2(cx + 5.5, crossbar)],
+                Stroke::new(1.5, color),
+            );
+        }
+        let price_tip = cx - side * 2.0;
+        let price_base = price_tip - side * 5.0;
+        p.add(egui::Shape::convex_polygon(
+            vec![
+                pos2(price_tip, price_y),
+                pos2(price_base, price_y - 4.0),
+                pos2(price_base, price_y + 4.0),
+            ],
+            color,
+            Stroke::NONE,
+        ));
+
+        let mut end = tail;
+        if room && (m.style.signal_labels || m.style.quantity) {
+            end += side * 4.0;
+            let signal = m.style.signal_labels.then(|| f.signal().to_owned());
+            let quantity = m.style.quantity.then(|| {
+                let sign = if f.qty > 0.0 { '+' } else { '-' };
+                format!("{sign}{}", crate::strategy::qty_text(f.qty))
+            });
+            for text in signal.into_iter().chain(quantity) {
+                let galley = p.layout_no_wrap(text, font.clone(), text_color);
+                let size = galley.size();
+                let top = if buy { end } else { end - size.y };
+                let bounds = Rect::from_min_size(pos2(cx - size.x / 2.0, top), size);
+                if bounds.intersects(rect) {
+                    p.galley(bounds.min, galley, text_color);
+                }
+                end += side * size.y;
+            }
+        }
+        // Stacking offsets include the arrow even when both text rows are hidden.
+        *offset += (end - tip).abs() + 8.0;
     }
 }
 
@@ -4387,6 +4455,256 @@ mod tests {
     use super::*;
     use opentern_core::{Timeframe, Unit};
     use opentern_series::study::Instance;
+
+    fn execution_marks_bar() -> Bar {
+        Bar {
+            time: 0,
+            open: 100.0,
+            high: 102.0,
+            low: 98.0,
+            close: 100.0,
+            volume: 1.0,
+        }
+    }
+
+    fn execution_marks_order(
+        broker: &mut opentern_engine::Broker,
+        id: &str,
+        kind: opentern_engine::OrderKind,
+        buy: bool,
+        qty: f64,
+        comment: &str,
+    ) {
+        let mut order = opentern_engine::Order::market(id, kind, buy);
+        order.qty = Some(qty);
+        order.comment = comment.into();
+        broker.submit(order);
+    }
+
+    fn paint_execution_marks(marks: &super::super::TradeMarks, bar_w: f32) -> Vec<egui::Shape> {
+        let ctx = egui::Context::default();
+        let rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(300.0, 300.0));
+        let mut out = ctx.run_ui(Default::default(), |ui| {
+            let x = XMap {
+                right: 200.0,
+                right_index: 1.0,
+                bar_w,
+            };
+            let y = YMap {
+                top: 0.0,
+                bottom: 300.0,
+                lo: 90.0,
+                hi: 110.0,
+                log: false,
+            };
+            let bars = [execution_marks_bar(); 2];
+            draw_trades(ui.painter(), marks, &bars, &y, &x, 0, 1, rect);
+        });
+        out.textures_delta.clear();
+        out.shapes.into_iter().map(|clipped| clipped.shape).collect()
+    }
+
+    fn execution_mark_heads(shapes: &[egui::Shape]) -> Vec<(Pos2, Color32)> {
+        shapes
+            .iter()
+            .filter_map(|s| match s {
+                egui::Shape::Path(p) if p.points.len() == 3 && p.points[1].y == p.points[2].y => {
+                    Some((p.points[0], p.fill))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn execution_mark_text(shapes: &[egui::Shape]) -> Vec<(&str, f32)> {
+        shapes
+            .iter()
+            .filter_map(|s| match s {
+                egui::Shape::Text(t) => Some((t.galley.text(), t.pos.y)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn execution_marks_entry_and_partial_exit_use_broker_role_and_qty() {
+        use opentern_engine::{Broker, OrderKind};
+        let bar = execution_marks_bar();
+        let observed = [true, false].map(|long| {
+            let mut broker = Broker::new(Default::default());
+            execution_marks_order(&mut broker, "E", OrderKind::Entry, long, 3.0, "");
+            broker.open_bar(0, &bar);
+            let mut tp = opentern_engine::Order::market("TP", OrderKind::Exit, !long);
+            tp.from_entry = "E".into();
+            tp.limit = Some(if long { 101.0 } else { 99.0 });
+            tp.qty = Some(1.23456789);
+            tp.comment = "Reduce".into();
+            broker.submit(tp);
+            broker.open_bar(1, &bar);
+            assert_eq!(broker.position_size().abs(), 3.0 - 1.23456789);
+            assert!(broker.fills[1].exit);
+            let shapes = paint_execution_marks(&crate::strategy::marks(&broker), 50.0);
+            let colors: Vec<_> = execution_mark_heads(&shapes).into_iter().map(|h| h.1).collect();
+            let text = execution_mark_text(&shapes);
+            (colors, text.iter().map(|t| t.0.to_owned()).collect::<Vec<_>>())
+        });
+        assert_eq!(
+            observed,
+            [
+                (
+                    vec![Color32::from_rgb(0x29, 0x62, 0xFF), Color32::from_rgb(0xD5, 0x00, 0xF9)],
+                    vec![
+                        "E".to_owned(),
+                        "+3".to_owned(),
+                        "Reduce".to_owned(),
+                        "-1.234568".to_owned()
+                    ]
+                ),
+                (
+                    vec![Color32::from_rgb(0xFF, 0x17, 0x44), Color32::from_rgb(0xD5, 0x00, 0xF9)],
+                    vec![
+                        "E".to_owned(),
+                        "-3".to_owned(),
+                        "Reduce".to_owned(),
+                        "+1.234568".to_owned()
+                    ]
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn execution_marks_reversal_composes_only_its_broker_legs() {
+        use opentern_engine::{Broker, OrderKind, Props};
+        for long in [true, false] {
+            for resumable in [false, true] {
+                for kind in [OrderKind::Entry, OrderKind::Order] {
+                    let mut broker = Broker::new(Props {
+                        pyramiding: 2,
+                        ..Props::default()
+                    });
+                    let bar = execution_marks_bar();
+                    execution_marks_order(&mut broker, "Old", OrderKind::Entry, long, 3.0, "");
+                    broker.open_bar(0, &bar);
+                    let qty = if kind == OrderKind::Entry { 2.0 } else { 5.0 };
+                    execution_marks_order(&mut broker, "Reverse", kind, !long, qty, "Flip");
+                    execution_marks_order(&mut broker, "Other", OrderKind::Entry, !long, 1.0, "");
+                    if resumable {
+                        broker.begin_fill_bar(1, &bar);
+                        assert!(broker.next_bar_fill_group());
+                        broker.finish_fill_bar(&bar);
+                    } else {
+                        broker.open_bar(1, &bar);
+                    }
+                    assert_eq!(broker.fills.len(), 4);
+                    assert_eq!(broker.fills[1].time, broker.fills[3].time);
+                    assert_eq!(broker.fills[1].price, broker.fills[3].price);
+                    assert!(broker.fills[1].exit);
+                    assert!(!broker.fills[2].exit);
+                    let marks = crate::strategy::marks(&broker);
+                    assert_eq!(
+                        marks.fills.len(),
+                        3,
+                        "long={long}, resumable={resumable}, kind={kind:?}"
+                    );
+                    let shapes = paint_execution_marks(&marks, 50.0);
+                    let heads = execution_mark_heads(&shapes);
+                    assert_eq!(heads.len(), 3);
+                    assert_eq!(heads[1].1, heads[2].1);
+                    assert_ne!(heads[1].0, heads[2].0);
+                    let rows = execution_mark_text(&shapes);
+                    let qty = if long { "-5" } else { "+5" };
+                    assert_eq!([rows[2].0, rows[3].0, rows[4].0], ["Flip", qty, "Other"]);
+                    assert_eq!(rows[2].1 < rows[3].1, !long);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn execution_marks_independent_close_and_open_with_same_id_and_tick_stay_distinct() {
+        use opentern_engine::{Broker, OrderKind};
+        let bar = execution_marks_bar();
+        let mut broker = Broker::new(Default::default());
+        execution_marks_order(&mut broker, "Old", OrderKind::Entry, true, 3.0, "");
+        broker.open_bar(0, &bar);
+        execution_marks_order(&mut broker, "Same", OrderKind::Order, false, 3.0, "");
+        execution_marks_order(&mut broker, "Same", OrderKind::Entry, false, 3.0, "");
+        broker.open_bar(1, &bar);
+        let [_, exit, entry] = broker.fills.as_slice() else {
+            panic!("expected 3 fills")
+        };
+        assert_eq!(
+            (&exit.id, exit.bar, exit.time, exit.price, exit.qty),
+            (&entry.id, entry.bar, entry.time, entry.price, entry.qty)
+        );
+        assert!(exit.exit && !entry.exit);
+        let marks = crate::strategy::marks(&broker);
+        assert_eq!(marks.fills.len(), 3);
+        let shapes = paint_execution_marks(&marks, 50.0);
+        let heads = execution_mark_heads(&shapes);
+        assert_eq!(heads[1].1, Color32::from_rgb(0xD5, 0x00, 0xF9));
+        assert_eq!(heads[2].1, Color32::from_rgb(0xFF, 0x17, 0x44));
+        assert_ne!(heads[1].0, heads[2].0);
+    }
+
+    #[test]
+    fn execution_marks_zoom_keeps_all_heads_at_a_shared_tick() {
+        use opentern_engine::{Broker, OrderKind, Props};
+        let mut broker = Broker::new(Props {
+            pyramiding: 2,
+            ..Props::default()
+        });
+        execution_marks_order(&mut broker, "A", OrderKind::Entry, true, 1.0, "");
+        execution_marks_order(&mut broker, "B", OrderKind::Entry, true, 2.0, "");
+        broker.open_bar(1, &execution_marks_bar());
+        let marks = crate::strategy::marks(&broker);
+        assert_eq!(marks.fills.len(), 2);
+        let shapes = paint_execution_marks(&marks, 5.0);
+        let heads = execution_mark_heads(&shapes);
+        assert_eq!(heads.len(), 2);
+        assert_ne!(heads[0].0, heads[1].0);
+        assert!(execution_mark_text(&shapes).is_empty());
+    }
+
+    #[test]
+    fn execution_marks_toggle_combinations_keep_accessory_lines() {
+        use opentern_engine::{Broker, OrderKind};
+        let bar = execution_marks_bar();
+        let mut broker = Broker::new(Default::default());
+        execution_marks_order(&mut broker, "E", OrderKind::Entry, true, 3.0, "");
+        broker.open_bar(0, &bar);
+        execution_marks_order(&mut broker, "E", OrderKind::Close, false, 1.25, "Reduce");
+        broker.open_bar(1, &bar);
+        let mut marks = crate::strategy::marks(&broker);
+        let mut accessories = marks.clone();
+        accessories.fills.clear();
+        let accessories = paint_execution_marks(&accessories, 50.0);
+        assert!(!accessories.is_empty());
+        for trades in [false, true] {
+            for labels in [false, true] {
+                for quantity in [false, true] {
+                    marks.style = super::super::TradeMarkStyle {
+                        trades,
+                        signal_labels: labels,
+                        quantity,
+                    };
+                    let shapes = paint_execution_marks(&marks, 50.0);
+                    if !trades {
+                        assert_eq!(shapes, accessories);
+                    } else {
+                        assert_eq!(execution_mark_heads(&shapes).len(), 2);
+                    }
+                    let actual: Vec<_> = execution_mark_text(&shapes).into_iter().map(|t| t.0).collect();
+                    let expected: Vec<_> = [(labels, "E"), (quantity, "+3"), (labels, "Reduce"), (quantity, "-1.25")]
+                        .into_iter()
+                        .filter_map(|(on, s)| (trades && on).then_some(s))
+                        .collect();
+                    assert_eq!(actual, expected);
+                }
+            }
+        }
+    }
 
     fn study(source: &str) -> (StudyView, Vec<Bar>) {
         let script = opentern_pine::compile(source, "plots.pine", Default::default()).unwrap();

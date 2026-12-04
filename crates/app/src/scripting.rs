@@ -492,6 +492,11 @@ impl App {
                 self.set_strategy_overrides(&old, serde_json::json!({}));
                 self.set_strategy_overrides(&file, over);
             }
+            let style = self.strategy_mark_style(&old);
+            if style != Default::default() {
+                self.set_strategy_mark_style(&file, style);
+                self.set_strategy_mark_style(&old, Default::default());
+            }
         }
     }
 

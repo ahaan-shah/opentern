@@ -4,7 +4,7 @@
 //! metrics (`opentern_engine::Report`; formulas in `docs/metrics.md`).
 
 use crate::app::App;
-use crate::chart::{MarkFill, TradeMarks};
+use crate::chart::{MarkFill, TradeMarkStyle, TradeMarks};
 use crate::i18n::{msg, nt, tr, trf, trm};
 use crate::shell::small_button;
 use crate::theme::{self, Theme};
@@ -209,27 +209,34 @@ pub fn replay(props: Props, intents: &[serde_json::Value], bars: &[Bar], forming
     b
 }
 
-fn qty_text(q: f64) -> String {
+pub(crate) fn qty_text(q: f64) -> String {
     let s = format!("{:.6}", q.abs());
     s.trim_end_matches('0').trim_end_matches('.').to_string()
 }
 
 /// What the chart draws for a strategy run.
 pub fn marks(b: &Broker) -> TradeMarks {
-    let fills = b
-        .fills
-        .iter()
-        .map(|f| {
-            let name = if f.comment.is_empty() { &f.id } else { &f.comment };
-            let sign = if f.qty > 0.0 { "+" } else { "-" };
-            MarkFill {
-                bar: f.bar,
-                price: f.price,
-                buy: f.qty > 0.0,
-                label: format!("{name} {sign}{}", qty_text(f.qty)),
-            }
-        })
-        .collect();
+    // Keep indices aligned with the broker's fill log while composing reversals.
+    let mut fills: Vec<Option<MarkFill>> = Vec::with_capacity(b.fills.len());
+    for f in &b.fills {
+        let mut mark = MarkFill {
+            bar: f.bar,
+            price: f.price,
+            qty: f.qty,
+            id: f.id.clone(),
+            comment: f.comment.clone(),
+            exit: f.exit,
+        };
+        if let Some(closing) = f.reversal_close.and_then(|index| fills.get_mut(index))
+            && let Some(exit) = closing.as_ref().filter(|leg| leg.exit)
+        {
+            mark.qty += exit.qty;
+            *closing = Some(mark);
+            fills.push(None);
+        } else {
+            fills.push(Some(mark));
+        }
+    }
     let links = b
         .trades
         .iter()
@@ -237,7 +244,8 @@ pub fn marks(b: &Broker) -> TradeMarks {
         .collect();
     let pos = b.position_size();
     TradeMarks {
-        fills,
+        fills: fills.into_iter().flatten().collect(),
+        style: TradeMarkStyle::default(),
         links,
         position: (pos != 0.0).then(|| (b.position_avg_price(), pos > 0.0)),
     }
@@ -293,12 +301,15 @@ impl App {
             });
         }
         self.strategies.runs = runs;
-        let visible = |uid: u64| self.chart.studies.iter().any(|s| s.uid == uid && s.visible);
-        self.chart.marks = self
-            .strategies
-            .current()
-            .filter(|r| visible(r.uid))
-            .map(|r| Arc::new(marks(&r.broker)));
+        self.chart.marks = self.strategies.current().and_then(|run| {
+            let study = self.chart.studies.iter().find(|s| s.uid == run.uid && s.visible)?;
+            let mut marks = marks(&run.broker);
+            if let Some(script) = self.scripts.iter().find(|s| s.uid == Some(run.uid)) {
+                marks.style = self.strategy_mark_style(&script.file);
+            }
+            marks.style.trades &= study.shown(self.chart.tf);
+            Some(Arc::new(marks))
+        });
     }
 
     pub(crate) fn report_tab(&mut self, ui: &mut Ui, t: &Theme) {
@@ -1394,7 +1405,7 @@ if barstate.isrealtime and strategy.position_size > 0
         assert_eq!(b.trades[0].qty, 2.0);
         let m = marks(&b);
         assert_eq!(m.fills.len(), 2);
-        assert_eq!(m.fills[0].label, "L +2");
+        assert_eq!((m.fills[0].signal(), m.fills[0].qty), ("L", 2.0));
         let csv = trades_csv(&b, &jiff::tz::TimeZone::UTC);
         assert_eq!(csv.lines().count(), 3);
         assert!(csv.lines().nth(1).unwrap().starts_with("1,Entry long,\"L\""));

@@ -380,19 +380,49 @@ pub struct PaperLine {
 #[derive(Clone, Debug, Default)]
 pub struct TradeMarks {
     pub fills: Vec<MarkFill>,
+    pub style: TradeMarkStyle,
     /// Entry → exit of each closed trade: (entry bar, price, exit bar, price, won).
     pub links: Vec<(usize, f64, usize, f64, bool)>,
     /// The open position's average price and side (long = true).
     pub position: Option<(f64, bool)>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TradeMarkStyle {
+    pub trades: bool,
+    pub signal_labels: bool,
+    pub quantity: bool,
+}
+
+impl Default for TradeMarkStyle {
+    fn default() -> Self {
+        Self {
+            trades: true,
+            signal_labels: true,
+            quantity: true,
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct MarkFill {
     pub bar: usize,
     pub price: f64,
-    pub buy: bool,
-    /// "Long +1", "Close entry(s) order Long -1", …
-    pub label: String,
+    pub qty: f64,
+    pub id: String,
+    pub comment: String,
+    pub exit: bool,
+}
+
+impl MarkFill {
+    pub fn signal(&self) -> &str {
+        if self.comment.is_empty() {
+            &self.id
+        } else {
+            &self.comment
+        }
+    }
 }
 
 /// What's saved of a chart: in the layout, and (studies only) in

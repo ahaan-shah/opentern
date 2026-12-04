@@ -4,10 +4,11 @@
 //! `strategy_props:<file>`), so they follow the script onto any chart, and
 //! "Reset" goes back to the script's own values. The equity chart's colours
 //! are here too; they're the same for every strategy (settings key
-//! `report_colors`).
+//! `report_colors`). Execution mark style is saved per script.
 
 use super::{Done, form_row, frame, section};
 use crate::app::App;
+use crate::chart::TradeMarkStyle;
 use crate::i18n::{tr, trf};
 use crate::theme::Theme;
 use egui::Ui;
@@ -19,12 +20,14 @@ pub struct StrategyProps {
     /// What the script declares.
     base: Props,
     p: Props,
+    marks: TradeMarkStyle,
     /// The equity chart's colours: equity, buy & hold, drawdown (none for
     /// the theme's).
     colors: [Option<opentern_series::Rgba>; 3],
 }
 
 const KEY: &str = "strategy_props:";
+const MARK_STYLE_KEY: &str = "strategy_mark_style:";
 
 impl App {
     /// Saved overrides of a script's `strategy(...)` properties.
@@ -55,6 +58,25 @@ impl App {
         });
     }
 
+    pub(crate) fn strategy_mark_style(&self, file: &str) -> TradeMarkStyle {
+        self.store
+            .value(&format!("{MARK_STYLE_KEY}{file}"))
+            .and_then(|json| serde_json::from_str(&json).ok())
+            .unwrap_or_default()
+    }
+
+    pub(crate) fn set_strategy_mark_style(&mut self, file: &str, style: TradeMarkStyle) {
+        let key = format!("{MARK_STYLE_KEY}{file}");
+        let json = if style == TradeMarkStyle::default() {
+            String::new()
+        } else {
+            serde_json::to_string(&style).expect("three booleans")
+        };
+        if self.store.set_value(&key, &json).is_ok() {
+            self.each_chart(|a| a.strategies.key = (0, 0, 0, false));
+        }
+    }
+
     /// Opens Properties for the strategy on the chart with study `uid`.
     pub(crate) fn open_strategy_props(&mut self, uid: u64) {
         let Some(run) = self.scripts.iter().find(|r| r.uid == Some(uid)) else {
@@ -81,6 +103,7 @@ impl App {
             base,
             p,
             colors,
+            marks: self.strategy_mark_style(&run.file),
         })));
     }
 }
@@ -108,21 +131,28 @@ impl StrategyProps {
                 .max_height(max_h)
                 .show(ui, |ui| self.form(ui, t));
             let p = &mut self.p;
-            let changed =
-                p.diff_json(&self.base).as_object().is_some_and(|o| !o.is_empty()) || self.colors != [None; 3];
+            let changed = p.diff_json(&self.base).as_object().is_some_and(|o| !o.is_empty())
+                || self.colors != [None; 3]
+                || self.marks != TradeMarkStyle::default();
             ui.add_space(10.0);
             ui.horizontal(|ui| {
                 if crate::widgets::button(ui, crate::widgets::Kind::Secondary, changed, None, tr("Reset")).clicked() {
                     self.p = self.base.clone();
                     self.colors = [None; 3];
+                    self.marks = TradeMarkStyle::default();
                 }
-                ui.add_space(ui.available_width() - 120.0);
+                ui.add_space((ui.available_width() - 168.0).max(0.0));
                 if crate::widgets::secondary(ui, tr("Cancel")).clicked() {
                     done = Done::Close;
                 }
                 if crate::widgets::primary(ui, tr("Ok")).clicked() {
                     let over = self.p.diff_json(&self.base);
-                    app.set_strategy_overrides(&self.file, over);
+                    if over != app.strategy_overrides(&self.file) {
+                        app.set_strategy_overrides(&self.file, over);
+                    }
+                    if self.marks != app.strategy_mark_style(&self.file) {
+                        app.set_strategy_mark_style(&self.file, self.marks);
+                    }
                     let json = if self.colors == [None; 3] {
                         String::new()
                     } else {
@@ -140,6 +170,10 @@ impl StrategyProps {
     }
 
     fn form(&mut self, ui: &mut Ui, t: &Theme) {
+        section(ui, t, tr("Style"));
+        crate::widgets::checkbox(ui, &mut self.marks.trades, tr("Trades on chart"));
+        crate::widgets::checkbox(ui, &mut self.marks.signal_labels, tr("Signal labels"));
+        crate::widgets::checkbox(ui, &mut self.marks.quantity, tr("Quantity"));
         let p = &mut self.p;
         section(ui, t, tr("Capital and size"));
         form_row(ui, t, tr("Initial capital"), |ui| {

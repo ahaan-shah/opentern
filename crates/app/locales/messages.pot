@@ -5355,6 +5355,9 @@ msgstr ""
 msgid "Signal Smoothing"
 msgstr ""
 
+msgid "Signal labels"
+msgstr ""
+
 msgid "Signal line"
 msgstr ""
 
@@ -6112,6 +6115,9 @@ msgid "Trades"
 msgstr ""
 
 msgid "Trades analysis"
+msgstr ""
+
+msgid "Trades on chart"
 msgstr ""
 
 msgid "Trading Sessions"

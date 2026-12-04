@@ -1904,6 +1904,42 @@ mod tests {
     }
 
     #[test]
+    fn execution_marks_style_controls_are_available_from_strategy_properties() {
+        let mut d = Driver::new("execution-marks-style");
+        d.screen = vec2(1000.0, 640.0);
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("marks.pine"),
+            "//@version=6\nstrategy(\"Marks\", overlay=true)\nif bar_index == 0\n    strategy.entry(\"E\", strategy.long)\n",
+        )
+        .unwrap();
+        d.app.add_script("marks.pine");
+        d.wait(|a| a.strategies.runs.iter().any(|r| r.name == "Marks"));
+        let uid = d.app.strategies.runs.iter().find(|r| r.name == "Marks").unwrap().uid;
+        d.app.open_strategy_props(uid);
+        // Let the scroll area measure the form and the centred modal settle.
+        for _ in 0..16 {
+            d.frame(vec![]);
+        }
+        let texts = d.texts();
+        for name in ["Trades on chart", "Signal labels", "Quantity"] {
+            assert!(texts.iter().any(|t| t == name), "missing {name}: {texts:?}");
+        }
+        let signals = d.text_rect("Signal labels").unwrap().center();
+        d.click(signals);
+        let ok = d.text_rect("Ok").unwrap().center();
+        d.click(ok);
+        assert!(
+            d.app.modal.is_none(),
+            "Ok should close Strategy settings; click at {ok:?}"
+        );
+        let style = d.app.strategy_mark_style("marks.pine");
+        assert!(style.trades && !style.signal_labels && style.quantity, "{style:?}");
+        d.wait(|a| a.chart.marks.as_ref().is_some_and(|m| !m.style.signal_labels));
+    }
+
+    #[test]
     fn strategy_report_and_trade_marks() {
         let mut d = Driver::new("strategy");
         let dir = d.app.scripts_dir();
