@@ -14,7 +14,7 @@
 - **The synced crosshair brings its price and both labels.** In a multi-chart layout the other charts mirrored the vertical line alone; now they show the time on the time axis too, and charts of the same symbol also draw the horizontal line with its price on the price scale, as the chart under the pointer does. Thanks to the author of pull request #35.
 - **HYPE shows Hyperliquid's logo** on every exchange and as a perpetual, instead of a plain letter.
 - **Strategies that calculate at the close wait for it on live bars.** Without `calc_on_every_tick`, a Pine strategy no longer runs on the bar that's still forming: no orders, alerts or plots there until it closes, as on TradingView. Trades that fill on the live bar (with `calc_on_order_fills` or `calc_on_every_tick`) now show in the Strategy Report and on the chart. Thanks to the author of pull request #33.
-- **Strategy execution marks.** Exits are magenta, reversals show one arrow with the total quantity, and signals and quantities have separate rows. Choose what to show in Strategy settings → Style.
+- **Strategy execution marks.** Exits are magenta, reversals show one arrow with the total quantity, and signals and quantities have separate rows. Choose what to show under Style in the strategy's Properties. Thanks to the author of pull request #37.
 
 ## 0.3.15 (2026-12-04)
 

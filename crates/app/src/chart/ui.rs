@@ -3220,14 +3220,6 @@ fn draw_execution_marks(
     const ARROW_HEIGHT: f32 = 14.0;
     let room = x.bar_w >= 6.0;
     let font = egui::FontId::proportional(10.5);
-    let text_color = p
-        .ctx()
-        .style_of(p.ctx().theme())
-        .visuals
-        .widgets
-        .noninteractive
-        .fg_stroke
-        .color;
     let mut stack: std::collections::HashMap<(usize, bool), f32> = std::collections::HashMap::new();
 
     for f in m.fills.iter().filter(|f| f.bar >= first && f.bar <= last) {
@@ -3287,12 +3279,13 @@ fn draw_execution_marks(
                 format!("{sign}{}", crate::strategy::qty_text(f.qty))
             });
             for text in signal.into_iter().chain(quantity) {
-                let galley = p.layout_no_wrap(text, font.clone(), text_color);
+                // In the arrow's colour, as on TradingView.
+                let galley = p.layout_no_wrap(text, font.clone(), color);
                 let size = galley.size();
                 let top = if buy { end } else { end - size.y };
                 let bounds = Rect::from_min_size(pos2(cx - size.x / 2.0, top), size);
                 if bounds.intersects(rect) {
-                    p.galley(bounds.min, galley, text_color);
+                    p.galley(bounds.min, galley, color);
                 }
                 end += side * size.y;
             }

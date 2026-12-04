@@ -1926,8 +1926,19 @@ mod tests {
         for name in ["Trades on chart", "Signal labels", "Quantity"] {
             assert!(texts.iter().any(|t| t == name), "missing {name}: {texts:?}");
         }
-        let signals = d.text_rect("Signal labels").unwrap().center();
-        d.click(signals);
+        // At the bottom of the form: scroll to it, then its switch, right
+        // of the label column.
+        let at = d
+            .text_rect("Capital and size")
+            .unwrap_or(Rect::from_center_size(pos2(500.0, 320.0), egui::Vec2::ZERO));
+        for _ in 0..6 {
+            d.scroll(pos2(500.0, at.center().y + 40.0), -400.0);
+        }
+        for _ in 0..8 {
+            d.frame(vec![]);
+        }
+        let label = d.text_rect("Signal labels").unwrap();
+        d.click(pos2(label.left() + 178.0, label.center().y));
         let ok = d.text_rect("Ok").unwrap().center();
         d.click(ok);
         assert!(

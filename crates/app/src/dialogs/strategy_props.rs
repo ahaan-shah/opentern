@@ -170,10 +170,6 @@ impl StrategyProps {
     }
 
     fn form(&mut self, ui: &mut Ui, t: &Theme) {
-        section(ui, t, tr("Style"));
-        crate::widgets::checkbox(ui, &mut self.marks.trades, tr("Trades on chart"));
-        crate::widgets::checkbox(ui, &mut self.marks.signal_labels, tr("Signal labels"));
-        crate::widgets::checkbox(ui, &mut self.marks.quantity, tr("Quantity"));
         let p = &mut self.p;
         section(ui, t, tr("Capital and size"));
         form_row(ui, t, tr("Initial capital"), |ui| {
@@ -245,6 +241,17 @@ impl StrategyProps {
                 if super::color::color_button(ui, t, &mut c) {
                     self.colors[i] = Some(c);
                 }
+            });
+        }
+        // The trade marks on the chart (TradingView's Style tab).
+        section(ui, t, tr("Style"));
+        for (name, on) in [
+            (tr("Trades on chart"), &mut self.marks.trades),
+            (tr("Signal labels"), &mut self.marks.signal_labels),
+            (tr("Quantity"), &mut self.marks.quantity),
+        ] {
+            form_row(ui, t, name, |ui| {
+                crate::widgets::checkbox(ui, on, "");
             });
         }
     }
