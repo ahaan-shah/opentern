@@ -55,6 +55,10 @@ USDT USDC DAI FDUSD TUSD WBTC WETH STETH HYPE BERA S FTM""".split()
 # mint; Solana's own mark is purple to mint bars on black.
 ON_BLACK = {"SOL": "#000"}
 
+# Coins web3icons has no token icon for, but whose chain's network icon is
+# the same mark: Hyperliquid's HYPE is HyperEVM's.
+NETWORK = {"HYPE": "hyper-evm"}
+
 # (exchange, ticker, company name, theSVG slug if the name doesn't lead to it)
 COMPANIES = [
     ("NASDAQ", "AAPL", "Apple", "apple"), ("NASDAQ", "MSFT", "Microsoft", "microsoft"),
@@ -279,6 +283,9 @@ def main():
     for coin in COINS:
         if coin in ON_BLACK:
             svg = on_background(coin, ON_BLACK[coin])
+        elif coin in NETWORK:
+            src = get(f"{W3}/dist/svgs/networks/background/{NETWORK[coin]}.svg.js")
+            svg = src and js_string(src)
         else:
             src = get(f"{W3}/dist/svgs/tokens/background/{coin}.svg.js")
             svg = src and js_string(src)

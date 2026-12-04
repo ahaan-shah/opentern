@@ -1374,6 +1374,27 @@ mod tests {
         assert!(local("coin-notacoinxyz", &dir).is_none());
     }
 
+    /// HYPE has no web3icons token icon; it ships its HyperEVM network icon
+    /// (the same Hyperliquid mark), on every exchange and as a perpetual.
+    #[test]
+    fn hype_has_its_logo() {
+        let dir = std::env::temp_dir().join("opentern-no-logos-here");
+        for id in [
+            "BINANCE:HYPEUSDT",
+            "BYBIT:HYPEUSDT.P",
+            "OKX:HYPE-USDT",
+            "HYPERLIQUID:HYPEUSDC.P",
+        ] {
+            let s = Symbol {
+                kind: AssetKind::Crypto,
+                ..Symbol::bare(id)
+            };
+            let k = stand_in(&s).and_then(|t| key(&t)).or_else(|| key(&s));
+            assert_eq!(k.as_deref(), Some("coin-hype"), "{id}");
+        }
+        assert!(local("coin-hype", &dir).and_then(|l| render(&l)).is_some());
+    }
+
     /// Hyperliquid's markets draw the logo of what they follow: the coin
     /// (kPEPE as PEPE), gold, a currency pair, an index, a company.
     #[test]

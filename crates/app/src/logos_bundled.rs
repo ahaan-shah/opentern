@@ -170,6 +170,7 @@ pub const BUNDLED: &[(&str, &str)] = &[
     ("coin-gmx", include_str!("../assets/logos/coin-gmx.logo")),
     ("coin-grt", include_str!("../assets/logos/coin-grt.logo")),
     ("coin-hbar", include_str!("../assets/logos/coin-hbar.logo")),
+    ("coin-hype", include_str!("../assets/logos/coin-hype.logo")),
     ("coin-icp", include_str!("../assets/logos/coin-icp.logo")),
     ("coin-icx", include_str!("../assets/logos/coin-icx.logo")),
     ("coin-imx", include_str!("../assets/logos/coin-imx.logo")),

@@ -4,7 +4,8 @@ Made by `scripts/fetch-logos.py`; each `<key>.logo` is the SVG and how the
 app draws it (see `crates/app/src/logos.rs`). Rerun the script to refresh or
 extend the set.
 
-- `coin-*`: web3icons (`@web3icons/core`, MIT), the "background" token icons.
+- `coin-*`: web3icons (`@web3icons/core`, MIT), the "background" token icons
+  (HYPE: its HyperEVM network icon, the same Hyperliquid mark).
   https://github.com/0xa3k5/web3icons
 - `co-*`: theSVG (`@thesvg/icons`, MIT), brand marks.
   https://github.com/glincker/thesvg
