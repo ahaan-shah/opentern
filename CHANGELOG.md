@@ -1,19 +1,25 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **Elliott correction and triangle waves.** Beside the impulse wave in the Patterns tools: the correction (A-B-C) and the triangle (A-B-C-D-E). Click where it starts, then each wave. Thanks to the author of pull request #34 for the correction.
+- **XABCD pattern.** The harmonic pattern beside ABCD in the Patterns tools: click X, A, B, C and D. It shows each leg's ratio (AB/XA, BC/AB, CD/BC and AD/XA) for spotting a Gartley, Bat, Butterfly or Crab.
+
+### Fixed
+- **HYPE shows Hyperliquid's logo** on every exchange and as a perpetual, instead of a plain letter.
+- **Strategies that calculate at the close wait for it on live bars.** Without `calc_on_every_tick`, a Pine strategy no longer runs on the bar that's still forming: no orders, alerts or plots there until it closes, as on TradingView. Trades that fill on the live bar (with `calc_on_order_fills` or `calc_on_every_tick`) now show in the Strategy Report and on the chart. Thanks to the author of pull request #33.
+
 ## 0.3.15 (2026-12-04)
 
 US stock index futures, no more false gaps where Yahoo half-adjusted a split, drawing templates that can keep their text, and cleaner candle wicks.
 
 ### New
-- **Elliott correction and triangle waves.** Beside the impulse wave in the Patterns tools: the correction (A-B-C) and the triangle (A-B-C-D-E). Click where it starts, then each wave. Thanks to the author of pull request #34 for the correction.
-- **XABCD pattern.** The harmonic pattern beside ABCD in the Patterns tools: click X, A, B, C and D. It shows each leg's ratio (AB/XA, BC/AB, CD/BC and AD/XA) for spotting a Gartley, Bat, Butterfly or Crab.
 - **Drawing templates can keep the text.** Saving a template from a drawing with text on it (a trend line, a rectangle, a callout and the rest) offers **Keep text**: ticked, the template saves the text too and applying it puts the text back. It's off by default, so a template is the look alone unless you ask. Templates without text change only the look. Thanks to the author of pull request #32.
 - **US stock index futures.** E-mini S&P 500 (`CME_MINI:ES1!`), E-mini Nasdaq-100 (`CME_MINI:NQ1!`), E-mini Dow (`CBOT_MINI:YM1!`) and E-mini Russell 2000 (`CME_MINI:RTY1!`) are in symbol search under Futures, by their names or tickers ("ES", "NQ", "e-mini dow"…). Each shows its index's badge, trades nearly round the clock and is marked 10 minutes delayed, like the commodities. Prices come from Yahoo's front month.
 - **Antigravity's usage limits in the agent panel.** Opening the usage card runs Antigravity's own `agy usage` and shows your weekly limit as a meter, with when it refreshes, like Claude's and Codex's. It only runs when you open the card. Needs agy 1.5.22 or newer.
 
 ### Fixed
-- **HYPE shows Hyperliquid's logo** on every exchange and as a perpetual, instead of a plain letter.
-- **Strategies that calculate at the close wait for it on live bars.** Without `calc_on_every_tick`, a Pine strategy no longer runs on the bar that's still forming: no orders, alerts or plots there until it closes, as on TradingView. Trades that fill on the live bar (with `calc_on_order_fills` or `calc_on_every_tick`) now show in the Strategy Report and on the chart. Thanks to the author of pull request #33.
 - **Candle wicks stop at the body.** Candles, Hollow candles and Heikin Ashi no longer draw the wick through the body; the upper and lower wicks stop at its edges, as on TradingView. With the body and borders both turned off, the wick still runs from high to low. Borders turned on with the body turned off now show even when they're the body's colour. Thanks to the author of pull request #31.
 - **Pine inputs take any display value, as on TradingView.** `display = display.all - display.status_line`, a constant holding one, or one imported from a library now compile; an input shows in the status line and Data Window by the parts of the value that name them. Thanks to the author of pull request #30.
 - **No false price gap where Yahoo adjusted a split only part of the way back.** Yahoo sometimes adjusts prices for a split or bonus only back to the start of that year, so the chart dropped (or jumped) by the split's ratio on an ordinary day: TRENT on 1 Jan 2026, CONCOR on 1 Jan 2025, GPIL and MOTILALOFS on 1 Jan 2024. Opentern now finishes the adjustment, and leaves real moves and Yahoo's one-day bad prints alone.
