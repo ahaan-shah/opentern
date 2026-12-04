@@ -125,7 +125,7 @@ their own from the first launch. Nothing about the maintainer may be baked in.
 - **No telemetry.** The only outbound traffic is the update check (GitHub releases, can be
   turned off), the data providers the user has turned on, symbol logos, and, only while
   the user is sending or receiving in Settings → Export and import, the local network
-  (a UDP broadcast and one encrypted TCP connection; never the internet). About 200
+  (a UDP broadcast and one encrypted TCP connection; never the internet). About 230
   logos ship in the app (`crates/app/assets/logos/`, made by `scripts/fetch-logos.py`:
   web3icons coins and theSVG brand marks, both MIT, plus public-domain/CC0
   Wikimedia Commons logos for NIFTY 500 companies); others are fetched once per

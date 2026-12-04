@@ -48,7 +48,9 @@ FIL ATOM ARB OP HBAR VET INJ IMX SUI SEI TIA RENDER GRT AAVE MKR ALGO EGLD SAND 
 EOS KAS PEPE WIF BONK FLOKI JUP PYTH ENA ONDO WLD STX RUNE LDO CRV SNX COMP CAKE GALA CHZ APE DYDX GMX
 ZEC DASH XMR NEO IOTA KSM ZIL ENJ BAT 1INCH SUSHI YFI CELO QNT FET AGIX OCEAN TAO ORDI JTO STRK ZK
 BLUR MEME NOT TRUMP BOME PENDLE ETHFI W ENS RPL SSV FXS LRC MASK API3 BAND KAVA ROSE ONE ICX ANKR SKL
-USDT USDC DAI FDUSD TUSD WBTC WETH STETH HYPE BERA S FTM""".split()
+USDT USDC DAI FDUSD TUSD WBTC WETH STETH HYPE BERA S FTM
+CORN GUN HEMI KAIA LAVA LINEA LUMIA MANTA MANTRA MEGA MON ORDER PLUME RONIN RON SCR STABLE SUPRA TAIKO
+VANA XAI ZETA ZORA""".split()
 
 # Coins whose "background" icon is off-brand: their "branded" mark (the real
 # colours) on this background instead. web3icons' SOL background is teal and
@@ -56,8 +58,20 @@ USDT USDC DAI FDUSD TUSD WBTC WETH STETH HYPE BERA S FTM""".split()
 ON_BLACK = {"SOL": "#000"}
 
 # Coins web3icons has no token icon for, but whose chain's network icon is
-# the same mark: Hyperliquid's HYPE is HyperEVM's.
-NETWORK = {"HYPE": "hyper-evm"}
+# the same mark: Hyperliquid's HYPE is HyperEVM's. Each checked by hand: a
+# name that only looks alike is a different coin (HYPER is Hyperlane, SONIC
+# is Sonic SVM, SUPER is SuperVerse), so those stay letters.
+NETWORK = {
+    "HYPE": "hyper-evm", "TON": "ton", "INJ": "injective", "BERA": "berachain", "ZK": "zksync",
+    "S": "sonic", "CORN": "corn", "GUN": "gunz", "HEMI": "hemi", "KAIA": "kaia", "LAVA": "lava-network",
+    "LINEA": "linea", "LUMIA": "lumia", "MANTA": "manta-pacific", "MANTRA": "mantra", "MEGA": "mega-eth",
+    "MON": "monad", "ORDER": "orderly", "PLUME": "plume", "RONIN": "ronin", "RON": "ronin", "SCR": "scroll",
+    "STABLE": "stable", "SUPRA": "supra-movevm", "TAIKO": "taiko", "VANA": "vana", "XAI": "xai",
+    "ZETA": "zeta-chain", "ZORA": "zora",
+}
+
+# The app's second source for coins (CC0): a round coloured disc.
+CRYPTO_ICONS = "cryptocurrency-icons@0.18.1"
 
 # (exchange, ticker, company name, theSVG slug if the name doesn't lead to it)
 COMPANIES = [
@@ -291,6 +305,11 @@ def main():
             svg = src and js_string(src)
         if svg and "<svg" in svg:
             kept[f"coin-{coin.lower()}"] = f"square\n{svg}"
+            continue
+        # As the app does next: cryptocurrency-icons' disc.
+        svg = get(f"{CRYPTO_ICONS}/svg/color/{coin.lower()}.svg")
+        if svg and "<svg" in svg:
+            kept[f"coin-{coin.lower()}"] = f"coin\n{svg}"
         else:
             print(f"  no coin logo: {coin}", file=sys.stderr)
     for ex, ticker, name, slug in COMPANIES:

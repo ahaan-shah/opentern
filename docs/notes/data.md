@@ -576,7 +576,8 @@ a pair with fewer.
   Codex reached their APIs only through it (`ss` showed no other connection). agy
   went through it too, but **it finds the real sign-in even with a throwaway HOME and
   no D-Bus**: a test run sent one real "hi" on the account, so agy is out of that test.
-  Its leak check (all connections through the relay) is still to do, with an account
-  made for testing. Tests: `net::tests` (both handshakes against fakes) and
+  Its leak check was done once by hand (4 Dec 2026, a throwaway account, one "hi"):
+  all 97 TCP connections of agy and its helpers went to the relay (`ss`, matched by
+  an env marker). UDP (QUIC, DNS) wasn't watched. Tests: `net::tests` (both handshakes against fakes) and
   `provider::proxy_live` (ignored: Yahoo and a Binance stream through an in-test
   forwarding proxy; a dead typed proxy fails; a dead computer proxy goes direct).

@@ -294,11 +294,166 @@ const HYPERLIQUID_NO_LOGO: [&str; 26] = [
     "GIGADEV",
 ];
 
-/// What a Hyperliquid perpetual's logo is drawn from: its coin, or for a
-/// builder dex's market (`XYZ_GOLDUSDC.P`) the gold, currency, index or
-/// company it follows (`COMEX:GC1!`, `FX:EURUSD`, `SP:SPX`, `NASDAQ:TSLA`).
-/// None for anything else (the symbol itself).
+/// US shares and funds traded as tokens on crypto exchanges (Bybit's
+/// xStocks, Binance's bStocks): the coin and the share it follows. Taken
+/// from the exchanges' own lists (Dec 2026: Bybit's `symbolType: xstocks`,
+/// Binance's products named "… (bStocks)"), never guessed from the suffix:
+/// BB, CVX and BEAMX are coins of their own. Private companies are left out
+/// (a letter, as on Hyperliquid). New listings: add them here.
+const TOKENIZED: [(&str, &str); 116] = [
+    ("AAOIB", "AAOI"),
+    ("AAPLB", "AAPL"),
+    ("AAPLX", "AAPL"),
+    ("ADBEB", "ADBE"),
+    ("AGPUB", "AGPU"),
+    ("ALABB", "ALAB"),
+    ("AMATB", "AMAT"),
+    ("AMCB", "AMC"),
+    ("AMDB", "AMD"),
+    ("AMZNB", "AMZN"),
+    ("AMZNX", "AMZN"),
+    ("APPB", "APP"),
+    ("ARMB", "ARM"),
+    ("ASMLB", "ASML"),
+    ("ASTSB", "ASTS"),
+    ("AVGOB", "AVGO"),
+    ("AXTIB", "AXTI"),
+    ("BABAB", "BABA"),
+    ("BEB", "BE"),
+    ("BMNRB", "BMNR"),
+    ("BNCB", "BNC"),
+    ("BOTB", "BOT"),
+    ("BRKBB", "BRK.B"),
+    ("CBRSB", "CBRS"),
+    ("COHRB", "COHR"),
+    ("COINB", "COIN"),
+    ("COINX", "COIN"),
+    ("CRCLB", "CRCL"),
+    ("CRCLX", "CRCL"),
+    ("CRDOB", "CRDO"),
+    ("CRMB", "CRM"),
+    ("CRWDB", "CRWD"),
+    ("CRWVB", "CRWV"),
+    ("CYPHB", "CYPH"),
+    ("DELLB", "DELL"),
+    ("DJTB", "DJT"),
+    ("DRAMB", "DRAM"),
+    ("EWJB", "EWJ"),
+    ("EWTB", "EWT"),
+    ("EWYB", "EWY"),
+    ("EWZB", "EWZ"),
+    ("EWZSB", "EWZS"),
+    ("FLNCB", "FLNC"),
+    ("FWDIB", "FWDI"),
+    ("GLWB", "GLW"),
+    ("GMEB", "GME"),
+    ("GOOGLB", "GOOGL"),
+    ("GOOGLX", "GOOGL"),
+    ("GPROB", "GPRO"),
+    ("GSB", "GS"),
+    ("HIMSB", "HIMS"),
+    ("HOODB", "HOOD"),
+    ("HOODX", "HOOD"),
+    ("HPEB", "HPE"),
+    ("IBMB", "IBM"),
+    ("INTCB", "INTC"),
+    ("INTWB", "INTW"),
+    ("IRENB", "IREN"),
+    ("IWMB", "IWM"),
+    ("JPMB", "JPM"),
+    ("KORUB", "KORU"),
+    ("LITEB", "LITE"),
+    ("LLYB", "LLY"),
+    ("MCDX", "MCD"),
+    ("MDBB", "MDB"),
+    ("MELIB", "MELI"),
+    ("METAB", "META"),
+    ("METAX", "META"),
+    ("MRNAB", "MRNA"),
+    ("MRVLB", "MRVL"),
+    ("MSFTB", "MSFT"),
+    ("MSTRB", "MSTR"),
+    ("MUB", "MU"),
+    ("MUUB", "MUU"),
+    ("MVLLB", "MVLL"),
+    ("NBISB", "NBIS"),
+    ("NFLXB", "NFLX"),
+    ("NOKB", "NOK"),
+    ("NUB", "NU"),
+    ("NVDAB", "NVDA"),
+    ("NVDAX", "NVDA"),
+    ("ORCLB", "ORCL"),
+    ("PDDB", "PDD"),
+    ("PLTRB", "PLTR"),
+    ("PYPLB", "PYPL"),
+    ("QCOMB", "QCOM"),
+    ("QNTB", "QNT"),
+    ("QQQB", "QQQ"),
+    ("RDDTB", "RDDT"),
+    ("RKLBB", "RKLB"),
+    ("SECZB", "SECZ"),
+    ("SHAZB", "SHAZ"),
+    ("SKDDB", "SKDD"),
+    ("SKUUB", "SKUU"),
+    ("SMCIB", "SMCI"),
+    ("SMHB", "SMH"),
+    ("SNDKB", "SNDK"),
+    ("SNXXB", "SNXX"),
+    ("SOXLB", "SOXL"),
+    ("SOXSB", "SOXS"),
+    ("SPYB", "SPY"),
+    ("SQQQB", "SQQQ"),
+    ("STXB", "STX"),
+    ("TENCENTB", "TENCENT"),
+    ("TMFB", "TMF"),
+    ("TQQQB", "TQQQ"),
+    ("TSLAB", "TSLA"),
+    ("TSLAX", "TSLA"),
+    ("TSMB", "TSM"),
+    ("USARB", "USAR"),
+    ("USDEB", "USDE"),
+    ("UVXYB", "UVXY"),
+    ("VSTB", "VST"),
+    ("WDCB", "WDC"),
+    ("WENB", "WEN"),
+    ("ZMB", "ZM"),
+];
+
+/// A US share or fund: on the exchange whose logo we ship, else any of them
+/// (`US`, tried in turn).
+fn us_share(ticker: &str) -> Symbol {
+    let lower: String = ticker
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect::<String>()
+        .to_ascii_lowercase();
+    let ex = ["nasdaq", "nyse", "amex"]
+        .into_iter()
+        .find(|e| {
+            let k = format!("co-{e}-{lower}");
+            crate::logos_bundled::BUNDLED.iter().any(|(b, _)| *b == k)
+                || crate::logos_bundled::BUNDLED_IMAGES.iter().any(|(b, _)| *b == k)
+        })
+        .unwrap_or("us")
+        .to_ascii_uppercase();
+    Symbol {
+        kind: AssetKind::Stock,
+        ..Symbol::bare(&format!("{ex}:{ticker}"))
+    }
+}
+
+/// What a symbol's logo is drawn from when it isn't its own: a tokenized
+/// share's company ([`TOKENIZED`]), or for a Hyperliquid perpetual its coin,
+/// or for a builder dex's market (`XYZ_GOLDUSDC.P`) the gold, currency,
+/// index or company it follows (`COMEX:GC1!`, `FX:EURUSD`, `SP:SPX`,
+/// `NASDAQ:TSLA`). None for anything else (the symbol itself).
 fn stand_in(s: &Symbol) -> Option<Symbol> {
+    if s.kind == AssetKind::Crypto
+        && let Some(base) = coin(s.ticker())
+        && let Some((_, share)) = TOKENIZED.iter().find(|(t, _)| t.eq_ignore_ascii_case(&base))
+    {
+        return Some(us_share(share));
+    }
     if s.exchange() != "HYPERLIQUID" {
         return None;
     }
@@ -345,21 +500,7 @@ fn stand_in(s: &Symbol) -> Option<Symbol> {
             // Named as itself, so its letter is its own.
             return make(&format!("HYPERLIQUID:{n}"), AssetKind::Futures);
         }
-        n => {
-            // A US share or fund: on the exchange whose logo we ship, else
-            // any of them (`US`, tried in turn).
-            let lower = n.to_ascii_lowercase();
-            let ex = ["nasdaq", "nyse", "amex"]
-                .into_iter()
-                .find(|e| {
-                    let k = format!("co-{e}-{lower}");
-                    crate::logos_bundled::BUNDLED.iter().any(|(b, _)| *b == k)
-                        || crate::logos_bundled::BUNDLED_IMAGES.iter().any(|(b, _)| *b == k)
-                })
-                .unwrap_or("us")
-                .to_ascii_uppercase();
-            return make(&format!("{ex}:{n}"), AssetKind::Stock);
-        }
+        n => return Some(us_share(n)),
     };
     make(id, kind)
 }
@@ -1393,6 +1534,57 @@ mod tests {
             assert_eq!(k.as_deref(), Some("coin-hype"), "{id}");
         }
         assert!(local("coin-hype", &dir).and_then(|l| render(&l)).is_some());
+    }
+
+    /// Chains' own coins with no token icon draw their network's mark (as
+    /// HYPE does), and coins only cryptocurrency-icons has ship too.
+    #[test]
+    fn network_coins_ship_their_logo() {
+        let dir = std::env::temp_dir().join("opentern-no-logos-here");
+        for (id, want) in [
+            ("BINANCE:BERAUSDT", "coin-bera"),
+            ("OKX:TON-USDT", "coin-ton"),
+            ("BYBIT:INJUSDT.P", "coin-inj"),
+            ("HYPERLIQUID:MONUSDC.P", "coin-mon"),
+            ("BINANCE:BANDUSDT", "coin-band"),
+        ] {
+            let s = Symbol {
+                kind: AssetKind::Crypto,
+                ..Symbol::bare(id)
+            };
+            let k = stand_in(&s).and_then(|t| key(&t)).or_else(|| key(&s));
+            assert_eq!(k.as_deref(), Some(want), "{id}");
+            assert!(local(want, &dir).and_then(|l| render(&l)).is_some(), "{want} renders");
+        }
+    }
+
+    /// A tokenized share draws its company's logo; a coin whose ticker only
+    /// looks like one keeps its own (BounceBit, Convex, Beam).
+    #[test]
+    fn tokenized_shares_draw_their_company() {
+        let crypto = |id: &str| Symbol {
+            kind: AssetKind::Crypto,
+            ..Symbol::bare(id)
+        };
+        for (id, share) in [
+            ("BYBIT:AAPLXUSDT", "NASDAQ:AAPL"),
+            ("BINANCE:NVDABUSDT", "NASDAQ:NVDA"),
+            // Not bundled: looked up online on any US exchange.
+            ("BINANCE:JPMBUSDT", "US:JPM"),
+            ("KRAKEN:TSLAxUSD", "NASDAQ:TSLA"),
+            ("BINANCE:BRKBBUSDT", "US:BRK.B"),
+        ] {
+            let t = stand_in(&crypto(id)).unwrap_or_else(|| panic!("{id}"));
+            assert_eq!((t.id.as_str(), t.kind), (share, AssetKind::Stock), "{id}");
+        }
+        for id in [
+            "BINANCE:BBUSDT",
+            "BINANCE:CVXUSDT",
+            "BYBIT:BEAMXUSDT",
+            "BYBIT:SPCXXUSDT",
+        ] {
+            assert!(stand_in(&crypto(id)).is_none(), "{id} is its own");
+        }
     }
 
     /// Hyperliquid's markets draw the logo of what they follow: the coin
