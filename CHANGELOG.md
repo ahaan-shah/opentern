@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **OANDA's own instruments show up in symbol search.** With the token and account id set, search lists every instrument the account can trade — forex pairs (`EURUSD`), metals (`XAUUSD`), index, commodity and crypto CFDs (`SPX500USD`, `BCOUSD`, `BTCUSD`) — as `OANDA:…`, fetched daily from OANDA and again when the key changes, instead of only via typing `OANDA:…` by hand.
+
 ## 0.3.16 (2026-12-05)
 
 Charts for markets and indices, an economic calendar, proxy support (the agent panel too), TradingView-style trade marks for strategies, new Elliott and XABCD patterns, and logos for about 150 more coins and tokenized stocks.

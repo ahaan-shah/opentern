@@ -1434,3 +1434,32 @@ fn yahoo_charts_poll_every_ten_seconds() {
         );
     }
 }
+
+/// OANDA's own instruments and an HKD-quoted index — the kind of name the
+/// instrument mapping used to break on. Practice keys:
+///   OANDA_TOKEN=… OANDA_ACCOUNT=… cargo test -p opentern-data --test live -- --ignored oanda
+#[test]
+#[ignore]
+fn oanda_instruments_and_an_hkd_index() {
+    use opentern_data::provider::Provider;
+    let (Ok(token), Ok(account)) = (std::env::var("OANDA_TOKEN"), std::env::var("OANDA_ACCOUNT")) else {
+        println!("set OANDA_TOKEN and OANDA_ACCOUNT (the practice host)");
+        return;
+    };
+    let o = opentern_data::oanda::Oanda::new(&token, &account, false);
+    let list = o.instruments().unwrap();
+    println!("{} instruments, e.g. {:?}", list.len(), &list[..list.len().min(3)]);
+    assert!(list.len() > 10);
+    assert!(
+        list.iter()
+            .all(|s| s.id.starts_with("OANDA:") && !s.ticker().contains('_'))
+    );
+    assert!(list.iter().any(|s| s.kind == opentern_core::AssetKind::Forex));
+    // Not in a US practice account's list, but OANDA quotes it; HK33_HKD is
+    // seven letters, so the quote can't come from a table of common ones.
+    let idx = Symbol::bare("OANDA:HK33HKD");
+    let bars = o
+        .latest(&idx, Timeframe::parse("1D").unwrap(), 2)
+        .expect("HK33_HKD candles");
+    assert!(!bars.is_empty());
+}
