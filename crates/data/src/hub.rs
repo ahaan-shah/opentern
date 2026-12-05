@@ -13,10 +13,10 @@ use crate::yahoo::Yahoo;
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use jiff::tz::TimeZone;
 use opentern_core::{Bar, Symbol, Timeframe};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, OnceLock, RwLock};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::{Duration, Instant};
 
 /// Bars shown when a chart opens; more load as you scroll back.
@@ -210,23 +210,75 @@ pub enum Event {
 
 pub struct Hub {
     tx: Sender<Request>,
-    rx: Receiver<Event>,
+    sink: Sink,
+}
+
+/// The UI's event sink. A hidden window can stop drawing while ticks keep
+/// arriving, so the sink keeps the newest Bars per chart, the newest update
+/// for each chart+bar-time, and a queue for every other event (quotes
+/// included: they are few, and dropping an intermediate quote could lose a
+/// forming bar's high or low). Updates within one forming bar collapse, while
+/// every bar that closed in the background is kept. Its memory grows with the
+/// number of bars seen while hidden, not with the number of ticks.
+#[derive(Clone, Default)]
+struct Sink {
+    state: Arc<Mutex<SinkState>>,
+}
+
+#[derive(Default)]
+struct SinkState {
+    seq: u64,
+    /// Every non-tick event, in arrival order: statuses, answers, quotes.
+    kept: VecDeque<(u64, Event)>,
+    bars: HashMap<u64, (u64, Event)>,
+    /// The newest update for each chart and bar time; a bar that closed
+    /// while the window was hidden is a different key, so it is kept.
+    ticks: HashMap<(u64, i64), (u64, Event)>,
+}
+
+impl Sink {
+    fn push(&self, e: Event) {
+        let mut st = self.state.lock().unwrap_or_else(|p| p.into_inner());
+        st.seq += 1;
+        let seq = st.seq;
+        match &e {
+            Event::Bars { chart, .. } => {
+                st.bars.insert(*chart, (seq, e));
+            }
+            Event::Tick { chart, bar } => {
+                st.ticks.insert((*chart, bar.time), (seq, e));
+            }
+            _ => st.kept.push_back((seq, e)),
+        }
+    }
+
+    fn drain(&self) -> Vec<Event> {
+        let mut st = self.state.lock().unwrap_or_else(|p| p.into_inner());
+        let mut all: Vec<(u64, Event)> = st.kept.drain(..).collect();
+        all.extend(std::mem::take(&mut st.bars).into_values());
+        all.extend(std::mem::take(&mut st.ticks).into_values());
+        all.sort_by_key(|(seq, _)| *seq);
+        all.into_iter().map(|(_, e)| e).collect()
+    }
 }
 
 impl Hub {
-    /// Starts the hub. `dir` is the cache folder; `demo` serves made-up
-    /// prices with no network at all; `wake` asks the UI to repaint.
+    /// Starts the hub. dir is the cache folder; demo serves made-up
+    /// prices with no network at all; wake asks the UI to repaint.
     pub fn start(dir: PathBuf, demo: bool, wake: Waker) -> Hub {
         let _ = CACHE_DIR.set(dir.clone());
         DEMO.store(demo, std::sync::atomic::Ordering::Relaxed);
         let (tx, req_rx) = unbounded();
-        let (ev_tx, rx) = unbounded();
-        let out = Out { tx: ev_tx, wake };
+        let sink = Sink::default();
+        let out = Out {
+            sink: sink.clone(),
+            wake,
+        };
         std::thread::Builder::new()
             .name("data-hub".into())
             .spawn(move || manager(dir, demo, req_rx, out))
             .expect("spawn data hub");
-        Hub { tx, rx }
+        Hub { tx, sink }
     }
 
     pub fn send(&self, r: Request) {
@@ -239,22 +291,29 @@ impl Hub {
     }
 
     /// Everything that arrived since the last call.
+    ///
+    /// A hidden window still receives every tick, and eframe may not draw a
+    /// frame while it is minimized or occluded. The unbounded channel this
+    /// used to read accumulated every one of those events and handing them to
+    /// the UI in one frame froze it after hours away. The sink now keeps each
+    /// chart's newest Bars and the newest update per bar time (so no bar that
+    /// closed while hidden is lost, only repeated updates of a forming one),
+    /// plus every other event in arrival order.
     pub fn poll(&self) -> Vec<Event> {
-        self.rx.try_iter().collect()
+        self.sink.drain()
     }
 }
 
 #[derive(Clone)]
 struct Out {
-    tx: Sender<Event>,
+    sink: Sink,
     wake: Waker,
 }
 
 impl Out {
     fn send(&self, e: Event) {
-        if self.tx.send(e).is_ok() {
-            (self.wake)();
-        }
+        self.sink.push(e);
+        (self.wake)();
     }
 }
 
@@ -2373,6 +2432,63 @@ mod tests {
 
     /// Keyed quotes follow market hours: at the provider's pace while it
     /// trades (OANDA 10 s, the rest 30 s), every 5 minutes while shut.
+
+    #[test]
+    fn a_backlog_keeps_every_bar_but_only_its_newest_update() {
+        let bar = |i: usize| Bar {
+            time: i as i64,
+            open: 1.0,
+            high: 2.0,
+            low: 0.5,
+            close: i as f64,
+            volume: 1.0,
+        };
+        let mut events = Vec::new();
+        for b in 0..2_000 {
+            for u in 0..10 {
+                let i = b * 10 + u;
+                events.push(Event::Tick {
+                    chart: 7,
+                    bar: Bar {
+                        time: b * 60_000,
+                        close: i as f64,
+                        ..bar(i as usize)
+                    },
+                });
+                events.push(Event::Quote {
+                    id: "BINANCE:BTCUSDT".into(),
+                    last: i as f64,
+                    prev: 1.0,
+                });
+            }
+            if b % 100 == 0 {
+                events.push(Event::Status {
+                    chart: 7,
+                    status: Status::Live,
+                });
+            }
+        }
+        let sink = Sink::default();
+        for e in events {
+            sink.push(e);
+        }
+        let out = sink.drain();
+        let ticks: Vec<_> = out.iter().filter(|e| matches!(e, Event::Tick { .. })).collect();
+        assert_eq!(ticks.len(), 2_000, "one update per bar that was seen");
+        let last = ticks
+            .iter()
+            .filter_map(|e| match e {
+                Event::Tick { bar, .. } if bar.time == 1_999 * 60_000 => Some(*bar),
+                _ => None,
+            })
+            .next()
+            .expect("the newest bar");
+        assert_eq!(last.close, 19_999.0, "the newest update of that bar wins");
+        // Quotes are all kept: a dropped one could miss a forming bar's high.
+        assert_eq!(out.iter().filter(|e| matches!(e, Event::Quote { .. })).count(), 20_000);
+        assert_eq!(out.iter().filter(|e| matches!(e, Event::Status { .. })).count(), 20);
+    }
+
     #[test]
     fn keyed_quotes_follow_market_hours() {
         let ms = |s: &str| s.parse::<jiff::Timestamp>().unwrap().as_millisecond();
