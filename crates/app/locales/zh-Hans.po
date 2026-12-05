@@ -813,6 +813,12 @@ msgstr "Binance 没有 {0} K 线"
 msgid "Black Consciousness Day"
 msgstr "黑人觉醒日"
 
+msgid "Blue"
+msgstr "蓝色"
+
+msgid "Blue list"
+msgstr "蓝色列表"
+
 msgid "BoE rate decision"
 msgstr "英国央行利率决议"
 
@@ -1218,6 +1224,9 @@ msgstr "全部清除？"
 msgid "Clear history"
 msgstr "清除历史"
 
+msgid "Clear list"
+msgstr "清空列表"
+
 msgid "Clear price cache"
 msgstr "清除价格缓存"
 
@@ -1620,6 +1629,12 @@ msgstr "自定义指数"
 
 msgid "Custom: 7m, 3h, 2D"
 msgstr "自定义：7m, 3h, 2D"
+
+msgid "Cyan"
+msgstr "青色"
+
+msgid "Cyan list"
+msgstr "青色列表"
 
 msgid "DAYS"
 msgstr "天"
@@ -2277,6 +2292,9 @@ msgstr "费雪变换"
 msgid "Fixed range volume profile"
 msgstr "固定范围成交量分布"
 
+msgid "Flag"
+msgstr "标记"
+
 msgid "Flat top/bottom"
 msgstr "平顶/平底"
 
@@ -2410,6 +2428,12 @@ msgstr "渐变填充、可叠加的背景和 K 线颜色，以及遵循自身格
 
 msgid "Greater than"
 msgstr "大于"
+
+msgid "Green"
+msgstr "绿色"
+
+msgid "Green list"
+msgstr "绿色列表"
 
 msgid "Greenery Day"
 msgstr "绿之日"
@@ -3984,6 +4008,9 @@ msgstr "每根 K 线收盘一次"
 msgid "Only once"
 msgstr "仅一次"
 
+msgid "Only {here}"
+msgstr "仅 {here}"
+
 msgid "Opacity"
 msgstr "不透明度"
 
@@ -4100,6 +4127,12 @@ msgstr "优化"
 
 msgid "Or shows all bars: pick with the switch beside Regular and Percent in the Strategy Report."
 msgstr "或显示全部K线：在策略报告中用常规和百分比旁的开关选择。"
+
+msgid "Orange"
+msgstr "橙色"
+
+msgid "Orange list"
+msgstr "橙色列表"
 
 msgid "Order cancelled."
 msgstr "订单已取消。"
@@ -4340,6 +4373,12 @@ msgstr "与 TradingView 一致的 Pine 绘图"
 msgid "Pine, Luau and JavaScript scripts stay sealed inside Opentern. They are safer alternatives."
 msgstr "Pine、Luau 和 JavaScript 脚本被隔离在 Opentern 内，是更安全的选择。"
 
+msgid "Pink"
+msgstr "粉色"
+
+msgid "Pink list"
+msgstr "粉色列表"
+
 msgid "Pitchfork"
 msgstr "音叉线"
 
@@ -4521,6 +4560,12 @@ msgstr "代理支持"
 
 msgid "Published by the New York Fed around 9:00 a.m. New York time, for the previous business day."
 msgstr "由纽约联储于纽约时间上午 9:00 左右公布，对应上一个工作日。"
+
+msgid "Purple"
+msgstr "紫色"
+
+msgid "Purple list"
+msgstr "紫色列表"
 
 msgid "Put the best inputs on the chart's strategy"
 msgstr "将最佳参数应用到图表策略"
@@ -4709,6 +4754,12 @@ msgstr "重新连接中"
 msgid "Rectangle"
 msgstr "矩形"
 
+msgid "Red"
+msgstr "红色"
+
+msgid "Red list"
+msgstr "红色列表"
+
 msgid "Redo"
 msgstr "重做"
 
@@ -4772,6 +4823,9 @@ msgstr "移除绘图"
 
 msgid "Remove drawings or indicators"
 msgstr "移除绘图或指标"
+
+msgid "Remove flag"
+msgstr "取消标记"
 
 msgid "Remove from favorites"
 msgstr "取消收藏"
@@ -6525,6 +6579,9 @@ msgstr "维多利亚日"
 msgid "Visibility"
 msgstr "可见性"
 
+msgid "Visibility on intervals"
+msgstr "按周期显示"
+
 msgid "Visible Average Price"
 msgstr "可见平均价"
 
@@ -7020,6 +7077,9 @@ msgstr "{0}\n已有 {1} 没有新价格"
 msgid "{0}\n{1}% of the map\n{2}: {3}"
 msgstr "{0}\n占地图 {1}%\n{2}：{3}"
 
+msgid "{0}   Flag"
+msgstr "{0}   标记"
+
 msgid "{0}   Move to section"
 msgstr "{0}   移到分组"
 
@@ -7239,6 +7299,9 @@ msgstr "{file} 是导入的，而 Python 可完全访问这台电脑。如果信
 #, message
 msgid "{file} was imported. To run it, open it in the Script Editor and press Run."
 msgstr "{file} 已导入。要运行它，请在脚本编辑器中打开并点击“运行”。"
+
+msgid "{here} and above"
+msgstr "{here} 及以上"
 
 msgid "{left} left"
 msgstr "剩余 {left}"

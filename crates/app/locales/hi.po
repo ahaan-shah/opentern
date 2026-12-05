@@ -813,6 +813,12 @@ msgstr "Binance के पास {0} बार नहीं हैं"
 msgid "Black Consciousness Day"
 msgstr "अश्वेत चेतना दिवस"
 
+msgid "Blue"
+msgstr "नीला"
+
+msgid "Blue list"
+msgstr "नीली सूची"
+
 msgid "BoE rate decision"
 msgstr "BoE ब्याज दर फ़ैसला"
 
@@ -1218,6 +1224,9 @@ msgstr "सब साफ़ करें?"
 msgid "Clear history"
 msgstr "इतिहास साफ़ करें"
 
+msgid "Clear list"
+msgstr "सूची खाली करें"
+
 msgid "Clear price cache"
 msgstr "भाव कैश साफ़ करें"
 
@@ -1620,6 +1629,12 @@ msgstr "कस्टम सूचकांक"
 
 msgid "Custom: 7m, 3h, 2D"
 msgstr "कस्टम: 7m, 3h, 2D"
+
+msgid "Cyan"
+msgstr "आसमानी"
+
+msgid "Cyan list"
+msgstr "आसमानी सूची"
 
 msgid "DAYS"
 msgstr "दिन"
@@ -2277,6 +2292,9 @@ msgstr "फ़िशर ट्रांसफ़ॉर्म"
 msgid "Fixed range volume profile"
 msgstr "निश्चित रेंज वॉल्यूम प्रोफ़ाइल"
 
+msgid "Flag"
+msgstr "झंडा लगाएँ"
+
 msgid "Flat top/bottom"
 msgstr "फ़्लैट टॉप/बॉटम"
 
@@ -2410,6 +2428,12 @@ msgstr "ग्रेडिएंट फ़िल, एक के ऊपर एक
 
 msgid "Greater than"
 msgstr "से अधिक"
+
+msgid "Green"
+msgstr "हरा"
+
+msgid "Green list"
+msgstr "हरी सूची"
 
 msgid "Greenery Day"
 msgstr "हरियाली दिवस"
@@ -3984,6 +4008,9 @@ msgstr "बार बंद होने पर एक बार"
 msgid "Only once"
 msgstr "केवल एक बार"
 
+msgid "Only {here}"
+msgstr "केवल {here}"
+
 msgid "Opacity"
 msgstr "अपारदर्शिता"
 
@@ -4100,6 +4127,12 @@ msgstr "ऑप्टिमाइज़"
 
 msgid "Or shows all bars: pick with the switch beside Regular and Percent in the Strategy Report."
 msgstr "या सभी बार दिखाता है: स्ट्रैटेजी रिपोर्ट में Regular और Percent के पास वाले स्विच से चुनें।"
+
+msgid "Orange"
+msgstr "नारंगी"
+
+msgid "Orange list"
+msgstr "नारंगी सूची"
 
 msgid "Order cancelled."
 msgstr "ऑर्डर रद्द हुआ।"
@@ -4340,6 +4373,12 @@ msgstr "TradingView जैसे Pine प्लॉट"
 msgid "Pine, Luau and JavaScript scripts stay sealed inside Opentern. They are safer alternatives."
 msgstr "Pine, Luau और JavaScript स्क्रिप्ट Opentern के भीतर सीमित रहती हैं। ये ज़्यादा सुरक्षित विकल्प हैं।"
 
+msgid "Pink"
+msgstr "गुलाबी"
+
+msgid "Pink list"
+msgstr "गुलाबी सूची"
+
 msgid "Pitchfork"
 msgstr "पिचफ़ोर्क"
 
@@ -4521,6 +4560,12 @@ msgstr "प्रॉक्सी सपोर्ट"
 
 msgid "Published by the New York Fed around 9:00 a.m. New York time, for the previous business day."
 msgstr "न्यूयॉर्क फ़ेड द्वारा न्यूयॉर्क समय के अनुसार लगभग सुबह 9:00 बजे, पिछले कारोबारी दिन के लिए प्रकाशित।"
+
+msgid "Purple"
+msgstr "बैंगनी"
+
+msgid "Purple list"
+msgstr "बैंगनी सूची"
 
 msgid "Put the best inputs on the chart's strategy"
 msgstr "सर्वोत्तम इनपुट चार्ट की स्ट्रैटेजी पर लगाएँ"
@@ -4709,6 +4754,12 @@ msgstr "फिर से जुड़ रहा है"
 msgid "Rectangle"
 msgstr "आयत"
 
+msgid "Red"
+msgstr "लाल"
+
+msgid "Red list"
+msgstr "लाल सूची"
+
 msgid "Redo"
 msgstr "फिर करें"
 
@@ -4772,6 +4823,9 @@ msgstr "ड्रॉइंग हटाएँ"
 
 msgid "Remove drawings or indicators"
 msgstr "ड्रॉइंग या इंडिकेटर हटाएँ"
+
+msgid "Remove flag"
+msgstr "झंडा हटाएँ"
 
 msgid "Remove from favorites"
 msgstr "पसंदीदा से हटाएँ"
@@ -6525,6 +6579,9 @@ msgstr "विक्टोरिया दिवस"
 msgid "Visibility"
 msgstr "दृश्यता"
 
+msgid "Visibility on intervals"
+msgstr "अंतरालों पर दृश्यता"
+
 msgid "Visible Average Price"
 msgstr "दृश्य औसत भाव"
 
@@ -7020,6 +7077,9 @@ msgstr "{0}\n{1} से नया भाव नहीं"
 msgid "{0}\n{1}% of the map\n{2}: {3}"
 msgstr "{0}\nमानचित्र का {1}%\n{2}: {3}"
 
+msgid "{0}   Flag"
+msgstr "{0}   झंडा लगाएँ"
+
 msgid "{0}   Move to section"
 msgstr "{0}   सेक्शन में ले जाएँ"
 
@@ -7239,6 +7299,9 @@ msgstr "{file} आयात की गई थी, और Python की इस �
 #, message
 msgid "{file} was imported. To run it, open it in the Script Editor and press Run."
 msgstr "{file} आयात की गई। चलाने के लिए स्क्रिप्ट एडिटर में खोलकर चलाएँ दबाएँ।"
+
+msgid "{here} and above"
+msgstr "{here} और ऊपर"
 
 msgid "{left} left"
 msgstr "{left} बाकी"

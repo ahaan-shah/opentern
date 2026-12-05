@@ -370,6 +370,7 @@ impl App {
                             text: String::new(),
                             locked: false,
                             hidden: false,
+                            visible_on: None,
                         };
                         json!({"tool": snake(&format!("{t:?}")), "style": style_json(&d)})
                     })

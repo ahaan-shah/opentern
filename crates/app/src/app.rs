@@ -42,6 +42,12 @@ pub struct App {
     pub last_tab: Tab,
     pub watchlists: Vec<crate::watchlists::Watchlist>,
     pub active_list: usize,
+    /// Flagged symbols, in the order flagged (`watchlists::Flag`).
+    pub flags: Vec<crate::watchlists::Flagged>,
+    /// The colour's list open in the watchlist, if one is.
+    pub flag_view: Option<crate::watchlists::Flag>,
+    /// The colour a click on a row's flag sets.
+    pub last_flag: crate::watchlists::Flag,
     /// Last price and previous close per symbol id.
     pub quotes: HashMap<String, (f64, f64)>,
     /// When each symbol's quote last arrived (`watchlists::stale_quote`).
@@ -278,6 +284,7 @@ impl App {
             c
         };
         let (watchlists, active_list) = App::load_watchlists(&store);
+        let flags = App::load_flags(&store);
         let paper = crate::paper::Paper::load(&store);
         let alerts = crate::alerts::Alerts::load(
             &store,
@@ -296,6 +303,9 @@ impl App {
             layout,
             watchlists,
             active_list,
+            flags,
+            flag_view: None,
+            last_flag: Default::default(),
             quotes: HashMap::new(),
             quote_at: HashMap::new(),
             replaced_told: Default::default(),
@@ -774,14 +784,36 @@ impl App {
                 self.still_price_menu = true;
             } else if part == "fib" || part == "fib:levels" {
                 self.still_fib = Some(part == "fib:levels");
-            } else if ["position", "position:sizing", "rect", "hline", "trend", "trend:coords"].contains(&part) {
+            } else if part == "flags" || part == "flags:red" {
+                // Flags on three starter symbols, for screenshots (not saved).
+                use crate::watchlists::{Flag, Flagged};
+                let list = self.watchlist();
+                for (k, flag) in [(0, Flag::Red), (2, Flag::Blue), (4, Flag::Red)] {
+                    if let Some(symbol) = list.get(k).cloned() {
+                        self.flags.push(Flagged { flag, symbol });
+                    }
+                }
+                if part == "flags:red" {
+                    self.flag_view = Some(Flag::Red);
+                }
+            } else if [
+                "position",
+                "position:sizing",
+                "rect",
+                "rect:visibility",
+                "hline",
+                "trend",
+                "trend:coords",
+            ]
+            .contains(&part)
+            {
                 let tool = match part {
-                    "rect" => Tool::Rectangle,
+                    "rect" | "rect:visibility" => Tool::Rectangle,
                     "hline" => Tool::HorizontalLine,
                     "trend" | "trend:coords" => Tool::TrendLine,
                     _ => Tool::LongPosition,
                 };
-                self.still_tool = Some((tool, part.ends_with(":sizing") || part.ends_with(":coords")));
+                self.still_tool = Some((tool, part.contains(':')));
             } else if part == "favbar" || part == "favbar:vertical" {
                 self.layout.fav_toolbar = true;
                 self.layout.fav_toolbar_vertical = part == "favbar:vertical";
@@ -1859,6 +1891,7 @@ impl App {
             text: String::new(),
             locked: false,
             hidden: false,
+            visible_on: None,
         };
         let (set, select) = spec.split_once(':').map_or((spec, false), |(s, m)| (s, m == "select"));
         let mut list = match set {
@@ -1949,6 +1982,7 @@ impl App {
                 text: text.into(),
                 locked: false,
                 hidden: false,
+                visible_on: None,
             };
             let mut list = vec![
                 mk(
@@ -2136,6 +2170,7 @@ impl App {
             text: String::new(),
             locked: false,
             hidden: false,
+            visible_on: None,
         });
         self.chart.drawings_changed += 1;
         self.chart_ui.draw.selected = Some(id);
@@ -2661,6 +2696,7 @@ impl App {
                 text: String::new(),
                 locked: false,
                 hidden: false,
+                visible_on: None,
             });
             self.chart_ui.draw.selected = Some(id);
             if levels {
@@ -2706,13 +2742,22 @@ impl App {
                 text: String::new(),
                 locked: false,
                 hidden: false,
+                visible_on: None,
             });
             self.chart_ui.draw.selected = Some(id);
             if panel {
-                let key = if tool == Tool::TrendLine {
-                    "drawing-coords-open"
-                } else {
-                    "fib-levels-open"
+                let key = match tool {
+                    Tool::TrendLine => "drawing-coords-open",
+                    Tool::Rectangle => {
+                        // Kept to this interval and above, its panel open.
+                        let tf = self.chart.tf;
+                        if let Some(d) = self.chart.drawings.last_mut() {
+                            d.visible_on = crate::chart::draw::Visibility::and_above(tf).or_all();
+                        }
+                        ctx.data_mut(|m| m.insert_temp(egui::Id::new("drawing-visibility-tf"), tf));
+                        "drawing-visibility-open"
+                    }
+                    _ => "fib-levels-open",
                 };
                 ctx.data_mut(|m| m.insert_temp(egui::Id::new(key), id));
             }

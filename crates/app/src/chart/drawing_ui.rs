@@ -326,6 +326,7 @@ pub fn handle(
             .drawings
             .iter()
             .rev()
+            .filter(|d| d.shows_on(chart.tf))
             .find_map(|d| draw::hit(d, &g, p).map(|part| (d.id, part, d.locked)))
     };
     let hover = pointer.and_then(hit_at);
@@ -374,7 +375,7 @@ pub fn handle(
             let inside: Vec<u64> = chart
                 .drawings
                 .iter()
-                .filter(|d| !d.hidden && !tools.hide_all)
+                .filter(|d| !d.hidden && !tools.hide_all && d.shows_on(chart.tf))
                 .filter(|d| {
                     d.pts.iter().any(|a| area.contains(g.pos(*a)))
                         || draw::handle_points(d, &g).into_iter().any(|q| area.contains(q))
@@ -469,7 +470,7 @@ pub fn paint(
     let g = geo(chart, x, y, rect);
     let p = painter.with_clip_rect(rect);
     if !tools.hide_all {
-        for d in &chart.drawings {
+        for d in chart.drawings.iter().filter(|d| d.shows_on(chart.tf)) {
             let sel = du.is_selected(d.id) || du.hovered == Some(d.id);
             draw::paint(&p, d, &g, sel, bg);
         }

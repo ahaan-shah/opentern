@@ -813,6 +813,12 @@ msgstr "У Binance нет баров {0}"
 msgid "Black Consciousness Day"
 msgstr "День чёрного самосознания"
 
+msgid "Blue"
+msgstr "Синий"
+
+msgid "Blue list"
+msgstr "Синий список"
+
 msgid "BoE rate decision"
 msgstr "Решение Банка Англии по ставке"
 
@@ -1218,6 +1224,9 @@ msgstr "Очистить всё?"
 msgid "Clear history"
 msgstr "Очистить историю"
 
+msgid "Clear list"
+msgstr "Очистить список"
+
 msgid "Clear price cache"
 msgstr "Очистить кэш цен"
 
@@ -1620,6 +1629,12 @@ msgstr "Свои индексы"
 
 msgid "Custom: 7m, 3h, 2D"
 msgstr "Свой: 7m, 3h, 2D"
+
+msgid "Cyan"
+msgstr "Голубой"
+
+msgid "Cyan list"
+msgstr "Голубой список"
 
 msgid "DAYS"
 msgstr "ДНИ"
@@ -2277,6 +2292,9 @@ msgstr "Преобразование Фишера"
 msgid "Fixed range volume profile"
 msgstr "Профиль объёма фикс. диапазона"
 
+msgid "Flag"
+msgstr "Отметить флажком"
+
 msgid "Flat top/bottom"
 msgstr "Плоская вершина/дно"
 
@@ -2410,6 +2428,12 @@ msgstr "Градиентные заливки, наложенные фоны и 
 
 msgid "Greater than"
 msgstr "Больше чем"
+
+msgid "Green"
+msgstr "Зелёный"
+
+msgid "Green list"
+msgstr "Зелёный список"
 
 msgid "Greenery Day"
 msgstr "День зелени"
@@ -3984,6 +4008,9 @@ msgstr "Раз при закрытии бара"
 msgid "Only once"
 msgstr "Только один раз"
 
+msgid "Only {here}"
+msgstr "Только {here}"
+
 msgid "Opacity"
 msgstr "Непрозрачность"
 
@@ -4100,6 +4127,12 @@ msgstr "Оптимизация"
 
 msgid "Or shows all bars: pick with the switch beside Regular and Percent in the Strategy Report."
 msgstr "Или показывает все бары: выберите переключателем рядом с «Обычный» и «Проценты» в отчёте стратегии."
+
+msgid "Orange"
+msgstr "Оранжевый"
+
+msgid "Orange list"
+msgstr "Оранжевый список"
 
 msgid "Order cancelled."
 msgstr "Заявка отменена."
@@ -4340,6 +4373,12 @@ msgstr "Графики Pine как в TradingView"
 msgid "Pine, Luau and JavaScript scripts stay sealed inside Opentern. They are safer alternatives."
 msgstr "Скрипты Pine, Luau и JavaScript изолированы внутри Opentern. Это более безопасный вариант."
 
+msgid "Pink"
+msgstr "Розовый"
+
+msgid "Pink list"
+msgstr "Розовый список"
+
 msgid "Pitchfork"
 msgstr "Вилы"
 
@@ -4521,6 +4560,12 @@ msgstr "Поддержка прокси"
 
 msgid "Published by the New York Fed around 9:00 a.m. New York time, for the previous business day."
 msgstr "Публикуется ФРБ Нью-Йорка около 9:00 по нью-йоркскому времени за предыдущий рабочий день."
+
+msgid "Purple"
+msgstr "Фиолетовый"
+
+msgid "Purple list"
+msgstr "Фиолетовый список"
 
 msgid "Put the best inputs on the chart's strategy"
 msgstr "Применить лучшие параметры к стратегии на графике"
@@ -4709,6 +4754,12 @@ msgstr "Переподключение"
 msgid "Rectangle"
 msgstr "Прямоугольник"
 
+msgid "Red"
+msgstr "Красный"
+
+msgid "Red list"
+msgstr "Красный список"
+
 msgid "Redo"
 msgstr "Повторить"
 
@@ -4772,6 +4823,9 @@ msgstr "Убрать рисунки"
 
 msgid "Remove drawings or indicators"
 msgstr "Убрать рисунки или индикаторы"
+
+msgid "Remove flag"
+msgstr "Снять флажок"
 
 msgid "Remove from favorites"
 msgstr "Убрать из избранного"
@@ -6525,6 +6579,9 @@ msgstr "День Виктории"
 msgid "Visibility"
 msgstr "Видимость"
 
+msgid "Visibility on intervals"
+msgstr "Видимость на интервалах"
+
 msgid "Visible Average Price"
 msgstr "Видимая средняя цена"
 
@@ -7020,6 +7077,9 @@ msgstr "{0}\nНовой цены нет {1}"
 msgid "{0}\n{1}% of the map\n{2}: {3}"
 msgstr "{0}\n{1}% карты\n{2}: {3}"
 
+msgid "{0}   Flag"
+msgstr "{0}   Отметить флажком"
+
 msgid "{0}   Move to section"
 msgstr "{0}   В раздел"
 
@@ -7239,6 +7299,9 @@ msgstr "{file} импортирован, а у Python полный доступ 
 #, message
 msgid "{file} was imported. To run it, open it in the Script Editor and press Run."
 msgstr "{file} импортирован. Чтобы запустить, откройте его в редакторе скриптов и нажмите «Запустить»."
+
+msgid "{here} and above"
+msgstr "{here} и выше"
 
 msgid "{left} left"
 msgstr "осталось {left}"
