@@ -65,8 +65,13 @@ a pair with fewer.
   come from two daily bars every 30 s. Search loads Bybit/OKX/Coinbase/Kraken lists
   (daily since Nov 2026; a coin search with no match asks Binance's exchangeInfo
   for that pair at once, alongside Yahoo's search), ties prefer Binance, Coinbase, Bybit, OKX, Kraken; `EXCHANGE:` narrows,
-  and `EXCHANGE:` alone lists that exchange (`hub::browse`: major coins first, up to 500);
-  `OANDA:X` / `IBKR:X` are offered as typed.
+  and `EXCHANGE:` alone lists that exchange (`hub::browse`: major coins first, up to 500).
+  OANDA has no public list: once its token and account id are set, search also loads
+  the account's own instruments (`/v3/accounts/{id}/instruments`, daily and again when
+  the key changes, cached as source `oanda`), classified by `type`: CURRENCY → forex,
+  METAL → commodity, a CFD → crypto (`BTC_USD`), commodity (`BCO_USD`) or index
+  (`SPX500_USD`; bond and yield CFDs have no kind of their own and sit here too).
+  Anything else is still offered as typed, as is `IBKR:X`.
 - **OKX gotcha:** `www.okx.com` is unreachable from some networks (it is from this
   machine); the adapter falls back to `app.okx.com` / `my.okx.com` and remembers.
 - **Yahoo hosts (Nov 2026):** `provider::get_json` sends every

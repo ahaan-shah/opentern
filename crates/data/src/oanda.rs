@@ -5,7 +5,7 @@
 
 use crate::builder::BarBuilder;
 use crate::provider::{self, Error, Live, Provider, Result, num};
-use opentern_core::{Bar, Symbol, Timeframe, Unit};
+use opentern_core::{AssetKind, Bar, Symbol, Timeframe, Unit};
 use std::io::BufRead;
 use std::time::Duration;
 
@@ -45,18 +45,15 @@ pub fn granularity(tf: Timeframe) -> Option<&'static str> {
     })
 }
 
-/// "OANDA:EURUSD" → "EUR_USD"; "OANDA:XAUUSD" → "XAU_USD".
+/// "OANDA:EURUSD" → "EUR_USD"; "OANDA:HK33HKD" → "HK33_HKD". OANDA's quote
+/// currency is always the last three letters, whatever it is (HKD, CHF…).
 pub fn instrument(sym: &Symbol) -> String {
     let t = sym.ticker();
-    if t.contains('_') {
-        return t.to_string();
-    }
-    if t.len() == 6 {
-        return format!("{}_{}", &t[..3], &t[3..]);
-    }
-    match provider::split_pair(t) {
-        Some((b, q)) => format!("{b}_{q}"),
-        None => t.to_string(),
+    if t.len() > 3 && !t.contains('_') {
+        let cut = t.len() - 3;
+        format!("{}_{}", &t[..cut], &t[cut..])
+    } else {
+        t.to_string()
     }
 }
 
@@ -82,6 +79,58 @@ pub(crate) fn parse_candles(v: &serde_json::Value) -> Result<Vec<Bar>> {
         })
         .collect())
 }
+
+/// The account's instruments reply → symbols: "EUR_USD" → `OANDA:EURUSD`.
+/// CURRENCY is forex, METAL a spot commodity; a CFD is a coin ("BTC_USD"),
+/// a commodity ("BCO_USD", "WTICO_USD") or, like the indices, bonds and
+/// yields, an index ("SPX500_USD", "USB10Y_USD").
+pub(crate) fn parse_instruments(v: &serde_json::Value) -> Result<Vec<Symbol>> {
+    if let Some(m) = v["errorMessage"].as_str() {
+        return Err(Error::Bad(format!("OANDA: {m}")));
+    }
+    let empty = Vec::new();
+    Ok(v["instruments"]
+        .as_array()
+        .unwrap_or(&empty)
+        .iter()
+        .filter_map(|i| {
+            let name = i["name"].as_str()?;
+            let base = name.split('_').next().unwrap_or(name);
+            let kind = match i["type"].as_str()? {
+                "CURRENCY" => AssetKind::Forex,
+                "METAL" => AssetKind::Commodity,
+                "CFD" if crate::feeds::COINS.iter().any(|(b, _)| *b == base) || OANDA_COINS.contains(&base) => {
+                    AssetKind::Crypto
+                }
+                "CFD" if COMMODITY_CFDS.contains(&base) => AssetKind::Commodity,
+                // Indices, bonds and yields: no bond kind exists, so they
+                // sit under Indices.
+                "CFD" => AssetKind::Index,
+                _ => return None,
+            };
+            let ticker: String = name.chars().filter(|c| *c != '_').collect();
+            Some(Symbol {
+                id: format!("OANDA:{ticker}"),
+                description: i["displayName"].as_str().unwrap_or(name).replace('/', " / "),
+                kind,
+                currency: ticker.get(ticker.len().saturating_sub(3)..).unwrap_or("USD").into(),
+                tick_size: if kind == AssetKind::Forex {
+                    opentern_core::forex_tick(&ticker)
+                } else {
+                    10f64.powi(-i["displayPrecision"].as_i64().unwrap_or(2) as i32)
+                },
+                min_qty: 0.0,
+                timezone: "UTC".into(),
+            })
+        })
+        .collect())
+}
+
+/// OANDA's coins that `feeds::COINS` doesn't carry (it keeps 30).
+const OANDA_COINS: [&str; 2] = ["EOS", "NEO"];
+
+/// OANDA's commodity CFD bases ("BCO_USD" is Brent, "WTICO_USD" WTI).
+const COMMODITY_CFDS: [&str; 8] = ["BCO", "WTICO", "NATGAS", "CORN", "SOYBN", "WHEAT", "SUGAR", "COPPER"];
 
 /// A pricing-stream line → (time, mid price).
 pub(crate) fn parse_price(v: &serde_json::Value) -> Option<(i64, f64)> {
@@ -109,6 +158,17 @@ impl Oanda {
         } else {
             "https://api-fxpractice.oanda.com"
         }
+    }
+
+    /// The account's tradable instruments (what symbol search lists).
+    pub fn instruments(&self) -> Result<Vec<Symbol>> {
+        let url = format!("{}/v3/accounts/{}/instruments", self.rest(), self.account);
+        let auth = format!("Bearer {}", self.token);
+        parse_instruments(&provider::get_json_with(
+            &self.agent,
+            &url,
+            &[("Authorization", &auth)],
+        )?)
     }
 
     fn candles(&self, sym: &Symbol, tf: Timeframe, query: &str) -> Result<Vec<Bar>> {
@@ -240,6 +300,11 @@ mod tests {
             ("WTICOUSD", "WTICO_USD"),
             ("BCOUSD", "BCO_USD"),
             ("NATGASUSD", "NATGAS_USD"),
+            // Quotes `split_pair` doesn't know: always the last three letters.
+            ("HK33HKD", "HK33_HKD"),
+            ("CH20CHF", "CH20_CHF"),
+            ("AU200AUD", "AU200_AUD"),
+            ("USB10YUSD", "USB10Y_USD"),
         ] {
             assert_eq!(instrument(&Symbol::bare(&format!("OANDA:{t}"))), want);
         }
@@ -247,5 +312,45 @@ mod tests {
         for s in opentern_core::spot_commodities() {
             assert!(instrument(&s).ends_with("_USD"), "{}", s.id);
         }
+    }
+
+    #[test]
+    fn parses_the_accounts_instruments() {
+        let v = serde_json::json!({"instruments":[
+            {"name":"EUR_USD","type":"CURRENCY","displayName":"EUR/USD","displayPrecision":5},
+            {"name":"USD_JPY","type":"CURRENCY","displayName":"USD/JPY","displayPrecision":3},
+            {"name":"XAU_USD","type":"METAL","displayName":"Gold","displayPrecision":3},
+            {"name":"SPX500_USD","type":"CFD","displayName":"S&P 500","displayPrecision":1},
+            {"name":"BTC_USD","type":"CFD","displayName":"Bitcoin","displayPrecision":1},
+            {"name":"EOS_USD","type":"CFD","displayName":"EOS","displayPrecision":4},
+            {"name":"BCO_USD","type":"CFD","displayName":"Brent Crude Oil","displayPrecision":3},
+            {"name":"USB10Y_USD","type":"CFD","displayName":"US 10Y T-Bond","displayPrecision":3}]});
+        let s = parse_instruments(&v).unwrap();
+        let ids: Vec<&str> = s.iter().map(|s| s.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            [
+                "OANDA:EURUSD",
+                "OANDA:USDJPY",
+                "OANDA:XAUUSD",
+                "OANDA:SPX500USD",
+                "OANDA:BTCUSD",
+                "OANDA:EOSUSD",
+                "OANDA:BCOUSD",
+                "OANDA:USB10YUSD"
+            ]
+        );
+        assert_eq!(
+            (s[0].kind, &s[0].currency[..], s[0].tick_size, &s[0].description[..]),
+            (AssetKind::Forex, "USD", 0.00001, "EUR / USD")
+        );
+        assert_eq!(s[1].tick_size, 0.001, "yen pairs");
+        assert_eq!((s[2].kind, s[2].tick_size), (AssetKind::Commodity, 0.001));
+        assert_eq!(s[3].kind, AssetKind::Index);
+        assert_eq!((s[4].kind, s[4].tick_size), (AssetKind::Crypto, 0.1));
+        assert_eq!(s[5].kind, AssetKind::Crypto, "a coin feeds::COINS lacks");
+        assert_eq!(s[6].kind, AssetKind::Commodity);
+        assert_eq!((s[7].kind, &s[7].currency[..]), (AssetKind::Index, "USD"));
+        assert!(parse_instruments(&serde_json::json!({"errorMessage":"Insufficient authorization"})).is_err());
     }
 }
