@@ -3990,6 +3990,9 @@ msgstr ""
 msgid "Open Local Network settings"
 msgstr ""
 
+msgid "Open Opentern when you log in"
+msgstr ""
+
 msgid "Open Order flow"
 msgstr ""
 
@@ -5598,6 +5601,9 @@ msgid "Started a replay at {0}"
 msgstr ""
 
 msgid "Starting capital"
+msgstr ""
+
+msgid "Startup"
 msgstr ""
 
 msgid "Stats"

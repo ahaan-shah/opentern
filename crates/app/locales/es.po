@@ -3990,6 +3990,9 @@ msgstr "Opacidad"
 msgid "Open Local Network settings"
 msgstr "Abrir ajustes de red local"
 
+msgid "Open Opentern when you log in"
+msgstr "Abrir Opentern al iniciar sesión"
+
 msgid "Open Order flow"
 msgstr "Abrir el flujo de órdenes"
 
@@ -5599,6 +5602,9 @@ msgstr "Inició una repetición en {0}"
 
 msgid "Starting capital"
 msgstr "Capital inicial"
+
+msgid "Startup"
+msgstr "Inicio"
 
 msgid "Stats"
 msgstr "Estadísticas"

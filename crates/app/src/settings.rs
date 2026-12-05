@@ -304,9 +304,41 @@ impl App {
         ui.add_space(4.0);
         self.cache_settings(ui, t);
         ui.add_space(22.0);
+        crate::dialogs::section(ui, t, tr("Startup"));
+        ui.add_space(4.0);
+        self.startup_settings(ui, t);
+        ui.add_space(22.0);
         crate::dialogs::section(ui, t, tr("Alerts"));
         ui.add_space(4.0);
         self.alert_settings(ui, t);
+    }
+
+    /// Opens Opentern's window when the user logs in (issue #43).
+    fn startup_settings(&mut self, ui: &mut Ui, t: &Theme) {
+        use crate::daemon::{Login, OPEN_AT_LOGIN};
+        let was = self.store.value(OPEN_AT_LOGIN).as_deref() == Some("on");
+        let mut on = was;
+        crate::widgets::checkbox(ui, &mut on, tr("Open Opentern when you log in"));
+        let err_id = egui::Id::new("open-at-login-error");
+        if on != was {
+            let dir = self.store.dir().to_path_buf();
+            let separate = dir != opentern_core::data_dir();
+            match crate::daemon::set_login(Login::App, &dir, separate, on) {
+                Ok(()) => {
+                    let _ = self.store.set_value(OPEN_AT_LOGIN, if on { "on" } else { "off" });
+                    ui.data_mut(|d| d.remove::<String>(err_id));
+                }
+                Err(e) => {
+                    ui.data_mut(|d| {
+                        d.insert_temp(err_id, msg!("Couldn't set Opentern to start at login: {e}"));
+                    });
+                }
+            }
+        }
+        if let Some(e) = ui.data(|d| d.get_temp::<String>(err_id)) {
+            ui.add_space(6.0);
+            ui.label(egui::RichText::new(trm(&e)).font(theme::regular(12.5)).color(t.text2));
+        }
     }
 
     /// What happens to alerts when Opentern is closed: one plain choice

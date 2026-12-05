@@ -22,6 +22,9 @@ use std::time::{Duration, Instant};
 /// (default off). Values "on" / "off".
 pub const BACKGROUND: &str = "alerts_background";
 pub const AT_LOGIN: &str = "alerts_at_login";
+/// Settings: open Opentern's window at login (default off). Not moved by
+/// Export and import: login items belong to the computer.
+pub const OPEN_AT_LOGIN: &str = "open_at_login";
 /// Alerts that fired while the app was closed, for its notification.
 pub const FIRED_AWAY: &str = "alerts_fired_away";
 
@@ -201,27 +204,69 @@ pub fn run(dir: PathBuf, demo: bool) -> i32 {
 
 // ------------------------------------------------------------ at login
 
+/// What a login item starts: the background alerts process, or the app.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Login {
+    Alerts,
+    App,
+}
+
+impl Login {
+    /// The item's file / label stem: "opentern-alerts", "opentern" (or
+    /// the development copy's own, so it never replaces the real app's).
+    fn stem(self) -> String {
+        let app = opentern_core::app_name();
+        match self {
+            Login::Alerts => format!("{app}-alerts"),
+            Login::App => app.to_string(),
+        }
+    }
+
+    /// The name people see in their system's startup list.
+    fn title(self) -> String {
+        let app = if opentern_core::dev_copy() {
+            "Opentern Dev"
+        } else {
+            "Opentern"
+        };
+        match self {
+            Login::Alerts => format!("{app} alerts"),
+            Login::App => app.to_string(),
+        }
+    }
+}
+
 /// Adds or removes the background process from the system's login items.
 pub fn set_at_login(dir: &Path, separate: bool, on: bool) -> Result<(), String> {
+    set_login(Login::Alerts, dir, separate, on)
+}
+
+/// Adds or removes `what` from the system's login items; `separate` adds
+/// the workspace folder when it isn't the default one.
+pub fn set_login(what: Login, dir: &Path, separate: bool, on: bool) -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let mut args = vec!["--daemon".to_string()];
+    let mut args = Vec::new();
+    if what == Login::Alerts {
+        args.push("--daemon".to_string());
+    }
     if separate {
         args.push("--data-dir".into());
         args.push(dir.display().to_string());
     }
-    login::set(&exe, &args, on)
+    login::set(what, &exe, &args, on)
 }
 
 #[cfg(target_os = "linux")]
 mod login {
+    use super::Login;
     use std::path::{Path, PathBuf};
 
-    fn file() -> Option<PathBuf> {
+    fn file(what: Login) -> Option<PathBuf> {
         let config = std::env::var_os("XDG_CONFIG_HOME")
             .map(PathBuf::from)
             .filter(|p| p.is_absolute())
             .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
-        Some(config.join("autostart").join("opentern-alerts.desktop"))
+        Some(config.join("autostart").join(format!("{}.desktop", what.stem())))
     }
 
     fn quote(s: &str) -> String {
@@ -238,8 +283,8 @@ mod login {
         }
     }
 
-    pub fn set(exe: &Path, args: &[String], on: bool) -> Result<(), String> {
-        let path = file().ok_or("No home folder.")?;
+    pub fn set(what: Login, exe: &Path, args: &[String], on: bool) -> Result<(), String> {
+        let path = file(what).ok_or("No home folder.")?;
         if !on {
             return match std::fs::remove_file(&path) {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
@@ -251,8 +296,13 @@ mod login {
             exec.push(' ');
             exec.push_str(&quote(a));
         }
+        let name = what.title();
+        let comment = match what {
+            Login::Alerts => "Keeps your Opentern alerts running",
+            Login::App => "Opens Opentern",
+        };
         let text = format!(
-            "[Desktop Entry]\nType=Application\nName=Opentern alerts\nComment=Keeps your Opentern alerts running\nExec={exec}\nIcon=opentern\nTerminal=false\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n"
+            "[Desktop Entry]\nType=Application\nName={name}\nComment={comment}\nExec={exec}\nIcon=opentern\nTerminal=false\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n"
         );
         if let Some(p) = path.parent() {
             std::fs::create_dir_all(p).map_err(|e| e.to_string())?;
@@ -261,28 +311,33 @@ mod login {
     }
 
     #[cfg(test)]
-    pub fn entry_path() -> Option<PathBuf> {
-        file()
+    pub fn entry_path(what: Login) -> Option<PathBuf> {
+        file(what)
     }
 }
 
 #[cfg(target_os = "macos")]
 mod login {
+    use super::Login;
     use std::path::{Path, PathBuf};
 
-    const LABEL: &str = "io.github.ahaan-shah.opentern.alerts";
+    /// "io.github.ahaan-shah.opentern.alerts" (as before) or "….opentern".
+    fn label(what: Login) -> String {
+        format!("io.github.ahaan-shah.{}", what.stem().replacen('-', ".", 1))
+    }
 
-    fn file() -> Option<PathBuf> {
+    fn file(what: Login) -> Option<PathBuf> {
         let home = std::env::var_os("HOME").map(PathBuf::from)?;
-        Some(home.join("Library/LaunchAgents").join(format!("{LABEL}.plist")))
+        Some(home.join("Library/LaunchAgents").join(format!("{}.plist", label(what))))
     }
 
     fn esc(s: &str) -> String {
         s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
     }
 
-    pub fn set(exe: &Path, args: &[String], on: bool) -> Result<(), String> {
-        let path = file().ok_or("No home folder.")?;
+    pub fn set(what: Login, exe: &Path, args: &[String], on: bool) -> Result<(), String> {
+        let path = file(what).ok_or("No home folder.")?;
+        let label = label(what);
         if !on {
             return match std::fs::remove_file(&path) {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
@@ -294,7 +349,7 @@ mod login {
             items.push_str(&format!("<string>{}</string>", esc(a)));
         }
         let text = format!(
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\"><dict><key>Label</key><string>{LABEL}</string><key>ProgramArguments</key><array>{items}</array><key>RunAtLoad</key><true/></dict></plist>\n"
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\"><dict><key>Label</key><string>{label}</string><key>ProgramArguments</key><array>{items}</array><key>RunAtLoad</key><true/></dict></plist>\n"
         );
         if let Some(p) = path.parent() {
             std::fs::create_dir_all(p).map_err(|e| e.to_string())?;
@@ -305,14 +360,16 @@ mod login {
 
 #[cfg(windows)]
 mod login {
+    use super::Login;
     use std::os::windows::process::CommandExt;
     use std::path::Path;
 
     const KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
-    const NAME: &str = "Opentern alerts";
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-    pub fn set(exe: &Path, args: &[String], on: bool) -> Result<(), String> {
+    pub fn set(what: Login, exe: &Path, args: &[String], on: bool) -> Result<(), String> {
+        let name = what.title();
+        let name = name.as_str();
         let mut cmd = std::process::Command::new("reg");
         cmd.creation_flags(CREATE_NO_WINDOW);
         if on {
@@ -320,9 +377,9 @@ mod login {
             for a in args {
                 value.push_str(&format!(" \"{a}\""));
             }
-            cmd.args(["add", KEY, "/v", NAME, "/t", "REG_SZ", "/d", &value, "/f"]);
+            cmd.args(["add", KEY, "/v", name, "/t", "REG_SZ", "/d", &value, "/f"]);
         } else {
-            cmd.args(["delete", KEY, "/v", NAME, "/f"]);
+            cmd.args(["delete", KEY, "/v", name, "/f"]);
         }
         match cmd.output() {
             Ok(o) if o.status.success() || !on => Ok(()),
@@ -334,7 +391,7 @@ mod login {
 
 #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 mod login {
-    pub fn set(_: &std::path::Path, _: &[String], _: bool) -> Result<(), String> {
+    pub fn set(_: super::Login, _: &std::path::Path, _: &[String], _: bool) -> Result<(), String> {
         Err("Not supported on this system.".into())
     }
 }
@@ -407,12 +464,23 @@ mod tests {
         // SAFETY: this test is the only one reading XDG_CONFIG_HOME.
         unsafe { std::env::set_var("XDG_CONFIG_HOME", &home) };
         let exe = Path::new("/opt/Open tern/opentern");
-        login::set(exe, &["--daemon".into()], true).unwrap();
-        let path = login::entry_path().unwrap();
+        login::set(Login::Alerts, exe, &["--daemon".into()], true).unwrap();
+        let path = login::entry_path(Login::Alerts).unwrap();
+        assert!(path.ends_with("autostart/opentern-alerts.desktop"), "{path:?}");
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(text.contains("Exec=\"/opt/Open tern/opentern\" --daemon"), "{text}");
-        login::set(exe, &[], false).unwrap();
+        // The window's own entry sits beside it, and goes on its own.
+        login::set(Login::App, exe, &[], true).unwrap();
+        let app = login::entry_path(Login::App).unwrap();
+        assert!(app.ends_with("autostart/opentern.desktop"), "{app:?}");
+        let text = std::fs::read_to_string(&app).unwrap();
+        assert!(text.contains("Exec=\"/opt/Open tern/opentern\"\n"), "{text}");
+        assert!(text.contains("Name=Opentern\n"), "{text}");
+        login::set(Login::Alerts, exe, &[], false).unwrap();
         assert!(!path.exists());
+        assert!(app.exists());
+        login::set(Login::App, exe, &[], false).unwrap();
+        assert!(!app.exists());
         let _ = std::fs::remove_dir_all(&home);
     }
 }

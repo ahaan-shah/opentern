@@ -3990,6 +3990,9 @@ msgstr "Opacitet"
 msgid "Open Local Network settings"
 msgstr "Öppna inställningar för lokalt nätverk"
 
+msgid "Open Opentern when you log in"
+msgstr "Öppna Opentern när du loggar in"
+
 msgid "Open Order flow"
 msgstr "Öppna orderflöde"
 
@@ -5599,6 +5602,9 @@ msgstr "Startade en repris vid {0}"
 
 msgid "Starting capital"
 msgstr "Startkapital"
+
+msgid "Startup"
+msgstr "Start"
 
 msgid "Stats"
 msgstr "Statistik"

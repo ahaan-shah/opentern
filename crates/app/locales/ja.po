@@ -3990,6 +3990,9 @@ msgstr "不透明度"
 msgid "Open Local Network settings"
 msgstr "ローカルネットワーク設定を開く"
 
+msgid "Open Opentern when you log in"
+msgstr "ログイン時に Opentern を開く"
+
 msgid "Open Order flow"
 msgstr "オーダーフローを開く"
 
@@ -5599,6 +5602,9 @@ msgstr "{0}からリプレイを開始しました"
 
 msgid "Starting capital"
 msgstr "開始資金"
+
+msgid "Startup"
+msgstr "起動"
 
 msgid "Stats"
 msgstr "統計"

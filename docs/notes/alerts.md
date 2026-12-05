@@ -49,7 +49,15 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   instead. The app spawns it on exit (own process group / detached) when
   `alerts_background` isn't "off" and an alert is active; `alerts_at_login`
   writes an XDG autostart file / LaunchAgent plist / HKCU Run value
-  (macOS and Windows untested). `alerts_fired_away` counts fires for the
+  (macOS and Windows untested). Settings → General → Startup's "Open
+  Opentern when you log in" (`open_at_login`, issue #43) writes a second
+  one for the window (`daemon::Login::App`; `opentern.desktop`, label
+  `…opentern`, value "Opentern"; the dev copy's names carry `-dev`). Both
+  may run at login: the daemon then sees `app.lock` and steps down.
+- **Sound** (issue #43): `alerts::SOUND` is the name each system knows:
+  "Default" on Windows (notify-rust turns an unknown name into a silent
+  toast), `NSUserNotificationDefaultSoundName` on macOS,
+  `message-new-instant` elsewhere. `alerts_fired_away` counts fires for the
   app's "N alerts fired while Opentern was closed" note.
 - **`watcher.rs`**: UI-free alert evaluation: a hub session per (symbol,
   tf) and the alert's study rebuilt from `Alert::study_spec` (built-in id

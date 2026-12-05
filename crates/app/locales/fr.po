@@ -3990,6 +3990,9 @@ msgstr "Opacité"
 msgid "Open Local Network settings"
 msgstr "Ouvrir les réglages du réseau local"
 
+msgid "Open Opentern when you log in"
+msgstr "Ouvrir Opentern à l’ouverture de session"
+
 msgid "Open Order flow"
 msgstr "Ouvrir le flux d’ordres"
 
@@ -5599,6 +5602,9 @@ msgstr "Relecture lancée à {0}"
 
 msgid "Starting capital"
 msgstr "Capital de départ"
+
+msgid "Startup"
+msgstr "Démarrage"
 
 msgid "Stats"
 msgstr "Statistiques"

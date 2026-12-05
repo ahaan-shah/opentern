@@ -3990,6 +3990,9 @@ msgstr "不透明度"
 msgid "Open Local Network settings"
 msgstr "打开本地网络设置"
 
+msgid "Open Opentern when you log in"
+msgstr "登录时打开 Opentern"
+
 msgid "Open Order flow"
 msgstr "打开订单流"
 
@@ -5599,6 +5602,9 @@ msgstr "已从 {0} 开始回放"
 
 msgid "Starting capital"
 msgstr "起始资金"
+
+msgid "Startup"
+msgstr "启动"
 
 msgid "Stats"
 msgstr "统计"

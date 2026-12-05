@@ -3990,6 +3990,9 @@ msgstr "Непрозрачность"
 msgid "Open Local Network settings"
 msgstr "Открыть настройки локальной сети"
 
+msgid "Open Opentern when you log in"
+msgstr "Открывать Opentern при входе в систему"
+
 msgid "Open Order flow"
 msgstr "Открыть поток ордеров"
 
@@ -5599,6 +5602,9 @@ msgstr "Воспроизведение начато с {0}"
 
 msgid "Starting capital"
 msgstr "Начальный капитал"
+
+msgid "Startup"
+msgstr "Запуск"
 
 msgid "Stats"
 msgstr "Статистика"

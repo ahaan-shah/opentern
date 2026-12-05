@@ -123,12 +123,22 @@ fn deliverer() -> Option<(Sender<Delivery>, std::thread::JoinHandle<()>)> {
     Some((tx, handle))
 }
 
+/// The notification sound, named as each system knows it (issue #43: the
+/// freedesktop name made Windows build a silent toast, and macOS look for a
+/// sound file that isn't there).
+#[cfg(windows)]
+const SOUND: &str = "Default";
+#[cfg(target_os = "macos")]
+const SOUND: &str = "NSUserNotificationDefaultSoundName";
+#[cfg(not(any(windows, target_os = "macos")))]
+const SOUND: &str = "message-new-instant";
+
 fn deliver(d: &Delivery) {
     if d.notify {
         let mut n = notify_rust::Notification::new();
         n.summary(&d.title).body(&d.body).appname("Opentern");
         if d.sound {
-            n.sound_name("message-new-instant");
+            n.sound_name(SOUND);
         }
         if let Err(e) = n.show() {
             crate::diag::crumb(format!("desktop notification failed: {e}"));

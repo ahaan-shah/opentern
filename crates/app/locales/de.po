@@ -3990,6 +3990,9 @@ msgstr "Deckkraft"
 msgid "Open Local Network settings"
 msgstr "Einstellungen für lokales Netzwerk öffnen"
 
+msgid "Open Opentern when you log in"
+msgstr "Opentern bei der Anmeldung öffnen"
+
 msgid "Open Order flow"
 msgstr "Orderflow öffnen"
 
@@ -5599,6 +5602,9 @@ msgstr "Replay bei {0} gestartet"
 
 msgid "Starting capital"
 msgstr "Startkapital"
+
+msgid "Startup"
+msgstr "Start"
 
 msgid "Stats"
 msgstr "Statistik"

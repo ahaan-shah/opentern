@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **Open Opentern when you log in.** A new switch in Settings → General → Startup opens the app's window when you log in to your computer. Thanks to the reporter of issue #43.
+
+### Fixed
+- **Alert sounds play on Windows and macOS.** Turning on Sound for an alert made no sound on either: the notification asked for a sound only Linux knows. Thanks to the reporter of issue #43.
+
 ## 0.3.16 (2026-12-05)
 
 Charts for markets and indices, an economic calendar, proxy support (the agent panel too), TradingView-style trade marks for strategies, new Elliott and XABCD patterns, and logos for about 150 more coins and tokenized stocks.

@@ -3990,6 +3990,9 @@ msgstr "अपारदर्शिता"
 msgid "Open Local Network settings"
 msgstr "स्थानीय नेटवर्क सेटिंग्स खोलें"
 
+msgid "Open Opentern when you log in"
+msgstr "लॉग इन करने पर Opentern खोलें"
+
 msgid "Open Order flow"
 msgstr "ऑर्डर फ़्लो खोलें"
 
@@ -5599,6 +5602,9 @@ msgstr "{0} से रीप्ले शुरू किया"
 
 msgid "Starting capital"
 msgstr "आरंभिक पूँजी"
+
+msgid "Startup"
+msgstr "स्टार्टअप"
 
 msgid "Stats"
 msgstr "आँकड़े"

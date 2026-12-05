@@ -1237,6 +1237,7 @@ mod tests {
         // Machine-specific, and not ours to move.
         s.set_value("snapshots_dir", "/somewhere/else").unwrap();
         s.set_value("alerts_at_login", "on").unwrap();
+        s.set_value("open_at_login", "on").unwrap();
         let scripts = dir.join("scripts");
         std::fs::create_dir_all(scripts.join("sub")).unwrap();
         std::fs::write(scripts.join("rsi.pine"), "plot(close)").unwrap();
@@ -1451,6 +1452,7 @@ mod tests {
         // Machine-specific settings stay behind.
         assert_eq!(s.value("snapshots_dir"), None);
         assert_eq!(s.value("alerts_at_login"), None);
+        assert_eq!(s.value("open_at_login"), None);
     }
 
     #[test]
