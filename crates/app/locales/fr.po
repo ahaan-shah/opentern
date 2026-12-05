@@ -813,6 +813,12 @@ msgstr "Binance n'a pas de barres {0}"
 msgid "Black Consciousness Day"
 msgstr "Jour de la conscience noire"
 
+msgid "Blue"
+msgstr "Bleu"
+
+msgid "Blue list"
+msgstr "Liste bleue"
+
 msgid "BoE rate decision"
 msgstr "Décision de taux de la BoE"
 
@@ -1218,6 +1224,9 @@ msgstr "Tout effacer ?"
 msgid "Clear history"
 msgstr "Effacer l'historique"
 
+msgid "Clear list"
+msgstr "Vider la liste"
+
 msgid "Clear price cache"
 msgstr "Vider le cache des prix"
 
@@ -1620,6 +1629,12 @@ msgstr "Indices personnalisés"
 
 msgid "Custom: 7m, 3h, 2D"
 msgstr "Personnalisé : 7m, 3h, 2D"
+
+msgid "Cyan"
+msgstr "Cyan"
+
+msgid "Cyan list"
+msgstr "Liste cyan"
 
 msgid "DAYS"
 msgstr "JOURS"
@@ -2277,6 +2292,9 @@ msgstr "Transformée de Fisher"
 msgid "Fixed range volume profile"
 msgstr "Profil de volume à plage fixe"
 
+msgid "Flag"
+msgstr "Marquer"
+
 msgid "Flat top/bottom"
 msgstr "Haut/bas plat"
 
@@ -2410,6 +2428,12 @@ msgstr "Remplissages en dégradé, fonds et couleurs de barres empilés, et trac
 
 msgid "Greater than"
 msgstr "Supérieur à"
+
+msgid "Green"
+msgstr "Vert"
+
+msgid "Green list"
+msgstr "Liste verte"
 
 msgid "Greenery Day"
 msgstr "Jour de la verdure"
@@ -3984,6 +4008,9 @@ msgstr "Une fois à la clôture de la barre"
 msgid "Only once"
 msgstr "Une seule fois"
 
+msgid "Only {here}"
+msgstr "Uniquement {here}"
+
 msgid "Opacity"
 msgstr "Opacité"
 
@@ -4103,6 +4130,12 @@ msgstr "Optimiser"
 
 msgid "Or shows all bars: pick with the switch beside Regular and Percent in the Strategy Report."
 msgstr "Ou affiche toutes les barres : choisissez avec l'interrupteur à côté de Normal et Pourcentage dans le rapport de stratégie."
+
+msgid "Orange"
+msgstr "Orange"
+
+msgid "Orange list"
+msgstr "Liste orange"
 
 msgid "Order cancelled."
 msgstr "Ordre annulé."
@@ -4343,6 +4376,12 @@ msgstr "Les tracés Pine comme sur TradingView"
 msgid "Pine, Luau and JavaScript scripts stay sealed inside Opentern. They are safer alternatives."
 msgstr "Les scripts Pine, Luau et JavaScript restent isolés dans Opentern. Ce sont des options plus sûres."
 
+msgid "Pink"
+msgstr "Rose"
+
+msgid "Pink list"
+msgstr "Liste rose"
+
 msgid "Pitchfork"
 msgstr "Fourchette"
 
@@ -4524,6 +4563,12 @@ msgstr "Prise en charge des proxys"
 
 msgid "Published by the New York Fed around 9:00 a.m. New York time, for the previous business day."
 msgstr "Publié par la Fed de New York vers 9 h, heure de New York, pour le jour ouvré précédent."
+
+msgid "Purple"
+msgstr "Violet"
+
+msgid "Purple list"
+msgstr "Liste violette"
 
 msgid "Put the best inputs on the chart's strategy"
 msgstr "Appliquer les meilleurs paramètres à la stratégie du graphique"
@@ -4712,6 +4757,12 @@ msgstr "Reconnexion"
 msgid "Rectangle"
 msgstr "Rectangle"
 
+msgid "Red"
+msgstr "Rouge"
+
+msgid "Red list"
+msgstr "Liste rouge"
+
 msgid "Redo"
 msgstr "Rétablir"
 
@@ -4775,6 +4826,9 @@ msgstr "Retirer des dessins"
 
 msgid "Remove drawings or indicators"
 msgstr "Retirer des dessins ou indicateurs"
+
+msgid "Remove flag"
+msgstr "Retirer le drapeau"
 
 msgid "Remove from favorites"
 msgstr "Retirer des favoris"
@@ -6531,6 +6585,9 @@ msgstr "Fête de la Reine"
 msgid "Visibility"
 msgstr "Visibilité"
 
+msgid "Visibility on intervals"
+msgstr "Visibilité selon l’intervalle"
+
 msgid "Visible Average Price"
 msgstr "Prix moyen visible"
 
@@ -7026,6 +7083,9 @@ msgstr "{0}\nPas de nouveau prix depuis {1}"
 msgid "{0}\n{1}% of the map\n{2}: {3}"
 msgstr "{0}\n{1} % de la carte\n{2} : {3}"
 
+msgid "{0}   Flag"
+msgstr "{0}   Marquer"
+
 msgid "{0}   Move to section"
 msgstr "{0}   Déplacer vers une section"
 
@@ -7245,6 +7305,9 @@ msgstr "{file} a été importé, et Python a un accès complet à cet ordinateur
 #, message
 msgid "{file} was imported. To run it, open it in the Script Editor and press Run."
 msgstr "{file} a été importé. Pour l'exécuter, ouvrez-le dans l'Éditeur de scripts et cliquez sur Exécuter."
+
+msgid "{here} and above"
+msgstr "{here} et au-dessus"
 
 msgid "{left} left"
 msgstr "reste {left}"

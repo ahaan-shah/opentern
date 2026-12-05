@@ -533,3 +533,30 @@ means the six defaults only until `intervals_set` is stored (the first star or u
 when they don't fit, starred styles other than the current one go first, then starred
 intervals, then redo, undo, Replay, Alert, templates, Indicators, the bars style group and
 compare, down to the ticker and the interval. Tests read `top-bar-shown` (test builds only).
+
+## Watchlist flags and drawing visibility (Dec 2026, issue #41)
+**Flags** (`watchlists.rs`): `Flag` (TradingView's seven colours, fixed in every
+theme), `App::flags: Vec<Flagged {flag, symbol}>` in the order flagged, saved as the
+`flags` setting (JSON) and carried with Watchlists in export/import (`Lists::flags`
+in `core/src/transfer.rs`, merged by `symbol.id`). One flag per symbol, shown in every
+list: a 14 px zone at the row's left edge (logo and ticker moved 10 px right), the
+filled glyph when set, an outline on hover; a click sets `App::last_flag` or takes it
+off; the row menu has a Flag submenu. Each colour with a symbol is a tab in the switcher
+strip (`flag_tab`; the strip now shows with one list if anything is flagged), opening
+`App::flag_view`. `shown_list()` is what the rows draw: a colour's list has no sections
+or dragging, × and "Remove" take the flag off, + and the symbol search's star flag
+(`add_to_watchlist`, `watching`, `toggle_watch` follow the view), sorting reorders that
+colour's flags, the title menu offers Clear list, and emptying it goes back to the
+watchlist. `pair_replaced` moves flags too.
+
+**Visibility** (`chart/draw.rs`): `Drawing::visible_on: Option<Visibility>` (none = every
+interval, so older drawings need nothing; `or_all()` keeps a full one as none). A
+`Span {on, from, to}` per unit with TradingView's limits (1–59 s/m, 1–24 h, 1–366 D, 1–52 W,
+1–12 M); a range reaching its unit's top takes longer counts (120m is in 1–59 minutes).
+Renko, Kagi and the other bar styles are drawn from the chart's interval and follow it.
+`drawing_ui` skips drawings off on `chart.tf` for painting, hit-testing and box select;
+the Object tree dims them; the agent sees `on_this_interval`. The drawing bar's eye
+(lit when restricted) opens `visibility_panel`: a checkbox and from–to per unit, then
+**Only {tf}**, **{tf} and above**, **All**. The bar lets go of a drawing that's off on the
+chart's interval, unless its panel was opened on this interval (it was just turned off
+there). Templates keep the look only, not visibility.

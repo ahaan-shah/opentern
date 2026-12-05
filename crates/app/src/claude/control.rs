@@ -894,6 +894,7 @@ impl App {
             text: st(d, "text").to_string(),
             locked: flag(d, "locked").unwrap_or(false),
             hidden: false,
+            visible_on: None,
         })
     }
 
@@ -978,6 +979,7 @@ impl App {
                             "points": d.pts.iter().map(|p| json!({"time": iso(p.t), "price": p.p})).collect::<Vec<_>>(),
                             "text": d.text,
                             "hidden": d.hidden,
+                            "on_this_interval": d.shows_on(self.chart.tf),
                             "locked": d.locked,
                             "style": super::more::style_json(d),
                         })

@@ -10,7 +10,7 @@ use crate::icons::ph;
 use crate::theme;
 use egui::epaint::{PathShape, PathStroke};
 use egui::{Align2, Color32, CornerRadius, FontId, Painter, Pos2, Rect, Shape, Stroke, Vec2, pos2, vec2};
-use opentern_core::Bar;
+use opentern_core::{Bar, Timeframe, Unit};
 use opentern_series::Rgba;
 use opentern_series::study::LineStyle;
 use serde::{Deserialize, Serialize};
@@ -983,6 +983,133 @@ pub struct Drawing {
     pub locked: bool,
     #[serde(default)]
     pub hidden: bool,
+    /// The intervals it shows on; none is all of them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visible_on: Option<Visibility>,
+}
+
+impl Drawing {
+    /// Whether it shows on a chart of `tf` (hidden or not).
+    pub fn shows_on(&self, tf: Timeframe) -> bool {
+        self.visible_on.as_ref().is_none_or(|v| v.shows(tf))
+    }
+}
+
+/// One unit's part of a drawing's visibility: on or off, and the counts
+/// (from–to) it shows on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Span {
+    pub on: bool,
+    pub from: u32,
+    pub to: u32,
+}
+
+/// Which intervals a drawing shows on, as TradingView's Visibility tab: a
+/// range of counts for each unit, each unit on or off.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Visibility {
+    pub seconds: Span,
+    pub minutes: Span,
+    pub hours: Span,
+    pub days: Span,
+    pub weeks: Span,
+    pub months: Span,
+}
+
+impl Default for Visibility {
+    fn default() -> Visibility {
+        let all = |u| {
+            let (from, to) = Visibility::limits(u);
+            Span { on: true, from, to }
+        };
+        Visibility {
+            seconds: all(Unit::Second),
+            minutes: all(Unit::Minute),
+            hours: all(Unit::Hour),
+            days: all(Unit::Day),
+            weeks: all(Unit::Week),
+            months: all(Unit::Month),
+        }
+    }
+}
+
+impl Visibility {
+    pub const UNITS: [Unit; 6] = [
+        Unit::Second,
+        Unit::Minute,
+        Unit::Hour,
+        Unit::Day,
+        Unit::Week,
+        Unit::Month,
+    ];
+
+    /// The counts a unit's range can take (TradingView's).
+    pub fn limits(u: Unit) -> (u32, u32) {
+        match u {
+            Unit::Second | Unit::Minute => (1, 59),
+            Unit::Hour => (1, 24),
+            Unit::Day => (1, 366),
+            Unit::Week => (1, 52),
+            Unit::Month => (1, 12),
+        }
+    }
+
+    pub fn span(&self, u: Unit) -> &Span {
+        match u {
+            Unit::Second => &self.seconds,
+            Unit::Minute => &self.minutes,
+            Unit::Hour => &self.hours,
+            Unit::Day => &self.days,
+            Unit::Week => &self.weeks,
+            Unit::Month => &self.months,
+        }
+    }
+
+    pub fn span_mut(&mut self, u: Unit) -> &mut Span {
+        match u {
+            Unit::Second => &mut self.seconds,
+            Unit::Minute => &mut self.minutes,
+            Unit::Hour => &mut self.hours,
+            Unit::Day => &mut self.days,
+            Unit::Week => &mut self.weeks,
+            Unit::Month => &mut self.months,
+        }
+    }
+
+    /// Whether it shows on `tf`. A range that reaches its unit's top takes
+    /// larger counts too (a 120-minute chart is in "1–59 minutes").
+    pub fn shows(&self, tf: Timeframe) -> bool {
+        let s = self.span(tf.unit);
+        let top = Visibility::limits(tf.unit).1;
+        s.on && tf.count >= s.from && (tf.count <= s.to || s.to >= top)
+    }
+
+    /// Only on `tf`.
+    pub fn only(tf: Timeframe) -> Visibility {
+        let mut v = Visibility::default();
+        for u in Visibility::UNITS {
+            v.span_mut(u).on = u == tf.unit;
+        }
+        let s = v.span_mut(tf.unit);
+        (s.from, s.to) = (tf.count, tf.count);
+        v
+    }
+
+    /// On `tf` and every longer interval.
+    pub fn and_above(tf: Timeframe) -> Visibility {
+        let mut v = Visibility::default();
+        for u in Visibility::UNITS {
+            v.span_mut(u).on = u >= tf.unit;
+        }
+        v.span_mut(tf.unit).from = tf.count;
+        v
+    }
+
+    /// None when it's every interval (what a drawing keeps).
+    pub fn or_all(self) -> Option<Visibility> {
+        (self != Visibility::default()).then_some(self)
+    }
 }
 
 /// What a drawing template keeps: the look, and the text typed on the
@@ -2907,6 +3034,7 @@ pub fn start(id: u64, tool: Tool, a: Anchor, style: DrawStyle, tm: &TimeMap, vis
         text: String::new(),
         locked: false,
         hidden: false,
+        visible_on: None,
     }
 }
 
@@ -2950,6 +3078,45 @@ mod tests {
     }
 
     use super::*;
+
+    /// A drawing's intervals: every one by default (and kept as none), a
+    /// unit's range, a range reaching the top taking longer counts, and
+    /// the two quick picks.
+    #[test]
+    fn visibility_picks_its_intervals() {
+        let tf = |s: &str| Timeframe::parse(s).unwrap();
+        let all = Visibility::default();
+        for s in ["1s", "1", "15", "45", "1h", "4h", "1D", "1W", "1M", "12M", "120"] {
+            assert!(all.shows(tf(s)), "{s}");
+        }
+        assert_eq!(all.clone().or_all(), None);
+        let above = Visibility::and_above(tf("4h"));
+        assert_eq!(
+            ["15", "1h", "3h", "4h", "12h", "1D", "1W", "1M"].map(|s| above.shows(tf(s))),
+            [false, false, false, true, true, true, true, true]
+        );
+        let only = Visibility::only(tf("4h"));
+        assert_eq!(
+            ["3h", "4h", "6h", "1D"].map(|s| only.shows(tf(s))),
+            [false, true, false, false]
+        );
+        let mut v = Visibility::default();
+        v.minutes.to = 59;
+        v.minutes.from = 30;
+        assert!(
+            !v.shows(tf("15")) && v.shows(tf("30")) && v.shows(tf("90")),
+            "1–59 takes 90 minutes"
+        );
+        v.minutes.to = 45;
+        assert!(!v.shows(tf("90")));
+        // Saved only when set, and drawings from before read as every interval.
+        let mut d: Drawing = serde_json::from_str(r#"{"id":1,"tool":"TrendLine","pts":[],"style":{}}"#).unwrap();
+        assert!(d.shows_on(tf("1")) && !serde_json::to_string(&d).unwrap().contains("visible_on"));
+        d.visible_on = above.or_all();
+        let back: Drawing = serde_json::from_str(&serde_json::to_string(&d).unwrap()).unwrap();
+        assert_eq!(back, d);
+        assert!(!back.shows_on(tf("15")) && back.shows_on(tf("1D")));
+    }
 
     fn bars() -> Vec<Bar> {
         (0..10)
@@ -3019,6 +3186,7 @@ mod tests {
             text: String::new(),
             locked: false,
             hidden: false,
+            visible_on: None,
         };
         let p0 = g.pos(a0);
         assert_eq!(hit(&d, &g, p0), Some(Part::Point(0)));
@@ -3141,6 +3309,7 @@ mod tests {
             text: text.into(),
             locked: false,
             hidden: false,
+            visible_on: None,
         }
     }
 

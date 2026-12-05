@@ -813,6 +813,12 @@ msgstr "Binance har inga {0}-staplar"
 msgid "Black Consciousness Day"
 msgstr "Svarta medvetandets dag"
 
+msgid "Blue"
+msgstr "Blå"
+
+msgid "Blue list"
+msgstr "Blå lista"
+
 msgid "BoE rate decision"
 msgstr "BoE:s räntebesked"
 
@@ -1218,6 +1224,9 @@ msgstr "Rensa allt?"
 msgid "Clear history"
 msgstr "Rensa historik"
 
+msgid "Clear list"
+msgstr "Töm listan"
+
 msgid "Clear price cache"
 msgstr "Töm priscachen"
 
@@ -1620,6 +1629,12 @@ msgstr "Egna index"
 
 msgid "Custom: 7m, 3h, 2D"
 msgstr "Eget: 7m, 3h, 2D"
+
+msgid "Cyan"
+msgstr "Cyan"
+
+msgid "Cyan list"
+msgstr "Cyan lista"
 
 msgid "DAYS"
 msgstr "DAGAR"
@@ -2277,6 +2292,9 @@ msgstr "Fisher-transform"
 msgid "Fixed range volume profile"
 msgstr "Volymprofil med fast intervall"
 
+msgid "Flag"
+msgstr "Flagga"
+
 msgid "Flat top/bottom"
 msgstr "Platt topp/botten"
 
@@ -2410,6 +2428,12 @@ msgstr "Gradientfyllningar, staplade bakgrunder och stapelfärger, och plottar s
 
 msgid "Greater than"
 msgstr "Större än"
+
+msgid "Green"
+msgstr "Grön"
+
+msgid "Green list"
+msgstr "Grön lista"
 
 msgid "Greenery Day"
 msgstr "Grönskans dag"
@@ -3984,6 +4008,9 @@ msgstr "En gång vid stapelns stängning"
 msgid "Only once"
 msgstr "Bara en gång"
 
+msgid "Only {here}"
+msgstr "Bara {here}"
+
 msgid "Opacity"
 msgstr "Opacitet"
 
@@ -4103,6 +4130,12 @@ msgstr "Optimera"
 
 msgid "Or shows all bars: pick with the switch beside Regular and Percent in the Strategy Report."
 msgstr "Eller visar alla staplar: välj med reglaget bredvid Vanlig och Procent i strategirapporten."
+
+msgid "Orange"
+msgstr "Orange"
+
+msgid "Orange list"
+msgstr "Orange lista"
 
 msgid "Order cancelled."
 msgstr "Ordern avbröts."
@@ -4343,6 +4376,12 @@ msgstr "Pine-plottar som på TradingView"
 msgid "Pine, Luau and JavaScript scripts stay sealed inside Opentern. They are safer alternatives."
 msgstr "Pine-, Luau- och JavaScript-skript hålls inneslutna i Opentern. De är säkrare alternativ."
 
+msgid "Pink"
+msgstr "Rosa"
+
+msgid "Pink list"
+msgstr "Rosa lista"
+
 msgid "Pitchfork"
 msgstr "Högaffel"
 
@@ -4524,6 +4563,12 @@ msgstr "Proxystöd"
 
 msgid "Published by the New York Fed around 9:00 a.m. New York time, for the previous business day."
 msgstr "Publiceras av New York Fed runt 9.00 New York-tid, för föregående bankdag."
+
+msgid "Purple"
+msgstr "Lila"
+
+msgid "Purple list"
+msgstr "Lila lista"
 
 msgid "Put the best inputs on the chart's strategy"
 msgstr "Använd bästa indata i diagrammets strategi"
@@ -4712,6 +4757,12 @@ msgstr "Återansluter"
 msgid "Rectangle"
 msgstr "Rektangel"
 
+msgid "Red"
+msgstr "Röd"
+
+msgid "Red list"
+msgstr "Röd lista"
+
 msgid "Redo"
 msgstr "Gör om"
 
@@ -4775,6 +4826,9 @@ msgstr "Ta bort ritningar"
 
 msgid "Remove drawings or indicators"
 msgstr "Ta bort ritningar eller indikatorer"
+
+msgid "Remove flag"
+msgstr "Ta bort flagga"
 
 msgid "Remove from favorites"
 msgstr "Ta bort från favoriter"
@@ -6531,6 +6585,9 @@ msgstr "Victoriadagen"
 msgid "Visibility"
 msgstr "Synlighet"
 
+msgid "Visibility on intervals"
+msgstr "Synlighet per intervall"
+
 msgid "Visible Average Price"
 msgstr "Synligt snittpris"
 
@@ -7026,6 +7083,9 @@ msgstr "{0}\nInget nytt pris på {1}"
 msgid "{0}\n{1}% of the map\n{2}: {3}"
 msgstr "{0}\n{1} % av kartan\n{2}: {3}"
 
+msgid "{0}   Flag"
+msgstr "{0}   Flagga"
+
 msgid "{0}   Move to section"
 msgstr "{0}   Flytta till avsnitt"
 
@@ -7245,6 +7305,9 @@ msgstr "{file} importerades, och Python har full åtkomst till datorn. Tryck på
 #, message
 msgid "{file} was imported. To run it, open it in the Script Editor and press Run."
 msgstr "{file} importerades. Öppna det i Skriptredigeraren och tryck på Kör för att köra det."
+
+msgid "{here} and above"
+msgstr "{here} och uppåt"
 
 msgid "{left} left"
 msgstr "{left} kvar"

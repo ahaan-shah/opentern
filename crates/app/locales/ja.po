@@ -813,6 +813,12 @@ msgstr "Binanceに{0}足はありません"
 msgid "Black Consciousness Day"
 msgstr "黒人意識の日"
 
+msgid "Blue"
+msgstr "青"
+
+msgid "Blue list"
+msgstr "青のリスト"
+
 msgid "BoE rate decision"
 msgstr "BoE 政策金利発表"
 
@@ -1218,6 +1224,9 @@ msgstr "すべて消去しますか?"
 msgid "Clear history"
 msgstr "履歴を消去"
 
+msgid "Clear list"
+msgstr "リストを空にする"
+
 msgid "Clear price cache"
 msgstr "価格キャッシュを消去"
 
@@ -1620,6 +1629,12 @@ msgstr "カスタム指数"
 
 msgid "Custom: 7m, 3h, 2D"
 msgstr "カスタム: 7m, 3h, 2D"
+
+msgid "Cyan"
+msgstr "シアン"
+
+msgid "Cyan list"
+msgstr "シアンのリスト"
 
 msgid "DAYS"
 msgstr "日"
@@ -2277,6 +2292,9 @@ msgstr "フィッシャー変換"
 msgid "Fixed range volume profile"
 msgstr "固定範囲出来高プロファイル"
 
+msgid "Flag"
+msgstr "フラグ"
+
 msgid "Flat top/bottom"
 msgstr "フラットトップ/ボトム"
 
@@ -2410,6 +2428,12 @@ msgstr "グラデーションの塗り、重なる背景とバーの色、そし
 
 msgid "Greater than"
 msgstr "より大きい"
+
+msgid "Green"
+msgstr "緑"
+
+msgid "Green list"
+msgstr "緑のリスト"
 
 msgid "Greenery Day"
 msgstr "みどりの日"
@@ -3984,6 +4008,9 @@ msgstr "足の確定時に1回"
 msgid "Only once"
 msgstr "1回のみ"
 
+msgid "Only {here}"
+msgstr "{here} のみ"
+
 msgid "Opacity"
 msgstr "不透明度"
 
@@ -4103,6 +4130,12 @@ msgstr "最適化"
 
 msgid "Or shows all bars: pick with the switch beside Regular and Percent in the Strategy Report."
 msgstr "またはすべてのバーを表示：ストラテジーレポートの通常とパーセントの横のスイッチで選べます。"
+
+msgid "Orange"
+msgstr "オレンジ"
+
+msgid "Orange list"
+msgstr "オレンジのリスト"
 
 msgid "Order cancelled."
 msgstr "注文を取り消しました。"
@@ -4343,6 +4376,12 @@ msgstr "TradingView と同じ Pine のプロット"
 msgid "Pine, Luau and JavaScript scripts stay sealed inside Opentern. They are safer alternatives."
 msgstr "Pine、Luau、JavaScriptのスクリプトはOpentern内に隔離されます。より安全な選択肢です。"
 
+msgid "Pink"
+msgstr "ピンク"
+
+msgid "Pink list"
+msgstr "ピンクのリスト"
+
 msgid "Pitchfork"
 msgstr "ピッチフォーク"
 
@@ -4524,6 +4563,12 @@ msgstr "プロキシ対応"
 
 msgid "Published by the New York Fed around 9:00 a.m. New York time, for the previous business day."
 msgstr "ニューヨーク連銀がニューヨーク時間の午前9時ごろ、前営業日分を公表します。"
+
+msgid "Purple"
+msgstr "紫"
+
+msgid "Purple list"
+msgstr "紫のリスト"
 
 msgid "Put the best inputs on the chart's strategy"
 msgstr "最良の入力をチャートのストラテジーに適用"
@@ -4712,6 +4757,12 @@ msgstr "再接続中"
 msgid "Rectangle"
 msgstr "長方形"
 
+msgid "Red"
+msgstr "赤"
+
+msgid "Red list"
+msgstr "赤のリスト"
+
 msgid "Redo"
 msgstr "やり直す"
 
@@ -4775,6 +4826,9 @@ msgstr "描画を削除"
 
 msgid "Remove drawings or indicators"
 msgstr "描画またはインジケーターを削除"
+
+msgid "Remove flag"
+msgstr "フラグを外す"
 
 msgid "Remove from favorites"
 msgstr "お気に入りから削除"
@@ -6531,6 +6585,9 @@ msgstr "ビクトリア・デー"
 msgid "Visibility"
 msgstr "表示"
 
+msgid "Visibility on intervals"
+msgstr "時間足ごとの表示"
+
 msgid "Visible Average Price"
 msgstr "可視平均価格"
 
@@ -7026,6 +7083,9 @@ msgstr "{0}\n{1}間、新しい価格がありません"
 msgid "{0}\n{1}% of the map\n{2}: {3}"
 msgstr "{0}\nマップの{1}%\n{2}: {3}"
 
+msgid "{0}   Flag"
+msgstr "{0}   フラグ"
+
 msgid "{0}   Move to section"
 msgstr "{0}   セクションへ移動"
 
@@ -7245,6 +7305,9 @@ msgstr "{file}はインポートされたもので、Pythonはこのコンピュ
 #, message
 msgid "{file} was imported. To run it, open it in the Script Editor and press Run."
 msgstr "{file}をインポートしました。実行するにはスクリプトエディターで開いて「実行」を押してください。"
+
+msgid "{here} and above"
+msgstr "{here} 以上"
 
 msgid "{left} left"
 msgstr "残り{left}"

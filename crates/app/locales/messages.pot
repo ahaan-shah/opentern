@@ -813,6 +813,12 @@ msgstr ""
 msgid "Black Consciousness Day"
 msgstr ""
 
+msgid "Blue"
+msgstr ""
+
+msgid "Blue list"
+msgstr ""
+
 msgid "BoE rate decision"
 msgstr ""
 
@@ -1218,6 +1224,9 @@ msgstr ""
 msgid "Clear history"
 msgstr ""
 
+msgid "Clear list"
+msgstr ""
+
 msgid "Clear price cache"
 msgstr ""
 
@@ -1619,6 +1628,12 @@ msgid "Custom indices"
 msgstr ""
 
 msgid "Custom: 7m, 3h, 2D"
+msgstr ""
+
+msgid "Cyan"
+msgstr ""
+
+msgid "Cyan list"
 msgstr ""
 
 msgid "DAYS"
@@ -2277,6 +2292,9 @@ msgstr ""
 msgid "Fixed range volume profile"
 msgstr ""
 
+msgid "Flag"
+msgstr ""
+
 msgid "Flat top/bottom"
 msgstr ""
 
@@ -2409,6 +2427,12 @@ msgid "Gradient fills, stacked backgrounds and bar colours, and plots that follo
 msgstr ""
 
 msgid "Greater than"
+msgstr ""
+
+msgid "Green"
+msgstr ""
+
+msgid "Green list"
 msgstr ""
 
 msgid "Greenery Day"
@@ -3984,6 +4008,9 @@ msgstr ""
 msgid "Only once"
 msgstr ""
 
+msgid "Only {here}"
+msgstr ""
+
 msgid "Opacity"
 msgstr ""
 
@@ -4102,6 +4129,12 @@ msgid "Optimize"
 msgstr ""
 
 msgid "Or shows all bars: pick with the switch beside Regular and Percent in the Strategy Report."
+msgstr ""
+
+msgid "Orange"
+msgstr ""
+
+msgid "Orange list"
 msgstr ""
 
 msgid "Order cancelled."
@@ -4343,6 +4376,12 @@ msgstr ""
 msgid "Pine, Luau and JavaScript scripts stay sealed inside Opentern. They are safer alternatives."
 msgstr ""
 
+msgid "Pink"
+msgstr ""
+
+msgid "Pink list"
+msgstr ""
+
 msgid "Pitchfork"
 msgstr ""
 
@@ -4523,6 +4562,12 @@ msgid "Proxy support"
 msgstr ""
 
 msgid "Published by the New York Fed around 9:00 a.m. New York time, for the previous business day."
+msgstr ""
+
+msgid "Purple"
+msgstr ""
+
+msgid "Purple list"
 msgstr ""
 
 msgid "Put the best inputs on the chart's strategy"
@@ -4712,6 +4757,12 @@ msgstr ""
 msgid "Rectangle"
 msgstr ""
 
+msgid "Red"
+msgstr ""
+
+msgid "Red list"
+msgstr ""
+
 msgid "Redo"
 msgstr ""
 
@@ -4774,6 +4825,9 @@ msgid "Remove drawings"
 msgstr ""
 
 msgid "Remove drawings or indicators"
+msgstr ""
+
+msgid "Remove flag"
 msgstr ""
 
 msgid "Remove from favorites"
@@ -6531,6 +6585,9 @@ msgstr ""
 msgid "Visibility"
 msgstr ""
 
+msgid "Visibility on intervals"
+msgstr ""
+
 msgid "Visible Average Price"
 msgstr ""
 
@@ -7026,6 +7083,9 @@ msgstr ""
 msgid "{0}\n{1}% of the map\n{2}: {3}"
 msgstr ""
 
+msgid "{0}   Flag"
+msgstr ""
+
 msgid "{0}   Move to section"
 msgstr ""
 
@@ -7244,6 +7304,9 @@ msgstr ""
 
 #, message
 msgid "{file} was imported. To run it, open it in the Script Editor and press Run."
+msgstr ""
+
+msgid "{here} and above"
 msgstr ""
 
 msgid "{left} left"

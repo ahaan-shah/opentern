@@ -175,6 +175,9 @@ struct Lists {
     /// The name of the one in use.
     active: Option<String>,
     rows: Vec<Row>,
+    /// Watchlists: the flagged symbols (the app's `flags` setting).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    flags: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -321,14 +324,19 @@ fn lists(conn: &Connection, table: &str, active_key: &str) -> Result<Lists> {
     let active = value(conn, active_key)?
         .and_then(|v| v.parse::<i64>().ok())
         .and_then(|id| rows.iter().find(|r| r.id == id).map(|r| r.name.clone()));
-    Ok(Lists { active, rows })
+    Ok(Lists {
+        active,
+        rows,
+        flags: None,
+    })
 }
 
 /// An item's JSON and how many things it holds.
 fn gather(conn: &Connection, dir: &Path, item: Item) -> Result<(String, usize)> {
     Ok(match item {
         Item::Watchlists => {
-            let l = lists(conn, "watchlists", "watchlist_id")?;
+            let mut l = lists(conn, "watchlists", "watchlist_id")?;
+            l.flags = value(conn, FLAGS)?;
             let n = l.rows.len();
             (serde_json::to_string(&l)?, n)
         }
@@ -805,6 +813,37 @@ fn apply_lists(tx: &Transaction, table: &str, active_key: &str, lists: Lists, mo
     }
     if let Some(id) = active_id {
         upsert_setting(tx, active_key, &id.to_string())?;
+    }
+    if table == "watchlists" {
+        apply_flags(tx, lists.flags.as_deref(), mode)?;
+    }
+    Ok(())
+}
+
+/// The setting the app keeps flagged symbols in: `[{flag, symbol}]`.
+const FLAGS: &str = "flags";
+
+/// Flags: replaced by the file's, or merged by symbol (the file's flag
+/// wins, new ones go on the end).
+fn apply_flags(tx: &Transaction, incoming: Option<&str>, mode: Mode) -> Result<()> {
+    let parse = |s: &str| serde_json::from_str::<Vec<serde_json::Value>>(s).unwrap_or_default();
+    let incoming = incoming.map(parse).unwrap_or_default();
+    let mut flags = match mode {
+        Mode::Replace => Vec::new(),
+        Mode::Merge => value(tx, FLAGS)?.as_deref().map(parse).unwrap_or_default(),
+    };
+    let id = |v: &serde_json::Value| v.pointer("/symbol/id").and_then(|x| x.as_str()).map(str::to_string);
+    for v in incoming {
+        let Some(key) = id(&v) else { continue };
+        match flags.iter_mut().find(|f| id(f).as_deref() == Some(key.as_str())) {
+            Some(slot) => *slot = v,
+            None => flags.push(v),
+        }
+    }
+    if flags.is_empty() {
+        tx.execute("DELETE FROM settings WHERE key = ?1", params![FLAGS])?;
+    } else {
+        upsert_setting(tx, FLAGS, &serde_json::to_string(&flags)?)?;
     }
     Ok(())
 }
@@ -1474,6 +1513,52 @@ mod tests {
         assert!(s.layouts().is_empty());
         assert_eq!(s.value("paper_accounts"), None);
         assert!(!to.path().join("scripts/rsi.pine").exists());
+    }
+
+    /// Flagged symbols go with the watchlists: merged by symbol (the
+    /// file's colour wins), or replaced.
+    #[test]
+    fn flags_travel_with_the_watchlists() {
+        let (from, to, tmp) = (
+            tempfile::tempdir().unwrap(),
+            tempfile::tempdir().unwrap(),
+            tempfile::tempdir().unwrap(),
+        );
+        let flag = |colour: &str, id: &str| format!(r#"{{"flag":"{colour}","symbol":{{"id":"{id}"}}}}"#);
+        let flags = |dir: &Path| -> Vec<(String, String)> {
+            let v: Vec<serde_json::Value> =
+                serde_json::from_str(&Store::open(dir).unwrap().value("flags").unwrap_or("[]".into())).unwrap();
+            v.iter()
+                .map(|f| {
+                    (
+                        f["flag"].as_str().unwrap().to_string(),
+                        f["symbol"]["id"].as_str().unwrap().to_string(),
+                    )
+                })
+                .collect()
+        };
+        seeded(from.path());
+        Store::open(from.path())
+            .unwrap()
+            .set_value("flags", &format!("[{},{}]", flag("Red", "A"), flag("Blue", "B")))
+            .unwrap();
+        Store::open(to.path())
+            .unwrap()
+            .set_value("flags", &format!("[{},{}]", flag("Green", "B"), flag("Pink", "C")))
+            .unwrap();
+        let f = file_in(tmp.path());
+        export(from.path(), &[Item::Watchlists], &f).unwrap();
+        apply(to.path(), &f, &[Item::Watchlists], Mode::Merge).unwrap();
+        let pair = |a: &str, b: &str| (a.to_string(), b.to_string());
+        assert_eq!(
+            flags(to.path()),
+            [pair("Blue", "B"), pair("Pink", "C"), pair("Red", "A")]
+        );
+        apply(to.path(), &f, &[Item::Watchlists], Mode::Replace).unwrap();
+        assert_eq!(flags(to.path()), [pair("Red", "A"), pair("Blue", "B")]);
+        // Left out of an import, they stay as they are.
+        apply(to.path(), &f, &[Item::Layouts], Mode::Replace).unwrap();
+        assert_eq!(flags(to.path()).len(), 2);
     }
 
     /// The other device has things of its own, some with the same names.

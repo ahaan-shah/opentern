@@ -69,6 +69,7 @@ impl App {
             let mut remove = None;
             let mut select = None;
             let mut changed = false;
+            let tf = self.chart.tf;
             for d in &mut self.chart.drawings {
                 let eye = if d.hidden { ph::EYE_SLASH } else { ph::EYE };
                 let lock = if d.locked {
@@ -90,7 +91,8 @@ impl App {
                     d.tool.icon(),
                     &name,
                     on,
-                    d.hidden,
+                    // Dimmed too while off on this interval.
+                    d.hidden || !d.shows_on(tf),
                     [
                         (eye, tr("Show or hide"), d.hidden),
                         (lock, tr("Lock"), d.locked),

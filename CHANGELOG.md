@@ -4,6 +4,8 @@
 
 ### New
 - **Open Opentern when you log in.** A new switch in Settings → General → Startup opens the app's window when you log in to your computer. Thanks to the reporter of issue #43.
+- **Flags in watchlists.** Click the left edge of a row in a watchlist to flag the symbol, or right-click the row for Flag and pick one of seven colours. A click on the flag takes it off. A flag belongs to the symbol, so it shows in every list, and each colour is a list of its own (the red list, the blue list and so on), one click away in the strip of lists. Adding a symbol while a colour's list is open flags it, and its columns sort like any list. Flags go with the watchlists in Settings → Export and import. Thanks to the reporter of issue #41.
+- **Drawings on the intervals you pick.** The eye in a drawing's toolbar opens Visibility on intervals: seconds, minutes, hours, days, weeks and months, each on or off with a range (say, hours 4 to 24). **Only 4h** and **4h and above** set it from the chart's interval in one click, so a zone drawn on 4h stays off the 15-minute chart. Drawings show on every interval until you change it. Thanks to the reporter of issue #41.
 
 ### Fixed
 - **Alert sounds play on Windows and macOS.** Turning on Sound for an alert made no sound on either: the notification asked for a sound only Linux knows. Thanks to the reporter of issue #43.

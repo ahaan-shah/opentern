@@ -3,14 +3,17 @@
 //! the favourite drawings toolbar (`favbar.rs`) and keeps out of its way.
 
 use crate::app::App;
-use crate::chart::draw::{Along, Coord, DrawStyle, Drawing, FIB_LEVELS, FibLevel, Fork, Side, TextAt, Tool};
+use crate::chart::draw::{
+    Along, Coord, DrawStyle, Drawing, FIB_LEVELS, FibLevel, Fork, Side, TextAt, Tool, Visibility,
+};
 use crate::dialogs::color::color_button;
 use crate::dialogs::{Modal, TemplateKind};
-use crate::i18n::{tr, trc, trf};
+use crate::i18n::{nt, tr, trc, trf};
 use crate::icons::ph;
 use crate::theme;
 use crate::widgets as w;
 use egui::{CornerRadius, Margin, Pos2, Rect, Stroke, pos2, vec2};
+use opentern_core::{Timeframe, Unit};
 use opentern_series::Rgba;
 use opentern_series::study::LineStyle;
 
@@ -28,6 +31,15 @@ impl App {
             close_panels(ctx);
             return;
         };
+        // Off on this interval: let go of it, unless it was just turned off
+        // in its Visibility panel (open on this interval; it may come back on).
+        let vis_for = ctx.data(|m| m.get_temp::<u64>(egui::Id::new("drawing-visibility-open")));
+        let vis_on = ctx.data(|m| m.get_temp::<Timeframe>(egui::Id::new(VIS_TF)));
+        if !d.shows_on(self.chart.tf) && (vis_for != Some(id) || vis_on != Some(self.chart.tf)) {
+            self.chart_ui.draw.select(None);
+            close_panels(ctx);
+            return;
+        }
         if !self.charts_on_screen(ctx) {
             return;
         }
@@ -60,6 +72,11 @@ impl App {
         let has_coords = !coords.is_empty() && d.tool != Tool::HorizontalLine;
         let mut coords_open = has_coords && ctx.data(|m| m.get_temp::<u64>(coords_key)) == Some(id);
         let mut coords_x = anchor.x;
+        // The Visibility panel: which intervals it shows on.
+        let vis_key = egui::Id::new("drawing-visibility-open");
+        let mut vis_open = ctx.data(|m| m.get_temp::<u64>(vis_key)) == Some(id);
+        let mut vis_x = anchor.x;
+        let tf = self.chart.tf;
         let tick = if self.chart.symbol.tick_size > 0.0 {
             self.chart.symbol.tick_size
         } else {
@@ -136,6 +153,7 @@ impl App {
                                     text_open = !text_open;
                                     levels_open = false;
                                     coords_open = false;
+                                    vis_open = false;
                                 }
                                 text_x = r.rect.left();
                             }
@@ -196,6 +214,7 @@ impl App {
                                     levels_open = !levels_open;
                                     text_open = false;
                                     coords_open = false;
+                                    vis_open = false;
                                 }
                                 levels_x = r.rect.left();
                             }
@@ -212,6 +231,7 @@ impl App {
                                     levels_open = !levels_open;
                                     text_open = false;
                                     coords_open = false;
+                                    vis_open = false;
                                 }
                                 levels_x = r.rect.left();
                             }
@@ -240,9 +260,26 @@ impl App {
                                     coords_open = !coords_open;
                                     levels_open = false;
                                     text_open = false;
+                                    vis_open = false;
                                 }
                                 coords_x = r.rect.left();
                             }
+                            let r = w::tool_button(
+                                ui,
+                                &t,
+                                ph::EYE,
+                                tr("Visibility on intervals"),
+                                vis_open || edit.visible_on.is_some(),
+                                BTN,
+                            );
+                            if r.clicked() {
+                                vis_open = !vis_open;
+                                ui.data_mut(|m| m.insert_temp(egui::Id::new(VIS_TF), tf));
+                                levels_open = false;
+                                text_open = false;
+                                coords_open = false;
+                            }
+                            vis_x = r.rect.left();
                             w::vdivider(ui, &t);
                             let lock = if edit.locked {
                                 ph::LOCK_SIMPLE
@@ -257,6 +294,7 @@ impl App {
                                 levels_open = false;
                                 text_open = false;
                                 coords_open = false;
+                                vis_open = false;
                             }
                             egui::Popup::menu(&r)
                                 .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
@@ -317,6 +355,13 @@ impl App {
             coords_panel(ctx, &t, at, &coords, &mut edit, &place);
         } else {
             ctx.data_mut(|m| m.remove_temp::<u64>(coords_key));
+        }
+        if vis_open {
+            ctx.data_mut(|m| m.insert_temp(vis_key, id));
+            let at = Pos2::new(vis_x, bar.response.rect.bottom() + 6.0);
+            visibility_panel(ctx, &t, at, tf, &mut edit);
+        } else {
+            ctx.data_mut(|m| m.remove_temp::<u64>(vis_key));
         }
         if delete {
             self.delete_selected_drawing();
@@ -412,9 +457,17 @@ impl App {
     }
 }
 
+/// The interval the Visibility panel was opened on.
+const VIS_TF: &str = "drawing-visibility-tf";
+
 /// The drawing bar's panels (levels or a position's prices and size, text,
 /// coordinates), each remembered by the drawing it's open for.
-const PANELS: [&str; 3] = ["fib-levels-open", "drawing-text-open", "drawing-coords-open"];
+const PANELS: [&str; 4] = [
+    "fib-levels-open",
+    "drawing-text-open",
+    "drawing-coords-open",
+    "drawing-visibility-open",
+];
 
 /// Closes every drawing panel.
 fn close_panels(ctx: &egui::Context) {
@@ -610,6 +663,96 @@ fn text_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, tool: Tool, d: &m
                     }
                 });
         });
+}
+
+/// The Visibility panel: for each unit, on or off and the counts it
+/// shows on, as TradingView's; and two quick picks from the chart's own
+/// interval. Every interval on is kept as none.
+fn visibility_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, tf: Timeframe, d: &mut Drawing) {
+    let mut v = d.visible_on.clone().unwrap_or_default();
+    egui::Area::new(egui::Id::new("drawing-visibility"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(at)
+        .constrain(true)
+        .show(ctx, |ui| {
+            egui::Frame::new()
+                .fill(t.popup())
+                .stroke(Stroke::new(1.0, t.edge()))
+                .corner_radius(CornerRadius::same(12))
+                .inner_margin(Margin::same(10))
+                .shadow(ui.visuals().popup_shadow)
+                .show(ui, |ui| {
+                    ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
+                    for u in Visibility::UNITS {
+                        let (lo, hi) = Visibility::limits(u);
+                        let s = v.span_mut(u);
+                        ui.horizontal(|ui| {
+                            ui.scope(|ui| {
+                                ui.set_width(104.0);
+                                w::checkbox(ui, &mut s.on, tr(unit_name(u)));
+                            });
+                            ui.add_enabled_ui(s.on, |ui| {
+                                let mut from = s.from as f64;
+                                let mut to = s.to as f64;
+                                ui.scope(|ui| {
+                                    ui.set_width(58.0);
+                                    w::number(
+                                        ui,
+                                        egui::Id::new(("vis-from", u)),
+                                        &mut from,
+                                        1.0,
+                                        lo as f64,
+                                        hi as f64,
+                                        0,
+                                    );
+                                });
+                                ui.label(egui::RichText::new("–").color(t.text3));
+                                ui.scope(|ui| {
+                                    ui.set_width(58.0);
+                                    w::number(ui, egui::Id::new(("vis-to", u)), &mut to, 1.0, lo as f64, hi as f64, 0);
+                                });
+                                let clamp = |x: f64| (x.round() as u32).clamp(lo, hi);
+                                let (from, to) = (clamp(from), clamp(to));
+                                // The other end follows, so the range never turns over.
+                                if from != s.from {
+                                    s.from = from;
+                                    s.to = s.to.max(from);
+                                } else if to != s.to {
+                                    s.to = to;
+                                    s.from = s.from.min(to);
+                                }
+                            });
+                        });
+                    }
+                    // As wide as the rows (a full-width rule would stretch the panel).
+                    let width = ui.min_rect().width();
+                    w::hdivider(ui, t, width);
+                    ui.horizontal(|ui| {
+                        let here = tf.label();
+                        if w::secondary(ui, &trf!("Only {here}")).clicked() {
+                            v = Visibility::only(tf);
+                        }
+                        if w::secondary(ui, &trf!("{here} and above")).clicked() {
+                            v = Visibility::and_above(tf);
+                        }
+                        if w::secondary(ui, tr("All")).clicked() {
+                            v = Visibility::default();
+                        }
+                    });
+                });
+        });
+    d.visible_on = v.or_all();
+}
+
+fn unit_name(u: Unit) -> &'static str {
+    match u {
+        Unit::Second => nt!("Seconds"),
+        Unit::Minute => nt!("Minutes"),
+        Unit::Hour => nt!("Hours"),
+        Unit::Day => nt!("Days"),
+        Unit::Week => nt!("Weeks"),
+        Unit::Month => nt!("Months"),
+    }
 }
 
 /// A long or short position's panel: its prices typed in (entry, take
@@ -1315,6 +1458,66 @@ mod tests {
         }
         assert!(d.text_rect(tr("Take profit")).is_none(), "the prices panel stays shut");
         assert!(d.text_rect(tr(Tool::LongPosition.name())).is_some(), "the bar shows");
+    }
+
+    /// The Visibility panel's quick pick keeps a drawing to the chart's
+    /// interval; on another one it isn't drawn, can't be picked, and the
+    /// bar lets go of it.
+    #[test]
+    fn a_drawing_shows_only_on_the_intervals_picked() {
+        use opentern_core::Timeframe;
+        let mut d = Driver::new("drawing-visibility");
+        d.pick(Tool::Rectangle);
+        d.click(d.at(0.35, 0.35));
+        d.click(d.at(0.65, 0.65));
+        d.key(Key::Escape, Modifiers::NONE);
+        let id = d.app.chart.drawings.last().expect("placed").id;
+        let tf = d.app.chart.tf;
+        d.app.chart_ui.draw.select(Some(id));
+        d.frame(vec![]);
+        d.ctx
+            .data_mut(|m| m.insert_temp(egui::Id::new("drawing-visibility-open"), id));
+        d.ctx
+            .data_mut(|m| m.insert_temp(egui::Id::new("drawing-visibility-tf"), tf));
+        d.frame(vec![]);
+        assert!(d.text_rect(tr("Minutes")).is_some(), "the panel is open");
+        let only = d
+            .text_rect(&format!("Only {}", tf.label()))
+            .expect("Only this interval");
+        d.click(only.center());
+        d.frame(vec![]);
+        let v = d.app.chart.drawings.last().unwrap().visible_on.clone();
+        assert_eq!(v, Some(crate::chart::draw::Visibility::only(tf)));
+        assert_eq!(
+            d.app.chart_ui.draw.selected,
+            Some(id),
+            "still there on its own interval"
+        );
+        // Twice the interval: not drawn, not picked, let go of.
+        let other = Timeframe::new(tf.count * 2, tf.unit);
+        d.app.set_interval(other);
+        d.wait(|a| a.chart.tf == other && !a.chart.bars.is_empty());
+        d.frame(vec![]);
+        assert_eq!(d.app.chart_ui.draw.selected, None);
+        // A box over the whole pane picks it while it shows everywhere,
+        // and not while it's kept to its interval.
+        let boxed = |d: &mut Driver| {
+            d.key(Key::Escape, Modifiers::NONE);
+            d.mods = Modifiers::COMMAND;
+            d.drag(d.at(0.05, 0.2), d.at(0.99, 0.99));
+            d.mods = Modifiers::NONE;
+            d.app.chart_ui.draw.all_selected()
+        };
+        let set = |d: &mut Driver, v| d.app.edit_drawing(id, |x| x.visible_on = v);
+        set(&mut d, None);
+        assert_eq!(boxed(&mut d), [id], "on screen here");
+        set(&mut d, v);
+        assert!(boxed(&mut d).is_empty(), "not picked on another interval");
+        d.app.set_interval(tf);
+        d.wait(|a| a.chart.tf == tf && !a.chart.bars.is_empty());
+        d.frame(vec![]);
+        assert_eq!(boxed(&mut d), [id], "back on its interval");
+        assert_eq!(d.app.panics, 0);
     }
 
     /// The Elliott correction and triangle: a start without a label, then
