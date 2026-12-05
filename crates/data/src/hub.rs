@@ -214,9 +214,12 @@ pub struct Hub {
 }
 
 /// The UI's event sink. A hidden window can stop drawing while ticks keep
-/// arriving, so the sink keeps only the newest state per chart/symbol and a
-/// queue for the one-off events; nothing here grows with how long the window
-/// stayed hidden.
+/// arriving, so the sink keeps the newest Bars per chart, the newest update
+/// for each chart+bar-time, and a queue for every other event (quotes
+/// included: they are few, and dropping an intermediate quote could lose a
+/// forming bar's high or low). Updates within one forming bar collapse, while
+/// every bar that closed in the background is kept. Its memory grows with the
+/// number of bars seen while hidden, not with the number of ticks.
 #[derive(Clone, Default)]
 struct Sink {
     state: Arc<Mutex<SinkState>>,
@@ -225,12 +228,12 @@ struct Sink {
 #[derive(Default)]
 struct SinkState {
     seq: u64,
-    /// Events that must all be seen (statuses, answers, search results).
+    /// Every non-tick event, in arrival order: statuses, answers, quotes.
     kept: VecDeque<(u64, Event)>,
     bars: HashMap<u64, (u64, Event)>,
-    ticks: HashMap<u64, (u64, Event)>,
-    quotes: HashMap<String, (u64, Event)>,
-    extended: HashMap<String, (u64, Event)>,
+    /// The newest update for each chart and bar time; a bar that closed
+    /// while the window was hidden is a different key, so it is kept.
+    ticks: HashMap<(u64, i64), (u64, Event)>,
 }
 
 impl Sink {
@@ -242,14 +245,8 @@ impl Sink {
             Event::Bars { chart, .. } => {
                 st.bars.insert(*chart, (seq, e));
             }
-            Event::Tick { chart, .. } => {
-                st.ticks.insert(*chart, (seq, e));
-            }
-            Event::Quote { id, .. } => {
-                st.quotes.insert(id.clone(), (seq, e));
-            }
-            Event::Extended { id, .. } => {
-                st.extended.insert(id.clone(), (seq, e));
+            Event::Tick { chart, bar } => {
+                st.ticks.insert((*chart, bar.time), (seq, e));
             }
             _ => st.kept.push_back((seq, e)),
         }
@@ -260,8 +257,6 @@ impl Sink {
         let mut all: Vec<(u64, Event)> = st.kept.drain(..).collect();
         all.extend(std::mem::take(&mut st.bars).into_values());
         all.extend(std::mem::take(&mut st.ticks).into_values());
-        all.extend(std::mem::take(&mut st.quotes).into_values());
-        all.extend(std::mem::take(&mut st.extended).into_values());
         all.sort_by_key(|(seq, _)| *seq);
         all.into_iter().map(|(_, e)| e).collect()
     }
@@ -300,10 +295,10 @@ impl Hub {
     /// A hidden window still receives every tick, and eframe may not draw a
     /// frame while it is minimized or occluded. The unbounded channel this
     /// used to read accumulated every one of those events and handing them to
-    /// the UI in one frame froze it after hours away. The sink now keeps only
-    /// each chart's newest Bars/Tick and each symbol's newest Quote/Extended,
-    /// plus every one-off event, in arrival order; the UI sees the latest
-    /// state at once and the memory stays flat.
+    /// the UI in one frame froze it after hours away. The sink now keeps each
+    /// chart's newest Bars and the newest update per bar time (so no bar that
+    /// closed while hidden is lost, only repeated updates of a forming one),
+    /// plus every other event in arrival order.
     pub fn poll(&self) -> Vec<Event> {
         self.sink.drain()
     }
@@ -2439,7 +2434,7 @@ mod tests {
     /// trades (OANDA 10 s, the rest 30 s), every 5 minutes while shut.
 
     #[test]
-    fn a_backlog_keeps_only_the_newest_ticks_and_quotes() {
+    fn a_backlog_keeps_every_bar_but_only_its_newest_update() {
         let bar = |i: usize| Bar {
             time: i as i64,
             open: 1.0,
@@ -2449,14 +2444,24 @@ mod tests {
             volume: 1.0,
         };
         let mut events = Vec::new();
-        for i in 0..20_000 {
-            events.push(Event::Tick { chart: 7, bar: bar(i) });
-            events.push(Event::Quote {
-                id: "BINANCE:BTCUSDT".into(),
-                last: i as f64,
-                prev: 1.0,
-            });
-            if i % 1000 == 0 {
+        for b in 0..2_000 {
+            for u in 0..10 {
+                let i = b * 10 + u;
+                events.push(Event::Tick {
+                    chart: 7,
+                    bar: Bar {
+                        time: b * 60_000,
+                        close: i as f64,
+                        ..bar(i as usize)
+                    },
+                });
+                events.push(Event::Quote {
+                    id: "BINANCE:BTCUSDT".into(),
+                    last: i as f64,
+                    prev: 1.0,
+                });
+            }
+            if b % 100 == 0 {
                 events.push(Event::Status {
                     chart: 7,
                     status: Status::Live,
@@ -2469,12 +2474,18 @@ mod tests {
         }
         let out = sink.drain();
         let ticks: Vec<_> = out.iter().filter(|e| matches!(e, Event::Tick { .. })).collect();
-        assert_eq!(ticks.len(), 1);
-        let Event::Tick { bar, .. } = ticks[0] else {
-            unreachable!()
-        };
-        assert_eq!(bar.close, 19_999.0, "the newest forming bar wins");
-        assert_eq!(out.iter().filter(|e| matches!(e, Event::Quote { .. })).count(), 1);
+        assert_eq!(ticks.len(), 2_000, "one update per bar that was seen");
+        let last = ticks
+            .iter()
+            .filter_map(|e| match e {
+                Event::Tick { bar, .. } if bar.time == 1_999 * 60_000 => Some(*bar),
+                _ => None,
+            })
+            .next()
+            .expect("the newest bar");
+        assert_eq!(last.close, 19_999.0, "the newest update of that bar wins");
+        // Quotes are all kept: a dropped one could miss a forming bar's high.
+        assert_eq!(out.iter().filter(|e| matches!(e, Event::Quote { .. })).count(), 20_000);
         assert_eq!(out.iter().filter(|e| matches!(e, Event::Status { .. })).count(), 20);
     }
 

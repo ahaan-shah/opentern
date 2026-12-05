@@ -6,11 +6,12 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
 `App` sends `Request::Open { chart, symbol, tf }` → the hub starts a session thread: cache →
 publish → network tail → publish → stream (Binance WS / Yahoo poll / demo / formula legs),
 reconnecting with backoff; `More` loads older history (cache first). Events go through a shared sink and wake the UI. A minimized or occluded window can
-stop drawing while ticks keep arriving, so the sink itself keeps only the newest
-`Bars`/`Tick` per chart and the newest `Quote`/`Extended` per symbol (plus every one-off
-event, in arrival order); `Hub::poll` drains that. This keeps a return after hours from
-replaying every tick in one frame and keeps the event memory flat while hidden (the old
-catch-up freeze). **Each (re)open gets a new chart id** (`App::open_chart`);
+stop drawing while ticks keep arriving, so the sink keeps the newest full `Bars` per
+chart, the newest `Tick` for each chart and bar time (so every bar that closed while
+hidden survives; only repeat updates of a forming bar collapse), and every other event
+in arrival order (`Quote` included, so a forming bar's high/low from quote-only feeds is
+not lost); `Hub::poll` drains that. This keeps a return after hours from replaying every
+tick in one frame without dropping indicator history (the old catch-up freeze). **Each (re)open gets a new chart id** (`App::open_chart`);
 events for old ids are dropped. Studies update incrementally: `Instance::update` steps
 closed bars once and recomputes the forming bar on a clone. `Chart::data_version` bumps on
 every data change (scripts re-run on it). A chart's last close is copied into the

@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Fixed
-- **No long freeze after the window was in the background.** While Opentern is minimized or hidden, data keeps arriving but the window may not draw; on return the UI used to process every queued tick and quote in one frame, which could stall it for a long time after hours away. The event sink now keeps only each chart's newest bar and each symbol's newest quote before the UI sees them, plus the one-off events in order, so catching up is cheap and event memory stays flat while hidden.
+- **No long freeze after the window was in the background.** While Opentern is minimized or hidden, data keeps arriving but the window may not draw; on return the UI used to process every queued tick and quote in one frame, which could stall it for a long time after hours away. The event sink now keeps each chart's newest full bar series and the newest update for every bar time, so a bar that closed while the window was hidden is still there while repeated updates of the forming bar collapse; quotes and other one-off events stay in order. Catching up is cheap and event memory no longer grows with every tick.
 
 ## 0.3.16 (2026-12-05)
 
