@@ -23,6 +23,9 @@ msgstr "“{0}”不是有效的邮箱地址。"
 msgid "% of equity"
 msgstr "权益百分比"
 
+msgid "%-d %b %Y"
+msgstr "%Y年%-m月%-d日"
+
 msgid "%B %Y"
 msgstr "%Y年%-m月"
 
@@ -279,6 +282,9 @@ msgstr "上方"
 
 msgid "Absolute"
 msgstr "绝对值"
+
+msgid "Accept and restart"
+msgstr "接受并重启"
 
 msgid "Access token"
 msgstr "访问令牌"
@@ -700,6 +706,9 @@ msgstr ""
 
 msgid "BOP"
 msgstr ""
+
+msgid "Back"
+msgstr "返回"
 
 msgid "Back to alerts"
 msgstr "返回警报"
@@ -1165,6 +1174,9 @@ msgstr "检查更新"
 msgid "Check for updates when Opentern starts"
 msgstr "Opentern 启动时检查更新"
 
+msgid "Check that both screens show this code."
+msgstr "请确认两个屏幕显示的是同一个代码。"
+
 #, message
 msgid "Check {0}"
 msgstr "检查 {0}"
@@ -1193,6 +1205,9 @@ msgstr "儿童节"
 
 msgid "Choose a Fib's levels with Levels on its bar, and save any drawing's style as a template."
 msgstr "在 Fib 工具栏上点「价位」选择它的价位，并可把任何绘图的样式存为模板。"
+
+msgid "Choose a device"
+msgstr "选择设备"
 
 msgid "Choose a scripts folder"
 msgstr "选择脚本文件夹"
@@ -1391,6 +1406,9 @@ msgstr "连接中"
 msgid "Connecting directly until it's back. Check that it's running, or set a proxy in Settings → Data providers."
 msgstr "恢复之前将直接连接。请检查它是否在运行，或在 设置 → 数据提供商 中设置代理。"
 
+msgid "Connecting to {name}"
+msgstr "正在连接 {name}"
+
 msgid "Connection dropped, trying again"
 msgstr "连接已中断，正在重试"
 
@@ -1459,6 +1477,10 @@ msgid "Couldn't check. Make sure you are connected to the internet."
 msgstr "无法检查。请确认已连接互联网。"
 
 #, message
+msgid "Couldn't connect to {name}. Check that both are on the same network, then try again."
+msgstr "无法连接到 {name}。请确认两台设备在同一网络中，然后重试。"
+
+#, message
 msgid "Couldn't connect. Check your internet connection."
 msgstr "无法连接。请检查网络连接。"
 
@@ -1496,6 +1518,10 @@ msgstr "无法在这台电脑上生成代码。"
 #, message
 msgid "Couldn't make the folder: {e}"
 msgstr "无法创建文件夹：{e}"
+
+#, message
+msgid "Couldn't make this device's key."
+msgstr "无法创建此设备的密钥。"
 
 #, message
 msgid "Couldn't move it: {e}"
@@ -1584,6 +1610,9 @@ msgstr "无法更新：{0}。点击重试。"
 #, message
 msgid "Couldn't update: {e}"
 msgstr "无法更新：{e}"
+
+msgid "Couldn't use the local network."
+msgstr "无法使用本地网络。"
 
 msgid "Count in the index"
 msgstr "计入指数"
@@ -1729,6 +1758,9 @@ msgstr "12月"
 
 msgid "December"
 msgstr "十二月"
+
+msgid "Decline"
+msgstr "拒绝"
 
 msgid "Declined"
 msgstr "已拒绝"
@@ -2332,6 +2364,9 @@ msgstr "筛选"
 msgid "Find files: {0}"
 msgstr "查找文件：{0}"
 
+msgid "Findable by trusted devices"
+msgstr "允许受信任的设备发现"
+
 msgid "First trade"
 msgstr "首笔交易"
 
@@ -2373,6 +2408,9 @@ msgstr "预测与测量工具"
 
 msgid "Forex"
 msgstr "外汇"
+
+msgid "Forget"
+msgstr "移除"
 
 msgid "Forward one bar"
 msgstr "前进一根 K 线"
@@ -2462,6 +2500,9 @@ msgstr "几何图形"
 
 msgid "Get an alert when a price moves by a percentage within a few bars, or set one alert on every symbol in a watchlist. Pick Change in % or Every symbol in."
 msgstr "价格在几根 K 线内涨跌达到某个百分比时提醒你，或为自选列表中的每个品种设一个警报。选择“涨跌幅 (%)”，或在品种处选一个自选列表。"
+
+msgid "Getting your data ready"
+msgstr "正在准备你的数据"
 
 msgid "GitHub couldn't be reached. Check your connection and try again."
 msgstr "无法连接 GitHub。请检查网络连接后重试。"
@@ -3210,6 +3251,9 @@ msgstr "已查看 {0}"
 msgid "Looked up indicators"
 msgstr "已查找指标"
 
+msgid "Looking for nearby devices"
+msgstr "正在查找附近的设备"
+
 msgid "Looking for your other device"
 msgstr "正在寻找另一台设备"
 
@@ -3771,6 +3815,9 @@ msgstr "新建账户"
 msgid "New chat"
 msgstr "新对话"
 
+msgid "New device? On it, open Export and import → Import → Receive."
+msgstr "新设备？请在该设备上打开 导出与导入 → 导入 → 接收。"
+
 msgid "New folder"
 msgstr "新建文件夹"
 
@@ -3882,6 +3929,9 @@ msgstr "暂无指数"
 
 msgid "No lists match"
 msgstr "没有匹配的列表"
+
+msgid "No longer visible"
+msgstr "已不再可见"
 
 msgid "No matches"
 msgstr "没有匹配项"
@@ -4107,6 +4157,9 @@ msgstr "在图表上"
 
 msgid "On the line"
 msgstr "线上"
+
+msgid "On your other device, open Export and import → Send to another device."
+msgstr "在另一台设备上打开 导出与导入 → 发送到另一台设备。"
 
 msgid "OnBalanceVolume"
 msgstr "能量潮 (OBV)"
@@ -4354,6 +4407,12 @@ msgstr ""
 
 msgid "Paid between longs and shorts at the countdown's end. Positive: longs pay shorts."
 msgstr "倒计时结束时在多空之间支付。为正时多头付给空头。"
+
+msgid "Pair"
+msgstr "配对"
+
+msgid "Pair with {name}?"
+msgstr "与 {name} 配对？"
 
 msgid "Paper Trading"
 msgstr "模拟交易"
@@ -5071,6 +5130,9 @@ msgstr "敬老日"
 msgid "Restart Opentern"
 msgstr "重启 Opentern"
 
+msgid "Restarting"
+msgstr "正在重启"
+
 msgid "Restore factory defaults"
 msgstr "恢复出厂默认值"
 
@@ -5292,6 +5354,9 @@ msgstr "已保存 {file}。"
 msgid "Saved."
 msgstr "已保存。"
 
+msgid "Saving a backup"
+msgstr "正在保存备份"
+
 msgid "Scale and more"
 msgstr "刻度及更多"
 
@@ -5427,11 +5492,17 @@ msgstr "发送到"
 msgid "Send to another device"
 msgstr "发送到另一台设备"
 
+msgid "Sending to {name}"
+msgstr "正在发送到 {name}"
+
 msgid "Sending to {peer}"
 msgstr "正在发送到 {peer}"
 
 msgid "Sending…"
 msgstr "正在发送…"
+
+msgid "Sent to {name}"
+msgstr "已发送到 {name}"
 
 msgid "Sent to {peer}"
 msgstr "已发送到 {peer}"
@@ -6472,6 +6543,18 @@ msgstr "真实波幅"
 msgid "True Strength Index"
 msgstr "真实强弱指数"
 
+msgid "Trust"
+msgstr "信任"
+
+msgid "Trust {peer}?"
+msgstr "信任 {peer}？"
+
+msgid "Trusted devices on this network can send to this one while Opentern is open. Nothing else can see it."
+msgstr "Opentern 打开时，此网络上受信任的设备可以发送到这里。其他设备都看不到它。"
+
+msgid "Trusted {when}"
+msgstr "{when} 起受信任"
+
 msgid "Try again"
 msgstr "重试"
 
@@ -6642,6 +6725,9 @@ msgstr "使用指数均线"
 msgid "Use Google's Antigravity CLI beside Claude and Codex. It runs your own agy with your own sign-in, sees the chart and uses the same tools."
 msgstr "在 Claude 和 Codex 旁使用 Google 的 Antigravity CLI。它用你自己的登录运行你自己的 agy，能看到图表并使用相同的工具。"
 
+msgid "Use an OTP instead"
+msgstr "改用一次性验证码"
+
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "请使用类似 socks5://127.0.0.1:7890 或 http://127.0.0.1:7890 的地址"
 
@@ -6745,6 +6831,9 @@ msgstr "按周期显示"
 msgid "Visible Average Price"
 msgstr "可见平均价"
 
+msgid "Visible as {0}"
+msgstr "显示为 {0}"
+
 msgid "Vol {0}"
 msgstr "成交量 {0}"
 
@@ -6795,6 +6884,15 @@ msgstr "正在等待另一台设备"
 
 msgid "Waiting for your answer"
 msgstr "正在等待你的回答"
+
+msgid "Waiting for {name}"
+msgstr "正在等待 {name}"
+
+msgid "Waiting for {name} to accept"
+msgstr "正在等待 {name} 接受"
+
+msgid "Waiting for {peer}"
+msgstr "正在等待 {peer}"
 
 msgid "Waiting to buy"
 msgstr "等待买入"
@@ -7475,6 +7573,13 @@ msgstr "剩余 {left}"
 msgid "{m}-minute limit"
 msgstr "{m} 分钟限额"
 
+msgid "{name} declined"
+msgstr "{name} 已拒绝"
+
+#, message
+msgid "{name} didn't trust this device."
+msgstr "{name} 未信任此设备。"
+
 #, message
 msgid "{name} isn't signed in. Run {cmd} in a terminal once to sign in, then try again."
 msgstr "{name} 未登录。请在终端运行一次 {cmd} 登录，然后重试。"
@@ -7527,6 +7632,9 @@ msgstr "{n}{plus} 年"
 
 msgid "{n}{plus} yrs"
 msgstr "{n}{plus} 年"
+
+msgid "{peer} stopped sending"
+msgstr "{peer} 已停止发送"
 
 msgid "{p} runs of {combos} combinations on the chart's {n} bars."
 msgstr "在图表的 {n} 根 K 线上，从 {combos} 种组合中运行 {p} 次。"

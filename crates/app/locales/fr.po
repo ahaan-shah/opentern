@@ -23,6 +23,9 @@ msgstr "« {0} » n'est pas une adresse e-mail."
 msgid "% of equity"
 msgstr "% du capital"
 
+msgid "%-d %b %Y"
+msgstr ""
+
 msgid "%B %Y"
 msgstr ""
 
@@ -279,6 +282,9 @@ msgstr "Au-dessus"
 
 msgid "Absolute"
 msgstr "Absolu"
+
+msgid "Accept and restart"
+msgstr "Accepter et redémarrer"
 
 msgid "Access token"
 msgstr "Jeton d'accès"
@@ -700,6 +706,9 @@ msgstr ""
 
 msgid "BOP"
 msgstr ""
+
+msgid "Back"
+msgstr "Retour"
 
 msgid "Back to alerts"
 msgstr "Retour aux alertes"
@@ -1165,6 +1174,9 @@ msgstr "Rechercher des mises à jour"
 msgid "Check for updates when Opentern starts"
 msgstr "Rechercher des mises à jour au démarrage d'Opentern"
 
+msgid "Check that both screens show this code."
+msgstr "Vérifiez que les deux écrans affichent ce code."
+
 #, message
 msgid "Check {0}"
 msgstr "Vérifier {0}"
@@ -1193,6 +1205,9 @@ msgstr "Fête des enfants"
 
 msgid "Choose a Fib's levels with Levels on its bar, and save any drawing's style as a template."
 msgstr "Choisissez les niveaux d'un Fib avec Niveaux dans sa barre, et enregistrez le style de n'importe quel tracé comme modèle."
+
+msgid "Choose a device"
+msgstr "Choisissez un appareil"
 
 msgid "Choose a scripts folder"
 msgstr "Choisir un dossier de scripts"
@@ -1391,6 +1406,9 @@ msgstr "Connexion"
 msgid "Connecting directly until it's back. Check that it's running, or set a proxy in Settings → Data providers."
 msgstr "Connexion directe en attendant son retour. Vérifiez qu'il fonctionne, ou indiquez un proxy dans Paramètres → Fournisseurs de données."
 
+msgid "Connecting to {name}"
+msgstr "Connexion à {name}"
+
 msgid "Connection dropped, trying again"
 msgstr "Connexion coupée, nouvelle tentative"
 
@@ -1459,6 +1477,10 @@ msgid "Couldn't check. Make sure you are connected to the internet."
 msgstr "Vérification impossible. Assurez-vous d'être connecté à internet."
 
 #, message
+msgid "Couldn't connect to {name}. Check that both are on the same network, then try again."
+msgstr "Impossible de se connecter à {name}. Vérifiez que les deux sont sur le même réseau, puis réessayez."
+
+#, message
 msgid "Couldn't connect. Check your internet connection."
 msgstr "Connexion impossible. Vérifiez votre connexion internet."
 
@@ -1496,6 +1518,10 @@ msgstr "Impossible de créer un code sur cet ordinateur."
 #, message
 msgid "Couldn't make the folder: {e}"
 msgstr "Impossible de créer le dossier : {e}"
+
+#, message
+msgid "Couldn't make this device's key."
+msgstr "Impossible de créer la clé de cet appareil."
 
 #, message
 msgid "Couldn't move it: {e}"
@@ -1584,6 +1610,9 @@ msgstr "Mise à jour impossible : {0}. Cliquez pour réessayer."
 #, message
 msgid "Couldn't update: {e}"
 msgstr "Mise à jour impossible : {e}"
+
+msgid "Couldn't use the local network."
+msgstr "Impossible d'utiliser le réseau local."
 
 msgid "Count in the index"
 msgstr "Compter dans l'indice"
@@ -1729,6 +1758,9 @@ msgstr "déc."
 
 msgid "December"
 msgstr "décembre"
+
+msgid "Decline"
+msgstr "Refuser"
 
 msgid "Declined"
 msgstr "Refusé"
@@ -2332,6 +2364,9 @@ msgstr "Filtrer"
 msgid "Find files: {0}"
 msgstr "Chercher des fichiers : {0}"
 
+msgid "Findable by trusted devices"
+msgstr "Visible par les appareils de confiance"
+
 msgid "First trade"
 msgstr "Premier trade"
 
@@ -2373,6 +2408,9 @@ msgstr "Outils de prévision et de mesure"
 
 msgid "Forex"
 msgstr "Forex"
+
+msgid "Forget"
+msgstr "Oublier"
 
 msgid "Forward one bar"
 msgstr "Avancer d'une barre"
@@ -2462,6 +2500,9 @@ msgstr "Formes géométriques"
 
 msgid "Get an alert when a price moves by a percentage within a few bars, or set one alert on every symbol in a watchlist. Pick Change in % or Every symbol in."
 msgstr "Soyez alerté quand un prix varie d’un pourcentage en quelques barres, ou posez une alerte sur chaque symbole d’une liste. Choisissez Variation en % ou Chaque symbole de."
+
+msgid "Getting your data ready"
+msgstr "Préparation de vos données"
 
 msgid "GitHub couldn't be reached. Check your connection and try again."
 msgstr "GitHub est injoignable. Vérifiez votre connexion et réessayez."
@@ -3210,6 +3251,9 @@ msgstr "A regardé {0}"
 msgid "Looked up indicators"
 msgstr "A cherché des indicateurs"
 
+msgid "Looking for nearby devices"
+msgstr "Recherche d'appareils à proximité"
+
 msgid "Looking for your other device"
 msgstr "Recherche de votre autre appareil"
 
@@ -3771,6 +3815,9 @@ msgstr "Nouveau compte"
 msgid "New chat"
 msgstr "Nouveau chat"
 
+msgid "New device? On it, open Export and import → Import → Receive."
+msgstr "Nouvel appareil ? Sur celui-ci, ouvrez Exporter et importer → Importer → Recevoir."
+
 msgid "New folder"
 msgstr "Nouveau dossier"
 
@@ -3882,6 +3929,9 @@ msgstr "Aucun indice"
 
 msgid "No lists match"
 msgstr "Aucune liste ne correspond"
+
+msgid "No longer visible"
+msgstr "N'est plus visible"
 
 msgid "No matches"
 msgstr "Aucun résultat"
@@ -4107,6 +4157,9 @@ msgstr "Sur le graphique"
 
 msgid "On the line"
 msgstr "Sur la ligne"
+
+msgid "On your other device, open Export and import → Send to another device."
+msgstr "Sur votre autre appareil, ouvrez Exporter et importer → Envoyer à un autre appareil."
 
 msgid "OnBalanceVolume"
 msgstr "On Balance Volume"
@@ -4354,6 +4407,12 @@ msgstr ""
 
 msgid "Paid between longs and shorts at the countdown's end. Positive: longs pay shorts."
 msgstr "Versé entre longs et shorts à la fin du compte à rebours. Positif : les longs paient les shorts."
+
+msgid "Pair"
+msgstr "Associer"
+
+msgid "Pair with {name}?"
+msgstr "Associer à {name} ?"
 
 msgid "Paper Trading"
 msgstr "Trading fictif"
@@ -5071,6 +5130,9 @@ msgstr "Jour du respect des aînés"
 msgid "Restart Opentern"
 msgstr "Redémarrer Opentern"
 
+msgid "Restarting"
+msgstr "Redémarrage"
+
 msgid "Restore factory defaults"
 msgstr "Rétablir les réglages d'usine"
 
@@ -5292,6 +5354,9 @@ msgstr "{file} enregistré."
 msgid "Saved."
 msgstr "Enregistré."
 
+msgid "Saving a backup"
+msgstr "Enregistrement d'une sauvegarde"
+
 msgid "Scale and more"
 msgstr "Échelle et plus"
 
@@ -5427,11 +5492,17 @@ msgstr "Envoyer à"
 msgid "Send to another device"
 msgstr "Envoyer à un autre appareil"
 
+msgid "Sending to {name}"
+msgstr "Envoi vers {name}"
+
 msgid "Sending to {peer}"
 msgstr "Envoi à {peer}"
 
 msgid "Sending…"
 msgstr "Envoi…"
+
+msgid "Sent to {name}"
+msgstr "Envoyé vers {name}"
 
 msgid "Sent to {peer}"
 msgstr "Envoyé à {peer}"
@@ -6472,6 +6543,18 @@ msgstr "Amplitude vraie"
 msgid "True Strength Index"
 msgstr "True Strength Index"
 
+msgid "Trust"
+msgstr "Faire confiance"
+
+msgid "Trust {peer}?"
+msgstr "Faire confiance à {peer} ?"
+
+msgid "Trusted devices on this network can send to this one while Opentern is open. Nothing else can see it."
+msgstr "Les appareils de confiance de ce réseau peuvent envoyer vers celui-ci tant qu'Opentern est ouvert. Rien d'autre ne peut le voir."
+
+msgid "Trusted {when}"
+msgstr "Fiable depuis le {when}"
+
 msgid "Try again"
 msgstr "Réessayer"
 
@@ -6642,6 +6725,9 @@ msgstr "Utiliser la moyenne exponentielle"
 msgid "Use Google's Antigravity CLI beside Claude and Codex. It runs your own agy with your own sign-in, sees the chart and uses the same tools."
 msgstr "Utilisez la CLI Antigravity de Google à côté de Claude et Codex. Elle lance votre propre agy avec votre propre connexion, voit le graphique et utilise les mêmes outils."
 
+msgid "Use an OTP instead"
+msgstr "Utiliser un code à usage unique"
+
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "Utilisez une adresse comme socks5://127.0.0.1:7890 ou http://127.0.0.1:7890"
 
@@ -6745,6 +6831,9 @@ msgstr "Visibilité selon l’intervalle"
 msgid "Visible Average Price"
 msgstr "Prix moyen visible"
 
+msgid "Visible as {0}"
+msgstr "Visible en tant que {0}"
+
 msgid "Vol {0}"
 msgstr "Vol {0}"
 
@@ -6795,6 +6884,15 @@ msgstr "En attente de l'autre appareil"
 
 msgid "Waiting for your answer"
 msgstr "En attente de votre réponse"
+
+msgid "Waiting for {name}"
+msgstr "En attente de {name}"
+
+msgid "Waiting for {name} to accept"
+msgstr "En attente de l'acceptation de {name}"
+
+msgid "Waiting for {peer}"
+msgstr "En attente de {peer}"
 
 msgid "Waiting to buy"
 msgstr "En attente d’achat"
@@ -7475,6 +7573,13 @@ msgstr "reste {left}"
 msgid "{m}-minute limit"
 msgstr "Limite de {m} minutes"
 
+msgid "{name} declined"
+msgstr "{name} a refusé"
+
+#, message
+msgid "{name} didn't trust this device."
+msgstr "{name} n'a pas fait confiance à cet appareil."
+
 #, message
 msgid "{name} isn't signed in. Run {cmd} in a terminal once to sign in, then try again."
 msgstr "{name} n'est pas connecté. Exécutez {cmd} une fois dans un terminal pour vous connecter, puis réessayez."
@@ -7527,6 +7632,9 @@ msgstr "{n}{plus} an"
 
 msgid "{n}{plus} yrs"
 msgstr "{n}{plus} ans"
+
+msgid "{peer} stopped sending"
+msgstr "{peer} a arrêté l'envoi"
 
 msgid "{p} runs of {combos} combinations on the chart's {n} bars."
 msgstr "{p} essais de {combos} combinaisons sur les {n} barres du graphique."

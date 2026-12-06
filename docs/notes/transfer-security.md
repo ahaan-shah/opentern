@@ -50,7 +50,8 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   `'` (`quant::export::cell`; order names come from scripts); the agents'
   system prompt says tool results are data, not instructions. Links open
   only as http(s) (`may_open`); file names from symbols are sanitised; the
-  only listener is the transfer handoff while it's sharing.
+  only listeners are the code handoff while it's sharing and nearby
+  devices' (below: nothing at all until a device is paired).
 - **Fuzzing** (Nov 2026; stable Rust, no cargo-fuzz: `opentern_core::fuzzing`
   mutates JSON structure, text and bytes, catches panics, says where):
   every provider reply parser (`data/src/fuzz.rs`), Pine scripts (all of
@@ -77,7 +78,7 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   Drop it when spake2 moves to curve25519-dalek 5.1+.
 - **Permissions:** Windows Firewall and macOS Local Network ask once. `NetHelp` offers the way
   back: `handoff::firewall` runs `opentern --allow-firewall` elevated (clears the exe's block
-  rules, adds rule "Opentern transfer" for port 47811; stays after uninstalling on a per-user
+  rules, adds rule "Opentern transfer" for ports 47811 and 47812–47815; stays after uninstalling on a per-user
   install, harmless) and macOS opens its settings page. Windows CI runs the real `netsh` and
   elevation (`firewall` tests, `CI` set). Stills: `send@windows`, `notfound@mac`.
 - **Send** (`core/src/handoff.rs`): sender listens only while its code shows (TCP and UDP
@@ -89,5 +90,47 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
 - Stills: `settings:transfer` plus `transfer:import|saved|send:<code>|receive:<code>|
   review:<path>|import-now:<path>|sending:<pct>|sent|send-failed|receiving:<pct>|notfound|wrong`.
   Two windows with `send:` and `receive:` of one code run a real transfer.
-- **Future idea (not started):** AirDrop-style "nearby devices" radar instead of the
-  code; design and security notes in `docs/ideas.md`.
+
+## Nearby devices (Dec 2026)
+AirDrop-style sending without a code (`core/src/nearby.rs`, `app/src/nearby.rs`, the
+radar and Receive pages in `app/src/transfer.rs`). Export → **Send to another device**
+opens a radar of nearby Opentern apps; **Use an OTP instead** there (and on the Receive
+page) is the old code flow, unchanged. The maintainer asked for it airtight: "nothing
+of the user's PC exposed even with Opentern open". Don't weaken any of this:
+- **Pairing is deliberate.** A new device shows up only while its Import → Receive page
+  is open (`Flow::Visible`, at most `PAIR_WINDOW` = 10 min, closed after 3 declined
+  requests), like AirDrop's "Everyone for 10 minutes". Noise XX, then a four-digit code
+  from the handshake hash and two nonces; the receiver commits to its nonce first, so a
+  device in the middle can't steer both codes to match. The receiver presses **Trust**
+  (a popup over the whole app) and the sender **Pair**: both, because the sender's data
+  would otherwise go to whatever answered as "Laptop". Nothing is sent before both.
+  Both then keep each other's public key (`nearby_paired` in settings, max 16).
+- **Paired devices** skip the code and go straight to the popup's review. A probe is a
+  nonce plus an HMAC tag per paired device (key: the pair's X25519 shared secret, over
+  the nonce and the target's key): random bytes to anyone else, nothing linkable. A
+  device answers only a tag meant for it, its name and port sealed under the pair's key,
+  and only then opens TCP for `KNOCK` (60 s) to that address alone. The connection is
+  Noise IK with both keys pinned: an unpaired key gets no reply at all. The popup shows
+  only after the first sealed message (a replayed handshake gets nothing).
+- **Nothing listens** on a fresh install, or with **Findable by trusted devices** off
+  (Import page, with the paired list and Forget): `App::poll_nearby` runs the service
+  only for (findable and a paired device) or the Receive page, and dropping it closes
+  every socket. One window per workspace (the app lock). Each Opentern on a computer
+  takes its own UDP port from 47812 (four), exclusively: a shared port hands a packet to
+  one socket only, and broadcast/multicast don't loop back on every machine (they don't
+  on the maintainer's), so the radar asks all four.
+- **Every import still needs Accept and restart** (Merge or Replace, the Python and
+  webhook warnings): the file is untrusted input whoever sent it, as above. A declined
+  or abandoned file is deleted (`transfer::nearby_file`). The sender sees Sent only
+  after Accept.
+- **The device key** is `<workspace>/device-key` (hex X25519, owner-only, made on first
+  use; never exported or sent). A damaged one is replaced (devices pair again).
+- Bounds: probes read ≤ 20/s and replies ≤ 50/s, ≤ 32 devices on a radar, one transfer at
+  a time, `HANDSHAKE_LIMIT` until the handshake is done, 2 min to press Trust/Pair, 15
+  min to Accept. Fuzzed: both packet parsers.
+- Tests: `core` (`nearby::tests`: pairing, paired sends, strangers get no answer and no
+  port, a stranger after a paired device's knock, replay, both sides declining, two on
+  one computer) and two real apps in `transfer::tests::nearby_*`. **Not yet run between
+  two real machines.**
+- Stills: `transfer:radar|pair|waiting|declined|visible|devices`, `nearby:trust|receiving|
+  review:<file>` (the popup).

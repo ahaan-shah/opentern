@@ -12,6 +12,7 @@ use crate::widgets::{self, Kind};
 use crossbeam_channel::{Receiver, bounded};
 use egui::{Align2, Color32, CornerRadius, Rect, Sense, Stroke, Ui, pos2, vec2};
 use opentern_core::handoff::{self, Find, Job, RecvError, RecvEvent, SendEvent};
+use opentern_core::nearby::{self, Nearby, Outgoing};
 use opentern_core::transfer::{self, Item, Manifest, Mode};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -64,7 +65,7 @@ struct CodeEntry {
     focus: bool,
 }
 
-struct Review {
+pub(crate) struct Review {
     path: PathBuf,
     /// Where it came from: a device's or a file's name.
     source: String,
@@ -74,6 +75,9 @@ struct Review {
     picks: BTreeMap<Item, bool>,
     mode: Mode,
     staging: Option<Receiver<Result<(), String>>>,
+    /// Staged: the app is restarting. The buttons stay off from the first
+    /// press until then, so a second press can't start it again.
+    restarting: bool,
     error: Option<String>,
 }
 
@@ -87,6 +91,42 @@ enum Flow {
     Send(Box<Sending>),
     Code(Box<CodeEntry>),
     Review(Box<Review>),
+    /// Looking for nearby devices to send to.
+    Radar(Box<Radar>),
+    /// Open to new devices: they can find this one and ask to pair.
+    Visible,
+}
+
+/// The radar and, once a device is picked, the send to it.
+struct Radar {
+    job: Option<Job<Vec<Nearby>>>,
+    devices: Vec<Nearby>,
+    /// The file is being made.
+    prepared: Option<Receiver<Result<(), String>>>,
+    error: Option<String>,
+    out: Option<Out>,
+}
+
+struct Out {
+    to: Nearby,
+    send: Option<Outgoing>,
+    phase: OutPhase,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum OutPhase {
+    Connecting,
+    /// A new device: the code, and whether Pair has been pressed.
+    Code {
+        code: String,
+        paired: bool,
+    },
+    Sending(f32),
+    /// The file is there; the other side is looking at it.
+    Delivered,
+    Accepted,
+    Declined,
+    Failed(String),
 }
 
 /// The way out when the system stands between two devices: both prompts
@@ -245,7 +285,7 @@ fn recv_message(e: &RecvError) -> String {
 }
 
 /// A plain sentence in the page's quiet style.
-fn line(ui: &mut Ui, t: &Theme, text: impl Into<String>) {
+pub(crate) fn line(ui: &mut Ui, t: &Theme, text: impl Into<String>) {
     ui.label(
         egui::RichText::new(text.into())
             .font(theme::regular(12.5))
@@ -367,6 +407,70 @@ impl Transfer {
         }));
     }
 
+    /// Whether the Receive page is up (the app is then open to new devices).
+    pub(crate) fn visible(&self) -> bool {
+        matches!(self.flow, Flow::Visible)
+    }
+
+    pub(crate) fn start_visible(&mut self, app: &mut App) {
+        self.error = None;
+        self.view = View::Import;
+        app.nearby.pairing_closed = false;
+        app.nearby.problem = None;
+        self.flow = Flow::Visible;
+    }
+
+    /// Makes the file and starts looking for devices to send it to.
+    pub(crate) fn start_radar(&mut self, app: &mut App) {
+        self.saved = None;
+        self.error = None;
+        self.refresh(app);
+        let (tx, rx) = bounded(1);
+        let (dir, items, ctx) = (self.dir.clone(), self.selected(), app.egui_ctx.clone());
+        std::thread::spawn(move || {
+            let out = transfer::outgoing_file(&dir);
+            let r = transfer::export(&dir, &items, &out)
+                .map(|_| ())
+                .map_err(|e| msg!("Couldn't get your data ready: {e}"));
+            let _ = tx.send(r);
+            ctx.request_repaint();
+        });
+        let paired: Vec<[u8; 32]> = app.nearby_peers().iter().filter_map(|p| p.public()).collect();
+        let (job, error) = match app.nearby_identity() {
+            Some(me) => {
+                let wake = app.egui_ctx.clone();
+                let job = nearby::radar(me, paired, true, app.nearby.port, move || wake.request_repaint());
+                (Some(job), None)
+            }
+            None => (None, Some(nt!("Couldn't make this device's key.").to_string())),
+        };
+        self.flow = Flow::Radar(Box::new(Radar {
+            job,
+            devices: Vec::new(),
+            prepared: Some(rx),
+            error,
+            out: None,
+        }));
+    }
+
+    fn send_nearby(&mut self, app: &mut App, to: Nearby) {
+        let Some(me) = app.nearby_identity() else { return };
+        let Flow::Radar(r) = &mut self.flow else { return };
+        let wake = app.egui_ctx.clone();
+        let send = nearby::send(
+            me,
+            app.nearby.name.clone(),
+            to.clone(),
+            transfer::outgoing_file(&self.dir),
+            move || wake.request_repaint(),
+        );
+        r.out = Some(Out {
+            to,
+            send: Some(send),
+            phase: OutPhase::Connecting,
+        });
+    }
+
     fn stop_send(&mut self) {
         self.flow = Flow::Idle;
         let _ = std::fs::remove_file(transfer::outgoing_file(&self.dir));
@@ -401,23 +505,13 @@ impl Transfer {
 
     fn review(&mut self, path: &Path, source: String) {
         self.view = View::Import;
-        match transfer::read_manifest(path) {
-            Ok(manifest) => {
-                let picks = manifest.present().into_iter().map(|(i, _)| (i, true)).collect();
+        match Review::open(path, source) {
+            Ok(r) => {
                 self.error = None;
-                self.flow = Flow::Review(Box::new(Review {
-                    path: path.to_path_buf(),
-                    source,
-                    manifest,
-                    seen: transfer::inspect(path),
-                    picks,
-                    mode: Mode::Merge,
-                    staging: None,
-                    error: None,
-                }));
+                self.flow = Flow::Review(Box::new(r));
             }
             Err(e) => {
-                self.error = Some(e.to_string());
+                self.error = Some(e);
                 self.flow = Flow::Idle;
             }
         }
@@ -601,21 +695,70 @@ impl Transfer {
                 }
             }
             Flow::Review(r) => {
-                if let Some(rx) = &r.staging {
+                if r.staged() {
+                    app.updater.relaunch(ctx);
+                }
+            }
+            Flow::Visible => {}
+            Flow::Radar(r) => {
+                if let Some(rx) = &r.prepared {
                     match rx.try_recv() {
-                        Ok(Ok(())) => {
-                            r.staging = None;
-                            app.updater.relaunch(ctx);
-                        }
+                        Ok(Ok(())) => r.prepared = None,
                         Ok(Err(e)) => {
-                            r.staging = None;
+                            r.prepared = None;
                             r.error = Some(e);
                         }
                         Err(crossbeam_channel::TryRecvError::Disconnected) => {
-                            r.staging = None;
-                            r.error = Some(nt!("Couldn't get the import ready.").into());
+                            r.prepared = None;
+                            r.error = Some(nt!("Couldn't get your data ready.").into());
                         }
                         Err(_) => {}
+                    }
+                }
+                if let Some(list) = r.job.as_ref().and_then(|j| j.poll().pop()) {
+                    r.devices = list;
+                }
+                let events = r
+                    .out
+                    .as_ref()
+                    .and_then(|o| o.send.as_ref())
+                    .map(|s| s.job.poll())
+                    .unwrap_or_default();
+                for e in events {
+                    let Some(o) = &mut r.out else { break };
+                    match e {
+                        nearby::SendEvent::Code(code) => o.phase = OutPhase::Code { code, paired: false },
+                        nearby::SendEvent::Paired(peer) => app.nearby_keep(peer),
+                        nearby::SendEvent::Progress(p) => o.phase = OutPhase::Sending(p),
+                        nearby::SendEvent::Delivered => o.phase = OutPhase::Delivered,
+                        nearby::SendEvent::Accepted => {
+                            o.phase = OutPhase::Accepted;
+                            o.send = None;
+                        }
+                        nearby::SendEvent::Declined => {
+                            o.phase = OutPhase::Declined;
+                            o.send = None;
+                        }
+                        nearby::SendEvent::Failed(e) => {
+                            let name = o.to.name.clone();
+                            let m = match e {
+                                // Cancelled here: back to the radar.
+                                nearby::SendError::Other(m) if m.is_empty() => None,
+                                nearby::SendError::Other(m) => Some(m),
+                                nearby::SendError::Unreachable => Some(msg!(
+                                    "Couldn't connect to {name}. Check that both are on the same network, then try again."
+                                )),
+                                nearby::SendError::NotTrusted => Some(msg!("{name} didn't trust this device.")),
+                                nearby::SendError::Dropped => Some(nt!("The connection dropped. Try again.").into()),
+                            };
+                            match m {
+                                Some(m) => {
+                                    o.phase = OutPhase::Failed(m);
+                                    o.send = None;
+                                }
+                                None => r.out = None,
+                            }
+                        }
                     }
                 }
             }
@@ -640,6 +783,8 @@ impl Transfer {
             Flow::Send(_) => self.send_page(ui, app, t),
             Flow::Code(_) => self.code_page(ui, t),
             Flow::Review(_) => self.review_page(ui, app, t),
+            Flow::Radar(_) => self.radar_page(ui, app, t),
+            Flow::Visible => self.visible_page(ui, app, t),
             _ => {
                 let before = self.view;
                 widgets::segmented(
@@ -717,7 +862,7 @@ impl Transfer {
                 && any
                 && idle
             {
-                self.start_send(app, None);
+                self.start_radar(app);
             }
         });
         if let Some(path) = self.saved.clone() {
@@ -743,7 +888,7 @@ impl Transfer {
         }
     }
 
-    fn import_page(&mut self, ui: &mut Ui, app: &App, t: &Theme) {
+    fn import_page(&mut self, ui: &mut Ui, app: &mut App, t: &Theme) {
         let idle = !self.busy();
         let gap = 12.0;
         let w = ui.available_width();
@@ -828,12 +973,13 @@ impl Transfer {
             self.start_open(app);
         }
         if receive {
-            self.start_code();
+            self.start_visible(app);
         }
         if let Some(e) = self.error.clone() {
             ui.add_space(14.0);
             line(ui, t, trm(&e));
         }
+        trusted_devices(ui, app, t);
     }
 
     fn send_page(&mut self, ui: &mut Ui, app: &App, t: &Theme) {
@@ -955,6 +1101,214 @@ impl Transfer {
         }
     }
 
+    fn radar_page(&mut self, ui: &mut Ui, app: &mut App, t: &Theme) {
+        let Flow::Radar(r) = &mut self.flow else { return };
+        let mut pick = None;
+        let mut otp = false;
+        let mut close = false;
+        let mut back = false;
+        ui.vertical_centered(|ui| {
+            ui.add_space(6.0);
+            let Some(o) = &mut r.out else {
+                let ready = r.prepared.is_none() && r.error.is_none();
+                pick = radar(ui, t, &r.devices, ready);
+                ui.add_space(10.0);
+                if let Some(e) = &r.error {
+                    let w = ui.available_width().min(440.0);
+                    let e = trm(e).into_owned();
+                    ui.allocate_ui(vec2(w, 0.0), |ui| ui.vertical_centered(|ui| line(ui, t, e)));
+                } else if r.prepared.is_some() {
+                    pulse_line(ui, t, tr("Getting your data ready"));
+                } else if r.devices.is_empty() {
+                    pulse_line(ui, t, tr("Looking for nearby devices"));
+                } else {
+                    line(ui, t, tr("Choose a device"));
+                }
+                ui.add_space(6.0);
+                ui.label(
+                    egui::RichText::new(tr("New device? On it, open Export and import → Import → Receive."))
+                        .font(theme::regular(12.0))
+                        .color(t.text3),
+                );
+                ui.add_space(16.0);
+                ui.horizontal(|ui| {
+                    centered_buttons(ui, 230.0);
+                    if widgets::secondary(ui, tr("Use an OTP instead")).clicked() {
+                        otp = true;
+                    }
+                    if widgets::secondary(ui, tr("Cancel")).clicked() {
+                        close = true;
+                    }
+                });
+                if self.net.kind == NetKind::LocalNetwork {
+                    ui.add_space(10.0);
+                    self.net.show(ui, t);
+                }
+                return;
+            };
+            let name = o.to.name.clone();
+            let ends = (tr("This device"), ph::MONITOR);
+            match o.phase.clone() {
+                OutPhase::Connecting => {
+                    link(ui, t, ends, (&name, ph::MONITOR), Link::Waiting);
+                    ui.add_space(18.0);
+                    title(ui, t, &trf!("Connecting to {name}"));
+                    ui.add_space(18.0);
+                    if widgets::secondary(ui, tr("Cancel")).clicked() {
+                        back = true;
+                    }
+                }
+                OutPhase::Code { code, paired } => {
+                    link(ui, t, ends, (&name, ph::MONITOR), Link::Waiting);
+                    ui.add_space(14.0);
+                    title(ui, t, &trf!("Pair with {name}?"));
+                    ui.add_space(4.0);
+                    line(ui, t, tr("Check that both screens show this code."));
+                    ui.add_space(16.0);
+                    short_code(ui, t, &code);
+                    ui.add_space(20.0);
+                    if paired {
+                        pulse_line(ui, t, &trf!("Waiting for {name}"));
+                        ui.add_space(14.0);
+                        if widgets::secondary(ui, tr("Cancel")).clicked() {
+                            back = true;
+                        }
+                    } else {
+                        ui.horizontal(|ui| {
+                            centered_buttons(ui, 160.0);
+                            if widgets::secondary(ui, tr("Cancel")).clicked() {
+                                back = true;
+                            }
+                            if widgets::primary(ui, tr("Pair")).clicked() {
+                                if let Some(s) = &o.send {
+                                    s.pair(true);
+                                }
+                                o.phase = OutPhase::Code { code, paired: true };
+                            }
+                        });
+                    }
+                }
+                OutPhase::Sending(progress) => {
+                    link(ui, t, ends, (&name, ph::MONITOR), Link::Progress(progress));
+                    ui.add_space(18.0);
+                    title(ui, t, &trf!("Sending to {name}"));
+                    ui.add_space(6.0);
+                    line(ui, t, format!("{:.0}%", progress * 100.0));
+                    ui.add_space(18.0);
+                    if widgets::secondary(ui, tr("Cancel")).clicked() {
+                        back = true;
+                    }
+                }
+                OutPhase::Delivered => {
+                    link(ui, t, ends, (&name, ph::MONITOR), Link::Progress(1.0));
+                    ui.add_space(18.0);
+                    title(ui, t, &trf!("Waiting for {name} to accept"));
+                    ui.add_space(18.0);
+                    if widgets::secondary(ui, tr("Cancel")).clicked() {
+                        back = true;
+                    }
+                }
+                OutPhase::Accepted => {
+                    link(ui, t, ends, (&name, ph::MONITOR), Link::Done);
+                    ui.add_space(18.0);
+                    title(ui, t, &trf!("Sent to {name}"));
+                    ui.add_space(18.0);
+                    if widgets::primary(ui, tr("Done")).clicked() {
+                        close = true;
+                    }
+                }
+                OutPhase::Declined | OutPhase::Failed(_) => {
+                    link(ui, t, ends, (&name, ph::MONITOR), Link::Idle);
+                    ui.add_space(18.0);
+                    let text = match &o.phase {
+                        OutPhase::Failed(m) => trm(m).into_owned(),
+                        _ => trf!("{name} declined"),
+                    };
+                    let w = ui.available_width().min(440.0);
+                    ui.allocate_ui(vec2(w, 0.0), |ui| ui.vertical_centered(|ui| title(ui, t, &text)));
+                    ui.add_space(18.0);
+                    ui.horizontal(|ui| {
+                        centered_buttons(ui, 150.0);
+                        if widgets::primary(ui, tr("Back")).clicked() {
+                            back = true;
+                        }
+                        if widgets::secondary(ui, tr("Close")).clicked() {
+                            close = true;
+                        }
+                    });
+                }
+            }
+        });
+        if let Some(i) = pick
+            && let Flow::Radar(r) = &self.flow
+            && let Some(to) = r.devices.get(i).cloned()
+        {
+            self.send_nearby(app, to);
+        }
+        if back && let Flow::Radar(r) = &mut self.flow {
+            // Dropping the send cancels it.
+            r.out = None;
+        }
+        if otp {
+            self.start_send(app, None);
+        } else if close {
+            self.stop_send();
+        }
+    }
+
+    fn visible_page(&mut self, ui: &mut Ui, app: &mut App, t: &Theme) {
+        let mut otp = false;
+        let mut cancel = false;
+        let mut again = false;
+        let closed = app.nearby.pairing_closed;
+        ui.vertical_centered(|ui| {
+            ui.add_space(6.0);
+            radar(ui, t, &[], false);
+            ui.add_space(10.0);
+            if closed {
+                title(ui, t, tr("No longer visible"));
+            } else {
+                title(ui, t, &trf!("Visible as {}", app.nearby.name));
+                ui.add_space(4.0);
+                line(
+                    ui,
+                    t,
+                    tr("On your other device, open Export and import → Send to another device."),
+                );
+            }
+            if let Some(p) = app.nearby_problem() {
+                ui.add_space(8.0);
+                let w = ui.available_width().min(440.0);
+                ui.allocate_ui(vec2(w, 0.0), |ui| ui.vertical_centered(|ui| line(ui, t, p)));
+            }
+            ui.add_space(18.0);
+            ui.horizontal(|ui| {
+                centered_buttons(ui, if closed { 330.0 } else { 230.0 });
+                if closed && widgets::primary(ui, tr("Start again")).clicked() {
+                    again = true;
+                }
+                if widgets::secondary(ui, tr("Use an OTP instead")).clicked() {
+                    otp = true;
+                }
+                if widgets::secondary(ui, tr("Cancel")).clicked() {
+                    cancel = true;
+                }
+            });
+            if self.net.kind != NetKind::None {
+                ui.add_space(10.0);
+                self.net.show(ui, t);
+            }
+        });
+        if again {
+            app.nearby.pairing_closed = false;
+        }
+        if otp {
+            self.start_code();
+        } else if cancel {
+            self.flow = Flow::Idle;
+        }
+    }
+
     fn code_page(&mut self, ui: &mut Ui, t: &Theme) {
         let (dir, device, port) = (self.dir.clone(), self.device.clone(), self.port);
         let Flow::Code(c) = &mut self.flow else { return };
@@ -1056,7 +1410,66 @@ impl Transfer {
     fn review_page(&mut self, ui: &mut Ui, app: &mut App, t: &Theme) {
         let dir = self.dir.clone();
         let Flow::Review(r) = &mut self.flow else { return };
-        let mut cancel = false;
+        if r.show(ui, app, t, &dir, tr("Import and restart"), tr("Cancel")) {
+            self.flow = Flow::Idle;
+            let _ = std::fs::remove_file(transfer::incoming_file(&self.dir));
+        }
+    }
+}
+
+impl Review {
+    /// A file to look at before importing it, or why it can't be.
+    pub(crate) fn open(path: &Path, source: String) -> Result<Review, String> {
+        let manifest = transfer::read_manifest(path).map_err(|e| e.to_string())?;
+        let picks = manifest.present().into_iter().map(|(i, _)| (i, true)).collect();
+        Ok(Review {
+            path: path.to_path_buf(),
+            source,
+            manifest,
+            seen: transfer::inspect(path),
+            picks,
+            mode: Mode::Merge,
+            staging: None,
+            restarting: false,
+            error: None,
+        })
+    }
+
+    /// True once the import is staged (the app then restarts).
+    pub(crate) fn staged(&mut self) -> bool {
+        let Some(rx) = &self.staging else { return false };
+        match rx.try_recv() {
+            Ok(Ok(())) => {
+                self.staging = None;
+                self.restarting = true;
+                return true;
+            }
+            Ok(Err(e)) => {
+                self.staging = None;
+                self.error = Some(e);
+            }
+            Err(crossbeam_channel::TryRecvError::Disconnected) => {
+                self.staging = None;
+                self.error = Some(nt!("Couldn't get the import ready.").into());
+            }
+            Err(_) => {}
+        }
+        false
+    }
+
+    /// What's in the file, the choices, and the two buttons. True when
+    /// `cancel` was pressed.
+    pub(crate) fn show(
+        &mut self,
+        ui: &mut Ui,
+        app: &mut App,
+        t: &Theme,
+        dir: &Path,
+        accept: &str,
+        cancel: &str,
+    ) -> bool {
+        let r = self;
+        let mut cancelled = false;
         ui.label(
             egui::RichText::new(trf!("Import from {}", r.source))
                 .font(theme::semibold(15.0))
@@ -1139,27 +1552,35 @@ impl Transfer {
             line(ui, t, tr("Opentern is open in another window. Close it, then import."));
         }
         ui.add_space(16.0);
-        let staging = r.staging.is_some();
+        let staging = r.staging.is_some() || r.restarting;
         let any = r.picks.values().any(|on| *on);
         let can = any && !staging && !other_window;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
             let (kind, label) = match (r.mode, staging) {
                 (_, true) => (Kind::Primary, tr("Importing")),
-                (Mode::Merge, _) => (Kind::Primary, tr("Import and restart")),
+                (Mode::Merge, _) => (Kind::Primary, accept),
                 (Mode::Replace, _) => (Kind::Danger, tr("Replace and restart")),
             };
             if widgets::button(ui, kind, can, None, label).clicked() && can {
-                Transfer::start_staging(r, &dir, ui.ctx());
+                Transfer::start_staging(r, dir, ui.ctx());
             }
-            if widgets::button(ui, Kind::Secondary, !staging, None, tr("Cancel")).clicked() && !staging {
-                cancel = true;
+            if widgets::button(ui, Kind::Secondary, !staging, None, cancel).clicked() && !staging {
+                cancelled = true;
+            }
+            // What it's doing, from the first press to the restart.
+            if staging {
+                ui.add_space(6.0);
+                ui.add(egui::Spinner::new().size(13.0).color(t.text3));
+                let what = if r.restarting {
+                    tr("Restarting")
+                } else {
+                    tr("Saving a backup")
+                };
+                line(ui, t, what);
             }
         });
-        if cancel {
-            self.flow = Flow::Idle;
-            let _ = std::fs::remove_file(transfer::incoming_file(&self.dir));
-        }
+        cancelled
     }
 }
 
@@ -1218,8 +1639,44 @@ impl App {
         if let Some(kind) = net {
             x.net.kind = kind;
         }
+        let sample = |name: &str, paired: bool| Nearby {
+            name: name.into(),
+            addr: std::net::SocketAddr::from(([192, 168, 1, 20], nearby::PORT)),
+            paired: paired.then_some([7; 32]),
+            session: name.into(),
+        };
         match head {
             "import" => x.view = View::Import,
+            // Two paired devices listed under Import.
+            "devices" => {
+                x.view = View::Import;
+                self.nearby_keep(nearby::Peer::new("Laptop", [7; 32]));
+                self.nearby_keep(nearby::Peer::new("Office PC", [9; 32]));
+            }
+            "visible" => x.start_visible(self),
+            "radar" | "pair" | "waiting" | "declined" => {
+                let devices = vec![sample("Laptop", true), sample("Office PC", false)];
+                let out = match head {
+                    "pair" => Some(OutPhase::Code {
+                        code: "4821".into(),
+                        paired: false,
+                    }),
+                    "waiting" => Some(OutPhase::Delivered),
+                    "declined" => Some(OutPhase::Declined),
+                    _ => None,
+                };
+                x.flow = Flow::Radar(Box::new(Radar {
+                    job: None,
+                    out: out.map(|phase| Out {
+                        to: devices[1].clone(),
+                        send: None,
+                        phase,
+                    }),
+                    devices,
+                    prepared: None,
+                    error: None,
+                }));
+            }
             "saved" => x.saved = Some(self.store.dir().join("opentern-export.opentern")),
             "send" => x.start_send(self, Some(if arg.is_empty() { "482193".into() } else { arg })),
             // The code's copy button as it looks once pressed.
@@ -1279,12 +1736,12 @@ impl App {
 
 // --------------------------------------------------------------------- pieces
 
-fn title(ui: &mut Ui, t: &Theme, text: &str) {
+pub(crate) fn title(ui: &mut Ui, t: &Theme, text: &str) {
     ui.label(egui::RichText::new(text).font(theme::semibold(16.0)).color(t.text));
 }
 
 /// Pads a horizontal row so `width` of buttons sits in its middle.
-fn centered_buttons(ui: &mut Ui, width: f32) {
+pub(crate) fn centered_buttons(ui: &mut Ui, width: f32) {
     ui.spacing_mut().item_spacing.x = 8.0;
     ui.add_space(((ui.available_width() - width) / 2.0).max(0.0));
 }
@@ -1397,7 +1854,7 @@ fn pick_list(ui: &mut Ui, t: &Theme, rows: &[(Item, usize)], picks: &mut BTreeMa
 
 /// How the line between the two devices looks.
 #[derive(Clone, Copy, PartialEq)]
-enum Link {
+pub(crate) enum Link {
     Idle,
     Waiting,
     Progress(f32),
@@ -1406,7 +1863,7 @@ enum Link {
 
 /// Two devices with dots between them: a pulse travels while waiting, the
 /// dots fill with the transfer, a check when it's done.
-fn link(ui: &mut Ui, t: &Theme, from: (&str, &str), to: (&str, &str), state: Link) {
+pub(crate) fn link(ui: &mut Ui, t: &Theme, from: (&str, &str), to: (&str, &str), state: Link) {
     let w = ui.available_width().min(340.0);
     let (rect, _) = ui.allocate_exact_size(vec2(w, 92.0), Sense::hover());
     let p = ui.painter();
@@ -1508,7 +1965,7 @@ fn copy_button(ui: &mut Ui, t: &Theme, code: &str, rect: Rect) {
 }
 
 /// A status with a slowly breathing dot.
-fn pulse_line(ui: &mut Ui, t: &Theme, text: &str) {
+pub(crate) fn pulse_line(ui: &mut Ui, t: &Theme, text: &str) {
     let g = ui
         .painter()
         .layout_no_wrap(text.to_string(), theme::regular(12.5), t.text2);
@@ -1521,6 +1978,182 @@ fn pulse_line(ui: &mut Ui, t: &Theme, text: &str) {
     );
     ui.painter()
         .galley(pos2(r.left() + 16.0, r.center().y - g.size().y / 2.0), g, t.text2);
+}
+
+/// The four digits both screens show while pairing: to compare, not type.
+pub(crate) fn short_code(ui: &mut Ui, t: &Theme, code: &str) {
+    let n = code.chars().count();
+    let width = BOX.x * n as f32 + BOX_GAP * n.saturating_sub(1) as f32;
+    let (rect, _) = ui.allocate_exact_size(vec2(width, BOX.y), Sense::hover());
+    let p = ui.painter();
+    for (i, c) in code.chars().enumerate() {
+        let b = Rect::from_min_size(pos2(rect.left() + i as f32 * (BOX.x + BOX_GAP), rect.top()), BOX);
+        p.rect(
+            b,
+            CornerRadius::same(10),
+            t.card,
+            Stroke::new(1.0, t.border),
+            egui::StrokeKind::Inside,
+        );
+        p.text(
+            b.center(),
+            Align2::CENTER_CENTER,
+            c.to_string(),
+            theme::semibold(24.0),
+            t.text,
+        );
+    }
+}
+
+/// This device in the middle with rings going out from it, and the devices
+/// found around it. Returns the one clicked.
+fn radar(ui: &mut Ui, t: &Theme, devices: &[Nearby], enabled: bool) -> Option<usize> {
+    let w = ui.available_width().min(460.0);
+    let (rect, _) = ui.allocate_exact_size(vec2(w, 250.0), Sense::hover());
+    let p = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
+    let c = rect.center() - vec2(0.0, 6.0);
+    let reach = (rect.height() / 2.0).min(rect.width() / 2.0) - 4.0;
+    let time = ui.input(|i| i.time) as f32;
+    for r in [reach * 0.5, reach * 0.92] {
+        p.circle_stroke(c, r, Stroke::new(1.0, t.border.gamma_multiply(0.6)));
+    }
+    // Rings going out, slowly.
+    for k in 0..3 {
+        let f = (time / 3.2 + k as f32 / 3.0).fract();
+        let r = 28.0 + f * (reach - 28.0);
+        p.circle_stroke(c, r, Stroke::new(1.2, motion::with_alpha(t.accent, (1.0 - f) * 0.45)));
+    }
+    p.circle(c, 26.0, t.card, Stroke::new(1.0, t.border));
+    p.text(c, Align2::CENTER_CENTER, ph::MONITOR, theme::regular(24.0), t.text2);
+    let mut picked = None;
+    let n = devices.len();
+    for (i, d) in devices.iter().enumerate() {
+        // Evenly round the ring: one on the right, two either side, three
+        // as a triangle and so on.
+        let a = if n == 1 {
+            0.0
+        } else {
+            -std::f32::consts::FRAC_PI_2 + (i as f32 + 0.5) * std::f32::consts::TAU / n as f32
+        };
+        let at = c + vec2(a.cos(), a.sin()) * reach * 0.68;
+        let hit = Rect::from_center_size(at + vec2(0.0, 10.0), vec2(112.0, 76.0));
+        let id = ui.id().with(("nearby-device", &d.session));
+        let resp = ui.interact(hit, id, if enabled { Sense::click() } else { Sense::hover() });
+        let resp = if enabled {
+            resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+        } else {
+            resp
+        };
+        #[cfg(test)]
+        ui.ctx()
+            .data_mut(|x| x.insert_temp(egui::Id::new(("radar-device", d.name.as_str())), hit));
+        let hov = motion::hover(&resp) * f32::from(u8::from(enabled));
+        let p = ui.painter();
+        p.circle(
+            at,
+            24.0,
+            motion::lerp_color(t.card, t.accent_soft(), hov),
+            Stroke::new(1.0, motion::lerp_color(t.border, t.accent, hov)),
+        );
+        p.text(
+            at,
+            Align2::CENTER_CENTER,
+            ph::MONITOR,
+            theme::regular(22.0),
+            motion::lerp_color(t.text2, t.accent, hov),
+        );
+        if d.paired.is_some() {
+            let b = at + vec2(17.0, 17.0);
+            p.circle_filled(b, 8.0, t.popup());
+            p.text(
+                b,
+                Align2::CENTER_CENTER,
+                ph::SHIELD_CHECK,
+                theme::regular(13.0),
+                t.accent,
+            );
+        }
+        let g = p.layout_no_wrap(d.name.clone(), theme::regular(12.0), t.text2);
+        let slot = Rect::from_center_size(pos2(at.x, at.y + 38.0), vec2(108.0, 18.0));
+        let pos = pos2(
+            (at.x - g.size().x / 2.0).max(slot.left()),
+            slot.center().y - g.size().y / 2.0,
+        );
+        p.with_clip_rect(slot.intersect(p.clip_rect())).galley(pos, g, t.text2);
+        if resp.clicked() {
+            picked = Some(i);
+        }
+    }
+    // Only while this shows: idle screens cost nothing.
+    ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
+    picked
+}
+
+/// The paired devices, with the switch that lets them find this one.
+fn trusted_devices(ui: &mut Ui, app: &mut App, t: &Theme) {
+    let peers = app.nearby_peers().to_vec();
+    if peers.is_empty() {
+        return;
+    }
+    ui.add_space(22.0);
+    let mut on = app.nearby.findable;
+    let resp = widgets::checkbox(ui, &mut on, tr("Findable by trusted devices")).on_hover_text(tr(
+        "Trusted devices on this network can send to this one while Opentern is open. Nothing else can see it.",
+    ));
+    if resp.changed() {
+        app.nearby_set_findable(on);
+    }
+    ui.add_space(8.0);
+    let w = ui.available_width();
+    let row_h = 40.0;
+    let (card, _) = ui.allocate_exact_size(vec2(w, peers.len() as f32 * row_h + 8.0), Sense::hover());
+    ui.painter().rect(
+        card,
+        CornerRadius::same(12),
+        t.card,
+        Stroke::new(1.0, t.border.gamma_multiply(0.7)),
+        egui::StrokeKind::Inside,
+    );
+    let mut forget = None;
+    for (i, peer) in peers.iter().enumerate() {
+        let r = Rect::from_min_size(
+            pos2(card.left() + 6.0, card.top() + 4.0 + i as f32 * row_h),
+            vec2(card.width() - 12.0, row_h),
+        );
+        let p = ui.painter();
+        p.text(
+            pos2(r.left() + 22.0, r.center().y),
+            Align2::CENTER_CENTER,
+            ph::MONITOR,
+            theme::regular(15.0),
+            t.text2,
+        );
+        p.text(
+            pos2(r.left() + 42.0, r.center().y),
+            Align2::LEFT_CENTER,
+            &peer.name,
+            theme::regular(13.0),
+            t.text,
+        );
+        let when = jiff::Timestamp::from_millisecond(peer.added)
+            .map(|ts| crate::i18n::date(&ts.to_zoned(jiff::tz::TimeZone::system()), "%-d %b %Y"))
+            .unwrap_or_default();
+        p.text(
+            pos2(r.right() - 44.0, r.center().y),
+            Align2::RIGHT_CENTER,
+            trf!("Trusted {when}"),
+            theme::regular(12.0),
+            t.text3,
+        );
+        let b = Rect::from_center_size(pos2(r.right() - 18.0, r.center().y), vec2(28.0, 28.0));
+        let mut c = ui.new_child(egui::UiBuilder::new().max_rect(b).id_salt(("forget", &peer.key)));
+        if widgets::tool_button(&mut c, t, ph::TRASH, tr("Forget"), false, 28.0).clicked() {
+            forget = Some(peer.key.clone());
+        }
+    }
+    if let Some(key) = forget {
+        app.nearby_forget(&key);
+    }
 }
 
 const BOX: egui::Vec2 = vec2(44.0, 54.0);
@@ -1617,6 +2250,8 @@ mod tests {
     use std::sync::atomic::{AtomicU16, Ordering};
 
     static NEXT_PORT: AtomicU16 = AtomicU16::new(48700);
+    /// Nearby devices take up to `nearby::PORTS` from theirs.
+    static NEARBY_PORT: AtomicU16 = AtomicU16::new(48900);
 
     fn with_page<R>(d: &mut Driver, f: impl FnOnce(&mut Transfer, &mut App) -> R) -> R {
         let mut page = d.app.settings.take().expect("settings open");
@@ -1732,6 +2367,15 @@ mod tests {
             |x| matches!(&x.flow, Flow::Review(r) if r.staging.is_none()),
         );
         assert!(to.app.updater.relaunching(), "the app restarts itself");
+        // Until it does, it says so, and another press does nothing.
+        let texts = to.texts().join("\n");
+        assert!(texts.contains("Restarting"), "{texts}");
+        press(&mut to, "Importing");
+        to.frame(Vec::new());
+        assert!(
+            matches!(&to.app.settings.as_ref().unwrap().transfer.as_ref().unwrap().flow,
+            Flow::Review(r) if r.staging.is_none() && r.restarting)
+        );
         let dir = to.dir.clone();
         assert!(transfer::pending(&dir));
 
@@ -1853,6 +2497,162 @@ mod tests {
         assert_eq!(reopened.app.active_list, 1);
         assert_eq!(reopened.app.layout_name, "Desktop layout");
         assert!(reopened.app.scripts_dir().join("mine.pine").exists());
+    }
+
+    /// Runs frames on both until `f` says so.
+    fn both(a: &mut Driver, b: &mut Driver, what: &str, f: impl Fn(&Driver, &Driver) -> bool) {
+        let start = std::time::Instant::now();
+        loop {
+            a.frame(Vec::new());
+            b.frame(Vec::new());
+            if f(a, b) {
+                return;
+            }
+            assert!(start.elapsed().as_secs() < 40, "timed out waiting for: {what}");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+
+    fn press(d: &mut Driver, text: &str) {
+        let r = d
+            .text_rect(text)
+            .unwrap_or_else(|| panic!("no {text:?} in {:?}", d.texts()));
+        d.click(r.center());
+        d.frame(Vec::new());
+    }
+
+    fn radar_state(d: &Driver) -> Option<&Radar> {
+        match &d.app.settings.as_ref()?.transfer.as_ref()?.flow {
+            Flow::Radar(r) => Some(r),
+            _ => None,
+        }
+    }
+
+    fn found(d: &Driver, name: &str, paired: bool) -> bool {
+        radar_state(d).is_some_and(|r| {
+            r.prepared.is_none() && r.devices.iter().any(|x| x.name == name && x.paired.is_some() == paired)
+        })
+    }
+
+    fn out_phase(d: &Driver) -> Option<OutPhase> {
+        radar_state(d).and_then(|r| r.out.as_ref()).map(|o| o.phase.clone())
+    }
+
+    fn popup(d: &Driver) -> Option<&crate::nearby::Phase> {
+        d.app.nearby.popup.as_ref().map(|p| &p.phase)
+    }
+
+    fn click_device(d: &mut Driver, name: &str) {
+        d.frame(Vec::new());
+        let r = d
+            .app
+            .egui_ctx
+            .data(|x| x.get_temp::<Rect>(egui::Id::new(("radar-device", name))))
+            .expect("device drawn");
+        d.click(r.center());
+        d.frame(Vec::new());
+    }
+
+    /// Two real apps over a socket: pairing a new device (both press, the
+    /// codes match), then sending again with no code at all.
+    #[test]
+    fn nearby_pairing_then_sending_straight_to_the_popup() {
+        use crate::nearby::Phase;
+        let port = NEARBY_PORT.fetch_add(nearby::PORTS, Ordering::Relaxed);
+        let mut from = Driver::new("nearby-from");
+        let mut to = Driver::new("nearby-to");
+        seed(&mut from);
+        for (d, name) in [(&mut from, "desktop"), (&mut to, "laptop")] {
+            d.app.nearby.enabled = true;
+            d.app.nearby.port = port;
+            d.app.nearby.name = name.into();
+        }
+        // Nothing paired and no Receive page: nothing listens.
+        both(&mut from, &mut to, "a pass", |_, _| true);
+        assert!(!to.app.nearby_running() && !from.app.nearby_running());
+
+        open_page(&mut to);
+        with_page(&mut to, |x, app| x.start_visible(app));
+        to.frame(Vec::new());
+        assert!(to.texts().join("\n").contains("Visible as laptop"));
+        open_page(&mut from);
+        with_page(&mut from, |x, app| x.start_radar(app));
+        both(&mut from, &mut to, "the laptop on the radar", |f, _| {
+            found(f, "laptop", false)
+        });
+        click_device(&mut from, "laptop");
+        both(&mut from, &mut to, "both codes", |f, t| {
+            matches!(out_phase(f), Some(OutPhase::Code { .. })) && matches!(popup(t), Some(Phase::Trust { .. }))
+        });
+        let Some(OutPhase::Code { code: theirs, .. }) = out_phase(&from) else {
+            panic!()
+        };
+        let Some(Phase::Trust { code: mine, .. }) = popup(&to) else {
+            panic!()
+        };
+        assert_eq!(&theirs, mine, "both screens show the same code");
+        assert!(from.texts().join("\n").contains("Pair with laptop?"));
+        assert!(to.texts().join("\n").contains("Trust desktop?"));
+        press(&mut to, "Trust");
+        press(&mut from, "Pair");
+        both(&mut from, &mut to, "the review", |_, t| {
+            matches!(popup(t), Some(Phase::Review(_)))
+        });
+        assert_eq!(from.app.nearby_peers()[0].name, "laptop");
+        assert_eq!(to.app.nearby_peers()[0].name, "desktop");
+        let texts = to.texts().join("\n");
+        assert!(texts.contains("Import from desktop"), "{texts}");
+        press(&mut to, "Accept and restart");
+        both(&mut from, &mut to, "sent and restarting", |f, t| {
+            out_phase(f) == Some(OutPhase::Accepted) && t.app.updater.relaunching()
+        });
+        assert!(from.texts().join("\n").contains("Sent to laptop"));
+        assert!(transfer::pending(&to.dir.clone()), "the import waits for the restart");
+
+        // Paired now: the laptop's page is shut and it still answers, with
+        // no code on either side, straight to what's in the file.
+        press(&mut from, "Done");
+        to.app.settings = None;
+        to.app.nearby.popup = None;
+        both(&mut from, &mut to, "a pass", |_, t| t.app.nearby_running());
+        with_page(&mut from, |x, app| x.start_radar(app));
+        both(&mut from, &mut to, "the paired laptop", |f, _| found(f, "laptop", true));
+        click_device(&mut from, "laptop");
+        both(&mut from, &mut to, "the review", |_, t| {
+            matches!(popup(t), Some(Phase::Review(_)))
+        });
+        assert!(!matches!(out_phase(&from), Some(OutPhase::Code { .. })));
+        press(&mut to, "Decline");
+        both(&mut from, &mut to, "declined", |f, _| {
+            out_phase(f) == Some(OutPhase::Declined)
+        });
+        assert!(from.texts().join("\n").contains("laptop declined"));
+        assert!(!transfer::nearby_file(&to.dir.clone()).exists(), "a declined file goes");
+
+        // Forgotten, and not findable: nothing listens any more.
+        let key = to.app.nearby_peers()[0].key.clone();
+        to.app.nearby_forget(&key);
+        both(&mut from, &mut to, "the service to stop", |_, t| {
+            !t.app.nearby_running()
+        });
+    }
+
+    #[test]
+    fn turning_findable_off_stops_listening() {
+        let mut d = Driver::new("nearby-findable");
+        d.app.nearby.enabled = true;
+        d.app.nearby.port = NEARBY_PORT.fetch_add(nearby::PORTS, Ordering::Relaxed);
+        d.app.nearby_keep(nearby::Peer::new("Laptop", [7; 32]));
+        d.frame(Vec::new());
+        assert!(d.app.nearby_running());
+        open_page(&mut d);
+        with_page(&mut d, |x, _| x.view = View::Import);
+        d.frame(Vec::new());
+        press(&mut d, "Findable by trusted devices");
+        d.frame(Vec::new());
+        assert!(!d.app.nearby.findable);
+        assert!(!d.app.nearby_running());
+        assert_eq!(d.app.store.value(crate::nearby::FINDABLE_KEY).as_deref(), Some("0"));
     }
 
     #[test]

@@ -176,6 +176,8 @@ pub struct App {
     /// notice); `None` once it has shown on this computer, or in headless,
     /// still and test runs.
     pub(crate) python_notice: Option<crate::pywatch::PyWatch>,
+    /// Nearby devices: the receiving side and its popup (`nearby.rs`).
+    pub(crate) nearby: crate::nearby::Nearby,
     /// Which proxy isn't answering, as last shown (`proxywatch`).
     pub(crate) proxy_down: Option<crate::proxywatch::Down>,
     /// Per-tool default drawing styles ("Save as default" on the drawing bar).
@@ -390,6 +392,7 @@ impl App {
             logos,
             folders,
             python_notice: None,
+            nearby: Default::default(),
             proxy_down: None,
             egui_ctx: ctx.clone(),
             draw_styles: HashMap::new(),
@@ -680,6 +683,8 @@ impl App {
                 );
             } else if let Some(what) = part.strip_prefix("transfer:") {
                 self.transfer_still(what);
+            } else if let Some(what) = part.strip_prefix("nearby:") {
+                self.nearby_still(what);
             } else if let Some(cat) = part.strip_prefix("settings") {
                 use crate::settings::Cat;
                 let cat = Cat::ALL
@@ -2900,6 +2905,8 @@ impl App {
         if here {
             self.modal(&ctx);
         }
+        // Over any dialog: a device is waiting for an answer.
+        self.nearby_popup(&ctx);
         if let Some((custom, mut c)) = self.still_colors {
             let t = self.t();
             egui::Area::new(egui::Id::new("still-colors"))
@@ -2968,6 +2975,7 @@ impl App {
         }
         self.poll_lab();
         self.poll_alerts();
+        self.poll_nearby(ctx);
         self.poll_claude();
         self.poll_overview(ctx);
         self.autosave(false);

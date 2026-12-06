@@ -46,6 +46,7 @@ mod logos;
 mod logos_bundled;
 mod motion;
 mod multi;
+mod nearby;
 mod notes;
 mod objects;
 mod onboarding;

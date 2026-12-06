@@ -23,6 +23,9 @@ msgstr ""
 msgid "% of equity"
 msgstr ""
 
+msgid "%-d %b %Y"
+msgstr ""
+
 msgid "%B %Y"
 msgstr ""
 
@@ -278,6 +281,9 @@ msgid "Above"
 msgstr ""
 
 msgid "Absolute"
+msgstr ""
+
+msgid "Accept and restart"
 msgstr ""
 
 msgid "Access token"
@@ -699,6 +705,9 @@ msgid "BBPower"
 msgstr ""
 
 msgid "BOP"
+msgstr ""
+
+msgid "Back"
 msgstr ""
 
 msgid "Back to alerts"
@@ -1165,6 +1174,9 @@ msgstr ""
 msgid "Check for updates when Opentern starts"
 msgstr ""
 
+msgid "Check that both screens show this code."
+msgstr ""
+
 #, message
 msgid "Check {0}"
 msgstr ""
@@ -1192,6 +1204,9 @@ msgid "Children's Day"
 msgstr ""
 
 msgid "Choose a Fib's levels with Levels on its bar, and save any drawing's style as a template."
+msgstr ""
+
+msgid "Choose a device"
 msgstr ""
 
 msgid "Choose a scripts folder"
@@ -1391,6 +1406,9 @@ msgstr ""
 msgid "Connecting directly until it's back. Check that it's running, or set a proxy in Settings → Data providers."
 msgstr ""
 
+msgid "Connecting to {name}"
+msgstr ""
+
 msgid "Connection dropped, trying again"
 msgstr ""
 
@@ -1459,6 +1477,10 @@ msgid "Couldn't check. Make sure you are connected to the internet."
 msgstr ""
 
 #, message
+msgid "Couldn't connect to {name}. Check that both are on the same network, then try again."
+msgstr ""
+
+#, message
 msgid "Couldn't connect. Check your internet connection."
 msgstr ""
 
@@ -1495,6 +1517,10 @@ msgstr ""
 
 #, message
 msgid "Couldn't make the folder: {e}"
+msgstr ""
+
+#, message
+msgid "Couldn't make this device's key."
 msgstr ""
 
 #, message
@@ -1583,6 +1609,9 @@ msgstr ""
 
 #, message
 msgid "Couldn't update: {e}"
+msgstr ""
+
+msgid "Couldn't use the local network."
 msgstr ""
 
 msgid "Count in the index"
@@ -1728,6 +1757,9 @@ msgid "Dec"
 msgstr ""
 
 msgid "December"
+msgstr ""
+
+msgid "Decline"
 msgstr ""
 
 msgid "Declined"
@@ -2332,6 +2364,9 @@ msgstr ""
 msgid "Find files: {0}"
 msgstr ""
 
+msgid "Findable by trusted devices"
+msgstr ""
+
 msgid "First trade"
 msgstr ""
 
@@ -2372,6 +2407,9 @@ msgid "Forecasting and measurement tools"
 msgstr ""
 
 msgid "Forex"
+msgstr ""
+
+msgid "Forget"
 msgstr ""
 
 msgid "Forward one bar"
@@ -2461,6 +2499,9 @@ msgid "Geometric shapes"
 msgstr ""
 
 msgid "Get an alert when a price moves by a percentage within a few bars, or set one alert on every symbol in a watchlist. Pick Change in % or Every symbol in."
+msgstr ""
+
+msgid "Getting your data ready"
 msgstr ""
 
 msgid "GitHub couldn't be reached. Check your connection and try again."
@@ -3210,6 +3251,9 @@ msgstr ""
 msgid "Looked up indicators"
 msgstr ""
 
+msgid "Looking for nearby devices"
+msgstr ""
+
 msgid "Looking for your other device"
 msgstr ""
 
@@ -3771,6 +3815,9 @@ msgstr ""
 msgid "New chat"
 msgstr ""
 
+msgid "New device? On it, open Export and import → Import → Receive."
+msgstr ""
+
 msgid "New folder"
 msgstr ""
 
@@ -3881,6 +3928,9 @@ msgid "No indices yet"
 msgstr ""
 
 msgid "No lists match"
+msgstr ""
+
+msgid "No longer visible"
 msgstr ""
 
 msgid "No matches"
@@ -4106,6 +4156,9 @@ msgid "On the chart"
 msgstr ""
 
 msgid "On the line"
+msgstr ""
+
+msgid "On your other device, open Export and import → Send to another device."
 msgstr ""
 
 msgid "OnBalanceVolume"
@@ -4353,6 +4406,12 @@ msgid "PVT"
 msgstr ""
 
 msgid "Paid between longs and shorts at the countdown's end. Positive: longs pay shorts."
+msgstr ""
+
+msgid "Pair"
+msgstr ""
+
+msgid "Pair with {name}?"
 msgstr ""
 
 msgid "Paper Trading"
@@ -5071,6 +5130,9 @@ msgstr ""
 msgid "Restart Opentern"
 msgstr ""
 
+msgid "Restarting"
+msgstr ""
+
 msgid "Restore factory defaults"
 msgstr ""
 
@@ -5292,6 +5354,9 @@ msgstr ""
 msgid "Saved."
 msgstr ""
 
+msgid "Saving a backup"
+msgstr ""
+
 msgid "Scale and more"
 msgstr ""
 
@@ -5427,10 +5492,16 @@ msgstr ""
 msgid "Send to another device"
 msgstr ""
 
+msgid "Sending to {name}"
+msgstr ""
+
 msgid "Sending to {peer}"
 msgstr ""
 
 msgid "Sending…"
+msgstr ""
+
+msgid "Sent to {name}"
 msgstr ""
 
 msgid "Sent to {peer}"
@@ -6472,6 +6543,18 @@ msgstr ""
 msgid "True Strength Index"
 msgstr ""
 
+msgid "Trust"
+msgstr ""
+
+msgid "Trust {peer}?"
+msgstr ""
+
+msgid "Trusted devices on this network can send to this one while Opentern is open. Nothing else can see it."
+msgstr ""
+
+msgid "Trusted {when}"
+msgstr ""
+
 msgid "Try again"
 msgstr ""
 
@@ -6642,6 +6725,9 @@ msgstr ""
 msgid "Use Google's Antigravity CLI beside Claude and Codex. It runs your own agy with your own sign-in, sees the chart and uses the same tools."
 msgstr ""
 
+msgid "Use an OTP instead"
+msgstr ""
+
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr ""
 
@@ -6745,6 +6831,9 @@ msgstr ""
 msgid "Visible Average Price"
 msgstr ""
 
+msgid "Visible as {0}"
+msgstr ""
+
 msgid "Vol {0}"
 msgstr ""
 
@@ -6794,6 +6883,15 @@ msgid "Waiting for the other device"
 msgstr ""
 
 msgid "Waiting for your answer"
+msgstr ""
+
+msgid "Waiting for {name}"
+msgstr ""
+
+msgid "Waiting for {name} to accept"
+msgstr ""
+
+msgid "Waiting for {peer}"
 msgstr ""
 
 msgid "Waiting to buy"
@@ -7475,6 +7573,13 @@ msgstr ""
 msgid "{m}-minute limit"
 msgstr ""
 
+msgid "{name} declined"
+msgstr ""
+
+#, message
+msgid "{name} didn't trust this device."
+msgstr ""
+
 #, message
 msgid "{name} isn't signed in. Run {cmd} in a terminal once to sign in, then try again."
 msgstr ""
@@ -7526,6 +7631,9 @@ msgid "{n}{plus} yr"
 msgstr ""
 
 msgid "{n}{plus} yrs"
+msgstr ""
+
+msgid "{peer} stopped sending"
 msgstr ""
 
 msgid "{p} runs of {combos} combinations on the chart's {n} bars."

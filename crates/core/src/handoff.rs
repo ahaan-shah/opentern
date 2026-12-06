@@ -44,17 +44,17 @@ const HELLO: &[u8] = b"OPENTERN-HELLO/1";
 const MAX_TRIES: u32 = 3;
 const CHUNK: usize = 256 * 1024;
 const MAX_FRAME: usize = CHUNK + 1024;
-const MAX_FILE: u64 = 2 << 30;
+pub(crate) const MAX_FILE: u64 = 2 << 30;
 /// How long the code stays good.
 const CODE_LIFE: Duration = Duration::from_secs(15 * 60);
 /// How long a receiver looks for the sender.
 const SEARCH: Duration = Duration::from_secs(8);
 /// After a wrong code: a little longer, in case another device is sending.
 const AFTER_WRONG: Duration = Duration::from_millis(1200);
-const CONNECT: Duration = Duration::from_secs(3);
+pub(crate) const CONNECT: Duration = Duration::from_secs(3);
 /// A connection with no traffic for this long has dropped.
-const IDLE: Duration = Duration::from_secs(30);
-const HANDSHAKE_IDLE: Duration = Duration::from_secs(10);
+pub(crate) const IDLE: Duration = Duration::from_secs(30);
+pub(crate) const HANDSHAKE_IDLE: Duration = Duration::from_secs(10);
 /// A connection has this long to prove the code, so a stranger trickling
 /// bytes can't keep the real device waiting.
 const HANDSHAKE_LIMIT: Duration = Duration::from_secs(20);
@@ -137,7 +137,7 @@ pub fn local_addresses() -> Vec<Ipv4Addr> {
 /// Addresses a transfer may involve: this computer and private networks
 /// (with VPNs' shared range). Transfers never cross the internet, even on a
 /// computer that's directly reachable from it.
-fn is_local(ip: IpAddr) -> bool {
+pub(crate) fn is_local(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(a) => {
             let [x, y, ..] = a.octets();
@@ -147,7 +147,7 @@ fn is_local(ip: IpAddr) -> bool {
     }
 }
 
-fn broadcast_targets(port: u16) -> Vec<SocketAddr> {
+pub(crate) fn broadcast_targets(port: u16) -> Vec<SocketAddr> {
     let mut out = vec![
         SocketAddr::from((Ipv4Addr::LOCALHOST, port)),
         SocketAddr::from((Ipv4Addr::BROADCAST, port)),
@@ -172,6 +172,10 @@ pub struct Job<E> {
 }
 
 impl<E> Job<E> {
+    pub(crate) fn new(rx: Receiver<E>, cancel: Arc<AtomicBool>) -> Job<E> {
+        Job { rx, cancel }
+    }
+
     /// What's happened since the last look.
     pub fn poll(&self) -> Vec<E> {
         self.rx.try_iter().collect()
@@ -286,23 +290,23 @@ fn identities() -> (Identity, Identity) {
 
 // ------------------------------------------------------------------ the wire
 
-enum WireError {
+pub(crate) enum WireError {
     Cancelled,
     Closed,
     Io,
 }
 
 /// A stream whose reads notice a cancel and give up after a silence.
-struct Wire {
-    stream: TcpStream,
+pub(crate) struct Wire {
+    pub(crate) stream: TcpStream,
     cancel: Arc<AtomicBool>,
-    idle: Duration,
+    pub(crate) idle: Duration,
     /// Until the code is proved.
-    limit: Option<Instant>,
+    pub(crate) limit: Option<Instant>,
 }
 
 impl Wire {
-    fn new(stream: TcpStream, cancel: Arc<AtomicBool>, idle: Duration) -> std::io::Result<Wire> {
+    pub(crate) fn new(stream: TcpStream, cancel: Arc<AtomicBool>, idle: Duration) -> std::io::Result<Wire> {
         stream.set_nonblocking(false)?;
         stream.set_nodelay(true)?;
         stream.set_read_timeout(Some(Duration::from_millis(200)))?;
@@ -354,7 +358,7 @@ impl Wire {
         Ok(())
     }
 
-    fn read_frame(&mut self, max: usize) -> Result<Vec<u8>, WireError> {
+    pub(crate) fn read_frame(&mut self, max: usize) -> Result<Vec<u8>, WireError> {
         let mut len = [0u8; 4];
         self.read_exact(&mut len)?;
         let len = u32::from_be_bytes(len) as usize;
@@ -366,7 +370,7 @@ impl Wire {
         Ok(buf)
     }
 
-    fn write_frame(&mut self, payload: &[u8]) -> Result<(), WireError> {
+    pub(crate) fn write_frame(&mut self, payload: &[u8]) -> Result<(), WireError> {
         if self.cancel.load(Ordering::Relaxed) {
             return Err(WireError::Cancelled);
         }
@@ -378,7 +382,7 @@ impl Wire {
 }
 
 /// Keeps a name printable and short: it arrives from the other device.
-fn clean_name(raw: &str) -> String {
+pub(crate) fn clean_name(raw: &str) -> String {
     // Text-direction marks could make one name read like another.
     let bidi = |c: char| matches!(c, '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}');
     let name: String = raw.chars().filter(|c| !c.is_control() && !bidi(*c)).take(48).collect();
@@ -602,7 +606,7 @@ fn serve(
     }
 }
 
-fn file_digest(path: &Path) -> std::io::Result<(u64, String)> {
+pub(crate) fn file_digest(path: &Path) -> std::io::Result<(u64, String)> {
     let mut f = std::fs::File::open(path)?;
     let mut h = Sha256::new();
     let mut buf = vec![0u8; CHUNK];
@@ -618,7 +622,7 @@ fn file_digest(path: &Path) -> std::io::Result<(u64, String)> {
     Ok((size, hex(&h.finalize())))
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
@@ -938,14 +942,22 @@ pub mod firewall {
         c.output().map(|o| o.status.success()).map_err(|e| e.to_string())
     }
 
-    /// Allows `program` in on the transfer port, on every kind of network.
+    /// Allows `program` in on the transfer ports (the code's and nearby
+    /// devices'), on every kind of network.
     /// Needs administrator rights (`opentern --allow-firewall`).
     pub fn allow(program: &Path) -> Result<(), String> {
         let prog = format!("program={}", program.display());
         // A block beats any allow, so the program's old rules go first. This
         // reports failure when there are none, which is fine.
         let _ = netsh(&["delete", "rule", "name=all", &prog]);
-        let (name, port) = (format!("name={RULE}"), format!("localport={PORT}"));
+        let (name, port) = (
+            format!("name={RULE}"),
+            format!(
+                "localport={PORT},{}-{}",
+                crate::nearby::PORT,
+                crate::nearby::PORT + crate::nearby::PORTS - 1
+            ),
+        );
         for protocol in ["protocol=TCP", "protocol=UDP"] {
             let added = netsh(&[
                 "add",

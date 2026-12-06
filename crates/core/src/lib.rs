@@ -11,6 +11,7 @@ pub mod economy;
 pub mod fuzzing;
 pub mod handoff;
 pub mod model;
+pub mod nearby;
 pub mod net;
 pub mod relay;
 pub mod secrets;

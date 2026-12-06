@@ -23,6 +23,9 @@ msgstr "\"{0}\" är ingen e-postadress."
 msgid "% of equity"
 msgstr "% av kapitalet"
 
+msgid "%-d %b %Y"
+msgstr ""
+
 msgid "%B %Y"
 msgstr ""
 
@@ -279,6 +282,9 @@ msgstr "Ovanför"
 
 msgid "Absolute"
 msgstr "Absolut"
+
+msgid "Accept and restart"
+msgstr "Godkänn och starta om"
 
 msgid "Access token"
 msgstr "Åtkomsttoken"
@@ -700,6 +706,9 @@ msgstr ""
 
 msgid "BOP"
 msgstr ""
+
+msgid "Back"
+msgstr "Tillbaka"
 
 msgid "Back to alerts"
 msgstr "Tillbaka till larmen"
@@ -1165,6 +1174,9 @@ msgstr "Sök efter uppdateringar"
 msgid "Check for updates when Opentern starts"
 msgstr "Sök efter uppdateringar när Opentern startar"
 
+msgid "Check that both screens show this code."
+msgstr "Kontrollera att båda skärmarna visar den här koden."
+
 #, message
 msgid "Check {0}"
 msgstr "Kontrollera {0}"
@@ -1193,6 +1205,9 @@ msgstr "Barnens dag"
 
 msgid "Choose a Fib's levels with Levels on its bar, and save any drawing's style as a template."
 msgstr "Välj en Fibs nivåer med Nivåer i dess list och spara vilken ritnings stil som helst som mall."
+
+msgid "Choose a device"
+msgstr "Välj en enhet"
 
 msgid "Choose a scripts folder"
 msgstr "Välj en skriptmapp"
@@ -1391,6 +1406,9 @@ msgstr "Ansluter"
 msgid "Connecting directly until it's back. Check that it's running, or set a proxy in Settings → Data providers."
 msgstr "Ansluter direkt tills den är tillbaka. Kontrollera att den körs, eller ange en proxy under Inställningar → Dataleverantörer."
 
+msgid "Connecting to {name}"
+msgstr "Ansluter till {name}"
+
 msgid "Connection dropped, trying again"
 msgstr "Anslutningen bröts, försöker igen"
 
@@ -1459,6 +1477,10 @@ msgid "Couldn't check. Make sure you are connected to the internet."
 msgstr "Det gick inte att kontrollera. Se till att du är ansluten till internet."
 
 #, message
+msgid "Couldn't connect to {name}. Check that both are on the same network, then try again."
+msgstr "Kunde inte ansluta till {name}. Kontrollera att båda är på samma nätverk och försök igen."
+
+#, message
 msgid "Couldn't connect. Check your internet connection."
 msgstr "Det gick inte att ansluta. Kontrollera internetanslutningen."
 
@@ -1496,6 +1518,10 @@ msgstr "Det gick inte att skapa en kod på den här datorn."
 #, message
 msgid "Couldn't make the folder: {e}"
 msgstr "Det gick inte att skapa mappen: {e}"
+
+#, message
+msgid "Couldn't make this device's key."
+msgstr "Kunde inte skapa enhetens nyckel."
 
 #, message
 msgid "Couldn't move it: {e}"
@@ -1584,6 +1610,9 @@ msgstr "Det gick inte att uppdatera: {0}. Klicka för att försöka igen."
 #, message
 msgid "Couldn't update: {e}"
 msgstr "Det gick inte att uppdatera: {e}"
+
+msgid "Couldn't use the local network."
+msgstr "Kunde inte använda det lokala nätverket."
 
 msgid "Count in the index"
 msgstr "Räkna med i indexet"
@@ -1729,6 +1758,9 @@ msgstr "dec"
 
 msgid "December"
 msgstr "december"
+
+msgid "Decline"
+msgstr "Avböj"
 
 msgid "Declined"
 msgstr "Nekat"
@@ -2332,6 +2364,9 @@ msgstr "Filter"
 msgid "Find files: {0}"
 msgstr "Hitta filer: {0}"
 
+msgid "Findable by trusted devices"
+msgstr "Synlig för betrodda enheter"
+
 msgid "First trade"
 msgstr "Första affären"
 
@@ -2373,6 +2408,9 @@ msgstr "Prognos- och mätverktyg"
 
 msgid "Forex"
 msgstr "Valuta"
+
+msgid "Forget"
+msgstr "Glöm"
 
 msgid "Forward one bar"
 msgstr "Framåt en stapel"
@@ -2462,6 +2500,9 @@ msgstr "Geometriska former"
 
 msgid "Get an alert when a price moves by a percentage within a few bars, or set one alert on every symbol in a watchlist. Pick Change in % or Every symbol in."
 msgstr "Få ett larm när ett pris rör sig en viss procent inom några staplar, eller sätt ett larm på varje symbol i en bevakningslista. Välj Förändring i % eller Varje symbol i."
+
+msgid "Getting your data ready"
+msgstr "Förbereder dina data"
 
 msgid "GitHub couldn't be reached. Check your connection and try again."
 msgstr "Det gick inte att nå GitHub. Kontrollera anslutningen och försök igen."
@@ -3210,6 +3251,9 @@ msgstr "Tittade på {0}"
 msgid "Looked up indicators"
 msgstr "Slog upp indikatorer"
 
+msgid "Looking for nearby devices"
+msgstr "Letar efter enheter i närheten"
+
 msgid "Looking for your other device"
 msgstr "Söker efter din andra enhet"
 
@@ -3771,6 +3815,9 @@ msgstr "Nytt konto"
 msgid "New chat"
 msgstr "Ny chatt"
 
+msgid "New device? On it, open Export and import → Import → Receive."
+msgstr "Ny enhet? Öppna Exportera och importera → Importera → Ta emot på den."
+
 msgid "New folder"
 msgstr "Ny mapp"
 
@@ -3882,6 +3929,9 @@ msgstr "Inga index än"
 
 msgid "No lists match"
 msgstr "Inga listor matchar"
+
+msgid "No longer visible"
+msgstr "Inte längre synlig"
 
 msgid "No matches"
 msgstr "Inga träffar"
@@ -4107,6 +4157,9 @@ msgstr "I diagrammet"
 
 msgid "On the line"
 msgstr "På linjen"
+
+msgid "On your other device, open Export and import → Send to another device."
+msgstr "Öppna Exportera och importera → Skicka till en annan enhet på din andra enhet."
 
 msgid "OnBalanceVolume"
 msgstr "On Balance-volym"
@@ -4354,6 +4407,12 @@ msgstr ""
 
 msgid "Paid between longs and shorts at the countdown's end. Positive: longs pay shorts."
 msgstr "Betalas mellan långa och korta när nedräkningen tar slut. Positivt: långa betalar korta."
+
+msgid "Pair"
+msgstr "Parkoppla"
+
+msgid "Pair with {name}?"
+msgstr "Parkoppla med {name}?"
 
 msgid "Paper Trading"
 msgstr "Övningshandel"
@@ -5071,6 +5130,9 @@ msgstr "De äldres dag"
 msgid "Restart Opentern"
 msgstr "Starta om Opentern"
 
+msgid "Restarting"
+msgstr "Startar om"
+
 msgid "Restore factory defaults"
 msgstr "Återställ fabriksinställningar"
 
@@ -5292,6 +5354,9 @@ msgstr "Sparade {file}."
 msgid "Saved."
 msgstr "Sparat."
 
+msgid "Saving a backup"
+msgstr "Sparar en säkerhetskopia"
+
 msgid "Scale and more"
 msgstr "Skala med mera"
 
@@ -5427,11 +5492,17 @@ msgstr "Skicka till"
 msgid "Send to another device"
 msgstr "Skicka till en annan enhet"
 
+msgid "Sending to {name}"
+msgstr "Skickar till {name}"
+
 msgid "Sending to {peer}"
 msgstr "Skickar till {peer}"
 
 msgid "Sending…"
 msgstr "Skickar…"
+
+msgid "Sent to {name}"
+msgstr "Skickat till {name}"
 
 msgid "Sent to {peer}"
 msgstr "Skickat till {peer}"
@@ -6472,6 +6543,18 @@ msgstr "Sant intervall"
 msgid "True Strength Index"
 msgstr "Sant styrkeindex"
 
+msgid "Trust"
+msgstr "Lita på"
+
+msgid "Trust {peer}?"
+msgstr "Lita på {peer}?"
+
+msgid "Trusted devices on this network can send to this one while Opentern is open. Nothing else can see it."
+msgstr "Betrodda enheter på det här nätverket kan skicka hit medan Opentern är öppet. Inget annat kan se den."
+
+msgid "Trusted {when}"
+msgstr "Betrodd sedan {when}"
+
 msgid "Try again"
 msgstr "Försök igen"
 
@@ -6642,6 +6725,9 @@ msgstr "Använd exponentiellt MA"
 msgid "Use Google's Antigravity CLI beside Claude and Codex. It runs your own agy with your own sign-in, sees the chart and uses the same tools."
 msgstr "Använd Googles Antigravity CLI bredvid Claude och Codex. Den kör din egen agy med din egen inloggning, ser diagrammet och använder samma verktyg."
 
+msgid "Use an OTP instead"
+msgstr "Använd en engångskod i stället"
+
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "Använd en adress som socks5://127.0.0.1:7890 eller http://127.0.0.1:7890"
 
@@ -6745,6 +6831,9 @@ msgstr "Synlighet per intervall"
 msgid "Visible Average Price"
 msgstr "Synligt snittpris"
 
+msgid "Visible as {0}"
+msgstr "Synlig som {0}"
+
 msgid "Vol {0}"
 msgstr "Vol {0}"
 
@@ -6795,6 +6884,15 @@ msgstr "Väntar på den andra enheten"
 
 msgid "Waiting for your answer"
 msgstr "Väntar på ditt svar"
+
+msgid "Waiting for {name}"
+msgstr "Väntar på {name}"
+
+msgid "Waiting for {name} to accept"
+msgstr "Väntar på att {name} godkänner"
+
+msgid "Waiting for {peer}"
+msgstr "Väntar på {peer}"
 
 msgid "Waiting to buy"
 msgstr "Väntar på köp"
@@ -7475,6 +7573,13 @@ msgstr "{left} kvar"
 msgid "{m}-minute limit"
 msgstr "{m}-minutersgräns"
 
+msgid "{name} declined"
+msgstr "{name} avböjde"
+
+#, message
+msgid "{name} didn't trust this device."
+msgstr "{name} litade inte på den här enheten."
+
 #, message
 msgid "{name} isn't signed in. Run {cmd} in a terminal once to sign in, then try again."
 msgstr "{name} är inte inloggat. Kör {cmd} en gång i en terminal för att logga in och försök sedan igen."
@@ -7527,6 +7632,9 @@ msgstr "{n}{plus} år"
 
 msgid "{n}{plus} yrs"
 msgstr "{n}{plus} år"
+
+msgid "{peer} stopped sending"
+msgstr "{peer} slutade skicka"
 
 msgid "{p} runs of {combos} combinations on the chart's {n} bars."
 msgstr "{p} körningar av {combos} kombinationer på diagrammets {n} staplar."

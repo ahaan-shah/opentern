@@ -23,6 +23,9 @@ msgstr "«{0}» — не адрес почты."
 msgid "% of equity"
 msgstr "% капитала"
 
+msgid "%-d %b %Y"
+msgstr ""
+
 msgid "%B %Y"
 msgstr ""
 
@@ -279,6 +282,9 @@ msgstr "Над линией"
 
 msgid "Absolute"
 msgstr "Абсолютное"
+
+msgid "Accept and restart"
+msgstr "Принять и перезапустить"
 
 msgid "Access token"
 msgstr "Токен доступа"
@@ -700,6 +706,9 @@ msgstr ""
 
 msgid "BOP"
 msgstr ""
+
+msgid "Back"
+msgstr "Назад"
 
 msgid "Back to alerts"
 msgstr "Назад к оповещениям"
@@ -1165,6 +1174,9 @@ msgstr "Проверить обновления"
 msgid "Check for updates when Opentern starts"
 msgstr "Проверять обновления при запуске Opentern"
 
+msgid "Check that both screens show this code."
+msgstr "Убедитесь, что на обоих экранах этот код."
+
 #, message
 msgid "Check {0}"
 msgstr "Проверить {0}"
@@ -1193,6 +1205,9 @@ msgstr "День детей"
 
 msgid "Choose a Fib's levels with Levels on its bar, and save any drawing's style as a template."
 msgstr "Выбирайте уровни Fib кнопкой «Уровни» на его панели и сохраняйте стиль любого рисунка как шаблон."
+
+msgid "Choose a device"
+msgstr "Выберите устройство"
 
 msgid "Choose a scripts folder"
 msgstr "Выберите папку скриптов"
@@ -1391,6 +1406,9 @@ msgstr "Подключение"
 msgid "Connecting directly until it's back. Check that it's running, or set a proxy in Settings → Data providers."
 msgstr "Пока он не вернётся, подключение идёт напрямую. Проверьте, что он запущен, или задайте прокси в Настройки → Поставщики данных."
 
+msgid "Connecting to {name}"
+msgstr "Подключение к {name}"
+
 msgid "Connection dropped, trying again"
 msgstr "Соединение прервалось, повторная попытка"
 
@@ -1459,6 +1477,10 @@ msgid "Couldn't check. Make sure you are connected to the internet."
 msgstr "Не удалось проверить. Убедитесь, что есть подключение к интернету."
 
 #, message
+msgid "Couldn't connect to {name}. Check that both are on the same network, then try again."
+msgstr "Не удалось подключиться к {name}. Убедитесь, что оба устройства в одной сети, и попробуйте снова."
+
+#, message
 msgid "Couldn't connect. Check your internet connection."
 msgstr "Нет соединения. Проверьте подключение к интернету."
 
@@ -1496,6 +1518,10 @@ msgstr "Не удалось создать код на этом компьюте
 #, message
 msgid "Couldn't make the folder: {e}"
 msgstr "Не удалось создать папку: {e}"
+
+#, message
+msgid "Couldn't make this device's key."
+msgstr "Не удалось создать ключ этого устройства."
 
 #, message
 msgid "Couldn't move it: {e}"
@@ -1584,6 +1610,9 @@ msgstr "Не удалось обновить: {0}. Нажмите, чтобы п
 #, message
 msgid "Couldn't update: {e}"
 msgstr "Не удалось обновить: {e}"
+
+msgid "Couldn't use the local network."
+msgstr "Не удалось использовать локальную сеть."
 
 msgid "Count in the index"
 msgstr "Учитывать в индексе"
@@ -1729,6 +1758,9 @@ msgstr "дек."
 
 msgid "December"
 msgstr "декабрь"
+
+msgid "Decline"
+msgstr "Отклонить"
 
 msgid "Declined"
 msgstr "Отклонено"
@@ -2332,6 +2364,9 @@ msgstr "Фильтр"
 msgid "Find files: {0}"
 msgstr "Найти файлы: {0}"
 
+msgid "Findable by trusted devices"
+msgstr "Видно доверенным устройствам"
+
 msgid "First trade"
 msgstr "С первой сделки"
 
@@ -2373,6 +2408,9 @@ msgstr "Инструменты прогноза и измерения"
 
 msgid "Forex"
 msgstr "Форекс"
+
+msgid "Forget"
+msgstr "Забыть"
 
 msgid "Forward one bar"
 msgstr "Вперёд на один бар"
@@ -2462,6 +2500,9 @@ msgstr "Геометрические фигуры"
 
 msgid "Get an alert when a price moves by a percentage within a few bars, or set one alert on every symbol in a watchlist. Pick Change in % or Every symbol in."
 msgstr "Получайте оповещение, когда цена сдвигается на заданный процент за несколько баров, или поставьте одно оповещение на каждый символ списка. Выберите «Изменение в %» или «Каждый символ в»."
+
+msgid "Getting your data ready"
+msgstr "Подготовка данных"
 
 msgid "GitHub couldn't be reached. Check your connection and try again."
 msgstr "Не удалось связаться с GitHub. Проверьте подключение и повторите попытку."
@@ -3210,6 +3251,9 @@ msgstr "Просмотрено: {0}"
 msgid "Looked up indicators"
 msgstr "Найдены индикаторы"
 
+msgid "Looking for nearby devices"
+msgstr "Поиск устройств поблизости"
+
 msgid "Looking for your other device"
 msgstr "Поиск другого устройства"
 
@@ -3771,6 +3815,9 @@ msgstr "Новый счёт"
 msgid "New chat"
 msgstr "Новый чат"
 
+msgid "New device? On it, open Export and import → Import → Receive."
+msgstr "Новое устройство? Откройте на нём Экспорт и импорт → Импорт → Получить."
+
 msgid "New folder"
 msgstr "Новая папка"
 
@@ -3882,6 +3929,9 @@ msgstr "Индексов пока нет"
 
 msgid "No lists match"
 msgstr "Списки не найдены"
+
+msgid "No longer visible"
+msgstr "Больше не видно"
 
 msgid "No matches"
 msgstr "Ничего не найдено"
@@ -4107,6 +4157,9 @@ msgstr "На графике"
 
 msgid "On the line"
 msgstr "На линии"
+
+msgid "On your other device, open Export and import → Send to another device."
+msgstr "На другом устройстве откройте Экспорт и импорт → Отправить на другое устройство."
 
 msgid "OnBalanceVolume"
 msgstr "Балансовый объём"
@@ -4354,6 +4407,12 @@ msgstr ""
 
 msgid "Paid between longs and shorts at the countdown's end. Positive: longs pay shorts."
 msgstr "Выплачивается между лонгами и шортами в конце отсчёта. Плюс: лонги платят шортам."
+
+msgid "Pair"
+msgstr "Связать"
+
+msgid "Pair with {name}?"
+msgstr "Связать с {name}?"
 
 msgid "Paper Trading"
 msgstr "Демоторговля"
@@ -5071,6 +5130,9 @@ msgstr "День почитания пожилых"
 msgid "Restart Opentern"
 msgstr "Перезапустить Opentern"
 
+msgid "Restarting"
+msgstr "Перезапуск"
+
 msgid "Restore factory defaults"
 msgstr "Вернуть заводские настройки"
 
@@ -5292,6 +5354,9 @@ msgstr "{file}: сохранено."
 msgid "Saved."
 msgstr "Сохранено."
 
+msgid "Saving a backup"
+msgstr "Сохранение резервной копии"
+
 msgid "Scale and more"
 msgstr "Шкала и прочее"
 
@@ -5427,11 +5492,17 @@ msgstr "Кому"
 msgid "Send to another device"
 msgstr "Отправить на другое устройство"
 
+msgid "Sending to {name}"
+msgstr "Отправка на {name}"
+
 msgid "Sending to {peer}"
 msgstr "Отправка на {peer}"
 
 msgid "Sending…"
 msgstr "Отправка…"
+
+msgid "Sent to {name}"
+msgstr "Отправлено на {name}"
 
 msgid "Sent to {peer}"
 msgstr "Отправлено на {peer}"
@@ -6472,6 +6543,18 @@ msgstr "Истинный диапазон"
 msgid "True Strength Index"
 msgstr "Индекс истинной силы"
 
+msgid "Trust"
+msgstr "Доверять"
+
+msgid "Trust {peer}?"
+msgstr "Доверять {peer}?"
+
+msgid "Trusted devices on this network can send to this one while Opentern is open. Nothing else can see it."
+msgstr "Доверенные устройства в этой сети могут отправлять сюда, пока Opentern открыт. Больше никто его не видит."
+
+msgid "Trusted {when}"
+msgstr "Доверено {when}"
+
 msgid "Try again"
 msgstr "Повторить"
 
@@ -6642,6 +6725,9 @@ msgstr "Экспоненциальная средняя"
 msgid "Use Google's Antigravity CLI beside Claude and Codex. It runs your own agy with your own sign-in, sees the chart and uses the same tools."
 msgstr "Используйте Antigravity CLI от Google рядом с Claude и Codex. Он запускает ваш собственный agy с вашим входом, видит график и пользуется теми же инструментами."
 
+msgid "Use an OTP instead"
+msgstr "Использовать одноразовый код"
+
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "Укажите адрес вида socks5://127.0.0.1:7890 или http://127.0.0.1:7890"
 
@@ -6745,6 +6831,9 @@ msgstr "Видимость на интервалах"
 msgid "Visible Average Price"
 msgstr "Видимая средняя цена"
 
+msgid "Visible as {0}"
+msgstr "Видно как {0}"
+
 msgid "Vol {0}"
 msgstr "Объём {0}"
 
@@ -6795,6 +6884,15 @@ msgstr "Ожидание другого устройства"
 
 msgid "Waiting for your answer"
 msgstr "Ждёт вашего ответа"
+
+msgid "Waiting for {name}"
+msgstr "Ожидание {name}"
+
+msgid "Waiting for {name} to accept"
+msgstr "Ожидание, пока {name} примет"
+
+msgid "Waiting for {peer}"
+msgstr "Ожидание {peer}"
 
 msgid "Waiting to buy"
 msgstr "Ждёт покупки"
@@ -7475,6 +7573,13 @@ msgstr "осталось {left}"
 msgid "{m}-minute limit"
 msgstr "Лимит на {m} мин"
 
+msgid "{name} declined"
+msgstr "{name}: отклонено"
+
+#, message
+msgid "{name} didn't trust this device."
+msgstr "{name} не доверяет этому устройству."
+
 #, message
 msgid "{name} isn't signed in. Run {cmd} in a terminal once to sign in, then try again."
 msgstr "{name}: вход не выполнен. Один раз запустите {cmd} в терминале, чтобы войти, и попробуйте снова."
@@ -7527,6 +7632,9 @@ msgstr "{n}{plus} г."
 
 msgid "{n}{plus} yrs"
 msgstr "{n}{plus} г."
+
+msgid "{peer} stopped sending"
+msgstr "{peer} прекратил отправку"
 
 msgid "{p} runs of {combos} combinations on the chart's {n} bars."
 msgstr "Прогонов: {p} из {combos} комбинаций, баров на графике: {n}."
