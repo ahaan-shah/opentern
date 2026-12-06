@@ -23,6 +23,9 @@ msgstr "「{0}」はメールアドレスではありません。"
 msgid "% of equity"
 msgstr "資産の%"
 
+msgid "%-d %b %H:%M"
+msgstr "%-m月%-d日 %H:%M"
+
 msgid "%-d %b %Y"
 msgstr "%Y年%-m月%-d日"
 
@@ -398,6 +401,9 @@ msgstr "エージェント"
 
 msgid "Agent panel"
 msgstr "エージェントパネル"
+
+msgid "Alarm"
+msgstr "アラーム"
 
 msgid "Alert"
 msgstr "アラート"
@@ -806,6 +812,9 @@ msgstr "ベーシスのMAタイプ"
 msgid "Bayesian"
 msgstr "ベイズ"
 
+msgid "Beep"
+msgstr "ビープ"
+
 msgid "Begin"
 msgstr "始める"
 
@@ -869,6 +878,9 @@ msgstr "板"
 
 msgid "Borders"
 msgstr "枠線"
+
+msgid "Bot token"
+msgstr "ボットのトークン"
 
 msgid "Bought"
 msgstr "買われた"
@@ -1162,6 +1174,9 @@ msgstr "チャートを別ウィンドウに"
 msgid "Charts, scripts and backtests. All on your own machine."
 msgstr "チャート、スクリプト、バックテスト。すべて自分のマシンで。"
 
+msgid "Chat id"
+msgstr "チャット ID"
+
 msgid "Chats"
 msgstr "チャット"
 
@@ -1202,6 +1217,9 @@ msgstr "本日変化%"
 
 msgid "Children's Day"
 msgstr "こどもの日"
+
+msgid "Chime"
+msgstr "チャイム"
 
 msgid "Choose a Fib's levels with Levels on its bar, and save any drawing's style as a template."
 msgstr "Fib のバーの「水準」で水準を選び、どの描画のスタイルもテンプレートとして保存できます。"
@@ -1412,6 +1430,9 @@ msgstr "{name} に接続中"
 msgid "Connection dropped, trying again"
 msgstr "接続が切れました。もう一度試しています"
 
+msgid "Connection refused"
+msgstr "接続が拒否されました"
+
 msgid "Connors RSI"
 msgstr "コナーズRSI"
 
@@ -1476,6 +1497,9 @@ msgstr "今は更新を確認できません。後でもう一度お試しくだ
 msgid "Couldn't check. Make sure you are connected to the internet."
 msgstr "確認できませんでした。インターネット接続を確認してください。"
 
+msgid "Couldn't connect"
+msgstr "接続できませんでした"
+
 #, message
 msgid "Couldn't connect to {name}. Check that both are on the same network, then try again."
 msgstr "{name} に接続できませんでした。両方が同じネットワークにあることを確認して、もう一度お試しください。"
@@ -1535,6 +1559,13 @@ msgstr "クリップボードを開けません: {e}"
 msgid "Couldn't paste it: {e}"
 msgstr "貼り付けできません: {e}"
 
+msgid "Couldn't play the sound"
+msgstr "サウンドを再生できませんでした"
+
+#, message
+msgid "Couldn't play the sound: {e}"
+msgstr "サウンドを再生できませんでした: {e}"
+
 #, message
 msgid "Couldn't reach Yahoo."
 msgstr "Yahooに接続できません。"
@@ -1588,6 +1619,9 @@ msgstr "キーチェーンに保存できません: {e}"
 #, message
 msgid "Couldn't save: {e}"
 msgstr "保存できません: {e}"
+
+msgid "Couldn't send"
+msgstr "送信できませんでした"
 
 #, message
 msgid "Couldn't set Opentern to start at login: {e}"
@@ -1770,6 +1804,9 @@ msgstr "奥行きのあるレイヤー、細い境界線、より鮮やかな緑
 
 msgid "Default"
 msgstr "既定"
+
+msgid "Default ({0})"
+msgstr "既定 ({0})"
 
 msgid "Default look"
 msgstr "既定の見た目"
@@ -2348,8 +2385,8 @@ msgstr "塗り"
 msgid "Fill in every field first."
 msgstr "先にすべての欄を入力してください。"
 
-msgid "Fill in the SMTP server, your address and where to send, or turn email off."
-msgstr "SMTPサーバー、自分のアドレス、送信先を入力するか、メールをオフにしてください。"
+msgid "Fill in the SMTP server, your address and where to send."
+msgstr "SMTP サーバー、あなたのアドレス、送信先を入力してください。"
 
 msgid "Fill orders on bar close"
 msgstr "足の終値で注文を約定"
@@ -2564,6 +2601,9 @@ msgstr ""
 msgid "Hangul Proclamation Day"
 msgstr "ハングルの日"
 
+msgid "Harp"
+msgstr "ハープ"
+
 msgid "Head"
 msgstr "ヘッド"
 
@@ -2671,6 +2711,9 @@ msgstr "水平ツールバー"
 
 msgid "Horz grid lines"
 msgstr "横グリッド線"
+
+msgid "Host not found"
+msgstr "ホストが見つかりません"
 
 msgid "Hotlists"
 msgstr "ホットリスト"
@@ -2907,8 +2950,8 @@ msgstr "カギ足"
 msgid "Keep checking alerts"
 msgstr "アラートの監視を続ける"
 
-msgid "Keep checking, even after a restart"
-msgstr "再起動後も監視を続ける"
+msgid "Keep checking, even after your computer restarts"
+msgstr "コンピューターを再起動した後もチェックを続ける"
 
 msgid "Keep text"
 msgstr "テキストを保持"
@@ -3428,6 +3471,9 @@ msgstr "売りポジションの証拠金"
 msgid "Margin in use {0}{unit} · Buying power {1}{unit}"
 msgstr "使用証拠金 {0}{unit} · 買付余力 {1}{unit}"
 
+msgid "Marimba"
+msgstr "マリンバ"
+
 msgid "Marine Day"
 msgstr "海の日"
 
@@ -3739,6 +3785,9 @@ msgstr "倍率 3"
 msgid "Municipal Corporation Elections (Maharashtra)"
 msgstr "自治体選挙 (マハラシュトラ)"
 
+msgid "Mute"
+msgstr "ミュート"
+
 msgid "My plan includes SIP"
 msgstr "プランにSIPが含まれる"
 
@@ -3980,6 +4029,9 @@ msgstr "スクリプトはまだありません。+を押して始めましょ�
 msgid "No section"
 msgstr "セクションなし"
 
+msgid "No sound player found"
+msgstr "サウンドプレーヤーが見つかりません"
+
 msgid "No strategy on the chart"
 msgstr "チャートにストラテジーがありません"
 
@@ -4028,6 +4080,9 @@ msgstr "まだ十分な週数の履歴がありません"
 
 msgid "Not installed"
 msgstr "未インストール"
+
+msgid "Not set up"
+msgstr "未設定"
 
 msgid "Not yet tried with a real account. Compare its prices with another source before relying on them."
 msgstr "実口座ではまだ試されていません。頼る前に別のデータ元と価格を比べてください。"
@@ -4163,6 +4218,9 @@ msgstr "もう一方のデバイスで エクスポートとインポート → 
 
 msgid "OnBalanceVolume"
 msgstr "オンバランスボリューム"
+
+msgid "Once"
+msgstr "1 回"
 
 msgid "Once per bar"
 msgstr "足ごとに1回"
@@ -4461,11 +4519,11 @@ msgstr "画像を貼り付け"
 msgid "Paste it anywhere."
 msgstr "どこにでも貼り付けられます。"
 
-msgid "Paste the email password (an app password), or turn email off."
-msgstr "メールのパスワード(アプリパスワード)を貼り付けるか、メールをオフにしてください。"
+msgid "Paste the email password (an app password)."
+msgstr "メールのパスワード（アプリパスワード）を貼り付けてください。"
 
-msgid "Paste your Telegram bot token, or turn Telegram off."
-msgstr "Telegramボットのトークンを貼り付けるか、Telegramをオフにしてください。"
+msgid "Paste your Telegram bot token."
+msgstr "Telegram ボットのトークンを貼り付けてください。"
 
 #, message
 msgid "Pasted {dest}."
@@ -4558,6 +4616,9 @@ msgstr "TradingView と同じ Pine のプロット"
 
 msgid "Pine, Luau and JavaScript scripts stay sealed inside Opentern. They are safer alternatives."
 msgstr "Pine、Luau、JavaScriptのスクリプトはOpentern内に隔離されます。より安全な選択肢です。"
+
+msgid "Ping"
+msgstr "ピン"
 
 msgid "Pink"
 msgstr "ピンク"
@@ -5066,6 +5127,9 @@ msgstr "練行足"
 msgid "Reopen closed workspace"
 msgstr "閉じたワークスペースを再度開く"
 
+msgid "Repeat"
+msgstr "リピート"
+
 msgid "Replace"
 msgstr "置き換え"
 
@@ -5456,6 +5520,9 @@ msgstr "秒"
 msgid "Secret key"
 msgstr "シークレットキー"
 
+msgid "Secure connection failed"
+msgstr "安全な接続に失敗しました"
+
 msgid "See your price alerts as lines on the chart and drag one to move its alert. Turn them on in Chart settings → Scales and lines."
 msgstr "価格アラートをチャート上のラインで表示し、ドラッグでアラートを動かせます。チャート設定 → スケールとラインでオンにします。"
 
@@ -5486,11 +5553,17 @@ msgstr "送信"
 msgid "Send a test email"
 msgstr "テストメールを送信"
 
+msgid "Send a test message"
+msgstr "テストメッセージを送信"
+
 msgid "Send to"
 msgstr "送信先"
 
 msgid "Send to another device"
 msgstr "別のデバイスに送信"
+
+msgid "Sending"
+msgstr "送信中"
 
 msgid "Sending to {name}"
 msgstr "{name} に送信中"
@@ -5498,14 +5571,14 @@ msgstr "{name} に送信中"
 msgid "Sending to {peer}"
 msgstr "{peer}に送信中"
 
-msgid "Sending…"
-msgstr "送信中…"
-
 msgid "Sent to {name}"
 msgstr "{name} に送信しました"
 
 msgid "Sent to {peer}"
 msgstr "{peer}に送信しました"
+
+msgid "Sent. Check Telegram."
+msgstr "送信しました。Telegram を確認してください。"
 
 msgid "Sent. Check your inbox."
 msgstr "送信しました。受信トレイを確認してください。"
@@ -5524,6 +5597,18 @@ msgstr "セッション"
 
 msgid "Session Volume Profile"
 msgstr "セッション出来高プロファイル"
+
+msgid "Set up Telegram in Settings → Notifications first."
+msgstr "先に 設定 → 通知 で Telegram を設定してください。"
+
+msgid "Set up Telegram in Settings → Notifications."
+msgstr "設定 → 通知 で Telegram を設定してください。"
+
+msgid "Set up email in Settings → Notifications first."
+msgstr "先に 設定 → 通知 でメールを設定してください。"
+
+msgid "Set up email in Settings → Notifications."
+msgstr "設定 → 通知 でメールを設定してください。"
 
 msgid "Settings"
 msgstr "設定"
@@ -6118,12 +6203,6 @@ msgstr "ティースのオフセット"
 msgid "Telegram"
 msgstr ""
 
-msgid "Telegram bot token"
-msgstr "Telegramボットトークン"
-
-msgid "Telegram chat id"
-msgstr "TelegramチャットID"
-
 msgid "Template"
 msgstr "テンプレート"
 
@@ -6402,6 +6481,9 @@ msgstr "時刻"
 msgid "Time Weighted Average Price"
 msgstr "時間加重平均価格"
 
+msgid "Timed out"
+msgstr "タイムアウトしました"
+
 msgid "Timeframe"
 msgstr "時間枠"
 
@@ -6428,6 +6510,9 @@ msgstr "東京"
 
 msgid "Tomorrow"
 msgstr "明日"
+
+msgid "Tone"
+msgstr "トーン"
 
 msgid "Too many wrong codes. Start again."
 msgstr "誤ったコードが多すぎます。最初からやり直してください。"
@@ -6611,6 +6696,9 @@ msgstr "連邦予算セッション"
 
 msgid "Unrealized"
 msgstr "未実現"
+
+msgid "Until I stop it"
+msgstr "止めるまで"
 
 msgid "Untitled"
 msgstr "無題"
@@ -7623,6 +7711,9 @@ msgstr "{n}秒"
 
 msgid "{n} symbols"
 msgstr "{n}銘柄"
+
+msgid "{n} times"
+msgstr "{n} 回"
 
 msgid "{n} weeks"
 msgstr "{n}週間"

@@ -23,6 +23,9 @@ msgstr "“{0}”不是有效的邮箱地址。"
 msgid "% of equity"
 msgstr "权益百分比"
 
+msgid "%-d %b %H:%M"
+msgstr "%-m月%-d日 %H:%M"
+
 msgid "%-d %b %Y"
 msgstr "%Y年%-m月%-d日"
 
@@ -398,6 +401,9 @@ msgstr "代理"
 
 msgid "Agent panel"
 msgstr "代理面板"
+
+msgid "Alarm"
+msgstr "警报"
 
 msgid "Alert"
 msgstr "警报"
@@ -806,6 +812,9 @@ msgstr "中轨均线类型"
 msgid "Bayesian"
 msgstr "贝叶斯"
 
+msgid "Beep"
+msgstr "双音"
+
 msgid "Begin"
 msgstr "开始"
 
@@ -869,6 +878,9 @@ msgstr "盘口"
 
 msgid "Borders"
 msgstr "边框"
+
+msgid "Bot token"
+msgstr "机器人令牌"
 
 msgid "Bought"
 msgstr "买入"
@@ -1162,6 +1174,9 @@ msgstr "图表开在单独的窗口"
 msgid "Charts, scripts and backtests. All on your own machine."
 msgstr "图表、脚本和回测，全在你自己的电脑上。"
 
+msgid "Chat id"
+msgstr "聊天 ID"
+
 msgid "Chats"
 msgstr "对话"
 
@@ -1202,6 +1217,9 @@ msgstr "今日涨跌%"
 
 msgid "Children's Day"
 msgstr "儿童节"
+
+msgid "Chime"
+msgstr "钟声"
 
 msgid "Choose a Fib's levels with Levels on its bar, and save any drawing's style as a template."
 msgstr "在 Fib 工具栏上点「价位」选择它的价位，并可把任何绘图的样式存为模板。"
@@ -1412,6 +1430,9 @@ msgstr "正在连接 {name}"
 msgid "Connection dropped, trying again"
 msgstr "连接已中断，正在重试"
 
+msgid "Connection refused"
+msgstr "连接被拒绝"
+
 msgid "Connors RSI"
 msgstr "康纳斯 RSI"
 
@@ -1476,6 +1497,9 @@ msgstr "暂时无法检查更新，请稍后再试。"
 msgid "Couldn't check. Make sure you are connected to the internet."
 msgstr "无法检查。请确认已连接互联网。"
 
+msgid "Couldn't connect"
+msgstr "无法连接"
+
 #, message
 msgid "Couldn't connect to {name}. Check that both are on the same network, then try again."
 msgstr "无法连接到 {name}。请确认两台设备在同一网络中，然后重试。"
@@ -1535,6 +1559,13 @@ msgstr "无法打开剪贴板：{e}"
 msgid "Couldn't paste it: {e}"
 msgstr "无法粘贴：{e}"
 
+msgid "Couldn't play the sound"
+msgstr "无法播放声音"
+
+#, message
+msgid "Couldn't play the sound: {e}"
+msgstr "无法播放声音：{e}"
+
 #, message
 msgid "Couldn't reach Yahoo."
 msgstr "无法连接 Yahoo。"
@@ -1588,6 +1619,9 @@ msgstr "无法保存到钥匙串：{e}"
 #, message
 msgid "Couldn't save: {e}"
 msgstr "无法保存：{e}"
+
+msgid "Couldn't send"
+msgstr "无法发送"
 
 #, message
 msgid "Couldn't set Opentern to start at login: {e}"
@@ -1770,6 +1804,9 @@ msgstr "更分明的层次、纤细的边框、更清新的绿色，对话框、
 
 msgid "Default"
 msgstr "默认"
+
+msgid "Default ({0})"
+msgstr "默认（{0}）"
 
 msgid "Default look"
 msgstr "默认外观"
@@ -2348,8 +2385,8 @@ msgstr "填充"
 msgid "Fill in every field first."
 msgstr "请先填写所有字段。"
 
-msgid "Fill in the SMTP server, your address and where to send, or turn email off."
-msgstr "请填写 SMTP 服务器、你的地址和收件人，或关闭邮件。"
+msgid "Fill in the SMTP server, your address and where to send."
+msgstr "请填写 SMTP 服务器、你的地址和收件地址。"
 
 msgid "Fill orders on bar close"
 msgstr "在 K 线收盘时成交"
@@ -2564,6 +2601,9 @@ msgstr ""
 msgid "Hangul Proclamation Day"
 msgstr "韩文日"
 
+msgid "Harp"
+msgstr "轻音"
+
 msgid "Head"
 msgstr "头部"
 
@@ -2671,6 +2711,9 @@ msgstr "水平工具栏"
 
 msgid "Horz grid lines"
 msgstr "水平网格线"
+
+msgid "Host not found"
+msgstr "找不到主机"
 
 msgid "Hotlists"
 msgstr "热门榜"
@@ -2907,8 +2950,8 @@ msgstr "卡吉图"
 msgid "Keep checking alerts"
 msgstr "继续检查警报"
 
-msgid "Keep checking, even after a restart"
-msgstr "继续检查，重启后也不停"
+msgid "Keep checking, even after your computer restarts"
+msgstr "即使电脑重启后也继续检查"
 
 msgid "Keep text"
 msgstr "保留文字"
@@ -3428,6 +3471,9 @@ msgstr "空头保证金"
 msgid "Margin in use {0}{unit} · Buying power {1}{unit}"
 msgstr "已用保证金 {0}{unit} · 购买力 {1}{unit}"
 
+msgid "Marimba"
+msgstr "马林巴"
+
 msgid "Marine Day"
 msgstr "海之日"
 
@@ -3739,6 +3785,9 @@ msgstr "乘数 3"
 msgid "Municipal Corporation Elections (Maharashtra)"
 msgstr "市政选举（马哈拉施特拉）"
 
+msgid "Mute"
+msgstr "静音"
+
 msgid "My plan includes SIP"
 msgstr "我的套餐包含 SIP"
 
@@ -3980,6 +4029,9 @@ msgstr "暂无脚本。按 + 新建。"
 msgid "No section"
 msgstr "无分组"
 
+msgid "No sound player found"
+msgstr "找不到声音播放器"
+
 msgid "No strategy on the chart"
 msgstr "图表上没有策略"
 
@@ -4028,6 +4080,9 @@ msgstr "历史周数尚不足"
 
 msgid "Not installed"
 msgstr "未安装"
+
+msgid "Not set up"
+msgstr "未设置"
 
 msgid "Not yet tried with a real account. Compare its prices with another source before relying on them."
 msgstr "尚未用真实账户验证。使用前请与其他数据源核对价格。"
@@ -4163,6 +4218,9 @@ msgstr "在另一台设备上打开 导出与导入 → 发送到另一台设备
 
 msgid "OnBalanceVolume"
 msgstr "能量潮 (OBV)"
+
+msgid "Once"
+msgstr "一次"
 
 msgid "Once per bar"
 msgstr "每根 K 线一次"
@@ -4461,11 +4519,11 @@ msgstr "粘贴图片"
 msgid "Paste it anywhere."
 msgstr "可粘贴到任何地方。"
 
-msgid "Paste the email password (an app password), or turn email off."
-msgstr "请粘贴邮箱密码（应用专用密码），或关闭邮件。"
+msgid "Paste the email password (an app password)."
+msgstr "请粘贴邮箱密码（应用专用密码）。"
 
-msgid "Paste your Telegram bot token, or turn Telegram off."
-msgstr "请粘贴 Telegram 机器人令牌，或关闭 Telegram。"
+msgid "Paste your Telegram bot token."
+msgstr "请粘贴你的 Telegram 机器人令牌。"
 
 #, message
 msgid "Pasted {dest}."
@@ -4558,6 +4616,9 @@ msgstr "与 TradingView 一致的 Pine 绘图"
 
 msgid "Pine, Luau and JavaScript scripts stay sealed inside Opentern. They are safer alternatives."
 msgstr "Pine、Luau 和 JavaScript 脚本被隔离在 Opentern 内，是更安全的选择。"
+
+msgid "Ping"
+msgstr "短音"
 
 msgid "Pink"
 msgstr "粉色"
@@ -5066,6 +5127,9 @@ msgstr "砖形图"
 msgid "Reopen closed workspace"
 msgstr "重新打开已关闭的工作区"
 
+msgid "Repeat"
+msgstr "重复"
+
 msgid "Replace"
 msgstr "替换"
 
@@ -5456,6 +5520,9 @@ msgstr "秒"
 msgid "Secret key"
 msgstr "私密密钥"
 
+msgid "Secure connection failed"
+msgstr "安全连接失败"
+
 msgid "See your price alerts as lines on the chart and drag one to move its alert. Turn them on in Chart settings → Scales and lines."
 msgstr "把价格提醒显示为图表上的线，拖动一条线即可移动其提醒。在图表设置 → 坐标轴和线中开启。"
 
@@ -5486,11 +5553,17 @@ msgstr "发送"
 msgid "Send a test email"
 msgstr "发送测试邮件"
 
+msgid "Send a test message"
+msgstr "发送测试消息"
+
 msgid "Send to"
 msgstr "发送到"
 
 msgid "Send to another device"
 msgstr "发送到另一台设备"
+
+msgid "Sending"
+msgstr "正在发送"
 
 msgid "Sending to {name}"
 msgstr "正在发送到 {name}"
@@ -5498,14 +5571,14 @@ msgstr "正在发送到 {name}"
 msgid "Sending to {peer}"
 msgstr "正在发送到 {peer}"
 
-msgid "Sending…"
-msgstr "正在发送…"
-
 msgid "Sent to {name}"
 msgstr "已发送到 {name}"
 
 msgid "Sent to {peer}"
 msgstr "已发送到 {peer}"
+
+msgid "Sent. Check Telegram."
+msgstr "已发送。请查看 Telegram。"
 
 msgid "Sent. Check your inbox."
 msgstr "已发送，请查看收件箱。"
@@ -5524,6 +5597,18 @@ msgstr "时段"
 
 msgid "Session Volume Profile"
 msgstr "时段成交量分布"
+
+msgid "Set up Telegram in Settings → Notifications first."
+msgstr "请先在 设置 → 通知 中设置 Telegram。"
+
+msgid "Set up Telegram in Settings → Notifications."
+msgstr "请在 设置 → 通知 中设置 Telegram。"
+
+msgid "Set up email in Settings → Notifications first."
+msgstr "请先在 设置 → 通知 中设置邮件。"
+
+msgid "Set up email in Settings → Notifications."
+msgstr "请在 设置 → 通知 中设置邮件。"
 
 msgid "Settings"
 msgstr "设置"
@@ -6118,12 +6203,6 @@ msgstr "齿线偏移"
 msgid "Telegram"
 msgstr ""
 
-msgid "Telegram bot token"
-msgstr "Telegram 机器人令牌"
-
-msgid "Telegram chat id"
-msgstr "Telegram 聊天 ID"
-
 msgid "Template"
 msgstr "模板"
 
@@ -6402,6 +6481,9 @@ msgstr "时间"
 msgid "Time Weighted Average Price"
 msgstr "时间加权平均价"
 
+msgid "Timed out"
+msgstr "超时"
+
 msgid "Timeframe"
 msgstr "时间周期"
 
@@ -6428,6 +6510,9 @@ msgstr "东京"
 
 msgid "Tomorrow"
 msgstr "明天"
+
+msgid "Tone"
+msgstr "提示音"
 
 msgid "Too many wrong codes. Start again."
 msgstr "错误代码过多，请重新开始。"
@@ -6611,6 +6696,9 @@ msgstr "联邦预算特别时段"
 
 msgid "Unrealized"
 msgstr "未实现"
+
+msgid "Until I stop it"
+msgstr "直到我停止"
 
 msgid "Untitled"
 msgstr "未命名"
@@ -7623,6 +7711,9 @@ msgstr "{n} 秒"
 
 msgid "{n} symbols"
 msgstr "{n} 个品种"
+
+msgid "{n} times"
+msgstr "{n} 次"
 
 msgid "{n} weeks"
 msgstr "{n} 周"

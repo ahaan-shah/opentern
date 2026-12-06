@@ -12,7 +12,8 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   need the study on the chart; line alerts follow their drawing; script alerts
   (`alert()`, `alertcondition`) fire only for alerts newer than when they were armed
   (deduped by bar time and message). Fired → log, a notification (its card pops up; `notes.rs`), and a
-  delivery thread: desktop notification + sound (`notify-rust`), webhook (JSON or text
+  delivery thread: desktop notification (`notify-rust`; Windows: `tauri-winrt-notification`
+  directly, for its dismissed event), the sound (`sound.rs`), webhook (JSON or text
   body; logs only the host), Telegram (bot token in the OS keychain via `keyring`,
   service `opentern`; chat id in settings `telegram_chat_id`). Nothing is sent when
   `OPENTERN_HEADLESS` is set.
@@ -30,10 +31,46 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   `Event::ModifiersChanged` to model held keys.
 - Email (Oct 2026): `lettre` over SMTP with rustls (STARTTLS, or TLS on 465);
   password in the keychain (`email-smtp-password`), server/port/login/recipient
-  in settings (`email_smtp_*`, `email_to`); "Send a test email" in the dialog.
-  Never tested against a real mail server.
+  in settings (`email_smtp_*`, `email_to`). Never tested against a real mail server.
 - `opentern --daemon` and off-chart alerts: done Nov 2026 (see "Background
-  alerts" above). Not yet: sound files.
+  alerts" above).
+
+## Sounds, Settings → Notifications, delivery errors (issue #44, Dec 2026)
+- **Settings → Notifications** (`notify_page.rs`, after Keyboard shortcuts): Sound
+  (tone, repeat, volume), When Opentern is closed (moved from General), Telegram and
+  Email setup with Save and a test send (moved out of the alert dialog, which keeps
+  only the chips and says "Set up … in Settings → Notifications" when one isn't, and
+  won't create the alert until it is).
+- **`sound.rs`**: six tones made in code (Chime, Marimba, Harp calm; Ping, Beep, Alarm
+  plain), repeat (Until I stop it, the default; 1, 2, 3, 5, 10) and volume (squared:
+  ears hear it so). Settings keys `alert_tone`, `alert_repeat` (0 = until stopped),
+  `alert_volume`; an alert may override tone and repeat (`Alert::tone`, `repeat`; its
+  Sound chip shows two dropdowns, "Default (…)" first). Played by Opentern, not as the
+  notification's sound, so Sound works with Notification off (the issue): Windows
+  `PlaySoundW` from memory; macOS `afplay`; Linux the first of `pw-play`, `paplay`,
+  `aplay` (no audio library linked: the app must start without one). Files in
+  `<workspace>/cache/sounds/`. One player per process; a ring is keyed by alert id
+  (a new firing replaces it); tests and headless runs make no noise.
+- **App open:** the alert's card stays while it rings (top-right corner of the window,
+  like every card now); × or a click stops the sound and puts it away; the mute button
+  stops the sound and leaves the card until put away. Clearing its desktop
+  notification stops it too (Linux, Windows).
+- **App closed** (the background helper): clearing the system notification stops the
+  sound (Linux `on_close` Dismissed; Windows `on_dismissed` UserCanceled or a click).
+  Fixed with it: an alert ringing until stopped always gets a notification there, even
+  with Notification off (else nothing could stop it); those notifications stay up until
+  cleared (Linux critical + never expire, Windows reminder toast with a Stop button);
+  the helper no longer quits while one rings (it used to stop the moment the last
+  active alert fired); opening Opentern stops it. **macOS** can't say when its
+  notification is cleared: there a ring from the helper ends after 10 minutes.
+  Windows and macOS untested (no machine; not even compiled here: CI checks them).
+- **Delivery errors on the row:** each send reports back (`Report`); a failure is kept
+  on the alert (`Alert::failures`, saved, so the helper's show on opening) until that
+  channel works again; the row's third line shows "⚠ Webhook: HTTP 502" (+n more),
+  the tooltip each with its time. Reasons are short and keep no secret: HTTP status,
+  Timed out, Host not found, Connection refused, Couldn't connect, Secure connection
+  failed; Telegram's own description (token cut out); SMTP's first line (password cut
+  out); Not set up.
 
 ## Background alerts, earnings, EXT (0.2.5, Nov 2026)
 - **`opentern --daemon`** (`daemon.rs`): watches alerts with no window.

@@ -3,11 +3,18 @@
 ## Unreleased
 
 ### New
+- **Alert sounds of their own.** Opentern now plays alert sounds itself, so Sound works even with Notification off. Pick from six tones (Chime, Marimba and Harp are calm; Ping, Beep and Alarm are plain), how many times it plays (**Until I stop it** by default) and the volume, in the new **Settings → Notifications**, and give any alert its own tone in its dialog. While an alert rings, its notification in the app stays up: close it to stop the sound, or press mute to keep it on screen in silence. With Opentern closed, clearing the system notification stops the sound. Thanks to the reporter of issue #44.
+- **Failed deliveries show on the alert.** When a webhook, Telegram message, email or notification doesn't go through, the alert's row says why ("Webhook: HTTP 502", "Telegram: chat not found") until it works again. Thanks to the reporter of issue #44.
 - **Send to a nearby device without a code.** Settings → Export and import → **Send to another device** now shows a radar of the Opentern apps near you. Click one and it's sent. The first time, open Import → **Receive** on the other device: both screens show the same four-digit code, you press **Trust** on one and **Pair** on the other, and from then on that device can send straight to this one whenever Opentern is open, with a popup showing what's in it to accept or decline. A stranger on your network sees nothing and can't reach Opentern at all, and **Findable by trusted devices** (with your trusted devices, under Import) turns it off. The six-digit code is still there: **Use an OTP instead**.
 
 ### Changed
+- **Settings → Notifications** holds everything about alerts: the sound, what happens while Opentern is closed (moved from General) and the Telegram and email setup (moved out of the alert dialog, which keeps the on/off buttons).
+- Notifications pop up in the top right corner of the window.
 - **Importing says what it's doing.** After **Import and restart** (or **Replace and restart**), a spinner shows "Saving a backup", then "Restarting", and the buttons stay off until the app restarts, so a second press can't start it again.
 - Watchlist flags have a new notched shape (in menus too), and a row's flag is bigger, inside the row's highlight.
+
+### Fixed
+- **Alerts while Opentern is closed:** the background helper kept checking only until the last active alert fired, then quit at once, cutting its sound short. It now waits until the sound is stopped, and an alert that rings until stopped always shows a notification to stop it with.
 
 ## 0.3.17 (2026-12-06)
 

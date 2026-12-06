@@ -23,6 +23,9 @@ msgstr "\"{0}\" är ingen e-postadress."
 msgid "% of equity"
 msgstr "% av kapitalet"
 
+msgid "%-d %b %H:%M"
+msgstr ""
+
 msgid "%-d %b %Y"
 msgstr ""
 
@@ -398,6 +401,9 @@ msgstr "Agent"
 
 msgid "Agent panel"
 msgstr "Agentpanel"
+
+msgid "Alarm"
+msgstr "Larm"
 
 msgid "Alert"
 msgstr "Larm"
@@ -806,6 +812,9 @@ msgstr "Basens medelvärdestyp"
 msgid "Bayesian"
 msgstr "Bayesiansk"
 
+msgid "Beep"
+msgstr "Pip"
+
 msgid "Begin"
 msgstr "Börja"
 
@@ -869,6 +878,9 @@ msgstr "Orderbok"
 
 msgid "Borders"
 msgstr "Kanter"
+
+msgid "Bot token"
+msgstr "Bot-token"
 
 msgid "Bought"
 msgstr "Köpt"
@@ -1162,6 +1174,9 @@ msgstr "Diagram i egna fönster"
 msgid "Charts, scripts and backtests. All on your own machine."
 msgstr "Diagram, skript och backtester. Allt på din egen dator."
 
+msgid "Chat id"
+msgstr "Chatt-id"
+
 msgid "Chats"
 msgstr "Chattar"
 
@@ -1202,6 +1217,9 @@ msgstr "Förä.% idag"
 
 msgid "Children's Day"
 msgstr "Barnens dag"
+
+msgid "Chime"
+msgstr "Klocka"
 
 msgid "Choose a Fib's levels with Levels on its bar, and save any drawing's style as a template."
 msgstr "Välj en Fibs nivåer med Nivåer i dess list och spara vilken ritnings stil som helst som mall."
@@ -1412,6 +1430,9 @@ msgstr "Ansluter till {name}"
 msgid "Connection dropped, trying again"
 msgstr "Anslutningen bröts, försöker igen"
 
+msgid "Connection refused"
+msgstr "Anslutningen nekades"
+
 msgid "Connors RSI"
 msgstr "Connors RSI"
 
@@ -1476,6 +1497,9 @@ msgstr "Det gick inte att söka efter uppdateringar just nu. Försök igen senar
 msgid "Couldn't check. Make sure you are connected to the internet."
 msgstr "Det gick inte att kontrollera. Se till att du är ansluten till internet."
 
+msgid "Couldn't connect"
+msgstr "Kunde inte ansluta"
+
 #, message
 msgid "Couldn't connect to {name}. Check that both are on the same network, then try again."
 msgstr "Kunde inte ansluta till {name}. Kontrollera att båda är på samma nätverk och försök igen."
@@ -1535,6 +1559,13 @@ msgstr "Det gick inte att öppna urklipp: {e}"
 msgid "Couldn't paste it: {e}"
 msgstr "Det gick inte att klistra in: {e}"
 
+msgid "Couldn't play the sound"
+msgstr "Kunde inte spela upp ljudet"
+
+#, message
+msgid "Couldn't play the sound: {e}"
+msgstr "Kunde inte spela upp ljudet: {e}"
+
 #, message
 msgid "Couldn't reach Yahoo."
 msgstr "Når inte Yahoo."
@@ -1588,6 +1619,9 @@ msgstr "Det gick inte att spara i din nyckelring: {e}"
 #, message
 msgid "Couldn't save: {e}"
 msgstr "Det gick inte att spara: {e}"
+
+msgid "Couldn't send"
+msgstr "Kunde inte skicka"
 
 #, message
 msgid "Couldn't set Opentern to start at login: {e}"
@@ -1770,6 +1804,9 @@ msgstr "Djupare lager, tunna kanter, en friskare grön, och dialoger, menyer och
 
 msgid "Default"
 msgstr "Standard"
+
+msgid "Default ({0})"
+msgstr "Standard ({0})"
 
 msgid "Default look"
 msgstr "Standardutseende"
@@ -2348,8 +2385,8 @@ msgstr "Fyllning"
 msgid "Fill in every field first."
 msgstr "Fyll i alla fält först."
 
-msgid "Fill in the SMTP server, your address and where to send, or turn email off."
-msgstr "Fyll i SMTP-server, din adress och mottagare, eller stäng av e-post."
+msgid "Fill in the SMTP server, your address and where to send."
+msgstr "Fyll i SMTP-server, din adress och vart det ska skickas."
 
 msgid "Fill orders on bar close"
 msgstr "Fyll order vid stapelns stängning"
@@ -2564,6 +2601,9 @@ msgstr ""
 msgid "Hangul Proclamation Day"
 msgstr "Hanguldagen"
 
+msgid "Harp"
+msgstr "Harpa"
+
 msgid "Head"
 msgstr "Huvud"
 
@@ -2671,6 +2711,9 @@ msgstr "Horisontellt verktygsfält"
 
 msgid "Horz grid lines"
 msgstr "Horis. rutnät"
+
+msgid "Host not found"
+msgstr "Värden hittades inte"
 
 msgid "Hotlists"
 msgstr "Topplistor"
@@ -2907,8 +2950,8 @@ msgstr "Kagi"
 msgid "Keep checking alerts"
 msgstr "Fortsätt bevaka larm"
 
-msgid "Keep checking, even after a restart"
-msgstr "Fortsätt bevaka, även efter omstart"
+msgid "Keep checking, even after your computer restarts"
+msgstr "Fortsätt kontrollera, även efter att datorn startats om"
 
 msgid "Keep text"
 msgstr "Behåll text"
@@ -3428,6 +3471,9 @@ msgstr "Marginal för korta positioner"
 msgid "Margin in use {0}{unit} · Buying power {1}{unit}"
 msgstr "Använd marginal {0}{unit} · Köpkraft {1}{unit}"
 
+msgid "Marimba"
+msgstr "Marimba"
+
 msgid "Marine Day"
 msgstr "Havets dag"
 
@@ -3739,6 +3785,9 @@ msgstr "Multiplikator 3"
 msgid "Municipal Corporation Elections (Maharashtra)"
 msgstr "Kommunalval (Maharashtra)"
 
+msgid "Mute"
+msgstr "Tysta"
+
 msgid "My plan includes SIP"
 msgstr "Mitt abonnemang har SIP"
 
@@ -3980,6 +4029,9 @@ msgstr "Inga skript än. Tryck på + för att börja."
 msgid "No section"
 msgstr "Inget avsnitt"
 
+msgid "No sound player found"
+msgstr "Ingen ljudspelare hittades"
+
 msgid "No strategy on the chart"
 msgstr "Ingen strategi i diagrammet"
 
@@ -4028,6 +4080,9 @@ msgstr "Inte tillräckligt många veckors historik än"
 
 msgid "Not installed"
 msgstr "Inte installerat"
+
+msgid "Not set up"
+msgstr "Inte konfigurerat"
 
 msgid "Not yet tried with a real account. Compare its prices with another source before relying on them."
 msgstr "Ännu inte provat med ett riktigt konto. Jämför priserna med en annan källa innan du förlitar dig på dem."
@@ -4163,6 +4218,9 @@ msgstr "Öppna Exportera och importera → Skicka till en annan enhet på din an
 
 msgid "OnBalanceVolume"
 msgstr "On Balance-volym"
+
+msgid "Once"
+msgstr "En gång"
 
 msgid "Once per bar"
 msgstr "En gång per stapel"
@@ -4461,11 +4519,11 @@ msgstr "Klistra in en bild"
 msgid "Paste it anywhere."
 msgstr "Klistra in den var som helst."
 
-msgid "Paste the email password (an app password), or turn email off."
-msgstr "Klistra in e-postlösenordet (ett applösenord) eller stäng av e-post."
+msgid "Paste the email password (an app password)."
+msgstr "Klistra in e-postlösenordet (ett applösenord)."
 
-msgid "Paste your Telegram bot token, or turn Telegram off."
-msgstr "Klistra in din Telegram-bots token eller stäng av Telegram."
+msgid "Paste your Telegram bot token."
+msgstr "Klistra in din Telegram-bots token."
 
 #, message
 msgid "Pasted {dest}."
@@ -4558,6 +4616,9 @@ msgstr "Pine-plottar som på TradingView"
 
 msgid "Pine, Luau and JavaScript scripts stay sealed inside Opentern. They are safer alternatives."
 msgstr "Pine-, Luau- och JavaScript-skript hålls inneslutna i Opentern. De är säkrare alternativ."
+
+msgid "Ping"
+msgstr "Pling"
 
 msgid "Pink"
 msgstr "Rosa"
@@ -5066,6 +5127,9 @@ msgstr "Renko"
 msgid "Reopen closed workspace"
 msgstr "Öppna stängd arbetsyta igen"
 
+msgid "Repeat"
+msgstr "Upprepa"
+
 msgid "Replace"
 msgstr "Ersätt"
 
@@ -5456,6 +5520,9 @@ msgstr "Sekunder"
 msgid "Secret key"
 msgstr "Hemlig nyckel"
 
+msgid "Secure connection failed"
+msgstr "Säker anslutning misslyckades"
+
 msgid "See your price alerts as lines on the chart and drag one to move its alert. Turn them on in Chart settings → Scales and lines."
 msgstr "Se dina prislarm som linjer i diagrammet och dra en för att flytta larmet. Slå på i Diagraminställningar → Skalor och linjer."
 
@@ -5486,11 +5553,17 @@ msgstr "Skicka"
 msgid "Send a test email"
 msgstr "Skicka ett testmejl"
 
+msgid "Send a test message"
+msgstr "Skicka ett testmeddelande"
+
 msgid "Send to"
 msgstr "Skicka till"
 
 msgid "Send to another device"
 msgstr "Skicka till en annan enhet"
+
+msgid "Sending"
+msgstr "Skickar"
 
 msgid "Sending to {name}"
 msgstr "Skickar till {name}"
@@ -5498,14 +5571,14 @@ msgstr "Skickar till {name}"
 msgid "Sending to {peer}"
 msgstr "Skickar till {peer}"
 
-msgid "Sending…"
-msgstr "Skickar…"
-
 msgid "Sent to {name}"
 msgstr "Skickat till {name}"
 
 msgid "Sent to {peer}"
 msgstr "Skickat till {peer}"
+
+msgid "Sent. Check Telegram."
+msgstr "Skickat. Titta i Telegram."
 
 msgid "Sent. Check your inbox."
 msgstr "Skickat. Kolla din inkorg."
@@ -5524,6 +5597,18 @@ msgstr "Session"
 
 msgid "Session Volume Profile"
 msgstr "Volymprofil per session"
+
+msgid "Set up Telegram in Settings → Notifications first."
+msgstr "Konfigurera Telegram först i Inställningar → Aviseringar."
+
+msgid "Set up Telegram in Settings → Notifications."
+msgstr "Konfigurera Telegram i Inställningar → Aviseringar."
+
+msgid "Set up email in Settings → Notifications first."
+msgstr "Konfigurera e-post först i Inställningar → Aviseringar."
+
+msgid "Set up email in Settings → Notifications."
+msgstr "Konfigurera e-post i Inställningar → Aviseringar."
 
 msgid "Settings"
 msgstr "Inställningar"
@@ -6118,12 +6203,6 @@ msgstr "Tändernas förskjutning"
 msgid "Telegram"
 msgstr ""
 
-msgid "Telegram bot token"
-msgstr "Telegram-botens token"
-
-msgid "Telegram chat id"
-msgstr "Telegram-chatt-id"
-
 msgid "Template"
 msgstr "Mall"
 
@@ -6402,6 +6481,9 @@ msgstr "Tid"
 msgid "Time Weighted Average Price"
 msgstr "Tidsviktat snittpris"
 
+msgid "Timed out"
+msgstr "Tidsgränsen nåddes"
+
 msgid "Timeframe"
 msgstr "Tidsram"
 
@@ -6428,6 +6510,9 @@ msgstr ""
 
 msgid "Tomorrow"
 msgstr "Imorgon"
+
+msgid "Tone"
+msgstr "Ton"
 
 msgid "Too many wrong codes. Start again."
 msgstr "För många felaktiga koder. Börja om."
@@ -6611,6 +6696,9 @@ msgstr "Budgetsession"
 
 msgid "Unrealized"
 msgstr "Orealiserat"
+
+msgid "Until I stop it"
+msgstr "Tills jag stoppar det"
 
 msgid "Untitled"
 msgstr "Namnlös"
@@ -7623,6 +7711,9 @@ msgstr "{n} sekunder"
 
 msgid "{n} symbols"
 msgstr "{n} symboler"
+
+msgid "{n} times"
+msgstr "{n} gånger"
 
 msgid "{n} weeks"
 msgstr "{n} veckor"

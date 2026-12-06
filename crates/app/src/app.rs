@@ -673,6 +673,17 @@ impl App {
                         message: message.into(),
                     });
                 }
+            } else if part == "note:ring" {
+                // A ringing alert's card (silent: volume 0), for screenshots.
+                crate::sound::ring(
+                    1,
+                    crate::sound::Spec {
+                        tone: crate::sound::Tone::Chime,
+                        repeat: crate::sound::Repeat::Until,
+                        volume: 0.0,
+                    },
+                );
+                self.notify_alert_fired("BTCUSDT", "BTCUSDT — Price crossing 81650", Some(1));
             } else if part == "note" {
                 // A sample notification, for screenshots of the widget.
                 self.notify(

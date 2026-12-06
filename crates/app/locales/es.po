@@ -23,6 +23,9 @@ msgstr "\"{0}\" no es una dirección de correo."
 msgid "% of equity"
 msgstr "% del capital"
 
+msgid "%-d %b %H:%M"
+msgstr ""
+
 msgid "%-d %b %Y"
 msgstr ""
 
@@ -398,6 +401,9 @@ msgstr "Agente"
 
 msgid "Agent panel"
 msgstr "Panel del agente"
+
+msgid "Alarm"
+msgstr "Alarma"
 
 msgid "Alert"
 msgstr "Alerta"
@@ -806,6 +812,9 @@ msgstr "Tipo de media de la base"
 msgid "Bayesian"
 msgstr "Bayesiana"
 
+msgid "Beep"
+msgstr "Pitido"
+
 msgid "Begin"
 msgstr "Empezar"
 
@@ -869,6 +878,9 @@ msgstr "Libro"
 
 msgid "Borders"
 msgstr "Bordes"
+
+msgid "Bot token"
+msgstr "Token del bot"
 
 msgid "Bought"
 msgstr "Comprado"
@@ -1162,6 +1174,9 @@ msgstr "Gráficos en sus propias ventanas"
 msgid "Charts, scripts and backtests. All on your own machine."
 msgstr "Gráficos, scripts y backtests. Todo en tu propio equipo."
 
+msgid "Chat id"
+msgstr "ID del chat"
+
 msgid "Chats"
 msgstr "Chats"
 
@@ -1202,6 +1217,9 @@ msgstr "Var% hoy"
 
 msgid "Children's Day"
 msgstr "Día del Niño"
+
+msgid "Chime"
+msgstr "Campanilla"
 
 msgid "Choose a Fib's levels with Levels on its bar, and save any drawing's style as a template."
 msgstr "Elige los niveles de un Fib con Niveles en su barra y guarda el estilo de cualquier dibujo como plantilla."
@@ -1412,6 +1430,9 @@ msgstr "Conectando con {name}"
 msgid "Connection dropped, trying again"
 msgstr "Se cortó la conexión, volviendo a intentarlo"
 
+msgid "Connection refused"
+msgstr "Conexión rechazada"
+
 msgid "Connors RSI"
 msgstr "RSI de Connors"
 
@@ -1476,6 +1497,9 @@ msgstr "No se pueden buscar actualizaciones ahora. Inténtalo más tarde."
 msgid "Couldn't check. Make sure you are connected to the internet."
 msgstr "No se pudo comprobar. Asegúrate de tener conexión a internet."
 
+msgid "Couldn't connect"
+msgstr "No se pudo conectar"
+
 #, message
 msgid "Couldn't connect to {name}. Check that both are on the same network, then try again."
 msgstr "No se pudo conectar con {name}. Comprueba que ambos están en la misma red y vuelve a intentarlo."
@@ -1535,6 +1559,13 @@ msgstr "No se pudo abrir el portapapeles: {e}"
 msgid "Couldn't paste it: {e}"
 msgstr "No se pudo pegar: {e}"
 
+msgid "Couldn't play the sound"
+msgstr "No se pudo reproducir el sonido"
+
+#, message
+msgid "Couldn't play the sound: {e}"
+msgstr "No se pudo reproducir el sonido: {e}"
+
 #, message
 msgid "Couldn't reach Yahoo."
 msgstr "No se puede conectar con Yahoo."
@@ -1588,6 +1619,9 @@ msgstr "No se pudo guardar en tu llavero: {e}"
 #, message
 msgid "Couldn't save: {e}"
 msgstr "No se pudo guardar: {e}"
+
+msgid "Couldn't send"
+msgstr "No se pudo enviar"
 
 #, message
 msgid "Couldn't set Opentern to start at login: {e}"
@@ -1770,6 +1804,9 @@ msgstr "Capas más profundas, bordes finos, un verde más fresco y diálogos, me
 
 msgid "Default"
 msgstr "Predeterminado"
+
+msgid "Default ({0})"
+msgstr "Predeterminado ({0})"
 
 msgid "Default look"
 msgstr "Aspecto predeterminado"
@@ -2348,8 +2385,8 @@ msgstr "Relleno"
 msgid "Fill in every field first."
 msgstr "Rellena antes todos los campos."
 
-msgid "Fill in the SMTP server, your address and where to send, or turn email off."
-msgstr "Rellena el servidor SMTP, tu dirección y el destino, o desactiva el correo."
+msgid "Fill in the SMTP server, your address and where to send."
+msgstr "Rellena el servidor SMTP, tu dirección y a dónde enviar."
 
 msgid "Fill orders on bar close"
 msgstr "Ejecutar órdenes al cierre de barra"
@@ -2564,6 +2601,9 @@ msgstr ""
 msgid "Hangul Proclamation Day"
 msgstr "Día del Hangul"
 
+msgid "Harp"
+msgstr "Arpa"
+
 msgid "Head"
 msgstr "Cabeza"
 
@@ -2671,6 +2711,9 @@ msgstr "Barra de herramientas horizontal"
 
 msgid "Horz grid lines"
 msgstr "Cuadrícula horiz."
+
+msgid "Host not found"
+msgstr "No se encontró el host"
 
 msgid "Hotlists"
 msgstr "Listas calientes"
@@ -2907,8 +2950,8 @@ msgstr "Kagi"
 msgid "Keep checking alerts"
 msgstr "Seguir revisando alertas"
 
-msgid "Keep checking, even after a restart"
-msgstr "Seguir revisando, incluso tras reiniciar"
+msgid "Keep checking, even after your computer restarts"
+msgstr "Seguir comprobando, incluso después de reiniciar el ordenador"
 
 msgid "Keep text"
 msgstr "Conservar texto"
@@ -3428,6 +3471,9 @@ msgstr "Margen para posiciones cortas"
 msgid "Margin in use {0}{unit} · Buying power {1}{unit}"
 msgstr "Margen en uso {0}{unit} · Poder de compra {1}{unit}"
 
+msgid "Marimba"
+msgstr "Marimba"
+
 msgid "Marine Day"
 msgstr "Día del Mar"
 
@@ -3739,6 +3785,9 @@ msgstr "Multiplicador 3"
 msgid "Municipal Corporation Elections (Maharashtra)"
 msgstr "Elecciones municipales (Maharashtra)"
 
+msgid "Mute"
+msgstr "Silenciar"
+
 msgid "My plan includes SIP"
 msgstr "Mi plan incluye SIP"
 
@@ -3980,6 +4029,9 @@ msgstr "Aún no hay scripts. Pulsa + para empezar uno."
 msgid "No section"
 msgstr "Sin sección"
 
+msgid "No sound player found"
+msgstr "No se encontró ningún reproductor de sonido"
+
 msgid "No strategy on the chart"
 msgstr "No hay estrategia en el gráfico"
 
@@ -4028,6 +4080,9 @@ msgstr "Aún no hay suficientes semanas de historial"
 
 msgid "Not installed"
 msgstr "No instalado"
+
+msgid "Not set up"
+msgstr "No configurado"
 
 msgid "Not yet tried with a real account. Compare its prices with another source before relying on them."
 msgstr "Aún sin probar con una cuenta real. Compara sus precios con otra fuente antes de fiarte."
@@ -4163,6 +4218,9 @@ msgstr "En tu otro dispositivo, abre Exportar e importar → Enviar a otro dispo
 
 msgid "OnBalanceVolume"
 msgstr "Volumen en balance"
+
+msgid "Once"
+msgstr "Una vez"
 
 msgid "Once per bar"
 msgstr "Una vez por barra"
@@ -4461,11 +4519,11 @@ msgstr "Pegar una imagen"
 msgid "Paste it anywhere."
 msgstr "Pégala donde quieras."
 
-msgid "Paste the email password (an app password), or turn email off."
-msgstr "Pega la contraseña del correo (de aplicación) o desactiva el correo."
+msgid "Paste the email password (an app password)."
+msgstr "Pega la contraseña del correo (una contraseña de aplicación)."
 
-msgid "Paste your Telegram bot token, or turn Telegram off."
-msgstr "Pega el token de tu bot de Telegram o desactiva Telegram."
+msgid "Paste your Telegram bot token."
+msgstr "Pega el token de tu bot de Telegram."
 
 #, message
 msgid "Pasted {dest}."
@@ -4558,6 +4616,9 @@ msgstr "Gráficos de Pine como en TradingView"
 
 msgid "Pine, Luau and JavaScript scripts stay sealed inside Opentern. They are safer alternatives."
 msgstr "Los scripts de Pine, Luau y JavaScript quedan aislados dentro de Opentern. Son alternativas más seguras."
+
+msgid "Ping"
+msgstr "Ping"
 
 msgid "Pink"
 msgstr "Rosa"
@@ -5066,6 +5127,9 @@ msgstr "Renko"
 msgid "Reopen closed workspace"
 msgstr "Reabrir espacio cerrado"
 
+msgid "Repeat"
+msgstr "Repetir"
+
 msgid "Replace"
 msgstr "Reemplazar"
 
@@ -5456,6 +5520,9 @@ msgstr "Segundos"
 msgid "Secret key"
 msgstr "Clave secreta"
 
+msgid "Secure connection failed"
+msgstr "Falló la conexión segura"
+
 msgid "See your price alerts as lines on the chart and drag one to move its alert. Turn them on in Chart settings → Scales and lines."
 msgstr "Ve tus alertas de precio como líneas en el gráfico y arrastra una para mover su alerta. Actívalas en Ajustes del gráfico → Escalas y líneas."
 
@@ -5486,11 +5553,17 @@ msgstr "Enviar"
 msgid "Send a test email"
 msgstr "Enviar un correo de prueba"
 
+msgid "Send a test message"
+msgstr "Enviar un mensaje de prueba"
+
 msgid "Send to"
 msgstr "Enviar a"
 
 msgid "Send to another device"
 msgstr "Enviar a otro dispositivo"
+
+msgid "Sending"
+msgstr "Enviando"
 
 msgid "Sending to {name}"
 msgstr "Enviando a {name}"
@@ -5498,14 +5571,14 @@ msgstr "Enviando a {name}"
 msgid "Sending to {peer}"
 msgstr "Enviando a {peer}"
 
-msgid "Sending…"
-msgstr "Enviando…"
-
 msgid "Sent to {name}"
 msgstr "Enviado a {name}"
 
 msgid "Sent to {peer}"
 msgstr "Enviado a {peer}"
+
+msgid "Sent. Check Telegram."
+msgstr "Enviado. Revisa Telegram."
 
 msgid "Sent. Check your inbox."
 msgstr "Enviado. Revisa tu bandeja de entrada."
@@ -5524,6 +5597,18 @@ msgstr "Sesión"
 
 msgid "Session Volume Profile"
 msgstr "Perfil de volumen de sesión"
+
+msgid "Set up Telegram in Settings → Notifications first."
+msgstr "Configura Telegram primero en Ajustes → Notificaciones."
+
+msgid "Set up Telegram in Settings → Notifications."
+msgstr "Configura Telegram en Ajustes → Notificaciones."
+
+msgid "Set up email in Settings → Notifications first."
+msgstr "Configura el correo primero en Ajustes → Notificaciones."
+
+msgid "Set up email in Settings → Notifications."
+msgstr "Configura el correo en Ajustes → Notificaciones."
 
 msgid "Settings"
 msgstr "Ajustes"
@@ -6118,12 +6203,6 @@ msgstr "Desplazamiento de los dientes"
 msgid "Telegram"
 msgstr ""
 
-msgid "Telegram bot token"
-msgstr "Token del bot de Telegram"
-
-msgid "Telegram chat id"
-msgstr "ID de chat de Telegram"
-
 msgid "Template"
 msgstr "Plantilla"
 
@@ -6402,6 +6481,9 @@ msgstr "Hora"
 msgid "Time Weighted Average Price"
 msgstr "Precio medio ponderado por tiempo"
 
+msgid "Timed out"
+msgstr "Se agotó el tiempo"
+
 msgid "Timeframe"
 msgstr "Marco temporal"
 
@@ -6428,6 +6510,9 @@ msgstr "Tokio"
 
 msgid "Tomorrow"
 msgstr "Mañana"
+
+msgid "Tone"
+msgstr "Tono"
 
 msgid "Too many wrong codes. Start again."
 msgstr "Demasiados códigos incorrectos. Empieza de nuevo."
@@ -6611,6 +6696,9 @@ msgstr "Sesión del presupuesto de la Unión"
 
 msgid "Unrealized"
 msgstr "No realizado"
+
+msgid "Until I stop it"
+msgstr "Hasta que lo detenga"
 
 msgid "Untitled"
 msgstr "Sin título"
@@ -7623,6 +7711,9 @@ msgstr "{n} segundos"
 
 msgid "{n} symbols"
 msgstr "{n} símbolos"
+
+msgid "{n} times"
+msgstr "{n} veces"
 
 msgid "{n} weeks"
 msgstr "{n} semanas"

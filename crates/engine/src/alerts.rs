@@ -266,6 +266,12 @@ pub struct Alert {
     pub active: bool,
     pub notify: bool,
     pub sound: bool,
+    /// This alert's own tone (a key such as `chime`), else the one set in
+    /// Settings → Notifications.
+    pub tone: Option<String>,
+    /// How many times its tone plays (0: until the person stops it), else
+    /// as set in Settings → Notifications.
+    pub repeat: Option<u32>,
     pub webhook: String,
     pub telegram: bool,
     pub email: bool,
@@ -279,6 +285,21 @@ pub struct Alert {
     /// A watchlist alert: the condition is checked on every symbol in the
     /// list, each on its own (`symbol` is then empty).
     pub list: Option<ListTarget>,
+    /// The last time each way of telling the person failed, if it hasn't
+    /// worked since (issue #44): shown on the alert's row.
+    pub failures: Vec<Failure>,
+}
+
+/// A way of telling the person that didn't work.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Failure {
+    /// "Notification", "Sound", "Webhook", "Telegram" or "Email".
+    pub channel: String,
+    /// Short and plain ("HTTP 502", "Connection refused"), never holding a
+    /// URL, token or password.
+    pub reason: String,
+    /// When (ms).
+    pub time: i64,
 }
 
 /// The watchlist an alert covers, with its symbols as they were last
@@ -314,6 +335,8 @@ impl Default for Alert {
             active: true,
             notify: true,
             sound: true,
+            tone: None,
+            repeat: None,
             webhook: String::new(),
             telegram: false,
             email: false,
@@ -323,6 +346,7 @@ impl Default for Alert {
             sym: None,
             study_spec: None,
             list: None,
+            failures: Vec::new(),
         }
     }
 }

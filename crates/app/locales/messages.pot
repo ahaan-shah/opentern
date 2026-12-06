@@ -23,6 +23,9 @@ msgstr ""
 msgid "% of equity"
 msgstr ""
 
+msgid "%-d %b %H:%M"
+msgstr ""
+
 msgid "%-d %b %Y"
 msgstr ""
 
@@ -397,6 +400,9 @@ msgid "Agent"
 msgstr ""
 
 msgid "Agent panel"
+msgstr ""
+
+msgid "Alarm"
 msgstr ""
 
 msgid "Alert"
@@ -806,6 +812,9 @@ msgstr ""
 msgid "Bayesian"
 msgstr ""
 
+msgid "Beep"
+msgstr ""
+
 msgid "Begin"
 msgstr ""
 
@@ -868,6 +877,9 @@ msgid "Book"
 msgstr ""
 
 msgid "Borders"
+msgstr ""
+
+msgid "Bot token"
 msgstr ""
 
 msgid "Bought"
@@ -1162,6 +1174,9 @@ msgstr ""
 msgid "Charts, scripts and backtests. All on your own machine."
 msgstr ""
 
+msgid "Chat id"
+msgstr ""
+
 msgid "Chats"
 msgstr ""
 
@@ -1201,6 +1216,9 @@ msgid "Chg% today"
 msgstr ""
 
 msgid "Children's Day"
+msgstr ""
+
+msgid "Chime"
 msgstr ""
 
 msgid "Choose a Fib's levels with Levels on its bar, and save any drawing's style as a template."
@@ -1412,6 +1430,9 @@ msgstr ""
 msgid "Connection dropped, trying again"
 msgstr ""
 
+msgid "Connection refused"
+msgstr ""
+
 msgid "Connors RSI"
 msgstr ""
 
@@ -1476,6 +1497,9 @@ msgstr ""
 msgid "Couldn't check. Make sure you are connected to the internet."
 msgstr ""
 
+msgid "Couldn't connect"
+msgstr ""
+
 #, message
 msgid "Couldn't connect to {name}. Check that both are on the same network, then try again."
 msgstr ""
@@ -1535,6 +1559,13 @@ msgstr ""
 msgid "Couldn't paste it: {e}"
 msgstr ""
 
+msgid "Couldn't play the sound"
+msgstr ""
+
+#, message
+msgid "Couldn't play the sound: {e}"
+msgstr ""
+
 #, message
 msgid "Couldn't reach Yahoo."
 msgstr ""
@@ -1587,6 +1618,9 @@ msgstr ""
 
 #, message
 msgid "Couldn't save: {e}"
+msgstr ""
+
+msgid "Couldn't send"
 msgstr ""
 
 #, message
@@ -1769,6 +1803,9 @@ msgid "Deeper layers, hairline borders, a fresher green, and dialogs, menus and 
 msgstr ""
 
 msgid "Default"
+msgstr ""
+
+msgid "Default ({0})"
 msgstr ""
 
 msgid "Default look"
@@ -2348,7 +2385,7 @@ msgstr ""
 msgid "Fill in every field first."
 msgstr ""
 
-msgid "Fill in the SMTP server, your address and where to send, or turn email off."
+msgid "Fill in the SMTP server, your address and where to send."
 msgstr ""
 
 msgid "Fill orders on bar close"
@@ -2564,6 +2601,9 @@ msgstr ""
 msgid "Hangul Proclamation Day"
 msgstr ""
 
+msgid "Harp"
+msgstr ""
+
 msgid "Head"
 msgstr ""
 
@@ -2670,6 +2710,9 @@ msgid "Horizontal toolbar"
 msgstr ""
 
 msgid "Horz grid lines"
+msgstr ""
+
+msgid "Host not found"
 msgstr ""
 
 msgid "Hotlists"
@@ -2907,7 +2950,7 @@ msgstr ""
 msgid "Keep checking alerts"
 msgstr ""
 
-msgid "Keep checking, even after a restart"
+msgid "Keep checking, even after your computer restarts"
 msgstr ""
 
 msgid "Keep text"
@@ -3428,6 +3471,9 @@ msgstr ""
 msgid "Margin in use {0}{unit} · Buying power {1}{unit}"
 msgstr ""
 
+msgid "Marimba"
+msgstr ""
+
 msgid "Marine Day"
 msgstr ""
 
@@ -3739,6 +3785,9 @@ msgstr ""
 msgid "Municipal Corporation Elections (Maharashtra)"
 msgstr ""
 
+msgid "Mute"
+msgstr ""
+
 msgid "My plan includes SIP"
 msgstr ""
 
@@ -3980,6 +4029,9 @@ msgstr ""
 msgid "No section"
 msgstr ""
 
+msgid "No sound player found"
+msgstr ""
+
 msgid "No strategy on the chart"
 msgstr ""
 
@@ -4027,6 +4079,9 @@ msgid "Not enough weeks of history yet"
 msgstr ""
 
 msgid "Not installed"
+msgstr ""
+
+msgid "Not set up"
 msgstr ""
 
 msgid "Not yet tried with a real account. Compare its prices with another source before relying on them."
@@ -4162,6 +4217,9 @@ msgid "On your other device, open Export and import → Send to another device."
 msgstr ""
 
 msgid "OnBalanceVolume"
+msgstr ""
+
+msgid "Once"
 msgstr ""
 
 msgid "Once per bar"
@@ -4461,10 +4519,10 @@ msgstr ""
 msgid "Paste it anywhere."
 msgstr ""
 
-msgid "Paste the email password (an app password), or turn email off."
+msgid "Paste the email password (an app password)."
 msgstr ""
 
-msgid "Paste your Telegram bot token, or turn Telegram off."
+msgid "Paste your Telegram bot token."
 msgstr ""
 
 #, message
@@ -4557,6 +4615,9 @@ msgid "Pine plots as on TradingView"
 msgstr ""
 
 msgid "Pine, Luau and JavaScript scripts stay sealed inside Opentern. They are safer alternatives."
+msgstr ""
+
+msgid "Ping"
 msgstr ""
 
 msgid "Pink"
@@ -5066,6 +5127,9 @@ msgstr ""
 msgid "Reopen closed workspace"
 msgstr ""
 
+msgid "Repeat"
+msgstr ""
+
 msgid "Replace"
 msgstr ""
 
@@ -5456,6 +5520,9 @@ msgstr ""
 msgid "Secret key"
 msgstr ""
 
+msgid "Secure connection failed"
+msgstr ""
+
 msgid "See your price alerts as lines on the chart and drag one to move its alert. Turn them on in Chart settings → Scales and lines."
 msgstr ""
 
@@ -5486,10 +5553,16 @@ msgstr ""
 msgid "Send a test email"
 msgstr ""
 
+msgid "Send a test message"
+msgstr ""
+
 msgid "Send to"
 msgstr ""
 
 msgid "Send to another device"
+msgstr ""
+
+msgid "Sending"
 msgstr ""
 
 msgid "Sending to {name}"
@@ -5498,13 +5571,13 @@ msgstr ""
 msgid "Sending to {peer}"
 msgstr ""
 
-msgid "Sending…"
-msgstr ""
-
 msgid "Sent to {name}"
 msgstr ""
 
 msgid "Sent to {peer}"
+msgstr ""
+
+msgid "Sent. Check Telegram."
 msgstr ""
 
 msgid "Sent. Check your inbox."
@@ -5523,6 +5596,18 @@ msgid "Session"
 msgstr ""
 
 msgid "Session Volume Profile"
+msgstr ""
+
+msgid "Set up Telegram in Settings → Notifications first."
+msgstr ""
+
+msgid "Set up Telegram in Settings → Notifications."
+msgstr ""
+
+msgid "Set up email in Settings → Notifications first."
+msgstr ""
+
+msgid "Set up email in Settings → Notifications."
 msgstr ""
 
 msgid "Settings"
@@ -6118,12 +6203,6 @@ msgstr ""
 msgid "Telegram"
 msgstr ""
 
-msgid "Telegram bot token"
-msgstr ""
-
-msgid "Telegram chat id"
-msgstr ""
-
 msgid "Template"
 msgstr ""
 
@@ -6402,6 +6481,9 @@ msgstr ""
 msgid "Time Weighted Average Price"
 msgstr ""
 
+msgid "Timed out"
+msgstr ""
+
 msgid "Timeframe"
 msgstr ""
 
@@ -6427,6 +6509,9 @@ msgid "Tokyo"
 msgstr ""
 
 msgid "Tomorrow"
+msgstr ""
+
+msgid "Tone"
 msgstr ""
 
 msgid "Too many wrong codes. Start again."
@@ -6610,6 +6695,9 @@ msgid "Union Budget session"
 msgstr ""
 
 msgid "Unrealized"
+msgstr ""
+
+msgid "Until I stop it"
 msgstr ""
 
 msgid "Untitled"
@@ -7622,6 +7710,9 @@ msgid "{n} seconds"
 msgstr ""
 
 msgid "{n} symbols"
+msgstr ""
+
+msgid "{n} times"
 msgstr ""
 
 msgid "{n} weeks"

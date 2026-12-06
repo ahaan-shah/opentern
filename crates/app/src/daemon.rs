@@ -139,6 +139,7 @@ pub fn run(dir: PathBuf, demo: bool) -> i32 {
         .scripts
         .unwrap_or_else(|| dir.join("scripts"));
     let mut alerts = Alerts::load(&store, scripts);
+    alerts.away = true;
     if !alerts.list.iter().any(|(a, _)| a.active) {
         return 0;
     }
@@ -172,9 +173,12 @@ pub fn run(dir: PathBuf, demo: bool) -> i32 {
             last_app_check = Instant::now();
             if held(&dir, APP_LOCK) {
                 crate::diag::crumb("alerts: the app opened, handing over");
+                // Opening Opentern is a way to stop a ring, too.
+                crate::sound::stop_all();
                 break;
             }
         }
+        alerts.take_reports(&mut store);
         for e in hub.poll() {
             let _ = alerts.watcher.apply(e);
         }
@@ -185,6 +189,11 @@ pub fn run(dir: PathBuf, demo: bool) -> i32 {
             .map(|(a, _)| a.clone())
             .collect();
         if active.is_empty() {
+            // The last one fired: it may still be ringing, waiting for its
+            // notification to be cleared.
+            if crate::sound::any_ringing() {
+                continue;
+            }
             crate::diag::crumb("alerts: none active, stopping");
             break;
         }
@@ -199,6 +208,7 @@ pub fn run(dir: PathBuf, demo: bool) -> i32 {
         }
     }
     alerts.flush();
+    alerts.take_reports(&mut store);
     drop(lock);
     0
 }

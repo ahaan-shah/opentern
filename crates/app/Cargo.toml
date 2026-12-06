@@ -61,7 +61,10 @@ arboard = "3.6.1"
 # rasterizer) as the fallback for machines without a usable OpenGL driver.
 [target.'cfg(windows)'.dependencies]
 eframe = { version = "0.36.2", default-features = false, features = ["glow", "wgpu", "default_fonts", "persistence"] }
-windows-sys = { version = "0.61", features = ["Win32_System_Console"] }
+windows-sys = { version = "0.61", features = ["Win32_System_Console", "Win32_Foundation", "Win32_Media_Audio"] }
+# Alert notifications that say when they're cleared (to stop the sound);
+# notify-rust uses it underneath but doesn't pass that on.
+tauri-winrt-notification = "0.7.3"
 
 # The exe's icon and version info (build.rs).
 [target.'cfg(windows)'.build-dependencies]

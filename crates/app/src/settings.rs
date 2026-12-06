@@ -1,7 +1,7 @@
 //! Settings: a page that takes the chart area (☰ or the gear opens it,
 //! Esc or × closes it), with its categories down the left: General
 //! (folders, theme, symbol logos), Chart, Data providers, Keyboard
-//! shortcuts, Export and import, and About.
+//! shortcuts, Notifications (`notify_page.rs`), Export and import, and About.
 
 use crate::app::App;
 use crate::dialogs::ChartSettings;
@@ -19,17 +19,19 @@ pub enum Cat {
     Drawings,
     Providers,
     Shortcuts,
+    Notifications,
     Transfer,
     About,
 }
 
 impl Cat {
-    pub const ALL: [Cat; 7] = [
+    pub const ALL: [Cat; 8] = [
         Cat::General,
         Cat::Chart,
         Cat::Drawings,
         Cat::Providers,
         Cat::Shortcuts,
+        Cat::Notifications,
         Cat::Transfer,
         Cat::About,
     ];
@@ -41,6 +43,7 @@ impl Cat {
             Cat::Drawings => nt!("Drawings"),
             Cat::Providers => nt!("Data providers"),
             Cat::Shortcuts => nt!("Keyboard shortcuts"),
+            Cat::Notifications => nt!("Notifications"),
             Cat::Transfer => nt!("Export and import"),
             Cat::About => nt!("About"),
         }
@@ -53,6 +56,7 @@ impl Cat {
             Cat::Drawings => ph::PENCIL_SIMPLE_LINE,
             Cat::Providers => ph::DATABASE,
             Cat::Shortcuts => ph::KEYBOARD,
+            Cat::Notifications => ph::BELL_SIMPLE,
             Cat::Transfer => ph::ARROWS_LEFT_RIGHT,
             Cat::About => ph::INFO,
         }
@@ -127,6 +131,7 @@ pub struct SettingsPage {
     chart: Option<ChartSettings>,
     /// Its flows stop when Settings closes.
     pub(crate) transfer: Option<crate::transfer::Transfer>,
+    notify: Option<crate::notify_page::NotifyPage>,
     /// The shortcut waiting for its new keys.
     pub(crate) recording: Option<crate::keys::Action>,
 }
@@ -138,6 +143,7 @@ impl SettingsPage {
             providers: None,
             chart: None,
             transfer: None,
+            notify: None,
             recording: None,
         }
     }
@@ -262,6 +268,14 @@ impl App {
                     .page(ui, self, t),
                 Cat::Drawings => self.drawings_page(ui, t),
                 Cat::Shortcuts => self.shortcuts_page(ui, t, &mut page.recording),
+                Cat::Notifications => {
+                    let mut n = page
+                        .notify
+                        .take()
+                        .unwrap_or_else(|| crate::notify_page::NotifyPage::new(self));
+                    self.notifications_page(ui, t, &mut n);
+                    page.notify = Some(n);
+                }
                 Cat::Transfer => page
                     .transfer
                     .get_or_insert_with(|| crate::transfer::Transfer::new(self))
@@ -307,10 +321,6 @@ impl App {
         crate::dialogs::section(ui, t, tr("Startup"));
         ui.add_space(4.0);
         self.startup_settings(ui, t);
-        ui.add_space(22.0);
-        crate::dialogs::section(ui, t, tr("Alerts"));
-        ui.add_space(4.0);
-        self.alert_settings(ui, t);
     }
 
     /// Opens Opentern's window when the user logs in (issue #43).
@@ -344,7 +354,7 @@ impl App {
     /// What happens to alerts when Opentern is closed: one plain choice
     /// (pause them; keep checking them; keep checking them, also after a
     /// restart), instead of two linked checkboxes.
-    fn alert_settings(&mut self, ui: &mut Ui, t: &Theme) {
+    pub(crate) fn alert_settings(&mut self, ui: &mut Ui, t: &Theme) {
         use crate::daemon::{AT_LOGIN, BACKGROUND};
         let background = crate::daemon::background_on(&self.store);
         let at_login = self.store.value(AT_LOGIN).as_deref() == Some("on");
@@ -354,8 +364,6 @@ impl App {
             (true, true) => 2,
         };
         let mut pick = was;
-        ui.label(egui::RichText::new(tr("When Opentern is closed")).color(t.text2));
-        ui.add_space(4.0);
         let choices: [(u8, &str, &str); 3] = [
             (0, nt!("Pause alerts"), nt!("Alerts only fire while Opentern is open.")),
             (
@@ -368,7 +376,7 @@ impl App {
             ),
             (
                 2,
-                nt!("Keep checking, even after a restart"),
+                nt!("Keep checking, even after your computer restarts"),
                 nt!(
                     "The same, and it also starts when you log in to your computer, so alerts keep \
                  working after a restart."

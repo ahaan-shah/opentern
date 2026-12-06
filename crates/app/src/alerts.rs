@@ -2,17 +2,20 @@
 //! symbol is on the chart, for price alerts), fired into the Alerts log, a
 //! toast, and the channels the alert asks for. Desktop notifications,
 //! webhooks, Telegram and email are sent from a background thread, so a
-//! slow network never stalls a frame. The Telegram bot token and the email
-//! password live in the OS keychain; the rest in settings.
+//! slow network never stalls a frame, and each says back whether it worked
+//! (a failure shows on the alert's row, issue #44). The sound is
+//! Opentern's own (`sound.rs`), apart from the notification. The Telegram
+//! bot token and the email password live in the OS keychain; the rest in
+//! settings (Settings → Notifications).
 
 use crate::app::App;
 use crate::chart::draw::Tool;
 use crate::i18n::{msg, nt, tr, trc, trf, trm};
 use crate::theme::{self, Theme};
-use crossbeam_channel::{Sender, unbounded};
+use crossbeam_channel::{Receiver, Sender, unbounded};
 use egui::{Align, Align2, CornerRadius, Layout, Sense, Ui, pos2, vec2};
 use opentern_core::Timeframe;
-use opentern_engine::alerts::{Alert, Condition, Freq, Watch};
+use opentern_engine::alerts::{Alert, Condition, Failure, Freq, Watch};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
@@ -78,13 +81,28 @@ pub struct Fired {
 
 /// What the delivery thread sends.
 pub struct Delivery {
+    pub alert_id: i64,
     pub title: String,
     pub body: String,
     pub notify: bool,
-    pub sound: bool,
+    /// The alert's sound, when it has Sound on.
+    pub sound: Option<crate::sound::Spec>,
+    /// Sent by the background helper: Opentern's window is closed.
+    pub away: bool,
     pub webhook: String,
+    pub telegram: bool,
     pub telegram_chat: Option<String>,
+    pub email_on: bool,
     pub email: Option<EmailTo>,
+}
+
+/// How one way of telling the person went.
+pub struct Report {
+    pub alert_id: i64,
+    /// "Notification", "Sound", "Webhook", "Telegram" or "Email".
+    pub channel: &'static str,
+    /// Short and plain, with no URL, token or password in it.
+    pub error: Option<String>,
 }
 
 /// An alert that fired: its place in the list, a script's message (else
@@ -107,6 +125,10 @@ pub struct Alerts {
     seen: HashMap<(i64, String), HashSet<(i64, String)>>,
     tx: Option<Sender<Delivery>>,
     delivery: Option<std::thread::JoinHandle<()>>,
+    /// What the delivery thread says back.
+    reports: Option<Receiver<Report>>,
+    /// The background helper is sending (the window is closed).
+    pub away: bool,
     /// Alerts whose symbol or study isn't on the chart.
     pub watcher: crate::watcher::Watcher,
     /// The Alerts panel shows what fired instead of the alerts.
@@ -117,43 +139,81 @@ pub fn now_ms() -> i64 {
     jiff::Timestamp::now().as_millisecond()
 }
 
+type Deliverer = (Sender<Delivery>, Receiver<Report>, std::thread::JoinHandle<()>);
+
 /// Starts the delivery thread (nothing is sent in headless runs).
-fn deliverer() -> Option<(Sender<Delivery>, std::thread::JoinHandle<()>)> {
+fn deliverer() -> Option<Deliverer> {
     if std::env::var_os("OPENTERN_HEADLESS").is_some() {
         return None;
     }
     let (tx, rx) = unbounded::<Delivery>();
+    let (report_tx, report_rx) = unbounded::<Report>();
     let handle = std::thread::Builder::new()
         .name("alert-delivery".into())
         .spawn(move || {
             for d in rx {
-                deliver(&d);
+                for r in deliver(&d) {
+                    let _ = report_tx.send(r);
+                }
             }
         })
         .ok()?;
-    Some((tx, handle))
+    Some((tx, report_rx, handle))
 }
 
-/// The notification sound, named as each system knows it (issue #43: the
-/// freedesktop name made Windows build a silent toast, and macOS look for a
-/// sound file that isn't there).
-#[cfg(windows)]
-const SOUND: &str = "Default";
-#[cfg(target_os = "macos")]
-const SOUND: &str = "NSUserNotificationDefaultSoundName";
-#[cfg(not(any(windows, target_os = "macos")))]
-const SOUND: &str = "message-new-instant";
+/// A reason short enough for a row: its first line, clipped.
+fn clip(s: &str) -> String {
+    let line = s.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("");
+    if line.chars().count() > 80 {
+        format!("{}…", line.chars().take(79).collect::<String>())
+    } else {
+        line.to_string()
+    }
+}
 
-fn deliver(d: &Delivery) {
-    if d.notify {
-        let mut n = notify_rust::Notification::new();
-        n.summary(&d.title).body(&d.body).appname("Opentern");
-        if d.sound {
-            n.sound_name(SOUND);
+/// Why a request failed, in a few words.
+fn http_reason(e: &ureq::Error) -> String {
+    use ureq::Error as E;
+    match e {
+        E::StatusCode(n) => format!("HTTP {n}"),
+        E::Timeout(_) => nt!("Timed out").into(),
+        E::HostNotFound => nt!("Host not found").into(),
+        E::Io(io) if io.kind() == std::io::ErrorKind::ConnectionRefused => nt!("Connection refused").into(),
+        E::Io(io) if io.kind() == std::io::ErrorKind::TimedOut => nt!("Timed out").into(),
+        E::ConnectionFailed | E::Io(_) => nt!("Couldn't connect").into(),
+        _ if e.to_string().to_lowercase().contains("tls") => nt!("Secure connection failed").into(),
+        _ => nt!("Couldn't send").into(),
+    }
+}
+
+fn deliver(d: &Delivery) -> Vec<Report> {
+    let mut out = Vec::new();
+    let mut tell = |channel: &'static str, r: Result<(), String>| {
+        out.push(Report {
+            alert_id: d.alert_id,
+            channel,
+            error: r.err(),
+        })
+    };
+    if let Some(spec) = d.sound {
+        crate::sound::ring(d.alert_id, spec);
+        tell("Sound", crate::sound::problem().map_or(Ok(()), Err));
+        // macOS doesn't say when its notification is cleared: away from
+        // the app, a ring that waits to be stopped ends after a while.
+        #[cfg(target_os = "macos")]
+        if d.away && spec.repeat == crate::sound::Repeat::Until {
+            let key = d.alert_id;
+            let _ = std::thread::Builder::new().name("ring-limit".into()).spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(10 * 60));
+                crate::sound::stop(key);
+            });
         }
-        if let Err(e) = n.show() {
-            crate::diag::crumb(format!("desktop notification failed: {e}"));
-        }
+    }
+    // Away and ringing until stopped: a notification to clear it with,
+    // even with notifications off for this alert.
+    let until = d.sound.is_some_and(|s| s.repeat == crate::sound::Repeat::Until);
+    if d.notify || (d.away && until) {
+        tell("Notification", show_notification(d));
     }
     if !d.webhook.trim().is_empty() {
         let json = serde_json::from_str::<serde_json::Value>(&d.body).is_ok();
@@ -169,38 +229,150 @@ fn deliver(d: &Delivery) {
             )
             .send(&d.body);
         // The URL may hold a secret: say which host failed, not the URL.
-        if let Err(e) = r {
+        if let Err(e) = &r {
             let host = d.webhook.split('/').nth(2).unwrap_or("webhook");
             crate::diag::crumb(format!("webhook to {host} failed: {e}"));
         }
+        tell("Webhook", r.map(|_| ()).map_err(|e| http_reason(&e)));
     }
-    if let Some(chat) = &d.telegram_chat {
-        match opentern_core::secrets::get(TELEGRAM_TOKEN).ok_or(()) {
-            Ok(token) => {
-                let url = format!("https://api.telegram.org/bot{token}/sendMessage");
-                let text = format!("{}\n{}", d.title, d.body);
-                if let Err(e) = opentern_core::net::agent()
-                    .post(&url)
-                    .send_form([("chat_id", chat.as_str()), ("text", text.as_str())])
-                {
-                    // Never log the URL (it holds the token).
-                    let msg = e.to_string().replace(&token, "…");
-                    crate::diag::crumb(format!("telegram failed: {msg}"));
-                }
-            }
-            Err(_) => crate::diag::crumb("telegram: no bot token in the keychain"),
+    if d.telegram {
+        tell("Telegram", send_telegram(d));
+    }
+    if d.email_on {
+        let r = match (&d.email, opentern_core::secrets::get(EMAIL_PASSWORD)) {
+            (Some(e), Some(pw)) => send_email(e, &pw, &d.title, &d.body).map_err(|err| {
+                let err = err.replace(&pw, "…");
+                crate::diag::crumb(format!("email to {} failed: {err}", e.host));
+                clip(&err)
+            }),
+            _ => Err(nt!("Not set up").into()),
+        };
+        tell("Email", r);
+    }
+    out
+}
+
+fn send_telegram(d: &Delivery) -> Result<(), String> {
+    telegram_send(d.telegram_chat.as_deref(), &format!("{}\n{}", d.title, d.body))
+}
+
+/// Sends a Telegram message with the bot in the keychain.
+pub(crate) fn telegram_send(chat: Option<&str>, text: &str) -> Result<(), String> {
+    let (Some(chat), Some(token)) = (chat, opentern_core::secrets::get(TELEGRAM_TOKEN)) else {
+        return Err(nt!("Not set up").into());
+    };
+    let url = format!("https://api.telegram.org/bot{token}/sendMessage");
+    let r = opentern_core::net::agent()
+        .post(&url)
+        .config()
+        .http_status_as_error(false)
+        .build()
+        .send_form([("chat_id", chat), ("text", text)]);
+    match r {
+        Ok(resp) if resp.status().is_success() => Ok(()),
+        // Telegram says why ("Bad Request: chat not found").
+        Ok(mut resp) => {
+            let status = resp.status().as_u16();
+            let body = resp.body_mut().read_to_string().unwrap_or_default();
+            let why = serde_json::from_str::<serde_json::Value>(&body)
+                .ok()
+                .and_then(|v| v["description"].as_str().map(str::to_string))
+                .unwrap_or_else(|| format!("HTTP {status}"));
+            let why = clip(&why.replace(&token, "…"));
+            crate::diag::crumb(format!("telegram failed: {why}"));
+            Err(why)
+        }
+        Err(e) => {
+            // Never log the URL (it holds the token).
+            crate::diag::crumb(format!("telegram failed: {}", e.to_string().replace(&token, "…")));
+            Err(http_reason(&e))
         }
     }
-    if let Some(e) = &d.email {
-        match opentern_core::secrets::get(EMAIL_PASSWORD) {
-            Some(pw) => {
-                if let Err(err) = send_email(e, &pw, &d.title, &d.body) {
-                    crate::diag::crumb(format!("email to {} failed: {}", e.host, err.replace(&pw, "…")));
-                }
-            }
-            None => crate::diag::crumb("email: no password in the keychain"),
+}
+
+/// The desktop notification. One for an alert that rings is cleared to
+/// stop the sound: then it also stays up until cleared, when the window is
+/// closed (Windows' reminder toast, a Linux notification that never
+/// expires). macOS doesn't say when its notifications are cleared.
+#[cfg(not(windows))]
+fn show_notification(d: &Delivery) -> Result<(), String> {
+    let mut n = notify_rust::Notification::new();
+    n.summary(&d.title).body(&d.body).appname("Opentern");
+    #[cfg(not(target_os = "macos"))]
+    {
+        if d.away && d.sound.is_some() {
+            n.urgency(notify_rust::Urgency::Critical);
+            n.timeout(notify_rust::Timeout::Never);
+        }
+        if d.sound.is_some() {
+            // Shown and watched on its own thread: waiting for it to close
+            // mustn't hold up the next alert.
+            let (tx, rx) = std::sync::mpsc::channel();
+            let key = d.alert_id;
+            std::thread::Builder::new()
+                .name("alert-notification".into())
+                .spawn(move || match n.show() {
+                    Ok(handle) => {
+                        let _ = tx.send(Ok(()));
+                        handle.on_close(move |reason: notify_rust::CloseReason| {
+                            if matches!(
+                                reason,
+                                notify_rust::CloseReason::Dismissed | notify_rust::CloseReason::CloseAction
+                            ) {
+                                crate::sound::stop(key);
+                            }
+                        });
+                    }
+                    Err(e) => {
+                        let _ = tx.send(Err(e.to_string()));
+                    }
+                })
+                .map_err(|e| e.to_string())?;
+            return rx
+                .recv_timeout(std::time::Duration::from_secs(10))
+                .unwrap_or_else(|_| Err(nt!("Timed out").into()))
+                .map_err(|e| {
+                    crate::diag::crumb(format!("desktop notification failed: {e}"));
+                    clip(&e)
+                });
         }
     }
+    n.show().map(|_| ()).map_err(|e| {
+        crate::diag::crumb(format!("desktop notification failed: {e}"));
+        clip(&e.to_string())
+    })
+}
+
+#[cfg(windows)]
+fn show_notification(d: &Delivery) -> Result<(), String> {
+    use tauri_winrt_notification::{Scenario, Toast, ToastDismissalReason};
+    let mut toast = Toast::new(Toast::POWERSHELL_APP_ID)
+        .title(&d.title)
+        .text1(&d.body)
+        // Opentern plays its own sound.
+        .sound(None);
+    if d.sound.is_some() {
+        let key = d.alert_id;
+        if d.away {
+            // Stays on screen until cleared (it needs a button for that).
+            toast = toast.scenario(Scenario::Reminder).add_button(tr("Stop"), "stop");
+        }
+        toast = toast
+            .on_dismissed(move |reason| {
+                if reason == Some(ToastDismissalReason::UserCanceled) {
+                    crate::sound::stop(key);
+                }
+                Ok(())
+            })
+            .on_activated(move |_| {
+                crate::sound::stop(key);
+                Ok(())
+            });
+    }
+    toast.show().map_err(|e| {
+        crate::diag::crumb(format!("desktop notification failed: {e:?}"));
+        clip(&format!("{e:?}"))
+    })
 }
 
 impl Alerts {
@@ -219,7 +391,11 @@ impl Alerts {
             .into_iter()
             .filter_map(|(_, _, json)| serde_json::from_str(&json).ok())
             .collect();
-        let (tx, delivery) = deliverer().unzip();
+        crate::sound::init(store.dir().join("cache"));
+        let (tx, reports, delivery) = match deliverer() {
+            Some((tx, rx, h)) => (Some(tx), Some(rx), Some(h)),
+            None => (None, None, None),
+        };
         Alerts {
             list,
             log,
@@ -228,6 +404,8 @@ impl Alerts {
             seen: HashMap::new(),
             tx,
             delivery,
+            reports,
+            away: false,
             watcher: crate::watcher::Watcher::new(scripts),
             history: false,
         }
@@ -239,6 +417,39 @@ impl Alerts {
         self.tx = None;
         if let Some(h) = self.delivery.take() {
             let _ = h.join();
+        }
+    }
+
+    /// What the delivery thread said back: a failure is kept on its alert
+    /// (and shown on its row) until that way works again.
+    pub fn take_reports(&mut self, store: &mut opentern_core::Store) {
+        let got: Vec<Report> = self
+            .reports
+            .as_ref()
+            .map(|r| r.try_iter().collect())
+            .unwrap_or_default();
+        for r in got {
+            self.record(store, r);
+        }
+    }
+
+    pub(crate) fn record(&mut self, store: &mut opentern_core::Store, r: Report) {
+        let Some((a, _)) = self.list.iter().find(|(a, _)| a.id == r.alert_id) else {
+            return;
+        };
+        let mut a = a.clone();
+        a.failures.retain(|f| f.channel != r.channel);
+        if let Some(reason) = r.error {
+            a.failures.push(Failure {
+                channel: r.channel.into(),
+                reason,
+                time: now_ms(),
+            });
+        }
+        if let Some((old, _)) = self.list.iter().find(|(x, _)| x.id == a.id)
+            && old.failures != a.failures
+        {
+            self.save(store, a);
         }
     }
 
@@ -452,12 +663,16 @@ impl Alerts {
                 .filter(|c| !c.trim().is_empty());
             let email = a.email.then(|| email_to(store)).flatten();
             let _ = tx.send(Delivery {
+                alert_id: a.id,
                 title: format!("Opentern: {name}"),
                 body,
                 notify: a.notify,
-                sound: a.sound,
+                sound: a.sound.then(|| crate::sound::for_alert(store, &a)),
+                away: self.away,
                 webhook: a.webhook.clone(),
+                telegram: a.telegram,
                 telegram_chat: chat,
+                email_on: a.email,
                 email,
             });
         }
@@ -742,6 +957,7 @@ impl App {
             crate::diag::crumb(format!("couldn't delete an alert: {e}"));
         }
         self.alerts.list.retain(|(a, _)| a.id != id);
+        crate::sound::stop(id);
     }
 
     /// Whether the active chart can answer for this alert itself: its
@@ -854,6 +1070,7 @@ impl App {
     /// chart answers for alerts on its symbol and studies; the watcher
     /// follows the rest (other symbols, studies no longer on the chart).
     pub(crate) fn poll_alerts(&mut self) {
+        self.alerts.take_reports(&mut self.store);
         self.follow_lists();
         let off: Vec<Alert> = self
             .alerts
@@ -897,7 +1114,9 @@ impl App {
             .alerts
             .fire(&mut self.store, i, price, script_message, on.as_deref());
         let body = shown(&f.symbol, &f.message);
-        self.notify(crate::icons::ph::ALARM, &f.name, &body, None);
+        let id = self.alerts.list[i].0.id;
+        let rings = self.alerts.list[i].0.sound;
+        self.notify_alert_fired(&f.name, &body, rings.then_some(id));
         self.egui_ctx.request_repaint();
     }
 
@@ -1031,10 +1250,30 @@ impl App {
                 let font = theme::regular(12.5);
                 let what = crate::format::elide_to(p, &what, &font, r.width() - 34.0);
                 p.text(pos2(r.left() + 26.0, y2), Align2::LEFT_CENTER, what, font, t.text2);
-                let (line, c) = match self.alerts.watcher.error(a.id) {
-                    Some(e) if a.active => (trm(e).into_owned(), t.warn),
+                let failed = a.failures.first().map(|f| {
+                    let more = a.failures.len() - 1;
+                    let one = format!("{} {}: {}", crate::icons::ph::WARNING, tr(&f.channel), trm(&f.reason));
+                    if more > 0 { format!("{one} +{more}") } else { one }
+                });
+                let (line, c) = match (self.alerts.watcher.error(a.id), failed) {
+                    (Some(e), _) if a.active => (trm(e).into_owned(), t.warn),
+                    // A way of telling you that didn't work last time (issue #44).
+                    (_, Some(f)) => (f, t.warn),
                     _ => (trf!("{state} · {} · fired {}×", tr(a.freq.name()), a.fired), t.text3),
                 };
+                if !a.failures.is_empty() {
+                    let tip: Vec<String> = a
+                        .failures
+                        .iter()
+                        .map(|f| {
+                            let when = jiff::Timestamp::from_millisecond(f.time)
+                                .map(|ts| crate::i18n::date(&ts.to_zoned(jiff::tz::TimeZone::system()), "%-d %b %H:%M"))
+                                .unwrap_or_default();
+                            format!("{}: {} · {when}", tr(&f.channel), trm(&f.reason))
+                        })
+                        .collect();
+                    resp.clone().on_hover_text(tip.join("\n"));
+                }
                 p.text(
                     pos2(r.left() + 26.0, y3),
                     Align2::LEFT_CENTER,
@@ -1187,6 +1426,52 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn failure_reasons_are_short_and_keep_no_secret() {
+        assert_eq!(http_reason(&ureq::Error::StatusCode(502)), "HTTP 502");
+        assert_eq!(http_reason(&ureq::Error::HostNotFound), "Host not found");
+        let refused = ureq::Error::Io(std::io::Error::from(std::io::ErrorKind::ConnectionRefused));
+        assert_eq!(http_reason(&refused), "Connection refused");
+        assert_eq!(clip("\n  first line\nsecond"), "first line");
+        let long = "x".repeat(200);
+        assert_eq!(clip(&long).chars().count(), 80);
+        // Telegram's own words, with the token taken out.
+        let token = "123:SECRET";
+        assert!(!clip(&format!("Unauthorized for bot{token}").replace(token, "…")).contains("SECRET"));
+    }
+
+    /// A way of telling the person that failed shows on the alert's row,
+    /// and goes once it works again.
+    #[test]
+    fn a_failed_delivery_shows_on_the_row_until_it_works() {
+        let mut d = crate::drive::Driver::new("alert-failure-row");
+        d.app.save_alert(Alert {
+            symbol: "BINANCE:BTCUSDT".into(),
+            message: "Breakout".into(),
+            webhook: "https://example.invalid/hook".into(),
+            ..Alert::default()
+        });
+        let id = d.app.alerts.list[0].0.id;
+        d.app.layout.widget = Some(crate::shell::Widget::Alerts);
+        let fail = |error: Option<&str>| Report {
+            alert_id: id,
+            channel: "Webhook",
+            error: error.map(str::to_string),
+        };
+        d.app.alerts.record(&mut d.app.store, fail(Some("HTTP 502")));
+        d.frame(vec![]);
+        let texts = d.texts().join("\n");
+        assert!(texts.contains("Webhook: HTTP 502"), "{texts}");
+        // Kept with the alert (the background helper's show on opening).
+        let saved = d.app.store.alerts();
+        assert!(saved.iter().any(|(_, j)| j.contains("HTTP 502")));
+        d.app.alerts.record(&mut d.app.store, fail(None));
+        d.frame(vec![]);
+        let texts = d.texts().join("\n");
+        assert!(!texts.contains("HTTP 502"), "{texts}");
+        assert!(texts.contains("fired"), "{texts}");
+    }
 
     /// An alert that fired keeps its memory: "once per bar" means once,
     /// though firing saves it (its count).

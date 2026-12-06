@@ -5,7 +5,8 @@
 use super::{Done, frame};
 use crate::alerts::{TELEGRAM_CHAT, TELEGRAM_TOKEN, line_condition, now_ms};
 use crate::app::App;
-use crate::i18n::{msg, nt, tr, trf, trl, trm};
+use crate::i18n::{nt, tr, trf, trl, trm};
+use crate::sound::{Repeat, Tone};
 use crate::theme::Theme;
 use egui::{Ui, vec2};
 use opentern_engine::alerts::{Alert, Condition, Dir, Freq, ListTarget, Op};
@@ -56,15 +57,9 @@ pub struct AlertForm {
     vs_price: bool,
     expire: bool,
     expire_days: u32,
-    token: String,
-    chat: String,
-    has_token: bool,
-    /// Email: server, port, login, password (to the keychain), recipient.
-    email: [String; 4],
-    email_password: String,
-    has_password: bool,
-    /// The test email's outcome, filled in by its thread.
-    email_status: std::sync::Arc<std::sync::Mutex<String>>,
+    /// Telegram and email are set up (in Settings → Notifications).
+    telegram_ready: bool,
+    email_ready: bool,
     error: String,
     /// The value as typed (None until the form first shows it).
     value_text: Option<String>,
@@ -177,19 +172,10 @@ impl App {
                 groups.push(format!("{} #{}", tr(d.tool.name()), d.id));
             }
         }
-        let has_token = opentern_core::secrets::get(TELEGRAM_TOKEN).is_some();
-        let chat = self.store.value(TELEGRAM_CHAT).unwrap_or_default();
-        let has_password = opentern_core::secrets::get(crate::alerts::EMAIL_PASSWORD).is_some();
-        let v = |k: &str| self.store.value(k).unwrap_or_default();
-        let email = [
-            v(crate::alerts::EMAIL_HOST),
-            match v(crate::alerts::EMAIL_PORT) {
-                p if p.is_empty() => "587".into(),
-                p => p,
-            },
-            v(crate::alerts::EMAIL_USER),
-            v(crate::alerts::EMAIL_TO),
-        ];
+        let telegram_ready = opentern_core::secrets::get(TELEGRAM_TOKEN).is_some()
+            && self.store.value(TELEGRAM_CHAT).is_some_and(|c| !c.trim().is_empty());
+        let email_ready =
+            self.email_to().is_some() && opentern_core::secrets::get(crate::alerts::EMAIL_PASSWORD).is_some();
         let lists = self
             .watchlists
             .iter()
@@ -216,13 +202,8 @@ impl App {
             vs_price: false,
             expire: false,
             expire_days: 30,
-            token: String::new(),
-            chat,
-            has_token,
-            email,
-            email_password: String::new(),
-            has_password,
-            email_status: Default::default(),
+            telegram_ready,
+            email_ready,
             error: String::new(),
             value_text: None,
             webhook_on: None,
@@ -580,101 +561,57 @@ impl AlertForm {
                     );
                 });
             }
-            if self.alert.telegram {
-                stacked(ui, t, tr("Telegram bot token"), full, |ui| {
-                    let hint = if self.has_token {
-                        tr("Saved in your keychain (paste to replace)")
-                    } else {
-                        tr("From @BotFather")
-                    };
-                    ui.add(
-                        crate::widgets::field(&mut self.token)
-                            .password(true)
-                            .hint_text(hint)
-                            .desired_width(full),
-                    );
-                });
-                stacked(ui, t, tr("Telegram chat id"), full, |ui| {
-                    ui.add(
-                        crate::widgets::field(&mut self.chat)
-                            .hint_text(tr("Your chat id (e.g. from @userinfobot)"))
-                            .desired_width(full),
-                    );
-                });
+            let quiet = |ui: &mut Ui, text: &str| {
+                ui.label(egui::RichText::new(text).color(t.text3).size(11.5));
+            };
+            if self.alert.telegram && !self.telegram_ready {
+                quiet(ui, tr("Set up Telegram in Settings → Notifications."));
             }
-            if self.alert.email {
-                let hints = [
-                    (tr("SMTP server"), "smtp.gmail.com"),
-                    (tr("Port"), "587"),
-                    (tr("Your address"), "you@example.com"),
-                    (tr("Send to"), "you@example.com"),
-                ];
-                for (k, (label, hint)) in hints.iter().enumerate() {
-                    stacked(ui, t, label, full, |ui| {
-                        ui.add(
-                            crate::widgets::field(&mut self.email[k])
-                                .hint_text(*hint)
-                                .desired_width(full),
-                        );
-                    });
-                }
-                stacked(ui, t, tr("Password"), full, |ui| {
-                    let hint = if self.has_password {
-                        tr("Saved in your keychain (paste to replace)")
-                    } else {
-                        tr("An app password, not your login")
-                    };
-                    ui.add(
-                        crate::widgets::field(&mut self.email_password)
-                            .password(true)
-                            .hint_text(hint)
-                            .desired_width(full),
-                    );
-                });
-                ui.add_space(6.0);
+            if self.alert.email && !self.email_ready {
+                quiet(ui, tr("Set up email in Settings → Notifications."));
+            }
+            if self.alert.sound {
+                // Its own tone and repeat, or Settings' ("Default").
+                let defaults = crate::sound::defaults(&app.store);
+                ui.add_space(4.0);
                 ui.horizontal(|ui| {
-                    if crate::widgets::secondary(ui, tr("Send a test email")).clicked() {
-                        let status = self.email_status.clone();
-                        let set = move |s: String| {
-                            if let Ok(mut m) = status.lock() {
-                                *m = s;
+                    ui.spacing_mut().item_spacing.x = 8.0;
+                    let mut tone = self.alert.tone.as_deref().and_then(Tone::from_key);
+                    let default_tone = trf!("Default ({})", tr(defaults.tone.name()));
+                    crate::widgets::combo("alert-tone")
+                        .width(180.0)
+                        .selected_text(tone.map_or(default_tone.clone(), |x| tr(x.name()).to_string()))
+                        .show_ui(ui, |ui| {
+                            crate::widgets::option_value(ui, &mut tone, None, default_tone.as_str());
+                            for x in Tone::ALL {
+                                crate::widgets::option_value(ui, &mut tone, Some(x), tr(x.name()));
                             }
-                        };
-                        match self.save_email(app) {
-                            Ok(()) => match (
-                                app.email_to(),
-                                opentern_core::secrets::get(crate::alerts::EMAIL_PASSWORD),
-                            ) {
-                                (Some(to), Some(pw)) => {
-                                    set(nt!("Sending…").into());
-                                    let ctx = ui.ctx().clone();
-                                    let _ = std::thread::Builder::new().name("test-email".into()).spawn(move || {
-                                        let r =
-                                            crate::alerts::send_email(&to, &pw, "Opentern test", "Email alerts work.");
-                                        set(match r {
-                                            Ok(()) => nt!("Sent. Check your inbox.").into(),
-                                            Err(e) => e.replace(&pw, "…"),
-                                        });
-                                        ctx.request_repaint();
-                                    });
-                                }
-                                _ => set(nt!("Fill in every field first.").into()),
-                            },
-                            Err(e) => set(e),
-                        }
+                        });
+                    let mut repeat = self.alert.repeat.map(Repeat::from_code);
+                    let default_repeat = trf!("Default ({})", defaults.repeat.label());
+                    crate::widgets::combo("alert-repeat")
+                        .width(180.0)
+                        .selected_text(repeat.map_or(default_repeat.clone(), |r| r.label()))
+                        .show_ui(ui, |ui| {
+                            crate::widgets::option_value(ui, &mut repeat, None, default_repeat.as_str());
+                            for r in Repeat::ALL {
+                                crate::widgets::option_value(ui, &mut repeat, Some(r), r.label());
+                            }
+                        });
+                    let spec = crate::sound::Spec {
+                        tone: tone.unwrap_or(defaults.tone),
+                        ..defaults
+                    };
+                    if crate::widgets::tool_button(ui, t, crate::icons::ph::PLAY, tr("Play"), false, 30.0).clicked() {
+                        crate::sound::preview(spec);
                     }
-                    let status = self.email_status.lock().map(|s| s.clone()).unwrap_or_default();
-                    if !status.is_empty() {
-                        ui.label(egui::RichText::new(trm(&status)).color(t.text3).size(11.5));
+                    let new_tone = tone.map(|x| x.key().to_string());
+                    if new_tone != self.alert.tone && tone.is_some() {
+                        crate::sound::preview(spec);
                     }
+                    self.alert.tone = new_tone;
+                    self.alert.repeat = repeat.map(Repeat::code);
                 });
-                ui.label(
-                    egui::RichText::new(
-                        tr("Gmail, Outlook and most providers need an app password: make one in your account's security settings."),
-                    )
-                    .color(t.text3)
-                    .size(11.5),
-                );
             }
         }
     }
@@ -700,16 +637,12 @@ impl AlertForm {
                     if crate::widgets::primary(ui, &format!("  {label}  ")).clicked() {
                         match self.build(&src, app) {
                             Ok(a) => {
-                                if self.alert.telegram
-                                    && let Err(e) = self.save_telegram(app)
-                                {
-                                    self.error = e;
+                                if self.alert.telegram && !self.telegram_ready {
+                                    self.error = nt!("Set up Telegram in Settings → Notifications first.").into();
                                     return;
                                 }
-                                if self.alert.email
-                                    && let Err(e) = self.save_email(app)
-                                {
-                                    self.error = e;
+                                if self.alert.email && !self.email_ready {
+                                    self.error = nt!("Set up email in Settings → Notifications first.").into();
                                     return;
                                 }
                                 app.save_alert(a);
@@ -810,56 +743,6 @@ impl AlertForm {
         a.active = true;
         Ok(a)
     }
-
-    /// Keeps the SMTP password in the OS keychain, the rest in settings.
-    fn save_email(&mut self, app: &mut App) -> Result<(), String> {
-        let [host, port, user, to] = self.email.clone().map(|s| s.trim().to_string());
-        if host.is_empty() || user.is_empty() || to.is_empty() {
-            return Err(nt!("Fill in the SMTP server, your address and where to send, or turn email off.").into());
-        }
-        if port.parse::<u16>().is_err() {
-            return Err(nt!("The port should be a number, usually 587 or 465.").into());
-        }
-        let pw = self.email_password.trim();
-        if !pw.is_empty() {
-            opentern_core::secrets::set(crate::alerts::EMAIL_PASSWORD, pw)
-                .map_err(|e| msg!("Couldn't save the password in your keychain: {e}"))?;
-            self.has_password = true;
-            self.email_password.clear();
-        } else if !self.has_password {
-            return Err(nt!("Paste the email password (an app password), or turn email off.").into());
-        }
-        for (k, v) in [
-            (crate::alerts::EMAIL_HOST, host),
-            (crate::alerts::EMAIL_PORT, port),
-            (crate::alerts::EMAIL_USER, user),
-            (crate::alerts::EMAIL_TO, to),
-        ] {
-            app.store
-                .set_value(k, &v)
-                .map_err(|e| msg!("Couldn't save the email settings: {e}"))?;
-        }
-        Ok(())
-    }
-
-    /// Keeps the bot token in the OS keychain and the chat id in settings.
-    fn save_telegram(&mut self, app: &mut App) -> Result<(), String> {
-        let token = self.token.trim();
-        if !token.is_empty() {
-            opentern_core::secrets::set(TELEGRAM_TOKEN, token)
-                .map_err(|e| msg!("Couldn't save the token in your keychain: {e}"))?;
-            self.has_token = true;
-            self.token.clear();
-        } else if !self.has_token {
-            return Err(nt!("Paste your Telegram bot token, or turn Telegram off.").into());
-        }
-        if self.chat.trim().is_empty() {
-            return Err(nt!("Enter the Telegram chat id to send alerts to.").into());
-        }
-        app.store
-            .set_value(TELEGRAM_CHAT, self.chat.trim())
-            .map_err(|e| msg!("Couldn't save the chat id: {e}"))
-    }
 }
 
 #[cfg(test)]
@@ -889,6 +772,47 @@ mod tests {
         assert_eq!(plots.len(), 3, "{plots:?}");
         // The price: a level, or a change in %.
         assert_eq!(f.sources.iter().filter(|s| s.group == 0).count(), 2);
+    }
+
+    /// Telegram and email are set up in Settings → Notifications: an
+    /// alert can't send to one that isn't, and says where to set it up.
+    #[test]
+    fn telegram_needs_setting_up_first() {
+        let mut d = Driver::new("alert-telegram-setup");
+        d.frame(vec![]);
+        d.app.open_alert_dialog(None);
+        let Some(Modal::Alert(f)) = &mut d.app.modal else {
+            panic!("the alert dialog")
+        };
+        f.telegram_ready = false;
+        f.alert.telegram = true;
+        // It fades in.
+        for _ in 0..30 {
+            d.frame(vec![]);
+        }
+        let texts = d.texts().join("\n");
+        assert!(
+            texts.contains("Set up Telegram in Settings → Notifications."),
+            "{texts}"
+        );
+        assert!(!texts.contains("Telegram bot token"), "no setup in the dialog: {texts}");
+        let before = d.app.alerts.list.len();
+        let r = d
+            .all_texts()
+            .into_iter()
+            .find(|(s, _)| s.trim() == "Create")
+            .map(|(_, r)| r)
+            .expect("Create");
+        d.click(r.center());
+        for _ in 0..3 {
+            d.frame(vec![]);
+        }
+        assert_eq!(d.app.alerts.list.len(), before, "not created");
+        let texts = d.texts().join("\n");
+        assert!(
+            texts.contains("Set up Telegram in Settings → Notifications first."),
+            "{texts}"
+        );
     }
 
     /// Every symbol in a watchlist: only what works on any symbol is

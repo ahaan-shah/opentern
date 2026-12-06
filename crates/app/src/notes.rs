@@ -20,13 +20,30 @@ pub struct Note {
     /// Something wrong right now (the proxy isn't answering): tinted red,
     /// its card stays until put away or until the app clears it by this key.
     pub alert: Option<&'static str>,
+    /// An alert that fired with its sound on (its id): the card stays while
+    /// it rings, and putting it away stops the sound.
+    pub ring: Option<i64>,
+}
+
+/// A card on screen.
+struct Toast {
+    note: Note,
+    born: Instant,
+    /// Muted from its card: the sound stopped, the card stays until put away.
+    muted: bool,
 }
 
 #[derive(Default)]
 pub struct Notes {
     pub list: Vec<Note>,
     pub unread: usize,
-    toasts: Vec<(Note, Instant)>,
+    toasts: Vec<Toast>,
+}
+
+/// What was pressed on a card.
+enum Press {
+    Close,
+    Mute,
 }
 
 impl App {
@@ -39,7 +56,27 @@ impl App {
             body: body.into(),
             path,
             alert: None,
+            ring: None,
         };
+        self.push_note(n);
+    }
+
+    /// An alert that fired: its card, ringing until put away or muted when
+    /// `ring` (the alert's id) is set.
+    pub fn notify_alert_fired(&mut self, title: &str, body: &str, ring: Option<i64>) {
+        let n = Note {
+            time: jiff::Timestamp::now().as_millisecond(),
+            icon: ph::ALARM,
+            title: title.into(),
+            body: body.into(),
+            path: None,
+            alert: None,
+            ring,
+        };
+        // One card per ringing alert: a new firing takes the old one's place.
+        if let Some(id) = ring {
+            self.notes.toasts.retain(|x| x.note.ring != Some(id));
+        }
         self.push_note(n);
     }
 
@@ -54,6 +91,7 @@ impl App {
             body: body.into(),
             path: None,
             alert: Some(key),
+            ring: None,
         };
         self.push_note(n);
     }
@@ -62,14 +100,18 @@ impl App {
     /// the entry stays in the Notifications list.
     pub fn clear_alert(&mut self, key: &'static str) {
         let before = self.notes.toasts.len();
-        self.notes.toasts.retain(|(n, _)| n.alert != Some(key));
+        self.notes.toasts.retain(|x| x.note.alert != Some(key));
         if self.notes.toasts.len() != before {
             self.egui_ctx.request_repaint();
         }
     }
 
     fn push_note(&mut self, n: Note) {
-        self.notes.toasts.push((n.clone(), Instant::now()));
+        self.notes.toasts.push(Toast {
+            note: n.clone(),
+            born: Instant::now(),
+            muted: false,
+        });
         self.notes.list.insert(0, n);
         self.notes.list.truncate(200);
         if self.layout.widget != Some(crate::shell::Widget::Notifications) {
@@ -78,76 +120,95 @@ impl App {
         self.egui_ctx.request_repaint();
     }
 
-    /// Every notification pops up as a small card at the top right, in
-    /// the dialogs' look (their border, glow and shadow), newest on top. A
-    /// card stays while the pointer is on it; a click opens what it's
-    /// about, or puts it away.
+    /// Every notification pops up as a small card in the window's top right
+    /// corner, in the dialogs' look (their border, glow and shadow), newest
+    /// on top. A card stays while the pointer is on it; a click opens what
+    /// it's about, or puts it away. An alert's card stays while its sound
+    /// plays (and once muted), and putting it away stops the sound.
     pub(crate) fn note_toasts(&mut self, ctx: &egui::Context) {
         const SHOWN: f32 = 6.0;
+        // A ring that finished by itself: its card fades from now.
+        for x in &mut self.notes.toasts {
+            if let Some(id) = x.note.ring
+                && !x.muted
+                && crate::sound::ringing(id)
+            {
+                x.born = Instant::now();
+            }
+        }
+        let stays = |x: &Toast| x.note.alert.is_some() || x.muted;
         self.notes
             .toasts
-            .retain(|(n, t)| n.alert.is_some() || t.elapsed().as_secs_f32() < SHOWN);
+            .retain(|x| stays(x) || x.born.elapsed().as_secs_f32() < SHOWN);
         if self.notes.toasts.is_empty() {
             return;
         }
-        // Alerts that have faded in only wait to be put away.
+        // Cards that have faded in only wait to be put away, or for their
+        // ring to end.
         let moving = self
             .notes
             .toasts
             .iter()
-            .any(|(n, t)| n.alert.is_none() || t.elapsed().as_secs_f32() < 0.2);
+            .any(|x| !stays(x) || x.born.elapsed().as_secs_f32() < 0.2);
         if moving {
             ctx.request_repaint_after(std::time::Duration::from_millis(50));
         }
         let t = self.t();
         const W: f32 = 320.0;
-        // The app's top right corner, just under the top bar (over the side
-        // panel, if one is open: it's only there for a few seconds).
         let screen = ctx.content_rect();
-        let top = if self.grid_rect.is_positive() {
-            self.grid_rect.top()
-        } else {
-            screen.top() + 44.0
-        };
         let right = screen.right() - 12.0;
-        let mut y = top + 10.0;
+        let mut y = screen.top() + 12.0;
         let mut open = None;
         let mut close = None;
+        let mut mute = None;
         let mut held = None;
         let n = self.notes.toasts.len();
-        for (k, (note, born)) in self.notes.toasts.iter().enumerate().rev().take(4) {
-            let age = born.elapsed().as_secs_f32();
-            let alpha = if note.alert.is_some() {
+        for (k, x) in self.notes.toasts.iter().enumerate().rev().take(4) {
+            let note = &x.note;
+            let age = x.born.elapsed().as_secs_f32();
+            let alpha = if stays(x) {
                 (age / 0.15).clamp(0.0, 1.0)
             } else {
                 (age / 0.15).min((SHOWN - age) / 0.5).clamp(0.0, 1.0)
             };
+            let ringing = note.ring.is_some_and(|id| !x.muted && crate::sound::ringing(id));
             let area = egui::Area::new(egui::Id::new(("note-card", k, note.time)))
                 .fixed_pos(pos2(right - W, y))
                 .order(egui::Order::Foreground)
                 .show(ctx, |ui| {
-                    ui.set_opacity(alpha);
-                    card(ui, &t, note, k + 1 == n)
+                    ui.set_opacity(alpha.max(if ringing { 1.0 } else { 0.0 }));
+                    card(ui, &t, note, k + 1 == n, ringing)
                 });
             let hovered = area.response.contains_pointer();
             if hovered {
                 held = Some(k);
             }
             match area.inner {
-                Some(true) => close = Some(k),
-                Some(false) if area.response.interact(Sense::click()).clicked() => open = Some(k),
-                _ => {}
+                Some(Press::Close) => close = Some(k),
+                Some(Press::Mute) => mute = Some(k),
+                None if area.response.interact(Sense::click()).clicked() => open = Some(k),
+                None => {}
             }
             y += area.response.rect.height() + 10.0;
         }
         if let Some(k) = held {
             // Kept fully shown while it's being read.
-            self.notes.toasts[k].1 = Instant::now() - std::time::Duration::from_millis(200);
+            self.notes.toasts[k].born = Instant::now() - std::time::Duration::from_millis(200);
+        }
+        if let Some(k) = mute {
+            let x = &mut self.notes.toasts[k];
+            x.muted = true;
+            if let Some(id) = x.note.ring {
+                crate::sound::stop(id);
+            }
         }
         if let Some(k) = close.or(open) {
-            let (note, _) = self.notes.toasts.remove(k);
+            let x = self.notes.toasts.remove(k);
+            if let Some(id) = x.note.ring {
+                crate::sound::stop(id);
+            }
             if open.is_some()
-                && let Some(p) = note.path
+                && let Some(p) = x.note.path
             {
                 crate::app::open_path(&p);
             }
@@ -230,9 +291,9 @@ impl App {
 
 /// One notification card: its icon in a soft disc, the title, the text
 /// under it, and × on hover. Returns `Some(true)` when × was pressed.
-fn card(ui: &mut Ui, t: &Theme, n: &Note, _newest: bool) -> Option<bool> {
+fn card(ui: &mut Ui, t: &Theme, n: &Note, _newest: bool, ringing: bool) -> Option<Press> {
     const W: f32 = 320.0;
-    let mut closed = false;
+    let mut press = None;
     let fill = if n.alert.is_some() {
         t.popup().lerp_to_gamma(t.neg, if t.dark { 0.18 } else { 0.10 })
     } else {
@@ -266,7 +327,8 @@ fn card(ui: &mut Ui, t: &Theme, n: &Note, _newest: bool) -> Option<bool> {
             );
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 3.0;
-                ui.set_width(W - 28.0 - 42.0 - 22.0);
+                // Clear of the × (and the mute button while it rings).
+                ui.set_width(W - 28.0 - 42.0 - 22.0 - if ringing { 24.0 } else { 0.0 });
                 ui.add_space(if n.body.is_empty() { 7.0 } else { 1.0 });
                 ui.add(
                     egui::Label::new(
@@ -301,18 +363,32 @@ fn card(ui: &mut Ui, t: &Theme, n: &Note, _newest: bool) -> Option<bool> {
                 egui::StrokeKind::Inside,
             )),
         );
-        // × in the corner while the pointer is on the card.
-        if ui.rect_contains_pointer(inside) {
-            let x = egui::Rect::from_center_size(inside.right_top() + vec2(-18.0, 18.0), vec2(22.0, 22.0));
-            let r = ui.interact(x, ui.id().with(("note-x", n.time)), Sense::click());
-            let c = crate::motion::lerp_color(t.text3, t.text, crate::motion::hover(&r));
-            ui.painter()
-                .text(x.center(), egui::Align2::CENTER_CENTER, ph::X, theme::regular(13.0), c);
-            closed = r.clicked();
+        // × in the corner while the pointer is on the card, or while it
+        // rings; then the mute button too.
+        if ui.rect_contains_pointer(inside) || ringing {
+            let mut button = |at: f32, glyph: &str, tip: &str, what: Press| {
+                let x = egui::Rect::from_center_size(inside.right_top() + vec2(at, 18.0), vec2(22.0, 22.0));
+                let r = ui
+                    .interact(x, ui.id().with((glyph, n.time)), Sense::click())
+                    .on_hover_text(tip);
+                #[cfg(test)]
+                ui.ctx()
+                    .data_mut(|d| d.insert_temp(egui::Id::new(("note-button", glyph)), x));
+                let c = crate::motion::lerp_color(t.text3, t.text, crate::motion::hover(&r));
+                ui.painter()
+                    .text(x.center(), egui::Align2::CENTER_CENTER, glyph, theme::regular(13.0), c);
+                if r.clicked() {
+                    press = Some(what);
+                }
+            };
+            button(-18.0, ph::X, tr("Close"), Press::Close);
+            if ringing {
+                button(-42.0, ph::SPEAKER_SLASH, tr("Mute"), Press::Mute);
+            }
         }
     });
     let _ = resp;
-    Some(closed)
+    press
 }
 
 /// A note's icon disc and icon colours: the accent's, or red for an alert.
@@ -335,7 +411,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     fn alerts(d: &crate::drive::Driver) -> usize {
-        d.app.notes.toasts.iter().filter(|(n, _)| n.alert.is_some()).count()
+        d.app.notes.toasts.iter().filter(|x| x.note.alert.is_some()).count()
     }
 
     #[test]
@@ -344,8 +420,8 @@ mod tests {
         d.frame(vec![]);
         d.app.proxy_changed(Some(Down::Typed));
         // Long past an ordinary card's few seconds: still there.
-        for (_, t) in &mut d.app.notes.toasts {
-            *t = Instant::now() - Duration::from_secs(60);
+        for x in &mut d.app.notes.toasts {
+            x.born = Instant::now() - Duration::from_secs(60);
         }
         d.frame(vec![]);
         assert_eq!(alerts(&d), 1);
@@ -366,7 +442,7 @@ mod tests {
         d.frame(vec![]);
         assert_eq!(d.app.notes.list[0].title, "Your computer's proxy isn't answering");
         let right = d.ctx.content_rect().right() - 12.0;
-        let top = d.app.grid_rect.top() + 10.0;
+        let top = d.ctx.content_rect().top() + 12.0;
         d.click(egui::pos2(right - 220.0, top + 30.0));
         assert_eq!(alerts(&d), 0, "put away");
         d.app.proxy_changed(Some(Down::Computer));
@@ -375,5 +451,58 @@ mod tests {
         d.app.proxy_changed(None);
         d.app.proxy_changed(Some(Down::Computer));
         assert_eq!(alerts(&d), 1);
+    }
+
+    /// An alert with its sound on: its card stays while it rings; Mute
+    /// stops the sound and leaves the card; × puts it away.
+    #[test]
+    fn a_ringing_alert_card_stays_until_muted_or_put_away() {
+        let mut d = crate::drive::Driver::new("ringing-card");
+        d.frame(vec![]);
+        let spec = crate::sound::Spec {
+            tone: crate::sound::Tone::Chime,
+            repeat: crate::sound::Repeat::Until,
+            volume: 0.5,
+        };
+        crate::sound::ring(7101, spec);
+        d.app.notify_alert_fired("BTCUSDT", "Price crossing 100", Some(7101));
+        for x in &mut d.app.notes.toasts {
+            x.born = Instant::now() - Duration::from_secs(60);
+        }
+        d.frame(vec![]);
+        d.frame(vec![]);
+        assert_eq!(d.app.notes.toasts.len(), 1, "still up while it rings");
+        // The card is in the window's top right corner.
+        let card = d.text_rect("BTCUSDT").expect("card drawn");
+        let screen = d.ctx.content_rect();
+        assert!(
+            card.top() < screen.top() + 60.0 && card.right() > screen.right() - 340.0,
+            "{card:?}"
+        );
+        let rect = |d: &crate::drive::Driver, glyph: &str| {
+            d.app
+                .egui_ctx
+                .data(|x| x.get_temp::<egui::Rect>(egui::Id::new(("note-button", glyph))))
+                .expect("button drawn")
+        };
+        let mute = rect(&d, crate::icons::ph::SPEAKER_SLASH);
+        d.click(mute.center());
+        d.frame(vec![]);
+        assert!(!crate::sound::ringing(7101), "muted");
+        for x in &mut d.app.notes.toasts {
+            x.born = Instant::now() - Duration::from_secs(60);
+        }
+        d.frame(vec![]);
+        assert_eq!(d.app.notes.toasts.len(), 1, "the card stays once muted");
+        // Ringing again, then put away: the sound stops with it.
+        crate::sound::ring(7101, spec);
+        d.app.notify_alert_fired("BTCUSDT", "Price crossing 100", Some(7101));
+        assert_eq!(d.app.notes.toasts.len(), 1, "one card per alert");
+        d.frame(vec![]);
+        let x = rect(&d, crate::icons::ph::X);
+        d.click(x.center());
+        d.frame(vec![]);
+        assert!(d.app.notes.toasts.is_empty());
+        assert!(!crate::sound::ringing(7101), "put away stops the sound");
     }
 }
