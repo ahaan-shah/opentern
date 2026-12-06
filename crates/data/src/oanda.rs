@@ -161,6 +161,13 @@ impl Oanda {
         }
     }
 
+    /// One cheap request that needs the token and the account (`check`).
+    pub fn check(&self) -> Result<()> {
+        let url = format!("{}/v3/accounts/{}/summary", self.rest(), self.account);
+        let auth = format!("Bearer {}", self.token);
+        provider::get_json_with(&self.agent, &url, &[("Authorization", &auth)]).map(|_| ())
+    }
+
     /// The account's tradable instruments (what symbol search lists).
     pub fn instruments(&self) -> Result<Vec<Symbol>> {
         let url = format!("{}/v3/accounts/{}/instruments", self.rest(), self.account);

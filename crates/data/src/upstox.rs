@@ -145,6 +145,11 @@ impl Upstox {
         )
     }
 
+    /// One cheap request that needs the token (`check`).
+    pub fn check(&self) -> Result<()> {
+        self.get(&format!("{API}/v2/user/profile")).map(|_| ())
+    }
+
     /// The Upstox key for a symbol (downloading the instrument list once).
     fn key(&self, sym: &Symbol) -> Result<String> {
         if let Some(k) = index_key(&sym.id) {

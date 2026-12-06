@@ -435,6 +435,9 @@ fn manager(dir: PathBuf, demo: bool, rx: Receiver<Request>, out: Out) {
                 *creds().write().unwrap_or_else(|e| e.into_inner()) = c;
                 // Charts may now come from another source: restart them.
                 if changed {
+                    // Fetch the new key's symbol list now, so it's in by
+                    // the time search opens.
+                    let _ = search_tx.send((KEYS_CHANGED, String::new()));
                     for (chart, (symbol, tf, ext)) in &opened {
                         if let Some(old) = sessions.remove(chart) {
                             let _ = old.send(Cmd::Stop);
@@ -1929,6 +1932,10 @@ fn loose_rank(s: &Symbol, t: &str, d: &str, q: &str) -> Option<u32> {
 /// waiting (the agent's lookups); below it only the latest is (typing).
 pub const SEARCH_ALL: u64 = 1 << 40;
 
+/// Not a search: the keys changed, so the keyed symbol lists are fetched
+/// at once rather than at the next search.
+const KEYS_CHANGED: u64 = u64::MAX;
+
 /// Binance pairs worth asking about when a search found no coin for `q`:
 /// the query as a pair, and its USDT pair. Nothing for queries that can't
 /// be a ticker or that already matched a coin.
@@ -2215,6 +2222,9 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String)>, out: Out
                 crate::lists::DAY
             });
             lists.refresh(&cache, due, false);
+            if req.0 == KEYS_CHANGED {
+                continue;
+            }
             if fresh_rx.try_recv().is_ok() {
                 known = load(&cache);
             }

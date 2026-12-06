@@ -8,6 +8,7 @@ pub mod book;
 pub mod builder;
 pub mod bybit;
 pub mod cache;
+pub mod check;
 pub mod coinbase;
 pub mod creds;
 pub mod demo;

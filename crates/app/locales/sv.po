@@ -962,9 +962,15 @@ msgstr ""
 msgid "Can't find your other device. Keep its code showing, and check that both are on the same network and no firewall is blocking Opentern."
 msgstr "Hittar inte din andra enhet. Låt koden visas där och kontrollera att båda är på samma nätverk och att ingen brandvägg blockerar Opentern."
 
+msgid "Can't reach the IBKR gateway. Start it and log in."
+msgstr "Kan inte nå IBKR-gatewayen. Starta den och logga in."
+
 #, message
 msgid "Can't reach the IBKR gateway. Start the Client Portal gateway and log in, then try again."
 msgstr "Når inte IBKR-gatewayen. Starta Client Portal-gatewayen, logga in och försök igen."
+
+msgid "Can't reach {name}. Check your connection or proxy."
+msgstr "Kan inte nå {name}. Kontrollera anslutningen eller proxyn."
 
 msgid "Canada Day"
 msgstr "Kanadas nationaldag"
@@ -5984,6 +5990,9 @@ msgstr "Kalendern visar räntebesked, inflation, jobb- och BNP-siffror bredvid b
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
 msgstr "Fed funds-räntan publiceras en gång om dagen. Välj 1D eller längre."
 
+msgid "The IBKR gateway isn't logged in. Log in to it in your browser."
+msgstr "IBKR-gatewayen är inte inloggad. Logga in i webbläsaren."
+
 #, message
 msgid "The New York Fed sent no rates."
 msgstr "New York Fed skickade inga räntor."
@@ -6470,6 +6479,9 @@ msgstr "Upstox har inte {0}."
 #, message
 msgid "Upstox has no {0} bars"
 msgstr "Upstox har inga {0}-staplar"
+
+msgid "Upstox refused the token. It lasts until the next morning: paste a new one."
+msgstr "Upstox godtog inte token. Den gäller till nästa morgon: klistra in en ny."
 
 msgid "Upstox · NSE and BSE"
 msgstr "Upstox · NSE och BSE"
@@ -7315,6 +7327,9 @@ msgstr "{m}-minutersgräns"
 #, message
 msgid "{name} isn't signed in. Run {cmd} in a terminal once to sign in, then try again."
 msgstr "{name} är inte inloggat. Kör {cmd} en gång i en terminal för att logga in och försök sedan igen."
+
+msgid "{name} refused the key. Check it and save again."
+msgstr "{name} godtog inte nyckeln. Kontrollera den och spara igen."
 
 #, message
 msgid "{name} stopped unexpectedly. Send your message again to pick up where it left off."

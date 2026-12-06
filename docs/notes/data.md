@@ -75,6 +75,15 @@ a pair with fewer.
   Sources: Binance/Bybit/OKX/Coinbase/Kraken spot, the perps, Hyperliquid, and OANDA.
   Ties prefer Binance, Coinbase, Bybit, OKX, Kraken; `EXCHANGE:` narrows,
   and `EXCHANGE:` alone lists that exchange (`hub::browse`: major coins first, up to 500).
+- **Key checks (`check.rs`, Dec 2026):** Settings → Data providers checks every keyed
+  provider that has a key when the page opens and after Save (one cheap request each, in
+  parallel, off the UI thread; not in demo or headless runs) and shows what's wrong under
+  its section: key refused, can't reach it (IBKR: the gateway isn't running), the IBKR
+  gateway not logged in, or the service's own message. Nothing shows when it's fine.
+  **A new keyed provider** gets a `check::Keyed` variant (the compiler then asks for its
+  name and check), its keys in `Credentials` and the providers form, and, with a symbol
+  list, a `lists::SOURCES` entry; the module comment has the steps. Saving keys also
+  fetches the keyed lists at once (`hub::KEYS_CHANGED`), not at the next search.
 - **OANDA in search** (PR #40): no public list, so the account's own instruments
   (`/v3/accounts/{id}/instruments`, source `oanda`, shown only while a key is set),
   classified by `type`: CURRENCY → forex, METAL → commodity, a CFD → crypto (`BTC_USD`),

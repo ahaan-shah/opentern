@@ -962,9 +962,15 @@ msgstr "कैमरिला"
 msgid "Can't find your other device. Keep its code showing, and check that both are on the same network and no firewall is blocking Opentern."
 msgstr "आपका दूसरा डिवाइस नहीं मिला। उस पर कोड दिखने दें और जाँचें कि दोनों एक ही नेटवर्क पर हैं और कोई फ़ायरवॉल Opentern को नहीं रोक रहा।"
 
+msgid "Can't reach the IBKR gateway. Start it and log in."
+msgstr "IBKR गेटवे तक नहीं पहुँच पा रहे। उसे चालू करें और लॉग इन करें।"
+
 #, message
 msgid "Can't reach the IBKR gateway. Start the Client Portal gateway and log in, then try again."
 msgstr "IBKR गेटवे से संपर्क नहीं हो रहा। Client Portal गेटवे शुरू करके लॉग इन करें और फिर कोशिश करें।"
+
+msgid "Can't reach {name}. Check your connection or proxy."
+msgstr "{name} तक नहीं पहुँच पा रहे। अपना कनेक्शन या प्रॉक्सी जाँचें।"
 
 msgid "Canada Day"
 msgstr "कनाडा दिवस"
@@ -5984,6 +5990,9 @@ msgstr "कैलेंडर में ब्याज दर फ़ैसल�
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
 msgstr "फ़ेड फ़ंड्स दर दिन में एक बार प्रकाशित होती है। 1D या उससे लंबा चुनें।"
 
+msgid "The IBKR gateway isn't logged in. Log in to it in your browser."
+msgstr "IBKR गेटवे में लॉग इन नहीं है। अपने ब्राउज़र में लॉग इन करें।"
+
 #, message
 msgid "The New York Fed sent no rates."
 msgstr "न्यूयॉर्क फ़ेड ने कोई दर नहीं भेजी।"
@@ -6470,6 +6479,9 @@ msgstr "Upstox में {0} नहीं है।"
 #, message
 msgid "Upstox has no {0} bars"
 msgstr "Upstox के पास {0} बार नहीं हैं"
+
+msgid "Upstox refused the token. It lasts until the next morning: paste a new one."
+msgstr "Upstox ने टोकन अस्वीकार कर दिया। यह अगली सुबह तक चलता है: नया टोकन पेस्ट करें।"
 
 msgid "Upstox · NSE and BSE"
 msgstr "Upstox · NSE और BSE"
@@ -7315,6 +7327,9 @@ msgstr "{m}-मिनट की सीमा"
 #, message
 msgid "{name} isn't signed in. Run {cmd} in a terminal once to sign in, then try again."
 msgstr "{name} में साइन इन नहीं है। साइन इन के लिए टर्मिनल में एक बार {cmd} चलाएँ, फिर कोशिश करें।"
+
+msgid "{name} refused the key. Check it and save again."
+msgstr "{name} ने कुंजी अस्वीकार कर दी। उसे जाँचें और फिर से सहेजें।"
 
 #, message
 msgid "{name} stopped unexpectedly. Send your message again to pick up where it left off."

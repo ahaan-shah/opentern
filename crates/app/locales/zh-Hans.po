@@ -962,9 +962,15 @@ msgstr "卡玛利拉"
 msgid "Can't find your other device. Keep its code showing, and check that both are on the same network and no firewall is blocking Opentern."
 msgstr "找不到另一台设备。请保持其代码显示，并确认两台设备在同一网络，且没有防火墙拦截 Opentern。"
 
+msgid "Can't reach the IBKR gateway. Start it and log in."
+msgstr "无法连接 IBKR 网关。请启动它并登录。"
+
 #, message
 msgid "Can't reach the IBKR gateway. Start the Client Portal gateway and log in, then try again."
 msgstr "无法连接 IBKR 网关。请启动 Client Portal 网关并登录，然后重试。"
+
+msgid "Can't reach {name}. Check your connection or proxy."
+msgstr "无法连接 {name}。请检查网络连接或代理。"
 
 msgid "Canada Day"
 msgstr "加拿大国庆日"
@@ -5984,6 +5990,9 @@ msgstr "日历在市场休市日旁列出利率决议、通胀、就业和 GDP �
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
 msgstr "联邦基金利率每天公布一次。请选择 1D 或更长周期。"
 
+msgid "The IBKR gateway isn't logged in. Log in to it in your browser."
+msgstr "IBKR 网关尚未登录。请先登录。"
+
 #, message
 msgid "The New York Fed sent no rates."
 msgstr "纽约联储未发送任何利率。"
@@ -6470,6 +6479,9 @@ msgstr "Upstox 没有 {0}。"
 #, message
 msgid "Upstox has no {0} bars"
 msgstr "Upstox 没有 {0} K 线"
+
+msgid "Upstox refused the token. It lasts until the next morning: paste a new one."
+msgstr "Upstox 拒绝了令牌。令牌有效期到次日早上：请粘贴新的令牌。"
 
 msgid "Upstox · NSE and BSE"
 msgstr "Upstox · NSE 与 BSE"
@@ -7315,6 +7327,9 @@ msgstr "{m} 分钟限额"
 #, message
 msgid "{name} isn't signed in. Run {cmd} in a terminal once to sign in, then try again."
 msgstr "{name} 未登录。请在终端运行一次 {cmd} 登录，然后重试。"
+
+msgid "{name} refused the key. Check it and save again."
+msgstr "{name} 拒绝了密钥。请检查后重新保存。"
 
 #, message
 msgid "{name} stopped unexpectedly. Send your message again to pick up where it left off."

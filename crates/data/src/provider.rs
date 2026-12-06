@@ -21,6 +21,10 @@ pub enum Error {
 /// only case that blames the connection.
 pub const NO_INTERNET: &str = "Couldn't connect. Check your internet connection.";
 
+/// What a keyed request says when the service refused the key (401, 403);
+/// `check` tells it apart by this.
+pub const KEY_REFUSED: &str = "The data service refused the key. Check it in Settings → Data providers.";
+
 /// The start of what Yahoo's 404 says: a symbol it no longer has.
 pub const GONE: &str = "Yahoo has no data for this symbol";
 
@@ -452,9 +456,7 @@ pub(crate) fn get_json_with(agent: &ureq::Agent, url: &str, headers: &[(&str, &s
         req = req.header(*k, *v);
     }
     let mut resp = req.call().map_err(|e| match e {
-        ureq::Error::StatusCode(401 | 403) => {
-            Error::Bad("The data service refused the key. Check it in Settings → Data providers.".into())
-        }
+        ureq::Error::StatusCode(401 | 403) => Error::Bad(KEY_REFUSED.into()),
         ureq::Error::StatusCode(c) => Error::Bad(format!("The data service answered with an error ({c}).")),
         ureq::Error::Io(_)
         | ureq::Error::Timeout(_)

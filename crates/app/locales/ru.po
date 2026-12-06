@@ -962,9 +962,15 @@ msgstr "Камарилья"
 msgid "Can't find your other device. Keep its code showing, and check that both are on the same network and no firewall is blocking Opentern."
 msgstr "Другое устройство не найдено. Оставьте на нём код на экране и проверьте, что оба в одной сети и брандмауэр не блокирует Opentern."
 
+msgid "Can't reach the IBKR gateway. Start it and log in."
+msgstr "Не удаётся связаться со шлюзом IBKR. Запустите его и войдите."
+
 #, message
 msgid "Can't reach the IBKR gateway. Start the Client Portal gateway and log in, then try again."
 msgstr "Нет связи со шлюзом IBKR. Запустите шлюз Client Portal, войдите и попробуйте снова."
+
+msgid "Can't reach {name}. Check your connection or proxy."
+msgstr "Не удаётся связаться с {name}. Проверьте подключение или прокси."
 
 msgid "Canada Day"
 msgstr "День Канады"
@@ -5984,6 +5990,9 @@ msgstr "Календарь показывает решения по ставка
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
 msgstr "Ставка по федеральным фондам публикуется раз в день. Выберите 1D или больше."
 
+msgid "The IBKR gateway isn't logged in. Log in to it in your browser."
+msgstr "Шлюз IBKR не авторизован. Войдите в него в браузере."
+
 #, message
 msgid "The New York Fed sent no rates."
 msgstr "ФРБ Нью-Йорка не прислал ставок."
@@ -6470,6 +6479,9 @@ msgstr "У Upstox нет {0}."
 #, message
 msgid "Upstox has no {0} bars"
 msgstr "У Upstox нет баров {0}"
+
+msgid "Upstox refused the token. It lasts until the next morning: paste a new one."
+msgstr "Upstox отклонил токен. Он действует до следующего утра: вставьте новый."
 
 msgid "Upstox · NSE and BSE"
 msgstr "Upstox · NSE и BSE"
@@ -7315,6 +7327,9 @@ msgstr "Лимит на {m} мин"
 #, message
 msgid "{name} isn't signed in. Run {cmd} in a terminal once to sign in, then try again."
 msgstr "{name}: вход не выполнен. Один раз запустите {cmd} в терминале, чтобы войти, и попробуйте снова."
+
+msgid "{name} refused the key. Check it and save again."
+msgstr "{name} отклонил ключ. Проверьте его и сохраните снова."
 
 #, message
 msgid "{name} stopped unexpectedly. Send your message again to pick up where it left off."

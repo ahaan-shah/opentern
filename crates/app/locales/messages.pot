@@ -962,8 +962,14 @@ msgstr ""
 msgid "Can't find your other device. Keep its code showing, and check that both are on the same network and no firewall is blocking Opentern."
 msgstr ""
 
+msgid "Can't reach the IBKR gateway. Start it and log in."
+msgstr ""
+
 #, message
 msgid "Can't reach the IBKR gateway. Start the Client Portal gateway and log in, then try again."
+msgstr ""
+
+msgid "Can't reach {name}. Check your connection or proxy."
 msgstr ""
 
 msgid "Canada Day"
@@ -5984,6 +5990,9 @@ msgstr ""
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
 msgstr ""
 
+msgid "The IBKR gateway isn't logged in. Log in to it in your browser."
+msgstr ""
+
 #, message
 msgid "The New York Fed sent no rates."
 msgstr ""
@@ -6469,6 +6478,9 @@ msgstr ""
 
 #, message
 msgid "Upstox has no {0} bars"
+msgstr ""
+
+msgid "Upstox refused the token. It lasts until the next morning: paste a new one."
 msgstr ""
 
 msgid "Upstox · NSE and BSE"
@@ -7314,6 +7326,9 @@ msgstr ""
 
 #, message
 msgid "{name} isn't signed in. Run {cmd} in a terminal once to sign in, then try again."
+msgstr ""
+
+msgid "{name} refused the key. Check it and save again."
 msgstr ""
 
 #, message

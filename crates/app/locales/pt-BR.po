@@ -962,9 +962,15 @@ msgstr ""
 msgid "Can't find your other device. Keep its code showing, and check that both are on the same network and no firewall is blocking Opentern."
 msgstr "Seu outro dispositivo não foi encontrado. Deixe o código dele visível e verifique se os dois estão na mesma rede e se nenhum firewall bloqueia o Opentern."
 
+msgid "Can't reach the IBKR gateway. Start it and log in."
+msgstr "Não foi possível acessar o gateway da IBKR. Inicie-o e faça login."
+
 #, message
 msgid "Can't reach the IBKR gateway. Start the Client Portal gateway and log in, then try again."
 msgstr "Não foi possível acessar o gateway da IBKR. Inicie o gateway Client Portal, entre e tente de novo."
+
+msgid "Can't reach {name}. Check your connection or proxy."
+msgstr "Não foi possível acessar {name}. Verifique sua conexão ou o proxy."
 
 msgid "Canada Day"
 msgstr "Dia do Canadá"
@@ -5984,6 +5990,9 @@ msgstr "O Calendário lista decisões de juros, inflação, emprego e PIB ao lad
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
 msgstr "A taxa dos fed funds é publicada uma vez por dia. Escolha 1D ou mais."
 
+msgid "The IBKR gateway isn't logged in. Log in to it in your browser."
+msgstr "O gateway da IBKR não está conectado. Faça login no navegador."
+
 #, message
 msgid "The New York Fed sent no rates."
 msgstr "O Fed de Nova York não enviou taxas."
@@ -6470,6 +6479,9 @@ msgstr "A Upstox não lista {0}."
 #, message
 msgid "Upstox has no {0} bars"
 msgstr "Upstox não tem barras de {0}"
+
+msgid "Upstox refused the token. It lasts until the next morning: paste a new one."
+msgstr "A Upstox recusou o token. Ele vale até a manhã seguinte: cole um novo."
 
 msgid "Upstox · NSE and BSE"
 msgstr "Upstox · NSE e BSE"
@@ -7315,6 +7327,9 @@ msgstr "Limite de {m} minutos"
 #, message
 msgid "{name} isn't signed in. Run {cmd} in a terminal once to sign in, then try again."
 msgstr "{name} não está conectado. Rode {cmd} uma vez em um terminal para entrar e tente de novo."
+
+msgid "{name} refused the key. Check it and save again."
+msgstr "{name} recusou a chave. Verifique-a e salve de novo."
 
 #, message
 msgid "{name} stopped unexpectedly. Send your message again to pick up where it left off."

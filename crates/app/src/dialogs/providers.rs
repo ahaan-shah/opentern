@@ -9,7 +9,9 @@ use crate::theme::Theme;
 use egui::Ui;
 use opentern_core::secrets;
 use opentern_data::Credentials;
+use opentern_data::check::{Keyed, Problem};
 use opentern_data::creds::keys;
+use std::sync::{Arc, Mutex};
 
 pub const ALPACA_SIP: &str = "alpaca_sip";
 pub const OANDA_ACCOUNT: &str = "oanda_account";
@@ -19,6 +21,9 @@ pub const IBKR_URL: &str = "ibkr_url";
 pub const PROXY: &str = "proxy";
 /// The non-secret provider settings.
 pub const SETTINGS: [&str; 4] = [ALPACA_SIP, OANDA_ACCOUNT, OANDA_LIVE, IBKR_URL];
+
+/// Each checked provider and what's wrong with it, if anything.
+type Checked = Vec<(Keyed, Option<Problem>)>;
 
 pub struct Providers {
     alpaca_key: String,
@@ -40,6 +45,11 @@ pub struct Providers {
     error: String,
     /// Saved from the Settings page (shows "Saved.").
     saved: bool,
+    /// The settings to check the keys with, when a check is due: on
+    /// opening and after Save (`opentern_data::check`).
+    check_due: Option<Vec<(String, Option<String>)>>,
+    /// What the last check found (filled by its thread).
+    checks: Arc<Mutex<Checked>>,
 }
 
 /// The credentials in the keychain and settings (call off the UI thread:
@@ -120,7 +130,15 @@ impl App {
             have,
             error: String::new(),
             saved: false,
+            check_due: self.key_checks().then(|| self.provider_settings()),
+            checks: Default::default(),
         }
+    }
+
+    /// Whether keys are checked against the services (not in demo mode,
+    /// which fetches nothing, nor in headless runs).
+    fn key_checks(&self) -> bool {
+        !self.demo && std::env::var_os("OPENTERN_HEADLESS").is_none()
     }
 }
 
@@ -187,8 +205,45 @@ impl Providers {
         done
     }
 
+    /// Starts a due key check on its own thread (reading the keychain
+    /// there too); the form shows what it finds.
+    fn start_check(&mut self, ctx: &egui::Context) {
+        let Some(settings) = self.check_due.take() else { return };
+        let (out, ctx) = (self.checks.clone(), ctx.clone());
+        out.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        let _ = std::thread::Builder::new().name("key-check".into()).spawn(move || {
+            let found = opentern_data::check::check_all(&load_credentials(&settings));
+            *out.lock().unwrap_or_else(|e| e.into_inner()) = found;
+            ctx.request_repaint();
+        });
+    }
+
+    /// What's wrong with a provider's key, under its section; nothing when
+    /// it's fine or unchecked.
+    fn problem(&self, ui: &mut Ui, t: &Theme, which: Keyed) {
+        let found = self.checks.lock().unwrap_or_else(|e| e.into_inner());
+        let Some((_, Some(p))) = found.iter().find(|(k, _)| *k == which) else {
+            return;
+        };
+        let name = which.name();
+        let text = match (p, which) {
+            (Problem::Refused, Keyed::Upstox) => {
+                tr("Upstox refused the token. It lasts until the next morning: paste a new one.").to_string()
+            }
+            (Problem::Refused, _) => trf!("{name} refused the key. Check it and save again."),
+            (Problem::Unreachable, Keyed::Ibkr) => tr("Can't reach the IBKR gateway. Start it and log in.").to_string(),
+            (Problem::Unreachable, _) => trf!("Can't reach {name}. Check your connection or proxy."),
+            (Problem::NotLoggedIn, _) => {
+                tr("The IBKR gateway isn't logged in. Log in to it in your browser.").to_string()
+            }
+            (Problem::Other(m), _) => trm(m).to_string(),
+        };
+        ui.label(egui::RichText::new(text).color(t.neg).size(11.5));
+    }
+
     /// The form's sections (shared by the dialog and the Settings page).
     fn fields(&mut self, ui: &mut Ui, t: &Theme) {
+        self.start_check(ui.ctx());
         // Labels take less room when the form is narrow (Settings beside
         // the widget panel in a small window).
         let lw = (ui.available_width() * 0.36).clamp(110.0, 170.0);
@@ -211,6 +266,7 @@ impl Providers {
             crate::widgets::checkbox(ui, &mut self.alpaca_sip, tr("My plan includes SIP"))
                 .on_hover_text(tr("SIP: prices from all US exchanges, not just IEX"));
         });
+        self.problem(ui, t, Keyed::Alpaca);
         super::section_beta(ui, t, tr("OANDA · forex and CFDs"));
         note(
             ui,
@@ -231,6 +287,7 @@ impl Providers {
             crate::widgets::radio(ui, &mut self.oanda_live, false, tr("Practice"));
             crate::widgets::radio(ui, &mut self.oanda_live, true, tr("Live"));
         });
+        self.problem(ui, t, Keyed::Oanda);
         super::section_beta(ui, t, tr("Upstox · NSE and BSE"));
         note(
             ui,
@@ -243,6 +300,7 @@ impl Providers {
         form_row(ui, t, tr("Access token"), &mut |ui| {
             secret_field(ui, &mut self.upstox_token, self.have[3], "")
         });
+        self.problem(ui, t, Keyed::Upstox);
         super::section_beta(ui, t, tr("Interactive Brokers"));
         note(
             ui,
@@ -259,6 +317,7 @@ impl Providers {
             form_row(ui, t, tr("Gateway URL"), &mut |ui| {
                 ui.add(crate::widgets::field(&mut self.ibkr_url).desired_width(ui.available_width().min(260.0)));
             });
+            self.problem(ui, t, Keyed::Ibkr);
         }
         super::section_caps(ui, t, tr("Proxy"));
         let proxy_tip = tr(
@@ -415,6 +474,9 @@ impl Providers {
         let c = load_credentials(&app.provider_settings());
         app.hub.send(opentern_data::Request::Credentials(c));
         app.open_chart_data();
+        if app.key_checks() {
+            self.check_due = Some(app.provider_settings());
+        }
         Ok(())
     }
 }

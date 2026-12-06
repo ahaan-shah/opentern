@@ -247,6 +247,13 @@ impl Ibkr {
         Ok(c)
     }
 
+    /// Whether the gateway answers and is logged in (`check`): Offline
+    /// when it doesn't answer.
+    pub fn logged_in(&self) -> Result<bool> {
+        let v = provider::get_json(&self.agent, &format!("{}/v1/api/iserver/auth/status", self.base))?;
+        Ok(v["authenticated"].as_bool() == Some(true))
+    }
+
     /// The stocks IBKR lists for `q` (search's `IBKR:` prefix). Their
     /// contract ids are kept, so a chart opens the listing picked.
     pub fn search(&self, q: &str) -> Result<Vec<Symbol>> {

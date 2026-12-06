@@ -962,9 +962,15 @@ msgstr "カマリラ"
 msgid "Can't find your other device. Keep its code showing, and check that both are on the same network and no firewall is blocking Opentern."
 msgstr "もう一方のデバイスが見つかりません。コードを表示したまま、両方が同じネットワークにあり、ファイアウォールがOpenternをブロックしていないか確認してください。"
 
+msgid "Can't reach the IBKR gateway. Start it and log in."
+msgstr "IBKR ゲートウェイに接続できません。起動してログインしてください。"
+
 #, message
 msgid "Can't reach the IBKR gateway. Start the Client Portal gateway and log in, then try again."
 msgstr "IBKRゲートウェイに接続できません。Client Portalゲートウェイを起動してログインし、もう一度お試しください。"
+
+msgid "Can't reach {name}. Check your connection or proxy."
+msgstr "{name} に接続できません。接続またはプロキシを確認してください。"
 
 msgid "Canada Day"
 msgstr "カナダ・デー"
@@ -5984,6 +5990,9 @@ msgstr "カレンダーに政策金利発表、インフレ、雇用、GDP の�
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
 msgstr "FF金利は1日1回公表されます。1D以上を選んでください。"
 
+msgid "The IBKR gateway isn't logged in. Log in to it in your browser."
+msgstr "IBKR ゲートウェイにログインしていません。ブラウザでログインしてください。"
+
 #, message
 msgid "The New York Fed sent no rates."
 msgstr "ニューヨーク連銀から金利が届きませんでした。"
@@ -6470,6 +6479,9 @@ msgstr "Upstoxに{0}はありません。"
 #, message
 msgid "Upstox has no {0} bars"
 msgstr "Upstoxに{0}足はありません"
+
+msgid "Upstox refused the token. It lasts until the next morning: paste a new one."
+msgstr "Upstox がトークンを拒否しました。有効期限は翌朝までです。新しいトークンを貼り付けてください。"
 
 msgid "Upstox · NSE and BSE"
 msgstr "Upstox · NSEとBSE"
@@ -7315,6 +7327,9 @@ msgstr "{m}分間の上限"
 #, message
 msgid "{name} isn't signed in. Run {cmd} in a terminal once to sign in, then try again."
 msgstr "{name}はサインインしていません。ターミナルで{cmd}を一度実行してサインインし、再度お試しください。"
+
+msgid "{name} refused the key. Check it and save again."
+msgstr "{name} がキーを拒否しました。確認して、もう一度保存してください。"
 
 #, message
 msgid "{name} stopped unexpectedly. Send your message again to pick up where it left off."

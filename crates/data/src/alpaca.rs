@@ -53,6 +53,14 @@ impl Alpaca {
         )
     }
 
+    /// One cheap request that needs the keys (`check`). Always the IEX
+    /// feed: a free plan can't ask SIP for the latest bar, which says
+    /// nothing about the keys.
+    pub fn check(&self) -> Result<()> {
+        self.get(&format!("{REST}/v2/stocks/bars/latest?symbols=SPY&feed=iex"))
+            .map(|_| ())
+    }
+
     /// One request; returns bars (oldest first) and the next page token.
     fn bars(&self, sym: &Symbol, tf: Timeframe, query: &str) -> Result<(Vec<Bar>, Option<String>)> {
         let iv = timeframe(tf).ok_or_else(|| Error::Bad(format!("Alpaca has no {} bars", tf.label())))?;
