@@ -157,8 +157,17 @@ impl Condition {
                 Some(t) => format!("{study}: {t}"),
                 None => format!("{study}: any alert() call"),
             },
-            Condition::Move { dir, pct, bars: 1 } => format!("{} {}% in 1 bar", dir.name(), trim(*pct)),
-            Condition::Move { dir, pct, bars } => format!("{} {}% in {bars} bars", dir.name(), trim(*pct)),
+            Condition::Move { dir, pct, bars } => {
+                let p = trim(*pct);
+                match (dir, *bars) {
+                    (Dir::Up, 1) => format!("Moving up {}% in 1 bar", p),
+                    (Dir::Up, bars) => format!("Moving up {}% in {bars} bars", p),
+                    (Dir::Down, 1) => format!("Moving down {}% in 1 bar", p),
+                    (Dir::Down, bars) => format!("Moving down {}% in {bars} bars", p),
+                    (Dir::Either, 1) => format!("Moving up or down {}% in 1 bar", p),
+                    (Dir::Either, bars) => format!("Moving up or down {}% in {bars} bars", p),
+                }
+            }
         }
     }
 

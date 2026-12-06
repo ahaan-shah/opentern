@@ -339,3 +339,25 @@ When adding a script, place confirmed coordinates on the main chart before
 the confirmation dialog. Reset points places all coordinates in declaration
 order and applies them together at the end. Esc discards a reset, and closing
 its prompt suspends it until Reset points is picked again.
+
+## Editor completions and the Pine debugger (Dec 2026)
+- **Completions** (`complete.rs`): a word of two letters (or a namespace and
+  its dot; Ctrl+Space for one) opens a list under it: the file's own names
+  first, then the language's. Pine's are `opentern_pine::completions()`
+  (every native with its parameters, the bar's values, variables, common
+  constants; `completions_are_real` compiles each value). Luau, JS and TS
+  share the documented API (`in_process_api`); Python gets keywords. Quiet in
+  comments and strings. ↑ ↓, Enter or Tab, Esc (handled before the focus
+  check: egui drops focus on Esc before widgets run). Focus is read from
+  egui's memory: a `Response`'s `has_focus` is also false while the OS
+  window isn't focused.
+- **Debugger** (`debugger.rs`): the bug button runs the open script (as
+  typed) over the chart's bars on its own thread, stepping an `Instance` one
+  bar at a time (`update_with_last` on a growing slice) and reading
+  `PineStudy::values()` from `latest_state()` after each (the newest 20,000
+  bars kept). `Program::vars` comes from the compiler's `root_slots`
+  (top-level variables; not those inside `if`/`for` or functions). The Debug
+  tab steps the bar or follows the chart's crosshair; the bar shown is
+  marked through `ChartUi::sync_cross` (cleared once the tab is off screen).
+  A run is stale when the chart's symbol, interval or first bar changed.
+

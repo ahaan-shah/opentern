@@ -755,6 +755,9 @@ msgstr "K线颜色"
 msgid "Bar replay"
 msgstr "K 线回放"
 
+msgid "Bar {0} · {when}"
+msgstr "K 线 {0} · {when}"
+
 msgid "Bars"
 msgstr "美国线"
 
@@ -907,6 +910,9 @@ msgstr "买入并持有收益"
 msgid "Buy order filled."
 msgstr "买单已成交。"
 
+msgid "By %"
+msgstr "幅度 %"
+
 #, message
 msgid "Bybit has no {0} bars"
 msgstr "Bybit 没有 {0} K 线"
@@ -1040,6 +1046,9 @@ msgstr "涨跌幅 %"
 
 msgid "Change any shortcut in Settings → Keyboard shortcuts: press the pencil, then the keys."
 msgstr "在 设置 → 键盘快捷键 中修改任意快捷键：先点铅笔，再按键。"
+
+msgid "Change in %"
+msgstr "涨跌幅 (%)"
 
 msgid "Change interval"
 msgstr "更改周期"
@@ -1540,6 +1549,10 @@ msgstr "无法保存：{e}"
 msgid "Couldn't set Opentern to start at login: {e}"
 msgstr "无法将 Opentern 设为登录时启动：{e}"
 
+#, message
+msgid "Couldn't start the debugger: {e}"
+msgstr "无法启动调试器：{e}"
+
 msgid "Couldn't start the run."
 msgstr "无法开始运行。"
 
@@ -1645,6 +1658,9 @@ msgstr "青色列表"
 msgid "DAYS"
 msgstr "天"
 
+msgid "DEBUG"
+msgstr "调试"
+
 msgid "DI Length"
 msgstr "DI 长度"
 
@@ -1686,6 +1702,9 @@ msgstr "日期/时间"
 
 msgid "Days"
 msgstr "天"
+
+msgid "Debug: step through the bars and see every variable"
+msgstr "调试：逐根 K 线查看每个变量"
 
 msgid "Dec"
 msgstr "12月"
@@ -2068,6 +2087,9 @@ msgstr "请输入跟踪止损与价格的距离。"
 msgid "Enter the Telegram chat id to send alerts to."
 msgstr "请输入接收警报的 Telegram 聊天 ID。"
 
+msgid "Enter the change in %, more than 0."
+msgstr "请输入涨跌幅 (%)，需大于 0。"
+
 msgid "Enter the code from your other device"
 msgstr "输入另一台设备上的代码"
 
@@ -2136,6 +2158,9 @@ msgstr "每条结果都显示价格和当日涨跌。点星标加入自选，还
 
 msgid "Every stock starts with the same weight."
 msgstr "每只股票以相同权重开始。"
+
+msgid "Every symbol in {0}"
+msgstr "{0} 中的每个品种"
 
 msgid "Every time"
 msgstr "每次"
@@ -2902,6 +2927,9 @@ msgstr "最大盈利交易占总盈利 %"
 msgid "Last"
 msgstr "最新价"
 
+msgid "Last bar"
+msgstr "最后一根 K 线"
+
 #, message
 msgid "Last rebalanced {0}."
 msgstr "上次再平衡：{0}。"
@@ -2964,6 +2992,9 @@ msgstr "长度"
 
 msgid "Less than"
 msgstr "小于"
+
+msgid "Level"
+msgstr "价位"
 
 msgid "Levels"
 msgstr "价位"
@@ -3045,6 +3076,9 @@ msgstr "已列出你的脚本"
 
 msgid "Live"
 msgstr "实时"
+
+msgid "Ln {line}"
+msgstr "第 {line} 行"
 
 msgid "Ln {line}, Col {col}      Spaces: {0}      UTF-8      {1}"
 msgstr "第 {line} 行，第 {col} 列      空格：{0}      UTF-8      {1}"
@@ -3574,6 +3608,39 @@ msgstr "加权移动平均线"
 msgid "Moving averages"
 msgstr "移动平均线"
 
+msgid "Moving down"
+msgstr "下跌"
+
+#, message
+msgid "Moving down {0}% in 1 bar"
+msgstr "1 根 K 线内下跌 {0}%"
+
+#, message
+msgid "Moving down {0}% in {bars} bars"
+msgstr "{bars} 根 K 线内下跌 {0}%"
+
+msgid "Moving up"
+msgstr "上涨"
+
+msgid "Moving up or down"
+msgstr "上涨或下跌"
+
+#, message
+msgid "Moving up or down {0}% in 1 bar"
+msgstr "1 根 K 线内涨跌 {0}%"
+
+#, message
+msgid "Moving up or down {0}% in {bars} bars"
+msgstr "{bars} 根 K 线内涨跌 {0}%"
+
+#, message
+msgid "Moving up {0}% in 1 bar"
+msgstr "1 根 K 线内上涨 {0}%"
+
+#, message
+msgid "Moving up {0}% in {bars} bars"
+msgstr "{bars} 根 K 线内上涨 {0}%"
+
 msgid "Muharram"
 msgstr "穆哈兰姆"
 
@@ -3709,6 +3776,9 @@ msgstr "新建工作区"
 
 msgid "News"
 msgstr "新闻"
+
+msgid "Next bar"
+msgstr "下一根 K 线"
 
 msgid "Next earnings {0}\nEstimate {1}"
 msgstr "下次财报 {0}\n预期 {1}"
@@ -3975,6 +4045,9 @@ msgstr "10月"
 msgid "October"
 msgstr "十月"
 
+msgid "Of"
+msgstr "周期"
+
 msgid "Of each fill's value"
 msgstr "按每次成交金额"
 
@@ -4038,8 +4111,14 @@ msgstr "浮动盈亏"
 msgid "Open chart"
 msgstr "打开图表"
 
+msgid "Open chart in new window"
+msgstr "在新窗口中打开图表"
+
 msgid "Open folder"
 msgstr "打开文件夹"
+
+msgid "Open in new window"
+msgstr "在新窗口中打开"
 
 msgid "Open in your editor"
 msgstr "在你的编辑器中打开"
@@ -4477,6 +4556,9 @@ msgstr "请按键"
 
 msgid "Previous 7 days"
 msgstr "过去 7 天"
+
+msgid "Previous bar"
+msgstr "上一根 K 线"
 
 msgid "Previous layout"
 msgstr "上一个布局"
@@ -5756,6 +5838,9 @@ msgstr "止损：{0} ({1})"
 msgid "Stopped"
 msgstr "已停止"
 
+msgid "Stopped here: {0}"
+msgstr "在此停止：{0}"
+
 msgid "Stopped."
 msgstr "已停止。"
 
@@ -5972,6 +6057,9 @@ msgstr "该列表没有品种。"
 msgid "That price isn't valid."
 msgstr "价格无效。"
 
+msgid "That watchlist has no symbols."
+msgstr "该自选列表中没有品种。"
+
 #, message
 msgid "That's {0} combinations per window, more than the grid's {1}. Narrow the ranges or use Random or Bayesian."
 msgstr "每个窗口有 {0} 种组合，超过网格上限 {1}。请缩小范围，或使用随机或贝叶斯。"
@@ -6015,6 +6103,9 @@ msgstr "多头或空头持仓工具栏上的计算器，按你选择的风险算
 
 msgid "The change over every period at once"
 msgstr "一次查看所有期间的涨跌"
+
+msgid "The chart has changed: debug again to follow it."
+msgstr "图表已变化：请重新调试以跟上。"
 
 msgid "The chart reloads when you save there"
 msgstr "在那里保存后图表会重新加载"
@@ -6678,6 +6769,9 @@ msgstr "华盛顿诞辰"
 msgid "Watch"
 msgstr "监视"
 
+msgid "Watches the first {MAX_LIST} symbols."
+msgstr "监视前 {MAX_LIST} 个品种。"
+
 msgid "Watchlist"
 msgstr "自选"
 
@@ -6787,6 +6881,9 @@ msgstr "Windows 拒绝了该规则。"
 
 msgid "Winning trades"
 msgstr "盈利交易"
+
+msgid "Within (bars)"
+msgstr "期间（K 线数）"
 
 msgid "Women and Children's Day"
 msgstr "妇幼节"

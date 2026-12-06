@@ -125,6 +125,10 @@ pub struct App {
     pub(crate) still_menu: Option<String>,
     /// `OPENTERN_STILL=measure`: show a measure once bars are in.
     still_measure: bool,
+    /// `OPENTERN_STILL=alert:move|list`, `complete`, `debug`: the alert
+    /// dialog on a change in % (on a watchlist), the editor's completions,
+    /// the Debug tab; once bars are in.
+    still_feature: Option<String>,
     /// `OPENTERN_STILL=text` (or `text:select|several|panel`): sample
     /// drawings with text; `alert-lines`: two price alerts as lines.
     still_text: Option<String>,
@@ -365,6 +369,7 @@ impl App {
             grid_rect: egui::Rect::NOTHING,
             still_menu: None,
             still_measure: false,
+            still_feature: None,
             still_text: None,
             still_drawings: None,
             still_alert_lines: false,
@@ -797,6 +802,8 @@ impl App {
                 self.still_measure = true;
             } else if part == "window" {
                 self.open_chart_window();
+            } else if matches!(part, "alert:move" | "alert:list" | "complete" | "debug") {
+                self.still_feature = Some(part.to_string());
             } else if part == "price-menu" {
                 self.still_price_menu = true;
             } else if part == "fib" || part == "fib:levels" {
@@ -1995,8 +2002,62 @@ impl App {
 
     /// Screenshot samples, once bars are in: drawings with text, alerts as
     /// lines.
+    /// The stills of the alert dialog's change in % and watchlist, the
+    /// editor's completions and the Debug tab.
+    fn still_feature_now(&mut self, what: &str) {
+        const SAMPLE: &str = "//@version=6\nindicator(\"Momentum\")\nfastLen = input.int(9)\nslowLen = input.int(21)\nfast = ta.ema(close, fastLen)\nslow = ta.ema(close, slowLen)\nvar int crosses = 0\nif ta.cross(fast, slow)\n    crosses += 1\nspread = fast - slow\nrising = spread > spread[1]\nplot(spread)\nplot(ta.sm";
+        match what {
+            "complete:focus" => self.still_complete_focus(),
+            "alert:move" | "alert:list" => {
+                self.open_alert_dialog(None);
+                if let Some(crate::dialogs::Modal::Alert(f)) = &mut self.modal {
+                    f.still_move(what == "alert:list");
+                }
+            }
+            _ => {
+                let dir = self.scripts_dir();
+                let _ = std::fs::create_dir_all(&dir);
+                let _ = std::fs::write(dir.join("momentum.pine"), SAMPLE.trim_end_matches("\nplot(ta.sm"));
+                self.open_in_editor("momentum.pine");
+                self.layout.tab = Some(crate::shell::Tab::Editor);
+                self.layout.panel_h = self.layout.panel_h.max(430.0);
+                if what == "debug" {
+                    self.debug_script();
+                } else if let Some(d) = self.editor.docs.get_mut(self.editor.active) {
+                    d.text = SAMPLE.to_string();
+                    // Into the code once it's on screen (a few frames on).
+                    self.still_feature = Some("complete:focus".into());
+                }
+            }
+        }
+    }
+
+    /// The completions still, once the code is on screen: the cursor at
+    /// the end, the code focused, the list open (asked every frame: it's
+    /// for a screenshot).
+    fn still_complete_focus(&mut self) {
+        if let Some(d) = self.editor.docs.get_mut(self.editor.active) {
+            let id = egui::Id::new(("code", d.key.as_str()));
+            let end = d.text.chars().count();
+            let mut state = egui::TextEdit::load_state(&self.egui_ctx, id).unwrap_or_default();
+            state
+                .cursor
+                .set_char_range(Some(egui::text::CCursorRange::one(egui::text::CCursor::new(end))));
+            state.store(&self.egui_ctx, id);
+            self.egui_ctx.memory_mut(|m| m.request_focus(id));
+            if self.editor.complete.is_none() {
+                self.editor.complete = crate::complete::suggest(&d.text, end, crate::scripting::Lang::Pine, false)
+                    .map(|p| (d.key.clone(), p));
+            }
+        }
+        self.still_feature = Some("complete:focus".into());
+    }
+
     fn still_samples(&mut self) {
         use crate::chart::draw::{Along, Anchor, Side, TextAt};
+        if let Some(what) = self.still_feature.take() {
+            self.still_feature_now(&what);
+        }
         if let Some(spec) = self.still_drawings.take() {
             self.still_new_drawings(&spec);
         }

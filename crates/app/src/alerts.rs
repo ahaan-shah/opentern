@@ -487,11 +487,15 @@ pub(crate) fn condition(c: &Condition) -> String {
 
 /// A move as people read it: "Moving up 5% in 3 bars".
 fn moved(dir: opentern_engine::alerts::Dir, pct: f64, bars: u32) -> String {
-    let dir = tr(dir.name());
-    if bars == 1 {
-        trf!("{dir} {}% in 1 bar", num(pct))
-    } else {
-        trf!("{dir} {}% in {bars} bars", num(pct))
+    use opentern_engine::alerts::Dir;
+    let p = num(pct);
+    match (dir, bars) {
+        (Dir::Up, 1) => trf!("Moving up {}% in 1 bar", p),
+        (Dir::Up, bars) => trf!("Moving up {}% in {bars} bars", p),
+        (Dir::Down, 1) => trf!("Moving down {}% in 1 bar", p),
+        (Dir::Down, bars) => trf!("Moving down {}% in {bars} bars", p),
+        (Dir::Either, 1) => trf!("Moving up or down {}% in 1 bar", p),
+        (Dir::Either, bars) => trf!("Moving up or down {}% in {bars} bars", p),
     }
 }
 

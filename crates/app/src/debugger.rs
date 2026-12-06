@@ -31,8 +31,17 @@ pub struct Trace {
     pub values: Vec<Vec<String>>,
     /// The bar the script stopped on with an error, and the error.
     pub error: Option<(usize, String)>,
-    /// The chart's data when it ran (it's stale once that changes).
-    pub data_version: u64,
+    /// The chart it ran on: its symbol and interval.
+    pub chart: (String, Timeframe),
+}
+
+impl Trace {
+    /// Whether it still describes the chart's bars: same symbol and
+    /// interval, its first bar where it was (new ticks and bars are fine).
+    fn fits(&self, c: &crate::chart::Chart) -> bool {
+        self.chart == (c.symbol.id.clone(), c.tf)
+            && c.bars.get(self.first).map(|b| b.time) == self.times.first().copied()
+    }
 }
 
 /// A finished run, or why it couldn't run.
@@ -69,7 +78,7 @@ fn run(
     sessions: &[bool],
     tf: Timeframe,
     stop: &AtomicBool,
-    data_version: u64,
+    chart: (String, Timeframe),
 ) -> Result<Option<Trace>, String> {
     let script = opentern_pine::compile(src, key, env).map_err(|e| e.to_string())?;
     let meta = script.meta();
@@ -86,7 +95,7 @@ fn run(
         times: Vec::with_capacity(n - first),
         values: Vec::with_capacity(n - first),
         error: None,
-        data_version,
+        chart,
     };
     for k in 1..=n {
         if stop.load(Ordering::Relaxed) {
@@ -144,7 +153,7 @@ impl App {
             self.chart.tf,
             &self.chart.sym_tz,
         ));
-        let (tf, version) = (self.chart.tf, self.chart.data_version);
+        let (tf, chart) = (self.chart.tf, (self.chart.symbol.id.clone(), self.chart.tf));
         let stop = Arc::new(AtomicBool::new(false));
         let (tx, rx) = mpsc::channel();
         let ctx = self.egui_ctx.clone();
@@ -154,7 +163,7 @@ impl App {
             .stack_size(32 << 20)
             .spawn(move || {
                 let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    run(&src, &key, env, inputs, &bars, &sessions, tf, &halt, version)
+                    run(&src, &key, env, inputs, &bars, &sessions, tf, &halt, chart)
                 }));
                 let r = match r {
                     Ok(Ok(Some(t))) => Ok(t),
@@ -233,11 +242,12 @@ impl App {
             self.unmark();
             return;
         }
+        let stale = !tr_.fits(&self.chart);
         // A bar pointed at on the chart, else the one stepped to.
         let hovered = self
             .chart_ui
             .hover_time
-            .filter(|_| tr_.data_version == self.chart.data_version)
+            .filter(|_| !stale)
             .map(|h| tr_.times.partition_point(|&x| x <= h).saturating_sub(1));
         let at = hovered.unwrap_or(self.editor.debug.at).min(n - 1);
         let time = tr_.times[at];
@@ -245,7 +255,6 @@ impl App {
             let when = crate::format::crosshair_time(time, self.chart.tf, &self.chart.tz);
             trf!("Bar {} · {when}", tr_.first + at)
         };
-        let stale = tr_.data_version != self.chart.data_version;
         // The stepper.
         let mut step: Option<isize> = None;
         let mut to_last = false;
@@ -406,7 +415,7 @@ mod tests {
             &sess,
             tf,
             &AtomicBool::new(false),
-            7,
+            ("X".into(), tf),
         )
         .unwrap()
         .unwrap();
@@ -426,7 +435,7 @@ mod tests {
             &sess,
             tf,
             &AtomicBool::new(false),
-            7,
+            ("X".into(), tf),
         )
         .unwrap()
         .unwrap();
@@ -442,7 +451,7 @@ mod tests {
             &sess,
             tf,
             &AtomicBool::new(false),
-            7,
+            ("X".into(), tf),
         )
         .err()
         .expect("an error");

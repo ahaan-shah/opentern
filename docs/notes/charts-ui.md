@@ -578,3 +578,17 @@ there). Templates keep the look only, not visibility.
 - Timings: `jobs::tests::a_backlog_of_ticks_builds_renko_once`,
   `builtins_over_long_histories_run_off_the_ui_thread`, and the ignored
   `long_chat_frame_times` / `long_watchlist_frame_times`.
+
+## Charts in their own windows (Dec 2026)
+`windows.rs`. "Open in new window" (chart menu, layout menu) copies the
+active chart into a new OS window (egui immediate viewport). Its chart is a
+slot after the grid's (`slots[grid_count()..]`, one per `Multi::windows`),
+so routing, scripts, alerts and saving need nothing new; grid code uses
+`grid_count()`, `each_chart`/`chart_count()` include windows. A press in a
+window activates its chart; menus and dialogs show in the viewport they were
+opened from (`Multi::overlay_in`; `App::overlays`), and the window's pass
+runs `shortcuts` and the drawing bar for its chart. Saved in
+`LayoutState::windows` with their outer position and size. Immediate
+viewports are drawn in the root's frame: with the main window minimized
+(Windows, macOS) they wait. `OPENTERN_STILL=window` opens one.
+

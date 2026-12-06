@@ -2114,6 +2114,8 @@ impl App {
         let mut typed_at: Option<(usize, bool, bool)> = None;
         let mut caret_rect: Option<Rect> = None;
         let typed = ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Text(_))));
+        // Where the word being completed starts (the list lines up with it).
+        let word_start = self.editor.complete.as_ref().map(|(_, p)| p.start);
         let mut scroll = egui::ScrollArea::both()
             .id_salt(("code-scroll", &key))
             .auto_shrink([false; 2]);
@@ -2146,12 +2148,15 @@ impl App {
                 };
                 let g = &out.galley;
                 let origin = out.galley_pos;
+                // Focus as egui's memory has it (a response's also needs
+                // the OS window focused).
                 if let Some(cr) = out.cursor_range
-                    && out.response.response.has_focus()
+                    && ui.memory(|m| m.has_focus(id))
                 {
                     let ci = cr.primary.index.0;
                     typed_at = Some((ci, out.response.response.changed(), typed));
-                    caret_rect = Some(g.pos_from_cursor(CCursor::new(ci)).translate(origin.to_vec2()));
+                    let at = word_start.filter(|s| *s <= ci).unwrap_or(ci);
+                    caret_rect = Some(g.pos_from_cursor(CCursor::new(at)).translate(origin.to_vec2()));
                 }
                 let full_x = view.x_range();
                 let mut under = Vec::new();
@@ -2634,16 +2639,22 @@ impl App {
         let shown: Vec<(usize, &crate::complete::Item)> = p.items.iter().enumerate().skip(first).take(ROWS).collect();
         let c = code_colors(t);
         let mut picked = None;
+        // As wide as its longest row (the icon, the name, the parameters).
+        let char_w = ui.fonts_mut(|f| f.glyph_width(&font, 'm'));
+        let longest = shown
+            .iter()
+            .map(|(_, it)| it.label.chars().count() + it.detail.chars().count())
+            .max()
+            .unwrap_or(8);
+        let w = (longest as f32 * char_w + 44.0).clamp(200.0, 460.0);
+        // The names line up with the word being typed.
         egui::Area::new(id.with("complete"))
             .order(egui::Order::Foreground)
-            .fixed_pos(caret.left_bottom() + vec2(-6.0, 4.0))
+            .fixed_pos(caret.left_bottom() + vec2(-30.0, 4.0))
             .show(ui.ctx(), |ui| {
                 egui::Frame::popup(ui.style()).inner_margin(4.0).show(ui, |ui| {
-                    ui.set_min_width(260.0);
-                    ui.set_max_width(460.0);
                     ui.spacing_mut().item_spacing.y = 0.0;
                     for (k, it) in shown {
-                        let w = ui.available_width().max(260.0);
                         let (r, resp) = ui.allocate_exact_size(vec2(w, row_h), Sense::click());
                         let pnt = ui.painter();
                         if k == p.sel {

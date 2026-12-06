@@ -89,7 +89,7 @@ impl App {
         let mut sources = vec![
             Source {
                 group: 0,
-                item: tr("Price").to_string(),
+                item: tr("Level").to_string(),
                 cond: Condition::Price {
                     op: Op::Crossing,
                     value: price,
@@ -301,6 +301,19 @@ fn number_text(v: f64) -> String {
 }
 
 impl AlertForm {
+    /// A still: a change in %, on the first watchlist if `list`.
+    pub(crate) fn still_move(&mut self, list: bool) {
+        self.sel = self
+            .sources
+            .iter()
+            .position(|s| matches!(s.cond, Condition::Move { .. }))
+            .unwrap_or(0);
+        self.alert.freq = Freq::OncePerBar;
+        if list && !self.lists.is_empty() {
+            self.list = Some(0);
+        }
+    }
+
     pub fn show(&mut self, ui: &mut Ui, app: &mut App, t: &Theme) -> Done {
         let editing = self.alert.id != 0;
         let mut done = Done::Keep;
@@ -362,13 +375,15 @@ impl AlertForm {
                 }
             }
             let listed = self.list.is_some();
+            let has_lists = !self.lists.is_empty();
             // The price, an indicator or a line; then, for an indicator,
             // which of its plots or alerts.
             stacked(ui, t, tr("Watch"), full, |ui| {
                 let (groups, sources) = (&self.groups, &self.sources);
                 let offered = |k: &usize| !listed || sources[*k].anywhere;
+                // The symbol is picked above: the first group is its price.
                 let label = |g: usize| match g {
-                    0 if listed => tr("Price").to_string(),
+                    0 if has_lists => tr("Price").to_string(),
                     g => groups[g].clone(),
                 };
                 let mut group = sources[self.sel].group;
@@ -872,7 +887,8 @@ mod tests {
             .map(|s| s.item.as_str())
             .collect();
         assert_eq!(plots.len(), 3, "{plots:?}");
-        assert_eq!(f.sources.iter().filter(|s| s.group == 0).count(), 1);
+        // The price: a level, or a change in %.
+        assert_eq!(f.sources.iter().filter(|s| s.group == 0).count(), 2);
     }
 
     /// Every symbol in a watchlist: only what works on any symbol is

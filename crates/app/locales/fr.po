@@ -755,6 +755,9 @@ msgstr "Couleur des barres"
 msgid "Bar replay"
 msgstr "Relecture des barres"
 
+msgid "Bar {0} · {when}"
+msgstr "Barre {0} · {when}"
+
 msgid "Bars"
 msgstr "Barres"
 
@@ -907,6 +910,9 @@ msgstr "Rendement acheter et conserver"
 msgid "Buy order filled."
 msgstr "Ordre d'achat exécuté."
 
+msgid "By %"
+msgstr "De %"
+
 #, message
 msgid "Bybit has no {0} bars"
 msgstr "Bybit n'a pas de barres {0}"
@@ -1040,6 +1046,9 @@ msgstr "Variation %"
 
 msgid "Change any shortcut in Settings → Keyboard shortcuts: press the pencil, then the keys."
 msgstr "Modifiez n'importe quel raccourci dans Paramètres → Raccourcis clavier : le crayon, puis les touches."
+
+msgid "Change in %"
+msgstr "Variation en %"
 
 msgid "Change interval"
 msgstr "Changer d'intervalle"
@@ -1540,6 +1549,10 @@ msgstr "Enregistrement impossible : {e}"
 msgid "Couldn't set Opentern to start at login: {e}"
 msgstr "Impossible de lancer Opentern à l'ouverture de session : {e}"
 
+#, message
+msgid "Couldn't start the debugger: {e}"
+msgstr "Impossible de lancer le débogueur : {e}"
+
 msgid "Couldn't start the run."
 msgstr "Impossible de démarrer l'exécution."
 
@@ -1645,6 +1658,9 @@ msgstr "Liste cyan"
 msgid "DAYS"
 msgstr "JOURS"
 
+msgid "DEBUG"
+msgstr "DÉBOGAGE"
+
 msgid "DI Length"
 msgstr "Longueur du DI"
 
@@ -1686,6 +1702,9 @@ msgstr "Date/heure"
 
 msgid "Days"
 msgstr "Jours"
+
+msgid "Debug: step through the bars and see every variable"
+msgstr "Déboguer : parcourir les barres et voir chaque variable"
 
 msgid "Dec"
 msgstr "déc."
@@ -2068,6 +2087,9 @@ msgstr "Saisissez l'écart entre le stop et le prix."
 msgid "Enter the Telegram chat id to send alerts to."
 msgstr "Saisissez l'ID de chat Telegram qui recevra les alertes."
 
+msgid "Enter the change in %, more than 0."
+msgstr "Saisissez la variation en %, supérieure à 0."
+
 msgid "Enter the code from your other device"
 msgstr "Saisissez le code de votre autre appareil"
 
@@ -2136,6 +2158,9 @@ msgstr "Chaque résultat affiche son prix et sa variation du jour. Ajoutez-en un
 
 msgid "Every stock starts with the same weight."
 msgstr "Chaque action commence avec le même poids."
+
+msgid "Every symbol in {0}"
+msgstr "Chaque symbole de {0}"
 
 msgid "Every time"
 msgstr "À chaque fois"
@@ -2902,6 +2927,9 @@ msgstr "Plus grosse transaction gagnante, % du profit brut"
 msgid "Last"
 msgstr "Dernier"
 
+msgid "Last bar"
+msgstr "Dernière barre"
+
 #, message
 msgid "Last rebalanced {0}."
 msgstr "Dernier rééquilibrage : {0}."
@@ -2964,6 +2992,9 @@ msgstr "Longueur"
 
 msgid "Less than"
 msgstr "Inférieur à"
+
+msgid "Level"
+msgstr "Niveau"
 
 msgid "Levels"
 msgstr "Niveaux"
@@ -3045,6 +3076,9 @@ msgstr "Scripts listés"
 
 msgid "Live"
 msgstr "En direct"
+
+msgid "Ln {line}"
+msgstr "L. {line}"
 
 msgid "Ln {line}, Col {col}      Spaces: {0}      UTF-8      {1}"
 msgstr "Lig. {line}, Col. {col}      Espaces : {0}      UTF-8      {1}"
@@ -3574,6 +3608,39 @@ msgstr "Moyenne mobile pondérée"
 msgid "Moving averages"
 msgstr "Moyennes mobiles"
 
+msgid "Moving down"
+msgstr "Baisse"
+
+#, message
+msgid "Moving down {0}% in 1 bar"
+msgstr "Baisse de {0}% en 1 barre"
+
+#, message
+msgid "Moving down {0}% in {bars} bars"
+msgstr "Baisse de {0}% en {bars} barres"
+
+msgid "Moving up"
+msgstr "Hausse"
+
+msgid "Moving up or down"
+msgstr "Hausse ou baisse"
+
+#, message
+msgid "Moving up or down {0}% in 1 bar"
+msgstr "Hausse ou baisse de {0}% en 1 barre"
+
+#, message
+msgid "Moving up or down {0}% in {bars} bars"
+msgstr "Hausse ou baisse de {0}% en {bars} barres"
+
+#, message
+msgid "Moving up {0}% in 1 bar"
+msgstr "Hausse de {0}% en 1 barre"
+
+#, message
+msgid "Moving up {0}% in {bars} bars"
+msgstr "Hausse de {0}% en {bars} barres"
+
 msgid "Muharram"
 msgstr ""
 
@@ -3709,6 +3776,9 @@ msgstr "Nouvel espace"
 
 msgid "News"
 msgstr "Actualités"
+
+msgid "Next bar"
+msgstr "Barre suivante"
 
 msgid "Next earnings {0}\nEstimate {1}"
 msgstr "Prochains résultats {0}\nEstimation {1}"
@@ -3975,6 +4045,9 @@ msgstr "oct."
 msgid "October"
 msgstr "octobre"
 
+msgid "Of"
+msgstr "De"
+
 msgid "Of each fill's value"
 msgstr "De la valeur de chaque exécution"
 
@@ -4038,8 +4111,14 @@ msgstr "P&L latent"
 msgid "Open chart"
 msgstr "Ouvrir le graphique"
 
+msgid "Open chart in new window"
+msgstr "Ouvrir le graphique dans une nouvelle fenêtre"
+
 msgid "Open folder"
 msgstr "Ouvrir le dossier"
+
+msgid "Open in new window"
+msgstr "Ouvrir dans une nouvelle fenêtre"
 
 msgid "Open in your editor"
 msgstr "Ouvrir dans votre éditeur"
@@ -4477,6 +4556,9 @@ msgstr "Appuyez sur les touches"
 
 msgid "Previous 7 days"
 msgstr "7 derniers jours"
+
+msgid "Previous bar"
+msgstr "Barre précédente"
 
 msgid "Previous layout"
 msgstr "Disposition précédente"
@@ -5756,6 +5838,9 @@ msgstr "Stop : {0} ({1})"
 msgid "Stopped"
 msgstr "Arrêtée"
 
+msgid "Stopped here: {0}"
+msgstr "Arrêté ici : {0}"
+
 msgid "Stopped."
 msgstr "Arrêté."
 
@@ -5972,6 +6057,9 @@ msgstr "Cette liste n'a aucun symbole."
 msgid "That price isn't valid."
 msgstr "Ce prix n'est pas valide."
 
+msgid "That watchlist has no symbols."
+msgstr "Cette liste n'a aucun symbole."
+
 #, message
 msgid "That's {0} combinations per window, more than the grid's {1}. Narrow the ranges or use Random or Bayesian."
 msgstr "Cela fait {0} combinaisons par fenêtre, plus que les {1} de la grille. Resserrez les plages ou utilisez Aléatoire ou Bayésienne."
@@ -6015,6 +6103,9 @@ msgstr "La calculatrice dans la barre d'une position longue ou courte calcule co
 
 msgid "The change over every period at once"
 msgstr "La variation sur toutes les périodes à la fois"
+
+msgid "The chart has changed: debug again to follow it."
+msgstr "Le graphique a changé : déboguez à nouveau pour le suivre."
 
 msgid "The chart reloads when you save there"
 msgstr "Le graphique se recharge quand vous y enregistrez"
@@ -6678,6 +6769,9 @@ msgstr "Anniversaire de Washington"
 msgid "Watch"
 msgstr "Surveiller"
 
+msgid "Watches the first {MAX_LIST} symbols."
+msgstr "Surveille les {MAX_LIST} premiers symboles."
+
 msgid "Watchlist"
 msgstr "Liste"
 
@@ -6787,6 +6881,9 @@ msgstr "Windows a refusé la règle."
 
 msgid "Winning trades"
 msgstr "Transactions gagnantes"
+
+msgid "Within (bars)"
+msgstr "En (barres)"
 
 msgid "Women and Children's Day"
 msgstr "Fête des femmes et des enfants"

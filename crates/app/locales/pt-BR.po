@@ -755,6 +755,9 @@ msgstr "Cor da barra"
 msgid "Bar replay"
 msgstr "Replay de barras"
 
+msgid "Bar {0} · {when}"
+msgstr "Barra {0} · {when}"
+
 msgid "Bars"
 msgstr "Barras"
 
@@ -907,6 +910,9 @@ msgstr "Retorno de comprar e manter"
 msgid "Buy order filled."
 msgstr "Ordem de compra executada."
 
+msgid "By %"
+msgstr "Em %"
+
 #, message
 msgid "Bybit has no {0} bars"
 msgstr "Bybit não tem barras de {0}"
@@ -1040,6 +1046,9 @@ msgstr "Variação %"
 
 msgid "Change any shortcut in Settings → Keyboard shortcuts: press the pencil, then the keys."
 msgstr "Mude qualquer atalho em Configurações → Atalhos de teclado: clique no lápis e depois pressione as teclas."
+
+msgid "Change in %"
+msgstr "Variação em %"
 
 msgid "Change interval"
 msgstr "Mudar intervalo"
@@ -1540,6 +1549,10 @@ msgstr "Não foi possível salvar: {e}"
 msgid "Couldn't set Opentern to start at login: {e}"
 msgstr "Não foi possível configurar o Opentern para iniciar no login: {e}"
 
+#, message
+msgid "Couldn't start the debugger: {e}"
+msgstr "Não foi possível iniciar o depurador: {e}"
+
 msgid "Couldn't start the run."
 msgstr "Não foi possível iniciar a execução."
 
@@ -1645,6 +1658,9 @@ msgstr "Lista ciano"
 msgid "DAYS"
 msgstr "DIAS"
 
+msgid "DEBUG"
+msgstr "DEPURAR"
+
 msgid "DI Length"
 msgstr "Período do DI"
 
@@ -1686,6 +1702,9 @@ msgstr "Data/hora"
 
 msgid "Days"
 msgstr "Dias"
+
+msgid "Debug: step through the bars and see every variable"
+msgstr "Depurar: percorra as barras e veja cada variável"
 
 msgid "Dec"
 msgstr "dez"
@@ -2068,6 +2087,9 @@ msgstr "Digite a distância do stop em relação ao preço."
 msgid "Enter the Telegram chat id to send alerts to."
 msgstr "Digite o ID do chat do Telegram que receberá os alertas."
 
+msgid "Enter the change in %, more than 0."
+msgstr "Digite a variação em %, maior que 0."
+
 msgid "Enter the code from your other device"
 msgstr "Digite o código do seu outro dispositivo"
 
@@ -2136,6 +2158,9 @@ msgstr "Cada resultado mostra o preço e a variação do dia. Marque um com a es
 
 msgid "Every stock starts with the same weight."
 msgstr "Todas as ações começam com o mesmo peso."
+
+msgid "Every symbol in {0}"
+msgstr "Cada símbolo em {0}"
 
 msgid "Every time"
 msgstr "Toda vez"
@@ -2902,6 +2927,9 @@ msgstr "Maior operação vencedora, % do lucro bruto"
 msgid "Last"
 msgstr "Último"
 
+msgid "Last bar"
+msgstr "Última barra"
+
 #, message
 msgid "Last rebalanced {0}."
 msgstr "Último rebalanceamento: {0}."
@@ -2964,6 +2992,9 @@ msgstr "Período"
 
 msgid "Less than"
 msgstr "Menor que"
+
+msgid "Level"
+msgstr "Nível"
 
 msgid "Levels"
 msgstr "Níveis"
@@ -3045,6 +3076,9 @@ msgstr "Listou seus scripts"
 
 msgid "Live"
 msgstr "Ao vivo"
+
+msgid "Ln {line}"
+msgstr "Lin. {line}"
 
 msgid "Ln {line}, Col {col}      Spaces: {0}      UTF-8      {1}"
 msgstr "Lin. {line}, col. {col}      Espaços: {0}      UTF-8      {1}"
@@ -3574,6 +3608,39 @@ msgstr "Média móvel ponderada"
 msgid "Moving averages"
 msgstr "Médias móveis"
 
+msgid "Moving down"
+msgstr "Caindo"
+
+#, message
+msgid "Moving down {0}% in 1 bar"
+msgstr "Cai {0}% em 1 barra"
+
+#, message
+msgid "Moving down {0}% in {bars} bars"
+msgstr "Cai {0}% em {bars} barras"
+
+msgid "Moving up"
+msgstr "Subindo"
+
+msgid "Moving up or down"
+msgstr "Subindo ou caindo"
+
+#, message
+msgid "Moving up or down {0}% in 1 bar"
+msgstr "Sobe ou cai {0}% em 1 barra"
+
+#, message
+msgid "Moving up or down {0}% in {bars} bars"
+msgstr "Sobe ou cai {0}% em {bars} barras"
+
+#, message
+msgid "Moving up {0}% in 1 bar"
+msgstr "Sobe {0}% em 1 barra"
+
+#, message
+msgid "Moving up {0}% in {bars} bars"
+msgstr "Sobe {0}% em {bars} barras"
+
 msgid "Muharram"
 msgstr ""
 
@@ -3709,6 +3776,9 @@ msgstr "Novo espaço"
 
 msgid "News"
 msgstr "Notícias"
+
+msgid "Next bar"
+msgstr "Próxima barra"
 
 msgid "Next earnings {0}\nEstimate {1}"
 msgstr "Próximos resultados {0}\nEstimativa {1}"
@@ -3975,6 +4045,9 @@ msgstr "out"
 msgid "October"
 msgstr "outubro"
 
+msgid "Of"
+msgstr "De"
+
 msgid "Of each fill's value"
 msgstr "Do valor de cada execução"
 
@@ -4038,8 +4111,14 @@ msgstr "L&P em aberto"
 msgid "Open chart"
 msgstr "Abrir gráfico"
 
+msgid "Open chart in new window"
+msgstr "Abrir o gráfico em nova janela"
+
 msgid "Open folder"
 msgstr "Abrir pasta"
+
+msgid "Open in new window"
+msgstr "Abrir em nova janela"
 
 msgid "Open in your editor"
 msgstr "Abrir no seu editor"
@@ -4477,6 +4556,9 @@ msgstr "Pressione as teclas"
 
 msgid "Previous 7 days"
 msgstr "Últimos 7 dias"
+
+msgid "Previous bar"
+msgstr "Barra anterior"
 
 msgid "Previous layout"
 msgstr "Layout anterior"
@@ -5756,6 +5838,9 @@ msgstr "Stop: {0} ({1})"
 msgid "Stopped"
 msgstr "Parado"
 
+msgid "Stopped here: {0}"
+msgstr "Parou aqui: {0}"
+
 msgid "Stopped."
 msgstr "Parado."
 
@@ -5972,6 +6057,9 @@ msgstr "Essa lista não tem símbolos."
 msgid "That price isn't valid."
 msgstr "Esse preço não é válido."
 
+msgid "That watchlist has no symbols."
+msgstr "Essa lista não tem símbolos."
+
 #, message
 msgid "That's {0} combinations per window, more than the grid's {1}. Narrow the ranges or use Random or Bayesian."
 msgstr "São {0} combinações por janela, mais que as {1} da grade. Reduza as faixas ou use Aleatória ou Bayesiana."
@@ -6015,6 +6103,9 @@ msgstr "A calculadora na barra de uma posição comprada ou vendida calcula quan
 
 msgid "The change over every period at once"
 msgstr "A variação em todos os períodos de uma vez"
+
+msgid "The chart has changed: debug again to follow it."
+msgstr "O gráfico mudou: depure de novo para acompanhá-lo."
 
 msgid "The chart reloads when you save there"
 msgstr "O gráfico recarrega quando você salva lá"
@@ -6678,6 +6769,9 @@ msgstr "Aniversário de Washington"
 msgid "Watch"
 msgstr "Observar"
 
+msgid "Watches the first {MAX_LIST} symbols."
+msgstr "Observa os primeiros {MAX_LIST} símbolos."
+
 msgid "Watchlist"
 msgstr "Lista"
 
@@ -6787,6 +6881,9 @@ msgstr "O Windows recusou a regra."
 
 msgid "Winning trades"
 msgstr "Operações vencedoras"
+
+msgid "Within (bars)"
+msgstr "Em (barras)"
 
 msgid "Women and Children's Day"
 msgstr "Dia da Mulher e da Criança"
