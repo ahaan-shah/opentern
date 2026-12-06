@@ -158,6 +158,9 @@ msgstr "Ett Python-skript körs i ditt eget systems Python. Beroende på koden k
 msgid "A cross on any of the last this many bars"
 msgstr "En korsning på någon av de senaste staplarna"
 
+msgid "A debugger for Pine"
+msgstr "En felsökare för Pine"
+
 msgid "A deeper equity chart"
 msgstr "Ett djupare kapitaldiagram"
 
@@ -405,6 +408,9 @@ msgstr "Larm"
 msgid "Alerts in this file send to {0}."
 msgstr "Larm i den här filen skickas till {0}."
 
+msgid "Alerts on moves and watchlists"
+msgstr "Larm på rörelser och bevakningslistor"
+
 msgid "Alerts on the price scale"
 msgstr "Larm på prisskalan"
 
@@ -580,6 +586,9 @@ msgstr "Pilmarkering ned"
 
 msgid "Arrow mark up"
 msgstr "Pilmarkering upp"
+
+msgid "As you type, a list shows the language's built-ins and your script's own names. Enter or Tab takes one."
+msgstr "Medan du skriver visar en lista språkets inbyggda funktioner och namnen i ditt skript. Enter eller Tab väljer ett."
 
 msgid "Ascension Day"
 msgstr "Kristi himmelsfärdsdag"
@@ -1138,6 +1147,9 @@ msgstr "Diagrammen laddar ner sina priser igen när du öppnar dem. Äldre minut
 msgid "Charts for markets and indices"
 msgstr "Diagram för marknader och index"
 
+msgid "Charts in their own windows"
+msgstr "Diagram i egna fönster"
+
 msgid "Charts, scripts and backtests. All on your own machine."
 msgstr "Diagram, skript och backtester. Allt på din egen dator."
 
@@ -1257,6 +1269,9 @@ msgstr "Rensar…"
 msgid "Click a bar to start from it"
 msgstr "Klicka på en stapel för att börja där"
 
+msgid "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
+msgstr "Klicka på en rads vänstra kant för att flagga en symbol i en av sju färger. Varje färg är en egen lista."
+
 msgid "Click the + by the price scale to add an alert or a horizontal line at that price."
 msgstr "Klicka på + vid prisskalan för att lägga till ett larm eller en horisontell linje vid det priset."
 
@@ -1363,6 +1378,9 @@ msgstr "Jämförde indexen"
 
 msgid "Compared with"
 msgstr "Jämfört med"
+
+msgid "Completions in the Script Editor"
+msgstr "Kodförslag i Skriptredigeraren"
 
 msgid "Confirm inputs"
 msgstr "Bekräfta inmatningar"
@@ -1921,6 +1939,9 @@ msgstr "Ritverktyg"
 msgid "Drawings"
 msgstr "Ritningar"
 
+msgid "Drawings on the intervals you pick"
+msgstr "Ritningar på de intervall du väljer"
+
 #, message
 msgid "Drew {what}"
 msgstr "Ritade {what}"
@@ -2326,6 +2347,9 @@ msgstr "Volymprofil med fast intervall"
 msgid "Flag"
 msgstr "Flagga"
 
+msgid "Flags in watchlists"
+msgstr "Flaggor i bevakningslistor"
+
 msgid "Flat top/bottom"
 msgstr "Platt topp/botten"
 
@@ -2435,6 +2459,9 @@ msgstr "Allmänt"
 
 msgid "Geometric shapes"
 msgstr "Geometriska former"
+
+msgid "Get an alert when a price moves by a percentage within a few bars, or set one alert on every symbol in a watchlist. Pick Change in % or Every symbol in."
+msgstr "Få ett larm när ett pris rör sig en viss procent inom några staplar, eller sätt ett larm på varje symbol i en bevakningslista. Välj Förändring i % eller Varje symbol i."
 
 msgid "GitHub couldn't be reached. Check your connection and try again."
 msgstr "Det gick inte att nå GitHub. Kontrollera anslutningen och försök igen."
@@ -3141,6 +3168,9 @@ msgstr "Längd på lång RCI"
 
 msgid "Long RoC Length"
 msgstr "Längd på lång RoC"
+
+msgid "Long histories, lists and chats no longer stutter, streaming prices cost less, and alerts fire on time while the window is minimized."
+msgstr "Långa historiker, listor och chattar hackar inte längre, strömmande priser kostar mindre och larm går i tid medan fönstret är minimerat."
 
 msgid "Long position"
 msgstr "Lång position"
@@ -4108,6 +4138,9 @@ msgstr "Öppna orderflöde"
 msgid "Open P&L"
 msgstr "Öppet resultat"
 
+msgid "Open at startup"
+msgstr "Öppna vid start"
+
 msgid "Open chart"
 msgstr "Öppna diagram"
 
@@ -4162,6 +4195,9 @@ msgstr "Öppnade {0}"
 #, message
 msgid "Opened {0} in the editor"
 msgstr "Öppnade {0} i redigeraren"
+
+msgid "Opentern can open when your computer starts: Settings → General → Startup."
+msgstr "Opentern kan öppnas när datorn startar: Inställningar → Allmänt → Start."
 
 msgid "Opentern couldn't start"
 msgstr "Opentern kunde inte starta"
@@ -5092,6 +5128,9 @@ msgstr "Staplar till höger"
 msgid "Right shoulder"
 msgstr "Höger skuldra"
 
+msgid "Right-click a chart and pick Open in new window to put it on another monitor. It's saved with the layout."
+msgstr "Högerklicka på ett diagram och välj Öppna i nytt fönster för att lägga det på en annan skärm. Det sparas med layouten."
+
 msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
 msgstr "Högerklicka på prisskalan för att anpassa den efter ljusen, så att en indikator långt från priset inte längre trycker ihop dem."
 
@@ -5608,6 +5647,9 @@ msgstr "Minsta största nedgång"
 msgid "Smoothed Moving Average"
 msgstr "Utjämnat glidande medelvärde"
 
+msgid "Smoother and lighter"
+msgstr "Smidigare och lättare"
+
 msgid "Smoother motion"
 msgstr "Mjukare rörelser"
 
@@ -6095,6 +6137,9 @@ msgstr "Kontot återställdes."
 msgid "The agent knows more"
 msgstr "Agenten vet mer"
 
+msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
+msgstr "Insektsknappen bredvid Kör stegar ditt skript genom staplarna och visar varje variabels värde på var och en."
+
 msgid "The calculator on a Long or Short position opens Entry, Take profit and Stop loss to type in."
 msgstr "Räknaren på en Long- eller Short-position öppnar Ingång, Take profit och Stop loss att skriva in."
 
@@ -6132,6 +6177,9 @@ msgstr "Nedladdningen kom fram skadad. Försök igen."
 
 msgid "The equity chart starts at the first trade"
 msgstr "Kapitaldiagrammet börjar vid första affären"
+
+msgid "The eye in a drawing's toolbar shows it only on some intervals, so a zone drawn on 4h stays off the 15-minute chart."
+msgstr "Ögat i en ritnings verktygsfält visar den bara på vissa intervall, så en zon ritad på 4h håller sig borta från 15-minutersdiagrammet."
 
 msgid "The gateway URL should look like https://localhost:5000"
 msgstr "Gateway-URL:en ska se ut som https://localhost:5000"
@@ -6882,6 +6930,9 @@ msgstr "Windows nekade regeln."
 msgid "Winning trades"
 msgstr "Vinstaffärer"
 
+msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
+msgstr "Med en OANDA-nyckel finns varje instrument ditt konto handlar i sökningen. IBKR hittar även aktier utanför USA, och Inställningar → Dataleverantörer säger till när en nyckel inte fungerar."
+
 msgid "Within (bars)"
 msgstr "Inom (staplar)"
 
@@ -7021,6 +7072,9 @@ msgstr "Dina Fib-nivåer och ritmallar"
 
 msgid "Your address"
 msgstr "Din adress"
+
+msgid "Your broker's symbols in search"
+msgstr "Din mäklares symboler i sökningen"
 
 msgid "Your chat id (e.g. from @userinfobot)"
 msgstr "Ditt chatt-id (t.ex. från @userinfobot)"

@@ -33,6 +33,81 @@ pub struct Notes {
 /// changed and why it helps, not how it works.
 pub const RELEASES: &[Notes] = &[
     Notes {
+        version: "0.3.17",
+        items: &[
+            Item {
+                icon: ph::PERCENT,
+                title: nt!("Alerts on moves and watchlists"),
+                body: nt!(
+                    "Get an alert when a price moves by a percentage within a few bars, or set one alert on every symbol in a watchlist. Pick Change in % or Every symbol in."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::BROWSERS,
+                title: nt!("Charts in their own windows"),
+                body: nt!(
+                    "Right-click a chart and pick Open in new window to put it on another monitor. It's saved with the layout."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::BUG,
+                title: nt!("A debugger for Pine"),
+                body: nt!(
+                    "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::MAGIC_WAND,
+                title: nt!("Completions in the Script Editor"),
+                body: nt!(
+                    "As you type, a list shows the language's built-ins and your script's own names. Enter or Tab takes one."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::FLAG,
+                title: nt!("Flags in watchlists"),
+                body: nt!(
+                    "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::EYE,
+                title: nt!("Drawings on the intervals you pick"),
+                body: nt!(
+                    "The eye in a drawing's toolbar shows it only on some intervals, so a zone drawn on 4h stays off the 15-minute chart."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::GAUGE,
+                title: nt!("Smoother and lighter"),
+                body: nt!(
+                    "Long histories, lists and chats no longer stutter, streaming prices cost less, and alerts fire on time while the window is minimized."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::PLUGS,
+                title: nt!("Your broker's symbols in search"),
+                body: nt!(
+                    "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::POWER,
+                title: nt!("Open at startup"),
+                body: nt!("Opentern can open when your computer starts: Settings → General → Startup."),
+                image: None,
+            },
+        ],
+    },
+    Notes {
         version: "0.3.16",
         items: &[
             Item {

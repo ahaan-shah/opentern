@@ -158,6 +158,9 @@ msgstr "Un script Python s'exécute dans le Python de votre système. Selon son 
 msgid "A cross on any of the last this many bars"
 msgstr "Un croisement sur l'une des dernières barres indiquées"
 
+msgid "A debugger for Pine"
+msgstr "Un débogueur pour Pine"
+
 msgid "A deeper equity chart"
 msgstr "Un graphique du capital plus complet"
 
@@ -405,6 +408,9 @@ msgstr "Alertes"
 msgid "Alerts in this file send to {0}."
 msgstr "Les alertes de ce fichier sont envoyées à {0}."
 
+msgid "Alerts on moves and watchlists"
+msgstr "Alertes sur les variations et les listes"
+
 msgid "Alerts on the price scale"
 msgstr "Alertes sur l'échelle de prix"
 
@@ -580,6 +586,9 @@ msgstr "Repère flèche bas"
 
 msgid "Arrow mark up"
 msgstr "Repère flèche haut"
+
+msgid "As you type, a list shows the language's built-ins and your script's own names. Enter or Tab takes one."
+msgstr "Pendant la saisie, une liste montre les fonctions intégrées du langage et les noms de votre script. Entrée ou Tab en prend un."
 
 msgid "Ascension Day"
 msgstr "Ascension"
@@ -1138,6 +1147,9 @@ msgstr "Les graphiques retéléchargent leurs prix à l'ouverture. Les anciennes
 msgid "Charts for markets and indices"
 msgstr "Graphiques des marchés et des indices"
 
+msgid "Charts in their own windows"
+msgstr "Des graphiques dans leurs propres fenêtres"
+
 msgid "Charts, scripts and backtests. All on your own machine."
 msgstr "Graphiques, scripts et backtests. Tout sur votre machine."
 
@@ -1257,6 +1269,9 @@ msgstr "Nettoyage…"
 msgid "Click a bar to start from it"
 msgstr "Cliquez sur une barre pour démarrer là"
 
+msgid "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
+msgstr "Cliquez sur le bord gauche d’une ligne pour marquer un symbole d’une de sept couleurs. Chaque couleur est une liste à part."
+
 msgid "Click the + by the price scale to add an alert or a horizontal line at that price."
 msgstr "Cliquez sur le + près de l'échelle de prix pour ajouter une alerte ou une ligne horizontale à ce prix."
 
@@ -1363,6 +1378,9 @@ msgstr "Indices comparés"
 
 msgid "Compared with"
 msgstr "Comparé à"
+
+msgid "Completions in the Script Editor"
+msgstr "La complétion dans l’Éditeur de scripts"
 
 msgid "Confirm inputs"
 msgstr "Confirmer les paramètres"
@@ -1921,6 +1939,9 @@ msgstr "Outils de dessin"
 msgid "Drawings"
 msgstr "Dessins"
 
+msgid "Drawings on the intervals you pick"
+msgstr "Les dessins sur les intervalles choisis"
+
 #, message
 msgid "Drew {what}"
 msgstr "{what} dessiné"
@@ -2326,6 +2347,9 @@ msgstr "Profil de volume à plage fixe"
 msgid "Flag"
 msgstr "Marquer"
 
+msgid "Flags in watchlists"
+msgstr "Des drapeaux dans les listes"
+
 msgid "Flat top/bottom"
 msgstr "Haut/bas plat"
 
@@ -2435,6 +2459,9 @@ msgstr "Général"
 
 msgid "Geometric shapes"
 msgstr "Formes géométriques"
+
+msgid "Get an alert when a price moves by a percentage within a few bars, or set one alert on every symbol in a watchlist. Pick Change in % or Every symbol in."
+msgstr "Soyez alerté quand un prix varie d’un pourcentage en quelques barres, ou posez une alerte sur chaque symbole d’une liste. Choisissez Variation en % ou Chaque symbole de."
 
 msgid "GitHub couldn't be reached. Check your connection and try again."
 msgstr "GitHub est injoignable. Vérifiez votre connexion et réessayez."
@@ -3141,6 +3168,9 @@ msgstr "Longueur du RCI long"
 
 msgid "Long RoC Length"
 msgstr "Longueur du RoC long"
+
+msgid "Long histories, lists and chats no longer stutter, streaming prices cost less, and alerts fire on time while the window is minimized."
+msgstr "Les longs historiques, listes et discussions ne saccadent plus, les prix en direct coûtent moins, et les alertes se déclenchent à l’heure, fenêtre réduite."
 
 msgid "Long position"
 msgstr "Position longue"
@@ -4108,6 +4138,9 @@ msgstr "Ouvrir le flux d’ordres"
 msgid "Open P&L"
 msgstr "P&L latent"
 
+msgid "Open at startup"
+msgstr "Ouvrir au démarrage"
+
 msgid "Open chart"
 msgstr "Ouvrir le graphique"
 
@@ -4162,6 +4195,9 @@ msgstr "{0} ouvert"
 #, message
 msgid "Opened {0} in the editor"
 msgstr "{0} ouvert dans l'éditeur"
+
+msgid "Opentern can open when your computer starts: Settings → General → Startup."
+msgstr "Opentern peut s’ouvrir au démarrage de l’ordinateur : Paramètres → Général → Démarrage."
 
 msgid "Opentern couldn't start"
 msgstr "Opentern n'a pas pu démarrer"
@@ -5092,6 +5128,9 @@ msgstr "Barres à droite"
 msgid "Right shoulder"
 msgstr "Épaule droite"
 
+msgid "Right-click a chart and pick Open in new window to put it on another monitor. It's saved with the layout."
+msgstr "Clic droit sur un graphique, puis Ouvrir dans une nouvelle fenêtre, pour le mettre sur un autre écran. Il est enregistré avec la disposition."
+
 msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
 msgstr "Clic droit sur l'échelle de prix pour l'ajuster aux bougies : un indicateur loin du prix ne les écrase plus."
 
@@ -5608,6 +5647,9 @@ msgstr "Plus petit drawdown max."
 msgid "Smoothed Moving Average"
 msgstr "Moyenne mobile lissée"
 
+msgid "Smoother and lighter"
+msgstr "Plus fluide et plus léger"
+
 msgid "Smoother motion"
 msgstr "Des mouvements plus doux"
 
@@ -6095,6 +6137,9 @@ msgstr "Le compte a été réinitialisé."
 msgid "The agent knows more"
 msgstr "L'agent en sait plus"
 
+msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
+msgstr "Le bouton insecte à côté d’Exécuter parcourt votre script barre par barre et montre la valeur de chaque variable sur chacune."
+
 msgid "The calculator on a Long or Short position opens Entry, Take profit and Stop loss to type in."
 msgstr "La calculatrice d'une position Long ou Short ouvre Entrée, Take profit et Stop loss à saisir."
 
@@ -6132,6 +6177,9 @@ msgstr "Le téléchargement est arrivé endommagé. Réessayez."
 
 msgid "The equity chart starts at the first trade"
 msgstr "Le graphique du capital commence au premier trade"
+
+msgid "The eye in a drawing's toolbar shows it only on some intervals, so a zone drawn on 4h stays off the 15-minute chart."
+msgstr "L’œil de la barre d’un dessin ne l’affiche que sur certains intervalles : une zone tracée en 4h reste absente du graphique 15 minutes."
 
 msgid "The gateway URL should look like https://localhost:5000"
 msgstr "L'URL de la passerelle doit ressembler à https://localhost:5000"
@@ -6882,6 +6930,9 @@ msgstr "Windows a refusé la règle."
 msgid "Winning trades"
 msgstr "Transactions gagnantes"
 
+msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
+msgstr "Avec une clé OANDA, chaque instrument de votre compte est dans la recherche. IBKR trouve aussi les actions hors des États-Unis, et Paramètres → Fournisseurs de données signale une clé qui ne fonctionne pas."
+
 msgid "Within (bars)"
 msgstr "En (barres)"
 
@@ -7021,6 +7072,9 @@ msgstr "Vos niveaux de Fib et modèles de tracé"
 
 msgid "Your address"
 msgstr "Votre adresse"
+
+msgid "Your broker's symbols in search"
+msgstr "Les symboles de votre courtier dans la recherche"
 
 msgid "Your chat id (e.g. from @userinfobot)"
 msgstr "Votre ID de chat (par ex. via @userinfobot)"

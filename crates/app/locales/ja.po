@@ -158,6 +158,9 @@ msgstr "Pythonスクリプトはお使いのシステムのPythonで動きます
 msgid "A cross on any of the last this many bars"
 msgstr "直近この本数のどこかで抜けたもの"
 
+msgid "A debugger for Pine"
+msgstr "Pine のデバッガー"
+
 msgid "A deeper equity chart"
 msgstr "さらに詳しい資産チャート"
 
@@ -405,6 +408,9 @@ msgstr "アラート"
 msgid "Alerts in this file send to {0}."
 msgstr "このファイルのアラートは{0}に送信されます。"
 
+msgid "Alerts on moves and watchlists"
+msgstr "値動きとウォッチリストのアラート"
+
 msgid "Alerts on the price scale"
 msgstr "価格スケールにアラート"
 
@@ -580,6 +586,9 @@ msgstr "下矢印マーク"
 
 msgid "Arrow mark up"
 msgstr "上矢印マーク"
+
+msgid "As you type, a list shows the language's built-ins and your script's own names. Enter or Tab takes one."
+msgstr "入力中に、言語の組み込み関数とスクリプト内の名前が一覧で表示されます。Enter か Tab で選びます。"
 
 msgid "Ascension Day"
 msgstr "キリスト昇天祭"
@@ -1138,6 +1147,9 @@ msgstr "チャートを開くと価格を再ダウンロードします。古い
 msgid "Charts for markets and indices"
 msgstr "市場と指数のチャート"
 
+msgid "Charts in their own windows"
+msgstr "チャートを別ウィンドウに"
+
 msgid "Charts, scripts and backtests. All on your own machine."
 msgstr "チャート、スクリプト、バックテスト。すべて自分のマシンで。"
 
@@ -1257,6 +1269,9 @@ msgstr "消去中…"
 msgid "Click a bar to start from it"
 msgstr "開始する足をクリック"
 
+msgid "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
+msgstr "行の左端をクリックすると、7色のいずれかで銘柄にフラグを付けられます。色ごとに独自のリストになります。"
+
 msgid "Click the + by the price scale to add an alert or a horizontal line at that price."
 msgstr "価格スケール横の + をクリックすると、その価格にアラートや水平線を追加できます。"
 
@@ -1363,6 +1378,9 @@ msgstr "指数を比較しました"
 
 msgid "Compared with"
 msgstr "比較対象"
+
+msgid "Completions in the Script Editor"
+msgstr "スクリプトエディターの入力補完"
 
 msgid "Confirm inputs"
 msgstr "入力を確認"
@@ -1921,6 +1939,9 @@ msgstr "描画ツール"
 msgid "Drawings"
 msgstr "描画"
 
+msgid "Drawings on the intervals you pick"
+msgstr "選んだ時間足だけに描画を表示"
+
 #, message
 msgid "Drew {what}"
 msgstr "{what}を描きました"
@@ -2326,6 +2347,9 @@ msgstr "固定範囲出来高プロファイル"
 msgid "Flag"
 msgstr "フラグ"
 
+msgid "Flags in watchlists"
+msgstr "ウォッチリストのフラグ"
+
 msgid "Flat top/bottom"
 msgstr "フラットトップ/ボトム"
 
@@ -2435,6 +2459,9 @@ msgstr "一般"
 
 msgid "Geometric shapes"
 msgstr "図形"
+
+msgid "Get an alert when a price moves by a percentage within a few bars, or set one alert on every symbol in a watchlist. Pick Change in % or Every symbol in."
+msgstr "数本のバーで価格が一定の割合だけ動いたら通知したり、ウォッチリストの全銘柄に一つのアラートを設定したりできます。「変化率 (%)」を選ぶか、銘柄にウォッチリストを選んでください。"
 
 msgid "GitHub couldn't be reached. Check your connection and try again."
 msgstr "GitHub に接続できませんでした。接続を確認して、もう一度お試しください。"
@@ -3141,6 +3168,9 @@ msgstr "長期RCIの期間"
 
 msgid "Long RoC Length"
 msgstr "長期RoCの期間"
+
+msgid "Long histories, lists and chats no longer stutter, streaming prices cost less, and alerts fire on time while the window is minimized."
+msgstr "長い履歴やリスト、チャットがカクつかなくなり、ストリーミング価格の負荷が下がり、ウィンドウを最小化してもアラートが時間どおりに鳴ります。"
 
 msgid "Long position"
 msgstr "買いポジション"
@@ -4108,6 +4138,9 @@ msgstr "オーダーフローを開く"
 msgid "Open P&L"
 msgstr "評価損益"
 
+msgid "Open at startup"
+msgstr "起動時に開く"
+
 msgid "Open chart"
 msgstr "チャートを開く"
 
@@ -4162,6 +4195,9 @@ msgstr "{0}を開きました"
 #, message
 msgid "Opened {0} in the editor"
 msgstr "{0}をエディターで開きました"
+
+msgid "Opentern can open when your computer starts: Settings → General → Startup."
+msgstr "コンピューターの起動時に Opentern を開けます: 設定 → 一般 → 起動。"
 
 msgid "Opentern couldn't start"
 msgstr "Openternを起動できませんでした"
@@ -5092,6 +5128,9 @@ msgstr "右の足数"
 msgid "Right shoulder"
 msgstr "右肩"
 
+msgid "Right-click a chart and pick Open in new window to put it on another monitor. It's saved with the layout."
+msgstr "チャートを右クリックして「新しいウィンドウで開く」を選ぶと、別のモニターに置けます。レイアウトと一緒に保存されます。"
+
 msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
 msgstr "価格スケールを右クリックしてローソク足に合わせると、価格から外れたインジケーターでローソク足がつぶれなくなります。"
 
@@ -5608,6 +5647,9 @@ msgstr "最小の最大ドローダウン"
 msgid "Smoothed Moving Average"
 msgstr "平滑移動平均"
 
+msgid "Smoother and lighter"
+msgstr "より滑らかに、より軽く"
+
 msgid "Smoother motion"
 msgstr "より滑らかな動き"
 
@@ -6095,6 +6137,9 @@ msgstr "口座をリセットしました。"
 msgid "The agent knows more"
 msgstr "エージェントがもっと詳しく"
 
+msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
+msgstr "「実行」の隣の虫のボタンで、スクリプトをバーごとに進め、各バーでの全変数の値を表示します。"
+
 msgid "The calculator on a Long or Short position opens Entry, Take profit and Stop loss to type in."
 msgstr "ロングまたはショートのポジションの電卓から、エントリー、利確、損切りを入力できます。"
 
@@ -6132,6 +6177,9 @@ msgstr "ダウンロードが壊れていました。もう一度お試しくだ
 
 msgid "The equity chart starts at the first trade"
 msgstr "エクイティチャートは最初のトレードから"
+
+msgid "The eye in a drawing's toolbar shows it only on some intervals, so a zone drawn on 4h stays off the 15-minute chart."
+msgstr "描画のツールバーの目のボタンで、一部の時間足だけに表示できます。4h で引いたゾーンが 15 分足に出なくなります。"
 
 msgid "The gateway URL should look like https://localhost:5000"
 msgstr "ゲートウェイURLは https://localhost:5000 の形式です"
@@ -6882,6 +6930,9 @@ msgstr "Windowsがルールを拒否しました。"
 msgid "Winning trades"
 msgstr "勝ちトレード"
 
+msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
+msgstr "OANDA のキーがあれば、口座で取引できる全銘柄が検索に出ます。IBKR では米国外の株も見つかり、設定 → データプロバイダーでキーが使えないときに知らせます。"
+
 msgid "Within (bars)"
 msgstr "期間 (足の本数)"
 
@@ -7021,6 +7072,9 @@ msgstr "Fib の水準と描画テンプレート"
 
 msgid "Your address"
 msgstr "自分のアドレス"
+
+msgid "Your broker's symbols in search"
+msgstr "ブローカーの銘柄を検索に"
 
 msgid "Your chat id (e.g. from @userinfobot)"
 msgstr "チャットID (例: @userinfobot で取得)"

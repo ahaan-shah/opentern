@@ -158,6 +158,9 @@ msgstr "Скрипт Python запускается в Python вашей сист
 msgid "A cross on any of the last this many bars"
 msgstr "Пересечение на любом из последних указанных баров"
 
+msgid "A debugger for Pine"
+msgstr "Отладчик для Pine"
+
 msgid "A deeper equity chart"
 msgstr "Более подробный график капитала"
 
@@ -405,6 +408,9 @@ msgstr "Оповещения"
 msgid "Alerts in this file send to {0}."
 msgstr "Оповещения из этого файла отправляются на {0}."
 
+msgid "Alerts on moves and watchlists"
+msgstr "Оповещения о движениях и по спискам"
+
 msgid "Alerts on the price scale"
 msgstr "Оповещения на шкале цен"
 
@@ -580,6 +586,9 @@ msgstr "Метка стрелка вниз"
 
 msgid "Arrow mark up"
 msgstr "Метка стрелка вверх"
+
+msgid "As you type, a list shows the language's built-ins and your script's own names. Enter or Tab takes one."
+msgstr "Пока вы печатаете, список показывает встроенные функции языка и имена из вашего скрипта. Enter или Tab выбирает одно."
 
 msgid "Ascension Day"
 msgstr "Вознесение"
@@ -1138,6 +1147,9 @@ msgstr "Графики заново загрузят цены при откры�
 msgid "Charts for markets and indices"
 msgstr "Графики рынков и индексов"
 
+msgid "Charts in their own windows"
+msgstr "Графики в отдельных окнах"
+
 msgid "Charts, scripts and backtests. All on your own machine."
 msgstr "Графики, скрипты и бэктесты. Всё на вашем компьютере."
 
@@ -1257,6 +1269,9 @@ msgstr "Очистка…"
 msgid "Click a bar to start from it"
 msgstr "Щёлкните бар, чтобы начать с него"
 
+msgid "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
+msgstr "Щёлкните по левому краю строки, чтобы отметить символ флажком одного из семи цветов. Каждый цвет — отдельный список."
+
 msgid "Click the + by the price scale to add an alert or a horizontal line at that price."
 msgstr "Нажмите + у ценовой шкалы, чтобы добавить оповещение или горизонтальную линию на этой цене."
 
@@ -1363,6 +1378,9 @@ msgstr "Индексы сравнены"
 
 msgid "Compared with"
 msgstr "В сравнении с"
+
+msgid "Completions in the Script Editor"
+msgstr "Автодополнение в редакторе скриптов"
 
 msgid "Confirm inputs"
 msgstr "Подтвердить параметры"
@@ -1921,6 +1939,9 @@ msgstr "Инструменты рисования"
 msgid "Drawings"
 msgstr "Рисунки"
 
+msgid "Drawings on the intervals you pick"
+msgstr "Рисунки на выбранных интервалах"
+
 #, message
 msgid "Drew {what}"
 msgstr "Нарисовано: {what}"
@@ -2326,6 +2347,9 @@ msgstr "Профиль объёма фикс. диапазона"
 msgid "Flag"
 msgstr "Отметить флажком"
 
+msgid "Flags in watchlists"
+msgstr "Флажки в списках"
+
 msgid "Flat top/bottom"
 msgstr "Плоская вершина/дно"
 
@@ -2435,6 +2459,9 @@ msgstr "Общие"
 
 msgid "Geometric shapes"
 msgstr "Геометрические фигуры"
+
+msgid "Get an alert when a price moves by a percentage within a few bars, or set one alert on every symbol in a watchlist. Pick Change in % or Every symbol in."
+msgstr "Получайте оповещение, когда цена сдвигается на заданный процент за несколько баров, или поставьте одно оповещение на каждый символ списка. Выберите «Изменение в %» или «Каждый символ в»."
 
 msgid "GitHub couldn't be reached. Check your connection and try again."
 msgstr "Не удалось связаться с GitHub. Проверьте подключение и повторите попытку."
@@ -3141,6 +3168,9 @@ msgstr "Длина длинного RCI"
 
 msgid "Long RoC Length"
 msgstr "Длина длинного RoC"
+
+msgid "Long histories, lists and chats no longer stutter, streaming prices cost less, and alerts fire on time while the window is minimized."
+msgstr "Длинные истории, списки и чаты больше не подтормаживают, потоковые цены нагружают меньше, а оповещения срабатывают вовремя, пока окно свёрнуто."
 
 msgid "Long position"
 msgstr "Длинная позиция"
@@ -4108,6 +4138,9 @@ msgstr "Открыть поток ордеров"
 msgid "Open P&L"
 msgstr "Открытая P&L"
 
+msgid "Open at startup"
+msgstr "Открывать при запуске"
+
 msgid "Open chart"
 msgstr "Открыть график"
 
@@ -4162,6 +4195,9 @@ msgstr "Открыто: {0}"
 #, message
 msgid "Opened {0} in the editor"
 msgstr "{0} открыто в редакторе"
+
+msgid "Opentern can open when your computer starts: Settings → General → Startup."
+msgstr "Opentern может открываться при запуске компьютера: Настройки → Общие → Запуск."
 
 msgid "Opentern couldn't start"
 msgstr "Opentern не удалось запустить"
@@ -5092,6 +5128,9 @@ msgstr "Баров справа"
 msgid "Right shoulder"
 msgstr "Правое плечо"
 
+msgid "Right-click a chart and pick Open in new window to put it on another monitor. It's saved with the layout."
+msgstr "Щёлкните по графику правой кнопкой и выберите «Открыть в новом окне», чтобы вынести его на другой монитор. Он сохраняется вместе с раскладкой."
+
 msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
 msgstr "Щёлкните правой кнопкой по шкале цен, чтобы подогнать её под свечи: индикатор далеко от цены больше их не сжимает."
 
@@ -5608,6 +5647,9 @@ msgstr "Наименьшая макс. просадка"
 msgid "Smoothed Moving Average"
 msgstr "Сглаженная скользящая средняя"
 
+msgid "Smoother and lighter"
+msgstr "Плавнее и легче"
+
 msgid "Smoother motion"
 msgstr "Более плавные движения"
 
@@ -6095,6 +6137,9 @@ msgstr "Счёт сброшен."
 msgid "The agent knows more"
 msgstr "Агент знает больше"
 
+msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
+msgstr "Кнопка с жуком рядом с «Запустить» проводит скрипт по барам и показывает значение каждой переменной на каждом из них."
+
 msgid "The calculator on a Long or Short position opens Entry, Take profit and Stop loss to type in."
 msgstr "Калькулятор позиции Long или Short открывает поля Вход, Тейк-профит и Стоп-лосс для ввода."
 
@@ -6132,6 +6177,9 @@ msgstr "Загрузка пришла повреждённой. Повторит
 
 msgid "The equity chart starts at the first trade"
 msgstr "График капитала начинается с первой сделки"
+
+msgid "The eye in a drawing's toolbar shows it only on some intervals, so a zone drawn on 4h stays off the 15-minute chart."
+msgstr "Глаз на панели рисунка показывает его только на некоторых интервалах: зона, нарисованная на 4h, не появится на 15-минутном графике."
 
 msgid "The gateway URL should look like https://localhost:5000"
 msgstr "URL шлюза должен быть вида https://localhost:5000"
@@ -6882,6 +6930,9 @@ msgstr "Windows отклонила правило."
 msgid "Winning trades"
 msgstr "Прибыльные сделки"
 
+msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
+msgstr "С ключом OANDA в поиске есть каждый инструмент вашего счёта. IBKR находит и акции за пределами США, а «Настройки → Поставщики данных» сообщают, когда ключ не работает."
+
 msgid "Within (bars)"
 msgstr "За (бары)"
 
@@ -7021,6 +7072,9 @@ msgstr "Свои уровни Fib и шаблоны рисунков"
 
 msgid "Your address"
 msgstr "Ваш адрес"
+
+msgid "Your broker's symbols in search"
+msgstr "Символы вашего брокера в поиске"
 
 msgid "Your chat id (e.g. from @userinfobot)"
 msgstr "ID вашего чата (напр. от @userinfobot)"

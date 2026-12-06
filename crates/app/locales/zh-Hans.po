@@ -158,6 +158,9 @@ msgstr "Python 脚本在你系统自带的 Python 中运行。视代码而定，
 msgid "A cross on any of the last this many bars"
 msgstr "在最近这么多根 K 线中的任意一根上穿越"
 
+msgid "A debugger for Pine"
+msgstr "Pine 调试器"
+
 msgid "A deeper equity chart"
 msgstr "更深入的权益图"
 
@@ -405,6 +408,9 @@ msgstr "警报"
 msgid "Alerts in this file send to {0}."
 msgstr "此文件中的警报会发送到 {0}。"
 
+msgid "Alerts on moves and watchlists"
+msgstr "涨跌幅与自选列表警报"
+
 msgid "Alerts on the price scale"
 msgstr "价格刻度上的警报"
 
@@ -580,6 +586,9 @@ msgstr "向下箭头标记"
 
 msgid "Arrow mark up"
 msgstr "向上箭头标记"
+
+msgid "As you type, a list shows the language's built-ins and your script's own names. Enter or Tab takes one."
+msgstr "输入时，列表会显示语言的内置函数和脚本中已有的名称。按 Enter 或 Tab 选用。"
 
 msgid "Ascension Day"
 msgstr "耶稣升天节"
@@ -1138,6 +1147,9 @@ msgstr "图表打开时会重新下载价格。较早的分钟和小时 K 线可
 msgid "Charts for markets and indices"
 msgstr "市场与指数图表"
 
+msgid "Charts in their own windows"
+msgstr "图表开在单独的窗口"
+
 msgid "Charts, scripts and backtests. All on your own machine."
 msgstr "图表、脚本和回测，全在你自己的电脑上。"
 
@@ -1257,6 +1269,9 @@ msgstr "正在清除…"
 msgid "Click a bar to start from it"
 msgstr "点击一根 K 线从那里开始"
 
+msgid "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
+msgstr "点击某行的左边缘，可用七种颜色之一为品种加旗标。每种颜色都是一个独立的列表。"
+
 msgid "Click the + by the price scale to add an alert or a horizontal line at that price."
 msgstr "点价格刻度旁的 +，即可在该价格添加警报或水平线。"
 
@@ -1363,6 +1378,9 @@ msgstr "已对比指数"
 
 msgid "Compared with"
 msgstr "对比对象"
+
+msgid "Completions in the Script Editor"
+msgstr "脚本编辑器中的自动补全"
 
 msgid "Confirm inputs"
 msgstr "确认输入"
@@ -1921,6 +1939,9 @@ msgstr "绘图工具"
 msgid "Drawings"
 msgstr "绘图"
 
+msgid "Drawings on the intervals you pick"
+msgstr "只在所选周期显示绘图"
+
 #, message
 msgid "Drew {what}"
 msgstr "已绘制{what}"
@@ -2326,6 +2347,9 @@ msgstr "固定范围成交量分布"
 msgid "Flag"
 msgstr "标记"
 
+msgid "Flags in watchlists"
+msgstr "自选列表中的旗标"
+
 msgid "Flat top/bottom"
 msgstr "平顶/平底"
 
@@ -2435,6 +2459,9 @@ msgstr "常规"
 
 msgid "Geometric shapes"
 msgstr "几何图形"
+
+msgid "Get an alert when a price moves by a percentage within a few bars, or set one alert on every symbol in a watchlist. Pick Change in % or Every symbol in."
+msgstr "价格在几根 K 线内涨跌达到某个百分比时提醒你，或为自选列表中的每个品种设一个警报。选择“涨跌幅 (%)”，或在品种处选一个自选列表。"
 
 msgid "GitHub couldn't be reached. Check your connection and try again."
 msgstr "无法连接 GitHub。请检查网络连接后重试。"
@@ -3141,6 +3168,9 @@ msgstr "长期 RCI 长度"
 
 msgid "Long RoC Length"
 msgstr "长期 RoC 长度"
+
+msgid "Long histories, lists and chats no longer stutter, streaming prices cost less, and alerts fire on time while the window is minimized."
+msgstr "长历史、长列表和长对话不再卡顿，实时价格占用更少，窗口最小化时警报也能准时触发。"
 
 msgid "Long position"
 msgstr "多头持仓"
@@ -4108,6 +4138,9 @@ msgstr "打开订单流"
 msgid "Open P&L"
 msgstr "浮动盈亏"
 
+msgid "Open at startup"
+msgstr "开机时打开"
+
 msgid "Open chart"
 msgstr "打开图表"
 
@@ -4162,6 +4195,9 @@ msgstr "已打开 {0}"
 #, message
 msgid "Opened {0} in the editor"
 msgstr "已在编辑器中打开 {0}"
+
+msgid "Opentern can open when your computer starts: Settings → General → Startup."
+msgstr "电脑启动时可以自动打开 Opentern：设置 → 常规 → 启动。"
 
 msgid "Opentern couldn't start"
 msgstr "Opentern 无法启动"
@@ -5092,6 +5128,9 @@ msgstr "右侧 K 线数"
 msgid "Right shoulder"
 msgstr "右肩"
 
+msgid "Right-click a chart and pick Open in new window to put it on another monitor. It's saved with the layout."
+msgstr "右键点击图表，选择“在新窗口中打开”，即可放到另一台显示器上。它会随布局一起保存。"
+
 msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
 msgstr "右键点击价格刻度使其适配K线，偏离价格的指标不再让K线变小。"
 
@@ -5608,6 +5647,9 @@ msgstr "最小的最大回撤"
 msgid "Smoothed Moving Average"
 msgstr "平滑移动平均线"
 
+msgid "Smoother and lighter"
+msgstr "更流畅、更轻快"
+
 msgid "Smoother motion"
 msgstr "动画更流畅"
 
@@ -6095,6 +6137,9 @@ msgstr "账户已重置。"
 msgid "The agent knows more"
 msgstr "智能体知道得更多"
 
+msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
+msgstr "“运行”旁边的虫子按钮让脚本逐根 K 线执行，并显示每根 K 线上每个变量的值。"
+
 msgid "The calculator on a Long or Short position opens Entry, Take profit and Stop loss to type in."
 msgstr "多头或空头持仓上的计算器可打开入场、止盈和止损供输入。"
 
@@ -6132,6 +6177,9 @@ msgstr "下载的文件已损坏。请重试。"
 
 msgid "The equity chart starts at the first trade"
 msgstr "资金曲线图从第一笔交易开始"
+
+msgid "The eye in a drawing's toolbar shows it only on some intervals, so a zone drawn on 4h stays off the 15-minute chart."
+msgstr "绘图工具栏上的眼睛让它只在部分周期显示，在 4h 上画的区域就不会出现在 15 分钟图上。"
 
 msgid "The gateway URL should look like https://localhost:5000"
 msgstr "网关 URL 应类似 https://localhost:5000"
@@ -6882,6 +6930,9 @@ msgstr "Windows 拒绝了该规则。"
 msgid "Winning trades"
 msgstr "盈利交易"
 
+msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
+msgstr "有 OANDA 密钥时，账户可交易的每个品种都能搜索到。IBKR 也能找到美国以外的股票，设置 → 数据提供商会在密钥无效时告诉你。"
+
 msgid "Within (bars)"
 msgstr "期间（K 线数）"
 
@@ -7021,6 +7072,9 @@ msgstr "自定义 Fib 价位和绘图模板"
 
 msgid "Your address"
 msgstr "你的地址"
+
+msgid "Your broker's symbols in search"
+msgstr "搜索中有你券商的品种"
 
 msgid "Your chat id (e.g. from @userinfobot)"
 msgstr "你的聊天 ID（如从 @userinfobot 获取）"

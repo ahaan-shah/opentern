@@ -158,6 +158,9 @@ msgstr ""
 msgid "A cross on any of the last this many bars"
 msgstr ""
 
+msgid "A debugger for Pine"
+msgstr ""
+
 msgid "A deeper equity chart"
 msgstr ""
 
@@ -405,6 +408,9 @@ msgstr ""
 msgid "Alerts in this file send to {0}."
 msgstr ""
 
+msgid "Alerts on moves and watchlists"
+msgstr ""
+
 msgid "Alerts on the price scale"
 msgstr ""
 
@@ -579,6 +585,9 @@ msgid "Arrow mark down"
 msgstr ""
 
 msgid "Arrow mark up"
+msgstr ""
+
+msgid "As you type, a list shows the language's built-ins and your script's own names. Enter or Tab takes one."
 msgstr ""
 
 msgid "Ascension Day"
@@ -1138,6 +1147,9 @@ msgstr ""
 msgid "Charts for markets and indices"
 msgstr ""
 
+msgid "Charts in their own windows"
+msgstr ""
+
 msgid "Charts, scripts and backtests. All on your own machine."
 msgstr ""
 
@@ -1257,6 +1269,9 @@ msgstr ""
 msgid "Click a bar to start from it"
 msgstr ""
 
+msgid "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
+msgstr ""
+
 msgid "Click the + by the price scale to add an alert or a horizontal line at that price."
 msgstr ""
 
@@ -1362,6 +1377,9 @@ msgid "Compared the indices"
 msgstr ""
 
 msgid "Compared with"
+msgstr ""
+
+msgid "Completions in the Script Editor"
 msgstr ""
 
 msgid "Confirm inputs"
@@ -1921,6 +1939,9 @@ msgstr ""
 msgid "Drawings"
 msgstr ""
 
+msgid "Drawings on the intervals you pick"
+msgstr ""
+
 #, message
 msgid "Drew {what}"
 msgstr ""
@@ -2326,6 +2347,9 @@ msgstr ""
 msgid "Flag"
 msgstr ""
 
+msgid "Flags in watchlists"
+msgstr ""
+
 msgid "Flat top/bottom"
 msgstr ""
 
@@ -2434,6 +2458,9 @@ msgid "General"
 msgstr ""
 
 msgid "Geometric shapes"
+msgstr ""
+
+msgid "Get an alert when a price moves by a percentage within a few bars, or set one alert on every symbol in a watchlist. Pick Change in % or Every symbol in."
 msgstr ""
 
 msgid "GitHub couldn't be reached. Check your connection and try again."
@@ -3140,6 +3167,9 @@ msgid "Long RCI Length"
 msgstr ""
 
 msgid "Long RoC Length"
+msgstr ""
+
+msgid "Long histories, lists and chats no longer stutter, streaming prices cost less, and alerts fire on time while the window is minimized."
 msgstr ""
 
 msgid "Long position"
@@ -4108,6 +4138,9 @@ msgstr ""
 msgid "Open P&L"
 msgstr ""
 
+msgid "Open at startup"
+msgstr ""
+
 msgid "Open chart"
 msgstr ""
 
@@ -4161,6 +4194,9 @@ msgstr ""
 
 #, message
 msgid "Opened {0} in the editor"
+msgstr ""
+
+msgid "Opentern can open when your computer starts: Settings → General → Startup."
 msgstr ""
 
 msgid "Opentern couldn't start"
@@ -5092,6 +5128,9 @@ msgstr ""
 msgid "Right shoulder"
 msgstr ""
 
+msgid "Right-click a chart and pick Open in new window to put it on another monitor. It's saved with the layout."
+msgstr ""
+
 msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
 msgstr ""
 
@@ -5608,6 +5647,9 @@ msgstr ""
 msgid "Smoothed Moving Average"
 msgstr ""
 
+msgid "Smoother and lighter"
+msgstr ""
+
 msgid "Smoother motion"
 msgstr ""
 
@@ -6095,6 +6137,9 @@ msgstr ""
 msgid "The agent knows more"
 msgstr ""
 
+msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
+msgstr ""
+
 msgid "The calculator on a Long or Short position opens Entry, Take profit and Stop loss to type in."
 msgstr ""
 
@@ -6131,6 +6176,9 @@ msgid "The download came through damaged. Try again."
 msgstr ""
 
 msgid "The equity chart starts at the first trade"
+msgstr ""
+
+msgid "The eye in a drawing's toolbar shows it only on some intervals, so a zone drawn on 4h stays off the 15-minute chart."
 msgstr ""
 
 msgid "The gateway URL should look like https://localhost:5000"
@@ -6882,6 +6930,9 @@ msgstr ""
 msgid "Winning trades"
 msgstr ""
 
+msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
+msgstr ""
+
 msgid "Within (bars)"
 msgstr ""
 
@@ -7020,6 +7071,9 @@ msgid "Your Fib levels and drawing templates"
 msgstr ""
 
 msgid "Your address"
+msgstr ""
+
+msgid "Your broker's symbols in search"
 msgstr ""
 
 msgid "Your chat id (e.g. from @userinfobot)"

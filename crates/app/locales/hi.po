@@ -158,6 +158,9 @@ msgstr "Python स्क्रिप्ट आपके सिस्टम क�
 msgid "A cross on any of the last this many bars"
 msgstr "पिछले इतने बार में से किसी पर भी पार करना"
 
+msgid "A debugger for Pine"
+msgstr "Pine के लिए डीबगर"
+
 msgid "A deeper equity chart"
 msgstr "गहरा इक्विटी चार्ट"
 
@@ -405,6 +408,9 @@ msgstr "अलर्ट"
 msgid "Alerts in this file send to {0}."
 msgstr "इस फ़ाइल के अलर्ट {0} पर भेजे जाते हैं।"
 
+msgid "Alerts on moves and watchlists"
+msgstr "चाल और वॉचलिस्ट पर अलर्ट"
+
 msgid "Alerts on the price scale"
 msgstr "प्राइस स्केल पर अलर्ट"
 
@@ -580,6 +586,9 @@ msgstr "नीचे तीर चिह्न"
 
 msgid "Arrow mark up"
 msgstr "ऊपर तीर चिह्न"
+
+msgid "As you type, a list shows the language's built-ins and your script's own names. Enter or Tab takes one."
+msgstr "टाइप करते समय एक सूची भाषा के बिल्ट-इन और आपकी स्क्रिप्ट के नाम दिखाती है। Enter या Tab से एक चुनें।"
 
 msgid "Ascension Day"
 msgstr "असेंशन दिवस"
@@ -1138,6 +1147,9 @@ msgstr "चार्ट खोलने पर भाव फिर डाउन�
 msgid "Charts for markets and indices"
 msgstr "बाज़ारों और इंडेक्स के चार्ट"
 
+msgid "Charts in their own windows"
+msgstr "चार्ट अपनी अलग विंडो में"
+
 msgid "Charts, scripts and backtests. All on your own machine."
 msgstr "चार्ट, स्क्रिप्ट और बैकटेस्ट। सब आपकी अपनी मशीन पर।"
 
@@ -1257,6 +1269,9 @@ msgstr "साफ़ हो रहा है…"
 msgid "Click a bar to start from it"
 msgstr "जहाँ से शुरू करना हो उस बार पर क्लिक करें"
 
+msgid "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
+msgstr "किसी पंक्ति के बाएँ किनारे पर क्लिक करके सिंबल पर सात में से एक रंग का झंडा लगाएँ। हर रंग अपनी एक सूची है।"
+
 msgid "Click the + by the price scale to add an alert or a horizontal line at that price."
 msgstr "उस कीमत पर अलर्ट या क्षैतिज रेखा जोड़ने के लिए प्राइस स्केल के पास + पर क्लिक करें।"
 
@@ -1363,6 +1378,9 @@ msgstr "सूचकांकों की तुलना की"
 
 msgid "Compared with"
 msgstr "इससे तुलना"
+
+msgid "Completions in the Script Editor"
+msgstr "स्क्रिप्ट एडिटर में कम्प्लीशन"
 
 msgid "Confirm inputs"
 msgstr "इनपुट की पुष्टि करें"
@@ -1921,6 +1939,9 @@ msgstr "ड्रॉइंग टूल"
 msgid "Drawings"
 msgstr "ड्रॉइंग"
 
+msgid "Drawings on the intervals you pick"
+msgstr "आपके चुने अंतराल पर ड्रॉइंग"
+
 #, message
 msgid "Drew {what}"
 msgstr "{what} बनाई"
@@ -2326,6 +2347,9 @@ msgstr "निश्चित रेंज वॉल्यूम प्रोफ
 msgid "Flag"
 msgstr "झंडा लगाएँ"
 
+msgid "Flags in watchlists"
+msgstr "वॉचलिस्ट में झंडे"
+
 msgid "Flat top/bottom"
 msgstr "फ़्लैट टॉप/बॉटम"
 
@@ -2435,6 +2459,9 @@ msgstr "सामान्य"
 
 msgid "Geometric shapes"
 msgstr "ज्यामितीय आकृतियाँ"
+
+msgid "Get an alert when a price moves by a percentage within a few bars, or set one alert on every symbol in a watchlist. Pick Change in % or Every symbol in."
+msgstr "कुछ बार में कीमत एक प्रतिशत हिलने पर अलर्ट पाएँ, या वॉचलिस्ट के हर सिंबल पर एक ही अलर्ट लगाएँ। % में बदलाव चुनें, या सिंबल में कोई वॉचलिस्ट।"
 
 msgid "GitHub couldn't be reached. Check your connection and try again."
 msgstr "GitHub से संपर्क नहीं हो सका। अपना कनेक्शन जाँचें और फिर से कोशिश करें।"
@@ -3141,6 +3168,9 @@ msgstr "लंबी अवधि RCI लंबाई"
 
 msgid "Long RoC Length"
 msgstr "लंबी अवधि RoC लंबाई"
+
+msgid "Long histories, lists and chats no longer stutter, streaming prices cost less, and alerts fire on time while the window is minimized."
+msgstr "लंबी हिस्ट्री, सूचियाँ और चैट अब अटकती नहीं, लाइव कीमतें कम संसाधन लेती हैं, और विंडो मिनिमाइज़ होने पर भी अलर्ट समय पर आते हैं।"
 
 msgid "Long position"
 msgstr "लॉन्ग पोज़िशन"
@@ -4108,6 +4138,9 @@ msgstr "ऑर्डर फ़्लो खोलें"
 msgid "Open P&L"
 msgstr "खुला लाभ-हानि"
 
+msgid "Open at startup"
+msgstr "स्टार्टअप पर खोलें"
+
 msgid "Open chart"
 msgstr "चार्ट खोलें"
 
@@ -4162,6 +4195,9 @@ msgstr "{0} खोला"
 #, message
 msgid "Opened {0} in the editor"
 msgstr "{0} एडिटर में खोला"
+
+msgid "Opentern can open when your computer starts: Settings → General → Startup."
+msgstr "कंप्यूटर चालू होने पर Opentern खुल सकता है: सेटिंग्स → सामान्य → स्टार्टअप।"
 
 msgid "Opentern couldn't start"
 msgstr "Opentern शुरू नहीं हो सका"
@@ -5092,6 +5128,9 @@ msgstr "दाएँ बार"
 msgid "Right shoulder"
 msgstr "राइट शोल्डर"
 
+msgid "Right-click a chart and pick Open in new window to put it on another monitor. It's saved with the layout."
+msgstr "चार्ट पर राइट-क्लिक करके नई विंडो में खोलें चुनें और उसे दूसरे मॉनिटर पर रखें। यह लेआउट के साथ सेव होता है।"
+
 msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
 msgstr "प्राइस स्केल पर राइट-क्लिक करके उसे कैंडल्स पर फ़िट करें, ताकि भाव से दूर का इंडिकेटर उन्हें दबा न दे।"
 
@@ -5608,6 +5647,9 @@ msgstr "सबसे कम अधिकतम ड्रॉडाउन"
 msgid "Smoothed Moving Average"
 msgstr "स्मूद मूविंग एवरेज"
 
+msgid "Smoother and lighter"
+msgstr "ज़्यादा स्मूद और हल्का"
+
 msgid "Smoother motion"
 msgstr "ज़्यादा सहज गति"
 
@@ -6095,6 +6137,9 @@ msgstr "खाता रीसेट हुआ।"
 msgid "The agent knows more"
 msgstr "एजेंट अब ज़्यादा जानता है"
 
+msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
+msgstr "चलाएँ के पास वाला कीड़े का बटन आपकी स्क्रिप्ट को हर बार से गुज़ारता है और हर बार पर हर वेरिएबल का मान दिखाता है।"
+
 msgid "The calculator on a Long or Short position opens Entry, Take profit and Stop loss to type in."
 msgstr "Long या Short पोज़िशन का कैलकुलेटर Entry, Take profit और Stop loss टाइप करने के लिए खोलता है।"
 
@@ -6132,6 +6177,9 @@ msgstr "डाउनलोड खराब होकर आया। फिर �
 
 msgid "The equity chart starts at the first trade"
 msgstr "इक्विटी चार्ट पहले ट्रेड से शुरू होता है"
+
+msgid "The eye in a drawing's toolbar shows it only on some intervals, so a zone drawn on 4h stays off the 15-minute chart."
+msgstr "ड्रॉइंग के टूलबार की आँख उसे कुछ ही अंतरालों पर दिखाती है, ताकि 4h पर बना ज़ोन 15 मिनट के चार्ट पर न दिखे।"
 
 msgid "The gateway URL should look like https://localhost:5000"
 msgstr "गेटवे URL https://localhost:5000 जैसा होना चाहिए"
@@ -6882,6 +6930,9 @@ msgstr "Windows ने नियम अस्वीकार किया।"
 msgid "Winning trades"
 msgstr "लाभ वाले ट्रेड"
 
+msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
+msgstr "OANDA की कुंजी के साथ आपके खाते का हर इंस्ट्रूमेंट सर्च में है। IBKR अमेरिका के बाहर के शेयर भी ढूँढता है, और सेटिंग्स → डेटा प्रदाता बताता है जब कोई कुंजी काम नहीं करती।"
+
 msgid "Within (bars)"
 msgstr "भीतर (बार)"
 
@@ -7021,6 +7072,9 @@ msgstr "आपके Fib स्तर और ड्रॉइंग टेम्�
 
 msgid "Your address"
 msgstr "आपका पता"
+
+msgid "Your broker's symbols in search"
+msgstr "सर्च में आपके ब्रोकर के सिंबल"
 
 msgid "Your chat id (e.g. from @userinfobot)"
 msgstr "आपकी चैट आईडी (जैसे @userinfobot से)"

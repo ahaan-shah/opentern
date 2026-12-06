@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.17 (2026-12-06)
+
+Alerts on percentage moves and on whole watchlists, charts in their own windows, a Pine debugger, completions in the Script Editor, watchlist flags, drawings shown only on the intervals you pick, and a smoother, lighter app.
 
 ### New
 - **Alerts on percentage moves.** Under the price in the alert dialog, pick **Change in %**: moving up, down or either way by a percentage within a number of bars of any interval (1 bar of 1D is today's change).
