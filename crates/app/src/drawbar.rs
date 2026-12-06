@@ -1431,6 +1431,52 @@ mod tests {
         assert!(hl.pts.len() >= 3, "{}", hl.pts.len());
     }
 
+    /// Dragging a Long position shows its entry across the chart and on the
+    /// price scale; letting go takes both away.
+    #[test]
+    fn dragging_a_position_shows_its_entry_on_the_scale() {
+        let mut d = Driver::new("position-drag-entry");
+        d.pick(Tool::LongPosition);
+        d.click(d.at(0.4, 0.5));
+        d.key(Key::Escape, Modifiers::NONE);
+        let id = d.app.chart.drawings.last().expect("placed").id;
+        let decimals = d.app.chart.precision();
+        let entry = |d: &Driver| d.app.chart.drawings.iter().find(|x| x.id == id).unwrap().pts[0].p;
+        let shown = |d: &mut Driver, p: f64| {
+            let text = crate::format::price(p, decimals);
+            d.texts().contains(&text)
+        };
+        let before = entry(&d);
+        // The pointer away, so the crosshair's own scale tag isn't the entry.
+        d.move_to(d.at(0.95, 0.05));
+        assert!(!shown(&mut d, before), "no entry tag before the drag");
+        // Press on the body (inside its target zone), move, and look mid-drag.
+        let from = d.at(0.4, 0.5) + egui::vec2(12.0, -6.0);
+        d.move_to(from);
+        let button = |pos, pressed| Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        d.frame(vec![button(from, true)]);
+        let mut at = from;
+        for _ in 0..8 {
+            at += egui::vec2(0.0, 6.0);
+            d.frame(vec![Event::PointerMoved(at)]);
+        }
+        assert_eq!(d.app.chart_ui.draw.dragging(), Some(id), "dragging it");
+        let now = entry(&d);
+        assert!(now < before, "dragged down: {now} vs {before}");
+        assert!(shown(&mut d, now), "its entry on the scale while dragged");
+        // Let go: the tag goes.
+        d.frame(vec![button(at, false)]);
+        d.frame(vec![]);
+        assert_eq!(d.app.chart_ui.draw.dragging(), None);
+        let after = entry(&d);
+        assert!(!shown(&mut d, after), "gone once let go");
+    }
+
     /// A panel left open closes with the selection: selecting the drawing
     /// again shows its bar with every panel shut.
     #[test]

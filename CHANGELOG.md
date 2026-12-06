@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **A position's entry on the price scale while you drag it.** Dragging a Long or Short position (or one of its points) shows a dashed line across the chart at its entry and the entry price on the scale; both go when you let go.
+
 ## 0.3.17 (2026-12-06)
 
 Alerts on percentage moves and on whole watchlists, charts in their own windows, a Pine debugger, completions in the Script Editor, watchlist flags, drawings shown only on the intervals you pick, and a smoother, lighter app.

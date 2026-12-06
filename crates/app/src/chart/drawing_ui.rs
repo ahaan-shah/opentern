@@ -48,6 +48,11 @@ pub struct Measure {
 
 impl DrawUi {
     /// A drawing is being placed or dragged, or a measure is under way.
+    /// The drawing being dragged, while the button is down.
+    pub fn dragging(&self) -> Option<u64> {
+        self.drag.map(|(id, _, _)| id)
+    }
+
     pub fn busy(&self) -> bool {
         self.placing.is_some() || self.drag.is_some() || self.boxing.is_some() || self.measure.is_some_and(|m| !m.done)
     }
