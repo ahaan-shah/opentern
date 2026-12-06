@@ -183,7 +183,14 @@ Key decisions:
   immutable snapshots (`arc-swap`) and frames never block or query the DB, as in Magpie's
   `Memo`-on-`version()` rule.
 - **Repaint policy:** idle costs 0% CPU. While streaming, repaints run at ≤ 30 fps, driven
-  by new ticks. Animations run at 144 fps (Magpie's `FRAME_CAP`) with vsync off.
+  by new ticks (wakers use `request_repaint_after(app::STREAM_FRAME)`, not
+  `request_repaint()`). Animations run at 144 fps (Magpie's `FRAME_CAP`) with vsync off.
+- **Logic and drawing are apart:** work that doesn't draw (polling data, scripts, alerts,
+  saves) goes in `App::run_logic`, eframe's `logic` hook, which also runs while the window
+  is minimized or hidden (eframe then runs no frame at all). `App::frame` only draws;
+  `drive.rs` runs both. Whole-history study runs go to `chart/jobs.rs`'s pool (scripts
+  always, built-ins from `BUILTIN_BARS`); per-tick work is batched per poll (`Chart::settle`).
+  A frame or logic pass over 100 ms is written to the diagnostics log (`SLOW`).
 - **Storage:** SQLite (rusqlite bundled, WAL, append-only `MIGRATIONS`) holds settings,
   watchlists, layouts, drawings, scripts, alerts, paper accounts and the bar cache
   (`bars(symbol_id, tf, ts) WITHOUT ROWID`). Ticks are kept in memory only, with an

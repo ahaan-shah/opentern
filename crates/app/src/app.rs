@@ -191,6 +191,13 @@ pub struct App {
     /// dialog first needs them; settings key `recent_symbols`).
     recents: Option<Vec<Symbol>>,
     saved: u64,
+    /// The layout as last written (id, name, JSON): new prices and
+    /// script results mark the charts changed but rarely the layout, so an
+    /// identical one isn't written again.
+    saved_layout: (i64, String, String),
+    /// Whether someone starred their own intervals (`intervals_set`), read
+    /// once: the top bar asks every frame.
+    intervals_set: std::cell::Cell<Option<bool>>,
     last_save: Instant,
     last_frame: Option<Instant>,
     pub(crate) panics: u32,
@@ -198,6 +205,11 @@ pub struct App {
 
 /// Maximum frames per second while something is animating.
 const FRAME_CAP: f32 = 144.0;
+
+/// How long streamed updates (prices, order books, an agent's reply) wait
+/// for their redraw: ~30 a second however fast they arrive. Each one
+/// still reaches the app's logic at once; the frames they ask for merge.
+pub(crate) const STREAM_FRAME: Duration = Duration::from_millis(33);
 
 /// Intervals shown in the top bar until someone stars their own.
 pub const DEFAULT_INTERVALS: [&str; 6] = ["1m", "5m", "15m", "1h", "4h", "1D"];
@@ -245,7 +257,8 @@ impl App {
         let hub = Hub::start(
             store.dir().join("cache"),
             demo,
-            std::sync::Arc::new(move || wake_ctx.request_repaint()),
+            // Streamed data: at most ~30 frames a second (see `STREAM_FRAME`).
+            std::sync::Arc::new(move || wake_ctx.request_repaint_after(STREAM_FRAME)),
         );
         let folders = crate::settings::Folders::load(&store);
         let logos = crate::logos::Logos::new(
@@ -316,6 +329,8 @@ impl App {
             demo,
             hub,
             saved: u64::MAX,
+            saved_layout: Default::default(),
+            intervals_set: Default::default(),
             chart,
             chart_ui: ChartUi::default(),
             modal: None,
@@ -1216,7 +1231,14 @@ impl App {
     /// interval beside the menu, as the bars styles).
     pub fn intervals(&self) -> Vec<Timeframe> {
         let favs = self.store.favorites("interval");
-        let customised = self.store.value(INTERVALS_SET).is_some_and(|v| v == "1");
+        let customised = match self.intervals_set.get() {
+            Some(v) => v,
+            None => {
+                let v = self.store.value(INTERVALS_SET).is_some_and(|v| v == "1");
+                self.intervals_set.set(Some(v));
+                v
+            }
+        };
         let list: Vec<&str> = if favs.is_empty() && !customised {
             DEFAULT_INTERVALS.to_vec()
         } else {
@@ -1242,6 +1264,7 @@ impl App {
         {
             crate::diag::crumb(format!("couldn't save favourites: {e}"));
         }
+        self.intervals_set.set(None);
     }
 
     /// The bars styles starred to sit in the top bar, in the menu's order
@@ -2480,10 +2503,14 @@ impl App {
         if !force && self.last_save.elapsed() < Duration::from_secs(2) {
             return;
         }
-        if let Ok(j) = serde_json::to_string(&self.layout_set())
-            && let Err(e) = self.store.save_layout(self.layout_id, &self.layout_name, &j)
-        {
-            crate::diag::crumb(format!("couldn't save layout: {e}"));
+        if let Ok(j) = serde_json::to_string(&self.layout_set()) {
+            let (id, name, json) = &self.saved_layout;
+            if *id != self.layout_id || *name != self.layout_name || *json != j {
+                match self.store.save_layout(self.layout_id, &self.layout_name, &j) {
+                    Ok(()) => self.saved_layout = (self.layout_id, self.layout_name.clone(), j),
+                    Err(e) => crate::diag::crumb(format!("couldn't save layout: {e}")),
+                }
+            }
         }
         self.saved = version;
         self.last_save = Instant::now();
@@ -2648,7 +2675,6 @@ impl App {
         self.logos.poll(&ctx);
         let now = ctx.input(|i| i.time);
         if self.onboarding.as_ref().is_some_and(|o| o.covers(now)) {
-            self.poll_data();
             self.onboarding(ui);
             return;
         }
@@ -2787,26 +2813,6 @@ impl App {
             self.notify(crate::icons::ph::ARROW_CIRCLE_UP, nt!("Update available"), &body, None);
         }
         self.updater.launch_check(&ctx, self.store.settings().check_updates);
-        self.poll_data();
-        self.poll_scripts();
-        self.python_notice();
-        self.refresh_strategies();
-        self.poll_paper();
-        self.dom_tick();
-        self.poll_funding();
-        self.alert_lines();
-        self.poll_other_charts();
-        self.poll_screener();
-        // An index whose weights are being built again (after an edit or
-        // an upgrade) fetches its members' data even with its tab shut, so
-        // its chart comes back.
-        if self.indices.defs.iter().any(|d| !d.ready() && !d.members.is_empty()) {
-            self.indices_want();
-        }
-        self.poll_lab();
-        self.poll_alerts();
-        self.poll_claude();
-        self.poll_overview(&ctx);
         self.claude_note_click(&ctx);
         self.shortcuts(&ctx);
         self.shell(ui);
@@ -2834,9 +2840,41 @@ impl App {
         self.alert_line_menu(&ctx);
         self.chart_menu(&ctx);
         self.scale_menu(&ctx);
+        self.onboarding_overlay(&ctx);
+    }
+
+    /// Everything that isn't drawing: data, scripts, strategies, alerts
+    /// and saves. eframe runs it before each frame and, while the window is
+    /// minimized or hidden (when it draws nothing), whenever something asks
+    /// for a repaint: work never piles up behind a hidden window, and alerts
+    /// fire on time.
+    pub(crate) fn run_logic(&mut self, ctx: &egui::Context) {
+        self.poll_data();
+        let now = ctx.input(|i| i.time);
+        if self.onboarding.as_ref().is_some_and(|o| o.covers(now)) {
+            return;
+        }
+        self.poll_scripts();
+        self.python_notice();
+        self.refresh_strategies();
+        self.poll_paper();
+        self.dom_tick();
+        self.poll_funding();
+        self.alert_lines();
+        self.poll_other_charts();
+        self.poll_screener();
+        // An index whose weights are being built again (after an edit or
+        // an upgrade) fetches its members' data even with its tab shut, so
+        // its chart comes back.
+        if self.indices.defs.iter().any(|d| !d.ready() && !d.members.is_empty()) {
+            self.indices_want();
+        }
+        self.poll_lab();
+        self.poll_alerts();
+        self.poll_claude();
+        self.poll_overview(ctx);
         self.autosave(false);
         self.save_drawings(false);
-        self.onboarding_overlay(&ctx);
     }
 
     /// Scripts, strategy marks, paper lines and drawing saves for the charts
@@ -2907,6 +2945,16 @@ impl eframe::App for App {
         }
     }
 
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // Crash shield, as for frames.
+        crate::diag::frame_begin();
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.run_logic(ctx)));
+        crate::diag::frame_end("logic pass");
+        if result.is_err() {
+            self.recover();
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         // Frame pacing (vsync is off, see main.rs): while animating, don't
         // render faster than FRAME_CAP. Idle frames aren't affected.
@@ -2928,7 +2976,7 @@ impl eframe::App for App {
         crate::diag::frame_begin();
         // Crash shield: a bug in one frame must never take the app down.
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.frame(ui)));
-        crate::diag::frame_end();
+        crate::diag::frame_end("frame");
         if result.is_err() {
             self.recover();
         }

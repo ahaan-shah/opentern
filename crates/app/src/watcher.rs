@@ -28,6 +28,10 @@ struct Feed {
     symbol: Symbol,
     tf: Timeframe,
     bars: Vec<Bar>,
+    /// The first bar of each day, kept along with `bars` (it took a pass
+    /// over the whole history on every tick).
+    sessions: Vec<bool>,
+    tz: jiff::tz::TimeZone,
     /// Bumped on every change; `resets` when the whole series is replaced.
     version: u64,
     resets: u64,
@@ -40,6 +44,9 @@ struct Run {
     version: u64,
     resets: u64,
     error: Option<String>,
+    /// A whole-history run under way off the UI thread (the alert waits
+    /// for it; it's stepped over the ticks since once it's back).
+    job: Option<crate::chart::jobs::Job>,
 }
 
 pub struct Watcher {
@@ -97,6 +104,7 @@ impl Watcher {
                 tf,
                 ext: false,
             });
+            let tz = jiff::tz::TimeZone::get(&symbol.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
             self.feeds.insert(
                 k,
                 Feed {
@@ -104,6 +112,8 @@ impl Watcher {
                     symbol,
                     tf,
                     bars: Vec::new(),
+                    sessions: Vec::new(),
+                    tz,
                     version: 0,
                     resets: 0,
                 },
@@ -124,6 +134,7 @@ impl Watcher {
         };
         match e {
             Event::Bars { bars, .. } => {
+                f.sessions = sessions(&bars, f.tf, &f.tz);
                 f.bars = bars;
                 f.version += 1;
                 f.resets += 1;
@@ -132,7 +143,12 @@ impl Watcher {
                 match f.bars.last_mut() {
                     Some(last) if last.time == bar.time => *last = bar,
                     Some(last) if last.time > bar.time => return None,
-                    _ => f.bars.push(bar),
+                    _ => {
+                        f.bars.push(bar);
+                        let n = f.bars.len();
+                        let tail = sessions(&f.bars[n.saturating_sub(2)..], f.tf, &f.tz);
+                        f.sessions.push(tail.last().copied().unwrap_or(true));
+                    }
                 }
                 f.version += 1;
             }
@@ -216,6 +232,7 @@ impl Watcher {
                     version: 0,
                     resets: u64::MAX,
                     error,
+                    job: None,
                 },
             );
         }
@@ -223,16 +240,55 @@ impl Watcher {
         let inst = r.inst.as_mut()?;
         let last_forming = !crate::strategy::is_pine_strategy(inst)
             || crate::strategy::last_bar_forming(&f.symbol, f.tf, &f.bars, false);
+        // A whole-history run that's back: kept if the bars it ran on are
+        // still there (then stepped over the ticks since, below).
+        if let Some(job) = &r.job {
+            match job.poll() {
+                None => return None,
+                Some(Ok(done)) if crate::chart::jobs::fits(&job.bars, &f.bars) => {
+                    // Its forming bar mustn't run twice (`varip` counts runs).
+                    let same = *job.bars == f.bars;
+                    *inst = done;
+                    r.job = None;
+                    r.version = if same { f.version } else { 0 };
+                }
+                Some(Ok(_)) => {
+                    r.job = None;
+                    r.resets = u64::MAX;
+                }
+                Some(Err(why)) => {
+                    r.job = None;
+                    r.error = Some(why);
+                    r.inst = None;
+                    return None;
+                }
+            }
+        }
         if r.version != f.version || inst.last_is_closed() == last_forming {
-            let tz = jiff::tz::TimeZone::get(&f.symbol.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
-            let s = sessions(&f.bars, f.tf, &tz);
             if r.resets != f.resets {
-                inst.recompute_with_last(&f.bars, &s, f.tf, last_forming);
+                r.resets = f.resets;
+                // The whole history, off the UI thread when it can.
+                if crate::chart::jobs::by_default() && crate::chart::jobs::available() {
+                    let work = crate::chart::jobs::Work {
+                        meta: inst.meta,
+                        inputs: inst.inputs.clone(),
+                        factory: inst.factory(),
+                        links: Default::default(),
+                        bars: std::sync::Arc::new(f.bars.clone()),
+                        sessions: std::sync::Arc::new(f.sessions.clone()),
+                        tf: f.tf,
+                        last_forming,
+                    };
+                    if let Some(job) = crate::chart::jobs::Job::start(a.id as u64, work) {
+                        r.job = Some(job);
+                        return None;
+                    }
+                }
+                inst.recompute_with_last(&f.bars, &f.sessions, f.tf, last_forming);
             } else {
-                inst.update_with_last(&f.bars, &s, f.tf, last_forming);
+                inst.update_with_last(&f.bars, &f.sessions, f.tf, last_forming);
             }
             r.version = f.version;
-            r.resets = f.resets;
         }
         r.inst.as_ref()
     }
@@ -343,5 +399,97 @@ mod tests {
         // Dropping the alert closes the session.
         w.sync(std::iter::empty(), &|r| sent.borrow_mut().push(r));
         assert!(matches!(sent.borrow().last(), Some(Request::Close { .. })));
+    }
+
+    fn sma_alert() -> Alert {
+        Alert {
+            id: 8,
+            symbol: "BINANCE:BTCUSDT".into(),
+            tf: "1h".into(),
+            condition: Condition::Plot {
+                uid: 1,
+                study: "SMA".into(),
+                plot: 0,
+                title: "SMA".into(),
+                op: Op::Crossing,
+                value: Some(0.0),
+            },
+            study_spec: Some(StudySpec {
+                id: "sma".into(),
+                inputs: serde_json::Value::Null,
+            }),
+            ..Alert::default()
+        }
+    }
+
+    fn opened(w: &mut Watcher, a: &Alert) -> u64 {
+        let sent = std::cell::RefCell::new(Vec::new());
+        w.sync(std::iter::once(a), &|r| sent.borrow_mut().push(r));
+        match sent.borrow().first() {
+            Some(Request::Open { chart, .. }) => *chart,
+            _ => panic!("no session opened"),
+        }
+    }
+
+    /// The day marks kept along with the ticks are the ones a pass over
+    /// the whole history gives (they used to be found again every tick).
+    #[test]
+    fn sessions_follow_the_ticks() {
+        let mut w = Watcher::new(std::env::temp_dir());
+        let a = sma_alert();
+        let session = opened(&mut w, &a);
+        let bars: Vec<Bar> = (0..30).map(|i| bar(i * 3_600_000, 100.0)).collect();
+        w.apply(Event::Bars {
+            chart: session,
+            bars,
+            complete: true,
+        });
+        for i in 29..100 {
+            w.apply(Event::Tick {
+                chart: session,
+                bar: bar(i * 3_600_000, 101.0),
+            });
+        }
+        let f = w.feeds.values().next().unwrap();
+        assert_eq!(f.bars.len(), 100);
+        assert_eq!(f.sessions, sessions(&f.bars, f.tf, &f.tz));
+        assert!(f.sessions.iter().filter(|s| **s).count() >= 4, "crossed days");
+    }
+
+    /// The study's whole-history run goes off the UI thread: the alert
+    /// waits for it, then sees what it would have in place.
+    #[test]
+    fn a_plot_alert_waits_for_its_run_off_the_ui_thread() {
+        crate::chart::jobs::IN_TESTS.with(|b| b.set(true));
+        let mut w = Watcher::new(std::env::temp_dir());
+        let a = sma_alert();
+        let session = opened(&mut w, &a);
+        let bars: Vec<Bar> = (0..40).map(|i| bar(i * 3_600_000, 100.0 + i as f64)).collect();
+        w.apply(Event::Bars {
+            chart: session,
+            bars,
+            complete: true,
+        });
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        let v = loop {
+            match w.probe(&a, 0) {
+                Probe::Values(v, _, _) => break v,
+                _ => {
+                    assert!(std::time::Instant::now() < deadline, "the run never came back");
+                    std::thread::sleep(std::time::Duration::from_millis(1));
+                }
+            }
+        };
+        crate::chart::jobs::IN_TESTS.with(|b| b.set(false));
+        assert!((v - 135.0).abs() < 1e-9, "{v}");
+        // A tick then steps it in place.
+        w.apply(Event::Tick {
+            chart: session,
+            bar: bar(39 * 3_600_000, 148.0),
+        });
+        let Probe::Values(v, _, _) = w.probe(&a, 0) else {
+            panic!("no value")
+        };
+        assert!((v - 136.0).abs() < 1e-9, "{v}");
     }
 }

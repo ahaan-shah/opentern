@@ -233,7 +233,7 @@ const PINE_KEYWORDS: &[&str] = &[
 /// The editor's colours, after Catppuccin: Mocha on dark themes, Latte on
 /// light ones. The backgrounds come from the app's theme so the editor sits
 /// in it.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Hash)]
 pub struct CodeColors {
     pub bg: Color32,
     pub side: Color32,
@@ -314,6 +314,34 @@ fn constants(lang: Lang) -> &'static [&'static str] {
 
 /// Colours code: comments (italic), strings, numbers, keywords, constants,
 /// namespaces, function calls, operators and punctuation.
+/// [`highlight`], kept while the text, language and colours stay the same:
+/// the editor and its minimap ask every frame, and colouring a long script
+/// took milliseconds each time.
+pub fn highlight_cached(text: &str, lang: Lang, t: &Theme, font: FontId) -> LayoutJob {
+    use std::hash::{Hash, Hasher};
+    thread_local! {
+        static LAST: std::cell::RefCell<Vec<(u64, LayoutJob)>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    (text, lang, code_colors(t)).hash(&mut h);
+    font.size.to_bits().hash(&mut h);
+    font.family.hash(&mut h);
+    let key = h.finish();
+    LAST.with(|c| {
+        let mut c = c.borrow_mut();
+        if let Some((_, job)) = c.iter().find(|(k, _)| *k == key) {
+            return job.clone();
+        }
+        let job = highlight(text, lang, t, font);
+        // The open file, and the code blocks in the agent's replies.
+        if c.len() >= 32 {
+            c.remove(0);
+        }
+        c.push((key, job.clone()));
+        job
+    })
+}
+
 pub fn highlight(text: &str, lang: Lang, t: &Theme, font: FontId) -> LayoutJob {
     let c = code_colors(t);
     let mut job = LayoutJob::default();
@@ -2032,7 +2060,7 @@ impl App {
         child.set_clip_rect(text_rect.intersect(ui.clip_rect()));
         let tt = *t;
         let mut layouter = |ui: &Ui, text: &dyn egui::TextBuffer, _wrap: f32| {
-            let mut job = highlight(text.as_str(), lang, &tt, FontId::monospace(CODE_SIZE));
+            let mut job = highlight_cached(text.as_str(), lang, &tt, FontId::monospace(CODE_SIZE));
             job.wrap.max_width = f32::INFINITY;
             ui.ctx().fonts_mut(|f| f.layout_job(job))
         };
@@ -2168,7 +2196,7 @@ impl App {
     fn minimap(&mut self, ui: &mut Ui, t: &Theme, r: Rect, row_h: f32, offset: f32, view_h: f32) {
         let c = code_colors(t);
         let Some(d) = self.editor.doc() else { return };
-        let job = highlight(&d.text, d.lang, t, FontId::monospace(CODE_SIZE));
+        let job = highlight_cached(&d.text, d.lang, t, FontId::monospace(CODE_SIZE));
         let n = d.text.split('\n').count().max(1);
         let lh = (r.height() / n as f32).min(2.6);
         let cw = 1.1;

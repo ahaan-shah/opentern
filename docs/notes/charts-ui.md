@@ -560,3 +560,21 @@ the Object tree dims them; the agent sees `on_this_interval`. The drawing bar's 
 **Only {tf}**, **{tf} and above**, **All**. The bar lets go of a drawing that's off on the
 chart's interval, unless its panel was opened on this interval (it was just turned off
 there). Templates keep the look only, not visibility.
+
+## Keeping frames light (Dec 2026, after PR #42)
+- Renko, Kagi, Line break and Point & figure rebuild from every bar: a tick
+  only marks `Chart::rebuild_due`, and `settle` rebuilds once per batch (a
+  backlog of 20,000 ticks took ~36 s one by one). Quotes for a chart's
+  symbol join the batch too (`take_quote` defers).
+- Built-ins over `jobs::BUILTIN_BARS` bars or more run their whole history
+  on the study pool like scripts (`jobs::goes_elsewhere`); one
+  `recompute_all` shares one copy of the bars (`Chart::shared`).
+- Lists draw only what's in view: the screener (`show_rows`), the
+  watchlist (rows 30 px; an off-screen one only takes its room and keeps
+  its drop slot) and the agent chat (see `docs/notes/agents.md`).
+- The editor and its minimap colour through `editor::highlight_cached`.
+- Autosave writes the layout only when its JSON changed
+  (`App::saved_layout`: prices and script results bump `Chart::changed`).
+- Timings: `jobs::tests::a_backlog_of_ticks_builds_renko_once`,
+  `builtins_over_long_histories_run_off_the_ui_thread`, and the ignored
+  `long_chat_frame_times` / `long_watchlist_frame_times`.

@@ -66,6 +66,11 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   `request.security` on other symbols is `na` there). The app uses it for
   alerts whose symbol or study isn't on the active chart. Alerts now save
   `sym` and `study_spec` (`App::fill_alert_context`, refreshed on exit).
+  A feed keeps its day marks along with its ticks (`Feed::sessions`), and a
+  study's whole-history run (new bars) goes to `chart/jobs.rs`'s pool: the
+  alert sees `Probe::Nothing` until it's back, then it's stepped over the
+  ticks since (Dec 2026). Alerts are checked in `App::run_logic`, so they
+  fire while the window is minimized too.
   `Alerts::{evaluate, fire, save}` are shared by both.
 - **Earnings** (`data/src/earnings.rs`): Yahoo's visualization API
   (history, but stale after mid-2025), Nasdaq's earnings-surprise (last 4

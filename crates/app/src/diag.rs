@@ -36,8 +36,27 @@ pub fn frame_begin() {
     FRAME_BEGIN.store(now_ms(), Ordering::Relaxed);
 }
 
-pub fn frame_end() {
-    FRAME_BEGIN.store(0, Ordering::Relaxed);
+/// A frame (or a logic pass, `what`) this long is a hitch people see.
+const SLOW: u64 = 100;
+/// When a slow one was last written (ms since start), to keep the log
+/// short when something is slow every frame.
+static SLOW_NOTED: AtomicU64 = AtomicU64::new(0);
+
+/// Ends a frame begun with [`frame_begin`]; one that took [`SLOW`] ms or
+/// more goes in the log with the recent actions (at most once a minute).
+pub fn frame_end(what: &str) {
+    let begin = FRAME_BEGIN.swap(0, Ordering::Relaxed);
+    if begin == 0 {
+        return;
+    }
+    let now = now_ms();
+    let took = now.saturating_sub(begin);
+    let last = SLOW_NOTED.load(Ordering::Relaxed);
+    // Starting up (fonts, the first layout) is slow on purpose.
+    if took >= SLOW && now > 10_000 && (last == 0 || now - last >= 60_000) {
+        SLOW_NOTED.store(now, Ordering::Relaxed);
+        write_report("SLOW", &format!("A {what} took {took} ms."));
+    }
 }
 
 fn write_report(title: &str, detail: &str) {

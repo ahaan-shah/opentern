@@ -1,6 +1,7 @@
-//! Whole-history runs of scripts, off the UI thread.
+//! Whole-history runs of scripts, and of built-ins over long histories,
+//! off the UI thread.
 //!
-//! A script on a chart runs from the first bar whenever its history, its
+//! A study on a chart runs from the first bar whenever its history, its
 //! inputs or its code change. For a heavy one over thousands of bars that
 //! takes hundreds of milliseconds, too long for a frame. Those runs go to a
 //! small pool of threads (all charts at once); the chart keeps showing the
@@ -54,11 +55,24 @@ pub fn available() -> bool {
     POOL.is_some()
 }
 
+/// From how many bars a built-in's whole-history run goes off the UI
+/// thread too. Below it a run takes well under a millisecond; above it ten
+/// built-ins over 50,000 bars held a frame for ~35 ms.
+pub const BUILTIN_BARS: usize = 5_000;
+
+/// Whether `inst`'s whole-history runs go off the UI thread on a chart of
+/// `bars` bars: scripts always, built-ins on long histories. Python
+/// scripts run in their own process anyway.
+pub fn goes_elsewhere(inst: &Instance, bars: usize) -> bool {
+    inst.runs_elsewhere() || (!inst.is_external() && inst.factory().is_none() && bars >= BUILTIN_BARS)
+}
+
 /// What a study is run with, as it stood when the run was asked for.
-pub(super) struct Work {
+pub(crate) struct Work {
     pub meta: &'static Meta,
     pub inputs: Inputs,
-    pub factory: Factory,
+    /// A script's; `None` for a built-in.
+    pub factory: Option<Factory>,
     pub links: Links,
     pub bars: Arc<Vec<Bar>>,
     pub sessions: Arc<Vec<bool>>,
@@ -67,7 +81,7 @@ pub(super) struct Work {
 }
 
 /// A run under way. Dropping it cancels it.
-pub(super) struct Job {
+pub(crate) struct Job {
     pub uid: u64,
     /// The bars it runs on: it's still good if the chart's bars only grew
     /// at the end since (or its forming bar changed).
@@ -95,7 +109,10 @@ impl Job {
                 return;
             }
             let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                let mut inst = Instance::with_factory(w.meta, &w.inputs, w.factory);
+                let mut inst = match w.factory {
+                    Some(f) => Instance::with_factory(w.meta, &w.inputs, f),
+                    None => Instance::new(w.meta, &w.inputs),
+                };
                 inst.set_links(w.links);
                 inst.recompute_until_with_last(&w.bars, &w.sessions, w.tf, w.last_forming, &cancel)
                     .then_some(inst)
@@ -141,7 +158,7 @@ impl Job {
 
 /// Whether a run on `snapshot` still fits `bars`: every bar it treated as
 /// closed is unchanged (later bars, and its last one, are stepped after).
-pub(super) fn fits(snapshot: &[Bar], bars: &[Bar]) -> bool {
+pub(crate) fn fits(snapshot: &[Bar], bars: &[Bar]) -> bool {
     let k = snapshot.len().saturating_sub(1);
     bars.len() >= snapshot.len() && bars[..k] == snapshot[..k]
 }
@@ -584,5 +601,88 @@ plot(poc, "POC")
             );
         }
         IN_TESTS.with(|b| b.set(false));
+    }
+
+    fn builtins(background: bool) -> Chart {
+        let mut c = Chart::new(
+            1,
+            opentern_core::Symbol::bare("TEST:JOBS"),
+            Timeframe::parse("1m").unwrap(),
+        );
+        c.background = background;
+        for id in ["ema", "rsi", "bb", "supertrend", "ichimoku"] {
+            let meta = opentern_series::builtins::by_id(id).expect("a built-in");
+            c.add_instance(
+                Instance::new(meta, &meta.default_inputs()),
+                StudyLook::defaults(meta),
+                None,
+                true,
+            );
+        }
+        c
+    }
+
+    /// Built-ins over a long history run off the UI thread too, with
+    /// exactly what they'd show in place, ticks during the run included.
+    #[test]
+    fn builtins_over_long_histories_run_off_the_ui_thread() {
+        let n = (BUILTIN_BARS + 2000) as i64;
+        let mut bg = builtins(true);
+        let mut inline = builtins(false);
+        bg.apply(history(0, n));
+        inline.apply(history(0, n));
+        assert!(!bg.jobs.is_empty(), "the built-ins ran in place");
+        for (i, x) in [(n - 1, 0.5), (n, 0.0), (n + 1, 0.3)] {
+            bg.apply_deferred(tick(i, x));
+            inline.apply_deferred(tick(i, x));
+        }
+        bg.settle();
+        inline.settle();
+        finish(&mut bg);
+        assert_eq!(bg.bars, inline.bars);
+        for (a, b) in bg.studies.iter().zip(&inline.studies) {
+            let bits = |i: &Instance| -> Vec<Vec<u64>> {
+                i.out
+                    .plots
+                    .iter()
+                    .map(|p| p.iter().map(|v| v.to_bits()).collect())
+                    .collect()
+            };
+            assert_eq!(bits(&a.inst), bits(&b.inst), "{}", a.meta().id);
+        }
+        // A short history stays in place (a run there is instant).
+        let mut short = builtins(true);
+        short.apply(history(0, 500));
+        assert!(short.jobs.is_empty());
+    }
+
+    /// Renko is built from every bar: a backlog of ticks (a window back
+    /// from hours hidden) builds it once, not once per tick (that froze
+    /// the app for seconds).
+    #[test]
+    fn a_backlog_of_ticks_builds_renko_once() {
+        let mut c = builtins(false);
+        c.apply(history(0, 3000));
+        c.style.kind = crate::chart::style::SeriesKind::Renko;
+        c.style_changed();
+        let mut alone = builtins(false);
+        alone.apply(history(0, 3000));
+        alone.style.kind = crate::chart::style::SeriesKind::Renko;
+        alone.style_changed();
+        let t = Instant::now();
+        for k in 0..20_000 {
+            c.apply_deferred(tick(3000 + k / 40, (k % 40) as f64 * 0.05));
+        }
+        c.settle();
+        assert!(
+            t.elapsed() < Duration::from_secs(2),
+            "20,000 ticks took {:?}",
+            t.elapsed()
+        );
+        // The same bricks as one by one.
+        for k in 0..20_000 {
+            alone.apply(tick(3000 + k / 40, (k % 40) as f64 * 0.05));
+        }
+        assert_eq!(c.bars, alone.bars);
     }
 }

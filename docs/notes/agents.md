@@ -291,6 +291,12 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   headers elide to their column. Windows `open_url` uses
   `rundll32 url.dll,FileProtocolHandler` (`explorer <url>` opened
   Documents for long news links).
+- Long chats (Dec 2026): a message or box of steps far out of view
+  (`OFFSCREEN`) takes its last measured height (`Claude::heights`, keyed
+  by `block_sig`: its texts' lengths, width, folds, what's expanded) and
+  isn't laid out. 200 rounds went from ~5 ms to ~0.6 ms a frame
+  (`long_chat_frame_times`). Code blocks use `editor::highlight_cached`.
+  The client wakes the UI at most every `app::STREAM_FRAME`.
 
 ## Antigravity (Dec 2026, `claude/acp.rs`)
 - **Terms first** (the maintainer: "exactly how Google allows it"). Google's

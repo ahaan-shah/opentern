@@ -77,7 +77,10 @@ impl Driver {
         };
         self.sent_mods = self.mods;
         let app = &mut self.app;
-        let mut out = self.ctx.run_ui(raw, |ui| app.frame(ui));
+        let mut out = self.ctx.run_ui(raw, |ui| {
+            app.run_logic(ui.ctx());
+            app.frame(ui)
+        });
         out.textures_delta.clear();
     }
 
@@ -97,7 +100,10 @@ impl Driver {
             ..Default::default()
         };
         let app = &mut self.app;
-        let mut out = self.ctx.run_ui(raw, |ui| app.frame(ui));
+        let mut out = self.ctx.run_ui(raw, |ui| {
+            app.run_logic(ui.ctx());
+            app.frame(ui)
+        });
         out.textures_delta.clear();
         let mut texts = Vec::new();
         for c in &out.shapes {
@@ -127,7 +133,10 @@ impl Driver {
             ..Default::default()
         };
         let app = &mut self.app;
-        let mut out = self.ctx.run_ui(raw, |ui| app.frame(ui));
+        let mut out = self.ctx.run_ui(raw, |ui| {
+            app.run_logic(ui.ctx());
+            app.frame(ui)
+        });
         out.textures_delta.clear();
         let mut all = Vec::new();
         for c in &out.shapes {
@@ -155,7 +164,10 @@ impl Driver {
             ..Default::default()
         };
         let app = &mut self.app;
-        let mut out = self.ctx.run_ui(raw, |ui| app.frame(ui));
+        let mut out = self.ctx.run_ui(raw, |ui| {
+            app.run_logic(ui.ctx());
+            app.frame(ui)
+        });
         out.textures_delta.clear();
         let mut found = None;
         for c in &out.shapes {
@@ -181,7 +193,10 @@ impl Driver {
             ..Default::default()
         };
         let app = &mut self.app;
-        let mut out = self.ctx.run_ui(raw, |ui| app.frame(ui));
+        let mut out = self.ctx.run_ui(raw, |ui| {
+            app.run_logic(ui.ctx());
+            app.frame(ui)
+        });
         out.textures_delta.clear();
         let mut found = Vec::new();
         for c in &out.shapes {
@@ -208,7 +223,10 @@ impl Driver {
             ..Default::default()
         };
         let app = &mut self.app;
-        let mut out = self.ctx.run_ui(raw, |ui| app.frame(ui));
+        let mut out = self.ctx.run_ui(raw, |ui| {
+            app.run_logic(ui.ctx());
+            app.frame(ui)
+        });
         out.textures_delta.clear();
         let mut found = Vec::new();
         for c in &out.shapes {
@@ -3621,4 +3639,32 @@ mod formula_tests {
     }
 
     const STRATEGY: &str = "//@version=6\nstrategy(\"EMA Cross\", overlay=true)\nf = ta.ema(close, input.int(9, \"Fast\"))\ns = ta.ema(close, input.int(21, \"Slow\"))\nif ta.crossover(f, s)\n    strategy.entry(\"Long\", strategy.long)\nif ta.crossunder(f, s)\n    strategy.entry(\"Short\", strategy.short)\n";
+}
+
+#[cfg(test)]
+mod hidden {
+    use super::Driver;
+    use std::time::{Duration, Instant};
+
+    /// While the window is minimized eframe draws nothing and runs only the
+    /// logic pass: prices still reach the chart (and alerts see them), so
+    /// nothing piles up for the window's return.
+    #[test]
+    fn prices_keep_coming_with_only_the_logic_pass() {
+        let mut d = Driver::new("hidden-logic");
+        for _ in 0..3 {
+            d.frame(vec![]);
+        }
+        let ctx = d.ctx.clone();
+        let before = d.app.chart.moved_ago();
+        let deadline = Instant::now() + Duration::from_secs(20);
+        loop {
+            d.app.run_logic(&ctx);
+            if d.app.chart.moved_ago() < before {
+                break;
+            }
+            assert!(Instant::now() < deadline, "no price arrived without frames");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
 }
