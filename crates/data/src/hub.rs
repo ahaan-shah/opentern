@@ -1938,6 +1938,8 @@ pub const SEARCH_ALL: u64 = 1 << 40;
 /// (but not more than every half hour) once a search found a new coin.
 const LISTS_DAY: i64 = 86_400_000;
 const LISTS_SOON: i64 = 1_800_000;
+/// When OANDA's account instrument list was last fetched.
+const OANDA_AT: &str = "symbols_oanda_at";
 
 /// Binance pairs worth asking about when a search found no coin for `q`:
 /// the query as a pair, and its USDT pair. Nothing for queries that can't
@@ -2085,6 +2087,38 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String)>, out: Out
         });
     };
     refresh(&cache, LISTS_DAY);
+    // OANDA has no public list: the account's own instruments (forex and
+    // metals) are fetched with its key, and again when the key changes.
+    let refresh_oanda = |cache: &Option<Cache>, within: i64| {
+        let Some((token, account, live)) = creds().read().unwrap_or_else(|e| e.into_inner()).oanda.clone() else {
+            return;
+        };
+        let stale = cache.as_ref().is_some_and(|c| {
+            c.meta(OANDA_AT)
+                .and_then(|t| t.parse::<i64>().ok())
+                .is_none_or(|t| crate::provider::now_ms() - t > within)
+        });
+        if !stale || demo {
+            return;
+        }
+        let dir = dir.clone();
+        let fresh_tx = fresh_tx.clone();
+        let _ = std::thread::Builder::new().name("oanda-symbols".into()).spawn(move || {
+            let mine = Some((token.clone(), account.clone(), live));
+            if let Ok(c) = Cache::open(&dir)
+                && let Ok(list) = crate::oanda::Oanda::new(&token, &account, live).instruments()
+                // Another key was saved while this was fetching: its own
+                // thread will write the list, so don't put back the old one.
+                && creds().read().unwrap_or_else(|e| e.into_inner()).oanda.clone() == mine
+                && c.save_symbols("oanda", &list).is_ok()
+            {
+                let _ = c.set_meta(OANDA_AT, &crate::provider::now_ms().to_string());
+                let _ = fresh_tx.try_send(());
+            }
+        });
+    };
+    refresh_oanda(&cache, LISTS_DAY);
+    let mut oanda_seen = creds().read().unwrap_or_else(|e| e.into_inner()).oanda.clone();
     let mut checked = std::time::Instant::now();
     // Coins asked of Binance that it didn't have, and when.
     let mut missed: HashMap<String, std::time::Instant> = HashMap::new();
@@ -2177,11 +2211,19 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String)>, out: Out
     let mut busy = false;
     let mut waiting: Option<Waiting> = None;
     let mut queue: std::collections::VecDeque<(u64, String)> = Default::default();
+    // The last search answered, to answer again when a list arrives (the
+    // results just shown were computed without it).
+    let mut last: Option<(u64, String)> = None;
     loop {
         crossbeam_channel::select! {
             recv(rx) -> r => {
                 let Ok(r) = r else { break };
                 queue.push_back(r);
+            }
+            recv(fresh_rx) -> f => {
+                let Ok(()) = f else { continue };
+                known = load(&cache);
+                queue.extend(last.clone());
             }
             recv(net_rx) -> j => {
                 let Ok(j) = j else { continue };
@@ -2241,11 +2283,20 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String)>, out: Out
             if checked.elapsed() > std::time::Duration::from_secs(600) {
                 checked = std::time::Instant::now();
                 refresh(&cache, LISTS_DAY);
+                refresh_oanda(&cache, LISTS_DAY);
+            }
+            // A key added or changed while the window is open: fetch OANDA's
+            // instruments now, not tomorrow.
+            let oanda_now = creds().read().unwrap_or_else(|e| e.into_inner()).oanda.clone();
+            if oanda_now != oanda_seen {
+                oanda_seen = oanda_now;
+                refresh_oanda(&cache, 0);
             }
             if fresh_rx.try_recv().is_ok() {
                 known = load(&cache);
             }
             let (seq, query) = req;
+            last = Some((seq, query.clone()));
             if crate::expr::is_expr(&query) {
                 // A formula: offer it as the first result.
                 let results = crate::expr::symbol(&query, &known).into_iter().collect();

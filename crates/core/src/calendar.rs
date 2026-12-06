@@ -175,7 +175,10 @@ impl Market {
             "TSX" => Market::Exchange(Venue::Toronto),
             "BMFBOVESPA" => Market::Exchange(Venue::SaoPaulo),
             "NSE" | "BSE" => Market::India,
-            "FX" | "OANDA" => Market::Forex,
+            "FX" => Market::Forex,
+            // OANDA's forex and CFDs trade with forex; its coins round the clock.
+            "OANDA" if kind == AssetKind::Crypto => Market::Crypto,
+            "OANDA" => Market::Forex,
             // Commodity futures trade nearly round the clock, Sunday evening
             // to Friday evening New York, like forex.
             // So do the stock index ones (E-minis).
