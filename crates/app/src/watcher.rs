@@ -1,5 +1,6 @@
 //! Watches alerts with no chart: a data session per (symbol, interval) an
-//! alert needs, and each plot or script alert's study run on those bars.
+//! alert needs (each symbol of a watchlist alert's list), and each plot or
+//! script alert's study run on those bars, per symbol.
 //! The app uses it for alerts whose symbol or study isn't on the chart;
 //! the background process (`opentern --daemon`) for every alert. Nothing
 //! here touches the UI.
@@ -14,7 +15,7 @@ use std::path::PathBuf;
 
 /// What an alert sees now.
 pub enum Probe {
-    /// (value, level, bar time) for price, line and plot alerts.
+    /// (value, level, bar time) for price, line, plot and move alerts.
     Values(f64, f64, i64),
     /// Script alerts: every (bar time, message, alertcondition title) the
     /// script raised, and the forming bar's time.
@@ -51,13 +52,23 @@ struct Run {
 
 pub struct Watcher {
     feeds: HashMap<String, Feed>,
-    runs: HashMap<i64, Run>,
+    /// Each alert's study, per symbol it watches.
+    runs: HashMap<(i64, String), Run>,
     scripts: PathBuf,
 }
 
-/// The data an alert needs: its symbol on its interval.
-fn feed_key(a: &Alert) -> String {
-    format!("{}|{}", a.symbol, a.tf)
+/// The data an alert needs for one symbol: that symbol on its interval.
+fn feed_key(symbol: &str, tf: &str) -> String {
+    format!("{symbol}|{tf}")
+}
+
+/// The symbols an alert watches, with their details: its own, or every
+/// one in its watchlist.
+pub fn targets(a: &Alert) -> Vec<Symbol> {
+    match &a.list {
+        Some(l) => l.symbols.clone(),
+        None => vec![a.sym.clone().unwrap_or_else(|| Symbol::bare(&a.symbol))],
+    }
 }
 
 impl Watcher {
@@ -83,8 +94,9 @@ impl Watcher {
         for a in alerts {
             ids.push(a.id);
             let Some(tf) = Timeframe::parse(&a.tf) else { continue };
-            let sym = a.sym.clone().unwrap_or_else(|| Symbol::bare(&a.symbol));
-            wanted.entry(feed_key(a)).or_insert((sym, tf));
+            for sym in targets(a) {
+                wanted.entry(feed_key(&sym.id, &a.tf)).or_insert((sym, tf));
+            }
         }
         self.feeds.retain(|k, f| {
             let keep = wanted.contains_key(k);
@@ -119,7 +131,7 @@ impl Watcher {
                 },
             );
         }
-        self.runs.retain(|id, _| ids.contains(id));
+        self.runs.retain(|(id, _), _| ids.contains(id));
     }
 
     /// Takes the hub events meant for its sessions; hands back the rest.
@@ -168,14 +180,24 @@ impl Watcher {
             .map(|b| b.close)
     }
 
-    /// A study's error, if its alert's study couldn't be built.
+    /// A study's error, if its alert's study couldn't be built (for any
+    /// of its symbols).
     pub fn error(&self, id: i64) -> Option<&str> {
-        self.runs.get(&id).and_then(|r| r.error.as_deref())
+        self.runs
+            .iter()
+            .find(|((a, _), r)| *a == id && r.error.is_some())
+            .and_then(|(_, r)| r.error.as_deref())
     }
 
-    /// What the alert sees now.
+    /// What the alert sees now (on its own symbol).
     pub fn probe(&mut self, a: &Alert, now: i64) -> Probe {
-        let Some(f) = self.feeds.get(&feed_key(a)) else {
+        let symbol = a.symbol.clone();
+        self.probe_on(a, &symbol, now)
+    }
+
+    /// What the alert sees now on `symbol` (one of a watchlist alert's).
+    pub fn probe_on(&mut self, a: &Alert, symbol: &str, now: i64) -> Probe {
+        let Some(f) = self.feeds.get(&feed_key(symbol, &a.tf)) else {
             return Probe::Nothing;
         };
         let Some(last) = f.bars.last() else {
@@ -188,9 +210,23 @@ impl Watcher {
                 Some(l) => Probe::Values(price, l, bucket),
                 None => Probe::Nothing,
             },
+            Condition::Move { .. } => {
+                let closes: Vec<f64> = f
+                    .bars
+                    .iter()
+                    .rev()
+                    .take(a.condition.move_bars() + 1)
+                    .rev()
+                    .map(|b| b.close)
+                    .collect();
+                match a.condition.move_from(&closes) {
+                    Some((v, l)) => Probe::Values(v, l, bucket),
+                    None => Probe::Nothing,
+                }
+            }
             Condition::Plot { plot, value, .. } => {
                 let (plot, value) = (*plot, *value);
-                let Some(inst) = self.run(a) else {
+                let Some(inst) = self.run(a, symbol) else {
                     return Probe::Nothing;
                 };
                 match inst.out.plots.get(plot).and_then(|p| p.last()) {
@@ -199,7 +235,7 @@ impl Watcher {
                 }
             }
             Condition::Script { .. } => {
-                let Some(inst) = self.run(a) else {
+                let Some(inst) = self.run(a, symbol) else {
                     return Probe::Nothing;
                 };
                 script_alerts(inst).map_or(Probe::Nothing, |list| Probe::Script(list, bucket))
@@ -209,12 +245,13 @@ impl Watcher {
 
     /// The alert's study, built on first use and brought up to date with
     /// its feed.
-    fn run(&mut self, a: &Alert) -> Option<&Instance> {
+    fn run(&mut self, a: &Alert, symbol: &str) -> Option<&Instance> {
         let spec = a.study_spec.as_ref()?;
-        let fk = feed_key(a);
+        let fk = feed_key(symbol, &a.tf);
         let f = self.feeds.get(&fk)?;
         let key = format!("{fk}|{}|{}", spec.id, spec.inputs);
-        let stale = self.runs.get(&a.id).is_none_or(|r| r.key != key);
+        let rk = (a.id, symbol.to_string());
+        let stale = self.runs.get(&rk).is_none_or(|r| r.key != key);
         if stale {
             let built = build(&self.scripts, &spec.id, &spec.inputs, &f.symbol);
             let (inst, error) = match built {
@@ -225,7 +262,7 @@ impl Watcher {
                 }
             };
             self.runs.insert(
-                a.id,
+                rk.clone(),
                 Run {
                     key,
                     inst,
@@ -236,7 +273,7 @@ impl Watcher {
                 },
             );
         }
-        let r = self.runs.get_mut(&a.id)?;
+        let r = self.runs.get_mut(&rk)?;
         let inst = r.inst.as_mut()?;
         let last_forming = !crate::strategy::is_pine_strategy(inst)
             || crate::strategy::last_bar_forming(&f.symbol, f.tf, &f.bars, false);

@@ -2,7 +2,7 @@
 //! (Inputs / Style / Visibility), Chart settings, and naming a template.
 
 use crate::i18n::{tr, trf};
-mod alert;
+pub(crate) mod alert;
 mod chart_settings;
 pub mod color;
 mod indicators;

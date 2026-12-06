@@ -87,13 +87,24 @@ pub struct Delivery {
     pub email: Option<EmailTo>,
 }
 
+/// An alert that fired: its place in the list, a script's message (else
+/// empty), and for a watchlist alert the symbol it fired on.
+pub struct Hit {
+    pub i: usize,
+    pub message: String,
+    pub symbol: Option<String>,
+}
+
 pub struct Alerts {
     pub list: Vec<(Alert, Watch)>,
     pub log: Vec<Fired>,
-    /// Last values fed per alert (only new values are fed).
-    fed: HashMap<i64, (f64, f64, i64)>,
-    /// Script alerts already seen, per alert: (bar time, message).
-    seen: HashMap<i64, HashSet<(i64, String)>>,
+    /// Last values fed per alert and symbol (only new values are fed).
+    fed: HashMap<(i64, String), (f64, f64, i64)>,
+    /// A watchlist alert's memory for each of its symbols (the list's own
+    /// `Watch` is for single-symbol alerts).
+    subs: HashMap<(i64, String), Watch>,
+    /// Script alerts already seen, per alert and symbol: (bar time, message).
+    seen: HashMap<(i64, String), HashSet<(i64, String)>>,
     tx: Option<Sender<Delivery>>,
     delivery: Option<std::thread::JoinHandle<()>>,
     /// Alerts whose symbol or study isn't on the chart.
@@ -213,6 +224,7 @@ impl Alerts {
             list,
             log,
             fed: HashMap::new(),
+            subs: HashMap::new(),
             seen: HashMap::new(),
             tx,
             delivery,
@@ -245,28 +257,45 @@ impl Alerts {
         match store.save_alert(a.id, &json) {
             Ok(id) => {
                 a.id = id;
+                // Firing saves it too (its count): what it watches is the
+                // same then, and it keeps its memory, or "once per bar"
+                // fired again on the next price. An edit, or a resume,
+                // starts it afresh.
+                let same = |x: &Alert| {
+                    x.condition == a.condition
+                        && x.freq == a.freq
+                        && x.tf == a.tf
+                        && x.symbol == a.symbol
+                        && x.list == a.list
+                        && x.active == a.active
+                };
                 match self.list.iter_mut().find(|(x, _)| x.id == id) {
-                    Some(slot) => *slot = (a, Watch::default()),
+                    Some((x, _)) if same(x) => *x = a,
+                    Some(slot) => {
+                        *slot = (a, Watch::default());
+                        self.fed.retain(|k, _| k.0 != id);
+                        self.seen.retain(|k, _| k.0 != id);
+                        self.subs.retain(|k, _| k.0 != id);
+                    }
                     None => self.list.push((a, Watch::default())),
                 }
-                self.fed.remove(&id);
-                self.seen.remove(&id);
             }
             Err(e) => crate::diag::crumb(format!("couldn't save an alert: {e}")),
         }
     }
 
-    /// Feeds every active alert what it sees now (`probe`) and returns the
-    /// ones that fire, with a script's message if it has one. Expired
-    /// alerts are switched off and saved.
+    /// Feeds every active alert what it sees now (`probe`; a watchlist
+    /// alert asks the watcher for each of its symbols) and returns the ones
+    /// that fire, with a script's message if it has one. Expired alerts are
+    /// switched off and saved.
     pub fn evaluate(
         &mut self,
         store: &mut opentern_core::Store,
         mut probe: impl FnMut(&Alert, &mut crate::watcher::Watcher, i64) -> crate::watcher::Probe,
-    ) -> Vec<(usize, String)> {
+    ) -> Vec<Hit> {
         use crate::watcher::Probe;
         let now = now_ms();
-        let mut fire: Vec<(usize, String)> = Vec::new();
+        let mut fire: Vec<Hit> = Vec::new();
         let mut expired = Vec::new();
         for i in 0..self.list.len() {
             let a = &self.list[i].0;
@@ -277,40 +306,67 @@ impl Alerts {
                 expired.push(i);
                 continue;
             }
-            match probe(a, &mut self.watcher, now) {
-                Probe::Nothing => {}
-                Probe::Script(raised, forming) => {
-                    let Condition::Script { title, .. } = &a.condition else {
-                        continue;
-                    };
-                    let id = a.id;
-                    let close_only = a.freq == Freq::OncePerBarClose;
-                    let first = !self.seen.contains_key(&id);
-                    let seen = self.seen.entry(id).or_default();
-                    for (time, message, al_title) in raised {
-                        let wanted = match title {
-                            Some(t) => &al_title == t,
-                            None => al_title.is_empty(),
+            let id = a.id;
+            // (symbol, what it sees): one for a plain alert, one per symbol
+            // for a watchlist alert.
+            let seen_now: Vec<(Option<String>, Probe)> = match &a.list {
+                None => vec![(None, probe(a, &mut self.watcher, now))],
+                Some(l) => {
+                    let a = a.clone();
+                    l.symbols
+                        .iter()
+                        .map(|s| (Some(s.id.clone()), self.watcher.probe_on(&a, &s.id, now)))
+                        .collect()
+                }
+            };
+            for (symbol, p) in seen_now {
+                let key = (id, symbol.clone().unwrap_or_default());
+                match p {
+                    Probe::Nothing => {}
+                    Probe::Script(raised, forming) => {
+                        let a = &self.list[i].0;
+                        let Condition::Script { title, .. } = &a.condition else {
+                            continue;
                         };
-                        if !wanted || (close_only && time >= forming) {
+                        let close_only = a.freq == Freq::OncePerBarClose;
+                        let first = !self.seen.contains_key(&key);
+                        let seen = self.seen.entry(key).or_default();
+                        for (time, message, al_title) in raised {
+                            let wanted = match title {
+                                Some(t) => &al_title == t,
+                                None => al_title.is_empty(),
+                            };
+                            if !wanted || (close_only && time >= forming) {
+                                continue;
+                            }
+                            // Alerts from history don't fire when the alert is
+                            // made or the app starts; only new ones do.
+                            if seen.insert((time, message.clone())) && !first {
+                                fire.push(Hit {
+                                    i,
+                                    message,
+                                    symbol: symbol.clone(),
+                                });
+                            }
+                        }
+                    }
+                    Probe::Values(v, l, b) => {
+                        if self.fed.get(&key) == Some(&(v, l, b)) {
                             continue;
                         }
-                        // Alerts from history don't fire when the alert is
-                        // made or the app starts; only new ones do.
-                        if seen.insert((time, message.clone())) && !first {
-                            fire.push((i, message));
+                        self.fed.insert(key.clone(), (v, l, b));
+                        let (a, w) = &mut self.list[i];
+                        let w = match symbol {
+                            None => w,
+                            Some(_) => self.subs.entry(key).or_default(),
+                        };
+                        if w.feed(a, v, l, now, b) {
+                            fire.push(Hit {
+                                i,
+                                message: String::new(),
+                                symbol,
+                            });
                         }
-                    }
-                }
-                Probe::Values(v, l, b) => {
-                    let id = a.id;
-                    if self.fed.get(&id) == Some(&(v, l, b)) {
-                        continue;
-                    }
-                    self.fed.insert(id, (v, l, b));
-                    let (a, w) = &mut self.list[i];
-                    if w.feed(a, v, l, now, b) {
-                        fire.push((i, String::new()));
                     }
                 }
             }
@@ -320,12 +376,23 @@ impl Alerts {
             a.active = false;
             self.save(store, a);
         }
+        // An "only once" watchlist alert stops at its first symbol.
+        let mut once = HashSet::new();
+        fire.retain(|h| self.list[h.i].0.freq != Freq::Once || once.insert(h.i));
         fire
     }
 
-    /// Fires alert `i`: counts it, logs it, and sends it where it asks.
-    /// `price` fills `{{close}}`; a script's own message wins.
-    pub fn fire(&mut self, store: &mut opentern_core::Store, i: usize, price: f64, script_message: String) -> Fired {
+    /// Fires alert `i` (on `symbol`, for a watchlist alert): counts it,
+    /// logs it, and sends it where it asks. `price` fills `{{close}}`; a
+    /// script's own message wins.
+    pub fn fire(
+        &mut self,
+        store: &mut opentern_core::Store,
+        i: usize,
+        price: f64,
+        script_message: String,
+        symbol: Option<&str>,
+    ) -> Fired {
         let now = now_ms();
         let a = &mut self.list[i].0;
         a.fired += 1;
@@ -333,7 +400,12 @@ impl Alerts {
         if a.freq == Freq::Once {
             a.active = false;
         }
-        let a = a.clone();
+        let saved = a.clone();
+        let mut a = a.clone();
+        let list = a.list.as_ref().map(|l| l.name.clone());
+        if let Some(s) = symbol {
+            a.symbol = s.to_string();
+        }
         let ticker = a.symbol.rsplit(':').next().unwrap_or(&a.symbol).to_string();
         let exchange = a.symbol.split_once(':').map(|x| x.0).unwrap_or("").to_string();
         let time = jiff::Timestamp::from_millisecond(now)
@@ -352,10 +424,10 @@ impl Alerts {
         } else {
             message.clone()
         };
-        let name = if a.name.is_empty() {
-            ticker.clone()
-        } else {
-            a.name.clone()
+        let name = match (&list, a.name.is_empty()) {
+            (_, false) => a.name.clone(),
+            (Some(l), true) => format!("{ticker} · {l}"),
+            (None, true) => ticker.clone(),
         };
         let f = Fired {
             alert_id: a.id,
@@ -389,7 +461,7 @@ impl Alerts {
                 email,
             });
         }
-        self.save(store, a);
+        self.save(store, saved);
         f
     }
 }
@@ -409,6 +481,17 @@ pub(crate) fn condition(c: &Condition) -> String {
         Condition::Plot { title, op: o, .. } => trf!("{title} {} the price", op(o)),
         Condition::Script { study, title: None, .. } => trf!("{study}: any alert() call"),
         Condition::Script { .. } => c.summary(),
+        Condition::Move { dir, pct, bars } => moved(*dir, *pct, *bars),
+    }
+}
+
+/// A move as people read it: "Moving up 5% in 3 bars".
+fn moved(dir: opentern_engine::alerts::Dir, pct: f64, bars: u32) -> String {
+    let dir = tr(dir.name());
+    if bars == 1 {
+        trf!("{dir} {}% in 1 bar", num(pct))
+    } else {
+        trf!("{dir} {}% in {bars} bars", num(pct))
     }
 }
 
@@ -435,6 +518,7 @@ fn condition_on(ticker: &str, c: &Condition) -> String {
         Condition::Plot { title, op: o, .. } => trf!("{ticker} {title} {} the price", op(o)),
         Condition::Script { study, title: None, .. } => trf!("{ticker} {study}: any alert() call"),
         Condition::Script { .. } => format!("{ticker} {}", c.summary()),
+        Condition::Move { dir, pct, bars } => format!("{ticker} {}", moved(*dir, *pct, *bars).to_lowercase()),
     }
 }
 
@@ -659,13 +743,16 @@ impl App {
     /// Whether the active chart can answer for this alert itself: its
     /// symbol, and (plot and script alerts) its study.
     fn on_chart(&self, a: &Alert) -> bool {
-        if a.symbol != self.chart.symbol.id {
+        if a.list.is_some() || a.symbol != self.chart.symbol.id {
             return false;
         }
         match &a.condition {
             Condition::Plot { uid, .. } | Condition::Script { uid, .. } => {
                 self.chart.studies.iter().any(|s| s.uid == *uid)
             }
+            // Counted in the alert's own bars: the chart's, when it shows
+            // that interval and isn't replaying.
+            Condition::Move { .. } => a.tf == self.chart.tf.label() && !self.chart.replaying(),
             _ => true,
         }
     }
@@ -711,6 +798,13 @@ impl App {
                     None => Probe::Nothing,
                 }
             }
+            Condition::Move { .. } => {
+                let closes = self.chart.raw_closes(a.condition.move_bars() + 1);
+                match a.condition.move_from(&closes) {
+                    Some((v, l)) => Probe::Values(v, l, b),
+                    None => Probe::Nothing,
+                }
+            }
             Condition::Script { uid, .. } => {
                 let forming = self.chart.bars.last().map(|b| b.time).unwrap_or(i64::MAX);
                 self.chart
@@ -723,10 +817,40 @@ impl App {
         }
     }
 
+    /// Watchlist alerts follow their list: a symbol added or removed there
+    /// is watched or dropped (saved, for the background process). A list
+    /// that's gone or renamed leaves its alert's symbols as they were.
+    fn follow_lists(&mut self) {
+        let mut changed = Vec::new();
+        for (a, _) in &self.alerts.list {
+            let Some(l) = &a.list else { continue };
+            let Some(w) = self.watchlists.iter().find(|w| w.name == l.name) else {
+                continue;
+            };
+            // Compared by id first: this runs every logic pass.
+            let ids = w.items.iter().filter_map(|i| match i {
+                crate::watchlists::Item::Symbol(s) => Some(s.id.as_str()),
+                _ => None,
+            });
+            let max = crate::dialogs::alert::MAX_LIST;
+            if !ids.take(max).eq(l.symbols.iter().map(|s| s.id.as_str())) {
+                let mut a = a.clone();
+                if let Some(l) = &mut a.list {
+                    l.symbols = w.symbols().into_iter().take(max).collect();
+                }
+                changed.push(a);
+            }
+        }
+        for a in changed {
+            self.alerts.save(&mut self.store, a);
+        }
+    }
+
     /// Every frame: checks alerts against new values and fires them. The
     /// chart answers for alerts on its symbol and studies; the watcher
     /// follows the rest (other symbols, studies no longer on the chart).
     pub(crate) fn poll_alerts(&mut self) {
+        self.follow_lists();
         let off: Vec<Alert> = self
             .alerts
             .list
@@ -754,18 +878,20 @@ impl App {
                 Some(p) => p,
                 None => w.probe(a, now),
             });
-        for (i, msg) in fire {
-            self.fire_alert(i, msg);
+        for h in fire {
+            self.fire_alert(h.i, h.message, h.symbol);
         }
     }
 
-    fn fire_alert(&mut self, i: usize, script_message: String) {
-        let symbol = self.alerts.list[i].0.symbol.clone();
+    fn fire_alert(&mut self, i: usize, script_message: String, on: Option<String>) {
+        let symbol = on.clone().unwrap_or_else(|| self.alerts.list[i].0.symbol.clone());
         let price = self
             .last_price(&symbol)
             .or_else(|| self.alerts.watcher.price(&symbol))
             .unwrap_or(f64::NAN);
-        let f = self.alerts.fire(&mut self.store, i, price, script_message);
+        let f = self
+            .alerts
+            .fire(&mut self.store, i, price, script_message, on.as_deref());
         let body = shown(&f.symbol, &f.message);
         self.notify(crate::icons::ph::ALARM, &f.name, &body, None);
         self.egui_ctx.request_repaint();
@@ -1057,6 +1183,112 @@ mod tests {
     }
 
     use super::*;
+
+    /// An alert that fired keeps its memory: "once per bar" means once,
+    /// though firing saves it (its count).
+    #[test]
+    fn once_per_bar_fires_once_even_after_saving() {
+        let dir = std::env::temp_dir().join(format!("opentern-alerts-once-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut store = opentern_core::Store::open(&dir).unwrap();
+        let mut alerts = Alerts::load(&store, dir.join("scripts"));
+        alerts.save(
+            &mut store,
+            Alert {
+                symbol: "TEST:X".into(),
+                tf: "1h".into(),
+                condition: Condition::Price {
+                    op: opentern_engine::alerts::Op::GreaterThan,
+                    value: 10.0,
+                },
+                freq: Freq::OncePerBar,
+                ..Alert::default()
+            },
+        );
+        let bar = bucket("1h", now_ms());
+        let mut fired = 0;
+        for price in [11.0, 11.5, 12.0, 12.5] {
+            for h in alerts.evaluate(&mut store, |_, _, _| crate::watcher::Probe::Values(price, 10.0, bar)) {
+                alerts.fire(&mut store, h.i, price, h.message, None);
+                fired += 1;
+            }
+        }
+        assert_eq!(fired, 1, "fired again in the same bar");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A watchlist alert on a change in %: each symbol is watched on its
+    /// own, and only the one that moved fires, named in the log.
+    #[test]
+    fn a_watchlist_alert_fires_per_symbol() {
+        use opentern_core::{Bar, Symbol};
+        use opentern_engine::alerts::{Dir, ListTarget};
+        let dir = std::env::temp_dir().join(format!("opentern-alerts-list-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut store = opentern_core::Store::open(&dir).unwrap();
+        let mut alerts = Alerts::load(&store, dir.join("scripts"));
+        let syms = vec![Symbol::bare("TEST:AAA"), Symbol::bare("TEST:BBB")];
+        alerts.save(
+            &mut store,
+            Alert {
+                tf: "1D".into(),
+                condition: Condition::Move {
+                    dir: Dir::Up,
+                    pct: 5.0,
+                    bars: 1,
+                },
+                freq: Freq::OncePerBar,
+                list: Some(ListTarget {
+                    name: "Mine".into(),
+                    symbols: syms.clone(),
+                }),
+                ..Alert::default()
+            },
+        );
+        let sent = std::cell::RefCell::new(Vec::new());
+        let list: Vec<Alert> = alerts.list.iter().map(|(a, _)| a.clone()).collect();
+        alerts.watcher.sync(list.iter(), &|r| sent.borrow_mut().push(r));
+        let sessions: Vec<(u64, String)> = sent
+            .borrow()
+            .iter()
+            .filter_map(|r| match r {
+                opentern_data::Request::Open { chart, symbol, .. } => Some((*chart, symbol.id.clone())),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(sessions.len(), 2, "a session per symbol");
+        let day = 86_400_000;
+        let now = now_ms() / day * day;
+        let bar = |t: i64, c: f64| Bar {
+            time: t,
+            open: c,
+            high: c,
+            low: c,
+            close: c,
+            volume: 1.0,
+        };
+        for (session, id) in &sessions {
+            // AAA up 8% today, BBB up 1%.
+            let today = if id == "TEST:AAA" { 108.0 } else { 101.0 };
+            alerts.watcher.apply(opentern_data::Event::Bars {
+                chart: *session,
+                bars: vec![bar(now - day, 100.0), bar(now, today)],
+                complete: true,
+            });
+        }
+        let hits = alerts.evaluate(&mut store, |a, w, now| w.probe(a, now));
+        let on: Vec<_> = hits.iter().map(|h| h.symbol.clone()).collect();
+        assert_eq!(on, [Some("TEST:AAA".to_string())]);
+        let f = alerts.fire(&mut store, hits[0].i, 108.0, String::new(), hits[0].symbol.as_deref());
+        assert_eq!(f.symbol, "TEST:AAA");
+        assert!(f.message.starts_with("AAA — Moving up 5%"), "{}", f.message);
+        // The alert itself still covers the whole list.
+        assert!(alerts.list[0].0.symbol.is_empty());
+        assert_eq!(alerts.list[0].0.list.as_ref().unwrap().symbols.len(), 2);
+        // Once per bar: not again today.
+        assert!(alerts.evaluate(&mut store, |a, w, now| w.probe(a, now)).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn buckets() {

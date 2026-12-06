@@ -1506,6 +1506,13 @@ impl Chart {
         self.moved.map(|m| m.elapsed())
     }
 
+    /// The last `n` closes as they traded (before Heikin Ashi, Renko and
+    /// the like reshape the bars).
+    pub fn raw_closes(&self, n: usize) -> Vec<f64> {
+        let k = self.raw.len().saturating_sub(n);
+        self.raw[k..].iter().map(|b| b.close).collect()
+    }
+
     pub fn last_price(&self) -> Option<f64> {
         (!self.replaying()).then(|| self.raw.last().map(|b| b.close)).flatten()
     }
