@@ -48,6 +48,12 @@ pub struct Measure {
 
 impl DrawUi {
     /// A drawing is being placed or dragged, or a measure is under way.
+    /// Shows a drawing as if it were being dragged by its body (for
+    /// screenshots, `OPENTERN_STILL=position:drag`), until the next drag.
+    pub fn hold_for_still(&mut self, id: u64, at: Anchor) {
+        self.drag = Some((id, Part::Body, at));
+    }
+
     /// The drawing being dragged, while the button is down.
     pub fn dragging(&self) -> Option<u64> {
         self.drag.map(|(id, _, _)| id)
