@@ -78,6 +78,7 @@ impl App {
             active: 0,
             cells: None,
             charts: vec![c.state()],
+            windows: Vec::new(),
         };
         let set = LayoutSet::one(state);
         let json = serde_json::to_string(&set).unwrap_or_default();

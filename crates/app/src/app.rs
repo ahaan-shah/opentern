@@ -795,6 +795,8 @@ impl App {
                 }
             } else if part == "measure" {
                 self.still_measure = true;
+            } else if part == "window" {
+                self.open_chart_window();
             } else if part == "price-menu" {
                 self.still_price_menu = true;
             } else if part == "fib" || part == "fib:levels" {
@@ -1627,6 +1629,7 @@ impl App {
             Alert(f64),
             Drawings,
             Studies,
+            Window,
             Settings,
         }
         let mut pick = None;
@@ -1717,6 +1720,9 @@ impl App {
                         pick = Some(Pick::Studies);
                     }
                     w::menu_rule(ui, &t);
+                    if w::menu_item(ui, &t, Some(ph::ARROW_SQUARE_OUT), tr("Open in new window"), "", false).clicked() {
+                        pick = Some(Pick::Window);
+                    }
                     if w::menu_item(ui, &t, Some(ph::GEAR_SIX), tr("Chart settings"), "", false).clicked() {
                         pick = Some(Pick::Settings);
                     }
@@ -1756,6 +1762,7 @@ impl App {
                     self.chart.remove_study(uid);
                 }
             }
+            Some(Pick::Window) => self.open_chart_window(),
             Some(Pick::Settings) => {
                 self.modal = Some(Modal::ChartSettings(crate::dialogs::ChartSettings::new(self)));
             }
@@ -2090,6 +2097,7 @@ impl App {
                         active: 0,
                         cells: None,
                         charts: vec![st],
+                        windows: Vec::new(),
                     }),
                 });
             }
@@ -2106,6 +2114,7 @@ impl App {
                             active: 0,
                             cells: None,
                             charts: vec![st],
+                            windows: Vec::new(),
                         }),
                     });
                 }
@@ -2518,7 +2527,7 @@ impl App {
 
     /// TradingView's keys: start typing for symbol search, `/` for
     /// indicators, Alt+R to reset the chart.
-    fn shortcuts(&mut self, ctx: &egui::Context) {
+    pub(crate) fn shortcuts(&mut self, ctx: &egui::Context) {
         if self.modal.is_none()
             && self.study_menu.is_none()
             && ctx.input(|i| i.key_pressed(egui::Key::Escape))
@@ -2814,11 +2823,22 @@ impl App {
         }
         self.updater.launch_check(&ctx, self.store.settings().check_updates);
         self.claude_note_click(&ctx);
+        // Menus and dialogs show in the window they were opened from (this
+        // one, or a chart's own window).
+        let had = self.overlay_open();
         self.shortcuts(&ctx);
         self.shell(ui);
-        self.drawing_bar(&ctx);
+        if !had && self.overlay_open() {
+            self.multi.overlay_in = egui::ViewportId::ROOT;
+        }
+        let here = self.overlays_here(egui::ViewportId::ROOT) || !self.overlay_open();
+        if !self.active_in_window() {
+            self.drawing_bar(&ctx);
+        }
         self.favorite_toolbar(&ctx);
-        self.modal(&ctx);
+        if here {
+            self.modal(&ctx);
+        }
         if let Some((custom, mut c)) = self.still_colors {
             let t = self.t();
             egui::Area::new(egui::Id::new("still-colors"))
@@ -2834,13 +2854,28 @@ impl App {
         self.proxy_notice();
         self.note_toasts(&ctx);
         self.poll_snapshot(&ctx);
-        self.study_menu(&ctx);
-        self.compare_menu(&ctx);
-        self.price_menu(&ctx);
-        self.alert_line_menu(&ctx);
-        self.chart_menu(&ctx);
-        self.scale_menu(&ctx);
+        if here {
+            self.menus(&ctx);
+        }
         self.onboarding_overlay(&ctx);
+        self.chart_windows(&ctx);
+    }
+
+    /// The menus that open on a chart (its right-click menu, a study's,
+    /// the price scale's and the like).
+    fn menus(&mut self, ctx: &egui::Context) {
+        self.study_menu(ctx);
+        self.compare_menu(ctx);
+        self.price_menu(ctx);
+        self.alert_line_menu(ctx);
+        self.chart_menu(ctx);
+        self.scale_menu(ctx);
+    }
+
+    /// A chart window's dialogs and menus (see `windows.rs`).
+    pub(crate) fn overlays(&mut self, ctx: &egui::Context) {
+        self.modal(ctx);
+        self.menus(ctx);
     }
 
     /// Everything that isn't drawing: data, scripts, strategies, alerts

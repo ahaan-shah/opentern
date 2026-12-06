@@ -72,6 +72,7 @@ mod watcher;
 mod watchlists;
 mod whatsnew;
 mod widgets;
+mod windows;
 mod workspaces;
 
 use opentern_core::Store;
