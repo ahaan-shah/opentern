@@ -956,6 +956,20 @@ pub fn option_value<V: PartialEq>(
     resp
 }
 
+/// Our own flag (a notched banner, as on watchlist rows), for an icon slot
+/// that takes a glyph: `paint_icon` draws it.
+pub const FLAG_ICON: &str = "\u{E000}flag";
+
+/// An icon glyph in its outline weight, `size` like the font size;
+/// `FLAG_ICON` is drawn as our flag's outline.
+pub fn paint_icon(p: &egui::Painter, at: egui::Pos2, icon: &str, size: f32, color: Color32) {
+    if icon == FLAG_ICON {
+        crate::watchlists::paint_flag_outline(p, at, size * 0.85, color);
+    } else {
+        p.text(at, Align2::CENTER_CENTER, icon, theme::regular(size), color);
+    }
+}
+
 /// A menu row: icon, label, and an optional muted hint on the right (a
 /// shortcut, a count). `selected` shows it in the accent colour.
 pub fn menu_item(ui: &mut Ui, t: &Theme, icon: Option<&str>, label: &str, hint: &str, selected: bool) -> Response {
@@ -1105,11 +1119,11 @@ fn menu_row_tinted(
         };
         let mut x = rect.left() + 10.0;
         if let Some(i) = icon {
-            p.text(
+            paint_icon(
+                p,
                 egui::pos2(x + 8.0, rect.center().y),
-                Align2::CENTER_CENTER,
                 i,
-                theme::regular(16.0),
+                16.0,
                 if selected || !enabled || tint.is_some() {
                     base
                 } else {

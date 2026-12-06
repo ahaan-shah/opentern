@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Watchlist flags have a new notched shape (in menus too), and a row's flag is bigger, inside the row's highlight.
+
 ## 0.3.17 (2026-12-06)
 
 Alerts on percentage moves and on whole watchlists, charts in their own windows, a Pine debugger, completions in the Script Editor, watchlist flags, drawings shown only on the intervals you pick, and a smoother, lighter app.

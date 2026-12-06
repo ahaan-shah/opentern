@@ -68,7 +68,7 @@ pub const RELEASES: &[Notes] = &[
                 image: None,
             },
             Item {
-                icon: ph::FLAG,
+                icon: crate::widgets::FLAG_ICON,
                 title: nt!("Flags in watchlists"),
                 body: nt!(
                     "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
@@ -684,7 +684,7 @@ pub const RELEASES: &[Notes] = &[
                 image: None,
             },
             Item {
-                icon: ph::FLAG,
+                icon: crate::widgets::FLAG_ICON,
                 title: "Flags for currency pairs",
                 body: "USD/INR, EUR/USD and other forex pairs show both countries' flags.",
                 image: None,
@@ -1284,13 +1284,7 @@ fn point(c: &mut Card, ui: &mut Ui, t: &Theme, key: (usize, usize), item: &Item,
             CornerRadius::same(11),
             t.tint(t.accent, if t.dark { 0.16 } else { 0.1 }),
         );
-        p.text(
-            r.center(),
-            Align2::CENTER_CENTER,
-            item.icon,
-            theme::regular(17.0),
-            t.accent,
-        );
+        crate::widgets::paint_icon(p, r.center(), item.icon, 17.0, t.accent);
         ui.add_space(text_x - 36.0 - ui.spacing().item_spacing.x);
         ui.vertical(|ui| {
             ui.set_width(width - text_x);

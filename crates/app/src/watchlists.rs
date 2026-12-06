@@ -646,7 +646,9 @@ impl App {
                             }
                             if let Some(f) = flagged {
                                 crate::widgets::menu_rule(ui, t);
-                                if crate::widgets::menu_danger(ui, t, Some(ph::FLAG), tr("Clear list")).clicked() {
+                                if crate::widgets::menu_danger(ui, t, Some(crate::widgets::FLAG_ICON), tr("Clear list"))
+                                    .clicked()
+                                {
                                     self.flags.retain(|x| x.flag != f);
                                     self.flag_view = None;
                                     self.save_flags();
@@ -949,6 +951,9 @@ impl App {
             (dragging != Some(k) && !ui.clip_rect().expand(90.0).intersects(r)).then(|| ui.allocate_space(r.size()).1)
         };
         egui::ScrollArea::vertical().id_salt("watchlist-rows").show(ui, |ui| {
+            // Rows wash a little past their left edge, into the panel's
+            // margin, so a row's flag sits inside its highlight.
+            ui.set_clip_rect(ui.clip_rect().with_min_x(ui.clip_rect().min.x - ROW_OUT));
             for (k, item) in list.items.iter().enumerate() {
                 match item {
                     Item::Section { section, collapsed } => {
@@ -981,7 +986,8 @@ impl App {
                         let inside = ui.rect_contains_pointer(rect);
                         let hov = motion::toggle(ui.ctx(), resp.id, inside, motion::MICRO);
                         let p = ui.painter();
-                        p.rect_filled(rect, CornerRadius::same(6), motion::with_alpha(t.hover_wash(), hov));
+                        let wash = rect.with_min_x(rect.left() - ROW_OUT);
+                        p.rect_filled(wash, CornerRadius::same(6), motion::with_alpha(t.hover_wash(), hov));
                         p.text(
                             pos2(rect.left() + 10.0, rect.center().y),
                             Align2::CENTER_CENTER,
@@ -1037,17 +1043,20 @@ impl App {
                         slots.push((k, rect));
                         // The pointer, not `hovered()`: the × button on top would
                         // otherwise take the hover, hide itself and flicker.
-                        let inside = ui.rect_contains_pointer(rect) && dragging.is_none();
+                        // The wash reaches past the row's left edge, over its flag.
+                        let wash = rect.with_min_x(rect.left() - ROW_OUT);
+                        let fz = Rect::from_center_size(pos2(rect.left() + FLAG_X, rect.center().y), vec2(16.0, 24.0));
+                        let inside = ui.rect_contains_pointer(wash) && dragging.is_none();
                         let hov = motion::toggle(ui.ctx(), resp.id, inside, motion::MICRO);
                         let lifted = dragging == Some(k);
                         let p = ui.painter();
-                        p.rect_filled(rect, CornerRadius::same(6), motion::with_alpha(t.hover_wash(), hov));
+                        p.rect_filled(wash, CornerRadius::same(6), motion::with_alpha(t.hover_wash(), hov));
                         if active {
-                            p.rect_filled(rect, CornerRadius::same(6), t.accent_soft());
+                            p.rect_filled(wash, CornerRadius::same(6), t.accent_soft());
                         }
                         if lifted {
                             p.rect_stroke(
-                                rect,
+                                wash,
                                 CornerRadius::same(6),
                                 Stroke::new(1.0, t.accent.gamma_multiply(0.6)),
                                 egui::StrokeKind::Inside,
@@ -1075,20 +1084,14 @@ impl App {
                         );
                         // The flag at the left edge: its colour when set, an
                         // outline on hover to set one (the colour used last).
-                        let fz = Rect::from_center_size(pos2(rect.left() + 8.0, y), vec2(14.0, 24.0));
                         if flag.is_some() || inside {
                             let fr = ui.interact(fz, resp.id.with("flag"), Sense::click());
                             match flag {
-                                Some(f) => paint_flag(ui.painter(), fz.center(), 11.0, f.color()),
+                                Some(f) => paint_flag(ui.painter(), fz.center(), 13.0, f.color()),
                                 None => {
-                                    let c = motion::lerp_color(t.text3, last_flag.color(), motion::hover(&fr));
-                                    ui.painter().text(
-                                        fz.center(),
-                                        Align2::CENTER_CENTER,
-                                        ph::FLAG,
-                                        theme::regular(11.0),
-                                        motion::with_alpha(c, hov),
-                                    );
+                                    // Only a hint of the colour on hover; it's full once flagged.
+                                    let c = motion::lerp_color(t.text3, last_flag.color(), 0.4 * motion::hover(&fr));
+                                    paint_flag_outline(ui.painter(), fz.center(), 13.0, motion::with_alpha(c, hov));
                                 }
                             }
                             let tip = if flag.is_some() { tr("Remove flag") } else { tr("Flag") };
@@ -1136,7 +1139,7 @@ impl App {
                                 acts.push(Act::Pick(s.clone()));
                                 ui.close();
                             }
-                            crate::widgets::submenu(ui, t, Some(ph::FLAG), tr("Flag"), 170.0, |ui| {
+                            crate::widgets::submenu(ui, t, Some(crate::widgets::FLAG_ICON), tr("Flag"), 170.0, |ui| {
                                 for f in Flag::ALL {
                                     let paint =
                                         |p: &egui::Painter, r: Rect, _| paint_flag(p, r.center(), 14.0, f.color());
@@ -1365,13 +1368,122 @@ fn flag_tab(ui: &mut Ui, t: &Theme, f: Flag, on: bool) -> egui::Response {
             egui::StrokeKind::Inside,
         );
     }
-    paint_flag(p, rect.center(), 13.0, f.color());
+    paint_flag(p, rect.center(), 15.0, f.color());
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
-/// A filled flag in its colour, centred on `at`.
+/// How far a watchlist row's highlight reaches past its left edge (into
+/// the panel's margin), so the row's flag sits inside it.
+const ROW_OUT: f32 = 8.0;
+
+/// Where a row's flag is centred, from the row's left edge.
+const FLAG_X: f32 = 4.0;
+
+/// A filled flag in its colour, centred on `at`: a banner with a notch cut
+/// into its right side, `size` wide.
 pub(crate) fn paint_flag(p: &egui::Painter, at: egui::Pos2, size: f32, color: Color32) {
-    p.text(at, Align2::CENTER_CENTER, ph::FLAG, theme::filled(size), color);
+    // egui fills only convex shapes, so the flag is two halves that meet
+    // (and overlap a pixel) on the notch's line.
+    let g = FlagShape::new(at, size);
+    let e = 1.0;
+    let x = g.notch - (g.x1 - g.notch) * e / (g.mid - g.y0);
+    let top = [
+        pos2(g.x0, g.y0),
+        pos2(g.x1, g.y0),
+        pos2(x, g.mid + e),
+        pos2(g.x0, g.mid + e),
+    ];
+    let bottom = [
+        pos2(g.x0, g.mid - e),
+        pos2(x, g.mid - e),
+        pos2(g.x1, g.y1),
+        pos2(g.x0, g.y1),
+    ];
+    let (rl, rt) = (g.round, g.round * 0.8);
+    p.add(egui::Shape::convex_polygon(
+        round_corners(&top, &[rl, rt, 0.0, 0.0]),
+        color,
+        Stroke::NONE,
+    ));
+    p.add(egui::Shape::convex_polygon(
+        round_corners(&bottom, &[0.0, 0.0, rt, rl]),
+        color,
+        Stroke::NONE,
+    ));
+}
+
+/// The same flag as an outline (the hover hint to set one).
+pub(crate) fn paint_flag_outline(p: &egui::Painter, at: egui::Pos2, size: f32, color: Color32) {
+    let g = FlagShape::new(at, size - 1.0);
+    let pts = [
+        pos2(g.x0, g.y0),
+        pos2(g.x1, g.y0),
+        pos2(g.notch, g.mid),
+        pos2(g.x1, g.y1),
+        pos2(g.x0, g.y1),
+    ];
+    let (rl, rt) = (g.round, g.round * 0.8);
+    p.add(egui::Shape::closed_line(
+        round_corners(&pts, &[rl, rt, 0.0, rt, rl]),
+        Stroke::new(1.2, color),
+    ));
+}
+
+/// Where a flag's edges fall.
+struct FlagShape {
+    x0: f32,
+    x1: f32,
+    y0: f32,
+    y1: f32,
+    mid: f32,
+    notch: f32,
+    round: f32,
+}
+
+impl FlagShape {
+    fn new(at: egui::Pos2, w: f32) -> Self {
+        let h = w * 0.72;
+        Self {
+            x0: at.x - w / 2.0,
+            x1: at.x + w / 2.0,
+            y0: at.y - h / 2.0,
+            y1: at.y + h / 2.0,
+            mid: at.y,
+            notch: at.x + w / 2.0 - w * 0.24,
+            round: (h * 0.14).max(1.0),
+        }
+    }
+}
+
+/// `pts` with each corner rounded by its radius (0 keeps it sharp).
+fn round_corners(pts: &[egui::Pos2], radii: &[f32]) -> Vec<egui::Pos2> {
+    let n = pts.len();
+    let mut out = Vec::with_capacity(n * 6);
+    for i in 0..n {
+        let (a, c, b) = (pts[(i + n - 1) % n], pts[i], pts[(i + 1) % n]);
+        let (u, v) = ((a - c).normalized(), (b - c).normalized());
+        let half = u.dot(v).clamp(-1.0, 1.0).acos() / 2.0;
+        if radii[i] <= 0.0 || half < 1e-3 {
+            out.push(c);
+            continue;
+        }
+        // How far along each edge the curve starts, kept within half of it.
+        let d = (radii[i] / half.tan()).min(0.5 * (a - c).length().min((b - c).length()));
+        let r = d * half.tan();
+        let centre = c + (u + v).normalized() * (r / half.sin());
+        let (from, to) = ((c + u * d - centre).angle(), (c + v * d - centre).angle());
+        let mut sweep = to - from;
+        if sweep > std::f32::consts::PI {
+            sweep -= std::f32::consts::TAU;
+        } else if sweep < -std::f32::consts::PI {
+            sweep += std::f32::consts::TAU;
+        }
+        for k in 0..=5 {
+            let ang = from + sweep * k as f32 / 5.0;
+            out.push(centre + r * egui::Vec2::angled(ang));
+        }
+    }
+    out
 }
 
 /// How many lately charted US stocks keep their quote (`App::ext_recent`).
@@ -1451,7 +1563,7 @@ mod flag_tests {
         // A click on the row's left edge flags it.
         let r = d.text_rect(btc.ticker()).expect("the first row");
         d.move_to(r.center());
-        d.click(egui::pos2(r.left() - 32.0, r.center().y));
+        d.click(egui::pos2(r.left() - 41.0, r.center().y));
         assert_eq!(d.app.flag_of(&btc.id), Some(Flag::Red));
         d.app.set_flag(&eth, Some(Flag::Blue));
         assert_eq!(d.app.last_flag, Flag::Blue);
