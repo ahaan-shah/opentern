@@ -251,6 +251,7 @@ mod tests {
             |v| {
                 let _ = crate::oanda::parse_candles(v);
                 let _ = crate::oanda::parse_price(v);
+                let _ = crate::oanda::parse_instruments(v);
             },
         );
         json_target(
@@ -272,7 +273,9 @@ mod tests {
                 let tz = ny();
                 let _ = crate::ibkr::parse_history(v, true, &tz);
                 let _ = crate::ibkr::parse_history(v, false, &tz);
-                let _ = crate::ibkr::parse_conid(&v["list"]);
+                let _ = crate::ibkr::parse_conid(&v["list"], None);
+                let _ = crate::ibkr::parse_conid(&v["list"], Some("LSE"));
+                let _ = crate::ibkr::parse_search(&v["list"]);
                 let _ = crate::ibkr::parse_snapshot(&v["list"]);
             },
         );

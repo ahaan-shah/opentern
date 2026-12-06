@@ -2,12 +2,16 @@
 //! service IBKR provides; run it and log in, then point Opentern at it).
 //! History from `marketdata/history`, live prices by polling snapshots once
 //! a second. Needs market-data subscriptions on the IBKR account. Symbols
-//! are `IBKR:AAPL` (stocks, smart-routed). Regular hours only, unless
-//! made with `outside_rth` (the chart's EXT: pre-market and after hours).
+//! are `IBKR:AAPL` for US stocks and `IBKR:VOD.LSE` for a listing on an
+//! exchange elsewhere (`opentern_core::calendar::ibkr_venue`); a space in
+//! IBKR's ticker is a dot (`IBKR:BRK.B` is "BRK B"). Search asks the
+//! gateway (`search`). Regular hours only, unless made with `outside_rth`
+//! (the chart's EXT: pre-market and after hours).
 
 use crate::builder::BarBuilder;
 use crate::provider::{self, Error, Live, Provider, Result, num};
-use opentern_core::{Bar, Symbol, Timeframe, Unit};
+use opentern_core::calendar::ibkr_venue;
+use opentern_core::{AssetKind, Bar, Symbol, Timeframe, Unit};
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -79,13 +83,79 @@ pub(crate) fn parse_history(v: &serde_json::Value, daily: bool, tz: &jiff::tz::T
     Ok(bars)
 }
 
-/// The first stock contract id in a secdef search reply.
-pub(crate) fn parse_conid(v: &serde_json::Value) -> Option<String> {
-    v.as_array()?.iter().find_map(|c| match &c["conid"] {
+/// IBKR's codes for US stock exchanges (`IBKR:AAPL`, no suffix).
+const US: [&str; 5] = ["NASDAQ", "NYSE", "ARCA", "AMEX", "BATS"];
+
+fn conid_of(c: &serde_json::Value) -> Option<String> {
+    match &c["conid"] {
         serde_json::Value::String(s) => Some(s.clone()),
         serde_json::Value::Number(n) => Some(n.to_string()),
         _ => None,
-    })
+    }
+}
+
+/// `IBKR:VOD.LSE` → ("VOD", Some("LSE")); `IBKR:BRK.B` → ("BRK B", None).
+fn split(sym: &Symbol) -> (String, Option<&str>) {
+    let t = sym.ticker();
+    let (t, venue) = match t.rsplit_once('.') {
+        Some((t, v)) if ibkr_venue(v).is_some() => (t, Some(v)),
+        _ => (t, None),
+    };
+    (t.replace('.', " "), venue)
+}
+
+/// The stock's contract id in a secdef search reply: the listing on
+/// `venue` when given, else the US one, else the first.
+pub(crate) fn parse_conid(v: &serde_json::Value, venue: Option<&str>) -> Option<String> {
+    let rows = v.as_array()?;
+    let on = |c: &&serde_json::Value| match venue {
+        Some(x) => c["description"].as_str() == Some(x),
+        None => c["description"].as_str().is_some_and(|d| US.contains(&d)),
+    };
+    match rows.iter().find(on) {
+        Some(c) => conid_of(c),
+        None if venue.is_none() => rows.iter().find_map(conid_of),
+        None => None,
+    }
+}
+
+/// A secdef search reply → the stock listings on exchanges we know the
+/// hours of, each with its contract id.
+pub(crate) fn parse_search(v: &serde_json::Value) -> Vec<(Symbol, String)> {
+    let empty = Vec::new();
+    v.as_array()
+        .unwrap_or(&empty)
+        .iter()
+        .filter_map(|c| {
+            let ticker = c["symbol"].as_str()?.trim();
+            let venue = c["description"].as_str()?;
+            let stock = c["sections"]
+                .as_array()
+                .is_some_and(|s| s.iter().any(|x| x["secType"] == "STK"));
+            if !stock || ticker.is_empty() || !ticker.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == ' ') {
+                return None;
+            }
+            let name = ticker.replace(' ', ".");
+            let (id, currency, tz) = if US.contains(&venue) {
+                (format!("IBKR:{name}"), "USD", "America/New_York")
+            } else {
+                let (v, cur) = ibkr_venue(venue)?;
+                (format!("IBKR:{name}.{venue}"), cur, v.days().tz)
+            };
+            Some((
+                Symbol {
+                    id,
+                    description: c["companyName"].as_str().unwrap_or(ticker).to_string(),
+                    kind: AssetKind::Stock,
+                    currency: currency.into(),
+                    tick_size: 0.01,
+                    min_qty: 0.0,
+                    timezone: tz.into(),
+                },
+                conid_of(c)?,
+            ))
+        })
+        .collect()
 }
 
 /// A snapshot row → (last price, day volume). Field 31 is the last price
@@ -164,13 +234,35 @@ impl Ibkr {
         if let Some(c) = conids().lock().unwrap_or_else(|e| e.into_inner()).get(&sym.id) {
             return Ok(c.clone());
         }
-        let v = self.get(&format!("/iserver/secdef/search?symbol={}&secType=STK", sym.ticker()))?;
-        let c = parse_conid(&v).ok_or_else(|| Error::Bad(format!("IBKR doesn't know {}.", sym.ticker())))?;
+        let (ticker, venue) = split(sym);
+        let v = self.get(&format!(
+            "/iserver/secdef/search?symbol={}&secType=STK",
+            crate::yahoo::urlencode(&ticker)
+        ))?;
+        let c = parse_conid(&v, venue).ok_or_else(|| Error::Bad(format!("IBKR doesn't know {}.", sym.ticker())))?;
         conids()
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .insert(sym.id.clone(), c.clone());
         Ok(c)
+    }
+
+    /// The stocks IBKR lists for `q` (search's `IBKR:` prefix). Their
+    /// contract ids are kept, so a chart opens the listing picked.
+    pub fn search(&self, q: &str) -> Result<Vec<Symbol>> {
+        let v = self.get(&format!(
+            "/iserver/secdef/search?symbol={}&secType=STK",
+            crate::yahoo::urlencode(q)
+        ))?;
+        let found = parse_search(&v);
+        let mut ids = conids().lock().unwrap_or_else(|e| e.into_inner());
+        Ok(found
+            .into_iter()
+            .map(|(s, conid)| {
+                ids.insert(s.id.clone(), conid);
+                s
+            })
+            .collect())
     }
 
     fn history(&self, sym: &Symbol, tf: Timeframe, n: usize, end: Option<i64>) -> Result<Vec<Bar>> {
@@ -316,16 +408,58 @@ mod tests {
         assert_eq!((b[0].time, b[0].close), (1_704_205_800_000, 186.0));
         assert!(parse_history(&serde_json::json!({"error":"Chart data unavailable"}), false, &ny).is_err());
         assert_eq!(
-            parse_conid(&serde_json::json!([{"conid":265598,"companyName":"APPLE INC"}])).as_deref(),
+            parse_conid(&serde_json::json!([{"conid":265598,"companyName":"APPLE INC"}]), None).as_deref(),
             Some("265598")
         );
         assert_eq!(
-            parse_conid(&serde_json::json!([{"conid":"8314"}])).as_deref(),
+            parse_conid(&serde_json::json!([{"conid":"8314"}]), None).as_deref(),
             Some("8314")
         );
         let s = serde_json::json!([{"31":"C185.50","87":"1.2M","87_raw":1200000.0,"conid":265598}]);
         assert_eq!(parse_snapshot(&s), Some((185.5, 1_200_000.0)));
         assert_eq!(period(Timeframe::parse("1D").unwrap(), 500), "2y");
         assert_eq!(bar_size(Timeframe::parse("1h").unwrap()).as_deref(), Some("1h"));
+    }
+
+    /// A search reply as the gateway documents it: the listings on known
+    /// exchanges, each with its own id, currency, hours and contract.
+    #[test]
+    fn search_finds_each_listing() {
+        let v = serde_json::json!([
+            {"conid":"13280","companyName":"VODAFONE GROUP PLC-SP ADR","symbol":"VOD","description":"NASDAQ",
+             "sections":[{"secType":"STK"},{"secType":"OPT"}]},
+            {"conid":"81875","companyName":"VODAFONE GROUP PLC","symbol":"VOD","description":"LSE",
+             "sections":[{"secType":"STK"}]},
+            {"conid":"999","companyName":"Somewhere","symbol":"VOD","description":"NOWHERE",
+             "sections":[{"secType":"STK"}]},
+            {"conid":"72063691","companyName":"BERKSHIRE HATHAWAY INC-CL B","symbol":"BRK B","description":"NYSE",
+             "sections":[{"secType":"STK"}]},
+            {"conid":"5","companyName":"An index","symbol":"VODX","description":"LSE",
+             "sections":[{"secType":"IND"}]}]);
+        let found = parse_search(&v);
+        let ids: Vec<(&str, &str, &str, &str)> = found
+            .iter()
+            .map(|(s, c)| (s.id.as_str(), s.currency.as_str(), s.timezone.as_str(), c.as_str()))
+            .collect();
+        assert_eq!(
+            ids,
+            [
+                ("IBKR:VOD", "USD", "America/New_York", "13280"),
+                ("IBKR:VOD.LSE", "GBP", "Europe/London", "81875"),
+                ("IBKR:BRK.B", "USD", "America/New_York", "72063691"),
+            ]
+        );
+        // Charting picks the same listing again from a fresh search.
+        let lse = Symbol::bare("IBKR:VOD.LSE");
+        let (t, venue) = split(&lse);
+        assert_eq!((t.as_str(), venue), ("VOD", Some("LSE")));
+        assert_eq!(parse_conid(&v, venue).as_deref(), Some("81875"));
+        assert_eq!(parse_conid(&v, None).as_deref(), Some("13280"), "US first");
+        assert_eq!(split(&Symbol::bare("IBKR:BRK.B")), ("BRK B".to_string(), None));
+        assert_eq!(parse_conid(&v, Some("TSEJ")), None, "no listing there");
+        assert_eq!(
+            opentern_core::calendar::Market::of(&found[1].0),
+            opentern_core::calendar::Market::Exchange(opentern_core::calendar::Venue::London)
+        );
     }
 }

@@ -47,9 +47,10 @@ pub fn granularity(tf: Timeframe) -> Option<&'static str> {
 
 /// "OANDA:EURUSD" → "EUR_USD"; "OANDA:HK33HKD" → "HK33_HKD". OANDA's quote
 /// currency is always the last three letters, whatever it is (HKD, CHF…).
+/// Anything that isn't letters and digits goes as typed (OANDA says no).
 pub fn instrument(sym: &Symbol) -> String {
     let t = sym.ticker();
-    if t.len() > 3 && !t.contains('_') {
+    if t.len() > 3 && t.chars().all(|c| c.is_ascii_alphanumeric()) {
         let cut = t.len() - 3;
         format!("{}_{}", &t[..cut], &t[cut..])
     } else {
@@ -305,6 +306,9 @@ mod tests {
             ("CH20CHF", "CH20_CHF"),
             ("AU200AUD", "AU200_AUD"),
             ("USB10YUSD", "USB10Y_USD"),
+            // Typed oddities go as they are, never cut inside a letter.
+            ("AÄBC", "AÄBC"),
+            ("EUR_USD", "EUR_USD"),
         ] {
             assert_eq!(instrument(&Symbol::bare(&format!("OANDA:{t}"))), want);
         }

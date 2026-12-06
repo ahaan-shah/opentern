@@ -757,11 +757,6 @@ fn funding(sym: &Symbol, demo: bool) -> crate::provider::Result<(f64, i64)> {
     }
 }
 
-/// When the exchanges' symbol lists were last fetched. Renamed when the
-/// lists gain a source (v2: perpetuals; v3: Hyperliquid; v4: its USDC names; v5: its builder dexes;
-/// v6: their names), so they're fetched again at once.
-const LISTS_AT: &str = "symbol_lists_at_v6";
-
 /// Swaps delisted pairs for their successors, saying so once each.
 fn carry_on(dir: &std::path::Path, demo: bool, symbols: Vec<Symbol>, out: &Out) -> Vec<Symbol> {
     if demo || !symbols.iter().any(|s| s.kind == opentern_core::AssetKind::Crypto) {
@@ -1934,13 +1929,6 @@ fn loose_rank(s: &Symbol, t: &str, d: &str, q: &str) -> Option<u32> {
 /// waiting (the agent's lookups); below it only the latest is (typing).
 pub const SEARCH_ALL: u64 = 1 << 40;
 
-/// The exchanges' symbol lists are fetched again after a day; sooner
-/// (but not more than every half hour) once a search found a new coin.
-const LISTS_DAY: i64 = 86_400_000;
-const LISTS_SOON: i64 = 1_800_000;
-/// When OANDA's account instrument list was last fetched.
-const OANDA_AT: &str = "symbols_oanda_at";
-
 /// Binance pairs worth asking about when a search found no coin for `q`:
 /// the query as a pair, and its USDT pair. Nothing for queries that can't
 /// be a ticker or that already matched a coin.
@@ -2040,85 +2028,15 @@ fn browse(known: &[Symbol], exchange: &str) -> Vec<Symbol> {
 
 fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String)>, out: Out) {
     let cache = Cache::open(&dir).ok();
-    // The exchanges' symbol lists refresh daily on their own thread, so a
-    // search never waits for five downloads (OKX alone can time out). A
-    // search that finds no coin also asks Binance about it right away, so
-    // a new listing shows up the day it lists.
+    // The symbol lists refresh on their own threads (`lists`), so a search
+    // never waits for their downloads (OKX alone can time out). A search
+    // that finds no coin also asks Binance about it right away, so a new
+    // listing shows up the day it lists.
     let (fresh_tx, fresh_rx) = crossbeam_channel::bounded::<()>(1);
-    let refreshing = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let refresh = |cache: &Option<Cache>, within: i64| {
-        let stale = cache.as_ref().is_some_and(|c| {
-            c.meta(LISTS_AT)
-                .and_then(|t| t.parse::<i64>().ok())
-                .is_none_or(|t| crate::provider::now_ms() - t > within)
-        });
-        if !stale || demo || refreshing.swap(true, std::sync::atomic::Ordering::SeqCst) {
-            return;
-        }
-        let dir = dir.clone();
-        let fresh_tx = fresh_tx.clone();
-        let refreshing = refreshing.clone();
-        let _ = std::thread::Builder::new().name("symbol-lists".into()).spawn(move || {
-            if let Ok(c) = Cache::open(&dir) {
-                let lists: [(&str, crate::provider::Result<Vec<Symbol>>); 9] = [
-                    ("binance", Binance::default().symbols()),
-                    ("bybit", crate::bybit::Bybit::default().symbols()),
-                    ("okx", crate::okx::Okx::default().symbols()),
-                    ("coinbase", crate::coinbase::Coinbase::default().symbols()),
-                    ("kraken", crate::kraken::Kraken::default().symbols()),
-                    ("binance_perp", Binance::perp().perps()),
-                    ("bybit_perp", crate::bybit::Bybit::perp().perps()),
-                    ("okx_perp", crate::okx::Okx::default().perps()),
-                    ("hyperliquid_perp", crate::hyperliquid::Hyperliquid::default().perps()),
-                ];
-                let mut any = false;
-                for (source, list) in lists {
-                    if let Ok(list) = list {
-                        let _ = c.save_symbols(source, &list);
-                        any = true;
-                    }
-                }
-                if any {
-                    let _ = c.set_meta(LISTS_AT, &crate::provider::now_ms().to_string());
-                    let _ = fresh_tx.try_send(());
-                }
-            }
-            refreshing.store(false, std::sync::atomic::Ordering::SeqCst);
-        });
-    };
-    refresh(&cache, LISTS_DAY);
-    // OANDA has no public list: the account's own instruments (forex and
-    // metals) are fetched with its key, and again when the key changes.
-    let refresh_oanda = |cache: &Option<Cache>, within: i64| {
-        let Some((token, account, live)) = creds().read().unwrap_or_else(|e| e.into_inner()).oanda.clone() else {
-            return;
-        };
-        let stale = cache.as_ref().is_some_and(|c| {
-            c.meta(OANDA_AT)
-                .and_then(|t| t.parse::<i64>().ok())
-                .is_none_or(|t| crate::provider::now_ms() - t > within)
-        });
-        if !stale || demo {
-            return;
-        }
-        let dir = dir.clone();
-        let fresh_tx = fresh_tx.clone();
-        let _ = std::thread::Builder::new().name("oanda-symbols".into()).spawn(move || {
-            let mine = Some((token.clone(), account.clone(), live));
-            if let Ok(c) = Cache::open(&dir)
-                && let Ok(list) = crate::oanda::Oanda::new(&token, &account, live).instruments()
-                // Another key was saved while this was fetching: its own
-                // thread will write the list, so don't put back the old one.
-                && creds().read().unwrap_or_else(|e| e.into_inner()).oanda.clone() == mine
-                && c.save_symbols("oanda", &list).is_ok()
-            {
-                let _ = c.set_meta(OANDA_AT, &crate::provider::now_ms().to_string());
-                let _ = fresh_tx.try_send(());
-            }
-        });
-    };
-    refresh_oanda(&cache, LISTS_DAY);
-    let mut oanda_seen = creds().read().unwrap_or_else(|e| e.into_inner()).oanda.clone();
+    let mut lists = crate::lists::Lists::new(dir.clone(), demo, fresh_tx, || {
+        creds().read().unwrap_or_else(|e| e.into_inner()).clone()
+    });
+    lists.refresh(&cache, Some(crate::lists::DAY), false);
     let mut checked = std::time::Instant::now();
     // Coins asked of Binance that it didn't have, and when.
     let mut missed: HashMap<String, std::time::Instant> = HashMap::new();
@@ -2184,6 +2102,10 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String)>, out: Out
                         found.push(s);
                     }
                     Some(found)
+                } else if !demo && want_ex.as_deref() == Some("IBKR") {
+                    // "IBKR:VOD" asks the gateway, when one is set up.
+                    let url = creds().read().unwrap_or_else(|e| e.into_inner()).ibkr.clone();
+                    url.and_then(|u| crate::ibkr::Ibkr::new(&u).search(&q).ok())
                 } else {
                     None
                 };
@@ -2211,9 +2133,9 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String)>, out: Out
     let mut busy = false;
     let mut waiting: Option<Waiting> = None;
     let mut queue: std::collections::VecDeque<(u64, String)> = Default::default();
-    // The last search answered, to answer again when a list arrives (the
-    // results just shown were computed without it).
-    let mut last: Option<(u64, String)> = None;
+    // The last typed search, to answer again when a list arrives within
+    // a minute of it (the results just shown were computed without it).
+    let mut last: Option<(u64, String, std::time::Instant)> = None;
     loop {
         crossbeam_channel::select! {
             recv(rx) -> r => {
@@ -2223,7 +2145,11 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String)>, out: Out
             recv(fresh_rx) -> f => {
                 let Ok(()) = f else { continue };
                 known = load(&cache);
-                queue.extend(last.clone());
+                if let Some((seq, q, at)) = last.take()
+                    && at.elapsed() < std::time::Duration::from_secs(60)
+                {
+                    queue.push_back((seq, q));
+                }
             }
             recv(net_rx) -> j => {
                 let Ok(j) = j else { continue };
@@ -2245,11 +2171,14 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String)>, out: Out
                 }
                 if new_coin {
                     // The other exchanges may list it too: fetch their lists again.
-                    refresh(&cache, LISTS_SOON);
+                    lists.refresh(&cache, Some(crate::lists::SOON), true);
                 }
                 if let Some(found) = found {
                     for s in found {
-                        if !hits.iter().any(|(_, h)| h.id == s.id)
+                        // IBKR's answer replaces the "as typed" guess.
+                        if let Some(h) = hits.iter_mut().find(|(_, h)| h.id == s.id && h.exchange() == "IBKR") {
+                            h.1 = s;
+                        } else if !hits.iter().any(|(_, h)| h.id == s.id)
                             && let Some(r) = rank(&s, &q).or(Some(80))
                         {
                             hits.push((r, s));
@@ -2280,23 +2209,19 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String)>, out: Out
         }
         while let Some(req) = queue.pop_front() {
             // A window left open for days still gets each day's lists.
-            if checked.elapsed() > std::time::Duration::from_secs(600) {
+            // A key set or changed is fetched for at once.
+            let due = (checked.elapsed() > std::time::Duration::from_secs(600)).then(|| {
                 checked = std::time::Instant::now();
-                refresh(&cache, LISTS_DAY);
-                refresh_oanda(&cache, LISTS_DAY);
-            }
-            // A key added or changed while the window is open: fetch OANDA's
-            // instruments now, not tomorrow.
-            let oanda_now = creds().read().unwrap_or_else(|e| e.into_inner()).oanda.clone();
-            if oanda_now != oanda_seen {
-                oanda_seen = oanda_now;
-                refresh_oanda(&cache, 0);
-            }
+                crate::lists::DAY
+            });
+            lists.refresh(&cache, due, false);
             if fresh_rx.try_recv().is_ok() {
                 known = load(&cache);
             }
             let (seq, query) = req;
-            last = Some((seq, query.clone()));
+            if seq < SEARCH_ALL {
+                last = Some((seq, query.clone(), std::time::Instant::now()));
+            }
             if crate::expr::is_expr(&query) {
                 // A formula: offer it as the first result.
                 let results = crate::expr::symbol(&query, &known).into_iter().collect();
@@ -2382,8 +2307,10 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String)>, out: Out
             if want_ex.is_none() {
                 with_hyperliquid(&known, &mut hits);
             }
-            let network =
-                !asks.is_empty() || (!demo && want_ex.as_deref().is_none_or(|e| e == opentern_core::b3::EXCHANGE));
+            let ibkr =
+                want_ex.as_deref() == Some("IBKR") && creds().read().unwrap_or_else(|e| e.into_inner()).ibkr.is_some();
+            let network = !asks.is_empty()
+                || (!demo && (ibkr || want_ex.as_deref().is_none_or(|e| e == opentern_core::b3::EXCHANGE)));
             out.send(Event::Search {
                 seq,
                 results: sorted(hits.clone()),

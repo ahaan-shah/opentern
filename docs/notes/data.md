@@ -62,16 +62,35 @@ a pair with fewer.
   exchange prefix: `BYBIT:`, `OKX:`, `COINBASE:`, `KRAKEN:`, `OANDA:`, `IBKR:`; US
   stocks → Alpaca and NSE/BSE → Upstox when their keys are set, else Yahoo. Changing
   credentials restarts open chart sessions. Quotes for non-Yahoo, non-Binance symbols
-  come from two daily bars every 30 s. Search loads Bybit/OKX/Coinbase/Kraken lists
-  (daily since Nov 2026; a coin search with no match asks Binance's exchangeInfo
-  for that pair at once, alongside Yahoo's search), ties prefer Binance, Coinbase, Bybit, OKX, Kraken; `EXCHANGE:` narrows,
+  come from two daily bars every 30 s.
+- **Symbol lists (`lists.rs`, Dec 2026):** every source search keeps a list for is one
+  entry in `lists::SOURCES` (name, whether it's coins, its key, its fetch). Each list is
+  fetched on its own thread and stamped on its own (`symbol_list_at_v7:<name>`; bump
+  the version when a list's contents change): daily, the coin lists sooner when a search
+  found a new coin (a coin search with no match asks Binance's exchangeInfo for that pair
+  at once, alongside Yahoo's search), and a keyed list as soon as its key is set or
+  changed, and once per run. A failed list waits 30 min. The key is compared in memory
+  only, never stored, and a list fetched with a key changed meanwhile isn't saved. A
+  list that lands re-answers the last typed search only if it was under a minute ago.
+  Sources: Binance/Bybit/OKX/Coinbase/Kraken spot, the perps, Hyperliquid, and OANDA.
+  Ties prefer Binance, Coinbase, Bybit, OKX, Kraken; `EXCHANGE:` narrows,
   and `EXCHANGE:` alone lists that exchange (`hub::browse`: major coins first, up to 500).
-  OANDA has no public list: once its token and account id are set, search also loads
-  the account's own instruments (`/v3/accounts/{id}/instruments`, daily and again when
-  the key changes, cached as source `oanda`), classified by `type`: CURRENCY → forex,
-  METAL → commodity, a CFD → crypto (`BTC_USD`), commodity (`BCO_USD`) or index
-  (`SPX500_USD`; bond and yield CFDs have no kind of their own and sit here too).
-  Anything else is still offered as typed, as is `IBKR:X`.
+- **OANDA in search** (PR #40): no public list, so the account's own instruments
+  (`/v3/accounts/{id}/instruments`, source `oanda`, shown only while a key is set),
+  classified by `type`: CURRENCY → forex, METAL → commodity, a CFD → crypto (`BTC_USD`),
+  commodity (`BCO_USD`) or index (`SPX500_USD`; bond and yield CFDs have no kind of their
+  own and sit here too). `oanda::instrument` cuts before the last three letters
+  (`HK33HKD` → `HK33_HKD`), letters and digits only. All OANDA symbols, coins too, keep
+  forex hours: OANDA's crypto CFDs trade Sunday to Friday like forex (its hours pages,
+  Dec 2026). Anything else is offered as typed.
+- **IBKR in search:** `IBKR:VOD` asks the gateway's `secdef/search` (only with a gateway
+  set) and lists each stock listing on an exchange we know the hours of:
+  `IBKR:VOD` (US: NASDAQ, NYSE, ARCA, AMEX, BATS) and `IBKR:VOD.LSE` elsewhere
+  (`calendar::ibkr_venue`: venue and currency; `Market::of` gives the hours). A space in
+  IBKR's ticker is a dot (`IBKR:BRK.B` is "BRK B"). Search keeps each listing's contract
+  id, so the chart opens the one picked; without it `Ibkr::conid` picks the listing on
+  the suffix's exchange, else the US one, else the first. Written from IBKR's docs,
+  **never run against a real gateway**; the "as typed" `IBKR:X` stays as a fallback.
 - **OKX gotcha:** `www.okx.com` is unreachable from some networks (it is from this
   machine); the adapter falls back to `app.okx.com` / `my.okx.com` and remembers.
 - **Yahoo hosts (Nov 2026):** `provider::get_json` sends every

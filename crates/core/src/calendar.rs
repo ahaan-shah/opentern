@@ -140,8 +140,35 @@ type DayHours = (Hm, Hm, Option<(Hm, Hm)>);
 /// (year, month, day, open, close, lunch).
 pub type SpecialDay = (i16, i8, i8, Hm, Hm, Option<(Hm, Hm)>);
 
+/// IBKR's codes for the exchanges outside the US whose hours we know →
+/// the venue and the currency its stocks trade in (`IBKR:VOD.LSE`).
+/// US listings (NASDAQ, NYSE, ARCA, AMEX, BATS) need no code: `IBKR:AAPL`.
+pub fn ibkr_venue(code: &str) -> Option<(Venue, &'static str)> {
+    Some(match code {
+        "LSE" => (Venue::London, "GBP"),
+        "IBIS" | "FWB" => (Venue::Frankfurt, "EUR"),
+        "SBF" => (Venue::Paris, "EUR"),
+        "EBS" => (Venue::Zurich, "CHF"),
+        "SEHK" => (Venue::HongKong, "HKD"),
+        "TSEJ" => (Venue::Tokyo, "JPY"),
+        "ASX" => (Venue::Sydney, "AUD"),
+        "TSE" => (Venue::Toronto, "CAD"),
+        "SGX" => (Venue::Singapore, "SGD"),
+        "KSE" => (Venue::Seoul, "KRW"),
+        "BOVESPA" => (Venue::SaoPaulo, "BRL"),
+        _ => return None,
+    })
+}
+
 impl Market {
     pub fn of(sym: &Symbol) -> Market {
+        // IBKR:VOD.LSE trades where its listing does.
+        if sym.exchange() == "IBKR"
+            && let Some((_, venue)) = sym.ticker().rsplit_once('.')
+            && let Some((v, _)) = ibkr_venue(venue)
+        {
+            return Market::Exchange(v);
+        }
         Market::of_id(&sym.id).unwrap_or_else(|| Market::from_parts(sym.exchange(), sym.kind))
     }
 
@@ -175,10 +202,9 @@ impl Market {
             "TSX" => Market::Exchange(Venue::Toronto),
             "BMFBOVESPA" => Market::Exchange(Venue::SaoPaulo),
             "NSE" | "BSE" => Market::India,
-            "FX" => Market::Forex,
-            // OANDA's forex and CFDs trade with forex; its coins round the clock.
-            "OANDA" if kind == AssetKind::Crypto => Market::Crypto,
-            "OANDA" => Market::Forex,
+            // OANDA's CFDs, coins included, trade forex hours (Sunday to
+            // Friday, New York).
+            "FX" | "OANDA" => Market::Forex,
             // Commodity futures trade nearly round the clock, Sunday evening
             // to Friday evening New York, like forex.
             // So do the stock index ones (E-minis).
