@@ -214,6 +214,8 @@ pub enum Login {
 impl Login {
     /// The item's file / label stem: "opentern-alerts", "opentern" (or
     /// the development copy's own, so it never replaces the real app's).
+    /// Linux and macOS name their login items by it.
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     fn stem(self) -> String {
         let app = opentern_core::app_name();
         match self {
@@ -222,7 +224,9 @@ impl Login {
         }
     }
 
-    /// The name people see in their system's startup list.
+    /// The name people see in their system's startup list (Linux and
+    /// Windows show it).
+    #[cfg(any(target_os = "linux", windows))]
     fn title(self) -> String {
         let app = if opentern_core::dev_copy() {
             "Opentern Dev"
