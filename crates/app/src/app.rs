@@ -125,6 +125,10 @@ pub struct App {
     pub(crate) still_menu: Option<String>,
     /// `OPENTERN_STILL=measure`: show a measure once bars are in.
     still_measure: bool,
+    /// `OPENTERN_STILL=alert:move|list`, `complete`, `debug`: the alert
+    /// dialog on a change in % (on a watchlist), the editor's completions,
+    /// the Debug tab; once bars are in.
+    still_feature: Option<String>,
     /// `OPENTERN_STILL=text` (or `text:select|several|panel`): sample
     /// drawings with text; `alert-lines`: two price alerts as lines.
     still_text: Option<String>,
@@ -365,6 +369,7 @@ impl App {
             grid_rect: egui::Rect::NOTHING,
             still_menu: None,
             still_measure: false,
+            still_feature: None,
             still_text: None,
             still_drawings: None,
             still_alert_lines: false,
@@ -795,6 +800,10 @@ impl App {
                 }
             } else if part == "measure" {
                 self.still_measure = true;
+            } else if part == "window" {
+                self.open_chart_window();
+            } else if matches!(part, "alert:move" | "alert:list" | "complete" | "debug") {
+                self.still_feature = Some(part.to_string());
             } else if part == "price-menu" {
                 self.still_price_menu = true;
             } else if part == "fib" || part == "fib:levels" {
@@ -1627,6 +1636,7 @@ impl App {
             Alert(f64),
             Drawings,
             Studies,
+            Window,
             Settings,
         }
         let mut pick = None;
@@ -1717,6 +1727,9 @@ impl App {
                         pick = Some(Pick::Studies);
                     }
                     w::menu_rule(ui, &t);
+                    if w::menu_item(ui, &t, Some(ph::ARROW_SQUARE_OUT), tr("Open in new window"), "", false).clicked() {
+                        pick = Some(Pick::Window);
+                    }
                     if w::menu_item(ui, &t, Some(ph::GEAR_SIX), tr("Chart settings"), "", false).clicked() {
                         pick = Some(Pick::Settings);
                     }
@@ -1756,6 +1769,7 @@ impl App {
                     self.chart.remove_study(uid);
                 }
             }
+            Some(Pick::Window) => self.open_chart_window(),
             Some(Pick::Settings) => {
                 self.modal = Some(Modal::ChartSettings(crate::dialogs::ChartSettings::new(self)));
             }
@@ -1988,8 +2002,62 @@ impl App {
 
     /// Screenshot samples, once bars are in: drawings with text, alerts as
     /// lines.
+    /// The stills of the alert dialog's change in % and watchlist, the
+    /// editor's completions and the Debug tab.
+    fn still_feature_now(&mut self, what: &str) {
+        const SAMPLE: &str = "//@version=6\nindicator(\"Momentum\")\nfastLen = input.int(9)\nslowLen = input.int(21)\nfast = ta.ema(close, fastLen)\nslow = ta.ema(close, slowLen)\nvar int crosses = 0\nif ta.cross(fast, slow)\n    crosses += 1\nspread = fast - slow\nrising = spread > spread[1]\nplot(spread)\nplot(ta.sm";
+        match what {
+            "complete:focus" => self.still_complete_focus(),
+            "alert:move" | "alert:list" => {
+                self.open_alert_dialog(None);
+                if let Some(crate::dialogs::Modal::Alert(f)) = &mut self.modal {
+                    f.still_move(what == "alert:list");
+                }
+            }
+            _ => {
+                let dir = self.scripts_dir();
+                let _ = std::fs::create_dir_all(&dir);
+                let _ = std::fs::write(dir.join("momentum.pine"), SAMPLE.trim_end_matches("\nplot(ta.sm"));
+                self.open_in_editor("momentum.pine");
+                self.layout.tab = Some(crate::shell::Tab::Editor);
+                self.layout.panel_h = self.layout.panel_h.max(430.0);
+                if what == "debug" {
+                    self.debug_script();
+                } else if let Some(d) = self.editor.docs.get_mut(self.editor.active) {
+                    d.text = SAMPLE.to_string();
+                    // Into the code once it's on screen (a few frames on).
+                    self.still_feature = Some("complete:focus".into());
+                }
+            }
+        }
+    }
+
+    /// The completions still, once the code is on screen: the cursor at
+    /// the end, the code focused, the list open (asked every frame: it's
+    /// for a screenshot).
+    fn still_complete_focus(&mut self) {
+        if let Some(d) = self.editor.docs.get_mut(self.editor.active) {
+            let id = egui::Id::new(("code", d.key.as_str()));
+            let end = d.text.chars().count();
+            let mut state = egui::TextEdit::load_state(&self.egui_ctx, id).unwrap_or_default();
+            state
+                .cursor
+                .set_char_range(Some(egui::text::CCursorRange::one(egui::text::CCursor::new(end))));
+            state.store(&self.egui_ctx, id);
+            self.egui_ctx.memory_mut(|m| m.request_focus(id));
+            if self.editor.complete.is_none() {
+                self.editor.complete = crate::complete::suggest(&d.text, end, crate::scripting::Lang::Pine, false)
+                    .map(|p| (d.key.clone(), p));
+            }
+        }
+        self.still_feature = Some("complete:focus".into());
+    }
+
     fn still_samples(&mut self) {
         use crate::chart::draw::{Along, Anchor, Side, TextAt};
+        if let Some(what) = self.still_feature.take() {
+            self.still_feature_now(&what);
+        }
         if let Some(spec) = self.still_drawings.take() {
             self.still_new_drawings(&spec);
         }
@@ -2090,6 +2158,7 @@ impl App {
                         active: 0,
                         cells: None,
                         charts: vec![st],
+                        windows: Vec::new(),
                     }),
                 });
             }
@@ -2106,6 +2175,7 @@ impl App {
                             active: 0,
                             cells: None,
                             charts: vec![st],
+                            windows: Vec::new(),
                         }),
                     });
                 }
@@ -2518,7 +2588,7 @@ impl App {
 
     /// TradingView's keys: start typing for symbol search, `/` for
     /// indicators, Alt+R to reset the chart.
-    fn shortcuts(&mut self, ctx: &egui::Context) {
+    pub(crate) fn shortcuts(&mut self, ctx: &egui::Context) {
         if self.modal.is_none()
             && self.study_menu.is_none()
             && ctx.input(|i| i.key_pressed(egui::Key::Escape))
@@ -2814,11 +2884,22 @@ impl App {
         }
         self.updater.launch_check(&ctx, self.store.settings().check_updates);
         self.claude_note_click(&ctx);
+        // Menus and dialogs show in the window they were opened from (this
+        // one, or a chart's own window).
+        let had = self.overlay_open();
         self.shortcuts(&ctx);
         self.shell(ui);
-        self.drawing_bar(&ctx);
+        if !had && self.overlay_open() {
+            self.multi.overlay_in = egui::ViewportId::ROOT;
+        }
+        let here = self.overlays_here(egui::ViewportId::ROOT) || !self.overlay_open();
+        if !self.active_in_window() {
+            self.drawing_bar(&ctx);
+        }
         self.favorite_toolbar(&ctx);
-        self.modal(&ctx);
+        if here {
+            self.modal(&ctx);
+        }
         if let Some((custom, mut c)) = self.still_colors {
             let t = self.t();
             egui::Area::new(egui::Id::new("still-colors"))
@@ -2834,13 +2915,28 @@ impl App {
         self.proxy_notice();
         self.note_toasts(&ctx);
         self.poll_snapshot(&ctx);
-        self.study_menu(&ctx);
-        self.compare_menu(&ctx);
-        self.price_menu(&ctx);
-        self.alert_line_menu(&ctx);
-        self.chart_menu(&ctx);
-        self.scale_menu(&ctx);
+        if here {
+            self.menus(&ctx);
+        }
         self.onboarding_overlay(&ctx);
+        self.chart_windows(&ctx);
+    }
+
+    /// The menus that open on a chart (its right-click menu, a study's,
+    /// the price scale's and the like).
+    fn menus(&mut self, ctx: &egui::Context) {
+        self.study_menu(ctx);
+        self.compare_menu(ctx);
+        self.price_menu(ctx);
+        self.alert_line_menu(ctx);
+        self.chart_menu(ctx);
+        self.scale_menu(ctx);
+    }
+
+    /// A chart window's dialogs and menus (see `windows.rs`).
+    pub(crate) fn overlays(&mut self, ctx: &egui::Context) {
+        self.modal(ctx);
+        self.menus(ctx);
     }
 
     /// Everything that isn't drawing: data, scripts, strategies, alerts
@@ -2850,6 +2946,7 @@ impl App {
     /// fire on time.
     pub(crate) fn run_logic(&mut self, ctx: &egui::Context) {
         self.poll_data();
+        self.poll_debugger(ctx.cumulative_pass_nr());
         let now = ctx.input(|i| i.time);
         if self.onboarding.as_ref().is_some_and(|o| o.covers(now)) {
             return;

@@ -6,6 +6,10 @@
 //! scripts and strategy runs), so everything that works on "the chart"
 //! works on the active one. The others wait in `App::slots`; to paint or
 //! update one, it's swapped into place for the call (`App::with_slot`).
+//!
+//! Charts in their own windows (for another monitor) are slots too, after
+//! the grid's: `slots[grid_count()..]`, one per `Multi::windows`. They get
+//! data, scripts and saving like any chart; only the grid leaves them out.
 
 use crate::app::App;
 use crate::chart::ui::ChartUi;
@@ -282,6 +286,27 @@ pub struct LayoutState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cells: Option<Vec<[f32; 4]>>,
     pub charts: Vec<ChartState>,
+    /// Charts in their own windows, with where those were.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub windows: Vec<WindowState>,
+}
+
+/// A chart in its own window, as saved.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct WindowState {
+    pub chart: ChartState,
+    /// The window's outer position and size (x, y, w, h), in points.
+    #[serde(default)]
+    pub rect: Option<[f32; 4]>,
+}
+
+/// A chart window on screen (its chart is the matching slot after the
+/// grid's).
+#[derive(Clone, Debug)]
+pub struct ChartWindow {
+    /// Names its OS window (stays the same while it's open).
+    pub key: u64,
+    pub rect: Option<[f32; 4]>,
 }
 
 impl LayoutState {
@@ -300,6 +325,7 @@ impl LayoutState {
             active: 0,
             cells: None,
             charts: vec![c],
+            windows: Vec::new(),
         })
     }
 }
@@ -344,9 +370,14 @@ pub struct Multi {
     pub cross_symbol: String,
     /// What was last pushed to the others: the leader, its (right-edge
     /// time, visible span) and every chart's plot width (a resize re-syncs).
-    last_view: Option<(usize, i64, i64, Vec<u32>)>,
+    pub(crate) last_view: Option<(usize, i64, i64, Vec<u32>)>,
     /// Bumped on grid and sync changes (they're saved with the layout).
     pub changed: u64,
+    /// Charts in their own windows (`App::slots` after the grid's).
+    pub windows: Vec<ChartWindow>,
+    /// The window (or `ROOT`) that menus and dialogs show in: where the
+    /// last one was opened.
+    pub overlay_in: egui::ViewportId,
 }
 
 impl App {
@@ -383,8 +414,19 @@ impl App {
         }
     }
 
+    /// Every chart: the grid's and the windows'.
     pub fn chart_count(&self) -> usize {
         self.slots.len().max(1)
+    }
+
+    /// The charts in the main window's grid (`slots[..grid_count()]`).
+    pub fn grid_count(&self) -> usize {
+        self.slots.len().saturating_sub(self.multi.windows.len()).max(1)
+    }
+
+    /// Whether the active chart is one in its own window.
+    pub fn active_in_window(&self) -> bool {
+        !self.multi.windows.is_empty() && self.active >= self.grid_count()
     }
 
     /// Makes chart `i` the active one.
@@ -409,8 +451,8 @@ impl App {
     /// are -1, 0 or 1), the nearest in line first. Past the edge it wraps
     /// round to the far side, as a browser's tabs do.
     pub fn step_chart(&mut self, dx: i32, dy: i32) {
-        let n = self.chart_count();
-        if n <= 1 {
+        let n = self.grid_count();
+        if n <= 1 || self.active >= n {
             return;
         }
         if let Some(i) = neighbour(&self.unit_cells(), self.active, dx, dy) {
@@ -421,7 +463,7 @@ impl App {
     /// Alt+Enter: the active chart alone in the chart area, or back to the
     /// grid.
     pub fn toggle_maximized(&mut self) {
-        if self.chart_count() > 1 {
+        if self.grid_count() > 1 && !self.active_in_window() {
             self.multi.maximized = match self.multi.maximized {
                 Some(_) => None,
                 None => Some(self.active),
@@ -432,7 +474,7 @@ impl App {
 
     /// The cells as fractions of the chart area: as dragged, or the grid's.
     fn unit_cells(&self) -> Vec<[f32; 4]> {
-        let n = self.chart_count();
+        let n = self.grid_count();
         self.multi
             .cells
             .clone()
@@ -447,22 +489,37 @@ impl App {
     }
 
     pub(crate) fn layout_state(&self) -> LayoutState {
-        let charts = (0..self.chart_count())
-            .filter_map(|i| {
-                if i == self.active {
-                    Some(self.chart.state())
-                } else {
-                    self.slots.get(i)?.as_ref().map(|s| s.chart.state())
-                }
+        let state = |i: usize| {
+            if i == self.active {
+                Some(self.chart.state())
+            } else {
+                self.slots.get(i)?.as_ref().map(|s| s.chart.state())
+            }
+        };
+        let grid = self.grid_count();
+        let charts = (0..grid).filter_map(state).collect();
+        let windows = self
+            .multi
+            .windows
+            .iter()
+            .enumerate()
+            .filter_map(|(k, w)| {
+                Some(WindowState {
+                    chart: state(grid + k)?,
+                    rect: w.rect,
+                })
             })
             .collect();
         LayoutState {
             version: 2,
             grid: self.multi.grid,
             sync: self.multi.sync,
-            active: self.active,
-            cells: self.multi.cells.clone().filter(|c| cells_fit(c, self.chart_count())),
+            // A window's chart opens in the window again, the grid's first
+            // one active.
+            active: if self.active < grid { self.active } else { 0 },
+            cells: self.multi.cells.clone().filter(|c| cells_fit(c, grid)),
             charts,
+            windows,
         }
     }
 
@@ -509,6 +566,15 @@ impl App {
         if n == 1 {
             self.slots = vec![None];
         }
+        self.multi.windows.clear();
+        for w in l.windows {
+            self.slots.push(Some(Slot::new(Chart::from_state(0, w.chart))));
+            self.multi.windows.push(ChartWindow {
+                key: crate::chart::new_session_id(),
+                rect: w.rect,
+            });
+        }
+        self.multi.overlay_in = egui::ViewportId::ROOT;
         self.each_chart(|a| {
             a.reload_drawings();
             a.open_chart_data();
@@ -518,16 +584,18 @@ impl App {
 
     /// Changes the grid: new cells copy the active chart, extra charts close.
     pub fn set_grid(&mut self, g: Grid) {
-        if g == self.multi.grid && self.slots.len() == g.count() {
+        if g == self.multi.grid && self.grid_count() == g.count() {
             return;
         }
         let n = g.count();
         if self.slots.is_empty() {
             self.slots = vec![None];
         }
-        if self.active >= n {
+        if self.active >= n.min(self.grid_count()) {
             self.activate(0);
         }
+        // The windows' charts stay as they are, after the grid's.
+        let windows = self.slots.split_off(self.grid_count());
         // Close charts that no longer fit.
         while self.slots.len() > n {
             let i = self.slots.len() - 1;
@@ -546,6 +614,7 @@ impl App {
                 a.open_chart_data();
             });
         }
+        self.slots.extend(windows);
         self.multi.grid = g;
         self.multi.cells = None;
         self.multi.maximized = None;
@@ -581,10 +650,11 @@ impl App {
         let full = ui.max_rect();
         self.grid_rect = full;
         self.favbar.charts_pass = ui.ctx().cumulative_pass_nr();
-        let n = self.chart_count();
+        let n = self.grid_count();
         if n <= 1 {
             self.multi.cross = None;
-            self.chart_cell(ui, t, full, 0);
+            // The grid's chart (the active one may be in a window).
+            self.with_slot(0, |a| a.chart_cell(ui, t, full, 0));
             return;
         }
         let unit = self.unit_cells();
@@ -870,7 +940,21 @@ impl App {
                 }
             });
         }
-        if self.chart_count() > 1 {
+        crate::widgets::menu_rule(ui, t);
+        if crate::widgets::menu_item(
+            ui,
+            t,
+            Some(ph::ARROW_SQUARE_OUT),
+            tr("Open chart in new window"),
+            "",
+            false,
+        )
+        .clicked()
+        {
+            self.open_chart_window();
+            ui.close();
+        }
+        if self.grid_count() > 1 {
             crate::widgets::menu_rule(ui, t);
             let alone = self.multi.maximized.is_some();
             let (icon, label) = if alone {

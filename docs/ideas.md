@@ -80,20 +80,16 @@ TOTAL3 (excluding BTC and ETH), and TOTALES (excluding stablecoins).
   other coins' supply, and its terms (personal use, no copying, steep fines) are too risky.
 
 ## Feature ideas (Dec 2026)
-Raised after the performance rework; none started. The bar magnifier is above,
-and live trading is on the roadmap.
+Raised after the performance rework. The bar magnifier is above, and live
+trading is on the roadmap. Built since (Dec 2026, notes in `docs/notes/`):
+editor completions, the Pine debugger, charts in their own windows, watchlist
+alerts and alerts on percentage moves.
 
-- **Autocomplete in the script editor**: built-ins and the script's own names
-  (`design.md` planned it; not built).
-- **A step-through debugger for Pine**: step bar by bar, see each variable.
-- **Detach charts onto second monitors**: egui multi-viewport (`design.md`).
 - **Footprint charts for order flow**: bid/ask volume per price inside each bar.
 - **An order book liquidity heatmap**: resting depth over time behind the chart.
 - **Big-trade bubbles on charts**: large prints from the trades stream.
 - **Open interest and liquidations data**: for perpetuals (`data.md`: not yet).
 - **Options chains with the Greeks**: for US stocks and NSE.
-- **Alerts across a whole watchlist**: one condition, every symbol in a list.
-- **Alerts on percentage moves**: "up 5% today", "down 3% in an hour".
 - **Phone push alerts through ntfy**: a server the user picks; nothing by default.
 - **Import real holdings from brokers**: a CSV or statement, kept on the machine.
 - **Market Profile (TPO) charts**: time at price per session.

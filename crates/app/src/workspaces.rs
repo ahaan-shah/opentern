@@ -199,6 +199,7 @@ impl App {
             active: 0,
             cells: None,
             charts: vec![c.state()],
+            windows: Vec::new(),
         };
         self.insert_workspace(
             self.ws.list.len(),
@@ -704,6 +705,7 @@ mod tests {
                 active: 0,
                 cells: None,
                 charts: Vec::new(),
+                windows: Vec::new(),
             }),
         );
         let j = serde_json::to_string(&one).unwrap();

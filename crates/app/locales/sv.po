@@ -755,6 +755,9 @@ msgstr "Stapelfärg"
 msgid "Bar replay"
 msgstr "Stapelrepris"
 
+msgid "Bar {0} · {when}"
+msgstr "Stapel {0} · {when}"
+
 msgid "Bars"
 msgstr "Staplar"
 
@@ -907,6 +910,9 @@ msgstr "Avkastning för köp och behåll"
 msgid "Buy order filled."
 msgstr "Köpordern utförd."
 
+msgid "By %"
+msgstr "Med %"
+
 #, message
 msgid "Bybit has no {0} bars"
 msgstr "Bybit har inga {0}-staplar"
@@ -1040,6 +1046,9 @@ msgstr "Förändring %"
 
 msgid "Change any shortcut in Settings → Keyboard shortcuts: press the pencil, then the keys."
 msgstr "Ändra vilket kortkommando som helst i Inställningar → Kortkommandon: tryck på pennan och sedan tangenterna."
+
+msgid "Change in %"
+msgstr "Förändring i %"
 
 msgid "Change interval"
 msgstr "Ändra intervall"
@@ -1540,6 +1549,10 @@ msgstr "Det gick inte att spara: {e}"
 msgid "Couldn't set Opentern to start at login: {e}"
 msgstr "Det gick inte att låta Opentern starta vid inloggning: {e}"
 
+#, message
+msgid "Couldn't start the debugger: {e}"
+msgstr "Det gick inte att starta felsökaren: {e}"
+
 msgid "Couldn't start the run."
 msgstr "Det gick inte att starta körningen."
 
@@ -1645,6 +1658,9 @@ msgstr "Cyan lista"
 msgid "DAYS"
 msgstr "DAGAR"
 
+msgid "DEBUG"
+msgstr "FELSÖK"
+
 msgid "DI Length"
 msgstr "DI-längd"
 
@@ -1686,6 +1702,9 @@ msgstr "Datum/tid"
 
 msgid "Days"
 msgstr "Dagar"
+
+msgid "Debug: step through the bars and see every variable"
+msgstr "Felsök: stega genom staplarna och se varje variabel"
 
 msgid "Dec"
 msgstr "dec"
@@ -2068,6 +2087,9 @@ msgstr "Ange hur långt efter priset stoppen följer."
 msgid "Enter the Telegram chat id to send alerts to."
 msgstr "Ange det Telegram-chatt-id som larmen ska skickas till."
 
+msgid "Enter the change in %, more than 0."
+msgstr "Ange förändringen i %, större än 0."
+
 msgid "Enter the code from your other device"
 msgstr "Ange koden från din andra enhet"
 
@@ -2136,6 +2158,9 @@ msgstr "Varje träff visar pris och dagens förändring. Stjärnmärk en till be
 
 msgid "Every stock starts with the same weight."
 msgstr "Alla aktier börjar med samma vikt."
+
+msgid "Every symbol in {0}"
+msgstr "Varje symbol i {0}"
 
 msgid "Every time"
 msgstr "Varje gång"
@@ -2902,6 +2927,9 @@ msgstr "Största vinstaffär, % av bruttovinst"
 msgid "Last"
 msgstr "Senast"
 
+msgid "Last bar"
+msgstr "Senaste stapeln"
+
 #, message
 msgid "Last rebalanced {0}."
 msgstr "Senast omviktat {0}."
@@ -2964,6 +2992,9 @@ msgstr "Längd"
 
 msgid "Less than"
 msgstr "Mindre än"
+
+msgid "Level"
+msgstr "Nivå"
 
 msgid "Levels"
 msgstr "Nivåer"
@@ -3045,6 +3076,9 @@ msgstr "Listade dina skript"
 
 msgid "Live"
 msgstr "Live"
+
+msgid "Ln {line}"
+msgstr "Rad {line}"
 
 msgid "Ln {line}, Col {col}      Spaces: {0}      UTF-8      {1}"
 msgstr "Rad {line}, kol {col}      Blanksteg: {0}      UTF-8      {1}"
@@ -3574,6 +3608,39 @@ msgstr "Viktat glidande medelvärde"
 msgid "Moving averages"
 msgstr "Glidande medelvärden"
 
+msgid "Moving down"
+msgstr "Faller"
+
+#, message
+msgid "Moving down {0}% in 1 bar"
+msgstr "Faller {0}% på 1 stapel"
+
+#, message
+msgid "Moving down {0}% in {bars} bars"
+msgstr "Faller {0}% på {bars} staplar"
+
+msgid "Moving up"
+msgstr "Stiger"
+
+msgid "Moving up or down"
+msgstr "Stiger eller faller"
+
+#, message
+msgid "Moving up or down {0}% in 1 bar"
+msgstr "Stiger eller faller {0}% på 1 stapel"
+
+#, message
+msgid "Moving up or down {0}% in {bars} bars"
+msgstr "Stiger eller faller {0}% på {bars} staplar"
+
+#, message
+msgid "Moving up {0}% in 1 bar"
+msgstr "Stiger {0}% på 1 stapel"
+
+#, message
+msgid "Moving up {0}% in {bars} bars"
+msgstr "Stiger {0}% på {bars} staplar"
+
 msgid "Muharram"
 msgstr ""
 
@@ -3709,6 +3776,9 @@ msgstr "Ny arbetsyta"
 
 msgid "News"
 msgstr "Nyheter"
+
+msgid "Next bar"
+msgstr "Nästa stapel"
 
 msgid "Next earnings {0}\nEstimate {1}"
 msgstr "Nästa rapport {0}\nPrognos {1}"
@@ -3975,6 +4045,9 @@ msgstr "okt"
 msgid "October"
 msgstr "oktober"
 
+msgid "Of"
+msgstr "Av"
+
 msgid "Of each fill's value"
 msgstr "Av varje avsluts värde"
 
@@ -4038,8 +4111,14 @@ msgstr "Öppet resultat"
 msgid "Open chart"
 msgstr "Öppna diagram"
 
+msgid "Open chart in new window"
+msgstr "Öppna diagrammet i nytt fönster"
+
 msgid "Open folder"
 msgstr "Öppna mapp"
+
+msgid "Open in new window"
+msgstr "Öppna i nytt fönster"
 
 msgid "Open in your editor"
 msgstr "Öppna i din redigerare"
@@ -4477,6 +4556,9 @@ msgstr "Tryck på tangenterna"
 
 msgid "Previous 7 days"
 msgstr "Senaste 7 dagarna"
+
+msgid "Previous bar"
+msgstr "Föregående stapel"
 
 msgid "Previous layout"
 msgstr "Föregående layout"
@@ -5756,6 +5838,9 @@ msgstr "Stopp: {0} ({1})"
 msgid "Stopped"
 msgstr "Stoppat"
 
+msgid "Stopped here: {0}"
+msgstr "Stoppade här: {0}"
+
 msgid "Stopped."
 msgstr "Stoppat."
 
@@ -5972,6 +6057,9 @@ msgstr "Listan har inga symboler."
 msgid "That price isn't valid."
 msgstr "Priset är inte giltigt."
 
+msgid "That watchlist has no symbols."
+msgstr "Den bevakningslistan har inga symboler."
+
 #, message
 msgid "That's {0} combinations per window, more than the grid's {1}. Narrow the ranges or use Random or Bayesian."
 msgstr "Det blir {0} kombinationer per fönster, fler än rutnätets {1}. Minska intervallen eller använd Slumpmässig eller Bayesiansk."
@@ -6015,6 +6103,9 @@ msgstr "Kalkylatorn i en lång eller kort positions fält räknar ut hur mycket 
 
 msgid "The change over every period at once"
 msgstr "Förändringen över alla perioder på en gång"
+
+msgid "The chart has changed: debug again to follow it."
+msgstr "Diagrammet har ändrats: felsök igen för att följa det."
 
 msgid "The chart reloads when you save there"
 msgstr "Diagrammet laddas om när du sparar där"
@@ -6678,6 +6769,9 @@ msgstr "Washingtons födelsedag"
 msgid "Watch"
 msgstr "Bevaka"
 
+msgid "Watches the first {MAX_LIST} symbols."
+msgstr "Bevakar de första {MAX_LIST} symbolerna."
+
 msgid "Watchlist"
 msgstr "Bevakningslista"
 
@@ -6787,6 +6881,9 @@ msgstr "Windows nekade regeln."
 
 msgid "Winning trades"
 msgstr "Vinstaffärer"
+
+msgid "Within (bars)"
+msgstr "Inom (staplar)"
 
 msgid "Women and Children's Day"
 msgstr "Kvinnornas och barnens dag"

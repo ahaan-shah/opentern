@@ -1559,6 +1559,35 @@ impl PineStudy {
         self.error.as_ref()
     }
 
+    /// The script's top-level variables, (name, line), in the order
+    /// they're written (for the debugger).
+    pub fn variables(&self) -> Vec<(String, usize)> {
+        self.prog.vars.iter().map(|(n, l, _)| (n.clone(), *l)).collect()
+    }
+
+    /// Each top-level variable's value now, as text (in the order of
+    /// [`PineStudy::variables`]); a long one is cut short.
+    pub fn values(&self) -> Vec<String> {
+        const MAX: usize = 120;
+        self.prog
+            .vars
+            .iter()
+            .map(|(_, _, slot)| {
+                let v = self.root.v.get(*slot as usize).cloned().unwrap_or(V::Na);
+                let mut s = match &v {
+                    V::Na => "na".to_string(),
+                    V::Float(f) if f.is_nan() => "na".to_string(),
+                    V::Color(c) => format!("#{:08X}", c),
+                    _ => crate::natives::text_of(&self.g, &v, None),
+                };
+                if s.chars().count() > MAX {
+                    s = format!("{}…", s.chars().take(MAX - 1).collect::<String>());
+                }
+                s
+            })
+            .collect()
+    }
+
     /// The strategy's broker (orders, trades, equity), for strategies.
     pub fn broker(&self) -> Option<&Broker> {
         self.g.broker.as_ref()

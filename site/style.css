@@ -230,7 +230,7 @@ h1 { font-size: clamp(36px, 5vw, 60px); line-height: 1.08; }
 .caption { text-align: center; color: var(--text2); margin: 18px auto 0; max-width: 620px; min-height: 3.2em; }
 
 /* Install */
-.installer { max-width: 880px; margin: 0 auto; }
+.installer { max-width: 960px; margin: 0 auto; }
 .seg { position: relative; display: flex; gap: 4px; width: max-content; margin: 0 auto 16px; padding: 4px; background: var(--wash); border-radius: 11px; }
 /* The selected tab's background, sliding from tab to tab. */
 .seg .pill {
@@ -270,7 +270,6 @@ h1 { font-size: clamp(36px, 5vw, 60px); line-height: 1.08; }
   font: 500 13px/1 Figtree, system-ui, sans-serif; transition: background .15s;
 }
 .copy:hover { background: rgba(255, 255, 255, .15); }
-.note { text-align: center; color: var(--text3); font-size: 14.5px; margin: 14px 0 0; }
 
 /* Decks: cards stacked behind each other, half showing, changed with the arrows. */
 .deck { position: relative; margin: 0 auto; }
@@ -375,6 +374,7 @@ footer a { color: var(--text2); }
   .hero-icon { width: 104px; height: 104px; }
   .facts { grid-template-columns: 1fr; }
   .cmd { padding-left: 14px; gap: 10px; }
+  .pane { padding: 24px 18px 20px; }
   .prompt { display: none; }
 }
 
@@ -392,15 +392,25 @@ footer a { color: var(--text2); }
 .btn.ghost { color: var(--text); border: 1px solid var(--line); background: var(--card); }
 .btn.ghost:hover { background: color-mix(in srgb, var(--card) 90%, var(--text)); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 
-/* Windows and macOS: the installer, for people who'd rather click than paste. */
-.direct {
-  margin: 22px auto 0; max-width: 620px; padding: 20px 24px;
-  display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center;
-  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+/* One card per platform: on macOS and Windows the download comes first,
+   the command after it; on Linux, the command. */
+.pane {
+  display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;
+  background: color-mix(in srgb, var(--accent) 7%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--line) 45%, transparent); border-radius: 18px;
+  padding: 28px 28px 24px; box-shadow: 0 24px 48px -30px rgba(0, 0, 0, .45);
 }
-.direct p { margin: 0; color: var(--text2); font-size: 15.5px; }
-.direct code { font: 14px ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace; color: var(--text); }
-.direct .first-open { font-size: 13.5px; color: var(--text3); max-width: 520px; }
+.pane .cmd { align-self: stretch; text-align: left; }
+.pane p { margin: 0; }
+.how { color: var(--text2); font-size: 15.5px; }
+.pane .cmd + .how { margin-top: 4px; color: var(--text3); font-size: 14.5px; }
+.btn.big { padding: 15px 30px; font-size: 17px; border-radius: 12px; margin-bottom: 6px; }
+.first-open { font-size: 13.5px; color: var(--text3); max-width: 500px; text-wrap: balance; }
+.or {
+  align-self: stretch; display: flex; align-items: center; gap: 14px;
+  color: var(--text3); font-size: 13.5px; margin: 14px 0 4px !important;
+}
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--accent) 12%, var(--line)); }
 
 /* The agent, one wide shot. */
 .solo-shot { max-width: 980px; margin: 0 auto; }

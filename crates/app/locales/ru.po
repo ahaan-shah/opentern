@@ -755,6 +755,9 @@ msgstr "Цвет баров"
 msgid "Bar replay"
 msgstr "Воспроизведение баров"
 
+msgid "Bar {0} · {when}"
+msgstr "Бар {0} · {when}"
+
 msgid "Bars"
 msgstr "Бары"
 
@@ -907,6 +910,9 @@ msgstr "Доходность «купить и держать»"
 msgid "Buy order filled."
 msgstr "Заявка на покупку исполнена."
 
+msgid "By %"
+msgstr "На %"
+
 #, message
 msgid "Bybit has no {0} bars"
 msgstr "У Bybit нет баров {0}"
@@ -1040,6 +1046,9 @@ msgstr "Изменение %"
 
 msgid "Change any shortcut in Settings → Keyboard shortcuts: press the pencil, then the keys."
 msgstr "Измените любую комбинацию в Настройки → Горячие клавиши: нажмите карандаш, затем клавиши."
+
+msgid "Change in %"
+msgstr "Изменение в %"
 
 msgid "Change interval"
 msgstr "Сменить интервал"
@@ -1540,6 +1549,10 @@ msgstr "Не удалось сохранить: {e}"
 msgid "Couldn't set Opentern to start at login: {e}"
 msgstr "Не удалось включить запуск Opentern при входе: {e}"
 
+#, message
+msgid "Couldn't start the debugger: {e}"
+msgstr "Не удалось запустить отладчик: {e}"
+
 msgid "Couldn't start the run."
 msgstr "Не удалось начать прогон."
 
@@ -1645,6 +1658,9 @@ msgstr "Голубой список"
 msgid "DAYS"
 msgstr "ДНИ"
 
+msgid "DEBUG"
+msgstr "ОТЛАДКА"
+
 msgid "DI Length"
 msgstr "Длина DI"
 
@@ -1686,6 +1702,9 @@ msgstr "Дата/время"
 
 msgid "Days"
 msgstr "Дни"
+
+msgid "Debug: step through the bars and see every variable"
+msgstr "Отладка: пройти по барам и увидеть каждую переменную"
 
 msgid "Dec"
 msgstr "дек."
@@ -2068,6 +2087,9 @@ msgstr "Введите, насколько стоп отстаёт от цены
 msgid "Enter the Telegram chat id to send alerts to."
 msgstr "Введите ID чата Telegram для отправки оповещений."
 
+msgid "Enter the change in %, more than 0."
+msgstr "Введите изменение в %, больше 0."
+
 msgid "Enter the code from your other device"
 msgstr "Введите код с другого устройства"
 
@@ -2136,6 +2158,9 @@ msgstr "У каждого результата есть цена и измене
 
 msgid "Every stock starts with the same weight."
 msgstr "Все акции начинают с одинакового веса."
+
+msgid "Every symbol in {0}"
+msgstr "Каждый символ в {0}"
 
 msgid "Every time"
 msgstr "Каждый раз"
@@ -2902,6 +2927,9 @@ msgstr "Крупнейшая прибыльная сделка, % валовой
 msgid "Last"
 msgstr "Последняя"
 
+msgid "Last bar"
+msgstr "Последний бар"
+
 #, message
 msgid "Last rebalanced {0}."
 msgstr "Последняя ребалансировка: {0}."
@@ -2964,6 +2992,9 @@ msgstr "Длина"
 
 msgid "Less than"
 msgstr "Меньше чем"
+
+msgid "Level"
+msgstr "Уровень"
 
 msgid "Levels"
 msgstr "Уровни"
@@ -3045,6 +3076,9 @@ msgstr "Показаны ваши скрипты"
 
 msgid "Live"
 msgstr "Онлайн"
+
+msgid "Ln {line}"
+msgstr "Стр. {line}"
 
 msgid "Ln {line}, Col {col}      Spaces: {0}      UTF-8      {1}"
 msgstr "Стр {line}, стлб {col}      Пробелы: {0}      UTF-8      {1}"
@@ -3574,6 +3608,39 @@ msgstr "Взвешенная скользящая средняя"
 msgid "Moving averages"
 msgstr "Скользящие средние"
 
+msgid "Moving down"
+msgstr "Падает"
+
+#, message
+msgid "Moving down {0}% in 1 bar"
+msgstr "Падает на {0}% за 1 бар"
+
+#, message
+msgid "Moving down {0}% in {bars} bars"
+msgstr "Падает на {0}% за {bars} бар."
+
+msgid "Moving up"
+msgstr "Растёт"
+
+msgid "Moving up or down"
+msgstr "Растёт или падает"
+
+#, message
+msgid "Moving up or down {0}% in 1 bar"
+msgstr "Растёт или падает на {0}% за 1 бар"
+
+#, message
+msgid "Moving up or down {0}% in {bars} bars"
+msgstr "Растёт или падает на {0}% за {bars} бар."
+
+#, message
+msgid "Moving up {0}% in 1 bar"
+msgstr "Растёт на {0}% за 1 бар"
+
+#, message
+msgid "Moving up {0}% in {bars} bars"
+msgstr "Растёт на {0}% за {bars} бар."
+
 msgid "Muharram"
 msgstr "Мухаррам"
 
@@ -3709,6 +3776,9 @@ msgstr "Новая рабочая область"
 
 msgid "News"
 msgstr "Новости"
+
+msgid "Next bar"
+msgstr "Следующий бар"
 
 msgid "Next earnings {0}\nEstimate {1}"
 msgstr "Следующий отчёт {0}\nПрогноз {1}"
@@ -3975,6 +4045,9 @@ msgstr "окт."
 msgid "October"
 msgstr "октябрь"
 
+msgid "Of"
+msgstr "Из"
+
 msgid "Of each fill's value"
 msgstr "От суммы каждого исполнения"
 
@@ -4038,8 +4111,14 @@ msgstr "Открытая P&L"
 msgid "Open chart"
 msgstr "Открыть график"
 
+msgid "Open chart in new window"
+msgstr "Открыть график в новом окне"
+
 msgid "Open folder"
 msgstr "Открыть папку"
+
+msgid "Open in new window"
+msgstr "Открыть в новом окне"
 
 msgid "Open in your editor"
 msgstr "Открыть в вашем редакторе"
@@ -4477,6 +4556,9 @@ msgstr "Нажмите клавиши"
 
 msgid "Previous 7 days"
 msgstr "Последние 7 дней"
+
+msgid "Previous bar"
+msgstr "Предыдущий бар"
 
 msgid "Previous layout"
 msgstr "Предыдущий макет"
@@ -5756,6 +5838,9 @@ msgstr "Стоп: {0} ({1})"
 msgid "Stopped"
 msgstr "Остановлено"
 
+msgid "Stopped here: {0}"
+msgstr "Остановлено здесь: {0}"
+
 msgid "Stopped."
 msgstr "Остановлено."
 
@@ -5972,6 +6057,9 @@ msgstr "В этом списке нет символов."
 msgid "That price isn't valid."
 msgstr "Недопустимая цена."
 
+msgid "That watchlist has no symbols."
+msgstr "В этом списке нет символов."
+
 #, message
 msgid "That's {0} combinations per window, more than the grid's {1}. Narrow the ranges or use Random or Bayesian."
 msgstr "Это {0} комбинаций на окно, больше лимита сетки {1}. Сузьте диапазоны или выберите случайный или байесовский поиск."
@@ -6015,6 +6103,9 @@ msgstr "Калькулятор на панели длинной или коро�
 
 msgid "The change over every period at once"
 msgstr "Изменение сразу за все периоды"
+
+msgid "The chart has changed: debug again to follow it."
+msgstr "График изменился: запустите отладку снова."
 
 msgid "The chart reloads when you save there"
 msgstr "График обновляется, когда вы сохраняете там"
@@ -6678,6 +6769,9 @@ msgstr "День рождения Вашингтона"
 msgid "Watch"
 msgstr "Следить за"
 
+msgid "Watches the first {MAX_LIST} symbols."
+msgstr "Следит за первыми {MAX_LIST} символами."
+
 msgid "Watchlist"
 msgstr "Список"
 
@@ -6787,6 +6881,9 @@ msgstr "Windows отклонила правило."
 
 msgid "Winning trades"
 msgstr "Прибыльные сделки"
+
+msgid "Within (bars)"
+msgstr "За (бары)"
 
 msgid "Women and Children's Day"
 msgstr "День женщин и детей"

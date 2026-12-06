@@ -755,6 +755,9 @@ msgstr "バーの色"
 msgid "Bar replay"
 msgstr "バーリプレイ"
 
+msgid "Bar {0} · {when}"
+msgstr "足 {0} · {when}"
+
 msgid "Bars"
 msgstr "バー"
 
@@ -907,6 +910,9 @@ msgstr "バイ&ホールドのリターン"
 msgid "Buy order filled."
 msgstr "買い注文が約定しました。"
 
+msgid "By %"
+msgstr "変化率 %"
+
 #, message
 msgid "Bybit has no {0} bars"
 msgstr "Bybitに{0}足はありません"
@@ -1040,6 +1046,9 @@ msgstr "変化率 %"
 
 msgid "Change any shortcut in Settings → Keyboard shortcuts: press the pencil, then the keys."
 msgstr "設定 → キーボードショートカットで、どのショートカットも変更できます。鉛筆を押してからキーを押します。"
+
+msgid "Change in %"
+msgstr "変化率 (%)"
 
 msgid "Change interval"
 msgstr "時間足を変更"
@@ -1540,6 +1549,10 @@ msgstr "保存できません: {e}"
 msgid "Couldn't set Opentern to start at login: {e}"
 msgstr "ログイン時にOpenternを起動する設定ができません: {e}"
 
+#, message
+msgid "Couldn't start the debugger: {e}"
+msgstr "デバッガーを開始できませんでした: {e}"
+
 msgid "Couldn't start the run."
 msgstr "実行を開始できません。"
 
@@ -1645,6 +1658,9 @@ msgstr "シアンのリスト"
 msgid "DAYS"
 msgstr "日"
 
+msgid "DEBUG"
+msgstr "デバッグ"
+
 msgid "DI Length"
 msgstr "DI 期間"
 
@@ -1686,6 +1702,9 @@ msgstr "日時"
 
 msgid "Days"
 msgstr "日"
+
+msgid "Debug: step through the bars and see every variable"
+msgstr "デバッグ: 足を1本ずつ進めて各変数を見る"
 
 msgid "Dec"
 msgstr "12月"
@@ -2068,6 +2087,9 @@ msgstr "ストップが価格を追う幅を入力してください。"
 msgid "Enter the Telegram chat id to send alerts to."
 msgstr "アラートの送信先のTelegramチャットIDを入力してください。"
 
+msgid "Enter the change in %, more than 0."
+msgstr "変化率 (%) を 0 より大きい値で入力してください。"
+
 msgid "Enter the code from your other device"
 msgstr "もう一方のデバイスのコードを入力"
 
@@ -2136,6 +2158,9 @@ msgstr "検索結果ごとに価格と当日の変化を表示。星でウォッ
 
 msgid "Every stock starts with the same weight."
 msgstr "全銘柄が同じウェイトで始まります。"
+
+msgid "Every symbol in {0}"
+msgstr "{0} の全銘柄"
 
 msgid "Every time"
 msgstr "毎回"
@@ -2902,6 +2927,9 @@ msgstr "最大勝ちトレード (総利益比 %)"
 msgid "Last"
 msgstr "現在値"
 
+msgid "Last bar"
+msgstr "最新の足"
+
 #, message
 msgid "Last rebalanced {0}."
 msgstr "前回のリバランス: {0}。"
@@ -2964,6 +2992,9 @@ msgstr "期間"
 
 msgid "Less than"
 msgstr "より小さい"
+
+msgid "Level"
+msgstr "水準"
 
 msgid "Levels"
 msgstr "水準"
@@ -3045,6 +3076,9 @@ msgstr "スクリプトを一覧表示しました"
 
 msgid "Live"
 msgstr "ライブ"
+
+msgid "Ln {line}"
+msgstr "{line} 行"
 
 msgid "Ln {line}, Col {col}      Spaces: {0}      UTF-8      {1}"
 msgstr "{line}行、{col}列      スペース: {0}      UTF-8      {1}"
@@ -3574,6 +3608,39 @@ msgstr "加重移動平均"
 msgid "Moving averages"
 msgstr "移動平均"
 
+msgid "Moving down"
+msgstr "下落"
+
+#, message
+msgid "Moving down {0}% in 1 bar"
+msgstr "1本の足で {0}% 下落"
+
+#, message
+msgid "Moving down {0}% in {bars} bars"
+msgstr "{bars} 本の足で {0}% 下落"
+
+msgid "Moving up"
+msgstr "上昇"
+
+msgid "Moving up or down"
+msgstr "上昇または下落"
+
+#, message
+msgid "Moving up or down {0}% in 1 bar"
+msgstr "1本の足で {0}% 上昇または下落"
+
+#, message
+msgid "Moving up or down {0}% in {bars} bars"
+msgstr "{bars} 本の足で {0}% 上昇または下落"
+
+#, message
+msgid "Moving up {0}% in 1 bar"
+msgstr "1本の足で {0}% 上昇"
+
+#, message
+msgid "Moving up {0}% in {bars} bars"
+msgstr "{bars} 本の足で {0}% 上昇"
+
 msgid "Muharram"
 msgstr "ムハッラム"
 
@@ -3709,6 +3776,9 @@ msgstr "新しいワークスペース"
 
 msgid "News"
 msgstr "ニュース"
+
+msgid "Next bar"
+msgstr "次の足"
 
 msgid "Next earnings {0}\nEstimate {1}"
 msgstr "次の決算 {0}\n予想 {1}"
@@ -3975,6 +4045,9 @@ msgstr "10月"
 msgid "October"
 msgstr "10月"
 
+msgid "Of"
+msgstr "足の種類"
+
 msgid "Of each fill's value"
 msgstr "各約定金額に対して"
 
@@ -4038,8 +4111,14 @@ msgstr "評価損益"
 msgid "Open chart"
 msgstr "チャートを開く"
 
+msgid "Open chart in new window"
+msgstr "チャートを新しいウィンドウで開く"
+
 msgid "Open folder"
 msgstr "フォルダーを開く"
+
+msgid "Open in new window"
+msgstr "新しいウィンドウで開く"
 
 msgid "Open in your editor"
 msgstr "外部エディターで開く"
@@ -4477,6 +4556,9 @@ msgstr "キーを押してください"
 
 msgid "Previous 7 days"
 msgstr "過去7日間"
+
+msgid "Previous bar"
+msgstr "前の足"
 
 msgid "Previous layout"
 msgstr "前のレイアウト"
@@ -5756,6 +5838,9 @@ msgstr "ストップ: {0} ({1})"
 msgid "Stopped"
 msgstr "停止中"
 
+msgid "Stopped here: {0}"
+msgstr "ここで停止: {0}"
+
 msgid "Stopped."
 msgstr "停止しました。"
 
@@ -5972,6 +6057,9 @@ msgstr "そのリストに銘柄がありません。"
 msgid "That price isn't valid."
 msgstr "その価格は無効です。"
 
+msgid "That watchlist has no symbols."
+msgstr "そのウォッチリストには銘柄がありません。"
+
 #, message
 msgid "That's {0} combinations per window, more than the grid's {1}. Narrow the ranges or use Random or Bayesian."
 msgstr "期間あたり{0}通りで、グリッドの上限{1}を超えています。範囲を狭めるか、ランダムまたはベイズを使ってください。"
@@ -6015,6 +6103,9 @@ msgstr "ロングやショートのポジションのバーにある計算機が
 
 msgid "The change over every period at once"
 msgstr "すべての期間の変化を一度に"
+
+msgid "The chart has changed: debug again to follow it."
+msgstr "チャートが変わりました。もう一度デバッグしてください。"
 
 msgid "The chart reloads when you save there"
 msgstr "そこで保存するとチャートが再読み込みされます"
@@ -6678,6 +6769,9 @@ msgstr "ワシントン誕生日"
 msgid "Watch"
 msgstr "監視対象"
 
+msgid "Watches the first {MAX_LIST} symbols."
+msgstr "最初の {MAX_LIST} 銘柄を監視します。"
+
 msgid "Watchlist"
 msgstr "ウォッチリスト"
 
@@ -6787,6 +6881,9 @@ msgstr "Windowsがルールを拒否しました。"
 
 msgid "Winning trades"
 msgstr "勝ちトレード"
+
+msgid "Within (bars)"
+msgstr "期間 (足の本数)"
 
 msgid "Women and Children's Day"
 msgstr "女性と子供の日"

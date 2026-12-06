@@ -5,10 +5,10 @@
 use super::{Done, frame};
 use crate::alerts::{TELEGRAM_CHAT, TELEGRAM_TOKEN, line_condition, now_ms};
 use crate::app::App;
-use crate::i18n::{msg, nt, tr, trl, trm};
+use crate::i18n::{msg, nt, tr, trf, trl, trm};
 use crate::theme::Theme;
 use egui::{Ui, vec2};
-use opentern_engine::alerts::{Alert, Condition, Freq, Op};
+use opentern_engine::alerts::{Alert, Condition, Dir, Freq, ListTarget, Op};
 use opentern_series::study::PlotStyle;
 
 /// Something an alert can watch: one of a group's items (the price, one
@@ -21,10 +21,31 @@ struct Source {
     item: String,
     /// The condition with a placeholder operator/value.
     cond: Condition,
+    /// Whether it can be checked on any symbol (a watchlist alert): a
+    /// change in %, built-ins and in-process scripts; not a price level,
+    /// a line, or a Python script.
+    anywhere: bool,
 }
+
+/// The most symbols a watchlist alert follows (each is a live data
+/// session).
+pub const MAX_LIST: usize = 100;
+
+/// The intervals a change in % can be counted on.
+const MOVE_INTERVALS: [&str; 8] = ["1m", "5m", "15m", "30m", "1h", "4h", "1D", "1W"];
 
 pub struct AlertForm {
     alert: Alert,
+    /// The chart's symbol (what "this symbol" means), and the watchlists
+    /// with their symbol counts; `list` picks one of them instead.
+    symbol: String,
+    lists: Vec<(String, usize)>,
+    list: Option<usize>,
+    /// A change in %: which way, how much, over how many bars.
+    dir: Dir,
+    pct: f64,
+    pct_text: Option<String>,
+    bars: f64,
     /// What's picked first: the symbol's price, each indicator, each line.
     groups: Vec<String>,
     sources: Vec<Source>,
@@ -65,18 +86,34 @@ impl App {
     fn alert_dialog(&mut self, edit: Option<Alert>, at: Option<f64>) {
         let price = at.or_else(|| self.last_price(&self.chart.symbol.id)).unwrap_or(0.0);
         let mut groups = vec![self.chart.symbol.ticker().to_string()];
-        let mut sources = vec![Source {
-            group: 0,
-            item: String::new(),
-            cond: Condition::Price {
-                op: Op::Crossing,
-                value: price,
+        let mut sources = vec![
+            Source {
+                group: 0,
+                item: tr("Level").to_string(),
+                cond: Condition::Price {
+                    op: Op::Crossing,
+                    value: price,
+                },
+                anywhere: false,
             },
-        }];
+            Source {
+                group: 0,
+                item: tr("Change in %").to_string(),
+                cond: Condition::Move {
+                    dir: Dir::Up,
+                    pct: 5.0,
+                    bars: 1,
+                },
+                anywhere: true,
+            },
+        ];
         for s in &self.chart.studies {
             let m = s.meta();
             let group = groups.len();
             let first = sources.len();
+            // Python runs only with the app, on the chart's symbol.
+            let run = self.scripts.iter().find(|r| r.uid == Some(s.uid));
+            let anywhere = run.is_none_or(|r| r.pine.is_some() || r.lang.in_process());
             // Only what's on the chart: plots kept off it (display.none,
             // the data window only) are a script's workings.
             for (k, p) in m.plots.iter().enumerate() {
@@ -94,6 +131,7 @@ impl App {
                         op: Op::Crossing,
                         value: None,
                     },
+                    anywhere,
                 });
             }
             let any = |group| Source {
@@ -104,8 +142,8 @@ impl App {
                     study: m.short.to_string(),
                     title: None,
                 },
+                anywhere,
             };
-            let run = self.scripts.iter().find(|r| r.uid == Some(s.uid));
             if let Some(script) = run.and_then(|r| r.pine.as_ref()) {
                 for title in script.alert_conditions() {
                     sources.push(Source {
@@ -116,6 +154,7 @@ impl App {
                             study: m.short.to_string(),
                             title: Some(title),
                         },
+                        anywhere,
                     });
                 }
                 sources.push(any(group));
@@ -133,6 +172,7 @@ impl App {
                     group: groups.len(),
                     item: String::new(),
                     cond,
+                    anywhere: false,
                 });
                 groups.push(format!("{} #{}", tr(d.tool.name()), d.id));
             }
@@ -150,12 +190,24 @@ impl App {
             v(crate::alerts::EMAIL_USER),
             v(crate::alerts::EMAIL_TO),
         ];
+        let lists = self
+            .watchlists
+            .iter()
+            .map(|w| (w.name.clone(), w.symbols().len()))
+            .collect();
         let mut form = AlertForm {
             alert: Alert {
                 symbol: self.chart.symbol.id.clone(),
                 tf: self.chart.tf.label(),
                 ..Alert::default()
             },
+            symbol: self.chart.symbol.id.clone(),
+            lists,
+            list: None,
+            dir: Dir::Up,
+            pct: 5.0,
+            pct_text: None,
+            bars: 1.0,
             groups,
             sources,
             sel: 0,
@@ -185,6 +237,7 @@ impl App {
                         group: form.groups.len(),
                         item: String::new(),
                         cond: a.condition.clone(),
+                        anywhere: a.list.is_some(),
                     });
                     form.groups.push(trl(&a.condition.summary()).into_owned());
                     form.sources.len() - 1
@@ -202,6 +255,21 @@ impl App {
                     form.value = value.unwrap_or(price);
                 }
                 Condition::Script { .. } => {}
+                Condition::Move { dir, pct, bars } => {
+                    form.dir = *dir;
+                    form.pct = *pct;
+                    form.bars = *bars as f64;
+                }
+            }
+            if let Some(l) = &a.list {
+                form.list = form.lists.iter().position(|(n, _)| *n == l.name);
+                if form.list.is_none() {
+                    // Its list is gone or renamed: it stays offered as it was.
+                    form.lists.push((l.name.clone(), l.symbols.len()));
+                    form.list = Some(form.lists.len() - 1);
+                }
+            } else if !a.symbol.is_empty() {
+                form.symbol = a.symbol.clone();
             }
             form.expire = a.expires.is_some();
             form.alert = a;
@@ -218,6 +286,7 @@ fn same_source(a: &Condition, b: &Condition) -> bool {
             u1 == u2 && t1 == t2
         }
         (Condition::Line { drawing: d1, .. }, Condition::Line { drawing: d2, .. }) => d1.is_some() && d1 == d2,
+        (Condition::Move { .. }, Condition::Move { .. }) => true,
         _ => false,
     }
 }
@@ -232,6 +301,19 @@ fn number_text(v: f64) -> String {
 }
 
 impl AlertForm {
+    /// A still: a change in %, on the first watchlist if `list`.
+    pub(crate) fn still_move(&mut self, list: bool) {
+        self.sel = self
+            .sources
+            .iter()
+            .position(|s| matches!(s.cond, Condition::Move { .. }))
+            .unwrap_or(0);
+        self.alert.freq = Freq::OncePerBar;
+        if list && !self.lists.is_empty() {
+            self.list = Some(0);
+        }
+    }
+
     pub fn show(&mut self, ui: &mut Ui, app: &mut App, t: &Theme) -> Done {
         let editing = self.alert.id != 0;
         let mut done = Done::Keep;
@@ -255,23 +337,74 @@ impl AlertForm {
         {
             use crate::widgets::{field, pair, stacked};
             let full = ui.available_width();
+            // This symbol, or every symbol in a watchlist.
+            if !self.lists.is_empty() {
+                let ticker = self.symbol.rsplit(':').next().unwrap_or(&self.symbol).to_string();
+                let name = |l: Option<usize>, lists: &[(String, usize)]| match l {
+                    None => ticker.clone(),
+                    Some(k) => trf!("Every symbol in {}", lists[k].0),
+                };
+                stacked(ui, t, tr("Symbol"), full, |ui| {
+                    crate::widgets::combo("alert-symbol")
+                        .width(full)
+                        .selected_text(name(self.list, &self.lists))
+                        .show_ui(ui, |ui| {
+                            crate::widgets::option_value(ui, &mut self.list, None, name(None, &self.lists));
+                            for k in 0..self.lists.len() {
+                                crate::widgets::option_value(ui, &mut self.list, Some(k), name(Some(k), &self.lists));
+                            }
+                        });
+                    if let Some(k) = self.list
+                        && self.lists[k].1 > MAX_LIST
+                    {
+                        ui.label(
+                            egui::RichText::new(trf!("Watches the first {MAX_LIST} symbols."))
+                                .color(t.text3)
+                                .size(11.5),
+                        );
+                    }
+                });
+                // A watchlist takes only what works on any symbol.
+                if self.list.is_some() {
+                    if !self.sources[self.sel].anywhere {
+                        self.sel = self.sources.iter().position(|s| s.anywhere).unwrap_or(0);
+                    }
+                    if self.alert.freq == Freq::Once {
+                        self.alert.freq = Freq::OncePerBar;
+                    }
+                }
+            }
+            let listed = self.list.is_some();
+            let has_lists = !self.lists.is_empty();
             // The price, an indicator or a line; then, for an indicator,
             // which of its plots or alerts.
             stacked(ui, t, tr("Watch"), full, |ui| {
                 let (groups, sources) = (&self.groups, &self.sources);
+                let offered = |k: &usize| !listed || sources[*k].anywhere;
+                // The symbol is picked above: the first group is its price.
+                let label = |g: usize| match g {
+                    0 if has_lists => tr("Price").to_string(),
+                    g => groups[g].clone(),
+                };
                 let mut group = sources[self.sel].group;
                 crate::widgets::combo("alert-source")
                     .width(full)
-                    .selected_text(groups[group].as_str())
+                    .selected_text(label(group))
                     .show_ui(ui, |ui| {
-                        for (k, g) in groups.iter().enumerate() {
-                            crate::widgets::option_value(ui, &mut group, k, g.as_str());
+                        for k in 0..groups.len() {
+                            if (0..sources.len()).any(|i| sources[i].group == k && offered(&i)) {
+                                crate::widgets::option_value(ui, &mut group, k, label(k));
+                            }
                         }
                     });
                 if group != sources[self.sel].group {
-                    self.sel = sources.iter().position(|s| s.group == group).unwrap_or(0);
+                    self.sel = (0..sources.len())
+                        .find(|k| sources[*k].group == group && offered(k))
+                        .unwrap_or(0);
                 }
-                let items: Vec<usize> = (0..sources.len()).filter(|k| sources[*k].group == group).collect();
+                let items: Vec<usize> = (0..sources.len())
+                    .filter(|k| sources[*k].group == group && offered(k))
+                    .collect();
                 if items.len() > 1 {
                     ui.add_space(6.0);
                     crate::widgets::combo("alert-item")
@@ -331,6 +464,59 @@ impl AlertForm {
                     stacked(ui, t, tr("When the price is"), full, |ui| op_field(ui, full));
                 }
                 Condition::Script { .. } => {}
+                Condition::Move { .. } => {
+                    let dir = &mut self.dir;
+                    let pct_text = self.pct_text.get_or_insert_with(|| number_text(self.pct));
+                    let pct = &mut self.pct;
+                    pair(
+                        ui,
+                        t,
+                        (tr("When it's"), &mut |ui: &mut Ui, w: f32| {
+                            crate::widgets::combo("alert-dir")
+                                .width(w)
+                                .selected_text(tr(dir.name()))
+                                .show_ui(ui, |ui| {
+                                    for d in Dir::ALL {
+                                        crate::widgets::option_value(ui, dir, d, tr(d.name()));
+                                    }
+                                });
+                        }),
+                        (tr("By %"), &mut |ui: &mut Ui, w: f32| {
+                            let r = ui.add(field(pct_text).desired_width(w).hint_text("5"));
+                            if r.changed() {
+                                *pct = pct_text
+                                    .trim()
+                                    .trim_end_matches('%')
+                                    .replace(',', ".")
+                                    .parse::<f64>()
+                                    .unwrap_or(f64::NAN);
+                            }
+                        }),
+                    );
+                    let bars = &mut self.bars;
+                    let tf = &mut self.alert.tf;
+                    pair(
+                        ui,
+                        t,
+                        (tr("Within (bars)"), &mut |ui: &mut Ui, _w: f32| {
+                            crate::widgets::number(ui, egui::Id::new("alert-bars"), bars, 1.0, 1.0, 500.0, 0);
+                        }),
+                        (tr("Of"), &mut |ui: &mut Ui, w: f32| {
+                            let mut choices: Vec<String> = MOVE_INTERVALS.iter().map(|s| s.to_string()).collect();
+                            if !choices.contains(tf) {
+                                choices.insert(0, tf.clone());
+                            }
+                            crate::widgets::combo("alert-move-tf")
+                                .width(w)
+                                .selected_text(tf.as_str())
+                                .show_ui(ui, |ui| {
+                                    for c in choices {
+                                        crate::widgets::option_value(ui, tf, c.clone(), c.as_str());
+                                    }
+                                });
+                        }),
+                    );
+                }
             }
             let freq = &mut self.alert.freq;
             let (expire, days) = (&mut self.expire, &mut self.expire_days);
@@ -343,6 +529,10 @@ impl AlertForm {
                         .selected_text(tr(freq.name()))
                         .show_ui(ui, |ui| {
                             for f in Freq::ALL {
+                                // A watchlist alert fires per symbol: never just once.
+                                if listed && f == Freq::Once {
+                                    continue;
+                                }
                                 crate::widgets::option_value(ui, freq, f, tr(f.name()));
                             }
                         });
@@ -508,7 +698,7 @@ impl AlertForm {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let label = if editing { tr("Save") } else { tr("Create") };
                     if crate::widgets::primary(ui, &format!("  {label}  ")).clicked() {
-                        match self.build(&src) {
+                        match self.build(&src, app) {
                             Ok(a) => {
                                 if self.alert.telegram
                                     && let Err(e) = self.save_telegram(app)
@@ -536,8 +726,30 @@ impl AlertForm {
         }
     }
 
-    fn build(&self, src: &Condition) -> Result<Alert, String> {
+    fn build(&self, src: &Condition, app: &App) -> Result<Alert, String> {
         let mut a = self.alert.clone();
+        match self.list {
+            Some(k) => {
+                let name = self.lists[k].0.clone();
+                // The list's symbols now (kept as they were if it's gone).
+                let symbols = match app.watchlists.iter().find(|w| w.name == name) {
+                    Some(w) => w.symbols().into_iter().take(MAX_LIST).collect(),
+                    None => a.list.as_ref().map(|l| l.symbols.clone()).unwrap_or_default(),
+                };
+                if symbols.is_empty() {
+                    return Err(nt!("That watchlist has no symbols.").into());
+                }
+                a.list = Some(ListTarget { name, symbols });
+                a.symbol = String::new();
+                a.sym = None;
+            }
+            None => {
+                a.list = None;
+                if a.symbol.is_empty() {
+                    a.symbol = self.symbol.clone();
+                }
+            }
+        }
         a.condition = match src.clone() {
             Condition::Price { .. } => {
                 if !(self.value.is_finite()) {
@@ -580,6 +792,16 @@ impl AlertForm {
                 value: (!self.vs_price).then_some(self.value),
             },
             s @ Condition::Script { .. } => s,
+            Condition::Move { .. } => {
+                if !(self.pct.is_finite() && self.pct > 0.0) {
+                    return Err(nt!("Enter the change in %, more than 0.").into());
+                }
+                Condition::Move {
+                    dir: self.dir,
+                    pct: self.pct,
+                    bars: self.bars.round().clamp(1.0, 500.0) as u32,
+                }
+            }
         };
         a.expires = self.expire.then(|| now_ms() + self.expire_days as i64 * 86_400_000);
         if !a.webhook.trim().is_empty() && !a.webhook.trim().starts_with("http") {
@@ -665,6 +887,63 @@ mod tests {
             .map(|s| s.item.as_str())
             .collect();
         assert_eq!(plots.len(), 3, "{plots:?}");
-        assert_eq!(f.sources.iter().filter(|s| s.group == 0).count(), 1);
+        // The price: a level, or a change in %.
+        assert_eq!(f.sources.iter().filter(|s| s.group == 0).count(), 2);
+    }
+
+    /// Every symbol in a watchlist: only what works on any symbol is
+    /// offered (a change in %, indicators), and "Only once" isn't.
+    #[test]
+    fn a_watchlist_alert_offers_what_works_everywhere() {
+        let mut d = Driver::new("alert-list");
+        d.app.add_study(opentern_series::builtins::by_id("rsi").expect("RSI"));
+        d.frame(vec![]);
+        d.app.open_alert_dialog(None);
+        let Some(Modal::Alert(f)) = &mut d.app.modal else {
+            panic!("the alert dialog")
+        };
+        assert_eq!(f.list, None, "this symbol first");
+        f.list = Some(0);
+        for _ in 0..3 {
+            d.frame(vec![]);
+        }
+        let Some(Modal::Alert(mut f)) = d.app.modal.take() else {
+            panic!("still open")
+        };
+        let src = f.sources[f.sel].cond.clone();
+        assert!(
+            matches!(src, opentern_engine::alerts::Condition::Move { .. }),
+            "{src:?}"
+        );
+        assert_eq!(f.alert.freq, opentern_engine::alerts::Freq::OncePerBar);
+        assert!(!f.sources[0].anywhere, "a price level is the chart's symbol's");
+        assert!(
+            f.sources
+                .iter()
+                .any(|s| s.anywhere && matches!(s.cond, opentern_engine::alerts::Condition::Plot { .. }))
+        );
+        f.pct = 3.0;
+        f.bars = 2.0;
+        let a = f.build(&src, &d.app).expect("builds");
+        let list = a.list.expect("a watchlist alert");
+        assert_eq!(list.name, d.app.watchlists[0].name);
+        assert_eq!(
+            list.symbols.len(),
+            d.app.watchlists[0].symbols().len().min(super::MAX_LIST)
+        );
+        assert!(a.symbol.is_empty());
+        assert_eq!(
+            a.condition,
+            opentern_engine::alerts::Condition::Move {
+                dir: opentern_engine::alerts::Dir::Up,
+                pct: 3.0,
+                bars: 2
+            }
+        );
+        // Back to this symbol: a plain alert again.
+        f.list = None;
+        let a = f.build(&src, &d.app).expect("builds");
+        assert!(a.list.is_none());
+        assert_eq!(a.symbol, d.app.chart.symbol.id);
     }
 }

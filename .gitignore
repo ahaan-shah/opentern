@@ -15,3 +15,6 @@ fed-funds-plan.md
 /dist
 # How the maintainer handles pull requests.
 PR-handling.md
+
+# Product video project (local only; see video/README.md)
+/video/

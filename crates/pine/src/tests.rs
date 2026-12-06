@@ -1537,3 +1537,56 @@ plot(close, offset=shift)
     let err = compile(source, "mutable_offset.pine", Env::default()).err().unwrap();
     assert!(err.to_string().contains("offset"));
 }
+
+/// Every value the editor offers is one the engine knows: a script that
+/// reads it compiles (functions are checked by name: they're the natives).
+#[test]
+fn completions_are_real() {
+    let all = crate::completions();
+    assert!(
+        all.iter()
+            .any(|c| c.name == "ta.sma" && c.params.is_some_and(|p| p.contains(&"length")))
+    );
+    assert!(all.iter().any(|c| c.name == "barstate.islast" && c.params.is_none()));
+    assert!(all.iter().any(|c| c.name == "color.red"));
+    for c in all.iter().filter(|c| c.params.is_none()) {
+        let src = format!("//@version=6\nindicator(\"t\")\nx = {}\nplot(0)\n", c.name);
+        if let Err(e) = compile(&src, "t.pine", Env::default()) {
+            panic!("{}: {}", c.name, e.message);
+        }
+    }
+}
+
+/// The debugger's view: every top-level variable by name, and its value
+/// after each bar, stepped one bar at a time as the debugger does.
+#[test]
+fn variables_bar_by_bar() {
+    let src = "//@version=6\nindicator(\"d\")\nlen = input.int(3)\nvar int count = 0\ncount += 1\navg = ta.sma(close, len)\nup = close > open\nlabelText = str.tostring(count)\nxs = array.from(1, 2, 3)\nplot(avg)\n";
+    let script = compile(src, "d.pine", Env::default()).unwrap();
+    let mut inst = Instance::with_factory(script.meta(), &script.meta().default_inputs(), script.factory());
+    let b = bars(20);
+    let tf = Timeframe::new(1, Unit::Hour);
+    let sess = vec![false; b.len()];
+    let mut seen = Vec::new();
+    for k in 1..=b.len() {
+        inst.update_with_last(&b[..k], &sess[..k], tf, false);
+        let st = inst
+            .latest_state()
+            .and_then(|s| s.downcast_ref::<crate::PineStudy>())
+            .unwrap();
+        if k == 1 {
+            let names: Vec<String> = st.variables().into_iter().map(|(n, _)| n).collect();
+            assert_eq!(names, ["len", "count", "avg", "up", "labelText", "xs"]);
+        }
+        seen.push(st.values());
+    }
+    assert_eq!(seen[0][1], "1");
+    assert_eq!(seen[19][1], "20", "var keeps counting");
+    assert_eq!(seen[0][2], "na", "no average on the first bar");
+    let avg: f64 = seen[2][2].parse().unwrap();
+    let want = (b[0].close + b[1].close + b[2].close) / 3.0;
+    assert!((avg - want).abs() < 1e-6, "{avg} vs {want}");
+    assert!(seen[5][3] == "true" || seen[5][3] == "false");
+    assert_eq!(seen[4][4], "5");
+    assert_eq!(seen[4][5], "[1, 2, 3]");
+}

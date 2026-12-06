@@ -755,6 +755,9 @@ msgstr "Color de barra"
 msgid "Bar replay"
 msgstr "Repetición de barras"
 
+msgid "Bar {0} · {when}"
+msgstr "Barra {0} · {when}"
+
 msgid "Bars"
 msgstr "Barras"
 
@@ -907,6 +910,9 @@ msgstr "Rentabilidad de comprar y mantener"
 msgid "Buy order filled."
 msgstr "Orden de compra ejecutada."
 
+msgid "By %"
+msgstr "Un %"
+
 #, message
 msgid "Bybit has no {0} bars"
 msgstr "Bybit no tiene barras de {0}"
@@ -1040,6 +1046,9 @@ msgstr "Cambio %"
 
 msgid "Change any shortcut in Settings → Keyboard shortcuts: press the pencil, then the keys."
 msgstr "Cambia cualquier atajo en Ajustes → Atajos de teclado: pulsa el lápiz y luego las teclas."
+
+msgid "Change in %"
+msgstr "Cambio en %"
 
 msgid "Change interval"
 msgstr "Cambiar intervalo"
@@ -1540,6 +1549,10 @@ msgstr "No se pudo guardar: {e}"
 msgid "Couldn't set Opentern to start at login: {e}"
 msgstr "No se pudo configurar Opentern para iniciarse al entrar: {e}"
 
+#, message
+msgid "Couldn't start the debugger: {e}"
+msgstr "No se pudo iniciar el depurador: {e}"
+
 msgid "Couldn't start the run."
 msgstr "No se pudo iniciar la ejecución."
 
@@ -1645,6 +1658,9 @@ msgstr "Lista cian"
 msgid "DAYS"
 msgstr "DÍAS"
 
+msgid "DEBUG"
+msgstr "DEPURAR"
+
 msgid "DI Length"
 msgstr "Longitud del DI"
 
@@ -1686,6 +1702,9 @@ msgstr "Fecha/hora"
 
 msgid "Days"
 msgstr "Días"
+
+msgid "Debug: step through the bars and see every variable"
+msgstr "Depurar: recorre las barras y ve cada variable"
 
 msgid "Dec"
 msgstr "dic"
@@ -2068,6 +2087,9 @@ msgstr "Introduce a qué distancia sigue el stop al precio."
 msgid "Enter the Telegram chat id to send alerts to."
 msgstr "Introduce el ID de chat de Telegram al que enviar las alertas."
 
+msgid "Enter the change in %, more than 0."
+msgstr "Escribe el cambio en %, mayor que 0."
+
 msgid "Enter the code from your other device"
 msgstr "Introduce el código de tu otro dispositivo"
 
@@ -2136,6 +2158,9 @@ msgstr "Cada resultado muestra su precio y el cambio del día. Márcalo con la e
 
 msgid "Every stock starts with the same weight."
 msgstr "Todas las acciones empiezan con el mismo peso."
+
+msgid "Every symbol in {0}"
+msgstr "Cada símbolo de {0}"
 
 msgid "Every time"
 msgstr "Cada vez"
@@ -2902,6 +2927,9 @@ msgstr "Mayor operación ganadora, % del beneficio bruto"
 msgid "Last"
 msgstr "Último"
 
+msgid "Last bar"
+msgstr "Última barra"
+
 #, message
 msgid "Last rebalanced {0}."
 msgstr "Último reajuste: {0}."
@@ -2964,6 +2992,9 @@ msgstr "Longitud"
 
 msgid "Less than"
 msgstr "Menor que"
+
+msgid "Level"
+msgstr "Nivel"
 
 msgid "Levels"
 msgstr "Niveles"
@@ -3045,6 +3076,9 @@ msgstr "Listó tus scripts"
 
 msgid "Live"
 msgstr "En vivo"
+
+msgid "Ln {line}"
+msgstr "Lín. {line}"
 
 msgid "Ln {line}, Col {col}      Spaces: {0}      UTF-8      {1}"
 msgstr "Lín. {line}, col. {col}      Espacios: {0}      UTF-8      {1}"
@@ -3574,6 +3608,39 @@ msgstr "Media móvil ponderada"
 msgid "Moving averages"
 msgstr "Medias móviles"
 
+msgid "Moving down"
+msgstr "Baja"
+
+#, message
+msgid "Moving down {0}% in 1 bar"
+msgstr "Baja un {0}% en 1 barra"
+
+#, message
+msgid "Moving down {0}% in {bars} bars"
+msgstr "Baja un {0}% en {bars} barras"
+
+msgid "Moving up"
+msgstr "Sube"
+
+msgid "Moving up or down"
+msgstr "Sube o baja"
+
+#, message
+msgid "Moving up or down {0}% in 1 bar"
+msgstr "Sube o baja un {0}% en 1 barra"
+
+#, message
+msgid "Moving up or down {0}% in {bars} bars"
+msgstr "Sube o baja un {0}% en {bars} barras"
+
+#, message
+msgid "Moving up {0}% in 1 bar"
+msgstr "Sube un {0}% en 1 barra"
+
+#, message
+msgid "Moving up {0}% in {bars} bars"
+msgstr "Sube un {0}% en {bars} barras"
+
 msgid "Muharram"
 msgstr ""
 
@@ -3709,6 +3776,9 @@ msgstr "Nuevo espacio"
 
 msgid "News"
 msgstr "Noticias"
+
+msgid "Next bar"
+msgstr "Barra siguiente"
 
 msgid "Next earnings {0}\nEstimate {1}"
 msgstr "Próximos resultados {0}\nEstimación {1}"
@@ -3975,6 +4045,9 @@ msgstr "oct"
 msgid "October"
 msgstr "octubre"
 
+msgid "Of"
+msgstr "De"
+
 msgid "Of each fill's value"
 msgstr "Del valor de cada ejecución"
 
@@ -4038,8 +4111,14 @@ msgstr "PyG abierta"
 msgid "Open chart"
 msgstr "Abrir gráfico"
 
+msgid "Open chart in new window"
+msgstr "Abrir el gráfico en una ventana nueva"
+
 msgid "Open folder"
 msgstr "Abrir carpeta"
+
+msgid "Open in new window"
+msgstr "Abrir en una ventana nueva"
 
 msgid "Open in your editor"
 msgstr "Abrir en tu editor"
@@ -4477,6 +4556,9 @@ msgstr "Pulsa las teclas"
 
 msgid "Previous 7 days"
 msgstr "Últimos 7 días"
+
+msgid "Previous bar"
+msgstr "Barra anterior"
 
 msgid "Previous layout"
 msgstr "Diseño anterior"
@@ -5756,6 +5838,9 @@ msgstr "Stop: {0} ({1})"
 msgid "Stopped"
 msgstr "Detenida"
 
+msgid "Stopped here: {0}"
+msgstr "Se detuvo aquí: {0}"
+
 msgid "Stopped."
 msgstr "Detenido."
 
@@ -5972,6 +6057,9 @@ msgstr "Esa lista no tiene símbolos."
 msgid "That price isn't valid."
 msgstr "Ese precio no es válido."
 
+msgid "That watchlist has no symbols."
+msgstr "Esa lista no tiene símbolos."
+
 #, message
 msgid "That's {0} combinations per window, more than the grid's {1}. Narrow the ranges or use Random or Bayesian."
 msgstr "Son {0} combinaciones por ventana, más que las {1} de la cuadrícula. Reduce los rangos o usa Aleatoria o Bayesiana."
@@ -6015,6 +6103,9 @@ msgstr "La calculadora de la barra de una posición larga o corta calcula cuánt
 
 msgid "The change over every period at once"
 msgstr "El cambio en todos los periodos a la vez"
+
+msgid "The chart has changed: debug again to follow it."
+msgstr "El gráfico cambió: depura de nuevo para seguirlo."
 
 msgid "The chart reloads when you save there"
 msgstr "El gráfico se recarga cuando guardas ahí"
@@ -6678,6 +6769,9 @@ msgstr "Natalicio de Washington"
 msgid "Watch"
 msgstr "Vigilar"
 
+msgid "Watches the first {MAX_LIST} symbols."
+msgstr "Vigila los primeros {MAX_LIST} símbolos."
+
 msgid "Watchlist"
 msgstr "Lista"
 
@@ -6787,6 +6881,9 @@ msgstr "Windows rechazó la regla."
 
 msgid "Winning trades"
 msgstr "Operaciones ganadoras"
+
+msgid "Within (bars)"
+msgstr "En (barras)"
 
 msgid "Women and Children's Day"
 msgstr "Día de la Mujer y el Niño"

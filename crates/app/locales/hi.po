@@ -755,6 +755,9 @@ msgstr "बार का रंग"
 msgid "Bar replay"
 msgstr "बार रीप्ले"
 
+msgid "Bar {0} · {when}"
+msgstr "बार {0} · {when}"
+
 msgid "Bars"
 msgstr "बार"
 
@@ -907,6 +910,9 @@ msgstr "खरीदें और रखें रिटर्न"
 msgid "Buy order filled."
 msgstr "खरीद ऑर्डर भरा गया।"
 
+msgid "By %"
+msgstr "% से"
+
 #, message
 msgid "Bybit has no {0} bars"
 msgstr "Bybit के पास {0} बार नहीं हैं"
@@ -1040,6 +1046,9 @@ msgstr "बदलाव %"
 
 msgid "Change any shortcut in Settings → Keyboard shortcuts: press the pencil, then the keys."
 msgstr "सेटिंग्स → कीबोर्ड शॉर्टकट में कोई भी शॉर्टकट बदलें: पेंसिल दबाएँ, फिर कुंजियाँ।"
+
+msgid "Change in %"
+msgstr "% में बदलाव"
 
 msgid "Change interval"
 msgstr "अंतराल बदलें"
@@ -1540,6 +1549,10 @@ msgstr "सहेजा नहीं जा सका: {e}"
 msgid "Couldn't set Opentern to start at login: {e}"
 msgstr "लॉगिन पर Opentern शुरू होना सेट नहीं हो सका: {e}"
 
+#, message
+msgid "Couldn't start the debugger: {e}"
+msgstr "डीबगर शुरू नहीं हो सका: {e}"
+
 msgid "Couldn't start the run."
 msgstr "रन शुरू नहीं हो सका।"
 
@@ -1645,6 +1658,9 @@ msgstr "आसमानी सूची"
 msgid "DAYS"
 msgstr "दिन"
 
+msgid "DEBUG"
+msgstr "डीबग"
+
 msgid "DI Length"
 msgstr "DI लंबाई"
 
@@ -1686,6 +1702,9 @@ msgstr "तारीख/समय"
 
 msgid "Days"
 msgstr "दिन"
+
+msgid "Debug: step through the bars and see every variable"
+msgstr "डीबग: बार-दर-बार चलें और हर वेरिएबल देखें"
 
 msgid "Dec"
 msgstr "दिस"
@@ -2068,6 +2087,9 @@ msgstr "डालें कि स्टॉप भाव से कितना 
 msgid "Enter the Telegram chat id to send alerts to."
 msgstr "Telegram चैट आईडी डालें जहाँ अलर्ट भेजने हैं।"
 
+msgid "Enter the change in %, more than 0."
+msgstr "% में बदलाव लिखें, 0 से ज़्यादा।"
+
 msgid "Enter the code from your other device"
 msgstr "दूसरे डिवाइस का कोड डालें"
 
@@ -2136,6 +2158,9 @@ msgstr "हर नतीजे में भाव और दिन का ब�
 
 msgid "Every stock starts with the same weight."
 msgstr "हर शेयर समान भार से शुरू होता है।"
+
+msgid "Every symbol in {0}"
+msgstr "{0} का हर सिंबल"
 
 msgid "Every time"
 msgstr "हर बार"
@@ -2902,6 +2927,9 @@ msgstr "सबसे बड़ा लाभ ट्रेड, सकल लाभ
 msgid "Last"
 msgstr "अंतिम"
 
+msgid "Last bar"
+msgstr "आख़िरी बार"
+
 #, message
 msgid "Last rebalanced {0}."
 msgstr "पिछला पुनर्संतुलन {0}।"
@@ -2964,6 +2992,9 @@ msgstr "लंबाई"
 
 msgid "Less than"
 msgstr "से कम"
+
+msgid "Level"
+msgstr "स्तर"
 
 msgid "Levels"
 msgstr "स्तर"
@@ -3045,6 +3076,9 @@ msgstr "आपकी स्क्रिप्ट दिखाईं"
 
 msgid "Live"
 msgstr "लाइव"
+
+msgid "Ln {line}"
+msgstr "पंक्ति {line}"
 
 msgid "Ln {line}, Col {col}      Spaces: {0}      UTF-8      {1}"
 msgstr "पंक्ति {line}, स्तंभ {col}      स्पेस: {0}      UTF-8      {1}"
@@ -3574,6 +3608,39 @@ msgstr "भारित मूविंग एवरेज"
 msgid "Moving averages"
 msgstr "मूविंग एवरेज"
 
+msgid "Moving down"
+msgstr "नीचे जा रहा"
+
+#, message
+msgid "Moving down {0}% in 1 bar"
+msgstr "1 बार में {0}% नीचे"
+
+#, message
+msgid "Moving down {0}% in {bars} bars"
+msgstr "{bars} बार में {0}% नीचे"
+
+msgid "Moving up"
+msgstr "ऊपर जा रहा"
+
+msgid "Moving up or down"
+msgstr "ऊपर या नीचे"
+
+#, message
+msgid "Moving up or down {0}% in 1 bar"
+msgstr "1 बार में {0}% ऊपर या नीचे"
+
+#, message
+msgid "Moving up or down {0}% in {bars} bars"
+msgstr "{bars} बार में {0}% ऊपर या नीचे"
+
+#, message
+msgid "Moving up {0}% in 1 bar"
+msgstr "1 बार में {0}% ऊपर"
+
+#, message
+msgid "Moving up {0}% in {bars} bars"
+msgstr "{bars} बार में {0}% ऊपर"
+
 msgid "Muharram"
 msgstr "मुहर्रम"
 
@@ -3709,6 +3776,9 @@ msgstr "नया वर्कस्पेस"
 
 msgid "News"
 msgstr "समाचार"
+
+msgid "Next bar"
+msgstr "अगला बार"
 
 msgid "Next earnings {0}\nEstimate {1}"
 msgstr "अगले नतीजे {0}\nअनुमान {1}"
@@ -3975,6 +4045,9 @@ msgstr "अक्टू"
 msgid "October"
 msgstr "अक्टूबर"
 
+msgid "Of"
+msgstr "का"
+
 msgid "Of each fill's value"
 msgstr "हर फ़िल के मूल्य का"
 
@@ -4038,8 +4111,14 @@ msgstr "खुला लाभ-हानि"
 msgid "Open chart"
 msgstr "चार्ट खोलें"
 
+msgid "Open chart in new window"
+msgstr "चार्ट नई विंडो में खोलें"
+
 msgid "Open folder"
 msgstr "फ़ोल्डर खोलें"
+
+msgid "Open in new window"
+msgstr "नई विंडो में खोलें"
 
 msgid "Open in your editor"
 msgstr "अपने एडिटर में खोलें"
@@ -4477,6 +4556,9 @@ msgstr "कुंजियाँ दबाएँ"
 
 msgid "Previous 7 days"
 msgstr "पिछले 7 दिन"
+
+msgid "Previous bar"
+msgstr "पिछला बार"
 
 msgid "Previous layout"
 msgstr "पिछला लेआउट"
@@ -5756,6 +5838,9 @@ msgstr "स्टॉप: {0} ({1})"
 msgid "Stopped"
 msgstr "रुका हुआ"
 
+msgid "Stopped here: {0}"
+msgstr "यहाँ रुका: {0}"
+
 msgid "Stopped."
 msgstr "रुका।"
 
@@ -5972,6 +6057,9 @@ msgstr "उस सूची में कोई सिंबल नहीं ह
 msgid "That price isn't valid."
 msgstr "यह भाव मान्य नहीं है।"
 
+msgid "That watchlist has no symbols."
+msgstr "उस वॉचलिस्ट में कोई सिंबल नहीं है।"
+
 #, message
 msgid "That's {0} combinations per window, more than the grid's {1}. Narrow the ranges or use Random or Bayesian."
 msgstr "प्रति विंडो {0} संयोजन हैं, ग्रिड की सीमा {1} से अधिक। रेंज घटाएँ या यादृच्छिक या बेज़ियन चुनें।"
@@ -6015,6 +6103,9 @@ msgstr "लॉन्ग या शॉर्ट पोज़िशन के ब�
 
 msgid "The change over every period at once"
 msgstr "सभी अवधियों का बदलाव एक साथ"
+
+msgid "The chart has changed: debug again to follow it."
+msgstr "चार्ट बदल गया है: उसके साथ चलने के लिए फिर से डीबग करें।"
 
 msgid "The chart reloads when you save there"
 msgstr "वहाँ सहेजने पर चार्ट फिर लोड होता है"
@@ -6678,6 +6769,9 @@ msgstr "वॉशिंगटन जयंती"
 msgid "Watch"
 msgstr "निगरानी"
 
+msgid "Watches the first {MAX_LIST} symbols."
+msgstr "पहले {MAX_LIST} सिंबल पर नज़र रखता है।"
+
 msgid "Watchlist"
 msgstr "वॉचलिस्ट"
 
@@ -6787,6 +6881,9 @@ msgstr "Windows ने नियम अस्वीकार किया।"
 
 msgid "Winning trades"
 msgstr "लाभ वाले ट्रेड"
+
+msgid "Within (bars)"
+msgstr "भीतर (बार)"
 
 msgid "Women and Children's Day"
 msgstr "महिला एवं बाल दिवस"

@@ -23,7 +23,9 @@ mod analysis;
 mod app;
 mod chart;
 mod claude;
+mod complete;
 mod daemon;
+mod debugger;
 mod diag;
 mod dialogs;
 mod dom;
@@ -71,6 +73,7 @@ mod watcher;
 mod watchlists;
 mod whatsnew;
 mod widgets;
+mod windows;
 mod workspaces;
 
 use opentern_core::Store;

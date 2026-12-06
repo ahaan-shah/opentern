@@ -86,6 +86,26 @@ impl Freq {
     }
 }
 
+/// Which way a percentage move counts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Dir {
+    Up,
+    Down,
+    Either,
+}
+
+impl Dir {
+    pub const ALL: [Dir; 3] = [Dir::Up, Dir::Down, Dir::Either];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Dir::Up => "Moving up",
+            Dir::Down => "Moving down",
+            Dir::Either => "Moving up or down",
+        }
+    }
+}
+
 /// What an alert compares.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Condition {
@@ -119,6 +139,9 @@ pub enum Condition {
         study: String,
         title: Option<String>,
     },
+    /// The price moving by `pct` percent from the close `bars` bars of the
+    /// alert's interval back (1 bar on 1D: since the last day's close).
+    Move { dir: Dir, pct: f64, bars: u32 },
 }
 
 impl Condition {
@@ -134,7 +157,66 @@ impl Condition {
                 Some(t) => format!("{study}: {t}"),
                 None => format!("{study}: any alert() call"),
             },
+            Condition::Move { dir, pct, bars } => {
+                let p = trim(*pct);
+                match (dir, *bars) {
+                    (Dir::Up, 1) => format!("Moving up {}% in 1 bar", p),
+                    (Dir::Up, bars) => format!("Moving up {}% in {bars} bars", p),
+                    (Dir::Down, 1) => format!("Moving down {}% in 1 bar", p),
+                    (Dir::Down, bars) => format!("Moving down {}% in {bars} bars", p),
+                    (Dir::Either, 1) => format!("Moving up or down {}% in 1 bar", p),
+                    (Dir::Either, bars) => format!("Moving up or down {}% in {bars} bars", p),
+                }
+            }
         }
+    }
+
+    /// The comparison [`Watch::feed`] makes (none for script alerts).
+    pub fn op(&self) -> Option<Op> {
+        match self {
+            Condition::Price { op, .. } | Condition::Line { op, .. } | Condition::Plot { op, .. } => Some(*op),
+            Condition::Move { dir: Dir::Down, .. } => Some(Op::LessThan),
+            Condition::Move { .. } => Some(Op::GreaterThan),
+            Condition::Script { .. } => None,
+        }
+    }
+
+    /// A move's (value, level) for [`Watch::feed`], from the closes now and
+    /// `bars` bars back.
+    pub fn move_values(&self, now: f64, then: f64) -> Option<(f64, f64)> {
+        let Condition::Move { dir, pct, .. } = self else {
+            return None;
+        };
+        if !(now.is_finite() && then.is_finite() && then != 0.0) {
+            return None;
+        }
+        let change = (now / then - 1.0) * 100.0;
+        Some(match dir {
+            Dir::Up => (change, *pct),
+            Dir::Down => (change, -pct),
+            Dir::Either => (change.abs(), *pct),
+        })
+    }
+
+    /// How many bars back a move looks (0 for other conditions).
+    pub fn move_bars(&self) -> usize {
+        match self {
+            Condition::Move { bars, .. } => *bars as usize,
+            _ => 0,
+        }
+    }
+
+    /// A move's reference: the close `bars` bars before the last one.
+    pub fn move_from(&self, closes: &[f64]) -> Option<(f64, f64)> {
+        let Condition::Move { bars, .. } = self else {
+            return None;
+        };
+        let n = closes.len();
+        let k = *bars as usize;
+        if k == 0 || n <= k {
+            return None;
+        }
+        self.move_values(closes[n - 1], closes[n - 1 - k])
     }
 
     /// A line's price at time `t` (`None` outside a segment's ends).
@@ -194,6 +276,17 @@ pub struct Alert {
     pub sym: Option<opentern_core::Symbol>,
     /// Plot and script alerts: the study to run when it isn't on a chart.
     pub study_spec: Option<StudySpec>,
+    /// A watchlist alert: the condition is checked on every symbol in the
+    /// list, each on its own (`symbol` is then empty).
+    pub list: Option<ListTarget>,
+}
+
+/// The watchlist an alert covers, with its symbols as they were last
+/// seen (so the background process can watch them with no window).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ListTarget {
+    pub name: String,
+    pub symbols: Vec<opentern_core::Symbol>,
 }
 
 /// A study as an alert remembers it: a built-in's id (`rsi`) or a
@@ -229,6 +322,7 @@ impl Default for Alert {
             last_fired: None,
             sym: None,
             study_spec: None,
+            list: None,
         }
     }
 }
@@ -236,6 +330,14 @@ impl Default for Alert {
 impl Alert {
     pub fn expired(&self, now: i64) -> bool {
         self.expires.is_some_and(|e| now >= e)
+    }
+
+    /// The symbols it watches: its own, or every one in its watchlist.
+    pub fn symbol_ids(&self) -> Vec<&str> {
+        match &self.list {
+            Some(l) => l.symbols.iter().map(|s| s.id.as_str()).collect(),
+            None => vec![self.symbol.as_str()],
+        }
     }
 }
 
@@ -258,9 +360,8 @@ impl Watch {
         if !a.active || a.expired(now) {
             return false;
         }
-        let op = match &a.condition {
-            Condition::Price { op, .. } | Condition::Line { op, .. } | Condition::Plot { op, .. } => *op,
-            Condition::Script { .. } => return false,
+        let Some(op) = a.condition.op() else {
+            return false;
         };
         let cur = (value, level);
         let mut fire = false;
@@ -401,5 +502,57 @@ mod tests {
             .summary(),
             "Price crossing up 100"
         );
+    }
+
+    #[test]
+    fn moves_compare_with_the_close_bars_back() {
+        let up = Condition::Move {
+            dir: Dir::Up,
+            pct: 5.0,
+            bars: 2,
+        };
+        // 100 two bars back, 106 now: up 6%.
+        let (v, l) = up.move_from(&[90.0, 100.0, 103.0, 106.0]).unwrap();
+        assert!((v - 6.0).abs() < 1e-9 && l == 5.0);
+        assert!(up.op().unwrap().test(None, (v, l)));
+        // Too little history, or no bars back: nothing to compare.
+        assert_eq!(up.move_from(&[100.0, 106.0]), None);
+        let down = Condition::Move {
+            dir: Dir::Down,
+            pct: 5.0,
+            bars: 1,
+        };
+        let (v, l) = down.move_from(&[100.0, 94.0]).unwrap();
+        assert!(down.op().unwrap().test(None, (v, l)), "down 6% is a 5% fall");
+        let (v, l) = down.move_from(&[100.0, 106.0]).unwrap();
+        assert!(!down.op().unwrap().test(None, (v, l)), "a rise isn't a fall");
+        let either = Condition::Move {
+            dir: Dir::Either,
+            pct: 5.0,
+            bars: 1,
+        };
+        for to in [94.0, 106.0] {
+            let (v, l) = either.move_from(&[100.0, to]).unwrap();
+            assert!(either.op().unwrap().test(None, (v, l)), "{to}");
+        }
+        assert_eq!(either.summary(), "Moving up or down 5% in 1 bar");
+        // Fed through a Watch like any alert: once per bar.
+        let a = Alert {
+            condition: up.clone(),
+            freq: Freq::OncePerBar,
+            ..Alert::default()
+        };
+        let mut w = Watch::default();
+        assert!(w.feed(&a, 6.0, 5.0, 0, 0));
+        assert!(!w.feed(&a, 7.0, 5.0, 1, 0));
+        assert!(w.feed(&a, 6.5, 5.0, 2, 60));
+    }
+
+    #[test]
+    fn old_alerts_load_without_a_list() {
+        let json = r#"{"id":3,"symbol":"BINANCE:BTCUSDT","condition":{"Price":{"op":"Crossing","value":1.0}}}"#;
+        let a: Alert = serde_json::from_str(json).unwrap();
+        assert_eq!(a.list, None);
+        assert_eq!(a.symbol_ids(), ["BINANCE:BTCUSDT"]);
     }
 }

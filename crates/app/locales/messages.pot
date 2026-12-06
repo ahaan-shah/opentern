@@ -755,6 +755,9 @@ msgstr ""
 msgid "Bar replay"
 msgstr ""
 
+msgid "Bar {0} · {when}"
+msgstr ""
+
 msgid "Bars"
 msgstr ""
 
@@ -907,6 +910,9 @@ msgstr ""
 msgid "Buy order filled."
 msgstr ""
 
+msgid "By %"
+msgstr ""
+
 #, message
 msgid "Bybit has no {0} bars"
 msgstr ""
@@ -1039,6 +1045,9 @@ msgid "Change %"
 msgstr ""
 
 msgid "Change any shortcut in Settings → Keyboard shortcuts: press the pencil, then the keys."
+msgstr ""
+
+msgid "Change in %"
 msgstr ""
 
 msgid "Change interval"
@@ -1540,6 +1549,10 @@ msgstr ""
 msgid "Couldn't set Opentern to start at login: {e}"
 msgstr ""
 
+#, message
+msgid "Couldn't start the debugger: {e}"
+msgstr ""
+
 msgid "Couldn't start the run."
 msgstr ""
 
@@ -1645,6 +1658,9 @@ msgstr ""
 msgid "DAYS"
 msgstr ""
 
+msgid "DEBUG"
+msgstr ""
+
 msgid "DI Length"
 msgstr ""
 
@@ -1685,6 +1701,9 @@ msgid "Date/Time"
 msgstr ""
 
 msgid "Days"
+msgstr ""
+
+msgid "Debug: step through the bars and see every variable"
 msgstr ""
 
 msgid "Dec"
@@ -2068,6 +2087,9 @@ msgstr ""
 msgid "Enter the Telegram chat id to send alerts to."
 msgstr ""
 
+msgid "Enter the change in %, more than 0."
+msgstr ""
+
 msgid "Enter the code from your other device"
 msgstr ""
 
@@ -2135,6 +2157,9 @@ msgid "Every result has its price and day change. Star one into your watchlist, 
 msgstr ""
 
 msgid "Every stock starts with the same weight."
+msgstr ""
+
+msgid "Every symbol in {0}"
 msgstr ""
 
 msgid "Every time"
@@ -2902,6 +2927,9 @@ msgstr ""
 msgid "Last"
 msgstr ""
 
+msgid "Last bar"
+msgstr ""
+
 #, message
 msgid "Last rebalanced {0}."
 msgstr ""
@@ -2963,6 +2991,9 @@ msgid "Length"
 msgstr ""
 
 msgid "Less than"
+msgstr ""
+
+msgid "Level"
 msgstr ""
 
 msgid "Levels"
@@ -3044,6 +3075,9 @@ msgid "Listed your scripts"
 msgstr ""
 
 msgid "Live"
+msgstr ""
+
+msgid "Ln {line}"
 msgstr ""
 
 msgid "Ln {line}, Col {col}      Spaces: {0}      UTF-8      {1}"
@@ -3574,6 +3608,39 @@ msgstr ""
 msgid "Moving averages"
 msgstr ""
 
+msgid "Moving down"
+msgstr ""
+
+#, message
+msgid "Moving down {0}% in 1 bar"
+msgstr ""
+
+#, message
+msgid "Moving down {0}% in {bars} bars"
+msgstr ""
+
+msgid "Moving up"
+msgstr ""
+
+msgid "Moving up or down"
+msgstr ""
+
+#, message
+msgid "Moving up or down {0}% in 1 bar"
+msgstr ""
+
+#, message
+msgid "Moving up or down {0}% in {bars} bars"
+msgstr ""
+
+#, message
+msgid "Moving up {0}% in 1 bar"
+msgstr ""
+
+#, message
+msgid "Moving up {0}% in {bars} bars"
+msgstr ""
+
 msgid "Muharram"
 msgstr ""
 
@@ -3708,6 +3775,9 @@ msgid "New workspace"
 msgstr ""
 
 msgid "News"
+msgstr ""
+
+msgid "Next bar"
 msgstr ""
 
 msgid "Next earnings {0}\nEstimate {1}"
@@ -3975,6 +4045,9 @@ msgstr ""
 msgid "October"
 msgstr ""
 
+msgid "Of"
+msgstr ""
+
 msgid "Of each fill's value"
 msgstr ""
 
@@ -4038,7 +4111,13 @@ msgstr ""
 msgid "Open chart"
 msgstr ""
 
+msgid "Open chart in new window"
+msgstr ""
+
 msgid "Open folder"
+msgstr ""
+
+msgid "Open in new window"
 msgstr ""
 
 msgid "Open in your editor"
@@ -4476,6 +4555,9 @@ msgid "Press keys"
 msgstr ""
 
 msgid "Previous 7 days"
+msgstr ""
+
+msgid "Previous bar"
 msgstr ""
 
 msgid "Previous layout"
@@ -5756,6 +5838,9 @@ msgstr ""
 msgid "Stopped"
 msgstr ""
 
+msgid "Stopped here: {0}"
+msgstr ""
+
 msgid "Stopped."
 msgstr ""
 
@@ -5972,6 +6057,9 @@ msgstr ""
 msgid "That price isn't valid."
 msgstr ""
 
+msgid "That watchlist has no symbols."
+msgstr ""
+
 #, message
 msgid "That's {0} combinations per window, more than the grid's {1}. Narrow the ranges or use Random or Bayesian."
 msgstr ""
@@ -6014,6 +6102,9 @@ msgid "The calculator on a Long or Short position's bar works out how much to tr
 msgstr ""
 
 msgid "The change over every period at once"
+msgstr ""
+
+msgid "The chart has changed: debug again to follow it."
 msgstr ""
 
 msgid "The chart reloads when you save there"
@@ -6678,6 +6769,9 @@ msgstr ""
 msgid "Watch"
 msgstr ""
 
+msgid "Watches the first {MAX_LIST} symbols."
+msgstr ""
+
 msgid "Watchlist"
 msgstr ""
 
@@ -6786,6 +6880,9 @@ msgid "Windows refused the rule."
 msgstr ""
 
 msgid "Winning trades"
+msgstr ""
+
+msgid "Within (bars)"
 msgstr ""
 
 msgid "Women and Children's Day"

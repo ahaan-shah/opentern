@@ -123,3 +123,26 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   and the condition has no ticker. The scale tag's hover name uses `title` too.
 - **Delete all** (Alerts panel, the bin beside "+"): the first click arms it for 4 s
   (a red "Delete all"; Esc disarms), the second deletes every alert.
+
+## Change in % and watchlist alerts (Dec 2026)
+- `Condition::Move { dir, pct, bars }`: the price up, down or either way by
+  `pct`% from the close `bars` bars of the alert's interval back (1 bar of
+  1D = today's change). `Condition::op()` and `move_values` turn it into a
+  (value, level) pair for `Watch::feed`, so every trigger option works. The
+  dialog offers it under the price ("Level" / "Change in %"), with its own
+  interval picker (`MOVE_INTERVALS`). On the chart it's answered from the
+  raw closes (`Chart::raw_closes`: not Heikin Ashi or Renko bricks).
+- `Alert::list` (`ListTarget`: the list's name and its symbols, at most
+  `dialogs::alert::MAX_LIST` = 100, each a data session): checked on every
+  symbol, each with its own `Watch` (`Alerts::subs`), study run and feed
+  (the watcher keys them by (alert, symbol)); `evaluate` returns `Hit`s
+  naming the symbol, and `fire` logs and titles each with it ("AAPL ·
+  Mine"). `App::follow_lists` keeps the symbols in step with the list (by
+  name; a renamed or deleted list leaves them as they were). Offered for
+  what runs on any symbol (a change in %, built-ins, in-process scripts);
+  never "Only once" (an "only once" one would stop at its first symbol).
+- Fixed then: firing saved the alert and saving reset its memory, so "Once
+  per bar" fired again on the next price and "Every time" wasn't limited to
+  once a second. `Alerts::save` now keeps the memory unless what it watches
+  (condition, trigger, interval, symbol, list, active) changed.
+
