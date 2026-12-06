@@ -26,6 +26,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/configure-pages@v6
+      # Pages lets browsers keep files for 10 minutes, so a new page could
+      # load with the old stylesheet. The commit in the links makes each
+      # deploy's page ask for its own CSS and JS.
+      - name: Stamp the CSS and JS links
+        run: |
+          v="${GITHUB_SHA::8}"
+          sed -i "s|href=\"style.css\"|href=\"style.css?v=$v\"|; s|src=\"site.js\"|src=\"site.js?v=$v\"|" site/index.html
+          grep -q "style.css?v=$v" site/index.html && grep -q "site.js?v=$v" site/index.html
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
