@@ -36,15 +36,6 @@ fn left_out(a: &[V], n: usize) -> i64 {
     }
 }
 
-/// The mask as `shifted` moves the arguments: positional ones after the
-/// points move past the coordinates they replace (those are filled in).
-fn shifted_mask(mask: i64, points: usize, shift: usize) -> i64 {
-    if is_named(mask, points, shift) {
-        return mask;
-    }
-    (mask & ((1 << points) - 1)) | ((mask >> points) << shift)
-}
-
 /// Colour argument `k`: Pine's default when left out, none when `na`.
 fn color_arg(a: &[V], k: usize, mask: i64, default: u32) -> u32 {
     if mask & (1 << k) != 0 {
@@ -261,23 +252,30 @@ const BOX: &[&str] = &[
     "text_formatting",
 ];
 
-/// Arguments of an overload taking points first: positional ones moved
-/// past the coordinates they replace (`shift` slots), named ones as they are.
-/// Positional use fills the slots after the points; named use leaves the
-/// coordinate slots the points replaced out (a positional `na` there is
-/// still positional, so this goes by what was left out, not by value).
-fn is_named(mask: i64, points: usize, shift: usize) -> bool {
-    (points..shift).all(|k| mask & (1 << k) != 0)
-}
-
-fn shifted(a: &[V], mask: i64, points: usize, shift: usize) -> Vec<V> {
-    if is_named(mask, points, shift) {
-        return a.to_vec();
+/// Arguments of an overload taking points first, and the mask that goes with
+/// them. The compiler fills positional arguments from the first slot on and
+/// puts named ones in their slots, so with a point the positional ones (and
+/// only those) come early: they end where the first slot is left out, and
+/// move past the two coordinate slots each point replaces. Named ones stay
+/// where they are: shifting them too lost their colour, style and size.
+fn shifted(a: &[V], mask: i64, points: usize) -> (Vec<V>, i64) {
+    let slots = a.len() - 1; // the mask rides along at the end
+    let mut end = points; // the slots this call filled from the first on
+    while end < slots && mask & (1 << end) == 0 {
+        end += 1;
     }
-    let mut out = vec![V::Na; shift];
-    out.extend_from_slice(&a[points..]);
-    out.resize(a.len().max(shift), V::Na);
-    out
+    let coords = (1i64 << (2 * points).min(slots)) - 1;
+    // Room for the moved ones when every slot was given positionally.
+    let mut out = vec![V::Na; slots + points];
+    let mut m = mask | coords; // the coordinates are the points'
+    for (j, v) in a[..slots].iter().enumerate().skip(end) {
+        out[j] = v.clone();
+    }
+    for (j, v) in a[..slots].iter().enumerate().take(end).skip(points) {
+        out[j + points] = v.clone();
+        m &= !(1 << (j + points)); // now a given argument, not a hole
+    }
+    (out, m)
 }
 
 pub(crate) fn defs() -> Vec<NatDef> {
@@ -312,8 +310,8 @@ pub(crate) fn defs() -> Vec<NatDef> {
             let mut mask = left_out(a, LABEL.len());
             let a = if is_point(g, arg(a, 0)) {
                 let p = point(g, arg(a, 0)).expect("a point");
-                let mut b = shifted(a, mask, 1, 2);
-                mask = shifted_mask(mask, 1, 2);
+                let (mut b, m) = shifted(a, mask, 1);
+                mask = m;
                 let loc = xloc(arg(&b, 3));
                 b[0] = V::Int(point_x(p, loc));
                 b[1] = V::Float(p.2);
@@ -412,8 +410,8 @@ pub(crate) fn defs() -> Vec<NatDef> {
             let mut mask = left_out(a, LINE.len());
             let a = if is_point(g, arg(a, 0)) && is_point(g, arg(a, 1)) {
                 let (p1, p2) = (point(g, arg(a, 0)).expect("p1"), point(g, arg(a, 1)).expect("p2"));
-                let mut b = shifted(a, mask, 2, 4);
-                mask = shifted_mask(mask, 2, 4);
+                let (mut b, m) = shifted(a, mask, 2);
+                mask = m;
                 let loc = xloc(arg(&b, 4));
                 b[0] = V::Int(point_x(p1, loc));
                 b[1] = V::Float(p1.2);
@@ -513,8 +511,8 @@ pub(crate) fn defs() -> Vec<NatDef> {
             let mut mask = left_out(a, BOX.len());
             let a = if is_point(g, arg(a, 0)) && is_point(g, arg(a, 1)) {
                 let (p1, p2) = (point(g, arg(a, 0)).expect("p1"), point(g, arg(a, 1)).expect("p2"));
-                let mut b = shifted(a, mask, 2, 4);
-                mask = shifted_mask(mask, 2, 4);
+                let (mut b, m) = shifted(a, mask, 2);
+                mask = m;
                 let loc = xloc(arg(&b, 8));
                 b[0] = V::Int(point_x(p1, loc));
                 b[1] = V::Float(p1.2);

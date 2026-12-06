@@ -527,6 +527,41 @@ fn points_boxes_tables_and_polylines() {
     );
 }
 
+/// A point standing in for the coordinates, then positional and named
+/// arguments mixed: the named ones keep their slots. They used to slide into
+/// the coordinates' slots, so a dashed line came out solid and a label lost
+/// its text colour (Smart Money Concepts draws exactly this way).
+#[test]
+fn a_point_keeps_the_named_arguments_after_a_positional_one() {
+    let d = drawn(
+        "indicator(\"T\", overlay = true)",
+        "if barstate.islast\n    p1 = chart.point.from_index(bar_index - 2, low)\n    p2 = chart.point.now(high)\n    line.new(p1, p2, xloc.bar_index, color = color.red, style = line.style_dashed, width = 3)\n    label.new(p1, \"BOS\", xloc.bar_index, color = color(na), textcolor = color.teal, style = label.style_label_up, size = size.tiny)",
+        5,
+    );
+    let l = &d.lines[0];
+    assert_eq!((&*l.style, l.width), ("dashed", 3.0));
+    assert_eq!(l.color, 0xF236_45FF);
+    let b = &d.labels[0];
+    assert_eq!((&*b.text, &*b.style, &*b.size), ("BOS", "label_up", "tiny"));
+    assert_eq!(b.color, 0, "color(na) is no bubble");
+    assert_eq!(b.textcolor, 0x0899_81FF);
+}
+
+/// A parameter given twice is a mistake, not a value to guess between:
+/// TradingView says so, and the point overload's arguments move by what was
+/// left out, so a silent overwrite lands the wrong values in the wrong slots.
+#[test]
+fn a_parameter_given_twice_is_an_error() {
+    let e = err("label.new(bar_index, high, \"a\", text = \"b\")");
+    assert!(
+        e.message.contains("text") && e.message.contains("twice"),
+        "{}",
+        e.message
+    );
+    let e = err("plot(close, \"p\", 1, color = color.red, 2)");
+    assert!(e.message.contains("twice"), "{}", e.message);
+}
+
 /// A colour left out is Pine's default; an explicit or computed `na` is
 /// none (`box.new(border_color = na)` has no border), in every form.
 #[test]

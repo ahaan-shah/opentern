@@ -9,6 +9,8 @@
 
 ### Fixed
 - **Alert sounds play on Windows and macOS.** Turning on Sound for an alert made no sound on either: the notification asked for a sound only Linux knows. Thanks to the reporter of issue #43.
+- **A drawing keeps its style, colour and text when a script gives it a `chart.point` and the rest as plain values** (`label.new(chart.point.new(…), "BOS", xloc.bar_index, color = …)`): the arguments after the point slid into the wrong slots, so an internal structure line came out solid instead of dashed and a label's text colour went missing inside a blue bubble. Smart Money Concepts' BOS and CHoCH now look as on TradingView. Thanks to the author of pull request #39.
+- **A script that gives the same argument twice is told so**: `label.new(x, y, "a", text = "b")` says `label.new() has "text" twice.` instead of keeping one of them and drawing something else, as TradingView does. Thanks to the author of pull request #39.
 
 ## 0.3.16 (2026-12-05)
 
