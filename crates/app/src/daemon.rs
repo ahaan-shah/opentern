@@ -104,7 +104,36 @@ pub fn spawn(dir: &Path, demo: bool) {
 
 /// `opentern --daemon`: watches the alerts until the app opens or none is
 /// active. Returns the exit code.
+#[cfg(not(target_os = "macos"))]
 pub fn run(dir: PathBuf, demo: bool) -> i32 {
+    watch(dir, demo)
+}
+
+/// macOS tells a process about its notifications (clicked, Stop, cleared)
+/// on the main thread's run loop: it keeps turning here while the alerts
+/// are watched on another thread.
+#[cfg(target_os = "macos")]
+pub fn run(dir: PathBuf, demo: bool) -> i32 {
+    use core_foundation_sys::runloop::{CFRunLoopRunInMode, kCFRunLoopDefaultMode};
+    let worker = match std::thread::Builder::new()
+        .name("alerts".into())
+        .spawn(move || watch(dir, demo))
+    {
+        Ok(w) => w,
+        Err(_) => return 1,
+    };
+    while !worker.is_finished() {
+        let start = Instant::now();
+        // Returns at once when nothing is waiting on the run loop.
+        unsafe { CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.25, 0) };
+        if start.elapsed() < Duration::from_millis(10) {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+    worker.join().unwrap_or(1)
+}
+
+fn watch(dir: PathBuf, demo: bool) -> i32 {
     // The app is restarting to apply an import: it'll take over from here.
     if opentern_core::transfer::pending(&dir) {
         return 0;

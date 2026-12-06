@@ -61,9 +61,17 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   with Notification off (else nothing could stop it); those notifications stay up until
   cleared (Linux critical + never expire, Windows reminder toast with a Stop button);
   the helper no longer quits while one rings (it used to stop the moment the last
-  active alert fired); opening Opentern stops it. **macOS** can't say when its
-  notification is cleared: there a ring from the helper ends after 10 minutes.
-  Windows and macOS untested (no machine; not even compiled here: CI checks them).
+  active alert fired); opening Opentern stops it. **macOS**: a ringing alert's
+  notification goes through `mac-notification-sys` directly, with a Stop button, and
+  is watched: a click, Stop, or clearing it from Notification Center (the library
+  polls the delivered list) stops the sound. Its callbacks need the main thread's run
+  loop: the app's turns anyway; the helper (`daemon::run` on macOS) watches alerts on
+  a thread and keeps `CFRunLoopRunInMode` turning on the main one. Only if the
+  notification can't be shown does a ring end by itself, after 10 minutes. Mac
+  notifications are now sent in Opentern's name (`set_application` with the bundle's
+  id, when run from the .app): the library's fallback was Finder, so a click opened
+  Finder. Windows and macOS untested (no machine; not even compiled here: CI checks
+  them).
 - **Delivery errors on the row:** each send reports back (`Report`); a failure is kept
   on the alert (`Alert::failures`, saved, so the helper's show on opening) until that
   channel works again; the row's third line shows "⚠ Webhook: HTTP 502" (+n more),

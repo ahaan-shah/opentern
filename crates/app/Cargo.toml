@@ -57,6 +57,14 @@ arboard = { version = "3.6.1", features = ["wayland-data-control"] }
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 arboard = "3.6.1"
 
+# macOS: alert notifications sent in Opentern's name that say when they're
+# clicked or cleared (notify-rust uses it underneath without either), and the
+# run loop the background helper keeps turning for them. Both already in the
+# tree.
+[target.'cfg(target_os = "macos")'.dependencies]
+mac-notification-sys = "0.6.15"
+core-foundation-sys = "0.8.7"
+
 # Windows: glow (OpenGL) first, with wgpu (Direct3D 12, including its software
 # rasterizer) as the fallback for machines without a usable OpenGL driver.
 [target.'cfg(windows)'.dependencies]

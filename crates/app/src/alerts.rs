@@ -198,16 +198,6 @@ fn deliver(d: &Delivery) -> Vec<Report> {
     if let Some(spec) = d.sound {
         crate::sound::ring(d.alert_id, spec);
         tell("Sound", crate::sound::problem().map_or(Ok(()), Err));
-        // macOS doesn't say when its notification is cleared: away from
-        // the app, a ring that waits to be stopped ends after a while.
-        #[cfg(target_os = "macos")]
-        if d.away && spec.repeat == crate::sound::Repeat::Until {
-            let key = d.alert_id;
-            let _ = std::thread::Builder::new().name("ring-limit".into()).spawn(move || {
-                std::thread::sleep(std::time::Duration::from_secs(10 * 60));
-                crate::sound::stop(key);
-            });
-        }
     }
     // Away and ringing until stopped: a notification to clear it with,
     // even with notifications off for this alert.
@@ -293,12 +283,11 @@ pub(crate) fn telegram_send(chat: Option<&str>, text: &str) -> Result<(), String
 /// The desktop notification. One for an alert that rings is cleared to
 /// stop the sound: then it also stays up until cleared, when the window is
 /// closed (Windows' reminder toast, a Linux notification that never
-/// expires). macOS doesn't say when its notifications are cleared.
-#[cfg(not(windows))]
+/// expires; macOS keeps it in Notification Center).
+#[cfg(not(any(windows, target_os = "macos")))]
 fn show_notification(d: &Delivery) -> Result<(), String> {
     let mut n = notify_rust::Notification::new();
     n.summary(&d.title).body(&d.body).appname("Opentern");
-    #[cfg(not(target_os = "macos"))]
     {
         if d.away && d.sound.is_some() {
             n.urgency(notify_rust::Urgency::Critical);
@@ -341,6 +330,61 @@ fn show_notification(d: &Delivery) -> Result<(), String> {
         crate::diag::crumb(format!("desktop notification failed: {e}"));
         clip(&e.to_string())
     })
+}
+
+/// macOS: sent in Opentern's name (the library's own fallback is Finder,
+/// so a click opened Finder). One for a ringing alert has a Stop button
+/// and is watched: a click, Stop, or clearing it from Notification Center
+/// stops the sound (the library sees it go from the delivered list). That
+/// needs the main thread's run loop turning: the app's does; the
+/// background helper keeps its own turning (`daemon::run`).
+#[cfg(target_os = "macos")]
+fn show_notification(d: &Delivery) -> Result<(), String> {
+    use std::time::{Duration, Instant};
+    static SENDER: std::sync::Once = std::sync::Once::new();
+    SENDER.call_once(|| {
+        let bundled = std::env::current_exe().is_ok_and(|p| p.to_string_lossy().contains(".app/Contents/MacOS/"));
+        if bundled {
+            let _ = mac_notification_sys::set_application("io.github.ahaan-shah.opentern");
+        }
+    });
+    if d.sound.is_none() {
+        let mut n = notify_rust::Notification::new();
+        n.summary(&d.title).body(&d.body).appname("Opentern");
+        return n.show().map(|_| ()).map_err(|e| {
+            crate::diag::crumb(format!("desktop notification failed: {e}"));
+            clip(&e.to_string())
+        });
+    }
+    let (title, body, key, stop) = (d.title.clone(), d.body.clone(), d.alert_id, tr("Stop").to_string());
+    std::thread::Builder::new()
+        .name("alert-notification".into())
+        .spawn(move || {
+            let started = Instant::now();
+            let r = mac_notification_sys::Notification::new()
+                .title(&title)
+                .message(&body)
+                .close_button(&stop)
+                .wait_for_click(true)
+                .send();
+            match r {
+                // Gone at once: never shown (notifications off for Opentern),
+                // so nothing could be cleared. The ring ends on its own.
+                Ok(mac_notification_sys::NotificationResponse::None) if started.elapsed() < Duration::from_secs(3) => {
+                    crate::diag::crumb("desktop notification wasn't shown");
+                    std::thread::sleep(Duration::from_secs(10 * 60));
+                    crate::sound::stop(key);
+                }
+                Ok(_) => crate::sound::stop(key),
+                Err(e) => {
+                    crate::diag::crumb(format!("desktop notification failed: {e}"));
+                    std::thread::sleep(Duration::from_secs(10 * 60));
+                    crate::sound::stop(key);
+                }
+            }
+        })
+        .map(|_| ())
+        .map_err(|e| e.to_string())
 }
 
 #[cfg(windows)]
