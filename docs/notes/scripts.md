@@ -97,9 +97,16 @@ keep their original pane.
   `method`, `for [i, x] in`, `enum` + `input.enum` (a member's value is its title, which
   is what `str.tostring` and the input dropdown show). Method calls bind named arguments
   at run time against whichever method the receiver picks (`order_args` in `run.rs`).
+  Every call, compiled or picked at run time, binds through `args::bind`: too many
+  arguments, an unknown name or a parameter given twice is an error, as on TradingView.
 - Drawing objects: `label`/`line`/`box`/`table`/`linefill`/`polyline` with their
   setters/getters/`copy`/`delete`/`all`, `chart.point.*` and the point overloads of
-  `*.new`; `max_labels_count` etc. drop the oldest. Types live in
+  `*.new`; `max_labels_count` etc. drop the oldest. The point versions of
+  `label.new`/`line.new`/`box.new` (`natives::point_names`) are picked when compiling
+  if a point is named or the first argument's type is `chart.point`, and bound to their
+  own parameters (laid out as `POINTS_LAID_OUT`). When the compiler can't tell (a point
+  from a function), it passes the number of positional arguments after the mask, and
+  `draw::with_points` moves only those past the coordinates once it meets a point. Types live in
   `opentern_series::drawings`; any `Study` can return them via `Study::drawings()` and
   `Instance::drawings` holds the forming bar's set. The chart paints them above the
   study's plots (`app/src/chart/scripted.rs`: bubbles and marker styles, extend, arrows,

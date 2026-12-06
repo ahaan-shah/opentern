@@ -11,6 +11,7 @@
 //! Pine Script® and TradingView® are trademarks of TradingView, Inc. This is
 //! an independent implementation written from the public reference manual.
 
+mod args;
 mod ast;
 mod compile;
 // Arrays, maps, matrices and drawings land with Phase 10.

@@ -562,6 +562,82 @@ fn a_parameter_given_twice_is_an_error() {
     assert!(e.message.contains("twice"), "{}", e.message);
 }
 
+/// The `chart.point` versions by their own parameter names, and mixed with
+/// the rest given by position or by name.
+#[test]
+fn drawings_take_points_by_name() {
+    let d = drawn(
+        "indicator(\"T\", overlay = true)",
+        "if barstate.islast\n    p1 = chart.point.from_index(bar_index - 2, high)\n    p2 = chart.point.from_index(bar_index, low)\n    label.new(point = p1, text = \"A\", style = label.style_label_up)\n    line.new(first_point = p1, second_point = p2, style = line.style_dotted, width = 2)\n    box.new(top_left = p1, bottom_right = p2, bgcolor = color.teal)\n    box.new(p1, p2, color.red, 2, line.style_dashed, bgcolor = color(na), text = \"Z\")",
+        5,
+    );
+    let l = &d.labels[0];
+    assert_eq!((l.x, &*l.text, &*l.style), (2, "A", "label_up"));
+    let ln = &d.lines[0];
+    assert_eq!((ln.x1, ln.x2, &*ln.style, ln.width), (2, 4, "dotted", 2.0));
+    assert!(ln.y1 > ln.y2, "high to low");
+    let b = &d.boxes[0];
+    assert_eq!(
+        (b.left, b.right, b.bgcolor, b.border_color),
+        (2, 4, 0x0899_81FF, 0x2196_F3FF)
+    );
+    let b = &d.boxes[1];
+    assert_eq!(
+        (b.border_color, b.border_width, &*b.border_style),
+        (0xF236_45FF, 2.0, "dashed")
+    );
+    assert_eq!((b.bgcolor, &*b.text), (0, "Z"));
+}
+
+/// A point the compiler can't see (it comes from a function): the drawing
+/// still tells the positional arguments from the named ones.
+#[test]
+fn a_point_from_a_function_keeps_the_named_arguments() {
+    let d = drawn(
+        "indicator(\"T\", overlay = true)\nat(i) => chart.point.from_index(i, high)",
+        "if barstate.islast\n    label.new(at(bar_index - 1), \"BOS\", xloc.bar_index, color = color(na), textcolor = color.teal, size = size.tiny)\n    line.new(at(bar_index - 3), at(bar_index), xloc.bar_index, style = line.style_dashed, width = 3)",
+        5,
+    );
+    let l = &d.labels[0];
+    assert_eq!(
+        (l.x, &*l.text, &*l.size, l.color, l.textcolor),
+        (3, "BOS", "tiny", 0, 0x0899_81FF)
+    );
+    let ln = &d.lines[0];
+    assert_eq!((ln.x1, ln.x2, &*ln.style, ln.width), (1, 4, "dashed", 3.0));
+}
+
+/// A point fills its coordinates: giving one beside it, or giving a later
+/// parameter both by position and by name, is a mistake whether the compiler
+/// sees the point or the drawing only meets it when the script runs.
+#[test]
+fn a_point_call_with_an_argument_twice_is_an_error() {
+    let known = "p = chart.point.from_index(bar_index, high)\n";
+    let unknown = "at(i) => chart.point.from_index(i, high)\np = at(bar_index)\n";
+    for head in [known, unknown] {
+        let e = err(&format!("{head}label.new(p, \"A\", text = \"B\")"));
+        assert!(e.message.contains("\"text\" twice"), "{}", e.message);
+        let e = err(&format!("{head}line.new(p, p, xloc.bar_index, xloc = xloc.bar_time)"));
+        assert!(e.message.contains("\"xloc\" twice"), "{}", e.message);
+        let e = err(&format!("{head}label.new(p, y = 1)"));
+        assert!(e.message.contains("\"y\""), "{}", e.message);
+    }
+    let e = err("p = chart.point.now()\nlabel.new(point = p, x = 1)");
+    assert!(e.message.contains("\"x\""), "{}", e.message);
+}
+
+/// The binding rules hold for methods too, whose parameters are known only
+/// when the receiver picks one at run time.
+#[test]
+fn a_method_with_an_argument_twice_is_an_error() {
+    let e = err(
+        "type P\n    float v\nmethod scale(P this, float k, float add = 0) => this.v * k + add\np = P.new(1)\nx = p.scale(2, k = 3)",
+    );
+    assert!(e.message.contains("\"k\" twice"), "{}", e.message);
+    let e = err("type P\n    float v\nmethod scale(P this, float k) => this.v * k\np = P.new(1)\nx = p.scale(2, 3)");
+    assert!(e.message.contains("Too many arguments"), "{}", e.message);
+}
+
 /// A colour left out is Pine's default; an explicit or computed `na` is
 /// none (`box.new(border_color = na)` has no border), in every form.
 #[test]

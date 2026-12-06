@@ -858,31 +858,14 @@ impl X<'_> {
     }
 }
 
-/// A method's arguments in parameter order: the receiver, then positional
-/// ones, then named ones in their slots; `None` where nothing was passed.
+/// A method's arguments in parameter order (`args::bind`): the receiver,
+/// then positional ones, then named ones in their slots; `None` where
+/// nothing was passed.
 fn order_args(fname: &str, params: &[&str], vals: Args, names: &[Option<Arc<str>>]) -> R<Vec<Option<V>>> {
-    let mut out: Vec<Option<V>> = vec![None; params.len().max(1)];
     let mut it = vals.into_iter();
-    out[0] = it.next();
-    let mut pos = 1;
-    for (v, n) in it.zip(names) {
-        match n {
-            None => {
-                if pos >= out.len() {
-                    out.push(Some(v));
-                } else {
-                    out[pos] = Some(v);
-                }
-                pos += 1;
-            }
-            Some(n) => match params.iter().position(|p| *p == n.as_ref()) {
-                Some(k) => out[k] = Some(v),
-                None if crate::compile::IGNORED_ARGS.contains(&n.as_ref()) => {}
-                None => return Err(Stop::Err(format!("{fname}() has no argument called \"{n}\"."))),
-            },
-        }
-    }
-    Ok(out)
+    let recv = it.next().map(|v| (None, v));
+    let rest = it.zip(names).map(|(v, n)| (n.as_deref(), v));
+    crate::args::bind(fname, params, recv.into_iter().chain(rest)).map_err(Stop::Err)
 }
 
 impl X<'_> {

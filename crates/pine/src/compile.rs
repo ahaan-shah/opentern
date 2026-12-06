@@ -1058,35 +1058,10 @@ fn eval_fixed(
     })
 }
 
-/// Matches call arguments to parameter names: positional first, then
-/// named. Returns one entry per parameter. Giving a parameter twice is an
-/// error, as it is on TradingView (it used to keep the last one silently).
+/// Matches call arguments to parameter names (`args::bind`): one entry per
+/// parameter.
 fn bind<'a>(fname: &str, params: &[&str], args: &'a [Arg], line: usize) -> R<Vec<Option<&'a Expr>>> {
-    let mut out: Vec<Option<&Expr>> = vec![None; params.len()];
-    let mut pos = 0;
-    for a in args {
-        let (k, n) = match &a.name {
-            None => {
-                let k = pos;
-                if k >= params.len() {
-                    return Err(Error::at(line, format!("Too many arguments for {fname}().")));
-                }
-                pos += 1;
-                (k, params[k])
-            }
-            Some(n) => match params.iter().position(|p| p == n) {
-                Some(k) => (k, n.as_str()),
-                // Arguments that only matter on TradingView's servers.
-                None if IGNORED_ARGS.contains(&n.as_str()) => continue,
-                None => return Err(Error::at(line, format!("{fname}() has no argument called \"{n}\"."))),
-            },
-        };
-        if out[k].is_some() {
-            return Err(Error::at(line, format!("{fname}() has \"{n}\" twice.")));
-        }
-        out[k] = Some(&a.value);
-    }
-    Ok(out)
+    crate::args::bind(fname, params, args.iter().map(|a| (a.name.as_deref(), &a.value))).map_err(|m| Error::at(line, m))
 }
 
 pub(crate) const IGNORED_ARGS: &[&str] = &[
@@ -2121,6 +2096,9 @@ impl Cx {
                     | "str.replace_all" | "str.substring" | "str.trim" | "str.repeat" | "str.format_time"
                     | "str.match" | "array.join" => "string",
                     "input.color" | "color.new" | "color.rgb" | "color.from_gradient" => "color",
+                    "chart.point.from_index" | "chart.point.from_time" | "chart.point.now" | "chart.point.copy" => {
+                        "chart.point"
+                    }
                     "input" => {
                         let defval = args
                             .iter()
@@ -3061,6 +3039,11 @@ impl Cx {
             }
             args = &own;
         }
+        if let Some(points) = natives::point_names(def.name)
+            && self.takes_points(points, args)
+        {
+            return self.point_args(def, points, args);
+        }
         let bound = bind(def.name, def.params, args, self.line)?;
         let given: Vec<bool> = bound.iter().map(|b| b.is_some()).collect();
         if let Some(k) = natives::missing(def, &given) {
@@ -3083,6 +3066,53 @@ impl Cx {
                 .fold(0i64, |m, (k, _)| m | (1 << k));
             out.push(E::K(V::Int(mask)));
         }
+        // A point may still turn up first at run time (from a function, say):
+        // the drawing then needs to know which arguments were positional.
+        if natives::point_names(def.name).is_some() {
+            let positional = args.iter().filter(|a| a.name.is_none()).count();
+            out.push(E::K(V::Int(positional as i64)));
+        }
+        Ok(out)
+    }
+
+    /// Whether a drawing constructor call is its `chart.point` version: a
+    /// point named, or a first argument known to be a point. When neither
+    /// tells, a coordinate named means the coordinates' version, and
+    /// otherwise the drawing decides when it sees its first argument.
+    fn takes_points(&self, points: &[&str], args: &[Arg]) -> bool {
+        let first = args.first().filter(|a| a.name.is_none());
+        args.iter()
+            .any(|a| a.name.as_deref().is_some_and(|n| points.contains(&n)))
+            || first.and_then(|a| self.infer(&a.value)).as_deref() == Some("chart.point")
+    }
+
+    /// The `chart.point` version's arguments, bound to its own parameters
+    /// and laid out in the coordinates' order (`natives::POINTS_LAID_OUT`):
+    /// the points first, the coordinates they replace empty, the rest in
+    /// their slots.
+    fn point_args(&mut self, def: &NatDef, points: &[&str], args: &[Arg]) -> R<Vec<E>> {
+        let np = points.len();
+        let params: Vec<&str> = points.iter().chain(&def.params[2 * np..]).copied().collect();
+        let bound = bind(def.name, &params, args, self.line)?;
+        if let Some(k) = bound[..np].iter().position(Option::is_none) {
+            return Err(self.err(format!("{}() needs a value for \"{}\".", def.name, points[k])));
+        }
+        let mut out = Vec::with_capacity(def.params.len() + 2);
+        let mut mask = 0i64;
+        for (k, b) in bound.into_iter().enumerate() {
+            if k == np {
+                out.extend((0..np).map(|_| E::K(V::Na)));
+            }
+            match b {
+                Some(e) => out.push(self.expr(e)?),
+                None => {
+                    mask |= 1 << out.len();
+                    out.push(E::K(V::Na));
+                }
+            }
+        }
+        out.push(E::K(V::Int(mask)));
+        out.push(E::K(V::Int(natives::POINTS_LAID_OUT)));
         Ok(out)
     }
 
@@ -3196,11 +3226,16 @@ impl Cx {
         }
         // One call site (its own frame) per method it could be.
         let mut user = Vec::new();
+        let mut mismatch = None;
         for f in self.methods.get(m).cloned().unwrap_or_default() {
             let info = self.fn_info[f as usize].clone();
             let params: Vec<&str> = info.params.iter().skip(1).map(|p| p.0.as_str()).collect();
-            let Ok(bound) = bind(m, &params, args, self.line) else {
-                continue;
+            let bound = match bind(m, &params, args, self.line) {
+                Ok(b) => b,
+                Err(e) => {
+                    mismatch.get_or_insert(e);
+                    continue;
+                }
             };
             let this = self.this_of(f);
             let all: Vec<Option<&Expr>> = std::iter::once(Some(recv)).chain(bound).collect();
@@ -3221,12 +3256,21 @@ impl Cx {
                 defaults,
             });
         }
+        let native = natives::NativeMethods::new(m);
+        // Only user methods by this name, and the arguments fit none of them:
+        // say why (`p.scale(2, k = 3)` has "k" twice), not that there's no method.
+        if let Some(e) = mismatch
+            && user.is_empty()
+            && native.is_empty()
+        {
+            return Err(e);
+        }
         Ok(E::Method {
             recv: Box::new(r),
             args: argv,
             site: Box::new(MethodSite {
                 name: Arc::from(m),
-                native: natives::NativeMethods::new(m),
+                native,
                 names,
                 user,
                 hint,

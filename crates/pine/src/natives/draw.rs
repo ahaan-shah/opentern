@@ -252,30 +252,87 @@ const BOX: &[&str] = &[
     "text_formatting",
 ];
 
-/// Arguments of an overload taking points first, and the mask that goes with
-/// them. The compiler fills positional arguments from the first slot on and
-/// puts named ones in their slots, so with a point the positional ones (and
-/// only those) come early: they end where the first slot is left out, and
-/// move past the two coordinate slots each point replaces. Named ones stay
-/// where they are: shifting them too lost their colour, style and size.
-fn shifted(a: &[V], mask: i64, points: usize) -> (Vec<V>, i64) {
-    let slots = a.len() - 1; // the mask rides along at the end
-    let mut end = points; // the slots this call filled from the first on
-    while end < slots && mask & (1 << end) == 0 {
-        end += 1;
+/// The points of a drawing constructor's `chart.point` version, which stand
+/// in for its first two (label) or four coordinates.
+pub(crate) fn point_names(fname: &str) -> Option<&'static [&'static str]> {
+    match fname {
+        "label.new" => Some(&["point"]),
+        "line.new" => Some(&["first_point", "second_point"]),
+        "box.new" => Some(&["top_left", "bottom_right"]),
+        _ => None,
     }
-    let coords = (1i64 << (2 * points).min(slots)) - 1;
-    // Room for the moved ones when every slot was given positionally.
-    let mut out = vec![V::Na; slots + points];
-    let mut m = mask | coords; // the coordinates are the points'
-    for (j, v) in a[..slots].iter().enumerate().skip(end) {
-        out[j] = v.clone();
+}
+
+/// Comes after the mask when the compiler bound a call to the point version:
+/// the points first, the coordinates they replace empty, the rest in place.
+pub(crate) const POINTS_LAID_OUT: i64 = -1;
+
+/// A drawing constructor's arguments in the coordinates' order, the points
+/// turned into their coordinates, and which were left out.
+///
+/// After the mask the compiler says how it laid the call out:
+/// `POINTS_LAID_OUT`, or the number of positional arguments when it couldn't
+/// tell a point from a coordinate (a value from a function, say). Then a point
+/// first means the point version: the positional arguments move past the
+/// coordinates the points replace, and named ones stay where they are. A call
+/// made as a method says neither, and its positional arguments end where the
+/// first one is left out.
+fn with_points(g: &G, a: &[V], fname: &str, params: &[&str], xloc_at: usize) -> Result<(Vec<V>, i64), String> {
+    let n = params.len();
+    let np = point_names(fname).map_or(0, |p| p.len());
+    let mask = left_out(a, n);
+    let laid = match a.get(n + 1) {
+        Some(V::Int(k)) => Some(*k),
+        _ => None,
+    };
+    // The arguments in place, the points, and how many slots from the first
+    // are now given.
+    let (mut out, pts, filled) = if laid == Some(POINTS_LAID_OUT) {
+        (
+            a[..n].to_vec(),
+            (0..np).map(|i| point(g, arg(a, i))).collect::<Vec<_>>(),
+            2 * np,
+        )
+    } else if is_point(g, arg(a, 0)) {
+        let k = match laid {
+            Some(k) => k.max(0) as usize,
+            None => (np..n).find(|&s| mask & (1 << s) != 0).unwrap_or(n),
+        };
+        if k > n - np {
+            return Err(format!("Too many arguments for {fname}()."));
+        }
+        let given = |s: usize| mask & (1 << s) == 0;
+        // A coordinate named beside a point, or a named argument that a
+        // positional one moves onto.
+        if let Some(s) = (k.max(np)..2 * np).find(|&s| given(s)) {
+            return Err(format!(
+                "{fname}() has no argument called \"{}\" when given a chart.point.",
+                params[s]
+            ));
+        }
+        if let Some(s) = (k.max(2 * np)..k + np).find(|&s| given(s)) {
+            return Err(format!("{fname}() has \"{}\" twice.", params[s]));
+        }
+        let mut out = vec![V::Na; n];
+        out[2 * np..].clone_from_slice(&a[2 * np..n]);
+        if k > np {
+            out[2 * np..k + np].clone_from_slice(&a[np..k]);
+        }
+        let pts = (0..np).map(|i| point(g, arg(a, i))).collect();
+        (out, pts, (k + np).max(2 * np))
+    } else {
+        return Ok((a[..n].to_vec(), mask));
+    };
+    let loc = xloc(arg(&out, xloc_at));
+    for (i, p) in pts.into_iter().enumerate() {
+        let (x, y) = match p {
+            Some(p) => (V::Int(point_x(p, loc)), V::Float(p.2)),
+            None => (V::Na, V::Na),
+        };
+        out[2 * i] = x;
+        out[2 * i + 1] = y;
     }
-    for (j, v) in a[..slots].iter().enumerate().take(end).skip(points) {
-        out[j + points] = v.clone();
-        m &= !(1 << (j + points)); // now a given argument, not a hole
-    }
-    (out, m)
+    Ok((out, mask & !((1i64 << filled) - 1)))
 }
 
 pub(crate) fn defs() -> Vec<NatDef> {
@@ -307,18 +364,7 @@ pub(crate) fn defs() -> Vec<NatDef> {
         }),
         // ------------------------------------------------------------ label
         d("label.new", LABEL, |g, a, _| {
-            let mut mask = left_out(a, LABEL.len());
-            let a = if is_point(g, arg(a, 0)) {
-                let p = point(g, arg(a, 0)).expect("a point");
-                let (mut b, m) = shifted(a, mask, 1);
-                mask = m;
-                let loc = xloc(arg(&b, 3));
-                b[0] = V::Int(point_x(p, loc));
-                b[1] = V::Float(p.2);
-                b
-            } else {
-                a.to_vec()
-            };
+            let (a, mask) = with_points(g, a, "label.new", LABEL, 3)?;
             let l = Label {
                 x: int_x(arg(&a, 0)),
                 y: num(&a, 1),
@@ -407,20 +453,7 @@ pub(crate) fn defs() -> Vec<NatDef> {
         d("label.all", &[], |g, _, _| all(g, DrawKind::Label)).var(),
         // ------------------------------------------------------------ line
         d("line.new", LINE, |g, a, _| {
-            let mut mask = left_out(a, LINE.len());
-            let a = if is_point(g, arg(a, 0)) && is_point(g, arg(a, 1)) {
-                let (p1, p2) = (point(g, arg(a, 0)).expect("p1"), point(g, arg(a, 1)).expect("p2"));
-                let (mut b, m) = shifted(a, mask, 2);
-                mask = m;
-                let loc = xloc(arg(&b, 4));
-                b[0] = V::Int(point_x(p1, loc));
-                b[1] = V::Float(p1.2);
-                b[2] = V::Int(point_x(p2, loc));
-                b[3] = V::Float(p2.2);
-                b
-            } else {
-                a.to_vec()
-            };
+            let (a, mask) = with_points(g, a, "line.new", LINE, 4)?;
             let l = Line {
                 x1: int_x(arg(&a, 0)),
                 y1: num(&a, 1),
@@ -508,20 +541,7 @@ pub(crate) fn defs() -> Vec<NatDef> {
         d("line.all", &[], |g, _, _| all(g, DrawKind::Line)).var(),
         // ------------------------------------------------------------ box
         d("box.new", BOX, |g, a, _| {
-            let mut mask = left_out(a, BOX.len());
-            let a = if is_point(g, arg(a, 0)) && is_point(g, arg(a, 1)) {
-                let (p1, p2) = (point(g, arg(a, 0)).expect("p1"), point(g, arg(a, 1)).expect("p2"));
-                let (mut b, m) = shifted(a, mask, 2);
-                mask = m;
-                let loc = xloc(arg(&b, 8));
-                b[0] = V::Int(point_x(p1, loc));
-                b[1] = V::Float(p1.2);
-                b[2] = V::Int(point_x(p2, loc));
-                b[3] = V::Float(p2.2);
-                b
-            } else {
-                a.to_vec()
-            };
+            let (a, mask) = with_points(g, a, "box.new", BOX, 8)?;
             let b = PineBox {
                 left: int_x(arg(&a, 0)),
                 top: num(&a, 1),

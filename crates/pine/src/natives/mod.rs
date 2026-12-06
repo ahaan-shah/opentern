@@ -5,7 +5,7 @@
 
 mod collections;
 mod draw;
-pub(crate) use draw::OMITTED_MASK;
+pub(crate) use draw::{OMITTED_MASK, POINTS_LAID_OUT, point_names};
 mod security;
 mod strategy;
 mod ta;
@@ -217,6 +217,11 @@ impl NativeMethods {
             defs: defs.into_boxed_slice(),
             accepts_na,
         }
+    }
+
+    /// No built-in family has a method by this name.
+    pub fn is_empty(&self) -> bool {
+        self.defs.is_empty()
     }
 
     pub fn for_family(&self, family: &str) -> Option<&'static NatDef> {
