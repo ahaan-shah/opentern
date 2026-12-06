@@ -942,11 +942,23 @@ impl App {
         let mut acts: Vec<Act> = Vec::new();
         let mut slots: Vec<(usize, Rect)> = Vec::new();
         let mut hidden = false;
+        // A row well out of view only takes its room (a long list drew
+        // every row each frame); its place still counts for drops.
+        let skipped = |ui: &mut Ui, k: usize| -> Option<Rect> {
+            let r = Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), 30.0));
+            (dragging != Some(k) && !ui.clip_rect().expand(90.0).intersects(r)).then(|| ui.allocate_space(r.size()).1)
+        };
         egui::ScrollArea::vertical().id_salt("watchlist-rows").show(ui, |ui| {
             for (k, item) in list.items.iter().enumerate() {
                 match item {
                     Item::Section { section, collapsed } => {
                         hidden = *collapsed;
+                        if section_edit.as_ref().is_none_or(|(at, _)| *at != k)
+                            && let Some(r) = skipped(ui, k)
+                        {
+                            slots.push((k, r));
+                            continue;
+                        }
                         let (rect, resp) =
                             ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click_and_drag());
                         slots.push((k, rect));
@@ -1010,6 +1022,10 @@ impl App {
                     }
                     Item::Symbol(s) => {
                         if hidden {
+                            continue;
+                        }
+                        if let Some(r) = skipped(ui, k) {
+                            slots.push((k, r));
                             continue;
                         }
                         let (last, chg, col) = price(s);
@@ -1481,5 +1497,34 @@ mod flag_tests {
         d.frame(vec![]);
         assert!(d.text_rect(eth.ticker()).is_some());
         assert_eq!(d.app.panics, 0);
+    }
+}
+
+#[cfg(test)]
+mod timing {
+    /// A frame's cost with a long watchlist open.
+    /// `cargo test --release -p opentern long_watchlist -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn long_watchlist_frame_times() {
+        let mut d = crate::drive::Driver::new("long-watchlist");
+        d.app.layout.widget = Some(crate::shell::Widget::Watchlist);
+        let list = d.app.active_list;
+        for k in 0..400 {
+            let s = opentern_core::Symbol::bare(&format!("BINANCE:T{k}USDT"));
+            d.app.quotes.insert(s.id.clone(), (100.0 + k as f64, 99.0));
+            d.app.watchlists[list].items.push(super::Item::Symbol(s));
+        }
+        for _ in 0..10 {
+            d.frame(vec![]);
+        }
+        let start = std::time::Instant::now();
+        for _ in 0..60 {
+            d.frame(vec![]);
+        }
+        println!(
+            "long watchlist: {:.2} ms a frame",
+            start.elapsed().as_secs_f64() * 1e3 / 60.0
+        );
     }
 }

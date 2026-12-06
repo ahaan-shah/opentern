@@ -6,7 +6,10 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
 `App` sends `Request::Open { chart, symbol, tf }` → the hub starts a session thread: cache →
 publish → network tail → publish → stream (Binance WS / Yahoo poll / demo / formula legs),
 reconnecting with backoff; `More` loads older history (cache first). Events come back over
-a channel and wake the UI. **Each (re)open gets a new chart id** (`App::open_chart`);
+a channel and wake the UI (at most ~30 times a second, `app::STREAM_FRAME`); they're
+drained in `App::run_logic`, eframe's `logic` hook, which runs while the window is hidden
+too, so no backlog builds up (PR #42 found the freeze; Renko and the other built-from-all-bars
+chart types now rebuild once per batch in `Chart::settle`, not per tick). **Each (re)open gets a new chart id** (`App::open_chart`);
 events for old ids are dropped. Studies update incrementally: `Instance::update` steps
 closed bars once and recomputes the forming bar on a clone. `Chart::data_version` bumps on
 every data change (scripts re-run on it). A chart's last close is copied into the

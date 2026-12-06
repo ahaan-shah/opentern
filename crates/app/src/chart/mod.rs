@@ -305,6 +305,12 @@ pub struct Chart {
     pub crashed: std::collections::HashMap<u64, String>,
     /// Ticks arrived whose studies haven't been stepped yet (`settle`).
     studies_due: bool,
+    /// Ticks arrived on a chart type built from all the bars (Renko, Kagi,
+    /// Line break, Point & figure): `settle` builds them once per batch.
+    rebuild_due: bool,
+    /// The bars and sessions every background run of one `recompute_all`
+    /// shares (one copy, not one per study).
+    shared: Option<Shared>,
     /// The symbol's timezone (sessions) and the display timezone.
     pub sym_tz: TimeZone,
     pub tz: TimeZone,
@@ -503,6 +509,9 @@ pub struct StudyDefault {
     pub look: StudyLook,
 }
 
+/// Bars and their sessions, shared with background runs.
+type Shared = (std::sync::Arc<Vec<Bar>>, std::sync::Arc<Vec<bool>>);
+
 impl Chart {
     pub fn new(id: u64, symbol: Symbol, tf: Timeframe) -> Chart {
         let sym_tz = TimeZone::get(&symbol.timezone).unwrap_or(TimeZone::UTC);
@@ -562,6 +571,8 @@ impl Chart {
             background: jobs::by_default(),
             crashed: Default::default(),
             studies_due: false,
+            rebuild_due: false,
+            shared: None,
         };
         c.apply_timezone();
         c
@@ -1064,15 +1075,22 @@ impl Chart {
             self.crashed.remove(&uid);
             // A newer run replaces (and so cancels) one under way.
             self.jobs.retain(|j| j.uid != uid);
-            if self.background && !self.bars.is_empty() && self.studies[i].inst.runs_elsewhere() {
+            if self.background && !self.bars.is_empty() && jobs::goes_elsewhere(&self.studies[i].inst, self.bars.len())
+            {
                 let inst = &self.studies[i].inst;
                 let work = jobs::Work {
                     meta: inst.meta,
                     inputs: inst.inputs.clone(),
-                    factory: inst.factory().expect("a script has its factory"),
+                    factory: inst.factory(),
                     links: self.links_for(i),
-                    bars: std::sync::Arc::new(self.bars.clone()),
-                    sessions: std::sync::Arc::new(self.sessions.clone()),
+                    bars: self
+                        .shared
+                        .as_ref()
+                        .map_or_else(|| std::sync::Arc::new(self.bars.clone()), |s| s.0.clone()),
+                    sessions: self
+                        .shared
+                        .as_ref()
+                        .map_or_else(|| std::sync::Arc::new(self.sessions.clone()), |s| s.1.clone()),
                     tf: self.tf,
                     last_forming,
                 };
@@ -1379,9 +1397,17 @@ impl Chart {
     }
 
     fn recompute_all(&mut self) {
+        let n = self.bars.len();
+        if self.background && self.studies.iter().any(|s| jobs::goes_elsewhere(&s.inst, n)) {
+            self.shared = Some((
+                std::sync::Arc::new(self.bars.clone()),
+                std::sync::Arc::new(self.sessions.clone()),
+            ));
+        }
         for i in self.study_order() {
             self.run_study(i, true);
         }
+        self.shared = None;
     }
 
     /// Whether study `uid`'s whole-history run is under way.
@@ -1402,7 +1428,7 @@ impl Chart {
         }
         let n = self.bars.len();
         for s in &mut self.studies {
-            if s.inst.runs_elsewhere() {
+            if jobs::goes_elsewhere(&s.inst, n) {
                 let strategy = s.inst.state().and_then(crate::strategy::broker_of).is_some();
                 s.inst.realign(older.filter(|_| !strategy), n);
             }
@@ -1500,7 +1526,8 @@ impl Chart {
             low: last.low.min(price),
             ..last
         };
-        self.apply(Event::Tick { chart: self.id, bar });
+        // Stepped with the rest of the batch (`settle`), not per quote.
+        self.apply_deferred(Event::Tick { chart: self.id, bar });
     }
 
     /// How long a live chart's prices have gone without moving while its
@@ -1570,6 +1597,7 @@ impl Chart {
     }
 
     /// Applies a data event meant for this chart.
+    #[cfg(test)]
     pub fn apply(&mut self, e: Event) {
         self.apply_deferred(e);
         self.settle();
@@ -1626,6 +1654,7 @@ impl Chart {
         };
         let following = self.following();
         self.raw = bars;
+        self.rebuild_due = false;
         let shown = self.display();
         let old = std::mem::replace(&mut self.bars, shown);
         self.complete = complete;
@@ -1662,6 +1691,9 @@ impl Chart {
 
     /// Steps the studies over the ticks that came since they last were.
     pub fn settle(&mut self) {
+        if std::mem::take(&mut self.rebuild_due) {
+            self.rebuild_with(true);
+        }
         if std::mem::take(&mut self.studies_due) {
             for i in self.study_order() {
                 self.run_study(i, false);
@@ -1716,12 +1748,11 @@ impl Chart {
                 };
                 transform::ha_bar(prev.as_ref(), &bar)
             }
-            // Bricks, lines and columns: built again from all the bars.
+            // Bricks, lines and columns: built again from all the bars,
+            // once for the whole batch (`settle`): a backlog of ticks used
+            // to rebuild them once per tick.
             _ => {
-                self.rebuild_with(true);
-                if following {
-                    self.view.right = self.last_index() + RIGHT_MARGIN;
-                }
+                self.rebuild_due = true;
                 return;
             }
         };
@@ -1779,6 +1810,7 @@ impl Chart {
     /// [`Chart::rebuild`]; for a `tick` that left every closed bar as it
     /// was (a brick still forming), the studies only step over the new end.
     fn rebuild_with(&mut self, tick: bool) {
+        self.rebuild_due = false;
         let following = self.following();
         let shown = self.display();
         let old = std::mem::replace(&mut self.bars, shown);

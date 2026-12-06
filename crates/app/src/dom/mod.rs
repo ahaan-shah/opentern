@@ -172,7 +172,7 @@ impl App {
                 &sym,
                 self.demo,
                 last,
-                Arc::new(move || ctx.request_repaint()),
+                Arc::new(move || ctx.request_repaint_after(crate::app::STREAM_FRAME)),
             ));
             self.dom.anchor = [None, None];
             self.dom.press = None;

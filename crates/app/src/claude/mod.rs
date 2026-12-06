@@ -336,6 +336,10 @@ pub struct Claude {
     expanded: HashSet<(u64, usize)>,
     /// Step boxes opened or folded by hand: (chat, first item) → open.
     folds: HashMap<(u64, usize), bool>,
+    /// Each message's (or box of steps') height when last shown: (chat,
+    /// first item) → (what it showed, height). One far out of view takes
+    /// its room without being laid out again.
+    heights: HashMap<(u64, usize), (u64, f32)>,
     /// The scripts folder's files, for links (looked at every 2 s).
     scripts: Option<(std::time::Instant, Vec<String>)>,
     cli: Option<Option<PathBuf>>,
@@ -1062,7 +1066,10 @@ impl App {
             };
             let _ = std::fs::create_dir_all(&launch.cwd);
             let ctx = self.egui_ctx.clone();
-            match Client::start(&launch, std::sync::Arc::new(move || ctx.request_repaint())) {
+            match Client::start(
+                &launch,
+                std::sync::Arc::new(move || ctx.request_repaint_after(crate::app::STREAM_FRAME)),
+            ) {
                 Ok(c) => {
                     self.claude.clients.insert(id, c);
                 }
@@ -1609,7 +1616,7 @@ impl App {
             return true;
         };
         let ctx = self.egui_ctx.clone();
-        let wake = move || ctx.request_repaint();
+        let wake = move || ctx.request_repaint_after(crate::app::STREAM_FRAME);
         let cwd = self.scripts_dir();
         let state = self
             .claude
@@ -2372,12 +2379,36 @@ impl App {
                 if i > 0 && is_step(it) != is_step(&items[i - 1]) && !mine(it) {
                     ui.add_space(4.0);
                 }
+                // One message, or a run of steps: far out of view, it only
+                // takes the room it took when last shown.
+                let start = i;
+                let end = if is_step(it) {
+                    (i..items.len()).find(|&k| !is_step(&items[k])).unwrap_or(items.len())
+                } else {
+                    i + 1
+                };
+                let sig = block_sig(
+                    &items[start..end],
+                    start,
+                    width,
+                    chat.busy && end == items.len(),
+                    end == items.len(),
+                    self.claude.folds.get(&(chat.id, start)).copied(),
+                    |k| self.claude.expanded.contains(&(chat.id, k)),
+                );
+                let top = ui.cursor().top();
+                let clip = ui.clip_rect();
+                if let Some(&(was, h)) = self.claude.heights.get(&(chat.id, start))
+                    && was == sig
+                    && (top + h < clip.top() - OFFSCREEN || top > clip.bottom() + OFFSCREEN)
+                {
+                    ui.add_space(h);
+                    i = end;
+                    continue;
+                }
                 // A run of tool calls (and answered prompts) is one box of steps.
                 if is_step(it) {
-                    let start = i;
-                    while i < items.len() && is_step(&items[i]) {
-                        i += 1;
-                    }
+                    i = end;
 
                     let key = (chat.id, start);
                     let n = i - start;
@@ -2398,6 +2429,8 @@ impl App {
                     if let Some(k) = r.toggle {
                         toggle = Some(k);
                     }
+                    let h = ui.cursor().top() - top;
+                    self.claude.heights.insert((chat.id, start), (sig, h));
                     continue;
                 }
                 match it {
@@ -2470,6 +2503,8 @@ impl App {
                     Item::Tool { .. } => {}
                 }
                 i += 1;
+                let h = ui.cursor().top() - top;
+                self.claude.heights.insert((chat.id, start), (sig, h));
             }
             if chat.busy {
                 ui.add_space(2.0);
@@ -3642,6 +3677,44 @@ fn is_waiting(i: &Item) -> bool {
 }
 
 /// A tool call, or a prompt already answered: shown as a step.
+/// How far outside the view a message is still laid out (so one coming
+/// into view while scrolling is never a frame late).
+const OFFSCREEN: f32 = 600.0;
+
+/// What decides a message's (or a box of steps') height: its texts'
+/// lengths, the width, whether it's the last and the turn is under way,
+/// and what's opened in it. Cheap: it's taken for every one each frame.
+fn block_sig(
+    items: &[Item],
+    start: usize,
+    width: f32,
+    busy: bool,
+    last: bool,
+    fold: Option<bool>,
+    expanded: impl Fn(usize) -> bool,
+) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    (width.to_bits(), busy, last, fold, items.len()).hash(&mut h);
+    for (k, it) in items.iter().enumerate() {
+        std::mem::discriminant(it).hash(&mut h);
+        expanded(start + k).hash(&mut h);
+        match it {
+            Item::User(t) | Item::Assistant(t) => t.len().hash(&mut h),
+            Item::Attached(f) => f.len().hash(&mut h),
+            Item::Tool {
+                label, result, error, ..
+            } => (label.len(), result.as_ref().map(|r| r.len()), *error).hash(&mut h),
+            Item::Ask {
+                label, detail, state, ..
+            } => (label.len(), detail.len(), *state as u8).hash(&mut h),
+            Item::Note { text, error } => (text.len(), *error).hash(&mut h),
+            Item::Hint { text, code, .. } => (text.len(), code.len()).hash(&mut h),
+        }
+    }
+    h.finish()
+}
+
 fn is_step(i: &Item) -> bool {
     matches!(i, Item::Tool { .. }) || matches!(i, Item::Ask { state, .. } if *state != AskState::Waiting)
 }
@@ -4405,7 +4478,7 @@ fn colored(ui: &Ui, t: &Theme, text: &str, lang: crate::scripting::Lang, id: egu
     {
         return job;
     }
-    let mut job = crate::editor::highlight(text, lang, t, FontId::monospace(11.5));
+    let mut job = crate::editor::highlight_cached(text, lang, t, FontId::monospace(11.5));
     job.wrap.max_width = f32::INFINITY;
     let job = std::sync::Arc::new(job);
     ui.data_mut(|d| d.insert_temp::<Kept>(id, (key, job.clone())));
@@ -5684,6 +5757,47 @@ mod tests {
 
     /// Sending shows the end of the chat even when it's scrolled up, and the
     /// rail button's dot says when the agent asks or is done.
+    /// A frame's cost with a long chat open (200 rounds of replies with
+    /// code and tool calls). `cargo test --release -p opentern long_chat_frame -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn long_chat_frame_times() {
+        let mut d = crate::drive::Driver::new("agent-long-chat");
+        d.app.layout.widget = Some(crate::shell::Widget::Claude);
+        d.app.claude_load();
+        d.app.claude.agent = Some(Agent::Claude);
+        d.app.claude.cli = Some(Some(PathBuf::from("claude")));
+        d.app.claude.auth.insert(Agent::Claude, auth::Auth::In);
+        let id = d.app.new_chat();
+        let c = d.app.claude.chat_mut(id).unwrap();
+        let reply = "Here is what I found about **momentum**:\n\n- RSI is above 70\n- MACD crossed up\n\n```pine\n//@version=6\nindicator(\"x\")\nplot(ta.rsi(close, 14))\nplot(ta.ema(close, 20))\n```\n\n| Metric | Value |\n|---|---|\n| Net profit | 12% |\n| Trades | 40 |\n\nThat should do it.";
+        for k in 0..200 {
+            c.items.push(Item::User(format!("question {k}")));
+            for j in 0..3 {
+                c.items.push(Item::Tool {
+                    id: format!("t{k}-{j}"),
+                    tool: "read".into(),
+                    label: format!("Read file {j}"),
+                    result: Some("x".repeat(4000)),
+                    error: false,
+                });
+            }
+            c.items.push(Item::Assistant(reply.to_string()));
+        }
+        for _ in 0..10 {
+            d.frame(vec![]);
+        }
+        let start = std::time::Instant::now();
+        let n = 60;
+        for _ in 0..n {
+            d.frame(vec![]);
+        }
+        println!(
+            "long chat: {:.2} ms a frame",
+            start.elapsed().as_secs_f64() * 1e3 / n as f64
+        );
+    }
+
     #[test]
     fn the_dot_and_the_end_of_the_chat() {
         let mut d = crate::drive::Driver::new("agent-mood");
