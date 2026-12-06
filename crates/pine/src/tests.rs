@@ -1537,3 +1537,22 @@ plot(close, offset=shift)
     let err = compile(source, "mutable_offset.pine", Env::default()).err().unwrap();
     assert!(err.to_string().contains("offset"));
 }
+
+/// Every value the editor offers is one the engine knows: a script that
+/// reads it compiles (functions are checked by name: they're the natives).
+#[test]
+fn completions_are_real() {
+    let all = crate::completions();
+    assert!(
+        all.iter()
+            .any(|c| c.name == "ta.sma" && c.params.is_some_and(|p| p.contains(&"length")))
+    );
+    assert!(all.iter().any(|c| c.name == "barstate.islast" && c.params.is_none()));
+    assert!(all.iter().any(|c| c.name == "color.red"));
+    for c in all.iter().filter(|c| c.params.is_none()) {
+        let src = format!("//@version=6\nindicator(\"t\")\nx = {}\nplot(0)\n", c.name);
+        if let Err(e) = compile(&src, "t.pine", Env::default()) {
+            panic!("{}: {}", c.name, e.message);
+        }
+    }
+}

@@ -82,6 +82,8 @@ pub struct Editor {
     /// The pass the explorer was last drawn in (its keys only count while
     /// it's on screen).
     tree_pass: u64,
+    /// Completions open under the cursor, for this file (its key).
+    pub(crate) complete: Option<(String, crate::complete::Popup)>,
 }
 
 impl Default for Editor {
@@ -112,6 +114,7 @@ impl Default for Editor {
             cursor: None,
             clip: None,
             tree_pass: 0,
+            complete: None,
         }
     }
 }
@@ -2031,8 +2034,23 @@ impl App {
         let mini_w = if rect.width() > 520.0 { MINIMAP_W } else { 0.0 };
         let text_rect = Rect::from_min_max(rect.min, pos2(rect.right() - mini_w, rect.bottom()));
 
-        // Editing keys, before the text field sees them.
+        // Completions take ↑ ↓ Enter Tab and Esc while they're open;
+        // Ctrl+Space opens them. Esc closes the list only: egui lets go of
+        // the focus on Esc before any widget runs, so the code takes it back.
+        if self.editor.complete.as_ref().is_some_and(|(k, _)| *k == key)
+            && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))
+        {
+            self.editor.complete = None;
+            ui.memory_mut(|m| m.request_focus(id));
+        }
         let focused = ui.memory(|m| m.has_focus(id));
+        if self.editor.complete.as_ref().is_some_and(|(k, _)| *k != key) || !focused || readonly {
+            self.editor.complete = None;
+        }
+        if focused && !readonly {
+            self.completion_keys(ui, id, &key, lang);
+        }
+        // Editing keys, before the text field sees them.
         if focused && !readonly {
             let (untab, tab, enter, comment) = ui.input_mut(|i| {
                 (
@@ -2066,6 +2084,11 @@ impl App {
         };
         let unit = indent_unit(lang).len();
         let mut caret = None;
+        // For completions: the cursor, whether a letter was typed, and
+        // where the cursor is on screen.
+        let mut typed_at: Option<(usize, bool, bool)> = None;
+        let mut caret_rect: Option<Rect> = None;
+        let typed = ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Text(_))));
         let mut scroll = egui::ScrollArea::both()
             .id_salt(("code-scroll", &key))
             .auto_shrink([false; 2]);
@@ -2098,6 +2121,13 @@ impl App {
                 };
                 let g = &out.galley;
                 let origin = out.galley_pos;
+                if let Some(cr) = out.cursor_range
+                    && out.response.response.has_focus()
+                {
+                    let ci = cr.primary.index.0;
+                    typed_at = Some((ci, out.response.response.changed(), typed));
+                    caret_rect = Some(g.pos_from_cursor(CCursor::new(ci)).translate(origin.to_vec2()));
+                }
                 let full_x = view.x_range();
                 let mut under = Vec::new();
                 let mut over = Vec::new();
@@ -2182,6 +2212,22 @@ impl App {
         });
         if let Some(cr) = caret {
             self.editor.caret = cr;
+        }
+        if !readonly && let Some((ci, changed, typed)) = typed_at {
+            let open = self.editor.complete.as_ref().map(|(_, p)| p.at);
+            let text = &self.editor.docs[a].text;
+            if changed && (typed || open.is_some()) {
+                // Typing (or deleting while it's open) narrows it.
+                self.editor.complete = crate::complete::suggest(text, ci, lang, false).map(|p| (key.clone(), p));
+            } else if open.is_some_and(|at| at != ci) {
+                // The cursor moved away.
+                self.editor.complete = None;
+            }
+        }
+        if let Some(r) = caret_rect
+            && self.editor.complete.is_some()
+        {
+            self.completion_list(ui, t, id, r);
         }
         if mini_w > 0.0 {
             let mini = Rect::from_min_max(pos2(rect.right() - mini_w, rect.top()), rect.max);
@@ -2468,6 +2514,144 @@ impl App {
 
     /// Tab / Shift+Tab indent, Enter keeps (and opens) indentation, Ctrl+/
     /// comments lines.
+    /// Ctrl+Space opens completions; while they're open ↑ ↓ pick, Enter
+    /// or Tab take one (Esc is handled before the focus check).
+    fn completion_keys(&mut self, ui: &Ui, id: Id, key: &str, lang: Lang) {
+        let cursor = || {
+            egui::TextEdit::load_state(ui.ctx(), id)
+                .and_then(|s| s.cursor.char_range())
+                .map(|r| r.primary.index.0)
+        };
+        if ui.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::Space))
+            && let Some(ci) = cursor()
+            && let Some(doc) = self.editor.docs.get(self.editor.active)
+        {
+            self.editor.complete = crate::complete::suggest(&doc.text, ci, lang, true).map(|p| (key.to_string(), p));
+        }
+        let Some((_, p)) = &mut self.editor.complete else {
+            return;
+        };
+        let n = p.items.len();
+        let (up, down, take) = ui.input_mut(|i| {
+            (
+                i.consume_key(Modifiers::NONE, Key::ArrowUp),
+                i.consume_key(Modifiers::NONE, Key::ArrowDown),
+                i.consume_key(Modifiers::NONE, Key::Enter) || i.consume_key(Modifiers::NONE, Key::Tab),
+            )
+        });
+        if up {
+            p.sel = (p.sel + n - 1) % n;
+        }
+        if down {
+            p.sel = (p.sel + 1) % n;
+        }
+        if take {
+            let k = p.sel;
+            self.take_completion(ui.ctx(), id, k);
+        }
+    }
+
+    /// Puts completion `k` in place of the word being typed: a function
+    /// with its bracket (the cursor inside, or after `()` when it takes
+    /// nothing).
+    fn take_completion(&mut self, ctx: &egui::Context, id: Id, k: usize) {
+        let Some((_, p)) = self.editor.complete.take() else {
+            return;
+        };
+        let Some(item) = p.items.get(k) else { return };
+        let Some(doc) = self.editor.docs.get_mut(self.editor.active) else {
+            return;
+        };
+        let n = doc.text.chars().count();
+        let (start, end) = (p.start.min(n), p.at.min(n));
+        let next = doc.text.chars().nth(end);
+        let mut ins = item.label.clone();
+        let mut back = 0;
+        if item.kind == crate::complete::Kind::Function && next != Some('(') {
+            ins.push_str("()");
+            back = usize::from(item.detail != "()");
+        }
+        let (bs, be) = (byte_at(&doc.text, start), byte_at(&doc.text, end));
+        doc.text.replace_range(bs..be, &ins);
+        let c = start + ins.chars().count() - back;
+        let mut state = egui::TextEdit::load_state(ctx, id).unwrap_or_default();
+        state.cursor.set_char_range(Some(CCursorRange::one(CCursor::new(c))));
+        state.store(ctx, id);
+        ctx.memory_mut(|m| m.request_focus(id));
+    }
+
+    /// The completions under the cursor: the name (what's typed in the
+    /// text colour, the rest quieter), a function's parameters after it.
+    fn completion_list(&mut self, ui: &Ui, t: &Theme, id: Id, caret: Rect) {
+        const ROWS: usize = 8;
+        let Some((_, p)) = &self.editor.complete else { return };
+        let typed = p.at.saturating_sub(p.start);
+        let font = FontId::monospace(CODE_SIZE - 0.5);
+        let row_h = 24.0;
+        let n = p.items.len();
+        let first = p.sel.saturating_sub(ROWS - 1).min(n.saturating_sub(ROWS));
+        let shown: Vec<(usize, &crate::complete::Item)> = p.items.iter().enumerate().skip(first).take(ROWS).collect();
+        let c = code_colors(t);
+        let mut picked = None;
+        egui::Area::new(id.with("complete"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(caret.left_bottom() + vec2(-6.0, 4.0))
+            .show(ui.ctx(), |ui| {
+                egui::Frame::popup(ui.style()).inner_margin(4.0).show(ui, |ui| {
+                    ui.set_min_width(260.0);
+                    ui.set_max_width(460.0);
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    for (k, it) in shown {
+                        let w = ui.available_width().max(260.0);
+                        let (r, resp) = ui.allocate_exact_size(vec2(w, row_h), Sense::click());
+                        let pnt = ui.painter();
+                        if k == p.sel {
+                            pnt.rect_filled(r, CornerRadius::same(5), t.accent_soft());
+                        } else if resp.hovered() {
+                            pnt.rect_filled(r, CornerRadius::same(5), t.hover_wash());
+                        }
+                        let glyph = match it.kind {
+                            crate::complete::Kind::Function => ph::FUNCTION,
+                            crate::complete::Kind::Keyword => ph::TEXT_AA,
+                            crate::complete::Kind::Name => ph::TAG_SIMPLE,
+                            crate::complete::Kind::Value => ph::CUBE,
+                        };
+                        pnt.text(
+                            r.left_center() + vec2(12.0, 0.0),
+                            Align2::CENTER_CENTER,
+                            glyph,
+                            theme::regular(12.0),
+                            t.text3,
+                        );
+                        // What's typed in full colour, the rest quieter.
+                        let mut job = egui::text::LayoutJob::default();
+                        let split = it.label.char_indices().nth(typed).map_or(it.label.len(), |(b, _)| b);
+                        let fmt = |col: Color32| egui::TextFormat {
+                            font_id: font.clone(),
+                            color: col,
+                            ..Default::default()
+                        };
+                        job.append(&it.label[..split], 0.0, fmt(t.text));
+                        job.append(&it.label[split..], 0.0, fmt(t.text2));
+                        if !it.detail.is_empty() {
+                            job.append(&it.detail, 0.0, fmt(c.dim));
+                        }
+                        let room = r.width() - 34.0;
+                        job.wrap = egui::text::TextWrapping::truncate_at_width(room);
+                        let gal = ui.fonts_mut(|f| f.layout_job(job));
+                        let y = r.center().y - gal.size().y / 2.0;
+                        ui.painter().galley(pos2(r.left() + 26.0, y), gal, t.text);
+                        if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                            picked = Some(k);
+                        }
+                    }
+                });
+            });
+        if let Some(k) = picked {
+            self.take_completion(ui.ctx(), id, k);
+        }
+    }
+
     fn edit_keys(&mut self, ui: &Ui, id: Id, untab: bool, tab: bool, enter: bool, comment: bool) {
         let a = self.editor.active;
         let doc = &mut self.editor.docs[a];
@@ -3029,5 +3213,70 @@ mod tests {
             assert_eq!(job.text, src);
             assert!(job.sections.len() > 10);
         }
+    }
+
+    /// Typing a name opens completions under the cursor; Enter takes one
+    /// (a function with its bracket), Esc closes them, and they stay shut
+    /// in a comment.
+    #[test]
+    fn completions_open_as_you_type() {
+        use egui::{Event, Key, Modifiers};
+        let mut d = crate::drive::Driver::new("editor-complete");
+        let root = d.app.scripts_dir();
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("c.pine"), "//@version=6\nindicator(\"c\")\nfastLen = 9\n").unwrap();
+        d.app.open_in_editor("c.pine");
+        d.app.layout.tab = Some(crate::shell::Tab::Editor);
+        d.app.layout.panel_h = 420.0;
+        for _ in 0..60 {
+            d.frame(vec![]);
+        }
+        // Into the code, at its end.
+        let id = egui::Id::new(("code", "c.pine"));
+        let end = d.app.editor.docs[0].text.chars().count();
+        let mut state = egui::TextEdit::load_state(&d.ctx, id).unwrap_or_default();
+        state
+            .cursor
+            .set_char_range(Some(egui::text::CCursorRange::one(egui::text::CCursor::new(end))));
+        state.store(&d.ctx, id);
+        d.ctx.memory_mut(|m| m.request_focus(id));
+        d.frame(vec![]);
+        assert!(d.ctx.memory(|m| m.has_focus(id)), "the code has the keyboard");
+        for ch in ["p", "l", "o", "t", "(", "t", "a", ".", "s", "m"] {
+            d.frame(vec![Event::Text(ch.into())]);
+        }
+        let (_, p) = d.app.editor.complete.clone().expect("completions are open");
+        assert_eq!(p.items[0].label, "ta.sma");
+        assert!(
+            d.all_texts().iter().any(|(t, _)| t.starts_with("ta.sma(source")),
+            "they show, with the parameters"
+        );
+        d.key(Key::Enter, Modifiers::NONE);
+        assert!(d.app.editor.complete.is_none());
+        let text = d.app.editor.docs[0].text.clone();
+        assert!(text.ends_with("plot(ta.sma()"), "{text:?}");
+        // The cursor sits inside the bracket: typing goes there.
+        d.frame(vec![Event::Text("c".into())]);
+        d.frame(vec![Event::Text("l".into())]);
+        let text = d.app.editor.docs[0].text.clone();
+        assert!(text.ends_with("plot(ta.sma(cl)"), "{text:?}");
+        // The file's own names come first; Esc closes the list.
+        assert!(d.app.editor.complete.is_some());
+        d.key(Key::Escape, Modifiers::NONE);
+        assert!(d.app.editor.complete.is_none());
+        d.key(Key::Enter, Modifiers::NONE);
+        for ch in ["f", "a"] {
+            d.frame(vec![Event::Text(ch.into())]);
+        }
+        assert!(d.ctx.memory(|m| m.has_focus(id)), "Esc closed the list, not the editor");
+        let (_, p) = d.app.editor.complete.clone().expect("open again");
+        assert_eq!(p.items[0].label, "fastLen");
+        // Nothing in a comment.
+        d.key(Key::Escape, Modifiers::NONE);
+        d.key(Key::Enter, Modifiers::NONE);
+        for ch in ["/", "/", " ", "t", "a"] {
+            d.frame(vec![Event::Text(ch.into())]);
+        }
+        assert!(d.app.editor.complete.is_none());
     }
 }

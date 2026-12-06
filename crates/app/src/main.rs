@@ -23,6 +23,7 @@ mod analysis;
 mod app;
 mod chart;
 mod claude;
+mod complete;
 mod daemon;
 mod diag;
 mod dialogs;

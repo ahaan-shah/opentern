@@ -229,18 +229,20 @@ impl NativeMethods {
     }
 }
 
-/// Every built-in name (for the editor's completions).
-#[allow(dead_code)]
-pub fn names() -> Vec<&'static str> {
-    let mut v: Vec<&'static str> = core_defs()
+/// Every built-in function and variable, for the editor's completions:
+/// its name, its parameters, and whether it reads without brackets
+/// (`barstate.islast`, `ta.tr`).
+pub fn signatures() -> Vec<(&'static str, &'static [&'static str], bool)> {
+    let mut v: Vec<_> = core_defs()
         .into_iter()
         .chain(ta::defs())
         .chain(strategy::defs())
         .chain(collections::defs())
         .chain(draw::defs())
-        .map(|d| d.name)
+        .map(|d| (d.name, d.params, d.var))
         .collect();
-    v.sort_unstable();
+    v.sort_unstable_by_key(|d| d.0);
+    v.dedup_by_key(|d| d.0);
     v
 }
 
