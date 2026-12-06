@@ -396,7 +396,10 @@ footer a { color: var(--text2); }
    the command after it; on Linux, the command. */
 .pane {
   display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;
-  background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--accent) 11%, var(--card)),
+    color-mix(in srgb, var(--accent) 4%, var(--card)));
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line)); border-radius: 18px;
   padding: 28px 28px 24px; box-shadow: 0 18px 40px -28px rgba(0, 0, 0, .35);
 }
 .pane .cmd { align-self: stretch; text-align: left; }
@@ -409,7 +412,7 @@ footer a { color: var(--text2); }
   align-self: stretch; display: flex; align-items: center; gap: 14px;
   color: var(--text3); font-size: 13.5px; margin: 14px 0 4px !important;
 }
-.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--accent) 20%, var(--line)); }
 
 /* The agent, one wide shot. */
 .solo-shot { max-width: 980px; margin: 0 auto; }
