@@ -27,7 +27,7 @@ pub struct Doc {
     mtime: Option<SystemTime>,
     pub readonly: bool,
     /// A line to move the cursor to on the next frame (0-based).
-    jump: Option<usize>,
+    pub(crate) jump: Option<usize>,
 }
 
 impl Doc {
@@ -58,8 +58,8 @@ pub struct Editor {
     scripts_open: bool,
     outline_open: bool,
     /// Problems / Output under the code: open, and which (0, 1).
-    panel_open: bool,
-    panel_tab: u8,
+    pub(crate) panel_open: bool,
+    pub(crate) panel_tab: u8,
     /// Scroll the code here next frame (a minimap click).
     minimap_to: Option<f32>,
     /// The last error shown, so a new one opens Problems once.
@@ -84,6 +84,8 @@ pub struct Editor {
     tree_pass: u64,
     /// Completions open under the cursor, for this file (its key).
     pub(crate) complete: Option<(String, crate::complete::Popup)>,
+    /// The Pine debugger (the Debug tab).
+    pub(crate) debug: crate::debugger::Debugger,
 }
 
 impl Default for Editor {
@@ -115,6 +117,7 @@ impl Default for Editor {
             clip: None,
             tree_pass: 0,
             complete: None,
+            debug: Default::default(),
         }
     }
 }
@@ -1988,6 +1991,7 @@ impl App {
             if w::tool_button(ui, t, ph::COPY, tr("Make a copy to edit"), false, 28.0).clicked() {
                 self.copy_builtin();
             }
+            self.debug_button(ui, t);
             return;
         }
         let tip = if on_chart {
@@ -2008,6 +2012,27 @@ impl App {
             .clicked()
         {
             self.run_script();
+        }
+        self.debug_button(ui, t);
+    }
+
+    /// Debug (Pine): runs the script bar by bar and opens the Debug tab.
+    fn debug_button(&mut self, ui: &mut Ui, t: &Theme) {
+        if !self.editor.doc().is_some_and(|d| d.lang == Lang::Pine) {
+            return;
+        }
+        let busy = self.editor.debug.running();
+        if crate::widgets::tool_button(
+            ui,
+            t,
+            ph::BUG,
+            tr("Debug: step through the bars and see every variable"),
+            busy,
+            28.0,
+        )
+        .clicked()
+        {
+            self.debug_script();
         }
     }
 
@@ -2331,7 +2356,16 @@ impl App {
         // Header: the two tabs and a caret to fold.
         let head = Rect::from_min_size(r.min, vec2(r.width(), 28.0));
         let mut x = head.left() + 14.0;
-        for (k, label, count) in [(0u8, tr("PROBLEMS"), errors.len()), (1u8, tr("OUTPUT"), 0)] {
+        // Debug is for Pine.
+        let pine = self.editor.doc().is_some_and(|d| d.lang == Lang::Pine);
+        if !pine && self.editor.panel_tab == 2 {
+            self.editor.panel_tab = 0;
+        }
+        let mut tabs = vec![(0u8, tr("PROBLEMS"), errors.len()), (1u8, tr("OUTPUT"), 0)];
+        if pine {
+            tabs.push((2u8, tr("DEBUG"), 0));
+        }
+        for (k, label, count) in tabs {
             let on = self.editor.panel_tab == k && self.editor.panel_open;
             let g = ui
                 .painter()
@@ -2390,6 +2424,13 @@ impl App {
             return;
         }
         let body = Rect::from_min_max(pos2(r.left(), head.bottom()), r.max);
+        if self.editor.panel_tab == 2 {
+            let inner = body.shrink2(vec2(14.0, 4.0));
+            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner));
+            child.set_clip_rect(body.intersect(ui.clip_rect()));
+            self.debug_panel(&mut child, t, inner);
+            return;
+        }
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body.shrink2(vec2(14.0, 4.0))));
         child.set_clip_rect(body.intersect(ui.clip_rect()));
         let mut jump = None;
@@ -2747,7 +2788,7 @@ const CRUMB_H: f32 = 26.0;
 const STATUS_H: f32 = 24.0;
 const PANEL_H: f32 = 118.0;
 const MINIMAP_W: f32 = 84.0;
-const CODE_SIZE: f32 = 13.5;
+pub(crate) const CODE_SIZE: f32 = 13.5;
 
 /// A folder line in the explorer: caret, NAME, count. Clicking folds it.
 /// The explorer's row height, and its section headings'.

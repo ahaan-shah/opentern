@@ -238,6 +238,6 @@ mod tests {
             d.app.overlays_here(egui::ViewportId::ROOT),
             "opened from the main window, shown there"
         );
-        assert!(d.text_rect(&crate::i18n::tr("Open in new window")).is_some());
+        assert!(d.text_rect(crate::i18n::tr("Open in new window")).is_some());
     }
 }

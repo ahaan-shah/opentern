@@ -442,6 +442,9 @@ pub(crate) struct Program {
     pub requests: bool,
     /// Request bodies compiled last (see [`Body::Late`]).
     pub late: Vec<SecBody>,
+    /// The script's top-level variables (name, line, root slot), in the
+    /// order they're written: what the debugger shows.
+    pub vars: Vec<(String, usize, u16)>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -822,6 +825,12 @@ pub(crate) fn compile(prog: &ast::Block, version: u8, env: Env, _file: &str) -> 
     };
     let layout = cx.frames.remove(0);
     let late = cx.compile_late()?;
+    let mut vars: Vec<(String, usize, u16)> = cx
+        .root_slots
+        .iter()
+        .map(|((line, name), slot)| (name.clone(), *line, *slot))
+        .collect();
+    vars.sort_by(|a, b| (a.1, &a.0).cmp(&(b.1, &b.0)));
     if kind == Kind::Strategy {
         // The broker follows this version's rules (margin, exit levels).
         cx.props.insert("pine_version".into(), serde_json::json!(version));
@@ -851,6 +860,7 @@ pub(crate) fn compile(prog: &ast::Block, version: u8, env: Env, _file: &str) -> 
         timeframe_gaps: cx.timeframe_gaps,
         requests: cx.requests,
         late,
+        vars,
     })
 }
 

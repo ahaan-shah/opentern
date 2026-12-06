@@ -25,6 +25,7 @@ mod chart;
 mod claude;
 mod complete;
 mod daemon;
+mod debugger;
 mod diag;
 mod dialogs;
 mod dom;

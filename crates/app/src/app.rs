@@ -2885,6 +2885,7 @@ impl App {
     /// fire on time.
     pub(crate) fn run_logic(&mut self, ctx: &egui::Context) {
         self.poll_data();
+        self.poll_debugger(ctx.cumulative_pass_nr());
         let now = ctx.input(|i| i.time);
         if self.onboarding.as_ref().is_some_and(|o| o.covers(now)) {
             return;
