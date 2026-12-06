@@ -1120,9 +1120,7 @@ impl App {
                                 acts.push(Act::Pick(s.clone()));
                                 ui.close();
                             }
-                            ui.menu_button(egui::RichText::new(trf!("{}   Flag", ph::FLAG)).size(13.5), |ui| {
-                                ui.set_min_width(170.0);
-                                ui.spacing_mut().item_spacing.y = 1.0;
+                            crate::widgets::submenu(ui, t, Some(ph::FLAG), tr("Flag"), 170.0, |ui| {
                                 for f in Flag::ALL {
                                     let paint =
                                         |p: &egui::Painter, r: Rect, _| paint_flag(p, r.center(), 14.0, f.color());
@@ -1151,23 +1149,18 @@ impl App {
                                 ui.close();
                             }
                             if view.is_none() && !sections.is_empty() {
-                                ui.menu_button(
-                                    egui::RichText::new(trf!("{}   Move to section", ph::ROWS)).size(13.5),
-                                    |ui| {
-                                        ui.set_min_width(180.0);
-                                        for (at, name) in &sections {
-                                            if crate::widgets::menu_item(ui, t, None, name, "", false).clicked() {
-                                                acts.push(Act::ToSection(k, Some(*at)));
-                                                ui.close();
-                                            }
-                                        }
-                                        if crate::widgets::menu_item(ui, t, None, tr("No section"), "", false).clicked()
-                                        {
-                                            acts.push(Act::ToSection(k, None));
+                                crate::widgets::submenu(ui, t, Some(ph::ROWS), tr("Move to section"), 180.0, |ui| {
+                                    for (at, name) in &sections {
+                                        if crate::widgets::menu_item(ui, t, None, name, "", false).clicked() {
+                                            acts.push(Act::ToSection(k, Some(*at)));
                                             ui.close();
                                         }
-                                    },
-                                );
+                                    }
+                                    if crate::widgets::menu_item(ui, t, None, tr("No section"), "", false).clicked() {
+                                        acts.push(Act::ToSection(k, None));
+                                        ui.close();
+                                    }
+                                });
                             }
                             if view.is_none()
                                 && crate::widgets::menu_danger(ui, t, Some(ph::TRASH), tr("Remove from watchlist"))
@@ -1406,6 +1399,29 @@ mod tests {
 mod flag_tests {
     use super::*;
     use crate::drive::Driver;
+
+    /// The row menu's Flag lines up with its other rows, and its colours
+    /// open right beside it, not across the screen (issue #41 review).
+    #[test]
+    fn the_flag_menu_opens_beside_its_row() {
+        let mut d = Driver::new("watch-flag-menu");
+        d.frame(vec![]);
+        let btc = d.app.watchlist()[0].clone();
+        let r = d.text_rect(btc.ticker()).expect("the first row");
+        d.right_click(r.center());
+        let open = d.text_rect(tr("Open chart")).expect("the row menu");
+        let flag = d.text_rect(tr("Flag")).expect("its Flag row");
+        assert!((flag.left() - open.left()).abs() < 0.5, "{flag:?} vs {open:?}");
+        d.move_to(flag.center());
+        d.frame(vec![]);
+        let red = d.text_rect(tr("Red")).expect("the colours");
+        let pink = d.text_rect(tr("Pink")).expect("the last colour");
+        // Next to the row, on whichever side has room, and its first
+        // colour level with it.
+        assert!((red.left() - flag.left()).abs() < 260.0, "{red:?} vs {flag:?}");
+        assert!((red.center().y - flag.center().y).abs() < 12.0, "{red:?} vs {flag:?}");
+        assert!(pink.top() > red.top());
+    }
 
     /// A row's flag sets the colour used last, a colour's list shows only
     /// its symbols (adding to it flags, sorting sorts it), and its last

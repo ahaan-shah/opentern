@@ -3531,6 +3531,9 @@ msgstr "Переместить вправо"
 msgid "Move the pointer over the chart."
 msgstr "Наведите указатель на график."
 
+msgid "Move to section"
+msgstr "В раздел"
+
 msgid "Move to top"
 msgstr "Переместить наверх"
 
@@ -4017,8 +4020,8 @@ msgstr "Непрозрачность"
 msgid "Open Local Network settings"
 msgstr "Открыть настройки локальной сети"
 
-msgid "Open Opentern when you log in"
-msgstr "Открывать Opentern при входе в систему"
+msgid "Open Opentern automatically when your computer starts"
+msgstr "Автоматически открывать Opentern при запуске компьютера"
 
 msgid "Open Order flow"
 msgstr "Открыть поток ордеров"
@@ -7082,12 +7085,6 @@ msgstr "{0}\nНовой цены нет {1}"
 
 msgid "{0}\n{1}% of the map\n{2}: {3}"
 msgstr "{0}\n{1}% карты\n{2}: {3}"
-
-msgid "{0}   Flag"
-msgstr "{0}   Отметить флажком"
-
-msgid "{0}   Move to section"
-msgstr "{0}   В раздел"
 
 msgid "{0}  Add a watchlist"
 msgstr "{0}  Добавить список"

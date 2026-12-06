@@ -50,7 +50,7 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   `alerts_background` isn't "off" and an alert is active; `alerts_at_login`
   writes an XDG autostart file / LaunchAgent plist / HKCU Run value
   (macOS and Windows untested). Settings → General → Startup's "Open
-  Opentern when you log in" (`open_at_login`, issue #43) writes a second
+  Opentern automatically when your computer starts" (`open_at_login`, issue #43) writes a second
   one for the window (`daemon::Login::App`; `opentern.desktop`, label
   `…opentern`, value "Opentern"; the dev copy's names carry `-dev`). Both
   may run at login: the daemon then sees `app.lock` and steps down.

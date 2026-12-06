@@ -318,7 +318,7 @@ impl App {
         use crate::daemon::{Login, OPEN_AT_LOGIN};
         let was = self.store.value(OPEN_AT_LOGIN).as_deref() == Some("on");
         let mut on = was;
-        crate::widgets::checkbox(ui, &mut on, tr("Open Opentern when you log in"));
+        crate::widgets::checkbox(ui, &mut on, tr("Open Opentern automatically when your computer starts"));
         let err_id = egui::Id::new("open-at-login-error");
         if on != was {
             let dir = self.store.dir().to_path_buf();

@@ -3531,6 +3531,9 @@ msgstr "Mover para a direita"
 msgid "Move the pointer over the chart."
 msgstr "Mova o ponteiro sobre o gráfico."
 
+msgid "Move to section"
+msgstr "Mover para a seção"
+
 msgid "Move to top"
 msgstr "Mover para o topo"
 
@@ -4017,8 +4020,8 @@ msgstr "Opacidade"
 msgid "Open Local Network settings"
 msgstr "Abrir ajustes de rede local"
 
-msgid "Open Opentern when you log in"
-msgstr "Abrir o Opentern ao iniciar a sessão"
+msgid "Open Opentern automatically when your computer starts"
+msgstr "Abrir o Opentern automaticamente quando o computador iniciar"
 
 msgid "Open Order flow"
 msgstr "Abrir o fluxo de ordens"
@@ -7082,12 +7085,6 @@ msgstr "{0}\nSem preço novo há {1}"
 
 msgid "{0}\n{1}% of the map\n{2}: {3}"
 msgstr "{0}\n{1}% do mapa\n{2}: {3}"
-
-msgid "{0}   Flag"
-msgstr "{0}   Marcar"
-
-msgid "{0}   Move to section"
-msgstr "{0}   Mover para a seção"
 
 msgid "{0}  Add a watchlist"
 msgstr "{0}  Adicionar uma lista"

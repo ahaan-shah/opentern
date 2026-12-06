@@ -3531,6 +3531,9 @@ msgstr "右移"
 msgid "Move the pointer over the chart."
 msgstr "将指针移到图表上。"
 
+msgid "Move to section"
+msgstr "移到分组"
+
 msgid "Move to top"
 msgstr "移到顶部"
 
@@ -4017,8 +4020,8 @@ msgstr "不透明度"
 msgid "Open Local Network settings"
 msgstr "打开本地网络设置"
 
-msgid "Open Opentern when you log in"
-msgstr "登录时打开 Opentern"
+msgid "Open Opentern automatically when your computer starts"
+msgstr "电脑启动时自动打开 Opentern"
 
 msgid "Open Order flow"
 msgstr "打开订单流"
@@ -7082,12 +7085,6 @@ msgstr "{0}\n已有 {1} 没有新价格"
 
 msgid "{0}\n{1}% of the map\n{2}: {3}"
 msgstr "{0}\n占地图 {1}%\n{2}：{3}"
-
-msgid "{0}   Flag"
-msgstr "{0}   标记"
-
-msgid "{0}   Move to section"
-msgstr "{0}   移到分组"
 
 msgid "{0}  Add a watchlist"
 msgstr "{0}  添加自选列表"

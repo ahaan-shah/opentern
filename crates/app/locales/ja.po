@@ -3531,6 +3531,9 @@ msgstr "右へ移動"
 msgid "Move the pointer over the chart."
 msgstr "チャート上にカーソルを移動してください。"
 
+msgid "Move to section"
+msgstr "セクションへ移動"
+
 msgid "Move to top"
 msgstr "一番上へ移動"
 
@@ -4017,8 +4020,8 @@ msgstr "不透明度"
 msgid "Open Local Network settings"
 msgstr "ローカルネットワーク設定を開く"
 
-msgid "Open Opentern when you log in"
-msgstr "ログイン時に Opentern を開く"
+msgid "Open Opentern automatically when your computer starts"
+msgstr "コンピューターの起動時に Opentern を自動で開く"
 
 msgid "Open Order flow"
 msgstr "オーダーフローを開く"
@@ -7082,12 +7085,6 @@ msgstr "{0}\n{1}間、新しい価格がありません"
 
 msgid "{0}\n{1}% of the map\n{2}: {3}"
 msgstr "{0}\nマップの{1}%\n{2}: {3}"
-
-msgid "{0}   Flag"
-msgstr "{0}   フラグ"
-
-msgid "{0}   Move to section"
-msgstr "{0}   セクションへ移動"
 
 msgid "{0}  Add a watchlist"
 msgstr "{0}  ウォッチリストを追加"

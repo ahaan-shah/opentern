@@ -3531,6 +3531,9 @@ msgstr "दाएँ ले जाएँ"
 msgid "Move the pointer over the chart."
 msgstr "पॉइंटर चार्ट पर ले जाएँ।"
 
+msgid "Move to section"
+msgstr "सेक्शन में ले जाएँ"
+
 msgid "Move to top"
 msgstr "सबसे ऊपर ले जाएँ"
 
@@ -4017,8 +4020,8 @@ msgstr "अपारदर्शिता"
 msgid "Open Local Network settings"
 msgstr "स्थानीय नेटवर्क सेटिंग्स खोलें"
 
-msgid "Open Opentern when you log in"
-msgstr "लॉग इन करने पर Opentern खोलें"
+msgid "Open Opentern automatically when your computer starts"
+msgstr "कंप्यूटर चालू होने पर Opentern अपने आप खोलें"
 
 msgid "Open Order flow"
 msgstr "ऑर्डर फ़्लो खोलें"
@@ -7082,12 +7085,6 @@ msgstr "{0}\n{1} से नया भाव नहीं"
 
 msgid "{0}\n{1}% of the map\n{2}: {3}"
 msgstr "{0}\nमानचित्र का {1}%\n{2}: {3}"
-
-msgid "{0}   Flag"
-msgstr "{0}   झंडा लगाएँ"
-
-msgid "{0}   Move to section"
-msgstr "{0}   सेक्शन में ले जाएँ"
 
 msgid "{0}  Add a watchlist"
 msgstr "{0}  वॉचलिस्ट जोड़ें"

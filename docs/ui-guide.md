@@ -125,3 +125,4 @@ state that's hard to reach, add a still for it.
 | #27 | Times shown with ":00" seconds → seconds only when not zero |
 | — | A long script name ran under its "Strategy" label (Indicators) → names stop before the label (`elide_to`), whole on hover |
 | — | Unticked checkboxes invisible in a menu (their edge matched the surface) → a `t.text3` edge in menus |
+| — | egui's `menu_button` for a nested menu (row out of line with the others, the menu as wide as the screen and opening on its far side) → `widgets::submenu` |

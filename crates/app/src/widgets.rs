@@ -1025,6 +1025,43 @@ pub fn menu_row_width(ui: &Ui, icon: bool, label: &str, hint: &str, trail: f32) 
 /// The least room between a menu row's label and its hint.
 const HINT_GAP: f32 = 16.0;
 
+/// A menu row that opens a nested menu beside it: lined up with the other
+/// rows, a caret at its end, and the nested menu `width` wide (left to
+/// itself, egui's stretches across the screen). The row stays washed while
+/// its menu is open.
+pub fn submenu<R>(
+    ui: &mut Ui,
+    t: &Theme,
+    icon: Option<&str>,
+    label: &str,
+    width: f32,
+    content: impl FnOnce(&mut Ui) -> R,
+) -> Option<R> {
+    let wash = ui.painter().add(egui::Shape::Noop);
+    let resp = menu_row_tinted(ui, t, icon, label, "", false, true, None, 14.0);
+    if ui.is_rect_visible(resp.rect) {
+        ui.painter().text(
+            egui::pos2(resp.rect.right() - 16.0, resp.rect.center().y),
+            Align2::CENTER_CENTER,
+            ph::CARET_RIGHT,
+            theme::regular(12.0),
+            t.text3,
+        );
+    }
+    let open = egui::containers::menu::SubMenu::new().show(ui, &resp, |ui| {
+        ui.set_width(width);
+        ui.spacing_mut().item_spacing.y = 1.0;
+        content(ui)
+    });
+    if open.is_some() {
+        ui.painter().set(
+            wash,
+            egui::Shape::rect_filled(resp.rect, CornerRadius::same(8), t.hover_wash()),
+        );
+    }
+    open.map(|r| r.inner)
+}
+
 /// A menu row in red, for removing or deleting.
 pub fn menu_danger(ui: &mut Ui, t: &Theme, icon: Option<&str>, label: &str) -> Response {
     menu_row_tinted(ui, t, icon, label, "", false, true, Some(t.neg), 0.0)

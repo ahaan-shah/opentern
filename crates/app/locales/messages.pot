@@ -3531,6 +3531,9 @@ msgstr ""
 msgid "Move the pointer over the chart."
 msgstr ""
 
+msgid "Move to section"
+msgstr ""
+
 msgid "Move to top"
 msgstr ""
 
@@ -4017,7 +4020,7 @@ msgstr ""
 msgid "Open Local Network settings"
 msgstr ""
 
-msgid "Open Opentern when you log in"
+msgid "Open Opentern automatically when your computer starts"
 msgstr ""
 
 msgid "Open Order flow"
@@ -7081,12 +7084,6 @@ msgid "{0}\nNo new price for {1}"
 msgstr ""
 
 msgid "{0}\n{1}% of the map\n{2}: {3}"
-msgstr ""
-
-msgid "{0}   Flag"
-msgstr ""
-
-msgid "{0}   Move to section"
 msgstr ""
 
 msgid "{0}  Add a watchlist"
