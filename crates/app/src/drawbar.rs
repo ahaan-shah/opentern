@@ -1478,6 +1478,33 @@ mod tests {
         assert!(!shown(&mut d, after), "gone once let go");
     }
 
+    /// The `position:drag` still only looks moved: its entry is on the
+    /// scale, yet the chart pans as usual, and the first press lets it go.
+    #[test]
+    fn a_held_position_for_a_still_is_only_a_look() {
+        let mut d = Driver::new("position-still-hold");
+        d.pick(Tool::LongPosition);
+        d.click(d.at(0.4, 0.5));
+        d.key(Key::Escape, Modifiers::NONE);
+        let id = d.app.chart.drawings.last().expect("placed").id;
+        let entry = crate::format::price(
+            d.app.chart.drawings.iter().find(|x| x.id == id).unwrap().pts[0].p,
+            d.app.chart.precision(),
+        );
+        d.move_to(d.at(0.95, 0.05));
+        d.app.chart_ui.draw.hold_for_still(id);
+        d.frame(vec![]);
+        assert!(d.texts().contains(&entry), "its entry on the scale");
+        assert!(!d.app.chart_ui.draw.busy(), "no drag under way");
+        // A drag on an empty spot pans the chart and lets the still go.
+        let right = d.app.chart.view.right;
+        d.drag(d.at(0.3, 0.92), d.at(0.1, 0.92));
+        assert!(d.app.chart.view.right > right, "the chart panned");
+        assert_eq!(d.app.chart_ui.draw.dragging_body(), None);
+        d.move_to(d.at(0.95, 0.05));
+        assert!(!d.texts().contains(&entry), "its entry gone from the scale");
+    }
+
     /// Dragging a position's entry point moves it without the body drag's
     /// entry line: the crosshair already marks the point being dragged.
     #[test]

@@ -31,6 +31,9 @@ pub struct DrawUi {
     placing: Option<Drawing>,
     clicks: usize,
     drag: Option<(u64, Part, Anchor)>,
+    /// For screenshots: a drawing shown as if moved by its body, with no
+    /// drag under way; the next press anywhere on the chart lets it go.
+    held: Option<u64>,
     zoom_from: Option<Pos2>,
     /// The quick measure on screen (the Measure tool, or Shift+drag).
     measure: Option<Measure>,
@@ -47,16 +50,19 @@ pub struct Measure {
 }
 
 impl DrawUi {
-    /// Shows a drawing as if it were being dragged by its body (for
-    /// screenshots, `OPENTERN_STILL=position:drag`), until the next drag.
-    pub fn hold_for_still(&mut self, id: u64, at: Anchor) {
-        self.drag = Some((id, Part::Body, at));
+    /// Shows a drawing as if it were being moved by its body (for
+    /// screenshots, `OPENTERN_STILL=position:drag`), until the next press.
+    /// Only the look: no drag is under way, so the chart works as usual.
+    pub fn hold_for_still(&mut self, id: u64) {
+        self.held = Some(id);
     }
 
     /// The drawing being moved whole (dragged by its body, not one of its
     /// points), while the button is down.
     pub fn dragging_body(&self) -> Option<u64> {
-        self.drag.and_then(|(id, part, _)| (part == Part::Body).then_some(id))
+        self.drag
+            .and_then(|(id, part, _)| (part == Part::Body).then_some(id))
+            .or(self.held)
     }
 
     /// A drawing is being placed or dragged, or a measure is under way.
@@ -154,6 +160,9 @@ pub fn handle(
     rect: Rect,
 ) -> bool {
     du.finished = false;
+    if resp.is_pointer_button_down_on() {
+        du.held = None;
+    }
     let pointer = ui.ctx().pointer_hover_pos().filter(|p| rect.contains(*p));
     let press = resp.interact_pointer_pos();
     // A drag is recognised a few pixels after the button went down; aim it

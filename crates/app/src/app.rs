@@ -2893,10 +2893,8 @@ impl App {
                 visible_on: None,
             });
             self.chart_ui.draw.selected = Some(id);
-            if std::mem::take(&mut self.still_drag)
-                && let Some(at) = self.chart.drawings.last().and_then(|d| d.pts.first().copied())
-            {
-                self.chart_ui.draw.hold_for_still(id, at);
+            if std::mem::take(&mut self.still_drag) {
+                self.chart_ui.draw.hold_for_still(id);
             }
             if panel {
                 let key = match tool {
