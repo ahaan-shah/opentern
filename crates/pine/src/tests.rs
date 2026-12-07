@@ -1669,3 +1669,90 @@ fn variables_bar_by_bar() {
     assert_eq!(seen[4][4], "5");
     assert_eq!(seen[4][5], "[1, 2, 3]");
 }
+
+#[test]
+fn window_replay_linear_regression_in_loop() {
+    let v = plot(
+        "x = float(bar_index)
+s = 0.0
+for length = 3 to 5
+    s += ta.linreg(x, length, 0) - ta.linreg(x, length, 1)
+plot(s)",
+        30,
+    );
+    assert!(v[..4].iter().all(|x| x.is_nan()), "warm-up: {v:?}");
+    for x in &v[4..] {
+        assert!((x - 3.0).abs() < 1e-10, "expected three unit slopes, got {x}");
+    }
+}
+
+#[test]
+fn window_replay_loop_matches_unrolled_calls() {
+    for range in ["3 to 5", "5 to 3"] {
+        let out = run(
+            &format!("s = 0.0
+for length = {range}
+    s += ta.linreg(close, length, 0) - ta.linreg(close, length, 1)
+plot(s)
+plot(ta.linreg(close, 3, 0) - ta.linreg(close, 3, 1) + ta.linreg(close, 4, 0) - ta.linreg(close, 4, 1) + ta.linreg(close, 5, 0) - ta.linreg(close, 5, 1))"),
+            150,
+        );
+        for (i, (a, b)) in out[0].iter().zip(&out[1]).enumerate() {
+            assert!(
+                a.is_nan() && b.is_nan() || (a - b).abs() < 1e-9,
+                "{range}, bar {i}: {a} vs {b}"
+            );
+        }
+    }
+}
+
+#[test]
+fn window_replay_repeated_length_and_changing_length() {
+    let out = run(
+        "length = bar_index % 2 == 0 ? 3 : 5
+s = 0.0
+for i = 0 to 2
+    s += ta.sma(close, length)
+plot(s / 3)
+a = ta.sma(close, 3)
+b = ta.sma(close, 5)
+plot(length == 3 ? a : b)",
+        5_100,
+    );
+    for (i, (a, b)) in out[0].iter().zip(&out[1]).enumerate() {
+        assert!(a.is_nan() && b.is_nan() || (a - b).abs() < 1e-10, "bar {i}: {a} vs {b}");
+    }
+}
+
+#[test]
+fn window_replay_forming_bar_rolls_back() {
+    let src = r#"//@version=6
+indicator("Window")
+s = 0.0
+for length = 3 to 5
+    s += ta.linreg(close, length, 0)
+plot(s)
+plot(ta.linreg(close, 3, 0) + ta.linreg(close, 4, 0) + ta.linreg(close, 5, 0))"#;
+    let script = compile(src, "window.pine", Env::default()).unwrap();
+    let meta = script.meta();
+    let mut inst = Instance::with_factory(meta, &meta.default_inputs(), script.factory());
+    let mut b = bars(15);
+    let mut sess = vec![false; b.len()];
+    inst.recompute(&b, &sess, H1);
+    for _ in 0..4 {
+        b.last_mut().unwrap().close += 0.5;
+        inst.update(&b, &sess, H1);
+        let mut fresh = script.study(&Inputs::default());
+        let historical = fresh.run(&b, H1);
+        let i = b.len() - 1;
+        assert!((inst.out.plots[0][i] - inst.out.plots[1][i]).abs() < 1e-9);
+        assert!((inst.out.plots[0][i] - historical.plots[0][i]).abs() < 1e-9);
+    }
+    let mut next = *b.last().unwrap();
+    next.time += 3_600_000;
+    b.push(next);
+    sess.push(false);
+    inst.update(&b, &sess, H1);
+    let i = b.len() - 1;
+    assert!((inst.out.plots[0][i] - inst.out.plots[1][i]).abs() < 1e-9);
+}

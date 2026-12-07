@@ -22,6 +22,16 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   every Python process starts with `CREATE_NO_WINDOW` (`python::hidden`): the app has
   no console, so Windows would give each one a window. `OPENTERN_PYTHON` still wins.
 
+## Windowed TA calls in loops
+
+Dynamic-length window replay records the last source input at a call site once per
+closed bar (`bar_no`), not once per invocation. A repeated evaluation on the same
+bar rebuilds the primitive from earlier bars before adding the current input, even
+when its length is unchanged. Forming-bar history remains uncommitted so the normal
+study-clone rollback still applies. Regression tests `window_replay_*` cover linear
+regression slopes, ascending/descending loops against unrolled calls, repeated
+lengths, lengths changing across bars, and forming-bar updates.
+
 ## Phase 6 (done): Pine v1
 - Pine steps 1–2: v5/v6 syntax incl. `var`/`varip`, tuples, functions, `if`/`switch`
   values, `for`/`while`/`break`/`continue`, `a = 1, b = 2`, history `[n]` on anything;
