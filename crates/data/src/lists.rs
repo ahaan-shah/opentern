@@ -26,7 +26,7 @@ const RETRY: Duration = Duration::from_secs(1_800);
 /// Each list's fetch time is kept under this prefix and its source name.
 /// Bump the version when a list's contents change (a new field, renamed
 /// symbols), so every list is fetched again at once.
-const AT: &str = "symbol_list_at_v7:";
+const AT: &str = "symbol_list_at_v8:";
 
 pub(crate) struct Source {
     /// Its rows in the symbol cache.

@@ -213,6 +213,7 @@ fn search_and_quotes() {
     hub.send(Request::Search {
         seq: 1,
         query: "eth".into(),
+        filter: Default::default(),
     });
     let symbols = opentern_core::starter_watchlist();
     // Binance quotes arrive over their own websocket: each must show up.

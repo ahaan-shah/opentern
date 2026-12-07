@@ -4,7 +4,7 @@
 //! key needed. Perpetuals are `OKX:BTCUSDT.P` (OKX's `BTC-USDT-SWAP`).
 
 use crate::provider::{self, Error, Live, Provider, Result, num};
-use opentern_core::{AssetKind, Bar, Symbol, Timeframe, Unit};
+use opentern_core::{AssetKind, Bar, Follows, Symbol, Timeframe, Unit};
 use std::time::Duration;
 
 /// OKX's REST hosts: www is blocked on some networks; the others serve the
@@ -169,9 +169,16 @@ impl Okx {
                 if !matches!(quote, "USDT" | "USDC") {
                     return None;
                 }
+                // OKX's categories: 3 shares, 4 commodities, 5 currencies.
+                let follows = match s["instCategory"].as_str() {
+                    Some("3") => Some(Follows::Stock),
+                    Some("4") => Some(Follows::Commodity),
+                    Some("5") => Some(Follows::Forex),
+                    _ => None,
+                };
                 Some(Symbol {
                     id: format!("OKX:{base}{quote}.P"),
-                    description: format!("{base} / {quote} Perpetual"),
+                    description: opentern_core::perp_description(base, quote, follows),
                     kind: AssetKind::Crypto,
                     currency: quote.into(),
                     tick_size: num(&s["tickSz"]).filter(|x| *x > 0.0).unwrap_or(0.01),

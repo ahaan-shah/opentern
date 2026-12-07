@@ -445,8 +445,14 @@ msgstr "Todas as barras"
 msgid "All caught up"
 msgstr "Tudo em dia"
 
+msgid "All exchanges"
+msgstr "Todas as bolsas"
+
 msgid "All sectors (Esc)"
 msgstr "Todos os setores (Esc)"
+
+msgid "All types"
+msgstr "Todos os tipos"
 
 msgid "Allow"
 msgstr "Permitir"
@@ -1280,6 +1286,9 @@ msgstr "Limpar cache"
 
 msgid "Clear everything?"
 msgstr "Limpar tudo?"
+
+msgid "Clear filters"
+msgstr "Limpar filtros"
 
 msgid "Clear history"
 msgstr "Limpar histórico"
@@ -4586,6 +4595,9 @@ msgstr "Desempenho"
 msgid "Periods"
 msgstr "Períodos"
 
+msgid "Perpetual"
+msgstr "Perpétuo"
+
 msgid "Pick a date"
 msgstr "Escolher uma data"
 
@@ -5887,6 +5899,9 @@ msgstr "Desdobramento ou bônus"
 
 msgid "Sports Day"
 msgstr "Dia do Esporte"
+
+msgid "Spot"
+msgstr "Spot"
 
 msgid "Spread {0}"
 msgstr ""
@@ -7696,6 +7711,9 @@ msgstr "{n} dias"
 #, message
 msgid "{n} drawings"
 msgstr "{n} desenhos"
+
+msgid "{n} exchanges"
+msgstr "{n} bolsas"
 
 msgid "{n} hours"
 msgstr "{n} horas"

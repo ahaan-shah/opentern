@@ -19,6 +19,8 @@ pub struct Driver {
     /// Keys held down for the next frames (Ctrl to add to a selection).
     pub mods: Modifiers,
     sent_mods: Modifiers,
+    /// The mouse cursor the last `frame` asked for.
+    pub cursor: egui::CursorIcon,
 }
 
 impl Driver {
@@ -56,6 +58,7 @@ impl Driver {
             screen: vec2(1400.0, 900.0),
             mods: Modifiers::NONE,
             sent_mods: Modifiers::NONE,
+            cursor: egui::CursorIcon::Default,
         };
         d.wait(|a| !a.chart.bars.is_empty());
         d
@@ -82,6 +85,7 @@ impl Driver {
             app.frame(ui)
         });
         out.textures_delta.clear();
+        self.cursor = out.platform_output.cursor_icon;
     }
 
     /// Runs a frame and returns every piece of text it painted.
@@ -2412,7 +2416,7 @@ mod formula_tests {
         d.key(Key::Tab, Modifiers::NONE);
         d.frame(vec![]);
         let filter = |d: &Driver| match &d.app.modal {
-            Some(Modal::Symbol(s)) => s.filter,
+            Some(Modal::Symbol(s)) => s.filter.kind,
             _ => panic!("search closed"),
         };
         assert_eq!(filter(&d), Some(opentern_core::AssetKind::Crypto));
@@ -2457,6 +2461,86 @@ mod formula_tests {
                 }
             }
         }
+    }
+
+    /// Search's filter narrows what comes back (the worker filters before
+    /// it cuts the list short), is kept for the next search, and drops an
+    /// exchange that doesn't go with a new kind.
+    #[test]
+    fn the_search_filter_narrows_and_is_kept() {
+        use crate::dialogs::{Modal, SymbolSearch};
+        use opentern_core::{AssetKind, SearchFilter};
+        let mut d = Driver::new("search-filter");
+        d.app.modal = Some(Modal::Symbol(SymbolSearch::new("A")));
+        d.frame(vec![]);
+        let nasdaq = SearchFilter {
+            kind: Some(AssetKind::Stock),
+            exchanges: vec!["NASDAQ".into()],
+            perp: None,
+        };
+        if let Some(Modal::Symbol(s)) = &mut d.app.modal {
+            s.filter = nasdaq.clone();
+        }
+        d.frame(vec![]);
+        d.wait(|a| matches!(&a.modal, Some(Modal::Symbol(s)) if s.got == s.seq && !s.results.is_empty()));
+        let Some(Modal::Symbol(s)) = &d.app.modal else {
+            unreachable!()
+        };
+        assert!(
+            s.results.iter().all(|r| nasdaq.admits(r)),
+            "{:?}",
+            s.results.iter().map(|r| &r.id).collect::<Vec<_>>()
+        );
+        assert_eq!(d.app.search_filter(), nasdaq, "the filter wasn't kept");
+        // The next search starts with it.
+        d.app.modal = Some(Modal::Symbol(SymbolSearch::new("")));
+        d.frame(vec![]);
+        let filter = |d: &Driver| match &d.app.modal {
+            Some(Modal::Symbol(s)) => s.filter.clone(),
+            _ => panic!("search closed"),
+        };
+        assert_eq!(filter(&d), nasdaq);
+        // Tab to Funds keeps NASDAQ; back past Stocks to Crypto drops it.
+        d.key(Key::Tab, Modifiers::NONE);
+        d.frame(vec![]);
+        assert_eq!(filter(&d).kind, Some(AssetKind::Fund));
+        assert_eq!(filter(&d).exchanges, ["NASDAQ"]);
+        d.key(Key::Tab, Modifiers::SHIFT);
+        d.frame(vec![]);
+        d.key(Key::Tab, Modifiers::SHIFT);
+        d.frame(vec![]);
+        assert_eq!(filter(&d).kind, Some(AssetKind::Crypto));
+        assert!(filter(&d).exchanges.is_empty(), "NASDAQ lists no coins");
+        assert_eq!(d.app.search_filter(), filter(&d));
+    }
+
+    /// Picked exchanges show as tags under the tabs; a tag's × shows the
+    /// pointing hand and takes off that exchange alone.
+    #[test]
+    fn a_tags_x_takes_off_its_exchange() {
+        use crate::dialogs::{Modal, SymbolSearch};
+        let mut d = Driver::new("search-tags");
+        d.app.set_search_filter(&opentern_core::SearchFilter {
+            exchanges: vec!["BINANCE".into(), "BYBIT".into()],
+            ..Default::default()
+        });
+        d.app.modal = Some(Modal::Symbol(SymbolSearch::new("")));
+        for _ in 0..5 {
+            d.frame(vec![]);
+        }
+        let texts = d.labelled_rects();
+        let tag = texts
+            .iter()
+            .find(|(t, ..)| t == "Binance")
+            .unwrap_or_else(|| panic!("no Binance tag: {texts:?}"))
+            .1;
+        // The × sits 30 px right of the name (10 px pad, 40 px of room).
+        let x = pos2(tag.right() + 16.0, tag.center().y);
+        d.move_to(x);
+        d.frame(vec![]);
+        assert_eq!(d.cursor, egui::CursorIcon::PointingHand, "no hand over the ×");
+        d.click(x);
+        assert_eq!(d.app.search_filter().exchanges, ["BYBIT"]);
     }
 
     /// The first term completes too: with the cursor back in it, Enter

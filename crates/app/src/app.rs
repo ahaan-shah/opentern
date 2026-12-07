@@ -19,6 +19,8 @@ use std::time::{Duration, Instant};
 
 /// Settings key for the symbols picked in symbol search.
 const RECENTS_KEY: &str = "recent_symbols";
+/// Symbol search's filter (kind, exchange, type), kept between runs.
+const SEARCH_FILTER_KEY: &str = "search_filter";
 /// How many recent symbols are kept.
 const RECENTS_MAX: usize = 40;
 
@@ -615,6 +617,18 @@ impl App {
                 self.lab_autorun(m);
             } else if let Some(m) = part.strip_prefix("menu:") {
                 self.still_menu = Some(m.to_string());
+            } else if let Some(f) = part.strip_prefix("search-filter:") {
+                // Symbol search's kept filter: `BINANCE+BYBIT:perp`, `NSE`, `:spot`.
+                let (ex, ty) = f.split_once(':').unwrap_or((f, ""));
+                self.set_search_filter(&opentern_core::SearchFilter {
+                    kind: None,
+                    exchanges: ex.split('+').filter(|e| !e.is_empty()).map(str::to_uppercase).collect(),
+                    perp: match ty {
+                        "perp" => Some(true),
+                        "spot" => Some(false),
+                        _ => None,
+                    },
+                });
             } else if part == "light" {
                 // Handled in `new` (needs the egui context).
             } else if let Some(set) = part.strip_prefix("drawings:") {
@@ -1031,12 +1045,27 @@ impl App {
         self.recents = Some(list);
     }
 
-    pub fn search(&mut self, seq: u64, query: &str) {
+    pub fn search(&mut self, seq: u64, query: &str, filter: &opentern_core::SearchFilter) {
         self.search_seq = seq;
         self.hub.send(Request::Search {
             seq,
             query: query.to_string(),
+            filter: filter.clone(),
         });
+    }
+
+    /// Symbol search's filter as last left.
+    pub(crate) fn search_filter(&self) -> opentern_core::SearchFilter {
+        self.store
+            .value(SEARCH_FILTER_KEY)
+            .and_then(|j| serde_json::from_str(&j).ok())
+            .unwrap_or_default()
+    }
+
+    pub(crate) fn set_search_filter(&mut self, f: &opentern_core::SearchFilter) {
+        if let Ok(j) = serde_json::to_string(f) {
+            let _ = self.store.set_value(SEARCH_FILTER_KEY, &j);
+        }
     }
 
     pub fn open_symbol(&mut self, symbol: Symbol) {

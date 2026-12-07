@@ -445,8 +445,14 @@ msgstr "全バー"
 msgid "All caught up"
 msgstr "すべて確認済み"
 
+msgid "All exchanges"
+msgstr "すべての取引所"
+
 msgid "All sectors (Esc)"
 msgstr "全セクター (Esc)"
+
+msgid "All types"
+msgstr "すべての種類"
 
 msgid "Allow"
 msgstr "許可"
@@ -1280,6 +1286,9 @@ msgstr "キャッシュを消去"
 
 msgid "Clear everything?"
 msgstr "すべて消去しますか?"
+
+msgid "Clear filters"
+msgstr "フィルターをクリア"
 
 msgid "Clear history"
 msgstr "履歴を消去"
@@ -4586,6 +4595,9 @@ msgstr "パフォーマンス"
 msgid "Periods"
 msgstr "期間数"
 
+msgid "Perpetual"
+msgstr "無期限"
+
 msgid "Pick a date"
 msgstr "日付を選択"
 
@@ -5887,6 +5899,9 @@ msgstr "分割または無償交付"
 
 msgid "Sports Day"
 msgstr "スポーツの日"
+
+msgid "Spot"
+msgstr "現物"
 
 msgid "Spread {0}"
 msgstr "スプレッド {0}"
@@ -7696,6 +7711,9 @@ msgstr "{n}日"
 #, message
 msgid "{n} drawings"
 msgstr "描画{n}件"
+
+msgid "{n} exchanges"
+msgstr "{n} 取引所"
 
 msgid "{n} hours"
 msgstr "{n}時間"

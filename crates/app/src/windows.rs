@@ -13,15 +13,27 @@ use crate::app::App;
 use crate::multi::{ChartWindow, Slot};
 use egui::{Rect, ViewportBuilder, ViewportId};
 
-/// The app's icon, for the windows' title bars and task bar.
-fn window_icon() -> std::sync::Arc<egui::IconData> {
+/// The app's icon, for the windows' title bars and task bar (made by
+/// scripts/make-icons.py). The development copy's is blue, to tell it from
+/// the real one.
+pub(crate) fn window_icon() -> std::sync::Arc<egui::IconData> {
     static ICON: std::sync::OnceLock<std::sync::Arc<egui::IconData>> = std::sync::OnceLock::new();
     ICON.get_or_init(|| {
-        std::sync::Arc::new(
-            eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon-512.png")).unwrap_or_default(),
-        )
+        let mut icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon-512.png")).unwrap_or_default();
+        if opentern_core::dev_copy() {
+            dev_blue(&mut icon.rgba);
+        }
+        std::sync::Arc::new(icon)
     })
     .clone()
+}
+
+/// The icon's greens as blues: its green and blue channels swapped
+/// (#07834A → #074A83), as `scripts/dev-install.sh` does to the launcher's.
+fn dev_blue(rgba: &mut [u8]) {
+    for px in rgba.as_chunks_mut::<4>().0 {
+        px.swap(1, 2);
+    }
 }
 
 impl App {

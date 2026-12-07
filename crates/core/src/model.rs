@@ -641,8 +641,8 @@ pub fn commodity_of(s: &Symbol) -> Option<&'static str> {
         "SI" | "XAG" => "silver",
         "PL" | "XPT" => "platinum",
         "PA" | "XPD" => "palladium",
-        "HG" | "XCU" => "copper",
-        "CL" | "WTICO" => "wti",
+        "HG" | "XCU" | "COPPER" => "copper",
+        "CL" | "WTICO" | "WTI" => "wti",
         "BRN" | "BZ" | "BCO" => "brent",
         "NG" | "NATGAS" => "natgas",
         "RB" => "gasoline",
@@ -659,9 +659,124 @@ pub fn commodity_of(s: &Symbol) -> Option<&'static str> {
     })
 }
 
+/// What a perpetual on a crypto exchange follows when it isn't a coin, as
+/// the exchange's list says: a share or fund (`BINANCE:NVDAUSDT.P`), a
+/// commodity (`XAUUSDT.P`) or a currency pair (`EURUSDUSDT.P`). It's kept
+/// in the description ("NVDA / USDT Stock Perpetual"), which travels with
+/// the symbol into watchlists and layouts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Follows {
+    Stock,
+    Commodity,
+    Forex,
+}
+
+impl Follows {
+    fn word(self) -> &'static str {
+        match self {
+            Follows::Stock => "Stock",
+            Follows::Commodity => "Commodity",
+            Follows::Forex => "Forex",
+        }
+    }
+}
+
+/// A perpetual's description: "BTC / USDT Perpetual", "NVDA / USDT Stock
+/// Perpetual".
+pub fn perp_description(base: &str, quote: &str, follows: Option<Follows>) -> String {
+    match follows {
+        Some(f) => format!("{base} / {quote} {} Perpetual", f.word()),
+        None => format!("{base} / {quote} Perpetual"),
+    }
+}
+
+/// What a crypto exchange's perpetual follows, from its description
+/// ([`perp_description`]); None for a coin's.
+pub fn perp_follows(s: &Symbol) -> Option<Follows> {
+    if s.kind != AssetKind::Crypto || !s.ticker().ends_with(".P") {
+        return None;
+    }
+    let rest = s.description.strip_suffix(" Perpetual")?;
+    [Follows::Stock, Follows::Commodity, Follows::Forex]
+        .into_iter()
+        .find(|f| rest.ends_with(&format!(" {}", f.word())))
+}
+
+/// What symbol search is narrowed to: a kind, exchanges (ids' prefixes,
+/// `BINANCE`; none is all), spot or perpetuals. Kept between searches and
+/// runs.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SearchFilter {
+    #[serde(default)]
+    pub kind: Option<AssetKind>,
+    #[serde(default)]
+    pub exchanges: Vec<String>,
+    /// `Some(true)`: perpetuals only; `Some(false)`: spot pairs only.
+    #[serde(default)]
+    pub perp: Option<bool>,
+}
+
+impl SearchFilter {
+    /// Whether `s` gets through.
+    pub fn admits(&self, s: &Symbol) -> bool {
+        let perp = s.kind == AssetKind::Crypto && s.ticker().ends_with(".P");
+        self.kind.is_none_or(|k| s.kind == k)
+            && (self.exchanges.is_empty() || self.exchanges.iter().any(|e| s.exchange() == e))
+            && self.perp.is_none_or(|p| s.kind == AssetKind::Crypto && perp == p)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self == &SearchFilter::default()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn search_filters_by_kind_exchange_and_type() {
+        let coin = |id: &str| Symbol {
+            kind: AssetKind::Crypto,
+            ..Symbol::bare(id)
+        };
+        let (spot, perp, aapl) = (
+            coin("BINANCE:BTCUSDT"),
+            coin("BINANCE:BTCUSDT.P"),
+            Symbol::bare("NASDAQ:AAPL"),
+        );
+        let f = |kind, exchanges: &[&str], perp| SearchFilter {
+            kind,
+            exchanges: exchanges.iter().map(|e| e.to_string()).collect(),
+            perp,
+        };
+        let all = SearchFilter::default();
+        assert!(all.is_empty() && all.admits(&spot) && all.admits(&aapl));
+        let perps = f(None, &[], Some(true));
+        assert!(perps.admits(&perp) && !perps.admits(&spot) && !perps.admits(&aapl));
+        let spots = f(None, &["BINANCE"], Some(false));
+        assert!(spots.admits(&spot) && !spots.admits(&perp));
+        assert!(!f(Some(AssetKind::Stock), &["BINANCE"], None).admits(&spot));
+        assert!(f(Some(AssetKind::Stock), &["NASDAQ"], None).admits(&aapl));
+        // Several exchanges: any of them.
+        let two = f(None, &["BYBIT", "NASDAQ"], None);
+        assert!(two.admits(&aapl) && !two.admits(&spot));
+    }
+
+    #[test]
+    fn perpetuals_say_what_they_follow() {
+        let perp = |id: &str, f| Symbol {
+            description: perp_description("NVDA", "USDT", f),
+            kind: AssetKind::Crypto,
+            ..Symbol::bare(id)
+        };
+        let nvda = perp("BYBIT:NVDAUSDT.P", Some(Follows::Stock));
+        assert_eq!(nvda.description, "NVDA / USDT Stock Perpetual");
+        assert_eq!(perp_follows(&nvda), Some(Follows::Stock));
+        assert_eq!(perp_follows(&perp("BYBIT:NVDAUSDT.P", None)), None);
+        // Only a perpetual: a spot pair's name doesn't count.
+        assert_eq!(perp_follows(&perp("BYBIT:NVDAUSDT", Some(Follows::Stock))), None);
+    }
 
     #[test]
     fn hyperliquid_steps_follow_the_live_price() {

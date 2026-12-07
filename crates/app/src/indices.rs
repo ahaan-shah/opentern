@@ -3541,7 +3541,7 @@ impl IndexEditor {
                     self.results.clear();
                 } else {
                     self.seq += 1;
-                    app.search(app.search_seq + 1, &q);
+                    app.search(app.search_seq + 1, &q, &Default::default());
                 }
             }
             let shown: Vec<Symbol> = self.results.iter().take(6).cloned().collect();

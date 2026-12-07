@@ -7,6 +7,8 @@
 - **Failed deliveries show on the alert.** When a webhook, Telegram message, email or notification doesn't go through, the alert's row says why ("Webhook: HTTP 502", "Telegram: chat not found") until it works again. Thanks to the reporter of issue #44.
 - **Send to a nearby device without a code.** Settings → Export and import → **Send to another device** now shows a radar of the Opentern apps near you. Click one and it's sent. The first time, open Import → **Receive** on the other device: both screens show the same four-digit code, you press **Trust** on one and **Pair** on the other, and from then on that device can send straight to this one whenever Opentern is open, with a popup showing what's in it to accept or decline. A stranger on your network sees nothing and can't reach Opentern at all, and **Findable by trusted devices** (with your trusted devices, under Import) turns it off. The six-digit code is still there: **Use an OTP instead**.
 
+- **Filters in symbol search.** Beside the tabs, pick one or more exchanges (Binance, Bybit, OKX, NASDAQ, NSE…) and, for coins, Spot or Perpetual, as on TradingView. What you pick shows as tags under the tabs, each with a × to take it off. Search remembers them for next time. With exchanges picked and nothing typed, it lists their symbols. Thanks to the reporter of issue #48.
+
 ### Changed
 - **Settings → Notifications** holds everything about alerts: the sound, what happens while Opentern is closed (moved from General) and the Telegram and email setup (moved out of the alert dialog, which keeps the on/off buttons).
 - Notifications pop up in the top right corner of the window.
@@ -14,6 +16,7 @@
 - Watchlist flags have a new notched shape (in menus too), and a row's flag is bigger, inside the row's highlight.
 
 ### Fixed
+- **Binance's perpetuals on shares and commodities show up in search** (NVDAUSDT.P, TSLAUSDT.P, XAUUSDT.P and about 250 more). These perpetuals, on Binance, Bybit and OKX alike, now show the company's logo (or gold's, oil's, a currency pair's flags) instead of a letter. Thanks to the reporter of issue #48.
 - **Alerts no longer fire on a late or old price.** A watchlist price that arrived after the chart had a newer one moved the chart back and could fire (and switch off) a price alert. A symbol on a chart now has one price everywhere, the chart's. Alerts also no longer fire on a chart's replay, or on the saved prices a chart or alert shows for a moment before the fresh ones come, and price alerts on a Heikin Ashi or Renko chart watch the traded price. Paper orders don't fill on replayed or saved prices either. Thanks to the reporter of issue #46.
 - **Alerts while Opentern is closed:** the background helper kept checking only until the last active alert fired, then quit at once, cutting its sound short. It now waits until the sound is stopped, and an alert that rings until stopped always shows a notification to stop it with.
 

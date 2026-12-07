@@ -3,7 +3,7 @@
 //! symbol lists. No key needed. Perpetuals are `BYBIT:BTCUSDT.P`.
 
 use crate::provider::{self, Error, Live, Provider, Result, num};
-use opentern_core::{AssetKind, Bar, Symbol, Timeframe, Unit};
+use opentern_core::{AssetKind, Bar, Follows, Symbol, Timeframe, Unit};
 use std::time::Duration;
 
 const REST: &str = "https://api.bybit.com";
@@ -133,9 +133,15 @@ impl Bybit {
             .filter_map(|s| {
                 let t = s["symbol"].as_str()?;
                 let (base, quote) = (s["baseCoin"].as_str()?, s["quoteCoin"].as_str()?);
+                let follows = match s["symbolType"].as_str() {
+                    Some("stock" | "ETF") => Some(Follows::Stock),
+                    Some("commodity") => Some(Follows::Commodity),
+                    Some("forex") => Some(Follows::Forex),
+                    _ => None,
+                };
                 Some(Symbol {
                     id: format!("BYBIT:{t}.P"),
-                    description: format!("{base} / {quote} Perpetual"),
+                    description: opentern_core::perp_description(base, quote, follows),
                     kind: AssetKind::Crypto,
                     currency: quote.into(),
                     tick_size: num(&s["priceFilter"]["tickSize"]).filter(|x| *x > 0.0).unwrap_or(0.01),

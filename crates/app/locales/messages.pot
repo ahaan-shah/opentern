@@ -445,7 +445,13 @@ msgstr ""
 msgid "All caught up"
 msgstr ""
 
+msgid "All exchanges"
+msgstr ""
+
 msgid "All sectors (Esc)"
+msgstr ""
+
+msgid "All types"
 msgstr ""
 
 msgid "Allow"
@@ -1279,6 +1285,9 @@ msgid "Clear cache"
 msgstr ""
 
 msgid "Clear everything?"
+msgstr ""
+
+msgid "Clear filters"
 msgstr ""
 
 msgid "Clear history"
@@ -4586,6 +4595,9 @@ msgstr ""
 msgid "Periods"
 msgstr ""
 
+msgid "Perpetual"
+msgstr ""
+
 msgid "Pick a date"
 msgstr ""
 
@@ -5886,6 +5898,9 @@ msgid "Split or bonus"
 msgstr ""
 
 msgid "Sports Day"
+msgstr ""
+
+msgid "Spot"
 msgstr ""
 
 msgid "Spread {0}"
@@ -7695,6 +7710,9 @@ msgstr ""
 
 #, message
 msgid "{n} drawings"
+msgstr ""
+
+msgid "{n} exchanges"
 msgstr ""
 
 msgid "{n} hours"

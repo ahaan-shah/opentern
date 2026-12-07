@@ -448,6 +448,40 @@ fn us_share(ticker: &str) -> Symbol {
 /// index or company it follows (`COMEX:GC1!`, `FX:EURUSD`, `SP:SPX`,
 /// `NASDAQ:TSLA`). None for anything else (the symbol itself).
 fn stand_in(s: &Symbol) -> Option<Symbol> {
+    // A perpetual on a share, a commodity or a currency pair (Binance's,
+    // Bybit's and OKX's lists say which): what it follows.
+    if let Some(f) = opentern_core::perp_follows(s) {
+        let base = s
+            .description
+            .split(" / ")
+            .next()
+            .unwrap_or_default()
+            .to_ascii_uppercase();
+        if base.is_empty() || !base.chars().all(|c| c.is_ascii_alphanumeric()) {
+            return None;
+        }
+        return match f {
+            opentern_core::Follows::Stock => Some(us_share(match base.as_str() {
+                "BRKB" => "BRK.B",
+                "BRKA" => "BRK.A",
+                b => b,
+            })),
+            opentern_core::Follows::Commodity => {
+                let c = Symbol {
+                    kind: AssetKind::Commodity,
+                    ..Symbol::bare(&format!("PERP:{base}"))
+                };
+                opentern_core::commodity_of(&c).is_some().then_some(c)
+            }
+            opentern_core::Follows::Forex => {
+                let pair = if base.len() == 3 { format!("{base}USD") } else { base };
+                Some(Symbol {
+                    kind: AssetKind::Forex,
+                    ..Symbol::bare(&format!("FX:{pair}"))
+                })
+            }
+        };
+    }
     if s.kind == AssetKind::Crypto
         && let Some(base) = coin(s.ticker())
         && let Some((_, share)) = TOKENIZED.iter().find(|(t, _)| t.eq_ignore_ascii_case(&base))
@@ -1612,6 +1646,39 @@ mod tests {
         ] {
             assert!(stand_in(&crypto(id)).is_none(), "{id} is its own");
         }
+    }
+
+    /// Perpetuals on shares, commodities and currency pairs (as the
+    /// exchanges' lists mark them) draw what they follow; a coin's
+    /// perpetual stays its coin.
+    #[test]
+    fn stock_perpetuals_draw_their_company() {
+        use opentern_core::{Follows, perp_description};
+        let perp = |id: &str, base: &str, f: Option<Follows>| Symbol {
+            description: perp_description(base, "USDT", f),
+            kind: AssetKind::Crypto,
+            ..Symbol::bare(id)
+        };
+        let k = |s: &Symbol| stand_in(s).and_then(|t| key(&t)).or_else(|| key(s));
+        let nvda = perp("BINANCE:NVDAUSDT.P", "NVDA", Some(Follows::Stock));
+        assert_eq!(k(&nvda).as_deref(), Some("co-nasdaq-nvda"));
+        for ex in ["BYBIT", "OKX"] {
+            let s = perp(&format!("{ex}:NVDAUSDT.P"), "NVDA", Some(Follows::Stock));
+            assert_eq!(k(&s).as_deref(), Some("co-nasdaq-nvda"), "{ex}");
+        }
+        let gold = perp("BINANCE:XAUUSDT.P", "XAU", Some(Follows::Commodity));
+        assert_eq!(k(&gold).as_deref(), Some("cmdty-gold"));
+        let copper = perp("BINANCE:COPPERUSDT.P", "COPPER", Some(Follows::Commodity));
+        assert_eq!(k(&copper).as_deref(), Some("cmdty-copper"));
+        let eur = perp("BYBIT:EURUSDUSDT.P", "EURUSD", Some(Follows::Forex));
+        assert_eq!(
+            stand_in(&eur).map(|s| (s.id, s.kind)),
+            Some(("FX:EURUSD".into(), AssetKind::Forex))
+        );
+        // A coin's perpetual, and one whose list said nothing: the coin.
+        let btc = perp("BINANCE:BTCUSDT.P", "BTC", None);
+        assert!(stand_in(&btc).is_none());
+        assert_eq!(k(&btc).as_deref(), Some("coin-btc"));
     }
 
     /// Hyperliquid's markets draw the logo of what they follow: the coin

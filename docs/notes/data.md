@@ -68,7 +68,7 @@ a pair with fewer.
   come from two daily bars every 30 s.
 - **Symbol lists (`lists.rs`, Dec 2026):** every source search keeps a list for is one
   entry in `lists::SOURCES` (name, whether it's coins, its key, its fetch). Each list is
-  fetched on its own thread and stamped on its own (`symbol_list_at_v7:<name>`; bump
+  fetched on its own thread and stamped on its own (`symbol_list_at_v8:<name>`; bump
   the version when a list's contents change): daily, the coin lists sooner when a search
   found a new coin (a coin search with no match asks Binance's exchangeInfo for that pair
   at once, alongside Yahoo's search), and a keyed list as soon as its key is set or
@@ -240,6 +240,16 @@ a pair with fewer.
   per-pair streams. `Request::Funding` → legend "Funding +0.0034% 3h 11m"
   (`App::poll_funding`, once a minute). Perpetuals never get a spot
   `successor`. Not yet: open interest.
+- **Perpetuals on shares, commodities and currencies** (issue #48, Dec 2026):
+  Binance lists them as `contractType: TRADIFI_PERPETUAL` (its `underlyingType`
+  EQUITY, COMMODITY, FX; HK/KR/TW/CN equities and pre-IPO ones too), Bybit as
+  `symbolType` stock/ETF/commodity/forex, OKX as `instCategory` 3/4/5. All stay
+  `AssetKind::Crypto` (TradingView: crypto swaps; 24/7). What they follow is kept
+  in the description, `opentern_core::perp_description` → "NVDA / USDT Stock
+  Perpetual", read back by `perp_follows`, so it travels into watchlists; the
+  logo is then the company's (`logos::us_share`), the commodity's drawing or the
+  currency flags. Only US equities are tagged on Binance (others have no logo to
+  find); OKX's category 3 has some non-US names that fall back to a letter.
 - **Hyperliquid perpetuals** (`hyperliquid.rs`, Nov 2026; verified live by
   `live::hyperliquid_perpetuals`): everything is a POST of JSON to
   `api.hyperliquid.xyz/info` (`provider::post_json`): `candleSnapshot`

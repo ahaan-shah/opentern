@@ -4,7 +4,7 @@
 //! (TradingView's name), served by the futures API (`fapi`).
 
 use crate::provider::{self, Error, Live, Provider, Result, num};
-use opentern_core::{AssetKind, Bar, Symbol, Timeframe};
+use opentern_core::{AssetKind, Bar, Follows, Symbol, Timeframe};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// Binance's REST hosts. `data-api.binance.vision` is Binance's public
@@ -190,11 +190,25 @@ impl Binance {
             .ok_or_else(|| Error::Bad("Binance: unexpected futures list".into()))?;
         Ok(list
             .iter()
-            .filter(|s| s["contractType"] == "PERPETUAL" && s["status"] == "TRADING")
+            // Shares, commodities and currencies are `TRADIFI_PERPETUAL`.
+            .filter(|s| {
+                matches!(s["contractType"].as_str(), Some("PERPETUAL" | "TRADIFI_PERPETUAL"))
+                    && s["status"] == "TRADING"
+            })
             .filter_map(|s| {
                 let mut sym = listed(s)?;
                 sym.id.push_str(".P");
-                sym.description.push_str(" Perpetual");
+                let follows = match s["underlyingType"].as_str() {
+                    Some("EQUITY") => Some(Follows::Stock),
+                    Some("COMMODITY") => Some(Follows::Commodity),
+                    Some("FX") => Some(Follows::Forex),
+                    _ => None,
+                };
+                sym.description = opentern_core::perp_description(
+                    s["baseAsset"].as_str().unwrap_or_default(),
+                    s["quoteAsset"].as_str().unwrap_or_default(),
+                    follows,
+                );
                 Some(sym)
             })
             .collect())

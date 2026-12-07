@@ -12,7 +12,7 @@ use crate::resample;
 use crate::yahoo::Yahoo;
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use jiff::tz::TimeZone;
-use opentern_core::{Bar, Symbol, Timeframe};
+use opentern_core::{Bar, SearchFilter, Symbol, Timeframe};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -47,9 +47,12 @@ pub enum Request {
     Quotes {
         symbols: Vec<Symbol>,
     },
+    /// `filter` narrows it: the matches it lets through come back, up to
+    /// the usual number.
     Search {
         seq: u64,
         query: String,
+        filter: SearchFilter,
     },
     /// Keys for the providers that need an account (from the keychain).
     Credentials(Credentials),
@@ -280,7 +283,7 @@ fn manager(dir: PathBuf, demo: bool, rx: Receiver<Request>, out: Out) {
             .map(|_| tx)
     };
     let mut quotes: Option<Sender<Cmd>> = None;
-    let (search_tx, search_rx) = unbounded::<(u64, String)>();
+    let (search_tx, search_rx) = unbounded::<(u64, String, SearchFilter)>();
     {
         let (dir, out) = (dir.clone(), out.clone());
         std::thread::Builder::new()
@@ -427,8 +430,8 @@ fn manager(dir: PathBuf, demo: bool, rx: Receiver<Request>, out: Out) {
                     quotes = Some(tx);
                 }
             }
-            Request::Search { seq, query } => {
-                let _ = search_tx.send((seq, query));
+            Request::Search { seq, query, filter } => {
+                let _ = search_tx.send((seq, query, filter));
             }
             Request::Credentials(c) => {
                 let changed = *creds().read().unwrap_or_else(|e| e.into_inner()) != c;
@@ -437,7 +440,7 @@ fn manager(dir: PathBuf, demo: bool, rx: Receiver<Request>, out: Out) {
                 if changed {
                     // Fetch the new key's symbol list now, so it's in by
                     // the time search opens.
-                    let _ = search_tx.send((KEYS_CHANGED, String::new()));
+                    let _ = search_tx.send((KEYS_CHANGED, String::new(), SearchFilter::default()));
                     for (chart, (symbol, tf, ext)) in &opened {
                         if let Some(old) = sessions.remove(chart) {
                             let _ = old.send(Cmd::Stop);
@@ -1989,6 +1992,17 @@ fn with_hyperliquid(known: &[Symbol], hits: &mut Vec<(u32, Symbol)>) {
     }
 }
 
+/// Exchanges whose listings Yahoo's search finds (stocks, funds, pairs).
+const YAHOO_EXCHANGES: [&str; 6] = ["NASDAQ", "NYSE", "AMEX", "NSE", "BSE", "FX"];
+
+/// Whether a search under `f` asks Yahoo: anything but coins, on any
+/// exchange or one of Yahoo's.
+fn asks_yahoo(f: &SearchFilter) -> bool {
+    f.kind != Some(opentern_core::AssetKind::Crypto)
+        && f.perp.is_none()
+        && (f.exchanges.is_empty() || f.exchanges.iter().any(|e| YAHOO_EXCHANGES.contains(&e.as_str())))
+}
+
 /// How many symbols an exchange's prefix alone lists ("BINANCE:").
 const BROWSE: usize = 500;
 
@@ -1998,10 +2012,11 @@ const MAJORS: [&str; 24] = [
     "DOT", "SHIB", "UNI", "NEAR", "APT", "AAVE", "PEPE", "ETC",
 ];
 
-/// An exchange's known symbols for its prefix alone: the major coins
-/// first (each one's USDT, USDC, then USD pair, spot before perpetual),
-/// then the rest by ticker.
-fn browse(known: &[Symbol], exchange: &str) -> Vec<Symbol> {
+/// The picked exchanges' known symbols (an exchange's prefix alone, or
+/// exchanges picked with nothing typed): the major coins first (each one's
+/// USDT, USDC, then USD pair, spot before perpetual), then the rest by
+/// ticker.
+fn browse(known: &[Symbol], f: &SearchFilter) -> Vec<Symbol> {
     let quotes = ["USDT", "USDC", "USD"];
     let key = |s: &Symbol| {
         let t = s.ticker().to_uppercase();
@@ -2026,14 +2041,14 @@ fn browse(known: &[Symbol], exchange: &str) -> Vec<Symbol> {
     };
     let mut list: Vec<(_, Symbol)> = known
         .iter()
-        .filter(|s| s.exchange() == exchange)
+        .filter(|s| !f.exchanges.is_empty() && f.admits(s))
         .map(|s| (key(s), s.clone()))
         .collect();
     list.sort_by(|a, b| a.0.cmp(&b.0));
     list.into_iter().take(BROWSE).map(|(_, s)| s).collect()
 }
 
-fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String)>, out: Out) {
+fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String, SearchFilter)>, out: Out) {
     let cache = Cache::open(&dir).ok();
     // The symbol lists refresh on their own threads (`lists`), so a search
     // never waits for their downloads (OKX alone can time out). A search
@@ -2071,12 +2086,15 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String)>, out: Out
     struct Job {
         seq: u64,
         q: String,
+        f: SearchFilter,
         hits: Vec<(u32, Symbol)>,
         coins: Vec<(String, Option<Symbol>)>,
         found: Option<Vec<Symbol>>,
     }
     let (net_tx, net_rx) = crossbeam_channel::unbounded::<Job>();
-    let start = |seq: u64, q: String, want_ex: Option<String>, hits: Vec<(u32, Symbol)>, asks: Vec<String>| {
+    let start = |seq: u64, q: String, f: SearchFilter, hits: Vec<(u32, Symbol)>, asks: Vec<String>| {
+        // One exchange, typed or picked, has its own lookups (B3, IBKR).
+        let want_ex = (f.exchanges.len() == 1).then(|| f.exchanges[0].clone());
         let net_tx = net_tx.clone();
         let _ = std::thread::Builder::new().name("symbol-search".into()).spawn(move || {
             let (coins, found) = std::thread::scope(|s| {
@@ -2087,9 +2105,7 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String)>, out: Out
                             .collect::<Vec<_>>()
                     })
                 });
-                let found = if !demo && want_ex.is_none() {
-                    Yahoo::default().search(&q).ok()
-                } else if !demo && want_ex.as_deref() == Some(opentern_core::b3::EXCHANGE) {
+                let found = if !demo && want_ex.as_deref() == Some(opentern_core::b3::EXCHANGE) {
                     // "BMFBOVESPA:ITSA" searches Yahoo for B3 listings only.
                     let mut found: Vec<Symbol> = Yahoo::default()
                         .search(&q)
@@ -2113,6 +2129,11 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String)>, out: Out
                     // "IBKR:VOD" asks the gateway, when one is set up.
                     let url = creds().read().unwrap_or_else(|e| e.into_inner()).ibkr.clone();
                     url.and_then(|u| crate::ibkr::Ibkr::new(&u).search(&q).ok())
+                } else if !demo && asks_yahoo(&f) {
+                    Yahoo::default()
+                        .search(&q)
+                        .ok()
+                        .map(|l| l.into_iter().filter(|s| f.admits(s)).collect())
                 } else {
                     None
                 };
@@ -2121,13 +2142,15 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String)>, out: Out
             let _ = net_tx.send(Job {
                 seq,
                 q,
+                f,
                 hits,
                 coins,
                 found,
             });
         });
     };
-    let sorted = |mut hits: Vec<(u32, Symbol)>| -> Vec<Symbol> {
+    let sorted = |mut hits: Vec<(u32, Symbol)>, f: &SearchFilter| -> Vec<Symbol> {
+        hits.retain(|(_, s)| f.admits(s));
         hits.sort_by(|a, b| {
             a.0.cmp(&b.0)
                 .then(exchange_rank(a.1.exchange()).cmp(&exchange_rank(b.1.exchange())))
@@ -2135,14 +2158,14 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String)>, out: Out
         });
         hits.into_iter().take(60).map(|(_, s)| s).collect()
     };
-    type Waiting = (u64, String, Option<String>, Vec<(u32, Symbol)>, Vec<String>);
+    type Waiting = (u64, String, SearchFilter, Vec<(u32, Symbol)>, Vec<String>);
     // A typed search's network part is running; the latest one waiting.
     let mut busy = false;
     let mut waiting: Option<Waiting> = None;
-    let mut queue: std::collections::VecDeque<(u64, String)> = Default::default();
+    let mut queue: std::collections::VecDeque<(u64, String, SearchFilter)> = Default::default();
     // The last typed search, to answer again when a list arrives within
     // a minute of it (the results just shown were computed without it).
-    let mut last: Option<(u64, String, std::time::Instant)> = None;
+    let mut last: Option<(u64, String, SearchFilter, std::time::Instant)> = None;
     loop {
         crossbeam_channel::select! {
             recv(rx) -> r => {
@@ -2152,15 +2175,15 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String)>, out: Out
             recv(fresh_rx) -> f => {
                 let Ok(()) = f else { continue };
                 known = load(&cache);
-                if let Some((seq, q, at)) = last.take()
+                if let Some((seq, q, f, at)) = last.take()
                     && at.elapsed() < std::time::Duration::from_secs(60)
                 {
-                    queue.push_back((seq, q));
+                    queue.push_back((seq, q, f));
                 }
             }
             recv(net_rx) -> j => {
                 let Ok(j) = j else { continue };
-                let Job { seq, q, mut hits, coins, found } = j;
+                let Job { seq, q, f, mut hits, coins, found } = j;
                 let mut new_coin = false;
                 for (t, got) in coins {
                     match got {
@@ -2193,12 +2216,12 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String)>, out: Out
                     }
                 }
                 with_hyperliquid(&known, &mut hits);
-                out.send(Event::Search { seq, results: sorted(hits), done: true });
+                out.send(Event::Search { seq, results: sorted(hits, &f), done: true });
                 if seq < SEARCH_ALL {
                     busy = false;
-                    if let Some((seq, q, ex, hits, asks)) = waiting.take() {
+                    if let Some((seq, q, f, hits, asks)) = waiting.take() {
                         busy = true;
-                        start(seq, q, ex, hits, asks);
+                        start(seq, q, f, hits, asks);
                     }
                 }
                 continue;
@@ -2207,9 +2230,9 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String)>, out: Out
         // Typing in the search box: only the latest query matters. Lookups
         // numbered from `SEARCH_ALL` (the agent's) all get answers.
         queue.extend(rx.try_iter());
-        if let Some(last) = queue.iter().rposition(|(s, _)| *s < SEARCH_ALL) {
+        if let Some(last) = queue.iter().rposition(|(s, _, _)| *s < SEARCH_ALL) {
             let mut k = 0;
-            queue.retain(|(s, _)| {
+            queue.retain(|(s, _, _)| {
                 k += 1;
                 *s >= SEARCH_ALL || k - 1 == last
             });
@@ -2228,9 +2251,9 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String)>, out: Out
             if fresh_rx.try_recv().is_ok() {
                 known = load(&cache);
             }
-            let (seq, query) = req;
+            let (seq, query, filter) = req;
             if seq < SEARCH_ALL {
-                last = Some((seq, query.clone(), std::time::Instant::now()));
+                last = Some((seq, query.clone(), filter.clone(), std::time::Instant::now()));
             }
             if crate::expr::is_expr(&query) {
                 // A formula: offer it as the first result.
@@ -2243,16 +2266,23 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String)>, out: Out
                 continue;
             }
             let q = query.trim().to_uppercase();
-            // "OKX:BTC" searches one exchange.
-            let (want_ex, q) = match q.split_once(':') {
-                Some((e, t)) => (Some(e.trim().to_string()), t.trim().to_string()),
-                None => (None, q),
+            // "OKX:BTC" searches one exchange (whatever the filter's).
+            let (exchanges, q) = match q.split_once(':') {
+                Some((e, t)) => (vec![e.trim().to_string()], t.trim().to_string()),
+                None => (filter.exchanges.clone(), q),
             };
+            // One exchange, typed or picked: OANDA and IBKR take it as typed.
+            let want_ex = (exchanges.len() == 1).then(|| exchanges[0].clone());
+            let f = SearchFilter { exchanges, ..filter };
             if q.is_empty() {
-                // "HYPERLIQUID:" alone lists that exchange's symbols.
-                let results = match &want_ex {
-                    Some(e) => browse(&known, e),
-                    None => opentern_core::starter_watchlist(),
+                // "HYPERLIQUID:" alone (or exchanges picked) lists their symbols.
+                let results = if f.exchanges.is_empty() {
+                    opentern_core::starter_watchlist()
+                        .into_iter()
+                        .filter(|s| f.admits(s))
+                        .collect()
+                } else {
+                    browse(&known, &f)
                 };
                 out.send(Event::Search {
                     seq,
@@ -2265,7 +2295,7 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String)>, out: Out
             let oanda = creds().read().unwrap_or_else(|e| e.into_inner()).oanda.is_some();
             let mut hits: Vec<(u32, Symbol)> = known
                 .iter()
-                .filter(|s| want_ex.as_deref().is_none_or(|e| s.exchange() == e))
+                .filter(|s| f.admits(s))
                 .filter(|s| oanda || s.exchange() != "OANDA")
                 .filter_map(|s| Some((rank(s, &q)?, s.clone())))
                 .collect();
@@ -2302,7 +2332,10 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String)>, out: Out
                 ));
             }
             // No coin by that name yet: perhaps it listed today.
-            let asks: Vec<String> = if !demo && want_ex.as_deref().is_none_or(|e| e == "BINANCE") {
+            let binance_spot = (f.exchanges.is_empty() || f.exchanges.iter().any(|e| e == "BINANCE"))
+                && f.kind.is_none_or(|k| k == opentern_core::AssetKind::Crypto)
+                && f.perp != Some(true);
+            let asks: Vec<String> = if !demo && binance_spot {
                 coin_lookups(&q, &hits.iter().map(|(_, s)| s).collect::<Vec<_>>())
                     .into_iter()
                     .filter(|t| {
@@ -2314,28 +2347,28 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String)>, out: Out
             } else {
                 Vec::new()
             };
-            if want_ex.is_none() {
+            if f.exchanges.is_empty() || f.exchanges.iter().any(|e| e == "HYPERLIQUID") {
                 with_hyperliquid(&known, &mut hits);
             }
             let ibkr =
                 want_ex.as_deref() == Some("IBKR") && creds().read().unwrap_or_else(|e| e.into_inner()).ibkr.is_some();
             let network = !asks.is_empty()
-                || (!demo && (ibkr || want_ex.as_deref().is_none_or(|e| e == opentern_core::b3::EXCHANGE)));
+                || (!demo && (ibkr || want_ex.as_deref() == Some(opentern_core::b3::EXCHANGE) || asks_yahoo(&f)));
             out.send(Event::Search {
                 seq,
-                results: sorted(hits.clone()),
+                results: sorted(hits.clone(), &f),
                 done: !network,
             });
             if !network {
                 continue;
             }
             if seq >= SEARCH_ALL {
-                start(seq, q, want_ex, hits, asks);
+                start(seq, q, f, hits, asks);
             } else if busy {
-                waiting = Some((seq, q, want_ex, hits, asks));
+                waiting = Some((seq, q, f, hits, asks));
             } else {
                 busy = true;
-                start(seq, q, want_ex, hits, asks);
+                start(seq, q, f, hits, asks);
             }
         }
     }
@@ -2562,7 +2595,11 @@ mod tests {
             "OKX:BTCUSDT",
         ];
         let known: Vec<Symbol> = ids.iter().map(|id| Symbol::bare(id)).collect();
-        let got = |e: &str| browse(&known, e).into_iter().map(|s| s.id).collect::<Vec<_>>();
+        let on = |e: &[&str]| SearchFilter {
+            exchanges: e.iter().map(|e| e.to_string()).collect(),
+            ..SearchFilter::default()
+        };
+        let got = |e: &str| browse(&known, &on(&[e])).into_iter().map(|s| s.id).collect::<Vec<_>>();
         assert_eq!(
             got("HYPERLIQUID"),
             [
@@ -2583,6 +2620,27 @@ mod tests {
             ]
         );
         assert!(got("KRAKEN").is_empty());
+        // Two exchanges: both, majors first.
+        let both: Vec<String> = browse(&known, &on(&["OKX", "HYPERLIQUID"]))
+            .into_iter()
+            .map(|s| s.id)
+            .collect();
+        assert_eq!(both[..2], ["OKX:BTCUSDT", "HYPERLIQUID:BTCUSDC.P"]);
+        assert_eq!(both.len(), 6);
+        // An exchange with a type picked: its perpetuals only.
+        let perps = SearchFilter {
+            perp: Some(true),
+            ..on(&["BINANCE"])
+        };
+        let known: Vec<Symbol> = known
+            .into_iter()
+            .map(|s| Symbol {
+                kind: opentern_core::AssetKind::Crypto,
+                ..s
+            })
+            .collect();
+        let ids: Vec<String> = browse(&known, &perps).into_iter().map(|s| s.id).collect();
+        assert_eq!(ids, ["BINANCE:BTCUSDT.P"]);
     }
 
     /// Hyperliquid's builder-dex markets are found by the asset's name,

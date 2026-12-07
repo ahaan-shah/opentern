@@ -37,10 +37,18 @@ mkdir -p "$BIN_DIR" "$APPS" "$ICONS/scalable/apps"
 install -m 755 target/fast/opentern "$BIN_DIR/.opentern-dev.new"
 mv -f "$BIN_DIR/.opentern-dev.new" "$BIN_DIR/opentern-dev"
 
-install -m 644 packaging/linux/opentern.svg "$ICONS/scalable/apps/opentern-dev.svg"
+# The same icon in blue, to tell the dev copy apart: green and blue
+# channels swapped, as the app does to its window icon (windows::dev_blue).
+blue() {
+    sed -e 's/#22B56C/#226CB5/gI' -e 's/#07834A/#074A83/gI' \
+        -e 's/#034D2B/#032B4D/gI' -e 's/#02200F/#020F20/gI' "$1" >"$2.new"
+    mv -f "$2.new" "$2"
+    chmod 644 "$2"
+}
+blue packaging/linux/opentern.svg "$ICONS/scalable/apps/opentern-dev.svg"
 for s in 16 24; do
     mkdir -p "$ICONS/${s}x${s}/apps"
-    install -m 644 "packaging/linux/opentern-$s.svg" "$ICONS/${s}x${s}/apps/opentern-dev.svg"
+    blue "packaging/linux/opentern-$s.svg" "$ICONS/${s}x${s}/apps/opentern-dev.svg"
 done
 
 sed -e "s|^Name=Opentern$|Name=Opentern Dev|" \

@@ -313,6 +313,22 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   button. The drawing toolbar slides like the side and bottom panels.
 - Symbol search only scrolls to the selection on arrow keys (it used to pin the
   list every frame, so the wheel couldn't scroll).
+- **Search filters** (issue #48, Dec 2026, as TradingView's): beside the kind tabs,
+  two dropdowns, the exchanges (`symbol::VENUES`, those of the tab; grouped by
+  kind under All; none for Indices and Futures; checkboxes, several at once; the
+  menu stays open) and, for All and Crypto, the type (Spot, Perpetual). The
+  dropdowns always look the same (the maintainer: "the filter columns stay the
+  same"); what's picked shows as tags in a row under the tabs, each with a × (the
+  pointing hand over it), "Clear all" for two or more. The tags take their height
+  from the list, so the dialog keeps its size. The dropdowns have fixed widths so
+  nothing shifts, and drop under the tabs when the row is too narrow (long
+  translations). `opentern_core::SearchFilter` goes with each
+  `Request::Search`: the worker filters before it keeps the top 60, asks Yahoo
+  only when the filter allows stocks/funds/pairs, and lists the exchanges'
+  symbols for an empty query (`browse`). A typed `OKX:` prefix wins over the
+  picked exchanges; B3's and IBKR's own lookups run when they're the only one. The filter is kept (`search_filter` value) for
+  every search, across runs; an exchange or type that doesn't fit a new tab is
+  dropped (`symbol::fit`). With nothing found and a filter on, "Clear filters".
 - Quieter controls (`theme::visuals`): fields a shade under their surface, a soft
   focus ring (`selection.stroke` at 60%), neutral hover instead of an accent
   outline, deeper popup shadow, 32 px menu rows.

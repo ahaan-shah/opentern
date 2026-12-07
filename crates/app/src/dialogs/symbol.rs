@@ -1,6 +1,7 @@
-//! Symbol search: type a ticker or a name; results come from Binance's
-//! symbol list and Yahoo's search, filtered by kind. Enter picks the
-//! highlighted one.
+//! Symbol search: type a ticker or a name; results come from the
+//! exchanges' symbol lists and Yahoo's search, narrowed by kind, exchange
+//! and (for coins) spot or perpetual, as TradingView's are. The filter is
+//! kept between searches. Enter picks the highlighted one.
 
 use super::{Done, frame};
 use crate::app::App;
@@ -8,7 +9,7 @@ use crate::i18n::{nt, tr, trf};
 use crate::motion;
 use crate::theme::{self, Theme};
 use egui::{Align2, CornerRadius, Key, Sense, Ui, pos2, vec2};
-use opentern_core::{AssetKind, Symbol};
+use opentern_core::{AssetKind, SearchFilter, Symbol};
 
 /// What picking a symbol does.
 #[derive(Clone, Copy, PartialEq)]
@@ -46,7 +47,9 @@ pub struct SymbolSearch {
     cursor: usize,
     /// The arrow keys moved the highlight since the query changed.
     moved: bool,
-    pub(crate) filter: Option<AssetKind>,
+    pub(crate) filter: SearchFilter,
+    /// The filter as last kept by the app (None until read from it).
+    kept: Option<SearchFilter>,
     selected: usize,
     focused: bool,
     /// Prices for rows the feed doesn't follow: id → (last, previous close).
@@ -60,7 +63,7 @@ pub struct SymbolSearch {
 /// Rows from the top whose prices are fetched.
 const PEEK_ROWS: usize = 14;
 /// The kind-and-exchange column's width, and the day change's.
-const TAG_W: f32 = 124.0;
+const TAG_W: f32 = 140.0;
 const CHANGE_W: f32 = 64.0;
 
 /// How long Enter waits for the network's matches (seconds).
@@ -76,6 +79,138 @@ const FILTERS: [(&str, Option<AssetKind>); 8] = [
     (nt!("Futures"), Some(AssetKind::Futures)),
     (nt!("Commodities"), Some(AssetKind::Commodity)),
 ];
+
+use AssetKind::{Commodity, Crypto, Forex, Fund, Stock};
+
+/// The exchanges the filter offers: id prefix, name, and the kinds they
+/// list. Indices and futures come from too many places to pick between.
+const VENUES: [(&str, &str, &[AssetKind]); 18] = [
+    ("BINANCE", "Binance", &[Crypto]),
+    ("BYBIT", "Bybit", &[Crypto]),
+    ("OKX", "OKX", &[Crypto]),
+    ("COINBASE", "Coinbase", &[Crypto]),
+    ("KRAKEN", "Kraken", &[Crypto]),
+    ("HYPERLIQUID", "Hyperliquid", &[Crypto]),
+    ("NASDAQ", "NASDAQ", &[Stock, Fund]),
+    ("NYSE", "NYSE", &[Stock, Fund]),
+    ("AMEX", "AMEX", &[Stock, Fund]),
+    ("NSE", "NSE", &[Stock, Fund]),
+    ("BSE", "BSE", &[Stock, Fund]),
+    (opentern_core::b3::EXCHANGE, "B3", &[Stock, Fund]),
+    ("FX", "FX", &[Forex]),
+    ("OANDA", "OANDA", &[Forex, Commodity]),
+    ("COMEX", "COMEX", &[Commodity]),
+    ("NYMEX", "NYMEX", &[Commodity]),
+    ("CBOT", "CBOT", &[Commodity]),
+    ("ICEUS", "ICE US", &[Commodity]),
+];
+
+/// The exchanges to pick from under `kind` (all of them for All).
+fn venues(
+    kind: Option<AssetKind>,
+) -> impl Iterator<Item = &'static (&'static str, &'static str, &'static [AssetKind])> {
+    VENUES.iter().filter(move |v| kind.is_none_or(|k| v.2.contains(&k)))
+}
+
+fn venue_name(id: &str) -> &str {
+    VENUES.iter().find(|v| v.0 == id).map_or(id, |v| v.1)
+}
+
+/// Spot or perpetual: a choice for coins only.
+fn has_types(kind: Option<AssetKind>) -> bool {
+    kind.is_none_or(|k| k == Crypto)
+}
+
+/// What's left of the filter once its kind is `kind`: an exchange or a
+/// type that doesn't go with it is dropped.
+fn fit(f: &mut SearchFilter) {
+    let kind = f.kind;
+    f.exchanges.retain(|e| venues(kind).any(|v| v.0 == e));
+    if !has_types(f.kind) {
+        f.perp = None;
+    }
+}
+
+const TYPES: [(Option<bool>, &str); 3] = [
+    (None, nt!("All types")),
+    (Some(false), nt!("Spot")),
+    (Some(true), nt!("Perpetual")),
+];
+
+/// A filter's dropdown: what it's set to and a caret. `width` keeps it
+/// one size whatever it shows.
+fn filter_chip(ui: &mut Ui, t: &Theme, label: &str, width: f32) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(vec2(width, 32.0), Sense::click());
+    let hover = motion::toggle(ui.ctx(), resp.id.with("h"), resp.hovered(), motion::MICRO);
+    if ui.is_rect_visible(rect) {
+        let p = ui.painter();
+        p.rect(
+            rect,
+            CornerRadius::same(8),
+            motion::lerp_color(t.field(), t.hovered(t.field()), hover),
+            egui::Stroke::new(1.0, t.edge()),
+            egui::StrokeKind::Inside,
+        );
+        let fg = t.text2.lerp_to_gamma(t.text, hover * 0.5);
+        let font = theme::medium(12.5);
+        let text = crate::format::elide_to(p, label, &font, width - 40.0);
+        p.text(
+            pos2(rect.left() + 12.0, rect.center().y),
+            Align2::LEFT_CENTER,
+            text,
+            font,
+            fg,
+        );
+        p.text(
+            pos2(rect.right() - 14.0, rect.center().y),
+            Align2::CENTER_CENTER,
+            crate::icons::ph::CARET_DOWN,
+            theme::regular(12.0),
+            fg,
+        );
+    }
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// The tags row's height, with the gap above it.
+const TAGS_H: f32 = 32.0;
+
+/// A picked filter as a tag: its name on the accent wash and a × that
+/// takes it off. True when the × was clicked.
+fn filter_tag(ui: &mut Ui, t: &Theme, label: &str) -> bool {
+    let font = theme::medium(12.0);
+    let g = ui.painter().layout_no_wrap(label.to_string(), font, t.accent_ink());
+    let (rect, resp) = ui.allocate_exact_size(vec2(g.size().x + 40.0, 26.0), Sense::hover());
+    let x_rect = egui::Rect::from_center_size(pos2(rect.right() - 14.0, rect.center().y), vec2(20.0, 20.0));
+    let x = ui
+        .interact(x_rect, resp.id.with("x"), Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    if ui.is_rect_visible(rect) {
+        let p = ui.painter();
+        p.rect(
+            rect,
+            CornerRadius::same(7),
+            t.accent_soft(),
+            egui::Stroke::new(1.0, t.accent_edge()),
+            egui::StrokeKind::Inside,
+        );
+        p.galley(
+            pos2(rect.left() + 10.0, rect.center().y - g.size().y / 2.0),
+            g,
+            t.accent_ink(),
+        );
+        let h = motion::hover(&x);
+        p.circle_filled(x_rect.center(), 8.0, motion::with_alpha(t.accent_ink(), 0.15 * h));
+        p.text(
+            x_rect.center(),
+            Align2::CENTER_CENTER,
+            crate::icons::ph::X,
+            theme::regular(11.0),
+            t.accent_ink(),
+        );
+    }
+    x.clicked()
+}
 
 /// In a formula, the term the cursor (a char index) is in, with what's
 /// before and after it: "BTC|USDT/ETHUSDT" gives ("", "BTCUSDT", "/ETHUSDT").
@@ -137,7 +272,8 @@ impl SymbolSearch {
             cursor_to: None,
             cursor: query.chars().count(),
             moved: false,
-            filter: None,
+            filter: SearchFilter::default(),
+            kept: None,
             selected: 0,
             focused: false,
             peek: Default::default(),
@@ -194,12 +330,16 @@ impl SymbolSearch {
                     i.consume_key(egui::Modifiers::NONE, Key::Enter),
                 )
             });
+            // The filter last used, kept between searches and runs.
+            if self.kept.is_none() {
+                self.filter = app.search_filter();
+                self.kept = Some(self.filter.clone());
+            }
             // Tab and Shift+Tab step through the kinds.
             if tab || back {
-                let at = FILTERS.iter().position(|(_, f)| *f == self.filter).unwrap_or(0);
+                let at = FILTERS.iter().position(|(_, f)| *f == self.filter.kind).unwrap_or(0);
                 let n = FILTERS.len();
-                self.filter = FILTERS[if tab { (at + 1) % n } else { (at + n - 1) % n }].1;
-                self.selected = 0;
+                self.filter.kind = FILTERS[if tab { (at + 1) % n } else { (at + n - 1) % n }].1;
             }
             let r = ui.add(
                 crate::widgets::field(&mut self.query)
@@ -239,9 +379,10 @@ impl SymbolSearch {
             // A new search when the text changes, or the cursor moves to
             // another term of a formula.
             let ask = format!(
-                "{}\u{0}{}",
+                "{}\u{0}{}\u{0}{:?}",
                 self.query,
-                completing.as_ref().map(|c| c.1.as_str()).unwrap_or("")
+                completing.as_ref().map(|c| c.1.as_str()).unwrap_or(""),
+                self.filter
             );
             if self.sent.as_deref() != Some(ask.as_str()) {
                 self.seq += 1;
@@ -250,7 +391,7 @@ impl SymbolSearch {
                 self.enter_pending = false;
                 // Mid-formula, search for the term being typed.
                 let what = completing.as_ref().map(|c| c.1.as_str()).unwrap_or(&self.query);
-                app.search(self.seq, what);
+                app.search(self.seq, what, &self.filter);
                 // Mid-formula with a term started, Enter takes the first match;
                 // otherwise the formula itself.
                 self.selected = usize::from(
@@ -290,9 +431,12 @@ impl SymbolSearch {
                 });
                 ui.add_space(4.0);
             }
-            let opts: Vec<(Option<AssetKind>, &str)> = FILTERS.iter().map(|(l, f)| (*f, tr(l))).collect();
-            if crate::widgets::segmented(ui, t, &mut self.filter, &opts) {
+            let tags_h = self.filters_row(ui, t, app);
+            fit(&mut self.filter);
+            if self.kept.as_ref() != Some(&self.filter) {
                 self.selected = 0;
+                app.set_search_filter(&self.filter);
+                self.kept = Some(self.filter.clone());
             }
             ui.add_space(6.0);
             // Mid-formula: the formula so far (if it reads), then symbols to
@@ -306,10 +450,11 @@ impl SymbolSearch {
             }
             // Nothing typed: each tab shows its recent picks (the starter
             // list until there are some).
-            let recents: Vec<Symbol> = if self.query.trim().is_empty() {
+            // With an exchange picked, its own list instead.
+            let recents: Vec<Symbol> = if self.query.trim().is_empty() && self.filter.exchanges.is_empty() {
                 app.recent_symbols()
                     .iter()
-                    .filter(|s| self.filter.is_none_or(|f| s.kind == f))
+                    .filter(|s| self.filter.admits(s))
                     .cloned()
                     .collect()
             } else {
@@ -357,7 +502,7 @@ impl SymbolSearch {
             } else {
                 &recents
             };
-            for s in source.iter().filter(|s| self.filter.is_none_or(|f| s.kind == f)) {
+            for s in source.iter().filter(|s| self.filter.admits(s)) {
                 if completing.is_some() && opentern_data::expr::is_expr(&s.id) {
                     continue;
                 }
@@ -448,15 +593,24 @@ impl SymbolSearch {
             let starring = self.purpose != Pick::Watchlist;
             let mut star_row: Option<usize> = star_key.then_some(self.selected);
             // A fixed height: the dialog doesn't jump as results come and go, and
-            // a short list is never clipped by last frame's size.
+            // a short list is never clipped by last frame's size. Tags take
+            // their room from the list, so the dialog keeps its size.
+            let list_h = (380.0 - tags_h).max(200.0);
             egui::ScrollArea::vertical()
                 .auto_shrink([false; 2])
-                .min_scrolled_height(380.0)
-                .max_height(380.0)
+                .min_scrolled_height(list_h)
+                .max_height(list_h)
                 .show(ui, |ui| {
                     if shown.is_empty() {
                         ui.add_space(12.0);
                         ui.label(egui::RichText::new(tr("No symbols match.")).color(t.text3));
+                        // A kept filter can hide what's typed.
+                        if !self.filter.is_empty() {
+                            ui.add_space(6.0);
+                            if crate::widgets::text_link(ui, t, tr("Clear filters")).clicked() {
+                                self.filter = SearchFilter::default();
+                            }
+                        }
                     }
                     for (i, row) in shown.iter().enumerate() {
                         let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::click());
@@ -617,6 +771,173 @@ impl SymbolSearch {
             done = Done::Close;
         }
         done
+    }
+}
+
+impl SymbolSearch {
+    /// The kinds as tabs, then the exchanges and (for coins) the type as
+    /// dropdowns: on the same row when they fit, else under it. What's
+    /// picked shows below as tags, each with a × to take it off. Returns
+    /// the height the tags took.
+    fn filters_row(&mut self, ui: &mut Ui, t: &Theme, app: &mut App) -> f32 {
+        let opts: Vec<(Option<AssetKind>, &str)> = FILTERS.iter().map(|(l, f)| (*f, tr(l))).collect();
+        let all_ex = tr("All exchanges");
+        let chip_font = theme::medium(12.5);
+        // Each dropdown as wide as its longest label, so nothing shifts.
+        let n = VENUES.len();
+        let many = trf!("{n} exchanges");
+        let ex_w = crate::widgets::widest(
+            ui,
+            chip_font.clone(),
+            VENUES.iter().map(|v| v.1).chain([all_ex, many.as_str()]),
+        ) + 40.0;
+        let ty_w = crate::widgets::widest(ui, chip_font.clone(), TYPES.iter().map(|(_, l)| tr(l))) + 40.0;
+        let chips_w = ex_w + ty_w + 8.0;
+        // The tabs at their tightest (`segmented_within`'s least padding).
+        let tabs_w = opts
+            .iter()
+            .map(|o| crate::widgets::widest(ui, chip_font.clone(), [o.1]) + 12.0)
+            .sum::<f32>()
+            + 6.0;
+        let avail = ui.available_width();
+        let one_row = tabs_w + 16.0 + chips_w <= avail;
+        let mut kind = self.filter.kind;
+        let mut chips = |ui: &mut Ui, this: &mut Self| {
+            let kind = this.filter.kind;
+            if venues(kind).count() > 1 {
+                let picked = &this.filter.exchanges;
+                let label = match picked.len() {
+                    0 => all_ex.to_string(),
+                    1 => venue_name(&picked[0]).to_string(),
+                    n => trf!("{n} exchanges"),
+                };
+                let resp = filter_chip(ui, t, &label, ex_w);
+                app.still_open(ui, &resp, "search-exchange");
+                // Several can be picked: it stays open until clicked away.
+                egui::Popup::menu(&resp)
+                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                    .show(|ui| {
+                        // A fixed width: menu rows take all that's offered.
+                        let w = ex_w.max(190.0);
+                        ui.set_width(w);
+                        ui.spacing_mut().item_spacing.y = 0.0;
+                        // A box's edge shows on the menu's surface.
+                        ui.visuals_mut().widgets.inactive.bg_stroke = egui::Stroke::new(1.0, t.text3);
+                        egui::ScrollArea::vertical().max_height(340.0).show(ui, |ui| {
+                            let none = this.filter.exchanges.is_empty();
+                            if crate::widgets::menu_item(ui, t, None, all_ex, "", none).clicked() {
+                                this.filter.exchanges.clear();
+                            }
+                            let mut group: Option<AssetKind> = None;
+                            for v in venues(kind) {
+                                // Under All, each kind's exchanges under its name.
+                                let first = v.2[0];
+                                if kind.is_none() && group != Some(first) && !v.2.iter().any(|k| Some(*k) == group) {
+                                    group = Some(first);
+                                    crate::widgets::menu_rule(ui, t);
+                                    let name = FILTERS.iter().find(|f| f.1 == Some(first)).map_or("", |f| f.0);
+                                    crate::widgets::menu_heading(ui, t, tr(name));
+                                }
+                                let mut on = this.filter.exchanges.iter().any(|e| e == v.0);
+                                ui.horizontal(|ui| {
+                                    ui.set_min_height(30.0);
+                                    ui.add_space(8.0);
+                                    if crate::widgets::checkbox(ui, &mut on, v.1).changed() {
+                                        if on {
+                                            this.filter.exchanges.push(v.0.to_string());
+                                        } else {
+                                            this.filter.exchanges.retain(|e| e != v.0);
+                                        }
+                                    }
+                                });
+                            }
+                        });
+                    });
+            }
+            if has_types(kind) {
+                let label = TYPES.iter().find(|x| x.0 == this.filter.perp).map_or("", |x| tr(x.1));
+                let resp = filter_chip(ui, t, label, ty_w);
+                app.still_open(ui, &resp, "search-type");
+                // Under the dropdown's right edge: the dialog's last control.
+                egui::Popup::menu(&resp).align(egui::RectAlign::BOTTOM_END).show(|ui| {
+                    ui.set_width(ty_w.max(150.0));
+                    for (v, l) in TYPES {
+                        if crate::widgets::menu_item(ui, t, None, tr(l), "", this.filter.perp == v).clicked() {
+                            this.filter.perp = v;
+                        }
+                    }
+                });
+            }
+        };
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 8.0;
+            let max = if one_row { avail - chips_w - 16.0 } else { avail };
+            crate::widgets::segmented_within(ui, t, &mut kind, &opts, max);
+            if one_row {
+                // The dropdowns at the row's end, the type always last.
+                let used = ui.min_rect().width();
+                let shown =
+                    if venues(kind).count() > 1 { ex_w } else { 0.0 } + if has_types(kind) { ty_w + 8.0 } else { 0.0 };
+                ui.add_space((avail - used - shown - 8.0).max(0.0));
+                self.filter.kind = kind;
+                fit(&mut self.filter);
+                chips(ui, self);
+            }
+        });
+        if !one_row {
+            self.filter.kind = kind;
+            fit(&mut self.filter);
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 8.0;
+                chips(ui, self);
+            });
+        }
+        self.tags(ui, t)
+    }
+
+    /// What's picked, as tags under the tabs (exchanges in the order
+    /// picked, then the type), and "Clear all" for two or more. Returns
+    /// the height they took (they wrap onto more rows when many).
+    fn tags(&mut self, ui: &mut Ui, t: &Theme) -> f32 {
+        if !self.has_tags() {
+            return 0.0;
+        }
+        ui.add_space(TAGS_H - 26.0);
+        let r = ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
+            let mut off: Option<String> = None;
+            let mut perp_off = false;
+            let n = self.filter.exchanges.len() + usize::from(self.filter.perp.is_some());
+            for e in &self.filter.exchanges {
+                if filter_tag(ui, t, venue_name(e)) {
+                    off = Some(e.clone());
+                }
+            }
+            if let Some(p) = self.filter.perp
+                && filter_tag(ui, t, tr(if p { "Perpetual" } else { "Spot" }))
+            {
+                perp_off = true;
+            }
+            if n >= 2 {
+                ui.add_space(4.0);
+                if crate::widgets::text_link(ui, t, tr("Clear all")).clicked() {
+                    self.filter.exchanges.clear();
+                    self.filter.perp = None;
+                }
+            }
+            if let Some(e) = off {
+                self.filter.exchanges.retain(|x| *x != e);
+            }
+            if perp_off {
+                self.filter.perp = None;
+            }
+        });
+        TAGS_H - 26.0 + r.response.rect.height()
+    }
+
+    fn has_tags(&self) -> bool {
+        !self.filter.exchanges.is_empty() || self.filter.perp.is_some()
     }
 }
 

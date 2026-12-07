@@ -750,6 +750,7 @@ impl App {
         self.hub.send(opentern_data::Request::Search {
             seq,
             query: q.to_string(),
+            filter: Default::default(),
         });
         self.claude.pending.push(Pending {
             chat,
