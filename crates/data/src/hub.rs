@@ -2466,7 +2466,8 @@ mod tests {
     /// A slow source (Yahoo taking seconds to answer) holds up no streamed
     /// price: each is handed on as it comes, formulas mixing the two follow
     /// both, the worker stops at once when told to, and a source still
-    /// busy then sends nothing after (issue #52).
+    /// busy then sends nothing after (issue #52). Waits on events, not on
+    /// timings, so a slow machine can't fail it.
     #[test]
     fn a_slow_source_holds_up_no_streamed_price() {
         let (etx, erx) = unbounded();
@@ -2483,26 +2484,26 @@ mod tests {
         }));
         let (tx, rx) = unbounded();
         // A stream ticking every 10 ms…
+        let ticking = Arc::new(AtomicBool::new(true));
         let ticker = {
-            let (tx, stopped) = (tx.clone(), stopped.clone());
+            let (tx, ticking) = (tx.clone(), ticking.clone());
             std::thread::spawn(move || {
                 let mut p = 100.0;
-                while !stopped.load(Ordering::Relaxed) {
+                while ticking.load(Ordering::Relaxed) {
                     let _ = tx.send(("BINANCE:BTCUSDT".to_string(), p, 99.0));
                     p += 1.0;
                     std::thread::sleep(Duration::from_millis(10));
                 }
             })
         };
-        // …and a poll whose answer takes 2 s.
+        // …and a poll stuck on its reply until `answer` lets it go.
+        let (answer, answered) = unbounded::<f64>();
         let slow = {
             let q = q.clone();
             std::thread::spawn(move || {
-                std::thread::sleep(Duration::from_millis(2000));
-                lock(&q).send("NASDAQ:AAPL".into(), 200.0, 190.0);
-                std::thread::sleep(Duration::from_millis(1500));
-                // Answered after the worker stopped: not sent.
-                lock(&q).send("NASDAQ:AAPL".into(), 1.0, 1.0);
+                for price in answered {
+                    lock(&q).send("NASDAQ:AAPL".into(), price, 190.0);
+                }
             })
         };
         let (ctx, crx) = unbounded();
@@ -2512,39 +2513,58 @@ mod tests {
                 hand_on(&q, &rx, &mut || crx.try_iter().any(|c| matches!(c, Cmd::Stop)));
             })
         };
-        let quotes = |erx: &Receiver<Event>| -> Vec<(String, f64)> {
-            erx.try_iter()
-                .filter_map(|e| match e {
-                    Event::Quote { id, last, .. } => Some((id, last)),
-                    _ => None,
-                })
-                .collect()
-        };
-        std::thread::sleep(Duration::from_millis(1000));
-        let early = quotes(&erx);
-        let btc = early.iter().filter(|(id, _)| id == "BINANCE:BTCUSDT").count();
-        assert!(btc >= 40, "only {btc} streamed prices in the first second");
-        assert!(early.iter().all(|(id, _)| id == "BINANCE:BTCUSDT"), "{early:?}");
-        std::thread::sleep(Duration::from_millis(1600));
-        let later = quotes(&erx);
-        assert!(later.iter().filter(|(id, _)| id == "BINANCE:BTCUSDT").count() >= 40);
-        assert!(later.contains(&("NASDAQ:AAPL".to_string(), 200.0)), "{later:?}");
-        // The formula follows both legs: its last value is the last BTC
-        // price over AAPL's.
-        let last_btc = later.iter().rev().find(|(id, _)| id == "BINANCE:BTCUSDT").unwrap().1;
-        let last_f = later.iter().rev().find(|(id, _)| id == "F").unwrap().1;
-        assert!((last_f - last_btc / 200.0).abs() < 1e-9, "{last_f} vs {last_btc} / 200");
-        // Told to stop: it does within a moment, and the worker's flag
-        // (`StopOnDrop`) silences the sources still running.
-        let asked = Instant::now();
-        ctx.send(Cmd::Stop).unwrap();
-        main.join().unwrap();
-        assert!(asked.elapsed() < Duration::from_millis(500), "{:?}", asked.elapsed());
-        drop(StopOnDrop(stopped.clone()));
-        let _ = quotes(&erx);
-        slow.join().unwrap();
+        // Takes quotes until `done` (20 s at most: a slow machine is fine).
+        fn wait_for(
+            erx: &Receiver<Event>,
+            seen: &mut Vec<(String, f64)>,
+            what: &str,
+            done: &dyn Fn(&[(String, f64)]) -> bool,
+        ) {
+            let deadline = Instant::now() + Duration::from_secs(20);
+            while !done(seen) {
+                assert!(Instant::now() < deadline, "{what}: {seen:?}");
+                if let Ok(Event::Quote { id, last, .. }) = erx.recv_timeout(Duration::from_millis(50)) {
+                    seen.push((id, last));
+                }
+            }
+        }
+        let mut seen: Vec<(String, f64)> = Vec::new();
+        let count = |v: &[(String, f64)], id: &str| v.iter().filter(|(i, _)| i == id).count();
+        // While the poll is stuck, streamed prices keep coming.
+        wait_for(&erx, &mut seen, "streamed prices while the poll waits", &|v| {
+            count(v, "BINANCE:BTCUSDT") >= 20
+        });
+        assert_eq!(count(&seen, "NASDAQ:AAPL"), 0);
+        // Its answer comes in, and the formula follows both legs.
+        answer.send(200.0).unwrap();
+        wait_for(&erx, &mut seen, "the poll's answer", &|v| count(v, "NASDAQ:AAPL") == 1);
+        let at = seen.len();
+        wait_for(&erx, &mut seen, "the formula", &|v| {
+            v[at..].iter().any(|(i, _)| i == "F")
+        });
+        ticking.store(false, Ordering::Relaxed);
         ticker.join().unwrap();
-        assert!(quotes(&erx).is_empty(), "sent after the worker stopped");
+        // Everything the stream sent is handed on: the last formula is the
+        // last BTC price over AAPL's.
+        std::thread::sleep(Duration::from_millis(300));
+        seen.extend(erx.try_iter().filter_map(|e| match e {
+            Event::Quote { id, last, .. } => Some((id, last)),
+            _ => None,
+        }));
+        let last = |id: &str| seen.iter().rev().find(|(i, _)| i == id).unwrap().1;
+        let (btc, f) = (last("BINANCE:BTCUSDT"), last("F"));
+        assert!((f - btc / 200.0).abs() < 1e-9, "{f} vs {btc} / 200");
+        // Told to stop, it does (it looks at least every 200 ms).
+        ctx.send(Cmd::Stop).unwrap();
+        let asked = Instant::now();
+        main.join().unwrap();
+        assert!(asked.elapsed() < Duration::from_secs(5), "{:?}", asked.elapsed());
+        // The worker's flag silences a source still busy when it stopped.
+        drop(StopOnDrop(stopped.clone()));
+        answer.send(1.0).unwrap();
+        drop(answer);
+        slow.join().unwrap();
+        assert!(erx.try_iter().next().is_none(), "sent after the worker stopped");
     }
 
     /// A cached bar stamped ahead of this computer's clock is up to date,
