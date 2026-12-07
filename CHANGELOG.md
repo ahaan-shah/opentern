@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.18 (2026-12-07)
+
+Alert sounds of their own, sending to a nearby device without a code, filters in symbol search, a bar magnifier for strategies, and four more places where strategies and scripts match TradingView.
 
 ### New
 - **Alert sounds of their own.** Opentern now plays alert sounds itself, so Sound works even with Notification off. Pick from six tones (Chime, Marimba and Harp are calm; Ping, Beep and Alarm are plain), how many times it plays (**Until I stop it** by default) and the volume, in the new **Settings → Notifications**, and give any alert its own tone in its dialog. While an alert rings, its notification in the app stays up: close it to stop the sound, or press mute to keep it on screen in silence. With Opentern closed, clearing the system notification (or pressing its Stop button) stops the sound. On macOS, clicking an alert's notification now opens Opentern rather than Finder. Thanks to the reporter of issue #44.
@@ -17,6 +19,7 @@
 - Notifications pop up in the top right corner of the window.
 - **Importing says what it's doing.** After **Import and restart** (or **Replace and restart**), a spinner shows "Saving a backup", then "Restarting", and the buttons stay off until the app restarts, so a second press can't start it again.
 - Watchlist flags have a new notched shape (in menus too), and a row's flag is bigger, inside the row's highlight.
+- On Linux, Opentern's icon is sharp in docks that pick the largest icon size (they showed a tiny one, blown up).
 
 ### Fixed
 - **Strategies and scripts match TradingView in four more places** (from issue #51):
@@ -28,6 +31,8 @@
 - **Alerts no longer fire on a late or old price.** A watchlist price that arrived after the chart had a newer one moved the chart back and could fire (and switch off) a price alert. A symbol on a chart now has one price everywhere, the chart's. Alerts also no longer fire on a chart's replay, or on the saved prices a chart or alert shows for a moment before the fresh ones come, and price alerts on a Heikin Ashi or Renko chart watch the traded price. Paper orders don't fill on replayed or saved prices either. Thanks to the reporter of issue #46.
 - **Pine's `ta.*` functions called in a loop** give the right values, as on TradingView: every pass of the loop works from the same bar, whether the length changes (`for length = 3 to 5`) or not (`ta.sma(close, 4)` in a loop, or in a function called there). Each pass used to count as a new bar, so the results were off and showed too early. Thanks to the author of pull request #47.
 - **Alerts while Opentern is closed:** the background helper kept checking only until the last active alert fired, then quit at once, cutting its sound short. It now waits until the sound is stopped, and an alert that rings until stopped always shows a notification to stop it with.
+- **Date range sync reaches a chart that loads later.** With Date range on, a chart whose bars came in after the sync had already run kept its own zoom until you scrolled the leading chart.
+- **Demo mode's prices agree across intervals.** Each interval of a demo symbol was its own made-up series, so a 1h chart and the watchlist could disagree by a lot, and a paper order could fill on the watchlist's price. They all end at the same price now.
 
 ## 0.3.17 (2026-12-06)
 

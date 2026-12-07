@@ -414,6 +414,9 @@ msgstr "Larmlinjer"
 msgid "Alert or line from the price scale"
 msgstr "Larm eller linje från prisskalan"
 
+msgid "Alert sounds of their own"
+msgstr "Egna larmljud"
+
 msgid "Alerts"
 msgstr "Larm"
 
@@ -784,6 +787,9 @@ msgstr "Stapelfärg"
 
 msgid "Bar magnifier"
 msgstr "Stapelförstorare"
+
+msgid "Bar magnifier for strategies"
+msgstr "Stapelförstorare för strategier"
 
 msgid "Bar replay"
 msgstr "Stapelrepris"
@@ -1344,6 +1350,9 @@ msgstr "Bara stängda staplar"
 #, message
 msgid "Closed {0}."
 msgstr "Stängde {0}."
+
+msgid "Closer to TradingView"
+msgstr "Närmare TradingView"
 
 msgid "Closes {0}"
 msgstr "Stänger {0}"
@@ -2414,6 +2423,9 @@ msgstr "Fyller order på tidigare staplar längs de mindre staplarna inuti dem, 
 
 msgid "Filter"
 msgstr "Filter"
+
+msgid "Filters in symbol search"
+msgstr "Filter i symbolsökningen"
 
 #, message
 msgid "Find files: {0}"
@@ -4616,9 +4628,15 @@ msgstr "Välj ett datum"
 msgid "Pick a symbol"
 msgstr "Välj en symbol"
 
+msgid "Pick a tone, how many times it plays and how loud in Settings → Notifications. It works even with notifications off, and closing the alert's card stops it."
+msgstr "Välj en ton, hur många gånger den spelas och hur högt i Inställningar → Aviseringar. Den hörs även med aviseringar avstängda, och att stänga larmets kort stoppar den."
+
 #, message
 msgid "Pick at least one input to optimize."
 msgstr "Välj minst en indata att optimera."
+
+msgid "Pick exchanges, and Spot or Perpetual for coins, beside the tabs. Search remembers them for next time."
+msgstr "Välj börser och, för kryptovalutor, Spot eller Perpetual, bredvid flikarna. Sökningen kommer ihåg dem till nästa gång."
 
 msgid "Pick the markets to follow"
 msgstr "Välj marknaderna du följer"
@@ -4631,6 +4649,9 @@ msgstr "Välj din agent"
 
 msgid "Pick your first chart"
 msgstr "Välj ditt första diagram"
+
+msgid "Pine functions in loops, one-cancels-the-other orders and Heikin Ashi fills match TradingView, and alerts no longer fire on a late price."
+msgstr "Pine-funktioner i loopar, order där den ena avbryter den andra och Heikin Ashi-fyllningar stämmer med TradingView, och larm utlöses inte längre på ett försenat pris."
 
 msgid "Pine inputs as on TradingView"
 msgstr "Pine-indata som i TradingView"
@@ -5583,6 +5604,9 @@ msgstr "Skicka ett testmeddelande"
 msgid "Send to"
 msgstr "Skicka till"
 
+msgid "Send to a nearby device"
+msgstr "Skicka till en enhet i närheten"
+
 msgid "Send to another device"
 msgstr "Skicka till en annan enhet"
 
@@ -5639,6 +5663,9 @@ msgstr "Inställningar"
 
 msgid "Settings → Drawings sets how new drawings look. Right-click the chart for a quick menu."
 msgstr "Inställningar → Ritningar bestämmer hur nya ritningar ser ut. Högerklicka på diagrammet för en snabbmeny."
+
+msgid "Settings → Export and import shows the Opentern apps near you. Pair once, then click one to send your workspace, no code needed."
+msgstr "Inställningar → Exportera och importera visar Opentern-apparna nära dig. Parkoppla en gång och klicka sedan på en för att skicka din arbetsyta, utan kod."
 
 msgid "Settings → Export and import → Import → Receive"
 msgstr "Inställningar → Exportera och importera → Importera → Ta emot"
@@ -6676,6 +6703,9 @@ msgstr "tis"
 msgid "Tuesday"
 msgstr "tisdag"
 
+msgid "Turn on Bar magnifier in a strategy's Properties and its stops and limits fill along the smaller bars inside each bar, as on TradingView."
+msgstr "Slå på Stapelförstorare i en strategis Egenskaper så fylls dess stoppar och limiter längs de mindre staplarna i varje stapel, som på TradingView."
+
 msgid "Turn on to trade from the ladder (paper only)"
 msgstr "Slå på för att handla från stegen (bara papper)"
 
@@ -7097,6 +7127,9 @@ msgstr "Nyheter"
 msgid "When Opentern is closed"
 msgstr "När Opentern är stängt"
 
+msgid "When a webhook, Telegram message or email doesn't go through, the alert's row says why until it works again."
+msgstr "När en webhook, ett Telegram-meddelande eller ett mejl inte går fram säger larmets rad varför tills det fungerar igen."
+
 msgid "When it's"
 msgstr "När det är"
 
@@ -7108,6 +7141,9 @@ msgstr "När du sparar en ritmall, kryssa i Behåll text så kommer texten tillb
 
 msgid "Whit Monday"
 msgstr "Annandag pingst"
+
+msgid "Why an alert didn't arrive"
+msgstr "Varför ett larm inte kom fram"
 
 msgid "Wick"
 msgstr "Veke"

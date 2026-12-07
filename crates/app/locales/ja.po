@@ -414,6 +414,9 @@ msgstr "アラートライン"
 msgid "Alert or line from the price scale"
 msgstr "価格スケールからアラートや水平線"
 
+msgid "Alert sounds of their own"
+msgstr "アラート独自のサウンド"
+
 msgid "Alerts"
 msgstr "アラート"
 
@@ -784,6 +787,9 @@ msgstr "バーの色"
 
 msgid "Bar magnifier"
 msgstr "バーマグニファイア"
+
+msgid "Bar magnifier for strategies"
+msgstr "ストラテジーのバーマグニファイア"
 
 msgid "Bar replay"
 msgstr "バーリプレイ"
@@ -1344,6 +1350,9 @@ msgstr "確定足のみ"
 #, message
 msgid "Closed {0}."
 msgstr "{0}を決済しました。"
+
+msgid "Closer to TradingView"
+msgstr "TradingView にさらに近く"
 
 msgid "Closes {0}"
 msgstr "{0}終了"
@@ -2414,6 +2423,9 @@ msgstr "過去のバーの注文を、その中の小さなバーに従って約
 
 msgid "Filter"
 msgstr "フィルター"
+
+msgid "Filters in symbol search"
+msgstr "銘柄検索のフィルター"
 
 #, message
 msgid "Find files: {0}"
@@ -4616,9 +4628,15 @@ msgstr "日付を選択"
 msgid "Pick a symbol"
 msgstr "シンボルを選択"
 
+msgid "Pick a tone, how many times it plays and how loud in Settings → Notifications. It works even with notifications off, and closing the alert's card stops it."
+msgstr "設定 → 通知で、音色、鳴らす回数、音量を選べます。通知がオフでも鳴り、アラートのカードを閉じると止まります。"
+
 #, message
 msgid "Pick at least one input to optimize."
 msgstr "最適化する入力を1つ以上選んでください。"
+
+msgid "Pick exchanges, and Spot or Perpetual for coins, beside the tabs. Search remembers them for next time."
+msgstr "タブの横で取引所を選び、暗号資産なら現物か無期限も選べます。検索は次回のために覚えておきます。"
 
 msgid "Pick the markets to follow"
 msgstr "フォローする市場を選択"
@@ -4631,6 +4649,9 @@ msgstr "エージェントを選択"
 
 msgid "Pick your first chart"
 msgstr "最初のチャートを選択"
+
+msgid "Pine functions in loops, one-cancels-the-other orders and Heikin Ashi fills match TradingView, and alerts no longer fire on a late price."
+msgstr "ループ内の Pine 関数、OCO 注文、平均足での約定が TradingView と一致し、遅れて届いた価格でアラートが発火することもなくなりました。"
 
 msgid "Pine inputs as on TradingView"
 msgstr "TradingView と同じ Pine の入力"
@@ -5583,6 +5604,9 @@ msgstr "テストメッセージを送信"
 msgid "Send to"
 msgstr "送信先"
 
+msgid "Send to a nearby device"
+msgstr "近くのデバイスに送信"
+
 msgid "Send to another device"
 msgstr "別のデバイスに送信"
 
@@ -5639,6 +5663,9 @@ msgstr "設定"
 
 msgid "Settings → Drawings sets how new drawings look. Right-click the chart for a quick menu."
 msgstr "設定 → 描画で新しい描画の見た目を決めます。チャートを右クリックするとメニューが開きます。"
+
+msgid "Settings → Export and import shows the Opentern apps near you. Pair once, then click one to send your workspace, no code needed."
+msgstr "設定 → エクスポートとインポートに、近くの Opentern アプリが表示されます。一度ペアリングすれば、クリックするだけでワークスペースを送れます。コードは不要です。"
 
 msgid "Settings → Export and import → Import → Receive"
 msgstr "設定 → エクスポートとインポート → インポート → 受信"
@@ -6676,6 +6703,9 @@ msgstr "火"
 msgid "Tuesday"
 msgstr "火曜日"
 
+msgid "Turn on Bar magnifier in a strategy's Properties and its stops and limits fill along the smaller bars inside each bar, as on TradingView."
+msgstr "ストラテジーのプロパティでバーマグニファイアをオンにすると、ストップや指値が各バーの中の小さいバーに沿って約定します。TradingView と同じです。"
+
 msgid "Turn on to trade from the ladder (paper only)"
 msgstr "オンにすると板から取引できます (ペーパーのみ)"
 
@@ -7097,6 +7127,9 @@ msgstr "新機能"
 msgid "When Opentern is closed"
 msgstr "Opentern終了時"
 
+msgid "When a webhook, Telegram message or email doesn't go through, the alert's row says why until it works again."
+msgstr "Webhook、Telegram メッセージ、メールが届かないと、アラートの行に理由が表示されます。再び届くまで表示されます。"
+
 msgid "When it's"
 msgstr "条件"
 
@@ -7108,6 +7141,9 @@ msgstr "描画テンプレートを保存するときに「テキストを保持
 
 msgid "Whit Monday"
 msgstr "聖霊降臨祭の月曜日"
+
+msgid "Why an alert didn't arrive"
+msgstr "アラートが届かなかった理由"
 
 msgid "Wick"
 msgstr "ヒゲ"

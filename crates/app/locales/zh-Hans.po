@@ -414,6 +414,9 @@ msgstr "警报线"
 msgid "Alert or line from the price scale"
 msgstr "从价格刻度添加警报或水平线"
 
+msgid "Alert sounds of their own"
+msgstr "警报专属提示音"
+
 msgid "Alerts"
 msgstr "警报"
 
@@ -784,6 +787,9 @@ msgstr "K线颜色"
 
 msgid "Bar magnifier"
 msgstr "K线放大器"
+
+msgid "Bar magnifier for strategies"
+msgstr "策略的K线放大器"
 
 msgid "Bar replay"
 msgstr "K 线回放"
@@ -1344,6 +1350,9 @@ msgstr "仅已收盘的 K 线"
 #, message
 msgid "Closed {0}."
 msgstr "已平仓 {0}。"
+
+msgid "Closer to TradingView"
+msgstr "更接近 TradingView"
 
 msgid "Closes {0}"
 msgstr "{0} 收市"
@@ -2414,6 +2423,9 @@ msgstr "在历史K线上按照其内部更小的K线成交订单，与 TradingVi
 
 msgid "Filter"
 msgstr "筛选"
+
+msgid "Filters in symbol search"
+msgstr "品种搜索中的筛选"
 
 #, message
 msgid "Find files: {0}"
@@ -4616,9 +4628,15 @@ msgstr "选择日期"
 msgid "Pick a symbol"
 msgstr "选择一个代码"
 
+msgid "Pick a tone, how many times it plays and how loud in Settings → Notifications. It works even with notifications off, and closing the alert's card stops it."
+msgstr "在 设置 → 通知 中选择提示音、播放次数和音量。即使关闭通知也会响，关闭警报卡片即可停止。"
+
 #, message
 msgid "Pick at least one input to optimize."
 msgstr "请至少选择一个要优化的参数。"
+
+msgid "Pick exchanges, and Spot or Perpetual for coins, beside the tabs. Search remembers them for next time."
+msgstr "在标签旁选择交易所，币种还可选现货或永续。搜索会记住它们，下次直接使用。"
 
 msgid "Pick the markets to follow"
 msgstr "选择要关注的市场"
@@ -4631,6 +4649,9 @@ msgstr "选择你的代理"
 
 msgid "Pick your first chart"
 msgstr "选择你的第一张图表"
+
+msgid "Pine functions in loops, one-cancels-the-other orders and Heikin Ashi fills match TradingView, and alerts no longer fire on a late price."
+msgstr "循环中的 Pine 函数、二择一委托单以及平均 K 线上的成交都与 TradingView 一致，警报也不再因迟到的价格而触发。"
 
 msgid "Pine inputs as on TradingView"
 msgstr "与 TradingView 一样的 Pine 输入"
@@ -5583,6 +5604,9 @@ msgstr "发送测试消息"
 msgid "Send to"
 msgstr "发送到"
 
+msgid "Send to a nearby device"
+msgstr "发送到附近的设备"
+
 msgid "Send to another device"
 msgstr "发送到另一台设备"
 
@@ -5639,6 +5663,9 @@ msgstr "设置"
 
 msgid "Settings → Drawings sets how new drawings look. Right-click the chart for a quick menu."
 msgstr "设置 → 绘图决定新绘图的样子。右键点击图表打开快捷菜单。"
+
+msgid "Settings → Export and import shows the Opentern apps near you. Pair once, then click one to send your workspace, no code needed."
+msgstr "设置 → 导出与导入 会显示你附近的 Opentern 应用。配对一次后，点击其中一个即可发送你的工作区，无需代码。"
 
 msgid "Settings → Export and import → Import → Receive"
 msgstr "设置 → 导出与导入 → 导入 → 接收"
@@ -6676,6 +6703,9 @@ msgstr "周二"
 msgid "Tuesday"
 msgstr "星期二"
 
+msgid "Turn on Bar magnifier in a strategy's Properties and its stops and limits fill along the smaller bars inside each bar, as on TradingView."
+msgstr "在策略的属性中打开K线放大器，它的止损和限价单会沿着每根K线内的更小K线成交，与 TradingView 相同。"
+
 msgid "Turn on to trade from the ladder (paper only)"
 msgstr "开启后可从价格阶梯交易（仅模拟）"
 
@@ -7097,6 +7127,9 @@ msgstr "新功能"
 msgid "When Opentern is closed"
 msgstr "Opentern 关闭时"
 
+msgid "When a webhook, Telegram message or email doesn't go through, the alert's row says why until it works again."
+msgstr "当 Webhook、Telegram 消息或邮件没有送达时，警报所在行会显示原因，直到恢复正常。"
+
 msgid "When it's"
 msgstr "条件"
 
@@ -7108,6 +7141,9 @@ msgstr "保存绘图模板时勾选“保留文字”，应用时文字也会一
 
 msgid "Whit Monday"
 msgstr "圣灵降临节星期一"
+
+msgid "Why an alert didn't arrive"
+msgstr "警报为何没有送达"
 
 msgid "Wick"
 msgstr "影线"

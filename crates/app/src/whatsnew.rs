@@ -33,6 +33,59 @@ pub struct Notes {
 /// changed and why it helps, not how it works.
 pub const RELEASES: &[Notes] = &[
     Notes {
+        version: "0.3.18",
+        items: &[
+            Item {
+                icon: ph::BELL_RINGING,
+                title: nt!("Alert sounds of their own"),
+                body: nt!(
+                    "Pick a tone, how many times it plays and how loud in Settings → Notifications. It works even with notifications off, and closing the alert's card stops it."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::DEVICES,
+                title: nt!("Send to a nearby device"),
+                body: nt!(
+                    "Settings → Export and import shows the Opentern apps near you. Pair once, then click one to send your workspace, no code needed."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::FUNNEL,
+                title: nt!("Filters in symbol search"),
+                body: nt!(
+                    "Pick exchanges, and Spot or Perpetual for coins, beside the tabs. Search remembers them for next time."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::MAGNIFYING_GLASS_PLUS,
+                title: nt!("Bar magnifier for strategies"),
+                body: nt!(
+                    "Turn on Bar magnifier in a strategy's Properties and its stops and limits fill along the smaller bars inside each bar, as on TradingView."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::WARNING_CIRCLE,
+                title: nt!("Why an alert didn't arrive"),
+                body: nt!(
+                    "When a webhook, Telegram message or email doesn't go through, the alert's row says why until it works again."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::CHECK_CIRCLE,
+                title: nt!("Closer to TradingView"),
+                body: nt!(
+                    "Pine functions in loops, one-cancels-the-other orders and Heikin Ashi fills match TradingView, and alerts no longer fire on a late price."
+                ),
+                image: None,
+            },
+        ],
+    },
+    Notes {
         version: "0.3.17",
         items: &[
             Item {

@@ -414,6 +414,9 @@ msgstr "Linhas de alertas"
 msgid "Alert or line from the price scale"
 msgstr "Alerta ou linha a partir da escala de preços"
 
+msgid "Alert sounds of their own"
+msgstr "Sons de alerta próprios"
+
 msgid "Alerts"
 msgstr "Alertas"
 
@@ -784,6 +787,9 @@ msgstr "Cor da barra"
 
 msgid "Bar magnifier"
 msgstr "Lupa de barras"
+
+msgid "Bar magnifier for strategies"
+msgstr "Lupa de barras para estratégias"
 
 msgid "Bar replay"
 msgstr "Replay de barras"
@@ -1344,6 +1350,9 @@ msgstr "Só barras fechadas"
 #, message
 msgid "Closed {0}."
 msgstr "{0} fechada."
+
+msgid "Closer to TradingView"
+msgstr "Mais perto do TradingView"
 
 msgid "Closes {0}"
 msgstr "Fecha {0}"
@@ -2414,6 +2423,9 @@ msgstr "Executa as ordens em barras passadas seguindo as barras menores dentro d
 
 msgid "Filter"
 msgstr "Filtrar"
+
+msgid "Filters in symbol search"
+msgstr "Filtros na busca de símbolos"
 
 #, message
 msgid "Find files: {0}"
@@ -4616,9 +4628,15 @@ msgstr "Escolher uma data"
 msgid "Pick a symbol"
 msgstr "Escolha um símbolo"
 
+msgid "Pick a tone, how many times it plays and how loud in Settings → Notifications. It works even with notifications off, and closing the alert's card stops it."
+msgstr "Escolha um toque, quantas vezes ele toca e o volume em Configurações → Notificações. Ele funciona mesmo com as notificações desligadas, e fechar o cartão do alerta o para."
+
 #, message
 msgid "Pick at least one input to optimize."
 msgstr "Escolha pelo menos um parâmetro para otimizar."
+
+msgid "Pick exchanges, and Spot or Perpetual for coins, beside the tabs. Search remembers them for next time."
+msgstr "Escolha bolsas e, para criptomoedas, Spot ou Perpétuo, ao lado das abas. A busca lembra deles para a próxima vez."
 
 msgid "Pick the markets to follow"
 msgstr "Escolha os mercados que você acompanha"
@@ -4631,6 +4649,9 @@ msgstr "Escolha seu agente"
 
 msgid "Pick your first chart"
 msgstr "Escolha seu primeiro gráfico"
+
+msgid "Pine functions in loops, one-cancels-the-other orders and Heikin Ashi fills match TradingView, and alerts no longer fire on a late price."
+msgstr "Funções do Pine em loops, ordens em que uma cancela a outra e execuções em Heikin Ashi batem com o TradingView, e os alertas não disparam mais com um preço atrasado."
 
 msgid "Pine inputs as on TradingView"
 msgstr "Entradas do Pine como no TradingView"
@@ -5583,6 +5604,9 @@ msgstr "Enviar uma mensagem de teste"
 msgid "Send to"
 msgstr "Enviar para"
 
+msgid "Send to a nearby device"
+msgstr "Enviar para um dispositivo próximo"
+
 msgid "Send to another device"
 msgstr "Enviar para outro dispositivo"
 
@@ -5639,6 +5663,9 @@ msgstr "Configurações"
 
 msgid "Settings → Drawings sets how new drawings look. Right-click the chart for a quick menu."
 msgstr "Configurações → Desenhos define a aparência dos novos desenhos. Clique com o botão direito no gráfico para um menu rápido."
+
+msgid "Settings → Export and import shows the Opentern apps near you. Pair once, then click one to send your workspace, no code needed."
+msgstr "Configurações → Exportar e importar mostra os apps do Opentern perto de você. Pareie uma vez e depois clique em um para enviar seu espaço de trabalho, sem código."
 
 msgid "Settings → Export and import → Import → Receive"
 msgstr "Configurações → Exportar e importar → Importar → Receber"
@@ -6676,6 +6703,9 @@ msgstr "ter"
 msgid "Tuesday"
 msgstr "terça-feira"
 
+msgid "Turn on Bar magnifier in a strategy's Properties and its stops and limits fill along the smaller bars inside each bar, as on TradingView."
+msgstr "Ative a Lupa de barras nas Propriedades de uma estratégia e seus stops e limites são executados ao longo das barras menores dentro de cada barra, como no TradingView."
+
 msgid "Turn on to trade from the ladder (paper only)"
 msgstr "Ligue para operar pela escada (só simulado)"
 
@@ -7097,6 +7127,9 @@ msgstr "Novidades"
 msgid "When Opentern is closed"
 msgstr "Quando o Opentern está fechado"
 
+msgid "When a webhook, Telegram message or email doesn't go through, the alert's row says why until it works again."
+msgstr "Quando um webhook, uma mensagem do Telegram ou um e-mail não é entregue, a linha do alerta diz o porquê até voltar a funcionar."
+
 msgid "When it's"
 msgstr "Quando estiver"
 
@@ -7108,6 +7141,9 @@ msgstr "Ao salvar um modelo de desenho, marque Manter texto e, ao aplicá-lo, o 
 
 msgid "Whit Monday"
 msgstr "Segunda-feira de Pentecostes"
+
+msgid "Why an alert didn't arrive"
+msgstr "Por que um alerta não chegou"
 
 msgid "Wick"
 msgstr "Pavio"

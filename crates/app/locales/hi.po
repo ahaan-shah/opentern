@@ -414,6 +414,9 @@ msgstr "अलर्ट रेखाएँ"
 msgid "Alert or line from the price scale"
 msgstr "प्राइस स्केल से अलर्ट या रेखा"
 
+msgid "Alert sounds of their own"
+msgstr "अलर्ट की अपनी ध्वनियाँ"
+
 msgid "Alerts"
 msgstr "अलर्ट"
 
@@ -784,6 +787,9 @@ msgstr "बार का रंग"
 
 msgid "Bar magnifier"
 msgstr "बार मैग्निफ़ायर"
+
+msgid "Bar magnifier for strategies"
+msgstr "रणनीतियों के लिए बार मैग्निफ़ायर"
 
 msgid "Bar replay"
 msgstr "बार रीप्ले"
@@ -1344,6 +1350,9 @@ msgstr "केवल बंद बार"
 #, message
 msgid "Closed {0}."
 msgstr "{0} बंद किया।"
+
+msgid "Closer to TradingView"
+msgstr "TradingView के और क़रीब"
 
 msgid "Closes {0}"
 msgstr "{0} पर बंद"
@@ -2414,6 +2423,9 @@ msgstr "पिछली बार पर ऑर्डर उनके अंद�
 
 msgid "Filter"
 msgstr "फ़िल्टर"
+
+msgid "Filters in symbol search"
+msgstr "सिंबल खोज में फ़िल्टर"
 
 #, message
 msgid "Find files: {0}"
@@ -4616,9 +4628,15 @@ msgstr "तारीख चुनें"
 msgid "Pick a symbol"
 msgstr "सिंबल चुनें"
 
+msgid "Pick a tone, how many times it plays and how loud in Settings → Notifications. It works even with notifications off, and closing the alert's card stops it."
+msgstr "सेटिंग्स → सूचनाएँ में एक टोन चुनें, वह कितनी बार बजे और कितनी तेज़। यह सूचनाएँ बंद होने पर भी बजती है, और अलर्ट का कार्ड बंद करने से रुक जाती है।"
+
 #, message
 msgid "Pick at least one input to optimize."
 msgstr "ऑप्टिमाइज़ के लिए कम से कम एक इनपुट चुनें।"
+
+msgid "Pick exchanges, and Spot or Perpetual for coins, beside the tabs. Search remembers them for next time."
+msgstr "टैब के पास एक्सचेंज चुनें, और कॉइन के लिए स्पॉट या परपेचुअल। खोज अगली बार के लिए इन्हें याद रखती है।"
 
 msgid "Pick the markets to follow"
 msgstr "जिन बाज़ारों पर नज़र रखनी है, चुनें"
@@ -4631,6 +4649,9 @@ msgstr "अपना एजेंट चुनें"
 
 msgid "Pick your first chart"
 msgstr "अपना पहला चार्ट चुनें"
+
+msgid "Pine functions in loops, one-cancels-the-other orders and Heikin Ashi fills match TradingView, and alerts no longer fire on a late price."
+msgstr "लूप में Pine फ़ंक्शन, एक-दूसरे को रद्द करने वाले ऑर्डर और हाइकिन आशी पर फ़िल TradingView से मेल खाते हैं, और अलर्ट अब देर से आई कीमत पर नहीं बजते।"
 
 msgid "Pine inputs as on TradingView"
 msgstr "TradingView जैसे Pine इनपुट"
@@ -5583,6 +5604,9 @@ msgstr "टेस्ट संदेश भेजें"
 msgid "Send to"
 msgstr "प्राप्तकर्ता"
 
+msgid "Send to a nearby device"
+msgstr "पास के डिवाइस पर भेजें"
+
 msgid "Send to another device"
 msgstr "दूसरे डिवाइस पर भेजें"
 
@@ -5639,6 +5663,9 @@ msgstr "सेटिंग्स"
 
 msgid "Settings → Drawings sets how new drawings look. Right-click the chart for a quick menu."
 msgstr "सेटिंग्स → ड्रॉइंग्स तय करती है कि नई ड्रॉइंग्स कैसी दिखें। जल्दी के मेन्यू के लिए चार्ट पर राइट-क्लिक करें।"
+
+msgid "Settings → Export and import shows the Opentern apps near you. Pair once, then click one to send your workspace, no code needed."
+msgstr "सेटिंग्स → निर्यात और आयात आपके पास के Opentern ऐप दिखाता है। एक बार जोड़ें, फिर अपना वर्कस्पेस भेजने के लिए किसी एक पर क्लिक करें, कोड की ज़रूरत नहीं।"
 
 msgid "Settings → Export and import → Import → Receive"
 msgstr "सेटिंग्स → निर्यात और आयात → आयात → प्राप्त करें"
@@ -6676,6 +6703,9 @@ msgstr "मंगल"
 msgid "Tuesday"
 msgstr "मंगलवार"
 
+msgid "Turn on Bar magnifier in a strategy's Properties and its stops and limits fill along the smaller bars inside each bar, as on TradingView."
+msgstr "किसी रणनीति के गुण में बार मैग्निफ़ायर चालू करें, और उसके स्टॉप और लिमिट हर बार के अंदर के छोटे बार के साथ भरते हैं, जैसे TradingView पर।"
+
 msgid "Turn on to trade from the ladder (paper only)"
 msgstr "लैडर से ट्रेड करने के लिए चालू करें (सिर्फ़ पेपर)"
 
@@ -7097,6 +7127,9 @@ msgstr "नया क्या है"
 msgid "When Opentern is closed"
 msgstr "जब Opentern बंद हो"
 
+msgid "When a webhook, Telegram message or email doesn't go through, the alert's row says why until it works again."
+msgstr "जब कोई वेबहुक, Telegram संदेश या ईमेल नहीं पहुँचता, तो अलर्ट की पंक्ति बताती है क्यों, जब तक वह फिर से काम न करे।"
+
 msgid "When it's"
 msgstr "जब यह"
 
@@ -7108,6 +7141,9 @@ msgstr "ड्रॉइंग टेम्पलेट सहेजते सम
 
 msgid "Whit Monday"
 msgstr "व्हिट सोमवार"
+
+msgid "Why an alert didn't arrive"
+msgstr "अलर्ट क्यों नहीं पहुँचा"
 
 msgid "Wick"
 msgstr "बत्ती"

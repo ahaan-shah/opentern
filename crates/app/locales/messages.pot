@@ -414,6 +414,9 @@ msgstr ""
 msgid "Alert or line from the price scale"
 msgstr ""
 
+msgid "Alert sounds of their own"
+msgstr ""
+
 msgid "Alerts"
 msgstr ""
 
@@ -783,6 +786,9 @@ msgid "Bar color"
 msgstr ""
 
 msgid "Bar magnifier"
+msgstr ""
+
+msgid "Bar magnifier for strategies"
 msgstr ""
 
 msgid "Bar replay"
@@ -1343,6 +1349,9 @@ msgstr ""
 
 #, message
 msgid "Closed {0}."
+msgstr ""
+
+msgid "Closer to TradingView"
 msgstr ""
 
 msgid "Closes {0}"
@@ -2413,6 +2422,9 @@ msgid "Fills orders on past bars along the smaller bars inside them, as TradingV
 msgstr ""
 
 msgid "Filter"
+msgstr ""
+
+msgid "Filters in symbol search"
 msgstr ""
 
 #, message
@@ -4616,8 +4628,14 @@ msgstr ""
 msgid "Pick a symbol"
 msgstr ""
 
+msgid "Pick a tone, how many times it plays and how loud in Settings → Notifications. It works even with notifications off, and closing the alert's card stops it."
+msgstr ""
+
 #, message
 msgid "Pick at least one input to optimize."
+msgstr ""
+
+msgid "Pick exchanges, and Spot or Perpetual for coins, beside the tabs. Search remembers them for next time."
 msgstr ""
 
 msgid "Pick the markets to follow"
@@ -4630,6 +4648,9 @@ msgid "Pick your agent"
 msgstr ""
 
 msgid "Pick your first chart"
+msgstr ""
+
+msgid "Pine functions in loops, one-cancels-the-other orders and Heikin Ashi fills match TradingView, and alerts no longer fire on a late price."
 msgstr ""
 
 msgid "Pine inputs as on TradingView"
@@ -5583,6 +5604,9 @@ msgstr ""
 msgid "Send to"
 msgstr ""
 
+msgid "Send to a nearby device"
+msgstr ""
+
 msgid "Send to another device"
 msgstr ""
 
@@ -5638,6 +5662,9 @@ msgid "Settings"
 msgstr ""
 
 msgid "Settings → Drawings sets how new drawings look. Right-click the chart for a quick menu."
+msgstr ""
+
+msgid "Settings → Export and import shows the Opentern apps near you. Pair once, then click one to send your workspace, no code needed."
 msgstr ""
 
 msgid "Settings → Export and import → Import → Receive"
@@ -6676,6 +6703,9 @@ msgstr ""
 msgid "Tuesday"
 msgstr ""
 
+msgid "Turn on Bar magnifier in a strategy's Properties and its stops and limits fill along the smaller bars inside each bar, as on TradingView."
+msgstr ""
+
 msgid "Turn on to trade from the ladder (paper only)"
 msgstr ""
 
@@ -7097,6 +7127,9 @@ msgstr ""
 msgid "When Opentern is closed"
 msgstr ""
 
+msgid "When a webhook, Telegram message or email doesn't go through, the alert's row says why until it works again."
+msgstr ""
+
 msgid "When it's"
 msgstr ""
 
@@ -7107,6 +7140,9 @@ msgid "When you save a drawing template, tick Keep text and applying it puts the
 msgstr ""
 
 msgid "Whit Monday"
+msgstr ""
+
+msgid "Why an alert didn't arrive"
 msgstr ""
 
 msgid "Wick"

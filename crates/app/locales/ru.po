@@ -414,6 +414,9 @@ msgstr "Линии оповещений"
 msgid "Alert or line from the price scale"
 msgstr "Оповещение или линия от ценовой шкалы"
 
+msgid "Alert sounds of their own"
+msgstr "Свои звуки оповещений"
+
 msgid "Alerts"
 msgstr "Оповещения"
 
@@ -784,6 +787,9 @@ msgstr "Цвет баров"
 
 msgid "Bar magnifier"
 msgstr "Увеличение баров"
+
+msgid "Bar magnifier for strategies"
+msgstr "Увеличение баров для стратегий"
 
 msgid "Bar replay"
 msgstr "Воспроизведение баров"
@@ -1344,6 +1350,9 @@ msgstr "Только закрытые бары"
 #, message
 msgid "Closed {0}."
 msgstr "{0}: закрыто."
+
+msgid "Closer to TradingView"
+msgstr "Ближе к TradingView"
 
 msgid "Closes {0}"
 msgstr "Закрытие в {0}"
@@ -2414,6 +2423,9 @@ msgstr "Исполняет ордера на прошлых барах по ме
 
 msgid "Filter"
 msgstr "Фильтр"
+
+msgid "Filters in symbol search"
+msgstr "Фильтры в поиске символа"
 
 #, message
 msgid "Find files: {0}"
@@ -4616,9 +4628,15 @@ msgstr "Выбрать дату"
 msgid "Pick a symbol"
 msgstr "Выберите символ"
 
+msgid "Pick a tone, how many times it plays and how loud in Settings → Notifications. It works even with notifications off, and closing the alert's card stops it."
+msgstr "Выберите звук, сколько раз он играет и его громкость в Настройки → Уведомления. Он звучит даже при выключенных уведомлениях, а закрытие карточки оповещения его останавливает."
+
 #, message
 msgid "Pick at least one input to optimize."
 msgstr "Выберите хотя бы один параметр для оптимизации."
+
+msgid "Pick exchanges, and Spot or Perpetual for coins, beside the tabs. Search remembers them for next time."
+msgstr "Выберите биржи, а для монет — Спот или Бессрочный, рядом с вкладками. Поиск запомнит их на следующий раз."
 
 msgid "Pick the markets to follow"
 msgstr "Выберите рынки для отслеживания"
@@ -4631,6 +4649,9 @@ msgstr "Выберите агента"
 
 msgid "Pick your first chart"
 msgstr "Выберите первый график"
+
+msgid "Pine functions in loops, one-cancels-the-other orders and Heikin Ashi fills match TradingView, and alerts no longer fire on a late price."
+msgstr "Функции Pine в циклах, ордера, где один отменяет другой, и исполнения на Хейкен-Аши совпадают с TradingView, а оповещения больше не срабатывают на запоздалой цене."
 
 msgid "Pine inputs as on TradingView"
 msgstr "Входные параметры Pine как в TradingView"
@@ -5583,6 +5604,9 @@ msgstr "Отправить тестовое сообщение"
 msgid "Send to"
 msgstr "Кому"
 
+msgid "Send to a nearby device"
+msgstr "Отправка на устройство рядом"
+
 msgid "Send to another device"
 msgstr "Отправить на другое устройство"
 
@@ -5639,6 +5663,9 @@ msgstr "Настройки"
 
 msgid "Settings → Drawings sets how new drawings look. Right-click the chart for a quick menu."
 msgstr "Настройки → Рисование задают вид новых рисунков. Правый клик по графику открывает быстрое меню."
+
+msgid "Settings → Export and import shows the Opentern apps near you. Pair once, then click one to send your workspace, no code needed."
+msgstr "Настройки → Экспорт и импорт показывает приложения Opentern рядом с вами. Свяжите их один раз, затем нажмите на одно, чтобы отправить рабочее пространство, без кода."
 
 msgid "Settings → Export and import → Import → Receive"
 msgstr "Настройки → Экспорт и импорт → Импорт → Получить"
@@ -6676,6 +6703,9 @@ msgstr "вт"
 msgid "Tuesday"
 msgstr "вторник"
 
+msgid "Turn on Bar magnifier in a strategy's Properties and its stops and limits fill along the smaller bars inside each bar, as on TradingView."
+msgstr "Включите Увеличение баров в Свойствах стратегии, и её стопы и лимиты исполняются по меньшим барам внутри каждого бара, как в TradingView."
+
 msgid "Turn on to trade from the ladder (paper only)"
 msgstr "Включите, чтобы торговать из стакана (только бумажная)"
 
@@ -7097,6 +7127,9 @@ msgstr "Что нового"
 msgid "When Opentern is closed"
 msgstr "Когда Opentern закрыт"
 
+msgid "When a webhook, Telegram message or email doesn't go through, the alert's row says why until it works again."
+msgstr "Если вебхук, сообщение в Telegram или письмо не доходит, в строке оповещения сказано почему, пока всё не заработает снова."
+
 msgid "When it's"
 msgstr "Когда"
 
@@ -7108,6 +7141,9 @@ msgstr "При сохранении шаблона рисунка отметьт
 
 msgid "Whit Monday"
 msgstr "Духов день"
+
+msgid "Why an alert didn't arrive"
+msgstr "Почему оповещение не дошло"
 
 msgid "Wick"
 msgstr "Тень"
