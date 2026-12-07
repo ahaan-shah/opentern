@@ -240,6 +240,19 @@ fn main() -> eframe::Result<()> {
         persistence_path: separate.then(|| dir.clone()),
         ..Default::default()
     };
+    // Keep native window controls, but let the workspace row occupy the
+    // titlebar instead of placing a second row below it. Other platforms
+    // and detached chart windows keep their normal decorations.
+    #[cfg(target_os = "macos")]
+    let options = eframe::NativeOptions {
+        viewport: options
+            .viewport
+            .with_fullsize_content_view(true)
+            .with_titlebar_shown(false)
+            .with_title_shown(false),
+        ..options
+    };
+
     let run = |options: eframe::NativeOptions| {
         let slot = slot.clone();
         let dir = dir.clone();

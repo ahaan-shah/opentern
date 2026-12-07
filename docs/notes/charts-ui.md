@@ -2,6 +2,15 @@
 
 Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
 
+## macOS workspace titlebar
+
+The main macOS viewport uses full-size content with a transparent titlebar and
+no drawn window title; native traffic lights remain. The existing 34-point workspace
+row reserves 80 points on the left while windowed (10 in fullscreen). Empty space
+after the new-workspace button starts native window dragging; pills still reorder.
+Other platforms and detached chart windows keep normal decorations. Native titlebar
+behavior needs macOS testing; headless workspace tests only cover egui interactions.
+
 ## Phase 4 (done): drawings, layouts, watchlists
 - 27 tools in TradingView's groups (lines, Fib/Gann, patterns, forecasting/measure,
   shapes, text, icons) with flyouts that remember the last tool; anchored by time and

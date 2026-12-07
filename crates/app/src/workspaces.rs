@@ -627,6 +627,18 @@ impl App {
                             if w::tool_button(ui, t, ph::PLUS, &tip, false, 24.0).clicked() {
                                 self.new_workspace();
                             }
+                            // Only the unused space moves the window; pills
+                            // retain their existing drag-to-reorder behavior.
+                            #[cfg(target_os = "macos")]
+                            {
+                                let (_, response) = ui.allocate_exact_size(
+                                    vec2((ui.clip_rect().right() - ui.cursor().left()).max(0.0), 24.0),
+                                    Sense::drag(),
+                                );
+                                if response.drag_started() {
+                                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
+                                }
+                            }
                             if reveal && let Some(r) = cur_rect {
                                 // With room for "+" after it, when it's the last.
                                 ui.scroll_to_rect(r.with_max_x(r.right() + 34.0), None);

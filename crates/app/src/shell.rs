@@ -213,11 +213,17 @@ impl App {
             .resizable(false)
             .show_separator_line(false)
             // The top bar's colour, so the two read as one band.
-            .frame(
-                egui::Frame::new()
-                    .fill(t.sidebar)
-                    .inner_margin(Margin::symmetric(10, 0)),
-            )
+            .frame(egui::Frame::new().fill(t.sidebar).inner_margin(Margin {
+                // Native macOS traffic lights remain above the content.
+                left: if cfg!(target_os = "macos") && !ui.ctx().input(|i| i.viewport().fullscreen.unwrap_or(false)) {
+                    80
+                } else {
+                    10
+                },
+                right: 10,
+                top: 0,
+                bottom: 0,
+            }))
             .show(ui, |ui| self.workspace_bar(ui, &t));
         egui::Panel::top("top-bar")
             .exact_size(TOP_H)

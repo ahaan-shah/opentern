@@ -8,6 +8,7 @@
 - **Send to a nearby device without a code.** Settings → Export and import → **Send to another device** now shows a radar of the Opentern apps near you. Click one and it's sent. The first time, open Import → **Receive** on the other device: both screens show the same four-digit code, you press **Trust** on one and **Pair** on the other, and from then on that device can send straight to this one whenever Opentern is open, with a popup showing what's in it to accept or decline. A stranger on your network sees nothing and can't reach Opentern at all, and **Findable by trusted devices** (with your trusted devices, under Import) turns it off. The six-digit code is still there: **Use an OTP instead**.
 
 ### Changed
+- **macOS workspace tabs** share the main window titlebar with the native window controls, leaving more vertical room for charts.
 - **Settings → Notifications** holds everything about alerts: the sound, what happens while Opentern is closed (moved from General) and the Telegram and email setup (moved out of the alert dialog, which keeps the on/off buttons).
 - Notifications pop up in the top right corner of the window.
 - **Importing says what it's doing.** After **Import and restart** (or **Replace and restart**), a spinner shows "Saving a backup", then "Restarting", and the buttons stay off until the app restarts, so a second press can't start it again.
