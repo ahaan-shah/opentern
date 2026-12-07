@@ -11,7 +11,7 @@ mod strategy;
 mod ta;
 
 pub(crate) use security::{Contexts, approx_ms, security};
-pub(crate) use ta::{Ta, replay};
+pub(crate) use ta::{Ta, again, replay};
 
 use crate::run::G;
 use crate::value::{self, V};

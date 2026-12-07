@@ -22,6 +22,21 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   every Python process starts with `CREATE_NO_WINDOW` (`python::hidden`): the app has
   no console, so Windows would give each one a window. `OPENTERN_PYTHON` still wins.
 
+## Calls in loops
+
+A loop runs the same call site several times on one bar; Pine treats it like a
+series, where only the bar's last value carries on. `G::loops` counts the loops
+being run, and inside one every stateful native (all but `math.random`, whose
+numbers must differ) goes through `natives::again`: its state is
+`Ta::Again(bar, start, now)`, and each pass starts from `start`, the state the
+bar began with. That covers fixed lengths, functions called in a loop and
+`while` loops (tests `calls_in_a_loop_*`, `a_loop_keeps_the_last_pass_of_each_bar`).
+Outside loops nothing is cloned.
+
+Dynamic-length window replay (PR #47) also records the last source input once
+per closed bar (`bar_no`), not once per call, and rebuilds on a same-bar repeat
+(tests `window_replay_*`).
+
 ## Phase 6 (done): Pine v1
 - Pine steps 1–2: v5/v6 syntax incl. `var`/`varip`, tuples, functions, `if`/`switch`
   values, `for`/`while`/`break`/`continue`, `a = 1, b = 2`, history `[n]` on anything;

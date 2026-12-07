@@ -20,12 +20,36 @@ pub(crate) enum Ta {
     K(u64, Box<Prim>),
     /// A window whose length changes: the inputs so far, to run a new
     /// length over.
-    Replay(Arc<VecDeque<Rec>>, Vec<i64>, Option<Box<Ta>>),
+    Replay(Arc<VecDeque<Rec>>, Vec<i64>, Option<Box<Ta>>, u32),
+    /// A call inside a loop, which can run more than once on a bar: the
+    /// bar it last ran on, the state that bar started with and the state
+    /// now.
+    Again(u32, Option<Box<Ta>>, Option<Box<Ta>>),
+}
+
+/// Runs a call that a loop can run several times on one bar. Each run
+/// starts from the state the bar began with, so only the bar's last run
+/// carries on to the next bar, as a series keeps only a bar's last value
+/// (`ta.sma(close, 4)` gives the same value on every pass of a loop).
+pub(crate) fn again<T>(bar: u32, st: &mut Option<Ta>, run: impl FnOnce(&mut Option<Ta>) -> T) -> T {
+    let (start, now) = match st.take() {
+        Some(Ta::Again(b, start, _)) if b == bar => (start.clone(), start),
+        Some(Ta::Again(_, _, now)) => (now.clone(), now),
+        other => {
+            let s = other.map(Box::new);
+            (s.clone(), s)
+        }
+    };
+    let mut work = now.map(|b| *b);
+    let r = run(&mut work);
+    *st = Some(Ta::Again(bar, start, work.map(Box::new)));
+    r
 }
 
 /// One bar's inputs to a window.
 #[derive(Clone, Debug)]
 pub(crate) struct Rec {
+    bar_no: u32,
     x: [f64; 3],
     bar: opentern_core::Bar,
 }
@@ -45,12 +69,19 @@ pub(crate) fn replay(def: &NatDef, g: &mut G, a: &[V], st: &mut Option<Ta>) -> R
     for (slot, k) in x.iter_mut().zip(&sources) {
         *slot = num(a, *k);
     }
-    let now = Rec { x, bar: g.bar() };
-    let (mut hist, had, mut inner) = match st.take() {
-        Some(Ta::Replay(h, l, i)) => (h, l, i.map(|b| *b)),
-        _ => (Arc::default(), Vec::new(), None),
+    let now = Rec {
+        bar_no: g.bar_no,
+        x,
+        bar: g.bar(),
     };
-    let r = if had == lens {
+    let (mut hist, had, mut inner, repeated) = match st.take() {
+        Some(Ta::Replay(h, l, i, bar_no)) => (h, l, i.map(|b| *b), bar_no == g.bar_no),
+        _ => (Arc::default(), Vec::new(), None, false),
+    };
+    // A loop can evaluate this call site several times on one bar. Its
+    // primitive already includes that bar, so replay only earlier bars
+    // before evaluating it again (even if the length did not change).
+    let r = if had == lens && !repeated {
         (def.f)(g, a, &mut inner)
     } else {
         inner = None;
@@ -59,7 +90,8 @@ pub(crate) fn replay(def: &NatDef, g: &mut G, a: &[V], st: &mut Option<Ta>) -> R
             .saturating_add(8);
         let skip = hist.len().saturating_sub(need);
         let mut args = a.to_vec();
-        for rec in hist.iter().skip(skip) {
+        let bar_no = g.bar_no;
+        for rec in hist.iter().skip(skip).filter(|rec| rec.bar_no != bar_no) {
             for (v, k) in rec.x.iter().zip(&sources) {
                 args[*k] = match arg(a, *k) {
                     _ if v.is_nan() => V::Na,
@@ -85,12 +117,16 @@ pub(crate) fn replay(def: &NatDef, g: &mut G, a: &[V], st: &mut Option<Ta>) -> R
     // shared history alone.
     if !g.forming {
         let h = Arc::make_mut(&mut hist);
+        // Keep the last input at this call site, once per closed bar.
+        if h.back().is_some_and(|rec| rec.bar_no == g.bar_no) {
+            h.pop_back();
+        }
         if h.len() == REPLAY {
             h.pop_front();
         }
         h.push_back(now);
     }
-    *st = Some(Ta::Replay(hist, lens, inner.map(Box::new)));
+    *st = Some(Ta::Replay(hist, lens, inner.map(Box::new), g.bar_no));
     r
 }
 
@@ -98,7 +134,12 @@ impl Ta {
     pub fn refs(&self, out: &mut Vec<u32>) {
         match self {
             Ta::Last(V::Ref(r)) => out.push(*r),
-            Ta::Replay(_, _, Some(t)) => t.refs(out),
+            Ta::Replay(_, _, Some(t), _) => t.refs(out),
+            Ta::Again(_, start, now) => {
+                for t in [start, now].into_iter().flatten() {
+                    t.refs(out);
+                }
+            }
             Ta::K(_, p) => {
                 if let Prim::Values(q, _) = &**p {
                     for v in q {
