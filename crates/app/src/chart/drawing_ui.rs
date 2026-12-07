@@ -47,18 +47,19 @@ pub struct Measure {
 }
 
 impl DrawUi {
-    /// A drawing is being placed or dragged, or a measure is under way.
     /// Shows a drawing as if it were being dragged by its body (for
     /// screenshots, `OPENTERN_STILL=position:drag`), until the next drag.
     pub fn hold_for_still(&mut self, id: u64, at: Anchor) {
         self.drag = Some((id, Part::Body, at));
     }
 
-    /// The drawing being dragged, while the button is down.
-    pub fn dragging(&self) -> Option<u64> {
-        self.drag.map(|(id, _, _)| id)
+    /// The drawing being moved whole (dragged by its body, not one of its
+    /// points), while the button is down.
+    pub fn dragging_body(&self) -> Option<u64> {
+        self.drag.and_then(|(id, part, _)| (part == Part::Body).then_some(id))
     }
 
+    /// A drawing is being placed or dragged, or a measure is under way.
     pub fn busy(&self) -> bool {
         self.placing.is_some() || self.drag.is_some() || self.boxing.is_some() || self.measure.is_some_and(|m| !m.done)
     }

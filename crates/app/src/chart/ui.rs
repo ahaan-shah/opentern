@@ -1524,11 +1524,13 @@ pub fn show(
                         .map(|len| format::countdown(b.time + len - jiff::Timestamp::now().as_millisecond()));
                 tags.push((yy, text, col, countdown, None));
             }
-            // A Long or Short position being dragged: a line across the chart
-            // at its entry and the entry on the scale, gone when it's let go.
+            // A Long or Short position moved by its body: a line across the
+            // chart at its entry and the entry on the scale, gone when it's
+            // let go. Not while one of its points is dragged: the crosshair
+            // already marks that point, and two lines would be one too many.
             if let Some(d) = cui
                 .draw
-                .dragging()
+                .dragging_body()
                 .and_then(|id| chart.drawings.iter().find(|d| d.id == id))
                 .filter(|d| {
                     matches!(
@@ -1538,7 +1540,7 @@ pub fn show(
                 })
                 && let Some(entry) = d.pts.first().map(|a| a.p)
             {
-                let col = Color32::from_gray(120);
+                let col = super::draw::POSITION_ENTRY;
                 let yy = g.y.y(entry);
                 if yy >= g.rect.top() && yy <= g.rect.bottom() {
                     styled_hline(

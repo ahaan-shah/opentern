@@ -2262,7 +2262,7 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
                     CornerRadius::ZERO,
                     red,
                 );
-                p.hline(x0..=x1, ye, Stroke::new(1.0, Color32::from_gray(140)));
+                p.hline(x0..=x1, ye, Stroke::new(1.0, POSITION_ENTRY));
                 let pct = |a: f64| (a / e - 1.0) * 100.0;
                 let rr = if (e - st).abs() > 0.0 {
                     ((t - e) / (e - st)).abs()
@@ -2531,6 +2531,10 @@ fn highlighter_width(st: &DrawStyle) -> f32 {
 fn old_default(st: &DrawStyle) -> bool {
     st.color == Rgba::hex(0x2962FF) && st.fill == Rgba::hex(0x2962FF).transp(80)
 }
+
+/// The grey of a Long or Short position's entry line (and its tag on the
+/// price scale while the position is moved).
+pub const POSITION_ENTRY: Color32 = Color32::from_gray(140);
 
 /// A long or short position's target and stop colours: its colour and its
 /// second colour (green and red to start with).
