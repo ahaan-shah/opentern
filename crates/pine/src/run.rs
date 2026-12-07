@@ -324,6 +324,9 @@ pub(crate) struct G {
     pub wanted: Vec<(String, Timeframe)>,
     /// The chart symbol's market (for when daily bars really close).
     pub market: Market,
+    /// How many loops the code running is inside: a call there can run
+    /// more than once on a bar.
+    pub loops: u32,
 }
 
 impl G {
@@ -364,6 +367,7 @@ impl G {
             day: (i64::MIN, 0),
             wanted: Vec::new(),
             market,
+            loops: 0,
         }
     }
 
@@ -866,10 +870,16 @@ impl X<'_> {
             &mut f.st[site as usize]
         };
         // A window whose length is a series.
-        if def.window && vals.len() > def.params.len() {
-            return Ok(natives::replay(def, self.g, &vals, st)?);
-        }
-        sized(natives::call(def, self.g, &vals, st)?)
+        let replay = def.window && vals.len() > def.params.len();
+        // A random number is new on every call, loop or not.
+        let looped = self.g.loops > 0 && site != u16::MAX && def.name != "math.random";
+        let (bar, g) = (self.g.bar_no, &mut *self.g);
+        let mut run = |st: &mut Option<natives::Ta>| match replay {
+            true => natives::replay(def, g, &vals, st),
+            false => natives::call(def, g, &vals, st),
+        };
+        let v = if looped { natives::again(bar, st, run) } else { run(st) }?;
+        if replay { Ok(v) } else { sized(v) }
     }
 
     #[inline(never)]
@@ -1190,6 +1200,16 @@ impl X<'_> {
     }
 
     fn stmt(&mut self, s: &S, f: &mut Frame, root: Option<&Frame>) -> R<V> {
+        if matches!(s, S::For { .. } | S::ForIn { .. } | S::While { .. }) {
+            self.g.loops += 1;
+            let r = self.step(s, f, root);
+            self.g.loops -= 1;
+            return r;
+        }
+        self.step(s, f, root)
+    }
+
+    fn step(&mut self, s: &S, f: &mut Frame, root: Option<&Frame>) -> R<V> {
         match s {
             S::Let(slot, e) => {
                 let v = self.eval(e, f, root)?;

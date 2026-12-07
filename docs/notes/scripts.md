@@ -22,15 +22,20 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   every Python process starts with `CREATE_NO_WINDOW` (`python::hidden`): the app has
   no console, so Windows would give each one a window. `OPENTERN_PYTHON` still wins.
 
-## Windowed TA calls in loops
+## Calls in loops
 
-Dynamic-length window replay records the last source input at a call site once per
-closed bar (`bar_no`), not once per invocation. A repeated evaluation on the same
-bar rebuilds the primitive from earlier bars before adding the current input, even
-when its length is unchanged. Forming-bar history remains uncommitted so the normal
-study-clone rollback still applies. Regression tests `window_replay_*` cover linear
-regression slopes, ascending/descending loops against unrolled calls, repeated
-lengths, lengths changing across bars, and forming-bar updates.
+A loop runs the same call site several times on one bar; Pine treats it like a
+series, where only the bar's last value carries on. `G::loops` counts the loops
+being run, and inside one every stateful native (all but `math.random`, whose
+numbers must differ) goes through `natives::again`: its state is
+`Ta::Again(bar, start, now)`, and each pass starts from `start`, the state the
+bar began with. That covers fixed lengths, functions called in a loop and
+`while` loops (tests `calls_in_a_loop_*`, `a_loop_keeps_the_last_pass_of_each_bar`).
+Outside loops nothing is cloned.
+
+Dynamic-length window replay (PR #47) also records the last source input once
+per closed bar (`bar_no`), not once per call, and rebuilds on a same-bar repeat
+(tests `window_replay_*`).
 
 ## Phase 6 (done): Pine v1
 - Pine steps 1–2: v5/v6 syntax incl. `var`/`varip`, tuples, functions, `if`/`switch`

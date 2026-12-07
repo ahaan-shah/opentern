@@ -21,6 +21,29 @@ pub(crate) enum Ta {
     /// A window whose length changes: the inputs so far, to run a new
     /// length over.
     Replay(Arc<VecDeque<Rec>>, Vec<i64>, Option<Box<Ta>>, u32),
+    /// A call inside a loop, which can run more than once on a bar: the
+    /// bar it last ran on, the state that bar started with and the state
+    /// now.
+    Again(u32, Option<Box<Ta>>, Option<Box<Ta>>),
+}
+
+/// Runs a call that a loop can run several times on one bar. Each run
+/// starts from the state the bar began with, so only the bar's last run
+/// carries on to the next bar, as a series keeps only a bar's last value
+/// (`ta.sma(close, 4)` gives the same value on every pass of a loop).
+pub(crate) fn again<T>(bar: u32, st: &mut Option<Ta>, run: impl FnOnce(&mut Option<Ta>) -> T) -> T {
+    let (start, now) = match st.take() {
+        Some(Ta::Again(b, start, _)) if b == bar => (start.clone(), start),
+        Some(Ta::Again(_, _, now)) => (now.clone(), now),
+        other => {
+            let s = other.map(Box::new);
+            (s.clone(), s)
+        }
+    };
+    let mut work = now.map(|b| *b);
+    let r = run(&mut work);
+    *st = Some(Ta::Again(bar, start, work.map(Box::new)));
+    r
 }
 
 /// One bar's inputs to a window.
@@ -112,6 +135,11 @@ impl Ta {
         match self {
             Ta::Last(V::Ref(r)) => out.push(*r),
             Ta::Replay(_, _, Some(t), _) => t.refs(out),
+            Ta::Again(_, start, now) => {
+                for t in [start, now].into_iter().flatten() {
+                    t.refs(out);
+                }
+            }
             Ta::K(_, p) => {
                 if let Prim::Values(q, _) = &**p {
                     for v in q {

@@ -1756,3 +1756,96 @@ plot(ta.linreg(close, 3, 0) + ta.linreg(close, 4, 0) + ta.linreg(close, 5, 0))"#
     let i = b.len() - 1;
     assert!((inst.out.plots[0][i] - inst.out.plots[1][i]).abs() < 1e-9);
 }
+
+#[test]
+fn calls_in_a_loop_start_from_the_bar_each_pass() {
+    // Fixed lengths, a function holding the call, and a while loop: every
+    // pass gives what one call outside the loop gives.
+    let out = run(
+        "f(x) => ta.ema(x, 4) + ta.change(x)
+a = 0.0
+b = 0.0
+c = 0.0
+for i = 0 to 2
+    a += ta.sma(close, 4) + ta.highest(close, 4)
+    b += f(close)
+k = 0
+while k < 3
+    c += ta.rsi(close, 5) + math.sum(volume, 3) + fixnan(close)
+    k += 1
+plot(a / 3)
+plot(ta.sma(close, 4) + ta.highest(close, 4))
+plot(b / 3)
+plot(f(close))
+plot(c / 3)
+plot(ta.rsi(close, 5) + math.sum(volume, 3) + fixnan(close))",
+        120,
+    );
+    for (p, q) in [(0, 1), (2, 3), (4, 5)] {
+        for (i, (a, b)) in out[p].iter().zip(&out[q]).enumerate() {
+            assert!(
+                a.is_nan() && b.is_nan() || (a - b).abs() < 1e-9,
+                "plot {p}, bar {i}: {a} vs {b}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_loop_keeps_the_last_pass_of_each_bar() {
+    // Different inputs on each pass: the next bar sees only the last one,
+    // as `x[1]` would.
+    let out = run(
+        "s = 0.0
+for i = 1 to 3
+    s := ta.change(close * i)
+plot(s)
+plot(ta.change(close * 3))",
+        40,
+    );
+    for (i, (a, b)) in out[0].iter().zip(&out[1]).enumerate() {
+        assert!(a.is_nan() && b.is_nan() || (a - b).abs() < 1e-9, "bar {i}: {a} vs {b}");
+    }
+}
+
+#[test]
+fn random_numbers_in_a_loop_still_differ() {
+    let v = plot(
+        "a = array.new<float>()
+for i = 0 to 2
+    a.push(math.random(0, 1, 7))
+plot(a.get(0) != a.get(1) and a.get(1) != a.get(2) ? 1 : 0)",
+        5,
+    );
+    assert!(v.iter().all(|x| *x == 1.0), "{v:?}");
+}
+
+#[test]
+fn calls_in_a_loop_on_a_forming_bar() {
+    let src = r#"//@version=6
+indicator("Loop")
+s = 0.0
+for i = 0 to 2
+    s += ta.ema(close, 4)
+plot(s / 3)
+plot(ta.ema(close, 4))"#;
+    let script = compile(src, "loop.pine", Env::default()).unwrap();
+    let meta = script.meta();
+    let mut inst = Instance::with_factory(meta, &meta.default_inputs(), script.factory());
+    let mut b = bars(15);
+    let mut sess = vec![false; b.len()];
+    inst.recompute(&b, &sess, H1);
+    for _ in 0..3 {
+        b.last_mut().unwrap().close += 0.5;
+        inst.update(&b, &sess, H1);
+        let i = b.len() - 1;
+        assert!((inst.out.plots[0][i] - inst.out.plots[1][i]).abs() < 1e-9);
+    }
+    let mut next = *b.last().unwrap();
+    next.time += 3_600_000;
+    b.push(next);
+    sess.push(false);
+    inst.update(&b, &sess, H1);
+    let i = b.len() - 1;
+    assert!((inst.out.plots[0][i] - inst.out.plots[1][i]).abs() < 1e-9);
+}
