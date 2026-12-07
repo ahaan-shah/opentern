@@ -173,6 +173,21 @@ h1 { font-size: clamp(36px, 5vw, 60px); line-height: 1.08; }
 .btn.primary:active { transform: translateY(0) scale(.98); }
 .platforms { color: var(--text3); font-size: 14px; margin: 16px 0 0; }
 .shot.hero-shot { margin: 48px auto 0; width: min(100%, 980px); }
+/* The launch video is 16:9 and its poster (the home shot) 16:10: the poster
+   keeps its top, where the workspaces are, and loses a strip at the bottom. */
+.hero-shot { position: relative; }
+.hero-shot video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; object-position: top; background: var(--card); }
+.hero-shot .play {
+  position: absolute; inset: 0; margin: auto; width: 76px; height: 76px;
+  display: grid; place-items: center; padding: 0 0 0 4px; border: 0; border-radius: 50%; cursor: pointer;
+  color: #fff; background: linear-gradient(180deg, color-mix(in srgb, #22B56C 80%, #fff), #07834A);
+  box-shadow: 0 12px 32px -8px rgba(7, 131, 74, .6), inset 0 1px 0 rgba(255, 255, 255, .28);
+  transition: transform .2s ease, opacity .2s ease;
+}
+.hero-shot .play:hover { transform: scale(1.06); }
+.hero-shot .play:active { transform: scale(.97); }
+.hero-shot .play:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+html:not(.js) .hero-shot .play, .hero-shot.playing .play { opacity: 0; pointer-events: none; }
 
 /* Screenshot frames */
 .shot {

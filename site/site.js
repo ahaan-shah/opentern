@@ -11,6 +11,9 @@ function syncTheme() {
   const dark = isDark();
   root.toggleAttribute("data-dark", dark);
   themeMeta.content = dark ? "#14181F" : "#F5F8F6";
+  // The launch video's poster is the home shot in the page's theme.
+  const video = document.querySelector(".hero-shot video");
+  if (video) video.poster = dark ? video.dataset.dark : video.dataset.light;
 }
 // What the switch is heading to, so quick clicks during the crossfade stay in step.
 let wantDark = isDark();
@@ -35,6 +38,18 @@ document.querySelector(".mode").addEventListener("click", () => {
   if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.startViewTransition(flip);
   else flip();
 });
+
+// Launch video: a play button over the poster; the browser's controls once it starts.
+{
+  const shot = document.querySelector(".hero-shot");
+  const video = shot.querySelector("video");
+  video.controls = false;
+  shot.querySelector(".play").addEventListener("click", () => {
+    video.controls = true;
+    video.play();
+  });
+  video.addEventListener("play", () => shot.classList.add("playing"));
+}
 
 // Tour: a sidebar of pages, crossfading between screenshots.
 const captions = [

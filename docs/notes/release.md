@@ -105,11 +105,13 @@ card) is the `og:image`/`twitter:image` with `twitter:card =
 summary_large_image`. It's rendered from `scripts/site-shots/card.html` (site fonts, Tern
 Dark colours, the home shot) with `chromium --headless --hide-scrollbars
 --window-size=1200,630 --screenshot`; remake it when the home shot changes.
-**Launch video (7 Dec 2026, not on the site yet):** `site/media/opentern-launch.mp4`
+**Launch video (7 Dec 2026):** `site/media/opentern-launch.mp4`
 is the web encode (1:43, 1080p60, ~36 MB: `-c:v libx264 -preset slower -crf 26
 -profile:v high -level 4.2 -pix_fmt yuv420p -x264-params aq-mode=3 -c:a aac
--b:a 160k -movflags +faststart`; SSIM 0.993 against the master); committed,
-not linked from the page yet. The master (CRF 16, ~105 MB, over GitHub's
+-b:a 160k -movflags +faststart`; SSIM 0.993 against the master). It's the hero
+on the site (since 7 Dec): `preload="none"`, the home shot in the page's
+theme as its poster (`site.js` swaps it; 16:10 in a 16:9 frame, cropped at
+the bottom), a play button until it starts, then the browser's controls. The master (CRF 16, ~105 MB, over GitHub's
 100 MB limit) stays outside the repo. It's made
 in the git-ignored `video/` project (start with `video/README.md`); no company
 or index logos in it, by the maintainer's choice.
