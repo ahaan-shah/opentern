@@ -14,6 +14,7 @@
 - Watchlist flags have a new notched shape (in menus too), and a row's flag is bigger, inside the row's highlight.
 
 ### Fixed
+- **Pine window functions inside loops** use one historical sample per bar, rather than counting repeated calls as extra bars. Dynamic-length calls such as `ta.linreg()` now retain the correct warm-up and results when evaluated several times on the same bar.
 - **Alerts while Opentern is closed:** the background helper kept checking only until the last active alert fired, then quit at once, cutting its sound short. It now waits until the sound is stopped, and an alert that rings until stopped always shows a notification to stop it with.
 
 ## 0.3.17 (2026-12-06)
