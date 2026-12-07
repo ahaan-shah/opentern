@@ -345,6 +345,7 @@ impl Lang for Js {
             on_bar,
             deadline,
             file: file.to_string(),
+            linked: Vec::new(),
         }))
     }
 }
@@ -356,6 +357,9 @@ struct JsVm {
     on_bar: &'static str,
     deadline: Arc<AtomicU64>,
     file: String,
+    /// The linked sources set on `bar` last bar: one with no value this
+    /// bar is taken off, so the script reads undefined, not a stale number.
+    linked: Vec<String>,
 }
 
 impl Vm for JsVm {
@@ -364,8 +368,9 @@ impl Vm for JsVm {
             .store(now_ns() + BAR_BUDGET.as_nanos() as u64, Ordering::Relaxed);
         let file = &self.file;
         let name = self.on_bar;
+        let linked = &mut self.linked;
         self.ctx.with(|ctx| {
-            let run = || -> rquickjs::Result<()> {
+            let mut run = || -> rquickjs::Result<()> {
                 let g = ctx.globals();
                 let f: Function = g.get(name)?;
                 let bar: Object = g.get(BAR_GLOBAL)?;
@@ -375,8 +380,13 @@ impl Vm for JsVm {
                 for (k, v) in BAR_FLAGS.iter().zip(flags) {
                     bar.set(*k, *v)?;
                 }
+                for k in linked.iter().filter(|k| !extra.iter().any(|(e, _)| e == *k)) {
+                    bar.remove(k.as_str())?;
+                }
+                linked.clear();
                 for (k, v) in extra {
                     bar.set(k.as_str(), *v)?;
+                    linked.push(k.clone());
                 }
                 f.call::<_, ()>((bar,))
             };
@@ -429,6 +439,39 @@ mod tests {
         let tf = Timeframe::parse("1h").expect("tf");
         inst.recompute(bars, &sessions(bars, tf, &jiff::tz::TimeZone::UTC), tf);
         inst
+    }
+
+    /// A linked source with no value on a bar (it's left out of `extra`)
+    /// reads as undefined / nil, never as the last bar's number (issue #51).
+    #[test]
+    fn a_missing_linked_value_is_not_last_bars() {
+        let langs: [(Arc<dyn crate::inproc::Lang>, &str, &str); 2] = [
+            (
+                Arc::new(Js { ts: false }),
+                "function onBar(bar) { state.seen = bar.src === undefined ? -1 : bar.src; }",
+                "t.js",
+            ),
+            (
+                Arc::new(crate::luau::Luau),
+                "function on_bar(bar) state.seen = if bar.src == nil then -1 else bar.src end",
+                "t.luau",
+            ),
+        ];
+        for (lang, src, file) in langs {
+            let shared: crate::inproc::Shared = Arc::new(std::sync::Mutex::new(crate::inproc::Phase::Idle));
+            let mut vm = lang.create(src, file, shared, &SymInfo::default()).expect(file);
+            let seen = |vm: &mut Box<dyn crate::inproc::Vm>| match vm.get_state().expect("state") {
+                Val::Map(m) => m.into_iter().find(|(k, _)| k == "seen").map(|(_, v)| v),
+                _ => None,
+            };
+            let (nums, flags) = ([1.0; 11], [false; 3]);
+            vm.on_bar(&nums, &flags, &[("src".into(), 5.0)]).expect(file);
+            assert_eq!(seen(&mut vm), Some(Val::Num(5.0)), "{file}");
+            vm.on_bar(&nums, &flags, &[]).expect(file);
+            assert_eq!(seen(&mut vm), Some(Val::Num(-1.0)), "{file}: kept last bar's value");
+            vm.on_bar(&nums, &flags, &[("src".into(), 7.0)]).expect(file);
+            assert_eq!(seen(&mut vm), Some(Val::Num(7.0)), "{file}");
+        }
     }
 
     #[test]

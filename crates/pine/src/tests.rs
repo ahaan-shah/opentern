@@ -386,6 +386,85 @@ fn strategy_orders_go_to_the_broker() {
     assert_eq!(out.plots[0], br.position);
 }
 
+/// `behind_chart` (true unless set false) and `explicit_plot_zorder`
+/// (the script's order of plots, fills and hlines) reach the chart.
+#[test]
+fn draw_order_follows_the_declaration() {
+    use crate::{DrawOrder, Layer};
+    let order = |decl: &str| {
+        let src = format!(
+            "//@version=6\n{decl}\nh = hline(1)\na = plot(close)\nb = plot(open)\nfill(a, b)\ng = hline(2)\nfill(h, g)"
+        );
+        let s = compile(&src, "z.pine", Env::default()).unwrap();
+        let meta = s.meta();
+        let mut inst = Instance::with_factory(meta, &meta.default_inputs(), s.factory());
+        inst.recompute(&bars(3), &[false; 3], H1);
+        inst.latest_state()
+            .and_then(|a| a.downcast_ref::<crate::PineStudy>())
+            .map(|p| p.draw_order().clone())
+            .expect("pine")
+    };
+    assert_eq!(order("indicator(\"Z\")"), DrawOrder::default());
+    assert!(order("indicator(\"Z\", behind_chart = true)").behind);
+    assert!(!order("indicator(\"Z\", behind_chart = false)").behind);
+    assert_eq!(
+        order("indicator(\"Z\", explicit_plot_zorder = true)").layers,
+        Some(vec![
+            Layer::HLine(0),
+            Layer::Plot(0),
+            Layer::Plot(1),
+            Layer::Fill(0),
+            Layer::HLine(1),
+            Layer::Fill(1),
+        ])
+    );
+}
+
+/// `fill_orders_on_standard_ohlc` on a Heikin Ashi chart: the strategy
+/// runs on the chart's bars but fills at the bars as they traded; without
+/// it, at the chart's (issue #51).
+#[test]
+fn standard_ohlc_fills_on_the_traded_bars() {
+    let script = |flag: bool| {
+        format!(
+            "//@version=6\nstrategy(\"HA\", fill_orders_on_standard_ohlc = {flag})\nif bar_index == 2\n    strategy.entry(\"L\", strategy.long)\nplot(close)"
+        )
+    };
+    let real = bars(6);
+    // The chart's bars: the same times, other prices (as Heikin Ashi's).
+    let shown: Vec<Bar> = real
+        .iter()
+        .map(|b| Bar {
+            open: b.open + 50.0,
+            high: b.high + 50.0,
+            low: b.low + 50.0,
+            close: b.close + 50.0,
+            ..*b
+        })
+        .collect();
+    let sess = vec![false; real.len()];
+    let entry = |flag: bool| {
+        let s = compile(&script(flag), "ha.pine", Env::default()).unwrap();
+        let meta = s.meta();
+        let mut inst = Instance::with_factory(meta, &meta.default_inputs(), s.factory());
+        inst.set_real(Some(std::sync::Arc::new(real.clone())));
+        inst.recompute(&shown, &sess, H1);
+        let st = inst
+            .latest_state()
+            .and_then(|a| a.downcast_ref::<crate::PineStudy>())
+            .expect("pine");
+        // The long is still open at the end: its lot has the entry price.
+        st.broker()
+            .expect("broker")
+            .lots
+            .first()
+            .map(|l| l.price)
+            .expect("an entry")
+    };
+    assert_eq!(entry(true), real[3].open, "fills at the traded open");
+    assert_eq!(entry(false), shown[3].open, "fills at the chart's open");
+}
+
 #[test]
 fn strategy_exits_and_variables() {
     let src = "//@version=5\nstrategy(\"Bracket\", process_orders_on_close = false)\n\

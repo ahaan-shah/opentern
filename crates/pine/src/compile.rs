@@ -412,6 +412,35 @@ pub(crate) struct AlertCondDef {
     pub message: String,
 }
 
+/// One of a script's plots, fills or hlines (its index in the study's).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Layer {
+    Plot(usize),
+    Fill(usize),
+    HLine(usize),
+}
+
+/// How the chart layers a script's visuals, as TradingView does.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DrawOrder {
+    /// `behind_chart` (true unless the script says false): its visuals on
+    /// the main pane go behind the bars.
+    pub behind: bool,
+    /// `explicit_plot_zorder = true`: plots, fills and hlines in the order
+    /// the script makes them, later ones on top. None: fills, then plots,
+    /// then hlines.
+    pub layers: Option<Vec<Layer>>,
+}
+
+impl Default for DrawOrder {
+    fn default() -> Self {
+        DrawOrder {
+            behind: true,
+            layers: None,
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct Program {
     pub kind: Kind,
@@ -427,6 +456,8 @@ pub(crate) struct Program {
     /// The hlines' prices and colours, in terms of the inputs.
     pub levels: Vec<(E, Option<E>)>,
     pub fills: Vec<FillDef>,
+    /// How the chart layers the script's visuals.
+    pub draw: DrawOrder,
     pub alertconditions: Vec<AlertCondDef>,
     pub funcs: Vec<Func>,
     pub types: Vec<TypeDef>,
@@ -712,6 +743,8 @@ struct Cx {
     hlines: Vec<HLineSpec>,
     levels: Vec<(E, Option<E>)>,
     fills: Vec<FillDef>,
+    /// Plots, fills and hlines in the order the script makes them.
+    layers: Vec<Layer>,
     alertconditions: Vec<AlertCondDef>,
     bar_hist: usize,
     limits: [usize; 6],
@@ -790,6 +823,7 @@ pub(crate) fn compile(prog: &ast::Block, version: u8, env: Env, _file: &str) -> 
         hlines: Vec::new(),
         levels: Vec::new(),
         fills: Vec::new(),
+        layers: Vec::new(),
         alertconditions: Vec::new(),
         bar_hist: 1,
         limits: [50, 50, 50, 40, 50, 50],
@@ -835,6 +869,11 @@ pub(crate) fn compile(prog: &ast::Block, version: u8, env: Env, _file: &str) -> 
         // The broker follows this version's rules (margin, exit levels).
         cx.props.insert("pine_version".into(), serde_json::json!(version));
     }
+    let flag = |k: &str| cx.props.get(k).and_then(|v| v.as_bool());
+    let draw = DrawOrder {
+        behind: flag("behind_chart") != Some(false),
+        layers: (flag("explicit_plot_zorder") == Some(true)).then(|| std::mem::take(&mut cx.layers)),
+    };
     Ok(Program {
         kind,
         version,
@@ -848,6 +887,7 @@ pub(crate) fn compile(prog: &ast::Block, version: u8, env: Env, _file: &str) -> 
         hlines: cx.hlines,
         levels: cx.levels,
         fills: cx.fills,
+        draw,
         alertconditions: cx.alertconditions,
         funcs: cx.funcs,
         types: cx.types,
@@ -4432,6 +4472,7 @@ impl Cx {
             shape: None,
             options,
         });
+        self.layers.push(Layer::Plot(self.plots.len() - 1));
         Ok(S::Plot {
             i: (self.plots.len() - 1) as u16,
             val,
@@ -4583,6 +4624,7 @@ impl Cx {
             shape: Some((kind, location, text, size)),
             options,
         });
+        self.layers.push(Layer::Plot(self.plots.len() - 1));
         Ok(S::Plot {
             i: (self.plots.len() - 1) as u16,
             val,
@@ -4656,6 +4698,7 @@ impl Cx {
                 shape: Some((kind, loc, String::new(), 13.0)),
                 options,
             });
+            self.layers.push(Layer::Plot(self.plots.len() - 1));
         }
         Ok(S::Arrow {
             i: (self.plots.len() - 2) as u16,
@@ -4721,6 +4764,7 @@ impl Cx {
             shape: None,
             options,
         });
+        self.layers.push(Layer::Plot(self.plots.len() - 1));
         Ok(S::ColorPlot {
             i: (self.plots.len() - 1) as u16,
             color,
@@ -4808,6 +4852,7 @@ impl Cx {
                 shape: None,
                 options,
             });
+            self.layers.push(Layer::Plot(self.plots.len() - 1));
         }
         Ok(S::Candle {
             i: (self.plots.len() - 4) as u16,
@@ -4884,6 +4929,7 @@ impl Cx {
             visible,
             editable,
         });
+        self.layers.push(Layer::HLine(self.hlines.len() - 1));
         Ok(())
     }
 
@@ -4986,6 +5032,7 @@ impl Cx {
                     shape: None,
                     options,
                 });
+                self.layers.push(Layer::Plot(self.plots.len() - 1));
                 ends[k] = self.plots.len() - 1;
                 before.push(S::Plot {
                     i: ends[k] as u16,
@@ -5048,6 +5095,7 @@ impl Cx {
             show_last,
             editable,
         });
+        self.layers.push(Layer::Fill(self.fills.len() - 1));
         let i = (self.fills.len() - 1) as u16;
         before.extend(color.map(|color| S::FillColor { i, color }));
         Ok(match before.len() {

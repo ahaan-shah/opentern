@@ -58,8 +58,8 @@ Later option: extract the shared pieces into an `ahaan-ui` crate both apps depen
 - **Bar replay:** step or play from any date. It also drives backtest visualization.
 - **Indicator overlays look exactly like TradingView's:**
   - Same plot styles (line, step line, histogram, columns, area, circles, cross,
-    linebr), line widths, transparency, and z-order (bgcolor, fills, plots, then shapes
-    and labels).
+    linebr), line widths, transparency, and z-order (bgcolor, fills, plots, hlines,
+    then drawings; behind the bars unless `behind_chart = false`).
   - Label, shape and table styles and positions are the same, the default palette uses
     TradingView's `color.*` values, and the pane title row shows each indicator's
     name, inputs and current values with eye, settings and remove buttons.

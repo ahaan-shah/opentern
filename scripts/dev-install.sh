@@ -46,6 +46,10 @@ blue() {
     chmod 644 "$2"
 }
 blue packaging/linux/opentern.svg "$ICONS/scalable/apps/opentern-dev.svg"
+# The full icon at a large size too: some docks take the largest sized icon
+# over the scalable one, and would otherwise blow up the 24 px one.
+mkdir -p "$ICONS/512x512/apps"
+blue packaging/linux/opentern.svg "$ICONS/512x512/apps/opentern-dev.svg"
 for s in 16 24; do
     mkdir -p "$ICONS/${s}x${s}/apps"
     blue "packaging/linux/opentern-$s.svg" "$ICONS/${s}x${s}/apps/opentern-dev.svg"

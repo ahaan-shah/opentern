@@ -309,6 +309,9 @@ pub(crate) struct G {
     /// chart bar they're read at (from the `Ctx` of the bar being run).
     pub links: opentern_series::study::Links,
     pub link_at: usize,
+    /// The bar being run as it traded, when the chart shows it changed
+    /// (Heikin Ashi; `Ctx::real`).
+    pub real: Option<Bar>,
     /// How many requests are running inside each other (a request whose
     /// prelude or post calls a function holding another one nests them).
     pub sec_nest: usize,
@@ -355,6 +358,7 @@ impl G {
             quiet: false,
             links: Vec::new(),
             link_at: 0,
+            real: None,
             sec_nest: 0,
             feeds_read: Vec::new(),
             day: (i64::MIN, 0),
@@ -1588,6 +1592,12 @@ impl PineStudy {
             .collect()
     }
 
+    /// How the chart layers this script's visuals (`behind_chart`,
+    /// `explicit_plot_zorder`).
+    pub fn draw_order(&self) -> &crate::DrawOrder {
+        &self.prog.draw
+    }
+
     /// The strategy's broker (orders, trades, equity), for strategies.
     pub fn broker(&self) -> Option<&Broker> {
         self.g.broker.as_ref()
@@ -1675,6 +1685,7 @@ impl PineStudy {
                 // Every bar is closed history here.
                 loaded: bars.len() + 1,
                 links: &[],
+                real: None,
             };
             o.values.fill(f64::NAN);
             o.colors.fill(0);
@@ -1821,15 +1832,21 @@ impl PineStudy {
         }
         // A forming bar's later updates resume where the last one left off
         // (`resume_fill_bar`), with or without recalculating on fills.
+        // `fill_orders_on_standard_ohlc` on a Heikin Ashi chart: orders
+        // fill on the bar as it traded; the script still runs on the chart's.
+        let fills = match (&g.broker, g.real) {
+            (Some(br), Some(r)) if br.props.standard_ohlc && r.time == b.time => r,
+            _ => b,
+        };
         let result = if g
             .broker
             .as_ref()
             .is_some_and(|br| br.props.calc_on_order_fills || br.fill_bar_started())
         {
-            self.fill_bar(index, &b)
+            self.fill_bar(index, &fills)
         } else {
             if let Some(br) = &mut g.broker {
-                br.open_bar(index, &b);
+                br.open_bar(index, &fills);
             }
             let result = if g.forming && g.broker.as_ref().is_some_and(|br| !br.props.calc_on_every_tick) {
                 Ok(())
@@ -1838,7 +1855,7 @@ impl PineStudy {
             };
             result.map(|()| {
                 if let Some(br) = &mut self.g.broker {
-                    br.close_bar(&b);
+                    br.close_bar(&fills);
                 }
             })
         };
@@ -1953,6 +1970,9 @@ impl PineStudy {
                 && p.error.is_none()
                 && let (Some(broker), Some(last)) = (&mut self.g.broker, &p.g.broker)
                 && (broker.props.calc_on_every_tick || broker.props.calc_on_order_fills)
+                // Filling on the traded bars: its fills start again from
+                // them (the chart's bars here are Heikin Ashi's).
+                && !broker.props.standard_ohlc
                 && let Some(previous) = p.g.bars.get(0)
                 && previous.time == bar.time
             {
@@ -1990,6 +2010,8 @@ impl Study for PineStudy {
             g.links = links.to_vec();
         }
         g.link_at = c.index;
+        // A script on a timeframe of its own runs on its own bars.
+        g.real = c.real.copied().filter(|_| self.higher.is_none());
         g.main_tf = c.tf;
         g.last_time = c.last_time;
         g.loaded = c.loaded;

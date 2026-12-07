@@ -16,6 +16,11 @@
 - Watchlist flags have a new notched shape (in menus too), and a row's flag is bigger, inside the row's highlight.
 
 ### Fixed
+- **Strategies and scripts match TradingView in four more places** (from issue #51):
+  - Orders in one "one cancels the other" group that fill together, at a bar's open or close, no longer all fill: the first cancels or reduces the rest.
+  - `fill_orders_on_standard_ohlc = true` works: on a Heikin Ashi chart a strategy then fills at the real prices, while its signals still come from the Heikin Ashi bars.
+  - JavaScript and Luau scripts reading another indicator's value get nothing (undefined / nil) on a bar where it has none, not the previous bar's value.
+  - Indicators on the price chart are drawn behind the candles, as on TradingView, unless a script sets `behind_chart = false`. A script's horizontal lines are drawn over its plots, and `explicit_plot_zorder = true` draws plots, fills and lines in the order the script lists them.
 - **Binance's perpetuals on shares and commodities show up in search** (NVDAUSDT.P, TSLAUSDT.P, XAUUSDT.P and about 250 more). These perpetuals, on Binance, Bybit and OKX alike, now show the company's logo (or gold's, oil's, a currency pair's flags) instead of a letter. Thanks to the reporter of issue #48.
 - **Alerts no longer fire on a late or old price.** A watchlist price that arrived after the chart had a newer one moved the chart back and could fire (and switch off) a price alert. A symbol on a chart now has one price everywhere, the chart's. Alerts also no longer fire on a chart's replay, or on the saved prices a chart or alert shows for a moment before the fresh ones come, and price alerts on a Heikin Ashi or Renko chart watch the traded price. Paper orders don't fill on replayed or saved prices either. Thanks to the reporter of issue #46.
 - **Alerts while Opentern is closed:** the background helper kept checking only until the last active alert fired, then quit at once, cutting its sound short. It now waits until the sound is stopped, and an alert that rings until stopped always shows a notification to stop it with.

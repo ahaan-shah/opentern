@@ -74,6 +74,8 @@ pub(crate) struct Work {
     /// A script's; `None` for a built-in.
     pub factory: Option<Factory>,
     pub links: Links,
+    /// The bars as they traded, on a Heikin Ashi chart (`Instance::set_real`).
+    pub real: Option<Arc<Vec<Bar>>>,
     pub bars: Arc<Vec<Bar>>,
     pub sessions: Arc<Vec<bool>>,
     pub tf: Timeframe,
@@ -114,8 +116,11 @@ impl Job {
                     None => Instance::new(w.meta, &w.inputs),
                 };
                 inst.set_links(w.links);
-                inst.recompute_until_with_last(&w.bars, &w.sessions, w.tf, w.last_forming, &cancel)
-                    .then_some(inst)
+                inst.set_real(w.real);
+                let done = inst.recompute_until_with_last(&w.bars, &w.sessions, w.tf, w.last_forming, &cancel);
+                // Lent for the run only: the chart updates them each tick.
+                inst.set_real(None);
+                done.then_some(inst)
             }));
             let sent = match run {
                 Ok(Some(inst)) => tx.send(Ok(inst)),
@@ -654,6 +659,37 @@ plot(poc, "POC")
         let mut short = builtins(true);
         short.apply(history(0, 500));
         assert!(short.jobs.is_empty());
+    }
+
+    /// On a Heikin Ashi chart a strategy with `fill_orders_on_standard_ohlc`
+    /// fills at the bars as they traded, run in place or on a study thread,
+    /// and after ticks; without it, at the chart's (issue #51).
+    #[test]
+    fn heikin_ashi_strategies_can_fill_on_the_traded_bars() {
+        let src = |flag: bool| {
+            format!(
+                "//@version=6\nstrategy(\"HA\", fill_orders_on_standard_ohlc = {flag})\nif bar_index == 5\n    strategy.entry(\"L\", strategy.long)\nplot(close)\n"
+            )
+        };
+        for background in [false, true] {
+            for flag in [true, false] {
+                let (mut c, _) = chart_of(&src(flag), background, None, false);
+                c.apply(history(0, 200));
+                c.style.kind = crate::chart::style::SeriesKind::HeikinAshi;
+                c.style_changed();
+                finish(&mut c);
+                for k in 0..3 {
+                    c.apply(tick(200, k as f64 * 0.1));
+                }
+                c.settle();
+                finish(&mut c);
+                let br = crate::strategy::closed_broker(&c.studies[0].inst, &c.bars, false).expect("a broker");
+                let price = br.lots.first().map(|l| l.price).expect("an entry");
+                let want = if flag { bar(6, 0.0).open } else { c.bars[6].open };
+                assert_ne!(bar(6, 0.0).open, c.bars[6].open, "Heikin Ashi moved the open");
+                assert_eq!(price, want, "flag {flag}, on a study thread {background}");
+            }
+        }
     }
 
     /// Renko is built from every bar: a backlog of ticks (a window back

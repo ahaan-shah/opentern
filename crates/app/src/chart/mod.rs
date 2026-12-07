@@ -336,6 +336,10 @@ pub struct Chart {
     pub funding: Option<(String, f64, i64)>,
     pub funding_asked: Option<(String, std::time::Instant)>,
     raw: Vec<Bar>,
+    /// On a Heikin Ashi chart, the bars as they traded (one per shown bar),
+    /// lent to each study run (`Instance::set_real`): a strategy with
+    /// `fill_orders_on_standard_ohlc` fills on them. None on other charts.
+    real: Option<std::sync::Arc<Vec<Bar>>>,
     /// The box size (Renko, Kagi, Point & figure) the bars were built with.
     pub brick: f64,
     /// The chart type's transform key the bars were built with.
@@ -530,6 +534,7 @@ impl Chart {
             adj: false,
             ext: false,
             raw: Vec::new(),
+            real: None,
             brick: 0.0,
             built_for: String::new(),
             compares: Vec::new(),
@@ -1083,6 +1088,7 @@ impl Chart {
                     inputs: inst.inputs.clone(),
                     factory: inst.factory(),
                     links: self.links_for(i),
+                    real: self.real.clone(),
                     bars: self
                         .shared
                         .as_ref()
@@ -1112,11 +1118,13 @@ impl Chart {
         let (bars, sess, tf) = (&self.bars, &self.sessions, self.tf);
         let s = &mut self.studies[i];
         s.inst.set_links(links);
+        s.inst.set_real(self.real.clone());
         if full {
             s.inst.recompute_with_last(bars, sess, tf, last_forming);
         } else {
             s.inst.update_with_last(bars, sess, tf, last_forming);
         }
+        s.inst.set_real(None);
     }
 
     /// The studies `uid` reads (its linked inputs' studies).
@@ -1728,6 +1736,15 @@ impl Chart {
         let bar = match self.style.transform(&[]) {
             style::Transform::None => bar,
             style::Transform::HeikinAshi => {
+                // The traded bars follow too (only this chart holds them
+                // between runs, so this copies nothing).
+                if let Some(real) = &mut self.real {
+                    let real = std::sync::Arc::make_mut(real);
+                    match real.last_mut() {
+                        Some(last) if last.time == bar.time => *last = bar,
+                        _ => real.push(bar),
+                    }
+                }
                 let n = self.bars.len();
                 let prev = match self.bars.last() {
                     Some(l) if l.time == bar.time => n.checked_sub(2).map(|i| self.bars[i]),
@@ -1778,6 +1795,7 @@ impl Chart {
             style::Transform::Renko(b) | style::Transform::Kagi(b) | style::Transform::PointFigure(b, _) => b,
             _ => 0.0,
         };
+        self.real = matches!(tr, style::Transform::HeikinAshi).then(|| std::sync::Arc::new(base.clone()));
         match tr {
             style::Transform::None => base,
             style::Transform::HeikinAshi => transform::heikin_ashi(&base),

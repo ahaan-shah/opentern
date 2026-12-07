@@ -365,6 +365,7 @@ fn timing_step_overhead() {
                     last_time: b.last().map_or(0, |b| b.time),
                     loaded: b.len() + 1,
                     links: &[],
+                    real: None,
                 };
                 st.step(&c, &mut o);
             }

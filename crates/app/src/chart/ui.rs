@@ -1360,14 +1360,20 @@ pub fn show(
             draw_ext_hours(&p, chart, &x, first, last, g.rect);
         }
         draw_target_band(&p, chart, &g.y, &x, first, last, g.rect);
-        draw_series(&p, chart, &g.y, &x, first, last, ppp, g.rect);
-        draw_compares(&p, chart, &g.y, &x, first, last, &owns);
-        super::profile::paint_overlays(&p, chart, &g.y, &x, first, last, g.rect);
-        for s in chart.studies.iter().filter(|s| {
+        // Indicators on the price pane go behind the bars, as on
+        // TradingView, unless a script sets `behind_chart = false`.
+        let on_main = |s: &&StudyView| {
             s.shown(chart.tf)
                 && ((s.pane == 0 && s.meta().placement == Placement::Overlay)
                     || (s.pane != 0 && s.meta().plots.iter().any(|plot| plot.pane(s.pane) == 0)))
-        }) {
+        };
+        for s in chart.studies.iter().filter(on_main).filter(|s| behind_bars(s)) {
+            draw_study(&p, &chart.bars, s, 0, &g.y, &x, first, last, n, ppp, g.rect);
+        }
+        draw_series(&p, chart, &g.y, &x, first, last, ppp, g.rect);
+        draw_compares(&p, chart, &g.y, &x, first, last, &owns);
+        super::profile::paint_overlays(&p, chart, &g.y, &x, first, last, g.rect);
+        for s in chart.studies.iter().filter(on_main).filter(|s| !behind_bars(s)) {
             draw_study(&p, &chart.bars, s, 0, &g.y, &x, first, last, n, ppp, g.rect);
         }
         if let Some(m) = &chart.marks {
@@ -2737,116 +2743,120 @@ fn lerp_color(a: Color32, b: Color32, t: f32) -> Color32 {
     )
 }
 
+/// One of a study's fills.
 #[allow(clippy::too_many_arguments)]
-fn draw_study_fills(
+fn draw_fill(
     p: &Painter,
     s: &StudyView,
+    fi: usize,
     y: &YMap,
     x: &XMap,
     first: usize,
     last: usize,
     n: usize,
-    ppp: f32,
     rect: Rect,
 ) {
-    let meta = s.meta();
-    for (fi, f) in meta.fills.iter().enumerate() {
-        let look = &s.look.fills[fi];
-        let resolved = s.inst.fill_visible(fi);
-        if !(if f.editable { look.visible(resolved) } else { resolved }) {
-            continue;
+    let f = &s.meta().fills[fi];
+    let look = &s.look.fills[fi];
+    let resolved = s.inst.fill_visible(fi);
+    if !(if f.editable { look.visible(resolved) } else { resolved }) {
+        return;
+    }
+    match f.between {
+        FillBetween::HLines(a, b) => {
+            let (ha, hb) = (&s.look.hlines[a], &s.look.hlines[b]);
+            if !(ha.visible && hb.visible) {
+                return;
+            }
+            let (ya, yb) = (y.y(ha.value), y.y(hb.value));
+            let r = Rect::from_min_max(pos2(rect.left(), ya.min(yb)), pos2(rect.right(), ya.max(yb)));
+            p.rect_filled(r, CornerRadius::ZERO, c32(look.colors[0]));
         }
-        match f.between {
-            FillBetween::HLines(a, b) => {
-                let (ha, hb) = (&s.look.hlines[a], &s.look.hlines[b]);
-                if !(ha.visible && hb.visible) {
+        FillBetween::Plots(a, b) => {
+            let pa: Vec<(usize, f64, Col)> = plot_points(s, a, first.saturating_sub(1), last + 1, n).collect();
+            let pb: std::collections::HashMap<usize, f64> = plot_points(s, b, first.saturating_sub(1), last + 1, n)
+                .map(|(j, v, _)| (j, v))
+                .collect();
+            // Bars where both plots have a value; `fillgaps` bridges the rest.
+            let both: Vec<(usize, f64, f64)> = pa
+                .iter()
+                .filter_map(|&(j, va, _)| Some((j, va, *pb.get(&j)?)))
+                .collect();
+            let off_a = s.inst.plot_offset(a);
+            let src_of = |j: usize| usize::try_from(j as i64 - off_a).ok();
+            let start = f.show_last.map_or(0, |k| n.saturating_sub(k));
+            let ends = |j: usize| {
+                let [top, bottom] = f.gradient?;
+                let src = src_of(j)?;
+                let value = |k: usize| s.inst.out.plots[k].get(src).copied().filter(|v| v.is_finite());
+                let color = |k: usize| {
+                    let raw = s.inst.out.raw[k].get(src).copied().unwrap_or(0);
+                    let c = if raw != 0 {
+                        Col::Raw(raw)
+                    } else {
+                        Col::Pal(s.inst.out.colors[k].get(src).copied().unwrap_or(0))
+                    };
+                    look_color(s, k, c)
+                };
+                Some(((value(top)?, color(top)?), (value(bottom)?, color(bottom)?)))
+            };
+            let mut mesh = Mesh::default();
+            for w in both.windows(2) {
+                let ((j0, a0, b0), (j1, a1, b1)) = (w[0], w[1]);
+                if (j1 != j0 + 1 && !f.fill_gaps) || src_of(j1).is_none_or(|src| src < start) {
                     continue;
                 }
-                let (ya, yb) = (y.y(ha.value), y.y(hb.value));
-                let r = Rect::from_min_max(pos2(rect.left(), ya.min(yb)), pos2(rect.right(), ya.max(yb)));
-                p.rect_filled(r, CornerRadius::ZERO, c32(look.colors[0]));
-            }
-            FillBetween::Plots(a, b) => {
-                let pa: Vec<(usize, f64, Col)> = plot_points(s, a, first.saturating_sub(1), last + 1, n).collect();
-                let pb: std::collections::HashMap<usize, f64> = plot_points(s, b, first.saturating_sub(1), last + 1, n)
-                    .map(|(j, v, _)| (j, v))
-                    .collect();
-                // Bars where both plots have a value; `fillgaps` bridges the rest.
-                let both: Vec<(usize, f64, f64)> = pa
-                    .iter()
-                    .filter_map(|&(j, va, _)| Some((j, va, *pb.get(&j)?)))
-                    .collect();
-                let off_a = s.inst.plot_offset(a);
-                let src_of = |j: usize| usize::try_from(j as i64 - off_a).ok();
-                let start = f.show_last.map_or(0, |k| n.saturating_sub(k));
-                let ends = |j: usize| {
-                    let [top, bottom] = f.gradient?;
-                    let src = src_of(j)?;
-                    let value = |k: usize| s.inst.out.plots[k].get(src).copied().filter(|v| v.is_finite());
-                    let color = |k: usize| {
-                        let raw = s.inst.out.raw[k].get(src).copied().unwrap_or(0);
-                        let c = if raw != 0 {
-                            Col::Raw(raw)
-                        } else {
-                            Col::Pal(s.inst.out.colors[k].get(src).copied().unwrap_or(0))
-                        };
-                        look_color(s, k, c)
-                    };
-                    Some(((value(top)?, color(top)?), (value(bottom)?, color(bottom)?)))
-                };
-                let mut mesh = Mesh::default();
-                for w in both.windows(2) {
-                    let ((j0, a0, b0), (j1, a1, b1)) = (w[0], w[1]);
-                    if (j1 != j0 + 1 && !f.fill_gaps) || src_of(j1).is_none_or(|src| src < start) {
-                        continue;
+                if f.gradient.is_some() {
+                    if let Some(g) = ends(j0) {
+                        gradient_band(&mut mesh, x, y, (j0, a0, b0), (j1, a1, b1), g);
                     }
-                    if f.gradient.is_some() {
-                        if let Some(g) = ends(j0) {
-                            gradient_band(&mut mesh, x, y, (j0, a0, b0), (j1, a1, b1), g);
-                        }
-                        continue;
-                    }
-                    let src = src_of(j0).unwrap_or(0);
-                    let ci = s.inst.out.fills[fi].get(src).copied().unwrap_or(0) as usize;
-                    let raw = s
-                        .inst
-                        .out
-                        .fill_raw
-                        .get(fi)
-                        .and_then(|r| r.get(src))
-                        .copied()
-                        .unwrap_or(0);
-                    let col = if raw != 0 {
-                        c32(opentern_series::Rgba(raw))
-                    } else {
-                        c32(*look.colors.get(ci).unwrap_or(&look.colors[0]))
-                    };
-                    band_quad(
-                        &mut mesh,
-                        x.x(j0 as f64),
-                        y.y(a0),
-                        y.y(b0),
-                        x.x(j1 as f64),
-                        y.y(a1),
-                        y.y(b1),
-                        col,
-                    );
+                    continue;
                 }
-                p.add(mesh);
+                let src = src_of(j0).unwrap_or(0);
+                let ci = s.inst.out.fills[fi].get(src).copied().unwrap_or(0) as usize;
+                let raw = s
+                    .inst
+                    .out
+                    .fill_raw
+                    .get(fi)
+                    .and_then(|r| r.get(src))
+                    .copied()
+                    .unwrap_or(0);
+                let col = if raw != 0 {
+                    c32(opentern_series::Rgba(raw))
+                } else {
+                    c32(*look.colors.get(ci).unwrap_or(&look.colors[0]))
+                };
+                band_quad(
+                    &mut mesh,
+                    x.x(j0 as f64),
+                    y.y(a0),
+                    y.y(b0),
+                    x.x(j1 as f64),
+                    y.y(a1),
+                    y.y(b1),
+                    col,
+                );
             }
+            p.add(mesh);
         }
     }
-    for h in s.look.hlines.iter().filter(|h| h.visible) {
-        let yy = snap(y.y(h.value), ppp);
-        styled_hline(
-            p,
-            rect.left(),
-            rect.right(),
-            yy,
-            Stroke::new(h.width as f32, c32(h.color)),
-            h.style,
-        );
+}
+
+/// One of a study's horizontal lines (`hline`), when shown.
+fn draw_hline(p: &Painter, h: &super::style::HLineLook, y: &YMap, ppp: f32, rect: Rect) {
+    if !h.visible {
+        return;
     }
+    let yy = snap(y.y(h.value), ppp);
+    styled_hline(
+        p,
+        rect.left(),
+        rect.right(),
+        yy,
+        Stroke::new(h.width as f32, c32(h.color)),
+        h.style,
+    );
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2863,302 +2873,358 @@ fn draw_study(
     ppp: f32,
     rect: Rect,
 ) {
-    if s.pane == pane {
-        draw_study_fills(p, s, y, x, first, last, n, ppp, rect);
-    }
-    for (pi, look) in s.look.plots.iter().enumerate() {
-        let spec = s.inst.plot_spec(pi);
-        if spec.pane(s.pane) != pane || !s.plot_shown(pi, Display::PANE) {
-            continue;
+    // As TradingView layers them: fills, plots, then hlines; or, with
+    // `explicit_plot_zorder`, in the order the script makes them. Its
+    // drawings (lines, boxes, labels, tables) go on top.
+    let own = s.pane == pane;
+    let order = pine_order(s).and_then(|o| o.layers.as_deref());
+    let layer = |l: opentern_pine::Layer| match l {
+        opentern_pine::Layer::Fill(i) if own && i < s.meta().fills.len() => {
+            draw_fill(p, s, i, y, x, first, last, n, rect)
         }
-        let color = |c: Col| match c {
-            Col::Pal(ci) => c32(*look.colors.get(ci as usize).unwrap_or(&look.colors[0])),
-            Col::Raw(r) => c32(opentern_series::Rgba(r)),
-        };
-        let style = look.style(spec);
-        let width = look.width(spec) as f32;
-        let options = spec.options.as_ref();
-        let pts: Vec<(usize, f64, Col)> = visible_plot_points(s, pi, first, last, n).collect();
-        if let Some(src) = tracked_source(s, pi, n) {
-            let ci = s
-                .inst
-                .out
-                .raw
-                .get(pi)
-                .and_then(|c| c.get(src))
-                .copied()
-                .filter(|c| *c != 0)
-                .map_or_else(|| Col::Pal(s.inst.out.colors[pi][src]), Col::Raw);
-            styled_hline(
-                p,
-                rect.left(),
-                rect.right(),
-                y.y(s.inst.out.plots[pi][src]),
-                Stroke::new(1.0, color(ci)),
-                LineStyle::Dotted,
-            );
+        opentern_pine::Layer::Plot(i) if i < s.look.plots.len() => {
+            draw_plot(p, bars, s, i, pane, y, x, first, last, n, ppp, rect)
         }
-        if options.is_some_and(|o| o.join) && matches!(style, PlotStyle::Circles | PlotStyle::Cross) {
-            for pair in pts.windows(2) {
-                let [(j0, v0, _), (j1, v1, ci)] = [pair[0], pair[1]];
-                p.line_segment(
-                    [pos2(x.x(j0 as f64), y.y(v0)), pos2(x.x(j1 as f64), y.y(v1))],
-                    Stroke::new(1.0, color(ci)),
-                );
+        opentern_pine::Layer::HLine(i) if own => {
+            if let Some(h) = s.look.hlines.get(i) {
+                draw_hline(p, h, y, ppp, rect)
             }
         }
-        match style {
-            PlotStyle::Line
-            | PlotStyle::LineBr
-            | PlotStyle::StepLine
-            | PlotStyle::StepLineDiamond
-            | PlotStyle::StepLineBr => {
-                let breaks = matches!(style, PlotStyle::LineBr | PlotStyle::StepLineBr);
-                let step = matches!(
-                    style,
-                    PlotStyle::StepLine | PlotStyle::StepLineDiamond | PlotStyle::StepLineBr
-                );
-                let linestyle = options.map_or(LineStyle::Solid, |o| o.linestyle);
-                let mut run: Vec<Pos2> = Vec::new();
-                let mut run_col = Col::Pal(0);
-                let mut prev_j: Option<usize> = None;
-                let flush = |run: &mut Vec<Pos2>, ci: Col| {
-                    plot_line(p, std::mem::take(run), Stroke::new(width, color(ci)), linestyle);
-                };
-                for (j, v, ci) in pts {
-                    let pt = pos2(x.x(j as f64), y.y(v));
-                    let gap = prev_j.is_some_and(|pj| j != pj + 1);
-                    if (gap && breaks) || (ci != run_col && !run.is_empty()) {
-                        let last_pt = run.last().copied();
-                        flush(&mut run, run_col);
-                        // Colour changes keep the line joined.
-                        if !(gap && breaks)
-                            && let Some(lp) = last_pt
-                        {
-                            run.push(lp);
-                        }
-                    }
-                    if step && let Some(lp) = run.last().copied() {
-                        run.extend(step_turn(lp, pt));
-                        if style == PlotStyle::StepLineDiamond && lp.y != pt.y {
-                            let d = width.max(2.0);
-                            p.add(egui::Shape::convex_polygon(
-                                vec![
-                                    pt - vec2(d, 0.0),
-                                    pt - vec2(0.0, d),
-                                    pt + vec2(d, 0.0),
-                                    pt + vec2(0.0, d),
-                                ],
-                                color(ci),
-                                Stroke::NONE,
-                            ));
-                        }
-                    }
-                    run.push(pt);
-                    run_col = ci;
-                    prev_j = Some(j);
-                }
-                flush(&mut run, run_col);
-            }
-            PlotStyle::Histogram | PlotStyle::Columns => {
-                let base = spec.base;
-                let yb = y.y(base).clamp(rect.top(), rect.bottom());
-                let bw = x.bar_w;
-                let w = if style == PlotStyle::Columns {
-                    if bw >= 3.0 {
-                        (bw * 0.8).round()
-                    } else {
-                        bw.max(1.0 / ppp)
-                    }
-                } else {
-                    width.max(1.0 / ppp)
-                };
-                let mut mesh = Mesh::default();
-                for (j, v, ci) in pts {
-                    let cx = snap(x.x(j as f64), ppp);
-                    let yv = y.y(v);
-                    let r = Rect::from_min_max(
-                        pos2(cx - w / 2.0, yv.min(yb)),
-                        pos2(cx + w / 2.0, yv.max(yb).max(yv.min(yb) + 1.0 / ppp)),
-                    );
-                    rect_mesh(&mut mesh, r, color(ci));
-                }
-                p.add(mesh);
-            }
-            PlotStyle::Area | PlotStyle::AreaBr => {
-                let base = y.y(spec.base).clamp(rect.top(), rect.bottom());
-                let mut mesh = Mesh::default();
-                if let Some(options) = options {
-                    let linestyle = if style == PlotStyle::Area {
-                        options.linestyle
-                    } else {
-                        LineStyle::Solid
-                    };
-                    let mut paths = Vec::new();
-                    let mut run: Vec<Pos2> = Vec::new();
-                    let mut run_color = Color32::TRANSPARENT;
-                    for pair in pts.windows(2) {
-                        let [(j0, v0, _), (j1, v1, ci)] = [pair[0], pair[1]];
-                        if style == PlotStyle::AreaBr && j1 != j0 + 1 {
-                            if !run.is_empty() {
-                                paths.push((std::mem::take(&mut run), run_color));
-                            }
-                            continue;
-                        }
-                        let line = [pos2(x.x(j0 as f64), y.y(v0)), pos2(x.x(j1 as f64), y.y(v1))];
-                        let c = color(ci);
-                        let fill = c.gamma_multiply(0.35);
-                        paint::area_under(&mut mesh, &line, base, fill, fill, rect.top());
-                        if c != run_color && !run.is_empty() {
-                            paths.push((std::mem::take(&mut run), run_color));
-                        }
-                        if run.is_empty() {
-                            run.push(line[0]);
-                        }
-                        run.push(line[1]);
-                        run_color = c;
-                    }
-                    p.add(mesh);
-                    paths.push((run, run_color));
-                    for (line, c) in paths {
-                        plot_line(p, line, Stroke::new(width, c), linestyle);
-                    }
-                } else {
-                    let line = pts
-                        .iter()
-                        .map(|(j, v, _)| pos2(x.x(*j as f64), y.y(*v)))
-                        .collect::<Vec<_>>();
-                    let c = color(pts.first().map_or(Col::Pal(0), |p| p.2));
-                    let fill = c.gamma_multiply(0.35);
-                    paint::area_under(&mut mesh, &line, base, fill, fill, rect.top());
-                    p.add(mesh);
-                    polyline(p, line, Stroke::new(width, c));
-                }
-            }
-            PlotStyle::Circles => {
-                for (j, v, ci) in pts {
-                    p.circle_filled(pos2(x.x(j as f64), y.y(v)), width.max(1.0) + 1.0, color(ci));
-                }
-            }
-            PlotStyle::Cross => {
-                for (j, v, ci) in pts {
-                    let c = pos2(x.x(j as f64), y.y(v));
-                    let r = 2.0 + width.max(1.0);
-                    let st = Stroke::new(1.5, color(ci));
-                    p.line_segment([c - vec2(r, 0.0), c + vec2(r, 0.0)], st);
-                    p.line_segment([c - vec2(0.0, r), c + vec2(0.0, r)], st);
-                }
-            }
-            // Drawn behind the pane and on the bars (`draw_bg`, `bar_override`).
-            PlotStyle::Hidden | PlotStyle::Background | PlotStyle::BarColor => {}
-            PlotStyle::Candle | PlotStyle::OhlcBar => {
-                let candles = style == PlotStyle::Candle;
-                let bw = x.bar_w;
-                let body_w = if bw >= 3.0 {
-                    (bw * 0.7).round().max(1.0)
-                } else {
-                    1.0 / ppp
-                };
-                let mut mesh = Mesh::default();
-                for (j, _, ci) in pts {
-                    let Some(src) = s.plot_source(pi, j, n) else { continue };
-                    let Some([o, h, l, c]) = ohlc(s, pi, src) else { continue };
-                    let (h, l) = (h.max(o).max(l).max(c), l.min(o).min(h).min(c));
-                    let col = color(ci);
-                    let wick = auxiliary(s, pi, src, 0).unwrap_or(col);
-                    let cx = snap(x.x(j as f64), ppp);
-                    let line_w = (1.0 / ppp).max(1.0);
-                    rect_mesh(
-                        &mut mesh,
-                        Rect::from_min_max(pos2(cx - line_w / 2.0, y.y(h)), pos2(cx + line_w / 2.0, y.y(l))),
-                        wick,
-                    );
-                    if candles {
-                        let (top, bottom) = (y.y(o.max(c)), y.y(o.min(c)));
-                        let body = Rect::from_min_max(
-                            pos2(cx - body_w / 2.0, top),
-                            pos2(cx + body_w / 2.0, bottom.max(top + 1.0 / ppp)),
-                        );
-                        if let Some(border) = auxiliary(s, pi, src, 1) {
-                            let stroke = (1.0 / ppp).min(body.width() / 2.0).min(body.height() / 2.0);
-                            // Draw the border around the body without covering a transparent fill.
-                            for edge in [
-                                Rect::from_min_max(body.min, pos2(body.right(), body.top() + stroke)),
-                                Rect::from_min_max(pos2(body.left(), body.bottom() - stroke), body.max),
-                                Rect::from_min_max(
-                                    pos2(body.left(), body.top() + stroke),
-                                    pos2(body.left() + stroke, body.bottom() - stroke),
-                                ),
-                                Rect::from_min_max(
-                                    pos2(body.right() - stroke, body.top() + stroke),
-                                    pos2(body.right(), body.bottom() - stroke),
-                                ),
-                            ] {
-                                rect_mesh(&mut mesh, edge, border);
-                            }
-                            rect_mesh(&mut mesh, body.shrink(stroke), col);
-                        } else {
-                            rect_mesh(&mut mesh, body, col);
-                        }
-                    } else {
-                        let tick = (body_w / 2.0).max(2.0);
-                        let (yo, yc) = (y.y(o), y.y(c));
-                        rect_mesh(
-                            &mut mesh,
-                            Rect::from_min_max(pos2(cx - tick, yo - line_w / 2.0), pos2(cx, yo + line_w / 2.0)),
-                            col,
-                        );
-                        rect_mesh(
-                            &mut mesh,
-                            Rect::from_min_max(pos2(cx, yc - line_w / 2.0), pos2(cx + tick, yc + line_w / 2.0)),
-                            col,
-                        );
-                    }
-                }
-                p.add(mesh);
-            }
-            PlotStyle::Shape => {
-                let Some(shape) = &spec.shape else { continue };
-                let arrow = options.and_then(|o| o.arrow);
-                let arrow_max = arrow.map(|arrow| {
-                    let other = if arrow.up { pi + 1 } else { pi - 1 };
-                    pts.iter()
-                        .map(|p| p.1.abs())
-                        .chain(visible_plot_points(s, other, first, last, n).map(|(_, v, _)| v.abs()))
-                        .fold(0.0, f64::max)
-                });
-                for (j, v, ci) in pts {
-                    // Away from the price, a shape marks a true (non-zero) value.
-                    if shape.location != Location::Absolute && v == 0.0 {
-                        continue;
-                    }
-                    let Some(src) = s.plot_source(pi, j, n) else { continue };
-                    let Some(b) = bars.get(src) else { continue };
-                    if let Some((arrow, max)) = arrow.zip(arrow_max) {
-                        let len = arrow_length(v, max, arrow.min, arrow.max.max(arrow.min));
-                        draw_plot_arrow(p, x.x(j as f64), b, y, len, arrow.up, color(ci));
-                    } else {
-                        draw_shape(
-                            p,
-                            shape,
-                            pos2(x.x(j as f64), 0.0),
-                            v,
-                            b,
-                            y,
-                            rect,
-                            color(ci),
-                            options.and_then(|o| o.character.as_deref()),
-                            auxiliary(s, pi, src, 0),
-                        );
-                    }
-                }
-            }
+        _ => {}
+    };
+    match order {
+        Some(layers) => layers.iter().copied().for_each(layer),
+        None => {
+            (0..s.meta().fills.len()).for_each(|i| layer(opentern_pine::Layer::Fill(i)));
+            (0..s.look.plots.len()).for_each(|i| layer(opentern_pine::Layer::Plot(i)));
+            (0..s.look.hlines.len()).for_each(|i| layer(opentern_pine::Layer::HLine(i)));
         }
     }
     if s.pane == pane
         && let Some(d) = &s.inst.drawings
     {
         super::scripted::paint(p, d, bars, x, y, rect);
+    }
+}
+
+/// A Pine script's layering (`behind_chart`, `explicit_plot_zorder`);
+/// None for a built-in or before its first run.
+pub(super) fn pine_order(s: &StudyView) -> Option<&opentern_pine::DrawOrder> {
+    s.inst
+        .latest_state()
+        .and_then(|a| a.downcast_ref::<opentern_pine::PineStudy>())
+        .map(|p| p.draw_order())
+}
+
+/// Whether a study's visuals on the main pane go behind the bars, as
+/// TradingView puts them unless a script sets `behind_chart = false`.
+pub(super) fn behind_bars(s: &StudyView) -> bool {
+    pine_order(s).is_none_or(|o| o.behind)
+}
+
+/// One of a study's plots, on `pane`.
+#[allow(clippy::too_many_arguments)]
+fn draw_plot(
+    p: &Painter,
+    bars: &[Bar],
+    s: &StudyView,
+    pi: usize,
+    pane: u64,
+    y: &YMap,
+    x: &XMap,
+    first: usize,
+    last: usize,
+    n: usize,
+    ppp: f32,
+    rect: Rect,
+) {
+    let look = &s.look.plots[pi];
+    let spec = s.inst.plot_spec(pi);
+    if spec.pane(s.pane) != pane || !s.plot_shown(pi, Display::PANE) {
+        return;
+    }
+    let color = |c: Col| match c {
+        Col::Pal(ci) => c32(*look.colors.get(ci as usize).unwrap_or(&look.colors[0])),
+        Col::Raw(r) => c32(opentern_series::Rgba(r)),
+    };
+    let style = look.style(spec);
+    let width = look.width(spec) as f32;
+    let options = spec.options.as_ref();
+    let pts: Vec<(usize, f64, Col)> = visible_plot_points(s, pi, first, last, n).collect();
+    if let Some(src) = tracked_source(s, pi, n) {
+        let ci = s
+            .inst
+            .out
+            .raw
+            .get(pi)
+            .and_then(|c| c.get(src))
+            .copied()
+            .filter(|c| *c != 0)
+            .map_or_else(|| Col::Pal(s.inst.out.colors[pi][src]), Col::Raw);
+        styled_hline(
+            p,
+            rect.left(),
+            rect.right(),
+            y.y(s.inst.out.plots[pi][src]),
+            Stroke::new(1.0, color(ci)),
+            LineStyle::Dotted,
+        );
+    }
+    if options.is_some_and(|o| o.join) && matches!(style, PlotStyle::Circles | PlotStyle::Cross) {
+        for pair in pts.windows(2) {
+            let [(j0, v0, _), (j1, v1, ci)] = [pair[0], pair[1]];
+            p.line_segment(
+                [pos2(x.x(j0 as f64), y.y(v0)), pos2(x.x(j1 as f64), y.y(v1))],
+                Stroke::new(1.0, color(ci)),
+            );
+        }
+    }
+    match style {
+        PlotStyle::Line
+        | PlotStyle::LineBr
+        | PlotStyle::StepLine
+        | PlotStyle::StepLineDiamond
+        | PlotStyle::StepLineBr => {
+            let breaks = matches!(style, PlotStyle::LineBr | PlotStyle::StepLineBr);
+            let step = matches!(
+                style,
+                PlotStyle::StepLine | PlotStyle::StepLineDiamond | PlotStyle::StepLineBr
+            );
+            let linestyle = options.map_or(LineStyle::Solid, |o| o.linestyle);
+            let mut run: Vec<Pos2> = Vec::new();
+            let mut run_col = Col::Pal(0);
+            let mut prev_j: Option<usize> = None;
+            let flush = |run: &mut Vec<Pos2>, ci: Col| {
+                plot_line(p, std::mem::take(run), Stroke::new(width, color(ci)), linestyle);
+            };
+            for (j, v, ci) in pts {
+                let pt = pos2(x.x(j as f64), y.y(v));
+                let gap = prev_j.is_some_and(|pj| j != pj + 1);
+                if (gap && breaks) || (ci != run_col && !run.is_empty()) {
+                    let last_pt = run.last().copied();
+                    flush(&mut run, run_col);
+                    // Colour changes keep the line joined.
+                    if !(gap && breaks)
+                        && let Some(lp) = last_pt
+                    {
+                        run.push(lp);
+                    }
+                }
+                if step && let Some(lp) = run.last().copied() {
+                    run.extend(step_turn(lp, pt));
+                    if style == PlotStyle::StepLineDiamond && lp.y != pt.y {
+                        let d = width.max(2.0);
+                        p.add(egui::Shape::convex_polygon(
+                            vec![
+                                pt - vec2(d, 0.0),
+                                pt - vec2(0.0, d),
+                                pt + vec2(d, 0.0),
+                                pt + vec2(0.0, d),
+                            ],
+                            color(ci),
+                            Stroke::NONE,
+                        ));
+                    }
+                }
+                run.push(pt);
+                run_col = ci;
+                prev_j = Some(j);
+            }
+            flush(&mut run, run_col);
+        }
+        PlotStyle::Histogram | PlotStyle::Columns => {
+            let base = spec.base;
+            let yb = y.y(base).clamp(rect.top(), rect.bottom());
+            let bw = x.bar_w;
+            let w = if style == PlotStyle::Columns {
+                if bw >= 3.0 {
+                    (bw * 0.8).round()
+                } else {
+                    bw.max(1.0 / ppp)
+                }
+            } else {
+                width.max(1.0 / ppp)
+            };
+            let mut mesh = Mesh::default();
+            for (j, v, ci) in pts {
+                let cx = snap(x.x(j as f64), ppp);
+                let yv = y.y(v);
+                let r = Rect::from_min_max(
+                    pos2(cx - w / 2.0, yv.min(yb)),
+                    pos2(cx + w / 2.0, yv.max(yb).max(yv.min(yb) + 1.0 / ppp)),
+                );
+                rect_mesh(&mut mesh, r, color(ci));
+            }
+            p.add(mesh);
+        }
+        PlotStyle::Area | PlotStyle::AreaBr => {
+            let base = y.y(spec.base).clamp(rect.top(), rect.bottom());
+            let mut mesh = Mesh::default();
+            if let Some(options) = options {
+                let linestyle = if style == PlotStyle::Area {
+                    options.linestyle
+                } else {
+                    LineStyle::Solid
+                };
+                let mut paths = Vec::new();
+                let mut run: Vec<Pos2> = Vec::new();
+                let mut run_color = Color32::TRANSPARENT;
+                for pair in pts.windows(2) {
+                    let [(j0, v0, _), (j1, v1, ci)] = [pair[0], pair[1]];
+                    if style == PlotStyle::AreaBr && j1 != j0 + 1 {
+                        if !run.is_empty() {
+                            paths.push((std::mem::take(&mut run), run_color));
+                        }
+                        continue;
+                    }
+                    let line = [pos2(x.x(j0 as f64), y.y(v0)), pos2(x.x(j1 as f64), y.y(v1))];
+                    let c = color(ci);
+                    let fill = c.gamma_multiply(0.35);
+                    paint::area_under(&mut mesh, &line, base, fill, fill, rect.top());
+                    if c != run_color && !run.is_empty() {
+                        paths.push((std::mem::take(&mut run), run_color));
+                    }
+                    if run.is_empty() {
+                        run.push(line[0]);
+                    }
+                    run.push(line[1]);
+                    run_color = c;
+                }
+                p.add(mesh);
+                paths.push((run, run_color));
+                for (line, c) in paths {
+                    plot_line(p, line, Stroke::new(width, c), linestyle);
+                }
+            } else {
+                let line = pts
+                    .iter()
+                    .map(|(j, v, _)| pos2(x.x(*j as f64), y.y(*v)))
+                    .collect::<Vec<_>>();
+                let c = color(pts.first().map_or(Col::Pal(0), |p| p.2));
+                let fill = c.gamma_multiply(0.35);
+                paint::area_under(&mut mesh, &line, base, fill, fill, rect.top());
+                p.add(mesh);
+                polyline(p, line, Stroke::new(width, c));
+            }
+        }
+        PlotStyle::Circles => {
+            for (j, v, ci) in pts {
+                p.circle_filled(pos2(x.x(j as f64), y.y(v)), width.max(1.0) + 1.0, color(ci));
+            }
+        }
+        PlotStyle::Cross => {
+            for (j, v, ci) in pts {
+                let c = pos2(x.x(j as f64), y.y(v));
+                let r = 2.0 + width.max(1.0);
+                let st = Stroke::new(1.5, color(ci));
+                p.line_segment([c - vec2(r, 0.0), c + vec2(r, 0.0)], st);
+                p.line_segment([c - vec2(0.0, r), c + vec2(0.0, r)], st);
+            }
+        }
+        // Drawn behind the pane and on the bars (`draw_bg`, `bar_override`).
+        PlotStyle::Hidden | PlotStyle::Background | PlotStyle::BarColor => {}
+        PlotStyle::Candle | PlotStyle::OhlcBar => {
+            let candles = style == PlotStyle::Candle;
+            let bw = x.bar_w;
+            let body_w = if bw >= 3.0 {
+                (bw * 0.7).round().max(1.0)
+            } else {
+                1.0 / ppp
+            };
+            let mut mesh = Mesh::default();
+            for (j, _, ci) in pts {
+                let Some(src) = s.plot_source(pi, j, n) else { continue };
+                let Some([o, h, l, c]) = ohlc(s, pi, src) else { continue };
+                let (h, l) = (h.max(o).max(l).max(c), l.min(o).min(h).min(c));
+                let col = color(ci);
+                let wick = auxiliary(s, pi, src, 0).unwrap_or(col);
+                let cx = snap(x.x(j as f64), ppp);
+                let line_w = (1.0 / ppp).max(1.0);
+                rect_mesh(
+                    &mut mesh,
+                    Rect::from_min_max(pos2(cx - line_w / 2.0, y.y(h)), pos2(cx + line_w / 2.0, y.y(l))),
+                    wick,
+                );
+                if candles {
+                    let (top, bottom) = (y.y(o.max(c)), y.y(o.min(c)));
+                    let body = Rect::from_min_max(
+                        pos2(cx - body_w / 2.0, top),
+                        pos2(cx + body_w / 2.0, bottom.max(top + 1.0 / ppp)),
+                    );
+                    if let Some(border) = auxiliary(s, pi, src, 1) {
+                        let stroke = (1.0 / ppp).min(body.width() / 2.0).min(body.height() / 2.0);
+                        // Draw the border around the body without covering a transparent fill.
+                        for edge in [
+                            Rect::from_min_max(body.min, pos2(body.right(), body.top() + stroke)),
+                            Rect::from_min_max(pos2(body.left(), body.bottom() - stroke), body.max),
+                            Rect::from_min_max(
+                                pos2(body.left(), body.top() + stroke),
+                                pos2(body.left() + stroke, body.bottom() - stroke),
+                            ),
+                            Rect::from_min_max(
+                                pos2(body.right() - stroke, body.top() + stroke),
+                                pos2(body.right(), body.bottom() - stroke),
+                            ),
+                        ] {
+                            rect_mesh(&mut mesh, edge, border);
+                        }
+                        rect_mesh(&mut mesh, body.shrink(stroke), col);
+                    } else {
+                        rect_mesh(&mut mesh, body, col);
+                    }
+                } else {
+                    let tick = (body_w / 2.0).max(2.0);
+                    let (yo, yc) = (y.y(o), y.y(c));
+                    rect_mesh(
+                        &mut mesh,
+                        Rect::from_min_max(pos2(cx - tick, yo - line_w / 2.0), pos2(cx, yo + line_w / 2.0)),
+                        col,
+                    );
+                    rect_mesh(
+                        &mut mesh,
+                        Rect::from_min_max(pos2(cx, yc - line_w / 2.0), pos2(cx + tick, yc + line_w / 2.0)),
+                        col,
+                    );
+                }
+            }
+            p.add(mesh);
+        }
+        PlotStyle::Shape => {
+            let Some(shape) = &spec.shape else { return };
+            let arrow = options.and_then(|o| o.arrow);
+            let arrow_max = arrow.map(|arrow| {
+                let other = if arrow.up { pi + 1 } else { pi - 1 };
+                pts.iter()
+                    .map(|p| p.1.abs())
+                    .chain(visible_plot_points(s, other, first, last, n).map(|(_, v, _)| v.abs()))
+                    .fold(0.0, f64::max)
+            });
+            for (j, v, ci) in pts {
+                // Away from the price, a shape marks a true (non-zero) value.
+                if shape.location != Location::Absolute && v == 0.0 {
+                    continue;
+                }
+                let Some(src) = s.plot_source(pi, j, n) else { continue };
+                let Some(b) = bars.get(src) else { continue };
+                if let Some((arrow, max)) = arrow.zip(arrow_max) {
+                    let len = arrow_length(v, max, arrow.min, arrow.max.max(arrow.min));
+                    draw_plot_arrow(p, x.x(j as f64), b, y, len, arrow.up, color(ci));
+                } else {
+                    draw_shape(
+                        p,
+                        shape,
+                        pos2(x.x(j as f64), 0.0),
+                        v,
+                        b,
+                        y,
+                        rect,
+                        color(ci),
+                        options.and_then(|o| o.character.as_deref()),
+                        auxiliary(s, pi, src, 0),
+                    );
+                }
+            }
+        }
     }
 }
 /// A strategy's trades: dashed links from entry to exit, an arrow at each
@@ -5047,7 +5113,9 @@ plot(close, show_last=1, offset=-99999, trackprice=true)
                 hi: 20.0,
                 log: false,
             };
-            draw_study_fills(ui.painter(), s, &y, &x, 0, 4, bars.len(), 1.0, rect);
+            for fi in 0..s.meta().fills.len() {
+                draw_fill(ui.painter(), s, fi, &y, &x, 0, 4, bars.len(), rect);
+            }
         });
         out.textures_delta.clear();
         out.shapes

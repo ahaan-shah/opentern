@@ -86,8 +86,20 @@ keep their original pane.
 - **Gradient fills** put their top and bottom values into two hidden plots
   (`display.none`) whose colours are the per-bar top and bottom colours;
   `FillSpec::gradient` points at them and the chart draws strips between.
-- **Not done:** `indicator(scale=…)` (no left or no-scale mode yet) and
-  `behind_chart`/`explicit_plot_zorder` (draw order to check against TradingView).
+- **Not done:** `indicator(scale=…)` (no left or no-scale mode yet).
+- **Draw order** (issue #51, Dec 2026, from TradingView's "Visuals" page): a
+  script's visuals on the price pane go behind the bars (`behind_chart`, true
+  by default, built-ins included; the maintainer chose TradingView's default)
+  unless it sets `behind_chart = false`. Within a study: fills, plots, then
+  hlines, then its drawings; `explicit_plot_zorder = true` draws plots,
+  fills and hlines in the order the script makes them (`compile::Layer`,
+  recorded at each push; `PineStudy::draw_order`, read by `chart/ui.rs`).
+- **`fill_orders_on_standard_ohlc`** (issue #51): on a Heikin Ashi chart the
+  chart lends each study run the bars as they traded (`Instance::set_real`,
+  `Ctx::real`; set, run, set None, so a tick never copies them), and the
+  runtime hands those to the broker instead of the chart's.
+- **JS and Luau** clear a linked `input.source` that has no value this bar,
+  so `bar[name]` reads undefined / nil, not the last bar's number (#51).
 - **Constant ternaries** still fold at compile time; `Cx::dropped_series` remembers
   that a series branch was dropped, so `offset = true ? 0 : bar_index` stays an error.
 

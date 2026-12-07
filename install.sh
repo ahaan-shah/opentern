@@ -321,6 +321,10 @@ Linux)
     install -m 755 "$SRC/opentern" "$BIN_DIR/.opentern.new"
     mv -f "$BIN_DIR/.opentern.new" "$BIN_DIR/opentern"
     install -m 644 "$SRC/opentern.svg" "$ICONS/scalable/apps/opentern.svg"
+    # The full icon at a large size too: some docks take the largest sized
+    # icon over the scalable one, and would otherwise blow up the 24 px one.
+    mkdir -p "$ICONS/512x512/apps"
+    install -m 644 "$SRC/opentern.svg" "$ICONS/512x512/apps/opentern.svg"
     for s in 16 24; do
         [ -f "$SRC/opentern-$s.svg" ] || continue
         mkdir -p "$ICONS/${s}x${s}/apps"

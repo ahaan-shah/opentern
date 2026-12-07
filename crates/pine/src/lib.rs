@@ -28,7 +28,7 @@ mod value;
 use opentern_series::study::{Factory, Inputs, Meta};
 use std::sync::Arc;
 
-pub use compile::Kind;
+pub use compile::{DrawOrder, Kind, Layer};
 pub use opentern_series::drawings::{Drawings, Label, Line, Linefill, PineBox, Polyline, Table, TableCell, XLoc};
 pub use run::{Alert, PineStudy};
 pub use value::V;

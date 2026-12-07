@@ -792,6 +792,14 @@ pub struct Ctx<'a> {
     pub loaded: usize,
     /// Other indicators' plots this study's `Source` inputs read.
     pub links: &'a [(String, std::sync::Arc<Vec<f64>>)],
+    /// The bar as it traded, when the chart shows it changed (Heikin
+    /// Ashi): a strategy with `fill_orders_on_standard_ohlc` fills on it.
+    pub real: Option<&'a Bar>,
+}
+
+/// Bar `i` of the real bars, when they line up with the chart's `n`.
+fn real_at(real: &Option<std::sync::Arc<Vec<Bar>>>, i: usize, n: usize) -> Option<&Bar> {
+    real.as_ref().filter(|r| r.len() == n).and_then(|r| r.get(i))
 }
 
 impl Ctx<'_> {
@@ -1052,6 +1060,8 @@ pub struct Instance {
     /// Other indicators' plots its `Source` inputs read (set by the chart
     /// before each run).
     links: Links,
+    /// See [`Instance::set_real`].
+    real: Option<std::sync::Arc<Vec<Bar>>>,
     /// The study it replaced, whose state (a strategy's trades) shows until
     /// this one has run (`show_meanwhile`).
     meanwhile: Option<Box<dyn Study>>,
@@ -1109,6 +1119,7 @@ impl Instance {
             fill_visibility: meta.fills.iter().map(|f| f.visible_with(&inputs)).collect(),
             inputs,
             links: Vec::new(),
+            real: None,
             meanwhile: None,
         }
     }
@@ -1140,6 +1151,13 @@ impl Instance {
     }
 
     /// The plots its linked inputs read, before a run.
+    /// The bars as they traded, one per chart bar, while the chart shows
+    /// them changed (Heikin Ashi); `None` otherwise. Lend them only for a
+    /// run (set, run, set `None`): the chart updates them on every tick.
+    pub fn set_real(&mut self, real: Option<std::sync::Arc<Vec<Bar>>>) {
+        self.real = real;
+    }
+
     pub fn set_links(&mut self, links: Links) {
         self.links = links;
     }
@@ -1346,6 +1364,7 @@ impl Instance {
                 last_time: bars[n - 1].time,
                 loaded: self.loaded,
                 links: &self.links,
+                real: real_at(&self.real, i, n),
             };
             self.committed.step(&c, &mut self.scratch);
             self.out.write(i, &self.scratch);
@@ -1371,6 +1390,7 @@ impl Instance {
             last_time: bars[n - 1].time,
             loaded: self.loaded,
             links: &self.links,
+            real: real_at(&self.real, n - 1, n),
         };
         last.step(&c, &mut self.scratch);
         self.out.write(n - 1, &self.scratch);

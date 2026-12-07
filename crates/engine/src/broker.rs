@@ -73,6 +73,11 @@ pub struct Props {
     /// limit for it to fill.
     #[serde(default)]
     pub limit_ticks: u32,
+    /// `fill_orders_on_standard_ohlc`: on a Heikin Ashi chart, orders fill
+    /// at the bars as they traded, not the chart's (the script still runs
+    /// on the chart's). The runtime hands the broker those bars.
+    #[serde(default)]
+    pub standard_ohlc: bool,
 }
 
 fn yes() -> bool {
@@ -109,6 +114,7 @@ impl Default for Props {
             nearest_exit: true,
             close_any: false,
             limit_ticks: 0,
+            standard_ohlc: false,
         }
     }
 }
@@ -165,6 +171,10 @@ impl Props {
             nearest_exit: v6,
             close_any: s("close_entries_rule").eq_ignore_ascii_case("any"),
             limit_ticks: f("backtest_fill_limits_assumption", 0.0).max(0.0) as u32,
+            standard_ohlc: v
+                .get("fill_orders_on_standard_ohlc")
+                .and_then(|x| x.as_bool())
+                .unwrap_or(false),
         }
     }
 
@@ -194,6 +204,7 @@ impl Props {
             "margin_short": self.margin_short,
             "close_entries_rule": if self.close_any { "ANY" } else { "FIFO" },
             "backtest_fill_limits_assumption": self.limit_ticks,
+            "fill_orders_on_standard_ohlc": self.standard_ohlc,
         })
     }
 
@@ -1030,6 +1041,26 @@ impl Broker {
     }
 
     /// One-cancels-all: what a fill of `o` does to the other orders.
+    /// Fills market orders at `price`, in the order they were placed. Each
+    /// fill's OCA group cancels or reduces the orders after it in the batch
+    /// as well as `others`: two orders of one group never both fill at one
+    /// open or close.
+    fn fill_batch(&mut self, mut batch: Vec<Order>, price: f64, others: &mut Vec<Order>) {
+        let mut i = 0;
+        while i < batch.len() {
+            if self.halted() {
+                break;
+            }
+            let o = batch[i].clone();
+            let filled = self.execute(&o, price);
+            Self::oca(&o, filled, others);
+            let mut after = batch.split_off(i + 1);
+            Self::oca(&o, filled, &mut after);
+            batch.extend(after);
+            i += 1;
+        }
+    }
+
     fn oca(o: &Order, filled: f64, others: &mut Vec<Order>) {
         if o.oca_name.is_empty() || filled <= 0.0 {
             return;
@@ -1200,13 +1231,7 @@ impl Broker {
         let (market, mut waiting): (Vec<Order>, Vec<Order>) = pending.into_iter().partition(|o| {
             matches!(o.kind, OrderKind::Close) || (o.kind != OrderKind::Exit && o.limit.is_none() && o.stop.is_none())
         });
-        for o in &market {
-            if self.halted() {
-                break;
-            }
-            let filled = self.execute(o, bar.open);
-            Self::oca(o, filled, &mut waiting);
-        }
+        self.fill_batch(market, bar.open, &mut waiting);
         self.margin_call(bar.open);
         self.check_risk(bar.open);
         // Then stops and limits along the intrabar path.
@@ -1643,12 +1668,9 @@ impl Broker {
             .collect();
         if !now.is_empty() {
             self.pending.retain(|o| !now.contains(o));
-            for o in &now {
-                let filled = self.execute(o, bar.close);
-                let mut rest = std::mem::take(&mut self.pending);
-                Self::oca(o, filled, &mut rest);
-                self.pending = rest;
-            }
+            let mut rest = std::mem::take(&mut self.pending);
+            self.fill_batch(now, bar.close, &mut rest);
+            self.pending = rest;
         }
         self.check_risk(bar.close);
         self.record_close(bar);
@@ -1692,11 +1714,12 @@ mod tests {
             nearest_exit: true,
             close_any: true,
             limit_ticks: 2,
+            standard_ohlc: true,
         };
         assert_eq!(Props::from_json(&p.to_json(), 0.5, 0.0), p);
         let base = Props::default();
         let d = p.diff_json(&base);
-        assert_eq!(d.as_object().map(|o| o.len()), Some(14));
+        assert_eq!(d.as_object().map(|o| o.len()), Some(15));
         let mut q = base.clone();
         q.slippage = 2;
         assert_eq!(q.diff_json(&base), serde_json::json!({"slippage": 2}));
@@ -1985,6 +2008,50 @@ mod tests {
         });
         assert_eq!(b.position_size(), 0.0);
         assert_eq!(b.trades.len(), 1);
+    }
+
+    /// Market orders of one OCA group that fill at the same price (the
+    /// open, or the close with process_orders_on_close): the first fills,
+    /// the rest are cancelled (or reduced), as on TradingView (issue #51).
+    #[test]
+    fn oca_holds_among_orders_filling_together() {
+        let bars: Vec<Bar> = (0..3).map(|i| bar(i, 10.0, 10.0, 10.0, 10.0)).collect();
+        let pair = |b: &mut Broker, kind: OcaType| {
+            for id in ["A", "B"] {
+                let mut o = Order::market(id, OrderKind::Order, true);
+                o.qty = Some(1.0);
+                o.oca_name = "one".into();
+                o.oca_type = kind;
+                b.submit(o);
+            }
+        };
+        for close in [false, true] {
+            let props = Props {
+                process_orders_on_close: close,
+                ..Props::default()
+            };
+            let b = run(&bars, props.clone(), |i, b| {
+                if i == 0 {
+                    pair(b, OcaType::Cancel);
+                }
+            });
+            assert_eq!(b.position_size(), 1.0, "cancel, on close {close}");
+            assert!(b.pending.is_empty());
+            // Reduce: the second loses what the first filled (1 of 1).
+            let b = run(&bars, props.clone(), |i, b| {
+                if i == 0 {
+                    pair(b, OcaType::Reduce);
+                }
+            });
+            assert_eq!(b.position_size(), 1.0, "reduce, on close {close}");
+            // No group: both fill.
+            let b = run(&bars, props, |i, b| {
+                if i == 0 {
+                    pair(b, OcaType::None);
+                }
+            });
+            assert_eq!(b.position_size(), 2.0, "no group, on close {close}");
+        }
     }
 
     #[test]

@@ -325,7 +325,9 @@ impl Lang for Luau {
         }
         // One call per bar: the wrapper fills the reused `bar` table, runs
         // on_bar and says whether `state` has anything in it (crossing into
-        // Lua per field costs far more than doing it in Lua).
+        // Lua per field costs far more than doing it in Lua). A linked
+        // source with no value this bar is left out of `extra`: last bar's
+        // is cleared first, so the script reads nil, not a stale number.
         let fields: Vec<&str> = BAR_NUMS.iter().chain(BAR_FLAGS.iter()).copied().collect();
         let params: Vec<String> = (0..fields.len()).map(|i| format!("a{i}")).collect();
         let sets: String = fields
@@ -334,7 +336,7 @@ impl Lang for Luau {
             .map(|(f, p)| format!("bar.{f} = {p}; "))
             .collect();
         let wrapper = format!(
-            "local bar = {{}}\nreturn function({}, extra)\n  {sets}\n  if extra then for k, v in extra do bar[k] = v end end\n  on_bar(bar)\n  return type(state) ~= \"table\" or next(state) ~= nil\nend",
+            "local bar = {{}}\nlocal linked = {{}}\nreturn function({}, extra)\n  {sets}\n  for k in linked do bar[k] = nil end\n  linked = extra or {{}}\n  for k, v in linked do bar[k] = v end\n  on_bar(bar)\n  return type(state) ~= \"table\" or next(state) ~= nil\nend",
             params.join(", ")
         );
         let step: Function = lua
