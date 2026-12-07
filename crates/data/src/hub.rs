@@ -2513,13 +2513,9 @@ mod tests {
                 hand_on(&q, &rx, &mut || crx.try_iter().any(|c| matches!(c, Cmd::Stop)));
             })
         };
+        type Quotes = [(String, f64)];
         // Takes quotes until `done` (20 s at most: a slow machine is fine).
-        fn wait_for(
-            erx: &Receiver<Event>,
-            seen: &mut Vec<(String, f64)>,
-            what: &str,
-            done: &dyn Fn(&[(String, f64)]) -> bool,
-        ) {
+        fn wait_for(erx: &Receiver<Event>, seen: &mut Vec<(String, f64)>, what: &str, done: &dyn Fn(&Quotes) -> bool) {
             let deadline = Instant::now() + Duration::from_secs(20);
             while !done(seen) {
                 assert!(Instant::now() < deadline, "{what}: {seen:?}");
