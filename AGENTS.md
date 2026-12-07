@@ -244,6 +244,20 @@ picker / "Combined" book, market Buy/Sell buttons, a Trades list.
   Don't ask for raw gateway data: it's licensed to them and can carry their
   account number.
 
+**Next up: two flaky CI tests** (the maintainer asked, 7 Dec 2026). Both fail
+now and then on CI and pass on a rerun with no code change; neither comes from
+recent merges. Find the race and fix it; don't just loosen the assert.
+- `drive::tests::chart_trading_and_several_paper_accounts` (Linux CI, run
+  47805455407 and 47842891296's first attempt): after `Driver::open` on the same
+  folder, `paper.account.orders.len()` is 0, not 1 (`drive.rs`, the assert after
+  reopening). Saving is synchronous (`paper.rs::save_paper`), so suspect the
+  order filling or being dropped on reopen (demo prices follow the clock:
+  `data/src/demo.rs`), or the forgotten first `Driver`'s threads. Passed 6 of 6
+  runs locally.
+- `drive::formula_tests::charts_resize_switch_and_maximize` (Windows CI, runs
+  47829538227 and 47842891296's first attempt): "same dates across: 82.1 vs
+  25.1 bars" (`drive.rs`, the "same dates across" assert).
+
 **What's left, in order:**
 1. **The maintainer's UI/UX feedback**, folded in iteratively. Use the Magpie-style
    widgets in `widgets.rs`, not egui's checkbox/ComboBox/selectable_value/Button.
