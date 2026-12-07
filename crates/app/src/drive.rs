@@ -2810,23 +2810,75 @@ mod formula_tests {
         assert!(d.texts().iter().any(|t| t == "Dividends"));
     }
 
+    /// Issue #46: a quote older than the live chart's last price (another
+    /// feed's, arriving late) neither moves the chart nor fires its alert,
+    /// and the watchlist shows the chart's price.
     #[test]
-    fn the_watchlist_and_the_chart_show_one_price() {
-        let mut d = Driver::new("one-price");
+    fn a_late_quote_leaves_the_chart_and_its_alerts_alone() {
+        use opentern_engine::alerts::{Alert, Condition, Freq, Op};
+        let mut d = Driver::new("late-quote");
         let id = d.app.chart.symbol.id.clone();
         d.wait(|a| a.quotes.contains_key(&a.chart.symbol.id));
-        // Demo charts and quotes are separate made-up paths; sync them here.
+        // Demo charts and quotes are separate made-up paths; as live here.
         d.app.demo = false;
-        let now = jiff::Timestamp::now().as_millisecond();
-        let p = d.app.chart.last_price().unwrap() * 1.01;
-        d.app.chart.take_quote(p, now);
-        assert_eq!(d.app.chart.last_price(), Some(p));
+        let p = d.app.chart.last_price().unwrap();
+        d.app.save_alert(Alert {
+            symbol: id.clone(),
+            condition: Condition::Price {
+                op: Op::Crossing,
+                value: p * 0.999,
+            },
+            freq: Freq::Once,
+            ..Alert::default()
+        });
         d.frame(vec![]);
-        assert_eq!(d.app.quotes[&id].0, p);
-        // A quote after the bar's period is over stays out of it.
-        let tf = d.app.chart.tf.millis().unwrap();
-        d.app.chart.take_quote(p * 2.0, now + 2 * tf);
+        d.app.on_quote(id.clone(), p * 0.998, p);
+        for _ in 0..3 {
+            d.frame(vec![]);
+        }
         assert_eq!(d.app.chart.last_price(), Some(p));
+        assert_eq!(d.app.quotes[&id].0, p);
+        assert!(d.app.alerts.log.is_empty(), "{:?}", d.app.alerts.log);
+        assert!(d.app.alerts.list[0].0.active);
+    }
+
+    /// A replay shows the past: price alerts and paper orders on its
+    /// symbol keep to the live price (both took the replayed bars).
+    #[test]
+    fn a_replay_fires_no_alerts_and_fills_no_paper_orders() {
+        use opentern_engine::alerts::{Alert, Condition, Freq, Op};
+        let mut d = Driver::new("replay-alerts");
+        let id = d.app.chart.symbol.id.clone();
+        d.wait(|a| a.quotes.contains_key(&a.chart.symbol.id));
+        let live = d.app.chart.last_price().unwrap();
+        // The replay starts where the price was furthest from now.
+        let n = d.app.chart.bars.len();
+        let (cut, far) = (n / 4..n - 2)
+            .map(|i| (i, d.app.chart.bars[i].close))
+            .max_by(|a, b| (a.1 - live).abs().total_cmp(&(b.1 - live).abs()))
+            .unwrap();
+        assert!((far - live).abs() > 0.0);
+        d.app.save_alert(Alert {
+            symbol: id.clone(),
+            condition: Condition::Price {
+                op: Op::Crossing,
+                value: (far + live) / 2.0,
+            },
+            freq: Freq::OncePerBar,
+            ..Alert::default()
+        });
+        for _ in 0..3 {
+            d.frame(vec![]);
+        }
+        let fired = d.app.alerts.log.len();
+        d.app.chart.replay_from(cut);
+        assert!(d.app.chart.replaying());
+        assert_eq!(d.app.chart.bars.last().unwrap().close, far);
+        for _ in 0..3 {
+            d.frame(vec![]);
+        }
+        assert_eq!(d.app.alerts.log.len(), fired, "{:?}", d.app.alerts.log);
+        assert_ne!(d.app.last_price(&id), Some(far));
     }
 
     /// Too narrow for the bottom tabs: the open one is scrolled into view,

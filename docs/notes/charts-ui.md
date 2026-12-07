@@ -391,9 +391,13 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   default dark theme; Opentern Dark is gone (`by_name` maps it). Opentern
   Light is white and sage with #07834A. Primary buttons draw white text on
   the accent whatever `on_accent` says.
-- **Prices**: a quote moves into the chart's forming bar
-  (`Chart::take_quote`), and symbols on a chart show the chart's price in the
-  watchlist; not in demo (each demo timeframe is its own path).
+- **Prices**: a symbol on a live chart has one price, the chart's
+  (`App::chart_price`): the watchlist, the overview, paper trading and
+  alerts all use it, and its quotes are ignored; not in demo (each demo
+  timeframe is its own path). Quotes used to move the chart's forming bar
+  (`take_quote`, removed Dec 2026): the chart's own feed is never behind
+  the quote feed, and a late quote moved the chart back and fired a
+  one-shot alert (issue #46).
 - **Bottom panel** height is clamped to the window (`panel_max_h`, chart keeps
   180 px).
 - Gotchas: `ui.set_opacity` replaces the parent's opacity (a child faded
@@ -564,8 +568,7 @@ there). Templates keep the look only, not visibility.
 ## Keeping frames light (Dec 2026, after PR #42)
 - Renko, Kagi, Line break and Point & figure rebuild from every bar: a tick
   only marks `Chart::rebuild_due`, and `settle` rebuilds once per batch (a
-  backlog of 20,000 ticks took ~36 s one by one). Quotes for a chart's
-  symbol join the batch too (`take_quote` defers).
+  backlog of 20,000 ticks took ~36 s one by one).
 - Built-ins over `jobs::BUILTIN_BARS` bars or more run their whole history
   on the study pool like scripts (`jobs::goes_elsewhere`); one
   `recompute_all` shares one copy of the bars (`Chart::shared`).

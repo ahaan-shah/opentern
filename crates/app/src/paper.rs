@@ -156,12 +156,22 @@ impl App {
         }
     }
 
-    /// The latest price of a symbol: the chart's last bar, else its quote.
+    /// The latest price of a symbol: a live chart's, else its quote. Never
+    /// a replayed, cached or reshaped (Heikin Ashi, Renko) close: paper
+    /// orders filled on those.
     pub(crate) fn last_price(&self, id: &str) -> Option<f64> {
-        if id == self.chart.symbol.id {
-            return self.chart.bars.last().map(|b| b.close);
-        }
-        self.quotes.get(id).map(|q| q.0)
+        self.chart_price(id).or_else(|| self.quotes.get(id).map(|q| q.0))
+    }
+
+    /// A symbol's price as a live chart (the main one or a split's) has
+    /// it, from that chart's own feed. None while the chart loads, is
+    /// offline or replays.
+    pub(crate) fn chart_price(&self, id: &str) -> Option<f64> {
+        let slots = self.slots.iter().flatten().map(|s| &s.chart);
+        std::iter::once(&self.chart)
+            .chain(slots)
+            .filter(|c| c.symbol.id == id && c.status == opentern_data::hub::Status::Live)
+            .find_map(|c| c.last_price())
     }
 
     /// A symbol's currency: from its details when they're loaded (the

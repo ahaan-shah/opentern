@@ -1005,9 +1005,15 @@ impl App {
     }
 
     /// Whether the active chart can answer for this alert itself: its
-    /// symbol, and (plot and script alerts) its study.
+    /// symbol, live (not its cached bars before the data comes, not a
+    /// replay of the past: both fired alerts), and (plot and script
+    /// alerts) its study.
     fn on_chart(&self, a: &Alert) -> bool {
-        if a.list.is_some() || a.symbol != self.chart.symbol.id {
+        if a.list.is_some()
+            || a.symbol != self.chart.symbol.id
+            || self.chart.status != opentern_data::hub::Status::Live
+            || self.chart.replaying()
+        {
             return false;
         }
         match &a.condition {
@@ -1015,8 +1021,8 @@ impl App {
                 self.chart.studies.iter().any(|s| s.uid == *uid)
             }
             // Counted in the alert's own bars: the chart's, when it shows
-            // that interval and isn't replaying.
-            Condition::Move { .. } => a.tf == self.chart.tf.label() && !self.chart.replaying(),
+            // that interval.
+            Condition::Move { .. } => a.tf == self.chart.tf.label(),
             _ => true,
         }
     }
@@ -1025,7 +1031,13 @@ impl App {
     /// the bar.
     fn chart_probe(&self, a: &Alert, now: i64) -> crate::watcher::Probe {
         use crate::watcher::Probe;
-        let Some(price) = self.chart.bars.last().map(|b| b.close) else {
+        let Some(close) = self.chart.bars.last().map(|b| b.close) else {
+            return Probe::Nothing;
+        };
+        // Price and line alerts watch the traded price, as the watcher
+        // does: a Heikin Ashi or Renko close differs, and the alert
+        // switches between the two as the chart changes symbol.
+        let Some(price) = self.chart.last_price() else {
             return Probe::Nothing;
         };
         let b = if a.tf == self.chart.tf.label() {
@@ -1057,8 +1069,9 @@ impl App {
                     .iter()
                     .find(|s| s.uid == *uid)
                     .and_then(|s| s.inst.out.plots.get(*plot)?.last().copied());
+                // Against the close the study saw.
                 match v {
-                    Some(v) => Probe::Values(v, value.unwrap_or(price), b),
+                    Some(v) => Probe::Values(v, value.unwrap_or(close), b),
                     None => Probe::Nothing,
                 }
             }
@@ -1151,8 +1164,9 @@ impl App {
     fn fire_alert(&mut self, i: usize, script_message: String, on: Option<String>) {
         let symbol = on.clone().unwrap_or_else(|| self.alerts.list[i].0.symbol.clone());
         let price = self
-            .last_price(&symbol)
+            .chart_price(&symbol)
             .or_else(|| self.alerts.watcher.price(&symbol))
+            .or_else(|| self.quotes.get(&symbol).map(|q| q.0))
             .unwrap_or(f64::NAN);
         let f = self
             .alerts
@@ -1607,6 +1621,10 @@ mod tests {
                 chart: *session,
                 bars: vec![bar(now - day, 100.0), bar(now, today)],
                 complete: true,
+            });
+            alerts.watcher.apply(opentern_data::Event::Status {
+                chart: *session,
+                status: opentern_data::hub::Status::Live,
             });
         }
         let hits = alerts.evaluate(&mut store, |a, w, now| w.probe(a, now));

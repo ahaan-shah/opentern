@@ -117,6 +117,15 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   ticks since (Dec 2026). Alerts are checked in `App::run_logic`, so they
   fire while the window is minimized too.
   `Alerts::{evaluate, fire, save}` are shared by both.
+- **Where an alert's price comes from** (issue #46, Dec 2026): one live
+  source at a time. The chart answers (`on_chart`) only while it's
+  `Status::Live` and not replaying; a watcher feed only once its session
+  said `Live` (`Feed::live`). Before that both hold the cache's bars, whose
+  last close can be hours old, and a replay is the past: each fired alerts.
+  Price and line alerts on the chart watch the traded price
+  (`Chart::last_price`), as the watcher does, not a Heikin Ashi or Renko
+  close. Quotes never move a chart's bars (see `docs/notes/charts-ui.md` →
+  Prices).
 - **Earnings** (`data/src/earnings.rs`): Yahoo's visualization API
   (history, but stale after mid-2025), Nasdaq's earnings-surprise (last 4
   quarters, US), Yahoo `calendarEvents` (next date), merged within 5
