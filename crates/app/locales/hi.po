@@ -782,6 +782,9 @@ msgstr "बार बदलाव के मान"
 msgid "Bar color"
 msgstr "बार का रंग"
 
+msgid "Bar magnifier"
+msgstr "बार मैग्निफ़ायर"
+
 msgid "Bar replay"
 msgstr "बार रीप्ले"
 
@@ -2397,11 +2400,17 @@ msgstr "पहले सभी फ़ील्ड भरें।"
 msgid "Fill in the SMTP server, your address and where to send."
 msgstr "SMTP सर्वर, अपना पता और कहाँ भेजना है, भरें।"
 
+msgid "Fill on real prices"
+msgstr "असली कीमतों पर भरें"
+
 msgid "Fill orders on bar close"
 msgstr "बार बंद होने पर ऑर्डर भरें"
 
 msgid "Fills"
 msgstr "भराव"
+
+msgid "Fills orders on past bars along the smaller bars inside them, as TradingView's bar magnifier does"
+msgstr "पिछली बार पर ऑर्डर उनके अंदर की छोटी बार के हिसाब से भरता है, जैसे TradingView का बार मैग्निफ़ायर"
 
 msgid "Filter"
 msgstr "फ़िल्टर"
@@ -4212,6 +4221,9 @@ msgstr "चालू"
 
 msgid "On Balance Volume"
 msgstr "ऑन बैलेंस वॉल्यूम"
+
+msgid "On a Heikin Ashi chart, fills orders at the real prices, not the chart's"
+msgstr "हाइकिन आशी चार्ट पर ऑर्डर चार्ट की नहीं, असली कीमतों पर भरता है"
 
 msgid "On a network that blocks market data, add a proxy in Settings → Data providers, or Opentern uses your computer's. A red notice shows if it stops answering."
 msgstr "अगर आपका नेटवर्क मार्केट डेटा रोकता है, तो सेटिंग्स → डेटा प्रदाता में प्रॉक्सी डालें, या Opentern आपके कंप्यूटर का प्रॉक्सी इस्तेमाल करेगा। उसके जवाब न देने पर लाल सूचना दिखती है।"

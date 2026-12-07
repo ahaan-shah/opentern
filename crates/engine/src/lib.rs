@@ -9,6 +9,7 @@ pub mod quant;
 pub mod report;
 
 pub use broker::{
-    Broker, Commission, Fill, Lot, OcaType, Order, OrderKind, Props, QtyType, Trade, merge_json, min_qty_for,
+    Broker, Commission, Fill, Lot, OcaType, Order, OrderKind, Props, QtyType, Trade, magnifier_tf, merge_json,
+    min_qty_for,
 };
 pub use report::Report;

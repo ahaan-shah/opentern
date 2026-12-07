@@ -233,6 +233,28 @@ impl StrategyProps {
         form_row(ui, t, tr("Fill orders on bar close"), |ui| {
             crate::widgets::checkbox(ui, &mut p.process_orders_on_close, "");
         });
+        let info = |ui: &mut Ui, tip: &str| {
+            ui.label(
+                egui::RichText::new(crate::icons::ph::INFO)
+                    .font(crate::theme::regular(14.0))
+                    .color(t.text3),
+            )
+            .on_hover_text(tip);
+        };
+        form_row(ui, t, tr("Bar magnifier"), |ui| {
+            crate::widgets::checkbox(ui, &mut p.magnifier, "");
+            info(
+                ui,
+                tr("Fills orders on past bars along the smaller bars inside them, as TradingView's bar magnifier does"),
+            );
+        });
+        form_row(ui, t, tr("Fill on real prices"), |ui| {
+            crate::widgets::checkbox(ui, &mut p.standard_ohlc, "");
+            info(
+                ui,
+                tr("On a Heikin Ashi chart, fills orders at the real prices, not the chart's"),
+            );
+        });
         section(ui, t, tr("Colours"));
         let shown = crate::equity::colors(t, &self.colors);
         for (i, name) in [tr("Equity"), tr("Buy & hold"), tr("Drawdown")].into_iter().enumerate() {

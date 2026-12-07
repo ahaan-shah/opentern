@@ -268,7 +268,7 @@ keep their original pane.
   `PineStudy::drawings` maps `xloc.bar_time` back. Never use `bar.time` for dates.
 - Windows with a series length replay their inputs (`ta::replay`); built-ins with
   a `length` are marked `.window()`.
-- Not simulated: `use_bar_magnifier` (says so in the script's log), `request.*` other than `security` and `ticker.*` other than
+- Not simulated: `request.*` other than `security` and `ticker.*` other than
   Heikin Ashi (plain errors). `calc_on_order_fills` is simulated
   (`docs/notes/strategies.md`).
 - `survey` (ignored, `PINE_DIR`, `PINE_ON=us|nse`) runs a folder of other people's

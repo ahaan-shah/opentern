@@ -8,22 +8,14 @@ Waiting on outside pull requests for issues #5 (`calc_on_order_fills`) and #6
 (Strategy Report Overview chart); the maintainer reviews them first. These two
 follow on from #5:
 
-- **Bar magnifier (`use_bar_magnifier`)**: fill stops, limits and exits along
-  the real price path from a lower timeframe's bars inside each bar (as
-  TradingView picks it: 1h → 1m, 1D → 5m and so on), instead of the guessed
-  open → nearer extreme → other → close. The biggest accuracy gain for
-  backtests, and it makes `calc_on_order_fills` trustworthy (its extra runs
-  happen at real points rather than guessed ones). Needs lower-timeframe
-  history for the whole range (the feeds `request.security_lower_tf` uses),
-  so it's slower and limited by how far back intraday data goes.
+- The bar magnifier is built (Dec 2026, `docs/notes/strategies.md`).
 - **Every-tick recalculation (`calc_on_every_tick`)**: on the live bar, rerun
   the strategy on each price update rather than once at the close, so it can
   act before the bar closes (as on TradingView live; history still runs at
   closes). The engine already recomputes the forming bar on a clone
   (`Instance::update`); the broker would need the same commit/rollback per
   tick that #5 needs per fill (ordinary variables roll back, `varip` keeps).
-- Today both settings are only noted in the script's log ("Opentern doesn't
-  simulate …").
+- Today it's only noted in the script's log ("Opentern doesn't simulate …").
 
 ## News sentiment from a provider the user adds (Dec 2026)
 A sentiment summary for a stock in the News panel (attention, positive/negative tone,

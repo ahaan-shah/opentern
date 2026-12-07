@@ -191,6 +191,23 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
     Coinbase's REST book every 20 s.
   - The agent reads it with `order_flow` (`docs/notes/agents.md`).
 
+- **Bar magnifier** (`use_bar_magnifier`, issue #51, Dec 2026; or Properties →
+  Bar magnifier): finished historical bars fill along the chart symbol's
+  lower-timeframe bars inside them, each one open → nearer extreme → other →
+  close (`Broker::intrabar_path`, `open_bar_on`, `begin_fill_bar_on`; the
+  fill-on-every-order path takes any number of vertices). The lower timeframe
+  is TradingView's table (`magnifier_tf`: 1W+ → 1D, 3D → 4h, 1D → 1h, 4h →
+  30m, 1h → 10m, 30 → 5, 15 → 2, 10 → 1, 5 → 30S, 1 → 10S, 30S → 5S; none
+  below). The runtime asks for it as a `request.security` feed of
+  `syminfo.tickerid` (`G::magnified`); until it's in, and for any bar it
+  doesn't cover end to end, the usual guess (TradingView does the same).
+  Feeds below the chart's timeframe may be 200,000 bars (TradingView's cap;
+  `feeds::bars_needed`), and `Request::Fetch` takes up to 200,000 base bars
+  (`FETCH_MAX_BASE`; refreshes fetch only the newest). Not on the forming
+  bar, a script on a timeframe of its own, or a Heikin Ashi chart unless it
+  fills on real prices. Sub-minute timeframes come only where a provider has
+  them (Binance's 1s); elsewhere 1-minute charts keep the guess.
+
 ## Phase 12 (done): quant tools
 - **Strategy Lab** bottom tab (`app/src/lab.rs`) on the strategy picked in the
   Strategy Report: **Optimize** (tick inputs, from/to/by; maximize net profit, PF,

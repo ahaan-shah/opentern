@@ -782,6 +782,9 @@ msgstr "Stapelns förändring"
 msgid "Bar color"
 msgstr "Stapelfärg"
 
+msgid "Bar magnifier"
+msgstr "Stapelförstorare"
+
 msgid "Bar replay"
 msgstr "Stapelrepris"
 
@@ -2397,11 +2400,17 @@ msgstr "Fyll i alla fält först."
 msgid "Fill in the SMTP server, your address and where to send."
 msgstr "Fyll i SMTP-server, din adress och vart det ska skickas."
 
+msgid "Fill on real prices"
+msgstr "Fyll till verkliga priser"
+
 msgid "Fill orders on bar close"
 msgstr "Fyll order vid stapelns stängning"
 
 msgid "Fills"
 msgstr "Fyllningar"
+
+msgid "Fills orders on past bars along the smaller bars inside them, as TradingView's bar magnifier does"
+msgstr "Fyller order på tidigare staplar längs de mindre staplarna inuti dem, som TradingViews stapelförstorare"
 
 msgid "Filter"
 msgstr "Filter"
@@ -4212,6 +4221,9 @@ msgstr "På"
 
 msgid "On Balance Volume"
 msgstr "On Balance-volym"
+
+msgid "On a Heikin Ashi chart, fills orders at the real prices, not the chart's"
+msgstr "På ett Heikin Ashi-diagram fylls order till de verkliga priserna, inte diagrammets"
 
 msgid "On a network that blocks market data, add a proxy in Settings → Data providers, or Opentern uses your computer's. A red notice shows if it stops answering."
 msgstr "På ett nätverk som blockerar marknadsdata lägger du till en proxy under Inställningar → Dataleverantörer, annars använder Opentern datorns. En röd notis visas om den slutar svara."

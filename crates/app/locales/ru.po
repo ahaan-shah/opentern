@@ -782,6 +782,9 @@ msgstr "Значения изменения бара"
 msgid "Bar color"
 msgstr "Цвет баров"
 
+msgid "Bar magnifier"
+msgstr "Увеличение баров"
+
 msgid "Bar replay"
 msgstr "Воспроизведение баров"
 
@@ -2397,11 +2400,17 @@ msgstr "Сначала заполните все поля."
 msgid "Fill in the SMTP server, your address and where to send."
 msgstr "Укажите SMTP-сервер, свой адрес и куда отправлять."
 
+msgid "Fill on real prices"
+msgstr "Исполнять по реальным ценам"
+
 msgid "Fill orders on bar close"
 msgstr "Исполнять заявки на закрытии бара"
 
 msgid "Fills"
 msgstr "Заливки"
+
+msgid "Fills orders on past bars along the smaller bars inside them, as TradingView's bar magnifier does"
+msgstr "Исполняет ордера на прошлых барах по меньшим барам внутри них, как увеличение баров в TradingView"
 
 msgid "Filter"
 msgstr "Фильтр"
@@ -4212,6 +4221,9 @@ msgstr "Вкл."
 
 msgid "On Balance Volume"
 msgstr "Балансовый объём"
+
+msgid "On a Heikin Ashi chart, fills orders at the real prices, not the chart's"
+msgstr "На графике Heikin Ashi исполняет ордера по реальным ценам, а не по ценам графика"
 
 msgid "On a network that blocks market data, add a proxy in Settings → Data providers, or Opentern uses your computer's. A red notice shows if it stops answering."
 msgstr "Если сеть блокирует рыночные данные, добавьте прокси в Настройки → Поставщики данных, или Opentern возьмёт прокси компьютера. Красное уведомление появится, если он перестанет отвечать."

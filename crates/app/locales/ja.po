@@ -782,6 +782,9 @@ msgstr "足の変化値"
 msgid "Bar color"
 msgstr "バーの色"
 
+msgid "Bar magnifier"
+msgstr "バーマグニファイア"
+
 msgid "Bar replay"
 msgstr "バーリプレイ"
 
@@ -2397,11 +2400,17 @@ msgstr "先にすべての欄を入力してください。"
 msgid "Fill in the SMTP server, your address and where to send."
 msgstr "SMTP サーバー、あなたのアドレス、送信先を入力してください。"
 
+msgid "Fill on real prices"
+msgstr "本当の価格で約定"
+
 msgid "Fill orders on bar close"
 msgstr "足の終値で注文を約定"
 
 msgid "Fills"
 msgstr "塗り"
+
+msgid "Fills orders on past bars along the smaller bars inside them, as TradingView's bar magnifier does"
+msgstr "過去のバーの注文を、その中の小さなバーに従って約定させます（TradingView のバーマグニファイアと同じ）"
 
 msgid "Filter"
 msgstr "フィルター"
@@ -4212,6 +4221,9 @@ msgstr "オン"
 
 msgid "On Balance Volume"
 msgstr "オンバランスボリューム"
+
+msgid "On a Heikin Ashi chart, fills orders at the real prices, not the chart's"
+msgstr "平均足チャートでは、チャートの価格ではなく本当の価格で注文を約定させます"
 
 msgid "On a network that blocks market data, add a proxy in Settings → Data providers, or Opentern uses your computer's. A red notice shows if it stops answering."
 msgstr "マーケットデータを遮断するネットワークでは、設定 → データプロバイダーでプロキシを追加するか、コンピューターのプロキシが使われます。応答しなくなると赤い通知が出ます。"

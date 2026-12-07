@@ -1811,6 +1811,40 @@ mod tests {
         assert_eq!(d.app.panics, 0);
     }
 
+    /// A strategy with `use_bar_magnifier` asks for the chart symbol's
+    /// lower timeframe (10 minutes on the hourly chart); once it's in, the
+    /// strategy runs again, its fills along those bars (issue #51).
+    #[test]
+    fn the_bar_magnifier_fetches_the_lower_timeframe() {
+        let mut d = Driver::new("magnifier");
+        assert_eq!(d.app.chart.tf.label(), "1h");
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("mag.pine"),
+            "//@version=6\nstrategy(\"Mag\", use_bar_magnifier = true)\nf = ta.sma(close, 5)\ns = ta.sma(close, 20)\n\
+             if ta.crossover(f, s)\n    strategy.entry(\"L\", strategy.long)\nstrategy.exit(\"X\", \"L\", profit = 50, loss = 50)\nplot(f)\n",
+        )
+        .unwrap();
+        d.app.add_script("mag.pine");
+        let key = opentern_pine::feed_key(&d.app.chart.symbol.id, opentern_core::Timeframe::parse("10").unwrap());
+        d.wait(|a| a.feeds.read().unwrap().contains_key(&key));
+        // Run again with the feed in: nothing more wanted, trades made.
+        d.wait(|a| {
+            a.chart.studies.iter().any(|s| {
+                s.inst
+                    .latest_state()
+                    .and_then(|st| st.downcast_ref::<opentern_pine::PineStudy>())
+                    .is_some_and(|p| {
+                        p.wanted().is_empty()
+                            && p.read_feeds().iter().any(|(_, tf)| tf.label() == "10m")
+                            && p.broker().is_some_and(|b| !b.trades.is_empty())
+                    })
+            })
+        });
+        assert_eq!(d.app.panics, 0);
+    }
+
     /// The bundled script keeps its immediate symbol search and applies
     /// the chosen symbol on confirmation, before its first chart run.
     #[test]
@@ -1947,7 +1981,13 @@ mod tests {
             d.frame(vec![]);
         }
         let texts = d.texts();
-        for name in ["Trades on chart", "Signal labels", "Quantity"] {
+        for name in [
+            "Trades on chart",
+            "Signal labels",
+            "Quantity",
+            "Bar magnifier",
+            "Fill on real prices",
+        ] {
             assert!(texts.iter().any(|t| t == name), "missing {name}: {texts:?}");
         }
         // At the bottom of the form: scroll to it, then its switch, right

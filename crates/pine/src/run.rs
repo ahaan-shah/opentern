@@ -390,6 +390,38 @@ impl G {
         self.logs.push(s);
     }
 
+    /// The bar magnifier (`use_bar_magnifier`): the prices historical bar
+    /// `b` went through, from the chart symbol's lower-timeframe bars inside
+    /// it ([`opentern_engine::magnifier_tf`], TradingView's table). The feed
+    /// is asked for like `request.security`'s; until it's in, and for a bar
+    /// it doesn't cover end to end, None: the usual open → high/low → close.
+    fn magnified(&mut self, b: &Bar, higher: bool) -> Option<Vec<f64>> {
+        let br = self.broker.as_ref()?;
+        // History only; a script on a timeframe of its own runs on its own
+        // bars; a Heikin Ashi chart's fills are on its own bars.
+        if !br.props.magnifier || self.forming || higher || (self.real.is_some() && !br.props.standard_ohlc) {
+            return None;
+        }
+        let tf = opentern_engine::magnifier_tf(self.main_tf)?;
+        let symbol = self.env.tickerid.clone();
+        let key = crate::feed_key(&symbol, tf);
+        let feed = self.env.feeds.read().ok().and_then(|m| m.get(&key).cloned());
+        let Some(feed) = feed else {
+            if !self.wanted.iter().any(|(s, t)| *s == symbol && *t == tf) {
+                self.wanted.push((symbol, tf));
+            }
+            return None;
+        };
+        if !self.feeds_read.iter().any(|(s, t)| *s == symbol && *t == tf) {
+            self.feeds_read.push((symbol, tf));
+        }
+        let (from, to) = (self.open_time(b.time), self.close_time(b.time));
+        let covered = feed.first()?.time <= from && feed.last()?.time + tf.millis()? >= to;
+        let a = feed.partition_point(|x| x.time < from);
+        let z = feed.partition_point(|x| x.time < to);
+        (covered && z > a).then(|| Broker::intrabar_path(&feed[a..z]))
+    }
+
     /// When the bar stamped `t` really opens. Daily and longer bars are
     /// stamped at 00:00 UTC of their local date; a script sees their
     /// session's open, as on TradingView.
@@ -1536,9 +1568,6 @@ impl PineStudy {
                 prog.env.mincontract(),
             )));
         }
-        if prog.props.get("use_bar_magnifier").and_then(|v| v.as_bool()) == Some(true) {
-            g.log("Note: this strategy uses use_bar_magnifier. Opentern doesn't simulate the bar magnifier, so results can differ from TradingView's.".into());
-        }
         g.out = OutBuf {
             vals: vec![f64::NAN; prog.plots.len()],
             cols: vec![0; prog.plots.len()],
@@ -1838,15 +1867,19 @@ impl PineStudy {
             (Some(br), Some(r)) if br.props.standard_ohlc && r.time == b.time => r,
             _ => b,
         };
+        let path = g.magnified(&fills, self.higher.is_some());
         let result = if g
             .broker
             .as_ref()
             .is_some_and(|br| br.props.calc_on_order_fills || br.fill_bar_started())
         {
-            self.fill_bar(index, &fills)
+            self.fill_bar(index, &fills, path)
         } else {
             if let Some(br) = &mut g.broker {
-                br.open_bar(index, &fills);
+                match path {
+                    Some(path) => br.open_bar_on(index, &fills, &path),
+                    None => br.open_bar(index, &fills),
+                }
             }
             let result = if g.forming && g.broker.as_ref().is_some_and(|br| !br.props.calc_on_every_tick) {
                 Ok(())
@@ -1892,10 +1925,13 @@ impl PineStudy {
         Ok(())
     }
 
-    fn fill_bar(&mut self, index: usize, bar: &Bar) -> R<()> {
+    fn fill_bar(&mut self, index: usize, bar: &Bar, path: Option<Vec<f64>>) -> R<()> {
         let broker = self.g.broker.as_mut().unwrap();
         if !broker.fill_bar_started() {
-            broker.begin_fill_bar(index, bar);
+            match path {
+                Some(path) => broker.begin_fill_bar_on(index, bar, path),
+                None => broker.begin_fill_bar(index, bar),
+            }
         }
         let recalc = broker.props.calc_on_order_fills;
         let ordinary = !self.g.forming || broker.props.calc_on_every_tick;

@@ -782,6 +782,9 @@ msgstr "K 线涨跌值"
 msgid "Bar color"
 msgstr "K线颜色"
 
+msgid "Bar magnifier"
+msgstr "K线放大器"
+
 msgid "Bar replay"
 msgstr "K 线回放"
 
@@ -2397,11 +2400,17 @@ msgstr "请先填写所有字段。"
 msgid "Fill in the SMTP server, your address and where to send."
 msgstr "请填写 SMTP 服务器、你的地址和收件地址。"
 
+msgid "Fill on real prices"
+msgstr "按真实价格成交"
+
 msgid "Fill orders on bar close"
 msgstr "在 K 线收盘时成交"
 
 msgid "Fills"
 msgstr "填充"
+
+msgid "Fills orders on past bars along the smaller bars inside them, as TradingView's bar magnifier does"
+msgstr "在历史K线上按照其内部更小的K线成交订单，与 TradingView 的 K线放大器相同"
 
 msgid "Filter"
 msgstr "筛选"
@@ -4212,6 +4221,9 @@ msgstr "开"
 
 msgid "On Balance Volume"
 msgstr "能量潮 (OBV)"
+
+msgid "On a Heikin Ashi chart, fills orders at the real prices, not the chart's"
+msgstr "在平均K线图上按真实价格成交订单，而不是图表上的价格"
 
 msgid "On a network that blocks market data, add a proxy in Settings → Data providers, or Opentern uses your computer's. A red notice shows if it stops answering."
 msgstr "如果网络屏蔽了行情数据，可在 设置 → 数据提供商 中添加代理，或由 Opentern 使用电脑的代理。代理无响应时会显示红色提示。"

@@ -34,14 +34,18 @@ pub struct FeedState {
     next_seq: u64,
 }
 
-/// How many bars of `tf` cover the chart's history, with some warm-up.
-fn bars_needed(chart: &[Bar], tf: Timeframe) -> usize {
+/// How many bars of `tf` cover the chart's history, with some warm-up: up
+/// to 20,000, or for a timeframe below the chart's (`request.security_lower_tf`,
+/// the bar magnifier) TradingView's 200,000.
+fn bars_needed(chart: &[Bar], chart_tf: Timeframe, tf: Timeframe) -> usize {
     let span = match (chart.first(), chart.last()) {
         (Some(a), Some(b)) => (b.time - a.time).max(0),
         _ => 0,
     };
     let ms = tf.millis().unwrap_or(30 * 86_400_000).max(1);
-    ((span / ms) as usize + 300).clamp(300, 20_000)
+    let lower = chart_tf.millis().is_none_or(|c| ms < c);
+    let most = if lower { 200_000 } else { 20_000 };
+    ((span / ms) as usize + 300).clamp(300, most)
 }
 
 /// How the studies have to catch up with a feed response.
@@ -150,7 +154,7 @@ impl App {
                 r.used = now;
             }
         }
-        let count_for = |tf| bars_needed(&self.chart.bars, tf);
+        let count_for = |tf| bars_needed(&self.chart.bars, self.chart.tf, tf);
         let mut sends = Vec::new();
         for (sym, tf) in wanted {
             let key = opentern_pine::feed_key(&sym, tf);

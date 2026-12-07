@@ -782,6 +782,9 @@ msgstr ""
 msgid "Bar color"
 msgstr ""
 
+msgid "Bar magnifier"
+msgstr ""
+
 msgid "Bar replay"
 msgstr ""
 
@@ -2397,10 +2400,16 @@ msgstr ""
 msgid "Fill in the SMTP server, your address and where to send."
 msgstr ""
 
+msgid "Fill on real prices"
+msgstr ""
+
 msgid "Fill orders on bar close"
 msgstr ""
 
 msgid "Fills"
+msgstr ""
+
+msgid "Fills orders on past bars along the smaller bars inside them, as TradingView's bar magnifier does"
 msgstr ""
 
 msgid "Filter"
@@ -4211,6 +4220,9 @@ msgid "On"
 msgstr ""
 
 msgid "On Balance Volume"
+msgstr ""
+
+msgid "On a Heikin Ashi chart, fills orders at the real prices, not the chart's"
 msgstr ""
 
 msgid "On a network that blocks market data, add a proxy in Settings → Data providers, or Opentern uses your computer's. A red notice shows if it stops answering."

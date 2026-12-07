@@ -23,6 +23,11 @@ use std::time::{Duration, Instant};
 const INITIAL: usize = 5000;
 /// Base bars fetched at most for a resampled interval.
 const MAX_BASE: usize = 40_000;
+/// The same for a one-off fetch (`Request::Fetch`: scripts' feeds, the
+/// bar magnifier's lower timeframe, which TradingView lets reach 200,000
+/// bars). Refreshes take only the newest from the provider; the rest is
+/// the cache's.
+const FETCH_MAX_BASE: usize = 200_000;
 /// Bars per "load more" step.
 const MORE: usize = 5000;
 
@@ -540,7 +545,7 @@ fn fetch_bars(
         (Some(t), Some(b)) if b > 0 => (t / b).max(1) as usize,
         _ => 22,
     };
-    let wanted = (count.max(1) * ratio + ratio).min(MAX_BASE);
+    let wanted = (count.max(1) * ratio + ratio).min(FETCH_MAX_BASE);
     let cache = if demo || crate::expr::is_custom(&symbol.id) {
         None
     } else {

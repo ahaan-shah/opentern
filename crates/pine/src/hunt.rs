@@ -2148,11 +2148,76 @@ fn background_offsets_to_the_left() {
     assert!(same(&inst.out.plots[0], &out.plots[0]) && same(&inst.out.plots[1], &out.plots[1]));
 }
 
+/// The bar magnifier: an hourly strategy asks for the symbol's 10-minute
+/// bars, then fills along them (here the low comes first, so the stop wins
+/// where the open → high → low → close guess would take the profit).
 #[test]
-fn what_is_not_simulated_is_said() {
-    let src = "//@version=6\nstrategy(\"T\", use_bar_magnifier = true)\nplot(close)";
-    let st = compile(src, "t", Env::default()).unwrap().study(&Inputs::default());
-    assert!(st.logs()[0].contains("use_bar_magnifier"));
+fn the_bar_magnifier_fills_along_lower_timeframe_bars() {
+    let t0 = ms("2024-01-01T00:00:00Z");
+    let hour = |i: i64, o: f64, h: f64, l: f64, c: f64| Bar {
+        time: t0 + i * 3_600_000,
+        open: o,
+        high: h,
+        low: l,
+        close: c,
+        volume: 1.0,
+    };
+    let chart = [
+        hour(0, 100.0, 100.0, 100.0, 100.0),
+        hour(1, 100.0, 100.0, 100.0, 100.0),
+        hour(2, 100.0, 106.0, 94.0, 100.0),
+        hour(3, 100.0, 100.0, 100.0, 100.0),
+    ];
+    // Six 10-minute bars an hour; in hour 2 the low (94) comes before the high.
+    let tenth = |i: i64, o: f64, h: f64, l: f64, c: f64| Bar {
+        time: t0 + i * 600_000,
+        open: o,
+        high: h,
+        low: l,
+        close: c,
+        volume: 1.0,
+    };
+    let mut lower: Vec<Bar> = (0..24).map(|i| tenth(i, 100.0, 100.0, 100.0, 100.0)).collect();
+    let inside = [
+        (100.0, 100.5, 99.0, 99.5),
+        (99.5, 99.5, 94.0, 95.0),
+        (95.0, 100.0, 95.0, 100.0),
+        (100.0, 106.0, 100.0, 104.0),
+        (104.0, 104.0, 100.0, 101.0),
+        (101.0, 101.0, 100.0, 100.0),
+    ];
+    for (k, (o, h, l, c)) in inside.into_iter().enumerate() {
+        lower[12 + k] = tenth(12 + k as i64, o, h, l, c);
+    }
+    let src = "//@version=6\nstrategy(\"M\", use_bar_magnifier = true)\nif bar_index == 0\n    strategy.entry(\"L\", strategy.long)\nstrategy.exit(\"X\", \"L\", stop = 95, limit = 105)\nplot(close)";
+    let env = Env {
+        tickerid: "TEST:MAG".into(),
+        ..Env::default()
+    };
+    let feeds = env.feeds.clone();
+    let script = compile(src, "m", env).unwrap();
+    let run = || {
+        let mut st = script.study(&Inputs::default());
+        st.run(&chart, H1);
+        assert!(st.error().is_none(), "{:?}", st.error());
+        st
+    };
+    // No 10-minute bars yet: it asks for them and guesses (the high first).
+    let st = run();
+    let ten = Timeframe {
+        unit: Unit::Minute,
+        count: 10,
+    };
+    assert_eq!(st.wanted(), [("TEST:MAG".to_string(), ten)]);
+    assert_eq!(st.broker().unwrap().trades[0].exit_price, 105.0);
+    // With them: the low first, so the stop.
+    feeds
+        .write()
+        .unwrap()
+        .insert(crate::feed_key("TEST:MAG", ten), std::sync::Arc::new(lower));
+    let st = run();
+    assert!(st.wanted().is_empty());
+    assert_eq!(st.broker().unwrap().trades[0].exit_price, 95.0);
 }
 
 #[test]
