@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **On macOS, the workspace tabs sit in the window's title bar**, beside the window buttons, leaving one more row for the charts. Drag the window from anywhere in that row but a tab or button; drag a tab to reorder it, as before. Thanks to the author of pull request #49.
+
 ## 0.3.18 (2026-12-07)
 
 Alert sounds of their own, sending to a nearby device without a code, filters in symbol search, a bar magnifier for strategies, and four more places where strategies and scripts match TradingView.

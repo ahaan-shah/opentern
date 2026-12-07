@@ -239,6 +239,19 @@ fn main() -> eframe::Result<()> {
         persistence_path: separate.then(|| dir.clone()),
         ..Default::default()
     };
+    // Keep native window controls, but let the workspace row occupy the
+    // titlebar instead of placing a second row below it. Other platforms
+    // and detached chart windows keep their normal decorations.
+    #[cfg(target_os = "macos")]
+    let options = eframe::NativeOptions {
+        viewport: options
+            .viewport
+            .with_fullsize_content_view(true)
+            .with_titlebar_shown(false)
+            .with_title_shown(false),
+        ..options
+    };
+
     let run = |options: eframe::NativeOptions| {
         let slot = slot.clone();
         let dir = dir.clone();
@@ -346,3 +359,24 @@ fn attach_console() {
 
 #[cfg(test)]
 mod drive;
+
+/// macOS: whether a press in the (transparent) titlebar moves the window.
+/// AppKit decides that before egui sees the press, so the workspace row
+/// turns it off over its pills and buttons (`App::titlebar_drag`).
+#[cfg(target_os = "macos")]
+fn set_window_movable(handle: &impl raw_window_handle::HasWindowHandle, movable: bool) {
+    use raw_window_handle::RawWindowHandle;
+    let Ok(handle) = handle.window_handle() else { return };
+    let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
+        return;
+    };
+    // SAFETY: eframe creates the AppKit view on the main thread, and owns it
+    // while the creation context or frame is borrowed. No pointer is retained.
+    unsafe {
+        let view = handle.ns_view.as_ptr().cast::<objc2::runtime::AnyObject>();
+        let window: *mut objc2::runtime::AnyObject = objc2::msg_send![view, window];
+        if !window.is_null() {
+            let _: () = objc2::msg_send![window, setMovable: movable];
+        }
+    }
+}

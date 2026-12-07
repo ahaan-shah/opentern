@@ -119,6 +119,12 @@ pub struct App {
     pub claude: crate::claude::Claude,
     /// The first-run welcome, while it shows (`onboarding.rs`).
     pub onboarding: Option<crate::onboarding::Onboarding>,
+    /// macOS, where the workspace row sits in the titlebar: whether a press
+    /// there moves the window (not on a pill or button; `workspace_bar`).
+    pub(crate) titlebar_drag: bool,
+    /// What the window was last told (`main::set_window_movable`).
+    #[cfg(target_os = "macos")]
+    titlebar_set: Option<bool>,
     /// A snapshot waiting for the window's screenshot.
     pub(crate) snap: Option<crate::snapshot::Snap>,
     /// Where the charts were drawn last frame (snapshots cut this out).
@@ -371,6 +377,9 @@ impl App {
             side: Default::default(),
             claude: Default::default(),
             onboarding: None,
+            titlebar_drag: true,
+            #[cfg(target_os = "macos")]
+            titlebar_set: None,
             snap: None,
             grid_rect: egui::Rect::NOTHING,
             still_menu: None,
@@ -2796,6 +2805,11 @@ impl App {
         }
         self.logos.poll(&ctx);
         let now = ctx.input(|i| i.time);
+        // The titlebar moves the window unless the workspace row (drawn
+        // below, not during onboarding) has a pill or button there.
+        if !ctx.input(|i| i.pointer.any_down()) {
+            self.titlebar_drag = true;
+        }
         if self.onboarding.as_ref().is_some_and(|o| o.covers(now)) {
             self.onboarding(ui);
             return;
@@ -3131,6 +3145,11 @@ impl eframe::App for App {
         crate::diag::frame_begin();
         // Crash shield: a bug in one frame must never take the app down.
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.frame(ui)));
+        #[cfg(target_os = "macos")]
+        if self.titlebar_set != Some(self.titlebar_drag) {
+            self.titlebar_set = Some(self.titlebar_drag);
+            crate::set_window_movable(_frame, self.titlebar_drag);
+        }
         crate::diag::frame_end("frame");
         if result.is_err() {
             self.recover();

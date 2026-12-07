@@ -63,6 +63,8 @@ arboard = "3.6.1"
 # tree.
 [target.'cfg(target_os = "macos")'.dependencies]
 mac-notification-sys = "0.6.15"
+objc2 = "0.6.4"
+raw-window-handle = "0.6.2"
 core-foundation-sys = "0.8.7"
 
 # Windows: glow (OpenGL) first, with wgpu (Direct3D 12, including its software
