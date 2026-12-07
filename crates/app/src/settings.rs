@@ -1414,7 +1414,8 @@ fn waiting_slot(ui: &Ui, t: &Theme, right: f32, cy: f32, pulse: f32) -> Rect {
     cap
 }
 
-/// The app icon as a texture, rendered once from the packaged SVG.
+/// The app icon as a texture, rendered once from the packaged SVG (blue in
+/// Opentern Dev, `theme::dev_blue`).
 pub(crate) fn app_logo(ctx: &egui::Context) -> egui::TextureHandle {
     let id = egui::Id::new("opentern-app-logo");
     if let Some(tex) = ctx.data(|d| d.get_temp::<egui::TextureHandle>(id)) {
@@ -1430,6 +1431,7 @@ pub(crate) fn app_logo(ctx: &egui::Context) -> egui::TextureHandle {
     ) {
         let k = SIZE as f32 / tree.size().width().max(tree.size().height());
         resvg::render(&tree, tiny_skia::Transform::from_scale(k, k), &mut pm.as_mut());
+        crate::theme::dev_blue(pm.data_mut());
         img = egui::ColorImage::from_rgba_premultiplied([SIZE as usize; 2], pm.data());
     }
     let tex = ctx.load_texture("opentern-app-logo", img, egui::TextureOptions::LINEAR);

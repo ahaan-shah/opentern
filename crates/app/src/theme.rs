@@ -892,3 +892,25 @@ impl ThemeState {
         apply(ctx, &self.current);
     }
 }
+
+/// Opentern Dev's logo is the same in blue, to tell it from the real app:
+/// the logo's greens with their green and blue channels swapped (#07834A →
+/// #074A83), as `scripts/dev-install.sh` does to the launcher's icon. Only
+/// the logo and its colours (the window icon, Settings → About,
+/// onboarding); the Tern themes stay green. A release never takes it.
+pub(crate) fn dev_blue(rgba: &mut [u8]) {
+    if opentern_core::dev_copy() {
+        for px in rgba.as_chunks_mut::<4>().0 {
+            px.swap(1, 2);
+        }
+    }
+}
+
+/// One of the logo's colours, blue in Opentern Dev ([`dev_blue`]).
+pub(crate) fn brand(c: Color32) -> Color32 {
+    if opentern_core::dev_copy() {
+        Color32::from_rgba_premultiplied(c.r(), c.b(), c.g(), c.a())
+    } else {
+        c
+    }
+}

@@ -15,9 +15,15 @@ use opentern_core::{AssetKind, Symbol};
 use opentern_data::Request;
 use std::collections::HashMap;
 
-/// The logo's greens (packaging/linux/opentern.svg).
-const GREEN: Color32 = Color32::from_rgb(0x22, 0xB5, 0x6C);
-const GREEN_DEEP: Color32 = Color32::from_rgb(0x07, 0x83, 0x4A);
+/// The logo's greens (packaging/linux/opentern.svg); blue in Opentern Dev,
+/// like its logo (`theme::brand`).
+fn green() -> Color32 {
+    theme::brand(Color32::from_rgb(0x22, 0xB5, 0x6C))
+}
+
+fn green_deep() -> Color32 {
+    theme::brand(Color32::from_rgb(0x07, 0x83, 0x4A))
+}
 
 /// The settings key set once onboarding is done (or skipped for an
 /// existing workspace).
@@ -280,7 +286,7 @@ impl App {
                     ui.painter(),
                     full.center() - vec2(0.0, full.height() * 0.18),
                     full.width().max(full.height()) * 0.55,
-                    motion::with_alpha(GREEN, if t.dark { 0.13 } else { 0.10 } * glow),
+                    motion::with_alpha(green(), if t.dark { 0.13 } else { 0.10 } * glow),
                 );
                 for i in 0..3 {
                     let k = motion::toggle(&ctx, Id::new(("onb-step", i)), st.step == i, motion::EMPHASIS);
@@ -481,7 +487,7 @@ impl App {
         p.rect_stroke(
             hole,
             CornerRadius::same(radius.round() as u8),
-            Stroke::new(1.5, motion::with_alpha(GREEN, (1.0 - g) * breathe)),
+            Stroke::new(1.5, motion::with_alpha(green(), (1.0 - g) * breathe)),
             egui::StrokeKind::Inside,
         );
     }
@@ -529,13 +535,13 @@ impl Fly {
                 offset: [0, 0],
                 blur: 28,
                 spread: 0,
-                color: motion::with_alpha(GREEN, 0.28 * self.shadow),
+                color: motion::with_alpha(green(), 0.28 * self.shadow),
             };
             p.add(glow.as_shape(r, radius));
         }
         // Landing, it takes the chart's own colours so the swap is seamless.
-        let fill = motion::lerp_color(t.card, motion::lerp_color(t.card, GREEN, 0.08), self.lift);
-        let edge = motion::lerp_color(t.border, GREEN, self.lift);
+        let fill = motion::lerp_color(t.card, motion::lerp_color(t.card, green(), 0.08), self.lift);
+        let edge = motion::lerp_color(t.border, green(), self.lift);
         p.rect(
             r,
             radius,
@@ -684,7 +690,11 @@ fn markets(ui: &mut Ui, t: &Theme, st: &mut Onboarding, logos: &crate::logos::Lo
         tile_frame(&p, t, r, h, s);
         // The market's sign in a soft disc.
         let c = pos2(r.center().x, r.top() + 54.0);
-        p.circle_filled(c, 28.0, motion::lerp_color(t.hover, motion::with_alpha(GREEN, 0.18), s));
+        p.circle_filled(
+            c,
+            28.0,
+            motion::lerp_color(t.hover, motion::with_alpha(green(), 0.18), s),
+        );
         // "R$" is two letters, not an icon: smaller, so it weighs the same.
         let glyph = if m == Market::Brazil {
             theme::semibold(18.0)
@@ -696,7 +706,7 @@ fn markets(ui: &mut Ui, t: &Theme, st: &mut Onboarding, logos: &crate::logos::Lo
             Align2::CENTER_CENTER,
             m.glyph(),
             glyph,
-            motion::lerp_color(t.text2, if t.dark { GREEN } else { GREEN_DEEP }, s),
+            motion::lerp_color(t.text2, if t.dark { green() } else { green_deep() }, s),
         );
         // Long names (German, at the narrowest window) shrink to fit.
         let name = tr(m.name());
@@ -900,10 +910,10 @@ fn tile_frame(p: &egui::Painter, t: &Theme, r: Rect, hover: f32, on: f32) {
     p.add(shadow.as_shape(r, CornerRadius::same(12)));
     let fill = motion::lerp_color(
         motion::lerp_color(t.card, t.hovered(t.card), hover),
-        motion::lerp_color(t.card, GREEN, if t.dark { 0.10 } else { 0.06 }),
+        motion::lerp_color(t.card, green(), if t.dark { 0.10 } else { 0.06 }),
         on,
     );
-    let edge = motion::lerp_color(t.border, GREEN, on);
+    let edge = motion::lerp_color(t.border, green(), on);
     p.rect(
         r,
         CornerRadius::same(12),
@@ -918,7 +928,7 @@ fn check(p: &egui::Painter, c: Pos2, on: f32) {
     if on < 0.01 {
         return;
     }
-    p.circle_filled(c, 10.0 * motion::ease_out_back(on), GREEN);
+    p.circle_filled(c, 10.0 * motion::ease_out_back(on), green());
     p.text(
         c,
         Align2::CENTER_CENTER,
@@ -944,11 +954,11 @@ fn cta(ui: &mut Ui, id: &str, r: Rect, label: &str, enabled: bool) -> bool {
             offset: [0, 6],
             blur: 24,
             spread: 0,
-            color: motion::with_alpha(GREEN, 0.45 * h),
+            color: motion::with_alpha(green(), 0.45 * h),
         };
         p.add(glow.as_shape(r, CornerRadius::same(22)));
     }
-    let fill = motion::lerp_color(GREEN_DEEP, GREEN, 0.2 + 0.8 * h);
+    let fill = motion::lerp_color(green_deep(), green(), 0.2 + 0.8 * h);
     p.rect_filled(r, CornerRadius::same(22), motion::with_alpha(fill, fade));
     // A soft top highlight, stronger on hover.
     p.rect_stroke(
