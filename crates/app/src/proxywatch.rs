@@ -78,13 +78,13 @@ impl App {
                 KEY,
                 ph::CLOUD_SLASH,
                 nt!("Your proxy isn't answering"),
-                nt!("Nothing loads until it's back. Check that it's running, or change or clear it in Settings → Data providers."),
+                nt!("Nothing loads until it's back. Check that it's running, or change or clear it in Settings → General."),
             ),
             Some(Down::Computer) => self.notify_alert(
                 KEY,
                 ph::CLOUD_SLASH,
                 nt!("Your computer's proxy isn't answering"),
-                nt!("Connecting directly until it's back. Check that it's running, or set a proxy in Settings → Data providers."),
+                nt!("Connecting directly until it's back. Check that it's running, or set a proxy in Settings → General."),
             ),
         }
     }

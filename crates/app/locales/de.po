@@ -369,9 +369,6 @@ msgstr "{0} zum Chart hinzugefügt"
 msgid "Added {file} to the chart."
 msgstr "{file} wurde zum Chart hinzugefügt."
 
-msgid "Address"
-msgstr "Adresse"
-
 msgid "Address, like 192.168.1.20"
 msgstr "Adresse, z. B. 192.168.1.20"
 
@@ -1020,8 +1017,8 @@ msgstr "Das IBKR-Gateway ist nicht erreichbar. Starte es und melde dich an."
 msgid "Can't reach the IBKR gateway. Start the Client Portal gateway and log in, then try again."
 msgstr "Das IBKR-Gateway ist nicht erreichbar. Starte das Client-Portal-Gateway, melde dich an und versuche es erneut."
 
-msgid "Can't reach {name}. Check your connection or proxy."
-msgstr "{name} ist nicht erreichbar. Prüfe deine Verbindung oder den Proxy."
+msgid "Can't reach {name}. Check your connection or proxy (Settings → General)."
+msgstr "{name} ist nicht erreichbar. Prüfe deine Verbindung oder den Proxy (Einstellungen → Allgemein)."
 
 msgid "Canada Day"
 msgstr "Canada Day"
@@ -1442,8 +1439,8 @@ msgstr "Eingaben bestätigen"
 msgid "Connecting"
 msgstr "Verbinde"
 
-msgid "Connecting directly until it's back. Check that it's running, or set a proxy in Settings → Data providers."
-msgstr "Bis er wieder da ist, wird direkt verbunden. Prüfe, ob er läuft, oder lege einen Proxy unter Einstellungen → Datenanbieter fest."
+msgid "Connecting directly until it's back. Check that it's running, or set a proxy in Settings → General."
+msgstr "Bis er wieder da ist, wird direkt verbunden. Prüfe, ob er läuft, oder lege einen Proxy unter Einstellungen → Allgemein fest."
 
 msgid "Connecting to {name}"
 msgstr "Verbinde mit {name}"
@@ -1526,8 +1523,8 @@ msgid "Couldn't connect to {name}. Check that both are on the same network, then
 msgstr "Keine Verbindung zu {name}. Prüfe, dass beide im selben Netzwerk sind, und versuche es erneut."
 
 #, message
-msgid "Couldn't connect. Check your internet connection."
-msgstr "Keine Verbindung. Prüfe deine Internetverbindung."
+msgid "Couldn't connect. Check your internet connection or proxy (Settings → General)."
+msgstr "Keine Verbindung. Prüfe deine Internetverbindung oder den Proxy (Einstellungen → Allgemein)."
 
 #, message
 msgid "Couldn't copy it: {e}"
@@ -1592,8 +1589,8 @@ msgid "Couldn't reach Yahoo."
 msgstr "Yahoo ist nicht erreichbar."
 
 #, message
-msgid "Couldn't reach the data service."
-msgstr "Der Datendienst ist nicht erreichbar."
+msgid "Couldn't reach the data service. If your network blocks it, use a proxy (Settings → General)."
+msgstr "Der Datendienst ist nicht erreichbar. Wenn dein Netzwerk ihn sperrt, nutze einen Proxy (Einstellungen → Allgemein)."
 
 #, message
 msgid "Couldn't reach {0}: {err}"
@@ -4129,8 +4126,8 @@ msgstr "Nichts gefunden"
 msgid "Nothing has fired yet"
 msgstr "Noch nichts ausgelöst"
 
-msgid "Nothing loads until it's back. Check that it's running, or change or clear it in Settings → Data providers."
-msgstr "Bis er wieder da ist, lädt nichts. Prüfe, ob er läuft, oder ändere oder entferne ihn unter Einstellungen → Datenanbieter."
+msgid "Nothing loads until it's back. Check that it's running, or change or clear it in Settings → General."
+msgstr "Bis er wieder da ist, lädt nichts. Prüfe, ob er läuft, oder ändere oder entferne ihn unter Einstellungen → Allgemein."
 
 msgid "Nothing matches"
 msgstr "Keine Treffer"

@@ -128,6 +128,7 @@ fn pick_folder(title: &str, start: &std::path::Path) -> crossbeam_channel::Recei
 pub struct SettingsPage {
     pub cat: Cat,
     providers: Option<Providers>,
+    proxy: Option<crate::dialogs::proxy::ProxyForm>,
     chart: Option<ChartSettings>,
     /// Its flows stop when Settings closes.
     pub(crate) transfer: Option<crate::transfer::Transfer>,
@@ -141,6 +142,7 @@ impl SettingsPage {
         SettingsPage {
             cat,
             providers: None,
+            proxy: None,
             chart: None,
             transfer: None,
             notify: None,
@@ -257,7 +259,12 @@ impl App {
             let w = (ui.available_width() - 14.0).min(720.0);
             ui.set_max_width(w);
             match page.cat {
-                Cat::General => self.general(ui, t),
+                Cat::General => {
+                    let proxy = page
+                        .proxy
+                        .get_or_insert_with(|| crate::dialogs::proxy::ProxyForm::new(self));
+                    self.general(ui, t, proxy)
+                }
                 Cat::Chart => page
                     .chart
                     .get_or_insert_with(|| ChartSettings::new(self))
@@ -292,7 +299,7 @@ impl App {
         }
     }
 
-    fn general(&mut self, ui: &mut Ui, t: &Theme) {
+    fn general(&mut self, ui: &mut Ui, t: &Theme, proxy: &mut crate::dialogs::proxy::ProxyForm) {
         self.poll_folder_pick();
         crate::dialogs::section(ui, t, tr("Language"));
         ui.add_space(4.0);
@@ -317,6 +324,10 @@ impl App {
         crate::dialogs::section(ui, t, tr("Price cache"));
         ui.add_space(4.0);
         self.cache_settings(ui, t);
+        ui.add_space(22.0);
+        crate::dialogs::section(ui, t, tr("Proxy"));
+        ui.add_space(4.0);
+        proxy.show(ui, self, t);
         ui.add_space(22.0);
         crate::dialogs::section(ui, t, tr("Startup"));
         ui.add_space(4.0);

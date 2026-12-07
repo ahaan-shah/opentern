@@ -4,6 +4,7 @@
 
 ### Changed
 - **On macOS, the workspace tabs sit in the window's title bar**, beside the window buttons, leaving one more row for the charts. Drag the window from anywhere in that row but a tab or button; drag a tab to reorder it, as before. Thanks to the author of pull request #49.
+- **Proxy moved to Settings → General.** It covers every connection (prices, logos, the update check, the agent panel), not just data providers. When a chart can't connect, its message now points there.
 
 ## 0.3.18 (2026-12-07)
 

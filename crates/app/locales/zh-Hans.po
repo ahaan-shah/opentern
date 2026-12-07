@@ -369,9 +369,6 @@ msgstr "已将 {0} 添加到图表"
 msgid "Added {file} to the chart."
 msgstr "已将 {file} 添加到图表。"
 
-msgid "Address"
-msgstr "地址"
-
 msgid "Address, like 192.168.1.20"
 msgstr "地址，如 192.168.1.20"
 
@@ -1020,8 +1017,8 @@ msgstr "无法连接 IBKR 网关。请启动它并登录。"
 msgid "Can't reach the IBKR gateway. Start the Client Portal gateway and log in, then try again."
 msgstr "无法连接 IBKR 网关。请启动 Client Portal 网关并登录，然后重试。"
 
-msgid "Can't reach {name}. Check your connection or proxy."
-msgstr "无法连接 {name}。请检查网络连接或代理。"
+msgid "Can't reach {name}. Check your connection or proxy (Settings → General)."
+msgstr "无法连接 {name}。请检查网络连接或代理（设置 → 常规）。"
 
 msgid "Canada Day"
 msgstr "加拿大国庆日"
@@ -1442,8 +1439,8 @@ msgstr "确认输入"
 msgid "Connecting"
 msgstr "连接中"
 
-msgid "Connecting directly until it's back. Check that it's running, or set a proxy in Settings → Data providers."
-msgstr "恢复之前将直接连接。请检查它是否在运行，或在 设置 → 数据提供商 中设置代理。"
+msgid "Connecting directly until it's back. Check that it's running, or set a proxy in Settings → General."
+msgstr "恢复之前将直接连接。请检查它是否在运行，或在 设置 → 常规 中设置代理。"
 
 msgid "Connecting to {name}"
 msgstr "正在连接 {name}"
@@ -1526,8 +1523,8 @@ msgid "Couldn't connect to {name}. Check that both are on the same network, then
 msgstr "无法连接到 {name}。请确认两台设备在同一网络中，然后重试。"
 
 #, message
-msgid "Couldn't connect. Check your internet connection."
-msgstr "无法连接。请检查网络连接。"
+msgid "Couldn't connect. Check your internet connection or proxy (Settings → General)."
+msgstr "无法连接。请检查网络连接或代理（设置 → 常规）。"
 
 #, message
 msgid "Couldn't copy it: {e}"
@@ -1592,8 +1589,8 @@ msgid "Couldn't reach Yahoo."
 msgstr "无法连接 Yahoo。"
 
 #, message
-msgid "Couldn't reach the data service."
-msgstr "无法连接数据服务。"
+msgid "Couldn't reach the data service. If your network blocks it, use a proxy (Settings → General)."
+msgstr "无法连接数据服务。如果你的网络屏蔽了它，请使用代理（设置 → 常规）。"
 
 #, message
 msgid "Couldn't reach {0}: {err}"
@@ -4129,8 +4126,8 @@ msgstr "未找到"
 msgid "Nothing has fired yet"
 msgstr "尚未触发"
 
-msgid "Nothing loads until it's back. Check that it's running, or change or clear it in Settings → Data providers."
-msgstr "恢复之前不会加载任何内容。请检查它是否在运行，或在 设置 → 数据提供商 中更改或清除它。"
+msgid "Nothing loads until it's back. Check that it's running, or change or clear it in Settings → General."
+msgstr "恢复之前不会加载任何内容。请检查它是否在运行，或在 设置 → 常规 中更改或清除它。"
 
 msgid "Nothing matches"
 msgstr "没有匹配项"

@@ -369,9 +369,6 @@ msgstr "Lade till {0} i diagrammet"
 msgid "Added {file} to the chart."
 msgstr "{file} har lagts till i diagrammet."
 
-msgid "Address"
-msgstr "Adress"
-
 msgid "Address, like 192.168.1.20"
 msgstr "Adress, t.ex. 192.168.1.20"
 
@@ -1020,8 +1017,8 @@ msgstr "Kan inte nå IBKR-gatewayen. Starta den och logga in."
 msgid "Can't reach the IBKR gateway. Start the Client Portal gateway and log in, then try again."
 msgstr "Når inte IBKR-gatewayen. Starta Client Portal-gatewayen, logga in och försök igen."
 
-msgid "Can't reach {name}. Check your connection or proxy."
-msgstr "Kan inte nå {name}. Kontrollera anslutningen eller proxyn."
+msgid "Can't reach {name}. Check your connection or proxy (Settings → General)."
+msgstr "Kan inte nå {name}. Kontrollera anslutningen eller proxyn (Inställningar → Allmänt)."
 
 msgid "Canada Day"
 msgstr "Kanadas nationaldag"
@@ -1442,8 +1439,8 @@ msgstr "Bekräfta inmatningar"
 msgid "Connecting"
 msgstr "Ansluter"
 
-msgid "Connecting directly until it's back. Check that it's running, or set a proxy in Settings → Data providers."
-msgstr "Ansluter direkt tills den är tillbaka. Kontrollera att den körs, eller ange en proxy under Inställningar → Dataleverantörer."
+msgid "Connecting directly until it's back. Check that it's running, or set a proxy in Settings → General."
+msgstr "Ansluter direkt tills den är tillbaka. Kontrollera att den körs, eller ange en proxy under Inställningar → Allmänt."
 
 msgid "Connecting to {name}"
 msgstr "Ansluter till {name}"
@@ -1526,8 +1523,8 @@ msgid "Couldn't connect to {name}. Check that both are on the same network, then
 msgstr "Kunde inte ansluta till {name}. Kontrollera att båda är på samma nätverk och försök igen."
 
 #, message
-msgid "Couldn't connect. Check your internet connection."
-msgstr "Det gick inte att ansluta. Kontrollera internetanslutningen."
+msgid "Couldn't connect. Check your internet connection or proxy (Settings → General)."
+msgstr "Det gick inte att ansluta. Kontrollera internetanslutningen eller proxyn (Inställningar → Allmänt)."
 
 #, message
 msgid "Couldn't copy it: {e}"
@@ -1592,8 +1589,8 @@ msgid "Couldn't reach Yahoo."
 msgstr "Når inte Yahoo."
 
 #, message
-msgid "Couldn't reach the data service."
-msgstr "Når inte datatjänsten."
+msgid "Couldn't reach the data service. If your network blocks it, use a proxy (Settings → General)."
+msgstr "Når inte datatjänsten. Om ditt nätverk blockerar den, använd en proxy (Inställningar → Allmänt)."
 
 #, message
 msgid "Couldn't reach {0}: {err}"
@@ -4129,8 +4126,8 @@ msgstr "Inget hittades"
 msgid "Nothing has fired yet"
 msgstr "Inget har utlösts än"
 
-msgid "Nothing loads until it's back. Check that it's running, or change or clear it in Settings → Data providers."
-msgstr "Inget laddas förrän den är tillbaka. Kontrollera att den körs, eller ändra eller ta bort den under Inställningar → Dataleverantörer."
+msgid "Nothing loads until it's back. Check that it's running, or change or clear it in Settings → General."
+msgstr "Inget laddas förrän den är tillbaka. Kontrollera att den körs, eller ändra eller ta bort den under Inställningar → Allmänt."
 
 msgid "Nothing matches"
 msgstr "Inga träffar"

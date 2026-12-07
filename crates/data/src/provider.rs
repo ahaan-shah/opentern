@@ -19,7 +19,12 @@ pub enum Error {
 
 /// What an `Offline` error says when nothing has answered lately: the
 /// only case that blames the connection.
-pub const NO_INTERNET: &str = "Couldn't connect. Check your internet connection.";
+pub const NO_INTERNET: &str = "Couldn't connect. Check your internet connection or proxy (Settings → General).";
+
+/// What an `Offline` error says while other services answer: this one may
+/// be blocked on this network, which a proxy gets around.
+pub const UNREACHABLE: &str =
+    "Couldn't reach the data service. If your network blocks it, use a proxy (Settings → General).";
 
 /// What a keyed request says when the service refused the key (401, 403);
 /// `check` tells it apart by this.
@@ -33,7 +38,7 @@ impl std::fmt::Display for Error {
         match self {
             // Something else answered lately (a stream, another request):
             // the internet works, this service doesn't.
-            Error::Offline if net_ok() => write!(f, "Couldn't reach the data service."),
+            Error::Offline if net_ok() => write!(f, "{UNREACHABLE}"),
             Error::Offline => write!(f, "{NO_INTERNET}"),
             Error::Bad(m) | Error::Down(m) => write!(f, "{m}"),
         }

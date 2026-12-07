@@ -8,6 +8,7 @@ pub mod color;
 mod indicators;
 pub mod paper_account;
 pub mod providers;
+pub mod proxy;
 pub mod strategy_props;
 pub(crate) mod study;
 mod study_inputs;
@@ -431,17 +432,6 @@ pub fn section_beta(ui: &mut Ui, t: &Theme, title: &str) {
                 "Not yet tried with a real account. Compare its prices with another source before relying on them.",
             ));
     });
-    ui.add_space(2.0);
-}
-
-/// A heading like the providers' (small capitals), without the Beta tag.
-pub fn section_caps(ui: &mut Ui, t: &Theme, title: &str) {
-    ui.add_space(6.0);
-    ui.label(
-        egui::RichText::new(title.to_uppercase())
-            .font(theme::semibold(11.0))
-            .color(t.text3),
-    );
     ui.add_space(2.0);
 }
 

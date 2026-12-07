@@ -369,9 +369,6 @@ msgstr ""
 msgid "Added {file} to the chart."
 msgstr ""
 
-msgid "Address"
-msgstr ""
-
 msgid "Address, like 192.168.1.20"
 msgstr ""
 
@@ -1020,7 +1017,7 @@ msgstr ""
 msgid "Can't reach the IBKR gateway. Start the Client Portal gateway and log in, then try again."
 msgstr ""
 
-msgid "Can't reach {name}. Check your connection or proxy."
+msgid "Can't reach {name}. Check your connection or proxy (Settings → General)."
 msgstr ""
 
 msgid "Canada Day"
@@ -1442,7 +1439,7 @@ msgstr ""
 msgid "Connecting"
 msgstr ""
 
-msgid "Connecting directly until it's back. Check that it's running, or set a proxy in Settings → Data providers."
+msgid "Connecting directly until it's back. Check that it's running, or set a proxy in Settings → General."
 msgstr ""
 
 msgid "Connecting to {name}"
@@ -1526,7 +1523,7 @@ msgid "Couldn't connect to {name}. Check that both are on the same network, then
 msgstr ""
 
 #, message
-msgid "Couldn't connect. Check your internet connection."
+msgid "Couldn't connect. Check your internet connection or proxy (Settings → General)."
 msgstr ""
 
 #, message
@@ -1592,7 +1589,7 @@ msgid "Couldn't reach Yahoo."
 msgstr ""
 
 #, message
-msgid "Couldn't reach the data service."
+msgid "Couldn't reach the data service. If your network blocks it, use a proxy (Settings → General)."
 msgstr ""
 
 #, message
@@ -4129,7 +4126,7 @@ msgstr ""
 msgid "Nothing has fired yet"
 msgstr ""
 
-msgid "Nothing loads until it's back. Check that it's running, or change or clear it in Settings → Data providers."
+msgid "Nothing loads until it's back. Check that it's running, or change or clear it in Settings → General."
 msgstr ""
 
 msgid "Nothing matches"

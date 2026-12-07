@@ -369,9 +369,6 @@ msgstr "{0} добавлено на график"
 msgid "Added {file} to the chart."
 msgstr "{file} добавлен на график."
 
-msgid "Address"
-msgstr "Адрес"
-
 msgid "Address, like 192.168.1.20"
 msgstr "Адрес, например 192.168.1.20"
 
@@ -1020,8 +1017,8 @@ msgstr "Не удаётся связаться со шлюзом IBKR. Запу�
 msgid "Can't reach the IBKR gateway. Start the Client Portal gateway and log in, then try again."
 msgstr "Нет связи со шлюзом IBKR. Запустите шлюз Client Portal, войдите и попробуйте снова."
 
-msgid "Can't reach {name}. Check your connection or proxy."
-msgstr "Не удаётся связаться с {name}. Проверьте подключение или прокси."
+msgid "Can't reach {name}. Check your connection or proxy (Settings → General)."
+msgstr "Не удаётся связаться с {name}. Проверьте подключение или прокси (Настройки → Общие)."
 
 msgid "Canada Day"
 msgstr "День Канады"
@@ -1442,8 +1439,8 @@ msgstr "Подтвердить параметры"
 msgid "Connecting"
 msgstr "Подключение"
 
-msgid "Connecting directly until it's back. Check that it's running, or set a proxy in Settings → Data providers."
-msgstr "Пока он не вернётся, подключение идёт напрямую. Проверьте, что он запущен, или задайте прокси в Настройки → Поставщики данных."
+msgid "Connecting directly until it's back. Check that it's running, or set a proxy in Settings → General."
+msgstr "Пока он не вернётся, подключение идёт напрямую. Проверьте, что он запущен, или задайте прокси в Настройки → Общие."
 
 msgid "Connecting to {name}"
 msgstr "Подключение к {name}"
@@ -1526,8 +1523,8 @@ msgid "Couldn't connect to {name}. Check that both are on the same network, then
 msgstr "Не удалось подключиться к {name}. Убедитесь, что оба устройства в одной сети, и попробуйте снова."
 
 #, message
-msgid "Couldn't connect. Check your internet connection."
-msgstr "Нет соединения. Проверьте подключение к интернету."
+msgid "Couldn't connect. Check your internet connection or proxy (Settings → General)."
+msgstr "Нет соединения. Проверьте подключение к интернету или прокси (Настройки → Общие)."
 
 #, message
 msgid "Couldn't copy it: {e}"
@@ -1592,8 +1589,8 @@ msgid "Couldn't reach Yahoo."
 msgstr "Yahoo недоступен."
 
 #, message
-msgid "Couldn't reach the data service."
-msgstr "Служба данных недоступна."
+msgid "Couldn't reach the data service. If your network blocks it, use a proxy (Settings → General)."
+msgstr "Служба данных недоступна. Если ваша сеть её блокирует, используйте прокси (Настройки → Общие)."
 
 #, message
 msgid "Couldn't reach {0}: {err}"
@@ -4129,8 +4126,8 @@ msgstr "Ничего не найдено"
 msgid "Nothing has fired yet"
 msgstr "Пока ничего не сработало"
 
-msgid "Nothing loads until it's back. Check that it's running, or change or clear it in Settings → Data providers."
-msgstr "Пока он не вернётся, ничего не загружается. Проверьте, что он запущен, или измените либо удалите его в Настройки → Поставщики данных."
+msgid "Nothing loads until it's back. Check that it's running, or change or clear it in Settings → General."
+msgstr "Пока он не вернётся, ничего не загружается. Проверьте, что он запущен, или измените либо удалите его в Настройки → Общие."
 
 msgid "Nothing matches"
 msgstr "Ничего не найдено"

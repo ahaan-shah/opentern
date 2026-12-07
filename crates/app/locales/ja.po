@@ -369,9 +369,6 @@ msgstr "{0}をチャートに追加しました"
 msgid "Added {file} to the chart."
 msgstr "{file}をチャートに追加しました。"
 
-msgid "Address"
-msgstr "アドレス"
-
 msgid "Address, like 192.168.1.20"
 msgstr "アドレス(例: 192.168.1.20)"
 
@@ -1020,8 +1017,8 @@ msgstr "IBKR ゲートウェイに接続できません。起動してログイ�
 msgid "Can't reach the IBKR gateway. Start the Client Portal gateway and log in, then try again."
 msgstr "IBKRゲートウェイに接続できません。Client Portalゲートウェイを起動してログインし、もう一度お試しください。"
 
-msgid "Can't reach {name}. Check your connection or proxy."
-msgstr "{name} に接続できません。接続またはプロキシを確認してください。"
+msgid "Can't reach {name}. Check your connection or proxy (Settings → General)."
+msgstr "{name} に接続できません。接続またはプロキシを確認してください（設定 → 一般）。"
 
 msgid "Canada Day"
 msgstr "カナダ・デー"
@@ -1442,8 +1439,8 @@ msgstr "入力を確認"
 msgid "Connecting"
 msgstr "接続中"
 
-msgid "Connecting directly until it's back. Check that it's running, or set a proxy in Settings → Data providers."
-msgstr "復旧するまで直接接続します。起動しているか確認するか、設定 → データプロバイダーでプロキシを設定してください。"
+msgid "Connecting directly until it's back. Check that it's running, or set a proxy in Settings → General."
+msgstr "復旧するまで直接接続します。起動しているか確認するか、設定 → 一般でプロキシを設定してください。"
 
 msgid "Connecting to {name}"
 msgstr "{name} に接続中"
@@ -1526,8 +1523,8 @@ msgid "Couldn't connect to {name}. Check that both are on the same network, then
 msgstr "{name} に接続できませんでした。両方が同じネットワークにあることを確認して、もう一度お試しください。"
 
 #, message
-msgid "Couldn't connect. Check your internet connection."
-msgstr "接続できません。インターネット接続を確認してください。"
+msgid "Couldn't connect. Check your internet connection or proxy (Settings → General)."
+msgstr "接続できません。インターネット接続またはプロキシを確認してください（設定 → 一般）。"
 
 #, message
 msgid "Couldn't copy it: {e}"
@@ -1592,8 +1589,8 @@ msgid "Couldn't reach Yahoo."
 msgstr "Yahooに接続できません。"
 
 #, message
-msgid "Couldn't reach the data service."
-msgstr "データサービスに接続できません。"
+msgid "Couldn't reach the data service. If your network blocks it, use a proxy (Settings → General)."
+msgstr "データサービスに接続できません。ネットワークでブロックされている場合は、プロキシを使ってください（設定 → 一般）。"
 
 #, message
 msgid "Couldn't reach {0}: {err}"
@@ -4129,8 +4126,8 @@ msgstr "見つかりません"
 msgid "Nothing has fired yet"
 msgstr "まだ発動していません"
 
-msgid "Nothing loads until it's back. Check that it's running, or change or clear it in Settings → Data providers."
-msgstr "復旧するまで何も読み込まれません。起動しているか確認するか、設定 → データプロバイダーで変更または削除してください。"
+msgid "Nothing loads until it's back. Check that it's running, or change or clear it in Settings → General."
+msgstr "復旧するまで何も読み込まれません。起動しているか確認するか、設定 → 一般で変更または削除してください。"
 
 msgid "Nothing matches"
 msgstr "一致なし"

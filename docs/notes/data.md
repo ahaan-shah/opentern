@@ -113,7 +113,9 @@ a pair with fewer.
   index boards flag members whose cached bars still serve.
 - **Error wording:** `Error::Offline` says "check your internet" only when
   nothing answered in 2 min (`provider::net_ok`, set by every reply and
-  websocket message); else "Couldn't reach the data service". `Error::Down`
+  websocket message); else "Couldn't reach the data service"
+  (`provider::UNREACHABLE`). Both point to the proxy (Settings → General),
+  since a blocked network looks the same. `Error::Down`
   names a service that's failing. The chart shows the no-signal icon only
   for `provider::NO_INTERNET`. A session's status goes `Live` as soon as a
   load succeeds.
@@ -586,7 +588,8 @@ a pair with fewer.
 
 ## Proxy (Dec 2026, issue #36)
 - `opentern_core::net`: `route()` picks Direct or a proxy: the one typed in
-  Settings → Data providers (settings key `proxy`, its password in the keychain
+  Settings → General → Proxy (`dialogs/proxy.rs`; moved from Data providers in
+  Dec 2026, as it covers every connection) (settings key `proxy`, its password in the keychain
   as `proxy-password`) always; else the computer's (`ALL_PROXY`/`HTTPS_PROXY`/
   `HTTP_PROXY`, then `scutil --proxy`, GNOME's `gsettings`, Windows' Internet
   settings via `reg query`; looked up every 5 min) while it answers a TCP probe
