@@ -414,15 +414,10 @@ impl App {
 
     /// The row above the top bar.
     pub(crate) fn workspace_bar(&mut self, ui: &mut Ui, t: &Theme) {
-        #[cfg(target_os = "macos")]
-        let pointer_down = ui.input(|i| i.pointer.any_down());
-        #[cfg(target_os = "macos")]
-        if !pointer_down {
-            ui.ctx()
-                .data_mut(|d| d.insert_temp(egui::Id::new("titlebar-movable"), false));
-        }
-
         let n = self.ws.list.len();
+        // What a press must reach rather than move the window (macOS:
+        // the row sits in the titlebar; `titlebar_drag`).
+        let mut solid: Vec<egui::Rect> = Vec::new();
         let mut switch = None;
         let mut close = None;
         let mut close_others = None;
@@ -438,8 +433,11 @@ impl App {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             self.app_buttons(ui, t, compact);
             w::vdivider(ui, t);
+            solid.push(ui.min_rect());
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                 ui.set_clip_rect(ui.max_rect().intersect(ui.clip_rect()));
+                // Room for the window buttons (macOS, while windowed).
+                ui.add_space(traffic_lights_room(ui.ctx()));
                 // More pills than room: they scroll sideways (the wheel
                 // too), and the shown one is kept in sight.
                 let reveal = std::mem::take(&mut self.ws.reveal);
@@ -472,6 +470,7 @@ impl App {
                                         .x
                                         .max(48.0);
                                     let (pr, _) = ui.allocate_exact_size(vec2(tw + 41.0, 24.0), Sense::hover());
+                                    solid.push(pr.intersect(ui.clip_rect()));
                                     let p = ui.painter();
                                     p.rect_filled(pr, CornerRadius::same(7), t.accent_soft());
                                     p.rect_stroke(
@@ -527,6 +526,7 @@ impl App {
                                     .x;
                                 let (r, resp) =
                                     ui.allocate_exact_size(vec2(text_w + 35.0, 24.0), Sense::click_and_drag());
+                                solid.push(r.intersect(ui.clip_rect()));
                                 if on {
                                     cur_rect = Some(r);
                                 }
@@ -632,25 +632,10 @@ impl App {
                                 });
                             }
                             let tip = self.keys.tip(tr("New workspace"), Action::NewWorkspace);
-                            if w::tool_button(ui, t, ph::PLUS, &tip, false, 24.0).clicked() {
+                            let plus = w::tool_button(ui, t, ph::PLUS, &tip, false, 24.0);
+                            solid.push(plus.rect.intersect(ui.clip_rect()));
+                            if plus.clicked() {
                                 self.new_workspace();
-                            }
-                            // Only the unused space moves the window; pills
-                            // retain their existing drag-to-reorder behavior.
-                            #[cfg(target_os = "macos")]
-                            {
-                                let (_, response) = ui.allocate_exact_size(
-                                    vec2((ui.clip_rect().right() - ui.cursor().left()).max(0.0), 24.0),
-                                    Sense::hover(),
-                                );
-                                // Choose the native drag region before a press,
-                                // then keep it fixed until release. Crossing a
-                                // gap while reordering must not move the window.
-                                if !pointer_down {
-                                    ui.ctx().data_mut(|d| {
-                                        d.insert_temp(egui::Id::new("titlebar-movable"), response.contains_pointer());
-                                    });
-                                }
                             }
                             if reveal && let Some(r) = cur_rect {
                                 // With room for "+" after it, when it's the last.
@@ -660,6 +645,15 @@ impl App {
                     });
             });
         });
+        // Chosen before a press and kept until release, so a pill dragged
+        // across a gap still reorders, and a window drag over a pill still
+        // moves the window. A menu or dialog over the row takes its presses.
+        if !ui.input(|i| i.pointer.any_down()) {
+            let ctx = ui.ctx();
+            self.titlebar_drag = !ctx.pointer_hover_pos().is_some_and(|p| {
+                solid.iter().any(|r| r.contains(p)) || ctx.layer_id_at(p).is_some_and(|l| l != ui.layer_id())
+            });
+        }
         // Where a dragged pill would land: a short accent bar in the gap.
         if let (Some(from), Some(p)) = (self.ws.dragging, pointer) {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
@@ -691,6 +685,17 @@ impl App {
 
 /// The place a pill dragged from `from` lands with the pointer at `x`:
 /// how many of the other pills' middles are left of it.
+/// Room left of the pills for macOS's window buttons, which sit over the
+/// row while windowed (they span about 70 of the system's points, whatever
+/// egui's zoom). None in fullscreen or elsewhere.
+fn traffic_lights_room(ctx: &egui::Context) -> f32 {
+    if cfg!(target_os = "macos") && !ctx.input(|i| i.viewport().fullscreen.unwrap_or(false)) {
+        (80.0 / ctx.zoom_factor() - 10.0).max(0.0)
+    } else {
+        0.0
+    }
+}
+
 fn drop_index(centres: &[f32], from: usize, x: f32) -> usize {
     centres
         .iter()

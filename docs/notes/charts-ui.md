@@ -2,19 +2,22 @@
 
 Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
 
-## macOS workspace titlebar
+## macOS workspace titlebar (PR #49, Dec 2026)
 
-The main macOS viewport uses full-size content with a transparent titlebar and
-no drawn window title; native traffic lights remain. The existing 34-point workspace
-row reserves 80 points on the left while windowed (10 in fullscreen). Empty space
-after the new-workspace button allows native window dragging; pills still reorder.
-AppKit otherwise intercepts titlebar drags even over egui widgets: the main
-window enables `isMovable` only over that empty region. The choice is frozen while
-a pointer button is down so crossing between regions cannot steal a drag. The
-macOS-only bridge uses objc2 and raw-window-handle already present in the dependency
-tree; no native pointer is retained. A headless regression covers region ownership.
-Other platforms and detached chart windows keep normal decorations. Native titlebar
-behavior needs macOS testing; headless workspace tests only cover egui interactions.
+The main window has a full-size content view and a transparent titlebar with
+no title, so the workspace row sits in it beside the window buttons (room for
+them: `workspaces::traffic_lights_room`, 80 of the system's points while
+windowed whatever egui's zoom, none in fullscreen). Chart windows and other
+platforms keep normal decorations.
+AppKit moves the window on any press in the titlebar, even over our widgets,
+and decides before egui sees it. So `App::titlebar_drag` says whether a press
+there may move the window: yes, except over a pill, the rename field, "+", the
+buttons at the right, or a menu or dialog over the row. It's decided before a
+press and kept until release (a pill dragged across a gap still reorders), on
+every platform (`titlebar_moves_the_window_only_off_the_pills`), and handed to
+`NSWindow.isMovable` on macOS only when it changes (`main::set_window_movable`,
+objc2). The default is movable, so onboarding (no workspace row) and a row full
+of pills can still be dragged by the margins.
 
 ## Phase 4 (done): drawings, layouts, watchlists
 - 27 tools in TradingView's groups (lines, Fib/Gann, patterns, forecasting/measure,

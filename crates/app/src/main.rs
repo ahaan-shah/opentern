@@ -264,8 +264,6 @@ fn main() -> eframe::Result<()> {
                     Some(s) => s,
                     None => Store::open(&dir)?,
                 };
-                #[cfg(target_os = "macos")]
-                set_native_titlebar_movable(cc, false);
                 Ok(Box::new(app::App::new(cc, store, demo)))
             }),
         )
@@ -363,11 +361,11 @@ fn attach_console() {
 #[cfg(test)]
 mod drive;
 
-// AppKit otherwise treats presses over the transparent titlebar as window
-// drags before egui can reorder a workspace. Enable native dragging only
-// over the unused workspace-row background, never over interactive controls.
+/// macOS: whether a press in the (transparent) titlebar moves the window.
+/// AppKit decides that before egui sees the press, so the workspace row
+/// turns it off over its pills and buttons (`App::titlebar_drag`).
 #[cfg(target_os = "macos")]
-fn set_native_titlebar_movable(handle: &impl raw_window_handle::HasWindowHandle, movable: bool) {
+fn set_window_movable(handle: &impl raw_window_handle::HasWindowHandle, movable: bool) {
     use raw_window_handle::RawWindowHandle;
     let Ok(handle) = handle.window_handle() else { return };
     let RawWindowHandle::AppKit(handle) = handle.as_raw() else {

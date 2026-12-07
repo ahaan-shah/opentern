@@ -3367,10 +3367,13 @@ mod formula_tests {
         assert_eq!(d.app.panics, 0);
     }
 
+    /// The workspace row is the titlebar on macOS: a press on a pill or
+    /// button stays in the app, anywhere else moves the window, and the
+    /// choice holds until release. Decided on every platform (tested here),
+    /// used only on macOS.
     #[test]
-    #[cfg(target_os = "macos")]
-    fn titlebar_drag_region_stays_fixed_during_a_press() {
-        let mut d = Driver::new("titlebar-drag-region");
+    fn titlebar_moves_the_window_only_off_the_pills() {
+        let mut d = Driver::new("titlebar-drag");
         d.app.modal = None;
         d.app.rename_workspace(0, "First");
         d.frame(vec![]);
@@ -3380,28 +3383,42 @@ mod formula_tests {
             .find(|r| r.top() < crate::workspaces::BAR_H)
             .unwrap();
         let empty = pos2(pill.right() + 100.0, pill.center().y);
-        let movable = |d: &Driver| {
-            d.ctx.data(|data| {
-                data.get_temp::<bool>(egui::Id::new("titlebar-movable"))
-                    .unwrap_or(false)
-            })
-        };
         d.move_to(empty);
-        assert!(movable(&d), "empty background allows native dragging");
+        assert!(d.app.titlebar_drag, "empty row moves the window");
         d.move_to(pill.center());
-        assert!(!movable(&d), "pills must receive their own drags");
+        assert!(!d.app.titlebar_drag, "a pill takes its own drags");
+        d.move_to(pos2(d.screen.x - 20.0, pill.center().y));
+        assert!(!d.app.titlebar_drag, "so do the buttons at the right");
+        d.move_to(pos2(2.0, pill.center().y));
+        assert!(d.app.titlebar_drag, "the margin moves the window");
+        // A pill dragged across a gap still reorders.
+        d.move_to(pill.center());
         d.frame(vec![Driver::button(pill.center(), true)]);
         d.frame(vec![Event::PointerMoved(empty)]);
-        assert!(!movable(&d), "crossing empty space cannot steal a pill drag");
+        assert!(!d.app.titlebar_drag);
         d.frame(vec![Driver::button(empty, false)]);
         d.frame(vec![]);
-        assert!(movable(&d));
+        assert!(d.app.titlebar_drag);
+        // A window drag over a pill still moves the window.
         d.frame(vec![Driver::button(empty, true)]);
         d.frame(vec![Event::PointerMoved(pill.center())]);
-        assert!(movable(&d), "window drag remains enabled until release");
+        assert!(d.app.titlebar_drag);
         d.frame(vec![Driver::button(pill.center(), false)]);
         d.frame(vec![]);
-        assert!(!movable(&d));
+        assert!(!d.app.titlebar_drag);
+        // With the row full of pills, the margin still moves the window.
+        for _ in 0..40 {
+            d.app.new_workspace();
+        }
+        // (Each opens symbol search: over the row, it takes the presses.)
+        d.frame(vec![]);
+        d.move_to(pos2(2.0, pill.center().y));
+        assert!(!d.app.titlebar_drag);
+        d.app.modal = None;
+        d.frame(vec![]);
+        d.move_to(pos2(2.0, pill.center().y));
+        assert!(d.app.titlebar_drag);
+        assert_eq!(d.app.panics, 0);
     }
 
     /// Ten or more workspaces must stay smooth: only the shown one draws or
