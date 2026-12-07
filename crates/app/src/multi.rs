@@ -351,6 +351,10 @@ impl Slot {
     }
 }
 
+/// The leader, its (right-edge time, visible span), and every chart's plot
+/// width and whether it has bars.
+pub(crate) type SyncKey = (usize, i64, i64, Vec<(u32, bool)>);
+
 /// Sync state carried between frames.
 #[derive(Default)]
 pub struct Multi {
@@ -368,9 +372,9 @@ pub struct Multi {
     /// The symbol of the chart that crosshair is on: only charts of the
     /// same symbol mirror its price (on another, it would mean nothing).
     pub cross_symbol: String,
-    /// What was last pushed to the others: the leader, its (right-edge
-    /// time, visible span) and every chart's plot width (a resize re-syncs).
-    pub(crate) last_view: Option<(usize, i64, i64, Vec<u32>)>,
+    /// What was last pushed to the others (a resize, or a chart's bars
+    /// coming in, re-syncs).
+    pub(crate) last_view: Option<SyncKey>,
     /// Bumped on grid and sync changes (they're saved with the layout).
     pub changed: u64,
     /// Charts in their own windows (`App::slots` after the grid's).
@@ -870,9 +874,13 @@ impl App {
             return;
         };
         // Every chart's plot width: when one changes (a divider dragged, the
-        // window resized), the date range is pushed again.
-        let widths: Vec<u32> = (0..self.chart_count())
-            .map(|i| self.with_slot(i, |a| a.chart_ui.main_rect.width() as u32).unwrap_or(0))
+        // window resized), the date range is pushed again. So it is when a
+        // chart's bars come in: one still loading can't be synced yet.
+        let widths: Vec<(u32, bool)> = (0..self.chart_count())
+            .map(|i| {
+                self.with_slot(i, |a| (a.chart_ui.main_rect.width() as u32, !a.chart.bars.is_empty()))
+                    .unwrap_or((0, false))
+            })
             .collect();
         let now = (lead, right_t, span_t, widths);
         if self.multi.last_view.as_ref() == Some(&now) {

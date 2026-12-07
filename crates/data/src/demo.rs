@@ -62,7 +62,25 @@ fn history(sym: &Symbol, tf: Timeframe, n: usize) -> Vec<Bar> {
     all.split_off(all.len() - n)
 }
 
+/// Every interval's path ends at the daily one's last close, so a chart, its
+/// other intervals and the watchlist quote agree on the price (each was its
+/// own random walk: a 1h BTC chart sat 17% above its quote, and a paper
+/// order filled on the quote before the chart went live).
 fn path(sym: &Symbol, tf: Timeframe) -> Vec<Bar> {
+    let day = Timeframe::parse("1D").expect("valid");
+    let anchor = walk(sym, day).last().map_or(1.0, |b| b.close);
+    let mut bars = walk(sym, tf);
+    let factor = bars.last().map_or(1.0, |b| anchor / b.close);
+    let tick = sym.tick_size.max(1e-8);
+    let r = |x: f64| (x * factor / tick).round() * tick;
+    for b in &mut bars {
+        (b.open, b.high, b.low, b.close) = (r(b.open), r(b.high), r(b.low), r(b.close));
+    }
+    bars
+}
+
+/// One interval's random walk, unrounded.
+fn walk(sym: &Symbol, tf: Timeframe) -> Vec<Bar> {
     // Longer intervals need fewer bars to cover decades.
     let n = match tf.unit {
         opentern_core::Unit::Day => DEPTH / 4,
@@ -88,14 +106,12 @@ fn path(sym: &Symbol, tf: Timeframe) -> Vec<Bar> {
             let high = open.max(close) * (1.0 + rng.next() * vol);
             let low = open.min(close) * (1.0 - rng.next() * vol);
             price = close;
-            let tick = sym.tick_size.max(1e-8);
-            let r = |x: f64| (x / tick).round() * tick;
             Bar {
                 time: last - (n - 1 - i) as i64 * len,
-                open: r(open),
-                high: r(high),
-                low: r(low),
-                close: r(close),
+                open,
+                high,
+                low,
+                close,
                 volume: (1000.0 * (1.0 + rng.next() * 4.0) * (1.0 + drift.abs() * 50.0)).round(),
             }
         })
@@ -182,6 +198,19 @@ mod tests {
         }
         for x in &a {
             assert!(x.low <= x.open.min(x.close) && x.high >= x.open.max(x.close));
+        }
+    }
+
+    /// Each interval ends at the quote's price (they used to disagree by
+    /// up to 60%).
+    #[test]
+    fn every_interval_agrees_with_the_quote() {
+        for sym in opentern_core::starter_watchlist() {
+            let (quote, _) = quote(&sym);
+            for tf in ["1m", "5m", "15m", "1h", "4h", "1W", "1M"] {
+                let last = history(&sym, Timeframe::parse(tf).unwrap(), 1)[0].close;
+                assert!((last / quote - 1.0).abs() < 1e-3, "{} {tf}: {last} vs {quote}", sym.id);
+            }
         }
     }
 }

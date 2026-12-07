@@ -8,7 +8,7 @@ or the right note in the same commit. `CLAUDE.md` only imports this file (`@AGEN
 so Claude Code reads it too. Sibling project and design reference: `~/projects/magpie`
 (read its `CLAUDE.md`; a lot is reused from it, see `docs/design.md` §3).
 
-**Status (Dec 2026, v0.3.16):** Phases 0–13 built and committed (one commit per phase, as the
+**Status (Dec 2026, v0.3.18):** Phases 0–13 built and committed (one commit per phase, as the
 maintainer asked), plus most loose ends. Phase 14 (ship) has started: the repo is
 public on GitHub (since v0.1.2, 21 Oct 2026); releases build for Linux, macOS and Windows.
 Read "Resume here" below first.
@@ -231,7 +231,7 @@ reaches `fstream.binance.com` and `ws.kraken.com` (Jio blocks the first and
 mostly resets the second). Not built (on purpose or for later): the exchange
 picker / "Combined" book, market Buy/Sell buttons, a Trades list.
 
-**Waiting on others (0.3.16 shipped 5 Dec 2026; no issues open; PRs #33, #34, #35, #37 and #38 merged 4 Dec):**
+**Waiting on others (0.3.18 shipped 7 Dec 2026; no issues open; PRs #33, #34, #35, #37 and #38 merged 4 Dec):**
 - **`calc_on_order_fills`** (PR #8 merged 27 Nov, follow-up PR #29 merged 2 Dec):
   still open in the oracle README in `crates/pine/tests/oracles/order_fills/`:
   TradingView's 3 passes to our 4 on the public repro bar (no trade changes).
@@ -244,19 +244,12 @@ picker / "Combined" book, market Buy/Sell buttons, a Trades list.
   Don't ask for raw gateway data: it's licensed to them and can carry their
   account number.
 
-**Next up: two flaky CI tests** (the maintainer asked, 7 Dec 2026). Both fail
-now and then on CI and pass on a rerun with no code change; neither comes from
-recent merges. Find the race and fix it; don't just loosen the assert.
-- `drive::tests::chart_trading_and_several_paper_accounts` (Linux CI, run
-  47805455407 and 47842891296's first attempt): after `Driver::open` on the same
-  folder, `paper.account.orders.len()` is 0, not 1 (`drive.rs`, the assert after
-  reopening). Saving is synchronous (`paper.rs::save_paper`), so suspect the
-  order filling or being dropped on reopen (demo prices follow the clock:
-  `data/src/demo.rs`), or the forgotten first `Driver`'s threads. Passed 6 of 6
-  runs locally.
-- `drive::formula_tests::charts_resize_switch_and_maximize` (Windows CI, runs
-  47829538227 and 47842891296's first attempt): "same dates across: 82.1 vs
-  25.1 bars" (`drive.rs`, the "same dates across" assert).
+**Flaky tests:** the two from Dec 2026 are fixed (0.3.18): the demo
+provider's intervals disagreed with its quote (a paper order filled on the
+quote before the chart went live), and date-range sync skipped a chart whose
+bars came in late. `dom::tests::the_ladder_trades_only_when_asked` failed once
+locally under heavy load ("× cancels"; never on CI, passed 36 loaded runs
+after): if it shows up on CI, look there next.
 
 **What's left, in order:**
 1. **The maintainer's UI/UX feedback**, folded in iteratively. Use the Magpie-style
@@ -312,7 +305,8 @@ workspace.
 - rustfmt reformats long lines, so scripted search-and-replace on code must match the
   formatted text (several edits silently missed; check with grep after editing).
 - The demo provider slices one fixed path per series (history, paging and the live bar
-  agree) with a gentle pull to its start price.
+  agree) with a gentle pull to its start price; every interval's path is scaled to end
+  at the daily one's last close, so charts and the demo quote agree.
 - **Each `Driver::new` needs its own name**, even in a loop: on Windows the last
   workspace can't be removed while its database is open, so a reused name
   starts with the last run's drawings (CI failed on that, Dec 2026).

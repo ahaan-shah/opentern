@@ -3232,7 +3232,16 @@ mod formula_tests {
 
         // Date range sync shows the same span on charts of different widths
         // (it assumed 800 px for the leader, and didn't redo it on a resize).
+        // Both charts need their bars first (on a slow runner the second
+        // one's came after the check). One whose bars come in after the
+        // sync is on is synced once they do.
+        d.wait(|a| a.slots.iter().flatten().all(|s| !s.chart.bars.is_empty()));
+        let bars = d.app.with_slot(1, |a| std::mem::take(&mut a.chart.bars)).unwrap();
         d.app.multi.sync.date_range = true;
+        for _ in 0..4 {
+            d.frame(vec![]);
+        }
+        d.app.with_slot(1, |a| a.chart.bars = bars);
         for _ in 0..4 {
             d.frame(vec![]);
         }
