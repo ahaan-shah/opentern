@@ -3092,6 +3092,12 @@ impl eframe::App for App {
         crate::diag::frame_begin();
         // Crash shield: a bug in one frame must never take the app down.
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.frame(ui)));
+        #[cfg(target_os = "macos")]
+        crate::set_native_titlebar_movable(
+            _frame,
+            ui.ctx()
+                .data(|d| d.get_temp::<bool>(egui::Id::new("titlebar-movable")).unwrap_or(false)),
+        );
         crate::diag::frame_end("frame");
         if result.is_err() {
             self.recover();

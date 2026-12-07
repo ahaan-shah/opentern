@@ -3367,6 +3367,43 @@ mod formula_tests {
         assert_eq!(d.app.panics, 0);
     }
 
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn titlebar_drag_region_stays_fixed_during_a_press() {
+        let mut d = Driver::new("titlebar-drag-region");
+        d.app.modal = None;
+        d.app.rename_workspace(0, "First");
+        d.frame(vec![]);
+        let pill = d
+            .text_rects("First")
+            .into_iter()
+            .find(|r| r.top() < crate::workspaces::BAR_H)
+            .unwrap();
+        let empty = pos2(pill.right() + 100.0, pill.center().y);
+        let movable = |d: &Driver| {
+            d.ctx.data(|data| {
+                data.get_temp::<bool>(egui::Id::new("titlebar-movable"))
+                    .unwrap_or(false)
+            })
+        };
+        d.move_to(empty);
+        assert!(movable(&d), "empty background allows native dragging");
+        d.move_to(pill.center());
+        assert!(!movable(&d), "pills must receive their own drags");
+        d.frame(vec![Driver::button(pill.center(), true)]);
+        d.frame(vec![Event::PointerMoved(empty)]);
+        assert!(!movable(&d), "crossing empty space cannot steal a pill drag");
+        d.frame(vec![Driver::button(empty, false)]);
+        d.frame(vec![]);
+        assert!(movable(&d));
+        d.frame(vec![Driver::button(empty, true)]);
+        d.frame(vec![Event::PointerMoved(pill.center())]);
+        assert!(movable(&d), "window drag remains enabled until release");
+        d.frame(vec![Driver::button(pill.center(), false)]);
+        d.frame(vec![]);
+        assert!(!movable(&d));
+    }
+
     /// Ten or more workspaces must stay smooth: only the shown one draws or
     /// streams. Opt-in, with an export to load (`OPENTERN_PERF_IMPORT=<file>`):
     /// its layouts, indices and scripts go into a scratch folder (never alerts,

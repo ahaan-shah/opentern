@@ -7,7 +7,12 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
 The main macOS viewport uses full-size content with a transparent titlebar and
 no drawn window title; native traffic lights remain. The existing 34-point workspace
 row reserves 80 points on the left while windowed (10 in fullscreen). Empty space
-after the new-workspace button starts native window dragging; pills still reorder.
+after the new-workspace button allows native window dragging; pills still reorder.
+AppKit otherwise intercepts titlebar drags even over egui widgets: the main
+window enables `isMovable` only over that empty region. The choice is frozen while
+a pointer button is down so crossing between regions cannot steal a drag. The
+macOS-only bridge uses objc2 and raw-window-handle already present in the dependency
+tree; no native pointer is retained. A headless regression covers region ownership.
 Other platforms and detached chart windows keep normal decorations. Native titlebar
 behavior needs macOS testing; headless workspace tests only cover egui interactions.
 

@@ -264,6 +264,8 @@ fn main() -> eframe::Result<()> {
                     Some(s) => s,
                     None => Store::open(&dir)?,
                 };
+                #[cfg(target_os = "macos")]
+                set_native_titlebar_movable(cc, false);
                 Ok(Box::new(app::App::new(cc, store, demo)))
             }),
         )
@@ -360,3 +362,24 @@ fn attach_console() {
 
 #[cfg(test)]
 mod drive;
+
+// AppKit otherwise treats presses over the transparent titlebar as window
+// drags before egui can reorder a workspace. Enable native dragging only
+// over the unused workspace-row background, never over interactive controls.
+#[cfg(target_os = "macos")]
+fn set_native_titlebar_movable(handle: &impl raw_window_handle::HasWindowHandle, movable: bool) {
+    use raw_window_handle::RawWindowHandle;
+    let Ok(handle) = handle.window_handle() else { return };
+    let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
+        return;
+    };
+    // SAFETY: eframe creates the AppKit view on the main thread, and owns it
+    // while the creation context or frame is borrowed. No pointer is retained.
+    unsafe {
+        let view = handle.ns_view.as_ptr().cast::<objc2::runtime::AnyObject>();
+        let window: *mut objc2::runtime::AnyObject = objc2::msg_send![view, window];
+        if !window.is_null() {
+            let _: () = objc2::msg_send![window, setMovable: movable];
+        }
+    }
+}

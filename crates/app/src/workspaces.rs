@@ -414,6 +414,14 @@ impl App {
 
     /// The row above the top bar.
     pub(crate) fn workspace_bar(&mut self, ui: &mut Ui, t: &Theme) {
+        #[cfg(target_os = "macos")]
+        let pointer_down = ui.input(|i| i.pointer.any_down());
+        #[cfg(target_os = "macos")]
+        if !pointer_down {
+            ui.ctx()
+                .data_mut(|d| d.insert_temp(egui::Id::new("titlebar-movable"), false));
+        }
+
         let n = self.ws.list.len();
         let mut switch = None;
         let mut close = None;
@@ -633,10 +641,15 @@ impl App {
                             {
                                 let (_, response) = ui.allocate_exact_size(
                                     vec2((ui.clip_rect().right() - ui.cursor().left()).max(0.0), 24.0),
-                                    Sense::drag(),
+                                    Sense::hover(),
                                 );
-                                if response.drag_started() {
-                                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
+                                // Choose the native drag region before a press,
+                                // then keep it fixed until release. Crossing a
+                                // gap while reordering must not move the window.
+                                if !pointer_down {
+                                    ui.ctx().data_mut(|d| {
+                                        d.insert_temp(egui::Id::new("titlebar-movable"), response.contains_pointer());
+                                    });
                                 }
                             }
                             if reveal && let Some(r) = cur_rect {
