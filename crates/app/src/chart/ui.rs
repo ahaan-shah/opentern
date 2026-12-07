@@ -1524,6 +1524,38 @@ pub fn show(
                         .map(|len| format::countdown(b.time + len - jiff::Timestamp::now().as_millisecond()));
                 tags.push((yy, text, col, countdown, None));
             }
+            // A Long or Short position being dragged: a line across the chart
+            // at its entry and the entry on the scale, gone when it's let go.
+            if let Some(d) = cui
+                .draw
+                .dragging()
+                .and_then(|id| chart.drawings.iter().find(|d| d.id == id))
+                .filter(|d| {
+                    matches!(
+                        d.tool,
+                        super::draw::Tool::LongPosition | super::draw::Tool::ShortPosition
+                    )
+                })
+                && let Some(entry) = d.pts.first().map(|a| a.p)
+            {
+                let col = Color32::from_gray(120);
+                let yy = g.y.y(entry);
+                if yy >= g.rect.top() && yy <= g.rect.bottom() {
+                    styled_hline(
+                        &clip_painter(g.rect),
+                        g.rect.left(),
+                        g.rect.right(),
+                        snap(yy, ppp),
+                        Stroke::new(1.0, col),
+                        opentern_series::study::LineStyle::Dashed,
+                    );
+                }
+                let text = match g.pct_base {
+                    Some(base) if base > 0.0 => format::signed_pct((entry / base - 1.0) * 100.0),
+                    _ => format::price(entry, prec),
+                };
+                tags.push((yy, text, col, None, None));
+            }
             // Price alerts: an alarm clock and the price on the scale, and a line
             // under the other labels' lines when Alert lines are on (or
             // while its tag is dragged, to show where it's going).

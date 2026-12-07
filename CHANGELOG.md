@@ -10,6 +10,7 @@
 - **Bar magnifier for strategies.** With `use_bar_magnifier = true` (or **Bar magnifier** in a strategy's Properties), stops, limits and exits on past bars fill along the smaller bars inside each one, as TradingView's bar magnifier does: an hourly chart looks inside at 10-minute bars, a daily chart at hourly ones. When a bar's high and low both trigger something, the one that really came first wins. The smaller bars download on first use; bars without them keep the usual estimate.
 - **Fill on real prices** in a strategy's Properties: on a Heikin Ashi chart, orders fill at the real prices (`fill_orders_on_standard_ohlc`).
 - **Filters in symbol search.** Beside the tabs, pick one or more exchanges (Binance, Bybit, OKX, NASDAQ, NSE…) and, for coins, Spot or Perpetual, as on TradingView. What you pick shows as tags under the tabs, each with a × to take it off. Search remembers them for next time. With exchanges picked and nothing typed, it lists their symbols. Thanks to the reporter of issue #48.
+- **A position's entry on the price scale while you move it.** Dragging a Long or Short position by its body shows a dashed line across the chart at its entry and the entry price on the scale, to line it up with a level; both go when you let go. Thanks to the author of pull request #45.
 
 ### Changed
 - **Settings → Notifications** holds everything about alerts: the sound, what happens while Opentern is closed (moved from General) and the Telegram and email setup (moved out of the alert dialog, which keeps the on/off buttons).

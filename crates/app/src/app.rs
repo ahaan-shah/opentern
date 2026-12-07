@@ -157,6 +157,8 @@ pub struct App {
     /// `position`, `position:sizing` or `rect`: one selected drawing of that
     /// kind (with the sizing panel open).
     still_tool: Option<(Tool, bool)>,
+    /// For screenshots: the still's drawing as if being dragged.
+    still_drag: bool,
     /// `OPENTERN_STILL=price-menu`: the "+" menu by the price scale.
     still_price_menu: bool,
     /// `OPENTERN_STILL=replay:play`: start a replay once bars are in.
@@ -385,6 +387,7 @@ impl App {
             still_workspaces: None,
             still_fib: None,
             still_tool: None,
+            still_drag: false,
             still_price_menu: false,
             still_replay: false,
             still_colors: None,
@@ -853,6 +856,7 @@ impl App {
             } else if [
                 "position",
                 "position:sizing",
+                "position:drag",
                 "rect",
                 "rect:visibility",
                 "hline",
@@ -867,7 +871,9 @@ impl App {
                     "trend" | "trend:coords" => Tool::TrendLine,
                     _ => Tool::LongPosition,
                 };
-                self.still_tool = Some((tool, part.contains(':')));
+                // `position:drag` shows it mid-drag, not a panel.
+                self.still_drag = part == "position:drag";
+                self.still_tool = Some((tool, part.contains(':') && !self.still_drag));
             } else if part == "favbar" || part == "favbar:vertical" {
                 self.layout.fav_toolbar = true;
                 self.layout.fav_toolbar_vertical = part == "favbar:vertical";
@@ -2887,6 +2893,11 @@ impl App {
                 visible_on: None,
             });
             self.chart_ui.draw.selected = Some(id);
+            if std::mem::take(&mut self.still_drag)
+                && let Some(at) = self.chart.drawings.last().and_then(|d| d.pts.first().copied())
+            {
+                self.chart_ui.draw.hold_for_still(id, at);
+            }
             if panel {
                 let key = match tool {
                     Tool::TrendLine => "drawing-coords-open",
