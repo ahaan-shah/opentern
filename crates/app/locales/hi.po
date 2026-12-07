@@ -4571,6 +4571,9 @@ msgstr "रोकें"
 msgid "Pause alerts"
 msgstr "अलर्ट रोकें"
 
+msgid "Paused until the chart is back on {0}"
+msgstr "चार्ट के फिर से {0} पर आने तक रुका है"
+
 msgid "Peace Memorial Day"
 msgstr "शांति स्मृति दिवस"
 

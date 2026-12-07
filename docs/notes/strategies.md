@@ -101,7 +101,10 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   `paper-account`). The engine (`paper.rs` module doc): slippage on market/
   stop/trailing fills; buying power = (equity − margin) × leverage, orders
   past it refused (triggered ones cancelled with a note in
-  `Account::notices`, which the app shows); margin call below
+  `Account::notices`, which the app shows; an order that flips a position
+  is checked like any opening, issue #52); a trailing stop's brackets are
+  checked against where it triggers from the price now (`best` is set
+  first; the ticket's defaults use the same point); margin call below
   `MAINTENANCE` (50%) of margin in use. Account currency: positions carry
   their symbol's currency (`App::currency_of`, else `expr::guess_currency`);
   `feed_rates` puts `FX:<CCY><ACCT>` quotes into `Account::fx` (stablecoins

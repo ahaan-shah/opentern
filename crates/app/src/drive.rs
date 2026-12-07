@@ -2248,6 +2248,8 @@ mod tests {
             .uid;
         d.app.save_alert(Alert {
             symbol: d.app.chart.symbol.id.clone(),
+            // On the chart's interval, as the alert dialog makes it.
+            tf: d.app.chart.tf.label(),
             condition: Condition::Script {
                 uid,
                 study: "Ping".into(),

@@ -16,7 +16,7 @@ use opentern_core::{Bar, SearchFilter, Symbol, Timeframe};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, OnceLock, RwLock};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::{Duration, Instant};
 
 /// Bars shown when a chart opens; more load as you scroll back.
@@ -557,8 +557,8 @@ fn fetch_bars(
         .unwrap_or_default();
     let fresh = match bars.last() {
         Some(last) if bars.len() >= wanted / 2 => {
-            let behind = (crate::provider::now_ms() - last.time) / base.millis().unwrap_or(86_400_000);
-            if behind as usize > wanted {
+            let behind = bars_behind(last.time, base);
+            if behind > wanted {
                 bars.clear();
                 provider.latest(symbol, base, wanted)
             } else {
@@ -1172,8 +1172,8 @@ impl Session {
         }
         let fresh = match self.bars.last() {
             Some(last) => {
-                let behind = (crate::provider::now_ms() - last.time) / self.base.millis().unwrap_or(86_400_000);
-                if behind as usize > wanted {
+                let behind = bars_behind(last.time, self.base);
+                if behind > wanted {
                     // Too far behind to patch: start over.
                     if let Some(c) = &self.cache {
                         let _ = c.clear(&self.cache_id, self.base);
@@ -1414,9 +1414,17 @@ struct Quoter {
     out: Out,
     exprs: Vec<(String, crate::expr::Expr, Vec<String>)>,
     last: HashMap<String, (f64, f64)>,
+    /// Set once its worker stops: nothing more is sent.
+    stopped: Arc<AtomicBool>,
 }
 
 impl Quoter {
+    fn emit(&self, e: Event) {
+        if !self.stopped.load(Ordering::Relaxed) {
+            self.out.send(e);
+        }
+    }
+
     fn send(&mut self, id: String, last: f64, prev: f64) {
         self.set(id.clone(), last, prev);
         self.formulas(&[id]);
@@ -1426,7 +1434,7 @@ impl Quoter {
     /// batch does that once, at the end).
     fn set(&mut self, id: String, last: f64, prev: f64) {
         self.last.insert(id.clone(), (last, prev));
-        self.out.send(Event::Quote { id, last, prev });
+        self.emit(Event::Quote { id, last, prev });
     }
 
     /// Quotes for the formulas (custom indices) using any of `changed`.
@@ -1439,7 +1447,7 @@ impl Quoter {
             if let Some(qs) = qs {
                 let l: Vec<f64> = qs.iter().map(|q| q.0).collect();
                 let p: Vec<f64> = qs.iter().map(|q| q.1).collect();
-                self.out.send(Event::Quote {
+                self.emit(Event::Quote {
                     id: eid.clone(),
                     last: e.eval(&l),
                     prev: e.eval(&p),
@@ -1447,6 +1455,15 @@ impl Quoter {
             }
         }
     }
+}
+
+/// How many `base` bars the cache's last bar (opened at `last`) is behind
+/// now. A bar from the future (this computer's clock running behind the
+/// exchange's) counts as none behind: it used to wrap round to a huge
+/// number and throw the whole cache away on every load.
+fn bars_behind(last: i64, base: Timeframe) -> usize {
+    let gap = (crate::provider::now_ms() - last).max(0);
+    usize::try_from(gap / base.millis().unwrap_or(86_400_000).max(1)).unwrap_or(usize::MAX)
 }
 
 /// A Yahoo quote is asked for this often while its market trades (US
@@ -1507,7 +1524,7 @@ impl YahooQuotes {
                     || opentern_core::calendar::closed_between(m, at, now)))
     }
 
-    fn poll(&mut self, yahoo: &Yahoo, q: &std::cell::RefCell<Quoter>) {
+    fn poll(&mut self, yahoo: &Yahoo, q: &Mutex<Quoter>) {
         if self.round.is_some_and(|t| t.elapsed() < Duration::from_secs(1)) {
             return;
         }
@@ -1534,12 +1551,12 @@ impl YahooQuotes {
             self.seen.insert(t.clone(), *at);
             self.tried.insert(s.id.clone(), now - at.elapsed().as_millis() as i64);
             if let Some((last, prev)) = sp.quote(matches!(s.exchange(), "NSE" | "BSE")) {
-                q.borrow_mut().set(s.id.clone(), last, prev);
+                lock(q).set(s.id.clone(), last, prev);
                 sent.push(s.id.clone());
             }
             if opentern_core::calendar::has_extended_hours(s) {
                 let ext = crate::yahoo::Ext::at(now, sp.price, sp.regular);
-                q.borrow().out.send(Event::Extended { id: s.id.clone(), ext });
+                lock(q).emit(Event::Extended { id: s.id.clone(), ext });
             }
         }
         // Symbols a keyed provider serves (keys can change while running)
@@ -1551,7 +1568,7 @@ impl YahooQuotes {
             .cloned()
             .collect();
         if due.is_empty() {
-            q.borrow().formulas(&sent);
+            lock(q).formulas(&sent);
             return;
         }
         let tickers: Vec<String> = due.iter().map(|s| crate::yahoo::ticker(&s.id)).collect();
@@ -1573,17 +1590,17 @@ impl YahooQuotes {
                 None => yahoo.quote(s).ok(),
             };
             if let Some((last, prev)) = quote {
-                q.borrow_mut().set(s.id.clone(), last, prev);
+                lock(q).set(s.id.clone(), last, prev);
                 sent.push(s.id.clone());
             }
             if opentern_core::calendar::has_extended_hours(s)
                 && (spark.is_some() || opentern_core::calendar::us_extended(now).is_none())
             {
                 let ext = spark.and_then(|sp| crate::yahoo::Ext::at(now, sp.price, sp.regular));
-                q.borrow().out.send(Event::Extended { id: s.id.clone(), ext });
+                lock(q).emit(Event::Extended { id: s.id.clone(), ext });
             }
         }
-        q.borrow().formulas(&sent);
+        lock(q).formulas(&sent);
     }
 }
 
@@ -1613,123 +1630,172 @@ fn quote_worker(symbols: Vec<Symbol>, demo: bool, cmds: Receiver<Cmd>, out: Out)
             }
         }
     }
-    let q = std::cell::RefCell::new(Quoter {
+    let stopped = Arc::new(AtomicBool::new(false));
+    // However this worker ends, its threads and streams stop with it, and
+    // nothing they still have in hand is sent (a newer worker may have
+    // sent a fresher price for the same symbol).
+    let _stop = StopOnDrop(stopped.clone());
+    let q = Arc::new(Mutex::new(Quoter {
         out,
         exprs,
         last: HashMap::new(),
-    });
-    // US stocks and funds: pre-market and after-hours prices beside the
-    // regular ones.
-    let us: Vec<(String, String)> = plain
-        .iter()
-        .filter(|s| opentern_core::calendar::has_extended_hours(s))
-        .map(|s| (s.id.clone(), crate::yahoo::ticker(&s.id)))
-        .collect();
+        stopped: stopped.clone(),
+    }));
     if demo {
         let now = crate::provider::now_ms();
+        let mut q = lock(&q);
         for s in &plain {
             let (last, prev) = demo::quote(s);
-            q.borrow_mut().send(s.id.clone(), last, prev);
-            if us.iter().any(|(id, _)| *id == s.id) {
+            q.send(s.id.clone(), last, prev);
+            // US stocks and funds: pre-market and after-hours prices
+            // beside the regular ones.
+            if opentern_core::calendar::has_extended_hours(s) {
                 let ext = crate::yahoo::Ext::at(now, last * (1.0 + (last.fract() - 0.5) * 0.03), last);
-                q.borrow().out.send(Event::Extended { id: s.id.clone(), ext });
+                q.emit(Event::Extended { id: s.id.clone(), ext });
             }
         }
         return;
     }
+    // Every streamed price comes through one channel and is handed on the
+    // moment it arrives (`hand_on`); each source runs on a thread of its
+    // own, so a slow one (Yahoo taking seconds to answer) never holds up
+    // the others' prices (issue #52).
+    let (tx, rx) = unbounded();
     // Binance spot: one combined stream. Perpetuals stream on their own.
     let (crypto, others): (Vec<_>, Vec<_>) = plain
         .into_iter()
         .partition(|s| s.id.starts_with("BINANCE:") && !crate::binance::is_perp(s));
     let pairs: Vec<String> = crypto.iter().map(|s| s.ticker().to_string()).collect();
+    if !pairs.is_empty() {
+        let (tx, stopped) = (tx.clone(), stopped.clone());
+        spawn_named("quote-binance", move || binance_quotes(&pairs, &tx, &stopped));
+    }
+    // Bybit, OKX, Coinbase, Kraken and Hyperliquid pairs, and Binance
+    // perpetuals: a stream each.
+    let mut pair_streams = PairStreams::default();
+    for s in others.iter().filter(|s| streams_quotes(s)) {
+        pair_streams.start(s, &tx);
+    }
+    // The rest are asked for: Yahoo's symbols, and the keyed providers'
+    // (Alpaca, Upstox, OANDA, …), each on a thread of its own. Which ones
+    // are whose can change while running (keys added or removed), so both
+    // get them all and pick theirs each round.
+    let polled: Vec<Symbol> = others.into_iter().filter(|s| !streams_quotes(s)).collect();
+    if !polled.is_empty() {
+        let (syms, yq, ys) = (polled.clone(), q.clone(), stopped.clone());
+        spawn_named("quote-yahoo", move || yahoo_quotes(syms, &yq, &ys));
+        let (kq, ks) = (q.clone(), stopped.clone());
+        spawn_named("quote-keyed", move || keyed_quotes(polled, &kq, &ks));
+    }
+    hand_on(&q, &rx, &mut || stop(&cmds));
+}
+
+/// Sets its flag when dropped: the quote worker's threads stop with it,
+/// even if it panics.
+struct StopOnDrop(Arc<AtomicBool>);
+
+impl Drop for StopOnDrop {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+}
+
+fn spawn_named(name: &str, f: impl FnOnce() + Send + 'static) {
+    let _ = std::thread::Builder::new().name(name.into()).spawn(f);
+}
+
+/// The quoter, whichever thread holds it last (a panic there leaves the
+/// last prices as they were, still good).
+fn lock(q: &Mutex<Quoter>) -> std::sync::MutexGuard<'_, Quoter> {
+    q.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Hands streamed prices on as they arrive, with the formulas using them,
+/// until `stop`.
+fn hand_on(q: &Mutex<Quoter>, rx: &Receiver<(String, f64, f64)>, stop: &mut dyn FnMut() -> bool) {
+    use crossbeam_channel::RecvTimeoutError;
+    while !stop() {
+        let first = match rx.recv_timeout(Duration::from_millis(200)) {
+            Ok(item) => item,
+            Err(RecvTimeoutError::Timeout) => continue,
+            Err(RecvTimeoutError::Disconnected) => {
+                std::thread::sleep(Duration::from_millis(200));
+                continue;
+            }
+        };
+        let mut q = lock(q);
+        let mut changed: Vec<String> = Vec::new();
+        for (id, last, prev) in std::iter::once(first).chain(rx.try_iter()) {
+            if !changed.contains(&id) {
+                changed.push(id.clone());
+            }
+            q.set(id, last, prev);
+        }
+        q.formulas(&changed);
+    }
+}
+
+/// Binance spot pairs' live prices from one combined stream, until
+/// `stopped`. Reconnects with backoff.
+fn binance_quotes(pairs: &[String], tx: &Sender<(String, f64, f64)>, stopped: &AtomicBool) {
+    let stopped = || stopped.load(Ordering::Relaxed);
+    let mut backoff = Duration::from_secs(1);
+    while !stopped() {
+        let started = Instant::now();
+        let _ = binance::stream_quotes(pairs, &mut |item| {
+            if let Some((pair, last, open)) = item {
+                let _ = tx.send((format!("BINANCE:{pair}"), last, open));
+            }
+            !stopped()
+        });
+        if started.elapsed() > Duration::from_secs(60) {
+            backoff = Duration::from_secs(1);
+        }
+        let until = Instant::now() + backoff;
+        while Instant::now() < until && !stopped() {
+            std::thread::sleep(Duration::from_millis(200));
+        }
+        backoff = (backoff * 2).min(Duration::from_secs(30));
+    }
+}
+
+/// Yahoo's symbols among `syms`: asked for in batches at their markets'
+/// pace (`YahooQuotes`), until `stopped`.
+fn yahoo_quotes(syms: Vec<Symbol>, q: &Mutex<Quoter>, stopped: &AtomicBool) {
+    let yahoo = Yahoo::default();
     let mut yq = YahooQuotes {
-        syms: others.clone(),
+        syms,
         tried: HashMap::new(),
         seen: HashMap::new(),
         round: None,
     };
-    let yahoo = Yahoo::default();
-    let (pair_tx, pair_rx) = unbounded();
-    let mut pair_streams = PairStreams::default();
-    let mut keyed_poll: Option<Instant> = None;
-    // When each keyed symbol's quote was last asked for (ms).
-    let mut keyed_tried: HashMap<String, i64> = HashMap::new();
-    let mut backoff = Duration::from_secs(1);
-    loop {
-        let mut poll_yahoo = |keyed_poll: &mut Option<Instant>| {
-            yq.poll(&yahoo, &q);
-            // Bybit, OKX, Coinbase and Kraken pairs: live, from their streams.
-            let streamed: Vec<String> = pair_rx
-                .try_iter()
-                .map(|(id, last, prev): (String, f64, f64)| {
-                    q.borrow_mut().set(id.clone(), last, prev);
-                    id
-                })
-                .collect();
-            if !streamed.is_empty() {
-                q.borrow().formulas(&streamed);
-            }
-            if keyed_poll.is_none_or(|t| t.elapsed() > Duration::from_secs(30)) {
-                *keyed_poll = Some(Instant::now());
-                for s in others.iter().filter(|s| streams_quotes(s)) {
-                    pair_streams.start(s, &pair_tx);
-                }
-            }
-            // Keyed providers' symbols (Alpaca, Upstox, …): two daily bars,
-            // as often as the provider's limits allow while the market
-            // trades (`keyed_due`).
-            let now = crate::provider::now_ms();
-            for s in others.iter().filter(|s| !yahoo_routed(s) && !streams_quotes(s)) {
-                if !keyed_due(s, keyed_tried.get(&s.id).copied(), now) {
-                    continue;
-                }
-                keyed_tried.insert(s.id.clone(), now);
-                if let Some((last, prev)) = daily_quote(s) {
-                    q.borrow_mut().send(s.id.clone(), last, prev);
-                }
-            }
-        };
-        if pairs.is_empty() {
-            poll_yahoo(&mut keyed_poll);
-            for _ in 0..10 {
-                if stop(&cmds) {
-                    return;
-                }
-                std::thread::sleep(Duration::from_millis(200));
-            }
-            continue;
-        }
-        let mut stopped = false;
-        let started = Instant::now();
-        let _ = binance::stream_quotes(&pairs, &mut |item| {
-            if let Some((pair, last, open)) = item {
-                q.borrow_mut().send(format!("BINANCE:{pair}"), last, open);
-            }
-            poll_yahoo(&mut keyed_poll);
-            if stop(&cmds) {
-                stopped = true;
-                return false;
-            }
-            true
-        });
-        if stopped {
-            return;
-        }
-        if started.elapsed() > Duration::from_secs(60) {
-            backoff = Duration::from_secs(1);
-        }
-        // Stocks keep their quotes while Binance is unreachable (they used
-        // to freeze until it answered again).
-        poll_yahoo(&mut keyed_poll);
-        let until = Instant::now() + backoff;
-        while Instant::now() < until {
-            if stop(&cmds) {
+    while !stopped.load(Ordering::Relaxed) {
+        yq.poll(&yahoo, q);
+        std::thread::sleep(Duration::from_millis(200));
+    }
+}
+
+/// The keyed providers' symbols among `syms` (Alpaca, Upstox, OANDA, …):
+/// two daily bars each, as often as the provider's limits allow while the
+/// market trades (`keyed_due`), until `stopped`.
+fn keyed_quotes(syms: Vec<Symbol>, q: &Mutex<Quoter>, stopped: &AtomicBool) {
+    // When each symbol's quote was last asked for (ms).
+    let mut tried: HashMap<String, i64> = HashMap::new();
+    while !stopped.load(Ordering::Relaxed) {
+        let now = crate::provider::now_ms();
+        for s in syms.iter().filter(|s| !yahoo_routed(s)) {
+            if stopped.load(Ordering::Relaxed) {
                 return;
             }
-            poll_yahoo(&mut keyed_poll);
-            std::thread::sleep(Duration::from_millis(200));
+            if !keyed_due(s, tried.get(&s.id).copied(), now) {
+                continue;
+            }
+            tried.insert(s.id.clone(), now);
+            if let Some((last, prev)) = daily_quote(s) {
+                lock(q).send(s.id.clone(), last, prev);
+            }
         }
-        backoff = (backoff * 2).min(Duration::from_secs(30));
+        std::thread::sleep(Duration::from_millis(200));
     }
 }
 
@@ -2395,6 +2461,100 @@ mod tests {
             min_qty: 0.0,
             timezone: "UTC".into(),
         }
+    }
+
+    /// A slow source (Yahoo taking seconds to answer) holds up no streamed
+    /// price: each is handed on as it comes, formulas mixing the two follow
+    /// both, the worker stops at once when told to, and a source still
+    /// busy then sends nothing after (issue #52).
+    #[test]
+    fn a_slow_source_holds_up_no_streamed_price() {
+        let (etx, erx) = unbounded();
+        let stopped = Arc::new(AtomicBool::new(false));
+        let (e, legs) = crate::expr::parse("BINANCE:BTCUSDT/NASDAQ:AAPL").unwrap();
+        let q = Arc::new(Mutex::new(Quoter {
+            out: Out {
+                tx: etx,
+                wake: Arc::new(|| {}),
+            },
+            exprs: vec![("F".into(), e, legs)],
+            last: HashMap::new(),
+            stopped: stopped.clone(),
+        }));
+        let (tx, rx) = unbounded();
+        // A stream ticking every 10 ms…
+        let ticker = {
+            let (tx, stopped) = (tx.clone(), stopped.clone());
+            std::thread::spawn(move || {
+                let mut p = 100.0;
+                while !stopped.load(Ordering::Relaxed) {
+                    let _ = tx.send(("BINANCE:BTCUSDT".to_string(), p, 99.0));
+                    p += 1.0;
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+            })
+        };
+        // …and a poll whose answer takes 2 s.
+        let slow = {
+            let q = q.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(2000));
+                lock(&q).send("NASDAQ:AAPL".into(), 200.0, 190.0);
+                std::thread::sleep(Duration::from_millis(1500));
+                // Answered after the worker stopped: not sent.
+                lock(&q).send("NASDAQ:AAPL".into(), 1.0, 1.0);
+            })
+        };
+        let (ctx, crx) = unbounded();
+        let main = {
+            let q = q.clone();
+            std::thread::spawn(move || {
+                hand_on(&q, &rx, &mut || crx.try_iter().any(|c| matches!(c, Cmd::Stop)));
+            })
+        };
+        let quotes = |erx: &Receiver<Event>| -> Vec<(String, f64)> {
+            erx.try_iter()
+                .filter_map(|e| match e {
+                    Event::Quote { id, last, .. } => Some((id, last)),
+                    _ => None,
+                })
+                .collect()
+        };
+        std::thread::sleep(Duration::from_millis(1000));
+        let early = quotes(&erx);
+        let btc = early.iter().filter(|(id, _)| id == "BINANCE:BTCUSDT").count();
+        assert!(btc >= 40, "only {btc} streamed prices in the first second");
+        assert!(early.iter().all(|(id, _)| id == "BINANCE:BTCUSDT"), "{early:?}");
+        std::thread::sleep(Duration::from_millis(1600));
+        let later = quotes(&erx);
+        assert!(later.iter().filter(|(id, _)| id == "BINANCE:BTCUSDT").count() >= 40);
+        assert!(later.contains(&("NASDAQ:AAPL".to_string(), 200.0)), "{later:?}");
+        // The formula follows both legs: its last value is the last BTC
+        // price over AAPL's.
+        let last_btc = later.iter().rev().find(|(id, _)| id == "BINANCE:BTCUSDT").unwrap().1;
+        let last_f = later.iter().rev().find(|(id, _)| id == "F").unwrap().1;
+        assert!((last_f - last_btc / 200.0).abs() < 1e-9, "{last_f} vs {last_btc} / 200");
+        // Told to stop: it does within a moment, and the worker's flag
+        // (`StopOnDrop`) silences the sources still running.
+        let asked = Instant::now();
+        ctx.send(Cmd::Stop).unwrap();
+        main.join().unwrap();
+        assert!(asked.elapsed() < Duration::from_millis(500), "{:?}", asked.elapsed());
+        drop(StopOnDrop(stopped.clone()));
+        let _ = quotes(&erx);
+        slow.join().unwrap();
+        ticker.join().unwrap();
+        assert!(quotes(&erx).is_empty(), "sent after the worker stopped");
+    }
+
+    /// A cached bar stamped ahead of this computer's clock is up to date,
+    /// not billions of bars behind (issue #52).
+    #[test]
+    fn a_bar_from_the_future_is_not_behind() {
+        let m = Timeframe::parse("1m").unwrap();
+        let now = crate::provider::now_ms();
+        assert_eq!(bars_behind(now + 5 * 60_000, m), 0);
+        assert_eq!(bars_behind(now - 10 * 60_000 - 1, m), 10);
     }
 
     /// Keyed quotes follow market hours: at the provider's pace while it

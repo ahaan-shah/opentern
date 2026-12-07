@@ -614,7 +614,9 @@ impl App {
         (self.paper.price, self.paper.limit, self.paper.offset) = (price, limit, offset);
         // Take-profit and stop-loss.
         let reference = match self.paper.kind {
-            OrderType::Market | OrderType::Trailing => last,
+            OrderType::Market => last,
+            // Where the trailing stop would trigger from the price now.
+            OrderType::Trailing => last.map(|l| if self.paper.buy { l + offset } else { l - offset }),
             OrderType::StopLimit => Some(self.paper.limit),
             _ => Some(self.paper.price),
         };

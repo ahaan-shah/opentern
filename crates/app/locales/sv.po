@@ -4571,6 +4571,9 @@ msgstr "Paus"
 msgid "Pause alerts"
 msgstr "Pausa larm"
 
+msgid "Paused until the chart is back on {0}"
+msgstr "Pausad tills diagrammet är på {0} igen"
+
 msgid "Peace Memorial Day"
 msgstr "Fredens minnesdag"
 

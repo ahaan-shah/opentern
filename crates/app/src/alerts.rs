@@ -1007,7 +1007,8 @@ impl App {
     /// Whether the active chart can answer for this alert itself: its
     /// symbol, live (not its cached bars before the data comes, not a
     /// replay of the past: both fired alerts), and (plot and script
-    /// alerts) its study.
+    /// alerts) its study on the alert's interval. Otherwise the watcher
+    /// answers, on the alert's own bars.
     fn on_chart(&self, a: &Alert) -> bool {
         if a.list.is_some()
             || a.symbol != self.chart.symbol.id
@@ -1017,14 +1018,36 @@ impl App {
             return false;
         }
         match &a.condition {
+            // A study's values depend on the interval (RSI on 5 minutes
+            // isn't RSI on 1 hour): the chart's, when it shows the alert's.
             Condition::Plot { uid, .. } | Condition::Script { uid, .. } => {
-                self.chart.studies.iter().any(|s| s.uid == *uid)
+                a.tf == self.chart.tf.label() && self.chart.studies.iter().any(|s| s.uid == *uid)
             }
             // Counted in the alert's own bars: the chart's, when it shows
             // that interval.
             Condition::Move { .. } => a.tf == self.chart.tf.label(),
             _ => true,
         }
+    }
+
+    /// A Python study's alert while the chart shows its symbol on another
+    /// interval: only the chart can run Python, so the alert waits for its
+    /// interval to come back (said on its row).
+    fn waits_for_interval(&self, a: &Alert) -> bool {
+        let (Condition::Plot { uid, .. } | Condition::Script { uid, .. }) = &a.condition else {
+            return false;
+        };
+        a.list.is_none()
+            && a.symbol == self.chart.symbol.id
+            && a.tf != self.chart.tf.label()
+            && self.chart.studies.iter().any(|s| {
+                s.uid == *uid
+                    && s.meta()
+                        .id
+                        .split_once(':')
+                        .and_then(|(_, f)| crate::scripting::Lang::of(f))
+                        .is_some_and(|l| !l.in_process())
+            })
     }
 
     /// The chart's view of an alert: the value it watches, the level, and
@@ -1314,6 +1337,9 @@ impl App {
                     if more > 0 { format!("{one} +{more}") } else { one }
                 });
                 let (line, c) = match (self.alerts.watcher.error(a.id), failed) {
+                    _ if a.active && self.waits_for_interval(a) => {
+                        (trf!("Paused until the chart is back on {}", a.tf), t.warn)
+                    }
                     (Some(e), _) if a.active => (trm(e).into_owned(), t.warn),
                     // A way of telling you that didn't work last time (issue #44).
                     (_, Some(f)) => (f, t.warn),
@@ -1639,6 +1665,117 @@ mod tests {
         // Once per bar: not again today.
         assert!(alerts.evaluate(&mut store, |a, w, now| w.probe(a, now)).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A study alert is answered by the chart only while the chart shows
+    /// the alert's interval; on another one the watcher answers on the
+    /// alert's own bars (issue #52: switching the chart to 5 minutes used
+    /// to judge a 1-hour RSI alert on 5-minute RSI).
+    #[test]
+    fn a_study_alert_keeps_its_interval_when_the_chart_changes() {
+        use opentern_core::Timeframe;
+        let mut d = crate::drive::Driver::new("alerts-study-interval");
+        d.app.add_study(opentern_series::builtins::by_id("rsi").unwrap());
+        d.wait(|a| a.chart.status == opentern_data::hub::Status::Live);
+        let uid = d.app.chart.studies.last().unwrap().uid;
+        let tf = d.app.chart.tf;
+        let plot = Alert {
+            symbol: d.app.chart.symbol.id.clone(),
+            tf: tf.label(),
+            condition: Condition::Plot {
+                uid,
+                study: "RSI".into(),
+                plot: 0,
+                title: "RSI".into(),
+                op: opentern_engine::alerts::Op::GreaterThan,
+                value: Some(70.0),
+            },
+            ..Alert::default()
+        };
+        let script = Alert {
+            condition: Condition::Script {
+                uid,
+                study: "RSI".into(),
+                title: None,
+            },
+            ..plot.clone()
+        };
+        assert!(d.app.on_chart(&plot) && d.app.on_chart(&script));
+        let other = ["5m", "1h", "1D"]
+            .into_iter()
+            .filter_map(Timeframe::parse)
+            .find(|t| *t != tf)
+            .unwrap();
+        d.app.set_interval(other);
+        d.wait(|a| a.chart.tf == other && a.chart.status == opentern_data::hub::Status::Live);
+        assert!(
+            d.app.chart.studies.iter().any(|s| s.uid == uid),
+            "the study stays on the chart"
+        );
+        assert!(!d.app.on_chart(&plot) && !d.app.on_chart(&script));
+        // A built-in runs in the watcher: nothing waits for the chart.
+        assert!(!d.app.waits_for_interval(&plot));
+        d.app.set_interval(tf);
+        d.wait(|a| a.chart.tf == tf && a.chart.status == opentern_data::hub::Status::Live);
+        assert!(d.app.on_chart(&plot) && d.app.on_chart(&script));
+    }
+
+    /// A Python study's alert can't move to the watcher: while the chart
+    /// shows another interval it waits, and its row says until when.
+    #[test]
+    fn a_python_alert_waits_for_its_interval() {
+        use opentern_core::Timeframe;
+        if opentern_script::python::interpreter().is_none() {
+            eprintln!("no Python; skipping");
+            return;
+        }
+        let mut d = crate::drive::Driver::new("alerts-python-interval");
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("up.py"),
+            "from opentern import *\nindicator('Up')\ndef compute(bars):\n    plot(bars.close, 'Close')\n",
+        )
+        .unwrap();
+        d.app.add_script("up.py");
+        d.wait(|a| a.chart.studies.iter().any(|s| s.meta().id == "py:up.py"));
+        d.wait(|a| a.chart.status == opentern_data::hub::Status::Live);
+        let uid = d
+            .app
+            .chart
+            .studies
+            .iter()
+            .find(|s| s.meta().id == "py:up.py")
+            .unwrap()
+            .uid;
+        let tf = d.app.chart.tf;
+        let a = Alert {
+            symbol: d.app.chart.symbol.id.clone(),
+            tf: tf.label(),
+            condition: Condition::Plot {
+                uid,
+                study: "Up".into(),
+                plot: 0,
+                title: "Close".into(),
+                op: opentern_engine::alerts::Op::GreaterThan,
+                value: Some(1e12),
+            },
+            active: true,
+            ..Alert::default()
+        };
+        assert!(d.app.on_chart(&a) && !d.app.waits_for_interval(&a));
+        let other = ["5m", "1h", "1D"]
+            .into_iter()
+            .filter_map(Timeframe::parse)
+            .find(|t| *t != tf)
+            .unwrap();
+        d.app.set_interval(other);
+        d.wait(|a| a.chart.tf == other);
+        assert!(!d.app.on_chart(&a) && d.app.waits_for_interval(&a));
+        d.app.set_interval(tf);
+        d.wait(|a| a.chart.tf == tf && a.chart.status == opentern_data::hub::Status::Live);
+        assert!(d.app.on_chart(&a) && !d.app.waits_for_interval(&a));
+        assert_eq!(d.app.panics, 0);
     }
 
     #[test]

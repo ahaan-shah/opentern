@@ -959,6 +959,86 @@ fn other_exchanges_quote_live() {
     assert!(seen.values().all(|v| v.len() <= 27), "{seen:?}");
 }
 
+/// Every source at once (issue #52): Binance's combined stream, other
+/// exchanges' streams, Yahoo's stocks, currencies and indices, and a
+/// formula mixing a coin and a stock. Binance keeps ticking while Yahoo
+/// is asked (it used to wait for each Yahoo reply), the formula follows
+/// its legs, and a new watchlist stops the old one's prices.
+#[test]
+#[ignore]
+fn every_source_quotes_together() {
+    use std::collections::HashMap;
+    let dir = tempfile::tempdir().unwrap();
+    let hub = Hub::start(dir.path().to_path_buf(), false, Arc::new(|| {}));
+    let formula = "BINANCE:BTCUSDT/NASDAQ:AAPL";
+    let mut symbols = opentern_core::starter_watchlist();
+    symbols.extend(["BYBIT:BTCUSDT", "KRAKEN:BTCUSD"].map(crypto));
+    symbols.push(Symbol::bare(formula));
+    let ids: Vec<String> = symbols.iter().map(|s| s.id.clone()).collect();
+    hub.send(Request::Quotes { symbols });
+    let mut seen: HashMap<String, Vec<(Instant, f64)>> = HashMap::new();
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(40) {
+        for e in hub.poll() {
+            if let Event::Quote { id, last, prev } = e {
+                assert!(last > 0.0 && prev > 0.0, "{id}: {last} {prev}");
+                seen.entry(id).or_default().push((Instant::now(), last));
+            }
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    for id in &ids {
+        let v = seen.get(id).map_or(&[][..], |v| &v[..]);
+        let gap = v.windows(2).map(|w| w[1].0 - w[0].0).max().unwrap_or_default();
+        println!(
+            "{id:<22} {:>4} quotes, first after {:>5.1} s, longest gap {:>5.1} s",
+            v.len(),
+            v.first().map_or(f64::NAN, |q| (q.0 - start).as_secs_f64()),
+            gap.as_secs_f64()
+        );
+        assert!(!v.is_empty(), "no quote for {id}");
+    }
+    // Binance ticks all along, never waiting on anything else.
+    for id in ["BINANCE:BTCUSDT", "BINANCE:ETHUSDT"] {
+        let v = &seen[id];
+        assert!(v.len() >= 10, "{id}: {} quotes", v.len());
+        let first = v[0].0;
+        assert!(
+            first - start < Duration::from_secs(10),
+            "{id} first after {:?}",
+            first - start
+        );
+        let gap = v.windows(2).map(|w| w[1].0 - w[0].0).max().unwrap();
+        assert!(gap < Duration::from_secs(8), "{id} stalled for {gap:?}");
+    }
+    // The formula is its legs' latest prices.
+    let (b, a) = (
+        seen["BINANCE:BTCUSDT"].last().unwrap().1,
+        seen["NASDAQ:AAPL"].last().unwrap().1,
+    );
+    let f = seen[formula].last().unwrap().1;
+    assert!((f / (b / a) - 1.0).abs() < 1e-3, "formula {f} vs {b} / {a}");
+    // A new watchlist: the old one's symbols stop.
+    hub.send(Request::Quotes {
+        symbols: vec![crypto("BINANCE:SOLUSDT")],
+    });
+    std::thread::sleep(Duration::from_secs(1));
+    let _ = hub.poll();
+    let switched = Instant::now();
+    let mut after: HashMap<String, usize> = HashMap::new();
+    while switched.elapsed() < Duration::from_secs(15) {
+        for e in hub.poll() {
+            if let Event::Quote { id, .. } = e {
+                *after.entry(id).or_default() += 1;
+            }
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    println!("after the switch: {after:?}");
+    assert!(after.get("BINANCE:SOLUSDT").is_some_and(|n| *n >= 3), "{after:?}");
+    assert_eq!(after.len(), 1, "the old list still quoted: {after:?}");
+}
+
 /// Binance still lists XMRUSDT (status BREAK) but its daily list leaves it
 /// out, so a saved XMRUSDT carries on where Monero trades.
 #[test]

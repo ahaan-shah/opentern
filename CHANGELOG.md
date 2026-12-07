@@ -3,8 +3,16 @@
 ## Unreleased
 
 ### Changed
+- **Live prices no longer wait on each other.** Each price source now runs on its own, so Binance and the other crypto exchanges keep ticking in the watchlist while Yahoo or a broker is slow to answer (they could freeze for up to 20 seconds at a time). Thanks to the reporter of issue #52.
 - **On macOS, the workspace tabs sit in the window's title bar**, beside the window buttons, leaving one more row for the charts. Drag the window from anywhere in that row but a tab or button; drag a tab to reorder it, as before. Thanks to the author of pull request #49.
 - **Proxy moved to Settings → General.** It covers every connection (prices, logos, the update check, the agent panel), not just data providers. When a chart can't connect, its message now points there.
+
+### Fixed
+- **Trailing stops with a take-profit or stop-loss can be placed.** In paper trading, a trailing buy with a stop-loss, or a trailing sell with a take-profit, was refused as being on the wrong side of the entry (and a level on the wrong side could get through). They're now checked against where the stop triggers from the current price. Thanks to the reporter of issue #52.
+- **Flipping a paper position checks buying power.** An order that turns a long into a short (or the other way) now needs the buying power for the new side, as opening it would. Before, it went through even when the account couldn't afford it. Thanks to the reporter of issue #52.
+- **Indicator and script alerts keep their interval.** Switching the chart to another interval no longer makes an alert set on 1 hour check the indicator's 5-minute values: it keeps checking its own interval in the background. A Python script's alert, which only the chart can run, pauses until the chart is back on its interval, and says so. Thanks to the reporter of issue #52.
+- **Alpaca charts load all the history they ask for** with extended hours off. Before, they got well under half, since pre- and after-hours bars were dropped after counting. Thanks to the reporter of issue #52.
+- **A computer clock running a little behind no longer reloads charts from scratch.** The saved bars looked billions of bars old, so they were thrown away and downloaded again on every load. Thanks to the reporter of issue #52.
 
 ## 0.3.18 (2026-12-07)
 

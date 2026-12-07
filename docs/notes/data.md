@@ -29,6 +29,9 @@ a pair with fewer.
   download for keys, quotes polled 1/s), `ibkr.rs` (Client Portal gateway, snapshots
   polled 1/s). **The four keyed ones are written from their documented APIs and tested
   on recorded replies only; nobody has run them against a real account yet.**
+  Alpaca without EXT drops pre- and after-hours bars from each page, so
+  `latest`/`before` page back (`Alpaca::newest`, `gather`, at most 20 pages)
+  until they hold the bars asked for (issue #52, Dec 2026).
 - **Resampling rules** (`resample.rs`, checked 30 Nov 2026): intervals a
   source lacks are built from the longest native one that divides them,
   a whole-hour base first for whole hours (Yahoo's 90m keeps 60 days, its
@@ -398,6 +401,22 @@ a pair with fewer.
   symbols; Binance vs Coinbase median gap 0.13%.
 
 ## One Yahoo price feed (0.2.13, Nov 2026)
+- **The quote worker's threads** (`hub::quote_worker`, issue #52, Dec
+  2026): each source runs on a thread of its own, so a slow one never
+  holds up another's prices. Binance spot's combined stream
+  (`binance_quotes`) and each other exchange's or perpetual's stream
+  (`PairStreams`) send into one channel; the worker's own thread hands each
+  price on as it arrives (`hand_on`: quote, then the formulas using it).
+  Yahoo (`yahoo_quotes`) and the keyed providers (`keyed_quotes`) are
+  asked on two more threads; both get every polled symbol and pick theirs
+  each round (`yahoo_routed`: keys can change while running). The
+  `Quoter` is shared behind a mutex, never held across a request. A
+  worker's flag (`StopOnDrop`) stops them all with it and silences any
+  still busy, so an old watchlist's late reply can't overwrite a newer
+  price. Before this, Binance and the other exchanges' prices waited for
+  every Yahoo and keyed request (up to 20 s each). Live check 8 Dec 2026
+  (`every_source_quotes_together`): Binance every ~2 s throughout, Bybit
+  and Kraken live, Yahoo every 30 s, the coin/stock formula on both legs.
 - **Quotes** (`hub::YahooQuotes` in the quote worker): every Yahoo-routed
   symbol (watchlist, paper, charted US stocks, custom indices and **all
   their members**) goes in one spark batch (20 a request), every 30 s

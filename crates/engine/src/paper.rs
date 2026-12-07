@@ -306,8 +306,17 @@ impl Account {
             }
             _ => {}
         }
+        // A trailing stop starts from the price now; its brackets are
+        // checked against where it would trigger from there.
+        let mut kind = t.kind;
+        if let Kind::Trailing { offset, .. } = kind {
+            let Some(l) = last.filter(|l| *l > 0.0 && l.is_finite()) else {
+                return Err("No price yet for this symbol.".into());
+            };
+            kind = Kind::Trailing { offset, best: l };
+        }
         // Brackets must sit on the right side of the entry.
-        let reference = t.kind.price(t.buy).or(last);
+        let reference = kind.price(t.buy).or(last);
         if let Some(r) = reference {
             let dir = if t.buy { 1.0 } else { -1.0 };
             if t.take_profit.is_some_and(|tp| (tp - r) * dir <= 0.0) {
@@ -334,13 +343,6 @@ impl Account {
         }
         let id = self.next_id.max(1);
         self.next_id = id + 1;
-        let mut kind = t.kind;
-        if let Kind::Trailing { offset, .. } = kind {
-            let Some(l) = last else {
-                return Err("No price yet for this symbol.".into());
-            };
-            kind = Kind::Trailing { offset, best: l };
-        }
         let o = PaperOrder {
             id,
             symbol: t.symbol,
@@ -427,12 +429,14 @@ impl Account {
     }
 
     /// Whether filling `o` at `price` stays within the margin the equity
-    /// allows (orders that only shrink a position always do).
+    /// allows (orders that only shrink a position always do; one that
+    /// flips it opens the other side, so it's checked like any opening).
     fn affordable(&self, o: &PaperOrder, price: f64) -> Result<(), String> {
         let pos = self.position(&o.symbol).map(|p| p.qty).unwrap_or(0.0);
         let signed = if o.buy { o.qty } else { -o.qty };
         let after = pos + signed;
-        if o.reduce_only || after.abs() <= pos.abs() + 1e-12 {
+        let flips = after.abs() > 1e-12 && after.signum() != pos.signum();
+        if o.reduce_only || (!flips && after.abs() <= pos.abs() + 1e-12) {
             return Ok(());
         }
         let Some(rate) = self.rate(&o.currency) else {
@@ -754,6 +758,80 @@ mod tests {
         assert_eq!(a.on_price("X", 104.9, 2).len(), 1);
         assert!(a.position("X").is_none());
         assert!((a.balance - 1004.9).abs() < 1e-9);
+    }
+
+    /// A trailing stop's brackets are checked against where it triggers
+    /// from the price now (issue #52: they were checked against 0 + the
+    /// trail, so a sensible stop-loss was refused and a silly one taken).
+    #[test]
+    fn trailing_brackets_are_checked_from_the_price() {
+        let mut a = Account::new("t", 10_000.0);
+        let trail = Kind::Trailing { offset: 5.0, best: 0.0 };
+        // Buy: triggers at 105 from 100.
+        let mut t = ticket(true, 1.0, trail);
+        (t.take_profit, t.stop_loss) = (Some(110.0), Some(99.0));
+        let id = a.place(t, Some(100.0), 0).unwrap();
+        let o = a.orders.iter().find(|o| o.id == id).unwrap();
+        assert_eq!(
+            o.kind,
+            Kind::Trailing {
+                offset: 5.0,
+                best: 100.0
+            }
+        );
+        let mut t = ticket(true, 1.0, trail);
+        t.stop_loss = Some(106.0);
+        assert!(a.place(t, Some(100.0), 0).unwrap_err().contains("below"));
+        let mut t = ticket(true, 1.0, trail);
+        t.take_profit = Some(3.0);
+        assert!(a.place(t, Some(100.0), 0).unwrap_err().contains("above"));
+        // Sell: triggers at 95 from 100.
+        let mut t = ticket(false, 1.0, trail);
+        (t.take_profit, t.stop_loss) = (Some(90.0), Some(101.0));
+        a.place(t, Some(100.0), 0).unwrap();
+        let mut t = ticket(false, 1.0, trail);
+        t.take_profit = Some(96.0);
+        assert!(a.place(t, Some(100.0), 0).unwrap_err().contains("below"));
+        // No price, no trailing stop (and no id used up).
+        let next = a.next_id;
+        assert!(a.place(ticket(true, 1.0, trail), None, 0).is_err());
+        assert_eq!(a.next_id, next);
+    }
+
+    /// An order that flips a position opens the other side, so it needs
+    /// the buying power that side takes (issue #52); one that only closes
+    /// or shrinks it never does.
+    #[test]
+    fn a_flip_needs_buying_power_for_its_new_side() {
+        let stretched = || {
+            let mut a = Account::new("t", 1000.0);
+            a.leverage = 10.0;
+            a.place(ticket(true, 100.0, Kind::Market), Some(100.0), 0).unwrap();
+            // Equity 530 against 953 of margin: above the margin call.
+            assert!(a.on_price("X", 95.3, 1).is_empty());
+            a
+        };
+        let mut a = stretched();
+        let err = a.place(ticket(false, 199.0, Kind::Market), Some(95.3), 2).unwrap_err();
+        assert!(err.contains("buying power"), "{err}");
+        assert_eq!(a.position("X").unwrap().qty, 100.0);
+        // Closing, or selling part of it, still works.
+        a.place(ticket(false, 40.0, Kind::Market), Some(95.3), 3).unwrap();
+        a.place(ticket(false, 60.0, Kind::Market), Some(95.3), 4).unwrap();
+        assert!(a.position("X").is_none());
+        // A flip the equity covers goes through.
+        let mut a = Account::new("t", 10_000.0);
+        a.place(ticket(true, 10.0, Kind::Market), Some(100.0), 0).unwrap();
+        a.place(ticket(false, 15.0, Kind::Market), Some(100.0), 1).unwrap();
+        assert_eq!(a.position("X").unwrap().qty, -5.0);
+        // A working order that would flip it past what's affordable is
+        // cancelled with a notice when it triggers.
+        let mut a = stretched();
+        a.place(ticket(false, 199.0, Kind::Stop(95.0)), Some(95.3), 2).unwrap();
+        a.on_price("X", 95.0, 3);
+        assert!(a.orders.is_empty());
+        assert_eq!(a.position("X").unwrap().qty, 100.0);
+        assert!(a.notices.iter().any(|n| n.contains("buying power")));
     }
 
     #[test]

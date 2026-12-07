@@ -126,6 +126,10 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   (`Chart::last_price`), as the watcher does, not a Heikin Ashi or Renko
   close. Quotes never move a chart's bars (see `docs/notes/charts-ui.md` →
   Prices).
+  Plot and script alerts, like a change in %, are the chart's only while
+  it shows the alert's interval (issue #52, Dec 2026): on another one the
+  watcher runs the study on the alert's own bars (Python studies, which
+  the watcher can't run, wait until the chart is back on that interval).
 - **Earnings** (`data/src/earnings.rs`): Yahoo's visualization API
   (history, but stale after mid-2025), Nasdaq's earnings-surprise (last 4
   quarters, US), Yahoo `calendarEvents` (next date), merged within 5
