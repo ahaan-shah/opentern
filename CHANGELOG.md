@@ -8,6 +8,7 @@
 
 - **Turnover on the Volume indicator.** Turn on Show turnover in its settings to see how much money traded instead of how many shares or coins (in the symbol's currency, its average too). Binance, Bybit, OKX, Kraken and Alpaca give the exact figure; elsewhere it's estimated from the bar's typical price and volume, and the legend says "est.". Crypto prices saved before this download once more, to pick up the figure. Thanks to the author of pull request #58.
 - **Chinese numbers in Chinese.** With the app in Chinese, big numbers such as volume read in 万 and 亿 instead of K, M and B. Thanks to the author of pull request #58.
+- **Red up, green down.** Settings → General → Up/down colours flips them across the app: candles, watchlists, buy and sell, profit and loss, and market stats. Green up stays the default, and custom candle colours are kept for when you switch back. Thanks to the author of pull request #60.
 
 ### Changed
 - **Legends fit narrow charts.** On a narrow chart (side by side, or a small window), the symbol's prices no longer run off the edge: they move under its name, and on very narrow charts O H L C sit in two neat columns. An indicator's values move under its name the same way. Thanks to the author of pull request #57.

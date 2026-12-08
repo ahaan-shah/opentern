@@ -2610,6 +2610,9 @@ msgstr "绿色"
 msgid "Green list"
 msgstr "绿色列表"
 
+msgid "Green up, red down"
+msgstr "绿涨红跌"
+
 msgid "Greenery Day"
 msgstr "绿之日"
 
@@ -5079,6 +5082,9 @@ msgstr "红色"
 msgid "Red list"
 msgstr "红色列表"
 
+msgid "Red up, green down"
+msgstr "红涨绿跌"
+
 msgid "Redo"
 msgstr "重做"
 
@@ -6807,6 +6813,9 @@ msgstr "上涨成交量"
 
 msgid "Up/Down"
 msgstr "上/下"
+
+msgid "Up/down colours"
+msgstr "涨跌配色"
 
 msgid "UpDown Length"
 msgstr "涨跌长度"

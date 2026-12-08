@@ -690,9 +690,9 @@ impl SymbolSearch {
                             if prev > 0.0 {
                                 let pct = (last / prev - 1.0) * 100.0;
                                 let c = if pct > 0.0 {
-                                    t.pos
+                                    t.up()
                                 } else if pct < 0.0 {
-                                    t.neg
+                                    t.down()
                                 } else {
                                     t.text3
                                 };

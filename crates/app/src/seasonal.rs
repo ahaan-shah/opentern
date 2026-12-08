@@ -328,7 +328,7 @@ fn tint(t: &Theme, v: f64, strong: bool) -> Color32 {
     if !v.is_finite() {
         return Color32::TRANSPARENT;
     }
-    let c = if v >= 0.0 { t.pos } else { t.neg };
+    let c = if v >= 0.0 { t.up() } else { t.down() };
     lerp_color(t.bg, c, if strong { 0.62 } else { 0.24 })
 }
 
@@ -467,9 +467,9 @@ fn table(ui: &mut Ui, t: &Theme, rows: &[&MonthRow]) {
             let color = if !avg.is_finite() {
                 t.text3
             } else if avg >= 0.0 {
-                t.pos
+                t.up()
             } else {
-                t.neg
+                t.down()
             };
             cell_text(p, c, &pct_text(avg, dp), false, theme::semibold(12.5), color);
         }
@@ -498,7 +498,7 @@ fn table(ui: &mut Ui, t: &Theme, rows: &[&MonthRow]) {
             let f = theme::semibold(12.0);
             let mut x = c.right() - 10.0;
             // Drawn triangles: the fonts have no ▲/▼.
-            for (n, up, col) in [(down, false, t.neg), (up, true, t.pos)] {
+            for (n, up, col) in [(down, false, t.down()), (up, true, t.up())] {
                 if n == 0 {
                     continue;
                 }

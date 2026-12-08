@@ -4200,7 +4200,7 @@ fn legend(
             let mut funding_tip = false;
             if let Some((rate, next)) = chart.funding_now() {
                 let left = ((next - jiff::Timestamp::now().as_millisecond()) / 60_000).max(0);
-                let col = if rate >= 0.0 { t.pos } else { t.neg };
+                let col = if rate >= 0.0 { t.up() } else { t.down() };
                 let f = theme::regular(12.0);
                 let lay = |s: String, c: Color32| painter.layout_no_wrap(s, f.clone(), c);
                 groups.push(vec![LegendCell {

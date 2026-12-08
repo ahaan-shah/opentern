@@ -610,9 +610,9 @@ pub(crate) fn num(v: f64, dec: usize) -> String {
 
 pub(crate) fn tone(t: &Theme, v: f64) -> Color32 {
     if v > 0.0 {
-        t.pos
+        t.up()
     } else if v < 0.0 {
-        t.neg
+        t.down()
     } else {
         t.text
     }

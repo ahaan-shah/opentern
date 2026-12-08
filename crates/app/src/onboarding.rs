@@ -599,7 +599,7 @@ impl Fly {
                 Align2::RIGHT_CENTER,
                 crate::format::signed_pct(pct),
                 theme::regular(11.5),
-                motion::with_alpha(if pct >= 0.0 { t.pos } else { t.neg }, a),
+                motion::with_alpha(if pct >= 0.0 { t.up() } else { t.down() }, a),
             );
         }
     }
@@ -869,7 +869,7 @@ fn first_chart(
                             Align2::RIGHT_CENTER,
                             crate::format::signed_pct(pct),
                             theme::regular(11.5),
-                            if pct >= 0.0 { t.pos } else { t.neg },
+                            if pct >= 0.0 { t.up() } else { t.down() },
                         );
                     }
                     if resp.clicked() {
@@ -1033,7 +1033,7 @@ fn sparkline(p: &egui::Painter, t: &Theme, r: Rect, closes: &[f64], alpha: f32) 
         })
         .collect();
     let up = closes[n] >= closes[0];
-    let color = if up { t.pos } else { t.neg };
+    let color = if up { t.up() } else { t.down() };
     p.add(egui::Shape::line(
         pts,
         Stroke::new(1.5, motion::with_alpha(color, alpha)),

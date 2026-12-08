@@ -126,7 +126,7 @@ pub fn fill(t: &Theme, change: f64, period: Period) -> Color32 {
         return neutral;
     }
     let k = (change.abs() / scale(period)).min(1.0).powf(0.8) as f32;
-    let end = if change > 0.0 { t.pos } else { t.neg };
+    let end = if change > 0.0 { t.up() } else { t.down() };
     if t.dark {
         let end = lerp_color(end, Color32::BLACK, 0.12);
         return lerp_color(neutral, end, 0.25 + 0.75 * k);
@@ -891,7 +891,7 @@ impl App {
                 );
                 let used = p.layout_no_wrap(text, font.clone(), color).size().x;
                 if r.width() - used > 70.0 && ch.is_finite() {
-                    let c = if ch >= 0.0 { t.pos } else { t.neg };
+                    let c = if ch >= 0.0 { t.up() } else { t.down() };
                     p.text(
                         bar.right_center() - vec2(3.0, 0.0),
                         Align2::RIGHT_CENTER,
@@ -1018,7 +1018,7 @@ impl App {
             (
                 trf!("Change {}", tr(period.label())),
                 crate::format::signed_pct(change),
-                if change >= 0.0 { t.pos } else { t.neg },
+                if change >= 0.0 { t.up() } else { t.down() },
             ),
         ];
         if let Some(e) = m.ext.filter(|e| e.fresh(jiff::Timestamp::now().as_millisecond())) {
@@ -1026,7 +1026,7 @@ impl App {
             rows.push((
                 tr(e.session.label()).into(),
                 format!("{}  {}", price(e.price), crate::format::signed_pct(ch)),
-                if ch >= 0.0 { t.pos } else { t.neg },
+                if ch >= 0.0 { t.up() } else { t.down() },
             ));
         }
         // Its weight, for a member of an index.
@@ -1112,7 +1112,10 @@ impl App {
                 })
                 .collect();
             let up = m.closes.last() >= m.closes.first();
-            p.add(egui::Shape::line(pts, Stroke::new(1.4, if up { t.pos } else { t.neg })));
+            p.add(egui::Shape::line(
+                pts,
+                Stroke::new(1.4, if up { t.up() } else { t.down() }),
+            ));
             y += line_h;
         }
         for (k, v, c) in rows {

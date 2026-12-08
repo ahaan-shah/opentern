@@ -2610,6 +2610,9 @@ msgstr "緑"
 msgid "Green list"
 msgstr "緑のリスト"
 
+msgid "Green up, red down"
+msgstr "上昇は緑、下落は赤"
+
 msgid "Greenery Day"
 msgstr "みどりの日"
 
@@ -5079,6 +5082,9 @@ msgstr "赤"
 msgid "Red list"
 msgstr "赤のリスト"
 
+msgid "Red up, green down"
+msgstr "上昇は赤、下落は緑"
+
 msgid "Redo"
 msgstr "やり直す"
 
@@ -6807,6 +6813,9 @@ msgstr "上昇出来高"
 
 msgid "Up/Down"
 msgstr "上/下"
+
+msgid "Up/down colours"
+msgstr "上昇・下落の配色"
 
 msgid "UpDown Length"
 msgstr "UpDown 期間"

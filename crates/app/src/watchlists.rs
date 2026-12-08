@@ -866,9 +866,9 @@ impl App {
                     if ch.abs() < 0.005 {
                         t.text2
                     } else if ch > 0.0 {
-                        t.pos
+                        t.up()
                     } else {
-                        t.neg
+                        t.down()
                     },
                 )
             }
@@ -877,7 +877,7 @@ impl App {
                 (
                     crate::format::price(*last, s.precision_at(*last)),
                     crate::format::signed_pct(pct),
-                    if pct >= 0.0 { t.pos } else { t.neg },
+                    if pct >= 0.0 { t.up() } else { t.down() },
                 )
             }
             _ => ("—".into(), "—".into(), t.text3),

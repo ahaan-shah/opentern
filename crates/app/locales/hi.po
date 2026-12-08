@@ -2610,6 +2610,9 @@ msgstr "हरा"
 msgid "Green list"
 msgstr "हरी सूची"
 
+msgid "Green up, red down"
+msgstr "बढ़त हरी, गिरावट लाल"
+
 msgid "Greenery Day"
 msgstr "हरियाली दिवस"
 
@@ -5079,6 +5082,9 @@ msgstr "लाल"
 msgid "Red list"
 msgstr "लाल सूची"
 
+msgid "Red up, green down"
+msgstr "बढ़त लाल, गिरावट हरी"
+
 msgid "Redo"
 msgstr "फिर करें"
 
@@ -6807,6 +6813,9 @@ msgstr "बढ़त वॉल्यूम"
 
 msgid "Up/Down"
 msgstr "ऊपर/नीचे"
+
+msgid "Up/down colours"
+msgstr "बढ़त/गिरावट के रंग"
 
 msgid "UpDown Length"
 msgstr "UpDown लंबाई"

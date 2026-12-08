@@ -26,6 +26,7 @@ pub struct Theme {
     pub text3: Color32,
     pub accent: Color32,
     pub on_accent: Color32,
+    pub red_up: bool,
     pub pos: Color32,
     pub neg: Color32,
     pub warn: Color32,
@@ -38,6 +39,9 @@ const fn hex(v: u32) -> Color32 {
 pub const fn rgb(v: u32) -> Color32 {
     hex(v)
 }
+
+/// Marks a `Theme::look` with up/down colours flipped.
+const RED_UP: &str = " (red up)";
 
 pub const THEMES: &[Theme] = &[
     // In pairs, dark then light: the moon and sun button switches to the
@@ -61,6 +65,7 @@ pub const THEMES: &[Theme] = &[
         text3: hex(0x69717D),
         accent: hex(0x2FD48A),
         on_accent: hex(0x04150D),
+        red_up: false,
         pos: hex(0x22AB94),
         neg: hex(0xF7525F),
         warn: hex(0xE8B65A),
@@ -84,6 +89,7 @@ pub const THEMES: &[Theme] = &[
         text3: hex(0x8A94A0),
         accent: hex(0x0A9A5C),
         on_accent: hex(0xFFFFFF),
+        red_up: false,
         pos: hex(0x089981),
         neg: hex(0xF23645),
         warn: hex(0xB7791F),
@@ -103,6 +109,7 @@ pub const THEMES: &[Theme] = &[
         text3: hex(0x686F82),
         accent: hex(0x8AA4FF),
         on_accent: hex(0x0B0E1A),
+        red_up: false,
         pos: hex(0x3DD68C),
         neg: hex(0xFF6B81),
         warn: hex(0xFFB547),
@@ -122,6 +129,7 @@ pub const THEMES: &[Theme] = &[
         text3: hex(0x949AAB),
         accent: hex(0x4C66EE),
         on_accent: hex(0xFFFFFF),
+        red_up: false,
         pos: hex(0x12A367),
         neg: hex(0xE0434C),
         warn: hex(0xD08600),
@@ -141,6 +149,7 @@ pub const THEMES: &[Theme] = &[
         text3: hex(0x5E6690),
         accent: hex(0x7AA2F7),
         on_accent: hex(0x11131C),
+        red_up: false,
         pos: hex(0x9ECE6A),
         neg: hex(0xF7768E),
         warn: hex(0xE0AF68),
@@ -161,6 +170,7 @@ pub const THEMES: &[Theme] = &[
         text3: hex(0x9097B5),
         accent: hex(0x2E7DE9),
         on_accent: hex(0xFFFFFF),
+        red_up: false,
         pos: hex(0x1F9D74),
         neg: hex(0xE0436A),
         warn: hex(0xC98A1B),
@@ -180,6 +190,7 @@ pub const THEMES: &[Theme] = &[
         text3: hex(0x6C7086),
         accent: hex(0xCBA6F7),
         on_accent: hex(0x1E1E2E),
+        red_up: false,
         pos: hex(0xA6E3A1),
         neg: hex(0xF38BA8),
         warn: hex(0xF9E2AF),
@@ -199,6 +210,7 @@ pub const THEMES: &[Theme] = &[
         text3: hex(0x9CA0B0),
         accent: hex(0x8839EF),
         on_accent: hex(0xFFFFFF),
+        red_up: false,
         pos: hex(0x40A02B),
         neg: hex(0xD20F39),
         warn: hex(0xDF8E1D),
@@ -219,6 +231,7 @@ pub const THEMES: &[Theme] = &[
         text3: hex(0x6B6B73),
         accent: hex(0xF4F4F5),
         on_accent: hex(0x09090B),
+        red_up: false,
         pos: hex(0x26A69A),
         neg: hex(0xEF5350),
         warn: hex(0xEAB308),
@@ -238,6 +251,7 @@ pub const THEMES: &[Theme] = &[
         text3: hex(0xA1A1AA),
         accent: hex(0x18181B),
         on_accent: hex(0xFFFFFF),
+        red_up: false,
         pos: hex(0x16A34A),
         neg: hex(0xDC2626),
         warn: hex(0xCA8A04),
@@ -258,6 +272,7 @@ pub const THEMES: &[Theme] = &[
         text3: hex(0x7A706A),
         accent: hex(0xF08A4B),
         on_accent: hex(0x1A0E06),
+        red_up: false,
         pos: hex(0x4CB782),
         neg: hex(0xF0605D),
         warn: hex(0xE8B65A),
@@ -277,6 +292,7 @@ pub const THEMES: &[Theme] = &[
         text3: hex(0xA2988C),
         accent: hex(0xD2602A),
         on_accent: hex(0xFFFFFF),
+        red_up: false,
         pos: hex(0x2E8B57),
         neg: hex(0xC4423A),
         warn: hex(0xC0850F),
@@ -300,6 +316,46 @@ impl Theme {
         THEMES.iter().copied().find(|t| t.name == name).unwrap_or(THEMES[0])
     }
 
+    /// Rising, buying and gains (Settings → General → Up/down colours):
+    /// `pos`, or `neg` with red up. `pos`/`neg` themselves stay status
+    /// colours (live, errors, delete).
+    pub fn up(&self) -> Color32 {
+        if self.red_up { self.neg } else { self.pos }
+    }
+
+    /// Falling, selling and losses: the other of `up`.
+    pub fn down(&self) -> Color32 {
+        if self.red_up { self.pos } else { self.neg }
+    }
+
+    /// The order book's buy marks: the accent, or `up` with red up (the
+    /// accent is green in several themes, so it would read as selling).
+    pub fn buy(&self) -> Color32 {
+        if self.red_up { self.up() } else { self.accent }
+    }
+
+    /// What a chart's colours are kept under (`ChartStyle::follow_theme`):
+    /// the theme's name, marked when up/down colours are flipped, so each
+    /// way keeps its own.
+    pub fn look(&self) -> String {
+        if self.red_up {
+            format!("{}{RED_UP}", self.name)
+        } else {
+            self.name.to_string()
+        }
+    }
+
+    /// The theme a `look` key names.
+    pub fn by_look(key: &str) -> Theme {
+        match key.strip_suffix(RED_UP) {
+            Some(name) => Theme {
+                red_up: true,
+                ..Theme::by_name(name)
+            },
+            None => Theme::by_name(key),
+        }
+    }
+
     pub fn lerp(&self, other: &Theme, t: f32) -> Theme {
         let l = |a: Color32, b: Color32| motion::lerp_color(a, b, t);
         Theme {
@@ -317,6 +373,7 @@ impl Theme {
             text3: l(self.text3, other.text3),
             accent: l(self.accent, other.accent),
             on_accent: l(self.on_accent, other.on_accent),
+            red_up: other.red_up,
             pos: l(self.pos, other.pos),
             neg: l(self.neg, other.neg),
             warn: l(self.warn, other.warn),

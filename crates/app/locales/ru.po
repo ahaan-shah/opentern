@@ -2610,6 +2610,9 @@ msgstr "Зелёный"
 msgid "Green list"
 msgstr "Зелёный список"
 
+msgid "Green up, red down"
+msgstr "Рост — зелёный, падение — красный"
+
 msgid "Greenery Day"
 msgstr "День зелени"
 
@@ -5079,6 +5082,9 @@ msgstr "Красный"
 msgid "Red list"
 msgstr "Красный список"
 
+msgid "Red up, green down"
+msgstr "Рост — красный, падение — зелёный"
+
 msgid "Redo"
 msgstr "Повторить"
 
@@ -6807,6 +6813,9 @@ msgstr "Объём роста"
 
 msgid "Up/Down"
 msgstr "Вверх/вниз"
+
+msgid "Up/down colours"
+msgstr "Цвета роста/падения"
 
 msgid "UpDown Length"
 msgstr "Длина UpDown"

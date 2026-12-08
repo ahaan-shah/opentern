@@ -1611,9 +1611,9 @@ impl App {
     /// One chart in `ui`'s rect (the active one, or a slot swapped in).
     pub(crate) fn chart_area_in(&mut self, ui: &mut Ui, t: &Theme) {
         // Its colours are the app theme's (each theme keeps its own).
-        if self.chart.style.follow_theme(t.name) {
+        if self.chart.style.follow_theme(t) {
             if let Some(g) = &mut self.chart.style_given {
-                g.follow_theme(t.name);
+                g.follow_theme(t);
             }
             self.chart.touch();
         }

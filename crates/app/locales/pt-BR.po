@@ -2610,6 +2610,9 @@ msgstr "Verde"
 msgid "Green list"
 msgstr "Lista verde"
 
+msgid "Green up, red down"
+msgstr "Alta em verde, baixa em vermelho"
+
 msgid "Greenery Day"
 msgstr "Dia do Verde"
 
@@ -5079,6 +5082,9 @@ msgstr "Vermelho"
 msgid "Red list"
 msgstr "Lista vermelha"
 
+msgid "Red up, green down"
+msgstr "Alta em vermelho, baixa em verde"
+
 msgid "Redo"
 msgstr "Refazer"
 
@@ -6807,6 +6813,9 @@ msgstr "Volume de alta"
 
 msgid "Up/Down"
 msgstr "Alta/baixa"
+
+msgid "Up/down colours"
+msgstr "Cores de alta/baixa"
 
 msgid "UpDown Length"
 msgstr "Período UpDown"

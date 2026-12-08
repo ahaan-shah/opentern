@@ -118,7 +118,7 @@ impl ChartSettings {
             .clicked()
             {
                 self.style = ChartStyle::default();
-                self.style.follow_theme(t.name);
+                self.style.follow_theme(t);
                 changed = true;
                 ui.close();
             }
@@ -173,7 +173,7 @@ impl ChartSettings {
                 } else if resp.clicked()
                     && let Ok(mut s) = serde_json::from_str::<ChartStyle>(&tpl.json)
                 {
-                    s.follow_theme(t.name);
+                    s.follow_theme(t);
                     self.style = s;
                     changed = true;
                     ui.close();

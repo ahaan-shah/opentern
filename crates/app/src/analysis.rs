@@ -688,9 +688,9 @@ fn up_down(t: &Theme, v: f64) -> Color32 {
     if !v.is_finite() {
         t.text2
     } else if v >= 0.0 {
-        t.pos
+        t.up()
     } else {
-        t.neg
+        t.down()
     }
 }
 
@@ -1625,7 +1625,7 @@ fn rotation(ui: &mut Ui, t: &Theme, set: &Set, rect: Rect) -> Option<String> {
     let quads = [
         (
             tr("Leading"),
-            t.pos,
+            t.up(),
             Rect::from_min_max(pos2(c.x, plot.top()), pos2(plot.right(), c.y)),
             Align2::RIGHT_TOP,
         ),
@@ -1637,7 +1637,7 @@ fn rotation(ui: &mut Ui, t: &Theme, set: &Set, rect: Rect) -> Option<String> {
         ),
         (
             tr("Lagging"),
-            t.neg,
+            t.down(),
             Rect::from_min_max(pos2(plot.left(), c.y), pos2(c.x, plot.bottom())),
             Align2::LEFT_BOTTOM,
         ),
@@ -1912,7 +1912,7 @@ fn correlation(ui: &mut Ui, t: &Theme, set: &Set, p: Period, rect: Rect) -> Opti
             return neutral;
         }
         let k = c.abs().clamp(0.0, 1.0).powf(1.2) as f32;
-        let end = if c >= 0.0 { t.pos } else { t.neg };
+        let end = if c >= 0.0 { t.up() } else { t.down() };
         lerp_color(
             neutral,
             lerp_color(end, Color32::BLACK, if t.dark { 0.2 } else { 0.05 }),

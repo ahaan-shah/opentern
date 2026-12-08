@@ -974,7 +974,10 @@ impl App {
     }
 
     pub fn t(&self) -> Theme {
-        self.theme.current
+        Theme {
+            red_up: self.store.settings().red_up,
+            ..self.theme.current
+        }
     }
 
     /// (Re)opens the chart's data. Each opening gets a new session id, so

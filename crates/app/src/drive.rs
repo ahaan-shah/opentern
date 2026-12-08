@@ -2746,6 +2746,59 @@ mod formula_tests {
         assert!(w.found());
     }
 
+    /// Settings → General → Up/down colours, at the smallest window, in a
+    /// dark and a light theme: red up flips the app's direction colours and
+    /// the chart's bars, leaves status colours alone, and is saved.
+    #[test]
+    fn red_up_flips_the_app_and_the_chart() {
+        for (name, theme) in [("red-up-dark", "Tern Dark"), ("red-up-light", "Tern Light")] {
+            let mut d = Driver::new(name);
+            d.screen = vec2(1000.0, 640.0);
+            d.app.set_theme(&d.ctx, theme);
+            for _ in 0..30 {
+                d.frame(vec![]);
+            }
+            let base = d.app.t();
+            assert_eq!((base.up(), base.down()), (base.pos, base.neg));
+            let style = |d: &Driver| (d.app.chart.style.up_body, d.app.chart.style.down_body);
+            let green = style(&d);
+            let rgba = crate::chart::style::rgba;
+            assert_eq!(green, (rgba(base.pos), rgba(base.neg)));
+
+            d.app.open_settings(crate::settings::Cat::General);
+            let mut option = None;
+            for _ in 0..30 {
+                option = d
+                    .labelled_rects()
+                    .into_iter()
+                    .find(|(text, r, clip)| text == "Red up, green down" && clip.contains_rect(*r));
+                if option.is_some() {
+                    break;
+                }
+                d.scroll(pos2(600.0, 450.0), -15.0);
+            }
+            let (_, r, _) = option.expect("the option fits the smallest window");
+            d.click(r.center());
+            d.frame(vec![]);
+            assert!(d.app.store.settings().red_up);
+            let now = d.app.t();
+            assert_eq!((now.up(), now.down()), (base.neg, base.pos));
+            assert_eq!((now.pos, now.neg, now.warn), (base.pos, base.neg, base.warn));
+            assert_eq!(crate::strategy::tone(&now, 1.0), base.neg);
+
+            // The chart follows once it's drawn again.
+            d.app.settings = None;
+            for _ in 0..5 {
+                d.frame(vec![]);
+            }
+            assert_eq!(style(&d), (green.1, green.0), "the bars flipped");
+
+            let reopened = opentern_core::Store::open(&d.dir).unwrap();
+            assert!(reopened.settings().red_up);
+            assert_eq!(reopened.settings().theme, theme);
+        }
+    }
+
     #[test]
     fn settings_shows_over_a_maximized_bottom_panel() {
         let mut d = Driver::new("settings-over-max");

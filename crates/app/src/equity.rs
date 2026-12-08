@@ -305,7 +305,7 @@ pub fn colors_json(c: &[Option<Rgba>; 3]) -> String {
 
 /// The three lines' colours: the user's, else the theme's.
 pub fn colors(t: &Theme, chosen: &[Option<Rgba>; 3]) -> [Color32; 3] {
-    let default = [t.accent, t.text3, t.neg];
+    let default = [t.accent, t.text3, t.down()];
     std::array::from_fn(|i| chosen[i].map_or(default[i], crate::chart::style::c32))
 }
 
@@ -574,7 +574,11 @@ pub fn show(
         let parts: [(&str, String, Color32); 5] = [
             ("", span, t.text2),
             (tr("Net profit"), pnl, tone(t, s.pnl)),
-            (tr("Max equity drawdown"), dd, if s.dd < 0.0 { t.neg } else { t.text }),
+            (
+                tr("Max equity drawdown"),
+                dd,
+                if s.dd < 0.0 { t.down() } else { t.text },
+            ),
             (tr("Trades"), s.trades.to_string(), t.text),
             (tr("Profitable trades"), won, t.text),
         ];
@@ -881,7 +885,7 @@ fn line(p: &egui::Painter, pts: Vec<Pos2>, stroke: Stroke) {
 /// The equity's area: its own colour above zero, the loss colour below.
 fn area(pts: &[Pos2], base: f32, color: Color32, t: &Theme) -> egui::Mesh {
     let up = crate::motion::with_alpha(color, 0.10);
-    let down = crate::motion::with_alpha(t.neg, 0.10);
+    let down = crate::motion::with_alpha(t.down(), 0.10);
     let mut mesh = egui::Mesh::default();
     let mut quad = |a: Pos2, b: Pos2, col: Color32| {
         let k = mesh.vertices.len() as u32;
@@ -956,7 +960,7 @@ fn tooltip(
             Scale::Money => f.money(w.money),
             Scale::Percent => w.pct.map_or_else(|| "—".into(), pct),
         };
-        rows.push((None, tr("Max equity drawdown").to_string(), v, t.neg));
+        rows.push((None, tr("Max equity drawdown").to_string(), v, t.down()));
     }
     let closed: Vec<usize> = c.closed_on(i).collect();
     for &k in closed.iter().take(3) {
