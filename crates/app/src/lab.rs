@@ -1288,7 +1288,7 @@ impl App {
                         .find(|w| w.id == *id)
                         .map(|w| w.name.clone())
                         .unwrap_or_else(|| "Watchlist".into()),
-                    crate::screener::Universe::Preset(n) => crate::screener::preset_name(n).to_string(),
+                    crate::screener::Universe::Preset(n) => tr(crate::screener::preset_name(n)).to_string(),
                 };
                 let lists = self.watchlists.clone();
                 let s = &mut self.lab.setup;
@@ -1300,7 +1300,7 @@ impl App {
                         .show_ui(ui, |ui| {
                             for (name, _) in crate::screener::presets() {
                                 let u = crate::screener::Universe::Preset(name.into());
-                                if crate::widgets::option(ui, s.universe == u, name).clicked() {
+                                if crate::widgets::option(ui, s.universe == u, tr(name)).clicked() {
                                     s.universe = u;
                                 }
                             }

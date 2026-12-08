@@ -4,7 +4,7 @@
 
 use super::{Done, form_row, frame};
 use crate::app::App;
-use crate::i18n::{nt, tr};
+use crate::i18n::tr;
 use crate::theme::Theme;
 use egui::Ui;
 
@@ -29,7 +29,7 @@ pub struct PaperAccountForm {
 const CURRENCIES: [&str; 11] = ["", "USD", "INR", "EUR", "GBP", "JPY", "AUD", "CAD", "CHF", "SGD", "HKD"];
 
 fn currency_name(c: &str) -> &str {
-    if c.is_empty() { nt!("Each symbol's own") } else { c }
+    if c.is_empty() { tr("Each symbol's own") } else { c }
 }
 
 impl PaperAccountForm {

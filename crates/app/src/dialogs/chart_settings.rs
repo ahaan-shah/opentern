@@ -646,7 +646,7 @@ fn canvas_tab(ui: &mut Ui, t: &Theme, s: &mut ChartStyle, max_right: u32) -> boo
                 *margin = value as u32;
                 changed = true;
             }
-            ui.label(egui::RichText::new(unit).font(theme::regular(13.0)).color(t.text2));
+            ui.label(egui::RichText::new(unit).font(theme::regular(13.0)).color(t.text3));
         });
     }
     changed

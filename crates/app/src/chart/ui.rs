@@ -104,6 +104,10 @@ pub struct ChartUi {
     pub alert_drag: Option<(i64, f64)>,
     /// The alerts' price tags as last painted, to right-click or drag.
     pub alert_tags: Vec<(i64, Rect)>,
+    /// Autoscale's last ranges with candles on screen, per pane, for the
+    /// chart (symbol and interval) they were for: out in the empty future
+    /// the price scale holds still on them.
+    held_ranges: (String, Vec<(u64, f64, f64)>),
 }
 
 impl Default for ChartUi {
@@ -124,6 +128,7 @@ impl Default for ChartUi {
             pinned_price: None,
             alert_drag: None,
             alert_tags: Vec::new(),
+            held_ranges: Default::default(),
         }
     }
 }
@@ -508,7 +513,7 @@ pub fn show(
 
     // ---- horizontal map and visible range
     let min_right = (5.0f64).min(chart.last_index().max(0.0));
-    let max_right = |chart: &Chart| chart.last_index() + f64::from(chart.view.max_right_margin(plot_all.width())) + 0.5;
+    let max_right = |chart: &Chart| chart.max_right(plot_all.width());
     chart.view.right = chart.view.right.clamp(min_right, max_right(chart).max(min_right));
     let n = chart.bars.len();
     let x = XMap {
@@ -525,6 +530,12 @@ pub fn show(
     };
     if chart.wants_more(first_f) {
         actions.push(Action::MoreHistory);
+    }
+    // Scrolled past the newest bar into the empty future: no candles to fit.
+    let only_future = n > 0 && first >= n;
+    let held_key = format!("{}|{}", chart.symbol.id, chart.tf.label());
+    if cui.held_ranges.0 != held_key {
+        cui.held_ranges = (held_key, Vec::new());
     }
 
     // ---- panes
@@ -673,7 +684,13 @@ pub fn show(
             }
         }
         let log = main && chart.log;
-        let (lo, hi) = if pane.scale.auto {
+        let held = cui.held_ranges.1.iter().find(|h| h.0 == pane.id).map(|h| (h.1, h.2));
+        let (lo, hi) = if pane.scale.auto
+            && only_future
+            && let Some(range) = held
+        {
+            range
+        } else if pane.scale.auto {
             let (lo, hi) = if lo.is_finite() { (lo, hi) } else { (0.0, 1.0) };
             // A script label needs room for its lines, padding and pointer.
             let label_room = if label_lines == 0 {
@@ -681,7 +698,12 @@ pub fn show(
             } else {
                 f64::from((16.0 * label_lines as f32 + 20.0) / rect.height().max(1.0))
             };
-            auto_range(&chart.style, lo, hi, log, label_room)
+            let range = auto_range(&chart.style, lo, hi, log, label_room);
+            if !only_future {
+                cui.held_ranges.1.retain(|h| h.0 != pane.id);
+                cui.held_ranges.1.push((pane.id, range.0, range.1));
+            }
+            range
         } else {
             (pane.scale.lo, pane.scale.hi)
         };
@@ -1236,7 +1258,25 @@ pub fn show(
     }
 
     // ---- grid
-    let ticks = scale::time_ticks(&chart.bars, first, last, chart.view.bar_w, 90.0, chart.tf, &chart.tz);
+    // Out to the right edge, empty future included.
+    let last_slot = if n == 0 {
+        0
+    } else {
+        let edge = x
+            .index(plot_all.right())
+            .ceil()
+            .clamp(0.0, chart.max_right(plot_all.width()));
+        (edge as usize).max(n - 1)
+    };
+    let ticks = scale::time_ticks_by(
+        |i| chart.slot_time(i),
+        first,
+        last_slot,
+        chart.view.bar_w,
+        90.0,
+        chart.tf,
+        &chart.tz,
+    );
     if chart.style.show_grid_vert {
         for tk in &ticks {
             let xx = snap(x.x(tk.index as f64), ppp);
@@ -1878,15 +1918,7 @@ pub fn show(
         }
         // Time label: extrapolated past the last bar.
         let t = if n > 0 && hi >= 0.0 {
-            let i = hi as usize;
-            if i < n {
-                Some(chart.bars[i].time)
-            } else {
-                chart
-                    .tf
-                    .millis()
-                    .map(|len| chart.bars[n - 1].time + (i - (n - 1)) as i64 * len)
-            }
+            chart.slot_time(hi as usize)
         } else {
             None
         };
@@ -2125,19 +2157,10 @@ pub fn show(
 
 /// The time at (fractional) bar index `i`, extrapolated past the last bar.
 fn time_at_index(chart: &Chart, i: f64) -> Option<i64> {
-    let n = chart.bars.len();
-    if n == 0 || i < 0.0 {
+    if i < 0.0 {
         return None;
     }
-    let k = i as usize;
-    if k < n {
-        Some(chart.bars[k].time)
-    } else {
-        chart
-            .tf
-            .millis()
-            .map(|len| chart.bars[n - 1].time + (k - (n - 1)) as i64 * len)
-    }
+    chart.slot_time(i as usize)
 }
 
 /// Compared symbols' points on screen bars `first..=last`, in the main
@@ -5812,5 +5835,74 @@ plot(bar_index == 2 ? na : close, linewidth=changed ? 4 : 1,
         assert_eq!(next_second(59_000), Duration::from_millis(5));
         // Past the close, before the new bar arrives: still once a second.
         assert_eq!(next_second(-250), Duration::from_millis(755));
+    }
+
+    /// Past the newest bar there's about two years of empty chart to
+    /// scroll into and draw on, with its dates on the time axis; the price
+    /// scale holds still there instead of fitting nothing.
+    #[test]
+    fn the_chart_scrolls_two_years_ahead_with_dates() {
+        let mut d = crate::drive::Driver::new("future-canvas");
+        d.screen = vec2(1000.0, 640.0);
+        d.app.set_interval(Timeframe::parse("1D").unwrap());
+        d.wait(|a| a.chart.tf == Timeframe::parse("1D").unwrap() && a.chart.bars.len() > 300);
+        // A year and a bit on screen: two years ahead is the limit then.
+        d.app.chart.view.bar_w = 1.5;
+        d.app.chart.view.right = d.app.chart.latest_right();
+        d.frame(vec![]);
+        d.frame(vec![]);
+        let main = d.app.chart_ui.main_rect;
+        let scale = |d: &mut crate::drive::Driver| {
+            let mut v: Vec<String> = d
+                .all_texts()
+                .into_iter()
+                .filter(|(_, r)| r.left() >= main.right() && main.y_range().contains(r.center().y))
+                .map(|(s, _)| s)
+                .collect();
+            v.sort();
+            v
+        };
+        let prices = scale(&mut d);
+        assert!(!prices.is_empty());
+
+        d.app.chart.view.right = 1e12;
+        d.frame(vec![]);
+        d.frame(vec![]);
+        let chart = &d.app.chart;
+        let right = chart.view.right;
+        assert_eq!(right, chart.max_right(main.width()));
+        assert_eq!(right, chart.last_index() + 0.5 + chart.future_slots());
+        assert_eq!(chart.future_slots(), 730.0);
+        // Every date under the empty chart is where it says: its month (or
+        // a year's January) at the slot it's centred on.
+        let bar_w = chart.view.bar_w;
+        let (n, at) = (chart.bars.len(), |x: f32| right - f64::from((main.right() - x) / bar_w));
+        let months = [
+            "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+        ];
+        let axis: Vec<(String, f64)> = d
+            .all_texts()
+            .into_iter()
+            .filter(|(s, r)| {
+                r.top() > main.bottom()
+                    && r.right() < main.right()
+                    && (months.contains(&s.as_str()) || s.parse::<i16>().is_ok())
+            })
+            .map(|(s, r)| (s, at(r.center().x)))
+            .collect();
+        assert!(axis.len() >= 3, "{axis:?}");
+        let chart = &d.app.chart;
+        for (label, i) in &axis {
+            assert!(*i > n as f64, "{label} past the last bar");
+            let date = jiff::Timestamp::from_millisecond(chart.slot_time(i.round() as usize).unwrap())
+                .unwrap()
+                .to_zoned(jiff::tz::TimeZone::UTC);
+            let ok = match label.parse::<i16>() {
+                Ok(y) => y == date.year() && date.month() == 1,
+                Err(_) => months.get(date.month() as usize - 1) == Some(&label.as_str()),
+            };
+            assert!(ok, "{label} at {date}");
+        }
+        assert_eq!(scale(&mut d), prices, "the price scale holds still");
     }
 }

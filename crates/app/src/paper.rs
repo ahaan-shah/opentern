@@ -966,7 +966,7 @@ impl App {
                             tr("Stop loss")
                         }
                     } else {
-                        o.kind.name()
+                        order_name(o.kind.name())
                     };
                     let cells = [
                         (short(&o.symbol), t.text),

@@ -5,7 +5,7 @@
 
 use crate::i18n::{nt, tr};
 use jiff::tz::TimeZone;
-use opentern_core::{Bar, Timeframe};
+use opentern_core::Timeframe;
 
 /// A step of 1, 2, 2.5 or 5 × 10^k that splits `range` into about `n` parts.
 pub fn nice_step(range: f64, n: f64) -> f64 {
@@ -131,8 +131,9 @@ fn mark(prev: &Fields, cur: &Fields) -> (u8, String) {
 
 /// Labels for the bars `first..=last`, at least `spacing` pixels apart
 /// (`bar_w` pixels per bar).
-pub fn time_ticks(
-    bars: &[Bar],
+#[cfg(test)]
+fn time_ticks(
+    bars: &[opentern_core::Bar],
     first: usize,
     last: usize,
     bar_w: f32,
@@ -140,19 +141,37 @@ pub fn time_ticks(
     tf: Timeframe,
     tz: &TimeZone,
 ) -> Vec<TimeTick> {
-    if bars.is_empty() || first > last {
+    if bars.is_empty() {
         return Vec::new();
     }
     let last = last.min(bars.len() - 1);
+    time_ticks_by(|i| bars.get(i).map(|b| b.time), first, last, bar_w, spacing, tf, tz)
+}
+
+/// [`time_ticks`] for bar slots whose open times `time` gives: past the
+/// newest bar too, where the chart is empty.
+pub fn time_ticks_by(
+    time: impl Fn(usize) -> Option<i64>,
+    first: usize,
+    last: usize,
+    bar_w: f32,
+    spacing: f32,
+    tf: Timeframe,
+    tz: &TimeZone,
+) -> Vec<TimeTick> {
+    if first > last {
+        return Vec::new();
+    }
     // Daily and longer bars are stamped at UTC midnight of their date.
     let tz = if tf.is_intraday() { tz.clone() } else { TimeZone::UTC };
+    let at = |i: usize| time(i).and_then(|t| fields(t, &tz));
     // Look at no more than ~2000 candidates: thin out very dense views.
     let stride = ((last - first + 1) / 2000).max(1);
     let mut cands: Vec<(u8, usize, String)> = Vec::new();
-    let mut prev = fields(bars[first.saturating_sub(1)].time, &tz);
+    let mut prev = at(first.saturating_sub(1));
     let mut i = first;
     while i <= last {
-        let cur = fields(bars[i].time, &tz);
+        let cur = at(i);
         if let (Some(p), Some(c)) = (&prev, &cur) {
             let (w, label) = if i == 0 { (0, String::new()) } else { mark(p, c) };
             if w > 0 {
@@ -162,11 +181,7 @@ pub fn time_ticks(
         // With a stride, compare against the bar just before the next one
         // looked at, so boundaries aren't missed.
         let next = i + stride;
-        prev = if stride > 1 && next <= last {
-            fields(bars[next - 1].time, &tz)
-        } else {
-            cur
-        };
+        prev = if stride > 1 && next <= last { at(next - 1) } else { cur };
         i = next;
     }
     cands.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
@@ -193,6 +208,7 @@ pub fn time_ticks(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use opentern_core::Bar;
 
     #[test]
     fn nice_steps() {

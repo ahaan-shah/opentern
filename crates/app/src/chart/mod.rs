@@ -26,6 +26,9 @@ pub use style::{ChartStyle, StudyLook};
 /// How long prices may go without moving, while the market is open, before
 /// the chart (`Chart::stale_for`) and the watchlist say so.
 pub const STALE_AFTER: std::time::Duration = std::time::Duration::from_secs(5 * 60);
+/// How far past the newest bar the chart scrolls: about two years of empty
+/// canvas, to draw on (its dates on the time axis).
+pub const FUTURE_DAYS: i64 = 730;
 
 /// 00:00 UTC of a date, where daily bars are stamped.
 pub fn utc_midnight(d: jiff::civil::Date) -> i64 {
@@ -1524,6 +1527,42 @@ impl Chart {
     /// The plot edge is half a bar beyond the last occupied slot.
     pub fn latest_right(&self) -> f64 {
         self.last_index() + 0.5 + f64::from(self.style.right_margin)
+    }
+
+    /// Empty bar slots the chart scrolls to after the newest bar: about
+    /// [`FUTURE_DAYS`] of them.
+    pub fn future_slots(&self) -> f64 {
+        match self.tf.millis() {
+            Some(ms) => (FUTURE_DAYS * 86_400_000 / ms.max(1)) as f64,
+            None => (FUTURE_DAYS * 12 / 365 / i64::from(self.tf.count.max(1))).max(1) as f64,
+        }
+    }
+
+    /// The furthest the plot's right edge goes: two years on, or almost a
+    /// screen of empty space on a chart `width` points wide, if that's more.
+    pub fn max_right(&self, width: f32) -> f64 {
+        let screen = f64::from(self.view.max_right_margin(width));
+        self.last_index() + 0.5 + screen.max(self.future_slots())
+    }
+
+    /// Bar slot `i`'s open time, past the newest bar too: on by the
+    /// interval (months by the calendar), as drawings there are placed.
+    pub fn slot_time(&self, i: usize) -> Option<i64> {
+        let n = self.bars.len();
+        if i < n {
+            return Some(self.bars[i].time);
+        }
+        let last = self.bars.last()?.time;
+        let ahead = i64::try_from(i - (n - 1)).ok()?;
+        match self.tf.millis() {
+            Some(ms) => last.checked_add(ahead.checked_mul(ms)?),
+            None => {
+                let months = ahead.checked_mul(i64::from(self.tf.count.max(1)))?;
+                let at = jiff::Timestamp::from_millisecond(last).ok()?.to_zoned(TimeZone::UTC);
+                let at = at.checked_add(jiff::Span::new().try_months(months).ok()?).ok()?;
+                Some(at.timestamp().as_millisecond())
+            }
+        }
     }
 
     /// Whether the view shows the latest bar (and should keep following it).

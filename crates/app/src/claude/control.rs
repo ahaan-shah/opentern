@@ -491,10 +491,8 @@ impl App {
                 }
                 let last = self.chart.last_index();
                 let span = self.visible_bars();
-                self.chart.view.right = (self.chart.view.right + n).clamp(
-                    (span * 0.1).min(last),
-                    last + f64::from(self.chart.view.max_right_margin(self.plot_width())) + 0.5,
-                );
+                let max = self.chart.max_right(self.plot_width());
+                self.chart.view.right = (self.chart.view.right + n).clamp((span * 0.1).min(last), max);
                 text(self.view_note())
             }
             "zoom" => {

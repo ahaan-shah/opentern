@@ -1427,7 +1427,7 @@ impl App {
     /// The active chart's plot width in points (a guess before it's drawn).
     pub(crate) fn plot_width(&self) -> f32 {
         let w = self.chart_ui.main_rect.width();
-        if w > 0.0 { w } else { 900.0 }
+        if w > 50.0 { w } else { 900.0 }
     }
 
     pub fn set_chart_style(&mut self, style: ChartStyle) {

@@ -475,9 +475,7 @@ impl App {
 
     /// Scrolls the price chart so bar `i` is in the middle, at its zoom.
     fn show_bar(&mut self, i: usize) {
-        let width = self.chart_ui.main_rect.width();
-        let width = if width > 50.0 { width } else { 900.0 };
-        let span = (width / self.chart.view.bar_w) as f64;
+        let span = (self.plot_width() / self.chart.view.bar_w) as f64;
         self.chart.view.right = (i as f64 + span / 2.0).min(self.chart.latest_right());
         for p in &mut self.chart.panes {
             p.scale.auto = true;

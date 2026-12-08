@@ -9,7 +9,16 @@ uses the top and bottom percentages of pane height (10 and 8 by default),
 with extra space for script labels. The right margin counts empty bar slots
 after the latest bar (10 by default). Its editor allows up to the number
 that fits at the current zoom while leaving room for two bars. Layouts and
-chart templates carry the settings.
+chart templates carry the settings (PR #65).
+
+**Empty future (Dec 2026):** the view scrolls to `Chart::max_right`: about
+`FUTURE_DAYS` (730) of empty bar slots past the newest bar, or almost a
+screen if that's more. `Chart::slot_time` gives a slot's time there (by the
+interval; months by the calendar), for the time axis (`scale::time_ticks_by`)
+and the crosshair; drawings place points there by the interval too
+(`drawing_ui::geo`). With no candle on screen (`first >= n`) autoscale keeps
+each pane's last range with candles (`ChartUi::held_ranges`, per symbol and
+interval) instead of fitting nothing.
 
 ## macOS workspace titlebar (PR #49, Dec 2026)
 
@@ -34,8 +43,11 @@ The maintainer picked mockup "B" (rounded buttons like the toolbar's): the main
 window has no decorations (`main.rs`), and the workspace row is the title bar
 (`titlebar.rs`). At its far right: minimize, maximize (restore
 while maximized; a tiled Hyprland window counts as maximized) and close, each over the top bar's full screen, snapshot and Settings
-(`w::bar_square`: 30 wide, 2 apart; both bars keep 8 points at the right, so
-Settings also sits over the right rail; the maintainer asked for the columns);
+(`w::bar_icon_toggle`, the size of `w::bar_square`: 30 wide, 2 apart; both bars keep 8 points at the right, so
+Settings also sits over the right rail; the maintainer asked for the columns).
+Their glyphs are drawn, not Phosphor's (`titlebar::close_glyph` etc.): round
+line ends and corners, as the maintainer asked ("softer edges"; the font's
+×, – and boxes ended square at that size);
 none in fullscreen. The row's empty part moves the window
 (`ViewportCommand::StartDrag`) and a double-click maximizes; this reads the
 pointer, not a widget (the pills' scroll area takes drags), gated by the same

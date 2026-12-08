@@ -3716,22 +3716,9 @@ mod formula_tests {
         d.app.rename_workspace(0, "First");
         d.frame(vec![]);
         let y = crate::workspaces::BAR_H / 2.0;
-        // The rightmost of a glyph in the row.
-        let at = |d: &mut Driver, glyph: &str| {
-            d.text_rects(glyph)
-                .into_iter()
-                .filter(|r| r.center().y < crate::workspaces::BAR_H)
-                .map(|r| r.center())
-                .max_by(|a, b| a.x.total_cmp(&b.x))
-                .unwrap_or_else(|| panic!("{glyph:?} isn't in the row"))
-        };
+        // The window buttons stand in columns over the top bar's full
+        // screen, snapshot and Settings, and Settings over the right rail.
         use crate::icons::ph;
-        let close = at(&mut d, ph::X);
-        let max = at(&mut d, ph::SQUARE);
-        let min = at(&mut d, ph::MINUS);
-        assert!(min.x < max.x && max.x < close.x && close.x > d.screen.x - 40.0);
-        // In columns: each window button over the top bar's full screen,
-        // snapshot and Settings, and Settings over the right rail.
         let below = |d: &mut Driver, glyph: &str| {
             d.text_rects(glyph)
                 .into_iter()
@@ -3752,14 +3739,15 @@ mod formula_tests {
             .map(|r| r.center())
             .max_by(|a, b| a.x.total_cmp(&b.x))
             .unwrap();
-        for (a, b, what) in [
-            (close, gear, "close, Settings"),
-            (max, camera, "maximize, snapshot"),
-            (min, full, "minimize, full screen"),
-            (gear, rail, "Settings, the rail"),
-        ] {
-            assert!((a.x - b.x).abs() < 1.0, "{what}: {} against {}", a.x, b.x);
-        }
+        assert!(
+            (gear.x - rail.x).abs() < 1.0,
+            "Settings, the rail: {} against {}",
+            gear.x,
+            rail.x
+        );
+        assert!(gear.x > d.screen.x - 40.0);
+        // Their glyphs are drawn shapes: each button is found by its column.
+        let (min, max, close) = (pos2(full.x, y), pos2(camera.x, y), pos2(gear.x, y));
         for (at, want) in [(min, V::Minimized(true)), (max, V::Maximized(true)), (close, V::Close)] {
             d.window_cmds.clear();
             d.click(at);
@@ -3789,12 +3777,11 @@ mod formula_tests {
         // Off: no buttons, and the row moves nothing.
         d.app.own_titlebar = false;
         d.frame(vec![]);
-        assert!(
-            d.text_rects(ph::MINUS)
-                .iter()
-                .all(|r| r.center().y > crate::workspaces::BAR_H)
-        );
         d.window_cmds.clear();
+        for at in [min, max, close] {
+            d.click(at);
+        }
+        assert!(d.window_cmds.is_empty(), "{:?}", d.window_cmds);
         d.drag(empty, empty + vec2(60.0, 40.0));
         assert!(!d.window_cmds.contains(&V::StartDrag));
     }

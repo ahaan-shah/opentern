@@ -9,10 +9,11 @@
 //! doesn't carry it to another computer.
 
 use crate::i18n::{tr, trc};
-use crate::icons::ph;
 use crate::theme::Theme;
 use crate::widgets as w;
-use egui::{CursorIcon, Pos2, Rect, ResizeDirection, Ui, ViewportCommand};
+use egui::{
+    Color32, CornerRadius, CursorIcon, Painter, Pos2, Rect, ResizeDirection, Stroke, Ui, ViewportCommand, vec2,
+};
 
 /// The flag file's name in `opentern_core::config_dir()`: the system's
 /// title bar is wanted on this computer.
@@ -61,20 +62,90 @@ fn maximized(ctx: &egui::Context) -> bool {
 pub fn buttons(ui: &mut Ui, t: &Theme) {
     let ctx = ui.ctx().clone();
     ui.spacing_mut().item_spacing.x = w::SQUARE_GAP;
-    if w::bar_square(ui, t, ph::X, tr("Close"), false).clicked() {
+    if w::bar_icon_toggle(ui, t, tr("Close"), false, close_glyph).clicked() {
         ctx.send_viewport_cmd(ViewportCommand::Close);
     }
     let max = maximized(&ctx);
-    let (icon, tip) = if max {
-        (ph::BROWSERS, trc("window", "Restore"))
+    let (glyph, tip): (fn(&Painter, Rect, Color32), _) = if max {
+        (restore_glyph, trc("window", "Restore"))
     } else {
-        (ph::SQUARE, trc("window", "Maximize"))
+        (maximize_glyph, trc("window", "Maximize"))
     };
-    if w::bar_square(ui, t, icon, tip, false).clicked() {
+    if w::bar_icon_toggle(ui, t, tip, false, glyph).clicked() {
         ctx.send_viewport_cmd(ViewportCommand::Maximized(!max));
     }
-    if w::bar_square(ui, t, ph::MINUS, trc("window", "Minimize"), false).clicked() {
+    if w::bar_icon_toggle(ui, t, trc("window", "Minimize"), false, minimize_glyph).clicked() {
         ctx.send_viewport_cmd(ViewportCommand::Minimized(true));
+    }
+}
+
+// The window buttons' glyphs, drawn with round ends and corners: the font's
+// ×, – and boxes end square at this size and looked harder than the bar's
+// other icons. `r` is the 17-point icon box.
+
+/// The line weight of the bar's icons.
+const GLYPH: f32 = 1.25;
+
+/// A line with round ends.
+fn soft_line(p: &Painter, a: Pos2, b: Pos2, c: Color32) {
+    p.line_segment([a, b], Stroke::new(GLYPH, c));
+    p.circle_filled(a, GLYPH / 2.0, c);
+    p.circle_filled(b, GLYPH / 2.0, c);
+}
+
+fn close_glyph(p: &Painter, r: Rect, c: Color32) {
+    let (o, d) = (r.center(), 4.6);
+    soft_line(p, o + vec2(-d, -d), o + vec2(d, d), c);
+    soft_line(p, o + vec2(-d, d), o + vec2(d, -d), c);
+}
+
+fn minimize_glyph(p: &Painter, r: Rect, c: Color32) {
+    let o = r.center();
+    soft_line(p, o + vec2(-5.5, 0.0), o + vec2(5.5, 0.0), c);
+}
+
+fn maximize_glyph(p: &Painter, r: Rect, c: Color32) {
+    let b = Rect::from_center_size(r.center(), vec2(10.5, 10.5));
+    p.rect_stroke(
+        b,
+        CornerRadius::same(3),
+        Stroke::new(GLYPH, c),
+        egui::StrokeKind::Middle,
+    );
+}
+
+/// Two boxes, the back one showing above and right of the front one.
+fn restore_glyph(p: &Painter, r: Rect, c: Color32) {
+    let o = r.center();
+    let front = Rect::from_min_max(o + vec2(-5.25, -2.75), o + vec2(2.75, 5.25));
+    p.rect_stroke(
+        front,
+        CornerRadius::same(2),
+        Stroke::new(GLYPH, c),
+        egui::StrokeKind::Middle,
+    );
+    // The back box's top and right edges, its corners rounded.
+    let (l, top, right, bottom, rad) = (
+        front.left() + 2.5,
+        front.top() - 2.5,
+        front.right() + 2.5,
+        front.bottom() - 2.5,
+        2.5,
+    );
+    let mut pts = vec![Pos2::new(l, front.top())];
+    corner(&mut pts, Pos2::new(l + rad, top + rad), rad, 180.0);
+    corner(&mut pts, Pos2::new(right - rad, top + rad), rad, 270.0);
+    corner(&mut pts, Pos2::new(right - rad, bottom - rad), rad, 0.0);
+    p.add(egui::Shape::line(pts.clone(), Stroke::new(GLYPH, c)));
+    p.circle_filled(pts[0], GLYPH / 2.0, c);
+    p.circle_filled(pts[pts.len() - 1], GLYPH / 2.0, c);
+}
+
+/// A quarter circle's points, clockwise on screen from `from` degrees.
+fn corner(pts: &mut Vec<Pos2>, centre: Pos2, rad: f32, from: f32) {
+    for k in 0..=6 {
+        let a = (from + 90.0 * k as f32 / 6.0).to_radians();
+        pts.push(centre + vec2(a.cos(), a.sin()) * rad);
     }
 }
 

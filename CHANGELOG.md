@@ -5,7 +5,8 @@
 ### New
 - **Opentern's own title bar on Windows and Linux.** The system's title bar is gone: the workspace tabs row takes its place, with minimize, maximize and close at its right. Drag its empty part to move the window, double-click it to maximize, and drag the window's edges to resize. Prefer the system's? Settings → General → Window → Use the system's title bar (for this computer). macOS is unchanged. Thanks to the reporter of issue #63.
 - **The overview, multi-chart view, layouts, fullscreen, snapshot and Settings buttons are back at the right of the top toolbar**, leaving the tab row to the workspaces. The "Select layout" button is now called "Multi-chart view".
-- **Chart margins.** In Chart settings → Canvas, set the top and bottom space as percentages of pane height and the space to the right of the latest candle in bars.
+- **Chart margins, as on TradingView.** Chart settings → Canvas has Top and Bottom (the space above and below the prices, as a share of the pane's height) and Right (how many empty bars to leave after the latest candle). The chart follows as you type, Cancel puts it back, and layouts and chart templates keep them. The right side now starts at 10 empty bars instead of 6. Thanks to the author of pull request #65.
+- **Two years of empty chart ahead.** Scroll past the latest candle into about two years of empty space to draw in, with its dates on the time axis. The price scale holds still out there instead of jumping.
 - **Open a watchlist symbol in a new workspace.** Right-click a row and pick Open in new workspace, or drag the row onto the workspace tabs: its chart opens in a new tab at the end of the row, and the chart you were on stays as it was. While you drag, the symbol rides along under the pointer, and the tabs show where the new one will go. Thanks to the author of pull request #54.
 - **Copy a position's prices.** In a Long or Short position's panel, the button right of Entry, Take profit and Stop loss copies that price as shown (its tooltip says which), ready to paste into your broker; it turns into a check once copied. Thanks to the author of pull request #56.
 
@@ -36,7 +37,7 @@
 - **Indicator and script alerts keep their interval.** Switching the chart to another interval no longer makes an alert set on 1 hour check the indicator's 5-minute values: it keeps checking its own interval in the background. A Python script's alert, which only the chart can run, pauses until the chart is back on its interval, and says so. Thanks to the reporter of issue #52.
 - **Alpaca charts load all the history they ask for** with extended hours off. Before, they got well under half, since pre- and after-hours bars were dropped after counting. Thanks to the reporter of issue #52.
 - **A computer clock running a little behind no longer reloads charts from scratch.** The saved bars looked billions of bars old, so they were thrown away and downloaded again on every load. Thanks to the reporter of issue #52.
-- **Interval names and line styles are translated in settings.** An indicator's settings showed Seconds, Minutes and the other intervals on its Visibility tab, and Solid, Dashed and Dotted in the line style menus (an indicator's levels, the crosshair in chart settings), in English in every language.
+- **More of the app shows in your language.** An indicator's Visibility tab (Seconds, Minutes and the other intervals), the line style menus (an indicator's levels, the crosshair in chart settings), the paper Orders table's order types, a paper account's "Each symbol's own" currency and the Strategy Lab's preset symbol lists were in English in every language. Thanks to the author of pull request #64.
 
 ## 0.3.18 (2026-12-07)
 
