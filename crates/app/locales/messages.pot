@@ -852,6 +852,70 @@ msgstr ""
 msgid "Binance has no {0} bars"
 msgstr ""
 
+msgid "Biquote"
+msgstr ""
+
+msgid "Biquote REST · Bid {bid_s} / Ask {ask_s}"
+msgstr ""
+
+#, message
+msgid "Biquote SignalR error: {err}."
+msgstr ""
+
+#, message
+msgid "Biquote SignalR negotiate failed."
+msgstr ""
+
+#, message
+msgid "{0} is not a New York-session timeframe."
+msgstr ""
+
+msgid "Biquote SignalR · Bid {bid_s} / Ask {ask_s}"
+msgstr ""
+
+#, message
+msgid "Biquote answered with an error ({c})."
+msgstr ""
+
+#, message
+msgid "Biquote has no data for this symbol."
+msgstr ""
+
+#, message
+msgid "Biquote has no data for {0}."
+msgstr ""
+
+#, message
+msgid "Biquote has no {0} bars"
+msgstr ""
+
+#, message
+msgid "Biquote is limiting requests. Trying again shortly."
+msgstr ""
+
+#, message
+msgid "Biquote market data is temporarily unavailable."
+msgstr ""
+
+#, message
+msgid "Biquote returned no quote for {ticker}."
+msgstr ""
+
+#, message
+msgid "Biquote returned no valid bars."
+msgstr ""
+
+msgid "Biquote · forex and gold"
+msgstr ""
+
+#, message
+msgid "Biquote: unexpected symbol list."
+msgstr ""
+
+#, message
+msgid "Biquote: {msg}."
+msgstr ""
+
 msgid "Black Consciousness Day"
 msgstr ""
 
@@ -1436,6 +1500,9 @@ msgstr ""
 msgid "Confirm inputs"
 msgstr ""
 
+msgid "Connected · SignalR"
+msgstr ""
+
 msgid "Connecting"
 msgstr ""
 
@@ -1443,6 +1510,9 @@ msgid "Connecting directly until it's back. Check that it's running, or set a pr
 msgstr ""
 
 msgid "Connecting to {name}"
+msgstr ""
+
+msgid "Connecting…"
 msgstr ""
 
 msgid "Connection dropped, trying again"
@@ -1718,7 +1788,7 @@ msgstr ""
 msgid "Crypto"
 msgstr ""
 
-msgid "Crypto (Binance, Bybit, OKX, Coinbase, Kraken) and Yahoo need nothing. Add a key to use a source that needs an account. Keys stay in your system keychain."
+msgid "Crypto (Binance, Bybit, OKX, Coinbase, Kraken), Biquote (forex, gold) and Yahoo need nothing. Add a key to use a source that needs an account. Keys stay in your system keychain."
 msgstr ""
 
 msgid "Crypto majors"
@@ -1832,6 +1902,12 @@ msgstr ""
 msgid "Defaults  {0}"
 msgstr ""
 
+msgid "Delayed"
+msgstr ""
+
+msgid "Delayed Biquote quote ({age_s} old) · Bid {bid_s} / Ask {ask_s}"
+msgstr ""
+
 msgid "Delayed {min} min"
 msgstr ""
 
@@ -1908,6 +1984,9 @@ msgid "Difference"
 msgstr ""
 
 msgid "Directional Movement Index"
+msgstr ""
+
+msgid "Disabled"
 msgstr ""
 
 msgid "Display cumulative volume"
@@ -2346,6 +2425,9 @@ msgstr ""
 msgid "Extra high"
 msgstr ""
 
+msgid "FX: pairs"
+msgstr ""
+
 msgid "Factor"
 msgstr ""
 
@@ -2489,10 +2571,16 @@ msgstr ""
 msgid "Free float"
 msgstr ""
 
+msgid "Free real-time forex and spot gold via biquote.io (SignalR). No API key needed. Use symbols like BIQUOTE:EURUSD or BIQUOTE:XAUUSD."
+msgstr ""
+
 msgid "Free real-time prices (IEX). Keys: app.alpaca.markets → API keys."
 msgstr ""
 
 msgid "Free-float market cap"
+msgstr ""
+
+msgid "Fresh"
 msgstr ""
 
 msgid "Fri"
@@ -3513,6 +3601,9 @@ msgstr ""
 msgid "Market caps didn't load, so every tile is the same size"
 msgstr ""
 
+msgid "Market closed · last Biquote quote {age_s} ago · Bid {bid_s} / Ask {ask_s}"
+msgstr ""
+
 msgid "Market closed{when}"
 msgstr ""
 
@@ -3973,6 +4064,9 @@ msgstr ""
 
 #, message
 msgid "No company fundamentals for this market."
+msgstr ""
+
+msgid "No current Biquote quote. Cached bars may be delayed."
 msgstr ""
 
 msgid "No daily history for this symbol."
@@ -5014,6 +5108,9 @@ msgstr ""
 msgid "Read {0}"
 msgstr ""
 
+msgid "Ready (no key needed)"
+msgstr ""
+
 msgid "Real-time Indian prices with an Upstox account. Make an app at upstox.com/developer and paste its access token (it lasts until the next morning)."
 msgstr ""
 
@@ -5044,6 +5141,9 @@ msgid "Receiving from {peer}"
 msgstr ""
 
 msgid "Reconnecting"
+msgstr ""
+
+msgid "Reconnecting…"
 msgstr ""
 
 msgid "Rectangle"
@@ -6748,6 +6848,10 @@ msgstr ""
 msgid "Undo"
 msgstr ""
 
+#, message
+msgid "Unexpected reply from Biquote: {e}."
+msgstr ""
+
 msgid "Union Budget session"
 msgstr ""
 
@@ -6862,6 +6966,9 @@ msgid "Upstox: no quote for this symbol."
 msgstr ""
 
 msgid "Uptrend Highlighter"
+msgstr ""
+
+msgid "Use Biquote"
 msgstr ""
 
 msgid "Use Exponential MA"
@@ -7238,6 +7345,9 @@ msgid "Xetra"
 msgstr ""
 
 msgid "YTD"
+msgstr ""
+
+msgid "Yahoo Finance"
 msgstr ""
 
 #, message

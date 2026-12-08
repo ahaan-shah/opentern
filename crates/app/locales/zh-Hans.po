@@ -852,6 +852,70 @@ msgstr "最近{win}内新增 (+) 或撤销 (−) 的买单"
 msgid "Binance has no {0} bars"
 msgstr "Binance 没有 {0} K 线"
 
+msgid "Biquote"
+msgstr "Biquote"
+
+msgid "Biquote REST · Bid {bid_s} / Ask {ask_s}"
+msgstr "Biquote REST · 买价 {bid_s} / 卖价 {ask_s}"
+
+#, message
+msgid "Biquote SignalR error: {err}."
+msgstr "Biquote SignalR 错误：{err}。"
+
+#, message
+msgid "Biquote SignalR negotiate failed."
+msgstr "Biquote SignalR 协商失败。"
+
+#, message
+msgid "{0} is not a New York-session timeframe."
+msgstr "{0} 不是纽约时段周期。"
+
+msgid "Biquote SignalR · Bid {bid_s} / Ask {ask_s}"
+msgstr "Biquote SignalR · 买价 {bid_s} / 卖价 {ask_s}"
+
+#, message
+msgid "Biquote answered with an error ({c})."
+msgstr "Biquote 返回错误 ({c})。"
+
+#, message
+msgid "Biquote has no data for this symbol."
+msgstr "Biquote 没有此品种的数据。"
+
+#, message
+msgid "Biquote has no data for {0}."
+msgstr "Biquote 没有 {0} 的数据。"
+
+#, message
+msgid "Biquote has no {0} bars"
+msgstr "Biquote 没有 {0} 周期的 K 线"
+
+#, message
+msgid "Biquote is limiting requests. Trying again shortly."
+msgstr "Biquote 正在限制请求，稍后重试。"
+
+#, message
+msgid "Biquote market data is temporarily unavailable."
+msgstr "Biquote 市场数据暂时不可用。"
+
+#, message
+msgid "Biquote returned no quote for {ticker}."
+msgstr "Biquote 未返回 {ticker} 的报价。"
+
+#, message
+msgid "Biquote returned no valid bars."
+msgstr "Biquote 未返回有效的 K 线。"
+
+msgid "Biquote · forex and gold"
+msgstr "Biquote · 外汇与黄金"
+
+#, message
+msgid "Biquote: unexpected symbol list."
+msgstr "Biquote：符号列表格式异常。"
+
+#, message
+msgid "Biquote: {msg}."
+msgstr "Biquote：{msg}。"
+
 msgid "Black Consciousness Day"
 msgstr "黑人觉醒日"
 
@@ -1436,6 +1500,9 @@ msgstr "脚本编辑器中的自动补全"
 msgid "Confirm inputs"
 msgstr "确认输入"
 
+msgid "Connected · SignalR"
+msgstr "已连接 · SignalR"
+
 msgid "Connecting"
 msgstr "连接中"
 
@@ -1444,6 +1511,9 @@ msgstr "恢复之前将直接连接。请检查它是否在运行，或在 设�
 
 msgid "Connecting to {name}"
 msgstr "正在连接 {name}"
+
+msgid "Connecting…"
+msgstr "正在连接…"
 
 msgid "Connection dropped, trying again"
 msgstr "连接已中断，正在重试"
@@ -1718,8 +1788,8 @@ msgstr "上穿"
 msgid "Crypto"
 msgstr "加密货币"
 
-msgid "Crypto (Binance, Bybit, OKX, Coinbase, Kraken) and Yahoo need nothing. Add a key to use a source that needs an account. Keys stay in your system keychain."
-msgstr "加密货币（Binance、Bybit、OKX、Coinbase、Kraken）和 Yahoo 无需设置。要使用需要账户的数据源，请添加密钥。密钥保存在系统钥匙串中。"
+msgid "Crypto (Binance, Bybit, OKX, Coinbase, Kraken), Biquote (forex, gold) and Yahoo need nothing. Add a key to use a source that needs an account. Keys stay in your system keychain."
+msgstr "加密货币 (Binance、Bybit、OKX、Coinbase、Kraken)、Biquote (外汇、黄金) 和 Yahoo 无需密钥。添加密钥以使用需要账户的数据源。密钥保存在系统钥匙串中。"
 
 msgid "Crypto majors"
 msgstr "主流加密货币"
@@ -1832,6 +1902,12 @@ msgstr "默认外观"
 msgid "Defaults  {0}"
 msgstr "默认  {0}"
 
+msgid "Delayed"
+msgstr "延迟"
+
+msgid "Delayed Biquote quote ({age_s} old) · Bid {bid_s} / Ask {ask_s}"
+msgstr "Biquote 报价已延迟 ({age_s} 前) · 买价 {bid_s} / 卖价 {ask_s}"
+
 msgid "Delayed {min} min"
 msgstr "延迟 {min} 分钟"
 
@@ -1909,6 +1985,9 @@ msgstr "差值"
 
 msgid "Directional Movement Index"
 msgstr "趋向指标 (DMI)"
+
+msgid "Disabled"
+msgstr "已禁用"
 
 msgid "Display cumulative volume"
 msgstr "显示累计成交量"
@@ -2346,6 +2425,9 @@ msgstr "延长交易时段"
 msgid "Extra high"
 msgstr "超高"
 
+msgid "FX: pairs"
+msgstr "外汇货币对"
+
 msgid "Factor"
 msgstr "系数"
 
@@ -2489,11 +2571,17 @@ msgstr "法兰克福"
 msgid "Free float"
 msgstr "自由流通"
 
+msgid "Free real-time forex and spot gold via biquote.io (SignalR). No API key needed. Use symbols like BIQUOTE:EURUSD or BIQUOTE:XAUUSD."
+msgstr "通过 biquote.io (SignalR) 免费获取实时外汇和现货黄金报价，无需 API 密钥。使用 BIQUOTE:EURUSD 或 BIQUOTE:XAUUSD 等符号。"
+
 msgid "Free real-time prices (IEX). Keys: app.alpaca.markets → API keys."
 msgstr "免费实时价格 (IEX)。密钥：app.alpaca.markets → API keys。"
 
 msgid "Free-float market cap"
 msgstr "自由流通市值"
+
+msgid "Fresh"
+msgstr "实时"
 
 msgid "Fri"
 msgstr "周五"
@@ -3513,6 +3601,9 @@ msgstr "市值"
 msgid "Market caps didn't load, so every tile is the same size"
 msgstr "市值未能加载，因此所有方块大小相同"
 
+msgid "Market closed · last Biquote quote {age_s} ago · Bid {bid_s} / Ask {ask_s}"
+msgstr "市场已关闭 · Biquote 上次报价于 {age_s} 前 · 买价 {bid_s} / 卖价 {ask_s}"
+
 msgid "Market closed{when}"
 msgstr "休市{when}"
 
@@ -3974,6 +4065,9 @@ msgstr "这次未收到币价，请一分钟后重试。"
 #, message
 msgid "No company fundamentals for this market."
 msgstr "此市场没有公司基本面数据。"
+
+msgid "No current Biquote quote. Cached bars may be delayed."
+msgstr "暂无 Biquote 最新报价。缓存的 K 线可能存在延迟。"
 
 msgid "No daily history for this symbol."
 msgstr "此品种没有日线历史。"
@@ -5014,6 +5108,9 @@ msgstr "读取成交"
 msgid "Read {0}"
 msgstr "读取 {0}"
 
+msgid "Ready (no key needed)"
+msgstr "就绪 (无需密钥)"
+
 msgid "Real-time Indian prices with an Upstox account. Make an app at upstox.com/developer and paste its access token (it lasts until the next morning)."
 msgstr "使用 Upstox 账户获取印度实时价格。在 upstox.com/developer 创建应用并粘贴访问令牌（有效期至次日早晨）。"
 
@@ -5045,6 +5142,9 @@ msgstr "正在从 {peer} 接收"
 
 msgid "Reconnecting"
 msgstr "重新连接中"
+
+msgid "Reconnecting…"
+msgstr "正在重新连接…"
 
 msgid "Rectangle"
 msgstr "矩形"
@@ -6748,6 +6848,10 @@ msgstr "Ultra"
 msgid "Undo"
 msgstr "撤销"
 
+#, message
+msgid "Unexpected reply from Biquote: {e}."
+msgstr "Biquote 返回意外响应：{e}。"
+
 msgid "Union Budget session"
 msgstr "联邦预算特别时段"
 
@@ -6863,6 +6967,9 @@ msgstr "Upstox：此品种没有报价。"
 
 msgid "Uptrend Highlighter"
 msgstr "上升趋势高亮"
+
+msgid "Use Biquote"
+msgstr "使用 Biquote"
 
 msgid "Use Exponential MA"
 msgstr "使用指数均线"
@@ -7239,6 +7346,9 @@ msgstr ""
 
 msgid "YTD"
 msgstr "年初至今"
+
+msgid "Yahoo Finance"
+msgstr "Yahoo Finance"
 
 #, message
 msgid "Yahoo answered with an error ({c})."

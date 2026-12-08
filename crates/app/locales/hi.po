@@ -852,6 +852,70 @@ msgstr "पिछले {win} में जोड़ी (+) या हटाई 
 msgid "Binance has no {0} bars"
 msgstr "Binance के पास {0} बार नहीं हैं"
 
+msgid "Biquote"
+msgstr "Biquote"
+
+msgid "Biquote REST · Bid {bid_s} / Ask {ask_s}"
+msgstr "Biquote REST · बोली {bid_s} / माँग {ask_s}"
+
+#, message
+msgid "Biquote SignalR error: {err}."
+msgstr "Biquote SignalR त्रुटि: {err}।"
+
+#, message
+msgid "Biquote SignalR negotiate failed."
+msgstr "Biquote SignalR वार्ता विफल हुई।"
+
+#, message
+msgid "{0} is not a New York-session timeframe."
+msgstr "{0} न्यूयॉर्क सत्र अंतराल नहीं है।"
+
+msgid "Biquote SignalR · Bid {bid_s} / Ask {ask_s}"
+msgstr "Biquote SignalR · बोली {bid_s} / माँग {ask_s}"
+
+#, message
+msgid "Biquote answered with an error ({c})."
+msgstr "Biquote ने त्रुटि के साथ जवाब दिया ({c})।"
+
+#, message
+msgid "Biquote has no data for this symbol."
+msgstr "Biquote के पास इस प्रतीक का डेटा नहीं है।"
+
+#, message
+msgid "Biquote has no data for {0}."
+msgstr "Biquote के पास {0} का डेटा नहीं है।"
+
+#, message
+msgid "Biquote has no {0} bars"
+msgstr "Biquote के पास {0} बार नहीं हैं"
+
+#, message
+msgid "Biquote is limiting requests. Trying again shortly."
+msgstr "Biquote अनुरोध सीमित कर रहा है। थोड़ी देर में फिर प्रयास होगा।"
+
+#, message
+msgid "Biquote market data is temporarily unavailable."
+msgstr "Biquote का बाज़ार डेटा अभी उपलब्ध नहीं है।"
+
+#, message
+msgid "Biquote returned no quote for {ticker}."
+msgstr "Biquote ने {ticker} के लिए कोई भाव नहीं दिया।"
+
+#, message
+msgid "Biquote returned no valid bars."
+msgstr "Biquote ने कोई मान्य बार नहीं दिया।"
+
+msgid "Biquote · forex and gold"
+msgstr "Biquote · फ़ॉरेक्स और सोना"
+
+#, message
+msgid "Biquote: unexpected symbol list."
+msgstr "Biquote: प्रतीकों की अप्रत्याशित सूची।"
+
+#, message
+msgid "Biquote: {msg}."
+msgstr "Biquote: {msg}।"
+
 msgid "Black Consciousness Day"
 msgstr "अश्वेत चेतना दिवस"
 
@@ -1436,6 +1500,9 @@ msgstr "स्क्रिप्ट एडिटर में कम्प्ल
 msgid "Confirm inputs"
 msgstr "इनपुट की पुष्टि करें"
 
+msgid "Connected · SignalR"
+msgstr "जुड़ा हुआ · SignalR"
+
 msgid "Connecting"
 msgstr "जुड़ रहा है"
 
@@ -1444,6 +1511,9 @@ msgstr "उसके लौटने तक सीधे जुड़ रहे 
 
 msgid "Connecting to {name}"
 msgstr "{name} से जुड़ रहा है"
+
+msgid "Connecting…"
+msgstr "कनेक्ट हो रहा है…"
 
 msgid "Connection dropped, trying again"
 msgstr "कनेक्शन टूट गया, फिर से कोशिश हो रही है"
@@ -1718,8 +1788,8 @@ msgstr "ऊपर पार करे"
 msgid "Crypto"
 msgstr "क्रिप्टो"
 
-msgid "Crypto (Binance, Bybit, OKX, Coinbase, Kraken) and Yahoo need nothing. Add a key to use a source that needs an account. Keys stay in your system keychain."
-msgstr "क्रिप्टो (Binance, Bybit, OKX, Coinbase, Kraken) और Yahoo के लिए कुछ नहीं चाहिए। खाते वाले स्रोत के लिए कुंजी जोड़ें। कुंजियाँ सिस्टम कीचेन में रहती हैं।"
+msgid "Crypto (Binance, Bybit, OKX, Coinbase, Kraken), Biquote (forex, gold) and Yahoo need nothing. Add a key to use a source that needs an account. Keys stay in your system keychain."
+msgstr "क्रिप्टो (Binance, Bybit, OKX, Coinbase, Kraken), Biquote (फ़ॉरेक्स, सोना) और Yahoo को कुंजी की ज़रूरत नहीं है। खाता-आधारित स्रोत के लिए कुंजी जोड़ें। कुंजियाँ आपके सिस्टम के कीचेन में रहती हैं।"
 
 msgid "Crypto majors"
 msgstr "प्रमुख क्रिप्टो"
@@ -1832,6 +1902,12 @@ msgstr "डिफ़ॉल्ट रूप"
 msgid "Defaults  {0}"
 msgstr "डिफ़ॉल्ट  {0}"
 
+msgid "Delayed"
+msgstr "विलंबित"
+
+msgid "Delayed Biquote quote ({age_s} old) · Bid {bid_s} / Ask {ask_s}"
+msgstr "Biquote का विलंबित भाव ({age_s} पुराना) · बोली {bid_s} / माँग {ask_s}"
+
 msgid "Delayed {min} min"
 msgstr "{min} मिनट की देरी"
 
@@ -1909,6 +1985,9 @@ msgstr "अंतर"
 
 msgid "Directional Movement Index"
 msgstr "दिशात्मक गति सूचकांक"
+
+msgid "Disabled"
+msgstr "अक्षम"
 
 msgid "Display cumulative volume"
 msgstr "संचयी वॉल्यूम दिखाएँ"
@@ -2346,6 +2425,9 @@ msgstr "विस्तारित ट्रेडिंग घंटे"
 msgid "Extra high"
 msgstr "बहुत अधिक"
 
+msgid "FX: pairs"
+msgstr "FX: जोड़ियाँ"
+
 msgid "Factor"
 msgstr "फ़ैक्टर"
 
@@ -2489,11 +2571,17 @@ msgstr "फ़्रैंकफ़र्ट"
 msgid "Free float"
 msgstr "फ़्री फ़्लोट"
 
+msgid "Free real-time forex and spot gold via biquote.io (SignalR). No API key needed. Use symbols like BIQUOTE:EURUSD or BIQUOTE:XAUUSD."
+msgstr "biquote.io (SignalR) से मुफ़्त रीयल-टाइम फ़ॉरेक्स और स्पॉट गोल्ड। API कुंजी की ज़रूरत नहीं। BIQUOTE:EURUSD या BIQUOTE:XAUUSD जैसे प्रतीक इस्तेमाल करें।"
+
 msgid "Free real-time prices (IEX). Keys: app.alpaca.markets → API keys."
 msgstr "मुफ़्त रियल-टाइम भाव (IEX)। कुंजियाँ: app.alpaca.markets → API keys।"
 
 msgid "Free-float market cap"
 msgstr "फ़्री-फ़्लोट मार्केट कैप"
+
+msgid "Fresh"
+msgstr "ताज़ा"
 
 msgid "Fri"
 msgstr "शुक्र"
@@ -3513,6 +3601,9 @@ msgstr "मार्केट कैप"
 msgid "Market caps didn't load, so every tile is the same size"
 msgstr "मार्केट कैप लोड नहीं हुए, इसलिए सभी टाइल समान आकार की हैं"
 
+msgid "Market closed · last Biquote quote {age_s} ago · Bid {bid_s} / Ask {ask_s}"
+msgstr "बाज़ार बंद · Biquote का पिछला भाव {age_s} पहले · बोली {bid_s} / माँग {ask_s}"
+
 msgid "Market closed{when}"
 msgstr "बाज़ार बंद{when}"
 
@@ -3974,6 +4065,9 @@ msgstr "इस बार कॉइन भाव नहीं आए। एक �
 #, message
 msgid "No company fundamentals for this market."
 msgstr "इस बाज़ार के लिए कंपनी फ़ंडामेंटल नहीं हैं।"
+
+msgid "No current Biquote quote. Cached bars may be delayed."
+msgstr "Biquote का मौजूदा भाव उपलब्ध नहीं है। कैश किए गए बार में देरी हो सकती है।"
 
 msgid "No daily history for this symbol."
 msgstr "इस सिंबल का दैनिक इतिहास नहीं है।"
@@ -5014,6 +5108,9 @@ msgstr "ट्रेड पढ़ें"
 msgid "Read {0}"
 msgstr "{0} पढ़ें"
 
+msgid "Ready (no key needed)"
+msgstr "तैयार (कुंजी की ज़रूरत नहीं)"
+
 msgid "Real-time Indian prices with an Upstox account. Make an app at upstox.com/developer and paste its access token (it lasts until the next morning)."
 msgstr "Upstox खाते से भारतीय रियल-टाइम भाव। upstox.com/developer पर ऐप बनाकर उसका एक्सेस टोकन पेस्ट करें (अगली सुबह तक चलता है)।"
 
@@ -5045,6 +5142,9 @@ msgstr "{peer} से प्राप्त हो रहा है"
 
 msgid "Reconnecting"
 msgstr "फिर से जुड़ रहा है"
+
+msgid "Reconnecting…"
+msgstr "फिर से कनेक्ट हो रहा है…"
 
 msgid "Rectangle"
 msgstr "आयत"
@@ -6748,6 +6848,10 @@ msgstr "अल्ट्रा"
 msgid "Undo"
 msgstr "पूर्ववत करें"
 
+#, message
+msgid "Unexpected reply from Biquote: {e}."
+msgstr "Biquote से अप्रत्याशित जवाब: {e}।"
+
 msgid "Union Budget session"
 msgstr "केंद्रीय बजट सत्र"
 
@@ -6863,6 +6967,9 @@ msgstr "Upstox: इस सिंबल का भाव नहीं है।"
 
 msgid "Uptrend Highlighter"
 msgstr "अपट्रेंड हाइलाइटर"
+
+msgid "Use Biquote"
+msgstr "Biquote इस्तेमाल करें"
 
 msgid "Use Exponential MA"
 msgstr "एक्सपोनेंशियल MA इस्तेमाल करें"
@@ -7239,6 +7346,9 @@ msgstr ""
 
 msgid "YTD"
 msgstr "वर्ष से अब तक"
+
+msgid "Yahoo Finance"
+msgstr "Yahoo Finance"
 
 #, message
 msgid "Yahoo answered with an error ({c})."

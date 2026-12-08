@@ -852,6 +852,70 @@ msgstr "直近{win}に追加 (+) または取り消し (−) された買い注�
 msgid "Binance has no {0} bars"
 msgstr "Binanceに{0}足はありません"
 
+msgid "Biquote"
+msgstr "Biquote"
+
+msgid "Biquote REST · Bid {bid_s} / Ask {ask_s}"
+msgstr "Biquote REST · 買値 {bid_s} / 売値 {ask_s}"
+
+#, message
+msgid "Biquote SignalR error: {err}."
+msgstr "Biquote SignalR エラー: {err}。"
+
+#, message
+msgid "Biquote SignalR negotiate failed."
+msgstr "Biquote SignalR のネゴシエーションに失敗しました。"
+
+#, message
+msgid "{0} is not a New York-session timeframe."
+msgstr "{0} はニューヨークセッションの時間足ではありません。"
+
+msgid "Biquote SignalR · Bid {bid_s} / Ask {ask_s}"
+msgstr "Biquote SignalR · 買値 {bid_s} / 売値 {ask_s}"
+
+#, message
+msgid "Biquote answered with an error ({c})."
+msgstr "Biquote がエラーを返しました ({c})。"
+
+#, message
+msgid "Biquote has no data for this symbol."
+msgstr "Biquote にこのシンボルのデータはありません。"
+
+#, message
+msgid "Biquote has no data for {0}."
+msgstr "Biquote に {0} のデータはありません。"
+
+#, message
+msgid "Biquote has no {0} bars"
+msgstr "Biquote に {0} のバーはありません"
+
+#, message
+msgid "Biquote is limiting requests. Trying again shortly."
+msgstr "Biquote がリクエストを制限しています。まもなく再試行します。"
+
+#, message
+msgid "Biquote market data is temporarily unavailable."
+msgstr "Biquote の市場データは一時的に利用できません。"
+
+#, message
+msgid "Biquote returned no quote for {ticker}."
+msgstr "Biquote は {ticker} の価格を返しませんでした。"
+
+#, message
+msgid "Biquote returned no valid bars."
+msgstr "Biquote は有効なバーを返しませんでした。"
+
+msgid "Biquote · forex and gold"
+msgstr "Biquote · FX・金"
+
+#, message
+msgid "Biquote: unexpected symbol list."
+msgstr "Biquote: 予期しないシンボル一覧です。"
+
+#, message
+msgid "Biquote: {msg}."
+msgstr "Biquote: {msg}。"
+
 msgid "Black Consciousness Day"
 msgstr "黒人意識の日"
 
@@ -1436,6 +1500,9 @@ msgstr "スクリプトエディターの入力補完"
 msgid "Confirm inputs"
 msgstr "入力を確認"
 
+msgid "Connected · SignalR"
+msgstr "接続済み · SignalR"
+
 msgid "Connecting"
 msgstr "接続中"
 
@@ -1444,6 +1511,9 @@ msgstr "復旧するまで直接接続します。起動しているか確認す
 
 msgid "Connecting to {name}"
 msgstr "{name} に接続中"
+
+msgid "Connecting…"
+msgstr "接続中…"
 
 msgid "Connection dropped, trying again"
 msgstr "接続が切れました。もう一度試しています"
@@ -1718,8 +1788,8 @@ msgstr "上に交差"
 msgid "Crypto"
 msgstr "暗号資産"
 
-msgid "Crypto (Binance, Bybit, OKX, Coinbase, Kraken) and Yahoo need nothing. Add a key to use a source that needs an account. Keys stay in your system keychain."
-msgstr "暗号資産(Binance、Bybit、OKX、Coinbase、Kraken)とYahooは設定不要です。口座が必要なデータ元を使うにはキーを追加します。キーはシステムのキーチェーンに保存されます。"
+msgid "Crypto (Binance, Bybit, OKX, Coinbase, Kraken), Biquote (forex, gold) and Yahoo need nothing. Add a key to use a source that needs an account. Keys stay in your system keychain."
+msgstr "暗号資産 (Binance、Bybit、OKX、Coinbase、Kraken)、Biquote (FX、金)、Yahoo はキー不要です。アカウントが必要なデータソースにはキーを追加してください。キーはシステムのキーチェーンに保存されます。"
 
 msgid "Crypto majors"
 msgstr "主要な暗号資産"
@@ -1832,6 +1902,12 @@ msgstr "既定の見た目"
 msgid "Defaults  {0}"
 msgstr "既定  {0}"
 
+msgid "Delayed"
+msgstr "遅延"
+
+msgid "Delayed Biquote quote ({age_s} old) · Bid {bid_s} / Ask {ask_s}"
+msgstr "Biquote の遅延価格 ({age_s} 前) · 買値 {bid_s} / 売値 {ask_s}"
+
 msgid "Delayed {min} min"
 msgstr "{min}分遅延"
 
@@ -1909,6 +1985,9 @@ msgstr "差"
 
 msgid "Directional Movement Index"
 msgstr "方向性指数 (DMI)"
+
+msgid "Disabled"
+msgstr "無効"
 
 msgid "Display cumulative volume"
 msgstr "累積出来高を表示"
@@ -2346,6 +2425,9 @@ msgstr "時間外取引"
 msgid "Extra high"
 msgstr "最高"
 
+msgid "FX: pairs"
+msgstr "FX ペア"
+
 msgid "Factor"
 msgstr "係数"
 
@@ -2489,11 +2571,17 @@ msgstr "フランクフルト"
 msgid "Free float"
 msgstr "浮動株"
 
+msgid "Free real-time forex and spot gold via biquote.io (SignalR). No API key needed. Use symbols like BIQUOTE:EURUSD or BIQUOTE:XAUUSD."
+msgstr "biquote.io (SignalR) による無料のリアルタイム FX・スポット金です。API キーは不要です。BIQUOTE:EURUSD や BIQUOTE:XAUUSD のようなシンボルを使用します。"
+
 msgid "Free real-time prices (IEX). Keys: app.alpaca.markets → API keys."
 msgstr "無料のリアルタイム価格 (IEX)。キー: app.alpaca.markets → API keys。"
 
 msgid "Free-float market cap"
 msgstr "浮動株時価総額"
+
+msgid "Fresh"
+msgstr "最新"
 
 msgid "Fri"
 msgstr "金"
@@ -3513,6 +3601,9 @@ msgstr "時価総額"
 msgid "Market caps didn't load, so every tile is the same size"
 msgstr "時価総額を読み込めなかったため、すべて同じ大きさです"
 
+msgid "Market closed · last Biquote quote {age_s} ago · Bid {bid_s} / Ask {ask_s}"
+msgstr "市場休場 · Biquote の最終価格 {age_s} 前 · 買値 {bid_s} / 売値 {ask_s}"
+
 msgid "Market closed{when}"
 msgstr "市場は閉場{when}"
 
@@ -3974,6 +4065,9 @@ msgstr "今回はコインの価格が届きませんでした。1分後にお�
 #, message
 msgid "No company fundamentals for this market."
 msgstr "この市場の企業ファンダメンタルズはありません。"
+
+msgid "No current Biquote quote. Cached bars may be delayed."
+msgstr "現在の Biquote 価格はありません。キャッシュされたバーは遅延している可能性があります。"
 
 msgid "No daily history for this symbol."
 msgstr "この銘柄の日足履歴はありません。"
@@ -5014,6 +5108,9 @@ msgstr "約定を読む"
 msgid "Read {0}"
 msgstr "{0}を読む"
 
+msgid "Ready (no key needed)"
+msgstr "準備完了 (キー不要)"
+
 msgid "Real-time Indian prices with an Upstox account. Make an app at upstox.com/developer and paste its access token (it lasts until the next morning)."
 msgstr "Upstox口座によるインドのリアルタイム価格。upstox.com/developer でアプリを作り、アクセストークンを貼り付けます(翌朝まで有効)。"
 
@@ -5045,6 +5142,9 @@ msgstr "{peer}から受信中"
 
 msgid "Reconnecting"
 msgstr "再接続中"
+
+msgid "Reconnecting…"
+msgstr "再接続中…"
 
 msgid "Rectangle"
 msgstr "長方形"
@@ -6748,6 +6848,10 @@ msgstr "ウルトラ"
 msgid "Undo"
 msgstr "元に戻す"
 
+#, message
+msgid "Unexpected reply from Biquote: {e}."
+msgstr "Biquote からの予期しない応答: {e}。"
+
 msgid "Union Budget session"
 msgstr "連邦予算セッション"
 
@@ -6863,6 +6967,9 @@ msgstr "Upstox: この銘柄の気配がありません。"
 
 msgid "Uptrend Highlighter"
 msgstr "上昇トレンドの強調"
+
+msgid "Use Biquote"
+msgstr "Biquote を使用"
 
 msgid "Use Exponential MA"
 msgstr "指数MAを使う"
@@ -7239,6 +7346,9 @@ msgstr ""
 
 msgid "YTD"
 msgstr "年初来"
+
+msgid "Yahoo Finance"
+msgstr "Yahoo Finance"
 
 #, message
 msgid "Yahoo answered with an error ({c})."

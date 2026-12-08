@@ -852,6 +852,70 @@ msgstr "Биды, добавленные (+) или снятые (−) за по
 msgid "Binance has no {0} bars"
 msgstr "У Binance нет баров {0}"
 
+msgid "Biquote"
+msgstr "Biquote"
+
+msgid "Biquote REST · Bid {bid_s} / Ask {ask_s}"
+msgstr "Biquote REST · Покупка {bid_s} / Продажа {ask_s}"
+
+#, message
+msgid "Biquote SignalR error: {err}."
+msgstr "Ошибка SignalR Biquote: {err}."
+
+#, message
+msgid "Biquote SignalR negotiate failed."
+msgstr "Не удалось согласовать SignalR с Biquote."
+
+#, message
+msgid "{0} is not a New York-session timeframe."
+msgstr "{0} — не интервал торговой сессии Нью-Йорка."
+
+msgid "Biquote SignalR · Bid {bid_s} / Ask {ask_s}"
+msgstr "Biquote SignalR · Покупка {bid_s} / Продажа {ask_s}"
+
+#, message
+msgid "Biquote answered with an error ({c})."
+msgstr "Biquote ответил с ошибкой ({c})."
+
+#, message
+msgid "Biquote has no data for this symbol."
+msgstr "У Biquote нет данных для этого символа."
+
+#, message
+msgid "Biquote has no data for {0}."
+msgstr "У Biquote нет данных для {0}."
+
+#, message
+msgid "Biquote has no {0} bars"
+msgstr "У Biquote нет баров {0}"
+
+#, message
+msgid "Biquote is limiting requests. Trying again shortly."
+msgstr "Biquote ограничивает запросы. Повторная попытка скоро."
+
+#, message
+msgid "Biquote market data is temporarily unavailable."
+msgstr "Рыночные данные Biquote временно недоступны."
+
+#, message
+msgid "Biquote returned no quote for {ticker}."
+msgstr "Biquote не вернул котировку для {ticker}."
+
+#, message
+msgid "Biquote returned no valid bars."
+msgstr "Biquote не вернул корректных баров."
+
+msgid "Biquote · forex and gold"
+msgstr "Biquote · форекс и золото"
+
+#, message
+msgid "Biquote: unexpected symbol list."
+msgstr "Biquote: неожиданный список символов."
+
+#, message
+msgid "Biquote: {msg}."
+msgstr "Biquote: {msg}."
+
 msgid "Black Consciousness Day"
 msgstr "День чёрного самосознания"
 
@@ -1436,6 +1500,9 @@ msgstr "Автодополнение в редакторе скриптов"
 msgid "Confirm inputs"
 msgstr "Подтвердить параметры"
 
+msgid "Connected · SignalR"
+msgstr "Подключено · SignalR"
+
 msgid "Connecting"
 msgstr "Подключение"
 
@@ -1444,6 +1511,9 @@ msgstr "Пока он не вернётся, подключение идёт н�
 
 msgid "Connecting to {name}"
 msgstr "Подключение к {name}"
+
+msgid "Connecting…"
+msgstr "Подключение…"
 
 msgid "Connection dropped, trying again"
 msgstr "Соединение прервалось, повторная попытка"
@@ -1718,8 +1788,8 @@ msgstr "Пересекает вверх"
 msgid "Crypto"
 msgstr "Крипто"
 
-msgid "Crypto (Binance, Bybit, OKX, Coinbase, Kraken) and Yahoo need nothing. Add a key to use a source that needs an account. Keys stay in your system keychain."
-msgstr "Крипто (Binance, Bybit, OKX, Coinbase, Kraken) и Yahoo работают без ключей. Добавьте ключ для источника, которому нужен счёт. Ключи хранятся в системной связке ключей."
+msgid "Crypto (Binance, Bybit, OKX, Coinbase, Kraken), Biquote (forex, gold) and Yahoo need nothing. Add a key to use a source that needs an account. Keys stay in your system keychain."
+msgstr "Криптовалюты (Binance, Bybit, OKX, Coinbase, Kraken), Biquote (форекс, золото) и Yahoo не требуют ключа. Добавьте ключ для источника, которому нужна учётная запись. Ключи хранятся в системном хранилище."
 
 msgid "Crypto majors"
 msgstr "Основные криптовалюты"
@@ -1832,6 +1902,12 @@ msgstr "Вид по умолчанию"
 msgid "Defaults  {0}"
 msgstr "Умолчания  {0}"
 
+msgid "Delayed"
+msgstr "Задержка"
+
+msgid "Delayed Biquote quote ({age_s} old) · Bid {bid_s} / Ask {ask_s}"
+msgstr "Запаздывающая котировка Biquote ({age_s} назад) · Покупка {bid_s} / Продажа {ask_s}"
+
 msgid "Delayed {min} min"
 msgstr "Задержка {min} мин"
 
@@ -1909,6 +1985,9 @@ msgstr "Разница"
 
 msgid "Directional Movement Index"
 msgstr "Индекс направленного движения"
+
+msgid "Disabled"
+msgstr "Отключено"
 
 msgid "Display cumulative volume"
 msgstr "Показывать накопленный объём"
@@ -2346,6 +2425,9 @@ msgstr "Расширенные торговые часы"
 msgid "Extra high"
 msgstr "Очень высокое"
 
+msgid "FX: pairs"
+msgstr "Пары FX"
+
 msgid "Factor"
 msgstr "Фактор"
 
@@ -2489,11 +2571,17 @@ msgstr "Франкфурт"
 msgid "Free float"
 msgstr "Free float"
 
+msgid "Free real-time forex and spot gold via biquote.io (SignalR). No API key needed. Use symbols like BIQUOTE:EURUSD or BIQUOTE:XAUUSD."
+msgstr "Бесплатные котировки форекса и спотового золота в реальном времени через biquote.io (SignalR). API-ключ не нужен. Используйте символы BIQUOTE:EURUSD или BIQUOTE:XAUUSD."
+
 msgid "Free real-time prices (IEX). Keys: app.alpaca.markets → API keys."
 msgstr "Бесплатные цены в реальном времени (IEX). Ключи: app.alpaca.markets → API keys."
 
 msgid "Free-float market cap"
 msgstr "Капитализация free float"
+
+msgid "Fresh"
+msgstr "Актуально"
 
 msgid "Fri"
 msgstr "пт"
@@ -3513,6 +3601,9 @@ msgstr "Капитализация"
 msgid "Market caps didn't load, so every tile is the same size"
 msgstr "Капитализация не загрузилась, поэтому все плитки одного размера"
 
+msgid "Market closed · last Biquote quote {age_s} ago · Bid {bid_s} / Ask {ask_s}"
+msgstr "Рынок закрыт · последняя котировка Biquote {age_s} назад · Покупка {bid_s} / Продажа {ask_s}"
+
 msgid "Market closed{when}"
 msgstr "Рынок закрыт{when}"
 
@@ -3974,6 +4065,9 @@ msgstr "Цены монет сейчас не пришли. Попробуйте
 #, message
 msgid "No company fundamentals for this market."
 msgstr "Для этого рынка нет фундаментальных данных."
+
+msgid "No current Biquote quote. Cached bars may be delayed."
+msgstr "Нет текущей котировки Biquote. Данные в кэше могут запаздывать."
 
 msgid "No daily history for this symbol."
 msgstr "Нет дневной истории по этому символу."
@@ -5014,6 +5108,9 @@ msgstr "Прочитать сделки"
 msgid "Read {0}"
 msgstr "Прочитать {0}"
 
+msgid "Ready (no key needed)"
+msgstr "Готово (ключ не нужен)"
+
 msgid "Real-time Indian prices with an Upstox account. Make an app at upstox.com/developer and paste its access token (it lasts until the next morning)."
 msgstr "Цены Индии в реальном времени со счётом Upstox. Создайте приложение на upstox.com/developer и вставьте его токен доступа (действует до следующего утра)."
 
@@ -5045,6 +5142,9 @@ msgstr "Получение от {peer}"
 
 msgid "Reconnecting"
 msgstr "Переподключение"
+
+msgid "Reconnecting…"
+msgstr "Повторное подключение…"
 
 msgid "Rectangle"
 msgstr "Прямоугольник"
@@ -6748,6 +6848,10 @@ msgstr "Ультра"
 msgid "Undo"
 msgstr "Отменить"
 
+#, message
+msgid "Unexpected reply from Biquote: {e}."
+msgstr "Неожиданный ответ Biquote: {e}."
+
 msgid "Union Budget session"
 msgstr "Сессия бюджета Индии"
 
@@ -6863,6 +6967,9 @@ msgstr "Upstox: нет котировки для этого символа."
 
 msgid "Uptrend Highlighter"
 msgstr "Подсветка восходящего тренда"
+
+msgid "Use Biquote"
+msgstr "Использовать Biquote"
 
 msgid "Use Exponential MA"
 msgstr "Экспоненциальная средняя"
@@ -7239,6 +7346,9 @@ msgstr ""
 
 msgid "YTD"
 msgstr "С нач. года"
+
+msgid "Yahoo Finance"
+msgstr "Yahoo Finance"
 
 #, message
 msgid "Yahoo answered with an error ({c})."

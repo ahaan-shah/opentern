@@ -852,6 +852,70 @@ msgstr "Compras añadidas (+) o retiradas (−) en los últimos {win}"
 msgid "Binance has no {0} bars"
 msgstr "Binance no tiene barras de {0}"
 
+msgid "Biquote"
+msgstr "Biquote"
+
+msgid "Biquote REST · Bid {bid_s} / Ask {ask_s}"
+msgstr "Biquote REST · Compra {bid_s} / Venta {ask_s}"
+
+#, message
+msgid "Biquote SignalR error: {err}."
+msgstr "Error de SignalR de Biquote: {err}."
+
+#, message
+msgid "Biquote SignalR negotiate failed."
+msgstr "Error al negociar SignalR con Biquote."
+
+#, message
+msgid "{0} is not a New York-session timeframe."
+msgstr "{0} no es un intervalo de sesión de Nueva York."
+
+msgid "Biquote SignalR · Bid {bid_s} / Ask {ask_s}"
+msgstr "Biquote SignalR · Compra {bid_s} / Venta {ask_s}"
+
+#, message
+msgid "Biquote answered with an error ({c})."
+msgstr "Biquote respondió con un error ({c})."
+
+#, message
+msgid "Biquote has no data for this symbol."
+msgstr "Biquote no tiene datos para este símbolo."
+
+#, message
+msgid "Biquote has no data for {0}."
+msgstr "Biquote no tiene datos para {0}."
+
+#, message
+msgid "Biquote has no {0} bars"
+msgstr "Biquote no tiene velas de {0}"
+
+#, message
+msgid "Biquote is limiting requests. Trying again shortly."
+msgstr "Biquote está limitando las solicitudes. Se volverá a intentar pronto."
+
+#, message
+msgid "Biquote market data is temporarily unavailable."
+msgstr "Los datos de mercado de Biquote no están disponibles temporalmente."
+
+#, message
+msgid "Biquote returned no quote for {ticker}."
+msgstr "Biquote no devolvió una cotización para {ticker}."
+
+#, message
+msgid "Biquote returned no valid bars."
+msgstr "Biquote no devolvió velas válidas."
+
+msgid "Biquote · forex and gold"
+msgstr "Biquote · forex y oro"
+
+#, message
+msgid "Biquote: unexpected symbol list."
+msgstr "Biquote: lista de símbolos inesperada."
+
+#, message
+msgid "Biquote: {msg}."
+msgstr "Biquote: {msg}."
+
 msgid "Black Consciousness Day"
 msgstr "Día de la Conciencia Negra"
 
@@ -1436,6 +1500,9 @@ msgstr "Autocompletado en el Editor de scripts"
 msgid "Confirm inputs"
 msgstr "Confirmar entradas"
 
+msgid "Connected · SignalR"
+msgstr "Conectado · SignalR"
+
 msgid "Connecting"
 msgstr "Conectando"
 
@@ -1444,6 +1511,9 @@ msgstr "Conexión directa hasta que vuelva. Comprueba que esté en marcha, o pon
 
 msgid "Connecting to {name}"
 msgstr "Conectando con {name}"
+
+msgid "Connecting…"
+msgstr "Conectando…"
 
 msgid "Connection dropped, trying again"
 msgstr "Se cortó la conexión, volviendo a intentarlo"
@@ -1718,8 +1788,8 @@ msgstr "Cruza hacia arriba"
 msgid "Crypto"
 msgstr "Cripto"
 
-msgid "Crypto (Binance, Bybit, OKX, Coinbase, Kraken) and Yahoo need nothing. Add a key to use a source that needs an account. Keys stay in your system keychain."
-msgstr "Cripto (Binance, Bybit, OKX, Coinbase, Kraken) y Yahoo no necesitan nada. Añade una clave para usar una fuente que requiera cuenta. Las claves se guardan en el llavero del sistema."
+msgid "Crypto (Binance, Bybit, OKX, Coinbase, Kraken), Biquote (forex, gold) and Yahoo need nothing. Add a key to use a source that needs an account. Keys stay in your system keychain."
+msgstr "Las criptomonedas (Binance, Bybit, OKX, Coinbase, Kraken), Biquote (forex, oro) y Yahoo no necesitan clave. Añade una clave para usar una fuente que requiera cuenta. Las claves se guardan en el almacén de credenciales del sistema."
 
 msgid "Crypto majors"
 msgstr "Principales criptos"
@@ -1832,6 +1902,12 @@ msgstr "Aspecto predeterminado"
 msgid "Defaults  {0}"
 msgstr "Predeterminados  {0}"
 
+msgid "Delayed"
+msgstr "Retrasado"
+
+msgid "Delayed Biquote quote ({age_s} old) · Bid {bid_s} / Ask {ask_s}"
+msgstr "Cotización de Biquote retrasada (hace {age_s}) · Compra {bid_s} / Venta {ask_s}"
+
 msgid "Delayed {min} min"
 msgstr "Retraso de {min} min"
 
@@ -1909,6 +1985,9 @@ msgstr "Diferencia"
 
 msgid "Directional Movement Index"
 msgstr "Índice de movimiento direccional"
+
+msgid "Disabled"
+msgstr "Desactivado"
 
 msgid "Display cumulative volume"
 msgstr "Mostrar volumen acumulado"
@@ -2346,6 +2425,9 @@ msgstr "Horario ampliado"
 msgid "Extra high"
 msgstr "Muy alto"
 
+msgid "FX: pairs"
+msgstr "Pares FX"
+
 msgid "Factor"
 msgstr "Factor"
 
@@ -2489,11 +2571,17 @@ msgstr ""
 msgid "Free float"
 msgstr "Capital flotante"
 
+msgid "Free real-time forex and spot gold via biquote.io (SignalR). No API key needed. Use symbols like BIQUOTE:EURUSD or BIQUOTE:XAUUSD."
+msgstr "Forex y oro al contado gratis en tiempo real mediante biquote.io (SignalR). No se necesita una clave API. Usa símbolos como BIQUOTE:EURUSD o BIQUOTE:XAUUSD."
+
 msgid "Free real-time prices (IEX). Keys: app.alpaca.markets → API keys."
 msgstr "Precios en tiempo real gratis (IEX). Claves: app.alpaca.markets → API keys."
 
 msgid "Free-float market cap"
 msgstr "Capitalización flotante"
+
+msgid "Fresh"
+msgstr "Actual"
 
 msgid "Fri"
 msgstr "vie"
@@ -3513,6 +3601,9 @@ msgstr "Capitalización"
 msgid "Market caps didn't load, so every tile is the same size"
 msgstr "No se cargaron las capitalizaciones, así que todos los bloques miden lo mismo"
 
+msgid "Market closed · last Biquote quote {age_s} ago · Bid {bid_s} / Ask {ask_s}"
+msgstr "Mercado cerrado · última cotización de Biquote hace {age_s} · Compra {bid_s} / Venta {ask_s}"
+
 msgid "Market closed{when}"
 msgstr "Mercado cerrado{when}"
 
@@ -3974,6 +4065,9 @@ msgstr "Esta vez no llegaron precios de criptomonedas. Inténtalo en un minuto."
 #, message
 msgid "No company fundamentals for this market."
 msgstr "No hay datos fundamentales para este mercado."
+
+msgid "No current Biquote quote. Cached bars may be delayed."
+msgstr "No hay una cotización actual de Biquote. Las velas guardadas pueden estar retrasadas."
 
 msgid "No daily history for this symbol."
 msgstr "No hay historial diario de este símbolo."
@@ -5014,6 +5108,9 @@ msgstr "Leer las operaciones"
 msgid "Read {0}"
 msgstr "Leer {0}"
 
+msgid "Ready (no key needed)"
+msgstr "Listo (no se necesita clave)"
+
 msgid "Real-time Indian prices with an Upstox account. Make an app at upstox.com/developer and paste its access token (it lasts until the next morning)."
 msgstr "Precios indios en tiempo real con una cuenta de Upstox. Crea una app en upstox.com/developer y pega su token de acceso (dura hasta la mañana siguiente)."
 
@@ -5045,6 +5142,9 @@ msgstr "Recibiendo de {peer}"
 
 msgid "Reconnecting"
 msgstr "Reconectando"
+
+msgid "Reconnecting…"
+msgstr "Reconectando…"
 
 msgid "Rectangle"
 msgstr "Rectángulo"
@@ -6748,6 +6848,10 @@ msgstr "Ultra"
 msgid "Undo"
 msgstr "Deshacer"
 
+#, message
+msgid "Unexpected reply from Biquote: {e}."
+msgstr "Respuesta inesperada de Biquote: {e}."
+
 msgid "Union Budget session"
 msgstr "Sesión del presupuesto de la Unión"
 
@@ -6863,6 +6967,9 @@ msgstr "Upstox: sin cotización para este símbolo."
 
 msgid "Uptrend Highlighter"
 msgstr "Resaltador de tendencia alcista"
+
+msgid "Use Biquote"
+msgstr "Usar Biquote"
 
 msgid "Use Exponential MA"
 msgstr "Usar media exponencial"
@@ -7239,6 +7346,9 @@ msgstr ""
 
 msgid "YTD"
 msgstr "AñA"
+
+msgid "Yahoo Finance"
+msgstr "Yahoo Finance"
 
 #, message
 msgid "Yahoo answered with an error ({c})."

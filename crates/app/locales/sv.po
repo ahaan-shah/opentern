@@ -852,6 +852,70 @@ msgstr "Köpbud tillagda (+) eller borttagna (−) de senaste {win}"
 msgid "Binance has no {0} bars"
 msgstr "Binance har inga {0}-staplar"
 
+msgid "Biquote"
+msgstr "Biquote"
+
+msgid "Biquote REST · Bid {bid_s} / Ask {ask_s}"
+msgstr "Biquote REST · Köp {bid_s} / Sälj {ask_s}"
+
+#, message
+msgid "Biquote SignalR error: {err}."
+msgstr "Biquote SignalR-fel: {err}."
+
+#, message
+msgid "Biquote SignalR negotiate failed."
+msgstr "Biquote SignalR-förhandlingen misslyckades."
+
+#, message
+msgid "{0} is not a New York-session timeframe."
+msgstr "{0} är inte ett intervall för New York-sessionen."
+
+msgid "Biquote SignalR · Bid {bid_s} / Ask {ask_s}"
+msgstr "Biquote SignalR · Köp {bid_s} / Sälj {ask_s}"
+
+#, message
+msgid "Biquote answered with an error ({c})."
+msgstr "Biquote svarade med ett fel ({c})."
+
+#, message
+msgid "Biquote has no data for this symbol."
+msgstr "Biquote har inga data för den här symbolen."
+
+#, message
+msgid "Biquote has no data for {0}."
+msgstr "Biquote har inga data för {0}."
+
+#, message
+msgid "Biquote has no {0} bars"
+msgstr "Biquote har inga {0}-staplar"
+
+#, message
+msgid "Biquote is limiting requests. Trying again shortly."
+msgstr "Biquote begränsar förfrågningar. Försöker igen snart."
+
+#, message
+msgid "Biquote market data is temporarily unavailable."
+msgstr "Biquotes marknadsdata är tillfälligt otillgänglig."
+
+#, message
+msgid "Biquote returned no quote for {ticker}."
+msgstr "Biquote returnerade ingen kurs för {ticker}."
+
+#, message
+msgid "Biquote returned no valid bars."
+msgstr "Biquote returnerade inga giltiga staplar."
+
+msgid "Biquote · forex and gold"
+msgstr "Biquote · forex och guld"
+
+#, message
+msgid "Biquote: unexpected symbol list."
+msgstr "Biquote: oväntad symbollista."
+
+#, message
+msgid "Biquote: {msg}."
+msgstr "Biquote: {msg}."
+
 msgid "Black Consciousness Day"
 msgstr "Svarta medvetandets dag"
 
@@ -1436,6 +1500,9 @@ msgstr "Kodförslag i Skriptredigeraren"
 msgid "Confirm inputs"
 msgstr "Bekräfta inmatningar"
 
+msgid "Connected · SignalR"
+msgstr "Ansluten · SignalR"
+
 msgid "Connecting"
 msgstr "Ansluter"
 
@@ -1444,6 +1511,9 @@ msgstr "Ansluter direkt tills den är tillbaka. Kontrollera att den körs, eller
 
 msgid "Connecting to {name}"
 msgstr "Ansluter till {name}"
+
+msgid "Connecting…"
+msgstr "Ansluter…"
 
 msgid "Connection dropped, trying again"
 msgstr "Anslutningen bröts, försöker igen"
@@ -1718,8 +1788,8 @@ msgstr "Korsar uppåt"
 msgid "Crypto"
 msgstr "Krypto"
 
-msgid "Crypto (Binance, Bybit, OKX, Coinbase, Kraken) and Yahoo need nothing. Add a key to use a source that needs an account. Keys stay in your system keychain."
-msgstr "Krypto (Binance, Bybit, OKX, Coinbase, Kraken) och Yahoo kräver inget. Lägg till en nyckel för att använda en källa som kräver konto. Nycklarna stannar i systemets nyckelring."
+msgid "Crypto (Binance, Bybit, OKX, Coinbase, Kraken), Biquote (forex, gold) and Yahoo need nothing. Add a key to use a source that needs an account. Keys stay in your system keychain."
+msgstr "Krypto (Binance, Bybit, OKX, Coinbase, Kraken), Biquote (forex, guld) och Yahoo behöver ingen nyckel. Lägg till en nyckel för en källa som kräver ett konto. Nycklarna sparas i systemets nyckelring."
 
 msgid "Crypto majors"
 msgstr "Stora kryptovalutor"
@@ -1832,6 +1902,12 @@ msgstr "Standardutseende"
 msgid "Defaults  {0}"
 msgstr "Standard  {0}"
 
+msgid "Delayed"
+msgstr "Fördröjd"
+
+msgid "Delayed Biquote quote ({age_s} old) · Bid {bid_s} / Ask {ask_s}"
+msgstr "Fördröjd Biquote-kurs ({age_s} gammal) · Köp {bid_s} / Sälj {ask_s}"
+
 msgid "Delayed {min} min"
 msgstr "{min} min fördröjt"
 
@@ -1909,6 +1985,9 @@ msgstr "Skillnad"
 
 msgid "Directional Movement Index"
 msgstr "Riktningsindex (DMI)"
+
+msgid "Disabled"
+msgstr "Inaktiverad"
 
 msgid "Display cumulative volume"
 msgstr "Visa ackumulerad volym"
@@ -2346,6 +2425,9 @@ msgstr "Förlängda handelstider"
 msgid "Extra high"
 msgstr "Mycket hög"
 
+msgid "FX: pairs"
+msgstr "FX-par"
+
 msgid "Factor"
 msgstr "Faktor"
 
@@ -2489,11 +2571,17 @@ msgstr ""
 msgid "Free float"
 msgstr "Fri handel"
 
+msgid "Free real-time forex and spot gold via biquote.io (SignalR). No API key needed. Use symbols like BIQUOTE:EURUSD or BIQUOTE:XAUUSD."
+msgstr "Forex och spotguld i realtid utan kostnad via biquote.io (SignalR). Ingen API-nyckel behövs. Använd symboler som BIQUOTE:EURUSD eller BIQUOTE:XAUUSD."
+
 msgid "Free real-time prices (IEX). Keys: app.alpaca.markets → API keys."
 msgstr "Gratis realtidspriser (IEX). Nycklar: app.alpaca.markets → API keys."
 
 msgid "Free-float market cap"
 msgstr "Börsvärde (fri handel)"
+
+msgid "Fresh"
+msgstr "Aktuell"
 
 msgid "Fri"
 msgstr "fre"
@@ -3513,6 +3601,9 @@ msgstr "Börsvärde"
 msgid "Market caps didn't load, so every tile is the same size"
 msgstr "Börsvärdena laddades inte, så alla rutor är lika stora"
 
+msgid "Market closed · last Biquote quote {age_s} ago · Bid {bid_s} / Ask {ask_s}"
+msgstr "Marknaden är stängd · senaste Biquote-kursen för {age_s} sedan · Köp {bid_s} / Sälj {ask_s}"
+
 msgid "Market closed{when}"
 msgstr "Marknaden stängd{when}"
 
@@ -3974,6 +4065,9 @@ msgstr "Inga myntpriser kom den här gången. Försök igen om en minut."
 #, message
 msgid "No company fundamentals for this market."
 msgstr "Inga bolagsfundamenta för den här marknaden."
+
+msgid "No current Biquote quote. Cached bars may be delayed."
+msgstr "Ingen aktuell Biquote-kurs. Cachade staplar kan vara fördröjda."
 
 msgid "No daily history for this symbol."
 msgstr "Ingen daglig historik för symbolen."
@@ -5014,6 +5108,9 @@ msgstr "Läs affärerna"
 msgid "Read {0}"
 msgstr "Läs {0}"
 
+msgid "Ready (no key needed)"
+msgstr "Redo (ingen nyckel behövs)"
+
 msgid "Real-time Indian prices with an Upstox account. Make an app at upstox.com/developer and paste its access token (it lasts until the next morning)."
 msgstr "Indiska realtidspriser med ett Upstox-konto. Skapa en app på upstox.com/developer och klistra in dess åtkomsttoken (den gäller till nästa morgon)."
 
@@ -5045,6 +5142,9 @@ msgstr "Tar emot från {peer}"
 
 msgid "Reconnecting"
 msgstr "Återansluter"
+
+msgid "Reconnecting…"
+msgstr "Återansluter…"
 
 msgid "Rectangle"
 msgstr "Rektangel"
@@ -6748,6 +6848,10 @@ msgstr "Ultra"
 msgid "Undo"
 msgstr "Ångra"
 
+#, message
+msgid "Unexpected reply from Biquote: {e}."
+msgstr "Oväntat svar från Biquote: {e}."
+
 msgid "Union Budget session"
 msgstr "Budgetsession"
 
@@ -6863,6 +6967,9 @@ msgstr "Upstox: ingen kurs för symbolen."
 
 msgid "Uptrend Highlighter"
 msgstr "Markering av uppåttrend"
+
+msgid "Use Biquote"
+msgstr "Använd Biquote"
 
 msgid "Use Exponential MA"
 msgstr "Använd exponentiellt MA"
@@ -7239,6 +7346,9 @@ msgstr ""
 
 msgid "YTD"
 msgstr "I år"
+
+msgid "Yahoo Finance"
+msgstr "Yahoo Finance"
 
 #, message
 msgid "Yahoo answered with an error ({c})."
