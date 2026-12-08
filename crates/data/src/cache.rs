@@ -152,7 +152,7 @@ impl Cache {
         }
         // Bars cached before splits were checked for (Nov 2026) may hold
         // unadjusted prices: download them once more.
-        const BARS_VERSION: &str = "2";
+        const BARS_VERSION: &str = "3";
         let c = Cache { conn };
         if c.meta("bars_version").as_deref() != Some(BARS_VERSION) {
             c.conn.execute("DELETE FROM bars", [])?;
@@ -210,7 +210,7 @@ impl Cache {
         use opentern_core::calendar::{Market, closes_at};
         const NOT_YAHOO: &str = "sym NOT LIKE 'BINANCE:%' AND sym NOT LIKE 'BYBIT:%' AND sym NOT LIKE 'OKX:%'
             AND sym NOT LIKE 'COINBASE:%' AND sym NOT LIKE 'KRAKEN:%' AND sym NOT LIKE 'OANDA:%'
-            AND sym NOT LIKE 'IBKR:%'";
+            AND sym NOT LIKE 'BIQUOTE:%' AND sym NOT LIKE 'IBKR:%'";
         let tx = self.conn.unchecked_transaction()?;
         tx.execute(
             &format!("DELETE FROM bars WHERE tf IN ('1W', '1M') AND {NOT_YAHOO}"),

@@ -1,12 +1,13 @@
 //! Building one interval from another: 7m from 1m, 45m from 15m, 2D from
 //! 1D. Intraday buckets restart at the first bar of each local day (00:00
-//! for crypto, the session open for stocks), as TradingView does. Daily and
-//! longer bars are stamped at 00:00 UTC of their exchange-local date, so
-//! their calendar maths happens in UTC.
+//! for crypto, the session open for stocks), as TradingView does. Biquote
+//! forex has a separate New York 17:00 session resampler. Other daily and
+//! longer bars are stamped at 00:00 UTC of their exchange-local date.
 
-use jiff::civil::Date;
+use jiff::civil::{Date, Time, Weekday};
 use jiff::tz::TimeZone;
 use opentern_core::{Bar, Timeframe, Unit};
+use std::sync::OnceLock;
 
 const DAY: i64 = 86_400_000;
 
@@ -48,6 +49,124 @@ fn date_from_days(days: i64) -> Date {
     Date::constant(1970, 1, 1)
         .checked_add(jiff::Span::new().days(days))
         .unwrap_or(Date::constant(1970, 1, 1))
+}
+
+/// Intervals whose Biquote forex buckets follow the 17:00 New York open.
+pub fn is_forex_session_timeframe(tf: Timeframe) -> bool {
+    match tf.unit {
+        Unit::Hour => matches!(tf.count, 2 | 3 | 4 | 6 | 8 | 12),
+        Unit::Day | Unit::Week => tf.count == 1,
+        _ => false,
+    }
+}
+
+fn new_york() -> Result<&'static TimeZone, String> {
+    static NY: OnceLock<Result<TimeZone, String>> = OnceLock::new();
+    NY.get_or_init(|| TimeZone::get("America/New_York").map_err(|e| e.to_string()))
+        .as_ref()
+        .map_err(Clone::clone)
+}
+
+fn session_open(date: Date, ny: &TimeZone) -> Result<i64, String> {
+    date.to_datetime(Time::constant(17, 0, 0, 0))
+        .to_zoned(ny.clone())
+        .map(|z| z.timestamp().as_millisecond())
+        .map_err(|e| format!("Could not resolve the New York forex session open: {e}"))
+}
+
+fn sunday_offset(date: Date) -> i64 {
+    match date.weekday() {
+        Weekday::Sunday => 0,
+        Weekday::Monday => 1,
+        Weekday::Tuesday => 2,
+        Weekday::Wednesday => 3,
+        Weekday::Thursday => 4,
+        Weekday::Friday => 5,
+        Weekday::Saturday => 6,
+    }
+}
+
+/// The New York-session bucket containing `t`, or an error if its timestamp
+/// cannot be represented or the IANA timezone is unavailable. Intraday
+/// offsets are elapsed-time offsets from that date's 17:00 open, so a DST
+/// transition changes the UTC boundary without creating gaps or duplicates.
+pub fn forex_session_bucket_start(t: i64, tf: Timeframe) -> Result<i64, String> {
+    if !is_forex_session_timeframe(tf) {
+        return Err(format!("{} is not a New York-session timeframe.", tf.label()));
+    }
+    let ny = new_york()?;
+    let ts = jiff::Timestamp::from_millisecond(t).map_err(|e| format!("Invalid bar timestamp: {e}"))?;
+    let local = ts.to_zoned(ny.clone());
+    let date = local.date();
+    let before_open = local.hour() < 17;
+
+    match tf.unit {
+        Unit::Hour => {
+            let session_date = if before_open {
+                date_from_days(days_from_date(date) - 1)
+            } else {
+                date
+            };
+            let open = session_open(session_date, ny)?;
+            let len = tf
+                .millis()
+                .ok_or_else(|| format!("Invalid timeframe: {}", tf.label()))?;
+            Ok(open + (t - open).div_euclid(len) * len)
+        }
+        Unit::Day => {
+            let session_date = if before_open {
+                date_from_days(days_from_date(date) - 1)
+            } else {
+                date
+            };
+            session_open(session_date, ny)
+        }
+        Unit::Week => {
+            let mut sunday = days_from_date(date) - sunday_offset(date);
+            if sunday == days_from_date(date) && before_open {
+                sunday -= 7;
+            }
+            let epoch_sunday = days_from_date(Date::constant(1970, 1, 4));
+            let weeks = (sunday - epoch_sunday).div_euclid(7);
+            let start = epoch_sunday + weeks.div_euclid(tf.count as i64) * tf.count as i64 * 7;
+            session_open(date_from_days(start), ny)
+        }
+        _ => Err(format!("{} is not a New York-session timeframe.", tf.label())),
+    }
+}
+
+/// Resamples Biquote forex H1-or-shorter bars onto the New York 17:00
+/// session grid. Bucket timestamps are the actual UTC instants of their
+/// session opens, shared by history and live updates.
+pub fn resample_forex_session(base: &[Bar], tf: Timeframe) -> Result<Vec<Bar>, String> {
+    if !is_forex_session_timeframe(tf) {
+        return Err(format!("{} is not a New York-session timeframe.", tf.label()));
+    }
+    let mut out: Vec<Bar> = Vec::new();
+    let mut last_id = None;
+    for b in base {
+        let id = forex_session_bucket_start(b.time, tf)?;
+        match out.last_mut() {
+            Some(last) if last_id == Some(id) => *last = merge(last, b),
+            _ => out.push(Bar { time: id, ..*b }),
+        }
+        last_id = Some(id);
+    }
+    Ok(out)
+}
+
+/// Recomputes the final New York-session bar using the exact history bucket
+/// function, so a live H1 update merges into the matching historical bar.
+pub fn resample_forex_session_last(base: &[Bar], tf: Timeframe) -> Result<Option<Bar>, String> {
+    let Some(last) = base.last() else {
+        return Ok(None);
+    };
+    let id = forex_session_bucket_start(last.time, tf)?;
+    let mut start = base.len() - 1;
+    while start > 0 && forex_session_bucket_start(base[start - 1].time, tf)? == id {
+        start -= 1;
+    }
+    Ok(resample_forex_session(&base[start..], tf)?.pop())
 }
 
 /// Bucket start for a daily-or-longer target, given a bar stamped at UTC
@@ -228,6 +347,147 @@ mod tests {
 
     fn tf(s: &str) -> Timeframe {
         Timeframe::parse(s).unwrap()
+    }
+
+    fn ms(s: &str) -> i64 {
+        s.parse::<jiff::Timestamp>().unwrap().as_millisecond()
+    }
+
+    #[test]
+    fn forex_four_hour_buckets_follow_new_york_open_in_winter_and_summer() {
+        assert_eq!(
+            forex_session_bucket_start(ms("2026-01-16T05:59:00Z"), tf("4h")).unwrap(),
+            ms("2026-01-16T02:00:00Z")
+        );
+        assert_eq!(
+            forex_session_bucket_start(ms("2026-01-16T06:00:00Z"), tf("4h")).unwrap(),
+            ms("2026-01-16T06:00:00Z")
+        );
+        assert_eq!(
+            forex_session_bucket_start(ms("2026-07-16T04:59:00Z"), tf("4h")).unwrap(),
+            ms("2026-07-16T01:00:00Z")
+        );
+        assert_eq!(
+            forex_session_bucket_start(ms("2026-07-16T05:00:00Z"), tf("4h")).unwrap(),
+            ms("2026-07-16T05:00:00Z")
+        );
+    }
+
+    #[test]
+    fn every_supported_forex_hour_interval_uses_its_session_open_offset() {
+        let open = ms("2026-01-15T22:00:00Z");
+        for label in ["2h", "3h", "4h", "6h", "8h", "12h"] {
+            let tf = tf(label);
+            let len = tf.millis().unwrap();
+            assert_eq!(forex_session_bucket_start(open, tf).unwrap(), open, "{label}");
+            assert_eq!(forex_session_bucket_start(open + len - 1, tf).unwrap(), open, "{label}");
+            assert_eq!(
+                forex_session_bucket_start(open + len, tf).unwrap(),
+                open + len,
+                "{label}"
+            );
+        }
+    }
+
+    #[test]
+    fn forex_four_hour_buckets_handle_us_dst_transition_weekends() {
+        // US spring-forward: 17:00 EST Saturday is 22:00Z. The next
+        // 4-hour boundaries remain elapsed-time offsets through the jump.
+        assert_eq!(
+            forex_session_bucket_start(ms("2026-03-08T09:59:00Z"), tf("4h")).unwrap(),
+            ms("2026-03-08T06:00:00Z")
+        );
+        assert_eq!(
+            forex_session_bucket_start(ms("2026-03-08T10:00:00Z"), tf("4h")).unwrap(),
+            ms("2026-03-08T10:00:00Z")
+        );
+        // US fall-back: the repeated 01:00 hour has two distinct UTC
+        // instants; the second one is a real 4-hour bucket boundary.
+        assert_eq!(
+            forex_session_bucket_start(ms("2026-11-01T04:59:00Z"), tf("4h")).unwrap(),
+            ms("2026-11-01T01:00:00Z")
+        );
+        assert_eq!(
+            forex_session_bucket_start(ms("2026-11-01T05:00:00Z"), tf("4h")).unwrap(),
+            ms("2026-11-01T05:00:00Z")
+        );
+    }
+
+    #[test]
+    fn forex_session_open_tracks_new_york_through_europe_dst_gaps() {
+        let bucharest = TimeZone::get("Europe/Bucharest").unwrap();
+        let cases = [
+            ("2026-03-15T21:00:00Z", 23, 15),
+            ("2026-03-29T21:00:00Z", 0, 30),
+            ("2026-10-25T21:00:00Z", 23, 25),
+            ("2026-11-01T22:00:00Z", 0, 2),
+        ];
+        for (utc, hour, day) in cases {
+            let open = ms(utc);
+            assert_eq!(forex_session_bucket_start(open, tf("1D")).unwrap(), open);
+            let local = jiff::Timestamp::from_millisecond(open)
+                .unwrap()
+                .to_zoned(bucharest.clone());
+            assert_eq!((local.hour(), local.day()), (hour, day), "{utc}");
+        }
+    }
+
+    #[test]
+    fn forex_daily_and_weekly_bars_start_at_the_seventeen_new_york_open() {
+        assert_eq!(
+            forex_session_bucket_start(ms("2026-01-15T21:59:00Z"), tf("1D")).unwrap(),
+            ms("2026-01-14T22:00:00Z")
+        );
+        assert_eq!(
+            forex_session_bucket_start(ms("2026-01-15T22:00:00Z"), tf("1D")).unwrap(),
+            ms("2026-01-15T22:00:00Z")
+        );
+        assert_eq!(
+            forex_session_bucket_start(ms("2026-01-20T15:00:00Z"), tf("1W")).unwrap(),
+            ms("2026-01-18T22:00:00Z")
+        );
+        assert_eq!(
+            forex_session_bucket_start(ms("2026-01-18T21:59:00Z"), tf("1W")).unwrap(),
+            ms("2026-01-11T22:00:00Z")
+        );
+    }
+
+    #[test]
+    fn forex_live_tail_merges_with_the_matching_historical_bucket() {
+        let base: Vec<Bar> = (0..5)
+            .map(|i| {
+                bar(
+                    ms("2026-01-15T22:00:00Z") + i * 3_600_000,
+                    i as f64,
+                    i as f64 + 2.0,
+                    i as f64,
+                    i as f64 + 1.0,
+                    1.0,
+                )
+            })
+            .collect();
+        let history = resample_forex_session(&base, tf("4h")).unwrap();
+        assert_eq!(
+            history.iter().map(|b| b.time).collect::<Vec<_>>(),
+            vec![ms("2026-01-15T22:00:00Z"), ms("2026-01-16T02:00:00Z"),]
+        );
+        assert_eq!(
+            resample_forex_session_last(&base, tf("4h")).unwrap(),
+            history.last().copied()
+        );
+
+        let mut ticked = base.clone();
+        let live = ticked.last_mut().unwrap();
+        live.high = 12.0;
+        live.close = 11.0;
+        live.volume = 3.0;
+        let history_after_tick = resample_forex_session(&ticked, tf("4h")).unwrap();
+        assert_eq!(
+            resample_forex_session_last(&ticked, tf("4h")).unwrap(),
+            history_after_tick.last().copied()
+        );
+        assert_eq!(history_after_tick.last().unwrap().time, ms("2026-01-16T02:00:00Z"));
+        assert_eq!(history_after_tick.last().unwrap().high, 12.0);
     }
 
     #[test]

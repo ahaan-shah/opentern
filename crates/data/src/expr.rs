@@ -309,7 +309,10 @@ pub fn guess_currency(id: &str) -> String {
         opentern_core::b3::EXCHANGE => "BRL".into(),
         "AMEX" | "NASDAQ" | "NYSE" | "ARCA" | "BATS" | "CBOE" | "COMEX" | "NYMEX" | "CBOT" | "CME" | "CME_MINI"
         | "CBOT_MINI" => "USD".into(),
-        "FX" | "OANDA" if t.replace('_', "").len() == 6 => t.replace('_', "")[3..].to_string(),
+        "FX" | "OANDA" | "BIQUOTE" if t.replace('_', "").len() == 6 => {
+            let pair = t.replace('_', "");
+            pair.get(3..).unwrap_or_default().to_string()
+        }
         "BINANCE" | "BYBIT" | "OKX" | "COINBASE" | "KRAKEN" | "HYPERLIQUID" => {
             let t = t.replace(['-', '/'], "");
             crate::provider::split_pair(&t)
@@ -824,6 +827,8 @@ mod tests {
         assert_eq!(guess_currency("NASDAQ:AAPL"), "USD");
         assert_eq!(guess_currency("FX:EURUSD"), "USD");
         assert_eq!(guess_currency("OANDA:EUR_JPY"), "JPY");
+        assert_eq!(guess_currency("BIQUOTE:EURUSD"), "USD");
+        assert_eq!(guess_currency("BIQUOTE:ééé"), "");
         assert_eq!(guess_currency("BINANCE:BTCUSDT"), "USDT");
         assert_eq!(guess_currency("COINBASE:BTC-EUR"), "EUR");
         assert_eq!(guess_currency("YAHOO:VOD.L"), "");

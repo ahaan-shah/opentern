@@ -4,6 +4,7 @@
 
 pub mod alpaca;
 pub mod binance;
+pub mod biquote;
 pub mod book;
 pub mod builder;
 pub mod bybit;

@@ -255,6 +255,20 @@ mod tests {
             },
         );
         json_target(
+            "biquote",
+            json!({
+                "bars":[{"openTime":"2026-12-04T21:00:00Z","open":1.08,"high":1.09,"low":1.07,"close":1.085,"volume":0,"tickVolume":100,"isOpen":true}],
+                "symbol":"EURUSD","bid":1.082,"ask":1.083,"mid":1.0825,"spread":0.001,"timestamp":"2026-12-04T21:00:00Z","marketState":"open","stale":false,"quoteAgeSeconds":0,
+                "EURUSD":{"symbol":"EURUSD","bid":1.082,"ask":1.083,"mid":1.0825,"timestamp":"2026-12-04T21:00:00Z"}
+            }),
+            |v| {
+                let _ = crate::biquote::parse_ohlc(v);
+                let _ = crate::biquote::parse_tick(v);
+                let _ = crate::biquote::parse_latest_map(v);
+                let _ = crate::biquote::parse_symbols(v);
+            },
+        );
+        json_target(
             "upstox",
             json!({"status":"success","data":{"candles":[["2025-01-02T09:15:00+05:30",1,2,0.5,1.5,10,0]],"NSE_EQ:RELIANCE":{"last_price":1255.5,"volume":123456}}}),
             |v| {

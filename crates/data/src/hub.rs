@@ -528,6 +528,23 @@ pub(crate) fn fetch_once(
     fetch_bars(dir, demo, symbol, tf, count).map_err(|e| e.to_string())
 }
 
+fn latest_refresh_threshold(tf: Timeframe, wanted: usize, biquote_routed: bool) -> usize {
+    if biquote_routed {
+        crate::biquote::refresh_after(tf).unwrap_or(wanted)
+    } else {
+        wanted
+    }
+}
+
+fn source_timeframe(tf: Timeframe, natives: &[Timeframe], session_aligned: bool) -> Option<Timeframe> {
+    if session_aligned {
+        let hourly = Timeframe::new(1, opentern_core::Unit::Hour);
+        natives.contains(&hourly).then_some(hourly)
+    } else {
+        resample::choose_base(tf, natives)
+    }
+}
+
 /// The newest `count` bars of `tf`: the cache first, topped up from the
 /// source (or downloaded again when a split changed the past).
 fn fetch_bars(
@@ -538,7 +555,8 @@ fn fetch_bars(
     count: usize,
 ) -> crate::provider::Result<Vec<Bar>> {
     let provider = provider_for(symbol, demo);
-    let base = resample::choose_base(tf, &provider.natives()).ok_or_else(|| {
+    let session_aligned = is_biquote_session_aligned(symbol, tf);
+    let base = source_timeframe(tf, &provider.natives(), session_aligned).ok_or_else(|| {
         crate::provider::Error::Bad(format!("{} bars aren't available for {}.", tf.label(), symbol.ticker()))
     })?;
     let ratio = match (tf.millis(), base.millis()) {
@@ -558,8 +576,11 @@ fn fetch_bars(
     let fresh = match bars.last() {
         Some(last) if bars.len() >= wanted / 2 => {
             let behind = bars_behind(last.time, base);
-            if behind > wanted {
-                bars.clear();
+            let refresh_after = latest_refresh_threshold(base, wanted, is_biquote_routed(symbol));
+            if behind > refresh_after {
+                if !is_biquote_routed(symbol) {
+                    bars.clear();
+                }
                 provider.latest(symbol, base, wanted)
             } else {
                 match provider.since(symbol, base, overlap_start(&bars)) {
@@ -610,6 +631,8 @@ fn fetch_bars(
     let tz = TimeZone::get(&symbol.timezone).unwrap_or(TimeZone::UTC);
     let mut series = if base == tf {
         bars
+    } else if session_aligned {
+        resample::resample_forex_session(&bars, tf).map_err(crate::provider::Error::Bad)?
     } else {
         resample::resample_at(&bars, tf, &tz, round_the_clock(symbol))
     };
@@ -698,6 +721,11 @@ pub(crate) fn provider_for(sym: &Symbol, demo: bool) -> Arc<dyn Provider> {
                 "Add your OANDA API token in Settings → Data providers to see OANDA prices.".into(),
             )),
         },
+        "BIQUOTE" if c.biquote => Arc::new(crate::biquote::Biquote::default()),
+        "BIQUOTE" => Arc::new(Missing(
+            "Biquote is turned off. Turn it on in Settings → Data providers.".into(),
+        )),
+        "FX" if c.biquote && c.biquote_fx => Arc::new(crate::biquote::Biquote::default()),
         "IBKR" => Arc::new(crate::ibkr::Ibkr::new(
             c.ibkr.as_deref().unwrap_or("https://localhost:5000"),
         )),
@@ -832,10 +860,28 @@ fn round_the_clock(sym: &Symbol) -> bool {
     opentern_core::calendar::Market::of(sym) == opentern_core::calendar::Market::Crypto
 }
 
+pub fn is_biquote_routed(sym: &Symbol) -> bool {
+    if DEMO.load(Ordering::Relaxed) {
+        return false;
+    }
+    let c = creds().read().unwrap_or_else(|e| e.into_inner());
+    match sym.exchange() {
+        "BIQUOTE" => c.biquote,
+        "FX" => c.biquote && c.biquote_fx,
+        _ => false,
+    }
+}
+
+pub fn is_biquote_session_aligned(sym: &Symbol, tf: Timeframe) -> bool {
+    sym.kind == opentern_core::AssetKind::Forex && is_biquote_routed(sym) && resample::is_forex_session_timeframe(tf)
+}
+
 fn yahoo_routed(sym: &Symbol) -> bool {
     let c = creds().read().unwrap_or_else(|e| e.into_inner());
     match sym.exchange() {
-        "BINANCE" | "BYBIT" | "OKX" | "COINBASE" | "KRAKEN" | "HYPERLIQUID" | "OANDA" | "IBKR" | "NYFED" => false,
+        "BINANCE" | "BYBIT" | "OKX" | "COINBASE" | "KRAKEN" | "HYPERLIQUID" | "OANDA" | "BIQUOTE" | "IBKR"
+        | "NYFED" => false,
+        "FX" => !(c.biquote && c.biquote_fx),
         "NASDAQ" | "NYSE" | "AMEX" => c.alpaca.is_none(),
         "NSE" | "BSE" => c.upstox.is_none(),
         _ => true,
@@ -1042,6 +1088,7 @@ struct Session {
     symbol: Symbol,
     tf: Timeframe,
     base: Timeframe,
+    session_aligned: bool,
     tz: TimeZone,
     provider: Arc<dyn Provider>,
     cache: Option<Cache>,
@@ -1081,7 +1128,8 @@ impl Session {
         } else {
             symbol.id.clone()
         };
-        let Some(base) = resample::choose_base(tf, &provider.natives()) else {
+        let session_aligned = is_biquote_session_aligned(&symbol, tf);
+        let Some(base) = source_timeframe(tf, &provider.natives(), session_aligned) else {
             out.send(Event::Status {
                 chart,
                 status: Status::Error(no_bars(&symbol, tf)),
@@ -1102,6 +1150,7 @@ impl Session {
             symbol,
             tf,
             base,
+            session_aligned,
             tz,
             provider,
             cache,
@@ -1139,6 +1188,8 @@ impl Session {
         let bars = adjusted.as_deref().unwrap_or(&self.bars);
         if self.base == self.tf {
             bars.to_vec()
+        } else if self.session_aligned {
+            resample::resample_forex_session(bars, self.tf).unwrap_or_default()
         } else {
             resample::resample_at(bars, self.tf, &self.tz, round_the_clock(&self.symbol))
         }
@@ -1173,12 +1224,15 @@ impl Session {
         let fresh = match self.bars.last() {
             Some(last) => {
                 let behind = bars_behind(last.time, self.base);
-                if behind > wanted {
-                    // Too far behind to patch: start over.
-                    if let Some(c) = &self.cache {
-                        let _ = c.clear(&self.cache_id, self.base);
+                let refresh_after = latest_refresh_threshold(self.base, wanted, is_biquote_routed(&self.symbol));
+                if behind > refresh_after {
+                    if !is_biquote_routed(&self.symbol) {
+                        // Too far behind to patch: start over.
+                        if let Some(c) = &self.cache {
+                            let _ = c.clear(&self.cache_id, self.base);
+                        }
+                        self.bars.clear();
                     }
-                    self.bars.clear();
                     self.provider.latest(&self.symbol, self.base, wanted)?
                 } else {
                     let fresh = self
@@ -1399,6 +1453,10 @@ impl Session {
         }
         let bar = if self.base == self.tf {
             Some(b)
+        } else if self.session_aligned {
+            resample::resample_forex_session_last(&self.bars, self.tf)
+                .ok()
+                .flatten()
         } else {
             resample::resample_last_at(&self.bars, self.tf, &self.tz, round_the_clock(&self.symbol))
         };
@@ -1676,11 +1734,21 @@ fn quote_worker(symbols: Vec<Symbol>, demo: bool, cmds: Receiver<Cmd>, out: Out)
     for s in others.iter().filter(|s| streams_quotes(s)) {
         pair_streams.start(s, &tx);
     }
+    let biquote_syms: Vec<Symbol> = others.iter().filter(|s| is_biquote_routed(s)).cloned().collect();
+    if !biquote_syms.is_empty() {
+        let (tx, stopped) = (tx.clone(), stopped.clone());
+        spawn_named("quote-biquote", move || {
+            crate::biquote::stream_quotes(&biquote_syms, &tx, &stopped);
+        });
+    }
     // The rest are asked for: Yahoo's symbols, and the keyed providers'
     // (Alpaca, Upstox, OANDA, …), each on a thread of its own. Which ones
     // are whose can change while running (keys added or removed), so both
     // get them all and pick theirs each round.
-    let polled: Vec<Symbol> = others.into_iter().filter(|s| !streams_quotes(s)).collect();
+    let polled: Vec<Symbol> = others
+        .into_iter()
+        .filter(|s| !streams_quotes(s) && !is_biquote_routed(s))
+        .collect();
     if !polled.is_empty() {
         let (syms, yq, ys) = (polled.clone(), q.clone(), stopped.clone());
         spawn_named("quote-yahoo", move || yahoo_quotes(syms, &yq, &ys));
@@ -2113,7 +2181,17 @@ fn browse(known: &[Symbol], f: &SearchFilter) -> Vec<Symbol> {
     let mut list: Vec<(_, Symbol)> = known
         .iter()
         .filter(|s| !f.exchanges.is_empty() && f.admits(s))
-        .map(|s| (key(s), s.clone()))
+        .map(|s| {
+            if s.exchange() == "BIQUOTE" {
+                let prio = crate::biquote::PRIORITIZED
+                    .iter()
+                    .position(|p| *p == s.ticker())
+                    .unwrap_or(crate::biquote::PRIORITIZED.len());
+                ((prio, 0, false, s.ticker().to_uppercase()), s.clone())
+            } else {
+                (key(s), s.clone())
+            }
+        })
         .collect();
     list.sort_by(|a, b| a.0.cmp(&b.0));
     list.into_iter().take(BROWSE).map(|(_, s)| s).collect()
@@ -2137,6 +2215,7 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String, SearchFilt
         let mut known: Vec<Symbol> = opentern_core::starter_watchlist();
         known.extend(opentern_core::commodities());
         known.extend(opentern_core::spot_commodities());
+        known.extend(opentern_core::biquote_symbols());
         known.extend(opentern_core::futures());
         known.extend(opentern_core::indices());
         known.extend(opentern_core::b3::symbols());
@@ -2364,29 +2443,37 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String, SearchFilt
             }
             // OANDA's spot commodities only once there's a key to chart them.
             let oanda = creds().read().unwrap_or_else(|e| e.into_inner()).oanda.is_some();
+            let biquote_on = creds().read().unwrap_or_else(|e| e.into_inner()).biquote;
             let mut hits: Vec<(u32, Symbol)> = known
                 .iter()
                 .filter(|s| f.admits(s))
                 .filter(|s| oanda || s.exchange() != "OANDA")
+                .filter(|s| biquote_on || s.exchange() != "BIQUOTE")
                 .filter_map(|s| Some((rank(s, &q)?, s.clone())))
                 .collect();
-            // Sources without a symbol list: take "OANDA:EURUSD" as typed.
+            // Sources without a full symbol list: take known provider symbols as typed.
             if let Some(e) = want_ex.as_deref()
-                && matches!(e, "OANDA" | "IBKR")
+                && matches!(e, "OANDA" | "IBKR" | "BIQUOTE")
                 && !hits.iter().any(|(_, h)| h.ticker() == q)
             {
-                let forex = e == "OANDA";
-                let spot = opentern_core::spot_commodities().into_iter().find(|s| s.ticker() == q);
+                let forex = matches!(e, "OANDA" | "BIQUOTE");
+                let spot = opentern_core::spot_commodities()
+                    .into_iter()
+                    .chain(opentern_core::biquote_symbols())
+                    .find(|s| s.exchange() == e && s.ticker() == q);
+                let is_gold = e == "BIQUOTE" && q.eq_ignore_ascii_case("XAUUSD");
                 hits.push((
                     0,
                     spot.unwrap_or_else(|| Symbol {
                         id: format!("{e}:{q}"),
-                        description: if forex {
-                            "OANDA".into()
-                        } else {
-                            "Interactive Brokers".into()
+                        description: match e {
+                            "OANDA" => "OANDA".into(),
+                            "BIQUOTE" => "Biquote".into(),
+                            _ => "Interactive Brokers".into(),
                         },
-                        kind: if forex {
+                        kind: if is_gold {
+                            opentern_core::AssetKind::Commodity
+                        } else if forex {
                             opentern_core::AssetKind::Forex
                         } else {
                             opentern_core::AssetKind::Stock
@@ -2396,9 +2483,15 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String, SearchFilt
                         } else {
                             "USD".into()
                         },
-                        tick_size: if forex { opentern_core::forex_tick(&q) } else { 0.01 },
+                        tick_size: if is_gold {
+                            0.01
+                        } else if forex {
+                            opentern_core::forex_tick(&q)
+                        } else {
+                            0.01
+                        },
                         min_qty: 0.0,
-                        timezone: if forex { "UTC".into() } else { "America/New_York".into() },
+                        timezone: "America/New_York".into(),
                     }),
                 ));
             }

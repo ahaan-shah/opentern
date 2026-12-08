@@ -46,6 +46,18 @@ fn public(_: &Credentials) -> Option<String> {
 
 pub(crate) const SOURCES: &[Source] = &[
     Source {
+        name: "biquote",
+        coins: false,
+        key: public,
+        fetch: |c| {
+            if c.biquote {
+                crate::biquote::Biquote::default().symbols()
+            } else {
+                Ok(Vec::new())
+            }
+        },
+    },
+    Source {
         name: "binance",
         coins: true,
         key: public,

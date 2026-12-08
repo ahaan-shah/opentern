@@ -205,6 +205,8 @@ impl Market {
             // OANDA's CFDs, coins included, trade forex hours (Sunday to
             // Friday, New York).
             "FX" | "OANDA" => Market::Forex,
+            "BIQUOTE" if kind == AssetKind::Crypto => Market::Crypto,
+            "BIQUOTE" => Market::Forex,
             // Commodity futures trade nearly round the clock, Sunday evening
             // to Friday evening New York, like forex.
             // So do the stock index ones (E-minis).
@@ -1199,6 +1201,19 @@ mod tests {
         );
         assert_eq!(state(Market::Forex, ms("2025-07-07T12:00:00Z")), State::Open);
         assert_eq!(state(Market::Crypto, ms("2025-07-05T12:00:00Z")), State::Open);
+    }
+
+    #[test]
+    fn biquote_forex_and_spot_gold_follow_forex_sessions() {
+        let ms = |s: &str| s.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+        let forex = Symbol::bare("BIQUOTE:EURUSD");
+        let gold = Symbol::bare("BIQUOTE:XAUUSD");
+        assert_eq!(Market::of(&forex), Market::Forex);
+        assert_eq!(Market::of(&gold), Market::Forex);
+        assert_eq!(
+            state(Market::of(&forex), ms("2025-07-05T12:00:00Z")),
+            State::Closed(Some(ms("2025-07-06T21:00:00Z")))
+        );
     }
 
     #[test]

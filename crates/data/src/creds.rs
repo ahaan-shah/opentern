@@ -2,7 +2,7 @@
 //! keychain (the app reads them and hands them to the hub); `Debug` never
 //! prints them.
 
-#[derive(Clone, Default, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Credentials {
     /// Alpaca market data: key id, secret, and whether the account has the
     /// paid SIP feed (else the free IEX feed).
@@ -14,6 +14,23 @@ pub struct Credentials {
     pub upstox: Option<String>,
     /// Interactive Brokers Client Portal gateway URL.
     pub ibkr: Option<String>,
+    /// Biquote: free, keyless forex & metals provider enabled.
+    pub biquote: bool,
+    /// Route `FX:` pairs through Biquote instead of Yahoo Finance.
+    pub biquote_fx: bool,
+}
+
+impl Default for Credentials {
+    fn default() -> Self {
+        Credentials {
+            alpaca: None,
+            oanda: None,
+            upstox: None,
+            ibkr: None,
+            biquote: true,
+            biquote_fx: false,
+        }
+    }
 }
 
 impl std::fmt::Debug for Credentials {
@@ -24,6 +41,8 @@ impl std::fmt::Debug for Credentials {
             .field("oanda", &set(self.oanda.is_some()))
             .field("upstox", &set(self.upstox.is_some()))
             .field("ibkr", &self.ibkr)
+            .field("biquote", &self.biquote)
+            .field("biquote_fx", &self.biquote_fx)
             .finish()
     }
 }

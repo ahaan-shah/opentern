@@ -149,21 +149,27 @@ fn utc() -> String {
 impl Symbol {
     /// A symbol known only by its id, until its details load.
     pub fn bare(id: &str) -> Symbol {
+        let ticker = id.split_once(':').map_or(id, |(_, t)| t);
         let crypto = id.starts_with("BINANCE:");
-        let forex = id.starts_with("FX:");
+        let biquote_gold = id.eq_ignore_ascii_case("BIQUOTE:XAUUSD");
+        let forex = id.starts_with("FX:") || (id.starts_with("BIQUOTE:") && !biquote_gold);
         Symbol {
             id: id.to_string(),
             description: String::new(),
             kind: if crypto {
                 AssetKind::Crypto
+            } else if biquote_gold {
+                AssetKind::Commodity
             } else if forex {
                 AssetKind::Forex
             } else {
                 AssetKind::Stock
             },
-            currency: String::new(),
-            tick_size: if forex {
-                forex_tick(id.split_once(':').map_or(id, |(_, t)| t))
+            currency: if biquote_gold { "USD".into() } else { String::new() },
+            tick_size: if biquote_gold {
+                0.01
+            } else if forex {
+                forex_tick(ticker)
             } else {
                 0.01
             },
@@ -599,6 +605,37 @@ pub fn index_from_yahoo(ticker: &str) -> Option<&'static str> {
     INDICES.iter().find(|i| i.1 == ticker).map(|i| i.0)
 }
 
+/// Prioritized forex and spot gold instruments on Biquote (free, no key).
+pub fn biquote_symbols() -> Vec<Symbol> {
+    let fx = |t: &str, description: &str, currency: &str, tick_size| Symbol {
+        id: format!("BIQUOTE:{t}"),
+        description: description.into(),
+        kind: AssetKind::Forex,
+        currency: currency.into(),
+        tick_size,
+        min_qty: 0.0,
+        timezone: utc(),
+    };
+    vec![
+        fx("EURUSD", "Euro / U.S. Dollar", "USD", 0.00001),
+        fx("GBPUSD", "British Pound / U.S. Dollar", "USD", 0.00001),
+        fx("USDJPY", "U.S. Dollar / Japanese Yen", "JPY", 0.001),
+        fx("USDCHF", "U.S. Dollar / Swiss Franc", "CHF", 0.00001),
+        fx("AUDUSD", "Australian Dollar / U.S. Dollar", "USD", 0.00001),
+        fx("USDCAD", "U.S. Dollar / Canadian Dollar", "CAD", 0.00001),
+        fx("NZDUSD", "New Zealand Dollar / U.S. Dollar", "USD", 0.00001),
+        Symbol {
+            id: "BIQUOTE:XAUUSD".into(),
+            description: "Gold Spot / U.S. Dollar".into(),
+            kind: AssetKind::Commodity,
+            currency: "USD".into(),
+            tick_size: 0.01,
+            min_qty: 0.0,
+            timezone: utc(),
+        },
+    ]
+}
+
 /// Spot commodities from OANDA (needs the user's OANDA key): the price
 /// of the metal or barrel now, not a futures contract. Futures trade above
 /// spot by the cost of carry, so the two never show the same number.
@@ -878,5 +915,21 @@ mod tests {
         old.tick_size = 0.01;
         assert_eq!(old.precision(), 5);
         assert_eq!(w.iter().find(|s| s.id == "NSE:NIFTY").unwrap().precision(), 2);
+    }
+
+    #[test]
+    fn biquote_symbols_have_forex_and_spot_gold_metadata() {
+        let symbols = biquote_symbols();
+        assert_eq!(symbols.len(), 8);
+        let eurusd = symbols.iter().find(|s| s.id == "BIQUOTE:EURUSD").unwrap();
+        assert_eq!(eurusd.kind, AssetKind::Forex);
+        assert_eq!(eurusd.currency, "USD");
+        assert_eq!(eurusd.precision(), 5);
+        let usdjpy = symbols.iter().find(|s| s.id == "BIQUOTE:USDJPY").unwrap();
+        assert_eq!(usdjpy.precision(), 3);
+        let gold = symbols.iter().find(|s| s.id == "BIQUOTE:XAUUSD").unwrap();
+        assert_eq!(gold.kind, AssetKind::Commodity);
+        assert_eq!(gold.currency, "USD");
+        assert_eq!(gold.precision(), 2);
     }
 }

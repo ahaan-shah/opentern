@@ -3,6 +3,14 @@
 *.db-wal
 *.db-shm
 .env
+# Local secrets and machine-specific configuration.
+.env.*
+*.local
+*.local.*
+credentials.json
+credentials.toml
+secrets.json
+secrets.toml
 # Machine-specific notes for the maintainer's own computer.
 CLAUDE.local.md
 # The maintainer's working notes.
