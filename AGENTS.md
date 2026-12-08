@@ -250,6 +250,8 @@ quote before the chart went live), and date-range sync skipped a chart whose
 bars came in late. `dom::tests::the_ladder_trades_only_when_asked` failed once
 locally under heavy load ("× cancels"; never on CI, passed 36 loaded runs
 after): if it shows up on CI, look there next.
+`lab::tests::strategy_settings_and_every_lab_mode` timed out once on a
+macOS runner (30 s; 2 s locally), so `Driver::wait` allows 120 s now.
 
 **What's left, in order:**
 1. **The maintainer's UI/UX feedback**, folded in iteratively. Use the Magpie-style

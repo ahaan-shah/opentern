@@ -249,9 +249,11 @@ impl Driver {
 
     /// Runs frames until `f` holds (data arrives on other threads). A time
     /// limit, not a frame count: shared CI runners are several times slower
-    /// than a desktop.
+    /// than a desktop, and a macOS one ran past 30 s on the Strategy Lab's
+    /// runs (Dec 2026; 2 s here). Waiting longer costs nothing when it
+    /// passes, only a slower report when something is really stuck.
     pub fn wait(&mut self, f: impl Fn(&App) -> bool) {
-        let deadline = std::time::Instant::now() + Duration::from_secs(30);
+        let deadline = std::time::Instant::now() + Duration::from_secs(120);
         while std::time::Instant::now() < deadline {
             self.frame(vec![]);
             if f(&self.app) {
