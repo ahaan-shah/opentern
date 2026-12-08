@@ -150,9 +150,10 @@ impl Symbol {
     /// A symbol known only by its id, until its details load.
     pub fn bare(id: &str) -> Symbol {
         let ticker = id.split_once(':').map_or(id, |(_, t)| t);
-        let crypto = id.starts_with("BINANCE:");
+        let exchange = id.split_once(':').map_or("", |(e, _)| e);
+        let crypto = exchange.eq_ignore_ascii_case("BINANCE");
         let biquote_gold = id.eq_ignore_ascii_case("BIQUOTE:XAUUSD");
-        let forex = id.starts_with("FX:") || (id.starts_with("BIQUOTE:") && !biquote_gold);
+        let forex = exchange.eq_ignore_ascii_case("FX") || (exchange.eq_ignore_ascii_case("BIQUOTE") && !biquote_gold);
         Symbol {
             id: id.to_string(),
             description: String::new(),
@@ -259,7 +260,11 @@ pub fn hyperliquid_tick(px: f64, sz_decimals: i64) -> f64 {
 /// (USDJPY 156.123). Takes the bare pair (`EURUSD`, `GBPJPY=X`).
 pub fn forex_tick(pair: &str) -> f64 {
     let pair: String = pair.strip_suffix("=X").unwrap_or(pair).replace(['_', '/'], "");
-    if pair.get(3..6) == Some("JPY") { 0.001 } else { 0.00001 }
+    if pair.get(3..6).is_some_and(|quote| quote.eq_ignore_ascii_case("JPY")) {
+        0.001
+    } else {
+        0.00001
+    }
 }
 
 /// The watchlist a brand-new workspace starts with: liquid, public symbols
@@ -605,35 +610,53 @@ pub fn index_from_yahoo(ticker: &str) -> Option<&'static str> {
     INDICES.iter().find(|i| i.1 == ticker).map(|i| i.0)
 }
 
+const BIQUOTE_FX_PAIRS: [&str; 28] = [
+    "EURUSD", "GBPUSD", "USDJPY", "USDCHF", "USDCAD", "AUDUSD", "NZDUSD", "EURGBP", "EURJPY", "EURCHF", "EURCAD",
+    "EURAUD", "EURNZD", "GBPJPY", "GBPCHF", "GBPCAD", "GBPAUD", "GBPNZD", "AUDJPY", "AUDCHF", "AUDCAD", "AUDNZD",
+    "NZDJPY", "NZDCHF", "NZDCAD", "CADJPY", "CADCHF", "CHFJPY",
+];
+
+fn currency_name(code: &str) -> &str {
+    match code {
+        "AUD" => "Australian Dollar",
+        "CAD" => "Canadian Dollar",
+        "CHF" => "Swiss Franc",
+        "EUR" => "Euro",
+        "GBP" => "British Pound",
+        "JPY" => "Japanese Yen",
+        "NZD" => "New Zealand Dollar",
+        "USD" => "U.S. Dollar",
+        _ => code,
+    }
+}
+
 /// Prioritized forex and spot gold instruments on Biquote (free, no key).
 pub fn biquote_symbols() -> Vec<Symbol> {
-    let fx = |t: &str, description: &str, currency: &str, tick_size| Symbol {
-        id: format!("BIQUOTE:{t}"),
-        description: description.into(),
-        kind: AssetKind::Forex,
-        currency: currency.into(),
-        tick_size,
+    let mut symbols: Vec<Symbol> = BIQUOTE_FX_PAIRS
+        .iter()
+        .map(|pair| {
+            let (base, quote) = pair.split_at(3);
+            Symbol {
+                id: format!("BIQUOTE:{pair}"),
+                description: format!("{} / {}", currency_name(base), currency_name(quote)),
+                kind: AssetKind::Forex,
+                currency: quote.into(),
+                tick_size: forex_tick(pair),
+                min_qty: 0.0,
+                timezone: utc(),
+            }
+        })
+        .collect();
+    symbols.push(Symbol {
+        id: "BIQUOTE:XAUUSD".into(),
+        description: "Gold Spot / U.S. Dollar".into(),
+        kind: AssetKind::Commodity,
+        currency: "USD".into(),
+        tick_size: 0.01,
         min_qty: 0.0,
         timezone: utc(),
-    };
-    vec![
-        fx("EURUSD", "Euro / U.S. Dollar", "USD", 0.00001),
-        fx("GBPUSD", "British Pound / U.S. Dollar", "USD", 0.00001),
-        fx("USDJPY", "U.S. Dollar / Japanese Yen", "JPY", 0.001),
-        fx("USDCHF", "U.S. Dollar / Swiss Franc", "CHF", 0.00001),
-        fx("AUDUSD", "Australian Dollar / U.S. Dollar", "USD", 0.00001),
-        fx("USDCAD", "U.S. Dollar / Canadian Dollar", "CAD", 0.00001),
-        fx("NZDUSD", "New Zealand Dollar / U.S. Dollar", "USD", 0.00001),
-        Symbol {
-            id: "BIQUOTE:XAUUSD".into(),
-            description: "Gold Spot / U.S. Dollar".into(),
-            kind: AssetKind::Commodity,
-            currency: "USD".into(),
-            tick_size: 0.01,
-            min_qty: 0.0,
-            timezone: utc(),
-        },
-    ]
+    });
+    symbols
 }
 
 /// Spot commodities from OANDA (needs the user's OANDA key): the price
@@ -920,16 +943,28 @@ mod tests {
     #[test]
     fn biquote_symbols_have_forex_and_spot_gold_metadata() {
         let symbols = biquote_symbols();
-        assert_eq!(symbols.len(), 8);
+        assert_eq!(symbols.len(), 29);
         let eurusd = symbols.iter().find(|s| s.id == "BIQUOTE:EURUSD").unwrap();
         assert_eq!(eurusd.kind, AssetKind::Forex);
         assert_eq!(eurusd.currency, "USD");
         assert_eq!(eurusd.precision(), 5);
         let usdjpy = symbols.iter().find(|s| s.id == "BIQUOTE:USDJPY").unwrap();
         assert_eq!(usdjpy.precision(), 3);
+        for pair in [
+            "EURUSD", "GBPUSD", "USDJPY", "USDCHF", "USDCAD", "AUDUSD", "NZDUSD", "EURGBP", "EURJPY", "EURCHF",
+            "EURCAD", "EURAUD", "EURNZD", "GBPJPY", "GBPCHF", "GBPCAD", "GBPAUD", "GBPNZD", "AUDJPY", "AUDCHF",
+            "AUDCAD", "AUDNZD", "NZDJPY", "NZDCHF", "NZDCAD", "CADJPY", "CADCHF", "CHFJPY",
+        ] {
+            let symbol = symbols.iter().find(|s| s.id == format!("BIQUOTE:{pair}")).unwrap();
+            assert_eq!(symbol.kind, AssetKind::Forex, "{pair}");
+            assert_eq!(symbol.currency, &pair[3..], "{pair}");
+            assert_eq!(symbol.precision(), if pair.ends_with("JPY") { 3 } else { 5 }, "{pair}");
+        }
         let gold = symbols.iter().find(|s| s.id == "BIQUOTE:XAUUSD").unwrap();
         assert_eq!(gold.kind, AssetKind::Commodity);
         assert_eq!(gold.currency, "USD");
         assert_eq!(gold.precision(), 2);
+        assert_eq!(Symbol::bare("biquote:eur_jpy").precision(), 3);
+        assert_eq!(Symbol::bare("biquote:eur_jpy").kind, AssetKind::Forex);
     }
 }

@@ -213,14 +213,22 @@ impl Default for Biquote {
 /// - `FX:INR` -> `USDINR`
 /// - `OANDA:EUR_USD` -> `EURUSD`
 pub fn biquote_symbol(sym: &Symbol) -> String {
-    let t = sym.ticker().trim();
-    let t = t.strip_suffix("=X").unwrap_or(t);
-    let clean: String = t.chars().filter(|c| *c != '_' && *c != '/').collect();
-    let upper = clean.to_ascii_uppercase();
+    let upper = normalize_ticker(sym.ticker());
     if sym.exchange() == "FX" && upper.len() == 3 {
         return format!("USD{upper}");
     }
     upper
+}
+
+/// Normalizes provider ticker variants to Biquote's compact instrument name.
+pub fn normalize_ticker(ticker: &str) -> String {
+    let ticker = ticker.trim();
+    let ticker = ticker.strip_suffix("=X").unwrap_or(ticker);
+    ticker
+        .chars()
+        .filter(|c| *c != '_' && *c != '/')
+        .collect::<String>()
+        .to_ascii_uppercase()
 }
 
 /// Maps an OpenTern [`Timeframe`] to a Biquote OHLC interval parameter.
@@ -355,7 +363,7 @@ pub(crate) fn parse_ohlc(v: &serde_json::Value) -> Result<Vec<Bar>> {
 /// Parses one Biquote tick object (from REST `/api/{symbol}`, `/api/latest`,
 /// or SignalR `ReceiveTick`).
 pub(crate) fn parse_tick(v: &serde_json::Value) -> Option<BiquoteTick> {
-    let symbol = v["symbol"].as_str()?.trim().to_ascii_uppercase();
+    let symbol = normalize_ticker(v["symbol"].as_str()?);
     if symbol.is_empty() {
         return None;
     }
@@ -400,7 +408,7 @@ pub(crate) fn parse_latest_map(v: &serde_json::Value) -> HashMap<String, Biquote
     let mut out = HashMap::with_capacity(obj.len());
     for (k, val) in obj {
         if let Some(t) = parse_tick(val) {
-            out.insert(k.to_ascii_uppercase(), t);
+            out.insert(normalize_ticker(k), t);
         }
     }
     out
@@ -433,7 +441,7 @@ pub(crate) fn parse_signalr_frames(raw: &str) -> Vec<SignalrMsg> {
                             arr.iter()
                                 .filter_map(|item| {
                                     Some(SubState {
-                                        symbol: item["symbol"].as_str()?.to_ascii_uppercase(),
+                                        symbol: normalize_ticker(item["symbol"].as_str()?),
                                         state: item["state"].as_str()?.to_string(),
                                         quote_age_secs: item["quoteAgeSeconds"].as_i64().filter(|age| *age >= 0),
                                         seeded: item["seeded"].as_bool().unwrap_or(false),
@@ -465,22 +473,27 @@ pub(crate) fn parse_symbols(v: &serde_json::Value) -> Result<Vec<Symbol>> {
     };
     let mut out = Vec::new();
     for r in rows {
-        let Some(name) = r["name"]
-            .as_str()
-            .map(str::trim)
-            .filter(|n| !n.is_empty() && n.is_ascii() && n.bytes().all(|b| b.is_ascii_alphanumeric()))
-        else {
+        let Some(name) = r["name"].as_str().map(str::trim).filter(|n| {
+            !n.is_empty() && n.is_ascii() && n.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'/'))
+        }) else {
             continue;
         };
+        let normalized_name = normalize_ticker(name);
         let kind = match r["type"].as_str() {
-            Some("Forex") if name.len() == 6 && name.bytes().all(|b| b.is_ascii_alphabetic()) => AssetKind::Forex,
+            Some("Forex") if normalized_name.len() == 6 && normalized_name.bytes().all(|b| b.is_ascii_alphabetic()) => {
+                AssetKind::Forex
+            }
             Some("Commodity") if !name.to_ascii_uppercase().ends_with("USDT") => AssetKind::Commodity,
             _ => continue,
         };
         if r["isActive"].as_bool() == Some(false) {
             continue;
         }
-        let upper = name.to_ascii_uppercase();
+        let upper = if kind == AssetKind::Forex {
+            normalized_name
+        } else {
+            name.to_ascii_uppercase()
+        };
         let tick = num(&r["tickSize"])
             .filter(|t| t.is_finite() && *t > 0.0)
             .unwrap_or_else(|| {
@@ -1023,6 +1036,25 @@ mod tests {
     }
 
     #[test]
+    fn every_major_and_minor_pair_normalizes_from_supported_formats() {
+        for symbol in opentern_core::biquote_symbols()
+            .into_iter()
+            .filter(|s| s.kind == AssetKind::Forex)
+        {
+            let pair = symbol.ticker();
+            let (base, quote) = pair.split_at(3);
+            for input in [
+                format!("BIQUOTE:{pair}"),
+                format!("BIQUOTE:{base}/{quote}"),
+                format!("BIQUOTE:{base}_{quote}"),
+                format!("biquote:{pair}").to_ascii_lowercase(),
+            ] {
+                assert_eq!(biquote_symbol(&Symbol::bare(&input)), pair, "{input}");
+            }
+        }
+    }
+
+    #[test]
     fn interval_mapping_covers_m1_to_d1() {
         for (label, want) in [
             ("1m", Some("1m")),
@@ -1177,6 +1209,41 @@ mod tests {
         assert_eq!(symbols[1].id, "BIQUOTE:XAUUSD");
         assert_eq!(symbols[1].kind, AssetKind::Commodity);
         assert!(parse_symbols(&serde_json::json!({"symbols": []})).is_err());
+    }
+
+    #[test]
+    fn parses_catalog_fixture_for_all_major_and_minor_pairs() {
+        let fallback = opentern_core::biquote_symbols();
+        let fixture: Vec<_> = fallback
+            .iter()
+            .filter(|s| s.kind == AssetKind::Forex)
+            .enumerate()
+            .map(|(i, s)| {
+                let pair = s.ticker();
+                let (base, quote) = pair.split_at(3);
+                let name = match i % 3 {
+                    1 => format!("{base}/{quote}"),
+                    2 => format!("{base}_{quote}"),
+                    _ => pair.to_string(),
+                };
+                serde_json::json!({
+                    "name": name,
+                    "type": "Forex",
+                    "isActive": true,
+                    "tickSize": s.tick_size,
+                    "description": s.description,
+                })
+            })
+            .collect();
+        let parsed = parse_symbols(&serde_json::Value::Array(fixture)).unwrap();
+        assert_eq!(parsed.len(), 28);
+        for pair in parsed {
+            let ticker = pair.ticker();
+            assert_eq!(pair.kind, AssetKind::Forex, "{ticker}");
+            assert_eq!(pair.currency, &ticker[3..], "{ticker}");
+            assert_eq!(pair.tick_size, opentern_core::forex_tick(ticker), "{ticker}");
+            assert!(pair.description.contains('/'), "{ticker}");
+        }
     }
 
     #[test]

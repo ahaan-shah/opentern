@@ -706,6 +706,15 @@ pub(crate) fn provider_for(sym: &Symbol, demo: bool) -> Arc<dyn Provider> {
         return Arc::new(Demo);
     }
     let c = creds().read().unwrap_or_else(|e| e.into_inner()).clone();
+    if sym.exchange().eq_ignore_ascii_case("BIQUOTE") {
+        return if c.biquote {
+            Arc::new(crate::biquote::Biquote::default())
+        } else {
+            Arc::new(Missing(
+                "Biquote is turned off. Turn it on in Settings → Data providers.".into(),
+            ))
+        };
+    }
     match sym.exchange() {
         "BINANCE" if crate::binance::is_perp(sym) => Arc::new(Binance::perp()),
         "BINANCE" => Arc::new(Binance::default()),
@@ -721,10 +730,6 @@ pub(crate) fn provider_for(sym: &Symbol, demo: bool) -> Arc<dyn Provider> {
                 "Add your OANDA API token in Settings → Data providers to see OANDA prices.".into(),
             )),
         },
-        "BIQUOTE" if c.biquote => Arc::new(crate::biquote::Biquote::default()),
-        "BIQUOTE" => Arc::new(Missing(
-            "Biquote is turned off. Turn it on in Settings → Data providers.".into(),
-        )),
         "FX" if c.biquote && c.biquote_fx => Arc::new(crate::biquote::Biquote::default()),
         "IBKR" => Arc::new(crate::ibkr::Ibkr::new(
             c.ibkr.as_deref().unwrap_or("https://localhost:5000"),
@@ -865,8 +870,10 @@ pub fn is_biquote_routed(sym: &Symbol) -> bool {
         return false;
     }
     let c = creds().read().unwrap_or_else(|e| e.into_inner());
+    if sym.exchange().eq_ignore_ascii_case("BIQUOTE") {
+        return c.biquote;
+    }
     match sym.exchange() {
-        "BIQUOTE" => c.biquote,
         "FX" => c.biquote && c.biquote_fx,
         _ => false,
     }
@@ -1872,7 +1879,15 @@ fn keyed_quotes(syms: Vec<Symbol>, q: &Mutex<Quoter>, stopped: &AtomicBool) {
 /// after an exact ticker, with USDT pairs first.
 fn rank(s: &Symbol, q: &str) -> Option<u32> {
     let full = s.ticker().to_uppercase();
+    let query = if s.exchange() == "BIQUOTE" {
+        crate::biquote::normalize_ticker(q)
+    } else {
+        q.to_string()
+    };
     let mut t = full.clone();
+    if s.exchange() == "BIQUOTE" {
+        t = crate::biquote::normalize_ticker(&t);
+    }
     // A Hyperliquid builder dex's market ranks by its own name: "GOLD"
     // finds XYZ_GOLDUSDC.P as it finds GOLDUSDT.
     if s.exchange() == "HYPERLIQUID"
@@ -1882,7 +1897,7 @@ fn rank(s: &Symbol, q: &str) -> Option<u32> {
     }
     // "ITAUSA" finds "Itaúsa S.A.", "PETRÓLEO" finds "Petroleo".
     let d = unaccent(&s.description.to_uppercase());
-    let plain = unaccent(q);
+    let plain = unaccent(&query);
     let q = plain.as_str();
     if t == q {
         return Some(0);
@@ -2417,12 +2432,15 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String, SearchFilt
             }
             let q = query.trim().to_uppercase();
             // "OKX:BTC" searches one exchange (whatever the filter's).
-            let (exchanges, q) = match q.split_once(':') {
+            let (exchanges, mut q) = match q.split_once(':') {
                 Some((e, t)) => (vec![e.trim().to_string()], t.trim().to_string()),
                 None => (filter.exchanges.clone(), q),
             };
             // One exchange, typed or picked: OANDA and IBKR take it as typed.
             let want_ex = (exchanges.len() == 1).then(|| exchanges[0].clone());
+            if want_ex.as_deref() == Some("BIQUOTE") {
+                q = crate::biquote::normalize_ticker(&q);
+            }
             let f = SearchFilter { exchanges, ..filter };
             if q.is_empty() {
                 // "HYPERLIQUID:" alone (or exchanges picked) lists their symbols.
@@ -2977,6 +2995,24 @@ mod tests {
         assert!(rank(&itsa, "ITAUSA").unwrap() <= 50, "a name prefix");
         assert!(rank(&itsa, "ITAÚSA").unwrap() <= 50);
         assert_eq!(rank(&itsa, "ITSA4"), Some(0));
+    }
+
+    #[test]
+    fn biquote_pairs_match_pair_formats_and_currency_names() {
+        let symbols = opentern_core::biquote_symbols();
+        let matches = |query: &str| {
+            symbols
+                .iter()
+                .filter(|s| rank(s, query).is_some())
+                .map(|s| s.id.as_str())
+                .collect::<Vec<_>>()
+        };
+        assert!(matches("EUR/USD").contains(&"BIQUOTE:EURUSD"));
+        assert!(matches("EUR_USD").contains(&"BIQUOTE:EURUSD"));
+        assert!(matches("euro").contains(&"BIQUOTE:EURUSD"));
+        assert!(matches("yen").contains(&"BIQUOTE:USDJPY"));
+        assert!(matches("GBP").contains(&"BIQUOTE:GBPUSD"));
+        assert!(matches("AUDNZD").contains(&"BIQUOTE:AUDNZD"));
     }
 
     #[test]
