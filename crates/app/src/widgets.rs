@@ -1272,9 +1272,17 @@ const COPIED_FOR: f64 = 1.6;
 /// A copy button in `rect`: when pressed, the two squares fade as a check
 /// draws itself in, then it turns back. `id` holds when it was pressed.
 pub fn copy_button(ui: &mut Ui, t: &Theme, text: &str, rect: Rect, id: egui::Id, icon: f32) {
-    let resp = ui
+    copy_button_tip(ui, t, text, rect, id, icon, None);
+}
+
+/// A copy button (`copy_button`) with a tooltip, if `tip` is given.
+pub fn copy_button_tip(ui: &mut Ui, t: &Theme, text: &str, rect: Rect, id: egui::Id, icon: f32, tip: Option<&str>) {
+    let mut resp = ui
         .interact(rect, id.with("copy"), Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand);
+    if let Some(tip) = tip {
+        resp = resp.on_hover_text(tip);
+    }
     let now = ui.input(|i| i.time);
     if resp.clicked() {
         ui.ctx().copy_text(text.to_string());

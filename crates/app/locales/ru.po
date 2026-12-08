@@ -1494,11 +1494,20 @@ msgstr "Кривая Коппока"
 msgid "Copy"
 msgstr "Копировать"
 
+msgid "Copy entry"
+msgstr "Копировать вход"
+
 msgid "Copy image"
 msgstr "Копировать изображение"
 
 msgid "Copy price {0}"
 msgstr "Копировать цену {0}"
+
+msgid "Copy stop loss"
+msgstr "Копировать стоп-лосс"
+
+msgid "Copy take profit"
+msgstr "Копировать тейк-профит"
 
 msgid "Corpus Christi"
 msgstr "Праздник Тела Христова"
@@ -4302,6 +4311,9 @@ msgstr "Открыть папку"
 
 msgid "Open in new window"
 msgstr "Открыть в новом окне"
+
+msgid "Open in new workspace"
+msgstr "Открыть в новой рабочей области"
 
 msgid "Open in your editor"
 msgstr "Открыть в вашем редакторе"

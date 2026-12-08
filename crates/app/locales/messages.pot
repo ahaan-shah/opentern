@@ -1494,10 +1494,19 @@ msgstr ""
 msgid "Copy"
 msgstr ""
 
+msgid "Copy entry"
+msgstr ""
+
 msgid "Copy image"
 msgstr ""
 
 msgid "Copy price {0}"
+msgstr ""
+
+msgid "Copy stop loss"
+msgstr ""
+
+msgid "Copy take profit"
 msgstr ""
 
 msgid "Corpus Christi"
@@ -4301,6 +4310,9 @@ msgid "Open folder"
 msgstr ""
 
 msgid "Open in new window"
+msgstr ""
+
+msgid "Open in new workspace"
 msgstr ""
 
 msgid "Open in your editor"

@@ -1494,11 +1494,20 @@ msgstr "Coppock-kurva"
 msgid "Copy"
 msgstr "Kopiera"
 
+msgid "Copy entry"
+msgstr "Kopiera ingång"
+
 msgid "Copy image"
 msgstr "Kopiera bild"
 
 msgid "Copy price {0}"
 msgstr "Kopiera priset {0}"
+
+msgid "Copy stop loss"
+msgstr "Kopiera stop loss"
+
+msgid "Copy take profit"
+msgstr "Kopiera ta hem vinst"
 
 msgid "Corpus Christi"
 msgstr "Kristi lekamens fest"
@@ -4302,6 +4311,9 @@ msgstr "Öppna mapp"
 
 msgid "Open in new window"
 msgstr "Öppna i nytt fönster"
+
+msgid "Open in new workspace"
+msgstr "Öppna i ny arbetsyta"
 
 msgid "Open in your editor"
 msgstr "Öppna i din redigerare"

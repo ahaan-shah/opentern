@@ -1494,11 +1494,20 @@ msgstr "Courbe de Coppock"
 msgid "Copy"
 msgstr "Copier"
 
+msgid "Copy entry"
+msgstr "Copier l'entrée"
+
 msgid "Copy image"
 msgstr "Copier l'image"
 
 msgid "Copy price {0}"
 msgstr "Copier le prix {0}"
+
+msgid "Copy stop loss"
+msgstr "Copier le stop loss"
+
+msgid "Copy take profit"
+msgstr "Copier la prise de profit"
 
 msgid "Corpus Christi"
 msgstr "Fête-Dieu"
@@ -4302,6 +4311,9 @@ msgstr "Ouvrir le dossier"
 
 msgid "Open in new window"
 msgstr "Ouvrir dans une nouvelle fenêtre"
+
+msgid "Open in new workspace"
+msgstr "Ouvrir dans un nouvel espace"
 
 msgid "Open in your editor"
 msgstr "Ouvrir dans votre éditeur"

@@ -1494,11 +1494,20 @@ msgstr "कॉपॉक कर्व"
 msgid "Copy"
 msgstr "कॉपी करें"
 
+msgid "Copy entry"
+msgstr "एंट्री कॉपी करें"
+
 msgid "Copy image"
 msgstr "चित्र कॉपी करें"
 
 msgid "Copy price {0}"
 msgstr "कीमत {0} कॉपी करें"
+
+msgid "Copy stop loss"
+msgstr "स्टॉप लॉस कॉपी करें"
+
+msgid "Copy take profit"
+msgstr "टेक प्रॉफ़िट कॉपी करें"
 
 msgid "Corpus Christi"
 msgstr "कॉर्पस क्रिस्टी"
@@ -4302,6 +4311,9 @@ msgstr "फ़ोल्डर खोलें"
 
 msgid "Open in new window"
 msgstr "नई विंडो में खोलें"
+
+msgid "Open in new workspace"
+msgstr "नए वर्कस्पेस में खोलें"
 
 msgid "Open in your editor"
 msgstr "अपने एडिटर में खोलें"

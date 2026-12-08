@@ -1494,11 +1494,20 @@ msgstr "コポック曲線"
 msgid "Copy"
 msgstr "コピー"
 
+msgid "Copy entry"
+msgstr "エントリーをコピー"
+
 msgid "Copy image"
 msgstr "画像をコピー"
 
 msgid "Copy price {0}"
 msgstr "価格 {0} をコピー"
+
+msgid "Copy stop loss"
+msgstr "ストップロスをコピー"
+
+msgid "Copy take profit"
+msgstr "テイクプロフィットをコピー"
 
 msgid "Corpus Christi"
 msgstr "聖体の祝日"
@@ -4302,6 +4311,9 @@ msgstr "フォルダーを開く"
 
 msgid "Open in new window"
 msgstr "新しいウィンドウで開く"
+
+msgid "Open in new workspace"
+msgstr "新しいワークスペースで開く"
 
 msgid "Open in your editor"
 msgstr "外部エディターで開く"
