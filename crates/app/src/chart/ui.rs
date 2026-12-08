@@ -4905,6 +4905,7 @@ mod tests {
             high: 102.0,
             low: 98.0,
             close: 100.0,
+            quote_volume: None,
             volume: 1.0,
         }
     }
@@ -5159,6 +5160,7 @@ mod tests {
                 high: 12.0 + i as f64,
                 low: 9.0 + i as f64,
                 close: 11.0 + i as f64,
+                quote_volume: None,
                 volume: 100.0,
             })
             .collect::<Vec<_>>();
@@ -5285,6 +5287,7 @@ plot(close, show_last=1, offset=-99999, trackprice=true)
             high: 14.0,
             low: 6.0,
             close: 12.0,
+            quote_volume: None,
             volume: 100.0,
         }];
         let rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(100.0, 100.0));
@@ -5352,6 +5355,7 @@ plot(close, show_last=1, offset=-99999, trackprice=true)
             high: 14.0,
             low: 6.0,
             close: 12.0,
+            quote_volume: None,
             volume: 100.0,
         }];
         let rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(100.0, 100.0));

@@ -5793,6 +5793,9 @@ msgstr ""
 msgid "Show the drawing toolbar"
 msgstr ""
 
+msgid "Show turnover"
+msgstr ""
+
 msgid "Show value area high and low"
 msgstr ""
 
@@ -6734,6 +6737,12 @@ msgid "Turn on to trade from the ladder (paper only)"
 msgstr ""
 
 msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
+msgstr ""
+
+msgid "Turnover"
+msgstr ""
+
+msgid "Turnover (est.)"
 msgstr ""
 
 msgid "Type"

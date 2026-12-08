@@ -5793,6 +5793,9 @@ msgstr "銘柄ロゴを表示"
 msgid "Show the drawing toolbar"
 msgstr "描画ツールバーを表示"
 
+msgid "Show turnover"
+msgstr "売買代金を表示"
+
 msgid "Show value area high and low"
 msgstr "バリューエリアの高値と安値を表示"
 
@@ -6735,6 +6738,12 @@ msgstr "オンにすると板から取引できます (ペーパーのみ)"
 
 msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
 msgstr "チャート設定でプレマーケットとアフターアワーをオンにできます。Interactive BrokersとAlpacaからも取得します。"
+
+msgid "Turnover"
+msgstr "売買代金"
+
+msgid "Turnover (est.)"
+msgstr "売買代金（推定）"
 
 msgid "Type"
 msgstr "種類"

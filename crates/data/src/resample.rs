@@ -18,6 +18,7 @@ pub fn merge(a: &Bar, b: &Bar) -> Bar {
         high: a.high.max(b.high),
         low: a.low.min(b.low),
         close: b.close,
+        quote_volume: a.quote_volume.zip(b.quote_volume).map(|(a, b)| a + b),
         volume: a.volume + b.volume,
     }
 }
@@ -215,6 +216,36 @@ pub fn to_utc_midnight(t: i64, tz: &TimeZone) -> i64 {
 mod tests {
     use super::*;
 
+    #[test]
+    fn turnover_requires_all_components_and_sums_exact_values() {
+        let a = Bar {
+            time: 0,
+            open: 1.0,
+            high: 3.0,
+            low: 1.0,
+            close: 2.0,
+            volume: 10.0,
+            quote_volume: Some(16.0),
+        };
+        let b = Bar {
+            time: 60_000,
+            quote_volume: Some(19.0),
+            ..a
+        };
+        assert_eq!(merge(&a, &b).quote_volume, Some(35.0));
+        assert_eq!(
+            merge(
+                &a,
+                &Bar {
+                    quote_volume: None,
+                    ..b
+                }
+            )
+            .quote_volume,
+            None
+        );
+    }
+
     fn bar(time: i64, o: f64, h: f64, l: f64, c: f64, v: f64) -> Bar {
         Bar {
             time,
@@ -222,6 +253,7 @@ mod tests {
             high: h,
             low: l,
             close: c,
+            quote_volume: None,
             volume: v,
         }
     }

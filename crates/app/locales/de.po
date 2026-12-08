@@ -5793,6 +5793,9 @@ msgstr "Symbollogos anzeigen"
 msgid "Show the drawing toolbar"
 msgstr "Zeichenleiste anzeigen"
 
+msgid "Show turnover"
+msgstr "Umsatz anzeigen"
+
 msgid "Show value area high and low"
 msgstr "Hoch und Tief der Value Area anzeigen"
 
@@ -6735,6 +6738,12 @@ msgstr "Einschalten, um aus der Leiter zu handeln (nur Papierhandel)"
 
 msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
 msgstr "Schalte Vor- und Nachbörse in den Charteinstellungen ein. Sie kommen jetzt auch von Interactive Brokers und Alpaca."
+
+msgid "Turnover"
+msgstr "Umsatz"
+
+msgid "Turnover (est.)"
+msgstr "Umsatz (geschätzt)"
 
 msgid "Type"
 msgstr "Typ"

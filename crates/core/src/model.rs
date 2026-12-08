@@ -13,6 +13,9 @@ pub struct Bar {
     pub low: f64,
     pub close: f64,
     pub volume: f64,
+    /// Exact traded value in the quote currency; absent when not supplied.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quote_volume: Option<f64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]

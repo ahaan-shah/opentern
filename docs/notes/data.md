@@ -649,3 +649,22 @@ a pair with fewer.
   an env marker). UDP (QUIC, DNS) wasn't watched. Tests: `net::tests` (both handshakes against fakes) and
   `provider::proxy_live` (ignored: Yahoo and a Binance stream through an in-test
   forwarding proxy; a dead typed proxy fails; a dead computer proxy goes direct).
+
+## Turnover (PR #58, Dec 2026)
+
+- `Bar::quote_volume`: the traded value in the quote currency, `None`
+  when the source doesn't give it (cache column `qv`, nullable).
+- Exact from Binance (kline column 7, stream `q`), Bybit (`turnover`),
+  OKX (column 7, `volCcyQuote`, spot and swaps), Kraken (`vwap ×
+  volume`, REST and stream) and Alpaca (`vw × v`; live trades add
+  `price × size` through `BarBuilder::with_turnover`). Coinbase,
+  Hyperliquid, Yahoo, Upstox, OANDA and IBKR give none.
+- Resampling and the brick chart types (Renko, Kagi, Line Break, P&F)
+  sum it only while every part has it; otherwise `None`.
+- The Volume indicator's Show turnover falls back to hlc3 × volume
+  where a bar has none, and the legend says "Turnover (est.)" when
+  the newest bar has none.
+- The cache dropped BINANCE/BYBIT/OKX/KRAKEN bars once (meta
+  `turnover`) so their history comes back with it. US stocks weren't
+  dropped (Yahoo can't give old intraday bars again), so an Alpaca
+  chart's older cached bars stay estimated.

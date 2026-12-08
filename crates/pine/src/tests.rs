@@ -15,6 +15,7 @@ fn bars(n: usize) -> Vec<Bar> {
                 high: c + 1.0,
                 low: c - 1.0,
                 close: c,
+                quote_volume: None,
                 volume: 1000.0 + x,
             }
         })
@@ -952,6 +953,7 @@ fn a_stocks_day_ends_at_the_close() {
                 high: c + 1.0,
                 low: c - 1.0,
                 close: c,
+                quote_volume: None,
                 volume: 1.0,
             });
         }

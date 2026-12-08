@@ -49,6 +49,7 @@ fn bars(n: usize, tf: Timeframe, seed: u64) -> Vec<Bar> {
             low: lo,
             close: c,
             volume,
+            quote_volume: None,
         });
         close = c;
         t += step;

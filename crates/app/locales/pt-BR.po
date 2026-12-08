@@ -5793,6 +5793,9 @@ msgstr "Mostrar logos dos símbolos"
 msgid "Show the drawing toolbar"
 msgstr "Mostrar a barra de desenho"
 
+msgid "Show turnover"
+msgstr "Mostrar volume financeiro"
+
 msgid "Show value area high and low"
 msgstr "Mostrar máxima e mínima da área de valor"
 
@@ -6735,6 +6738,12 @@ msgstr "Ligue para operar pela escada (só simulado)"
 
 msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
 msgstr "Ative o pré-mercado e o after-market nas configurações do gráfico. Agora eles também vêm da Interactive Brokers e da Alpaca."
+
+msgid "Turnover"
+msgstr "Volume financeiro"
+
+msgid "Turnover (est.)"
+msgstr "Volume financeiro (est.)"
 
 msgid "Type"
 msgstr "Tipo"

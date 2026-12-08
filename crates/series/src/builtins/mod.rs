@@ -245,10 +245,35 @@ mod tests {
                     high: o.max(c) + 0.5 + (x * 1.3).sin().abs(),
                     low: o.min(c) - 0.5 - (x * 0.9).cos().abs(),
                     close: c,
+                    quote_volume: None,
                     volume: 1000.0 + (x * 0.5).sin().abs() * 500.0,
                 }
             })
             .collect()
+    }
+
+    #[test]
+    fn volume_turnover_is_exact_where_known_else_estimated() {
+        let m = all().iter().find(|m| m.id == "volume").unwrap();
+        let mut b = bars(4);
+        for (bar, amount) in b.iter_mut().zip([Some(11.0), Some(21.0), None, Some(41.0)]) {
+            bar.quote_volume = amount;
+        }
+        let mut inputs = m.default_inputs();
+        inputs.values.insert("ma_length".into(), Value::Int(2));
+        inputs.values.insert("turnover".into(), Value::Bool(true));
+        let mut study = Instance::new(m, &inputs);
+        study.recompute(&b, &[true; 4], Timeframe::parse("1h").unwrap());
+        assert_eq!(study.out.plots[0][0], 11.0);
+        assert_eq!(study.out.plots[1][1], 16.0);
+        // No figure from the exchange: typical price × volume.
+        let typical = (b[2].high + b[2].low + b[2].close) / 3.0;
+        assert_eq!(study.out.plots[0][2], typical * b[2].volume);
+        assert_eq!(study.out.plots[1][3], (typical * b[2].volume + 41.0) / 2.0);
+        inputs.values.insert("turnover".into(), Value::Bool(false));
+        let mut original = Instance::new(m, &inputs);
+        original.recompute(&b, &[true; 4], Timeframe::parse("1h").unwrap());
+        assert_eq!(original.out.plots[0][0], b[0].volume);
     }
 
     #[test]

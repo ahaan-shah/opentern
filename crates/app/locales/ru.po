@@ -5793,6 +5793,9 @@ msgstr "Показывать логотипы символов"
 msgid "Show the drawing toolbar"
 msgstr "Показать панель рисования"
 
+msgid "Show turnover"
+msgstr "Показывать оборот"
+
 msgid "Show value area high and low"
 msgstr "Показывать границы зоны стоимости"
 
@@ -6735,6 +6738,12 @@ msgstr "Включите, чтобы торговать из стакана (т�
 
 msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
 msgstr "Включите премаркет и постмаркет в настройках графика. Теперь они приходят и от Interactive Brokers и Alpaca."
+
+msgid "Turnover"
+msgstr "Оборот"
+
+msgid "Turnover (est.)"
+msgstr "Оборот (оценка)"
 
 msgid "Type"
 msgstr "Тип"

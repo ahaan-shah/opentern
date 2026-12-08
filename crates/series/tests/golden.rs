@@ -136,6 +136,7 @@ fn matches_tradingview_exports() {
                     high: num(&r[h]),
                     low: num(&r[l]),
                     close: num(&r[cl]),
+                    quote_volume: None,
                     volume: v.map(|v| num(&r[v])).unwrap_or(0.0),
                 })
                 .collect();
@@ -196,6 +197,7 @@ fn million_bars_timing() {
                 high: c + 0.5,
                 low: c - 0.5,
                 close: c,
+                quote_volume: None,
                 volume: 100.0 + (x * 0.3).sin().abs() * 50.0,
             }
         })

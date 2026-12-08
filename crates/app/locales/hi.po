@@ -5793,6 +5793,9 @@ msgstr "सिंबल लोगो दिखाएँ"
 msgid "Show the drawing toolbar"
 msgstr "ड्रॉइंग टूलबार दिखाएँ"
 
+msgid "Show turnover"
+msgstr "टर्नओवर दिखाएँ"
+
 msgid "Show value area high and low"
 msgstr "वैल्यू एरिया उच्च और निम्न दिखाएँ"
 
@@ -6735,6 +6738,12 @@ msgstr "लैडर से ट्रेड करने के लिए चा
 
 msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
 msgstr "चार्ट सेटिंग्स में प्री-मार्केट और आफ़्टर आवर्स चालू करें। ये अब Interactive Brokers और Alpaca से भी आते हैं।"
+
+msgid "Turnover"
+msgstr "टर्नओवर"
+
+msgid "Turnover (est.)"
+msgstr "टर्नओवर (अनुमानित)"
 
 msgid "Type"
 msgstr "प्रकार"

@@ -3661,7 +3661,7 @@ msgid "Middle|text"
 msgstr "中间"
 
 msgid "Millions, billions"
-msgstr "百万、十亿"
+msgstr "万、亿"
 
 msgid "Minimal"
 msgstr "最小"
@@ -5793,6 +5793,9 @@ msgstr "显示品种图标"
 msgid "Show the drawing toolbar"
 msgstr "显示绘图工具栏"
 
+msgid "Show turnover"
+msgstr "显示成交额"
+
 msgid "Show value area high and low"
 msgstr "显示价值区高低点"
 
@@ -6735,6 +6738,12 @@ msgstr "开启后可从价格阶梯交易（仅模拟）"
 
 msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
 msgstr "在图表设置中打开盘前和盘后。现在也可来自 Interactive Brokers 和 Alpaca。"
+
+msgid "Turnover"
+msgstr "成交额"
+
+msgid "Turnover (est.)"
+msgstr "成交额（估算）"
 
 msgid "Type"
 msgstr "类型"
