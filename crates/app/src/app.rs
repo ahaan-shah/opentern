@@ -1417,9 +1417,19 @@ impl App {
         let _ = self.store.set_indicator_default(meta.id, None);
     }
 
+    /// The active chart's plot width in points (a guess before it's drawn).
+    pub(crate) fn plot_width(&self) -> f32 {
+        let w = self.chart_ui.main_rect.width();
+        if w > 0.0 { w } else { 900.0 }
+    }
+
     pub fn set_chart_style(&mut self, style: ChartStyle) {
         if self.chart.style != style {
+            let right_changed = self.chart.style.right_margin != style.right_margin;
             self.chart.style = style;
+            if right_changed {
+                self.chart.view.right = self.chart.latest_right();
+            }
             self.chart.apply_timezone();
             self.chart.style_changed();
             self.chart.touch();

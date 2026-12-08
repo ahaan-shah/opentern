@@ -353,12 +353,6 @@ impl App {
         })
     }
 
-    /// The active chart's plot width in points (a guess before it's drawn).
-    fn plot_width(&self) -> f32 {
-        let w = self.chart_ui.main_rect.width();
-        if w > 50.0 { w } else { 900.0 }
-    }
-
     /// How many bars fit across the plot at the current zoom.
     fn visible_bars(&self) -> f64 {
         (self.plot_width() / self.chart.view.bar_w) as f64
@@ -497,8 +491,10 @@ impl App {
                 }
                 let last = self.chart.last_index();
                 let span = self.visible_bars();
-                self.chart.view.right = (self.chart.view.right + n)
-                    .clamp((span * 0.1).min(last + 1.0), last + crate::chart::RIGHT_MARGIN * 4.0);
+                self.chart.view.right = (self.chart.view.right + n).clamp(
+                    (span * 0.1).min(last),
+                    last + f64::from(self.chart.view.max_right_margin(self.plot_width())) + 0.5,
+                );
                 text(self.view_note())
             }
             "zoom" => {

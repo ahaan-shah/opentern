@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### New
+- **Chart margins.** In Chart settings → Canvas, set the top and bottom space as percentages of pane height and the space to the right of the latest candle in bars.
 - **Open a watchlist symbol in a new workspace.** Right-click a row and pick Open in new workspace, or drag the row onto the workspace tabs: its chart opens in a new tab at the end of the row, and the chart you were on stays as it was. While you drag, the symbol rides along under the pointer, and the tabs show where the new one will go. Thanks to the author of pull request #54.
 - **Copy a position's prices.** In a Long or Short position's panel, the button right of Entry, Take profit and Stop loss copies that price as shown (its tooltip says which), ready to paste into your broker; it turns into a check once copied. Thanks to the author of pull request #56.
 

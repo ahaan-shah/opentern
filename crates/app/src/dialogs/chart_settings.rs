@@ -7,7 +7,7 @@ use super::study::line_style_name;
 use super::{Done, TemplateKind, form_row, frame, section};
 use crate::app::App;
 use crate::chart::ChartStyle;
-use crate::chart::style::{SeriesKind, c32, rgba};
+use crate::chart::style::{SeriesKind, rgba};
 use crate::i18n::{tr, trf};
 use crate::icons::ph;
 use crate::motion;
@@ -27,6 +27,8 @@ enum Tab {
 pub struct ChartSettings {
     tab: Tab,
     orig: ChartStyle,
+    // Scroll position before the first right-margin preview, for Cancel.
+    orig_right: Option<(Option<i64>, f64)>,
     style: ChartStyle,
     /// Apply to every chart in the layout (all workspaces), remembered.
     all: bool,
@@ -43,6 +45,7 @@ impl ChartSettings {
         ChartSettings {
             tab: Tab::Symbol,
             orig: app.chart.style.clone(),
+            orig_right: None,
             style: app.chart.style.clone(),
             all: app.store.value(ALL_KEY).is_some_and(|v| v == "1"),
             ext: app.chart.ext,
@@ -61,6 +64,12 @@ impl ChartSettings {
     pub fn cancel(&self, app: &mut App) {
         app.set_chart_style(self.orig.clone());
         app.set_ext(self.orig_ext);
+        if let Some((time, offset)) = self.orig_right {
+            app.chart.view.right = match (time, app.chart.tf.millis()) {
+                (Some(t), Some(step)) => crate::multi::index_at(&app.chart.bars, step, t),
+                _ => app.chart.last_index() + offset,
+            };
+        }
     }
 
     /// EXT to this chart, or to all of them with "Apply to all charts".
@@ -210,7 +219,12 @@ impl ChartSettings {
             Tab::Symbol => symbol_tab(ui, t, &mut self.style, &app.chart.sym_tz),
             Tab::Status => status_tab(ui, &mut self.style),
             Tab::Scales => scales_tab(ui, t, &mut self.style),
-            Tab::Canvas => canvas_tab(ui, t, &mut self.style),
+            Tab::Canvas => canvas_tab(
+                ui,
+                t,
+                &mut self.style,
+                app.chart.view.max_right_margin(app.plot_width()),
+            ),
         };
         if self.tab == Tab::Symbol && session_rows(ui, t, &mut self.ext) {
             self.apply_ext(app);
@@ -279,7 +293,12 @@ impl ChartSettings {
                             Tab::Symbol => symbol_tab(ui, t, &mut self.style, &app.chart.sym_tz),
                             Tab::Status => status_tab(ui, &mut self.style),
                             Tab::Scales => scales_tab(ui, t, &mut self.style),
-                            Tab::Canvas => canvas_tab(ui, t, &mut self.style),
+                            Tab::Canvas => canvas_tab(
+                                ui,
+                                t,
+                                &mut self.style,
+                                app.chart.view.max_right_margin(app.plot_width()),
+                            ),
                         };
                         // This chart follows at once; all of them on Ok.
                         if self.tab == Tab::Symbol && session_rows(ui, t, &mut self.ext) {
@@ -301,6 +320,8 @@ impl ChartSettings {
                             if self.ext != self.orig_ext {
                                 app.ext_everywhere(self.ext);
                             }
+                        } else {
+                            app.set_chart_style(self.style.clone());
                         }
                         done = Done::Close;
                     }
@@ -311,7 +332,13 @@ impl ChartSettings {
                 });
             });
         });
-        if changed {
+        if changed && matches!(done, Done::Keep) && !closed {
+            if self.style.right_margin != app.chart.style.right_margin && self.orig_right.is_none() {
+                self.orig_right = app
+                    .chart
+                    .saved_view()
+                    .map(|view| (view.right_time, app.chart.view.right - app.chart.last_index()));
+            }
             app.set_chart_style(self.style.clone());
         }
         if closed {
@@ -572,7 +599,7 @@ fn scales_tab(ui: &mut Ui, t: &Theme, s: &mut ChartStyle) -> bool {
     changed
 }
 
-fn canvas_tab(ui: &mut Ui, t: &Theme, s: &mut ChartStyle) -> bool {
+fn canvas_tab(ui: &mut Ui, t: &Theme, s: &mut ChartStyle, max_right: u32) -> bool {
     let mut changed = false;
     let pal = s.palette(t);
     section(ui, t, tr("Chart basic styles"));
@@ -607,7 +634,21 @@ fn canvas_tab(ui: &mut Ui, t: &Theme, s: &mut ChartStyle) -> bool {
             });
     });
     changed |= crate::widgets::checkbox(ui, &mut s.watermark, tr("Symbol watermark")).changed();
-    let _ = c32;
+    section(ui, t, tr("Margins"));
+    for (id, label, margin, max, unit) in [
+        ("margin-top", tr("Top"), &mut s.top_margin, 25, "%"),
+        ("margin-bottom", tr("Bottom"), &mut s.bottom_margin, 25, "%"),
+        ("margin-right", tr("Right"), &mut s.right_margin, max_right, tr("bars")),
+    ] {
+        form_row(ui, t, label, |ui| {
+            let mut value = f64::from(*margin);
+            if crate::widgets::number(ui, ui.make_persistent_id(id), &mut value, 1.0, 0.0, f64::from(max), 0) {
+                *margin = value as u32;
+                changed = true;
+            }
+            ui.label(egui::RichText::new(unit).font(theme::regular(13.0)).color(t.text2));
+        });
+    }
     changed
 }
 
@@ -616,9 +657,54 @@ mod tests {
     use crate::chart::ChartStyle;
     use crate::chart::style::SeriesKind;
     use crate::drive::Driver;
-    use crate::i18n::trf;
+    use crate::i18n::{tr, trf};
     use crate::icons::ph;
-    use egui::vec2;
+    use egui::{Event, Key, Modifiers, vec2};
+
+    #[test]
+    fn canvas_margins_preview_cancel_and_reopen() {
+        let mut d = Driver::new("canvas-margins");
+        d.screen = vec2(1000.0, 640.0);
+        d.frame(vec![]);
+        let edit = |d: &mut Driver, label, value: &str| {
+            let row = d.text_rect(tr(label)).unwrap().left_center();
+            d.click(row + vec2(195.0, 0.0));
+            d.key(Key::A, Modifiers::COMMAND);
+            d.frame(vec![Event::Text(value.into())]);
+        };
+        let open = |d: &mut Driver| {
+            let mut settings = super::ChartSettings::new(&d.app);
+            settings.tab = super::Tab::Canvas;
+            d.app.modal = Some(super::super::Modal::ChartSettings(settings));
+            d.frame(vec![]);
+            d.frame(vec![]);
+            assert!(d.text_rect(tr("Margins")).is_some());
+        };
+        let original = d.app.chart.last_index() - 20.0;
+        d.app.chart.view.right = original;
+        open(&mut d);
+        edit(&mut d, "Right", "0");
+        assert_eq!(d.app.chart.style.right_margin, 0);
+        assert_eq!(d.app.chart.view.right, d.app.chart.last_index() + 0.5);
+        d.key(Key::Escape, Modifiers::NONE);
+        assert_eq!(d.app.chart.style.right_margin, 10);
+        assert_eq!(d.app.chart.view.right, original);
+
+        d.app.set_theme(&d.ctx, "Tern Light");
+        open(&mut d);
+        edit(&mut d, "Top", "27");
+        edit(&mut d, "Bottom", "3");
+        edit(&mut d, "Right", "12");
+        let ok = d.text_rect(tr("Ok")).unwrap().center();
+        d.click(ok);
+        d.app.save_layout_now();
+
+        let reopened = Driver::open(d.dir.clone());
+        let chart = &reopened.app.chart;
+        assert_eq!((chart.style.top_margin, chart.style.bottom_margin), (25, 3));
+        assert_eq!(chart.style.right_margin, 12);
+        assert_eq!(chart.view.right, chart.last_index() + 12.5);
+    }
 
     /// A saved chart template applies from anywhere on its row, not just
     /// its name; the star makes it the default, the bin deletes it.

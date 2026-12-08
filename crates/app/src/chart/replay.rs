@@ -87,7 +87,7 @@ impl Chart {
             last_step: None,
         });
         self.rebuild();
-        self.view.right = self.last_index() + super::RIGHT_MARGIN;
+        self.view.right = self.latest_right();
         self.data_version += 1;
     }
 
@@ -112,7 +112,7 @@ impl Chart {
         {
             self.raw = r.full;
             self.rebuild();
-            self.view.right = self.last_index() + super::RIGHT_MARGIN;
+            self.view.right = self.latest_right();
         }
     }
 

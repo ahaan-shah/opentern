@@ -894,6 +894,9 @@ msgstr "枠線"
 msgid "Bot token"
 msgstr "ボットのトークン"
 
+msgid "Bottom"
+msgstr "下"
+
 msgid "Bought"
 msgstr "買われた"
 
@@ -3515,6 +3518,9 @@ msgstr "売りポジションの証拠金"
 
 msgid "Margin in use {0}{unit} · Buying power {1}{unit}"
 msgstr "使用証拠金 {0}{unit} · 買付余力 {1}{unit}"
+
+msgid "Margins"
+msgstr "マージン"
 
 msgid "Marimba"
 msgstr "マリンバ"
@@ -6597,6 +6603,9 @@ msgstr "誤ったコードが多すぎます。最初からやり直してくだ
 
 msgid "Took a picture of the chart"
 msgstr "チャートの画像を撮りました"
+
+msgid "Top"
+msgstr "上"
 
 msgid "Top 150"
 msgstr "上位150"

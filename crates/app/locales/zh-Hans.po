@@ -894,6 +894,9 @@ msgstr "边框"
 msgid "Bot token"
 msgstr "机器人令牌"
 
+msgid "Bottom"
+msgstr "底部"
+
 msgid "Bought"
 msgstr "买入"
 
@@ -1039,7 +1042,7 @@ msgid "Candles"
 msgstr "K 线图"
 
 msgid "Canvas"
-msgstr "画布"
+msgstr "版面"
 
 msgid "Capital and size"
 msgstr "资金与规模"
@@ -3515,6 +3518,9 @@ msgstr "空头保证金"
 
 msgid "Margin in use {0}{unit} · Buying power {1}{unit}"
 msgstr "已用保证金 {0}{unit} · 购买力 {1}{unit}"
+
+msgid "Margins"
+msgstr "边距"
 
 msgid "Marimba"
 msgstr "马林巴"
@@ -6597,6 +6603,9 @@ msgstr "错误代码过多，请重新开始。"
 
 msgid "Took a picture of the chart"
 msgstr "已截取图表图片"
+
+msgid "Top"
+msgstr "顶部"
 
 msgid "Top 150"
 msgstr "前 150"
