@@ -64,6 +64,85 @@ pub fn snap(v: f32, ppp: f32) -> f32 {
     (v * ppp).round() / ppp
 }
 
+/// Where a bar's body, wick or column falls on the screen's pixels, so
+/// every bar at a zoom is drawn alike at any display scale: whole pixels,
+/// a gap of at least one pixel between bodies, the wick centred in its
+/// body. Positions come back in points.
+#[derive(Clone, Copy, Debug)]
+pub struct BarPx {
+    ppp: f32,
+    bw: f32,
+    /// The wick's (or an OHLC bar's stem's) width in pixels.
+    pub wick: u32,
+    /// The body's width in pixels; `None` when bars are too close for a
+    /// gap and bodies fill their slots edge to edge.
+    pub body: Option<u32>,
+}
+
+impl BarPx {
+    /// `share` is the part of a slot a body takes (rounded in points, so
+    /// whole-number scales draw as before); `centred` keeps a wick
+    /// centred in its body, a pixel narrower if need be.
+    pub fn new(bw: f32, ppp: f32, share: f32, centred: bool) -> Self {
+        let wick = ppp.floor().max(1.0) as u32;
+        let slot = (bw * ppp).floor() as i64;
+        let body = (slot >= wick as i64 + 3).then(|| {
+            let mut b = ((bw * share).round().max(1.0) * ppp).round() as i64;
+            // At least a pixel between neighbours, whose centres are a
+            // whole slot apart, rounded either way.
+            b = b.min(slot - 1);
+            if centred && (b - wick as i64) % 2 != 0 {
+                b -= 1;
+            }
+            b.max(wick as i64) as u32
+        });
+        Self { ppp, bw, wick, body }
+    }
+
+    /// The left and right of a bar's body at `x`: its whole pixels, or,
+    /// when bodies fill their slots, from one slot's edge to the next.
+    pub fn span(&self, x: f32) -> (f32, f32) {
+        match self.body {
+            Some(n) => columns(x, n, self.ppp),
+            None => {
+                let l = ((x - self.bw / 2.0) * self.ppp).round();
+                let r = ((x + self.bw / 2.0) * self.ppp).round().max(l + 1.0);
+                (l / self.ppp, r / self.ppp)
+            }
+        }
+    }
+
+    /// The wick's left and right at `x`; one pixel when bodies fill
+    /// their slots.
+    pub fn line(&self, x: f32) -> (f32, f32) {
+        columns(x, if self.body.is_some() { self.wick } else { 1 }, self.ppp)
+    }
+
+    /// From `a` down to `b` on whole pixel rows, at least one row.
+    pub fn rows(&self, a: f32, b: f32) -> (f32, f32) {
+        let t = (a.min(b) * self.ppp).round();
+        let u = (a.max(b) * self.ppp).round().max(t + 1.0);
+        (t / self.ppp, u / self.ppp)
+    }
+
+    /// `n` pixel rows centred on `y`, as an OHLC bar's open and close ticks.
+    pub fn band(&self, y: f32, n: u32) -> (f32, f32) {
+        columns(y, n, self.ppp)
+    }
+
+    /// One pixel, in points.
+    pub fn px(&self, n: u32) -> f32 {
+        n as f32 / self.ppp
+    }
+}
+
+/// `n` whole pixels centred on the pixel edge nearest `x` (even `n`) or
+/// the pixel after it (odd `n`), so widths of one parity share a centre.
+pub fn columns(x: f32, n: u32, ppp: f32) -> (f32, f32) {
+    let left = (x * ppp).round() - (n / 2) as f32;
+    (left / ppp, (left + n as f32) / ppp)
+}
+
 pub fn rect_mesh(mesh: &mut Mesh, r: Rect, c: Color32) {
     if c.a() > 0 && r.is_positive() {
         mesh.add_colored_rect(r, c);
@@ -71,29 +150,85 @@ pub fn rect_mesh(mesh: &mut Mesh, r: Rect, c: Color32) {
 }
 
 /// A filled quad between two vertical spans (x0: a0..b0, x1: a1..b1),
-/// split where the edges cross so it never folds over itself.
+/// split where the edges cross so it never folds over itself. Its sloped
+/// edges are softened over a pixel, as egui softens its own shapes, so
+/// a fill's outline doesn't stair-step where no line is drawn over it.
 #[allow(clippy::too_many_arguments)]
-pub fn band_quad(mesh: &mut Mesh, x0: f32, a0: f32, b0: f32, x1: f32, a1: f32, b1: f32, c: Color32) {
+pub fn band_quad(mesh: &mut Mesh, x0: f32, a0: f32, b0: f32, x1: f32, a1: f32, b1: f32, c: Color32, ppp: f32) {
     let d0 = a0 - b0;
     let d1 = a1 - b1;
     if d0 * d1 < 0.0 {
         let t = d0 / (d0 - d1);
         let xm = x0 + (x1 - x0) * t;
         let ym = a0 + (a1 - a0) * t;
-        tri(mesh, [pos2(x0, a0), pos2(xm, ym), pos2(x0, b0)], c);
-        tri(mesh, [pos2(xm, ym), pos2(x1, a1), pos2(x1, b1)], c);
+        soft_band(mesh, [x0, xm], [a0.min(b0), ym], [a0.max(b0), ym], c, ppp);
+        soft_band(mesh, [xm, x1], [ym, a1.min(b1)], [ym, a1.max(b1)], c, ppp);
     } else {
-        tri(mesh, [pos2(x0, a0), pos2(x1, a1), pos2(x1, b1)], c);
-        tri(mesh, [pos2(x0, a0), pos2(x1, b1), pos2(x0, b0)], c);
+        soft_band(
+            mesh,
+            [x0, x1],
+            [a0.min(b0), a1.min(b1)],
+            [a0.max(b0), a1.max(b1)],
+            c,
+            ppp,
+        );
     }
 }
 
-fn tri(mesh: &mut Mesh, p: [Pos2; 3], c: Color32) {
+/// How far, up or down, a pixel's half reaches from an edge rising `dy`
+/// over `dx`: half a pixel across the edge, measured vertically (held to
+/// two pixels on the steepest edges).
+pub fn feather(dx: f32, dy: f32, ppp: f32) -> f32 {
+    let half = 0.5 / ppp;
+    (half * (1.0 + (dy / dx).powi(2)).sqrt()).min(4.0 * half)
+}
+
+/// A quad from x[0] to x[1], between `top` and `bottom` (top ≤ bottom at
+/// each end), its top and bottom edges faded out over a pixel centred on
+/// them. A band thinner than its fades keeps its middle solid.
+fn soft_band(mesh: &mut Mesh, x: [f32; 2], top: [f32; 2], bottom: [f32; 2], c: Color32, ppp: f32) {
+    let dx = x[1] - x[0];
+    if dx.abs() < 1e-4 {
+        return;
+    }
+    let ft = feather(dx, top[1] - top[0], ppp);
+    let fb = feather(dx, bottom[1] - bottom[0], ppp);
+    let inner = |k: usize| {
+        let room = (bottom[k] - top[k]) / 2.0;
+        (top[k] + ft.min(room), bottom[k] - fb.min(room))
+    };
+    let (t0, b0) = inner(0);
+    let (t1, b1) = inner(1);
+    let none = Color32::TRANSPARENT;
+    quad(mesh, [(x[0], t0, c), (x[1], t1, c), (x[1], b1, c), (x[0], b0, c)]);
+    quad(
+        mesh,
+        [
+            (x[0], top[0] - ft, none),
+            (x[1], top[1] - ft, none),
+            (x[1], t1, c),
+            (x[0], t0, c),
+        ],
+    );
+    quad(
+        mesh,
+        [
+            (x[0], b0, c),
+            (x[1], b1, c),
+            (x[1], bottom[1] + fb, none),
+            (x[0], bottom[0] + fb, none),
+        ],
+    );
+}
+
+/// Four corners in order, each with its colour.
+pub fn quad(mesh: &mut Mesh, p: [(f32, f32, Color32); 4]) {
     let i = mesh.vertices.len() as u32;
-    for q in p {
-        mesh.colored_vertex(q, c);
+    for (x, y, c) in p {
+        mesh.colored_vertex(pos2(x, y), c);
     }
     mesh.add_triangle(i, i + 1, i + 2);
+    mesh.add_triangle(i, i + 2, i + 3);
 }
 
 /// A vertical gradient quad strip under a line, from `top_c` at the line
@@ -251,5 +386,82 @@ mod tests {
         let mut tags = vec![(390.0, 18.0, 0), (395.0, 18.0, 1)];
         spread(&mut tags, 1.0, 0.0, 400.0);
         assert!(tags.iter().all(|t| t.0 + t.1 <= 400.0));
+    }
+
+    /// Issue #53: zoomed out at 125% or 150%, bodies touched, wicks were
+    /// two pixels and sat off centre.
+    #[test]
+    fn candles_keep_whole_pixels_a_gap_and_a_centred_wick() {
+        for ppp in [1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0] {
+            let mut bw = 0.4;
+            while bw < 80.0 {
+                let bars = BarPx::new(bw, ppp, 0.8, true);
+                let px = |v: f32| v * ppp;
+                assert_eq!(bars.wick, (ppp.floor() as u32).max(1));
+                let mut prev: Option<f32> = None;
+                for i in 0..40 {
+                    let x = 13.37 + i as f32 * bw;
+                    let (l, r) = bars.span(x);
+                    let (wl, wr) = bars.line(x);
+                    for v in [l, r, wl, wr] {
+                        assert!(
+                            (px(v) - px(v).round()).abs() < 1e-3,
+                            "ppp {ppp} bw {bw}: {v} off the pixels"
+                        );
+                    }
+                    assert!(r > l && wr > wl);
+                    // Under a pixel a bar, several share one.
+                    if let Some(prev) = prev.filter(|_| bw * ppp >= 1.0) {
+                        // A gap between bodies when there's one; otherwise
+                        // edge to edge, never overlapping.
+                        let gap = px(l) - px(prev);
+                        let want = if bars.body.is_some() { 1.0 } else { 0.0 };
+                        assert!(gap > want - 1e-3, "ppp {ppp} bw {bw}: gap {gap}");
+                    }
+                    prev = Some(r);
+                    if let Some(b) = bars.body {
+                        assert!((px(r - l) - b as f32).abs() < 1e-3);
+                        assert!(((l + r) - (wl + wr)).abs() < 1e-3, "ppp {ppp} bw {bw}: wick off centre");
+                    }
+                }
+                bw *= 1.07;
+            }
+        }
+    }
+
+    /// At whole-number scales a candle keeps the size it always had.
+    #[test]
+    fn whole_scales_keep_their_candles() {
+        for bw in [4.0, 4.6, 6.0, 8.0, 11.3, 14.0, 30.0] {
+            let bars = BarPx::new(bw, 2.0, 0.8, true);
+            assert_eq!(bars.body, Some(((bw * 0.8).round() * 2.0) as u32), "bw {bw}");
+            assert_eq!(bars.wick, 2);
+        }
+    }
+
+    #[test]
+    fn fill_edges_fade_out_over_a_pixel() {
+        let c = Color32::from_rgb(10, 200, 120);
+        let mut mesh = Mesh::default();
+        band_quad(&mut mesh, 0.0, 10.0, 30.0, 10.0, 20.0, 30.0, c, 1.0);
+        let outer: Vec<_> = mesh
+            .vertices
+            .iter()
+            .filter(|v| v.color == Color32::TRANSPARENT)
+            .collect();
+        let solid: Vec<_> = mesh.vertices.iter().filter(|v| v.color == c).collect();
+        assert_eq!(outer.len(), 4);
+        // The fade straddles each edge: half a pixel out, half in.
+        let top = outer.iter().map(|v| v.pos.y).fold(f32::MAX, f32::min);
+        assert!(top < 10.0 && top > 9.0, "{top}");
+        let inner = solid.iter().map(|v| v.pos.y).fold(f32::MAX, f32::min);
+        assert!(inner > 10.0 && inner < 11.0, "{inner}");
+        // A level edge fades over exactly one pixel.
+        let bottom = outer.iter().map(|v| v.pos.y).fold(f32::MIN, f32::max);
+        assert!((bottom - 30.5).abs() < 1e-4, "{bottom}");
+        // Crossing bands still meet without folding.
+        let mut mesh = Mesh::default();
+        band_quad(&mut mesh, 0.0, 10.0, 20.0, 10.0, 20.0, 10.0, c, 2.0);
+        assert!(mesh.vertices.iter().all(|v| v.pos.x >= 0.0 && v.pos.x <= 10.0));
     }
 }

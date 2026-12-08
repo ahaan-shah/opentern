@@ -99,6 +99,11 @@ If you need a meaning that isn't here, look for where the app already shows it
   (they take all the height). Use fixed sizes.
 - A chart overlay that takes clicks must step aside for drawings, alert tags,
   paper orders and Bar Replay (see how `chart/ui.rs` combines `*_used` flags).
+- Bars, candles and columns go through `paint::BarPx`: whole pixels, a gap of
+  at least a pixel, the wick centred. Sizes rounded only in points look fine
+  at 2× and come apart at 125% and 150% (issue #53). A filled mesh with a
+  sloped edge and no line over it fades that edge over a pixel, as
+  `paint::band_quad` does; a bare mesh stair-steps.
 
 ## 8. Check it before you send it
 

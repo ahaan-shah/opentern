@@ -1491,11 +1491,20 @@ msgstr "Coppock-kurva"
 msgid "Copy"
 msgstr "Kopiera"
 
+msgid "Copy entry"
+msgstr "Kopiera ingång"
+
 msgid "Copy image"
 msgstr "Kopiera bild"
 
 msgid "Copy price {0}"
 msgstr "Kopiera priset {0}"
+
+msgid "Copy stop loss"
+msgstr "Kopiera stop loss"
+
+msgid "Copy take profit"
+msgstr "Kopiera ta hem vinst"
 
 msgid "Corpus Christi"
 msgstr "Kristi lekamens fest"
@@ -1753,6 +1762,9 @@ msgstr "Cyan"
 
 msgid "Cyan list"
 msgstr "Cyan lista"
+
+msgid "C|ohlc"
+msgstr ""
 
 msgid "DAYS"
 msgstr "DAGAR"
@@ -2776,6 +2788,9 @@ msgstr "Hyperliquid har inga {0}-staplar"
 msgid "Hyperliquid's perpetuals, and its gold, oil, forex, index and stock markets. Type HYPERLIQUID: in the symbol search to see them all."
 msgstr "Hyperliquids perpetuals och dess marknader för guld, olja, valutor, index och aktier. Skriv HYPERLIQUID: i symbolsökningen för att se alla."
 
+msgid "H|ohlc"
+msgstr ""
+
 #, message
 msgid "IBKR doesn't know {0}."
 msgstr "IBKR känner inte till {0}."
@@ -3380,6 +3395,9 @@ msgstr "Lägsta"
 
 msgid "Lunar New Year"
 msgstr "Månnyår"
+
+msgid "L|ohlc"
+msgstr ""
 
 msgid "MA"
 msgstr ""
@@ -4294,6 +4312,9 @@ msgstr "Öppna mapp"
 msgid "Open in new window"
 msgstr "Öppna i nytt fönster"
 
+msgid "Open in new workspace"
+msgstr "Öppna i ny arbetsyta"
+
 msgid "Open in your editor"
 msgstr "Öppna i din redigerare"
 
@@ -4468,6 +4489,9 @@ msgstr "Översålt"
 
 msgid "Overview"
 msgstr "Översikt"
+
+msgid "O|ohlc"
+msgstr ""
 
 msgid "P&L, worst 5%"
 msgstr "Resultat, sämsta 5 %"

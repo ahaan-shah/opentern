@@ -137,6 +137,9 @@ pub struct App {
     /// dialog on a change in % (on a watchlist), the editor's completions,
     /// the Debug tab; once bars are in.
     still_feature: Option<String>,
+    /// `OPENTERN_STILL=watch-drag` (`:bar`): a watchlist row shown held
+    /// over the list (the workspace row), for screenshots.
+    pub(crate) still_watch_drag: Option<bool>,
     /// `OPENTERN_STILL=text` (or `text:select|several|panel`): sample
     /// drawings with text; `alert-lines`: two price alerts as lines.
     still_text: Option<String>,
@@ -385,6 +388,7 @@ impl App {
             still_menu: None,
             still_measure: false,
             still_feature: None,
+            still_watch_drag: None,
             still_text: None,
             still_drawings: None,
             still_alert_lines: false,
@@ -846,6 +850,8 @@ impl App {
                 self.open_chart_window();
             } else if matches!(part, "alert:move" | "alert:list" | "complete" | "debug") {
                 self.still_feature = Some(part.to_string());
+            } else if part == "watch-drag" || part == "watch-drag:bar" {
+                self.still_watch_drag = Some(part == "watch-drag:bar");
             } else if part == "price-menu" {
                 self.still_price_menu = true;
             } else if part == "fib" || part == "fib:levels" {

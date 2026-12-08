@@ -8,7 +8,7 @@ use super::scale;
 use super::style::{Palette, SeriesKind, c32};
 use super::{Chart, CompareMode, PaneScale, StudyView};
 use crate::format;
-use crate::i18n::{date, tr, trf, trm};
+use crate::i18n::{date, tr, trc, trf, trm};
 use crate::icons::ph;
 use crate::motion;
 use crate::theme::{self, Theme};
@@ -2366,7 +2366,6 @@ fn draw_series(p: &Painter, chart: &Chart, y: &YMap, x: &XMap, first: usize, las
     }
     let st = &chart.style;
     let bw = chart.view.bar_w;
-    let px = 1.0 / ppp;
     let up_of = |i: usize| bar_color(chart, i, &chart.bars[i]);
     // A rate published once a day has no candles (open = high = low =
     // close): it steps from one value to the next.
@@ -2443,6 +2442,7 @@ fn draw_series(p: &Painter, chart: &Chart, y: &YMap, x: &XMap, first: usize, las
                             v.y,
                             base_y,
                             if seg_up { up_f } else { down_f },
+                            ppp,
                         );
                         if cur.is_empty() || seg_up != cur_up {
                             if cur.len() >= 2 {
@@ -2479,45 +2479,28 @@ fn draw_series(p: &Painter, chart: &Chart, y: &YMap, x: &XMap, first: usize, las
         }
         SeriesKind::Columns => {
             let mut mesh = Mesh::default();
-            let w = if bw >= 3.0 {
-                (bw * 0.7).round().max(1.0)
-            } else {
-                bw.max(px)
-            };
+            let bars = paint::BarPx::new(bw, ppp, 0.7, false);
             for i in first..=last {
                 let up = if i > 0 {
                     chart.bars[i].close >= chart.bars[i - 1].close
                 } else {
                     up_of(i)
                 };
-                let cx = snap(x.x(i as f64), ppp);
-                let top = y.y(chart.bars[i].close);
+                let (left, right) = bars.span(x.x(i as f64));
+                let (top, bottom) = bars.rows(y.y(chart.bars[i].close), rect.bottom());
                 let c = c32(if up { st.up_body } else { st.down_body }).gamma_multiply(0.85);
-                rect_mesh(
-                    &mut mesh,
-                    Rect::from_min_max(pos2(cx - w / 2.0, top), pos2(cx + w / 2.0, rect.bottom())),
-                    c,
-                );
+                rect_mesh(&mut mesh, Rect::from_min_max(pos2(left, top), pos2(right, bottom)), c);
             }
             p.add(mesh);
         }
         SeriesKind::HighLow => {
             let mut mesh = Mesh::default();
-            let w = if bw >= 3.0 {
-                (bw * 0.7).round().max(1.0)
-            } else {
-                bw.max(px)
-            };
+            let bars = paint::BarPx::new(bw, ppp, 0.7, false);
             let c = c32(st.line_color);
-            for (i, bar) in chart.bars.iter().enumerate().take(last + 1).skip(first) {
-                let b = bar;
-                let cx = snap(x.x(i as f64), ppp);
-                let (yh, yl) = (y.y(b.high), y.y(b.low));
-                rect_mesh(
-                    &mut mesh,
-                    Rect::from_min_max(pos2(cx - w / 2.0, yh), pos2(cx + w / 2.0, yl.max(yh + px))),
-                    c,
-                );
+            for (i, b) in chart.bars.iter().enumerate().take(last + 1).skip(first) {
+                let (left, right) = bars.span(x.x(i as f64));
+                let (top, bottom) = bars.rows(y.y(b.high), y.y(b.low));
+                rect_mesh(&mut mesh, Rect::from_min_max(pos2(left, top), pos2(right, bottom)), c);
             }
             p.add(mesh);
             // High and low values over and under the bars, when there's room.
@@ -2635,72 +2618,62 @@ fn draw_series(p: &Painter, chart: &Chart, y: &YMap, x: &XMap, first: usize, las
             let bricks = matches!(st.kind, SeriesKind::Renko | SeriesKind::LineBreak);
             let mut bodies = Mesh::default();
             let mut wicks = Mesh::default();
-            let body_w = if bw >= 3.0 {
-                (bw * 0.8).round().max(1.0)
-            } else {
-                bw.max(1.0 / ppp)
-            };
-            let wick_w = if bw >= 3.0 { px.max(1.0) } else { px };
+            let bars = paint::BarPx::new(bw, ppp, 0.8, true);
             for i in first..=last {
                 let b = &chart.bars[i];
                 let up = bar_color(chart, i, b);
-                let cx = snap(x.x(i as f64), ppp);
+                let cx = x.x(i as f64);
                 let (yo, yc, yh, yl) = (y.y(b.open), y.y(b.close), y.y(b.high), y.y(b.low));
                 // `barcolor` from a script on the chart wins.
                 let over = bar_override(chart, i);
                 let pick = |u, d| over.unwrap_or_else(|| c32(if up { u } else { d }));
                 if st.kind == SeriesKind::Bars {
                     let c = pick(st.up_body, st.down_body);
-                    let w = wick_w.max(1.0);
+                    let (left, right) = paint::columns(cx, bars.wick, ppp);
+                    let (hi, lo) = bars.rows(yh, yl);
+                    rect_mesh(&mut wicks, Rect::from_min_max(pos2(left, hi), pos2(right, lo)), c);
+                    // Ticks reach out as far as they can without
+                    // touching the next bar.
+                    let room = ((bw * ppp).floor() as u32).saturating_sub(bars.wick + 1) / 2;
+                    let tick = bars.px(((bw * 0.4 * ppp).round() as u32).min(room).max(1));
+                    let (o0, o1) = bars.band(yo, bars.wick);
+                    let (c0, c1) = bars.band(yc, bars.wick);
+                    rect_mesh(&mut wicks, Rect::from_min_max(pos2(left - tick, o0), pos2(left, o1)), c);
                     rect_mesh(
                         &mut wicks,
-                        Rect::from_min_max(pos2(cx - w / 2.0, yh), pos2(cx + w / 2.0, yl.max(yh + px))),
-                        c,
-                    );
-                    let tick = (bw * 0.4).max(1.0);
-                    rect_mesh(
-                        &mut wicks,
-                        Rect::from_min_max(pos2(cx - tick, yo - w / 2.0), pos2(cx, yo + w / 2.0)),
-                        c,
-                    );
-                    rect_mesh(
-                        &mut wicks,
-                        Rect::from_min_max(pos2(cx, yc - w / 2.0), pos2(cx + tick, yc + w / 2.0)),
+                        Rect::from_min_max(pos2(right, c0), pos2(right + tick, c1)),
                         c,
                     );
                     continue;
                 }
-                let (top, bot) = (yo.min(yc), yo.max(yc).max(yo.min(yc) + px));
+                let (top, bot) = bars.rows(yo, yc);
                 let hollow = st.kind == SeriesKind::HollowCandles && b.close > b.open;
                 let filled = st.show_body && !hollow;
                 let bc = pick(st.up_border, st.down_border);
                 let fill = pick(st.up_body, st.down_body);
                 // A border the same colour as the fill would be invisible,
                 // unless there is no fill.
-                let bordered = (st.show_borders || hollow) && bw >= 3.0 && (!filled || bc != fill);
+                let bordered = (st.show_borders || hollow) && bars.body.is_some() && (!filled || bc != fill);
                 if st.show_wick && !bricks {
-                    let left = cx - wick_w / 2.0;
-                    let right = cx + wick_w / 2.0;
+                    let (left, right) = bars.line(cx);
+                    let (hi, lo) = bars.rows(yh, yl);
                     let color = pick(st.up_wick, st.down_wick);
                     // The wick stops at the body, as on TradingView; with
                     // nothing drawn there it runs through, high to low.
                     if filled || bordered {
-                        rect_mesh(&mut wicks, Rect::from_min_max(pos2(left, yh), pos2(right, top)), color);
-                        rect_mesh(&mut wicks, Rect::from_min_max(pos2(left, bot), pos2(right, yl)), color);
+                        rect_mesh(&mut wicks, Rect::from_min_max(pos2(left, hi), pos2(right, top)), color);
+                        rect_mesh(&mut wicks, Rect::from_min_max(pos2(left, bot), pos2(right, lo)), color);
                     } else {
-                        rect_mesh(
-                            &mut wicks,
-                            Rect::from_min_max(pos2(left, yh), pos2(right, yl.max(yh + px))),
-                            color,
-                        );
+                        rect_mesh(&mut wicks, Rect::from_min_max(pos2(left, hi), pos2(right, lo)), color);
                     }
                 }
-                let body = Rect::from_min_max(pos2(cx - body_w / 2.0, top), pos2(cx + body_w / 2.0, bot));
+                let (left, right) = bars.span(cx);
+                let body = Rect::from_min_max(pos2(left, top), pos2(right, bot));
                 if filled {
                     rect_mesh(&mut bodies, body, fill);
                 }
                 if bordered {
-                    let w = px.max(1.0);
+                    let w = bars.px(bars.wick);
                     rect_mesh(
                         &mut bodies,
                         Rect::from_min_max(body.min, pos2(body.right(), body.top() + w)),
@@ -2739,6 +2712,7 @@ fn gradient_band(
     (j0, a0, b0): (usize, f64, f64),
     (j1, a1, b1): (usize, f64, f64),
     ((top, top_c), (bottom, bottom_c)): ((f64, Color32), (f64, Color32)),
+    ppp: f32,
 ) {
     const STRIPS: usize = 8;
     let at = |v: f64| {
@@ -2754,16 +2728,50 @@ fn gradient_band(
         let (v0, v1) = (a0 + (b0 - a0) * u, a1 + (b1 - a1) * u);
         [(pos2(x0, y.y(v0)), at(v0)), (pos2(x1, y.y(v1)), at(v1))]
     };
-    let mut prev = edge(0.0);
-    for k in 1..=STRIPS {
-        let next = edge(k as f64 / STRIPS as f64);
+    let mut strips: Vec<_> = (0..=STRIPS).map(|k| edge(k as f64 / STRIPS as f64)).collect();
+    // The outer edges fade out over a pixel, as `paint::band_quad`'s do,
+    // when the band doesn't cross over itself here.
+    let (h0, h1) = (
+        strips[0][0].0.y - strips[STRIPS][0].0.y,
+        strips[0][1].0.y - strips[STRIPS][1].0.y,
+    );
+    let mut fringes = Vec::new();
+    if h0 * h1 > 0.0 && (x1 - x0).abs() > 1e-4 {
+        // Which way is out from the first edge: down when it's the lower.
+        let out = h0.signum();
+        for (k, dir) in [(0, out), (STRIPS, -out)] {
+            let e = strips[k];
+            let f = paint::feather(x1 - x0, e[1].0.y - e[0].0.y, ppp);
+            let room = |h: f32| (h.abs() / (2.0 * STRIPS as f32)).min(f);
+            let inner = [
+                (e[0].0 - vec2(0.0, dir * room(h0)), e[0].1),
+                (e[1].0 - vec2(0.0, dir * room(h1)), e[1].1),
+            ];
+            let outer = [e[0].0 + vec2(0.0, dir * f), e[1].0 + vec2(0.0, dir * f)];
+            fringes.push((inner, outer));
+            strips[k] = inner;
+        }
+    }
+    for w in strips.windows(2) {
+        let (prev, next) = (w[0], w[1]);
         let i = mesh.vertices.len() as u32;
         for (pos, c) in [prev[0], prev[1], next[1], next[0]] {
             mesh.colored_vertex(pos, c);
         }
         mesh.add_triangle(i, i + 1, i + 2);
         mesh.add_triangle(i, i + 2, i + 3);
-        prev = next;
+    }
+    let none = Color32::TRANSPARENT;
+    for (inner, outer) in fringes {
+        paint::quad(
+            mesh,
+            [
+                (inner[0].0.x, inner[0].0.y, inner[0].1),
+                (inner[1].0.x, inner[1].0.y, inner[1].1),
+                (outer[1].x, outer[1].y, none),
+                (outer[0].x, outer[0].y, none),
+            ],
+        );
     }
 }
 
@@ -2790,6 +2798,7 @@ fn draw_fill(
     n: usize,
     rect: Rect,
 ) {
+    let ppp = p.ctx().pixels_per_point();
     let f = &s.meta().fills[fi];
     let look = &s.look.fills[fi];
     let resolved = s.inst.fill_visible(fi);
@@ -2842,7 +2851,7 @@ fn draw_fill(
                 }
                 if f.gradient.is_some() {
                     if let Some(g) = ends(j0) {
-                        gradient_band(&mut mesh, x, y, (j0, a0, b0), (j1, a1, b1), g);
+                        gradient_band(&mut mesh, x, y, (j0, a0, b0), (j1, a1, b1), g, ppp);
                     }
                     continue;
                 }
@@ -2870,6 +2879,7 @@ fn draw_fill(
                     y.y(a1),
                     y.y(b1),
                     col,
+                    ppp,
                 );
             }
             p.add(mesh);
@@ -3069,25 +3079,23 @@ fn draw_plot(
         PlotStyle::Histogram | PlotStyle::Columns => {
             let base = spec.base;
             let yb = y.y(base).clamp(rect.top(), rect.bottom());
-            let bw = x.bar_w;
-            let w = if style == PlotStyle::Columns {
-                if bw >= 3.0 {
-                    (bw * 0.8).round()
-                } else {
-                    bw.max(1.0 / ppp)
-                }
-            } else {
-                width.max(1.0 / ppp)
-            };
+            let bars = paint::BarPx::new(x.bar_w, ppp, 0.8, false);
+            // A histogram is a line `width` wide, in whole pixels.
+            let line = ((width * ppp).round() as u32).max(1);
             let mut mesh = Mesh::default();
             for (j, v, ci) in pts {
-                let cx = snap(x.x(j as f64), ppp);
-                let yv = y.y(v);
-                let r = Rect::from_min_max(
-                    pos2(cx - w / 2.0, yv.min(yb)),
-                    pos2(cx + w / 2.0, yv.max(yb).max(yv.min(yb) + 1.0 / ppp)),
+                let cx = x.x(j as f64);
+                let (left, right) = if style == PlotStyle::Columns {
+                    bars.span(cx)
+                } else {
+                    paint::columns(cx, line, ppp)
+                };
+                let (top, bottom) = bars.rows(y.y(v), yb);
+                rect_mesh(
+                    &mut mesh,
+                    Rect::from_min_max(pos2(left, top), pos2(right, bottom)),
+                    color(ci),
                 );
-                rect_mesh(&mut mesh, r, color(ci));
             }
             p.add(mesh);
         }
@@ -3159,12 +3167,7 @@ fn draw_plot(
         PlotStyle::Hidden | PlotStyle::Background | PlotStyle::BarColor => {}
         PlotStyle::Candle | PlotStyle::OhlcBar => {
             let candles = style == PlotStyle::Candle;
-            let bw = x.bar_w;
-            let body_w = if bw >= 3.0 {
-                (bw * 0.7).round().max(1.0)
-            } else {
-                1.0 / ppp
-            };
+            let bars = paint::BarPx::new(x.bar_w, ppp, 0.7, true);
             let mut mesh = Mesh::default();
             for (j, _, ci) in pts {
                 let Some(src) = s.plot_source(pi, j, n) else { continue };
@@ -3172,19 +3175,17 @@ fn draw_plot(
                 let (h, l) = (h.max(o).max(l).max(c), l.min(o).min(h).min(c));
                 let col = color(ci);
                 let wick = auxiliary(s, pi, src, 0).unwrap_or(col);
-                let cx = snap(x.x(j as f64), ppp);
-                let line_w = (1.0 / ppp).max(1.0);
-                rect_mesh(
-                    &mut mesh,
-                    Rect::from_min_max(pos2(cx - line_w / 2.0, y.y(h)), pos2(cx + line_w / 2.0, y.y(l))),
-                    wick,
-                );
+                let cx = x.x(j as f64);
+                let (left, right) = paint::columns(cx, bars.wick, ppp);
+                let (hi, lo) = bars.rows(y.y(h), y.y(l));
+                rect_mesh(&mut mesh, Rect::from_min_max(pos2(left, hi), pos2(right, lo)), wick);
                 if candles {
-                    let (top, bottom) = (y.y(o.max(c)), y.y(o.min(c)));
-                    let body = Rect::from_min_max(
-                        pos2(cx - body_w / 2.0, top),
-                        pos2(cx + body_w / 2.0, bottom.max(top + 1.0 / ppp)),
-                    );
+                    let (top, bottom) = bars.rows(y.y(o), y.y(c));
+                    let (bl, br) = match bars.body {
+                        Some(_) => bars.span(cx),
+                        None => (left, right),
+                    };
+                    let body = Rect::from_min_max(pos2(bl, top), pos2(br, bottom));
                     if let Some(border) = auxiliary(s, pi, src, 1) {
                         let stroke = (1.0 / ppp).min(body.width() / 2.0).min(body.height() / 2.0);
                         // Draw the border around the body without covering a transparent fill.
@@ -3207,16 +3208,18 @@ fn draw_plot(
                         rect_mesh(&mut mesh, body, col);
                     }
                 } else {
-                    let tick = (body_w / 2.0).max(2.0);
-                    let (yo, yc) = (y.y(o), y.y(c));
+                    let half = bars.body.map_or(0, |b| b.saturating_sub(bars.wick) / 2);
+                    let tick = bars.px(half.max((2.0 * ppp).round() as u32));
+                    let (o0, o1) = bars.band(y.y(o), bars.wick);
+                    let (c0, c1) = bars.band(y.y(c), bars.wick);
                     rect_mesh(
                         &mut mesh,
-                        Rect::from_min_max(pos2(cx - tick, yo - line_w / 2.0), pos2(cx, yo + line_w / 2.0)),
+                        Rect::from_min_max(pos2(left - tick, o0), pos2(left, o1)),
                         col,
                     );
                     rect_mesh(
                         &mut mesh,
-                        Rect::from_min_max(pos2(cx, yc - line_w / 2.0), pos2(cx + tick, yc + line_w / 2.0)),
+                        Rect::from_min_max(pos2(right, c0), pos2(right + tick, c1)),
                         col,
                     );
                 }
@@ -3871,6 +3874,162 @@ const LEGEND_BUTTONS: f32 = 5.0 * (LEGEND_BTN + 2.0);
 const LEGEND_BTN: f32 = 24.0;
 const STUDY_ROW: f32 = 24.0;
 
+/// With the symbol's logo at the legend's left, the rows under it start
+/// this far in, so their first letters sit under the logo's middle rather
+/// than its edge. A compare row's smaller logo shares that middle.
+const LOGO_TEXT_INSET: f32 = 4.0;
+
+/// A row of the title block under the symbol's own row.
+const LEGEND_SUB_ROW: f32 = 18.0;
+/// Between cells on a row, and between the title block's two columns.
+const CELL_GAP: f32 = 8.0;
+const COLUMN_GAP: f32 = 14.0;
+
+/// One cell of the legend's title block: a label and its value (or a lone
+/// value), laid out, painted `gap` apart.
+struct LegendCell {
+    parts: Vec<std::sync::Arc<egui::Galley>>,
+    gap: f32,
+}
+
+impl LegendCell {
+    fn width(&self) -> f32 {
+        self.parts.iter().map(|g| g.size().x).sum::<f32>() + self.gap * self.parts.len().saturating_sub(1) as f32
+    }
+
+    fn paint(self, painter: &egui::Painter, at: Pos2) -> Rect {
+        let mut r = Rect::from_min_size(at, vec2(0.0, 0.0));
+        let mut x = at.x;
+        for g in self.parts {
+            let size = g.size();
+            painter.galley(pos2(x, at.y), g, Color32::PLACEHOLDER);
+            r = r.union(Rect::from_min_size(pos2(x, at.y), size));
+            x += size.x + self.gap;
+        }
+        r
+    }
+}
+
+/// A row of an indicator's values under its name.
+const STUDY_SUB_ROW: f32 = 20.0;
+
+/// Where an indicator's values go, as (row, x) per value; row 0 is its
+/// name's. Beside the name (from `beside`) while they all fit; else on
+/// rows under it from `indent`, as many to a row as fit, so they keep
+/// together rather than run off the pane. With no name shown they start
+/// on its row.
+fn study_values(widths: &[f32], beside: f32, indent: f32, right: f32) -> Vec<(usize, f32)> {
+    let (mut row, mut x) = if beside + cells_span(widths) <= right || beside <= indent {
+        (0, beside)
+    } else {
+        (1, indent)
+    };
+    let mut first = true;
+    let mut out = Vec::with_capacity(widths.len());
+    for &w in widths {
+        if !first && x + w > right {
+            row += 1;
+            x = indent;
+        }
+        out.push((row, x));
+        x += w + CELL_GAP;
+        first = false;
+    }
+    out
+}
+
+/// The width of cells side by side.
+fn cells_span(cells: &[f32]) -> f32 {
+    cells.iter().sum::<f32>() + CELL_GAP * cells.len().saturating_sub(1) as f32
+}
+
+/// Where the cells after the symbol's title go, as (row, x) per cell;
+/// row 0 is the title's own. `groups` hold cell widths: funding first when
+/// shown, then from `first_value` the bar's values (O H L C, then change
+/// and volume), which move as one. The narrower the pane, the further it
+/// goes, one step at a time:
+/// 1. on the title's row, after `inline_x`, in order while they fit (the
+///    values only all together);
+/// 2. under the title from `indent`, whole groups to a row, as many as fit;
+/// 3. two aligned columns: a group's cells in pairs (O H, L C, change and
+///    volume), a lone cell on its own row;
+/// 4. one cell to a row.
+///
+/// A row never splits a cell, and the values never scatter one by one.
+fn title_block(
+    groups: &[Vec<f32>],
+    first_value: usize,
+    inline_x: f32,
+    indent: f32,
+    right: f32,
+) -> Vec<Vec<(usize, f32)>> {
+    let mut out: Vec<Vec<(usize, f32)>> = groups.iter().map(|g| Vec::with_capacity(g.len())).collect();
+    let mut x = inline_x;
+    let mut k = 0;
+    while k < groups.len() {
+        let upto = if k >= first_value { groups.len() } else { k + 1 };
+        let cells: Vec<f32> = groups[k..upto].iter().flatten().copied().collect();
+        if x + cells_span(&cells) > right {
+            break;
+        }
+        for (g, group) in groups.iter().enumerate().take(upto).skip(k) {
+            for &w in group {
+                out[g].push((0, x));
+                x += w + CELL_GAP;
+            }
+        }
+        k = upto;
+    }
+    let rest = k..groups.len();
+    if rest.is_empty() {
+        return out;
+    }
+    // 2. Whole groups under the title.
+    if groups[rest.clone()].iter().all(|g| indent + cells_span(g) <= right) {
+        let (mut row, mut x) = (1, indent);
+        for g in rest {
+            if x > indent && x + cells_span(&groups[g]) > right {
+                row += 1;
+                x = indent;
+            }
+            for &w in &groups[g] {
+                out[g].push((row, x));
+                x += w + CELL_GAP;
+            }
+        }
+        return out;
+    }
+    // 3. Two columns, shared by every group so they line up.
+    let paired = |g: &Vec<f32>| g.len() > 1;
+    let first_col = groups[rest.clone()]
+        .iter()
+        .filter(|g| paired(g))
+        .flat_map(|g| g.iter().step_by(2))
+        .fold(0.0f32, |a, &w| a.max(w));
+    let second_x = indent + first_col + COLUMN_GAP;
+    let fits = groups[rest.clone()]
+        .iter()
+        .filter(|g| paired(g))
+        .flat_map(|g| g.iter().skip(1).step_by(2))
+        .all(|&w| second_x + w <= right);
+    let mut row = 0;
+    for g in rest {
+        for (j, _) in groups[g].iter().enumerate() {
+            if fits && paired(&groups[g]) {
+                if j % 2 == 0 {
+                    row += 1;
+                }
+                out[g].push((row, if j % 2 == 0 { indent } else { second_x }));
+            } else {
+                // 4. One to a row.
+                row += 1;
+                out[g].push((row, indent));
+            }
+        }
+    }
+    out
+}
+
 /// A pane (not the main one) whose indicators are all hidden.
 fn pane_folded(chart: &Chart, pane: u64) -> bool {
     let mut studies = chart.studies.iter().filter(|s| s.pane == pane).peekable();
@@ -3931,21 +4090,31 @@ fn legend(
         let painter = painter.with_clip_rect(g.rect.intersect(plot));
         let pane_id = chart.panes[k].id;
         let mut pos = g.rect.left_top() + vec2(10.0, 8.0);
+        // Rows' text starts under the logo's middle (`LOGO_TEXT_INSET`);
+        // their backing and hover keep the legend's left edge.
+        let inset = if logos.is_some() { LOGO_TEXT_INSET } else { 0.0 };
         if k == 0 && st.show_title {
-            let title = format!(
+            let slot = painter.add(egui::Shape::Noop);
+            let tpos = match logos {
+                Some(_) => pos + vec2(24.0, 0.0),
+                None => pos,
+            };
+            // On a pane too narrow for the whole title, the exchange goes.
+            let full = format!(
                 "{} · {} · {}",
                 chart.symbol.ticker(),
                 chart.tf.label(),
                 chart.symbol.exchange()
             );
-            let slot = painter.add(egui::Shape::Noop);
-            let tpos = match logos {
-                Some(l) => {
-                    l.paint(&painter, t, &chart.symbol, pos + vec2(9.0, 8.5), 9.0);
-                    pos + vec2(24.0, 0.0)
-                }
-                None => pos,
+            let room = g.rect.right() - 6.0 - tpos.x;
+            let title = if painter.layout_no_wrap(full.clone(), bold.clone(), pal.text).size().x + 24.0 > room {
+                format!("{} · {}", chart.symbol.ticker(), chart.tf.label())
+            } else {
+                full
             };
+            if let Some(l) = logos {
+                l.paint(&painter, t, &chart.symbol, pos + vec2(9.0, 8.5), 9.0);
+            }
             let r = painter.text(tpos, Align2::LEFT_TOP, &title, bold.clone(), pal.text);
             let mut xx = r.right() + 10.0;
             // Market open or closed (not for crypto, which never closes,
@@ -4022,60 +4191,51 @@ fn legend(
                     .on_hover_text(tip);
                 xx = r.right() + 8.0;
             }
-            // A perpetual's funding: the rate, and how long until it's paid.
+            // After the title: a perpetual's funding, then the bar's values.
+            // Each is a group of cells (a label and its value); the values'
+            // groups are O H L C, then the change and volume. They sit on the
+            // title's row while there's room, else under the title, from the
+            // legend's left edge like the rows below (`title_block`).
+            let mut groups: Vec<Vec<LegendCell>> = Vec::new();
+            let mut funding_tip = false;
             if let Some((rate, next)) = chart.funding_now() {
                 let left = ((next - jiff::Timestamp::now().as_millisecond()) / 60_000).max(0);
                 let col = if rate >= 0.0 { t.pos } else { t.neg };
                 let f = theme::regular(12.0);
-                let a = painter.text(
-                    pos2(xx, pos.y + 1.0),
-                    Align2::LEFT_TOP,
-                    tr("Funding"),
-                    f.clone(),
-                    pal.text2,
-                );
-                let b = painter.text(
-                    pos2(a.right() + 4.0, pos.y + 1.0),
-                    Align2::LEFT_TOP,
-                    format!("{:+.4}%", rate * 100.0),
-                    f.clone(),
-                    col,
-                );
-                let c = painter.text(
-                    pos2(b.right() + 4.0, pos.y + 1.0),
-                    Align2::LEFT_TOP,
-                    format!("{}h {:02}m", left / 60, left % 60),
-                    f,
-                    pal.text2,
-                );
-                ui.interact(a.union(c), ui.id().with("funding"), Sense::hover())
-                    .on_hover_text(tr(
-                        "Paid between longs and shorts at the countdown's end. Positive: longs pay shorts.",
-                    ));
-                xx = c.right() + 10.0;
+                let lay = |s: String, c: Color32| painter.layout_no_wrap(s, f.clone(), c);
+                groups.push(vec![LegendCell {
+                    parts: vec![
+                        lay(tr("Funding").to_string(), pal.text2),
+                        lay(format!("{:+.4}%", rate * 100.0), col),
+                        lay(format!("{}h {:02}m", left / 60, left % 60), pal.text2),
+                    ],
+                    gap: 4.0,
+                }]);
+                funding_tip = true;
                 ui.ctx().request_repaint_after(std::time::Duration::from_secs(20));
             }
+            let first_value = groups.len();
             if let (true, Some(i)) = (st.show_ohlc, idx) {
                 let b = chart.bars[i];
                 let up = bar_color(chart, i, &b);
                 let vc = c32(if up { st.up_body } else { st.down_body });
-                // A rate's open, high and low are its close: one value.
-                let values: &[(&str, f64)] = if daily_only {
-                    &[("C", b.close)]
-                } else {
-                    &[("O", b.open), ("H", b.high), ("L", b.low), ("C", b.close)]
+                let lay = |s: String, c: Color32| painter.layout_no_wrap(s, font.clone(), c);
+                let pair = |l: &str, v: f64| LegendCell {
+                    parts: vec![lay(l.to_string(), pal.text2), lay(format::price(v, prec), vc)],
+                    gap: 3.0,
                 };
-                for &(l, v) in values {
-                    let r1 = painter.text(pos2(xx, pos.y + 1.0), Align2::LEFT_TOP, l, font.clone(), pal.text2);
-                    let r2 = painter.text(
-                        pos2(r1.right() + 3.0, pos.y + 1.0),
-                        Align2::LEFT_TOP,
-                        format::price(v, prec),
-                        font.clone(),
-                        vc,
-                    );
-                    xx = r2.right() + 8.0;
-                }
+                // A rate's open, high and low are its close: one value.
+                groups.push(if daily_only {
+                    vec![pair(trc("ohlc", "C"), b.close)]
+                } else {
+                    vec![
+                        pair(trc("ohlc", "O"), b.open),
+                        pair(trc("ohlc", "H"), b.high),
+                        pair(trc("ohlc", "L"), b.low),
+                        pair(trc("ohlc", "C"), b.close),
+                    ]
+                });
+                let mut more = Vec::new();
                 if st.show_bar_change {
                     let prev = if i > 0 { chart.bars[i - 1].close } else { b.open };
                     let ch = b.close - prev;
@@ -4086,22 +4246,52 @@ fn legend(
                     } else {
                         format!("{sign}{} ({})", format::price(ch, prec), format::signed_pct(pct))
                     };
-                    let r = painter.text(pos2(xx, pos.y + 1.0), Align2::LEFT_TOP, text, font.clone(), vc);
-                    xx = r.right() + 8.0;
+                    more.push(LegendCell {
+                        parts: vec![lay(text, vc)],
+                        gap: 0.0,
+                    });
                 }
                 if st.show_volume {
-                    let r = painter.text(
-                        pos2(xx, pos.y + 1.0),
-                        Align2::LEFT_TOP,
-                        trf!("Vol {}", format::compact_for(b.volume, &chart.symbol)),
-                        font.clone(),
-                        pal.text2,
-                    );
-                    xx = r.right() + 8.0;
+                    let text = trf!("Vol {}", format::compact_for(b.volume, &chart.symbol));
+                    more.push(LegendCell {
+                        parts: vec![lay(text, pal.text2)],
+                        gap: 0.0,
+                    });
+                }
+                if !more.is_empty() {
+                    groups.push(more);
                 }
             }
-            legend_backing(&painter, slot, pos, xx - 8.0, LEGEND_ROW + 2.0, pal, t, false);
-            pos.y += LEGEND_ROW + 2.0;
+            let widths: Vec<Vec<f32>> = groups
+                .iter()
+                .map(|g| g.iter().map(LegendCell::width).collect())
+                .collect();
+            let places = title_block(&widths, first_value, xx, pos.x + inset, g.rect.right() - 6.0);
+            let row_y = |row: usize| {
+                if row == 0 {
+                    pos.y
+                } else {
+                    pos.y + LEGEND_ROW + 2.0 + (row - 1) as f32 * LEGEND_SUB_ROW
+                }
+            };
+            let mut right = xx - 10.0;
+            let mut rows = 0;
+            for (k, (group, at)) in groups.into_iter().zip(places).enumerate() {
+                for (cell, (row, x)) in group.into_iter().zip(at) {
+                    let r = cell.paint(&painter, pos2(x, row_y(row) + 1.0));
+                    right = right.max(r.right());
+                    rows = rows.max(row);
+                    if funding_tip && k == 0 {
+                        ui.interact(r, ui.id().with("funding"), Sense::hover())
+                            .on_hover_text(tr(
+                                "Paid between longs and shorts at the countdown's end. Positive: longs pay shorts.",
+                            ));
+                    }
+                }
+            }
+            let height = LEGEND_ROW + 2.0 + rows as f32 * LEGEND_SUB_ROW;
+            legend_backing(&painter, slot, pos, right, height, pal, t, false);
+            pos.y += height;
             let note = match &chart.status {
                 Status::Offline(m) => Some(m.clone()),
                 Status::Error(m) if n > 0 => Some(m.clone()),
@@ -4122,7 +4312,7 @@ fn legend(
                     ph::WARNING_CIRCLE
                 };
                 painter.text(
-                    pos,
+                    pos + vec2(inset, 0.0),
                     Align2::LEFT_TOP,
                     format!("{icon}  {}", trm(&m)),
                     theme::regular(12.0),
@@ -4132,7 +4322,7 @@ fn legend(
             }
             if let Some(m) = chart.data_gap(jiff::Timestamp::now().as_millisecond()) {
                 painter.text(
-                    pos,
+                    pos + vec2(inset, 0.0),
                     Align2::LEFT_TOP,
                     format!("{}  {}", ph::INFO, trm(&m)),
                     theme::regular(12.0),
@@ -4153,8 +4343,8 @@ fn legend(
                 let slot = painter.add(egui::Shape::Noop);
                 let tpos = match logos {
                     Some(l) => {
-                        l.paint(&painter, t, &c.symbol, pos + vec2(7.0, 8.0), 7.0);
-                        pos + vec2(19.0, 0.0)
+                        l.paint(&painter, t, &c.symbol, pos + vec2(9.0, 8.0), 7.0);
+                        pos + vec2(21.0, 0.0)
                     }
                     None => pos,
                 };
@@ -4244,7 +4434,7 @@ fn legend(
         for (j, &uid) in uids.iter().enumerate() {
             let left = uids.len() - j;
             if left > 1 && pos.y + STUDY_ROW * left as f32 > bottom && pos.y + STUDY_ROW * 2.0 > bottom {
-                more_row(ui, &painter, chart, &uids[j..], pos, pal, t, actions);
+                more_row(ui, &painter, chart, &uids[j..], pos, inset, pal, t, actions);
                 pos.y += STUDY_ROW;
                 break;
             }
@@ -4255,7 +4445,8 @@ fn legend(
             let dim = if s.visible { 1.0 } else { 0.45 };
             // A long title (a strategy with many inputs) is cut short so its
             // buttons always fit inside the pane.
-            let max_title = (g.rect.right() - pos.x - LEGEND_BUTTONS - 16.0).max(60.0);
+            let tp = pos + vec2(inset, 0.0);
+            let max_title = (g.rect.right() - tp.x - LEGEND_BUTTONS - 16.0).max(60.0);
             let galley = st.show_study_titles.then(|| {
                 let mut job = egui::text::LayoutJob::single_section(
                     title.clone(),
@@ -4266,18 +4457,50 @@ fn legend(
             });
             let cut = galley.as_ref().is_some_and(|g| g.elided);
             let title_w = galley.as_ref().map_or(0.0, |g| g.size().x);
-            // Hover covers the title and its buttons, however wide.
-            let row_w = (g.rect.width() * 0.75).max(title_w + 12.0 + LEGEND_BUTTONS);
-            let row_rect = Rect::from_min_size(pos - vec2(4.0, 2.0), vec2(row_w, STUDY_ROW));
+            let mut values = Vec::new();
+            if st.show_study_values
+                && s.visible
+                && let Some(i) = idx
+            {
+                for (pi, look) in s.look.plots.iter().enumerate() {
+                    let spec = s.inst.plot_spec(pi);
+                    if spec.style.colors_only() || !s.plot_shown(pi, Display::STATUS_LINE) || !s.shown(chart.tf) {
+                        continue;
+                    }
+                    let fmt = value_format(chart, spec.format(s.meta().format));
+                    let (v, ci) = s
+                        .plot_source(pi, i, n)
+                        .and_then(|src| s.inst.out.plots[pi].get(src).map(|v| (*v, s.inst.out.colors[pi][src])))
+                        .unwrap_or((f64::NAN, 0));
+                    let col = c32(*look.colors.get(ci as usize).unwrap_or(&look.colors[0])).to_opaque();
+                    let text = if v.is_finite() { fmt(v) } else { "—".into() };
+                    values.push(painter.layout_no_wrap(text, sfont.clone(), col));
+                }
+            }
+            // Beside the title (buttons or not, so pointing at a row never
+            // moves its values) while they all fit, else on rows of their
+            // own under it, lined up with it.
+            let beside = if st.show_study_titles {
+                tp.x + title_w + 8.0
+            } else {
+                tp.x
+            };
+            let widths: Vec<f32> = values.iter().map(|g| g.size().x).collect();
+            let places = study_values(&widths, beside, tp.x, g.rect.right() - 6.0);
+            let last_row = places.iter().map(|p| p.0).max().unwrap_or(0);
+            let height = STUDY_ROW + last_row as f32 * STUDY_SUB_ROW;
+            // Hover covers the title, its buttons and its values, however wide.
+            let row_w = (g.rect.width() * 0.75).max(inset + title_w + 12.0 + LEGEND_BUTTONS);
+            let row_rect = Rect::from_min_size(pos - vec2(4.0, 2.0), vec2(row_w, height));
             let hovered = ui.rect_contains_pointer(row_rect);
             let slot = painter.add(egui::Shape::Noop);
             let title_rect = match galley {
                 Some(gal) => {
-                    let r = Rect::from_min_size(pos, gal.size());
-                    painter.galley(pos, gal, pal.text);
+                    let r = Rect::from_min_size(tp, gal.size());
+                    painter.galley(tp, gal, pal.text);
                     r
                 }
-                None => Rect::from_min_size(pos, vec2(0.0, 14.0)),
+                None => Rect::from_min_size(tp, vec2(0.0, 14.0)),
             };
             let mut xx = title_rect.right() + 8.0;
             // Buttons sit right after the title while hovered.
@@ -4320,29 +4543,26 @@ fn legend(
                     actions.push(Action::StudyMenu(uid, pos2(xx, pos.y + STUDY_ROW)));
                 }
             }
-            let Some(s) = chart.studies.iter().find(|s| s.uid == uid) else {
-                continue;
-            };
-            if st.show_study_values
-                && s.visible
-                && let Some(i) = idx
-            {
-                for (pi, look) in s.look.plots.iter().enumerate() {
-                    let spec = s.inst.plot_spec(pi);
-                    if spec.style.colors_only() || !s.plot_shown(pi, Display::STATUS_LINE) || !s.shown(chart.tf) {
-                        continue;
+            let row_y = |row: usize| {
+                pos.y
+                    + if row == 0 {
+                        0.0
+                    } else {
+                        STUDY_ROW + (row - 1) as f32 * STUDY_SUB_ROW
                     }
-                    let fmt = value_format(chart, spec.format(s.meta().format));
-                    let (v, ci) = s
-                        .plot_source(pi, i, n)
-                        .and_then(|src| s.inst.out.plots[pi].get(src).map(|v| (*v, s.inst.out.colors[pi][src])))
-                        .unwrap_or((f64::NAN, 0));
-                    let col = c32(*look.colors.get(ci as usize).unwrap_or(&look.colors[0])).to_opaque();
-                    let text = if v.is_finite() { fmt(v) } else { "—".into() };
-                    let r = painter.text(pos2(xx, pos.y), Align2::LEFT_TOP, text, sfont.clone(), col);
-                    xx = r.right() + 8.0;
-                }
+            };
+            let mut right = xx - 8.0;
+            // Beside the title they follow its buttons while those show.
+            let shift = xx - beside;
+            for (gal, (row, x)) in values.into_iter().zip(places) {
+                let x = if row == 0 { x + shift } else { x };
+                let w = gal.size().x;
+                painter.galley(pos2(x, row_y(row)), gal, Color32::PLACEHOLDER);
+                right = right.max(x + w);
+                xx = x + w + 8.0;
             }
+            // A spinner or an error follows the last value.
+            let y = row_y(last_row);
             // A script working through its history (off the UI thread),
             // once it takes long enough to notice.
             const SPIN_AFTER: std::time::Duration = std::time::Duration::from_millis(150);
@@ -4351,25 +4571,26 @@ fn legend(
                 _ => {}
             }
             if chart.computing_for(uid).is_some_and(|t| t >= SPIN_AFTER) {
-                let r = Rect::from_min_size(pos2(xx, pos.y + 2.0), vec2(11.0, 11.0));
+                let r = Rect::from_min_size(pos2(xx, y + 2.0), vec2(11.0, 11.0));
                 egui::Spinner::new()
                     .size(11.0)
                     .color(motion::with_alpha(pal.text, 0.5 * dim))
                     .paint_at(ui, r);
                 xx = r.right() + 8.0;
+                right = right.max(r.right());
             }
             if let Some(err) = chart.study_errors.get(&uid) {
                 let first = err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or(err);
                 let r = painter.text(
-                    pos2(xx, pos.y),
+                    pos2(xx, y),
                     Align2::LEFT_TOP,
                     format!("{}  {}", ph::WARNING_CIRCLE, first.trim()),
                     sfont.clone(),
                     t.neg,
                 );
-                xx = r.right() + 8.0;
+                right = right.max(r.right());
             }
-            legend_backing(&painter, slot, pos, xx - 8.0, STUDY_ROW, pal, t, hovered);
+            legend_backing(&painter, slot, pos, right, height, pal, t, hovered);
             // Double-click the title for settings, as on TradingView.
             let mut title_resp = ui.interact(title_rect, Id::new(("legend-title", chart.id, uid)), Sense::click());
             if cut {
@@ -4383,7 +4604,7 @@ fn legend(
             if title_resp.secondary_clicked() {
                 actions.push(Action::StudyMenu(uid, title_rect.left_bottom()));
             }
-            pos.y += STUDY_ROW;
+            pos.y += height;
         }
         if toggle {
             legend_toggle(ui, &painter, chart, pos, pal, t);
@@ -4441,19 +4662,21 @@ fn more_row(
     chart: &Chart,
     hidden: &[u64],
     pos: Pos2,
+    inset: f32,
     pal: &Palette,
     t: &Theme,
     actions: &mut Vec<Action>,
 ) {
     let slot = painter.add(egui::Shape::Noop);
     let galley = painter.layout_no_wrap(trf!("{} more", hidden.len()), theme::regular(13.5), pal.text2);
-    let r = Rect::from_min_size(pos, galley.size());
+    let at = pos + vec2(inset, 0.0);
+    let r = Rect::from_min_size(at, galley.size());
     let resp = ui.interact(
         r.expand(3.0),
         Id::new(("legend-more", chart.id, hidden[0])),
         Sense::click(),
     );
-    painter.galley(pos, galley, pal.text2);
+    painter.galley(at, galley, pal.text2);
     legend_backing(painter, slot, pos, r.right(), STUDY_ROW, pal, t, resp.hovered());
     let names: Vec<String> = hidden
         .iter()
@@ -4554,6 +4777,126 @@ mod tests {
     use super::*;
     use opentern_core::{Timeframe, Unit};
     use opentern_series::study::Instance;
+
+    /// The symbol's row: funding and values beside the title while they
+    /// fit, else under it from the title's text, whole groups to a row;
+    /// narrower, two aligned columns; narrower still, one.
+    #[test]
+    fn the_title_block_wraps_by_groups() {
+        let funding = vec![150.0];
+        let ohlc = vec![70.0, 72.0, 68.0, 75.0];
+        let more = vec![110.0, 60.0];
+        let groups = [funding.clone(), ohlc.clone(), more.clone()];
+        let rows = |p: &[Vec<(usize, f32)>]| {
+            p.iter()
+                .map(|g| g.iter().map(|c| c.0).collect::<Vec<_>>())
+                .collect::<Vec<_>>()
+        };
+        // Wide: one row.
+        let p = title_block(&groups, 1, 200.0, 30.0, 1200.0);
+        assert!(rows(&p).iter().flatten().all(|&r| r == 0));
+        // Funding fits, the values don't: they go under, all on one row.
+        let p = title_block(&groups, 1, 200.0, 30.0, 560.0);
+        assert_eq!(rows(&p), vec![vec![0], vec![1; 4], vec![1, 1]]);
+        assert_eq!(p[1][0].1, 30.0, "from the legend's left edge");
+        // Narrower: O H L C on a row, change and volume on the next.
+        let p = title_block(&groups, 1, 200.0, 30.0, 340.0);
+        assert_eq!(rows(&p), vec![vec![1], vec![2; 4], vec![3, 3]]);
+        // Narrower still: two columns, shared by every group.
+        let p = title_block(&groups, 1, 200.0, 30.0, 230.0);
+        assert_eq!(rows(&p), vec![vec![1], vec![2, 2, 3, 3], vec![4, 4]]);
+        let second = 30.0 + 110.0 + COLUMN_GAP;
+        assert_eq!((p[1][1].1, p[1][3].1, p[2][1].1), (second, second, second));
+        assert_eq!((p[1][0].1, p[1][2].1, p[2][0].1), (30.0, 30.0, 30.0));
+        // Too narrow for that: one cell to a row.
+        let p = title_block(&groups, 1, 200.0, 30.0, 150.0);
+        assert_eq!(rows(&p), vec![vec![1], vec![2, 3, 4, 5], vec![6, 7]]);
+        // No funding: the values never split between the title's row and the next.
+        let p = title_block(&[ohlc, more], 0, 200.0, 30.0, 560.0);
+        assert!(rows(&p).iter().flatten().all(|&r| r == 1));
+    }
+
+    /// On the real chart: the values sit beside the title on a wide chart,
+    /// under it on a narrow one (funding shown), and never run past the
+    /// plot; when O H L C take two rows, their columns line up.
+    #[test]
+    fn the_symbols_values_fit_narrow_charts() {
+        let mut d = crate::drive::Driver::new("legend-narrow");
+        d.app.chart.style.show_volume = true;
+        let label = |s: &str| trc("ohlc", s).to_string();
+        for (width, grid) in [
+            (1600.0, crate::multi::Grid::One),
+            (1000.0, crate::multi::Grid::One),
+            (1000.0, crate::multi::Grid::TwoCols),
+            (1000.0, crate::multi::Grid::ThreeCols),
+        ] {
+            d.app.set_grid(grid);
+            d.app.chart.funding = Some((
+                d.app.chart.symbol.id.clone(),
+                -0.007087,
+                jiff::Timestamp::now().as_millisecond() + 3_600_000,
+            ));
+            d.screen = vec2(width, 640.0);
+            for _ in 0..3 {
+                d.frame(vec![]);
+            }
+            let plot = d.app.chart_ui.main_rect;
+            let texts: Vec<(String, Rect)> = d
+                .all_texts()
+                .into_iter()
+                .filter(|(_, r)| plot.contains(r.left_top()) && r.top() < plot.top() + 160.0)
+                .collect();
+            let find = |s: &str| texts.iter().find(|(t, _)| t == s).map(|(_, r)| *r);
+            let title = texts
+                .iter()
+                .find(|(s, _)| s.starts_with(d.app.chart.symbol.ticker()) && s.contains(" · "))
+                .map(|(_, r)| *r)
+                .expect("the title");
+            let (o, h, l, c) = (
+                find(&label("O")).expect("O"),
+                find(&label("H")).expect("H"),
+                find(&label("L")).expect("L"),
+                find(&label("C")).expect("C"),
+            );
+            let vol = texts.iter().find(|(s, _)| s.starts_with("Vol ")).expect("volume").1;
+            for r in [o, h, l, c, vol] {
+                assert!(r.right() <= plot.right(), "{grid:?} at {width}: inside the plot");
+            }
+            if width == 1600.0 {
+                assert!((o.top() - title.top()).abs() < 4.0, "beside the title on a wide chart");
+            } else {
+                assert!(o.top() > title.top() + 10.0, "{grid:?}: under the title");
+            }
+            if (o.top() - l.top()).abs() > 4.0 {
+                assert_eq!((o.left(), h.left()), (l.left(), c.left()), "{grid:?}: columns line up");
+            }
+        }
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// An indicator's values stay beside its name while they fit, else
+    /// go under it together, as many to a row as fit.
+    #[test]
+    fn study_values_move_under_the_name_together() {
+        let w = [60.0, 60.0, 60.0];
+        assert_eq!(
+            study_values(&w, 150.0, 10.0, 500.0),
+            vec![(0, 150.0), (0, 218.0), (0, 286.0)]
+        );
+        assert_eq!(
+            study_values(&w, 150.0, 10.0, 300.0),
+            vec![(1, 10.0), (1, 78.0), (1, 146.0)]
+        );
+        assert_eq!(
+            study_values(&w, 150.0, 10.0, 150.0),
+            vec![(1, 10.0), (1, 78.0), (2, 10.0)]
+        );
+        // No name shown: they start on its row.
+        assert_eq!(
+            study_values(&w, 10.0, 10.0, 150.0),
+            vec![(0, 10.0), (0, 78.0), (1, 10.0)]
+        );
+    }
 
     fn execution_marks_bar() -> Bar {
         Bar {
@@ -5196,7 +5539,9 @@ fill(a, b, top_value=high, bottom_value=low, top_color=color.red, bottom_color=c
         };
         let quads = |extra: &str| {
             let (s, bars) = study(&source(extra));
-            fill_mesh(&s, &bars).concat().len() / 6
+            // Each bar's piece is three quads of four corners: the fill
+            // and its two soft edges.
+            fill_mesh(&s, &bars).concat().len() / 12
         };
         // Bars 0-1 and 3-4 join; bar 2 is a gap.
         assert_eq!(quads(""), 2);
