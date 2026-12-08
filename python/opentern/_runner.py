@@ -28,11 +28,19 @@ def load(path, inputs, n=0):
 def requests():
     """The app's requests, read on a thread of their own: when the app goes
     away (its end of the pipe closes) the process ends, even in the middle
-    of a script that never returns."""
+    of a script that never returns.
+
+    The pipe is kept to this alone: standard input becomes nothing, so a
+    program the script starts doesn't share it (on Windows such a program
+    hangs at start while another thread waits to read the pipe)."""
+    pipe = os.fdopen(os.dup(0), "r", encoding="utf-8")
+    null = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(null, 0)
+    os.close(null)
     lines = queue.Queue()
 
     def read():
-        for line in sys.stdin:
+        for line in pipe:
             lines.put(line)
         os._exit(0)
 

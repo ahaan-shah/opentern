@@ -740,6 +740,22 @@ mod tests {
         assert_eq!(o.plots[0].values.len(), 3);
     }
 
+    /// A program the script starts gets no input, not the app's pipe: it
+    /// would wait on it (or take a request), and on Windows even starting
+    /// it waited while the runner was reading the pipe.
+    #[test]
+    fn programs_the_script_starts_get_no_input() {
+        if interpreter().is_none() {
+            return;
+        }
+        let (_, o) = output(
+            "import subprocess, sys\nindicator('T')\ndef compute(bars):\n    subprocess.run([sys.executable, '-c', 'import sys; sys.stdin.read()'])\n    plot(bars.close)\n",
+            3,
+        )
+        .expect("runs");
+        assert_eq!(o.plots[0].values.len(), 3);
+    }
+
     #[test]
     fn bars_without_a_volume() {
         if interpreter().is_none() {
