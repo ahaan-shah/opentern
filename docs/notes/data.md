@@ -36,9 +36,23 @@ a pair with fewer.
   source lacks are built from the longest native one that divides them,
   a whole-hour base first for whole hours (Yahoo's 90m keeps 60 days, its
   1h 2 years: 12h from 90m stopped in September). Intraday days start at
-  their first bar (a stock's session open; 04:00 with EXT) or, for crypto,
-  at midnight (`resample_at`, `hub::round_the_clock`: a fetch from 12:01
-  put the first day's 3m bars off Binance's grid). Longer than a session
+  their first bar (a stock's session open; 04:00 with EXT), for crypto
+  at midnight (`resample_on`, `hub::day_starts`: a fetch from 12:01
+  put the first day's 3m bars off Binance's grid), and for `Market::Forex`
+  (pairs, OANDA, the futures) at the first bar from 17:00 New York
+  (`resample::Day::Forex`, Dec 2026): 4h at 17, 21, 01 ... like TradingView
+  and MetaTrader, a future's at its 18:00 reopen. Before, a pair's day was
+  its zone's (Yahoo: London; the starter list: UTC), so 4h opened at 00:00
+  London, out of step with every broker. **OANDA's days** run 17:00 to
+  17:00 New York too (`dailyAlignment=17`, its own default; were UTC, which
+  made a two-hour Sunday "day"), dated by their trading day
+  (`resample::forex_date`; `since` asks from 7 h earlier), hour bars on the
+  same grid, weeks and months built from the days (OANDA's own W/M are not
+  asked for: their alignment is unclear), live bars by
+  `BarBuilder::forex_days`; the cache drops its old 2h–1M bars once
+  (`oanda_forex_day`). Tested on made-up replies only. **Yahoo's days are
+  not changed:** they're London dates and its 1h keeps only 2 years, so
+  17:00 days would cost the history (the maintainer's call, Dec 2026). Longer than a session
   (7h, 9h, 12h on a US stock): one bar a session. Weeks start Monday,
   months on the 1st, 3M/6M/12M on quarters, halves, years.
   `odd_intervals_keep_every_bar_once_and_start_where_they_should` checks

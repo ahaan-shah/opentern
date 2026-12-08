@@ -17,6 +17,8 @@
 - **Proxy moved to Settings → General.** It covers every connection (prices, logos, the update check, the agent panel), not just data providers. When a chart can't connect, its message now points there.
 
 ### Fixed
+- **Forex 4-hour candles start at 5pm New York**, as on TradingView and MetaTrader: 17:00, 21:00, 01:00 and so on, each a full four hours. They used to start at midnight London (or UTC), so they didn't line up with a broker's chart, and Sunday's first one was short. The same goes for 2, 3, 6, 8 and 12-hour candles; futures' start at their 18:00 reopen.
+- **OANDA's daily candles run 5pm to 5pm New York**, forex's trading day: five a week, Monday to Friday, with no tiny Sunday candle, and weeks and months built from them. OANDA prices saved before download once more.
 - **Candles stay neat when you zoom out**, at any display scale. At 125% or 150%, zoomed-out candles could touch, with wicks two pixels wide and off centre; now every candle keeps a gap, a one-pixel wick in its middle, and flat candles are a single line. Bars, columns and volume follow the same rules. At 100% and 200% little changes. Thanks to the reporter of issue #53.
 - **Fills have smooth edges** where no line is drawn along them (a cloud between hidden lines, for example), instead of stair-steps.
 - **No more flash when Opentern starts maximized on Windows.** The window used to appear empty for a moment, vanish, then come back; it now appears once, already full size. Thanks to the author of pull request #55.

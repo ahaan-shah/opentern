@@ -19,6 +19,8 @@ pub struct BarBuilder {
     pub bar: Option<Bar>,
     /// Trades carry real sizes, so price × size adds up to the turnover.
     turnover: bool,
+    /// Days run 17:00 to 17:00 New York (forex), not midnight to midnight.
+    forex_days: bool,
 }
 
 impl BarBuilder {
@@ -35,7 +37,15 @@ impl BarBuilder {
             phase,
             bar: last,
             turnover: false,
+            forex_days: false,
         }
+    }
+
+    /// Days (and the weeks and months made of them) are forex's trading
+    /// days, 17:00 to 17:00 New York (`resample::forex_date`).
+    pub fn forex_days(mut self) -> BarBuilder {
+        self.forex_days = true;
+        self
     }
 
     /// Keeps each bar's turnover (sources whose trades carry real sizes).
@@ -51,6 +61,7 @@ impl BarBuilder {
                 let off = offset(t, &self.tz);
                 (t + off - self.phase).div_euclid(ms) * ms + self.phase - off
             }
+            _ if self.forex_days => calendar_bucket(crate::resample::forex_date(t), self.tf),
             _ => calendar_bucket(to_utc_midnight(t, &self.tz), self.tf),
         }
     }

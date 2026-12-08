@@ -1,6 +1,7 @@
 //! Building one interval from another: 7m from 1m, 45m from 15m, 2D from
 //! 1D. Intraday buckets restart at the first bar of each local day (00:00
-//! for crypto, the session open for stocks), as TradingView does. Daily and
+//! for crypto, the session open for stocks, 17:00 New York for forex), as
+//! TradingView and MetaTrader do. Daily and
 //! longer bars are stamped at 00:00 UTC of their exchange-local date, so
 //! their calendar maths happens in UTC.
 
@@ -83,6 +84,51 @@ pub fn resample(base: &[Bar], tf: Timeframe, tz: &TimeZone) -> Vec<Bar> {
     resample_at(base, tf, tz, false)
 }
 
+/// Where a market's intraday days begin, for `resample_on`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Day {
+    /// At each local day's first bar: a stock's session open.
+    FirstBar,
+    /// At local midnight, whatever the first bar: crypto.
+    Midnight,
+    /// At the first bar from 17:00 New York, where forex's trading day
+    /// starts (Sunday 17:00 for the week), whatever the symbol's zone: a
+    /// pair's 4h bars open at 17:00, 21:00, 01:00 ... as on TradingView and
+    /// MetaTrader (Yahoo's own day is London's, so they opened at 00:00
+    /// London), and a future's at its 18:00 reopen.
+    Forex,
+}
+
+/// Forex's day ends at 17:00 New York: 7 hours before midnight.
+const FOREX_SHIFT: i64 = 7 * 3_600_000;
+
+impl Day {
+    fn round_the_clock(self) -> bool {
+        self == Day::Midnight
+    }
+}
+
+/// The day a bar at `t` belongs to (days since 1970).
+fn day_of(t: i64, tz: &TimeZone, day: Day, ny: &TimeZone) -> i64 {
+    match day {
+        Day::Forex => local_day(t + FOREX_SHIFT, ny),
+        _ => local_day(t, tz),
+    }
+}
+
+/// The trading day of a forex bar opening at `t`, at 00:00 UTC (how days
+/// are stamped): a day opening Sunday 17:00 New York is Monday's.
+pub fn forex_date(t: i64) -> i64 {
+    to_utc_midnight(t + FOREX_SHIFT, &new_york(Day::Forex))
+}
+
+fn new_york(day: Day) -> TimeZone {
+    match day {
+        Day::Forex => TimeZone::get("America/New_York").unwrap_or(TimeZone::UTC),
+        _ => TimeZone::UTC,
+    }
+}
+
 /// `resample`, for a market that trades `round_the_clock` (crypto) or
 /// not (stocks, forex, futures):
 /// - Intraday days start at local midnight round the clock, whatever the
@@ -95,6 +141,18 @@ pub fn resample(base: &[Bar], tf: Timeframe, tz: &TimeZone) -> Vec<Bar> {
 ///   stock's 2D start on a Saturday with one session in it. Both count
 ///   from 1970, so a bar never moves as more history loads.
 pub fn resample_at(base: &[Bar], tf: Timeframe, tz: &TimeZone, round_the_clock: bool) -> Vec<Bar> {
+    resample_on(
+        base,
+        tf,
+        tz,
+        if round_the_clock { Day::Midnight } else { Day::FirstBar },
+    )
+}
+
+/// `resample_at`, with intraday days that begin where `day` says.
+pub fn resample_on(base: &[Bar], tf: Timeframe, tz: &TimeZone, day_starts: Day) -> Vec<Bar> {
+    let round_the_clock = day_starts.round_the_clock();
+    let ny = new_york(day_starts);
     let mut out: Vec<Bar> = Vec::new();
     let len = tf.millis();
     let mut day = i64::MIN;
@@ -102,7 +160,7 @@ pub fn resample_at(base: &[Bar], tf: Timeframe, tz: &TimeZone, round_the_clock: 
     let mut last_id = None;
     for b in base {
         let (id, stamp) = if tf.is_intraday() {
-            let d = local_day(b.time, tz);
+            let d = day_of(b.time, tz, day_starts, &ny);
             if d != day {
                 day = d;
                 anchor = if round_the_clock {
@@ -152,14 +210,26 @@ pub fn resample_last(base: &[Bar], tf: Timeframe, tz: &TimeZone) -> Option<Bar> 
 
 /// `resample_last` with `resample_at`'s `round_the_clock`.
 pub fn resample_last_at(base: &[Bar], tf: Timeframe, tz: &TimeZone, round_the_clock: bool) -> Option<Bar> {
+    resample_last_on(
+        base,
+        tf,
+        tz,
+        if round_the_clock { Day::Midnight } else { Day::FirstBar },
+    )
+}
+
+/// `resample_last` with `resample_on`'s `Day`.
+pub fn resample_last_on(base: &[Bar], tf: Timeframe, tz: &TimeZone, day_starts: Day) -> Option<Bar> {
+    let round_the_clock = day_starts.round_the_clock();
+    let ny = new_york(day_starts);
     let last = base.last()?;
     // For intraday targets, the bucket depends on the first bar of the
     // local day; for longer ones a bucket never spans more than a few
     // hundred base bars.
     let start = if tf.is_intraday() {
-        let d = local_day(last.time, tz);
+        let d = day_of(last.time, tz, day_starts, &ny);
         let mut i = base.len() - 1;
-        while i > 0 && local_day(base[i - 1].time, tz) == d {
+        while i > 0 && day_of(base[i - 1].time, tz, day_starts, &ny) == d {
             i -= 1;
         }
         i
@@ -172,7 +242,7 @@ pub fn resample_last_at(base: &[Bar], tf: Timeframe, tz: &TimeZone, round_the_cl
         }
         i
     };
-    resample_at(&base[start..], tf, tz, round_the_clock).pop()
+    resample_on(&base[start..], tf, tz, day_starts).pop()
 }
 
 /// The interval to fetch from a provider to build `tf`: `tf` itself if the
@@ -549,6 +619,74 @@ mod tests {
         );
         let first_bar = resample(&base, tf("3m"), &TimeZone::UTC);
         assert_eq!(first_bar[0].time, noon + 60_000);
+    }
+
+    /// Forex's 4h bars open at 17:00, 21:00, 01:00, 05:00, 09:00 and 13:00
+    /// New York all week, whatever zone the pair's bars come in (Yahoo's
+    /// is London's, the starter list's UTC), across both clock changes and
+    /// the weeks when New York and London are an hour off. Each holds four
+    /// hours (none cut at midnight), and the week's first opens Sunday 17:00.
+    /// A future (a break 17:00 to 18:00) opens its 4h bars at 18:00.
+    #[test]
+    fn forex_days_start_at_five_in_new_york() {
+        use opentern_core::calendar::{Market, State, state};
+        let ny = TimeZone::get("America/New_York").unwrap();
+        let ms = |s: &str| s.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+        let hour = 3_600_000;
+        let local = |t: i64| jiff::Timestamp::from_millisecond(t).unwrap().to_zoned(ny.clone());
+        // 1 Mar to 15 Nov 2026: the US changes clocks 8 Mar and 1 Nov, the
+        // UK 29 Mar and 25 Oct.
+        let span = |keep: &dyn Fn(i64) -> bool| -> Vec<Bar> {
+            let mut out = Vec::new();
+            let mut t = ms("2026-03-01T00:00:00Z");
+            while t < ms("2026-11-15T00:00:00Z") {
+                if keep(t) {
+                    out.push(bar(t, 1.0, 1.0, 1.0, 1.0, 1.0));
+                }
+                t += hour;
+            }
+            out
+        };
+        let pair = span(&|t| state(Market::Forex, t) == State::Open);
+        for zone in ["Europe/London", "UTC", "Asia/Tokyo"] {
+            let tz = TimeZone::get(zone).unwrap();
+            let out = resample_on(&pair, tf("4h"), &tz, Day::Forex);
+            assert_eq!(out.iter().map(|b| b.volume).sum::<f64>(), pair.len() as f64);
+            for b in &out {
+                let z = local(b.time);
+                assert!(
+                    [17, 21, 1, 5, 9, 13].contains(&z.hour()) && z.minute() == 0,
+                    "{zone}: a 4h bar at {z}"
+                );
+                assert_eq!(b.volume, 4.0, "{zone}: the 4h bar at {z}");
+            }
+            let sundays: Vec<_> = out
+                .iter()
+                .map(|b| local(b.time))
+                .filter(|z| z.weekday() == jiff::civil::Weekday::Sunday)
+                .collect();
+            assert!(sundays.iter().all(|z| z.hour() == 17 || z.hour() == 21));
+            assert!(sundays.len() >= 2 * 36, "every week starts Sunday 17:00");
+            for cut in [500, 1234, 3000, pair.len()] {
+                assert_eq!(
+                    resample_last_on(&pair[..cut], tf("4h"), &tz, Day::Forex),
+                    resample_on(&pair[..cut], tf("4h"), &tz, Day::Forex).pop(),
+                );
+            }
+        }
+        let future = span(&|t| state(Market::Forex, t) == State::Open && local(t).hour() != 17);
+        let out = resample_on(&future, tf("4h"), &TimeZone::UTC, Day::Forex);
+        assert!(
+            out.iter()
+                .all(|b| [18, 22, 2, 6, 10, 14].contains(&local(b.time).hour()))
+        );
+        // Before, a London day: the bars opened at 00:00, 04:00 ... London.
+        let london = TimeZone::get("Europe/London").unwrap();
+        let old = resample(&pair, tf("4h"), &london);
+        assert!(
+            old.iter()
+                .any(|b| local(b.time).hour() == 19 || local(b.time).hour() == 20)
+        );
     }
 
     #[test]

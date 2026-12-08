@@ -195,6 +195,16 @@ impl Cache {
             )?;
             c.set_meta("turnover", "1")?;
         }
+        // OANDA's 2h-and-longer bars saved before its days ran 17:00 to
+        // 17:00 New York (Dec 2026) were on UTC days: fetched again.
+        if c.meta("oanda_forex_day").is_none() {
+            c.conn.execute(
+                "DELETE FROM bars WHERE sym LIKE 'OANDA:%'
+                   AND tf IN ('2h', '4h', '6h', '8h', '12h', '1D', '1W', '1M')",
+                [],
+            )?;
+            c.set_meta("oanda_forex_day", "1")?;
+        }
         // Extended-hours series saved before stray prints were trimmed
         // (`yahoo::trim_bad_prints`, Nov 2026): fetched again.
         if c.meta("ext_trimmed").is_none() {

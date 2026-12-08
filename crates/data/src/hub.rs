@@ -611,7 +611,7 @@ fn fetch_bars(
     let mut series = if base == tf {
         bars
     } else {
-        resample::resample_at(&bars, tf, &tz, round_the_clock(symbol))
+        resample::resample_on(&bars, tf, &tz, day_starts(symbol))
     };
     let skip = series.len().saturating_sub(count);
     series.drain(..skip);
@@ -826,10 +826,16 @@ fn extended_provider(sym: &Symbol) -> Option<Arc<dyn Provider>> {
     }
 }
 
-/// Markets whose intraday bars start at midnight, not at the first bar of
-/// the day (`resample::resample_at`): crypto trades round the clock.
-fn round_the_clock(sym: &Symbol) -> bool {
-    opentern_core::calendar::Market::of(sym) == opentern_core::calendar::Market::Crypto
+/// Where a symbol's intraday days begin (`resample::resample_on`): crypto
+/// trades round the clock, so at midnight; forex (and the futures and CFDs
+/// filed with it) at 17:00 New York; everything else at its session open.
+fn day_starts(sym: &Symbol) -> resample::Day {
+    use opentern_core::calendar::Market;
+    match Market::of(sym) {
+        Market::Crypto => resample::Day::Midnight,
+        Market::Forex => resample::Day::Forex,
+        _ => resample::Day::FirstBar,
+    }
 }
 
 fn yahoo_routed(sym: &Symbol) -> bool {
@@ -1140,7 +1146,7 @@ impl Session {
         if self.base == self.tf {
             bars.to_vec()
         } else {
-            resample::resample_at(bars, self.tf, &self.tz, round_the_clock(&self.symbol))
+            resample::resample_on(bars, self.tf, &self.tz, day_starts(&self.symbol))
         }
     }
 
@@ -1400,7 +1406,7 @@ impl Session {
         let bar = if self.base == self.tf {
             Some(b)
         } else {
-            resample::resample_last_at(&self.bars, self.tf, &self.tz, round_the_clock(&self.symbol))
+            resample::resample_last_on(&self.bars, self.tf, &self.tz, day_starts(&self.symbol))
         };
         if let Some(bar) = bar {
             self.out.send(Event::Tick { chart: self.chart, bar });
