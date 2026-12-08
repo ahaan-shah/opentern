@@ -3828,6 +3828,9 @@ msgstr "ムフーラト取引"
 msgid "Multi-chart"
 msgstr "マルチチャート"
 
+msgid "Multi-chart view"
+msgstr "マルチチャート表示"
+
 msgid "Multiplier"
 msgstr "倍率"
 
@@ -5619,9 +5622,6 @@ msgstr "すべて選択"
 
 msgid "Select bar"
 msgstr "足を選択"
-
-msgid "Select layout"
-msgstr "レイアウトを選択"
 
 msgid "Select none"
 msgstr "選択を解除"

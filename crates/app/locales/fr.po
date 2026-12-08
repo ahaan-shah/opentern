@@ -3828,6 +3828,9 @@ msgstr "Séance Muhurat"
 msgid "Multi-chart"
 msgstr "Multi-graphique"
 
+msgid "Multi-chart view"
+msgstr "Vue multigraphique"
+
 msgid "Multiplier"
 msgstr "Multiplicateur"
 
@@ -5619,9 +5622,6 @@ msgstr "Tout sélectionner"
 
 msgid "Select bar"
 msgstr "Choisir une barre"
-
-msgid "Select layout"
-msgstr "Choisir une disposition"
 
 msgid "Select none"
 msgstr "Ne rien sélectionner"

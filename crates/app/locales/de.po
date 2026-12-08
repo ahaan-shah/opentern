@@ -3828,6 +3828,9 @@ msgstr "Muhurat-Handel"
 msgid "Multi-chart"
 msgstr "Mehrfach-Chart"
 
+msgid "Multi-chart view"
+msgstr "Mehrfach-Chartansicht"
+
 msgid "Multiplier"
 msgstr "Multiplikator"
 
@@ -5619,9 +5622,6 @@ msgstr "Alle auswählen"
 
 msgid "Select bar"
 msgstr "Balken wählen"
-
-msgid "Select layout"
-msgstr "Layout wählen"
 
 msgid "Select none"
 msgstr "Keine auswählen"

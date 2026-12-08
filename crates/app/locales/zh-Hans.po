@@ -3828,6 +3828,9 @@ msgstr "Muhurat 交易"
 msgid "Multi-chart"
 msgstr "多图表"
 
+msgid "Multi-chart view"
+msgstr "多图表视图"
+
 msgid "Multiplier"
 msgstr "乘数"
 
@@ -5619,9 +5622,6 @@ msgstr "全选"
 
 msgid "Select bar"
 msgstr "选择 K 线"
-
-msgid "Select layout"
-msgstr "选择布局"
 
 msgid "Select none"
 msgstr "全不选"

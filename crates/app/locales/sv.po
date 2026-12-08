@@ -3828,6 +3828,9 @@ msgstr "Muhurathandel"
 msgid "Multi-chart"
 msgstr "Flera diagram"
 
+msgid "Multi-chart view"
+msgstr "Flera diagram"
+
 msgid "Multiplier"
 msgstr "Multiplikator"
 
@@ -5619,9 +5622,6 @@ msgstr "Markera alla"
 
 msgid "Select bar"
 msgstr "Välj stapel"
-
-msgid "Select layout"
-msgstr "Välj layout"
 
 msgid "Select none"
 msgstr "Avmarkera alla"

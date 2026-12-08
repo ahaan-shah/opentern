@@ -3828,6 +3828,9 @@ msgstr "Pregão Muhurat"
 msgid "Multi-chart"
 msgstr "Vários gráficos"
 
+msgid "Multi-chart view"
+msgstr "Visão de vários gráficos"
+
 msgid "Multiplier"
 msgstr "Multiplicador"
 
@@ -5619,9 +5622,6 @@ msgstr "Selecionar tudo"
 
 msgid "Select bar"
 msgstr "Escolher barra"
-
-msgid "Select layout"
-msgstr "Escolher layout"
 
 msgid "Select none"
 msgstr "Não selecionar nada"

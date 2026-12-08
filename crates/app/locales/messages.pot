@@ -3828,6 +3828,9 @@ msgstr ""
 msgid "Multi-chart"
 msgstr ""
 
+msgid "Multi-chart view"
+msgstr ""
+
 msgid "Multiplier"
 msgstr ""
 
@@ -5618,9 +5621,6 @@ msgid "Select all"
 msgstr ""
 
 msgid "Select bar"
-msgstr ""
-
-msgid "Select layout"
 msgstr ""
 
 msgid "Select none"

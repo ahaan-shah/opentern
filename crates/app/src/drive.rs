@@ -3789,8 +3789,13 @@ mod formula_tests {
         assert!(d.app.titlebar_drag, "empty row moves the window");
         d.move_to(pill.center());
         assert!(!d.app.titlebar_drag, "a pill takes its own drags");
-        d.move_to(pos2(d.screen.x - 20.0, pill.center().y));
-        assert!(!d.app.titlebar_drag, "so do the buttons at the right");
+        let right = pos2(d.screen.x - 20.0, pill.center().y);
+        d.move_to(right);
+        assert!(d.app.titlebar_drag, "the right end is empty on macOS");
+        d.app.own_titlebar = true;
+        d.move_to(right + vec2(1.0, 0.0));
+        assert!(!d.app.titlebar_drag, "our window buttons take their own presses");
+        d.app.own_titlebar = false;
         d.move_to(pos2(2.0, pill.center().y));
         assert!(d.app.titlebar_drag, "the margin moves the window");
         // A pill dragged across a gap still reorders.

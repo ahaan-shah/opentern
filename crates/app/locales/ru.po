@@ -3828,6 +3828,9 @@ msgstr "Торги Мухурат"
 msgid "Multi-chart"
 msgstr "Несколько графиков"
 
+msgid "Multi-chart view"
+msgstr "Несколько графиков"
+
 msgid "Multiplier"
 msgstr "Множитель"
 
@@ -5619,9 +5622,6 @@ msgstr "Выбрать все"
 
 msgid "Select bar"
 msgstr "Выбрать бар"
-
-msgid "Select layout"
-msgstr "Выбрать макет"
 
 msgid "Select none"
 msgstr "Снять выбор"

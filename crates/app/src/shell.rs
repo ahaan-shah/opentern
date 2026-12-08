@@ -377,8 +377,8 @@ impl App {
 
     // ------------------------------------------------------------ top bar
 
-    /// The app's own buttons, at the right of the workspaces row: the
-    /// market overview, the multi-chart grid, the layout menu, full screen,
+    /// The app's own buttons, at the right of the top bar: the market
+    /// overview, the multi-chart view, the layout menu, full screen,
     /// snapshot and Settings. Laid out right to left.
     pub(crate) fn app_buttons(&mut self, ui: &mut Ui, t: &Theme, compact: bool) {
         ui.spacing_mut().item_spacing.x = 2.0;
@@ -434,7 +434,14 @@ impl App {
         egui::Popup::menu(&resp)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| self.layout_menu(ui, t));
-        let resp = w::bar_button(ui, t, Some(ph::LAYOUT), "", tr("Select layout"), self.chart_count() > 1);
+        let resp = w::bar_button(
+            ui,
+            t,
+            Some(ph::LAYOUT),
+            "",
+            tr("Multi-chart view"),
+            self.chart_count() > 1,
+        );
         egui::Popup::menu(&resp)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| self.grid_menu(ui, t));
@@ -454,6 +461,7 @@ impl App {
         // take the space that's left and never runs underneath it.
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
+            self.app_buttons(ui, t, compact);
 
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 ui.set_clip_rect(ui.max_rect().intersect(ui.clip_rect()));

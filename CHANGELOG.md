@@ -4,6 +4,7 @@
 
 ### New
 - **Opentern's own title bar on Windows and Linux.** The system's title bar is gone: the workspace tabs row takes its place, with minimize, maximize and close at its right. Drag its empty part to move the window, double-click it to maximize, and drag the window's edges to resize. Prefer the system's? Settings → General → Window → Use the system's title bar (for this computer). macOS is unchanged. Thanks to the reporter of issue #63.
+- **The overview, multi-chart view, layouts, fullscreen, snapshot and Settings buttons are back at the right of the top toolbar**, leaving the tab row to the workspaces. The "Select layout" button is now called "Multi-chart view".
 - **Open a watchlist symbol in a new workspace.** Right-click a row and pick Open in new workspace, or drag the row onto the workspace tabs: its chart opens in a new tab at the end of the row, and the chart you were on stays as it was. While you drag, the symbol rides along under the pointer, and the tabs show where the new one will go. Thanks to the author of pull request #54.
 - **Copy a position's prices.** In a Long or Short position's panel, the button right of Entry, Take profit and Stop loss copies that price as shown (its tooltip says which), ready to paste into your broker; it turns into a check once copied. Thanks to the author of pull request #56.
 

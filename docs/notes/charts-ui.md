@@ -23,9 +23,9 @@ of pills can still be dragged by the margins.
 
 The maintainer picked mockup "B" (rounded buttons like the toolbar's): the main
 window has no decorations (`main.rs`), and the workspace row is the title bar
-(`titlebar.rs`). At its far right, after a divider: minimize, maximize (restore
-while maximized; a tiled Hyprland window counts as maximized) and close, all
-`w::bar_button`s; none in fullscreen. The row's empty part moves the window
+(`titlebar.rs`). At its far right: minimize, maximize (restore
+while maximized; a tiled Hyprland window counts as maximized) and close, smaller than
+the bars' buttons (`titlebar::button`, 28×24, 13.5 pt icons); none in fullscreen. The row's empty part moves the window
 (`ViewportCommand::StartDrag`) and a double-click maximizes; this reads the
 pointer, not a widget (the pills' scroll area takes drags), gated by the same
 `App::titlebar_drag` as macOS. The window's edges (5 points) resize it
@@ -239,9 +239,11 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   chart's symbol, interval and indicators), Ctrl+W (never the last), Ctrl+Shift+T
   (the last 10 closed, this run only). A new workspace is a blank chart
   (`Symbol::bare("")`: `open_chart` loads nothing, no legend or watermark, a "Pick a
-  symbol" empty state) with symbol search open. The row also holds the app's buttons
-  (`shell::app_buttons`: overview, grid, layout menu, full screen, snapshot,
-  Settings), laid out first at its right; `TOP_H` went 44 → 36. Charts keep their
+  symbol" empty state) with symbol search open. The app's buttons
+  (`shell::app_buttons`: overview, multi-chart view, layout menu, full screen,
+  snapshot, Settings) sat at the row's right until Dec 2026; they're back at
+  the top bar's right (the maintainer's call, so the row is a title bar with
+  only tabs and the window's buttons). `TOP_H` went 44 → 36. Charts keep their
   scroll and zoom: `ChartState::view` (`SavedView { bar_w, right_time }`, none time
   = following) goes into `Chart::pending_view` and is put back on the first bars
   (`replace_bars`); a symbol or interval change drops it. A blank chart shows only a "Pick a

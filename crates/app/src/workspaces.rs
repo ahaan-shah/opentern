@@ -467,15 +467,11 @@ impl App {
         if own {
             crate::titlebar::drag_area(ui, ui.max_rect(), self.titlebar_drag);
         }
-        let compact = ui.available_width() - if own { 110.0 } else { 0.0 } < 1240.0;
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if own {
                 crate::titlebar::buttons(ui, t);
-                w::vdivider(ui, t);
+                solid.push(ui.min_rect());
             }
-            self.app_buttons(ui, t, compact);
-            w::vdivider(ui, t);
-            solid.push(ui.min_rect());
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                 ui.set_clip_rect(ui.max_rect().intersect(ui.clip_rect()));
                 // Room for the window buttons (macOS, while windowed).

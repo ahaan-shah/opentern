@@ -3828,6 +3828,9 @@ msgstr "मुहूर्त ट्रेडिंग"
 msgid "Multi-chart"
 msgstr "मल्टी-चार्ट"
 
+msgid "Multi-chart view"
+msgstr "मल्टी-चार्ट व्यू"
+
 msgid "Multiplier"
 msgstr "गुणक"
 
@@ -5619,9 +5622,6 @@ msgstr "सभी चुनें"
 
 msgid "Select bar"
 msgstr "बार चुनें"
-
-msgid "Select layout"
-msgstr "लेआउट चुनें"
 
 msgid "Select none"
 msgstr "कुछ न चुनें"
