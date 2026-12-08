@@ -6712,6 +6712,9 @@ msgstr "लैडर से ट्रेड करने के लिए चा
 msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
 msgstr "चार्ट सेटिंग्स में प्री-मार्केट और आफ़्टर आवर्स चालू करें। ये अब Interactive Brokers और Alpaca से भी आते हैं।"
 
+msgid "Turnover"
+msgstr ""
+
 msgid "Type"
 msgstr "प्रकार"
 
@@ -6864,6 +6867,9 @@ msgstr "Upstox: इस सिंबल का भाव नहीं है।"
 msgid "Uptrend Highlighter"
 msgstr "अपट्रेंड हाइलाइटर"
 
+msgid "Use Chinese quantity units"
+msgstr ""
+
 msgid "Use Exponential MA"
 msgstr "एक्सपोनेंशियल MA इस्तेमाल करें"
 
@@ -6875,6 +6881,9 @@ msgstr "इसके बजाय OTP इस्तेमाल करें"
 
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "socks5://127.0.0.1:7890 या http://127.0.0.1:7890 जैसा पता लिखें"
+
+msgid "Use exchange-reported turnover"
+msgstr ""
 
 msgid "Use for new charts"
 msgstr "नए चार्ट के लिए इस्तेमाल करें"

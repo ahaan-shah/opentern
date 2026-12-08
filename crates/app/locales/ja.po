@@ -6712,6 +6712,9 @@ msgstr "オンにすると板から取引できます (ペーパーのみ)"
 msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
 msgstr "チャート設定でプレマーケットとアフターアワーをオンにできます。Interactive BrokersとAlpacaからも取得します。"
 
+msgid "Turnover"
+msgstr ""
+
 msgid "Type"
 msgstr "種類"
 
@@ -6864,6 +6867,9 @@ msgstr "Upstox: この銘柄の気配がありません。"
 msgid "Uptrend Highlighter"
 msgstr "上昇トレンドの強調"
 
+msgid "Use Chinese quantity units"
+msgstr ""
+
 msgid "Use Exponential MA"
 msgstr "指数MAを使う"
 
@@ -6875,6 +6881,9 @@ msgstr "代わりにワンタイムコードを使う"
 
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "socks5://127.0.0.1:7890 や http://127.0.0.1:7890 のようなアドレスを入力してください"
+
+msgid "Use exchange-reported turnover"
+msgstr ""
 
 msgid "Use for new charts"
 msgstr "新しいチャートに使う"

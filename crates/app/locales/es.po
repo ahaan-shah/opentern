@@ -6712,6 +6712,9 @@ msgstr "Activar para operar desde la escalera (solo simulado)"
 msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
 msgstr "Activa la preapertura y el after hours en la configuración del gráfico. Ahora también llegan de Interactive Brokers y Alpaca."
 
+msgid "Turnover"
+msgstr ""
+
 msgid "Type"
 msgstr "Tipo"
 
@@ -6864,6 +6867,9 @@ msgstr "Upstox: sin cotización para este símbolo."
 msgid "Uptrend Highlighter"
 msgstr "Resaltador de tendencia alcista"
 
+msgid "Use Chinese quantity units"
+msgstr ""
+
 msgid "Use Exponential MA"
 msgstr "Usar media exponencial"
 
@@ -6875,6 +6881,9 @@ msgstr "Usar un código de un solo uso"
 
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "Usa una dirección como socks5://127.0.0.1:7890 o http://127.0.0.1:7890"
+
+msgid "Use exchange-reported turnover"
+msgstr ""
 
 msgid "Use for new charts"
 msgstr "Usar en gráficos nuevos"

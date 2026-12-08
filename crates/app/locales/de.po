@@ -6712,6 +6712,9 @@ msgstr "Einschalten, um aus der Leiter zu handeln (nur Papierhandel)"
 msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
 msgstr "Schalte Vor- und Nachbörse in den Charteinstellungen ein. Sie kommen jetzt auch von Interactive Brokers und Alpaca."
 
+msgid "Turnover"
+msgstr ""
+
 msgid "Type"
 msgstr "Typ"
 
@@ -6864,6 +6867,9 @@ msgstr "Upstox: kein Kurs für dieses Symbol."
 msgid "Uptrend Highlighter"
 msgstr "Aufwärtstrend-Hervorhebung"
 
+msgid "Use Chinese quantity units"
+msgstr ""
+
 msgid "Use Exponential MA"
 msgstr "Exponentiellen MA verwenden"
 
@@ -6875,6 +6881,9 @@ msgstr "Stattdessen Einmalcode verwenden"
 
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "Gib eine Adresse wie socks5://127.0.0.1:7890 oder http://127.0.0.1:7890 ein"
+
+msgid "Use exchange-reported turnover"
+msgstr ""
 
 msgid "Use for new charts"
 msgstr "Für neue Charts verwenden"

@@ -6712,6 +6712,9 @@ msgstr "开启后可从价格阶梯交易（仅模拟）"
 msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
 msgstr "在图表设置中打开盘前和盘后。现在也可来自 Interactive Brokers 和 Alpaca。"
 
+msgid "Turnover"
+msgstr "成交额"
+
 msgid "Type"
 msgstr "类型"
 
@@ -6864,6 +6867,9 @@ msgstr "Upstox：此品种没有报价。"
 msgid "Uptrend Highlighter"
 msgstr "上升趋势高亮"
 
+msgid "Use Chinese quantity units"
+msgstr "使用中文数量单位"
+
 msgid "Use Exponential MA"
 msgstr "使用指数均线"
 
@@ -6875,6 +6881,9 @@ msgstr "改用一次性验证码"
 
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "请使用类似 socks5://127.0.0.1:7890 或 http://127.0.0.1:7890 的地址"
+
+msgid "Use exchange-reported turnover"
+msgstr "使用交易所真实成交额"
 
 msgid "Use for new charts"
 msgstr "用于新图表"
