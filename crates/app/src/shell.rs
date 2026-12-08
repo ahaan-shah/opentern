@@ -1083,20 +1083,23 @@ impl App {
         });
     }
 
-    /// The tool a group shows: the last one picked from it.
-    fn group_tool(&self, g: Group) -> Tool {
+    /// The tool a group shows: the last one picked from it (one of its
+    /// own: layouts saved before Measure and Zoom had no group may hold
+    /// one of them as the Cursors' tool).
+    pub(crate) fn group_tool(&self, g: Group) -> Tool {
         self.layout
             .group_tools
             .iter()
-            .find(|(x, _)| *x == g)
+            .find(|(x, t)| *x == g && g.tools().contains(t))
             .map(|(_, t)| *t)
             .unwrap_or(g.tools()[0])
     }
 
     pub(crate) fn pick_tool(&mut self, tool: Tool) {
-        let g = tool.group();
-        self.layout.group_tools.retain(|(x, _)| *x != g);
-        self.layout.group_tools.push((g, tool));
+        if let Some(g) = tool.group() {
+            self.layout.group_tools.retain(|(x, _)| *x != g);
+            self.layout.group_tools.push((g, tool));
+        }
         self.layout.tool = tool;
         self.chart_ui.draw.cancel();
     }
@@ -1106,8 +1109,7 @@ impl App {
     /// opens the list (where tools are starred, too).
     fn tool_group(&mut self, ui: &mut Ui, t: &Theme, g: Group) {
         let shown = self.group_tool(g);
-        let active =
-            self.layout.tool.group() == g && self.layout.tool != Tool::DatePriceRange && self.layout.tool != Tool::Zoom;
+        let active = self.layout.tool.group() == Some(g);
         let resp = w::tool_button(
             ui,
             t,
@@ -1650,10 +1652,10 @@ impl App {
         let actions = crate::chart::ui::show(ui, &mut self.chart, &mut self.chart_ui, t, interactive, &tools);
         let finished = self.chart_ui.draw.finished;
         // A drawing tool stays picked until another is (or Esc), unless
-        // Settings → Drawings says back to the cursor; zooming is always one
-        // go, as on TradingView.
+        // Settings → Drawings says back to the cursor; zooming and measuring
+        // are always one go, as on TradingView.
         if finished
-            && (self.layout.tool == Tool::Zoom
+            && (matches!(self.layout.tool, Tool::Zoom | Tool::Measure)
                 || (self.back_to_cursor && self.layout.tool.is_drawing() && !self.layout.tool.is_brush()))
         {
             self.layout.tool = Tool::Cross;

@@ -2687,6 +2687,45 @@ mod formula_tests {
         assert!(d.app.chart_ui.draw.measure().is_none());
     }
 
+    /// The Measure tool is one go (issue #63): a measure by drag or by two
+    /// clicks hands back to the cross and stays until the next click. Neither
+    /// it nor Zoom takes the cross's place on the toolbar, and a tool from a
+    /// group's list (Date and price range) lights that group's button.
+    #[test]
+    fn measure_is_one_go_and_keeps_the_cross_in_place() {
+        let mut d = Driver::new("measure-tool");
+        for two_clicks in [false, true] {
+            d.app.pick_tool(Tool::Measure);
+            let (a, b) = (d.at(0.3, 0.6), d.at(0.6, 0.3));
+            if two_clicks {
+                d.click(a);
+                d.click(b);
+            } else {
+                d.drag(a, b);
+            }
+            assert_eq!(d.app.layout.tool, Tool::Cross, "back to the cross");
+            let m = d.app.chart_ui.draw.measure().expect("the measure stays");
+            assert!(m.done && m.b.p > m.a.p);
+            d.click(d.at(0.5, 0.5));
+            assert!(d.app.chart_ui.draw.measure().is_none(), "the next click clears it");
+            assert_eq!(d.app.layout.tool, Tool::Cross);
+        }
+        d.app.pick_tool(Tool::Zoom);
+        assert_eq!(d.app.layout.tool, Tool::Zoom);
+        use crate::chart::draw::Group;
+        assert!(
+            d.app.layout.group_tools.iter().all(|(g, t)| g.tools().contains(t)),
+            "{:?}",
+            d.app.layout.group_tools
+        );
+        // A layout saved with the old mix-up shows the cross again.
+        d.app.layout.group_tools = vec![(Group::Cursors, Tool::Measure)];
+        assert_eq!(d.app.group_tool(Group::Cursors), Tool::Cross);
+        d.app.pick_tool(Tool::DatePriceRange);
+        assert_eq!(Tool::DatePriceRange.group(), Some(Group::Forecast));
+        assert_eq!(Tool::Measure.group(), None);
+    }
+
     #[test]
     fn dragging_the_bottom_panel_up_leaves_the_chart_room() {
         let mut d = Driver::new("panel-drag");

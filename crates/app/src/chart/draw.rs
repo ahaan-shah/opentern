@@ -162,11 +162,11 @@ impl Group {
 }
 
 impl Tool {
-    pub fn group(self) -> Group {
-        Group::ALL
-            .into_iter()
-            .find(|g| g.tools().contains(&self))
-            .unwrap_or(Group::Cursors)
+    /// The toolbar group the tool is in. Measure and Zoom have buttons of
+    /// their own: no group (they used to count as Cursors', so picking one
+    /// put it in the cross's place).
+    pub fn group(self) -> Option<Group> {
+        Group::ALL.into_iter().find(|g| g.tools().contains(&self))
     }
 
     /// Every tool, in the toolbar's order (the groups, then the bottom ones).
@@ -3237,7 +3237,7 @@ mod tests {
     fn every_tool_is_in_one_group_and_long_position_has_three_points() {
         for g in Group::ALL {
             for t in g.tools() {
-                assert_eq!(t.group(), g);
+                assert_eq!(t.group(), Some(g));
             }
         }
         let b = bars();

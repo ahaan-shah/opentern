@@ -180,7 +180,9 @@ pub fn handle(
     let span = (y.hi - y.lo).abs();
 
     // ---- the quick measure: the Measure tool, or Shift with the cross.
-    // Click, then click (or drag); the next click clears it.
+    // Click, then click (or drag); the next click clears it. The Measure
+    // tool is one go, as on TradingView: once a measure is done it hands
+    // back to the cross (`finished`), the measure staying until that click.
     let tool_measure = tools.tool == Tool::Measure;
     let shift = ui.input(|i| i.modifiers.shift);
     let active = du.measure.is_some_and(|m| !m.done);
@@ -200,6 +202,7 @@ pub fn handle(
             && let Some(m) = du.measure.as_mut()
         {
             m.done = true;
+            du.finished = tool_measure;
         }
         if resp.clicked()
             && let Some(p) = press
@@ -209,6 +212,7 @@ pub fn handle(
                 Some(m) if !m.done => {
                     m.b = at;
                     m.done = true;
+                    du.finished = tool_measure;
                 }
                 Some(_) => {
                     du.measure = None;
