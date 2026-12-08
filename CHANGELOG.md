@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### New
+- **Biquote forex and spot gold.** Search and chart Biquote instruments without an API key, follow live quotes, and use cached history. Forex symbols include the major and minor pairs; H4, daily and weekly candles follow the 17:00 New York trading-day open, including daylight-saving changes. Enable Biquote in **Settings → Data providers**.
+
 ### Changed
 - **Live prices no longer wait on each other.** Each price source now runs on its own, so Binance and the other crypto exchanges keep ticking in the watchlist while Yahoo or a broker is slow to answer (they could freeze for up to 20 seconds at a time). Thanks to the reporter of issue #52.
 - **On macOS, the workspace tabs sit in the window's title bar**, beside the window buttons, leaving one more row for the charts. Drag the window from anywhere in that row but a tab or button; drag a tab to reorder it, as before. Thanks to the author of pull request #49.
