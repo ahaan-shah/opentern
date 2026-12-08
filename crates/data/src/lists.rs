@@ -159,6 +159,8 @@ impl Lists {
                 (!coins_only || s.coins)
                     && cache
                         .meta(&format!("{AT}{}", s.name))
+                        .ok()
+                        .flatten()
                         .and_then(|t| t.parse::<i64>().ok())
                         .is_none_or(|t| now - t > w)
             });

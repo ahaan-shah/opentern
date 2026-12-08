@@ -3,7 +3,7 @@
 //! again) and because each data thread opens its own connection to it.
 
 use opentern_core::{AssetKind, Bar, Symbol, Timeframe};
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 use std::path::Path;
 
 pub type Result<T> = std::result::Result<T, rusqlite::Error>;
@@ -164,7 +164,7 @@ impl Cache {
         // unadjusted prices: download them once more.
         const BARS_VERSION: &str = "2";
         let c = Cache { conn };
-        if c.meta("bars_version").as_deref() != Some(BARS_VERSION) {
+        if c.meta("bars_version")?.as_deref() != Some(BARS_VERSION) {
             c.conn.execute("DELETE FROM bars", [])?;
             c.set_meta("bars_version", BARS_VERSION)?;
         }
@@ -174,20 +174,20 @@ impl Cache {
         // weekly and monthly charts a "week" or "month" starting on the day
         // it was fetched (weeks and months are built from days now, so
         // Yahoo's are fetched again whole). Remove those once.
-        if c.meta("yahoo_now_points").is_none() {
+        if c.meta("yahoo_now_points")?.is_none() {
             c.drop_yahoo_now_points()?;
             c.set_meta("yahoo_now_points", "1")?;
         }
         // Alpaca's intraday bars used to keep pre-market and after hours in
         // the regular-hours series (EXT off): remove those once (Nov 2026).
-        if c.meta("us_regular_only").is_none() {
+        if c.meta("us_regular_only")?.is_none() {
             c.drop_us_extended_bars()?;
             c.set_meta("us_regular_only", "1")?;
         }
         // Bars saved before turnover was kept (Dec 2026) lack it: the
         // exchanges that report it serve their whole history again, so
         // their bars are fetched once more.
-        if c.meta("turnover").is_none() {
+        if c.meta("turnover")?.is_none() {
             c.conn.execute(
                 "DELETE FROM bars WHERE sym LIKE 'BINANCE:%' OR sym LIKE 'BYBIT:%' OR sym LIKE 'OKX:%'
                    OR sym LIKE 'KRAKEN:%'",
@@ -197,7 +197,7 @@ impl Cache {
         }
         // OANDA's 2h-and-longer bars saved before its days ran 17:00 to
         // 17:00 New York (Dec 2026) were on UTC days: fetched again.
-        if c.meta("oanda_forex_day").is_none() {
+        if c.meta("oanda_forex_day")?.is_none() {
             c.conn.execute(
                 "DELETE FROM bars WHERE sym LIKE 'OANDA:%'
                    AND tf IN ('2h', '4h', '6h', '8h', '12h', '1D', '1W', '1M')",
@@ -207,7 +207,7 @@ impl Cache {
         }
         // Extended-hours series saved before stray prints were trimmed
         // (`yahoo::trim_bad_prints`, Nov 2026): fetched again.
-        if c.meta("ext_trimmed").is_none() {
+        if c.meta("ext_trimmed")?.is_none() {
             c.conn.execute("DELETE FROM bars WHERE sym LIKE '%#ext'", [])?;
             c.set_meta("ext_trimmed", "1")?;
         }
@@ -379,10 +379,13 @@ impl Cache {
         .collect()
     }
 
-    pub fn meta(&self, key: &str) -> Option<String> {
+    /// A stored value (`None`: never set). A failed read is an error, not
+    /// `None`: the one-time upgrades in [`Cache::open`] would take it for
+    /// "not done yet" and clear bars again (issue #59).
+    pub fn meta(&self, key: &str) -> Result<Option<String>> {
         self.conn
             .query_row("SELECT value FROM meta WHERE key = ?1", params![key], |r| r.get(0))
-            .ok()
+            .optional()
     }
 
     pub fn set_meta(&self, key: &str, value: &str) -> Result<()> {

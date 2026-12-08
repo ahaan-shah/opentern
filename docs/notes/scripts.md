@@ -14,6 +14,15 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
 - Python runs re-trigger on new data at most twice a second, immediately on new
   inputs. The worker polls the file's mtime every second (the `notify`
   crate is only used for the Python notice, `pywatch.rs`).
+- **A Python script can't hang** (issue #59): replies are read on a thread of
+  their own, and a request still unanswered after `python::PATIENCE` (3 min, generous for old computers)
+  kills the process with a plain error. That run (same inputs) or a stuck
+  load isn't tried again until the file changes, or every tick would wait
+  that long again. An edit or removing the script stops a run at once, and
+  `_runner.py` reads stdin on a thread that `os._exit`s when the pipe
+  closes, so the process ends with the app even mid-loop. Luau's `pcall`
+  can't swallow the per-bar timeout: the interrupt fires again at the next
+  check outside it (checked for #59).
 - Verified: the SDK's RSI (pure Python) equals the Rust built-in RSI bar for bar on the
   demo chart (`drive::tests::python_script_…`).
 - **Windows:** `python::interpreter` tries `python` before `python3` (python.org's

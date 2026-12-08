@@ -7,7 +7,7 @@ use opentern_core::Bar;
 use serde::Deserialize;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -151,10 +151,32 @@ struct Reply {
     log: String,
 }
 
+/// The longest one request may take. A script still busy after it is
+/// stopped: an endless loop would otherwise keep the worker waiting for a
+/// reply forever and the process spinning, even after the app quits.
+const PATIENCE: Duration = if cfg!(test) {
+    Duration::from_secs(3)
+} else {
+    // Generous on purpose: a heavy script on a long history, on an old
+    // computer, must not be cut off. A stuck one costs these minutes once
+    // (an edit or removing it stops it at once). The message says 3 minutes.
+    Duration::from_secs(3 * 60)
+};
+
 struct Process {
     child: Child,
     stdin: ChildStdin,
-    stdout: BufReader<ChildStdout>,
+    /// Reply lines, read on a thread of their own so a wait can give up.
+    replies: Receiver<std::io::Result<String>>,
+}
+
+/// Why a request got no reply.
+enum NoReply {
+    Failed(std::io::Error),
+    /// Over [`PATIENCE`].
+    TooLong,
+    /// Asked to stop waiting (the script was edited, or removed).
+    Stopped,
 }
 
 impl Process {
@@ -169,19 +191,47 @@ impl Process {
             .spawn()?;
         let stdin = child.stdin.take().ok_or_else(|| std::io::Error::other("no stdin"))?;
         let stdout = BufReader::new(child.stdout.take().ok_or_else(|| std::io::Error::other("no stdout"))?);
-        Ok(Process { child, stdin, stdout })
+        let (tx, replies) = unbounded();
+        // Ends when the process does (its stdout closes).
+        std::thread::Builder::new().name("python-out".into()).spawn(move || {
+            for line in stdout.lines() {
+                if tx.send(line).is_err() {
+                    break;
+                }
+            }
+        })?;
+        Ok(Process { child, stdin, replies })
     }
 
-    fn ask(&mut self, req: &serde_json::Value) -> std::io::Result<Reply> {
+    /// Sends `req` and waits for the reply, checking `stop` a few times a
+    /// second.
+    fn ask(&mut self, req: &serde_json::Value, mut stop: impl FnMut() -> bool) -> Result<Reply, NoReply> {
         let mut line = req.to_string();
         line.push('\n');
-        self.stdin.write_all(line.as_bytes())?;
-        self.stdin.flush()?;
-        let mut answer = String::new();
-        if self.stdout.read_line(&mut answer)? == 0 {
-            return Err(std::io::Error::other("the Python process ended"));
+        self.stdin
+            .write_all(line.as_bytes())
+            .and_then(|_| self.stdin.flush())
+            .map_err(NoReply::Failed)?;
+        let started = Instant::now();
+        loop {
+            match self.replies.recv_timeout(Duration::from_millis(200)) {
+                Ok(Ok(answer)) => {
+                    return serde_json::from_str(&answer).map_err(|e| NoReply::Failed(std::io::Error::other(e)));
+                }
+                Ok(Err(e)) => return Err(NoReply::Failed(e)),
+                Err(crossbeam_channel::RecvTimeoutError::Disconnected) => {
+                    return Err(NoReply::Failed(std::io::Error::other("the Python process ended")));
+                }
+                Err(crossbeam_channel::RecvTimeoutError::Timeout) => {
+                    if stop() {
+                        return Err(NoReply::Stopped);
+                    }
+                    if started.elapsed() > PATIENCE {
+                        return Err(NoReply::TooLong);
+                    }
+                }
+            }
         }
-        serde_json::from_str(&answer).map_err(std::io::Error::other)
     }
 }
 
@@ -316,16 +366,29 @@ fn worker(
             return;
         }
     };
+    let too_long = || {
+        Event::Error("The script ran for over 3 minutes, so it was stopped. Look for a loop that never ends.".into())
+    };
     let mut proc: Option<Process> = None;
     let mut stamp = modified(&script);
     let mut last: Option<Job> = None;
     let mut described = false;
+    // A job that came in while another ran.
+    let mut pending: Option<Job> = None;
+    // Ran too long: loading the script, or running it with these inputs.
+    // Not tried again until the file changes (or, for a run, the inputs),
+    // or every new tick would start another long wait.
+    let mut hung_load = false;
+    let mut hung_inputs: Option<serde_json::Value> = None;
     loop {
         // The newest job wins; check the file every second meanwhile.
-        let job = match jobs.recv_timeout(Duration::from_secs(1)) {
-            Ok(j) => Some(j),
-            Err(crossbeam_channel::RecvTimeoutError::Timeout) => None,
-            Err(crossbeam_channel::RecvTimeoutError::Disconnected) => return,
+        let job = match pending.take() {
+            Some(j) => Some(j),
+            None => match jobs.recv_timeout(Duration::from_secs(1)) {
+                Ok(j) => Some(j),
+                Err(crossbeam_channel::RecvTimeoutError::Timeout) => None,
+                Err(crossbeam_channel::RecvTimeoutError::Disconnected) => return,
+            },
         };
         let job = job.map(|mut j| {
             while let Ok(newer) = jobs.try_recv() {
@@ -338,6 +401,30 @@ fn worker(
         if reloaded {
             stamp = now;
             described = false;
+            hung_load = false;
+            hung_inputs = None;
+        }
+        // While waiting on Python: stop when the script is edited (it's
+        // loaded again) or the runner is gone; keep only the newest job.
+        let mut gone = false;
+        let mut stop = |pending: &mut Option<Job>| {
+            loop {
+                match jobs.try_recv() {
+                    Ok(j) => *pending = Some(j),
+                    Err(crossbeam_channel::TryRecvError::Empty) => break,
+                    Err(crossbeam_channel::TryRecvError::Disconnected) => {
+                        gone = true;
+                        return true;
+                    }
+                }
+            }
+            modified(&script) != stamp
+        };
+        if hung_load {
+            if job.is_some() {
+                last = job;
+            }
+            continue;
         }
         if proc.is_none() {
             match Process::spawn(&python, &runner, &script) {
@@ -351,7 +438,7 @@ fn worker(
         }
         let p = proc.as_mut().expect("started");
         if !described {
-            match p.ask(&serde_json::json!({"cmd": "describe"})) {
+            match p.ask(&serde_json::json!({"cmd": "describe"}), || stop(&mut pending)) {
                 Ok(r) => {
                     if !r.log.is_empty() {
                         send(Event::Log(r.log));
@@ -367,8 +454,19 @@ fn worker(
                     }
                 }
                 Err(e) => {
-                    send(Event::Error(format!("Python stopped: {e}")));
+                    match e {
+                        NoReply::Failed(e) => send(Event::Error(format!("Python stopped: {e}"))),
+                        NoReply::TooLong => {
+                            send(too_long());
+                            hung_load = true;
+                        }
+                        NoReply::Stopped if gone => return,
+                        NoReply::Stopped => {}
+                    }
                     proc = None;
+                    if job.is_some() {
+                        last = job;
+                    }
                     continue;
                 }
             }
@@ -380,9 +478,12 @@ fn worker(
             _ => None,
         };
         let Some(job) = job else { continue };
-        let started = Instant::now();
+        if hung_inputs.as_ref() == Some(&job.inputs) {
+            last = Some(job);
+            continue;
+        }
         let req = serde_json::json!({"cmd": "run", "inputs": job.inputs, "bars": bars_json(&job.bars, &job.extra)});
-        match p.ask(&req) {
+        match p.ask(&req, || stop(&mut pending)) {
             Ok(r) => {
                 if !r.log.is_empty() {
                     send(Event::Log(r.log));
@@ -398,11 +499,19 @@ fn worker(
                 }
             }
             Err(e) => {
-                send(Event::Error(format!("Python stopped: {e}")));
+                match e {
+                    NoReply::Failed(e) => send(Event::Error(format!("Python stopped: {e}"))),
+                    NoReply::TooLong => {
+                        send(too_long());
+                        hung_inputs = Some(job.inputs.clone());
+                    }
+                    NoReply::Stopped if gone => return,
+                    // Edited: the next pass loads it again and re-runs this.
+                    NoReply::Stopped => {}
+                }
                 proc = None;
             }
         }
-        let _ = started;
         last = Some(job);
     }
 }
@@ -647,5 +756,157 @@ mod tests {
             panic!("an error")
         };
         assert!(out.plots[0].values[1].is_none() && out.plots[0].values[2].is_some());
+    }
+
+    /// The first error within `secs`, and how long it took.
+    fn error_within(r: &Runner, secs: u64) -> Option<(String, Duration)> {
+        let t = Instant::now();
+        while t.elapsed() < Duration::from_secs(secs) {
+            for e in r.poll() {
+                if let Event::Error(m) = e {
+                    return Some((m, t.elapsed()));
+                }
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        None
+    }
+
+    #[test]
+    fn an_endless_loop_is_stopped_and_an_edit_runs_it_again() {
+        if interpreter().is_none() {
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let script = dir.path().join("spin.py");
+        std::fs::write(
+            &script,
+            "from opentern import *\nindicator('Spin')\ndef compute(bars):\n    while True:\n        pass\n",
+        )
+        .unwrap();
+        let mut r = Runner::start(script.clone(), dir.path().join("sdk"), Arc::new(|| {}));
+        r.run(bars(10), serde_json::json!({}), Vec::new());
+        let (m, took) = error_within(&r, 30).expect("stopped");
+        assert!(m.contains("never ends"), "{m}");
+        assert!(took >= PATIENCE, "{took:?}");
+        // The same run again (a new tick) isn't tried until something changes.
+        r.run(bars(11), serde_json::json!({}), Vec::new());
+        assert!(error_within(&r, 2).is_none());
+        std::fs::write(
+            &script,
+            "from opentern import *\nindicator('Fixed')\ndef compute(bars):\n    plot(bars.close)\n",
+        )
+        .unwrap();
+        let Event::Output { meta, bars: n, .. } = wait(&r, |e| matches!(e, Event::Output { .. })) else {
+            unreachable!()
+        };
+        assert_eq!((meta.name.as_str(), n), ("Fixed", 11));
+    }
+
+    #[test]
+    fn an_edit_unsticks_a_script_that_never_loads() {
+        if interpreter().is_none() {
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let script = dir.path().join("spin.py");
+        // Loops when loading, before it's even described.
+        std::fs::write(
+            &script,
+            "from opentern import *\nindicator('Spin')\nwhile True:\n    pass\n",
+        )
+        .unwrap();
+        let mut r = Runner::start(script.clone(), dir.path().join("sdk"), Arc::new(|| {}));
+        r.run(bars(10), serde_json::json!({}), Vec::new());
+        std::thread::sleep(Duration::from_millis(1100));
+        std::fs::write(
+            &script,
+            "from opentern import *\nindicator('Fixed')\ndef compute(bars):\n    plot(bars.close)\n",
+        )
+        .unwrap();
+        let t = Instant::now();
+        wait(&r, |e| matches!(e, Event::Output { meta, .. } if meta.name == "Fixed"));
+        assert!(t.elapsed() < PATIENCE, "{:?}", t.elapsed());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn removing_a_script_ends_its_python() {
+        if interpreter().is_none() {
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let script = dir.path().join("spin.py");
+        let pid = dir.path().join("pid");
+        std::fs::write(
+            &script,
+            format!(
+                "import os\nfrom opentern import *\nindicator('Spin')\ndef compute(bars):\n    open({:?}, 'w').write(str(os.getpid()))\n    while True:\n        pass\n",
+                pid.display().to_string()
+            ),
+        )
+        .unwrap();
+        let mut r = Runner::start(script, dir.path().join("sdk"), Arc::new(|| {}));
+        r.run(bars(10), serde_json::json!({}), Vec::new());
+        let t = Instant::now();
+        let id = loop {
+            if let Some(id) = std::fs::read_to_string(&pid).ok().filter(|s| !s.is_empty()) {
+                break id;
+            }
+            assert!(t.elapsed() < Duration::from_secs(20), "never ran");
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        let alive = || {
+            Command::new("kill")
+                .args(["-0", &id])
+                .stderr(Stdio::null())
+                .status()
+                .unwrap()
+                .success()
+        };
+        assert!(alive());
+        drop(r);
+        let t = Instant::now();
+        while alive() {
+            assert!(t.elapsed() < Duration::from_secs(2), "still running");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    #[test]
+    fn python_quits_when_the_app_goes_away() {
+        let Some(python) = interpreter() else { return };
+        let dir = tempfile::tempdir().unwrap();
+        let script = dir.path().join("spin.py");
+        std::fs::write(
+            &script,
+            "from opentern import *\nindicator('Spin')\ndef compute(bars):\n    while True:\n        pass\n",
+        )
+        .unwrap();
+        let runner = install_sdk(&dir.path().join("sdk")).unwrap();
+        // Spawned by hand and never killed: as when the app quits mid-run.
+        let mut child = hidden(Command::new(python))
+            .arg("-u")
+            .arg(runner)
+            .arg(&script)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let mut stdin = child.stdin.take().unwrap();
+        let req = serde_json::json!({"cmd": "run", "inputs": {}, "bars": bars_json(&bars(10), &Vec::new())});
+        writeln!(stdin, "{req}").unwrap();
+        std::thread::sleep(Duration::from_millis(500));
+        assert!(child.try_wait().unwrap().is_none(), "running");
+        drop(stdin);
+        let t = Instant::now();
+        while child.try_wait().unwrap().is_none() {
+            if t.elapsed() > Duration::from_secs(5) {
+                let _ = child.kill();
+                panic!("still running");
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
 }

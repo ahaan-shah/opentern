@@ -4,7 +4,9 @@ line) with JSON replies on stdout. Started by the app; not for direct use."""
 import io
 import json
 import os
+import queue
 import sys
+import threading
 import traceback
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -23,6 +25,22 @@ def load(path, inputs, n=0):
     return g
 
 
+def requests():
+    """The app's requests, read on a thread of their own: when the app goes
+    away (its end of the pipe closes) the process ends, even in the middle
+    of a script that never returns."""
+    lines = queue.Queue()
+
+    def read():
+        for line in sys.stdin:
+            lines.put(line)
+        os._exit(0)
+
+    threading.Thread(target=read, daemon=True).start()
+    while True:
+        yield lines.get()
+
+
 def main():
     path = sys.argv[1]
     # Replies get the pipe to themselves: what the script's libraries or
@@ -31,7 +49,7 @@ def main():
     null = os.open(os.devnull, os.O_WRONLY)
     os.dup2(null, 1)
     os.close(null)
-    for line in sys.stdin:
+    for line in requests():
         try:
             req = json.loads(line)
         except ValueError:

@@ -136,15 +136,18 @@ pub fn walk_forward(w: &WalkSetup, bars: &[Bar], run: &impl Runner, progress: &P
             out_max_drawdown: 0.0,
         };
         let best = outcome.best().cloned();
+        let off = in_to - in_from;
+        // A script that stopped early (a runtime error) may have no equity
+        // on the out-of-sample bars: then it's as if nothing scored.
         let ran = best
             .as_ref()
-            .and_then(|t| run(&t.values, &bars[in_from..out_to]).map(|b| (t.clone(), b)));
+            .and_then(|t| run(&t.values, &bars[in_from..out_to]).map(|b| (t.clone(), b)))
+            .filter(|(_, b)| b.equity.len() >= off);
         if let Some((t, b)) = ran {
             if res.initial_capital == 0.0 {
                 res.initial_capital = b.props.initial_capital;
                 eq = res.initial_capital;
             }
-            let off = in_to - in_from;
             let curve = &b.equity;
             let mut seg = Vec::with_capacity(out_to - in_to);
             for k in off..curve.len().min(out_to - in_from) {
@@ -165,7 +168,8 @@ pub fn walk_forward(w: &WalkSetup, bars: &[Bar], run: &impl Runner, progress: &P
             win.in_score = t.score;
             win.values = Some(t.values);
         } else {
-            // Nothing scored in-sample: stay flat out-of-sample.
+            // Nothing scored in-sample (or the run stopped before the
+            // out-of-sample bars): stay flat out-of-sample.
             for b in &bars[in_to..out_to] {
                 if !eq.is_nan() {
                     res.equity.push((b.time, eq));
@@ -269,6 +273,16 @@ mod tests {
         let off = w.in_to - w.in_from;
         assert!((b.equity[b.equity.len() - 1] - b.equity[off - 1] - w.out_net).abs() < 1e-9);
         assert!(r.equity.windows(2).all(|x| x[0].0 < x[1].0));
+    }
+
+    #[test]
+    fn a_run_that_stops_early_stays_flat() {
+        // As a script with a runtime error on bar 250 would (issue #59):
+        // equity ends before the out-of-sample bars start at 300.
+        let run = |v: &[PValue], b: &[Bar]| ma_cross(v, &b[..b.len().min(250)]);
+        let r = walk_forward(&setup(false), &bars(800), &run, &Progress::default()).expect("runs");
+        assert_eq!(r.windows.len(), 5);
+        assert!(r.windows.iter().all(|w| w.values.is_none() && w.out_net == 0.0));
     }
 
     #[test]

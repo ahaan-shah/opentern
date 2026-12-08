@@ -125,6 +125,13 @@ fn mat<'a>(g: &'a G, v: &V) -> Result<(usize, usize, &'a Vec<V>), String> {
     }
 }
 
+/// `matrix.new` and `matrix.new_float`: (rows, columns, initial_value).
+fn new_filled_matrix(g: &mut G, a: &[V]) -> R {
+    let (r, c) = (size_arg(arg(a, 0))?, size_arg(arg(a, 1))?);
+    room(r * c)?;
+    Ok(new_matrix(g, r, c, vec![arg(a, 2).clone(); r * c]))
+}
+
 fn new_matrix(g: &mut G, rows: usize, cols: usize, data: Vec<V>) -> V {
     V::Ref(g.heap.alloc(Obj::Matrix { rows, cols, data }))
 }
@@ -532,11 +539,7 @@ pub(crate) fn defs() -> Vec<NatDef> {
         }),
         // ---------------------------------------------------------------- matrix
         d("matrix.new", &["rows", "columns", "initial_value"], |g, a, _| {
-            let (r, c) = (size_arg(arg(a, 0))?, size_arg(arg(a, 1))?);
-            if r * c > 100_000 {
-                return Err("A matrix can't have more than 100,000 elements.".into());
-            }
-            Ok(new_matrix(g, r, c, vec![arg(a, 2).clone(); r * c]))
+            new_filled_matrix(g, a)
         }),
         d("matrix.rows", &["id"], |g, a, _| {
             Ok(V::Int(mat(g, arg(a, 0))?.0 as i64))
@@ -775,6 +778,8 @@ pub(crate) fn defs() -> Vec<NatDef> {
                     if c1 != r2 {
                         return Err(format!("Can't multiply {r1}×{c1} by {r2}×{c2}."));
                     }
+                    // A 100,000×1 by a 1×100,000 would be 10 billion.
+                    room(r1 * c2)?;
                     let d2 = d2.clone();
                     let mut out = Vec::with_capacity(r1 * c2);
                     for i in 0..r1 {
@@ -895,10 +900,7 @@ pub(crate) fn defs() -> Vec<NatDef> {
     v.push(d(
         "matrix.new_float",
         &["rows", "columns", "initial_value"],
-        |g, a, _| {
-            let (r, c) = (size_arg(arg(a, 0))?, size_arg(arg(a, 1))?);
-            Ok(new_matrix(g, r, c, vec![arg(a, 2).clone(); r * c]))
-        },
+        |g, a, _| new_filled_matrix(g, a),
     ));
     v
 }
@@ -1167,8 +1169,16 @@ fn matrix_more() -> Vec<NatDef> {
             Ok(V::Int(rank_of(&m, r, c) as i64))
         }),
         d("matrix.pinv", &["id"], |g, a, _| {
-            // Through the eigenvalues of AᵀA, so it works at any rank.
-            let (r, c, m) = floats(g, arg(a, 0))?;
+            // Through the eigenvalues of AᵀA, so it works at any rank. A
+            // wide matrix goes through its transpose (pinv(A) = pinv(Aᵀ)ᵀ):
+            // AᵀA is then at most 316×316, not up to 100,000×100,000.
+            let (r0, c0, m0) = floats(g, arg(a, 0))?;
+            let wide = c0 > r0;
+            let (r, c, m) = if wide {
+                (c0, r0, transposed(&m0, r0, c0))
+            } else {
+                (r0, c0, m0)
+            };
             let t = transposed(&m, r, c);
             let (vals, vecs) = jacobi(&mul(&t, &m, c, r, c), c);
             let top = vals.iter().fold(0.0f64, |x, y| x.max(y.abs()));
@@ -1179,7 +1189,11 @@ fn matrix_more() -> Vec<NatDef> {
             }
             let inv = mul(&scaled, &transposed(&vecs, c, c), c, c, c);
             let out = mul(&inv, &t, c, c, r);
-            Ok(from_floats(g, c, r, out))
+            Ok(if wide {
+                from_floats(g, r, c, transposed(&out, c, r))
+            } else {
+                from_floats(g, c, r, out)
+            })
         }),
         d("matrix.eigenvalues", &["id"], |g, a, _| {
             let (n, m) = square(g, arg(a, 0))?;

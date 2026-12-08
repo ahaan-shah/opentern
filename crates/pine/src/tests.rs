@@ -541,6 +541,23 @@ fn maps_and_matrices() {
         1,
     );
     assert_eq!(p, vec![205.0]);
+    // No way around the 100,000-item cap (issue #59): asking for 10
+    // billion would end the app, not just the script.
+    for src in [
+        "m = matrix.new_float(100000, 100000, 0.0)\nplot(m.rows())",
+        "a = matrix.new<float>(100000, 1, 1)\nb = matrix.new<float>(1, 100000, 1)\nplot(matrix.mult(a, b).rows())",
+    ] {
+        assert!(err(src).message.contains("100,000"), "{src}");
+    }
+    // A wide matrix's pseudo-inverse is worked out on its small side.
+    let p = plot("m = matrix.new<float>(1, 100000, 1)\nplot(matrix.pinv(m).rows())", 1);
+    assert_eq!(p, vec![100000.0]);
+    // A wide matrix's pseudo-inverse goes through its transpose: [1 2]⁺ = [1 2]ᵀ / 5.
+    let p = plot(
+        "m = matrix.new<float>(1, 2, 1)\nm.set(0, 1, 2)\np = matrix.pinv(m)\nplot(p.rows() * 100 + p.columns() * 10 + p.get(1, 0) * 5)",
+        1,
+    );
+    assert!((p[0] - 212.0).abs() < 1e-9, "{p:?}");
 }
 
 #[test]
