@@ -11,6 +11,7 @@
 - **Red up, green down.** Settings → General → Up/down colours flips them across the app: candles, watchlists, buy and sell, profit and loss, and market stats. Green up stays the default, and custom candle colours are kept for when you switch back. Thanks to the author of pull request #60.
 
 ### Changed
+- **The Market overview button stays highlighted while the overview is open**, and so does the Heatmap button while the heatmap shows (and the custom indices' map), so it's clear what's on and how to get back.
 - **Legends fit narrow charts.** On a narrow chart (side by side, or a small window), the symbol's prices no longer run off the edge: they move under its name, and on very narrow charts O H L C sit in two neat columns. An indicator's values move under its name the same way. Thanks to the author of pull request #57.
 - **Live prices no longer wait on each other.** Each price source now runs on its own, so Binance and the other crypto exchanges keep ticking in the watchlist while Yahoo or a broker is slow to answer (they could freeze for up to 20 seconds at a time). Thanks to the reporter of issue #52.
 - **On macOS, the workspace tabs sit in the window's title bar**, beside the window buttons, leaving one more row for the charts. Drag the window from anywhere in that row but a tab or button; drag a tab to reorder it, as before. Thanks to the author of pull request #49.

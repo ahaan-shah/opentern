@@ -20,6 +20,7 @@ Everything is in `crates/app/src/widgets.rs` (imported as `w`). egui's
 | A dropdown | `w::combo(id).selected_text(..).show_ui(..)` with `w::option_value` rows |
 | A button with text | `w::primary`, `w::secondary`, or `w::button(ui, Kind::…, enabled, icon, label)` |
 | An icon button (toolbars, close ×) | `w::tool_button` (or `w::tool_button_look` on your own response) |
+| A top-bar button for a view that stays open until it's clicked again (Market overview, the heatmap) | `w::bar_toggle`: keeps its hover wash while on, so it reads as selected and as the way out |
 | A text field / multi-line field | `w::field`, `w::area` |
 | A number with ↑/↓ steps | `w::number` |
 | A search box | `w::search_field` |

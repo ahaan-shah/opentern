@@ -281,7 +281,7 @@ pub fn weighted(members: &[(&Member, f64)], p: Period, sizing: Sizing) -> f64 {
 
 /// The overview's top-bar button.
 pub fn button(ui: &mut Ui, t: &Theme, active: bool, keys: &crate::keys::Keymap) -> egui::Response {
-    w::bar_button(
+    w::bar_toggle(
         ui,
         t,
         Some(ph::PRESENTATION_CHART),
@@ -291,13 +291,15 @@ pub fn button(ui: &mut Ui, t: &Theme, active: bool, keys: &crate::keys::Keymap) 
     )
 }
 
-/// A button with the overview's little treemap.
+/// A button with the overview's little treemap. While `active` (the
+/// heatmap is showing) it keeps its hover wash, like `w::bar_toggle`.
 pub fn map_button(ui: &mut Ui, t: &Theme, active: bool, size: f32, tip: &str) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(vec2(size, size), Sense::click());
     let hover = motion::toggle(ui.ctx(), resp.id, resp.hovered(), motion::MICRO);
+    let wash = hover.max(motion::toggle(ui.ctx(), resp.id.with("held"), active, motion::MICRO));
     if ui.is_rect_visible(rect) {
         let p = ui.painter();
-        p.rect_filled(rect, CornerRadius::same(7), with_alpha(t.hover_wash(), hover));
+        p.rect_filled(rect, CornerRadius::same(7), with_alpha(t.hover_wash(), wash));
         let c = if active {
             t.accent
         } else {

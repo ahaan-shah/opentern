@@ -42,6 +42,25 @@ pub fn tool_button_look(ui: &Ui, t: &Theme, resp: Response, glyph: &str, tip: &s
 /// A text (optionally icon + text) button for the top bar. `active` shows
 /// it as selected, like the current interval.
 pub fn bar_button(ui: &mut Ui, t: &Theme, icon: Option<&str>, text: &str, tip: &str, active: bool) -> Response {
+    bar_button_in(ui, t, icon, text, tip, active, false)
+}
+
+/// `bar_button` for a view that's open until it's clicked again (the
+/// market overview, its heatmap): while `on`, it keeps its hover wash as
+/// well as the accent, so it reads as selected and as the way out.
+pub fn bar_toggle(ui: &mut Ui, t: &Theme, icon: Option<&str>, text: &str, tip: &str, on: bool) -> Response {
+    bar_button_in(ui, t, icon, text, tip, on, true)
+}
+
+fn bar_button_in(
+    ui: &mut Ui,
+    t: &Theme,
+    icon: Option<&str>,
+    text: &str,
+    tip: &str,
+    active: bool,
+    held: bool,
+) -> Response {
     // The icon at the toolbars' size (as `tool_button` draws it), the text
     // at the bar's.
     let mut job = egui::text::LayoutJob::default();
@@ -63,9 +82,15 @@ pub fn bar_button(ui: &mut Ui, t: &Theme, icon: Option<&str>, text: &str, tip: &
     let w = (galley.size().x + 16.0).max(h);
     let (rect, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
     let hover = motion::toggle(ui.ctx(), resp.id, resp.hovered(), motion::MICRO);
+    let wash = hover.max(motion::toggle(
+        ui.ctx(),
+        resp.id.with("held"),
+        held && active,
+        motion::MICRO,
+    ));
     if ui.is_rect_visible(rect) {
         let p = ui.painter();
-        p.rect_filled(rect, CornerRadius::same(7), motion::with_alpha(t.hover_wash(), hover));
+        p.rect_filled(rect, CornerRadius::same(7), motion::with_alpha(t.hover_wash(), wash));
         let color = if active {
             t.accent
         } else {
