@@ -252,7 +252,12 @@ impl App {
         let at = hovered.unwrap_or(self.editor.debug.at).min(n - 1);
         let time = tr_.times[at];
         let label = {
-            let when = crate::format::crosshair_time(time, self.chart.tf, &self.chart.tz);
+            let when = crate::format::crosshair_time(
+                time,
+                self.chart.tf,
+                &self.chart.tz,
+                self.chart.uses_biquote_session_bars(),
+            );
             trf!("Bar {} · {when}", tr_.first + at)
         };
         // The stepper.

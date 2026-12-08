@@ -871,6 +871,10 @@ impl Chart {
         };
     }
 
+    pub fn uses_biquote_session_bars(&self) -> bool {
+        opentern_data::hub::is_biquote_session_aligned(&self.symbol, self.tf)
+    }
+
     pub fn touch(&mut self) {
         self.changed += 1;
     }

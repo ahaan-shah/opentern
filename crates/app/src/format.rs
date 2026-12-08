@@ -256,12 +256,13 @@ pub fn bp(change_pct_points: f64) -> String {
 
 /// The time under the crosshair: "Tue 09 Oct '26 14:35" for intraday,
 /// "Tue 09 Oct '26" for daily, "Oct '26" for monthly.
-pub fn crosshair_time(t: i64, tf: Timeframe, tz: &jiff::tz::TimeZone) -> String {
+/// Formats session-open calendar bars using the chart's display timezone.
+pub fn crosshair_time(t: i64, tf: Timeframe, tz: &jiff::tz::TimeZone, session_calendar: bool) -> String {
     let Ok(ts) = jiff::Timestamp::from_millisecond(t) else {
         return String::new();
     };
-    // Daily and longer bars are stamped at UTC midnight of their date.
-    let z = if tf.is_intraday() {
+    // Non-session daily and longer bars are stamped at UTC midnight.
+    let z = if tf.is_intraday() || session_calendar {
         ts.to_zoned(tz.clone())
     } else {
         ts.to_zoned(jiff::tz::TimeZone::UTC)
@@ -357,5 +358,16 @@ mod tests {
         assert_eq!(signed_pct(1.234), "+1.23%");
         assert_eq!(countdown(3_725_000), "01:02:05");
         assert_eq!(countdown(65_000), "01:05");
+    }
+
+    #[test]
+    fn session_daily_crosshair_date_uses_the_display_timezone() {
+        let t = "2026-01-15T22:00:00Z"
+            .parse::<jiff::Timestamp>()
+            .unwrap()
+            .as_millisecond();
+        let bucharest = jiff::tz::TimeZone::get("Europe/Bucharest").unwrap();
+        assert!(crosshair_time(t, Timeframe::parse("1D").unwrap(), &bucharest, true).contains("16 Jan"));
+        assert!(crosshair_time(t, Timeframe::parse("1D").unwrap(), &bucharest, false).contains("15 Jan"));
     }
 }

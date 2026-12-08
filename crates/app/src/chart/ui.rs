@@ -1252,7 +1252,18 @@ pub fn show(
     }
 
     // ---- grid
-    let ticks = scale::time_ticks(&chart.bars, first, last, chart.view.bar_w, 90.0, chart.tf, &chart.tz);
+    let ticks = scale::time_ticks(
+        &chart.bars,
+        first,
+        last,
+        chart.view.bar_w,
+        90.0,
+        chart.tf,
+        scale::TimeAxisTimezone {
+            timezone: &chart.tz,
+            session_calendar: chart.uses_biquote_session_bars(),
+        },
+    );
     if chart.style.show_grid_vert {
         for tk in &ticks {
             let xx = snap(x.x(tk.index as f64), ppp);
@@ -1783,7 +1794,7 @@ pub fn show(
         }
         for (xx, tt) in [(xa, m.a.t), (xb, m.b.t)] {
             if xx >= time_axis.left() && xx <= time_axis.right() {
-                let text = format::crosshair_time(tt, chart.tf, &chart.tz);
+                let text = format::crosshair_time(tt, chart.tf, &chart.tz, chart.uses_biquote_session_bars());
                 let w = painter
                     .layout_no_wrap(text.clone(), small.clone(), Color32::WHITE)
                     .size()
@@ -1907,7 +1918,7 @@ pub fn show(
             None
         };
         if let Some(t) = t {
-            let text = format::crosshair_time(t, chart.tf, &chart.tz);
+            let text = format::crosshair_time(t, chart.tf, &chart.tz, chart.uses_biquote_session_bars());
             let w = painter
                 .layout_no_wrap(text.clone(), small.clone(), Color32::WHITE)
                 .size()
@@ -1943,7 +1954,7 @@ pub fn show(
                 chart.style.crosshair_style,
             );
             // The time under it, as the chart's own crosshair shows it.
-            let text = format::crosshair_time(t0, chart.tf, &chart.tz);
+            let text = format::crosshair_time(t0, chart.tf, &chart.tz, chart.uses_biquote_session_bars());
             let w = painter
                 .layout_no_wrap(text.clone(), small.clone(), Color32::WHITE)
                 .size()
@@ -4019,6 +4030,48 @@ fn legend(
                     )
                 };
                 ui.interact(r, ui.id().with("delayed"), Sense::hover())
+                    .on_hover_text(tip);
+                xx = r.right() + 8.0;
+            }
+            if opentern_data::hub::is_biquote_routed(&chart.symbol) {
+                let freshness = opentern_data::biquote::freshness(&chart.symbol);
+                let now_ms = jiff::Timestamp::now().as_millisecond();
+                let fresh = freshness
+                    .as_ref()
+                    .is_some_and(|f| opentern_data::biquote::is_fresh(f, now_ms));
+                let (label, col) = if fresh {
+                    (tr("Fresh").to_string(), t.pos)
+                } else {
+                    (tr("Delayed").to_string(), t.warn)
+                };
+                let g = painter.layout_no_wrap(label, theme::regular(11.0), col);
+                let r = Rect::from_min_size(pos2(xx + 4.0, pos.y + 1.0), g.size() + vec2(10.0, 2.0));
+                painter.rect_filled(r, CornerRadius::same(4), col.gamma_multiply(0.14));
+                painter.galley(r.min + vec2(5.0, 1.0), g, col);
+                let tip = if let Some(f) =
+                    freshness.filter(|f| f.bid.is_finite() && f.bid > 0.0 && f.ask.is_finite() && f.ask > 0.0)
+                {
+                    let bid_s = format::price(f.bid, prec);
+                    let ask_s = format::price(f.ask, prec);
+                    let age_secs = (now_ms.saturating_sub(f.quote_time_ms) / 1000).max(0);
+                    let age_s = format::span(std::time::Duration::from_secs(age_secs as u64));
+                    if fresh && f.via_signalr {
+                        trf!("Biquote SignalR · Bid {bid_s} / Ask {ask_s}")
+                    } else if fresh {
+                        trf!("Biquote REST · Bid {bid_s} / Ask {ask_s}")
+                    } else if f
+                        .market_state
+                        .as_deref()
+                        .is_some_and(|s| s.eq_ignore_ascii_case("closed"))
+                    {
+                        trf!("Market closed · last Biquote quote {age_s} ago · Bid {bid_s} / Ask {ask_s}")
+                    } else {
+                        trf!("Delayed Biquote quote ({age_s} old) · Bid {bid_s} / Ask {ask_s}")
+                    }
+                } else {
+                    tr("No current Biquote quote. Cached bars may be delayed.").to_string()
+                };
+                ui.interact(r, ui.id().with("biquote-freshness"), Sense::hover())
                     .on_hover_text(tip);
                 xx = r.right() + 8.0;
             }

@@ -503,7 +503,7 @@ impl InputMarkers {
                 if shown && matches!(marker, Marker::Time(_)) {
                     plot.vline(xx, geo.rect.y_range(), line);
                 }
-                let label = crate::format::crosshair_time(ms, chart.tf, &chart.tz);
+                let label = crate::format::crosshair_time(ms, chart.tf, &chart.tz, chart.uses_biquote_session_bars());
                 let width = axes.layout_no_wrap(label.clone(), font.clone(), color).size().x + 12.0;
                 let width = width.min(time_axis.width());
                 let left =

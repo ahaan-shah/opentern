@@ -165,7 +165,11 @@ impl App {
                 resp.on_hover_text(k);
             }
         };
-        row(ui, tr("Date"), format::crosshair_time(b.time, c.tf, &c.tz));
+        row(
+            ui,
+            tr("Date"),
+            format::crosshair_time(b.time, c.tf, &c.tz, c.uses_biquote_session_bars()),
+        );
         row(ui, trc("price", "Open"), format::price(b.open, prec));
         row(ui, trc("price", "High"), format::price(b.high, prec));
         row(ui, trc("price", "Low"), format::price(b.low, prec));

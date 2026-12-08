@@ -251,7 +251,7 @@ fn kind_name(s: &Symbol) -> &'static str {
         AssetKind::Index => "index",
         AssetKind::Forex => "forex",
         AssetKind::Futures => "futures",
-        AssetKind::Commodity if s.exchange() == "OANDA" => "spot",
+        AssetKind::Commodity if matches!(s.exchange(), "OANDA" | "BIQUOTE") => "spot",
         AssetKind::Commodity => "futures",
     }
 }

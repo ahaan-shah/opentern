@@ -17,13 +17,17 @@ pub const ALPACA_SIP: &str = "alpaca_sip";
 pub const OANDA_ACCOUNT: &str = "oanda_account";
 pub const OANDA_LIVE: &str = "oanda_live";
 pub const IBKR_URL: &str = "ibkr_url";
+pub const BIQUOTE_ON: &str = "biquote_on";
+pub const BIQUOTE_FX: &str = "biquote_fx";
 /// The non-secret provider settings.
-pub const SETTINGS: [&str; 4] = [ALPACA_SIP, OANDA_ACCOUNT, OANDA_LIVE, IBKR_URL];
+pub const SETTINGS: [&str; 6] = [ALPACA_SIP, OANDA_ACCOUNT, OANDA_LIVE, IBKR_URL, BIQUOTE_ON, BIQUOTE_FX];
 
 /// Each checked provider and what's wrong with it, if anything.
 type Checked = Vec<(Keyed, Option<Problem>)>;
 
 pub struct Providers {
+    biquote_on: bool,
+    biquote_fx: bool,
     alpaca_key: String,
     alpaca_secret: String,
     alpaca_sip: bool,
@@ -62,6 +66,8 @@ pub fn load_credentials(settings: &[(String, Option<String>)]) -> Credentials {
         oanda,
         upstox: secrets::get(keys::UPSTOX_TOKEN),
         ibkr: get(IBKR_URL).filter(|u| !u.is_empty()),
+        biquote: get(BIQUOTE_ON).as_deref() != Some("0"),
+        biquote_fx: get(BIQUOTE_FX).as_deref() == Some("1"),
     }
 }
 
@@ -104,6 +110,8 @@ impl App {
             secrets::get(keys::UPSTOX_TOKEN).is_some(),
         ];
         Providers {
+            biquote_on: v(BIQUOTE_ON) != "0",
+            biquote_fx: v(BIQUOTE_FX) == "1",
             alpaca_key: String::new(),
             alpaca_secret: String::new(),
             alpaca_sip: v(ALPACA_SIP) == "1",
@@ -162,8 +170,8 @@ impl Providers {
                 ui,
                 t,
                 tr(
-                    "Crypto (Binance, Bybit, OKX, Coinbase, Kraken) and Yahoo need nothing. Add a key to use a source \
-                 that needs an account. Keys stay in your system keychain.",
+                    "Crypto (Binance, Bybit, OKX, Coinbase, Kraken), Biquote (forex, gold) and Yahoo need nothing. \
+                 Add a key to use a source that needs an account. Keys stay in your system keychain.",
                 ),
             );
             egui::ScrollArea::vertical()
@@ -242,6 +250,44 @@ impl Providers {
         let form_row = |ui: &mut Ui, t: &Theme, label: &str, control: &mut dyn FnMut(&mut Ui)| {
             super::form_row_w(ui, t, lw, label, |ui| control(ui))
         };
+        super::section_beta(ui, t, tr("Biquote · forex and gold"));
+        note(
+            ui,
+            t,
+            tr(
+                "Free real-time forex and spot gold via biquote.io (SignalR). No API key needed. Use symbols like \
+                 BIQUOTE:EURUSD or BIQUOTE:XAUUSD.",
+            ),
+        );
+        form_row(ui, t, tr("Use Biquote"), &mut |ui| {
+            crate::widgets::checkbox(ui, &mut self.biquote_on, "");
+        });
+        if self.biquote_on {
+            form_row(ui, t, tr("FX: pairs"), &mut |ui| {
+                crate::widgets::radio(ui, &mut self.biquote_fx, false, tr("Yahoo Finance"));
+                crate::widgets::radio(ui, &mut self.biquote_fx, true, tr("Biquote"));
+            });
+        }
+        form_row(ui, t, tr("Status"), &mut |ui| {
+            use opentern_data::biquote::ConnState;
+            let (label, color) = if !self.biquote_on {
+                (tr("Disabled").to_string(), t.text3)
+            } else {
+                match opentern_data::biquote::connection_status() {
+                    ConnState::Connected => (tr("Connected · SignalR").to_string(), t.pos),
+                    ConnState::Connecting => {
+                        ui.ctx().request_repaint_after(std::time::Duration::from_millis(400));
+                        (tr("Connecting…").to_string(), t.text2)
+                    }
+                    ConnState::Reconnecting(_) => {
+                        ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
+                        (tr("Reconnecting…").to_string(), t.warn)
+                    }
+                    ConnState::Idle | ConnState::Closed => (tr("Ready (no key needed)").to_string(), t.text2),
+                }
+            };
+            ui.label(egui::RichText::new(label).color(color).size(12.5));
+        });
         super::section_beta(ui, t, tr("Alpaca · US stocks"));
         note(
             ui,
@@ -319,11 +365,13 @@ impl Providers {
             ui,
             t,
             tr(
-                "Crypto (Binance, Bybit, OKX, Coinbase, Kraken) and Yahoo need nothing. Add a key to use a source \
-             that needs an account. Keys stay in your system keychain.",
+                "Crypto (Binance, Bybit, OKX, Coinbase, Kraken), Biquote (forex, gold) and Yahoo need nothing. Add \
+             a key to use a source that needs an account. Keys stay in your system keychain.",
             ),
         );
         let before = (
+            self.biquote_on,
+            self.biquote_fx,
             self.alpaca_key.clone(),
             self.alpaca_secret.clone(),
             self.oanda_token.clone(),
@@ -332,6 +380,8 @@ impl Providers {
         self.fields(ui, t);
         if before
             != (
+                self.biquote_on,
+                self.biquote_fx,
                 self.alpaca_key.clone(),
                 self.alpaca_secret.clone(),
                 self.oanda_token.clone(),
@@ -383,6 +433,8 @@ impl Providers {
             (OANDA_ACCOUNT, self.oanda_account.trim()),
             (OANDA_LIVE, flag(self.oanda_live)),
             (IBKR_URL, url),
+            (BIQUOTE_ON, flag(self.biquote_on)),
+            (BIQUOTE_FX, flag(self.biquote_fx)),
         ] {
             app.store.set_value(k, v).map_err(|e| msg!("Couldn't save: {e}"))?;
         }

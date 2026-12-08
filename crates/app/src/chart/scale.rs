@@ -51,6 +51,12 @@ pub struct TimeTick {
     pub weight: u8,
 }
 
+#[derive(Clone, Copy)]
+pub struct TimeAxisTimezone<'a> {
+    pub timezone: &'a TimeZone,
+    pub session_calendar: bool,
+}
+
 struct Fields {
     year: i16,
     month: i8,
@@ -138,14 +144,18 @@ pub fn time_ticks(
     bar_w: f32,
     spacing: f32,
     tf: Timeframe,
-    tz: &TimeZone,
+    display: TimeAxisTimezone<'_>,
 ) -> Vec<TimeTick> {
     if bars.is_empty() || first > last {
         return Vec::new();
     }
     let last = last.min(bars.len() - 1);
-    // Daily and longer bars are stamped at UTC midnight of their date.
-    let tz = if tf.is_intraday() { tz.clone() } else { TimeZone::UTC };
+    // Non-session daily and longer bars are stamped at UTC midnight.
+    let tz = if tf.is_intraday() || display.session_calendar {
+        display.timezone.clone()
+    } else {
+        TimeZone::UTC
+    };
     // Look at no more than ~2000 candidates: thin out very dense views.
     let stride = ((last - first + 1) / 2000).max(1);
     let mut cands: Vec<(u8, usize, String)> = Vec::new();
@@ -226,7 +236,11 @@ mod tests {
         // 2026-09-29 00:00 UTC, hourly, across the turn of the month.
         let bars = hourly(24 * 4, 1_790_640_000_000);
         let tf = Timeframe::parse("1h").unwrap();
-        let ticks = time_ticks(&bars, 0, bars.len() - 1, 6.0, 80.0, tf, &TimeZone::UTC);
+        let utc = TimeAxisTimezone {
+            timezone: &TimeZone::UTC,
+            session_calendar: false,
+        };
+        let ticks = time_ticks(&bars, 0, bars.len() - 1, 6.0, 80.0, tf, utc);
         let labels: Vec<_> = ticks.iter().map(|t| t.label.as_str()).collect();
         assert!(labels.contains(&"Oct"), "{labels:?}");
         assert!(labels.contains(&"30"), "{labels:?}");
@@ -235,8 +249,39 @@ mod tests {
             assert!(w[1].index - w[0].index >= 14);
         }
         // Zoomed in, hours appear between days.
-        let ticks = time_ticks(&bars, 0, 30, 30.0, 80.0, tf, &TimeZone::UTC);
+        let ticks = time_ticks(&bars, 0, 30, 30.0, 80.0, tf, utc);
         assert!(ticks.iter().any(|t| t.label.contains(':')));
+    }
+
+    #[test]
+    fn session_calendar_ticks_use_the_chart_display_timezone() {
+        let ms = |s: &str| s.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+        let make_bar = |time| Bar {
+            time,
+            open: 1.0,
+            high: 1.0,
+            low: 1.0,
+            close: 1.0,
+            volume: 1.0,
+        };
+        let bars = [
+            make_bar(ms("2026-01-15T22:00:00Z")),
+            make_bar(ms("2026-01-16T22:00:00Z")),
+        ];
+        let local = TimeZone::get("Europe/Bucharest").unwrap();
+        let ticks = time_ticks(
+            &bars,
+            0,
+            1,
+            100.0,
+            10.0,
+            Timeframe::parse("1D").unwrap(),
+            TimeAxisTimezone {
+                timezone: &local,
+                session_calendar: true,
+            },
+        );
+        assert!(ticks.iter().any(|tick| tick.label == "17"), "{ticks:?}");
     }
 
     /// Every label on the time axis is true of the bar it sits on, and sits
@@ -299,7 +344,18 @@ mod tests {
                 for bar_w in [0.5f32, 2.0, 6.0, 20.0, 60.0] {
                     // The last 300 bars or so, as a chart would show them.
                     let first = bars.len().saturating_sub(300);
-                    let ticks = time_ticks(&bars, first, bars.len() - 1, bar_w, 80.0, tf, tz);
+                    let ticks = time_ticks(
+                        &bars,
+                        first,
+                        bars.len() - 1,
+                        bar_w,
+                        80.0,
+                        tf,
+                        TimeAxisTimezone {
+                            timezone: tz,
+                            session_calendar: false,
+                        },
+                    );
                     let what = format!("{name} {iv} at {bar_w}px");
                     let min_bars = (80.0 / bar_w).ceil() as usize;
                     for w in ticks.windows(2) {
