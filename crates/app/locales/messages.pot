@@ -4294,6 +4294,9 @@ msgstr ""
 msgid "Open in new window"
 msgstr ""
 
+msgid "Open in new workspace"
+msgstr ""
+
 msgid "Open in your editor"
 msgstr ""
 

@@ -4294,6 +4294,9 @@ msgstr "Öppna mapp"
 msgid "Open in new window"
 msgstr "Öppna i nytt fönster"
 
+msgid "Open in new workspace"
+msgstr "Öppna i ny arbetsyta"
+
 msgid "Open in your editor"
 msgstr "Öppna i din redigerare"
 

@@ -183,6 +183,20 @@ impl App {
     /// active chart's interval, with volume) and symbol search open to
     /// fill it.
     pub fn new_workspace(&mut self) {
+        self.add_blank_workspace();
+        self.modal = Some(crate::dialogs::Modal::Symbol(crate::dialogs::SymbolSearch::new("")));
+    }
+
+    /// A new workspace at the end of the row with `symbol`'s chart (a
+    /// watchlist row's Open in new workspace); the one shown before keeps
+    /// its charts.
+    pub fn open_in_new_workspace(&mut self, symbol: opentern_core::Symbol) {
+        self.add_blank_workspace();
+        self.open_symbol(symbol);
+    }
+
+    /// Adds and shows a workspace with one blank chart.
+    fn add_blank_workspace(&mut self) {
         let mut c = crate::chart::Chart::new(0, opentern_core::Symbol::bare(""), self.chart.tf);
         // It looks like workspace 1's main chart (colours, background, grid,
         // scales); changed in this workspace later, it keeps its own.
@@ -208,7 +222,6 @@ impl App {
                 saved: Some(layout),
             },
         );
-        self.modal = Some(crate::dialogs::Modal::Symbol(crate::dialogs::SymbolSearch::new("")));
     }
 
     /// A copy of workspace `i` (all its charts), right after it.

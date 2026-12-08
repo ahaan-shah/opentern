@@ -145,6 +145,8 @@ enum SortBy {
 /// What a click in the widget asked for, applied after drawing.
 enum Act {
     Pick(Symbol),
+    /// Open in new workspace.
+    PickNew(Symbol),
     Remove(usize),
     ToTop(usize),
     /// Move item `from` to just after the section header at `to` (or the
@@ -1139,6 +1141,10 @@ impl App {
                                 acts.push(Act::Pick(s.clone()));
                                 ui.close();
                             }
+                            if w(ui, t, Some(ph::BROWSERS), tr("Open in new workspace"), "", false).clicked() {
+                                acts.push(Act::PickNew(s.clone()));
+                                ui.close();
+                            }
                             crate::widgets::submenu(ui, t, Some(crate::widgets::FLAG_ICON), tr("Flag"), 170.0, |ui| {
                                 for f in Flag::ALL {
                                     let paint =
@@ -1226,6 +1232,7 @@ impl App {
             let items = &mut self.watchlists[self.active_list].items;
             match a {
                 Act::Pick(s) => self.open_symbol_synced(s),
+                Act::PickNew(s) => self.open_in_new_workspace(s),
                 Act::Remove(k) => {
                     items.remove(k);
                     changed = true;
@@ -1549,6 +1556,33 @@ mod flag_tests {
         assert!((red.left() - flag.left()).abs() < 260.0, "{red:?} vs {flag:?}");
         assert!((red.center().y - flag.center().y).abs() < 12.0, "{red:?} vs {flag:?}");
         assert!(pink.top() > red.top());
+    }
+
+    /// A row's Open in new workspace opens its chart in a new workspace at
+    /// the end of the row, with no symbol search; the one shown before
+    /// keeps its chart.
+    #[test]
+    fn a_row_opens_in_a_new_workspace() {
+        let mut d = Driver::new("watch-new-ws");
+        d.frame(vec![]);
+        let before = d.app.chart.symbol.id.clone();
+        let other = d
+            .app
+            .watchlist()
+            .into_iter()
+            .find(|s| s.id != before)
+            .expect("another symbol");
+        let r = d.text_rect(other.ticker()).expect("its row");
+        d.right_click(r.center());
+        let item = d.text_rect(tr("Open in new workspace")).expect("the row menu's item");
+        d.click(item.center());
+        d.frame(vec![]);
+        assert_eq!(d.app.ws.list.len(), 2);
+        assert_eq!(d.app.ws.current, 1, "the new one is shown");
+        assert_eq!(d.app.chart.symbol.id, other.id);
+        assert!(d.app.modal.is_none(), "no symbol search");
+        let first = d.app.ws.list[0].saved.as_ref().expect("the first one, kept");
+        assert_eq!(first.charts[0].symbol.id, before);
     }
 
     /// A row's flag sets the colour used last, a colour's list shows only
