@@ -177,12 +177,20 @@ of pills can still be dragged by the margins.
 - The price pane's legend ends in a faint caret button (`legend_toggle`) that
   folds its indicator and compare rows away (`Chart::legend_collapsed`, saved
   in `ChartState`); the symbol's row stays. Lower panes don't fold.
-- Volume Inputs offer independent exchange-turnover and Chinese quantity
-  toggles (both off by default). Turnover and its SMA use exact quote amounts
-  from Binance/Bybit candles, never price × volume; missing amounts stay NA.
-  Chinese formatting uses plain numbers below 10,000, then 万 and 亿.
-  Cache migration adds a nullable column without deleting historical bars;
-  existing cached bars lack amounts until downloaded again.
+- **Narrow panes** (PR #57, reworked): the symbol's row is measured, never
+  cut. After the title come groups of cells (funding; O H L C; change and
+  volume), placed by `title_block` one step at a time: beside the title
+  (the values only all together), then under it from the legend's left
+  edge, like the rows below (whole groups to a row), then two columns shared by every group
+  (O H / L C / change and volume line up), then one cell to a row. A
+  title with no room loses its exchange. Indicator values do the same
+  (`study_values`): beside the name while they all fit, else together
+  under it; the row's hover and backing cover them, so rows below follow.
+  With a logo, every row's text under it starts `LOGO_TEXT_INSET` (4 px)
+  in, so first letters sit under the logo's middle; a compare row's smaller
+  logo shares that middle; backings and hover keep the left edge.
+  The O H L C letters are `trc("ohlc", …)` (Chinese 开= 高= 低= 收=; the
+  rest keep the letters, as TradingView does).
 - A pane's legend is clipped to its pane and shows the rows that fit; the
   last becomes "N more" (names in its tooltip; a click opens the Object
   tree). There's no cap on indicators (TradingView caps them by plan).
@@ -455,6 +463,14 @@ of pills can still be dragged by the margins.
   old symbol arrays load), `Watchlist::symbols()`; title button with a menu
   (rename, add section, new list, delete), switcher circles, drag
   to reorder, sections fold. Still `watch-sections` splits the starter list.
+  A row's menu has Open in new workspace (PR #54); dragging a row onto the
+  workspace row does the same (also from a colour's list, which doesn't
+  reorder). While held, the row's logo and ticker ride on a card under the
+  pointer (`drag_chip`, ringed in the accent over the workspace row), and the
+  row shows the new pill at its end (`Workspaces::incoming`, set by the
+  watchlist with its pass number, since the row is drawn first;
+  `Workspaces::bar` is the drop zone). Stills `watch-drag` and
+  `watch-drag:bar`.
 - Hotlists: `HotMarket::India` = NIFTY 50 via Yahoo spark (20 symbols a
   request), gainers and losers only (no volume), fetched only while open.
 - Update button: a ring fills with the download, then a restart icon. Still
@@ -478,6 +494,12 @@ What's new reopens it. Still: `whatsnew`.
 - `.gitattributes` forces LF checkouts: Windows runners check out CRLF, and
   `include_str!`'d `.logo` files then failed to parse (no symbol logos).
   `logos::render` also strips `\r` now.
+- **Startup flash** (`win.rs`, from pull request #55): winit shows a window built
+  maximized before it hides it, so `main` drops `maximized:true` from eframe's
+  `app.ron` (main workspace only) and `logic` keeps the window DWM-cloaked until
+  its first frame is up, maximizes it, then uncloaks. A 3 s timer uncloaks it
+  whatever happens; never remove that net. Drop all of it once eframe creates
+  windows hidden and shows them after their first frame.
 
 ## Motion (Nov 2026)
 - **Popups** (`popups.rs`): an end-of-pass hook fades and grows every Foreground/Tooltip
