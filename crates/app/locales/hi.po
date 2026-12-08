@@ -894,6 +894,9 @@ msgstr "किनारे"
 msgid "Bot token"
 msgstr "बॉट टोकन"
 
+msgid "Bottom"
+msgstr "नीचे"
+
 msgid "Bought"
 msgstr "खरीदा"
 
@@ -3522,6 +3525,9 @@ msgstr "शॉर्ट पोज़िशन का मार्जिन"
 
 msgid "Margin in use {0}{unit} · Buying power {1}{unit}"
 msgstr "इस्तेमाल मार्जिन {0}{unit} · क्रय शक्ति {1}{unit}"
+
+msgid "Margins"
+msgstr "मार्जिन"
 
 msgid "Marimba"
 msgstr "मारिम्बा"
@@ -6619,6 +6625,9 @@ msgstr "बहुत अधिक गलत कोड। फिर से शु
 
 msgid "Took a picture of the chart"
 msgstr "चार्ट का चित्र लिया"
+
+msgid "Top"
+msgstr "ऊपर"
 
 msgid "Top 150"
 msgstr "शीर्ष 150"

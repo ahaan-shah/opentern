@@ -507,6 +507,9 @@ pub fn show(
     }
 
     // ---- horizontal map and visible range
+    let min_right = (5.0f64).min(chart.last_index().max(0.0));
+    let max_right = |chart: &Chart| chart.last_index() + f64::from(chart.view.max_right_margin(plot_all.width())) + 0.5;
+    chart.view.right = chart.view.right.clamp(min_right, max_right(chart).max(min_right));
     let n = chart.bars.len();
     let x = XMap {
         right: plot_all.right(),
@@ -670,31 +673,15 @@ pub fn show(
             }
         }
         let log = main && chart.log;
-        let (mut alo, mut ahi) = if lo.is_finite() { (lo, hi) } else { (0.0, 1.0) };
-        if log {
-            alo = alo.max(1e-12);
-        }
-        if (ahi - alo).abs() < 1e-12 {
-            let d = if alo == 0.0 { 1.0 } else { alo.abs() * 0.01 };
-            alo -= d;
-            ahi += d;
-        }
-        // Margins: 10% top, 8% bottom, as TradingView; more with labels
-        // (about a label's height at this pane size).
-        let (top_m, bot_m) = if label_lines > 0 {
-            // A bubble: its lines, padding and pointer.
-            let px = 16.0 * label_lines as f32 + 20.0;
-            let extra = (px / rect.height().max(60.0)).min(0.3) as f64;
-            (0.1 + extra, 0.08 + extra)
-        } else {
-            (0.1, 0.08)
-        };
-        let (tlo, thi) = if log { (alo.ln(), ahi.ln()) } else { (alo, ahi) };
-        let span = thi - tlo;
-        let (mlo, mhi) = (tlo - span * bot_m, thi + span * top_m);
-        let (alo, ahi) = if log { (mlo.exp(), mhi.exp()) } else { (mlo, mhi) };
         let (lo, hi) = if pane.scale.auto {
-            (alo, ahi)
+            let (lo, hi) = if lo.is_finite() { (lo, hi) } else { (0.0, 1.0) };
+            // A script label needs room for its lines, padding and pointer.
+            let label_room = if label_lines == 0 {
+                0.0
+            } else {
+                f64::from((16.0 * label_lines as f32 + 20.0) / rect.height().max(1.0))
+            };
+            auto_range(&chart.style, lo, hi, log, label_room)
         } else {
             (pane.scale.lo, pane.scale.hi)
         };
@@ -1234,10 +1221,7 @@ pub fn show(
         let _ = resp.on_hover_cursor(egui::CursorIcon::ResizeVertical);
     }
     // Keep the view sensible: some bars always on screen.
-    let visible_bars = (plot_all.width() / chart.view.bar_w) as f64;
-    let max_right = chart.last_index() + visible_bars * 0.8;
-    let min_right = (5.0f64).min(chart.last_index().max(0.0));
-    chart.view.right = chart.view.right.clamp(min_right, max_right.max(min_right));
+    chart.view.right = chart.view.right.clamp(min_right, max_right(chart).max(min_right));
     // Recompute the map after this frame's changes.
     let x = XMap {
         right: plot_all.right(),
@@ -2119,7 +2103,7 @@ pub fn show(
             t.text2,
         );
         if resp.on_hover_text(tr("Scroll to the most recent bar")).clicked() {
-            chart.view.right = chart.last_index() + super::RIGHT_MARGIN;
+            chart.view.right = chart.latest_right();
         }
     }
     if !placing
@@ -2217,6 +2201,34 @@ fn draw_compares(
     }
 }
 
+/// Fit prices into the remaining pane height. Script labels may use up to
+/// 70% of that space (split between the two edges).
+fn auto_range(style: &super::ChartStyle, lo: f64, hi: f64, log: bool, label_room: f64) -> (f64, f64) {
+    let (mut lo, mut hi) = if log {
+        (lo.max(1e-12).ln(), hi.max(1e-12).ln())
+    } else {
+        (lo, hi)
+    };
+    if hi - lo < 1e-12 {
+        let d = if log {
+            0.01
+        } else if lo == 0.0 {
+            1.0
+        } else {
+            lo.abs() * 0.01
+        };
+        lo -= d;
+        hi += d;
+    }
+    let top = f64::from(style.top_margin.min(25)) / 100.0;
+    let bottom = f64::from(style.bottom_margin.min(25)) / 100.0;
+    let available = 1.0 - top - bottom;
+    let extra = label_room.min(0.35 * available);
+    let span = (hi - lo) / (available - 2.0 * extra);
+    let (lo, hi) = (lo - span * (bottom + extra), hi + span * (top + extra));
+    if log { (lo.exp(), hi.exp()) } else { (lo, hi) }
+}
+
 /// A compared symbol's own scale over the main pane: fitted to what's in
 /// view (TradingView's margins), or where it was dragged to.
 fn own_ymap(chart: &Chart, c: &super::Compare, first: usize, last: usize, rect: Rect) -> YMap {
@@ -2228,11 +2240,7 @@ fn own_ymap(chart: &Chart, c: &super::Compare, first: usize, last: usize, rect: 
             .filter(|v| !log || *v > 0.0)
             .fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), v| (l.min(v), h.max(v)));
         if lo.is_finite() {
-            // Margins as the main scale's, in log space when log.
-            let (tl, th) = if log { (lo.ln(), hi.ln()) } else { (lo, hi) };
-            let span = (th - tl).max(th.abs() * 1e-6).max(1e-12);
-            let (ml, mh) = (tl - span * 0.08, th + span * 0.1);
-            if log { (ml.exp(), mh.exp()) } else { (ml, mh) }
+            auto_range(&chart.style, lo, hi, log, 0.0)
         } else {
             (if log { 1.0 } else { 0.0 }, if log { 10.0 } else { 1.0 })
         }
@@ -4790,6 +4798,27 @@ mod tests {
     use super::*;
     use opentern_core::{Timeframe, Unit};
     use opentern_series::study::Instance;
+
+    #[test]
+    fn canvas_margins_are_fractions_of_pane_height() {
+        let style = super::super::ChartStyle {
+            top_margin: 25,
+            bottom_margin: 5,
+            ..Default::default()
+        };
+        for log in [false, true] {
+            let (lo, hi) = auto_range(&style, 100.0, 150.0, log, 0.0);
+            let y = YMap {
+                top: 0.0,
+                bottom: 200.0,
+                lo,
+                hi,
+                log,
+            };
+            assert!((y.y(150.0) - 50.0).abs() < 1e-4);
+            assert!((y.y(100.0) - 190.0).abs() < 1e-4);
+        }
+    }
 
     /// The symbol's row: funding and values beside the title while they
     /// fit, else under it from the title's text, whole groups to a row;

@@ -894,6 +894,9 @@ msgstr "Kanter"
 msgid "Bot token"
 msgstr "Bot-token"
 
+msgid "Bottom"
+msgstr "Nederkant"
+
 msgid "Bought"
 msgstr "Köpt"
 
@@ -3522,6 +3525,9 @@ msgstr "Marginal för korta positioner"
 
 msgid "Margin in use {0}{unit} · Buying power {1}{unit}"
 msgstr "Använd marginal {0}{unit} · Köpkraft {1}{unit}"
+
+msgid "Margins"
+msgstr "Marginaler"
 
 msgid "Marimba"
 msgstr "Marimba"
@@ -6619,6 +6625,9 @@ msgstr "För många felaktiga koder. Börja om."
 
 msgid "Took a picture of the chart"
 msgstr "Tog en bild av diagrammet"
+
+msgid "Top"
+msgstr "Överkant"
 
 msgid "Top 150"
 msgstr "Topp 150"

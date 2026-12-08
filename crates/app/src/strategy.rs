@@ -478,8 +478,7 @@ impl App {
         let width = self.chart_ui.main_rect.width();
         let width = if width > 50.0 { width } else { 900.0 };
         let span = (width / self.chart.view.bar_w) as f64;
-        let last = self.chart.last_index();
-        self.chart.view.right = (i as f64 + span / 2.0).min(last + crate::chart::RIGHT_MARGIN);
+        self.chart.view.right = (i as f64 + span / 2.0).min(self.chart.latest_right());
         for p in &mut self.chart.panes {
             p.scale.auto = true;
         }

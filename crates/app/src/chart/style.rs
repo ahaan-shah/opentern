@@ -207,6 +207,10 @@ pub struct ChartStyle {
     pub alert_width: u8,
     pub alert_style: LineStyle,
     // Canvas
+    pub top_margin: u32,
+    pub bottom_margin: u32,
+    /// Empty bar slots after the newest bar.
+    pub right_margin: u32,
     pub background: Option<Rgba>,
     /// A vertical gradient: `background` at the top to `background2` at
     /// the bottom, as TradingView's "Gradient" background.
@@ -349,6 +353,9 @@ impl Default for ChartStyle {
             scale_text: None,
             scale_font: 12,
             watermark: true,
+            top_margin: 10,
+            bottom_margin: 8,
+            right_margin: 10,
             colors_theme: None,
             by_theme: Default::default(),
         }

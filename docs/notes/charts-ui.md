@@ -2,6 +2,15 @@
 
 Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
 
+## Canvas margins (Dec 2026)
+
+Chart settings' Canvas tab saves three margins in `ChartStyle`. Autoscale
+uses the top and bottom percentages of pane height (10 and 8 by default),
+with extra space for script labels. The right margin counts empty bar slots
+after the latest bar (10 by default). Its editor allows up to the number
+that fits at the current zoom while leaving room for two bars. Layouts and
+chart templates carry the settings.
+
 ## macOS workspace titlebar (PR #49, Dec 2026)
 
 The main window has a full-size content view and a transparent titlebar with

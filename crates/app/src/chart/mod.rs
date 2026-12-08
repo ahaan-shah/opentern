@@ -23,8 +23,6 @@ use opentern_series::study::{Inputs, Instance, Meta, Placement, sessions};
 use serde::{Deserialize, Serialize};
 pub use style::{ChartStyle, StudyLook};
 
-/// Bars of empty space kept right of the last bar by default.
-pub const RIGHT_MARGIN: f64 = 6.0;
 /// How long prices may go without moving, while the market is open, before
 /// the chart (`Chart::stale_for`) and the watchlist say so.
 pub const STALE_AFTER: std::time::Duration = std::time::Duration::from_secs(5 * 60);
@@ -243,12 +241,16 @@ pub struct View {
     pub right: f64,
 }
 
+impl View {
+    /// Keep two bars visible even at the largest right margin.
+    pub fn max_right_margin(&self, width: f32) -> u32 {
+        (width / self.bar_w - 2.0).floor() as u32
+    }
+}
+
 impl Default for View {
     fn default() -> Self {
-        View {
-            bar_w: 8.0,
-            right: RIGHT_MARGIN,
-        }
+        View { bar_w: 8.0, right: 0.0 }
     }
 }
 
@@ -713,7 +715,7 @@ impl Chart {
 
     /// The view to save: none until the bars are in (then a pending one
     /// still stands), following when it shows the newest bar.
-    fn saved_view(&self) -> Option<SavedView> {
+    pub(crate) fn saved_view(&self) -> Option<SavedView> {
         if self.bars.is_empty() {
             return self.pending_view;
         }
@@ -902,7 +904,7 @@ impl Chart {
         }
         self.view = View {
             bar_w: self.view.bar_w,
-            right: RIGHT_MARGIN,
+            right: self.latest_right(),
         };
         for p in &mut self.panes {
             p.scale.auto = true;
@@ -1519,6 +1521,11 @@ impl Chart {
         self.bars.len() as f64 - 1.0
     }
 
+    /// The plot edge is half a bar beyond the last occupied slot.
+    pub fn latest_right(&self) -> f64 {
+        self.last_index() + 0.5 + f64::from(self.style.right_margin)
+    }
+
     /// Whether the view shows the latest bar (and should keep following it).
     pub fn following(&self) -> bool {
         self.view.right >= self.last_index()
@@ -1686,10 +1693,10 @@ impl Chart {
             self.view.bar_w = v.bar_w.clamp(0.4, 80.0);
             self.view.right = match (v.right_time, self.tf.millis()) {
                 (Some(t), Some(step)) => crate::multi::index_at(&self.bars, step, t),
-                _ => self.last_index() + RIGHT_MARGIN,
+                _ => self.latest_right(),
             };
         } else if was_empty || following {
-            self.view.right = self.last_index() + RIGHT_MARGIN;
+            self.view.right = self.latest_right();
         } else {
             self.view.right += shift;
         }
@@ -1844,7 +1851,7 @@ impl Chart {
         }
         self.data_version += 1;
         if following {
-            self.view.right = self.last_index() + RIGHT_MARGIN;
+            self.view.right = self.latest_right();
         }
     }
 
@@ -1933,8 +1940,8 @@ impl Chart {
             d => last.time - d * 86_400_000,
         };
         let count = self.bars.iter().filter(|b| b.time >= from).count().max(10) as f32;
-        self.view.bar_w = (width / (count + RIGHT_MARGIN as f32)).clamp(0.4, 80.0);
-        self.view.right = self.last_index() + RIGHT_MARGIN;
+        self.view.bar_w = (width / (count + self.style.right_margin as f32)).clamp(0.4, 80.0);
+        self.view.right = self.latest_right();
         for p in &mut self.panes {
             p.scale.auto = true;
         }
@@ -2022,7 +2029,7 @@ impl Chart {
 
     /// Scrolls to the latest bar and puts every scale back on auto.
     pub fn reset_view(&mut self) {
-        self.view.right = self.last_index() + RIGHT_MARGIN;
+        self.view.right = self.latest_right();
         self.view.bar_w = 8.0;
         for p in &mut self.panes {
             p.scale.auto = true;

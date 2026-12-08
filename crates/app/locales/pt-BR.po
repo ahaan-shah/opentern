@@ -894,6 +894,9 @@ msgstr "Bordas"
 msgid "Bot token"
 msgstr "Token do bot"
 
+msgid "Bottom"
+msgstr "Inferior"
+
 msgid "Bought"
 msgstr "Comprado"
 
@@ -3522,6 +3525,9 @@ msgstr "Margem para posições vendidas"
 
 msgid "Margin in use {0}{unit} · Buying power {1}{unit}"
 msgstr "Margem em uso {0}{unit} · Poder de compra {1}{unit}"
+
+msgid "Margins"
+msgstr "Margens"
 
 msgid "Marimba"
 msgstr "Marimba"
@@ -6619,6 +6625,9 @@ msgstr "Códigos errados demais. Recomece."
 
 msgid "Took a picture of the chart"
 msgstr "Tirou uma imagem do gráfico"
+
+msgid "Top"
+msgstr "Superior"
 
 msgid "Top 150"
 msgstr "Top 150"

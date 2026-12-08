@@ -894,6 +894,9 @@ msgstr "Границы"
 msgid "Bot token"
 msgstr "Токен бота"
 
+msgid "Bottom"
+msgstr "Снизу"
+
 msgid "Bought"
 msgstr "Куплено"
 
@@ -3522,6 +3525,9 @@ msgstr "Маржа для коротких позиций"
 
 msgid "Margin in use {0}{unit} · Buying power {1}{unit}"
 msgstr "Используемая маржа {0}{unit} · Покупательная способность {1}{unit}"
+
+msgid "Margins"
+msgstr "Поля"
 
 msgid "Marimba"
 msgstr "Маримба"
@@ -6619,6 +6625,9 @@ msgstr "Слишком много неверных кодов. Начните з
 
 msgid "Took a picture of the chart"
 msgstr "Сделан снимок графика"
+
+msgid "Top"
+msgstr "Сверху"
 
 msgid "Top 150"
 msgstr "Топ-150"

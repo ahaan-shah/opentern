@@ -894,6 +894,9 @@ msgstr "Bordures"
 msgid "Bot token"
 msgstr "Jeton du bot"
 
+msgid "Bottom"
+msgstr "Bas"
+
 msgid "Bought"
 msgstr "Acheté"
 
@@ -3522,6 +3525,9 @@ msgstr "Marge des positions courtes"
 
 msgid "Margin in use {0}{unit} · Buying power {1}{unit}"
 msgstr "Marge utilisée {0}{unit} · Pouvoir d'achat {1}{unit}"
+
+msgid "Margins"
+msgstr "Marges"
 
 msgid "Marimba"
 msgstr "Marimba"
@@ -6619,6 +6625,9 @@ msgstr "Trop de codes erronés. Recommencez."
 
 msgid "Took a picture of the chart"
 msgstr "Image du graphique prise"
+
+msgid "Top"
+msgstr "Haut"
 
 msgid "Top 150"
 msgstr "Top 150"
