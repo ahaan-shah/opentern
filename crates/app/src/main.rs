@@ -218,9 +218,12 @@ fn main() -> eframe::Result<()> {
     let icon = windows::window_icon();
     // A window built maximized is shown by winit before it is hidden again, so
     // every start that restored a maximized window flashed; the flag is put
-    // back once the first frame is up.
+    // back once the first frame is up. A separate workspace keeps its window
+    // state elsewhere, so it's left alone.
     #[cfg(windows)]
-    win::take_restore();
+    if !separate {
+        win::take_restore();
+    }
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_icon(icon)

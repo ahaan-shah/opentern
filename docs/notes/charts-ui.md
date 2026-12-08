@@ -494,6 +494,12 @@ What's new reopens it. Still: `whatsnew`.
 - `.gitattributes` forces LF checkouts: Windows runners check out CRLF, and
   `include_str!`'d `.logo` files then failed to parse (no symbol logos).
   `logos::render` also strips `\r` now.
+- **Startup flash** (`win.rs`, from pull request #55): winit shows a window built
+  maximized before it hides it, so `main` drops `maximized:true` from eframe's
+  `app.ron` (main workspace only) and `logic` keeps the window DWM-cloaked until
+  its first frame is up, maximizes it, then uncloaks. A 3 s timer uncloaks it
+  whatever happens; never remove that net. Drop all of it once eframe creates
+  windows hidden and shows them after their first frame.
 
 ## Motion (Nov 2026)
 - **Popups** (`popups.rs`): an end-of-pass hook fades and grows every Foreground/Tooltip

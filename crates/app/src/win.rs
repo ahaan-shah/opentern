@@ -15,6 +15,8 @@
 //! eframe reads it (`take_restore`), and the window stays out of DWM's
 //! composition (`cloak_until_painted`) until the frame that drew it is up and
 //! the window is maximized again — so it appears once, already the right size.
+//! A timer reveals it after `SAFETY_NET` whatever happens, so a window that
+//! stops drawing can never stay hidden.
 
 use egui::{Context, Id};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -29,22 +31,39 @@ const CLOAK_ASKED: &str = "opentern-cloak-asked";
 /// Whether the saved state was maximized and should be put back once the first
 /// frame is up: see `take_restore`.
 static MAXIMIZED: AtomicBool = AtomicBool::new(false);
+/// How long the window may stay cloaked, at most.
+const SAFETY_NET: std::time::Duration = std::time::Duration::from_secs(3);
 
 /// Drops `maximized:true` from eframe's saved window state before eframe reads
 /// it, so the window is built hidden and plain; `cloak_until_painted` puts the
-/// state back. Only that field changes; everything else is written as it was.
+/// state back. Only the window's entry changes; everything else is written as
+/// it was. Not for a separate workspace (`--data-dir`, `--demo`): eframe keeps
+/// its window state elsewhere then, and this file belongs to the main one.
 pub(crate) fn take_restore() {
     let Some(dir) = eframe::storage_dir(opentern_core::app_name()) else {
         return;
     };
-    let Ok(text) = std::fs::read_to_string(dir.join("app.ron")) else {
+    let path = dir.join("app.ron");
+    let Ok(text) = std::fs::read_to_string(&path) else {
         return;
     };
-    if !text.contains("maximized:true") {
-        return;
+    // eframe pretty-prints its map, one entry a line; the window's settings
+    // are a compact RON string on the `"window"` line.
+    let mut found = false;
+    let out: String = text
+        .split_inclusive('\n')
+        .map(|line| {
+            if line.trim_start().starts_with("\"window\":") && line.contains("maximized:true") {
+                found = true;
+                line.replace("maximized:true", "maximized:false")
+            } else {
+                line.to_owned()
+            }
+        })
+        .collect();
+    if found && std::fs::write(&path, out).is_ok() {
+        MAXIMIZED.store(true, Ordering::Relaxed);
     }
-    let _ = std::fs::write(dir.join("app.ron"), text.replace("maximized:true", "maximized:false"));
-    MAXIMIZED.store(true, Ordering::Relaxed);
 }
 
 /// Keeps the window out of DWM's composition until it is really up. On the
@@ -64,19 +83,29 @@ pub(crate) fn cloak_until_painted(ctx: &Context, frame: &eframe::Frame) {
     let Some(at) = at else {
         cloak(hwnd, true);
         ctx.data_mut(|d| d.insert_temp(Id::new(CLOAKED_AT), now));
+        // The net: uncloaks it after `SAFETY_NET` no matter what, even if no
+        // pass ever runs again. Uncloaking twice is harmless, so it keeps no
+        // state that could go stale.
+        let raw = hwnd as isize;
+        std::thread::spawn(move || {
+            std::thread::sleep(SAFETY_NET);
+            cloak(raw as HWND, false);
+        });
         // A pass right after this one is what reveals it; don't wait for the
         // next data tick to arrive.
         ctx.request_repaint();
         return;
     };
     // eframe has shown the window by now. A long silence (nothing drew for a
-    // second) reveals it too, so it can never stay hidden.
+    // second) reveals it too.
+    // SAFETY: a plain Win32 query on our own window.
     let shown = unsafe { IsWindowVisible(hwnd) } != 0;
     let late = now - at > 1.0;
     if !shown && !late {
         return;
     }
     // Maximize while still out of composition, and wait for Windows to have it.
+    // SAFETY: a plain Win32 query on our own window.
     if MAXIMIZED.load(Ordering::Relaxed) && !late && unsafe { IsZoomed(hwnd) } == 0 {
         if !ctx.data(|d| d.get_temp::<bool>(Id::new(CLOAK_ASKED)).unwrap_or(false)) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
