@@ -71,7 +71,10 @@ core-foundation-sys = "0.8.7"
 # rasterizer) as the fallback for machines without a usable OpenGL driver.
 [target.'cfg(windows)'.dependencies]
 eframe = { version = "0.36.2", default-features = false, features = ["glow", "wgpu", "default_fonts", "persistence"] }
-windows-sys = { version = "0.61", features = ["Win32_System_Console", "Win32_Foundation", "Win32_Media_Audio"] }
+windows-sys = { version = "0.61", features = ["Win32_System_Console", "Win32_Foundation", "Win32_Media_Audio", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Dwm"] }
+# The window handle eframe doesn't hand to the app, for `win.rs` (already in
+# the tree through eframe, so this is free).
+raw-window-handle = "0.6.2"
 # Alert notifications that say when they're cleared (to stop the sound);
 # notify-rust uses it underneath but doesn't pass that on.
 tauri-winrt-notification = "0.7.3"

@@ -1494,11 +1494,20 @@ msgstr "कॉपॉक कर्व"
 msgid "Copy"
 msgstr "कॉपी करें"
 
+msgid "Copy entry"
+msgstr "एंट्री कॉपी करें"
+
 msgid "Copy image"
 msgstr "चित्र कॉपी करें"
 
 msgid "Copy price {0}"
 msgstr "कीमत {0} कॉपी करें"
+
+msgid "Copy stop loss"
+msgstr "स्टॉप लॉस कॉपी करें"
+
+msgid "Copy take profit"
+msgstr "टेक प्रॉफ़िट कॉपी करें"
 
 msgid "Corpus Christi"
 msgstr "कॉर्पस क्रिस्टी"
@@ -1756,6 +1765,9 @@ msgstr "आसमानी"
 
 msgid "Cyan list"
 msgstr "आसमानी सूची"
+
+msgid "C|ohlc"
+msgstr ""
 
 msgid "DAYS"
 msgstr "दिन"
@@ -2782,6 +2794,9 @@ msgstr "Hyperliquid के पास {0} बार नहीं हैं"
 msgid "Hyperliquid's perpetuals, and its gold, oil, forex, index and stock markets. Type HYPERLIQUID: in the symbol search to see them all."
 msgstr "Hyperliquid के परपेचुअल, और उसके सोना, तेल, फ़ॉरेक्स, इंडेक्स और शेयर बाज़ार। सभी देखने के लिए सिंबल खोज में HYPERLIQUID: लिखें।"
 
+msgid "H|ohlc"
+msgstr ""
+
 #, message
 msgid "IBKR doesn't know {0}."
 msgstr "IBKR को {0} नहीं मिला।"
@@ -3386,6 +3401,9 @@ msgstr "निम्न"
 
 msgid "Lunar New Year"
 msgstr "चंद्र नव वर्ष"
+
+msgid "L|ohlc"
+msgstr ""
 
 msgid "MA"
 msgstr ""
@@ -4300,6 +4318,9 @@ msgstr "फ़ोल्डर खोलें"
 msgid "Open in new window"
 msgstr "नई विंडो में खोलें"
 
+msgid "Open in new workspace"
+msgstr "नए वर्कस्पेस में खोलें"
+
 msgid "Open in your editor"
 msgstr "अपने एडिटर में खोलें"
 
@@ -4474,6 +4495,9 @@ msgstr "ओवरसोल्ड"
 
 msgid "Overview"
 msgstr "अवलोकन"
+
+msgid "O|ohlc"
+msgstr ""
 
 msgid "P&L, worst 5%"
 msgstr "लाभ-हानि, सबसे खराब 5%"
@@ -5778,6 +5802,9 @@ msgstr "सिंबल लोगो दिखाएँ"
 msgid "Show the drawing toolbar"
 msgstr "ड्रॉइंग टूलबार दिखाएँ"
 
+msgid "Show turnover"
+msgstr "टर्नओवर दिखाएँ"
+
 msgid "Show value area high and low"
 msgstr "वैल्यू एरिया उच्च और निम्न दिखाएँ"
 
@@ -6720,6 +6747,12 @@ msgstr "लैडर से ट्रेड करने के लिए चा
 
 msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
 msgstr "चार्ट सेटिंग्स में प्री-मार्केट और आफ़्टर आवर्स चालू करें। ये अब Interactive Brokers और Alpaca से भी आते हैं।"
+
+msgid "Turnover"
+msgstr "टर्नओवर"
+
+msgid "Turnover (est.)"
+msgstr "टर्नओवर (अनुमानित)"
 
 msgid "Type"
 msgstr "प्रकार"

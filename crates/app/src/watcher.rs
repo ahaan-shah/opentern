@@ -385,6 +385,7 @@ mod tests {
             high: c,
             low: c,
             close: c,
+            quote_volume: None,
             volume: 1.0,
         }
     }

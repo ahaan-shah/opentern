@@ -1064,6 +1064,7 @@ mod tests {
             high: open.max(close),
             low: open.min(close),
             close,
+            quote_volume: None,
             volume: 1.0,
         }
     }

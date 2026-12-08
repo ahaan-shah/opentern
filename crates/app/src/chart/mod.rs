@@ -196,6 +196,9 @@ impl StudyView {
 
     /// "RSI 14 close 14": the legend title.
     pub fn title(&self, with_inputs: bool) -> String {
+        if self.meta().id == "volume" && self.inst.inputs.bool("turnover") {
+            return crate::i18n::tr("Turnover").to_string();
+        }
         let s = self.inst.inputs.summary(self.meta());
         if with_inputs && !s.is_empty() {
             format!("{} {s}", self.meta().short)
@@ -1193,6 +1196,19 @@ impl Chart {
     /// The legend's name for a study, a linked source named by the study
     /// and plot it reads ("RSI 14 EMA: EMA").
     pub fn study_title(&self, s: &StudyView, with_inputs: bool) -> String {
+        if s.meta().id == "volume" && s.inst.inputs.bool("turnover") {
+            // The exchange's own figures, or an estimate where it gives none.
+            let exact = self.bars.last().is_some_and(|b| b.quote_volume.is_some());
+            let name = if exact {
+                crate::i18n::tr("Turnover")
+            } else {
+                crate::i18n::tr("Turnover (est.)")
+            };
+            return match self.symbol.currency.as_str() {
+                "" => name.to_string(),
+                cur => format!("{name} · {cur}"),
+            };
+        }
         if !with_inputs {
             return s.title(false);
         }
@@ -2030,6 +2046,7 @@ mod tests {
                     high: c + 1.0,
                     low: c - 1.0,
                     close: c,
+                    quote_volume: None,
                     volume: 10.0,
                 }
             })
@@ -2697,6 +2714,7 @@ mod tests {
             high: 1.0,
             low: 1.0,
             close: 1.0,
+            quote_volume: None,
             volume: 1.0,
         };
         let open = |id: &str, tf: &str, bars: Vec<Bar>| {

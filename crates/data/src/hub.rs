@@ -2674,6 +2674,7 @@ mod tests {
             high: c,
             low: c,
             close: c,
+            quote_volume: None,
             volume: 1.0,
         };
         let cached = vec![bar(1, 200.0), bar(2, 202.0), bar(3, 204.0), bar(4, 206.0)];

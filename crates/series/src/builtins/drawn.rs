@@ -1027,6 +1027,7 @@ mod tests {
                 high: c + 0.5,
                 low: c - 0.5,
                 close: c,
+                quote_volume: None,
                 volume: 10.0,
             })
             .collect()

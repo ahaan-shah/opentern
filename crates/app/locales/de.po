@@ -1494,11 +1494,20 @@ msgstr "Coppock-Kurve"
 msgid "Copy"
 msgstr "Kopieren"
 
+msgid "Copy entry"
+msgstr "Einstieg kopieren"
+
 msgid "Copy image"
 msgstr "Bild kopieren"
 
 msgid "Copy price {0}"
 msgstr "Preis {0} kopieren"
+
+msgid "Copy stop loss"
+msgstr "Stop-Loss kopieren"
+
+msgid "Copy take profit"
+msgstr "Take-Profit kopieren"
 
 msgid "Corpus Christi"
 msgstr "Fronleichnam"
@@ -1756,6 +1765,9 @@ msgstr "Cyan"
 
 msgid "Cyan list"
 msgstr "Cyan Liste"
+
+msgid "C|ohlc"
+msgstr ""
 
 msgid "DAYS"
 msgstr "TAGE"
@@ -2782,6 +2794,9 @@ msgstr "Hyperliquid hat keine {0}-Balken"
 msgid "Hyperliquid's perpetuals, and its gold, oil, forex, index and stock markets. Type HYPERLIQUID: in the symbol search to see them all."
 msgstr "Die Perpetuals von Hyperliquid sowie seine Märkte für Gold, Öl, Devisen, Indizes und Aktien. Gib HYPERLIQUID: in die Symbolsuche ein, um alle zu sehen."
 
+msgid "H|ohlc"
+msgstr ""
+
 #, message
 msgid "IBKR doesn't know {0}."
 msgstr "IBKR kennt {0} nicht."
@@ -3386,6 +3401,9 @@ msgstr "Tief"
 
 msgid "Lunar New Year"
 msgstr "Mondneujahr"
+
+msgid "L|ohlc"
+msgstr ""
 
 msgid "MA"
 msgstr ""
@@ -4300,6 +4318,9 @@ msgstr "Ordner öffnen"
 msgid "Open in new window"
 msgstr "In neuem Fenster öffnen"
 
+msgid "Open in new workspace"
+msgstr "In neuem Arbeitsbereich öffnen"
+
 msgid "Open in your editor"
 msgstr "In deinem Editor öffnen"
 
@@ -4474,6 +4495,9 @@ msgstr "Überverkauft"
 
 msgid "Overview"
 msgstr "Überblick"
+
+msgid "O|ohlc"
+msgstr ""
 
 msgid "P&L, worst 5%"
 msgstr "G&V, schlechteste 5 %"
@@ -5778,6 +5802,9 @@ msgstr "Symbollogos anzeigen"
 msgid "Show the drawing toolbar"
 msgstr "Zeichenleiste anzeigen"
 
+msgid "Show turnover"
+msgstr "Umsatz anzeigen"
+
 msgid "Show value area high and low"
 msgstr "Hoch und Tief der Value Area anzeigen"
 
@@ -6720,6 +6747,12 @@ msgstr "Einschalten, um aus der Leiter zu handeln (nur Papierhandel)"
 
 msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
 msgstr "Schalte Vor- und Nachbörse in den Charteinstellungen ein. Sie kommen jetzt auch von Interactive Brokers und Alpaca."
+
+msgid "Turnover"
+msgstr "Umsatz"
+
+msgid "Turnover (est.)"
+msgstr "Umsatz (geschätzt)"
 
 msgid "Type"
 msgstr "Typ"

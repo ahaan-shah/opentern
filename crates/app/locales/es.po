@@ -1494,11 +1494,20 @@ msgstr "Curva de Coppock"
 msgid "Copy"
 msgstr "Copiar"
 
+msgid "Copy entry"
+msgstr "Copiar entrada"
+
 msgid "Copy image"
 msgstr "Copiar imagen"
 
 msgid "Copy price {0}"
 msgstr "Copiar precio {0}"
+
+msgid "Copy stop loss"
+msgstr "Copiar stop loss"
+
+msgid "Copy take profit"
+msgstr "Copiar toma de beneficios"
 
 msgid "Corpus Christi"
 msgstr "Corpus Christi"
@@ -1756,6 +1765,9 @@ msgstr "Cian"
 
 msgid "Cyan list"
 msgstr "Lista cian"
+
+msgid "C|ohlc"
+msgstr ""
 
 msgid "DAYS"
 msgstr "DÍAS"
@@ -2782,6 +2794,9 @@ msgstr "Hyperliquid no tiene barras de {0}"
 msgid "Hyperliquid's perpetuals, and its gold, oil, forex, index and stock markets. Type HYPERLIQUID: in the symbol search to see them all."
 msgstr "Los perpetuos de Hyperliquid y sus mercados de oro, petróleo, divisas, índices y acciones. Escribe HYPERLIQUID: en la búsqueda de símbolos para verlos todos."
 
+msgid "H|ohlc"
+msgstr ""
+
 #, message
 msgid "IBKR doesn't know {0}."
 msgstr "IBKR no conoce {0}."
@@ -3386,6 +3401,9 @@ msgstr "Mínimo"
 
 msgid "Lunar New Year"
 msgstr "Año Nuevo lunar"
+
+msgid "L|ohlc"
+msgstr ""
 
 msgid "MA"
 msgstr ""
@@ -4300,6 +4318,9 @@ msgstr "Abrir carpeta"
 msgid "Open in new window"
 msgstr "Abrir en una ventana nueva"
 
+msgid "Open in new workspace"
+msgstr "Abrir en un espacio nuevo"
+
 msgid "Open in your editor"
 msgstr "Abrir en tu editor"
 
@@ -4474,6 +4495,9 @@ msgstr "Sobreventa"
 
 msgid "Overview"
 msgstr "Resumen"
+
+msgid "O|ohlc"
+msgstr ""
 
 msgid "P&L, worst 5%"
 msgstr "PyG, peor 5 %"
@@ -5778,6 +5802,9 @@ msgstr "Mostrar logotipos de símbolos"
 msgid "Show the drawing toolbar"
 msgstr "Mostrar la barra de dibujo"
 
+msgid "Show turnover"
+msgstr "Mostrar volumen negociado"
+
 msgid "Show value area high and low"
 msgstr "Mostrar máximo y mínimo del área de valor"
 
@@ -6720,6 +6747,12 @@ msgstr "Activar para operar desde la escalera (solo simulado)"
 
 msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
 msgstr "Activa la preapertura y el after hours en la configuración del gráfico. Ahora también llegan de Interactive Brokers y Alpaca."
+
+msgid "Turnover"
+msgstr "Volumen negociado"
+
+msgid "Turnover (est.)"
+msgstr "Volumen negociado (est.)"
 
 msgid "Type"
 msgstr "Tipo"

@@ -695,6 +695,7 @@ fn index_series_from(segs: &[Segment], bars: &HashMap<String, &[Bar]>, mut kept:
                     high: h.max(o).max(c),
                     low: l.min(o).min(c),
                     close: c,
+                    quote_volume: None,
                     volume: 0.0,
                 });
             }
@@ -1174,6 +1175,7 @@ fn take_quote(bars: &mut Vec<Bar>, today: Option<i64>, last: f64) -> bool {
             high: last,
             low: last,
             close: last,
+            quote_volume: None,
             volume: 0.0,
         });
     } else {
@@ -3898,6 +3900,7 @@ mod tests {
                 high: *p,
                 low: *p,
                 close: *p,
+                quote_volume: None,
                 volume: 0.0,
             })
             .collect()
@@ -4203,6 +4206,7 @@ mod incremental {
                     high: p * 1.01,
                     low: p * 0.99,
                     close: p,
+                    quote_volume: None,
                     volume: 1e5,
                 }
             })
@@ -4390,6 +4394,7 @@ mod incremental {
                     high: c,
                     low: c,
                     close: c,
+                    quote_volume: None,
                     volume: 0.0,
                 });
             }

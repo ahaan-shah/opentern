@@ -195,8 +195,12 @@ pub fn indian_grouped(n: u64) -> String {
     format!("{out},{last3}")
 }
 
-/// Volume-style compact numbers: 950, 1.25K, 3.4M, 2.1B, 4.51T.
+/// Volume-style compact numbers: 950, 1.25K, 3.4M, 2.1B, 4.51T; in
+/// Chinese, 万 and 亿 (8232, 8.23万, 8.23亿).
 pub fn compact(v: f64) -> String {
+    if crate::i18n::current() == crate::i18n::Lang::Chinese {
+        return wan_yi(v);
+    }
     if !v.is_finite() {
         return "—".into();
     }
@@ -209,6 +213,22 @@ pub fn compact(v: f64) -> String {
         (1e6, "M")
     } else if a >= 1e3 {
         (1e3, "K")
+    } else {
+        return trim(format!("{v:.2}"));
+    };
+    format!("{}{s}", trim(format!("{:.2}", v / d)))
+}
+
+/// Chinese units: plain below ten thousand, then 万 (10⁴) and 亿 (10⁸).
+pub fn wan_yi(v: f64) -> String {
+    if !v.is_finite() {
+        return "—".into();
+    }
+    let a = v.abs();
+    let (d, s) = if a >= 1e8 {
+        (1e8, "亿")
+    } else if a >= 1e4 {
+        (1e4, "万")
     } else {
         return trim(format!("{v:.2}"));
     };
@@ -351,6 +371,22 @@ mod tests {
         assert_eq!(compact(1250.0), "1.25K");
         assert_eq!(compact(3_400_000.0), "3.4M");
         assert_eq!(compact(-2_100_000_000.0), "-2.1B");
+        for (v, want) in [
+            (823.2, "823.2"),
+            (8232.0, "8232"),
+            (82_320.0, "8.23万"),
+            (82_320_000.0, "8232万"),
+            (823_200_000.0, "8.23亿"),
+            (1e12, "10000亿"),
+            (-1000.0, "-1000"),
+            (0.0, "0"),
+        ] {
+            assert_eq!(wan_yi(v), want);
+        }
+        assert_eq!(wan_yi(f64::NAN), "—");
+        crate::i18n::set(crate::i18n::Lang::Chinese);
+        assert_eq!(compact(82_320.0), "8.23万");
+        crate::i18n::set(crate::i18n::Lang::English);
         assert_eq!(decimals_for(0.25, 0), 2);
         assert_eq!(decimals_for(50.0, 0), 0);
         assert_eq!(decimals_for(0.0005, 2), 4);

@@ -17,6 +17,8 @@ pub struct BarBuilder {
     phase: i64,
     /// The forming bar.
     pub bar: Option<Bar>,
+    /// Trades carry real sizes, so price × size adds up to the turnover.
+    turnover: bool,
 }
 
 impl BarBuilder {
@@ -32,7 +34,14 @@ impl BarBuilder {
             tz,
             phase,
             bar: last,
+            turnover: false,
         }
+    }
+
+    /// Keeps each bar's turnover (sources whose trades carry real sizes).
+    pub fn with_turnover(mut self) -> BarBuilder {
+        self.turnover = true;
+        self
     }
 
     /// The open time of the bar that a trade at `t` belongs to.
@@ -50,12 +59,15 @@ impl BarBuilder {
     /// quantity (0 when the source gives prices only).
     pub fn trade(&mut self, t: i64, price: f64, size: f64) -> Bar {
         let b = self.bucket(t);
+        let turnover = self.turnover;
         match &mut self.bar {
             Some(bar) if bar.time == b => {
                 bar.high = bar.high.max(price);
                 bar.low = bar.low.min(price);
                 bar.close = price;
                 bar.volume += size;
+                // Only on a bar whose turnover is known so far.
+                bar.quote_volume = bar.quote_volume.filter(|_| turnover).map(|q| q + price * size);
             }
             // A late trade for an older bar is folded into the current one's
             // close only if it's newer; otherwise ignored.
@@ -67,6 +79,7 @@ impl BarBuilder {
                     high: price,
                     low: price,
                     close: price,
+                    quote_volume: turnover.then_some(price * size),
                     volume: size,
                 })
             }
@@ -96,6 +109,17 @@ fn offset(t: i64, tz: &TimeZone) -> i64 {
 mod tests {
     use super::*;
     use opentern_core::Unit;
+
+    #[test]
+    fn trades_add_up_turnover_only_when_asked() {
+        let tf = Timeframe::new(1, Unit::Minute);
+        let mut b = BarBuilder::new(tf, TimeZone::UTC, None).with_turnover();
+        b.trade(0, 10.0, 2.0);
+        assert_eq!(b.trade(1_000, 12.0, 1.0).quote_volume, Some(32.0));
+        let mut plain = BarBuilder::new(tf, TimeZone::UTC, None);
+        plain.trade(0, 10.0, 2.0);
+        assert_eq!(plain.trade(1_000, 12.0, 1.0).quote_volume, None);
+    }
 
     #[test]
     fn builds_minute_bars_from_trades() {
@@ -128,6 +152,7 @@ mod tests {
             high: 1.0,
             low: 1.0,
             close: 1.0,
+            quote_volume: None,
             volume: 1.0,
         };
         let mut b = BarBuilder::new(Timeframe::new(1, Unit::Hour), ny.clone(), Some(last));

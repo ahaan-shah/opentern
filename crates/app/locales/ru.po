@@ -1494,11 +1494,20 @@ msgstr "Кривая Коппока"
 msgid "Copy"
 msgstr "Копировать"
 
+msgid "Copy entry"
+msgstr "Копировать вход"
+
 msgid "Copy image"
 msgstr "Копировать изображение"
 
 msgid "Copy price {0}"
 msgstr "Копировать цену {0}"
+
+msgid "Copy stop loss"
+msgstr "Копировать стоп-лосс"
+
+msgid "Copy take profit"
+msgstr "Копировать тейк-профит"
 
 msgid "Corpus Christi"
 msgstr "Праздник Тела Христова"
@@ -1756,6 +1765,9 @@ msgstr "Голубой"
 
 msgid "Cyan list"
 msgstr "Голубой список"
+
+msgid "C|ohlc"
+msgstr ""
 
 msgid "DAYS"
 msgstr "ДНИ"
@@ -2782,6 +2794,9 @@ msgstr "У Hyperliquid нет баров {0}"
 msgid "Hyperliquid's perpetuals, and its gold, oil, forex, index and stock markets. Type HYPERLIQUID: in the symbol search to see them all."
 msgstr "Бессрочные фьючерсы Hyperliquid, а также рынки золота, нефти, валют, индексов и акций. Введите HYPERLIQUID: в поиске символа, чтобы увидеть все."
 
+msgid "H|ohlc"
+msgstr ""
+
 #, message
 msgid "IBKR doesn't know {0}."
 msgstr "IBKR не знает {0}."
@@ -3386,6 +3401,9 @@ msgstr "Минимум"
 
 msgid "Lunar New Year"
 msgstr "Лунный Новый год"
+
+msgid "L|ohlc"
+msgstr ""
 
 msgid "MA"
 msgstr ""
@@ -4300,6 +4318,9 @@ msgstr "Открыть папку"
 msgid "Open in new window"
 msgstr "Открыть в новом окне"
 
+msgid "Open in new workspace"
+msgstr "Открыть в новой рабочей области"
+
 msgid "Open in your editor"
 msgstr "Открыть в вашем редакторе"
 
@@ -4474,6 +4495,9 @@ msgstr "Перепроданность"
 
 msgid "Overview"
 msgstr "Обзор"
+
+msgid "O|ohlc"
+msgstr ""
 
 msgid "P&L, worst 5%"
 msgstr "P&L, худшие 5%"
@@ -5778,6 +5802,9 @@ msgstr "Показывать логотипы символов"
 msgid "Show the drawing toolbar"
 msgstr "Показать панель рисования"
 
+msgid "Show turnover"
+msgstr "Показывать оборот"
+
 msgid "Show value area high and low"
 msgstr "Показывать границы зоны стоимости"
 
@@ -6720,6 +6747,12 @@ msgstr "Включите, чтобы торговать из стакана (т�
 
 msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
 msgstr "Включите премаркет и постмаркет в настройках графика. Теперь они приходят и от Interactive Brokers и Alpaca."
+
+msgid "Turnover"
+msgstr "Оборот"
+
+msgid "Turnover (est.)"
+msgstr "Оборот (оценка)"
 
 msgid "Type"
 msgstr "Тип"

@@ -7,6 +7,7 @@ use crate::ta;
 #[derive(Clone)]
 struct Volume {
     prev_close: bool,
+    turnover: bool,
     last_close: f64,
     ma: ta::Sma,
 }
@@ -20,9 +21,15 @@ impl Study for Volume {
             b.open > b.close
         };
         self.last_close = b.close;
-        o.values[0] = b.volume;
+        let value = if self.turnover {
+            // The exchange's own figure, else typical price × volume.
+            b.quote_volume.unwrap_or((b.high + b.low + b.close) / 3.0 * b.volume)
+        } else {
+            b.volume
+        };
+        o.values[0] = value;
         o.colors[0] = down as u8;
-        o.values[1] = self.ma.update(b.volume);
+        o.values[1] = self.ma.update(value);
     }
 }
 
@@ -221,6 +228,7 @@ pub(super) fn metas() -> Vec<Meta> {
             placement: Placement::Bottom,
             format: Format::Volume,
             inputs: vec![
+                flag("turnover", "Show turnover", false),
                 flag("prev_close", "Color based on previous close", false),
                 int("ma_length", "MA Length", 20, 1, 5000),
             ],
@@ -235,6 +243,7 @@ pub(super) fn metas() -> Vec<Meta> {
             build: |i| {
                 Box::new(Volume {
                     prev_close: i.bool("prev_close"),
+                    turnover: i.bool("turnover"),
                     last_close: f64::NAN,
                     ma: ta::Sma::new(i.len("ma_length")),
                 })

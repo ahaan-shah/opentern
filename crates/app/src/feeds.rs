@@ -293,6 +293,7 @@ mod tests {
             high: close,
             low: close,
             close,
+            quote_volume: None,
             volume: 1.0,
         }
     }
