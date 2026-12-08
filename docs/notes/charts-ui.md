@@ -177,9 +177,17 @@ of pills can still be dragged by the margins.
 - The price pane's legend ends in a faint caret button (`legend_toggle`) that
   folds its indicator and compare rows away (`Chart::legend_collapsed`, saved
   in `ChartState`); the symbol's row stays. Lower panes don't fold.
-- Status fields wrap below the title when they do not fit; narrower panes
-  wrap whole fields, with study rows following the resulting height. Funding
-  can move to its own row. OHLC labels are translated (开=, 高=, 低=, 收=).
+- **Narrow panes** (PR #57, reworked): the symbol's row is measured, never
+  cut. After the title come groups of cells (funding; O H L C; change and
+  volume), placed by `title_block` one step at a time: beside the title
+  (the values only all together), then under it lined up with the title's
+  text (whole groups to a row), then two columns shared by every group
+  (O H / L C / change and volume line up), then one cell to a row. A
+  title with no room loses its exchange. Indicator values do the same
+  (`study_values`): beside the name while they all fit, else together
+  under it; the row's hover and backing cover them, so rows below follow.
+  The O H L C letters are `trc("ohlc", …)` (Chinese 开= 高= 低= 收=; the
+  rest keep the letters, as TradingView does).
 - A pane's legend is clipped to its pane and shows the rows that fit; the
   last becomes "N more" (names in its tooltip; a click opens the Object
   tree). There's no cap on indicators (TradingView caps them by plan).

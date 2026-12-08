@@ -1338,9 +1338,6 @@ msgstr "按市价平仓"
 msgid "Close workspace"
 msgstr "关闭工作区"
 
-msgid "Close="
-msgstr "收="
-
 msgid "Closed"
 msgstr "休市"
 
@@ -1765,6 +1762,9 @@ msgstr "青色"
 
 msgid "Cyan list"
 msgstr "青色列表"
+
+msgid "C|ohlc"
+msgstr "收="
 
 msgid "DAYS"
 msgstr "天"
@@ -2697,9 +2697,6 @@ msgstr "高"
 msgid "High-low"
 msgstr "高低图"
 
-msgid "High="
-msgstr "高="
-
 msgid "Highlight big orders"
 msgstr "突出显示大单"
 
@@ -2790,6 +2787,9 @@ msgstr "Hyperliquid 没有 {0} K 线"
 
 msgid "Hyperliquid's perpetuals, and its gold, oil, forex, index and stock markets. Type HYPERLIQUID: in the symbol search to see them all."
 msgstr "Hyperliquid 的永续合约，以及它的黄金、原油、外汇、指数和股票市场。在品种搜索中输入 HYPERLIQUID: 即可全部查看。"
+
+msgid "H|ohlc"
+msgstr "高="
 
 #, message
 msgid "IBKR doesn't know {0}."
@@ -3360,9 +3360,6 @@ msgstr "手数"
 msgid "Low"
 msgstr "低"
 
-msgid "Low="
-msgstr "低="
-
 msgid "Lower"
 msgstr "下轨"
 
@@ -3398,6 +3395,9 @@ msgstr "最低"
 
 msgid "Lunar New Year"
 msgstr "农历新年"
+
+msgid "L|ohlc"
+msgstr "低="
 
 msgid "MA"
 msgstr ""
@@ -4347,9 +4347,6 @@ msgstr "在编辑器中打开 {0}"
 msgid "Open, high, low and close values"
 msgstr "开、高、低、收数值"
 
-msgid "Open="
-msgstr "开="
-
 msgid "Opened Order flow"
 msgstr "已打开订单流"
 
@@ -4492,6 +4489,9 @@ msgstr "超卖"
 
 msgid "Overview"
 msgstr "概览"
+
+msgid "O|ohlc"
+msgstr "开="
 
 msgid "P&L, worst 5%"
 msgstr "盈亏（最差 5%）"

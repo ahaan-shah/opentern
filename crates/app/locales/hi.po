@@ -1338,9 +1338,6 @@ msgstr "पोज़िशन मार्केट पर बंद करे�
 msgid "Close workspace"
 msgstr "वर्कस्पेस बंद करें"
 
-msgid "Close="
-msgstr ""
-
 msgid "Closed"
 msgstr "बंद"
 
@@ -1765,6 +1762,9 @@ msgstr "आसमानी"
 
 msgid "Cyan list"
 msgstr "आसमानी सूची"
+
+msgid "C|ohlc"
+msgstr ""
 
 msgid "DAYS"
 msgstr "दिन"
@@ -2697,9 +2697,6 @@ msgstr "अधिक"
 msgid "High-low"
 msgstr "उच्च-निम्न"
 
-msgid "High="
-msgstr ""
-
 msgid "Highlight big orders"
 msgstr "बड़े ऑर्डर उभारें"
 
@@ -2790,6 +2787,9 @@ msgstr "Hyperliquid के पास {0} बार नहीं हैं"
 
 msgid "Hyperliquid's perpetuals, and its gold, oil, forex, index and stock markets. Type HYPERLIQUID: in the symbol search to see them all."
 msgstr "Hyperliquid के परपेचुअल, और उसके सोना, तेल, फ़ॉरेक्स, इंडेक्स और शेयर बाज़ार। सभी देखने के लिए सिंबल खोज में HYPERLIQUID: लिखें।"
+
+msgid "H|ohlc"
+msgstr ""
 
 #, message
 msgid "IBKR doesn't know {0}."
@@ -3360,9 +3360,6 @@ msgstr "लॉट साइज़"
 msgid "Low"
 msgstr "कम"
 
-msgid "Low="
-msgstr ""
-
 msgid "Lower"
 msgstr "निचला"
 
@@ -3398,6 +3395,9 @@ msgstr "निम्न"
 
 msgid "Lunar New Year"
 msgstr "चंद्र नव वर्ष"
+
+msgid "L|ohlc"
+msgstr ""
 
 msgid "MA"
 msgstr ""
@@ -4347,9 +4347,6 @@ msgstr "{0} एडिटर में खोलें"
 msgid "Open, high, low and close values"
 msgstr "खुला, उच्च, निम्न और बंद मान"
 
-msgid "Open="
-msgstr ""
-
 msgid "Opened Order flow"
 msgstr "ऑर्डर फ़्लो खोला"
 
@@ -4492,6 +4489,9 @@ msgstr "ओवरसोल्ड"
 
 msgid "Overview"
 msgstr "अवलोकन"
+
+msgid "O|ohlc"
+msgstr ""
 
 msgid "P&L, worst 5%"
 msgstr "लाभ-हानि, सबसे खराब 5%"

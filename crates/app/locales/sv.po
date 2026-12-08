@@ -1338,9 +1338,6 @@ msgstr "Stäng positionen till marknadspris"
 msgid "Close workspace"
 msgstr "Stäng arbetsyta"
 
-msgid "Close="
-msgstr ""
-
 msgid "Closed"
 msgstr "Stängd"
 
@@ -1765,6 +1762,9 @@ msgstr "Cyan"
 
 msgid "Cyan list"
 msgstr "Cyan lista"
+
+msgid "C|ohlc"
+msgstr ""
 
 msgid "DAYS"
 msgstr "DAGAR"
@@ -2697,9 +2697,6 @@ msgstr "Hög"
 msgid "High-low"
 msgstr "Högsta-lägsta"
 
-msgid "High="
-msgstr ""
-
 msgid "Highlight big orders"
 msgstr "Markera stora ordrar"
 
@@ -2790,6 +2787,9 @@ msgstr "Hyperliquid har inga {0}-staplar"
 
 msgid "Hyperliquid's perpetuals, and its gold, oil, forex, index and stock markets. Type HYPERLIQUID: in the symbol search to see them all."
 msgstr "Hyperliquids perpetuals och dess marknader för guld, olja, valutor, index och aktier. Skriv HYPERLIQUID: i symbolsökningen för att se alla."
+
+msgid "H|ohlc"
+msgstr ""
 
 #, message
 msgid "IBKR doesn't know {0}."
@@ -3360,9 +3360,6 @@ msgstr "Lotstorlek"
 msgid "Low"
 msgstr "Låg"
 
-msgid "Low="
-msgstr ""
-
 msgid "Lower"
 msgstr "Nedre"
 
@@ -3398,6 +3395,9 @@ msgstr "Lägsta"
 
 msgid "Lunar New Year"
 msgstr "Månnyår"
+
+msgid "L|ohlc"
+msgstr ""
 
 msgid "MA"
 msgstr ""
@@ -4347,9 +4347,6 @@ msgstr "Öppna {0} i redigeraren"
 msgid "Open, high, low and close values"
 msgstr "Öppnings-, högsta, lägsta och stängningsvärden"
 
-msgid "Open="
-msgstr ""
-
 msgid "Opened Order flow"
 msgstr "Öppnade orderflöde"
 
@@ -4492,6 +4489,9 @@ msgstr "Översålt"
 
 msgid "Overview"
 msgstr "Översikt"
+
+msgid "O|ohlc"
+msgstr ""
 
 msgid "P&L, worst 5%"
 msgstr "Resultat, sämsta 5 %"

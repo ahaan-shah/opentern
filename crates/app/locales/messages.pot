@@ -1338,9 +1338,6 @@ msgstr ""
 msgid "Close workspace"
 msgstr ""
 
-msgid "Close="
-msgstr ""
-
 msgid "Closed"
 msgstr ""
 
@@ -1764,6 +1761,9 @@ msgid "Cyan"
 msgstr ""
 
 msgid "Cyan list"
+msgstr ""
+
+msgid "C|ohlc"
 msgstr ""
 
 msgid "DAYS"
@@ -2697,9 +2697,6 @@ msgstr ""
 msgid "High-low"
 msgstr ""
 
-msgid "High="
-msgstr ""
-
 msgid "Highlight big orders"
 msgstr ""
 
@@ -2789,6 +2786,9 @@ msgid "Hyperliquid has no {0} bars"
 msgstr ""
 
 msgid "Hyperliquid's perpetuals, and its gold, oil, forex, index and stock markets. Type HYPERLIQUID: in the symbol search to see them all."
+msgstr ""
+
+msgid "H|ohlc"
 msgstr ""
 
 #, message
@@ -3360,9 +3360,6 @@ msgstr ""
 msgid "Low"
 msgstr ""
 
-msgid "Low="
-msgstr ""
-
 msgid "Lower"
 msgstr ""
 
@@ -3397,6 +3394,9 @@ msgid "Low|price"
 msgstr ""
 
 msgid "Lunar New Year"
+msgstr ""
+
+msgid "L|ohlc"
 msgstr ""
 
 msgid "MA"
@@ -4347,9 +4347,6 @@ msgstr ""
 msgid "Open, high, low and close values"
 msgstr ""
 
-msgid "Open="
-msgstr ""
-
 msgid "Opened Order flow"
 msgstr ""
 
@@ -4491,6 +4488,9 @@ msgid "Oversold"
 msgstr ""
 
 msgid "Overview"
+msgstr ""
+
+msgid "O|ohlc"
 msgstr ""
 
 msgid "P&L, worst 5%"

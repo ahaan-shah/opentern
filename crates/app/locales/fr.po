@@ -1338,9 +1338,6 @@ msgstr "Clôturer la position au marché"
 msgid "Close workspace"
 msgstr "Fermer l’espace"
 
-msgid "Close="
-msgstr ""
-
 msgid "Closed"
 msgstr "Fermé"
 
@@ -1765,6 +1762,9 @@ msgstr "Cyan"
 
 msgid "Cyan list"
 msgstr "Liste cyan"
+
+msgid "C|ohlc"
+msgstr ""
 
 msgid "DAYS"
 msgstr "JOURS"
@@ -2697,9 +2697,6 @@ msgstr "Élevé"
 msgid "High-low"
 msgstr "Haut-bas"
 
-msgid "High="
-msgstr ""
-
 msgid "Highlight big orders"
 msgstr "Mettre en avant les gros ordres"
 
@@ -2790,6 +2787,9 @@ msgstr "Hyperliquid n'a pas de barres {0}"
 
 msgid "Hyperliquid's perpetuals, and its gold, oil, forex, index and stock markets. Type HYPERLIQUID: in the symbol search to see them all."
 msgstr "Les perpétuels de Hyperliquid et ses marchés de l'or, du pétrole, des devises, des indices et des actions. Tapez HYPERLIQUID: dans la recherche de symbole pour tous les voir."
+
+msgid "H|ohlc"
+msgstr ""
 
 #, message
 msgid "IBKR doesn't know {0}."
@@ -3360,9 +3360,6 @@ msgstr "Taille du lot"
 msgid "Low"
 msgstr "Faible"
 
-msgid "Low="
-msgstr ""
-
 msgid "Lower"
 msgstr "Inférieure"
 
@@ -3398,6 +3395,9 @@ msgstr "Bas"
 
 msgid "Lunar New Year"
 msgstr "Nouvel An lunaire"
+
+msgid "L|ohlc"
+msgstr ""
 
 msgid "MA"
 msgstr ""
@@ -4347,9 +4347,6 @@ msgstr "Ouvrir {0} dans l'éditeur"
 msgid "Open, high, low and close values"
 msgstr "Valeurs d'ouverture, haut, bas et clôture"
 
-msgid "Open="
-msgstr ""
-
 msgid "Opened Order flow"
 msgstr "A ouvert le flux d’ordres"
 
@@ -4492,6 +4489,9 @@ msgstr "Survendu"
 
 msgid "Overview"
 msgstr "Aperçu"
+
+msgid "O|ohlc"
+msgstr ""
 
 msgid "P&L, worst 5%"
 msgstr "P&L, pire 5 %"
