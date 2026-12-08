@@ -497,7 +497,7 @@ impl App {
             Rect::from_min_size(pos2(rect.left(), y), vec2(w, ROW))
         };
         let paint = |r: Rect, (price, q, tot): (f64, f64, f64), bid: bool| {
-            let side = if bid { t.pos } else { t.neg };
+            let side = if bid { t.up() } else { t.down() };
             let bw = (tot / max_total) as f32 * w;
             p.rect_filled(
                 Rect::from_min_max(pos2(r.right() - bw, r.top() + 1.0), pos2(r.right(), r.bottom() - 1.0)),
@@ -544,8 +544,8 @@ impl App {
         let prec = self.chart.symbol.precision();
         if let Some(l) = s.last {
             let (arrow, c) = match l.side {
-                Some(Side::Buy) => (" ▲", t.pos),
-                Some(Side::Sell) => (" ▼", t.neg),
+                Some(Side::Buy) => (" ▲", t.up()),
+                Some(Side::Sell) => (" ▼", t.down()),
                 None => ("", t.text3),
             };
             let gal = p.layout_no_wrap(
@@ -618,9 +618,9 @@ impl App {
                 let g1 = p.layout_no_wrap(format!("{name} "), theme::regular(11.5), t.text3);
                 let val = signed_shown(v, price, set.quote);
                 let c = if v > 0.0 {
-                    t.pos
+                    t.up()
                 } else if v < 0.0 {
-                    t.neg
+                    t.down()
                 } else {
                     t.text3
                 };
@@ -690,9 +690,9 @@ impl App {
             let pc = if Some(r.row) == focus {
                 t.text
             } else if above {
-                t.neg
+                t.down()
             } else {
-                t.pos
+                t.up()
             };
             if Some(r.row) == focus {
                 p.rect_filled(rr, CornerRadius::same(4), t.hover_wash());
@@ -719,7 +719,7 @@ impl App {
                     text,
                     theme::regular(11.5),
                     // The sign says it; the colour only helps.
-                    if v > 0.0 { t.pos } else { t.neg }.gamma_multiply(0.85 * dim),
+                    if v > 0.0 { t.up() } else { t.down() }.gamma_multiply(0.85 * dim),
                 );
             }
         }
@@ -1008,9 +1008,9 @@ impl App {
                 let pc = if is_last {
                     t.text
                 } else if above {
-                    t.neg
+                    t.down()
                 } else {
-                    t.pos
+                    t.up()
                 };
                 let font = if is_last {
                     theme::semibold(12.5)
@@ -1021,9 +1021,9 @@ impl App {
                 let pw = gal.size().x;
                 p.galley(c.center() - gal.size() / 2.0, gal, pc);
                 let mark = if Some(r.row) == best_bid {
-                    Some(("B", t.pos))
+                    Some(("B", t.up()))
                 } else if Some(r.row) == best_ask {
-                    Some(("A", t.neg))
+                    Some(("A", t.down()))
                 } else {
                     None
                 };
@@ -1042,7 +1042,7 @@ impl App {
                     continue;
                 };
                 if q > 0.0 {
-                    let side = if bid { t.pos } else { t.neg };
+                    let side = if bid { t.up() } else { t.down() };
                     let strong = set.big && q >= big;
                     let bw = ((q / max_q) as f32 * (c.width() - 8.0)).max(1.5);
                     let bar = if bid {
@@ -1122,7 +1122,7 @@ impl App {
                 let v = r.bought - r.sold;
                 let text = signed_shown(v, r.price, set.quote);
                 if !text.is_empty() {
-                    let col = if v > 0.0 { t.pos } else { t.neg };
+                    let col = if v > 0.0 { t.up() } else { t.down() };
                     p.text(
                         c.right_center() - vec2(6.0, 0.0),
                         Align2::RIGHT_CENTER,
@@ -1149,7 +1149,7 @@ impl App {
                 } else {
                     Rect::from_min_size(pos2(c.right() - 3.0 - tw, rr.top() + 3.0), vec2(tw, ROW - 6.0))
                 };
-                let fill = if *buy { t.accent } else { t.neg };
+                let fill = if *buy { t.accent } else { t.down() };
                 p.rect_filled(tag, CornerRadius::same(4), fill);
                 let ink = crate::widgets::ink_on(fill);
                 p.galley_with_override_text_color(tag.center() - gal.size() / 2.0, gal, ink);
@@ -1218,7 +1218,7 @@ impl App {
                     p.rect_stroke(
                         c.shrink(1.5),
                         CornerRadius::same(4),
-                        Stroke::new(1.0, if buy { t.accent } else { t.neg }),
+                        Stroke::new(1.0, if buy { t.accent } else { t.down() }),
                         egui::StrokeKind::Inside,
                     );
                     let price = rows[i].price;
@@ -1433,11 +1433,11 @@ impl App {
             } else {
                 trf!("Short {}", amount(pos.qty.abs()))
             };
-            let c = if long { t.pos } else { t.neg };
+            let c = if long { t.up() } else { t.down() };
             let gal = ui.painter().layout_no_wrap(label, theme::semibold(11.5), c);
             let pnl = last.is_finite().then(|| {
                 let pnl = (last - pos.avg) * pos.qty;
-                let pc = if pnl >= 0.0 { t.pos } else { t.neg };
+                let pc = if pnl >= 0.0 { t.up() } else { t.down() };
                 let text = format!(
                     "{}{}",
                     if pnl >= 0.0 { "+" } else { "−" },

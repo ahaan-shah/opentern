@@ -192,7 +192,7 @@ impl App {
                                 theme::medium(12.5),
                                 t.text,
                             );
-                            let col = if r.change_pct >= 0.0 { t.pos } else { t.neg };
+                            let col = if r.change_pct >= 0.0 { t.up() } else { t.down() };
                             p.text(
                                 rect.right_center() - vec2(6.0, 0.0),
                                 egui::Align2::RIGHT_CENTER,
@@ -700,8 +700,8 @@ impl App {
         for e in &c.earnings {
             let (kind, value, col) = match (e.eps, e.estimate) {
                 (None, est) => ('e', est.map(|x| trf!("Est. {}", eps2(x))).unwrap_or_default(), t.text3),
-                (Some(eps), Some(est)) if eps < est => ('m', trf!("EPS {}", eps2(eps)), t.neg),
-                (Some(eps), Some(_)) => ('E', trf!("EPS {}", eps2(eps)), t.pos),
+                (Some(eps), Some(est)) if eps < est => ('m', trf!("EPS {}", eps2(eps)), t.down()),
+                (Some(eps), Some(_)) => ('E', trf!("EPS {}", eps2(eps)), t.up()),
                 (Some(eps), None) => ('E', trf!("EPS {}", eps2(eps)), t.text),
             };
             let mut tip = e.estimate.map(|x| trf!("Estimate {}", eps2(x))).unwrap_or_default();

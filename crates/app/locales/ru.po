@@ -560,6 +560,9 @@ msgstr "Применён результат лаборатории"
 msgid "Applied to the chart."
 msgstr "Применено к графику."
 
+msgid "Applies to watchlists, buy/sell directions, profit/loss and market statistics. Does not change custom candle or indicator colours."
+msgstr "Применяется к спискам наблюдения, направлениям покупки/продажи, прибыли/убытку и рыночной статистике. Не меняет пользовательские цвета свечей и индикаторов."
+
 msgid "Apply a lab result"
 msgstr "Применить результат лаборатории"
 
@@ -2597,6 +2600,9 @@ msgstr "Зелёный"
 
 msgid "Green list"
 msgstr "Зелёный список"
+
+msgid "Green up, red down"
+msgstr "Рост — зелёный, падение — красный"
 
 msgid "Greenery Day"
 msgstr "День зелени"
@@ -5055,6 +5061,9 @@ msgstr "Красный"
 msgid "Red list"
 msgstr "Красный список"
 
+msgid "Red up, green down"
+msgstr "Рост — красный, падение — зелёный"
+
 msgid "Redo"
 msgstr "Повторить"
 
@@ -6774,6 +6783,9 @@ msgstr "Объём роста"
 
 msgid "Up/Down"
 msgstr "Вверх/вниз"
+
+msgid "Up/down colours"
+msgstr "Цвета роста/падения"
 
 msgid "UpDown Length"
 msgstr "Длина UpDown"

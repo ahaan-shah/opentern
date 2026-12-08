@@ -2697,6 +2697,52 @@ mod formula_tests {
     }
 
     #[test]
+    fn trading_colours_switch_in_settings_and_survive_reopen() {
+        for (name, theme) in [("financial-dark", "Tern Dark"), ("financial-light", "Tern Light")] {
+            let mut d = Driver::new(name);
+            d.screen = vec2(1000.0, 640.0);
+            d.app.set_theme(&d.ctx, theme);
+            for _ in 0..30 {
+                d.frame(vec![]);
+            }
+            let chart_before = serde_json::to_string(&d.app.chart.style).unwrap();
+            let base = d.app.t();
+            assert_eq!(base.up(), base.pos);
+            d.app.open_settings(crate::settings::Cat::General);
+            let mut control = None;
+            for _ in 0..30 {
+                control = d
+                    .labelled_rects()
+                    .into_iter()
+                    .find(|(text, r, clip)| text == "Green up, red down" && clip.contains_rect(*r));
+                if control.is_some() {
+                    break;
+                }
+                d.scroll(pos2(600.0, 450.0), -15.0);
+            }
+            let (_, r, _) = control.expect("colour preference fits the minimum window");
+            d.click(r.center());
+            let option = d.text_rect("Red up, green down").expect("red-up option");
+            d.click(option.center());
+            d.frame(vec![]);
+            assert!(d.app.store.settings().red_up);
+            let current = d.app.t();
+            assert_eq!((current.up(), current.down()), (base.neg, base.pos));
+            assert_eq!(
+                (current.pos, current.neg, current.warn),
+                (base.pos, base.neg, base.warn)
+            );
+            assert_eq!(serde_json::to_string(&d.app.chart.style).unwrap(), chart_before);
+            assert_eq!(crate::strategy::tone(&current, 1.0), base.neg);
+            assert_eq!(crate::strategy::tone(&current, -1.0), base.pos);
+            assert_eq!(crate::strategy::tone(&current, 0.0), current.text);
+            let reopened = opentern_core::Store::open(&d.dir).unwrap();
+            assert!(reopened.settings().red_up);
+            assert_eq!(reopened.settings().theme, theme);
+        }
+    }
+
+    #[test]
     fn settings_shows_over_a_maximized_bottom_panel() {
         let mut d = Driver::new("settings-over-max");
         d.app.layout.tab = Some(crate::shell::Tab::Screener);

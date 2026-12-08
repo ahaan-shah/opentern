@@ -560,6 +560,9 @@ msgstr "已应用实验室结果"
 msgid "Applied to the chart."
 msgstr "已应用到图表。"
 
+msgid "Applies to watchlists, buy/sell directions, profit/loss and market statistics. Does not change custom candle or indicator colours."
+msgstr "用于自选列表、买卖方向、盈亏和行情统计。不改变 K 线及指标的自定义颜色。"
+
 msgid "Apply a lab result"
 msgstr "应用实验室结果"
 
@@ -2597,6 +2600,9 @@ msgstr "绿色"
 
 msgid "Green list"
 msgstr "绿色列表"
+
+msgid "Green up, red down"
+msgstr "绿涨红跌"
 
 msgid "Greenery Day"
 msgstr "绿之日"
@@ -5055,6 +5061,9 @@ msgstr "红色"
 msgid "Red list"
 msgstr "红色列表"
 
+msgid "Red up, green down"
+msgstr "红涨绿跌"
+
 msgid "Redo"
 msgstr "重做"
 
@@ -6774,6 +6783,9 @@ msgstr "上涨成交量"
 
 msgid "Up/Down"
 msgstr "上/下"
+
+msgid "Up/down colours"
+msgstr "涨跌配色"
 
 msgid "UpDown Length"
 msgstr "涨跌长度"

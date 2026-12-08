@@ -1367,7 +1367,7 @@ impl App {
                                     format!("{v:.2}")
                                 };
                                 let col = if f.pct() && v.is_finite() && *f != Field::Atr {
-                                    if v >= 0.0 { t.pos } else { t.neg }
+                                    if v >= 0.0 { t.up() } else { t.down() }
                                 } else {
                                     t.text
                                 };

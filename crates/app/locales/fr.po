@@ -560,6 +560,9 @@ msgstr "Résultat du labo appliqué"
 msgid "Applied to the chart."
 msgstr "Appliqué au graphique."
 
+msgid "Applies to watchlists, buy/sell directions, profit/loss and market statistics. Does not change custom candle or indicator colours."
+msgstr "S’applique aux listes de suivi, aux directions achat/vente, aux profits/pertes et aux statistiques du marché. Ne modifie pas les couleurs personnalisées des bougies ou indicateurs."
+
 msgid "Apply a lab result"
 msgstr "Appliquer un résultat du labo"
 
@@ -2597,6 +2600,9 @@ msgstr "Vert"
 
 msgid "Green list"
 msgstr "Liste verte"
+
+msgid "Green up, red down"
+msgstr "Hausse en vert, baisse en rouge"
 
 msgid "Greenery Day"
 msgstr "Jour de la verdure"
@@ -5055,6 +5061,9 @@ msgstr "Rouge"
 msgid "Red list"
 msgstr "Liste rouge"
 
+msgid "Red up, green down"
+msgstr "Hausse en rouge, baisse en vert"
+
 msgid "Redo"
 msgstr "Rétablir"
 
@@ -6774,6 +6783,9 @@ msgstr "Volume haussier"
 
 msgid "Up/Down"
 msgstr "Hausse/baisse"
+
+msgid "Up/down colours"
+msgstr "Couleurs de hausse/baisse"
 
 msgid "UpDown Length"
 msgstr "Longueur UpDown"

@@ -560,6 +560,9 @@ msgstr "Använde ett labbresultat"
 msgid "Applied to the chart."
 msgstr "Använt i diagrammet."
 
+msgid "Applies to watchlists, buy/sell directions, profit/loss and market statistics. Does not change custom candle or indicator colours."
+msgstr "Gäller bevakningslistor, köp-/säljriktningar, vinst/förlust och marknadsstatistik. Ändrar inte anpassade färger för ljusstaplar eller indikatorer."
+
 msgid "Apply a lab result"
 msgstr "Använd ett labbresultat"
 
@@ -2597,6 +2600,9 @@ msgstr "Grön"
 
 msgid "Green list"
 msgstr "Grön lista"
+
+msgid "Green up, red down"
+msgstr "Grön upp, röd ned"
 
 msgid "Greenery Day"
 msgstr "Grönskans dag"
@@ -5055,6 +5061,9 @@ msgstr "Röd"
 msgid "Red list"
 msgstr "Röd lista"
 
+msgid "Red up, green down"
+msgstr "Röd upp, grön ned"
+
 msgid "Redo"
 msgstr "Gör om"
 
@@ -6774,6 +6783,9 @@ msgstr "Uppåtvolym"
 
 msgid "Up/Down"
 msgstr "Upp/ned"
+
+msgid "Up/down colours"
+msgstr "Upp-/nedfärger"
 
 msgid "UpDown Length"
 msgstr "UpDown-längd"

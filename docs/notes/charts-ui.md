@@ -628,3 +628,20 @@ runs `shortcuts` and the drawing bar for its chart. Saved in
 viewports are drawn in the root's frame: with the main window minimized
 (Windows, macOS) they wait. `OPENTERN_STILL=window` opens one.
 
+
+## Trading colour preference
+
+Settings → General → Up/down colours offers Green up, red down (the unchanged
+default) and Red up, green down. The optional settings key red_up defaults to
+false when absent or unknown; no database migration is needed. App::t attaches
+the preference to a copy of the current theme, including while themes animate.
+Theme::up/down are financial-only tokens; pos/neg remain status tokens.
+
+Migrated: watchlists, paper trading directions and P&L, DOM book/trade directions
+and delta, market overview and hotlist, screener, seasonality, indices, analysis,
+strategy report and default drawdown styling. Existing accent-coloured DOM order
+tags remain accent-coloured to preserve the default appearance. Funding-rate
+text follows the financial direction preference. Market-open/live status,
+destructive controls, chart candle/theme colour maps, script colours, user
+indicator/drawing styles and user-selected equity line colours are unchanged.
+The preference does not infer colours from an active chart or overwrite layouts.

@@ -560,6 +560,9 @@ msgstr ""
 msgid "Applied to the chart."
 msgstr ""
 
+msgid "Applies to watchlists, buy/sell directions, profit/loss and market statistics. Does not change custom candle or indicator colours."
+msgstr ""
+
 msgid "Apply a lab result"
 msgstr ""
 
@@ -2596,6 +2599,9 @@ msgid "Green"
 msgstr ""
 
 msgid "Green list"
+msgstr ""
+
+msgid "Green up, red down"
 msgstr ""
 
 msgid "Greenery Day"
@@ -5055,6 +5061,9 @@ msgstr ""
 msgid "Red list"
 msgstr ""
 
+msgid "Red up, green down"
+msgstr ""
+
 msgid "Redo"
 msgstr ""
 
@@ -6773,6 +6782,9 @@ msgid "Up volume"
 msgstr ""
 
 msgid "Up/Down"
+msgstr ""
+
+msgid "Up/down colours"
 msgstr ""
 
 msgid "UpDown Length"

@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 pub struct Settings {
     pub theme: String,
     pub font: String,
+    /// Financial direction colours only; status colours and chart overrides are unchanged.
+    pub red_up: bool,
     /// Look for a new release on launch (never installs without a click).
     pub check_updates: bool,
 }
@@ -20,6 +22,7 @@ impl Default for Settings {
         Settings {
             theme: "Tern Dark".into(),
             font: "Inter".into(),
+            red_up: false,
             check_updates: true,
         }
     }
@@ -75,6 +78,7 @@ impl Store {
                 match k.as_str() {
                     "theme" => settings.theme = v,
                     "font" => settings.font = v,
+                    "red_up" => settings.red_up = v == "1",
                     "check_updates" => settings.check_updates = v != "0",
                     _ => {}
                 }
@@ -461,6 +465,7 @@ impl Store {
         for (k, v) in [
             ("theme", s.theme.clone()),
             ("font", s.font.clone()),
+            ("red_up", if s.red_up { "1" } else { "0" }.to_string()),
             ("check_updates", if s.check_updates { "1" } else { "0" }.to_string()),
         ] {
             tx.execute(
@@ -515,8 +520,14 @@ mod tests {
         let mut changed = s.settings().clone();
         changed.theme = "Tern Light".into();
         changed.check_updates = false;
+        changed.red_up = true;
         s.set_settings(changed.clone()).unwrap();
         drop(s);
+        let mut reopened = Store::open(dir.path()).unwrap();
+        assert_eq!(reopened.settings(), &changed);
+        changed.red_up = false;
+        reopened.set_settings(changed.clone()).unwrap();
+        drop(reopened);
         assert_eq!(Store::open(dir.path()).unwrap().settings(), &changed);
     }
 }

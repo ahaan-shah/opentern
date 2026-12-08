@@ -1287,7 +1287,7 @@ fn tone(t: &Theme, s: Option<f32>) -> Color32 {
     match s {
         None => t.text3,
         Some(s) if s.abs() < 0.08 => t.text2,
-        Some(s) => lerp_color(t.text2, if s > 0.0 { t.pos } else { t.neg }, 0.35 + 0.65 * s.abs()),
+        Some(s) => lerp_color(t.text2, if s > 0.0 { t.up() } else { t.down() }, 0.35 + 0.65 * s.abs()),
     }
 }
 
@@ -2844,7 +2844,7 @@ fn change_pill(p: &egui::Painter, t: &Theme, at: egui::Pos2, ch: f64) {
     if !ch.is_finite() {
         return;
     }
-    let c = if ch >= 0.0 { t.pos } else { t.neg };
+    let c = if ch >= 0.0 { t.up() } else { t.down() };
     let g = p.layout_no_wrap(crate::format::signed_pct(ch), theme::semibold(11.5), c);
     let r = Rect::from_min_size(pos2(at.x, at.y - 10.0), vec2(g.size().x + 14.0, 20.0));
     p.rect_filled(r, 6, lerp_color(t.card, c, 0.16));
@@ -2945,7 +2945,7 @@ fn kpi_strip(ui: &mut Ui, t: &Theme, values: &HashMap<Metric, f64>) {
                 let c = if !v.is_finite() {
                     t.text3
                 } else if signed {
-                    if v >= 0.0 { t.pos } else { t.neg }
+                    if v >= 0.0 { t.up() } else { t.down() }
                 } else {
                     t.text
                 };
@@ -3283,7 +3283,7 @@ fn metric_table(
                                 }
                             }
                             "1D" if row.change.is_finite() => {
-                                let c = if row.change >= 0.0 { t.pos } else { t.neg };
+                                let c = if row.change >= 0.0 { t.up() } else { t.down() };
                                 p.text(
                                     right,
                                     Align2::RIGHT_CENTER,
@@ -3769,7 +3769,7 @@ fn treemap(
         let v = row.get(metric);
         let fill = match metric.score(v, &all) {
             Some(s) => {
-                let c = if s >= 0.0 { t.pos } else { t.neg };
+                let c = if s >= 0.0 { t.up() } else { t.down() };
                 lerp_color(t.card, c, 0.12 + 0.4 * s.abs())
             }
             None => t.card,

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+- Optional red-up, green-down trading colours for watchlists, paper trading, order flow and financial statistics. The default stays green-up, red-down; custom chart and script colours are preserved.
+
+## Unreleased
+
 ### Changed
 - **Live prices no longer wait on each other.** Each price source now runs on its own, so Binance and the other crypto exchanges keep ticking in the watchlist while Yahoo or a broker is slow to answer (they could freeze for up to 20 seconds at a time). Thanks to the reporter of issue #52.
 - **On macOS, the workspace tabs sit in the window's title bar**, beside the window buttons, leaving one more row for the charts. Drag the window from anywhere in that row but a tab or button; drag a tab to reorder it, as before. Thanks to the author of pull request #49.
