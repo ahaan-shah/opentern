@@ -13,6 +13,8 @@
 - **Proxy moved to Settings → General.** It covers every connection (prices, logos, the update check, the agent panel), not just data providers. When a chart can't connect, its message now points there.
 
 ### Fixed
+- **Candles stay neat when you zoom out**, at any display scale. At 125% or 150%, zoomed-out candles could touch, with wicks two pixels wide and off centre; now every candle keeps a gap, a one-pixel wick in its middle, and flat candles are a single line. Bars, columns and volume follow the same rules. At 100% and 200% little changes. Thanks to the reporter of issue #53.
+- **Fills have smooth edges** where no line is drawn along them (a cloud between hidden lines, for example), instead of stair-steps.
 - **Trailing stops with a take-profit or stop-loss can be placed.** In paper trading, a trailing buy with a stop-loss, or a trailing sell with a take-profit, was refused as being on the wrong side of the entry (and a level on the wrong side could get through). They're now checked against where the stop triggers from the current price. Thanks to the reporter of issue #52.
 - **Flipping a paper position checks buying power.** An order that turns a long into a short (or the other way) now needs the buying power for the new side, as opening it would. Before, it went through even when the account couldn't afford it. Thanks to the reporter of issue #52.
 - **Indicator and script alerts keep their interval.** Switching the chart to another interval no longer makes an alert set on 1 hour check the indicator's 5-minute values: it keeps checking its own interval in the background. A Python script's alert, which only the chart can run, pauses until the chart is back on its interval, and says so. Thanks to the reporter of issue #52.
