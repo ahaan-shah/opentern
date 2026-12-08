@@ -1763,6 +1763,9 @@ msgstr "Ciano"
 msgid "Cyan list"
 msgstr "Lista ciano"
 
+msgid "C|ohlc"
+msgstr ""
+
 msgid "DAYS"
 msgstr "DIAS"
 
@@ -2785,6 +2788,9 @@ msgstr "Hyperliquid não tem barras de {0}"
 msgid "Hyperliquid's perpetuals, and its gold, oil, forex, index and stock markets. Type HYPERLIQUID: in the symbol search to see them all."
 msgstr "Os perpétuos da Hyperliquid e os mercados de ouro, petróleo, câmbio, índices e ações dela. Digite HYPERLIQUID: na busca de símbolos para ver todos."
 
+msgid "H|ohlc"
+msgstr ""
+
 #, message
 msgid "IBKR doesn't know {0}."
 msgstr "A IBKR não conhece {0}."
@@ -3389,6 +3395,9 @@ msgstr "Mínima"
 
 msgid "Lunar New Year"
 msgstr "Ano Novo Lunar"
+
+msgid "L|ohlc"
+msgstr ""
 
 msgid "MA"
 msgstr ""
@@ -4480,6 +4489,9 @@ msgstr "Sobrevendido"
 
 msgid "Overview"
 msgstr "Visão geral"
+
+msgid "O|ohlc"
+msgstr ""
 
 msgid "P&L, worst 5%"
 msgstr "L&P, pior 5%"

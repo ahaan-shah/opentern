@@ -1763,6 +1763,9 @@ msgstr "Голубой"
 msgid "Cyan list"
 msgstr "Голубой список"
 
+msgid "C|ohlc"
+msgstr ""
+
 msgid "DAYS"
 msgstr "ДНИ"
 
@@ -2785,6 +2788,9 @@ msgstr "У Hyperliquid нет баров {0}"
 msgid "Hyperliquid's perpetuals, and its gold, oil, forex, index and stock markets. Type HYPERLIQUID: in the symbol search to see them all."
 msgstr "Бессрочные фьючерсы Hyperliquid, а также рынки золота, нефти, валют, индексов и акций. Введите HYPERLIQUID: в поиске символа, чтобы увидеть все."
 
+msgid "H|ohlc"
+msgstr ""
+
 #, message
 msgid "IBKR doesn't know {0}."
 msgstr "IBKR не знает {0}."
@@ -3389,6 +3395,9 @@ msgstr "Минимум"
 
 msgid "Lunar New Year"
 msgstr "Лунный Новый год"
+
+msgid "L|ohlc"
+msgstr ""
 
 msgid "MA"
 msgstr ""
@@ -4480,6 +4489,9 @@ msgstr "Перепроданность"
 
 msgid "Overview"
 msgstr "Обзор"
+
+msgid "O|ohlc"
+msgstr ""
 
 msgid "P&L, worst 5%"
 msgstr "P&L, худшие 5%"

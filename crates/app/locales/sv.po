@@ -1763,6 +1763,9 @@ msgstr "Cyan"
 msgid "Cyan list"
 msgstr "Cyan lista"
 
+msgid "C|ohlc"
+msgstr ""
+
 msgid "DAYS"
 msgstr "DAGAR"
 
@@ -2785,6 +2788,9 @@ msgstr "Hyperliquid har inga {0}-staplar"
 msgid "Hyperliquid's perpetuals, and its gold, oil, forex, index and stock markets. Type HYPERLIQUID: in the symbol search to see them all."
 msgstr "Hyperliquids perpetuals och dess marknader för guld, olja, valutor, index och aktier. Skriv HYPERLIQUID: i symbolsökningen för att se alla."
 
+msgid "H|ohlc"
+msgstr ""
+
 #, message
 msgid "IBKR doesn't know {0}."
 msgstr "IBKR känner inte till {0}."
@@ -3389,6 +3395,9 @@ msgstr "Lägsta"
 
 msgid "Lunar New Year"
 msgstr "Månnyår"
+
+msgid "L|ohlc"
+msgstr ""
 
 msgid "MA"
 msgstr ""
@@ -4480,6 +4489,9 @@ msgstr "Översålt"
 
 msgid "Overview"
 msgstr "Översikt"
+
+msgid "O|ohlc"
+msgstr ""
 
 msgid "P&L, worst 5%"
 msgstr "Resultat, sämsta 5 %"

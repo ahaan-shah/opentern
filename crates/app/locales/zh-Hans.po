@@ -1763,6 +1763,9 @@ msgstr "青色"
 msgid "Cyan list"
 msgstr "青色列表"
 
+msgid "C|ohlc"
+msgstr "收="
+
 msgid "DAYS"
 msgstr "天"
 
@@ -2785,6 +2788,9 @@ msgstr "Hyperliquid 没有 {0} K 线"
 msgid "Hyperliquid's perpetuals, and its gold, oil, forex, index and stock markets. Type HYPERLIQUID: in the symbol search to see them all."
 msgstr "Hyperliquid 的永续合约，以及它的黄金、原油、外汇、指数和股票市场。在品种搜索中输入 HYPERLIQUID: 即可全部查看。"
 
+msgid "H|ohlc"
+msgstr "高="
+
 #, message
 msgid "IBKR doesn't know {0}."
 msgstr "IBKR 找不到 {0}。"
@@ -3389,6 +3395,9 @@ msgstr "最低"
 
 msgid "Lunar New Year"
 msgstr "农历新年"
+
+msgid "L|ohlc"
+msgstr "低="
 
 msgid "MA"
 msgstr ""
@@ -4480,6 +4489,9 @@ msgstr "超卖"
 
 msgid "Overview"
 msgstr "概览"
+
+msgid "O|ohlc"
+msgstr "开="
 
 msgid "P&L, worst 5%"
 msgstr "盈亏（最差 5%）"

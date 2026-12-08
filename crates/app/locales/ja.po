@@ -1763,6 +1763,9 @@ msgstr "シアン"
 msgid "Cyan list"
 msgstr "シアンのリスト"
 
+msgid "C|ohlc"
+msgstr ""
+
 msgid "DAYS"
 msgstr "日"
 
@@ -2785,6 +2788,9 @@ msgstr "Hyperliquidに{0}足はありません"
 msgid "Hyperliquid's perpetuals, and its gold, oil, forex, index and stock markets. Type HYPERLIQUID: in the symbol search to see them all."
 msgstr "Hyperliquid の無期限先物に加え、金・原油・為替・指数・株式の市場も。銘柄検索で HYPERLIQUID: と入力するとすべて表示されます。"
 
+msgid "H|ohlc"
+msgstr ""
+
 #, message
 msgid "IBKR doesn't know {0}."
 msgstr "IBKRに{0}はありません。"
@@ -3389,6 +3395,9 @@ msgstr "安値"
 
 msgid "Lunar New Year"
 msgstr "旧正月"
+
+msgid "L|ohlc"
+msgstr ""
 
 msgid "MA"
 msgstr ""
@@ -4480,6 +4489,9 @@ msgstr "売られすぎ"
 
 msgid "Overview"
 msgstr "概要"
+
+msgid "O|ohlc"
+msgstr ""
 
 msgid "P&L, worst 5%"
 msgstr "損益 (ワースト5%)"

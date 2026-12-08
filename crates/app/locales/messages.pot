@@ -1763,6 +1763,9 @@ msgstr ""
 msgid "Cyan list"
 msgstr ""
 
+msgid "C|ohlc"
+msgstr ""
+
 msgid "DAYS"
 msgstr ""
 
@@ -2785,6 +2788,9 @@ msgstr ""
 msgid "Hyperliquid's perpetuals, and its gold, oil, forex, index and stock markets. Type HYPERLIQUID: in the symbol search to see them all."
 msgstr ""
 
+msgid "H|ohlc"
+msgstr ""
+
 #, message
 msgid "IBKR doesn't know {0}."
 msgstr ""
@@ -3388,6 +3394,9 @@ msgid "Low|price"
 msgstr ""
 
 msgid "Lunar New Year"
+msgstr ""
+
+msgid "L|ohlc"
 msgstr ""
 
 msgid "MA"
@@ -4479,6 +4488,9 @@ msgid "Oversold"
 msgstr ""
 
 msgid "Overview"
+msgstr ""
+
+msgid "O|ohlc"
 msgstr ""
 
 msgid "P&L, worst 5%"
