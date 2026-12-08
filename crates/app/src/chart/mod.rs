@@ -172,6 +172,14 @@ pub struct StudyView {
 }
 
 impl StudyView {
+    pub fn value_format(&self) -> opentern_series::study::Format {
+        if self.meta().id == "volume" && self.inst.inputs.bool("chinese_units") {
+            opentern_series::study::Format::ChineseVolume
+        } else {
+            self.meta().format
+        }
+    }
+
     pub fn meta(&self) -> &'static Meta {
         self.inst.meta
     }
@@ -196,6 +204,9 @@ impl StudyView {
 
     /// "RSI 14 close 14": the legend title.
     pub fn title(&self, with_inputs: bool) -> String {
+        if self.meta().id == "volume" && self.inst.inputs.bool("turnover") {
+            return crate::i18n::tr("Turnover").to_string();
+        }
         let s = self.inst.inputs.summary(self.meta());
         if with_inputs && !s.is_empty() {
             format!("{} {s}", self.meta().short)
@@ -1193,6 +1204,9 @@ impl Chart {
     /// The legend's name for a study, a linked source named by the study
     /// and plot it reads ("RSI 14 EMA: EMA").
     pub fn study_title(&self, s: &StudyView, with_inputs: bool) -> String {
+        if s.meta().id == "volume" && s.inst.inputs.bool("turnover") {
+            return format!("{} · {}", crate::i18n::tr("Turnover"), self.symbol.currency);
+        }
         if !with_inputs {
             return s.title(false);
         }
@@ -2030,6 +2044,7 @@ mod tests {
                     high: c + 1.0,
                     low: c - 1.0,
                     close: c,
+                    quote_volume: None,
                     volume: 10.0,
                 }
             })
@@ -2697,6 +2712,7 @@ mod tests {
             high: 1.0,
             low: 1.0,
             close: 1.0,
+            quote_volume: None,
             volume: 1.0,
         };
         let open = |id: &str, tf: &str, bars: Vec<Bar>| {

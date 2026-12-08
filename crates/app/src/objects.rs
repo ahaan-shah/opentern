@@ -205,10 +205,11 @@ impl App {
                     .plot_source(pi, i, c.bars.len())
                     .and_then(|src| s.inst.out.plots[pi].get(src).copied())
                     .unwrap_or(f64::NAN);
-                let text = match s.inst.plot_spec(pi).format(s.meta().format) {
+                let text = match s.inst.plot_spec(pi).format(s.value_format()) {
                     Format::Price => format::price(v, prec),
                     Format::Fixed(d) => format::price(v, d as usize),
                     Format::Percent(d) => format::plot_percent(v, d as usize),
+                    Format::ChineseVolume => format::chinese_quantity(v),
                     Format::Volume => format::compact_for(v, &c.symbol),
                 };
                 row(ui, crate::i18n::of_study(s.meta(), spec.title), text);

@@ -138,6 +138,12 @@ impl Cache {
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
         conn.execute_batch(SCHEMA)?;
+        let has_quote_volume = conn
+            .prepare("SELECT 1 FROM pragma_table_info('bars') WHERE name = 'qv'")?
+            .exists([])?;
+        if !has_quote_volume {
+            conn.execute_batch("ALTER TABLE bars ADD COLUMN qv REAL")?;
+        }
         // Added later: the symbol's minimum quantity (lot step).
         let has_lot: bool = conn
             .prepare("SELECT 1 FROM pragma_table_info('symbols') WHERE name = 'lot'")?
@@ -247,9 +253,9 @@ impl Cache {
 
     /// The newest `limit` bars, oldest first.
     pub fn last(&self, sym: &str, tf: Timeframe, limit: usize) -> Result<Vec<Bar>> {
-        let mut q = self
-            .conn
-            .prepare_cached("SELECT t, o, h, l, c, v FROM bars WHERE sym = ?1 AND tf = ?2 ORDER BY t DESC LIMIT ?3")?;
+        let mut q = self.conn.prepare_cached(
+            "SELECT t, o, h, l, c, v, qv FROM bars WHERE sym = ?1 AND tf = ?2 ORDER BY t DESC LIMIT ?3",
+        )?;
         let mut bars: Vec<Bar> = q
             .query_map(params![sym, tf.label(), limit as i64], row_bar)?
             .collect::<Result<_>>()?;
@@ -260,7 +266,7 @@ impl Cache {
     /// Up to `limit` bars older than `before`, oldest first.
     pub fn before(&self, sym: &str, tf: Timeframe, before: i64, limit: usize) -> Result<Vec<Bar>> {
         let mut q = self.conn.prepare_cached(
-            "SELECT t, o, h, l, c, v FROM bars WHERE sym = ?1 AND tf = ?2 AND t < ?3 ORDER BY t DESC LIMIT ?4",
+            "SELECT t, o, h, l, c, v, qv FROM bars WHERE sym = ?1 AND tf = ?2 AND t < ?3 ORDER BY t DESC LIMIT ?4",
         )?;
         let mut bars: Vec<Bar> = q
             .query_map(params![sym, tf.label(), before, limit as i64], row_bar)?
@@ -273,11 +279,21 @@ impl Cache {
         let tx = self.conn.unchecked_transaction()?;
         {
             let mut q = tx.prepare_cached(
-                "INSERT OR REPLACE INTO bars (sym, tf, t, o, h, l, c, v) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                "INSERT OR REPLACE INTO bars (sym, tf, t, o, h, l, c, v, qv) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             )?;
             let tf = tf.label();
             for b in bars {
-                q.execute(params![sym, tf, b.time, b.open, b.high, b.low, b.close, b.volume])?;
+                q.execute(params![
+                    sym,
+                    tf,
+                    b.time,
+                    b.open,
+                    b.high,
+                    b.low,
+                    b.close,
+                    b.volume,
+                    b.quote_volume
+                ])?;
             }
         }
         tx.commit()
@@ -360,6 +376,7 @@ fn row_bar(r: &rusqlite::Row) -> rusqlite::Result<Bar> {
         high: r.get(2)?,
         low: r.get(3)?,
         close: r.get(4)?,
+        quote_volume: r.get(6)?,
         volume: r.get(5)?,
     })
 }
@@ -390,6 +407,24 @@ mod open_race_tests {
 mod tests {
     use super::*;
 
+    #[test]
+    fn exact_turnover_survives_cache_roundtrip() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = Cache::open(dir.path()).unwrap();
+        let tf = Timeframe::parse("1m").unwrap();
+        let bar = Bar {
+            time: 1,
+            open: 1.0,
+            high: 4.0,
+            low: 1.0,
+            close: 3.0,
+            volume: 10.0,
+            quote_volume: Some(21.5),
+        };
+        cache.save("BINANCE:TESTUSDT", tf, &[bar]).unwrap();
+        assert_eq!(cache.last("BINANCE:TESTUSDT", tf, 10).unwrap(), vec![bar]);
+    }
+
     /// Once: US stocks' regular-hours series lose bars outside the session
     /// (Alpaca kept them); `#ext` series and crypto keep theirs.
     #[test]
@@ -403,6 +438,7 @@ mod tests {
             high: 1.0,
             low: 1.0,
             close: 1.0,
+            quote_volume: None,
             volume: 1.0,
         };
         // Monday 30 Nov 2026: 13:00Z is pre-market, 15:00Z regular.
@@ -438,6 +474,7 @@ mod tests {
                 high: 2.0,
                 low: 0.5,
                 close: 1.5,
+                quote_volume: None,
                 volume: 3.0,
             })
             .collect();
@@ -463,6 +500,7 @@ mod tests {
                 high: 2.0,
                 low: 0.5,
                 close: 1.5,
+                quote_volume: None,
                 volume: 3.0,
             })
             .collect();
@@ -495,6 +533,7 @@ mod tests {
             high: if flat { 1.0 } else { 2.0 },
             low: if flat { 1.0 } else { 0.5 },
             close: 1.0,
+            quote_volume: None,
             volume: if flat { 0.0 } else { 5.0 },
         };
         let close = 1_794_430_800_000; // 11 Nov 2026 21:00 UTC, NYSE's close
@@ -548,6 +587,7 @@ mod tests {
                 high: 2.0,
                 low: 0.5,
                 close: i as f64,
+                quote_volume: None,
                 volume: 1.0,
             })
             .collect();

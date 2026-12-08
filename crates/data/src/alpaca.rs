@@ -164,6 +164,7 @@ pub(crate) fn parse_bars(v: &serde_json::Value, daily: bool, tz: &jiff::tz::Time
                 high: b["h"].as_f64()?,
                 low: b["l"].as_f64()?,
                 close: b["c"].as_f64()?,
+                quote_volume: None,
                 volume: b["v"].as_f64()?,
             })
         })
@@ -280,6 +281,7 @@ mod tests {
             high: 1.0,
             low: 1.0,
             close: 1.0,
+            quote_volume: None,
             volume: 1.0,
         };
         // Pages of 2 regular-hours bars each (the rest filtered out),

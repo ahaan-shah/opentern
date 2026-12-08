@@ -61,6 +61,7 @@ pub(crate) fn parse_ohlc(v: &serde_json::Value) -> Result<Vec<Bar>> {
                 high: num(r.get(2)?)?,
                 low: num(r.get(3)?)?,
                 close: num(r.get(4)?)?,
+                quote_volume: None,
                 volume: num(r.get(6)?)?,
             })
         })
@@ -82,6 +83,7 @@ pub(crate) fn parse_ws(v: &serde_json::Value) -> Vec<Bar> {
                         high: num(&k["high"])?,
                         low: num(&k["low"])?,
                         close: num(&k["close"])?,
+                        quote_volume: None,
                         volume: num(&k["volume"])?,
                     })
                 })

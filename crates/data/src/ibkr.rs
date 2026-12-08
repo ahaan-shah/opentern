@@ -75,6 +75,7 @@ pub(crate) fn parse_history(v: &serde_json::Value, daily: bool, tz: &jiff::tz::T
                 high: b["h"].as_f64()?,
                 low: b["l"].as_f64()?,
                 close: b["c"].as_f64()?,
+                quote_volume: None,
                 volume: b["v"].as_f64().unwrap_or(0.0),
             })
         })

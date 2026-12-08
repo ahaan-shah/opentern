@@ -177,6 +177,12 @@ of pills can still be dragged by the margins.
 - The price pane's legend ends in a faint caret button (`legend_toggle`) that
   folds its indicator and compare rows away (`Chart::legend_collapsed`, saved
   in `ChartState`); the symbol's row stays. Lower panes don't fold.
+- Volume Inputs offer independent exchange-turnover and Chinese quantity
+  toggles (both off by default). Turnover and its SMA use exact quote amounts
+  from Binance/Bybit candles, never price × volume; missing amounts stay NA.
+  Chinese formatting uses plain numbers below 10,000, then 万 and 亿.
+  Cache migration adds a nullable column without deleting historical bars;
+  existing cached bars lack amounts until downloaded again.
 - A pane's legend is clipped to its pane and shows the rows that fit; the
   last becomes "N more" (names in its tooltip; a click opens the Object
   tree). There's no cap on indicators (TradingView caps them by plan).

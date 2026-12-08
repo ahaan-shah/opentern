@@ -387,6 +387,7 @@ pub(crate) mod tests {
                     high: c + 1.0,
                     low: c - 1.0,
                     close: c,
+                    quote_volume: None,
                     volume: 1000.0,
                 }
             })

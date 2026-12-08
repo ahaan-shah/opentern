@@ -67,6 +67,7 @@ impl BarBuilder {
                     high: price,
                     low: price,
                     close: price,
+                    quote_volume: None,
                     volume: size,
                 })
             }
@@ -128,6 +129,7 @@ mod tests {
             high: 1.0,
             low: 1.0,
             close: 1.0,
+            quote_volume: None,
             volume: 1.0,
         };
         let mut b = BarBuilder::new(Timeframe::new(1, Unit::Hour), ny.clone(), Some(last));

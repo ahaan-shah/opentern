@@ -139,6 +139,7 @@ pub(crate) fn parse_klines(v: &serde_json::Value) -> Result<Vec<Bar>> {
                 high: num(r.get(2)?)?,
                 low: num(r.get(3)?)?,
                 close: num(r.get(4)?)?,
+                quote_volume: r.get(7).and_then(num),
                 volume: num(r.get(5)?)?,
             })
         })
@@ -154,6 +155,7 @@ pub(crate) fn parse_ws_kline(v: &serde_json::Value) -> Option<Bar> {
         high: num(&k["h"])?,
         low: num(&k["l"])?,
         close: num(&k["c"])?,
+        quote_volume: num(&k["q"]),
         volume: num(&k["v"])?,
     })
 }
@@ -405,6 +407,17 @@ pub(crate) fn stream_quotes(pairs: &[String], sink: &mut dyn FnMut(Option<(Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn exact_quote_turnover_is_not_close_times_volume() {
+        let bars = parse_klines(&serde_json::json!([[1, "1", "4", "1", "3", "10", 2, "21.5"]])).unwrap();
+        assert_eq!(bars[0].quote_volume, Some(21.5));
+        assert_ne!(bars[0].quote_volume, Some(bars[0].volume * bars[0].close));
+        let live =
+            parse_ws_kline(&serde_json::json!({"k":{"t":1,"o":"1","h":"4","l":"1","c":"3","v":"10","q":"21.5"}}))
+                .unwrap();
+        assert_eq!(live.quote_volume, Some(21.5));
+    }
 
     #[test]
     fn parses_rest_klines() {

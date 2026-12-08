@@ -12,6 +12,7 @@ fn bar((time, open, high, low, close, volume): (i64, f64, f64, f64, f64, f64)) -
         low,
         close,
         volume,
+        quote_volume: None,
     }
 }
 

@@ -3130,6 +3130,7 @@ mod tests {
                 high: 2.0,
                 low: 0.5,
                 close: 1.5,
+                quote_volume: None,
                 volume: 1.0,
             })
             .collect()
@@ -3513,6 +3514,7 @@ mod tests {
                 high: 9.0,
                 low: 0.0,
                 close: 1.0 + i as f64 * 0.5,
+                quote_volume: None,
                 volume: 1.0,
             })
             .collect();

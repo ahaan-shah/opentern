@@ -30,6 +30,7 @@ pub fn ha_bar(prev: Option<&Bar>, b: &Bar) -> Bar {
         high: b.high.max(open).max(close),
         low: b.low.min(open).min(close),
         close,
+        quote_volume: b.quote_volume,
         volume: b.volume,
     }
 }
@@ -77,6 +78,7 @@ fn brick(time: i64, open: f64, close: f64, volume: f64) -> Bar {
         low: open.min(close),
         close,
         volume,
+        quote_volume: None,
     }
 }
 
@@ -246,6 +248,7 @@ pub fn point_figure(raw: &[Bar], size: f64, reversal: usize) -> Vec<Bar> {
                             let vol = last.volume + b.volume;
                             *last = Bar {
                                 time: last.time,
+                                quote_volume: None,
                                 volume: vol,
                                 ..bar
                             };
@@ -276,6 +279,7 @@ mod tests {
                 high: c,
                 low: c,
                 close: c,
+                quote_volume: None,
                 volume: 1.0,
             })
             .collect()
@@ -290,6 +294,7 @@ mod tests {
                 high: 12.0,
                 low: 9.0,
                 close: 11.0,
+                quote_volume: None,
                 volume: 1.0,
             },
             Bar {
@@ -298,6 +303,7 @@ mod tests {
                 high: 13.0,
                 low: 10.0,
                 close: 12.0,
+                quote_volume: None,
                 volume: 1.0,
             },
         ];
@@ -329,6 +335,7 @@ mod tests {
                 high: 11.0,
                 low: 10.0,
                 close: 11.0,
+                quote_volume: None,
                 volume: 1.0,
             },
             Bar {
@@ -337,6 +344,7 @@ mod tests {
                 high: 12.0,
                 low: 11.0,
                 close: 12.0,
+                quote_volume: None,
                 volume: 1.0,
             },
             Bar {
@@ -345,6 +353,7 @@ mod tests {
                 high: 13.0,
                 low: 12.0,
                 close: 13.0,
+                quote_volume: None,
                 volume: 1.0,
             },
             // Inside the last three lines' range: nothing.
@@ -354,6 +363,7 @@ mod tests {
                 high: 13.0,
                 low: 10.5,
                 close: 10.5,
+                quote_volume: None,
                 volume: 1.0,
             },
             // Below all three: a down line from the last line's bottom.
@@ -363,6 +373,7 @@ mod tests {
                 high: 10.5,
                 low: 9.0,
                 close: 9.0,
+                quote_volume: None,
                 volume: 1.0,
             },
         ];

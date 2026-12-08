@@ -1790,6 +1790,7 @@ mod tests {
             high: h,
             low: l,
             close: c,
+            quote_volume: None,
             volume: 1.0,
         }
     }

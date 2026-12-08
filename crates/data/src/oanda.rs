@@ -75,6 +75,7 @@ pub(crate) fn parse_candles(v: &serde_json::Value) -> Result<Vec<Bar>> {
                 high: num(&m["h"])?,
                 low: num(&m["l"])?,
                 close: num(&m["c"])?,
+                quote_volume: None,
                 volume: c["volume"].as_f64().unwrap_or(0.0),
             })
         })

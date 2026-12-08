@@ -245,10 +245,33 @@ mod tests {
                     high: o.max(c) + 0.5 + (x * 1.3).sin().abs(),
                     low: o.min(c) - 0.5 - (x * 0.9).cos().abs(),
                     close: c,
+                    quote_volume: None,
                     volume: 1000.0 + (x * 0.5).sin().abs() * 500.0,
                 }
             })
             .collect()
+    }
+
+    #[test]
+    fn volume_turnover_and_average_use_exact_amounts_and_keep_missing_values() {
+        let m = all().iter().find(|m| m.id == "volume").unwrap();
+        let mut b = bars(4);
+        for (bar, amount) in b.iter_mut().zip([Some(11.0), Some(21.0), None, Some(41.0)]) {
+            bar.quote_volume = amount;
+        }
+        let mut inputs = m.default_inputs();
+        inputs.values.insert("ma_length".into(), Value::Int(2));
+        inputs.values.insert("turnover".into(), Value::Bool(true));
+        let mut study = Instance::new(m, &inputs);
+        study.recompute(&b, &[true; 4], Timeframe::parse("1h").unwrap());
+        assert_eq!(study.out.plots[0][0], 11.0);
+        assert_eq!(study.out.plots[1][1], 16.0);
+        assert!(study.out.plots[0][2].is_nan());
+        assert!(study.out.plots[1][2].is_nan());
+        inputs.values.insert("turnover".into(), Value::Bool(false));
+        let mut original = Instance::new(m, &inputs);
+        original.recompute(&b, &[true; 4], Timeframe::parse("1h").unwrap());
+        assert_eq!(original.out.plots[0][0], b[0].volume);
     }
 
     #[test]

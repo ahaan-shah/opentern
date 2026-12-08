@@ -20,6 +20,7 @@ fn bar(time: i64, x: f64) -> Bar {
         high: x + 1.0,
         low: x - 1.0,
         close: x,
+        quote_volume: None,
         volume: 10.0,
     }
 }
@@ -353,6 +354,7 @@ fn fours(b: &[Bar]) -> Vec<Bar> {
             high: c.iter().map(|x| x.high).fold(f64::MIN, f64::max),
             low: c.iter().map(|x| x.low).fold(f64::MAX, f64::min),
             close: c[c.len() - 1].close,
+            quote_volume: None,
             volume: c.iter().map(|x| x.volume).sum(),
         })
         .collect()
@@ -514,6 +516,7 @@ fn sec_vwap_resets_by_its_own_sessions() {
             high: c.iter().map(|x| x.high).fold(f64::MIN, f64::max),
             low: c.iter().map(|x| x.low).fold(f64::MAX, f64::min),
             close: c[3].close,
+            quote_volume: None,
             volume: c.iter().map(|x| x.volume).sum(),
         })
         .collect();
@@ -576,6 +579,7 @@ fn walk(b: &[Bar]) -> Vec<Bar> {
                 high: open.max(close) * (1.0 + up),
                 low: open.min(close) * (1.0 - down),
                 close,
+                quote_volume: None,
                 volume: if rnd() < 0.02 { 0.0 } else { (rnd() * 1000.0).round() },
             }
         })
@@ -2030,6 +2034,7 @@ fn fills(head: &str, body: &str, b: &[(f64, f64, f64, f64)]) -> opentern_engine:
             high: x.1,
             low: x.2,
             close: x.3,
+            quote_volume: None,
             volume: 1.0,
         })
         .collect();
@@ -2160,6 +2165,7 @@ fn the_bar_magnifier_fills_along_lower_timeframe_bars() {
         high: h,
         low: l,
         close: c,
+        quote_volume: None,
         volume: 1.0,
     };
     let chart = [
@@ -2175,6 +2181,7 @@ fn the_bar_magnifier_fills_along_lower_timeframe_bars() {
         high: h,
         low: l,
         close: c,
+        quote_volume: None,
         volume: 1.0,
     };
     let mut lower: Vec<Bar> = (0..24).map(|i| tenth(i, 100.0, 100.0, 100.0, 100.0)).collect();
