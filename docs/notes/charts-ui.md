@@ -180,8 +180,8 @@ of pills can still be dragged by the margins.
 - **Narrow panes** (PR #57, reworked): the symbol's row is measured, never
   cut. After the title come groups of cells (funding; O H L C; change and
   volume), placed by `title_block` one step at a time: beside the title
-  (the values only all together), then under it lined up with the title's
-  text (whole groups to a row), then two columns shared by every group
+  (the values only all together), then under it from the legend's left
+  edge, like the rows below (whole groups to a row), then two columns shared by every group
   (O H / L C / change and volume line up), then one cell to a row. A
   title with no room loses its exchange. Indicator values do the same
   (`study_values`): beside the name while they all fit, else together

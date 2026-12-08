@@ -4183,8 +4183,8 @@ fn legend(
             // After the title: a perpetual's funding, then the bar's values.
             // Each is a group of cells (a label and its value); the values'
             // groups are O H L C, then the change and volume. They sit on the
-            // title's row while there's room, else under the title, aligned
-            // with its text (`title_block`).
+            // title's row while there's room, else under the title, from the
+            // legend's left edge like the rows below (`title_block`).
             let mut groups: Vec<Vec<LegendCell>> = Vec::new();
             let mut funding_tip = false;
             if let Some((rate, next)) = chart.funding_now() {
@@ -4255,7 +4255,7 @@ fn legend(
                 .iter()
                 .map(|g| g.iter().map(LegendCell::width).collect())
                 .collect();
-            let places = title_block(&widths, first_value, xx, tpos.x, g.rect.right() - 6.0);
+            let places = title_block(&widths, first_value, xx, pos.x, g.rect.right() - 6.0);
             let row_y = |row: usize| {
                 if row == 0 {
                     pos.y
@@ -4784,7 +4784,7 @@ mod tests {
         // Funding fits, the values don't: they go under, all on one row.
         let p = title_block(&groups, 1, 200.0, 30.0, 560.0);
         assert_eq!(rows(&p), vec![vec![0], vec![1; 4], vec![1, 1]]);
-        assert_eq!(p[1][0].1, 30.0, "lined up with the title's text");
+        assert_eq!(p[1][0].1, 30.0, "from the legend's left edge");
         // Narrower: O H L C on a row, change and volume on the next.
         let p = title_block(&groups, 1, 200.0, 30.0, 340.0);
         assert_eq!(rows(&p), vec![vec![1], vec![2; 4], vec![3, 3]]);
