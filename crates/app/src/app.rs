@@ -3115,6 +3115,8 @@ impl eframe::App for App {
     }
 
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        #[cfg(windows)]
+        crate::win::cloak_until_painted(ctx, _frame);
         // Crash shield, as for frames.
         crate::diag::frame_begin();
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.run_logic(ctx)));
