@@ -1338,6 +1338,9 @@ msgstr "पोज़िशन मार्केट पर बंद करे�
 msgid "Close workspace"
 msgstr "वर्कस्पेस बंद करें"
 
+msgid "Close="
+msgstr ""
+
 msgid "Closed"
 msgstr "बंद"
 
@@ -2685,6 +2688,9 @@ msgstr "अधिक"
 msgid "High-low"
 msgstr "उच्च-निम्न"
 
+msgid "High="
+msgstr ""
+
 msgid "Highlight big orders"
 msgstr "बड़े ऑर्डर उभारें"
 
@@ -3344,6 +3350,9 @@ msgstr "लॉट साइज़"
 
 msgid "Low"
 msgstr "कम"
+
+msgid "Low="
+msgstr ""
 
 msgid "Lower"
 msgstr "निचला"
@@ -4325,6 +4334,9 @@ msgstr "{0} एडिटर में खोलें"
 
 msgid "Open, high, low and close values"
 msgstr "खुला, उच्च, निम्न और बंद मान"
+
+msgid "Open="
+msgstr ""
 
 msgid "Opened Order flow"
 msgstr "ऑर्डर फ़्लो खोला"

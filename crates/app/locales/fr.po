@@ -1338,6 +1338,9 @@ msgstr "Clôturer la position au marché"
 msgid "Close workspace"
 msgstr "Fermer l’espace"
 
+msgid "Close="
+msgstr ""
+
 msgid "Closed"
 msgstr "Fermé"
 
@@ -2685,6 +2688,9 @@ msgstr "Élevé"
 msgid "High-low"
 msgstr "Haut-bas"
 
+msgid "High="
+msgstr ""
+
 msgid "Highlight big orders"
 msgstr "Mettre en avant les gros ordres"
 
@@ -3344,6 +3350,9 @@ msgstr "Taille du lot"
 
 msgid "Low"
 msgstr "Faible"
+
+msgid "Low="
+msgstr ""
 
 msgid "Lower"
 msgstr "Inférieure"
@@ -4325,6 +4334,9 @@ msgstr "Ouvrir {0} dans l'éditeur"
 
 msgid "Open, high, low and close values"
 msgstr "Valeurs d'ouverture, haut, bas et clôture"
+
+msgid "Open="
+msgstr ""
 
 msgid "Opened Order flow"
 msgstr "A ouvert le flux d’ordres"

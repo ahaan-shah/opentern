@@ -1338,6 +1338,9 @@ msgstr "Stäng positionen till marknadspris"
 msgid "Close workspace"
 msgstr "Stäng arbetsyta"
 
+msgid "Close="
+msgstr ""
+
 msgid "Closed"
 msgstr "Stängd"
 
@@ -2685,6 +2688,9 @@ msgstr "Hög"
 msgid "High-low"
 msgstr "Högsta-lägsta"
 
+msgid "High="
+msgstr ""
+
 msgid "Highlight big orders"
 msgstr "Markera stora ordrar"
 
@@ -3344,6 +3350,9 @@ msgstr "Lotstorlek"
 
 msgid "Low"
 msgstr "Låg"
+
+msgid "Low="
+msgstr ""
 
 msgid "Lower"
 msgstr "Nedre"
@@ -4325,6 +4334,9 @@ msgstr "Öppna {0} i redigeraren"
 
 msgid "Open, high, low and close values"
 msgstr "Öppnings-, högsta, lägsta och stängningsvärden"
+
+msgid "Open="
+msgstr ""
 
 msgid "Opened Order flow"
 msgstr "Öppnade orderflöde"

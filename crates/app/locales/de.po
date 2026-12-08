@@ -1338,6 +1338,9 @@ msgstr "Position zum Marktpreis schließen"
 msgid "Close workspace"
 msgstr "Arbeitsbereich schließen"
 
+msgid "Close="
+msgstr ""
+
 msgid "Closed"
 msgstr "Geschlossen"
 
@@ -2685,6 +2688,9 @@ msgstr "Hoch"
 msgid "High-low"
 msgstr "Hoch-Tief"
 
+msgid "High="
+msgstr ""
+
 msgid "Highlight big orders"
 msgstr "Große Orders hervorheben"
 
@@ -3344,6 +3350,9 @@ msgstr "Losgröße"
 
 msgid "Low"
 msgstr "Niedrig"
+
+msgid "Low="
+msgstr ""
 
 msgid "Lower"
 msgstr "Untere"
@@ -4325,6 +4334,9 @@ msgstr "{0} im Editor öffnen"
 
 msgid "Open, high, low and close values"
 msgstr "Eröffnungs-, Hoch-, Tief- und Schlusswerte"
+
+msgid "Open="
+msgstr ""
 
 msgid "Opened Order flow"
 msgstr "Orderflow geöffnet"

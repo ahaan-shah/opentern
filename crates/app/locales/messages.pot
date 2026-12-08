@@ -1338,6 +1338,9 @@ msgstr ""
 msgid "Close workspace"
 msgstr ""
 
+msgid "Close="
+msgstr ""
+
 msgid "Closed"
 msgstr ""
 
@@ -2685,6 +2688,9 @@ msgstr ""
 msgid "High-low"
 msgstr ""
 
+msgid "High="
+msgstr ""
+
 msgid "Highlight big orders"
 msgstr ""
 
@@ -3343,6 +3349,9 @@ msgid "Lot size"
 msgstr ""
 
 msgid "Low"
+msgstr ""
+
+msgid "Low="
 msgstr ""
 
 msgid "Lower"
@@ -4324,6 +4333,9 @@ msgid "Open {0} in the editor"
 msgstr ""
 
 msgid "Open, high, low and close values"
+msgstr ""
+
+msgid "Open="
 msgstr ""
 
 msgid "Opened Order flow"

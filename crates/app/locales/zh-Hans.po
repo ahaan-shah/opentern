@@ -1338,6 +1338,9 @@ msgstr "按市价平仓"
 msgid "Close workspace"
 msgstr "关闭工作区"
 
+msgid "Close="
+msgstr "收="
+
 msgid "Closed"
 msgstr "休市"
 
@@ -2685,6 +2688,9 @@ msgstr "高"
 msgid "High-low"
 msgstr "高低图"
 
+msgid "High="
+msgstr "高="
+
 msgid "Highlight big orders"
 msgstr "突出显示大单"
 
@@ -3344,6 +3350,9 @@ msgstr "手数"
 
 msgid "Low"
 msgstr "低"
+
+msgid "Low="
+msgstr "低="
 
 msgid "Lower"
 msgstr "下轨"
@@ -4325,6 +4334,9 @@ msgstr "在编辑器中打开 {0}"
 
 msgid "Open, high, low and close values"
 msgstr "开、高、低、收数值"
+
+msgid "Open="
+msgstr "开="
 
 msgid "Opened Order flow"
 msgstr "已打开订单流"

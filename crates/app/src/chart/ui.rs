@@ -3871,6 +3871,10 @@ const LEGEND_BUTTONS: f32 = 5.0 * (LEGEND_BTN + 2.0);
 const LEGEND_BTN: f32 = 24.0;
 const STUDY_ROW: f32 = 24.0;
 
+fn legend_wraps(left: f32, x: f32, width: f32, right: f32) -> bool {
+    x > left && x + width > right
+}
+
 /// A pane (not the main one) whose indicators are all hidden.
 fn pane_folded(chart: &Chart, pane: u64) -> bool {
     let mut studies = chart.studies.iter().filter(|s| s.pane == pane).peekable();
@@ -3938,7 +3942,7 @@ fn legend(
                 chart.tf.label(),
                 chart.symbol.exchange()
             );
-            let slot = painter.add(egui::Shape::Noop);
+            let mut slot = painter.add(egui::Shape::Noop);
             let tpos = match logos {
                 Some(l) => {
                     l.paint(&painter, t, &chart.symbol, pos + vec2(9.0, 8.5), 9.0);
@@ -4027,6 +4031,27 @@ fn legend(
                 let left = ((next - jiff::Timestamp::now().as_millisecond()) / 60_000).max(0);
                 let col = if rate >= 0.0 { t.pos } else { t.neg };
                 let f = theme::regular(12.0);
+                let funding_width = painter
+                    .layout_no_wrap(
+                        format!(
+                            "{} {:+.4}% {}h {:02}m",
+                            tr("Funding"),
+                            rate * 100.0,
+                            left / 60,
+                            left % 60
+                        ),
+                        f.clone(),
+                        pal.text2,
+                    )
+                    .size()
+                    .x
+                    + 8.0;
+                if legend_wraps(pos.x, xx, funding_width, g.rect.right() - 6.0) {
+                    legend_backing(&painter, slot, pos, xx - 8.0, LEGEND_ROW + 2.0, pal, t, false);
+                    pos.y += LEGEND_ROW + 2.0;
+                    xx = pos.x;
+                    slot = painter.add(egui::Shape::Noop);
+                }
                 let a = painter.text(
                     pos2(xx, pos.y + 1.0),
                     Align2::LEFT_TOP,
@@ -4059,22 +4084,22 @@ fn legend(
                 let b = chart.bars[i];
                 let up = bar_color(chart, i, &b);
                 let vc = c32(if up { st.up_body } else { st.down_body });
-                // A rate's open, high and low are its close: one value.
+                // Measure the entire value group before painting. Keep it together
+                // below the title when it cannot fit beside it, then wrap individual
+                // fields on very narrow panes (never split a label from its value).
+                let mut fields = Vec::new();
                 let values: &[(&str, f64)] = if daily_only {
-                    &[("C", b.close)]
+                    &[(tr("Close="), b.close)]
                 } else {
-                    &[("O", b.open), ("H", b.high), ("L", b.low), ("C", b.close)]
+                    &[
+                        (tr("Open="), b.open),
+                        (tr("High="), b.high),
+                        (tr("Low="), b.low),
+                        (tr("Close="), b.close),
+                    ]
                 };
-                for &(l, v) in values {
-                    let r1 = painter.text(pos2(xx, pos.y + 1.0), Align2::LEFT_TOP, l, font.clone(), pal.text2);
-                    let r2 = painter.text(
-                        pos2(r1.right() + 3.0, pos.y + 1.0),
-                        Align2::LEFT_TOP,
-                        format::price(v, prec),
-                        font.clone(),
-                        vc,
-                    );
-                    xx = r2.right() + 8.0;
+                for &(label, value) in values {
+                    fields.push((label.to_owned(), format::price(value, prec), vc));
                 }
                 if st.show_bar_change {
                     let prev = if i > 0 { chart.bars[i - 1].close } else { b.open };
@@ -4086,18 +4111,39 @@ fn legend(
                     } else {
                         format!("{sign}{} ({})", format::price(ch, prec), format::signed_pct(pct))
                     };
-                    let r = painter.text(pos2(xx, pos.y + 1.0), Align2::LEFT_TOP, text, font.clone(), vc);
-                    xx = r.right() + 8.0;
+                    fields.push((String::new(), text, vc));
                 }
                 if st.show_volume {
-                    let r = painter.text(
-                        pos2(xx, pos.y + 1.0),
-                        Align2::LEFT_TOP,
-                        trf!("Vol {}", format::compact_for(b.volume, &chart.symbol)),
-                        font.clone(),
-                        pal.text2,
-                    );
-                    xx = r.right() + 8.0;
+                    let text = trf!("Vol {}", format::compact_for(b.volume, &chart.symbol));
+                    fields.push((String::new(), text, pal.text2));
+                }
+                let fields: Vec<_> = fields
+                    .into_iter()
+                    .map(|(label, value, color)| {
+                        let label = painter.layout_no_wrap(label, font.clone(), pal.text2);
+                        let value = painter.layout_no_wrap(value, font.clone(), color);
+                        (label, value, color)
+                    })
+                    .collect();
+                let width: f32 = fields.iter().map(|(l, v, _)| l.size().x + v.size().x + 8.0).sum();
+                if legend_wraps(pos.x, xx, width, g.rect.right() - 6.0) {
+                    legend_backing(&painter, slot, pos, xx - 8.0, LEGEND_ROW + 2.0, pal, t, false);
+                    pos.y += LEGEND_ROW + 2.0;
+                    xx = pos.x;
+                    slot = painter.add(egui::Shape::Noop);
+                }
+                for (label, value, color) in fields {
+                    let width = label.size().x + value.size().x;
+                    if legend_wraps(pos.x, xx, width, g.rect.right() - 6.0) {
+                        legend_backing(&painter, slot, pos, xx - 8.0, LEGEND_ROW + 2.0, pal, t, false);
+                        pos.y += LEGEND_ROW + 2.0;
+                        xx = pos.x;
+                        slot = painter.add(egui::Shape::Noop);
+                    }
+                    let label_w = label.size().x;
+                    painter.galley(pos2(xx, pos.y + 1.0), label, pal.text2);
+                    painter.galley(pos2(xx + label_w, pos.y + 1.0), value, color);
+                    xx += width + 8.0;
                 }
             }
             legend_backing(&painter, slot, pos, xx - 8.0, LEGEND_ROW + 2.0, pal, t, false);
@@ -4554,6 +4600,46 @@ mod tests {
     use super::*;
     use opentern_core::{Timeframe, Unit};
     use opentern_series::study::Instance;
+
+    #[test]
+    fn legend_wraps_values_only_when_they_do_not_fit() {
+        assert!(!legend_wraps(10.0, 280.0, 400.0, 900.0));
+        assert!(legend_wraps(10.0, 280.0, 400.0, 600.0));
+        assert!(!legend_wraps(10.0, 10.0, 400.0, 600.0));
+        assert!(legend_wraps(10.0, 210.0, 100.0, 300.0));
+        assert!(!legend_wraps(10.0, 10.0, 400.0, 200.0));
+    }
+
+    #[test]
+    fn status_values_wrap_below_title_and_funding_in_narrow_charts() {
+        let mut d = crate::drive::Driver::new("responsive-status-values");
+        d.wait(|a| !a.chart.bars.is_empty());
+        d.app.chart.style.show_volume = true;
+        d.app.chart.funding = Some((
+            d.app.chart.symbol.id.clone(),
+            -0.007087,
+            jiff::Timestamp::now().as_millisecond() + 3_600_000,
+        ));
+        for width in [1600.0, 1000.0] {
+            d.screen = vec2(width, 640.0);
+            let texts = d.all_texts();
+            let open = texts.iter().find(|(s, _)| s == "Open=").expect("open label").1;
+            let volume = texts
+                .iter()
+                .find(|(s, _)| s.starts_with("Vol "))
+                .expect("volume value")
+                .1;
+            let title = texts
+                .iter()
+                .find(|(s, _)| s.contains(" · ") && s.contains("BINANCE"))
+                .expect("symbol title")
+                .1;
+            assert!(volume.right() <= d.app.chart_ui.main_rect.right(), "volume must fit");
+            if width == 1000.0 {
+                assert!(open.top() > title.top() + 10.0, "values go below the title");
+            }
+        }
+    }
 
     fn execution_marks_bar() -> Bar {
         Bar {

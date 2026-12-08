@@ -1338,6 +1338,9 @@ msgstr "ポジションを成行で決済"
 msgid "Close workspace"
 msgstr "ワークスペースを閉じる"
 
+msgid "Close="
+msgstr ""
+
 msgid "Closed"
 msgstr "休場"
 
@@ -2685,6 +2688,9 @@ msgstr "高"
 msgid "High-low"
 msgstr "高値-安値"
 
+msgid "High="
+msgstr ""
+
 msgid "Highlight big orders"
 msgstr "大口注文を強調"
 
@@ -3344,6 +3350,9 @@ msgstr "ロットサイズ"
 
 msgid "Low"
 msgstr "低"
+
+msgid "Low="
+msgstr ""
 
 msgid "Lower"
 msgstr "下限"
@@ -4325,6 +4334,9 @@ msgstr "{0}をエディターで開く"
 
 msgid "Open, high, low and close values"
 msgstr "始値、高値、安値、終値"
+
+msgid "Open="
+msgstr ""
 
 msgid "Opened Order flow"
 msgstr "オーダーフローを開いた"

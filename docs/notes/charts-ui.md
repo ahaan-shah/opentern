@@ -177,6 +177,9 @@ of pills can still be dragged by the margins.
 - The price pane's legend ends in a faint caret button (`legend_toggle`) that
   folds its indicator and compare rows away (`Chart::legend_collapsed`, saved
   in `ChartState`); the symbol's row stays. Lower panes don't fold.
+- Status fields wrap below the title when they do not fit; narrower panes
+  wrap whole fields, with study rows following the resulting height. Funding
+  can move to its own row. OHLC labels are translated (开=, 高=, 低=, 收=).
 - A pane's legend is clipped to its pane and shows the rows that fit; the
   last becomes "N more" (names in its tooltip; a click opens the Object
   tree). There's no cap on indicators (TradingView caps them by plan).
