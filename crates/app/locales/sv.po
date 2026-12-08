@@ -560,9 +560,6 @@ msgstr "Använde ett labbresultat"
 msgid "Applied to the chart."
 msgstr "Använt i diagrammet."
 
-msgid "Applies to watchlists, buy/sell directions, profit/loss and market statistics. Does not change custom candle or indicator colours."
-msgstr "Gäller bevakningslistor, köp-/säljriktningar, vinst/förlust och marknadsstatistik. Ändrar inte anpassade färger för ljusstaplar eller indikatorer."
-
 msgid "Apply a lab result"
 msgstr "Använd ett labbresultat"
 

@@ -560,9 +560,6 @@ msgstr "ラボの結果を適用しました"
 msgid "Applied to the chart."
 msgstr "チャートに適用しました。"
 
-msgid "Applies to watchlists, buy/sell directions, profit/loss and market statistics. Does not change custom candle or indicator colours."
-msgstr "ウォッチリスト、売買方向、損益、市場統計に適用します。ローソク足やインジケーターのカスタム色は変更しません。"
-
 msgid "Apply a lab result"
 msgstr "ラボの結果を適用"
 

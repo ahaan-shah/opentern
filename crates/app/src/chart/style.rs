@@ -263,10 +263,10 @@ impl Default for ThemeColors {
 }
 
 impl ThemeColors {
-    /// A theme's own look: bars in its up and down colours, the canvas
-    /// following it.
+    /// A theme's own look: bars in its up and down colours (flipped with
+    /// red up), the canvas following it.
     pub fn of(t: &Theme) -> ThemeColors {
-        let (up, down) = (rgba(t.pos), rgba(t.neg));
+        let (up, down) = (rgba(t.up()), rgba(t.down()));
         ThemeColors {
             up_body: up,
             down_body: down,
@@ -424,33 +424,36 @@ impl ChartStyle {
         self.scale_text = c.scale_text;
     }
 
-    /// Makes the colours the app theme `name`'s: the ones set for it
-    /// before, else its own look. Those set for the theme it leaves are
-    /// kept for when it comes back. Colours never set for any theme (the
-    /// defaults, or a chart from before themes kept their own) take the
-    /// theme's look. Returns whether anything changed.
-    pub fn follow_theme(&mut self, name: &str) -> bool {
-        let t = Theme::by_name(name);
+    /// Makes the colours the app theme `t`'s (and its way of up/down
+    /// colours, `Theme::look`): the ones set for it before, else its own
+    /// look. Those set for the look it leaves are kept for when it comes
+    /// back. Colours never set for any theme (the defaults, or a chart from
+    /// before themes kept their own) take the theme's look. Returns whether
+    /// anything changed.
+    pub fn follow_theme(&mut self, t: &Theme) -> bool {
+        let key = t.look();
+        // The theme itself, not one part way through a change of theme.
+        let t = Theme::by_look(&key);
         match self.colors_theme.clone() {
-            Some(n) if n == t.name => false,
+            Some(n) if n == key => false,
             None => {
                 if self.colors() == ChartStyle::default().colors() {
                     self.set_colors(ThemeColors::of(&t));
                 }
-                self.by_theme.remove(t.name);
-                self.colors_theme = Some(t.name.to_string());
+                self.by_theme.remove(&key);
+                self.colors_theme = Some(key);
                 true
             }
             Some(old) => {
                 let now = self.colors();
-                if now == ThemeColors::of(&Theme::by_name(&old)) {
+                if now == ThemeColors::of(&Theme::by_look(&old)) {
                     self.by_theme.remove(&old);
                 } else {
                     self.by_theme.insert(old, now);
                 }
-                let next = self.by_theme.remove(t.name).unwrap_or_else(|| ThemeColors::of(&t));
+                let next = self.by_theme.remove(&key).unwrap_or_else(|| ThemeColors::of(&t));
                 self.set_colors(next);
-                self.colors_theme = Some(t.name.to_string());
+                self.colors_theme = Some(key);
                 true
             }
         }
@@ -902,31 +905,63 @@ mod tests {
     #[test]
     fn colours_are_kept_per_theme() {
         let mut s = ChartStyle::default();
-        assert!(s.follow_theme("Tern Dark"));
+        assert!(s.follow_theme(&Theme::by_name("Tern Dark")));
         let dark = Theme::by_name("Tern Dark");
         assert_eq!(s.up_body, rgba(dark.pos), "the theme's up colour");
-        assert!(!s.follow_theme("Tern Dark"), "nothing to do");
+        assert!(!s.follow_theme(&Theme::by_name("Tern Dark")), "nothing to do");
 
         // Set for the dark theme, then off to a light one and back.
         s.up_body = Rgba::hex(0xFFFFFF);
         s.background = Some(Rgba::hex(0x101820));
-        s.follow_theme("Tern Light");
+        s.follow_theme(&Theme::by_name("Tern Light"));
         let light = Theme::by_name("Tern Light");
         assert_eq!(s.up_body, rgba(light.pos));
         assert_eq!(s.background, None, "the canvas follows the light theme");
         s.down_body = Rgba::hex(0x333333);
-        s.follow_theme("Tern Dark");
+        s.follow_theme(&Theme::by_name("Tern Dark"));
         assert_eq!(s.up_body, Rgba::hex(0xFFFFFF), "the dark look comes back");
         assert_eq!(s.background, Some(Rgba::hex(0x101820)));
-        s.follow_theme("Tern Light");
+        s.follow_theme(&Theme::by_name("Tern Light"));
         assert_eq!(s.down_body, Rgba::hex(0x333333), "and the light one");
 
         // A chart from before: its colours are the current theme's.
         let mut old: ChartStyle = serde_json::from_str(r#"{"up_body":4294967295}"#).unwrap();
-        old.follow_theme("Midnight");
+        old.follow_theme(&Theme::by_name("Midnight"));
         assert_eq!(old.up_body, Rgba(4294967295));
         let back: ChartStyle = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
         assert_eq!(back, s);
+    }
+
+    /// Red up flips a chart's bars like a change of theme: its own look
+    /// flips, and colours set for either way come back with it.
+    #[test]
+    fn red_up_flips_the_bars_and_keeps_custom_colours() {
+        let green = Theme::by_name("Tern Dark");
+        let red = Theme { red_up: true, ..green };
+        assert!(Theme::by_look(&red.look()).red_up);
+        assert!(!Theme::by_look(&green.look()).red_up);
+
+        let mut s = ChartStyle::default();
+        s.follow_theme(&green);
+        assert_eq!((s.up_body, s.down_body), (rgba(green.pos), rgba(green.neg)));
+        assert!(s.follow_theme(&red), "flipping is a change");
+        assert_eq!((s.up_body, s.down_body), (rgba(green.neg), rgba(green.pos)));
+        assert_eq!((s.up_wick, s.baseline_up), (rgba(green.neg), rgba(green.neg)));
+
+        // Custom colours set with red up stay with red up.
+        s.up_body = Rgba::hex(0xFFD700);
+        s.follow_theme(&green);
+        assert_eq!(s.up_body, rgba(green.pos), "green up's own look");
+        s.follow_theme(&red);
+        assert_eq!(s.up_body, Rgba::hex(0xFFD700), "red up's custom colour is back");
+
+        // A chart saved before the setting (keyed by the theme's name) is
+        // green up, and flips the same way.
+        let mut old = ChartStyle::default();
+        old.follow_theme(&green);
+        assert_eq!(old.colors_theme.as_deref(), Some("Tern Dark"));
+        old.follow_theme(&red);
+        assert_eq!(old.up_body, rgba(green.neg));
     }
 
     /// Volume follows the bars' colours until it's given its own.

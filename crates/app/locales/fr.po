@@ -560,9 +560,6 @@ msgstr "Résultat du labo appliqué"
 msgid "Applied to the chart."
 msgstr "Appliqué au graphique."
 
-msgid "Applies to watchlists, buy/sell directions, profit/loss and market statistics. Does not change custom candle or indicator colours."
-msgstr "S’applique aux listes de suivi, aux directions achat/vente, aux profits/pertes et aux statistiques du marché. Ne modifie pas les couleurs personnalisées des bougies ou indicateurs."
-
 msgid "Apply a lab result"
 msgstr "Appliquer un résultat du labo"
 

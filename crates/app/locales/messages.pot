@@ -560,9 +560,6 @@ msgstr ""
 msgid "Applied to the chart."
 msgstr ""
 
-msgid "Applies to watchlists, buy/sell directions, profit/loss and market statistics. Does not change custom candle or indicator colours."
-msgstr ""
-
 msgid "Apply a lab result"
 msgstr ""
 

@@ -560,9 +560,6 @@ msgstr "已应用实验室结果"
 msgid "Applied to the chart."
 msgstr "已应用到图表。"
 
-msgid "Applies to watchlists, buy/sell directions, profit/loss and market statistics. Does not change custom candle or indicator colours."
-msgstr "用于自选列表、买卖方向、盈亏和行情统计。不改变 K 线及指标的自定义颜色。"
-
 msgid "Apply a lab result"
 msgstr "应用实验室结果"
 

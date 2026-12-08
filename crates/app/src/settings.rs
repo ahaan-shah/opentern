@@ -321,6 +321,10 @@ impl App {
         ui.add_space(4.0);
         self.number_settings(ui, t);
         ui.add_space(22.0);
+        crate::dialogs::section(ui, t, tr("Up/down colours"));
+        ui.add_space(4.0);
+        self.direction_settings(ui, t);
+        ui.add_space(22.0);
         crate::dialogs::section(ui, t, tr("Price cache"));
         ui.add_space(4.0);
         self.cache_settings(ui, t);
@@ -633,32 +637,6 @@ impl App {
             self.set_theme(ui.ctx(), name);
         }
         ui.add_space(12.0);
-        ui.add_space(10.0);
-        ui.label(egui::RichText::new(tr("Up/down colours")).font(theme::semibold(13.0)).color(t.text))
-            .on_hover_text(tr("Applies to watchlists, buy/sell directions, profit/loss and market statistics. Does not change custom candle or indicator colours."));
-        ui.add_space(2.0);
-        let saved = self.store.settings().red_up;
-        let mut red_up = saved;
-        crate::widgets::combo("trading-colours")
-            .width(220.0)
-            .selected_text(if red_up {
-                tr("Red up, green down")
-            } else {
-                tr("Green up, red down")
-            })
-            .show_ui(ui, |ui| {
-                crate::widgets::option_value(ui, &mut red_up, false, tr("Green up, red down"));
-                crate::widgets::option_value(ui, &mut red_up, true, tr("Red up, green down"));
-            });
-        if red_up != saved {
-            let mut settings = self.store.settings().clone();
-            settings.red_up = red_up;
-            if let Err(e) = self.store.set_settings(settings) {
-                crate::diag::crumb(format!("couldn't save trading colours: {e}"));
-            }
-            ui.ctx().request_repaint();
-        }
-        ui.add_space(12.0);
         crate::dialogs::section(ui, t, tr("Font"));
         ui.add_space(4.0);
         self.font_picker(ui);
@@ -756,6 +734,21 @@ impl App {
             let _ = self
                 .store
                 .set_value(crate::format::NUMBERS_KEY, &crate::format::numbers_json());
+        }
+    }
+
+    /// Which way up/down colours go: green up (the default) or red up, as
+    /// in China. Charts follow, keeping custom colours for each way
+    /// (`ChartStyle::follow_theme`).
+    fn direction_settings(&mut self, ui: &mut Ui, t: &Theme) {
+        let mut red_up = self.store.settings().red_up;
+        let opts = [(false, tr("Green up, red down")), (true, tr("Red up, green down"))];
+        if crate::widgets::segmented(ui, t, &mut red_up, &opts) {
+            let mut settings = self.store.settings().clone();
+            settings.red_up = red_up;
+            if let Err(e) = self.store.set_settings(settings) {
+                crate::diag::crumb(format!("couldn't save up/down colours: {e}"));
+            }
         }
     }
 

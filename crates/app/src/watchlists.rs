@@ -1139,7 +1139,7 @@ impl App {
                         if inside {
                             let x = Rect::from_center_size(pos2(rect.right() - 12.0, y), vec2(20.0, 20.0));
                             let xr = ui.interact(x, resp.id.with("x"), Sense::click());
-                            let c = motion::with_alpha(motion::lerp_color(t.text3, t.down(), motion::hover(&xr)), hov);
+                            let c = motion::with_alpha(motion::lerp_color(t.text3, t.neg, motion::hover(&xr)), hov);
                             ui.painter()
                                 .text(x.center(), Align2::CENTER_CENTER, ph::X, theme::regular(12.0), c);
                             if xr.clicked() {

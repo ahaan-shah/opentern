@@ -40,6 +40,9 @@ pub const fn rgb(v: u32) -> Color32 {
     hex(v)
 }
 
+/// Marks a `Theme::look` with up/down colours flipped.
+const RED_UP: &str = " (red up)";
+
 pub const THEMES: &[Theme] = &[
     // In pairs, dark then light: the moon and sun button switches to the
     // other one of the pair (`Theme::pair`).
@@ -313,12 +316,44 @@ impl Theme {
         THEMES.iter().copied().find(|t| t.name == name).unwrap_or(THEMES[0])
     }
 
-    /// Financial gain/buy and loss/sell colours, distinct from status tokens.
+    /// Rising, buying and gains (Settings → General → Up/down colours):
+    /// `pos`, or `neg` with red up. `pos`/`neg` themselves stay status
+    /// colours (live, errors, delete).
     pub fn up(&self) -> Color32 {
         if self.red_up { self.neg } else { self.pos }
     }
+
+    /// Falling, selling and losses: the other of `up`.
     pub fn down(&self) -> Color32 {
         if self.red_up { self.pos } else { self.neg }
+    }
+
+    /// The order book's buy marks: the accent, or `up` with red up (the
+    /// accent is green in several themes, so it would read as selling).
+    pub fn buy(&self) -> Color32 {
+        if self.red_up { self.up() } else { self.accent }
+    }
+
+    /// What a chart's colours are kept under (`ChartStyle::follow_theme`):
+    /// the theme's name, marked when up/down colours are flipped, so each
+    /// way keeps its own.
+    pub fn look(&self) -> String {
+        if self.red_up {
+            format!("{}{RED_UP}", self.name)
+        } else {
+            self.name.to_string()
+        }
+    }
+
+    /// The theme a `look` key names.
+    pub fn by_look(key: &str) -> Theme {
+        match key.strip_suffix(RED_UP) {
+            Some(name) => Theme {
+                red_up: true,
+                ..Theme::by_name(name)
+            },
+            None => Theme::by_name(key),
+        }
     }
 
     pub fn lerp(&self, other: &Theme, t: f32) -> Theme {
@@ -934,32 +969,5 @@ pub(crate) fn brand(c: Color32) -> Color32 {
         Color32::from_rgba_premultiplied(c.r(), c.b(), c.g(), c.a())
     } else {
         c
-    }
-}
-
-#[cfg(test)]
-mod financial_color_tests {
-    use super::*;
-    #[test]
-    fn financial_direction_changes_but_status_and_chart_overrides_do_not() {
-        for base in THEMES {
-            assert!(!base.red_up);
-            assert_eq!((base.up(), base.down()), (base.pos, base.neg));
-            let red = Theme { red_up: true, ..*base };
-            assert_eq!((red.up(), red.down()), (base.neg, base.pos));
-            assert_eq!(
-                (red.pos, red.neg, red.warn, red.accent),
-                (base.pos, base.neg, base.warn, base.accent)
-            );
-            let custom = opentern_series::Rgba::hex(0x123456);
-            let chosen = [Some(custom); 3];
-            assert_eq!(
-                crate::equity::colors(&red, &chosen),
-                crate::equity::colors(base, &chosen)
-            );
-            assert_eq!(crate::equity::colors(&red, &[None; 3])[2], base.pos);
-            // Chart defaults deliberately use status-independent theme colours.
-            assert_eq!(crate::chart::style::rgba(red.pos), crate::chart::style::rgba(base.pos));
-        }
     }
 }

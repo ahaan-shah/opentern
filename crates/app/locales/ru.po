@@ -560,9 +560,6 @@ msgstr "Применён результат лаборатории"
 msgid "Applied to the chart."
 msgstr "Применено к графику."
 
-msgid "Applies to watchlists, buy/sell directions, profit/loss and market statistics. Does not change custom candle or indicator colours."
-msgstr "Применяется к спискам наблюдения, направлениям покупки/продажи, прибыли/убытку и рыночной статистике. Не меняет пользовательские цвета свечей и индикаторов."
-
 msgid "Apply a lab result"
 msgstr "Применить результат лаборатории"
 

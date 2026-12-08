@@ -560,9 +560,6 @@ msgstr "लैब का परिणाम लागू किया"
 msgid "Applied to the chart."
 msgstr "चार्ट पर लागू किया गया।"
 
-msgid "Applies to watchlists, buy/sell directions, profit/loss and market statistics. Does not change custom candle or indicator colours."
-msgstr "वॉचलिस्ट, खरीद/बिक्री की दिशा, लाभ/हानि और बाज़ार के आँकड़ों पर लागू होता है। कैंडल या इंडिकेटर के कस्टम रंग नहीं बदलता।"
-
 msgid "Apply a lab result"
 msgstr "लैब का परिणाम लागू करें"
 

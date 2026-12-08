@@ -1149,7 +1149,7 @@ impl App {
                 } else {
                     Rect::from_min_size(pos2(c.right() - 3.0 - tw, rr.top() + 3.0), vec2(tw, ROW - 6.0))
                 };
-                let fill = if *buy { t.accent } else { t.down() };
+                let fill = if *buy { t.buy() } else { t.down() };
                 p.rect_filled(tag, CornerRadius::same(4), fill);
                 let ink = crate::widgets::ink_on(fill);
                 p.galley_with_override_text_color(tag.center() - gal.size() / 2.0, gal, ink);
@@ -1218,7 +1218,7 @@ impl App {
                     p.rect_stroke(
                         c.shrink(1.5),
                         CornerRadius::same(4),
-                        Stroke::new(1.0, if buy { t.accent } else { t.down() }),
+                        Stroke::new(1.0, if buy { t.buy() } else { t.down() }),
                         egui::StrokeKind::Inside,
                     );
                     let price = rows[i].price;

@@ -656,20 +656,14 @@ runs `shortcuts` and the drawing bar for its chart. Saved in
 viewports are drawn in the root's frame: with the main window minimized
 (Windows, macOS) they wait. `OPENTERN_STILL=window` opens one.
 
-
-## Trading colour preference
-
-Settings → General → Up/down colours offers Green up, red down (the unchanged
-default) and Red up, green down. The optional settings key red_up defaults to
-false when absent or unknown; no database migration is needed. App::t attaches
-the preference to a copy of the current theme, including while themes animate.
-Theme::up/down are financial-only tokens; pos/neg remain status tokens.
-
-Migrated: watchlists, paper trading directions and P&L, DOM book/trade directions
-and delta, market overview and hotlist, screener, seasonality, indices, analysis,
-strategy report and default drawdown styling. Existing accent-coloured DOM order
-tags remain accent-coloured to preserve the default appearance. Funding-rate
-text follows the financial direction preference. Market-open/live status,
-destructive controls, chart candle/theme colour maps, script colours, user
-indicator/drawing styles and user-selected equity line colours are unchanged.
-The preference does not infer colours from an active chart or overwrite layouts.
+## Red up, green down (Dec 2026, from pull request #60)
+- Settings → General → Up/down colours (`settings.rs::direction_settings`):
+  green up (default) or red up, as in China. `Settings::red_up` (key
+  `red_up`); `App::t()` puts it on the theme.
+- `Theme::up()`/`down()` are price direction (rising/falling, buy/sell,
+  gains/losses); `pos`/`neg` stay status colours (live, errors, delete).
+  `Theme::buy()` is the order book's buy mark (accent, or `up` with red up).
+- Charts flip like a change of theme: `ChartStyle::follow_theme` keys colours
+  by `Theme::look()` (the name, plus " (red up)"), so each way keeps its own
+  custom bars and charts saved before stay green up. Volume follows the bars.
+  Script, indicator and drawing colours never change.
