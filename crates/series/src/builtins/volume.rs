@@ -22,7 +22,8 @@ impl Study for Volume {
         };
         self.last_close = b.close;
         let value = if self.turnover {
-            b.quote_volume.unwrap_or(f64::NAN)
+            // The exchange's own figure, else typical price × volume.
+            b.quote_volume.unwrap_or((b.high + b.low + b.close) / 3.0 * b.volume)
         } else {
             b.volume
         };
@@ -227,8 +228,7 @@ pub(super) fn metas() -> Vec<Meta> {
             placement: Placement::Bottom,
             format: Format::Volume,
             inputs: vec![
-                flag("turnover", "Use exchange-reported turnover", false),
-                flag("chinese_units", "Use Chinese quantity units", false),
+                flag("turnover", "Show turnover", false),
                 flag("prev_close", "Color based on previous close", false),
                 int("ma_length", "MA Length", 20, 1, 5000),
             ],

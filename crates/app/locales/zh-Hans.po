@@ -3661,7 +3661,7 @@ msgid "Middle|text"
 msgstr "中间"
 
 msgid "Millions, billions"
-msgstr "百万、十亿"
+msgstr "万、亿"
 
 msgid "Minimal"
 msgstr "最小"
@@ -5793,6 +5793,9 @@ msgstr "显示品种图标"
 msgid "Show the drawing toolbar"
 msgstr "显示绘图工具栏"
 
+msgid "Show turnover"
+msgstr "显示成交额"
+
 msgid "Show value area high and low"
 msgstr "显示价值区高低点"
 
@@ -6739,6 +6742,9 @@ msgstr "在图表设置中打开盘前和盘后。现在也可来自 Interactive
 msgid "Turnover"
 msgstr "成交额"
 
+msgid "Turnover (est.)"
+msgstr "成交额（估算）"
+
 msgid "Type"
 msgstr "类型"
 
@@ -6891,9 +6897,6 @@ msgstr "Upstox：此品种没有报价。"
 msgid "Uptrend Highlighter"
 msgstr "上升趋势高亮"
 
-msgid "Use Chinese quantity units"
-msgstr "使用中文数量单位"
-
 msgid "Use Exponential MA"
 msgstr "使用指数均线"
 
@@ -6905,9 +6908,6 @@ msgstr "改用一次性验证码"
 
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "请使用类似 socks5://127.0.0.1:7890 或 http://127.0.0.1:7890 的地址"
-
-msgid "Use exchange-reported turnover"
-msgstr "使用交易所真实成交额"
 
 msgid "Use for new charts"
 msgstr "用于新图表"

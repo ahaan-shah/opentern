@@ -5793,6 +5793,9 @@ msgstr "Symbollogos anzeigen"
 msgid "Show the drawing toolbar"
 msgstr "Zeichenleiste anzeigen"
 
+msgid "Show turnover"
+msgstr "Umsatz anzeigen"
+
 msgid "Show value area high and low"
 msgstr "Hoch und Tief der Value Area anzeigen"
 
@@ -6737,7 +6740,10 @@ msgid "Turn pre-market and after hours on in Chart settings. They now also come 
 msgstr "Schalte Vor- und Nachbörse in den Charteinstellungen ein. Sie kommen jetzt auch von Interactive Brokers und Alpaca."
 
 msgid "Turnover"
-msgstr ""
+msgstr "Umsatz"
+
+msgid "Turnover (est.)"
+msgstr "Umsatz (geschätzt)"
 
 msgid "Type"
 msgstr "Typ"
@@ -6891,9 +6897,6 @@ msgstr "Upstox: kein Kurs für dieses Symbol."
 msgid "Uptrend Highlighter"
 msgstr "Aufwärtstrend-Hervorhebung"
 
-msgid "Use Chinese quantity units"
-msgstr ""
-
 msgid "Use Exponential MA"
 msgstr "Exponentiellen MA verwenden"
 
@@ -6905,9 +6908,6 @@ msgstr "Stattdessen Einmalcode verwenden"
 
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "Gib eine Adresse wie socks5://127.0.0.1:7890 oder http://127.0.0.1:7890 ein"
-
-msgid "Use exchange-reported turnover"
-msgstr ""
 
 msgid "Use for new charts"
 msgstr "Für neue Charts verwenden"

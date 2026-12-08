@@ -5793,6 +5793,9 @@ msgstr "सिंबल लोगो दिखाएँ"
 msgid "Show the drawing toolbar"
 msgstr "ड्रॉइंग टूलबार दिखाएँ"
 
+msgid "Show turnover"
+msgstr "टर्नओवर दिखाएँ"
+
 msgid "Show value area high and low"
 msgstr "वैल्यू एरिया उच्च और निम्न दिखाएँ"
 
@@ -6737,7 +6740,10 @@ msgid "Turn pre-market and after hours on in Chart settings. They now also come 
 msgstr "चार्ट सेटिंग्स में प्री-मार्केट और आफ़्टर आवर्स चालू करें। ये अब Interactive Brokers और Alpaca से भी आते हैं।"
 
 msgid "Turnover"
-msgstr ""
+msgstr "टर्नओवर"
+
+msgid "Turnover (est.)"
+msgstr "टर्नओवर (अनुमानित)"
 
 msgid "Type"
 msgstr "प्रकार"
@@ -6891,9 +6897,6 @@ msgstr "Upstox: इस सिंबल का भाव नहीं है।"
 msgid "Uptrend Highlighter"
 msgstr "अपट्रेंड हाइलाइटर"
 
-msgid "Use Chinese quantity units"
-msgstr ""
-
 msgid "Use Exponential MA"
 msgstr "एक्सपोनेंशियल MA इस्तेमाल करें"
 
@@ -6905,9 +6908,6 @@ msgstr "इसके बजाय OTP इस्तेमाल करें"
 
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "socks5://127.0.0.1:7890 या http://127.0.0.1:7890 जैसा पता लिखें"
-
-msgid "Use exchange-reported turnover"
-msgstr ""
 
 msgid "Use for new charts"
 msgstr "नए चार्ट के लिए इस्तेमाल करें"

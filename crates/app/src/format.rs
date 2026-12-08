@@ -195,8 +195,12 @@ pub fn indian_grouped(n: u64) -> String {
     format!("{out},{last3}")
 }
 
-/// Volume-style compact numbers: 950, 1.25K, 3.4M, 2.1B, 4.51T.
+/// Volume-style compact numbers: 950, 1.25K, 3.4M, 2.1B, 4.51T; in
+/// Chinese, 万 and 亿 (8232, 8.23万, 8.23亿).
 pub fn compact(v: f64) -> String {
+    if crate::i18n::current() == crate::i18n::Lang::Chinese {
+        return wan_yi(v);
+    }
     if !v.is_finite() {
         return "—".into();
     }
@@ -209,6 +213,22 @@ pub fn compact(v: f64) -> String {
         (1e6, "M")
     } else if a >= 1e3 {
         (1e3, "K")
+    } else {
+        return trim(format!("{v:.2}"));
+    };
+    format!("{}{s}", trim(format!("{:.2}", v / d)))
+}
+
+/// Chinese units: plain below ten thousand, then 万 (10⁴) and 亿 (10⁸).
+pub fn wan_yi(v: f64) -> String {
+    if !v.is_finite() {
+        return "—".into();
+    }
+    let a = v.abs();
+    let (d, s) = if a >= 1e8 {
+        (1e8, "亿")
+    } else if a >= 1e4 {
+        (1e4, "万")
     } else {
         return trim(format!("{v:.2}"));
     };
@@ -351,50 +371,27 @@ mod tests {
         assert_eq!(compact(1250.0), "1.25K");
         assert_eq!(compact(3_400_000.0), "3.4M");
         assert_eq!(compact(-2_100_000_000.0), "-2.1B");
+        for (v, want) in [
+            (823.2, "823.2"),
+            (8232.0, "8232"),
+            (82_320.0, "8.23万"),
+            (82_320_000.0, "8232万"),
+            (823_200_000.0, "8.23亿"),
+            (1e12, "10000亿"),
+            (-1000.0, "-1000"),
+            (0.0, "0"),
+        ] {
+            assert_eq!(wan_yi(v), want);
+        }
+        assert_eq!(wan_yi(f64::NAN), "—");
+        crate::i18n::set(crate::i18n::Lang::Chinese);
+        assert_eq!(compact(82_320.0), "8.23万");
+        crate::i18n::set(crate::i18n::Lang::English);
         assert_eq!(decimals_for(0.25, 0), 2);
         assert_eq!(decimals_for(50.0, 0), 0);
         assert_eq!(decimals_for(0.0005, 2), 4);
         assert_eq!(signed_pct(1.234), "+1.23%");
         assert_eq!(countdown(3_725_000), "01:02:05");
         assert_eq!(countdown(65_000), "01:05");
-    }
-}
-
-/// Chinese financial quantities: plain below ten thousand; 万 and 亿 only.
-pub fn chinese_quantity(v: f64) -> String {
-    if !v.is_finite() {
-        return "—".into();
-    }
-    let (scaled, unit) = if v.abs() >= 100_000_000.0 {
-        (v / 100_000_000.0, "亿")
-    } else if v.abs() >= 10_000.0 {
-        (v / 10_000.0, "万")
-    } else {
-        (v, "")
-    };
-    let text = format!("{scaled:.2}");
-    format!("{}{unit}", text.trim_end_matches('0').trim_end_matches('.'))
-}
-
-#[cfg(test)]
-mod chinese_quantity_tests {
-    #[test]
-    fn units_cover_financial_magnitudes_and_missing_values() {
-        for (v, expected) in [
-            (82.32, "82.32"),
-            (823.2, "823.2"),
-            (8232.0, "8232"),
-            (82320.0, "8.23万"),
-            (823200.0, "82.32万"),
-            (8232000.0, "823.2万"),
-            (82320000.0, "8232万"),
-            (823200000.0, "8.23亿"),
-            (1e12, "10000亿"),
-            (-1000.0, "-1000"),
-            (0.0, "0"),
-        ] {
-            assert_eq!(super::chinese_quantity(v), expected);
-        }
-        assert_eq!(super::chinese_quantity(f64::NAN), "—");
     }
 }

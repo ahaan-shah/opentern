@@ -5793,6 +5793,9 @@ msgstr "Afficher les logos des symboles"
 msgid "Show the drawing toolbar"
 msgstr "Afficher la barre de dessin"
 
+msgid "Show turnover"
+msgstr "Afficher le montant échangé"
+
 msgid "Show value area high and low"
 msgstr "Afficher haut et bas de la zone de valeur"
 
@@ -6737,7 +6740,10 @@ msgid "Turn pre-market and after hours on in Chart settings. They now also come 
 msgstr "Activez la pré-ouverture et l'après-clôture dans les paramètres du graphique. Elles viennent aussi d'Interactive Brokers et d'Alpaca."
 
 msgid "Turnover"
-msgstr ""
+msgstr "Montant échangé"
+
+msgid "Turnover (est.)"
+msgstr "Montant échangé (est.)"
 
 msgid "Type"
 msgstr "Type"
@@ -6891,9 +6897,6 @@ msgstr "Upstox : pas de cotation pour ce symbole."
 msgid "Uptrend Highlighter"
 msgstr "Surligneur de tendance haussière"
 
-msgid "Use Chinese quantity units"
-msgstr ""
-
 msgid "Use Exponential MA"
 msgstr "Utiliser la moyenne exponentielle"
 
@@ -6905,9 +6908,6 @@ msgstr "Utiliser un code à usage unique"
 
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "Utilisez une adresse comme socks5://127.0.0.1:7890 ou http://127.0.0.1:7890"
-
-msgid "Use exchange-reported turnover"
-msgstr ""
 
 msgid "Use for new charts"
 msgstr "Utiliser pour les nouveaux graphiques"

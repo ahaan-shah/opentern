@@ -6,6 +6,9 @@
 - **Open a watchlist symbol in a new workspace.** Right-click a row and pick Open in new workspace, or drag the row onto the workspace tabs: its chart opens in a new tab at the end of the row, and the chart you were on stays as it was. While you drag, the symbol rides along under the pointer, and the tabs show where the new one will go. Thanks to the author of pull request #54.
 - **Copy a position's prices.** In a Long or Short position's panel, the button right of Entry, Take profit and Stop loss copies that price as shown (its tooltip says which), ready to paste into your broker; it turns into a check once copied. Thanks to the author of pull request #56.
 
+- **Turnover on the Volume indicator.** Turn on Show turnover in its settings to see how much money traded instead of how many shares or coins (in the symbol's currency, its average too). Binance, Bybit, OKX, Kraken and Alpaca give the exact figure; elsewhere it's estimated from the bar's typical price and volume, and the legend says "est.". Crypto prices saved before this download once more, to pick up the figure. Thanks to the author of pull request #58.
+- **Chinese numbers in Chinese.** With the app in Chinese, big numbers such as volume read in 万 and 亿 instead of K, M and B. Thanks to the author of pull request #58.
+
 ### Changed
 - **Legends fit narrow charts.** On a narrow chart (side by side, or a small window), the symbol's prices no longer run off the edge: they move under its name, and on very narrow charts O H L C sit in two neat columns. An indicator's values move under its name the same way. Thanks to the author of pull request #57.
 - **Live prices no longer wait on each other.** Each price source now runs on its own, so Binance and the other crypto exchanges keep ticking in the watchlist while Yahoo or a broker is slow to answer (they could freeze for up to 20 seconds at a time). Thanks to the reporter of issue #52.

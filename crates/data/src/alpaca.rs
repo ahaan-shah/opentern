@@ -164,7 +164,8 @@ pub(crate) fn parse_bars(v: &serde_json::Value, daily: bool, tz: &jiff::tz::Time
                 high: b["h"].as_f64()?,
                 low: b["l"].as_f64()?,
                 close: b["c"].as_f64()?,
-                quote_volume: None,
+                // Average price × shares: the exact turnover.
+                quote_volume: b["vw"].as_f64().map(|vw| vw * b["v"].as_f64().unwrap_or(0.0)),
                 volume: b["v"].as_f64()?,
             })
         })
@@ -230,7 +231,7 @@ impl Provider for Alpaca {
     fn stream(&self, sym: &Symbol, tf: Timeframe, sink: &mut dyn FnMut(Live) -> bool) -> Result<()> {
         let last = self.latest(sym, tf, 1)?.pop();
         let tz = jiff::tz::TimeZone::get(&sym.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
-        let mut builder = BarBuilder::new(tf, tz, last);
+        let mut builder = BarBuilder::new(tf, tz, last).with_turnover();
         let (mut ws, _tcp) = provider::websocket(WS_HOST, 443, &format!("/v2/{}", self.feed()))?;
         let auth = serde_json::json!({"action": "auth", "key": self.key, "secret": self.secret});
         provider::send_text(&mut ws, &auth.to_string())?;
@@ -328,6 +329,7 @@ mod tests {
         // Stamped at 00:00 UTC of 2024-01-02.
         assert_eq!(b[0].time, 1_704_153_600_000);
         assert_eq!(b[0].close, 185.64);
+        assert_eq!(b[0].quote_volume, Some(82488674.0));
         let intraday = parse_bars(
             &serde_json::json!({"bars":[{"t":"2024-01-02T14:30:00Z","o":1.0,"h":2.0,"l":0.5,"c":1.5,"v":10.0}]}),
             false,

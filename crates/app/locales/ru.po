@@ -5793,6 +5793,9 @@ msgstr "Показывать логотипы символов"
 msgid "Show the drawing toolbar"
 msgstr "Показать панель рисования"
 
+msgid "Show turnover"
+msgstr "Показывать оборот"
+
 msgid "Show value area high and low"
 msgstr "Показывать границы зоны стоимости"
 
@@ -6737,7 +6740,10 @@ msgid "Turn pre-market and after hours on in Chart settings. They now also come 
 msgstr "Включите премаркет и постмаркет в настройках графика. Теперь они приходят и от Interactive Brokers и Alpaca."
 
 msgid "Turnover"
-msgstr ""
+msgstr "Оборот"
+
+msgid "Turnover (est.)"
+msgstr "Оборот (оценка)"
 
 msgid "Type"
 msgstr "Тип"
@@ -6891,9 +6897,6 @@ msgstr "Upstox: нет котировки для этого символа."
 msgid "Uptrend Highlighter"
 msgstr "Подсветка восходящего тренда"
 
-msgid "Use Chinese quantity units"
-msgstr ""
-
 msgid "Use Exponential MA"
 msgstr "Экспоненциальная средняя"
 
@@ -6905,9 +6908,6 @@ msgstr "Использовать одноразовый код"
 
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "Укажите адрес вида socks5://127.0.0.1:7890 или http://127.0.0.1:7890"
-
-msgid "Use exchange-reported turnover"
-msgstr ""
 
 msgid "Use for new charts"
 msgstr "Для новых графиков"

@@ -70,7 +70,7 @@ fn push(out: &mut Vec<Bar>, mut b: Bar) {
     out.push(b);
 }
 
-fn brick(time: i64, open: f64, close: f64, volume: f64) -> Bar {
+fn brick(time: i64, open: f64, close: f64, volume: f64, quote_volume: Option<f64>) -> Bar {
     Bar {
         time,
         open,
@@ -78,8 +78,15 @@ fn brick(time: i64, open: f64, close: f64, volume: f64) -> Bar {
         low: open.min(close),
         close,
         volume,
-        quote_volume: None,
+        quote_volume,
     }
+}
+
+/// Adds a source bar's volume and turnover to an output bar (turnover
+/// only while every part has it).
+fn add(to: &mut Bar, b: &Bar) {
+    to.volume += b.volume;
+    to.quote_volume = to.quote_volume.zip(b.quote_volume).map(|(x, y)| x + y);
 }
 
 /// Renko on closes with a fixed box (TradingView's "traditional" Renko;
@@ -95,19 +102,21 @@ pub fn renko(raw: &[Bar], size: f64) -> Vec<Bar> {
         let c = b.close;
         let start = out.len();
         while c >= hi + size {
-            push(&mut out, brick(b.time, hi, hi + size, 0.0));
+            push(&mut out, brick(b.time, hi, hi + size, 0.0, Some(0.0)));
             lo = hi;
             hi += size;
         }
         while c <= lo - size {
-            push(&mut out, brick(b.time, lo, lo - size, 0.0));
+            push(&mut out, brick(b.time, lo, lo - size, 0.0, Some(0.0)));
             hi = lo;
             lo -= size;
         }
         if out.len() > start {
-            out.last_mut().expect("just pushed").volume = b.volume;
+            let last = out.last_mut().expect("just pushed");
+            last.volume = b.volume;
+            last.quote_volume = b.quote_volume;
         } else if let Some(last) = out.last_mut() {
-            last.volume += b.volume;
+            add(last, b);
         }
     }
     out
@@ -122,7 +131,7 @@ pub fn line_break(raw: &[Bar], n: usize) -> Vec<Bar> {
         let c = b.close;
         let Some(last) = out.last().copied() else {
             if c != b.open {
-                push(&mut out, brick(b.time, b.open, c, b.volume));
+                push(&mut out, brick(b.time, b.open, c, b.volume, b.quote_volume));
             }
             continue;
         };
@@ -132,22 +141,22 @@ pub fn line_break(raw: &[Bar], n: usize) -> Vec<Bar> {
         let lo = recent.iter().map(|x| x.low).fold(f64::MAX, f64::min);
         let line = if up {
             if c > last.close {
-                Some(brick(b.time, last.close, c, b.volume))
+                Some(brick(b.time, last.close, c, b.volume, b.quote_volume))
             } else if c < lo {
-                Some(brick(b.time, last.open, c, b.volume))
+                Some(brick(b.time, last.open, c, b.volume, b.quote_volume))
             } else {
                 None
             }
         } else if c < last.close {
-            Some(brick(b.time, last.close, c, b.volume))
+            Some(brick(b.time, last.close, c, b.volume, b.quote_volume))
         } else if c > hi {
-            Some(brick(b.time, last.open, c, b.volume))
+            Some(brick(b.time, last.open, c, b.volume, b.quote_volume))
         } else {
             None
         };
         match line {
             Some(l) => push(&mut out, l),
-            None => out.last_mut().expect("non-empty").volume += b.volume,
+            None => add(out.last_mut().expect("non-empty"), b),
         }
     }
     out
@@ -168,7 +177,7 @@ pub fn kagi(raw: &[Bar], reversal: f64) -> Vec<Bar> {
         match out.last_mut() {
             None => {
                 if (c - start).abs() >= reversal {
-                    push(&mut out, brick(b.time, start, c, b.volume));
+                    push(&mut out, brick(b.time, start, c, b.volume, b.quote_volume));
                 }
             }
             Some(last) => {
@@ -177,12 +186,12 @@ pub fn kagi(raw: &[Bar], reversal: f64) -> Vec<Bar> {
                     last.close = c;
                     last.high = last.open.max(c);
                     last.low = last.open.min(c);
-                    last.volume += b.volume;
+                    add(last, b);
                 } else if (last.close - c).abs() >= reversal {
                     let from = last.close;
-                    push(&mut out, brick(b.time, from, c, b.volume));
+                    push(&mut out, brick(b.time, from, c, b.volume, b.quote_volume));
                 } else {
-                    last.volume += b.volume;
+                    add(last, b);
                 }
             }
         }
@@ -204,9 +213,9 @@ pub fn point_figure(raw: &[Bar], size: f64, reversal: usize) -> Vec<Bar> {
     let start = level(first.close);
     // (up, bottom level, top level)
     let mut col: Option<(bool, f64, f64)> = None;
-    let col_bar = |time: i64, up: bool, bot: f64, top: f64, vol: f64| {
+    let col_bar = |time: i64, up: bool, bot: f64, top: f64, b: &Bar| {
         let (o, c) = if up { (bot, top) } else { (top, bot) };
-        brick(time, o * size, c * size, vol)
+        brick(time, o * size, c * size, b.volume, b.quote_volume)
     };
     for b in raw {
         let (fl, cl) = (level(b.close), (b.close / size).ceil());
@@ -220,7 +229,7 @@ pub fn point_figure(raw: &[Bar], size: f64, reversal: usize) -> Vec<Bar> {
                     continue;
                 }
                 let (u, lo, hi) = col.expect("set");
-                push(&mut out, col_bar(b.time, u, lo, hi, b.volume));
+                push(&mut out, col_bar(b.time, u, lo, hi, b));
             }
             Some((up, lo, hi)) => {
                 let next = if up {
@@ -241,22 +250,20 @@ pub fn point_figure(raw: &[Bar], size: f64, reversal: usize) -> Vec<Bar> {
                 match next {
                     Some((u, nlo, nhi, new_col)) => {
                         col = Some((u, nlo, nhi));
-                        let bar = col_bar(b.time, u, nlo, nhi, b.volume);
+                        let bar = col_bar(b.time, u, nlo, nhi, b);
                         if new_col {
                             push(&mut out, bar);
                         } else if let Some(last) = out.last_mut() {
-                            let vol = last.volume + b.volume;
-                            *last = Bar {
-                                time: last.time,
-                                quote_volume: None,
-                                volume: vol,
-                                ..bar
-                            };
+                            let mut whole = Bar { time: last.time, ..bar };
+                            whole.volume = last.volume;
+                            whole.quote_volume = last.quote_volume;
+                            add(&mut whole, b);
+                            *last = whole;
                         }
                     }
                     None => {
                         if let Some(last) = out.last_mut() {
-                            last.volume += b.volume;
+                            add(last, b);
                         }
                     }
                 }

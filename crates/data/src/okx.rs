@@ -67,7 +67,8 @@ pub fn inst_id(sym: &Symbol) -> String {
 }
 
 /// A candle row; `vol` is the volume column: 5 for spot (the coin), 6 for
-/// swaps (5 counts contracts there; 6 is the coin).
+/// swaps (5 counts contracts there; 6 is the coin). Column 7 is the
+/// turnover in the quote currency, for both.
 fn row_at(r: &serde_json::Value, vol: usize) -> Option<Bar> {
     Some(Bar {
         time: num(r.get(0)?)? as i64,
@@ -75,7 +76,7 @@ fn row_at(r: &serde_json::Value, vol: usize) -> Option<Bar> {
         high: num(r.get(2)?)?,
         low: num(r.get(3)?)?,
         close: num(r.get(4)?)?,
-        quote_volume: None,
+        quote_volume: r.get(7).and_then(num),
         volume: num(r.get(vol)?)?,
     })
 }
@@ -307,6 +308,15 @@ mod tests {
         // Swaps: the coin's volume (column 6), not contracts (5).
         let swap = serde_json::json!({"arg":{"channel":"candle1H","instId":"BTC-USDT-SWAP"},"data":[["1700000000000","1","2","0.5","1.5","900","9","0","0"]]});
         assert_eq!(parse_ws_swap(&swap)[0].volume, 9.0);
+        // Turnover: the quote currency's column (7), on spot and swaps.
+        let swap = serde_json::json!({"arg":{"channel":"candle1H","instId":"BTC-USDT-SWAP"},"data":[["1700000000000","1","2","0.5","1.5","900","9","12.25","0"]]});
+        assert_eq!(parse_ws_swap(&swap)[0].quote_volume, Some(12.25));
+        let spot = parse_candles_at(
+            &serde_json::json!({"code":"0","data":[["1700000000000","1","2","0.5","1.5","9","13.5","13.5","1"]]}),
+            5,
+        )
+        .unwrap();
+        assert_eq!(spot[0].quote_volume, Some(13.5));
         assert_eq!(interval(Timeframe::parse("1D").unwrap()), Some("1Dutc"));
     }
 }

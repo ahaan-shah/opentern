@@ -61,7 +61,8 @@ pub(crate) fn parse_ohlc(v: &serde_json::Value) -> Result<Vec<Bar>> {
                 high: num(r.get(2)?)?,
                 low: num(r.get(3)?)?,
                 close: num(r.get(4)?)?,
-                quote_volume: None,
+                // Average price × amount: the exact turnover.
+                quote_volume: Some(num(r.get(5)?)? * num(r.get(6)?)?),
                 volume: num(r.get(6)?)?,
             })
         })
@@ -83,7 +84,7 @@ pub(crate) fn parse_ws(v: &serde_json::Value) -> Vec<Bar> {
                         high: num(&k["high"])?,
                         low: num(&k["low"])?,
                         close: num(&k["close"])?,
-                        quote_volume: None,
+                        quote_volume: Some(num(&k["vwap"])? * num(&k["volume"])?),
                         volume: num(&k["volume"])?,
                     })
                 })
@@ -194,6 +195,8 @@ mod tests {
         let ws = serde_json::json!({"channel":"ohlc","type":"update","data":[{"symbol":"BTC/USD","open":1.0,"high":2.0,
             "low":0.5,"close":1.5,"trades":3,"volume":7.5,"vwap":1.2,"interval_begin":"2023-11-14T22:13:00.000000000Z","interval":1}]});
         assert_eq!(parse_ws(&ws)[0].time, 1_699_999_980_000);
+        assert_eq!(b[0].quote_volume, Some(1.2 * 7.5));
+        assert_eq!(parse_ws(&ws)[0].quote_volume, Some(1.2 * 7.5));
         assert_eq!(
             pairs(&Symbol::bare("KRAKEN:BTCUSD")),
             ("XBTUSD".into(), "BTC/USD".into())

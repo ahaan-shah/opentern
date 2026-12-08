@@ -253,7 +253,7 @@ mod tests {
     }
 
     #[test]
-    fn volume_turnover_and_average_use_exact_amounts_and_keep_missing_values() {
+    fn volume_turnover_is_exact_where_known_else_estimated() {
         let m = all().iter().find(|m| m.id == "volume").unwrap();
         let mut b = bars(4);
         for (bar, amount) in b.iter_mut().zip([Some(11.0), Some(21.0), None, Some(41.0)]) {
@@ -266,8 +266,10 @@ mod tests {
         study.recompute(&b, &[true; 4], Timeframe::parse("1h").unwrap());
         assert_eq!(study.out.plots[0][0], 11.0);
         assert_eq!(study.out.plots[1][1], 16.0);
-        assert!(study.out.plots[0][2].is_nan());
-        assert!(study.out.plots[1][2].is_nan());
+        // No figure from the exchange: typical price × volume.
+        let typical = (b[2].high + b[2].low + b[2].close) / 3.0;
+        assert_eq!(study.out.plots[0][2], typical * b[2].volume);
+        assert_eq!(study.out.plots[1][3], (typical * b[2].volume + 41.0) / 2.0);
         inputs.values.insert("turnover".into(), Value::Bool(false));
         let mut original = Instance::new(m, &inputs);
         original.recompute(&b, &[true; 4], Timeframe::parse("1h").unwrap());

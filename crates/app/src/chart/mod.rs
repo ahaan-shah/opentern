@@ -172,14 +172,6 @@ pub struct StudyView {
 }
 
 impl StudyView {
-    pub fn value_format(&self) -> opentern_series::study::Format {
-        if self.meta().id == "volume" && self.inst.inputs.bool("chinese_units") {
-            opentern_series::study::Format::ChineseVolume
-        } else {
-            self.meta().format
-        }
-    }
-
     pub fn meta(&self) -> &'static Meta {
         self.inst.meta
     }
@@ -1205,7 +1197,17 @@ impl Chart {
     /// and plot it reads ("RSI 14 EMA: EMA").
     pub fn study_title(&self, s: &StudyView, with_inputs: bool) -> String {
         if s.meta().id == "volume" && s.inst.inputs.bool("turnover") {
-            return format!("{} · {}", crate::i18n::tr("Turnover"), self.symbol.currency);
+            // The exchange's own figures, or an estimate where it gives none.
+            let exact = self.bars.last().is_some_and(|b| b.quote_volume.is_some());
+            let name = if exact {
+                crate::i18n::tr("Turnover")
+            } else {
+                crate::i18n::tr("Turnover (est.)")
+            };
+            return match self.symbol.currency.as_str() {
+                "" => name.to_string(),
+                cur => format!("{name} · {cur}"),
+            };
         }
         if !with_inputs {
             return s.title(false);

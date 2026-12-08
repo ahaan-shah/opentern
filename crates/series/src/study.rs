@@ -487,7 +487,6 @@ impl PlotSpec {
         let precision = options.precision;
         match options.format.unwrap_or(study) {
             Format::Volume => Format::Volume,
-            Format::ChineseVolume => Format::ChineseVolume,
             Format::Percent(d) => Format::Percent(precision.unwrap_or(d)),
             Format::Fixed(d) => Format::Fixed(precision.unwrap_or(d)),
             Format::Price => precision.map_or(Format::Price, Format::Fixed),
@@ -611,8 +610,6 @@ pub enum Format {
     Percent(u8),
     /// 1.2K, 3.4M, as for volume.
     Volume,
-    /// Chinese quantity units selected by the Volume indicator.
-    ChineseVolume,
 }
 
 pub struct Meta {

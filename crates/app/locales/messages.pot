@@ -5793,6 +5793,9 @@ msgstr ""
 msgid "Show the drawing toolbar"
 msgstr ""
 
+msgid "Show turnover"
+msgstr ""
+
 msgid "Show value area high and low"
 msgstr ""
 
@@ -6739,6 +6742,9 @@ msgstr ""
 msgid "Turnover"
 msgstr ""
 
+msgid "Turnover (est.)"
+msgstr ""
+
 msgid "Type"
 msgstr ""
 
@@ -6891,9 +6897,6 @@ msgstr ""
 msgid "Uptrend Highlighter"
 msgstr ""
 
-msgid "Use Chinese quantity units"
-msgstr ""
-
 msgid "Use Exponential MA"
 msgstr ""
 
@@ -6904,9 +6907,6 @@ msgid "Use an OTP instead"
 msgstr ""
 
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
-msgstr ""
-
-msgid "Use exchange-reported turnover"
 msgstr ""
 
 msgid "Use for new charts"

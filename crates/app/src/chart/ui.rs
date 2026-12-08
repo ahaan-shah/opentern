@@ -210,7 +210,6 @@ pub(super) fn value_format(chart: &Chart, f: Format) -> impl Fn(f64) -> String {
         Format::Fixed(d) => format::price(v, d as usize),
         Format::Percent(d) => format::plot_percent(v, d as usize),
         Format::Volume => format::big(v, market),
-        Format::ChineseVolume => format::chinese_quantity(v),
     }
 }
 
@@ -644,7 +643,7 @@ pub fn show(
                 continue;
             }
             if !main && first_study {
-                format = s.value_format();
+                format = s.meta().format;
                 first_study = false;
             }
             if s.meta().id == "seasonality" {
@@ -1287,7 +1286,6 @@ pub fn show(
                         // No "-0" labels.
                         let v = if v.abs() < step * 1e-6 { 0.0 } else { v };
                         let s = match g.format {
-                            Format::ChineseVolume => format::chinese_quantity(v),
                             Format::Volume => format::compact_for(v, &chart.symbol),
                             Format::Price => format::price(v, d.max(chart.precision().min(d))),
                             Format::Fixed(_) => format::price(v, d),
@@ -1659,7 +1657,7 @@ pub fn show(
                     };
                     let ci = s.inst.out.colors[pi][src] as usize;
                     let col = c32(*look.colors.get(ci).unwrap_or(&look.colors[0])).to_opaque();
-                    let fmt = value_format(chart, spec.format(s.value_format()));
+                    let fmt = value_format(chart, spec.format(s.meta().format));
                     let yy = g.y.y(v);
                     let yy = if !s.plot_shown(pi, Display::PANE) {
                         yy.clamp(g.rect.top(), g.rect.bottom())
@@ -5267,7 +5265,7 @@ plot(close, show_last=1, offset=-99999, trackprice=true)
                 .contains(Display::PANE)
         );
         let spec = s.inst.plot_spec(7);
-        let Format::Percent(d) = spec.format(s.value_format()) else {
+        let Format::Percent(d) = spec.format(s.meta().format) else {
             panic!("expected percent")
         };
         assert_eq!(format::plot_percent(s.inst.out.plots[7][0], d as usize), "1.24%");

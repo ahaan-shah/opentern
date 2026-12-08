@@ -5793,6 +5793,9 @@ msgstr "Visa symbollogotyper"
 msgid "Show the drawing toolbar"
 msgstr "Visa ritverktygsfältet"
 
+msgid "Show turnover"
+msgstr "Visa omsättning"
+
 msgid "Show value area high and low"
 msgstr "Visa värdeområdets högsta och lägsta"
 
@@ -6737,7 +6740,10 @@ msgid "Turn pre-market and after hours on in Chart settings. They now also come 
 msgstr "Slå på förmarknad och eftermarknad i diagraminställningarna. De kommer nu också från Interactive Brokers och Alpaca."
 
 msgid "Turnover"
-msgstr ""
+msgstr "Omsättning"
+
+msgid "Turnover (est.)"
+msgstr "Omsättning (uppsk.)"
 
 msgid "Type"
 msgstr "Typ"
@@ -6891,9 +6897,6 @@ msgstr "Upstox: ingen kurs för symbolen."
 msgid "Uptrend Highlighter"
 msgstr "Markering av uppåttrend"
 
-msgid "Use Chinese quantity units"
-msgstr ""
-
 msgid "Use Exponential MA"
 msgstr "Använd exponentiellt MA"
 
@@ -6905,9 +6908,6 @@ msgstr "Använd en engångskod i stället"
 
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "Använd en adress som socks5://127.0.0.1:7890 eller http://127.0.0.1:7890"
-
-msgid "Use exchange-reported turnover"
-msgstr ""
 
 msgid "Use for new charts"
 msgstr "Använd för nya diagram"

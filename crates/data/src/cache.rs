@@ -142,7 +142,11 @@ impl Cache {
             .prepare("SELECT 1 FROM pragma_table_info('bars') WHERE name = 'qv'")?
             .exists([])?;
         if !has_quote_volume {
-            conn.execute_batch("ALTER TABLE bars ADD COLUMN qv REAL")?;
+            // As for `lot` below: another thread may have added it since.
+            match conn.execute_batch("ALTER TABLE bars ADD COLUMN qv REAL") {
+                Err(e) if e.to_string().contains("duplicate column") => {}
+                r => r?,
+            }
         }
         // Added later: the symbol's minimum quantity (lot step).
         let has_lot: bool = conn
@@ -179,6 +183,17 @@ impl Cache {
         if c.meta("us_regular_only").is_none() {
             c.drop_us_extended_bars()?;
             c.set_meta("us_regular_only", "1")?;
+        }
+        // Bars saved before turnover was kept (Dec 2026) lack it: the
+        // exchanges that report it serve their whole history again, so
+        // their bars are fetched once more.
+        if c.meta("turnover").is_none() {
+            c.conn.execute(
+                "DELETE FROM bars WHERE sym LIKE 'BINANCE:%' OR sym LIKE 'BYBIT:%' OR sym LIKE 'OKX:%'
+                   OR sym LIKE 'KRAKEN:%'",
+                [],
+            )?;
+            c.set_meta("turnover", "1")?;
         }
         // Extended-hours series saved before stray prints were trimmed
         // (`yahoo::trim_bad_prints`, Nov 2026): fetched again.
