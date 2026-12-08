@@ -1636,6 +1636,10 @@ msgid "Couldn't save the snapshot"
 msgstr "Impossible d'enregistrer la capture"
 
 #, message
+msgid "Couldn't save the title bar setting: {e}"
+msgstr "Impossible d'enregistrer le réglage de la barre de titre : {e}"
+
+#, message
 msgid "Couldn't save the token in your keychain: {e}"
 msgstr "Impossible d'enregistrer le jeton dans votre trousseau : {e}"
 
@@ -3597,6 +3601,9 @@ msgstr "Agrandir le panneau"
 msgid "Maximize this chart"
 msgstr "Agrandir ce graphique"
 
+msgid "Maximize|window"
+msgstr "Agrandir"
+
 msgid "May"
 msgstr "mai"
 
@@ -3668,6 +3675,9 @@ msgstr "Millions, milliards"
 
 msgid "Minimal"
 msgstr "Minimal"
+
+msgid "Minimize|window"
+msgstr "Réduire"
 
 msgid "Minutes"
 msgstr "Minutes"
@@ -5277,6 +5287,9 @@ msgstr "Rétablir les réglages d'usine"
 
 msgid "Restore panel"
 msgstr "Restaurer le panneau"
+
+msgid "Restore|window"
+msgstr "Restaurer"
 
 msgid "Resyncing"
 msgstr "Resynchronisation"
@@ -6935,6 +6948,9 @@ msgstr "Utiliser les indices"
 
 msgid "Use the screener"
 msgstr "Utiliser le filtre de valeurs"
+
+msgid "Use the system's title bar"
+msgstr "Utiliser la barre de titre du système"
 
 msgid "Use this style for new drawings of this kind"
 msgstr "Utiliser ce style pour les nouveaux dessins de ce type"

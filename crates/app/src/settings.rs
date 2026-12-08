@@ -332,10 +332,44 @@ impl App {
         crate::dialogs::section(ui, t, tr("Proxy"));
         ui.add_space(4.0);
         proxy.show(ui, self, t);
+        if !cfg!(target_os = "macos") {
+            ui.add_space(22.0);
+            crate::dialogs::section(ui, t, tr("Window"));
+            ui.add_space(4.0);
+            self.window_settings(ui, t);
+        }
         ui.add_space(22.0);
         crate::dialogs::section(ui, t, tr("Startup"));
         ui.add_space(4.0);
         self.startup_settings(ui, t);
+    }
+
+    /// The system's title bar instead of ours (`titlebar.rs`), on this
+    /// computer: for tiling desktops, or anyone who likes it better. It
+    /// switches at once.
+    fn window_settings(&mut self, ui: &mut Ui, t: &Theme) {
+        let was = !self.own_titlebar;
+        let mut on = was;
+        crate::widgets::checkbox(ui, &mut on, tr("Use the system's title bar"));
+        let err_id = egui::Id::new("title-bar-error");
+        if on != was {
+            match crate::titlebar::set_system_wanted(on) {
+                Ok(()) => {
+                    self.own_titlebar = !on;
+                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::Decorations(on));
+                    ui.data_mut(|d| {
+                        d.remove::<String>(err_id);
+                    });
+                }
+                Err(e) => {
+                    ui.data_mut(|d| d.insert_temp(err_id, msg!("Couldn't save the title bar setting: {e}")));
+                }
+            }
+        }
+        if let Some(e) = ui.data(|d| d.get_temp::<String>(err_id)) {
+            ui.add_space(6.0);
+            ui.label(egui::RichText::new(trm(&e)).font(theme::regular(12.5)).color(t.text2));
+        }
     }
 
     /// Opens Opentern's window when the user logs in (issue #43).

@@ -7,8 +7,8 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
 The main window has a full-size content view and a transparent titlebar with
 no title, so the workspace row sits in it beside the window buttons (room for
 them: `workspaces::traffic_lights_room`, 80 of the system's points while
-windowed whatever egui's zoom, none in fullscreen). Chart windows and other
-platforms keep normal decorations.
+windowed whatever egui's zoom, none in fullscreen). Chart windows keep normal
+decorations.
 AppKit moves the window on any press in the titlebar, even over our widgets,
 and decides before egui sees it. So `App::titlebar_drag` says whether a press
 there may move the window: yes, except over a pill, the rename field, "+", the
@@ -18,6 +18,25 @@ every platform (`titlebar_moves_the_window_only_off_the_pills`), and handed to
 `NSWindow.isMovable` on macOS only when it changes (`main::set_window_movable`,
 objc2). The default is movable, so onboarding (no workspace row) and a row full
 of pills can still be dragged by the margins.
+
+## Our own title bar on Windows and Linux (issue #63, Dec 2026)
+
+The maintainer picked mockup "B" (rounded buttons like the toolbar's): the main
+window has no decorations (`main.rs`), and the workspace row is the title bar
+(`titlebar.rs`). At its far right, after a divider: minimize, maximize (restore
+while maximized; a tiled Hyprland window counts as maximized) and close, all
+`w::bar_button`s; none in fullscreen. The row's empty part moves the window
+(`ViewportCommand::StartDrag`) and a double-click maximizes; this reads the
+pointer, not a widget (the pills' scroll area takes drags), gated by the same
+`App::titlebar_drag` as macOS. The window's edges (5 points) resize it
+(`BeginResize`), except maximized or fullscreen. **Settings → General → Window
+→ "Use the system's title bar"** switches back at once (`Decorations`); it's per
+computer (a flag file in `opentern_core::config_dir()`, like the Python notice),
+not the workspace, so Export and import doesn't carry a tiling desktop's choice
+to a Windows laptop. Off in tests (`App::own_titlebar`;
+`our_title_bar_moves_maximizes_and_closes_the_window`). Window texts use
+`trc("window", ..)`: "Maximize" was the Strategy Lab's ("maximize a target").
+Not checked on Windows yet (resize from the edges, Snap, the shadow).
 
 ## Phase 4 (done): drawings, layouts, watchlists
 - 27 tools in TradingView's groups (lines, Fib/Gann, patterns, forecasting/measure,

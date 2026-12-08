@@ -70,6 +70,7 @@ mod strategy;
 mod sysfonts;
 mod theme;
 mod timezones;
+mod titlebar;
 mod transfer;
 mod updater;
 mod watcher;
@@ -260,6 +261,17 @@ fn main() -> eframe::Result<()> {
             .with_titlebar_shown(false)
             .with_title_shown(false),
         ..options
+    };
+    // Windows and Linux: no system title bar; the workspace row is ours
+    // (`titlebar.rs`), unless Settings → General → Window asks for it.
+    #[cfg(not(target_os = "macos"))]
+    let options = if titlebar::system_wanted() {
+        options
+    } else {
+        eframe::NativeOptions {
+            viewport: options.viewport.with_decorations(false),
+            ..options
+        }
     };
 
     let run = |options: eframe::NativeOptions| {

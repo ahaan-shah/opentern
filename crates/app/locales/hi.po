@@ -1636,6 +1636,10 @@ msgid "Couldn't save the snapshot"
 msgstr "स्नैपशॉट नहीं सहेजा जा सका"
 
 #, message
+msgid "Couldn't save the title bar setting: {e}"
+msgstr "टाइटल बार की सेटिंग सहेजी नहीं जा सकी: {e}"
+
+#, message
 msgid "Couldn't save the token in your keychain: {e}"
 msgstr "टोकन कीचेन में नहीं सहेजा जा सका: {e}"
 
@@ -3597,6 +3601,9 @@ msgstr "पैनल बड़ा करें"
 msgid "Maximize this chart"
 msgstr "इस चार्ट को बड़ा करें"
 
+msgid "Maximize|window"
+msgstr "बड़ा करें"
+
 msgid "May"
 msgstr "मई"
 
@@ -3668,6 +3675,9 @@ msgstr "मिलियन, बिलियन"
 
 msgid "Minimal"
 msgstr "न्यूनतम"
+
+msgid "Minimize|window"
+msgstr "छोटा करें"
 
 msgid "Minutes"
 msgstr "मिनट"
@@ -5277,6 +5287,9 @@ msgstr "फ़ैक्टरी डिफ़ॉल्ट लौटाएँ"
 
 msgid "Restore panel"
 msgstr "पैनल पहले जैसा करें"
+
+msgid "Restore|window"
+msgstr "पहले के आकार में लाएँ"
 
 msgid "Resyncing"
 msgstr "फिर से सिंक हो रहा है"
@@ -6935,6 +6948,9 @@ msgstr "सूचकांक इस्तेमाल करें"
 
 msgid "Use the screener"
 msgstr "स्क्रीनर इस्तेमाल करें"
+
+msgid "Use the system's title bar"
+msgstr "सिस्टम का टाइटल बार इस्तेमाल करें"
 
 msgid "Use this style for new drawings of this kind"
 msgstr "इस प्रकार की नई ड्रॉइंग के लिए यह शैली रखें"

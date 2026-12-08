@@ -1636,6 +1636,10 @@ msgid "Couldn't save the snapshot"
 msgstr ""
 
 #, message
+msgid "Couldn't save the title bar setting: {e}"
+msgstr ""
+
+#, message
 msgid "Couldn't save the token in your keychain: {e}"
 msgstr ""
 
@@ -3597,6 +3601,9 @@ msgstr ""
 msgid "Maximize this chart"
 msgstr ""
 
+msgid "Maximize|window"
+msgstr ""
+
 msgid "May"
 msgstr ""
 
@@ -3667,6 +3674,9 @@ msgid "Millions, billions"
 msgstr ""
 
 msgid "Minimal"
+msgstr ""
+
+msgid "Minimize|window"
 msgstr ""
 
 msgid "Minutes"
@@ -5276,6 +5286,9 @@ msgid "Restore factory defaults"
 msgstr ""
 
 msgid "Restore panel"
+msgstr ""
+
+msgid "Restore|window"
 msgstr ""
 
 msgid "Resyncing"
@@ -6934,6 +6947,9 @@ msgid "Use the indices"
 msgstr ""
 
 msgid "Use the screener"
+msgstr ""
+
+msgid "Use the system's title bar"
 msgstr ""
 
 msgid "Use this style for new drawings of this kind"

@@ -461,8 +461,18 @@ impl App {
         let mut cur_rect = None;
         // The app's buttons at the right (laid out first, so the pills only
         // get what's left), the pills from the left.
-        let compact = ui.available_width() < 1240.0;
+        // Windows and Linux: the row is the title bar (`titlebar.rs`). Its
+        // empty part moves the window: laid down first, under the pills.
+        let own = self.own_titlebar && crate::titlebar::shown(ui.ctx());
+        if own {
+            crate::titlebar::drag_area(ui, ui.max_rect(), self.titlebar_drag);
+        }
+        let compact = ui.available_width() - if own { 110.0 } else { 0.0 } < 1240.0;
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if own {
+                crate::titlebar::buttons(ui, t);
+                w::vdivider(ui, t);
+            }
             self.app_buttons(ui, t, compact);
             w::vdivider(ui, t);
             solid.push(ui.min_rect());

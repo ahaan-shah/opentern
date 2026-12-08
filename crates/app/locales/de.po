@@ -1636,6 +1636,10 @@ msgid "Couldn't save the snapshot"
 msgstr "Snapshot konnte nicht gespeichert werden"
 
 #, message
+msgid "Couldn't save the title bar setting: {e}"
+msgstr "Die Einstellung für die Titelleiste konnte nicht gespeichert werden: {e}"
+
+#, message
 msgid "Couldn't save the token in your keychain: {e}"
 msgstr "Das Token konnte nicht im Schlüsselbund gespeichert werden: {e}"
 
@@ -3597,6 +3601,9 @@ msgstr "Panel maximieren"
 msgid "Maximize this chart"
 msgstr "Diesen Chart maximieren"
 
+msgid "Maximize|window"
+msgstr "Maximieren"
+
 msgid "May"
 msgstr "Mai"
 
@@ -3668,6 +3675,9 @@ msgstr "Millionen, Milliarden"
 
 msgid "Minimal"
 msgstr "Minimal"
+
+msgid "Minimize|window"
+msgstr "Minimieren"
 
 msgid "Minutes"
 msgstr "Minuten"
@@ -5277,6 +5287,9 @@ msgstr "Werkseinstellungen wiederherstellen"
 
 msgid "Restore panel"
 msgstr "Panel wiederherstellen"
+
+msgid "Restore|window"
+msgstr "Wiederherstellen"
 
 msgid "Resyncing"
 msgstr "Synchronisiere"
@@ -6935,6 +6948,9 @@ msgstr "Indizes nutzen"
 
 msgid "Use the screener"
 msgstr "Screener nutzen"
+
+msgid "Use the system's title bar"
+msgstr "Titelleiste des Systems verwenden"
 
 msgid "Use this style for new drawings of this kind"
 msgstr "Diesen Stil für neue Zeichnungen dieser Art verwenden"

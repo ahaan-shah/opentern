@@ -125,6 +125,9 @@ pub struct App {
     /// What the window was last told (`main::set_window_movable`).
     #[cfg(target_os = "macos")]
     titlebar_set: Option<bool>,
+    /// Windows and Linux: the window has no system title bar, and the
+    /// workspace row is ours (`titlebar.rs`); off on macOS and in tests.
+    pub(crate) own_titlebar: bool,
     /// A snapshot waiting for the window's screenshot.
     pub(crate) snap: Option<crate::snapshot::Snap>,
     /// Where the charts were drawn last frame (snapshots cut this out).
@@ -383,6 +386,7 @@ impl App {
             titlebar_drag: true,
             #[cfg(target_os = "macos")]
             titlebar_set: None,
+            own_titlebar: !headless() && !crate::titlebar::system_wanted(),
             snap: None,
             grid_rect: egui::Rect::NOTHING,
             still_menu: None,
@@ -3156,6 +3160,10 @@ impl eframe::App for App {
         crate::diag::frame_begin();
         // Crash shield: a bug in one frame must never take the app down.
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.frame(ui)));
+        // Without the system's frame, the edges resize the window.
+        if self.own_titlebar {
+            crate::titlebar::resize_edges(ui.ctx());
+        }
         #[cfg(target_os = "macos")]
         if self.titlebar_set != Some(self.titlebar_drag) {
             self.titlebar_set = Some(self.titlebar_drag);

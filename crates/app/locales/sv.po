@@ -1636,6 +1636,10 @@ msgid "Couldn't save the snapshot"
 msgstr "Det gick inte att spara ögonblicksbilden"
 
 #, message
+msgid "Couldn't save the title bar setting: {e}"
+msgstr "Det gick inte att spara inställningen för namnlisten: {e}"
+
+#, message
 msgid "Couldn't save the token in your keychain: {e}"
 msgstr "Det gick inte att spara token i din nyckelring: {e}"
 
@@ -3597,6 +3601,9 @@ msgstr "Maximera panelen"
 msgid "Maximize this chart"
 msgstr "Maximera diagrammet"
 
+msgid "Maximize|window"
+msgstr "Maximera"
+
 msgid "May"
 msgstr "maj"
 
@@ -3668,6 +3675,9 @@ msgstr "Miljoner, miljarder"
 
 msgid "Minimal"
 msgstr "Minimal"
+
+msgid "Minimize|window"
+msgstr "Minimera"
 
 msgid "Minutes"
 msgstr "Minuter"
@@ -5277,6 +5287,9 @@ msgstr "Återställ fabriksinställningar"
 
 msgid "Restore panel"
 msgstr "Återställ panelen"
+
+msgid "Restore|window"
+msgstr "Återställ"
 
 msgid "Resyncing"
 msgstr "Synkar om"
@@ -6935,6 +6948,9 @@ msgstr "Använd indexen"
 
 msgid "Use the screener"
 msgstr "Använd aktiefiltret"
+
+msgid "Use the system's title bar"
+msgstr "Använd systemets namnlist"
 
 msgid "Use this style for new drawings of this kind"
 msgstr "Använd stilen för nya ritningar av det här slaget"

@@ -23,6 +23,8 @@ pub struct Driver {
     pub cursor: egui::CursorIcon,
     /// The last text the app copied to the clipboard.
     pub copied: Option<String>,
+    /// What the app told its window to do (move, maximize, close ...).
+    pub window_cmds: Vec<egui::ViewportCommand>,
 }
 
 impl Driver {
@@ -62,6 +64,7 @@ impl Driver {
             sent_mods: Modifiers::NONE,
             cursor: egui::CursorIcon::Default,
             copied: None,
+            window_cmds: Vec::new(),
         };
         d.wait(|a| !a.chart.bars.is_empty());
         d
@@ -93,6 +96,9 @@ impl Driver {
             if let egui::OutputCommand::CopyText(text) = c {
                 self.copied = Some(text);
             }
+        }
+        if let Some(v) = out.viewport_output.remove(&egui::ViewportId::ROOT) {
+            self.window_cmds.extend(v.commands);
         }
     }
 
@@ -3696,6 +3702,71 @@ mod formula_tests {
         assert_eq!(d.app.ws.list.len(), 1);
         assert_eq!(d.app.ws_title(0), "Swing");
         assert_eq!(d.app.panics, 0);
+    }
+
+    /// Windows and Linux: the workspace row is our title bar (issue #63).
+    /// Its buttons minimize, maximize and close; its empty part moves the
+    /// window and a double-click there maximizes; a pill keeps its clicks.
+    #[test]
+    fn our_title_bar_moves_maximizes_and_closes_the_window() {
+        use egui::ViewportCommand as V;
+        let mut d = Driver::new("own-titlebar");
+        d.app.modal = None;
+        d.app.own_titlebar = true;
+        d.app.rename_workspace(0, "First");
+        d.frame(vec![]);
+        let y = crate::workspaces::BAR_H / 2.0;
+        // The rightmost of a glyph in the row.
+        let at = |d: &mut Driver, glyph: &str| {
+            d.text_rects(glyph)
+                .into_iter()
+                .filter(|r| r.center().y < crate::workspaces::BAR_H)
+                .map(|r| r.center())
+                .max_by(|a, b| a.x.total_cmp(&b.x))
+                .unwrap_or_else(|| panic!("{glyph:?} isn't in the row"))
+        };
+        use crate::icons::ph;
+        let close = at(&mut d, ph::X);
+        let max = at(&mut d, ph::SQUARE);
+        let min = at(&mut d, ph::MINUS);
+        assert!(min.x < max.x && max.x < close.x && close.x > d.screen.x - 40.0);
+        for (at, want) in [(min, V::Minimized(true)), (max, V::Maximized(true)), (close, V::Close)] {
+            d.window_cmds.clear();
+            d.click(at);
+            assert_eq!(d.window_cmds, vec![want]);
+        }
+        let pill = d
+            .text_rects("First")
+            .into_iter()
+            .find(|r| r.top() < crate::workspaces::BAR_H)
+            .unwrap();
+        let empty = pos2(pill.right() + 200.0, y);
+        d.move_to(empty);
+        d.window_cmds.clear();
+        d.drag(empty, empty + vec2(60.0, 40.0));
+        assert!(d.window_cmds.contains(&V::StartDrag), "{:?}", d.window_cmds);
+        // A second on, so egui doesn't count the earlier clicks with these.
+        for _ in 0..60 {
+            d.frame(vec![]);
+        }
+        d.window_cmds.clear();
+        d.click(empty);
+        d.click(empty);
+        assert!(d.window_cmds.contains(&V::Maximized(true)), "{:?}", d.window_cmds);
+        d.window_cmds.clear();
+        d.drag(pill.center(), pill.center() + vec2(5.0, 30.0));
+        assert!(!d.window_cmds.contains(&V::StartDrag), "a pill keeps its drags");
+        // Off: no buttons, and the row moves nothing.
+        d.app.own_titlebar = false;
+        d.frame(vec![]);
+        assert!(
+            d.text_rects(ph::MINUS)
+                .iter()
+                .all(|r| r.center().y > crate::workspaces::BAR_H)
+        );
+        d.window_cmds.clear();
+        d.drag(empty, empty + vec2(60.0, 40.0));
+        assert!(!d.window_cmds.contains(&V::StartDrag));
     }
 
     /// The workspace row is the titlebar on macOS: a press on a pill or

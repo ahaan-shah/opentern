@@ -1636,6 +1636,10 @@ msgid "Couldn't save the snapshot"
 msgstr "Не удалось сохранить снимок"
 
 #, message
+msgid "Couldn't save the title bar setting: {e}"
+msgstr "Не удалось сохранить настройку строки заголовка: {e}"
+
+#, message
 msgid "Couldn't save the token in your keychain: {e}"
 msgstr "Не удалось сохранить токен в связке ключей: {e}"
 
@@ -3597,6 +3601,9 @@ msgstr "Развернуть панель"
 msgid "Maximize this chart"
 msgstr "Развернуть этот график"
 
+msgid "Maximize|window"
+msgstr "Развернуть"
+
 msgid "May"
 msgstr "май"
 
@@ -3668,6 +3675,9 @@ msgstr "Миллионы, миллиарды"
 
 msgid "Minimal"
 msgstr "Минимальное"
+
+msgid "Minimize|window"
+msgstr "Свернуть"
 
 msgid "Minutes"
 msgstr "Минуты"
@@ -5277,6 +5287,9 @@ msgstr "Вернуть заводские настройки"
 
 msgid "Restore panel"
 msgstr "Восстановить панель"
+
+msgid "Restore|window"
+msgstr "Восстановить"
 
 msgid "Resyncing"
 msgstr "Пересинхронизация"
@@ -6935,6 +6948,9 @@ msgstr "Использовать индексы"
 
 msgid "Use the screener"
 msgstr "Использовать скринер"
+
+msgid "Use the system's title bar"
+msgstr "Использовать системную строку заголовка"
 
 msgid "Use this style for new drawings of this kind"
 msgstr "Использовать этот стиль для новых рисунков такого типа"
