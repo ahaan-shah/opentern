@@ -43,6 +43,12 @@ pub struct Workspaces {
     dragging: Option<usize>,
     /// Scroll the shown pill into sight (after a switch).
     reveal: bool,
+    /// The row's rect as last drawn: a watchlist symbol dropped there
+    /// opens in a new workspace.
+    pub(crate) bar: egui::Rect,
+    /// The ticker of a watchlist symbol dragged over the row, and the pass
+    /// it was seen in: the row shows the workspace it would open.
+    pub(crate) incoming: Option<(String, u64)>,
 }
 
 impl Default for Workspaces {
@@ -55,6 +61,8 @@ impl Default for Workspaces {
             renaming: None,
             dragging: None,
             reveal: true,
+            bar: egui::Rect::NOTHING,
+            incoming: None,
         }
     }
 }
@@ -428,6 +436,17 @@ impl App {
     /// The row above the top bar.
     pub(crate) fn workspace_bar(&mut self, ui: &mut Ui, t: &Theme) {
         let n = self.ws.list.len();
+        // The whole row, its side margins too, takes a dropped symbol.
+        self.ws.bar = ui.max_rect().expand2(vec2(10.0, 0.0));
+        // Set by the watchlist, drawn after this row: last pass's, while
+        // the drag goes on.
+        let pass = ui.ctx().cumulative_pass_nr();
+        let incoming = self
+            .ws
+            .incoming
+            .as_ref()
+            .filter(|(_, seen)| seen + 2 >= pass)
+            .map(|(s, _)| s.clone());
         // What a press must reach rather than move the window (macOS:
         // the row sits in the titlebar; `titlebar_drag`).
         let mut solid: Vec<egui::Rect> = Vec::new();
@@ -644,6 +663,12 @@ impl App {
                                     }
                                 });
                             }
+                            // A watchlist symbol held over the row: the
+                            // workspace it opens, at the end, as if shown.
+                            if let Some(ticker) = &incoming {
+                                let r = incoming_pill(ui, t, n + 1, ticker);
+                                ui.scroll_to_rect(r.with_max_x(r.right() + 34.0), None);
+                            }
                             let tip = self.keys.tip(tr("New workspace"), Action::NewWorkspace);
                             let plus = w::tool_button(ui, t, ph::PLUS, &tip, false, 24.0);
                             solid.push(plus.rect.intersect(ui.clip_rect()));
@@ -696,8 +721,43 @@ impl App {
     }
 }
 
-/// The place a pill dragged from `from` lands with the pointer at `x`:
-/// how many of the other pills' middles are left of it.
+/// The pill of the workspace a dragged watchlist symbol would open: the
+/// shown pill's look with a ring, numbered `number`.
+fn incoming_pill(ui: &mut Ui, t: &Theme, number: usize, ticker: &str) -> egui::Rect {
+    let font = theme::medium(12.5);
+    let tw = ui
+        .painter()
+        .layout_no_wrap(ticker.to_string(), font.clone(), t.text)
+        .size()
+        .x;
+    let (r, _) = ui.allocate_exact_size(vec2(tw + 35.0, 24.0), Sense::hover());
+    let p = ui.painter();
+    p.rect_filled(r, CornerRadius::same(7), t.accent_soft());
+    p.rect_stroke(
+        r,
+        CornerRadius::same(7),
+        Stroke::new(1.0, t.accent.gamma_multiply(0.7)),
+        egui::StrokeKind::Inside,
+    );
+    let k = egui::Rect::from_min_size(pos2(r.left() + 4.0, r.center().y - 8.5), vec2(17.0, 17.0));
+    p.rect_filled(k, CornerRadius::same(5), t.accent);
+    p.text(
+        k.center(),
+        Align2::CENTER_CENTER,
+        number.to_string(),
+        theme::semibold(10.5),
+        t.on_accent,
+    );
+    p.text(
+        pos2(k.right() + 7.0, r.center().y),
+        Align2::LEFT_CENTER,
+        ticker,
+        font,
+        t.accent,
+    );
+    r
+}
+
 /// Room left of the pills for macOS's window buttons, which sit over the
 /// row while windowed (they span about 70 of the system's points, whatever
 /// egui's zoom). None in fullscreen or elsewhere.
@@ -709,6 +769,8 @@ fn traffic_lights_room(ctx: &egui::Context) -> f32 {
     }
 }
 
+/// The place a pill dragged from `from` lands with the pointer at `x`:
+/// how many of the other pills' middles are left of it.
 fn drop_index(centres: &[f32], from: usize, x: f32) -> usize {
     centres
         .iter()

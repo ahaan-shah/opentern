@@ -449,6 +449,14 @@ of pills can still be dragged by the margins.
   old symbol arrays load), `Watchlist::symbols()`; title button with a menu
   (rename, add section, new list, delete), switcher circles, drag
   to reorder, sections fold. Still `watch-sections` splits the starter list.
+  A row's menu has Open in new workspace (PR #54); dragging a row onto the
+  workspace row does the same (also from a colour's list, which doesn't
+  reorder). While held, the row's logo and ticker ride on a card under the
+  pointer (`drag_chip`, ringed in the accent over the workspace row), and the
+  row shows the new pill at its end (`Workspaces::incoming`, set by the
+  watchlist with its pass number, since the row is drawn first;
+  `Workspaces::bar` is the drop zone). Stills `watch-drag` and
+  `watch-drag:bar`.
 - Hotlists: `HotMarket::India` = NIFTY 50 via Yahoo spark (20 symbols a
   request), gainers and losers only (no volume), fetched only while open.
 - Update button: a ring fills with the download, then a restart icon. Still

@@ -13,7 +13,7 @@ use crate::i18n::{msg, nt, tr, trf};
 use crate::icons::ph;
 use crate::motion;
 use crate::theme::{self, Theme};
-use egui::{Align, Align2, Color32, CornerRadius, Layout, Rect, Sense, Stroke, Ui, pos2, vec2};
+use egui::{Align, Align2, Color32, CornerRadius, Layout, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
 use opentern_core::Symbol;
 use opentern_data::Request;
 use serde::{Deserialize, Serialize};
@@ -846,7 +846,7 @@ impl App {
 
     fn watchlist_rows(&mut self, ui: &mut Ui, t: &Theme) {
         let list = self.shown_list();
-        // A colour's list: no sections, no dragging, and × takes the flag off.
+        // A colour's list: no sections, no reordering, and × takes the flag off.
         let view = self.flag_view;
         let last_flag = self.last_flag;
         let now_ms = jiff::Timestamp::now().as_millisecond();
@@ -942,7 +942,37 @@ impl App {
         let drag_id = state_id("drag");
         let section_edit_id = state_id("section-rename");
         let mut section_edit: Option<(usize, String)> = ui.data(|d| d.get_temp(section_edit_id)).flatten();
+        // `OPENTERN_STILL=watch-drag` (`:bar`): the second symbol held over
+        // the list (the workspace row), for screenshots.
+        let still_at = self.still_watch_drag.map(|bar| {
+            if bar {
+                self.ws.bar.center()
+            } else {
+                ui.max_rect().center()
+            }
+        });
+        let pointer = still_at.or(ui.ctx().pointer_interact_pos());
+        if still_at.is_some()
+            && let Some(k) = list
+                .items
+                .iter()
+                .enumerate()
+                .filter(|(_, i)| matches!(i, Item::Symbol(_)))
+                .nth(1)
+                .map(|(k, _)| k)
+        {
+            ui.data_mut(|d| d.insert_temp(drag_id, Some(k)));
+        }
         let dragging: Option<usize> = ui.data(|d| d.get_temp(drag_id)).flatten();
+        // A symbol held over the workspace row opens in a new workspace
+        // when dropped there.
+        let over_bar = pointer.is_some_and(|p| self.ws.bar.contains(p));
+        let to_bar = dragging
+            .and_then(|k| match list.items.get(k) {
+                Some(Item::Symbol(s)) => Some(s.clone()),
+                _ => None,
+            })
+            .filter(|_| over_bar);
         let mut acts: Vec<Act> = Vec::new();
         let mut slots: Vec<(usize, Rect)> = Vec::new();
         let mut hidden = false;
@@ -1122,7 +1152,7 @@ impl App {
                         } else {
                             p.text(pos2(col_chg, y), Align2::RIGHT_CENTER, &chg, theme::regular(13.0), col);
                         }
-                        if resp.drag_started() && view.is_none() {
+                        if resp.drag_started() {
                             ui.data_mut(|d| d.insert_temp(drag_id, Some(k)));
                         }
                         let tip = match stale {
@@ -1198,7 +1228,9 @@ impl App {
                     }
                 }
             }
-            // While dragging: a line where the row will land; dropping moves it.
+            // While dragging: a line where the row will land; dropping moves
+            // it. Over the workspace row, the row shows where it goes instead.
+            // A colour's list isn't reordered.
             if let Some(from) = dragging {
                 let y = ui.input(|i| i.pointer.interact_pos().map(|p| p.y));
                 if let Some(y) = y {
@@ -1212,13 +1244,20 @@ impl App {
                         .find(|(k, _)| *k == slot)
                         .map(|(_, r)| r.top())
                         .or_else(|| slots.last().map(|(_, r)| r.bottom()));
-                    if let Some(ly) = line_y {
+                    if let Some(ly) = line_y
+                        && view.is_none()
+                        && to_bar.is_none()
+                    {
                         let r = ui.max_rect();
                         ui.painter()
                             .hline(r.x_range().shrink(4.0), ly, Stroke::new(2.0, t.accent));
                     }
                     if ui.input(|i| i.pointer.any_released()) {
-                        acts.push(Act::Move(from, slot));
+                        if let Some(s) = &to_bar {
+                            acts.push(Act::PickNew(s.clone()));
+                        } else if view.is_none() && !over_bar {
+                            acts.push(Act::Move(from, slot));
+                        }
                         ui.data_mut(|d| d.insert_temp::<Option<usize>>(drag_id, None));
                     }
                 } else {
@@ -1226,6 +1265,19 @@ impl App {
                 }
             }
         });
+
+        let released = ui.input(|i| i.pointer.any_released());
+        // The held symbol rides with the pointer.
+        if let Some(Item::Symbol(s)) = dragging.and_then(|k| list.items.get(k))
+            && let Some(at) = pointer
+            && !released
+        {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+            self.drag_chip(ui, t, s, at, to_bar.is_some());
+        }
+        let held = to_bar.filter(|_| !released);
+        let pass = ui.ctx().cumulative_pass_nr();
+        self.ws.incoming = held.map(|s| (s.ticker().to_string(), pass));
 
         let mut changed = false;
         for a in acts {
@@ -1286,6 +1338,37 @@ impl App {
         if changed {
             self.save_watchlists();
         }
+    }
+}
+
+impl App {
+    /// A dragged row's card under the pointer: its logo and ticker on a
+    /// small raised card, ringed in the accent over the workspace row
+    /// (where dropping opens it in a new workspace).
+    fn drag_chip(&self, ui: &Ui, t: &Theme, s: &Symbol, at: Pos2, to_bar: bool) {
+        let ctx = ui.ctx();
+        let id = egui::Id::new("watchlist-drag-chip");
+        let p = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, id));
+        let color = if to_bar { t.accent } else { t.text };
+        let g = p.layout_no_wrap(s.ticker().to_string(), theme::medium(13.0), color);
+        let size = vec2(g.size().x + 42.0, 30.0);
+        // Below and right of the pointer; left of it near the window's edge
+        // (the watchlist sits at the right).
+        let mut min = at + vec2(14.0, 10.0);
+        if min.x + size.x > ctx.content_rect().right() - 6.0 {
+            min.x = at.x - 10.0 - size.x;
+        }
+        let r = Rect::from_min_size(min, size);
+        let radius = CornerRadius::same(8);
+        p.add(ui.visuals().popup_shadow.as_shape(r, radius));
+        p.rect_filled(r, radius, t.popup());
+        if to_bar {
+            p.rect_filled(r, radius, t.accent_soft());
+        }
+        let ring = if to_bar { t.accent.gamma_multiply(0.7) } else { t.edge() };
+        p.rect_stroke(r, radius, Stroke::new(1.0, ring), egui::StrokeKind::Inside);
+        self.logos.paint(&p, t, s, pos2(r.left() + 17.0, r.center().y), 9.0);
+        p.galley(pos2(r.left() + 32.0, r.center().y - g.size().y / 2.0), g, color);
     }
 }
 
@@ -1583,6 +1666,50 @@ mod flag_tests {
         assert!(d.app.modal.is_none(), "no symbol search");
         let first = d.app.ws.list[0].saved.as_ref().expect("the first one, kept");
         assert_eq!(first.charts[0].symbol.id, before);
+    }
+
+    /// A row dragged onto the workspace row opens in a new workspace
+    /// there (the row shows it while held); the list keeps its order.
+    #[test]
+    fn a_row_dropped_on_the_workspaces_opens_there() {
+        let mut d = Driver::new("watch-drag-ws");
+        d.frame(vec![]);
+        let before = d.app.chart.symbol.id.clone();
+        let order: Vec<String> = d.app.watchlist().iter().map(|s| s.id.clone()).collect();
+        let other = d
+            .app
+            .watchlist()
+            .into_iter()
+            .find(|s| s.id != before)
+            .expect("another symbol");
+        let row = d.text_rect(other.ticker()).expect("its row").center();
+        let bar = pos2(d.screen.x / 2.0, crate::workspaces::BAR_H / 2.0);
+        d.move_to(row);
+        d.frame(vec![Driver::button(row, true)]);
+        for k in 1..=8 {
+            d.move_to(row + (bar - row) * (k as f32 / 8.0));
+        }
+        d.frame(vec![]);
+        assert_eq!(
+            d.app.ws.incoming.as_ref().map(|(s, _)| s.as_str()),
+            Some(other.ticker()),
+            "the row shows where it goes"
+        );
+        assert!(
+            d.text_rects(other.ticker())
+                .iter()
+                .any(|r| r.top() < crate::workspaces::BAR_H),
+            "its pill in the row"
+        );
+        d.frame(vec![Driver::button(bar, false)]);
+        d.frame(vec![]);
+        assert_eq!(d.app.ws.list.len(), 2);
+        assert_eq!(d.app.ws.current, 1);
+        assert_eq!(d.app.chart.symbol.id, other.id);
+        assert!(d.app.ws.incoming.is_none());
+        let after: Vec<String> = d.app.watchlist().iter().map(|s| s.id.clone()).collect();
+        assert_eq!(after, order, "not moved in the list");
+        assert_eq!(d.app.panics, 0);
     }
 
     /// A row's flag sets the colour used last, a colour's list shows only
