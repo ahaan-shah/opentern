@@ -1491,11 +1491,20 @@ msgstr "Coppock-Kurve"
 msgid "Copy"
 msgstr "Kopieren"
 
+msgid "Copy entry"
+msgstr "Einstieg kopieren"
+
 msgid "Copy image"
 msgstr "Bild kopieren"
 
 msgid "Copy price {0}"
 msgstr "Preis {0} kopieren"
+
+msgid "Copy stop loss"
+msgstr "Stop-Loss kopieren"
+
+msgid "Copy take profit"
+msgstr "Take-Profit kopieren"
 
 msgid "Corpus Christi"
 msgstr "Fronleichnam"

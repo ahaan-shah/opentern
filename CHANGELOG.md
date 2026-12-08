@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### New
-- **Copy a position's prices.** In a Long or Short position's panel, the button right of Entry, Take profit and Stop loss copies that price as shown, ready to paste into your broker; it turns into a check once copied.
+- **Copy a position's prices.** In a Long or Short position's panel, the button right of Entry, Take profit and Stop loss copies that price as shown (its tooltip says which), ready to paste into your broker; it turns into a check once copied.
 
 ### Changed
 - **Live prices no longer wait on each other.** Each price source now runs on its own, so Binance and the other crypto exchanges keep ticking in the watchlist while Yahoo or a broker is slow to answer (they could freeze for up to 20 seconds at a time). Thanks to the reporter of issue #52.

@@ -798,11 +798,11 @@ fn position_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, d: &mut Drawi
                     };
                     if has_prices {
                         let fields = [
-                            (0, tr("Entry"), "position-entry"),
-                            (1, tr("Take profit"), "position-target"),
-                            (2, tr("Stop loss"), "position-stop"),
+                            (0, tr("Entry"), "position-entry", tr("Copy entry")),
+                            (1, tr("Take profit"), "position-target", tr("Copy take profit")),
+                            (2, tr("Stop loss"), "position-stop", tr("Copy stop loss")),
                         ];
-                        for (k, name, key) in fields {
+                        for (k, name, key, tip) in fields {
                             row(ui, name, &mut |ui| {
                                 ui.scope(|ui| {
                                     ui.set_width(150.0);
@@ -812,7 +812,15 @@ fn position_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, d: &mut Drawi
                                     // shown, a check while it's copied.
                                     let (r, _) = ui.allocate_exact_size(vec2(28.0, 28.0), egui::Sense::hover());
                                     let text = format!("{:.*}", decimals, prices[k]);
-                                    w::copy_button(ui, t, &text, r, egui::Id::new(key).with("copied"), 14.0);
+                                    w::copy_button_tip(
+                                        ui,
+                                        t,
+                                        &text,
+                                        r,
+                                        egui::Id::new(key).with("copied"),
+                                        14.0,
+                                        Some(tip),
+                                    );
                                 });
                             });
                         }

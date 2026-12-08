@@ -743,8 +743,9 @@ mod tests {
         assert_eq!(d.app.panics, 0);
     }
 
-    /// The copy button right of each price in a position's panel copies
-    /// that price as the field shows it, and changes nothing.
+    /// The copy button right of each price in a position's panel names
+    /// what it copies in its tooltip, copies that price as the field
+    /// shows it, and changes nothing.
     #[test]
     fn a_positions_prices_copy() {
         let mut d = Driver::new("position-copy");
@@ -755,7 +756,12 @@ mod tests {
             .data_mut(|m| m.insert_temp(egui::Id::new("fib-levels-open"), long.id));
         d.frame(vec![]);
         let decimals = d.app.chart.precision();
-        for (k, name) in [(0, "Entry"), (1, "Take profit"), (2, "Stop loss")] {
+        let rows = [
+            (0, "Entry", "Copy entry"),
+            (1, "Take profit", "Copy take profit"),
+            (2, "Stop loss", "Copy stop loss"),
+        ];
+        for (k, name, tip) in rows {
             let r = d.text_rect(name).expect("the panel shows its prices");
             // The copy button on the price's row.
             let copy = d
@@ -763,6 +769,12 @@ mod tests {
                 .into_iter()
                 .find(|c| (c.center().y - r.center().y).abs() < 6.0 && c.left() > r.right())
                 .expect("a copy button on the row");
+            // Held still on it, its tooltip shows.
+            d.move_to(copy.center());
+            for _ in 0..60 {
+                d.frame(vec![]);
+            }
+            assert!(d.text_rect(tip).is_some(), "the tooltip {tip}");
             d.click(copy.center());
             d.frame(vec![]);
             let want = format!("{:.decimals$}", long.pts[k].p);

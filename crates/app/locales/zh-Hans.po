@@ -1491,11 +1491,20 @@ msgstr "科普克曲线"
 msgid "Copy"
 msgstr "复制"
 
+msgid "Copy entry"
+msgstr "复制入场价"
+
 msgid "Copy image"
 msgstr "复制图片"
 
 msgid "Copy price {0}"
 msgstr "复制价格 {0}"
+
+msgid "Copy stop loss"
+msgstr "复制止损价"
+
+msgid "Copy take profit"
+msgstr "复制止盈价"
 
 msgid "Corpus Christi"
 msgstr "基督圣体节"

@@ -1491,10 +1491,19 @@ msgstr ""
 msgid "Copy"
 msgstr ""
 
+msgid "Copy entry"
+msgstr ""
+
 msgid "Copy image"
 msgstr ""
 
 msgid "Copy price {0}"
+msgstr ""
+
+msgid "Copy stop loss"
+msgstr ""
+
+msgid "Copy take profit"
 msgstr ""
 
 msgid "Corpus Christi"
