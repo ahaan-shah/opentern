@@ -806,7 +806,13 @@ fn position_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, d: &mut Drawi
                             row(ui, name, &mut |ui| {
                                 ui.scope(|ui| {
                                     ui.set_width(150.0);
+                                    ui.spacing_mut().item_spacing.x = 4.0;
                                     w::number(ui, egui::Id::new(key), &mut prices[k], tick, 0.0, 1e12, decimals);
+                                    // Right after the field: copies the price as
+                                    // shown, a check while it's copied.
+                                    let (r, _) = ui.allocate_exact_size(vec2(28.0, 28.0), egui::Sense::hover());
+                                    let text = format!("{:.*}", decimals, prices[k]);
+                                    w::copy_button(ui, t, &text, r, egui::Id::new(key).with("copied"), 14.0);
                                 });
                             });
                         }

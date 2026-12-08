@@ -21,6 +21,8 @@ pub struct Driver {
     sent_mods: Modifiers,
     /// The mouse cursor the last `frame` asked for.
     pub cursor: egui::CursorIcon,
+    /// The last text the app copied to the clipboard.
+    pub copied: Option<String>,
 }
 
 impl Driver {
@@ -59,6 +61,7 @@ impl Driver {
             mods: Modifiers::NONE,
             sent_mods: Modifiers::NONE,
             cursor: egui::CursorIcon::Default,
+            copied: None,
         };
         d.wait(|a| !a.chart.bars.is_empty());
         d
@@ -86,6 +89,11 @@ impl Driver {
         });
         out.textures_delta.clear();
         self.cursor = out.platform_output.cursor_icon;
+        for c in out.platform_output.commands {
+            if let egui::OutputCommand::CopyText(text) = c {
+                self.copied = Some(text);
+            }
+        }
     }
 
     /// Runs a frame and returns every piece of text it painted.
@@ -732,6 +740,36 @@ mod tests {
         d.key(Key::Z, Modifiers::COMMAND);
         let back = d.app.chart.drawings.iter().find(|x| x.id == long.id).unwrap();
         assert_eq!(back.pts[1].p, long.pts[1].p, "undo");
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// The copy button right of each price in a position's panel copies
+    /// that price as the field shows it, and changes nothing.
+    #[test]
+    fn a_positions_prices_copy() {
+        let mut d = Driver::new("position-copy");
+        d.pick(Tool::LongPosition);
+        d.click(d.at(0.5, 0.5));
+        let long = d.app.chart.drawings.last().cloned().expect("placed");
+        d.ctx
+            .data_mut(|m| m.insert_temp(egui::Id::new("fib-levels-open"), long.id));
+        d.frame(vec![]);
+        let decimals = d.app.chart.precision();
+        for (k, name) in [(0, "Entry"), (1, "Take profit"), (2, "Stop loss")] {
+            let r = d.text_rect(name).expect("the panel shows its prices");
+            // The copy button on the price's row.
+            let copy = d
+                .text_rects(crate::icons::ph::COPY)
+                .into_iter()
+                .find(|c| (c.center().y - r.center().y).abs() < 6.0 && c.left() > r.right())
+                .expect("a copy button on the row");
+            d.click(copy.center());
+            d.frame(vec![]);
+            let want = format!("{:.decimals$}", long.pts[k].p);
+            assert_eq!(d.copied.as_deref(), Some(want.as_str()), "{name}");
+        }
+        let now = d.app.chart.drawings.iter().find(|x| x.id == long.id).unwrap();
+        assert_eq!(now.pts, long.pts, "copying changes nothing");
         assert_eq!(d.app.panics, 0);
     }
 
