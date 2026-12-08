@@ -738,12 +738,28 @@ impl App {
     }
 
     /// Which way up/down colours go: green up (the default) or red up, as
-    /// in China. Charts follow, keeping custom colours for each way
+    /// in China. Each choice shows a rising and a falling candle in its
+    /// colours. Charts follow, keeping custom colours for each way
     /// (`ChartStyle::follow_theme`).
     fn direction_settings(&mut self, ui: &mut Ui, t: &Theme) {
-        let mut red_up = self.store.settings().red_up;
-        let opts = [(false, tr("Green up, red down")), (true, tr("Red up, green down"))];
-        if crate::widgets::segmented(ui, t, &mut red_up, &opts) {
+        let was = self.store.settings().red_up;
+        let mut red_up = was;
+        for (value, label) in [(false, tr("Green up, red down")), (true, tr("Red up, green down"))] {
+            let (up, down) = if value { (t.neg, t.pos) } else { (t.pos, t.neg) };
+            ui.horizontal(|ui| {
+                crate::widgets::radio(ui, &mut red_up, value, label);
+                ui.add_space(4.0);
+                let (r, swatch) = ui.allocate_exact_size(vec2(24.0, 24.0), Sense::click());
+                if swatch.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                    red_up = value;
+                }
+                let p = ui.painter();
+                mini_candle(p, pos2(r.left() + 6.0, r.center().y), true, up);
+                mini_candle(p, pos2(r.left() + 17.0, r.center().y), false, down);
+            });
+            ui.add_space(2.0);
+        }
+        if red_up != was {
             let mut settings = self.store.settings().clone();
             settings.red_up = red_up;
             if let Err(e) = self.store.set_settings(settings) {
@@ -1508,6 +1524,23 @@ fn elide_middle(ui: &Ui, text: &str, width: f32) -> String {
         .chain(['…'].iter())
         .chain(chars[chars.len() - (lo - head)..].iter())
         .collect()
+}
+
+/// A small candle centred on `c`: its body high for a rising one, low for
+/// a falling one, so the pair reads as up then down.
+fn mini_candle(p: &egui::Painter, c: egui::Pos2, rising: bool, color: egui::Color32) {
+    let x = c.x.round() + 0.5;
+    let (top, bottom) = if rising {
+        (c.y - 5.0, c.y + 2.0)
+    } else {
+        (c.y - 2.0, c.y + 5.0)
+    };
+    p.line_segment([pos2(x, top - 3.0), pos2(x, bottom + 3.0)], Stroke::new(1.0, color));
+    p.rect_filled(
+        Rect::from_min_max(pos2(x - 3.5, top), pos2(x + 3.5, bottom)),
+        1.0,
+        color,
+    );
 }
 
 #[cfg(test)]
