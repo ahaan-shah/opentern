@@ -3871,6 +3871,11 @@ const LEGEND_BUTTONS: f32 = 5.0 * (LEGEND_BTN + 2.0);
 const LEGEND_BTN: f32 = 24.0;
 const STUDY_ROW: f32 = 24.0;
 
+/// With the symbol's logo at the legend's left, the rows under it start
+/// this far in, so their first letters sit under the logo's middle rather
+/// than its edge. A compare row's smaller logo shares that middle.
+const LOGO_TEXT_INSET: f32 = 4.0;
+
 /// A row of the title block under the symbol's own row.
 const LEGEND_SUB_ROW: f32 = 18.0;
 /// Between cells on a row, and between the title block's two columns.
@@ -4082,6 +4087,9 @@ fn legend(
         let painter = painter.with_clip_rect(g.rect.intersect(plot));
         let pane_id = chart.panes[k].id;
         let mut pos = g.rect.left_top() + vec2(10.0, 8.0);
+        // Rows' text starts under the logo's middle (`LOGO_TEXT_INSET`);
+        // their backing and hover keep the legend's left edge.
+        let inset = if logos.is_some() { LOGO_TEXT_INSET } else { 0.0 };
         if k == 0 && st.show_title {
             let slot = painter.add(egui::Shape::Noop);
             let tpos = match logos {
@@ -4255,7 +4263,7 @@ fn legend(
                 .iter()
                 .map(|g| g.iter().map(LegendCell::width).collect())
                 .collect();
-            let places = title_block(&widths, first_value, xx, pos.x, g.rect.right() - 6.0);
+            let places = title_block(&widths, first_value, xx, pos.x + inset, g.rect.right() - 6.0);
             let row_y = |row: usize| {
                 if row == 0 {
                     pos.y
@@ -4301,7 +4309,7 @@ fn legend(
                     ph::WARNING_CIRCLE
                 };
                 painter.text(
-                    pos,
+                    pos + vec2(inset, 0.0),
                     Align2::LEFT_TOP,
                     format!("{icon}  {}", trm(&m)),
                     theme::regular(12.0),
@@ -4311,7 +4319,7 @@ fn legend(
             }
             if let Some(m) = chart.data_gap(jiff::Timestamp::now().as_millisecond()) {
                 painter.text(
-                    pos,
+                    pos + vec2(inset, 0.0),
                     Align2::LEFT_TOP,
                     format!("{}  {}", ph::INFO, trm(&m)),
                     theme::regular(12.0),
@@ -4332,8 +4340,8 @@ fn legend(
                 let slot = painter.add(egui::Shape::Noop);
                 let tpos = match logos {
                     Some(l) => {
-                        l.paint(&painter, t, &c.symbol, pos + vec2(7.0, 8.0), 7.0);
-                        pos + vec2(19.0, 0.0)
+                        l.paint(&painter, t, &c.symbol, pos + vec2(9.0, 8.0), 7.0);
+                        pos + vec2(21.0, 0.0)
                     }
                     None => pos,
                 };
@@ -4423,7 +4431,7 @@ fn legend(
         for (j, &uid) in uids.iter().enumerate() {
             let left = uids.len() - j;
             if left > 1 && pos.y + STUDY_ROW * left as f32 > bottom && pos.y + STUDY_ROW * 2.0 > bottom {
-                more_row(ui, &painter, chart, &uids[j..], pos, pal, t, actions);
+                more_row(ui, &painter, chart, &uids[j..], pos, inset, pal, t, actions);
                 pos.y += STUDY_ROW;
                 break;
             }
@@ -4434,7 +4442,8 @@ fn legend(
             let dim = if s.visible { 1.0 } else { 0.45 };
             // A long title (a strategy with many inputs) is cut short so its
             // buttons always fit inside the pane.
-            let max_title = (g.rect.right() - pos.x - LEGEND_BUTTONS - 16.0).max(60.0);
+            let tp = pos + vec2(inset, 0.0);
+            let max_title = (g.rect.right() - tp.x - LEGEND_BUTTONS - 16.0).max(60.0);
             let galley = st.show_study_titles.then(|| {
                 let mut job = egui::text::LayoutJob::single_section(
                     title.clone(),
@@ -4469,26 +4478,26 @@ fn legend(
             // moves its values) while they all fit, else on rows of their
             // own under it, lined up with it.
             let beside = if st.show_study_titles {
-                pos.x + title_w + 8.0
+                tp.x + title_w + 8.0
             } else {
-                pos.x
+                tp.x
             };
             let widths: Vec<f32> = values.iter().map(|g| g.size().x).collect();
-            let places = study_values(&widths, beside, pos.x, g.rect.right() - 6.0);
+            let places = study_values(&widths, beside, tp.x, g.rect.right() - 6.0);
             let last_row = places.iter().map(|p| p.0).max().unwrap_or(0);
             let height = STUDY_ROW + last_row as f32 * STUDY_SUB_ROW;
             // Hover covers the title, its buttons and its values, however wide.
-            let row_w = (g.rect.width() * 0.75).max(title_w + 12.0 + LEGEND_BUTTONS);
+            let row_w = (g.rect.width() * 0.75).max(inset + title_w + 12.0 + LEGEND_BUTTONS);
             let row_rect = Rect::from_min_size(pos - vec2(4.0, 2.0), vec2(row_w, height));
             let hovered = ui.rect_contains_pointer(row_rect);
             let slot = painter.add(egui::Shape::Noop);
             let title_rect = match galley {
                 Some(gal) => {
-                    let r = Rect::from_min_size(pos, gal.size());
-                    painter.galley(pos, gal, pal.text);
+                    let r = Rect::from_min_size(tp, gal.size());
+                    painter.galley(tp, gal, pal.text);
                     r
                 }
-                None => Rect::from_min_size(pos, vec2(0.0, 14.0)),
+                None => Rect::from_min_size(tp, vec2(0.0, 14.0)),
             };
             let mut xx = title_rect.right() + 8.0;
             // Buttons sit right after the title while hovered.
@@ -4650,19 +4659,21 @@ fn more_row(
     chart: &Chart,
     hidden: &[u64],
     pos: Pos2,
+    inset: f32,
     pal: &Palette,
     t: &Theme,
     actions: &mut Vec<Action>,
 ) {
     let slot = painter.add(egui::Shape::Noop);
     let galley = painter.layout_no_wrap(trf!("{} more", hidden.len()), theme::regular(13.5), pal.text2);
-    let r = Rect::from_min_size(pos, galley.size());
+    let at = pos + vec2(inset, 0.0);
+    let r = Rect::from_min_size(at, galley.size());
     let resp = ui.interact(
         r.expand(3.0),
         Id::new(("legend-more", chart.id, hidden[0])),
         Sense::click(),
     );
-    painter.galley(pos, galley, pal.text2);
+    painter.galley(at, galley, pal.text2);
     legend_backing(painter, slot, pos, r.right(), STUDY_ROW, pal, t, resp.hovered());
     let names: Vec<String> = hidden
         .iter()

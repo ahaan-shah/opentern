@@ -186,6 +186,9 @@ of pills can still be dragged by the margins.
   title with no room loses its exchange. Indicator values do the same
   (`study_values`): beside the name while they all fit, else together
   under it; the row's hover and backing cover them, so rows below follow.
+  With a logo, every row's text under it starts `LOGO_TEXT_INSET` (4 px)
+  in, so first letters sit under the logo's middle; a compare row's smaller
+  logo shares that middle; backings and hover keep the left edge.
   The O H L C letters are `trc("ohlc", …)` (Chinese 开= 高= 低= 收=; the
   rest keep the letters, as TradingView does).
 - A pane's legend is clipped to its pane and shows the rows that fit; the
