@@ -598,11 +598,11 @@ fn canvas_tab(ui: &mut Ui, t: &Theme, s: &mut ChartStyle) -> bool {
         changed |= theme_color(ui, t, &mut s.crosshair, pal.crosshair);
         crate::widgets::combo("crosshair-style")
             .width(80.0)
-            .selected_text(line_style_name(s.crosshair_style))
+            .selected_text(tr(line_style_name(s.crosshair_style)))
             .show_ui(ui, |ui| {
                 for st in [LineStyle::Solid, LineStyle::Dashed, LineStyle::Dotted] {
                     changed |=
-                        crate::widgets::option_value(ui, &mut s.crosshair_style, st, line_style_name(st)).changed();
+                        crate::widgets::option_value(ui, &mut s.crosshair_style, st, tr(line_style_name(st))).changed();
                 }
             });
     });
