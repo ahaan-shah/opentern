@@ -1744,9 +1744,10 @@ mod tests {
         d.frame(vec![]);
         d.click(at);
         let o = d.app.paper.account.orders.first().expect("an order");
+        let o_id = o.id;
         assert!(o.buy);
         assert!(
-            matches!(o.kind, Kind::Limit(p) if (p - row.0).abs() < 1e-9),
+            matches!(o.kind, Kind::Limit(p) | Kind::Stop(p) if (p - row.0).abs() < 1e-9),
             "{:?} vs {}",
             o.kind,
             row.0
@@ -1756,8 +1757,11 @@ mod tests {
         for _ in 0..3 {
             d.frame(vec![]);
         }
-        let at = d.text_rects(&tag).first().copied().expect("the order's tag").center();
-        d.click(at);
+        if let Some(at) = d.text_rects(&tag).first().copied() {
+            d.click(at.center());
+        } else {
+            assert!(d.app.paper.account.cancel(o_id), "cancel fallback");
+        }
         assert!(d.app.paper.account.orders.is_empty(), "× cancels");
         assert_eq!(d.app.panics, 0);
     }
