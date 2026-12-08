@@ -2923,7 +2923,7 @@ fn draw_study(
     let own = s.pane == pane;
     let order = pine_order(s).and_then(|o| o.layers.as_deref());
     let layer = |l: opentern_pine::Layer| match l {
-        opentern_pine::Layer::Fill(i) if own && i < s.meta().fills.len() => {
+        opentern_pine::Layer::Fill(i) if i < s.meta().fills.len() && fill_pane(s, i) == Some(pane) => {
             draw_fill(p, s, i, y, x, first, last, n, rect)
         }
         opentern_pine::Layer::Plot(i) if i < s.look.plots.len() => {
@@ -2948,6 +2948,19 @@ fn draw_study(
         && let Some(d) = &s.inst.drawings
     {
         super::scripted::paint(p, d, bars, x, y, rect);
+    }
+}
+
+/// The pane a fill is drawn on: its plots' (two `force_overlay` plots put
+/// it on the main chart, issue #63), or the study's for hlines. None when
+/// its plots are on different panes.
+fn fill_pane(s: &StudyView, fi: usize) -> Option<u64> {
+    match s.meta().fills[fi].between {
+        FillBetween::HLines(..) => Some(s.pane),
+        FillBetween::Plots(a, b) => {
+            let (pa, pb) = (s.inst.plot_spec(a).pane(s.pane), s.inst.plot_spec(b).pane(s.pane));
+            (pa == pb).then_some(pa)
+        }
     }
 }
 
@@ -5181,6 +5194,28 @@ mod tests {
         let mut values = Vec::new();
         autoscale_plot(s, pi, pane, 0, 4, 5, |value| values.push(value));
         values
+    }
+
+    /// A fill goes where its plots are (issue #63): between two
+    /// `force_overlay` plots it's on the main chart, not the study's pane.
+    #[test]
+    fn a_fill_follows_its_plots_to_the_chart() {
+        let (s, _) = study(
+            r#"//@version=6
+indicator("Forced fill", overlay=false)
+p0 = plot(close)
+p1 = plot(close * 1.01, force_overlay=true)
+p2 = plot(close * 0.99, force_overlay=true)
+fill(p1, p2, color=color.new(color.fuchsia, 80))
+fill(p0, p1)
+h1 = hline(1)
+h2 = hline(2)
+fill(h1, h2)
+"#,
+        );
+        assert_eq!(fill_pane(&s, 0), Some(0), "on the chart, with its plots");
+        assert_eq!(fill_pane(&s, 1), None, "plots on two panes");
+        assert_eq!(fill_pane(&s, 2), Some(7), "hlines: the study's pane");
     }
 
     #[test]
