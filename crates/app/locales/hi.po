@@ -4294,6 +4294,9 @@ msgstr "फ़ोल्डर खोलें"
 msgid "Open in new window"
 msgstr "नई विंडो में खोलें"
 
+msgid "Open in new workspace"
+msgstr "नए वर्कस्पेस में खोलें"
+
 msgid "Open in your editor"
 msgstr "अपने एडिटर में खोलें"
 

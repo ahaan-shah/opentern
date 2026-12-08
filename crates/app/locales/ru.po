@@ -4294,6 +4294,9 @@ msgstr "Открыть папку"
 msgid "Open in new window"
 msgstr "Открыть в новом окне"
 
+msgid "Open in new workspace"
+msgstr "Открыть в новой рабочей области"
+
 msgid "Open in your editor"
 msgstr "Открыть в вашем редакторе"
 

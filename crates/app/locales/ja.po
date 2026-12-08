@@ -4294,6 +4294,9 @@ msgstr "フォルダーを開く"
 msgid "Open in new window"
 msgstr "新しいウィンドウで開く"
 
+msgid "Open in new workspace"
+msgstr "新しいワークスペースで開く"
+
 msgid "Open in your editor"
 msgstr "外部エディターで開く"
 

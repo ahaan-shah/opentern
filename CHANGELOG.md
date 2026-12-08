@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### New
+- **Open a watchlist symbol in a new workspace.** Right-click a row and pick Open in new workspace, or drag the row onto the workspace tabs: its chart opens in a new tab at the end of the row, and the chart you were on stays as it was. While you drag, the symbol rides along under the pointer, and the tabs show where the new one will go. Thanks to the author of pull request #54.
+
 ### Changed
 - **Live prices no longer wait on each other.** Each price source now runs on its own, so Binance and the other crypto exchanges keep ticking in the watchlist while Yahoo or a broker is slow to answer (they could freeze for up to 20 seconds at a time). Thanks to the reporter of issue #52.
 - **On macOS, the workspace tabs sit in the window's title bar**, beside the window buttons, leaving one more row for the charts. Drag the window from anywhere in that row but a tab or button; drag a tab to reorder it, as before. Thanks to the author of pull request #49.

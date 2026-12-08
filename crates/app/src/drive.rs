@@ -262,7 +262,7 @@ impl Driver {
         self.frame(vec![Event::PointerMoved(p)]);
     }
 
-    fn button(p: Pos2, pressed: bool) -> Event {
+    pub(crate) fn button(p: Pos2, pressed: bool) -> Event {
         Event::PointerButton {
             pos: p,
             button: PointerButton::Primary,
