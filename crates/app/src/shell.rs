@@ -62,7 +62,7 @@ impl Widget {
         Widget::Claude,
     ];
 
-    fn icon(self) -> &'static str {
+    pub(crate) fn icon(self) -> &'static str {
         match self {
             Widget::Watchlist => ph::LIST_BULLETS,
             Widget::Alerts => ph::ALARM,
@@ -216,7 +216,14 @@ impl App {
             .frame(
                 egui::Frame::new()
                     .fill(t.sidebar)
-                    .inner_margin(Margin::symmetric(10, 0)),
+                    // 8 at the right, as the top bar: the window buttons
+                    // sit over its right end.
+                    .inner_margin(Margin {
+                        left: 10,
+                        right: 8,
+                        top: 0,
+                        bottom: 0,
+                    }),
             )
             .show(ui, |ui| self.workspace_bar(ui, &t));
         egui::Panel::top("top-bar")
@@ -381,16 +388,18 @@ impl App {
     /// overview, the multi-chart view, the layout menu, full screen,
     /// snapshot and Settings. Laid out right to left.
     pub(crate) fn app_buttons(&mut self, ui: &mut Ui, t: &Theme, compact: bool) {
-        ui.spacing_mut().item_spacing.x = 2.0;
+        // Settings, snapshot and full screen in columns: Settings over the
+        // right rail, the window buttons above all three (`titlebar.rs`).
+        ui.spacing_mut().item_spacing.x = w::SQUARE_GAP;
         let open = self.settings.is_some();
-        if w::bar_button(ui, t, Some(ph::GEAR_SIX), "", "", open).clicked() {
+        if w::bar_square(ui, t, ph::GEAR_SIX, "", open).clicked() {
             if open {
                 self.settings = None;
             } else {
                 self.open_settings(crate::settings::Cat::General);
             }
         }
-        let snap = w::bar_button(ui, t, Some(ph::CAMERA), "", tr("Take a snapshot (Alt+S)"), false);
+        let snap = w::bar_square(ui, t, ph::CAMERA, tr("Take a snapshot (Alt+S)"), false);
         egui::Popup::menu(&snap).show(|ui| {
             ui.set_width(220.0);
             ui.spacing_mut().item_spacing.y = 1.0;
@@ -411,7 +420,7 @@ impl App {
         });
         let full = ui.ctx().input(|i| i.viewport().fullscreen.unwrap_or(false));
         let glyph = if full { ph::CORNERS_IN } else { ph::CORNERS_OUT };
-        if w::bar_button(ui, t, Some(glyph), "", tr("Fullscreen mode (Shift F)"), full).clicked() {
+        if w::bar_square(ui, t, glyph, tr("Fullscreen mode (Shift F)"), full).clicked() {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Fullscreen(!full));
         }
         w::vdivider(ui, t);

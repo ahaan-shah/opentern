@@ -11,6 +11,7 @@
 use crate::i18n::{tr, trc};
 use crate::icons::ph;
 use crate::theme::Theme;
+use crate::widgets as w;
 use egui::{CursorIcon, Pos2, Rect, ResizeDirection, Ui, ViewportCommand};
 
 /// The flag file's name in `opentern_core::config_dir()`: the system's
@@ -54,12 +55,13 @@ fn maximized(ctx: &egui::Context) -> bool {
 }
 
 /// Minimize, maximize (or restore) and close, right to left (the row lays
-/// out its right-hand group first, and counts them as its buttons).
-/// Smaller than the bars' buttons: they're the window's, not the app's.
+/// out its right-hand group first, and counts them as its buttons). Each
+/// sits over the top bar's full screen, snapshot and Settings, the same
+/// size (`w::bar_square`; the row's right margin matches the bar's).
 pub fn buttons(ui: &mut Ui, t: &Theme) {
     let ctx = ui.ctx().clone();
-    ui.spacing_mut().item_spacing.x = 0.0;
-    if button(ui, t, ph::X, tr("Close")).clicked() {
+    ui.spacing_mut().item_spacing.x = w::SQUARE_GAP;
+    if w::bar_square(ui, t, ph::X, tr("Close"), false).clicked() {
         ctx.send_viewport_cmd(ViewportCommand::Close);
     }
     let max = maximized(&ctx);
@@ -68,35 +70,12 @@ pub fn buttons(ui: &mut Ui, t: &Theme) {
     } else {
         (ph::SQUARE, trc("window", "Maximize"))
     };
-    if button(ui, t, icon, tip).clicked() {
+    if w::bar_square(ui, t, icon, tip, false).clicked() {
         ctx.send_viewport_cmd(ViewportCommand::Maximized(!max));
     }
-    if button(ui, t, ph::MINUS, trc("window", "Minimize")).clicked() {
+    if w::bar_square(ui, t, ph::MINUS, trc("window", "Minimize"), false).clicked() {
         ctx.send_viewport_cmd(ViewportCommand::Minimized(true));
     }
-}
-
-/// One window button: a small icon with the bars' hover wash.
-fn button(ui: &mut Ui, t: &Theme, icon: &str, tip: &str) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(egui::vec2(28.0, 24.0), egui::Sense::click());
-    let hover = crate::motion::toggle(ui.ctx(), resp.id, resp.hovered(), crate::motion::MICRO);
-    if ui.is_rect_visible(rect) {
-        let p = ui.painter();
-        p.rect_filled(
-            rect,
-            egui::CornerRadius::same(6),
-            crate::motion::with_alpha(t.hover_wash(), hover),
-        );
-        let color = crate::motion::lerp_color(t.text2, t.text, hover.max(0.35));
-        p.text(
-            rect.center(),
-            egui::Align2::CENTER_CENTER,
-            icon,
-            crate::theme::regular(13.5),
-            color,
-        );
-    }
-    resp.on_hover_text(tip)
 }
 
 /// The empty part of the workspace row moves the window; a double-click

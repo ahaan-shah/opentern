@@ -45,6 +45,18 @@ pub fn bar_button(ui: &mut Ui, t: &Theme, icon: Option<&str>, text: &str, tip: &
     bar_button_in(ui, t, icon, text, tip, active, false)
 }
 
+/// The width of a `bar_square`, and the gap between them (`SQUARE_GAP`):
+/// the top bar's right end and the window buttons line up in columns over
+/// the right rail (8 points of the bar's margin + 15 = half the rail).
+pub const SQUARE: f32 = 30.0;
+pub const SQUARE_GAP: f32 = 2.0;
+
+/// A `bar_button` with only an icon, exactly `SQUARE` wide, for buttons
+/// that line up in columns (the top bar's right end, the window buttons).
+pub fn bar_square(ui: &mut Ui, t: &Theme, icon: &str, tip: &str, active: bool) -> Response {
+    bar_button_at(ui, t, Some(icon), "", tip, active, false, Some(SQUARE))
+}
+
 /// `bar_button` for a view that's open until it's clicked again (the
 /// market overview, its heatmap): while `on`, it keeps its hover wash as
 /// well as the accent, so it reads as selected and as the way out.
@@ -60,6 +72,20 @@ fn bar_button_in(
     tip: &str,
     active: bool,
     held: bool,
+) -> Response {
+    bar_button_at(ui, t, icon, text, tip, active, held, None)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn bar_button_at(
+    ui: &mut Ui,
+    t: &Theme,
+    icon: Option<&str>,
+    text: &str,
+    tip: &str,
+    active: bool,
+    held: bool,
+    width: Option<f32>,
 ) -> Response {
     // The icon at the toolbars' size (as `tool_button` draws it), the text
     // at the bar's.
@@ -79,7 +105,7 @@ fn bar_button_in(
     }
     let galley = ui.fonts_mut(|f| f.layout_job(job));
     let h = 30.0;
-    let w = (galley.size().x + 16.0).max(h);
+    let w = width.unwrap_or((galley.size().x + 16.0).max(h));
     let (rect, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
     let hover = motion::toggle(ui.ctx(), resp.id, resp.hovered(), motion::MICRO);
     let wash = hover.max(motion::toggle(

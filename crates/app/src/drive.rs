@@ -3730,6 +3730,36 @@ mod formula_tests {
         let max = at(&mut d, ph::SQUARE);
         let min = at(&mut d, ph::MINUS);
         assert!(min.x < max.x && max.x < close.x && close.x > d.screen.x - 40.0);
+        // In columns: each window button over the top bar's full screen,
+        // snapshot and Settings, and Settings over the right rail.
+        let below = |d: &mut Driver, glyph: &str| {
+            d.text_rects(glyph)
+                .into_iter()
+                .filter(|r| {
+                    r.center().y > crate::workspaces::BAR_H
+                        && r.center().y < crate::workspaces::BAR_H + crate::shell::TOP_H
+                })
+                .map(|r| r.center())
+                .max_by(|a, b| a.x.total_cmp(&b.x))
+                .unwrap_or_else(|| panic!("{glyph:?} isn't in the top bar"))
+        };
+        let gear = below(&mut d, ph::GEAR_SIX);
+        let camera = below(&mut d, ph::CAMERA);
+        let full = below(&mut d, ph::CORNERS_OUT);
+        let rail = d
+            .text_rects(crate::shell::Widget::ALL[0].icon())
+            .into_iter()
+            .map(|r| r.center())
+            .max_by(|a, b| a.x.total_cmp(&b.x))
+            .unwrap();
+        for (a, b, what) in [
+            (close, gear, "close, Settings"),
+            (max, camera, "maximize, snapshot"),
+            (min, full, "minimize, full screen"),
+            (gear, rail, "Settings, the rail"),
+        ] {
+            assert!((a.x - b.x).abs() < 1.0, "{what}: {} against {}", a.x, b.x);
+        }
         for (at, want) in [(min, V::Minimized(true)), (max, V::Maximized(true)), (close, V::Close)] {
             d.window_cmds.clear();
             d.click(at);

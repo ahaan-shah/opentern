@@ -24,8 +24,10 @@ of pills can still be dragged by the margins.
 The maintainer picked mockup "B" (rounded buttons like the toolbar's): the main
 window has no decorations (`main.rs`), and the workspace row is the title bar
 (`titlebar.rs`). At its far right: minimize, maximize (restore
-while maximized; a tiled Hyprland window counts as maximized) and close, smaller than
-the bars' buttons (`titlebar::button`, 28×24, 13.5 pt icons); none in fullscreen. The row's empty part moves the window
+while maximized; a tiled Hyprland window counts as maximized) and close, each over the top bar's full screen, snapshot and Settings
+(`w::bar_square`: 30 wide, 2 apart; both bars keep 8 points at the right, so
+Settings also sits over the right rail; the maintainer asked for the columns);
+none in fullscreen. The row's empty part moves the window
 (`ViewportCommand::StartDrag`) and a double-click maximizes; this reads the
 pointer, not a widget (the pills' scroll area takes drags), gated by the same
 `App::titlebar_drag` as macOS. The window's edges (5 points) resize it
