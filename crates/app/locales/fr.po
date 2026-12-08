@@ -1162,8 +1162,14 @@ msgstr "Styles de base du graphique"
 msgid "Chart below"
 msgstr "Graphique en dessous"
 
+msgid "Chart margins"
+msgstr "Marges du graphique"
+
 msgid "Chart settings"
 msgstr "Paramètres du graphique"
+
+msgid "Chart settings → Canvas sets the space above and below the prices, and the empty bars after the latest candle."
+msgstr "Paramètres du graphique → Fond règle l'espace au-dessus et au-dessous des prix, et les barres vides après la dernière bougie."
 
 msgid "Chart to the left"
 msgstr "Graphique à gauche"
@@ -4271,6 +4277,9 @@ msgstr "Oui"
 msgid "On Balance Volume"
 msgstr "On Balance Volume"
 
+msgid "On Windows and Linux, the workspace tabs sit where the system's title bar was, with minimize, maximize and close at their right."
+msgstr "Sous Windows et Linux, les onglets des espaces prennent la place de la barre de titre du système, avec réduire, agrandir et fermer à droite."
+
 msgid "On a Heikin Ashi chart, fills orders at the real prices, not the chart's"
 msgstr "Sur un graphique Heikin Ashi, exécute les ordres aux prix réels, pas à ceux du graphique"
 
@@ -4318,6 +4327,9 @@ msgstr "Ouvrir le flux d’ordres"
 
 msgid "Open P&L"
 msgstr "P&L latent"
+
+msgid "Open a symbol in a new workspace"
+msgstr "Ouvrir un symbole dans un nouvel espace"
 
 msgid "Open at startup"
 msgstr "Ouvrir au démarrage"
@@ -4481,6 +4493,9 @@ msgstr "Autre appareil"
 
 msgid "Our Lady of Aparecida"
 msgstr "Notre-Dame d'Aparecida"
+
+msgid "Our own title bar"
+msgstr "Notre propre barre de titre"
 
 msgid "Out of sample"
 msgstr "Hors échantillon"
@@ -5354,6 +5369,9 @@ msgstr "Épaule droite"
 msgid "Right-click a chart and pick Open in new window to put it on another monitor. It's saved with the layout."
 msgstr "Clic droit sur un graphique, puis Ouvrir dans une nouvelle fenêtre, pour le mettre sur un autre écran. Il est enregistré avec la disposition."
 
+msgid "Right-click a watchlist row and pick Open in new workspace, or drag the row onto the workspace tabs."
+msgstr "Faites un clic droit sur une ligne de la liste et choisissez Ouvrir dans un nouvel espace, ou glissez la ligne sur les onglets des espaces."
+
 msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
 msgstr "Clic droit sur l'échelle de prix pour l'ajuster aux bougies : un indicateur loin du prix ne les écrase plus."
 
@@ -5569,6 +5587,9 @@ msgstr "Les scripts parcourent leur historique en arrière-plan, les prix et le 
 msgid "Scroll over the price or time scale to zoom it, as on TradingView."
 msgstr "Faites défiler sur l'échelle de prix ou de temps pour zoomer, comme sur TradingView."
 
+msgid "Scroll past the latest candle to draw in about two years of empty space, with its dates on the time axis."
+msgstr "Faites défiler au-delà de la dernière bougie pour dessiner dans environ deux ans d'espace vide, avec ses dates sur l'axe du temps."
+
 msgid "Scroll to the most recent bar"
 msgstr "Aller à la barre la plus récente"
 
@@ -5718,6 +5739,9 @@ msgstr "Paramètres → Exporter et importer affiche les apps Opentern près de 
 
 msgid "Settings → Export and import → Import → Receive"
 msgstr "Paramètres → Exporter et importer → Importer → Recevoir"
+
+msgid "Settings → General → Up/down colours flips them across the app, as many Asian markets show them."
+msgstr "Paramètres → Général → Couleurs de hausse/baisse les inverse dans toute l'app, comme sur de nombreux marchés asiatiques."
 
 msgid "Several drawings at once"
 msgstr "Plusieurs dessins à la fois"
@@ -6761,6 +6785,9 @@ msgstr "mardi"
 msgid "Turn on Bar magnifier in a strategy's Properties and its stops and limits fill along the smaller bars inside each bar, as on TradingView."
 msgstr "Activez la Loupe de barres dans les Propriétés d'une stratégie et ses stops et limites s'exécutent le long des barres plus petites de chaque barre, comme sur TradingView."
 
+msgid "Turn on Show turnover in its settings to see how much money traded, not just how many shares or coins."
+msgstr "Activez Afficher le montant échangé dans ses paramètres pour voir combien d'argent a été échangé, pas seulement combien d'actions ou de jetons."
+
 msgid "Turn on to trade from the ladder (paper only)"
 msgstr "Activer pour trader depuis l’échelle (fictif uniquement)"
 
@@ -6772,6 +6799,12 @@ msgstr "Montant échangé"
 
 msgid "Turnover (est.)"
 msgstr "Montant échangé (est.)"
+
+msgid "Turnover on the Volume indicator"
+msgstr "Montant échangé sur l'indicateur Volume"
+
+msgid "Two years of empty chart ahead"
+msgstr "Deux ans de graphique vide devant vous"
 
 msgid "Type"
 msgstr "Type"

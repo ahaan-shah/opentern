@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.19 (2026-12-09)
+
+Our own title bar on Windows and Linux, opening a symbol in a new workspace, two years of empty chart ahead to draw in, chart margins, turnover on the Volume indicator, red up and green down, and fixes for Python scripts that never end, the Strategy Lab and Pine matrices.
 
 ### New
 - **Opentern's own title bar on Windows and Linux.** The system's title bar is gone: the workspace tabs row takes its place, with minimize, maximize and close at its right. Drag its empty part to move the window, double-click it to maximize, and drag the window's edges to resize. Prefer the system's? Settings → General → Window → Use the system's title bar (for this computer). macOS is unchanged. Thanks to the reporter of issue #63.
@@ -9,7 +11,6 @@
 - **Two years of empty chart ahead.** Scroll past the latest candle into about two years of empty space to draw in, with its dates on the time axis. The price scale holds still out there instead of jumping.
 - **Open a watchlist symbol in a new workspace.** Right-click a row and pick Open in new workspace, or drag the row onto the workspace tabs: its chart opens in a new tab at the end of the row, and the chart you were on stays as it was. While you drag, the symbol rides along under the pointer, and the tabs show where the new one will go. Thanks to the author of pull request #54.
 - **Copy a position's prices.** In a Long or Short position's panel, the button right of Entry, Take profit and Stop loss copies that price as shown (its tooltip says which), ready to paste into your broker; it turns into a check once copied. Thanks to the author of pull request #56.
-
 - **Turnover on the Volume indicator.** Turn on Show turnover in its settings to see how much money traded instead of how many shares or coins (in the symbol's currency, its average too). Binance, Bybit, OKX, Kraken and Alpaca give the exact figure; elsewhere it's estimated from the bar's typical price and volume, and the legend says "est.". Crypto prices saved before this download once more, to pick up the figure. Thanks to the author of pull request #58.
 - **Chinese numbers in Chinese.** With the app in Chinese, big numbers such as volume read in 万 and 亿 instead of K, M and B. Thanks to the author of pull request #58.
 - **Red up, green down.** Settings → General → Up/down colours flips them across the app: candles, watchlists, buy and sell, profit and loss, and market stats. Green up stays the default, and custom candle colours are kept for when you switch back. Thanks to the author of pull request #60.

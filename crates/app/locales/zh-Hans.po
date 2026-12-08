@@ -1162,8 +1162,14 @@ msgstr "图表基本样式"
 msgid "Chart below"
 msgstr "下方图表"
 
+msgid "Chart margins"
+msgstr "图表边距"
+
 msgid "Chart settings"
 msgstr "图表设置"
+
+msgid "Chart settings → Canvas sets the space above and below the prices, and the empty bars after the latest candle."
+msgstr "图表设置 → 版面可设置价格上方和下方的空间，以及最新 K 线之后的空白 K 线。"
 
 msgid "Chart to the left"
 msgstr "左侧图表"
@@ -4271,6 +4277,9 @@ msgstr "开"
 msgid "On Balance Volume"
 msgstr "能量潮 (OBV)"
 
+msgid "On Windows and Linux, the workspace tabs sit where the system's title bar was, with minimize, maximize and close at their right."
+msgstr "在 Windows 和 Linux 上，工作区标签占据系统标题栏的位置，右侧是最小化、最大化和关闭。"
+
 msgid "On a Heikin Ashi chart, fills orders at the real prices, not the chart's"
 msgstr "在平均K线图上按真实价格成交订单，而不是图表上的价格"
 
@@ -4318,6 +4327,9 @@ msgstr "打开订单流"
 
 msgid "Open P&L"
 msgstr "浮动盈亏"
+
+msgid "Open a symbol in a new workspace"
+msgstr "在新工作区中打开品种"
 
 msgid "Open at startup"
 msgstr "开机时打开"
@@ -4481,6 +4493,9 @@ msgstr "另一台设备"
 
 msgid "Our Lady of Aparecida"
 msgstr "阿帕雷西达圣母日"
+
+msgid "Our own title bar"
+msgstr "自己的标题栏"
 
 msgid "Out of sample"
 msgstr "样本外"
@@ -5354,6 +5369,9 @@ msgstr "右肩"
 msgid "Right-click a chart and pick Open in new window to put it on another monitor. It's saved with the layout."
 msgstr "右键点击图表，选择“在新窗口中打开”，即可放到另一台显示器上。它会随布局一起保存。"
 
+msgid "Right-click a watchlist row and pick Open in new workspace, or drag the row onto the workspace tabs."
+msgstr "右键点击自选列表中的一行，选择“在新工作区中打开”，或把这一行拖到工作区标签上。"
+
 msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
 msgstr "右键点击价格刻度使其适配K线，偏离价格的指标不再让K线变小。"
 
@@ -5569,6 +5587,9 @@ msgstr "脚本在后台计算历史，价格和应用的其他部分照常运行
 msgid "Scroll over the price or time scale to zoom it, as on TradingView."
 msgstr "在价格轴或时间轴上滚动即可缩放，和 TradingView 一样。"
 
+msgid "Scroll past the latest candle to draw in about two years of empty space, with its dates on the time axis."
+msgstr "向最新 K 线之后滚动，可在约两年的空白区域里画图，时间轴上显示对应日期。"
+
 msgid "Scroll to the most recent bar"
 msgstr "滚动到最新 K 线"
 
@@ -5718,6 +5739,9 @@ msgstr "设置 → 导出与导入 会显示你附近的 Opentern 应用。配�
 
 msgid "Settings → Export and import → Import → Receive"
 msgstr "设置 → 导出与导入 → 导入 → 接收"
+
+msgid "Settings → General → Up/down colours flips them across the app, as many Asian markets show them."
+msgstr "设置 → 常规 → 涨跌配色可在整个应用中对调颜色，与许多亚洲市场的显示一致。"
 
 msgid "Several drawings at once"
 msgstr "一次处理多个绘图"
@@ -6761,6 +6785,9 @@ msgstr "星期二"
 msgid "Turn on Bar magnifier in a strategy's Properties and its stops and limits fill along the smaller bars inside each bar, as on TradingView."
 msgstr "在策略的属性中打开K线放大器，它的止损和限价单会沿着每根K线内的更小K线成交，与 TradingView 相同。"
 
+msgid "Turn on Show turnover in its settings to see how much money traded, not just how many shares or coins."
+msgstr "在其设置中打开“显示成交额”，就能看到成交了多少钱，而不只是多少股或多少币。"
+
 msgid "Turn on to trade from the ladder (paper only)"
 msgstr "开启后可从价格阶梯交易（仅模拟）"
 
@@ -6772,6 +6799,12 @@ msgstr "成交额"
 
 msgid "Turnover (est.)"
 msgstr "成交额（估算）"
+
+msgid "Turnover on the Volume indicator"
+msgstr "成交量指标显示成交额"
+
+msgid "Two years of empty chart ahead"
+msgstr "前方两年的空白图表"
 
 msgid "Type"
 msgstr "类型"

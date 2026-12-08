@@ -1162,8 +1162,14 @@ msgstr "Chart-Grundstile"
 msgid "Chart below"
 msgstr "Chart darunter"
 
+msgid "Chart margins"
+msgstr "Chartränder"
+
 msgid "Chart settings"
 msgstr "Charteinstellungen"
+
+msgid "Chart settings → Canvas sets the space above and below the prices, and the empty bars after the latest candle."
+msgstr "Charteinstellungen → Zeichenfläche legt den Platz über und unter den Kursen fest und die leeren Balken nach der letzten Kerze."
 
 msgid "Chart to the left"
 msgstr "Chart links"
@@ -4271,6 +4277,9 @@ msgstr "Ein"
 msgid "On Balance Volume"
 msgstr "On-Balance-Volumen"
 
+msgid "On Windows and Linux, the workspace tabs sit where the system's title bar was, with minimize, maximize and close at their right."
+msgstr "Unter Windows und Linux sitzen die Arbeitsbereich-Tabs dort, wo die Titelleiste des Systems war, rechts daneben Minimieren, Maximieren und Schließen."
+
 msgid "On a Heikin Ashi chart, fills orders at the real prices, not the chart's"
 msgstr "Führt Orders auf einem Heikin-Ashi-Chart zu den echten Preisen aus, nicht zu denen des Charts"
 
@@ -4318,6 +4327,9 @@ msgstr "Orderflow öffnen"
 
 msgid "Open P&L"
 msgstr "Offene G&V"
+
+msgid "Open a symbol in a new workspace"
+msgstr "Symbol in neuem Arbeitsbereich öffnen"
 
 msgid "Open at startup"
 msgstr "Beim Start öffnen"
@@ -4481,6 +4493,9 @@ msgstr "Anderes Gerät"
 
 msgid "Our Lady of Aparecida"
 msgstr "Unsere Liebe Frau von Aparecida"
+
+msgid "Our own title bar"
+msgstr "Eigene Titelleiste"
 
 msgid "Out of sample"
 msgstr "Out-of-Sample"
@@ -5354,6 +5369,9 @@ msgstr "Rechte Schulter"
 msgid "Right-click a chart and pick Open in new window to put it on another monitor. It's saved with the layout."
 msgstr "Rechtsklick auf einen Chart und In neuem Fenster öffnen legt ihn auf einen anderen Bildschirm. Er wird mit dem Layout gespeichert."
 
+msgid "Right-click a watchlist row and pick Open in new workspace, or drag the row onto the workspace tabs."
+msgstr "Klicke mit rechts auf eine Zeile der Watchlist und wähle In neuem Arbeitsbereich öffnen, oder ziehe die Zeile auf die Arbeitsbereich-Tabs."
+
 msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
 msgstr "Rechtsklick auf die Preisskala passt sie an die Kerzen an, sodass ein Indikator weit vom Preis sie nicht mehr zusammendrückt."
 
@@ -5569,6 +5587,9 @@ msgstr "Skripte rechnen ihre Historie im Hintergrund durch, Kurse und der Rest d
 msgid "Scroll over the price or time scale to zoom it, as on TradingView."
 msgstr "Scroll über der Preis- oder Zeitskala, um sie zu zoomen, wie bei TradingView."
 
+msgid "Scroll past the latest candle to draw in about two years of empty space, with its dates on the time axis."
+msgstr "Scrolle über die letzte Kerze hinaus und zeichne in rund zwei Jahren leerem Raum, mit den Daten auf der Zeitachse."
+
 msgid "Scroll to the most recent bar"
 msgstr "Zum neuesten Balken scrollen"
 
@@ -5718,6 +5739,9 @@ msgstr "Einstellungen → Export und Import zeigt die Opentern-Apps in deiner N�
 
 msgid "Settings → Export and import → Import → Receive"
 msgstr "Einstellungen → Export und Import → Importieren → Empfangen"
+
+msgid "Settings → General → Up/down colours flips them across the app, as many Asian markets show them."
+msgstr "Einstellungen → Allgemein → Anstiegs-/Fallfarben tauscht sie in der ganzen App, wie viele asiatische Märkte sie zeigen."
 
 msgid "Several drawings at once"
 msgstr "Mehrere Zeichnungen auf einmal"
@@ -6761,6 +6785,9 @@ msgstr "Dienstag"
 msgid "Turn on Bar magnifier in a strategy's Properties and its stops and limits fill along the smaller bars inside each bar, as on TradingView."
 msgstr "Schalte die Bar-Lupe in den Eigenschaften einer Strategie ein, und ihre Stops und Limits werden entlang der kleineren Bars in jeder Bar ausgeführt, wie bei TradingView."
 
+msgid "Turn on Show turnover in its settings to see how much money traded, not just how many shares or coins."
+msgstr "Schalte in seinen Einstellungen Umsatz anzeigen ein, um zu sehen, wie viel Geld gehandelt wurde, nicht nur wie viele Aktien oder Coins."
+
 msgid "Turn on to trade from the ladder (paper only)"
 msgstr "Einschalten, um aus der Leiter zu handeln (nur Papierhandel)"
 
@@ -6772,6 +6799,12 @@ msgstr "Umsatz"
 
 msgid "Turnover (est.)"
 msgstr "Umsatz (geschätzt)"
+
+msgid "Turnover on the Volume indicator"
+msgstr "Umsatz im Volumen-Indikator"
+
+msgid "Two years of empty chart ahead"
+msgstr "Zwei Jahre leerer Chart voraus"
 
 msgid "Type"
 msgstr "Typ"

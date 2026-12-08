@@ -1162,8 +1162,14 @@ msgstr "चार्ट की मूल शैलियाँ"
 msgid "Chart below"
 msgstr "नीचे वाला चार्ट"
 
+msgid "Chart margins"
+msgstr "चार्ट मार्जिन"
+
 msgid "Chart settings"
 msgstr "चार्ट सेटिंग्स"
+
+msgid "Chart settings → Canvas sets the space above and below the prices, and the empty bars after the latest candle."
+msgstr "चार्ट सेटिंग्स → कैनवास में कीमतों के ऊपर और नीचे की जगह, और आखिरी कैंडल के बाद के खाली बार तय करें।"
 
 msgid "Chart to the left"
 msgstr "बाईं ओर का चार्ट"
@@ -4271,6 +4277,9 @@ msgstr "चालू"
 msgid "On Balance Volume"
 msgstr "ऑन बैलेंस वॉल्यूम"
 
+msgid "On Windows and Linux, the workspace tabs sit where the system's title bar was, with minimize, maximize and close at their right."
+msgstr "Windows और Linux पर वर्कस्पेस टैब अब सिस्टम के टाइटल बार की जगह हैं, दाईं ओर छोटा करें, बड़ा करें और बंद करें के साथ।"
+
 msgid "On a Heikin Ashi chart, fills orders at the real prices, not the chart's"
 msgstr "हाइकिन आशी चार्ट पर ऑर्डर चार्ट की नहीं, असली कीमतों पर भरता है"
 
@@ -4318,6 +4327,9 @@ msgstr "ऑर्डर फ़्लो खोलें"
 
 msgid "Open P&L"
 msgstr "खुला लाभ-हानि"
+
+msgid "Open a symbol in a new workspace"
+msgstr "सिंबल को नए वर्कस्पेस में खोलें"
 
 msgid "Open at startup"
 msgstr "स्टार्टअप पर खोलें"
@@ -4481,6 +4493,9 @@ msgstr "दूसरा डिवाइस"
 
 msgid "Our Lady of Aparecida"
 msgstr "आवर लेडी ऑफ़ अपारेसिडा"
+
+msgid "Our own title bar"
+msgstr "अपना टाइटल बार"
 
 msgid "Out of sample"
 msgstr "आउट-ऑफ़-सैंपल"
@@ -5354,6 +5369,9 @@ msgstr "राइट शोल्डर"
 msgid "Right-click a chart and pick Open in new window to put it on another monitor. It's saved with the layout."
 msgstr "चार्ट पर राइट-क्लिक करके नई विंडो में खोलें चुनें और उसे दूसरे मॉनिटर पर रखें। यह लेआउट के साथ सेव होता है।"
 
+msgid "Right-click a watchlist row and pick Open in new workspace, or drag the row onto the workspace tabs."
+msgstr "वॉचलिस्ट की किसी पंक्ति पर राइट-क्लिक करके नए वर्कस्पेस में खोलें चुनें, या पंक्ति को वर्कस्पेस टैब पर खींचें।"
+
 msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
 msgstr "प्राइस स्केल पर राइट-क्लिक करके उसे कैंडल्स पर फ़िट करें, ताकि भाव से दूर का इंडिकेटर उन्हें दबा न दे।"
 
@@ -5569,6 +5587,9 @@ msgstr "स्क्रिप्ट्स अपना इतिहास बै
 msgid "Scroll over the price or time scale to zoom it, as on TradingView."
 msgstr "प्राइस या टाइम स्केल पर स्क्रॉल करके ज़ूम करें, TradingView की तरह।"
 
+msgid "Scroll past the latest candle to draw in about two years of empty space, with its dates on the time axis."
+msgstr "आखिरी कैंडल के आगे स्क्रॉल करें और लगभग दो साल की खाली जगह में ड्रॉ करें, समय अक्ष पर उसकी तारीखों के साथ।"
+
 msgid "Scroll to the most recent bar"
 msgstr "नवीनतम बार पर जाएँ"
 
@@ -5718,6 +5739,9 @@ msgstr "सेटिंग्स → निर्यात और आयात �
 
 msgid "Settings → Export and import → Import → Receive"
 msgstr "सेटिंग्स → निर्यात और आयात → आयात → प्राप्त करें"
+
+msgid "Settings → General → Up/down colours flips them across the app, as many Asian markets show them."
+msgstr "सेटिंग्स → सामान्य → बढ़त/गिरावट के रंग पूरे ऐप में इन्हें उलट देता है, जैसा कई एशियाई बाज़ार दिखाते हैं।"
 
 msgid "Several drawings at once"
 msgstr "एक साथ कई ड्रॉइंग्स"
@@ -6761,6 +6785,9 @@ msgstr "मंगलवार"
 msgid "Turn on Bar magnifier in a strategy's Properties and its stops and limits fill along the smaller bars inside each bar, as on TradingView."
 msgstr "किसी रणनीति के गुण में बार मैग्निफ़ायर चालू करें, और उसके स्टॉप और लिमिट हर बार के अंदर के छोटे बार के साथ भरते हैं, जैसे TradingView पर।"
 
+msgid "Turn on Show turnover in its settings to see how much money traded, not just how many shares or coins."
+msgstr "इसकी सेटिंग्स में टर्नओवर दिखाएँ चालू करें और देखें कितना पैसा ट्रेड हुआ, सिर्फ़ कितने शेयर या कॉइन नहीं।"
+
 msgid "Turn on to trade from the ladder (paper only)"
 msgstr "लैडर से ट्रेड करने के लिए चालू करें (सिर्फ़ पेपर)"
 
@@ -6772,6 +6799,12 @@ msgstr "टर्नओवर"
 
 msgid "Turnover (est.)"
 msgstr "टर्नओवर (अनुमानित)"
+
+msgid "Turnover on the Volume indicator"
+msgstr "वॉल्यूम इंडिकेटर पर टर्नओवर"
+
+msgid "Two years of empty chart ahead"
+msgstr "आगे दो साल का खाली चार्ट"
 
 msgid "Type"
 msgstr "प्रकार"

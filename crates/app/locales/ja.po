@@ -1162,8 +1162,14 @@ msgstr "チャートの基本スタイル"
 msgid "Chart below"
 msgstr "下のチャート"
 
+msgid "Chart margins"
+msgstr "チャートの余白"
+
 msgid "Chart settings"
 msgstr "チャート設定"
+
+msgid "Chart settings → Canvas sets the space above and below the prices, and the empty bars after the latest candle."
+msgstr "チャート設定 → 背景と表示で、価格の上下の余白と、最新のローソク足の後の空きバーを設定できます。"
 
 msgid "Chart to the left"
 msgstr "左のチャート"
@@ -4271,6 +4277,9 @@ msgstr "オン"
 msgid "On Balance Volume"
 msgstr "オンバランスボリューム"
 
+msgid "On Windows and Linux, the workspace tabs sit where the system's title bar was, with minimize, maximize and close at their right."
+msgstr "Windows と Linux では、ワークスペースのタブがシステムのタイトルバーの位置に並び、右端に最小化・最大化・閉じるがあります。"
+
 msgid "On a Heikin Ashi chart, fills orders at the real prices, not the chart's"
 msgstr "平均足チャートでは、チャートの価格ではなく本当の価格で注文を約定させます"
 
@@ -4318,6 +4327,9 @@ msgstr "オーダーフローを開く"
 
 msgid "Open P&L"
 msgstr "評価損益"
+
+msgid "Open a symbol in a new workspace"
+msgstr "銘柄を新しいワークスペースで開く"
 
 msgid "Open at startup"
 msgstr "起動時に開く"
@@ -4481,6 +4493,9 @@ msgstr "もう一方のデバイス"
 
 msgid "Our Lady of Aparecida"
 msgstr "聖母アパレシーダの日"
+
+msgid "Our own title bar"
+msgstr "独自のタイトルバー"
 
 msgid "Out of sample"
 msgstr "アウトオブサンプル"
@@ -5354,6 +5369,9 @@ msgstr "右肩"
 msgid "Right-click a chart and pick Open in new window to put it on another monitor. It's saved with the layout."
 msgstr "チャートを右クリックして「新しいウィンドウで開く」を選ぶと、別のモニターに置けます。レイアウトと一緒に保存されます。"
 
+msgid "Right-click a watchlist row and pick Open in new workspace, or drag the row onto the workspace tabs."
+msgstr "ウォッチリストの行を右クリックして「新しいワークスペースで開く」を選ぶか、行をワークスペースのタブにドラッグします。"
+
 msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
 msgstr "価格スケールを右クリックしてローソク足に合わせると、価格から外れたインジケーターでローソク足がつぶれなくなります。"
 
@@ -5569,6 +5587,9 @@ msgstr "スクリプトは履歴をバックグラウンドで計算するので
 msgid "Scroll over the price or time scale to zoom it, as on TradingView."
 msgstr "価格軸や時間軸の上でスクロールするとズームします。TradingViewと同じです。"
 
+msgid "Scroll past the latest candle to draw in about two years of empty space, with its dates on the time axis."
+msgstr "最新のローソク足より先へスクロールすると、約2年分の空白に描画でき、時間軸に日付も表示されます。"
+
 msgid "Scroll to the most recent bar"
 msgstr "最新の足へスクロール"
 
@@ -5718,6 +5739,9 @@ msgstr "設定 → エクスポートとインポートに、近くの Opentern 
 
 msgid "Settings → Export and import → Import → Receive"
 msgstr "設定 → エクスポートとインポート → インポート → 受信"
+
+msgid "Settings → General → Up/down colours flips them across the app, as many Asian markets show them."
+msgstr "設定 → 一般 → 上昇・下落の配色で、アプリ全体の色を入れ替えられます。多くのアジア市場と同じ表示です。"
 
 msgid "Several drawings at once"
 msgstr "複数の描画をまとめて"
@@ -6761,6 +6785,9 @@ msgstr "火曜日"
 msgid "Turn on Bar magnifier in a strategy's Properties and its stops and limits fill along the smaller bars inside each bar, as on TradingView."
 msgstr "ストラテジーのプロパティでバーマグニファイアをオンにすると、ストップや指値が各バーの中の小さいバーに沿って約定します。TradingView と同じです。"
 
+msgid "Turn on Show turnover in its settings to see how much money traded, not just how many shares or coins."
+msgstr "設定で「売買代金を表示」をオンにすると、株数や枚数だけでなく、取引された金額がわかります。"
+
 msgid "Turn on to trade from the ladder (paper only)"
 msgstr "オンにすると板から取引できます (ペーパーのみ)"
 
@@ -6772,6 +6799,12 @@ msgstr "売買代金"
 
 msgid "Turnover (est.)"
 msgstr "売買代金（推定）"
+
+msgid "Turnover on the Volume indicator"
+msgstr "出来高インジケーターに売買代金"
+
+msgid "Two years of empty chart ahead"
+msgstr "2年先までの空白のチャート"
 
 msgid "Type"
 msgstr "種類"

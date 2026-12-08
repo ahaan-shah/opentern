@@ -1162,8 +1162,14 @@ msgstr "Diagrammets grundstilar"
 msgid "Chart below"
 msgstr "Diagrammet nedanför"
 
+msgid "Chart margins"
+msgstr "Diagrammarginaler"
+
 msgid "Chart settings"
 msgstr "Diagraminställningar"
+
+msgid "Chart settings → Canvas sets the space above and below the prices, and the empty bars after the latest candle."
+msgstr "Diagraminställningar → Rityta ställer in utrymmet ovanför och under priserna och de tomma staplarna efter det senaste ljuset."
 
 msgid "Chart to the left"
 msgstr "Diagrammet till vänster"
@@ -4271,6 +4277,9 @@ msgstr "På"
 msgid "On Balance Volume"
 msgstr "On Balance-volym"
 
+msgid "On Windows and Linux, the workspace tabs sit where the system's title bar was, with minimize, maximize and close at their right."
+msgstr "På Windows och Linux ligger arbetsytornas flikar där systemets namnlist var, med minimera, maximera och stäng till höger."
+
 msgid "On a Heikin Ashi chart, fills orders at the real prices, not the chart's"
 msgstr "På ett Heikin Ashi-diagram fylls order till de verkliga priserna, inte diagrammets"
 
@@ -4318,6 +4327,9 @@ msgstr "Öppna orderflöde"
 
 msgid "Open P&L"
 msgstr "Öppet resultat"
+
+msgid "Open a symbol in a new workspace"
+msgstr "Öppna en symbol i en ny arbetsyta"
 
 msgid "Open at startup"
 msgstr "Öppna vid start"
@@ -4481,6 +4493,9 @@ msgstr "Annan enhet"
 
 msgid "Our Lady of Aparecida"
 msgstr "Vår Fru av Aparecida"
+
+msgid "Our own title bar"
+msgstr "Egen namnlist"
 
 msgid "Out of sample"
 msgstr "Utanför urvalet"
@@ -5354,6 +5369,9 @@ msgstr "Höger skuldra"
 msgid "Right-click a chart and pick Open in new window to put it on another monitor. It's saved with the layout."
 msgstr "Högerklicka på ett diagram och välj Öppna i nytt fönster för att lägga det på en annan skärm. Det sparas med layouten."
 
+msgid "Right-click a watchlist row and pick Open in new workspace, or drag the row onto the workspace tabs."
+msgstr "Högerklicka på en rad i bevakningslistan och välj Öppna i ny arbetsyta, eller dra raden till arbetsytornas flikar."
+
 msgid "Right-click the price scale to fit it to the candles, so an indicator drawn far from the price no longer squashes them."
 msgstr "Högerklicka på prisskalan för att anpassa den efter ljusen, så att en indikator långt från priset inte längre trycker ihop dem."
 
@@ -5569,6 +5587,9 @@ msgstr "Skript räknar igenom sin historik i bakgrunden, så priser och resten a
 msgid "Scroll over the price or time scale to zoom it, as on TradingView."
 msgstr "Scrolla över pris- eller tidsskalan för att zooma, som på TradingView."
 
+msgid "Scroll past the latest candle to draw in about two years of empty space, with its dates on the time axis."
+msgstr "Scrolla förbi det senaste ljuset och rita i ungefär två år av tomt utrymme, med datum på tidsaxeln."
+
 msgid "Scroll to the most recent bar"
 msgstr "Rulla till den senaste stapeln"
 
@@ -5718,6 +5739,9 @@ msgstr "Inställningar → Exportera och importera visar Opentern-apparna nära 
 
 msgid "Settings → Export and import → Import → Receive"
 msgstr "Inställningar → Exportera och importera → Importera → Ta emot"
+
+msgid "Settings → General → Up/down colours flips them across the app, as many Asian markets show them."
+msgstr "Inställningar → Allmänt → Upp-/nedfärger byter dem i hela appen, så som många asiatiska marknader visar dem."
 
 msgid "Several drawings at once"
 msgstr "Flera ritningar på en gång"
@@ -6761,6 +6785,9 @@ msgstr "tisdag"
 msgid "Turn on Bar magnifier in a strategy's Properties and its stops and limits fill along the smaller bars inside each bar, as on TradingView."
 msgstr "Slå på Stapelförstorare i en strategis Egenskaper så fylls dess stoppar och limiter längs de mindre staplarna i varje stapel, som på TradingView."
 
+msgid "Turn on Show turnover in its settings to see how much money traded, not just how many shares or coins."
+msgstr "Slå på Visa omsättning i dess inställningar för att se hur mycket pengar som handlades, inte bara hur många aktier eller mynt."
+
 msgid "Turn on to trade from the ladder (paper only)"
 msgstr "Slå på för att handla från stegen (bara papper)"
 
@@ -6772,6 +6799,12 @@ msgstr "Omsättning"
 
 msgid "Turnover (est.)"
 msgstr "Omsättning (uppsk.)"
+
+msgid "Turnover on the Volume indicator"
+msgstr "Omsättning i volymindikatorn"
+
+msgid "Two years of empty chart ahead"
+msgstr "Två år tomt diagram framåt"
 
 msgid "Type"
 msgstr "Typ"

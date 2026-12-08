@@ -33,6 +33,59 @@ pub struct Notes {
 /// changed and why it helps, not how it works.
 pub const RELEASES: &[Notes] = &[
     Notes {
+        version: "0.3.19",
+        items: &[
+            Item {
+                icon: ph::BROWSERS,
+                title: nt!("Our own title bar"),
+                body: nt!(
+                    "On Windows and Linux, the workspace tabs sit where the system's title bar was, with minimize, maximize and close at their right."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::ARROW_SQUARE_OUT,
+                title: nt!("Open a symbol in a new workspace"),
+                body: nt!(
+                    "Right-click a watchlist row and pick Open in new workspace, or drag the row onto the workspace tabs."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::PENCIL_SIMPLE_LINE,
+                title: nt!("Two years of empty chart ahead"),
+                body: nt!(
+                    "Scroll past the latest candle to draw in about two years of empty space, with its dates on the time axis."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::ARROWS_OUT_LINE_VERTICAL,
+                title: nt!("Chart margins"),
+                body: nt!(
+                    "Chart settings → Canvas sets the space above and below the prices, and the empty bars after the latest candle."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::CHART_BAR,
+                title: nt!("Turnover on the Volume indicator"),
+                body: nt!(
+                    "Turn on Show turnover in its settings to see how much money traded, not just how many shares or coins."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::ARROWS_DOWN_UP,
+                title: nt!("Red up, green down"),
+                body: nt!(
+                    "Settings → General → Up/down colours flips them across the app, as many Asian markets show them."
+                ),
+                image: None,
+            },
+        ],
+    },
+    Notes {
         version: "0.3.18",
         items: &[
             Item {
