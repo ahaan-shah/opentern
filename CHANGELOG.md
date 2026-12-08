@@ -35,6 +35,7 @@
 - **Indicator and script alerts keep their interval.** Switching the chart to another interval no longer makes an alert set on 1 hour check the indicator's 5-minute values: it keeps checking its own interval in the background. A Python script's alert, which only the chart can run, pauses until the chart is back on its interval, and says so. Thanks to the reporter of issue #52.
 - **Alpaca charts load all the history they ask for** with extended hours off. Before, they got well under half, since pre- and after-hours bars were dropped after counting. Thanks to the reporter of issue #52.
 - **A computer clock running a little behind no longer reloads charts from scratch.** The saved bars looked billions of bars old, so they were thrown away and downloaded again on every load. Thanks to the reporter of issue #52.
+- **Interval names and line styles are translated in settings.** An indicator's settings showed Seconds, Minutes and the other intervals on its Visibility tab, and Solid, Dashed and Dotted in the line style menus (an indicator's levels, the crosshair in chart settings), in English in every language.
 
 ## 0.3.18 (2026-12-07)
 

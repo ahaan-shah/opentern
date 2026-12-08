@@ -200,7 +200,8 @@ impl StudySettings {
                     Tab::Visibility => {
                         section(ui, t, tr("Show on intervals"));
                         for (i, name) in UNIT_NAMES.iter().enumerate() {
-                            look_changed |= crate::widgets::checkbox(ui, &mut self.look.intervals[i], *name).changed();
+                            look_changed |=
+                                crate::widgets::checkbox(ui, &mut self.look.intervals[i], tr(name)).changed();
                         }
                     }
                 }
@@ -362,11 +363,11 @@ impl StudySettings {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     crate::widgets::combo(("hline-style", i))
                         .width(80.0)
-                        .selected_text(line_style_name(h.style))
+                        .selected_text(tr(line_style_name(h.style)))
                         .show_ui(ui, |ui| {
                             for s in [LineStyle::Solid, LineStyle::Dashed, LineStyle::Dotted] {
                                 changed |=
-                                    crate::widgets::option_value(ui, &mut h.style, s, line_style_name(s)).changed();
+                                    crate::widgets::option_value(ui, &mut h.style, s, tr(line_style_name(s))).changed();
                             }
                         });
                     changed |= ui
