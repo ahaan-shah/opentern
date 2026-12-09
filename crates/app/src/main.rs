@@ -61,6 +61,7 @@ mod pywatch;
 mod screener;
 mod scripting;
 mod seasonal;
+mod sessions;
 mod settings;
 mod shell;
 mod side;

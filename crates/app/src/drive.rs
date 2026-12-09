@@ -1181,6 +1181,42 @@ mod tests {
         assert_eq!(d.app.panics, 0);
     }
 
+    /// An indicator's ⋯ menu → Move to → New pane below: a press in the
+    /// nested menu isn't taken for a click outside the menu.
+    #[test]
+    fn move_to_puts_an_indicator_in_a_new_pane() {
+        let mut d = Driver::new("move-to-pane");
+        d.frame(vec![]);
+        let vol = match d.app.chart.studies.iter().find(|s| s.meta().id == "volume") {
+            Some(s) => s.uid,
+            None => {
+                d.app.add_study(opentern_series::builtins::by_id("volume").unwrap());
+                d.app.chart.studies.last().unwrap().uid
+            }
+        };
+        let at = d.at(0.2, 0.2);
+        d.app.chart_actions(vec![crate::chart::ui::Action::StudyMenu(vol, at)]);
+        d.frame(vec![]);
+        let row = d.text_rect("Move to").expect("Move to in the menu");
+        d.move_to(row.center());
+        d.frame(vec![]);
+        d.frame(vec![]);
+        let item = d.text_rect("New pane below").expect("the nested menu");
+        // Across to it, as a hand moves.
+        for k in 1..=10 {
+            let p = row.center() + (item.center() - row.center()) * (k as f32 / 10.0);
+            d.move_to(p);
+        }
+        d.frame(vec![Driver::button(item.center(), true)]);
+        d.frame(vec![Driver::button(item.center(), false)]);
+        d.frame(vec![]);
+        let pane = d.app.chart.studies.iter().find(|s| s.uid == vol).unwrap().pane;
+        assert_ne!(pane, 0, "volume has a pane of its own");
+        assert_eq!(d.app.chart.panes[1].id, pane, "right under the price chart");
+        assert!(d.app.study_menu.is_none(), "the menu closed");
+        assert_eq!(d.app.panics, 0);
+    }
+
     #[test]
     fn calendar_lists_fold_and_stay_folded() {
         let mut d = Driver::new("calendar-fold");

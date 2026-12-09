@@ -2524,6 +2524,12 @@ msgstr "Инструменты прогноза и измерения"
 msgid "Forex"
 msgstr "Форекс"
 
+msgid "Forex Sessions"
+msgstr "Сессии Форекс"
+
+msgid "Forex sessions on the chart"
+msgstr "Сессии Форекс на графике"
+
 msgid "Forget"
 msgstr "Забыть"
 
@@ -3525,6 +3531,9 @@ msgstr "Махашиваратри"
 msgid "Mahatma Gandhi Jayanti"
 msgstr ""
 
+msgid "Main chart"
+msgstr "Основной график"
+
 msgid "Majority Rule"
 msgstr "Правило большинства"
 
@@ -3803,6 +3812,9 @@ msgstr "Переместить вправо"
 msgid "Move the pointer over the chart."
 msgstr "Наведите указатель на график."
 
+msgid "Move to"
+msgstr "Переместить"
+
 msgid "Move to section"
 msgstr "В раздел"
 
@@ -3973,6 +3985,9 @@ msgstr "Канун Нового года"
 msgid "New Year's Holiday"
 msgstr "Новогодний выходной"
 
+msgid "New York"
+msgstr "Нью-Йорк"
+
 msgid "New account"
 msgstr "Новый счёт"
 
@@ -3999,6 +4014,12 @@ msgstr "Новый список"
 
 msgid "New pane"
 msgstr "Новая панель"
+
+msgid "New pane above"
+msgstr "Новая панель выше"
+
+msgid "New pane below"
+msgstr "Новая панель ниже"
 
 msgid "New paper account"
 msgstr "Новый демосчёт"
@@ -4601,6 +4622,12 @@ msgstr "Связать"
 
 msgid "Pair with {name}?"
 msgstr "Связать с {name}?"
+
+msgid "Pane above"
+msgstr "Панель выше"
+
+msgid "Pane below"
+msgstr "Панель ниже"
 
 msgid "Paper Trading"
 msgstr "Демоторговля"
@@ -5761,6 +5788,9 @@ msgstr "Сессия"
 msgid "Session Volume Profile"
 msgstr "Профиль объёма сессии"
 
+msgid "Sessions"
+msgstr "Сессии"
+
 msgid "Set up Telegram in Settings → Notifications first."
 msgstr "Сначала настройте Telegram в Настройки → Уведомления."
 
@@ -5862,6 +5892,9 @@ msgstr "Показать историю"
 
 msgid "Show in folder"
 msgstr "Показать в папке"
+
+msgid "Show in the status bar"
+msgstr "Показывать в строке состояния"
 
 msgid "Show in the top bar"
 msgstr "Показать на верхней панели"
@@ -7070,6 +7103,9 @@ msgstr "Обычно слабо двигает рынки"
 msgid "Usually moves markets some"
 msgstr "Обычно заметно двигает рынки"
 
+msgid "Usually the busiest hours of the day"
+msgstr "Обычно самые активные часы дня"
+
 msgid "VI +"
 msgstr ""
 
@@ -7588,6 +7624,9 @@ msgstr "через минуту"
 msgid "in use"
 msgstr "используется"
 
+msgid "in {0}"
+msgstr "через {0}"
+
 msgid "in {0} h {1} min"
 msgstr "через {0} ч {1} мин"
 
@@ -7714,6 +7753,9 @@ msgstr "В {0} есть несохранённые изменения: закр�
 msgid "{0} isn't installed"
 msgstr "{0} не установлен"
 
+msgid "{0} left"
+msgstr "осталось {0}"
+
 msgid "{0} min"
 msgstr "{0} мин"
 
@@ -7814,6 +7856,9 @@ msgstr "{account}: куплено {qty} {sym} по {price}"
 msgid "{account}: Sold {qty} {sym} at {price}"
 msgstr "{account}: продано {qty} {sym} по {price}"
 
+msgid "{a} and {b} overlap"
+msgstr "{a} и {b} пересекаются"
+
 msgid "{bars} bars, {time}"
 msgstr "баров: {bars}, {time}"
 
@@ -7834,6 +7879,9 @@ msgstr "Папка {dir} не пуста: сначала переместите 
 #, message
 msgid "{done} of {0} done…"
 msgstr "Готово {done} из {0}…"
+
+msgid "{d} d {h} h"
+msgstr "{d} д {h} ч"
 
 #, message
 msgid "{e} Left out of the index."
@@ -7866,8 +7914,14 @@ msgstr "{file} импортирован. Чтобы запустить, откр
 msgid "{here} and above"
 msgstr "{here} и выше"
 
+msgid "{h} h {mm} min"
+msgstr "{h} ч {mm} мин"
+
 msgid "{left} left"
 msgstr "осталось {left}"
+
+msgid "{mm} min"
+msgstr "{mm} мин"
 
 msgid "{m}-minute limit"
 msgstr "Лимит на {m} мин"

@@ -2524,6 +2524,12 @@ msgstr "Prognos- och mätverktyg"
 msgid "Forex"
 msgstr "Valuta"
 
+msgid "Forex Sessions"
+msgstr "Valutasessioner"
+
+msgid "Forex sessions on the chart"
+msgstr "Valutasessioner i diagrammet"
+
 msgid "Forget"
 msgstr "Glöm"
 
@@ -3525,6 +3531,9 @@ msgstr ""
 msgid "Mahatma Gandhi Jayanti"
 msgstr ""
 
+msgid "Main chart"
+msgstr "Huvuddiagrammet"
+
 msgid "Majority Rule"
 msgstr "Majoritetsregel"
 
@@ -3803,6 +3812,9 @@ msgstr "Flytta åt höger"
 msgid "Move the pointer over the chart."
 msgstr "Flytta pekaren över diagrammet."
 
+msgid "Move to"
+msgstr "Flytta till"
+
 msgid "Move to section"
 msgstr "Flytta till avsnitt"
 
@@ -3973,6 +3985,9 @@ msgstr "Nyårsafton"
 msgid "New Year's Holiday"
 msgstr "Nyårshelg"
 
+msgid "New York"
+msgstr "New York"
+
 msgid "New account"
 msgstr "Nytt konto"
 
@@ -3999,6 +4014,12 @@ msgstr "Ny lista"
 
 msgid "New pane"
 msgstr "Ny ruta"
+
+msgid "New pane above"
+msgstr "Ny ruta ovanför"
+
+msgid "New pane below"
+msgstr "Ny ruta nedanför"
 
 msgid "New paper account"
 msgstr "Nytt övningskonto"
@@ -4601,6 +4622,12 @@ msgstr "Parkoppla"
 
 msgid "Pair with {name}?"
 msgstr "Parkoppla med {name}?"
+
+msgid "Pane above"
+msgstr "Rutan ovanför"
+
+msgid "Pane below"
+msgstr "Rutan nedanför"
 
 msgid "Paper Trading"
 msgstr "Övningshandel"
@@ -5761,6 +5788,9 @@ msgstr "Session"
 msgid "Session Volume Profile"
 msgstr "Volymprofil per session"
 
+msgid "Sessions"
+msgstr "Sessioner"
+
 msgid "Set up Telegram in Settings → Notifications first."
 msgstr "Konfigurera Telegram först i Inställningar → Aviseringar."
 
@@ -5862,6 +5892,9 @@ msgstr "Visa historik"
 
 msgid "Show in folder"
 msgstr "Visa i mapp"
+
+msgid "Show in the status bar"
+msgstr "Visa i statusfältet"
 
 msgid "Show in the top bar"
 msgstr "Visa i översta fältet"
@@ -7070,6 +7103,9 @@ msgstr "Rör sällan marknaden"
 msgid "Usually moves markets some"
 msgstr "Rör ofta marknaden en del"
 
+msgid "Usually the busiest hours of the day"
+msgstr "Oftast dagens mest aktiva timmar"
+
 msgid "VI +"
 msgstr ""
 
@@ -7588,6 +7624,9 @@ msgstr "om en minut"
 msgid "in use"
 msgstr "används"
 
+msgid "in {0}"
+msgstr "om {0}"
+
 msgid "in {0} h {1} min"
 msgstr "om {0} h {1} min"
 
@@ -7714,6 +7753,9 @@ msgstr "{0} har osparade ändringar: stäng igen för att kasta dem."
 msgid "{0} isn't installed"
 msgstr "{0} är inte installerat"
 
+msgid "{0} left"
+msgstr "{0} kvar"
+
 msgid "{0} min"
 msgstr "{0} min"
 
@@ -7814,6 +7856,9 @@ msgstr "{account}: köpte {qty} {sym} för {price}"
 msgid "{account}: Sold {qty} {sym} at {price}"
 msgstr "{account}: sålde {qty} {sym} för {price}"
 
+msgid "{a} and {b} overlap"
+msgstr "{a} och {b} överlappar"
+
 msgid "{bars} bars, {time}"
 msgstr "{bars} staplar, {time}"
 
@@ -7834,6 +7879,9 @@ msgstr "{dir} är inte tom: flytta eller ta bort innehållet först."
 #, message
 msgid "{done} of {0} done…"
 msgstr "{done} av {0} klara…"
+
+msgid "{d} d {h} h"
+msgstr "{d} d {h} h"
 
 #, message
 msgid "{e} Left out of the index."
@@ -7866,8 +7914,14 @@ msgstr "{file} importerades. Öppna det i Skriptredigeraren och tryck på Kör f
 msgid "{here} and above"
 msgstr "{here} och uppåt"
 
+msgid "{h} h {mm} min"
+msgstr "{h} h {mm} min"
+
 msgid "{left} left"
 msgstr "{left} kvar"
+
+msgid "{mm} min"
+msgstr "{mm} min"
 
 msgid "{m}-minute limit"
 msgstr "{m}-minutersgräns"

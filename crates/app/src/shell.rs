@@ -1473,6 +1473,11 @@ impl App {
                     });
                 let secs = 60 - (now.second() as u64).min(59);
                 ui.ctx().request_repaint_after(std::time::Duration::from_secs(secs));
+                // Trading sessions, when the Calendar's Sessions view puts
+                // them here; the date ranges keep their room.
+                if self.sessions_in_bar() {
+                    self.session_chips(ui, t, 340.0);
+                }
             }
             w::vdivider(ui, t);
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {

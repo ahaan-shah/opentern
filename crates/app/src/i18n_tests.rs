@@ -382,6 +382,10 @@ fn texts() -> Texts {
         m.hlines.iter().for_each(|p| one(p.title));
         m.fills.iter().for_each(|p| one(p.title));
     }
+    // The forex sessions (the Calendar's Sessions view).
+    for s in &opentern_series::builtins::FX_SESSIONS {
+        add(&mut all, s.name, false);
+    }
     all
 }
 

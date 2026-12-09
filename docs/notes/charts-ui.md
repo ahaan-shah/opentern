@@ -714,3 +714,34 @@ viewports are drawn in the root's frame: with the main window minimized
   by `Theme::look()` (the name, plus " (red up)"), so each way keeps its own
   custom bars and charts saved before stay green up. Volume follows the bars.
   Script, indicator and drawing colours never change.
+
+## Trading sessions and Move to (issue #69, Dec 2026)
+
+**Sessions** (`sessions.rs`): the Calendar's first view (`CalTab::Sessions`,
+the default). A 24-hour dial (midnight on top, the chart's time zone) with a
+ring per forex session, bright while open; then a row per forex session and
+per market the Calendar follows: flag, hours (a day name when not today),
+the time left with a bar, or "in …". Forex sessions are
+`opentern_series::builtins::FX_SESSIONS` (local hours, Monday to Friday, so
+daylight saving moves them; the Forex Sessions built-in shades the same
+table). Markets come from `opentern_core::calendar::state`/`session_times`,
+so holidays, early closes and lunch breaks count. Rows are worked out once a
+minute (`side.sessions`). "Show in the status bar" (settings key
+`session_chips`, off by default) puts a chip per open session beside the
+bottom bar's clock (else the next to open; London's forex session and its
+exchange share one chip); chips stop while the date ranges would lose their
+340 points; a click opens the view. Times read like the Calendar's
+countdowns ("2 h 37 min"): the catalog skips a bare "{m}m".
+
+**Move to** (the ⋯ menu, `Chart::moves`/`move_study`): the pane above (the
+main chart from the first pane), the pane below, a new pane above or below
+(not offered when the indicator is alone in its pane). Any placement can sit
+in any pane: an overlay in a pane uses that pane's scale; volume
+(`Placement::Bottom`) in a pane stands on zero; a pane indicator on the
+price chart gets its own full-height scale (`own_study_ymap`), stays off the
+price scale's fit and labels. `SavedStudy.pane` carries it; a pane study on
+the main chart also saves `main: true` (scripts restored through
+`pine_host`/`scripting` apply it with `set_pane`). The menu is an
+`egui::Popup` of kind Menu: under a plain `Area` egui's nested menu closed
+as the pointer entered it.
+

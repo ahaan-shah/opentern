@@ -449,6 +449,19 @@ impl MarkFill {
     }
 }
 
+/// Where an indicator can move from its pane (Move to, in its menu).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MoveTo {
+    /// Into the pane above (the price chart from the first pane).
+    Above,
+    /// Into the pane below.
+    Below,
+    /// A new pane right above its own.
+    NewAbove,
+    /// A new pane right below its own.
+    NewBelow,
+}
+
 /// What's saved of a chart: in the layout, and (studies only) in
 /// indicator templates.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -464,6 +477,10 @@ pub struct SavedStudy {
     /// layouts from before links).
     #[serde(default)]
     pub uid: u64,
+    /// A pane indicator moved onto the price chart (Move to → Main chart).
+    /// An overlay moved into a pane needs no flag: its `pane` says so.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub main: bool,
 }
 
 fn yes() -> bool {
@@ -867,6 +884,7 @@ impl Chart {
                 visible: s.visible,
                 pane: s.pane,
                 uid: s.uid,
+                main: s.pane == 0 && s.meta().placement == Placement::Pane,
             })
             // Scripts not started yet (a layout saved straight after
             // loading) are kept too.
@@ -928,8 +946,9 @@ impl Chart {
         self.next_uid - 1
     }
 
-    /// Adds a study with given inputs and look. Pane studies get a new pane
-    /// below the others unless `pane` names an existing one.
+    /// Adds a study with given inputs and look. It goes in `pane` when that
+    /// names an existing one (an indicator moved there), else where its
+    /// placement puts it: pane studies in a new pane below the others.
     pub fn add_study(&mut self, meta: &'static Meta, inputs: &Inputs, look: StudyLook, pane: Option<u64>) -> u64 {
         self.add_study_as(meta, inputs, look, pane, 0)
     }
@@ -944,20 +963,10 @@ impl Chart {
         pane: Option<u64>,
         want: u64,
     ) -> u64 {
-        let pane = match meta.placement {
-            Placement::Overlay | Placement::Bottom => 0,
-            Placement::Pane => match pane.filter(|p| *p != 0 && self.panes.iter().any(|x| x.id == *p)) {
-                Some(p) => p,
-                None => {
-                    let id = self.new_uid();
-                    self.panes.push(Pane {
-                        id,
-                        weight: 1.0,
-                        scale: PaneScale::default(),
-                    });
-                    id
-                }
-            },
+        let pane = match pane.filter(|p| *p != 0 && self.panes.iter().any(|x| x.id == *p)) {
+            Some(p) => p,
+            None if meta.placement == Placement::Pane => self.push_pane(),
+            None => 0,
         };
         let uid = self.claim_uid(want);
         let inst = Instance::new(meta, inputs);
@@ -990,29 +999,19 @@ impl Chart {
         want: u64,
     ) -> u64 {
         let meta = inst.meta;
-        let pane = match meta.placement {
-            Placement::Overlay | Placement::Bottom => 0,
-            Placement::Pane => match pane.filter(|p| *p != 0) {
-                Some(p) if self.panes.iter().any(|x| x.id == p) => p,
-                Some(p) => {
-                    self.panes.push(Pane {
-                        id: p,
-                        weight: 1.0,
-                        scale: PaneScale::default(),
-                    });
-                    self.next_uid = self.next_uid.max(p + 1);
-                    p
-                }
-                None => {
-                    let id = self.new_uid();
-                    self.panes.push(Pane {
-                        id,
-                        weight: 1.0,
-                        scale: PaneScale::default(),
-                    });
-                    id
-                }
-            },
+        let pane = match pane.filter(|p| *p != 0) {
+            Some(p) if self.panes.iter().any(|x| x.id == p) => p,
+            Some(p) => {
+                self.panes.push(Pane {
+                    id: p,
+                    weight: 1.0,
+                    scale: PaneScale::default(),
+                });
+                self.next_uid = self.next_uid.max(p + 1);
+                p
+            }
+            None if meta.placement == Placement::Pane => self.push_pane(),
+            None => 0,
         };
         let uid = self.claim_uid(want);
         self.studies.push(StudyView {
@@ -1293,10 +1292,12 @@ impl Chart {
         let Some(meta) = opentern_series::builtins::by_id(&s.id) else {
             return;
         };
-        let pane = if meta.placement == Placement::Pane {
+        // Its pane, whatever its placement: an overlay moved into a pane
+        // stays there.
+        let pane = if s.pane != 0 {
             if !self.panes.iter().any(|p| p.id == s.pane) {
                 self.panes.push(Pane {
-                    id: s.pane.max(1),
+                    id: s.pane,
                     weight: 1.0,
                     scale: PaneScale::default(),
                 });
@@ -1310,6 +1311,93 @@ impl Chart {
         if let Some(v) = self.studies.iter_mut().find(|v| v.uid == uid) {
             v.visible = s.visible;
         }
+        if s.main {
+            self.set_pane(uid, 0);
+        }
+    }
+
+    /// A new pane at the bottom; its id.
+    fn push_pane(&mut self) -> u64 {
+        let id = self.new_uid();
+        self.panes.push(Pane {
+            id,
+            weight: 1.0,
+            scale: PaneScale::default(),
+        });
+        id
+    }
+
+    /// Puts study `uid` in pane `pane` (0 is the price chart). The pane it
+    /// leaves goes once nothing's left in it.
+    pub fn set_pane(&mut self, uid: u64, pane: u64) {
+        let Some(s) = self.studies.iter_mut().find(|s| s.uid == uid) else {
+            return;
+        };
+        let old = std::mem::replace(&mut s.pane, pane);
+        if old == pane {
+            return;
+        }
+        if old != 0 && !self.studies.iter().any(|s| s.pane == old) && !self.compares.iter().any(|c| c.pane == old) {
+            self.panes.retain(|p| p.id != old);
+        }
+        self.touch();
+    }
+
+    /// Where study `uid` can move (Move to, in its menu), top to bottom.
+    pub fn moves(&self, uid: u64) -> Vec<MoveTo> {
+        let Some(s) = self.studies.iter().find(|s| s.uid == uid) else {
+            return Vec::new();
+        };
+        let Some(k) = self.panes.iter().position(|p| p.id == s.pane) else {
+            return Vec::new();
+        };
+        // Alone in its pane, a new pane would only be that pane again.
+        let alone = k > 0 && self.studies.iter().filter(|o| o.pane == s.pane).count() == 1;
+        let mut v = Vec::new();
+        if k > 0 {
+            v.push(MoveTo::Above);
+        }
+        if k + 1 < self.panes.len() {
+            v.push(MoveTo::Below);
+        }
+        if !alone {
+            if k > 0 {
+                v.push(MoveTo::NewAbove);
+            }
+            v.push(MoveTo::NewBelow);
+        }
+        v
+    }
+
+    /// Moves study `uid` to another pane, or a new one beside its own.
+    pub fn move_study(&mut self, uid: u64, to: MoveTo) {
+        if !self.moves(uid).contains(&to) {
+            return;
+        }
+        let Some(pane) = self.studies.iter().find(|s| s.uid == uid).map(|s| s.pane) else {
+            return;
+        };
+        let Some(k) = self.panes.iter().position(|p| p.id == pane) else {
+            return;
+        };
+        let target = match to {
+            MoveTo::Above => self.panes[k - 1].id,
+            MoveTo::Below => self.panes[k + 1].id,
+            MoveTo::NewAbove | MoveTo::NewBelow => {
+                let id = self.new_uid();
+                let at = if to == MoveTo::NewAbove { k } else { k + 1 };
+                self.panes.insert(
+                    at,
+                    Pane {
+                        id,
+                        weight: 1.0,
+                        scale: PaneScale::default(),
+                    },
+                );
+                id
+            }
+        };
+        self.set_pane(uid, target);
     }
 
     /// Replaces all studies with a template's.
@@ -2108,6 +2196,58 @@ mod tests {
     fn chart() -> Chart {
         let sym = opentern_core::starter_watchlist().remove(0);
         Chart::new(1, sym, Timeframe::parse("1h").unwrap())
+    }
+
+    /// Move to: an RSI onto the price chart, volume and a moving average
+    /// into panes of their own; empty panes go, and a restart keeps each
+    /// where it was put.
+    #[test]
+    fn indicators_move_between_panes_and_stay_there() {
+        let mut c = chart();
+        let add = |c: &mut Chart, id: &str| {
+            let m = opentern_series::builtins::by_id(id).unwrap();
+            c.add_study(m, &m.default_inputs(), StudyLook::defaults(m), None)
+        };
+        let (rsi, vol, sma) = (add(&mut c, "rsi"), add(&mut c, "volume"), add(&mut c, "sma"));
+        let pane = |c: &Chart, uid: u64| c.studies.iter().find(|s| s.uid == uid).unwrap().pane;
+        let rsi_pane = pane(&c, rsi);
+        assert_ne!(rsi_pane, 0);
+        // Alone in its pane: only up (to the price chart).
+        assert_eq!(c.moves(rsi), vec![MoveTo::Above]);
+        assert_eq!(c.moves(vol), vec![MoveTo::Below, MoveTo::NewBelow]);
+        c.move_study(rsi, MoveTo::Above);
+        assert_eq!(pane(&c, rsi), 0);
+        assert_eq!(c.panes.len(), 1, "the RSI's pane went");
+        // Volume to a new pane, then the average joins it.
+        c.move_study(vol, MoveTo::NewBelow);
+        let vol_pane = pane(&c, vol);
+        assert_ne!(vol_pane, 0);
+        assert_eq!(c.panes.iter().map(|p| p.id).collect::<Vec<_>>(), vec![0, vol_pane]);
+        c.move_study(sma, MoveTo::Below);
+        assert_eq!(pane(&c, sma), vol_pane);
+        // Two in a pane: either can take a new one above or below.
+        assert_eq!(c.moves(sma), vec![MoveTo::Above, MoveTo::NewAbove, MoveTo::NewBelow]);
+        c.move_study(sma, MoveTo::NewAbove);
+        let sma_pane = pane(&c, sma);
+        assert_eq!(
+            c.panes.iter().map(|p| p.id).collect::<Vec<_>>(),
+            vec![0, sma_pane, vol_pane]
+        );
+        let json = serde_json::to_string(&c.state()).unwrap();
+        let r = Chart::from_state(2, serde_json::from_str(&json).unwrap());
+        assert_eq!(pane(&r, rsi), 0, "the RSI stays on the price chart");
+        assert_eq!(pane(&r, vol), vol_pane);
+        assert_eq!(pane(&r, sma), sma_pane);
+        assert_eq!(
+            r.panes.iter().map(|p| p.id).collect::<Vec<_>>(),
+            vec![0, sma_pane, vol_pane]
+        );
+        // Back where they started.
+        let mut r = r;
+        r.move_study(sma, MoveTo::Above);
+        r.move_study(vol, MoveTo::Above);
+        assert_eq!((pane(&r, sma), pane(&r, vol)), (0, 0));
+        assert_eq!(r.panes.len(), 1);
     }
 
     /// A range button's fit holds from the first (cached) bars while the

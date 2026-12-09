@@ -689,8 +689,14 @@ pub fn show(
                     grow(b.bottom);
                 }
             }
-            if s.meta().placement == Placement::Bottom {
+            // On the price chart, volume and pane indicators moved there
+            // keep scales of their own.
+            if main && s.meta().placement != Placement::Overlay {
                 continue;
+            }
+            // Volume in a pane of its own stands on zero.
+            if s.meta().placement == Placement::Bottom {
+                grow(0.0);
             }
             if !main && first_study {
                 format = s.meta().format;
@@ -1419,6 +1425,16 @@ pub fn show(
             };
             draw_study(&p, &chart.bars, s, 0, &bottom_y, &x, first, last, n, ppp, g.rect);
         }
+        // Pane indicators moved onto the price chart: their own scale, the
+        // pane's whole height (an RSI over the candles).
+        for s in chart
+            .studies
+            .iter()
+            .filter(|s| s.pane == 0 && s.shown(chart.tf) && s.meta().placement == Placement::Pane)
+        {
+            let own_y = own_study_ymap(chart, s, first, last, n, g.rect);
+            draw_study(&p, &chart.bars, s, 0, &own_y, &x, first, last, n, ppp, g.rect);
+        }
         for s in chart.studies.iter().filter(|s| s.shown(chart.tf)) {
             draw_bg(&p, s, 0, &x, first, last, n, g.rect);
         }
@@ -1700,7 +1716,8 @@ pub fn show(
                 .iter()
                 .filter(|s| s.shown(chart.tf) && s.look.labels_on_scale)
             {
-                if s.meta().placement == Placement::Bottom || n == 0 {
+                // Off the price scale: what has a scale of its own there.
+                if (s.pane == 0 && s.meta().placement != Placement::Overlay) || n == 0 {
                     continue;
                 }
                 for (pi, look) in s.look.plots.iter().enumerate() {
@@ -2296,6 +2313,39 @@ fn auto_range(style: &super::ChartStyle, lo: f64, hi: f64, log: bool, label_room
 
 /// A compared symbol's own scale over the main pane: fitted to what's in
 /// view (TradingView's margins), or where it was dragged to.
+/// A pane indicator's own scale over the price chart: fitted to what it
+/// shows on screen, with the margins a pane leaves.
+fn own_study_ymap(chart: &Chart, s: &StudyView, first: usize, last: usize, n: usize, rect: Rect) -> YMap {
+    let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+    let mut grow = |v: f64| {
+        if v.is_finite() {
+            lo = lo.min(v);
+            hi = hi.max(v);
+        }
+    };
+    for pi in 0..s.meta().plots.len() {
+        autoscale_plot(s, pi, 0, first, last, n, &mut grow);
+    }
+    for fi in 0..s.meta().fills.len() {
+        autoscale_fill(s, fi, 0, first, last, n, &mut grow);
+    }
+    for h in s.look.hlines.iter().filter(|h| h.visible) {
+        grow(h.value);
+    }
+    let (lo, hi) = if lo.is_finite() {
+        auto_range(&chart.style, lo, hi, false, 0.0)
+    } else {
+        (0.0, 1.0)
+    };
+    YMap {
+        top: rect.top(),
+        bottom: rect.bottom(),
+        lo,
+        hi,
+        log: false,
+    }
+}
+
 fn own_ymap(chart: &Chart, c: &super::Compare, first: usize, last: usize, rect: Rect) -> YMap {
     let n = chart.bars.len();
     let log = c.log;

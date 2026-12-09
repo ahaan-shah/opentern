@@ -2524,6 +2524,12 @@ msgstr "预测与测量工具"
 msgid "Forex"
 msgstr "外汇"
 
+msgid "Forex Sessions"
+msgstr "外汇交易时段"
+
+msgid "Forex sessions on the chart"
+msgstr "在图表上显示外汇时段"
+
 msgid "Forget"
 msgstr "移除"
 
@@ -3525,6 +3531,9 @@ msgstr "湿婆节"
 msgid "Mahatma Gandhi Jayanti"
 msgstr ""
 
+msgid "Main chart"
+msgstr "主图"
+
 msgid "Majority Rule"
 msgstr "多数规则"
 
@@ -3803,6 +3812,9 @@ msgstr "右移"
 msgid "Move the pointer over the chart."
 msgstr "将指针移到图表上。"
 
+msgid "Move to"
+msgstr "移至"
+
 msgid "Move to section"
 msgstr "移到分组"
 
@@ -3973,6 +3985,9 @@ msgstr "除夕"
 msgid "New Year's Holiday"
 msgstr "新年假期"
 
+msgid "New York"
+msgstr "纽约"
+
 msgid "New account"
 msgstr "新建账户"
 
@@ -3999,6 +4014,12 @@ msgstr "新建列表"
 
 msgid "New pane"
 msgstr "新窗格"
+
+msgid "New pane above"
+msgstr "上方新窗格"
+
+msgid "New pane below"
+msgstr "下方新窗格"
 
 msgid "New paper account"
 msgstr "新建模拟账户"
@@ -4601,6 +4622,12 @@ msgstr "配对"
 
 msgid "Pair with {name}?"
 msgstr "与 {name} 配对？"
+
+msgid "Pane above"
+msgstr "上方窗格"
+
+msgid "Pane below"
+msgstr "下方窗格"
 
 msgid "Paper Trading"
 msgstr "模拟交易"
@@ -5761,6 +5788,9 @@ msgstr "时段"
 msgid "Session Volume Profile"
 msgstr "时段成交量分布"
 
+msgid "Sessions"
+msgstr "交易时段"
+
 msgid "Set up Telegram in Settings → Notifications first."
 msgstr "请先在 设置 → 通知 中设置 Telegram。"
 
@@ -5862,6 +5892,9 @@ msgstr "显示历史"
 
 msgid "Show in folder"
 msgstr "在文件夹中显示"
+
+msgid "Show in the status bar"
+msgstr "在状态栏中显示"
 
 msgid "Show in the top bar"
 msgstr "在顶栏显示"
@@ -7070,6 +7103,9 @@ msgstr "通常对市场影响较小"
 msgid "Usually moves markets some"
 msgstr "通常对市场有一定影响"
 
+msgid "Usually the busiest hours of the day"
+msgstr "通常是一天中最活跃的时段"
+
 msgid "VI +"
 msgstr ""
 
@@ -7588,6 +7624,9 @@ msgstr "一分钟内"
 msgid "in use"
 msgstr "使用中"
 
+msgid "in {0}"
+msgstr "{0}后"
+
 msgid "in {0} h {1} min"
 msgstr "{0} 小时 {1} 分钟后"
 
@@ -7714,6 +7753,9 @@ msgstr "{0} 有未保存的更改：再次关闭将放弃。"
 msgid "{0} isn't installed"
 msgstr "{0} 未安装"
 
+msgid "{0} left"
+msgstr "剩余{0}"
+
 msgid "{0} min"
 msgstr "{0} 分钟"
 
@@ -7814,6 +7856,9 @@ msgstr "{account}：以 {price} 买入 {qty} {sym}"
 msgid "{account}: Sold {qty} {sym} at {price}"
 msgstr "{account}：以 {price} 卖出 {qty} {sym}"
 
+msgid "{a} and {b} overlap"
+msgstr "{a}与{b}重叠"
+
 msgid "{bars} bars, {time}"
 msgstr "{bars} 根 K 线，{time}"
 
@@ -7834,6 +7879,9 @@ msgstr "{dir} 不为空：请先移动或删除其中的内容。"
 #, message
 msgid "{done} of {0} done…"
 msgstr "已完成 {done}/{0}…"
+
+msgid "{d} d {h} h"
+msgstr "{d}天{h}小时"
 
 #, message
 msgid "{e} Left out of the index."
@@ -7866,8 +7914,14 @@ msgstr "{file} 已导入。要运行它，请在脚本编辑器中打开并点�
 msgid "{here} and above"
 msgstr "{here} 及以上"
 
+msgid "{h} h {mm} min"
+msgstr "{h}小时{mm}分"
+
 msgid "{left} left"
 msgstr "剩余 {left}"
+
+msgid "{mm} min"
+msgstr "{mm}分钟"
 
 msgid "{m}-minute limit"
 msgstr "{m} 分钟限额"

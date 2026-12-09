@@ -345,7 +345,11 @@ impl App {
                         Some(r) => (r.look.clone(), Some(r.pane), r.visible),
                         None => (StudyLook::defaults(meta), None, true),
                     };
-                    self.scripts[i].uid = Some(self.chart.add_instance_as(inst, look, pane, visible, uid));
+                    let uid = self.chart.add_instance_as(inst, look, pane, visible, uid);
+                    if restore.as_ref().is_some_and(|r| r.main) {
+                        self.chart.set_pane(uid, 0);
+                    }
+                    self.scripts[i].uid = Some(uid);
                 }
             }
             None => {
@@ -355,7 +359,11 @@ impl App {
                 };
                 // A restored script takes back its saved id (links name it).
                 let want = restore.as_ref().map_or(0, |r| r.uid);
-                run.uid = Some(self.chart.add_instance_as(inst, look, pane, visible, want));
+                let uid = self.chart.add_instance_as(inst, look, pane, visible, want);
+                if restore.as_ref().is_some_and(|r| r.main) {
+                    self.chart.set_pane(uid, 0);
+                }
+                run.uid = Some(uid);
             }
         }
         self.after_pine_run(i);

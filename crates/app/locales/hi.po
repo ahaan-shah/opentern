@@ -2524,6 +2524,12 @@ msgstr "पूर्वानुमान और माप टूल"
 msgid "Forex"
 msgstr "फ़ॉरेक्स"
 
+msgid "Forex Sessions"
+msgstr "फ़ॉरेक्स सत्र"
+
+msgid "Forex sessions on the chart"
+msgstr "चार्ट पर फ़ॉरेक्स सत्र"
+
 msgid "Forget"
 msgstr "भूल जाएँ"
 
@@ -3525,6 +3531,9 @@ msgstr "महाशिवरात्रि"
 msgid "Mahatma Gandhi Jayanti"
 msgstr "महात्मा गांधी जयंती"
 
+msgid "Main chart"
+msgstr "मुख्य चार्ट"
+
 msgid "Majority Rule"
 msgstr "बहुमत नियम"
 
@@ -3803,6 +3812,9 @@ msgstr "दाएँ ले जाएँ"
 msgid "Move the pointer over the chart."
 msgstr "पॉइंटर चार्ट पर ले जाएँ।"
 
+msgid "Move to"
+msgstr "यहाँ ले जाएँ"
+
 msgid "Move to section"
 msgstr "सेक्शन में ले जाएँ"
 
@@ -3973,6 +3985,9 @@ msgstr "नव वर्ष की पूर्व संध्या"
 msgid "New Year's Holiday"
 msgstr "नव वर्ष अवकाश"
 
+msgid "New York"
+msgstr "न्यूयॉर्क"
+
 msgid "New account"
 msgstr "नया खाता"
 
@@ -3999,6 +4014,12 @@ msgstr "नई सूची"
 
 msgid "New pane"
 msgstr "नया पेन"
+
+msgid "New pane above"
+msgstr "ऊपर नया पेन"
+
+msgid "New pane below"
+msgstr "नीचे नया पेन"
 
 msgid "New paper account"
 msgstr "नया पेपर खाता"
@@ -4601,6 +4622,12 @@ msgstr "जोड़ें"
 
 msgid "Pair with {name}?"
 msgstr "{name} से जोड़ें?"
+
+msgid "Pane above"
+msgstr "ऊपर का पेन"
+
+msgid "Pane below"
+msgstr "नीचे का पेन"
 
 msgid "Paper Trading"
 msgstr "पेपर ट्रेडिंग"
@@ -5761,6 +5788,9 @@ msgstr "सत्र"
 msgid "Session Volume Profile"
 msgstr "सत्र वॉल्यूम प्रोफ़ाइल"
 
+msgid "Sessions"
+msgstr "सत्र"
+
 msgid "Set up Telegram in Settings → Notifications first."
 msgstr "पहले सेटिंग्स → सूचनाएँ में Telegram सेट करें।"
 
@@ -5862,6 +5892,9 @@ msgstr "इतिहास दिखाएँ"
 
 msgid "Show in folder"
 msgstr "फ़ोल्डर में दिखाएँ"
+
+msgid "Show in the status bar"
+msgstr "स्टेटस बार में दिखाएँ"
 
 msgid "Show in the top bar"
 msgstr "ऊपरी बार में दिखाएँ"
@@ -7070,6 +7103,9 @@ msgstr "आमतौर पर बाज़ार को कम हिलात�
 msgid "Usually moves markets some"
 msgstr "आमतौर पर बाज़ार को कुछ हिलाता है"
 
+msgid "Usually the busiest hours of the day"
+msgstr "आमतौर पर दिन के सबसे व्यस्त घंटे"
+
 msgid "VI +"
 msgstr ""
 
@@ -7588,6 +7624,9 @@ msgstr "एक मिनट में"
 msgid "in use"
 msgstr "इस्तेमाल में"
 
+msgid "in {0}"
+msgstr "{0} में"
+
 msgid "in {0} h {1} min"
 msgstr "{0} घंटे {1} मिनट में"
 
@@ -7714,6 +7753,9 @@ msgstr "{0} में बिना सहेजे बदलाव हैं: �
 msgid "{0} isn't installed"
 msgstr "{0} इंस्टॉल नहीं है"
 
+msgid "{0} left"
+msgstr "{0} बाकी"
+
 msgid "{0} min"
 msgstr "{0} मिनट"
 
@@ -7814,6 +7856,9 @@ msgstr "{account}: {qty} {sym} {price} पर खरीदा"
 msgid "{account}: Sold {qty} {sym} at {price}"
 msgstr "{account}: {qty} {sym} {price} पर बेचा"
 
+msgid "{a} and {b} overlap"
+msgstr "{a} और {b} साथ चल रहे हैं"
+
 msgid "{bars} bars, {time}"
 msgstr "{bars} बार, {time}"
 
@@ -7834,6 +7879,9 @@ msgstr "{dir} खाली नहीं है: पहले उसकी सा
 #, message
 msgid "{done} of {0} done…"
 msgstr "{0} में से {done} पूरे…"
+
+msgid "{d} d {h} h"
+msgstr "{d} दिन {h} घं"
 
 #, message
 msgid "{e} Left out of the index."
@@ -7866,8 +7914,14 @@ msgstr "{file} आयात की गई। चलाने के लिए �
 msgid "{here} and above"
 msgstr "{here} और ऊपर"
 
+msgid "{h} h {mm} min"
+msgstr "{h} घं {mm} मि"
+
 msgid "{left} left"
 msgstr "{left} बाकी"
+
+msgid "{mm} min"
+msgstr "{mm} मि"
 
 msgid "{m}-minute limit"
 msgstr "{m}-मिनट की सीमा"

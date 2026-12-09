@@ -2524,6 +2524,12 @@ msgstr "Prognose- und Messwerkzeuge"
 msgid "Forex"
 msgstr "Forex"
 
+msgid "Forex Sessions"
+msgstr "Forex-Sitzungen"
+
+msgid "Forex sessions on the chart"
+msgstr "Forex-Sitzungen im Chart"
+
 msgid "Forget"
 msgstr "Vergessen"
 
@@ -3525,6 +3531,9 @@ msgstr ""
 msgid "Mahatma Gandhi Jayanti"
 msgstr ""
 
+msgid "Main chart"
+msgstr "Hauptchart"
+
 msgid "Majority Rule"
 msgstr "Mehrheitsregel"
 
@@ -3803,6 +3812,9 @@ msgstr "Nach rechts verschieben"
 msgid "Move the pointer over the chart."
 msgstr "Bewege den Mauszeiger über den Chart."
 
+msgid "Move to"
+msgstr "Verschieben nach"
+
 msgid "Move to section"
 msgstr "In Abschnitt verschieben"
 
@@ -3973,6 +3985,9 @@ msgstr "Silvester"
 msgid "New Year's Holiday"
 msgstr "Neujahrsfeiertag"
 
+msgid "New York"
+msgstr "New York"
+
 msgid "New account"
 msgstr "Neues Konto"
 
@@ -3999,6 +4014,12 @@ msgstr "Neue Liste"
 
 msgid "New pane"
 msgstr "Neuer Bereich"
+
+msgid "New pane above"
+msgstr "Neuer Bereich darüber"
+
+msgid "New pane below"
+msgstr "Neuer Bereich darunter"
 
 msgid "New paper account"
 msgstr "Neues Papierkonto"
@@ -4601,6 +4622,12 @@ msgstr "Koppeln"
 
 msgid "Pair with {name}?"
 msgstr "Mit {name} koppeln?"
+
+msgid "Pane above"
+msgstr "Bereich darüber"
+
+msgid "Pane below"
+msgstr "Bereich darunter"
 
 msgid "Paper Trading"
 msgstr "Papierhandel"
@@ -5761,6 +5788,9 @@ msgstr "Sitzung"
 msgid "Session Volume Profile"
 msgstr "Sitzungs-Volumenprofil"
 
+msgid "Sessions"
+msgstr "Sitzungen"
+
 msgid "Set up Telegram in Settings → Notifications first."
 msgstr "Richte Telegram zuerst unter Einstellungen → Benachrichtigungen ein."
 
@@ -5862,6 +5892,9 @@ msgstr "Verlauf anzeigen"
 
 msgid "Show in folder"
 msgstr "Im Ordner anzeigen"
+
+msgid "Show in the status bar"
+msgstr "In der Statusleiste zeigen"
 
 msgid "Show in the top bar"
 msgstr "In der oberen Leiste anzeigen"
@@ -7070,6 +7103,9 @@ msgstr "Bewegt die Märkte meist kaum"
 msgid "Usually moves markets some"
 msgstr "Bewegt die Märkte meist etwas"
 
+msgid "Usually the busiest hours of the day"
+msgstr "Meist die lebhaftesten Stunden des Tages"
+
 msgid "VI +"
 msgstr ""
 
@@ -7588,6 +7624,9 @@ msgstr "in einer Minute"
 msgid "in use"
 msgstr "wird genutzt"
 
+msgid "in {0}"
+msgstr "in {0}"
+
 msgid "in {0} h {1} min"
 msgstr "in {0} Std. {1} Min."
 
@@ -7714,6 +7753,9 @@ msgstr "{0} hat ungespeicherte Änderungen: Noch einmal schließen verwirft sie.
 msgid "{0} isn't installed"
 msgstr "{0} ist nicht installiert"
 
+msgid "{0} left"
+msgstr "noch {0}"
+
 msgid "{0} min"
 msgstr "{0} Min."
 
@@ -7814,6 +7856,9 @@ msgstr "{account}: {qty} {sym} zu {price} gekauft"
 msgid "{account}: Sold {qty} {sym} at {price}"
 msgstr "{account}: {qty} {sym} zu {price} verkauft"
 
+msgid "{a} and {b} overlap"
+msgstr "{a} und {b} überschneiden sich"
+
 msgid "{bars} bars, {time}"
 msgstr "{bars} Balken, {time}"
 
@@ -7834,6 +7879,9 @@ msgstr "{dir} ist nicht leer: Verschiebe oder lösche zuerst den Inhalt."
 #, message
 msgid "{done} of {0} done…"
 msgstr "{done} von {0} fertig…"
+
+msgid "{d} d {h} h"
+msgstr "{d} T. {h} Std."
 
 #, message
 msgid "{e} Left out of the index."
@@ -7866,8 +7914,14 @@ msgstr "{file} wurde importiert. Öffne es im Skript-Editor und drücke Ausführ
 msgid "{here} and above"
 msgstr "{here} und höher"
 
+msgid "{h} h {mm} min"
+msgstr "{h} Std. {mm} Min."
+
 msgid "{left} left"
 msgstr "noch {left}"
+
+msgid "{mm} min"
+msgstr "{mm} Min."
 
 msgid "{m}-minute limit"
 msgstr "{m}-Minuten-Limit"

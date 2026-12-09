@@ -30,12 +30,17 @@ pub struct Side {
     /// The markets it follows, by key (settings key `calendar_markets`;
     /// read on first use).
     cal_markets: Option<Vec<String>>,
+    /// Sessions, worked out once a minute (`sessions.rs`).
+    pub(crate) sessions: crate::sessions::Cache,
 }
 
 /// The Calendar's views.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CalTab {
+    /// Trading sessions: the forex sessions' clock and the markets'
+    /// hours (`sessions.rs`).
     #[default]
+    Sessions,
     Upcoming,
     Holidays,
     /// The chart's symbol: its dividends and splits.
@@ -57,6 +62,7 @@ impl Default for Side {
             folded: None,
             cal_tab: CalTab::default(),
             cal_markets: None,
+            sessions: Default::default(),
         }
     }
 }
@@ -322,7 +328,7 @@ impl App {
 
     /// The markets the Calendar follows (settings key `calendar_markets`;
     /// US and India until picked).
-    fn cal_picked(&mut self) -> Vec<&'static CalMarket> {
+    pub(crate) fn cal_picked(&mut self) -> Vec<&'static CalMarket> {
         if self.side.cal_markets.is_none() {
             let saved: Option<Vec<String>> = self
                 .store
@@ -419,7 +425,11 @@ impl App {
             self.side.cal_tab = CalTab::Upcoming;
         }
         let ticker = self.chart.symbol.ticker().to_string();
-        let mut options = vec![(CalTab::Upcoming, tr("Upcoming")), (CalTab::Holidays, tr("Holidays"))];
+        let mut options = vec![
+            (CalTab::Sessions, tr("Sessions")),
+            (CalTab::Upcoming, tr("Upcoming")),
+            (CalTab::Holidays, tr("Holidays")),
+        ];
         if corporate {
             options.push((CalTab::Symbol, ticker.as_str()));
         }
@@ -434,6 +444,7 @@ impl App {
                 ui.set_max_width(ui.available_width());
                 ui.spacing_mut().item_spacing.y = 2.0;
                 match self.side.cal_tab {
+                    CalTab::Sessions => self.calendar_sessions(ui, t),
                     CalTab::Upcoming => self.calendar_upcoming(ui, t, &picked),
                     CalTab::Holidays => {
                         let today = jiff::Timestamp::now().to_zoned(self.chart.tz.clone()).date();
@@ -757,16 +768,16 @@ const MARKETS_KEY: &str = "calendar_markets";
 /// A market the Calendar can follow.
 pub(crate) struct CalMarket {
     /// Saved as this.
-    key: &'static str,
-    market: opentern_core::calendar::Market,
+    pub(crate) key: &'static str,
+    pub(crate) market: opentern_core::calendar::Market,
     /// In the picker's label and under merged rows ("US").
-    short: &'static str,
+    pub(crate) short: &'static str,
     /// In the picker's menu and as a Holidays section ("US Markets").
-    name: &'static str,
+    pub(crate) name: &'static str,
     /// Its exchanges, quieter beside the name.
-    note: &'static str,
+    pub(crate) note: &'static str,
     /// Its flag (flag-icons' code).
-    flag: &'static str,
+    pub(crate) flag: &'static str,
     /// The menu's heading it falls under.
     region: Option<&'static str>,
 }
@@ -1275,6 +1286,8 @@ mod calendar_tests {
     fn calendar_markets_are_picked_and_kept() {
         let mut d = crate::drive::Driver::new("calendar-markets");
         d.app.layout.widget = Some(crate::shell::Widget::Calendar);
+        // Sessions (the first view) still has the forex sessions.
+        d.app.side.cal_tab = CalTab::Upcoming;
         d.frame(vec![]);
         let keys = |d: &crate::drive::Driver| {
             d.app

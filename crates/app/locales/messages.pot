@@ -2524,6 +2524,12 @@ msgstr ""
 msgid "Forex"
 msgstr ""
 
+msgid "Forex Sessions"
+msgstr ""
+
+msgid "Forex sessions on the chart"
+msgstr ""
+
 msgid "Forget"
 msgstr ""
 
@@ -3525,6 +3531,9 @@ msgstr ""
 msgid "Mahatma Gandhi Jayanti"
 msgstr ""
 
+msgid "Main chart"
+msgstr ""
+
 msgid "Majority Rule"
 msgstr ""
 
@@ -3803,6 +3812,9 @@ msgstr ""
 msgid "Move the pointer over the chart."
 msgstr ""
 
+msgid "Move to"
+msgstr ""
+
 msgid "Move to section"
 msgstr ""
 
@@ -3973,6 +3985,9 @@ msgstr ""
 msgid "New Year's Holiday"
 msgstr ""
 
+msgid "New York"
+msgstr ""
+
 msgid "New account"
 msgstr ""
 
@@ -3998,6 +4013,12 @@ msgid "New list"
 msgstr ""
 
 msgid "New pane"
+msgstr ""
+
+msgid "New pane above"
+msgstr ""
+
+msgid "New pane below"
 msgstr ""
 
 msgid "New paper account"
@@ -4600,6 +4621,12 @@ msgid "Pair"
 msgstr ""
 
 msgid "Pair with {name}?"
+msgstr ""
+
+msgid "Pane above"
+msgstr ""
+
+msgid "Pane below"
 msgstr ""
 
 msgid "Paper Trading"
@@ -5761,6 +5788,9 @@ msgstr ""
 msgid "Session Volume Profile"
 msgstr ""
 
+msgid "Sessions"
+msgstr ""
+
 msgid "Set up Telegram in Settings → Notifications first."
 msgstr ""
 
@@ -5861,6 +5891,9 @@ msgid "Show history"
 msgstr ""
 
 msgid "Show in folder"
+msgstr ""
+
+msgid "Show in the status bar"
 msgstr ""
 
 msgid "Show in the top bar"
@@ -7070,6 +7103,9 @@ msgstr ""
 msgid "Usually moves markets some"
 msgstr ""
 
+msgid "Usually the busiest hours of the day"
+msgstr ""
+
 msgid "VI +"
 msgstr ""
 
@@ -7588,6 +7624,9 @@ msgstr ""
 msgid "in use"
 msgstr ""
 
+msgid "in {0}"
+msgstr ""
+
 msgid "in {0} h {1} min"
 msgstr ""
 
@@ -7714,6 +7753,9 @@ msgstr ""
 msgid "{0} isn't installed"
 msgstr ""
 
+msgid "{0} left"
+msgstr ""
+
 msgid "{0} min"
 msgstr ""
 
@@ -7814,6 +7856,9 @@ msgstr ""
 msgid "{account}: Sold {qty} {sym} at {price}"
 msgstr ""
 
+msgid "{a} and {b} overlap"
+msgstr ""
+
 msgid "{bars} bars, {time}"
 msgstr ""
 
@@ -7833,6 +7878,9 @@ msgstr ""
 
 #, message
 msgid "{done} of {0} done…"
+msgstr ""
+
+msgid "{d} d {h} h"
 msgstr ""
 
 #, message
@@ -7866,7 +7914,13 @@ msgstr ""
 msgid "{here} and above"
 msgstr ""
 
+msgid "{h} h {mm} min"
+msgstr ""
+
 msgid "{left} left"
+msgstr ""
+
+msgid "{mm} min"
 msgstr ""
 
 msgid "{m}-minute limit"

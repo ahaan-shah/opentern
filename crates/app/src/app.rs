@@ -506,6 +506,28 @@ impl App {
                 if let Some(m) = opentern_series::builtins::by_id(id) {
                     self.add_study(m);
                 }
+            } else if let Some(id) = part.strip_prefix("move:") {
+                // An indicator added before it moved (Move to): off the
+                // price chart into a new pane, or out of its pane onto it.
+                let found = self
+                    .chart
+                    .studies
+                    .iter()
+                    .find(|s| s.meta().id == id)
+                    .map(|s| (s.uid, s.pane));
+                if let Some((uid, pane)) = found {
+                    let to = if pane == 0 {
+                        crate::chart::MoveTo::NewBelow
+                    } else {
+                        crate::chart::MoveTo::Above
+                    };
+                    self.chart.move_study(uid, to);
+                }
+            } else if let Some(id) = part.strip_prefix("study-menu:") {
+                // An indicator's ⋯ menu, open.
+                if let Some(uid) = self.chart.studies.iter().find(|s| s.meta().id == id).map(|s| s.uid) {
+                    self.study_menu = Some((uid, egui::pos2(260.0, 120.0)));
+                }
             } else if let Some(id) = part.strip_prefix("hide:") {
                 // An indicator added before it, hidden (its pane folds).
                 for s in self.chart.studies.iter_mut().filter(|s| s.meta().id == id) {
@@ -616,8 +638,10 @@ impl App {
                 self.layout.widget = Some(crate::shell::Widget::Claude);
                 self.still_claude = Some(m.to_string());
             } else if let Some(v) = part.strip_prefix("calendar:") {
-                // The Calendar's view: upcoming, holidays or symbol.
+                // The Calendar's view: sessions, upcoming, holidays or
+                // symbol.
                 self.side.cal_tab = match v {
+                    "sessions" => crate::side::CalTab::Sessions,
                     "holidays" => crate::side::CalTab::Holidays,
                     "symbol" => crate::side::CalTab::Symbol,
                     _ => crate::side::CalTab::Upcoming,
@@ -805,6 +829,9 @@ impl App {
                 self.strategies.tab = crate::strategy::ReportTab::List;
             } else if part == "max" {
                 self.layout.panel_max = true;
+            } else if part == "session-chips" {
+                // The sessions beside the clock, without saving it.
+                self.side.sessions.bar = Some(true);
             } else if let Some(h) = part.strip_prefix("panel-h:").and_then(|h| h.parse().ok()) {
                 self.layout.panel_h = h;
             } else if let Some(n) = part.strip_prefix("season-years:") {
@@ -2425,66 +2452,119 @@ impl App {
         };
         let t = self.t();
         let mut close = false;
-        let area = egui::Area::new(egui::Id::new("study-menu"))
-            .order(egui::Order::Foreground)
-            .fixed_pos(pos)
-            .show(ctx, |ui| {
-                egui::Frame::menu(ui.style()).show(ui, |ui| {
-                    ui.set_width(210.0);
-                    ui.spacing_mut().item_spacing.y = 1.0;
-                    use crate::icons::ph;
-                    use crate::widgets as w;
-                    if w::menu_item(ui, &t, Some(ph::GEAR_SIX), tr("Settings"), "", false).clicked() {
-                        self.chart_actions(vec![Action::StudySettings(uid)]);
-                        close = true;
+        let mut sub_rect: Option<egui::Rect> = None;
+        // A menu popup, so Move to's nested menu stays open while the
+        // pointer goes into it (under a plain area it closed).
+        let area = egui::Popup::new(
+            egui::Id::new("study-menu"),
+            ctx.clone(),
+            pos,
+            egui::LayerId::background(),
+        )
+        .kind(egui::PopupKind::Menu)
+        .open(true)
+        .align(egui::RectAlign::BOTTOM_START)
+        .gap(0.0)
+        .close_behavior(egui::PopupCloseBehavior::IgnoreClicks)
+        .frame(egui::Frame::NONE)
+        .show(|ui| {
+            egui::Frame::menu(ui.style()).show(ui, |ui| {
+                ui.set_width(210.0);
+                ui.spacing_mut().item_spacing.y = 1.0;
+                use crate::icons::ph;
+                use crate::widgets as w;
+                if w::menu_item(ui, &t, Some(ph::GEAR_SIX), tr("Settings"), "", false).clicked() {
+                    self.chart_actions(vec![Action::StudySettings(uid)]);
+                    close = true;
+                }
+                if w::menu_item(ui, &t, Some(ph::FLOPPY_DISK), tr("Save as default"), "", false).clicked() {
+                    if let Some(s) = self.chart.studies.iter().find(|s| s.uid == uid) {
+                        let (i, l) = (s.inst.inputs.clone(), s.look.clone());
+                        self.save_study_default(meta, &i, &l);
                     }
-                    if w::menu_item(ui, &t, Some(ph::FLOPPY_DISK), tr("Save as default"), "", false).clicked() {
-                        if let Some(s) = self.chart.studies.iter().find(|s| s.uid == uid) {
-                            let (i, l) = (s.inst.inputs.clone(), s.look.clone());
-                            self.save_study_default(meta, &i, &l);
+                    close = true;
+                }
+                if w::menu_item(
+                    ui,
+                    &t,
+                    Some(ph::ARROW_COUNTER_CLOCKWISE),
+                    tr("Reset settings"),
+                    "",
+                    false,
+                )
+                .clicked()
+                {
+                    let (i, l) = self.study_defaults(meta);
+                    self.chart.set_inputs(uid, &i);
+                    if let Some(s) = self.chart.study_mut(uid) {
+                        s.look = l;
+                    }
+                    close = true;
+                }
+                if crate::chart::input_markers::has_markers(meta)
+                    && w::menu_item(ui, &t, Some(ph::CROSSHAIR), tr("Reset points"), "", false).clicked()
+                    && let Some(study) = self.chart.studies.iter().find(|s| s.uid == uid)
+                {
+                    self.chart_ui.input_markers.reset(study);
+                    close = true;
+                }
+                if Self::has_source(meta.id)
+                    && w::menu_item(ui, &t, Some(ph::CODE), tr("Source code"), "", false).clicked()
+                {
+                    self.open_study_source(uid);
+                    close = true;
+                }
+                // Move to: another pane, a new one, or the price chart.
+                let moves = self.chart.moves(uid);
+                if !moves.is_empty() {
+                    use crate::chart::MoveTo;
+                    let above_main = self
+                        .chart
+                        .studies
+                        .iter()
+                        .find(|s| s.uid == uid)
+                        .and_then(|s| self.chart.panes.iter().position(|p| p.id == s.pane))
+                        == Some(1);
+                    let picked = w::submenu(ui, &t, Some(ph::ROWS), tr("Move to"), 180.0, |ui| {
+                        let mut pick = None;
+                        for m in &moves {
+                            let label = match m {
+                                MoveTo::Above if above_main => tr("Main chart"),
+                                MoveTo::Above => tr("Pane above"),
+                                MoveTo::Below => tr("Pane below"),
+                                MoveTo::NewAbove => tr("New pane above"),
+                                MoveTo::NewBelow => tr("New pane below"),
+                            };
+                            if w::menu_item(ui, &t, None, label, "", false).clicked() {
+                                pick = Some(*m);
+                            }
                         }
+                        sub_rect = Some(ui.min_rect().expand(8.0));
+                        pick
+                    });
+                    if let Some(Some(to)) = picked {
+                        self.chart.move_study(uid, to);
                         close = true;
                     }
-                    if w::menu_item(
-                        ui,
-                        &t,
-                        Some(ph::ARROW_COUNTER_CLOCKWISE),
-                        tr("Reset settings"),
-                        "",
-                        false,
-                    )
-                    .clicked()
-                    {
-                        let (i, l) = self.study_defaults(meta);
-                        self.chart.set_inputs(uid, &i);
-                        if let Some(s) = self.chart.study_mut(uid) {
-                            s.look = l;
-                        }
-                        close = true;
-                    }
-                    if crate::chart::input_markers::has_markers(meta)
-                        && w::menu_item(ui, &t, Some(ph::CROSSHAIR), tr("Reset points"), "", false).clicked()
-                        && let Some(study) = self.chart.studies.iter().find(|s| s.uid == uid)
-                    {
-                        self.chart_ui.input_markers.reset(study);
-                        close = true;
-                    }
-                    if Self::has_source(meta.id)
-                        && w::menu_item(ui, &t, Some(ph::CODE), tr("Source code"), "", false).clicked()
-                    {
-                        self.open_study_source(uid);
-                        close = true;
-                    }
-                    w::menu_rule(ui, &t);
-                    if w::menu_danger(ui, &t, Some(ph::TRASH), tr("Remove")).clicked() {
-                        self.chart.remove_study(uid);
-                        close = true;
-                    }
-                });
+                }
+                w::menu_rule(ui, &t);
+                if w::menu_danger(ui, &t, Some(ph::TRASH), tr("Remove")).clicked() {
+                    self.chart.remove_study(uid);
+                    close = true;
+                }
             });
+        });
+        // A press in the open Move to menu isn't outside.
+        let in_sub = ctx
+            .input(|i| i.pointer.interact_pos())
+            .is_some_and(|p| sub_rect.is_some_and(|r| r.contains(p)));
+        let (on_menu, hovered) = area.as_ref().map_or((false, false), |a| {
+            (a.response.contains_pointer(), a.response.hovered())
+        });
         let clicked_outside = ctx.input(|i| i.pointer.any_pressed())
-            && !area.response.contains_pointer()
-            && !ctx.input(|i| i.pointer.any_down() && area.response.hovered());
+            && !on_menu
+            && !in_sub
+            && !ctx.input(|i| i.pointer.any_down() && hovered);
         if close || clicked_outside || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.study_menu = None;
         }

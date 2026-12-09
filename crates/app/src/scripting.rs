@@ -679,7 +679,11 @@ impl App {
                                         None => (StudyLook::defaults(m), None, true),
                                     };
                                     let want = restore.as_ref().map_or(0, |r| r.uid);
-                                    run.uid = Some(self.chart.add_instance_as(inst, look, pane, visible, want));
+                                    let uid = self.chart.add_instance_as(inst, look, pane, visible, want);
+                                    if restore.as_ref().is_some_and(|r| r.main) {
+                                        self.chart.set_pane(uid, 0);
+                                    }
+                                    run.uid = Some(uid);
                                 }
                             }
                         }

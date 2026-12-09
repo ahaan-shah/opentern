@@ -12,6 +12,7 @@ mod osc;
 mod trend;
 mod volume;
 mod wave2;
+pub use wave2::{FX_SESSIONS, FxSession};
 
 use crate::color::Rgba;
 use crate::study::*;
