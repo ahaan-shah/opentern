@@ -22,7 +22,8 @@ use egui::{Context, Id};
 use std::sync::atomic::{AtomicBool, Ordering};
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetWindowPlacement, GetWindowRect, IsWindowVisible, IsZoomed, SW_SHOWNORMAL, SetWindowPlacement, WINDOWPLACEMENT,
+    GetWindowPlacement, GetWindowRect, IsWindowVisible, IsZoomed, SW_SHOWMAXIMIZED, SW_SHOWNORMAL, SetWindowPlacement,
+    WINDOWPLACEMENT,
 };
 
 const HANDLE: &str = "opentern-window-handle";
@@ -32,6 +33,20 @@ const CLOAK_ASKED: &str = "opentern-cloak-asked";
 const SAVED: &str = "opentern-pre-fullscreen-placement";
 const PENDING: &str = "opentern-placement-to-settle";
 const EXIT_QUIET: &str = "opentern-fullscreen-exit-quiet";
+const WANT_MAX: &str = "opentern-fullscreen-exit-wants-maximized";
+const QUIET_SUBCLASS: usize = 1;
+/// Frames the exit keeps holding the window's shape for, redrawing each one.
+/// The window has just changed size, and the frame that was drawn at the
+/// fullscreen size is what the compositor would otherwise keep showing.
+const EXIT_FRAMES: u32 = 3;
+
+/// Set while the window is on its way out of fullscreen. read by the
+/// subclass: winit restores the window as a plain one there (its saved
+/// placement came from `unmaximize_in_place`, which wins the style fight in
+/// fullscreen but makes that state the one winit restores), so the caption
+/// styles are dropped and the frame is clamped to the work area until it is
+/// back where it belongs.
+static EXITING: AtomicBool = AtomicBool::new(false);
 
 /// Whether the saved state was maximized and should be put back once the first
 /// frame is up: see `take_restore`.
@@ -280,24 +295,87 @@ pub(crate) fn expect_settle(ctx: &Context) {
 }
 
 /// Keeps DWM's restore/maximize animations off the window for the trip out
-/// of fullscreen: winit puts the caption styles back and restores the normal
-/// placement before our maximize lands, and the transition animations paint
-/// that in-between state — a flash of the system's frame. The window itself
+/// of fullscreen, and holds the window in the shape winit is about to give
+/// it: winit restores a plain window there (its saved placement is the one
+/// `unmaximize_in_place` left behind), so the caption styles are refused and
+/// the frame is clamped to the work area for those frames. The window itself
 /// stays visible on the same pixels throughout; cloaking it instead showed
-/// the desktop behind it for a couple of frames. `settle` turns the
-/// animations back on once the window is back where it belongs.
+/// the desktop behind it, and letting the styles through painted the system's
+/// title bar. `settle` lets go once the window is back where it belongs.
 pub(crate) fn quiet_exit(ctx: &Context) {
+    use windows_sys::Win32::UI::Shell::SetWindowSubclass;
+
     let Some(hwnd) = handle(ctx) else {
         return;
     };
     transitions(hwnd, false);
+    EXITING.store(true, Ordering::Relaxed);
+    // SAFETY: `quiet_proc` is a plain subclass on our own window; the fixed id
+    // makes a repeated request harmless.
+    unsafe {
+        SetWindowSubclass(hwnd, Some(quiet_proc), QUIET_SUBCLASS, 0);
+    }
     ctx.data_mut(|d| d.insert_temp(Id::new(EXIT_QUIET), 0u32));
-    // The same net as at startup: whatever happens, the animations come back.
+    // The same net as at startup: whatever happens, the window is let go.
     let raw = hwnd as isize;
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_secs(1));
+        EXITING.store(false, Ordering::Relaxed);
         transitions(raw as HWND, true);
     });
+}
+
+/// Drops the caption styles winit writes back on the way out of fullscreen
+/// and keeps the frame inside the work area, so the window never once looks
+/// like a normal framed window — not even for a frame. Every message still
+/// reaches winit's own window proc.
+unsafe extern "system" fn quiet_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: windows_sys::Win32::Foundation::WPARAM,
+    lparam: windows_sys::Win32::Foundation::LPARAM,
+    _id: usize,
+    _data: usize,
+) -> windows_sys::Win32::Foundation::LRESULT {
+    use windows_sys::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
+    };
+    use windows_sys::Win32::UI::Shell::DefSubclassProc;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GWL_STYLE, STYLESTRUCT, SWP_NOMOVE, SWP_NOSIZE, WINDOWPOS, WM_STYLECHANGING, WM_WINDOWPOSCHANGING, WS_CAPTION,
+        WS_THICKFRAME,
+    };
+
+    if !EXITING.load(Ordering::Relaxed) {
+        // SAFETY: this is the matching subclass chain installed above.
+        return unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) };
+    }
+    if msg == WM_STYLECHANGING && wparam as i32 == GWL_STYLE {
+        // SAFETY: for WM_STYLECHANGING lparam points to a mutable STYLESTRUCT.
+        let styles = unsafe { &mut *(lparam as *mut STYLESTRUCT) };
+        styles.styleNew &= !(WS_CAPTION | WS_THICKFRAME);
+    } else if msg == WM_WINDOWPOSCHANGING {
+        // SAFETY: for WM_WINDOWPOSCHANGING lparam points to a mutable WINDOWPOS.
+        let pos = unsafe { &mut *(lparam as *mut WINDOWPOS) };
+        if pos.flags & (SWP_NOSIZE | SWP_NOMOVE) != (SWP_NOSIZE | SWP_NOMOVE) {
+            // SAFETY: the monitor is ours; a failure just keeps the request.
+            unsafe {
+                let monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+                let mut info = MONITORINFO {
+                    cbSize: size_of::<MONITORINFO>() as u32,
+                    ..Default::default()
+                };
+                if GetMonitorInfoW(monitor, &mut info) != 0 {
+                    pos.x = info.rcWork.left;
+                    pos.y = info.rcWork.top;
+                    pos.cx = info.rcWork.right - info.rcWork.left;
+                    pos.cy = info.rcWork.bottom - info.rcWork.top;
+                }
+            }
+        }
+    }
+    // SAFETY: this is the matching subclass chain installed above.
+    unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }
 }
 
 /// DWM's minimize/maximize/restore animations for this window.
@@ -327,6 +405,10 @@ pub(crate) fn settle(ctx: &Context) {
         if let Some(hwnd) = handle(ctx)
             && let Some(saved) = ctx.data(|d| d.get_temp::<WINDOWPLACEMENT>(Id::new(SAVED)))
         {
+            // Whether the trip has to end maximized: letting go of the styles
+            // before that would hand DWM a plain window to frame.
+            let wants_max = saved.showCmd == SW_SHOWMAXIMIZED as u32;
+            ctx.data_mut(|d| d.insert_temp(Id::new(WANT_MAX), wants_max));
             // SAFETY: putting back the placement this module took from the same
             // window; if it fails the window just keeps winit's own restore.
             unsafe {
@@ -341,11 +423,31 @@ pub(crate) fn settle(ctx: &Context) {
         return;
     };
     let settled = !ctx.data(|d| d.get_temp::<bool>(Id::new(PENDING))).unwrap_or(false);
-    if passes >= 1 && settled {
+    let wants_max = ctx.data(|d| d.get_temp::<bool>(Id::new(WANT_MAX)).unwrap_or(false));
+    // SAFETY: a plain Win32 query on our own window.
+    let zoomed = handle(ctx).map(|hwnd| unsafe { IsZoomed(hwnd) != 0 }).unwrap_or(true);
+    // Holding the styles back only pays off once the window is what it will be:
+    // maximized, if that's where it came from. Until then the frame stays free
+    // of a caption and inside the work area, redrawing every pass so the
+    // fullscreen-sized frame doesn't linger at the bottom.
+    if passes >= 30 || (passes >= EXIT_FRAMES && settled && (zoomed || !wants_max)) {
         if let Some(hwnd) = handle(ctx) {
+            use windows_sys::Win32::UI::Shell::RemoveWindowSubclass;
+
             transitions(hwnd, true);
+            // Letting go of the subclass comes last: once the window is back,
+            // nothing should still be holding its shape.
+            EXITING.store(false, Ordering::Relaxed);
+            // SAFETY: removing our fixed-id subclass from the UI thread; it is
+            // also dropped with the window.
+            unsafe {
+                RemoveWindowSubclass(hwnd, Some(quiet_proc), QUIET_SUBCLASS);
+            }
         }
-        ctx.data_mut(|d| d.remove_temp::<u32>(Id::new(EXIT_QUIET)));
+        ctx.data_mut(|d| {
+            d.remove_temp::<u32>(Id::new(EXIT_QUIET));
+            d.remove_temp::<bool>(Id::new(WANT_MAX));
+        });
     } else {
         ctx.data_mut(|d| d.insert_temp(Id::new(EXIT_QUIET), passes + 1));
         ctx.request_repaint();
