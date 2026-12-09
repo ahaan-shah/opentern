@@ -2954,8 +2954,14 @@ impl App {
                 })
                 .collect()
         };
+        // A shift-only shortcut (Shift F) also sends its letter as text right
+        // after the key: that text belongs to the shortcut, not to typing.
+        // shortcut: if the letter never arrives, the next typed letter in the
+        // same batch is eaten; match by character if that ever shows up.
+        let mut shortcut_texts = 0u32;
         while let Some(e) = events.next() {
             match e {
+                egui::Event::Text(_) if shortcut_texts > 0 => shortcut_texts -= 1,
                 egui::Event::Text(_) if chord => {}
                 egui::Event::Text(s) if asking && matches!(s.as_str(), "1" | "2" | "3") => {}
                 egui::Event::Text(s) if s == "/" => {
@@ -2982,6 +2988,9 @@ impl App {
                     modifiers,
                     ..
                 } if self.keys.action(crate::keys::Chord::new(key, modifiers)).is_some() => {
+                    if !modifiers.command && !modifiers.alt && !modifiers.ctrl {
+                        shortcut_texts += 1;
+                    }
                     if let Some(a) = self.keys.action(crate::keys::Chord::new(key, modifiers)) {
                         self.run_shortcut(ctx, a);
                     }

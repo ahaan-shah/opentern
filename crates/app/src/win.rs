@@ -22,8 +22,7 @@ use egui::{Context, Id};
 use std::sync::atomic::{AtomicBool, Ordering};
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetWindowPlacement, GetWindowRect, IsWindowVisible, IsZoomed, SW_SHOWNORMAL, SetWindowPlacement,
-    WINDOWPLACEMENT,
+    GetWindowPlacement, GetWindowRect, IsWindowVisible, IsZoomed, SW_SHOWNORMAL, SetWindowPlacement, WINDOWPLACEMENT,
 };
 
 const HANDLE: &str = "opentern-window-handle";
@@ -32,6 +31,7 @@ const CLOAK_DONE: &str = "opentern-cloak-done";
 const CLOAK_ASKED: &str = "opentern-cloak-asked";
 const SAVED: &str = "opentern-pre-fullscreen-placement";
 const PENDING: &str = "opentern-placement-to-settle";
+const EXIT_QUIET: &str = "opentern-fullscreen-exit-quiet";
 
 /// Whether the saved state was maximized and should be put back once the first
 /// frame is up: see `take_restore`.
@@ -279,27 +279,75 @@ pub(crate) fn expect_settle(ctx: &Context) {
     ctx.data_mut(|d| d.insert_temp(Id::new(PENDING), true));
 }
 
+/// Keeps DWM's restore/maximize animations off the window for the trip out
+/// of fullscreen: winit puts the caption styles back and restores the normal
+/// placement before our maximize lands, and the transition animations paint
+/// that in-between state — a flash of the system's frame. The window itself
+/// stays visible on the same pixels throughout; cloaking it instead showed
+/// the desktop behind it for a couple of frames. `settle` turns the
+/// animations back on once the window is back where it belongs.
+pub(crate) fn quiet_exit(ctx: &Context) {
+    let Some(hwnd) = handle(ctx) else {
+        return;
+    };
+    transitions(hwnd, false);
+    ctx.data_mut(|d| d.insert_temp(Id::new(EXIT_QUIET), 0u32));
+    // The same net as at startup: whatever happens, the animations come back.
+    let raw = hwnd as isize;
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        transitions(raw as HWND, true);
+    });
+}
+
+/// DWM's minimize/maximize/restore animations for this window.
+fn transitions(hwnd: HWND, on: bool) {
+    use windows_sys::Win32::Graphics::Dwm::{DWMWA_TRANSITIONS_FORCEDISABLED, DwmSetWindowAttribute};
+    let value: i32 = (!on).into();
+    // SAFETY: a plain Win32 call on our own window; if DWM refuses it the
+    // animations just stay as they were.
+    unsafe {
+        DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_TRANSITIONS_FORCEDISABLED as u32,
+            core::ptr::addr_of!(value).cast(),
+            size_of::<i32>() as u32,
+        );
+    }
+}
+
 /// Puts the window back exactly as it was before fullscreen, maximized state
 /// and normal rect included. Called once the window is out of fullscreen:
 /// winit restores the maximized size but loses `rcNormalPosition`, so a later
 /// "restore" would jump to the whole screen instead of the old window size.
 pub(crate) fn settle(ctx: &Context) {
     let pending = ctx.data(|d| d.get_temp::<bool>(Id::new(PENDING))).unwrap_or(false);
-    if !pending {
-        return;
-    }
     let full = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
-    if full {
-        return;
-    }
-    if let Some(hwnd) = handle(ctx)
-        && let Some(saved) = ctx.data(|d| d.get_temp::<WINDOWPLACEMENT>(Id::new(SAVED)))
-    {
-        // SAFETY: putting back the placement this module took from the same
-        // window; if it fails the window just keeps winit's own restore.
-        unsafe {
-            SetWindowPlacement(hwnd, &saved);
+    if pending && !full {
+        if let Some(hwnd) = handle(ctx)
+            && let Some(saved) = ctx.data(|d| d.get_temp::<WINDOWPLACEMENT>(Id::new(SAVED)))
+        {
+            // SAFETY: putting back the placement this module took from the same
+            // window; if it fails the window just keeps winit's own restore.
+            unsafe {
+                SetWindowPlacement(hwnd, &saved);
+            }
         }
+        clear_saved(ctx);
     }
-    clear_saved(ctx);
+    // Animations back on a pass after the window is back where it belongs:
+    // by then every restore and maximize of the trip has landed.
+    let Some(passes) = ctx.data(|d| d.get_temp::<u32>(Id::new(EXIT_QUIET))) else {
+        return;
+    };
+    let settled = !ctx.data(|d| d.get_temp::<bool>(Id::new(PENDING))).unwrap_or(false);
+    if passes >= 1 && settled {
+        if let Some(hwnd) = handle(ctx) {
+            transitions(hwnd, true);
+        }
+        ctx.data_mut(|d| d.remove_temp::<u32>(Id::new(EXIT_QUIET)));
+    } else {
+        ctx.data_mut(|d| d.insert_temp(Id::new(EXIT_QUIET), passes + 1));
+        ctx.request_repaint();
+    }
 }
