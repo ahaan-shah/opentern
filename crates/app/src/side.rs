@@ -354,10 +354,15 @@ impl App {
     }
 
     /// The market picker at the top right of the Calendar: the markets
-    /// followed, and a menu to tick them.
+    /// followed, and a menu to tick them and the forex sessions (those
+    /// only show in Sessions).
     pub(crate) fn calendar_picker(&mut self, ui: &mut Ui, t: &Theme) {
         let picked = self.cal_picked();
-        let names: Vec<&str> = picked.iter().map(|m| tr(m.short)).collect();
+        let fx = self.fx_picked();
+        let mut names: Vec<&str> = picked.iter().map(|m| tr(m.short)).collect();
+        if !fx.is_empty() && self.side.cal_tab == CalTab::Sessions {
+            names.insert(0, tr("Forex"));
+        }
         let label = match names.len() {
             0 => tr("Markets").to_string(),
             1..=3 => names.join(" · "),
@@ -366,6 +371,10 @@ impl App {
         let resp = crate::shell::small_button(ui, t, &format!("{label}  {}", ph::CARET_DOWN), false);
         self.still_open(ui, &resp, "calendar-markets");
         let mut toggle = None;
+        let mut fx_toggle = None;
+        let sessions = self.side.cal_tab == CalTab::Sessions;
+        // As tall as the window allows; the rest scrolls.
+        let max_h = (ui.ctx().content_rect().height() - 80.0).max(200.0);
         egui::Popup::menu(&resp)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| {
@@ -376,35 +385,69 @@ impl App {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 // A box's edge shows on the menu's surface.
                 ui.visuals_mut().widgets.inactive.bg_stroke = egui::Stroke::new(1.0, t.text3);
-                let mut heading = None;
-                for m in CAL_MARKETS {
-                    if m.region != heading {
-                        heading = m.region;
-                        if let Some(h) = m.region {
-                            crate::widgets::menu_rule(ui, t);
-                            crate::widgets::menu_heading(ui, t, tr(h));
-                        }
-                    }
-                    let mut on = picked.iter().any(|p| p.key == m.key);
-                    let row = ui
-                        .horizontal(|ui| {
-                            ui.add_space(8.0);
-                            if crate::widgets::checkbox(ui, &mut on, tr(m.name)).changed() {
-                                toggle = Some(m.key);
+                egui::ScrollArea::vertical()
+                    .id_salt("calendar-markets")
+                    .max_height(max_h)
+                    .show(ui, |ui| {
+                        ui.set_width(W);
+                        // The forex sessions only show in Sessions: first there.
+                        if sessions {
+                            crate::widgets::menu_heading(ui, t, tr("Forex sessions"));
+                            for s in &opentern_series::builtins::FX_SESSIONS {
+                                let mut on = fx.iter().any(|f| f.key == s.key);
+                                let row = ui
+                                    .horizontal(|ui| {
+                                        ui.add_space(8.0);
+                                        if crate::widgets::checkbox(ui, &mut on, tr(s.name)).changed() {
+                                            fx_toggle = Some(s.key);
+                                        }
+                                    })
+                                    .response;
+                                // Its colour on the clock and the chart.
+                                let c =
+                                    egui::Color32::from_rgb((s.color >> 16) as u8, (s.color >> 8) as u8, s.color as u8);
+                                ui.painter().circle_filled(
+                                    pos2(row.rect.left() + W - 12.0, row.rect.center().y),
+                                    4.0,
+                                    c,
+                                );
                             }
-                        })
-                        .response;
-                    ui.painter().text(
-                        pos2(row.rect.left() + W - 8.0, row.rect.center().y),
-                        egui::Align2::RIGHT_CENTER,
-                        m.note,
-                        theme::regular(11.5),
-                        t.text3,
-                    );
-                }
+                            crate::widgets::menu_rule(ui, t);
+                            crate::widgets::menu_heading(ui, t, tr("Markets"));
+                        }
+                        let mut heading = None;
+                        for m in CAL_MARKETS {
+                            if m.region != heading {
+                                heading = m.region;
+                                if let Some(h) = m.region {
+                                    crate::widgets::menu_rule(ui, t);
+                                    crate::widgets::menu_heading(ui, t, tr(h));
+                                }
+                            }
+                            let mut on = picked.iter().any(|p| p.key == m.key);
+                            let row = ui
+                                .horizontal(|ui| {
+                                    ui.add_space(8.0);
+                                    if crate::widgets::checkbox(ui, &mut on, tr(m.name)).changed() {
+                                        toggle = Some(m.key);
+                                    }
+                                })
+                                .response;
+                            ui.painter().text(
+                                pos2(row.rect.left() + W - 8.0, row.rect.center().y),
+                                egui::Align2::RIGHT_CENTER,
+                                m.note,
+                                theme::regular(11.5),
+                                t.text3,
+                            );
+                        }
+                    });
             });
         if let Some(k) = toggle {
             self.cal_toggle(k);
+        }
+        if let Some(k) = fx_toggle {
+            self.fx_toggle(k);
         }
     }
 

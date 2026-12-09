@@ -858,6 +858,8 @@ struct Sessions {
 /// A forex trading session: a financial centre's working day, in its own
 /// time (so daylight saving moves it), Monday to Friday.
 pub struct FxSession {
+    /// Saved as this (the Calendar's picker).
+    pub key: &'static str,
     pub name: &'static str,
     pub tz: &'static str,
     /// Opens and closes, local (hour, minute).
@@ -874,6 +876,7 @@ pub struct FxSession {
 /// and New York, 08:00 or 09:00 to 17:00 or 18:00 where they are.
 pub const FX_SESSIONS: [FxSession; 3] = [
     FxSession {
+        key: "fx-tokyo",
         name: "Tokyo",
         tz: "Asia/Tokyo",
         open: (9, 0),
@@ -882,6 +885,7 @@ pub const FX_SESSIONS: [FxSession; 3] = [
         flag: "jp",
     },
     FxSession {
+        key: "fx-london",
         name: "London",
         tz: "Europe/London",
         open: (8, 0),
@@ -890,6 +894,7 @@ pub const FX_SESSIONS: [FxSession; 3] = [
         flag: "gb",
     },
     FxSession {
+        key: "fx-newyork",
         name: "New York",
         tz: "America/New_York",
         open: (8, 0),

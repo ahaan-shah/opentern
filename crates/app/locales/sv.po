@@ -2527,6 +2527,9 @@ msgstr "Valuta"
 msgid "Forex Sessions"
 msgstr "Valutasessioner"
 
+msgid "Forex sessions"
+msgstr "Valutasessioner"
+
 msgid "Forex sessions on the chart"
 msgstr "Valutasessioner i diagrammet"
 

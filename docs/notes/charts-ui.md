@@ -719,8 +719,13 @@ viewports are drawn in the root's frame: with the main window minimized
 
 **Sessions** (`sessions.rs`): the Calendar's first view (`CalTab::Sessions`,
 the default). A 24-hour dial (midnight on top, the chart's time zone) with a
-ring per forex session, bright while open; then a row per forex session and
-per market the Calendar follows: flag, hours (a day name when not today),
+ring per forex session and market picked, bright while open (rings close up
+and thin past three so the innermost stays clear of the time; markets'
+colours are `market_color`); then a row per forex session and per market
+the Calendar follows. One picker: the Calendar's market menu lists the
+forex sessions first on the Sessions tab only (settings key `calendar_fx`,
+all three until picked; `FxSession::key`), and the label starts "Forex"
+there. Each row: flag, hours (a day name when not today),
 the time left with a bar, or "in …". Forex sessions are
 `opentern_series::builtins::FX_SESSIONS` (local hours, Monday to Friday, so
 daylight saving moves them; the Forex Sessions built-in shades the same

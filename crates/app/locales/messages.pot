@@ -2527,6 +2527,9 @@ msgstr ""
 msgid "Forex Sessions"
 msgstr ""
 
+msgid "Forex sessions"
+msgstr ""
+
 msgid "Forex sessions on the chart"
 msgstr ""
 

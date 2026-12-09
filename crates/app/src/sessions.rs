@@ -24,6 +24,10 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 /// Settings key: the chips beside the bottom bar's clock ("1" when on).
 const BAR_KEY: &str = "session_chips";
 
+/// Settings key: the forex sessions ticked in the Calendar's picker (all
+/// three until picked).
+const FX_KEY: &str = "calendar_fx";
+
 /// The id of the built-in that shades the forex sessions on the chart.
 const SHADING: &str = "fx_sessions";
 
@@ -37,8 +41,10 @@ pub(crate) struct Row {
     /// A market's exchanges ("NYSE · NASDAQ").
     pub note: &'static str,
     pub flag: &'static str,
-    /// A forex session's colour; markets have none.
-    pub color: Option<Color32>,
+    /// A forex session, not a market.
+    pub fx: bool,
+    /// Its ring on the clock, its flag's ring and its countdown.
+    pub color: Color32,
     pub open: bool,
     /// The session under way, or the next one: its open and close (ms).
     pub hours: Option<(i64, i64)>,
@@ -58,6 +64,32 @@ pub(crate) struct Cache {
     /// The chips beside the clock (settings key `session_chips`; read on
     /// first use).
     pub(crate) bar: Option<bool>,
+    /// The forex sessions picked (settings key `calendar_fx`; read on
+    /// first use).
+    fx: Option<Vec<String>>,
+}
+
+/// A market's colour on the clock: apart from the forex sessions' pink,
+/// blue and orange, and from each other's where they trade at once.
+fn market_color(key: &str) -> u32 {
+    match key {
+        "us" => 0x26A69A,
+        "india" => 0x66BB6A,
+        "london" => 0x5C6BC0,
+        "frankfurt" => 0xFFCA28,
+        "paris" => 0xAB47BC,
+        "zurich" => 0xEF5350,
+        "tokyo" => 0x26C6DA,
+        "hongkong" => 0x8D6E63,
+        "shanghai" => 0xD4E157,
+        "seoul" => 0x7E57C2,
+        "taipei" => 0xFF7043,
+        "singapore" => 0x78909C,
+        "sydney" => 0xBA68C8,
+        "toronto" => 0xE57373,
+        "saopaulo" => 0x9CCC65,
+        _ => 0x90A4AE,
+    }
 }
 
 fn rgb(c: u32) -> Color32 {
@@ -120,17 +152,18 @@ pub(crate) fn market_window(m: Market, now: i64) -> Option<(bool, (i64, i64), i6
     }
 }
 
-/// Every row: the forex sessions, then the markets followed.
-pub(crate) fn rows(markets: &[&'static CalMarket], now: i64) -> Vec<Row> {
+/// Every row: the forex sessions picked, then the markets.
+pub(crate) fn rows(fx: &[&'static FxSession], markets: &[&'static CalMarket], now: i64) -> Vec<Row> {
     let mut v = Vec::new();
-    for s in &FX_SESSIONS {
+    for s in fx {
         let w = fx_window(s, now);
         v.push(Row {
             name: s.name,
             short: if s.name == "New York" { "NY" } else { s.name },
             note: "",
             flag: s.flag,
-            color: Some(rgb(s.color)),
+            fx: true,
+            color: rgb(s.color),
             open: w.is_some_and(|(o, _)| o <= now),
             hours: w,
             next: w.map(|(o, c)| if o <= now { c } else { o }),
@@ -148,7 +181,8 @@ pub(crate) fn rows(markets: &[&'static CalMarket], now: i64) -> Vec<Row> {
             short: m.short,
             note: m.note,
             flag: m.flag,
-            color: None,
+            fx: false,
+            color: rgb(market_color(m.key)),
             open,
             hours: w.map(|w| w.1),
             next: w.map(|w| w.2),
@@ -196,14 +230,39 @@ impl App {
     pub(crate) fn session_rows(&mut self) -> Vec<Row> {
         let now = Timestamp::now().as_millisecond();
         let picked = self.cal_picked();
-        let keys: Vec<&'static str> = picked.iter().map(|m| m.key).collect();
+        let fx = self.fx_picked();
+        let keys: Vec<&'static str> = fx.iter().map(|s| s.key).chain(picked.iter().map(|m| m.key)).collect();
         let minute = now / 60_000;
         let c = &mut self.side.sessions;
         if c.at.as_ref() != Some(&(minute, keys.clone())) {
-            c.rows = rows(&picked, now);
+            c.rows = rows(&fx, &picked, now);
             c.at = Some((minute, keys));
         }
         c.rows.clone()
+    }
+
+    /// The forex sessions ticked in the Calendar's picker.
+    pub(crate) fn fx_picked(&mut self) -> Vec<&'static FxSession> {
+        let c = &mut self.side.sessions;
+        if c.fx.is_none() {
+            let saved: Option<Vec<String>> = self.store.value(FX_KEY).and_then(|s| serde_json::from_str(&s).ok());
+            c.fx = Some(saved.unwrap_or_else(|| FX_SESSIONS.iter().map(|s| s.key.to_string()).collect()));
+        }
+        let keys = c.fx.as_deref().unwrap_or_default();
+        FX_SESSIONS.iter().filter(|s| keys.iter().any(|k| k == s.key)).collect()
+    }
+
+    pub(crate) fn fx_toggle(&mut self, key: &str) {
+        let _ = self.fx_picked();
+        let list = self.side.sessions.fx.get_or_insert_with(Vec::new);
+        match list.iter().position(|k| k == key) {
+            Some(i) => {
+                list.remove(i);
+            }
+            None => list.push(key.to_string()),
+        }
+        let json = serde_json::to_string(list).unwrap_or_default();
+        let _ = self.store.set_value(FX_KEY, &json);
     }
 
     pub(crate) fn sessions_in_bar(&mut self) -> bool {
@@ -228,16 +287,16 @@ impl App {
         // Countdowns move on the minute.
         let secs = 60 - (now.to_zoned(tz.clone()).second() as u64).min(59);
         ui.ctx().request_repaint_after(std::time::Duration::from_secs(secs));
-        let fx: Vec<&Row> = rows.iter().filter(|r| r.color.is_some()).collect();
-        let markets: Vec<&Row> = rows.iter().filter(|r| r.color.is_none()).collect();
-        dial(ui, t, &fx, &tz, now_ms);
+        let fx: Vec<&Row> = rows.iter().filter(|r| r.fx).collect();
+        let markets: Vec<&Row> = rows.iter().filter(|r| !r.fx).collect();
+        dial(ui, t, &rows, &tz, now_ms);
         ui.add_space(12.0);
         let heading = |ui: &mut Ui, text: &str, first: bool| {
             ui.add_space(if first { 0.0 } else { 8.0 });
             ui.label(egui::RichText::new(text).font(theme::medium(12.0)).color(t.text3));
             ui.add_space(2.0);
         };
-        let both = !markets.is_empty();
+        let both = !fx.is_empty() && !markets.is_empty();
         if both {
             heading(ui, tr("Forex"), true);
         }
@@ -257,9 +316,9 @@ impl App {
         }
         if both {
             heading(ui, tr("Markets"), false);
-            for r in &markets {
-                session_row(ui, t, &self.logos, r, &tz, now_ms);
-            }
+        }
+        for r in &markets {
+            session_row(ui, t, &self.logos, r, &tz, now_ms);
         }
         crate::widgets::form_rule(ui, t);
         ui.add_space(4.0);
@@ -331,7 +390,7 @@ impl App {
             }
             let (rect, resp) = ui.allocate_exact_size(vec2(w + 4.0, 22.0), Sense::click());
             let rect = egui::Rect::from_min_size(rect.min + vec2(2.0, 1.0), vec2(w, 20.0));
-            let tone = if r.open { r.color.unwrap_or(t.pos) } else { t.text3 };
+            let tone = if r.open { r.color } else { t.text3 };
             let p = ui.painter();
             let hover = crate::motion::hover(&resp);
             p.rect(
@@ -377,9 +436,13 @@ impl App {
     }
 }
 
-/// The 24-hour clock: midnight at the top, a ring per forex session (bright
-/// while it's open), and a hand at the time now, in the chart's time zone.
-fn dial(ui: &mut Ui, t: &Theme, fx: &[&Row], tz: &TimeZone, now: i64) {
+/// The 24-hour clock: midnight at the top, a ring per session or market
+/// picked (bright while it's open), and a hand at the time now, in the
+/// chart's time zone.
+/// The innermost ring's radius at most: the time in the middle needs this.
+const INNER: f32 = 40.0;
+
+fn dial(ui: &mut Ui, t: &Theme, rings: &[Row], tz: &TimeZone, now: i64) {
     // The hours sit outside the ticks, so the time in the middle has room.
     let size = (ui.available_width() - 40.0).min(156.0);
     let (outer, _) = ui.allocate_exact_size(vec2(ui.available_width(), size + 26.0), Sense::hover());
@@ -415,13 +478,20 @@ fn dial(ui: &mut Ui, t: &Theme, fx: &[&Row], tz: &TimeZone, now: i64) {
             );
         }
     }
-    // A ring per session.
-    for (k, s) in fx.iter().enumerate() {
-        let rad = r - 11.0 - k as f32 * 8.5;
-        p.circle_stroke(c, rad, Stroke::new(5.0, with_alpha(t.text3, 0.14)));
-        let (Some((o, cl)), Some(col)) = (s.hours, s.color) else {
+    // A ring per session, closer together (and thinner) the more there
+    // are, so the innermost stays clear of the time in the middle.
+    let gap = match rings.len() {
+        0 | 1 => 8.5,
+        n => ((r - 11.0 - INNER) / (n - 1) as f32).min(8.5),
+    };
+    let width = (gap * 0.6).clamp(2.0, 5.0);
+    for (k, s) in rings.iter().enumerate() {
+        let rad = r - 11.0 - k as f32 * gap;
+        p.circle_stroke(c, rad, Stroke::new(width, with_alpha(t.text3, 0.14)));
+        let Some((o, cl)) = s.hours else {
             continue;
         };
+        let col = s.color;
         let a0 = minute_of(o);
         let a1 = a0 + ((cl - o) as f32 / 60_000.0);
         let steps = ((a1 - a0) / 6.0).ceil().max(4.0) as usize;
@@ -429,12 +499,13 @@ fn dial(ui: &mut Ui, t: &Theme, fx: &[&Row], tz: &TimeZone, now: i64) {
             .map(|i| at(angle(a0 + (a1 - a0) * i as f32 / steps as f32), rad))
             .collect();
         let tone = if s.open { col } else { with_alpha(col, 0.38) };
-        p.add(egui::Shape::line(pts, Stroke::new(5.0, tone)));
+        p.add(egui::Shape::line(pts, Stroke::new(width, tone)));
     }
     // The hand, from inside the rings to the edge.
     let a = angle(minute_of(now));
-    p.line_segment([at(a, r - 34.0), at(a, r + 1.0)], Stroke::new(1.5, t.text));
-    p.circle_filled(at(a, r - 34.0), 2.5, t.text);
+    let inside = (r - 11.0 - rings.len().saturating_sub(1) as f32 * gap - 6.0).min(r - 34.0);
+    p.line_segment([at(a, inside), at(a, r + 1.0)], Stroke::new(1.5, t.text));
+    p.circle_filled(at(a, inside), 2.5, t.text);
     let z = Timestamp::from_millisecond(now).map(|x| x.to_zoned(tz.clone()));
     if let Ok(z) = z {
         p.text(
@@ -464,15 +535,14 @@ fn session_row(ui: &mut Ui, t: &Theme, logos: &crate::logos::Logos, r: &Row, tz:
     let cy = rect.center().y;
     let fc = pos2(rect.left() + 9.0, cy);
     logos.paint_flag(p, t, r.flag, fc, 7.0);
-    if let Some(col) = r.color {
-        p.circle_stroke(
-            fc,
-            9.5,
-            Stroke::new(1.5, if r.open { col } else { with_alpha(col, 0.4) }),
-        );
-    }
+    let col = r.color;
+    p.circle_stroke(
+        fc,
+        9.5,
+        Stroke::new(1.5, if r.open { col } else { with_alpha(col, 0.4) }),
+    );
     let x = rect.left() + 28.0;
-    let tone = if r.open { r.color.unwrap_or(t.pos) } else { t.text3 };
+    let tone = if r.open { r.color } else { t.text3 };
     // Right: time left and a bar, or when it opens.
     let status = match (r.open, r.next) {
         (true, Some(n)) => trf!("{} left", span(n - now)),
@@ -610,6 +680,41 @@ mod tests {
         assert!(!open);
         assert_eq!(o, ms(2026, 12, 9, 9, 0, "Asia/Tokyo"));
         assert_eq!(next, ms(2026, 12, 9, 12, 30, "Asia/Tokyo"));
+    }
+
+    /// The Calendar's one picker ticks the forex sessions too: with them
+    /// off, only the markets show (and ring the clock), and it's kept.
+    #[test]
+    fn forex_sessions_are_picked_with_the_markets() {
+        let mut d = crate::drive::Driver::new("session-picks");
+        d.app.layout.widget = Some(crate::shell::Widget::Calendar);
+        d.frame(vec![]);
+        d.frame(vec![]);
+        let at = d
+            .all_texts()
+            .into_iter()
+            .find(|(t, _)| t.starts_with("Forex · US · India"))
+            .expect("the picker names the forex sessions")
+            .1
+            .center();
+        d.click(at);
+        d.frame(vec![]);
+        for name in ["Tokyo", "London", "New York"] {
+            // The menu's, at the top (the rows sit below the clock).
+            let r = d
+                .text_rects(name)
+                .into_iter()
+                .min_by(|a, b| a.top().total_cmp(&b.top()))
+                .unwrap();
+            d.click(r.center());
+            d.frame(vec![]);
+        }
+        let rows = d.app.session_rows();
+        assert!(rows.iter().all(|r| !r.fx), "the forex sessions are gone");
+        assert_eq!(rows.len(), 2, "US and India stay");
+        assert_eq!(d.app.store.value(FX_KEY).as_deref(), Some("[]"));
+        d.app.fx_toggle("fx-london");
+        assert_eq!(d.app.fx_picked().iter().map(|s| s.name).collect::<Vec<_>>(), ["London"]);
     }
 
     #[test]

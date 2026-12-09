@@ -2527,6 +2527,9 @@ msgstr "FX"
 msgid "Forex Sessions"
 msgstr "FXセッション"
 
+msgid "Forex sessions"
+msgstr "FXセッション"
+
 msgid "Forex sessions on the chart"
 msgstr "チャートにFXセッション"
 

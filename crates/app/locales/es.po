@@ -2527,6 +2527,9 @@ msgstr "Forex"
 msgid "Forex Sessions"
 msgstr "Sesiones de Forex"
 
+msgid "Forex sessions"
+msgstr "Sesiones de Forex"
+
 msgid "Forex sessions on the chart"
 msgstr "Sesiones de Forex en el gráfico"
 

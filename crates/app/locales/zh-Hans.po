@@ -2527,6 +2527,9 @@ msgstr "外汇"
 msgid "Forex Sessions"
 msgstr "外汇交易时段"
 
+msgid "Forex sessions"
+msgstr "外汇时段"
+
 msgid "Forex sessions on the chart"
 msgstr "在图表上显示外汇时段"
 
