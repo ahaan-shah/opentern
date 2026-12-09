@@ -211,6 +211,15 @@ impl Cache {
             c.conn.execute("DELETE FROM bars WHERE sym LIKE '%#ext'", [])?;
             c.set_meta("ext_trimmed", "1")?;
         }
+        // Coinbase answered some requests with bars from the future
+        // (`Coinbase::window`, Dec 2026); ones saved before the fix go.
+        if c.meta("coinbase_future")?.is_none() {
+            c.conn.execute(
+                "DELETE FROM bars WHERE sym LIKE 'COINBASE:%' AND t > ?1",
+                params![crate::provider::now_ms()],
+            )?;
+            c.set_meta("coinbase_future", "1")?;
+        }
         Ok(c)
     }
 
@@ -451,6 +460,35 @@ mod tests {
         };
         cache.save("BINANCE:TESTUSDT", tf, &[bar]).unwrap();
         assert_eq!(cache.last("BINANCE:TESTUSDT", tf, 10).unwrap(), vec![bar]);
+    }
+
+    /// Once: Coinbase bars from the future go; others' and past ones stay.
+    #[test]
+    fn coinbase_bars_from_the_future_go_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let tf = Timeframe::parse("1h").unwrap();
+        let now = crate::provider::now_ms();
+        let bar = |time: i64| Bar {
+            time,
+            open: 1.0,
+            high: 1.0,
+            low: 1.0,
+            close: 1.0,
+            volume: 0.0,
+            quote_volume: None,
+        };
+        {
+            let c = Cache::open(dir.path()).unwrap();
+            c.conn
+                .execute("DELETE FROM meta WHERE key = 'coinbase_future'", [])
+                .unwrap();
+            let ahead = [bar(now - 3_600_000), bar(now + 3_600_000), bar(now + 7_200_000)];
+            c.save("COINBASE:BTCUSD", tf, &ahead).unwrap();
+            c.save("KRAKEN:BTCUSD", tf, &ahead).unwrap();
+        }
+        let c = Cache::open(dir.path()).unwrap();
+        assert_eq!(c.last("COINBASE:BTCUSD", tf, 10).unwrap(), vec![bar(now - 3_600_000)]);
+        assert_eq!(c.last("KRAKEN:BTCUSD", tf, 10).unwrap().len(), 3);
     }
 
     /// Once: US stocks' regular-hours series lose bars outside the session

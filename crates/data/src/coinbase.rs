@@ -88,13 +88,21 @@ pub(crate) fn parse_match(v: &serde_json::Value) -> Option<(i64, f64, f64)> {
 impl Coinbase {
     fn window(&self, sym: &Symbol, tf: Timeframe, from: i64, to: i64) -> Result<Vec<Bar>> {
         let g = granularity(tf).ok_or_else(|| Error::Bad(format!("Coinbase has no {} bars", tf.label())))?;
+        let now = provider::now_ms();
+        if from > now {
+            return Ok(Vec::new());
+        }
         let url = format!(
             "{REST}/products/{}/candles?granularity={g}&start={}&end={}",
             product(sym),
             provider::rfc3339(from),
-            provider::rfc3339(to)
+            provider::rfc3339(to.min(now))
         );
-        parse_candles(&provider::get_json(&self.agent, &url)?)
+        // Asked for a window past now, Coinbase fills it with bars from
+        // the future (Dec 2026): only what's started is kept.
+        let mut bars = parse_candles(&provider::get_json(&self.agent, &url)?)?;
+        bars.retain(|b| b.time <= now);
+        Ok(bars)
     }
 
     pub fn symbols(&self) -> Result<Vec<Symbol>> {
