@@ -64,7 +64,6 @@ pub fn toggle_fullscreen(ctx: &egui::Context, own_titlebar: bool) {
     ctx.send_viewport_cmd(ViewportCommand::Fullscreen(on));
 }
 
-
 fn maximized(ctx: &egui::Context) -> bool {
     ctx.input(|i| i.viewport().maximized.unwrap_or(false))
 }
@@ -267,3 +266,4 @@ mod tests {
         assert_eq!(edge_at(s, pos2(500.0, 300.0)), None, "the middle is the app's");
         assert_eq!(edge_at(s, pos2(1200.0, 300.0)), None, "outside the window");
     }
+}

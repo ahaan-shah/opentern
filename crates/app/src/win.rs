@@ -308,6 +308,18 @@ pub(crate) fn quiet_exit(ctx: &Context) {
     let Some(hwnd) = handle(ctx) else {
         return;
     };
+    // Only the trip back to a maximized window needs holding: winit restores
+    // the placement `unmaximize_in_place` left behind there, so the window is
+    // briefly a plain one with the screen's rect. A window that went fullscreen
+    // from a plain one has no such placement — winit restores it to its own
+    // rect — and holding it would land it on the work area instead, which is
+    // the maximized shape it never had.
+    let wants_max = ctx
+        .data(|d| d.get_temp::<WINDOWPLACEMENT>(Id::new(SAVED)))
+        .is_some_and(|p| p.showCmd == SW_SHOWMAXIMIZED as u32);
+    if !wants_max {
+        return;
+    }
     transitions(hwnd, false);
     EXITING.store(true, Ordering::Relaxed);
     // SAFETY: `quiet_proc` is a plain subclass on our own window; the fixed id
