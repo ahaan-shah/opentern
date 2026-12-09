@@ -342,6 +342,42 @@ fn autoscale_plot(
     }
 }
 
+/// Whether a fill is drawn: the script's `display`, and for an editable
+/// one the user's choice too.
+fn fill_shown(s: &StudyView, fi: usize) -> bool {
+    let resolved = s.inst.fill_visible(fi);
+    if s.meta().fills[fi].editable {
+        s.look.fills[fi].visible(resolved)
+    } else {
+        resolved
+    }
+}
+
+/// A shown fill's plots fit on its pane even when they're hidden
+/// themselves, as on TradingView: `display.none` plots that only carry a
+/// fill used to leave the pane at 0 to 1, the fill off it (issue #63).
+fn autoscale_fill(
+    s: &StudyView,
+    fi: usize,
+    pane: u64,
+    first: usize,
+    last: usize,
+    len: usize,
+    mut grow: impl FnMut(f64),
+) {
+    let FillBetween::Plots(a, b) = s.meta().fills[fi].between else {
+        return;
+    };
+    if fill_pane(s, fi) != Some(pane) || !fill_shown(s, fi) {
+        return;
+    }
+    for plot in [a, b] {
+        for (_, v, _) in visible_plot_points(s, plot, first, last, len) {
+            grow(v);
+        }
+    }
+}
+
 /// A plot's colour as drawn: its palette entry (as the user coloured
 /// it) or the script's own colour that bar. `None` when invisible.
 fn look_color(s: &StudyView, plot: usize, c: Col) -> Option<Color32> {
@@ -670,6 +706,9 @@ pub fn show(
             for pi in 0..s.meta().plots.len() {
                 autoscale_plot(s, pi, pane.id, first, last, n, &mut grow);
             }
+            for fi in 0..s.meta().fills.len() {
+                autoscale_fill(s, fi, pane.id, first, last, n, &mut grow);
+            }
             for h in s.look.hlines.iter().filter(|h| h.visible) {
                 if !main {
                     grow(h.value);
@@ -680,6 +719,9 @@ pub fn show(
             for s in chart.studies.iter().filter(|s| s.pane != 0 && s.shown(chart.tf)) {
                 for pi in 0..s.meta().plots.len() {
                     autoscale_plot(s, pi, pane.id, first, last, n, &mut grow);
+                }
+                for fi in 0..s.meta().fills.len() {
+                    autoscale_fill(s, fi, pane.id, first, last, n, &mut grow);
                 }
             }
         }
@@ -2832,8 +2874,7 @@ fn draw_fill(
     let ppp = p.ctx().pixels_per_point();
     let f = &s.meta().fills[fi];
     let look = &s.look.fills[fi];
-    let resolved = s.inst.fill_visible(fi);
-    if !(if f.editable { look.visible(resolved) } else { resolved }) {
+    if !fill_shown(s, fi) {
         return;
     }
     match f.between {
@@ -2863,14 +2904,18 @@ fn draw_fill(
                 let [top, bottom] = f.gradient?;
                 let src = src_of(j)?;
                 let value = |k: usize| s.inst.out.plots[k].get(src).copied().filter(|v| v.is_finite());
+                // A clear end is kept: fading to `color.new(c, 100)` is
+                // the usual gradient, and dropping it drew nothing (#63).
                 let color = |k: usize| {
                     let raw = s.inst.out.raw[k].get(src).copied().unwrap_or(0);
                     let c = if raw != 0 {
-                        Col::Raw(raw)
+                        opentern_series::Rgba(raw)
                     } else {
-                        Col::Pal(s.inst.out.colors[k].get(src).copied().unwrap_or(0))
+                        let colors = &s.look.plots[k].colors;
+                        let ci = s.inst.out.colors[k].get(src).copied().unwrap_or(0) as usize;
+                        *colors.get(ci).or(colors.first())?
                     };
-                    look_color(s, k, c)
+                    Some(c32(c))
                 };
                 Some(((value(top)?, color(top)?), (value(bottom)?, color(bottom)?)))
             };
@@ -5268,6 +5313,32 @@ fill(h1, h2)
         assert_eq!(fill_pane(&s, 0), Some(0), "on the chart, with its plots");
         assert_eq!(fill_pane(&s, 1), None, "plots on two panes");
         assert_eq!(fill_pane(&s, 2), Some(7), "hlines: the study's pane");
+    }
+
+    /// A fill between hidden plots fits its pane (issue #63): the plots
+    /// don't stretch the scale themselves, the fill does.
+    #[test]
+    fn a_fill_between_hidden_plots_fits_its_pane() {
+        let (s, _) = study(
+            r#"//@version=6
+indicator("Hidden fill", overlay=false)
+p1 = plot(close * 10, display=display.none)
+p2 = plot(close * 20, display=display.none)
+fill(p1, p2, color=color.new(color.fuchsia, 60))
+"#,
+        );
+        let mut plots = Vec::new();
+        for pi in 0..2 {
+            autoscale_plot(&s, pi, 7, 0, 4, 5, |v| plots.push(v));
+        }
+        assert!(plots.is_empty(), "hidden plots alone don't scale: {plots:?}");
+        let mut fill = Vec::new();
+        autoscale_fill(&s, 0, 7, 0, 4, 5, |v| fill.push(v));
+        let (lo, hi) = fill
+            .iter()
+            .fold((f64::MAX, f64::MIN), |(l, h), &v| (l.min(v), h.max(v)));
+        assert_eq!((lo, hi), (110.0, 300.0));
+        autoscale_fill(&s, 0, 0, 0, 4, 5, |_| panic!("not on the main chart"));
     }
 
     #[test]
