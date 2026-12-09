@@ -17,21 +17,21 @@
 //! the window is maximized again — so it appears once, already the right size.
 //! A timer reveals it after `SAFETY_NET` whatever happens, so a window that
 //! stops drawing can never stay hidden.
-//!
-//! Fullscreen from maximized (issue #72) uses the same cloak: see
-//! `fullscreen`.
 
 use egui::{Context, Id};
 use std::sync::atomic::{AtomicBool, Ordering};
 use windows_sys::Win32::Foundation::HWND;
-use windows_sys::Win32::UI::WindowsAndMessaging::{IsWindowVisible, IsZoomed};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    GetWindowPlacement, GetWindowRect, IsWindowVisible, IsZoomed, SW_SHOWNORMAL, SetWindowPlacement,
+    WINDOWPLACEMENT,
+};
 
 const HANDLE: &str = "opentern-window-handle";
 const CLOAKED_AT: &str = "opentern-cloaked-at";
 const CLOAK_DONE: &str = "opentern-cloak-done";
 const CLOAK_ASKED: &str = "opentern-cloak-asked";
-const FROM_MAXIMIZED: &str = "opentern-fullscreen-from-maximized";
-const SWITCH: &str = "opentern-fullscreen-switch";
+const SAVED: &str = "opentern-pre-fullscreen-placement";
+const PENDING: &str = "opentern-placement-to-settle";
 
 /// Whether the saved state was maximized and should be put back once the first
 /// frame is up: see `take_restore`.
@@ -124,112 +124,6 @@ pub(crate) fn cloak_until_painted(ctx: &Context, frame: &eframe::Frame) {
     ctx.data_mut(|d| d.insert_temp(Id::new(CLOAK_DONE), true));
 }
 
-/// How long the window may stay cloaked while it goes in or out of
-/// fullscreen, at most.
-const SWITCH_NET: f64 = 0.5;
-
-/// Fullscreen on or off for the main window, without the system's title bar
-/// (issue #72). winit keeps a maximized window maximized when it goes
-/// fullscreen, and fits a maximized window without a frame to the screen's
-/// work area (`WM_NCCALCSIZE`): the window covered the screen but the
-/// interface kept its maximized size, blank where the taskbar was. So a
-/// maximized window leaves maximized first and is maximized again after
-/// (`titlebar::fullscreen_steps`), out of DWM's composition in between so
-/// the normal size it passes through isn't seen; `settle_fullscreen` shows
-/// it once it has drawn at its new size.
-pub(crate) fn fullscreen(ctx: &Context, on: bool) {
-    let (maximized, size, screen) = ctx.input(|i| {
-        let v = i.viewport();
-        (
-            v.maximized.unwrap_or(false),
-            v.inner_rect.map(|r| r.size()),
-            v.monitor_size,
-        )
-    });
-    // Maximized to the whole screen already (the taskbar hides itself):
-    // nothing is cut off, so nothing to work around.
-    let cut = maximized && !matches!((size, screen), (Some(a), Some(b)) if near(a, b));
-    // The maximized size it came from, to know when it's back.
-    let from = ctx.data(|d| d.get_temp::<Option<egui::Vec2>>(Id::new(FROM_MAXIMIZED)));
-    let steps = crate::titlebar::fullscreen_steps(on, cut, from.is_some());
-    if steps.len() > 1
-        && let Some(hwnd) = handle(ctx)
-    {
-        hide_briefly(hwnd);
-        // Where it ends up: the whole screen, or the maximized size again.
-        let target = if on { screen } else { from.flatten() };
-        let at = ctx.input(|i| i.time);
-        ctx.data_mut(|d| {
-            d.insert_temp(
-                Id::new(SWITCH),
-                Switch {
-                    target,
-                    at,
-                    there: false,
-                },
-            )
-        });
-        ctx.request_repaint();
-    }
-    ctx.data_mut(|d| {
-        if on && cut {
-            d.insert_temp(Id::new(FROM_MAXIMIZED), size);
-        } else if !on {
-            d.remove::<Option<egui::Vec2>>(Id::new(FROM_MAXIMIZED));
-        }
-    });
-    for step in steps {
-        ctx.send_viewport_cmd(step);
-    }
-}
-
-/// Two sizes the same, give or take a point.
-fn near(a: egui::Vec2, b: egui::Vec2) -> bool {
-    (a - b).abs().max_elem() < 1.0
-}
-
-/// A switch in or out of fullscreen under way, the window cloaked.
-#[derive(Clone, Copy)]
-struct Switch {
-    /// The inner size it ends at, if known.
-    target: Option<egui::Vec2>,
-    at: f64,
-    /// A pass has run at that size (and drawn it).
-    there: bool,
-}
-
-/// Shows the window again after `fullscreen`'s switch: on the pass after
-/// the one that drew it at its new size, or after `SWITCH_NET`.
-pub(crate) fn settle_fullscreen(ctx: &Context) {
-    let Some(mut s) = ctx.data(|d| d.get_temp::<Switch>(Id::new(SWITCH))) else {
-        return;
-    };
-    let (size, now) = ctx.input(|i| (i.viewport().inner_rect.map(|r| r.size()), i.time));
-    if s.there || now - s.at > SWITCH_NET {
-        if let Some(hwnd) = handle(ctx) {
-            cloak(hwnd, false);
-        }
-        ctx.data_mut(|d| d.remove::<Switch>(Id::new(SWITCH)));
-        // The pass that shows it.
-        ctx.request_repaint();
-        return;
-    }
-    s.there = matches!((size, s.target), (Some(a), Some(b)) if near(a, b));
-    ctx.data_mut(|d| d.insert_temp(Id::new(SWITCH), s));
-    ctx.request_repaint();
-}
-
-/// Cloaks the window, with a timer that uncloaks it after a second whatever
-/// happens.
-fn hide_briefly(hwnd: HWND) {
-    cloak(hwnd, true);
-    let raw = hwnd as isize;
-    std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_secs(1));
-        cloak(raw as HWND, false);
-    });
-}
-
 fn cloak(hwnd: HWND, on: bool) {
     use windows_sys::Win32::Graphics::Dwm::{DWMWA_CLOAK, DwmSetWindowAttribute};
     let value: i32 = on.into();
@@ -246,7 +140,7 @@ fn cloak(hwnd: HWND, on: bool) {
 }
 
 /// Keeps the window handle around, so the passes after the first have it too.
-fn remember_handle(ctx: &Context, frame: &eframe::Frame) {
+pub(crate) fn remember_handle(ctx: &Context, frame: &eframe::Frame) {
     if handle(ctx).is_some() {
         return;
     }
@@ -261,4 +155,151 @@ fn remember_handle(ctx: &Context, frame: &eframe::Frame) {
 
 fn handle(ctx: &Context) -> Option<HWND> {
     ctx.data(|d| d.get_temp::<isize>(Id::new(HANDLE))).map(|h| h as HWND)
+}
+
+// ------------------------------------------------------------- fullscreen
+//
+// An undecorated maximized window keeps `WS_MAXIMIZE`, and winit's
+// `WM_NCCALCSIZE` clamps its client area to the work area (rust-windowing/
+// winit#4756), which leaves the taskbar's height unpainted across the bottom
+// of a fullscreen window. Clearing the style bit from outside doesn't hold
+// either: entering fullscreen makes winit recompute the style from its own
+// `MAXIMIZED` flag and put `WS_MAXIMIZE` straight back.
+//
+// So the window is talked out of being maximized *in place*: the normal rect
+// is set to where the window already is, so the restore that follows lands on
+// the same pixels and shows nothing — and the real placement is kept to be put
+// back when fullscreen ends.
+
+/// Fullscreen on or off for our window (issue #72). A maximized window is
+/// talked out of being maximized in place on the way in, and put back exactly
+/// where it was on the way out.
+pub(crate) fn fullscreen(ctx: &Context, on: bool) {
+    use egui::ViewportCommand;
+
+    if on {
+        let maximized = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
+        if maximized && unmaximize_in_place(ctx) {
+            // The command matters as much as the Win32 call: it clears winit's
+            // own MAXIMIZED flag, without which entering fullscreen writes
+            // `WS_MAXIMIZE` straight back.
+            ctx.send_viewport_cmd(ViewportCommand::Maximized(false));
+        } else {
+            clear_saved(ctx);
+        }
+        ctx.send_viewport_cmd(ViewportCommand::Fullscreen(true));
+        return;
+    }
+    // winit restores the normal window — caption styles and all — before the
+    // maximize below lands; keep DWM from animating that in-between state onto
+    // the screen.
+    quiet_exit(ctx);
+    ctx.send_viewport_cmd(ViewportCommand::Fullscreen(false));
+    if has_saved(ctx) {
+        // winit restores the maximized size but drops the normal rect, so put
+        // the maximized state back in this same pass — nothing is drawn
+        // between the two — and fix the normal rect on the next frame, once
+        // its restore has landed.
+        ctx.send_viewport_cmd(ViewportCommand::Maximized(true));
+        expect_settle(ctx);
+    }
+}
+
+fn placement(hwnd: HWND) -> Option<WINDOWPLACEMENT> {
+    let mut p = WINDOWPLACEMENT {
+        length: std::mem::size_of::<WINDOWPLACEMENT>() as u32,
+        flags: 0,
+        showCmd: 0,
+        ptMinPosition: Default::default(),
+        ptMaxPosition: Default::default(),
+        rcNormalPosition: Default::default(),
+    };
+    // SAFETY: a plain Win32 query on our own window.
+    unsafe { (GetWindowPlacement(hwnd, &mut p) != 0).then_some(p) }
+}
+
+/// Stops the window being maximized without moving or resizing it, and keeps
+/// the placement it should go back to. False when it wasn't maximized (or
+/// there's no handle yet, e.g. in tests).
+///
+/// The caller still has to send `ViewportCommand::Maximized(false)`: that is
+/// what clears winit's own flag, and without it fullscreen puts `WS_MAXIMIZE`
+/// back and the clamp returns.
+pub(crate) fn unmaximize_in_place(ctx: &Context) -> bool {
+    let Some(hwnd) = handle(ctx) else {
+        return false;
+    };
+    // SAFETY: plain Win32 calls on our own window; every failure keeps the
+    // window as it is and reports it, so the caller can just go direct.
+    unsafe {
+        if IsZoomed(hwnd) == 0 {
+            return false;
+        }
+        let Some(before) = placement(hwnd) else {
+            return false;
+        };
+        // Where the window is right now — for a maximized window that's the
+        // screen, not the size it would restore to.
+        let mut rect = windows_sys::Win32::Foundation::RECT::default();
+        if GetWindowRect(hwnd, &mut rect) == 0 {
+            return false;
+        }
+
+        let mut now = WINDOWPLACEMENT {
+            length: before.length,
+            ..before
+        };
+        now.showCmd = SW_SHOWNORMAL as u32;
+        now.rcNormalPosition = rect;
+        if SetWindowPlacement(hwnd, &now) == 0 {
+            return false;
+        }
+
+        ctx.data_mut(|d| d.insert_temp(Id::new(SAVED), before));
+        true
+    }
+}
+
+/// Whether the window is coming back from fullscreen and still has to be put
+/// where it was.
+pub(crate) fn has_saved(ctx: &Context) -> bool {
+    ctx.data(|d| d.get_temp::<WINDOWPLACEMENT>(Id::new(SAVED))).is_some()
+}
+
+pub(crate) fn clear_saved(ctx: &Context) {
+    ctx.data_mut(|d| {
+        d.remove_temp::<WINDOWPLACEMENT>(Id::new(SAVED));
+        d.remove_temp::<bool>(Id::new(PENDING));
+    });
+}
+
+/// Notes that winit is about to restore the window, so the placement can be
+/// fixed on the next frame — after its restore has landed.
+pub(crate) fn expect_settle(ctx: &Context) {
+    ctx.data_mut(|d| d.insert_temp(Id::new(PENDING), true));
+}
+
+/// Puts the window back exactly as it was before fullscreen, maximized state
+/// and normal rect included. Called once the window is out of fullscreen:
+/// winit restores the maximized size but loses `rcNormalPosition`, so a later
+/// "restore" would jump to the whole screen instead of the old window size.
+pub(crate) fn settle(ctx: &Context) {
+    let pending = ctx.data(|d| d.get_temp::<bool>(Id::new(PENDING))).unwrap_or(false);
+    if !pending {
+        return;
+    }
+    let full = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
+    if full {
+        return;
+    }
+    if let Some(hwnd) = handle(ctx)
+        && let Some(saved) = ctx.data(|d| d.get_temp::<WINDOWPLACEMENT>(Id::new(SAVED)))
+    {
+        // SAFETY: putting back the placement this module took from the same
+        // window; if it fails the window just keeps winit's own restore.
+        unsafe {
+            SetWindowPlacement(hwnd, &saved);
+        }
+    }
+    clear_saved(ctx);
 }

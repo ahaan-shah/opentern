@@ -64,19 +64,6 @@ pub fn toggle_fullscreen(ctx: &egui::Context, own_titlebar: bool) {
     ctx.send_viewport_cmd(ViewportCommand::Fullscreen(on));
 }
 
-/// The steps into or out of fullscreen for our window on Windows (issue
-/// #72; see `win::fullscreen`): a maximized window leaves maximized first,
-/// and goes back to it after. `from_maximized`: it was maximized when it
-/// went fullscreen.
-#[cfg_attr(not(windows), allow(dead_code))]
-pub fn fullscreen_steps(on: bool, maximized: bool, from_maximized: bool) -> Vec<ViewportCommand> {
-    match (on, maximized, from_maximized) {
-        (true, true, _) => vec![ViewportCommand::Maximized(false), ViewportCommand::Fullscreen(true)],
-        (true, false, _) => vec![ViewportCommand::Fullscreen(true)],
-        (false, _, true) => vec![ViewportCommand::Fullscreen(false), ViewportCommand::Maximized(true)],
-        (false, _, false) => vec![ViewportCommand::Fullscreen(false)],
-    }
-}
 
 fn maximized(ctx: &egui::Context) -> bool {
     ctx.input(|i| i.viewport().maximized.unwrap_or(false))
@@ -280,22 +267,3 @@ mod tests {
         assert_eq!(edge_at(s, pos2(500.0, 300.0)), None, "the middle is the app's");
         assert_eq!(edge_at(s, pos2(1200.0, 300.0)), None, "outside the window");
     }
-
-    /// Issue #72: a maximized window isn't maximized while fullscreen, and
-    /// is maximized again after.
-    #[test]
-    fn fullscreen_leaves_maximized_and_comes_back() {
-        use ViewportCommand as V;
-        assert_eq!(
-            fullscreen_steps(true, true, false),
-            [V::Maximized(false), V::Fullscreen(true)]
-        );
-        assert_eq!(
-            fullscreen_steps(false, false, true),
-            [V::Fullscreen(false), V::Maximized(true)]
-        );
-        // A normal window just goes fullscreen and back.
-        assert_eq!(fullscreen_steps(true, false, false), [V::Fullscreen(true)]);
-        assert_eq!(fullscreen_steps(false, false, false), [V::Fullscreen(false)]);
-    }
-}

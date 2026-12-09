@@ -3429,7 +3429,9 @@ impl eframe::App for App {
         #[cfg(windows)]
         {
             crate::win::cloak_until_painted(ctx, _frame);
-            crate::win::settle_fullscreen(ctx);
+            // A frame after leaving fullscreen, once winit's own restore has
+            // landed: put the window back where it was before fullscreen.
+            crate::win::settle(ctx);
         }
         // Crash shield, as for frames.
         crate::diag::frame_begin();
