@@ -47,6 +47,10 @@ pub struct SymbolSearch {
     cursor: usize,
     /// The arrow keys moved the highlight since the query changed.
     moved: bool,
+    /// The watchlists' and recent symbols when the query last changed:
+    /// they're lifted to the top, and starring or unstarring one mustn't
+    /// move the rows (the highlight would land on another symbol).
+    lift: Option<(String, std::collections::HashSet<String>)>,
     pub(crate) filter: SearchFilter,
     /// The filter as last kept by the app (None until read from it).
     kept: Option<SearchFilter>,
@@ -272,6 +276,7 @@ impl SymbolSearch {
             cursor_to: None,
             cursor: query.chars().count(),
             moved: false,
+            lift: None,
             filter: SearchFilter::default(),
             kept: None,
             selected: 0,
@@ -471,17 +476,21 @@ impl SymbolSearch {
                     .unwrap_or(&self.query)
                     .trim()
                     .to_uppercase();
-                let mut mine: std::collections::HashSet<String> =
-                    app.recent_symbols().iter().map(|s| s.id.clone()).collect();
-                mine.extend(
-                    app.watchlists
-                        .iter()
-                        .flat_map(|w| w.items.iter())
-                        .filter_map(|i| match i {
-                            crate::watchlists::Item::Symbol(s) => Some(s.id.clone()),
-                            _ => None,
-                        }),
-                );
+                if self.lift.as_ref().is_none_or(|(q, _)| *q != what) {
+                    let mut mine: std::collections::HashSet<String> =
+                        app.recent_symbols().iter().map(|s| s.id.clone()).collect();
+                    mine.extend(
+                        app.watchlists
+                            .iter()
+                            .flat_map(|w| w.items.iter())
+                            .filter_map(|i| match i {
+                                crate::watchlists::Item::Symbol(s) => Some(s.id.clone()),
+                                _ => None,
+                            }),
+                    );
+                    self.lift = Some((what.clone(), mine));
+                }
+                let mine = &self.lift.as_ref().expect("set above").1;
                 let mut l = self.results.clone();
                 if !what.is_empty() {
                     l.sort_by_key(|s| {

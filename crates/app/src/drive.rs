@@ -2478,7 +2478,7 @@ mod formula_tests {
             unreachable!()
         };
         s.got = s.seq - 1;
-        let first = s.results[0].id.clone();
+        let first = top_row(&d.app, "ETH").id;
         d.key(Key::Enter, Modifiers::NONE);
         for _ in 0..10 {
             d.frame(vec![]);
@@ -2494,6 +2494,26 @@ mod formula_tests {
         assert_eq!(d.app.chart.symbol.id, first);
     }
 
+    /// The search's highlighted row for `query` (upper case): its results
+    /// with an exact ticker first, then the watchlist's matches (as the
+    /// dialog lifts them).
+    fn top_row(app: &crate::app::App, query: &str) -> opentern_core::Symbol {
+        let Some(crate::dialogs::Modal::Symbol(s)) = &app.modal else {
+            unreachable!()
+        };
+        let rank = |x: &opentern_core::Symbol| {
+            let t = x.ticker().to_uppercase();
+            if t == query {
+                0
+            } else if app.watching(&x.id) && (t.starts_with(query) || x.description.to_uppercase().starts_with(query)) {
+                1
+            } else {
+                2
+            }
+        };
+        s.results.iter().min_by_key(|x| rank(x)).cloned().expect("results")
+    }
+
     /// Search rows carry a price, Shift+Enter stars the highlighted row
     /// into the watchlist (and out again) without closing, and Tab steps
     /// through the kinds.
@@ -2505,10 +2525,7 @@ mod formula_tests {
             d.frame(vec![Event::Text(ch.to_string())]);
         }
         d.wait(|a| matches!(&a.modal, Some(Modal::Symbol(s)) if s.got == s.seq && !s.results.is_empty()));
-        let first = match &d.app.modal {
-            Some(Modal::Symbol(s)) => s.results[0].clone(),
-            _ => unreachable!(),
-        };
+        let first = top_row(&d.app, "SOL");
         d.wait(|a| {
             a.quotes.contains_key(&first.id)
                 || matches!(&a.modal, Some(Modal::Symbol(s)) if s.peek.contains_key(&first.id))
