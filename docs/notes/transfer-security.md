@@ -23,6 +23,18 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   `app.lock` first); the database commits as one transaction; the outcome is reported
   once by `App::import_outcome` (settings key `import_result`). The daemon isn't started
   while an import is pending. A failed import isn't retried.
+- **Routine backup** (issue #71, Dec 2026; `app/src/backup.rs`, core
+  `transfer::routine_backup`): the Backup tab. On, a folder and Daily/Weekly/
+  Monthly (`routine_backup`, `routine_backup_dir`, `routine_backup_every`; on
+  this computer only, no item carries them). Everything goes to
+  `opentern-<device>-<date>.opentern` in that folder; the device's name keeps
+  two computers sharing a synced folder apart, and only this device's latest
+  `KEEP_ROUTINE` (7) stay. "Due" comes from the newest file's date, so a new
+  folder backs up at once. `App::poll_backup` looks 15 s after launch, then
+  hourly (`request_repaint_after` wakes an idle app), and skips the disk while
+  the last one is known not due. A missing folder is an error (a drive
+  unplugged), never made again; the first failure of a run notifies.
+  No cloud APIs on purpose: the user's own sync app does the uploading.
 - **Security: a file is untrusted input, whoever sent it** (a signature couldn't help:
   there's no identity to check). Don't weaken these. `app::open_url` opens only `http(s)` links (`may_open`). `manifest.json` is only for display;
   warnings use `transfer::inspect` (the real contents). Python has no sandbox, so an import

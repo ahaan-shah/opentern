@@ -731,11 +731,23 @@ msgstr "Volver al cursor"
 msgid "Back to the indicator's defaults"
 msgstr "Volver a los valores predeterminados del indicador"
 
+msgid "Back up automatically"
+msgstr "Copia de seguridad automática"
+
 msgid "Background"
 msgstr "Fondo"
 
+msgid "Backing up"
+msgstr "Guardando copia"
+
 msgid "Backtest's max drawdown"
 msgstr "Drawdown máximo del backtest"
+
+msgid "Backup"
+msgstr "Copia de seguridad"
+
+msgid "Backup folder"
+msgstr "Carpeta de copias"
 
 msgid "Bakri Id"
 msgstr ""
@@ -1249,6 +1261,9 @@ msgstr "Campanilla"
 msgid "Choose a Fib's levels with Levels on its bar, and save any drawing's style as a template."
 msgstr "Elige los niveles de un Fib con Niveles en su barra y guarda el estilo de cualquier dibujo como plantilla."
 
+msgid "Choose a backup folder"
+msgstr "Elige una carpeta para las copias"
+
 msgid "Choose a device"
 msgstr "Elige un dispositivo"
 
@@ -1530,6 +1545,13 @@ msgstr "Coeficiente de correlación"
 
 msgid "Costs"
 msgstr "Costes"
+
+msgid "Couldn't back up"
+msgstr "No se pudo hacer la copia"
+
+#, message
+msgid "Couldn't back up: {e}"
+msgstr "No se pudo hacer la copia: {e}"
 
 msgid "Couldn't check for updates right now. Try again later."
 msgstr "No se pueden buscar actualizaciones ahora. Inténtalo más tarde."
@@ -2805,6 +2827,9 @@ msgstr "A qué distancia está el precio de su media de 50 días"
 msgid "How much each one added to or took from the total move"
 msgstr "Cuánto sumó o restó cada uno al movimiento total"
 
+msgid "How often"
+msgstr "Frecuencia"
+
 msgid "Hull Moving Average"
 msgstr "Media móvil de Hull"
 
@@ -3109,6 +3134,9 @@ msgstr "Mayor operación ganadora, % del beneficio bruto"
 
 msgid "Last"
 msgstr "Último"
+
+msgid "Last backup {when}"
+msgstr "Última copia: {when}"
 
 msgid "Last bar"
 msgstr "Última barra"
@@ -5546,6 +5574,9 @@ msgstr "Se guardó {file}."
 
 msgid "Saved."
 msgstr "Guardado."
+
+msgid "Saves everything to a folder you choose. Pick one OneDrive, Google Drive or Dropbox syncs to keep a copy online."
+msgstr "Guarda todo en la carpeta que elijas. Elige una que sincronice OneDrive, Google Drive o Dropbox para tener una copia en línea."
 
 msgid "Saving a backup"
 msgstr "Guardando una copia de seguridad"

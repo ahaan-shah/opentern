@@ -4,6 +4,7 @@
 
 ### New
 - **Bitfinex and Gemini.** Two more crypto exchanges, free and live: their charts, prices in watchlists and search, alerts, and their order books and trades in the Order flow panel. Bitfinex goes back years; Gemini serves only its latest bars (a day of 1-minute bars, a year of daily ones). Search for BTC, or type BITFINEX: or GEMINI: to see all their pairs. Gemini's full list takes a few minutes to arrive the first time.
+- **Routine backups to a folder.** Settings → Export and import → Backup: tick Back up automatically, pick a folder and choose daily, weekly or monthly. Opentern saves everything there as an ordinary export file, named after your computer, and keeps the latest 7. Pick a folder OneDrive, Google Drive or Dropbox syncs and there's always a copy online. Restore one with Import → From a file. Thanks to the reporter of issue #71.
 - **Order flow for OKX perpetuals.** Their order book counts contracts; it's now turned into coins, so it shows like the others.
 - **Hide a strategy's trade links and average price line.** Strategy settings → Style has two more switches: Trade links (the dashed line from each entry to its exit) and Position average price (the dashed line across the chart at the open position's average price). Both are on by default, so nothing changes until you turn one off. Thanks to the reporter of issue #68.
 

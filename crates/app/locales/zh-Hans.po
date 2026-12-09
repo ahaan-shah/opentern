@@ -731,11 +731,23 @@ msgstr "回到光标"
 msgid "Back to the indicator's defaults"
 msgstr "恢复指标的默认设置"
 
+msgid "Back up automatically"
+msgstr "自动备份"
+
 msgid "Background"
 msgstr "背景"
 
+msgid "Backing up"
+msgstr "正在备份"
+
 msgid "Backtest's max drawdown"
 msgstr "回测最大回撤"
+
+msgid "Backup"
+msgstr "备份"
+
+msgid "Backup folder"
+msgstr "备份文件夹"
 
 msgid "Bakri Id"
 msgstr ""
@@ -1249,6 +1261,9 @@ msgstr "钟声"
 msgid "Choose a Fib's levels with Levels on its bar, and save any drawing's style as a template."
 msgstr "在 Fib 工具栏上点「价位」选择它的价位，并可把任何绘图的样式存为模板。"
 
+msgid "Choose a backup folder"
+msgstr "选择备份文件夹"
+
 msgid "Choose a device"
 msgstr "选择设备"
 
@@ -1530,6 +1545,13 @@ msgstr "相关系数"
 
 msgid "Costs"
 msgstr "成本"
+
+msgid "Couldn't back up"
+msgstr "无法备份"
+
+#, message
+msgid "Couldn't back up: {e}"
+msgstr "无法备份：{e}"
 
 msgid "Couldn't check for updates right now. Try again later."
 msgstr "暂时无法检查更新，请稍后再试。"
@@ -2805,6 +2827,9 @@ msgstr "价格高于或低于 50 日均线的幅度"
 msgid "How much each one added to or took from the total move"
 msgstr "每一项对整体涨跌贡献或拖累了多少"
 
+msgid "How often"
+msgstr "频率"
+
 msgid "Hull Moving Average"
 msgstr "赫尔移动平均线"
 
@@ -3109,6 +3134,9 @@ msgstr "最大盈利交易占总盈利 %"
 
 msgid "Last"
 msgstr "最新价"
+
+msgid "Last backup {when}"
+msgstr "上次备份 {when}"
 
 msgid "Last bar"
 msgstr "最后一根 K 线"
@@ -5546,6 +5574,9 @@ msgstr "已保存 {file}。"
 
 msgid "Saved."
 msgstr "已保存。"
+
+msgid "Saves everything to a folder you choose. Pick one OneDrive, Google Drive or Dropbox syncs to keep a copy online."
+msgstr "将所有内容保存到你选择的文件夹。选择由 OneDrive、Google Drive 或 Dropbox 同步的文件夹，即可在线保留一份副本。"
 
 msgid "Saving a backup"
 msgstr "正在保存备份"

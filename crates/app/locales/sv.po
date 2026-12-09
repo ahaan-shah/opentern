@@ -731,11 +731,23 @@ msgstr "Tillbaka till markören"
 msgid "Back to the indicator's defaults"
 msgstr "Tillbaka till indikatorns standardvärden"
 
+msgid "Back up automatically"
+msgstr "Säkerhetskopiera automatiskt"
+
 msgid "Background"
 msgstr "Bakgrund"
 
+msgid "Backing up"
+msgstr "Säkerhetskopierar"
+
 msgid "Backtest's max drawdown"
 msgstr "Backtestets största nedgång"
+
+msgid "Backup"
+msgstr "Säkerhetskopia"
+
+msgid "Backup folder"
+msgstr "Mapp för säkerhetskopior"
 
 msgid "Bakri Id"
 msgstr ""
@@ -1249,6 +1261,9 @@ msgstr "Klocka"
 msgid "Choose a Fib's levels with Levels on its bar, and save any drawing's style as a template."
 msgstr "Välj en Fibs nivåer med Nivåer i dess list och spara vilken ritnings stil som helst som mall."
 
+msgid "Choose a backup folder"
+msgstr "Välj en mapp för säkerhetskopior"
+
 msgid "Choose a device"
 msgstr "Välj en enhet"
 
@@ -1530,6 +1545,13 @@ msgstr "Korrelationskoefficient"
 
 msgid "Costs"
 msgstr "Kostnader"
+
+msgid "Couldn't back up"
+msgstr "Kunde inte säkerhetskopiera"
+
+#, message
+msgid "Couldn't back up: {e}"
+msgstr "Kunde inte säkerhetskopiera: {e}"
 
 msgid "Couldn't check for updates right now. Try again later."
 msgstr "Det gick inte att söka efter uppdateringar just nu. Försök igen senare."
@@ -2805,6 +2827,9 @@ msgstr "Hur långt priset är över eller under sitt 50-dagarsmedelvärde"
 msgid "How much each one added to or took from the total move"
 msgstr "Hur mycket var och en lade till eller drog från hela rörelsen"
 
+msgid "How often"
+msgstr "Hur ofta"
+
 msgid "Hull Moving Average"
 msgstr "Hull-medelvärde"
 
@@ -3109,6 +3134,9 @@ msgstr "Största vinstaffär, % av bruttovinst"
 
 msgid "Last"
 msgstr "Senast"
+
+msgid "Last backup {when}"
+msgstr "Senaste säkerhetskopian {when}"
 
 msgid "Last bar"
 msgstr "Senaste stapeln"
@@ -5546,6 +5574,9 @@ msgstr "Sparade {file}."
 
 msgid "Saved."
 msgstr "Sparat."
+
+msgid "Saves everything to a folder you choose. Pick one OneDrive, Google Drive or Dropbox syncs to keep a copy online."
+msgstr "Sparar allt i en mapp du väljer. Välj en som OneDrive, Google Drive eller Dropbox synkar för att ha en kopia online."
 
 msgid "Saving a backup"
 msgstr "Sparar en säkerhetskopia"

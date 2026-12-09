@@ -731,11 +731,23 @@ msgstr "कर्सर पर वापस"
 msgid "Back to the indicator's defaults"
 msgstr "इंडिकेटर की डिफ़ॉल्ट सेटिंग पर वापस जाएँ"
 
+msgid "Back up automatically"
+msgstr "अपने आप बैकअप लें"
+
 msgid "Background"
 msgstr "पृष्ठभूमि"
 
+msgid "Backing up"
+msgstr "बैकअप हो रहा है"
+
 msgid "Backtest's max drawdown"
 msgstr "बैकटेस्ट का अधिकतम ड्रॉडाउन"
+
+msgid "Backup"
+msgstr "बैकअप"
+
+msgid "Backup folder"
+msgstr "बैकअप फ़ोल्डर"
 
 msgid "Bakri Id"
 msgstr "बकरीद"
@@ -1249,6 +1261,9 @@ msgstr "घंटी"
 msgid "Choose a Fib's levels with Levels on its bar, and save any drawing's style as a template."
 msgstr "Fib की पट्टी पर स्तर से उसके स्तर चुनें, और किसी भी ड्रॉइंग की शैली को टेम्पलेट के रूप में सहेजें।"
 
+msgid "Choose a backup folder"
+msgstr "बैकअप फ़ोल्डर चुनें"
+
 msgid "Choose a device"
 msgstr "डिवाइस चुनें"
 
@@ -1530,6 +1545,13 @@ msgstr "सहसंबंध गुणांक"
 
 msgid "Costs"
 msgstr "लागत"
+
+msgid "Couldn't back up"
+msgstr "बैकअप नहीं हो सका"
+
+#, message
+msgid "Couldn't back up: {e}"
+msgstr "बैकअप नहीं हो सका: {e}"
 
 msgid "Couldn't check for updates right now. Try again later."
 msgstr "अभी अपडेट नहीं जाँच सके। बाद में कोशिश करें।"
@@ -2805,6 +2827,9 @@ msgstr "भाव अपने 50-दिन औसत से कितना ऊ
 msgid "How much each one added to or took from the total move"
 msgstr "कुल चाल में हर एक ने कितना जोड़ा या घटाया"
 
+msgid "How often"
+msgstr "कितनी बार"
+
 msgid "Hull Moving Average"
 msgstr "हल मूविंग एवरेज"
 
@@ -3109,6 +3134,9 @@ msgstr "सबसे बड़ा लाभ ट्रेड, सकल लाभ
 
 msgid "Last"
 msgstr "अंतिम"
+
+msgid "Last backup {when}"
+msgstr "पिछला बैकअप {when}"
 
 msgid "Last bar"
 msgstr "आख़िरी बार"
@@ -5546,6 +5574,9 @@ msgstr "{file} सहेजी गई।"
 
 msgid "Saved."
 msgstr "सहेजा गया।"
+
+msgid "Saves everything to a folder you choose. Pick one OneDrive, Google Drive or Dropbox syncs to keep a copy online."
+msgstr "सब कुछ आपके चुने फ़ोल्डर में सहेजता है। ऑनलाइन कॉपी रखने के लिए ऐसा फ़ोल्डर चुनें जिसे OneDrive, Google Drive या Dropbox सिंक करता हो।"
 
 msgid "Saving a backup"
 msgstr "बैकअप सहेजा जा रहा है"

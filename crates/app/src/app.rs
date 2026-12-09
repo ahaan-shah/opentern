@@ -188,6 +188,8 @@ pub struct App {
     /// Folders picked in Settings → General (`None` = inside the
     /// workspace), read once so frames never ask the database.
     pub(crate) folders: crate::settings::Folders,
+    /// The routine backup to a folder (Settings → Export and import).
+    pub(crate) backup: crate::backup::Routine,
     /// Watches the scripts folder for a first Python script (the one-time
     /// notice); `None` once it has shown on this computer, or in headless,
     /// still and test runs.
@@ -283,6 +285,7 @@ impl App {
             std::sync::Arc::new(move || wake_ctx.request_repaint_after(STREAM_FRAME)),
         );
         let folders = crate::settings::Folders::load(&store);
+        let backup = crate::backup::Routine::load(&store);
         let logos = crate::logos::Logos::new(
             store.dir().join("logos"),
             store.value("symbol_logos").as_deref() != Some("off"),
@@ -412,6 +415,7 @@ impl App {
             favbar: Default::default(),
             keys,
             logos,
+            backup,
             folders,
             python_notice: None,
             nearby: Default::default(),
@@ -3067,6 +3071,7 @@ impl App {
         self.poll_lab();
         self.poll_alerts();
         self.poll_nearby(ctx);
+        self.poll_backup(ctx);
         self.poll_claude();
         self.poll_overview(ctx);
         self.autosave(false);

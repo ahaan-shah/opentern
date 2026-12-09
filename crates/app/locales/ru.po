@@ -731,11 +731,23 @@ msgstr "Вернуться к курсору"
 msgid "Back to the indicator's defaults"
 msgstr "Вернуть настройки индикатора по умолчанию"
 
+msgid "Back up automatically"
+msgstr "Резервное копирование"
+
 msgid "Background"
 msgstr "Фон"
 
+msgid "Backing up"
+msgstr "Создаётся копия"
+
 msgid "Backtest's max drawdown"
 msgstr "Макс. просадка бэктеста"
+
+msgid "Backup"
+msgstr "Резервная копия"
+
+msgid "Backup folder"
+msgstr "Папка для копий"
 
 msgid "Bakri Id"
 msgstr ""
@@ -1249,6 +1261,9 @@ msgstr "Колокольчик"
 msgid "Choose a Fib's levels with Levels on its bar, and save any drawing's style as a template."
 msgstr "Выбирайте уровни Fib кнопкой «Уровни» на его панели и сохраняйте стиль любого рисунка как шаблон."
 
+msgid "Choose a backup folder"
+msgstr "Выберите папку для копий"
+
 msgid "Choose a device"
 msgstr "Выберите устройство"
 
@@ -1530,6 +1545,13 @@ msgstr "Коэффициент корреляции"
 
 msgid "Costs"
 msgstr "Издержки"
+
+msgid "Couldn't back up"
+msgstr "Не удалось создать копию"
+
+#, message
+msgid "Couldn't back up: {e}"
+msgstr "Не удалось создать копию: {e}"
 
 msgid "Couldn't check for updates right now. Try again later."
 msgstr "Сейчас не удалось проверить обновления. Попробуйте позже."
@@ -2805,6 +2827,9 @@ msgstr "Насколько цена выше или ниже 50-дневной �
 msgid "How much each one added to or took from the total move"
 msgstr "Сколько каждый добавил к общему движению или отнял от него"
 
+msgid "How often"
+msgstr "Как часто"
+
 msgid "Hull Moving Average"
 msgstr "Скользящая средняя Хала"
 
@@ -3109,6 +3134,9 @@ msgstr "Крупнейшая прибыльная сделка, % валовой
 
 msgid "Last"
 msgstr "Последняя"
+
+msgid "Last backup {when}"
+msgstr "Последняя копия {when}"
 
 msgid "Last bar"
 msgstr "Последний бар"
@@ -5546,6 +5574,9 @@ msgstr "{file}: сохранено."
 
 msgid "Saved."
 msgstr "Сохранено."
+
+msgid "Saves everything to a folder you choose. Pick one OneDrive, Google Drive or Dropbox syncs to keep a copy online."
+msgstr "Сохраняет всё в выбранную папку. Выберите папку, которую синхронизирует OneDrive, Google Drive или Dropbox, чтобы копия хранилась онлайн."
 
 msgid "Saving a backup"
 msgstr "Сохранение резервной копии"

@@ -21,6 +21,7 @@ use std::path::{Path, PathBuf};
 pub enum View {
     Export,
     Import,
+    Backup,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -791,7 +792,11 @@ impl Transfer {
                     ui,
                     t,
                     &mut self.view,
-                    &[(View::Export, tr("Export")), (View::Import, tr("Import"))],
+                    &[
+                        (View::Export, tr("Export")),
+                        (View::Import, tr("Import")),
+                        (View::Backup, tr("Backup")),
+                    ],
                 );
                 if before != self.view {
                     self.saved = None;
@@ -801,6 +806,7 @@ impl Transfer {
                 match self.view {
                     View::Export => self.export_page(ui, app, t),
                     View::Import => self.import_page(ui, app, t),
+                    View::Backup => app.backup_page(ui, t),
                 }
             }
         }
@@ -1647,6 +1653,16 @@ impl App {
         };
         match head {
             "import" => x.view = View::Import,
+            // The routine backup, on, into a sample folder.
+            "backup" => {
+                x.view = View::Backup;
+                let folder = self.store.dir().join("Google Drive").join("Opentern");
+                let _ = std::fs::create_dir_all(&folder);
+                self.backup.folder = Some(folder);
+                self.backup.on = true;
+                self.backup.every = transfer::Every::Weekly;
+                self.backup.last = Some(jiff::Zoned::now().date());
+            }
             // Two paired devices listed under Import.
             "devices" => {
                 x.view = View::Import;

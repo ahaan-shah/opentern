@@ -731,11 +731,23 @@ msgstr "Voltar ao cursor"
 msgid "Back to the indicator's defaults"
 msgstr "Voltar aos padrões do indicador"
 
+msgid "Back up automatically"
+msgstr "Fazer backup automaticamente"
+
 msgid "Background"
 msgstr "Fundo"
 
+msgid "Backing up"
+msgstr "Fazendo backup"
+
 msgid "Backtest's max drawdown"
 msgstr "Drawdown máximo do backtest"
+
+msgid "Backup"
+msgstr "Backup"
+
+msgid "Backup folder"
+msgstr "Pasta de backup"
 
 msgid "Bakri Id"
 msgstr ""
@@ -1249,6 +1261,9 @@ msgstr "Sino"
 msgid "Choose a Fib's levels with Levels on its bar, and save any drawing's style as a template."
 msgstr "Escolha os níveis de um Fib em Níveis na barra dele e salve o estilo de qualquer desenho como modelo."
 
+msgid "Choose a backup folder"
+msgstr "Escolha uma pasta de backup"
+
 msgid "Choose a device"
 msgstr "Escolha um dispositivo"
 
@@ -1530,6 +1545,13 @@ msgstr "Coeficiente de correlação"
 
 msgid "Costs"
 msgstr "Custos"
+
+msgid "Couldn't back up"
+msgstr "Não foi possível fazer o backup"
+
+#, message
+msgid "Couldn't back up: {e}"
+msgstr "Não foi possível fazer o backup: {e}"
 
 msgid "Couldn't check for updates right now. Try again later."
 msgstr "Não foi possível buscar atualizações agora. Tente mais tarde."
@@ -2805,6 +2827,9 @@ msgstr "A que distância o preço está da média de 50 dias"
 msgid "How much each one added to or took from the total move"
 msgstr "Quanto cada um somou ou tirou do movimento total"
 
+msgid "How often"
+msgstr "Frequência"
+
 msgid "Hull Moving Average"
 msgstr "Média móvel de Hull"
 
@@ -3109,6 +3134,9 @@ msgstr "Maior operação vencedora, % do lucro bruto"
 
 msgid "Last"
 msgstr "Último"
+
+msgid "Last backup {when}"
+msgstr "Último backup: {when}"
 
 msgid "Last bar"
 msgstr "Última barra"
@@ -5546,6 +5574,9 @@ msgstr "{file} salvo."
 
 msgid "Saved."
 msgstr "Salvo."
+
+msgid "Saves everything to a folder you choose. Pick one OneDrive, Google Drive or Dropbox syncs to keep a copy online."
+msgstr "Salva tudo numa pasta que você escolher. Escolha uma que o OneDrive, o Google Drive ou o Dropbox sincronize para ter uma cópia online."
 
 msgid "Saving a backup"
 msgstr "Salvando um backup"

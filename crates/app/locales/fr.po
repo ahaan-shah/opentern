@@ -731,11 +731,23 @@ msgstr "Revenir au curseur"
 msgid "Back to the indicator's defaults"
 msgstr "Revenir aux valeurs par défaut de l'indicateur"
 
+msgid "Back up automatically"
+msgstr "Sauvegarder automatiquement"
+
 msgid "Background"
 msgstr "Arrière-plan"
 
+msgid "Backing up"
+msgstr "Sauvegarde en cours"
+
 msgid "Backtest's max drawdown"
 msgstr "Drawdown max. du backtest"
+
+msgid "Backup"
+msgstr "Sauvegarde"
+
+msgid "Backup folder"
+msgstr "Dossier de sauvegarde"
 
 msgid "Bakri Id"
 msgstr ""
@@ -1249,6 +1261,9 @@ msgstr "Carillon"
 msgid "Choose a Fib's levels with Levels on its bar, and save any drawing's style as a template."
 msgstr "Choisissez les niveaux d'un Fib avec Niveaux dans sa barre, et enregistrez le style de n'importe quel tracé comme modèle."
 
+msgid "Choose a backup folder"
+msgstr "Choisir un dossier de sauvegarde"
+
 msgid "Choose a device"
 msgstr "Choisissez un appareil"
 
@@ -1530,6 +1545,13 @@ msgstr "Coefficient de corrélation"
 
 msgid "Costs"
 msgstr "Coûts"
+
+msgid "Couldn't back up"
+msgstr "Sauvegarde impossible"
+
+#, message
+msgid "Couldn't back up: {e}"
+msgstr "Sauvegarde impossible : {e}"
 
 msgid "Couldn't check for updates right now. Try again later."
 msgstr "Impossible de rechercher des mises à jour pour l'instant. Réessayez plus tard."
@@ -2805,6 +2827,9 @@ msgstr "Écart du prix par rapport à sa moyenne à 50 jours"
 msgid "How much each one added to or took from the total move"
 msgstr "Ce que chacun a ajouté ou retiré au mouvement total"
 
+msgid "How often"
+msgstr "Fréquence"
+
 msgid "Hull Moving Average"
 msgstr "Moyenne mobile de Hull"
 
@@ -3109,6 +3134,9 @@ msgstr "Plus grosse transaction gagnante, % du profit brut"
 
 msgid "Last"
 msgstr "Dernier"
+
+msgid "Last backup {when}"
+msgstr "Dernière sauvegarde : {when}"
 
 msgid "Last bar"
 msgstr "Dernière barre"
@@ -5546,6 +5574,9 @@ msgstr "{file} enregistré."
 
 msgid "Saved."
 msgstr "Enregistré."
+
+msgid "Saves everything to a folder you choose. Pick one OneDrive, Google Drive or Dropbox syncs to keep a copy online."
+msgstr "Enregistre tout dans le dossier de votre choix. Choisissez-en un que OneDrive, Google Drive ou Dropbox synchronise pour garder une copie en ligne."
 
 msgid "Saving a backup"
 msgstr "Enregistrement d'une sauvegarde"

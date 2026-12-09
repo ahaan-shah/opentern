@@ -731,11 +731,23 @@ msgstr "カーソルに戻る"
 msgid "Back to the indicator's defaults"
 msgstr "インジケーターの既定値に戻す"
 
+msgid "Back up automatically"
+msgstr "自動でバックアップ"
+
 msgid "Background"
 msgstr "背景"
 
+msgid "Backing up"
+msgstr "バックアップ中"
+
 msgid "Backtest's max drawdown"
 msgstr "バックテストの最大ドローダウン"
+
+msgid "Backup"
+msgstr "バックアップ"
+
+msgid "Backup folder"
+msgstr "バックアップ先フォルダー"
 
 msgid "Bakri Id"
 msgstr ""
@@ -1249,6 +1261,9 @@ msgstr "チャイム"
 msgid "Choose a Fib's levels with Levels on its bar, and save any drawing's style as a template."
 msgstr "Fib のバーの「水準」で水準を選び、どの描画のスタイルもテンプレートとして保存できます。"
 
+msgid "Choose a backup folder"
+msgstr "バックアップ先フォルダーを選択"
+
 msgid "Choose a device"
 msgstr "デバイスを選択"
 
@@ -1530,6 +1545,13 @@ msgstr "相関係数"
 
 msgid "Costs"
 msgstr "コスト"
+
+msgid "Couldn't back up"
+msgstr "バックアップできませんでした"
+
+#, message
+msgid "Couldn't back up: {e}"
+msgstr "バックアップできませんでした: {e}"
 
 msgid "Couldn't check for updates right now. Try again later."
 msgstr "今は更新を確認できません。後でもう一度お試しください。"
@@ -2805,6 +2827,9 @@ msgstr "価格が50日平均からどれだけ離れているか"
 msgid "How much each one added to or took from the total move"
 msgstr "全体の動きにそれぞれがどれだけ寄与したか"
 
+msgid "How often"
+msgstr "頻度"
+
 msgid "Hull Moving Average"
 msgstr "ハル移動平均"
 
@@ -3109,6 +3134,9 @@ msgstr "最大勝ちトレード (総利益比 %)"
 
 msgid "Last"
 msgstr "現在値"
+
+msgid "Last backup {when}"
+msgstr "前回のバックアップ {when}"
 
 msgid "Last bar"
 msgstr "最新の足"
@@ -5546,6 +5574,9 @@ msgstr "{file}を保存しました。"
 
 msgid "Saved."
 msgstr "保存しました。"
+
+msgid "Saves everything to a folder you choose. Pick one OneDrive, Google Drive or Dropbox syncs to keep a copy online."
+msgstr "選んだフォルダーにすべてを保存します。OneDrive、Google Drive、Dropbox が同期するフォルダーを選ぶと、オンラインにもコピーが残ります。"
 
 msgid "Saving a backup"
 msgstr "バックアップを保存中"

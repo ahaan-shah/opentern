@@ -731,10 +731,22 @@ msgstr ""
 msgid "Back to the indicator's defaults"
 msgstr ""
 
+msgid "Back up automatically"
+msgstr ""
+
 msgid "Background"
 msgstr ""
 
+msgid "Backing up"
+msgstr ""
+
 msgid "Backtest's max drawdown"
+msgstr ""
+
+msgid "Backup"
+msgstr ""
+
+msgid "Backup folder"
 msgstr ""
 
 msgid "Bakri Id"
@@ -1249,6 +1261,9 @@ msgstr ""
 msgid "Choose a Fib's levels with Levels on its bar, and save any drawing's style as a template."
 msgstr ""
 
+msgid "Choose a backup folder"
+msgstr ""
+
 msgid "Choose a device"
 msgstr ""
 
@@ -1529,6 +1544,13 @@ msgid "Correlation Coefficient"
 msgstr ""
 
 msgid "Costs"
+msgstr ""
+
+msgid "Couldn't back up"
+msgstr ""
+
+#, message
+msgid "Couldn't back up: {e}"
 msgstr ""
 
 msgid "Couldn't check for updates right now. Try again later."
@@ -2805,6 +2827,9 @@ msgstr ""
 msgid "How much each one added to or took from the total move"
 msgstr ""
 
+msgid "How often"
+msgstr ""
+
 msgid "Hull Moving Average"
 msgstr ""
 
@@ -3108,6 +3133,9 @@ msgid "Largest winning trade, % of gross profit"
 msgstr ""
 
 msgid "Last"
+msgstr ""
+
+msgid "Last backup {when}"
 msgstr ""
 
 msgid "Last bar"
@@ -5545,6 +5573,9 @@ msgid "Saved {file}."
 msgstr ""
 
 msgid "Saved."
+msgstr ""
+
+msgid "Saves everything to a folder you choose. Pick one OneDrive, Google Drive or Dropbox syncs to keep a copy online."
 msgstr ""
 
 msgid "Saving a backup"

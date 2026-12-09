@@ -21,6 +21,7 @@ use crate::i18n::tr;
 mod alerts;
 mod analysis;
 mod app;
+mod backup;
 mod chart;
 mod claude;
 mod complete;

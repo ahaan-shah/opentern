@@ -112,7 +112,10 @@ impl Folders {
 }
 
 /// Opens the system's folder picker without blocking the UI.
-fn pick_folder(title: &str, start: &std::path::Path) -> crossbeam_channel::Receiver<Option<std::path::PathBuf>> {
+pub(crate) fn pick_folder(
+    title: &str,
+    start: &std::path::Path,
+) -> crossbeam_channel::Receiver<Option<std::path::PathBuf>> {
     let (tx, rx) = crossbeam_channel::bounded(1);
     // Made here (some platforms need the UI thread), awaited on another.
     let fut = rfd::AsyncFileDialog::new()
@@ -123,6 +126,105 @@ fn pick_folder(title: &str, start: &std::path::Path) -> crossbeam_channel::Recei
         let _ = tx.send(pollster::block_on(fut).map(|h| h.path().to_path_buf()));
     });
     rx
+}
+
+/// What was pressed on a [`folder_card`].
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum FolderPress {
+    Change,
+    Open,
+    /// Back to the default (shown only when `reset` is asked for).
+    Reset,
+}
+
+/// A folder as a card: its icon, name and path, with Change, Open folder
+/// and (with `reset`) Use the default folder.
+pub(crate) fn folder_card(
+    ui: &mut Ui,
+    t: &Theme,
+    icon: &str,
+    name: &str,
+    dir: &std::path::Path,
+    key: &str,
+    reset: bool,
+) -> Option<FolderPress> {
+    let h = 56.0;
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::hover());
+    let p = ui.painter();
+    p.rect_filled(r, CornerRadius::same(10), t.card);
+    p.rect_stroke(
+        r,
+        CornerRadius::same(10),
+        Stroke::new(1.0, t.border.gamma_multiply(0.7)),
+        egui::StrokeKind::Inside,
+    );
+    p.text(
+        pos2(r.left() + 18.0, r.center().y),
+        Align2::LEFT_CENTER,
+        icon,
+        theme::regular(17.0),
+        t.text2,
+    );
+    // Buttons on the right first; the path gets what's left.
+    let mut right = r.right() - 10.0;
+    let mut buttons = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(r.shrink2(vec2(10.0, 0.0)))
+            .layout(egui::Layout::right_to_left(egui::Align::Center)),
+    );
+    buttons.spacing_mut().item_spacing.x = 4.0;
+    let mut press = None;
+    if crate::widgets::secondary(&mut buttons, trc("button", "Change")).clicked() {
+        press = Some(FolderPress::Change);
+    }
+    if crate::widgets::tool_button(&mut buttons, t, ph::FOLDER_OPEN, tr("Open folder"), false, 30.0).clicked() {
+        press = Some(FolderPress::Open);
+    }
+    if reset
+        && crate::widgets::tool_button(
+            &mut buttons,
+            t,
+            ph::ARROW_COUNTER_CLOCKWISE,
+            tr("Use the default folder"),
+            false,
+            30.0,
+        )
+        .clicked()
+    {
+        press = Some(FolderPress::Reset);
+    }
+    right = right.min(buttons.min_rect().left() - 12.0);
+    let text_l = r.left() + 46.0;
+    let p = ui.painter().with_clip_rect(Rect::from_min_max(
+        pos2(text_l, r.top()),
+        pos2(right.max(text_l), r.bottom()),
+    ));
+    p.text(
+        pos2(text_l, r.center().y - 9.0),
+        Align2::LEFT_CENTER,
+        name,
+        theme::medium(13.5),
+        t.text,
+    );
+    let path = shorten_home(dir);
+    let galley = ui.painter().layout_no_wrap(path.clone(), theme::regular(12.0), t.text3);
+    let room = right - text_l;
+    let shown = if galley.size().x > room {
+        elide_middle(ui, &path, room)
+    } else {
+        path.clone()
+    };
+    p.text(
+        pos2(text_l, r.center().y + 10.0),
+        Align2::LEFT_CENTER,
+        shown,
+        theme::regular(12.0),
+        t.text3,
+    );
+    let hit = Rect::from_min_max(pos2(text_l, r.top()), pos2(right.max(text_l), r.bottom()));
+    ui.interact(hit, ui.id().with(("folder", key)), Sense::hover())
+        .on_hover_text(dir.to_string_lossy());
+    press
 }
 
 pub struct SettingsPage {
@@ -503,88 +605,22 @@ impl App {
             Folder::Scripts => self.folders.scripts.is_some(),
             Folder::Snapshots => self.folders.snapshots.is_some(),
         };
-        let h = 56.0;
-        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::hover());
-        let p = ui.painter();
-        p.rect_filled(r, CornerRadius::same(10), t.card);
-        p.rect_stroke(
-            r,
-            CornerRadius::same(10),
-            Stroke::new(1.0, t.border.gamma_multiply(0.7)),
-            egui::StrokeKind::Inside,
-        );
-        p.text(
-            pos2(r.left() + 18.0, r.center().y),
-            Align2::LEFT_CENTER,
-            icon,
-            theme::regular(17.0),
-            t.text2,
-        );
-        // Buttons on the right first; the path gets what's left.
-        let mut right = r.right() - 10.0;
-        let mut buttons = ui.new_child(
-            egui::UiBuilder::new()
-                .max_rect(r.shrink2(vec2(10.0, 0.0)))
-                .layout(egui::Layout::right_to_left(egui::Align::Center)),
-        );
-        buttons.spacing_mut().item_spacing.x = 4.0;
-        if crate::widgets::secondary(&mut buttons, trc("button", "Change")).clicked() && self.folders.picking.is_none()
-        {
-            let _ = std::fs::create_dir_all(&dir);
-            let title = match f {
-                Folder::Scripts => tr("Choose a scripts folder"),
-                Folder::Snapshots => tr("Choose a snapshots folder"),
-            };
-            self.folders.picking = Some((f, pick_folder(title, &dir)));
+        match folder_card(ui, t, icon, tr(name), &dir, f.key(), custom) {
+            Some(FolderPress::Change) if self.folders.picking.is_none() => {
+                let _ = std::fs::create_dir_all(&dir);
+                let title = match f {
+                    Folder::Scripts => tr("Choose a scripts folder"),
+                    Folder::Snapshots => tr("Choose a snapshots folder"),
+                };
+                self.folders.picking = Some((f, pick_folder(title, &dir)));
+            }
+            Some(FolderPress::Open) => {
+                let _ = std::fs::create_dir_all(&dir);
+                crate::app::open_path(&dir.join("."));
+            }
+            Some(FolderPress::Reset) => self.set_folder(f, None),
+            _ => {}
         }
-        if crate::widgets::tool_button(&mut buttons, t, ph::FOLDER_OPEN, tr("Open folder"), false, 30.0).clicked() {
-            let _ = std::fs::create_dir_all(&dir);
-            crate::app::open_path(&dir.join("."));
-        }
-        if custom
-            && crate::widgets::tool_button(
-                &mut buttons,
-                t,
-                ph::ARROW_COUNTER_CLOCKWISE,
-                tr("Use the default folder"),
-                false,
-                30.0,
-            )
-            .clicked()
-        {
-            self.set_folder(f, None);
-        }
-        right = right.min(buttons.min_rect().left() - 12.0);
-        let text_l = r.left() + 46.0;
-        let p = ui.painter().with_clip_rect(Rect::from_min_max(
-            pos2(text_l, r.top()),
-            pos2(right.max(text_l), r.bottom()),
-        ));
-        p.text(
-            pos2(text_l, r.center().y - 9.0),
-            Align2::LEFT_CENTER,
-            tr(name),
-            theme::medium(13.5),
-            t.text,
-        );
-        let path = shorten_home(&dir);
-        let galley = ui.painter().layout_no_wrap(path.clone(), theme::regular(12.0), t.text3);
-        let room = right - text_l;
-        let shown = if galley.size().x > room {
-            elide_middle(ui, &path, room)
-        } else {
-            path.clone()
-        };
-        p.text(
-            pos2(text_l, r.center().y + 10.0),
-            Align2::LEFT_CENTER,
-            shown,
-            theme::regular(12.0),
-            t.text3,
-        );
-        let hit = Rect::from_min_max(pos2(text_l, r.top()), pos2(right.max(text_l), r.bottom()));
-        ui.interact(hit, ui.id().with(("folder", f.key())), Sense::hover())
-            .on_hover_text(dir.to_string_lossy());
     }
 
     fn appearance(&mut self, ui: &mut Ui, t: &Theme) {
