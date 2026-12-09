@@ -4,7 +4,7 @@
 use opentern_core::{Bar, Symbol, Timeframe};
 use std::net::TcpStream;
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 #[derive(Debug)]
 pub enum Error {
@@ -502,6 +502,96 @@ pub(crate) fn page_back(mut fetch: impl FnMut(i64) -> Result<Vec<Bar>>, end: i64
     Ok(out)
 }
 
+/// Spaces one source's requests at least `gap` apart, across every thread
+/// (its published rate limit), so pages can be asked for at once.
+pub(crate) struct Pace {
+    next: std::sync::Mutex<Option<Instant>>,
+    gap: Duration,
+}
+
+impl Pace {
+    pub(crate) const fn new(gap: Duration) -> Pace {
+        Pace {
+            next: std::sync::Mutex::new(None),
+            gap,
+        }
+    }
+
+    /// Waits for this request's turn.
+    pub(crate) fn wait(&self) {
+        let at = {
+            let mut next = self.next.lock().unwrap_or_else(|e| e.into_inner());
+            let now = Instant::now();
+            let at = next.map_or(now, |n| n.max(now));
+            *next = Some(at + self.gap);
+            at
+        };
+        std::thread::sleep(at.saturating_duration_since(Instant::now()));
+    }
+}
+
+/// Up to `n` bars older than `end`, as `page_back`, but asking for several
+/// pages at once: `fetch(e)` gives the bars up to `e` (inclusive) of a
+/// window about `span` ms long, and the windows are laid end to end back
+/// from `end`. A window with fewer bars (a quiet market) only leaves more
+/// to ask for in the next round; a round whose oldest window is empty has
+/// reached the start of the history. `pace` keeps to the source's limit.
+pub(crate) fn page_back_at_once(
+    fetch: impl Fn(i64) -> Result<Vec<Bar>> + Sync,
+    end: i64,
+    n: usize,
+    span: i64,
+    per_page: usize,
+    pace: &Pace,
+) -> Result<Vec<Bar>> {
+    let span = span.max(1);
+    let per_page = per_page.max(1);
+    let mut out: std::collections::BTreeMap<i64, Bar> = std::collections::BTreeMap::new();
+    let mut e = end - 1;
+    while out.len() < n {
+        let pages = (n - out.len()).div_ceil(per_page).clamp(1, 32);
+        let ends: Vec<i64> = (0..pages as i64).map(|k| e - k * span).collect();
+        let got: Vec<Result<Vec<Bar>>> = std::thread::scope(|sc| {
+            let hs: Vec<_> = ends
+                .iter()
+                .map(|&e| {
+                    let fetch = &fetch;
+                    sc.spawn(move || {
+                        pace.wait();
+                        fetch(e)
+                    })
+                })
+                .collect();
+            hs.into_iter()
+                .map(|h| h.join().unwrap_or(Err(Error::Offline)))
+                .collect()
+        });
+        let mut oldest_empty = false;
+        let mut first = e;
+        for (k, (r, &we)) in got.into_iter().zip(&ends).enumerate() {
+            let page = r?;
+            if k == pages - 1 && page.iter().all(|b| b.time > we) {
+                oldest_empty = true;
+            }
+            for b in page.into_iter().filter(|b| b.time <= we) {
+                first = first.min(b.time);
+                out.insert(b.time, b);
+            }
+        }
+        if oldest_empty || first >= e {
+            break;
+        }
+        // Next round: from before everything fetched (windows that came
+        // back short leave their gap to this round's last window).
+        e = (e - pages as i64 * span).min(first - 1);
+    }
+    let mut out: Vec<Bar> = out.into_values().collect();
+    if out.len() > n {
+        out.drain(..out.len() - n);
+    }
+    Ok(out)
+}
+
 /// Bars from `start` to `until` (now, usually), for APIs that take a time
 /// window: `fetch(from, to)` gives bars oldest first; windows are `span` ms.
 pub(crate) fn page_forward(
@@ -923,5 +1013,79 @@ mod proxy_live {
         )
         .expect("direct when the computer's proxy is down");
         assert!(v["chart"]["result"][0]["meta"]["regularMarketPrice"].is_number());
+    }
+}
+
+#[cfg(test)]
+mod paging_at_once_tests {
+    use super::*;
+
+    fn bar(t: i64) -> Bar {
+        Bar {
+            time: t,
+            open: t as f64,
+            high: t as f64,
+            low: t as f64,
+            close: t as f64,
+            volume: 1.0,
+            quote_volume: None,
+        }
+    }
+
+    /// Asking for pages at once gives exactly what one page at a time
+    /// does: with gaps in the market, at the start of the history, and
+    /// for both kinds of source (n bars before a time, or a time window).
+    #[test]
+    fn pages_at_once_match_one_at_a_time() {
+        // Bars from t=1000 to 19_999, with a quiet spell and a few
+        // missing ones.
+        let times: Vec<i64> = (1_000..20_000)
+            .filter(|t| !(10_000..10_060).contains(t) && t % 97 != 0)
+            .collect();
+        let count_before = |e: i64| -> Result<Vec<Bar>> {
+            let i = times.partition_point(|&t| t <= e);
+            Ok(times[i.saturating_sub(10)..i].iter().map(|&t| bar(t)).collect())
+        };
+        let window = |e: i64| -> Result<Vec<Bar>> {
+            Ok(times
+                .iter()
+                .filter(|&&t| t > e - 10 && t <= e)
+                .map(|&t| bar(t))
+                .collect())
+        };
+        let pace = Pace::new(Duration::ZERO);
+        for n in [1, 9, 10, 11, 95, 500, 12_000, 50_000] {
+            for end in [20_000, 10_070, 1_005] {
+                let want = page_back(count_before, end, n).unwrap();
+                let got = page_back_at_once(count_before, end, n, 10, 10, &pace).unwrap();
+                assert_eq!(got, want, "count pages, n {n}, end {end}");
+                let want = page_back(window, end, n).unwrap();
+                let got = page_back_at_once(window, end, n, 10, 10, &pace).unwrap();
+                // One at a time stops at the first empty window (the quiet
+                // hour); at once only stops at an empty oldest one, so it
+                // reaches further back past the gap, never less.
+                assert!(
+                    got.len() >= want.len() && got.ends_with(&want),
+                    "windows, n {n}, end {end}"
+                );
+                let mut expect: Vec<Bar> = times.iter().filter(|&&t| t < end).map(|&t| bar(t)).collect();
+                if expect.len() > n {
+                    expect.drain(..expect.len() - n);
+                }
+                assert!(expect.ends_with(&got), "windows are the real bars, n {n}, end {end}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_pace_spaces_requests() {
+        let pace = Pace::new(Duration::from_millis(20));
+        let t = Instant::now();
+        std::thread::scope(|s| {
+            for _ in 0..5 {
+                s.spawn(|| pace.wait());
+            }
+        });
+        assert!(t.elapsed() >= Duration::from_millis(80));
     }
 }

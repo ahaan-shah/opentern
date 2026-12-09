@@ -13,6 +13,8 @@ const HOSTS: [&str; 3] = ["https://www.okx.com", "https://app.okx.com", "https:/
 static HOST: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 const WS_HOST: &str = "ws.okx.com";
 const PAGE: usize = 100;
+/// History pages: OKX allows 20 requests every 2 seconds per address.
+static PACE: provider::Pace = provider::Pace::new(Duration::from_millis(110));
 
 pub struct Okx {
     agent: provider::Shared,
@@ -247,8 +249,18 @@ impl Provider for Okx {
     }
 
     fn since(&self, sym: &Symbol, tf: Timeframe, start: i64) -> Result<Vec<Bar>> {
-        // Page back from now until the start is covered.
         let mut out = self.page(sym, tf, None)?;
+        // Fixed-length bars: the pages before are known, so asked at once.
+        if let (Some(ms), Some(first)) = (tf.millis(), out.first().map(|b| b.time))
+            && first > start
+        {
+            let n = ((first - start) / ms.max(1)) as usize + 1;
+            let older = self.before(sym, tf, first, n)?;
+            out.splice(0..0, older);
+            out.retain(|b| b.time >= start);
+            return Ok(out);
+        }
+        // Page back from now until the start is covered.
         while out.first().is_some_and(|b| b.time > start) {
             let first = out[0].time;
             let older = self.page(sym, tf, Some(first - 1))?;
@@ -262,7 +274,14 @@ impl Provider for Okx {
     }
 
     fn before(&self, sym: &Symbol, tf: Timeframe, end: i64, n: usize) -> Result<Vec<Bar>> {
-        provider::page_back(|end| self.page(sym, tf, Some(end)), end, n)
+        match tf.millis() {
+            // Each page is the 100 bars before a time: with bars of a fixed
+            // length, the pages' times are known and asked for at once.
+            Some(ms) => {
+                provider::page_back_at_once(|e| self.page(sym, tf, Some(e)), end, n, ms * PAGE as i64, PAGE, &PACE)
+            }
+            None => provider::page_back(|end| self.page(sym, tf, Some(end)), end, n),
+        }
     }
 
     fn stream(&self, sym: &Symbol, tf: Timeframe, sink: &mut dyn FnMut(Live) -> bool) -> Result<()> {

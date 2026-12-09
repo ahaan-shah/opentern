@@ -9,6 +9,8 @@ use opentern_core::{AssetKind, Bar, Symbol, Timeframe, Unit};
 const REST: &str = "https://api.exchange.coinbase.com";
 const WS_HOST: &str = "ws-feed.exchange.coinbase.com";
 const PAGE: i64 = 300;
+/// Coinbase allows 10 public requests a second per address.
+static PACE: provider::Pace = provider::Pace::new(std::time::Duration::from_millis(125));
 
 pub struct Coinbase {
     agent: provider::Shared,
@@ -147,7 +149,15 @@ impl Provider for Coinbase {
 
     fn before(&self, sym: &Symbol, tf: Timeframe, end: i64, n: usize) -> Result<Vec<Bar>> {
         let ms = tf.millis().unwrap_or(86_400_000);
-        provider::page_back(|e| self.window(sym, tf, e - ms * (PAGE - 1), e), end, n)
+        // Time windows: several asked for at once.
+        provider::page_back_at_once(
+            |e| self.window(sym, tf, e - ms * (PAGE - 1), e),
+            end,
+            n,
+            ms * PAGE,
+            PAGE as usize,
+            &PACE,
+        )
     }
 
     fn stream(&self, sym: &Symbol, tf: Timeframe, sink: &mut dyn FnMut(Live) -> bool) -> Result<()> {
