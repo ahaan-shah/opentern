@@ -254,7 +254,8 @@ a pair with fewer.
   market streams are under `/market/ws/` since late 2026: the old `/ws/`
   path connects and sends nothing), `Bybit::perp()` (`category=linear`),
   OKX `BTC-USDT-SWAP` (volume from column 6: column 5 counts contracts;
-  its book counts contracts too, so the DOM says so). Lists saved as
+  its book counts contracts too, turned into coins with the instrument's
+  `ctVal`, `book::venues::Okx::swap`). Lists saved as
   sources `*_perp` (meta `symbol_lists_at_v2` forced a refetch). Quotes via
   per-pair streams. `Request::Funding` → legend "Funding +0.0034% 3h 11m"
   (`App::poll_funding`, once a minute). Perpetuals never get a spot

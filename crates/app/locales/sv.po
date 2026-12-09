@@ -4238,9 +4238,6 @@ msgstr "OANDA · valuta och CFD"
 msgid "OKX has no {0} bars"
 msgstr "OKX har inga {0}-staplar"
 
-msgid "OKX's perpetual order book counts contracts, so it isn't shown. Binance and Bybit perpetuals have one."
-msgstr "Orderboken för OKX-perpetuals räknar kontrakt, så den visas inte. Binance- och Bybit-perpetuals har en."
-
 msgid "OPEN LAYOUT"
 msgstr "ÖPPNA LAYOUT"
 

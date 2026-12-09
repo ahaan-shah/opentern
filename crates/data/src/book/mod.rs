@@ -36,8 +36,6 @@ pub enum Side {
 pub enum Unsupported {
     /// Stocks, forex, indices: no free public book.
     Market,
-    /// OKX perpetuals count contracts, not coins.
-    Contracts,
 }
 
 #[derive(Clone, Debug, PartialEq)]

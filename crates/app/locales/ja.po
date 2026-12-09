@@ -4238,9 +4238,6 @@ msgstr "OANDA · FXとCFD"
 msgid "OKX has no {0} bars"
 msgstr "OKXに{0}足はありません"
 
-msgid "OKX's perpetual order book counts contracts, so it isn't shown. Binance and Bybit perpetuals have one."
-msgstr "OKXの無期限板は枚数表示のため表示されません。BinanceとBybitの無期限にはあります。"
-
 msgid "OPEN LAYOUT"
 msgstr "レイアウトを開く"
 

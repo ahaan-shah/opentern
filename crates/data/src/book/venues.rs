@@ -39,10 +39,12 @@ pub(crate) fn for_symbol(sym: &Symbol) -> std::result::Result<Box<dyn Venue>, Un
         "BYBIT" => Box::new(Bybit { pair, perp, last: None }),
         "OKX" => {
             let inst = crate::okx::inst_id(sym);
+            // Perpetuals count contracts: turned into coins (`Okx::swap`).
             if inst.ends_with("-SWAP") {
-                return Err(Unsupported::Contracts);
+                Box::new(Okx::swap(inst))
+            } else {
+                Box::new(Okx::new(inst))
             }
-            Box::new(Okx::new(inst))
         }
         "COINBASE" => Box::new(Coinbase {
             product: crate::coinbase::product(sym),
@@ -372,6 +374,9 @@ pub(crate) struct Okx {
     seq: Option<i64>,
     /// The levels as sent, for the checksum.
     raw: [BTreeMap<u64, (String, String)>; 2],
+    /// Coins per contract, for a perpetual (its amounts count contracts):
+    /// None until OKX says (`ctVal`), 1 for spot.
+    coins: Option<f64>,
 }
 
 impl Okx {
@@ -380,6 +385,37 @@ impl Okx {
             inst,
             seq: None,
             raw: [BTreeMap::new(), BTreeMap::new()],
+            coins: Some(1.0),
+        }
+    }
+
+    /// A perpetual swap, its amounts turned into coins with the contract's
+    /// size (asked for on connecting).
+    pub(crate) fn swap(inst: String) -> Okx {
+        Okx {
+            coins: None,
+            ..Okx::new(inst)
+        }
+    }
+
+    /// A swap whose contract size is already known (tests).
+    #[cfg(test)]
+    pub(crate) fn swap_sized(inst: String, coins: f64) -> Okx {
+        Okx {
+            coins: Some(coins),
+            ..Okx::new(inst)
+        }
+    }
+
+    /// Coins per contract of a swap, from OKX's instrument list: only when
+    /// the contract is sized in the coin itself.
+    fn contract_size(inst: &str) -> Result<f64> {
+        let v = crate::okx::Okx::default().get(&format!("/api/v5/public/instruments?instType=SWAP&instId={inst}"))?;
+        let d = &v["data"][0];
+        let base = inst.split('-').next().unwrap_or_default();
+        match (num(&d["ctVal"]), d["ctValCcy"].as_str()) {
+            (Some(c), Some(ccy)) if c > 0.0 && ccy.eq_ignore_ascii_case(base) => Ok(c),
+            _ => Err(Error::Bad(format!("OKX: no contract size for {inst}"))),
         }
     }
 
@@ -396,7 +432,7 @@ impl Okx {
         } else {
             side.insert(p.to_bits(), (ps.to_string(), qs.to_string()));
         }
-        st.set(bid, p, q);
+        st.set(bid, p, q * self.coins.unwrap_or(1.0));
     }
 
     /// CRC32 of the top 25 levels, bid and ask interleaved, "px:sz".
@@ -453,6 +489,9 @@ impl Okx {
 impl Venue for Okx {
     fn open(&mut self) -> Result<Sockets> {
         self.seq = None;
+        if self.coins.is_none() {
+            self.coins = Some(Okx::contract_size(&self.inst)?);
+        }
         let (mut ws, tcp) = provider::websocket("ws.okx.com", 443, "/ws/v5/public")?;
         let sub = serde_json::json!({"op": "subscribe", "args": [
             {"channel": "books", "instId": self.inst}, {"channel": "trades", "instId": self.inst}]});
@@ -476,6 +515,7 @@ impl Venue for Okx {
                     };
                     let time = t["ts"].as_str().and_then(|s| s.parse().ok());
                     if let (Some(time), Some(price), Some(qty)) = (time, num(&t["px"]), num(&t["sz"])) {
+                        let qty = qty * self.coins.unwrap_or(1.0);
                         st.trade(Trade { time, price, qty, side });
                     }
                 }

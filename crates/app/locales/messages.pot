@@ -4238,9 +4238,6 @@ msgstr ""
 msgid "OKX has no {0} bars"
 msgstr ""
 
-msgid "OKX's perpetual order book counts contracts, so it isn't shown. Binance and Bybit perpetuals have one."
-msgstr ""
-
 msgid "OPEN LAYOUT"
 msgstr ""
 

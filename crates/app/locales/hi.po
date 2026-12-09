@@ -4238,9 +4238,6 @@ msgstr "OANDA · फ़ॉरेक्स और CFD"
 msgid "OKX has no {0} bars"
 msgstr "OKX के पास {0} बार नहीं हैं"
 
-msgid "OKX's perpetual order book counts contracts, so it isn't shown. Binance and Bybit perpetuals have one."
-msgstr "OKX की परपेचुअल ऑर्डर बुक कॉन्ट्रैक्ट गिनती है, इसलिए नहीं दिखाई जाती। Binance और Bybit परपेचुअल में है।"
-
 msgid "OPEN LAYOUT"
 msgstr "लेआउट खोलें"
 

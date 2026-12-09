@@ -186,6 +186,28 @@ fn okx_sequence_and_checksum() {
 }
 
 #[test]
+fn okx_perpetuals_count_coins_not_contracts() {
+    let mut s = st();
+    // BTC-USDT-SWAP: 0.01 BTC a contract.
+    let mut o = Okx::swap_sized("BTC-USDT-SWAP".into(), 0.01);
+    let snap = |sum: i64| {
+        serde_json::json!({"arg":{"channel":"books"},"action":"snapshot","data":[{
+        "bids":[["100.5","250","0","1"]],"asks":[["101","40","0","1"]],
+        "seqId":10,"prevSeqId":-1,"checksum":sum}]})
+    };
+    // The checksum is over what OKX sent: contracts.
+    let want = crc32fast::hash(b"100.5:250:101:40") as i32 as i64;
+    assert!(matches!(o.on_book(&snap(want), &mut s), Flow::Ok));
+    assert_eq!(s.bids.get(&100.5f64.to_bits()), Some(&2.5));
+    assert_eq!(s.asks.get(&101f64.to_bits()), Some(&0.4));
+    let now = jiff::Timestamp::now().as_millisecond();
+    let trade = serde_json::json!({"arg":{"channel":"trades"},"data":[
+        {"px":"101","sz":"30","side":"buy","ts":now.to_string()}]});
+    o.on_text(&trade.to_string(), &mut s).unwrap();
+    assert_eq!(s.snapshot().traded[&101f64.to_bits()].bought, 0.3);
+}
+
+#[test]
 fn coinbase_sequence_and_maker_side() {
     let mut s = st();
     let mut c = Coinbase::for_test("BTC-USD");
@@ -260,10 +282,8 @@ fn markets_without_a_book_say_so() {
         venues::for_symbol(&sym("NASDAQ:AAPL")),
         Err(Unsupported::Market)
     ));
-    assert!(matches!(
-        venues::for_symbol(&sym("OKX:BTCUSDT.P")),
-        Err(Unsupported::Contracts)
-    ));
+    // OKX's perpetuals count contracts: turned into coins.
+    assert!(venues::for_symbol(&sym("OKX:BTCUSDT.P")).is_ok());
     assert!(venues::for_symbol(&sym("BINANCE:BTCUSDT")).is_ok());
 }
 

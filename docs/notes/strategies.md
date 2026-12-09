@@ -193,6 +193,8 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
     ask (reported as "Coinbase looks broken"). The book itself was right:
     `coinbase_book_matches_rest` (live, ignored) checks it against
     Coinbase's REST book every 20 s.
+  - **OKX perpetuals** have a book (Dec 2026): contracts × the
+    instrument's `ctVal` (`venues::Okx::swap`).
   - The agent reads it with `order_flow` (`docs/notes/agents.md`).
 
 - **Bar magnifier** (`use_bar_magnifier`, issue #51, Dec 2026; or Properties →

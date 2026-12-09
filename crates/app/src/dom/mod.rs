@@ -235,9 +235,6 @@ impl App {
             Status::Unsupported(why) => {
                 let text = match why {
                     Unsupported::Market => tr("There's no free order book for this market. Crypto exchanges have one."),
-                    Unsupported::Contracts => tr(
-                        "OKX's perpetual order book counts contracts, so it isn't shown. Binance and Bybit perpetuals have one.",
-                    ),
                 };
                 self.dom_message(ui, t, text);
             }

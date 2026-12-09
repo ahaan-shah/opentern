@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### New
+- **Order flow for OKX perpetuals.** Their order book counts contracts; it's now turned into coins, so it shows like the others.
 - **Hide a strategy's trade links and average price line.** Strategy settings → Style has two more switches: Trade links (the dashed line from each entry to its exit) and Position average price (the dashed line across the chart at the open position's average price). Both are on by default, so nothing changes until you turn one off. Thanks to the reporter of issue #68.
 
 ### Changed

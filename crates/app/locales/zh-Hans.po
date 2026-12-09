@@ -4238,9 +4238,6 @@ msgstr "OANDA · 外汇与差价合约"
 msgid "OKX has no {0} bars"
 msgstr "OKX 没有 {0} K 线"
 
-msgid "OKX's perpetual order book counts contracts, so it isn't shown. Binance and Bybit perpetuals have one."
-msgstr "OKX 永续合约的订单簿以张数计，因此不显示。Binance 和 Bybit 的永续合约有订单簿。"
-
 msgid "OPEN LAYOUT"
 msgstr "打开布局"
 
