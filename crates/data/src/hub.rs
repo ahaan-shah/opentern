@@ -1260,6 +1260,7 @@ impl Session {
             .as_ref()
             .and_then(|c| c.before(&self.cache_id, self.base, first, n).ok())
             .unwrap_or_default();
+        let mut offline = None;
         if older.len() < n {
             let end = older.first().map(|b| b.time).unwrap_or(first);
             match self.provider.before(&self.symbol, self.base, end, n - older.len()) {
@@ -1270,6 +1271,9 @@ impl Session {
                     self.save(&net);
                     older.splice(0..0, net);
                 }
+                // The cache's bars still show (issue #70); the chart asks
+                // again once they're in, and stops when there are none.
+                Err(e) if !older.is_empty() => offline = Some(e),
                 Err(e) => {
                     self.status(Status::Offline(e.to_string()));
                     return;
@@ -1280,6 +1284,9 @@ impl Session {
             self.bars.splice(0..0, older);
         }
         self.publish();
+        if let Some(e) = offline {
+            self.status(Status::Offline(e.to_string()));
+        }
     }
 
     /// Drains pending commands. Returns false when the chart closed.
@@ -2994,5 +3001,87 @@ mod tests {
         }
         assert!(got_bars && got_tick);
         hub.send(Request::Close { chart: 1 });
+    }
+
+    /// Scrolling back offline still shows the older bars the cache has
+    /// (issue #70), then stops asking once it has none.
+    #[test]
+    fn more_shows_cached_bars_offline() {
+        struct Down;
+        impl Provider for Down {
+            fn natives(&self) -> Vec<Timeframe> {
+                vec![Timeframe::new(1, opentern_core::Unit::Minute)]
+            }
+            fn latest(&self, _: &Symbol, _: Timeframe, _: usize) -> crate::provider::Result<Vec<Bar>> {
+                Err(Error::Offline)
+            }
+            fn since(&self, _: &Symbol, _: Timeframe, _: i64) -> crate::provider::Result<Vec<Bar>> {
+                Err(Error::Offline)
+            }
+            fn before(&self, _: &Symbol, _: Timeframe, _: i64, _: usize) -> crate::provider::Result<Vec<Bar>> {
+                Err(Error::Offline)
+            }
+            fn stream(&self, _: &Symbol, _: Timeframe, _: &mut dyn FnMut(Live) -> bool) -> crate::provider::Result<()> {
+                Err(Error::Offline)
+            }
+        }
+        let bar = |i: i64| Bar {
+            time: i * 60_000,
+            open: 1.0,
+            high: 1.0,
+            low: 1.0,
+            close: 1.0,
+            volume: 1.0,
+            quote_volume: None,
+        };
+        let dir = std::env::temp_dir().join(format!("opentern-more-offline-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let tf = Timeframe::new(1, opentern_core::Unit::Minute);
+        let cache = Cache::open(&dir).unwrap();
+        let sym = pair("BINANCE:BTCUSDT");
+        cache.save(&sym.id, tf, &(0..100).map(bar).collect::<Vec<_>>()).unwrap();
+        let (etx, erx) = unbounded();
+        let (_ctx, crx) = unbounded();
+        let mut s = Session {
+            chart: 1,
+            cache_id: sym.id.clone(),
+            symbol: sym,
+            tf,
+            base: tf,
+            tz: TimeZone::UTC,
+            provider: Arc::new(Down),
+            cache: Some(cache),
+            bars: (100..110).map(bar).collect(),
+            complete: false,
+            splits: Vec::new(),
+            cmds: crx,
+            out: Out {
+                tx: etx,
+                wake: Arc::new(|| {}),
+            },
+        };
+        let events = |erx: &Receiver<Event>| {
+            let (mut bars, mut offline) = (None, false);
+            for e in erx.try_iter() {
+                match e {
+                    Event::Bars { bars: b, complete, .. } => {
+                        assert!(!complete);
+                        bars = Some(b.len());
+                    }
+                    Event::Status {
+                        status: Status::Offline(_),
+                        ..
+                    } => offline = true,
+                    _ => {}
+                }
+            }
+            (bars, offline)
+        };
+        s.more();
+        assert_eq!(events(&erx), (Some(110), true), "the cached bars show");
+        s.more();
+        assert_eq!(events(&erx), (None, true), "nothing more to show");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

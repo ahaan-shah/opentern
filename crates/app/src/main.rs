@@ -292,6 +292,9 @@ fn main() -> eframe::Result<()> {
         )
     };
     let result = run_with_fallback(options, run);
+    // The window is gone: alerts that fired just before it closed finish
+    // sending.
+    alerts::finish_sending(std::time::Duration::from_secs(30));
     if let Err(e) = &result {
         fatal(&format!(
             "Opentern couldn't open its window:\n{e}\n\nThis usually means the graphics driver is missing or out of date."

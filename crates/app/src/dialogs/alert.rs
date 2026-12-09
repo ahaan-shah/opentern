@@ -57,6 +57,9 @@ pub struct AlertForm {
     vs_price: bool,
     expire: bool,
     expire_days: u32,
+    /// An edited alert's expiry and the days left it showed as: kept
+    /// unless the days are changed.
+    kept_expiry: Option<(i64, u32)>,
     /// Telegram and email are set up (in Settings → Notifications).
     telegram_ready: bool,
     email_ready: bool,
@@ -202,6 +205,7 @@ impl App {
             vs_price: false,
             expire: false,
             expire_days: 30,
+            kept_expiry: None,
             telegram_ready,
             email_ready,
             error: String::new(),
@@ -253,6 +257,14 @@ impl App {
                 form.symbol = a.symbol.clone();
             }
             form.expire = a.expires.is_some();
+            // The days it has left, not a fresh 30 (issue #70). One that
+            // already expired gets a fresh expiry when saved.
+            let now = now_ms();
+            if let Some(at) = a.expires.filter(|&at| at > now) {
+                let days = ((at - now) as f64 / 86_400_000.0).ceil().clamp(1.0, 365.0) as u32;
+                form.expire_days = days;
+                form.kept_expiry = Some((at, days));
+            }
             form.alert = a;
         }
         self.modal = Some(super::Modal::Alert(Box::new(form)));
@@ -736,7 +748,11 @@ impl AlertForm {
                 }
             }
         };
-        a.expires = self.expire.then(|| now_ms() + self.expire_days as i64 * 86_400_000);
+        let now = now_ms();
+        a.expires = self.expire.then(|| match self.kept_expiry {
+            Some((at, days)) if days == self.expire_days && at > now => at,
+            _ => now + self.expire_days as i64 * 86_400_000,
+        });
         if !a.webhook.trim().is_empty() && !a.webhook.trim().starts_with("http") {
             return Err(nt!("The webhook URL should start with https://").into());
         }
@@ -869,5 +885,46 @@ mod tests {
         let a = f.build(&src, &d.app).expect("builds");
         assert!(a.list.is_none());
         assert_eq!(a.symbol, d.app.chart.symbol.id);
+    }
+
+    /// Editing an alert keeps when it expires, unless its days are
+    /// changed (issue #70).
+    #[test]
+    fn editing_an_alert_keeps_its_expiry() {
+        use crate::alerts::now_ms;
+        const DAY: i64 = 86_400_000;
+        let mut d = Driver::new("alert-keeps-expiry");
+        d.frame(vec![]);
+        d.app.open_alert_dialog(None);
+        let Some(Modal::Alert(f)) = d.app.modal.take() else {
+            panic!("the alert dialog")
+        };
+        let src = f.sources[f.sel].cond.clone();
+        let mut a = f.build(&src, &d.app).expect("builds");
+        let at = now_ms() + 7 * DAY - 3_600_000;
+        a.expires = Some(at);
+        let edit = |d: &mut Driver, a: &opentern_engine::alerts::Alert| {
+            d.app.open_alert_dialog(Some(a.clone()));
+            let Some(Modal::Alert(f)) = d.app.modal.take() else {
+                panic!("the alert dialog")
+            };
+            f
+        };
+        // Saved as it was: the same moment, shown as 7 days.
+        let f = edit(&mut d, &a);
+        assert_eq!(f.expire_days, 7);
+        let src = f.sources[f.sel].cond.clone();
+        assert_eq!(f.build(&src, &d.app).expect("builds").expires, Some(at));
+        // The days changed: from now.
+        let mut f = edit(&mut d, &a);
+        f.expire_days = 3;
+        let got = f.build(&src, &d.app).expect("builds").expires.expect("expires");
+        assert!((got - (now_ms() + 3 * DAY)).abs() < 60_000, "{got}");
+        // Already expired: a fresh 30 days.
+        a.expires = Some(now_ms() - DAY);
+        let f = edit(&mut d, &a);
+        assert_eq!(f.expire_days, 30);
+        let got = f.build(&src, &d.app).expect("builds").expires.expect("expires");
+        assert!((got - (now_ms() + 30 * DAY)).abs() < 60_000, "{got}");
     }
 }

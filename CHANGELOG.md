@@ -15,6 +15,9 @@
 - **The Strategy Report's headline cards keep their second figures.** In a short panel the cards used to drop the P&L %, the drawdown % and the winners out of total trades into a tooltip. They now show beside the value whenever there's room. Each card is as wide as what it holds, so cards with a single number no longer leave a gap, and in a short panel the cards stay on one row so the equity curve keeps its room. Thanks to the reporter of issue #67.
 
 ### Fixed
+- **Closing Opentern right after an alert fires no longer cuts off its email, Telegram message or webhook.** The window closes at once, and Opentern finishes sending in the background (for up to 30 seconds). Thanks to the reporter of issue #70.
+- **Editing an alert keeps when it expires.** Saving an edited alert used to reset its expiry to 30 days from then. It now shows the days it has left and keeps that unless you change them. Thanks to the reporter of issue #70.
+- **Scrolling back through history offline shows the bars Opentern already has.** When the internet was down, scrolling left stopped at the bars on screen even though older ones were saved on your computer. Thanks to the reporter of issue #70.
 - **Coinbase charts no longer grow empty bars into the future.** Coinbase started answering some requests with bars for times that haven't come yet; they're now left out.
 - **Starring a symbol in search keeps the rows still.** Shift+Enter on a search result used to lift it to the top, so pressing it again starred the row that took its place.
 - **Checking for updates works on shared VPNs and proxies.** GitHub's API answers only 60 requests an hour per internet address, so on a busy shared address the check said "Couldn't check for updates right now". When GitHub refuses, Opentern now finds the latest version on the release pages instead, which have no such limit; if that fails too, it says GitHub is limiting checks from your network. Thanks to the reporter of issue #67.

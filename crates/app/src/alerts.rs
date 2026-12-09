@@ -141,6 +141,25 @@ pub fn now_ms() -> i64 {
 
 type Deliverer = (Sender<Delivery>, Receiver<Report>, std::thread::JoinHandle<()>);
 
+/// The delivery thread, handed over when the window closed.
+static SENDING: std::sync::Mutex<Option<std::thread::JoinHandle<()>>> = std::sync::Mutex::new(None);
+
+/// Waits, up to `limit`, for alerts still being sent when the window
+/// closed, so closing it right after one fires doesn't cut off its email,
+/// Telegram message or webhook (issue #70). Called once the window is gone.
+pub fn finish_sending(limit: std::time::Duration) {
+    let Some(h) = SENDING.lock().unwrap_or_else(|e| e.into_inner()).take() else {
+        return;
+    };
+    let end = std::time::Instant::now() + limit;
+    while !h.is_finished() && std::time::Instant::now() < end {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    if h.is_finished() {
+        let _ = h.join();
+    }
+}
+
 /// Starts the delivery thread (nothing is sent in headless runs).
 fn deliverer() -> Option<Deliverer> {
     if std::env::var_os("OPENTERN_HEADLESS").is_some() {
@@ -453,6 +472,13 @@ impl Alerts {
             watcher: crate::watcher::Watcher::new(scripts),
             history: false,
         }
+    }
+
+    /// The window is closing: nothing more to send, and what's still being
+    /// sent is left for `finish_sending`, once the window is gone.
+    pub fn hand_off(&mut self) {
+        self.tx = None;
+        *SENDING.lock().unwrap_or_else(|e| e.into_inner()) = self.delivery.take();
     }
 
     /// Waits for messages still being sent (the background process,
@@ -1220,6 +1246,7 @@ impl App {
     /// The window is closing: alerts carry on in the background process
     /// if that's on and any is active.
     pub(crate) fn alerts_on_exit(&mut self) {
+        self.alerts.hand_off();
         self.refresh_alert_context();
         let Some(lock) = self.app_lock.take() else { return };
         drop(lock);
@@ -1783,5 +1810,26 @@ mod tests {
     fn buckets() {
         assert_eq!(bucket("1h", 3_600_000 * 5 + 10), 3_600_000 * 5);
         assert_eq!(bucket("nonsense", 86_400_000 + 1), 86_400_000);
+    }
+
+    /// Closing the window waits for alerts still being sent, but not for
+    /// ever (issue #70).
+    #[test]
+    fn closing_waits_for_sends_under_way() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use std::time::{Duration, Instant};
+        let sent = std::sync::Arc::new(AtomicBool::new(false));
+        let s = sent.clone();
+        *super::SENDING.lock().unwrap() = Some(std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(300));
+            s.store(true, Ordering::SeqCst);
+        }));
+        super::finish_sending(Duration::from_secs(10));
+        assert!(sent.load(Ordering::SeqCst), "waited for it");
+        // One that hangs is given up on.
+        *super::SENDING.lock().unwrap() = Some(std::thread::spawn(|| std::thread::sleep(Duration::from_secs(30))));
+        let t = Instant::now();
+        super::finish_sending(Duration::from_millis(200));
+        assert!(t.elapsed() < Duration::from_secs(5));
     }
 }
