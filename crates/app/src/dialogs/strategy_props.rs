@@ -70,7 +70,7 @@ impl App {
         let json = if style == TradeMarkStyle::default() {
             String::new()
         } else {
-            serde_json::to_string(&style).expect("three booleans")
+            serde_json::to_string(&style).expect("booleans")
         };
         if self.store.set_value(&key, &json).is_ok() {
             self.each_chart(|a| a.strategies.key = (0, 0, 0, false));
@@ -271,6 +271,8 @@ impl StrategyProps {
             (tr("Trades on chart"), &mut self.marks.trades),
             (tr("Signal labels"), &mut self.marks.signal_labels),
             (tr("Quantity"), &mut self.marks.quantity),
+            (tr("Trade links"), &mut self.marks.links),
+            (tr("Position average price"), &mut self.marks.average),
         ] {
             form_row(ui, t, name, |ui| {
                 crate::widgets::checkbox(ui, on, "");

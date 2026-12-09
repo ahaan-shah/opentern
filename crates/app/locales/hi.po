@@ -4789,6 +4789,9 @@ msgstr "पोर्ट"
 msgid "Portfolio"
 msgstr "पोर्टफ़ोलियो"
 
+msgid "Position average price"
+msgstr "पोज़िशन का औसत भाव"
+
 msgid "Position size"
 msgstr "पोज़िशन का आकार"
 
@@ -6688,6 +6691,9 @@ msgstr "ट्रेड सं."
 
 msgid "Trade is on: click a bid to buy there, an ask to sell there. Paper trading only."
 msgstr "ट्रेड चालू है: बिड पर क्लिक करें तो वहाँ खरीदें, आस्क पर तो वहाँ बेचें। सिर्फ़ पेपर ट्रेडिंग।"
+
+msgid "Trade links"
+msgstr "ट्रेड लिंक"
 
 msgid "Trade marks as on TradingView"
 msgstr "TradingView जैसे ट्रेड निशान"

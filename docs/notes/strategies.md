@@ -85,8 +85,9 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   Entry arrows follow the new side, and closing fills are magenta in either direction.
   A reversal shows one entry arrow for the total transacted quantity. The broker keeps
   both fills and records their relationship on the opening fill.
-  Strategy settings → Style saves **Trades on chart**, **Signal labels**, and **Quantity**
-  per script. Labels show the order's comment or ID and the signed quantity on separate
+  Strategy settings → Style saves **Trades on chart**, **Signal labels**, **Quantity**,
+  **Trade links** and **Position average price** per script (issue #68; the last two hide
+  the dashed entry → exit lines and the open position's average-price line). Labels show the order's comment or ID and the signed quantity on separate
   rows when zoom allows. The style controls affect execution marks.
 - Paper trading: `opentern_engine::paper::Account` (market/limit/stop/stop-limit/
   trailing, brackets as OCO, netting, commission), fed by the chart's last bar or quotes

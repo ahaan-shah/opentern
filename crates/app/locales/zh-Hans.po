@@ -4789,6 +4789,9 @@ msgstr "端口"
 msgid "Portfolio"
 msgstr "投资组合"
 
+msgid "Position average price"
+msgstr "持仓均价"
+
 msgid "Position size"
 msgstr "仓位大小"
 
@@ -6688,6 +6691,9 @@ msgstr "交易编号"
 
 msgid "Trade is on: click a bid to buy there, an ask to sell there. Paper trading only."
 msgstr "交易已开启：点击买盘在该价买入，点击卖盘在该价卖出。仅限模拟交易。"
+
+msgid "Trade links"
+msgstr "交易连线"
 
 msgid "Trade marks as on TradingView"
 msgstr "与 TradingView 相同的交易标记"

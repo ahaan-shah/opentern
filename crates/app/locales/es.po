@@ -4789,6 +4789,9 @@ msgstr "Puerto"
 msgid "Portfolio"
 msgstr "Cartera"
 
+msgid "Position average price"
+msgstr "Precio medio de la posición"
+
 msgid "Position size"
 msgstr "Tamaño de la posición"
 
@@ -6688,6 +6691,9 @@ msgstr "Operación n.º"
 
 msgid "Trade is on: click a bid to buy there, an ask to sell there. Paper trading only."
 msgstr "Operar está activo: haz clic en una compra para comprar ahí, en una venta para vender ahí. Solo simulado."
+
+msgid "Trade links"
+msgstr "Enlaces de operaciones"
 
 msgid "Trade marks as on TradingView"
 msgstr "Marcas de operaciones como en TradingView"

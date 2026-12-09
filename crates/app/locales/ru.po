@@ -4789,6 +4789,9 @@ msgstr "Порт"
 msgid "Portfolio"
 msgstr "Портфель"
 
+msgid "Position average price"
+msgstr "Средняя цена позиции"
+
 msgid "Position size"
 msgstr "Размер позиции"
 
@@ -6688,6 +6691,9 @@ msgstr "Сделка №"
 
 msgid "Trade is on: click a bid to buy there, an ask to sell there. Paper trading only."
 msgstr "Торговля включена: щёлкните по биду, чтобы купить там, по аску — чтобы продать там. Только бумажная торговля."
+
+msgid "Trade links"
+msgstr "Связи сделок"
 
 msgid "Trade marks as on TradingView"
 msgstr "Метки сделок как в TradingView"

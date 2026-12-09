@@ -4789,6 +4789,9 @@ msgstr ""
 msgid "Portfolio"
 msgstr ""
 
+msgid "Position average price"
+msgstr ""
+
 msgid "Position size"
 msgstr ""
 
@@ -6687,6 +6690,9 @@ msgid "Trade #"
 msgstr ""
 
 msgid "Trade is on: click a bid to buy there, an ask to sell there. Paper trading only."
+msgstr ""
+
+msgid "Trade links"
 msgstr ""
 
 msgid "Trade marks as on TradingView"

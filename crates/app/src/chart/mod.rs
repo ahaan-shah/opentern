@@ -411,6 +411,10 @@ pub struct TradeMarkStyle {
     pub trades: bool,
     pub signal_labels: bool,
     pub quantity: bool,
+    /// The dashed entry → exit line of each closed trade.
+    pub links: bool,
+    /// The dashed line at the open position's average price.
+    pub average: bool,
 }
 
 impl Default for TradeMarkStyle {
@@ -419,6 +423,8 @@ impl Default for TradeMarkStyle {
             trades: true,
             signal_labels: true,
             quantity: true,
+            links: true,
+            average: true,
         }
     }
 }

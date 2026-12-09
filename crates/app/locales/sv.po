@@ -4789,6 +4789,9 @@ msgstr "Port"
 msgid "Portfolio"
 msgstr "Portfölj"
 
+msgid "Position average price"
+msgstr "Positionens snittpris"
+
 msgid "Position size"
 msgstr "Positionsstorlek"
 
@@ -6688,6 +6691,9 @@ msgstr "Affär nr"
 
 msgid "Trade is on: click a bid to buy there, an ask to sell there. Paper trading only."
 msgstr "Handla är på: klicka på ett köpbud för att köpa där, ett säljbud för att sälja där. Bara pappershandel."
+
+msgid "Trade links"
+msgstr "Affärslänkar"
 
 msgid "Trade marks as on TradingView"
 msgstr "Affärsmarkeringar som på TradingView"

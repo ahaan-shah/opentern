@@ -4789,6 +4789,9 @@ msgstr "Port"
 msgid "Portfolio"
 msgstr "Portefeuille"
 
+msgid "Position average price"
+msgstr "Prix moyen de la position"
+
 msgid "Position size"
 msgstr "Taille de position"
 
@@ -6688,6 +6691,9 @@ msgstr "Transaction n°"
 
 msgid "Trade is on: click a bid to buy there, an ask to sell there. Paper trading only."
 msgstr "Trader est activé : cliquez sur une demande pour acheter là, sur une offre pour vendre là. Trading fictif uniquement."
+
+msgid "Trade links"
+msgstr "Liens des transactions"
 
 msgid "Trade marks as on TradingView"
 msgstr "Marques de trades comme sur TradingView"

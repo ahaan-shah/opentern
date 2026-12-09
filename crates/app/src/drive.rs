@@ -2043,6 +2043,8 @@ mod tests {
             "Trades on chart",
             "Signal labels",
             "Quantity",
+            "Trade links",
+            "Position average price",
             "Bar magnifier",
             "Fill on real prices",
         ] {
@@ -2059,8 +2061,10 @@ mod tests {
         for _ in 0..8 {
             d.frame(vec![]);
         }
-        let label = d.text_rect("Signal labels").unwrap();
-        d.click(pos2(label.left() + 178.0, label.center().y));
+        for name in ["Signal labels", "Trade links"] {
+            let label = d.text_rect(name).unwrap();
+            d.click(pos2(label.left() + 178.0, label.center().y));
+        }
         let ok = d.text_rect("Ok").unwrap().center();
         d.click(ok);
         assert!(
@@ -2068,8 +2072,16 @@ mod tests {
             "Ok should close Strategy settings; click at {ok:?}"
         );
         let style = d.app.strategy_mark_style("marks.pine");
-        assert!(style.trades && !style.signal_labels && style.quantity, "{style:?}");
-        d.wait(|a| a.chart.marks.as_ref().is_some_and(|m| !m.style.signal_labels));
+        assert!(
+            style.trades && !style.signal_labels && style.quantity && !style.links && style.average,
+            "{style:?}"
+        );
+        d.wait(|a| {
+            a.chart
+                .marks
+                .as_ref()
+                .is_some_and(|m| !m.style.signal_labels && !m.style.links)
+        });
     }
 
     #[test]

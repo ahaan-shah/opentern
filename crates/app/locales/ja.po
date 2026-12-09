@@ -4789,6 +4789,9 @@ msgstr "ポート"
 msgid "Portfolio"
 msgstr "ポートフォリオ"
 
+msgid "Position average price"
+msgstr "ポジションの平均価格"
+
 msgid "Position size"
 msgstr "ポジションサイズ"
 
@@ -6688,6 +6691,9 @@ msgstr "トレード番号"
 
 msgid "Trade is on: click a bid to buy there, an ask to sell there. Paper trading only."
 msgstr "取引オン: 買い板をクリックでその価格で買い、売り板をクリックでその価格で売り。ペーパートレードのみ。"
+
+msgid "Trade links"
+msgstr "取引の連結線"
 
 msgid "Trade marks as on TradingView"
 msgstr "TradingView と同じ売買マーク"

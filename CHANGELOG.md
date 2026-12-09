@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### New
+- **Hide a strategy's trade links and average price line.** Strategy settings → Style has two more switches: Trade links (the dashed line from each entry to its exit) and Position average price (the dashed line across the chart at the open position's average price). Both are on by default, so nothing changes until you turn one off. Thanks to the reporter of issue #68.
+
 ### Changed
 - **The Strategy Report's headline cards keep their second figures.** In a short panel the cards used to drop the P&L %, the drawdown % and the winners out of total trades into a tooltip. They now show beside the value whenever there's room. Each card is as wide as what it holds, so cards with a single number no longer leave a gap, and in a short panel the cards stay on one row so the equity curve keeps its room. Thanks to the reporter of issue #67.
 

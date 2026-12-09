@@ -3368,7 +3368,7 @@ fn draw_trades(
 ) {
     const BUY: Color32 = Color32::from_rgb(0x29, 0x62, 0xFF);
     const SELL: Color32 = Color32::from_rgb(0xF2, 0x36, 0x45);
-    for &(a, pa, b, pb, won) in &m.links {
+    for &(a, pa, b, pb, won) in m.links.iter().filter(|_| m.style.links) {
         if b < first || a > last {
             continue;
         }
@@ -3383,7 +3383,7 @@ fn draw_trades(
     if m.style.trades {
         draw_execution_marks(p, m, bars, y, x, first, last, rect);
     }
-    if let Some((avg, long)) = m.position {
+    if let Some((avg, long)) = m.position.filter(|_| m.style.average) {
         let yy = y.y(avg);
         let c = if long { BUY } else { SELL };
         p.extend(egui::Shape::dashed_line(
@@ -5241,6 +5241,7 @@ mod tests {
                         trades,
                         signal_labels: labels,
                         quantity,
+                        ..Default::default()
                     };
                     let shapes = paint_execution_marks(&marks, 50.0);
                     if !trades {
@@ -5257,6 +5258,48 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn trade_links_and_average_price_hide_on_their_own() {
+        use opentern_engine::{Broker, OrderKind};
+        let bar = execution_marks_bar();
+        let mut broker = Broker::new(Default::default());
+        execution_marks_order(&mut broker, "E", OrderKind::Entry, true, 3.0, "");
+        broker.open_bar(0, &bar);
+        execution_marks_order(&mut broker, "E", OrderKind::Close, false, 1.25, "Reduce");
+        broker.open_bar(1, &bar);
+        let mut marks = crate::strategy::marks(&broker);
+        assert_eq!(marks.links.len(), 1);
+        assert!(marks.position.is_some());
+        marks.style.trades = false;
+        let lines = |links, average| {
+            let mut m = marks.clone();
+            m.style.links = links;
+            m.style.average = average;
+            paint_execution_marks(&m, 50.0)
+        };
+        let both = lines(true, true);
+        let link = lines(true, false);
+        let average = lines(false, true);
+        assert!(lines(false, false).is_empty());
+        assert!(!link.is_empty() && !average.is_empty());
+        assert_eq!(link.len() + average.len(), both.len());
+        // The average line spans the chart; the link stays between its bars.
+        let wide = |s: &[egui::Shape]| {
+            let r = s.iter().fold(Rect::NOTHING, |r, s| r.union(s.visual_bounding_rect()));
+            r.width() > 250.0
+        };
+        assert!(wide(&average) && !wide(&link));
+        // Trade marks don't depend on either.
+        marks.style.trades = true;
+        let heads = |links, average| {
+            let mut m = marks.clone();
+            m.style.links = links;
+            m.style.average = average;
+            execution_mark_heads(&paint_execution_marks(&m, 50.0)).len()
+        };
+        assert_eq!(heads(false, false), heads(true, true));
     }
 
     fn study(source: &str) -> (StudyView, Vec<Bar>) {
