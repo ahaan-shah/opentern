@@ -5692,6 +5692,24 @@ fill(a, b, top_value=high, bottom_value=low, top_color=color.red, bottom_color=c
         assert!(!s.plot_shown(2, Display::STATUS_LINE) && !s.plot_shown(3, Display::DATA_WINDOW));
     }
 
+    /// TradingView's RSI fades its gradients to a clear colour, against a
+    /// hidden, uneditable midline (issue #63): both are drawn.
+    #[test]
+    fn gradients_that_fade_to_clear_are_drawn() {
+        let (s, bars) = study(
+            r#"//@version=6
+indicator("RSI fills")
+p = plot(close)
+mid = plot(12, color=na, editable=false, display=display.none)
+fill(p, mid, 16, 12, top_color=color.new(color.green, 0), bottom_color=color.new(color.green, 100))
+fill(p, mid, 12, 0, top_color=color.new(color.red, 100), bottom_color=color.new(color.red, 0))
+"#,
+        );
+        let meshes = fill_mesh(&s, &bars);
+        assert_eq!(meshes.len(), 2);
+        assert!(meshes.iter().all(|m| !m.is_empty()), "{meshes:?}");
+    }
+
     #[test]
     fn fills_follow_fillgaps_and_show_last() {
         let source = |extra: &str| {
