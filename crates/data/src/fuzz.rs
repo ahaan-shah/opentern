@@ -137,6 +137,33 @@ mod tests {
                 let _ = crate::kraken::parse_ws(v);
             },
         );
+        json_target(
+            "bitfinex candles",
+            json!([
+                [1700000060000i64, 10, 12, 13, 9, 2.5],
+                [1700000000000i64, 8, 10, 11, 7, 1]
+            ]),
+            |v| {
+                let _ = crate::bitfinex::parse_candles(v);
+            },
+        );
+        json_target(
+            "bitfinex trade",
+            json!([7, "te", [1, 1700000060000i64, -0.5, 50100]]),
+            |v| {
+                let _ = crate::bitfinex::parse_trade(v);
+            },
+        );
+        json_target("gemini candles", json!([[1700000060000i64, 10, 13, 9, 12, 2.5]]), |v| {
+            let _ = crate::gemini::parse_candles(v);
+        });
+        json_target(
+            "gemini trade",
+            json!({"type": "trade", "price": "101", "quantity": "0.3", "side": "buy", "timestamp": 5}),
+            |v| {
+                let _ = crate::gemini::parse_trade(v);
+            },
+        );
     }
 
     #[test]

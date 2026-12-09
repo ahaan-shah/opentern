@@ -70,6 +70,11 @@ refers to a section of `docs/design.md`.
   (`tr`, `trf!`; `nt!`/`msg!` when stored) and update the catalogs. English is the key;
   user's names, scripts, tickers and everything the agent reads stay as they are.
   Read `docs/notes/i18n.md` first.
+- **No aggregated or index prices built from exchanges' data** (like
+  `CRYPTO:BTCUSD`; the maintainer, 9 Dec 2026): Coinbase's, Gemini's and
+  Bitfinex's terms ban using their data in an index. Built and shelved; the
+  design and code are in the git-ignored `shelved/aggregate/`. Coinbase stays
+  as a normal exchange (their call).
 - **Every standard TradingView built-in ships by default**, plus licence-checked
   open-source community scripts. They're ported from Pine to Rust with exact numerical
   parity (§6a).
@@ -207,7 +212,7 @@ Key decisions:
 | Crate | What it owns |
 |---|---|
 | `opentern-core` | `Bar`, `Timeframe`, `Symbol`, `starter_watchlist()`, SQLite workspace (`db.rs` migrations: v1 settings, v2 layouts/templates/indicator_defaults/favorites, v3 drawings/watchlists), `Store` (named layouts, templates, drawings per symbol, watchlists, `value`/`set_value` for app keys like `layout_id`), self-updater, `transfer.rs` (export files, import), `handoff.rs` (device to device by code), `nearby.rs` (paired nearby devices, no code) |
-| `opentern-data` | `Hub`, `overview.rs` (market overview boards), providers `binance.rs`, `yahoo.rs`, `demo.rs`, **`expr.rs` (symbol maths: `BTCUSDT/ETHUSDT`, `(A + B)/2`; legs joined on time; quotes derived from legs)**, `cache.rs`, `resample.rs`, `book/` (live order books and trades for the Order flow panel) |
+| `opentern-data` | `Hub`, `overview.rs` (market overview boards), providers `binance.rs`, `yahoo.rs`, `demo.rs`, `bitfinex.rs` and `gemini.rs` (live bars built from trades; `docs/notes/data.md`), **`expr.rs` (symbol maths: `BTCUSDT/ETHUSDT`, `(A + B)/2`; legs joined on time; quotes derived from legs)**, `cache.rs`, `resample.rs`, `book/` (live order books and trades for the Order flow panel) |
 | `opentern-series` | `ta.rs` (Pine-exact primitives; highest/lowest use a monotonic queue), `study.rs` (`Instance` with built-in, `with_factory` (Pine) and `external` (Python) modes; `Out`/`Output` with palette colours plus `raw` colours, `bg`, `bar`; `PlotStyle::Shape` + `ShapeSpec`; `InputKind::Text`), `builtins/` (62 indicators) |
 | `opentern-script` | **Luau / JavaScript / TypeScript (Phase 13)**: `host.rs` (all semantics: declarations → `Decl`/`Meta`, `HostState` per-bar runtime with `ta.*` by call order, plots, `state` snapshots, strategy → `opentern_engine::Broker`), `inproc.rs` (`Lang`/`Vm` traits, `compile` = load + 60-bar dry run to find plots, `ScriptStudy`), `luau.rs` (mlua, Luau vendored), `js.rs` (rquickjs; TS via `swc_ts_fast_strip`, types blanked so lines match). Python host: SDK embedded from `python/opentern/` and unpacked to `<workspace>/python`; one worker process per script (`_runner.py`, JSON lines); reload on file change; errors and prints returned |
 | `opentern-engine` | `quant/` (Phase 12: `optimize.rs` grid/random/Bayesian + heatmap, `gp.rs` Gaussian process + expected improvement, `walkforward.rs`, `montecarlo.rs`, `portfolio.rs`, `export.rs` CSV; all take a `run(values, bars) -> Broker` closure so any in-process language works; seeded and deterministic), `broker.rs` (TradingView-style emulator: next-open market fills, intrabar O→H→L→C / O→L→H→C path for stops/limits, gaps, reversals, pyramiding, brackets and tick exits, commission, slippage, qty types, process_orders_on_close, run-up/drawdown per trade, equity incl. intrabar) and `report.rs` (Strategy Report metrics) |

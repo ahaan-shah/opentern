@@ -852,6 +852,10 @@ msgstr "Биды, добавленные (+) или снятые (−) за по
 msgid "Binance has no {0} bars"
 msgstr "У Binance нет баров {0}"
 
+#, message
+msgid "Bitfinex has no {0} bars"
+msgstr "У Bitfinex нет баров {0}"
+
 msgid "Black Consciousness Day"
 msgstr "День чёрного самосознания"
 
@@ -2580,6 +2584,10 @@ msgstr "Инструменты Ганна и Фибоначчи"
 
 msgid "Gateway URL"
 msgstr "URL шлюза"
+
+#, message
+msgid "Gemini has no {0} bars"
+msgstr "У Gemini нет баров {0}"
 
 msgid "General"
 msgstr "Общие"

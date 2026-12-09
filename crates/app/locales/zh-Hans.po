@@ -852,6 +852,10 @@ msgstr "最近{win}内新增 (+) 或撤销 (−) 的买单"
 msgid "Binance has no {0} bars"
 msgstr "Binance 没有 {0} K 线"
 
+#, message
+msgid "Bitfinex has no {0} bars"
+msgstr "Bitfinex 没有 {0} K 线"
+
 msgid "Black Consciousness Day"
 msgstr "黑人觉醒日"
 
@@ -2580,6 +2584,10 @@ msgstr "江恩与斐波那契工具"
 
 msgid "Gateway URL"
 msgstr "网关 URL"
+
+#, message
+msgid "Gemini has no {0} bars"
+msgstr "Gemini 没有 {0} K 线"
 
 msgid "General"
 msgstr "常规"

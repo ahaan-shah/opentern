@@ -852,6 +852,10 @@ msgstr "पिछले {win} में जोड़ी (+) या हटाई 
 msgid "Binance has no {0} bars"
 msgstr "Binance के पास {0} बार नहीं हैं"
 
+#, message
+msgid "Bitfinex has no {0} bars"
+msgstr "Bitfinex के पास {0} बार नहीं हैं"
+
 msgid "Black Consciousness Day"
 msgstr "अश्वेत चेतना दिवस"
 
@@ -2580,6 +2584,10 @@ msgstr "गैन और फ़िबोनाची टूल"
 
 msgid "Gateway URL"
 msgstr "गेटवे URL"
+
+#, message
+msgid "Gemini has no {0} bars"
+msgstr "Gemini के पास {0} बार नहीं हैं"
 
 msgid "General"
 msgstr "सामान्य"

@@ -209,7 +209,9 @@ impl Market {
             // to Friday evening New York, like forex.
             // So do the stock index ones (E-minis).
             "COMEX" | "NYMEX" | "CBOT" | "CME" | "CME_MINI" | "CBOT_MINI" | "ICEUS" | "ICEEUR" => Market::Forex,
-            "BINANCE" | "BYBIT" | "OKX" | "COINBASE" | "KRAKEN" | "HYPERLIQUID" => Market::Crypto,
+            "BINANCE" | "BYBIT" | "OKX" | "COINBASE" | "KRAKEN" | "BITFINEX" | "GEMINI" | "HYPERLIQUID" => {
+                Market::Crypto
+            }
             // IBKR:AAPL: a US stock, smart-routed (`opentern_data::ibkr`).
             "IBKR" if matches!(kind, AssetKind::Stock | AssetKind::Fund) => Market::Us,
             _ => match kind {

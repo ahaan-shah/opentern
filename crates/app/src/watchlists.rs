@@ -379,6 +379,8 @@ impl App {
                     "COINBASE" => "Coinbase",
                     "BYBIT" => "Bybit",
                     "KRAKEN" => "Kraken",
+                    "BITFINEX" => "Bitfinex",
+                    "GEMINI" => "Gemini",
                     "HYPERLIQUID" => "Hyperliquid",
                     e => e,
                 };

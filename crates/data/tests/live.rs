@@ -359,12 +359,42 @@ fn crypto_exchanges_history() {
     let latest = k.latest(&s, tf, 400).unwrap();
     assert!(latest.len() >= 300 && latest.windows(2).all(|w| w[0].time < w[1].time));
     println!("KRAKEN: {} hourly", latest.len());
+    provider_checks(
+        &opentern_data::bitfinex::Bitfinex::default(),
+        &crypto("BITFINEX:BTCUSD"),
+    );
+    provider_checks(
+        &opentern_data::bitfinex::Bitfinex::default(),
+        &crypto("BITFINEX:AAVEUSDT"),
+    );
+    // Gemini, too, keeps only its latest bars.
+    let g = opentern_data::gemini::Gemini::default();
+    let s = crypto("GEMINI:BTCUSD");
+    let latest = g.latest(&s, tf, 400).unwrap();
+    assert!(latest.len() >= 300 && latest.windows(2).all(|w| w[0].time < w[1].time));
+    assert!(
+        latest.iter().all(|b| b.time % 3_600_000 == 0),
+        "GEMINI: off the hour grid"
+    );
+    let daily = g.latest(&s, Timeframe::parse("1D").unwrap(), 30).unwrap();
+    assert!(
+        daily.iter().all(|b| b.time % 86_400_000 == 0),
+        "GEMINI: days not at UTC midnight"
+    );
+    println!("GEMINI: {} hourly, {} daily", latest.len(), daily.len());
 }
 
 #[test]
 #[ignore]
 fn crypto_exchanges_stream_through_the_hub() {
-    for id in ["BYBIT:BTCUSDT", "OKX:BTCUSDT", "COINBASE:BTCUSD", "KRAKEN:BTCUSD"] {
+    for id in [
+        "BYBIT:BTCUSDT",
+        "OKX:BTCUSDT",
+        "COINBASE:BTCUSD",
+        "KRAKEN:BTCUSD",
+        "BITFINEX:BTCUSD",
+        "GEMINI:BTCUSD",
+    ] {
         open(crypto(id), "1m", true);
     }
 }
@@ -379,6 +409,8 @@ fn crypto_symbol_lists() {
         ("okx", Okx::default().symbols()),
         ("coinbase", Coinbase::default().symbols()),
         ("kraken", Kraken::default().symbols()),
+        ("bitfinex", opentern_data::bitfinex::Bitfinex::default().symbols()),
+        ("gemini", opentern_data::gemini::Gemini::default().symbols()),
     ] {
         let list = list.unwrap_or_else(|e| panic!("{name}: {e}"));
         println!("{name}: {} symbols", list.len());
@@ -542,6 +574,8 @@ fn order_books_stay_in_sync() {
             "OKX:BTCUSDT",
             "COINBASE:BTCUSD",
             "KRAKEN:BTCUSD",
+            "BITFINEX:BTCUSD",
+            "GEMINI:BTCUSD",
             "HYPERLIQUID:BTCUSDC.P",
         ]
         .map(String::from)
@@ -928,7 +962,14 @@ fn yahoo_quotes_are_batched_shared_and_live() {
 fn other_exchanges_quote_live() {
     let dir = tempfile::tempdir().unwrap();
     let hub = Hub::start(dir.path().to_path_buf(), false, Arc::new(|| {}));
-    let ids = ["BYBIT:BTCUSDT", "OKX:BTCUSDT", "COINBASE:BTCUSD", "KRAKEN:BTCUSD"];
+    let ids = [
+        "BYBIT:BTCUSDT",
+        "OKX:BTCUSDT",
+        "COINBASE:BTCUSD",
+        "KRAKEN:BTCUSD",
+        "BITFINEX:BTCUSD",
+        "GEMINI:BTCUSD",
+    ];
     let symbols: Vec<Symbol> = ids.iter().copied().map(crypto).collect();
     hub.send(Request::Quotes { symbols });
     let mut seen: std::collections::HashMap<String, Vec<f64>> = Default::default();
@@ -1543,4 +1584,32 @@ fn oanda_instruments_and_an_hkd_index() {
         .latest(&idx, Timeframe::parse("1D").unwrap(), 2)
         .expect("HK33_HKD candles");
     assert!(!bars.is_empty());
+}
+
+#[test]
+#[ignore]
+fn bitfinex_and_gemini_lists() {
+    let t = Instant::now();
+    let b = opentern_data::bitfinex::Bitfinex::default().symbols().unwrap();
+    println!("bitfinex: {} in {:.1}s", b.len(), t.elapsed().as_secs_f64());
+    for id in [
+        "BITFINEX:BTCUSD",
+        "BITFINEX:BTCUSDT",
+        "BITFINEX:AAVEUSD",
+        "BITFINEX:ETHBTC",
+    ] {
+        let s = b.iter().find(|s| s.id == id).unwrap_or_else(|| panic!("{id} missing"));
+        println!("  {} {:?} {} tick {}", s.id, s.description, s.currency, s.tick_size);
+    }
+    let t = Instant::now();
+    let g = opentern_data::gemini::Gemini::default().symbols().unwrap();
+    println!("gemini: {} in {:.1}s", g.len(), t.elapsed().as_secs_f64());
+    for id in ["GEMINI:BTCUSD", "GEMINI:ETHUSD", "GEMINI:SOLUSD"] {
+        let s = g.iter().find(|s| s.id == id).unwrap_or_else(|| panic!("{id} missing"));
+        println!("  {} {:?} {} tick {}", s.id, s.description, s.currency, s.tick_size);
+    }
+    let mut quotes: Vec<&str> = g.iter().map(|s| s.currency.as_str()).collect();
+    quotes.sort();
+    quotes.dedup();
+    println!("gemini quotes: {quotes:?}");
 }

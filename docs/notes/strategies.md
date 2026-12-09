@@ -195,6 +195,12 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
     Coinbase's REST book every 20 s.
   - **OKX perpetuals** have a book (Dec 2026): contracts × the
     instrument's `ctVal` (`venues::Okx::swap`).
+  - **Bitfinex and Gemini** (Dec 2026; rules at the top of `venues.rs`):
+    Bitfinex's top 250 levels with its CRC32 checksum (numbers as
+    JavaScript writes them, `js_number`), aggressor from the trade amount's
+    sign; Gemini's whole book, no sequence or checksum, so a crossed book
+    restarts it. 60 s live: 0 resyncs; trades that fit the book: Bitfinex
+    all, Gemini ~76%.
   - The agent reads it with `order_flow` (`docs/notes/agents.md`).
 
 - **Bar magnifier** (`use_bar_magnifier`, issue #51, Dec 2026; or Properties →

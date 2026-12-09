@@ -691,6 +691,8 @@ pub(crate) fn provider_for(sym: &Symbol, demo: bool) -> Arc<dyn Provider> {
         "OKX" => Arc::new(crate::okx::Okx::default()),
         "COINBASE" => Arc::new(crate::coinbase::Coinbase::default()),
         "KRAKEN" => Arc::new(crate::kraken::Kraken::default()),
+        "BITFINEX" => Arc::new(crate::bitfinex::Bitfinex::default()),
+        "GEMINI" => Arc::new(crate::gemini::Gemini::default()),
         "HYPERLIQUID" => Arc::new(crate::hyperliquid::Hyperliquid::default()),
         "OANDA" => match &c.oanda {
             Some((token, account, live)) => Arc::new(crate::oanda::Oanda::new(token, account, *live)),
@@ -721,13 +723,15 @@ fn listed_source(exchange: &str) -> Option<&'static str> {
         "OKX" => "okx",
         "COINBASE" => "coinbase",
         "KRAKEN" => "kraken",
+        "BITFINEX" => "bitfinex",
+        "GEMINI" => "gemini",
         _ => return None,
     })
 }
 
 /// Where a crypto pair carries on when its exchange stopped trading it:
 /// the same coin on the best other exchange (USDT/USD first; Binance,
-/// Coinbase, Bybit, OKX, Kraken). None while it still trades, when the
+/// Coinbase, Bybit, OKX, Kraken, Bitfinex, Gemini). None while it still trades, when the
 /// exchange's list isn't in yet, or when no exchange has the coin.
 pub fn successor(known: &[Symbol], sym: &Symbol) -> Option<Symbol> {
     // Perpetuals carry on as perpetuals or not at all (no spot stand-in).
@@ -841,7 +845,8 @@ fn day_starts(sym: &Symbol) -> resample::Day {
 fn yahoo_routed(sym: &Symbol) -> bool {
     let c = creds().read().unwrap_or_else(|e| e.into_inner());
     match sym.exchange() {
-        "BINANCE" | "BYBIT" | "OKX" | "COINBASE" | "KRAKEN" | "HYPERLIQUID" | "OANDA" | "IBKR" | "NYFED" => false,
+        "BINANCE" | "BYBIT" | "OKX" | "COINBASE" | "KRAKEN" | "BITFINEX" | "GEMINI" | "HYPERLIQUID" | "OANDA"
+        | "IBKR" | "NYFED" => false,
         "NASDAQ" | "NYSE" | "AMEX" => c.alpaca.is_none(),
         "NSE" | "BSE" => c.upstox.is_none(),
         _ => true,
@@ -852,8 +857,10 @@ fn yahoo_routed(sym: &Symbol) -> bool {
 /// take many connections, so each watched pair gets its own (Binance's
 /// pairs share one combined stream instead).
 fn streams_quotes(sym: &Symbol) -> bool {
-    matches!(sym.exchange(), "BYBIT" | "OKX" | "COINBASE" | "KRAKEN" | "HYPERLIQUID")
-        || (sym.exchange() == "BINANCE" && crate::binance::is_perp(sym))
+    matches!(
+        sym.exchange(),
+        "BYBIT" | "OKX" | "COINBASE" | "KRAKEN" | "BITFINEX" | "GEMINI" | "HYPERLIQUID"
+    ) || (sym.exchange() == "BINANCE" && crate::binance::is_perp(sym))
 }
 
 /// A pair's live price and previous daily close, from the exchange's own
@@ -1035,7 +1042,9 @@ fn exchange_rank(ex: &str) -> u32 {
         "BYBIT" => 3,
         "OKX" => 4,
         "KRAKEN" => 5,
-        "HYPERLIQUID" => 6,
+        "BITFINEX" => 6,
+        "GEMINI" => 7,
+        "HYPERLIQUID" => 8,
         _ => 9,
     }
 }
@@ -1676,7 +1685,8 @@ fn quote_worker(symbols: Vec<Symbol>, demo: bool, cmds: Receiver<Cmd>, out: Out)
         let (tx, stopped) = (tx.clone(), stopped.clone());
         spawn_named("quote-binance", move || binance_quotes(&pairs, &tx, &stopped));
     }
-    // Bybit, OKX, Coinbase, Kraken and Hyperliquid pairs, and Binance
+    // Bybit, OKX, Coinbase, Kraken, Bitfinex, Gemini and Hyperliquid
+    // pairs, and Binance
     // perpetuals: a stream each.
     let mut pair_streams = PairStreams::default();
     for s in others.iter().filter(|s| streams_quotes(s)) {

@@ -852,6 +852,10 @@ msgstr "Ofertas de compra adicionadas (+) ou retiradas (−) nos últimos {win}"
 msgid "Binance has no {0} bars"
 msgstr "Binance não tem barras de {0}"
 
+#, message
+msgid "Bitfinex has no {0} bars"
+msgstr "Bitfinex não tem barras de {0}"
+
 msgid "Black Consciousness Day"
 msgstr "Dia da Consciência Negra"
 
@@ -2580,6 +2584,10 @@ msgstr "Ferramentas de Gann e Fibonacci"
 
 msgid "Gateway URL"
 msgstr "URL do gateway"
+
+#, message
+msgid "Gemini has no {0} bars"
+msgstr "Gemini não tem barras de {0}"
 
 msgid "General"
 msgstr "Geral"

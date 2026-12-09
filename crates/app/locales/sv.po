@@ -852,6 +852,10 @@ msgstr "Köpbud tillagda (+) eller borttagna (−) de senaste {win}"
 msgid "Binance has no {0} bars"
 msgstr "Binance har inga {0}-staplar"
 
+#, message
+msgid "Bitfinex has no {0} bars"
+msgstr "Bitfinex har inga {0}-staplar"
+
 msgid "Black Consciousness Day"
 msgstr "Svarta medvetandets dag"
 
@@ -2580,6 +2584,10 @@ msgstr "Gann- och Fibonacciverktyg"
 
 msgid "Gateway URL"
 msgstr "Gateway-URL"
+
+#, message
+msgid "Gemini has no {0} bars"
+msgstr "Gemini har inga {0}-staplar"
 
 msgid "General"
 msgstr "Allmänt"

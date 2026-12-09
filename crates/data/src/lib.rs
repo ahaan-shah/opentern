@@ -4,6 +4,7 @@
 
 pub mod alpaca;
 pub mod binance;
+pub mod bitfinex;
 pub mod book;
 pub mod builder;
 pub mod bybit;
@@ -18,6 +19,7 @@ pub mod feeds;
 pub mod fundamentals;
 #[cfg(test)]
 mod fuzz;
+pub mod gemini;
 pub mod hub;
 pub mod hyperliquid;
 pub mod ibkr;

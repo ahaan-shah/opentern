@@ -400,3 +400,90 @@ fn coinbase_sides_compared() {
         b.len()
     );
 }
+
+#[test]
+fn bitfinex_book_trades_and_checksum() {
+    let mut s = st();
+    let mut b = Bitfinex::new("tBTCUSD".into());
+    let ok = |b: &mut Bitfinex, s: &mut State, v: serde_json::Value| b.on_value(&v, s).unwrap();
+    ok(
+        &mut b,
+        &mut s,
+        serde_json::json!({"event":"subscribed","channel":"book","chanId":5}),
+    );
+    ok(
+        &mut b,
+        &mut s,
+        serde_json::json!({"event":"subscribed","channel":"trades","chanId":6}),
+    );
+    ok(
+        &mut b,
+        &mut s,
+        serde_json::json!([
+            5,
+            [
+                [100.5, 1, 2.0],
+                [100.0, 2, 0.0000004],
+                [101.0, 1, -1.5],
+                [102.0, 1, -3.0]
+            ]
+        ]),
+    );
+    assert_eq!(s.status, Status::Live);
+    assert_eq!(s.bids.get(&100.0f64.to_bits()), Some(&0.0000004));
+    assert_eq!(s.asks.get(&101.0f64.to_bits()), Some(&1.5));
+    // The snapshot isn't a change.
+    assert!(s.snapshot().slices.last().unwrap().book.is_empty());
+    // count 0 removes; the amount's sign says the side.
+    ok(&mut b, &mut s, serde_json::json!([5, [102.0, 0, -1]]));
+    ok(&mut b, &mut s, serde_json::json!([5, [100.5, 1, 2.5]]));
+    assert!(!s.asks.contains_key(&102.0f64.to_bits()));
+    // Interleaved, asks negative, tiny amounts as JavaScript writes them.
+    let want = crc32fast::hash(b"100.5:2.5:101:-1.5:100:4e-7") as i32 as i64;
+    assert!(matches!(
+        ok(&mut b, &mut s, serde_json::json!([5, "cs", want])),
+        Flow::Ok
+    ));
+    assert!(matches!(
+        ok(&mut b, &mut s, serde_json::json!([5, "cs", want + 1])),
+        Flow::Resync(_)
+    ));
+    // A taker buy (positive amount), then a sell.
+    let now = jiff::Timestamp::now().as_millisecond();
+    ok(&mut b, &mut s, serde_json::json!([6, "te", [1, now, 0.25, 101.0]]));
+    ok(&mut b, &mut s, serde_json::json!([6, "te", [2, now, -0.5, 100.5]]));
+    let snap = s.snapshot();
+    assert_eq!(snap.traded[&101f64.to_bits()].bought, 0.25);
+    assert_eq!(snap.traded[&100.5f64.to_bits()].sold, 0.5);
+    // A restart notice starts again.
+    assert!(matches!(
+        ok(&mut b, &mut s, serde_json::json!({"event":"info","code":20051})),
+        Flow::Resync(_)
+    ));
+    assert_eq!(js_number(50653.0), "50653");
+    assert_eq!(js_number(-0.0099112), "-0.0099112");
+    assert_eq!(js_number(1.2e-7), "1.2e-7");
+}
+
+#[test]
+fn gemini_book_trades_and_crossing() {
+    let mut s = st();
+    let mut g = Gemini::for_test("BTCUSD");
+    let now = jiff::Timestamp::now().as_millisecond();
+    let first = serde_json::json!({"type":"l2_updates","symbol":"BTCUSD","changes":[
+        ["buy","100.5","2"],["buy","100","1"],["sell","101","1.5"]],
+        "trades":[{"type":"trade","symbol":"BTCUSD","price":"100.7","quantity":"0.1","side":"buy","timestamp": now - 60_000}]});
+    g.on_value(&first, &mut s).unwrap();
+    assert_eq!(s.status, Status::Live);
+    assert_eq!((s.bids.len(), s.asks.len()), (2, 1));
+    assert!(s.snapshot().slices.last().unwrap().book.is_empty());
+    assert_eq!(s.snapshot().last.map(|t| t.price), Some(100.7));
+    let upd = serde_json::json!({"type":"l2_updates","symbol":"BTCUSD","changes":[["buy","100","0.0"]]});
+    g.on_value(&upd, &mut s).unwrap();
+    assert!(!s.bids.contains_key(&100f64.to_bits()));
+    let t = serde_json::json!({"type":"trade","symbol":"BTCUSD","price":"101","quantity":"0.3","side":"buy","timestamp": now});
+    g.on_value(&t, &mut s).unwrap();
+    assert_eq!(s.snapshot().traded[&101f64.to_bits()].bought, 0.3);
+    let cross = serde_json::json!({"type":"l2_updates","symbol":"BTCUSD","changes":[["buy","101.5","1"]]});
+    assert!(matches!(g.on_value(&cross, &mut s).unwrap(), Flow::Resync(_)));
+}

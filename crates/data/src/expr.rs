@@ -310,7 +310,7 @@ pub fn guess_currency(id: &str) -> String {
         "AMEX" | "NASDAQ" | "NYSE" | "ARCA" | "BATS" | "CBOE" | "COMEX" | "NYMEX" | "CBOT" | "CME" | "CME_MINI"
         | "CBOT_MINI" => "USD".into(),
         "FX" | "OANDA" if t.replace('_', "").len() == 6 => t.replace('_', "")[3..].to_string(),
-        "BINANCE" | "BYBIT" | "OKX" | "COINBASE" | "KRAKEN" | "HYPERLIQUID" => {
+        "BINANCE" | "BYBIT" | "OKX" | "COINBASE" | "KRAKEN" | "BITFINEX" | "GEMINI" | "HYPERLIQUID" => {
             let t = t.replace(['-', '/'], "");
             crate::provider::split_pair(&t)
                 .map(|(_, q)| q.to_string())

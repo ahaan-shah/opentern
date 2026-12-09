@@ -18,3 +18,6 @@ PR-handling.md
 
 # Product video project (local only; see video/README.md)
 /video/
+
+# Shelved features kept for later (not shipped; see each folder's README).
+/shelved/

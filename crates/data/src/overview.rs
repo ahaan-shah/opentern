@@ -1194,6 +1194,8 @@ pub(crate) fn crypto_pairs(known: &[Symbol]) -> HashMap<String, Symbol> {
             "BYBIT" => 2,
             "OKX" => 3,
             "KRAKEN" => 4,
+            "BITFINEX" => 5,
+            "GEMINI" => 6,
             _ => 9,
         };
         let q = match s.currency.as_str() {

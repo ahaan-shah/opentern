@@ -852,6 +852,10 @@ msgstr "直近{win}に追加 (+) または取り消し (−) された買い注�
 msgid "Binance has no {0} bars"
 msgstr "Binanceに{0}足はありません"
 
+#, message
+msgid "Bitfinex has no {0} bars"
+msgstr "Bitfinexに{0}足はありません"
+
 msgid "Black Consciousness Day"
 msgstr "黒人意識の日"
 
@@ -2580,6 +2584,10 @@ msgstr "ギャンとフィボナッチツール"
 
 msgid "Gateway URL"
 msgstr "ゲートウェイURL"
+
+#, message
+msgid "Gemini has no {0} bars"
+msgstr "Geminiに{0}足はありません"
 
 msgid "General"
 msgstr "一般"

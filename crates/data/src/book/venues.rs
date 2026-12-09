@@ -19,6 +19,15 @@
 //!   the taker's.
 //! - Hyperliquid: the top levels sent whole every block. Aggressor: `side`
 //!   ("Side is aggressing side for trades": B buy, A sell).
+//! - Bitfinex (v2): a snapshot of the top 250 price levels, then updates
+//!   (`count` 0 removes; `amount` > 0 a bid, < 0 an ask); with the
+//!   checksum flag a CRC32 (signed) of the top 25 bids and asks,
+//!   interleaved, each "price:amount" as sent (asks' amounts negative),
+//!   comes every few seconds. Aggressor: the `te` trade's `amount` sign
+//!   (positive a buy).
+//! - Gemini (v2 market data): the whole book first, then changes;
+//!   no sequence or checksum, so a crossed book (best bid at or over the
+//!   best ask) restarts it. Aggressor: `side`, the taker's.
 
 use super::{Flow, Side, State, Trade, Unsupported, Venue};
 use crate::provider::{self, Error, Result, num};
@@ -58,6 +67,11 @@ pub(crate) fn for_symbol(sym: &Symbol) -> std::result::Result<Box<dyn Venue>, Un
                 decimals: None,
             })
         }
+        "BITFINEX" => Box::new(Bitfinex::new(crate::bitfinex::symbol(sym))),
+        "GEMINI" => Box::new(Gemini {
+            pair: crate::gemini::pair(sym),
+            have: false,
+        }),
         "HYPERLIQUID" => Box::new(Hyperliquid {
             coin: crate::hyperliquid::coin(sym),
             have: false,
@@ -752,6 +766,264 @@ impl Venue for Kraken {
 
     fn ping(&self) -> Option<(&'static str, Duration)> {
         Some((r#"{"method":"ping"}"#, Duration::from_secs(30)))
+    }
+}
+
+// --------------------------------------------------------------- Bitfinex
+
+pub(crate) struct Bitfinex {
+    symbol: String,
+    book: Option<i64>,
+    trades: Option<i64>,
+}
+
+impl Bitfinex {
+    pub(crate) fn new(symbol: String) -> Bitfinex {
+        Bitfinex {
+            symbol,
+            book: None,
+            trades: None,
+        }
+    }
+}
+
+/// A number as Bitfinex's checksum writes it (JavaScript's): the shortest
+/// text that reads back the same, exponent form below 1e-6.
+pub(crate) fn js_number(x: f64) -> String {
+    if x != 0.0 && x.abs() < 1e-6 {
+        format!("{x:e}")
+    } else {
+        format!("{x}")
+    }
+}
+
+/// Bitfinex's checksum: the top 25 bids (highest first) and asks (lowest
+/// first) interleaved, "price:amount" each, asks' amounts negative.
+pub(crate) fn bitfinex_checksum(st: &State) -> i32 {
+    let bids: Vec<_> = st.bids.iter().rev().take(25).collect();
+    let asks: Vec<_> = st.asks.iter().take(25).collect();
+    let mut parts = Vec::with_capacity(100);
+    for i in 0..25 {
+        if let Some((k, q)) = bids.get(i) {
+            parts.push(js_number(super::price_of(**k)));
+            parts.push(js_number(**q));
+        }
+        if let Some((k, q)) = asks.get(i) {
+            parts.push(js_number(super::price_of(**k)));
+            parts.push(js_number(-**q));
+        }
+    }
+    crc32fast::hash(parts.join(":").as_bytes()) as i32
+}
+
+impl Bitfinex {
+    fn level(&self, r: &serde_json::Value, st: &mut State) {
+        let (Some(p), Some(c), Some(a)) = (num(&r[0]), num(&r[1]), num(&r[2])) else {
+            return;
+        };
+        st.set(a > 0.0, p, if c == 0.0 { 0.0 } else { a.abs() });
+    }
+
+    fn trade(r: &serde_json::Value, st: &mut State) {
+        let (Some(time), Some(amount), Some(price)) = (r[1].as_i64(), num(&r[2]), num(&r[3])) else {
+            return;
+        };
+        let side = if amount > 0.0 { Side::Buy } else { Side::Sell };
+        st.trade(Trade {
+            time,
+            price,
+            qty: amount.abs(),
+            side: Some(side),
+        });
+    }
+
+    pub(crate) fn on_value(&mut self, v: &serde_json::Value, st: &mut State) -> Result<Flow> {
+        if let Some(event) = v["event"].as_str() {
+            match event {
+                "subscribed" => {
+                    let id = v["chanId"].as_i64();
+                    match v["channel"].as_str() {
+                        Some("book") => self.book = id,
+                        Some("trades") => self.trades = id,
+                        _ => {}
+                    }
+                }
+                "error" => {
+                    return Err(Error::Bad(format!(
+                        "Bitfinex: {}",
+                        v["msg"].as_str().unwrap_or("error")
+                    )));
+                }
+                // 20051: the server restarts; 20060: maintenance starts.
+                "info" if matches!(v["code"].as_i64(), Some(20051 | 20060)) => {
+                    return Ok(Flow::Resync("server restarting"));
+                }
+                _ => {}
+            }
+            return Ok(Flow::Ok);
+        }
+        let Some(chan) = v.get(0).and_then(|c| c.as_i64()) else {
+            return Ok(Flow::Ok);
+        };
+        let body = &v[1];
+        if Some(chan) == self.book {
+            st.heard();
+            match body {
+                serde_json::Value::String(s) if s == "cs" => {
+                    if let Some(want) = v[2].as_i64()
+                        && st.status == super::Status::Live
+                        && bitfinex_checksum(st) as i64 != want
+                    {
+                        return Ok(Flow::Resync("checksum mismatch"));
+                    }
+                }
+                serde_json::Value::Array(rows) if rows.first().is_some_and(|r| r.is_array()) => {
+                    let (mut bids, mut asks) = (Vec::new(), Vec::new());
+                    for r in rows {
+                        if let (Some(p), Some(a)) = (num(&r[0]), num(&r[2])) {
+                            if a > 0.0 { &mut bids } else { &mut asks }.push((p, a.abs()));
+                        }
+                    }
+                    st.replace(&bids, &asks);
+                    st.live();
+                }
+                serde_json::Value::Array(_) => self.level(body, st),
+                _ => {}
+            }
+        } else if Some(chan) == self.trades {
+            match body {
+                serde_json::Value::String(s) if s == "te" => Self::trade(&v[2], st),
+                // The snapshot: recent trades (they only set the last price).
+                serde_json::Value::Array(rows) => {
+                    for r in rows.iter().rev() {
+                        Self::trade(r, st);
+                    }
+                }
+                _ => {}
+            }
+        }
+        Ok(Flow::Ok)
+    }
+}
+
+impl Venue for Bitfinex {
+    fn open(&mut self) -> Result<Sockets> {
+        (self.book, self.trades) = (None, None);
+        let (mut ws, tcp) = provider::websocket(crate::bitfinex::WS_HOST, 443, "/ws/2")?;
+        // 131072: send a checksum of the book every few seconds.
+        provider::send_text(&mut ws, r#"{"event":"conf","flags":131072}"#)?;
+        let book = serde_json::json!({"event": "subscribe", "channel": "book", "symbol": self.symbol, "prec": "P0", "freq": "F0", "len": "250"});
+        let trades = serde_json::json!({"event": "subscribe", "channel": "trades", "symbol": self.symbol});
+        provider::send_text(&mut ws, &book.to_string())?;
+        provider::send_text(&mut ws, &trades.to_string())?;
+        Ok(vec![(ws, tcp)])
+    }
+
+    fn on_text(&mut self, text: &str, st: &mut State) -> Result<Flow> {
+        match json(text) {
+            Some(v) => self.on_value(&v, st),
+            None => Ok(Flow::Ok),
+        }
+    }
+
+    fn ping(&self) -> Option<(&'static str, Duration)> {
+        Some((r#"{"event":"ping"}"#, Duration::from_secs(20)))
+    }
+}
+
+// ----------------------------------------------------------------- Gemini
+
+pub(crate) struct Gemini {
+    pair: String,
+    have: bool,
+}
+
+impl Gemini {
+    pub(crate) fn on_value(&mut self, v: &serde_json::Value, st: &mut State) -> Result<Flow> {
+        match v["type"].as_str() {
+            Some("l2_updates") => {
+                st.heard();
+                let rows: Vec<(bool, f64, f64)> = v["changes"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|c| Some((c[0].as_str()? == "buy", num(&c[1])?, num(&c[2])?)))
+                    .collect();
+                if !self.have {
+                    let (bids, asks): (Vec<_>, Vec<_>) = rows.iter().partition(|r| r.0);
+                    let levels = |side: Vec<&(bool, f64, f64)>| side.iter().map(|r| (r.1, r.2)).collect::<Vec<_>>();
+                    st.replace(&levels(bids), &levels(asks));
+                    self.have = true;
+                    st.live();
+                } else {
+                    for (bid, p, q) in rows {
+                        st.set(bid, p, q);
+                    }
+                }
+                // The first message carries the latest trades too.
+                for t in v["trades"].as_array().into_iter().flatten() {
+                    Self::trade(t, st);
+                }
+                if let (Some((b, _)), Some((a, _))) = (st.bids.last_key_value(), st.asks.first_key_value())
+                    && super::price_of(*b) >= super::price_of(*a)
+                {
+                    return Ok(Flow::Resync("crossed book"));
+                }
+            }
+            Some("trade") => Self::trade(v, st),
+            Some("heartbeat") => st.heard(),
+            _ if v["result"].as_str() == Some("error") => {
+                return Err(Error::Bad(format!(
+                    "Gemini: {}",
+                    v["message"].as_str().or(v["reason"].as_str()).unwrap_or("error")
+                )));
+            }
+            _ => {}
+        }
+        Ok(Flow::Ok)
+    }
+
+    fn trade(t: &serde_json::Value, st: &mut State) {
+        let side = match t["side"].as_str() {
+            Some("buy") => Some(Side::Buy),
+            Some("sell") => Some(Side::Sell),
+            _ => None,
+        };
+        let time = t["timestamp"].as_i64().unwrap_or_else(provider::now_ms);
+        if let (Some(price), Some(qty)) = (num(&t["price"]), num(&t["quantity"])) {
+            st.trade(Trade { time, price, qty, side });
+        }
+    }
+}
+
+#[cfg(test)]
+impl Gemini {
+    pub(crate) fn for_test(pair: &str) -> Gemini {
+        Gemini {
+            pair: pair.into(),
+            have: false,
+        }
+    }
+}
+
+impl Venue for Gemini {
+    fn open(&mut self) -> Result<Sockets> {
+        self.have = false;
+        let (mut ws, tcp) = provider::websocket(crate::gemini::WS_HOST, 443, "/v2/marketdata")?;
+        let sub = serde_json::json!({"type": "subscribe", "subscriptions": [{"name": "l2", "symbols": [self.pair]}]});
+        provider::send_text(&mut ws, &sub.to_string())?;
+        Ok(vec![(ws, tcp)])
+    }
+
+    fn on_text(&mut self, text: &str, st: &mut State) -> Result<Flow> {
+        match json(text) {
+            Some(v) => self.on_value(&v, st),
+            None => Ok(Flow::Ok),
+        }
+    }
+
+    fn ping(&self) -> Option<(&'static str, Duration)> {
+        None
     }
 }
 

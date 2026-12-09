@@ -76,6 +76,18 @@ pub(crate) const SOURCES: &[Source] = &[
         fetch: |_| crate::kraken::Kraken::default().symbols(),
     },
     Source {
+        name: "bitfinex",
+        coins: true,
+        key: public,
+        fetch: |_| crate::bitfinex::Bitfinex::default().symbols(),
+    },
+    Source {
+        name: "gemini",
+        coins: true,
+        key: public,
+        fetch: |_| crate::gemini::Gemini::default().symbols(),
+    },
+    Source {
         name: "binance_perp",
         coins: true,
         key: public,

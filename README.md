@@ -136,7 +136,8 @@ webhook, Telegram or email, and can keep running when Opentern is closed, even
 after a restart.
 
 **Markets.**
-- **Crypto:** Binance, Bybit, OKX, Coinbase and Kraken. Free, live and with deep history.
+- **Crypto:** Binance, Bybit, OKX, Coinbase, Kraken, Bitfinex and Gemini. Free and live,
+  most with deep history (Kraken and Gemini serve only their latest bars).
   Perpetual futures on Binance, Bybit, OKX and Hyperliquid too, with their funding
   rates, plus Hyperliquid's gold, oil, forex, index and stock perpetuals.
 - **Indices worldwide:** the S&P 500, Nasdaq, Dow, Nikkei 225, FTSE 100, DAX, CAC 40,

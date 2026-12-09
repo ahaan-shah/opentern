@@ -88,12 +88,14 @@ use AssetKind::{Commodity, Crypto, Forex, Fund, Stock};
 
 /// The exchanges the filter offers: id prefix, name, and the kinds they
 /// list. Indices and futures come from too many places to pick between.
-const VENUES: [(&str, &str, &[AssetKind]); 18] = [
+const VENUES: [(&str, &str, &[AssetKind]); 20] = [
     ("BINANCE", "Binance", &[Crypto]),
     ("BYBIT", "Bybit", &[Crypto]),
     ("OKX", "OKX", &[Crypto]),
     ("COINBASE", "Coinbase", &[Crypto]),
     ("KRAKEN", "Kraken", &[Crypto]),
+    ("BITFINEX", "Bitfinex", &[Crypto]),
+    ("GEMINI", "Gemini", &[Crypto]),
     ("HYPERLIQUID", "Hyperliquid", &[Crypto]),
     ("NASDAQ", "NASDAQ", &[Stock, Fund]),
     ("NYSE", "NYSE", &[Stock, Fund]),

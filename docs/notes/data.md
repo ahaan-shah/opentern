@@ -79,7 +79,8 @@ a pair with fewer.
 - Shared: `builder.rs` (`BarBuilder`: trades/prices → bars on the resampler's grid),
   `provider::{page_back, page_forward, ws_candles, get_json_with, split_pair, …}`,
   `creds.rs` (`Credentials`, `Debug` redacts). Routing in `hub::provider_for` by
-  exchange prefix: `BYBIT:`, `OKX:`, `COINBASE:`, `KRAKEN:`, `OANDA:`, `IBKR:`; US
+  exchange prefix: `BYBIT:`, `OKX:`, `COINBASE:`, `KRAKEN:`, `BITFINEX:`, `GEMINI:`,
+  `OANDA:`, `IBKR:`; US
   stocks → Alpaca and NSE/BSE → Upstox when their keys are set, else Yahoo. Changing
   credentials restarts open chart sessions. Quotes for non-Yahoo, non-Binance symbols
   come from two daily bars every 30 s.
@@ -92,8 +93,9 @@ a pair with fewer.
   changed, and once per run. A failed list waits 30 min. The key is compared in memory
   only, never stored, and a list fetched with a key changed meanwhile isn't saved. A
   list that lands re-answers the last typed search only if it was under a minute ago.
-  Sources: Binance/Bybit/OKX/Coinbase/Kraken spot, the perps, Hyperliquid, and OANDA.
-  Ties prefer Binance, Coinbase, Bybit, OKX, Kraken; `EXCHANGE:` narrows,
+  Sources: Binance/Bybit/OKX/Coinbase/Kraken/Bitfinex/Gemini spot, the perps,
+  Hyperliquid, and OANDA. Ties prefer Binance, Coinbase, Bybit, OKX, Kraken,
+  Bitfinex, Gemini; `EXCHANGE:` narrows,
   and `EXCHANGE:` alone lists that exchange (`hub::browse`: major coins first, up to 500).
 - **Key checks (`check.rs`, Dec 2026):** Settings → Data providers checks every keyed
   provider that has a key when the page opens and after Save (one cheap request each, in
@@ -484,7 +486,7 @@ a pair with fewer.
   Crypto hotlists rank by Binance's rolling 24 h change (only the price is
   shared there).
   Every charted symbol is in the quote subscription (not only US stocks).
-  Bybit/OKX/Coinbase/Kraken pairs get one stream thread each in the quote
+  Bybit/OKX/Coinbase/Kraken/Bitfinex/Gemini pairs get one stream thread each in the quote
   worker (`hub::stream_quote`, 1D bars, ≤ 1 update/s; `PairStreams` stops
   them with the worker). Keyed providers still use `daily_quote` every 30 s:
   Alpaca's free plan allows one websocket (the chart's), and Upstox/IBKR
@@ -683,3 +685,34 @@ a pair with fewer.
   `turnover`) so their history comes back with it. US stocks weren't
   dropped (Yahoo can't give old intraday bars again), so an Alpaca
   chart's older cached bars stay estimated.
+
+## Bitfinex and Gemini (Dec 2026)
+Added as plain exchanges after reading their terms (9 Dec 2026): both allow
+personal use and analysis, and storing and copying the data for it; neither
+may go into an index or benchmark (so no aggregated prices; AGENTS.md).
+Bitstamp was left out: its site terms forbid collecting its prices by
+automated means.
+- **Bitfinex** (`bitfinex.rs`): candles `[time, open, CLOSE, HIGH, LOW,
+  volume]`, newest first, 10,000 a request back to the listing; 30 candle
+  requests a minute (`PACE`, 2 s). Bitfinex says "UST" for USDT and writes
+  `tAAVE:USD` when a side isn't 3 letters: tickers say USDT, no colon
+  (`symbol`, `ticker_of`). Prices have 5 significant digits, so a pair's
+  tick comes from its last price (`tick_at`; the list uses `tickers`).
+  Live bars are built from the `trades` channel's `te` messages on the
+  forming bar from REST: its `candles` channel updated a daily bar none in
+  75 s.
+- **Gemini** (`gemini.rs`): candles are finished bars only (a minute shows
+  10–45 s after it ends, an hour or day once over), no paging (a day of 1m,
+  ~a year of 1D), and the candle stream sends one a minute. So the forming
+  bar is folded from its finished 1m candles (`fold`; Gemini's minutes add
+  up exactly to its hours, checked 23/23) and live trades from the `l2`
+  subscription carry on from the end of the newest minute (the first `l2`
+  message's 100 latest trades cover REST's lag). Its list needs one
+  details request per pair (tick, base, quote) at 120 a minute: ~3 min,
+  daily, on the lists' thread; more than 3 failures fail the list, since a
+  missing pair counts as delisted.
+- **Books:** see `docs/notes/strategies.md` → Order flow. Live: 60 s, 0
+  resyncs (Bitfinex's checksum every few seconds).
+- **Coinbase fix found on the way:** asked for a candle window past now,
+  Coinbase now returns bars from the future; `Coinbase::window` clamps to
+  now and drops them.
