@@ -1419,6 +1419,9 @@ msgstr "पिछले बंद भाव से रंग"
 msgid "Colours"
 msgstr "रंग"
 
+msgid "Colours each session's hours behind the candles, on intraday intervals"
+msgstr "इंट्राडे अंतरालों पर, हर सत्र के घंटों को कैंडलों के पीछे रंगता है"
+
 msgid "Columns"
 msgstr "कॉलम"
 
@@ -2529,9 +2532,6 @@ msgstr "फ़ॉरेक्स सत्र"
 
 msgid "Forex sessions"
 msgstr "फ़ॉरेक्स सत्र"
-
-msgid "Forex sessions on the chart"
-msgstr "चार्ट पर फ़ॉरेक्स सत्र"
 
 msgid "Forget"
 msgstr "भूल जाएँ"
@@ -5826,6 +5826,9 @@ msgstr "एक साथ कई ड्रॉइंग्स"
 
 msgid "Several indicators in the screener"
 msgstr "स्क्रीनर में कई इंडिकेटर"
+
+msgid "Shade forex sessions on the chart"
+msgstr "चार्ट पर फ़ॉरेक्स सत्र रंगें"
 
 msgid "Shanghai"
 msgstr "शंघाई"

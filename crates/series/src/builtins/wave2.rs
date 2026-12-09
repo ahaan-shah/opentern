@@ -872,9 +872,19 @@ pub struct FxSession {
     pub flag: &'static str,
 }
 
-/// The three forex sessions, as traders usually count them: Tokyo, London
-/// and New York, 08:00 or 09:00 to 17:00 or 18:00 where they are.
-pub const FX_SESSIONS: [FxSession; 3] = [
+/// The four forex sessions, as traders usually count them, in the order
+/// they open: Sydney (07:00–16:00, where the week starts), Tokyo, London
+/// and New York (08:00 or 09:00 to 17:00 or 18:00 where they are).
+pub const FX_SESSIONS: [FxSession; 4] = [
+    FxSession {
+        key: "fx-sydney",
+        name: "Sydney",
+        tz: "Australia/Sydney",
+        open: (7, 0),
+        close: (16, 0),
+        color: 0xAB47BC,
+        flag: "au",
+    },
     FxSession {
         key: "fx-tokyo",
         name: "Tokyo",

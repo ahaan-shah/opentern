@@ -412,34 +412,33 @@ impl App {
                                     c,
                                 );
                             }
-                            crate::widgets::menu_rule(ui, t);
-                            crate::widgets::menu_heading(ui, t, tr("Markets"));
                         }
-                        let mut heading = None;
-                        for m in CAL_MARKETS {
-                            if m.region != heading {
-                                heading = m.region;
-                                if let Some(h) = m.region {
-                                    crate::widgets::menu_rule(ui, t);
-                                    crate::widgets::menu_heading(ui, t, tr(h));
-                                }
+                        // Every market under its region, as listed.
+                        let mut first = !sessions;
+                        for region in REGIONS {
+                            if !first {
+                                crate::widgets::menu_rule(ui, t);
                             }
-                            let mut on = picked.iter().any(|p| p.key == m.key);
-                            let row = ui
-                                .horizontal(|ui| {
-                                    ui.add_space(8.0);
-                                    if crate::widgets::checkbox(ui, &mut on, tr(m.name)).changed() {
-                                        toggle = Some(m.key);
-                                    }
-                                })
-                                .response;
-                            ui.painter().text(
-                                pos2(row.rect.left() + W - 8.0, row.rect.center().y),
-                                egui::Align2::RIGHT_CENTER,
-                                m.note,
-                                theme::regular(11.5),
-                                t.text3,
-                            );
+                            first = false;
+                            crate::widgets::menu_heading(ui, t, tr(region));
+                            for m in CAL_MARKETS.iter().filter(|m| m.region == region) {
+                                let mut on = picked.iter().any(|p| p.key == m.key);
+                                let row = ui
+                                    .horizontal(|ui| {
+                                        ui.add_space(8.0);
+                                        if crate::widgets::checkbox(ui, &mut on, tr(m.name)).changed() {
+                                            toggle = Some(m.key);
+                                        }
+                                    })
+                                    .response;
+                                ui.painter().text(
+                                    pos2(row.rect.left() + W - 8.0, row.rect.center().y),
+                                    egui::Align2::RIGHT_CENTER,
+                                    m.note,
+                                    theme::regular(11.5),
+                                    t.text3,
+                                );
+                            }
                         }
                     });
             });
@@ -822,8 +821,11 @@ pub(crate) struct CalMarket {
     /// Its flag (flag-icons' code).
     pub(crate) flag: &'static str,
     /// The menu's heading it falls under.
-    region: Option<&'static str>,
+    region: &'static str,
 }
+
+/// The picker's headings, in order.
+const REGIONS: [&str; 3] = ["Americas", "Europe", "Asia-Pacific"];
 
 /// Every market the Calendar knows, as the picker lists them.
 const CAL_MARKETS: &[CalMarket] = {
@@ -835,7 +837,7 @@ const CAL_MARKETS: &[CalMarket] = {
         name: &'static str,
         note: &'static str,
         flag: &'static str,
-        region: Option<&'static str>,
+        region: &'static str,
     ) -> CalMarket {
         CalMarket {
             key,
@@ -847,12 +849,12 @@ const CAL_MARKETS: &[CalMarket] = {
             region,
         }
     }
-    const EU: Option<&str> = Some("Europe");
-    const AP: Option<&str> = Some("Asia-Pacific");
-    const AM: Option<&str> = Some("Americas");
+    const EU: &str = "Europe";
+    const AP: &str = "Asia-Pacific";
+    const AM: &str = "Americas";
     &[
-        m("us", M::Us, "US", "US Markets", "NYSE · NASDAQ", "us", None),
-        m("india", M::India, "India", "Indian Markets", "NSE · BSE", "in", None),
+        m("us", M::Us, "US", "US Markets", "NYSE · NASDAQ", "us", AM),
+        m("india", M::India, "India", "Indian Markets", "NSE · BSE", "in", AP),
         m("london", M::Exchange(V::London), "London", "London", "LSE", "gb", EU),
         m(
             "frankfurt",

@@ -1419,6 +1419,9 @@ msgstr "Cor pelo fechamento anterior"
 msgid "Colours"
 msgstr "Cores"
 
+msgid "Colours each session's hours behind the candles, on intraday intervals"
+msgstr "Colore as horas de cada sessão atrás dos candles, em intervalos intradiários"
+
 msgid "Columns"
 msgstr "Colunas"
 
@@ -2529,9 +2532,6 @@ msgstr "Sessões de Forex"
 
 msgid "Forex sessions"
 msgstr "Sessões de Forex"
-
-msgid "Forex sessions on the chart"
-msgstr "Sessões de Forex no gráfico"
 
 msgid "Forget"
 msgstr "Esquecer"
@@ -5826,6 +5826,9 @@ msgstr "Vários desenhos de uma vez"
 
 msgid "Several indicators in the screener"
 msgstr "Vários indicadores no screener"
+
+msgid "Shade forex sessions on the chart"
+msgstr "Destacar as sessões de Forex no gráfico"
 
 msgid "Shanghai"
 msgstr "Xangai"

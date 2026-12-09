@@ -335,7 +335,12 @@ impl App {
             .map(|s| s.uid)
             .collect();
         let mut on = !shaded.is_empty();
-        if crate::widgets::checkbox(ui, &mut on, tr("Forex sessions on the chart")).changed() {
+        if crate::widgets::checkbox(ui, &mut on, tr("Shade forex sessions on the chart"))
+            .on_hover_text(tr(
+                "Colours each session's hours behind the candles, on intraday intervals",
+            ))
+            .changed()
+        {
             if on {
                 if let Some(m) = opentern_series::builtins::by_id(SHADING) {
                     self.add_study(m);
@@ -638,7 +643,7 @@ mod tests {
         );
     }
 
-    /// After Friday's close the next session is Monday's; Tokyo opens
+    /// After Friday's close the next session is Monday's; Sydney opens
     /// first (Sunday evening in Europe).
     #[test]
     fn the_weekend_skips_to_monday() {
@@ -650,12 +655,18 @@ mod tests {
                 .to_zoned(TimeZone::get(s.tz).unwrap());
             assert_eq!(z.weekday(), Weekday::Monday, "{}", s.name);
         }
-        let tokyo = fx_window(fx("Tokyo"), friday_night).unwrap().0;
-        assert_eq!(tokyo, ms(2026, 12, 14, 0, 0, "UTC"));
+        assert_eq!(
+            fx_window(fx("Tokyo"), friday_night).unwrap().0,
+            ms(2026, 12, 14, 0, 0, "UTC")
+        );
+        // Sydney opens the week: 07:00 Monday there, Sunday 20:00 UTC in
+        // its summer.
+        let sydney = fx_window(fx("Sydney"), friday_night).unwrap().0;
+        assert_eq!(sydney, ms(2026, 12, 13, 20, 0, "UTC"));
         assert!(
             FX_SESSIONS
                 .iter()
-                .all(|s| fx_window(s, friday_night).unwrap().0 >= tokyo)
+                .all(|s| fx_window(s, friday_night).unwrap().0 >= sydney)
         );
     }
 
@@ -699,7 +710,7 @@ mod tests {
             .center();
         d.click(at);
         d.frame(vec![]);
-        for name in ["Tokyo", "London", "New York"] {
+        for name in ["Sydney", "Tokyo", "London", "New York"] {
             // The menu's, at the top (the rows sit below the clock).
             let r = d
                 .text_rects(name)

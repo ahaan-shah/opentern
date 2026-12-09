@@ -106,7 +106,7 @@ What the automated tests already check for every built-in:
 | Stochastic Momentum Index | `smi` | Oscillators | Ported (wave 2); Pine twin matches; awaiting TradingView export |
 | Time Weighted Average Price | `twap` | Trend | Ported (wave 2); Pine twin matches; awaiting TradingView export |
 | Trading Sessions | `sessions` | Trend | Ported (wave 2); Pine twin matches; awaiting TradingView export |
-| Forex Sessions | `fx_sessions` | Trend | Ours (issue #69): shades `FX_SESSIONS` (Tokyo 09–18, London 08–17, New York 08–17, local time); the Calendar's session clock uses the same table and colours |
+| Forex Sessions | `fx_sessions` | Trend | Ours (issue #69): shades `FX_SESSIONS` (Sydney 07–16, Tokyo 09–18, London 08–17, New York 08–17, local time); the Calendar's session clock uses the same table and colours |
 | Trend Strength Index | `trend_strength` | Trend | Ported (wave 2); Pine twin matches; awaiting TradingView export |
 | Volatility Stop | `volatility_stop` | Volatility | Ported (wave 2); Pine twin matches; awaiting TradingView export |
 | Williams Fractals | `fractals` | Trend | Ported (wave 2); Pine twin matches; awaiting TradingView export |

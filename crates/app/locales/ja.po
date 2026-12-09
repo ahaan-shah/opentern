@@ -1419,6 +1419,9 @@ msgstr "前の終値で色分け"
 msgid "Colours"
 msgstr "色"
 
+msgid "Colours each session's hours behind the candles, on intraday intervals"
+msgstr "日中足で、各セッションの時間帯をローソク足の背景に色付けします"
+
 msgid "Columns"
 msgstr "カラム"
 
@@ -2529,9 +2532,6 @@ msgstr "FXセッション"
 
 msgid "Forex sessions"
 msgstr "FXセッション"
-
-msgid "Forex sessions on the chart"
-msgstr "チャートにFXセッション"
 
 msgid "Forget"
 msgstr "削除"
@@ -5826,6 +5826,9 @@ msgstr "複数の描画をまとめて"
 
 msgid "Several indicators in the screener"
 msgstr "スクリーナーで複数のインジケーター"
+
+msgid "Shade forex sessions on the chart"
+msgstr "チャートにFXセッションを色付け"
 
 msgid "Shanghai"
 msgstr "上海"

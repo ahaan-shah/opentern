@@ -1419,6 +1419,9 @@ msgstr "Цвет по предыдущему закрытию"
 msgid "Colours"
 msgstr "Цвета"
 
+msgid "Colours each session's hours behind the candles, on intraday intervals"
+msgstr "Закрашивает часы каждой сессии за свечами на внутридневных интервалах"
+
 msgid "Columns"
 msgstr "Столбцы"
 
@@ -2529,9 +2532,6 @@ msgstr "Сессии Форекс"
 
 msgid "Forex sessions"
 msgstr "Сессии Форекс"
-
-msgid "Forex sessions on the chart"
-msgstr "Сессии Форекс на графике"
 
 msgid "Forget"
 msgstr "Забыть"
@@ -5826,6 +5826,9 @@ msgstr "Несколько рисунков сразу"
 
 msgid "Several indicators in the screener"
 msgstr "Несколько индикаторов в скринере"
+
+msgid "Shade forex sessions on the chart"
+msgstr "Закрашивать сессии Форекс на графике"
 
 msgid "Shanghai"
 msgstr "Шанхай"
