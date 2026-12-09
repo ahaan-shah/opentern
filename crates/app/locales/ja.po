@@ -482,6 +482,9 @@ msgstr "{0}でも使用中"
 msgid "Always show stats"
 msgstr "統計を常に表示"
 
+msgid "Americas"
+msgstr "南北アメリカ"
+
 msgid "Amount"
 msgstr "金額"
 
@@ -610,6 +613,9 @@ msgstr "入力中に、言語の組み込み関数とスクリプト内の名前
 
 msgid "Ascension Day"
 msgstr "キリスト昇天祭"
+
+msgid "Asia-Pacific"
+msgstr "アジア太平洋"
 
 msgid "Ask first"
 msgstr "先に確認"
@@ -2291,6 +2297,9 @@ msgstr "予想 {0}"
 msgid "Euronext Paris"
 msgstr ""
 
+msgid "Europe"
+msgstr "ヨーロッパ"
+
 msgid "Even trades"
 msgstr "損益なしトレード"
 
@@ -2928,6 +2937,9 @@ msgstr "独立運動記念日"
 
 msgid "Index"
 msgstr "指数"
+
+msgid "India"
+msgstr "インド"
 
 msgid "Indian Markets"
 msgstr "インド市場"
@@ -6919,6 +6931,9 @@ msgstr "米国株価指数先物"
 
 msgid "US large caps"
 msgstr "米国大型株"
+
+msgid "USA"
+msgstr "米国"
 
 msgid "Ultimate Oscillator"
 msgstr "アルティメットオシレーター"

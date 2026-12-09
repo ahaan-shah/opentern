@@ -482,6 +482,9 @@ msgstr "Används också av {0}"
 msgid "Always show stats"
 msgstr "Visa alltid statistik"
 
+msgid "Americas"
+msgstr "Amerika"
+
 msgid "Amount"
 msgstr "Belopp"
 
@@ -610,6 +613,9 @@ msgstr "Medan du skriver visar en lista språkets inbyggda funktioner och namnen
 
 msgid "Ascension Day"
 msgstr "Kristi himmelsfärdsdag"
+
+msgid "Asia-Pacific"
+msgstr "Asien och Stillahavsområdet"
 
 msgid "Ask first"
 msgstr "Fråga först"
@@ -2291,6 +2297,9 @@ msgstr "Uppskattning {0}"
 msgid "Euronext Paris"
 msgstr ""
 
+msgid "Europe"
+msgstr "Europa"
+
 msgid "Even trades"
 msgstr "Nollaffärer"
 
@@ -2928,6 +2937,9 @@ msgstr "Självständighetsrörelsens dag"
 
 msgid "Index"
 msgstr "Index"
+
+msgid "India"
+msgstr "Indien"
 
 msgid "Indian Markets"
 msgstr "Indiska marknader"
@@ -6919,6 +6931,9 @@ msgstr "Terminer på amerikanska index"
 
 msgid "US large caps"
 msgstr "Stora USA-bolag"
+
+msgid "USA"
+msgstr "USA"
 
 msgid "Ultimate Oscillator"
 msgstr "Ultimate-oscillator"

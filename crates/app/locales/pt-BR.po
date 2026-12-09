@@ -482,6 +482,9 @@ msgstr "Também usado por {0}"
 msgid "Always show stats"
 msgstr "Sempre mostrar as estatísticas"
 
+msgid "Americas"
+msgstr "Américas"
+
 msgid "Amount"
 msgstr "Valor"
 
@@ -610,6 +613,9 @@ msgstr "Enquanto você digita, uma lista mostra as funções nativas da linguage
 
 msgid "Ascension Day"
 msgstr "Dia da Ascensão"
+
+msgid "Asia-Pacific"
+msgstr "Ásia-Pacífico"
 
 msgid "Ask first"
 msgstr "Perguntar antes"
@@ -2291,6 +2297,9 @@ msgstr "Estimativa {0}"
 msgid "Euronext Paris"
 msgstr ""
 
+msgid "Europe"
+msgstr "Europa"
+
 msgid "Even trades"
 msgstr "Operações neutras"
 
@@ -2928,6 +2937,9 @@ msgstr "Dia do Movimento de Independência"
 
 msgid "Index"
 msgstr "Índice"
+
+msgid "India"
+msgstr "Índia"
 
 msgid "Indian Markets"
 msgstr "Mercados indianos"
@@ -6919,6 +6931,9 @@ msgstr "Futuros de índices dos EUA"
 
 msgid "US large caps"
 msgstr "Grandes empresas dos EUA"
+
+msgid "USA"
+msgstr "EUA"
 
 msgid "Ultimate Oscillator"
 msgstr "Oscilador definitivo"

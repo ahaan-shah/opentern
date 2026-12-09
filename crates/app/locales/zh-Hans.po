@@ -482,6 +482,9 @@ msgstr "{0}也在使用"
 msgid "Always show stats"
 msgstr "始终显示统计"
 
+msgid "Americas"
+msgstr "美洲"
+
 msgid "Amount"
 msgstr "金额"
 
@@ -610,6 +613,9 @@ msgstr "输入时，列表会显示语言的内置函数和脚本中已有的名
 
 msgid "Ascension Day"
 msgstr "耶稣升天节"
+
+msgid "Asia-Pacific"
+msgstr "亚太"
 
 msgid "Ask first"
 msgstr "先询问"
@@ -2291,6 +2297,9 @@ msgstr "预期 {0}"
 msgid "Euronext Paris"
 msgstr ""
 
+msgid "Europe"
+msgstr "欧洲"
+
 msgid "Even trades"
 msgstr "持平交易"
 
@@ -2928,6 +2937,9 @@ msgstr "三一独立运动纪念日"
 
 msgid "Index"
 msgstr "指数"
+
+msgid "India"
+msgstr "印度"
 
 msgid "Indian Markets"
 msgstr "印度市场"
@@ -6919,6 +6931,9 @@ msgstr "美国股指期货"
 
 msgid "US large caps"
 msgstr "美国大盘股"
+
+msgid "USA"
+msgstr "美国"
 
 msgid "Ultimate Oscillator"
 msgstr "终极震荡指标"

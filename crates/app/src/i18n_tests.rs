@@ -386,6 +386,14 @@ fn texts() -> Texts {
     for s in &opentern_series::builtins::FX_SESSIONS {
         add(&mut all, s.name, false);
     }
+    // The Calendar's markets and the picker's regions.
+    for m in crate::side::CAL_MARKETS {
+        add(&mut all, m.name, false);
+        add(&mut all, m.short, false);
+    }
+    for r in crate::side::REGIONS {
+        add(&mut all, r, false);
+    }
     all
 }
 

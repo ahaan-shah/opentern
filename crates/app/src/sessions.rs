@@ -704,7 +704,7 @@ mod tests {
         let at = d
             .all_texts()
             .into_iter()
-            .find(|(t, _)| t.starts_with("Forex · US · India"))
+            .find(|(t, _)| t.starts_with("Forex · USA · India"))
             .expect("the picker names the forex sessions")
             .1
             .center();

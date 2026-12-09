@@ -1226,7 +1226,7 @@ mod tests {
         let pills = |d: &mut Driver| d.all_texts().iter().filter(|(t, _)| t == "Closed").count();
         let before = pills(&mut d);
         assert!(before > 0, "holidays are listed");
-        let head = d.text_rect("US Markets").expect("the US section");
+        let head = d.text_rect("USA").expect("the US section");
         d.click(head.center());
         d.frame(vec![]);
         assert!(pills(&mut d) < before, "the US list folded");
@@ -1239,7 +1239,7 @@ mod tests {
         d.app.side.cal_tab = crate::side::CalTab::Holidays;
         d.frame(vec![]);
         assert!(pills(&mut d) < before, "still folded after a restart");
-        let head = d.text_rect("US Markets").unwrap();
+        let head = d.text_rect("USA").unwrap();
         d.click(head.center());
         d.frame(vec![]);
         assert_eq!(pills(&mut d), before, "open again");

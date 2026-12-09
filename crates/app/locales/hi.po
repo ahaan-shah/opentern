@@ -482,6 +482,9 @@ msgstr "{0} भी इसका उपयोग करता है"
 msgid "Always show stats"
 msgstr "आँकड़े हमेशा दिखाएँ"
 
+msgid "Americas"
+msgstr "अमेरिका महाद्वीप"
+
 msgid "Amount"
 msgstr "राशि"
 
@@ -610,6 +613,9 @@ msgstr "टाइप करते समय एक सूची भाषा क
 
 msgid "Ascension Day"
 msgstr "असेंशन दिवस"
+
+msgid "Asia-Pacific"
+msgstr "एशिया-प्रशांत"
 
 msgid "Ask first"
 msgstr "पहले पूछें"
@@ -2291,6 +2297,9 @@ msgstr "अनुमान {0}"
 msgid "Euronext Paris"
 msgstr ""
 
+msgid "Europe"
+msgstr "यूरोप"
+
 msgid "Even trades"
 msgstr "बराबरी वाले ट्रेड"
 
@@ -2928,6 +2937,9 @@ msgstr "स्वतंत्रता आंदोलन दिवस"
 
 msgid "Index"
 msgstr "सूचकांक"
+
+msgid "India"
+msgstr "भारत"
 
 msgid "Indian Markets"
 msgstr "भारतीय बाज़ार"
@@ -6919,6 +6931,9 @@ msgstr "अमेरिकी इंडेक्स फ़्यूचर्स"
 
 msgid "US large caps"
 msgstr "अमेरिकी लार्ज कैप"
+
+msgid "USA"
+msgstr "अमेरिका"
 
 msgid "Ultimate Oscillator"
 msgstr "अल्टीमेट ऑसिलेटर"

@@ -812,9 +812,9 @@ pub(crate) struct CalMarket {
     /// Saved as this.
     pub(crate) key: &'static str,
     pub(crate) market: opentern_core::calendar::Market,
-    /// In the picker's label and under merged rows ("US").
+    /// In the picker's label and under merged rows ("USA").
     pub(crate) short: &'static str,
-    /// In the picker's menu and as a Holidays section ("US Markets").
+    /// In the picker's menu and as a Holidays section ("USA").
     pub(crate) name: &'static str,
     /// Its exchanges, quieter beside the name.
     pub(crate) note: &'static str,
@@ -825,10 +825,10 @@ pub(crate) struct CalMarket {
 }
 
 /// The picker's headings, in order.
-const REGIONS: [&str; 3] = ["Americas", "Europe", "Asia-Pacific"];
+pub(crate) const REGIONS: [&str; 3] = ["Americas", "Europe", "Asia-Pacific"];
 
 /// Every market the Calendar knows, as the picker lists them.
-const CAL_MARKETS: &[CalMarket] = {
+pub(crate) const CAL_MARKETS: &[CalMarket] = {
     use opentern_core::calendar::{Market as M, Venue as V};
     const fn m(
         key: &'static str,
@@ -853,8 +853,8 @@ const CAL_MARKETS: &[CalMarket] = {
     const AP: &str = "Asia-Pacific";
     const AM: &str = "Americas";
     &[
-        m("us", M::Us, "US", "US Markets", "NYSE · NASDAQ", "us", AM),
-        m("india", M::India, "India", "Indian Markets", "NSE · BSE", "in", AP),
+        m("us", M::Us, "USA", "USA", "NYSE · NASDAQ", "us", AM),
+        m("india", M::India, "India", "India", "NSE · BSE", "in", AP),
         m("london", M::Exchange(V::London), "London", "London", "LSE", "gb", EU),
         m(
             "frankfurt",

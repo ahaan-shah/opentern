@@ -482,6 +482,9 @@ msgstr ""
 msgid "Always show stats"
 msgstr ""
 
+msgid "Americas"
+msgstr ""
+
 msgid "Amount"
 msgstr ""
 
@@ -609,6 +612,9 @@ msgid "As you type, a list shows the language's built-ins and your script's own 
 msgstr ""
 
 msgid "Ascension Day"
+msgstr ""
+
+msgid "Asia-Pacific"
 msgstr ""
 
 msgid "Ask first"
@@ -2291,6 +2297,9 @@ msgstr ""
 msgid "Euronext Paris"
 msgstr ""
 
+msgid "Europe"
+msgstr ""
+
 msgid "Even trades"
 msgstr ""
 
@@ -2927,6 +2936,9 @@ msgid "Independence Movement Day"
 msgstr ""
 
 msgid "Index"
+msgstr ""
+
+msgid "India"
 msgstr ""
 
 msgid "Indian Markets"
@@ -6918,6 +6930,9 @@ msgid "US index futures"
 msgstr ""
 
 msgid "US large caps"
+msgstr ""
+
+msgid "USA"
 msgstr ""
 
 msgid "Ultimate Oscillator"

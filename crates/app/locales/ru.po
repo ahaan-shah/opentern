@@ -482,6 +482,9 @@ msgstr "Также используется: {0}"
 msgid "Always show stats"
 msgstr "Всегда показывать статистику"
 
+msgid "Americas"
+msgstr "Америка"
+
 msgid "Amount"
 msgstr "Сумма"
 
@@ -610,6 +613,9 @@ msgstr "Пока вы печатаете, список показывает вс
 
 msgid "Ascension Day"
 msgstr "Вознесение"
+
+msgid "Asia-Pacific"
+msgstr "Азиатско-Тихоокеанский регион"
 
 msgid "Ask first"
 msgstr "Сначала спрашивать"
@@ -2291,6 +2297,9 @@ msgstr "Прогноз {0}"
 msgid "Euronext Paris"
 msgstr ""
 
+msgid "Europe"
+msgstr "Европа"
+
 msgid "Even trades"
 msgstr "Нулевые сделки"
 
@@ -2928,6 +2937,9 @@ msgstr "День движения за независимость"
 
 msgid "Index"
 msgstr "Индекс"
+
+msgid "India"
+msgstr "Индия"
 
 msgid "Indian Markets"
 msgstr "Рынки Индии"
@@ -6919,6 +6931,9 @@ msgstr "Фьючерсы на индексы США"
 
 msgid "US large caps"
 msgstr "Крупные компании США"
+
+msgid "USA"
+msgstr "США"
 
 msgid "Ultimate Oscillator"
 msgstr "Окончательный осциллятор"

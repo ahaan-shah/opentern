@@ -482,6 +482,9 @@ msgstr "Auch belegt von {0}"
 msgid "Always show stats"
 msgstr "Statistik immer anzeigen"
 
+msgid "Americas"
+msgstr "Amerika"
+
 msgid "Amount"
 msgstr "Betrag"
 
@@ -610,6 +613,9 @@ msgstr "Beim Tippen zeigt eine Liste die eingebauten Funktionen der Sprache und 
 
 msgid "Ascension Day"
 msgstr "Christi Himmelfahrt"
+
+msgid "Asia-Pacific"
+msgstr "Asien-Pazifik"
 
 msgid "Ask first"
 msgstr "Zuerst fragen"
@@ -2291,6 +2297,9 @@ msgstr "Schätzung {0}"
 msgid "Euronext Paris"
 msgstr ""
 
+msgid "Europe"
+msgstr "Europa"
+
 msgid "Even trades"
 msgstr "Neutrale Trades"
 
@@ -2928,6 +2937,9 @@ msgstr "Tag der Unabhängigkeitsbewegung"
 
 msgid "Index"
 msgstr "Index"
+
+msgid "India"
+msgstr "Indien"
 
 msgid "Indian Markets"
 msgstr "Indische Märkte"
@@ -6919,6 +6931,9 @@ msgstr "US-Index-Futures"
 
 msgid "US large caps"
 msgstr "US-Large-Caps"
+
+msgid "USA"
+msgstr "USA"
 
 msgid "Ultimate Oscillator"
 msgstr "Ultimate Oscillator"
