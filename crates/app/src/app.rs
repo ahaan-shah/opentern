@@ -921,6 +921,8 @@ impl App {
                 self.layout.tab = crate::shell::Tab::ALL
                     .into_iter()
                     .find(|t| t.title().to_lowercase().starts_with(&tab.to_lowercase()));
+            } else if part == "scroll-end" || part.starts_with("scroll:") {
+                // Read where they scroll (Settings, Strategy settings).
             } else {
                 rest.push(part);
             }

@@ -129,7 +129,13 @@ impl StrategyProps {
             egui::ScrollArea::vertical()
                 .auto_shrink([false, true])
                 .max_height(max_h)
-                .show(ui, |ui| self.form(ui, t));
+                .show(ui, |ui| {
+                    self.form(ui, t);
+                    // `OPENTERN_STILL=…,scroll-end` (screenshots): the Style switches.
+                    if std::env::var("OPENTERN_STILL").is_ok_and(|v| v.split(',').any(|p| p == "scroll-end")) {
+                        ui.scroll_to_cursor(Some(egui::Align::BOTTOM));
+                    }
+                });
             let p = &mut self.p;
             let changed = p.diff_json(&self.base).as_object().is_some_and(|o| !o.is_empty())
                 || self.colors != [None; 3]
