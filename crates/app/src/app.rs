@@ -801,6 +801,8 @@ impl App {
                 self.strategies.tab = crate::strategy::ReportTab::List;
             } else if part == "max" {
                 self.layout.panel_max = true;
+            } else if let Some(h) = part.strip_prefix("panel-h:").and_then(|h| h.parse().ok()) {
+                self.layout.panel_h = h;
             } else if let Some(n) = part.strip_prefix("season-years:") {
                 self.seasonal.years = n.parse().ok();
             } else if let Some(h) = part.strip_prefix("overview-hover:") {

@@ -2596,6 +2596,12 @@ msgstr "Préparation de vos données"
 msgid "GitHub couldn't be reached. Check your connection and try again."
 msgstr "GitHub est injoignable. Vérifiez votre connexion et réessayez."
 
+msgid "GitHub is limiting downloads from your network. Try again in an hour."
+msgstr "GitHub limite les téléchargements depuis votre réseau. Réessayez dans une heure."
+
+msgid "GitHub is limiting update checks from your network. Try again in an hour."
+msgstr "GitHub limite les recherches de mises à jour depuis votre réseau. Réessayez dans une heure."
+
 msgid "Give a trend line, a line or a rectangle text from the T on its bar. Drag a text's handles to size or turn it."
 msgstr "Ajoutez du texte à une ligne de tendance, une ligne ou un rectangle avec le T de sa barre. Faites glisser les poignées d'un texte pour l'agrandir ou le tourner."
 

@@ -2596,6 +2596,12 @@ msgstr "データを準備中"
 msgid "GitHub couldn't be reached. Check your connection and try again."
 msgstr "GitHub に接続できませんでした。接続を確認して、もう一度お試しください。"
 
+msgid "GitHub is limiting downloads from your network. Try again in an hour."
+msgstr "GitHub がお使いのネットワークからのダウンロードを制限しています。1 時間後にもう一度お試しください。"
+
+msgid "GitHub is limiting update checks from your network. Try again in an hour."
+msgstr "GitHub がお使いのネットワークからの更新確認を制限しています。1 時間後にもう一度お試しください。"
+
 msgid "Give a trend line, a line or a rectangle text from the T on its bar. Drag a text's handles to size or turn it."
 msgstr "トレンドライン、ライン、四角形にバーのTからテキストを付けられます。テキストのハンドルをドラッグして大きさや向きを変えます。"
 

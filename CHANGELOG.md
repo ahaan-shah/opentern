@@ -2,7 +2,11 @@
 
 ## Unreleased
 
+### Changed
+- **The Strategy Report's headline cards keep their second figures.** In a short panel the cards used to drop the P&L %, the drawdown % and the winners out of total trades into a tooltip. They now show beside the value whenever there's room. Each card is as wide as what it holds, so cards with a single number no longer leave a gap, and in a short panel the cards stay on one row so the equity curve keeps its room. Thanks to the reporter of issue #67.
+
 ### Fixed
+- **Checking for updates works on shared VPNs and proxies.** GitHub's API answers only 60 requests an hour per internet address, so on a busy shared address the check said "Couldn't check for updates right now". When GitHub refuses, Opentern now finds the latest version on the release pages instead, which have no such limit; if that fails too, it says GitHub is limiting checks from your network. Thanks to the reporter of issue #67.
 - **Pine fills show in an indicator's own pane in two more cases.** A fill between plots hidden with `display=display.none` now shows, and the pane's scale fits it (it was stuck at 0 to 1, the fill off screen). A gradient fill that fades to a fully clear colour, such as `color.new(color.green, 100)`, is drawn too; it used to draw nothing. Thanks to the reporter of issue #63.
 
 ## 0.3.19 (2026-12-09)

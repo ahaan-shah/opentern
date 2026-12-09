@@ -661,12 +661,36 @@ fn overview(
     let gap = if compact { 8.0 } else { 10.0 };
     let min_w = if compact { 200.0 } else { 170.0 };
     let avail = ui.available_width();
-    let per_row = (((avail + gap) / (min_w + gap)).floor() as usize).clamp(1, cards.len());
+    // Each card's width with and without its second figure, rounded up so a
+    // live figure (Open P&L) doesn't nudge every card as its digits change.
+    let round = |w: f32| (w / 8.0).ceil() * 8.0;
+    let full: Vec<f32> = cards
+        .iter()
+        .map(|(label, value, sub, _)| round(kpi_need(ui, compact, label, value, sub)))
+        .collect();
+    let base: Vec<f32> = cards
+        .iter()
+        .map(|(label, value, _, _)| round(kpi_need(ui, compact, label, value, "")))
+        .collect();
+    // One row when everything fits at full size, and always in a short
+    // panel (the equity curve keeps its room). Else as many as `min_w` allows.
+    let one_row = compact || full.iter().sum::<f32>() + gap * (cards.len() - 1) as f32 <= avail;
+    let per_row = if one_row {
+        cards.len()
+    } else {
+        (((avail + gap) / (min_w + gap)).floor() as usize).clamp(1, cards.len())
+    };
     let w = (avail - gap * (per_row - 1) as f32) / per_row as f32;
-    for row in cards.chunks(per_row) {
+    for (k, row) in cards.chunks(per_row).enumerate() {
+        let at = k * per_row..k * per_row + row.len();
+        let widths = if row.len() == per_row {
+            share(avail - gap * (row.len() - 1) as f32, &full[at.clone()], &base[at])
+        } else {
+            vec![w; row.len()]
+        };
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = gap;
-            for (label, value, sub, c) in row {
+            for ((label, value, sub, c), w) in row.iter().zip(widths) {
                 kpi(ui, t, w, compact, label, value, sub, *c);
             }
         });
@@ -680,6 +704,53 @@ fn overview(
     }
     let (_, rect) = ui.allocate_space(vec2(ui.available_width(), h));
     crate::equity::show(ui, t, &run.broker, &run.curves, view, colors, f, rect)
+}
+
+/// Splits `room` between cards that need `full` with their second figure
+/// and `base` without it. Labels and values come first; second figures get
+/// what's left, in card order, and whatever remains is shared by size.
+fn share(room: f32, full: &[f32], base: &[f32]) -> Vec<f32> {
+    let by_size = |w: &[f32]| {
+        let total: f32 = w.iter().sum();
+        w.iter().map(|x| room * x / total.max(1.0)).collect::<Vec<_>>()
+    };
+    if full.iter().sum::<f32>() <= room {
+        return by_size(full);
+    }
+    if base.iter().sum::<f32>() > room {
+        return by_size(base);
+    }
+    let mut w = base.to_vec();
+    let mut left = room - base.iter().sum::<f32>();
+    for (k, (f, b)) in full.iter().zip(base).enumerate() {
+        if f - b <= left {
+            w[k] = *f;
+            left -= f - b;
+        }
+    }
+    let total: f32 = w.iter().sum();
+    w.iter().map(|x| x + left * x / total.max(1.0)).collect()
+}
+
+/// The width a `kpi` card needs to show everything at full size.
+fn kpi_need(ui: &Ui, compact: bool, label: &str, value: &str, sub: &str) -> f32 {
+    let p = ui.painter();
+    let width = |s: &str, font| p.layout_no_wrap(s.to_string(), font, Color32::WHITE).size().x;
+    let label_w = width(label, theme::regular(11.5));
+    let sub_w = if sub.is_empty() {
+        0.0
+    } else {
+        width(sub, theme::regular(11.5))
+    };
+    if compact {
+        let value_w = width(value, theme::semibold(13.0));
+        let sub_w = if sub.is_empty() { 0.0 } else { sub_w + 6.0 };
+        20.0 + label_w + 16.0 + value_w + sub_w
+    } else {
+        let value_w = width(value, theme::semibold(15.0));
+        let sub_w = if sub.is_empty() { 0.0 } else { sub_w + 8.0 };
+        24.0 + label_w.max(value_w + sub_w)
+    }
 }
 
 /// A headline number in a card of width `w` (one line when `compact`).
@@ -706,9 +777,24 @@ pub(crate) fn kpi(ui: &mut Ui, t: &Theme, w: f32, compact: bool, label: &str, va
             g = p.layout_no_wrap(value.to_string(), theme::semibold(size), color);
         }
         let vw = g.size().x;
-        p.galley(pos2(r.right() - 10.0 - vw, r.center().y - g.size().y / 2.0), g, color);
         let font = theme::regular(11.5);
-        let shown = crate::format::elide_to(&p, label, &font, (room - vw - 10.0).max(0.0));
+        // The second figure goes after the value while the label keeps
+        // some room; else into the tooltip.
+        let label_w = p.layout_no_wrap(label.to_string(), font.clone(), t.text3).size().x;
+        let sub_g = (!sub.is_empty()).then(|| p.layout_no_wrap(sub.to_string(), font.clone(), t.text2));
+        let sw = sub_g.as_ref().map_or(0.0, |s| s.size().x + 6.0);
+        let sub_g = sub_g.filter(|_| room - vw - sw - 10.0 >= label_w.min(60.0));
+        let used = vw + if sub_g.is_some() { sw } else { 0.0 };
+        let vtop = r.center().y - g.size().y / 2.0;
+        let vh = g.size().y;
+        let x = r.right() - 10.0 - used;
+        p.galley(pos2(x, vtop), g, color);
+        let shown_sub = sub_g.is_some();
+        if let Some(s) = sub_g {
+            let sy = vtop + vh - s.size().y - 1.0;
+            p.galley(pos2(x + vw + 6.0, sy), s, t.text2);
+        }
+        let shown = crate::format::elide_to(&p, label, &font, (room - used - 10.0).max(0.0));
         p.text(
             r.left_center() + vec2(10.0, 0.0),
             Align2::LEFT_CENTER,
@@ -716,7 +802,7 @@ pub(crate) fn kpi(ui: &mut Ui, t: &Theme, w: f32, compact: bool, label: &str, va
             font,
             t.text3,
         );
-        if !sub.is_empty() {
+        if !sub.is_empty() && !shown_sub {
             resp.on_hover_text(sub);
         }
         return;
@@ -1101,6 +1187,21 @@ fn properties(ui: &mut Ui, t: &Theme, run: &StrategyRun, bars: &[Bar], sym: &str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Headline cards (issue #67): second figures go where they fit, in
+    /// order, after every label and value has its room.
+    #[test]
+    fn cards_share_the_row() {
+        let close = |a: &[f32], b: &[f32]| a.iter().zip(b).all(|(x, y)| (x - y).abs() < 0.01);
+        // Everything fits: by size.
+        assert!(close(&share(600.0, &[200.0, 100.0], &[150.0, 100.0]), &[400.0, 200.0]));
+        // Room for the first second figure only.
+        let w = share(420.0, &[200.0, 100.0, 200.0], &[100.0, 100.0, 100.0]);
+        assert!(w[0] >= 200.0 && w[2] < 200.0, "{w:?}");
+        assert!((w.iter().sum::<f32>() - 420.0).abs() < 0.01);
+        // Not even the labels fit: by their size.
+        assert!(close(&share(100.0, &[300.0, 100.0], &[150.0, 50.0]), &[75.0, 25.0]));
+    }
 
     fn flat_forming_bars() -> [Bar; 2] {
         std::array::from_fn(|i| Bar {

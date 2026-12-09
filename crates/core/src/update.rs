@@ -12,6 +12,12 @@
 //! - macOS: the whole `Opentern.app` bundle.
 //! - Windows: `opentern.exe`, after renaming the running one aside.
 //!
+//! GitHub's API answers only 60 anonymous requests an hour per address, so
+//! on a shared VPN or proxy address it can refuse ("rate limited", issue
+//! #67). The check then reads the version from where the release page's
+//! "latest" link points (not rate limited), and the download links follow
+//! GitHub's fixed pattern.
+//!
 //! While the repository is private, GitHub answers anonymous requests with
 //! 404, so the check and the download fall back to the GitHub CLI (`gh`) when
 //! it's installed and signed in. Opentern never sees or stores the token.
@@ -27,6 +33,8 @@ use std::time::Duration;
 
 const REPO: &str = "ahaan-shah/opentern";
 const LATEST: &str = "https://api.github.com/repos/ahaan-shah/opentern/releases/latest";
+/// The release pages (not the API).
+const PAGES: &str = "https://github.com/ahaan-shah/opentern/releases";
 const AGENT: &str = concat!("opentern/", env!("CARGO_PKG_VERSION"));
 
 #[derive(Clone, Debug, PartialEq)]
@@ -68,6 +76,10 @@ pub fn is_newer(candidate: &str, current: &str) -> bool {
 /// The `Error::Http` message when GitHub couldn't be reached at all (no
 /// connection, DNS failure, timeout), as opposed to answering with an error.
 pub const OFFLINE: &str = "offline";
+
+/// The `Error::Http` message when GitHub refused because of too many
+/// requests from this address.
+pub const LIMITED: &str = "rate limited";
 
 /// How long each part of a request may take. Without them a server that
 /// never answers holds a download for as long as the system's own TCP
@@ -112,6 +124,7 @@ fn agent(l: &Limits) -> ureq::Agent {
 fn http_error(e: ureq::Error) -> Error {
     match e {
         ureq::Error::StatusCode(404) => Error::Http("no published release found".into()),
+        ureq::Error::StatusCode(403 | 429) => Error::Http(LIMITED.into()),
         ureq::Error::Io(_)
         | ureq::Error::Timeout(_)
         | ureq::Error::HostNotFound
@@ -143,6 +156,72 @@ fn gh(args: &[&str]) -> Option<Vec<u8>> {
     out.status.success().then_some(out.stdout)
 }
 
+/// The latest release: from the API, else (rate limited) from the release
+/// pages, else through the GitHub CLI.
+fn latest() -> Result<Release> {
+    match feed_json() {
+        Ok((json, via_gh)) => {
+            let mut r = parse_feed(&json)?;
+            r.gh = via_gh;
+            Ok(r)
+        }
+        Err(Error::Http(m)) if m == LIMITED && std::env::var("OPENTERN_UPDATE_FEED").is_err() => match from_pages() {
+            Ok(r) => Ok(r),
+            Err(_) => match gh(&["api", &format!("repos/{REPO}/releases/latest")]) {
+                Some(out) => {
+                    let mut r = parse_feed(&String::from_utf8_lossy(&out))?;
+                    r.gh = true;
+                    Ok(r)
+                }
+                None => Err(Error::Http(m)),
+            },
+        },
+        Err(e) => Err(e),
+    }
+}
+
+/// The latest release from where `…/releases/latest` points, without the
+/// API. Only this platform's build and SHA256SUMS are listed.
+fn from_pages() -> Result<Release> {
+    let l = Limits::NORMAL;
+    let res = agent(&l)
+        .get(format!("{PAGES}/latest"))
+        .config()
+        .max_redirects(0)
+        .timeout_global(Some(l.piece))
+        .build()
+        .call()
+        .map_err(http_error)?;
+    let to = res
+        .headers()
+        .get("location")
+        .and_then(|v| v.to_str().ok())
+        .ok_or_else(|| Error::Http("no published release found".into()))?;
+    release_at(to, PAGES, asset_name().as_deref())
+}
+
+/// The release a "latest" redirect to `to` names (`<pages>/tag/v0.3.20`).
+fn release_at(to: &str, pages: &str, asset: Option<&str>) -> Result<Release> {
+    let tag = to
+        .strip_prefix(pages)
+        .and_then(|t| t.strip_prefix("/tag/"))
+        .filter(|t| {
+            t.chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+        })
+        .filter(|t| parse_version(t).is_some())
+        .ok_or_else(|| Error::Http("no published release found".into()))?;
+    let link = |name: &str| (name.to_string(), format!("{pages}/download/{tag}/{name}"));
+    Ok(Release {
+        version: tag.trim_start_matches('v').to_string(),
+        page: format!("{pages}/tag/{tag}"),
+        notes: String::new(),
+        assets: asset.into_iter().chain(["SHA256SUMS"]).map(link).collect(),
+        tag: tag.to_string(),
+        gh: false,
+    })
+}
+
 /// The feed's JSON, and whether it came through the GitHub CLI.
 fn feed_json() -> Result<(String, bool)> {
     let custom = std::env::var("OPENTERN_UPDATE_FEED").ok();
@@ -158,7 +237,7 @@ fn feed_json() -> Result<(String, bool)> {
             false,
         )),
         // A private repository looks missing to anonymous requests.
-        Err(Error::Http(m)) if custom.is_none() && m != OFFLINE => {
+        Err(Error::Http(m)) if custom.is_none() && m != OFFLINE && m != LIMITED => {
             match gh(&["api", &format!("repos/{REPO}/releases/latest")]) {
                 Some(out) => Ok((String::from_utf8_lossy(&out).into_owned(), true)),
                 None => Err(Error::Http(m)),
@@ -197,9 +276,7 @@ fn parse_feed(json: &str) -> Result<Release> {
 
 /// The newest release if it's newer than this build, else None.
 pub fn check() -> Result<Option<Release>> {
-    let (json, via_gh) = feed_json()?;
-    let mut r = parse_feed(&json)?;
-    r.gh = via_gh;
+    let r = latest()?;
     Ok(is_newer(&r.version, env!("CARGO_PKG_VERSION")).then_some(r))
 }
 
@@ -649,6 +726,34 @@ fn clean_work_dirs(dir: &Path, keep: u32) {
 
 #[cfg(test)]
 mod tests {
+    /// Issue #67: rate limited by the API, the version comes from where
+    /// "latest" points, and the links follow GitHub's pattern.
+    #[test]
+    fn the_latest_link_names_the_release() {
+        let pages = "https://github.com/o/r/releases";
+        let r = super::release_at(&format!("{pages}/tag/v0.3.20"), pages, Some("pkg.tar.gz")).unwrap();
+        assert_eq!((r.version.as_str(), r.tag.as_str()), ("0.3.20", "v0.3.20"));
+        assert_eq!(r.page, format!("{pages}/tag/v0.3.20"));
+        assert_eq!(
+            r.asset("pkg.tar.gz"),
+            Some(format!("{pages}/download/v0.3.20/pkg.tar.gz").as_str())
+        );
+        assert_eq!(
+            r.asset("SHA256SUMS"),
+            Some(format!("{pages}/download/v0.3.20/SHA256SUMS").as_str())
+        );
+        // No release yet ("latest" points at the list), another site, or a
+        // tag that isn't a version.
+        for to in [
+            pages.to_string(),
+            "https://example.com/o/r/releases/tag/v1.0.0".into(),
+            format!("{pages}/tag/nightly"),
+            format!("{pages}/tag/v1.0.0/../x"),
+        ] {
+            assert!(super::release_at(&to, pages, None).is_err(), "{to}");
+        }
+    }
+
     use super::*;
     use std::io::Write;
 
@@ -939,6 +1044,23 @@ mod tests {
                 "opentern"
             ]
         );
+    }
+
+    /// The real latest release from the release pages, as when the API is
+    /// rate limited (issue #67), and its SHA256SUMS link works. Uses the
+    /// network.
+    #[test]
+    #[ignore]
+    fn live_release_pages() {
+        let r = super::from_pages().unwrap();
+        assert!(super::parse_version(&r.version).is_some(), "{r:?}");
+        let sums = r.asset("SHA256SUMS").unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        super::download(sums, &dir.path().join("s"), &|_| {}).unwrap();
+        let text = std::fs::read_to_string(dir.path().join("s")).unwrap();
+        if let Some(asset) = super::asset_name() {
+            assert!(text.contains(&asset), "{asset} isn't in SHA256SUMS");
+        }
     }
 
     /// The real release, through GitHub's redirect: pieces come back as 206

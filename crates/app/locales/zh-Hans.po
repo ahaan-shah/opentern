@@ -2596,6 +2596,12 @@ msgstr "正在准备你的数据"
 msgid "GitHub couldn't be reached. Check your connection and try again."
 msgstr "无法连接 GitHub。请检查网络连接后重试。"
 
+msgid "GitHub is limiting downloads from your network. Try again in an hour."
+msgstr "GitHub 正在限制来自你网络的下载。请一小时后再试。"
+
+msgid "GitHub is limiting update checks from your network. Try again in an hour."
+msgstr "GitHub 正在限制来自你网络的更新检查。请一小时后再试。"
+
 msgid "Give a trend line, a line or a rectangle text from the T on its bar. Drag a text's handles to size or turn it."
 msgstr "用工具栏上的 T 给趋势线、直线或矩形加上文字。拖动文字的控制点来调整大小或旋转。"
 

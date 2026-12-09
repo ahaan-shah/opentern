@@ -2596,6 +2596,12 @@ msgstr "आपका डेटा तैयार हो रहा है"
 msgid "GitHub couldn't be reached. Check your connection and try again."
 msgstr "GitHub से संपर्क नहीं हो सका। अपना कनेक्शन जाँचें और फिर से कोशिश करें।"
 
+msgid "GitHub is limiting downloads from your network. Try again in an hour."
+msgstr "GitHub आपके नेटवर्क से डाउनलोड सीमित कर रहा है। एक घंटे बाद फिर कोशिश करें।"
+
+msgid "GitHub is limiting update checks from your network. Try again in an hour."
+msgstr "GitHub आपके नेटवर्क से अपडेट जाँच सीमित कर रहा है। एक घंटे बाद फिर कोशिश करें।"
+
 msgid "Give a trend line, a line or a rectangle text from the T on its bar. Drag a text's handles to size or turn it."
 msgstr "ट्रेंड लाइन, लाइन या रेक्टेंगल में उसके बार के T से टेक्स्ट जोड़ें। टेक्स्ट के हैंडल खींचकर उसका आकार बदलें या घुमाएँ।"
 
