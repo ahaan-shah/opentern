@@ -417,21 +417,69 @@ a pair with fewer.
 - Live-tested 12 Nov 2026: US closes matched Nasdaq for 33 sessions on 4
   symbols; Binance vs Coinbase median gap 0.13%.
 
+## Request limits and one quote worker (issue #76, Dec 2026)
+A user switching coins a few times got blocked by Bybit: every
+`Request::Quotes` (sent on each chart switch, since charted symbols are
+quoted) restarted the quote worker, so every watched pair reconnected and
+asked REST for its daily bars again, and Yahoo and keyed symbols were all
+asked again at once.
+- **One quote worker for good** (`hub::quote_worker`, `QuoteCmd::Set`):
+  a new list changes what it follows. The same list does nothing. Yahoo's
+  and the keyed providers' threads read the current list each round
+  (`List`) and keep each symbol's last ask, so a symbol back on the list
+  is asked for when due, not at once. `Quoter::wanted` drops a late answer
+  for a symbol taken off; new formulas are worked out at once from legs
+  already quoted.
+- **One connection per exchange** (`pricefeed.rs`): Binance spot and
+  perps, Bybit spot and perps, OKX, Coinbase, Kraken, Bitfinex, Gemini and
+  Hyperliquid each get one websocket for every watched pair (`Feed`: the
+  exchange's subscribe/unsubscribe messages and parsing; another
+  connection only past `capacity`: Bitfinex 25, Binance futures 200).
+  A new pair costs one subscribe message and one REST request for its
+  previous close (`daily_snapshot`, on a thread of its own); the others
+  are untouched. Binance spot uses the day's open as its base (as before)
+  and asks REST only if the stream is silent for 5 s. A pair the stream
+  hasn't moved for 2 min (a quiet market, a dropped subscription) is asked
+  over REST, at most every 2 min; while the connection is down REST keeps
+  every pair going. Prices go out at most every 250 ms per pair. Trade
+  feeds (Coinbase, Bitfinex, Gemini) skip trades older than the newest
+  taken. Gemini's `l2` is the only way to its trades and is heavy (≈2,500
+  book messages in 30 s for BTCUSD), and BTCUSD there trades rarely (2
+  trades in 30 s), so its quotes move slowly; that's the market.
+  Live check 10 Dec 2026 (`exchange_quote_streams_follow_list_changes`):
+  all eleven feeds streamed, and the ETH pairs joined without a pause in
+  the BTC ones (Binance perps and Kraken reachable that day).
+- **Every request waits its turn per service** (`limits.rs`): `fetch_json`,
+  `post_json` and `get_json_with` go through `limits::wait` (spacing from
+  each service's published limit, per IP, shared by charts, quotes and
+  search) and `read_json` (429, 418, Bybit's 403, and bodies that mean
+  "too many": Bybit `retCode` 10006/10018, OKX 50011, Kraken
+  `EGeneral:Too many requests`, Bitfinex 11010). A limit pauses every
+  request to that service for `Retry-After`, else 2 min doubling to 15
+  (Bybit 10: its ban; it says more than 30 min may be permanent; a 403
+  whose page names a country or region is its country block, left an
+  ordinary error, unverified: no blocked network to try). During
+  a pause requests fail at once with "{name} is limiting requests. Trying
+  again in N min."; streams already open carry on and exchange feeds don't
+  reconnect. Unknown hosts get a service each (per host and port).
+  This replaced `provider::Cool` (Yahoo only) and `provider::Pace`.
+- **A closed chart stops downloading** (`SessionHandle::stop` sets its
+  flag; `limits::set_cancel` on the session's thread, passed to
+  `page_back_at_once`'s threads): its next request fails with
+  `limits::STOPPED`, and the session says nothing more.
+
 ## One Yahoo price feed (0.2.13, Nov 2026)
 - **The quote worker's threads** (`hub::quote_worker`, issue #52, Dec
   2026): each source runs on a thread of its own, so a slow one never
-  holds up another's prices. Binance spot's combined stream
-  (`binance_quotes`) and each other exchange's or perpetual's stream
-  (`PairStreams`) send into one channel; the worker's own thread hands each
-  price on as it arrives (`hand_on`: quote, then the formulas using it).
-  Yahoo (`yahoo_quotes`) and the keyed providers (`keyed_quotes`) are
-  asked on two more threads; both get every polled symbol and pick theirs
-  each round (`yahoo_routed`: keys can change while running). The
-  `Quoter` is shared behind a mutex, never held across a request. A
-  worker's flag (`StopOnDrop`) stops them all with it and silences any
-  still busy, so an old watchlist's late reply can't overwrite a newer
-  price. Before this, Binance and the other exchanges' prices waited for
-  every Yahoo and keyed request (up to 20 s each). Live check 8 Dec 2026
+  holds up another's prices. The exchanges' streams (`pricefeed`) send
+  into one channel; the worker's own thread hands each price on as it
+  arrives (`hand_on`: quote, then the formulas using it). Yahoo
+  (`yahoo_quotes`) and the keyed providers (`keyed_quotes`) are asked on
+  two more threads; both get every polled symbol and pick theirs each
+  round (`yahoo_routed`: keys can change while running). The `Quoter` is
+  shared behind a mutex, never held across a request. Before this,
+  Binance and the other exchanges' prices waited for every Yahoo and keyed
+  request (up to 20 s each). Live check 8 Dec 2026
   (`every_source_quotes_together`): Binance every ~2 s throughout, Bybit
   and Kraken live, Yahoo every 30 s, the coin/stock formula on both legs.
 - **Quotes** (`hub::YahooQuotes` in the quote worker): every Yahoo-routed
@@ -455,14 +503,13 @@ a pair with fewer.
   limits: 200/min, 250/min and 1,000 per 30 min, 50 history calls/min, and
   their charts poll too). Live check 1 Dec 2026: 30 US charts at once,
   every gap 9.6–10.7 s for 95 s, no errors.
-- **Yahoo's shared pause** (`provider::Cool`, `YAHOO_COOL`, Dec 2026): the
-  first 429 on any Yahoo request (`yahoo_get` or `fundamentals::text`, which
-  every Yahoo call goes through) pauses them all for 2 min (doubling on
-  each block in a row, up to 15; an answer resets it), without trying the
-  other host. Requests during the pause fail at once with "Yahoo is
-  limiting requests. Trying again in N min." (no network); afterwards they
-  go out 0.5 s apart for a minute. Yahoo publishes no limits; community
-  reports say blocks follow bursts and last minutes to an hour.
+- **Yahoo's shared pause** (`limits::YAHOO`, Dec 2026; every service has
+  one now, see "Request limits" above): the first 429 on any Yahoo
+  request (`yahoo_get` or `fundamentals::text`) pauses them all for 2 min
+  (doubling on each block in a row, up to 15; an answer resets it),
+  without trying the other host. Afterwards requests go out 0.5 s apart
+  for a minute. Yahoo publishes no limits; community reports say blocks
+  follow bursts and last minutes to an hour.
 - **Yahoo leaves the forming intraday bar empty** (1m: the whole minute)
   and sends the live price as one extra point stamped `regularMarketTime`.
   `fold_now_point` starts the forming bar from that point, on the session's
@@ -486,9 +533,8 @@ a pair with fewer.
   Crypto hotlists rank by Binance's rolling 24 h change (only the price is
   shared there).
   Every charted symbol is in the quote subscription (not only US stocks).
-  Bybit/OKX/Coinbase/Kraken/Bitfinex/Gemini pairs get one stream thread each in the quote
-  worker (`hub::stream_quote`, 1D bars, ≤ 1 update/s; `PairStreams` stops
-  them with the worker). Keyed providers still use `daily_quote` every 30 s:
+  The crypto exchanges' pairs share one connection per exchange
+  (`pricefeed`, above). Keyed providers still use `daily_quote` every 30 s:
   Alpaca's free plan allows one websocket (the chart's), and Upstox/IBKR
   would need batched quote calls nobody can test without an account. Charts still poll
   their own bars (spark has no volume or intraday bars).

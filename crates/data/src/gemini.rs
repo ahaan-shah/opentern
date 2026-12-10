@@ -11,12 +11,9 @@
 use crate::builder::BarBuilder;
 use crate::provider::{self, Error, Live, Provider, Result, num};
 use opentern_core::{AssetKind, Bar, Symbol, Timeframe, Unit};
-use std::time::Duration;
 
 const REST: &str = "https://api.gemini.com";
 pub(crate) const WS_HOST: &str = "api.gemini.com";
-/// Public requests: Gemini allows 120 a minute per address.
-static PACE: provider::Pace = provider::Pace::new(Duration::from_millis(520));
 
 pub struct Gemini {
     agent: provider::Shared,
@@ -106,7 +103,6 @@ pub(crate) fn fold(minutes: &[Bar], start: i64) -> (Option<Bar>, i64) {
 
 impl Gemini {
     fn get(&self, path: &str) -> Result<serde_json::Value> {
-        PACE.wait();
         provider::get_json(&self.agent, &format!("{REST}{path}"))
     }
 

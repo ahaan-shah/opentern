@@ -39,7 +39,7 @@ impl Default for Binance {
 }
 
 /// "BINANCE:BTCUSDT" → "BTCUSDT"; "BINANCE:BTCUSDT.P" → "BTCUSDT".
-fn pair(sym: &Symbol) -> &str {
+pub(crate) fn pair(sym: &Symbol) -> &str {
     let t = sym.ticker();
     t.strip_suffix(".P").unwrap_or(t)
 }
@@ -380,26 +380,6 @@ impl Provider for Binance {
                 let _ = ws.close(None);
                 return Ok(());
             }
-        }
-    }
-}
-
-/// Live last price and change since the daily open for many symbols, via
-/// one combined stream of daily klines.
-pub(crate) fn stream_quotes(pairs: &[String], sink: &mut dyn FnMut(Option<(String, f64, f64)>) -> bool) -> Result<()> {
-    let streams: Vec<String> = pairs.iter().map(|p| format!("{}@kline_1d", p.to_lowercase())).collect();
-    let path = format!("/stream?streams={}", streams.join("/"));
-    let (mut ws, _tcp) = websocket(&path)?;
-    let mut alive = provider::Alive::default();
-    loop {
-        let item = provider::read_text(&mut ws, &mut alive)?.and_then(|text| {
-            let v: serde_json::Value = serde_json::from_str(&text).ok()?;
-            let k = &v["data"]["k"];
-            Some((k["s"].as_str()?.to_string(), num(&k["c"])?, num(&k["o"])?))
-        });
-        if !sink(item) {
-            let _ = ws.close(None);
-            return Ok(());
         }
     }
 }

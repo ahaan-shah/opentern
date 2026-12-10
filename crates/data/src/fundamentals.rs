@@ -70,7 +70,7 @@ pub(crate) fn session() -> &'static Mutex<Option<(String, String)>> {
 }
 
 pub(crate) fn text(agent: &ureq::Agent, url: &str, cookie: Option<&str>) -> Result<(u16, String, Vec<String>)> {
-    // Every caller asks Yahoo: its shared pause (`provider::Cool`) applies.
+    // Every caller asks Yahoo: its shared pause (`limits::YAHOO`) applies.
     provider::yahoo_hold()?;
     let mut req = agent.get(url);
     if let Some(c) = cookie {
@@ -92,9 +92,9 @@ pub(crate) fn text(agent: &ureq::Agent, url: &str, cookie: Option<&str>) -> Resu
         .collect();
     let status = resp.status().as_u16();
     if status == 429 {
-        provider::YAHOO_COOL.limited(provider::now_ms());
+        crate::limits::YAHOO.limited(provider::now_ms(), None);
     } else if status < 400 {
-        provider::YAHOO_COOL.answered();
+        crate::limits::YAHOO.answered();
     }
     let body = resp
         .body_mut()

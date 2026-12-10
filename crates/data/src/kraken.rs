@@ -7,7 +7,7 @@ use opentern_core::{AssetKind, Bar, Symbol, Timeframe, Unit};
 use std::time::Duration;
 
 const REST: &str = "https://api.kraken.com";
-const WS_HOST: &str = "ws.kraken.com";
+pub(crate) const WS_HOST: &str = "ws.kraken.com";
 
 pub struct Kraken {
     agent: provider::Shared,

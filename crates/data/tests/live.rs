@@ -1080,6 +1080,85 @@ fn every_source_quotes_together() {
     assert_eq!(after.len(), 1, "the old list still quoted: {after:?}");
 }
 
+/// Every exchange's quote stream carries several pairs on one connection
+/// and takes a new pair without dropping the others (issue #76): each pair
+/// ticks within seconds, keeps ticking after the list changes, and the new
+/// pairs join. Prices and their bases are sane.
+#[test]
+#[ignore]
+fn exchange_quote_streams_follow_list_changes() {
+    use std::collections::HashMap;
+    let dir = tempfile::tempdir().unwrap();
+    let hub = Hub::start(dir.path().to_path_buf(), false, Arc::new(|| {}));
+    let first = [
+        "BINANCE:BTCUSDT",
+        "BINANCE:BTCUSDT.P",
+        "BYBIT:BTCUSDT",
+        "BYBIT:BTCUSDT.P",
+        "OKX:BTCUSDT",
+        "OKX:BTCUSDT.P",
+        "COINBASE:BTCUSD",
+        "KRAKEN:BTCUSD",
+        "BITFINEX:BTCUSD",
+        "GEMINI:BTCUSD",
+        "HYPERLIQUID:BTCUSDC.P",
+    ];
+    let added = [
+        "BINANCE:ETHUSDT",
+        "BINANCE:ETHUSDT.P",
+        "BYBIT:ETHUSDT",
+        "BYBIT:ETHUSDT.P",
+        "OKX:ETHUSDT",
+        "OKX:ETHUSDT.P",
+        "COINBASE:ETHUSD",
+        "KRAKEN:ETHUSD",
+        "BITFINEX:ETHUSD",
+        "GEMINI:ETHUSD",
+        "HYPERLIQUID:ETHUSDC.P",
+    ];
+    let watch = |secs: u64| {
+        let mut seen: HashMap<String, Vec<(f64, f64)>> = HashMap::new();
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_secs(secs) {
+            for e in hub.poll() {
+                if let Event::Quote { id, last, prev } = e {
+                    seen.entry(id).or_default().push((last, prev));
+                }
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        seen
+    };
+    let report = |seen: &HashMap<String, Vec<(f64, f64)>>, ids: &[&str]| -> Vec<String> {
+        let mut quiet = Vec::new();
+        for id in ids {
+            let v = seen.get(*id).map_or(&[][..], |v| &v[..]);
+            let last = v.last().copied().unwrap_or((f64::NAN, f64::NAN));
+            println!("{id:<24} {:>4} quotes, last {:.2} base {:.2}", v.len(), last.0, last.1);
+            if let Some(&(l, p)) = v.last() {
+                assert!(l > 0.0 && p > 0.0 && (l / p - 1.0).abs() < 0.3, "{id}: {l} vs {p}");
+            }
+            // More than one: the stream moves it, not REST alone.
+            if v.len() < 2 {
+                quiet.push(id.to_string());
+            }
+        }
+        quiet
+    };
+    let syms = |ids: &[&str]| ids.iter().map(|i| crypto(i)).collect::<Vec<_>>();
+    hub.send(Request::Quotes { symbols: syms(&first) });
+    let seen = watch(30);
+    println!("-- first list");
+    let quiet = report(&seen, &first);
+    let both: Vec<&str> = first.iter().chain(&added).copied().collect();
+    hub.send(Request::Quotes { symbols: syms(&both) });
+    let seen = watch(30);
+    println!("-- with the new pairs");
+    let quiet2 = report(&seen, &both);
+    println!("quiet at first: {quiet:?}; after: {quiet2:?}");
+    assert!(quiet2.len() <= 3, "too many pairs without a stream: {quiet2:?}");
+}
+
 /// Binance still lists XMRUSDT (status BREAK) but its daily list leaves it
 /// out, so a saved XMRUSDT carries on where Monero trades.
 #[test]

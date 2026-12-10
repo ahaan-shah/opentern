@@ -1,10 +1,11 @@
 //! What every market data source provides, plus the shared HTTP and
 //! websocket plumbing.
 
+use crate::limits;
 use opentern_core::{Bar, Symbol, Timeframe};
 use std::net::TcpStream;
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 #[derive(Debug)]
 pub enum Error {
@@ -131,6 +132,9 @@ pub(crate) fn agent() -> ureq::Agent {
 #[derive(Debug)]
 enum Fail {
     Status(u16),
+    /// The service is limiting requests (or paused for that, or this
+    /// chart closed): what to say.
+    Limited(String),
     /// Connected but no answer in time.
     Slow,
     /// No connection (or a network that intercepts the host).
@@ -138,31 +142,47 @@ enum Fail {
     Other(String),
 }
 
-/// A GET with an optional time limit of its own.
+/// A GET with an optional time limit of its own, in its turn at the
+/// service (`limits`).
 fn fetch_json(agent: &ureq::Agent, url: &str, limit: Option<Duration>) -> std::result::Result<serde_json::Value, Fail> {
-    let mut req = agent.get(url);
+    let svc = limits::service(url);
+    limits::wait(svc).map_err(|e| Fail::Limited(e.to_string()))?;
+    let mut req = agent.get(url).config().http_status_as_error(false);
     if let Some(d) = limit {
-        req = req.config().timeout_global(Some(d)).build();
+        req = req.timeout_global(Some(d));
     }
-    read_json(req.call())
+    read_json(svc, req.build().call())
+}
+
+/// What a failed request says, for the usual callers.
+fn fail_error(f: Fail) -> Error {
+    match f {
+        Fail::Status(c) => Error::Bad(format!("The data service answered with an error ({c}).")),
+        Fail::Limited(m) => Error::Down(m),
+        Fail::Slow | Fail::Connect => Error::Offline,
+        Fail::Other(m) => Error::Bad(m),
+    }
 }
 
 /// A POST of a JSON body, for APIs that take their query that way
 /// (Hyperliquid's `/info`). Errors read as `get_json`'s do.
 pub(crate) fn post_json(agent: &ureq::Agent, url: &str, body: &serde_json::Value) -> Result<serde_json::Value> {
+    let svc = limits::service(url);
+    limits::wait(svc)?;
     let resp = agent
         .post(url)
         .header("Content-Type", "application/json")
+        .config()
+        .http_status_as_error(false)
+        .build()
         .send(body.to_string());
-    read_json(resp).map_err(|f| match f {
-        Fail::Status(c) => Error::Bad(format!("The data service answered with an error ({c}).")),
-        Fail::Slow | Fail::Connect => Error::Offline,
-        Fail::Other(m) => Error::Bad(m),
-    })
+    read_json(svc, resp).map_err(fail_error)
 }
 
-/// A reply's body as JSON, or why there's none.
+/// A reply's body as JSON, or why there's none. A reply saying "too
+/// many requests" pauses `svc` (`limits`).
 fn read_json(
+    svc: &limits::Service,
     resp: std::result::Result<ureq::http::Response<ureq::Body>, ureq::Error>,
 ) -> std::result::Result<serde_json::Value, Fail> {
     let mut resp = resp.map_err(|e| match e {
@@ -178,6 +198,27 @@ fn read_json(
         | ureq::Error::Protocol(_) => Fail::Connect,
         e => Fail::Other(e.to_string()),
     })?;
+    let status = resp.status().as_u16();
+    // Bybit's 403 is its IP ban, unless it's the country block (its
+    // CDN's page names the country or region): that's no reason to wait.
+    if status == 403 && svc.limits(403) {
+        let page = resp
+            .body_mut()
+            .with_config()
+            .limit(64 * 1024)
+            .read_to_string()
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        if page.contains("country") || page.contains("region") {
+            return Err(Fail::Status(403));
+        }
+    }
+    if let Some(f) = limited(svc, &resp) {
+        return Err(f);
+    }
+    if status >= 400 {
+        return Err(Fail::Status(status));
+    }
     let text = resp
         .body_mut()
         .with_config()
@@ -185,7 +226,31 @@ fn read_json(
         .read_to_string()
         .map_err(|_| Fail::Slow)?;
     mark_ok();
-    serde_json::from_str(&text).map_err(|e| Fail::Other(format!("Unexpected reply from the data service: {e}")))
+    let v: serde_json::Value =
+        serde_json::from_str(&text).map_err(|e| Fail::Other(format!("Unexpected reply from the data service: {e}")))?;
+    if svc.body_limits(&v) {
+        let now = now_ms();
+        svc.limited(now, None);
+        return Err(Fail::Limited(svc.message(now)));
+    }
+    svc.answered();
+    Ok(v)
+}
+
+/// A reply whose status says "too many requests": pauses `svc` for as
+/// long as it asks (`Retry-After`).
+fn limited(svc: &limits::Service, resp: &ureq::http::Response<ureq::Body>) -> Option<Fail> {
+    if !svc.limits(resp.status().as_u16()) {
+        return None;
+    }
+    let now = now_ms();
+    let after = resp
+        .headers()
+        .get("retry-after")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| limits::retry_after(v, now));
+    svc.limited(now, after);
+    Some(Fail::Limited(svc.message(now)))
 }
 
 pub(crate) fn get_json(agent: &ureq::Agent, url: &str) -> Result<serde_json::Value> {
@@ -195,9 +260,15 @@ pub(crate) fn get_json(agent: &ureq::Agent, url: &str) -> Result<serde_json::Val
     get_json_refusal(agent, url).map_err(|(e, _)| e)
 }
 
+/// Whether a service is pausing its requests now (`limits`): a stream
+/// waiting to reconnect waits too.
+pub(crate) fn paused(url: &str) -> bool {
+    limits::service(url).paused(now_ms())
+}
+
 /// `get_json`, also saying whether the host refused the request itself
-/// (400 or 404): a mirror of the same API would refuse it too, so there's
-/// no point asking another host.
+/// (400 or 404, or limited): a mirror of the same API would refuse it
+/// too, so there's no point asking another host.
 pub(crate) fn get_json_refusal(
     agent: &ureq::Agent,
     url: &str,
@@ -207,6 +278,7 @@ pub(crate) fn get_json_refusal(
             Error::Bad(format!("The data service answered with an error ({c}).")),
             matches!(c, 400 | 404),
         ),
+        Fail::Limited(m) => (Error::Down(m), true),
         Fail::Slow | Fail::Connect => (Error::Offline, false),
         Fail::Other(m) => (Error::Bad(m), false),
     })
@@ -219,79 +291,10 @@ static YAHOO_AT: AtomicUsize = AtomicUsize::new(0);
 /// How long the first host gets before the other is asked.
 const YAHOO_FIRST: Duration = Duration::from_secs(5);
 
-/// Yahoo's throttle, shared by every request to it: the first 429 pauses
-/// them all (2 minutes, doubling on each block after, up to 15) instead of
-/// every chart retrying on both hosts, which can stretch a block. After a
-/// pause requests go out half a second apart for a minute, so a dozen
-/// charts reloading don't arrive as a burst. Yahoo publishes no limits.
-pub(crate) struct Cool {
-    /// Until when nothing is sent (ms).
-    until: AtomicI64,
-    /// Blocks in a row (reset by an answer).
-    strikes: AtomicUsize,
-    /// The next free send time while easing back in (ms).
-    next: std::sync::Mutex<i64>,
-}
-
-const COOL_FIRST: i64 = 2 * 60_000;
-const COOL_MAX: i64 = 15 * 60_000;
-const COOL_EASE: i64 = 60_000;
-const COOL_GAP: i64 = 500;
-
-impl Cool {
-    pub(crate) const fn new() -> Cool {
-        Cool {
-            until: AtomicI64::new(0),
-            strikes: AtomicUsize::new(0),
-            next: std::sync::Mutex::new(0),
-        }
-    }
-
-    /// Err while paused; else how long to wait before sending (ms).
-    pub(crate) fn hold(&self, now: i64) -> Result<i64> {
-        let until = self.until.load(Ordering::Relaxed);
-        if now < until {
-            let min = (until - now + 59_999) / 60_000;
-            return Err(Error::Down(format!(
-                "Yahoo is limiting requests. Trying again in {min} min."
-            )));
-        }
-        if until == 0 || now >= until + COOL_EASE {
-            return Ok(0);
-        }
-        let mut next = self.next.lock().unwrap_or_else(|e| e.into_inner());
-        let slot = (*next).max(now);
-        *next = slot + COOL_GAP;
-        Ok((slot - now).min(COOL_EASE))
-    }
-
-    /// A 429: pause everything. Answers already on their way while paused
-    /// don't count as another block.
-    pub(crate) fn limited(&self, now: i64) {
-        if now < self.until.load(Ordering::Relaxed) {
-            return;
-        }
-        let n = self.strikes.fetch_add(1, Ordering::Relaxed).min(3) as u32;
-        let until = now + (COOL_FIRST << n).min(COOL_MAX);
-        self.until.store(until, Ordering::Relaxed);
-        *self.next.lock().unwrap_or_else(|e| e.into_inner()) = until;
-    }
-
-    /// Yahoo answered.
-    pub(crate) fn answered(&self) {
-        self.strikes.store(0, Ordering::Relaxed);
-    }
-}
-
-pub(crate) static YAHOO_COOL: Cool = Cool::new();
-
-/// Waits out Yahoo's pause (`Cool`), or says it's on.
+/// Yahoo's pause (`limits::YAHOO`), for requests made elsewhere
+/// (`fundamentals::text`): Err while it's on, else after this one's turn.
 pub(crate) fn yahoo_hold() -> Result<()> {
-    let wait = YAHOO_COOL.hold(now_ms())?;
-    if wait > 0 {
-        std::thread::sleep(Duration::from_millis(wait as u64));
-    }
-    Ok(())
+    limits::wait(&limits::YAHOO)
 }
 
 /// A Yahoo GET on whichever host answers: the one that answered last gets
@@ -305,7 +308,6 @@ fn yahoo_get(
     first: Duration,
     path: &str,
 ) -> Result<serde_json::Value> {
-    yahoo_hold()?;
     let start = at.load(Ordering::Relaxed);
     let mut last = Fail::Connect;
     for k in 0..hosts.len() {
@@ -314,18 +316,14 @@ fn yahoo_get(
         match fetch_json(agent, &format!("{}{path}", hosts[i]), limit) {
             Ok(v) => {
                 at.store(i, Ordering::Relaxed);
-                YAHOO_COOL.answered();
                 return Ok(v);
             }
-            // Limited: the other host is the same Yahoo, so pause instead.
-            Err(Fail::Status(429)) => {
-                YAHOO_COOL.limited(now_ms());
-                return Err(Error::Down("Yahoo is limiting requests. Trying again in 2 min.".into()));
-            }
+            // Limited: the other host is the same Yahoo (paused already).
+            Err(Fail::Limited(m)) => return Err(Error::Down(m)),
             Err(Fail::Status(404)) => {
                 return Err(Error::Bad(format!("{GONE}. It may have been renamed or delisted.")));
             }
-            Err(Fail::Status(c)) if c < 500 && c != 429 => {
+            Err(Fail::Status(c)) if c < 500 => {
                 return Err(Error::Bad(format!("Yahoo answered with an error ({c}).")));
             }
             Err(f) => last = f,
@@ -336,6 +334,7 @@ fn yahoo_get(
         Fail::Slow => Error::Down("Yahoo is too slow to answer right now.".into()),
         Fail::Connect if net_ok() => Error::Down("Couldn't reach Yahoo.".into()),
         Fail::Connect => Error::Offline,
+        Fail::Limited(m) => Error::Down(m),
         Fail::Other(m) => Error::Bad(m),
     })
 }
@@ -454,35 +453,23 @@ pub(crate) fn num(v: &serde_json::Value) -> Option<f64> {
 
 /// GET with extra headers (API keys, bearer tokens).
 pub(crate) fn get_json_with(agent: &ureq::Agent, url: &str, headers: &[(&str, &str)]) -> Result<serde_json::Value> {
+    let svc = limits::service(url);
+    limits::wait(svc)?;
     // These carry the user's keys (some in headers of the service's own
     // naming, which a redirect would pass on): never follow one elsewhere.
-    let mut req = agent.get(url).config().max_redirects(0).build();
+    let mut req = agent
+        .get(url)
+        .config()
+        .max_redirects(0)
+        .http_status_as_error(false)
+        .build();
     for (k, v) in headers {
         req = req.header(*k, *v);
     }
-    let mut resp = req.call().map_err(|e| match e {
-        ureq::Error::StatusCode(401 | 403) => Error::Bad(KEY_REFUSED.into()),
-        ureq::Error::StatusCode(c) => Error::Bad(format!("The data service answered with an error ({c}).")),
-        ureq::Error::Io(_)
-        | ureq::Error::Timeout(_)
-        | ureq::Error::HostNotFound
-        | ureq::Error::ConnectionFailed
-        | ureq::Error::BodyStalled
-        // A network that intercepts a blocked host fails the handshake or
-        // answers with something that isn't the service.
-        | ureq::Error::Tls(_)
-        | ureq::Error::Rustls(_)
-        | ureq::Error::Protocol(_) => Error::Offline,
-        e => Error::Bad(e.to_string()),
-    })?;
-    let text = resp
-        .body_mut()
-        .with_config()
-        .limit(64 * 1024 * 1024)
-        .read_to_string()
-        .map_err(|_| Error::Offline)?;
-    mark_ok();
-    serde_json::from_str(&text).map_err(|e| Error::Bad(format!("Unexpected reply from the data service: {e}")))
+    read_json(svc, req.call()).map_err(|f| match f {
+        Fail::Status(401 | 403) => Error::Bad(KEY_REFUSED.into()),
+        f => fail_error(f),
+    })
 }
 
 /// Up to `n` bars older than `end`, for APIs that return the newest page
@@ -502,48 +489,22 @@ pub(crate) fn page_back(mut fetch: impl FnMut(i64) -> Result<Vec<Bar>>, end: i64
     Ok(out)
 }
 
-/// Spaces one source's requests at least `gap` apart, across every thread
-/// (its published rate limit), so pages can be asked for at once.
-pub(crate) struct Pace {
-    next: std::sync::Mutex<Option<Instant>>,
-    gap: Duration,
-}
-
-impl Pace {
-    pub(crate) const fn new(gap: Duration) -> Pace {
-        Pace {
-            next: std::sync::Mutex::new(None),
-            gap,
-        }
-    }
-
-    /// Waits for this request's turn.
-    pub(crate) fn wait(&self) {
-        let at = {
-            let mut next = self.next.lock().unwrap_or_else(|e| e.into_inner());
-            let now = Instant::now();
-            let at = next.map_or(now, |n| n.max(now));
-            *next = Some(at + self.gap);
-            at
-        };
-        std::thread::sleep(at.saturating_duration_since(Instant::now()));
-    }
-}
-
 /// Up to `n` bars older than `end`, as `page_back`, but asking for several
 /// pages at once: `fetch(e)` gives the bars up to `e` (inclusive) of a
 /// window about `span` ms long, and the windows are laid end to end back
 /// from `end`. A window with fewer bars (a quiet market) only leaves more
 /// to ask for in the next round; a round whose oldest window is empty has
-/// reached the start of the history. `pace` keeps to the source's limit.
+/// reached the start of the history. The source's own spacing
+/// (`limits`) keeps them to its rate.
 pub(crate) fn page_back_at_once(
     fetch: impl Fn(i64) -> Result<Vec<Bar>> + Sync,
     end: i64,
     n: usize,
     span: i64,
     per_page: usize,
-    pace: &Pace,
 ) -> Result<Vec<Bar>> {
+    // A closed chart's flag goes with each page's thread.
+    let cancel = limits::cancel_flag();
     let span = span.max(1);
     let per_page = per_page.max(1);
     let mut out: std::collections::BTreeMap<i64, Bar> = std::collections::BTreeMap::new();
@@ -555,9 +516,11 @@ pub(crate) fn page_back_at_once(
             let hs: Vec<_> = ends
                 .iter()
                 .map(|&e| {
-                    let fetch = &fetch;
+                    let (fetch, cancel) = (&fetch, cancel.clone());
                     sc.spawn(move || {
-                        pace.wait();
+                        if let Some(c) = cancel {
+                            limits::set_cancel(c);
+                        }
                         fetch(e)
                     })
                 })
@@ -704,41 +667,6 @@ pub(crate) fn split_pair(t: &str) -> Option<(&str, &str)> {
 mod yahoo_host_tests {
     use super::*;
 
-    #[test]
-    fn a_block_pauses_every_yahoo_request_then_eases_back() {
-        let c = Cool::new();
-        let t = 1_000_000;
-        assert_eq!(c.hold(t).unwrap(), 0);
-        c.limited(t);
-        let e = c.hold(t + 1_000).unwrap_err().to_string();
-        assert!(e.contains("2 min"), "{e}");
-        // Other requests' 429s during the pause don't lengthen it.
-        c.limited(t + 5_000);
-        assert!(c.hold(t + COOL_FIRST - 1).is_err());
-        // After it: half a second apart for a minute.
-        let back = t + COOL_FIRST;
-        assert_eq!(c.hold(back).unwrap(), 0);
-        assert_eq!(c.hold(back).unwrap(), COOL_GAP);
-        assert_eq!(c.hold(back).unwrap(), 2 * COOL_GAP);
-        assert_eq!(c.hold(back + COOL_EASE).unwrap(), 0);
-        // A second block in a row: twice as long, then up to 15 minutes.
-        c.limited(back + COOL_EASE);
-        assert!(c.hold(back + COOL_EASE + 2 * COOL_FIRST - 1).is_err());
-        assert!(c.hold(back + COOL_EASE + 2 * COOL_FIRST).is_ok());
-        let mut now = back + COOL_EASE + 2 * COOL_FIRST;
-        for _ in 0..5 {
-            c.limited(now);
-            now += COOL_MAX;
-        }
-        c.limited(now);
-        assert!(c.hold(now + COOL_MAX - 1).is_err());
-        assert!(c.hold(now + COOL_MAX).is_ok());
-        // An answer resets the count: the next block is 2 minutes again.
-        c.answered();
-        let later = now + COOL_MAX + COOL_EASE;
-        c.limited(later);
-        assert!(c.hold(later + COOL_FIRST).is_ok());
-    }
     use std::io::{Read, Write};
 
     /// A local server answering every request with `status` and `body`
@@ -813,6 +741,19 @@ mod yahoo_host_tests {
             !Error::Offline.to_string().contains("internet"),
             "something answered just now"
         );
+    }
+
+    #[test]
+    fn too_many_requests_pauses_the_service_without_asking_again() {
+        let agent = agent();
+        let busy = serve(429, "", Duration::ZERO);
+        let e = get_json(&agent, &format!("{busy}/a")).unwrap_err().to_string();
+        assert!(e.starts_with("The data service is limiting requests"), "{e}");
+        // Paused: refused at once, nothing sent (the same answer, quickly).
+        let t = std::time::Instant::now();
+        assert!(get_json(&agent, &format!("{busy}/b")).is_err());
+        assert!(t.elapsed() < Duration::from_millis(100));
+        assert!(paused(&busy));
     }
 }
 
@@ -1053,14 +994,13 @@ mod paging_at_once_tests {
                 .map(|&t| bar(t))
                 .collect())
         };
-        let pace = Pace::new(Duration::ZERO);
         for n in [1, 9, 10, 11, 95, 500, 12_000, 50_000] {
             for end in [20_000, 10_070, 1_005] {
                 let want = page_back(count_before, end, n).unwrap();
-                let got = page_back_at_once(count_before, end, n, 10, 10, &pace).unwrap();
+                let got = page_back_at_once(count_before, end, n, 10, 10).unwrap();
                 assert_eq!(got, want, "count pages, n {n}, end {end}");
                 let want = page_back(window, end, n).unwrap();
-                let got = page_back_at_once(window, end, n, 10, 10, &pace).unwrap();
+                let got = page_back_at_once(window, end, n, 10, 10).unwrap();
                 // One at a time stops at the first empty window (the quiet
                 // hour); at once only stops at an empty oldest one, so it
                 // reaches further back past the gap, never less.
@@ -1075,17 +1015,5 @@ mod paging_at_once_tests {
                 assert!(expect.ends_with(&got), "windows are the real bars, n {n}, end {end}");
             }
         }
-    }
-
-    #[test]
-    fn the_pace_spaces_requests() {
-        let pace = Pace::new(Duration::from_millis(20));
-        let t = Instant::now();
-        std::thread::scope(|s| {
-            for _ in 0..5 {
-                s.spawn(|| pace.wait());
-            }
-        });
-        assert!(t.elapsed() >= Duration::from_millis(80));
     }
 }

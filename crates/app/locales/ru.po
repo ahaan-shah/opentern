@@ -6545,6 +6545,10 @@ msgid "The data service answered with an error ({c})."
 msgstr "Служба данных ответила ошибкой ({c})."
 
 #, message
+msgid "The data service is limiting requests. Trying again in {min} min."
+msgstr "Сервис данных ограничивает запросы. Повторная попытка через {min} мин."
+
+#, message
 msgid "The data service refused the key. Check it in Settings → Data providers."
 msgstr "Служба данных отклонила ключ. Проверьте его в Настройки → Поставщики данных."
 
@@ -7482,14 +7486,6 @@ msgid "Yahoo has no {0} bars"
 msgstr "У Yahoo нет баров {0}"
 
 #, message
-msgid "Yahoo is limiting requests. Trying again in 2 min."
-msgstr "Yahoo ограничивает запросы. Повторная попытка через 2 мин."
-
-#, message
-msgid "Yahoo is limiting requests. Trying again in {min} min."
-msgstr "Yahoo ограничивает запросы. Повторная попытка через {min} мин."
-
-#, message
 msgid "Yahoo is limiting requests; try again in a minute."
 msgstr "Yahoo ограничивает запросы; попробуйте через минуту."
 
@@ -7953,6 +7949,10 @@ msgstr "{name}: отклонено"
 #, message
 msgid "{name} didn't trust this device."
 msgstr "{name} не доверяет этому устройству."
+
+#, message
+msgid "{name} is limiting requests. Trying again in {min} min."
+msgstr "{name} ограничивает запросы. Повторная попытка через {min} мин."
 
 #, message
 msgid "{name} isn't signed in. Run {cmd} in a terminal once to sign in, then try again."

@@ -11,10 +11,8 @@ use std::time::Duration;
 /// same API. The first that answers is remembered.
 const HOSTS: [&str; 3] = ["https://www.okx.com", "https://app.okx.com", "https://my.okx.com"];
 static HOST: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-const WS_HOST: &str = "ws.okx.com";
+pub(crate) const WS_HOST: &str = "ws.okx.com";
 const PAGE: usize = 100;
-/// History pages: OKX allows 20 requests every 2 seconds per address.
-static PACE: provider::Pace = provider::Pace::new(Duration::from_millis(110));
 
 pub struct Okx {
     agent: provider::Shared,
@@ -277,9 +275,7 @@ impl Provider for Okx {
         match tf.millis() {
             // Each page is the 100 bars before a time: with bars of a fixed
             // length, the pages' times are known and asked for at once.
-            Some(ms) => {
-                provider::page_back_at_once(|e| self.page(sym, tf, Some(e)), end, n, ms * PAGE as i64, PAGE, &PACE)
-            }
+            Some(ms) => provider::page_back_at_once(|e| self.page(sym, tf, Some(e)), end, n, ms * PAGE as i64, PAGE),
             None => provider::page_back(|end| self.page(sym, tf, Some(end)), end, n),
         }
     }

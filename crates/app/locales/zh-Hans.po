@@ -6545,6 +6545,10 @@ msgid "The data service answered with an error ({c})."
 msgstr "数据服务返回错误 ({c})。"
 
 #, message
+msgid "The data service is limiting requests. Trying again in {min} min."
+msgstr "数据服务正在限制请求，{min} 分钟后重试。"
+
+#, message
 msgid "The data service refused the key. Check it in Settings → Data providers."
 msgstr "数据服务拒绝了密钥。请在 设置 → 数据提供商 中检查。"
 
@@ -7482,14 +7486,6 @@ msgid "Yahoo has no {0} bars"
 msgstr "Yahoo 没有 {0} K 线"
 
 #, message
-msgid "Yahoo is limiting requests. Trying again in 2 min."
-msgstr "Yahoo 正在限制请求，2 分钟后重试。"
-
-#, message
-msgid "Yahoo is limiting requests. Trying again in {min} min."
-msgstr "Yahoo 正在限制请求，{min} 分钟后重试。"
-
-#, message
 msgid "Yahoo is limiting requests; try again in a minute."
 msgstr "Yahoo 正在限制请求，请一分钟后重试。"
 
@@ -7953,6 +7949,10 @@ msgstr "{name} 已拒绝"
 #, message
 msgid "{name} didn't trust this device."
 msgstr "{name} 未信任此设备。"
+
+#, message
+msgid "{name} is limiting requests. Trying again in {min} min."
+msgstr "{name} 正在限制请求，{min} 分钟后重试。"
 
 #, message
 msgid "{name} isn't signed in. Run {cmd} in a terminal once to sign in, then try again."

@@ -212,7 +212,7 @@ Key decisions:
 | Crate | What it owns |
 |---|---|
 | `opentern-core` | `Bar`, `Timeframe`, `Symbol`, `starter_watchlist()`, SQLite workspace (`db.rs` migrations: v1 settings, v2 layouts/templates/indicator_defaults/favorites, v3 drawings/watchlists), `Store` (named layouts, templates, drawings per symbol, watchlists, `value`/`set_value` for app keys like `layout_id`), self-updater, `transfer.rs` (export files, import), `handoff.rs` (device to device by code), `nearby.rs` (paired nearby devices, no code) |
-| `opentern-data` | `Hub`, `overview.rs` (market overview boards), providers `binance.rs`, `yahoo.rs`, `demo.rs`, `bitfinex.rs` and `gemini.rs` (live bars built from trades; `docs/notes/data.md`), **`expr.rs` (symbol maths: `BTCUSDT/ETHUSDT`, `(A + B)/2`; legs joined on time; quotes derived from legs)**, `cache.rs`, `resample.rs`, `book/` (live order books and trades for the Order flow panel) |
+| `opentern-data` | `Hub`, `overview.rs` (market overview boards), providers `binance.rs`, `yahoo.rs`, `demo.rs`, `bitfinex.rs` and `gemini.rs` (live bars built from trades; `docs/notes/data.md`), **`expr.rs` (symbol maths: `BTCUSDT/ETHUSDT`, `(A + B)/2`; legs joined on time; quotes derived from legs)**, `cache.rs`, `resample.rs`, `book/` (live order books and trades for the Order flow panel), `limits.rs` (each service's request spacing and shared pause), `pricefeed.rs` (watchlist prices: one websocket per exchange, pairs added and dropped by message) |
 | `opentern-series` | `ta.rs` (Pine-exact primitives; highest/lowest use a monotonic queue), `study.rs` (`Instance` with built-in, `with_factory` (Pine) and `external` (Python) modes; `Out`/`Output` with palette colours plus `raw` colours, `bg`, `bar`; `PlotStyle::Shape` + `ShapeSpec`; `InputKind::Text`), `builtins/` (62 indicators) |
 | `opentern-script` | **Luau / JavaScript / TypeScript (Phase 13)**: `host.rs` (all semantics: declarations → `Decl`/`Meta`, `HostState` per-bar runtime with `ta.*` by call order, plots, `state` snapshots, strategy → `opentern_engine::Broker`), `inproc.rs` (`Lang`/`Vm` traits, `compile` = load + 60-bar dry run to find plots, `ScriptStudy`), `luau.rs` (mlua, Luau vendored), `js.rs` (rquickjs; TS via `swc_ts_fast_strip`, types blanked so lines match). Python host: SDK embedded from `python/opentern/` and unpacked to `<workspace>/python`; one worker process per script (`_runner.py`, JSON lines); reload on file change; errors and prints returned |
 | `opentern-engine` | `quant/` (Phase 12: `optimize.rs` grid/random/Bayesian + heatmap, `gp.rs` Gaussian process + expected improvement, `walkforward.rs`, `montecarlo.rs`, `portfolio.rs`, `export.rs` CSV; all take a `run(values, bars) -> Broker` closure so any in-process language works; seeded and deterministic), `broker.rs` (TradingView-style emulator: next-open market fills, intrabar O→H→L→C / O→L→H→C path for stops/limits, gaps, reversals, pyramiding, brackets and tick exits, commission, slippage, qty types, process_orders_on_close, run-up/drawdown per trade, equity incl. intrabar) and `report.rs` (Strategy Report metrics) |
@@ -317,6 +317,10 @@ workspace.
 - **Each `Driver::new` needs its own name**, even in a loop: on Windows the last
   workspace can't be removed while its database is open, so a reused name
   starts with the last run's drawings (CI failed on that, Dec 2026).
+- **Every data request goes through `limits`** (issue #76): new HTTP code uses
+  `provider::get_json`/`get_json_with`/`post_json` (or `limits::wait` first),
+  and a new provider adds its host and published limit to `limits::service`.
+  The quote worker lives for the whole run: a new list must only add and drop.
 - Missing values print as "—" (fonts lack "∅"). Range-bar clock repaints per minute.
 - Area-specific gotchas live in the notes (data and providers: `docs/notes/data.md`).
 

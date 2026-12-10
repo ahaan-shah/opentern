@@ -7,10 +7,8 @@ use crate::provider::{self, Error, Live, Provider, Result, num};
 use opentern_core::{AssetKind, Bar, Symbol, Timeframe, Unit};
 
 const REST: &str = "https://api.exchange.coinbase.com";
-const WS_HOST: &str = "ws-feed.exchange.coinbase.com";
+pub(crate) const WS_HOST: &str = "ws-feed.exchange.coinbase.com";
 const PAGE: i64 = 300;
-/// Coinbase allows 10 public requests a second per address.
-static PACE: provider::Pace = provider::Pace::new(std::time::Duration::from_millis(125));
 
 pub struct Coinbase {
     agent: provider::Shared,
@@ -156,7 +154,6 @@ impl Provider for Coinbase {
             n,
             ms * PAGE,
             PAGE as usize,
-            &PACE,
         )
     }
 

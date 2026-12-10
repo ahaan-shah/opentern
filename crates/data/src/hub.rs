@@ -3,7 +3,7 @@
 //! then the live stream, reconnecting as needed), one thread for watchlist
 //! quotes, one for symbol search. Nothing here blocks the UI.
 
-use crate::binance::{self, Binance};
+use crate::binance::Binance;
 use crate::cache::Cache;
 pub use crate::creds::Credentials;
 use crate::demo::{self, Demo};
@@ -271,23 +271,42 @@ enum Cmd {
     Stop,
 }
 
+/// A chart's session, as the manager holds it.
+struct SessionHandle {
+    cmds: Sender<Cmd>,
+    /// Set when the chart closes (another symbol picked): its downloads
+    /// stop at their next request (`limits::set_cancel`) instead of
+    /// fetching history nobody will see.
+    cancel: Arc<AtomicBool>,
+}
+
+impl SessionHandle {
+    fn stop(self) {
+        self.cancel.store(true, Ordering::Relaxed);
+        let _ = self.cmds.send(Cmd::Stop);
+    }
+}
+
 fn manager(dir: PathBuf, demo: bool, rx: Receiver<Request>, out: Out) {
-    let mut sessions: HashMap<u64, Sender<Cmd>> = HashMap::new();
+    let mut sessions: HashMap<u64, SessionHandle> = HashMap::new();
     // What each chart shows, to restart it when keys change.
     let mut opened: HashMap<u64, (Symbol, Timeframe, bool)> = HashMap::new();
-    let spawn = |chart: u64, symbol: Symbol, tf: Timeframe, ext: bool| -> Option<Sender<Cmd>> {
+    let spawn = |chart: u64, symbol: Symbol, tf: Timeframe, ext: bool| -> Option<SessionHandle> {
         let (tx, cmd_rx) = unbounded();
         let (dir, out) = (dir.clone(), out.clone());
+        let cancel = Arc::new(AtomicBool::new(false));
+        let flag = cancel.clone();
         std::thread::Builder::new()
             .name(format!("data-{}", symbol.ticker()))
             .spawn(move || {
+                crate::limits::set_cancel(flag);
                 let symbol = carry_on(&dir, demo, vec![symbol], &out).remove(0);
                 Session::run(chart, symbol, tf, ext, dir, demo, cmd_rx, out)
             })
             .ok()
-            .map(|_| tx)
+            .map(|_| SessionHandle { cmds: tx, cancel })
     };
-    let mut quotes: Option<Sender<Cmd>> = None;
+    let mut quotes: Option<Sender<QuoteCmd>> = None;
     let (search_tx, search_rx) = unbounded::<(u64, String, SearchFilter)>();
     {
         let (dir, out) = (dir.clone(), out.clone());
@@ -387,7 +406,7 @@ fn manager(dir: PathBuf, demo: bool, rx: Receiver<Request>, out: Out) {
             }
             Request::Open { chart, symbol, tf, ext } => {
                 if let Some(old) = sessions.remove(&chart) {
-                    let _ = old.send(Cmd::Stop);
+                    old.stop();
                 }
                 opened.insert(chart, (symbol.clone(), tf, ext));
                 if symbol.min_qty == 0.0
@@ -408,31 +427,31 @@ fn manager(dir: PathBuf, demo: bool, rx: Receiver<Request>, out: Out) {
             }
             Request::More { chart } => {
                 if let Some(s) = sessions.get(&chart) {
-                    let _ = s.send(Cmd::More);
+                    let _ = s.cmds.send(Cmd::More);
                 }
             }
             Request::Close { chart } => {
                 if let Some(s) = sessions.remove(&chart) {
-                    let _ = s.send(Cmd::Stop);
+                    s.stop();
                 }
                 opened.remove(&chart);
             }
             Request::Quotes { symbols } => {
-                if let Some(q) = quotes.take() {
-                    let _ = q.send(Cmd::Stop);
+                // One worker for good: a new list changes what it follows
+                // (issue #76), it doesn't start over.
+                if quotes.is_none() {
+                    let (tx, cmd_rx) = unbounded();
+                    let (out, dir) = (out.clone(), dir.clone());
+                    if std::thread::Builder::new()
+                        .name("data-quotes".into())
+                        .spawn(move || quote_worker(demo, dir, cmd_rx, out))
+                        .is_ok()
+                    {
+                        quotes = Some(tx);
+                    }
                 }
-                let (tx, cmd_rx) = unbounded();
-                let out = out.clone();
-                let dir = dir.clone();
-                if std::thread::Builder::new()
-                    .name("data-quotes".into())
-                    .spawn(move || {
-                        let symbols = carry_on(&dir, demo, symbols, &out);
-                        quote_worker(symbols, demo, cmd_rx, out)
-                    })
-                    .is_ok()
-                {
-                    quotes = Some(tx);
+                if let Some(q) = &quotes {
+                    let _ = q.send(QuoteCmd::Set(symbols));
                 }
             }
             Request::Search { seq, query, filter } => {
@@ -448,7 +467,7 @@ fn manager(dir: PathBuf, demo: bool, rx: Receiver<Request>, out: Out) {
                     let _ = search_tx.send((KEYS_CHANGED, String::new(), SearchFilter::default()));
                     for (chart, (symbol, tf, ext)) in &opened {
                         if let Some(old) = sessions.remove(chart) {
-                            let _ = old.send(Cmd::Stop);
+                            old.stop();
                         }
                         if let Some(tx) = spawn(*chart, symbol.clone(), *tf, *ext) {
                             sessions.insert(*chart, tx);
@@ -853,95 +872,24 @@ fn yahoo_routed(sym: &Symbol) -> bool {
     }
 }
 
-/// Crypto exchanges other than Binance: their public streams are free and
-/// take many connections, so each watched pair gets its own (Binance's
-/// pairs share one combined stream instead).
-fn streams_quotes(sym: &Symbol) -> bool {
-    matches!(
-        sym.exchange(),
-        "BYBIT" | "OKX" | "COINBASE" | "KRAKEN" | "BITFINEX" | "GEMINI" | "HYPERLIQUID"
-    ) || (sym.exchange() == "BINANCE" && crate::binance::is_perp(sym))
-}
-
-/// A pair's live price and previous daily close, from the exchange's own
-/// stream of daily bars (as its chart gets them), until `stop` is set.
-/// Reconnects with backoff.
-fn stream_quote(sym: Symbol, tx: Sender<(String, f64, f64)>, stop: Arc<AtomicBool>) {
-    let Some(day) = Timeframe::parse("1D") else { return };
-    let stopped = || stop.load(Ordering::Relaxed);
-    let mut backoff = Duration::from_secs(1);
-    while !stopped() {
-        let started = Instant::now();
-        let p = provider_for(&sym, false);
-        if let Ok(bars) = p.latest(&sym, day, 2)
-            && let Some(&last) = bars.last()
-        {
-            let mut prev = if bars.len() >= 2 {
-                bars[bars.len() - 2].close
-            } else {
-                last.open
-            };
-            let (mut today, mut close) = (last.time, last.close);
-            let _ = tx.send((sym.id.clone(), close, prev));
-            // At most one update a second (Coinbase sends every trade).
-            let (mut sent, mut pending) = (Instant::now(), false);
-            let _ = p.stream(&sym, day, &mut |item| {
-                if let Live::Bar(b) = item {
-                    // A new day: yesterday's last price is the new base.
-                    if b.time > today {
-                        (prev, today) = (close, b.time);
-                    }
-                    if b.time == today && b.close != close {
-                        close = b.close;
-                        pending = true;
-                    }
-                }
-                if pending && sent.elapsed() >= Duration::from_secs(1) {
-                    let _ = tx.send((sym.id.clone(), close, prev));
-                    (sent, pending) = (Instant::now(), false);
-                }
-                !stopped()
-            });
-        }
-        if started.elapsed() > Duration::from_secs(60) {
-            backoff = Duration::from_secs(1);
-        }
-        let until = Instant::now() + backoff;
-        while Instant::now() < until && !stopped() {
-            std::thread::sleep(Duration::from_millis(200));
-        }
-        backoff = (backoff * 2).min(Duration::from_secs(30));
-    }
-}
-
-/// The quote worker's per-pair streams (`stream_quote`), stopped when
-/// dropped (the worker restarts with every new set of symbols).
-#[derive(Default)]
-struct PairStreams {
-    running: HashMap<String, Arc<AtomicBool>>,
-}
-
-impl PairStreams {
-    fn start(&mut self, sym: &Symbol, tx: &Sender<(String, f64, f64)>) {
-        if self.running.contains_key(&sym.id) {
-            return;
-        }
-        let stop = Arc::new(AtomicBool::new(false));
-        self.running.insert(sym.id.clone(), stop.clone());
-        let (sym, tx) = (sym.clone(), tx.clone());
-        std::thread::Builder::new()
-            .name("quote-stream".into())
-            .spawn(move || stream_quote(sym, tx, stop))
-            .ok();
-    }
-}
-
-impl Drop for PairStreams {
-    fn drop(&mut self) {
-        for stop in self.running.values() {
-            stop.store(true, Ordering::Relaxed);
-        }
-    }
+/// A pair's two latest daily bars, for its quote stream
+/// (`pricefeed`): today's start, open and close, and the day before's
+/// close.
+fn daily_snapshot(sym: &Symbol) -> Option<crate::pricefeed::Snapshot> {
+    let p = provider_for(sym, false);
+    let bars = p.latest(sym, Timeframe::parse("1D")?, 2).ok()?;
+    let last = bars.last()?;
+    let prev = if bars.len() >= 2 {
+        bars[bars.len() - 2].close
+    } else {
+        last.open
+    };
+    Some(crate::pricefeed::Snapshot {
+        day: last.time,
+        open: last.open,
+        close: last.close,
+        prev,
+    })
 }
 
 /// Last price and previous close from the source's daily bars (for
@@ -1131,6 +1079,11 @@ impl Session {
     }
 
     fn status(&self, status: Status) {
+        // A closed chart's last words would land on the same chart's new
+        // session when keys changed (it keeps its number).
+        if crate::limits::cancelled() {
+            return;
+        }
         self.out.send(Event::Status {
             chart: self.chart,
             status,
@@ -1358,6 +1311,9 @@ impl Session {
                         self.corporate(self.cache.is_none());
                     }
                 }
+                // Closed mid-download: nothing more to say (the same
+                // chart may already be showing its new session).
+                Err(_) if crate::limits::cancelled() => return,
                 Err(e) if self.bars.is_empty() => self.status(Status::Error(e.to_string())),
                 Err(e) => self.status(Status::Offline(e.to_string())),
             }
@@ -1436,6 +1392,9 @@ struct Quoter {
     out: Out,
     exprs: Vec<(String, crate::expr::Expr, Vec<String>)>,
     last: HashMap<String, (f64, f64)>,
+    /// The symbols followed now (None: any): a late answer for one taken
+    /// off the list isn't sent.
+    wanted: Option<std::collections::HashSet<String>>,
     /// Set once its worker stops: nothing more is sent.
     stopped: Arc<AtomicBool>,
 }
@@ -1455,6 +1414,9 @@ impl Quoter {
     /// A symbol's quote, without working out the formulas that use it (a
     /// batch does that once, at the end).
     fn set(&mut self, id: String, last: f64, prev: f64) {
+        if self.wanted.as_ref().is_some_and(|w| !w.contains(&id)) {
+            return;
+        }
         self.last.insert(id.clone(), (last, prev));
         self.emit(Event::Quote { id, last, prev });
     }
@@ -1525,7 +1487,7 @@ fn keyed_due(sym: &Symbol, at: Option<i64>, now: i64) -> bool {
 /// twenty a request and shares its replies with the market overview
 /// (`overview::sparks`); a ticker spark leaves out is asked on its own.
 struct YahooQuotes {
-    syms: Vec<Symbol>,
+    syms: Arc<Vec<Symbol>>,
     /// When each symbol was last asked for (ms).
     tried: HashMap<String, i64>,
     /// The newest spark used per ticker (fetched here or by the overview).
@@ -1626,9 +1588,126 @@ impl YahooQuotes {
     }
 }
 
-fn quote_worker(symbols: Vec<Symbol>, demo: bool, cmds: Receiver<Cmd>, out: Out) {
-    let stop = |cmds: &Receiver<Cmd>| cmds.try_iter().any(|c| matches!(c, Cmd::Stop));
-    // Formulas quote through their legs.
+/// What the quote worker is told.
+enum QuoteCmd {
+    /// Follow these symbols (and only these) from now on.
+    Set(Vec<Symbol>),
+}
+
+/// A list of symbols a polling thread reads each round.
+type List = Arc<RwLock<Arc<Vec<Symbol>>>>;
+
+/// Follows the prices of the list `Request::Quotes` last gave, for as long
+/// as the app runs. A new list (a coin switched on the chart counts)
+/// starts only what's new and stops only what's gone (issue #76): the
+/// exchanges' streams take or drop single pairs on their connections
+/// (`pricefeed`), and Yahoo and the keyed providers keep each symbol's
+/// last ask, so a symbol back on the list is asked for when it's due, not
+/// at once. Before, every list started everything over: each pair
+/// reconnected, every Yahoo symbol and keyed symbol was asked for again,
+/// and a user switching coins got blocked by Bybit.
+fn quote_worker(demo: bool, dir: PathBuf, cmds: Receiver<QuoteCmd>, out: Out) {
+    let stopped = Arc::new(AtomicBool::new(false));
+    // However this worker ends, its threads and streams stop with it.
+    let _stop = StopOnDrop(stopped.clone());
+    let q = Arc::new(Mutex::new(Quoter {
+        out: out.clone(),
+        exprs: Vec::new(),
+        last: HashMap::new(),
+        wanted: Some(Default::default()),
+        stopped: stopped.clone(),
+    }));
+    // Every streamed price comes through one channel and is handed on the
+    // moment it arrives (`hand_on`); each source runs on a thread of its
+    // own, so a slow one (Yahoo taking seconds to answer) never holds up
+    // the others' prices (issue #52).
+    let (tx, rx) = unbounded();
+    let snap: crate::pricefeed::Snap = Arc::new(daily_snapshot);
+    let mut feeds: HashMap<&'static str, crate::pricefeed::Streams> = HashMap::new();
+    let polled: List = Default::default();
+    let mut polling = false;
+    let mut current: Vec<String> = Vec::new();
+    let mut set = |symbols: Vec<Symbol>| {
+        let symbols = carry_on(&dir, demo, symbols, &out);
+        let ids: Vec<String> = symbols.iter().map(|s| s.id.clone()).collect();
+        if ids == current {
+            return;
+        }
+        current = ids;
+        let (exprs, plain) = quote_legs(symbols);
+        {
+            let mut q = lock(&q);
+            q.wanted = Some(plain.iter().map(|s| s.id.clone()).collect());
+            // New formulas from legs already quoted, at once.
+            let legs: Vec<String> = exprs.iter().flat_map(|(_, _, l)| l.clone()).collect();
+            q.exprs = exprs;
+            q.formulas(&legs);
+        }
+        if demo {
+            let now = crate::provider::now_ms();
+            let mut q = lock(&q);
+            for s in &plain {
+                let (last, prev) = demo::quote(s);
+                q.send(s.id.clone(), last, prev);
+                // US stocks and funds: pre-market and after-hours prices
+                // beside the regular ones.
+                if opentern_core::calendar::has_extended_hours(s) {
+                    let ext = crate::yahoo::Ext::at(now, last * (1.0 + (last.fract() - 0.5) * 0.03), last);
+                    q.emit(Event::Extended { id: s.id.clone(), ext });
+                }
+            }
+            return;
+        }
+        // The crypto exchanges' streams, one set of connections each.
+        let mut groups: HashMap<&'static str, Vec<Symbol>> = HashMap::new();
+        let mut asked: Vec<Symbol> = Vec::new();
+        for s in plain {
+            match crate::pricefeed::feed_of(&s) {
+                Some(f) => groups.entry(f).or_default().push(s),
+                None => asked.push(s),
+            }
+        }
+        feeds.retain(|name, _| groups.contains_key(name));
+        for (name, syms) in &groups {
+            if !feeds.contains_key(name) {
+                let Some(feed) = crate::pricefeed::feed(name) else {
+                    continue;
+                };
+                feeds.insert(name, crate::pricefeed::Streams::new(feed, snap.clone(), tx.clone()));
+            }
+            if let Some(f) = feeds.get_mut(name) {
+                f.set(syms);
+            }
+        }
+        // The rest are asked for: Yahoo's symbols, and the keyed providers'
+        // (Alpaca, Upstox, OANDA, …), each on a thread of its own. Which
+        // ones are whose can change while running (keys added or removed),
+        // so both get them all and pick theirs each round.
+        *polled.write().unwrap_or_else(|e| e.into_inner()) = Arc::new(asked);
+        if !polling {
+            polling = true;
+            let (yl, yq, ys) = (polled.clone(), q.clone(), stopped.clone());
+            spawn_named("quote-yahoo", move || yahoo_quotes(&yl, &yq, &ys));
+            let (kl, kq, ks) = (polled.clone(), q.clone(), stopped.clone());
+            spawn_named("quote-keyed", move || keyed_quotes(&kl, &kq, &ks));
+        }
+    };
+    hand_on(&q, &rx, &mut || {
+        loop {
+            match cmds.try_recv() {
+                Ok(QuoteCmd::Set(symbols)) => set(symbols),
+                Err(crossbeam_channel::TryRecvError::Empty) => return false,
+                Err(crossbeam_channel::TryRecvError::Disconnected) => return true,
+            }
+        }
+    });
+}
+
+/// Formulas (custom indices too) and the plain symbols to follow: every
+/// symbol not a formula, and every formula's legs.
+type Formulas = Vec<(String, crate::expr::Expr, Vec<String>)>;
+
+fn quote_legs(symbols: Vec<Symbol>) -> (Formulas, Vec<Symbol>) {
     let mut exprs = Vec::new();
     let mut plain: Vec<Symbol> = Vec::new();
     for s in symbols {
@@ -1652,65 +1731,7 @@ fn quote_worker(symbols: Vec<Symbol>, demo: bool, cmds: Receiver<Cmd>, out: Out)
             }
         }
     }
-    let stopped = Arc::new(AtomicBool::new(false));
-    // However this worker ends, its threads and streams stop with it, and
-    // nothing they still have in hand is sent (a newer worker may have
-    // sent a fresher price for the same symbol).
-    let _stop = StopOnDrop(stopped.clone());
-    let q = Arc::new(Mutex::new(Quoter {
-        out,
-        exprs,
-        last: HashMap::new(),
-        stopped: stopped.clone(),
-    }));
-    if demo {
-        let now = crate::provider::now_ms();
-        let mut q = lock(&q);
-        for s in &plain {
-            let (last, prev) = demo::quote(s);
-            q.send(s.id.clone(), last, prev);
-            // US stocks and funds: pre-market and after-hours prices
-            // beside the regular ones.
-            if opentern_core::calendar::has_extended_hours(s) {
-                let ext = crate::yahoo::Ext::at(now, last * (1.0 + (last.fract() - 0.5) * 0.03), last);
-                q.emit(Event::Extended { id: s.id.clone(), ext });
-            }
-        }
-        return;
-    }
-    // Every streamed price comes through one channel and is handed on the
-    // moment it arrives (`hand_on`); each source runs on a thread of its
-    // own, so a slow one (Yahoo taking seconds to answer) never holds up
-    // the others' prices (issue #52).
-    let (tx, rx) = unbounded();
-    // Binance spot: one combined stream. Perpetuals stream on their own.
-    let (crypto, others): (Vec<_>, Vec<_>) = plain
-        .into_iter()
-        .partition(|s| s.id.starts_with("BINANCE:") && !crate::binance::is_perp(s));
-    let pairs: Vec<String> = crypto.iter().map(|s| s.ticker().to_string()).collect();
-    if !pairs.is_empty() {
-        let (tx, stopped) = (tx.clone(), stopped.clone());
-        spawn_named("quote-binance", move || binance_quotes(&pairs, &tx, &stopped));
-    }
-    // Bybit, OKX, Coinbase, Kraken, Bitfinex, Gemini and Hyperliquid
-    // pairs, and Binance
-    // perpetuals: a stream each.
-    let mut pair_streams = PairStreams::default();
-    for s in others.iter().filter(|s| streams_quotes(s)) {
-        pair_streams.start(s, &tx);
-    }
-    // The rest are asked for: Yahoo's symbols, and the keyed providers'
-    // (Alpaca, Upstox, OANDA, …), each on a thread of its own. Which ones
-    // are whose can change while running (keys added or removed), so both
-    // get them all and pick theirs each round.
-    let polled: Vec<Symbol> = others.into_iter().filter(|s| !streams_quotes(s)).collect();
-    if !polled.is_empty() {
-        let (syms, yq, ys) = (polled.clone(), q.clone(), stopped.clone());
-        spawn_named("quote-yahoo", move || yahoo_quotes(syms, &yq, &ys));
-        let (kq, ks) = (q.clone(), stopped.clone());
-        spawn_named("quote-keyed", move || keyed_quotes(polled, &kq, &ks));
-    }
-    hand_on(&q, &rx, &mut || stop(&cmds));
+    (exprs, plain)
 }
 
 /// Sets its flag when dropped: the quote worker's threads stop with it,
@@ -1758,41 +1779,19 @@ fn hand_on(q: &Mutex<Quoter>, rx: &Receiver<(String, f64, f64)>, stop: &mut dyn 
     }
 }
 
-/// Binance spot pairs' live prices from one combined stream, until
-/// `stopped`. Reconnects with backoff.
-fn binance_quotes(pairs: &[String], tx: &Sender<(String, f64, f64)>, stopped: &AtomicBool) {
-    let stopped = || stopped.load(Ordering::Relaxed);
-    let mut backoff = Duration::from_secs(1);
-    while !stopped() {
-        let started = Instant::now();
-        let _ = binance::stream_quotes(pairs, &mut |item| {
-            if let Some((pair, last, open)) = item {
-                let _ = tx.send((format!("BINANCE:{pair}"), last, open));
-            }
-            !stopped()
-        });
-        if started.elapsed() > Duration::from_secs(60) {
-            backoff = Duration::from_secs(1);
-        }
-        let until = Instant::now() + backoff;
-        while Instant::now() < until && !stopped() {
-            std::thread::sleep(Duration::from_millis(200));
-        }
-        backoff = (backoff * 2).min(Duration::from_secs(30));
-    }
-}
-
-/// Yahoo's symbols among `syms`: asked for in batches at their markets'
-/// pace (`YahooQuotes`), until `stopped`.
-fn yahoo_quotes(syms: Vec<Symbol>, q: &Mutex<Quoter>, stopped: &AtomicBool) {
+/// Yahoo's symbols among the list: asked for in batches at their
+/// markets' pace (`YahooQuotes`), until `stopped`. The list can change
+/// between rounds; each symbol's last ask is kept.
+fn yahoo_quotes(list: &List, q: &Mutex<Quoter>, stopped: &AtomicBool) {
     let yahoo = Yahoo::default();
     let mut yq = YahooQuotes {
-        syms,
+        syms: Arc::default(),
         tried: HashMap::new(),
         seen: HashMap::new(),
         round: None,
     };
     while !stopped.load(Ordering::Relaxed) {
+        yq.syms = list.read().unwrap_or_else(|e| e.into_inner()).clone();
         yq.poll(&yahoo, q);
         std::thread::sleep(Duration::from_millis(200));
     }
@@ -1801,10 +1800,11 @@ fn yahoo_quotes(syms: Vec<Symbol>, q: &Mutex<Quoter>, stopped: &AtomicBool) {
 /// The keyed providers' symbols among `syms` (Alpaca, Upstox, OANDA, …):
 /// two daily bars each, as often as the provider's limits allow while the
 /// market trades (`keyed_due`), until `stopped`.
-fn keyed_quotes(syms: Vec<Symbol>, q: &Mutex<Quoter>, stopped: &AtomicBool) {
-    // When each symbol's quote was last asked for (ms).
+fn keyed_quotes(list: &List, q: &Mutex<Quoter>, stopped: &AtomicBool) {
+    // When each symbol's quote was last asked for (ms), kept across lists.
     let mut tried: HashMap<String, i64> = HashMap::new();
     while !stopped.load(Ordering::Relaxed) {
+        let syms = list.read().unwrap_or_else(|e| e.into_inner()).clone();
         let now = crate::provider::now_ms();
         for s in syms.iter().filter(|s| !yahoo_routed(s)) {
             if stopped.load(Ordering::Relaxed) {
@@ -2503,6 +2503,7 @@ mod tests {
             },
             exprs: vec![("F".into(), e, legs)],
             last: HashMap::new(),
+            wanted: None,
             stopped: stopped.clone(),
         }));
         let (tx, rx) = unbounded();

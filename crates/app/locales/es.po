@@ -6545,6 +6545,10 @@ msgid "The data service answered with an error ({c})."
 msgstr "El servicio de datos respondió con un error ({c})."
 
 #, message
+msgid "The data service is limiting requests. Trying again in {min} min."
+msgstr "El servicio de datos está limitando las solicitudes. Se reintentará en {min} min."
+
+#, message
 msgid "The data service refused the key. Check it in Settings → Data providers."
 msgstr "El servicio de datos rechazó la clave. Revísala en Ajustes → Proveedores de datos."
 
@@ -7482,14 +7486,6 @@ msgid "Yahoo has no {0} bars"
 msgstr "Yahoo no tiene barras de {0}"
 
 #, message
-msgid "Yahoo is limiting requests. Trying again in 2 min."
-msgstr "Yahoo está limitando las solicitudes. Se reintentará en 2 min."
-
-#, message
-msgid "Yahoo is limiting requests. Trying again in {min} min."
-msgstr "Yahoo está limitando las solicitudes. Se reintentará en {min} min."
-
-#, message
 msgid "Yahoo is limiting requests; try again in a minute."
 msgstr "Yahoo está limitando las peticiones; inténtalo en un minuto."
 
@@ -7953,6 +7949,10 @@ msgstr "{name} lo rechazó"
 #, message
 msgid "{name} didn't trust this device."
 msgstr "{name} no confió en este dispositivo."
+
+#, message
+msgid "{name} is limiting requests. Trying again in {min} min."
+msgstr "{name} está limitando las solicitudes. Se reintentará en {min} min."
 
 #, message
 msgid "{name} isn't signed in. Run {cmd} in a terminal once to sign in, then try again."

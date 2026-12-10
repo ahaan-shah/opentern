@@ -6545,6 +6545,10 @@ msgid "The data service answered with an error ({c})."
 msgstr "Datatjänsten svarade med ett fel ({c})."
 
 #, message
+msgid "The data service is limiting requests. Trying again in {min} min."
+msgstr "Datatjänsten begränsar förfrågningarna. Nytt försök om {min} min."
+
+#, message
 msgid "The data service refused the key. Check it in Settings → Data providers."
 msgstr "Datatjänsten nekade nyckeln. Kontrollera den i Inställningar → Dataleverantörer."
 
@@ -7482,14 +7486,6 @@ msgid "Yahoo has no {0} bars"
 msgstr "Yahoo har inga {0}-staplar"
 
 #, message
-msgid "Yahoo is limiting requests. Trying again in 2 min."
-msgstr "Yahoo begränsar förfrågningarna. Nytt försök om 2 min."
-
-#, message
-msgid "Yahoo is limiting requests. Trying again in {min} min."
-msgstr "Yahoo begränsar förfrågningarna. Nytt försök om {min} min."
-
-#, message
 msgid "Yahoo is limiting requests; try again in a minute."
 msgstr "Yahoo begränsar förfrågningar; försök igen om en minut."
 
@@ -7953,6 +7949,10 @@ msgstr "{name} avböjde"
 #, message
 msgid "{name} didn't trust this device."
 msgstr "{name} litade inte på den här enheten."
+
+#, message
+msgid "{name} is limiting requests. Trying again in {min} min."
+msgstr "{name} begränsar förfrågningarna. Nytt försök om {min} min."
 
 #, message
 msgid "{name} isn't signed in. Run {cmd} in a terminal once to sign in, then try again."

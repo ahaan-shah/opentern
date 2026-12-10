@@ -14,7 +14,7 @@ use opentern_core::{AssetKind, Bar, Symbol, Timeframe, Unit};
 use std::time::Duration;
 
 const INFO: &str = "https://api.hyperliquid.xyz/info";
-const WS_HOST: &str = "api.hyperliquid.xyz";
+pub(crate) const WS_HOST: &str = "api.hyperliquid.xyz";
 /// Bars asked for at once: under the 5000 a reply holds.
 const PAGE: i64 = 4000;
 /// Funding is paid every hour.

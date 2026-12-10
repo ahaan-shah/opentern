@@ -6545,6 +6545,10 @@ msgid "The data service answered with an error ({c})."
 msgstr "डेटा सेवा ने त्रुटि दी ({c})।"
 
 #, message
+msgid "The data service is limiting requests. Trying again in {min} min."
+msgstr "डेटा सेवा अनुरोध सीमित कर रही है। {min} मिनट में फिर कोशिश होगी।"
+
+#, message
 msgid "The data service refused the key. Check it in Settings → Data providers."
 msgstr "डेटा सेवा ने कुंजी अस्वीकार की। सेटिंग्स → डेटा प्रदाता में जाँचें।"
 
@@ -7482,14 +7486,6 @@ msgid "Yahoo has no {0} bars"
 msgstr "Yahoo के पास {0} बार नहीं हैं"
 
 #, message
-msgid "Yahoo is limiting requests. Trying again in 2 min."
-msgstr "Yahoo अनुरोध सीमित कर रहा है। 2 मिनट में फिर कोशिश होगी।"
-
-#, message
-msgid "Yahoo is limiting requests. Trying again in {min} min."
-msgstr "Yahoo अनुरोध सीमित कर रहा है। {min} मिनट में फिर कोशिश होगी।"
-
-#, message
 msgid "Yahoo is limiting requests; try again in a minute."
 msgstr "Yahoo अनुरोध सीमित कर रहा है; एक मिनट में फिर कोशिश करें।"
 
@@ -7953,6 +7949,10 @@ msgstr "{name} ने अस्वीकार किया"
 #, message
 msgid "{name} didn't trust this device."
 msgstr "{name} ने इस डिवाइस पर भरोसा नहीं किया।"
+
+#, message
+msgid "{name} is limiting requests. Trying again in {min} min."
+msgstr "{name} अनुरोध सीमित कर रहा है। {min} मिनट में फिर कोशिश होगी।"
 
 #, message
 msgid "{name} isn't signed in. Run {cmd} in a terminal once to sign in, then try again."

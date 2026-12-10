@@ -16,8 +16,6 @@ use std::time::Duration;
 const REST: &str = "https://api-pub.bitfinex.com";
 pub(crate) const WS_HOST: &str = "api-pub.bitfinex.com";
 const PAGE: usize = 10_000;
-/// Candle requests: Bitfinex allows 30 a minute per address.
-static PACE: provider::Pace = provider::Pace::new(Duration::from_millis(2_000));
 
 /// Our quote names and Bitfinex's, longest first (so USDT wins over USD).
 const QUOTES: [(&str, &str); 7] = [
@@ -151,7 +149,6 @@ impl Bitfinex {
         if let Some(s) = start {
             path += &format!("&start={s}&sort=1");
         }
-        PACE.wait();
         parse_candles(&self.get(&path)?)
     }
 

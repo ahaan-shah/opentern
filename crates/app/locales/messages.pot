@@ -6545,6 +6545,10 @@ msgid "The data service answered with an error ({c})."
 msgstr ""
 
 #, message
+msgid "The data service is limiting requests. Trying again in {min} min."
+msgstr ""
+
+#, message
 msgid "The data service refused the key. Check it in Settings → Data providers."
 msgstr ""
 
@@ -7482,14 +7486,6 @@ msgid "Yahoo has no {0} bars"
 msgstr ""
 
 #, message
-msgid "Yahoo is limiting requests. Trying again in 2 min."
-msgstr ""
-
-#, message
-msgid "Yahoo is limiting requests. Trying again in {min} min."
-msgstr ""
-
-#, message
 msgid "Yahoo is limiting requests; try again in a minute."
 msgstr ""
 
@@ -7952,6 +7948,10 @@ msgstr ""
 
 #, message
 msgid "{name} didn't trust this device."
+msgstr ""
+
+#, message
+msgid "{name} is limiting requests. Trying again in {min} min."
 msgstr ""
 
 #, message

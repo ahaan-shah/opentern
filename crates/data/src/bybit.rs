@@ -7,7 +7,7 @@ use opentern_core::{AssetKind, Bar, Follows, Symbol, Timeframe, Unit};
 use std::time::Duration;
 
 const REST: &str = "https://api.bybit.com";
-const WS_HOST: &str = "stream.bybit.com";
+pub(crate) const WS_HOST: &str = "stream.bybit.com";
 const PAGE: usize = 1000;
 
 pub struct Bybit {
@@ -26,7 +26,7 @@ impl Default for Bybit {
 }
 
 /// "BYBIT:BTCUSDT.P" → "BTCUSDT".
-fn pair(sym: &Symbol) -> &str {
+pub(crate) fn pair(sym: &Symbol) -> &str {
     let t = sym.ticker();
     t.strip_suffix(".P").unwrap_or(t)
 }

@@ -6545,6 +6545,10 @@ msgid "The data service answered with an error ({c})."
 msgstr "データサービスがエラーを返しました ({c})。"
 
 #, message
+msgid "The data service is limiting requests. Trying again in {min} min."
+msgstr "データサービスがリクエストを制限しています。{min}分後に再試行します。"
+
+#, message
 msgid "The data service refused the key. Check it in Settings → Data providers."
 msgstr "データサービスがキーを拒否しました。設定 → データプロバイダーで確認してください。"
 
@@ -7482,14 +7486,6 @@ msgid "Yahoo has no {0} bars"
 msgstr "Yahooに{0}足はありません"
 
 #, message
-msgid "Yahoo is limiting requests. Trying again in 2 min."
-msgstr "Yahooがリクエストを制限しています。2分後に再試行します。"
-
-#, message
-msgid "Yahoo is limiting requests. Trying again in {min} min."
-msgstr "Yahooがリクエストを制限しています。{min}分後に再試行します。"
-
-#, message
 msgid "Yahoo is limiting requests; try again in a minute."
 msgstr "Yahooがリクエストを制限しています。1分後にお試しください。"
 
@@ -7953,6 +7949,10 @@ msgstr "{name} が拒否しました"
 #, message
 msgid "{name} didn't trust this device."
 msgstr "{name} はこのデバイスを信頼しませんでした。"
+
+#, message
+msgid "{name} is limiting requests. Trying again in {min} min."
+msgstr "{name}がリクエストを制限しています。{min}分後に再試行します。"
 
 #, message
 msgid "{name} isn't signed in. Run {cmd} in a terminal once to sign in, then try again."

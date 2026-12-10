@@ -6545,6 +6545,10 @@ msgid "The data service answered with an error ({c})."
 msgstr "Der Datendienst antwortete mit einem Fehler ({c})."
 
 #, message
+msgid "The data service is limiting requests. Trying again in {min} min."
+msgstr "Der Datendienst begrenzt die Anfragen. Neuer Versuch in {min} Min."
+
+#, message
 msgid "The data service refused the key. Check it in Settings → Data providers."
 msgstr "Der Datendienst hat den Schlüssel abgelehnt. Prüfe ihn unter Einstellungen → Datenanbieter."
 
@@ -7482,14 +7486,6 @@ msgid "Yahoo has no {0} bars"
 msgstr "Yahoo hat keine {0}-Balken"
 
 #, message
-msgid "Yahoo is limiting requests. Trying again in 2 min."
-msgstr "Yahoo begrenzt die Anfragen. Neuer Versuch in 2 Min."
-
-#, message
-msgid "Yahoo is limiting requests. Trying again in {min} min."
-msgstr "Yahoo begrenzt die Anfragen. Neuer Versuch in {min} Min."
-
-#, message
 msgid "Yahoo is limiting requests; try again in a minute."
 msgstr "Yahoo begrenzt die Anfragen; versuche es in einer Minute erneut."
 
@@ -7953,6 +7949,10 @@ msgstr "{name} hat abgelehnt"
 #, message
 msgid "{name} didn't trust this device."
 msgstr "{name} hat diesem Gerät nicht vertraut."
+
+#, message
+msgid "{name} is limiting requests. Trying again in {min} min."
+msgstr "{name} begrenzt die Anfragen. Neuer Versuch in {min} Min."
 
 #, message
 msgid "{name} isn't signed in. Run {cmd} in a terminal once to sign in, then try again."
