@@ -777,7 +777,7 @@ fn traffic_lights_room(ctx: &egui::Context) -> f32 {
 
 /// The place a pill dragged from `from` lands with the pointer at `x`:
 /// how many of the other pills' middles are left of it.
-fn drop_index(centres: &[f32], from: usize, x: f32) -> usize {
+pub(crate) fn drop_index(centres: &[f32], from: usize, x: f32) -> usize {
     centres
         .iter()
         .enumerate()
@@ -787,7 +787,7 @@ fn drop_index(centres: &[f32], from: usize, x: f32) -> usize {
 
 /// Where to draw the drop mark for place `to`: between the pills that
 /// would be either side of it.
-fn gap_x(centres: &[f32], to: usize, from: usize) -> f32 {
+pub(crate) fn gap_x(centres: &[f32], to: usize, from: usize) -> f32 {
     let others: Vec<f32> = centres
         .iter()
         .enumerate()

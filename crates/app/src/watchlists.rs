@@ -548,6 +548,20 @@ impl App {
         self.save_watchlists();
     }
 
+    /// Moves list `from` to place `to` (a dragged tab, or Move left/right
+    /// on its menu); the open one stays open. Saved with the new order.
+    pub(crate) fn move_watchlist(&mut self, from: usize, to: usize) {
+        let n = self.watchlists.len();
+        if from >= n || to >= n || from == to {
+            return;
+        }
+        let open = self.watchlists[self.active_list].id;
+        let l = self.watchlists.remove(from);
+        self.watchlists.insert(to, l);
+        self.active_list = self.watchlists.iter().position(|l| l.id == open).unwrap_or(0);
+        self.save_watchlists();
+    }
+
     fn new_watchlist(&mut self, ctx: &egui::Context) {
         self.flag_view = None;
         let id = self.watchlists.iter().map(|w| w.id).max().unwrap_or(0) + 1;
@@ -780,7 +794,18 @@ impl App {
             None => self.active_list,
         };
         let reveal = seen != Some(lit);
-        egui::ScrollArea::horizontal()
+        // A list's tab dragged sideways to a new place (as workspace pills
+        // are), or moved one place by its menu.
+        let drag_id = state_id("list-drag");
+        let mut dragging: Option<usize> = ui.data(|d| d.get_temp(drag_id)).flatten();
+        let pointer = ui.ctx().pointer_latest_pos();
+        let n = self.watchlists.len();
+        let mut centres = Vec::with_capacity(n);
+        // The tabs' middle: the scroll area is as tall as the panel.
+        let mut tab_y = None;
+        let mut drop = None;
+        let mut reorder = None;
+        let row = egui::ScrollArea::horizontal()
             .id_salt("watchlist-switcher")
             .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
             .show(ui, |ui| {
@@ -788,13 +813,42 @@ impl App {
                     ui.spacing_mut().item_spacing = vec2(4.0, 0.0);
                     for (k, l) in self.watchlists.iter().enumerate() {
                         let on = k == self.active_list && self.flag_view.is_none();
-                        let tip = trf!("{} · {} symbols", l.name, l.symbols().len());
-                        let r = list_tab(ui, t, &l.name, on).on_hover_text(tip);
+                        let sense = if n > 1 { Sense::click_and_drag() } else { Sense::click() };
+                        let mut r = list_tab(ui, t, &l.name, on, sense);
+                        centres.push(r.rect.center().x);
+                        tab_y = Some(r.rect.center().y);
+                        if r.dragged() {
+                            dragging = Some(k);
+                        }
+                        if r.drag_stopped()
+                            && let Some(from) = dragging.take()
+                            && let Some(p) = pointer
+                        {
+                            drop = Some((from, p.x));
+                        }
+                        if dragging.is_none() {
+                            r = r.on_hover_text(trf!("{} · {} symbols", l.name, l.symbols().len()));
+                        }
                         if on && reveal {
                             r.scroll_to_me(Some(Align::Center));
                         }
                         if r.clicked() && !on {
                             switch = Some(k);
+                        }
+                        if n > 1 {
+                            egui::Popup::context_menu(&r).show(|ui| {
+                                ui.set_width(200.0);
+                                ui.spacing_mut().item_spacing.y = 1.0;
+                                let w = crate::widgets::menu_item;
+                                if k > 0 && w(ui, t, Some(ph::ARROW_LEFT), tr("Move left"), "", false).clicked() {
+                                    reorder = Some((k, k - 1));
+                                    ui.close();
+                                }
+                                if k + 1 < n && w(ui, t, Some(ph::ARROW_RIGHT), tr("Move right"), "", false).clicked() {
+                                    reorder = Some((k, k + 1));
+                                    ui.close();
+                                }
+                            });
                         }
                     }
                     for &(f, n) in &colours {
@@ -808,12 +862,30 @@ impl App {
                             flag_pick = Some(f);
                         }
                     }
-                    if list_tab(ui, t, ph::PLUS, false).clicked() {
+                    if list_tab(ui, t, ph::PLUS, false, Sense::click()).clicked() {
                         new = true;
                     }
                 });
             });
         ui.data_mut(|d| d.insert_temp(seen_id, lit));
+        ui.data_mut(|d| d.insert_temp(drag_id, dragging));
+        // Where a dragged tab would land: a short accent bar in the gap.
+        if let (Some(from), Some(p), Some(y)) = (dragging, pointer, tab_y) {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+            let x = crate::workspaces::gap_x(&centres, crate::workspaces::drop_index(&centres, from, p.x), from);
+            ui.painter()
+                .with_clip_rect(row.inner_rect)
+                .vline(x, y - 9.0..=y + 9.0, Stroke::new(2.0, t.accent));
+            #[cfg(test)]
+            ui.data_mut(|d| d.insert_temp(state_id("drop-bar"), pos2(x, y)));
+        }
+        if let Some((from, x)) = drop {
+            reorder = Some((from, crate::workspaces::drop_index(&centres, from, x)));
+        }
+        if let Some((from, to)) = reorder {
+            self.move_watchlist(from, to);
+            return;
+        }
         if let Some(f) = flag_pick {
             ui.data_mut(|d| d.insert_temp::<Option<String>>(state_id("rename"), None));
             self.show_flagged(Some(f));
@@ -1411,11 +1483,11 @@ fn title_button(ui: &mut Ui, t: &Theme, name: &str, flag: Option<Flag>) -> egui:
 }
 
 /// A list's name as a tab in the switcher: lit when it's the open list.
-fn list_tab(ui: &mut Ui, t: &Theme, text: &str, on: bool) -> egui::Response {
+fn list_tab(ui: &mut Ui, t: &Theme, text: &str, on: bool, sense: egui::Sense) -> egui::Response {
     let font = theme::medium(12.5);
     let g = ui.painter().layout_no_wrap(text.to_string(), font, t.text);
     let w = (g.size().x + 20.0).min(180.0);
-    let (rect, resp) = ui.allocate_exact_size(vec2(w, 26.0), egui::Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(vec2(w, 26.0), sense);
     let hover = motion::toggle(ui.ctx(), resp.id.with("h"), resp.hovered(), motion::MICRO);
     let on_k = motion::toggle(ui.ctx(), resp.id.with("on"), on, motion::MICRO);
     let p = ui.painter();
@@ -1641,6 +1713,92 @@ mod flag_tests {
         assert!((red.left() - flag.left()).abs() < 260.0, "{red:?} vs {flag:?}");
         assert!((red.center().y - flag.center().y).abs() < 12.0, "{red:?} vs {flag:?}");
         assert!(pink.top() > red.top());
+    }
+
+    /// The lists' tabs reorder: a tab dragged past another lands there,
+    /// Move right on a tab's menu moves it one place, the open list stays
+    /// open, and the new order is saved.
+    #[test]
+    fn list_tabs_reorder() {
+        let mut d = Driver::new("watch-reorder-lists");
+        for (id, name) in [(901, "Alpha"), (902, "Beta"), (903, "Gamma")] {
+            d.app.watchlists.push(Watchlist {
+                id,
+                name: name.into(),
+                items: Vec::new(),
+            });
+        }
+        // Gamma open: its name is also the title, the others only tabs.
+        d.app.active_list = d.app.watchlists.len() - 1;
+        d.app.save_watchlists();
+        d.frame(vec![]);
+        let names = |d: &Driver| d.app.watchlists.iter().map(|l| l.name.clone()).collect::<Vec<_>>();
+        let saved = |d: &Driver| {
+            d.app
+                .store
+                .watchlists()
+                .iter()
+                .map(|l| l.name.clone())
+                .collect::<Vec<_>>()
+        };
+        let first = names(&d)[0].clone();
+        assert_eq!(names(&d)[1..], ["Alpha", "Beta", "Gamma"]);
+        // Alpha held and moved past Beta: the drop bar shows in the gap
+        // after Beta, level with the tabs; let go, it lands there.
+        let alpha = d.text_rect("Alpha").expect("Alpha's tab");
+        let beta = d.text_rect("Beta").expect("Beta's tab");
+        let to = pos2(beta.right() + 6.0, beta.center().y);
+        let press = |p, pressed| egui::Event::PointerButton {
+            pos: p,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        d.move_to(alpha.center());
+        d.frame(vec![press(alpha.center(), true)]);
+        for k in 1..=8 {
+            d.frame(vec![egui::Event::PointerMoved(
+                alpha.center() + (to - alpha.center()) * (k as f32 / 8.0),
+            )]);
+        }
+        let bar: Pos2 = d.ctx.data(|m| m.get_temp(state_id("drop-bar"))).expect("the drop bar");
+        assert!(
+            (bar.y - beta.center().y).abs() < 4.0,
+            "level with the tabs: {bar:?} vs {beta:?}"
+        );
+        assert!(bar.x > beta.right() - 2.0, "after Beta: {bar:?} vs {beta:?}");
+        d.frame(vec![press(to, false)]);
+        d.frame(vec![]);
+        assert_eq!(names(&d), [first.as_str(), "Beta", "Alpha", "Gamma"]);
+        assert_eq!(saved(&d), names(&d), "saved");
+        assert_eq!(
+            d.app.watchlists[d.app.active_list].name, "Gamma",
+            "the open list stays open"
+        );
+        // Beta's menu: Move right puts it back after Alpha.
+        let beta = d.text_rect("Beta").expect("Beta's tab");
+        d.right_click(beta.center());
+        let item = d.text_rect(tr("Move right")).expect("its menu");
+        d.click(item.center());
+        d.frame(vec![]);
+        assert_eq!(names(&d), [first.as_str(), "Alpha", "Beta", "Gamma"]);
+        assert_eq!(saved(&d), names(&d), "saved");
+        assert_eq!(d.app.watchlists[d.app.active_list].name, "Gamma");
+        // The last tab's menu: Move left only. (Gamma is also the title,
+        // above the tabs.)
+        let tab = d
+            .text_rects("Gamma")
+            .into_iter()
+            .max_by(|a, b| a.top().total_cmp(&b.top()))
+            .expect("Gamma's tab");
+        d.key(egui::Key::Escape, egui::Modifiers::NONE);
+        d.right_click(tab.center());
+        assert!(d.text_rect(tr("Move left")).is_some());
+        assert!(
+            d.text_rect(tr("Move right")).is_none(),
+            "the last tab has no Move right"
+        );
+        assert_eq!(d.app.panics, 0);
     }
 
     /// A row's Open in new workspace opens its chart in a new workspace at
