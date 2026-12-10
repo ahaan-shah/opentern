@@ -503,6 +503,9 @@ msgstr "Un calendario económico"
 msgid "An empty list"
 msgstr "Una lista vacía"
 
+msgid "An indicator's ⋯ menu has Move to: the pane above or below, a new pane, or the main chart."
+msgstr "El menú ⋯ de un indicador tiene Mover a: el panel de arriba o de abajo, un panel nuevo o el gráfico principal."
+
 msgid "An order a strategy places while a bar is still forming now waits and fills, as on TradingView."
 msgstr "Una orden que una estrategia coloca mientras una barra aún se forma ahora espera y se ejecuta, como en TradingView."
 
@@ -869,6 +872,9 @@ msgstr "Compras añadidas (+) o retiradas (−) en los últimos {win}"
 #, message
 msgid "Binance has no {0} bars"
 msgstr "Binance no tiene barras de {0}"
+
+msgid "Bitfinex and Gemini"
+msgstr "Bitfinex y Gemini"
 
 #, message
 msgid "Bitfinex has no {0} bars"
@@ -2049,6 +2055,9 @@ msgstr "Resaltador de tendencia bajista"
 msgid "Dr. Baba Saheb Ambedkar Jayanti"
 msgstr ""
 
+msgid "Drag a list's tab to a new place, or right-click it and pick Move left or Move right."
+msgstr "Arrastra la pestaña de una lista a otro sitio, o haz clic derecho y elige Mover a la izquierda o Mover a la derecha."
+
 msgid "Drag across the Strategy Report's equity chart to see a range's profit, drawdown and trades. Percent, log scale and your own colours too."
 msgstr "Arrastra sobre el gráfico de capital del Informe de estrategia para ver el beneficio, el drawdown y las operaciones de un tramo. También porcentaje, escala logarítmica y tus propios colores."
 
@@ -2739,6 +2748,9 @@ msgstr "Ocultar"
 
 msgid "Hide VWAP on 1D or Above"
 msgstr "Ocultar VWAP en 1D o superior"
+
+msgid "Hide a strategy's lines"
+msgstr "Oculta las líneas de una estrategia"
 
 msgid "Hide all drawings"
 msgstr "Ocultar todos los dibujos"
@@ -3814,6 +3826,9 @@ msgstr "Funcionan más scripts"
 
 msgid "Mountain Day"
 msgstr "Día de la Montaña"
+
+msgid "Move an indicator to another pane"
+msgstr "Mueve un indicador a otro panel"
 
 msgid "Move down"
 msgstr "Mover abajo"
@@ -5320,6 +5335,9 @@ msgstr "Renko"
 msgid "Reopen closed workspace"
 msgstr "Reabrir espacio cerrado"
 
+msgid "Reorder your watchlists"
+msgstr "Reordena tus listas"
+
 msgid "Repeat"
 msgstr "Repetir"
 
@@ -5476,6 +5494,9 @@ msgstr "Riesgo: {0} · Beneficio: {1}"
 
 msgid "Rotation"
 msgstr "Rotación"
+
+msgid "Routine backups"
+msgstr "Copias de seguridad periódicas"
 
 msgid "Ruin at drawdown"
 msgstr "Ruina con drawdown"
@@ -5827,6 +5848,9 @@ msgstr "Ajustes → Dibujos define cómo se ven los dibujos nuevos. Haz clic der
 msgid "Settings → Export and import shows the Opentern apps near you. Pair once, then click one to send your workspace, no code needed."
 msgstr "Ajustes → Exportar e importar muestra las apps de Opentern cerca de ti. Vincúlalas una vez y luego haz clic en una para enviar tu espacio de trabajo, sin código."
 
+msgid "Settings → Export and import → Backup saves everything to a folder daily, weekly or monthly. Pick one that syncs online."
+msgstr "Ajustes → Exportar e importar → Copia de seguridad guarda todo en una carpeta cada día, semana o mes. Elige una que se sincronice en línea."
+
 msgid "Settings → Export and import → Import → Receive"
 msgstr "Ajustes → Exportar e importar → Importar → Recibir"
 
@@ -6031,6 +6055,9 @@ msgstr "Más fluido y ligero"
 
 msgid "Smoother motion"
 msgstr "Movimiento más suave"
+
+msgid "Smoother symbol switching"
+msgstr "Cambio de símbolo más fluido"
 
 msgid "Smoothing"
 msgstr "Suavizado"
@@ -6295,6 +6322,9 @@ msgstr "Ventaja de la estrategia"
 msgid "Strategy settings"
 msgstr "Ajustes de la estrategia"
 
+msgid "Strategy settings → Style can turn off the trade links and the position's average price line."
+msgstr "Ajustes de la estrategia → Estilo puede ocultar los enlaces de operaciones y la línea del precio medio de la posición."
+
 msgid "Strategy settings: capital, order size, commission, slippage and margin"
 msgstr "Ajustes de la estrategia: capital, tamaño de orden, comisión, deslizamiento y margen"
 
@@ -6332,6 +6362,9 @@ msgstr "Cambiar a {0}"
 #, message
 msgid "Switched to {0}"
 msgstr "Cambió a {0}"
+
+msgid "Switching symbols no longer reconnects your whole watchlist, so exchanges don't block you and prices keep streaming."
+msgstr "Al cambiar de símbolo ya no se reconecta toda tu lista, así que los exchanges no te bloquean y los precios siguen llegando."
 
 msgid "Sydney"
 msgstr "Sídney"
@@ -6491,6 +6524,9 @@ msgstr "El + junto al indicador añade otro, hasta 15, cada uno con su propia co
 
 msgid "The Calendar lists rate decisions, inflation, jobs and GDP releases beside market holidays, with a countdown to the next one. Pick your markets at its top right."
 msgstr "El Calendario muestra decisiones de tipos, inflación, empleo y PIB junto a los festivos de mercado, con una cuenta atrás hasta el próximo. Elige tus mercados arriba a la derecha."
+
+msgid "The Calendar shows a 24-hour clock of the forex sessions and your markets, with how long each has left. Tick Show in the status bar to see the open ones beside the clock."
+msgstr "El Calendario muestra un reloj de 24 horas con las sesiones de forex y tus mercados, y cuánto le queda a cada una. Marca Mostrar en la barra de estado para ver las abiertas junto al reloj."
 
 #, message
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
@@ -6813,6 +6849,9 @@ msgstr "Operar se pausa hasta que el libro esté en vivo"
 msgid "Trading range"
 msgstr "Periodo de negociación"
 
+msgid "Trading sessions"
+msgstr "Sesiones de mercado"
+
 msgid "Traditional"
 msgstr "Tradicional"
 
@@ -6905,6 +6944,9 @@ msgstr "Volumen negociado (est.)"
 
 msgid "Turnover on the Volume indicator"
 msgstr "Volumen negociado en el indicador de Volumen"
+
+msgid "Two more crypto exchanges, free and live: charts, watchlist prices, alerts and order flow."
+msgstr "Dos exchanges de cripto más, gratis y en directo: gráficos, precios en listas, alertas y flujo de órdenes."
 
 msgid "Two years of empty chart ahead"
 msgstr "Dos años de gráfico vacío por delante"

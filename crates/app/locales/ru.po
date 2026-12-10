@@ -503,6 +503,9 @@ msgstr "Экономический календарь"
 msgid "An empty list"
 msgstr "Пустой список"
 
+msgid "An indicator's ⋯ menu has Move to: the pane above or below, a new pane, or the main chart."
+msgstr "В меню ⋯ индикатора есть Переместить: на панель выше или ниже, на новую панель или на основной график."
+
 msgid "An order a strategy places while a bar is still forming now waits and fills, as on TradingView."
 msgstr "Ордер, выставленный стратегией, пока бар ещё формируется, теперь ждёт и исполняется, как в TradingView."
 
@@ -869,6 +872,9 @@ msgstr "Биды, добавленные (+) или снятые (−) за по
 #, message
 msgid "Binance has no {0} bars"
 msgstr "У Binance нет баров {0}"
+
+msgid "Bitfinex and Gemini"
+msgstr "Bitfinex и Gemini"
 
 #, message
 msgid "Bitfinex has no {0} bars"
@@ -2049,6 +2055,9 @@ msgstr "Подсветка нисходящего тренда"
 msgid "Dr. Baba Saheb Ambedkar Jayanti"
 msgstr ""
 
+msgid "Drag a list's tab to a new place, or right-click it and pick Move left or Move right."
+msgstr "Перетащите вкладку списка на новое место или нажмите на неё правой кнопкой и выберите Переместить влево или Переместить вправо."
+
 msgid "Drag across the Strategy Report's equity chart to see a range's profit, drawdown and trades. Percent, log scale and your own colours too."
 msgstr "Проведите по графику капитала в отчёте о стратегии, чтобы увидеть прибыль, просадку и сделки за отрезок. А также проценты, логарифмическая шкала и свои цвета."
 
@@ -2739,6 +2748,9 @@ msgstr "Скрыть"
 
 msgid "Hide VWAP on 1D or Above"
 msgstr "Скрывать VWAP на 1D и выше"
+
+msgid "Hide a strategy's lines"
+msgstr "Скрыть линии стратегии"
 
 msgid "Hide all drawings"
 msgstr "Скрыть все рисунки"
@@ -3814,6 +3826,9 @@ msgstr "Работает больше скриптов"
 
 msgid "Mountain Day"
 msgstr "День гор"
+
+msgid "Move an indicator to another pane"
+msgstr "Перенос индикатора на другую панель"
 
 msgid "Move down"
 msgstr "Переместить вниз"
@@ -5320,6 +5335,9 @@ msgstr "Ренко"
 msgid "Reopen closed workspace"
 msgstr "Вернуть закрытую рабочую область"
 
+msgid "Reorder your watchlists"
+msgstr "Меняйте порядок списков"
+
 msgid "Repeat"
 msgstr "Повтор"
 
@@ -5476,6 +5494,9 @@ msgstr "Риск: {0} · Прибыль: {1}"
 
 msgid "Rotation"
 msgstr "Ротация"
+
+msgid "Routine backups"
+msgstr "Регулярные резервные копии"
 
 msgid "Ruin at drawdown"
 msgstr "Разорение при просадке"
@@ -5827,6 +5848,9 @@ msgstr "Настройки → Рисование задают вид новых
 msgid "Settings → Export and import shows the Opentern apps near you. Pair once, then click one to send your workspace, no code needed."
 msgstr "Настройки → Экспорт и импорт показывает приложения Opentern рядом с вами. Свяжите их один раз, затем нажмите на одно, чтобы отправить рабочее пространство, без кода."
 
+msgid "Settings → Export and import → Backup saves everything to a folder daily, weekly or monthly. Pick one that syncs online."
+msgstr "Настройки → Экспорт и импорт → Резервная копия сохраняет всё в папку каждый день, неделю или месяц. Выберите папку, которая синхронизируется с облаком."
+
 msgid "Settings → Export and import → Import → Receive"
 msgstr "Настройки → Экспорт и импорт → Импорт → Получить"
 
@@ -6031,6 +6055,9 @@ msgstr "Плавнее и легче"
 
 msgid "Smoother motion"
 msgstr "Более плавные движения"
+
+msgid "Smoother symbol switching"
+msgstr "Плавная смена символа"
 
 msgid "Smoothing"
 msgstr "Сглаживание"
@@ -6295,6 +6322,9 @@ msgstr "Превосходство стратегии"
 msgid "Strategy settings"
 msgstr "Настройки стратегии"
 
+msgid "Strategy settings → Style can turn off the trade links and the position's average price line."
+msgstr "Настройки стратегии → Стиль позволяют выключить связи сделок и линию средней цены позиции."
+
 msgid "Strategy settings: capital, order size, commission, slippage and margin"
 msgstr "Настройки стратегии: капитал, размер заявки, комиссия, проскальзывание и маржа"
 
@@ -6332,6 +6362,9 @@ msgstr "Перейти на {0}"
 #, message
 msgid "Switched to {0}"
 msgstr "Выполнен переход на {0}"
+
+msgid "Switching symbols no longer reconnects your whole watchlist, so exchanges don't block you and prices keep streaming."
+msgstr "Смена символа больше не переподключает весь список, поэтому биржи вас не блокируют, а цены продолжают идти."
 
 msgid "Sydney"
 msgstr "Сидней"
@@ -6491,6 +6524,9 @@ msgstr "Кнопка + рядом с индикатором добавляет �
 
 msgid "The Calendar lists rate decisions, inflation, jobs and GDP releases beside market holidays, with a countdown to the next one. Pick your markets at its top right."
 msgstr "Календарь показывает решения по ставкам, инфляцию, занятость и ВВП рядом с выходными биржами, с обратным отсчётом до ближайшего события. Выберите рынки справа вверху."
+
+msgid "The Calendar shows a 24-hour clock of the forex sessions and your markets, with how long each has left. Tick Show in the status bar to see the open ones beside the clock."
+msgstr "В Календаре — 24-часовые часы с сессиями форекса и вашими рынками и временем, которое осталось каждой. Отметьте Показывать в строке состояния, чтобы видеть открытые рядом с часами."
 
 #, message
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
@@ -6813,6 +6849,9 @@ msgstr "Торговля приостановлена, пока стакан н�
 msgid "Trading range"
 msgstr "Период торговли"
 
+msgid "Trading sessions"
+msgstr "Торговые сессии"
+
 msgid "Traditional"
 msgstr "Традиционный"
 
@@ -6905,6 +6944,9 @@ msgstr "Оборот (оценка)"
 
 msgid "Turnover on the Volume indicator"
 msgstr "Оборот в индикаторе объёма"
+
+msgid "Two more crypto exchanges, free and live: charts, watchlist prices, alerts and order flow."
+msgstr "Ещё две криптобиржи, бесплатно и в реальном времени: графики, цены в списках, оповещения и поток ордеров."
 
 msgid "Two years of empty chart ahead"
 msgstr "Два года пустого графика впереди"

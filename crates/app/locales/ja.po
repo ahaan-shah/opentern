@@ -503,6 +503,9 @@ msgstr "経済カレンダー"
 msgid "An empty list"
 msgstr "空のリスト"
 
+msgid "An indicator's ⋯ menu has Move to: the pane above or below, a new pane, or the main chart."
+msgstr "インジケーターの ⋯ メニューに移動先があります：上または下のペイン、新しいペイン、メインチャート。"
+
 msgid "An order a strategy places while a bar is still forming now waits and fills, as on TradingView."
 msgstr "足の形成中にストラテジーが出した注文は、TradingViewと同じく、待機して約定するようになりました。"
 
@@ -869,6 +872,9 @@ msgstr "直近{win}に追加 (+) または取り消し (−) された買い注�
 #, message
 msgid "Binance has no {0} bars"
 msgstr "Binanceに{0}足はありません"
+
+msgid "Bitfinex and Gemini"
+msgstr "Bitfinex と Gemini"
 
 #, message
 msgid "Bitfinex has no {0} bars"
@@ -2049,6 +2055,9 @@ msgstr "下降トレンドの強調"
 msgid "Dr. Baba Saheb Ambedkar Jayanti"
 msgstr ""
 
+msgid "Drag a list's tab to a new place, or right-click it and pick Move left or Move right."
+msgstr "リストのタブをドラッグして好きな位置へ。右クリックして左へ移動か右へ移動を選ぶこともできます。"
+
 msgid "Drag across the Strategy Report's equity chart to see a range's profit, drawdown and trades. Percent, log scale and your own colours too."
 msgstr "ストラテジーレポートの資産チャートをドラッグすると、その期間の損益・ドローダウン・取引を表示します。パーセント表示、対数スケール、好きな色にも対応。"
 
@@ -2739,6 +2748,9 @@ msgstr "隠す"
 
 msgid "Hide VWAP on 1D or Above"
 msgstr "1D以上でVWAPを隠す"
+
+msgid "Hide a strategy's lines"
+msgstr "ストラテジーの線を非表示に"
 
 msgid "Hide all drawings"
 msgstr "すべての描画を隠す"
@@ -3814,6 +3826,9 @@ msgstr "より多くのスクリプトが動作"
 
 msgid "Mountain Day"
 msgstr "山の日"
+
+msgid "Move an indicator to another pane"
+msgstr "インジケーターを別のペインへ移動"
 
 msgid "Move down"
 msgstr "下へ移動"
@@ -5320,6 +5335,9 @@ msgstr "練行足"
 msgid "Reopen closed workspace"
 msgstr "閉じたワークスペースを再度開く"
 
+msgid "Reorder your watchlists"
+msgstr "ウォッチリストの並べ替え"
+
 msgid "Repeat"
 msgstr "リピート"
 
@@ -5476,6 +5494,9 @@ msgstr "リスク: {0} · リワード: {1}"
 
 msgid "Rotation"
 msgstr "ローテーション"
+
+msgid "Routine backups"
+msgstr "定期バックアップ"
 
 msgid "Ruin at drawdown"
 msgstr "破産とみなすドローダウン"
@@ -5827,6 +5848,9 @@ msgstr "設定 → 描画で新しい描画の見た目を決めます。チャ�
 msgid "Settings → Export and import shows the Opentern apps near you. Pair once, then click one to send your workspace, no code needed."
 msgstr "設定 → エクスポートとインポートに、近くの Opentern アプリが表示されます。一度ペアリングすれば、クリックするだけでワークスペースを送れます。コードは不要です。"
 
+msgid "Settings → Export and import → Backup saves everything to a folder daily, weekly or monthly. Pick one that syncs online."
+msgstr "設定 → エクスポートとインポート → バックアップで、毎日・毎週・毎月すべてをフォルダーに保存します。オンラインで同期されるフォルダーを選びましょう。"
+
 msgid "Settings → Export and import → Import → Receive"
 msgstr "設定 → エクスポートとインポート → インポート → 受信"
 
@@ -6031,6 +6055,9 @@ msgstr "より滑らかに、より軽く"
 
 msgid "Smoother motion"
 msgstr "より滑らかな動き"
+
+msgid "Smoother symbol switching"
+msgstr "銘柄の切り替えがスムーズに"
 
 msgid "Smoothing"
 msgstr "平滑化"
@@ -6295,6 +6322,9 @@ msgstr "ストラテジーの超過収益"
 msgid "Strategy settings"
 msgstr "ストラテジー設定"
 
+msgid "Strategy settings → Style can turn off the trade links and the position's average price line."
+msgstr "ストラテジー設定 → スタイルで、取引の連結線とポジションの平均価格の線をオフにできます。"
+
 msgid "Strategy settings: capital, order size, commission, slippage and margin"
 msgstr "ストラテジー設定: 資金、注文サイズ、手数料、スリッページ、証拠金"
 
@@ -6332,6 +6362,9 @@ msgstr "{0}に切り替え"
 #, message
 msgid "Switched to {0}"
 msgstr "{0}に切り替えました"
+
+msgid "Switching symbols no longer reconnects your whole watchlist, so exchanges don't block you and prices keep streaming."
+msgstr "銘柄を切り替えてもウォッチリスト全体が再接続されなくなりました。取引所に制限されず、価格も途切れません。"
 
 msgid "Sydney"
 msgstr "シドニー"
@@ -6491,6 +6524,9 @@ msgstr "インジケーターの横の + で追加できます(最大15個)。�
 
 msgid "The Calendar lists rate decisions, inflation, jobs and GDP releases beside market holidays, with a countdown to the next one. Pick your markets at its top right."
 msgstr "カレンダーに政策金利発表、インフレ、雇用、GDP の発表が市場の休場日と並んで表示され、次の発表までのカウントダウンも出ます。右上で市場を選べます。"
+
+msgid "The Calendar shows a 24-hour clock of the forex sessions and your markets, with how long each has left. Tick Show in the status bar to see the open ones beside the clock."
+msgstr "カレンダーに、FX のセッションとフォロー中の市場を示す 24 時間の時計と、それぞれの残り時間が表示されます。ステータスバーに表示をオンにすると、開いているセッションが時計の横に出ます。"
 
 #, message
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
@@ -6813,6 +6849,9 @@ msgstr "板がライブになるまで取引は止まります"
 msgid "Trading range"
 msgstr "取引期間"
 
+msgid "Trading sessions"
+msgstr "取引セッション"
+
 msgid "Traditional"
 msgstr "従来型"
 
@@ -6905,6 +6944,9 @@ msgstr "売買代金（推定）"
 
 msgid "Turnover on the Volume indicator"
 msgstr "出来高インジケーターに売買代金"
+
+msgid "Two more crypto exchanges, free and live: charts, watchlist prices, alerts and order flow."
+msgstr "暗号資産の取引所が 2 つ増えました。無料でリアルタイム：チャート、ウォッチリストの価格、アラート、オーダーフロー。"
 
 msgid "Two years of empty chart ahead"
 msgstr "2年先までの空白のチャート"

@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.20 (2026-12-10)
+
+Trading sessions in the Calendar, moving indicators between panes, Bitfinex and Gemini, routine backups, reordering watchlists, switches for a strategy's lines, and smoother symbol switching that exchanges no longer block.
 
 ### New
 - **Trading sessions in the Calendar.** The Calendar opens on a new Sessions view: a 24-hour clock of the Sydney, Tokyo, London and New York forex sessions and the markets you follow, each with its own ring, then a row for each with its hours in your chart's time zone, how long it has left (and how far through it is) or when it opens. Holidays, early closes and lunch breaks come from each exchange's calendar, and daylight saving moves the sessions as it should. Pick what shows from the Calendar's menu at its top right, forex sessions included. Tick Show in the status bar to see the open sessions beside the clock at the bottom; a click there opens the view. Shade forex sessions on the chart colours their hours behind the candles (the new Forex Sessions indicator). Thanks to the reporter of issue #69.

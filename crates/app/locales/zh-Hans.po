@@ -503,6 +503,9 @@ msgstr "经济日历"
 msgid "An empty list"
 msgstr "空列表"
 
+msgid "An indicator's ⋯ menu has Move to: the pane above or below, a new pane, or the main chart."
+msgstr "指标的 ⋯ 菜单里有移至：上方或下方窗格、新窗格或主图。"
+
 msgid "An order a strategy places while a bar is still forming now waits and fills, as on TradingView."
 msgstr "K 线仍在形成时策略下的订单，现在会等待并成交，与 TradingView 一致。"
 
@@ -869,6 +872,9 @@ msgstr "最近{win}内新增 (+) 或撤销 (−) 的买单"
 #, message
 msgid "Binance has no {0} bars"
 msgstr "Binance 没有 {0} K 线"
+
+msgid "Bitfinex and Gemini"
+msgstr "Bitfinex 和 Gemini"
 
 #, message
 msgid "Bitfinex has no {0} bars"
@@ -2049,6 +2055,9 @@ msgstr "下降趋势高亮"
 msgid "Dr. Baba Saheb Ambedkar Jayanti"
 msgstr ""
 
+msgid "Drag a list's tab to a new place, or right-click it and pick Move left or Move right."
+msgstr "把列表的标签拖到新位置，或右键点击它，选择左移或右移。"
+
 msgid "Drag across the Strategy Report's equity chart to see a range's profit, drawdown and trades. Percent, log scale and your own colours too."
 msgstr "在策略报告的权益图上拖动，查看一段区间的盈亏、回撤和交易。还支持百分比、对数刻度和自定义颜色。"
 
@@ -2739,6 +2748,9 @@ msgstr "隐藏"
 
 msgid "Hide VWAP on 1D or Above"
 msgstr "在 1D 及以上隐藏 VWAP"
+
+msgid "Hide a strategy's lines"
+msgstr "隐藏策略的线"
 
 msgid "Hide all drawings"
 msgstr "隐藏所有绘图"
@@ -3814,6 +3826,9 @@ msgstr "支持更多脚本"
 
 msgid "Mountain Day"
 msgstr "山之日"
+
+msgid "Move an indicator to another pane"
+msgstr "把指标移到其他窗格"
 
 msgid "Move down"
 msgstr "下移"
@@ -5320,6 +5335,9 @@ msgstr "砖形图"
 msgid "Reopen closed workspace"
 msgstr "重新打开已关闭的工作区"
 
+msgid "Reorder your watchlists"
+msgstr "调整自选列表顺序"
+
 msgid "Repeat"
 msgstr "重复"
 
@@ -5476,6 +5494,9 @@ msgstr "风险：{0} · 收益：{1}"
 
 msgid "Rotation"
 msgstr "轮动"
+
+msgid "Routine backups"
+msgstr "定期备份"
 
 msgid "Ruin at drawdown"
 msgstr "破产回撤"
@@ -5827,6 +5848,9 @@ msgstr "设置 → 绘图决定新绘图的样子。右键点击图表打开快�
 msgid "Settings → Export and import shows the Opentern apps near you. Pair once, then click one to send your workspace, no code needed."
 msgstr "设置 → 导出与导入 会显示你附近的 Opentern 应用。配对一次后，点击其中一个即可发送你的工作区，无需代码。"
 
+msgid "Settings → Export and import → Backup saves everything to a folder daily, weekly or monthly. Pick one that syncs online."
+msgstr "设置 → 导出与导入 → 备份 会每天、每周或每月把所有内容保存到一个文件夹。选一个会在线同步的文件夹。"
+
 msgid "Settings → Export and import → Import → Receive"
 msgstr "设置 → 导出与导入 → 导入 → 接收"
 
@@ -6031,6 +6055,9 @@ msgstr "更流畅、更轻快"
 
 msgid "Smoother motion"
 msgstr "动画更流畅"
+
+msgid "Smoother symbol switching"
+msgstr "切换品种更顺畅"
 
 msgid "Smoothing"
 msgstr "平滑"
@@ -6295,6 +6322,9 @@ msgstr "策略超额收益"
 msgid "Strategy settings"
 msgstr "策略设置"
 
+msgid "Strategy settings → Style can turn off the trade links and the position's average price line."
+msgstr "策略设置 → 样式 可以关闭交易连线和持仓均价线。"
+
 msgid "Strategy settings: capital, order size, commission, slippage and margin"
 msgstr "策略设置：资金、订单规模、手续费、滑点和保证金"
 
@@ -6332,6 +6362,9 @@ msgstr "切换到 {0}"
 #, message
 msgid "Switched to {0}"
 msgstr "已切换到 {0}"
+
+msgid "Switching symbols no longer reconnects your whole watchlist, so exchanges don't block you and prices keep streaming."
+msgstr "切换品种不再重连整个自选列表，交易所不会再限制你，价格也持续更新。"
 
 msgid "Sydney"
 msgstr "悉尼"
@@ -6491,6 +6524,9 @@ msgstr "点指标旁的 + 可再加一个，最多 15 个，每个都有自己�
 
 msgid "The Calendar lists rate decisions, inflation, jobs and GDP releases beside market holidays, with a countdown to the next one. Pick your markets at its top right."
 msgstr "日历在市场休市日旁列出利率决议、通胀、就业和 GDP 数据，并倒计时到下一项发布。在右上角选择你的市场。"
+
+msgid "The Calendar shows a 24-hour clock of the forex sessions and your markets, with how long each has left. Tick Show in the status bar to see the open ones beside the clock."
+msgstr "日历显示外汇时段和你关注的市场的 24 小时时钟，以及各自的剩余时间。勾选在状态栏中显示，即可在时钟旁看到正在交易的时段。"
 
 #, message
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
@@ -6813,6 +6849,9 @@ msgstr "订单簿实时之前暂停交易"
 msgid "Trading range"
 msgstr "交易区间"
 
+msgid "Trading sessions"
+msgstr "交易时段"
+
 msgid "Traditional"
 msgstr "传统"
 
@@ -6905,6 +6944,9 @@ msgstr "成交额（估算）"
 
 msgid "Turnover on the Volume indicator"
 msgstr "成交量指标显示成交额"
+
+msgid "Two more crypto exchanges, free and live: charts, watchlist prices, alerts and order flow."
+msgstr "新增两家加密货币交易所，免费实时：图表、自选价格、警报和订单流。"
 
 msgid "Two years of empty chart ahead"
 msgstr "前方两年的空白图表"

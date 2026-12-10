@@ -503,6 +503,9 @@ msgstr "आर्थिक कैलेंडर"
 msgid "An empty list"
 msgstr "खाली सूची"
 
+msgid "An indicator's ⋯ menu has Move to: the pane above or below, a new pane, or the main chart."
+msgstr "इंडिकेटर के ⋯ मेन्यू में यहाँ ले जाएँ है: ऊपर या नीचे वाला पेन, नया पेन, या मुख्य चार्ट।"
+
 msgid "An order a strategy places while a bar is still forming now waits and fills, as on TradingView."
 msgstr "बार बनते समय स्ट्रैटेजी जो ऑर्डर लगाती है, वह अब रुकता है और भर जाता है, TradingView की तरह।"
 
@@ -869,6 +872,9 @@ msgstr "पिछले {win} में जोड़ी (+) या हटाई 
 #, message
 msgid "Binance has no {0} bars"
 msgstr "Binance के पास {0} बार नहीं हैं"
+
+msgid "Bitfinex and Gemini"
+msgstr "Bitfinex और Gemini"
 
 #, message
 msgid "Bitfinex has no {0} bars"
@@ -2049,6 +2055,9 @@ msgstr "डाउनट्रेंड हाइलाइटर"
 msgid "Dr. Baba Saheb Ambedkar Jayanti"
 msgstr "डॉ. बाबासाहेब आंबेडकर जयंती"
 
+msgid "Drag a list's tab to a new place, or right-click it and pick Move left or Move right."
+msgstr "किसी लिस्ट का टैब नई जगह खींचें, या उस पर राइट-क्लिक करके बाएँ ले जाएँ या दाएँ ले जाएँ चुनें।"
+
 msgid "Drag across the Strategy Report's equity chart to see a range's profit, drawdown and trades. Percent, log scale and your own colours too."
 msgstr "किसी अवधि का मुनाफ़ा, ड्रॉडाउन और ट्रेड देखने के लिए स्ट्रैटेजी रिपोर्ट के इक्विटी चार्ट पर खींचें। प्रतिशत, लॉग स्केल और आपके अपने रंग भी।"
 
@@ -2739,6 +2748,9 @@ msgstr "छिपाएँ"
 
 msgid "Hide VWAP on 1D or Above"
 msgstr "1D या ऊपर VWAP छिपाएँ"
+
+msgid "Hide a strategy's lines"
+msgstr "स्ट्रैटेजी की लाइनें छिपाएँ"
 
 msgid "Hide all drawings"
 msgstr "सभी ड्रॉइंग छिपाएँ"
@@ -3814,6 +3826,9 @@ msgstr "अब ज़्यादा स्क्रिप्ट चलती �
 
 msgid "Mountain Day"
 msgstr "पर्वत दिवस"
+
+msgid "Move an indicator to another pane"
+msgstr "इंडिकेटर को दूसरे पेन में ले जाएँ"
 
 msgid "Move down"
 msgstr "नीचे ले जाएँ"
@@ -5320,6 +5335,9 @@ msgstr "रेन्को"
 msgid "Reopen closed workspace"
 msgstr "बंद वर्कस्पेस फिर खोलें"
 
+msgid "Reorder your watchlists"
+msgstr "अपनी वॉचलिस्ट का क्रम बदलें"
+
 msgid "Repeat"
 msgstr "दोहराएँ"
 
@@ -5476,6 +5494,9 @@ msgstr "जोखिम: {0} · लाभ: {1}"
 
 msgid "Rotation"
 msgstr "रोटेशन"
+
+msgid "Routine backups"
+msgstr "नियमित बैकअप"
 
 msgid "Ruin at drawdown"
 msgstr "इस ड्रॉडाउन पर बर्बादी"
@@ -5827,6 +5848,9 @@ msgstr "सेटिंग्स → ड्रॉइंग्स तय कर�
 msgid "Settings → Export and import shows the Opentern apps near you. Pair once, then click one to send your workspace, no code needed."
 msgstr "सेटिंग्स → निर्यात और आयात आपके पास के Opentern ऐप दिखाता है। एक बार जोड़ें, फिर अपना वर्कस्पेस भेजने के लिए किसी एक पर क्लिक करें, कोड की ज़रूरत नहीं।"
 
+msgid "Settings → Export and import → Backup saves everything to a folder daily, weekly or monthly. Pick one that syncs online."
+msgstr "सेटिंग्स → निर्यात और आयात → बैकअप सब कुछ रोज़, हर हफ़्ते या हर महीने एक फ़ोल्डर में सहेजता है। ऐसा फ़ोल्डर चुनें जो ऑनलाइन सिंक होता हो।"
+
 msgid "Settings → Export and import → Import → Receive"
 msgstr "सेटिंग्स → निर्यात और आयात → आयात → प्राप्त करें"
 
@@ -6031,6 +6055,9 @@ msgstr "ज़्यादा स्मूद और हल्का"
 
 msgid "Smoother motion"
 msgstr "ज़्यादा सहज गति"
+
+msgid "Smoother symbol switching"
+msgstr "सिंबल बदलना अब और आसान"
 
 msgid "Smoothing"
 msgstr "स्मूदिंग"
@@ -6295,6 +6322,9 @@ msgstr "स्ट्रैटेजी का बेहतर प्रदर्
 msgid "Strategy settings"
 msgstr "स्ट्रैटेजी सेटिंग्स"
 
+msgid "Strategy settings → Style can turn off the trade links and the position's average price line."
+msgstr "स्ट्रैटेजी सेटिंग्स → शैली में ट्रेड लिंक और पोज़िशन के औसत भाव की लाइन बंद की जा सकती है।"
+
 msgid "Strategy settings: capital, order size, commission, slippage and margin"
 msgstr "स्ट्रैटेजी सेटिंग्स: पूँजी, ऑर्डर आकार, कमीशन, स्लिपेज और मार्जिन"
 
@@ -6332,6 +6362,9 @@ msgstr "{0} पर जाएँ"
 #, message
 msgid "Switched to {0}"
 msgstr "{0} पर गए"
+
+msgid "Switching symbols no longer reconnects your whole watchlist, so exchanges don't block you and prices keep streaming."
+msgstr "सिंबल बदलने पर अब पूरी वॉचलिस्ट दोबारा कनेक्ट नहीं होती, इसलिए एक्सचेंज आपको ब्लॉक नहीं करते और भाव आते रहते हैं।"
 
 msgid "Sydney"
 msgstr "सिडनी"
@@ -6491,6 +6524,9 @@ msgstr "इंडिकेटर के पास का + एक और जो�
 
 msgid "The Calendar lists rate decisions, inflation, jobs and GDP releases beside market holidays, with a countdown to the next one. Pick your markets at its top right."
 msgstr "कैलेंडर में ब्याज दर फ़ैसले, महँगाई, रोज़गार और GDP के आँकड़े बाज़ार की छुट्टियों के साथ दिखते हैं, अगले वाले तक उलटी गिनती के साथ। ऊपर दाईं ओर अपने बाज़ार चुनें।"
+
+msgid "The Calendar shows a 24-hour clock of the forex sessions and your markets, with how long each has left. Tick Show in the status bar to see the open ones beside the clock."
+msgstr "कैलेंडर में फ़ॉरेक्स सेशन और आपके बाज़ारों की 24 घंटे की घड़ी है, साथ में हर एक का बचा समय। खुले सेशन घड़ी के पास देखने के लिए स्टेटस बार में दिखाएँ चुनें।"
 
 #, message
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
@@ -6813,6 +6849,9 @@ msgstr "बुक लाइव होने तक ट्रेडिंग र�
 msgid "Trading range"
 msgstr "ट्रेडिंग अवधि"
 
+msgid "Trading sessions"
+msgstr "ट्रेडिंग सेशन"
+
 msgid "Traditional"
 msgstr "पारंपरिक"
 
@@ -6905,6 +6944,9 @@ msgstr "टर्नओवर (अनुमानित)"
 
 msgid "Turnover on the Volume indicator"
 msgstr "वॉल्यूम इंडिकेटर पर टर्नओवर"
+
+msgid "Two more crypto exchanges, free and live: charts, watchlist prices, alerts and order flow."
+msgstr "दो और क्रिप्टो एक्सचेंज, मुफ़्त और लाइव: चार्ट, वॉचलिस्ट के भाव, अलर्ट और ऑर्डर फ़्लो।"
 
 msgid "Two years of empty chart ahead"
 msgstr "आगे दो साल का खाली चार्ट"

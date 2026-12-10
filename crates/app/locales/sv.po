@@ -503,6 +503,9 @@ msgstr "En ekonomisk kalender"
 msgid "An empty list"
 msgstr "En tom lista"
 
+msgid "An indicator's ⋯ menu has Move to: the pane above or below, a new pane, or the main chart."
+msgstr "En indikators ⋯-meny har Flytta till: rutan ovanför eller under, en ny ruta eller huvuddiagrammet."
+
 msgid "An order a strategy places while a bar is still forming now waits and fills, as on TradingView."
 msgstr "En order som en strategi lägger medan en stapel fortfarande bildas väntar nu och fylls, som på TradingView."
 
@@ -869,6 +872,9 @@ msgstr "Köpbud tillagda (+) eller borttagna (−) de senaste {win}"
 #, message
 msgid "Binance has no {0} bars"
 msgstr "Binance har inga {0}-staplar"
+
+msgid "Bitfinex and Gemini"
+msgstr "Bitfinex och Gemini"
 
 #, message
 msgid "Bitfinex has no {0} bars"
@@ -2049,6 +2055,9 @@ msgstr "Markering av nedåttrend"
 msgid "Dr. Baba Saheb Ambedkar Jayanti"
 msgstr ""
 
+msgid "Drag a list's tab to a new place, or right-click it and pick Move left or Move right."
+msgstr "Dra en listas flik till en ny plats, eller högerklicka på den och välj Flytta åt vänster eller Flytta åt höger."
+
 msgid "Drag across the Strategy Report's equity chart to see a range's profit, drawdown and trades. Percent, log scale and your own colours too."
 msgstr "Dra över kapitaldiagrammet i Strategirapporten för att se ett intervalls vinst, nedgång och affärer. Även procent, logskala och dina egna färger."
 
@@ -2739,6 +2748,9 @@ msgstr "Dölj"
 
 msgid "Hide VWAP on 1D or Above"
 msgstr "Dölj VWAP på 1D eller högre"
+
+msgid "Hide a strategy's lines"
+msgstr "Dölj en strategis linjer"
 
 msgid "Hide all drawings"
 msgstr "Dölj alla ritningar"
@@ -3814,6 +3826,9 @@ msgstr "Fler skript fungerar"
 
 msgid "Mountain Day"
 msgstr "Bergens dag"
+
+msgid "Move an indicator to another pane"
+msgstr "Flytta en indikator till en annan ruta"
 
 msgid "Move down"
 msgstr "Flytta nedåt"
@@ -5320,6 +5335,9 @@ msgstr "Renko"
 msgid "Reopen closed workspace"
 msgstr "Öppna stängd arbetsyta igen"
 
+msgid "Reorder your watchlists"
+msgstr "Ordna om dina bevakningslistor"
+
 msgid "Repeat"
 msgstr "Upprepa"
 
@@ -5476,6 +5494,9 @@ msgstr "Risk: {0} · Vinst: {1}"
 
 msgid "Rotation"
 msgstr "Rotation"
+
+msgid "Routine backups"
+msgstr "Regelbundna säkerhetskopior"
 
 msgid "Ruin at drawdown"
 msgstr "Ruin vid nedgång"
@@ -5827,6 +5848,9 @@ msgstr "Inställningar → Ritningar bestämmer hur nya ritningar ser ut. Höger
 msgid "Settings → Export and import shows the Opentern apps near you. Pair once, then click one to send your workspace, no code needed."
 msgstr "Inställningar → Exportera och importera visar Opentern-apparna nära dig. Parkoppla en gång och klicka sedan på en för att skicka din arbetsyta, utan kod."
 
+msgid "Settings → Export and import → Backup saves everything to a folder daily, weekly or monthly. Pick one that syncs online."
+msgstr "Inställningar → Exportera och importera → Säkerhetskopia sparar allt i en mapp varje dag, vecka eller månad. Välj en som synkas online."
+
 msgid "Settings → Export and import → Import → Receive"
 msgstr "Inställningar → Exportera och importera → Importera → Ta emot"
 
@@ -6031,6 +6055,9 @@ msgstr "Smidigare och lättare"
 
 msgid "Smoother motion"
 msgstr "Mjukare rörelser"
+
+msgid "Smoother symbol switching"
+msgstr "Smidigare symbolbyten"
 
 msgid "Smoothing"
 msgstr "Utjämning"
@@ -6295,6 +6322,9 @@ msgstr "Strategins överavkastning"
 msgid "Strategy settings"
 msgstr "Strategiinställningar"
 
+msgid "Strategy settings → Style can turn off the trade links and the position's average price line."
+msgstr "Strategiinställningar → Stil kan stänga av affärslänkarna och linjen för positionens snittpris."
+
 msgid "Strategy settings: capital, order size, commission, slippage and margin"
 msgstr "Strategiinställningar: kapital, orderstorlek, courtage, glidning och marginal"
 
@@ -6332,6 +6362,9 @@ msgstr "Byt till {0}"
 #, message
 msgid "Switched to {0}"
 msgstr "Bytte till {0}"
+
+msgid "Switching symbols no longer reconnects your whole watchlist, so exchanges don't block you and prices keep streaming."
+msgstr "Att byta symbol kopplar inte längre om hela bevakningslistan, så börserna spärrar dig inte och priserna fortsätter strömma."
 
 msgid "Sydney"
 msgstr ""
@@ -6491,6 +6524,9 @@ msgstr "+ bredvid indikatorn lägger till en till, upp till 15, var och en med e
 
 msgid "The Calendar lists rate decisions, inflation, jobs and GDP releases beside market holidays, with a countdown to the next one. Pick your markets at its top right."
 msgstr "Kalendern visar räntebesked, inflation, jobb- och BNP-siffror bredvid börsernas helgdagar, med en nedräkning till nästa. Välj dina marknader uppe till höger."
+
+msgid "The Calendar shows a 24-hour clock of the forex sessions and your markets, with how long each has left. Tick Show in the status bar to see the open ones beside the clock."
+msgstr "Kalendern visar en 24-timmarsklocka med forexsessionerna och dina marknader, och hur länge var och en har kvar. Bocka i Visa i statusfältet för att se de öppna bredvid klockan."
 
 #, message
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
@@ -6813,6 +6849,9 @@ msgstr "Handeln pausas tills orderboken är live"
 msgid "Trading range"
 msgstr "Handelsperiod"
 
+msgid "Trading sessions"
+msgstr "Handelssessioner"
+
 msgid "Traditional"
 msgstr "Traditionell"
 
@@ -6905,6 +6944,9 @@ msgstr "Omsättning (uppsk.)"
 
 msgid "Turnover on the Volume indicator"
 msgstr "Omsättning i volymindikatorn"
+
+msgid "Two more crypto exchanges, free and live: charts, watchlist prices, alerts and order flow."
+msgstr "Två kryptobörser till, gratis och live: diagram, priser i bevakningslistor, larm och orderflöde."
 
 msgid "Two years of empty chart ahead"
 msgstr "Två år tomt diagram framåt"

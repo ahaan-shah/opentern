@@ -33,6 +33,61 @@ pub struct Notes {
 /// changed and why it helps, not how it works.
 pub const RELEASES: &[Notes] = &[
     Notes {
+        version: "0.3.20",
+        items: &[
+            Item {
+                icon: ph::CLOCK,
+                title: nt!("Trading sessions"),
+                body: nt!(
+                    "The Calendar shows a 24-hour clock of the forex sessions and your markets, with how long each has left. Tick Show in the status bar to see the open ones beside the clock."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::STACK,
+                title: nt!("Move an indicator to another pane"),
+                body: nt!("An indicator's ⋯ menu has Move to: the pane above or below, a new pane, or the main chart."),
+                image: None,
+            },
+            Item {
+                icon: ph::LIGHTNING,
+                title: nt!("Smoother symbol switching"),
+                body: nt!(
+                    "Switching symbols no longer reconnects your whole watchlist, so exchanges don't block you and prices keep streaming."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::CURRENCY_BTC,
+                title: nt!("Bitfinex and Gemini"),
+                body: nt!("Two more crypto exchanges, free and live: charts, watchlist prices, alerts and order flow."),
+                image: None,
+            },
+            Item {
+                icon: ph::CLOUD_ARROW_UP,
+                title: nt!("Routine backups"),
+                body: nt!(
+                    "Settings → Export and import → Backup saves everything to a folder daily, weekly or monthly. Pick one that syncs online."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::ARROWS_LEFT_RIGHT,
+                title: nt!("Reorder your watchlists"),
+                body: nt!("Drag a list's tab to a new place, or right-click it and pick Move left or Move right."),
+                image: None,
+            },
+            Item {
+                icon: ph::EYE_SLASH,
+                title: nt!("Hide a strategy's lines"),
+                body: nt!(
+                    "Strategy settings → Style can turn off the trade links and the position's average price line."
+                ),
+                image: None,
+            },
+        ],
+    },
+    Notes {
         version: "0.3.19",
         items: &[
             Item {
