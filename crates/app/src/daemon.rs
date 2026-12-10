@@ -402,6 +402,34 @@ mod login {
     }
 }
 
+/// One argument quoted for a Windows command line: backslashes before a
+/// quote are doubled, so `D:\` stays `D:\` and doesn't swallow the closing
+/// quote (Windows paths can't hold a `"` themselves, but one is escaped).
+#[cfg(any(windows, test))]
+fn win_quote(arg: &str) -> String {
+    let mut out = String::from("\"");
+    let mut slashes = 0;
+    for c in arg.chars() {
+        match c {
+            '\\' => slashes += 1,
+            '"' => {
+                out.extend(std::iter::repeat_n('\\', slashes * 2 + 1));
+                slashes = 0;
+            }
+            _ => {
+                out.extend(std::iter::repeat_n('\\', slashes));
+                slashes = 0;
+            }
+        }
+        if c != '\\' {
+            out.push(c);
+        }
+    }
+    out.extend(std::iter::repeat_n('\\', slashes * 2));
+    out.push('"');
+    out
+}
+
 #[cfg(windows)]
 mod login {
     use super::Login;
@@ -417,9 +445,10 @@ mod login {
         let mut cmd = std::process::Command::new("reg");
         cmd.creation_flags(CREATE_NO_WINDOW);
         if on {
-            let mut value = format!("\"{}\"", exe.display());
+            let mut value = super::win_quote(&exe.display().to_string());
             for a in args {
-                value.push_str(&format!(" \"{a}\""));
+                value.push(' ');
+                value.push_str(&super::win_quote(a));
             }
             cmd.args(["add", KEY, "/v", name, "/t", "REG_SZ", "/d", &value, "/f"]);
         } else {
@@ -443,6 +472,21 @@ mod login {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A folder ending in a backslash (a drive, or a tab-completed path)
+    /// used to end in `\"`, which Windows reads as a quote inside the
+    /// argument (issue #79).
+    #[test]
+    fn windows_login_arguments_keep_their_closing_quote() {
+        assert_eq!(win_quote(r"D:\"), r#""D:\\""#);
+        assert_eq!(win_quote(r"C:\Trading\ws\"), r#""C:\Trading\ws\\""#);
+        assert_eq!(
+            win_quote(r"C:\Program Files\Opentern\opentern.exe"),
+            r#""C:\Program Files\Opentern\opentern.exe""#
+        );
+        assert_eq!(win_quote("--data-dir"), r#""--data-dir""#);
+        assert_eq!(win_quote(r#"a\"b"#), r#""a\\\"b""#);
+    }
 
     #[test]
     fn the_app_lock_shows_as_held_and_frees_on_drop() {

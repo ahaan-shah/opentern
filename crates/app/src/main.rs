@@ -138,7 +138,13 @@ fn main() -> eframe::Result<()> {
                 println!("opentern {}", env!("CARGO_PKG_VERSION"));
                 return Ok(());
             }
-            "--data-dir" => data_dir = args.next().map(PathBuf::from),
+            // Made absolute: the folder is written into login items and
+            // handed to the background process, which start elsewhere.
+            "--data-dir" => {
+                data_dir = args
+                    .next()
+                    .map(|a| std::path::absolute(&a).unwrap_or_else(|_| PathBuf::from(a)))
+            }
             "--demo" => demo = true,
             "--daemon" => daemon = true,
             other => {
