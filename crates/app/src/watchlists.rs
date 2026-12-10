@@ -865,9 +865,35 @@ impl App {
                     if list_tab(ui, t, ph::PLUS, false, Sense::click()).clicked() {
                         new = true;
                     }
+                    // A tab held near either end scrolls the row on, so it
+                    // can go to a place out of view.
+                    if dragging.is_some()
+                        && let Some(p) = pointer
+                    {
+                        let view = ui.clip_rect();
+                        let dir = if p.x < view.left() + 28.0 {
+                            1.0
+                        } else if p.x > view.right() - 28.0 {
+                            -1.0
+                        } else {
+                            0.0
+                        };
+                        if dir != 0.0 {
+                            let dt = ui.input(|i| i.stable_dt).min(0.05);
+                            ui.scroll_with_delta_animation(
+                                vec2(dir * 400.0 * dt, 0.0),
+                                egui::style::ScrollAnimation::none(),
+                            );
+                            ui.ctx().request_repaint();
+                        }
+                    }
                 });
             });
         ui.data_mut(|d| d.insert_temp(seen_id, lit));
+        // A drag whose release this row didn't see (its tab gone) ends here.
+        if !ui.input(|i| i.pointer.any_down()) {
+            dragging = None;
+        }
         ui.data_mut(|d| d.insert_temp(drag_id, dragging));
         // Where a dragged tab would land: a short accent bar in the gap.
         if let (Some(from), Some(p), Some(y)) = (dragging, pointer, tab_y) {
@@ -1798,6 +1824,53 @@ mod flag_tests {
             d.text_rect(tr("Move right")).is_none(),
             "the last tab has no Move right"
         );
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// A tab held at the end of a row too long to show scrolls the row on,
+    /// and lets go at the end: the list lands last.
+    #[test]
+    fn list_tab_drag_scrolls_the_row() {
+        let mut d = Driver::new("watch-reorder-scroll");
+        for id in 0..12 {
+            d.app.watchlists.push(Watchlist {
+                id: 950 + id,
+                name: format!("Long list name {id}"),
+                items: Vec::new(),
+            });
+        }
+        d.app.active_list = 0;
+        d.app.save_watchlists();
+        d.frame(vec![]);
+        let last = d.text_rect("Long list name 11").expect("the last tab");
+        assert!(last.left() > d.screen.x, "the last tab starts out of view: {last:?}");
+        let from = d.text_rect("Long list name 0").expect("the first tab");
+        let press = |p, pressed| egui::Event::PointerButton {
+            pos: p,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        d.move_to(from.center());
+        d.frame(vec![press(from.center(), true)]);
+        // Past the row's right end, then held there: without the row
+        // scrolling, the tabs out of view would stay right of the pointer.
+        let end = pos2(d.screen.x - 2.0, from.center().y);
+        for k in 1..=8 {
+            d.frame(vec![egui::Event::PointerMoved(
+                from.center() + (end - from.center()) * (k as f32 / 8.0),
+            )]);
+        }
+        for _ in 0..240 {
+            d.frame(vec![egui::Event::PointerMoved(end)]);
+        }
+        let row = d.app.watchlists.len();
+        d.frame(vec![press(end, false)]);
+        d.frame(vec![]);
+        assert_eq!(d.app.watchlists.len(), row);
+        assert_eq!(d.app.watchlists.last().unwrap().name, "Long list name 0", "landed last");
+        let last = d.text_rect("Long list name 11").expect("the last tab");
+        assert!(last.right() < d.screen.x, "the row scrolled on: {last:?}");
         assert_eq!(d.app.panics, 0);
     }
 
