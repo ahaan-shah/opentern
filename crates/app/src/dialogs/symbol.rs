@@ -251,6 +251,7 @@ enum Row<'a> {
 fn kind_name(s: &Symbol) -> &'static str {
     match s.kind {
         AssetKind::Crypto if s.ticker().ends_with(".P") => "perpetual",
+        AssetKind::Crypto if opentern_core::oi_perp(&s.id).is_some() => "open interest",
         AssetKind::Crypto => "crypto",
         AssetKind::Stock => "stock",
         AssetKind::Fund => "fund",

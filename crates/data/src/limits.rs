@@ -186,6 +186,9 @@ pub(crate) static YAHOO: Service = Service::new("Yahoo", 0);
 static BINANCE: Service = Service::new("Binance", 25);
 /// Futures: 2,400 weight a minute; a page of 1,000 klines weighs 10.
 static BINANCE_FUTURES: Service = Service::new("Binance", 250);
+/// Futures statistics (open interest history): 1,000 requests per 5
+/// minutes.
+static BINANCE_FUTURES_DATA: Service = Service::new("Binance", 310);
 /// 600 requests per 5 seconds; going over is a 403 and a ban of at least
 /// 10 minutes.
 static BYBIT: Service = Service::new("Bybit", 20)
@@ -194,6 +197,8 @@ static BYBIT: Service = Service::new("Bybit", 20)
     .body(bybit_body);
 /// History candles: 20 requests per 2 seconds.
 static OKX: Service = Service::new("OKX", 110).body(okx_body);
+/// Trading statistics (open interest history): 10 requests per 2 seconds.
+static OKX_STATS: Service = Service::new("OKX", 220).body(okx_body);
 /// 10 requests a second.
 static COINBASE: Service = Service::new("Coinbase", 125);
 /// About one public request a second.
@@ -223,6 +228,13 @@ fn authority(url: &str) -> &str {
 /// port: a local gateway's), which still pauses on a 429.
 pub(crate) fn service(url: &str) -> &'static Service {
     let h = authority(url);
+    // Statistics endpoints have tighter limits of their own.
+    if h == "fapi.binance.com" && url.contains("/futures/data/") {
+        return &BINANCE_FUTURES_DATA;
+    }
+    if url.contains("/api/v5/rubik/") && matches!(h, "www.okx.com" | "app.okx.com" | "my.okx.com") {
+        return &OKX_STATS;
+    }
     match h {
         "query1.finance.yahoo.com" | "query2.finance.yahoo.com" | "fc.yahoo.com" => &YAHOO,
         "api.binance.com" | "data-api.binance.vision" => &BINANCE,

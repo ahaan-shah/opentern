@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### New
+- **Open interest.** Every perpetual on Binance, Bybit, OKX and Hyperliquid has an open interest ticker, named as on TradingView: BTCUSDT.P_OI. Search for "BTC OI" to chart one, or add the new Open Interest indicator (under Volume) to a perpetual's chart to see it below the price. Binance and Bybit count it in coins, OKX and Hyperliquid in dollars, as TradingView does, so scripts written there that read these tickers work here too. Bybit's goes back to 2020, Binance's a month and OKX's about 1,440 bars; Hyperliquid has no history, so Opentern records it while you watch. Thanks to the authors of issue #78.
+
 ### Changed
 - **Update checks while Opentern stays open.** Besides the check when it starts, Opentern now looks for a new release every 6 hours, so leaving it running for days no longer means missing an update. Settings → About → Check for updates automatically turns both off.
 

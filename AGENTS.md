@@ -212,7 +212,7 @@ Key decisions:
 | Crate | What it owns |
 |---|---|
 | `opentern-core` | `Bar`, `Timeframe`, `Symbol`, `starter_watchlist()`, SQLite workspace (`db.rs` migrations: v1 settings, v2 layouts/templates/indicator_defaults/favorites, v3 drawings/watchlists), `Store` (named layouts, templates, drawings per symbol, watchlists, `value`/`set_value` for app keys like `layout_id`), self-updater, `transfer.rs` (export files, import), `handoff.rs` (device to device by code), `nearby.rs` (paired nearby devices, no code) |
-| `opentern-data` | `Hub`, `overview.rs` (market overview boards), providers `binance.rs`, `yahoo.rs`, `demo.rs`, `bitfinex.rs` and `gemini.rs` (live bars built from trades; `docs/notes/data.md`), **`expr.rs` (symbol maths: `BTCUSDT/ETHUSDT`, `(A + B)/2`; legs joined on time; quotes derived from legs)**, `cache.rs`, `resample.rs`, `book/` (live order books and trades for the Order flow panel), `limits.rs` (each service's request spacing and shared pause), `pricefeed.rs` (watchlist prices: one websocket per exchange, pairs added and dropped by message) |
+| `opentern-data` | `Hub`, `overview.rs` (market overview boards), providers `binance.rs`, `yahoo.rs`, `demo.rs`, `bitfinex.rs` and `gemini.rs` (live bars built from trades; `docs/notes/data.md`), **`expr.rs` (symbol maths: `BTCUSDT/ETHUSDT`, `(A + B)/2`; legs joined on time; quotes derived from legs)**, `cache.rs`, `resample.rs`, `book/` (live order books and trades for the Order flow panel), `limits.rs` (each service's request spacing and shared pause), `pricefeed.rs` (watchlist prices: one websocket per exchange, pairs added and dropped by message), `oi.rs` (open interest tickers `…P_OI`; `Provider::recorded`) |
 | `opentern-series` | `ta.rs` (Pine-exact primitives; highest/lowest use a monotonic queue), `study.rs` (`Instance` with built-in, `with_factory` (Pine) and `external` (Python) modes; `Out`/`Output` with palette colours plus `raw` colours, `bg`, `bar`; `PlotStyle::Shape` + `ShapeSpec`; `InputKind::Text`), `builtins/` (62 indicators) |
 | `opentern-script` | **Luau / JavaScript / TypeScript (Phase 13)**: `host.rs` (all semantics: declarations → `Decl`/`Meta`, `HostState` per-bar runtime with `ta.*` by call order, plots, `state` snapshots, strategy → `opentern_engine::Broker`), `inproc.rs` (`Lang`/`Vm` traits, `compile` = load + 60-bar dry run to find plots, `ScriptStudy`), `luau.rs` (mlua, Luau vendored), `js.rs` (rquickjs; TS via `swc_ts_fast_strip`, types blanked so lines match). Python host: SDK embedded from `python/opentern/` and unpacked to `<workspace>/python`; one worker process per script (`_runner.py`, JSON lines); reload on file change; errors and prints returned |
 | `opentern-engine` | `quant/` (Phase 12: `optimize.rs` grid/random/Bayesian + heatmap, `gp.rs` Gaussian process + expected improvement, `walkforward.rs`, `montecarlo.rs`, `portfolio.rs`, `export.rs` CSV; all take a `run(values, bars) -> Broker` closure so any in-process language works; seeded and deterministic), `broker.rs` (TradingView-style emulator: next-open market fills, intrabar O→H→L→C / O→L→H→C path for stops/limits, gaps, reversals, pyramiding, brackets and tick exits, commission, slippage, qty types, process_orders_on_close, run-up/drawdown per trade, equity incl. intrabar) and `report.rs` (Strategy Report metrics) |
@@ -268,7 +268,11 @@ macOS runner (30 s; 2 s locally), so `Driver::wait` allows 120 s now.
 
 **Loose ends from earlier phases** (fit in where natural):
 - Technical Ratings and Bollinger Bars (need TradingView's source or
-  an export); the breadth/OI/intrabar-volume built-ins (`docs/indicators.md`).
+  an export); the breadth and intrabar-volume built-ins (`docs/indicators.md`).
+- Open interest (`docs/notes/data.md` → Open interest) is unchecked live for
+  Binance and OKX (blocked on this network): rerun
+  `open_interest_from_each_exchange` elsewhere. How the GHOST Market State
+  Reader (issue #78) ships is still being decided with the maintainer.
 - Keyed providers (Alpaca, OANDA, Upstox, IBKR) have never run against a real
   account. NSE 2026 holidays are in (from brokers' copies of NSE's list; check
   against the circular); add 2027's when announced.

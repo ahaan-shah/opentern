@@ -261,7 +261,7 @@ a pair with fewer.
   sources `*_perp` (meta `symbol_lists_at_v2` forced a refetch). Quotes via
   per-pair streams. `Request::Funding` → legend "Funding +0.0034% 3h 11m"
   (`App::poll_funding`, once a minute). Perpetuals never get a spot
-  `successor`. Not yet: open interest.
+  `successor`. Open interest: see the section below.
 - **Perpetuals on shares, commodities and currencies** (issue #48, Dec 2026):
   Binance lists them as `contractType: TRADIFI_PERPETUAL` (its `underlyingType`
   EQUITY, COMMODITY, FX; HK/KR/TW/CN equities and pre-IPO ones too), Bybit as
@@ -762,3 +762,46 @@ automated means.
 - **Coinbase fix found on the way:** asked for a candle window past now,
   Coinbase now returns bars from the future; `Coinbase::window` clamps to
   now and drops them.
+
+## Open interest (Dec 2026)
+Asked for by the GHOST Market State Reader (issue #78), which reads
+TradingView's OI tickers. A perpetual's open interest is a ticker of its own,
+TradingView's name: the perp's id and `_OI` (`BYBIT:BTCUSDT.P_OI`;
+`opentern_core::oi_perp`, `open_interest`). `oi.rs` serves it (routed first in
+`provider_for`); the bundled Open Interest indicator draws the chart's one
+(below).
+- **Terms (read 10 Dec 2026):** Bybit's API terms (no reselling or
+  repackaging), Binance's (personal or internal use), OKX's API agreement
+  §9.4 (personal use; no redistribution, no "aggregator") and Hyperliquid's
+  (reasonable rates) all allow it for each user's own fetching. **No combined
+  OI across exchanges**, for the same reason as no aggregated prices
+  (AGENTS.md); a user's own script may add them up.
+- **Units as TradingView's** (so scripts written there convert the same):
+  Binance and Bybit in the coin, OKX and Hyperliquid in dollars
+  (`oi_in_usd`); the symbol's currency says which.
+- **Sources:** Bybit `/v5/market/open-interest` (5m–1D, back to 2020, 200 a
+  request); Binance `/futures/data/openInterestHist` (5m–1D, last 30 days, 500
+  a request; its own limit, `limits::BINANCE_FUTURES_DATA`); OKX
+  `/api/v5/rubik/stat/contracts/open-interest-history` (5m–1D, latest 1,440
+  each, `oiUsd`; `limits::OKX_STATS`); Hyperliquid: only now
+  (`metaAndAssetCtxs`, `openInterest × markPx`).
+- **Bars:** a bar opens at the reading at its start and closes at the next
+  bar's (`to_bars`); the forming one closes at the open interest now. Months
+  come from days.
+- **Recorded:** what has no history (1m everywhere, all of Hyperliquid) is the
+  live reading, polled every 30 s while followed, and the cache keeps it.
+  `Provider::recorded()`: the cache is never thrown away for being behind
+  (tops up at most 5,000 bars back), and a reading (O=H=L=C) goes into the
+  bar it falls in (`oi::observe`, in `Session::tick`/`load` and
+  `fetch_bars`), keeping its open.
+- **Left out of:** price feeds (`feed_of`: watchlists ask for its daily bars),
+  order books, spot `successor`, Binance's spot batch in `peek`, lot sizes.
+- **Search:** "BTC OI", "SOL open interest" or `BTCUSDT.P_OI` lists the OI of
+  the perps found (`oi_query`).
+- **Scripts:** `feeds.rs` uppercases the exchange prefix, so TradingView's
+  `"Binance:BTCUSDT.P_OI"` works.
+- **Checked live** (`open_interest_from_each_exchange`): Bybit and
+  Hyperliquid. Not from here: Binance's futures host is blocked on the Jio
+  network, and OKX's www host too, while its other hosts answer the history
+  endpoint with an empty list (the current value works, so an OKX OI chart
+  records). Rerun on another network.

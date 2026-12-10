@@ -81,6 +81,14 @@ pub trait Provider: Send + Sync {
     /// Streams the forming bar until `sink` returns false or the connection
     /// drops (then the caller reconnects).
     fn stream(&self, sym: &Symbol, tf: Timeframe, sink: &mut dyn FnMut(Live) -> bool) -> Result<()>;
+    /// Whether the cache holds history the source can't give again (open
+    /// interest: recorded as it comes, or kept only for a while there).
+    /// Its cache is then never thrown away, and a reading from the stream
+    /// (a bar of one value) goes into the bar it falls in instead of
+    /// replacing it (`oi::observe`).
+    fn recorded(&self) -> bool {
+        false
+    }
 }
 
 /// The agent a long-lived source keeps: always the one for the proxy route

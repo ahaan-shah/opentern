@@ -550,6 +550,10 @@ impl Streams {
 
 /// Which feed streams a symbol's quotes, by name (one `Streams` each).
 pub(crate) fn feed_of(sym: &Symbol) -> Option<&'static str> {
+    // Open interest isn't a price: it's asked for (its two daily bars).
+    if opentern_core::oi_perp(&sym.id).is_some() {
+        return None;
+    }
     let perp = sym.ticker().ends_with(".P");
     Some(match sym.exchange() {
         "BINANCE" if perp => "binance-perp",

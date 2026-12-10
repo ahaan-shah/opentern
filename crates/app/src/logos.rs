@@ -448,6 +448,14 @@ fn us_share(ticker: &str) -> Symbol {
 /// index or company it follows (`COMEX:GC1!`, `FX:EURUSD`, `SP:SPX`,
 /// `NASDAQ:TSLA`). None for anything else (the symbol itself).
 fn stand_in(s: &Symbol) -> Option<Symbol> {
+    // Open interest (`…_OI`): its perpetual's logo.
+    if let Some(perp) = opentern_core::oi_perp(&s.id) {
+        let perp = Symbol {
+            id: perp.to_string(),
+            ..s.clone()
+        };
+        return stand_in(&perp).or(Some(perp));
+    }
     // A perpetual on a share, a commodity or a currency pair (Binance's,
     // Bybit's and OKX's lists say which): what it follows.
     if let Some(f) = opentern_core::perp_follows(s) {
@@ -541,8 +549,12 @@ fn stand_in(s: &Symbol) -> Option<Symbol> {
 
 /// A crypto pair's coin: BTCUSDT → btc.
 fn coin(ticker: &str) -> Option<String> {
-    // A perpetual (BTCUSDT.P) shows its coin's logo.
-    let pair = ticker.trim_end_matches(".P").replace(['-', '/', '_'], "");
+    // A perpetual (BTCUSDT.P) and its open interest (BTCUSDT.P_OI) show
+    // the coin's logo.
+    let pair = ticker
+        .trim_end_matches("_OI")
+        .trim_end_matches(".P")
+        .replace(['-', '/', '_'], "");
     let base = QUOTES
         .iter()
         .find_map(|q| pair.strip_suffix(q).filter(|b| b.len() >= 2))
@@ -1703,6 +1715,15 @@ mod tests {
             Some(("HYPERLIQUID:OAI".into(), AssetKind::Futures))
         );
         // What they draw: gold's picture, the two flags, the S&P's badge.
+        // Open interest shows its perpetual's.
+        assert_eq!(
+            id("BTCUSDC.P_OI"),
+            Some(("HYPERLIQUID:BTCUSDC.P".into(), AssetKind::Crypto))
+        );
+        assert_eq!(
+            id("XYZ_GOLDUSDC.P_OI"),
+            Some(("COMEX:GC1!".into(), AssetKind::Commodity))
+        );
         let gold = stand_in(&Symbol::bare("HYPERLIQUID:XYZ_GOLDUSDC.P")).unwrap();
         assert_eq!(key(&gold).as_deref(), Some("cmdty-gold"));
         let eur = stand_in(&Symbol::bare("HYPERLIQUID:XYZ_EURUSDC.P")).unwrap();

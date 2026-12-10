@@ -585,6 +585,7 @@ impl App {
                     .chain(opentern_core::futures())
                     .chain(opentern_core::b3::symbols())
                     .find(|s| s.id == id)
+                    .or_else(|| opentern_core::oi_perp(id).map(|_| Symbol::bare(id)))
                     .unwrap_or_else(|| Symbol {
                         kind: if crypto {
                             opentern_core::AssetKind::Crypto

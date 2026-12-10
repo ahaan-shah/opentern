@@ -4160,6 +4160,10 @@ msgstr ""
 msgid "No new prices for {0}"
 msgstr ""
 
+#, message
+msgid "No open interest for this symbol."
+msgstr ""
+
 msgid "No open positions."
 msgstr ""
 
@@ -4404,6 +4408,9 @@ msgid "Only {here}"
 msgstr ""
 
 msgid "Opacity"
+msgstr ""
+
+msgid "Open Interest"
 msgstr ""
 
 msgid "Open Local Network settings"

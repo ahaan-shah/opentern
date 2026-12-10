@@ -130,7 +130,14 @@ impl App {
             known.extend(w.symbols());
         }
         known.push(self.chart.symbol.clone());
-        let id = opentern_data::expr::resolve(text.trim(), &known);
+        // Exchange prefixes are TradingView's in any case ("Binance:…").
+        let text = match text.trim().split_once(':') {
+            Some((ex, t)) if ex.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') => {
+                format!("{}:{t}", ex.to_ascii_uppercase())
+            }
+            _ => text.trim().to_string(),
+        };
+        let id = opentern_data::expr::resolve(&text, &known);
         known.into_iter().find(|s| s.id == id).unwrap_or_else(|| {
             let mut s = Symbol::bare(&id);
             s.timezone = opentern_data::expr::guess_tz(&id);

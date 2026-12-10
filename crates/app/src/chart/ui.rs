@@ -239,6 +239,9 @@ fn plot_points<'a>(
     let vals = &s.inst.out.plots[p];
     let cols = &s.inst.out.colors[p];
     let raw = s.inst.out.raw.get(p);
+    // Just after a switch the chart can have more bars than the study's
+    // last run had (a test panicked here under load, Dec 2026).
+    let n = n.min(vals.len());
     // Screen index j shows source index j - off; future bars (offset > 0)
     // can extend past the last real bar.
     let shift = off.max(0) as usize;
@@ -251,7 +254,7 @@ fn plot_points<'a>(
         let i = src as usize;
         let v = vals[i];
         let col = match raw.and_then(|r| r.get(i)).copied().unwrap_or(0) {
-            0 => Col::Pal(cols[i]),
+            0 => Col::Pal(cols.get(i).copied().unwrap_or(0)),
             c => Col::Raw(c),
         };
         v.is_finite().then_some((j, v, col))

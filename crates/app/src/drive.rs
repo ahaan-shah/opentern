@@ -2055,6 +2055,72 @@ mod tests {
         assert_eq!(d.app.panics, 0);
     }
 
+    /// The bundled Open Interest reads the chart's perpetual's `…_OI`
+    /// ticker (a spot pair's: the same exchange's perpetual) and draws it as
+    /// candles, the same values a script reading the ticker gets.
+    #[test]
+    fn open_interest_is_built_in() {
+        let mut d = Driver::new("open-interest");
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("oi.pine"),
+            "//@version=6\nindicator(\"OI close\")\nplot(request.security(\"Bybit:BTCUSDT.P_OI\", timeframe.period, close))\n",
+        )
+        .unwrap();
+        d.app.open_symbol(opentern_core::Symbol::bare("BYBIT:BTCUSDT"));
+        d.wait(|a| a.chart.symbol.id == "BYBIT:BTCUSDT" && a.chart.bars.len() > 100);
+        let b = crate::sources::BUNDLED
+            .iter()
+            .find(|b| b.name == "Open Interest")
+            .unwrap();
+        // No inputs to confirm: it goes straight on the chart.
+        assert!(!d.app.add_script(b.file));
+        assert!(d.app.scripts.last().is_some_and(|r| r.compile_error.is_none()));
+        d.app.add_script("oi.pine");
+        let id = format!("pine:{}", b.file);
+        let plots = |a: &crate::app::App, id: &str| {
+            a.chart
+                .studies
+                .iter()
+                .find(|s| s.meta().id == id)
+                .map(|s| s.inst.out.plots.clone())
+                .unwrap_or_default()
+        };
+        let ready = |a: &crate::app::App, id: &str| {
+            plots(a, id)
+                .last()
+                .is_some_and(|p| p.len() > 30 && p[p.len() - 30..].iter().all(|v| v.is_finite()))
+        };
+        d.wait(|a| ready(a, &id) && ready(a, "pine:oi.pine"));
+        assert!(
+            d.app
+                .feeds_state
+                .reqs
+                .values()
+                .all(|r| r.symbol.ends_with("BTCUSDT.P_OI")),
+            "{:?}",
+            d.app
+                .feeds_state
+                .reqs
+                .values()
+                .map(|r| r.symbol.clone())
+                .collect::<Vec<_>>()
+        );
+        let s = d.app.chart.studies.iter().find(|s| s.meta().id == id).unwrap();
+        assert_eq!(s.meta().name, "Open Interest");
+        assert_eq!(s.meta().placement, opentern_series::study::Placement::Pane);
+        // Its candles close where the script's plot does ("Bybit:" read as
+        // "BYBIT:", TradingView's way).
+        let (oi, other) = (plots(&d.app, &id), plots(&d.app, "pine:oi.pine"));
+        let (close, mine) = (oi.last().unwrap(), &other[0]);
+        let n = close.len();
+        for i in n - 30..n {
+            assert_eq!(close[i], mine[i], "bar {i}");
+        }
+        assert_eq!(d.app.panics, 0);
+    }
+
     #[test]
     fn execution_marks_style_controls_are_available_from_strategy_properties() {
         let mut d = Driver::new("execution-marks-style");

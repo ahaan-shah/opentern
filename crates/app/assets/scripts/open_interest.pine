@@ -1,0 +1,11 @@
+//@version=6
+// Open Interest: the contracts of this chart's perpetual that are open, from
+// its exchange: rising while positions open, falling while they close.
+// Binance and Bybit count it in the coin, OKX and Hyperliquid in dollars, as
+// TradingView does. On a spot pair it shows the same exchange's perpetual.
+// Written for Opentern (MIT).
+indicator("Open Interest", shorttitle = "OI", format = format.volume)
+perp = str.endswith(syminfo.tickerid, ".P") ? syminfo.tickerid : syminfo.tickerid + ".P"
+[o, h, l, c] = request.security(perp + "_OI", timeframe.period, [open, high, low, close], ignore_invalid_symbol = true)
+col = c >= o ? #26A69A : #EF5350
+plotcandle(o, h, l, c, "Open Interest", color = col, wickcolor = col, bordercolor = col)

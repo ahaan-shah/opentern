@@ -41,6 +41,10 @@ type Sockets = Vec<Socket>;
 type Levels = (u64, Vec<(f64, f64)>, Vec<(f64, f64)>);
 
 pub(crate) fn for_symbol(sym: &Symbol) -> std::result::Result<Box<dyn Venue>, Unsupported> {
+    // Open interest has no order book.
+    if opentern_core::oi_perp(&sym.id).is_some() {
+        return Err(Unsupported::Market);
+    }
     let pair = sym.ticker().trim_end_matches(".P").to_string();
     let perp = crate::binance::is_perp(sym);
     Ok(match sym.exchange() {

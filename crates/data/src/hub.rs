@@ -412,6 +412,7 @@ fn manager(dir: PathBuf, demo: bool, rx: Receiver<Request>, out: Out) {
                 if symbol.min_qty == 0.0
                     && !demo
                     && !crate::binance::is_perp(&symbol)
+                    && opentern_core::oi_perp(&symbol.id).is_none()
                     && let Some(ticker) = symbol.id.strip_prefix("BINANCE:").map(str::to_string)
                 {
                     let out = out.clone();
@@ -574,7 +575,12 @@ fn fetch_bars(
         .as_ref()
         .and_then(|c| c.last(&symbol.id, base, wanted).ok())
         .unwrap_or_default();
+    let recorded = provider.recorded();
     let fresh = match bars.last() {
+        // History the source can't give again is kept, whatever the gap.
+        Some(_) if recorded => provider
+            .since(symbol, base, overlap_start(&bars))
+            .map(|f| crate::oi::observe_all(&bars, f)),
         Some(last) if bars.len() >= wanted / 2 => {
             let behind = bars_behind(last.time, base);
             if behind > wanted {
@@ -701,6 +707,9 @@ pub(crate) fn provider_for(sym: &Symbol, demo: bool) -> Arc<dyn Provider> {
     if demo {
         return Arc::new(Demo);
     }
+    if let Some(p) = crate::oi::OpenInterest::for_symbol(sym) {
+        return Arc::new(p);
+    }
     let c = creds().read().unwrap_or_else(|e| e.into_inner()).clone();
     match sym.exchange() {
         "BINANCE" if crate::binance::is_perp(sym) => Arc::new(Binance::perp()),
@@ -754,7 +763,10 @@ fn listed_source(exchange: &str) -> Option<&'static str> {
 /// exchange's list isn't in yet, or when no exchange has the coin.
 pub fn successor(known: &[Symbol], sym: &Symbol) -> Option<Symbol> {
     // Perpetuals carry on as perpetuals or not at all (no spot stand-in).
-    if sym.kind != opentern_core::AssetKind::Crypto || crate::binance::is_perp(sym) {
+    if sym.kind != opentern_core::AssetKind::Crypto
+        || crate::binance::is_perp(sym)
+        || opentern_core::oi_perp(&sym.id).is_some()
+    {
         return None;
     }
     listed_source(sym.exchange())?;
@@ -930,7 +942,7 @@ fn peek(seq: u64, symbols: Vec<Symbol>, demo: bool, out: &Out) {
         if crate::expr::is_expr(&s.id) {
             continue;
         }
-        if s.exchange() == "BINANCE" && !s.ticker().ends_with(".P") {
+        if s.exchange() == "BINANCE" && !s.ticker().ends_with(".P") && opentern_core::oi_perp(&s.id).is_none() {
             pairs.push(s);
         } else if yahoo_routed(&s) && !crate::yahoo::ticker(&s.id).ends_with("=X") {
             yahoo.push(s);
@@ -1138,7 +1150,16 @@ impl Session {
                 self.publish();
             }
         }
+        let recorded = self.provider.recorded();
         let fresh = match self.bars.last() {
+            // History the source can't give again is kept, whatever the
+            // gap (the source tops up only so far back).
+            Some(_) if recorded => {
+                let fresh = self
+                    .provider
+                    .since(&self.symbol, self.base, overlap_start(&self.bars))?;
+                crate::oi::observe_all(&self.bars, fresh)
+            }
             Some(last) => {
                 let behind = bars_behind(last.time, self.base);
                 if behind > wanted {
@@ -1369,6 +1390,10 @@ impl Session {
 
     fn tick(&mut self, b: Bar) {
         let prev = self.bars.last().copied();
+        let b = match prev {
+            Some(p) if self.provider.recorded() => crate::oi::observe(&p, &b),
+            _ => b,
+        };
         if self.upsert(b) {
             // A new bar started, so the previous one is final: keep it.
             if let Some(p) = prev {
@@ -1820,6 +1845,17 @@ fn keyed_quotes(list: &List, q: &Mutex<Quoter>, stopped: &AtomicBool) {
         }
         std::thread::sleep(Duration::from_millis(200));
     }
+}
+
+/// What an open interest search is for: the query without its "_OI", " OI"
+/// or " OPEN INTEREST" (uppercase already).
+fn oi_query(q: &str) -> Option<String> {
+    let base = q
+        .strip_suffix("_OI")
+        .or_else(|| q.strip_suffix(" OPEN INTEREST"))
+        .or_else(|| q.strip_suffix(" OI"))?
+        .trim();
+    (!base.is_empty()).then(|| base.to_string())
 }
 
 /// Ranks a symbol against a query: lower is better, None is no match. A
@@ -2385,6 +2421,21 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String, SearchFilt
                 });
                 continue;
             }
+            // "BTCUSDT.P_OI", "BTC OI", "SOL open interest": the open
+            // interest of the perpetuals the rest finds.
+            if let Some(base) = oi_query(&q) {
+                let hits: Vec<(u32, Symbol)> = known
+                    .iter()
+                    .filter(|s| opentern_core::OI_EXCHANGES.contains(&s.exchange()) && s.ticker().ends_with(".P"))
+                    .filter_map(|s| Some((rank(s, &base)?, opentern_core::open_interest(s))))
+                    .collect();
+                out.send(Event::Search {
+                    seq,
+                    results: sorted(hits, &f),
+                    done: true,
+                });
+                continue;
+            }
             // OANDA's spot commodities only once there's a key to chart them.
             let oanda = creds().read().unwrap_or_else(|e| e.into_inner()).oanda.is_some();
             let mut hits: Vec<(u32, Symbol)> = known
@@ -2867,6 +2918,18 @@ mod tests {
         assert!(rank(&eur, "EURUSD").unwrap() < 30);
         assert!(rank(&gold, "XYZ_GOLD").unwrap() < 30);
         assert_eq!(rank(&gold, "SILVER"), None);
+    }
+
+    #[test]
+    fn open_interest_searches() {
+        assert_eq!(oi_query("BTCUSDT.P_OI").as_deref(), Some("BTCUSDT.P"));
+        assert_eq!(oi_query("BTC OI").as_deref(), Some("BTC"));
+        assert_eq!(oi_query("SOL OPEN INTEREST").as_deref(), Some("SOL"));
+        assert_eq!(oi_query("COIN"), None);
+        assert_eq!(oi_query(" OI"), None);
+        // An open interest ticker never carries on as the coin's spot pair.
+        let known = [Symbol::bare("BINANCE:BTCUSDT"), Symbol::bare("BINANCE:ETHUSDT")];
+        assert!(successor(&known, &Symbol::bare("BINANCE:BTCUSDT.P_OI")).is_none());
     }
 
     #[test]

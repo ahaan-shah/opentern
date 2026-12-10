@@ -4160,6 +4160,10 @@ msgstr "此品种没有月线历史。"
 msgid "No new prices for {0}"
 msgstr "已有 {0} 没有新价格"
 
+#, message
+msgid "No open interest for this symbol."
+msgstr "此代码没有持仓量。"
+
 msgid "No open positions."
 msgstr "没有持仓。"
 
@@ -4405,6 +4409,9 @@ msgstr "仅 {here}"
 
 msgid "Opacity"
 msgstr "不透明度"
+
+msgid "Open Interest"
+msgstr "持仓量"
 
 msgid "Open Local Network settings"
 msgstr "打开本地网络设置"

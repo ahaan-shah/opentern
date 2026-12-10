@@ -141,10 +141,14 @@ in the editor.
   `ta.correlation(src, request.security(symbol, timeframe.period, src), length)`,
   defaults NASDAQ:GOOG, close, 20; lines at 1, 0, −1. Checked against a Pearson
   correlation worked out independently (`correlation_coefficient_is_built_in_and_right`).
+- Open Interest (`@opentern/open_interest.pine`, Volume): candles of the chart's
+  perpetual's `…_OI` ticker (a spot pair: the same exchange's perpetual; none
+  elsewhere), `format.volume`, its own pane (`open_interest_is_built_in`).
+  The data is in `docs/notes/data.md` → Open interest.
 
 Still to port:
 - Need data Opentern doesn't fetch yet: Advance/Decline Line and Ratio (market
-  breadth), Cumulative Volume Index (breadth), Open Interest (futures),
+  breadth), Cumulative Volume Index (breadth),
   Cumulative Volume Delta and Up/Down Volume (intrabar volume).
 - Not yet, to get exactly right: Technical Ratings (26 sub-ratings whose exact
   buy/sell rules need TradingView's source) and Bollinger Bars (how it colours and

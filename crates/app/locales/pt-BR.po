@@ -4160,6 +4160,10 @@ msgstr "Sem histórico mensal para este símbolo."
 msgid "No new prices for {0}"
 msgstr "Sem preços novos há {0}"
 
+#, message
+msgid "No open interest for this symbol."
+msgstr "Sem contratos em aberto para este símbolo."
+
 msgid "No open positions."
 msgstr "Nenhuma posição aberta."
 
@@ -4405,6 +4409,9 @@ msgstr "Só {here}"
 
 msgid "Opacity"
 msgstr "Opacidade"
+
+msgid "Open Interest"
+msgstr "Contratos em aberto"
 
 msgid "Open Local Network settings"
 msgstr "Abrir ajustes de rede local"

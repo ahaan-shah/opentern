@@ -4160,6 +4160,10 @@ msgstr "Keine Monatshistorie für dieses Symbol."
 msgid "No new prices for {0}"
 msgstr "Keine neuen Kurse seit {0}"
 
+#, message
+msgid "No open interest for this symbol."
+msgstr "Keine Open Interest für dieses Symbol."
+
 msgid "No open positions."
 msgstr "Keine offenen Positionen."
 
@@ -4405,6 +4409,9 @@ msgstr "Nur {here}"
 
 msgid "Opacity"
 msgstr "Deckkraft"
+
+msgid "Open Interest"
+msgstr "Open Interest"
 
 msgid "Open Local Network settings"
 msgstr "Einstellungen für lokales Netzwerk öffnen"

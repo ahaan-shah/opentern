@@ -15,12 +15,21 @@ pub struct Bundled {
     pub source: &'static str,
 }
 
-pub const BUNDLED: &[Bundled] = &[Bundled {
-    file: "@opentern/correlation_coefficient.pine",
-    name: "Correlation Coefficient",
-    category: opentern_series::study::Category::Oscillators,
-    source: include_str!("../assets/scripts/correlation_coefficient.pine"),
-}];
+pub const BUNDLED: &[Bundled] = &[
+    Bundled {
+        file: "@opentern/correlation_coefficient.pine",
+        name: "Correlation Coefficient",
+        category: opentern_series::study::Category::Oscillators,
+        source: include_str!("../assets/scripts/correlation_coefficient.pine"),
+    },
+    // The chart's perpetual's `…_OI` ticker (`opentern_data::oi`).
+    Bundled {
+        file: "@opentern/open_interest.pine",
+        name: "Open Interest",
+        category: opentern_series::study::Category::Volume,
+        source: include_str!("../assets/scripts/open_interest.pine"),
+    },
+];
 
 /// A bundled script's source, by its path (`@opentern/…`).
 pub fn bundled_source(file: &str) -> Option<&'static str> {

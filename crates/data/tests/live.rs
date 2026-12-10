@@ -1692,3 +1692,102 @@ fn bitfinex_and_gemini_lists() {
     quotes.dedup();
     println!("gemini quotes: {quotes:?}");
 }
+
+/// Open interest tickers (`…_OI`) from each exchange that has them: deep
+/// history from Bybit, a month from Binance, 1,440 bars from OKX, and only
+/// what's recorded from Hyperliquid. Bars run on without a break (each
+/// closes where the next opens), the forming one closes at the open
+/// interest now, months are made from days, and a chart opened through the
+/// hub gets bars and then live readings. An exchange this network can't
+/// reach (Jio blocks Binance's futures and OKX) is said and skipped.
+#[test]
+#[ignore]
+fn open_interest_from_each_exchange() {
+    use opentern_data::oi::OpenInterest;
+    use opentern_data::provider::{Error, Live, Provider};
+    let tf = |s: &str| Timeframe::parse(s).unwrap();
+    for id in [
+        "BYBIT:BTCUSDT.P_OI",
+        "BINANCE:BTCUSDT.P_OI",
+        "OKX:BTCUSDT.P_OI",
+        "HYPERLIQUID:BTCUSDC.P_OI",
+    ] {
+        let sym = Symbol::bare(id);
+        let p = OpenInterest::for_symbol(&sym).unwrap();
+        let five = match p.latest(&sym, tf("5m"), 600) {
+            Err(Error::Offline) => {
+                println!("{id}: unreachable from this network, skipped");
+                continue;
+            }
+            r => r.unwrap(),
+        };
+        let days = p.latest(&sym, tf("1D"), 3000).unwrap();
+        let months = p.latest(&sym, tf("1M"), 24).unwrap();
+        let mut live = None;
+        p.stream(&sym, tf("5m"), &mut |l| {
+            if let Live::Bar(b) = l {
+                live = Some(b);
+            }
+            false
+        })
+        .unwrap();
+        let live = live.expect("a reading");
+        println!(
+            "{id} ({}): 5m {} bars, 1D {} bars from {}, 1M {}, now {:.0}",
+            sym.currency,
+            five.len(),
+            days.len(),
+            days.first().map(|b| b.time).unwrap_or(0),
+            months.len(),
+            live.close
+        );
+        assert!(live.close > 0.0);
+        for bars in [&five, &days, &months] {
+            assert!(bars.windows(2).all(|w| w[0].time < w[1].time));
+            assert!(
+                bars.iter()
+                    .all(|b| b.low <= b.open.min(b.close) && b.high >= b.open.max(b.close))
+            );
+        }
+        if five.is_empty() && id.starts_with("OKX") {
+            // www.okx.com is blocked on some networks, and the hosts left
+            // answer this endpoint with an empty list.
+            println!("{id}: no history from the OKX host this network reaches");
+            continue;
+        }
+        if id.starts_with("HYPERLIQUID") {
+            // Nothing kept there: only the bar forming now.
+            assert!(five.len() <= 1 && days.len() <= 1);
+            continue;
+        }
+        // Each 5m bar closes where the next opens (no gaps at 5m).
+        let joined = five
+            .windows(2)
+            .filter(|w| w[1].time == w[0].time + 300_000)
+            .filter(|w| w[0].close == w[1].open)
+            .count();
+        assert!(joined + 5 >= five.len(), "{joined} of {}", five.len());
+        // The forming bar closes near the open interest now.
+        let last = five.last().unwrap();
+        assert!(
+            (last.close / live.close - 1.0).abs() < 0.02,
+            "{} vs {}",
+            last.close,
+            live.close
+        );
+        let want_days = match id.split(':').next().unwrap() {
+            "BYBIT" => 1500,
+            "OKX" => 1000,
+            _ => 25,
+        };
+        assert!(days.len() >= want_days, "{} days", days.len());
+        assert!(!months.is_empty());
+        // Paging back reaches older bars (Binance keeps a month only).
+        let older = p.before(&sym, tf("1h"), days[days.len() - 20].time, 200).unwrap();
+        assert!(!older.is_empty());
+        assert!(older.last().unwrap().time < days[days.len() - 20].time);
+    }
+    // Through the hub, as a chart: history, then live readings.
+    open(Symbol::bare("BYBIT:BTCUSDT.P_OI"), "4h", true);
+    open(Symbol::bare("HYPERLIQUID:ETHUSDC.P_OI"), "15m", true);
+}

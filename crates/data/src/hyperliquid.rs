@@ -226,7 +226,25 @@ pub(crate) fn parse_funding(v: &serde_json::Value, coin: &str) -> Option<f64> {
     num(&v[1][i]["funding"])
 }
 
+/// A coin's open interest in dollars (contracts, one coin each, at the
+/// mark price) from `metaAndAssetCtxs`, as TradingView counts it.
+pub(crate) fn parse_open_interest(v: &serde_json::Value, coin: &str) -> Option<f64> {
+    let i = v[0]["universe"]
+        .as_array()?
+        .iter()
+        .position(|u| u["name"].as_str() == Some(coin))?;
+    Some(num(&v[1][i]["openInterest"])? * num(&v[1][i]["markPx"])?)
+}
+
 impl Hyperliquid {
+    /// A perpetual's open interest now, in dollars. Hyperliquid keeps no
+    /// history of it.
+    pub fn open_interest(&self, sym: &Symbol) -> Result<f64> {
+        let coin = coin(sym);
+        let v = self.info(on_dex(serde_json::json!({"type": "metaAndAssetCtxs"}), dex_of(&coin)))?;
+        parse_open_interest(&v, &coin).ok_or_else(|| Error::Bad("No open interest for this symbol.".into()))
+    }
+
     fn info(&self, body: serde_json::Value) -> Result<serde_json::Value> {
         provider::post_json(&self.agent, INFO, &body)
     }
