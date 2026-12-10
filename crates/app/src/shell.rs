@@ -421,7 +421,7 @@ impl App {
         let full = ui.ctx().input(|i| i.viewport().fullscreen.unwrap_or(false));
         let glyph = if full { ph::CORNERS_IN } else { ph::CORNERS_OUT };
         if w::bar_square(ui, t, glyph, tr("Fullscreen mode (Shift F)"), full).clicked() {
-            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Fullscreen(!full));
+            crate::titlebar::toggle_fullscreen(ui.ctx(), self.own_titlebar);
         }
         w::vdivider(ui, t);
         // The layout's name with a caret, as on TradingView; a folder

@@ -2875,10 +2875,7 @@ impl App {
                 let open = self.overview_open();
                 self.set_overview(!open);
             }
-            Action::FullScreen => {
-                let full = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
-                ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!full));
-            }
+            Action::FullScreen => crate::titlebar::toggle_fullscreen(ctx, self.own_titlebar),
             Action::Undo => {
                 self.undo_step();
             }
@@ -3228,7 +3225,10 @@ impl eframe::App for App {
 
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         #[cfg(windows)]
-        crate::win::cloak_until_painted(ctx, _frame);
+        {
+            crate::win::cloak_until_painted(ctx, _frame);
+            crate::win::settle_fullscreen(ctx);
+        }
         // Crash shield, as for frames.
         crate::diag::frame_begin();
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.run_logic(ctx)));

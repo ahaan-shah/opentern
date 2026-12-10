@@ -35,6 +35,8 @@ impl App {
         self.multi.windows.push(ChartWindow {
             key: crate::chart::new_session_id(),
             rect: None,
+            maximized: false,
+            opened: (None, false),
         });
         let i = self.slots.len() - 1;
         self.with_slot(i, |a| {
@@ -94,15 +96,7 @@ impl App {
             let title = self
                 .with_slot(i, |a| format!("{} · {}", a.chart.symbol.ticker(), a.chart.tf.label()))
                 .unwrap_or_default();
-            let mut builder = ViewportBuilder::default()
-                .with_title(title)
-                .with_app_id(opentern_core::app_name())
-                .with_min_inner_size([480.0, 320.0]);
-            builder = match w.rect {
-                Some([x, y, wd, ht]) => builder.with_position([x, y]).with_inner_size([wd, ht]),
-                None => builder.with_inner_size([960.0, 620.0]),
-            };
-            builder = builder.with_icon(window_icon());
+            let builder = builder(&w, title);
             let closed = ctx.show_viewport_immediate(vp, builder, |ui, _class| self.chart_window(ui, i, k, vp));
             if closed {
                 close = Some(k);
@@ -150,25 +144,114 @@ impl App {
             self.overlays(&ctx);
         }
         // Where it is, saved with the layout.
-        let rect = ui.input(|inp| inp.viewport().outer_rect).map(|r| {
-            let inner = ui.input(|inp| inp.viewport().inner_rect).unwrap_or(r);
-            [r.left(), r.top(), inner.width(), inner.height()]
-        });
-        if let Some(r) = rect
-            && self.multi.windows[k]
-                .rect
-                .is_none_or(|was| was.iter().zip(r).any(|(a, b)| (a - b).abs() >= 1.0))
-        {
-            self.multi.windows[k].rect = Some(r);
+        let w = &mut self.multi.windows[k];
+        let (rect, maximized) = ui.input(|inp| kept(inp.viewport(), (w.rect, w.maximized)));
+        if (rect, maximized) != (w.rect, w.maximized) {
+            w.rect = rect;
+            w.maximized = maximized;
             self.multi.changed += 1;
         }
         ui.input(|inp| inp.viewport().close_requested())
     }
 }
 
+/// A chart window's builder: only where it opened, never where it is now
+/// (see `ChartWindow::opened`).
+fn builder(w: &ChartWindow, title: String) -> ViewportBuilder {
+    let builder = ViewportBuilder::default()
+        .with_title(title)
+        .with_app_id(opentern_core::app_name())
+        .with_min_inner_size([480.0, 320.0])
+        .with_icon(window_icon());
+    let (rect, maximized) = w.opened;
+    let builder = match rect {
+        Some([x, y, wd, ht]) => builder.with_position([x, y]).with_inner_size([wd, ht]),
+        None => builder.with_inner_size([960.0, 620.0]),
+    };
+    builder.with_maximized(maximized)
+}
+
+/// What to save of a window: its normal place (outer position, inner size)
+/// and whether it's maximized. While it's maximized, minimized or
+/// fullscreen the place it had before is kept, so it opens back at its
+/// normal size; minimized or fullscreen, so is whether it was maximized.
+fn kept(info: &egui::ViewportInfo, was: (Option<[f32; 4]>, bool)) -> (Option<[f32; 4]>, bool) {
+    let aside = info.minimized.unwrap_or(false) || info.fullscreen.unwrap_or(false);
+    let maximized = if aside { was.1 } else { info.maximized.unwrap_or(false) };
+    let now = info.outer_rect.filter(|_| !aside && !maximized).map(|r| {
+        let inner = info.inner_rect.unwrap_or(r);
+        [r.left(), r.top(), inner.width(), inner.height()]
+    });
+    // Changes under a point are noise.
+    let rect = match (now, was.0) {
+        (Some(n), Some(w)) if n.iter().zip(w).all(|(a, b)| (a - b).abs() < 1.0) => Some(w),
+        (Some(n), _) => Some(n),
+        (None, w) => w,
+    };
+    (rect, maximized)
+}
+
 #[cfg(test)]
 mod tests {
+    use super::{builder, kept};
     use crate::drive::Driver;
+    use crate::multi::ChartWindow;
+    use egui::{Rect, ViewportInfo, pos2, vec2};
+
+    fn info(at: [f32; 4], maximized: bool, minimized: bool, fullscreen: bool) -> ViewportInfo {
+        let r = Rect::from_min_size(pos2(at[0], at[1]), vec2(at[2], at[3]));
+        ViewportInfo {
+            outer_rect: Some(r),
+            inner_rect: Some(r),
+            maximized: Some(maximized),
+            minimized: Some(minimized),
+            fullscreen: Some(fullscreen),
+            ..Default::default()
+        }
+    }
+
+    /// Issue #74: a maximized window keeps its normal place to come back
+    /// to, and so does one minimized or fullscreen from maximized.
+    #[test]
+    fn a_maximized_window_keeps_its_normal_place() {
+        let normal = Some([100.0, 80.0, 960.0, 620.0]);
+        let screen = [-8.0, -8.0, 1936.0, 1048.0];
+        assert_eq!(kept(&info(screen, true, false, false), (normal, false)), (normal, true));
+        assert_eq!(kept(&info(screen, false, true, false), (normal, true)), (normal, true));
+        assert_eq!(kept(&info(screen, false, false, true), (normal, true)), (normal, true));
+        // Restored: where it is now.
+        let moved = [300.0, 200.0, 800.0, 500.0];
+        assert_eq!(
+            kept(&info(moved, false, false, false), (normal, true)),
+            (Some(moved), false)
+        );
+        // Less than a point off isn't a change.
+        let nudged = [100.4, 80.0, 960.0, 620.3];
+        assert_eq!(
+            kept(&info(nudged, false, false, false), (normal, false)),
+            (normal, false)
+        );
+    }
+
+    /// The window is built from where it opened only: where it is now
+    /// must never reach egui, or a maximized window is moved to its own
+    /// maximized place and can't be restored (issue #74).
+    #[test]
+    fn a_chart_windows_builder_ignores_where_it_is() {
+        let mut w = ChartWindow {
+            key: 1,
+            rect: Some([100.0, 80.0, 960.0, 620.0]),
+            maximized: false,
+            opened: (Some([100.0, 80.0, 960.0, 620.0]), false),
+        };
+        let first = builder(&w, "BTCUSDT · 1h".into());
+        w.rect = Some([-8.0, -8.0, 1936.0, 1048.0]);
+        w.maximized = true;
+        assert_eq!(builder(&w, "BTCUSDT · 1h".into()), first);
+        // Saved maximized, it opens maximized.
+        w.opened = (w.opened.0, true);
+        assert_eq!(builder(&w, "BTCUSDT · 1h".into()).maximized, Some(true));
+    }
 
     /// A chart opened in its own window gets its own data, stays out of the
     /// grid, is saved with the layout and comes back from it, can be the

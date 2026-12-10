@@ -22,6 +22,8 @@
 - **Coinbase charts no longer grow empty bars into the future.** Coinbase started answering some requests with bars for times that haven't come yet; they're now left out.
 - **Starring a symbol in search keeps the rows still.** Shift+Enter on a search result used to lift it to the top, so pressing it again starred the row that took its place.
 - **Checking for updates works on shared VPNs and proxies.** GitHub's API answers only 60 requests an hour per internet address, so on a busy shared address the check said "Couldn't check for updates right now". When GitHub refuses, Opentern now finds the latest version on the release pages instead, which have no such limit; if that fails too, it says GitHub is limiting checks from your network. Thanks to the reporter of issue #67.
+- **Fullscreen fills the screen from a maximized window on Windows.** Going fullscreen while maximized left the interface at its maximized size, with a blank strip where the taskbar was, and going back lagged the same way. Thanks to the reporter of issue #72.
+- **A chart in its own window can be restored after it's maximized.** It used to stay the size of the screen. It also reopens maximized if it was, and restoring it then brings back its normal size. Thanks to the reporter of issue #74.
 - **Pine fills show in an indicator's own pane in two more cases.** A fill between plots hidden with `display=display.none` now shows, and the pane's scale fits it (it was stuck at 0 to 1, the fill off screen). A gradient fill that fades to a fully clear colour, such as `color.new(color.green, 100)`, is drawn too; it used to draw nothing. Thanks to the reporter of issue #63.
 
 ## 0.3.19 (2026-12-09)

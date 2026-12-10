@@ -544,6 +544,19 @@ What's new reopens it. Still: `whatsnew`.
   its first frame is up, maximizes it, then uncloaks. A 3 s timer uncloaks it
   whatever happens; never remove that net. Drop all of it once eframe creates
   windows hidden and shows them after their first frame.
+- **Fullscreen from maximized** (issue #72, our title bar only): winit keeps
+  the window maximized when it goes fullscreen, and its `WM_NCCALCSIZE` fits a
+  maximized window without a frame to the work area, so the interface stopped
+  short of the taskbar's strip. `titlebar::toggle_fullscreen` (Shift F and the
+  button) goes through `win::fullscreen`: un-maximize, fullscreen, and maximize
+  again on the way out, cloaked until a pass has drawn the new size
+  (`settle_fullscreen`, 0.5 s at most, a 1 s timer net). Skipped when the
+  maximized window already fills the screen (auto-hidden taskbar).
+- **Chart windows' builder** (issue #74): built from where the window opened
+  only (`ChartWindow::opened`). egui re-sends position and size whenever the
+  builder changes, and winit un-maximizes a window it moves, so feeding the live
+  rect back made a maximized window un-restorable. The layout saves the normal
+  rect plus `maximized` (`windows::kept`).
 
 ## Motion (Nov 2026)
 - **Popups** (`popups.rs`): an end-of-pass hook fades and grows every Foreground/Tooltip

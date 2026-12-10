@@ -295,9 +295,13 @@ pub struct LayoutState {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct WindowState {
     pub chart: ChartState,
-    /// The window's outer position and size (x, y, w, h), in points.
+    /// The window's outer position and size (x, y, w, h), in points:
+    /// its normal place, kept while it's maximized.
     #[serde(default)]
     pub rect: Option<[f32; 4]>,
+    /// It was maximized.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub maximized: bool,
 }
 
 /// A chart window on screen (its chart is the matching slot after the
@@ -306,7 +310,15 @@ pub struct WindowState {
 pub struct ChartWindow {
     /// Names its OS window (stays the same while it's open).
     pub key: u64,
+    /// Its normal place, to save: not updated while it's maximized,
+    /// minimized or fullscreen.
     pub rect: Option<[f32; 4]>,
+    pub maximized: bool,
+    /// Where it opened (`rect` and `maximized` then). The window is built
+    /// from this alone: egui moves and resizes a window whenever its
+    /// builder changes, and one fed its own maximized size every frame
+    /// could never be restored (issue #74).
+    pub opened: (Option<[f32; 4]>, bool),
 }
 
 impl LayoutState {
@@ -511,6 +523,7 @@ impl App {
                 Some(WindowState {
                     chart: state(grid + k)?,
                     rect: w.rect,
+                    maximized: w.maximized,
                 })
             })
             .collect();
@@ -576,6 +589,8 @@ impl App {
             self.multi.windows.push(ChartWindow {
                 key: crate::chart::new_session_id(),
                 rect: w.rect,
+                maximized: w.maximized,
+                opened: (w.rect, w.maximized),
             });
         }
         self.multi.overlay_in = egui::ViewportId::ROOT;
