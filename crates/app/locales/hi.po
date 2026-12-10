@@ -372,6 +372,9 @@ msgstr "{file} चार्ट पर जोड़ी गई।"
 msgid "Address, like 192.168.1.20"
 msgstr "पता, जैसे 192.168.1.20"
 
+msgid "Adelaide"
+msgstr ""
+
 msgid "Adjust prices for dividends"
 msgstr "लाभांश के अनुसार भाव समायोजित करें"
 
@@ -469,6 +472,9 @@ msgstr "अनुमति दी गई"
 msgid "Allowed through Windows Firewall"
 msgstr "Windows फ़ायरवॉल में अनुमति दी गई"
 
+msgid "Almaty"
+msgstr ""
+
 #, message
 msgid "Alpaca has no {0} bars"
 msgstr "Alpaca के पास {0} बार नहीं हैं"
@@ -490,6 +496,9 @@ msgstr "राशि"
 
 msgid "Amounts in"
 msgstr "मात्रा इसमें"
+
+msgid "Amsterdam"
+msgstr ""
 
 msgid "An alert fired while Opentern was closed"
 msgstr "Opentern बंद रहते एक अलर्ट चला"
@@ -514,6 +523,9 @@ msgstr "अपडेट अब 100% पर अटका नहीं रहत�
 
 msgid "Anchor Period"
 msgstr "एंकर अवधि"
+
+msgid "Anchorage"
+msgstr ""
 
 msgid "Anchored"
 msgstr "एंकर्ड"
@@ -628,6 +640,9 @@ msgstr "आस्क"
 
 msgid "Asks added (+) or pulled (−) in the last {win}"
 msgstr "पिछले {win} में जोड़े (+) या हटाए (−) गए आस्क"
+
+msgid "Athens"
+msgstr ""
 
 msgid "Attach files"
 msgstr "फ़ाइलें जोड़ें"
@@ -758,6 +773,9 @@ msgstr "बैकअप"
 msgid "Backup folder"
 msgstr "बैकअप फ़ोल्डर"
 
+msgid "Bahrain"
+msgstr ""
+
 msgid "Bakri Id"
 msgstr "बकरीद"
 
@@ -796,6 +814,9 @@ msgstr "बैंड शैली"
 
 msgid "Bands and channels"
 msgstr "बैंड और चैनल"
+
+msgid "Bangkok"
+msgstr ""
 
 msgid "Bar change values"
 msgstr "बार बदलाव के मान"
@@ -851,11 +872,17 @@ msgstr "बीप"
 msgid "Begin"
 msgstr "शुरू करें"
 
+msgid "Belgrade"
+msgstr ""
+
 msgid "Below"
 msgstr "नीचे"
 
 msgid "Berchtold's Day"
 msgstr "बेर्श्टोल्ड दिवस"
+
+msgid "Berlin"
+msgstr ""
 
 msgid "Best: {0}  →  {1} ({2}), {3} trades"
 msgstr "सर्वोत्तम: {0}  →  {1} ({2}), {3} ट्रेड"
@@ -900,6 +927,9 @@ msgstr "बॉडी"
 
 msgid "Body Middle"
 msgstr "बॉडी का मध्य"
+
+msgid "Bogotá"
+msgstr ""
 
 msgid "Bold"
 msgstr "बोल्ड"
@@ -953,11 +983,20 @@ msgstr "ब्राज़ीलियाई बाज़ार"
 msgid "Brazilian stocks"
 msgstr "ब्राज़ील के शेयर"
 
+msgid "Brisbane"
+msgstr ""
+
 msgid "Brush"
 msgstr "ब्रश"
 
+msgid "Brussels"
+msgstr ""
+
 msgid "Buddha's Birthday"
 msgstr "बुद्ध जयंती"
+
+msgid "Buenos Aires"
+msgstr ""
 
 msgid "Built-in indicators"
 msgstr "अंतर्निहित इंडिकेटर"
@@ -1026,6 +1065,9 @@ msgstr ""
 msgid "CSV"
 msgstr ""
 
+msgid "Cairo"
+msgstr ""
+
 msgid "Calculated from a broader set of trades since 1 March 2016; earlier values are as published then."
 msgstr "1 मार्च 2016 से सौदों के व्यापक समूह से गणना; पहले के मान उस समय प्रकाशित रूप में।"
 
@@ -1075,8 +1117,14 @@ msgstr "कैनवास"
 msgid "Capital and size"
 msgstr "पूँजी और आकार"
 
+msgid "Caracas"
+msgstr ""
+
 msgid "Carnival"
 msgstr "कार्निवल"
+
+msgid "Casablanca"
+msgstr ""
 
 msgid "Cash"
 msgstr "नकद"
@@ -1226,6 +1274,9 @@ msgstr "चार्ट, स्क्रिप्ट और बैकटेस�
 msgid "Chat id"
 msgstr "चैट आईडी"
 
+msgid "Chatham Islands"
+msgstr ""
+
 msgid "Chats"
 msgstr "चैट"
 
@@ -1263,6 +1314,9 @@ msgstr "बदल% 24घं"
 
 msgid "Chg% today"
 msgstr "बदल% आज"
+
+msgid "Chicago"
+msgstr ""
 
 msgid "Children's Day"
 msgstr "बाल दिवस"
@@ -1419,6 +1473,9 @@ msgstr "लेजेंड समेटें"
 msgid "Collapse toolbar"
 msgstr "टूलबार समेटें"
 
+msgid "Colombo"
+msgstr ""
+
 msgid "Color"
 msgstr "रंग"
 
@@ -1523,6 +1580,9 @@ msgstr "कन्वर्ज़न लाइन लंबाई"
 
 msgid "Coordinates"
 msgstr "निर्देशांक"
+
+msgid "Copenhagen"
+msgstr ""
 
 #, message
 msgid "Copied to {name}."
@@ -1958,6 +2018,9 @@ msgstr "{f} हटाई गई।"
 msgid "Delta"
 msgstr "डेल्टा"
 
+msgid "Denver"
+msgstr ""
+
 msgid "Deny"
 msgstr "मना करें"
 
@@ -1969,6 +2032,9 @@ msgstr "डीट्रेंडेड प्राइस ऑसिलेटर"
 
 msgid "Deviation"
 msgstr "विचलन"
+
+msgid "Dhaka"
+msgstr ""
 
 msgid "Difference"
 msgstr "अंतर"
@@ -2104,6 +2170,12 @@ msgstr "{what} बनाई"
 
 msgid "Drop files to attach"
 msgstr "जोड़ने के लिए फ़ाइलें छोड़ें"
+
+msgid "Dubai"
+msgstr ""
+
+msgid "Dublin"
+msgstr ""
 
 msgid "Duplicate"
 msgstr "प्रतिलिपि"
@@ -2716,6 +2788,9 @@ msgstr "घंटे"
 msgid "HV"
 msgstr ""
 
+msgid "Halifax"
+msgstr ""
+
 msgid "Hangul Proclamation Day"
 msgstr "हंगुल दिवस"
 
@@ -2736,6 +2811,9 @@ msgstr "भारी स्क्रिप्ट्स अब ऐप को न�
 
 msgid "Heikin Ashi"
 msgstr "हाइकिन आशी"
+
+msgid "Helsinki"
+msgstr ""
 
 msgid "Hidden"
 msgstr "छिपा हुआ"
@@ -2803,6 +2881,9 @@ msgstr "इतिहास {0}"
 msgid "History|alerts"
 msgstr "इतिहास"
 
+msgid "Ho Chi Minh City"
+msgstr ""
+
 msgid "Holi"
 msgstr "होली"
 
@@ -2820,6 +2901,9 @@ msgstr ""
 
 msgid "Hong Kong Special Region Establishment Day"
 msgstr "हांगकांग विशेष क्षेत्र स्थापना दिवस"
+
+msgid "Honolulu"
+msgstr ""
 
 msgid "Horizontal line"
 msgstr "क्षैतिज रेखा"
@@ -3016,6 +3100,9 @@ msgstr "अंतराल"
 msgid "Intervals"
 msgstr "अंतराल"
 
+msgid "Istanbul"
+msgstr ""
+
 msgid "It can look up market holidays, dividends, splits and earnings, and read the order book."
 msgstr "यह बाज़ार की छुट्टियाँ, डिविडेंड, स्प्लिट और नतीजे देख सकता है, और ऑर्डर बुक पढ़ सकता है।"
 
@@ -3027,6 +3114,9 @@ msgid "Italic"
 msgstr "इटैलिक"
 
 msgid "JSON"
+msgstr ""
+
+msgid "Jakarta"
 msgstr ""
 
 msgid "Jan"
@@ -3047,8 +3137,14 @@ msgstr "जॉ लंबाई"
 msgid "Jaw Offset"
 msgstr "जॉ ऑफ़सेट"
 
+msgid "Jerusalem"
+msgstr ""
+
 msgid "Jobs report"
 msgstr "रोज़गार रिपोर्ट"
+
+msgid "Johannesburg"
+msgstr ""
 
 msgid "Jul"
 msgstr "जुल"
@@ -3076,6 +3172,12 @@ msgstr ""
 
 msgid "Kagi"
 msgstr "कागी"
+
+msgid "Karachi"
+msgstr ""
+
+msgid "Kathmandu"
+msgstr ""
 
 msgid "Keep checking alerts"
 msgstr "अलर्ट जाँचते रहें"
@@ -3110,6 +3212,9 @@ msgstr "क्लिंगर ऑसिलेटर"
 msgid "Know Sure Thing"
 msgstr "नो श्योर थिंग"
 
+msgid "Kolkata"
+msgstr ""
+
 msgid "Korea Exchange"
 msgstr ""
 
@@ -3119,6 +3224,12 @@ msgstr "कोरिया स्थापना दिवस"
 #, message
 msgid "Kraken has no {0} bars"
 msgstr "Kraken के पास {0} बार नहीं हैं"
+
+msgid "Kuala Lumpur"
+msgstr ""
+
+msgid "Kuwait"
+msgstr ""
 
 msgid "Labels"
 msgstr "लेबल"
@@ -3143,6 +3254,9 @@ msgstr "पीछे"
 
 msgid "Lagging Span"
 msgstr "लैगिंग स्पैन"
+
+msgid "Lagos"
+msgstr ""
 
 msgid "Lakhs, crores"
 msgstr "लाख, करोड़"
@@ -3252,6 +3366,9 @@ msgstr "लीवरेज"
 msgid "Like 15, 4h, D, W or 3M"
 msgstr "जैसे 15, 4h, D, W या 3M"
 
+msgid "Lima"
+msgstr ""
+
 msgid "Limit"
 msgstr "लिमिट"
 
@@ -3293,6 +3410,9 @@ msgstr "लिप्स लंबाई"
 
 msgid "Lips Offset"
 msgstr "लिप्स ऑफ़सेट"
+
+msgid "Lisbon"
+msgstr ""
 
 msgid "List"
 msgstr "सूची"
@@ -3433,6 +3553,9 @@ msgstr "पास के डिवाइस ढूँढ रहा है"
 msgid "Looking for your other device"
 msgstr "आपका दूसरा डिवाइस खोज रहे हैं"
 
+msgid "Los Angeles"
+msgstr ""
+
 msgid "Losers"
 msgstr "गिरावट वाले"
 
@@ -3546,6 +3669,9 @@ msgstr "सूचकांक {0} बनाया"
 msgid "Made {name}."
 msgstr "{name} बनाया गया।"
 
+msgid "Madrid"
+msgstr ""
+
 msgid "Magnet mode: snap to open, high, low, close"
 msgstr "मैग्नेट मोड: खुला, उच्च, निम्न, बंद से चिपके"
 
@@ -3579,6 +3705,9 @@ msgstr "सूचकांक {0} बनाएँ"
 
 msgid "Make the panel taller to see the equity curve."
 msgstr "इक्विटी कर्व देखने के लिए पैनल ऊँचा करें।"
+
+msgid "Manila"
+msgstr ""
 
 msgid "Map"
 msgstr "मानचित्र"
@@ -3739,6 +3868,9 @@ msgstr "संदेश"
 msgid "Method"
 msgstr "विधि"
 
+msgid "Mexico City"
+msgstr ""
+
 msgid "Middle"
 msgstr "मध्य"
 
@@ -3823,6 +3955,9 @@ msgstr "और लोगो"
 
 msgid "More scripts run"
 msgstr "अब ज़्यादा स्क्रिप्ट चलती हैं"
+
+msgid "Moscow"
+msgstr ""
 
 msgid "Mountain Day"
 msgstr "पर्वत दिवस"
@@ -3942,6 +4077,9 @@ msgstr "गुणक 3"
 msgid "Municipal Corporation Elections (Maharashtra)"
 msgstr "नगर निगम चुनाव (महाराष्ट्र)"
 
+msgid "Muscat"
+msgstr ""
+
 msgid "Mute"
 msgstr "म्यूट करें"
 
@@ -3955,6 +4093,9 @@ msgid "NEW SCRIPT HERE"
 msgstr "यहाँ नई स्क्रिप्ट"
 
 msgid "NIFTY 500"
+msgstr ""
+
+msgid "Nairobi"
 msgstr ""
 
 msgid "Name"
@@ -4017,6 +4158,9 @@ msgstr "नव वर्ष अवकाश"
 
 msgid "New York"
 msgstr "न्यूयॉर्क"
+
+msgid "New Zealand"
+msgstr ""
 
 msgid "New account"
 msgstr "नया खाता"
@@ -4226,6 +4370,9 @@ msgstr "{0}/{1} विनिमय दर अभी नहीं है; थो�
 
 msgid "None"
 msgstr "कोई नहीं"
+
+msgid "Norfolk Island"
+msgstr ""
 
 msgid "Not answered"
 msgstr "उत्तर नहीं दिया"
@@ -4578,6 +4725,9 @@ msgstr "ऑसिलेटर MA प्रकार"
 msgid "Oscillators"
 msgstr "ऑसिलेटर"
 
+msgid "Oslo"
+msgstr ""
+
 msgid "Other device"
 msgstr "दूसरा डिवाइस"
 
@@ -4778,6 +4928,12 @@ msgstr "अवधियाँ"
 
 msgid "Perpetual"
 msgstr "परपेचुअल"
+
+msgid "Perth"
+msgstr ""
+
+msgid "Phoenix"
+msgstr ""
 
 msgid "Pick a date"
 msgstr "तारीख चुनें"
@@ -5039,6 +5195,9 @@ msgstr "Python स्क्रिप्ट के अलर्ट के लि�
 
 msgid "Python strategies run in their own process, so the lab can't rerun them yet. Pine, Luau and JavaScript strategies work."
 msgstr "Python स्ट्रैटेजी अलग प्रोसेस में चलती हैं, इसलिए लैब उन्हें अभी दोबारा नहीं चला सकती। Pine, Luau और JavaScript चलती हैं।"
+
+msgid "Qatar"
+msgstr ""
 
 msgid "Qty"
 msgstr "मात्रा"
@@ -5459,6 +5618,12 @@ msgstr "उलटा"
 msgid "Reverse split 1:{0}"
 msgstr "रिवर्स स्प्लिट 1:{0}"
 
+msgid "Reykjavík"
+msgstr ""
+
+msgid "Riga"
+msgstr ""
+
 msgid "Right"
 msgstr "दाएँ"
 
@@ -5491,6 +5656,12 @@ msgstr "जोखिम/लाभ अनुपात: {rr}"
 
 msgid "Risk: {0} · Reward: {1}"
 msgstr "जोखिम: {0} · लाभ: {1}"
+
+msgid "Riyadh"
+msgstr ""
+
+msgid "Rome"
+msgstr ""
 
 msgid "Rotation"
 msgstr "रोटेशन"
@@ -5578,6 +5749,9 @@ msgstr "SMTP सर्वर"
 
 msgid "Same % scale"
 msgstr "समान % स्केल"
+
+msgid "Santiago"
+msgstr ""
 
 msgid "Sat"
 msgstr "शनि"
@@ -6250,6 +6424,9 @@ msgstr "स्टोकेस्टिक मोमेंटम इंडेक�
 msgid "Stochastic RSI"
 msgstr "स्टोकेस्टिक RSI"
 
+msgid "Stockholm"
+msgstr ""
+
 msgid "Stocks"
 msgstr "शेयर"
 
@@ -6432,6 +6609,9 @@ msgstr "स्नैपशॉट लें (Alt+S)"
 msgid "Take profit"
 msgstr "टेक प्रॉफ़िट"
 
+msgid "Tallinn"
+msgstr ""
+
 msgid "Target {0}"
 msgstr "लक्ष्य {0}"
 
@@ -6443,6 +6623,9 @@ msgstr "लक्ष्य {lo}–{hi}%"
 
 msgid "Target: {0} ({1})"
 msgstr "लक्ष्य: {0} ({1})"
+
+msgid "Tashkent"
+msgstr ""
 
 msgid "Teachers' Day"
 msgstr "शिक्षक दिवस"
@@ -6458,6 +6641,9 @@ msgstr "टीथ लंबाई"
 
 msgid "Teeth Offset"
 msgstr "टीथ ऑफ़सेट"
+
+msgid "Tehran"
+msgstr ""
 
 msgid "Telegram"
 msgstr ""
@@ -6767,6 +6953,9 @@ msgstr "आज"
 
 msgid "Today's weight in the index"
 msgstr "सूचकांक में आज का भार"
+
+msgid "Tokelau"
+msgstr ""
 
 msgid "Token: OANDA → My Services → Manage API Access. Use symbols like OANDA:EURUSD."
 msgstr "टोकन: OANDA → My Services → Manage API Access। OANDA:EURUSD जैसे सिंबल इस्तेमाल करें।"
@@ -7206,6 +7395,9 @@ msgstr "वैल्यू एरिया वॉल्यूम %"
 msgid "Values"
 msgstr "मान"
 
+msgid "Vancouver"
+msgstr ""
+
 msgid "Vert grid lines"
 msgstr "लंबवत ग्रिड"
 
@@ -7217,6 +7409,12 @@ msgstr "लंबवत टूलबार"
 
 msgid "Victoria Day"
 msgstr "विक्टोरिया दिवस"
+
+msgid "Vienna"
+msgstr ""
+
+msgid "Vilnius"
+msgstr ""
 
 msgid "Visibility"
 msgstr "दृश्यता"
@@ -7304,6 +7502,9 @@ msgstr "बेचने का इंतज़ार। उस भाव पर 
 
 msgid "Walk-forward"
 msgstr "वॉक-फ़ॉरवर्ड"
+
+msgid "Warsaw"
+msgstr ""
 
 msgid "Washington's Birthday"
 msgstr "वॉशिंगटन जयंती"
@@ -7549,6 +7750,9 @@ msgstr "Yahoo ने {iv} के बजाय {g} बार भेजे।"
 #, message
 msgid "Yahoo's prices skip {name} on {0}: it isn't on this chart."
 msgstr "Yahoo के भावों में {0} का {name} नहीं है: इस चार्ट पर नहीं दिखेगा।"
+
+msgid "Yangon"
+msgstr ""
 
 msgid "Year"
 msgstr "वर्ष"

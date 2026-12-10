@@ -372,6 +372,9 @@ msgstr "{file} har lagts till i diagrammet."
 msgid "Address, like 192.168.1.20"
 msgstr "Adress, t.ex. 192.168.1.20"
 
+msgid "Adelaide"
+msgstr ""
+
 msgid "Adjust prices for dividends"
 msgstr "Justera priser för utdelningar"
 
@@ -469,6 +472,9 @@ msgstr "Tillåtet"
 msgid "Allowed through Windows Firewall"
 msgstr "Tillåtet i Windows-brandväggen"
 
+msgid "Almaty"
+msgstr ""
+
 #, message
 msgid "Alpaca has no {0} bars"
 msgstr "Alpaca har inga {0}-staplar"
@@ -490,6 +496,9 @@ msgstr "Belopp"
 
 msgid "Amounts in"
 msgstr "Mängder i"
+
+msgid "Amsterdam"
+msgstr ""
 
 msgid "An alert fired while Opentern was closed"
 msgstr "Ett larm utlöstes medan Opentern var stängt"
@@ -514,6 +523,9 @@ msgstr "En uppdatering fastnar inte längre på 100 %. En långsam eller bruten 
 
 msgid "Anchor Period"
 msgstr "Ankarperiod"
+
+msgid "Anchorage"
+msgstr ""
 
 msgid "Anchored"
 msgstr "Förankrad"
@@ -628,6 +640,9 @@ msgstr "Säljbud"
 
 msgid "Asks added (+) or pulled (−) in the last {win}"
 msgstr "Säljbud tillagda (+) eller borttagna (−) de senaste {win}"
+
+msgid "Athens"
+msgstr ""
 
 msgid "Attach files"
 msgstr "Bifoga filer"
@@ -758,6 +773,9 @@ msgstr "Säkerhetskopia"
 msgid "Backup folder"
 msgstr "Mapp för säkerhetskopior"
 
+msgid "Bahrain"
+msgstr ""
+
 msgid "Bakri Id"
 msgstr ""
 
@@ -796,6 +814,9 @@ msgstr "Bandstil"
 
 msgid "Bands and channels"
 msgstr "Band och kanaler"
+
+msgid "Bangkok"
+msgstr ""
 
 msgid "Bar change values"
 msgstr "Stapelns förändring"
@@ -851,11 +872,17 @@ msgstr "Pip"
 msgid "Begin"
 msgstr "Börja"
 
+msgid "Belgrade"
+msgstr ""
+
 msgid "Below"
 msgstr "Nedanför"
 
 msgid "Berchtold's Day"
 msgstr "Berchtoldsdagen"
+
+msgid "Berlin"
+msgstr ""
 
 msgid "Best: {0}  →  {1} ({2}), {3} trades"
 msgstr "Bäst: {0}  →  {1} ({2}), {3} affärer"
@@ -900,6 +927,9 @@ msgstr "Kropp"
 
 msgid "Body Middle"
 msgstr "Kroppens mitt"
+
+msgid "Bogotá"
+msgstr ""
 
 msgid "Bold"
 msgstr "Fet"
@@ -953,11 +983,20 @@ msgstr "Brasilianska marknader"
 msgid "Brazilian stocks"
 msgstr "Brasilianska aktier"
 
+msgid "Brisbane"
+msgstr ""
+
 msgid "Brush"
 msgstr "Pensel"
 
+msgid "Brussels"
+msgstr ""
+
 msgid "Buddha's Birthday"
 msgstr "Buddhas födelsedag"
+
+msgid "Buenos Aires"
+msgstr ""
 
 msgid "Built-in indicators"
 msgstr "Inbyggda indikatorer"
@@ -1026,6 +1065,9 @@ msgstr ""
 msgid "CSV"
 msgstr ""
 
+msgid "Cairo"
+msgstr ""
+
 msgid "Calculated from a broader set of trades since 1 March 2016; earlier values are as published then."
 msgstr "Beräknas på ett bredare urval av affärer sedan 1 mars 2016; tidigare värden är som de publicerades då."
 
@@ -1075,8 +1117,14 @@ msgstr "Rityta"
 msgid "Capital and size"
 msgstr "Kapital och storlek"
 
+msgid "Caracas"
+msgstr ""
+
 msgid "Carnival"
 msgstr "Karneval"
+
+msgid "Casablanca"
+msgstr ""
 
 msgid "Cash"
 msgstr "Kontanter"
@@ -1226,6 +1274,9 @@ msgstr "Diagram, skript och backtester. Allt på din egen dator."
 msgid "Chat id"
 msgstr "Chatt-id"
 
+msgid "Chatham Islands"
+msgstr ""
+
 msgid "Chats"
 msgstr "Chattar"
 
@@ -1263,6 +1314,9 @@ msgstr "Förä.% 24h"
 
 msgid "Chg% today"
 msgstr "Förä.% idag"
+
+msgid "Chicago"
+msgstr ""
 
 msgid "Children's Day"
 msgstr "Barnens dag"
@@ -1419,6 +1473,9 @@ msgstr "Fäll ihop förklaringen"
 msgid "Collapse toolbar"
 msgstr "Fäll ihop verktygsfältet"
 
+msgid "Colombo"
+msgstr ""
+
 msgid "Color"
 msgstr "Färg"
 
@@ -1523,6 +1580,9 @@ msgstr "Konverteringslinjens längd"
 
 msgid "Coordinates"
 msgstr "Koordinater"
+
+msgid "Copenhagen"
+msgstr ""
 
 #, message
 msgid "Copied to {name}."
@@ -1958,6 +2018,9 @@ msgstr "Tog bort {f}."
 msgid "Delta"
 msgstr ""
 
+msgid "Denver"
+msgstr ""
+
 msgid "Deny"
 msgstr "Neka"
 
@@ -1969,6 +2032,9 @@ msgstr "Trendrensad prisoscillator"
 
 msgid "Deviation"
 msgstr "Avvikelse"
+
+msgid "Dhaka"
+msgstr ""
 
 msgid "Difference"
 msgstr "Skillnad"
@@ -2104,6 +2170,12 @@ msgstr "Ritade {what}"
 
 msgid "Drop files to attach"
 msgstr "Släpp filer för att bifoga"
+
+msgid "Dubai"
+msgstr ""
+
+msgid "Dublin"
+msgstr ""
 
 msgid "Duplicate"
 msgstr "Duplicera"
@@ -2716,6 +2788,9 @@ msgstr "TIMMAR"
 msgid "HV"
 msgstr ""
 
+msgid "Halifax"
+msgstr ""
+
 msgid "Hangul Proclamation Day"
 msgstr "Hanguldagen"
 
@@ -2736,6 +2811,9 @@ msgstr "Tunga skript fryser inte appen"
 
 msgid "Heikin Ashi"
 msgstr "Heikin Ashi"
+
+msgid "Helsinki"
+msgstr ""
 
 msgid "Hidden"
 msgstr "Dold"
@@ -2803,6 +2881,9 @@ msgstr "Historik {0}"
 msgid "History|alerts"
 msgstr "Historik"
 
+msgid "Ho Chi Minh City"
+msgstr ""
+
 msgid "Holi"
 msgstr ""
 
@@ -2820,6 +2901,9 @@ msgstr ""
 
 msgid "Hong Kong Special Region Establishment Day"
 msgstr "Hongkongs SAR-dag"
+
+msgid "Honolulu"
+msgstr ""
 
 msgid "Horizontal line"
 msgstr "Horisontell linje"
@@ -3016,6 +3100,9 @@ msgstr "Intervall"
 msgid "Intervals"
 msgstr "Intervall"
 
+msgid "Istanbul"
+msgstr ""
+
 msgid "It can look up market holidays, dividends, splits and earnings, and read the order book."
 msgstr "Den kan slå upp börshelgdagar, utdelningar, splittar och rapporter och läsa orderboken."
 
@@ -3027,6 +3114,9 @@ msgid "Italic"
 msgstr "Kursiv"
 
 msgid "JSON"
+msgstr ""
+
+msgid "Jakarta"
 msgstr ""
 
 msgid "Jan"
@@ -3047,8 +3137,14 @@ msgstr "Käkens längd"
 msgid "Jaw Offset"
 msgstr "Käkens förskjutning"
 
+msgid "Jerusalem"
+msgstr ""
+
 msgid "Jobs report"
 msgstr "Jobbrapport"
+
+msgid "Johannesburg"
+msgstr ""
 
 msgid "Jul"
 msgstr "jul"
@@ -3076,6 +3172,12 @@ msgstr ""
 
 msgid "Kagi"
 msgstr "Kagi"
+
+msgid "Karachi"
+msgstr ""
+
+msgid "Kathmandu"
+msgstr ""
 
 msgid "Keep checking alerts"
 msgstr "Fortsätt bevaka larm"
@@ -3110,6 +3212,9 @@ msgstr "Klinger-oscillator"
 msgid "Know Sure Thing"
 msgstr "Know Sure Thing"
 
+msgid "Kolkata"
+msgstr ""
+
 msgid "Korea Exchange"
 msgstr ""
 
@@ -3119,6 +3224,12 @@ msgstr "Koreas grundande"
 #, message
 msgid "Kraken has no {0} bars"
 msgstr "Kraken har inga {0}-staplar"
+
+msgid "Kuala Lumpur"
+msgstr ""
+
+msgid "Kuwait"
+msgstr ""
 
 msgid "Labels"
 msgstr "Etiketter"
@@ -3143,6 +3254,9 @@ msgstr "Eftersläpande"
 
 msgid "Lagging Span"
 msgstr "Eftersläpande linje"
+
+msgid "Lagos"
+msgstr ""
 
 msgid "Lakhs, crores"
 msgstr "Lakh, crore"
@@ -3252,6 +3366,9 @@ msgstr "Hävstång"
 msgid "Like 15, 4h, D, W or 3M"
 msgstr "Till exempel 15, 4h, D, W eller 3M"
 
+msgid "Lima"
+msgstr ""
+
 msgid "Limit"
 msgstr "Limit"
 
@@ -3293,6 +3410,9 @@ msgstr "Läpparnas längd"
 
 msgid "Lips Offset"
 msgstr "Läpparnas förskjutning"
+
+msgid "Lisbon"
+msgstr ""
 
 msgid "List"
 msgstr "Lista"
@@ -3433,6 +3553,9 @@ msgstr "Letar efter enheter i närheten"
 msgid "Looking for your other device"
 msgstr "Söker efter din andra enhet"
 
+msgid "Los Angeles"
+msgstr ""
+
 msgid "Losers"
 msgstr "Förlorare"
 
@@ -3546,6 +3669,9 @@ msgstr "Skapade indexet {0}"
 msgid "Made {name}."
 msgstr "Skapade {name}."
 
+msgid "Madrid"
+msgstr ""
+
 msgid "Magnet mode: snap to open, high, low, close"
 msgstr "Magnetläge: fäst vid öppning, högsta, lägsta, stängning"
 
@@ -3579,6 +3705,9 @@ msgstr "Skapa indexet {0}"
 
 msgid "Make the panel taller to see the equity curve."
 msgstr "Gör panelen högre för att se kapitalkurvan."
+
+msgid "Manila"
+msgstr ""
 
 msgid "Map"
 msgstr "Karta"
@@ -3739,6 +3868,9 @@ msgstr "Meddelande"
 msgid "Method"
 msgstr "Metod"
 
+msgid "Mexico City"
+msgstr ""
+
 msgid "Middle"
 msgstr "Mitten"
 
@@ -3823,6 +3955,9 @@ msgstr "Fler logotyper"
 
 msgid "More scripts run"
 msgstr "Fler skript fungerar"
+
+msgid "Moscow"
+msgstr ""
 
 msgid "Mountain Day"
 msgstr "Bergens dag"
@@ -3942,6 +4077,9 @@ msgstr "Multiplikator 3"
 msgid "Municipal Corporation Elections (Maharashtra)"
 msgstr "Kommunalval (Maharashtra)"
 
+msgid "Muscat"
+msgstr ""
+
 msgid "Mute"
 msgstr "Tysta"
 
@@ -3955,6 +4093,9 @@ msgid "NEW SCRIPT HERE"
 msgstr "NYTT SKRIPT HÄR"
 
 msgid "NIFTY 500"
+msgstr ""
+
+msgid "Nairobi"
 msgstr ""
 
 msgid "Name"
@@ -4017,6 +4158,9 @@ msgstr "Nyårshelg"
 
 msgid "New York"
 msgstr "New York"
+
+msgid "New Zealand"
+msgstr ""
 
 msgid "New account"
 msgstr "Nytt konto"
@@ -4226,6 +4370,9 @@ msgstr "Ingen växelkurs {0}/{1} än; försök igen om en stund."
 
 msgid "None"
 msgstr "Ingen"
+
+msgid "Norfolk Island"
+msgstr ""
 
 msgid "Not answered"
 msgstr "Inte besvarat"
@@ -4578,6 +4725,9 @@ msgstr "Oscillatorns medelvärdestyp"
 msgid "Oscillators"
 msgstr "Oscillatorer"
 
+msgid "Oslo"
+msgstr ""
+
 msgid "Other device"
 msgstr "Annan enhet"
 
@@ -4778,6 +4928,12 @@ msgstr "Perioder"
 
 msgid "Perpetual"
 msgstr "Perpetual"
+
+msgid "Perth"
+msgstr ""
+
+msgid "Phoenix"
+msgstr ""
 
 msgid "Pick a date"
 msgstr "Välj ett datum"
@@ -5039,6 +5195,9 @@ msgstr "Larm från Python-skript kräver att Opentern är öppet."
 
 msgid "Python strategies run in their own process, so the lab can't rerun them yet. Pine, Luau and JavaScript strategies work."
 msgstr "Python-strategier körs i en egen process, så labbet kan inte köra om dem än. Pine-, Luau- och JavaScript-strategier fungerar."
+
+msgid "Qatar"
+msgstr ""
 
 msgid "Qty"
 msgstr "Antal"
@@ -5459,6 +5618,12 @@ msgstr "Omvänd"
 msgid "Reverse split 1:{0}"
 msgstr "Omvänd split 1:{0}"
 
+msgid "Reykjavík"
+msgstr ""
+
+msgid "Riga"
+msgstr ""
+
 msgid "Right"
 msgstr "Höger"
 
@@ -5491,6 +5656,12 @@ msgstr "Risk/vinst-kvot: {rr}"
 
 msgid "Risk: {0} · Reward: {1}"
 msgstr "Risk: {0} · Vinst: {1}"
+
+msgid "Riyadh"
+msgstr ""
+
+msgid "Rome"
+msgstr ""
 
 msgid "Rotation"
 msgstr "Rotation"
@@ -5578,6 +5749,9 @@ msgstr "SMTP-server"
 
 msgid "Same % scale"
 msgstr "Samma %-skala"
+
+msgid "Santiago"
+msgstr ""
 
 msgid "Sat"
 msgstr "lör"
@@ -6250,6 +6424,9 @@ msgstr "Stokastiskt momentumindex"
 msgid "Stochastic RSI"
 msgstr "Stokastisk RSI"
 
+msgid "Stockholm"
+msgstr ""
+
 msgid "Stocks"
 msgstr "Aktier"
 
@@ -6432,6 +6609,9 @@ msgstr "Ta en ögonblicksbild (Alt+S)"
 msgid "Take profit"
 msgstr "Ta hem vinst"
 
+msgid "Tallinn"
+msgstr ""
+
 msgid "Target {0}"
 msgstr "Mål {0}"
 
@@ -6443,6 +6623,9 @@ msgstr "Mål {lo}–{hi} %"
 
 msgid "Target: {0} ({1})"
 msgstr "Mål: {0} ({1})"
+
+msgid "Tashkent"
+msgstr ""
 
 msgid "Teachers' Day"
 msgstr "Lärarnas dag"
@@ -6458,6 +6641,9 @@ msgstr "Tändernas längd"
 
 msgid "Teeth Offset"
 msgstr "Tändernas förskjutning"
+
+msgid "Tehran"
+msgstr ""
 
 msgid "Telegram"
 msgstr ""
@@ -6767,6 +6953,9 @@ msgstr "Idag"
 
 msgid "Today's weight in the index"
 msgstr "Dagens vikt i indexet"
+
+msgid "Tokelau"
+msgstr ""
 
 msgid "Token: OANDA → My Services → Manage API Access. Use symbols like OANDA:EURUSD."
 msgstr "Token: OANDA → My Services → Manage API Access. Använd symboler som OANDA:EURUSD."
@@ -7206,6 +7395,9 @@ msgstr "Värdeområdets volym %"
 msgid "Values"
 msgstr "Värden"
 
+msgid "Vancouver"
+msgstr ""
+
 msgid "Vert grid lines"
 msgstr "Vert. rutnät"
 
@@ -7217,6 +7409,12 @@ msgstr "Vertikalt verktygsfält"
 
 msgid "Victoria Day"
 msgstr "Victoriadagen"
+
+msgid "Vienna"
+msgstr ""
+
+msgid "Vilnius"
+msgstr ""
 
 msgid "Visibility"
 msgstr "Synlighet"
@@ -7304,6 +7502,9 @@ msgstr "Väntar på sälj. Klicka på en rad här för att sälja till det prise
 
 msgid "Walk-forward"
 msgstr "Walk-forward"
+
+msgid "Warsaw"
+msgstr ""
 
 msgid "Washington's Birthday"
 msgstr "Washingtons födelsedag"
@@ -7549,6 +7750,9 @@ msgstr "Yahoo skickade {g}-staplar i stället för {iv}."
 #, message
 msgid "Yahoo's prices skip {name} on {0}: it isn't on this chart."
 msgstr "Yahoos priser hoppar över {name} den {0}: den finns inte i diagrammet."
+
+msgid "Yangon"
+msgstr ""
 
 msgid "Year"
 msgstr "År"
