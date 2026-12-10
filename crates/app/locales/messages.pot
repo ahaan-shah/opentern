@@ -1235,7 +1235,7 @@ msgstr ""
 msgid "Check for updates"
 msgstr ""
 
-msgid "Check for updates when Opentern starts"
+msgid "Check for updates automatically"
 msgstr ""
 
 msgid "Check that both screens show this code."

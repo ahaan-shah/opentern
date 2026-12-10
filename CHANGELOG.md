@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **Update checks while Opentern stays open.** Besides the check when it starts, Opentern now looks for a new release every 6 hours, so leaving it running for days no longer means missing an update. Settings → About → Check for updates automatically turns both off.
+
 ## 0.3.20 (2026-12-10)
 
 Trading sessions in the Calendar, moving indicators between panes, Bitfinex and Gemini, routine backups, reordering watchlists, switches for a strategy's lines, and smoother symbol switching that exchanges no longer block.

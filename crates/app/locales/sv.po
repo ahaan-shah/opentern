@@ -1235,8 +1235,8 @@ msgstr "Kontrollera igen"
 msgid "Check for updates"
 msgstr "Sök efter uppdateringar"
 
-msgid "Check for updates when Opentern starts"
-msgstr "Sök efter uppdateringar när Opentern startar"
+msgid "Check for updates automatically"
+msgstr "Sök efter uppdateringar automatiskt"
 
 msgid "Check that both screens show this code."
 msgstr "Kontrollera att båda skärmarna visar den här koden."

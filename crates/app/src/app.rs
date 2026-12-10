@@ -3059,7 +3059,7 @@ impl App {
             let body = msg!("Opentern {} is ready to install from the rail.", r.version);
             self.notify(crate::icons::ph::ARROW_CIRCLE_UP, nt!("Update available"), &body, None);
         }
-        self.updater.launch_check(&ctx, self.store.settings().check_updates);
+        self.updater.background_check(&ctx, self.store.settings().check_updates);
         self.claude_note_click(&ctx);
         // Menus and dialogs show in the window they were opened from (this
         // one, or a chart's own window).

@@ -22,7 +22,7 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
    (`opentern --licenses`).
    The updater falls back to the `gh` CLI on a 404 (private repo) for the check
    and the download, and now **requires** SHA256SUMS. Settings → About: logo,
-   version, Check for updates, the launch-check toggle. Screenshots (README
+   version, Check for updates, the automatic-check toggle (on launch, then every 6 hours). Screenshots (README
    and website) are `site/media/*.webp`: demo data, taken with `OPENTERN_STILL`
    plus `OPENTERN_STILL_NOINPUT=1` (ignores mouse and keys, so no stray
    crosshair or typed keys), a fresh `--data-dir` per shot, `theme:<name>` for

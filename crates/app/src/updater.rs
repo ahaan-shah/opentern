@@ -1,5 +1,6 @@
 //! Update checks and installs, run off the UI thread. Opentern looks for a new
-//! release on launch (unless turned off in Settings) and when asked, but only
+//! release on launch and every 6 hours after (unless turned off in Settings)
+//! and when asked, but only
 //! downloads and installs when the person clicks Update, and only restarts
 //! when they click Restart.
 
@@ -12,6 +13,10 @@ use std::sync::mpsc;
 const MIN_CHECK: f64 = 0.9;
 /// Launch check delay: let the first frames and data load settle first.
 const LAUNCH_DELAY: f64 = 2.5;
+/// Background checks after the first, while Opentern stays open. GitHub
+/// allows 60 anonymous API calls an hour per network, shared with everything
+/// else on it, so keep this rare.
+const EVERY: std::time::Duration = std::time::Duration::from_secs(6 * 3600);
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Phase {
@@ -44,7 +49,9 @@ pub struct Updater {
     started: f64,
     /// A check result waiting out MIN_CHECK.
     held: Option<Result<Option<Release>, String>>,
-    launch_done: bool,
+    /// When the next background check is due (wall clock, so a laptop that
+    /// slept past it checks as soon as it wakes). None: none has run yet.
+    next: Option<std::time::SystemTime>,
     manual: bool,
     restart_on_exit: bool,
     /// Restarting the same version: not an update, so no What's new.
@@ -67,7 +74,7 @@ impl Default for Updater {
             rx: None,
             started: 0.0,
             held: None,
-            launch_done: false,
+            next: None,
             manual: false,
             restart_on_exit: false,
             relaunch_only: false,
@@ -90,9 +97,11 @@ impl Updater {
         )
     }
 
-    /// The once-per-launch background check.
-    pub fn launch_check(&mut self, ctx: &egui::Context, enabled: bool) {
-        if self.launch_done || crate::app::headless() {
+    /// The background check: shortly after launch, then every 6 hours while
+    /// Opentern stays open. Rate limited, it falls back to the release pages
+    /// like any check (`update::check`).
+    pub fn background_check(&mut self, ctx: &egui::Context, enabled: bool) {
+        if !enabled || crate::app::headless() {
             return;
         }
         let now = ctx.input(|i| i.time);
@@ -100,9 +109,17 @@ impl Updater {
             ctx.request_repaint_after(std::time::Duration::from_secs_f64(LAUNCH_DELAY - now + 0.05));
             return;
         }
-        self.launch_done = true;
-        // Never over an update already under way, finished or waiting to be tried again.
-        if enabled && self.phase == Phase::Idle {
+        let clock = std::time::SystemTime::now();
+        if let Some(next) = self.next
+            && let Ok(wait) = next.duration_since(clock)
+        {
+            ctx.request_repaint_after(wait + std::time::Duration::from_millis(50));
+            return;
+        }
+        self.next = Some(clock + EVERY);
+        // Never over an update already found, under way, finished or waiting
+        // to be tried again.
+        if self.phase == Phase::Idle {
             self.check(ctx, false);
         }
     }
@@ -150,7 +167,7 @@ impl Updater {
         crate::diag::crumb(if manual {
             "update check"
         } else {
-            "update check (launch)"
+            "update check (background)"
         });
     }
 
