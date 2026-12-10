@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- The timezone picker's city names follow the interface language in Chinese. Search finds a city by its Chinese or English name, and the clock and chart settings show the translated name too.
+
 ## 0.3.20 (2026-12-10)
 
 Trading sessions in the Calendar, moving indicators between panes, Bitfinex and Gemini, routine backups, reordering watchlists, switches for a strategy's lines, and smoother symbol switching that exchanges no longer block.

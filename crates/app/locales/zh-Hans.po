@@ -372,6 +372,9 @@ msgstr "已将 {file} 添加到图表。"
 msgid "Address, like 192.168.1.20"
 msgstr "地址，如 192.168.1.20"
 
+msgid "Adelaide"
+msgstr "阿德莱德"
+
 msgid "Adjust prices for dividends"
 msgstr "按股息调整价格"
 
@@ -469,6 +472,9 @@ msgstr "已允许"
 msgid "Allowed through Windows Firewall"
 msgstr "已在 Windows 防火墙中允许"
 
+msgid "Almaty"
+msgstr "阿拉木图"
+
 #, message
 msgid "Alpaca has no {0} bars"
 msgstr "Alpaca 没有 {0} K 线"
@@ -490,6 +496,9 @@ msgstr "金额"
 
 msgid "Amounts in"
 msgstr "数量单位"
+
+msgid "Amsterdam"
+msgstr "阿姆斯特丹"
 
 msgid "An alert fired while Opentern was closed"
 msgstr "Opentern 关闭期间触发了一个警报"
@@ -514,6 +523,9 @@ msgstr "更新不会再停在 100%。缓慢或中断的连接会从中断处继�
 
 msgid "Anchor Period"
 msgstr "锚定周期"
+
+msgid "Anchorage"
+msgstr "安克雷奇"
 
 msgid "Anchored"
 msgstr "锚定"
@@ -628,6 +640,9 @@ msgstr "卖盘"
 
 msgid "Asks added (+) or pulled (−) in the last {win}"
 msgstr "最近{win}内新增 (+) 或撤销 (−) 的卖单"
+
+msgid "Athens"
+msgstr "雅典"
 
 msgid "Attach files"
 msgstr "附加文件"
@@ -758,6 +773,9 @@ msgstr "备份"
 msgid "Backup folder"
 msgstr "备份文件夹"
 
+msgid "Bahrain"
+msgstr "巴林"
+
 msgid "Bakri Id"
 msgstr ""
 
@@ -796,6 +814,9 @@ msgstr "轨道样式"
 
 msgid "Bands and channels"
 msgstr "轨道与通道"
+
+msgid "Bangkok"
+msgstr "曼谷"
 
 msgid "Bar change values"
 msgstr "K 线涨跌值"
@@ -851,11 +872,17 @@ msgstr "双音"
 msgid "Begin"
 msgstr "开始"
 
+msgid "Belgrade"
+msgstr "贝尔格莱德"
+
 msgid "Below"
 msgstr "下方"
 
 msgid "Berchtold's Day"
 msgstr "贝希托尔德日"
+
+msgid "Berlin"
+msgstr "柏林"
 
 msgid "Best: {0}  →  {1} ({2}), {3} trades"
 msgstr "最佳：{0}  →  {1} ({2})，{3} 笔交易"
@@ -900,6 +927,9 @@ msgstr "实体"
 
 msgid "Body Middle"
 msgstr "实体中点"
+
+msgid "Bogotá"
+msgstr "波哥大"
 
 msgid "Bold"
 msgstr "粗体"
@@ -953,11 +983,20 @@ msgstr "巴西市场"
 msgid "Brazilian stocks"
 msgstr "巴西股票"
 
+msgid "Brisbane"
+msgstr "布里斯班"
+
 msgid "Brush"
 msgstr "画笔"
 
+msgid "Brussels"
+msgstr "布鲁塞尔"
+
 msgid "Buddha's Birthday"
 msgstr "佛诞"
+
+msgid "Buenos Aires"
+msgstr "布宜诺斯艾利斯"
 
 msgid "Built-in indicators"
 msgstr "内置指标"
@@ -1026,6 +1065,9 @@ msgstr ""
 msgid "CSV"
 msgstr ""
 
+msgid "Cairo"
+msgstr "开罗"
+
 msgid "Calculated from a broader set of trades since 1 March 2016; earlier values are as published then."
 msgstr "自 2016 年 3 月 1 日起按更广泛的交易计算；此前的数值为当时公布的数值。"
 
@@ -1075,8 +1117,14 @@ msgstr "版面"
 msgid "Capital and size"
 msgstr "资金与规模"
 
+msgid "Caracas"
+msgstr "加拉加斯"
+
 msgid "Carnival"
 msgstr "狂欢节"
+
+msgid "Casablanca"
+msgstr "卡萨布兰卡"
 
 msgid "Cash"
 msgstr "现金"
@@ -1226,6 +1274,9 @@ msgstr "图表、脚本和回测，全在你自己的电脑上。"
 msgid "Chat id"
 msgstr "聊天 ID"
 
+msgid "Chatham Islands"
+msgstr "查塔姆群岛"
+
 msgid "Chats"
 msgstr "对话"
 
@@ -1263,6 +1314,9 @@ msgstr "24h 涨跌%"
 
 msgid "Chg% today"
 msgstr "今日涨跌%"
+
+msgid "Chicago"
+msgstr "芝加哥"
 
 msgid "Children's Day"
 msgstr "儿童节"
@@ -1419,6 +1473,9 @@ msgstr "收起图例"
 msgid "Collapse toolbar"
 msgstr "收起工具栏"
 
+msgid "Colombo"
+msgstr "科伦坡"
+
 msgid "Color"
 msgstr "颜色"
 
@@ -1523,6 +1580,9 @@ msgstr "转换线长度"
 
 msgid "Coordinates"
 msgstr "坐标"
+
+msgid "Copenhagen"
+msgstr "哥本哈根"
 
 #, message
 msgid "Copied to {name}."
@@ -1958,6 +2018,9 @@ msgstr "已删除 {f}。"
 msgid "Delta"
 msgstr "差值"
 
+msgid "Denver"
+msgstr "丹佛"
+
 msgid "Deny"
 msgstr "拒绝"
 
@@ -1969,6 +2032,9 @@ msgstr "去趋势价格震荡指标"
 
 msgid "Deviation"
 msgstr "偏差"
+
+msgid "Dhaka"
+msgstr "达卡"
 
 msgid "Difference"
 msgstr "差值"
@@ -2104,6 +2170,12 @@ msgstr "已绘制{what}"
 
 msgid "Drop files to attach"
 msgstr "拖放文件以附加"
+
+msgid "Dubai"
+msgstr "迪拜"
+
+msgid "Dublin"
+msgstr "都柏林"
 
 msgid "Duplicate"
 msgstr "复制一份"
@@ -2716,6 +2788,9 @@ msgstr "小时"
 msgid "HV"
 msgstr ""
 
+msgid "Halifax"
+msgstr "哈利法克斯"
+
 msgid "Hangul Proclamation Day"
 msgstr "韩文日"
 
@@ -2736,6 +2811,9 @@ msgstr "繁重的脚本不再卡住应用"
 
 msgid "Heikin Ashi"
 msgstr "平均 K 线"
+
+msgid "Helsinki"
+msgstr "赫尔辛基"
 
 msgid "Hidden"
 msgstr "隐藏"
@@ -2803,6 +2881,9 @@ msgstr "历史 {0}"
 msgid "History|alerts"
 msgstr "历史"
 
+msgid "Ho Chi Minh City"
+msgstr "胡志明市"
+
 msgid "Holi"
 msgstr "洒红节"
 
@@ -2820,6 +2901,9 @@ msgstr ""
 
 msgid "Hong Kong Special Region Establishment Day"
 msgstr "香港特别行政区成立纪念日"
+
+msgid "Honolulu"
+msgstr "檀香山"
 
 msgid "Horizontal line"
 msgstr "水平线"
@@ -3016,6 +3100,9 @@ msgstr "周期"
 msgid "Intervals"
 msgstr "周期"
 
+msgid "Istanbul"
+msgstr "伊斯坦布尔"
+
 msgid "It can look up market holidays, dividends, splits and earnings, and read the order book."
 msgstr "它可以查询市场假日、分红、拆股和财报，并读取订单簿。"
 
@@ -3028,6 +3115,9 @@ msgstr "斜体"
 
 msgid "JSON"
 msgstr ""
+
+msgid "Jakarta"
+msgstr "雅加达"
 
 msgid "Jan"
 msgstr "1月"
@@ -3047,8 +3137,14 @@ msgstr "颚线长度"
 msgid "Jaw Offset"
 msgstr "颚线偏移"
 
+msgid "Jerusalem"
+msgstr "耶路撒冷"
+
 msgid "Jobs report"
 msgstr "非农就业报告"
+
+msgid "Johannesburg"
+msgstr "约翰内斯堡"
 
 msgid "Jul"
 msgstr "7月"
@@ -3076,6 +3172,12 @@ msgstr ""
 
 msgid "Kagi"
 msgstr "卡吉图"
+
+msgid "Karachi"
+msgstr "卡拉奇"
+
+msgid "Kathmandu"
+msgstr "加德满都"
 
 msgid "Keep checking alerts"
 msgstr "继续检查警报"
@@ -3110,6 +3212,9 @@ msgstr "克林格震荡指标"
 msgid "Know Sure Thing"
 msgstr "确知指标 (KST)"
 
+msgid "Kolkata"
+msgstr "加尔各答"
+
 msgid "Korea Exchange"
 msgstr ""
 
@@ -3119,6 +3224,12 @@ msgstr "开天节"
 #, message
 msgid "Kraken has no {0} bars"
 msgstr "Kraken 没有 {0} K 线"
+
+msgid "Kuala Lumpur"
+msgstr "吉隆坡"
+
+msgid "Kuwait"
+msgstr "科威特"
 
 msgid "Labels"
 msgstr "标签"
@@ -3143,6 +3254,9 @@ msgstr "落后"
 
 msgid "Lagging Span"
 msgstr "迟行线"
+
+msgid "Lagos"
+msgstr "拉各斯"
 
 msgid "Lakhs, crores"
 msgstr "拉克、克若尔"
@@ -3252,6 +3366,9 @@ msgstr "杠杆"
 msgid "Like 15, 4h, D, W or 3M"
 msgstr "如 15、4h、D、W 或 3M"
 
+msgid "Lima"
+msgstr "利马"
+
 msgid "Limit"
 msgstr "限价"
 
@@ -3293,6 +3410,9 @@ msgstr "唇线长度"
 
 msgid "Lips Offset"
 msgstr "唇线偏移"
+
+msgid "Lisbon"
+msgstr "里斯本"
 
 msgid "List"
 msgstr "列表"
@@ -3433,6 +3553,9 @@ msgstr "正在查找附近的设备"
 msgid "Looking for your other device"
 msgstr "正在寻找另一台设备"
 
+msgid "Los Angeles"
+msgstr "洛杉矶"
+
 msgid "Losers"
 msgstr "跌幅榜"
 
@@ -3546,6 +3669,9 @@ msgstr "已创建指数 {0}"
 msgid "Made {name}."
 msgstr "已创建 {name}。"
 
+msgid "Madrid"
+msgstr "马德里"
+
 msgid "Magnet mode: snap to open, high, low, close"
 msgstr "磁铁模式：吸附到开、高、低、收"
 
@@ -3579,6 +3705,9 @@ msgstr "创建指数 {0}"
 
 msgid "Make the panel taller to see the equity curve."
 msgstr "拉高面板即可查看权益曲线。"
+
+msgid "Manila"
+msgstr "马尼拉"
 
 msgid "Map"
 msgstr "地图"
@@ -3739,6 +3868,9 @@ msgstr "消息"
 msgid "Method"
 msgstr "方法"
 
+msgid "Mexico City"
+msgstr "墨西哥城"
+
 msgid "Middle"
 msgstr "中轨"
 
@@ -3823,6 +3955,9 @@ msgstr "更多图标"
 
 msgid "More scripts run"
 msgstr "支持更多脚本"
+
+msgid "Moscow"
+msgstr "莫斯科"
 
 msgid "Mountain Day"
 msgstr "山之日"
@@ -3942,6 +4077,9 @@ msgstr "乘数 3"
 msgid "Municipal Corporation Elections (Maharashtra)"
 msgstr "市政选举（马哈拉施特拉）"
 
+msgid "Muscat"
+msgstr "马斯喀特"
+
 msgid "Mute"
 msgstr "静音"
 
@@ -3956,6 +4094,9 @@ msgstr "在此新建脚本"
 
 msgid "NIFTY 500"
 msgstr ""
+
+msgid "Nairobi"
+msgstr "内罗毕"
 
 msgid "Name"
 msgstr "名称"
@@ -4017,6 +4158,9 @@ msgstr "新年假期"
 
 msgid "New York"
 msgstr "纽约"
+
+msgid "New Zealand"
+msgstr "新西兰"
 
 msgid "New account"
 msgstr "新建账户"
@@ -4226,6 +4370,9 @@ msgstr "暂无 {0}/{1} 汇率，请稍后重试。"
 
 msgid "None"
 msgstr "无"
+
+msgid "Norfolk Island"
+msgstr "诺福克岛"
 
 msgid "Not answered"
 msgstr "未回答"
@@ -4578,6 +4725,9 @@ msgstr "震荡指标均线类型"
 msgid "Oscillators"
 msgstr "震荡指标"
 
+msgid "Oslo"
+msgstr "奥斯陆"
+
 msgid "Other device"
 msgstr "另一台设备"
 
@@ -4778,6 +4928,12 @@ msgstr "周期数"
 
 msgid "Perpetual"
 msgstr "永续"
+
+msgid "Perth"
+msgstr "珀斯"
+
+msgid "Phoenix"
+msgstr "菲尼克斯"
 
 msgid "Pick a date"
 msgstr "选择日期"
@@ -5039,6 +5195,9 @@ msgstr "Python 脚本的警报需要 Opentern 保持打开。"
 
 msgid "Python strategies run in their own process, so the lab can't rerun them yet. Pine, Luau and JavaScript strategies work."
 msgstr "Python 策略在独立进程中运行，实验室暂时无法重新运行。Pine、Luau 和 JavaScript 策略可以。"
+
+msgid "Qatar"
+msgstr "卡塔尔"
 
 msgid "Qty"
 msgstr "数量"
@@ -5459,6 +5618,12 @@ msgstr "反向"
 msgid "Reverse split 1:{0}"
 msgstr "反向拆股 1:{0}"
 
+msgid "Reykjavík"
+msgstr "雷克雅未克"
+
+msgid "Riga"
+msgstr "里加"
+
 msgid "Right"
 msgstr "右"
 
@@ -5491,6 +5656,12 @@ msgstr "风险回报比：{rr}"
 
 msgid "Risk: {0} · Reward: {1}"
 msgstr "风险：{0} · 收益：{1}"
+
+msgid "Riyadh"
+msgstr "利雅得"
+
+msgid "Rome"
+msgstr "罗马"
 
 msgid "Rotation"
 msgstr "轮动"
@@ -5578,6 +5749,9 @@ msgstr "SMTP 服务器"
 
 msgid "Same % scale"
 msgstr "同一百分比刻度"
+
+msgid "Santiago"
+msgstr "圣地亚哥"
 
 msgid "Sat"
 msgstr "周六"
@@ -6250,6 +6424,9 @@ msgstr "随机动量指数"
 msgid "Stochastic RSI"
 msgstr "随机 RSI"
 
+msgid "Stockholm"
+msgstr "斯德哥尔摩"
+
 msgid "Stocks"
 msgstr "股票"
 
@@ -6432,6 +6609,9 @@ msgstr "截取快照 (Alt+S)"
 msgid "Take profit"
 msgstr "止盈"
 
+msgid "Tallinn"
+msgstr "塔林"
+
 msgid "Target {0}"
 msgstr "目标 {0}"
 
@@ -6443,6 +6623,9 @@ msgstr "目标 {lo}–{hi}%"
 
 msgid "Target: {0} ({1})"
 msgstr "目标：{0} ({1})"
+
+msgid "Tashkent"
+msgstr "塔什干"
 
 msgid "Teachers' Day"
 msgstr "教师节"
@@ -6458,6 +6641,9 @@ msgstr "齿线长度"
 
 msgid "Teeth Offset"
 msgstr "齿线偏移"
+
+msgid "Tehran"
+msgstr "德黑兰"
 
 msgid "Telegram"
 msgstr ""
@@ -6767,6 +6953,9 @@ msgstr "今天"
 
 msgid "Today's weight in the index"
 msgstr "今日在指数中的权重"
+
+msgid "Tokelau"
+msgstr "托克劳"
 
 msgid "Token: OANDA → My Services → Manage API Access. Use symbols like OANDA:EURUSD."
 msgstr "令牌：OANDA → My Services → Manage API Access。使用 OANDA:EURUSD 这样的代码。"
@@ -7206,6 +7395,9 @@ msgstr "价值区成交量 %"
 msgid "Values"
 msgstr "数值"
 
+msgid "Vancouver"
+msgstr "温哥华"
+
 msgid "Vert grid lines"
 msgstr "垂直网格线"
 
@@ -7217,6 +7409,12 @@ msgstr "垂直工具栏"
 
 msgid "Victoria Day"
 msgstr "维多利亚日"
+
+msgid "Vienna"
+msgstr "维也纳"
+
+msgid "Vilnius"
+msgstr "维尔纽斯"
 
 msgid "Visibility"
 msgstr "可见性"
@@ -7304,6 +7502,9 @@ msgstr "等待卖出。点击此处一行即在该价卖出。"
 
 msgid "Walk-forward"
 msgstr "滚动优化"
+
+msgid "Warsaw"
+msgstr "华沙"
 
 msgid "Washington's Birthday"
 msgstr "华盛顿诞辰"
@@ -7549,6 +7750,9 @@ msgstr "Yahoo 返回的是 {g} K 线，而不是 {iv}。"
 #, message
 msgid "Yahoo's prices skip {name} on {0}: it isn't on this chart."
 msgstr "Yahoo 的价格缺少 {0} 的{name}：此图表上没有。"
+
+msgid "Yangon"
+msgstr "仰光"
 
 msgid "Year"
 msgstr "年"
