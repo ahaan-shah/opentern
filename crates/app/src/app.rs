@@ -2797,22 +2797,38 @@ impl App {
         let chord = ctx.input(|i| i.modifiers.alt || i.modifiers.command || i.modifiers.ctrl);
         // While Claude waits for an answer, 1-3 answer it (claude/mod.rs).
         let asking = self.layout.widget == Some(crate::shell::Widget::Claude) && self.claude.waiting();
-        for e in events {
+        let mut events = events.into_iter();
+        // Once a key opens a dialog, the rest of the frame's keys are the
+        // dialog's: what was typed goes into it (several keys share a frame
+        // when one runs slow), and none of them acts on the chart behind.
+        let rest = |events: &mut std::vec::IntoIter<egui::Event>| -> String {
+            events
+                .filter_map(|e| match e {
+                    egui::Event::Text(t) => Some(t),
+                    _ => None,
+                })
+                .collect()
+        };
+        while let Some(e) = events.next() {
             match e {
                 egui::Event::Text(_) if chord => {}
                 egui::Event::Text(s) if asking && matches!(s.as_str(), "1" | "2" | "3") => {}
                 egui::Event::Text(s) if s == "/" => {
                     let has = !self.store.favorites("indicator").is_empty();
-                    self.modal = Some(Modal::Indicators(crate::dialogs::Indicators::new(has)));
+                    let typed = rest(&mut events);
+                    self.modal = Some(Modal::Indicators(crate::dialogs::Indicators::new(has).typed(&typed)));
+                    break;
                 }
                 egui::Event::Text(s) if s.chars().all(|c| c.is_alphanumeric()) && !s.is_empty() => {
                     let first_digit = s.chars().next().is_some_and(|c| c.is_ascii_digit());
+                    let typed = s + &rest(&mut events);
                     if first_digit {
                         // A number changes the interval, as on TradingView.
-                        self.modal = Some(Modal::Interval(s.clone()));
+                        self.modal = Some(Modal::Interval(typed));
                     } else {
-                        self.modal = Some(Modal::Symbol(crate::dialogs::SymbolSearch::new(&s.to_uppercase())));
+                        self.modal = Some(Modal::Symbol(crate::dialogs::SymbolSearch::new(&typed.to_uppercase())));
                     }
+                    break;
                 }
                 // The shortcuts that can be changed (`keys.rs`).
                 egui::Event::Key {
@@ -3184,6 +3200,7 @@ impl App {
         self.price_menu = None;
         self.alert_menu = None;
         self.chart_menu = None;
+        self.scale_menu = None;
         if self.panics <= 3 {
             self.layout = Arrangement::default();
         }

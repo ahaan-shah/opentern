@@ -2441,6 +2441,41 @@ mod tests {
 mod formula_tests {
     use super::*;
 
+    /// Keys that land in one frame (a slow one) all reach the dialog the
+    /// first opens, and none acts on the chart behind it (issue #79).
+    #[test]
+    fn keys_in_one_frame_go_to_the_dialog_they_open() {
+        let mut d = Driver::new("same-frame-keys");
+        let key = |key| Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        let right = d.app.chart.view.right;
+        d.frame(vec![
+            key(Key::A),
+            Event::Text("a".into()),
+            key(Key::A),
+            Event::Text("a".into()),
+            key(Key::ArrowLeft),
+            key(Key::P),
+            Event::Text("p".into()),
+            key(Key::L),
+            Event::Text("l".into()),
+        ]);
+        assert!(
+            matches!(&d.app.modal, Some(crate::dialogs::Modal::Symbol(s)) if s.query == "AAPL"),
+            "every letter typed"
+        );
+        assert_eq!(d.app.chart.view.right, right, "the arrow key stays with the dialog");
+        d.key(Key::Escape, Modifiers::NONE);
+        d.frame(vec![Event::Text("1".into()), Event::Text("5".into())]);
+        assert!(matches!(&d.app.modal, Some(crate::dialogs::Modal::Interval(s)) if s == "15"));
+        assert_eq!(d.app.panics, 0);
+    }
+
     /// Typing a formula and pressing Enter at once opens the formula, not a
     /// symbol left over from before the search answered.
     #[test]

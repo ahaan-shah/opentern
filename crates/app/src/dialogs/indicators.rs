@@ -165,6 +165,12 @@ impl Indicators {
         }
     }
 
+    /// Starts with `query` in the search box (what was typed after "/").
+    pub fn typed(mut self, query: &str) -> Indicators {
+        self.query = query.to_string();
+        self
+    }
+
     pub fn show(&mut self, ui: &mut Ui, app: &mut App, t: &Theme) -> Done {
         let mut done = Done::Keep;
         let mut add: Option<Entry> = None;
