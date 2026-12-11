@@ -37,6 +37,18 @@ impl YMap {
         y.clamp(-1e6, 1e6) as f32
     }
 
+    /// Which way rising prices go on screen: -1 (up), or 1 on an
+    /// inverted scale. Marks over a bar's high go this way from it.
+    pub fn up(&self) -> f32 {
+        if self.invert { 1.0 } else { -1.0 }
+    }
+
+    /// The screen span from `a` to `b`, top first, whichever way the scale runs.
+    pub fn span(&self, a: f64, b: f64) -> (f32, f32) {
+        let (ya, yb) = (self.y(a), self.y(b));
+        (ya.min(yb), ya.max(yb))
+    }
+
     pub fn value(&self, y: f32) -> f64 {
         let (lo, hi) = (self.t(self.lo), self.t(self.hi));
         let f = (self.bottom - y) as f64 / (self.bottom - self.top).max(1.0) as f64;
@@ -352,6 +364,22 @@ pub fn spread(tags: &mut [(f32, f32, usize)], gap: f32, top: f32, bottom: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn spans_run_top_down_on_an_inverted_scale() {
+        let mut m = YMap {
+            top: 0.0,
+            bottom: 100.0,
+            lo: 10.0,
+            hi: 20.0,
+            log: false,
+            invert: false,
+        };
+        assert_eq!((m.span(18.0, 12.0), m.up()), ((20.0, 80.0), -1.0));
+        m.invert = true;
+        assert_eq!((m.span(18.0, 12.0), m.up()), ((20.0, 80.0), 1.0));
+        assert!(m.y(18.0) > m.y(12.0));
+    }
 
     #[test]
     fn maps_round_trip() {

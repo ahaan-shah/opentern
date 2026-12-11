@@ -624,11 +624,10 @@ fn fetch_bars(
     for b in fresh {
         match bars.last() {
             Some(l) if l.time == b.time => *bars.last_mut().expect("non-empty") = b,
-            Some(l) if l.time > b.time => {
-                if let Ok(i) = bars.binary_search_by_key(&b.time, |x| x.time) {
-                    bars[i] = b;
-                }
-            }
+            Some(l) if l.time > b.time => match bars.binary_search_by_key(&b.time, |x| x.time) {
+                Ok(i) => bars[i] = b,
+                Err(i) => bars.insert(i, b),
+            },
             _ => bars.push(b),
         }
     }

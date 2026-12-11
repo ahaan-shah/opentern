@@ -2640,16 +2640,22 @@ fn draw_series(p: &Painter, chart: &Chart, y: &YMap, x: &XMap, first: usize, las
                     let b = &chart.bars[i];
                     let cx = x.x(i as f64);
                     let d = chart.precision();
+                    let up = y.up();
+                    let (over, under) = if up < 0.0 {
+                        (Align2::CENTER_BOTTOM, Align2::CENTER_TOP)
+                    } else {
+                        (Align2::CENTER_TOP, Align2::CENTER_BOTTOM)
+                    };
                     p.text(
-                        pos2(cx, y.y(b.high) - 2.0),
-                        Align2::CENTER_BOTTOM,
+                        pos2(cx, y.y(b.high) + up * 2.0),
+                        over,
                         format::price(b.high, d),
                         font.clone(),
                         c,
                     );
                     p.text(
-                        pos2(cx, y.y(b.low) + 2.0),
-                        Align2::CENTER_TOP,
+                        pos2(cx, y.y(b.low) - up * 2.0),
+                        under,
                         format::price(b.low, d),
                         font.clone(),
                         c,
@@ -3482,18 +3488,22 @@ fn draw_execution_marks(
             SHORT
         };
         let side = if buy { 1.0 } else { -1.0 };
+        // Down the screen from a buy's low, up from a sell's high (the
+        // other way on an inverted scale).
+        let away = -side * y.up();
         let cx = x.x(f.bar as f64);
         let price_y = y.y(f.price);
-        let candle_edge = if buy {
-            y.y(bar.low).max(price_y)
+        let edge = y.y(if buy { bar.low } else { bar.high });
+        let candle_edge = if away > 0.0 {
+            edge.max(price_y)
         } else {
-            y.y(bar.high).min(price_y)
+            edge.min(price_y)
         };
         let offset = stack.entry((f.bar, buy)).or_default();
         let gap = if f.exit { 7.0 } else { 4.0 };
-        let tip = candle_edge + side * (gap + *offset);
-        let shoulder = tip + side * 5.0;
-        let tail = tip + side * ARROW_HEIGHT;
+        let tip = candle_edge + away * (gap + *offset);
+        let shoulder = tip + away * 5.0;
+        let tail = tip + away * ARROW_HEIGHT;
         p.line_segment([pos2(cx, shoulder), pos2(cx, tail)], Stroke::new(3.0, color));
         p.add(egui::Shape::convex_polygon(
             vec![pos2(cx, tip), pos2(cx - 5.0, shoulder), pos2(cx + 5.0, shoulder)],
@@ -3501,7 +3511,7 @@ fn draw_execution_marks(
             Stroke::NONE,
         ));
         if f.exit {
-            let crossbar = tip - side * 3.0;
+            let crossbar = tip - away * 3.0;
             p.line_segment(
                 [pos2(cx - 5.5, crossbar), pos2(cx + 5.5, crossbar)],
                 Stroke::new(1.5, color),
@@ -3521,7 +3531,7 @@ fn draw_execution_marks(
 
         let mut end = tail;
         if room && (m.style.signal_labels || m.style.quantity) {
-            end += side * 4.0;
+            end += away * 4.0;
             let signal = m.style.signal_labels.then(|| f.signal().to_owned());
             let quantity = m.style.quantity.then(|| {
                 let sign = if f.qty > 0.0 { '+' } else { '-' };
@@ -3531,12 +3541,12 @@ fn draw_execution_marks(
                 // In the arrow's colour, as on TradingView.
                 let galley = p.layout_no_wrap(text, font.clone(), color);
                 let size = galley.size();
-                let top = if buy { end } else { end - size.y };
+                let top = if away > 0.0 { end } else { end - size.y };
                 let bounds = Rect::from_min_size(pos2(cx - size.x / 2.0, top), size);
                 if bounds.intersects(rect) {
                     p.galley(bounds.min, galley, color);
                 }
-                end += side * size.y;
+                end += away * size.y;
             }
         }
         // Stacking offsets include the arrow even when both text rows are hidden.
@@ -3778,7 +3788,7 @@ fn draw_target_band(p: &Painter, chart: &Chart, y: &YMap, x: &XMap, first: usize
             k += 1;
             b = band[k].0;
         }
-        let (top, bottom) = (y.y(hi), y.y(lo));
+        let (top, bottom) = y.span(hi, lo);
         let r = Rect::from_x_y_ranges(
             x.x(a as f64) - half..=x.x(b as f64) + half,
             top.min(bottom - 1.0)..=bottom,
@@ -3881,7 +3891,7 @@ fn arrow_length(value: f64, largest: f64, min: f32, max: f32) -> f32 {
 }
 
 fn draw_plot_arrow(p: &Painter, x: f32, bar: &Bar, y: &YMap, len: f32, up: bool, color: Color32) {
-    let (price, dir) = if up { (bar.low, 1.0) } else { (bar.high, -1.0) };
+    let (price, dir) = if up { (bar.low, -y.up()) } else { (bar.high, y.up()) };
     let tip = pos2(x, y.y(price) + 4.0 * dir);
     let head = len.min(7.0);
     let base = tip + vec2(0.0, head * dir);
@@ -3910,8 +3920,8 @@ fn draw_shape(
     let sz = spec.size;
     let gap = 4.0;
     let (cy, below) = match spec.location {
-        Location::AboveBar => (y.y(b.high) - gap - sz / 2.0, false),
-        Location::BelowBar => (y.y(b.low) + gap + sz / 2.0, true),
+        Location::AboveBar => (y.y(b.high) + y.up() * (gap + sz / 2.0), y.invert),
+        Location::BelowBar => (y.y(b.low) - y.up() * (gap + sz / 2.0), !y.invert),
         Location::Top => (rect.top() + gap + sz / 2.0, false),
         Location::Bottom => (rect.bottom() - gap - sz / 2.0, true),
         Location::Absolute => (y.y(v), false),

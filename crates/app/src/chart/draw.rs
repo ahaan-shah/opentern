@@ -2371,7 +2371,7 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
                 let look = profile_look(&d.style);
                 let width = ((x1 - x0) * 0.3).max(40.0);
                 super::profile::paint_profile(p, &prof, &look, &g.y, x0, width, false, (x0, x1));
-                let (top, bot) = (g.y.y(prof.lo + prof.step * prof.rows() as f64), g.y.y(prof.lo));
+                let (top, bot) = g.y.span(prof.lo + prof.step * prof.rows() as f64, prof.lo);
                 let frame = Rect::from_x_y_ranges(x0..=x1, top..=bot);
                 p.rect_stroke(
                     frame,
@@ -2914,7 +2914,7 @@ pub fn hit(d: &Drawing, g: &Geo, p: Pos2) -> Option<Part> {
         ArrowUp | ArrowDown if !pts.is_empty() => pts[0].distance(p) <= 16.0,
         AnchoredVwap => vwap_points(d, g).windows(2).any(|w| near_seg(w[0], w[1])),
         FixedRangeVolumeProfile | AnchoredVolumeProfile => range_profile(d, g).is_some_and(|(prof, x0, x1)| {
-            let (top, bot) = (g.y.y(prof.lo + prof.step * prof.rows() as f64), g.y.y(prof.lo));
+            let (top, bot) = g.y.span(prof.lo + prof.step * prof.rows() as f64, prof.lo);
             p.x >= x0 && p.x <= x1 && p.y >= top && p.y <= bot
         }),
         _ => false,

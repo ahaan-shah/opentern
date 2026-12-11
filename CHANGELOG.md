@@ -13,6 +13,7 @@
 
 ### Fixed
 - **Typing fast to open symbol search keeps every letter.** When Opentern was busy, letters typed at once opened search with only the last one, and an arrow or Backspace typed with them still moved the chart or deleted a drawing. Now it all goes into the search (or the interval, or the indicator search after "/"). From issue #79.
+- **The screener, scripts reading other symbols and symbol maths** could miss a bar or two the exchange filled in late, until they asked again. From issue #81.
 - **Starting at login with a workspace folder of its own** works when the folder ends in a backslash on Windows (a drive like `D:\`), or was given as a relative path (`--data-dir ws`) on any system. From issue #79.
 
 ## 0.3.20 (2026-12-10)

@@ -118,8 +118,9 @@ impl Updater {
         }
         self.next = Some(clock + EVERY);
         // Never over an update already found, under way, finished or waiting
-        // to be tried again.
-        if self.phase == Phase::Idle {
+        // to be tried again. A manual check's answer (up to date, or why it
+        // couldn't check) doesn't stop the next one.
+        if matches!(self.phase, Phase::Idle | Phase::UpToDate | Phase::Failed(_)) {
             self.check(ctx, false);
         }
     }

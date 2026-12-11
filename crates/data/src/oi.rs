@@ -32,6 +32,8 @@ const POLL: Duration = Duration::from_secs(30);
 const TOP_UP: i64 = 5_000;
 /// Windows asked for at once.
 const AT_ONCE: usize = 8;
+/// 1 Jan 2020 UTC: before Bybit's open interest history starts.
+const BYBIT_FROM: i64 = 1_577_836_800_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Venue {
@@ -233,7 +235,10 @@ impl OpenInterest {
             Venue::Binance => now - 30 * DAY + 3_600_000,
             // "The latest 1,440 data entries."
             Venue::Okx => now - 1_439 * period,
-            _ => 0,
+            // Back to 2020 (BTCUSDT's starts 5 Aug 2020): nothing earlier
+            // to page through.
+            Venue::Bybit => BYBIT_FROM,
+            Venue::Hyperliquid => 0,
         }
     }
 
@@ -473,11 +478,24 @@ pub(crate) fn observe(had: &Bar, b: &Bar) -> Bar {
     }
 }
 
-/// `fresh` with each reading taken into the cached bar it falls in.
+/// `fresh` with each reading taken into the cached bar it falls in. The
+/// newest bar is still forming: it keeps the highs and lows read live
+/// while it was followed, which its history (two samples) can't show.
 pub(crate) fn observe_all(cached: &[Bar], fresh: Vec<Bar>) -> Vec<Bar> {
+    let n = fresh.len();
     fresh
         .into_iter()
-        .map(|b| match cached.binary_search_by_key(&b.time, |x| x.time) {
+        .enumerate()
+        .map(|(k, b)| match cached.binary_search_by_key(&b.time, |x| x.time) {
+            Ok(i) if k + 1 == n => {
+                let had = &cached[i];
+                let b = observe(had, &b);
+                Bar {
+                    high: b.high.max(had.high),
+                    low: b.low.min(had.low),
+                    ..b
+                }
+            }
             Ok(i) => observe(&cached[i], &b),
             Err(_) => b,
         })
@@ -521,6 +539,26 @@ mod tests {
         assert_eq!(observe(&had, &hist), hist);
         let merged = observe_all(&[had], vec![flat(60, 13.0), flat(120, 7.0)]);
         assert_eq!((merged[0].open, merged[0].close, merged[1].open), (10.0, 13.0, 7.0));
+        // The forming bar from history (sampled open, closing now) keeps
+        // the extremes read live; an older one from history replaces it.
+        let older = Bar { time: 0, ..had };
+        let forming = Bar {
+            open: 10.1,
+            high: 10.4,
+            low: 10.1,
+            close: 10.4,
+            ..had
+        };
+        let merged = observe_all(&[older, had], vec![Bar { high: 10.6, ..older }, forming]);
+        assert_eq!((merged[0].high, merged[0].low), (10.6, 9.5));
+        let f = merged[1];
+        assert_eq!((f.open, f.high, f.low, f.close), (10.1, 11.0, 9.5, 10.4));
+    }
+
+    #[test]
+    fn bybit_history_starts_in_2020() {
+        let oi = OpenInterest::for_symbol(&Symbol::bare("BYBIT:BTCUSDT.P_OI")).expect("an OI symbol");
+        assert_eq!(oi.earliest(DAY, provider::now_ms()), BYBIT_FROM);
     }
 
     #[test]

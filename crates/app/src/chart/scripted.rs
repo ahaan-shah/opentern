@@ -316,10 +316,10 @@ fn paint_label(p: &Painter, m: &Map, l: &Label) {
     let y = match &*l.yloc {
         "abovebar" => m
             .bar(l.x, l.xloc)
-            .map(|b| m.y.y(b.high) - 6.0 - if shape { marker / 2.0 } else { 0.0 }),
+            .map(|b| m.y.y(b.high) + m.y.up() * (6.0 + if shape { marker / 2.0 } else { 0.0 })),
         "belowbar" => m
             .bar(l.x, l.xloc)
-            .map(|b| m.y.y(b.low) + 6.0 + if shape { marker / 2.0 } else { 0.0 }),
+            .map(|b| m.y.y(b.low) - m.y.up() * (6.0 + if shape { marker / 2.0 } else { 0.0 })),
         _ => Some(m.y.y(l.y)),
     };
     let Some(y) = y.filter(|y| y.is_finite()) else { return };
@@ -330,8 +330,11 @@ fn paint_label(p: &Painter, m: &Map, l: &Label) {
             paint_marker(p, style, at, marker, bg);
         }
         if !l.text.is_empty() {
-            // Text sits away from the bar for markers above or below it.
-            let below = l.yloc.as_ref() == "belowbar" || matches!(style, "triangleup" | "arrowup");
+            // Text sits away from the bar for markers above or below it
+            // (the other way round on an inverted scale).
+            let at_bar = matches!(l.yloc.as_ref(), "abovebar" | "belowbar");
+            let below =
+                (l.yloc.as_ref() == "belowbar" || matches!(style, "triangleup" | "arrowup")) != (at_bar && m.y.invert);
             let g = p.layout(l.text.to_string(), theme::medium(size), fg, 400.0);
             let off = if shape { marker / 2.0 + 3.0 } else { 0.0 };
             let pos = if !shape {

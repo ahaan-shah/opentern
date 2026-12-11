@@ -79,10 +79,7 @@ pub fn paint_profile(
     }
     let mut mesh = Mesh::default();
     for i in 0..prof.rows() {
-        let (y0, y1) = (
-            y.y(prof.lo + (i + 1) as f64 * prof.step),
-            y.y(prof.lo + i as f64 * prof.step),
-        );
+        let (y0, y1) = y.span(prof.lo + (i + 1) as f64 * prof.step, prof.lo + i as f64 * prof.step);
         // A pixel between rows when they're tall enough to show it.
         let (top, bot) = if y1 - y0 > 3.0 { (y0 + 0.5, y1 - 0.5) } else { (y0, y1) };
         let in_va = i >= prof.val && i <= prof.vah;
