@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **Kraken's Nano is the same coin as XNO elsewhere.** Kraken lists Nano as NANO (NANOUSD) while Binance and the rest call it XNO, so a Binance XNO pair that stopped trading didn't carry on to Kraken's, and the crypto overview never picked Kraken's pair for it. A Kraken XBT pair that stopped trading now finds Bitcoin elsewhere too.
+
 ## 0.3.21 (2026-12-11)
 
 Open interest tickers for every perpetual, an upside-down price scale, Shift and Ctrl while drawing, and update checks every 6 hours while Opentern stays open.
