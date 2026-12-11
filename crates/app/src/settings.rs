@@ -1210,7 +1210,26 @@ impl App {
     fn shortcuts_page(&mut self, ui: &mut Ui, t: &Theme, recording: &mut Option<Action>) {
         use crate::chart::draw::Tool;
         // The next chord goes to the row that's waiting for it.
-        if let Some(a) = *recording {
+        // A hold key is a modifier pressed on its own: Ctrl, Alt or Shift.
+        if let Some(Action::Hold(h)) = *recording {
+            ui.ctx().request_repaint();
+            let (mods, events) = ui.input(|i| (i.modifiers, i.events.clone()));
+            let mut new = crate::keys::Mod::only(mods).map(Some);
+            for e in events {
+                if let egui::Event::Key { key, pressed: true, .. } = e {
+                    match key {
+                        egui::Key::Escape => *recording = None,
+                        egui::Key::Delete | egui::Key::Backspace => new = Some(None),
+                        _ => {}
+                    }
+                }
+            }
+            if let Some(m) = new {
+                self.keys.set_hold(h, m);
+                self.keys.save(&mut self.store);
+                *recording = None;
+            }
+        } else if let Some(a) = *recording {
             ui.ctx().request_repaint();
             let events = ui.input(|i| i.events.clone());
             for e in events {
@@ -1292,6 +1311,14 @@ impl App {
         ui.add_space(18.0);
         crate::dialogs::section(ui, t, tr("Drawing tools"));
         shortcut_row(ui, t, Some(Tool::Cross.icon()), tr(Tool::Cross.name()), "Esc");
+        clicked |= self.shortcut_edit_row(ui, t, Some(ph::MAGNET), Action::Magnet, recording);
+        for h in crate::keys::Hold::ALL {
+            let icon = match h {
+                crate::keys::Hold::Magnet => ph::MAGNET,
+                crate::keys::Hold::Straight => Tool::TrendLine.icon(),
+            };
+            clicked |= self.shortcut_edit_row(ui, t, Some(icon), Action::Hold(h), recording);
+        }
         for tool in Tool::ALL.into_iter().filter(|t| *t != Tool::Cross) {
             clicked |= self.shortcut_edit_row(ui, t, Some(tool.icon()), Action::Tool(tool), recording);
         }

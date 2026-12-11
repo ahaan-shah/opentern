@@ -2803,6 +2803,12 @@ msgstr "历史 {0}"
 msgid "History|alerts"
 msgstr "历史"
 
+msgid "Hold for magnet"
+msgstr "按住：磁铁"
+
+msgid "Hold for straight lines"
+msgstr "按住：直线"
+
 msgid "Holi"
 msgstr "洒红节"
 
@@ -3015,6 +3021,12 @@ msgstr "周期"
 
 msgid "Intervals"
 msgstr "周期"
+
+msgid "Invert"
+msgstr "反转"
+
+msgid "Invert scale"
+msgstr "反转刻度"
 
 msgid "It can look up market holidays, dividends, splits and earnings, and read the order book."
 msgstr "它可以查询市场假日、分红、拆股和财报，并读取订单簿。"
@@ -3545,6 +3557,9 @@ msgstr "已创建指数 {0}"
 #, message
 msgid "Made {name}."
 msgstr "已创建 {name}。"
+
+msgid "Magnet mode"
+msgstr "磁铁模式"
 
 msgid "Magnet mode: snap to open, high, low, close"
 msgstr "磁铁模式：吸附到开、高、低、收"

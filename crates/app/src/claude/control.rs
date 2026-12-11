@@ -564,6 +564,9 @@ impl App {
                 {
                     p.scale.auto = v;
                 }
+                if let Some(v) = flag(a, "invert") {
+                    self.chart.invert = v;
+                }
                 if let Some(v) = flag(a, "price_only") {
                     let mut s = self.chart.style.clone();
                     s.price_only = v;
@@ -571,7 +574,7 @@ impl App {
                 }
                 self.chart.touch();
                 text(format!(
-                    "Scale: {}{}{}.",
+                    "Scale: {}{}{}{}.",
                     if self.chart.log {
                         "log"
                     } else if self.chart.percent {
@@ -588,7 +591,8 @@ impl App {
                         ", price chart only"
                     } else {
                         ""
-                    }
+                    },
+                    if self.chart.invert { ", inverted" } else { "" }
                 ))
             }
             "layout" => {

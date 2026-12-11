@@ -415,6 +415,92 @@ mod tests {
         assert_eq!(d.app.panics, 0);
     }
 
+    /// Issue #80, as on TradingView: Shift locks a line flat or upright
+    /// while drawing, and moves a drawing straight; Ctrl flips the magnet
+    /// for the moment.
+    #[test]
+    fn shift_draws_straight_and_ctrl_flips_the_magnet() {
+        let mut d = Driver::new("straight");
+        d.pick(Tool::TrendLine);
+        d.mods = Modifiers::SHIFT;
+        d.click(d.at(0.3, 0.5));
+        d.click(d.at(0.6, 0.53));
+        let flat = d.app.chart.drawings[0].clone();
+        assert_eq!(flat.pts[0].p, flat.pts[1].p, "flat");
+        assert_ne!(flat.pts[0].t, flat.pts[1].t);
+        d.click(d.at(0.4, 0.8));
+        d.click(d.at(0.405, 0.3));
+        let up = d.app.chart.drawings[1].clone();
+        assert_eq!(up.pts[0].t, up.pts[1].t, "upright");
+        assert_ne!(up.pts[0].p, up.pts[1].p);
+        d.mods = Modifiers::NONE;
+        d.key(Key::Escape, Modifiers::NONE);
+        d.app.chart.drawings.truncate(1);
+
+        // Shift-drag the flat line: it moves straight across, no measure.
+        let mid = d.at(0.45, 0.5);
+        d.mods = Modifiers::SHIFT;
+        d.drag(mid, mid + vec2(80.0, 12.0));
+        d.mods = Modifiers::NONE;
+        let moved = d.app.chart.drawings[0].clone();
+        assert!(d.app.chart_ui.draw.measure().is_none(), "moved, not measured");
+        assert_ne!(moved.pts[0].t, flat.pts[0].t, "moved in time");
+        assert_eq!(moved.pts[0].p, flat.pts[0].p, "not in price");
+        // A Shift-drag on an empty spot still measures.
+        d.mods = Modifiers::SHIFT;
+        d.drag(d.at(0.2, 0.15), d.at(0.3, 0.2));
+        d.mods = Modifiers::NONE;
+        assert!(d.app.chart_ui.draw.measure().is_some(), "measured");
+        d.key(Key::Escape, Modifiers::NONE);
+
+        // Horizontal lines down the chart: how many land on a bar's
+        // open, high, low or close.
+        let snapped = |d: &mut Driver, mods: Modifiers, magnet: bool| {
+            d.app.chart.drawings.clear();
+            d.app.layout.magnet = magnet;
+            d.pick(Tool::HorizontalLine);
+            d.mods = mods;
+            for k in 0..40 {
+                d.click(d.at(0.5, 0.05 + k as f32 * 0.0225));
+            }
+            d.mods = Modifiers::NONE;
+            d.key(Key::Escape, Modifiers::NONE);
+            let bars = &d.app.chart.bars;
+            d.app
+                .chart
+                .drawings
+                .iter()
+                .filter(|l| {
+                    bars.iter()
+                        .find(|b| b.time == l.pts[0].t)
+                        .is_some_and(|b| [b.open, b.high, b.low, b.close].contains(&l.pts[0].p))
+                })
+                .count()
+        };
+        assert_eq!(snapped(&mut d, Modifiers::NONE, false), 0, "no magnet");
+        assert!(snapped(&mut d, Modifiers::COMMAND, false) > 0, "Ctrl turns it on");
+        assert!(snapped(&mut d, Modifiers::NONE, true) > 0, "magnet on");
+        assert_eq!(snapped(&mut d, Modifiers::COMMAND, true), 0, "Ctrl turns it off");
+
+        // Other keys, set in Settings: Alt for straight lines.
+        d.app
+            .keys
+            .set_hold(crate::keys::Hold::Straight, Some(crate::keys::Mod::Alt));
+        d.app.chart.drawings.clear();
+        d.pick(Tool::TrendLine);
+        d.mods = Modifiers::SHIFT;
+        d.click(d.at(0.3, 0.5));
+        d.click(d.at(0.6, 0.53));
+        d.mods = Modifiers::ALT;
+        d.click(d.at(0.3, 0.5));
+        d.click(d.at(0.6, 0.53));
+        d.mods = Modifiers::NONE;
+        let l = &d.app.chart.drawings;
+        assert_ne!(l[0].pts[0].p, l[0].pts[1].p, "Shift does nothing now");
+        assert_eq!(l[1].pts[0].p, l[1].pts[1].p, "Alt does");
+        assert_eq!(d.app.panics, 0);
+    }
+
     #[test]
     fn the_plus_by_the_price_scale_adds_a_line_or_an_alert() {
         let mut d = Driver::new("price-plus");

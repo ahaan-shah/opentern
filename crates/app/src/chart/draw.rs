@@ -395,6 +395,21 @@ impl Tool {
         }
     }
 
+    /// The point a line's point `k` is straightened against (held Shift
+    /// locks it to steps of 45° from there): its neighbour along the
+    /// line. Only tools whose points are joined by lines; a channel's and
+    /// a flat top's third point sets a width, not a line.
+    pub fn straight_from(self, k: usize) -> Option<usize> {
+        use Tool::*;
+        let joined = match self {
+            TrendLine | Ray | ExtendedLine | Arrow | FibRetracement | FibExtension | Path | Triangle | Abcd | Xabcd
+            | HeadShoulders | ElliottImpulse | ElliottCorrection | ElliottTriangle => true,
+            ParallelChannel | FlatTopBottom => k < 2,
+            _ => false,
+        };
+        joined.then(|| if k == 0 { 1 } else { k - 1 })
+    }
+
     /// Tools with a second colour on their bar: a fill, or (positions,
     /// volume profiles) the colour of their other side.
     pub fn two_colors(self) -> bool {
@@ -3153,6 +3168,7 @@ mod tests {
                 lo: 0.0,
                 hi: 10.0,
                 log: false,
+                invert: false,
             },
             rect: Rect::from_min_max(pos2(0.0, 0.0), pos2(1000.0, 100.0)),
             decimals: 2,

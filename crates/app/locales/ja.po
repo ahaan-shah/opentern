@@ -2803,6 +2803,12 @@ msgstr "履歴 {0}"
 msgid "History|alerts"
 msgstr "履歴"
 
+msgid "Hold for magnet"
+msgstr "押している間: マグネット"
+
+msgid "Hold for straight lines"
+msgstr "押している間: 直線"
+
 msgid "Holi"
 msgstr "ホーリー"
 
@@ -3015,6 +3021,12 @@ msgstr "時間足"
 
 msgid "Intervals"
 msgstr "時間足"
+
+msgid "Invert"
+msgstr "反転"
+
+msgid "Invert scale"
+msgstr "スケールを反転"
 
 msgid "It can look up market holidays, dividends, splits and earnings, and read the order book."
 msgstr "市場の休日、配当、株式分割、決算を調べ、板を読めます。"
@@ -3545,6 +3557,9 @@ msgstr "指数{0}を作成しました"
 #, message
 msgid "Made {name}."
 msgstr "{name}を作成しました。"
+
+msgid "Magnet mode"
+msgstr "マグネット"
 
 msgid "Magnet mode: snap to open, high, low, close"
 msgstr "マグネット: 始値、高値、安値、終値に吸着"

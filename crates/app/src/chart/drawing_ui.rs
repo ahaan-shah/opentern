@@ -8,7 +8,10 @@ use egui::{Pos2, Rect, Response, Ui};
 /// The drawing toolbar's state, as the chart needs it this frame.
 pub struct Tools<'a> {
     pub tool: Tool,
+    /// The magnet, with its held key taken into account.
     pub magnet: bool,
+    /// The straight-lines key is held (`keys::Hold::Straight`).
+    pub straight: bool,
     pub lock_all: bool,
     pub hide_all: bool,
     /// The style a new drawing of this tool starts with.
@@ -31,6 +34,8 @@ pub struct DrawUi {
     placing: Option<Drawing>,
     clicks: usize,
     drag: Option<(u64, Part, Anchor)>,
+    /// Where the drag began, for moving a drawing straight.
+    drag_start: Option<Anchor>,
     /// For screenshots: a drawing shown as if moved by its body, with no
     /// drag under way; the next press anywhere on the chart lets it go.
     held: Option<u64>,
@@ -186,7 +191,19 @@ pub fn handle(
     let tool_measure = tools.tool == Tool::Measure;
     let shift = ui.input(|i| i.modifiers.shift);
     let active = du.measure.is_some_and(|m| !m.done);
-    if tool_measure || (tools.tool == Tool::Cross && (shift || active)) {
+    // Shift-dragging a drawing moves it straight (when Shift is that key),
+    // as on TradingView; anywhere else it measures.
+    let on_drawing = |p: Pos2| {
+        let g = geo(chart, x, y, rect);
+        !tools.hide_all
+            && chart
+                .drawings
+                .iter()
+                .any(|d| d.shows_on(chart.tf) && !d.locked && draw::hit(d, &g, p).is_some())
+    };
+    let moving =
+        du.drag.is_some() || (tools.straight && !active && resp.drag_started() && origin.is_some_and(on_drawing));
+    if !moving && (tool_measure || (tools.tool == Tool::Cross && (shift || active))) {
         if let (Some(m), Some(p)) = (du.measure.as_mut(), pointer)
             && !m.done
         {
@@ -287,6 +304,13 @@ pub fn handle(
         // Follow the pointer with the point being placed.
         if let (Some(p), Some(d)) = (pointer, du.placing.as_mut()) {
             let a = anchor_at_raw(chart, x, y, rect, p, tools.magnet);
+            let a = aim(
+                d,
+                d.pts.len().saturating_sub(1),
+                a,
+                tools.straight,
+                &geo(chart, x, y, rect),
+            );
             if let Some(last) = d.pts.last_mut() {
                 *last = a;
             }
@@ -315,6 +339,13 @@ pub fn handle(
                     }
                 }
                 Some(d) => {
+                    let a = aim(
+                        d,
+                        d.pts.len().saturating_sub(1),
+                        a,
+                        tools.straight,
+                        &geo(chart, x, y, rect),
+                    );
                     // A drag that ends where it started is just a click.
                     let same = d.pts.len() >= 2 && d.pts[d.pts.len() - 2] == a;
                     if !(resp.drag_stopped() && same) {
@@ -426,13 +457,35 @@ pub fn handle(
             du.select(Some(id));
         }
         du.drag = Some((id, part, from));
+        du.drag_start = Some(from);
     }
     if let Some((id, part, from)) = du.drag {
         if resp.dragged()
             && let Some(p) = press
         {
             // Whole drawings move freely; points snap with the magnet.
-            let to = anchor_at_raw(chart, x, y, rect, p, tools.magnet && part != Part::Body);
+            let mut to = anchor_at_raw(chart, x, y, rect, p, tools.magnet && part != Part::Body);
+            if tools.straight {
+                let g = geo(chart, x, y, rect);
+                match part {
+                    // Straight across or straight up and down from where it began.
+                    Part::Body => {
+                        if let Some(s) = du.drag_start {
+                            let d = p - g.pos(s);
+                            if d.x.abs() >= d.y.abs() {
+                                to.p = s.p;
+                            } else {
+                                to.t = s.t;
+                            }
+                        }
+                    }
+                    Part::Point(k) => {
+                        if let Some(d) = chart.drawings.iter().find(|d| d.id == id) {
+                            to = aim(d, k, to, true, &g);
+                        }
+                    }
+                }
+            }
             let movers = if du.group_drag { du.all_selected() } else { vec![id] };
             let mut list = std::mem::take(&mut chart.drawings);
             {
@@ -452,11 +505,41 @@ pub fn handle(
         }
         if resp.drag_stopped() {
             du.drag = None;
+            du.drag_start = None;
             du.group_drag = false;
         }
         return true;
     }
     false
+}
+
+/// Point `k` of `d` at `a`, locked to a step of 45° from its neighbour
+/// along the line when `straight` (and the tool draws lines).
+fn aim(d: &Drawing, k: usize, a: Anchor, straight: bool, g: &Geo) -> Anchor {
+    match d.tool.straight_from(k).and_then(|j| d.pts.get(j)) {
+        Some(&from) if straight && k < d.pts.len() => straighten(g, from, a),
+        _ => a,
+    }
+}
+
+/// `a` moved onto the nearest line from `from` at a step of 45° on screen:
+/// flat (the same price), upright (the same time) or diagonal.
+fn straighten(g: &Geo, from: Anchor, a: Anchor) -> Anchor {
+    let (o, p) = (g.pos(from), g.pos(a));
+    let d = p - o;
+    if d.length() < 1.0 {
+        return a;
+    }
+    let step = std::f32::consts::FRAC_PI_4;
+    let k = (d.y.atan2(d.x) / step).round();
+    match (k as i32).rem_euclid(4) {
+        0 => Anchor { t: a.t, p: from.p },
+        2 => Anchor { t: from.t, p: a.p },
+        _ => {
+            let u = egui::vec2((k * step).cos(), (k * step).sin());
+            g.anchor(o + u * d.dot(u))
+        }
+    }
 }
 
 fn anchor_at_raw(chart: &Chart, x: XMap, y: YMap, rect: Rect, p: Pos2, magnet: bool) -> Anchor {
@@ -530,5 +613,63 @@ pub fn paint_measure(painter: &egui::Painter, chart: &Chart, du: &DrawUi, x: XMa
         let g = geo(chart, x, y, rect);
         let p = painter.with_clip_rect(rect);
         draw::paint_measure(&p, &chart.symbol, &chart.bars, &g, m.a, m.b);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::chart::draw::TimeMap;
+    use egui::pos2;
+    use opentern_core::Bar;
+
+    /// Straight lines: flat, upright, or 45° on screen, whichever is nearest.
+    #[test]
+    fn straighten_picks_the_nearest_step_of_45_degrees() {
+        let h = 3_600_000;
+        let bars: Vec<Bar> = (0..10)
+            .map(|i| Bar {
+                time: i * h,
+                open: 1.0,
+                high: 2.0,
+                low: 0.5,
+                close: 1.5,
+                quote_volume: None,
+                volume: 1.0,
+            })
+            .collect();
+        // A bar every 10 points across, a point of price per point up.
+        let g = Geo {
+            tm: TimeMap {
+                bars: &bars,
+                step: h,
+                x: XMap {
+                    right: 100.0,
+                    right_index: 10.0,
+                    bar_w: 10.0,
+                },
+            },
+            y: YMap {
+                top: 0.0,
+                bottom: 100.0,
+                lo: 0.0,
+                hi: 100.0,
+                log: false,
+                invert: false,
+            },
+            rect: Rect::from_min_max(pos2(0.0, 0.0), pos2(100.0, 100.0)),
+            decimals: 2,
+        };
+        let from = Anchor { t: 2 * h, p: 50.0 };
+        let near = |x: f32, y: f32| straighten(&g, from, g.anchor(pos2(x, y)));
+        assert_eq!(near(70.0, 46.0), Anchor { t: 7 * h, p: 50.0 }, "flat");
+        assert_eq!(near(23.0, 10.0).t, 2 * h, "upright");
+        // Up and to the right at 45°: as many points up as across.
+        let a = near(52.0, 18.0);
+        assert_eq!(a.t, 5 * h);
+        assert!((a.p - 81.0).abs() < 1.0, "{a:?}");
+        let b = near(-8.0, 79.0);
+        assert_eq!(b.t, -h, "down and to the left, past the first bar");
+        assert!((b.p - 20.0).abs() < 2.0, "{b:?}");
     }
 }
