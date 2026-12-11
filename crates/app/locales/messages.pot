@@ -2803,10 +2803,10 @@ msgstr ""
 msgid "History|alerts"
 msgstr ""
 
-msgid "Hold for straight lines"
+msgid "Hold for magnet"
 msgstr ""
 
-msgid "Hold to flip the magnet"
+msgid "Hold for straight lines"
 msgstr ""
 
 msgid "Holi"

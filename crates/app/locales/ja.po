@@ -2803,11 +2803,11 @@ msgstr "履歴 {0}"
 msgid "History|alerts"
 msgstr "履歴"
 
+msgid "Hold for magnet"
+msgstr "押している間: マグネット"
+
 msgid "Hold for straight lines"
 msgstr "押している間: 直線"
-
-msgid "Hold to flip the magnet"
-msgstr "押している間: マグネットを切り替え"
 
 msgid "Holi"
 msgstr "ホーリー"

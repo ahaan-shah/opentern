@@ -631,7 +631,7 @@ What's new reopens it. Still: `whatsnew`.
   (`Keymap::action`). Rows have no gaps (lines sit midway); their rule stops at a
   gutter on the right holding the pencil and, once changed, a reset.
 - **Held keys while drawing** (Dec 2026, issue #80, as on TradingView): `keys::Hold`
-  (`Magnet`, default Ctrl/Cmd; `Straight`, default Shift), each a single modifier
+  (`Magnet`, "Hold for magnet", default Ctrl/Cmd; `Straight`, default Shift), each a single modifier
   (`keys::Mod`) kept with the chords as `hold:magnet` / `hold:straight`. The sheet lists
   them under Drawing tools as `Action::Hold` rows (never chords; a pencil waits for one
   modifier alone; Delete takes it off; two on one key get the "!"). `shell.rs` folds

@@ -227,7 +227,7 @@ impl Action {
             Action::MaximizeChart => nt!("Maximize chart, or show all"),
             Action::Magnet => nt!("Magnet mode"),
             Action::Tool(t) => t.name(),
-            Action::Hold(Hold::Magnet) => nt!("Hold to flip the magnet"),
+            Action::Hold(Hold::Magnet) => nt!("Hold for magnet"),
             Action::Hold(Hold::Straight) => nt!("Hold for straight lines"),
         }
     }

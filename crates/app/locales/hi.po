@@ -2803,11 +2803,11 @@ msgstr "इतिहास {0}"
 msgid "History|alerts"
 msgstr "इतिहास"
 
+msgid "Hold for magnet"
+msgstr "दबाए रखें: मैग्नेट"
+
 msgid "Hold for straight lines"
 msgstr "दबाए रखें: सीधी रेखाएँ"
-
-msgid "Hold to flip the magnet"
-msgstr "दबाए रखें: मैग्नेट चालू/बंद"
 
 msgid "Holi"
 msgstr "होली"

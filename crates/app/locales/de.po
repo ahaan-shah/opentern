@@ -2803,11 +2803,11 @@ msgstr "Verlauf {0}"
 msgid "History|alerts"
 msgstr "Verlauf"
 
+msgid "Hold for magnet"
+msgstr "Halten: Magnet"
+
 msgid "Hold for straight lines"
 msgstr "Halten: gerade Linien"
-
-msgid "Hold to flip the magnet"
-msgstr "Halten: Magnet umschalten"
 
 msgid "Holi"
 msgstr ""

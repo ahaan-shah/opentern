@@ -2803,11 +2803,11 @@ msgstr "Historial {0}"
 msgid "History|alerts"
 msgstr "Historial"
 
+msgid "Hold for magnet"
+msgstr "Mantener: imán"
+
 msgid "Hold for straight lines"
 msgstr "Mantener: líneas rectas"
-
-msgid "Hold to flip the magnet"
-msgstr "Mantener: alternar el imán"
 
 msgid "Holi"
 msgstr ""

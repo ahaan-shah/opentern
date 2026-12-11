@@ -2803,11 +2803,11 @@ msgstr "历史 {0}"
 msgid "History|alerts"
 msgstr "历史"
 
+msgid "Hold for magnet"
+msgstr "按住：磁铁"
+
 msgid "Hold for straight lines"
 msgstr "按住：直线"
-
-msgid "Hold to flip the magnet"
-msgstr "按住：切换磁铁"
 
 msgid "Holi"
 msgstr "洒红节"

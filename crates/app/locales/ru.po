@@ -2803,11 +2803,11 @@ msgstr "История {0}"
 msgid "History|alerts"
 msgstr "История"
 
+msgid "Hold for magnet"
+msgstr "Удерживать: магнит"
+
 msgid "Hold for straight lines"
 msgstr "Удерживать: прямые линии"
-
-msgid "Hold to flip the magnet"
-msgstr "Удерживать: переключить магнит"
 
 msgid "Holi"
 msgstr "Холи"
