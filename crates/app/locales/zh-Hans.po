@@ -337,6 +337,9 @@ msgstr "添加价位"
 msgid "Add section"
 msgstr "添加分组"
 
+msgid "Add symbol"
+msgstr "添加品种"
+
 msgid "Add to chart"
 msgstr "添加到图表"
 
