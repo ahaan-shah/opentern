@@ -1184,6 +1184,19 @@ pub(crate) fn excluded(symbol: &str, name: &str, price: f64) -> bool {
         || (price > 0.97 && price < 1.03 && n.contains("dollar"))
 }
 
+/// A coin's usual ticker for an exchange's own code: Kraken lists Bitcoin
+/// as XBT, Dogecoin as XDG and Nano as NANO, which Binance and the rest
+/// call XNO.
+pub(crate) fn coin_ticker(code: &str) -> String {
+    let code = code.trim().to_ascii_uppercase();
+    match code.as_str() {
+        "XBT" => "BTC".into(),
+        "XDG" => "DOGE".into(),
+        "NANO" => "XNO".into(),
+        _ => code,
+    }
+}
+
 /// The pair to chart a coin on: Binance's USDT pair first, then the other
 /// exchanges'; from the symbol lists search keeps.
 pub(crate) fn crypto_pairs(known: &[Symbol]) -> HashMap<String, Symbol> {
@@ -1214,12 +1227,7 @@ pub(crate) fn crypto_pairs(known: &[Symbol]) -> HashMap<String, Symbol> {
         if !matches!(quote.trim(), "USDT" | "USD" | "USDC") {
             continue;
         }
-        let base = match base.trim() {
-            "XBT" => "BTC",
-            "XDG" => "DOGE",
-            b => b,
-        }
-        .to_ascii_uppercase();
+        let base = coin_ticker(base);
         let better = out.get(&base).is_none_or(|o| rank(s) < rank(o));
         if better {
             out.insert(base, s.clone());
@@ -1852,11 +1860,15 @@ mod tests {
             sym("BINANCE:BTCUSDT", "BTC / USDT", "USDT"),
             sym("COINBASE:NEWUSD", "NEW / USD", "USD"),
             sym("BINANCE:ETHBTC", "ETH / BTC", "BTC"),
+            sym("KRAKEN:NANOUSD", "NANO / USD", "USD"),
         ];
         let p = crypto_pairs(&known);
         assert_eq!(p["BTC"].id, "BINANCE:BTCUSDT");
         assert_eq!(p["NEW"].id, "COINBASE:NEWUSD");
         assert!(!p.contains_key("ETH"));
+        // Kraken's NANO is the coin Binance and the rest list as XNO.
+        assert_eq!(p["XNO"].id, "KRAKEN:NANOUSD");
+        assert!(!p.contains_key("NANO"));
     }
 
     #[test]

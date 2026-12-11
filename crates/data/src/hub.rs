@@ -781,8 +781,8 @@ pub fn successor(known: &[Symbol], sym: &Symbol) -> Option<Symbol> {
         return None;
     }
     let base = match sym.description.split_once(" / ") {
-        Some((b, _)) => b.trim().to_ascii_uppercase(),
-        None => crate::provider::split_pair(sym.ticker())?.0.to_ascii_uppercase(),
+        Some((b, _)) => crate::overview::coin_ticker(b),
+        None => crate::overview::coin_ticker(crate::provider::split_pair(sym.ticker())?.0),
     };
     crate::overview::crypto_pairs(known).remove(&base)
 }
@@ -2692,6 +2692,21 @@ mod tests {
         let mut stock = pair("BINANCE:XMRUSDT");
         stock.kind = opentern_core::AssetKind::Stock;
         assert_eq!(successor(&known, &stock), None);
+    }
+
+    /// Kraken lists Nano as NANO and Bitcoin as XBT: the same coins as
+    /// Binance's XNO and BTC, both ways.
+    #[test]
+    fn a_delisted_pair_finds_the_coin_under_krakens_code() {
+        let known = vec![pair("BINANCE:BTCUSDT"), pair("KRAKEN:NANOUSD")];
+        assert_eq!(
+            successor(&known, &pair("BINANCE:XNOUSDT")).map(|s| s.id),
+            Some("KRAKEN:NANOUSD".into())
+        );
+        assert_eq!(
+            successor(&known, &pair("KRAKEN:XBTUSD")).map(|s| s.id),
+            Some("BINANCE:BTCUSDT".into())
+        );
     }
 
     /// Real Yahoo: a cache holding pre-split prices (HDFC Bank's 1:1 bonus,
