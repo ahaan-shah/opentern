@@ -271,8 +271,11 @@ macOS runner (30 s; 2 s locally), so `Driver::wait` allows 120 s now.
   an export); the breadth and intrabar-volume built-ins (`docs/indicators.md`).
 - Open interest (`docs/notes/data.md` → Open interest) is unchecked live for
   Binance and OKX (blocked on this network): rerun
-  `open_interest_from_each_exchange` elsewhere. How the GHOST Market State
-  Reader (issue #78) ships is still being decided with the maintainer.
+  `open_interest_from_each_exchange` elsewhere. The GHOST Market State
+  Reader (issue #78, MPL-2.0) isn't in the app yet: thanked 11 Dec 2026, and
+  the issue stays open as its download point until the maintainer decides how
+  it ships. It sums OI across exchanges, so don't bundle it as a built-in
+  without asking (see `docs/notes/data.md` → Open interest).
 - Keyed providers (Alpaca, OANDA, Upstox, IBKR) have never run against a real
   account. NSE 2026 holidays are in (from brokers' copies of NSE's list; check
   against the circular); add 2027's when announced.
