@@ -1907,11 +1907,11 @@ msgstr "Löschen"
 msgid "Delete alert"
 msgstr "Alarm löschen"
 
+msgid "Delete alerts"
+msgstr "Alarme löschen"
+
 msgid "Delete all"
 msgstr "Alle löschen"
-
-msgid "Delete all alerts"
-msgstr "Alle Alarme löschen"
 
 msgid "Delete every alert. This can't be undone."
 msgstr "Löscht jeden Alarm. Das lässt sich nicht rückgängig machen."
@@ -1924,6 +1924,9 @@ msgstr "Endgültig löschen"
 
 msgid "Delete list"
 msgstr "Liste löschen"
+
+msgid "Delete only triggered"
+msgstr "Nur ausgelöste löschen"
 
 msgid "Delete the selected drawing"
 msgstr "Ausgewählte Zeichnung löschen"

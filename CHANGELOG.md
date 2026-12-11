@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **The Alerts panel's bin is a menu.** Delete only triggered clears the alerts that went off and turned themselves off, keeping the rest; Delete all deletes every alert, as the bin did before.
+
 ## 0.3.21 (2026-12-11)
 
 Open interest tickers for every perpetual, an upside-down price scale, Shift and Ctrl while drawing, and update checks every 6 hours while Opentern stays open.

@@ -1907,11 +1907,11 @@ msgstr "Удалить"
 msgid "Delete alert"
 msgstr "Удалить оповещение"
 
+msgid "Delete alerts"
+msgstr "Удалить оповещения"
+
 msgid "Delete all"
 msgstr "Удалить все"
-
-msgid "Delete all alerts"
-msgstr "Удалить все оповещения"
 
 msgid "Delete every alert. This can't be undone."
 msgstr "Удаляет все оповещения. Это нельзя отменить."
@@ -1924,6 +1924,9 @@ msgstr "Удалить навсегда"
 
 msgid "Delete list"
 msgstr "Удалить список"
+
+msgid "Delete only triggered"
+msgstr "Удалить только сработавшие"
 
 msgid "Delete the selected drawing"
 msgstr "Удалить выбранный рисунок"
