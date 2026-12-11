@@ -2330,6 +2330,9 @@ msgstr "Varje urvalsfönster börjar vid första stapeln"
 msgid "Every index (Esc)"
 msgstr "Alla index (Esc)"
 
+msgid "Every perpetual on Binance, Bybit, OKX and Hyperliquid has an open interest ticker, as on TradingView. Search for \"BTC OI\", or add the Open Interest indicator."
+msgstr "Varje perpetual på Binance, Bybit, OKX och Hyperliquid har en ticker för öppet intresse, som på TradingView. Sök efter \"BTC OI\" eller lägg till indikatorn Öppet intresse."
+
 msgid "Every price alert shows as a tag on the scale: click it to edit, drag it to move, Ctrl+Z if it moved by accident. The Alerts panel lists alerts by their message."
 msgstr "Varje prislarm visas som en etikett på skalan: klicka för att ändra, dra för att flytta, Ctrl+Z om det flyttades av misstag. Larmpanelen listar larm efter deras meddelande."
 
@@ -2802,6 +2805,9 @@ msgstr "Historik {0}"
 
 msgid "History|alerts"
 msgstr "Historik"
+
+msgid "Hold Shift for straight lines, and Ctrl (Cmd on a Mac) to flip the magnet for a moment. Change both in Settings → Keyboard shortcuts."
+msgstr "Håll ned Shift för raka linjer och Ctrl (Cmd på Mac) för att växla magneten en stund. Ändra båda i Inställningar → Kortkommandon."
 
 msgid "Hold for magnet"
 msgstr "Håll: magnet"
@@ -4467,6 +4473,9 @@ msgstr "Öppna i din redigerare"
 msgid "Open in your file manager"
 msgstr "Öppna i filhanteraren"
 
+msgid "Open interest"
+msgstr "Öppet intresse"
+
 msgid "Open on the chart"
 msgstr "Öppna i diagrammet"
 
@@ -4530,6 +4539,9 @@ msgstr "Opentern är uppdaterat"
 
 msgid "Opentern isn't allowed to replace itself where it's installed."
 msgstr "Opentern får inte ersätta sig själv där den är installerad."
+
+msgid "Opentern now looks for a new release every 6 hours, not only when it starts."
+msgstr "Opentern letar nu efter en ny version var 6:e timme, inte bara när den startar."
 
 msgid "Opentern {0}"
 msgstr ""
@@ -5903,6 +5915,9 @@ msgstr "Sharpe"
 msgid "Sharpe ratio"
 msgstr "Sharpekvot"
 
+msgid "Shift and Ctrl while drawing"
+msgstr "Shift och Ctrl när du ritar"
+
 msgid "Short"
 msgstr "Kort"
 
@@ -6958,6 +6973,9 @@ msgstr "Slå på för att handla från stegen (bara papper)"
 msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
 msgstr "Slå på förmarknad och eftermarknad i diagraminställningarna. De kommer nu också från Interactive Brokers och Alpaca."
 
+msgid "Turn the price scale upside down from its right-click menu, or with Alt I."
+msgstr "Vänd prisskalan upp och ner från dess högerklicksmeny eller med Alt I."
+
 msgid "Turnover"
 msgstr "Omsättning"
 
@@ -7053,6 +7071,9 @@ msgstr "Uppdatera Antigravity för att se din användning här."
 
 msgid "Update available"
 msgstr "Uppdatering finns"
+
+msgid "Update checks while it's open"
+msgstr "Uppdateringskoll medan den är öppen"
 
 msgid "Update failed"
 msgstr "Uppdateringen misslyckades"

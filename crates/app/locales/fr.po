@@ -2330,6 +2330,9 @@ msgstr "Chaque fenêtre d'échantillon commence à la première barre"
 msgid "Every index (Esc)"
 msgstr "Tous les indices (Échap)"
 
+msgid "Every perpetual on Binance, Bybit, OKX and Hyperliquid has an open interest ticker, as on TradingView. Search for \"BTC OI\", or add the Open Interest indicator."
+msgstr "Chaque perpétuel sur Binance, Bybit, OKX et Hyperliquid a un ticker d'intérêt ouvert, comme sur TradingView. Cherchez « BTC OI » ou ajoutez l'indicateur Intérêt ouvert."
+
 msgid "Every price alert shows as a tag on the scale: click it to edit, drag it to move, Ctrl+Z if it moved by accident. The Alerts panel lists alerts by their message."
 msgstr "Chaque alerte de prix apparaît en étiquette sur l'échelle : cliquez pour la modifier, faites-la glisser pour la déplacer, Ctrl+Z si elle a bougé par erreur. Le panneau Alertes les affiche par leur message."
 
@@ -2802,6 +2805,9 @@ msgstr "Historique {0}"
 
 msgid "History|alerts"
 msgstr "Historique"
+
+msgid "Hold Shift for straight lines, and Ctrl (Cmd on a Mac) to flip the magnet for a moment. Change both in Settings → Keyboard shortcuts."
+msgstr "Maintenez Maj pour des lignes droites, et Ctrl (Cmd sur Mac) pour basculer l'aimant un instant. Modifiez les deux dans Paramètres → Raccourcis clavier."
 
 msgid "Hold for magnet"
 msgstr "Maintenir : aimant"
@@ -4467,6 +4473,9 @@ msgstr "Ouvrir dans votre éditeur"
 msgid "Open in your file manager"
 msgstr "Ouvrir dans le gestionnaire de fichiers"
 
+msgid "Open interest"
+msgstr "Intérêt ouvert"
+
 msgid "Open on the chart"
 msgstr "Ouvrir sur le graphique"
 
@@ -4530,6 +4539,9 @@ msgstr "Opentern est à jour"
 
 msgid "Opentern isn't allowed to replace itself where it's installed."
 msgstr "Opentern n'a pas le droit de se remplacer à l'endroit où il est installé."
+
+msgid "Opentern now looks for a new release every 6 hours, not only when it starts."
+msgstr "Opentern cherche désormais une nouvelle version toutes les 6 heures, pas seulement au démarrage."
 
 msgid "Opentern {0}"
 msgstr ""
@@ -5903,6 +5915,9 @@ msgstr "Sharpe"
 msgid "Sharpe ratio"
 msgstr "Ratio de Sharpe"
 
+msgid "Shift and Ctrl while drawing"
+msgstr "Maj et Ctrl pendant le dessin"
+
 msgid "Short"
 msgstr "Court"
 
@@ -6958,6 +6973,9 @@ msgstr "Activer pour trader depuis l’échelle (fictif uniquement)"
 msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
 msgstr "Activez la pré-ouverture et l'après-clôture dans les paramètres du graphique. Elles viennent aussi d'Interactive Brokers et d'Alpaca."
 
+msgid "Turn the price scale upside down from its right-click menu, or with Alt I."
+msgstr "Retournez l'échelle des prix depuis son menu contextuel, ou avec Alt I."
+
 msgid "Turnover"
 msgstr "Montant échangé"
 
@@ -7053,6 +7071,9 @@ msgstr "Mets à jour Antigravity pour voir ton utilisation ici."
 
 msgid "Update available"
 msgstr "Mise à jour disponible"
+
+msgid "Update checks while it's open"
+msgstr "Mises à jour vérifiées pendant l'utilisation"
 
 msgid "Update failed"
 msgstr "Échec de la mise à jour"

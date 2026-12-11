@@ -2330,6 +2330,9 @@ msgstr "हर इन-सैंपल विंडो पहले बार स
 msgid "Every index (Esc)"
 msgstr "सभी सूचकांक (Esc)"
 
+msgid "Every perpetual on Binance, Bybit, OKX and Hyperliquid has an open interest ticker, as on TradingView. Search for \"BTC OI\", or add the Open Interest indicator."
+msgstr "Binance, Bybit, OKX और Hyperliquid के हर परपेचुअल का अपना ओपन इंटरेस्ट टिकर है, TradingView की तरह। \"BTC OI\" खोजें, या ओपन इंटरेस्ट इंडिकेटर जोड़ें।"
+
 msgid "Every price alert shows as a tag on the scale: click it to edit, drag it to move, Ctrl+Z if it moved by accident. The Alerts panel lists alerts by their message."
 msgstr "हर भाव अलर्ट स्केल पर एक टैग के रूप में दिखता है: बदलने के लिए क्लिक करें, हटाने के लिए खींचें, गलती से हटा हो तो Ctrl+Z। अलर्ट पैनल अलर्ट को उनके संदेश से दिखाता है।"
 
@@ -2802,6 +2805,9 @@ msgstr "इतिहास {0}"
 
 msgid "History|alerts"
 msgstr "इतिहास"
+
+msgid "Hold Shift for straight lines, and Ctrl (Cmd on a Mac) to flip the magnet for a moment. Change both in Settings → Keyboard shortcuts."
+msgstr "सीधी लाइनों के लिए Shift दबाए रखें, और मैग्नेट को कुछ पल के लिए बदलने के लिए Ctrl (Mac पर Cmd)। दोनों को सेटिंग्स → कीबोर्ड शॉर्टकट में बदलें।"
 
 msgid "Hold for magnet"
 msgstr "दबाए रखें: मैग्नेट"
@@ -4467,6 +4473,9 @@ msgstr "अपने एडिटर में खोलें"
 msgid "Open in your file manager"
 msgstr "फ़ाइल मैनेजर में खोलें"
 
+msgid "Open interest"
+msgstr "ओपन इंटरेस्ट"
+
 msgid "Open on the chart"
 msgstr "चार्ट पर खोलें"
 
@@ -4530,6 +4539,9 @@ msgstr "Opentern अद्यतन है"
 
 msgid "Opentern isn't allowed to replace itself where it's installed."
 msgstr "Opentern को उसकी इंस्टॉल की जगह पर खुद को बदलने की अनुमति नहीं है।"
+
+msgid "Opentern now looks for a new release every 6 hours, not only when it starts."
+msgstr "Opentern अब हर 6 घंटे में नई रिलीज़ देखता है, सिर्फ़ शुरू होने पर नहीं।"
 
 msgid "Opentern {0}"
 msgstr ""
@@ -5903,6 +5915,9 @@ msgstr "शार्प"
 msgid "Sharpe ratio"
 msgstr "शार्प अनुपात"
 
+msgid "Shift and Ctrl while drawing"
+msgstr "ड्रॉ करते समय Shift और Ctrl"
+
 msgid "Short"
 msgstr "शॉर्ट"
 
@@ -6958,6 +6973,9 @@ msgstr "लैडर से ट्रेड करने के लिए चा
 msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
 msgstr "चार्ट सेटिंग्स में प्री-मार्केट और आफ़्टर आवर्स चालू करें। ये अब Interactive Brokers और Alpaca से भी आते हैं।"
 
+msgid "Turn the price scale upside down from its right-click menu, or with Alt I."
+msgstr "प्राइस स्केल को उसके राइट-क्लिक मेन्यू से या Alt I से उलटा करें।"
+
 msgid "Turnover"
 msgstr "टर्नओवर"
 
@@ -7053,6 +7071,9 @@ msgstr "अपना उपयोग यहाँ देखने के लि�
 
 msgid "Update available"
 msgstr "अपडेट उपलब्ध"
+
+msgid "Update checks while it's open"
+msgstr "खुला रहते हुए अपडेट की जाँच"
 
 msgid "Update failed"
 msgstr "अपडेट विफल"

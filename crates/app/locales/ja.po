@@ -2330,6 +2330,9 @@ msgstr "各インサンプル期間は最初の足から始まります"
 msgid "Every index (Esc)"
 msgstr "全指数 (Esc)"
 
+msgid "Every perpetual on Binance, Bybit, OKX and Hyperliquid has an open interest ticker, as on TradingView. Search for \"BTC OI\", or add the Open Interest indicator."
+msgstr "Binance、Bybit、OKX、Hyperliquid のすべての無期限先物に、TradingView と同じオープンインタレストのティッカーがあります。「BTC OI」で検索するか、オープンインタレストのインジケーターを追加してください。"
+
 msgid "Every price alert shows as a tag on the scale: click it to edit, drag it to move, Ctrl+Z if it moved by accident. The Alerts panel lists alerts by their message."
 msgstr "価格アラートはスケール上のタグで表示されます。クリックで編集、ドラッグで移動、誤って動かしたら Ctrl+Z。アラートパネルはメッセージで一覧表示します。"
 
@@ -2802,6 +2805,9 @@ msgstr "履歴 {0}"
 
 msgid "History|alerts"
 msgstr "履歴"
+
+msgid "Hold Shift for straight lines, and Ctrl (Cmd on a Mac) to flip the magnet for a moment. Change both in Settings → Keyboard shortcuts."
+msgstr "Shift を押したままで直線に、Ctrl（Mac では Cmd）でマグネットを一時的に切り替えます。どちらも 設定 → キーボードショートカット で変更できます。"
 
 msgid "Hold for magnet"
 msgstr "押している間: マグネット"
@@ -4467,6 +4473,9 @@ msgstr "外部エディターで開く"
 msgid "Open in your file manager"
 msgstr "ファイルマネージャーで開く"
 
+msgid "Open interest"
+msgstr "オープンインタレスト"
+
 msgid "Open on the chart"
 msgstr "チャートで開く"
 
@@ -4530,6 +4539,9 @@ msgstr "Openternは最新です"
 
 msgid "Opentern isn't allowed to replace itself where it's installed."
 msgstr "Opentern はインストール先で自分自身を置き換える権限がありません。"
+
+msgid "Opentern now looks for a new release every 6 hours, not only when it starts."
+msgstr "Opentern は起動時だけでなく、6 時間ごとに新しいリリースを確認するようになりました。"
 
 msgid "Opentern {0}"
 msgstr ""
@@ -5903,6 +5915,9 @@ msgstr "シャープ"
 msgid "Sharpe ratio"
 msgstr "シャープレシオ"
 
+msgid "Shift and Ctrl while drawing"
+msgstr "描画中の Shift と Ctrl"
+
 msgid "Short"
 msgstr "ショート"
 
@@ -6958,6 +6973,9 @@ msgstr "オンにすると板から取引できます (ペーパーのみ)"
 msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
 msgstr "チャート設定でプレマーケットとアフターアワーをオンにできます。Interactive BrokersとAlpacaからも取得します。"
 
+msgid "Turn the price scale upside down from its right-click menu, or with Alt I."
+msgstr "価格スケールを右クリックメニューか Alt I で上下反転できます。"
+
 msgid "Turnover"
 msgstr "売買代金"
 
@@ -7053,6 +7071,9 @@ msgstr "ここで使用量を見るには Antigravity を更新してくださ�
 
 msgid "Update available"
 msgstr "更新があります"
+
+msgid "Update checks while it's open"
+msgstr "起動中も更新を確認"
 
 msgid "Update failed"
 msgstr "更新に失敗しました"

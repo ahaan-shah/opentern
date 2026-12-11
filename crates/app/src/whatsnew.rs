@@ -33,6 +33,39 @@ pub struct Notes {
 /// changed and why it helps, not how it works.
 pub const RELEASES: &[Notes] = &[
     Notes {
+        version: "0.3.21",
+        items: &[
+            Item {
+                icon: ph::CHART_BAR,
+                title: nt!("Open interest"),
+                body: nt!(
+                    "Every perpetual on Binance, Bybit, OKX and Hyperliquid has an open interest ticker, as on TradingView. Search for \"BTC OI\", or add the Open Interest indicator."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::ARROWS_DOWN_UP,
+                title: nt!("Invert scale"),
+                body: nt!("Turn the price scale upside down from its right-click menu, or with Alt I."),
+                image: None,
+            },
+            Item {
+                icon: ph::MAGNET,
+                title: nt!("Shift and Ctrl while drawing"),
+                body: nt!(
+                    "Hold Shift for straight lines, and Ctrl (Cmd on a Mac) to flip the magnet for a moment. Change both in Settings → Keyboard shortcuts."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::ARROW_CIRCLE_UP,
+                title: nt!("Update checks while it's open"),
+                body: nt!("Opentern now looks for a new release every 6 hours, not only when it starts."),
+                image: None,
+            },
+        ],
+    },
+    Notes {
         version: "0.3.20",
         items: &[
             Item {

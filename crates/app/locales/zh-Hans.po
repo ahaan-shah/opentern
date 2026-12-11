@@ -2330,6 +2330,9 @@ msgstr "每个样本内窗口都从第一根 K 线开始"
 msgid "Every index (Esc)"
 msgstr "所有指数 (Esc)"
 
+msgid "Every perpetual on Binance, Bybit, OKX and Hyperliquid has an open interest ticker, as on TradingView. Search for \"BTC OI\", or add the Open Interest indicator."
+msgstr "Binance、Bybit、OKX 和 Hyperliquid 上的每个永续合约都有持仓量代码，与 TradingView 一致。搜索“BTC OI”，或添加持仓量指标。"
+
 msgid "Every price alert shows as a tag on the scale: click it to edit, drag it to move, Ctrl+Z if it moved by accident. The Alerts panel lists alerts by their message."
 msgstr "每个价格警报都在刻度上显示为标签：点击编辑，拖动移动，误移时按 Ctrl+Z。警报面板按消息列出警报。"
 
@@ -2802,6 +2805,9 @@ msgstr "历史 {0}"
 
 msgid "History|alerts"
 msgstr "历史"
+
+msgid "Hold Shift for straight lines, and Ctrl (Cmd on a Mac) to flip the magnet for a moment. Change both in Settings → Keyboard shortcuts."
+msgstr "按住 Shift 画直线，按住 Ctrl（Mac 上为 Cmd）临时切换磁铁。两者都可在 设置 → 键盘快捷键 中更改。"
 
 msgid "Hold for magnet"
 msgstr "按住：磁铁"
@@ -4467,6 +4473,9 @@ msgstr "在你的编辑器中打开"
 msgid "Open in your file manager"
 msgstr "在文件管理器中打开"
 
+msgid "Open interest"
+msgstr "持仓量"
+
 msgid "Open on the chart"
 msgstr "在图表中打开"
 
@@ -4530,6 +4539,9 @@ msgstr "Opentern 已是最新版本"
 
 msgid "Opentern isn't allowed to replace itself where it's installed."
 msgstr "Opentern 没有权限在其安装位置替换自身。"
+
+msgid "Opentern now looks for a new release every 6 hours, not only when it starts."
+msgstr "Opentern 现在每 6 小时检查一次新版本，而不仅在启动时。"
 
 msgid "Opentern {0}"
 msgstr ""
@@ -5903,6 +5915,9 @@ msgstr "夏普"
 msgid "Sharpe ratio"
 msgstr "夏普比率"
 
+msgid "Shift and Ctrl while drawing"
+msgstr "绘图时的 Shift 和 Ctrl"
+
 msgid "Short"
 msgstr "空头"
 
@@ -6958,6 +6973,9 @@ msgstr "开启后可从价格阶梯交易（仅模拟）"
 msgid "Turn pre-market and after hours on in Chart settings. They now also come from Interactive Brokers and Alpaca."
 msgstr "在图表设置中打开盘前和盘后。现在也可来自 Interactive Brokers 和 Alpaca。"
 
+msgid "Turn the price scale upside down from its right-click menu, or with Alt I."
+msgstr "通过价格刻度的右键菜单或 Alt I 将其上下翻转。"
+
 msgid "Turnover"
 msgstr "成交额"
 
@@ -7053,6 +7071,9 @@ msgstr "更新 Antigravity 以在此查看用量。"
 
 msgid "Update available"
 msgstr "有可用更新"
+
+msgid "Update checks while it's open"
+msgstr "运行时检查更新"
 
 msgid "Update failed"
 msgstr "更新失败"
