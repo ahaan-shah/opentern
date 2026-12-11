@@ -10,7 +10,7 @@ use crate::chart::style::SeriesKind;
 use crate::dialogs::{Modal, TemplateKind};
 use crate::i18n::{nt, tr, trf, trm};
 use crate::icons::ph;
-use crate::keys::Action;
+use crate::keys::{Action, Hold};
 use crate::motion;
 use crate::theme::{self, Theme};
 use crate::widgets as w;
@@ -1009,17 +1009,11 @@ impl App {
                 }
             });
             w::hdivider(ui, t, TOOLBAR_W);
+            let tip = self
+                .keys
+                .tip(tr("Magnet mode: snap to open, high, low, close"), Action::Magnet);
             let l = &mut self.layout;
-            if w::tool_button(
-                ui,
-                t,
-                ph::MAGNET,
-                tr("Magnet mode: snap to open, high, low, close"),
-                l.magnet,
-                36.0,
-            )
-            .clicked()
-            {
+            if w::tool_button(ui, t, ph::MAGNET, &tip, l.magnet, 36.0).clicked() {
                 l.magnet = !l.magnet;
             }
             // TradingView's pencil: the same switch as Settings → Drawings →
@@ -1400,6 +1394,12 @@ impl App {
         self.chart.touch();
     }
 
+    /// Upside down: high at the bottom (Alt I, as on TradingView).
+    pub(crate) fn toggle_invert_scale(&mut self) {
+        self.chart.invert = !self.chart.invert;
+        self.chart.touch();
+    }
+
     /// Percent scale (Alt P, as on TradingView).
     pub(crate) fn toggle_percent_scale(&mut self) {
         self.chart.percent = !self.chart.percent;
@@ -1663,9 +1663,12 @@ impl App {
                 .cloned()
                 .unwrap_or_else(|| crate::chart::draw::DrawStyle::for_tool(tool))
         };
+        let mods = ui.input(|i| i.modifiers);
         let tools = crate::chart::drawing_ui::Tools {
             tool: self.layout.tool,
-            magnet: self.layout.magnet,
+            // Holding the magnet's key turns it on, or off, for the moment.
+            magnet: self.layout.magnet != self.keys.held(Hold::Magnet, mods),
+            straight: self.keys.held(Hold::Straight, mods),
             lock_all: self.layout.lock_drawings,
             hide_all: self.layout.hide_drawings,
             style: &styles,

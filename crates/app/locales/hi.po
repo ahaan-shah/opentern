@@ -2803,6 +2803,12 @@ msgstr "इतिहास {0}"
 msgid "History|alerts"
 msgstr "इतिहास"
 
+msgid "Hold for straight lines"
+msgstr "दबाए रखें: सीधी रेखाएँ"
+
+msgid "Hold to flip the magnet"
+msgstr "दबाए रखें: मैग्नेट चालू/बंद"
+
 msgid "Holi"
 msgstr "होली"
 
@@ -3015,6 +3021,12 @@ msgstr "अंतराल"
 
 msgid "Intervals"
 msgstr "अंतराल"
+
+msgid "Invert"
+msgstr "उलटें"
+
+msgid "Invert scale"
+msgstr "स्केल उलटें"
 
 msgid "It can look up market holidays, dividends, splits and earnings, and read the order book."
 msgstr "यह बाज़ार की छुट्टियाँ, डिविडेंड, स्प्लिट और नतीजे देख सकता है, और ऑर्डर बुक पढ़ सकता है।"
@@ -3545,6 +3557,9 @@ msgstr "सूचकांक {0} बनाया"
 #, message
 msgid "Made {name}."
 msgstr "{name} बनाया गया।"
+
+msgid "Magnet mode"
+msgstr "मैग्नेट मोड"
 
 msgid "Magnet mode: snap to open, high, low, close"
 msgstr "मैग्नेट मोड: खुला, उच्च, निम्न, बंद से चिपके"

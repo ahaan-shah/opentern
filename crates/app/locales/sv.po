@@ -2803,6 +2803,12 @@ msgstr "Historik {0}"
 msgid "History|alerts"
 msgstr "Historik"
 
+msgid "Hold for straight lines"
+msgstr "Håll: raka linjer"
+
+msgid "Hold to flip the magnet"
+msgstr "Håll: växla magneten"
+
 msgid "Holi"
 msgstr ""
 
@@ -3015,6 +3021,12 @@ msgstr "Intervall"
 
 msgid "Intervals"
 msgstr "Intervall"
+
+msgid "Invert"
+msgstr "Invertera"
+
+msgid "Invert scale"
+msgstr "Invertera skala"
 
 msgid "It can look up market holidays, dividends, splits and earnings, and read the order book."
 msgstr "Den kan slå upp börshelgdagar, utdelningar, splittar och rapporter och läsa orderboken."
@@ -3545,6 +3557,9 @@ msgstr "Skapade indexet {0}"
 #, message
 msgid "Made {name}."
 msgstr "Skapade {name}."
+
+msgid "Magnet mode"
+msgstr "Magnetläge"
 
 msgid "Magnet mode: snap to open, high, low, close"
 msgstr "Magnetläge: fäst vid öppning, högsta, lägsta, stängning"

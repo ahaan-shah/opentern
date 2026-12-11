@@ -767,6 +767,7 @@ pub fn show(
                 lo,
                 hi,
                 log,
+                invert: main && chart.invert,
             },
             format,
             pct_base,
@@ -1425,6 +1426,7 @@ pub fn show(
                 lo: 0.0,
                 hi: vmax.max(1e-12),
                 log: false,
+                invert: false,
             };
             draw_study(&p, &chart.bars, s, 0, &bottom_y, &x, first, last, n, ppp, g.rect);
         }
@@ -2346,6 +2348,7 @@ fn own_study_ymap(chart: &Chart, s: &StudyView, first: usize, last: usize, n: us
         lo,
         hi,
         log: false,
+        invert: false,
     }
 }
 
@@ -2371,6 +2374,7 @@ fn own_ymap(chart: &Chart, c: &super::Compare, first: usize, last: usize, rect: 
         lo,
         hi,
         log,
+        invert: false,
     }
 }
 
@@ -4935,6 +4939,7 @@ mod tests {
                 lo,
                 hi,
                 log,
+                invert: false,
             };
             assert!((y.y(150.0) - 50.0).abs() < 1e-4);
             assert!((y.y(100.0) - 190.0).abs() < 1e-4);
@@ -5102,6 +5107,7 @@ mod tests {
                 lo: 90.0,
                 hi: 110.0,
                 log: false,
+                invert: false,
             };
             let bars = [execution_marks_bar(); 2];
             draw_trades(ui.painter(), marks, &bars, &y, &x, 0, 1, rect);
@@ -5556,6 +5562,7 @@ plot(close, show_last=1, offset=-99999, trackprice=true)
             lo: 0.0,
             hi: 20.0,
             log: false,
+            invert: false,
         };
         let ctx = egui::Context::default();
         for (open, close) in [(8.0, 12.0), (12.0, 8.0), (10.0, 10.0)] {
@@ -5624,6 +5631,7 @@ plot(close, show_last=1, offset=-99999, trackprice=true)
             lo: 0.0,
             hi: 20.0,
             log: false,
+            invert: false,
         };
         let ctx = egui::Context::default();
         // The wick quads' vertical spans (wicks are painted first).
@@ -5687,6 +5695,7 @@ plot(close, show_last=1, offset=-99999, trackprice=true)
                 lo: 0.0,
                 hi: 20.0,
                 log: false,
+                invert: false,
             };
             draw_study(ui.painter(), bars, s, 7, &y, &x, 0, 4, bars.len(), 1.0, rect);
         });
@@ -5747,6 +5756,7 @@ plot(close, show_last=1, offset=-99999, trackprice=true)
                 lo: 0.0,
                 hi: 20.0,
                 log: false,
+                invert: false,
             };
             for fi in 0..s.meta().fills.len() {
                 draw_fill(ui.painter(), s, fi, &y, &x, 0, 4, bars.len(), rect);

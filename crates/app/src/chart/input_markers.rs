@@ -607,6 +607,7 @@ mod tests {
                     top: rect.top(),
                     bottom: rect.bottom(),
                     log: chart.log,
+                    invert: false,
                 },
                 format: Format::Price,
                 pct_base: None,

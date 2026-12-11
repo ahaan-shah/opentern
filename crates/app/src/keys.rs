@@ -33,6 +33,7 @@ pub enum Action {
     LogScale,
     PercentScale,
     AutoScale,
+    InvertScale,
     /// Workspaces (the row above the top bar), as a browser's tabs.
     NextWorkspace,
     PrevWorkspace,
@@ -51,8 +52,81 @@ pub enum Action {
     ChartUp,
     ChartDown,
     MaximizeChart,
+    /// The magnet on or off (no keys by default, as on TradingView).
+    Magnet,
     /// Picks a drawing tool.
     Tool(Tool),
+    /// A key held while drawing (`Keymap::hold`); listed on the sheet,
+    /// never a chord.
+    Hold(Hold),
+}
+
+/// A key held while drawing or moving a drawing, as on TradingView.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Hold {
+    /// Turns the magnet on (or off) while held.
+    Magnet,
+    /// Locks a line to steps of 45°, and a whole drawing being moved to
+    /// straight across or straight up and down.
+    Straight,
+}
+
+impl Hold {
+    pub const ALL: [Hold; 2] = [Hold::Magnet, Hold::Straight];
+
+    fn id(self) -> &'static str {
+        match self {
+            Hold::Magnet => "hold:magnet",
+            Hold::Straight => "hold:straight",
+        }
+    }
+
+    fn default_key(self) -> Option<Mod> {
+        Some(match self {
+            Hold::Magnet => Mod::Ctrl,
+            Hold::Straight => Mod::Shift,
+        })
+    }
+}
+
+/// A modifier key held on its own. `Ctrl` is Cmd on macOS.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Mod {
+    Ctrl,
+    Alt,
+    Shift,
+}
+
+impl Mod {
+    fn text(self) -> &'static str {
+        match self {
+            Mod::Ctrl => "Ctrl",
+            Mod::Alt => "Alt",
+            Mod::Shift => "Shift",
+        }
+    }
+
+    fn parse(s: &str) -> Option<Mod> {
+        [Mod::Ctrl, Mod::Alt, Mod::Shift].into_iter().find(|m| m.text() == s)
+    }
+
+    /// The one modifier held, if exactly one is.
+    pub fn only(m: Modifiers) -> Option<Mod> {
+        match (m.command, m.alt, m.shift) {
+            (true, false, false) => Some(Mod::Ctrl),
+            (false, true, false) => Some(Mod::Alt),
+            (false, false, true) => Some(Mod::Shift),
+            _ => None,
+        }
+    }
+
+    pub fn held(self, m: Modifiers) -> bool {
+        match self {
+            Mod::Ctrl => m.command,
+            Mod::Alt => m.alt,
+            Mod::Shift => m.shift,
+        }
+    }
 }
 
 impl Action {
@@ -68,7 +142,12 @@ impl Action {
         Action::Redo,
         Action::HideDrawings,
     ];
-    pub const SCALE: [Action; 3] = [Action::LogScale, Action::PercentScale, Action::AutoScale];
+    pub const SCALE: [Action; 4] = [
+        Action::LogScale,
+        Action::PercentScale,
+        Action::AutoScale,
+        Action::InvertScale,
+    ];
     pub const WORKSPACES: [Action; 16] = [
         Action::NextWorkspace,
         Action::PrevWorkspace,
@@ -103,6 +182,7 @@ impl Action {
             .chain(Action::SCALE)
             .chain(Action::WORKSPACES)
             .chain(Action::CHARTS)
+            .chain([Action::Magnet])
             .chain(Tool::ALL.into_iter().filter(|t| *t != Tool::Cross).map(Action::Tool))
     }
 
@@ -121,6 +201,7 @@ impl Action {
             Action::LogScale => nt!("Log"),
             Action::PercentScale => nt!("Percent"),
             Action::AutoScale => nt!("Auto"),
+            Action::InvertScale => nt!("Invert"),
             Action::NextWorkspace => nt!("Next workspace"),
             Action::PrevWorkspace => nt!("Previous workspace"),
             Action::NewWorkspace => nt!("New workspace"),
@@ -144,7 +225,10 @@ impl Action {
             Action::ChartUp => nt!("Chart above"),
             Action::ChartDown => nt!("Chart below"),
             Action::MaximizeChart => nt!("Maximize chart, or show all"),
+            Action::Magnet => nt!("Magnet mode"),
             Action::Tool(t) => t.name(),
+            Action::Hold(Hold::Magnet) => nt!("Hold to flip the magnet"),
+            Action::Hold(Hold::Straight) => nt!("Hold for straight lines"),
         }
     }
 
@@ -152,6 +236,7 @@ impl Action {
     fn id(self) -> String {
         match self {
             Action::Tool(t) => format!("tool:{}", t.key()),
+            Action::Hold(h) => h.id().to_string(),
             other => format!("{other:?}"),
         }
     }
@@ -177,6 +262,7 @@ impl Action {
             Action::LogScale => "Alt L",
             Action::PercentScale => "Alt P",
             Action::AutoScale => "Alt U",
+            Action::InvertScale => "Alt I",
             Action::NextWorkspace => "Ctrl Tab",
             Action::PrevWorkspace => "Ctrl Shift Tab",
             Action::NewWorkspace => "Ctrl T",
@@ -191,6 +277,7 @@ impl Action {
             Action::ChartDown => "Alt ArrowDown",
             Action::MaximizeChart => "Alt Enter",
             Action::Tool(t) => t.shortcut(),
+            Action::Magnet | Action::Hold(_) => return None,
         };
         Chord::parse(s)
     }
@@ -281,21 +368,26 @@ impl Chord {
 pub struct Keymap {
     /// Changed ones (`None` = taken off).
     changed: HashMap<Action, Option<Chord>>,
+    /// Changed hold keys (`None` = taken off).
+    holds: HashMap<Hold, Option<Mod>>,
 }
 
 impl Keymap {
     pub fn load(store: &Store) -> Keymap {
         let mut changed = HashMap::new();
+        let mut holds = HashMap::new();
         if let Some(j) = store.value(STORE_KEY)
             && let Ok(map) = serde_json::from_str::<HashMap<String, String>>(&j)
         {
             for (id, chord) in map {
-                if let Some(a) = Action::from_id(&id) {
+                if let Some(h) = Hold::ALL.into_iter().find(|h| h.id() == id) {
+                    holds.insert(h, Mod::parse(&chord));
+                } else if let Some(a) = Action::from_id(&id) {
                     changed.insert(a, Chord::parse(&chord));
                 }
             }
         }
-        Keymap { changed }
+        Keymap { changed, holds }
     }
 
     pub fn save(&self, store: &mut Store) {
@@ -303,6 +395,11 @@ impl Keymap {
             .changed
             .iter()
             .map(|(a, c)| (a.id(), c.map(Chord::text).unwrap_or_default()))
+            .chain(
+                self.holds
+                    .iter()
+                    .map(|(h, m)| (h.id().to_string(), m.map(|m| m.text().to_string()).unwrap_or_default())),
+            )
             .collect();
         if let Ok(j) = serde_json::to_string(&map)
             && let Err(e) = store.set_value(STORE_KEY, &j)
@@ -321,7 +418,32 @@ impl Keymap {
 
     /// Its chord as shown ("" when it has none).
     pub fn label(&self, a: Action) -> String {
+        if let Action::Hold(h) = a {
+            return self.hold(h).map(|m| m.text().to_string()).unwrap_or_default();
+        }
         self.chord(a).map(Chord::label).unwrap_or_default()
+    }
+
+    /// The key held for `h`, if any.
+    pub fn hold(&self, h: Hold) -> Option<Mod> {
+        match self.holds.get(&h) {
+            Some(m) => *m,
+            None => h.default_key(),
+        }
+    }
+
+    /// Whether `h`'s key is held now.
+    pub fn held(&self, h: Hold, m: Modifiers) -> bool {
+        self.hold(h).is_some_and(|k| k.held(m))
+    }
+
+    /// Gives `h` a key (or none).
+    pub fn set_hold(&mut self, h: Hold, m: Option<Mod>) {
+        if m == h.default_key() {
+            self.holds.remove(&h);
+        } else {
+            self.holds.insert(h, m);
+        }
     }
 
     /// `text` with the action's shortcut after it, for a tooltip:
@@ -348,6 +470,16 @@ impl Keymap {
 
     /// The other actions with the same keys as `a`.
     pub fn clashes(&self, a: Action) -> Vec<Action> {
+        if let Action::Hold(h) = a {
+            return match self.hold(h) {
+                Some(m) => Hold::ALL
+                    .into_iter()
+                    .filter(|o| *o != h && self.hold(*o) == Some(m))
+                    .map(Action::Hold)
+                    .collect(),
+                None => Vec::new(),
+            };
+        }
         match self.chord(a) {
             Some(c) => Action::all().filter(|b| *b != a && self.chord(*b) == Some(c)).collect(),
             None => Vec::new(),
@@ -355,6 +487,9 @@ impl Keymap {
     }
 
     pub fn is_default(&self, a: Action) -> bool {
+        if let Action::Hold(h) = a {
+            return !self.holds.contains_key(&h);
+        }
         self.chord(a) == a.default_chord()
     }
 
@@ -370,6 +505,10 @@ impl Keymap {
 
     /// Back to its default.
     pub fn reset(&mut self, a: Action) {
+        if let Action::Hold(h) = a {
+            self.holds.remove(&h);
+            return;
+        }
         self.set(a, a.default_chord());
     }
 }
@@ -383,10 +522,9 @@ mod tests {
         let km = Keymap::default();
         let mut seen = HashMap::new();
         for a in Action::all() {
-            // The newer drawing tools have no default key (see `Tool::shortcut`).
-            if let Action::Tool(t) = a
-                && t.shortcut().is_empty()
-            {
+            // The newer drawing tools have no default key (see
+            // `Tool::shortcut`), nor the magnet (TradingView has none).
+            if a == Action::Magnet || matches!(a, Action::Tool(t) if t.shortcut().is_empty()) {
                 assert_eq!(km.chord(a), None, "{a:?}");
                 continue;
             }
@@ -636,5 +774,39 @@ mod in_the_app {
         let name = find(tr(Tool::FibExtension.name())).expect("the long name, whole");
         let keys = find(&Chord::parse("Alt Shift F").unwrap().label()).expect("its shortcut");
         assert!(name.right() + 8.0 < keys.left(), "{name:?} runs into {keys:?}");
+    }
+
+    /// Ctrl and Shift by default; changed, taken off and reset like the
+    /// others, kept with them, and two on one key are marked.
+    #[test]
+    fn hold_keys_change_save_and_clash() {
+        let mut km = Keymap::default();
+        assert_eq!(km.hold(Hold::Magnet), Some(Mod::Ctrl));
+        assert_eq!(km.hold(Hold::Straight), Some(Mod::Shift));
+        let m = Modifiers {
+            ctrl: true,
+            command: true,
+            ..Default::default()
+        };
+        assert!(km.held(Hold::Magnet, m) && !km.held(Hold::Straight, m));
+        km.set_hold(Hold::Straight, Some(Mod::Ctrl));
+        assert_eq!(
+            km.clashes(Action::Hold(Hold::Magnet)),
+            vec![Action::Hold(Hold::Straight)]
+        );
+        km.set_hold(Hold::Magnet, None);
+        assert!(!km.held(Hold::Magnet, m));
+        assert_eq!(km.label(Action::Hold(Hold::Straight)), "Ctrl");
+        let dir = std::env::temp_dir().join(format!("opentern-holds-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut store = Store::open(&dir).unwrap();
+        km.save(&mut store);
+        let back = Keymap::load(&Store::open(&dir).unwrap());
+        assert_eq!(back.hold(Hold::Magnet), None);
+        assert_eq!(back.hold(Hold::Straight), Some(Mod::Ctrl));
+        km.reset(Action::Hold(Hold::Magnet));
+        assert!(km.is_default(Action::Hold(Hold::Magnet)));
+        drop(store);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

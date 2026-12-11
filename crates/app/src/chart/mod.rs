@@ -282,6 +282,8 @@ pub struct Chart {
     pub style_given: Option<style::ChartStyle>,
     pub log: bool,
     pub percent: bool,
+    /// The price scale is upside down (high at the bottom).
+    pub invert: bool,
     /// The price pane's indicator rows are folded away in the legend.
     pub legend_collapsed: bool,
     next_uid: u64,
@@ -508,6 +510,8 @@ pub struct ChartState {
     pub compares: Vec<SavedCompare>,
     #[serde(default)]
     pub percent: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub invert: bool,
     /// Where it was scrolled and zoomed, so it comes back as it was left.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view: Option<SavedView>,
@@ -591,6 +595,7 @@ impl Chart {
             style_given: None,
             log: false,
             percent: false,
+            invert: false,
             legend_collapsed: false,
             next_uid: 1,
             asked_more: false,
@@ -621,6 +626,7 @@ impl Chart {
         c.adj = s.adj;
         c.ext = s.ext;
         c.percent = s.percent;
+        c.invert = s.invert;
         c.legend_collapsed = s.legend_collapsed;
         c.compares = s
             .compares
@@ -713,6 +719,7 @@ impl Chart {
             adj: self.adj,
             ext: self.ext,
             percent: self.percent,
+            invert: self.invert,
             legend_collapsed: self.legend_collapsed,
             compares: self
                 .compares

@@ -2803,6 +2803,12 @@ msgstr "Historique {0}"
 msgid "History|alerts"
 msgstr "Historique"
 
+msgid "Hold for straight lines"
+msgstr "Maintenir : lignes droites"
+
+msgid "Hold to flip the magnet"
+msgstr "Maintenir : inverser l'aimant"
+
 msgid "Holi"
 msgstr ""
 
@@ -3015,6 +3021,12 @@ msgstr "Intervalle"
 
 msgid "Intervals"
 msgstr "Intervalles"
+
+msgid "Invert"
+msgstr "Inverser"
+
+msgid "Invert scale"
+msgstr "Inverser l'échelle"
 
 msgid "It can look up market holidays, dividends, splits and earnings, and read the order book."
 msgstr "Il peut consulter les jours fériés des marchés, les dividendes, les divisions et les résultats, et lire le carnet d'ordres."
@@ -3545,6 +3557,9 @@ msgstr "Indice {0} créé"
 #, message
 msgid "Made {name}."
 msgstr "{name} créé."
+
+msgid "Magnet mode"
+msgstr "Mode aimant"
 
 msgid "Magnet mode: snap to open, high, low, close"
 msgstr "Mode aimant : accrocher à l'ouverture, au haut, au bas, à la clôture"

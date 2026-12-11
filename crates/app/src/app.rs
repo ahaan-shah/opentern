@@ -692,6 +692,9 @@ impl App {
                 self.still_select = Some(id.to_string());
             } else if part == "scale-menu" {
                 self.still_scale_menu = true;
+            } else if part == "invert" {
+                // The price scale upside down.
+                self.chart.invert = true;
             } else if part == "calendar" {
                 // The first date picker opens itself (`widgets::date_picker`).
             } else if part == "alerts" {
@@ -1644,6 +1647,7 @@ impl App {
         let mut price_only = self.chart.style.price_only;
         let mut log = self.chart.log;
         let mut percent = self.chart.percent;
+        let mut invert = self.chart.invert;
         let mut settings = false;
         // Opened by the pointer at the scale: it opens to the left, so it
         // stays on the window.
@@ -1673,6 +1677,7 @@ impl App {
                         .on_hover_text(tr("Auto fits the candles; indicators far from the price go off screen"));
                     w::checkbox(ui, &mut log, tr("Log scale"));
                     w::checkbox(ui, &mut percent, tr("Percent scale"));
+                    w::checkbox(ui, &mut invert, tr("Invert scale"));
                     w::menu_rule(ui, &t);
                     if w::menu_item(ui, &t, Some(ph::GEAR_SIX), tr("Scale settings"), "", false).clicked() {
                         settings = true;
@@ -1709,6 +1714,9 @@ impl App {
         }
         if percent != self.chart.percent {
             self.toggle_percent_scale();
+        }
+        if invert != self.chart.invert {
+            self.toggle_invert_scale();
         }
         if settings {
             self.scale_menu = None;
@@ -2900,8 +2908,11 @@ impl App {
                 self.redo_step();
             }
             Action::HideDrawings => self.layout.hide_drawings = !self.layout.hide_drawings,
+            Action::Magnet => self.layout.magnet = !self.layout.magnet,
+            Action::Hold(_) => {}
             Action::LogScale => self.toggle_log_scale(),
             Action::PercentScale => self.toggle_percent_scale(),
+            Action::InvertScale => self.toggle_invert_scale(),
             Action::AutoScale => self.toggle_auto_scale(),
             Action::NextWorkspace => self.step_workspace(1),
             Action::PrevWorkspace => self.step_workspace(-1),

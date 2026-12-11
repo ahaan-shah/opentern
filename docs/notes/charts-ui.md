@@ -630,6 +630,18 @@ What's new reopens it. Still: `whatsnew`.
   "!" whose tooltip names the other; pressing them runs the one the user set
   (`Keymap::action`). Rows have no gaps (lines sit midway); their rule stops at a
   gutter on the right holding the pencil and, once changed, a reset.
+- **Held keys while drawing** (Dec 2026, issue #80, as on TradingView): `keys::Hold`
+  (`Magnet`, default Ctrl/Cmd; `Straight`, default Shift), each a single modifier
+  (`keys::Mod`) kept with the chords as `hold:magnet` / `hold:straight`. The sheet lists
+  them under Drawing tools as `Action::Hold` rows (never chords; a pencil waits for one
+  modifier alone; Delete takes it off; two on one key get the "!"). `shell.rs` folds
+  them into `drawing_ui::Tools`: `magnet` is the toolbar's switch flipped while its key
+  is held (so input markers get it too); `straight` locks a line's point to a step of
+  45° on screen from its neighbour (`Tool::straight_from`; flat keeps the price,
+  upright the time) while placing or dragging a point, and a whole drawing being moved
+  to straight across or up and down from where the drag began. Shift-drag on a drawing
+  then moves it; on an empty spot it still measures. `Action::Magnet` toggles the
+  magnet (no default key, as on TradingView).
 
 ## Date picker (Dec 2026)
 `widgets::date_picker(ui, t, id, value) -> Option<Date>`: a calendar button that opens a
@@ -642,7 +654,9 @@ the translation extractor stops there. Still: `OPENTERN_STILL=…,calendar`.
 ## Price scale menu (Dec 2026, issue #26)
 Right-click on the main pane's price scale (`Action::ScaleMenu`) opens `App::scale_menu`, framed
 as the chart's right-click menu: checkboxes for Auto, **Scale price chart only**
-(`ChartStyle::price_only`), Log and Percent (the A, L, % buttons), then Scale settings
+(`ChartStyle::price_only`), Log, Percent (the A, L, % buttons) and **Invert scale**
+(`Chart::invert`, Alt I, issue #80: `YMap::invert` flips the main pane's map, so the
+candles, drawings and overlays follow; volume and own scales don't), then Scale settings
 (`ChartSettings::scales`, the Scales tab, which has the same checkbox). Toggles keep it open.
 With `price_only`, autoscale on the main pane skips every study (plots, drawings, labels);
 compared symbols still count; panes below keep fitting their own plots. Turning it on
