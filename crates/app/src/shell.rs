@@ -1012,8 +1012,10 @@ impl App {
             let tip = self
                 .keys
                 .tip(tr("Magnet mode: snap to open, high, low, close"), Action::Magnet);
+            // Lit as it works now: flipped while its key is held.
+            let held = self.keys.held(Hold::Magnet, ui.input(|i| i.modifiers));
             let l = &mut self.layout;
-            if w::tool_button(ui, t, ph::MAGNET, &tip, l.magnet, 36.0).clicked() {
+            if w::tool_button(ui, t, ph::MAGNET, &tip, l.magnet != held, 36.0).clicked() {
                 l.magnet = !l.magnet;
             }
             // TradingView's pencil: the same switch as Settings → Drawings →
