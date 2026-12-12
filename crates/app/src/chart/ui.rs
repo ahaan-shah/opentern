@@ -2010,8 +2010,7 @@ pub fn show(
     {
         // Another chart's crosshair, mirrored at the same time and price.
         let stroke = Stroke::new(1.0, pal.crosshair);
-        let step = chart.tf.millis().unwrap_or(86_400_000);
-        let i = crate::multi::index_at(&chart.bars, step, t0).round();
+        let i = chart.crosshair_index(t0).unwrap_or(0.0);
         let xx = snap(x.x(i), ppp);
         if xx >= plot_all.left() && xx <= plot_all.right() {
             styled_vline(
@@ -2023,7 +2022,12 @@ pub fn show(
                 chart.style.crosshair_style,
             );
             // The time under it, as the chart's own crosshair shows it.
-            let text = format::crosshair_time(t0, chart.tf, &chart.tz);
+            let bar_time = if i >= 0.0 {
+                chart.slot_time(i as usize).unwrap_or(t0)
+            } else {
+                t0
+            };
+            let text = format::crosshair_time(bar_time, chart.tf, &chart.tz);
             let w = painter
                 .layout_no_wrap(text.clone(), small.clone(), Color32::WHITE)
                 .size()

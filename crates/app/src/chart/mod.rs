@@ -1667,6 +1667,32 @@ impl Chart {
         }
     }
 
+    /// The bar containing a foreign crosshair time, not the nearest bar.
+    /// Months must use calendar slots, especially inside the latest 3M bar.
+    pub fn crosshair_index(&self, time: i64) -> Option<f64> {
+        let first = self.bars.first()?;
+        let last = self.bars.last()?;
+        if time >= first.time && time <= last.time {
+            return Some(self.bars.partition_point(|b| b.time <= time).saturating_sub(1) as f64);
+        }
+        let (base, index) = if time < first.time {
+            (first.time, 0.0)
+        } else {
+            (last.time, (self.bars.len() - 1) as f64)
+        };
+        let offset = match self.tf.millis() {
+            Some(step) => (time - base).div_euclid(step.max(1)),
+            None => {
+                let at = jiff::Timestamp::from_millisecond(time).ok()?.to_zoned(TimeZone::UTC);
+                let origin = jiff::Timestamp::from_millisecond(base).ok()?.to_zoned(TimeZone::UTC);
+                let months = (i64::from(at.year()) - i64::from(origin.year())) * 12 + i64::from(at.month())
+                    - i64::from(origin.month());
+                months.div_euclid(i64::from(self.tf.count.max(1)))
+            }
+        };
+        Some(index + offset as f64)
+    }
+
     /// Whether the view shows the latest bar (and should keep following it).
     pub fn following(&self) -> bool {
         self.view.right >= self.last_index()
