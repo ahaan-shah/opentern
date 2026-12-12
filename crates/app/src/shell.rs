@@ -497,10 +497,10 @@ impl App {
                     plan.push(("iv-now".into(), 0));
                 }
                 plan.push(("iv-menu".into(), 0));
+                // Starred styles keep the order they were starred in; the
+                // current one stays in its place and goes with the menu.
                 for k in &styles {
-                    if *k != kind {
-                        plan.push((format!("bs:{}", k.key()), 101));
-                    }
+                    plan.push((format!("bs:{}", k.key()), if *k == kind { 0 } else { 101 }));
                 }
                 plan.push(("bars".into(), 84));
                 for (key, pri) in [
@@ -552,7 +552,15 @@ impl App {
                         .max_by_key(|(i, (_, p))| (*p, *i))
                         .map(|(i, _)| i);
                     match drop {
-                        Some(i) => shown[i] = false,
+                        Some(i) => {
+                            shown[i] = false;
+                            if plan[i].0 == "bars" {
+                                let now = format!("bs:{}", kind.key());
+                                if let Some(j) = plan.iter().position(|(k, _)| *k == now) {
+                                    shown[j] = false;
+                                }
+                            }
+                        }
                         None => break,
                     }
                 }
@@ -630,20 +638,21 @@ impl App {
                     self.interval_menu(ui, t);
                 });
 
-                // Bars styles the same way: starred ones inline, the current
-                // one always, then the menu.
+                // Bars styles the same way: starred ones inline in the order
+                // they were starred, the current one beside the menu when
+                // not starred, then the menu.
                 if group_shown(groups[1]) {
                     w::vdivider(ui, t);
                 }
                 for k in &styles {
                     let key = format!("bs:{}", k.key());
-                    if *k != kind && show(&key) {
+                    if show(&key) {
                         measured!(key, {
                             let k = *k;
                             let paint = |p: &egui::Painter, r: Rect, c: egui::Color32| {
                                 crate::chart::style::paint_kind_icon(p, r, k, c)
                             };
-                            if w::bar_icon_toggle(ui, t, tr(k.name()), false, paint).clicked() {
+                            if w::bar_icon_toggle(ui, t, tr(k.name()), k == kind, paint).clicked() {
                                 self.set_bars_style(k);
                             }
                         });
@@ -651,10 +660,12 @@ impl App {
                 }
                 if show("bars") {
                     measured!("bars", {
-                        let paint = |p: &egui::Painter, r: Rect, c: egui::Color32| {
-                            crate::chart::style::paint_kind_icon(p, r, kind, c)
-                        };
-                        w::bar_icon_toggle(ui, t, tr(kind.name()), true, paint);
+                        if !styles.contains(&kind) {
+                            let paint = |p: &egui::Painter, r: Rect, c: egui::Color32| {
+                                crate::chart::style::paint_kind_icon(p, r, kind, c)
+                            };
+                            w::bar_icon_toggle(ui, t, tr(kind.name()), true, paint);
+                        }
                         self.chart_type_menu(ui, t);
                     });
                 }

@@ -936,19 +936,39 @@ mod tests {
         use crate::chart::style::SeriesKind;
         let mut d = Driver::new("bars-style-favs");
         assert!(d.app.bars_styles().is_empty(), "none starred to start with");
-        // Starred in any order, shown in the menu's order.
+        // Shown in the order they were starred.
         d.app.toggle_bars_style_favorite(SeriesKind::Line);
         d.app.toggle_bars_style_favorite(SeriesKind::Candles);
-        assert_eq!(d.app.bars_styles(), vec![SeriesKind::Candles, SeriesKind::Line]);
-        for _ in 0..3 {
-            d.frame(vec![]);
+        d.app.toggle_bars_style_favorite(SeriesKind::Bars);
+        let starred = vec![SeriesKind::Line, SeriesKind::Candles, SeriesKind::Bars];
+        assert_eq!(d.app.bars_styles(), starred);
+        // The buttons stay put whichever one is current (the current one
+        // used to jump to the end, beside the menu).
+        let on_bar = |d: &mut Driver| -> Vec<String> {
+            for _ in 0..3 {
+                d.frame(vec![]);
+            }
+            let keys: Vec<String> = d
+                .ctx
+                .data(|m| m.get_temp(egui::Id::new("top-bar-shown")))
+                .unwrap_or_default();
+            keys.into_iter().filter(|k| k.starts_with("bs:")).collect()
+        };
+        let order: Vec<String> = starred.iter().map(|k| format!("bs:{}", k.key())).collect();
+        for k in [
+            SeriesKind::Candles,
+            SeriesKind::Bars,
+            SeriesKind::Line,
+            SeriesKind::Area,
+        ] {
+            // A starred style's button switches the chart to it.
+            d.app.set_bars_style(k);
+            assert_eq!(on_bar(&mut d), order, "with {k:?} current");
+            assert_eq!(d.app.chart.style.kind, k);
         }
-        // A starred style's button switches the chart to it.
-        d.app.set_bars_style(SeriesKind::Line);
-        d.frame(vec![]);
-        assert_eq!(d.app.chart.style.kind, SeriesKind::Line);
         // Unstarring takes it off the bar.
         d.app.toggle_bars_style_favorite(SeriesKind::Line);
+        d.app.toggle_bars_style_favorite(SeriesKind::Bars);
         assert_eq!(d.app.bars_styles(), vec![SeriesKind::Candles]);
         d.frame(vec![]);
         assert_eq!(d.app.panics, 0);
@@ -1091,7 +1111,8 @@ mod tests {
             // A tool only goes once every starred extra has.
             if tools.iter().any(|t| !has(t)) {
                 assert!(
-                    !s.iter().any(|k| k.starts_with("bs:")),
+                    !s.iter()
+                        .any(|k| k.starts_with("bs:") && *k != format!("bs:{}", d.app.chart.style.kind.key())),
                     "styles before tools at {w}: {s:?}"
                 );
                 assert!(
@@ -1116,6 +1137,15 @@ mod tests {
             !tiny.iter().any(|k| tools.contains(&k.as_str())),
             "only the ticker and interval: {tiny:?}"
         );
+        // A starred current style stays as long as the menu, and goes with it.
+        let now = d.app.chart.style.kind;
+        d.app.toggle_bars_style_favorite(now);
+        let key = format!("bs:{}", now.key());
+        for w in [2400.0, 1000.0, 800.0, 600.0, 400.0] {
+            let s = shown(&mut d, w);
+            let has = |k: &str| s.iter().any(|x| x == k);
+            assert_eq!(has(&key), has("bars"), "at {w}: {s:?}");
+        }
         assert_eq!(d.app.panics, 0);
     }
 

@@ -1466,15 +1466,20 @@ impl App {
         self.intervals_set.set(None);
     }
 
-    /// The bars styles starred to sit in the top bar, in the menu's order
-    /// (none until someone stars one: the bar shows just the style button).
+    /// The bars styles starred to sit in the top bar, in the order they
+    /// were starred (none until someone stars one: the bar shows just the
+    /// style button).
     pub fn bars_styles(&self) -> Vec<crate::chart::style::SeriesKind> {
         use crate::chart::style::SeriesKind;
-        let favs = self.store.favorites(BARS_STYLE_FAVS);
-        SeriesKind::ALL
-            .into_iter()
-            .filter(|k| favs.iter().any(|f| f == k.key()))
-            .collect()
+        let mut v: Vec<SeriesKind> = Vec::new();
+        for f in self.store.favorites(BARS_STYLE_FAVS) {
+            if let Some(k) = SeriesKind::ALL.into_iter().find(|k| k.key() == f)
+                && !v.contains(&k)
+            {
+                v.push(k);
+            }
+        }
+        v
     }
 
     pub fn toggle_bars_style_favorite(&mut self, kind: crate::chart::style::SeriesKind) {
