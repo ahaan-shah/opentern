@@ -157,6 +157,8 @@ enum Act {
     Fold(usize),
     RenameSection(usize),
     RemoveSection(usize),
+    /// Symbol search for the section headed at this item.
+    AddToSection(usize),
     /// Flag a symbol, or take its flag off (`None`).
     SetFlag(Symbol, Option<Flag>),
 }
@@ -441,6 +443,36 @@ impl App {
             list.items.push(Item::Symbol(s));
             self.save_watchlists();
         }
+    }
+
+    /// Adds it at the end of the section headed at `header` in list `list`
+    /// (a section's Add symbol), opening the section if it was folded. A
+    /// symbol already in the list moves there. If the section is gone, it
+    /// goes to the open list as usual.
+    pub(crate) fn add_to_section(&mut self, list: i64, header: usize, s: Symbol) {
+        let Some(l) = self.watchlists.iter().position(|l| l.id == list) else {
+            return self.add_to_watchlist(s);
+        };
+        let items = &mut self.watchlists[l].items;
+        if !matches!(items.get(header), Some(Item::Section { .. })) {
+            return self.add_to_watchlist(s);
+        }
+        let mut header = header;
+        if let Some(k) = items.iter().position(|i| matches!(i, Item::Symbol(x) if x.id == s.id)) {
+            items.remove(k);
+            if k < header {
+                header -= 1;
+            }
+        }
+        if let Some(Item::Section { collapsed, .. }) = items.get_mut(header) {
+            *collapsed = false;
+        }
+        let end = items[header + 1..]
+            .iter()
+            .position(|i| matches!(i, Item::Section { .. }))
+            .map_or(items.len(), |k| header + 1 + k);
+        items.insert(end, Item::Symbol(s));
+        self.save_watchlists();
     }
 
     /// Whether the open list has this symbol.
@@ -1146,6 +1178,10 @@ impl App {
                         resp.on_hover_cursor(egui::CursorIcon::PointingHand).context_menu(|ui| {
                             ui.set_width(200.0);
                             ui.spacing_mut().item_spacing.y = 1.0;
+                            if crate::widgets::menu_item(ui, t, Some(ph::PLUS), tr("Add symbol"), "", false).clicked() {
+                                acts.push(Act::AddToSection(k));
+                                ui.close();
+                            }
                             if crate::widgets::menu_item(ui, t, Some(ph::PENCIL_SIMPLE), tr("Rename"), "", false)
                                 .clicked()
                             {
@@ -1430,6 +1466,12 @@ impl App {
                 Act::RemoveSection(k) => {
                     items.remove(k);
                     changed = true;
+                }
+                Act::AddToSection(k) => {
+                    let list = self.watchlists[self.active_list].id;
+                    self.modal = Some(crate::dialogs::Modal::Symbol(
+                        crate::dialogs::SymbolSearch::adding_to_section(list, k),
+                    ));
                 }
                 Act::SetFlag(s, f) => self.set_flag(&s, f),
             }
@@ -1739,6 +1781,84 @@ mod flag_tests {
         assert!((red.left() - flag.left()).abs() < 260.0, "{red:?} vs {flag:?}");
         assert!((red.center().y - flag.center().y).abs() < 12.0, "{red:?} vs {flag:?}");
         assert!(pink.top() > red.top());
+    }
+
+    /// A section's Add symbol opens symbol search for that section, and
+    /// what's picked lands at the section's end, not the list's. A symbol
+    /// already in the list moves there, and a folded section opens.
+    #[test]
+    fn a_section_adds_a_symbol_to_itself() {
+        let mut d = Driver::new("watch-section-add");
+        d.frame(vec![]);
+        let all = d.app.watchlist();
+        let (btc, eth, spy, sol) = (all[0].clone(), all[1].clone(), all[3].clone(), all[2].clone());
+        let sec = |name: &str, collapsed| Item::Section {
+            section: name.into(),
+            collapsed,
+        };
+        let list_id = d.app.watchlists[d.app.active_list].id;
+        d.app.watchlists[d.app.active_list].items = vec![
+            sec("Majors", false),
+            Item::Symbol(btc.clone()),
+            Item::Symbol(eth.clone()),
+            sec("Stocks", false),
+            Item::Symbol(spy.clone()),
+        ];
+        d.app.save_watchlists();
+        d.frame(vec![]);
+        let header = d.text_rect("MAJORS").expect("the Majors header");
+        d.right_click(header.center());
+        let item = d.text_rect(tr("Add symbol")).expect("the header's menu");
+        d.click(item.center());
+        d.frame(vec![]);
+        let purpose = match &d.app.modal {
+            Some(crate::dialogs::Modal::Symbol(s)) => s.purpose,
+            _ => panic!("symbol search opens"),
+        };
+        assert!(
+            purpose
+                == crate::dialogs::SymbolPick::Section {
+                    list: list_id,
+                    header: 0
+                },
+            "for Majors"
+        );
+        // The pick, as the search applies it.
+        d.app.modal = None;
+        d.app.add_to_section(list_id, 0, sol.clone());
+        let ids = |d: &Driver| {
+            d.app.watchlists[d.app.active_list]
+                .items
+                .iter()
+                .map(|i| match i {
+                    Item::Symbol(s) => s.id.clone(),
+                    Item::Section { section, .. } => format!("[{section}]"),
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            ids(&d),
+            ["[Majors]", &btc.id, &eth.id, &sol.id, "[Stocks]", &spy.id],
+            "Majors' end"
+        );
+        // SPY, already in Stocks, moves to Majors; folded, Majors opens.
+        if let Some(Item::Section { collapsed, .. }) = d.app.watchlists[d.app.active_list].items.get_mut(0) {
+            *collapsed = true;
+        }
+        d.app.add_to_section(list_id, 0, spy.clone());
+        assert_eq!(
+            ids(&d),
+            ["[Majors]", &btc.id, &eth.id, &sol.id, &spy.id, "[Stocks]"],
+            "moved"
+        );
+        assert!(matches!(
+            d.app.watchlists[d.app.active_list].items[0],
+            Item::Section { collapsed: false, .. }
+        ));
+        // Saved.
+        let saved = &d.app.store.watchlists().iter().find(|l| l.id == list_id).unwrap().json;
+        assert!(saved.find(&spy.id) < saved.find("Stocks"), "saved in order");
+        assert_eq!(d.app.panics, 0);
     }
 
     /// The lists' tabs reorder: a tab dragged past another lands there,

@@ -16,6 +16,12 @@ use opentern_core::{AssetKind, SearchFilter, Symbol};
 pub enum Pick {
     Chart,
     Watchlist,
+    /// Into a section of a list (its header's menu): the end of the
+    /// section headed at `header` in list `list`.
+    Section {
+        list: i64,
+        header: usize,
+    },
     /// Compare on the active chart: same % scale, own scale or own pane.
     Compare {
         mode: crate::chart::CompareMode,
@@ -298,6 +304,14 @@ impl SymbolSearch {
         }
     }
 
+    /// Symbol search that adds to a list's section, at its end.
+    pub fn adding_to_section(list: i64, header: usize) -> SymbolSearch {
+        SymbolSearch {
+            purpose: Pick::Section { list, header },
+            ..SymbolSearch::new("")
+        }
+    }
+
     /// Symbol search that compares a symbol on the active chart.
     pub fn for_compare() -> SymbolSearch {
         SymbolSearch {
@@ -321,7 +335,7 @@ impl SymbolSearch {
         let mut pick: Option<Symbol> = None;
         let title = match self.purpose {
             Pick::Chart => tr("Symbol search"),
-            Pick::Watchlist => tr("Add to watchlist"),
+            Pick::Watchlist | Pick::Section { .. } => tr("Add to watchlist"),
             Pick::Compare { .. } => tr("Compare symbol"),
             Pick::Input => tr("Symbol search"),
         };
@@ -602,7 +616,7 @@ impl SymbolSearch {
                 .as_ref()
                 .map(|c| c.1.clone())
                 .unwrap_or_else(|| self.query.clone());
-            let starring = self.purpose != Pick::Watchlist;
+            let starring = !matches!(self.purpose, Pick::Watchlist | Pick::Section { .. });
             let mut star_row: Option<usize> = star_key.then_some(self.selected);
             // A fixed height: the dialog doesn't jump as results come and go, and
             // a short list is never clipped by last frame's size. Tags take
@@ -777,6 +791,7 @@ impl SymbolSearch {
             match self.purpose {
                 Pick::Chart => app.open_symbol_synced(s),
                 Pick::Watchlist => app.add_to_watchlist(s),
+                Pick::Section { list, header } => app.add_to_section(list, header, s),
                 Pick::Compare { mode } => app.add_compare(s, mode),
                 Pick::Input => self.picked = Some(s),
             }

@@ -337,6 +337,9 @@ msgstr "Adicionar nível"
 msgid "Add section"
 msgstr "Adicionar seção"
 
+msgid "Add symbol"
+msgstr "Adicionar ativo"
+
 msgid "Add to chart"
 msgstr "Adicionar ao gráfico"
 

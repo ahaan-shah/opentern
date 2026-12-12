@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **Add a symbol straight into a watchlist section.** Right-click a section's header and pick Add symbol: symbol search opens, and what you pick goes to the end of that section instead of the end of the list. A symbol already in the list moves there.
+
 ## 0.3.21 (2026-12-11)
 
 Open interest tickers for every perpetual, an upside-down price scale, Shift and Ctrl while drawing, and update checks every 6 hours while Opentern stays open.
