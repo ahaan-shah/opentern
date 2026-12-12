@@ -337,6 +337,9 @@ msgstr "水準を追加"
 msgid "Add section"
 msgstr "セクションを追加"
 
+msgid "Add symbol"
+msgstr "シンボルを追加"
+
 msgid "Add to chart"
 msgstr "チャートに追加"
 
@@ -1916,11 +1919,11 @@ msgstr "削除"
 msgid "Delete alert"
 msgstr "アラートを削除"
 
+msgid "Delete alerts"
+msgstr "アラートを削除"
+
 msgid "Delete all"
 msgstr "すべて削除"
-
-msgid "Delete all alerts"
-msgstr "すべてのアラートを削除"
 
 msgid "Delete every alert. This can't be undone."
 msgstr "すべてのアラートを削除します。元に戻せません。"
@@ -1933,6 +1936,9 @@ msgstr "完全に削除"
 
 msgid "Delete list"
 msgstr "リストを削除"
+
+msgid "Delete only triggered"
+msgstr "発動済みのみ削除"
 
 msgid "Delete the selected drawing"
 msgstr "選択した描画を削除"

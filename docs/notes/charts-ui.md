@@ -506,7 +506,7 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
 - Watchlists (`watchlists.rs`): `Item::{Section, Symbol}` (untagged JSON, so
   old symbol arrays load), `Watchlist::symbols()`; title button with a menu
   (rename, add section, new list, delete), switcher circles, drag
-  to reorder, sections fold. Still `watch-sections` splits the starter list.
+  to reorder, sections fold; a header's + (shown while pointed at) or its menu's Add symbol adds to that section (`Pick::Section`), and a new section's name starts selected. Still `watch-sections` splits the starter list.
   A row's menu has Open in new workspace (PR #54); dragging a row onto the
   workspace row does the same (also from a colour's list, which doesn't
   reorder). While held, the row's logo and ticker ride on a card under the

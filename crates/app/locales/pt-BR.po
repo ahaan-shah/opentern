@@ -337,6 +337,9 @@ msgstr "Adicionar nível"
 msgid "Add section"
 msgstr "Adicionar seção"
 
+msgid "Add symbol"
+msgstr "Adicionar ativo"
+
 msgid "Add to chart"
 msgstr "Adicionar ao gráfico"
 
@@ -1916,11 +1919,11 @@ msgstr "Excluir"
 msgid "Delete alert"
 msgstr "Excluir alerta"
 
+msgid "Delete alerts"
+msgstr "Excluir alertas"
+
 msgid "Delete all"
 msgstr "Excluir todos"
-
-msgid "Delete all alerts"
-msgstr "Excluir todos os alertas"
 
 msgid "Delete every alert. This can't be undone."
 msgstr "Exclui todos os alertas. Não dá para desfazer."
@@ -1933,6 +1936,9 @@ msgstr "Excluir de vez"
 
 msgid "Delete list"
 msgstr "Excluir lista"
+
+msgid "Delete only triggered"
+msgstr "Excluir somente disparados"
 
 msgid "Delete the selected drawing"
 msgstr "Excluir o desenho selecionado"

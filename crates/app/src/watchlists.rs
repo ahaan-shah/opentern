@@ -157,6 +157,8 @@ enum Act {
     Fold(usize),
     RenameSection(usize),
     RemoveSection(usize),
+    /// Symbol search for the section headed at this item.
+    AddToSection(usize),
     /// Flag a symbol, or take its flag off (`None`).
     SetFlag(Symbol, Option<Flag>),
 }
@@ -441,6 +443,36 @@ impl App {
             list.items.push(Item::Symbol(s));
             self.save_watchlists();
         }
+    }
+
+    /// Adds it at the end of the section headed at `header` in list `list`
+    /// (a section's Add symbol), opening the section if it was folded. A
+    /// symbol already in the list moves there. If the section is gone, it
+    /// goes to the open list as usual.
+    pub(crate) fn add_to_section(&mut self, list: i64, header: usize, s: Symbol) {
+        let Some(l) = self.watchlists.iter().position(|l| l.id == list) else {
+            return self.add_to_watchlist(s);
+        };
+        let items = &mut self.watchlists[l].items;
+        if !matches!(items.get(header), Some(Item::Section { .. })) {
+            return self.add_to_watchlist(s);
+        }
+        let mut header = header;
+        if let Some(k) = items.iter().position(|i| matches!(i, Item::Symbol(x) if x.id == s.id)) {
+            items.remove(k);
+            if k < header {
+                header -= 1;
+            }
+        }
+        if let Some(Item::Section { collapsed, .. }) = items.get_mut(header) {
+            *collapsed = false;
+        }
+        let end = items[header + 1..]
+            .iter()
+            .position(|i| matches!(i, Item::Section { .. }))
+            .map_or(items.len(), |k| header + 1 + k);
+        items.insert(end, Item::Symbol(s));
+        self.save_watchlists();
     }
 
     /// Whether the open list has this symbol.
@@ -1100,12 +1132,21 @@ impl App {
                             ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click_and_drag());
                         slots.push((k, rect));
                         if let Some((at, text)) = section_edit.as_mut().filter(|(at, _)| *at == k) {
+                            let field_id = state_id("section-field");
                             let r = ui.put(
                                 rect.shrink2(vec2(2.0, 2.0)),
-                                crate::widgets::field(text).font(theme::semibold(11.5)),
+                                crate::widgets::field(text).id(field_id).font(theme::semibold(11.5)),
                             );
                             if !r.has_focus() && !r.lost_focus() {
                                 r.request_focus();
+                                // The name selected, so typing replaces it.
+                                let all = egui::text::CCursorRange::two(
+                                    egui::text::CCursor::new(0),
+                                    egui::text::CCursor::new(text.chars().count()),
+                                );
+                                let mut state = egui::TextEdit::load_state(ui.ctx(), field_id).unwrap_or_default();
+                                state.cursor.set_char_range(Some(all));
+                                state.store(ui.ctx(), field_id);
                             }
                             if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                                 section_edit = None;
@@ -1134,10 +1175,28 @@ impl App {
                             theme::semibold(11.5),
                             t.text2,
                         );
-                        if resp.clicked() {
+                        // A "+" at the right while pointed at: symbol search
+                        // for this section.
+                        let mut plus_clicked = false;
+                        if inside && dragging.is_none() {
+                            let pr =
+                                Rect::from_center_size(pos2(rect.right() - 12.0, rect.center().y), vec2(20.0, 20.0));
+                            let plus = ui.interact(pr, resp.id.with("add"), Sense::click());
+                            let c = motion::with_alpha(motion::lerp_color(t.text3, t.text, motion::hover(&plus)), hov);
+                            ui.painter()
+                                .text(pr.center(), Align2::CENTER_CENTER, ph::PLUS, theme::regular(12.0), c);
+                            let plus = plus
+                                .on_hover_text(tr("Add symbol"))
+                                .on_hover_cursor(egui::CursorIcon::PointingHand);
+                            if plus.clicked() {
+                                acts.push(Act::AddToSection(k));
+                                plus_clicked = true;
+                            }
+                        }
+                        if resp.clicked() && !plus_clicked {
                             acts.push(Act::Fold(k));
                         }
-                        if resp.double_clicked() {
+                        if resp.double_clicked() && !plus_clicked {
                             section_edit = Some((k, section.clone()));
                         }
                         if resp.drag_started() {
@@ -1146,6 +1205,10 @@ impl App {
                         resp.on_hover_cursor(egui::CursorIcon::PointingHand).context_menu(|ui| {
                             ui.set_width(200.0);
                             ui.spacing_mut().item_spacing.y = 1.0;
+                            if crate::widgets::menu_item(ui, t, Some(ph::PLUS), tr("Add symbol"), "", false).clicked() {
+                                acts.push(Act::AddToSection(k));
+                                ui.close();
+                            }
                             if crate::widgets::menu_item(ui, t, Some(ph::PENCIL_SIMPLE), tr("Rename"), "", false)
                                 .clicked()
                             {
@@ -1430,6 +1493,12 @@ impl App {
                 Act::RemoveSection(k) => {
                     items.remove(k);
                     changed = true;
+                }
+                Act::AddToSection(k) => {
+                    let list = self.watchlists[self.active_list].id;
+                    self.modal = Some(crate::dialogs::Modal::Symbol(
+                        crate::dialogs::SymbolSearch::adding_to_section(list, k),
+                    ));
                 }
                 Act::SetFlag(s, f) => self.set_flag(&s, f),
             }
@@ -1739,6 +1808,156 @@ mod flag_tests {
         assert!((red.left() - flag.left()).abs() < 260.0, "{red:?} vs {flag:?}");
         assert!((red.center().y - flag.center().y).abs() < 12.0, "{red:?} vs {flag:?}");
         assert!(pink.top() > red.top());
+    }
+
+    /// A section header shows a "+" at its right while pointed at: it opens
+    /// symbol search for that section and doesn't fold it.
+    #[test]
+    fn a_section_header_plus_adds_to_it() {
+        let mut d = Driver::new("watch-section-plus");
+        d.frame(vec![]);
+        let btc = d.app.watchlist()[0].clone();
+        let list_id = d.app.watchlists[d.app.active_list].id;
+        d.app.watchlists[d.app.active_list].items = vec![
+            Item::Symbol(btc),
+            Item::Section {
+                section: "Majors".into(),
+                collapsed: false,
+            },
+        ];
+        d.app.save_watchlists();
+        d.frame(vec![]);
+        let header = d.text_rect("MAJORS").expect("the Majors header");
+        d.move_to(header.center());
+        d.frame(vec![]);
+        let plus = d
+            .text_rects(ph::PLUS)
+            .into_iter()
+            .find(|r| (r.center().y - header.center().y).abs() < 6.0)
+            .expect("the header's +");
+        d.click(plus.center());
+        d.frame(vec![]);
+        match &d.app.modal {
+            Some(crate::dialogs::Modal::Symbol(s)) => assert!(
+                s.purpose
+                    == crate::dialogs::SymbolPick::Section {
+                        list: list_id,
+                        header: 1
+                    },
+                "for Majors"
+            ),
+            _ => panic!("symbol search opens"),
+        }
+        assert!(matches!(
+            d.app.watchlists[d.app.active_list].items[1],
+            Item::Section { collapsed: false, .. }
+        ));
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// A new section's name starts selected: typing replaces it.
+    #[test]
+    fn a_new_sections_name_is_typed_over() {
+        let mut d = Driver::new("watch-section-name");
+        d.frame(vec![]);
+        let name = d.app.watchlists[d.app.active_list].name.clone();
+        let title = d.text_rect(&name).expect("the list's name");
+        d.click(title.center());
+        let item = d.text_rect(tr("Add section")).expect("its menu");
+        d.click(item.center());
+        d.frame(vec![]);
+        for ch in "Alts".chars() {
+            d.frame(vec![egui::Event::Text(ch.to_string())]);
+        }
+        d.key(egui::Key::Enter, egui::Modifiers::NONE);
+        d.frame(vec![]);
+        assert!(
+            matches!(
+                d.app.watchlists[d.app.active_list].items.last(),
+                Some(Item::Section { section, .. }) if section == "Alts"
+            ),
+            "{:?}",
+            d.app.watchlists[d.app.active_list].items.last()
+        );
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// A section's Add symbol opens symbol search for that section, and
+    /// what's picked lands at the section's end, not the list's. A symbol
+    /// already in the list moves there, and a folded section opens.
+    #[test]
+    fn a_section_adds_a_symbol_to_itself() {
+        let mut d = Driver::new("watch-section-add");
+        d.frame(vec![]);
+        let all = d.app.watchlist();
+        let (btc, eth, spy, sol) = (all[0].clone(), all[1].clone(), all[3].clone(), all[2].clone());
+        let sec = |name: &str, collapsed| Item::Section {
+            section: name.into(),
+            collapsed,
+        };
+        let list_id = d.app.watchlists[d.app.active_list].id;
+        d.app.watchlists[d.app.active_list].items = vec![
+            sec("Majors", false),
+            Item::Symbol(btc.clone()),
+            Item::Symbol(eth.clone()),
+            sec("Stocks", false),
+            Item::Symbol(spy.clone()),
+        ];
+        d.app.save_watchlists();
+        d.frame(vec![]);
+        let header = d.text_rect("MAJORS").expect("the Majors header");
+        d.right_click(header.center());
+        let item = d.text_rect(tr("Add symbol")).expect("the header's menu");
+        d.click(item.center());
+        d.frame(vec![]);
+        let purpose = match &d.app.modal {
+            Some(crate::dialogs::Modal::Symbol(s)) => s.purpose,
+            _ => panic!("symbol search opens"),
+        };
+        assert!(
+            purpose
+                == crate::dialogs::SymbolPick::Section {
+                    list: list_id,
+                    header: 0
+                },
+            "for Majors"
+        );
+        // The pick, as the search applies it.
+        d.app.modal = None;
+        d.app.add_to_section(list_id, 0, sol.clone());
+        let ids = |d: &Driver| {
+            d.app.watchlists[d.app.active_list]
+                .items
+                .iter()
+                .map(|i| match i {
+                    Item::Symbol(s) => s.id.clone(),
+                    Item::Section { section, .. } => format!("[{section}]"),
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            ids(&d),
+            ["[Majors]", &btc.id, &eth.id, &sol.id, "[Stocks]", &spy.id],
+            "Majors' end"
+        );
+        // SPY, already in Stocks, moves to Majors; folded, Majors opens.
+        if let Some(Item::Section { collapsed, .. }) = d.app.watchlists[d.app.active_list].items.get_mut(0) {
+            *collapsed = true;
+        }
+        d.app.add_to_section(list_id, 0, spy.clone());
+        assert_eq!(
+            ids(&d),
+            ["[Majors]", &btc.id, &eth.id, &sol.id, &spy.id, "[Stocks]"],
+            "moved"
+        );
+        assert!(matches!(
+            d.app.watchlists[d.app.active_list].items[0],
+            Item::Section { collapsed: false, .. }
+        ));
+        // Saved.
+        let saved = &d.app.store.watchlists().iter().find(|l| l.id == list_id).unwrap().json;
+        assert!(saved.find(&spy.id) < saved.find("Stocks"), "saved in order");
+        assert_eq!(d.app.panics, 0);
     }
 
     /// The lists' tabs reorder: a tab dragged past another lands there,

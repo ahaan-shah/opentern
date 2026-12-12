@@ -135,6 +135,12 @@ pub struct Alerts {
     pub history: bool,
 }
 
+/// An alert the list shows as Triggered: a once-only alert that fired
+/// and turned itself off (an expired one shows as Expired instead).
+fn is_triggered(a: &Alert, now: i64) -> bool {
+    !a.expired(now) && !a.active && a.fired > 0 && a.freq == Freq::Once
+}
+
 pub fn now_ms() -> i64 {
     jiff::Timestamp::now().as_millisecond()
 }
@@ -984,41 +990,52 @@ impl App {
         }
     }
 
-    /// A bin beside "+": the first click asks (the button turns into a
-    /// red "Delete all" for a few seconds), the second deletes every alert.
+    /// A bin beside "+": its menu deletes the triggered alerts only, or
+    /// every alert (red, as it can't be undone).
     fn delete_all_button(&mut self, ui: &mut Ui, t: &Theme) {
-        const ARMED: f64 = 4.0;
-        let id = egui::Id::new("alerts-delete-all");
-        let now = ui.input(|i| i.time);
-        let armed = ui
-            .data(|d| d.get_temp::<f64>(id))
-            .is_some_and(|at| now - at < ARMED && !ui.input(|i| i.key_pressed(egui::Key::Escape)));
-        if !armed {
-            ui.data_mut(|d| d.remove::<f64>(id));
-            if crate::widgets::tool_button(ui, t, crate::icons::ph::TRASH, tr("Delete all alerts"), false, 26.0)
+        let resp = crate::widgets::tool_button(ui, t, crate::icons::ph::TRASH, tr("Delete alerts"), false, 26.0);
+        let mut delete: Option<Vec<i64>> = None;
+        egui::Popup::menu(&resp)
+            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+            .show(|ui| {
+                // Only while the menu is open, not on every frame.
+                let now = now_ms();
+                let triggered: Vec<i64> = self
+                    .alerts
+                    .list
+                    .iter()
+                    .filter(|(a, _)| is_triggered(a, now))
+                    .map(|(a, _)| a.id)
+                    .collect();
+                ui.set_width(220.0);
+                ui.spacing_mut().item_spacing.y = 1.0;
+                let n = triggered.len();
+                let hint = if n > 0 { n.to_string() } else { String::new() };
+                if crate::widgets::menu_row(
+                    ui,
+                    t,
+                    Some(crate::icons::ph::ALARM),
+                    tr("Delete only triggered"),
+                    &hint,
+                    false,
+                    n > 0,
+                )
                 .clicked()
-            {
-                ui.data_mut(|d| d.insert_temp(id, now));
-            }
-            return;
-        }
-        ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
-        let font = theme::medium(12.5);
-        let gal = ui.painter().layout_no_wrap(tr("Delete all").to_string(), font, t.neg);
-        let (r, resp) = ui.allocate_exact_size(vec2(gal.size().x + 20.0, 26.0), Sense::click());
-        let hover = crate::motion::hover(&resp);
-        ui.painter()
-            .rect_filled(r, CornerRadius::same(7), t.neg.gamma_multiply(0.14 + 0.1 * hover));
-        ui.painter().galley(r.center() - gal.size() / 2.0, gal, t.neg);
-        let resp = resp
-            .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .on_hover_text(tr("Delete every alert. This can't be undone."));
-        if resp.clicked() {
-            ui.data_mut(|d| d.remove::<f64>(id));
-            let ids: Vec<i64> = self.alerts.list.iter().map(|(a, _)| a.id).collect();
-            for id in ids {
-                self.delete_alert(id);
-            }
+                {
+                    delete = Some(triggered);
+                    ui.close();
+                }
+                crate::widgets::menu_rule(ui, t);
+                if crate::widgets::menu_danger(ui, t, Some(crate::icons::ph::TRASH), tr("Delete all"))
+                    .on_hover_text(tr("Delete every alert. This can't be undone."))
+                    .clicked()
+                {
+                    delete = Some(self.alerts.list.iter().map(|(a, _)| a.id).collect());
+                    ui.close();
+                }
+            });
+        for id in delete.unwrap_or_default() {
+            self.delete_alert(id);
         }
     }
 
@@ -1335,7 +1352,7 @@ impl App {
                     (tr("Expired"), t.text3)
                 } else if a.active {
                     (tr("Active"), t.pos)
-                } else if a.fired > 0 && a.freq == Freq::Once {
+                } else if is_triggered(a, now) {
                     (tr("Triggered"), t.warn)
                 } else {
                     (tr("Stopped"), t.text3)
@@ -1582,6 +1599,79 @@ mod tests {
         let texts = d.texts().join("\n");
         assert!(!texts.contains("HTTP 502"), "{texts}");
         assert!(texts.contains("fired"), "{texts}");
+    }
+
+    /// The bin's menu: Delete only triggered takes the once-only alerts
+    /// that fired and nothing else (it's off when there are none), Delete
+    /// all takes the rest. Gone from the store too.
+    #[test]
+    fn the_bin_deletes_triggered_alerts_or_all() {
+        let mut d = crate::drive::Driver::new("alert-bin-menu");
+        let alert = |message: &str, active: bool, fired: u32| Alert {
+            symbol: "BINANCE:BTCUSDT".into(),
+            message: message.into(),
+            active,
+            fired,
+            freq: Freq::Once,
+            // Far off, so nothing fires and no notification covers the bin.
+            condition: Condition::Price {
+                op: opentern_engine::alerts::Op::Crossing,
+                value: 10_000_000.0,
+            },
+            ..Alert::default()
+        };
+        d.app.save_alert(alert("Live one", true, 0));
+        d.app.save_alert(alert("Went off", false, 1));
+        d.app.save_alert(alert("Paused one", false, 0));
+        d.app.layout.widget = Some(crate::shell::Widget::Alerts);
+        // Past the panel's slide-in, which takes no clicks.
+        for _ in 0..30 {
+            d.frame(vec![]);
+        }
+        let messages = |d: &crate::drive::Driver| {
+            let mut m: Vec<String> = d.app.alerts.list.iter().map(|(a, _)| a.message.clone()).collect();
+            m.sort();
+            m
+        };
+        // The panel's bin: the topmost on the right (the toolbar has one
+        // for drawings, and a row shows its own while pointed at).
+        let open_menu = |d: &mut crate::drive::Driver| {
+            let bin = d
+                .text_rects(crate::icons::ph::TRASH)
+                .into_iter()
+                .filter(|r| r.left() > d.screen.x / 2.0)
+                .min_by(|a, b| a.top().total_cmp(&b.top()))
+                .expect("the bin");
+            // A click toggles it: once more if it was still open.
+            for _ in 0..2 {
+                d.click(bin.center());
+                d.frame(vec![]);
+                if d.text_rect(tr("Delete all")).is_some() {
+                    return;
+                }
+            }
+        };
+        open_menu(&mut d);
+        let only = d.text_rect(tr("Delete only triggered")).expect("its menu");
+        assert!(d.text_rect(tr("Delete all")).is_some());
+        assert!(d.texts().iter().any(|t| t == "1"), "how many fired");
+        d.click(only.center());
+        d.frame(vec![]);
+        assert_eq!(messages(&d), ["Live one", "Paused one"]);
+        assert_eq!(d.app.store.alerts().len(), 2, "gone from the store");
+        // None left that fired: the item is off, a click does nothing.
+        open_menu(&mut d);
+        let only = d.text_rect(tr("Delete only triggered")).expect("its menu");
+        d.click(only.center());
+        d.frame(vec![]);
+        assert_eq!(messages(&d), ["Live one", "Paused one"]);
+        open_menu(&mut d);
+        let all = d.text_rect(tr("Delete all")).expect("its menu");
+        d.click(all.center());
+        d.frame(vec![]);
+        assert!(d.app.alerts.list.is_empty());
+        assert!(d.app.store.alerts().is_empty());
+        assert_eq!(d.app.panics, 0);
     }
 
     /// An alert that fired keeps its memory: "once per bar" means once,

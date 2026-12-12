@@ -337,6 +337,9 @@ msgstr ""
 msgid "Add section"
 msgstr ""
 
+msgid "Add symbol"
+msgstr ""
+
 msgid "Add to chart"
 msgstr ""
 
@@ -1916,10 +1919,10 @@ msgstr ""
 msgid "Delete alert"
 msgstr ""
 
-msgid "Delete all"
+msgid "Delete alerts"
 msgstr ""
 
-msgid "Delete all alerts"
+msgid "Delete all"
 msgstr ""
 
 msgid "Delete every alert. This can't be undone."
@@ -1932,6 +1935,9 @@ msgid "Delete for good"
 msgstr ""
 
 msgid "Delete list"
+msgstr ""
+
+msgid "Delete only triggered"
 msgstr ""
 
 msgid "Delete the selected drawing"

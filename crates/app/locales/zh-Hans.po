@@ -337,6 +337,9 @@ msgstr "添加价位"
 msgid "Add section"
 msgstr "添加分组"
 
+msgid "Add symbol"
+msgstr "添加品种"
+
 msgid "Add to chart"
 msgstr "添加到图表"
 
@@ -1916,11 +1919,11 @@ msgstr "删除"
 msgid "Delete alert"
 msgstr "删除警报"
 
+msgid "Delete alerts"
+msgstr "删除警报"
+
 msgid "Delete all"
 msgstr "全部删除"
-
-msgid "Delete all alerts"
-msgstr "删除所有警报"
 
 msgid "Delete every alert. This can't be undone."
 msgstr "删除所有警报，无法撤销。"
@@ -1933,6 +1936,9 @@ msgstr "永久删除"
 
 msgid "Delete list"
 msgstr "删除列表"
+
+msgid "Delete only triggered"
+msgstr "仅删除已触发"
 
 msgid "Delete the selected drawing"
 msgstr "删除选中的绘图"

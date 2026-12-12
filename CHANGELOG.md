@@ -10,10 +10,13 @@
 - **Shortcuts draw at the pointer.** A one-point tool's shortcut (Alt V for a vertical line, Alt H for a horizontal line, Alt C for a cross line…) draws it where the pointer is at once, as on TradingView. The tool then stays picked, or goes back to the cursor, as the pencil on the toolbar says.
 - **Layout autosave can be turned off.** In the layout menu: with Autosave off, a layout changes only when you pick Save layout, and leaving it with changes asks whether to save them.
 - **Shift+click in the Object tree** selects every drawing between the one picked and this one.
+- **Add a symbol straight into a watchlist section.** Point at a section's header and click its +, or right-click it and pick Add symbol: symbol search opens, and what you pick goes to the end of that section instead of the end of the list. A symbol already in the list moves there. Thanks to the author of pull request #84.
 
 ### Changed
 - **Visibility on intervals is simpler:** Only this interval, this interval and above, or All.
 - **Object tree and Data window** sit on a switch at the top of the widget, so a long list of drawings no longer pushes the Data window out of sight.
+- **The Alerts panel's bin is a menu.** Delete only triggered clears the alerts that went off and turned themselves off, keeping the rest; Delete all deletes every alert, as the bin did before. Thanks to the author of pull request #86.
+- **A new watchlist section's name starts selected**, so typing replaces "New section".
 
 ### Fixed
 - **Rename in the layout menu** showed the last layout's name after switching layouts.
