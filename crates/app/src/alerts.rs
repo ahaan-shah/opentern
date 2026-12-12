@@ -993,19 +993,20 @@ impl App {
     /// A bin beside "+": its menu deletes the triggered alerts only, or
     /// every alert (red, as it can't be undone).
     fn delete_all_button(&mut self, ui: &mut Ui, t: &Theme) {
-        let now = now_ms();
-        let triggered: Vec<i64> = self
-            .alerts
-            .list
-            .iter()
-            .filter(|(a, _)| is_triggered(a, now))
-            .map(|(a, _)| a.id)
-            .collect();
         let resp = crate::widgets::tool_button(ui, t, crate::icons::ph::TRASH, tr("Delete alerts"), false, 26.0);
         let mut delete: Option<Vec<i64>> = None;
         egui::Popup::menu(&resp)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| {
+                // Only while the menu is open, not on every frame.
+                let now = now_ms();
+                let triggered: Vec<i64> = self
+                    .alerts
+                    .list
+                    .iter()
+                    .filter(|(a, _)| is_triggered(a, now))
+                    .map(|(a, _)| a.id)
+                    .collect();
                 ui.set_width(220.0);
                 ui.spacing_mut().item_spacing.y = 1.0;
                 let n = triggered.len();
@@ -1021,7 +1022,7 @@ impl App {
                 )
                 .clicked()
                 {
-                    delete = Some(triggered.clone());
+                    delete = Some(triggered);
                     ui.close();
                 }
                 crate::widgets::menu_rule(ui, t);
