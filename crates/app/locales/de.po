@@ -179,6 +179,9 @@ msgstr "Ein schnelles, lokales Terminal zur Marktanalyse."
 msgid "A full check of the Pine engine and the other languages fixed many errors and added over 80 missing functions."
 msgstr "Eine vollständige Prüfung der Pine-Engine und der anderen Sprachen hat viele Fehler behoben und über 80 fehlende Funktionen ergänzt."
 
+msgid "A layout for each workspace"
+msgstr "Ein Layout pro Arbeitsbereich"
+
 msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
 msgstr "Ein Live-Orderbuch in drei Tabs: Book, Delta und DOM. Schalte Trade ein, um auf einen Preis zu klicken und eine Papierorder zu platzieren."
 
@@ -340,6 +343,9 @@ msgstr "Abschnitt hinzufügen"
 msgid "Add symbol"
 msgstr "Symbol hinzufügen"
 
+msgid "Add to a watchlist section"
+msgstr "Direkt in einen Watchlist-Abschnitt"
+
 msgid "Add to chart"
 msgstr "Zum Chart hinzufügen"
 
@@ -487,6 +493,9 @@ msgstr "Alpaca · US-Aktien"
 
 msgid "Also used by {0}"
 msgstr "Auch belegt von {0}"
+
+msgid "Alt H, Alt V and the other one-point tools draw where the pointer is. With the magnet on, the crosshair jumps to the open, high, low or close."
+msgstr "Alt H, Alt V und die anderen Ein-Punkt-Werkzeuge zeichnen dort, wo der Mauszeiger ist. Mit eingeschaltetem Magneten springt das Fadenkreuz auf Eröffnung, Hoch, Tief oder Schluss."
 
 msgid "Always show stats"
 msgstr "Statistik immer anzeigen"
@@ -1429,6 +1438,9 @@ msgstr "Klick auf den linken Rand einer Zeile markiert ein Symbol in einer von s
 msgid "Click the + by the price scale to add an alert or a horizontal line at that price."
 msgstr "Klicke auf das + an der Preisskala, um bei diesem Preis einen Alarm oder eine horizontale Linie hinzuzufügen."
 
+msgid "Click the + on a section's header to add a symbol straight into it."
+msgstr "Klicke auf das + im Kopf eines Abschnitts, um ein Symbol direkt dort hinzuzufügen."
+
 msgid "Close"
 msgstr "Schließen"
 
@@ -1475,6 +1487,9 @@ msgstr "Codex arbeitet frei in deinem Skriptordner und fragt, bevor es ihn verl�
 #, message
 msgid "Coinbase has no {0} bars"
 msgstr "Coinbase hat keine {0}-Balken"
+
+msgid "Coinbase, Kraken, Bitfinex, Gemini, OANDA and custom indices now have monthly charts, built from their daily bars."
+msgstr "Coinbase, Kraken, Bitfinex, Gemini, OANDA und eigene Indizes haben jetzt Monatscharts, gebildet aus ihren Tageskerzen."
 
 msgid "Collapse panel"
 msgstr "Panel einklappen"
@@ -2809,6 +2824,9 @@ msgstr "Ausgewählte Zeichnungen gruppieren"
 msgid "Group {n}"
 msgstr "Gruppe {n}"
 
+msgid "Groups of drawings"
+msgstr "Gruppen von Zeichnungen"
+
 msgid "Growth and margins"
 msgstr "Wachstum und Margen"
 
@@ -3988,6 +4006,9 @@ msgstr "Monat"
 
 msgid "Monthly"
 msgstr "Monatlich"
+
+msgid "Monthly charts everywhere"
+msgstr "Monatscharts überall"
 
 msgid "Monthly limit"
 msgstr "Monatslimit"
@@ -6005,6 +6026,9 @@ msgstr "Balken wählen"
 msgid "Select none"
 msgstr "Keine auswählen"
 
+msgid "Select several drawings and group them from their bar or the Object tree, then show, hide, lock or remove them at once. The eye button also brings a drawing to the front or sends it back."
+msgstr "Wähle mehrere Zeichnungen aus und gruppiere sie über ihre Leiste oder den Objektbaum, um sie gemeinsam ein- oder auszublenden, zu sperren oder zu entfernen. Der Augen-Button holt eine Zeichnung außerdem in den Vordergrund oder schiebt sie nach hinten."
+
 msgid "Select {0} on the chart"
 msgstr "{0} im Chart auswählen"
 
@@ -6160,6 +6184,9 @@ msgstr "Short-Position"
 
 msgid "Short {0}"
 msgstr ""
+
+msgid "Shortcuts draw at the pointer"
+msgstr "Kürzel zeichnen am Mauszeiger"
 
 msgid "Show"
 msgstr "Anzeigen"
@@ -7766,6 +7793,9 @@ msgstr "Arbeitsbereich 9"
 
 msgid "Workspaces"
 msgstr "Arbeitsbereiche"
+
+msgid "Workspaces work like a browser's tabs: each has its own layout, with its own drawings. A new one starts blank, and autosave can be turned off in the layout menu."
+msgstr "Arbeitsbereiche funktionieren wie Browser-Tabs: Jeder hat sein eigenes Layout mit eigenen Zeichnungen. Ein neuer beginnt leer, und das automatische Speichern lässt sich im Layout-Menü abschalten."
 
 #, message
 msgid "Wrote {0}"

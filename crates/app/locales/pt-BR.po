@@ -179,6 +179,9 @@ msgstr "Um terminal de análise de mercado rápido e local."
 msgid "A full check of the Pine engine and the other languages fixed many errors and added over 80 missing functions."
 msgstr "Uma revisão completa do motor Pine e das outras linguagens corrigiu muitos erros e adicionou mais de 80 funções que faltavam."
 
+msgid "A layout for each workspace"
+msgstr "Um layout para cada espaço"
+
 msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
 msgstr "Um livro de ofertas ao vivo em três abas: Book, Delta e DOM. Ative Trade para clicar num preço e enviar uma ordem simulada."
 
@@ -340,6 +343,9 @@ msgstr "Adicionar seção"
 msgid "Add symbol"
 msgstr "Adicionar ativo"
 
+msgid "Add to a watchlist section"
+msgstr "Adicionar a uma seção da lista"
+
 msgid "Add to chart"
 msgstr "Adicionar ao gráfico"
 
@@ -487,6 +493,9 @@ msgstr "Alpaca · ações dos EUA"
 
 msgid "Also used by {0}"
 msgstr "Também usado por {0}"
+
+msgid "Alt H, Alt V and the other one-point tools draw where the pointer is. With the magnet on, the crosshair jumps to the open, high, low or close."
+msgstr "Alt H, Alt V e as outras ferramentas de um ponto desenham onde o ponteiro está. Com o ímã ligado, o cursor em cruz pula para a abertura, a máxima, a mínima ou o fechamento."
 
 msgid "Always show stats"
 msgstr "Sempre mostrar as estatísticas"
@@ -1429,6 +1438,9 @@ msgstr "Clique na borda esquerda de uma linha para marcar um símbolo com uma de
 msgid "Click the + by the price scale to add an alert or a horizontal line at that price."
 msgstr "Clique no + junto à escala de preços para adicionar um alerta ou uma linha horizontal nesse preço."
 
+msgid "Click the + on a section's header to add a symbol straight into it."
+msgstr "Clique no + do cabeçalho de uma seção para adicionar um ativo direto nela."
+
 msgid "Close"
 msgstr "Fechar"
 
@@ -1475,6 +1487,9 @@ msgstr "O Codex trabalha livremente na sua pasta de scripts e pergunta antes de 
 #, message
 msgid "Coinbase has no {0} bars"
 msgstr "Coinbase não tem barras de {0}"
+
+msgid "Coinbase, Kraken, Bitfinex, Gemini, OANDA and custom indices now have monthly charts, built from their daily bars."
+msgstr "Coinbase, Kraken, Bitfinex, Gemini, OANDA e os índices personalizados agora têm gráficos mensais, montados a partir das barras diárias."
 
 msgid "Collapse panel"
 msgstr "Recolher painel"
@@ -2809,6 +2824,9 @@ msgstr "Agrupar os desenhos selecionados"
 msgid "Group {n}"
 msgstr "Grupo {n}"
 
+msgid "Groups of drawings"
+msgstr "Grupos de desenhos"
+
 msgid "Growth and margins"
 msgstr "Crescimento e margens"
 
@@ -3988,6 +4006,9 @@ msgstr "Mês"
 
 msgid "Monthly"
 msgstr "Mensal"
+
+msgid "Monthly charts everywhere"
+msgstr "Gráficos mensais em todo lugar"
 
 msgid "Monthly limit"
 msgstr "Limite mensal"
@@ -6005,6 +6026,9 @@ msgstr "Escolher barra"
 msgid "Select none"
 msgstr "Não selecionar nada"
 
+msgid "Select several drawings and group them from their bar or the Object tree, then show, hide, lock or remove them at once. The eye button also brings a drawing to the front or sends it back."
+msgstr "Selecione vários desenhos e agrupe-os pela barra deles ou pela árvore de objetos, para mostrar, ocultar, bloquear ou remover todos de uma vez. O botão do olho também traz um desenho para a frente ou o envia para trás."
+
 msgid "Select {0} on the chart"
 msgstr "Selecione {0} no gráfico"
 
@@ -6160,6 +6184,9 @@ msgstr "Posição vendida"
 
 msgid "Short {0}"
 msgstr "Vendido {0}"
+
+msgid "Shortcuts draw at the pointer"
+msgstr "Atalhos desenham no ponteiro"
 
 msgid "Show"
 msgstr "Mostrar"
@@ -7766,6 +7793,9 @@ msgstr "Espaço 9"
 
 msgid "Workspaces"
 msgstr "Espaços"
+
+msgid "Workspaces work like a browser's tabs: each has its own layout, with its own drawings. A new one starts blank, and autosave can be turned off in the layout menu."
+msgstr "Os espaços funcionam como as abas de um navegador: cada um tem seu próprio layout, com seus próprios desenhos. Um novo começa vazio, e o salvamento automático pode ser desligado no menu de layouts."
 
 #, message
 msgid "Wrote {0}"

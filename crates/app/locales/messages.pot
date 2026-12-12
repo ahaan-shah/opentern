@@ -179,6 +179,9 @@ msgstr ""
 msgid "A full check of the Pine engine and the other languages fixed many errors and added over 80 missing functions."
 msgstr ""
 
+msgid "A layout for each workspace"
+msgstr ""
+
 msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
 msgstr ""
 
@@ -340,6 +343,9 @@ msgstr ""
 msgid "Add symbol"
 msgstr ""
 
+msgid "Add to a watchlist section"
+msgstr ""
+
 msgid "Add to chart"
 msgstr ""
 
@@ -486,6 +492,9 @@ msgid "Alpaca · US stocks"
 msgstr ""
 
 msgid "Also used by {0}"
+msgstr ""
+
+msgid "Alt H, Alt V and the other one-point tools draw where the pointer is. With the magnet on, the crosshair jumps to the open, high, low or close."
 msgstr ""
 
 msgid "Always show stats"
@@ -1429,6 +1438,9 @@ msgstr ""
 msgid "Click the + by the price scale to add an alert or a horizontal line at that price."
 msgstr ""
 
+msgid "Click the + on a section's header to add a symbol straight into it."
+msgstr ""
+
 msgid "Close"
 msgstr ""
 
@@ -1474,6 +1486,9 @@ msgstr ""
 
 #, message
 msgid "Coinbase has no {0} bars"
+msgstr ""
+
+msgid "Coinbase, Kraken, Bitfinex, Gemini, OANDA and custom indices now have monthly charts, built from their daily bars."
 msgstr ""
 
 msgid "Collapse panel"
@@ -2809,6 +2824,9 @@ msgstr ""
 msgid "Group {n}"
 msgstr ""
 
+msgid "Groups of drawings"
+msgstr ""
+
 msgid "Growth and margins"
 msgstr ""
 
@@ -3987,6 +4005,9 @@ msgid "Month"
 msgstr ""
 
 msgid "Monthly"
+msgstr ""
+
+msgid "Monthly charts everywhere"
 msgstr ""
 
 msgid "Monthly limit"
@@ -6005,6 +6026,9 @@ msgstr ""
 msgid "Select none"
 msgstr ""
 
+msgid "Select several drawings and group them from their bar or the Object tree, then show, hide, lock or remove them at once. The eye button also brings a drawing to the front or sends it back."
+msgstr ""
+
 msgid "Select {0} on the chart"
 msgstr ""
 
@@ -6159,6 +6183,9 @@ msgid "Short position"
 msgstr ""
 
 msgid "Short {0}"
+msgstr ""
+
+msgid "Shortcuts draw at the pointer"
 msgstr ""
 
 msgid "Show"
@@ -7765,6 +7792,9 @@ msgid "Workspace 9"
 msgstr ""
 
 msgid "Workspaces"
+msgstr ""
+
+msgid "Workspaces work like a browser's tabs: each has its own layout, with its own drawings. A new one starts blank, and autosave can be turned off in the layout menu."
 msgstr ""
 
 #, message

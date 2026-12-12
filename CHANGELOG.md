@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.22 (2026-12-13)
+
+A layout for each workspace, groups of drawings and visual order, shortcuts that draw at the pointer, and monthly charts on every exchange.
 
 ### New
 - **Each workspace has its own layout.** The workspaces in the title bar are now like a browser's tabs: each has one layout open, and the layout menu works on the one shown. A new workspace starts on a throwaway **Untitled** layout (your default chart settings, no indicators, no drawings): what you put on it stays with that workspace, even after a restart, but no layout is made and nothing asks to be saved; closing the workspace throws it away. Save layout or Rename turns it into a layout any workspace can open. Picking a layout another workspace has open goes to that workspace. Layouts saved with several workspaces become one layout per workspace when you update.

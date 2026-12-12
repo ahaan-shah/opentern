@@ -179,6 +179,9 @@ msgstr "Un terminal d'analyse de marché rapide et local."
 msgid "A full check of the Pine engine and the other languages fixed many errors and added over 80 missing functions."
 msgstr "Une vérification complète du moteur Pine et des autres langages a corrigé de nombreuses erreurs et ajouté plus de 80 fonctions manquantes."
 
+msgid "A layout for each workspace"
+msgstr "Une disposition par espace"
+
 msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
 msgstr "Un carnet d'ordres en direct en trois onglets : Book, Delta et DOM. Activez Trade pour cliquer sur un prix et passer un ordre fictif."
 
@@ -340,6 +343,9 @@ msgstr "Ajouter une section"
 msgid "Add symbol"
 msgstr "Ajouter un symbole"
 
+msgid "Add to a watchlist section"
+msgstr "Ajouter à une section de la liste"
+
 msgid "Add to chart"
 msgstr "Ajouter au graphique"
 
@@ -487,6 +493,9 @@ msgstr "Alpaca · actions américaines"
 
 msgid "Also used by {0}"
 msgstr "Aussi utilisé par {0}"
+
+msgid "Alt H, Alt V and the other one-point tools draw where the pointer is. With the magnet on, the crosshair jumps to the open, high, low or close."
+msgstr "Alt H, Alt V et les autres outils à un point dessinent là où se trouve le pointeur. Avec l'aimant activé, le réticule se cale sur l'ouverture, le plus haut, le plus bas ou la clôture."
 
 msgid "Always show stats"
 msgstr "Toujours afficher les statistiques"
@@ -1429,6 +1438,9 @@ msgstr "Cliquez sur le bord gauche d’une ligne pour marquer un symbole d’une
 msgid "Click the + by the price scale to add an alert or a horizontal line at that price."
 msgstr "Cliquez sur le + près de l'échelle de prix pour ajouter une alerte ou une ligne horizontale à ce prix."
 
+msgid "Click the + on a section's header to add a symbol straight into it."
+msgstr "Cliquez sur le + dans l'en-tête d'une section pour y ajouter directement un symbole."
+
 msgid "Close"
 msgstr "Fermer"
 
@@ -1475,6 +1487,9 @@ msgstr "Codex travaille librement dans votre dossier de scripts et demande avant
 #, message
 msgid "Coinbase has no {0} bars"
 msgstr "Coinbase n'a pas de barres {0}"
+
+msgid "Coinbase, Kraken, Bitfinex, Gemini, OANDA and custom indices now have monthly charts, built from their daily bars."
+msgstr "Coinbase, Kraken, Bitfinex, Gemini, OANDA et les indices personnalisés ont désormais des graphiques mensuels, construits à partir de leurs barres journalières."
 
 msgid "Collapse panel"
 msgstr "Réduire le panneau"
@@ -2809,6 +2824,9 @@ msgstr "Grouper les dessins sélectionnés"
 msgid "Group {n}"
 msgstr "Groupe {n}"
 
+msgid "Groups of drawings"
+msgstr "Groupes de dessins"
+
 msgid "Growth and margins"
 msgstr "Croissance et marges"
 
@@ -3988,6 +4006,9 @@ msgstr "Mois"
 
 msgid "Monthly"
 msgstr "Mensuel"
+
+msgid "Monthly charts everywhere"
+msgstr "Graphiques mensuels partout"
 
 msgid "Monthly limit"
 msgstr "Limite mensuelle"
@@ -6005,6 +6026,9 @@ msgstr "Choisir une barre"
 msgid "Select none"
 msgstr "Ne rien sélectionner"
 
+msgid "Select several drawings and group them from their bar or the Object tree, then show, hide, lock or remove them at once. The eye button also brings a drawing to the front or sends it back."
+msgstr "Sélectionnez plusieurs dessins et groupez-les depuis leur barre ou l'arborescence des objets, pour les afficher, les masquer, les verrouiller ou les supprimer d'un coup. Le bouton œil met aussi un dessin au premier plan ou à l'arrière-plan."
+
 msgid "Select {0} on the chart"
 msgstr "Sélectionner {0} sur le graphique"
 
@@ -6160,6 +6184,9 @@ msgstr "Position courte"
 
 msgid "Short {0}"
 msgstr "Court {0}"
+
+msgid "Shortcuts draw at the pointer"
+msgstr "Les raccourcis dessinent au pointeur"
 
 msgid "Show"
 msgstr "Afficher"
@@ -7766,6 +7793,9 @@ msgstr "Espace 9"
 
 msgid "Workspaces"
 msgstr "Espaces"
+
+msgid "Workspaces work like a browser's tabs: each has its own layout, with its own drawings. A new one starts blank, and autosave can be turned off in the layout menu."
+msgstr "Les espaces fonctionnent comme les onglets d'un navigateur : chacun a sa propre disposition, avec ses propres dessins. Un nouvel espace démarre vide, et l'enregistrement auto peut être désactivé dans le menu des dispositions."
 
 #, message
 msgid "Wrote {0}"

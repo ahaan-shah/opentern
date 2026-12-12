@@ -33,6 +33,49 @@ pub struct Notes {
 /// changed and why it helps, not how it works.
 pub const RELEASES: &[Notes] = &[
     Notes {
+        version: "0.3.22",
+        items: &[
+            Item {
+                icon: ph::BROWSERS,
+                title: nt!("A layout for each workspace"),
+                body: nt!(
+                    "Workspaces work like a browser's tabs: each has its own layout, with its own drawings. A new one starts blank, and autosave can be turned off in the layout menu."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::FOLDER_SIMPLE,
+                title: nt!("Groups of drawings"),
+                body: nt!(
+                    "Select several drawings and group them from their bar or the Object tree, then show, hide, lock or remove them at once. The eye button also brings a drawing to the front or sends it back."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::CROSSHAIR,
+                title: nt!("Shortcuts draw at the pointer"),
+                body: nt!(
+                    "Alt H, Alt V and the other one-point tools draw where the pointer is. With the magnet on, the crosshair jumps to the open, high, low or close."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::CALENDAR,
+                title: nt!("Monthly charts everywhere"),
+                body: nt!(
+                    "Coinbase, Kraken, Bitfinex, Gemini, OANDA and custom indices now have monthly charts, built from their daily bars."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::LIST_PLUS,
+                title: nt!("Add to a watchlist section"),
+                body: nt!("Click the + on a section's header to add a symbol straight into it."),
+                image: None,
+            },
+        ],
+    },
+    Notes {
         version: "0.3.21",
         items: &[
             Item {

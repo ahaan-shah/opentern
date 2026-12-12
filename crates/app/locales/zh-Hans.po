@@ -179,6 +179,9 @@ msgstr "快速、本地优先的市场分析终端。"
 msgid "A full check of the Pine engine and the other languages fixed many errors and added over 80 missing functions."
 msgstr "全面检查了 Pine 引擎和其他语言，修复了许多错误，并补充了 80 多个缺失的函数。"
 
+msgid "A layout for each workspace"
+msgstr "每个工作区一个布局"
+
 msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
 msgstr "三个标签页中的实时订单簿：Book、Delta 和 DOM。打开 Trade 后，点击价格即可下模拟单。"
 
@@ -340,6 +343,9 @@ msgstr "添加分组"
 msgid "Add symbol"
 msgstr "添加品种"
 
+msgid "Add to a watchlist section"
+msgstr "添加到自选分组"
+
 msgid "Add to chart"
 msgstr "添加到图表"
 
@@ -487,6 +493,9 @@ msgstr "Alpaca · 美股"
 
 msgid "Also used by {0}"
 msgstr "{0}也在使用"
+
+msgid "Alt H, Alt V and the other one-point tools draw where the pointer is. With the magnet on, the crosshair jumps to the open, high, low or close."
+msgstr "Alt H、Alt V 等单点工具会在指针所在位置绘图。开启磁铁后，十字光标会吸附到开盘价、最高价、最低价或收盘价。"
 
 msgid "Always show stats"
 msgstr "始终显示统计"
@@ -1429,6 +1438,9 @@ msgstr "点击某行的左边缘，可用七种颜色之一为品种加旗标。
 msgid "Click the + by the price scale to add an alert or a horizontal line at that price."
 msgstr "点价格刻度旁的 +，即可在该价格添加警报或水平线。"
 
+msgid "Click the + on a section's header to add a symbol straight into it."
+msgstr "点击分组标题上的 +，即可把品种直接添加到该分组。"
+
 msgid "Close"
 msgstr "关闭"
 
@@ -1475,6 +1487,9 @@ msgstr "Codex 可在脚本文件夹内自由工作，超出范围前会询问。
 #, message
 msgid "Coinbase has no {0} bars"
 msgstr "Coinbase 没有 {0} K 线"
+
+msgid "Coinbase, Kraken, Bitfinex, Gemini, OANDA and custom indices now have monthly charts, built from their daily bars."
+msgstr "Coinbase、Kraken、Bitfinex、Gemini、OANDA 和自定义指数现在都有月线图，由日线合成。"
 
 msgid "Collapse panel"
 msgstr "收起面板"
@@ -2809,6 +2824,9 @@ msgstr "将所选绘图编组"
 msgid "Group {n}"
 msgstr "组 {n}"
 
+msgid "Groups of drawings"
+msgstr "绘图编组"
+
 msgid "Growth and margins"
 msgstr "增长与利润率"
 
@@ -3988,6 +4006,9 @@ msgstr "月"
 
 msgid "Monthly"
 msgstr "每月"
+
+msgid "Monthly charts everywhere"
+msgstr "所有交易所都有月线"
 
 msgid "Monthly limit"
 msgstr "每月限额"
@@ -6005,6 +6026,9 @@ msgstr "选择 K 线"
 msgid "Select none"
 msgstr "全不选"
 
+msgid "Select several drawings and group them from their bar or the Object tree, then show, hide, lock or remove them at once. The eye button also brings a drawing to the front or sends it back."
+msgstr "选中多个绘图，在它们的工具栏或对象树中编组，即可一次性显示、隐藏、锁定或删除。眼睛按钮还可以把绘图置于顶层或底层。"
+
 msgid "Select {0} on the chart"
 msgstr "在图表上选择{0}"
 
@@ -6160,6 +6184,9 @@ msgstr "空头持仓"
 
 msgid "Short {0}"
 msgstr "空头 {0}"
+
+msgid "Shortcuts draw at the pointer"
+msgstr "快捷键在指针处绘图"
 
 msgid "Show"
 msgstr "显示"
@@ -7766,6 +7793,9 @@ msgstr "工作区 9"
 
 msgid "Workspaces"
 msgstr "工作区"
+
+msgid "Workspaces work like a browser's tabs: each has its own layout, with its own drawings. A new one starts blank, and autosave can be turned off in the layout menu."
+msgstr "工作区就像浏览器的标签页：每个都有自己的布局和绘图。新工作区从空白开始，自动保存可在布局菜单中关闭。"
 
 #, message
 msgid "Wrote {0}"

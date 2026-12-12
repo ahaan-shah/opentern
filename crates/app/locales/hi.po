@@ -179,6 +179,9 @@ msgstr "तेज़, लोकल-फ़र्स्ट मार्केट �
 msgid "A full check of the Pine engine and the other languages fixed many errors and added over 80 missing functions."
 msgstr "Pine इंजन और दूसरी भाषाओं की पूरी जाँच से कई गलतियाँ ठीक हुईं और 80 से ज़्यादा छूटे हुए फ़ंक्शन जुड़े।"
 
+msgid "A layout for each workspace"
+msgstr "हर वर्कस्पेस का अपना लेआउट"
+
 msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
 msgstr "तीन टैब में लाइव ऑर्डर बुक: Book, Delta और DOM। किसी कीमत पर क्लिक करके पेपर ऑर्डर लगाने के लिए Trade चालू करें।"
 
@@ -340,6 +343,9 @@ msgstr "सेक्शन जोड़ें"
 msgid "Add symbol"
 msgstr "सिंबल जोड़ें"
 
+msgid "Add to a watchlist section"
+msgstr "वॉचलिस्ट के सेक्शन में जोड़ें"
+
 msgid "Add to chart"
 msgstr "चार्ट पर जोड़ें"
 
@@ -487,6 +493,9 @@ msgstr "Alpaca · अमेरिकी शेयर"
 
 msgid "Also used by {0}"
 msgstr "{0} भी इसका उपयोग करता है"
+
+msgid "Alt H, Alt V and the other one-point tools draw where the pointer is. With the magnet on, the crosshair jumps to the open, high, low or close."
+msgstr "Alt H, Alt V और बाकी एक-पॉइंट टूल वहीं ड्रॉ करते हैं जहाँ पॉइंटर है। मैग्नेट चालू होने पर क्रॉसहेयर ओपन, हाई, लो या क्लोज़ पर जाकर टिकता है।"
 
 msgid "Always show stats"
 msgstr "आँकड़े हमेशा दिखाएँ"
@@ -1429,6 +1438,9 @@ msgstr "किसी पंक्ति के बाएँ किनारे �
 msgid "Click the + by the price scale to add an alert or a horizontal line at that price."
 msgstr "उस कीमत पर अलर्ट या क्षैतिज रेखा जोड़ने के लिए प्राइस स्केल के पास + पर क्लिक करें।"
 
+msgid "Click the + on a section's header to add a symbol straight into it."
+msgstr "किसी सेक्शन के हेडर पर + क्लिक करें और सिंबल सीधे उसी में जोड़ें।"
+
 msgid "Close"
 msgstr "बंद करें"
 
@@ -1475,6 +1487,9 @@ msgstr "Codex आपके स्क्रिप्ट फ़ोल्डर म
 #, message
 msgid "Coinbase has no {0} bars"
 msgstr "Coinbase के पास {0} बार नहीं हैं"
+
+msgid "Coinbase, Kraken, Bitfinex, Gemini, OANDA and custom indices now have monthly charts, built from their daily bars."
+msgstr "Coinbase, Kraken, Bitfinex, Gemini, OANDA और कस्टम सूचकांकों के अब मासिक चार्ट हैं, जो उनके दैनिक बार से बनते हैं।"
 
 msgid "Collapse panel"
 msgstr "पैनल समेटें"
@@ -2809,6 +2824,9 @@ msgstr "चुनी गई ड्रॉइंग का समूह बना�
 msgid "Group {n}"
 msgstr "समूह {n}"
 
+msgid "Groups of drawings"
+msgstr "ड्रॉइंग के समूह"
+
 msgid "Growth and margins"
 msgstr "वृद्धि और मार्जिन"
 
@@ -3988,6 +4006,9 @@ msgstr "महीना"
 
 msgid "Monthly"
 msgstr "मासिक"
+
+msgid "Monthly charts everywhere"
+msgstr "हर जगह मासिक चार्ट"
 
 msgid "Monthly limit"
 msgstr "मासिक सीमा"
@@ -6005,6 +6026,9 @@ msgstr "बार चुनें"
 msgid "Select none"
 msgstr "कुछ न चुनें"
 
+msgid "Select several drawings and group them from their bar or the Object tree, then show, hide, lock or remove them at once. The eye button also brings a drawing to the front or sends it back."
+msgstr "कई ड्रॉइंग चुनें और उनके बार या ऑब्जेक्ट ट्री से उनका समूह बनाएँ, फिर उन्हें एक साथ दिखाएँ, छिपाएँ, लॉक करें या हटाएँ। आँख वाला बटन किसी ड्रॉइंग को सबसे आगे या सबसे पीछे भी भेजता है।"
+
 msgid "Select {0} on the chart"
 msgstr "चार्ट पर {0} चुनें"
 
@@ -6160,6 +6184,9 @@ msgstr "शॉर्ट पोज़िशन"
 
 msgid "Short {0}"
 msgstr "शॉर्ट {0}"
+
+msgid "Shortcuts draw at the pointer"
+msgstr "शॉर्टकट पॉइंटर पर ड्रॉ करते हैं"
 
 msgid "Show"
 msgstr "दिखाएँ"
@@ -7766,6 +7793,9 @@ msgstr "वर्कस्पेस 9"
 
 msgid "Workspaces"
 msgstr "वर्कस्पेस"
+
+msgid "Workspaces work like a browser's tabs: each has its own layout, with its own drawings. A new one starts blank, and autosave can be turned off in the layout menu."
+msgstr "वर्कस्पेस अब ब्राउज़र के टैब की तरह काम करते हैं: हर एक का अपना लेआउट और अपनी ड्रॉइंग होती हैं। नया वर्कस्पेस खाली शुरू होता है, और लेआउट मेन्यू में ऑटोसेव बंद किया जा सकता है।"
 
 #, message
 msgid "Wrote {0}"

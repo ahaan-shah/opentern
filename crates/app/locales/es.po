@@ -179,6 +179,9 @@ msgstr "Un terminal de análisis de mercados rápido y local."
 msgid "A full check of the Pine engine and the other languages fixed many errors and added over 80 missing functions."
 msgstr "Una revisión completa del motor de Pine y de los demás lenguajes corrigió muchos errores y añadió más de 80 funciones que faltaban."
 
+msgid "A layout for each workspace"
+msgstr "Un diseño para cada espacio"
+
 msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
 msgstr "Un libro de órdenes en vivo en tres pestañas: Book, Delta y DOM. Activa Trade para hacer clic en un precio y colocar una orden simulada."
 
@@ -340,6 +343,9 @@ msgstr "Añadir sección"
 msgid "Add symbol"
 msgstr "Añadir símbolo"
 
+msgid "Add to a watchlist section"
+msgstr "Añadir a una sección de la lista"
+
 msgid "Add to chart"
 msgstr "Añadir al gráfico"
 
@@ -487,6 +493,9 @@ msgstr "Alpaca · acciones de EE. UU."
 
 msgid "Also used by {0}"
 msgstr "También lo usa {0}"
+
+msgid "Alt H, Alt V and the other one-point tools draw where the pointer is. With the magnet on, the crosshair jumps to the open, high, low or close."
+msgstr "Alt H, Alt V y las demás herramientas de un punto dibujan donde está el puntero. Con el imán activado, el cursor en cruz salta a la apertura, el máximo, el mínimo o el cierre."
 
 msgid "Always show stats"
 msgstr "Mostrar siempre las estadísticas"
@@ -1429,6 +1438,9 @@ msgstr "Haz clic en el borde izquierdo de una fila para marcar un símbolo con u
 msgid "Click the + by the price scale to add an alert or a horizontal line at that price."
 msgstr "Pulsa el + junto a la escala de precios para añadir una alerta o una línea horizontal en ese precio."
 
+msgid "Click the + on a section's header to add a symbol straight into it."
+msgstr "Haz clic en el + del encabezado de una sección para añadir un símbolo directamente en ella."
+
 msgid "Close"
 msgstr "Cerrar"
 
@@ -1475,6 +1487,9 @@ msgstr "Codex trabaja libremente en tu carpeta de scripts y pregunta antes de sa
 #, message
 msgid "Coinbase has no {0} bars"
 msgstr "Coinbase no tiene barras de {0}"
+
+msgid "Coinbase, Kraken, Bitfinex, Gemini, OANDA and custom indices now have monthly charts, built from their daily bars."
+msgstr "Coinbase, Kraken, Bitfinex, Gemini, OANDA y los índices personalizados ya tienen gráficos mensuales, creados a partir de sus barras diarias."
 
 msgid "Collapse panel"
 msgstr "Contraer panel"
@@ -2809,6 +2824,9 @@ msgstr "Agrupar los dibujos seleccionados"
 msgid "Group {n}"
 msgstr "Grupo {n}"
 
+msgid "Groups of drawings"
+msgstr "Grupos de dibujos"
+
 msgid "Growth and margins"
 msgstr "Crecimiento y márgenes"
 
@@ -3988,6 +4006,9 @@ msgstr "Mes"
 
 msgid "Monthly"
 msgstr "Mensual"
+
+msgid "Monthly charts everywhere"
+msgstr "Gráficos mensuales en todas partes"
 
 msgid "Monthly limit"
 msgstr "Límite mensual"
@@ -6005,6 +6026,9 @@ msgstr "Elegir barra"
 msgid "Select none"
 msgstr "No seleccionar nada"
 
+msgid "Select several drawings and group them from their bar or the Object tree, then show, hide, lock or remove them at once. The eye button also brings a drawing to the front or sends it back."
+msgstr "Selecciona varios dibujos y agrúpalos desde su barra o el árbol de objetos, para mostrarlos, ocultarlos, bloquearlos o eliminarlos de una vez. El botón del ojo también trae un dibujo al frente o lo envía al fondo."
+
 msgid "Select {0} on the chart"
 msgstr "Selecciona {0} en el gráfico"
 
@@ -6160,6 +6184,9 @@ msgstr "Posición corta"
 
 msgid "Short {0}"
 msgstr "Corto {0}"
+
+msgid "Shortcuts draw at the pointer"
+msgstr "Los atajos dibujan en el puntero"
 
 msgid "Show"
 msgstr "Mostrar"
@@ -7766,6 +7793,9 @@ msgstr "Espacio 9"
 
 msgid "Workspaces"
 msgstr "Espacios"
+
+msgid "Workspaces work like a browser's tabs: each has its own layout, with its own drawings. A new one starts blank, and autosave can be turned off in the layout menu."
+msgstr "Los espacios funcionan como las pestañas de un navegador: cada uno tiene su propio diseño, con sus propios dibujos. Uno nuevo empieza vacío, y el guardado automático se puede desactivar en el menú de diseños."
 
 #, message
 msgid "Wrote {0}"

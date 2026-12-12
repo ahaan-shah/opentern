@@ -179,6 +179,9 @@ msgstr "Быстрый локальный терминал для анализа
 msgid "A full check of the Pine engine and the other languages fixed many errors and added over 80 missing functions."
 msgstr "Полная проверка движка Pine и других языков исправила множество ошибок и добавила более 80 недостающих функций."
 
+msgid "A layout for each workspace"
+msgstr "Свой макет у каждой рабочей области"
+
 msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
 msgstr "Живой стакан на трёх вкладках: Book, Delta и DOM. Включите Trade, чтобы нажать на цену и выставить бумажный ордер."
 
@@ -340,6 +343,9 @@ msgstr "Добавить раздел"
 msgid "Add symbol"
 msgstr "Добавить инструмент"
 
+msgid "Add to a watchlist section"
+msgstr "Добавление в раздел списка"
+
 msgid "Add to chart"
 msgstr "Добавить на график"
 
@@ -487,6 +493,9 @@ msgstr "Alpaca · акции США"
 
 msgid "Also used by {0}"
 msgstr "Также используется: {0}"
+
+msgid "Alt H, Alt V and the other one-point tools draw where the pointer is. With the magnet on, the crosshair jumps to the open, high, low or close."
+msgstr "Alt H, Alt V и другие инструменты с одной точкой рисуют там, где курсор. При включённом магните перекрестие прыгает к открытию, максимуму, минимуму или закрытию."
 
 msgid "Always show stats"
 msgstr "Всегда показывать статистику"
@@ -1429,6 +1438,9 @@ msgstr "Щёлкните по левому краю строки, чтобы о�
 msgid "Click the + by the price scale to add an alert or a horizontal line at that price."
 msgstr "Нажмите + у ценовой шкалы, чтобы добавить оповещение или горизонтальную линию на этой цене."
 
+msgid "Click the + on a section's header to add a symbol straight into it."
+msgstr "Нажмите + в заголовке раздела, чтобы добавить инструмент сразу в него."
+
 msgid "Close"
 msgstr "Закрыть"
 
@@ -1475,6 +1487,9 @@ msgstr "Codex свободно работает в папке скриптов �
 #, message
 msgid "Coinbase has no {0} bars"
 msgstr "У Coinbase нет баров {0}"
+
+msgid "Coinbase, Kraken, Bitfinex, Gemini, OANDA and custom indices now have monthly charts, built from their daily bars."
+msgstr "У Coinbase, Kraken, Bitfinex, Gemini, OANDA и своих индексов теперь есть месячные графики, построенные из дневных баров."
 
 msgid "Collapse panel"
 msgstr "Свернуть панель"
@@ -2809,6 +2824,9 @@ msgstr "Сгруппировать выбранные рисунки"
 msgid "Group {n}"
 msgstr "Группа {n}"
 
+msgid "Groups of drawings"
+msgstr "Группы рисунков"
+
 msgid "Growth and margins"
 msgstr "Рост и маржа"
 
@@ -3988,6 +4006,9 @@ msgstr "Месяц"
 
 msgid "Monthly"
 msgstr "Месячный"
+
+msgid "Monthly charts everywhere"
+msgstr "Месячные графики везде"
 
 msgid "Monthly limit"
 msgstr "Месячный лимит"
@@ -6005,6 +6026,9 @@ msgstr "Выбрать бар"
 msgid "Select none"
 msgstr "Снять выбор"
 
+msgid "Select several drawings and group them from their bar or the Object tree, then show, hide, lock or remove them at once. The eye button also brings a drawing to the front or sends it back."
+msgstr "Выделите несколько рисунков и сгруппируйте их с их панели или в дереве объектов, чтобы показывать, скрывать, блокировать или удалять их разом. Кнопка с глазом также выносит рисунок на передний план или убирает на задний."
+
 msgid "Select {0} on the chart"
 msgstr "Выберите {0} на графике"
 
@@ -6160,6 +6184,9 @@ msgstr "Короткая позиция"
 
 msgid "Short {0}"
 msgstr "Шорт {0}"
+
+msgid "Shortcuts draw at the pointer"
+msgstr "Горячие клавиши рисуют у курсора"
 
 msgid "Show"
 msgstr "Показать"
@@ -7766,6 +7793,9 @@ msgstr "Рабочая область 9"
 
 msgid "Workspaces"
 msgstr "Рабочие области"
+
+msgid "Workspaces work like a browser's tabs: each has its own layout, with its own drawings. A new one starts blank, and autosave can be turned off in the layout menu."
+msgstr "Рабочие области работают как вкладки браузера: у каждой свой макет со своими рисунками. Новая начинается с чистого листа, а автосохранение можно выключить в меню макетов."
 
 #, message
 msgid "Wrote {0}"

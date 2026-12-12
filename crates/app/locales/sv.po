@@ -179,6 +179,9 @@ msgstr "En snabb, lokal terminal för marknadsanalys."
 msgid "A full check of the Pine engine and the other languages fixed many errors and added over 80 missing functions."
 msgstr "En fullständig genomgång av Pine-motorn och de andra språken rättade många fel och lade till över 80 saknade funktioner."
 
+msgid "A layout for each workspace"
+msgstr "En layout för varje arbetsyta"
+
 msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
 msgstr "En orderbok i realtid i tre flikar: Book, Delta och DOM. Slå på Trade för att klicka på ett pris och lägga en pappersorder."
 
@@ -340,6 +343,9 @@ msgstr "Lägg till avsnitt"
 msgid "Add symbol"
 msgstr "Lägg till symbol"
 
+msgid "Add to a watchlist section"
+msgstr "Lägg till i ett avsnitt i bevakningslistan"
+
 msgid "Add to chart"
 msgstr "Lägg till i diagrammet"
 
@@ -487,6 +493,9 @@ msgstr "Alpaca · amerikanska aktier"
 
 msgid "Also used by {0}"
 msgstr "Används också av {0}"
+
+msgid "Alt H, Alt V and the other one-point tools draw where the pointer is. With the magnet on, the crosshair jumps to the open, high, low or close."
+msgstr "Alt H, Alt V och de andra enpunktsverktygen ritar där pekaren är. Med magneten på hoppar hårkorset till öppning, högsta, lägsta eller stängning."
 
 msgid "Always show stats"
 msgstr "Visa alltid statistik"
@@ -1429,6 +1438,9 @@ msgstr "Klicka på en rads vänstra kant för att flagga en symbol i en av sju f
 msgid "Click the + by the price scale to add an alert or a horizontal line at that price."
 msgstr "Klicka på + vid prisskalan för att lägga till ett larm eller en horisontell linje vid det priset."
 
+msgid "Click the + on a section's header to add a symbol straight into it."
+msgstr "Klicka på + i ett avsnitts rubrik för att lägga till en symbol direkt där."
+
 msgid "Close"
 msgstr "Stäng"
 
@@ -1475,6 +1487,9 @@ msgstr "Codex arbetar fritt i din skriptmapp och frågar innan det lämnar den."
 #, message
 msgid "Coinbase has no {0} bars"
 msgstr "Coinbase har inga {0}-staplar"
+
+msgid "Coinbase, Kraken, Bitfinex, Gemini, OANDA and custom indices now have monthly charts, built from their daily bars."
+msgstr "Coinbase, Kraken, Bitfinex, Gemini, OANDA och egna index har nu månadsdiagram, byggda från deras dagliga staplar."
 
 msgid "Collapse panel"
 msgstr "Fäll ihop panelen"
@@ -2809,6 +2824,9 @@ msgstr "Gruppera valda ritningar"
 msgid "Group {n}"
 msgstr "Grupp {n}"
 
+msgid "Groups of drawings"
+msgstr "Grupper av ritningar"
+
 msgid "Growth and margins"
 msgstr "Tillväxt och marginaler"
 
@@ -3988,6 +4006,9 @@ msgstr "Månad"
 
 msgid "Monthly"
 msgstr "Månadsvis"
+
+msgid "Monthly charts everywhere"
+msgstr "Månadsdiagram överallt"
 
 msgid "Monthly limit"
 msgstr "Månadsgräns"
@@ -6005,6 +6026,9 @@ msgstr "Välj stapel"
 msgid "Select none"
 msgstr "Avmarkera alla"
 
+msgid "Select several drawings and group them from their bar or the Object tree, then show, hide, lock or remove them at once. The eye button also brings a drawing to the front or sends it back."
+msgstr "Markera flera ritningar och gruppera dem från deras verktygsfält eller Objektträdet, och visa, dölj, lås eller ta bort dem på en gång. Ögonknappen flyttar också en ritning längst fram eller längst bak."
+
 msgid "Select {0} on the chart"
 msgstr "Välj {0} i diagrammet"
 
@@ -6160,6 +6184,9 @@ msgstr "Kort position"
 
 msgid "Short {0}"
 msgstr "Kort {0}"
+
+msgid "Shortcuts draw at the pointer"
+msgstr "Kortkommandon ritar vid pekaren"
 
 msgid "Show"
 msgstr "Visa"
@@ -7766,6 +7793,9 @@ msgstr "Arbetsyta 9"
 
 msgid "Workspaces"
 msgstr "Arbetsytor"
+
+msgid "Workspaces work like a browser's tabs: each has its own layout, with its own drawings. A new one starts blank, and autosave can be turned off in the layout menu."
+msgstr "Arbetsytor fungerar som flikar i en webbläsare: var och en har sin egen layout, med sina egna ritningar. En ny börjar tom, och automatisk sparning kan stängas av i layoutmenyn."
 
 #, message
 msgid "Wrote {0}"

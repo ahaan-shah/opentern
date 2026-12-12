@@ -179,6 +179,9 @@ msgstr "高速でローカルファーストな市場分析ターミナル。"
 msgid "A full check of the Pine engine and the other languages fixed many errors and added over 80 missing functions."
 msgstr "Pine エンジンとほかの言語を全面的に点検し、多くのエラーを修正して、不足していた80以上の関数を追加しました。"
 
+msgid "A layout for each workspace"
+msgstr "ワークスペースごとのレイアウト"
+
 msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
 msgstr "ライブの板を3つのタブで：Book、Delta、DOM。Tradeをオンにすると、価格をクリックして仮想注文を出せます。"
 
@@ -340,6 +343,9 @@ msgstr "セクションを追加"
 msgid "Add symbol"
 msgstr "シンボルを追加"
 
+msgid "Add to a watchlist section"
+msgstr "ウォッチリストのセクションに追加"
+
 msgid "Add to chart"
 msgstr "チャートに追加"
 
@@ -487,6 +493,9 @@ msgstr "Alpaca · 米国株"
 
 msgid "Also used by {0}"
 msgstr "{0}でも使用中"
+
+msgid "Alt H, Alt V and the other one-point tools draw where the pointer is. With the magnet on, the crosshair jumps to the open, high, low or close."
+msgstr "Alt H、Alt V などの 1 点ツールは、ポインターのある位置に描画します。マグネットがオンのときは、十字線が始値・高値・安値・終値に吸い付きます。"
 
 msgid "Always show stats"
 msgstr "統計を常に表示"
@@ -1429,6 +1438,9 @@ msgstr "行の左端をクリックすると、7色のいずれかで銘柄に�
 msgid "Click the + by the price scale to add an alert or a horizontal line at that price."
 msgstr "価格スケール横の + をクリックすると、その価格にアラートや水平線を追加できます。"
 
+msgid "Click the + on a section's header to add a symbol straight into it."
+msgstr "セクションの見出しの + をクリックすると、そのセクションに直接シンボルを追加できます。"
+
 msgid "Close"
 msgstr "閉じる"
 
@@ -1475,6 +1487,9 @@ msgstr "Codexはスクリプトフォルダー内で自由に作業し、外に�
 #, message
 msgid "Coinbase has no {0} bars"
 msgstr "Coinbaseに{0}足はありません"
+
+msgid "Coinbase, Kraken, Bitfinex, Gemini, OANDA and custom indices now have monthly charts, built from their daily bars."
+msgstr "Coinbase、Kraken、Bitfinex、Gemini、OANDA とカスタム指数で、日足から作った月足チャートが使えるようになりました。"
 
 msgid "Collapse panel"
 msgstr "パネルをたたむ"
@@ -2809,6 +2824,9 @@ msgstr "選択した描画をグループ化"
 msgid "Group {n}"
 msgstr "グループ {n}"
 
+msgid "Groups of drawings"
+msgstr "描画のグループ"
+
 msgid "Growth and margins"
 msgstr "成長と利益率"
 
@@ -3988,6 +4006,9 @@ msgstr "月"
 
 msgid "Monthly"
 msgstr "月次"
+
+msgid "Monthly charts everywhere"
+msgstr "どこでも月足チャート"
 
 msgid "Monthly limit"
 msgstr "月間の上限"
@@ -6005,6 +6026,9 @@ msgstr "足を選択"
 msgid "Select none"
 msgstr "選択を解除"
 
+msgid "Select several drawings and group them from their bar or the Object tree, then show, hide, lock or remove them at once. The eye button also brings a drawing to the front or sends it back."
+msgstr "複数の描画を選び、そのツールバーかオブジェクトツリーでグループ化すると、まとめて表示・非表示・ロック・削除できます。目のボタンでは描画を最前面や最背面にも移動できます。"
+
 msgid "Select {0} on the chart"
 msgstr "チャートで{0}を選択"
 
@@ -6160,6 +6184,9 @@ msgstr "売りポジション"
 
 msgid "Short {0}"
 msgstr "ショート {0}"
+
+msgid "Shortcuts draw at the pointer"
+msgstr "ショートカットはポインターの位置に描画"
 
 msgid "Show"
 msgstr "表示"
@@ -7766,6 +7793,9 @@ msgstr "ワークスペース 9"
 
 msgid "Workspaces"
 msgstr "ワークスペース"
+
+msgid "Workspaces work like a browser's tabs: each has its own layout, with its own drawings. A new one starts blank, and autosave can be turned off in the layout menu."
+msgstr "ワークスペースはブラウザのタブのように使えます。それぞれに専用のレイアウトと描画があり、新しいワークスペースは空の状態から始まります。自動保存はレイアウトメニューでオフにできます。"
 
 #, message
 msgid "Wrote {0}"
