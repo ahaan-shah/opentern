@@ -737,7 +737,13 @@ Added as plain exchanges after reading their terms (9 Dec 2026): both allow
 personal use and analysis, and storing and copying the data for it; neither
 may go into an index or benchmark (so no aggregated prices; AGENTS.md).
 Bitstamp was left out: its site terms forbid collecting its prices by
-automated means.
+automated means. **KuCoin was left out too** (the maintainer, 11 Dec 2026;
+Terms of Use updated 29 Oct 2026, no separate API or data terms): they grant
+no personal use, and Art. 91 bans "systematically obtain[ing] the content
+of the Platform" to create "databases" without written permission, and
+"collect[ing] and us[ing] … prices". It also lists the US and others as
+Restricted Locations (Art. 17). Add it only with KuCoin's written
+permission.
 - **Bitfinex** (`bitfinex.rs`): candles `[time, open, CLOSE, HIGH, LOW,
   volume]`, newest first, 10,000 a request back to the listing; 30 candle
   requests a minute (`PACE`, 2 s). Bitfinex says "UST" for USDT and writes
