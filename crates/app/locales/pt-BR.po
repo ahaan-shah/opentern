@@ -827,9 +827,6 @@ msgstr "Barras"
 msgid "Bars per symbol"
 msgstr "Barras por símbolo"
 
-msgid "Bars style"
-msgstr "Estilo das barras"
-
 msgid "Base Line"
 msgstr "Linha base"
 

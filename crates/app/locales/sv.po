@@ -827,9 +827,6 @@ msgstr "Staplar"
 msgid "Bars per symbol"
 msgstr "Staplar per symbol"
 
-msgid "Bars style"
-msgstr "Stapelstil"
-
 msgid "Base Line"
 msgstr "Baslinje"
 

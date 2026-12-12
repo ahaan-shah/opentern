@@ -19,6 +19,7 @@
 - **A new watchlist section's name starts selected**, so typing replaces "New section".
 
 ### Fixed
+- **The bars style opens from its own icon,** as on TradingView: the caret beside it is gone; click the current style to pick another.
 - **Rename in the layout menu** showed the last layout's name after switching layouts.
 
 ## 0.3.21 (2026-12-11)

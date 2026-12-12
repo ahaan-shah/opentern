@@ -827,9 +827,6 @@ msgstr "Balken"
 msgid "Bars per symbol"
 msgstr "Balken pro Symbol"
 
-msgid "Bars style"
-msgstr "Balkenstil"
-
 msgid "Base Line"
 msgstr "Basislinie"
 
