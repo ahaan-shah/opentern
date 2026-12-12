@@ -20,6 +20,8 @@
 - **A new watchlist section's name starts selected**, so typing replaces "New section".
 
 ### Fixed
+- **Time sync between charts only follows a chart you move.** Pointing at another chart no longer moves the others, and a weekly or monthly chart no longer nudges a shorter one back to its own candle. Thanks to the author of pull request #82.
+- **The crosshair on other charts lands on the right candle** on every interval: on a monthly or 3-month chart, a December time shows on December or Q4 instead of somewhere off the chart. From pull request #82.
 - **Rename in the layout menu** showed the last layout's name after switching layouts.
 
 ## 0.3.21 (2026-12-11)

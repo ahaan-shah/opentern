@@ -369,9 +369,8 @@ impl Slot {
     }
 }
 
-/// The leader, its (right-edge time, visible span), and every chart's plot
-/// width and whether it has bars.
-pub(crate) type SyncKey = (usize, i64, i64, Vec<(u32, bool)>);
+/// Every chart's plot width and whether it has bars.
+pub(crate) type SyncKey = Vec<(u32, bool)>;
 
 /// Sync state carried between frames.
 #[derive(Default)]
@@ -393,6 +392,12 @@ pub struct Multi {
     /// What was last pushed to the others (a resize, or a chart's bars
     /// coming in, re-syncs).
     pub(crate) last_view: Option<SyncKey>,
+    /// Each chart's view (right edge, bar width, bar count) after the last
+    /// sync: a chart leads when its own view changes.
+    seen: Vec<(f64, f32, usize)>,
+    /// The charts the last sync moved: their next change is them settling
+    /// (clamped to their bars), not a lead.
+    synced: Vec<usize>,
     /// Bumped on grid and sync changes (they're saved with the layout).
     pub changed: u64,
     /// Charts in their own windows (`App::slots` after the grid's).
@@ -899,7 +904,7 @@ impl App {
                 }
             }
         }
-        self.sync_views(over.unwrap_or(self.active));
+        self.sync_views(over);
     }
 
     fn chart_cell(&mut self, ui: &mut Ui, t: &Theme, rect: Rect, _i: usize) {
@@ -908,51 +913,80 @@ impl App {
         self.chart_area_in(&mut child, t);
     }
 
-    /// Time and date-range sync: the chart being worked on leads.
-    fn sync_views(&mut self, lead: usize) {
+    /// Time and date-range sync. A chart leads when its own view moves
+    /// (dragged, scrolled, zoomed, keys, Go to date): the one under the
+    /// pointer first, then the active one. Pointing at a chart moves nothing,
+    /// and neither does a new bar coming in. A resize, or a chart's bars
+    /// coming in, pushes the active chart's view again.
+    fn sync_views(&mut self, over: Option<usize>) {
         let s = self.multi.sync;
+        let now: Vec<(f64, f32, usize)> = (0..self.chart_count())
+            .map(|i| {
+                self.with_slot(i, |a| (a.chart.view.right, a.chart.view.bar_w, a.chart.bars.len()))
+                    .unwrap_or((0.0, 0.0, 0))
+            })
+            .collect();
+        let seen = std::mem::replace(&mut self.multi.seen, now.clone());
+        let synced = std::mem::take(&mut self.multi.synced);
         if !(s.time || s.date_range) {
             return;
         }
-        let Some((right_t, span_t)) = self
-            .with_slot(lead, |a| view_times(&a.chart, a.chart_ui.main_rect.width()))
-            .flatten()
-        else {
-            return;
+        let moved = |i: usize| {
+            !synced.contains(&i)
+                && seen
+                    .get(i)
+                    .zip(now.get(i))
+                    .is_some_and(|(a, b)| a.2 == b.2 && (a.0 != b.0 || a.1 != b.1))
         };
-        // Every chart's plot width: when one changes (a divider dragged, the
-        // window resized), the date range is pushed again. So it is when a
-        // chart's bars come in: one still loading can't be synced yet.
         let widths: Vec<(u32, bool)> = (0..self.chart_count())
             .map(|i| {
                 self.with_slot(i, |a| (a.chart_ui.main_rect.width() as u32, !a.chart.bars.is_empty()))
                     .unwrap_or((0, false))
             })
             .collect();
-        let now = (lead, right_t, span_t, widths);
-        if self.multi.last_view.as_ref() == Some(&now) {
+        let lead = match over.into_iter().chain([self.active]).find(|&i| moved(i)) {
+            Some(i) => i,
+            None if self.multi.last_view.as_ref() != Some(&widths) => self.active,
+            None => return,
+        };
+        self.multi.last_view = Some(widths);
+        let Some((right_t, span_t)) = self
+            .with_slot(lead, |a| view_times(&a.chart, a.chart_ui.main_rect.width()))
+            .flatten()
+        else {
             return;
-        }
-        self.multi.last_view = Some(now);
+        };
         for i in 0..self.chart_count() {
             if i == lead {
                 continue;
             }
-            self.with_slot(i, |a| {
+            let wrote = self.with_slot(i, |a| {
                 let c = &mut a.chart;
-                let Some(step) = c.tf.millis() else { return };
                 if c.bars.is_empty() {
-                    return;
+                    return None;
                 }
-                let right = index_at(&c.bars, step, right_t);
+                let right = match c.tf.millis() {
+                    Some(step) => index_at(&c.bars, step, right_t),
+                    // Months: the candle holding that time (no date range).
+                    None if !s.date_range => c.crosshair_index(right_t)?,
+                    None => return None,
+                };
                 if s.date_range {
+                    let step = c.tf.millis()?;
                     let left = index_at(&c.bars, step, right_t - span_t);
                     let bars = (right - left).max(5.0);
                     let width = a.chart_ui.main_rect.width().max(100.0);
                     c.view.bar_w = (width / bars as f32).clamp(0.4, 80.0);
                 }
                 c.view.right = right;
+                Some((c.view.right, c.view.bar_w, c.bars.len()))
             });
+            if let Some(Some(v)) = wrote {
+                self.multi.synced.push(i);
+                if let Some(slot) = self.multi.seen.get_mut(i) {
+                    *slot = v;
+                }
+            }
         }
     }
 
@@ -1118,6 +1152,157 @@ pub fn index_at(bars: &[opentern_core::Bar], step: i64, t: i64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn crosshair_contains_time_across_fixed_and_calendar_intervals() {
+        let sym = opentern_core::starter_watchlist().remove(0);
+        let start = "2024-01-01T00:00:00Z"
+            .parse::<jiff::Timestamp>()
+            .unwrap()
+            .as_millisecond();
+        let intervals = [
+            "1s", "5s", "30s", "1m", "3m", "45m", "75m", "90m", "1h", "6h", "8h", "12h", "1D", "2D", "3D", "1W", "2W",
+            "1M", "2M", "3M", "6M", "12M",
+        ];
+        for tf in intervals {
+            let mut c = Chart::new(1, sym.clone(), opentern_core::Timeframe::parse(tf).unwrap());
+            c.bars.push(opentern_core::Bar {
+                time: start,
+                open: 1.0,
+                high: 1.0,
+                low: 1.0,
+                close: 1.0,
+                volume: 1.0,
+                quote_volume: None,
+            });
+            for i in 1..8 {
+                let time = c.slot_time(i).unwrap();
+                c.bars.push(opentern_core::Bar { time, ..c.bars[0] });
+            }
+            for i in 0..10 {
+                let open = c.slot_time(i).unwrap();
+                let next = c.slot_time(i + 1).unwrap();
+                for time in [open, open + (next - open) / 2, next - 1] {
+                    assert_eq!(c.crosshair_index(time), Some(i as f64), "{tf}, slot {i}, time {time}");
+                }
+                assert_eq!(c.crosshair_index(next), Some((i + 1) as f64), "{tf}, boundary {i}");
+            }
+            assert_eq!(c.crosshair_index(start - 1), Some(-1.0), "{tf}, before history");
+        }
+    }
+
+    #[test]
+    fn december_crosshair_stays_in_its_month_and_quarter() {
+        let stamp = |s: &str| s.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+        let sym = opentern_core::starter_watchlist().remove(0);
+        for (tf, opens) in [
+            (
+                "1M",
+                vec!["2026-10-01T00:00:00Z", "2026-11-01T00:00:00Z", "2026-12-01T00:00:00Z"],
+            ),
+            (
+                "3M",
+                vec!["2026-04-01T00:00:00Z", "2026-07-01T00:00:00Z", "2026-10-01T00:00:00Z"],
+            ),
+        ] {
+            let mut c = Chart::new(1, sym.clone(), opentern_core::Timeframe::parse(tf).unwrap());
+            c.bars = opens
+                .iter()
+                .map(|s| opentern_core::Bar {
+                    time: stamp(s),
+                    open: 1.0,
+                    high: 1.0,
+                    low: 1.0,
+                    close: 1.0,
+                    volume: 1.0,
+                    quote_volume: None,
+                })
+                .collect();
+            for time in ["2026-12-01T00:00:00Z", "2026-12-11T18:00:00Z", "2026-12-31T18:00:00Z"] {
+                assert_eq!(c.crosshair_index(stamp(time)), Some(2.0), "{tf}: {time}");
+            }
+            assert_eq!(c.crosshair_index(stamp("2027-01-01T00:00:00Z")), Some(3.0));
+            // Before the final loaded bar: containing, never nearest.
+            assert_eq!(
+                c.crosshair_index(stamp("2026-09-30T18:00:00Z")),
+                Some(if tf == "1M" { -1.0 } else { 1.0 })
+            );
+        }
+    }
+
+    #[test]
+    fn hovering_and_leaving_charts_never_navigates_their_views() {
+        let mut d = crate::drive::Driver::new("multi-time-hover-no-navigation");
+        d.app.set_grid(Grid::TwoCols);
+        d.app.multi.sync.time = false;
+        d.wait(|a| a.slots.iter().flatten().all(|s| !s.chart.bars.is_empty()));
+        d.app.with_slot(0, |a| a.chart.view.right = 300.0);
+        d.app.with_slot(1, |a| a.chart.view.right = 300.0);
+        d.frame(vec![]);
+        let before: Vec<_> = (0..2)
+            .map(|i| {
+                d.app
+                    .with_slot(i, |a| (a.chart.view.right, a.chart.view.bar_w))
+                    .unwrap()
+            })
+            .collect();
+        d.app.multi.sync.time = true;
+        let full = d.app.grid_rect;
+        for p in [
+            pos2(full.left() + full.width() * 0.25, full.center().y),
+            pos2(full.left() + full.width() * 0.75, full.center().y),
+            pos2(full.right() + 10.0, full.center().y),
+            pos2(full.left() + full.width() * 0.25, full.center().y),
+        ] {
+            d.move_to(p);
+            d.frame(vec![]);
+            for (i, expected) in before.iter().enumerate() {
+                assert_eq!(
+                    d.app.with_slot(i, |a| (a.chart.view.right, a.chart.view.bar_w)),
+                    Some(*expected)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn dragging_one_chart_moves_the_other_and_pointing_does_not() {
+        let mut d = crate::drive::Driver::new("multi-time-drag-follows");
+        d.app.set_grid(Grid::TwoCols);
+        d.app.multi.sync.time = true;
+        d.wait(|a| a.slots.iter().flatten().all(|s| !s.chart.bars.is_empty()));
+        d.app.each_chart(|a| {
+            a.close_chart_data();
+            a.chart.id = crate::chart::new_session_id();
+        });
+        let bars = d.app.chart.bars.clone();
+        d.app.with_slot(1, |a| a.chart.bars = bars.clone());
+        d.app.with_slot(0, |a| a.chart.view.right = 300.0);
+        d.frame(vec![]);
+        let right = |d: &mut crate::drive::Driver, i| d.app.with_slot(i, |a| a.chart.view.right).unwrap();
+        assert!(
+            (right(&mut d, 1) - 300.0).abs() < 1e-6,
+            "the active chart's move is pushed"
+        );
+        // Pointing at the other chart moves nothing.
+        let other = d.app.with_slot(1, |a| a.chart_ui.main_rect.center()).unwrap();
+        d.move_to(other);
+        d.frame(vec![]);
+        assert!((right(&mut d, 0) - 300.0).abs() < 1e-6);
+        assert!((right(&mut d, 1) - 300.0).abs() < 1e-6);
+        // Dragging it moves both, by the same bars.
+        d.drag(other, other + vec2(120.0, 0.0));
+        d.frame(vec![]);
+        let (a, b) = (right(&mut d, 0), right(&mut d, 1));
+        assert!(b < 300.0, "the dragged chart moved");
+        assert!((a - b).abs() < 1e-6, "the other followed: {a} vs {b}");
+        // And nothing drifts afterwards.
+        for _ in 0..5 {
+            d.frame(vec![]);
+        }
+        assert!((right(&mut d, 0) - a).abs() < 1e-6);
+        assert!((right(&mut d, 1) - b).abs() < 1e-6);
+    }
 
     #[test]
     fn arrows_step_to_the_chart_that_way() {

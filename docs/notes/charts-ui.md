@@ -309,9 +309,17 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   activate a chart. `Multi::maximized` (Alt+Enter, not saved) paints one chart in
   the whole area and follows the Alt+arrows (`step_chart` → `neighbour`: the
   nearest chart that way, in line first, wrapping round; all four directions,
-  `keys::Action::CHARTS`). Date-range sync uses the
-  leader's real plot width and re-syncs when any chart's width changes
-  (`last_view` holds every width).
+  `keys::Action::CHARTS`). Time and date-range sync (`sync_views`): a chart
+  leads only when its own view moves (`Multi::seen`; the one under the pointer
+  first, then the active one), so pointing at a chart moves nothing and a
+  coarser chart's times never feed back into a finer one (PR #82's report). A
+  new bar isn't a move (the bar count changed), and charts the sync just moved
+  settle without leading (`Multi::synced`). A resize or a chart's bars coming
+  in re-pushes the active chart's view (`last_view` holds every width).
+  Date-range sync uses the leader's real plot width. Monthly charts follow
+  Time sync by the candle holding the time, but can't lead it. Mirrored
+  crosshairs land on the candle holding the time (`Chart::crosshair_index`;
+  calendar months past the last bar), and their date tag names that candle.
   Session ids come from `chart::new_session_id()` (global). Drawings saved on one
   chart reload on other charts with the same symbol. Alerts still evaluate against
   the active chart's studies only.
