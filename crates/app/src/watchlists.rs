@@ -1132,12 +1132,21 @@ impl App {
                             ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click_and_drag());
                         slots.push((k, rect));
                         if let Some((at, text)) = section_edit.as_mut().filter(|(at, _)| *at == k) {
+                            let field_id = state_id("section-field");
                             let r = ui.put(
                                 rect.shrink2(vec2(2.0, 2.0)),
-                                crate::widgets::field(text).font(theme::semibold(11.5)),
+                                crate::widgets::field(text).id(field_id).font(theme::semibold(11.5)),
                             );
                             if !r.has_focus() && !r.lost_focus() {
                                 r.request_focus();
+                                // The name selected, so typing replaces it.
+                                let all = egui::text::CCursorRange::two(
+                                    egui::text::CCursor::new(0),
+                                    egui::text::CCursor::new(text.chars().count()),
+                                );
+                                let mut state = egui::TextEdit::load_state(ui.ctx(), field_id).unwrap_or_default();
+                                state.cursor.set_char_range(Some(all));
+                                state.store(ui.ctx(), field_id);
                             }
                             if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                                 section_edit = None;
@@ -1166,10 +1175,28 @@ impl App {
                             theme::semibold(11.5),
                             t.text2,
                         );
-                        if resp.clicked() {
+                        // A "+" at the right while pointed at: symbol search
+                        // for this section.
+                        let mut plus_clicked = false;
+                        if inside && dragging.is_none() {
+                            let pr =
+                                Rect::from_center_size(pos2(rect.right() - 12.0, rect.center().y), vec2(20.0, 20.0));
+                            let plus = ui.interact(pr, resp.id.with("add"), Sense::click());
+                            let c = motion::with_alpha(motion::lerp_color(t.text3, t.text, motion::hover(&plus)), hov);
+                            ui.painter()
+                                .text(pr.center(), Align2::CENTER_CENTER, ph::PLUS, theme::regular(12.0), c);
+                            let plus = plus
+                                .on_hover_text(tr("Add symbol"))
+                                .on_hover_cursor(egui::CursorIcon::PointingHand);
+                            if plus.clicked() {
+                                acts.push(Act::AddToSection(k));
+                                plus_clicked = true;
+                            }
+                        }
+                        if resp.clicked() && !plus_clicked {
                             acts.push(Act::Fold(k));
                         }
-                        if resp.double_clicked() {
+                        if resp.double_clicked() && !plus_clicked {
                             section_edit = Some((k, section.clone()));
                         }
                         if resp.drag_started() {
@@ -1781,6 +1808,78 @@ mod flag_tests {
         assert!((red.left() - flag.left()).abs() < 260.0, "{red:?} vs {flag:?}");
         assert!((red.center().y - flag.center().y).abs() < 12.0, "{red:?} vs {flag:?}");
         assert!(pink.top() > red.top());
+    }
+
+    /// A section header shows a "+" at its right while pointed at: it opens
+    /// symbol search for that section and doesn't fold it.
+    #[test]
+    fn a_section_header_plus_adds_to_it() {
+        let mut d = Driver::new("watch-section-plus");
+        d.frame(vec![]);
+        let btc = d.app.watchlist()[0].clone();
+        let list_id = d.app.watchlists[d.app.active_list].id;
+        d.app.watchlists[d.app.active_list].items = vec![
+            Item::Symbol(btc),
+            Item::Section {
+                section: "Majors".into(),
+                collapsed: false,
+            },
+        ];
+        d.app.save_watchlists();
+        d.frame(vec![]);
+        let header = d.text_rect("MAJORS").expect("the Majors header");
+        d.move_to(header.center());
+        d.frame(vec![]);
+        let plus = d
+            .text_rects(ph::PLUS)
+            .into_iter()
+            .find(|r| (r.center().y - header.center().y).abs() < 6.0)
+            .expect("the header's +");
+        d.click(plus.center());
+        d.frame(vec![]);
+        match &d.app.modal {
+            Some(crate::dialogs::Modal::Symbol(s)) => assert!(
+                s.purpose
+                    == crate::dialogs::SymbolPick::Section {
+                        list: list_id,
+                        header: 1
+                    },
+                "for Majors"
+            ),
+            _ => panic!("symbol search opens"),
+        }
+        assert!(matches!(
+            d.app.watchlists[d.app.active_list].items[1],
+            Item::Section { collapsed: false, .. }
+        ));
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// A new section's name starts selected: typing replaces it.
+    #[test]
+    fn a_new_sections_name_is_typed_over() {
+        let mut d = Driver::new("watch-section-name");
+        d.frame(vec![]);
+        let name = d.app.watchlists[d.app.active_list].name.clone();
+        let title = d.text_rect(&name).expect("the list's name");
+        d.click(title.center());
+        let item = d.text_rect(tr("Add section")).expect("its menu");
+        d.click(item.center());
+        d.frame(vec![]);
+        for ch in "Alts".chars() {
+            d.frame(vec![egui::Event::Text(ch.to_string())]);
+        }
+        d.key(egui::Key::Enter, egui::Modifiers::NONE);
+        d.frame(vec![]);
+        assert!(
+            matches!(
+                d.app.watchlists[d.app.active_list].items.last(),
+                Some(Item::Section { section, .. }) if section == "Alts"
+            ),
+            "{:?}",
+            d.app.watchlists[d.app.active_list].items.last()
+        );
+        assert_eq!(d.app.panics, 0);
     }
 
     /// A section's Add symbol opens symbol search for that section, and

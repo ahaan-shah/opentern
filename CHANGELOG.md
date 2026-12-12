@@ -3,10 +3,11 @@
 ## Unreleased
 
 ### New
-- **Add a symbol straight into a watchlist section.** Right-click a section's header and pick Add symbol: symbol search opens, and what you pick goes to the end of that section instead of the end of the list. A symbol already in the list moves there.
+- **Add a symbol straight into a watchlist section.** Point at a section's header and click its +, or right-click it and pick Add symbol: symbol search opens, and what you pick goes to the end of that section instead of the end of the list. A symbol already in the list moves there.
 
 ### Changed
 - **The Alerts panel's bin is a menu.** Delete only triggered clears the alerts that went off and turned themselves off, keeping the rest; Delete all deletes every alert, as the bin did before.
+- **A new watchlist section's name starts selected**, so typing replaces "New section".
 
 ## 0.3.21 (2026-12-11)
 
