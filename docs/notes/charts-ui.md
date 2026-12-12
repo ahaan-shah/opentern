@@ -208,7 +208,9 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
 ## Phase 11 (done): power features
 - Wheel on a price scale zooms its range around the midpoint (hit-tested by
   the scale's area, so it works over an alert's price tag too). Wheel on the
-  time scale zooms horizontally around the right edge. Dragging the time
+  time scale, and wheel or pinch on the chart, zoom horizontally around the
+  right edge (TradingView's `right_bar_stays_on_scroll`, on by default), so
+  the newest bar stays in view; a drag still scrolls past it. Dragging the time
   scale uses TradingView's maths (lightweight-charts `TimeScale::scaleTo`):
   bar width = width at the start × (right − x) / (right − x at the start), so
   the date grabbed stays under the pointer; toward the right edge zooms out.
