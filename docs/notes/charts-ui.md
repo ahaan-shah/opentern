@@ -6,7 +6,12 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
 
 Chart settings' Canvas tab saves three margins in `ChartStyle`. Autoscale
 uses the top and bottom percentages of pane height (10 and 8 by default),
-with extra space for script labels. The right margin counts empty bar slots
+widened on one side only as far as a script label there would be cut off
+(`scripted::label_reach`, solved per edge in `ui::auto_range`, at most
+10% of the pane per edge, the maintainer's call; issue #91:
+reserving a label's height at both edges squashed small panes). Script
+drawings reach a scale through `ui::fit_drawings`; a pane indicator moved
+onto the price chart fits them into its own scale, not the candles'. The right margin counts empty bar slots
 after the latest bar (10 by default). Its editor allows up to the number
 that fits at the current zoom while leaving room for two bars. Layouts and
 chart templates carry the settings (PR #65).

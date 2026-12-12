@@ -294,6 +294,62 @@ fn catmull_rom(pts: &[Pos2], closed: bool) -> Vec<Pos2> {
     out
 }
 
+/// How far a label reaches from its point on screen, up and down, in
+/// pixels, as `paint_label` draws it (text measured roughly). Autoscale
+/// uses it so a label near a pane's edge isn't cut off.
+pub(super) fn label_reach(l: &Label, invert: bool) -> (f32, f32) {
+    let style = &*l.style;
+    let size = text_size(&l.size);
+    let shape = matches!(
+        style,
+        "xcross"
+            | "cross"
+            | "triangleup"
+            | "triangledown"
+            | "flag"
+            | "circle"
+            | "arrowup"
+            | "arrowdown"
+            | "square"
+            | "diamond"
+    );
+    let marker = size * 0.9;
+    let text = if l.text.is_empty() {
+        0.0
+    } else {
+        l.text.lines().count().max(1) as f32 * size * 1.3
+    };
+    let at_bar = matches!(l.yloc.as_ref(), "abovebar" | "belowbar");
+    let (up, down) = if shape {
+        let below = (l.yloc.as_ref() == "belowbar" || matches!(style, "triangleup" | "arrowup")) != (at_bar && invert);
+        let t = if text > 0.0 { 3.0 + text } else { 0.0 };
+        (
+            marker / 2.0 + if below { 0.0 } else { t },
+            marker / 2.0 + if below { t } else { 0.0 },
+        )
+    } else if style == "none" || style == "text_outline" {
+        (text / 2.0, text / 2.0)
+    } else {
+        let body = if text > 0.0 { text + size * 0.6 } else { size };
+        let tip = 6.0;
+        match style {
+            "label_up" => (0.0, body + tip),
+            "label_left" | "label_right" | "label_center" => (body / 2.0, body / 2.0),
+            "label_upper_left" | "label_upper_right" => (0.0, body),
+            "label_lower_left" | "label_lower_right" => (body, 0.0),
+            _ => (body + tip, 0.0),
+        }
+    };
+    // Above or below a bar, the point sits a little away from it.
+    let off = 6.0 + if shape { marker / 2.0 } else { 0.0 };
+    let off = match (l.yloc.as_ref(), invert) {
+        ("abovebar", false) | ("belowbar", true) => off,
+        ("abovebar", true) | ("belowbar", false) => -off,
+        _ => 0.0,
+    };
+    (up + off, down - off)
+}
+
 fn paint_label(p: &Painter, m: &Map, l: &Label) {
     let x = m.x(l.x, l.xloc);
     let style = &*l.style;

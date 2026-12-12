@@ -642,9 +642,11 @@ pub fn show(
         }
         let mut format = Format::Price;
         let mut first_study = true;
-        // Script labels need head room beyond their price (TradingView
-        // leaves it), so the top and bottom margins grow when any show.
-        let mut label_lines = 0usize;
+        // Script labels near an edge need room beyond their point, so
+        // the margin on that side grows just enough to show them whole:
+        // (point, pixels toward higher prices, toward lower ones).
+        let invert = main && chart.invert;
+        let mut reach: Vec<(f64, f32, f32)> = Vec::new();
         let tm = super::draw::TimeMap {
             bars: &chart.bars,
             step: match chart.bars.as_slice() {
@@ -652,13 +654,6 @@ pub fn show(
                 _ => 60_000,
             },
             x: XMap { ..x },
-        };
-        let in_view = |xv: i64, loc: opentern_series::drawings::XLoc| {
-            let i = match loc {
-                opentern_series::drawings::XLoc::BarIndex => xv as f64,
-                opentern_series::drawings::XLoc::BarTime => tm.index(xv),
-            };
-            i >= first as f64 - 0.5 && i <= last as f64 + 0.5
         };
         // "Scale price chart only": the main pane fits the candles (and
         // compared symbols) and leaves its indicators out.
@@ -668,35 +663,12 @@ pub fn show(
             .iter()
             .filter(|s| !price_only && s.pane == pane.id && s.shown(chart.tf))
         {
-            if let Some(d) = &s.inst.drawings {
-                for l in d.labels.iter().filter(|l| in_view(l.x, l.xloc)) {
-                    if l.yloc.as_ref() == "price" {
-                        grow(l.y);
-                    }
-                    label_lines = label_lines.max(l.text.lines().count().max(1));
-                }
-                for l in &d.lines {
-                    if in_view(l.x1, l.xloc) {
-                        grow(l.y1);
-                    }
-                    if in_view(l.x2, l.xloc) {
-                        grow(l.y2);
-                    }
-                }
-                for b in d
-                    .boxes
-                    .iter()
-                    .filter(|b| in_view(b.left, b.xloc) || in_view(b.right, b.xloc))
-                {
-                    grow(b.top);
-                    grow(b.bottom);
-                }
-            }
             // On the price chart, volume and pane indicators moved there
-            // keep scales of their own.
+            // keep scales of their own, their drawings too.
             if main && s.meta().placement != Placement::Overlay {
                 continue;
             }
+            fit_drawings(chart, s, &tm, first, last, main, invert, &mut grow, &mut reach);
             // Volume in a pane of its own stands on zero.
             if s.meta().placement == Placement::Bottom {
                 grow(0.0);
@@ -743,13 +715,7 @@ pub fn show(
             range
         } else if pane.scale.auto {
             let (lo, hi) = if lo.is_finite() { (lo, hi) } else { (0.0, 1.0) };
-            // A script label needs room for its lines, padding and pointer.
-            let label_room = if label_lines == 0 {
-                0.0
-            } else {
-                f64::from((16.0 * label_lines as f32 + 20.0) / rect.height().max(1.0))
-            };
-            let range = auto_range(&chart.style, lo, hi, log, label_room);
+            let range = auto_range(&chart.style, lo, hi, log, &reach, rect.height());
             if !only_future {
                 cui.held_ranges.1.retain(|h| h.0 != pane.id);
                 cui.held_ranges.1.push((pane.id, range.0, range.1));
@@ -1437,7 +1403,7 @@ pub fn show(
             .iter()
             .filter(|s| s.pane == 0 && s.shown(chart.tf) && s.meta().placement == Placement::Pane)
         {
-            let own_y = own_study_ymap(chart, s, first, last, n, g.rect);
+            let own_y = own_study_ymap(chart, s, &x, first, last, n, g.rect);
             draw_study(&p, &chart.bars, s, 0, &own_y, &x, first, last, n, ppp, g.rect);
         }
         for s in chart.studies.iter().filter(|s| s.shown(chart.tf)) {
@@ -2302,9 +2268,109 @@ fn draw_compares(
     }
 }
 
-/// Fit prices into the remaining pane height. Script labels may use up to
-/// 70% of that space (split between the two edges).
-fn auto_range(style: &super::ChartStyle, lo: f64, hi: f64, log: bool, label_room: f64) -> (f64, f64) {
+/// What a script drew that's on screen, fitted into a scale: label
+/// points (and with `reach`, the room each label takes beyond its point,
+/// toward higher then lower prices), the parts of lines in view, boxes
+/// overlapping the view and polyline points. `candles`: the scale holds
+/// the candles, so labels above or below a bar count there too.
+#[allow(clippy::too_many_arguments)]
+fn fit_drawings(
+    chart: &Chart,
+    s: &StudyView,
+    tm: &super::draw::TimeMap,
+    first: usize,
+    last: usize,
+    candles: bool,
+    invert: bool,
+    grow: &mut impl FnMut(f64),
+    reach: &mut Vec<(f64, f32, f32)>,
+) {
+    use opentern_series::drawings::XLoc;
+    let Some(d) = &s.inst.drawings else { return };
+    let index = |xv: i64, loc: XLoc| match loc {
+        XLoc::BarIndex => xv as f64,
+        XLoc::BarTime => tm.index(xv),
+    };
+    let (a, b) = (first as f64 - 0.5, last as f64 + 0.5);
+    let in_view = |i: f64| i >= a && i <= b;
+    for l in d.labels.iter() {
+        let i = index(l.x, l.xloc);
+        if !in_view(i) {
+            continue;
+        }
+        let at = match l.yloc.as_ref() {
+            "price" => Some(l.y),
+            yloc if candles => (i >= -0.5)
+                .then(|| chart.bars.get(i.round() as usize))
+                .flatten()
+                .map(|b| if yloc == "belowbar" { b.low } else { b.high }),
+            _ => None,
+        };
+        if let Some(v) = at.filter(|v| v.is_finite()) {
+            grow(v);
+            let (up, down) = super::scripted::label_reach(l, invert);
+            reach.push(if invert { (v, down, up) } else { (v, up, down) });
+        }
+    }
+    // A segment's part between the view's edges (not its extensions: a
+    // steep extended line would stretch the scale without end).
+    let mut segment = |(x1, y1): (f64, f64), (x2, y2): (f64, f64)| {
+        if !y1.is_finite() || !y2.is_finite() {
+            return;
+        }
+        let ((x1, y1), (x2, y2)) = if x1 <= x2 {
+            ((x1, y1), (x2, y2))
+        } else {
+            ((x2, y2), (x1, y1))
+        };
+        if x2 < a || x1 > b {
+            return;
+        }
+        let at = |x: f64| {
+            if x2 - x1 < 1e-9 {
+                y1
+            } else {
+                y1 + (y2 - y1) * (x - x1) / (x2 - x1)
+            }
+        };
+        grow(at(x1.max(a)));
+        grow(at(x2.min(b)));
+    };
+    for l in &d.lines {
+        segment((index(l.x1, l.xloc), l.y1), (index(l.x2, l.xloc), l.y2));
+    }
+    for p in &d.polylines {
+        for w in p.points.windows(2) {
+            segment((index(w[0].0, p.xloc), w[0].1), (index(w[1].0, p.xloc), w[1].1));
+        }
+        // A single point: a segment of no length.
+        if let [(x, y)] = p.points[..] {
+            let i = index(x, p.xloc);
+            segment((i, y), (i, y));
+        }
+    }
+    for bx in &d.boxes {
+        let (l, r) = (index(bx.left, bx.xloc), index(bx.right, bx.xloc));
+        if l.min(r) <= b && l.max(r) >= a {
+            grow(bx.top);
+            grow(bx.bottom);
+        }
+    }
+}
+
+/// Fit prices into the remaining pane height. `labels` (a point, then
+/// the pixels a script label reaches toward higher and lower prices) widen
+/// a margin only as far as one would otherwise be cut off at that edge, by
+/// at most a tenth of the pane: a label at the very top of a short pane
+/// may lose its top few pixels, so the plots keep their height (issue #91).
+fn auto_range(
+    style: &super::ChartStyle,
+    lo: f64,
+    hi: f64,
+    log: bool,
+    labels: &[(f64, f32, f32)],
+    height: f32,
+) -> (f64, f64) {
     let (mut lo, mut hi) = if log {
         (lo.max(1e-12).ln(), hi.max(1e-12).ln())
     } else {
@@ -2324,9 +2390,32 @@ fn auto_range(style: &super::ChartStyle, lo: f64, hi: f64, log: bool, label_room
     let top = f64::from(style.top_margin.min(25)) / 100.0;
     let bottom = f64::from(style.bottom_margin.min(25)) / 100.0;
     let available = 1.0 - top - bottom;
-    let extra = label_room.min(0.35 * available);
-    let span = (hi - lo) / (available - 2.0 * extra);
-    let (lo, hi) = (lo - span * (bottom + extra), hi + span * (top + extra));
+    // A point at `r` of the way down from the highest price sits
+    // `(top + et) + r * (available - et - eb)` of the height from the top;
+    // solve each edge for its labels, twice as the edges trade space.
+    let h = f64::from(height.max(1.0));
+    let cap = 0.1;
+    let (mut et, mut eb) = (0.0_f64, 0.0_f64);
+    let t = |v: f64| if log { v.max(1e-12).ln() } else { v };
+    for _ in 0..2 {
+        let (mut nt, mut nb) = (0.0_f64, 0.0_f64);
+        for &(v, up, down) in labels {
+            let r = ((hi - t(v)) / (hi - lo)).clamp(0.0, 1.0);
+            // 2 px clear of the edge.
+            let need_top = f64::from(up + 2.0) / h;
+            if r < 0.999 {
+                nt = nt.max((need_top - top - r * (available - eb)) / (1.0 - r));
+            }
+            let need_bottom = f64::from(down + 2.0) / h;
+            let q = 1.0 - r;
+            if q < 0.999 {
+                nb = nb.max((need_bottom - bottom - q * (available - et)) / (1.0 - q));
+            }
+        }
+        (et, eb) = (nt.clamp(0.0, cap), nb.clamp(0.0, cap));
+    }
+    let span = (hi - lo) / (available - et - eb);
+    let (lo, hi) = (lo - span * (bottom + eb), hi + span * (top + et));
     if log { (lo.exp(), hi.exp()) } else { (lo, hi) }
 }
 
@@ -2334,7 +2423,7 @@ fn auto_range(style: &super::ChartStyle, lo: f64, hi: f64, log: bool, label_room
 /// view (TradingView's margins), or where it was dragged to.
 /// A pane indicator's own scale over the price chart: fitted to what it
 /// shows on screen, with the margins a pane leaves.
-fn own_study_ymap(chart: &Chart, s: &StudyView, first: usize, last: usize, n: usize, rect: Rect) -> YMap {
+fn own_study_ymap(chart: &Chart, s: &StudyView, x: &XMap, first: usize, last: usize, n: usize, rect: Rect) -> YMap {
     let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
     let mut grow = |v: f64| {
         if v.is_finite() {
@@ -2351,8 +2440,18 @@ fn own_study_ymap(chart: &Chart, s: &StudyView, first: usize, last: usize, n: us
     for h in s.look.hlines.iter().filter(|h| h.visible) {
         grow(h.value);
     }
+    let tm = super::draw::TimeMap {
+        bars: &chart.bars,
+        step: match chart.bars.as_slice() {
+            [.., a, b] => (b.time - a.time).max(1),
+            _ => 60_000,
+        },
+        x: XMap { ..*x },
+    };
+    let mut reach = Vec::new();
+    fit_drawings(chart, s, &tm, first, last, false, false, &mut grow, &mut reach);
     let (lo, hi) = if lo.is_finite() {
-        auto_range(&chart.style, lo, hi, false, 0.0)
+        auto_range(&chart.style, lo, hi, false, &reach, rect.height())
     } else {
         (0.0, 1.0)
     };
@@ -2375,7 +2474,7 @@ fn own_ymap(chart: &Chart, c: &super::Compare, first: usize, last: usize, rect: 
             .filter(|v| !log || *v > 0.0)
             .fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), v| (l.min(v), h.max(v)));
         if lo.is_finite() {
-            auto_range(&chart.style, lo, hi, log, 0.0)
+            auto_range(&chart.style, lo, hi, log, &[], 1.0)
         } else {
             (if log { 1.0 } else { 0.0 }, if log { 10.0 } else { 1.0 })
         }
@@ -4956,7 +5055,7 @@ mod tests {
             ..Default::default()
         };
         for log in [false, true] {
-            let (lo, hi) = auto_range(&style, 100.0, 150.0, log, 0.0);
+            let (lo, hi) = auto_range(&style, 100.0, 150.0, log, &[], 1.0);
             let y = YMap {
                 top: 0.0,
                 bottom: 200.0,
@@ -4968,6 +5067,61 @@ mod tests {
             assert!((y.y(150.0) - 50.0).abs() < 1e-4);
             assert!((y.y(100.0) - 190.0).abs() < 1e-4);
         }
+    }
+
+    /// Issue #91: a label inside the pane leaves the scale alone; one at
+    /// an edge widens only that edge, just enough to show it whole.
+    #[test]
+    fn labels_take_only_the_room_they_need() {
+        let style = super::super::ChartStyle::default();
+        let plain = auto_range(&style, 20.0, 80.0, false, &[], 150.0);
+        // A bubble over a point in the middle fits under the top.
+        assert_eq!(
+            auto_range(&style, 20.0, 80.0, false, &[(52.0, 30.0, 0.0)], 150.0),
+            plain
+        );
+        // Over the highest point: the top grows, the bottom stays put.
+        for h in [80.0_f32, 150.0, 400.0] {
+            let (lo, hi) = auto_range(&style, 20.0, 80.0, false, &[(80.0, 30.0, 0.0), (20.0, 0.0, 30.0)], h);
+            let y = YMap {
+                top: 0.0,
+                bottom: h,
+                lo,
+                hi,
+                log: false,
+                invert: false,
+            };
+            let cap = 0.1 * h;
+            let top_room = y.y(80.0);
+            let bottom_room = h - y.y(20.0);
+            assert!(top_room >= 31.9_f32.min(h * 0.1 + cap) - 0.01, "{h}: {top_room}");
+            assert!(top_room <= 32.0_f32.max(h * 0.1) + 0.01, "{h}: {top_room}");
+            assert!(bottom_room >= 31.9_f32.min(h * 0.08 + cap) - 0.01, "{h}: {bottom_room}");
+            assert!(bottom_room <= 32.0_f32.max(h * 0.08) + 0.01, "{h}: {bottom_room}");
+        }
+        // Only the top edge's label: the lowest point keeps its margin.
+        let (lo, hi) = auto_range(&style, 20.0, 80.0, false, &[(80.0, 30.0, 0.0)], 250.0);
+        let y = YMap {
+            top: 0.0,
+            bottom: 250.0,
+            lo,
+            hi,
+            log: false,
+            invert: false,
+        };
+        assert!((250.0 - y.y(20.0) - 20.0).abs() < 0.01);
+        assert!((y.y(80.0) - 32.0).abs() < 0.01);
+        // A short pane gives a label at most a tenth of its height.
+        let (lo, hi) = auto_range(&style, 20.0, 80.0, false, &[(80.0, 30.0, 0.0)], 150.0);
+        let y = YMap {
+            top: 0.0,
+            bottom: 150.0,
+            lo,
+            hi,
+            log: false,
+            invert: false,
+        };
+        assert!((y.y(80.0) - 30.0).abs() < 0.01);
     }
 
     /// The symbol's row: funding and values beside the title while they

@@ -23,6 +23,8 @@
 - **Time sync between charts only follows a chart you move.** Pointing at another chart no longer moves the others, and a weekly or monthly chart no longer nudges a shorter one back to its own candle. Thanks to the author of pull request #82.
 - **The crosshair on other charts lands on the right candle** on every interval: on a monthly or 3-month chart, a December time shows on December or Q4 instead of somewhere off the chart. From pull request #82.
 - **Rename in the layout menu** showed the last layout's name after switching layouts.
+- **Script labels no longer squash an indicator's pane.** A pane with `label.new` labels used to give up room at both its top and bottom, whichever way the labels pointed and wherever they were; now it makes room only on the side where a label would be cut off, and only as much as it needs. From issue #91.
+- **A pane indicator moved onto the price chart keeps its drawings on its own scale:** its labels, lines and boxes no longer stretch the price scale, and lines, polylines and boxes crossing the view count even when their ends are off screen.
 
 ## 0.3.21 (2026-12-11)
 
