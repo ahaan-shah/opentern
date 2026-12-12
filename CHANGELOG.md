@@ -20,6 +20,8 @@
 - **A new watchlist section's name starts selected**, so typing replaces "New section".
 
 ### Fixed
+- **Time sync between charts only follows a chart you move.** Pointing at another chart no longer moves the others, and a weekly or monthly chart no longer nudges a shorter one back to its own candle. Thanks to the author of pull request #82.
+- **The crosshair on other charts lands on the right candle** on every interval: on a monthly or 3-month chart, a December time shows on December or Q4 instead of somewhere off the chart. From pull request #82.
 - **Rename in the layout menu** showed the last layout's name after switching layouts.
 
 ## 0.3.21 (2026-12-11)
@@ -36,8 +38,6 @@ Open interest tickers for every perpetual, an upside-down price scale, Shift and
 - **Update checks while Opentern stays open.** Besides the check when it starts, Opentern now looks for a new release every 6 hours, so leaving it running for days no longer means missing an update. Settings → About → Check for updates automatically turns both off.
 
 ### Fixed
-- Multi-chart Time sync follows drag-only navigation: hovering, clicking and zooming never move followers. A horizontal candle drag centers off-screen target candles in each follower without changing zoom; visible targets stay still, and whitespace/pointer exit cannot send reverse navigation.
-- Mirrored crosshairs use the containing candle and calendar-month offsets, with target-candle date labels across fixed and monthly intervals.
 - **Typing fast to open symbol search keeps every letter.** When Opentern was busy, letters typed at once opened search with only the last one, and an arrow or Backspace typed with them still moved the chart or deleted a drawing. Now it all goes into the search (or the interval, or the indicator search after "/"). From issue #79.
 - **The screener, scripts reading other symbols and symbol maths** could miss a bar or two the exchange filled in late, until they asked again. From issue #81.
 - **Starting at login with a workspace folder of its own** works when the folder ends in a backslash on Windows (a drive like `D:\`), or was given as a relative path (`--data-dir ws`) on any system. From issue #79.

@@ -369,9 +369,8 @@ impl Slot {
     }
 }
 
-/// The leader, its (right-edge time, visible span), and every chart's plot
-/// width and whether it has bars.
-pub(crate) type SyncKey = (usize, i64, i64, Vec<(u32, bool)>);
+/// Every chart's plot width and whether it has bars.
+pub(crate) type SyncKey = Vec<(u32, bool)>;
 
 /// Sync state carried between frames.
 #[derive(Default)]
@@ -393,8 +392,12 @@ pub struct Multi {
     /// What was last pushed to the others (a resize, or a chart's bars
     /// coming in, re-syncs).
     pub(crate) last_view: Option<SyncKey>,
-    /// Last original source time; follower bar opens never become events.
-    time_event: Option<(usize, i64)>,
+    /// Each chart's view (right edge, bar width, bar count) after the last
+    /// sync: a chart leads when its own view changes.
+    seen: Vec<(f64, f32, usize)>,
+    /// The charts the last sync moved: their next change is them settling
+    /// (clamped to their bars), not a lead.
+    synced: Vec<usize>,
     /// Bumped on grid and sync changes (they're saved with the layout).
     pub changed: u64,
     /// Charts in their own windows (`App::slots` after the grid's).
@@ -468,7 +471,6 @@ impl App {
             self.multi.maximized = Some(i);
         }
         self.multi.last_view = None;
-        self.multi.time_event = None;
         self.multi.changed += 1;
     }
 
@@ -494,7 +496,6 @@ impl App {
                 None => Some(self.active),
             };
             self.multi.last_view = None;
-            self.multi.time_event = None;
         }
     }
 
@@ -604,7 +605,6 @@ impl App {
         self.multi.maximized = None;
         self.multi.dragging = None;
         self.multi.last_view = None;
-        self.multi.time_event = None;
         self.slots = charts
             .into_iter()
             .map(|c| Some(Slot::new(Chart::from_state(0, c))))
@@ -676,7 +676,6 @@ impl App {
         self.multi.maximized = None;
         self.multi.dragging = None;
         self.multi.last_view = None;
-        self.multi.time_event = None;
         self.multi.changed += 1;
     }
 
@@ -769,8 +768,6 @@ impl App {
             self.activate(i);
         }
         let mut cross = None;
-        let mut navigation = None;
-        let dragging_time = ui.input(|i| i.pointer.primary_down() && i.pointer.delta().x != 0.0);
         for (i, cell) in cells.iter().enumerate() {
             if !cell.is_positive() {
                 continue;
@@ -785,23 +782,7 @@ impl App {
                 .with_slot(i, |a| {
                     let same = a.chart.symbol.id == leader;
                     a.chart_ui.sync_cross = sync.map(|(t, price)| (t, price.filter(|_| same)));
-                    let before = a.chart.view.right;
                     a.chart_cell(ui, t, *cell, i);
-                    if over == Some(i)
-                        && !on_top
-                        && a.modal.is_none()
-                        && a.chart_menu.is_none()
-                        && !egui::Popup::is_any_open(ui.ctx())
-                        && pointer.is_some_and(|p| a.chart_ui.main_rect.contains(p))
-                        && dragging_time
-                        && before != a.chart.view.right
-                        && let Some(time) = a.chart_ui.hover_time
-                        && a.chart
-                            .crosshair_index(time)
-                            .is_some_and(|k| k >= 0.0 && k < a.chart.bars.len() as f64)
-                    {
-                        navigation = Some((i, time));
-                    }
                     a.chart_ui
                         .hover_time
                         .map(|t| ((t, a.chart_ui.hover_price), a.chart.symbol.id.clone()))
@@ -923,50 +904,7 @@ impl App {
                 }
             }
         }
-        if self.multi.sync.date_range {
-            self.multi.time_event = None;
-            self.sync_views(over.unwrap_or(self.active));
-        } else if self.multi.sync.time {
-            if let Some((lead, time)) = navigation {
-                self.navigate_time(lead, time);
-            }
-        } else {
-            self.multi.time_event = None;
-        }
-    }
-
-    /// Consume one original source event. This never reads follower hover
-    /// times, changes zoom, or emits another event.
-    fn navigate_time(&mut self, lead: usize, time: i64) {
-        if self.multi.time_event == Some((lead, time)) {
-            return;
-        }
-        self.multi.time_event = Some((lead, time));
-        for i in 0..self.chart_count() {
-            if i == lead {
-                continue;
-            }
-            self.with_slot(i, |a| {
-                let c = &mut a.chart;
-                let Some(index) = c
-                    .crosshair_index(time)
-                    .filter(|k| *k >= 0.0 && *k < c.bars.len() as f64)
-                else {
-                    return;
-                };
-                let width = a.chart_ui.main_rect.width();
-                if width <= 1.0 {
-                    return;
-                }
-                let bars = width as f64 / c.view.bar_w as f64;
-                let left = c.view.right - bars;
-                if index >= left && index <= c.view.right {
-                    return;
-                }
-                let right = index + bars / 2.0;
-                c.view.right = right;
-            });
-        }
+        self.sync_views(over);
     }
 
     fn chart_cell(&mut self, ui: &mut Ui, t: &Theme, rect: Rect, _i: usize) {
@@ -975,49 +913,80 @@ impl App {
         self.chart_area_in(&mut child, t);
     }
 
-    /// Date-range sync alone owns viewport ranges and zoom. Time navigation
-    /// uses navigate_time and never shares this frame-based deduplication key.
-    fn sync_views(&mut self, lead: usize) {
-        if !self.multi.sync.date_range {
+    /// Time and date-range sync. A chart leads when its own view moves
+    /// (dragged, scrolled, zoomed, keys, Go to date): the one under the
+    /// pointer first, then the active one. Pointing at a chart moves nothing,
+    /// and neither does a new bar coming in. A resize, or a chart's bars
+    /// coming in, pushes the active chart's view again.
+    fn sync_views(&mut self, over: Option<usize>) {
+        let s = self.multi.sync;
+        let now: Vec<(f64, f32, usize)> = (0..self.chart_count())
+            .map(|i| {
+                self.with_slot(i, |a| (a.chart.view.right, a.chart.view.bar_w, a.chart.bars.len()))
+                    .unwrap_or((0.0, 0.0, 0))
+            })
+            .collect();
+        let seen = std::mem::replace(&mut self.multi.seen, now.clone());
+        let synced = std::mem::take(&mut self.multi.synced);
+        if !(s.time || s.date_range) {
             return;
         }
-        let Some((right_t, span_t)) = self
-            .with_slot(lead, |a| view_times(&a.chart, a.chart_ui.main_rect.width()))
-            .flatten()
-        else {
-            return;
+        let moved = |i: usize| {
+            !synced.contains(&i)
+                && seen
+                    .get(i)
+                    .zip(now.get(i))
+                    .is_some_and(|(a, b)| a.2 == b.2 && (a.0 != b.0 || a.1 != b.1))
         };
-        // Resize and newly loaded bars invalidate date-range synchronization.
         let widths: Vec<(u32, bool)> = (0..self.chart_count())
             .map(|i| {
                 self.with_slot(i, |a| (a.chart_ui.main_rect.width() as u32, !a.chart.bars.is_empty()))
                     .unwrap_or((0, false))
             })
             .collect();
-        let now = (lead, right_t, span_t, widths);
-        if self.multi.last_view.as_ref() == Some(&now) {
+        let lead = match over.into_iter().chain([self.active]).find(|&i| moved(i)) {
+            Some(i) => i,
+            None if self.multi.last_view.as_ref() != Some(&widths) => self.active,
+            None => return,
+        };
+        self.multi.last_view = Some(widths);
+        let Some((right_t, span_t)) = self
+            .with_slot(lead, |a| view_times(&a.chart, a.chart_ui.main_rect.width()))
+            .flatten()
+        else {
             return;
-        }
-        self.multi.last_view = Some(now);
+        };
         for i in 0..self.chart_count() {
             if i == lead {
                 continue;
             }
-            self.with_slot(i, |a| {
+            let wrote = self.with_slot(i, |a| {
                 let c = &mut a.chart;
-                let Some(step) = c.tf.millis() else {
-                    return;
-                };
                 if c.bars.is_empty() {
-                    return;
+                    return None;
                 }
-                let right = index_at(&c.bars, step, right_t);
-                let left = index_at(&c.bars, step, right_t - span_t);
-                let bars = (right - left).max(5.0);
-                let width = a.chart_ui.main_rect.width().max(100.0);
-                c.view.bar_w = (width / bars as f32).clamp(0.4, 80.0);
+                let right = match c.tf.millis() {
+                    Some(step) => index_at(&c.bars, step, right_t),
+                    // Months: the candle holding that time (no date range).
+                    None if !s.date_range => c.crosshair_index(right_t)?,
+                    None => return None,
+                };
+                if s.date_range {
+                    let step = c.tf.millis()?;
+                    let left = index_at(&c.bars, step, right_t - span_t);
+                    let bars = (right - left).max(5.0);
+                    let width = a.chart_ui.main_rect.width().max(100.0);
+                    c.view.bar_w = (width / bars as f32).clamp(0.4, 80.0);
+                }
                 c.view.right = right;
+                Some((c.view.right, c.view.bar_w, c.bars.len()))
             });
+            if let Some(Some(v)) = wrote {
+                self.multi.synced.push(i);
+                if let Some(slot) = self.multi.seen.get_mut(i) {
+                    *slot = v;
+                }
+            }
         }
     }
 
@@ -1101,7 +1070,6 @@ impl App {
             {
                 self.multi.cells = None;
                 self.multi.last_view = None;
-                self.multi.time_event = None;
                 self.multi.changed += 1;
             }
         }
@@ -1117,7 +1085,6 @@ impl App {
             // Turning symbol or interval sync on brings the others in line.
             let was = self.multi.sync;
             self.multi.sync = s;
-            self.multi.time_event = None;
             self.multi.changed += 1;
             self.multi.last_view = None;
             if s.symbol && !was.symbol {
@@ -1225,161 +1192,6 @@ mod tests {
     }
 
     #[test]
-    fn dragging_december_centers_hidden_targets_without_hover_feedback() {
-        let mut d = crate::drive::Driver::new("multi-hover-reveal-december");
-        d.app.set_grid(Grid::Four);
-        d.app.multi.sync.time = false;
-        d.wait(|a| a.slots.iter().flatten().all(|s| !s.chart.bars.is_empty()));
-        let start = "2026-01-01T00:00:00Z"
-            .parse::<jiff::Timestamp>()
-            .unwrap()
-            .as_millisecond();
-        // Detach synthetic charts from demo sessions: late history/ticks must
-        // not replace these candles during the pointer round trips.
-        d.app.each_chart(|a| {
-            a.close_chart_data();
-            a.chart.id = crate::chart::new_session_id();
-        });
-        for (i, tf) in ["6h", "1W", "3D", "1M"].iter().enumerate() {
-            d.app.with_slot(i, |a| {
-                a.chart.tf = opentern_core::Timeframe::parse(tf).unwrap();
-                let count = match i {
-                    0 => 1380,
-                    1 => 50,
-                    2 => 115,
-                    _ => 12,
-                };
-                let seed = a.chart.bars[0];
-                a.chart.bars = vec![opentern_core::Bar { time: start, ..seed }];
-                for k in 1..count {
-                    let time = a.chart.slot_time(k).unwrap();
-                    a.chart.bars.push(opentern_core::Bar { time, ..seed });
-                }
-                a.chart.view.bar_w = 20.0;
-                a.chart.view.right = if i == 0 { 1378.0 } else { 15.0 };
-            });
-        }
-        d.frame(vec![]);
-        d.app.multi.sync.time = true;
-        let rect = d.app.with_slot(0, |a| a.chart_ui.main_rect).unwrap();
-        let home = pos2(rect.right() - 40.0, rect.center().y);
-        let initial: Vec<_> = (0..4)
-            .map(|i| d.app.with_slot(i, |a| a.chart.view.right).unwrap())
-            .collect();
-        d.move_to(home);
-        d.click(home);
-        d.frame(vec![]);
-        for (i, right) in initial.iter().enumerate() {
-            assert_eq!(
-                d.app.with_slot(i, |a| a.chart.view.right),
-                Some(*right),
-                "hover/click must not navigate"
-            );
-        }
-        d.scroll(home, 2.0);
-        for (i, right) in initial.iter().enumerate().skip(1) {
-            assert_eq!(
-                d.app.with_slot(i, |a| a.chart.view.right),
-                Some(*right),
-                "zoom must not navigate followers"
-            );
-        }
-        d.drag(home, home + vec2(10.0, 0.0));
-        let time = d.app.multi.cross.unwrap().0;
-        for i in 1..4 {
-            d.app.with_slot(i, |a| {
-                let index = a.chart.crosshair_index(time).unwrap();
-                let left = a.chart.view.right - a.chart_ui.main_rect.width() as f64 / a.chart.view.bar_w as f64;
-                assert!(
-                    index >= left && index <= a.chart.view.right,
-                    "chart {i}: {index} not visible"
-                );
-                assert_eq!(a.chart.view.bar_w, 20.0);
-                if i < 3 {
-                    let center = (left + a.chart.view.right) / 2.0;
-                    assert!((center - index).abs() < 1e-6, "hidden target must be centered");
-                }
-            });
-        }
-        let snapshot = |d: &mut crate::drive::Driver| -> Vec<_> {
-            (0..4)
-                .map(|i| {
-                    d.app
-                        .with_slot(i, |a| (a.chart.view.right, a.chart.view.bar_w))
-                        .unwrap()
-                })
-                .collect()
-        };
-        let stable = snapshot(&mut d);
-        let home = pos2(rect.right() - 40.0, rect.center().y);
-        // This is the missing mixed-period regression: follower hover must
-        // never quantize the original 6h anchor back to a weekly/monthly open.
-        for _ in 0..8 {
-            for i in 1..4 {
-                let p = d.app.with_slot(i, |a| a.chart_ui.main_rect.center()).unwrap();
-                d.move_to(p);
-                d.frame(vec![]);
-                assert_eq!(snapshot(&mut d), stable);
-            }
-            d.move_to(d.app.grid_rect.right_bottom() + vec2(10.0, 10.0));
-            d.frame(vec![]);
-            d.move_to(home);
-            d.frame(vec![]);
-            assert_eq!(snapshot(&mut d), stable);
-        }
-        // A click alone on a follower must not navigate either.
-        let week = d.app.with_slot(1, |a| a.chart_ui.main_rect.center()).unwrap();
-        d.click(week);
-        let switched = snapshot(&mut d);
-        assert_eq!(switched, stable, "click must not navigate followers");
-        d.move_to(home);
-        d.frame(vec![]);
-        assert_eq!(snapshot(&mut d), switched);
-        // Crosshair-only mode mirrors without any viewport writes.
-        d.app.multi.sync.time = false;
-        d.app.multi.sync.crosshair = true;
-        d.click(home);
-        for i in 1..4 {
-            let p = d.app.with_slot(i, |a| a.chart_ui.main_rect.center()).unwrap();
-            d.move_to(p);
-            d.frame(vec![]);
-        }
-        assert_eq!(snapshot(&mut d), switched);
-    }
-
-    #[test]
-    fn time_events_are_one_way_idempotent_and_leave_visible_edges_alone() {
-        let mut d = crate::drive::Driver::new("multi-time-event-contract");
-        d.app.set_grid(Grid::TwoCols);
-        d.app.multi.sync.time = false;
-        d.wait(|a| a.slots.iter().flatten().all(|s| !s.chart.bars.is_empty()));
-        let bars = d.app.chart.bars.clone();
-        d.app.with_slot(1, |a| {
-            a.chart.bars = bars;
-            a.chart.view.bar_w = 6.0;
-            a.chart.view.right = 300.0;
-            a.chart_ui.main_rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(600.0, 300.0));
-        });
-        let stamp = |d: &mut crate::drive::Driver, k: usize| d.app.chart.bars[k].time;
-        for k in [200, 201, 299, 300] {
-            let t = stamp(&mut d, k);
-            d.app.navigate_time(0, t);
-            assert_eq!(d.app.with_slot(1, |a| a.chart.view.right), Some(300.0));
-        }
-        let time = stamp(&mut d, 400);
-        d.app.navigate_time(0, time);
-        assert_eq!(d.app.with_slot(1, |a| a.chart.view.right), Some(450.0));
-        d.app.with_slot(1, |a| a.chart.view.right = 250.0);
-        d.app.navigate_time(0, time);
-        assert_eq!(
-            d.app.with_slot(1, |a| a.chart.view.right),
-            Some(250.0),
-            "same event is not replayed"
-        );
-        assert_eq!(d.app.multi.time_event, Some((0, time)), "original timestamp retained");
-    }
-
-    #[test]
     fn december_crosshair_stays_in_its_month_and_quarter() {
         let stamp = |s: &str| s.parse::<jiff::Timestamp>().unwrap().as_millisecond();
         let sym = opentern_core::starter_watchlist().remove(0);
@@ -1454,135 +1266,42 @@ mod tests {
     }
 
     #[test]
-    fn dragging_a_chart_does_not_move_a_follower_containing_the_pointer_time() {
-        let mut d = crate::drive::Driver::new("multi-time-drag-visible");
+    fn dragging_one_chart_moves_the_other_and_pointing_does_not() {
+        let mut d = crate::drive::Driver::new("multi-time-drag-follows");
         d.app.set_grid(Grid::TwoCols);
-        d.app.multi.sync.time = false;
+        d.app.multi.sync.time = true;
         d.wait(|a| a.slots.iter().flatten().all(|s| !s.chart.bars.is_empty()));
+        d.app.each_chart(|a| {
+            a.close_chart_data();
+            a.chart.id = crate::chart::new_session_id();
+        });
         let bars = d.app.chart.bars.clone();
+        d.app.with_slot(1, |a| a.chart.bars = bars.clone());
         d.app.with_slot(0, |a| a.chart.view.right = 300.0);
-        d.app.with_slot(1, |a| {
-            a.chart.bars = bars;
-            a.chart.view.right = 350.0;
-            a.chart.view.bar_w = 1.0;
-        });
         d.frame(vec![]);
-        let before = d.app.with_slot(1, |a| (a.chart.view.right, a.chart.view.bar_w));
-        let lead = d.app.with_slot(0, |a| a.chart.view.right).unwrap();
-        let rect = d.app.with_slot(0, |a| a.chart_ui.main_rect).unwrap();
-        d.app.multi.sync.time = true;
-        d.drag(rect.center(), rect.center() + vec2(60.0, 0.0));
-        assert_ne!(d.app.with_slot(0, |a| a.chart.view.right), Some(lead));
-        assert_eq!(d.app.with_slot(1, |a| (a.chart.view.right, a.chart.view.bar_w)), before);
-        d.move_to(d.app.grid_rect.right_bottom() + vec2(10.0, 10.0));
+        let right = |d: &mut crate::drive::Driver, i| d.app.with_slot(i, |a| a.chart.view.right).unwrap();
+        assert!(
+            (right(&mut d, 1) - 300.0).abs() < 1e-6,
+            "the active chart's move is pushed"
+        );
+        // Pointing at the other chart moves nothing.
+        let other = d.app.with_slot(1, |a| a.chart_ui.main_rect.center()).unwrap();
+        d.move_to(other);
         d.frame(vec![]);
-        assert_eq!(d.app.with_slot(1, |a| (a.chart.view.right, a.chart.view.bar_w)), before);
-        // An off-screen target still follows a real gesture, not mere hover.
-        d.app.with_slot(1, |a| {
-            a.chart.view.right = 800.0;
-            a.chart.view.bar_w = 8.0;
-        });
-        d.drag(rect.center(), rect.center() + vec2(30.0, 0.0));
-        assert!(d.app.with_slot(1, |a| a.chart.view.right < 700.0).unwrap());
-        assert_eq!(d.app.with_slot(1, |a| a.chart.view.bar_w), Some(8.0));
-    }
-
-    #[test]
-    fn dragging_two_week_future_whitespace_keeps_six_hour_candles_in_place() {
-        let mut d = crate::drive::Driver::new("multi-two-week-empty-future");
-        d.app.set_grid(Grid::TwoRows);
-        d.app.multi.sync.time = false;
-        d.wait(|a| a.slots.iter().flatten().all(|s| !s.chart.bars.is_empty()));
-        d.app.with_slot(0, |a| {
-            a.chart.tf = opentern_core::Timeframe::parse("2W").unwrap();
-            let step = a.chart.tf.millis().unwrap();
-            a.chart.bars.truncate(30);
-            for (i, bar) in a.chart.bars.iter_mut().enumerate() {
-                bar.time = i as i64 * step;
-            }
-            a.chart.view.bar_w = 20.0;
-            a.chart.view.right = 42.0;
-        });
-        d.app.with_slot(1, |a| {
-            a.chart.tf = opentern_core::Timeframe::parse("6h").unwrap();
-            a.chart.view.right = 300.0;
-        });
+        assert!((right(&mut d, 0) - 300.0).abs() < 1e-6);
+        assert!((right(&mut d, 1) - 300.0).abs() < 1e-6);
+        // Dragging it moves both, by the same bars.
+        d.drag(other, other + vec2(120.0, 0.0));
         d.frame(vec![]);
-        let before = d.app.with_slot(1, |a| (a.chart.view.right, a.chart.view.bar_w));
-        let rect = d.app.with_slot(0, |a| a.chart_ui.main_rect).unwrap();
-        let p = pos2(rect.right() - 60.0, rect.center().y);
-        d.app.multi.sync.time = true;
-        d.click(p);
-        d.drag(p, p + vec2(25.0, 0.0));
-        d.drag(p, p - vec2(25.0, 0.0));
-        assert_eq!(d.app.with_slot(1, |a| (a.chart.view.right, a.chart.view.bar_w)), before);
-        // Even a real source time must not push a shorter local history
-        // beyond its last candle.
-        let future = d
-            .app
-            .with_slot(1, |a| a.chart.bars.last().unwrap().time + 86_400_000)
-            .unwrap();
-        d.app.navigate_time(0, future);
-        assert_eq!(d.app.with_slot(1, |a| (a.chart.view.right, a.chart.view.bar_w)), before);
-    }
-
-    #[test]
-    fn six_chart_time_sync_keeps_visible_larger_intervals_still() {
-        let mut d = crate::drive::Driver::new("multi-time-visible-six");
-        d.app.set_grid(Grid::Six);
-        d.app.multi.sync.time = true;
-        d.app.multi.sync.date_range = false;
-        for (i, tf) in ["1m", "5m", "15m", "1h", "4h", "1D"].iter().enumerate() {
-            d.app.with_slot(i, |a| {
-                a.chart.tf = opentern_core::Timeframe::parse(tf).unwrap();
-                let step = a.chart.tf.millis().unwrap();
-                a.chart.bars = (0..1200)
-                    .map(|k| opentern_core::Bar {
-                        time: k * step,
-                        open: 1.0,
-                        high: 1.0,
-                        low: 1.0,
-                        close: 1.0,
-                        volume: 1.0,
-                        quote_volume: None,
-                    })
-                    .collect();
-                a.chart_ui.main_rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(600.0, 300.0));
-                a.chart.view.bar_w = 6.0;
-                a.chart.view.right = if i == 0 { 240.0 } else { 100.0 };
-            });
+        let (a, b) = (right(&mut d, 0), right(&mut d, 1));
+        assert!(b < 300.0, "the dragged chart moved");
+        assert!((a - b).abs() < 1e-6, "the other followed: {a} vs {b}");
+        // And nothing drifts afterwards.
+        for _ in 0..5 {
+            d.frame(vec![]);
         }
-        for right in [240.0, 230.0, 250.0, 240.0] {
-            d.app.with_slot(0, |a| a.chart.view.right = right);
-            d.app.navigate_time(0, (right * 60_000.0) as i64);
-            for i in 1..6 {
-                d.app.with_slot(i, |a| {
-                    assert_eq!(a.chart.view.right, 100.0, "visible anchor: chart {i}");
-                    assert_eq!(a.chart.view.bar_w, 6.0);
-                });
-            }
-        }
-        // The 5m view needs to follow once the 1m anchor passes its right edge.
-        d.app.with_slot(0, |a| a.chart.view.right = 600.0);
-        let time = (d.app.with_slot(0, |a| a.chart.view.right).unwrap() * 60_000.0) as i64;
-        d.app.navigate_time(0, time);
-        assert_eq!(d.app.with_slot(1, |a| a.chart.view.right), Some(170.0));
-        assert_eq!(d.app.with_slot(2, |a| a.chart.view.right), Some(100.0));
-        // Moving back inside does not undo that pan; crossing the left edge does.
-        d.app.with_slot(0, |a| a.chart.view.right = 550.0);
-        let time = (d.app.with_slot(0, |a| a.chart.view.right).unwrap() * 60_000.0) as i64;
-        d.app.navigate_time(0, time);
-        assert_eq!(d.app.with_slot(1, |a| a.chart.view.right), Some(170.0));
-        d.app.with_slot(0, |a| a.chart.view.right = 50.0);
-        let time = (d.app.with_slot(0, |a| a.chart.view.right).unwrap() * 60_000.0) as i64;
-        d.app.navigate_time(0, time);
-        assert_eq!(d.app.with_slot(1, |a| a.chart.view.right), Some(60.0));
-        // Date range still aligns right edges and adjusts zoom.
-        d.app.multi.sync.date_range = true;
-        d.app.multi.last_view = None;
-        d.app.sync_views(0);
-        assert_eq!(d.app.with_slot(1, |a| a.chart.view.right), Some(10.0));
-        assert_ne!(d.app.with_slot(1, |a| a.chart.view.bar_w), Some(6.0));
+        assert!((right(&mut d, 0) - a).abs() < 1e-6);
+        assert!((right(&mut d, 1) - b).abs() < 1e-6);
     }
 
     #[test]
