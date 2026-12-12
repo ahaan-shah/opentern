@@ -827,9 +827,6 @@ msgstr "Бары"
 msgid "Bars per symbol"
 msgstr "Баров на символ"
 
-msgid "Bars style"
-msgstr "Стиль баров"
-
 msgid "Base Line"
 msgstr "Базовая линия"
 

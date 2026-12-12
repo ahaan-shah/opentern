@@ -287,13 +287,12 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   (Nov 2026: 0.86 ms with 1, 0.73 ms with 11; a switch ~28 ms, slowest 54 ms). `Chord::usable` now allows Tab, Enter and
   the arrows with Ctrl or Alt. Still: `workspaces`. The agent acts on the shown one.
 - **Favourite bars styles** (Dec 2026): favourites kind `bars_style` (`app::BARS_STYLE_FAVS`, keys
-  `SeriesKind::key`), `App::bars_styles` in `SeriesKind::ALL` order. With none starred the top bar
-  keeps the single style button (`chart_type_menu(.., caret: false)`); with some, each is a
-  `w::bar_icon_toggle` (the current one in the accent; the current style too if it isn't
-  starred), then a caret opens the menu. The menu's rows are `w::menu_item_painted_trailing`
+  `SeriesKind::key`), `App::bars_styles` in `SeriesKind::ALL` order. Each starred one is a
+  `w::bar_icon_toggle`, then the current style's (in the accent), which opens the menu as on
+  TradingView: no caret (`chart_type_menu(.., &resp)`). The menu's rows are `w::menu_item_painted_trailing`
   with `shell::row_star`: unlike the interval rows, every row shows a quiet outline star (with
   hover-only stars nobody found the feature). The popup has a fixed id (`bars-style-menu`): starring
-  the first style swaps the icon button for the caret, which would otherwise close it. It closes
+  a style adds or drops buttons before it, which would otherwise close it. It closes
   only on a pick or a click outside.
 - **Multi-chart** (`multi.rs`): 15 grids for 1–8 charts; sync symbol, interval,
   crosshair (default on), time, date range. **The active chart lives in
@@ -664,8 +663,9 @@ switches auto back on. The agent: `chart_view scale {price_only}`. Still: `scale
 
 ## Top bar: starred intervals and styles, fitting narrow windows (Dec 2026)
 Intervals and bars styles behave alike: starred ones inline, the current one always shown (in
-the accent), then a caret opening the menu; menus have a fixed id (`interval-menu`,
-`bars-style-menu`) so starring, which changes the buttons before the caret, doesn't close
+the accent), then the menu (intervals: a caret; styles: the current style's icon opens it);
+menus have a fixed id (`interval-menu`,
+`bars-style-menu`) so starring, which changes the buttons before the menu's, doesn't close
 them, and every row shows a faint star (`interval_row`, `row_star`). An empty interval list
 means the six defaults only until `intervals_set` is stored (the first star or unstar).
 `top_bar` fits by priority: each item's width as last drawn (`top-bar-widths` in egui data);

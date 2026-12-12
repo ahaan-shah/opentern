@@ -827,9 +827,6 @@ msgstr "बार"
 msgid "Bars per symbol"
 msgstr "प्रति सिंबल बार"
 
-msgid "Bars style"
-msgstr "बार शैली"
-
 msgid "Base Line"
 msgstr "बेस लाइन"
 

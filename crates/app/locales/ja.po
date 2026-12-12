@@ -827,9 +827,6 @@ msgstr "バー"
 msgid "Bars per symbol"
 msgstr "銘柄あたりの足数"
 
-msgid "Bars style"
-msgstr "バーのスタイル"
-
 msgid "Base Line"
 msgstr "基準線"
 

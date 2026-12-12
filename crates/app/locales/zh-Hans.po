@@ -827,9 +827,6 @@ msgstr "美国线"
 msgid "Bars per symbol"
 msgstr "每个品种的 K 线数"
 
-msgid "Bars style"
-msgstr "K 线样式"
-
 msgid "Base Line"
 msgstr "基准线"
 

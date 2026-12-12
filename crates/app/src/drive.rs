@@ -961,6 +961,30 @@ mod tests {
     }
 
     #[test]
+    fn the_current_bars_style_opens_the_menu() {
+        let mut d = Driver::new("bars-style-icon");
+        d.frame(vec![]);
+        let heikin = crate::i18n::tr("Heikin Ashi");
+        assert!(d.text_rect(heikin).is_none(), "the menu starts closed");
+        // The current style's icon starts the group before the Indicators
+        // button (the group's measured width, back from its left edge).
+        let ind = crate::i18n::tr("Indicators");
+        let (_, r) = d
+            .all_texts()
+            .into_iter()
+            .find(|(t, _)| t.ends_with(ind))
+            .expect("the Indicators button");
+        let widths: std::collections::HashMap<String, f32> = d
+            .ctx
+            .data(|m| m.get_temp(egui::Id::new("top-bar-widths")))
+            .unwrap_or_default();
+        d.click(egui::pos2(r.left() - 8.0 - widths["bars"] + 15.0, r.center().y));
+        d.frame(vec![]);
+        assert!(d.text_rect(heikin).is_some(), "clicking the icon opens the menu");
+        assert_eq!(d.app.panics, 0);
+    }
+
+    #[test]
     fn the_bars_style_menu_stars_a_style_into_the_top_bar() {
         use crate::chart::style::SeriesKind;
         let mut d = Driver::new("bars-style-menu");

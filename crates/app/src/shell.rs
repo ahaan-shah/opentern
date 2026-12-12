@@ -654,8 +654,8 @@ impl App {
                         let paint = |p: &egui::Painter, r: Rect, c: egui::Color32| {
                             crate::chart::style::paint_kind_icon(p, r, kind, c)
                         };
-                        w::bar_icon_toggle(ui, t, tr(kind.name()), true, paint);
-                        self.chart_type_menu(ui, t);
+                        let resp = w::bar_icon_toggle(ui, t, tr(kind.name()), true, paint);
+                        self.chart_type_menu(ui, t, &resp);
                     });
                 }
                 if show("indicators") {
@@ -816,10 +816,9 @@ impl App {
             });
     }
 
-    /// The bars style menu, from the caret after the styles: every style, a
+    /// The bars style menu, from the current style's icon: every style, a
     /// star beside each to pin it to the top bar (as the interval menu).
-    fn chart_type_menu(&mut self, ui: &mut Ui, t: &Theme) {
-        let resp = w::bar_button(ui, t, Some(ph::CARET_DOWN), "", tr("Bars style"), false);
+    fn chart_type_menu(&mut self, ui: &mut Ui, t: &Theme, resp: &egui::Response) {
         // A fixed id: starring changes the buttons before this one, and the
         // menu must stay open.
         let menu_id = Id::new("bars-style-menu");
@@ -828,7 +827,7 @@ impl App {
             egui::Popup::open_id(ui.ctx(), menu_id);
         }
         let favs = self.bars_styles();
-        egui::Popup::menu(&resp)
+        egui::Popup::menu(resp)
             .id(menu_id)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| {
