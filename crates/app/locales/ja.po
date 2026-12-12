@@ -375,6 +375,9 @@ msgstr "{file}をチャートに追加しました。"
 msgid "Address, like 192.168.1.20"
 msgstr "アドレス(例: 192.168.1.20)"
 
+msgid "Adelaide"
+msgstr "アデレード"
+
 msgid "Adjust prices for dividends"
 msgstr "配当で価格を調整"
 
@@ -472,6 +475,9 @@ msgstr "許可済み"
 msgid "Allowed through Windows Firewall"
 msgstr "Windowsファイアウォールで許可済み"
 
+msgid "Almaty"
+msgstr "アルマトイ"
+
 #, message
 msgid "Alpaca has no {0} bars"
 msgstr "Alpacaに{0}足はありません"
@@ -493,6 +499,9 @@ msgstr "金額"
 
 msgid "Amounts in"
 msgstr "数量の単位"
+
+msgid "Amsterdam"
+msgstr "アムステルダム"
 
 msgid "An alert fired while Opentern was closed"
 msgstr "Opentern終了中にアラートが発動しました"
@@ -517,6 +526,9 @@ msgstr "アップデートが100%のまま止まらなくなりました。遅�
 
 msgid "Anchor Period"
 msgstr "アンカー期間"
+
+msgid "Anchorage"
+msgstr "アンカレッジ"
 
 msgid "Anchored"
 msgstr "アンカー"
@@ -631,6 +643,9 @@ msgstr "売り板"
 
 msgid "Asks added (+) or pulled (−) in the last {win}"
 msgstr "直近{win}に追加 (+) または取り消し (−) された売り注文"
+
+msgid "Athens"
+msgstr "アテネ"
 
 msgid "Attach files"
 msgstr "ファイルを添付"
@@ -764,6 +779,9 @@ msgstr "バックアップ"
 msgid "Backup folder"
 msgstr "バックアップ先フォルダー"
 
+msgid "Bahrain"
+msgstr "バーレーン"
+
 msgid "Bakri Id"
 msgstr ""
 
@@ -802,6 +820,9 @@ msgstr "バンドスタイル"
 
 msgid "Bands and channels"
 msgstr "バンドとチャネル"
+
+msgid "Bangkok"
+msgstr "バンコク"
 
 msgid "Bar change values"
 msgstr "足の変化値"
@@ -857,11 +878,17 @@ msgstr "ビープ"
 msgid "Begin"
 msgstr "始める"
 
+msgid "Belgrade"
+msgstr "ベオグラード"
+
 msgid "Below"
 msgstr "下"
 
 msgid "Berchtold's Day"
 msgstr "ベルヒトルトの日"
+
+msgid "Berlin"
+msgstr "ベルリン"
 
 msgid "Best: {0}  →  {1} ({2}), {3} trades"
 msgstr "最良: {0}  →  {1} ({2})、{3}トレード"
@@ -906,6 +933,9 @@ msgstr "実体"
 
 msgid "Body Middle"
 msgstr "実体の中央"
+
+msgid "Bogotá"
+msgstr "ボゴタ"
 
 msgid "Bold"
 msgstr "太字"
@@ -965,11 +995,20 @@ msgstr "前面へ移動"
 msgid "Bring to front"
 msgstr "最前面へ移動"
 
+msgid "Brisbane"
+msgstr "ブリスベン"
+
 msgid "Brush"
 msgstr "ブラシ"
 
+msgid "Brussels"
+msgstr "ブリュッセル"
+
 msgid "Buddha's Birthday"
 msgstr "釈迦誕生日"
+
+msgid "Buenos Aires"
+msgstr "ブエノスアイレス"
 
 msgid "Built-in indicators"
 msgstr "内蔵インジケーター"
@@ -1038,6 +1077,9 @@ msgstr ""
 msgid "CSV"
 msgstr ""
 
+msgid "Cairo"
+msgstr "カイロ"
+
 msgid "Calculated from a broader set of trades since 1 March 2016; earlier values are as published then."
 msgstr "2016年3月1日以降はより広い取引から算出。それ以前の値は当時の公表どおり。"
 
@@ -1087,8 +1129,14 @@ msgstr "背景と表示"
 msgid "Capital and size"
 msgstr "資金とサイズ"
 
+msgid "Caracas"
+msgstr "カラカス"
+
 msgid "Carnival"
 msgstr "カーニバル"
+
+msgid "Casablanca"
+msgstr "カサブランカ"
 
 msgid "Cash"
 msgstr "現金"
@@ -1238,6 +1286,9 @@ msgstr "チャート、スクリプト、バックテスト。すべて自分の
 msgid "Chat id"
 msgstr "チャット ID"
 
+msgid "Chatham Islands"
+msgstr "チャタム諸島"
+
 msgid "Chats"
 msgstr "チャット"
 
@@ -1275,6 +1326,9 @@ msgstr "変化% 24h"
 
 msgid "Chg% today"
 msgstr "本日変化%"
+
+msgid "Chicago"
+msgstr "シカゴ"
 
 msgid "Children's Day"
 msgstr "こどもの日"
@@ -1431,6 +1485,9 @@ msgstr "レジェンドをたたむ"
 msgid "Collapse toolbar"
 msgstr "ツールバーをたたむ"
 
+msgid "Colombo"
+msgstr "コロンボ"
+
 msgid "Color"
 msgstr "色"
 
@@ -1535,6 +1592,9 @@ msgstr "転換線の期間"
 
 msgid "Coordinates"
 msgstr "座標"
+
+msgid "Copenhagen"
+msgstr "コペンハーゲン"
 
 #, message
 msgid "Copied to {name}."
@@ -1973,6 +2033,9 @@ msgstr "{f}を削除しました。"
 msgid "Delta"
 msgstr "デルタ"
 
+msgid "Denver"
+msgstr "デンバー"
+
 msgid "Deny"
 msgstr "拒否"
 
@@ -1984,6 +2047,9 @@ msgstr "トレンド除去価格オシレーター"
 
 msgid "Deviation"
 msgstr "偏差"
+
+msgid "Dhaka"
+msgstr "ダッカ"
 
 msgid "Difference"
 msgstr "差"
@@ -2122,6 +2188,12 @@ msgstr "{what}を描きました"
 
 msgid "Drop files to attach"
 msgstr "ファイルをドロップして添付"
+
+msgid "Dubai"
+msgstr "ドバイ"
+
+msgid "Dublin"
+msgstr "ダブリン"
 
 msgid "Duplicate"
 msgstr "複製"
@@ -2746,6 +2818,9 @@ msgstr "時間"
 msgid "HV"
 msgstr ""
 
+msgid "Halifax"
+msgstr "ハリファックス"
+
 msgid "Hangul Proclamation Day"
 msgstr "ハングルの日"
 
@@ -2766,6 +2841,9 @@ msgstr "重いスクリプトでアプリが止まらない"
 
 msgid "Heikin Ashi"
 msgstr "平均足"
+
+msgid "Helsinki"
+msgstr "ヘルシンキ"
 
 msgid "Hidden"
 msgstr "非表示"
@@ -2833,6 +2911,9 @@ msgstr "履歴 {0}"
 msgid "History|alerts"
 msgstr "履歴"
 
+msgid "Ho Chi Minh City"
+msgstr "ホーチミン"
+
 msgid "Hold Shift for straight lines, and Ctrl (Cmd on a Mac) to flip the magnet for a moment. Change both in Settings → Keyboard shortcuts."
 msgstr "Shift を押したままで直線に、Ctrl（Mac では Cmd）でマグネットを一時的に切り替えます。どちらも 設定 → キーボードショートカット で変更できます。"
 
@@ -2859,6 +2940,9 @@ msgstr ""
 
 msgid "Hong Kong Special Region Establishment Day"
 msgstr "香港特別行政区成立記念日"
+
+msgid "Honolulu"
+msgstr "ホノルル"
 
 msgid "Horizontal line"
 msgstr "水平線"
@@ -3061,6 +3145,9 @@ msgstr "反転"
 msgid "Invert scale"
 msgstr "スケールを反転"
 
+msgid "Istanbul"
+msgstr "イスタンブール"
+
 msgid "It can look up market holidays, dividends, splits and earnings, and read the order book."
 msgstr "市場の休日、配当、株式分割、決算を調べ、板を読めます。"
 
@@ -3073,6 +3160,9 @@ msgstr "斜体"
 
 msgid "JSON"
 msgstr ""
+
+msgid "Jakarta"
+msgstr "ジャカルタ"
 
 msgid "Jan"
 msgstr "1月"
@@ -3092,8 +3182,14 @@ msgstr "ジョーの期間"
 msgid "Jaw Offset"
 msgstr "ジョーのオフセット"
 
+msgid "Jerusalem"
+msgstr "エルサレム"
+
 msgid "Jobs report"
 msgstr "雇用統計"
+
+msgid "Johannesburg"
+msgstr "ヨハネスブルグ"
 
 msgid "Jul"
 msgstr "7月"
@@ -3121,6 +3217,12 @@ msgstr ""
 
 msgid "Kagi"
 msgstr "カギ足"
+
+msgid "Karachi"
+msgstr "カラチ"
+
+msgid "Kathmandu"
+msgstr "カトマンズ"
 
 msgid "Keep checking alerts"
 msgstr "アラートの監視を続ける"
@@ -3155,6 +3257,9 @@ msgstr "クリンガーオシレーター"
 msgid "Know Sure Thing"
 msgstr "ノウ・シュア・シング"
 
+msgid "Kolkata"
+msgstr "コルカタ"
+
 msgid "Korea Exchange"
 msgstr ""
 
@@ -3164,6 +3269,12 @@ msgstr "開天節"
 #, message
 msgid "Kraken has no {0} bars"
 msgstr "Krakenに{0}足はありません"
+
+msgid "Kuala Lumpur"
+msgstr "クアラルンプール"
+
+msgid "Kuwait"
+msgstr "クウェート"
 
 msgid "Labels"
 msgstr "ラベル"
@@ -3188,6 +3299,9 @@ msgstr "劣後"
 
 msgid "Lagging Span"
 msgstr "遅行スパン"
+
+msgid "Lagos"
+msgstr "ラゴス"
 
 msgid "Lakhs, crores"
 msgstr "ラーク、クロール"
@@ -3297,6 +3411,9 @@ msgstr "レバレッジ"
 msgid "Like 15, 4h, D, W or 3M"
 msgstr "例: 15, 4h, D, W, 3M"
 
+msgid "Lima"
+msgstr "リマ"
+
 msgid "Limit"
 msgstr "指値"
 
@@ -3338,6 +3455,9 @@ msgstr "リップスの期間"
 
 msgid "Lips Offset"
 msgstr "リップスのオフセット"
+
+msgid "Lisbon"
+msgstr "リスボン"
 
 msgid "List"
 msgstr "リスト"
@@ -3478,6 +3598,9 @@ msgstr "近くのデバイスを探しています"
 msgid "Looking for your other device"
 msgstr "もう一方のデバイスを探しています"
 
+msgid "Los Angeles"
+msgstr "ロサンゼルス"
+
 msgid "Losers"
 msgstr "値下がり"
 
@@ -3591,6 +3714,9 @@ msgstr "指数{0}を作成しました"
 msgid "Made {name}."
 msgstr "{name}を作成しました。"
 
+msgid "Madrid"
+msgstr "マドリード"
+
 msgid "Magnet mode"
 msgstr "マグネット"
 
@@ -3630,6 +3756,9 @@ msgstr "指数{0}を作成"
 
 msgid "Make the panel taller to see the equity curve."
 msgstr "パネルを高くすると資産曲線が表示されます。"
+
+msgid "Manila"
+msgstr "マニラ"
 
 msgid "Map"
 msgstr "マップ"
@@ -3790,6 +3919,9 @@ msgstr "メッセージ"
 msgid "Method"
 msgstr "方法"
 
+msgid "Mexico City"
+msgstr "メキシコシティ"
+
 msgid "Middle"
 msgstr "中央"
 
@@ -3874,6 +4006,9 @@ msgstr "ロゴを追加"
 
 msgid "More scripts run"
 msgstr "より多くのスクリプトが動作"
+
+msgid "Moscow"
+msgstr "モスクワ"
 
 msgid "Mountain Day"
 msgstr "山の日"
@@ -3993,6 +4128,9 @@ msgstr "倍率 3"
 msgid "Municipal Corporation Elections (Maharashtra)"
 msgstr "自治体選挙 (マハラシュトラ)"
 
+msgid "Muscat"
+msgstr "マスカット"
+
 msgid "Mute"
 msgstr "ミュート"
 
@@ -4007,6 +4145,9 @@ msgstr "ここに新規スクリプト"
 
 msgid "NIFTY 500"
 msgstr ""
+
+msgid "Nairobi"
+msgstr "ナイロビ"
 
 msgid "Name"
 msgstr "名前"
@@ -4068,6 +4209,9 @@ msgstr "年始休業日"
 
 msgid "New York"
 msgstr "ニューヨーク"
+
+msgid "New Zealand"
+msgstr "ニュージーランド"
 
 msgid "New account"
 msgstr "新しい口座"
@@ -4281,6 +4425,9 @@ msgstr "{0}/{1}の為替レートはまだありません。少し待ってお�
 
 msgid "None"
 msgstr "なし"
+
+msgid "Norfolk Island"
+msgstr "ノーフォーク島"
 
 msgid "Not answered"
 msgstr "未回答"
@@ -4645,6 +4792,9 @@ msgstr "オシレーターのMAタイプ"
 msgid "Oscillators"
 msgstr "オシレーター"
 
+msgid "Oslo"
+msgstr "オスロ"
+
 msgid "Other device"
 msgstr "もう一方のデバイス"
 
@@ -4845,6 +4995,12 @@ msgstr "期間数"
 
 msgid "Perpetual"
 msgstr "無期限"
+
+msgid "Perth"
+msgstr "パース"
+
+msgid "Phoenix"
+msgstr "フェニックス"
 
 msgid "Pick a date"
 msgstr "日付を選択"
@@ -5106,6 +5262,9 @@ msgstr "Pythonスクリプトのアラートには、Openternを開いておく�
 
 msgid "Python strategies run in their own process, so the lab can't rerun them yet. Pine, Luau and JavaScript strategies work."
 msgstr "Pythonのストラテジーは別プロセスで動くため、ラボではまだ再実行できません。Pine、Luau、JavaScriptは使えます。"
+
+msgid "Qatar"
+msgstr "カタール"
 
 msgid "Qty"
 msgstr "数量"
@@ -5526,6 +5685,12 @@ msgstr "反転"
 msgid "Reverse split 1:{0}"
 msgstr "株式併合 1:{0}"
 
+msgid "Reykjavík"
+msgstr "レイキャビク"
+
+msgid "Riga"
+msgstr "リガ"
+
 msgid "Right"
 msgstr "右"
 
@@ -5558,6 +5723,12 @@ msgstr "リスクリワード比: {rr}"
 
 msgid "Risk: {0} · Reward: {1}"
 msgstr "リスク: {0} · リワード: {1}"
+
+msgid "Riyadh"
+msgstr "リヤド"
+
+msgid "Rome"
+msgstr "ローマ"
 
 msgid "Rotation"
 msgstr "ローテーション"
@@ -5645,6 +5816,9 @@ msgstr "SMTPサーバー"
 
 msgid "Same % scale"
 msgstr "同じ%スケール"
+
+msgid "Santiago"
+msgstr "サンティアゴ"
 
 msgid "Sat"
 msgstr "土"
@@ -6329,6 +6503,9 @@ msgstr "ストキャスティクスモメンタム指数"
 msgid "Stochastic RSI"
 msgstr "ストキャスティクスRSI"
 
+msgid "Stockholm"
+msgstr "ストックホルム"
+
 msgid "Stocks"
 msgstr "株式"
 
@@ -6511,6 +6688,9 @@ msgstr "スナップショットを撮る (Alt+S)"
 msgid "Take profit"
 msgstr "テイクプロフィット"
 
+msgid "Tallinn"
+msgstr "タリン"
+
 msgid "Target {0}"
 msgstr "目標 {0}"
 
@@ -6522,6 +6702,9 @@ msgstr "誘導目標 {lo}–{hi}%"
 
 msgid "Target: {0} ({1})"
 msgstr "目標: {0} ({1})"
+
+msgid "Tashkent"
+msgstr "タシケント"
 
 msgid "Teachers' Day"
 msgstr "教師の日"
@@ -6537,6 +6720,9 @@ msgstr "ティースの期間"
 
 msgid "Teeth Offset"
 msgstr "ティースのオフセット"
+
+msgid "Tehran"
+msgstr "テヘラン"
 
 msgid "Telegram"
 msgstr ""
@@ -6846,6 +7032,9 @@ msgstr "今日"
 
 msgid "Today's weight in the index"
 msgstr "指数における本日のウェイト"
+
+msgid "Tokelau"
+msgstr "トケラウ"
 
 msgid "Token: OANDA → My Services → Manage API Access. Use symbols like OANDA:EURUSD."
 msgstr "トークン: OANDA → My Services → Manage API Access。OANDA:EURUSD のような銘柄を使います。"
@@ -7294,6 +7483,9 @@ msgstr "バリューエリア出来高 %"
 msgid "Values"
 msgstr "値"
 
+msgid "Vancouver"
+msgstr "バンクーバー"
+
 msgid "Vert grid lines"
 msgstr "縦グリッド線"
 
@@ -7305,6 +7497,12 @@ msgstr "垂直ツールバー"
 
 msgid "Victoria Day"
 msgstr "ビクトリア・デー"
+
+msgid "Vienna"
+msgstr "ウィーン"
+
+msgid "Vilnius"
+msgstr "ビリニュス"
 
 msgid "Visibility"
 msgstr "表示"
@@ -7392,6 +7590,9 @@ msgstr "売り待ち。ここの行をクリックするとその価格で売り
 
 msgid "Walk-forward"
 msgstr "ウォークフォワード"
+
+msgid "Warsaw"
+msgstr "ワルシャワ"
 
 msgid "Washington's Birthday"
 msgstr "ワシントン誕生日"
@@ -7637,6 +7838,9 @@ msgstr "Yahooが{iv}の代わりに{g}足を送りました。"
 #, message
 msgid "Yahoo's prices skip {name} on {0}: it isn't on this chart."
 msgstr "Yahooの価格には{0}の{name}がなく、このチャートにも表示されません。"
+
+msgid "Yangon"
+msgstr "ヤンゴン"
 
 msgid "Year"
 msgstr "年"

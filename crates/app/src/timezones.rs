@@ -11,7 +11,7 @@ use crate::theme::Theme;
 use crate::widgets as w;
 
 /// Cities offered, by IANA name. Shown sorted by their offset today.
-const CITIES: &[(&str, &str)] = &[
+pub(crate) const CITIES: &[(&str, &str)] = &[
     ("Pacific/Honolulu", "Honolulu"),
     ("America/Anchorage", "Anchorage"),
     ("America/Los_Angeles", "Los Angeles"),
@@ -121,12 +121,13 @@ pub fn choice_name(c: &TimeZoneChoice) -> String {
         TimeZoneChoice::Exchange => tr("Exchange").into(),
         TimeZoneChoice::Utc => "UTC".into(),
         TimeZoneChoice::Local => tr("Local").into(),
-        TimeZoneChoice::Zone(z) => city(z).to_string(),
+        TimeZoneChoice::Zone(z) => tr(city(z)).to_string(),
     }
 }
 
 /// The picker: a search field, then Exchange, UTC and Local, then every
-/// city by offset. `exchange` is the symbol's own zone (for its offset).
+/// city by offset. A city is found by its English name or its translation.
+/// `exchange` is the symbol's own zone (for its offset).
 /// Returns true when the choice changed.
 pub fn picker(ui: &mut Ui, t: &Theme, id: egui::Id, current: &mut TimeZoneChoice, exchange: &TimeZone) -> bool {
     let mut changed = false;
@@ -174,14 +175,14 @@ pub fn picker(ui: &mut Ui, t: &Theme, id: egui::Id, current: &mut TimeZoneChoice
                 let secs = tz.to_offset(jiff::Timestamp::now()).seconds();
                 Some((secs, *zone, *name, offset_label(&tz)))
             })
-            .filter(|(_, zone, name, offset)| hit(name, zone, offset))
+            .filter(|(_, zone, name, offset)| hit(name, zone, offset) || hit(tr(name), "", ""))
             .collect();
         cities.sort_by(|a, b| a.0.cmp(&b.0).then(a.2.cmp(b.2)));
         if any && !cities.is_empty() {
             w::menu_rule(ui, t);
         }
         for (_, zone, name, offset) in &cities {
-            pick(ui, TimeZoneChoice::Zone(zone.to_string()), name, offset);
+            pick(ui, TimeZoneChoice::Zone(zone.to_string()), tr(name), offset);
         }
         if !any && cities.is_empty() {
             ui.add_space(8.0);
@@ -205,6 +206,17 @@ mod tests {
         for (zone, _) in CITIES {
             assert!(TimeZone::get(zone).is_ok(), "{zone}");
         }
+    }
+
+    #[test]
+    fn city_names_translate() {
+        crate::i18n::set(crate::i18n::Lang::Chinese);
+        assert_eq!(tr("Los Angeles"), "洛杉矶");
+        assert_eq!(
+            choice_name(&TimeZoneChoice::Zone("America/Los_Angeles".into())),
+            "洛杉矶"
+        );
+        crate::i18n::set(crate::i18n::Lang::English);
     }
 
     #[test]

@@ -19,6 +19,7 @@
 - **Object tree and Data window** sit on a switch at the top of the widget, so a long list of drawings no longer pushes the Data window out of sight.
 - **The Alerts panel's bin is a menu.** Delete only triggered clears the alerts that went off and turned themselves off, keeping the rest; Delete all deletes every alert, as the bin did before. Thanks to the author of pull request #86.
 - **A new watchlist section's name starts selected**, so typing replaces "New section".
+- **The timezone picker's cities are translated** into every language, in the picker, on the clock in the bottom bar and in Chart settings → Symbol. Search finds a city by its English name too. Thanks to the author of pull request #77.
 
 ### Fixed
 - **Starred bars styles stay in the order you starred them** in the top bar. Picking one no longer moves it to the end, beside the menu.

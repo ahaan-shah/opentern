@@ -394,6 +394,10 @@ fn texts() -> Texts {
     for r in crate::side::REGIONS {
         add(&mut all, r, false);
     }
+    // The timezone picker's cities.
+    for (_, name) in crate::timezones::CITIES {
+        add(&mut all, name, false);
+    }
     all
 }
 
