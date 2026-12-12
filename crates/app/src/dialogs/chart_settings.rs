@@ -242,6 +242,10 @@ impl ChartSettings {
             } else {
                 app.set_chart_style(self.style.clone());
             }
+            // What's set here is also the look new workspaces start with.
+            if let Ok(json) = serde_json::to_string(&self.style) {
+                app.set_new_chart_look(Some(&json));
+            }
         }
     }
 

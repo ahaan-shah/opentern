@@ -35,6 +35,9 @@ pub struct PriceMenu {
     pub pos: egui::Pos2,
 }
 
+/// Store key: the chart look new workspaces start with.
+const NEW_CHART_LOOK: &str = "new_chart_look";
+
 pub struct App {
     pub store: Store,
     pub theme: ThemeState,
@@ -1582,6 +1585,30 @@ impl App {
 
     pub fn set_default_template(&mut self, kind: TemplateKind, name: Option<&str>) {
         let _ = self.store.set_default_template(&kind.key(), name);
+        if kind == TemplateKind::Chart {
+            // The starred template is now the look for new charts.
+            let json = name
+                .and_then(|n| self.store.templates("chart").iter().find(|t| t.name == n))
+                .map(|t| t.json.clone());
+            self.set_new_chart_look(json.as_deref());
+        }
+    }
+
+    /// Remembers the look new workspaces' charts start with: the last one
+    /// set in Settings → Chart, or the template starred there (`None`: the
+    /// starred template, if any).
+    pub(crate) fn set_new_chart_look(&mut self, json: Option<&str>) {
+        let _ = self.store.set_value(NEW_CHART_LOOK, json.unwrap_or(""));
+    }
+
+    /// The look new workspaces' charts start with (`set_new_chart_look`).
+    pub(crate) fn new_chart_look(&self) -> Option<crate::chart::style::ChartStyle> {
+        let json = self
+            .store
+            .value(NEW_CHART_LOOK)
+            .filter(|j| !j.is_empty())
+            .or_else(|| self.store.default_template("chart").map(|t| t.json.clone()))?;
+        serde_json::from_str(&json).ok()
     }
 
     pub fn apply_indicator_template(&mut self, name: &str) {

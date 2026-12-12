@@ -385,13 +385,11 @@ impl App {
     }
 
     /// An Untitled layout's charts: one blank chart on the active chart's
-    /// interval, in the default chart template (Chart settings), with no
-    /// indicators and no drawings.
+    /// interval, in the look last set in Settings → Chart (or its starred
+    /// template), with no indicators and no drawings.
     pub(crate) fn blank_state(&self) -> LayoutState {
         let mut c = crate::chart::Chart::new(0, opentern_core::Symbol::bare(""), self.chart.tf);
-        if let Some(t) = self.store.default_template("chart")
-            && let Ok(s) = serde_json::from_str::<crate::chart::style::ChartStyle>(&t.json)
-        {
+        if let Some(s) = self.new_chart_look() {
             c.style = s;
             c.apply_timezone();
         }
