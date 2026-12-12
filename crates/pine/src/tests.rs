@@ -782,13 +782,18 @@ fn security_on_a_higher_timeframe() {
     let n = 24 * 6;
     let (closes, day_of) = days(n);
     let b = bars(n);
+    // The bars start at 12:26 on the first day: that day is cut off, so
+    // it's left out (built from its last hours, its open, high, low and
+    // volume would be wrong).
     // lookahead off: the last finished day, or this day on its last bar.
     let expected = |i: usize| -> f64 {
         let d = day_of[i];
         let last_of_day = i + 1 < n && day_of[i + 1] != d;
-        if last_of_day {
+        if d == 0 {
+            f64::NAN
+        } else if last_of_day {
             closes[d]
-        } else if d == 0 {
+        } else if d == 1 {
             f64::NAN
         } else {
             closes[d - 1]
@@ -817,7 +822,7 @@ fn security_on_a_higher_timeframe() {
     );
     for i in 0..n {
         let d = day_of[i];
-        if d > 0 {
+        if d > 1 {
             assert_eq!(p[i], closes[d - 1], "bar {i}");
         }
     }
@@ -827,13 +832,145 @@ fn security_on_a_higher_timeframe() {
         n,
     );
     let shown = p.iter().filter(|v| !v.is_nan()).count();
-    assert_eq!(shown, closes.len() - 1); // the last day is still open
+    // The first day is cut off and the last is still open.
+    assert_eq!(shown, closes.len() - 2);
     assert!(b.len() == n);
     // Same timeframe is just the expression.
     assert_eq!(
         plot("plot(request.security(syminfo.tickerid, \"60\", close))", 3),
         b[..3].iter().map(|b| b.close).collect::<Vec<_>>()
     );
+}
+
+/// Daily bars of a coin (UTC days) from `first` for `n` days.
+fn daily(first: jiff::civil::Date, n: usize) -> Vec<Bar> {
+    let start = jiff::civil::date(1970, 1, 1).until(first).unwrap().get_days() as i64;
+    (0..n)
+        .map(|i| {
+            let x = i as f64;
+            let c = 100.0 + (x * 0.37).sin() * 9.0 + x * 0.05;
+            Bar {
+                time: (start + i as i64) * 86_400_000,
+                open: c - 0.4,
+                high: c + 1.0 + (x * 1.3).cos().abs() * 4.0,
+                low: c - 1.0 - (x * 0.9).sin().abs() * 4.0,
+                close: c,
+                quote_volume: None,
+                volume: 1000.0 + x,
+            }
+        })
+        .collect()
+}
+
+/// Runs `src` on daily crypto bars; `whole` says the bars start at the
+/// coin's first.
+fn run_daily(src: &str, bars: &[Bar], whole: bool) -> Vec<f64> {
+    let env = Env {
+        tickerid: "BINANCE:BTCUSDT".into(),
+        kind: "crypto".into(),
+        timezone: "UTC".into(),
+        ..Env::default()
+    };
+    let s = compile(src, "t.pine", env).unwrap_or_else(|e| panic!("{e}\n{src}"));
+    let meta = s.meta();
+    let mut inst = Instance::with_factory(meta, &meta.default_inputs(), s.factory());
+    inst.set_whole_history(whole);
+    inst.recompute(bars, &vec![true; bars.len()], Timeframe::new(1, Unit::Day));
+    inst.out.plots.remove(0)
+}
+
+/// The months of `bars` as summed by hand: (first day's index, last
+/// day's index, open, high, low, close, volume).
+fn months_of(bars: &[Bar]) -> Vec<(usize, usize, [f64; 5])> {
+    let mut out: Vec<(usize, usize, [f64; 5])> = Vec::new();
+    let mut cur = None;
+    for (i, b) in bars.iter().enumerate() {
+        let d = jiff::Timestamp::from_millisecond(b.time)
+            .unwrap()
+            .to_zoned(jiff::tz::TimeZone::UTC)
+            .date();
+        let m = (d.year(), d.month());
+        if cur == Some(m) {
+            let o = out.last_mut().unwrap();
+            o.1 = i;
+            o.2[1] = o.2[1].max(b.high);
+            o.2[2] = o.2[2].min(b.low);
+            o.2[3] = b.close;
+            o.2[4] += b.volume;
+        } else {
+            out.push((i, i, [b.open, b.high, b.low, b.close, b.volume]));
+            cur = Some(m);
+        }
+    }
+    out
+}
+
+/// A month built from a chart that starts on the 17th would hold only its
+/// last days (a wrong open, high, low and volume): `request.security` and
+/// `indicator(timeframe)` leave it out, and every later month is exact.
+/// From the 1st, or when the chart starts at the coin's listing, the
+/// first month counts.
+#[test]
+fn a_cut_off_first_month_is_left_out() {
+    let fields = "[open, high, low, close, volume]";
+    let secured = |f: &str| {
+        format!(
+            "//@version=6\nindicator(\"T\")\n[o, h, l, c, v] = request.security(syminfo.tickerid, \"1M\", {fields})\nplot({f})"
+        )
+    };
+    for (first, cut) in [
+        (jiff::civil::date(2024, 1, 17), true),
+        (jiff::civil::date(2024, 2, 1), false),
+    ] {
+        let bars = daily(first, 200);
+        let months = months_of(&bars);
+        for (k, f) in ["o", "h", "l", "c", "v"].into_iter().enumerate() {
+            for whole in [false, true] {
+                let p = run_daily(&secured(f), &bars, whole);
+                for (m, &(a, z, vals)) in months.iter().enumerate() {
+                    let skipped = cut && !whole && m == 0;
+                    // Lookahead off: a month shows from its last day on.
+                    let at_end = p[z];
+                    if skipped {
+                        assert!(
+                            p[a..=z].iter().all(|v| v.is_nan()),
+                            "{first} {f}: the cut-off month shows"
+                        );
+                    } else if z + 1 < bars.len() {
+                        assert!(
+                            (at_end - vals[k]).abs() < 1e-9,
+                            "{first} {f} month {m}: {at_end} vs {}",
+                            vals[k]
+                        );
+                    }
+                }
+            }
+        }
+        // A script on a timeframe of its own: the same.
+        let own = "//@version=6\nindicator(\"T\", timeframe = \"1M\")\nplot(high)";
+        let p = run_daily(own, &bars, false);
+        let (a, z, vals) = months[0];
+        if cut {
+            assert!(
+                p[a..=z].iter().all(|v| v.is_nan()),
+                "{first}: own timeframe shows the cut-off month"
+            );
+        } else {
+            assert!(
+                (p[z] - vals[1]).abs() < 1e-9,
+                "{first}: own timeframe {} vs {}",
+                p[z],
+                vals[1]
+            );
+        }
+        let (_, z, vals) = months[1];
+        assert!(
+            (p[z] - vals[1]).abs() < 1e-9,
+            "{first}: second month {} vs {}",
+            p[z],
+            vals[1]
+        );
+    }
 }
 
 #[test]

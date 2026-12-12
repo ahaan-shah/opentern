@@ -157,6 +157,14 @@ keep their original pane.
   inlined); ones changed with `:=`/`var` get a plain error. Not yet: other symbols, lower
   timeframes, `security_lower_tf` (each gives a clear error). Known gap: on stocks, a
   "D" bar from intraday finishes one chart bar late (periods are calendar days).
+  **A cut-off first period is left out** (Dec 2026, `G::starts_whole`): when the
+  chart's first bar opens after the period's first session (a daily chart from the
+  17th asking for "1M"), that period would hold only its last days, so it gives na
+  and the next one is the first; `indicator(timeframe = …)` does the same
+  (`higher_bar`). Unless the chart's history starts at the symbol's listing
+  (`Ctx::whole_history`, the chart's `complete`; set through
+  `Instance::set_whole_history` and `jobs::Work`), where the first period is
+  rightly short. Alerts' runs and tests default to leaving it out.
 - Libraries: `library("Name")` scripts in the scripts folder are found by title
   (`opentern_pine::library_title`, passed in `Env::libraries`); `import user/Name/1 as
   x` compiles their functions, methods, types and enums under `x.`; the env key hashes

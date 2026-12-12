@@ -1120,6 +1120,7 @@ impl Chart {
                         .map_or_else(|| std::sync::Arc::new(self.sessions.clone()), |s| s.1.clone()),
                     tf: self.tf,
                     last_forming,
+                    whole_history: self.complete,
                 };
                 if let Some(job) = jobs::Job::start(uid, work) {
                     self.jobs.push(job);
@@ -1140,6 +1141,7 @@ impl Chart {
         let s = &mut self.studies[i];
         s.inst.set_links(links);
         s.inst.set_real(self.real.clone());
+        s.inst.set_whole_history(self.complete);
         if full {
             s.inst.recompute_with_last(bars, sess, tf, last_forming);
         } else {

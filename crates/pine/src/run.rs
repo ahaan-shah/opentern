@@ -282,6 +282,8 @@ pub(crate) struct G {
     pub count: usize,
     /// Bars when the script started (see `Ctx::loaded`).
     pub loaded: usize,
+    /// The chart's bars start at the symbol's first (`Ctx::whole_history`).
+    pub whole_history: bool,
     pub forming: bool,
     pub new_session: bool,
     pub tf: Timeframe,
@@ -342,6 +344,7 @@ impl G {
             bar_no: 0,
             count: 0,
             loaded: 0,
+            whole_history: false,
             forming: false,
             new_session: false,
             tf: Timeframe::new(1, Unit::Day),
@@ -437,6 +440,17 @@ impl G {
     /// When the bar stamped `t` really closes.
     pub fn close_time(&self, t: i64) -> i64 {
         close_in(self.tf, t, &self.tz, self.market)
+    }
+
+    /// Whether the `tf` period stamped `key`, built from chart bars, is
+    /// whole when the chart's first bar is the one stamped `t`: the chart
+    /// opens no later than the period's first session (a stock's month
+    /// from Monday the 3rd after a weekend is whole), or its history starts
+    /// there anyway (a listing's first month is rightly short). Otherwise
+    /// the period would be built from its last days only (a wrong open,
+    /// high, low and volume), so it's left out.
+    pub fn starts_whole(&self, tf: Timeframe, key: i64, t: i64) -> bool {
+        self.whole_history || self.open_time(t) <= open_in(tf, key, &self.tz, self.market)
     }
 
     /// The newest bar's open time.
@@ -1736,6 +1750,7 @@ impl PineStudy {
                 loaded: bars.len() + 1,
                 links: &[],
                 real: None,
+                whole_history: false,
             };
             o.values.fill(f64::NAN);
             o.colors.fill(0);
@@ -1820,6 +1835,10 @@ impl PineStudy {
         if h.open.is_some_and(|(k, _)| k != key) {
             run(self, &mut h, true)?;
             ran = true;
+        }
+        // The chart starts inside the first period: it waits for the next.
+        if h.count == 0 && h.open.is_none() && h.done == i64::MIN && !self.g.starts_whole(tf, key, c.bar.time) {
+            h.done = key;
         }
         if h.open.is_none() && key == h.done {
             self.higher = Some(h);
@@ -2072,6 +2091,7 @@ impl Study for PineStudy {
         g.main_tf = c.tf;
         g.last_time = c.last_time;
         g.loaded = c.loaded;
+        g.whole_history = c.whole_history;
         g.count = c.count;
         g.forming = c.forming;
         g.tf = c.tf;

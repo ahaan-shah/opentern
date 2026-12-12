@@ -401,6 +401,16 @@ fn fold_open(x: &mut X, sec: &SecBody, st: &mut SecState, b: &Bar, fresh: &mut b
         (st.open, st.done) = (None, k);
         *fresh = true;
     }
+    // The chart starts inside the first period: built from its last days
+    // only, it would be wrong, so the request waits for the next one.
+    if st.count == 0
+        && st.open.is_none()
+        && st.done == i64::MIN
+        && st.tf != x.g.tf
+        && !x.g.starts_whole(st.tf, key, b.time)
+    {
+        st.done = key;
+    }
     // A bar after the period's close (a stock's after hours) isn't part of
     // it, nor a period of its own; nor, for days and longer, is one before
     // the session.

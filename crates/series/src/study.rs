@@ -795,6 +795,10 @@ pub struct Ctx<'a> {
     /// The bar as it traded, when the chart shows it changed (Heikin
     /// Ashi): a strategy with `fill_orders_on_standard_ohlc` fills on it.
     pub real: Option<&'a Bar>,
+    /// The bars start where the symbol's history does (the source has
+    /// nothing older). If not, a longer interval built from them has a
+    /// first period that may lack its start: a script leaves it out.
+    pub whole_history: bool,
 }
 
 /// Bar `i` of the real bars, when they line up with the chart's `n`.
@@ -1062,6 +1066,8 @@ pub struct Instance {
     links: Links,
     /// See [`Instance::set_real`].
     real: Option<std::sync::Arc<Vec<Bar>>>,
+    /// See [`Ctx::whole_history`].
+    whole_history: bool,
     /// The study it replaced, whose state (a strategy's trades) shows until
     /// this one has run (`show_meanwhile`).
     meanwhile: Option<Box<dyn Study>>,
@@ -1120,6 +1126,7 @@ impl Instance {
             inputs,
             links: Vec::new(),
             real: None,
+            whole_history: false,
             meanwhile: None,
         }
     }
@@ -1160,6 +1167,12 @@ impl Instance {
 
     pub fn set_links(&mut self, links: Links) {
         self.links = links;
+    }
+
+    /// Whether the bars it runs on start at the symbol's first one
+    /// ([`Ctx::whole_history`]); set before a run from the first bar.
+    pub fn set_whole_history(&mut self, whole: bool) {
+        self.whole_history = whole;
     }
 
     /// Starts over on a new series (new history, changed inputs).
@@ -1365,6 +1378,7 @@ impl Instance {
                 loaded: self.loaded,
                 links: &self.links,
                 real: real_at(&self.real, i, n),
+                whole_history: self.whole_history,
             };
             self.committed.step(&c, &mut self.scratch);
             self.out.write(i, &self.scratch);
@@ -1391,6 +1405,7 @@ impl Instance {
             loaded: self.loaded,
             links: &self.links,
             real: real_at(&self.real, n - 1, n),
+            whole_history: self.whole_history,
         };
         last.step(&c, &mut self.scratch);
         self.out.write(n - 1, &self.scratch);
