@@ -255,6 +255,10 @@ pub fn choose_base(tf: Timeframe, natives: &[Timeframe]) -> Option<Timeframe> {
     }
     let fits = |b: &Timeframe| match (tf.unit, b.unit) {
         (Unit::Month, Unit::Month) => tf.count.is_multiple_of(b.count),
+        // Months from single days, for sources without their own (Coinbase,
+        // Kraken, Bitfinex, Gemini, OANDA; issue #85). Never from weeks:
+        // a week can straddle two months.
+        (Unit::Month, Unit::Day) => b.count == 1,
         (Unit::Month, _) => false,
         (Unit::Week, Unit::Week) => tf.count.is_multiple_of(b.count),
         (Unit::Week | Unit::Day, Unit::Day) => {
@@ -275,6 +279,67 @@ pub fn choose_base(tf: Timeframe, natives: &[Timeframe]) -> Option<Timeframe> {
         .filter(|b| fits(b))
         .max_by_key(|b| (hours && whole_hours(b), b.millis().unwrap_or(i64::MAX)))
         .copied()
+}
+
+/// How many `base` bars to fetch per bar of `tf` built from them: a month
+/// takes up to 31 days (round the clock).
+pub fn base_per_bar(tf: Timeframe, base: Timeframe) -> usize {
+    match (tf.unit, base.unit, tf.millis(), base.millis()) {
+        (_, _, Some(t), Some(b)) if b > 0 => (t / b).max(1) as usize,
+        (Unit::Month, Unit::Month, ..) => (tf.count / base.count.max(1)).max(1) as usize,
+        (Unit::Month, _, _, Some(b)) if b > 0 => (31 * DAY * tf.count.max(1) as i64 / b).max(1) as usize,
+        _ => 31,
+    }
+}
+
+/// The part of `base` (oldest first) whose bars of `tf` are whole: a
+/// fetch that starts inside a week or month would build that period from
+/// only its last days (a wrong open, high, low and volume), and one that
+/// starts mid-session would put a stock's whole first day of 4h bars on
+/// the wrong grid. Use it while older history exists; a listing's first
+/// period is rightly short. Keeps `base` when it is all one period.
+pub fn whole_periods<'a>(base: &'a [Bar], tf: Timeframe, tz: &TimeZone, day_starts: Day) -> &'a [Bar] {
+    let Some(first) = base.first() else { return base };
+    let ny = new_york(day_starts);
+    let start = if tf.is_intraday() {
+        if day_starts == Day::Midnight {
+            // Buckets count from local midnight: whole if the first bar
+            // opens one.
+            let len = tf.millis().unwrap_or(60_000).max(1);
+            let key = |t: i64| {
+                let a = local_midnight(t, tz);
+                a + (t - a).div_euclid(len) * len
+            };
+            if key(first.time) == first.time {
+                return base;
+            }
+            let k = key(first.time);
+            base.iter().position(|b| key(b.time) != k)
+        } else {
+            // Buckets count from each day's first bar: the first day's may
+            // be off the grid, so whole ones start the next day.
+            let d = day_of(first.time, tz, day_starts, &ny);
+            base.iter().position(|b| day_of(b.time, tz, day_starts, &ny) != d)
+        }
+    } else {
+        let round = day_starts.round_the_clock();
+        let id = |t: i64| weekday_bucket(t, tf, round).unwrap_or_else(|| calendar_bucket(t, tf));
+        // The session before the first bar (days are stamped at UTC
+        // midnight; markets closed at weekends skip them): in the same
+        // period, the first one is short.
+        let mut before = first.time - DAY;
+        if !round {
+            while (before.div_euclid(DAY) + 3).rem_euclid(7) >= 5 {
+                before -= DAY;
+            }
+        }
+        if id(before) != id(first.time) {
+            return base;
+        }
+        let k = id(first.time);
+        base.iter().position(|b| id(b.time) != k)
+    };
+    start.map_or(base, |i| &base[i..])
 }
 
 /// Stamps a daily-or-longer bar at 00:00 UTC of its local date in `tz`.
@@ -725,5 +790,194 @@ mod tests {
         ] {
             assert_eq!(choose_base(tf(t), &yahoo), Some(tf(base)), "{t}");
         }
+    }
+
+    /// Issue #85: sources without months of their own build them from
+    /// days (never from weeks, which straddle months).
+    #[test]
+    fn months_come_from_days_when_a_source_has_none() {
+        let coinbase: Vec<Timeframe> = ["1m", "5m", "15m", "1h", "6h", "1D"].into_iter().map(tf).collect();
+        let kraken: Vec<Timeframe> = ["1m", "1h", "4h", "1D", "1W"].into_iter().map(tf).collect();
+        for natives in [&coinbase, &kraken] {
+            for t in ["1M", "2M", "3M", "6M", "12M"] {
+                assert_eq!(choose_base(tf(t), natives), Some(tf("1D")), "{t}");
+            }
+        }
+        assert_eq!(choose_base(tf("1W"), &coinbase), Some(tf("1D")));
+        assert_eq!(choose_base(tf("1W"), &kraken), Some(tf("1W")));
+        assert_eq!(choose_base(tf("1M"), &[tf("3D"), tf("1W")]), None);
+        assert_eq!(choose_base(tf("1M"), &[tf("1h")]), None);
+        assert_eq!(base_per_bar(tf("1M"), tf("1D")), 31);
+        assert_eq!(base_per_bar(tf("3M"), tf("1D")), 93);
+        assert_eq!(base_per_bar(tf("6M"), tf("1M")), 6);
+        assert_eq!(base_per_bar(tf("1W"), tf("1D")), 7);
+        assert_eq!(base_per_bar(tf("4h"), tf("1h")), 4);
+    }
+
+    /// Months, quarters, halves and years built from three years of
+    /// round-the-clock days (2024 a leap year) equal the same periods
+    /// summed by hand from each day's calendar date: first open, highest
+    /// high, lowest low, last close, total volume, exactly.
+    #[test]
+    fn months_from_days_are_exact() {
+        let start = days_from_date(Date::constant(2023, 1, 1));
+        let end = days_from_date(Date::constant(2026, 1, 1));
+        // Deterministic, irregular prices.
+        let mut x: u64 = 0x9E37_79B9_7F4A_7C15;
+        let mut next = || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x % 100_000) as f64 / 100.0
+        };
+        let days: Vec<Bar> = (start..end)
+            .map(|d| {
+                let (o, c, a, b) = (next() + 100.0, next() + 100.0, next(), next());
+                bar(d * DAY, o, o.max(c) + a, o.min(c) - b, c, next() * 3.0)
+            })
+            .collect();
+        assert_eq!(days.len(), 365 + 366 + 365);
+        for (t, months) in [("1M", 1), ("2M", 2), ("3M", 3), ("6M", 6), ("12M", 12)] {
+            let built = resample_on(&days, tf(t), &TimeZone::UTC, Day::Midnight);
+            let mut want: Vec<Bar> = Vec::new();
+            let mut key = None;
+            for d in &days {
+                let date = date_from_days(d.time / DAY);
+                let m = (date.year() as i64 * 12 + date.month() as i64 - 1) / months;
+                if key == Some(m) {
+                    let w = want.last_mut().unwrap();
+                    w.high = w.high.max(d.high);
+                    w.low = w.low.min(d.low);
+                    w.close = d.close;
+                    w.volume += d.volume;
+                } else {
+                    let first = Date::constant((m * months / 12) as i16, (m * months % 12 + 1) as i8, 1);
+                    want.push(Bar {
+                        time: days_from_date(first) * DAY,
+                        ..*d
+                    });
+                    key = Some(m);
+                }
+            }
+            assert_eq!(built.len(), 36 / months as usize, "{t}");
+            assert_eq!(built.len(), want.len(), "{t}");
+            for (b, w) in built.iter().zip(&want) {
+                assert_eq!(b.time, w.time, "{t}");
+                assert_eq!(
+                    (b.open, b.high, b.low, b.close),
+                    (w.open, w.high, w.low, w.close),
+                    "{t}"
+                );
+                assert!((b.volume - w.volume).abs() <= 1e-9 * w.volume, "{t}");
+            }
+            // February 2024 had 29 days.
+            if t == "1M" {
+                let feb = days_from_date(Date::constant(2024, 2, 1)) * DAY;
+                let n = days.iter().filter(|d| calendar_bucket(d.time, tf("1M")) == feb).count();
+                assert_eq!(n, 29);
+            }
+            // The forming period follows the stream the same way.
+            for cut in [40, 400, 1000, days.len()] {
+                assert_eq!(
+                    resample_last_on(&days[..cut], tf(t), &TimeZone::UTC, Day::Midnight),
+                    resample_on(&days[..cut], tf(t), &TimeZone::UTC, Day::Midnight).pop(),
+                    "{t} at {cut}"
+                );
+            }
+        }
+    }
+
+    /// Forex's days are dated by their trading day (Sunday 17:00 New York
+    /// opens Monday's), so a month starts with the day that opens on the
+    /// evening before the 1st, as OANDA's and TradingView's months do.
+    #[test]
+    fn forex_months_follow_the_trading_day() {
+        let ms = |s: &str| s.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+        // Sunday 28 Feb 2027, 17:00 New York (22:00 UTC): Monday 1 March's day.
+        let sunday = forex_date(ms("2027-02-28T22:00:00Z"));
+        assert_eq!(sunday, days_from_date(Date::constant(2027, 3, 1)) * DAY);
+        assert_eq!(
+            calendar_bucket(sunday, tf("1M")),
+            days_from_date(Date::constant(2027, 3, 1)) * DAY
+        );
+        // Thursday 25 Feb 17:00 New York opens Friday 26 Feb: February's.
+        let friday = forex_date(ms("2027-02-25T22:00:00Z"));
+        assert_eq!(
+            calendar_bucket(friday, tf("1M")),
+            days_from_date(Date::constant(2027, 2, 1)) * DAY
+        );
+        // In summer time too: Tuesday 31 Aug 2027, 17:00 New York (21:00
+        // UTC) opens Wednesday 1 September.
+        let sep = forex_date(ms("2027-08-31T21:00:00Z"));
+        assert_eq!(
+            calendar_bucket(sep, tf("1M")),
+            days_from_date(Date::constant(2027, 9, 1)) * DAY
+        );
+    }
+
+    /// A fetch that begins inside a period: that period is left out until
+    /// older history arrives, never built from its last days alone.
+    #[test]
+    fn whole_periods_leave_out_a_cut_off_first_one() {
+        let utc = TimeZone::UTC;
+        let day = |y: i16, m: i8, d: i8| days_from_date(Date::constant(y, m, d)) * DAY;
+        let days =
+            |from: i64, n: i64| -> Vec<Bar> { (0..n).map(|i| bar(from + i * DAY, 1.0, 1.0, 1.0, 1.0, 1.0)).collect() };
+        // Crypto from 17 Jan: January is cut off; from 1 Feb it's whole.
+        let cut = days(day(2025, 1, 17), 60);
+        let kept = whole_periods(&cut, tf("1M"), &utc, Day::Midnight);
+        assert_eq!(kept[0].time, day(2025, 2, 1));
+        let whole = days(day(2025, 2, 1), 60);
+        assert_eq!(whole_periods(&whole, tf("1M"), &utc, Day::Midnight).len(), 60);
+        // Weeks: from a Wednesday, the next Monday.
+        let kept = whole_periods(&cut, tf("1W"), &utc, Day::Midnight);
+        assert_eq!(kept[0].time, day(2025, 1, 20));
+        // Quarters: from 17 Jan, April.
+        let long = days(day(2025, 1, 17), 200);
+        let kept = whole_periods(&long, tf("3M"), &utc, Day::Midnight);
+        assert_eq!(kept[0].time, day(2025, 4, 1));
+        // One period only (a new listing): kept as it is.
+        assert_eq!(whole_periods(&cut[..10], tf("1M"), &utc, Day::Midnight).len(), 10);
+        // A stock's month starting Monday 3 Feb 2025 (1 and 2 Feb were a
+        // weekend) is whole; one starting Tuesday 4 Feb isn't.
+        let weekdays = |from: i64, n: usize| -> Vec<Bar> {
+            (0..)
+                .map(|i| from + i * DAY)
+                .filter(|t| (t / DAY + 3).rem_euclid(7) < 5)
+                .take(n)
+                .map(|t| bar(t, 1.0, 1.0, 1.0, 1.0, 1.0))
+                .collect()
+        };
+        let stock = weekdays(day(2025, 2, 3), 60);
+        assert_eq!(whole_periods(&stock, tf("1M"), &utc, Day::FirstBar).len(), 60);
+        let stock = weekdays(day(2025, 2, 4), 60);
+        assert_eq!(
+            whole_periods(&stock, tf("1M"), &utc, Day::FirstBar)[0].time,
+            day(2025, 3, 3)
+        );
+        // A stock's week from Monday is whole.
+        assert_eq!(whole_periods(&stock[4..], tf("1W"), &utc, Day::FirstBar).len(), 56);
+        // Crypto 4h from hours starting 02:00: from 04:00; from 00:00, all.
+        let hour = 3_600_000;
+        let hours =
+            |from: i64| -> Vec<Bar> { (0..48).map(|i| bar(from + i * hour, 1.0, 1.0, 1.0, 1.0, 1.0)).collect() };
+        let h = hours(day(2025, 1, 1) + 2 * hour);
+        assert_eq!(
+            whole_periods(&h, tf("4h"), &utc, Day::Midnight)[0].time,
+            day(2025, 1, 1) + 4 * hour
+        );
+        assert_eq!(
+            whole_periods(&hours(day(2025, 1, 1)), tf("4h"), &utc, Day::Midnight).len(),
+            48
+        );
+        // A stock's hours from mid-session: its grid starts the next day.
+        let ny = TimeZone::get("America/New_York").unwrap();
+        let ms = |s: &str| s.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+        let session =
+            |d: &str| -> Vec<Bar> { (0..7).map(|i| bar(ms(d) + i * hour, 1.0, 1.0, 1.0, 1.0, 1.0)).collect() };
+        let mut s = session("2025-01-06T16:30:00Z")[2..].to_vec();
+        s.extend(session("2025-01-07T14:30:00Z"));
+        let kept = whole_periods(&s, tf("2h"), &ny, Day::FirstBar);
+        assert_eq!(kept[0].time, ms("2025-01-07T14:30:00Z"));
     }
 }

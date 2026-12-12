@@ -76,8 +76,9 @@ pub fn interval(tf: Timeframe) -> Option<&'static str> {
         (Unit::Hour, 12) => "12h",
         (Unit::Day, 1) => "1d",
         (Unit::Day, 3) => "3d",
-        (Unit::Week, 1) => "1w",
-        (Unit::Month, 1) => "1M",
+        // Not "1w" or "1M": Hyperliquid's weeks run Thursday to Thursday
+        // and its "months" are 30 days from wherever (3 Nov to 2 Dec 2026).
+        // Weeks start on Monday and months on the 1st, built from the days.
         _ => return None,
     })
 }
@@ -325,7 +326,7 @@ fn span(tf: Timeframe) -> i64 {
 impl Provider for Hyperliquid {
     fn natives(&self) -> Vec<Timeframe> {
         [
-            "1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "8h", "12h", "1D", "3D", "1W", "1M",
+            "1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "8h", "12h", "1D", "3D",
         ]
         .iter()
         .filter_map(|s| Timeframe::parse(s))

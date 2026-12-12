@@ -147,9 +147,13 @@ impl Provider for Coinbase {
 
     fn before(&self, sym: &Symbol, tf: Timeframe, end: i64, n: usize) -> Result<Vec<Bar>> {
         let ms = tf.millis().unwrap_or(86_400_000);
-        // Time windows: several asked for at once.
+        // Time windows: several asked for at once, each the whole span
+        // after the next one's end (`page_back_at_once`): from a second
+        // past it (Coinbase reads whole seconds, both ends included), so
+        // still at most 300 bars. A window one bar shorter dropped the bar
+        // at every seam whose end wasn't on the grid (Dec 2026).
         provider::page_back_at_once(
-            |e| self.window(sym, tf, e - ms * (PAGE - 1), e),
+            |e| self.window(sym, tf, e - ms * PAGE + 1000, e),
             end,
             n,
             ms * PAGE,

@@ -220,6 +220,19 @@ impl Cache {
             )?;
             c.set_meta("coinbase_future", "1")?;
         }
+        // Coinbase's history lost one bar at every 300 (a window one bar
+        // short, Dec 2026), and Kraken's weeks and Hyperliquid's weeks and
+        // "months" weren't Monday weeks and calendar months (issue #85):
+        // fetched again; those weeks and months now come from days.
+        if c.meta("whole_history")?.is_none() {
+            c.conn.execute(
+                "DELETE FROM bars WHERE sym LIKE 'COINBASE:%'
+                   OR (sym LIKE 'KRAKEN:%' AND tf = '1W')
+                   OR (sym LIKE 'HYPERLIQUID:%' AND tf IN ('1W', '1M'))",
+                [],
+            )?;
+            c.set_meta("whole_history", "1")?;
+        }
         Ok(c)
     }
 
@@ -489,6 +502,51 @@ mod tests {
         let c = Cache::open(dir.path()).unwrap();
         assert_eq!(c.last("COINBASE:BTCUSD", tf, 10).unwrap(), vec![bar(now - 3_600_000)]);
         assert_eq!(c.last("KRAKEN:BTCUSD", tf, 10).unwrap().len(), 3);
+    }
+
+    /// Once: Coinbase's history (with holes) and Kraken's and Hyperliquid's
+    /// own weeks and months go; other bars stay.
+    #[test]
+    fn coinbase_holes_and_odd_weeks_go_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let tf = |s: &str| Timeframe::parse(s).unwrap();
+        let bar = Bar {
+            time: 1_700_000_000_000,
+            open: 1.0,
+            high: 1.0,
+            low: 1.0,
+            close: 1.0,
+            volume: 0.0,
+            quote_volume: None,
+        };
+        let all = [
+            ("COINBASE:BTCUSD", "1h", false),
+            ("COINBASE:BTCUSD", "1D", false),
+            ("KRAKEN:BTCUSD", "1W", false),
+            ("KRAKEN:BTCUSD", "1D", true),
+            ("HYPERLIQUID:BTCUSDC.P", "1W", false),
+            ("HYPERLIQUID:BTCUSDC.P", "1M", false),
+            ("HYPERLIQUID:BTCUSDC.P", "1D", true),
+            ("BINANCE:BTCUSDT", "1W", true),
+        ];
+        {
+            let c = Cache::open(dir.path()).unwrap();
+            c.conn
+                .execute("DELETE FROM meta WHERE key = 'whole_history'", [])
+                .unwrap();
+            for (sym, t, _) in all {
+                c.save(sym, tf(t), &[bar]).unwrap();
+            }
+        }
+        let c = Cache::open(dir.path()).unwrap();
+        for (sym, t, kept) in all {
+            assert_eq!(c.last(sym, tf(t), 10).unwrap().len(), usize::from(kept), "{sym} {t}");
+        }
+        // Only once: bars saved after stay.
+        c.save("COINBASE:BTCUSD", tf("1h"), &[bar]).unwrap();
+        drop(c);
+        let c = Cache::open(dir.path()).unwrap();
+        assert_eq!(c.last("COINBASE:BTCUSD", tf("1h"), 10).unwrap().len(), 1);
     }
 
     /// Once: US stocks' regular-hours series lose bars outside the session

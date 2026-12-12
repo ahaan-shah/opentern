@@ -27,7 +27,8 @@ fn minutes(tf: Timeframe) -> Option<u32> {
         (Unit::Hour, 1) => 60,
         (Unit::Hour, 4) => 240,
         (Unit::Day, 1) => 1440,
-        (Unit::Week, 1) => 10080,
+        // Not 10080: Kraken's weeks run Thursday to Thursday (counted from
+        // 1 Jan 1970); weeks start on Monday, built from the days.
         _ => return None,
     })
 }
@@ -138,7 +139,7 @@ impl Kraken {
 
 impl Provider for Kraken {
     fn natives(&self) -> Vec<Timeframe> {
-        ["1m", "5m", "15m", "30m", "1h", "4h", "1D", "1W"]
+        ["1m", "5m", "15m", "30m", "1h", "4h", "1D"]
             .iter()
             .filter_map(|s| Timeframe::parse(s))
             .collect()

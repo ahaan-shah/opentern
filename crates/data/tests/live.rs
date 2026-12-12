@@ -1462,11 +1462,20 @@ fn resampled_bars_match_the_sources_own() {
     let check = |what: &str, native: &[opentern_core::Bar], built: &[opentern_core::Bar]| {
         let mut n = 0;
         let mut bad = Vec::new();
+        // Yahoo's own hourly bars leave a bar out now and then (empty: an
+        // early close's last half hour, 27 Nov 2026), so for Yahoo's
+        // intraday a missing bar is reported, not counted.
+        let lenient = what.starts_with("Yahoo") && !what.contains(" 1W") && !what.contains(" 1M");
         // Leave out the forming bar and the first built one (it may lack
         // the start of its bucket).
         for b in built.iter().skip(1).take(built.len().saturating_sub(2)) {
             let Some(a) = native.iter().find(|a| a.time == b.time) else {
-                bad.push(format!("no native bar at {}", b.time));
+                let at = jiff::Timestamp::from_millisecond(b.time).unwrap();
+                if lenient {
+                    println!("   {what}: the source has no bar at {at}");
+                } else {
+                    bad.push(format!("no native bar at {at}"));
+                }
                 continue;
             };
             n += 1;
@@ -1522,6 +1531,71 @@ fn resampled_bars_match_the_sources_own() {
         let base_bars = yahoo.latest(&aapl, tf(base), 0).unwrap();
         let built = resample(&base_bars, tf(target), &z);
         failures += check(&format!("Yahoo AAPL {target} from {base}"), &native, &built);
+    }
+    // Every exchange's days against its own hours (months are built from
+    // days, so their days must start at 00:00 UTC), and its own weeks and
+    // months against ours built from its days (issue #85).
+    let utc = jiff::tz::TimeZone::UTC;
+    let exchanges: Vec<(&str, Box<dyn Provider>, Symbol)> = vec![
+        (
+            "Coinbase",
+            Box::new(opentern_data::coinbase::Coinbase::default()),
+            crypto("COINBASE:BTCUSD"),
+        ),
+        (
+            "Kraken",
+            Box::new(opentern_data::kraken::Kraken::default()),
+            crypto("KRAKEN:BTCUSD"),
+        ),
+        (
+            "Bitfinex",
+            Box::new(opentern_data::bitfinex::Bitfinex::default()),
+            crypto("BITFINEX:BTCUSD"),
+        ),
+        (
+            "Gemini",
+            Box::new(opentern_data::gemini::Gemini::default()),
+            crypto("GEMINI:BTCUSD"),
+        ),
+        (
+            "OKX",
+            Box::new(opentern_data::okx::Okx::default()),
+            crypto("OKX:BTCUSDT"),
+        ),
+        (
+            "Bybit",
+            Box::new(opentern_data::bybit::Bybit::default()),
+            crypto("BYBIT:BTCUSDT"),
+        ),
+        (
+            "Binance",
+            Box::new(opentern_data::binance::Binance::default()),
+            crypto("BINANCE:BTCUSDT"),
+        ),
+        (
+            "Hyperliquid",
+            Box::new(opentern_data::hyperliquid::Hyperliquid::default()),
+            crypto("HYPERLIQUID:BTCUSDC.P"),
+        ),
+    ];
+    for (name, p, sym) in &exchanges {
+        let natives = p.natives();
+        let pairs = [("1D", "1h", 2500), ("1W", "1D", 700), ("1M", "1D", 2000)];
+        for (target, base, n) in pairs {
+            if !natives.contains(&tf(target)) {
+                println!("{name}: no {target} of its own to compare");
+                continue;
+            }
+            let (native, base_bars) = match (p.latest(sym, tf(target), 300), p.latest(sym, tf(base), n)) {
+                (Ok(a), Ok(b)) => (a, b),
+                (a, b) => {
+                    println!("{name} {target}: unreachable here ({:?} / {:?})", a.err(), b.err());
+                    continue;
+                }
+            };
+            let built = opentern_data::resample::resample_at(&base_bars, tf(target), &utc, true);
+            failures += check(&format!("{name} {target} from {base}"), &native, &built);
+        }
     }
     assert_eq!(failures, 0, "resampled bars differ from the source's own");
 }
@@ -1790,4 +1864,129 @@ fn open_interest_from_each_exchange() {
     // Through the hub, as a chart: history, then live readings.
     open(Symbol::bare("BYBIT:BTCUSDT.P_OI"), "4h", true);
     open(Symbol::bare("HYPERLIQUID:ETHUSDC.P_OI"), "15m", true);
+}
+
+/// Issue #85: weeks and months on exchanges without their own (or whose
+/// own are on another grid: Kraken's and Hyperliquid's weeks run from
+/// Thursday, Hyperliquid's "months" are 30 days), through the hub as a
+/// chart gets them: every bar starts on a Monday or a 1st at 00:00 UTC,
+/// matches the same period summed from the exchange's days, and the
+/// oldest is never one whose first days are missing.
+#[test]
+#[ignore]
+fn weeks_and_months_from_days_through_the_hub() {
+    use opentern_data::provider::Provider;
+    let tf = |s: &str| Timeframe::parse(s).unwrap();
+    let cases: Vec<(&str, Box<dyn Provider>)> = vec![
+        (
+            "COINBASE:BTCUSD",
+            Box::new(opentern_data::coinbase::Coinbase::default()),
+        ),
+        ("KRAKEN:BTCUSD", Box::new(opentern_data::kraken::Kraken::default())),
+        (
+            "BITFINEX:BTCUSD",
+            Box::new(opentern_data::bitfinex::Bitfinex::default()),
+        ),
+        ("GEMINI:BTCUSD", Box::new(opentern_data::gemini::Gemini::default())),
+        (
+            "HYPERLIQUID:BTCUSDC.P",
+            Box::new(opentern_data::hyperliquid::Hyperliquid::default()),
+        ),
+    ];
+    let mut failures = 0;
+    for (id, p) in &cases {
+        let days = match p.latest(&crypto(id), tf("1D"), 8000) {
+            Ok(d) => d,
+            Err(e) => {
+                println!("{id}: unreachable here ({e})");
+                continue;
+            }
+        };
+        for target in ["1W", "1M", "3M"] {
+            let dir = tempfile::tempdir().unwrap();
+            let hub = Hub::start(dir.path().to_path_buf(), false, Arc::new(|| {}));
+            hub.send(Request::Open {
+                chart: 1,
+                symbol: crypto(id),
+                tf: tf(target),
+                ext: false,
+            });
+            let deadline = Instant::now() + Duration::from_secs(90);
+            let mut got: Option<Vec<opentern_core::Bar>> = None;
+            let mut settled = None;
+            while Instant::now() < deadline && settled.is_none_or(|t: Instant| t.elapsed() < Duration::from_secs(3)) {
+                for e in hub.poll() {
+                    match e {
+                        Event::Bars { bars, .. } => {
+                            got = Some(bars);
+                            settled = Some(Instant::now());
+                        }
+                        Event::Status {
+                            status: Status::Error(e),
+                            ..
+                        } => panic!("{id} {target}: {e}"),
+                        _ => {}
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            let bars = got.unwrap_or_else(|| panic!("{id} {target}: no bars"));
+            let built = opentern_data::resample::resample_at(&days, tf(target), &jiff::tz::TimeZone::UTC, true);
+            let mut bad = Vec::new();
+            for b in &bars {
+                let z = jiff::Timestamp::from_millisecond(b.time)
+                    .unwrap()
+                    .to_zoned(jiff::tz::TimeZone::UTC);
+                let on_grid = z.hour() == 0
+                    && z.minute() == 0
+                    && match target {
+                        "1W" => z.weekday() == jiff::civil::Weekday::Monday,
+                        "1M" => z.day() == 1,
+                        _ => z.day() == 1 && (z.month() - 1) % 3 == 0,
+                    };
+                if !on_grid {
+                    bad.push(format!("off the grid: {z}"));
+                }
+            }
+            // The oldest built period may lack days the exchange has but
+            // didn't send (Kraken and Gemini keep only their latest).
+            let first_whole = |b: &opentern_core::Bar| days.first().is_some_and(|d| d.time == b.time);
+            let mut n = 0;
+            for b in bars.iter().take(bars.len().saturating_sub(1)) {
+                let Some(i) = built.iter().position(|x| x.time == b.time) else {
+                    bad.push(format!("{}: not in the exchange's days", b.time));
+                    continue;
+                };
+                if i == 0 && !first_whole(&built[0]) {
+                    // Only right if the chart has the same start, from the
+                    // same days, as the exchange's whole history.
+                    if days.len() >= 8000 || bars[0].time == b.time && days.len() > 700 {
+                        bad.push(format!("{}: the oldest period is cut off", b.time));
+                    }
+                    continue;
+                }
+                let x = &built[i];
+                let close = |a: f64, b: f64| (a - b).abs() <= 1e-9 * a.abs().max(1.0);
+                if !(close(x.open, b.open) && close(x.high, b.high) && close(x.low, b.low) && close(x.close, b.close))
+                    || (x.volume - b.volume).abs() > 1e-6 * x.volume.max(1.0)
+                {
+                    bad.push(format!("{}: chart {b:?} days {x:?}", b.time));
+                }
+                n += 1;
+            }
+            println!(
+                "{id} {target}: {} bars from {}, {n} compared, {} wrong",
+                bars.len(),
+                bars.first()
+                    .map(|b| jiff::Timestamp::from_millisecond(b.time).unwrap().to_string())
+                    .unwrap_or_default(),
+                bad.len()
+            );
+            for b in bad.iter().take(4) {
+                println!("   {b}");
+            }
+            failures += bad.len();
+        }
+    }
+    assert_eq!(failures, 0);
 }

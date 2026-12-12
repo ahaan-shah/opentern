@@ -12,6 +12,7 @@
 - **Shift+click in the Object tree** selects every drawing between the one picked and this one.
 - **The crosshair follows the magnet.** While a drawing tool is picked (or a drawing's point is dragged) and the magnet is on, or Ctrl is held, the crosshair jumps to the bar's open, high, low or close, so you see where the point will land, as on TradingView. The plain cursor stays where you point. From issue #89.
 - **Add a symbol straight into a watchlist section.** Point at a section's header and click its +, or right-click it and pick Add symbol: symbol search opens, and what you pick goes to the end of that section instead of the end of the list. A symbol already in the list moves there. Thanks to the author of pull request #84.
+- **Monthly charts on every exchange.** Coinbase, Kraken, Bitfinex, Gemini, OANDA and custom indices have no monthly bars of their own; 1M (and 2M, 3M, 6M, 12M) are now built from their daily bars, matching to the cent what exchanges with their own months show. From issue #85.
 
 ### Changed
 - **Visibility on intervals is simpler:** Only this interval, this interval and above, or All.
@@ -23,6 +24,9 @@
 - **Time sync between charts only follows a chart you move.** Pointing at another chart no longer moves the others, and a weekly or monthly chart no longer nudges a shorter one back to its own candle. Thanks to the author of pull request #82.
 - **The crosshair on other charts lands on the right candle** on every interval: on a monthly or 3-month chart, a December time shows on December or Q4 instead of somewhere off the chart. From pull request #82.
 - **Rename in the layout menu** showed the last layout's name after switching layouts.
+- **Coinbase history no longer misses bars.** One bar in every 300 was dropped when loading Coinbase history, so intervals built from it (4h, days from hours, and the like) could have a wrong high, low or volume. Saved Coinbase bars are downloaded again once.
+- **Kraken and Hyperliquid weeks start on Monday,** as everywhere else: their own weekly bars ran Thursday to Thursday, and Hyperliquid's "monthly" bars were 30-day blocks. Both are now built from their daily bars. Kraken keeps only its last 720 days, so its weekly charts now go back about two years.
+- **The oldest week or month on a chart is never built from part of its days.** While older history hasn't loaded yet, it stays off the chart instead of showing a wrong open, high, low and volume.
 - **Script labels no longer squash an indicator's pane.** A pane with `label.new` labels used to give up room at both its top and bottom, whichever way the labels pointed and wherever they were; now it makes room only on the side where a label would be cut off, and only as much as it needs. From issue #91.
 - **A pane indicator moved onto the price chart keeps its drawings on its own scale:** its labels, lines and boxes no longer stretch the price scale, and lines, polylines and boxes crossing the view count even when their ends are off screen.
 

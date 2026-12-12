@@ -48,7 +48,8 @@ a pair with fewer.
   made a two-hour Sunday "day"), dated by their trading day
   (`resample::forex_date`; `since` asks from 7 h earlier), hour bars on the
   same grid, weeks and months built from the days (OANDA's own W/M are not
-  asked for: their alignment is unclear), live bars by
+  asked for: their alignment is unclear; months were refused until Dec 2026,
+  see below), live bars by
   `BarBuilder::forex_days`; the cache drops its old 2h–1M bars once
   (`oanda_forex_day`). Tested on made-up replies only. **Yahoo's days are
   not changed:** they're London dates and its 1h keeps only 2 years, so
@@ -70,6 +71,31 @@ a pair with fewer.
   request starts, its 5d is irregular. 3M/6M/12M stay calendar quarters,
   halves and years (stable however much history loads). The time axis:
   `scale::every_time_label_is_true_of_its_bar`.
+- **Weeks and months from days** (issue #85, Dec 2026): `choose_base`
+  builds months (and 2M/3M/6M/12M) from 1D when a source has no months
+  (Coinbase, Kraken, Bitfinex, Gemini, OANDA, custom indices with
+  several segments); never from weeks. `base_per_bar` asks 31 days a
+  month. Sources' own weeks and months are used only where they are
+  Monday weeks and calendar months: **Kraken's weeks run Thursday to
+  Thursday and Hyperliquid's too; Hyperliquid's "1M" is 30 days from
+  wherever** (3 Nov to 2 Dec 2026), so both build theirs from days
+  (Kraken: about 2 years of weeks, its 720-day limit). Checked live
+  (`resampled_bars_match_the_sources_own`: every exchange's days against
+  its hours, OKX/Bybit/Binance/Yahoo weeks and months against ours;
+  `weeks_and_months_from_days_through_the_hub`: what charts get).
+  **The oldest period is left out until it's whole**
+  (`resample::whole_periods`): while older history exists (`Session::
+  complete` false, or a one-off fetch as long as asked for), a fetch
+  starting mid-week or mid-month would build that period from its last
+  days (wrong open, high, low, volume), and a stock's first fetched day
+  puts its 2h/4h on the wrong grid. A listing's first period shows once
+  the history's start has loaded.
+- **Coinbase lost one bar in every 300** until Dec 2026: each window
+  covered 299 intervals and the next page started 300 back
+  (`page_back_at_once` wants `(end - span, end]`), so bars at seams not
+  on the grid went missing (days built from its hours were off). The
+  cache dropped Coinbase's bars once (`whole_history`), with Kraken's and
+  Hyperliquid's own weeks and months.
 - **Yahoo's extended-hours bars carry stray prints** (NVDA 1h: 148 of
   12,105, wicks to 19 on 54, 306 on 219, an unadjusted ~1000 near the June
   2024 split): `yahoo::trim_bad_prints` fixes an open or close more than

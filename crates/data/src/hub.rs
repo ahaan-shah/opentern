@@ -561,10 +561,7 @@ fn fetch_bars(
     let base = resample::choose_base(tf, &provider.natives()).ok_or_else(|| {
         crate::provider::Error::Bad(format!("{} bars aren't available for {}.", tf.label(), symbol.ticker()))
     })?;
-    let ratio = match (tf.millis(), base.millis()) {
-        (Some(t), Some(b)) if b > 0 => (t / b).max(1) as usize,
-        _ => 22,
-    };
+    let ratio = resample::base_per_bar(tf, base);
     let wanted = (count.max(1) * ratio + ratio).min(FETCH_MAX_BASE);
     let cache = if demo || crate::expr::is_custom(&symbol.id) {
         None
@@ -612,6 +609,9 @@ fn fetch_bars(
             Err(_) => false,
         };
     }
+    // A fresh download shorter than asked for is the source's whole
+    // history (no cached bars are left when it came from `latest`).
+    let whole = !recorded && bars.is_empty() && fresh.as_ref().is_ok_and(|f| f.len() < wanted);
     let fresh = match fresh {
         Ok(f) => f,
         // Offline: what the cache has is better than nothing.
@@ -635,7 +635,14 @@ fn fetch_bars(
     let mut series = if base == tf {
         bars
     } else {
-        resample::resample_on(&bars, tf, &tz, day_starts(symbol))
+        let day = day_starts(symbol);
+        // Older history exists: the oldest period may lack its first days.
+        let bars = if whole {
+            &bars[..]
+        } else {
+            resample::whole_periods(&bars, tf, &tz, day)
+        };
+        resample::resample_on(bars, tf, &tz, day)
     };
     let skip = series.len().saturating_sub(count);
     series.drain(..skip);
@@ -1106,11 +1113,7 @@ impl Session {
         if self.base == self.tf {
             return INITIAL;
         }
-        let ratio = match (self.tf.millis(), self.base.millis()) {
-            (Some(t), Some(b)) if b > 0 => (t / b).max(1) as usize,
-            _ => 22,
-        };
-        (INITIAL / 2 * ratio).min(MAX_BASE)
+        (INITIAL / 2 * resample::base_per_bar(self.tf, self.base)).min(MAX_BASE)
     }
 
     fn series(&self) -> Vec<Bar> {
@@ -1119,7 +1122,15 @@ impl Session {
         if self.base == self.tf {
             bars.to_vec()
         } else {
-            resample::resample_on(bars, self.tf, &self.tz, day_starts(&self.symbol))
+            let day = day_starts(&self.symbol);
+            // Until the source's history ends, the oldest period may lack
+            // its first days: leave it out rather than show it wrong.
+            let bars = if self.complete {
+                bars
+            } else {
+                resample::whole_periods(bars, self.tf, &self.tz, day)
+            };
+            resample::resample_on(bars, self.tf, &self.tz, day)
         }
     }
 
