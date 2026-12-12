@@ -2,6 +2,32 @@
 
 Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
 
+## Multi-chart time navigation and crosshairs
+
+Mirrored crosshairs use Chart::crosshair_index: containing bar (floor by
+bar-open timestamps), not rounded interpolation. Beyond loaded opens, fixed
+intervals use their step and monthly intervals use UTC calendar-month offsets.
+The follower's date tag names its own containing candle (December / Q4), not
+the source's intrabar timestamp. Crosshair mirroring never pans the viewport.
+
+Time-only navigation is a separate drag-driven event path. Per the user's
+TradingView observation: hovering, clicking, wheel/pinch zoom, pointer exit,
+resize and data arrival never navigate followers. Only a primary horizontal
+K-line drag that actually changes the source view emits its crosshair candle
+time. Followers keep that original timestamp and never rebroadcast their
+coarser bar-open time. There is no persistent hover-navigation owner.
+Multi::time_event deduplicates (source, timestamp), independently of date-range
+last_view. A visible target causes no write; an off-screen containing candle
+is centered in the follower's own plot, preserving its bar width. Source
+whitespace and targets outside loaded candle slots are ignored; the last
+candle includes its full interval. Date-range sync keeps its separate existing
+range/zoom semantics (calendar-month range sync remains unsupported).
+
+Regression coverage includes mixed 6h/1W/3D/1M pointer round trips, click/zoom
+non-navigation, drag-triggered centering, crosshair-only mode, 2W future
+whitespace, visible targets and fixed/calendar interval boundaries. This
+implements the reported TV rules, not independently verified full TV parity.
+
 ## Canvas margins (Dec 2026)
 
 Chart settings' Canvas tab saves three margins in `ChartStyle`. Autoscale
