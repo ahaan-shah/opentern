@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **Zooming the chart keeps the newest bar in view.** The mouse wheel or a pinch on the chart zoomed around the pointer, pushing the latest bars off the right edge; now it zooms around the right edge, as on TradingView and as the time scale already did. Dragging still scrolls past the newest bar.
+
 ## 0.3.21 (2026-12-11)
 
 Open interest tickers for every perpetual, an upside-down price scale, Shift and Ctrl while drawing, and update checks every 6 hours while Opentern stays open.

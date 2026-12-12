@@ -1635,6 +1635,21 @@ mod tests {
         assert!(d.app.chart.view.bar_w > squeezed);
     }
 
+    /// The wheel on the chart zooms around its right edge, as TradingView
+    /// does: the newest bar doesn't slide out of view, wherever the pointer.
+    #[test]
+    fn zooming_the_chart_keeps_its_right_edge() {
+        let mut d = Driver::new("zoom-right-edge");
+        let (right, bar_w) = (d.app.chart.view.right, d.app.chart.view.bar_w);
+        d.scroll(d.at(0.3, 0.5), 12.0);
+        for _ in 0..60 {
+            d.frame(vec![]);
+        }
+        assert!(d.app.chart.view.bar_w > bar_w);
+        assert_eq!(d.app.chart.view.right, right);
+        assert_eq!(d.app.panics, 0);
+    }
+
     #[test]
     fn zoom_tool_fits_the_dragged_range() {
         let mut d = Driver::new("zoom");

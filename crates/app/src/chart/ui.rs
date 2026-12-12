@@ -1040,14 +1040,11 @@ pub fn show(
         if scroll.y != 0.0 {
             factor *= (scroll.y * 0.003).exp();
         }
-        if factor != 1.0
-            && let Some(p) = pointer
-        {
-            // Zoom around the bar under the pointer.
-            let anchor = x.index(p.x);
-            let new_w = (chart.view.bar_w * factor).clamp(0.4, 80.0);
-            chart.view.right = anchor + (chart.view.right - anchor) * (chart.view.bar_w / new_w) as f64;
-            chart.view.bar_w = new_w;
+        // Zoom keeping the right edge, as TradingView does (its
+        // `right_bar_stays_on_scroll`, on by default): the newest bar stays
+        // put. Dragging still scrolls past it.
+        if factor != 1.0 && pointer.is_some() {
+            chart.view.bar_w = (chart.view.bar_w * factor).clamp(0.4, 80.0);
         }
         if scroll.x != 0.0 {
             chart.view.right -= (scroll.x / chart.view.bar_w) as f64;
