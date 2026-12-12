@@ -73,6 +73,11 @@ impl DrawUi {
             .or(self.held)
     }
 
+    /// One of a drawing's points is being dragged.
+    pub fn dragging_point(&self) -> bool {
+        self.drag.is_some_and(|(_, part, _)| part != Part::Body)
+    }
+
     /// A drawing is being placed or dragged, or a measure is under way.
     pub fn busy(&self) -> bool {
         self.placing.is_some() || self.drag.is_some() || self.boxing.is_some() || self.measure.is_some_and(|m| !m.done)
@@ -579,6 +584,18 @@ fn straighten(g: &Geo, from: Anchor, a: Anchor) -> Anchor {
     }
 }
 
+/// The crosshair's height on the main pane: on the open, high, low or
+/// close the magnet would pick while a drawing tool is picked or a point
+/// is dragged, so it shows where the point lands (as on TradingView);
+/// right at the pointer otherwise.
+pub fn cross_y(chart: &Chart, du: &DrawUi, tools: &Tools, x: XMap, y: YMap, rect: Rect, p: Pos2) -> f32 {
+    if tools.magnet && (tools.tool.is_drawing() || du.dragging_point()) {
+        y.y(anchor_at_raw(chart, x, y, rect, p, true).p)
+    } else {
+        p.y
+    }
+}
+
 fn anchor_at_raw(chart: &Chart, x: XMap, y: YMap, rect: Rect, p: Pos2, magnet: bool) -> Anchor {
     let g = geo(chart, x, y, rect);
     let mut a = g.anchor(p);
@@ -708,5 +725,58 @@ mod tests {
         let b = near(-8.0, 79.0);
         assert_eq!(b.t, -h, "down and to the left, past the first bar");
         assert!((b.p - 20.0).abs() < 2.0, "{b:?}");
+    }
+
+    /// Issue #89, as on TradingView: with the magnet on, the crosshair
+    /// jumps to the bar's open, high, low or close while a drawing tool is
+    /// picked (where the point will land), and stays on the pointer with
+    /// the plain cross.
+    #[test]
+    fn the_crosshair_follows_the_magnet_only_with_a_drawing_tool() {
+        let h = 3_600_000;
+        let sym = opentern_core::starter_watchlist().remove(0);
+        let mut chart = Chart::new(1, sym, opentern_core::Timeframe::parse("1h").unwrap());
+        chart.bars = (0..10)
+            .map(|i| Bar {
+                time: i * h,
+                open: 40.0,
+                high: 60.0,
+                low: 30.0,
+                close: 50.0,
+                quote_volume: None,
+                volume: 1.0,
+            })
+            .collect();
+        let x = XMap {
+            right: 100.0,
+            right_index: 10.0,
+            bar_w: 10.0,
+        };
+        let y = YMap {
+            top: 0.0,
+            bottom: 100.0,
+            lo: 0.0,
+            hi: 100.0,
+            log: false,
+            invert: false,
+        };
+        let rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(100.0, 100.0));
+        let style = |_| DrawStyle::default();
+        let tools = |tool, magnet| Tools {
+            tool,
+            magnet,
+            straight: false,
+            lock_all: false,
+            hide_all: false,
+            style: &style,
+            logos: None,
+        };
+        let du = DrawUi::default();
+        // The pointer at 48, near the close (50).
+        let p = pos2(50.0, 48.0);
+        let at = |tool, magnet| cross_y(&chart, &du, &tools(tool, magnet), x, y, rect, p);
+        assert_eq!(at(Tool::TrendLine, true), y.y(50.0), "snapped to the close");
+        assert_eq!(at(Tool::TrendLine, false), 48.0, "magnet off");
+        assert_eq!(at(Tool::Cross, true), 48.0, "plain cross");
     }
 }

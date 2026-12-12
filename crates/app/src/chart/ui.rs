@@ -1924,6 +1924,16 @@ pub fn show(
             chart.style.crosshair_style,
         );
         if let Some(g) = geos.iter().find(|g| g.rect.contains(p)) {
+            let on_main = geos.first().is_some_and(|m| m.rect == g.rect);
+            // With a drawing tool, the magnet pulls it to the bar's price.
+            let p = if on_main {
+                pos2(
+                    p.x,
+                    super::drawing_ui::cross_y(chart, &cui.draw, tools, x, g.y, g.rect, p),
+                )
+            } else {
+                p
+            };
             styled_hline(
                 &painter,
                 g.rect.left(),
@@ -1968,7 +1978,7 @@ pub fn show(
                     motion::with_alpha(pal.text2, a),
                 );
             }
-            if geos.first().is_some_and(|m| m.rect == g.rect) {
+            if on_main {
                 for (ci, col, y) in &owns {
                     let c = &chart.compares[*ci];
                     let r = Rect::from_min_size(

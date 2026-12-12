@@ -10,6 +10,7 @@
 - **Shortcuts draw at the pointer.** A one-point tool's shortcut (Alt V for a vertical line, Alt H for a horizontal line, Alt C for a cross line…) draws it where the pointer is at once, as on TradingView. The tool then stays picked, or goes back to the cursor, as the pencil on the toolbar says.
 - **Layout autosave can be turned off.** In the layout menu: with Autosave off, a layout changes only when you pick Save layout, and leaving it with changes asks whether to save them.
 - **Shift+click in the Object tree** selects every drawing between the one picked and this one.
+- **The crosshair follows the magnet.** While a drawing tool is picked (or a drawing's point is dragged) and the magnet is on, or Ctrl is held, the crosshair jumps to the bar's open, high, low or close, so you see where the point will land, as on TradingView. The plain cursor stays where you point. From issue #89.
 - **Add a symbol straight into a watchlist section.** Point at a section's header and click its +, or right-click it and pick Add symbol: symbol search opens, and what you pick goes to the end of that section instead of the end of the list. A symbol already in the list moves there. Thanks to the author of pull request #84.
 
 ### Changed

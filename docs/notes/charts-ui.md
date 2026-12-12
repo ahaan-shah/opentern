@@ -641,7 +641,9 @@ What's new reopens it. Still: `whatsnew`.
   upright the time) while placing or dragging a point, and a whole drawing being moved
   to straight across or up and down from where the drag began. Shift-drag on a drawing
   then moves it; on an empty spot it still measures. `Action::Magnet` toggles the
-  magnet (no default key, as on TradingView).
+  magnet (no default key, as on TradingView). The crosshair's height follows the
+  magnet only while a drawing tool is picked or a point is dragged
+  (`drawing_ui::cross_y`, issue #89); the plain cross never snaps.
 
 ## Date picker (Dec 2026)
 `widgets::date_picker(ui, t, id, value) -> Option<Date>`: a calendar button that opens a
