@@ -893,6 +893,7 @@ impl App {
             locked: flag(d, "locked").unwrap_or(false),
             hidden: false,
             visible_on: None,
+            group: None,
         })
     }
 

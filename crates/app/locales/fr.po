@@ -659,6 +659,9 @@ msgstr "L'auto s'ajuste aux bougies ; les indicateurs éloignés du prix sortent
 msgid "Auto-center"
 msgstr "Centrer auto"
 
+msgid "Autosave"
+msgstr "Enregistrement auto"
+
 msgid "Average"
 msgstr "Moyenne"
 
@@ -952,6 +955,12 @@ msgstr "Marchés brésiliens"
 
 msgid "Brazilian stocks"
 msgstr "Actions brésiliennes"
+
+msgid "Bring forward"
+msgstr "Avancer"
+
+msgid "Bring to front"
+msgstr "Mettre au premier plan"
 
 msgid "Brush"
 msgstr "Pinceau"
@@ -2003,6 +2012,9 @@ msgstr ""
 msgid "Diwali Laxmi Pujan"
 msgstr ""
 
+msgid "Don't save"
+msgstr "Ne pas enregistrer"
+
 msgid "Donchian Channels"
 msgstr "Canaux de Donchian"
 
@@ -2709,6 +2721,15 @@ msgstr "Marge brute"
 
 msgid "Gross profit"
 msgstr "Profit brut"
+
+msgid "Group"
+msgstr "Grouper"
+
+msgid "Group selected drawings"
+msgstr "Grouper les dessins sélectionnés"
+
+msgid "Group {n}"
+msgstr "Groupe {n}"
 
 msgid "Growth and margins"
 msgstr "Croissance et marges"
@@ -3579,6 +3600,9 @@ msgstr ""
 msgid "Mahatma Gandhi Jayanti"
 msgstr ""
 
+msgid "Main"
+msgstr "Principal"
+
 msgid "Main chart"
 msgstr "Graphique principal"
 
@@ -4376,6 +4400,9 @@ msgstr "De la valeur de chaque exécution"
 
 msgid "Off"
 msgstr "Non"
+
+msgid "Off: changes are kept only when you save the layout"
+msgstr "Désactivé : les modifications ne sont conservées qu'en enregistrant la disposition"
 
 msgid "Offset"
 msgstr "Décalage"
@@ -5637,6 +5664,9 @@ msgstr "Enregistrer sous"
 msgid "Save as default"
 msgstr "Enregistrer par défaut"
 
+msgid "Save changes to “{name}”?"
+msgstr "Enregistrer les modifications de « {name} » ?"
+
 msgid "Save chart template"
 msgstr "Enregistrer le modèle de graphique"
 
@@ -5813,6 +5843,9 @@ msgstr "Envoyer un e-mail de test"
 msgid "Send a test message"
 msgstr "Envoyer un message de test"
 
+msgid "Send backward"
+msgstr "Reculer"
+
 msgid "Send to"
 msgstr "Envoyer à"
 
@@ -5821,6 +5854,9 @@ msgstr "Envoyer à un appareil à proximité"
 
 msgid "Send to another device"
 msgstr "Envoyer à un autre appareil"
+
+msgid "Send to back"
+msgstr "Mettre à l'arrière-plan"
 
 msgid "Sending"
 msgstr "Envoi"
@@ -7030,6 +7066,9 @@ msgstr "Ultra"
 msgid "Undo"
 msgstr "Annuler"
 
+msgid "Ungroup"
+msgstr "Dissocier"
+
 msgid "Union Budget session"
 msgstr "Séance du budget de l'Union"
 
@@ -7264,14 +7303,14 @@ msgstr "Fête de la Reine"
 msgid "Visibility"
 msgstr "Visibilité"
 
-msgid "Visibility on intervals"
-msgstr "Visibilité selon l’intervalle"
-
 msgid "Visible Average Price"
 msgstr "Prix moyen visible"
 
 msgid "Visible as {0}"
 msgstr "Visible en tant que {0}"
+
+msgid "Visual order and visibility on intervals"
+msgstr "Ordre d'affichage et visibilité par intervalle"
 
 msgid "Vol {0}"
 msgstr "Vol {0}"

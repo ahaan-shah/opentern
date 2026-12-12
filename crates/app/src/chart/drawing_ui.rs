@@ -44,6 +44,9 @@ pub struct DrawUi {
     measure: Option<Measure>,
     /// The tool finished its job (the Zoom tool then puts itself down).
     pub finished: bool,
+    /// A one-point tool's shortcut was pressed: place it at the pointer
+    /// now, as TradingView does (Alt+V draws a vertical line there).
+    pub place_now: bool,
 }
 
 /// A quick measure between two points; `done` once the second is set.
@@ -111,8 +114,14 @@ impl DrawUi {
         self.selected == Some(id) || self.also.contains(&id)
     }
 
+    /// Selects `id` and, with it, `others` (a group's other drawings).
+    pub fn select_with(&mut self, id: u64, others: impl IntoIterator<Item = u64>) {
+        self.select(Some(id));
+        self.also.extend(others.into_iter().filter(|&x| x != id));
+    }
+
     /// Ctrl+click: adds the drawing to the selection, or takes it out.
-    fn toggle(&mut self, id: u64) {
+    pub fn toggle(&mut self, id: u64) {
         if self.selected == Some(id) {
             self.selected = self.also.pop();
         } else if let Some(k) = self.also.iter().position(|&x| x == id) {
@@ -301,6 +310,26 @@ pub fn handle(
             }
             return true;
         }
+        // A one-point tool's shortcut: placed where the pointer is.
+        if std::mem::take(&mut du.place_now)
+            && tools.tool.points() == 1
+            && du.placing.is_none()
+            && let Some(p) = pointer
+        {
+            let d = draw::start(
+                chart.next_drawing_id(),
+                tools.tool,
+                anchor_at(chart, p),
+                (tools.style)(tools.tool),
+                &geo(chart, x, y, rect).tm,
+                span,
+            );
+            du.placing = Some(d);
+            finish(chart, du);
+            // Not picked: its bar shows once it's clicked.
+            du.select(None);
+            return true;
+        }
         // Follow the pointer with the point being placed.
         if let (Some(p), Some(d)) = (pointer, du.placing.as_mut()) {
             let a = anchor_at_raw(chart, x, y, rect, p, tools.magnet);
@@ -408,10 +437,15 @@ pub fn handle(
     // Ctrl (Cmd on a Mac) adds to the selection: a click on a drawing, or
     // a box dragged from an empty spot.
     let ctrl = ui.input(|i| i.modifiers.command);
+    // A grouped drawing is picked with its group, as on TradingView.
+    let with_group = |du: &mut DrawUi, chart: &Chart, id: u64| {
+        du.select_with(id, super::groups::with_groups(&chart.drawings, &[id]));
+    };
     if resp.clicked() {
         match press.and_then(hit_at).map(|h| h.0) {
             Some(id) if ctrl => du.toggle(id),
-            hit if !ctrl => du.select(hit),
+            Some(id) if !ctrl => with_group(du, chart, id),
+            None if !ctrl => du.select(None),
             _ => {}
         }
     }
@@ -452,8 +486,11 @@ pub fn handle(
         let from = g.anchor(p);
         chart.push_undo();
         // Dragging one of several selected drawings by its body moves them all.
-        du.group_drag = part == Part::Body && du.is_selected(id) && !du.also.is_empty();
-        if !du.group_drag {
+        if !du.is_selected(id) {
+            with_group(du, chart, id);
+        }
+        du.group_drag = part == Part::Body && !du.also.is_empty();
+        if !du.group_drag && !du.also.is_empty() {
             du.select(Some(id));
         }
         du.drag = Some((id, part, from));

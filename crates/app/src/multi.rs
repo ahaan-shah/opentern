@@ -289,6 +289,11 @@ pub struct LayoutState {
     /// Charts in their own windows, with where those were.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub windows: Vec<WindowState>,
+    /// The layout's drawings, by symbol id. None in layouts saved before
+    /// drawings belonged to layouts: they show the workspace-wide ones
+    /// (the old `drawings` table) until saved again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drawings: Option<std::collections::BTreeMap<String, Vec<crate::chart::draw::Drawing>>>,
 }
 
 /// A chart in its own window, as saved.
@@ -338,6 +343,7 @@ impl LayoutState {
             cells: None,
             charts: vec![c],
             windows: Vec::new(),
+            drawings: None,
         })
     }
 }
@@ -500,8 +506,31 @@ impl App {
 
     /// Bumps on any change worth saving in the layout.
     pub(crate) fn layout_version(&self) -> u64 {
-        let others: u64 = self.slots.iter().flatten().map(|s| s.chart.changed).sum();
-        self.chart.changed + others + self.multi.changed + self.ws.changed
+        let others: u64 = self
+            .slots
+            .iter()
+            .flatten()
+            .map(|s| s.chart.changed + s.chart.drawings_changed)
+            .sum();
+        self.chart.changed + self.chart.drawings_changed + others + self.multi.changed + self.ws.changed
+    }
+
+    /// The layout's drawings with every chart's as they are now.
+    pub(crate) fn drawings_now(&self) -> std::collections::BTreeMap<String, Vec<crate::chart::draw::Drawing>> {
+        let mut all = self.layout_drawings.clone();
+        let charts = self.slots.iter().flatten().map(|s| &s.chart).chain([&self.chart]);
+        // The active chart last: it's the one being drawn on.
+        for c in charts {
+            if c.symbol.id.is_empty() {
+                continue;
+            }
+            if c.drawings.is_empty() {
+                all.remove(&c.symbol.id);
+            } else {
+                all.insert(c.symbol.id.clone(), c.drawings.clone());
+            }
+        }
+        all
     }
 
     pub(crate) fn layout_state(&self) -> LayoutState {
@@ -537,6 +566,7 @@ impl App {
             cells: self.multi.cells.clone().filter(|c| cells_fit(c, grid)),
             charts,
             windows,
+            drawings: Some(self.drawings_now()),
         }
     }
 
@@ -554,6 +584,8 @@ impl App {
             }
         }
         self.close_chart_data();
+        // The new layout's drawings (an old layout's are the workspace-wide ones).
+        self.layout_drawings = l.drawings.unwrap_or_else(|| self.legacy_drawings());
         let n = l.grid.count();
         let mut charts: Vec<ChartState> = l.charts;
         while charts.len() < n {

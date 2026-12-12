@@ -81,6 +81,11 @@ pub struct App {
     /// The named layout being worked on (autosaved).
     pub layout_id: i64,
     pub layout_name: String,
+    /// The layout menu's Autosave (settings key `layout_autosave`): off,
+    /// a layout changes only when Save layout is picked.
+    pub(crate) layout_autosave: bool,
+    /// The layout as it was when opened or last saved (`mark_clean`).
+    pub(crate) layout_clean: Option<serde_json::Value>,
     pub study_menu: Option<(u64, egui::Pos2)>,
     pub compare_menu: Option<(usize, egui::Pos2)>,
     /// The menu from the "+" by the price scale.
@@ -169,6 +174,9 @@ pub struct App {
     /// `position`, `position:sizing` or `rect`: one selected drawing of that
     /// kind (with the sizing panel open).
     still_tool: Option<(Tool, bool)>,
+    /// For screenshots: lines on the chart, three of them a group,
+    /// picked, with the Object tree open (`groups`).
+    still_groups: bool,
     /// For screenshots: the still's drawing as if being dragged.
     still_drag: bool,
     /// `OPENTERN_STILL=price-menu`: the "+" menu by the price scale.
@@ -203,6 +211,9 @@ pub struct App {
     /// Settings → Drawings: after each drawing, back to the cursor (else
     /// the tool stays picked until another is, or Esc).
     pub(crate) back_to_cursor: bool,
+    /// The open layout's drawings by symbol, as last taken from its charts
+    /// (`drawings_now` adds what's on them since).
+    pub(crate) layout_drawings: std::collections::BTreeMap<String, Vec<Drawing>>,
     /// The other charts of a multi-chart layout (`None` at the active
     /// chart's place; see `multi.rs`).
     pub slots: Vec<Option<crate::multi::Slot>>,
@@ -300,11 +311,11 @@ impl App {
         let (layout_id, layout_name) = current
             .as_ref()
             .map(|l| (l.id, l.name.clone()))
-            .unwrap_or((1, tr("Untitled").to_string()));
-        let saved = current
+            .unwrap_or((1, tr("Main").to_string()));
+        let fresh = current
             .and_then(|l| store.layout_json(l.id).ok().flatten())
-            .and_then(|j| crate::workspaces::LayoutSet::parse(&j));
-        let fresh = saved.is_none();
+            .and_then(|j| crate::workspaces::LayoutSet::parse(&j))
+            .is_none();
         let chart = {
             // A brand-new workspace: Bitcoin hourly with volume, in the
             // default chart template if one was made.
@@ -407,6 +418,7 @@ impl App {
             still_workspaces: None,
             still_fib: None,
             still_tool: None,
+            still_groups: false,
             still_drag: false,
             still_price_menu: false,
             still_replay: false,
@@ -423,6 +435,9 @@ impl App {
             egui_ctx: ctx.clone(),
             draw_styles: HashMap::new(),
             back_to_cursor: false,
+            layout_drawings: Default::default(),
+            layout_autosave: true,
+            layout_clean: None,
             slots: vec![None],
             active: 0,
             multi: Default::default(),
@@ -435,6 +450,7 @@ impl App {
             panics: 0,
         };
         app.back_to_cursor = app.store.value(crate::settings::AFTER_DRAWING).as_deref() == Some("cursor");
+        app.layout_autosave = app.store.value(crate::layouts::AUTOSAVE).as_deref() != Some("off");
         for t in app.store.templates("drawing") {
             if let (Some(tool), Ok(style)) = (
                 crate::chart::draw::Group::ALL
@@ -447,13 +463,27 @@ impl App {
             }
         }
         app.send_credentials();
-        match saved {
-            Some(l) => app.install_set(l),
-            None => {
-                app.load_drawings();
-                app.open_chart();
-            }
+        // The row of workspaces, each with its layout; from before, the
+        // last layout's workspaces become layouts of their own.
+        let rows = match app
+            .store
+            .value(crate::workspaces::ROWS_KEY)
+            .and_then(|j| serde_json::from_str::<crate::workspaces::Rows>(&j).ok())
+        {
+            Some(r) => Some(r),
+            None => crate::workspaces::migrate(&mut app.store, app.layout_id),
+        };
+        if !rows.is_some_and(|r| app.install_rows(r)) {
+            app.layout_drawings = app.legacy_drawings();
+            app.load_drawings();
+            app.open_chart();
         }
+        // The first layout is in the store from the start, so a layout made
+        // for a new workspace never takes its id.
+        if !app.store.layouts().iter().any(|l| l.id == app.layout_id) {
+            app.save_layout_now();
+        }
+        app.mark_clean();
         if fresh {
             app.saved = app.layout_version();
         }
@@ -930,6 +960,9 @@ impl App {
                 // `position:drag` shows it mid-drag, not a panel.
                 self.still_drag = part == "position:drag";
                 self.still_tool = Some((tool, part.contains(':') && !self.still_drag));
+            } else if part == "groups" {
+                self.still_groups = true;
+                self.layout.widget = Some(crate::shell::Widget::ObjectTree);
             } else if part == "favbar" || part == "favbar:vertical" {
                 self.layout.fav_toolbar = true;
                 self.layout.fav_toolbar_vertical = part == "favbar:vertical";
@@ -1257,14 +1290,25 @@ impl App {
         }
     }
 
+    /// The chart's drawings, from the open layout.
     fn load_drawings(&mut self) {
-        let list: Vec<Drawing> = self
-            .store
-            .drawings(&self.chart.symbol.id)
-            .and_then(|j| serde_json::from_str(j).ok())
+        let list = self
+            .layout_drawings
+            .get(&self.chart.symbol.id)
+            .cloned()
             .unwrap_or_default();
         self.chart.set_drawings(list);
         self.drawings_saved = self.chart.drawings_changed;
+    }
+
+    /// The drawings every layout showed before drawings belonged to
+    /// layouts (by symbol); a layout saved back then starts with them.
+    pub(crate) fn legacy_drawings(&self) -> std::collections::BTreeMap<String, Vec<Drawing>> {
+        self.store
+            .all_drawings()
+            .filter_map(|(sym, j)| Some((sym.to_string(), serde_json::from_str::<Vec<Drawing>>(j).ok()?)))
+            .filter(|(_, list)| !list.is_empty())
+            .collect()
     }
 
     pub(crate) fn save_drawings(&mut self, force: bool) {
@@ -1275,13 +1319,12 @@ impl App {
         if !force && self.chart_ui.draw.selected.is_some() && self.last_save.elapsed() < Duration::from_secs(2) {
             return;
         }
-        let json = if self.chart.drawings.is_empty() {
-            None
+        // Into the layout: saved with it (`layout_state`).
+        if self.chart.drawings.is_empty() {
+            self.layout_drawings.remove(&self.chart.symbol.id);
         } else {
-            serde_json::to_string(&self.chart.drawings).ok()
-        };
-        if let Err(e) = self.store.save_drawings(&self.chart.symbol.id, json.as_deref()) {
-            crate::diag::crumb(format!("couldn't save drawings: {e}"));
+            self.layout_drawings
+                .insert(self.chart.symbol.id.clone(), self.chart.drawings.clone());
         }
         self.drawings_saved = self.chart.drawings_changed;
         // Other charts on this symbol show the same drawings.
@@ -1317,6 +1360,38 @@ impl App {
         if !ids.is_empty() {
             self.chart.push_undo();
             self.chart.drawings.retain(|d| !ids.contains(&d.id));
+            self.chart.drawings_changed += 1;
+        }
+    }
+
+    /// Makes the selected drawings one group ("Group 1", "Group 2", …),
+    /// still selected.
+    pub(crate) fn group_selected(&mut self) {
+        let ids = self.chart_ui.draw.all_selected();
+        if ids.len() < 2 {
+            return;
+        }
+        self.chart.push_undo();
+        let n = crate::chart::groups::next_id(&self.chart.drawings);
+        crate::chart::groups::group(&mut self.chart.drawings, &ids, trf!("Group {n}"));
+        self.chart.drawings_changed += 1;
+    }
+
+    pub(crate) fn ungroup(&mut self, group: u64) {
+        self.chart.push_undo();
+        crate::chart::groups::ungroup(&mut self.chart.drawings, group);
+        self.chart.drawings_changed += 1;
+    }
+
+    /// The selected drawings to the front or back, or one step.
+    pub(crate) fn order_selected(&mut self, order: crate::chart::groups::Order) {
+        let ids = self.chart_ui.draw.all_selected();
+        let before: Vec<u64> = self.chart.drawings.iter().map(|d| d.id).collect();
+        let mut list = self.chart.drawings.clone();
+        crate::chart::groups::reorder(&mut list, &ids, order);
+        if list.iter().map(|d| d.id).ne(before) {
+            self.chart.push_undo();
+            self.chart.drawings = list;
             self.chart.drawings_changed += 1;
         }
     }
@@ -2056,6 +2131,7 @@ impl App {
             locked: false,
             hidden: false,
             visible_on: None,
+            group: None,
         };
         let (set, select) = spec.split_once(':').map_or((spec, false), |(s, m)| (s, m == "select"));
         let mut list = match set {
@@ -2201,6 +2277,7 @@ impl App {
                 locked: false,
                 hidden: false,
                 visible_on: None,
+                group: None,
             };
             let mut list = vec![
                 mk(
@@ -2286,7 +2363,11 @@ impl App {
                         cells: None,
                         charts: vec![st],
                         windows: Vec::new(),
+                        drawings: None,
                     }),
+                    layout_id: self.layout_id,
+                    layout_name: self.layout_name.clone(),
+                    clean: None,
                 });
             }
             if mode == "many" {
@@ -2303,7 +2384,11 @@ impl App {
                             cells: None,
                             charts: vec![st],
                             windows: Vec::new(),
+                            drawings: None,
                         }),
+                        layout_id: self.layout_id,
+                        layout_name: self.layout_name.clone(),
+                        clean: None,
                     });
                 }
                 self.switch_workspace(self.ws.list.len() - 1);
@@ -2391,6 +2476,7 @@ impl App {
             locked: false,
             hidden: false,
             visible_on: None,
+            group: None,
         });
         self.chart.drawings_changed += 1;
         self.chart_ui.draw.selected = Some(id);
@@ -2748,13 +2834,18 @@ impl App {
     /// Saves the chart when it changed, at most every couple of seconds.
     fn autosave(&mut self, force: bool) {
         let version = self.layout_version();
-        if version == self.saved {
+        if version == self.saved || (!force && self.last_save.elapsed() < Duration::from_secs(2)) {
+            self.save_rows(false);
             return;
         }
-        if !force && self.last_save.elapsed() < Duration::from_secs(2) {
+        // An Untitled workspace's charts are kept with the row.
+        self.save_rows(self.untitled());
+        if !self.layout_autosave || self.untitled() {
+            self.saved = version;
+            self.last_save = Instant::now();
             return;
         }
-        if let Ok(j) = serde_json::to_string(&self.layout_set()) {
+        if let Ok(j) = serde_json::to_string(&self.layout_state()) {
             let (id, name, json) = &self.saved_layout;
             if *id != self.layout_id || *name != self.layout_name || *json != j {
                 match self.store.save_layout(self.layout_id, &self.layout_name, &j) {
@@ -2927,7 +3018,11 @@ impl App {
             Action::ChartUp => self.step_chart(0, -1),
             Action::ChartDown => self.step_chart(0, 1),
             Action::MaximizeChart => self.toggle_maximized(),
-            Action::Tool(tool) => self.pick_tool(tool),
+            Action::Tool(tool) => {
+                self.pick_tool(tool);
+                // A one-point tool draws at the pointer straight away.
+                self.chart_ui.draw.place_now = tool.points() == 1;
+            }
         }
     }
 
@@ -2995,6 +3090,7 @@ impl App {
                 locked: false,
                 hidden: false,
                 visible_on: None,
+                group: None,
             });
             self.chart_ui.draw.selected = Some(id);
             if levels {
@@ -3041,6 +3137,7 @@ impl App {
                 locked: false,
                 hidden: false,
                 visible_on: None,
+                group: None,
             });
             self.chart_ui.draw.selected = Some(id);
             if std::mem::take(&mut self.still_drag) {
@@ -3062,6 +3159,37 @@ impl App {
                 };
                 ctx.data_mut(|m| m.insert_temp(egui::Id::new(key), id));
             }
+        }
+        if self.still_groups && self.chart.bars.len() > 80 {
+            self.still_groups = false;
+            let n = self.chart.bars.len();
+            let mut ids = Vec::new();
+            for (k, tool) in [
+                Tool::VerticalLine,
+                Tool::VerticalLine,
+                Tool::VerticalLine,
+                Tool::HorizontalLine,
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let b = self.chart.bars[n - 50 + k * 13];
+                let id = self.chart.next_drawing_id();
+                self.chart.drawings.push(Drawing {
+                    id,
+                    tool,
+                    pts: vec![crate::chart::draw::Anchor { t: b.time, p: b.close }],
+                    style: DrawStyle::for_tool(tool),
+                    text: String::new(),
+                    locked: false,
+                    hidden: false,
+                    visible_on: None,
+                    group: None,
+                });
+                ids.push(id);
+            }
+            self.chart_ui.draw.select_with(ids[0], [ids[1], ids[2]]);
+            self.group_selected();
         }
         if self.chart.bars.len() > 80 {
             self.still_samples();

@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **Each workspace has its own layout.** The workspaces in the title bar are now like a browser's tabs: each has one layout open, and the layout menu works on the one shown. A new workspace starts on a throwaway **Untitled** layout (your default chart settings, no indicators, no drawings): what you put on it stays with that workspace, even after a restart, but no layout is made and nothing asks to be saved; closing the workspace throws it away. Save layout or Rename turns it into a layout any workspace can open. Picking a layout another workspace has open goes to that workspace. Layouts saved with several workspaces become one layout per workspace when you update.
+- **Drawings belong to the layout,** as on TradingView: a copy of a layout has its own copy of them, a new layout starts with none, and deleting a drawing in one layout leaves the others alone. Layouts made before keep showing the drawings they showed.
+- **Groups of drawings.** Select several drawings (Ctrl+click, or Ctrl+drag a box) and pick the folder button on their bar, or the one at the top of the Object tree. A group shows as a folder in the Object tree: show or hide it, lock it or remove it all at once, double-click it to rename it, and drag drawings into it, out of it or to a new place. A click on a grouped drawing on the chart picks its whole group, as on TradingView.
+- **Visual order.** The eye button on a drawing's bar now starts with Bring to front, Bring forward, Send backward and Send to back. The Object tree lists drawings front to back, and dragging one there changes the order too.
+- **Shortcuts draw at the pointer.** A one-point tool's shortcut (Alt V for a vertical line, Alt H for a horizontal line, Alt C for a cross line…) draws it where the pointer is at once, as on TradingView. The tool then stays picked, or goes back to the cursor, as the pencil on the toolbar says.
+- **Layout autosave can be turned off.** In the layout menu: with Autosave off, a layout changes only when you pick Save layout, and leaving it with changes asks whether to save them.
+- **Shift+click in the Object tree** selects every drawing between the one picked and this one.
+
+### Changed
+- **Visibility on intervals is simpler:** Only this interval, this interval and above, or All.
+- **Object tree and Data window** sit on a switch at the top of the widget, so a long list of drawings no longer pushes the Data window out of sight.
+
+### Fixed
+- **Rename in the layout menu** showed the last layout's name after switching layouts.
+
 ## 0.3.21 (2026-12-11)
 
 Open interest tickers for every perpetual, an upside-down price scale, Shift and Ctrl while drawing, and update checks every 6 hours while Opentern stays open.

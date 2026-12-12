@@ -659,6 +659,9 @@ msgstr "ऑटो केवल कैंडल्स पर फ़िट हो�
 msgid "Auto-center"
 msgstr "अपने आप बीच में"
 
+msgid "Autosave"
+msgstr "ऑटोसेव"
+
 msgid "Average"
 msgstr "औसत"
 
@@ -952,6 +955,12 @@ msgstr "ब्राज़ीलियाई बाज़ार"
 
 msgid "Brazilian stocks"
 msgstr "ब्राज़ील के शेयर"
+
+msgid "Bring forward"
+msgstr "आगे लाएँ"
+
+msgid "Bring to front"
+msgstr "सबसे आगे लाएँ"
 
 msgid "Brush"
 msgstr "ब्रश"
@@ -2003,6 +2012,9 @@ msgstr "दिवाली बलिप्रतिपदा"
 msgid "Diwali Laxmi Pujan"
 msgstr "दिवाली लक्ष्मी पूजन"
 
+msgid "Don't save"
+msgstr "सेव न करें"
+
 msgid "Donchian Channels"
 msgstr "डोनचियन चैनल"
 
@@ -2709,6 +2721,15 @@ msgstr "सकल मार्जिन"
 
 msgid "Gross profit"
 msgstr "सकल लाभ"
+
+msgid "Group"
+msgstr "समूह बनाएँ"
+
+msgid "Group selected drawings"
+msgstr "चुनी गई ड्रॉइंग का समूह बनाएँ"
+
+msgid "Group {n}"
+msgstr "समूह {n}"
 
 msgid "Growth and margins"
 msgstr "वृद्धि और मार्जिन"
@@ -3579,6 +3600,9 @@ msgstr "महाशिवरात्रि"
 msgid "Mahatma Gandhi Jayanti"
 msgstr "महात्मा गांधी जयंती"
 
+msgid "Main"
+msgstr "मुख्य"
+
 msgid "Main chart"
 msgstr "मुख्य चार्ट"
 
@@ -4376,6 +4400,9 @@ msgstr "हर फ़िल के मूल्य का"
 
 msgid "Off"
 msgstr "बंद"
+
+msgid "Off: changes are kept only when you save the layout"
+msgstr "बंद: बदलाव तभी रहेंगे जब आप लेआउट सेव करेंगे"
 
 msgid "Offset"
 msgstr "ऑफ़सेट"
@@ -5637,6 +5664,9 @@ msgstr "इस रूप में सहेजें"
 msgid "Save as default"
 msgstr "डिफ़ॉल्ट के रूप में सहेजें"
 
+msgid "Save changes to “{name}”?"
+msgstr "“{name}” में बदलाव सेव करें?"
+
 msgid "Save chart template"
 msgstr "चार्ट टेम्पलेट सहेजें"
 
@@ -5813,6 +5843,9 @@ msgstr "परीक्षण ईमेल भेजें"
 msgid "Send a test message"
 msgstr "टेस्ट संदेश भेजें"
 
+msgid "Send backward"
+msgstr "पीछे भेजें"
+
 msgid "Send to"
 msgstr "प्राप्तकर्ता"
 
@@ -5821,6 +5854,9 @@ msgstr "पास के डिवाइस पर भेजें"
 
 msgid "Send to another device"
 msgstr "दूसरे डिवाइस पर भेजें"
+
+msgid "Send to back"
+msgstr "सबसे पीछे भेजें"
 
 msgid "Sending"
 msgstr "भेजा जा रहा है"
@@ -7030,6 +7066,9 @@ msgstr "अल्ट्रा"
 msgid "Undo"
 msgstr "पूर्ववत करें"
 
+msgid "Ungroup"
+msgstr "समूह हटाएँ"
+
 msgid "Union Budget session"
 msgstr "केंद्रीय बजट सत्र"
 
@@ -7264,14 +7303,14 @@ msgstr "विक्टोरिया दिवस"
 msgid "Visibility"
 msgstr "दृश्यता"
 
-msgid "Visibility on intervals"
-msgstr "अंतरालों पर दृश्यता"
-
 msgid "Visible Average Price"
 msgstr "दृश्य औसत भाव"
 
 msgid "Visible as {0}"
 msgstr "{0} के रूप में दिख रहा है"
+
+msgid "Visual order and visibility on intervals"
+msgstr "दृश्य क्रम और इंटरवल पर दृश्यता"
 
 msgid "Vol {0}"
 msgstr "वॉल्यूम {0}"

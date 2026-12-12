@@ -3692,6 +3692,105 @@ mod formula_tests {
         assert_eq!(d.app.layout.tool, Tool::Cross, "back to the cursor");
     }
 
+    /// A one-point tool's shortcut draws at the pointer at once, as
+    /// TradingView's Alt+V; then the tool stays or goes back to the
+    /// cursor as the pencil says. Off the chart, it's only picked.
+    #[test]
+    fn a_shortcut_draws_at_the_pointer() {
+        let mut d = Driver::new("shortcut-draws");
+        d.move_to(d.at(0.5, 0.5));
+        d.key(Key::V, Modifiers::ALT);
+        d.frame(vec![]);
+        assert_eq!(d.app.chart.drawings.len(), 1, "drawn at once");
+        assert_eq!(d.app.chart.drawings[0].tool, Tool::VerticalLine);
+        assert_eq!(d.app.layout.tool, Tool::VerticalLine, "the tool stays");
+        assert!(d.app.chart_ui.draw.selected.is_none(), "not picked: no drawing bar");
+        d.app.back_to_cursor = true;
+        d.move_to(d.at(0.3, 0.4));
+        d.key(Key::H, Modifiers::ALT);
+        d.frame(vec![]);
+        assert_eq!(d.app.chart.drawings.len(), 2);
+        assert_eq!(d.app.chart.drawings[1].tool, Tool::HorizontalLine);
+        assert_eq!(d.app.layout.tool, Tool::Cross, "back to the cursor");
+        // A two-point tool is only picked; so is one with the pointer away.
+        d.key(Key::T, Modifiers::ALT);
+        d.frame(vec![]);
+        assert_eq!(d.app.chart.drawings.len(), 2);
+        assert_eq!(d.app.layout.tool, Tool::TrendLine);
+        d.move_to(Pos2::new(3.0, 3.0));
+        d.key(Key::V, Modifiers::ALT);
+        d.frame(vec![]);
+        d.move_to(d.at(0.5, 0.5));
+        d.frame(vec![]);
+        assert_eq!(d.app.chart.drawings.len(), 2, "nothing drawn later either");
+        assert_eq!(d.app.layout.tool, Tool::VerticalLine);
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// Groups: made from the selection, picked whole on the chart, shown
+    /// as a folder in the Object tree, and a drawing dragged onto the
+    /// folder joins it. The tree and the Data window are on a switch.
+    #[test]
+    fn drawings_group_and_the_tree_shows_them() {
+        let mut d = Driver::new("drawing-groups");
+        d.pick(Tool::HorizontalLine);
+        for y in [0.3, 0.5, 0.7] {
+            d.click(d.at(0.5, y));
+        }
+        d.pick(Tool::Cross);
+        let ids: Vec<u64> = d.app.chart.drawings.iter().map(|x| x.id).collect();
+        assert_eq!(ids.len(), 3);
+        d.app.chart_ui.draw.select_with(ids[0], [ids[1]]);
+        d.app.group_selected();
+        let tag = d.app.chart.drawings[0].group.clone().expect("grouped");
+        assert_eq!(tag.name, "Group 1");
+        assert_eq!(d.app.chart.drawings[1].group, Some(tag.clone()));
+        assert_eq!(d.app.chart.drawings[2].group, None);
+        // A click on one picks the group.
+        d.app.chart_ui.draw.select(None);
+        d.click(d.at(0.4, 0.3));
+        let mut picked = d.app.chart_ui.draw.all_selected();
+        picked.sort_unstable();
+        assert_eq!(picked, [ids[0], ids[1]]);
+        // Undo takes the group away.
+        d.app.undo_step();
+        assert!(d.app.chart.drawings.iter().all(|x| x.group.is_none()));
+        d.app.redo_step();
+        assert!(d.app.chart.drawings[0].group.is_some());
+
+        d.app.chart_ui.draw.select(None);
+        d.app.layout.widget = Some(crate::shell::Widget::ObjectTree);
+        d.frame(vec![]);
+        d.frame(vec![]);
+        // Only the tree's rows (right of the chart).
+        let right = d.app.chart_ui.main_rect.right();
+        let folder = d
+            .text_rects("Group 1")
+            .into_iter()
+            .find(|r| r.left() > right)
+            .expect("the group's row");
+        // The ungrouped line: the row furthest left (a group's sit further in).
+        let lone = d
+            .text_rects(crate::i18n::tr(Tool::HorizontalLine.name()))
+            .into_iter()
+            .filter(|r| r.left() > right)
+            .min_by(|a, b| a.left().total_cmp(&b.left()))
+            .expect("a line's row");
+        d.drag(lone.center(), folder.center());
+        assert_eq!(
+            d.app.chart.drawings.iter().filter(|x| x.group.is_some()).count(),
+            3,
+            "joined"
+        );
+        // The Data window is the switch's other side.
+        assert!(d.text_rect("Move the pointer over the chart.").is_none());
+        let data = d.text_rect("Data window").expect("the switch");
+        d.click(data.center());
+        assert_eq!(d.app.side.obj_tab, crate::side::ObjTab::Data);
+        assert!(d.text_rect("Group 1").is_none(), "the tree is off");
+        assert_eq!(d.app.panics, 0);
+    }
+
     /// The toolbar's pencil is Settings → Drawings → After drawing: one
     /// switch, saved, either way round.
     #[test]
@@ -3817,29 +3916,21 @@ mod formula_tests {
         d.app.chart.view.right -= 200.0;
         let right = d.app.chart.view.right;
 
-        // Workspace 1's look carries to new ones.
+        // Workspace 1's own changes stay there.
         d.app.chart.style.show_grid_vert = false;
-        let look = d.app.chart.style.clone();
-        // Ctrl+T: a new, blank one, shown, with symbol search open; it gets
-        // ETH and a grid.
+        // Ctrl+T: a new, blank one, shown, with symbol search open, on the
+        // throwaway Untitled layout: the default chart settings, nothing on
+        // it, and no layout made.
+        let layouts = d.app.store.layouts().len();
         d.key(Key::T, ctrl);
         assert_eq!((d.app.ws.list.len(), d.app.ws.current), (2, 1));
         assert!(d.app.chart.symbol.id.is_empty(), "blank until a symbol is picked");
         assert!(matches!(d.app.modal, Some(crate::dialogs::Modal::Symbol(_))));
         assert_eq!(d.app.ws_title(1), tr("New"));
-        assert_eq!(d.app.chart.style, look, "workspace 1's chart settings");
-        // It keeps following workspace 1 until its own look is changed.
-        d.app.switch_workspace(0);
-        d.app.chart.style.show_grid_horz = !d.app.chart.style.show_grid_horz;
-        let changed = d.app.chart.style.clone();
-        d.app.switch_workspace(1);
-        assert_eq!(d.app.chart.style, changed, "follows the change");
-        d.app.chart.style.watermark = !d.app.chart.style.watermark;
-        let own = d.app.chart.style.clone();
-        d.app.switch_workspace(0);
-        d.app.chart.style.show_grid_vert = true;
-        d.app.switch_workspace(1);
-        assert_eq!(d.app.chart.style, own, "changed here: its own now");
+        assert!(d.app.untitled());
+        assert_eq!(d.app.store.layouts().len(), layouts, "no layout made");
+        assert!(d.app.chart.style.show_grid_vert, "the default look");
+        assert!(d.app.chart.studies.is_empty(), "no indicators");
         d.app.switch_workspace(1);
         d.app.modal = None;
         d.app.open_symbol(eth.clone());

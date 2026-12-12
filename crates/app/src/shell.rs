@@ -1677,6 +1677,8 @@ impl App {
             logos: Some(&self.logos),
         };
         let actions = crate::chart::ui::show(ui, &mut self.chart, &mut self.chart_ui, t, interactive, &tools);
+        // Not on the chart when its shortcut was pressed: just picked.
+        self.chart_ui.draw.place_now = false;
         let finished = self.chart_ui.draw.finished;
         // A drawing tool stays picked until another is (or Esc), unless
         // Settings → Drawings says back to the cursor; zooming and measuring

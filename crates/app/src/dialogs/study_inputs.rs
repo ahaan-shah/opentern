@@ -607,6 +607,7 @@ plot(a + b + c)
 "#,
         );
         d.app.layout.widget = Some(crate::shell::Widget::ObjectTree);
+        d.app.side.obj_tab = crate::side::ObjTab::Data;
         d.app.chart.style.show_study_inputs = true;
         d.app.add_script("phase1.pine");
         d.frame(vec![]);

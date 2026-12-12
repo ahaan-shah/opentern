@@ -27,11 +27,21 @@ pub struct Side {
     folded: Option<std::collections::HashSet<String>>,
     /// The Calendar's view.
     pub cal_tab: CalTab,
+    /// The Object tree widget's view: the tree or the Data window.
+    pub obj_tab: ObjTab,
     /// The markets it follows, by key (settings key `calendar_markets`;
     /// read on first use).
     cal_markets: Option<Vec<String>>,
     /// Sessions, worked out once a minute (`sessions.rs`).
     pub(crate) sessions: crate::sessions::Cache,
+}
+
+/// The Object tree widget's views.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ObjTab {
+    #[default]
+    Tree,
+    Data,
 }
 
 /// The Calendar's views.
@@ -61,6 +71,7 @@ impl Default for Side {
             news_busy: None,
             folded: None,
             cal_tab: CalTab::default(),
+            obj_tab: ObjTab::default(),
             cal_markets: None,
             sessions: Default::default(),
         }

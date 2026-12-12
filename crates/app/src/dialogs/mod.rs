@@ -55,6 +55,9 @@ pub enum Modal {
     ClearCache,
     /// The first Python script in the scripts folder: what Python can do.
     PythonNotice,
+    /// "Save changes to …?": the layout has unsaved changes (Autosave
+    /// off) and is about to be left.
+    SaveChanges(crate::layouts::Then),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -236,6 +239,7 @@ impl App {
                     Modal::Index(e) => e.show(ui, self, &t),
                     Modal::ClearCache => clear_cache(ui, self, &t),
                     Modal::PythonNotice => python_notice(ui, &t),
+                    Modal::SaveChanges(then) => save_changes(ui, self, &t, *then),
                     Modal::WhatsNew(c) => {
                         if crate::whatsnew::card(c, ui, &t) {
                             Done::Close
@@ -470,6 +474,38 @@ fn python_notice(ui: &mut Ui, t: &Theme) -> Done {
             Layout::right_to_left(Align::Center),
             |ui| {
                 if crate::widgets::primary(ui, tr("Got it")).clicked() {
+                    done = Done::Close;
+                }
+            },
+        );
+    }) {
+        done = Done::Close;
+    }
+    done
+}
+
+/// Asks whether to keep the layout's changes before leaving it.
+fn save_changes(ui: &mut Ui, app: &mut App, t: &Theme, then: crate::layouts::Then) -> Done {
+    let mut done = Done::Keep;
+    let name = app.layout_name.clone();
+    if frame(ui, t, &trf!("Save changes to \u{201c}{name}\u{201d}?"), 400.0, |ui| {
+        ui.add_space(14.0);
+        // A fixed-size row: a bare right-to-left layout takes the whole
+        // modal's height.
+        ui.allocate_ui_with_layout(
+            vec2(ui.available_width(), 32.0),
+            Layout::right_to_left(Align::Center),
+            |ui| {
+                use crate::widgets as w;
+                if w::button(ui, w::Kind::Primary, true, None, tr("Save")).clicked() {
+                    done = Done::Close;
+                    app.after_prompt(true, then);
+                }
+                if w::secondary(ui, tr("Don't save")).clicked() {
+                    done = Done::Close;
+                    app.after_prompt(false, then);
+                }
+                if w::secondary(ui, tr("Cancel")).clicked() {
                     done = Done::Close;
                 }
             },

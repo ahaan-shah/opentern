@@ -1001,6 +1001,9 @@ pub struct Drawing {
     /// The intervals it shows on; none is all of them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub visible_on: Option<Visibility>,
+    /// The group it's in (`groups.rs`), if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<super::groups::Tag>,
 }
 
 impl Drawing {
@@ -3054,6 +3057,7 @@ pub fn start(id: u64, tool: Tool, a: Anchor, style: DrawStyle, tm: &TimeMap, vis
         locked: false,
         hidden: false,
         visible_on: None,
+        group: None,
     }
 }
 
@@ -3208,6 +3212,7 @@ mod tests {
             locked: false,
             hidden: false,
             visible_on: None,
+            group: None,
         };
         let p0 = g.pos(a0);
         assert_eq!(hit(&d, &g, p0), Some(Part::Point(0)));
@@ -3331,6 +3336,7 @@ mod tests {
             locked: false,
             hidden: false,
             visible_on: None,
+            group: None,
         }
     }
 

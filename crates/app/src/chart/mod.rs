@@ -4,6 +4,7 @@
 
 pub mod draw;
 pub mod drawing_ui;
+pub mod groups;
 pub(crate) mod input_markers;
 pub mod jobs;
 use crate::i18n::{msg, nt};

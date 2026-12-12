@@ -6,14 +6,15 @@ use crate::app::App;
 use crate::chart::draw::{
     Along, Coord, DrawStyle, Drawing, FIB_LEVELS, FibLevel, Fork, Side, TextAt, Tool, Visibility,
 };
+use crate::chart::groups::Order;
 use crate::dialogs::color::color_button;
 use crate::dialogs::{Modal, TemplateKind};
-use crate::i18n::{nt, tr, trc, trf};
+use crate::i18n::{tr, trc, trf};
 use crate::icons::ph;
 use crate::theme;
 use crate::widgets as w;
 use egui::{CornerRadius, Margin, Pos2, Rect, Stroke, pos2, vec2};
-use opentern_core::{Timeframe, Unit};
+use opentern_core::Timeframe;
 use opentern_series::Rgba;
 use opentern_series::study::LineStyle;
 
@@ -90,6 +91,7 @@ impl App {
             .map(|t| t.name.clone())
             .collect();
         let mut template = None;
+        let mut order = None;
         let bar = egui::Area::new(egui::Id::new("drawing-bar"))
             .order(egui::Order::Foreground)
             .pivot(egui::Align2::CENTER_TOP)
@@ -268,7 +270,7 @@ impl App {
                                 ui,
                                 &t,
                                 ph::EYE,
-                                tr("Visibility on intervals"),
+                                tr("Visual order and visibility on intervals"),
                                 vis_open || edit.visible_on.is_some(),
                                 BTN,
                             );
@@ -359,13 +361,16 @@ impl App {
         if vis_open {
             ctx.data_mut(|m| m.insert_temp(vis_key, id));
             let at = Pos2::new(vis_x, bar.response.rect.bottom() + 6.0);
-            visibility_panel(ctx, &t, at, tf, &mut edit);
+            visibility_panel(ctx, &t, at, tf, &mut edit, &mut order);
         } else {
             ctx.data_mut(|m| m.remove_temp::<u64>(vis_key));
         }
         if delete {
             self.delete_selected_drawing();
             return;
+        }
+        if let Some(o) = order {
+            self.order_selected(o);
         }
         if save_default {
             self.save_drawing_default(d.tool, &edit.style);
@@ -402,32 +407,64 @@ impl App {
 }
 
 impl App {
-    /// The bar while several drawings are selected: how many, one colour
-    /// for all, lock and delete.
+    /// The bar while several drawings are selected: how many (or their
+    /// group's name), one colour for all, group or ungroup, the eye panel
+    /// (order and intervals, for all), lock and delete.
     fn several_bar(&mut self, ctx: &egui::Context) {
         let t = self.t();
         let ids = self.chart_ui.draw.all_selected();
         let picked: Vec<_> = self.chart.drawings.iter().filter(|d| ids.contains(&d.id)).collect();
         let Some(first) = picked.first() else { return };
+        let first = (*first).clone();
         let mut color = first.style.color;
         let mut locked = picked.iter().all(|d| d.locked);
         let n = picked.len();
         let (was_color, was_locked) = (color, locked);
         let mut delete = false;
-        egui::Area::new(egui::Id::new("drawing-bar"))
+        let group = crate::chart::groups::whole_group(&self.chart.drawings, &ids);
+        let mut regroup = false;
+        // The eye panel, open while this selection stays (kept by its first drawing).
+        let vis_key = egui::Id::new("drawing-visibility-open");
+        let key_id = self.chart_ui.draw.selected.unwrap_or(first.id);
+        let mut vis_open = ctx.data(|m| m.get_temp::<u64>(vis_key)) == Some(key_id);
+        let mut vis_x = 0.0;
+        let tf = self.chart.tf;
+        let bar = egui::Area::new(egui::Id::new("drawing-bar"))
             .order(egui::Order::Foreground)
             .pivot(egui::Align2::CENTER_TOP)
             .fixed_pos(self.drawing_bar_anchor(ctx))
             .show(ctx, |ui| {
                 bar_frame(ui, &t, |ui| {
-                    ui.label(
-                        egui::RichText::new(trf!("{n} drawings"))
-                            .font(theme::medium(12.5))
-                            .color(t.text2),
-                    );
+                    let label = match &group {
+                        Some(g) => g.name.clone(),
+                        None => trf!("{n} drawings"),
+                    };
+                    ui.label(egui::RichText::new(label).font(theme::medium(12.5)).color(t.text2));
                     w::vdivider(ui, &t);
                     color_button(ui, &t, &mut color);
                     w::vdivider(ui, &t);
+                    let (icon, tip) = if group.is_some() {
+                        (ph::FOLDER_SIMPLE_MINUS, tr("Ungroup"))
+                    } else {
+                        (ph::FOLDER_SIMPLE_PLUS, tr("Group"))
+                    };
+                    if w::tool_button(ui, &t, icon, tip, false, BTN).clicked() {
+                        regroup = true;
+                    }
+                    let shown_some = picked.iter().any(|d| d.visible_on.is_some());
+                    let r = w::tool_button(
+                        ui,
+                        &t,
+                        ph::EYE,
+                        tr("Visual order and visibility on intervals"),
+                        vis_open || shown_some,
+                        BTN,
+                    );
+                    if r.clicked() {
+                        vis_open = !vis_open;
+                        ui.data_mut(|m| m.insert_temp(egui::Id::new(VIS_TF), tf));
+                    }
+                    vis_x = r.rect.left();
                     let lock = if locked { ph::LOCK_SIMPLE } else { ph::LOCK_SIMPLE_OPEN };
                     if w::tool_button(ui, &t, lock, tr("Lock"), locked, BTN).clicked() {
                         locked = !locked;
@@ -437,6 +474,32 @@ impl App {
                     }
                 });
             });
+        let mut order = None;
+        if vis_open {
+            ctx.data_mut(|m| m.insert_temp(vis_key, key_id));
+            let at = Pos2::new(vis_x, bar.response.rect.bottom() + 6.0);
+            // The first drawing's intervals stand for all; a change goes to each.
+            let mut edit = first.clone();
+            visibility_panel(ctx, &t, at, tf, &mut edit, &mut order);
+            if edit.visible_on != first.visible_on {
+                self.chart.push_undo();
+                for d in self.chart.drawings.iter_mut().filter(|d| ids.contains(&d.id)) {
+                    d.visible_on = edit.visible_on.clone();
+                }
+                self.chart.drawings_changed += 1;
+            }
+        } else {
+            ctx.data_mut(|m| m.remove_temp::<u64>(vis_key));
+        }
+        if let Some(o) = order {
+            self.order_selected(o);
+        }
+        if regroup {
+            match &group {
+                Some(g) => self.ungroup(g.id),
+                None => self.group_selected(),
+            }
+        }
         if delete {
             self.delete_selected_drawing();
             return;
@@ -665,11 +728,35 @@ fn text_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, tool: Tool, d: &m
         });
 }
 
-/// The Visibility panel: for each unit, on or off and the counts it
-/// shows on, as TradingView's; and two quick picks from the chart's own
-/// interval. Every interval on is kept as none.
-fn visibility_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, tf: Timeframe, d: &mut Drawing) {
-    let mut v = d.visible_on.clone().unwrap_or_default();
+/// The Visibility panel: the visual order (to the front or back, or a
+/// step), then which intervals it shows on: only the chart's, the chart's
+/// and longer ones, or all. Every interval on is kept as none.
+fn visibility_panel(
+    ctx: &egui::Context,
+    t: &theme::Theme,
+    at: Pos2,
+    tf: Timeframe,
+    d: &mut Drawing,
+    order: &mut Option<Order>,
+) {
+    let v = d.visible_on.clone().unwrap_or_default();
+    #[derive(Clone, Copy, PartialEq)]
+    enum Shows {
+        Only,
+        Above,
+        All,
+        Other,
+    }
+    let mut shows = if v == Visibility::default() {
+        Shows::All
+    } else if v == Visibility::only(tf) {
+        Shows::Only
+    } else if v == Visibility::and_above(tf) {
+        Shows::Above
+    } else {
+        Shows::Other
+    };
+    let was = shows;
     egui::Area::new(egui::Id::new("drawing-visibility"))
         .order(egui::Order::Foreground)
         .fixed_pos(at)
@@ -683,75 +770,49 @@ fn visibility_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, tf: Timefra
                 .shadow(ui.visuals().popup_shadow)
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
-                    for u in Visibility::UNITS {
-                        let (lo, hi) = Visibility::limits(u);
-                        let s = v.span_mut(u);
-                        ui.horizontal(|ui| {
-                            ui.scope(|ui| {
-                                ui.set_width(104.0);
-                                w::checkbox(ui, &mut s.on, tr(unit_name(u)));
-                            });
-                            ui.add_enabled_ui(s.on, |ui| {
-                                let mut from = s.from as f64;
-                                let mut to = s.to as f64;
-                                ui.scope(|ui| {
-                                    ui.set_width(58.0);
-                                    w::number(
-                                        ui,
-                                        egui::Id::new(("vis-from", u)),
-                                        &mut from,
-                                        1.0,
-                                        lo as f64,
-                                        hi as f64,
-                                        0,
-                                    );
-                                });
-                                ui.label(egui::RichText::new("–").color(t.text3));
-                                ui.scope(|ui| {
-                                    ui.set_width(58.0);
-                                    w::number(ui, egui::Id::new(("vis-to", u)), &mut to, 1.0, lo as f64, hi as f64, 0);
-                                });
-                                let clamp = |x: f64| (x.round() as u32).clamp(lo, hi);
-                                let (from, to) = (clamp(from), clamp(to));
-                                // The other end follows, so the range never turns over.
-                                if from != s.from {
-                                    s.from = from;
-                                    s.to = s.to.max(from);
-                                } else if to != s.to {
-                                    s.to = to;
-                                    s.from = s.from.min(to);
-                                }
-                            });
-                        });
-                    }
-                    // As wide as the rows (a full-width rule would stretch the panel).
-                    let width = ui.min_rect().width();
-                    w::hdivider(ui, t, width);
                     ui.horizontal(|ui| {
-                        let here = tf.label();
-                        if w::secondary(ui, &trf!("Only {here}")).clicked() {
-                            v = Visibility::only(tf);
-                        }
-                        if w::secondary(ui, &trf!("{here} and above")).clicked() {
-                            v = Visibility::and_above(tf);
-                        }
-                        if w::secondary(ui, tr("All")).clicked() {
-                            v = Visibility::default();
+                        for o in [Order::Front, Order::Forward, Order::Backward, Order::Back] {
+                            let icon = match o {
+                                Order::Front => ph::ARROW_LINE_UP,
+                                Order::Forward => ph::ARROW_UP,
+                                Order::Backward => ph::ARROW_DOWN,
+                                Order::Back => ph::ARROW_LINE_DOWN,
+                            };
+                            if w::tool_button(ui, t, icon, tr(o.name()), false, BTN).clicked() {
+                                *order = Some(o);
+                            }
                         }
                     });
+                    // A rule as wide as the choices below, drawn once they're laid out.
+                    let (rule, _) = ui.allocate_exact_size(vec2(1.0, 9.0), egui::Sense::hover());
+                    let here = tf.label();
+                    let only = trf!("Only {here}");
+                    let above = trf!("{here} and above");
+                    w::segmented(
+                        ui,
+                        t,
+                        &mut shows,
+                        &[
+                            (Shows::Only, only.as_str()),
+                            (Shows::Above, above.as_str()),
+                            (Shows::All, tr("All")),
+                        ],
+                    );
+                    let width = ui.min_rect().width();
+                    ui.painter().hline(
+                        egui::Rangef::new(rule.left(), rule.left() + width).shrink(6.0),
+                        rule.center().y,
+                        Stroke::new(1.0, t.border),
+                    );
                 });
         });
-    d.visible_on = v.or_all();
-}
-
-fn unit_name(u: Unit) -> &'static str {
-    match u {
-        Unit::Second => nt!("Seconds"),
-        Unit::Minute => nt!("Minutes"),
-        Unit::Hour => nt!("Hours"),
-        Unit::Day => nt!("Days"),
-        Unit::Week => nt!("Weeks"),
-        Unit::Month => nt!("Months"),
+    if shows != was {
+        let v = match shows {
+            Shows::Only => Visibility::only(tf),
+            Shows::Above => Visibility::and_above(tf),
+            _ => Visibility::default(),
+        };
+        d.visible_on = v.or_all();
     }
 }
 
@@ -1599,7 +1660,7 @@ mod tests {
         d.ctx
             .data_mut(|m| m.insert_temp(egui::Id::new("drawing-visibility-tf"), tf));
         d.frame(vec![]);
-        assert!(d.text_rect(tr("Minutes")).is_some(), "the panel is open");
+        assert!(d.text_rect(tr("All")).is_some(), "the panel is open");
         let only = d
             .text_rect(&format!("Only {}", tf.label()))
             .expect("Only this interval");

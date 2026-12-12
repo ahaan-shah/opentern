@@ -206,6 +206,12 @@ impl Store {
     }
 
     /// Drawings saved for a symbol (JSON owned by the app).
+    /// Every symbol's drawings (symbol, JSON): the workspace-wide ones
+    /// from before drawings belonged to layouts.
+    pub fn all_drawings(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.drawings.iter().map(|(k, v)| (k.as_str(), v.as_str()))
+    }
+
     pub fn drawings(&self, symbol: &str) -> Option<&str> {
         self.drawings.get(symbol).map(|s| s.as_str())
     }

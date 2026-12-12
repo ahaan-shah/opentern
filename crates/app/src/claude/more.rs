@@ -371,6 +371,7 @@ impl App {
                             locked: false,
                             hidden: false,
                             visible_on: None,
+                            group: None,
                         };
                         json!({"tool": snake(&format!("{t:?}")), "style": style_json(&d)})
                     })

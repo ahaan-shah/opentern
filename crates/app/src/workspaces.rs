@@ -1,9 +1,11 @@
-//! Workspaces: the row of numbered pills above the top bar, each its own
-//! set of charts (symbol, interval, indicators, drawings shown, scripts, the
-//! multi-chart grid). Only the shown one is live; the others are kept as
-//! their saved state (`LayoutState`) until they're shown again, so ten or
-//! more stay cheap. All of them are saved with the named layout
-//! (`LayoutSet`), and come back as they were left.
+//! Workspaces: the row of numbered pills above the top bar, like a
+//! browser's tabs. Each has one named layout open (its charts, grid,
+//! indicators and drawings), and the layout menu works on the shown one.
+//! Only the shown one is live; the others are kept as their state
+//! (`LayoutState`) until they're shown again, so ten or more stay cheap.
+//! The row itself (each workspace's name and layout) is saved apart, under
+//! `ROWS_KEY`. Layouts saved before this held every workspace at once
+//! (`LayoutSet`); `migrate` splits them into a layout each.
 
 use crate::app::App;
 use crate::i18n::tr;
@@ -22,12 +24,91 @@ pub const BAR_H: f32 = 34.0;
 const KEEP_CLOSED: usize = 10;
 
 /// One workspace. The shown one's charts are live in `App` (`saved` is
-/// none); the others wait as their saved state.
+/// none, and its layout is `App::layout_id`/`layout_name`); the others
+/// wait as their state, unsaved changes and all.
 #[derive(Default)]
 pub struct Ws {
     /// A name the person gave it; none follows its main chart's symbol.
     pub name: Option<String>,
     pub saved: Option<LayoutState>,
+    /// The layout it has open (kept up to date only while it isn't shown).
+    pub layout_id: i64,
+    pub layout_name: String,
+    /// How its layout was when opened or last saved (`App::layout_clean`).
+    pub clean: Option<serde_json::Value>,
+}
+
+/// Settings key: the row of workspaces (`Rows`).
+pub const ROWS_KEY: &str = "workspaces";
+
+/// The row as saved: each workspace's name and layout, and the shown one.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Rows {
+    pub current: usize,
+    pub list: Vec<Row>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Row {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Its layout's id, or `UNTITLED`.
+    pub layout: i64,
+    /// An Untitled workspace's charts (kept with the row: no layout holds
+    /// them).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<LayoutState>,
+}
+
+/// The layout id of a workspace's throwaway Untitled layout: never saved
+/// as a layout, kept only with its workspace (no store id is 0).
+pub const UNTITLED: i64 = 0;
+
+/// A saved layout's charts: an old layout with several workspaces gives
+/// the one it showed.
+pub fn parse_layout(json: &str) -> Option<LayoutState> {
+    let mut set = LayoutSet::parse(json)?;
+    let k = set.current.min(set.workspaces.len() - 1);
+    Some(set.workspaces.swap_remove(k).layout)
+}
+
+/// Splits layouts saved with several workspaces into a layout each (the
+/// shown one keeps its name; the others are named after their workspace,
+/// or "<layout> 2", "<layout> 3"…) and returns the row the layout last
+/// open had, as workspaces now. Run once, while there's no saved row.
+pub fn migrate(store: &mut opentern_core::Store, open: i64) -> Option<Rows> {
+    let layouts: Vec<(i64, String)> = store.layouts().iter().map(|l| (l.id, l.name.clone())).collect();
+    let mut rows = None;
+    for (id, name) in layouts {
+        let Some(set) = store.layout_json(id).ok().flatten().and_then(|j| LayoutSet::parse(&j)) else {
+            continue;
+        };
+        let current = set.current.min(set.workspaces.len() - 1);
+        let mut list = Vec::new();
+        for (k, w) in set.workspaces.into_iter().enumerate() {
+            let json = serde_json::to_string(&w.layout).unwrap_or_default();
+            let layout = if k == current {
+                let _ = store.save_layout(id, &name, &json);
+                id
+            } else {
+                let own = w.name.clone().unwrap_or_else(|| format!("{name} {}", k + 1));
+                match store.create_layout(&own, &json) {
+                    Ok(new) => new,
+                    Err(_) => continue,
+                }
+            };
+            list.push(Row {
+                name: w.name,
+                layout,
+                state: None,
+            });
+        }
+        if id == open {
+            let current = list.iter().position(|r| r.layout == id).unwrap_or(0);
+            rows = Some(Rows { current, list });
+        }
+    }
+    rows
 }
 
 pub struct Workspaces {
@@ -41,6 +122,8 @@ pub struct Workspaces {
     renaming: Option<(usize, String)>,
     /// The pill being dragged to a new place.
     dragging: Option<usize>,
+    /// `changed` as the row was last saved (`save_rows`).
+    rows_saved: u64,
     /// Scroll the shown pill into sight (after a switch).
     reveal: bool,
     /// The row's rect as last drawn: a watchlist symbol dropped there
@@ -60,6 +143,7 @@ impl Default for Workspaces {
             closed: Vec::new(),
             renaming: None,
             dragging: None,
+            rows_saved: 0,
             reveal: true,
             bar: egui::Rect::NOTHING,
             incoming: None,
@@ -105,52 +189,122 @@ impl LayoutSet {
 }
 
 impl App {
-    /// The whole named layout: every workspace, the shown one as it is now.
-    pub(crate) fn layout_set(&self) -> LayoutSet {
-        let workspaces = self
+    /// The row as it should be saved.
+    pub(crate) fn rows(&self) -> Rows {
+        let list = self
             .ws
             .list
             .iter()
             .enumerate()
-            .map(|(i, w)| SavedWs {
-                name: w.name.clone(),
-                layout: match (&w.saved, i == self.ws.current) {
-                    (Some(s), false) => s.clone(),
-                    _ => self.layout_state(),
-                },
+            .map(|(i, w)| {
+                let shown = i == self.ws.current;
+                let layout = if shown { self.layout_id } else { w.layout_id };
+                let state = match (layout == UNTITLED, shown) {
+                    (true, true) => Some(self.layout_state()),
+                    (true, false) => w.saved.clone(),
+                    _ => None,
+                };
+                Row {
+                    name: w.name.clone(),
+                    layout,
+                    state,
+                }
             })
             .collect();
-        LayoutSet {
-            version: 3,
+        Rows {
             current: self.ws.current,
-            workspaces,
+            list,
         }
     }
 
-    /// Puts a saved layout on screen: its workspaces in the row, the one
-    /// that was shown live.
-    pub(crate) fn install_set(&mut self, set: LayoutSet) {
-        let n = set.workspaces.len().max(1);
-        let current = set.current.min(n - 1);
-        let mut list: Vec<Ws> = set
-            .workspaces
-            .into_iter()
-            .map(|w| Ws {
-                name: w.name,
-                saved: Some(w.layout),
-            })
-            .collect();
-        let shown = list.get_mut(current).and_then(|w| w.saved.take());
+    /// Saves the row when it changed, or `force` (an Untitled workspace's
+    /// charts changed: they're kept with it). Whatever Autosave says.
+    pub(crate) fn save_rows(&mut self, force: bool) {
+        if self.ws.changed == self.ws.rows_saved && !force {
+            return;
+        }
+        if let Ok(j) = serde_json::to_string(&self.rows()) {
+            let _ = self.store.set_value(ROWS_KEY, &j);
+            let _ = self.store.set_value("layout_id", &self.layout_id.to_string());
+        }
+        self.ws.rows_saved = self.ws.changed;
+    }
+
+    /// Puts the saved row on screen: each workspace's layout, the shown
+    /// one live. Workspaces whose layout is gone are left out; false when
+    /// none is left.
+    pub(crate) fn install_rows(&mut self, rows: Rows) -> bool {
+        let mut current = rows.current;
+        let mut list: Vec<Ws> = Vec::new();
+        for (k, r) in rows.list.into_iter().enumerate() {
+            if r.layout == UNTITLED {
+                list.push(Ws {
+                    name: r.name,
+                    saved: Some(r.state.unwrap_or_else(|| self.blank_state())),
+                    layout_id: UNTITLED,
+                    layout_name: tr("Untitled").to_string(),
+                    clean: None,
+                });
+                continue;
+            }
+            let info = self.store.layouts().iter().find(|l| l.id == r.layout).cloned();
+            let state = self
+                .store
+                .layout_json(r.layout)
+                .ok()
+                .flatten()
+                .and_then(|j| parse_layout(&j));
+            match (info, state) {
+                (Some(info), Some(state)) => list.push(Ws {
+                    name: r.name,
+                    saved: Some(state),
+                    layout_id: info.id,
+                    layout_name: info.name,
+                    clean: None,
+                }),
+                _ if k < rows.current => current = current.saturating_sub(1),
+                _ => {}
+            }
+        }
+        if list.is_empty() {
+            return false;
+        }
+        let current = current.min(list.len() - 1);
+        let shown = list[current].saved.take();
+        self.layout_id = list[current].layout_id;
+        self.layout_name = list[current].layout_name.clone();
         self.ws = Workspaces {
-            list: if list.is_empty() { vec![Ws::default()] } else { list },
+            list,
             current,
             changed: self.ws.changed + 1,
             ..Workspaces::default()
         };
         if let Some(l) = shown {
             self.install_layout(l);
-            self.follow_first_style();
         }
+        self.mark_clean();
+        true
+    }
+
+    /// A new layout in the store holding `state`; its id and name.
+    pub(crate) fn create_layout_with(&mut self, name: String, state: &LayoutState) -> (i64, String) {
+        let json = serde_json::to_string(state).unwrap_or_default();
+        let id = self.store.create_layout(&name, &json).unwrap_or(0);
+        (id, name)
+    }
+
+    /// The workspace showing layout `id`, if one does (never an Untitled).
+    pub(crate) fn ws_with_layout(&self, id: i64) -> Option<usize> {
+        if id == UNTITLED {
+            return None;
+        }
+        (0..self.ws.list.len()).find(|&i| {
+            if i == self.ws.current {
+                self.layout_id == id
+            } else {
+                self.ws.list[i].layout_id == id
+            }
+        })
     }
 
     /// Shows workspace `i`: the shown one is kept as its saved state and
@@ -170,12 +324,24 @@ impl App {
         self.alert_menu = None;
         self.chart_menu = None;
         self.layout.overview = false;
-        self.ws.list[cur].saved = Some(self.layout_state());
+        self.save_if_auto();
+        let state = self.layout_state();
+        let clean = self.layout_clean.take();
+        let leaving = &mut self.ws.list[cur];
+        leaving.saved = Some(state);
+        leaving.clean = clean;
+        leaving.layout_id = self.layout_id;
+        leaving.layout_name = self.layout_name.clone();
+        self.layout_id = self.ws.list[i].layout_id;
+        self.layout_name = self.ws.list[i].layout_name.clone();
         self.ws.current = i;
         self.ws.renaming = None;
         self.ws.reveal = true;
         self.install_layout(next);
-        self.follow_first_style();
+        match self.ws.list[i].clean.take() {
+            Some(c) => self.layout_clean = Some(c),
+            None => self.mark_clean(),
+        }
         self.ws.changed += 1;
     }
 
@@ -203,18 +369,33 @@ impl App {
         self.open_symbol(symbol);
     }
 
-    /// Adds and shows a workspace with one blank chart.
+    /// Adds and shows a workspace with the throwaway Untitled layout.
     fn add_blank_workspace(&mut self) {
+        let layout = self.blank_state();
+        self.insert_workspace(
+            self.ws.list.len(),
+            Ws {
+                name: None,
+                saved: Some(layout),
+                layout_id: UNTITLED,
+                layout_name: tr("Untitled").to_string(),
+                clean: None,
+            },
+        );
+    }
+
+    /// An Untitled layout's charts: one blank chart on the active chart's
+    /// interval, in the default chart template (Chart settings), with no
+    /// indicators and no drawings.
+    pub(crate) fn blank_state(&self) -> LayoutState {
         let mut c = crate::chart::Chart::new(0, opentern_core::Symbol::bare(""), self.chart.tf);
-        // It looks like workspace 1's main chart (colours, background, grid,
-        // scales); changed in this workspace later, it keeps its own.
-        if let Some(style) = self.ws_main_style(0) {
-            c.style = style;
+        if let Some(t) = self.store.default_template("chart")
+            && let Ok(s) = serde_json::from_str::<crate::chart::style::ChartStyle>(&t.json)
+        {
+            c.style = s;
+            c.apply_timezone();
         }
-        if let Some(v) = opentern_series::builtins::by_id("volume") {
-            c.add_study(v, &v.default_inputs(), crate::chart::StudyLook::defaults(v), None);
-        }
-        let layout = LayoutState {
+        LayoutState {
             version: 2,
             grid: Grid::One,
             sync: Default::default(),
@@ -222,17 +403,12 @@ impl App {
             cells: None,
             charts: vec![c.state()],
             windows: Vec::new(),
-        };
-        self.insert_workspace(
-            self.ws.list.len(),
-            Ws {
-                name: None,
-                saved: Some(layout),
-            },
-        );
+            drawings: Some(Default::default()),
+        }
     }
 
-    /// A copy of workspace `i` (all its charts), right after it.
+    /// A copy of workspace `i` (all its charts and drawings), right after
+    /// it, as an Untitled layout: saved only if asked.
     pub fn duplicate_workspace(&mut self, i: usize) {
         let layout = match self.ws.list.get(i) {
             Some(w) if i != self.ws.current => w.saved.clone(),
@@ -246,6 +422,9 @@ impl App {
                 Ws {
                     name,
                     saved: Some(layout),
+                    layout_id: UNTITLED,
+                    layout_name: tr("Untitled").to_string(),
+                    clean: None,
                 },
             );
         }
@@ -352,24 +531,6 @@ impl App {
         Some((c.symbol.ticker().to_string(), c.tf.label()))
     }
 
-    /// The shown workspace's charts take workspace 1's look (Chart
-    /// settings), unless their look was changed here.
-    pub(crate) fn follow_first_style(&mut self) {
-        if self.ws.current == 0 {
-            return;
-        }
-        let Some(style) = self.ws_main_style(0) else { return };
-        self.each_chart(|a| {
-            let c = &mut a.chart;
-            if c.has_own_style() {
-                c.style_own = true;
-            } else {
-                c.style = style.clone();
-                c.style_given = Some(style.clone());
-            }
-        });
-    }
-
     /// Chart settings' "Apply to all charts": `style` on every chart of
     /// every workspace in this layout. They all follow workspace 1's look
     /// again afterwards.
@@ -391,6 +552,9 @@ impl App {
             }
         }
         self.ws.changed += 1;
+        if self.layout_autosave {
+            self.save_other_workspaces();
+        }
     }
 
     /// EXT on or off for every chart in the layout, in all its workspaces
@@ -407,19 +571,9 @@ impl App {
             }
         }
         self.ws.changed += 1;
-    }
-
-    /// Workspace `i`'s main chart's look (Chart settings).
-    fn ws_main_style(&self, i: usize) -> Option<crate::chart::style::ChartStyle> {
-        if i == self.ws.current {
-            let c = if self.active == 0 {
-                &self.chart
-            } else {
-                &self.slots.first()?.as_ref()?.chart
-            };
-            return Some(c.style.clone());
+        if self.layout_autosave {
+            self.save_other_workspaces();
         }
-        Some(self.ws.list.get(i)?.saved.as_ref()?.charts.first()?.style.clone())
     }
 
     /// What its pill says: the name given, else its main chart's symbol.
@@ -817,6 +971,7 @@ mod tests {
                 cells: None,
                 charts: Vec::new(),
                 windows: Vec::new(),
+                drawings: None,
             }),
         );
         let j = serde_json::to_string(&one).unwrap();

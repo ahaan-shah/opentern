@@ -659,6 +659,9 @@ msgstr "Авто подстраивается под свечи; индикат�
 msgid "Auto-center"
 msgstr "Автоцентровка"
 
+msgid "Autosave"
+msgstr "Автосохранение"
+
 msgid "Average"
 msgstr "Среднее"
 
@@ -952,6 +955,12 @@ msgstr "Рынки Бразилии"
 
 msgid "Brazilian stocks"
 msgstr "Бразильские акции"
+
+msgid "Bring forward"
+msgstr "Переместить вперёд"
+
+msgid "Bring to front"
+msgstr "На передний план"
 
 msgid "Brush"
 msgstr "Кисть"
@@ -2003,6 +2012,9 @@ msgstr ""
 msgid "Diwali Laxmi Pujan"
 msgstr ""
 
+msgid "Don't save"
+msgstr "Не сохранять"
+
 msgid "Donchian Channels"
 msgstr "Каналы Дончиана"
 
@@ -2709,6 +2721,15 @@ msgstr "Валовая маржа"
 
 msgid "Gross profit"
 msgstr "Валовая прибыль"
+
+msgid "Group"
+msgstr "Сгруппировать"
+
+msgid "Group selected drawings"
+msgstr "Сгруппировать выбранные рисунки"
+
+msgid "Group {n}"
+msgstr "Группа {n}"
 
 msgid "Growth and margins"
 msgstr "Рост и маржа"
@@ -3579,6 +3600,9 @@ msgstr "Махашиваратри"
 msgid "Mahatma Gandhi Jayanti"
 msgstr ""
 
+msgid "Main"
+msgstr "Основной"
+
 msgid "Main chart"
 msgstr "Основной график"
 
@@ -4376,6 +4400,9 @@ msgstr "От суммы каждого исполнения"
 
 msgid "Off"
 msgstr "Выкл."
+
+msgid "Off: changes are kept only when you save the layout"
+msgstr "Выкл.: изменения сохраняются, только когда вы сохраняете макет"
 
 msgid "Offset"
 msgstr "Сдвиг"
@@ -5637,6 +5664,9 @@ msgstr "Сохранить как"
 msgid "Save as default"
 msgstr "Сделать по умолчанию"
 
+msgid "Save changes to “{name}”?"
+msgstr "Сохранить изменения в «{name}»?"
+
 msgid "Save chart template"
 msgstr "Сохранить шаблон графика"
 
@@ -5813,6 +5843,9 @@ msgstr "Отправить тестовое письмо"
 msgid "Send a test message"
 msgstr "Отправить тестовое сообщение"
 
+msgid "Send backward"
+msgstr "Переместить назад"
+
 msgid "Send to"
 msgstr "Кому"
 
@@ -5821,6 +5854,9 @@ msgstr "Отправка на устройство рядом"
 
 msgid "Send to another device"
 msgstr "Отправить на другое устройство"
+
+msgid "Send to back"
+msgstr "На задний план"
 
 msgid "Sending"
 msgstr "Отправка"
@@ -7030,6 +7066,9 @@ msgstr "Ультра"
 msgid "Undo"
 msgstr "Отменить"
 
+msgid "Ungroup"
+msgstr "Разгруппировать"
+
 msgid "Union Budget session"
 msgstr "Сессия бюджета Индии"
 
@@ -7264,14 +7303,14 @@ msgstr "День Виктории"
 msgid "Visibility"
 msgstr "Видимость"
 
-msgid "Visibility on intervals"
-msgstr "Видимость на интервалах"
-
 msgid "Visible Average Price"
 msgstr "Видимая средняя цена"
 
 msgid "Visible as {0}"
 msgstr "Видно как {0}"
+
+msgid "Visual order and visibility on intervals"
+msgstr "Порядок и видимость на интервалах"
 
 msgid "Vol {0}"
 msgstr "Объём {0}"

@@ -659,6 +659,9 @@ msgstr "自动只适配K线；偏离价格的指标会在屏幕之外"
 msgid "Auto-center"
 msgstr "自动居中"
 
+msgid "Autosave"
+msgstr "自动保存"
+
 msgid "Average"
 msgstr "平均"
 
@@ -952,6 +955,12 @@ msgstr "巴西市场"
 
 msgid "Brazilian stocks"
 msgstr "巴西股票"
+
+msgid "Bring forward"
+msgstr "上移一层"
+
+msgid "Bring to front"
+msgstr "置于顶层"
 
 msgid "Brush"
 msgstr "画笔"
@@ -2003,6 +2012,9 @@ msgstr ""
 msgid "Diwali Laxmi Pujan"
 msgstr ""
 
+msgid "Don't save"
+msgstr "不保存"
+
 msgid "Donchian Channels"
 msgstr "唐奇安通道"
 
@@ -2709,6 +2721,15 @@ msgstr "毛利率"
 
 msgid "Gross profit"
 msgstr "总盈利"
+
+msgid "Group"
+msgstr "编组"
+
+msgid "Group selected drawings"
+msgstr "将所选绘图编组"
+
+msgid "Group {n}"
+msgstr "组 {n}"
 
 msgid "Growth and margins"
 msgstr "增长与利润率"
@@ -3579,6 +3600,9 @@ msgstr "湿婆节"
 msgid "Mahatma Gandhi Jayanti"
 msgstr ""
 
+msgid "Main"
+msgstr "主要"
+
 msgid "Main chart"
 msgstr "主图"
 
@@ -4376,6 +4400,9 @@ msgstr "按每次成交金额"
 
 msgid "Off"
 msgstr "关"
+
+msgid "Off: changes are kept only when you save the layout"
+msgstr "关闭：仅在保存布局时保留更改"
 
 msgid "Offset"
 msgstr "偏移"
@@ -5637,6 +5664,9 @@ msgstr "另存为"
 msgid "Save as default"
 msgstr "保存为默认"
 
+msgid "Save changes to “{name}”?"
+msgstr "保存对“{name}”的更改？"
+
 msgid "Save chart template"
 msgstr "保存图表模板"
 
@@ -5813,6 +5843,9 @@ msgstr "发送测试邮件"
 msgid "Send a test message"
 msgstr "发送测试消息"
 
+msgid "Send backward"
+msgstr "下移一层"
+
 msgid "Send to"
 msgstr "发送到"
 
@@ -5821,6 +5854,9 @@ msgstr "发送到附近的设备"
 
 msgid "Send to another device"
 msgstr "发送到另一台设备"
+
+msgid "Send to back"
+msgstr "置于底层"
 
 msgid "Sending"
 msgstr "正在发送"
@@ -7030,6 +7066,9 @@ msgstr "Ultra"
 msgid "Undo"
 msgstr "撤销"
 
+msgid "Ungroup"
+msgstr "取消编组"
+
 msgid "Union Budget session"
 msgstr "联邦预算特别时段"
 
@@ -7264,14 +7303,14 @@ msgstr "维多利亚日"
 msgid "Visibility"
 msgstr "可见性"
 
-msgid "Visibility on intervals"
-msgstr "按周期显示"
-
 msgid "Visible Average Price"
 msgstr "可见平均价"
 
 msgid "Visible as {0}"
 msgstr "显示为 {0}"
+
+msgid "Visual order and visibility on intervals"
+msgstr "显示顺序和各周期的可见性"
 
 msgid "Vol {0}"
 msgstr "成交量 {0}"

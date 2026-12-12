@@ -777,3 +777,66 @@ the main chart also saves `main: true` (scripts restored through
 `egui::Popup` of kind Menu: under a plain `Area` egui's nested menu closed
 as the pointer entered it.
 
+## Groups, visual order, instant shortcuts (Dec 2026)
+- **Groups** (`chart/groups.rs`): a `Tag { id, name }` on each drawing,
+  nothing stored apart (saving, undo, export unchanged). A group's
+  drawings always sit together in the list (`tidy`, at its frontmost
+  one); an empty group is simply gone. A click on a grouped drawing picks
+  the group (`DrawUi::select_with`); Ctrl+click still takes one. The
+  several-drawings bar names the group and offers Group/Ungroup.
+- **Visual order** = the list's order (first at the back). `reorder` moves
+  whole groups among everything, or drawings within their group when only
+  some of it is picked. The buttons sit at the top of the eye (Visibility)
+  panel, the maintainer's call: order is about what you see.
+- **Object tree** (`objects.rs`): Object tree / Data window on a switch
+  (`side::ObjTab`, as the Calendar's). Drawings list front to back; groups
+  are folders (caret, eye, lock, remove, double-click to rename). Drag and
+  drop (`drop_target`): on a folder's middle → into it at its top; between
+  a group's drawings → into it; anywhere else → out of groups; a group never
+  lands inside another.
+- **Instant shortcuts**: a one-point tool's shortcut (`run_shortcut`) sets
+  `DrawUi::place_now`; the next pass places it at the pointer, unselected
+  (no drawing bar), and the pencil decides whether the tool stays. Off the
+  chart, the tool is only picked (`shell.rs` clears the flag).
+- **Visibility on intervals** shows only Only {tf} / {tf} and above / All
+  (the maintainer: the per-unit ranges were too much). `Visibility` keeps
+  its ranges, so older drawings with custom ranges still work; none of the
+  three is lit for them.
+- **Tree**: Shift+click picks the range from the anchor (`DrawUi::selected`)
+  in the tree's order (`range`); renaming keeps the caret and folder.
+
+## Workspaces own layouts; drawings in layouts (Dec 2026)
+The maintainer's call: workspaces are like browser tabs, each with one
+named layout open; layouts are one set of charts (`LayoutState`), and
+drawings live in the layout (`LayoutState::drawings`, by symbol id), as on
+TradingView.
+- The row is saved apart (`workspaces::ROWS_KEY`: each workspace's name and
+  layout id, and the shown one), whatever Autosave says. `App::layout_id`
+  and `layout_name` are the shown workspace's; `Ws::layout_id/name` the
+  others'.
+- `migrate` (once, while there's no row): a layout saved as a `LayoutSet`
+  with several workspaces splits into a layout each (the shown one keeps
+  the name; others take their workspace's name or "<name> 2"); the layout
+  last open gives the row.
+- Drawings: `App::layout_drawings` (the open layout's, by symbol) +
+  `drawings_now` (live charts' on top) go into `layout_state`; charts load
+  from it. A layout saved before (`drawings: None`) shows the old
+  workspace-wide `drawings` table (`legacy_drawings`) until saved. That
+  table stays as it was (Export and import still lists it).
+- Layout menu: picking a layout another workspace has open switches to it;
+  layouts open anywhere can't be deleted from the menu.
+- **Untitled** (the maintainer, 12 Dec 2026: a new layout per workspace was
+  annoying): new and duplicated workspaces, and New layout, get layout id
+  `workspaces::UNTITLED` (0) and `blank_state()` (default chart template,
+  no studies, no drawings). Its charts are kept in the row
+  (`Row::state`, rewritten by `autosave` when they change), never as a
+  layout; it never asks to save. Save layout / Rename / Make a copy make it
+  a layout (`save_as_layout`). New workspaces no longer copy workspace 1's
+  look (`follow_first_style` is gone).
+- Autosave off (`layouts::AUTOSAVE`): Open/New on a layout with changes
+  asks first (`Modal::SaveChanges`). `layout_unsaved` needs a difference
+  from both the saved copy and `layout_clean` (the state just after opening
+  or saving), compared without `view` and panes' `scale.hi/lo` (an
+  auto-scaled pane moves those every tick: that made the prompt flaky). Other workspaces keep their unsaved state in memory;
+  closing the app drops it (no prompt there yet).
+
