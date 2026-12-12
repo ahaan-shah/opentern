@@ -1062,8 +1062,10 @@ impl X<'_> {
             return Ok(self.g.heap.shallow_copy(*r).map(V::Ref).unwrap_or(V::Na));
         }
         if family.is_empty() {
-            // A drawing that isn't there: nothing happens, as in Pine.
-            if matches!(vals[0], V::Na) && native.accepts_na {
+            // A drawing that isn't there (na, deleted or pushed out by
+            // `max_*_count`): nothing happens, as in Pine.
+            let gone = matches!(vals[0], V::Ref(r) if self.g.heap.get(r).is_none());
+            if (gone || matches!(vals[0], V::Na)) && native.accepts_na {
                 return Ok(V::Na);
             }
             if matches!(vals[0], V::Na) {
