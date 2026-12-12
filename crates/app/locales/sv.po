@@ -1910,11 +1910,11 @@ msgstr "Ta bort"
 msgid "Delete alert"
 msgstr "Ta bort larm"
 
+msgid "Delete alerts"
+msgstr "Ta bort larm"
+
 msgid "Delete all"
 msgstr "Ta bort alla"
-
-msgid "Delete all alerts"
-msgstr "Ta bort alla larm"
 
 msgid "Delete every alert. This can't be undone."
 msgstr "Tar bort alla larm. Det går inte att ångra."
@@ -1927,6 +1927,9 @@ msgstr "Ta bort för gott"
 
 msgid "Delete list"
 msgstr "Ta bort lista"
+
+msgid "Delete only triggered"
+msgstr "Ta bort endast utlösta"
 
 msgid "Delete the selected drawing"
 msgstr "Ta bort den valda ritningen"

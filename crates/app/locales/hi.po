@@ -1910,11 +1910,11 @@ msgstr "हटाएँ"
 msgid "Delete alert"
 msgstr "अलर्ट हटाएँ"
 
+msgid "Delete alerts"
+msgstr "अलर्ट हटाएँ"
+
 msgid "Delete all"
 msgstr "सभी हटाएँ"
-
-msgid "Delete all alerts"
-msgstr "सभी अलर्ट हटाएँ"
 
 msgid "Delete every alert. This can't be undone."
 msgstr "हर अलर्ट हटाता है। इसे वापस नहीं लिया जा सकता।"
@@ -1927,6 +1927,9 @@ msgstr "हमेशा के लिए हटाएँ"
 
 msgid "Delete list"
 msgstr "सूची हटाएँ"
+
+msgid "Delete only triggered"
+msgstr "सिर्फ़ चल चुके हटाएँ"
 
 msgid "Delete the selected drawing"
 msgstr "चुनी ड्रॉइंग हटाएँ"

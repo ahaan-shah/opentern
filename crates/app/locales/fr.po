@@ -1910,11 +1910,11 @@ msgstr "Supprimer"
 msgid "Delete alert"
 msgstr "Supprimer l'alerte"
 
+msgid "Delete alerts"
+msgstr "Supprimer des alertes"
+
 msgid "Delete all"
 msgstr "Tout supprimer"
-
-msgid "Delete all alerts"
-msgstr "Supprimer toutes les alertes"
 
 msgid "Delete every alert. This can't be undone."
 msgstr "Supprime toutes les alertes. C’est définitif."
@@ -1927,6 +1927,9 @@ msgstr "Supprimer définitivement"
 
 msgid "Delete list"
 msgstr "Supprimer la liste"
+
+msgid "Delete only triggered"
+msgstr "Supprimer seulement les déclenchées"
 
 msgid "Delete the selected drawing"
 msgstr "Supprimer le dessin sélectionné"
