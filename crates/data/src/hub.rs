@@ -788,8 +788,8 @@ pub fn successor(known: &[Symbol], sym: &Symbol) -> Option<Symbol> {
         return None;
     }
     let base = match sym.description.split_once(" / ") {
-        Some((b, _)) => b.trim().to_ascii_uppercase(),
-        None => crate::provider::split_pair(sym.ticker())?.0.to_ascii_uppercase(),
+        Some((b, _)) => crate::overview::coin_ticker(b),
+        None => crate::overview::coin_ticker(crate::provider::split_pair(sym.ticker())?.0),
     };
     crate::overview::crypto_pairs(known).remove(&base)
 }
@@ -2703,6 +2703,20 @@ mod tests {
         let mut stock = pair("BINANCE:XMRUSDT");
         stock.kind = opentern_core::AssetKind::Stock;
         assert_eq!(successor(&known, &stock), None);
+    }
+
+    /// Kraken lists Nano as NANO; Binance and the rest as XNO. Same coin,
+    /// both ways.
+    #[test]
+    fn a_delisted_pair_finds_nano_under_either_name() {
+        let next = |known: &[&str], id| {
+            let known: Vec<Symbol> = known.iter().map(|k| pair(k)).collect();
+            successor(&known, &pair(id)).map(|s| s.id)
+        };
+        let kraken = next(&["BINANCE:BTCUSDT", "KRAKEN:NANOUSD"], "BINANCE:XNOUSDT");
+        assert_eq!(kraken, Some("KRAKEN:NANOUSD".into()));
+        let binance = next(&["KRAKEN:BTCUSD", "BINANCE:XNOUSDT"], "KRAKEN:NANOUSD");
+        assert_eq!(binance, Some("BINANCE:XNOUSDT".into()));
     }
 
     /// Real Yahoo: a cache holding pre-split prices (HDFC Bank's 1:1 bonus,

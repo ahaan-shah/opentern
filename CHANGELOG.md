@@ -21,6 +21,7 @@
 - **A new watchlist section's name starts selected**, so typing replaces "New section".
 
 ### Fixed
+- **Kraken's Nano is the same coin as XNO elsewhere.** Kraken lists it as NANO, the other exchanges as XNO, so a delisted Nano pair didn't carry on to the other name's exchange. Thanks to the author of pull request #83.
 - **Pine scripts calling a method on a deleted line, box or label** (`l.set_xy1(..)`) no longer stop with "No method called … for this value." It does nothing, as on TradingView and as `line.set_xy1(l, ..)` already did. Scripts that draw a lot hit it once older drawings were pushed out, for instance after scrolling back loaded more history. Thanks to the author of pull request #87.
 - **Time sync between charts only follows a chart you move.** Pointing at another chart no longer moves the others, and a weekly or monthly chart no longer nudges a shorter one back to its own candle. Thanks to the author of pull request #82.
 - **The crosshair on other charts lands on the right candle** on every interval: on a monthly or 3-month chart, a December time shows on December or Q4 instead of somewhere off the chart. From pull request #82.
