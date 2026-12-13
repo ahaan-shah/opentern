@@ -711,10 +711,12 @@ impl Alerts {
         } else {
             message.clone()
         };
+        // "BTCUSDT 1h": a study's alert per interval says which one fired.
+        let on = interval(&a).map_or(ticker.clone(), |tf| format!("{ticker} {tf}"));
         let name = match (&list, a.name.is_empty()) {
             (_, false) => a.name.clone(),
-            (Some(l), true) => format!("{ticker} · {l}"),
-            (None, true) => ticker.clone(),
+            (Some(l), true) => format!("{on} · {l}"),
+            (None, true) => on,
         };
         let f = Fired {
             alert_id: a.id,
@@ -792,6 +794,12 @@ fn moved(dir: opentern_engine::alerts::Dir, pct: f64, bars: u32) -> String {
 
 /// What an alert is called where it's listed: the first line of its
 /// message, else its name (the agent's alerts have one).
+/// A study's or a script's interval, which changes what it sees: shown
+/// with the alert.
+fn interval(a: &Alert) -> Option<&str> {
+    matches!(a.condition, Condition::Plot { .. } | Condition::Script { .. }).then_some(a.tf.as_str())
+}
+
 fn title(a: &Alert) -> Option<&str> {
     let message = a.message.lines().map(str::trim).find(|l| !l.is_empty());
     message.or(Some(a.name.trim()).filter(|n| !n.is_empty()))
@@ -1366,6 +1374,10 @@ impl App {
                 let (name, what) = match title(a) {
                     Some(m) => (m.to_string(), condition_on(ticker, &a.condition)),
                     None => (ticker.to_string(), condition(&a.condition)),
+                };
+                let what = match interval(a) {
+                    Some(tf) => format!("{what} · {tf}"),
+                    None => what,
                 };
                 // Clear of the buttons that show on hover.
                 let room = r.width() - 28.0 - if inside { 84.0 } else { 8.0 };

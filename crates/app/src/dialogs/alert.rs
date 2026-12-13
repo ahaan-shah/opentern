@@ -33,6 +33,12 @@ struct Source {
 /// session).
 pub const MAX_LIST: usize = 100;
 
+/// The intervals a study's or a script's alert can be checked on; the
+/// chart's own is added when it isn't one of them.
+const INTERVALS: [&str; 13] = [
+    "1m", "3m", "5m", "15m", "30m", "45m", "1h", "2h", "3h", "4h", "1D", "1W", "1M",
+];
+
 pub struct AlertForm {
     alert: Alert,
     /// The chart's symbol (what "this symbol" means), and the watchlists
@@ -46,6 +52,8 @@ pub struct AlertForm {
     pct: f64,
     pct_text: Option<String>,
     bars: f64,
+    /// A study's or a script's intervals: one alert each, shortest first.
+    tfs: Vec<String>,
     /// What's picked first: the symbol's price, each indicator, each line.
     groups: Vec<String>,
     sources: Vec<Source>,
@@ -196,6 +204,7 @@ impl App {
             pct: 5.0,
             pct_text: None,
             bars: 1.0,
+            tfs: vec![self.chart.tf.label()],
             groups,
             sources,
             sel: 0,
@@ -264,6 +273,7 @@ impl App {
                 form.expire_days = days;
                 form.kept_expiry = Some((at, days));
             }
+            form.tfs = vec![a.tf.clone()];
             form.alert = a;
         }
         self.modal = Some(super::Modal::Alert(Box::new(form)));
@@ -377,7 +387,56 @@ fn number_text(v: f64) -> String {
     s.trim_end_matches('0').trim_end_matches('.').to_string()
 }
 
+/// Intervals ticked in a list that stays open while ticking; at least
+/// one stays ticked. Shown shortest first.
+fn interval_picker(ui: &mut Ui, id: &str, w: f32, tfs: &mut Vec<String>) -> egui::Response {
+    let mut choices: Vec<String> = INTERVALS.iter().map(|s| s.to_string()).collect();
+    for tf in tfs.iter() {
+        if !choices.contains(tf) {
+            choices.push(tf.clone());
+        }
+    }
+    // Months have no fixed length: last.
+    let len = |tf: &str| {
+        opentern_core::Timeframe::parse(tf)
+            .and_then(|t| t.millis())
+            .unwrap_or(i64::MAX)
+    };
+    choices.sort_by_key(|c| len(c));
+    crate::widgets::combo(id)
+        .width(w)
+        .truncate()
+        .close_on_click_outside()
+        .selected_text(tfs.join(", "))
+        .show_ui(ui, |ui| {
+            for c in &choices {
+                let mut on = tfs.contains(c);
+                if crate::widgets::checkbox(ui, &mut on, c.as_str()).changed() && (on || tfs.len() > 1) {
+                    if on {
+                        tfs.push(c.clone());
+                    } else {
+                        tfs.retain(|x| x != c);
+                    }
+                    tfs.sort_by_key(|c| len(c));
+                }
+            }
+        })
+        .response
+}
+
 impl AlertForm {
+    /// A still: an indicator's plot on two intervals.
+    pub(crate) fn still_intervals(&mut self) {
+        if let Some(k) = self
+            .sources
+            .iter()
+            .position(|s| matches!(s.cond, Condition::Plot { .. }))
+        {
+            self.sel = k;
+        }
+        self.tfs = vec!["15m".into(), "1h".into()];
+    }
+
     /// A still: a change in %, on the first watchlist if `list`.
     pub(crate) fn still_move(&mut self, list: bool) {
         self.sel = self
@@ -544,6 +603,14 @@ impl AlertForm {
         }
         ui.add_space(4.0);
         let src = self.sources[self.sel].cond.clone();
+        // A study or a script sees what its interval's bars show.
+        if matches!(src, Condition::Plot { .. } | Condition::Script { .. }) {
+            stacked(ui, t, tr("Interval"), full, |ui| {
+                let r = interval_picker(ui, "alert-tf", full, &mut self.tfs);
+                app.still_open(ui, &r, "alert-intervals");
+            });
+            ui.add_space(4.0);
+        }
         // The price: a level in its currency (crossing, greater than…) or
         // a change in % over the day (moving up, down). The unit at the
         // value's end switches between them, and When it's follows.
@@ -802,7 +869,9 @@ impl AlertForm {
                                 self.error = nt!("Set up email in Settings → Notifications first.").into();
                                 return;
                             }
-                            app.save_alert(a);
+                            for a in self.per_interval(a) {
+                                app.save_alert(a);
+                            }
                             *done = Done::Close;
                         }
                         Err(e) => self.error = e,
@@ -813,6 +882,23 @@ impl AlertForm {
                 }
             });
         });
+    }
+
+    /// A study's or a script's alert, once per picked interval: an edited
+    /// alert keeps the first, the others are new. Anything else is one.
+    fn per_interval(&self, a: Alert) -> Vec<Alert> {
+        if !matches!(a.condition, Condition::Plot { .. } | Condition::Script { .. }) {
+            return vec![a];
+        }
+        self.tfs
+            .iter()
+            .enumerate()
+            .map(|(k, tf)| Alert {
+                id: if k == 0 { a.id } else { 0 },
+                tf: tf.clone(),
+                ..a.clone()
+            })
+            .collect()
     }
 
     fn build(&self, src: &Condition, app: &App) -> Result<Alert, String> {
@@ -915,6 +1001,7 @@ impl AlertForm {
 mod tests {
     use crate::dialogs::Modal;
     use crate::drive::Driver;
+    use opentern_engine::alerts::Alert;
 
     /// An indicator is one choice under Watch, its plots a second list.
     #[test]
@@ -1035,6 +1122,39 @@ mod tests {
         let a = f.build(&src, &d.app).expect("builds");
         assert!(a.list.is_none());
         assert_eq!(a.symbol, d.app.chart.symbol.id);
+    }
+
+    /// A study's alert on several intervals is one alert per interval; an
+    /// edited one keeps the first. A price level stays one alert.
+    #[test]
+    fn an_alert_per_picked_interval() {
+        use opentern_engine::alerts::Condition;
+        let mut d = Driver::new("alert-intervals");
+        d.app.add_study(opentern_series::builtins::by_id("rsi").expect("RSI"));
+        d.frame(vec![]);
+        d.app.open_alert_dialog(None);
+        let Some(Modal::Alert(mut f)) = d.app.modal.take() else {
+            panic!("the alert dialog")
+        };
+        assert_eq!(f.tfs, vec![d.app.chart.tf.label()], "the chart's interval first");
+        f.sel = f
+            .sources
+            .iter()
+            .position(|s| matches!(s.cond, Condition::Plot { .. }))
+            .expect("RSI's plot");
+        f.tfs = vec!["15m".into(), "1h".into()];
+        let src = f.sources[f.sel].cond.clone();
+        let a = f.build(&src, &d.app).expect("builds");
+        let each = f.per_interval(a.clone());
+        assert_eq!(each.iter().map(|a| a.tf.as_str()).collect::<Vec<_>>(), ["15m", "1h"]);
+        assert!(each.iter().all(|a| a.id == 0 && a.condition == each[0].condition));
+        // Edited: the first interval stays this alert.
+        let edited = f.per_interval(Alert { id: 7, ..a });
+        assert_eq!((edited[0].id, edited[1].id), (7, 0));
+        // A price level: one alert, whatever was ticked.
+        let price = f.sources[0].cond.clone();
+        let a = f.build(&price, &d.app).expect("builds");
+        assert_eq!(f.per_interval(a).len(), 1);
     }
 
     /// Editing an alert keeps when it expires, unless its days are

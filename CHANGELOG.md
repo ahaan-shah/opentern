@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### New
+- **Alerts on any interval, or several.** An alert on an indicator or a script picks its intervals in the alert dialog instead of taking the chart's: tick one or more under Interval, and each becomes an alert of its own. The Alerts list and what fired say which interval it was.
 - **A smaller grid no longer loses its charts.** Shrinking the layout hides the extra charts and keeps them as you left them (symbol, interval, indicators, panes, look, view); growing it again brings each back instead of copying the active chart over all of them. The hidden charts are saved with the layout. Thanks to the author of pull request #95.
 - **New charts start as you choose.** The layout menu's NEW CHARTS picks whether a cell that was never shown, or a chart opened in its own window, starts as a copy of the active chart or as its symbol and interval with nothing on it. A blank one takes its workspace's look. Apply to all charts, in Settings → Chart or in a chart's Settings, now reaches the charts a smaller grid hides too.
 - **A maximize button sits on the chart itself:** the chart's top right corner, while the pointer is on it, shows that chart alone and brings the layout back (Alt+Enter still works). Holding the chart to pan shows a grabbing hand, as on TradingView.

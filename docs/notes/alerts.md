@@ -195,6 +195,19 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   there are none, the count beside it) and **Delete all** (red). Choosing from
   the menu is the second step, so nothing arms any more.
 
+## Intervals (Dec 2026)
+- A study's or a script's alert picks its intervals in the dialog, under
+  Symbol and Watch (`interval_picker`: ticks in a list that stays open, one
+  at least, shortest first; `INTERVALS` plus the chart's), not just the
+  chart's. Each picked interval is an alert of its own
+  (`AlertForm::per_interval`; an edited alert keeps the first): nothing
+  below the dialog changed, since the watcher already runs a study on an
+  alert's own bars (issue #52). A price, a change in % (the day's) or a
+  line has no interval to pick.
+- A study's or a script's interval shows with it (`alerts::interval`):
+  after what it watches on its row ("… · 1h") and after the ticker in
+  what fired ("BTCUSDT 1h · Mine").
+
 ## Change in % and watchlist alerts (Dec 2026)
 - `Condition::Move { dir, pct, bars }`: the price up, down or either way by
   `pct`% from the close `bars` bars of the alert's interval back (1 bar of

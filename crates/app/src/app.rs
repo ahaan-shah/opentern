@@ -163,8 +163,9 @@ pub struct App {
     pub(crate) still_menu: Option<String>,
     /// `OPENTERN_STILL=measure`: show a measure once bars are in.
     still_measure: bool,
-    /// `OPENTERN_STILL=alert:move|list`, `complete`, `debug`: the alert
-    /// dialog on a change in % (on a watchlist), the editor's completions,
+    /// `OPENTERN_STILL=alert:move|list|intervals`, `complete`, `debug`: the
+    /// alert dialog on a change in % (on a watchlist, or a study on two
+    /// intervals), the editor's completions,
     /// the Debug tab; once bars are in.
     still_feature: Option<String>,
     /// `OPENTERN_STILL=watch-drag` (`:bar`): a watchlist row shown held
@@ -940,7 +941,10 @@ impl App {
                 self.still_measure = true;
             } else if part == "window" {
                 self.open_chart_window();
-            } else if matches!(part, "alert:move" | "alert:list" | "complete" | "debug") {
+            } else if matches!(
+                part,
+                "alert:move" | "alert:list" | "alert:intervals" | "complete" | "debug"
+            ) {
                 self.still_feature = Some(part.to_string());
             } else if part == "watch-drag" || part == "watch-drag:bar" {
                 self.still_watch_drag = Some(part == "watch-drag:bar");
@@ -2260,6 +2264,12 @@ impl App {
                 self.open_alert_dialog(None);
                 if let Some(crate::dialogs::Modal::Alert(f)) = &mut self.modal {
                     f.still_move(what == "alert:list");
+                }
+            }
+            "alert:intervals" => {
+                self.open_alert_dialog(None);
+                if let Some(crate::dialogs::Modal::Alert(f)) = &mut self.modal {
+                    f.still_intervals();
                 }
             }
             _ => {
