@@ -4,7 +4,7 @@
 
 use super::color::color_button;
 use super::study_inputs::{InputPicker, input_form, show_input_picker};
-use super::{Done, form_row, frame, section};
+use super::{Done, body_height, form_row, frame, section};
 use crate::app::App;
 use crate::chart::StudyLook;
 use crate::chart::style::UNIT_NAMES;
@@ -107,8 +107,9 @@ impl ConfirmInputs {
         let closed = frame(ui, t, tr("Confirm inputs"), 480.0, |ui| {
             let meta = script.meta();
             ui.label(of_study(meta, meta.name));
-            egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
-                ui.set_width(480.0 - 12.0);
+            let h = body_height(ui.ctx(), 220.0).min(420.0);
+            egui::ScrollArea::vertical().max_height(h).show(ui, |ui| {
+                ui.set_width(ui.available_width() - 12.0);
                 input_form(ui, t, meta, &app.chart, None, &mut self.inputs, &mut self.picking);
             });
             ui.separator();
@@ -182,8 +183,9 @@ impl StudySettings {
             crate::widgets::segmented(ui, t, &mut self.tab, &tabs);
             ui.add_space(4.0);
             ui.separator();
-            egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
-                ui.set_width(480.0 - 12.0);
+            let h = body_height(ui.ctx(), 280.0).min(420.0);
+            egui::ScrollArea::vertical().max_height(h).show(ui, |ui| {
+                ui.set_width(ui.available_width() - 12.0);
                 match self.tab {
                     Tab::Inputs => {
                         inputs_changed = input_form(

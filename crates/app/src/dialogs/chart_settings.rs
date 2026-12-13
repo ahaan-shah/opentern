@@ -10,7 +10,7 @@
 
 use super::color::color_button;
 use super::study::line_style_name;
-use super::{Done, TemplateKind, form_row, frame, section};
+use super::{Done, TemplateKind, body_height, form_row, frame, section};
 use crate::app::App;
 use crate::chart::ChartStyle;
 use crate::chart::style::{SeriesKind, rgba};
@@ -281,69 +281,91 @@ impl ChartSettings {
         }
     }
 
+    /// The selected tab's rows; true when one of them changed the chart.
+    /// This chart follows at once; all of them on Ok.
+    fn tab_body(&mut self, ui: &mut Ui, t: &Theme, app: &mut App, exchange: &jiff::tz::TimeZone) -> bool {
+        let changed = match self.tab {
+            Tab::Symbol => symbol_tab(ui, t, &mut self.style, exchange, app),
+            Tab::Status => status_tab(ui, &mut self.style),
+            Tab::Scales => scales_tab(ui, t, &mut self.style),
+            Tab::Canvas => canvas_tab(
+                ui,
+                t,
+                &mut self.style,
+                app.chart.view.max_right_margin(app.plot_width()),
+            ),
+        };
+        if self.tab == Tab::Symbol && session_rows(ui, t, &mut self.ext) {
+            app.set_ext(self.ext);
+        }
+        changed
+    }
+
     pub fn show(&mut self, ui: &mut Ui, app: &mut App, t: &Theme) -> Done {
         let mut done = Done::Keep;
         let mut changed = false;
         let exchange = app.chart.sym_tz.clone();
         let closed = frame(ui, t, tr("Chart settings"), 640.0, |ui| {
-            let height = 440.0;
-            ui.horizontal_top(|ui| {
-                ui.allocate_ui_with_layout(vec2(160.0, height), Layout::top_down(Align::Min), |ui| {
-                    ui.set_min_size(vec2(160.0, height));
-                    for (tab, icon, label) in [
-                        (Tab::Symbol, ph::CHART_BAR, tr("Symbol")),
-                        (Tab::Status, ph::LIST_DASHES, tr("Status line")),
-                        (Tab::Scales, ph::RULER, tr("Scales and lines")),
-                        (Tab::Canvas, ph::PAINT_BRUSH, tr("Canvas")),
-                    ] {
-                        let on = self.tab == tab;
-                        let (rect, resp) = ui.allocate_exact_size(vec2(160.0, 32.0), Sense::click());
-                        let hov = motion::toggle(ui.ctx(), resp.id, resp.hovered(), motion::MICRO);
-                        let bg = if on {
-                            t.accent_soft()
-                        } else {
-                            motion::with_alpha(t.hover_wash(), hov)
-                        };
-                        ui.painter().rect_filled(rect, CornerRadius::same(7), bg);
-                        ui.painter().text(
-                            pos2(rect.left() + 10.0, rect.center().y),
-                            Align2::LEFT_CENTER,
-                            format!("{icon}  {label}"),
-                            theme::medium(13.0),
-                            if on { t.accent } else { t.text },
-                        );
-                        if resp.clicked() {
-                            self.tab = tab;
-                        }
-                    }
+            let height = body_height(ui.ctx(), 300.0).clamp(220.0, 440.0);
+            // A phone: the tabs go in a row on top and the panel below them.
+            if ui.available_width() < 560.0 {
+                let tabs = vec![
+                    (Tab::Symbol, tr("Symbol")),
+                    (Tab::Status, tr("Status")),
+                    (Tab::Scales, tr("Scales")),
+                    (Tab::Canvas, tr("Canvas")),
+                ];
+                crate::widgets::segmented_within(ui, t, &mut self.tab, &tabs, ui.available_width());
+                ui.add_space(8.0);
+                egui::ScrollArea::vertical().max_height(height).show(ui, |ui| {
+                    ui.set_width(ui.available_width() - 12.0);
+                    changed = self.tab_body(ui, t, app, &exchange);
                 });
-                // A painted divider: `ui.separator()` in a row takes all
-                // the height it's offered, which in a modal is unbounded.
-                let (line, _) = ui.allocate_exact_size(vec2(17.0, height), Sense::hover());
-                ui.painter()
-                    .vline(line.center().x, line.y_range(), egui::Stroke::new(1.0, t.border));
-                let w = ui.available_width();
-                ui.allocate_ui_with_layout(vec2(w, height), Layout::top_down(Align::Min), |ui| {
-                    egui::ScrollArea::vertical().max_height(height).show(ui, |ui| {
-                        ui.set_width(w - 12.0);
-                        changed = match self.tab {
-                            Tab::Symbol => symbol_tab(ui, t, &mut self.style, &exchange, app),
-                            Tab::Status => status_tab(ui, &mut self.style),
-                            Tab::Scales => scales_tab(ui, t, &mut self.style),
-                            Tab::Canvas => canvas_tab(
-                                ui,
-                                t,
-                                &mut self.style,
-                                app.chart.view.max_right_margin(app.plot_width()),
-                            ),
-                        };
-                        // This chart follows at once; all of them on Ok.
-                        if self.tab == Tab::Symbol && session_rows(ui, t, &mut self.ext) {
-                            app.set_ext(self.ext);
+            } else {
+                ui.horizontal_top(|ui| {
+                    ui.allocate_ui_with_layout(vec2(160.0, height), Layout::top_down(Align::Min), |ui| {
+                        ui.set_min_size(vec2(160.0, height));
+                        for (tab, icon, label) in [
+                            (Tab::Symbol, ph::CHART_BAR, tr("Symbol")),
+                            (Tab::Status, ph::LIST_DASHES, tr("Status line")),
+                            (Tab::Scales, ph::RULER, tr("Scales and lines")),
+                            (Tab::Canvas, ph::PAINT_BRUSH, tr("Canvas")),
+                        ] {
+                            let on = self.tab == tab;
+                            let (rect, resp) = ui.allocate_exact_size(vec2(160.0, 32.0), Sense::click());
+                            let hov = motion::toggle(ui.ctx(), resp.id, resp.hovered(), motion::MICRO);
+                            let bg = if on {
+                                t.accent_soft()
+                            } else {
+                                motion::with_alpha(t.hover_wash(), hov)
+                            };
+                            ui.painter().rect_filled(rect, CornerRadius::same(7), bg);
+                            ui.painter().text(
+                                pos2(rect.left() + 10.0, rect.center().y),
+                                Align2::LEFT_CENTER,
+                                format!("{icon}  {label}"),
+                                theme::medium(13.0),
+                                if on { t.accent } else { t.text },
+                            );
+                            if resp.clicked() {
+                                self.tab = tab;
+                            }
                         }
                     });
+                    // A painted divider: `ui.separator()` in a row takes all
+                    // the height it's offered, which in a modal is unbounded.
+                    let (line, _) = ui.allocate_exact_size(vec2(17.0, height), Sense::hover());
+                    ui.painter()
+                        .vline(line.center().x, line.y_range(), egui::Stroke::new(1.0, t.border));
+                    let w = ui.available_width();
+                    ui.allocate_ui_with_layout(vec2(w, height), Layout::top_down(Align::Min), |ui| {
+                        egui::ScrollArea::vertical().max_height(height).show(ui, |ui| {
+                            ui.set_width(w - 12.0);
+                            changed = self.tab_body(ui, t, app, &exchange);
+                        });
+                    });
                 });
-            });
+            }
             ui.separator();
             ui.horizontal(|ui| {
                 if self.template_menu(ui, app, t) {

@@ -5,6 +5,7 @@
 //!
 //! Every release adds its notes to [`RELEASES`] (see docs/notes/release.md → Releasing).
 
+use crate::dialogs::body_height;
 use crate::i18n::{nt, tr, trf};
 use crate::icons::ph;
 use crate::theme::{self, Theme};
@@ -1425,7 +1426,8 @@ pub fn at_launch(store: &mut Store, demo: bool) -> Option<Card> {
 pub fn card(c: &mut Card, ui: &mut Ui, t: &Theme) -> bool {
     let ctx = ui.ctx().clone();
     let mut close = false;
-    ui.set_width(460.0);
+    let w = ui.ctx().content_rect().width() - 44.0;
+    ui.set_width(w.min(460.0).max(200.0));
     // The newest release being described (normally the running one).
     let version = c.notes.first().map_or(VERSION, |n| n.version);
     // Header: a gift in a soft accent tile, then the title.
@@ -1462,7 +1464,7 @@ pub fn card(c: &mut Card, ui: &mut Ui, t: &Theme) -> bool {
     let width = ui.available_width();
     egui::ScrollArea::vertical()
         .id_salt("whatsnew-scroll")
-        .max_height(440.0)
+        .max_height(body_height(ui.ctx(), 330.0).min(440.0))
         .auto_shrink([false, true])
         .show(ui, |ui| {
             ui.set_width(width);

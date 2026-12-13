@@ -16,6 +16,7 @@
 - **Up/down colours sit with the candle colours.** Settings → Chart and a chart's Settings (Symbol tab) show the choice right under Color bars based on previous close, and Body, Borders and Wick switch with it as you pick. Colours you set by hand for each way are kept. Thanks to the author of pull request #94.
 
 ### Fixed
+- **Dialogs fit small screens.** No dialog is wider than the window any more, and its scrolling body leaves room for the title and the buttons, so an indicator's settings, chart settings and the rest stay whole on a phone or a small window. Chart settings puts its tabs in a row when the dialog is narrow.
 - **A legend's buttons open on a tap, not only on a hover.** On a touch screen, tapping an indicator's or a compared symbol's legend row keeps its buttons up for a few seconds, long enough to pick one; a mouse still shows them on hover.
 - **Kraken pairs priced in CAD, AUD, CHF or BTC load.** Pairs like BTC/CAD or ETH/XBT asked Kraken for the wrong name, so their charts and order books stayed empty. Thanks to the author of pull request #92.
 - **Synced crosshairs update each chart's values too.** The OHLC, volume, indicator values and Data window now follow the mirrored crosshair's bar instead of staying on the latest bar. Each chart uses its own symbol and interval. Thanks to the author of pull request #93.

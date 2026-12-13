@@ -77,6 +77,15 @@ for five seconds on `Event::Touch` with `TouchPhase::Start` inside the row.
 Desktop sends no touch events, so its behaviour is unchanged. Use the same
 pattern for any other hover-only control that must work on the phone.
 
+## Dialogs on small screens
+
+`dialogs::frame` clamps every dialog's width to the screen, and
+`dialogs::body_height(ctx, reserve)` sizes its scrolling body so the title
+and buttons stay on screen. Chart settings switches to a row of tabs when
+the dialog is narrow. Never clamp to `ui.available_width()` inside an area:
+that is the area's own width from the last frame, so the dialog shrinks
+every frame. Use `ui.ctx().content_rect()` instead.
+
 ## Not verified on a device
 
 There is no KVM in the build environment, so no emulator and no device run.

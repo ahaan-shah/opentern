@@ -106,6 +106,11 @@ pub fn frame_icon(
     body: impl FnOnce(&mut Ui),
 ) -> bool {
     let mut close = false;
+    // Never wider than the screen: the desktop widths (480, 640, 720…)
+    // would run off both sides of a phone. (Not `available_width`: inside an
+    // area that is the dialog's own width, so it would shrink every frame.)
+    let screen = ui.ctx().content_rect().width();
+    let width = width.min((screen - 2.0 * MARGIN as f32).max(200.0));
     ui.set_width(width);
     ui.horizontal(|ui| {
         if let Some(icon) = icon {
@@ -137,6 +142,13 @@ pub fn footer_rule(ui: &mut Ui, t: &Theme) {
     let edge = (r.left() - MARGIN as f32)..=(r.right() + MARGIN as f32);
     ui.painter().hline(edge, r.center().y, egui::Stroke::new(1.0, t.border));
     ui.add_space(14.0);
+}
+
+/// The height a dialog's scrolling body may take: the screen less `reserve`
+/// for its title, tabs, buttons and margins. Keeps a dialog inside a phone's
+/// screen instead of pushing its top or its buttons past the edges.
+pub fn body_height(ctx: &egui::Context, reserve: f32) -> f32 {
+    (ctx.content_rect().height() - reserve).max(120.0)
 }
 
 /// A dialog's padding.
@@ -322,18 +334,22 @@ fn save_template(
     let mut done = Done::Keep;
     if frame(ui, t, title, 380.0, |ui| {
         if kind == TemplateKind::Indicators && !app.chart.studies.is_empty() {
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
-                for s in &app.chart.studies {
-                    let name = s.meta().short;
-                    egui::Frame::new()
-                        .fill(t.hover)
-                        .corner_radius(CornerRadius::same(6))
-                        .inner_margin(Margin::symmetric(8, 3))
-                        .show(ui, |ui| {
-                            ui.label(egui::RichText::new(name).font(theme::medium(12.0)).color(t.text2));
-                        });
-                }
+            // A long list of indicators scrolls on a short screen.
+            let h = body_height(ui.ctx(), 300.0).min(160.0);
+            egui::ScrollArea::vertical().max_height(h).show(ui, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
+                    for s in &app.chart.studies {
+                        let name = s.meta().short;
+                        egui::Frame::new()
+                            .fill(t.hover)
+                            .corner_radius(CornerRadius::same(6))
+                            .inner_margin(Margin::symmetric(8, 3))
+                            .show(ui, |ui| {
+                                ui.label(egui::RichText::new(name).font(theme::medium(12.0)).color(t.text2));
+                            });
+                    }
+                });
             });
         }
         ui.add_space(10.0);
@@ -486,21 +502,28 @@ pub fn section(ui: &mut Ui, t: &Theme, title: &str) {
 fn python_notice(ui: &mut Ui, t: &Theme) -> Done {
     let mut done = Done::Keep;
     if frame(ui, t, tr("Python scripts run on your computer"), 420.0, |ui| {
-        ui.label(
-            egui::RichText::new(tr(
-                "A Python script runs in your own system's Python. Based on the code, it can read and \
+        // The notice is long once it wraps on a phone; it scrolls.
+        let h = body_height(ui.ctx(), 200.0);
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, true])
+            .max_height(h)
+            .show(ui, |ui| {
+                ui.label(
+                    egui::RichText::new(tr(
+                        "A Python script runs in your own system's Python. Based on the code, it can read and \
                  change your files and go online, and that includes code an agent writes for you. Only \
                  run the ones you trust.",
-            ))
-            .color(t.text2),
-        );
-        ui.add_space(4.0);
-        ui.label(
-            egui::RichText::new(tr(
-                "Pine, Luau and JavaScript scripts stay sealed inside Opentern. They are safer alternatives.",
-            ))
-            .color(t.text2),
-        );
+                    ))
+                    .color(t.text2),
+                );
+                ui.add_space(4.0);
+                ui.label(
+                    egui::RichText::new(tr(
+                        "Pine, Luau and JavaScript scripts stay sealed inside Opentern. They are safer alternatives.",
+                    ))
+                    .color(t.text2),
+                );
+            });
         ui.add_space(16.0);
         // A fixed-size row: a bare right-to-left layout takes the whole
         // modal's height.

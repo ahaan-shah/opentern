@@ -3,7 +3,7 @@
 //! and (for coins) spot or perpetual, as TradingView's are. The filter is
 //! kept between searches. Enter picks the highlighted one.
 
-use super::{Done, frame};
+use super::{Done, body_height, frame};
 use crate::app::App;
 use crate::i18n::{nt, tr, trf};
 use crate::motion;
@@ -621,7 +621,7 @@ impl SymbolSearch {
             // A fixed height: the dialog doesn't jump as results come and go, and
             // a short list is never clipped by last frame's size. Tags take
             // their room from the list, so the dialog keeps its size.
-            let list_h = (380.0 - tags_h).max(200.0);
+            let list_h = (body_height(ui.ctx(), 330.0) - tags_h).clamp(160.0, 380.0);
             egui::ScrollArea::vertical()
                 .auto_shrink([false; 2])
                 .min_scrolled_height(list_h)
@@ -850,7 +850,8 @@ impl SymbolSearch {
                         ui.spacing_mut().item_spacing.y = 0.0;
                         // A box's edge shows on the menu's surface.
                         ui.visuals_mut().widgets.inactive.bg_stroke = egui::Stroke::new(1.0, t.text3);
-                        egui::ScrollArea::vertical().max_height(340.0).show(ui, |ui| {
+                        let menu_h = body_height(ui.ctx(), 200.0).min(340.0);
+                        egui::ScrollArea::vertical().max_height(menu_h).show(ui, |ui| {
                             let none = this.filter.exchanges.is_empty();
                             if crate::widgets::menu_item(ui, t, None, all_ex, "", none).clicked() {
                                 this.filter.exchanges.clear();
