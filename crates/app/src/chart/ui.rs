@@ -4389,15 +4389,12 @@ fn legend(
                 None => pos,
             };
             // On a pane too narrow for the whole title, the exchange goes.
-            let full = format!(
-                "{} · {} · {}",
-                chart.symbol.ticker(),
-                chart.tf.label(),
-                chart.symbol.exchange()
-            );
+            // `head` also places the interval's button.
+            let head = format!("{} · ", chart.symbol.ticker());
+            let full = format!("{head}{} · {}", chart.tf.label(), chart.symbol.exchange());
             let room = g.rect.right() - 6.0 - tpos.x;
             let title = if painter.layout_no_wrap(full.clone(), bold.clone(), pal.text).size().x + 24.0 > room {
-                format!("{} · {}", chart.symbol.ticker(), chart.tf.label())
+                format!("{head}{}", chart.tf.label())
             } else {
                 full
             };
@@ -4408,7 +4405,7 @@ fn legend(
             let r = painter.text(tpos, Align2::LEFT_TOP, &title, bold.clone(), pal.text);
             // The interval opens the intervals menu, so a chart with no top
             // bar of its own (in its own window) can change it too.
-            let before = painter.layout_no_wrap(format!("{} · ", chart.symbol.ticker()), bold.clone(), pal.text);
+            let before = painter.layout_no_wrap(head, bold.clone(), pal.text);
             let tf_galley = painter.layout_no_wrap(chart.tf.label(), bold.clone(), pal.text);
             let tf_rect =
                 Rect::from_min_size(tpos + vec2(before.size().x, 0.0), tf_galley.size()).expand2(vec2(4.0, 1.0));
