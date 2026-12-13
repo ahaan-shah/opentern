@@ -1237,6 +1237,74 @@ mod tests {
         assert_eq!(again.app.panics, 0);
     }
 
+    /// A smaller grid hides its extra charts; a bigger one shows them again
+    /// as they were left, instead of copying the active chart over them.
+    #[test]
+    fn a_smaller_grid_hides_charts_without_losing_them() {
+        use crate::multi::Grid;
+        let mut d = Driver::new("grid-hide");
+        d.app.set_grid(Grid::Four);
+        d.wait(|a| a.slots.iter().flatten().all(|s| !s.chart.bars.is_empty()));
+        let ema = opentern_series::builtins::by_id("ema").unwrap();
+        let eth = opentern_core::starter_watchlist().remove(1);
+        let btc = opentern_core::starter_watchlist().remove(2);
+        d.app.with_slot(1, |a| {
+            a.open_symbol(eth.clone());
+            a.add_study(ema);
+        });
+        d.app.with_slot(2, |a| a.open_symbol(btc.clone()));
+        d.wait(|a| a.slots.iter().flatten().all(|s| !s.chart.bars.is_empty()));
+        // Down to two charts, then back to four.
+        d.app.set_grid(Grid::TwoCols);
+        assert_eq!(d.app.chart_count(), 2);
+        d.app.set_grid(Grid::Four);
+        d.wait(|a| a.slots.iter().flatten().all(|s| !s.chart.bars.is_empty()));
+        let (sym, ema_kept) = d
+            .app
+            .with_slot(1, |a| {
+                let ema = a.chart.studies.iter().any(|s| s.meta().id == "ema");
+                (a.chart.symbol.id.clone(), ema)
+            })
+            .unwrap();
+        assert_eq!(sym, eth.id, "chart 1 comes back as it was left");
+        assert!(ema_kept, "and keeps its indicator");
+        assert_eq!(
+            d.app.with_slot(2, |a| a.chart.symbol.id.clone()).unwrap(),
+            btc.id,
+            "chart 2 too"
+        );
+    }
+
+    /// Sync reaches the charts on screen, not the ones a smaller grid hides.
+    #[test]
+    fn sync_skips_the_charts_a_smaller_grid_hides() {
+        use crate::multi::Grid;
+        let mut d = Driver::new("grid-sync-hidden");
+        d.app.set_grid(Grid::Four);
+        d.wait(|a| a.slots.iter().flatten().all(|s| !s.chart.bars.is_empty()));
+        let other = opentern_core::starter_watchlist().remove(1);
+        d.app.with_slot(2, |a| a.open_symbol(other.clone()));
+        d.wait(|a| a.slots[2].as_ref().is_some_and(|s| !s.chart.bars.is_empty()));
+        // Charts 2 and 3 are hidden; a synced symbol change must not touch
+        // what the hidden one keeps.
+        d.app.set_grid(Grid::TwoCols);
+        d.app.multi.sync.symbol = true;
+        let third = opentern_core::starter_watchlist().remove(2);
+        d.app.open_symbol_synced(third.clone());
+        let hidden = d
+            .app
+            .multi
+            .dormant
+            .get(2)
+            .and_then(|d| d.as_ref())
+            .map(|s| s.symbol.id.clone());
+        assert_eq!(hidden.as_deref(), Some(other.id.as_str()), "the hidden chart isn't synced");
+        // Shown again, it still has its own market.
+        d.app.set_grid(Grid::Four);
+        d.wait(|a| a.slots.iter().flatten().all(|s| !s.chart.bars.is_empty()));
+        assert_eq!(d.app.with_slot(2, |a| a.chart.symbol.id.clone()).unwrap(), other.id);
+    }
+
     #[test]
     fn one_price_per_symbol_across_map_and_hotlist() {
         use opentern_data::feeds::HotRow;

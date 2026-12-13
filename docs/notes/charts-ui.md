@@ -301,7 +301,11 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   the first style swaps the icon button for the caret, which would otherwise close it. It closes
   only on a pick or a click outside.
 - **Multi-chart** (`multi.rs`): 15 grids for 1–8 charts; sync symbol, interval,
-  crosshair (default on), time, date range. **The active chart lives in
+  crosshair (default on), time, date range. **A smaller grid hides its extra charts**:
+  their state (symbol, interval, indicators, panes, style, view) waits in `Multi::dormant`,
+  data and scripts stopped; a bigger grid brings each back as it was left, and only cells
+  that were never shown copy the active chart. Sync reaches the cells on screen only.
+  **The active chart lives in
   `App::chart`; the others in `App::slots`, swapped into place by `with_slot`**
   (panic-safe), so every "the chart" code path works per chart. Each slot has its own
   `ChartUi`, scripts and strategy runs; inactive charts poll scripts, strategies and

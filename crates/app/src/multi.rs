@@ -400,11 +400,30 @@ pub struct Multi {
     synced: Vec<usize>,
     /// Bumped on grid and sync changes (they're saved with the layout).
     pub changed: u64,
+    /// Charts a smaller grid hides, by cell: their state only (no bars, no
+    /// scripts), so a bigger grid shows them again as they were left
+    /// instead of copying the active chart over them.
+    pub(crate) dormant: Vec<Option<ChartState>>,
     /// Charts in their own windows (`App::slots` after the grid's).
     pub windows: Vec<ChartWindow>,
     /// The window (or `ROOT`) that menus and dialogs show in: where the
     /// last one was opened.
     pub overlay_in: egui::ViewportId,
+}
+
+impl Multi {
+    /// Keeps cell `i`'s state, for a bigger grid to show it again.
+    pub(crate) fn keep(&mut self, i: usize, state: ChartState) {
+        if self.dormant.len() <= i {
+            self.dormant.resize(i + 1, None);
+        }
+        self.dormant[i] = Some(state);
+    }
+
+    /// Takes what cell `i` kept, if anything.
+    pub(crate) fn take_kept(&mut self, i: usize) -> Option<ChartState> {
+        self.dormant.get_mut(i).and_then(Option::take)
+    }
 }
 
 impl App {
@@ -446,9 +465,10 @@ impl App {
         self.slots.len().max(1)
     }
 
-    /// The charts in the main window's grid (`slots[..grid_count()]`).
+    /// The charts in the main window's grid: the grid's count. A layout
+    /// remembers more cells than it shows (a smaller grid hides the rest).
     pub fn grid_count(&self) -> usize {
-        self.slots.len().saturating_sub(self.multi.windows.len()).max(1)
+        self.multi.grid.count().max(1)
     }
 
     /// Whether the active chart is one in its own window.
@@ -547,7 +567,18 @@ impl App {
             }
         };
         let grid = self.grid_count();
-        let charts = (0..grid).filter_map(state).collect();
+        let mut charts: Vec<ChartState> = (0..grid).filter_map(state).collect();
+        // Cells a smaller grid hides keep their place after the shown ones,
+        // so a bigger grid brings each back where it was.
+        for (i, kept) in self.multi.dormant.iter().enumerate() {
+            if i >= grid && i >= charts.len() && let Some(s) = kept {
+                while charts.len() < i {
+                    let first = charts[0].clone();
+                    charts.push(first);
+                }
+                charts.push(s.clone());
+            }
+        }
         let windows = self
             .multi
             .windows
@@ -597,8 +628,12 @@ impl App {
             let c = charts[0].clone();
             charts.push(c);
         }
-        charts.truncate(n);
         let active = l.active.min(n - 1);
+        // Cells this layout keeps beyond the grid it shows: a bigger grid
+        // brings each back where it was, not copying the active chart.
+        let mut dormant: Vec<Option<ChartState>> = vec![None; n];
+        dormant.extend(charts.split_off(n).into_iter().map(Some));
+        self.multi.dormant = dormant;
         self.multi.grid = l.grid;
         self.multi.sync = l.sync;
         self.multi.cells = l.cells.filter(|c| cells_fit(c, n));
@@ -638,33 +673,47 @@ impl App {
         self.multi.changed += 1;
     }
 
-    /// Changes the grid: new cells copy the active chart, extra charts close.
+    /// Changes the grid. A smaller one hides its extra charts (state kept,
+    /// data and scripts stopped); a bigger one shows them again as they
+    /// were, and only cells that were never shown copy the active chart.
     pub fn set_grid(&mut self, g: Grid) {
-        if g == self.multi.grid && self.grid_count() == g.count() {
+        if g == self.multi.grid {
             return;
         }
         let n = g.count();
         if self.slots.is_empty() {
             self.slots = vec![None];
         }
-        if self.active >= n.min(self.grid_count()) {
+        let was = self.grid_count();
+        // A chart about to be hidden (or a window's, whose slot the grid
+        // reorders) can't stay the active one.
+        if self.active >= n.min(was) {
             self.activate(0);
         }
         // The windows' charts stay as they are, after the grid's.
-        let windows = self.slots.split_off(self.grid_count());
-        // Close charts that no longer fit.
+        let windows = self.slots.split_off(was);
+        // Hide charts that no longer fit: their state (with the view as it
+        // is now, before the bars go) waits for a bigger grid.
         while self.slots.len() > n {
             let i = self.slots.len() - 1;
-            self.with_slot(i, |a| {
+            let kept = self.with_slot(i, |a| {
+                let state = a.chart.state();
                 a.save_drawings_now();
                 a.close_chart_data();
+                state
             });
+            if let Some(state) = kept {
+                self.multi.keep(i, state);
+            }
             self.slots.pop();
         }
         while self.slots.len() < n {
-            let chart = Chart::from_state(0, self.chart.state());
-            self.slots.push(Some(Slot::new(chart)));
-            let i = self.slots.len() - 1;
+            let i = self.slots.len();
+            let state = self
+                .multi
+                .take_kept(i)
+                .unwrap_or_else(|| self.chart.state());
+            self.slots.push(Some(Slot::new(Chart::from_state(0, state))));
             self.with_slot(i, |a| {
                 a.reload_drawings();
                 a.open_chart_data();
