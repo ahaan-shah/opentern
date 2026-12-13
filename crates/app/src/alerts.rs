@@ -792,14 +792,14 @@ fn moved(dir: opentern_engine::alerts::Dir, pct: f64, bars: u32) -> String {
     }
 }
 
-/// What an alert is called where it's listed: the first line of its
-/// message, else its name (the agent's alerts have one).
 /// A study's or a script's interval, which changes what it sees: shown
 /// with the alert.
 fn interval(a: &Alert) -> Option<&str> {
     matches!(a.condition, Condition::Plot { .. } | Condition::Script { .. }).then_some(a.tf.as_str())
 }
 
+/// What an alert is called where it's listed: the first line of its
+/// message, else its name (the agent's alerts have one).
 fn title(a: &Alert) -> Option<&str> {
     let message = a.message.lines().map(str::trim).find(|l| !l.is_empty());
     message.or(Some(a.name.trim()).filter(|n| !n.is_empty()))
