@@ -950,6 +950,19 @@ pub fn show(
             geos[0].y,
             geos[0].rect,
         );
+    // Holding the chart is a pan about to happen: a grabbing hand, as
+    // TradingView's, until it's let go.
+    if interactive
+        && tools.tool == super::draw::Tool::Cross
+        && plot_resp.is_pointer_button_down_on()
+        && !markers_used
+        && !drawing_used
+        && !paper_used
+        && !alert_used
+        && !plus_used
+    {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+    }
     if (tools.tool.is_drawing() || tools.tool == super::draw::Tool::Measure) && interactive {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
     }

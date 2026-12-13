@@ -310,20 +310,35 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   the first style swaps the icon button for the caret, which would otherwise close it. It closes
   only on a pick or a click outside.
 - **Multi-chart** (`multi.rs`): 15 grids for 1–8 charts; sync symbol, interval,
-  crosshair (default on), time, date range. **The active chart lives in
+  crosshair (default on), time, date range. **A smaller grid hides its extra charts**:
+  their state (symbol, interval, indicators, panes, style, view) waits in `Multi::dormant`,
+  data and scripts stopped; a bigger grid brings each back as it was left, and only cells
+  that were never shown start as the layout menu's **NEW CHARTS** says: `NewChart`
+  (`Arrangement::new_chart`, default `CopyActive`) — the active chart whole, or its
+  symbol and interval with nothing on it (`Blank`). Blank cells take the workspace's
+  look (the active chart's style and EXT: a chart's Settings changes its whole
+  workspace), not the app's; a chart opened in its own window follows the same
+  choice. Sync reaches the cells on screen only. "Apply to all charts", in
+  Settings → Chart (`style_everywhere`, `ext_everywhere`) or a chart's Settings
+  (`style_in_workspace`, `ext_in_workspace`), reaches the hidden
+  cells too, whose state is all they have.
+  **The active chart lives in
   `App::chart`; the others in `App::slots`, swapped into place by `with_slot`**
   (panic-safe), so every "the chart" code path works per chart. Each slot has its own
   `ChartUi`, scripts and strategy runs; inactive charts poll scripts, strategies and
   paper lines each frame. Pressing a cell activates it. Layout JSON is now
-  `LayoutState { grid, sync, active, cells, charts }` (old single-chart JSON still loads).
+  `LayoutState { grid, sync, active, cells, charts, windows }` (old single-chart JSON still loads).
   `cells` are dragged sizes (unit rects; `None` = the grid's own; checked by
   `cells_fit`): `dividers` finds the edges, `move_divider` moves every cell edge at
   that position (so the grid stays tiled) down to `MIN_W`×`MIN_H` per chart; edges
   are interacted after the charts (they win the press) and a press on one doesn't
-  activate a chart. `Multi::maximized` (Alt+Enter, not saved) paints one chart in
+  activate a chart. `Multi::maximized` (Alt+Enter, not saved, and the button at
+  the chart's top right while the pointer is on it: `max_button` steps aside from
+  the favourite drawings bar) paints one chart in
   the whole area and follows the Alt+arrows (`step_chart` → `neighbour`: the
   nearest chart that way, in line first, wrapping round; all four directions,
-  `keys::Action::CHARTS`). Time and date-range sync (`sync_views`): a chart
+  `keys::Action::CHARTS`). Holding the chart to pan shows a grabbing hand
+  (`chart/ui.rs`). Time and date-range sync (`sync_views`): a chart
   leads only when its own view moves (`Multi::seen`; the one under the pointer
   first, then the active one), so pointing at a chart moves nothing and a
   coarser chart's times never feed back into a finer one (PR #82's report). A

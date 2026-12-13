@@ -928,6 +928,9 @@ msgstr ""
 msgid "Black Consciousness Day"
 msgstr ""
 
+msgid "Blank chart"
+msgstr ""
+
 msgid "Blue"
 msgstr ""
 
@@ -1634,6 +1637,9 @@ msgid "Copy stop loss"
 msgstr ""
 
 msgid "Copy take profit"
+msgstr ""
+
+msgid "Copy this chart"
 msgstr ""
 
 msgid "Corpus Christi"
@@ -4153,6 +4159,9 @@ msgid "My plan includes SIP"
 msgstr ""
 
 msgid "My scripts"
+msgstr ""
+
+msgid "NEW CHARTS"
 msgstr ""
 
 msgid "NEW SCRIPT HERE"

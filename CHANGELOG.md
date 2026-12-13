@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### New
+- **A smaller grid no longer loses its charts.** Shrinking the layout hides the extra charts and keeps them as you left them (symbol, interval, indicators, panes, look, view); growing it again brings each back instead of copying the active chart over all of them. The hidden charts are saved with the layout. Thanks to the author of pull request #95.
+- **New charts start as you choose.** The layout menu's NEW CHARTS picks whether a cell that was never shown, or a chart opened in its own window, starts as a copy of the active chart or as its symbol and interval with nothing on it. A blank one takes its workspace's look. Apply to all charts, in Settings → Chart or in a chart's Settings, now reaches the charts a smaller grid hides too.
+- **A maximize button sits on the chart itself:** the chart's top right corner, while the pointer is on it, shows that chart alone and brings the layout back (Alt+Enter still works). Holding the chart to pan shows a grabbing hand, as on TradingView.
+
 ### Changed
 - **Settings → Chart is the look for charts across the app.** Every new workspace starts with it, whether or not it's saved as a template, and with Apply to all charts on, every chart in every workspace takes it. It no longer copies the chart you're on, so a chart type picked in the top bar can't sneak into new workspaces any more.
 - **A chart's Settings (right-click) changes just its workspace.** With Apply to all charts in current workspace on, every chart in that workspace's grid takes the look; with it off, only that chart does. Apply defaults there goes back to the look from Settings → Chart.

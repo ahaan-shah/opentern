@@ -928,6 +928,9 @@ msgstr "Bitfinex के पास {0} बार नहीं हैं"
 msgid "Black Consciousness Day"
 msgstr "अश्वेत चेतना दिवस"
 
+msgid "Blank chart"
+msgstr "खाली चार्ट"
+
 msgid "Blue"
 msgstr "नीला"
 
@@ -1635,6 +1638,9 @@ msgstr "स्टॉप लॉस कॉपी करें"
 
 msgid "Copy take profit"
 msgstr "टेक प्रॉफ़िट कॉपी करें"
+
+msgid "Copy this chart"
+msgstr "यह चार्ट कॉपी करें"
 
 msgid "Corpus Christi"
 msgstr "कॉर्पस क्रिस्टी"
@@ -4154,6 +4160,9 @@ msgstr "मेरे प्लान में SIP है"
 
 msgid "My scripts"
 msgstr "मेरी स्क्रिप्ट"
+
+msgid "NEW CHARTS"
+msgstr "नए चार्ट"
 
 msgid "NEW SCRIPT HERE"
 msgstr "यहाँ नई स्क्रिप्ट"

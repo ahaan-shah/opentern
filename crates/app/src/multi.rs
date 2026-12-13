@@ -272,6 +272,17 @@ impl Default for Sync {
     }
 }
 
+/// What a cell that was never shown starts with: the layout menu's
+/// "New charts".
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum NewChart {
+    /// The active chart whole: symbol, interval, indicators, panes, look.
+    #[default]
+    CopyActive,
+    /// Its symbol and interval, with nothing on it.
+    Blank,
+}
+
 /// A saved layout: the grid and every chart in it.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct LayoutState {
@@ -400,11 +411,36 @@ pub struct Multi {
     synced: Vec<usize>,
     /// Bumped on grid and sync changes (they're saved with the layout).
     pub changed: u64,
+    /// Charts a smaller grid hides, by cell: their state only (no bars, no
+    /// scripts), so a bigger grid shows them again as they were left
+    /// instead of copying the active chart over them.
+    pub(crate) dormant: Vec<Option<ChartState>>,
     /// Charts in their own windows (`App::slots` after the grid's).
     pub windows: Vec<ChartWindow>,
     /// The window (or `ROOT`) that menus and dialogs show in: where the
     /// last one was opened.
     pub overlay_in: egui::ViewportId,
+}
+
+impl Multi {
+    /// Keeps cell `i`'s state, for a bigger grid to show it again.
+    pub(crate) fn keep(&mut self, i: usize, state: ChartState) {
+        if self.dormant.len() <= i {
+            self.dormant.resize(i + 1, None);
+        }
+        self.dormant[i] = Some(state);
+    }
+
+    /// Takes what cell `i` kept, if anything.
+    pub(crate) fn take_kept(&mut self, i: usize) -> Option<ChartState> {
+        self.dormant.get_mut(i).and_then(Option::take)
+    }
+
+    /// The charts a smaller grid hides, by cell: their state is all there
+    /// is of them, so "every chart" work has to reach them too.
+    pub(crate) fn hidden(&mut self) -> impl Iterator<Item = &mut ChartState> {
+        self.dormant.iter_mut().flatten()
+    }
 }
 
 impl App {
@@ -446,9 +482,10 @@ impl App {
         self.slots.len().max(1)
     }
 
-    /// The charts in the main window's grid (`slots[..grid_count()]`).
+    /// The charts in the main window's grid: the grid's count. A layout
+    /// remembers more cells than it shows (a smaller grid hides the rest).
     pub fn grid_count(&self) -> usize {
-        self.slots.len().saturating_sub(self.multi.windows.len()).max(1)
+        self.multi.grid.count().max(1)
     }
 
     /// Whether the active chart is one in its own window.
@@ -547,7 +584,21 @@ impl App {
             }
         };
         let grid = self.grid_count();
-        let charts = (0..grid).filter_map(state).collect();
+        let mut charts: Vec<ChartState> = (0..grid).filter_map(state).collect();
+        // Cells a smaller grid hides keep their place after the shown ones,
+        // so a bigger grid brings each back where it was.
+        for (i, kept) in self.multi.dormant.iter().enumerate() {
+            if i >= grid
+                && i >= charts.len()
+                && let Some(s) = kept
+            {
+                while charts.len() < i {
+                    let first = charts[0].clone();
+                    charts.push(first);
+                }
+                charts.push(s.clone());
+            }
+        }
         let windows = self
             .multi
             .windows
@@ -597,8 +648,12 @@ impl App {
             let c = charts[0].clone();
             charts.push(c);
         }
-        charts.truncate(n);
         let active = l.active.min(n - 1);
+        // Cells this layout keeps beyond the grid it shows: a bigger grid
+        // brings each back where it was, not copying the active chart.
+        let mut dormant: Vec<Option<ChartState>> = vec![None; n];
+        dormant.extend(charts.split_off(n).into_iter().map(Some));
+        self.multi.dormant = dormant;
         self.multi.grid = l.grid;
         self.multi.sync = l.sync;
         self.multi.cells = l.cells.filter(|c| cells_fit(c, n));
@@ -638,33 +693,65 @@ impl App {
         self.multi.changed += 1;
     }
 
-    /// Changes the grid: new cells copy the active chart, extra charts close.
+    /// The chart a cell that was never shown starts with (the layout menu's
+    /// "New charts"): the active one whole, or its symbol and interval with
+    /// nothing on it, in the workspace's look (the active chart's: a
+    /// chart's Settings changes its whole workspace).
+    pub(crate) fn new_chart(&mut self) -> Chart {
+        if self.layout.new_chart == NewChart::CopyActive {
+            return Chart::from_state(0, self.chart.state());
+        }
+        let mut c = Chart::new(0, self.chart.symbol.clone(), self.chart.tf);
+        c.style = self.chart.style.clone();
+        c.style_own = self.chart.style_own;
+        c.style_given = self.chart.style_given.clone();
+        c.ext = self.chart.ext;
+        c.apply_timezone();
+        c
+    }
+
+    /// Changes the grid. A smaller one hides its extra charts (state kept,
+    /// data and scripts stopped); a bigger one shows them again as they
+    /// were, and only cells that were never shown start as "New charts"
+    /// says.
     pub fn set_grid(&mut self, g: Grid) {
-        if g == self.multi.grid && self.grid_count() == g.count() {
+        if g == self.multi.grid {
             return;
         }
         let n = g.count();
         if self.slots.is_empty() {
             self.slots = vec![None];
         }
-        if self.active >= n.min(self.grid_count()) {
+        let was = self.grid_count();
+        // A chart about to be hidden (or a window's, whose slot the grid
+        // reorders) can't stay the active one.
+        if self.active >= n.min(was) {
             self.activate(0);
         }
         // The windows' charts stay as they are, after the grid's.
-        let windows = self.slots.split_off(self.grid_count());
-        // Close charts that no longer fit.
+        let windows = self.slots.split_off(was);
+        // Hide charts that no longer fit: their state (with the view as it
+        // is now, before the bars go) waits for a bigger grid.
         while self.slots.len() > n {
             let i = self.slots.len() - 1;
-            self.with_slot(i, |a| {
+            let kept = self.with_slot(i, |a| {
+                let state = a.chart.state();
                 a.save_drawings_now();
                 a.close_chart_data();
+                state
             });
+            if let Some(state) = kept {
+                self.multi.keep(i, state);
+            }
             self.slots.pop();
         }
         while self.slots.len() < n {
-            let chart = Chart::from_state(0, self.chart.state());
+            let i = self.slots.len();
+            let chart = match self.multi.take_kept(i) {
+                Some(state) => Chart::from_state(0, state),
+                None => self.new_chart(),
+            };
             self.slots.push(Some(Slot::new(chart)));
-            let i = self.slots.len() - 1;
             self.with_slot(i, |a| {
                 a.reload_drawings();
                 a.open_chart_data();
@@ -911,6 +998,43 @@ impl App {
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
         child.set_clip_rect(rect.intersect(ui.clip_rect()));
         self.chart_area_in(&mut child, t);
+        self.max_button(&mut child, t, rect);
+    }
+
+    /// The chart's own maximize button, at its top right (as on TradingView):
+    /// there while the pointer is on the chart, and while one fills the area.
+    fn max_button(&mut self, ui: &mut Ui, t: &Theme, cell: Rect) {
+        let plot = self.chart_ui.main_rect;
+        if self.grid_count() <= 1 || !plot.is_positive() || self.modal.is_some() {
+            return;
+        }
+        let alone = self.multi.maximized.is_some();
+        let hovered = ui.ctx().pointer_hover_pos().is_some_and(|p| cell.contains(p));
+        if !alone && !hovered {
+            return;
+        }
+        let mut r = Rect::from_min_size(pos2(plot.right() - 30.0, cell.top() + 6.0), vec2(24.0, 24.0));
+        // The favourite drawings bar takes that corner too: step aside.
+        let bar = self.favbar.at.bar;
+        if bar.is_positive() && r.intersects(bar) {
+            r = if bar.width() >= bar.height() {
+                r.translate(vec2(0.0, bar.bottom() + 6.0 - r.top()))
+            } else {
+                r.translate(vec2(bar.left() - 6.0 - r.right(), 0.0))
+            };
+        }
+        if !cell.contains_rect(r) {
+            return;
+        }
+        let (icon, tip) = if alone {
+            (ph::ARROWS_IN, tr("Show all charts"))
+        } else {
+            (ph::ARROWS_OUT, tr("Maximize this chart"))
+        };
+        let resp = ui.interact(r, egui::Id::new(("chart-maximize", self.chart.id)), Sense::click());
+        if crate::widgets::tool_button_look(ui, t, resp, icon, tip, false).clicked() {
+            self.toggle_maximized();
+        }
     }
 
     /// Time and date-range sync. A chart leads when its own view moves
@@ -1095,6 +1219,21 @@ impl App {
                 let tf = self.chart.tf;
                 self.set_interval_synced(tf);
             }
+        }
+        crate::widgets::menu_rule(ui, t);
+        crate::widgets::menu_heading(ui, t, tr("NEW CHARTS"));
+        let mut choice = self.layout.new_chart;
+        for (mode, label) in [
+            (NewChart::CopyActive, tr("Copy this chart")),
+            (NewChart::Blank, tr("Blank chart")),
+        ] {
+            if crate::widgets::menu_item(ui, t, None, label, "", choice == mode).clicked() {
+                choice = mode;
+            }
+        }
+        if choice != self.layout.new_chart {
+            self.layout.new_chart = choice;
+            self.multi.changed += 1;
         }
         let _ = ph::LAYOUT;
     }

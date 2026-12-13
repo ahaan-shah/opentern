@@ -162,6 +162,9 @@ pub struct Arrangement {
     pub fav_toolbar_at: Option<[f32; 2]>,
     /// Folded down to its handle.
     pub fav_toolbar_collapsed: bool,
+    /// What a cell that was never shown, or a chart in its own window,
+    /// starts with (the layout menu's "New charts").
+    pub new_chart: crate::multi::NewChart,
 }
 
 /// A tab that's gone (the Alerts log, now in the Alerts panel) reads as
@@ -198,6 +201,7 @@ impl Default for Arrangement {
             fav_toolbar_vertical: false,
             fav_toolbar_at: None,
             fav_toolbar_collapsed: false,
+            new_chart: crate::multi::NewChart::default(),
         }
     }
 }

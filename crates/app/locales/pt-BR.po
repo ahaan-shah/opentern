@@ -928,6 +928,9 @@ msgstr "Bitfinex não tem barras de {0}"
 msgid "Black Consciousness Day"
 msgstr "Dia da Consciência Negra"
 
+msgid "Blank chart"
+msgstr "Gráfico em branco"
+
 msgid "Blue"
 msgstr "Azul"
 
@@ -1635,6 +1638,9 @@ msgstr "Copiar stop loss"
 
 msgid "Copy take profit"
 msgstr "Copiar realizar lucro"
+
+msgid "Copy this chart"
+msgstr "Copiar este gráfico"
 
 msgid "Corpus Christi"
 msgstr "Corpus Christi"
@@ -4154,6 +4160,9 @@ msgstr "Meu plano inclui SIP"
 
 msgid "My scripts"
 msgstr "Meus scripts"
+
+msgid "NEW CHARTS"
+msgstr "NOVOS GRÁFICOS"
 
 msgid "NEW SCRIPT HERE"
 msgstr "NOVO SCRIPT AQUI"

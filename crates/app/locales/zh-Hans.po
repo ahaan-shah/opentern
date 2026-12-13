@@ -928,6 +928,9 @@ msgstr "Bitfinex 没有 {0} K 线"
 msgid "Black Consciousness Day"
 msgstr "黑人觉醒日"
 
+msgid "Blank chart"
+msgstr "空白图表"
+
 msgid "Blue"
 msgstr "蓝色"
 
@@ -1635,6 +1638,9 @@ msgstr "复制止损价"
 
 msgid "Copy take profit"
 msgstr "复制止盈价"
+
+msgid "Copy this chart"
+msgstr "复制此图表"
 
 msgid "Corpus Christi"
 msgstr "基督圣体节"
@@ -4154,6 +4160,9 @@ msgstr "我的套餐包含 SIP"
 
 msgid "My scripts"
 msgstr "我的脚本"
+
+msgid "NEW CHARTS"
+msgstr "新图表"
 
 msgid "NEW SCRIPT HERE"
 msgstr "在此新建脚本"

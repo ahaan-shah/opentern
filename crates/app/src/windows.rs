@@ -27,10 +27,10 @@ pub(crate) fn window_icon() -> std::sync::Arc<egui::IconData> {
 }
 
 impl App {
-    /// Opens a copy of the active chart (symbol, interval, indicators,
-    /// look) in a new window.
+    /// Opens a chart in a new window: as the layout's "New charts" says
+    /// (the active one whole, unless it's set to a blank one).
     pub(crate) fn open_chart_window(&mut self) {
-        let chart = crate::chart::Chart::from_state(0, self.chart.state());
+        let chart = self.new_chart();
         self.slots.push(Some(Slot::new(chart)));
         self.multi.windows.push(ChartWindow {
             key: crate::chart::new_session_id(),
