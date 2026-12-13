@@ -387,9 +387,6 @@ msgstr "Аделаида"
 msgid "Adjust prices for dividends"
 msgstr "Корректировать цены на дивиденды"
 
-msgid "After"
-msgstr "После"
-
 msgid "After drawing"
 msgstr "После рисования"
 
@@ -490,6 +487,9 @@ msgstr "У Alpaca нет баров {0}"
 
 msgid "Alpaca · US stocks"
 msgstr "Alpaca · акции США"
+
+msgid "Also change the charts already open, in every workspace"
+msgstr "Изменить и уже открытые графики, во всех рабочих областях"
 
 msgid "Also used by {0}"
 msgstr "Также используется: {0}"
@@ -601,6 +601,9 @@ msgstr "Применить умолчания"
 
 msgid "Apply to all charts"
 msgstr "Применить ко всем графикам"
+
+msgid "Apply to all charts in current workspace"
+msgstr "Применить ко всем графикам текущей рабочей области"
 
 msgid "Apr"
 msgstr "апр."
@@ -925,6 +928,9 @@ msgstr "У Bitfinex нет баров {0}"
 msgid "Black Consciousness Day"
 msgstr "День чёрного самосознания"
 
+msgid "Blank chart"
+msgstr "Пустой график"
+
 msgid "Blue"
 msgstr "Синий"
 
@@ -1042,9 +1048,6 @@ msgstr "Доходность «купить и держать»"
 
 msgid "Buy order filled."
 msgstr "Заявка на покупку исполнена."
-
-msgid "By %"
-msgstr "На %"
 
 #, message
 msgid "Bybit has no {0} bars"
@@ -1635,6 +1638,9 @@ msgstr "Копировать стоп-лосс"
 
 msgid "Copy take profit"
 msgstr "Копировать тейк-профит"
+
+msgid "Copy this chart"
+msgstr "Копировать этот график"
 
 msgid "Corpus Christi"
 msgstr "Праздник Тела Христова"
@@ -2419,9 +2425,6 @@ msgstr "Нулевые сделки"
 
 msgid "Every chart at once. Click one to open it"
 msgstr "Все графики сразу. Нажмите на один, чтобы открыть его"
-
-msgid "Every chart in this layout, in all its workspaces"
-msgstr "Все графики этого макета во всех его рабочих областях"
 
 msgid "Every combination"
 msgstr "Все комбинации"
@@ -3931,9 +3934,6 @@ msgstr "Меню, диалоги и подсветка плавно появля
 msgid "Merge"
 msgstr "Объединить"
 
-msgid "Message"
-msgstr "Сообщение"
-
 msgid "Method"
 msgstr "Метод"
 
@@ -4160,6 +4160,9 @@ msgstr "Мой тариф включает SIP"
 
 msgid "My scripts"
 msgstr "Мои скрипты"
+
+msgid "NEW CHARTS"
+msgstr "НОВЫЕ ГРАФИКИ"
 
 msgid "NEW SCRIPT HERE"
 msgstr "НОВЫЙ СКРИПТ"
@@ -4565,9 +4568,6 @@ msgstr "окт."
 
 msgid "October"
 msgstr "октябрь"
-
-msgid "Of"
-msgstr "Из"
 
 msgid "Of each fill's value"
 msgstr "От суммы каждого исполнения"
@@ -6128,8 +6128,8 @@ msgstr "Настройки → Экспорт и импорт → Резервн
 msgid "Settings → Export and import → Import → Receive"
 msgstr "Настройки → Экспорт и импорт → Импорт → Получить"
 
-msgid "Settings → General → Up/down colours flips them across the app, as many Asian markets show them."
-msgstr "Настройки → Общие → Цвета роста/падения меняют их местами во всём приложении, как на многих азиатских рынках."
+msgid "Settings → Chart → Up/down colours flips them across the app, as many Asian markets show them."
+msgstr "Настройки → График → Цвета роста/падения меняют их местами во всём приложении, как на многих азиатских рынках."
 
 msgid "Several drawings at once"
 msgstr "Несколько рисунков сразу"
@@ -6562,9 +6562,6 @@ msgstr "Стоп-лосс"
 
 msgid "Stop price"
 msgstr "Стоп-цена"
-
-msgid "Stop using as default"
-msgstr "Не использовать по умолчанию"
 
 msgid "Stop: {0} ({1})"
 msgstr "Стоп: {0} ({1})"
@@ -7425,9 +7422,6 @@ msgstr "Использовать одноразовый код"
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "Укажите адрес вида socks5://127.0.0.1:7890 или http://127.0.0.1:7890"
 
-msgid "Use for new charts"
-msgstr "Для новых графиков"
-
 msgid "Use the Strategy Lab"
 msgstr "Использовать лабораторию стратегий"
 
@@ -7749,9 +7743,6 @@ msgstr "Прибыльные сделки"
 msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
 msgstr "С ключом OANDA в поиске есть каждый инструмент вашего счёта. IBKR находит и акции за пределами США, а «Настройки → Поставщики данных» сообщают, когда ключ не работает."
 
-msgid "Within (bars)"
-msgstr "За (бары)"
-
 msgid "Women and Children's Day"
 msgstr "День женщин и детей"
 
@@ -7901,6 +7892,9 @@ msgstr "Прокси компьютера не отвечает"
 
 msgid "Your conversations with your agents show up here."
 msgstr "Здесь появятся ваши беседы с агентами."
+
+msgid "Your go-to chart style. It applies to all charts across the app"
+msgstr "Ваш основной стиль графика. Он применяется ко всем графикам в приложении"
 
 msgid "Your own shortcuts"
 msgstr "Свои горячие клавиши"

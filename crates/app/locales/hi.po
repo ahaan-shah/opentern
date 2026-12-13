@@ -387,9 +387,6 @@ msgstr "एडिलेड"
 msgid "Adjust prices for dividends"
 msgstr "लाभांश के अनुसार भाव समायोजित करें"
 
-msgid "After"
-msgstr "इसके बाद"
-
 msgid "After drawing"
 msgstr "ड्रॉ करने के बाद"
 
@@ -490,6 +487,9 @@ msgstr "Alpaca के पास {0} बार नहीं हैं"
 
 msgid "Alpaca · US stocks"
 msgstr "Alpaca · अमेरिकी शेयर"
+
+msgid "Also change the charts already open, in every workspace"
+msgstr "पहले से खुले चार्ट भी बदलें, हर वर्कस्पेस में"
 
 msgid "Also used by {0}"
 msgstr "{0} भी इसका उपयोग करता है"
@@ -601,6 +601,9 @@ msgstr "डिफ़ॉल्ट लागू करें"
 
 msgid "Apply to all charts"
 msgstr "सभी चार्ट पर लागू करें"
+
+msgid "Apply to all charts in current workspace"
+msgstr "मौजूदा वर्कस्पेस के सभी चार्ट पर लागू करें"
 
 msgid "Apr"
 msgstr "अप्रैल"
@@ -925,6 +928,9 @@ msgstr "Bitfinex के पास {0} बार नहीं हैं"
 msgid "Black Consciousness Day"
 msgstr "अश्वेत चेतना दिवस"
 
+msgid "Blank chart"
+msgstr "खाली चार्ट"
+
 msgid "Blue"
 msgstr "नीला"
 
@@ -1042,9 +1048,6 @@ msgstr "खरीदें और रखें रिटर्न"
 
 msgid "Buy order filled."
 msgstr "खरीद ऑर्डर भरा गया।"
-
-msgid "By %"
-msgstr "% से"
 
 #, message
 msgid "Bybit has no {0} bars"
@@ -1635,6 +1638,9 @@ msgstr "स्टॉप लॉस कॉपी करें"
 
 msgid "Copy take profit"
 msgstr "टेक प्रॉफ़िट कॉपी करें"
+
+msgid "Copy this chart"
+msgstr "यह चार्ट कॉपी करें"
 
 msgid "Corpus Christi"
 msgstr "कॉर्पस क्रिस्टी"
@@ -2419,9 +2425,6 @@ msgstr "बराबरी वाले ट्रेड"
 
 msgid "Every chart at once. Click one to open it"
 msgstr "सभी चार्ट एक साथ। किसी एक को खोलने के लिए क्लिक करें"
-
-msgid "Every chart in this layout, in all its workspaces"
-msgstr "इस लेआउट का हर चार्ट, इसके सभी वर्कस्पेस में"
 
 msgid "Every combination"
 msgstr "हर संयोजन"
@@ -3931,9 +3934,6 @@ msgstr "मेन्यू, डायलॉग और हाइलाइट स�
 msgid "Merge"
 msgstr "मिलाएँ"
 
-msgid "Message"
-msgstr "संदेश"
-
 msgid "Method"
 msgstr "विधि"
 
@@ -4160,6 +4160,9 @@ msgstr "मेरे प्लान में SIP है"
 
 msgid "My scripts"
 msgstr "मेरी स्क्रिप्ट"
+
+msgid "NEW CHARTS"
+msgstr "नए चार्ट"
 
 msgid "NEW SCRIPT HERE"
 msgstr "यहाँ नई स्क्रिप्ट"
@@ -4565,9 +4568,6 @@ msgstr "अक्टू"
 
 msgid "October"
 msgstr "अक्टूबर"
-
-msgid "Of"
-msgstr "का"
 
 msgid "Of each fill's value"
 msgstr "हर फ़िल के मूल्य का"
@@ -6128,8 +6128,8 @@ msgstr "सेटिंग्स → निर्यात और आयात �
 msgid "Settings → Export and import → Import → Receive"
 msgstr "सेटिंग्स → निर्यात और आयात → आयात → प्राप्त करें"
 
-msgid "Settings → General → Up/down colours flips them across the app, as many Asian markets show them."
-msgstr "सेटिंग्स → सामान्य → बढ़त/गिरावट के रंग पूरे ऐप में इन्हें उलट देता है, जैसा कई एशियाई बाज़ार दिखाते हैं।"
+msgid "Settings → Chart → Up/down colours flips them across the app, as many Asian markets show them."
+msgstr "सेटिंग्स → चार्ट → बढ़त/गिरावट के रंग पूरे ऐप में इन्हें उलट देता है, जैसा कई एशियाई बाज़ार दिखाते हैं।"
 
 msgid "Several drawings at once"
 msgstr "एक साथ कई ड्रॉइंग्स"
@@ -6562,9 +6562,6 @@ msgstr "स्टॉप लॉस"
 
 msgid "Stop price"
 msgstr "स्टॉप भाव"
-
-msgid "Stop using as default"
-msgstr "डिफ़ॉल्ट से हटाएँ"
 
 msgid "Stop: {0} ({1})"
 msgstr "स्टॉप: {0} ({1})"
@@ -7425,9 +7422,6 @@ msgstr "इसके बजाय OTP इस्तेमाल करें"
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "socks5://127.0.0.1:7890 या http://127.0.0.1:7890 जैसा पता लिखें"
 
-msgid "Use for new charts"
-msgstr "नए चार्ट के लिए इस्तेमाल करें"
-
 msgid "Use the Strategy Lab"
 msgstr "स्ट्रैटेजी लैब इस्तेमाल करें"
 
@@ -7749,9 +7743,6 @@ msgstr "लाभ वाले ट्रेड"
 msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
 msgstr "OANDA की कुंजी के साथ आपके खाते का हर इंस्ट्रूमेंट सर्च में है। IBKR अमेरिका के बाहर के शेयर भी ढूँढता है, और सेटिंग्स → डेटा प्रदाता बताता है जब कोई कुंजी काम नहीं करती।"
 
-msgid "Within (bars)"
-msgstr "भीतर (बार)"
-
 msgid "Women and Children's Day"
 msgstr "महिला एवं बाल दिवस"
 
@@ -7901,6 +7892,9 @@ msgstr "आपके कंप्यूटर का प्रॉक्सी �
 
 msgid "Your conversations with your agents show up here."
 msgstr "एजेंटों से आपकी बातचीत यहाँ दिखेगी।"
+
+msgid "Your go-to chart style. It applies to all charts across the app"
+msgstr "आपकी पसंदीदा चार्ट स्टाइल। यह पूरे ऐप के सभी चार्ट पर लागू होती है"
 
 msgid "Your own shortcuts"
 msgstr "अपने शॉर्टकट"

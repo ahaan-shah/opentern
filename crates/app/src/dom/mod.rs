@@ -1705,10 +1705,18 @@ mod tests {
         let mut d = crate::drive::Driver::new("dom");
         d.app.layout.widget = Some(crate::shell::Widget::Dom);
         d.wait(|a| a.dom.feed.as_ref().is_some_and(|f| !f.snapshot().bids.is_empty()));
+        // The coarsest grouping: the demo price moves in real time, and on a
+        // loaded machine it passed a few fine rows between two clicks (the
+        // order filled, or became a stop). Coarse rows are far apart.
+        let snap = d.app.dom.feed.as_ref().unwrap().snapshot();
+        let (_, choices) = d.app.dom_grid(&snap, None);
+        let coarsest = *choices.last().expect("group choices");
+        let groups: BTreeMap<String, f64> = [(d.app.chart.symbol.id.clone(), coarsest)].into();
         for tab in [DomTab::Book, DomTab::Delta, DomTab::Dom] {
             d.app.dom.settings = Some(DomSettings {
                 tab,
                 auto_center: false,
+                groups: groups.clone(),
                 ..DomSettings::default()
             });
             for _ in 0..20 {
@@ -1716,37 +1724,40 @@ mod tests {
             }
             assert!(d.texts().iter().any(|t| t == crate::i18n::tr("Price")), "{tab:?} draws");
         }
-        // A bid row well under the market: the demo book keeps moving, and
-        // a row just under it can fill, or end up above the price (a stop,
-        // not a limit), before the test looks. Only the ladder's own price
-        // column counts, not other numbers on screen.
-        let best = d.app.dom.feed.as_ref().unwrap().snapshot().bids[0].0;
-        let bids_x = d.text_rects(crate::i18n::tr("Bids"))[0].center().x;
-        let price = d.text_rects(crate::i18n::tr("Price"))[0];
-        let mut below: Vec<(f64, f32)> = d
-            .labelled_rects()
-            .into_iter()
-            .filter(|(_, r, _)| (r.center().x - price.center().x).abs() < 40.0 && r.top() > price.bottom())
-            .filter_map(|(s, r, _)| s.parse::<f64>().ok().map(|p| (p, r.center().y)))
-            .filter(|(p, _)| *p < best - 1e-9)
-            .collect();
-        below.sort_by(|a, b| b.0.total_cmp(&a.0));
-        assert!(below.len() > 8, "the ladder shows rows under the market: {below:?}");
-        let row = below[8];
-        let at = egui::pos2(bids_x, row.1);
+        // A bid row well under the market, read just before each click (the
+        // demo book keeps moving). Only the ladder's own price column
+        // counts, not other numbers on screen.
+        fn deep_row(d: &mut crate::drive::Driver) -> (f64, egui::Pos2) {
+            d.frame(vec![]);
+            let best = d.app.dom.feed.as_ref().unwrap().snapshot().bids[0].0;
+            let bids_x = d.text_rects(crate::i18n::tr("Bids"))[0].center().x;
+            let price = d.text_rects(crate::i18n::tr("Price"))[0];
+            let mut below: Vec<(f64, f32)> = d
+                .labelled_rects()
+                .into_iter()
+                .filter(|(_, r, _)| (r.center().x - price.center().x).abs() < 40.0 && r.top() > price.bottom())
+                .filter_map(|(s, r, _)| s.parse::<f64>().ok().map(|p| (p, r.center().y)))
+                .filter(|(p, _)| *p < best - 1e-9)
+                .collect();
+            below.sort_by(|a, b| b.0.total_cmp(&a.0));
+            assert!(below.len() > 8, "the ladder shows rows under the market: {below:?}");
+            let row = below[8];
+            (row.0, egui::pos2(bids_x, row.1))
+        }
+        let (_, at) = deep_row(&mut d);
         d.click(at);
         assert!(d.app.paper.account.orders.is_empty(), "Trade is off");
         d.app.dom.trade = true;
         std::thread::sleep(SETTLE + Duration::from_millis(50));
-        d.frame(vec![]);
+        let (row_price, at) = deep_row(&mut d);
         d.click(at);
         let o = d.app.paper.account.orders.first().expect("an order");
         assert!(o.buy);
         assert!(
-            matches!(o.kind, Kind::Limit(p) if (p - row.0).abs() < 1e-9),
+            matches!(o.kind, Kind::Limit(p) if (p - row_price).abs() < 1e-9),
             "{:?} vs {}",
             o.kind,
-            row.0
+            row_price
         );
         // It shows on its row; its × cancels it.
         let tag = format!("{} ×", amount(o.qty));

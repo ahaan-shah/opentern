@@ -21,6 +21,7 @@ refers to a section of `docs/design.md`.
 | File | What's in it |
 |---|---|
 | `docs/ui-guide.md` | **How the app looks: read before changing anything on screen.** Our widgets, dialogs, surfaces, colours, icon meanings, wording, and the mistakes we've fixed after merging |
+| `docs/pull-requests.md` | **How to open a pull request: read before opening one.** Title, the template's sections, screenshots (when, how, getting them in with `gh`) |
 | `docs/design.md` | The plan: product bar, chart engine (§4), layout (§4a), customization (§4b), data (§5), scripting (§6), built-ins (§6a), backtester (§7), alerts (§8), roadmap (§9), deps, testing, licensing, sources, measured timings |
 | `docs/notes/charts-ui.md` | Drawings, layouts, watchlists, chart types, multi-chart, replay, screener, widgets, UI passes 4–6, onboarding, themes, shortcuts, What's new, Windows notes |
 | `docs/notes/scripts.md` | Python host, Pine engine (v1, v2, libraries), built-ins wave 2, Luau/JS/TS, feeds (`request.security` on other symbols) |
@@ -252,9 +253,11 @@ picker / "Combined" book, market Buy/Sell buttons, a Trades list.
 **Flaky tests:** the two from Dec 2026 are fixed (0.3.18): the demo
 provider's intervals disagreed with its quote (a paper order filled on the
 quote before the chart went live), and date-range sync skipped a chart whose
-bars came in late. `dom::tests::the_ladder_trades_only_when_asked` failed once
-locally under heavy load ("× cancels"; never on CI, passed 36 loaded runs
-after): if it shows up on CI, look there next.
+bars came in late. `dom::tests::the_ladder_trades_only_when_asked` failed in every full
+local run on 13 Dec 2026: the demo price moves in real time, and under load it
+passed several fine rows between clicks (the order filled, became a stop, or
+the × click landed on an empty cell). The test now groups the ladder at its
+coarsest step and reads the rows just before each click (3 full runs green).
 `lab::tests::strategy_settings_and_every_lab_mode` timed out once on a
 macOS runner (30 s; 2 s locally), so `Driver::wait` allows 120 s now.
 

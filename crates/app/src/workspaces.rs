@@ -385,14 +385,15 @@ impl App {
     }
 
     /// An Untitled layout's charts: one blank chart on the active chart's
-    /// interval, in the look last set in Settings → Chart (or its starred
-    /// template), with no indicators and no drawings.
+    /// interval, in the app's chart look (Settings → Chart), with no
+    /// indicators and no drawings.
     pub(crate) fn blank_state(&self) -> LayoutState {
         let mut c = crate::chart::Chart::new(0, opentern_core::Symbol::bare(""), self.chart.tf);
-        if let Some(s) = self.new_chart_look() {
+        if let Some(s) = self.app_chart_look() {
             c.style = s;
             c.apply_timezone();
         }
+        c.ext = self.app_chart_ext();
         LayoutState {
             version: 2,
             grid: Grid::One,
@@ -529,9 +530,27 @@ impl App {
         Some((c.symbol.ticker().to_string(), c.tf.label()))
     }
 
-    /// Chart settings' "Apply to all charts": `style` on every chart of
-    /// every workspace in this layout. They all follow workspace 1's look
-    /// again afterwards.
+    /// The chart settings dialog's "Apply to all charts in current
+    /// workspace": `style` on every chart of the shown workspace (its grid
+    /// and windows).
+    pub(crate) fn style_in_workspace(&mut self, style: &crate::chart::style::ChartStyle) {
+        self.each_chart(|a| a.set_chart_style(style.clone()));
+        // The charts a smaller grid hides are this workspace's too.
+        for c in self.multi.hidden() {
+            c.style = style.clone();
+        }
+    }
+
+    /// EXT on or off for every chart of the shown workspace.
+    pub(crate) fn ext_in_workspace(&mut self, on: bool) {
+        self.each_chart(|a| a.set_ext(on));
+        for c in self.multi.hidden() {
+            c.ext = on;
+        }
+    }
+
+    /// Settings → Chart's "Apply to all charts": `style` on every chart of
+    /// every workspace. They all follow workspace 1's look again afterwards.
     pub(crate) fn style_everywhere(&mut self, style: &crate::chart::style::ChartStyle) {
         let first = self.ws.current == 0;
         self.each_chart(|a| {
@@ -539,6 +558,11 @@ impl App {
             a.chart.style_own = false;
             a.chart.style_given = (!first).then(|| style.clone());
         });
+        // The charts a smaller grid hides have no live chart behind them.
+        for c in self.multi.hidden() {
+            c.style = style.clone();
+            c.own_style = false;
+        }
         let current = self.ws.current;
         for (i, w) in self.ws.list.iter_mut().enumerate() {
             if i == current {
@@ -555,10 +579,13 @@ impl App {
         }
     }
 
-    /// EXT on or off for every chart in the layout, in all its workspaces
-    /// (Chart settings with "Apply to all charts").
+    /// EXT on or off for every chart of every workspace (Settings → Chart
+    /// with "Apply to all charts").
     pub(crate) fn ext_everywhere(&mut self, on: bool) {
         self.each_chart(|a| a.set_ext(on));
+        for c in self.multi.hidden() {
+            c.ext = on;
+        }
         let current = self.ws.current;
         for (i, w) in self.ws.list.iter_mut().enumerate() {
             if i == current {
@@ -989,6 +1016,12 @@ mod tests {
         d.frame(vec![]);
         d.app.switch_workspace(0);
         d.frame(vec![]);
+        // Cells a smaller grid hides take it too (they're state, not charts).
+        d.app.set_grid(Grid::Four);
+        d.frame(vec![]);
+        d.app.set_grid(Grid::TwoCols);
+        d.frame(vec![]);
+        assert_eq!(d.app.multi.dormant.iter().flatten().count(), 2, "two hidden");
         let mut st = d.app.chart.style.clone();
         st.up_body = opentern_series::Rgba::hex(0x123456);
         d.app.style_everywhere(&st);
@@ -998,6 +1031,15 @@ mod tests {
             seen += 1;
         });
         assert!(seen >= 1);
+        assert!(
+            d.app
+                .multi
+                .dormant
+                .iter()
+                .flatten()
+                .all(|c| c.style.up_body == st.up_body && !c.own_style),
+            "the hidden cells too"
+        );
         let other = d.app.ws.list[1].saved.as_ref().expect("saved");
         assert_eq!(other.charts.len(), 2, "both charts of its grid");
         assert!(

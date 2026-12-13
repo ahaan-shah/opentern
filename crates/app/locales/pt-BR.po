@@ -387,9 +387,6 @@ msgstr "Adelaide"
 msgid "Adjust prices for dividends"
 msgstr "Ajustar preços por dividendos"
 
-msgid "After"
-msgstr "Depois de"
-
 msgid "After drawing"
 msgstr "Depois de desenhar"
 
@@ -490,6 +487,9 @@ msgstr "Alpaca não tem barras de {0}"
 
 msgid "Alpaca · US stocks"
 msgstr "Alpaca · ações dos EUA"
+
+msgid "Also change the charts already open, in every workspace"
+msgstr "Mudar também os gráficos já abertos, em cada espaço"
 
 msgid "Also used by {0}"
 msgstr "Também usado por {0}"
@@ -601,6 +601,9 @@ msgstr "Aplicar padrões"
 
 msgid "Apply to all charts"
 msgstr "Aplicar a todos os gráficos"
+
+msgid "Apply to all charts in current workspace"
+msgstr "Aplicar a todos os gráficos do espaço atual"
 
 msgid "Apr"
 msgstr "abr"
@@ -925,6 +928,9 @@ msgstr "Bitfinex não tem barras de {0}"
 msgid "Black Consciousness Day"
 msgstr "Dia da Consciência Negra"
 
+msgid "Blank chart"
+msgstr "Gráfico em branco"
+
 msgid "Blue"
 msgstr "Azul"
 
@@ -1042,9 +1048,6 @@ msgstr "Retorno de comprar e manter"
 
 msgid "Buy order filled."
 msgstr "Ordem de compra executada."
-
-msgid "By %"
-msgstr "Em %"
 
 #, message
 msgid "Bybit has no {0} bars"
@@ -1635,6 +1638,9 @@ msgstr "Copiar stop loss"
 
 msgid "Copy take profit"
 msgstr "Copiar realizar lucro"
+
+msgid "Copy this chart"
+msgstr "Copiar este gráfico"
 
 msgid "Corpus Christi"
 msgstr "Corpus Christi"
@@ -2419,9 +2425,6 @@ msgstr "Operações neutras"
 
 msgid "Every chart at once. Click one to open it"
 msgstr "Todos os gráficos de uma vez. Clique em um para abri-lo"
-
-msgid "Every chart in this layout, in all its workspaces"
-msgstr "Todos os gráficos deste layout, em todos os seus espaços de trabalho"
 
 msgid "Every combination"
 msgstr "Todas as combinações"
@@ -3931,9 +3934,6 @@ msgstr "Menus, diálogos e destaques surgem e somem com suavidade."
 msgid "Merge"
 msgstr "Mesclar"
 
-msgid "Message"
-msgstr "Mensagem"
-
 msgid "Method"
 msgstr "Método"
 
@@ -4160,6 +4160,9 @@ msgstr "Meu plano inclui SIP"
 
 msgid "My scripts"
 msgstr "Meus scripts"
+
+msgid "NEW CHARTS"
+msgstr "NOVOS GRÁFICOS"
 
 msgid "NEW SCRIPT HERE"
 msgstr "NOVO SCRIPT AQUI"
@@ -4565,9 +4568,6 @@ msgstr "out"
 
 msgid "October"
 msgstr "outubro"
-
-msgid "Of"
-msgstr "De"
 
 msgid "Of each fill's value"
 msgstr "Do valor de cada execução"
@@ -6128,8 +6128,8 @@ msgstr "Configurações → Exportar e importar → Backup salva tudo numa pasta
 msgid "Settings → Export and import → Import → Receive"
 msgstr "Configurações → Exportar e importar → Importar → Receber"
 
-msgid "Settings → General → Up/down colours flips them across the app, as many Asian markets show them."
-msgstr "Configurações → Geral → Cores de alta/baixa as inverte no app todo, como em muitos mercados asiáticos."
+msgid "Settings → Chart → Up/down colours flips them across the app, as many Asian markets show them."
+msgstr "Configurações → Gráfico → Cores de alta/baixa as inverte no app todo, como em muitos mercados asiáticos."
 
 msgid "Several drawings at once"
 msgstr "Vários desenhos de uma vez"
@@ -6562,9 +6562,6 @@ msgstr "Stop loss"
 
 msgid "Stop price"
 msgstr "Preço de stop"
-
-msgid "Stop using as default"
-msgstr "Deixar de usar como padrão"
 
 msgid "Stop: {0} ({1})"
 msgstr "Stop: {0} ({1})"
@@ -7425,9 +7422,6 @@ msgstr "Usar um código único"
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "Use um endereço como socks5://127.0.0.1:7890 ou http://127.0.0.1:7890"
 
-msgid "Use for new charts"
-msgstr "Usar em novos gráficos"
-
 msgid "Use the Strategy Lab"
 msgstr "Usar o Laboratório de estratégias"
 
@@ -7749,9 +7743,6 @@ msgstr "Operações vencedoras"
 msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
 msgstr "Com uma chave da OANDA, todo instrumento da sua conta está na busca. A IBKR também encontra ações fora dos EUA, e Configurações → Provedores de dados avisa quando uma chave não funciona."
 
-msgid "Within (bars)"
-msgstr "Em (barras)"
-
 msgid "Women and Children's Day"
 msgstr "Dia da Mulher e da Criança"
 
@@ -7901,6 +7892,9 @@ msgstr "O proxy do seu computador não está respondendo"
 
 msgid "Your conversations with your agents show up here."
 msgstr "Suas conversas com seus agentes aparecem aqui."
+
+msgid "Your go-to chart style. It applies to all charts across the app"
+msgstr "Seu estilo de gráfico padrão. Vale para todos os gráficos do app"
 
 msgid "Your own shortcuts"
 msgstr "Seus próprios atalhos"

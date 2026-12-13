@@ -387,9 +387,6 @@ msgstr "アデレード"
 msgid "Adjust prices for dividends"
 msgstr "配当で価格を調整"
 
-msgid "After"
-msgstr "指定日まで"
-
 msgid "After drawing"
 msgstr "描画後"
 
@@ -490,6 +487,9 @@ msgstr "Alpacaに{0}足はありません"
 
 msgid "Alpaca · US stocks"
 msgstr "Alpaca · 米国株"
+
+msgid "Also change the charts already open, in every workspace"
+msgstr "開いているチャートも、すべてのワークスペースで変更"
 
 msgid "Also used by {0}"
 msgstr "{0}でも使用中"
@@ -601,6 +601,9 @@ msgstr "既定値を適用"
 
 msgid "Apply to all charts"
 msgstr "すべてのチャートに適用"
+
+msgid "Apply to all charts in current workspace"
+msgstr "現在のワークスペースのすべてのチャートに適用"
 
 msgid "Apr"
 msgstr "4月"
@@ -925,6 +928,9 @@ msgstr "Bitfinexに{0}足はありません"
 msgid "Black Consciousness Day"
 msgstr "黒人意識の日"
 
+msgid "Blank chart"
+msgstr "空のチャート"
+
 msgid "Blue"
 msgstr "青"
 
@@ -1042,9 +1048,6 @@ msgstr "バイ&ホールドのリターン"
 
 msgid "Buy order filled."
 msgstr "買い注文が約定しました。"
-
-msgid "By %"
-msgstr "変化率 %"
 
 #, message
 msgid "Bybit has no {0} bars"
@@ -1635,6 +1638,9 @@ msgstr "ストップロスをコピー"
 
 msgid "Copy take profit"
 msgstr "テイクプロフィットをコピー"
+
+msgid "Copy this chart"
+msgstr "このチャートをコピー"
 
 msgid "Corpus Christi"
 msgstr "聖体の祝日"
@@ -2419,9 +2425,6 @@ msgstr "損益なしトレード"
 
 msgid "Every chart at once. Click one to open it"
 msgstr "すべてのチャートを一度に表示。クリックで開きます"
-
-msgid "Every chart in this layout, in all its workspaces"
-msgstr "このレイアウトのすべてのワークスペースの全チャート"
 
 msgid "Every combination"
 msgstr "全組み合わせ"
@@ -3931,9 +3934,6 @@ msgstr "メニュー、ダイアログ、ホバーが滑らかに表示され、
 msgid "Merge"
 msgstr "統合"
 
-msgid "Message"
-msgstr "メッセージ"
-
 msgid "Method"
 msgstr "方法"
 
@@ -4160,6 +4160,9 @@ msgstr "プランにSIPが含まれる"
 
 msgid "My scripts"
 msgstr "マイスクリプト"
+
+msgid "NEW CHARTS"
+msgstr "新しいチャート"
 
 msgid "NEW SCRIPT HERE"
 msgstr "ここに新規スクリプト"
@@ -4565,9 +4568,6 @@ msgstr "10月"
 
 msgid "October"
 msgstr "10月"
-
-msgid "Of"
-msgstr "足の種類"
 
 msgid "Of each fill's value"
 msgstr "各約定金額に対して"
@@ -6128,8 +6128,8 @@ msgstr "設定 → エクスポートとインポート → バックアップ�
 msgid "Settings → Export and import → Import → Receive"
 msgstr "設定 → エクスポートとインポート → インポート → 受信"
 
-msgid "Settings → General → Up/down colours flips them across the app, as many Asian markets show them."
-msgstr "設定 → 一般 → 上昇・下落の配色で、アプリ全体の色を入れ替えられます。多くのアジア市場と同じ表示です。"
+msgid "Settings → Chart → Up/down colours flips them across the app, as many Asian markets show them."
+msgstr "設定 → チャート → 上昇・下落の配色で、アプリ全体の色を入れ替えられます。多くのアジア市場と同じ表示です。"
 
 msgid "Several drawings at once"
 msgstr "複数の描画をまとめて"
@@ -6562,9 +6562,6 @@ msgstr "ストップロス"
 
 msgid "Stop price"
 msgstr "逆指値価格"
-
-msgid "Stop using as default"
-msgstr "既定から外す"
 
 msgid "Stop: {0} ({1})"
 msgstr "ストップ: {0} ({1})"
@@ -7425,9 +7422,6 @@ msgstr "代わりにワンタイムコードを使う"
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "socks5://127.0.0.1:7890 や http://127.0.0.1:7890 のようなアドレスを入力してください"
 
-msgid "Use for new charts"
-msgstr "新しいチャートに使う"
-
 msgid "Use the Strategy Lab"
 msgstr "ストラテジーラボを使う"
 
@@ -7749,9 +7743,6 @@ msgstr "勝ちトレード"
 msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
 msgstr "OANDA のキーがあれば、口座で取引できる全銘柄が検索に出ます。IBKR では米国外の株も見つかり、設定 → データプロバイダーでキーが使えないときに知らせます。"
 
-msgid "Within (bars)"
-msgstr "期間 (足の本数)"
-
 msgid "Women and Children's Day"
 msgstr "女性と子供の日"
 
@@ -7901,6 +7892,9 @@ msgstr "コンピューターのプロキシが応答しません"
 
 msgid "Your conversations with your agents show up here."
 msgstr "エージェントとの会話がここに表示されます。"
+
+msgid "Your go-to chart style. It applies to all charts across the app"
+msgstr "いつものチャートスタイル。アプリ内のすべてのチャートに適用されます"
 
 msgid "Your own shortcuts"
 msgstr "自分のショートカット"

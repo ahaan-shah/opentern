@@ -210,7 +210,7 @@ pub const RELEASES: &[Notes] = &[
                 icon: ph::ARROWS_DOWN_UP,
                 title: nt!("Red up, green down"),
                 body: nt!(
-                    "Settings → General → Up/down colours flips them across the app, as many Asian markets show them."
+                    "Settings → Chart → Up/down colours flips them across the app, as many Asian markets show them."
                 ),
                 image: None,
             },

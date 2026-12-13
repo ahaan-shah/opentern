@@ -179,9 +179,18 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   canvas following it). A chart's `style_given` follows too, so it stays "not its own".
   Volume's bars take the chart's up/down body colours at 50% (`StudyLook::follow_bars`)
   until the Style tab gives them others (`bar_colors` is what they were last set to).
-- **Apply to all charts** (Chart settings, beside Template; remembered in
-  `chart_settings_all`): `App::style_everywhere` puts the look on every chart of every
-  workspace in the layout (on Ok in the dialog, on each change on the Settings page).
+- **The app's look and a workspace's** (the maintainer, 13 Dec 2026). Settings → Chart
+  (`ChartSettings::app_wide`) edits the app's chart look, not the active chart's: saved
+  under `new_chart_look` (with EXT under `new_chart_ext`; `app::app_chart_look`), and
+  every new workspace, and a first launch, starts with it. Its "Apply to all charts"
+  (`chart_settings_all`) also puts it on every chart in every workspace
+  (`App::style_everywhere`, at each change). The chart's right-click Settings dialog
+  changes the shown workspace only: this chart, or with "Apply to all charts in current
+  workspace" (`chart_settings_workspace`, on until turned off) every chart in its grid
+  and windows (`App::style_in_workspace`, on Ok). The dialog's Apply defaults goes back
+  to the app's look; the page's to the built-in defaults. Chart templates have no star
+  any more (a template starred before stands in as the app's look until the page is
+  changed); Template's caret points up because its menu opens upwards.
 - **Width and line style** (`drawbar::width_and_line`, also in Settings → Drawings):
   two buttons that draw their value (a line and "2px"; a solid, dashed or dotted
   line) and cycle on click, backwards on right-click. No dropdowns (the maintainer,
@@ -301,20 +310,35 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   the first style swaps the icon button for the caret, which would otherwise close it. It closes
   only on a pick or a click outside.
 - **Multi-chart** (`multi.rs`): 15 grids for 1–8 charts; sync symbol, interval,
-  crosshair (default on), time, date range. **The active chart lives in
+  crosshair (default on), time, date range. **A smaller grid hides its extra charts**:
+  their state (symbol, interval, indicators, panes, style, view) waits in `Multi::dormant`,
+  data and scripts stopped; a bigger grid brings each back as it was left, and only cells
+  that were never shown start as the layout menu's **NEW CHARTS** says: `NewChart`
+  (`Arrangement::new_chart`, default `CopyActive`) — the active chart whole, or its
+  symbol and interval with nothing on it (`Blank`). Blank cells take the workspace's
+  look (the active chart's style and EXT: a chart's Settings changes its whole
+  workspace), not the app's; a chart opened in its own window follows the same
+  choice. Sync reaches the cells on screen only. "Apply to all charts", in
+  Settings → Chart (`style_everywhere`, `ext_everywhere`) or a chart's Settings
+  (`style_in_workspace`, `ext_in_workspace`), reaches the hidden
+  cells too, whose state is all they have.
+  **The active chart lives in
   `App::chart`; the others in `App::slots`, swapped into place by `with_slot`**
   (panic-safe), so every "the chart" code path works per chart. Each slot has its own
   `ChartUi`, scripts and strategy runs; inactive charts poll scripts, strategies and
   paper lines each frame. Pressing a cell activates it. Layout JSON is now
-  `LayoutState { grid, sync, active, cells, charts }` (old single-chart JSON still loads).
+  `LayoutState { grid, sync, active, cells, charts, windows }` (old single-chart JSON still loads).
   `cells` are dragged sizes (unit rects; `None` = the grid's own; checked by
   `cells_fit`): `dividers` finds the edges, `move_divider` moves every cell edge at
   that position (so the grid stays tiled) down to `MIN_W`×`MIN_H` per chart; edges
   are interacted after the charts (they win the press) and a press on one doesn't
-  activate a chart. `Multi::maximized` (Alt+Enter, not saved) paints one chart in
+  activate a chart. `Multi::maximized` (Alt+Enter, not saved, and the button at
+  the chart's top right while the pointer is on it: `max_button` steps aside from
+  the favourite drawings bar) paints one chart in
   the whole area and follows the Alt+arrows (`step_chart` → `neighbour`: the
   nearest chart that way, in line first, wrapping round; all four directions,
-  `keys::Action::CHARTS`). Time and date-range sync (`sync_views`): a chart
+  `keys::Action::CHARTS`). Holding the chart to pan shows a grabbing hand
+  (`chart/ui.rs`). Time and date-range sync (`sync_views`): a chart
   leads only when its own view moves (`Multi::seen`; the one under the pointer
   first, then the active one), so pointing at a chart moves nothing and a
   coarser chart's times never feed back into a finer one (PR #82's report). A
@@ -325,6 +349,9 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   Time sync by the candle holding the time, but can't lead it. Mirrored
   crosshairs land on the candle holding the time (`Chart::crosshair_index`;
   calendar months past the last bar), and their date tag names that candle.
+  The mirrored bar also selects the OHLC, volume, indicator legend values and
+  Data window; a local pointer takes priority, and without a crosshair the
+  values return to the latest bar.
   Session ids come from `chart::new_session_id()` (global). Drawings saved on one
   chart reload on other charts with the same symbol. Alerts still evaluate against
   the active chart's studies only.
@@ -746,9 +773,14 @@ viewports are drawn in the root's frame: with the main window minimized
 (Windows, macOS) they wait. `OPENTERN_STILL=window` opens one.
 
 ## Red up, green down (Dec 2026, from pull request #60)
-- Settings → General → Up/down colours (`settings.rs::direction_settings`):
-  green up (default) or red up, as in China. `Settings::red_up` (key
-  `red_up`); `App::t()` puts it on the theme.
+- Settings → Chart, and Chart settings' Symbol tab under Color bars based on
+  previous close (`chart_settings.rs::direction_settings`; it sat in General
+  until the candle colours' own page took it): green up (default) or red up,
+  as in China. `Settings::red_up` (key `red_up`); `App::t()` puts it on the
+  theme. Picking one runs `ChartStyle::follow_theme` on the shown look, so its
+  colour buttons switch at once and each way keeps its own hand-picked colours;
+  nothing changes the colours until a pick (an early version of #94 rewrote
+  them every frame, wiping custom colours just by opening the page).
 - `Theme::up()`/`down()` are price direction (rising/falling, buy/sell,
   gains/losses); `pos`/`neg` stay status colours (live, errors, delete).
   `Theme::buy()` is the order book's buy mark (accent, or `up` with red up).
@@ -842,8 +874,8 @@ TradingView.
   layouts open anywhere can't be deleted from the menu.
 - **Untitled** (the maintainer, 12 Dec 2026: a new layout per workspace was
   annoying): new and duplicated workspaces, and New layout, get layout id
-  `workspaces::UNTITLED` (0) and `blank_state()` (default chart template,
-  no studies, no drawings). Its charts are kept in the row
+  `workspaces::UNTITLED` (0) and `blank_state()` (the app's chart look from
+  Settings → Chart, no studies, no drawings). Its charts are kept in the row
   (`Row::state`, rewritten by `autosave` when they change), never as a
   layout; it never asks to save. Save layout / Rename / Make a copy make it
   a layout (`save_as_layout`). New workspaces no longer copy workspace 1's

@@ -42,6 +42,9 @@ pub enum Modal {
         name: String,
         /// A drawing template: keep the drawing's text too.
         keep_text: bool,
+        /// A chart template: the look to save (Settings → Chart's, or the
+        /// chart settings dialog's).
+        look: Option<Box<crate::chart::ChartStyle>>,
     },
     /// "Change interval": opened by typing a number.
     Interval(String),
@@ -90,9 +93,25 @@ pub enum Done {
 /// The frame every dialog sits in: elevated card, rounded, with a title
 /// row and a close button.
 pub fn frame(ui: &mut Ui, t: &Theme, title: &str, width: f32, body: impl FnOnce(&mut Ui)) -> bool {
+    frame_icon(ui, t, None, title, width, body)
+}
+
+/// [`frame`] with an icon before the title (the alert dialog's alarm).
+pub fn frame_icon(
+    ui: &mut Ui,
+    t: &Theme,
+    icon: Option<&str>,
+    title: &str,
+    width: f32,
+    body: impl FnOnce(&mut Ui),
+) -> bool {
     let mut close = false;
     ui.set_width(width);
     ui.horizontal(|ui| {
+        if let Some(icon) = icon {
+            ui.label(egui::RichText::new(icon).font(theme::regular(19.0)).color(t.text2));
+            ui.add_space(2.0);
+        }
         ui.label(egui::RichText::new(title).font(theme::semibold(17.0)));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if crate::widgets::tool_button(ui, t, crate::icons::ph::X, "", false, 28.0).clicked() {
@@ -108,6 +127,16 @@ pub fn frame(ui: &mut Ui, t: &Theme, title: &str, width: f32, body: impl FnOnce(
     ui.add_space(14.0);
     body(ui);
     close
+}
+
+/// A hairline edge to edge across the dialog above its buttons, like the
+/// one under the title.
+pub fn footer_rule(ui: &mut Ui, t: &Theme) {
+    ui.add_space(12.0);
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), egui::Sense::hover());
+    let edge = (r.left() - MARGIN as f32)..=(r.right() + MARGIN as f32);
+    ui.painter().hline(edge, r.center().y, egui::Stroke::new(1.0, t.border));
+    ui.add_space(14.0);
 }
 
 /// A dialog's padding.
@@ -230,9 +259,12 @@ impl App {
                     Modal::Study(s) => s.show(ui, self, &t),
                     Modal::ConfirmInputs(s) => s.show(ui, self, &t),
                     Modal::ChartSettings(s) => s.show(ui, self, &t),
-                    Modal::SaveTemplate { kind, name, keep_text } => {
-                        save_template(ui, self, &t, *kind, name, keep_text)
-                    }
+                    Modal::SaveTemplate {
+                        kind,
+                        name,
+                        keep_text,
+                        look,
+                    } => save_template(ui, self, &t, *kind, name, keep_text, look.as_deref()),
                     Modal::Interval(text) => interval(ui, self, &t, text),
                     Modal::Alert(f) => f.show(ui, self, &t),
                     Modal::Providers(p) => p.show(ui, self, &t),
@@ -280,6 +312,7 @@ fn save_template(
     kind: TemplateKind,
     name: &mut String,
     keep_text: &mut bool,
+    look: Option<&crate::chart::ChartStyle>,
 ) -> Done {
     let title = match kind {
         TemplateKind::Chart => tr("Save chart template"),
@@ -349,7 +382,7 @@ fn save_template(
             )
             .clicked();
             if (ok || enter) && !name.trim().is_empty() {
-                app.save_template(kind, name.trim(), *keep_text);
+                app.save_template(kind, name.trim(), *keep_text, look);
                 done = Done::Close;
             }
         });

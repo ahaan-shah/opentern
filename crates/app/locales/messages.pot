@@ -387,9 +387,6 @@ msgstr ""
 msgid "Adjust prices for dividends"
 msgstr ""
 
-msgid "After"
-msgstr ""
-
 msgid "After drawing"
 msgstr ""
 
@@ -489,6 +486,9 @@ msgid "Alpaca has no {0} bars"
 msgstr ""
 
 msgid "Alpaca · US stocks"
+msgstr ""
+
+msgid "Also change the charts already open, in every workspace"
 msgstr ""
 
 msgid "Also used by {0}"
@@ -600,6 +600,9 @@ msgid "Apply defaults"
 msgstr ""
 
 msgid "Apply to all charts"
+msgstr ""
+
+msgid "Apply to all charts in current workspace"
 msgstr ""
 
 msgid "Apr"
@@ -925,6 +928,9 @@ msgstr ""
 msgid "Black Consciousness Day"
 msgstr ""
 
+msgid "Blank chart"
+msgstr ""
+
 msgid "Blue"
 msgstr ""
 
@@ -1041,9 +1047,6 @@ msgid "Buy & hold return"
 msgstr ""
 
 msgid "Buy order filled."
-msgstr ""
-
-msgid "By %"
 msgstr ""
 
 #, message
@@ -1634,6 +1637,9 @@ msgid "Copy stop loss"
 msgstr ""
 
 msgid "Copy take profit"
+msgstr ""
+
+msgid "Copy this chart"
 msgstr ""
 
 msgid "Corpus Christi"
@@ -2418,9 +2424,6 @@ msgid "Even trades"
 msgstr ""
 
 msgid "Every chart at once. Click one to open it"
-msgstr ""
-
-msgid "Every chart in this layout, in all its workspaces"
 msgstr ""
 
 msgid "Every combination"
@@ -3931,9 +3934,6 @@ msgstr ""
 msgid "Merge"
 msgstr ""
 
-msgid "Message"
-msgstr ""
-
 msgid "Method"
 msgstr ""
 
@@ -4159,6 +4159,9 @@ msgid "My plan includes SIP"
 msgstr ""
 
 msgid "My scripts"
+msgstr ""
+
+msgid "NEW CHARTS"
 msgstr ""
 
 msgid "NEW SCRIPT HERE"
@@ -4564,9 +4567,6 @@ msgid "Oct"
 msgstr ""
 
 msgid "October"
-msgstr ""
-
-msgid "Of"
 msgstr ""
 
 msgid "Of each fill's value"
@@ -6128,7 +6128,7 @@ msgstr ""
 msgid "Settings → Export and import → Import → Receive"
 msgstr ""
 
-msgid "Settings → General → Up/down colours flips them across the app, as many Asian markets show them."
+msgid "Settings → Chart → Up/down colours flips them across the app, as many Asian markets show them."
 msgstr ""
 
 msgid "Several drawings at once"
@@ -6561,9 +6561,6 @@ msgid "Stop loss"
 msgstr ""
 
 msgid "Stop price"
-msgstr ""
-
-msgid "Stop using as default"
 msgstr ""
 
 msgid "Stop: {0} ({1})"
@@ -7425,9 +7422,6 @@ msgstr ""
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr ""
 
-msgid "Use for new charts"
-msgstr ""
-
 msgid "Use the Strategy Lab"
 msgstr ""
 
@@ -7749,9 +7743,6 @@ msgstr ""
 msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
 msgstr ""
 
-msgid "Within (bars)"
-msgstr ""
-
 msgid "Women and Children's Day"
 msgstr ""
 
@@ -7900,6 +7891,9 @@ msgid "Your computer's proxy isn't answering"
 msgstr ""
 
 msgid "Your conversations with your agents show up here."
+msgstr ""
+
+msgid "Your go-to chart style. It applies to all charts across the app"
 msgstr ""
 
 msgid "Your own shortcuts"

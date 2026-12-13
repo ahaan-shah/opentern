@@ -316,7 +316,7 @@ impl Theme {
         THEMES.iter().copied().find(|t| t.name == name).unwrap_or(THEMES[0])
     }
 
-    /// Rising, buying and gains (Settings → General → Up/down colours):
+    /// Rising, buying and gains (Settings → Chart → Up/down colours):
     /// `pos`, or `neg` with red up. `pos`/`neg` themselves stay status
     /// colours (live, errors, delete).
     pub fn up(&self) -> Color32 {

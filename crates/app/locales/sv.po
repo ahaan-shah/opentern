@@ -387,9 +387,6 @@ msgstr "Adelaide"
 msgid "Adjust prices for dividends"
 msgstr "Justera priser för utdelningar"
 
-msgid "After"
-msgstr "Efter"
-
 msgid "After drawing"
 msgstr "Efter ritning"
 
@@ -490,6 +487,9 @@ msgstr "Alpaca har inga {0}-staplar"
 
 msgid "Alpaca · US stocks"
 msgstr "Alpaca · amerikanska aktier"
+
+msgid "Also change the charts already open, in every workspace"
+msgstr "Ändra även diagrammen som redan är öppna, i varje arbetsyta"
 
 msgid "Also used by {0}"
 msgstr "Används också av {0}"
@@ -601,6 +601,9 @@ msgstr "Använd standard"
 
 msgid "Apply to all charts"
 msgstr "Använd på alla diagram"
+
+msgid "Apply to all charts in current workspace"
+msgstr "Använd på alla diagram i aktuell arbetsyta"
 
 msgid "Apr"
 msgstr "apr"
@@ -925,6 +928,9 @@ msgstr "Bitfinex har inga {0}-staplar"
 msgid "Black Consciousness Day"
 msgstr "Svarta medvetandets dag"
 
+msgid "Blank chart"
+msgstr "Tomt diagram"
+
 msgid "Blue"
 msgstr "Blå"
 
@@ -1042,9 +1048,6 @@ msgstr "Avkastning för köp och behåll"
 
 msgid "Buy order filled."
 msgstr "Köpordern utförd."
-
-msgid "By %"
-msgstr "Med %"
 
 #, message
 msgid "Bybit has no {0} bars"
@@ -1635,6 +1638,9 @@ msgstr "Kopiera stop loss"
 
 msgid "Copy take profit"
 msgstr "Kopiera ta hem vinst"
+
+msgid "Copy this chart"
+msgstr "Kopiera detta diagram"
 
 msgid "Corpus Christi"
 msgstr "Kristi lekamens fest"
@@ -2419,9 +2425,6 @@ msgstr "Nollaffärer"
 
 msgid "Every chart at once. Click one to open it"
 msgstr "Alla diagram på en gång. Klicka på ett för att öppna det"
-
-msgid "Every chart in this layout, in all its workspaces"
-msgstr "Alla diagram i den här layouten, i alla dess arbetsytor"
 
 msgid "Every combination"
 msgstr "Alla kombinationer"
@@ -3931,9 +3934,6 @@ msgstr "Menyer, dialoger och markeringar tonas mjukt in och ut."
 msgid "Merge"
 msgstr "Slå ihop"
 
-msgid "Message"
-msgstr "Meddelande"
-
 msgid "Method"
 msgstr "Metod"
 
@@ -4160,6 +4160,9 @@ msgstr "Mitt abonnemang har SIP"
 
 msgid "My scripts"
 msgstr "Mina skript"
+
+msgid "NEW CHARTS"
+msgstr "NYA DIAGRAM"
 
 msgid "NEW SCRIPT HERE"
 msgstr "NYTT SKRIPT HÄR"
@@ -4565,9 +4568,6 @@ msgstr "okt"
 
 msgid "October"
 msgstr "oktober"
-
-msgid "Of"
-msgstr "Av"
 
 msgid "Of each fill's value"
 msgstr "Av varje avsluts värde"
@@ -6128,8 +6128,8 @@ msgstr "Inställningar → Exportera och importera → Säkerhetskopia sparar al
 msgid "Settings → Export and import → Import → Receive"
 msgstr "Inställningar → Exportera och importera → Importera → Ta emot"
 
-msgid "Settings → General → Up/down colours flips them across the app, as many Asian markets show them."
-msgstr "Inställningar → Allmänt → Upp-/nedfärger byter dem i hela appen, så som många asiatiska marknader visar dem."
+msgid "Settings → Chart → Up/down colours flips them across the app, as many Asian markets show them."
+msgstr "Inställningar → Diagram → Upp-/nedfärger byter dem i hela appen, så som många asiatiska marknader visar dem."
 
 msgid "Several drawings at once"
 msgstr "Flera ritningar på en gång"
@@ -6562,9 +6562,6 @@ msgstr "Stop loss"
 
 msgid "Stop price"
 msgstr "Stoppris"
-
-msgid "Stop using as default"
-msgstr "Sluta använda som standard"
 
 msgid "Stop: {0} ({1})"
 msgstr "Stopp: {0} ({1})"
@@ -7425,9 +7422,6 @@ msgstr "Använd en engångskod i stället"
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "Använd en adress som socks5://127.0.0.1:7890 eller http://127.0.0.1:7890"
 
-msgid "Use for new charts"
-msgstr "Använd för nya diagram"
-
 msgid "Use the Strategy Lab"
 msgstr "Använd Strategilabbet"
 
@@ -7749,9 +7743,6 @@ msgstr "Vinstaffärer"
 msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
 msgstr "Med en OANDA-nyckel finns varje instrument ditt konto handlar i sökningen. IBKR hittar även aktier utanför USA, och Inställningar → Dataleverantörer säger till när en nyckel inte fungerar."
 
-msgid "Within (bars)"
-msgstr "Inom (staplar)"
-
 msgid "Women and Children's Day"
 msgstr "Kvinnornas och barnens dag"
 
@@ -7901,6 +7892,9 @@ msgstr "Datorns proxy svarar inte"
 
 msgid "Your conversations with your agents show up here."
 msgstr "Dina samtal med agenterna visas här."
+
+msgid "Your go-to chart style. It applies to all charts across the app"
+msgstr "Din självklara diagramstil. Den gäller alla diagram i appen"
 
 msgid "Your own shortcuts"
 msgstr "Egna kortkommandon"

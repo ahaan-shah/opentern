@@ -387,9 +387,6 @@ msgstr "阿德莱德"
 msgid "Adjust prices for dividends"
 msgstr "按股息调整价格"
 
-msgid "After"
-msgstr "到期日"
-
 msgid "After drawing"
 msgstr "绘制之后"
 
@@ -490,6 +487,9 @@ msgstr "Alpaca 没有 {0} K 线"
 
 msgid "Alpaca · US stocks"
 msgstr "Alpaca · 美股"
+
+msgid "Also change the charts already open, in every workspace"
+msgstr "同时更改已打开的图表，在每个工作区中"
 
 msgid "Also used by {0}"
 msgstr "{0}也在使用"
@@ -601,6 +601,9 @@ msgstr "应用默认值"
 
 msgid "Apply to all charts"
 msgstr "应用到所有图表"
+
+msgid "Apply to all charts in current workspace"
+msgstr "应用到当前工作区的所有图表"
 
 msgid "Apr"
 msgstr "4月"
@@ -925,6 +928,9 @@ msgstr "Bitfinex 没有 {0} K 线"
 msgid "Black Consciousness Day"
 msgstr "黑人觉醒日"
 
+msgid "Blank chart"
+msgstr "空白图表"
+
 msgid "Blue"
 msgstr "蓝色"
 
@@ -1042,9 +1048,6 @@ msgstr "买入并持有收益"
 
 msgid "Buy order filled."
 msgstr "买单已成交。"
-
-msgid "By %"
-msgstr "幅度 %"
 
 #, message
 msgid "Bybit has no {0} bars"
@@ -1635,6 +1638,9 @@ msgstr "复制止损价"
 
 msgid "Copy take profit"
 msgstr "复制止盈价"
+
+msgid "Copy this chart"
+msgstr "复制此图表"
 
 msgid "Corpus Christi"
 msgstr "基督圣体节"
@@ -2419,9 +2425,6 @@ msgstr "持平交易"
 
 msgid "Every chart at once. Click one to open it"
 msgstr "一次查看所有图表。点击某个即可打开"
-
-msgid "Every chart in this layout, in all its workspaces"
-msgstr "此布局中所有工作区的每个图表"
 
 msgid "Every combination"
 msgstr "所有组合"
@@ -3931,9 +3934,6 @@ msgstr "菜单、对话框和悬停效果平滑地显示和消失。"
 msgid "Merge"
 msgstr "合并"
 
-msgid "Message"
-msgstr "消息"
-
 msgid "Method"
 msgstr "方法"
 
@@ -4160,6 +4160,9 @@ msgstr "我的套餐包含 SIP"
 
 msgid "My scripts"
 msgstr "我的脚本"
+
+msgid "NEW CHARTS"
+msgstr "新图表"
 
 msgid "NEW SCRIPT HERE"
 msgstr "在此新建脚本"
@@ -4565,9 +4568,6 @@ msgstr "10月"
 
 msgid "October"
 msgstr "十月"
-
-msgid "Of"
-msgstr "周期"
 
 msgid "Of each fill's value"
 msgstr "按每次成交金额"
@@ -6128,8 +6128,8 @@ msgstr "设置 → 导出与导入 → 备份 会每天、每周或每月把所�
 msgid "Settings → Export and import → Import → Receive"
 msgstr "设置 → 导出与导入 → 导入 → 接收"
 
-msgid "Settings → General → Up/down colours flips them across the app, as many Asian markets show them."
-msgstr "设置 → 常规 → 涨跌配色可在整个应用中对调颜色，与许多亚洲市场的显示一致。"
+msgid "Settings → Chart → Up/down colours flips them across the app, as many Asian markets show them."
+msgstr "设置 → 图表 → 涨跌配色可在整个应用中对调颜色，与许多亚洲市场的显示一致。"
 
 msgid "Several drawings at once"
 msgstr "一次处理多个绘图"
@@ -6562,9 +6562,6 @@ msgstr "止损"
 
 msgid "Stop price"
 msgstr "止损价"
-
-msgid "Stop using as default"
-msgstr "不再设为默认"
 
 msgid "Stop: {0} ({1})"
 msgstr "止损：{0} ({1})"
@@ -7425,9 +7422,6 @@ msgstr "改用一次性验证码"
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "请使用类似 socks5://127.0.0.1:7890 或 http://127.0.0.1:7890 的地址"
 
-msgid "Use for new charts"
-msgstr "用于新图表"
-
 msgid "Use the Strategy Lab"
 msgstr "使用策略实验室"
 
@@ -7749,9 +7743,6 @@ msgstr "盈利交易"
 msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
 msgstr "有 OANDA 密钥时，账户可交易的每个品种都能搜索到。IBKR 也能找到美国以外的股票，设置 → 数据提供商会在密钥无效时告诉你。"
 
-msgid "Within (bars)"
-msgstr "期间（K 线数）"
-
 msgid "Women and Children's Day"
 msgstr "妇幼节"
 
@@ -7901,6 +7892,9 @@ msgstr "电脑的代理没有响应"
 
 msgid "Your conversations with your agents show up here."
 msgstr "你与代理的对话会显示在这里。"
+
+msgid "Your go-to chart style. It applies to all charts across the app"
+msgstr "你的常用图表样式。它适用于整个应用中的所有图表"
 
 msgid "Your own shortcuts"
 msgstr "自定义快捷键"

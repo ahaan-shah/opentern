@@ -1,6 +1,12 @@
 //! Chart settings, with TradingView's tabs (Symbol, Status line, Scales and
-//! lines, Canvas) and a Template menu to save, apply and set defaults.
-//! Changes preview live; Cancel puts them back.
+//! lines, Canvas) and a Template menu to save and apply looks.
+//!
+//! Two places use it. Settings → Chart sets the app's chart look: every new
+//! workspace starts with it, and with "Apply to all charts" every chart in
+//! every workspace takes it. The dialog (a chart's right-click menu) changes
+//! the shown workspace only: this chart, or with "Apply to all charts in
+//! current workspace" all of its charts. The dialog's changes preview live;
+//! Cancel puts them back.
 
 use super::color::color_button;
 use super::study::line_style_name;
@@ -30,26 +36,55 @@ pub struct ChartSettings {
     // Scroll position before the first right-margin preview, for Cancel.
     orig_right: Option<(Option<i64>, f64)>,
     style: ChartStyle,
-    /// Apply to every chart in the layout (all workspaces), remembered.
+    /// The Settings page: the app's look, not the chart's.
+    app_wide: bool,
+    /// Remembered. The page: apply to every chart in every workspace. The
+    /// dialog: to every chart in the shown workspace.
     all: bool,
-    /// Extended trading hours (the chart's EXT), and what it was.
+    /// Extended trading hours (the chart's EXT, or the page's for new
+    /// charts), and what it was.
     ext: bool,
     orig_ext: bool,
+    /// Which way up/down colours went when it opened (a Cancel puts it back).
+    orig_red_up: bool,
 }
 
-/// Where "Apply to all charts" is remembered.
+/// Where Settings → Chart's "Apply to all charts" is remembered.
 const ALL_KEY: &str = "chart_settings_all";
+/// Where the dialog's "Apply to all charts in current workspace" is
+/// remembered (on until turned off).
+const WORKSPACE_KEY: &str = "chart_settings_workspace";
 
 impl ChartSettings {
+    /// The dialog, on the active chart.
     pub fn new(app: &App) -> ChartSettings {
         ChartSettings {
             tab: Tab::Symbol,
             orig: app.chart.style.clone(),
             orig_right: None,
             style: app.chart.style.clone(),
-            all: app.store.value(ALL_KEY).is_some_and(|v| v == "1"),
+            app_wide: false,
+            all: app.store.value(WORKSPACE_KEY).is_none_or(|v| v != "0"),
             ext: app.chart.ext,
             orig_ext: app.chart.ext,
+            orig_red_up: app.store.settings().red_up,
+        }
+    }
+
+    /// Settings → Chart, on the app's chart look.
+    pub fn app_wide(app: &App) -> ChartSettings {
+        let style = app.app_chart_look().unwrap_or_default();
+        let ext = app.app_chart_ext();
+        ChartSettings {
+            tab: Tab::Symbol,
+            orig: style.clone(),
+            orig_right: None,
+            style,
+            app_wide: true,
+            all: app.store.value(ALL_KEY).is_some_and(|v| v == "1"),
+            ext,
+            orig_ext: ext,
+            orig_red_up: app.store.settings().red_up,
         }
     }
 
@@ -62,6 +97,13 @@ impl ChartSettings {
     }
 
     pub fn cancel(&self, app: &mut App) {
+        // Up/down colours are the app's, not this chart's: Cancel puts them
+        // back too, before the look they belong to comes back.
+        if app.store.settings().red_up != self.orig_red_up {
+            let mut settings = app.store.settings().clone();
+            settings.red_up = self.orig_red_up;
+            let _ = app.store.set_settings(settings);
+        }
         app.set_chart_style(self.orig.clone());
         app.set_ext(self.orig_ext);
         if let Some((time, offset)) = self.orig_right {
@@ -72,22 +114,32 @@ impl ChartSettings {
         }
     }
 
-    /// EXT to this chart, or to all of them with "Apply to all charts".
-    fn apply_ext(&self, app: &mut App) {
+    /// The page's look (and EXT) to the app: new charts take it, and with
+    /// "Apply to all charts" every chart in every workspace does now.
+    fn apply_app_wide(&self, app: &mut App, ext_changed: bool) {
+        app.set_app_chart_look(&self.style);
+        app.set_app_chart_ext(self.ext);
         if self.all {
-            app.ext_everywhere(self.ext);
-        } else {
-            app.set_ext(self.ext);
+            app.style_everywhere(&self.style);
+            if ext_changed {
+                app.ext_everywhere(self.ext);
+            }
         }
     }
 
     /// The "Apply to all charts" switch, beside the Template button.
     fn all_toggle(&mut self, ui: &mut Ui, app: &mut App) {
         ui.add_space(8.0);
-        let r = crate::widgets::checkbox(ui, &mut self.all, tr("Apply to all charts"))
-            .on_hover_text(tr("Every chart in this layout, in all its workspaces"));
-        if r.changed() {
-            let _ = app.store.set_value(ALL_KEY, if self.all { "1" } else { "0" });
+        let changed = if self.app_wide {
+            crate::widgets::checkbox(ui, &mut self.all, tr("Apply to all charts"))
+                .on_hover_text(tr("Also change the charts already open, in every workspace"))
+                .changed()
+        } else {
+            crate::widgets::checkbox(ui, &mut self.all, tr("Apply to all charts in current workspace")).changed()
+        };
+        if changed {
+            let key = if self.app_wide { ALL_KEY } else { WORKSPACE_KEY };
+            let _ = app.store.set_value(key, if self.all { "1" } else { "0" });
         }
     }
 
@@ -95,12 +147,13 @@ impl ChartSettings {
     /// Returns true when it changed the style.
     fn template_menu(&mut self, ui: &mut Ui, app: &mut App, t: &Theme) -> bool {
         let mut changed = false;
+        // The menu opens upwards: it sits at the bottom.
         let resp = crate::widgets::button(
             ui,
             crate::widgets::Kind::Secondary,
             true,
             None,
-            &trf!("Template  {}", ph::CARET_DOWN),
+            &trf!("Template  {}", ph::CARET_UP),
         );
         app.still_open(ui, &resp, "chart-template");
         egui::Popup::menu(&resp).show(|ui| {
@@ -108,11 +161,11 @@ impl ChartSettings {
             ui.set_width(250.0);
             ui.spacing_mut().item_spacing.y = 1.0;
             if w::menu_item(ui, t, Some(ph::FLOPPY_DISK), tr("Save as"), "", false).clicked() {
-                app.set_chart_style(self.style.clone());
                 app.modal = Some(super::Modal::SaveTemplate {
                     kind: TemplateKind::Chart,
                     name: String::new(),
                     keep_text: false,
+                    look: Some(Box::new(self.style.clone())),
                 });
                 ui.close();
             }
@@ -126,7 +179,13 @@ impl ChartSettings {
             )
             .clicked()
             {
-                self.style = ChartStyle::default();
+                // The page: the app's own defaults. A workspace: the app's
+                // look from Settings → Chart.
+                self.style = if self.app_wide {
+                    ChartStyle::default()
+                } else {
+                    app.app_chart_look().unwrap_or_default()
+                };
                 self.style.follow_theme(t);
                 changed = true;
                 ui.close();
@@ -135,32 +194,13 @@ impl ChartSettings {
             if !templates.is_empty() {
                 w::menu_rule(ui, t);
             }
-            // Like the indicator templates: the whole row applies it, the
-            // star (filled for the default) sits where an icon would, and
+            // Like the indicator templates: the whole row applies it, and
             // the bin shows on hover at the end.
             for tpl in templates {
                 let resp = w::menu_item_trailing(ui, t, Some(" "), &tpl.name, "", false, 28.0);
-                let star_r = Rect::from_center_size(resp.rect.left_center() + vec2(18.0, 0.0), vec2(24.0, 24.0));
-                let star = ui.interact(star_r, resp.id.with("star"), Sense::click());
-                let c = if tpl.is_default {
-                    t.warn
-                } else {
-                    motion::lerp_color(t.text3, t.text, motion::hover(&star))
-                };
-                if tpl.is_default {
-                    w::filled_star(ui.painter(), star_r.center(), 6.5, c);
-                } else {
-                    ui.painter().text(
-                        star_r.center(),
-                        Align2::CENTER_CENTER,
-                        ph::STAR,
-                        theme::regular(14.0),
-                        c,
-                    );
-                }
                 let bin = Rect::from_center_size(resp.rect.right_center() - vec2(16.0, 0.0), vec2(24.0, 24.0));
                 let b = ui.interact(bin, resp.id.with("del"), Sense::click());
-                let near = motion::hover_if(&resp, resp.hovered() || b.hovered() || star.hovered());
+                let near = motion::hover_if(&resp, resp.hovered() || b.hovered());
                 if near > 0.0 {
                     ui.painter().text(
                         bin.center(),
@@ -170,14 +210,7 @@ impl ChartSettings {
                         motion::with_alpha(motion::lerp_color(t.text3, t.neg, motion::hover(&b)), near),
                     );
                 }
-                let tip = if tpl.is_default {
-                    tr("Stop using as default")
-                } else {
-                    tr("Use for new charts")
-                };
-                if star.on_hover_text(tip).clicked() {
-                    app.set_default_template(TemplateKind::Chart, (!tpl.is_default).then_some(tpl.name.as_str()));
-                } else if b.on_hover_text(tr("Delete")).clicked() {
+                if b.on_hover_text(tr("Delete")).clicked() {
                     app.delete_template(TemplateKind::Chart, &tpl.name);
                 } else if resp.clicked()
                     && let Ok(mut s) = serde_json::from_str::<ChartStyle>(&tpl.json)
@@ -194,13 +227,16 @@ impl ChartSettings {
 
     /// The Settings page's version: tabs as a segmented control, changes
     /// applied as they're made.
+    /// It edits the app's chart look, not the active chart's.
     pub fn page(&mut self, ui: &mut Ui, app: &mut App, t: &Theme) {
-        if app.chart.style != self.style && !ui.ctx().egui_is_using_pointer() {
-            // Changed elsewhere (a template, the right-click menu): follow it.
-            self.style = app.chart.style.clone();
-        }
-        // EXT changed by its button below the chart: follow it.
-        self.ext = app.chart.ext;
+        // Its colours are the app theme's (each theme keeps its own).
+        self.style.follow_theme(t);
+        ui.label(
+            egui::RichText::new(tr("Your go-to chart style. It applies to all charts across the app"))
+                .font(theme::regular(13.0))
+                .color(t.text2),
+        );
+        ui.add_space(12.0);
         // Short names when the page is narrow, so all four fit.
         let narrow = ui.available_width() < 560.0;
         crate::widgets::segmented(
@@ -215,8 +251,9 @@ impl ChartSettings {
             ],
         );
         ui.add_space(10.0);
+        let exchange = app.chart.sym_tz.clone();
         let mut changed = match self.tab {
-            Tab::Symbol => symbol_tab(ui, t, &mut self.style, &app.chart.sym_tz),
+            Tab::Symbol => symbol_tab(ui, t, &mut self.style, &exchange, app),
             Tab::Status => status_tab(ui, &mut self.style),
             Tab::Scales => scales_tab(ui, t, &mut self.style),
             Tab::Canvas => canvas_tab(
@@ -226,32 +263,28 @@ impl ChartSettings {
                 app.chart.view.max_right_margin(app.plot_width()),
             ),
         };
+        let mut ext_changed = false;
         if self.tab == Tab::Symbol && session_rows(ui, t, &mut self.ext) {
-            self.apply_ext(app);
+            ext_changed = true;
         }
         ui.add_space(14.0);
+        let was_all = self.all;
         ui.horizontal(|ui| {
             if self.template_menu(ui, app, t) {
                 changed = true;
             }
             self.all_toggle(ui, app);
         });
-        if changed {
-            if self.all {
-                app.style_everywhere(&self.style);
-            } else {
-                app.set_chart_style(self.style.clone());
-            }
-            // What's set here is also the look new workspaces start with.
-            if let Ok(json) = serde_json::to_string(&self.style) {
-                app.set_new_chart_look(Some(&json));
-            }
+        // Turning "Apply to all charts" on brings every chart to this look.
+        if changed || ext_changed || (self.all && !was_all) {
+            self.apply_app_wide(app, ext_changed || (self.all && !was_all));
         }
     }
 
     pub fn show(&mut self, ui: &mut Ui, app: &mut App, t: &Theme) -> Done {
         let mut done = Done::Keep;
         let mut changed = false;
+        let exchange = app.chart.sym_tz.clone();
         let closed = frame(ui, t, tr("Chart settings"), 640.0, |ui| {
             let height = 440.0;
             ui.horizontal_top(|ui| {
@@ -294,7 +327,7 @@ impl ChartSettings {
                     egui::ScrollArea::vertical().max_height(height).show(ui, |ui| {
                         ui.set_width(w - 12.0);
                         changed = match self.tab {
-                            Tab::Symbol => symbol_tab(ui, t, &mut self.style, &app.chart.sym_tz),
+                            Tab::Symbol => symbol_tab(ui, t, &mut self.style, &exchange, app),
                             Tab::Status => status_tab(ui, &mut self.style),
                             Tab::Scales => scales_tab(ui, t, &mut self.style),
                             Tab::Canvas => canvas_tab(
@@ -320,9 +353,9 @@ impl ChartSettings {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if crate::widgets::primary(ui, tr("Ok")).clicked() {
                         if self.all {
-                            app.style_everywhere(&self.style);
+                            app.style_in_workspace(&self.style);
                             if self.ext != self.orig_ext {
-                                app.ext_everywhere(self.ext);
+                                app.ext_in_workspace(self.ext);
                             }
                         } else {
                             app.set_chart_style(self.style.clone());
@@ -371,6 +404,70 @@ fn theme_color(ui: &mut Ui, t: &Theme, c: &mut Option<Rgba>, fallback: egui::Col
     changed
 }
 
+/// Up/down colours: the two ways round, side by side, under "Color bars
+/// based on previous close". The setting is the app's (`red_up`); picking one
+/// moves this look to that way's colours at once (`ChartStyle::follow_theme`),
+/// so the colour buttons below switch with it, and colours chosen by hand for
+/// each way are kept for when it comes back.
+fn direction_settings(ui: &mut Ui, t: &Theme, s: &mut ChartStyle, app: &mut App) -> bool {
+    let was = app.store.settings().red_up;
+    let mut red_up = was;
+    section(ui, t, tr("Up/down colours"));
+    ui.horizontal(|ui| {
+        let swatches = ui.available_width() >= 380.0;
+        for (value, label) in [(false, tr("Green up, red down")), (true, tr("Red up, green down"))] {
+            let (up, down) = if value { (t.neg, t.pos) } else { (t.pos, t.neg) };
+            crate::widgets::radio(ui, &mut red_up, value, label);
+            if swatches {
+                ui.add_space(4.0);
+                // Left one rising, right one falling, in that choice's colours.
+                let (r, swatch) = ui.allocate_exact_size(vec2(26.0, 24.0), Sense::click());
+                if swatch.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                    red_up = value;
+                }
+                let p = ui.painter();
+                mini_candle(p, pos2(r.left() + 7.0, r.center().y), true, up);
+                mini_candle(p, pos2(r.left() + 18.0, r.center().y), false, down);
+            }
+            ui.add_space(14.0);
+        }
+    });
+    if red_up == was {
+        return false;
+    }
+    // The way being left is the one these colours belong to, even on a look
+    // that never followed a theme, so they're kept for it.
+    let left = app.t().look();
+    s.colors_theme.get_or_insert(left);
+    let mut settings = app.store.settings().clone();
+    settings.red_up = red_up;
+    if let Err(e) = app.store.set_settings(settings) {
+        crate::diag::crumb(format!("couldn't save up/down colours: {e}"));
+    }
+    s.follow_theme(&app.t());
+    true
+}
+
+/// A small candle centred on `c`: its body high for a rising one, low for
+/// a falling one, so a pair reads as up then down.
+fn mini_candle(p: &egui::Painter, c: egui::Pos2, rising: bool, color: egui::Color32) {
+    let x = c.x.round() + 0.5;
+    let (top, bottom) = if rising {
+        (c.y - 5.0, c.y + 2.0)
+    } else {
+        (c.y - 2.0, c.y + 5.0)
+    };
+    p.line_segment(
+        [pos2(x, top - 3.0), pos2(x, bottom + 3.0)],
+        egui::Stroke::new(1.0, color),
+    );
+    p.rect_filled(
+        Rect::from_min_max(pos2(x - 3.5, top), pos2(x + 3.5, bottom)),
+        1.0,
+        color,
+    );
+}
+
 fn up_down(ui: &mut Ui, t: &Theme, label: &str, up: &mut Rgba, down: &mut Rgba, show: Option<&mut bool>) -> bool {
     let mut changed = false;
     form_row(ui, t, label, |ui| {
@@ -397,7 +494,7 @@ fn session_rows(ui: &mut Ui, t: &Theme, ext: &mut bool) -> bool {
     changed
 }
 
-fn symbol_tab(ui: &mut Ui, t: &Theme, s: &mut ChartStyle, exchange: &jiff::tz::TimeZone) -> bool {
+fn symbol_tab(ui: &mut Ui, t: &Theme, s: &mut ChartStyle, exchange: &jiff::tz::TimeZone, app: &mut App) -> bool {
     let mut changed = false;
     section(ui, t, tr("Chart type"));
     form_row(ui, t, tr("Type"), |ui| {
@@ -452,6 +549,7 @@ fn symbol_tab(ui: &mut Ui, t: &Theme, s: &mut ChartStyle, exchange: &jiff::tz::T
             changed |=
                 crate::widgets::checkbox(ui, &mut s.color_on_prev_close, tr("Color bars based on previous close"))
                     .changed();
+            changed |= direction_settings(ui, t, s, app);
             changed |= up_down(
                 ui,
                 t,
@@ -663,7 +761,157 @@ mod tests {
     use crate::drive::Driver;
     use crate::i18n::{tr, trf};
     use crate::icons::ph;
-    use egui::{Event, Key, Modifiers, vec2};
+    use egui::{Event, Key, Modifiers, pos2, vec2};
+
+    /// Finds a settings row by its text, scrolling if need be, and clicks it.
+    fn pick_option(d: &mut Driver, label: &str) {
+        let mut found = None;
+        for _ in 0..40 {
+            found = d
+                .labelled_rects()
+                .into_iter()
+                .find(|(text, r, clip)| text == label && clip.contains_rect(*r));
+            if found.is_some() {
+                break;
+            }
+            d.scroll(pos2(600.0, 450.0), -15.0);
+        }
+        let (_, r, _) = found.unwrap_or_else(|| panic!("no {label}"));
+        d.click(r.center());
+        d.frame(vec![]);
+    }
+
+    /// Hand-picked candle colours survive opening the page and using its
+    /// colour buttons, and each way keeps its own: red up shows the theme's
+    /// red-up colours, and going back to green up brings the hand-picked ones
+    /// back.
+    #[test]
+    fn the_direction_switch_keeps_each_ways_colours() {
+        let mut d = Driver::new("updown-custom");
+        d.screen = vec2(1000.0, 640.0);
+        for _ in 0..20 {
+            d.frame(vec![]);
+        }
+        let hex = opentern_series::Rgba::hex;
+        let custom = [
+            hex(0xFFD700),
+            hex(0x2962FF),
+            hex(0x00E5FF),
+            hex(0xFF00FF),
+            hex(0xFFFFFF),
+            hex(0x111111),
+        ];
+        let mut look = d.app.app_chart_look().unwrap_or_default();
+        look.up_body = custom[0];
+        look.down_body = custom[1];
+        look.up_border = custom[2];
+        look.down_border = custom[3];
+        look.up_wick = custom[4];
+        look.down_wick = custom[5];
+        d.app.set_app_chart_look(&look);
+        let style = |d: &Driver| {
+            let s = d.app.app_chart_look().unwrap_or_default();
+            [
+                s.up_body,
+                s.down_body,
+                s.up_border,
+                s.down_border,
+                s.up_wick,
+                s.down_wick,
+            ]
+        };
+        d.app.open_settings(crate::settings::Cat::Chart);
+        for _ in 0..3 {
+            d.frame(vec![]);
+        }
+        assert_eq!(style(&d), custom, "opening the page keeps hand-picked colours");
+
+        pick_option(&mut d, "Red up, green down");
+        assert!(d.app.store.settings().red_up);
+        let t = d.app.t();
+        let (up, down) = (crate::chart::style::rgba(t.neg), crate::chart::style::rgba(t.pos));
+        assert_eq!(
+            style(&d),
+            [up, down, up, down, up, down],
+            "rising bars red, falling green, borders and wicks with them"
+        );
+
+        pick_option(&mut d, "Green up, red down");
+        assert!(!d.app.store.settings().red_up);
+        assert_eq!(style(&d), custom, "green up's own colours come back");
+    }
+
+    /// Opening a chart's Settings never changes its colours by itself.
+    #[test]
+    fn custom_colours_survive_opening_the_symbol_tab() {
+        let mut d = Driver::new("updown-open");
+        d.screen = vec2(1000.0, 640.0);
+        for _ in 0..20 {
+            d.frame(vec![]);
+        }
+        let gold = opentern_series::Rgba::hex(0xFFD700);
+        d.app.chart.style.up_body = gold;
+        d.app.modal = Some(super::super::Modal::ChartSettings(super::ChartSettings::new(&d.app)));
+        for _ in 0..3 {
+            d.frame(vec![]);
+        }
+        assert_eq!(d.app.chart.style.up_body, gold, "opening Chart settings reset Body");
+    }
+
+    /// Up/down colours in Chart settings' Symbol tab, right under "Color
+    /// bars based on previous close": picking red up switches this chart's
+    /// bodies, borders and wicks at once, and Cancel puts both back.
+    #[test]
+    fn up_down_colours_sit_under_the_previous_close_row() {
+        let mut d = Driver::new("chart-settings-updown");
+        d.screen = vec2(1000.0, 640.0);
+        for _ in 0..20 {
+            d.frame(vec![]);
+        }
+        let bodies = |d: &Driver| {
+            let s = &d.app.chart.style;
+            [
+                s.up_body,
+                s.down_body,
+                s.up_border,
+                s.down_border,
+                s.up_wick,
+                s.down_wick,
+            ]
+        };
+        let green = bodies(&d);
+        d.app.modal = Some(super::super::Modal::ChartSettings(super::ChartSettings::new(&d.app)));
+        d.frame(vec![]);
+        let labels = d.labelled_rects();
+        let row = |name| {
+            labels
+                .iter()
+                .find(|(text, r, clip)| text == name && clip.contains_rect(*r))
+                .map(|(_, r, _)| *r)
+                .unwrap_or_else(|| panic!("missing {name}"))
+        };
+        let previous = row("Color bars based on previous close");
+        let direction = row("Up/down colours");
+        let body = row("Body");
+        assert!(previous.bottom() <= direction.top() && direction.bottom() <= body.top());
+
+        let red = row("Red up, green down");
+        d.click(red.center());
+        d.frame(vec![]);
+        assert!(d.app.store.settings().red_up);
+        assert_eq!(
+            bodies(&d),
+            [green[1], green[0], green[3], green[2], green[5], green[4]],
+            "the dialog's own swatches switch"
+        );
+        // Cancel puts the chart and the app's colours back.
+        d.key(Key::Escape, Modifiers::NONE);
+        d.frame(vec![]);
+        assert!(d.app.modal.is_none());
+        assert!(!d.app.store.settings().red_up);
+        d.frame(vec![]);
+        assert_eq!(bodies(&d), green);
+    }
 
     #[test]
     fn canvas_margins_preview_cancel_and_reopen() {
@@ -711,7 +959,7 @@ mod tests {
     }
 
     /// A saved chart template applies from anywhere on its row, not just
-    /// its name; the star makes it the default, the bin deletes it.
+    /// its name; the bin deletes it.
     #[test]
     fn chart_template_rows_click_anywhere() {
         let mut d = Driver::new("chart-templates");
@@ -731,19 +979,14 @@ mod tests {
         d.frame(vec![]);
         let open = |d: &mut Driver| {
             let at = d
-                .text_rect(&trf!("Template  {}", ph::CARET_DOWN))
+                .text_rect(&trf!("Template  {}", ph::CARET_UP))
                 .expect("Template button")
                 .center();
             d.click(at);
             d.text_rect("Wide").expect("the saved template")
         };
-        // The star, left of the name.
-        let name = open(&mut d);
-        d.click(name.left_center() - vec2(18.0, 0.0));
-        assert!(d.app.store.templates("chart")[0].is_default);
-        assert_ne!(d.app.chart.style.kind, kind, "the star doesn't apply it");
         // Blank space at the row's middle applies it.
-        let name = d.text_rect("Wide").unwrap_or_else(|| open(&mut d));
+        let name = open(&mut d);
         d.click(name.right_center() + vec2(80.0, 0.0));
         assert_eq!(d.app.chart.style.kind, kind);
         // The bin at the row's end.
@@ -752,5 +995,59 @@ mod tests {
         d.move_to(bin);
         d.click(bin);
         assert!(d.app.store.templates("chart").is_empty());
+    }
+
+    /// Settings → Chart is the app's look: it leaves the charts open alone
+    /// unless "Apply to all charts" is on, and every new workspace starts
+    /// with it. The dialog changes the shown workspace only.
+    #[test]
+    fn the_app_look_and_one_workspaces() {
+        use crate::multi::Grid;
+        let mut d = Driver::new("app-look");
+        d.screen = vec2(1000.0, 640.0);
+        d.frame(vec![]);
+        let before = d.app.chart.style.kind;
+        let mut page = super::ChartSettings::app_wide(&d.app);
+        page.all = false;
+        page.style.kind = SeriesKind::LineBreak;
+        page.apply_app_wide(&mut d.app, false);
+        assert_eq!(d.app.chart.style.kind, before, "open charts keep theirs");
+        assert_eq!(d.app.app_chart_look().unwrap().kind, SeriesKind::LineBreak);
+
+        // A new workspace with two charts: both in the app's look.
+        d.app.new_workspace();
+        d.app.modal = None;
+        d.frame(vec![]);
+        assert_eq!(d.app.chart.style.kind, SeriesKind::LineBreak, "a new workspace");
+        d.app.set_grid(Grid::TwoCols);
+        d.frame(vec![]);
+
+        // The dialog, for all charts in this workspace: the other workspace
+        // and the app's look stay as they were.
+        let mut dialog = super::ChartSettings::new(&d.app);
+        assert!(dialog.all, "on until turned off");
+        dialog.style.kind = SeriesKind::Area;
+        d.app.modal = Some(super::super::Modal::ChartSettings(dialog));
+        d.frame(vec![]);
+        let ok = d.text_rect(tr("Ok")).unwrap().center();
+        d.click(ok);
+        let mut kinds = Vec::new();
+        d.app.each_chart(|a| kinds.push(a.chart.style.kind));
+        assert_eq!(kinds, vec![SeriesKind::Area; 2], "both charts here");
+        assert_eq!(d.app.app_chart_look().unwrap().kind, SeriesKind::LineBreak);
+        let first = d.app.ws.list[0].saved.as_ref().expect("saved");
+        assert_eq!(first.charts[0].style.kind, before, "the other workspace");
+
+        // "Apply to all charts" on the page: every chart, everywhere.
+        let mut page = super::ChartSettings::app_wide(&d.app);
+        assert_eq!(page.style.kind, SeriesKind::LineBreak, "the page shows the app's look");
+        page.all = true;
+        page.style.kind = SeriesKind::Bars;
+        page.apply_app_wide(&mut d.app, false);
+        let mut kinds = Vec::new();
+        d.app.each_chart(|a| kinds.push(a.chart.style.kind));
+        assert_eq!(kinds, vec![SeriesKind::Bars; 2]);
+        let first = d.app.ws.list[0].saved.as_ref().expect("saved");
+        assert_eq!(first.charts[0].style.kind, SeriesKind::Bars);
     }
 }

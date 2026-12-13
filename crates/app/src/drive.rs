@@ -163,6 +163,35 @@ impl Driver {
         all
     }
 
+    /// Runs a frame and returns every filled rectangle, including colour
+    /// swatches, with where it was painted.
+    pub fn filled_rects(&mut self) -> Vec<(Rect, egui::Color32)> {
+        fn walk(shape: &egui::Shape, out: &mut Vec<(Rect, egui::Color32)>) {
+            match shape {
+                egui::Shape::Rect(r) if r.fill != egui::Color32::TRANSPARENT => out.push((r.rect, r.fill)),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+                _ => {}
+            }
+        }
+        self.time += 1.0 / 60.0;
+        let raw = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.screen)),
+            time: Some(self.time),
+            ..Default::default()
+        };
+        let app = &mut self.app;
+        let mut out = self.ctx.run_ui(raw, |ui| {
+            app.run_logic(ui.ctx());
+            app.frame(ui)
+        });
+        out.textures_delta.clear();
+        let mut rects = Vec::new();
+        for c in &out.shapes {
+            walk(&c.shape, &mut rects);
+        }
+        rects
+    }
+
     /// Runs a frame and returns where text that is exactly `text` was
     /// painted (the last such, so the topmost layer's).
     pub fn text_rect(&mut self, text: &str) -> Option<Rect> {
@@ -1235,6 +1264,78 @@ mod tests {
         assert!(again.app.multi.sync.symbol);
         assert_eq!(again.app.chart.symbol.id, eth.id);
         assert_eq!(again.app.panics, 0);
+    }
+
+    /// A smaller grid hides its extra charts; a bigger one shows them again
+    /// as they were left, instead of copying the active chart over them.
+    #[test]
+    fn a_smaller_grid_hides_charts_without_losing_them() {
+        use crate::multi::Grid;
+        let mut d = Driver::new("grid-hide");
+        d.app.set_grid(Grid::Four);
+        d.wait(|a| a.slots.iter().flatten().all(|s| !s.chart.bars.is_empty()));
+        let ema = opentern_series::builtins::by_id("ema").unwrap();
+        let eth = opentern_core::starter_watchlist().remove(1);
+        let btc = opentern_core::starter_watchlist().remove(2);
+        d.app.with_slot(1, |a| {
+            a.open_symbol(eth.clone());
+            a.add_study(ema);
+        });
+        d.app.with_slot(2, |a| a.open_symbol(btc.clone()));
+        d.wait(|a| a.slots.iter().flatten().all(|s| !s.chart.bars.is_empty()));
+        // Down to two charts, then back to four.
+        d.app.set_grid(Grid::TwoCols);
+        assert_eq!(d.app.chart_count(), 2);
+        d.app.set_grid(Grid::Four);
+        d.wait(|a| a.slots.iter().flatten().all(|s| !s.chart.bars.is_empty()));
+        let (sym, ema_kept) = d
+            .app
+            .with_slot(1, |a| {
+                let ema = a.chart.studies.iter().any(|s| s.meta().id == "ema");
+                (a.chart.symbol.id.clone(), ema)
+            })
+            .unwrap();
+        assert_eq!(sym, eth.id, "chart 1 comes back as it was left");
+        assert!(ema_kept, "and keeps its indicator");
+        assert_eq!(
+            d.app.with_slot(2, |a| a.chart.symbol.id.clone()).unwrap(),
+            btc.id,
+            "chart 2 too"
+        );
+    }
+
+    /// Sync reaches the charts on screen, not the ones a smaller grid hides.
+    #[test]
+    fn sync_skips_the_charts_a_smaller_grid_hides() {
+        use crate::multi::Grid;
+        let mut d = Driver::new("grid-sync-hidden");
+        d.app.set_grid(Grid::Four);
+        d.wait(|a| a.slots.iter().flatten().all(|s| !s.chart.bars.is_empty()));
+        let other = opentern_core::starter_watchlist().remove(1);
+        d.app.with_slot(2, |a| a.open_symbol(other.clone()));
+        d.wait(|a| a.slots[2].as_ref().is_some_and(|s| !s.chart.bars.is_empty()));
+        // Charts 2 and 3 are hidden; a synced symbol change must not touch
+        // what the hidden one keeps.
+        d.app.set_grid(Grid::TwoCols);
+        d.app.multi.sync.symbol = true;
+        let third = opentern_core::starter_watchlist().remove(2);
+        d.app.open_symbol_synced(third.clone());
+        let hidden = d
+            .app
+            .multi
+            .dormant
+            .get(2)
+            .and_then(|d| d.as_ref())
+            .map(|s| s.symbol.id.clone());
+        assert_eq!(
+            hidden.as_deref(),
+            Some(other.id.as_str()),
+            "the hidden chart isn't synced"
+        );
+        // Shown again, it still has its own market.
+        d.app.set_grid(Grid::Four);
+        d.wait(|a| a.slots.iter().flatten().all(|s| !s.chart.bars.is_empty()));
+        assert_eq!(d.app.with_slot(2, |a| a.chart.symbol.id.clone()).unwrap(), other.id);
     }
 
     #[test]
@@ -3075,9 +3176,9 @@ mod formula_tests {
         assert!(w.found());
     }
 
-    /// Settings → General → Up/down colours, at the smallest window, in a
+    /// Settings → Chart → Up/down colours, at the smallest window, in a
     /// dark and a light theme: red up flips the app's direction colours and
-    /// the chart's bars, leaves status colours alone, and is saved.
+    /// every candle colour at once, leaves status colours alone, and is saved.
     #[test]
     fn red_up_flips_the_app_and_the_chart() {
         for (name, theme) in [("red-up-dark", "Tern Dark"), ("red-up-light", "Tern Light")] {
@@ -3089,12 +3190,25 @@ mod formula_tests {
             }
             let base = d.app.t();
             assert_eq!((base.up(), base.down()), (base.pos, base.neg));
-            let style = |d: &Driver| (d.app.chart.style.up_body, d.app.chart.style.down_body);
+            let style = |d: &Driver| {
+                let s = &d.app.chart.style;
+                [
+                    s.up_body,
+                    s.down_body,
+                    s.up_border,
+                    s.down_border,
+                    s.up_wick,
+                    s.down_wick,
+                ]
+            };
             let green = style(&d);
             let rgba = crate::chart::style::rgba;
-            assert_eq!(green, (rgba(base.pos), rgba(base.neg)));
+            let (up, down) = (rgba(base.pos), rgba(base.neg));
+            assert_eq!(green, [up, down, up, down, up, down]);
 
             d.app.open_settings(crate::settings::Cat::General);
+            assert!(!d.texts().iter().any(|text| text == "Up/down colours"));
+            d.app.open_settings(crate::settings::Cat::Chart);
             let mut option = None;
             for _ in 0..30 {
                 option = d
@@ -3107,6 +3221,26 @@ mod formula_tests {
                 d.scroll(pos2(600.0, 450.0), -15.0);
             }
             let (_, r, _) = option.expect("the option fits the smallest window");
+            let labels = d.labelled_rects();
+            let (_, green_up, _) = labels
+                .iter()
+                .find(|(text, r, clip)| text == "Green up, red down" && clip.contains_rect(*r))
+                .expect("both options fit");
+            assert!(
+                (r.center().y - green_up.center().y).abs() < 1.0,
+                "options stay side by side"
+            );
+            let row = |name| {
+                labels
+                    .iter()
+                    .find(|(text, _, _)| text == name)
+                    .map(|(_, r, _)| *r)
+                    .unwrap_or_else(|| panic!("missing {name}"))
+            };
+            let previous = row("Color bars based on previous close");
+            let direction = row("Up/down colours");
+            let body = row("Body");
+            assert!(previous.bottom() <= direction.top() && direction.bottom() <= body.top());
             d.click(r.center());
             d.frame(vec![]);
             assert!(d.app.store.settings().red_up);
@@ -3114,13 +3248,51 @@ mod formula_tests {
             assert_eq!((now.up(), now.down()), (base.neg, base.pos));
             assert_eq!((now.pos, now.neg, now.warn), (base.pos, base.neg, base.warn));
             assert_eq!(crate::strategy::tone(&now, 1.0), base.neg);
+            let flipped = [green[1], green[0], green[3], green[2], green[5], green[4]];
+            let look = d.app.app_chart_look().unwrap_or_default();
+            assert_eq!(
+                [
+                    look.up_body,
+                    look.down_body,
+                    look.up_border,
+                    look.down_border,
+                    look.up_wick,
+                    look.down_wick,
+                ],
+                flipped,
+                "the page's candle colours flip at once"
+            );
+            let labels = d.labelled_rects();
+            let painted = d.filled_rects();
+            for (label, up, down) in [("Body", 0, 1), ("Borders", 2, 3), ("Wick", 4, 5)] {
+                let y = labels
+                    .iter()
+                    .find(|(text, _, _)| text == label)
+                    .map(|(_, r, _)| r.center().y)
+                    .unwrap();
+                let mut colours: Vec<_> = painted
+                    .iter()
+                    .filter(|(r, _)| r.size() == vec2(22.0, 22.0) && (r.center().y - y).abs() < 1.0)
+                    .map(|(_, c)| *c)
+                    .collect();
+                colours.sort_by_key(|c| c.to_srgba_unmultiplied());
+                assert_eq!(colours.len(), 2, "{label} colour buttons");
+                let expected = [
+                    crate::chart::style::c32(flipped[up]),
+                    crate::chart::style::c32(flipped[down]),
+                ];
+                assert!(
+                    colours.contains(&expected[0]) && colours.contains(&expected[1]),
+                    "{label} paints the new colours"
+                );
+            }
 
-            // The chart follows once it's drawn again.
+            // The chart keeps them once it's drawn again.
             d.app.settings = None;
             for _ in 0..5 {
                 d.frame(vec![]);
             }
-            assert_eq!(style(&d), (green.1, green.0), "the bars flipped");
+            assert_eq!(style(&d), flipped);
 
             let reopened = opentern_core::Store::open(&d.dir).unwrap();
             assert!(reopened.settings().red_up);
@@ -3639,6 +3811,117 @@ mod formula_tests {
     }
 
     #[test]
+    fn synced_crosshairs_select_the_bar_for_prices_and_indicators() {
+        use crate::multi::Grid;
+        let mut d = Driver::new("crosshair-sync-values");
+        d.app.set_grid(Grid::TwoCols);
+        d.app.multi.sync.time = true;
+        d.wait(|a| a.slots.iter().flatten().all(|s| !s.chart.bars.is_empty()));
+        // Stop demo sessions so late history or ticks cannot change the fixture.
+        d.app.each_chart(|a| {
+            a.close_chart_data();
+            a.chart.id = crate::chart::new_session_id();
+            a.add_study(opentern_series::builtins::by_id("ema").unwrap());
+        });
+        d.frame(vec![]);
+        let left = d.app.chart_ui.main_rect;
+        for fraction in [0.35, 0.6] {
+            d.move_to(pos2(left.left() + left.width() * fraction, left.center().y));
+            d.frame(vec![]);
+            let time = d.app.multi.cross.expect("local crosshair").0;
+            let (index, close, ema, rect) = d
+                .app
+                .with_slot(1, |a| {
+                    let i = a.chart.crosshair_index(time).unwrap() as usize;
+                    assert!(i < a.chart.bars.len() - 1, "a historical bar, not the latest");
+                    assert_eq!(a.chart_ui.hover_index, Some(i), "mirrored data window index");
+                    let study = a.chart.studies.iter().find(|s| s.meta().id == "ema").unwrap();
+                    let fmt = |v| crate::format::price(v, a.chart.precision());
+                    (
+                        i,
+                        crate::format::price(a.chart.bars[i].close, a.chart.precision()),
+                        fmt(study.inst.out.plots[0][i]),
+                        a.chart_ui.main_rect,
+                    )
+                })
+                .unwrap();
+            let texts = d.all_texts();
+            for value in [close, ema] {
+                assert!(
+                    texts
+                        .iter()
+                        .any(|(text, r)| text == &value && rect.contains(r.left_top())),
+                    "bar {index}: follower paints {value}"
+                );
+            }
+        }
+        // Crossing to the other chart uses its local pointer, not stale sync.
+        let right = d.app.with_slot(1, |a| a.chart_ui.main_rect).unwrap();
+        d.move_to(right.center());
+        d.frame(vec![]);
+        let time = d.app.multi.cross.unwrap().0;
+        assert_eq!(
+            d.app.chart_ui.hover_index,
+            d.app.chart.crosshair_index(time).map(|i| i as usize)
+        );
+        // With sync off, or the pointer outside the grid, read the latest bar again.
+        d.app.multi.sync.crosshair = false;
+        d.frame(vec![]);
+        assert_eq!(d.app.chart_ui.hover_index, d.app.chart.bars.len().checked_sub(1));
+        d.app.multi.sync.crosshair = true;
+        d.move_to(pos2(10.0, 10.0));
+        d.frame(vec![]);
+        d.frame(vec![]);
+        d.app
+            .each_chart(|a| assert_eq!(a.chart_ui.hover_index, a.chart.bars.len().checked_sub(1)));
+        assert_eq!(d.app.panics, 0);
+    }
+
+    #[test]
+    fn synced_crosshair_values_use_the_followers_interval() {
+        use crate::multi::Grid;
+        let mut d = Driver::new("crosshair-sync-values-interval");
+        d.app.set_grid(Grid::TwoCols);
+        d.wait(|a| a.slots.iter().flatten().all(|s| !s.chart.bars.is_empty()));
+        d.app.each_chart(|a| {
+            a.close_chart_data();
+            a.chart.id = crate::chart::new_session_id();
+        });
+        let bars = d.app.chart.bars.clone();
+        let tf = d.app.chart.tf;
+        let other = opentern_core::starter_watchlist()
+            .into_iter()
+            .find(|s| s.id != d.app.chart.symbol.id)
+            .unwrap();
+        d.app.with_slot(1, |a| {
+            a.chart.tf = opentern_core::Timeframe {
+                count: tf.count * 3,
+                ..tf
+            };
+            a.chart.symbol = other;
+            a.chart.bars = bars.into_iter().step_by(3).collect();
+            a.chart.view.right = a.chart.bars.len() as f64;
+        });
+        d.frame(vec![]);
+        let left = d.app.chart_ui.main_rect;
+        d.move_to(left.center());
+        d.frame(vec![]);
+        let time = d.app.multi.cross.unwrap().0;
+        let source = d.app.chart_ui.hover_index.unwrap();
+        d.app.with_slot(1, |a| {
+            let i = a.chart_ui.hover_index.unwrap();
+            assert_eq!(i, source / 3, "containing candle, not the source index");
+            assert!(a.chart.bars[i].time <= time);
+            assert!(a.chart.bars[i + 1].time > time);
+            assert!(
+                matches!(a.chart_ui.sync_cross, Some((_, None))),
+                "no foreign price line"
+            );
+        });
+        assert_eq!(d.app.panics, 0);
+    }
+
+    #[test]
     fn charts_resize_switch_and_maximize() {
         use crate::multi::Grid;
         let mut d = Driver::new("multi-resize");
@@ -3708,6 +3991,106 @@ mod formula_tests {
         d.app.set_grid(Grid::Four);
         assert!(d.app.multi.cells.is_none(), "a new grid starts even");
         assert_eq!(d.app.panics, 0);
+    }
+
+    /// "New charts" in the layout menu: a cell that was never shown takes
+    /// the active chart whole, or its symbol and interval with nothing on it.
+    #[test]
+    fn a_new_cell_starts_as_the_layout_says() {
+        use crate::multi::{Grid, NewChart};
+        let mut d = Driver::new("new-chart-mode");
+        let eth = opentern_core::starter_watchlist().remove(1);
+        d.app.open_symbol(eth.clone());
+        let ema = opentern_series::builtins::by_id("ema").unwrap();
+        d.app.add_study(ema);
+        // A fresh app starts with one study (volume), so compare against
+        // whatever the active chart has rather than a fixed count.
+        let base = d.app.chart.studies.len();
+        assert!(base >= 2, "volume and the EMA");
+        // The workspace's look, as a chart's Settings would leave it.
+        let mut look = d.app.chart.style.clone();
+        look.up_body = opentern_series::Rgba::hex(0x123456);
+        d.app.style_in_workspace(&look);
+        // Blank: the symbol and interval, with nothing on it.
+        d.app.layout.new_chart = NewChart::Blank;
+        d.app.set_grid(Grid::TwoCols);
+        let (sym, studies, up) = d
+            .app
+            .with_slot(1, |a| {
+                (a.chart.symbol.id.clone(), a.chart.studies.len(), a.chart.style.up_body)
+            })
+            .unwrap();
+        assert_eq!(sym, eth.id, "the same symbol");
+        assert_eq!(studies, 0, "and nothing on it");
+        assert_eq!(up, look.up_body, "in the workspace's look");
+        // Copy this chart: the active one whole, indicator included.
+        d.app.layout.new_chart = NewChart::CopyActive;
+        d.app.set_grid(Grid::ThreeCols);
+        let (sym, studies) = d
+            .app
+            .with_slot(2, |a| (a.chart.symbol.id.clone(), a.chart.studies.len()))
+            .unwrap();
+        assert_eq!(sym, eth.id);
+        assert_eq!(studies, base, "the indicator came with it");
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// Pointing at one chart of a layout shows a button at its top right that
+    /// shows it alone; the same button brings the layout back.
+    #[test]
+    fn a_chart_maximizes_from_its_corner_button() {
+        use crate::icons::ph;
+        use crate::multi::Grid;
+        let mut d = Driver::new("max-button");
+        d.app.set_grid(Grid::TwoCols);
+        // Bars first: their price scale moves the corner the button sits in.
+        d.wait(|a| !a.chart.bars.is_empty() && a.slots.iter().flatten().all(|s| !s.chart.bars.is_empty()));
+        d.frame(vec![]);
+        d.frame(vec![]);
+        let plot = d.app.with_slot(1, |a| a.chart_ui.main_rect).unwrap();
+        d.move_to(pos2(plot.right() - 18.0, plot.top() + 18.0));
+        let btn = d.text_rects(ph::ARROWS_OUT);
+        assert_eq!(btn.len(), 1, "{btn:?}");
+        d.click(btn[0].center());
+        assert_eq!(d.app.multi.maximized, Some(1));
+        let back = d.text_rects(ph::ARROWS_IN);
+        assert_eq!(back.len(), 1, "{back:?}");
+        d.click(back[0].center());
+        assert_eq!(d.app.multi.maximized, None);
+        // The favourite drawings bar has that corner too: the button steps
+        // out from under it.
+        d.app.layout.fav_toolbar = true;
+        for _ in 0..2 {
+            d.frame(vec![]);
+        }
+        let plot = d.app.with_slot(1, |a| a.chart_ui.main_rect).unwrap();
+        d.move_to(pos2(plot.right() - 18.0, plot.top() + 18.0));
+        let bar = d.app.favbar.at.bar;
+        assert!(bar.is_positive(), "the favourite bar is shown");
+        let btn = d.text_rects(ph::ARROWS_OUT);
+        assert_eq!(btn.len(), 1, "{btn:?}");
+        assert!(!btn[0].intersects(bar), "the button stepped aside: {btn:?} {bar:?}");
+        // One chart has nothing to maximize.
+        d.app.set_grid(Grid::One);
+        d.frame(vec![]);
+        d.frame(vec![]);
+        assert!(d.text_rects(ph::ARROWS_OUT).is_empty());
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// Holding the chart is a pan about to happen: the cursor becomes a
+    /// grabbing hand, and goes once the button is let go.
+    #[test]
+    fn holding_the_chart_shows_a_grabbing_hand() {
+        let mut d = Driver::new("pan-hand");
+        d.frame(vec![]);
+        let at = d.at(0.5, 0.5);
+        d.move_to(at);
+        d.frame(vec![]);
+        d.frame(vec![Driver::button(at, true)]);
+        assert_eq!(d.cursor, egui::CursorIcon::Grabbing);
+        d.frame(vec![Driver::button(at, false)]);
+        assert_ne!(d.cursor, egui::CursorIcon::Grabbing);
     }
 
     #[test]

@@ -950,6 +950,19 @@ pub fn show(
             geos[0].y,
             geos[0].rect,
         );
+    // Holding the chart is a pan about to happen: a grabbing hand, as
+    // TradingView's, until it's let go.
+    if interactive
+        && tools.tool == super::draw::Tool::Cross
+        && plot_resp.is_pointer_button_down_on()
+        && !markers_used
+        && !drawing_used
+        && !paper_used
+        && !alert_used
+        && !plus_used
+    {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+    }
     if (tools.tool.is_drawing() || tools.tool == super::draw::Tool::Measure) && interactive {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
     }
@@ -1980,13 +1993,16 @@ pub fn show(
         (Some(_), Some(p)) => geos.first().filter(|g| g.rect.contains(p)).map(|g| g.y.value(p.y)),
         _ => None,
     };
+    // Resolve the foreign time once: the line and its displayed values
+    // must refer to the same candle on this chart's own interval.
+    let sync_idx = cui.sync_cross.and_then(|(time, _)| chart.crosshair_index(time));
     if hover_idx.is_none()
         && let Some((t0, price)) = cui.sync_cross
         && n > 0
     {
         // Another chart's crosshair, mirrored at the same time and price.
         let stroke = Stroke::new(1.0, pal.crosshair);
-        let i = chart.crosshair_index(t0).unwrap_or(0.0);
+        let i = sync_idx.unwrap_or(0.0);
         let xx = snap(x.x(i), ppp);
         if xx >= plot_all.left() && xx <= plot_all.right() {
             styled_vline(
@@ -2065,6 +2081,7 @@ pub fn show(
     }
     // ---- legend
     let legend_idx = hover_idx
+        .or(sync_idx)
         .filter(|i| *i >= 0.0 && (*i as usize) < n)
         .map(|i| i as usize)
         .or(n.checked_sub(1));
@@ -6225,11 +6242,20 @@ plot(bar_index == 2 ? na : close, linewidth=changed ? 4 : 1,
         d.frame(vec![]);
         d.frame(vec![]);
         let main = d.app.chart_ui.main_rect;
+        // The price scale's strip only (`scale_w` is at most 140): the
+        // watchlist beside it fills in quotes as they come (CI failed on
+        // EURUSD's arriving between the two looks). The bar's countdown
+        // ticks each second, so it's left out too.
         let scale = |d: &mut crate::drive::Driver| {
             let mut v: Vec<String> = d
                 .all_texts()
                 .into_iter()
-                .filter(|(_, r)| r.left() >= main.right() && main.y_range().contains(r.center().y))
+                .filter(|(_, r)| {
+                    r.left() >= main.right()
+                        && r.right() <= main.right() + 140.0
+                        && main.y_range().contains(r.center().y)
+                })
+                .filter(|(s, _)| !s.contains(':'))
                 .map(|(s, _)| s)
                 .collect();
             v.sort();

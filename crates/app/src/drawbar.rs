@@ -385,6 +385,7 @@ impl App {
                     kind: TemplateKind::Drawing(d.tool),
                     name: String::new(),
                     keep_text: false,
+                    look: None,
                 });
                 return;
             }
@@ -1394,7 +1395,7 @@ mod tests {
         d.app.chart_ui.draw.selected = Some(id);
         // Saved before it has any text, then with some, through the menu.
         d.app
-            .save_template(TemplateKind::Drawing(Tool::TrendLine), "Plain", true);
+            .save_template(TemplateKind::Drawing(Tool::TrendLine), "Plain", true, None);
         d.app.edit_drawing(id, |x| {
             x.text = "Support".into();
             x.style.width = 4;
