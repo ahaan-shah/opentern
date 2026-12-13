@@ -17,6 +17,8 @@ say "system packages"
 if command -v apt-get >/dev/null; then
   sudo apt-get update -y
   sudo apt-get install -y unzip zip pkg-config build-essential file curl ca-certificates
+  # rquickjs-sys generates its C bindings with libclang (no Android ones ship).
+  sudo apt-get install -y libclang-dev
   # sdkmanager needs a JDK; take whatever the distro offers (17+).
   sudo apt-get install -y openjdk-17-jdk-headless || sudo apt-get install -y default-jdk-headless
 fi
