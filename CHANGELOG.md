@@ -9,6 +9,9 @@
 - **A price alert's unit is a switch.** Click the currency at the end of Value to switch to %: When it's then offers Moving up, Moving down or either way, for the day's change, and switching back offers Crossing, Greater than and the rest. Within (bars) and Of are gone.
 - **Chart templates no longer have a star.** Applying a template in Settings → Chart changes the look across the app; in a chart's Settings, just that workspace.
 
+### Fixed
+- **Kraken pairs priced in CAD, AUD, CHF or BTC load.** Pairs like BTC/CAD or ETH/XBT asked Kraken for the wrong name, so their charts and order books stayed empty. Thanks to the author of pull request #92.
+
 ## 0.3.22 (2026-12-13)
 
 A layout for each workspace, groups of drawings and visual order, shortcuts that draw at the pointer, and monthly charts on every exchange.
