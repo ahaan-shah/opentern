@@ -6119,8 +6119,8 @@ msgstr "सेटिंग्स → निर्यात और आयात �
 msgid "Settings → Export and import → Import → Receive"
 msgstr "सेटिंग्स → निर्यात और आयात → आयात → प्राप्त करें"
 
-msgid "Settings → General → Up/down colours flips them across the app, as many Asian markets show them."
-msgstr "सेटिंग्स → सामान्य → बढ़त/गिरावट के रंग पूरे ऐप में इन्हें उलट देता है, जैसा कई एशियाई बाज़ार दिखाते हैं।"
+msgid "Settings → Chart → Up/down colours flips them across the app, as many Asian markets show them."
+msgstr "सेटिंग्स → चार्ट → बढ़त/गिरावट के रंग पूरे ऐप में इन्हें उलट देता है, जैसा कई एशियाई बाज़ार दिखाते हैं।"
 
 msgid "Several drawings at once"
 msgstr "एक साथ कई ड्रॉइंग्स"

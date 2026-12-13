@@ -6119,8 +6119,8 @@ msgstr "Paramètres → Exporter et importer → Sauvegarde enregistre tout dans
 msgid "Settings → Export and import → Import → Receive"
 msgstr "Paramètres → Exporter et importer → Importer → Recevoir"
 
-msgid "Settings → General → Up/down colours flips them across the app, as many Asian markets show them."
-msgstr "Paramètres → Général → Couleurs de hausse/baisse les inverse dans toute l'app, comme sur de nombreux marchés asiatiques."
+msgid "Settings → Chart → Up/down colours flips them across the app, as many Asian markets show them."
+msgstr "Paramètres → Graphique → Couleurs de hausse/baisse les inverse dans toute l'app, comme sur de nombreux marchés asiatiques."
 
 msgid "Several drawings at once"
 msgstr "Plusieurs dessins à la fois"

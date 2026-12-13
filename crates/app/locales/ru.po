@@ -6119,8 +6119,8 @@ msgstr "Настройки → Экспорт и импорт → Резервн
 msgid "Settings → Export and import → Import → Receive"
 msgstr "Настройки → Экспорт и импорт → Импорт → Получить"
 
-msgid "Settings → General → Up/down colours flips them across the app, as many Asian markets show them."
-msgstr "Настройки → Общие → Цвета роста/падения меняют их местами во всём приложении, как на многих азиатских рынках."
+msgid "Settings → Chart → Up/down colours flips them across the app, as many Asian markets show them."
+msgstr "Настройки → График → Цвета роста/падения меняют их местами во всём приложении, как на многих азиатских рынках."
 
 msgid "Several drawings at once"
 msgstr "Несколько рисунков сразу"

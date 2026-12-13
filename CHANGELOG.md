@@ -8,6 +8,7 @@
 - **A new look for the alert dialog.** Symbol and Watch, When it's and Value, Trigger and Expires sit side by side; the symbol shows its logo and the value its currency. Watch is one list (an indicator's lines show as "BB · Upper"), and Expires is a menu: Never, 1 day, 7, 30 or 90 days, or a year.
 - **A price alert's unit is a switch.** Click the currency at the end of Value to switch to %: When it's then offers Moving up, Moving down or either way, for the day's change, and switching back offers Crossing, Greater than and the rest. Within (bars) and Of are gone.
 - **Chart templates no longer have a star.** Applying a template in Settings → Chart changes the look across the app; in a chart's Settings, just that workspace.
+- **Up/down colours sit with the candle colours.** Settings → Chart and a chart's Settings (Symbol tab) show the choice right under Color bars based on previous close, and Body, Borders and Wick switch with it as you pick. Colours you set by hand for each way are kept. Thanks to the author of pull request #94.
 
 ### Fixed
 - **Kraken pairs priced in CAD, AUD, CHF or BTC load.** Pairs like BTC/CAD or ETH/XBT asked Kraken for the wrong name, so their charts and order books stayed empty. Thanks to the author of pull request #92.

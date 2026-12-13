@@ -163,6 +163,35 @@ impl Driver {
         all
     }
 
+    /// Runs a frame and returns every filled rectangle, including colour
+    /// swatches, with where it was painted.
+    pub fn filled_rects(&mut self) -> Vec<(Rect, egui::Color32)> {
+        fn walk(shape: &egui::Shape, out: &mut Vec<(Rect, egui::Color32)>) {
+            match shape {
+                egui::Shape::Rect(r) if r.fill != egui::Color32::TRANSPARENT => out.push((r.rect, r.fill)),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+                _ => {}
+            }
+        }
+        self.time += 1.0 / 60.0;
+        let raw = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.screen)),
+            time: Some(self.time),
+            ..Default::default()
+        };
+        let app = &mut self.app;
+        let mut out = self.ctx.run_ui(raw, |ui| {
+            app.run_logic(ui.ctx());
+            app.frame(ui)
+        });
+        out.textures_delta.clear();
+        let mut rects = Vec::new();
+        for c in &out.shapes {
+            walk(&c.shape, &mut rects);
+        }
+        rects
+    }
+
     /// Runs a frame and returns where text that is exactly `text` was
     /// painted (the last such, so the topmost layer's).
     pub fn text_rect(&mut self, text: &str) -> Option<Rect> {
@@ -3075,9 +3104,9 @@ mod formula_tests {
         assert!(w.found());
     }
 
-    /// Settings → General → Up/down colours, at the smallest window, in a
+    /// Settings → Chart → Up/down colours, at the smallest window, in a
     /// dark and a light theme: red up flips the app's direction colours and
-    /// the chart's bars, leaves status colours alone, and is saved.
+    /// every candle colour at once, leaves status colours alone, and is saved.
     #[test]
     fn red_up_flips_the_app_and_the_chart() {
         for (name, theme) in [("red-up-dark", "Tern Dark"), ("red-up-light", "Tern Light")] {
@@ -3089,12 +3118,25 @@ mod formula_tests {
             }
             let base = d.app.t();
             assert_eq!((base.up(), base.down()), (base.pos, base.neg));
-            let style = |d: &Driver| (d.app.chart.style.up_body, d.app.chart.style.down_body);
+            let style = |d: &Driver| {
+                let s = &d.app.chart.style;
+                [
+                    s.up_body,
+                    s.down_body,
+                    s.up_border,
+                    s.down_border,
+                    s.up_wick,
+                    s.down_wick,
+                ]
+            };
             let green = style(&d);
             let rgba = crate::chart::style::rgba;
-            assert_eq!(green, (rgba(base.pos), rgba(base.neg)));
+            let (up, down) = (rgba(base.pos), rgba(base.neg));
+            assert_eq!(green, [up, down, up, down, up, down]);
 
             d.app.open_settings(crate::settings::Cat::General);
+            assert!(!d.texts().iter().any(|text| text == "Up/down colours"));
+            d.app.open_settings(crate::settings::Cat::Chart);
             let mut option = None;
             for _ in 0..30 {
                 option = d
@@ -3107,6 +3149,26 @@ mod formula_tests {
                 d.scroll(pos2(600.0, 450.0), -15.0);
             }
             let (_, r, _) = option.expect("the option fits the smallest window");
+            let labels = d.labelled_rects();
+            let (_, green_up, _) = labels
+                .iter()
+                .find(|(text, r, clip)| text == "Green up, red down" && clip.contains_rect(*r))
+                .expect("both options fit");
+            assert!(
+                (r.center().y - green_up.center().y).abs() < 1.0,
+                "options stay side by side"
+            );
+            let row = |name| {
+                labels
+                    .iter()
+                    .find(|(text, _, _)| text == name)
+                    .map(|(_, r, _)| *r)
+                    .unwrap_or_else(|| panic!("missing {name}"))
+            };
+            let previous = row("Color bars based on previous close");
+            let direction = row("Up/down colours");
+            let body = row("Body");
+            assert!(previous.bottom() <= direction.top() && direction.bottom() <= body.top());
             d.click(r.center());
             d.frame(vec![]);
             assert!(d.app.store.settings().red_up);
@@ -3114,13 +3176,51 @@ mod formula_tests {
             assert_eq!((now.up(), now.down()), (base.neg, base.pos));
             assert_eq!((now.pos, now.neg, now.warn), (base.pos, base.neg, base.warn));
             assert_eq!(crate::strategy::tone(&now, 1.0), base.neg);
+            let flipped = [green[1], green[0], green[3], green[2], green[5], green[4]];
+            let look = d.app.app_chart_look().unwrap_or_default();
+            assert_eq!(
+                [
+                    look.up_body,
+                    look.down_body,
+                    look.up_border,
+                    look.down_border,
+                    look.up_wick,
+                    look.down_wick,
+                ],
+                flipped,
+                "the page's candle colours flip at once"
+            );
+            let labels = d.labelled_rects();
+            let painted = d.filled_rects();
+            for (label, up, down) in [("Body", 0, 1), ("Borders", 2, 3), ("Wick", 4, 5)] {
+                let y = labels
+                    .iter()
+                    .find(|(text, _, _)| text == label)
+                    .map(|(_, r, _)| r.center().y)
+                    .unwrap();
+                let mut colours: Vec<_> = painted
+                    .iter()
+                    .filter(|(r, _)| r.size() == vec2(22.0, 22.0) && (r.center().y - y).abs() < 1.0)
+                    .map(|(_, c)| *c)
+                    .collect();
+                colours.sort_by_key(|c| c.to_srgba_unmultiplied());
+                assert_eq!(colours.len(), 2, "{label} colour buttons");
+                let expected = [
+                    crate::chart::style::c32(flipped[up]),
+                    crate::chart::style::c32(flipped[down]),
+                ];
+                assert!(
+                    colours.contains(&expected[0]) && colours.contains(&expected[1]),
+                    "{label} paints the new colours"
+                );
+            }
 
-            // The chart follows once it's drawn again.
+            // The chart keeps them once it's drawn again.
             d.app.settings = None;
             for _ in 0..5 {
                 d.frame(vec![]);
             }
-            assert_eq!(style(&d), (green.1, green.0), "the bars flipped");
+            assert_eq!(style(&d), flipped);
 
             let reopened = opentern_core::Store::open(&d.dir).unwrap();
             assert!(reopened.settings().red_up);

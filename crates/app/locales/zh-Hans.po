@@ -6119,8 +6119,8 @@ msgstr "设置 → 导出与导入 → 备份 会每天、每周或每月把所�
 msgid "Settings → Export and import → Import → Receive"
 msgstr "设置 → 导出与导入 → 导入 → 接收"
 
-msgid "Settings → General → Up/down colours flips them across the app, as many Asian markets show them."
-msgstr "设置 → 常规 → 涨跌配色可在整个应用中对调颜色，与许多亚洲市场的显示一致。"
+msgid "Settings → Chart → Up/down colours flips them across the app, as many Asian markets show them."
+msgstr "设置 → 图表 → 涨跌配色可在整个应用中对调颜色，与许多亚洲市场的显示一致。"
 
 msgid "Several drawings at once"
 msgstr "一次处理多个绘图"

@@ -758,9 +758,14 @@ viewports are drawn in the root's frame: with the main window minimized
 (Windows, macOS) they wait. `OPENTERN_STILL=window` opens one.
 
 ## Red up, green down (Dec 2026, from pull request #60)
-- Settings → General → Up/down colours (`settings.rs::direction_settings`):
-  green up (default) or red up, as in China. `Settings::red_up` (key
-  `red_up`); `App::t()` puts it on the theme.
+- Settings → Chart, and Chart settings' Symbol tab under Color bars based on
+  previous close (`chart_settings.rs::direction_settings`; it sat in General
+  until the candle colours' own page took it): green up (default) or red up,
+  as in China. `Settings::red_up` (key `red_up`); `App::t()` puts it on the
+  theme. Picking one runs `ChartStyle::follow_theme` on the shown look, so its
+  colour buttons switch at once and each way keeps its own hand-picked colours;
+  nothing changes the colours until a pick (an early version of #94 rewrote
+  them every frame, wiping custom colours just by opening the page).
 - `Theme::up()`/`down()` are price direction (rising/falling, buy/sell,
   gains/losses); `pos`/`neg` stay status colours (live, errors, delete).
   `Theme::buy()` is the order book's buy mark (accent, or `up` with red up).
