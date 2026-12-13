@@ -7,7 +7,7 @@ use super::study::line_style_name;
 use super::{Done, TemplateKind, form_row, frame, section};
 use crate::app::App;
 use crate::chart::ChartStyle;
-use crate::chart::style::{SeriesKind, rgba};
+use crate::chart::style::{SeriesKind, ThemeColors, rgba};
 use crate::i18n::{tr, trf};
 use crate::icons::ph;
 use crate::motion;
@@ -35,6 +35,8 @@ pub struct ChartSettings {
     /// Extended trading hours (the chart's EXT), and what it was.
     ext: bool,
     orig_ext: bool,
+    /// Which way up/down colours went when it opened (a Cancel puts it back).
+    orig_red_up: bool,
 }
 
 /// Where "Apply to all charts" is remembered.
@@ -50,9 +52,9 @@ impl ChartSettings {
             all: app.store.value(ALL_KEY).is_some_and(|v| v == "1"),
             ext: app.chart.ext,
             orig_ext: app.chart.ext,
+            orig_red_up: app.store.settings().red_up,
         }
     }
-
     /// Open on the Scales tab (the price scale's menu → Scale settings).
     pub fn scales(app: &App) -> ChartSettings {
         ChartSettings {
@@ -62,6 +64,13 @@ impl ChartSettings {
     }
 
     pub fn cancel(&self, app: &mut App) {
+        // Up/down colours are the app's, not this chart's: Cancel puts them
+        // back too, before the look they belong to comes back.
+        if app.store.settings().red_up != self.orig_red_up {
+            let mut settings = app.store.settings().clone();
+            settings.red_up = self.orig_red_up;
+            let _ = app.store.set_settings(settings);
+        }
         app.set_chart_style(self.orig.clone());
         app.set_ext(self.orig_ext);
         if let Some((time, offset)) = self.orig_right {
@@ -215,8 +224,9 @@ impl ChartSettings {
             ],
         );
         ui.add_space(10.0);
+        let exchange = app.chart.sym_tz.clone();
         let mut changed = match self.tab {
-            Tab::Symbol => symbol_tab(ui, t, &mut self.style, &app.chart.sym_tz),
+            Tab::Symbol => symbol_tab(ui, t, &mut self.style, &exchange, Some(app)),
             Tab::Status => status_tab(ui, &mut self.style),
             Tab::Scales => scales_tab(ui, t, &mut self.style),
             Tab::Canvas => canvas_tab(
@@ -252,6 +262,7 @@ impl ChartSettings {
     pub fn show(&mut self, ui: &mut Ui, app: &mut App, t: &Theme) -> Done {
         let mut done = Done::Keep;
         let mut changed = false;
+        let exchange = app.chart.sym_tz.clone();
         let closed = frame(ui, t, tr("Chart settings"), 640.0, |ui| {
             let height = 440.0;
             ui.horizontal_top(|ui| {
@@ -294,7 +305,7 @@ impl ChartSettings {
                     egui::ScrollArea::vertical().max_height(height).show(ui, |ui| {
                         ui.set_width(w - 12.0);
                         changed = match self.tab {
-                            Tab::Symbol => symbol_tab(ui, t, &mut self.style, &app.chart.sym_tz),
+                            Tab::Symbol => symbol_tab(ui, t, &mut self.style, &exchange, Some(app)),
                             Tab::Status => status_tab(ui, &mut self.style),
                             Tab::Scales => scales_tab(ui, t, &mut self.style),
                             Tab::Canvas => canvas_tab(
@@ -371,6 +382,98 @@ fn theme_color(ui: &mut Ui, t: &Theme, c: &mut Option<Rgba>, fallback: egui::Col
     changed
 }
 
+/// Up/down colours: the two ways round, side by
+/// side, under "Color bars based on previous close". Picking one rewrites
+/// the bars' pairs on the spot — bodies, borders, wicks, the baseline — so
+/// the colour buttons below and the chart switch with it. The pairs are
+/// swapped as they are, so colours already chosen keep their turn.
+fn direction_settings(ui: &mut Ui, t: &Theme, s: &mut ChartStyle, app: &mut App) -> bool {
+    let was = app.store.settings().red_up;
+    let mut red_up = was;
+    section(ui, t, tr("Up/down colours"));
+    ui.horizontal(|ui| {
+        let swatches = ui.available_width() >= 380.0;
+        for (value, label) in [(false, tr("Green up, red down")), (true, tr("Red up, green down"))] {
+            let (up, down) = if value { (t.neg, t.pos) } else { (t.pos, t.neg) };
+            crate::widgets::radio(ui, &mut red_up, value, label);
+            if swatches {
+                ui.add_space(4.0);
+                // Left one rising, right one falling, in that choice's colours.
+                let (r, swatch) = ui.allocate_exact_size(vec2(26.0, 24.0), Sense::click());
+                if swatch.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                    red_up = value;
+                }
+                let p = ui.painter();
+                mini_candle(p, pos2(r.left() + 7.0, r.center().y), true, up);
+                mini_candle(p, pos2(r.left() + 18.0, r.center().y), false, down);
+            }
+            ui.add_space(14.0);
+        }
+    });
+    if red_up != was {
+        let mut settings = app.store.settings().clone();
+        settings.red_up = red_up;
+        if let Err(e) = app.store.set_settings(settings) {
+            crate::diag::crumb(format!("couldn't save up/down colours: {e}"));
+        }
+    }
+    // The bars take that way's colours outright: red up means the rising pair
+    // is red, whether the pairs before were hand-chosen or a chart was left
+    // the other way round.
+    let now = app.t();
+    let want = ThemeColors::of(&now);
+    let have = (
+        s.up_body,
+        s.down_body,
+        s.up_border,
+        s.down_border,
+        s.up_wick,
+        s.down_wick,
+    );
+    let target = (
+        want.up_body,
+        want.down_body,
+        want.up_border,
+        want.down_border,
+        want.up_wick,
+        want.down_wick,
+    );
+    if have == target {
+        return red_up != was;
+    }
+    (s.up_body, s.down_body) = (want.up_body, want.down_body);
+    (s.up_border, s.down_border) = (want.up_border, want.down_border);
+    (s.up_wick, s.down_wick) = (want.up_wick, want.down_wick);
+    (s.baseline_up, s.baseline_down) = (want.baseline_up, want.baseline_down);
+    // This look is the chart's own now: no set kept for another theme may
+    // put a different pair back the next time the theme changes.
+    let look = now.look();
+    s.by_theme.clear();
+    s.colors_theme = Some(look.clone());
+    s.by_theme.insert(look, s.colors());
+    true
+}
+
+/// A small candle centred on `c`: its body high for a rising one, low for
+/// a falling one, so a pair reads as up then down.
+fn mini_candle(p: &egui::Painter, c: egui::Pos2, rising: bool, color: egui::Color32) {
+    let x = c.x.round() + 0.5;
+    let (top, bottom) = if rising {
+        (c.y - 5.0, c.y + 2.0)
+    } else {
+        (c.y - 2.0, c.y + 5.0)
+    };
+    p.line_segment(
+        [pos2(x, top - 3.0), pos2(x, bottom + 3.0)],
+        egui::Stroke::new(1.0, color),
+    );
+    p.rect_filled(
+        Rect::from_min_max(pos2(x - 3.5, top), pos2(x + 3.5, bottom)),
+        1.0,
+        color,
+    );
+}
+
 fn up_down(ui: &mut Ui, t: &Theme, label: &str, up: &mut Rgba, down: &mut Rgba, show: Option<&mut bool>) -> bool {
     let mut changed = false;
     form_row(ui, t, label, |ui| {
@@ -397,7 +500,13 @@ fn session_rows(ui: &mut Ui, t: &Theme, ext: &mut bool) -> bool {
     changed
 }
 
-fn symbol_tab(ui: &mut Ui, t: &Theme, s: &mut ChartStyle, exchange: &jiff::tz::TimeZone) -> bool {
+fn symbol_tab(
+    ui: &mut Ui,
+    t: &Theme,
+    s: &mut ChartStyle,
+    exchange: &jiff::tz::TimeZone,
+    app: Option<&mut App>,
+) -> bool {
     let mut changed = false;
     section(ui, t, tr("Chart type"));
     form_row(ui, t, tr("Type"), |ui| {
@@ -452,6 +561,9 @@ fn symbol_tab(ui: &mut Ui, t: &Theme, s: &mut ChartStyle, exchange: &jiff::tz::T
             changed |=
                 crate::widgets::checkbox(ui, &mut s.color_on_prev_close, tr("Color bars based on previous close"))
                     .changed();
+            if let Some(app) = app {
+                changed |= direction_settings(ui, t, s, app);
+            }
             changed |= up_down(
                 ui,
                 t,
@@ -663,7 +775,174 @@ mod tests {
     use crate::drive::Driver;
     use crate::i18n::{tr, trf};
     use crate::icons::ph;
-    use egui::{Event, Key, Modifiers, vec2};
+    use egui::{Event, Key, Modifiers, pos2, vec2};
+
+    /// Finds a settings row by its text, scrolling if need be, and clicks it.
+    fn pick_option(d: &mut Driver, label: &str) {
+        let mut found = None;
+        for _ in 0..40 {
+            found = d
+                .labelled_rects()
+                .into_iter()
+                .find(|(text, r, clip)| text == label && clip.contains_rect(*r));
+            if found.is_some() {
+                break;
+            }
+            d.scroll(pos2(600.0, 450.0), -15.0);
+        }
+        let (_, r, _) = found.unwrap_or_else(|| panic!("no {label}"));
+        d.click(r.center());
+        d.frame(vec![]);
+    }
+
+    /// A chart coloured by hand: the switch writes that way's colours outright,
+    /// so red up can never leave green bodies behind.
+    #[test]
+    fn the_direction_switch_writes_that_ways_colours() {
+        let mut d = Driver::new("updown-custom");
+        d.screen = vec2(1000.0, 640.0);
+        for _ in 0..20 {
+            d.frame(vec![]);
+        }
+        let hex = opentern_series::Rgba::hex;
+        let custom = [
+            hex(0xFFD700),
+            hex(0x2962FF),
+            hex(0x00E5FF),
+            hex(0xFF00FF),
+            hex(0xFFFFFF),
+            hex(0x111111),
+        ];
+        {
+            let s = &mut d.app.chart.style;
+            s.up_body = custom[0];
+            s.down_body = custom[1];
+            s.up_border = custom[2];
+            s.down_border = custom[3];
+            s.up_wick = custom[4];
+            s.down_wick = custom[5];
+        }
+        d.app.open_settings(crate::settings::Cat::Chart);
+        pick_option(&mut d, "Red up, green down");
+        let t = d.app.t();
+        let (up, down) = (crate::chart::style::rgba(t.neg), crate::chart::style::rgba(t.pos));
+        let style = |d: &Driver| {
+            let s = &d.app.chart.style;
+            [
+                s.up_body,
+                s.down_body,
+                s.up_border,
+                s.down_border,
+                s.up_wick,
+                s.down_wick,
+            ]
+        };
+        assert_eq!(
+            style(&d),
+            [up, down, up, down, up, down],
+            "rising bars red, falling green, borders and wicks with them"
+        );
+        // And the chart keeps them once it's drawn again.
+        d.app.settings = None;
+        for _ in 0..5 {
+            d.frame(vec![]);
+        }
+        assert_eq!(style(&d), [up, down, up, down, up, down]);
+    }
+
+    /// A chart left the other way round (red up chosen, green bars — what an
+    /// older build could leave behind): one click puts the bars right, even
+    /// on the choice that already shows as picked.
+    #[test]
+    fn a_chart_left_the_other_way_round_is_put_right_by_a_click() {
+        let mut d = Driver::new("updown-stale");
+        d.screen = vec2(1000.0, 640.0);
+        for _ in 0..20 {
+            d.frame(vec![]);
+        }
+        let hex = opentern_series::Rgba::hex;
+        {
+            let mut settings = d.app.store.settings().clone();
+            settings.red_up = true;
+            d.app.store.set_settings(settings).unwrap();
+            let s = &mut d.app.chart.style;
+            s.up_body = hex(0x089981);
+            s.down_body = hex(0xF23645);
+            s.up_border = s.up_body;
+            s.down_border = s.down_body;
+            s.up_wick = s.up_body;
+            s.down_wick = s.down_body;
+        }
+        d.app.open_settings(crate::settings::Cat::Chart);
+        pick_option(&mut d, "Red up, green down");
+        let t = d.app.t();
+        let (up, down) = (crate::chart::style::rgba(t.neg), crate::chart::style::rgba(t.pos));
+        let style = |d: &Driver| {
+            let s = &d.app.chart.style;
+            (s.up_body, s.down_body)
+        };
+        assert_eq!(style(&d), (up, down));
+        d.app.settings = None;
+        for _ in 0..5 {
+            d.frame(vec![]);
+        }
+        assert_eq!(style(&d), (up, down));
+    }
+
+    /// Up/down colours in Chart settings' Symbol tab, right under "Color
+    /// bars based on previous close": picking red up switches this chart's
+    /// bodies, borders and wicks at once, and Cancel puts both back.
+    #[test]
+    fn up_down_colours_sit_under_the_previous_close_row() {
+        let mut d = Driver::new("chart-settings-updown");
+        d.screen = vec2(1000.0, 640.0);
+        for _ in 0..20 {
+            d.frame(vec![]);
+        }
+        let bodies = |d: &Driver| {
+            let s = &d.app.chart.style;
+            [
+                s.up_body,
+                s.down_body,
+                s.up_border,
+                s.down_border,
+                s.up_wick,
+                s.down_wick,
+            ]
+        };
+        let green = bodies(&d);
+        d.app.modal = Some(super::super::Modal::ChartSettings(super::ChartSettings::new(&d.app)));
+        d.frame(vec![]);
+        let labels = d.labelled_rects();
+        let row = |name| {
+            labels
+                .iter()
+                .find(|(text, r, clip)| text == name && clip.contains_rect(*r))
+                .map(|(_, r, _)| *r)
+                .unwrap_or_else(|| panic!("missing {name}"))
+        };
+        let previous = row("Color bars based on previous close");
+        let direction = row("Up/down colours");
+        let body = row("Body");
+        assert!(previous.bottom() <= direction.top() && direction.bottom() <= body.top());
+
+        let red = row("Red up, green down");
+        d.click(red.center());
+        d.frame(vec![]);
+        assert!(d.app.store.settings().red_up);
+        assert_eq!(
+            bodies(&d),
+            [green[1], green[0], green[3], green[2], green[5], green[4]],
+            "the dialog's own swatches switch"
+        );
+        // Cancel puts the chart and the app's colours back.
+        d.key(Key::Escape, Modifiers::NONE);
+        d.frame(vec![]);
+        assert!(d.app.modal.is_none());
+        assert!(!d.app.store.settings().red_up);
+        d.frame(vec![]);
+        assert_eq!(bodies(&d), green);
+    }
 
     #[test]
     fn canvas_margins_preview_cancel_and_reopen() {

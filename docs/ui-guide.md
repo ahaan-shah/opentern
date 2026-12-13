@@ -61,8 +61,8 @@ light/dark work.
   something selected: `t.accent_soft()` with `t.accent_ink()` on top.
 - Hover: `t.hover_wash()`. Edges: `t.edge()` / `t.border`.
 - Rising/falling, buy/sell, gains/losses: `t.up()` / `t.down()`, which follow
-  Settings → Up/down colours (red up flips them). Never `t.pos`/`t.neg` for
-  price direction.
+  Up/down colours (Settings → Chart, and Chart settings' Symbol tab; red up flips
+  them). Never `t.pos`/`t.neg` for price direction.
 - Status (live, errors, delete) and warnings: `t.pos`, `t.neg`, `t.warn`. Errors are plain words in
   `t.warn` or `t.text2`, never a red stack trace.
 - A notification about something wrong *right now* (the proxy is down) is

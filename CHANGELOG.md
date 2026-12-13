@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **Up/down colours sit with the candle colours.** Settings → Chart and Chart settings' Symbol tab both show the choice, side by side, under Color bars based on previous close; picking one swaps the bars' pairs on the spot, so Body, Borders and Wick — and the chart — switch with it, whatever colours were chosen by hand.
+
 ## 0.3.22 (2026-12-13)
 
 A layout for each workspace, groups of drawings and visual order, shortcuts that draw at the pointer, and monthly charts on every exchange.

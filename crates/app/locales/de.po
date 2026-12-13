@@ -6128,8 +6128,8 @@ msgstr "Einstellungen → Export und Import → Sicherung speichert alles tägli
 msgid "Settings → Export and import → Import → Receive"
 msgstr "Einstellungen → Export und Import → Importieren → Empfangen"
 
-msgid "Settings → General → Up/down colours flips them across the app, as many Asian markets show them."
-msgstr "Einstellungen → Allgemein → Anstiegs-/Fallfarben tauscht sie in der ganzen App, wie viele asiatische Märkte sie zeigen."
+msgid "Settings → Chart → Up/down colours flips them across the app, as many Asian markets show them."
+msgstr "Einstellungen → Chart → Anstiegs-/Fallfarben tauscht sie in der ganzen App, wie viele asiatische Märkte sie zeigen."
 
 msgid "Several drawings at once"
 msgstr "Mehrere Zeichnungen auf einmal"

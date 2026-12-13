@@ -6128,7 +6128,7 @@ msgstr ""
 msgid "Settings → Export and import → Import → Receive"
 msgstr ""
 
-msgid "Settings → General → Up/down colours flips them across the app, as many Asian markets show them."
+msgid "Settings → Chart → Up/down colours flips them across the app, as many Asian markets show them."
 msgstr ""
 
 msgid "Several drawings at once"
