@@ -321,10 +321,13 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   `cells_fit`): `dividers` finds the edges, `move_divider` moves every cell edge at
   that position (so the grid stays tiled) down to `MIN_W`×`MIN_H` per chart; edges
   are interacted after the charts (they win the press) and a press on one doesn't
-  activate a chart. `Multi::maximized` (Alt+Enter, not saved) paints one chart in
+  activate a chart. `Multi::maximized` (Alt+Enter, not saved, and the button at
+  the chart's top right while the pointer is on it: `max_button` steps aside from
+  the favourite drawings bar) paints one chart in
   the whole area and follows the Alt+arrows (`step_chart` → `neighbour`: the
   nearest chart that way, in line first, wrapping round; all four directions,
-  `keys::Action::CHARTS`). Time and date-range sync (`sync_views`): a chart
+  `keys::Action::CHARTS`). Holding the chart to pan shows a grabbing hand
+  (`chart/ui.rs`). Time and date-range sync (`sync_views`): a chart
   leads only when its own view moves (`Multi::seen`; the one under the pointer
   first, then the active one), so pointing at a chart moves nothing and a
   coarser chart's times never feed back into a finer one (PR #82's report). A

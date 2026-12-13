@@ -999,6 +999,43 @@ impl App {
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
         child.set_clip_rect(rect.intersect(ui.clip_rect()));
         self.chart_area_in(&mut child, t);
+        self.max_button(&mut child, t, rect);
+    }
+
+    /// The chart's own maximize button, at its top right (as on TradingView):
+    /// there while the pointer is on the chart, and while one fills the area.
+    fn max_button(&mut self, ui: &mut Ui, t: &Theme, cell: Rect) {
+        let plot = self.chart_ui.main_rect;
+        if self.grid_count() <= 1 || !plot.is_positive() || self.modal.is_some() {
+            return;
+        }
+        let alone = self.multi.maximized.is_some();
+        let hovered = ui.ctx().pointer_hover_pos().is_some_and(|p| cell.contains(p));
+        if !alone && !hovered {
+            return;
+        }
+        let mut r = Rect::from_min_size(pos2(plot.right() - 30.0, cell.top() + 6.0), vec2(24.0, 24.0));
+        // The favourite drawings bar takes that corner too: step aside.
+        let bar = self.favbar.at.bar;
+        if bar.is_positive() && r.intersects(bar) {
+            r = if bar.width() >= bar.height() {
+                r.translate(vec2(0.0, bar.bottom() + 6.0 - r.top()))
+            } else {
+                r.translate(vec2(bar.left() - 6.0 - r.right(), 0.0))
+            };
+        }
+        if !cell.contains_rect(r) {
+            return;
+        }
+        let (icon, tip) = if alone {
+            (ph::ARROWS_IN, tr("Show all charts"))
+        } else {
+            (ph::ARROWS_OUT, tr("Maximize this chart"))
+        };
+        let resp = ui.interact(r, egui::Id::new(("chart-maximize", self.chart.id)), Sense::click());
+        if crate::widgets::tool_button_look(ui, t, resp, icon, tip, false).clicked() {
+            self.toggle_maximized();
+        }
     }
 
     /// Time and date-range sync. A chart leads when its own view moves

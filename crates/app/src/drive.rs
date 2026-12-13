@@ -3816,6 +3816,63 @@ mod formula_tests {
         assert_eq!(studies, base, "the indicator came with it");
         assert_eq!(d.app.panics, 0);
     }
+
+    /// Pointing at one chart of a layout shows a button at its top right that
+    /// shows it alone; the same button brings the layout back.
+    #[test]
+    fn a_chart_maximizes_from_its_corner_button() {
+        use crate::icons::ph;
+        use crate::multi::Grid;
+        let mut d = Driver::new("max-button");
+        d.app.set_grid(Grid::TwoCols);
+        d.frame(vec![]);
+        d.frame(vec![]);
+        let plot = d.app.with_slot(1, |a| a.chart_ui.main_rect).unwrap();
+        d.move_to(pos2(plot.right() - 18.0, plot.top() + 18.0));
+        let btn = d.text_rects(ph::ARROWS_OUT);
+        assert_eq!(btn.len(), 1, "{btn:?}");
+        d.click(btn[0].center());
+        assert_eq!(d.app.multi.maximized, Some(1));
+        let back = d.text_rects(ph::ARROWS_IN);
+        assert_eq!(back.len(), 1, "{back:?}");
+        d.click(back[0].center());
+        assert_eq!(d.app.multi.maximized, None);
+        // The favourite drawings bar has that corner too: the button steps
+        // out from under it.
+        d.app.layout.fav_toolbar = true;
+        for _ in 0..2 {
+            d.frame(vec![]);
+        }
+        let plot = d.app.with_slot(1, |a| a.chart_ui.main_rect).unwrap();
+        d.move_to(pos2(plot.right() - 18.0, plot.top() + 18.0));
+        let bar = d.app.favbar.at.bar;
+        assert!(bar.is_positive(), "the favourite bar is shown");
+        let btn = d.text_rects(ph::ARROWS_OUT);
+        assert_eq!(btn.len(), 1, "{btn:?}");
+        assert!(!btn[0].intersects(bar), "the button stepped aside: {btn:?} {bar:?}");
+        // One chart has nothing to maximize.
+        d.app.set_grid(Grid::One);
+        d.frame(vec![]);
+        d.frame(vec![]);
+        assert!(d.text_rects(ph::ARROWS_OUT).is_empty());
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// Holding the chart is a pan about to happen: the cursor becomes a
+    /// grabbing hand, and goes once the button is let go.
+    #[test]
+    fn holding_the_chart_shows_a_grabbing_hand() {
+        let mut d = Driver::new("pan-hand");
+        d.frame(vec![]);
+        let at = d.at(0.5, 0.5);
+        d.move_to(at);
+        d.frame(vec![]);
+        d.frame(vec![Driver::button(at, true)]);
+        assert_eq!(d.cursor, egui::CursorIcon::Grabbing);
+        d.frame(vec![Driver::button(at, false)]);
+        assert_ne!(d.cursor, egui::CursorIcon::Grabbing);
+    }
+
     #[test]
     fn back_to_the_cursor_after_drawing_when_asked() {
         let mut d = Driver::new("after-drawing");
