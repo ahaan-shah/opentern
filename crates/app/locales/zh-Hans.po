@@ -6629,6 +6629,9 @@ msgstr "色板"
 msgid "Swiss National Day"
 msgstr "瑞士国庆日"
 
+msgid "Switch agent"
+msgstr "切换代理"
+
 msgid "Switch to dark theme"
 msgstr "切换到深色主题"
 

@@ -6629,6 +6629,9 @@ msgstr "Образцы"
 msgid "Swiss National Day"
 msgstr "День Швейцарии"
 
+msgid "Switch agent"
+msgstr "Сменить агента"
+
 msgid "Switch to dark theme"
 msgstr "Включить тёмную тему"
 

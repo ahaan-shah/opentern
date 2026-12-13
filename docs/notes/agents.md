@@ -9,8 +9,12 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   ended with the panel closed (`Claude::dot`). First open shows a card per agent (`claude_picker`);
   picking one moves into its panel (the card shrinks into the header and the
   logo flies there, `claude_pick_overlay`, `ANIM` 0.6 s). The header's logo opens a
-  menu of every account of every installed agent (`claude_logo_menu`); with only one
-  it's just a logo. No agent or account name beside the title (the maintainer).
+  menu of every account of every installed agent (`claude_logo_menu`, `agent_menu`); with only one
+  it's just a logo. With a choice, a caret beside it says it's a menu (Dec 2026: a
+  user signed out of Codex saw only its sign-in page and never found Claude), and
+  an empty chat's agent name opens the same menu (`claude_welcome`; picking starts
+  the new chat with that agent, not its older chat). No agent or account name
+  beside the title (the maintainer).
   Each chat has an `agent`; each agent keeps its open chat (`last`); opening
   another agent's chat from the list switches. Saved `agent: None` = picker.
   No suggested prompts: the empty chat shows the logo on a halo, and the

@@ -285,7 +285,7 @@ pub struct Claude {
     renaming: Option<(u64, String)>,
     /// Where the composer was last frame: menus open above it.
     composer: Option<egui::Rect>,
-    /// `OPENTERN_STILL=claude-menu:<mode|model|usage|account|rename>`: open it (screenshots).
+    /// `OPENTERN_STILL=claude-menu:<mode|model|usage|account|agent|rename>`: open it (screenshots).
     pub still_menu: Option<String>,
     /// Where the composer's controls landed last frame (tests check they
     /// don't overlap).
@@ -1907,11 +1907,8 @@ impl App {
             self.claude.view = View::Chats;
             self.claude.chat_query.clear();
         }
-        if let Some((a, dir)) = pick {
-            if a != agent {
-                self.claude_switch(a, None, now);
-            }
-            self.claude_set_account(a, &dir);
+        if let Some(pick) = pick {
+            self.claude_pick_agent(pick, now);
         }
         ui.add_space(10.0);
     }
@@ -1927,7 +1924,44 @@ impl App {
         pop: f32,
         hide: bool,
     ) -> Option<(Agent, String)> {
-        let mut choices: Vec<(Agent, String, String)> = Vec::new();
+        let choices = self.claude_agent_choices(agent);
+        let many = choices.len() > 1;
+        let sense = if many { Sense::click() } else { Sense::hover() };
+        // With a choice, a caret beside the logo says it's a menu.
+        let caret = if many { 12.0 } else { 0.0 };
+        let (r, resp) = ui.allocate_exact_size(vec2(34.0 + caret, 34.0), sense);
+        if many {
+            let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&resp));
+            let k = crate::motion::hover_if(&resp, resp.hovered() || open);
+            let p = ui.painter();
+            p.rect_filled(r, style::RADIUS, crate::motion::with_alpha(t.hover_wash(), k));
+            p.text(
+                egui::pos2(r.right() - 11.0, r.center().y + 1.0),
+                egui::Align2::CENTER_CENTER,
+                if open { ph::CARET_UP } else { ph::CARET_DOWN },
+                theme::regular(11.0),
+                crate::motion::lerp_color(t.text3, t.text, k),
+            );
+        }
+        let logo = egui::Rect::from_center_size(egui::pos2(r.left() + 17.0, r.center().y), vec2(21.0, 21.0));
+        self.claude.header_logo = Some(logo);
+        if !hide {
+            agent::paint(ui, logo.scale_from_center(pop), agent, agent.tint(t), 0.0);
+        }
+        if !many {
+            return None;
+        }
+        let resp = resp
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text(tr("Switch agent"));
+        self.claude_still_menu(ui, &resp, "account");
+        agent_menu(t, &resp, egui::RectAlign::BOTTOM_START, agent, choices)
+    }
+
+    /// Every installed agent's accounts (just the agent when it has one),
+    /// `agent`'s even when it isn't installed: (agent, account, label).
+    fn claude_agent_choices(&mut self, agent: Agent) -> Vec<(Agent, String, String)> {
+        let mut choices = Vec::new();
         for a in Agent::ALL {
             if a != agent && self.claude.cli_for(a).is_none() {
                 continue;
@@ -1941,56 +1975,15 @@ impl App {
                 choices.push((a, acc.dir, tr(&acc.label).to_string()));
             }
         }
-        let many = choices.len() > 1;
-        let sense = if many { Sense::click() } else { Sense::hover() };
-        let (r, resp) = ui.allocate_exact_size(vec2(34.0, 34.0), sense);
-        if many {
-            let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&resp));
-            let k = crate::motion::hover_if(&resp, resp.hovered() || open);
-            ui.painter()
-                .rect_filled(r, style::RADIUS, crate::motion::with_alpha(t.hover_wash(), k));
+        choices
+    }
+
+    /// Opens `to` (its account `dir`) from the agent menu.
+    fn claude_pick_agent(&mut self, (to, dir): (Agent, String), now: f64) {
+        if to != self.claude.current() {
+            self.claude_switch(to, None, now);
         }
-        let logo = egui::Rect::from_center_size(r.center(), vec2(21.0, 21.0));
-        self.claude.header_logo = Some(logo);
-        if !hide {
-            agent::paint(ui, logo.scale_from_center(pop), agent, agent.tint(t), 0.0);
-        }
-        if !many {
-            return None;
-        }
-        let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
-        self.claude_still_menu(ui, &resp, "account");
-        let mut picked = None;
-        egui::Popup::menu(&resp)
-            .align(egui::RectAlign::BOTTOM_START)
-            .gap(6.0)
-            .width(190.0)
-            .show(|ui| {
-                ui.spacing_mut().item_spacing.y = 2.0;
-                let mut last = None;
-                for (a, dir, label) in choices {
-                    if last.is_some_and(|l| l != a) {
-                        effort::rule(ui, t);
-                    }
-                    last = Some(a);
-                    let on = a == agent && dir == accounts::current(a);
-                    let row = menu_pick(ui, t, &format!("       {label}"), "", on);
-                    let mark = egui::Rect::from_center_size(row.rect.left_center() + vec2(21.0, 0.0), vec2(15.0, 15.0));
-                    agent::paint(ui, mark, a, a.tint(t), 0.0);
-                    let tip = accounts::folder(a, &dir)
-                        .filter(|_| label != a.name())
-                        .map(|f| f.to_string_lossy().to_string());
-                    let row = match tip {
-                        Some(tip) => row.on_hover_text(tip),
-                        None => row,
-                    };
-                    if row.clicked() {
-                        picked = Some((a, dir));
-                        ui.close();
-                    }
-                }
-            });
-        picked
+        self.claude_set_account(to, &dir);
     }
 
     /// The title being edited, where it stands (`rect` is `TITLE_PAD` wider on
@@ -2562,15 +2555,51 @@ impl App {
         }
     }
 
-    /// An empty chat: the agent's logo and name.
+    /// An empty chat: the agent's logo and name. With other agents (or
+    /// accounts) installed, the name opens the agent menu, and picking one
+    /// starts this new chat with it.
     fn claude_welcome(&mut self, ui: &mut Ui, t: &Theme) {
         let agent = self.claude.current();
+        let choices = self.claude_agent_choices(agent);
+        let mut pick = None;
         ui.add_space((ui.max_rect().height() * 0.5 - 70.0).max(12.0));
         ui.vertical_centered(|ui| {
             halo(ui, t, agent, 40.0);
             ui.add_space(12.0);
-            ui.label(RichText::new(agent.name()).font(theme::semibold(18.0)));
+            let font = theme::semibold(18.0);
+            if choices.len() < 2 {
+                ui.label(RichText::new(agent.name()).font(font));
+                return;
+            }
+            let g = ui.painter().layout_no_wrap(agent.name().to_string(), font, t.text);
+            let caret = 16.0;
+            let size = vec2(g.size().x + caret + TITLE_PAD * 3.0, 34.0);
+            let (r, resp) = ui.allocate_exact_size(size, Sense::click());
+            let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&resp));
+            let hover = crate::motion::hover_if(&resp, resp.hovered() || open);
+            let p = ui.painter();
+            p.rect_filled(r, style::RADIUS, crate::motion::with_alpha(t.hover_wash(), hover));
+            p.galley(
+                egui::pos2(r.left() + TITLE_PAD, r.center().y - g.size().y / 2.0),
+                g,
+                t.text,
+            );
+            p.text(
+                egui::pos2(r.right() - TITLE_PAD - caret / 2.0, r.center().y),
+                egui::Align2::CENTER_CENTER,
+                if open { ph::CARET_UP } else { ph::CARET_DOWN },
+                theme::regular(13.0),
+                crate::motion::lerp_color(t.text3, t.text, hover),
+            );
+            let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+            self.claude_still_menu(ui, &resp, "agent");
+            // Centred under the name, so it stays in a narrow pane.
+            pick = agent_menu(t, &resp, egui::RectAlign::BOTTOM, agent, choices);
         });
+        if let Some(pick) = pick {
+            self.claude_pick_agent(pick, ui.input(|i| i.time));
+            self.claude_new_chat();
+        }
     }
 
     // -------------------------------------------------------- composer
@@ -4352,6 +4381,44 @@ fn send_button(ui: &mut Ui, t: &Theme, busy: bool, can_send: bool) -> egui::Resp
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
+/// The agents and accounts to choose from, under `resp` (`align`ed to
+/// it); the one picked.
+fn agent_menu(
+    t: &Theme,
+    resp: &egui::Response,
+    align: egui::RectAlign,
+    agent: Agent,
+    choices: Vec<(Agent, String, String)>,
+) -> Option<(Agent, String)> {
+    let mut picked = None;
+    egui::Popup::menu(resp).align(align).gap(6.0).width(190.0).show(|ui| {
+        ui.spacing_mut().item_spacing.y = 2.0;
+        let mut last = None;
+        for (a, dir, label) in choices {
+            if last.is_some_and(|l| l != a) {
+                effort::rule(ui, t);
+            }
+            last = Some(a);
+            let on = a == agent && dir == accounts::current(a);
+            let row = menu_pick(ui, t, &format!("       {label}"), "", on);
+            let mark = egui::Rect::from_center_size(row.rect.left_center() + vec2(21.0, 0.0), vec2(15.0, 15.0));
+            agent::paint(ui, mark, a, a.tint(t), 0.0);
+            let tip = accounts::folder(a, &dir)
+                .filter(|_| label != a.name())
+                .map(|f| f.to_string_lossy().to_string());
+            let row = match tip {
+                Some(tip) => row.on_hover_text(tip),
+                None => row,
+            };
+            if row.clicked() {
+                picked = Some((a, dir));
+                ui.close();
+            }
+        }
+    });
+    picked
+}
+
 /// A compact menu row: a name, an optional note, a check when picked.
 fn menu_pick(ui: &mut Ui, t: &Theme, label: &str, hint: &str, on: bool) -> egui::Response {
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
@@ -5468,6 +5535,29 @@ mod tests {
                 .iter()
                 .any(|c| c.id == codex_chat && c.agent == Agent::Codex)
         );
+        // A new chat's agent name opens the agent menu; picking Claude
+        // starts the new chat with Claude, not Claude's older chat.
+        d.app.claude_switch(Agent::Claude, None, 0.0);
+        let claude_chat = d.app.new_chat();
+        d.app
+            .claude
+            .chat_mut(claude_chat)
+            .unwrap()
+            .items
+            .push(Item::User("hi".into()));
+        d.app.claude_switch(Agent::Codex, None, 0.0);
+        d.app.claude_new_chat();
+        d.app.claude.still_menu = Some("agent".into());
+        for _ in 0..3 {
+            d.frame(vec![]);
+        }
+        assert!(egui::Popup::is_any_open(&d.ctx), "the agent menu");
+        d.app
+            .claude_pick_agent((Agent::Claude, accounts::current(Agent::Claude)), 0.0);
+        d.app.claude_new_chat();
+        let chat = d.app.claude.chat().unwrap();
+        assert_eq!(chat.agent, Agent::Claude);
+        assert!(chat.items.is_empty() && chat.id != claude_chat);
     }
 
     /// Ctrl+V with no text to paste looks for an image (egui-winit eats

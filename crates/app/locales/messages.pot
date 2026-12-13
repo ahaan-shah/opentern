@@ -6629,6 +6629,9 @@ msgstr ""
 msgid "Swiss National Day"
 msgstr ""
 
+msgid "Switch agent"
+msgstr ""
+
 msgid "Switch to dark theme"
 msgstr ""
 

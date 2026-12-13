@@ -8,6 +8,7 @@
 - **A maximize button sits on the chart itself:** the chart's top right corner, while the pointer is on it, shows that chart alone and brings the layout back (Alt+Enter still works). Holding the chart to pan shows a grabbing hand, as on TradingView.
 
 ### Changed
+- **Switching agents is easier to find.** In the agent panel, a small arrow beside the agent's logo shows it opens the agent menu (also from a sign-in page), and a new chat's agent name opens it too: picking another agent starts the new chat with it.
 - **Settings → Chart is the look for charts across the app.** Every new workspace starts with it, whether or not it's saved as a template, and with Apply to all charts on, every chart in every workspace takes it. It no longer copies the chart you're on, so a chart type picked in the top bar can't sneak into new workspaces any more.
 - **A chart's Settings (right-click) changes just its workspace.** With Apply to all charts in current workspace on, every chart in that workspace's grid takes the look; with it off, only that chart does. Apply defaults there goes back to the look from Settings → Chart.
 - **A new look for the alert dialog.** Symbol and Watch, When it's and Value, Trigger and Expires sit side by side; the symbol shows its logo and the value its currency. Watch is one list (an indicator's lines show as "BB · Upper"), and Expires is a menu: Never, 1 day, 7, 30 or 90 days, or a year.
