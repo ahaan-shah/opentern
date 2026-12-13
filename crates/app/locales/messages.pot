@@ -387,9 +387,6 @@ msgstr ""
 msgid "Adjust prices for dividends"
 msgstr ""
 
-msgid "After"
-msgstr ""
-
 msgid "After drawing"
 msgstr ""
 
@@ -489,6 +486,9 @@ msgid "Alpaca has no {0} bars"
 msgstr ""
 
 msgid "Alpaca · US stocks"
+msgstr ""
+
+msgid "Also change the charts already open, in every workspace"
 msgstr ""
 
 msgid "Also used by {0}"
@@ -600,6 +600,9 @@ msgid "Apply defaults"
 msgstr ""
 
 msgid "Apply to all charts"
+msgstr ""
+
+msgid "Apply to all charts in current workspace"
 msgstr ""
 
 msgid "Apr"
@@ -1041,9 +1044,6 @@ msgid "Buy & hold return"
 msgstr ""
 
 msgid "Buy order filled."
-msgstr ""
-
-msgid "By %"
 msgstr ""
 
 #, message
@@ -2418,9 +2418,6 @@ msgid "Even trades"
 msgstr ""
 
 msgid "Every chart at once. Click one to open it"
-msgstr ""
-
-msgid "Every chart in this layout, in all its workspaces"
 msgstr ""
 
 msgid "Every combination"
@@ -3929,9 +3926,6 @@ msgid "Menus, dialogs and hovers ease in and out."
 msgstr ""
 
 msgid "Merge"
-msgstr ""
-
-msgid "Message"
 msgstr ""
 
 msgid "Method"
@@ -6563,9 +6557,6 @@ msgstr ""
 msgid "Stop price"
 msgstr ""
 
-msgid "Stop using as default"
-msgstr ""
-
 msgid "Stop: {0} ({1})"
 msgstr ""
 
@@ -6893,6 +6884,9 @@ msgid "The gateway URL should look like https://localhost:5000"
 msgstr ""
 
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
+msgstr ""
+
+msgid "The look for charts across the app. Right-click a chart to change just its workspace."
 msgstr ""
 
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
@@ -7423,9 +7417,6 @@ msgid "Use an OTP instead"
 msgstr ""
 
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
-msgstr ""
-
-msgid "Use for new charts"
 msgstr ""
 
 msgid "Use the Strategy Lab"

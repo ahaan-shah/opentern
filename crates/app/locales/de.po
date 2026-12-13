@@ -387,9 +387,6 @@ msgstr "Adelaide"
 msgid "Adjust prices for dividends"
 msgstr "Kurse um Dividenden bereinigen"
 
-msgid "After"
-msgstr "Nach"
-
 msgid "After drawing"
 msgstr "Nach dem Zeichnen"
 
@@ -490,6 +487,9 @@ msgstr "Alpaca hat keine {0}-Balken"
 
 msgid "Alpaca · US stocks"
 msgstr "Alpaca · US-Aktien"
+
+msgid "Also change the charts already open, in every workspace"
+msgstr "Auch die schon geöffneten Charts ändern, in jedem Arbeitsbereich"
 
 msgid "Also used by {0}"
 msgstr "Auch belegt von {0}"
@@ -601,6 +601,9 @@ msgstr "Standards anwenden"
 
 msgid "Apply to all charts"
 msgstr "Auf alle Charts anwenden"
+
+msgid "Apply to all charts in current workspace"
+msgstr "Auf alle Charts im aktuellen Arbeitsbereich anwenden"
 
 msgid "Apr"
 msgstr "Apr"
@@ -1042,9 +1045,6 @@ msgstr "Buy-&-Hold-Rendite"
 
 msgid "Buy order filled."
 msgstr "Kauforder ausgeführt."
-
-msgid "By %"
-msgstr "Um %"
 
 #, message
 msgid "Bybit has no {0} bars"
@@ -2419,9 +2419,6 @@ msgstr "Neutrale Trades"
 
 msgid "Every chart at once. Click one to open it"
 msgstr "Alle Diagramme auf einmal. Zum Öffnen eines anklicken"
-
-msgid "Every chart in this layout, in all its workspaces"
-msgstr "Jeder Chart in diesem Layout, in allen Arbeitsbereichen"
 
 msgid "Every combination"
 msgstr "Jede Kombination"
@@ -3930,9 +3927,6 @@ msgstr "Menüs, Dialoge und Hervorhebungen blenden sanft ein und aus."
 
 msgid "Merge"
 msgstr "Zusammenführen"
-
-msgid "Message"
-msgstr "Nachricht"
 
 msgid "Method"
 msgstr "Methode"
@@ -6563,9 +6557,6 @@ msgstr "Stop-Loss"
 msgid "Stop price"
 msgstr "Stop-Preis"
 
-msgid "Stop using as default"
-msgstr "Nicht mehr als Standard verwenden"
-
 msgid "Stop: {0} ({1})"
 msgstr "Stop: {0} ({1})"
 
@@ -6894,6 +6885,9 @@ msgstr "Die Gateway-URL sollte wie https://localhost:5000 aussehen"
 
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "Der Installationsbefehl versucht es erneut, wenn eine Verbindung abbricht, und lädt an einen anderen Ort herunter, wenn der temporäre Ordner voll ist."
+
+msgid "The look for charts across the app. Right-click a chart to change just its workspace."
+msgstr "Das Aussehen der Charts in der ganzen App. Klicke mit rechts auf einen Chart, um nur seinen Arbeitsbereich zu ändern."
 
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr "Die Marktübersicht und der Tab Indizes bekommen Charts: Performance, Gewinner und Verlierer, Rotation, Korrelation, Bewertung und mehr. Wähle einen neben der Heatmap."
@@ -7424,9 +7418,6 @@ msgstr "Stattdessen Einmalcode verwenden"
 
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "Gib eine Adresse wie socks5://127.0.0.1:7890 oder http://127.0.0.1:7890 ein"
-
-msgid "Use for new charts"
-msgstr "Für neue Charts verwenden"
 
 msgid "Use the Strategy Lab"
 msgstr "Strategielabor nutzen"

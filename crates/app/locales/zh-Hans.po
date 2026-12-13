@@ -387,9 +387,6 @@ msgstr "阿德莱德"
 msgid "Adjust prices for dividends"
 msgstr "按股息调整价格"
 
-msgid "After"
-msgstr "到期日"
-
 msgid "After drawing"
 msgstr "绘制之后"
 
@@ -490,6 +487,9 @@ msgstr "Alpaca 没有 {0} K 线"
 
 msgid "Alpaca · US stocks"
 msgstr "Alpaca · 美股"
+
+msgid "Also change the charts already open, in every workspace"
+msgstr "同时更改已打开的图表，在每个工作区中"
 
 msgid "Also used by {0}"
 msgstr "{0}也在使用"
@@ -601,6 +601,9 @@ msgstr "应用默认值"
 
 msgid "Apply to all charts"
 msgstr "应用到所有图表"
+
+msgid "Apply to all charts in current workspace"
+msgstr "应用到当前工作区的所有图表"
 
 msgid "Apr"
 msgstr "4月"
@@ -1042,9 +1045,6 @@ msgstr "买入并持有收益"
 
 msgid "Buy order filled."
 msgstr "买单已成交。"
-
-msgid "By %"
-msgstr "幅度 %"
 
 #, message
 msgid "Bybit has no {0} bars"
@@ -2419,9 +2419,6 @@ msgstr "持平交易"
 
 msgid "Every chart at once. Click one to open it"
 msgstr "一次查看所有图表。点击某个即可打开"
-
-msgid "Every chart in this layout, in all its workspaces"
-msgstr "此布局中所有工作区的每个图表"
 
 msgid "Every combination"
 msgstr "所有组合"
@@ -3930,9 +3927,6 @@ msgstr "菜单、对话框和悬停效果平滑地显示和消失。"
 
 msgid "Merge"
 msgstr "合并"
-
-msgid "Message"
-msgstr "消息"
 
 msgid "Method"
 msgstr "方法"
@@ -6563,9 +6557,6 @@ msgstr "止损"
 msgid "Stop price"
 msgstr "止损价"
 
-msgid "Stop using as default"
-msgstr "不再设为默认"
-
 msgid "Stop: {0} ({1})"
 msgstr "止损：{0} ({1})"
 
@@ -6894,6 +6885,9 @@ msgstr "网关 URL 应类似 https://localhost:5000"
 
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "连接中断时，安装命令会自动重试；临时文件夹已满时，会改为下载到其他位置。"
+
+msgid "The look for charts across the app. Right-click a chart to change just its workspace."
+msgstr "整个应用中图表的外观。右键点击图表可只更改它所在的工作区。"
 
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr "市场概览和指数页新增图表：表现、领涨领跌、轮动、相关性、估值等。在热力图旁选择。"
@@ -7424,9 +7418,6 @@ msgstr "改用一次性验证码"
 
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "请使用类似 socks5://127.0.0.1:7890 或 http://127.0.0.1:7890 的地址"
-
-msgid "Use for new charts"
-msgstr "用于新图表"
 
 msgid "Use the Strategy Lab"
 msgstr "使用策略实验室"

@@ -387,9 +387,6 @@ msgstr "アデレード"
 msgid "Adjust prices for dividends"
 msgstr "配当で価格を調整"
 
-msgid "After"
-msgstr "指定日まで"
-
 msgid "After drawing"
 msgstr "描画後"
 
@@ -490,6 +487,9 @@ msgstr "Alpacaに{0}足はありません"
 
 msgid "Alpaca · US stocks"
 msgstr "Alpaca · 米国株"
+
+msgid "Also change the charts already open, in every workspace"
+msgstr "開いているチャートも、すべてのワークスペースで変更"
 
 msgid "Also used by {0}"
 msgstr "{0}でも使用中"
@@ -601,6 +601,9 @@ msgstr "既定値を適用"
 
 msgid "Apply to all charts"
 msgstr "すべてのチャートに適用"
+
+msgid "Apply to all charts in current workspace"
+msgstr "現在のワークスペースのすべてのチャートに適用"
 
 msgid "Apr"
 msgstr "4月"
@@ -1042,9 +1045,6 @@ msgstr "バイ&ホールドのリターン"
 
 msgid "Buy order filled."
 msgstr "買い注文が約定しました。"
-
-msgid "By %"
-msgstr "変化率 %"
 
 #, message
 msgid "Bybit has no {0} bars"
@@ -2419,9 +2419,6 @@ msgstr "損益なしトレード"
 
 msgid "Every chart at once. Click one to open it"
 msgstr "すべてのチャートを一度に表示。クリックで開きます"
-
-msgid "Every chart in this layout, in all its workspaces"
-msgstr "このレイアウトのすべてのワークスペースの全チャート"
 
 msgid "Every combination"
 msgstr "全組み合わせ"
@@ -3930,9 +3927,6 @@ msgstr "メニュー、ダイアログ、ホバーが滑らかに表示され、
 
 msgid "Merge"
 msgstr "統合"
-
-msgid "Message"
-msgstr "メッセージ"
 
 msgid "Method"
 msgstr "方法"
@@ -6563,9 +6557,6 @@ msgstr "ストップロス"
 msgid "Stop price"
 msgstr "逆指値価格"
 
-msgid "Stop using as default"
-msgstr "既定から外す"
-
 msgid "Stop: {0} ({1})"
 msgstr "ストップ: {0} ({1})"
 
@@ -6894,6 +6885,9 @@ msgstr "ゲートウェイURLは https://localhost:5000 の形式です"
 
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "インストールコマンドは接続が切れると再試行し、一時フォルダーがいっぱいのときは別の場所にダウンロードします。"
+
+msgid "The look for charts across the app. Right-click a chart to change just its workspace."
+msgstr "アプリ全体のチャートの見た目です。1つのワークスペースだけ変えるには、そのチャートを右クリックします。"
 
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr "マーケット概要と指数タブにチャートが加わりました: パフォーマンス、上昇・下落ランキング、ローテーション、相関、バリュエーションなど。ヒートマップの横から選べます。"
@@ -7424,9 +7418,6 @@ msgstr "代わりにワンタイムコードを使う"
 
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "socks5://127.0.0.1:7890 や http://127.0.0.1:7890 のようなアドレスを入力してください"
-
-msgid "Use for new charts"
-msgstr "新しいチャートに使う"
 
 msgid "Use the Strategy Lab"
 msgstr "ストラテジーラボを使う"

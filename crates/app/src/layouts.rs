@@ -597,29 +597,31 @@ mod step_tests {
         assert!(!d.app.layout_unsaved(), "saved");
     }
 
-    /// New workspaces start in the look last set in Settings → Chart, or
-    /// the template starred there, whichever came last.
+    /// New workspaces start in the app's look (Settings → Chart), EXT
+    /// included; a template starred in an older version stands in until
+    /// that page is changed.
     #[test]
     fn new_workspaces_take_the_settings_look() {
         let mut d = crate::drive::Driver::new("layout-look");
-        let mut look = d.app.chart.style.clone();
-        look.show_grid_vert = false;
-        d.app.set_new_chart_look(Some(&serde_json::to_string(&look).unwrap()));
-        d.app.new_workspace();
-        assert!(!d.app.chart.style.show_grid_vert, "the look from Settings");
-        let mut tpl = look.clone();
-        tpl.show_grid_vert = true;
+        let mut tpl = d.app.chart.style.clone();
         tpl.show_grid_horz = false;
         d.app
             .store
             .save_template("chart", "Plain", &serde_json::to_string(&tpl).unwrap())
             .unwrap();
-        d.app
-            .set_default_template(crate::dialogs::TemplateKind::Chart, Some("Plain"));
+        d.app.store.set_default_template("chart", Some("Plain")).unwrap();
+        d.app.new_workspace();
+        assert!(!d.app.chart.style.show_grid_horz, "the starred template");
+        let mut look = d.app.chart.style.clone();
+        look.show_grid_horz = true;
+        look.show_grid_vert = false;
+        d.app.set_app_chart_look(&look);
+        d.app.set_app_chart_ext(true);
         d.app.new_workspace();
         assert!(
-            d.app.chart.style.show_grid_vert && !d.app.chart.style.show_grid_horz,
-            "the starred template"
+            !d.app.chart.style.show_grid_vert && d.app.chart.style.show_grid_horz,
+            "the look from Settings"
         );
+        assert!(d.app.chart.ext);
     }
 }

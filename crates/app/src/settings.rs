@@ -369,7 +369,7 @@ impl App {
                 }
                 Cat::Chart => page
                     .chart
-                    .get_or_insert_with(|| ChartSettings::new(self))
+                    .get_or_insert_with(|| ChartSettings::app_wide(self))
                     .page(ui, self, t),
                 Cat::Providers => page
                     .providers

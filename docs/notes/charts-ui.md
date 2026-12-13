@@ -179,9 +179,18 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   canvas following it). A chart's `style_given` follows too, so it stays "not its own".
   Volume's bars take the chart's up/down body colours at 50% (`StudyLook::follow_bars`)
   until the Style tab gives them others (`bar_colors` is what they were last set to).
-- **Apply to all charts** (Chart settings, beside Template; remembered in
-  `chart_settings_all`): `App::style_everywhere` puts the look on every chart of every
-  workspace in the layout (on Ok in the dialog, on each change on the Settings page).
+- **The app's look and a workspace's** (the maintainer, 13 Dec 2026). Settings → Chart
+  (`ChartSettings::app_wide`) edits the app's chart look, not the active chart's: saved
+  under `new_chart_look` (with EXT under `new_chart_ext`; `app::app_chart_look`), and
+  every new workspace, and a first launch, starts with it. Its "Apply to all charts"
+  (`chart_settings_all`) also puts it on every chart in every workspace
+  (`App::style_everywhere`, at each change). The chart's right-click Settings dialog
+  changes the shown workspace only: this chart, or with "Apply to all charts in current
+  workspace" (`chart_settings_workspace`, on until turned off) every chart in its grid
+  and windows (`App::style_in_workspace`, on Ok). The dialog's Apply defaults goes back
+  to the app's look; the page's to the built-in defaults. Chart templates have no star
+  any more (a template starred before stands in as the app's look until the page is
+  changed); Template's caret points up because its menu opens upwards.
 - **Width and line style** (`drawbar::width_and_line`, also in Settings → Drawings):
   two buttons that draw their value (a line and "2px"; a solid, dashed or dotted
   line) and cycle on click, backwards on right-click. No dropdowns (the maintainer,
@@ -842,8 +851,8 @@ TradingView.
   layouts open anywhere can't be deleted from the menu.
 - **Untitled** (the maintainer, 12 Dec 2026: a new layout per workspace was
   annoying): new and duplicated workspaces, and New layout, get layout id
-  `workspaces::UNTITLED` (0) and `blank_state()` (default chart template,
-  no studies, no drawings). Its charts are kept in the row
+  `workspaces::UNTITLED` (0) and `blank_state()` (the app's chart look from
+  Settings → Chart, no studies, no drawings). Its charts are kept in the row
   (`Row::state`, rewritten by `autosave` when they change), never as a
   layout; it never asks to save. Save layout / Rename / Make a copy make it
   a layout (`save_as_layout`). New workspaces no longer copy workspace 1's

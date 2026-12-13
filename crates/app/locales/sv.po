@@ -387,9 +387,6 @@ msgstr "Adelaide"
 msgid "Adjust prices for dividends"
 msgstr "Justera priser för utdelningar"
 
-msgid "After"
-msgstr "Efter"
-
 msgid "After drawing"
 msgstr "Efter ritning"
 
@@ -490,6 +487,9 @@ msgstr "Alpaca har inga {0}-staplar"
 
 msgid "Alpaca · US stocks"
 msgstr "Alpaca · amerikanska aktier"
+
+msgid "Also change the charts already open, in every workspace"
+msgstr "Ändra även diagrammen som redan är öppna, i varje arbetsyta"
 
 msgid "Also used by {0}"
 msgstr "Används också av {0}"
@@ -601,6 +601,9 @@ msgstr "Använd standard"
 
 msgid "Apply to all charts"
 msgstr "Använd på alla diagram"
+
+msgid "Apply to all charts in current workspace"
+msgstr "Använd på alla diagram i aktuell arbetsyta"
 
 msgid "Apr"
 msgstr "apr"
@@ -1042,9 +1045,6 @@ msgstr "Avkastning för köp och behåll"
 
 msgid "Buy order filled."
 msgstr "Köpordern utförd."
-
-msgid "By %"
-msgstr "Med %"
 
 #, message
 msgid "Bybit has no {0} bars"
@@ -2419,9 +2419,6 @@ msgstr "Nollaffärer"
 
 msgid "Every chart at once. Click one to open it"
 msgstr "Alla diagram på en gång. Klicka på ett för att öppna det"
-
-msgid "Every chart in this layout, in all its workspaces"
-msgstr "Alla diagram i den här layouten, i alla dess arbetsytor"
 
 msgid "Every combination"
 msgstr "Alla kombinationer"
@@ -3930,9 +3927,6 @@ msgstr "Menyer, dialoger och markeringar tonas mjukt in och ut."
 
 msgid "Merge"
 msgstr "Slå ihop"
-
-msgid "Message"
-msgstr "Meddelande"
 
 msgid "Method"
 msgstr "Metod"
@@ -6563,9 +6557,6 @@ msgstr "Stop loss"
 msgid "Stop price"
 msgstr "Stoppris"
 
-msgid "Stop using as default"
-msgstr "Sluta använda som standard"
-
 msgid "Stop: {0} ({1})"
 msgstr "Stopp: {0} ({1})"
 
@@ -6894,6 +6885,9 @@ msgstr "Gateway-URL:en ska se ut som https://localhost:5000"
 
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "Installationskommandot försöker igen när en anslutning bryts och laddar ned någon annanstans när den tillfälliga mappen är full."
+
+msgid "The look for charts across the app. Right-click a chart to change just its workspace."
+msgstr "Utseendet för diagram i hela appen. Högerklicka på ett diagram för att bara ändra dess arbetsyta."
 
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr "Marknadsöversikten och fliken Index får diagram: utveckling, vinnare och förlorare, rotation, korrelation, värdering med mera. Välj ett bredvid värmekartan."
@@ -7424,9 +7418,6 @@ msgstr "Använd en engångskod i stället"
 
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "Använd en adress som socks5://127.0.0.1:7890 eller http://127.0.0.1:7890"
-
-msgid "Use for new charts"
-msgstr "Använd för nya diagram"
 
 msgid "Use the Strategy Lab"
 msgstr "Använd Strategilabbet"

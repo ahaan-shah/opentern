@@ -387,9 +387,6 @@ msgstr "Аделаида"
 msgid "Adjust prices for dividends"
 msgstr "Корректировать цены на дивиденды"
 
-msgid "After"
-msgstr "После"
-
 msgid "After drawing"
 msgstr "После рисования"
 
@@ -490,6 +487,9 @@ msgstr "У Alpaca нет баров {0}"
 
 msgid "Alpaca · US stocks"
 msgstr "Alpaca · акции США"
+
+msgid "Also change the charts already open, in every workspace"
+msgstr "Изменить и уже открытые графики, во всех рабочих областях"
 
 msgid "Also used by {0}"
 msgstr "Также используется: {0}"
@@ -601,6 +601,9 @@ msgstr "Применить умолчания"
 
 msgid "Apply to all charts"
 msgstr "Применить ко всем графикам"
+
+msgid "Apply to all charts in current workspace"
+msgstr "Применить ко всем графикам текущей рабочей области"
 
 msgid "Apr"
 msgstr "апр."
@@ -1042,9 +1045,6 @@ msgstr "Доходность «купить и держать»"
 
 msgid "Buy order filled."
 msgstr "Заявка на покупку исполнена."
-
-msgid "By %"
-msgstr "На %"
 
 #, message
 msgid "Bybit has no {0} bars"
@@ -2419,9 +2419,6 @@ msgstr "Нулевые сделки"
 
 msgid "Every chart at once. Click one to open it"
 msgstr "Все графики сразу. Нажмите на один, чтобы открыть его"
-
-msgid "Every chart in this layout, in all its workspaces"
-msgstr "Все графики этого макета во всех его рабочих областях"
 
 msgid "Every combination"
 msgstr "Все комбинации"
@@ -3930,9 +3927,6 @@ msgstr "Меню, диалоги и подсветка плавно появля
 
 msgid "Merge"
 msgstr "Объединить"
-
-msgid "Message"
-msgstr "Сообщение"
 
 msgid "Method"
 msgstr "Метод"
@@ -6563,9 +6557,6 @@ msgstr "Стоп-лосс"
 msgid "Stop price"
 msgstr "Стоп-цена"
 
-msgid "Stop using as default"
-msgstr "Не использовать по умолчанию"
-
 msgid "Stop: {0} ({1})"
 msgstr "Стоп: {0} ({1})"
 
@@ -6894,6 +6885,9 @@ msgstr "URL шлюза должен быть вида https://localhost:5000"
 
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "Команда установки повторяет попытку при обрыве соединения и загружает в другое место, если временная папка заполнена."
+
+msgid "The look for charts across the app. Right-click a chart to change just its workspace."
+msgstr "Вид графиков во всём приложении. Чтобы изменить только одну рабочую область, щёлкните правой кнопкой по её графику."
 
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr "Обзор рынка и вкладка «Индексы» получили графики: доходность, лидеры и аутсайдеры, ротация, корреляция, оценка и другое. Выберите рядом с тепловой картой."
@@ -7424,9 +7418,6 @@ msgstr "Использовать одноразовый код"
 
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "Укажите адрес вида socks5://127.0.0.1:7890 или http://127.0.0.1:7890"
-
-msgid "Use for new charts"
-msgstr "Для новых графиков"
 
 msgid "Use the Strategy Lab"
 msgstr "Использовать лабораторию стратегий"

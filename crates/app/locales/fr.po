@@ -387,9 +387,6 @@ msgstr "Adélaïde"
 msgid "Adjust prices for dividends"
 msgstr "Ajuster les prix des dividendes"
 
-msgid "After"
-msgstr "Après"
-
 msgid "After drawing"
 msgstr "Après un dessin"
 
@@ -490,6 +487,9 @@ msgstr "Alpaca n'a pas de barres {0}"
 
 msgid "Alpaca · US stocks"
 msgstr "Alpaca · actions américaines"
+
+msgid "Also change the charts already open, in every workspace"
+msgstr "Modifier aussi les graphiques déjà ouverts, dans chaque espace"
 
 msgid "Also used by {0}"
 msgstr "Aussi utilisé par {0}"
@@ -601,6 +601,9 @@ msgstr "Appliquer les valeurs par défaut"
 
 msgid "Apply to all charts"
 msgstr "Appliquer à tous les graphiques"
+
+msgid "Apply to all charts in current workspace"
+msgstr "Appliquer à tous les graphiques de l’espace actuel"
 
 msgid "Apr"
 msgstr "avr."
@@ -1042,9 +1045,6 @@ msgstr "Rendement acheter et conserver"
 
 msgid "Buy order filled."
 msgstr "Ordre d'achat exécuté."
-
-msgid "By %"
-msgstr "De %"
 
 #, message
 msgid "Bybit has no {0} bars"
@@ -2419,9 +2419,6 @@ msgstr "Transactions neutres"
 
 msgid "Every chart at once. Click one to open it"
 msgstr "Tous les graphiques à la fois. Cliquez sur l’un pour l’ouvrir"
-
-msgid "Every chart in this layout, in all its workspaces"
-msgstr "Chaque graphique de cette disposition, dans tous ses espaces de travail"
 
 msgid "Every combination"
 msgstr "Toutes les combinaisons"
@@ -3930,9 +3927,6 @@ msgstr "Les menus, les boîtes de dialogue et les survols apparaissent et dispar
 
 msgid "Merge"
 msgstr "Fusionner"
-
-msgid "Message"
-msgstr "Message"
 
 msgid "Method"
 msgstr "Méthode"
@@ -6563,9 +6557,6 @@ msgstr "Stop loss"
 msgid "Stop price"
 msgstr "Prix stop"
 
-msgid "Stop using as default"
-msgstr "Ne plus utiliser par défaut"
-
 msgid "Stop: {0} ({1})"
 msgstr "Stop : {0} ({1})"
 
@@ -6894,6 +6885,9 @@ msgstr "L'URL de la passerelle doit ressembler à https://localhost:5000"
 
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "La commande d'installation réessaie quand la connexion se coupe et télécharge ailleurs quand le dossier temporaire est plein."
+
+msgid "The look for charts across the app. Right-click a chart to change just its workspace."
+msgstr "L’apparence des graphiques dans toute l’app. Faites un clic droit sur un graphique pour ne changer que son espace."
 
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr "L'aperçu des marchés et l'onglet Indices ont des graphiques : performance, meilleurs et pires, rotation, corrélation, valorisation et plus. Choisissez-en un à côté de la carte de chaleur."
@@ -7424,9 +7418,6 @@ msgstr "Utiliser un code à usage unique"
 
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "Utilisez une adresse comme socks5://127.0.0.1:7890 ou http://127.0.0.1:7890"
-
-msgid "Use for new charts"
-msgstr "Utiliser pour les nouveaux graphiques"
 
 msgid "Use the Strategy Lab"
 msgstr "Utiliser le Labo de stratégies"

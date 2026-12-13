@@ -137,4 +137,5 @@ state that's hard to reach, add a still for it.
 | #65 | A unit after a number field in `t.text2` → `t.text3`, as the Screener's "bars" |
 | — | A long script name ran under its "Strategy" label (Indicators) → names stop before the label (`elide_to`), whole on hover |
 | — | Unticked checkboxes invisible in a menu (their edge matched the surface) → a `t.text3` edge in menus |
+| — | A caret pointing down on a button whose menu opens upwards (Chart settings' Template) → `ph::CARET_UP` |
 | — | egui's `menu_button` for a nested menu (row out of line with the others, the menu as wide as the screen and opening on its far side) → `widgets::submenu` |

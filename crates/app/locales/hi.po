@@ -387,9 +387,6 @@ msgstr "एडिलेड"
 msgid "Adjust prices for dividends"
 msgstr "लाभांश के अनुसार भाव समायोजित करें"
 
-msgid "After"
-msgstr "इसके बाद"
-
 msgid "After drawing"
 msgstr "ड्रॉ करने के बाद"
 
@@ -490,6 +487,9 @@ msgstr "Alpaca के पास {0} बार नहीं हैं"
 
 msgid "Alpaca · US stocks"
 msgstr "Alpaca · अमेरिकी शेयर"
+
+msgid "Also change the charts already open, in every workspace"
+msgstr "पहले से खुले चार्ट भी बदलें, हर वर्कस्पेस में"
 
 msgid "Also used by {0}"
 msgstr "{0} भी इसका उपयोग करता है"
@@ -601,6 +601,9 @@ msgstr "डिफ़ॉल्ट लागू करें"
 
 msgid "Apply to all charts"
 msgstr "सभी चार्ट पर लागू करें"
+
+msgid "Apply to all charts in current workspace"
+msgstr "मौजूदा वर्कस्पेस के सभी चार्ट पर लागू करें"
 
 msgid "Apr"
 msgstr "अप्रैल"
@@ -1042,9 +1045,6 @@ msgstr "खरीदें और रखें रिटर्न"
 
 msgid "Buy order filled."
 msgstr "खरीद ऑर्डर भरा गया।"
-
-msgid "By %"
-msgstr "% से"
 
 #, message
 msgid "Bybit has no {0} bars"
@@ -2419,9 +2419,6 @@ msgstr "बराबरी वाले ट्रेड"
 
 msgid "Every chart at once. Click one to open it"
 msgstr "सभी चार्ट एक साथ। किसी एक को खोलने के लिए क्लिक करें"
-
-msgid "Every chart in this layout, in all its workspaces"
-msgstr "इस लेआउट का हर चार्ट, इसके सभी वर्कस्पेस में"
 
 msgid "Every combination"
 msgstr "हर संयोजन"
@@ -3930,9 +3927,6 @@ msgstr "मेन्यू, डायलॉग और हाइलाइट स�
 
 msgid "Merge"
 msgstr "मिलाएँ"
-
-msgid "Message"
-msgstr "संदेश"
 
 msgid "Method"
 msgstr "विधि"
@@ -6563,9 +6557,6 @@ msgstr "स्टॉप लॉस"
 msgid "Stop price"
 msgstr "स्टॉप भाव"
 
-msgid "Stop using as default"
-msgstr "डिफ़ॉल्ट से हटाएँ"
-
 msgid "Stop: {0} ({1})"
 msgstr "स्टॉप: {0} ({1})"
 
@@ -6894,6 +6885,9 @@ msgstr "गेटवे URL https://localhost:5000 जैसा होना च
 
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "कनेक्शन टूटने पर इंस्टॉल कमांड फिर से कोशिश करता है, और अस्थायी फ़ोल्डर भर जाने पर कहीं और डाउनलोड करता है।"
+
+msgid "The look for charts across the app. Right-click a chart to change just its workspace."
+msgstr "पूरे ऐप में चार्ट का रूप। सिर्फ़ एक वर्कस्पेस का बदलने के लिए उसके चार्ट पर राइट-क्लिक करें।"
 
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr "मार्केट ओवरव्यू और इंडेक्स टैब में चार्ट आए: प्रदर्शन, सबसे आगे और पीछे, रोटेशन, सहसंबंध, मूल्यांकन और भी। हीटमैप के पास से चुनें।"
@@ -7424,9 +7418,6 @@ msgstr "इसके बजाय OTP इस्तेमाल करें"
 
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "socks5://127.0.0.1:7890 या http://127.0.0.1:7890 जैसा पता लिखें"
-
-msgid "Use for new charts"
-msgstr "नए चार्ट के लिए इस्तेमाल करें"
 
 msgid "Use the Strategy Lab"
 msgstr "स्ट्रैटेजी लैब इस्तेमाल करें"

@@ -878,6 +878,7 @@ impl App {
                         kind: TemplateKind::Indicators,
                         name: String::new(),
                         keep_text: false,
+                        look: None,
                     });
                     ui.close();
                 }

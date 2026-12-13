@@ -1,6 +1,12 @@
 //! Chart settings, with TradingView's tabs (Symbol, Status line, Scales and
-//! lines, Canvas) and a Template menu to save, apply and set defaults.
-//! Changes preview live; Cancel puts them back.
+//! lines, Canvas) and a Template menu to save and apply looks.
+//!
+//! Two places use it. Settings → Chart sets the app's chart look: every new
+//! workspace starts with it, and with "Apply to all charts" every chart in
+//! every workspace takes it. The dialog (a chart's right-click menu) changes
+//! the shown workspace only: this chart, or with "Apply to all charts in
+//! current workspace" all of its charts. The dialog's changes preview live;
+//! Cancel puts them back.
 
 use super::color::color_button;
 use super::study::line_style_name;
@@ -30,26 +36,51 @@ pub struct ChartSettings {
     // Scroll position before the first right-margin preview, for Cancel.
     orig_right: Option<(Option<i64>, f64)>,
     style: ChartStyle,
-    /// Apply to every chart in the layout (all workspaces), remembered.
+    /// The Settings page: the app's look, not the chart's.
+    app_wide: bool,
+    /// Remembered. The page: apply to every chart in every workspace. The
+    /// dialog: to every chart in the shown workspace.
     all: bool,
-    /// Extended trading hours (the chart's EXT), and what it was.
+    /// Extended trading hours (the chart's EXT, or the page's for new
+    /// charts), and what it was.
     ext: bool,
     orig_ext: bool,
 }
 
-/// Where "Apply to all charts" is remembered.
+/// Where Settings → Chart's "Apply to all charts" is remembered.
 const ALL_KEY: &str = "chart_settings_all";
+/// Where the dialog's "Apply to all charts in current workspace" is
+/// remembered (on until turned off).
+const WORKSPACE_KEY: &str = "chart_settings_workspace";
 
 impl ChartSettings {
+    /// The dialog, on the active chart.
     pub fn new(app: &App) -> ChartSettings {
         ChartSettings {
             tab: Tab::Symbol,
             orig: app.chart.style.clone(),
             orig_right: None,
             style: app.chart.style.clone(),
-            all: app.store.value(ALL_KEY).is_some_and(|v| v == "1"),
+            app_wide: false,
+            all: app.store.value(WORKSPACE_KEY).is_none_or(|v| v != "0"),
             ext: app.chart.ext,
             orig_ext: app.chart.ext,
+        }
+    }
+
+    /// Settings → Chart, on the app's chart look.
+    pub fn app_wide(app: &App) -> ChartSettings {
+        let style = app.app_chart_look().unwrap_or_default();
+        let ext = app.app_chart_ext();
+        ChartSettings {
+            tab: Tab::Symbol,
+            orig: style.clone(),
+            orig_right: None,
+            style,
+            app_wide: true,
+            all: app.store.value(ALL_KEY).is_some_and(|v| v == "1"),
+            ext,
+            orig_ext: ext,
         }
     }
 
@@ -72,22 +103,32 @@ impl ChartSettings {
         }
     }
 
-    /// EXT to this chart, or to all of them with "Apply to all charts".
-    fn apply_ext(&self, app: &mut App) {
+    /// The page's look (and EXT) to the app: new charts take it, and with
+    /// "Apply to all charts" every chart in every workspace does now.
+    fn apply_app_wide(&self, app: &mut App, ext_changed: bool) {
+        app.set_app_chart_look(&self.style);
+        app.set_app_chart_ext(self.ext);
         if self.all {
-            app.ext_everywhere(self.ext);
-        } else {
-            app.set_ext(self.ext);
+            app.style_everywhere(&self.style);
+            if ext_changed {
+                app.ext_everywhere(self.ext);
+            }
         }
     }
 
     /// The "Apply to all charts" switch, beside the Template button.
     fn all_toggle(&mut self, ui: &mut Ui, app: &mut App) {
         ui.add_space(8.0);
-        let r = crate::widgets::checkbox(ui, &mut self.all, tr("Apply to all charts"))
-            .on_hover_text(tr("Every chart in this layout, in all its workspaces"));
-        if r.changed() {
-            let _ = app.store.set_value(ALL_KEY, if self.all { "1" } else { "0" });
+        let changed = if self.app_wide {
+            crate::widgets::checkbox(ui, &mut self.all, tr("Apply to all charts"))
+                .on_hover_text(tr("Also change the charts already open, in every workspace"))
+                .changed()
+        } else {
+            crate::widgets::checkbox(ui, &mut self.all, tr("Apply to all charts in current workspace")).changed()
+        };
+        if changed {
+            let key = if self.app_wide { ALL_KEY } else { WORKSPACE_KEY };
+            let _ = app.store.set_value(key, if self.all { "1" } else { "0" });
         }
     }
 
@@ -95,12 +136,13 @@ impl ChartSettings {
     /// Returns true when it changed the style.
     fn template_menu(&mut self, ui: &mut Ui, app: &mut App, t: &Theme) -> bool {
         let mut changed = false;
+        // The menu opens upwards: it sits at the bottom.
         let resp = crate::widgets::button(
             ui,
             crate::widgets::Kind::Secondary,
             true,
             None,
-            &trf!("Template  {}", ph::CARET_DOWN),
+            &trf!("Template  {}", ph::CARET_UP),
         );
         app.still_open(ui, &resp, "chart-template");
         egui::Popup::menu(&resp).show(|ui| {
@@ -108,11 +150,11 @@ impl ChartSettings {
             ui.set_width(250.0);
             ui.spacing_mut().item_spacing.y = 1.0;
             if w::menu_item(ui, t, Some(ph::FLOPPY_DISK), tr("Save as"), "", false).clicked() {
-                app.set_chart_style(self.style.clone());
                 app.modal = Some(super::Modal::SaveTemplate {
                     kind: TemplateKind::Chart,
                     name: String::new(),
                     keep_text: false,
+                    look: Some(Box::new(self.style.clone())),
                 });
                 ui.close();
             }
@@ -126,7 +168,13 @@ impl ChartSettings {
             )
             .clicked()
             {
-                self.style = ChartStyle::default();
+                // The page: the app's own defaults. A workspace: the app's
+                // look from Settings → Chart.
+                self.style = if self.app_wide {
+                    ChartStyle::default()
+                } else {
+                    app.app_chart_look().unwrap_or_default()
+                };
                 self.style.follow_theme(t);
                 changed = true;
                 ui.close();
@@ -135,32 +183,13 @@ impl ChartSettings {
             if !templates.is_empty() {
                 w::menu_rule(ui, t);
             }
-            // Like the indicator templates: the whole row applies it, the
-            // star (filled for the default) sits where an icon would, and
+            // Like the indicator templates: the whole row applies it, and
             // the bin shows on hover at the end.
             for tpl in templates {
                 let resp = w::menu_item_trailing(ui, t, Some(" "), &tpl.name, "", false, 28.0);
-                let star_r = Rect::from_center_size(resp.rect.left_center() + vec2(18.0, 0.0), vec2(24.0, 24.0));
-                let star = ui.interact(star_r, resp.id.with("star"), Sense::click());
-                let c = if tpl.is_default {
-                    t.warn
-                } else {
-                    motion::lerp_color(t.text3, t.text, motion::hover(&star))
-                };
-                if tpl.is_default {
-                    w::filled_star(ui.painter(), star_r.center(), 6.5, c);
-                } else {
-                    ui.painter().text(
-                        star_r.center(),
-                        Align2::CENTER_CENTER,
-                        ph::STAR,
-                        theme::regular(14.0),
-                        c,
-                    );
-                }
                 let bin = Rect::from_center_size(resp.rect.right_center() - vec2(16.0, 0.0), vec2(24.0, 24.0));
                 let b = ui.interact(bin, resp.id.with("del"), Sense::click());
-                let near = motion::hover_if(&resp, resp.hovered() || b.hovered() || star.hovered());
+                let near = motion::hover_if(&resp, resp.hovered() || b.hovered());
                 if near > 0.0 {
                     ui.painter().text(
                         bin.center(),
@@ -170,14 +199,7 @@ impl ChartSettings {
                         motion::with_alpha(motion::lerp_color(t.text3, t.neg, motion::hover(&b)), near),
                     );
                 }
-                let tip = if tpl.is_default {
-                    tr("Stop using as default")
-                } else {
-                    tr("Use for new charts")
-                };
-                if star.on_hover_text(tip).clicked() {
-                    app.set_default_template(TemplateKind::Chart, (!tpl.is_default).then_some(tpl.name.as_str()));
-                } else if b.on_hover_text(tr("Delete")).clicked() {
+                if b.on_hover_text(tr("Delete")).clicked() {
                     app.delete_template(TemplateKind::Chart, &tpl.name);
                 } else if resp.clicked()
                     && let Ok(mut s) = serde_json::from_str::<ChartStyle>(&tpl.json)
@@ -194,13 +216,18 @@ impl ChartSettings {
 
     /// The Settings page's version: tabs as a segmented control, changes
     /// applied as they're made.
+    /// It edits the app's chart look, not the active chart's.
     pub fn page(&mut self, ui: &mut Ui, app: &mut App, t: &Theme) {
-        if app.chart.style != self.style && !ui.ctx().egui_is_using_pointer() {
-            // Changed elsewhere (a template, the right-click menu): follow it.
-            self.style = app.chart.style.clone();
-        }
-        // EXT changed by its button below the chart: follow it.
-        self.ext = app.chart.ext;
+        // Its colours are the app theme's (each theme keeps its own).
+        self.style.follow_theme(t);
+        ui.label(
+            egui::RichText::new(tr(
+                "The look for charts across the app. Right-click a chart to change just its workspace.",
+            ))
+            .font(theme::regular(13.0))
+            .color(t.text2),
+        );
+        ui.add_space(12.0);
         // Short names when the page is narrow, so all four fit.
         let narrow = ui.available_width() < 560.0;
         crate::widgets::segmented(
@@ -226,26 +253,21 @@ impl ChartSettings {
                 app.chart.view.max_right_margin(app.plot_width()),
             ),
         };
+        let mut ext_changed = false;
         if self.tab == Tab::Symbol && session_rows(ui, t, &mut self.ext) {
-            self.apply_ext(app);
+            ext_changed = true;
         }
         ui.add_space(14.0);
+        let was_all = self.all;
         ui.horizontal(|ui| {
             if self.template_menu(ui, app, t) {
                 changed = true;
             }
             self.all_toggle(ui, app);
         });
-        if changed {
-            if self.all {
-                app.style_everywhere(&self.style);
-            } else {
-                app.set_chart_style(self.style.clone());
-            }
-            // What's set here is also the look new workspaces start with.
-            if let Ok(json) = serde_json::to_string(&self.style) {
-                app.set_new_chart_look(Some(&json));
-            }
+        // Turning "Apply to all charts" on brings every chart to this look.
+        if changed || ext_changed || (self.all && !was_all) {
+            self.apply_app_wide(app, ext_changed || (self.all && !was_all));
         }
     }
 
@@ -320,9 +342,9 @@ impl ChartSettings {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if crate::widgets::primary(ui, tr("Ok")).clicked() {
                         if self.all {
-                            app.style_everywhere(&self.style);
+                            app.style_in_workspace(&self.style);
                             if self.ext != self.orig_ext {
-                                app.ext_everywhere(self.ext);
+                                app.ext_in_workspace(self.ext);
                             }
                         } else {
                             app.set_chart_style(self.style.clone());
@@ -711,7 +733,7 @@ mod tests {
     }
 
     /// A saved chart template applies from anywhere on its row, not just
-    /// its name; the star makes it the default, the bin deletes it.
+    /// its name; the bin deletes it.
     #[test]
     fn chart_template_rows_click_anywhere() {
         let mut d = Driver::new("chart-templates");
@@ -731,19 +753,14 @@ mod tests {
         d.frame(vec![]);
         let open = |d: &mut Driver| {
             let at = d
-                .text_rect(&trf!("Template  {}", ph::CARET_DOWN))
+                .text_rect(&trf!("Template  {}", ph::CARET_UP))
                 .expect("Template button")
                 .center();
             d.click(at);
             d.text_rect("Wide").expect("the saved template")
         };
-        // The star, left of the name.
-        let name = open(&mut d);
-        d.click(name.left_center() - vec2(18.0, 0.0));
-        assert!(d.app.store.templates("chart")[0].is_default);
-        assert_ne!(d.app.chart.style.kind, kind, "the star doesn't apply it");
         // Blank space at the row's middle applies it.
-        let name = d.text_rect("Wide").unwrap_or_else(|| open(&mut d));
+        let name = open(&mut d);
         d.click(name.right_center() + vec2(80.0, 0.0));
         assert_eq!(d.app.chart.style.kind, kind);
         // The bin at the row's end.
@@ -752,5 +769,59 @@ mod tests {
         d.move_to(bin);
         d.click(bin);
         assert!(d.app.store.templates("chart").is_empty());
+    }
+
+    /// Settings → Chart is the app's look: it leaves the charts open alone
+    /// unless "Apply to all charts" is on, and every new workspace starts
+    /// with it. The dialog changes the shown workspace only.
+    #[test]
+    fn the_app_look_and_one_workspaces() {
+        use crate::multi::Grid;
+        let mut d = Driver::new("app-look");
+        d.screen = vec2(1000.0, 640.0);
+        d.frame(vec![]);
+        let before = d.app.chart.style.kind;
+        let mut page = super::ChartSettings::app_wide(&d.app);
+        page.all = false;
+        page.style.kind = SeriesKind::LineBreak;
+        page.apply_app_wide(&mut d.app, false);
+        assert_eq!(d.app.chart.style.kind, before, "open charts keep theirs");
+        assert_eq!(d.app.app_chart_look().unwrap().kind, SeriesKind::LineBreak);
+
+        // A new workspace with two charts: both in the app's look.
+        d.app.new_workspace();
+        d.app.modal = None;
+        d.frame(vec![]);
+        assert_eq!(d.app.chart.style.kind, SeriesKind::LineBreak, "a new workspace");
+        d.app.set_grid(Grid::TwoCols);
+        d.frame(vec![]);
+
+        // The dialog, for all charts in this workspace: the other workspace
+        // and the app's look stay as they were.
+        let mut dialog = super::ChartSettings::new(&d.app);
+        assert!(dialog.all, "on until turned off");
+        dialog.style.kind = SeriesKind::Area;
+        d.app.modal = Some(super::super::Modal::ChartSettings(dialog));
+        d.frame(vec![]);
+        let ok = d.text_rect(tr("Ok")).unwrap().center();
+        d.click(ok);
+        let mut kinds = Vec::new();
+        d.app.each_chart(|a| kinds.push(a.chart.style.kind));
+        assert_eq!(kinds, vec![SeriesKind::Area; 2], "both charts here");
+        assert_eq!(d.app.app_chart_look().unwrap().kind, SeriesKind::LineBreak);
+        let first = d.app.ws.list[0].saved.as_ref().expect("saved");
+        assert_eq!(first.charts[0].style.kind, before, "the other workspace");
+
+        // "Apply to all charts" on the page: every chart, everywhere.
+        let mut page = super::ChartSettings::app_wide(&d.app);
+        assert_eq!(page.style.kind, SeriesKind::LineBreak, "the page shows the app's look");
+        page.all = true;
+        page.style.kind = SeriesKind::Bars;
+        page.apply_app_wide(&mut d.app, false);
+        let mut kinds = Vec::new();
+        d.app.each_chart(|a| kinds.push(a.chart.style.kind));
+        assert_eq!(kinds, vec![SeriesKind::Bars; 2]);
+        let first = d.app.ws.list[0].saved.as_ref().expect("saved");
+        assert_eq!(first.charts[0].style.kind, SeriesKind::Bars);
     }
 }

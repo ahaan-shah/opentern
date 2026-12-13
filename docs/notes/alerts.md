@@ -19,10 +19,18 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   `OPENTERN_HEADLESS` is set.
 - UI: Create/Edit alert dialog (Alt+A, top-bar Alert, the widget's +), Alerts widget
   (state, pause/restart, edit, delete on hover); its clock button swaps the list for the History of what fired (`Alerts::history`, bin clears it). There is no Alerts log tab any more: an arrangement saved with it opens with no tab (`shell::known_tab`).
-- The dialog's Watch is two lists, as on TradingView: the symbol's price, each
-  indicator or each line (`AlertForm::groups`), then, when the group has more than one,
-  which plot or alert (`Source::item`). Plots kept off the chart (`PlotSpec::visible`
-  false: `display.none`, data window only) aren't offered (the maintainer, Nov 2026).
+- The dialog (redesigned 13 Dec 2026 from the maintainer's mock): an alarm in the
+  title (`dialogs::frame_icon`), then two columns: Symbol (with its logo, or a list
+  icon for a watchlist) | Watch; When it's | Value (the quote currency, or "%", at the
+  field's end: `suffixed_field`); Trigger | Expires (a menu: Never, 1, 7, 30, 90, 365
+  days, plus an edited alert's own); the message with no heading; Notify me; then a
+  hairline and the buttons (`dialogs::footer_rule`). Watch is one list
+  (`AlertForm::watch_entries`): Price, then each indicator's plots and alerts
+  ("BB · Upper"; just the name when it has one), then each line (`AlertForm::groups`,
+  `Source::item`). The price's level or its change in % is picked under When it's, as
+  on TradingView: the operators, a rule, then Moving up / down / up or down. Plots kept
+  off the chart (`PlotSpec::visible` false: `display.none`, data window only) aren't
+  offered (the maintainer, Nov 2026).
 - **Gotcha (hover flicker):** a row that shows buttons on hover must test
   `ui.rect_contains_pointer(rect)`, not `resp.hovered()`: the button takes the
   hover, the row hides it, and it flickers every frame.
@@ -141,9 +149,11 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   (`Ibkr::outside_rth`), Alpaca everything (`Alpaca::extended`); cached
   as `<id>#ext`; `Chart::ext` (saved), shading in `draw_ext_hours`. Still
   `ext`. Chart settings → Symbol → Session (the maintainer, 30 Nov 2026:
-  "a universal EXT"): `App::set_ext`, and with Apply to all charts
-  `App::ext_everywhere` (every chart and the saved ones in other
-  workspaces; the modal on Ok, the Settings page at once). With EXT off, Alpaca's bars and trades and IBKR's live snapshots
+  "a universal EXT"): the dialog sets this chart's (`App::set_ext`), or
+  with "Apply to all charts in current workspace" its workspace's
+  (`ext_in_workspace`, on Ok). Settings → Chart sets it for new charts
+  (`new_chart_ext`), and with Apply to all charts every chart and the
+  saved ones in other workspaces (`App::ext_everywhere`, at once). With EXT off, Alpaca's bars and trades and IBKR's live snapshots
   are cut to the regular session (`calendar::us_regular`), and Alpaca's
   1h/4h are built from 30 minutes so they start at 09:30 (its own start on
   the clock hour). `IBKR:` stocks are `Market::Us` (sessions, holidays,
@@ -189,7 +199,7 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   `pct`% from the close `bars` bars of the alert's interval back (1 bar of
   1D = today's change). `Condition::op()` and `move_values` turn it into a
   (value, level) pair for `Watch::feed`, so every trigger option works. The
-  dialog offers it under the price ("Level" / "Change in %"), with its own
+  dialog offers it under When it's for the price (Moving up / down), with its own
   interval picker (`MOVE_INTERVALS`). On the chart it's answered from the
   raw closes (`Chart::raw_closes`: not Heikin Ashi or Renko bricks).
 - `Alert::list` (`ListTarget`: the list's name and its symbols, at most

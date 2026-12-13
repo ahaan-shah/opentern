@@ -2,10 +2,11 @@
 //! script's alert, or a drawn line), how often it fires, when it expires,
 //! the message, and where it's sent.
 
-use super::{Done, frame};
+use super::{Done, footer_rule, frame_icon};
 use crate::alerts::{TELEGRAM_CHAT, TELEGRAM_TOKEN, line_condition, now_ms};
 use crate::app::App;
 use crate::i18n::{nt, tr, trf, trl, trm};
+use crate::icons::ph;
 use crate::sound::{Repeat, Tone};
 use crate::theme::Theme;
 use egui::{Ui, vec2};
@@ -284,6 +285,66 @@ fn same_source(a: &Condition, b: &Condition) -> bool {
     }
 }
 
+/// The expiry choices, in days.
+const EXPIRY_DAYS: [u32; 5] = [1, 7, 30, 90, 365];
+
+fn expiry_name(days: Option<u32>) -> String {
+    match days {
+        None => tr("Never").to_string(),
+        Some(1) => tr("1 day").to_string(),
+        Some(n) => trf!("{} days", n),
+    }
+}
+
+/// A price to show in its field, its thousands grouped ("48,500.67").
+fn grouped_text(v: f64) -> String {
+    let s = number_text(v);
+    let (sign, rest) = s.strip_prefix('-').map_or(("", s.as_str()), |r| ("-", r));
+    let (int, frac) = rest.split_once('.').map_or((rest, None), |(i, f)| (i, Some(f)));
+    let mut out = String::new();
+    for (i, c) in int.chars().enumerate() {
+        if i > 0 && (int.len() - i) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    match frac {
+        Some(f) => format!("{sign}{out}.{f}"),
+        None => format!("{sign}{out}"),
+    }
+}
+
+/// A text field with a unit at its right end (the quote currency, "%"),
+/// set off by a hairline.
+fn suffixed_field(ui: &mut Ui, t: &Theme, text: &mut String, hint: &str, width: f32, suffix: &str) -> egui::Response {
+    let font = crate::theme::medium(12.0);
+    let galley = ui.painter().layout_no_wrap(suffix.to_string(), font, t.text3);
+    let unit_w = if suffix.is_empty() { 0.0 } else { galley.size().x + 24.0 };
+    let r = ui.add(
+        egui::TextEdit::singleline(text)
+            .margin(egui::Margin {
+                left: 12,
+                right: (12.0 + unit_w) as i8,
+                top: 8,
+                bottom: 8,
+            })
+            .desired_width(width)
+            .hint_text(hint),
+    );
+    if unit_w > 0.0 {
+        let x = r.rect.right() - unit_w;
+        let p = ui.painter();
+        p.vline(
+            x,
+            (r.rect.top() + 1.0)..=(r.rect.bottom() - 1.0),
+            egui::Stroke::new(1.0, t.border),
+        );
+        let c = egui::pos2(x + unit_w / 2.0, r.rect.center().y);
+        p.galley(c - galley.size() / 2.0, galley, t.text3);
+    }
+    r
+}
+
 /// A price as typed: no trailing zeros ("164.595", "68270.49").
 fn number_text(v: f64) -> String {
     if !v.is_finite() {
@@ -312,8 +373,8 @@ impl AlertForm {
         let mut done = Done::Keep;
         let title = if editing { tr("Edit alert") } else { tr("Create alert") };
         // Room for the buttons; the form scrolls on short windows.
-        let max_h = (ui.ctx().content_rect().height() - 190.0).max(200.0);
-        let close = frame(ui, t, title, 500.0, |ui| {
+        let max_h = (ui.ctx().content_rect().height() - 210.0).max(200.0);
+        let close = frame_icon(ui, t, Some(ph::ALARM), title, 520.0, |ui| {
             egui::ScrollArea::vertical()
                 .auto_shrink([false, true])
                 .max_height(max_h)
@@ -326,349 +387,435 @@ impl AlertForm {
         done
     }
 
-    fn form(&mut self, ui: &mut Ui, app: &mut App, t: &Theme) {
-        {
-            use crate::widgets::{field, pair, stacked};
-            let full = ui.available_width();
-            // This symbol, or every symbol in a watchlist.
-            if !self.lists.is_empty() {
-                let ticker = self.symbol.rsplit(':').next().unwrap_or(&self.symbol).to_string();
-                let name = |l: Option<usize>, lists: &[(String, usize)]| match l {
-                    None => ticker.clone(),
-                    Some(k) => trf!("Every symbol in {}", lists[k].0),
+    /// The symbol shown with its logo: the chart's, or the edited alert's.
+    fn shown_symbol(&self, app: &App) -> opentern_core::Symbol {
+        if self.symbol == app.chart.symbol.id {
+            app.chart.symbol.clone()
+        } else {
+            self.alert
+                .sym
+                .clone()
+                .filter(|s| s.id == self.symbol)
+                .unwrap_or_else(|| opentern_core::Symbol::bare(&self.symbol))
+        }
+    }
+
+    /// What the Watch menu offers: the price (its level or its change in
+    /// %, picked under "When it's"), then each indicator's plots and
+    /// alerts, then each line. Each entry is a source and its label.
+    fn watch_entries(&self, listed: bool) -> Vec<(usize, String)> {
+        let offered = |k: usize| !listed || self.sources[k].anywhere;
+        let mut out = Vec::new();
+        for g in 0..self.groups.len() {
+            let items: Vec<usize> = (0..self.sources.len())
+                .filter(|&k| self.sources[k].group == g && offered(k))
+                .collect();
+            if g == 0 {
+                if let Some(&k) = items.first() {
+                    out.push((k, tr("Price").to_string()));
+                }
+                continue;
+            }
+            for &k in &items {
+                let label = if items.len() == 1 || self.sources[k].item.is_empty() {
+                    self.groups[g].clone()
+                } else {
+                    format!("{} · {}", self.groups[g], self.sources[k].item)
                 };
-                stacked(ui, t, tr("Symbol"), full, |ui| {
-                    crate::widgets::combo("alert-symbol")
-                        .width(full)
-                        .selected_text(name(self.list, &self.lists))
-                        .show_ui(ui, |ui| {
-                            crate::widgets::option_value(ui, &mut self.list, None, name(None, &self.lists));
-                            for k in 0..self.lists.len() {
-                                crate::widgets::option_value(ui, &mut self.list, Some(k), name(Some(k), &self.lists));
+                out.push((k, label));
+            }
+        }
+        out
+    }
+
+    fn form(&mut self, ui: &mut Ui, app: &mut App, t: &Theme) {
+        use crate::widgets::{field, pair, stacked};
+        let full = ui.available_width();
+        let listed = self.list.is_some();
+        // This symbol or every symbol in a watchlist, and what to watch.
+        {
+            let sym = self.shown_symbol(app);
+            let ticker = sym.ticker().to_string();
+            let entries = self.watch_entries(listed);
+            let lists = &self.lists;
+            let list = &mut self.list;
+            let name = |l: Option<usize>| match l {
+                None => ticker.clone(),
+                Some(k) => trf!("Every symbol in {}", lists[k].0),
+            };
+            let sel = &mut self.sel;
+            let sources = &self.sources;
+            let mut symbol_half = |ui: &mut Ui, w: f32| {
+                // Room on the left for the logo (or a list's icon).
+                let r = crate::widgets::combo("alert-symbol")
+                    .width(w)
+                    .selected_text(format!("       {}", name(*list)))
+                    .show_ui(ui, |ui| {
+                        crate::widgets::option_value(ui, list, None, name(None));
+                        for k in 0..lists.len() {
+                            crate::widgets::option_value(ui, list, Some(k), name(Some(k)));
+                        }
+                    })
+                    .response;
+                let c = egui::pos2(r.rect.left() + 20.0, r.rect.center().y);
+                if list.is_some() {
+                    ui.painter().text(
+                        c,
+                        egui::Align2::CENTER_CENTER,
+                        ph::LIST_BULLETS,
+                        crate::theme::regular(16.0),
+                        t.text2,
+                    );
+                } else {
+                    app.logos.paint(ui.painter(), t, &sym, c, 9.0);
+                }
+            };
+            let mut watch_half = |ui: &mut Ui, w: f32| {
+                let group = sources[*sel].group;
+                let icon = |k: usize| match sources[k].cond {
+                    Condition::Price { .. } | Condition::Move { .. } => ph::CHART_LINE,
+                    Condition::Line { .. } => ph::LINE_SEGMENT,
+                    Condition::Plot { .. } | Condition::Script { .. } => ph::FUNCTION,
+                };
+                let shown = entries
+                    .iter()
+                    .find(|(k, _)| *k == *sel || (group == 0 && sources[*k].group == 0))
+                    .map(|(k, l)| format!("{}  {l}", icon(*k)))
+                    .unwrap_or_default();
+                let mut pick = None;
+                crate::widgets::combo("alert-source")
+                    .width(w)
+                    .selected_text(shown)
+                    .show_ui(ui, |ui| {
+                        for (k, label) in &entries {
+                            let on = *k == *sel || (group == 0 && sources[*k].group == 0);
+                            if crate::widgets::option(ui, on, format!("{}  {label}", icon(*k))).clicked() && !on {
+                                pick = Some(*k);
                             }
-                        });
-                    if let Some(k) = self.list
-                        && self.lists[k].1 > MAX_LIST
-                    {
-                        ui.label(
-                            egui::RichText::new(trf!("Watches the first {MAX_LIST} symbols."))
-                                .color(t.text3)
-                                .size(11.5),
-                        );
+                        }
+                    });
+                if let Some(k) = pick {
+                    *sel = k;
+                }
+            };
+            pair(ui, t, (tr("Symbol"), &mut symbol_half), (tr("Watch"), &mut watch_half));
+            if let Some(k) = self.list
+                && self.lists[k].1 > MAX_LIST
+            {
+                ui.label(
+                    egui::RichText::new(trf!("Watches the first {MAX_LIST} symbols."))
+                        .color(t.text3)
+                        .size(11.5),
+                );
+            }
+        }
+        // A watchlist takes only what works on any symbol.
+        let listed = self.list.is_some();
+        if listed {
+            if !self.sources[self.sel].anywhere {
+                self.sel = self.sources.iter().position(|s| s.anywhere).unwrap_or(0);
+            }
+            if self.alert.freq == Freq::Once {
+                self.alert.freq = Freq::OncePerBar;
+            }
+        }
+        ui.add_space(4.0);
+        let src = self.sources[self.sel].cond.clone();
+        let currency = match &src {
+            Condition::Price { .. } => self.shown_symbol(app).currency,
+            _ => String::new(),
+        };
+        let value_text = self.value_text.get_or_insert_with(|| grouped_text(self.value));
+        let value = &mut self.value;
+        let mut value_field = |ui: &mut Ui, w: f32| {
+            if suffixed_field(ui, t, value_text, tr("Price"), w, &currency).changed()
+                && let Ok(v) = value_text.trim().replace(',', "").parse::<f64>()
+            {
+                *value = v;
+            }
+        };
+        // The price's level (an operator) or its change in % (a
+        // direction) are one menu, as on TradingView.
+        let level = self
+            .sources
+            .iter()
+            .position(|s| s.group == 0 && matches!(s.cond, Condition::Price { .. }))
+            .filter(|_| !listed);
+        let moves = self
+            .sources
+            .iter()
+            .position(|s| matches!(s.cond, Condition::Move { .. }));
+        let (op, dir, sel) = (&mut self.op, &mut self.dir, &mut self.sel);
+        let on_price = matches!(src, Condition::Price { .. } | Condition::Move { .. });
+        let mut op_field = |ui: &mut Ui, w: f32| {
+            let moving = matches!(src, Condition::Move { .. });
+            let shown = if moving { tr(dir.name()) } else { tr(op.name()) };
+            crate::widgets::combo("alert-op")
+                .width(w)
+                .selected_text(shown)
+                .show_ui(ui, |ui| {
+                    if !on_price || level.is_some() {
+                        for o in Op::ALL {
+                            if crate::widgets::option(ui, !moving && *op == o, tr(o.name())).clicked() {
+                                *op = o;
+                                if let Some(k) = level.filter(|_| on_price) {
+                                    *sel = k;
+                                }
+                            }
+                        }
+                    }
+                    if on_price && let Some(k) = moves {
+                        if level.is_some() {
+                            crate::widgets::menu_rule(ui, t);
+                        }
+                        for d in Dir::ALL {
+                            if crate::widgets::option(ui, moving && *dir == d, tr(d.name())).clicked() {
+                                *dir = d;
+                                *sel = k;
+                            }
+                        }
                     }
                 });
-                // A watchlist takes only what works on any symbol.
-                if self.list.is_some() {
-                    if !self.sources[self.sel].anywhere {
-                        self.sel = self.sources.iter().position(|s| s.anywhere).unwrap_or(0);
-                    }
-                    if self.alert.freq == Freq::Once {
-                        self.alert.freq = Freq::OncePerBar;
-                    }
-                }
-            }
-            let listed = self.list.is_some();
-            let has_lists = !self.lists.is_empty();
-            // The price, an indicator or a line; then, for an indicator,
-            // which of its plots or alerts.
-            stacked(ui, t, tr("Watch"), full, |ui| {
-                let (groups, sources) = (&self.groups, &self.sources);
-                let offered = |k: &usize| !listed || sources[*k].anywhere;
-                // The symbol is picked above: the first group is its price.
-                let label = |g: usize| match g {
-                    0 if has_lists => tr("Price").to_string(),
-                    g => groups[g].clone(),
-                };
-                let mut group = sources[self.sel].group;
-                crate::widgets::combo("alert-source")
-                    .width(full)
-                    .selected_text(label(group))
-                    .show_ui(ui, |ui| {
-                        for k in 0..groups.len() {
-                            if (0..sources.len()).any(|i| sources[i].group == k && offered(&i)) {
-                                crate::widgets::option_value(ui, &mut group, k, label(k));
-                            }
-                        }
-                    });
-                if group != sources[self.sel].group {
-                    self.sel = (0..sources.len())
-                        .find(|k| sources[*k].group == group && offered(k))
-                        .unwrap_or(0);
-                }
-                let items: Vec<usize> = (0..sources.len())
-                    .filter(|k| sources[*k].group == group && offered(k))
-                    .collect();
-                if items.len() > 1 {
-                    ui.add_space(6.0);
-                    crate::widgets::combo("alert-item")
-                        .width(full)
-                        .selected_text(sources[self.sel].item.as_str())
-                        .show_ui(ui, |ui| {
-                            for k in items {
-                                crate::widgets::option_value(ui, &mut self.sel, k, sources[k].item.as_str());
-                            }
+        };
+        match &src {
+            Condition::Price { .. } => pair(ui, t, (tr("When it's"), &mut op_field), (tr("Value"), &mut value_field)),
+            Condition::Plot { .. } => {
+                pair(
+                    ui,
+                    t,
+                    (tr("When it's"), &mut op_field),
+                    (tr("Compared with"), &mut |ui: &mut Ui, _w: f32| {
+                        ui.horizontal(|ui| {
+                            ui.set_min_height(32.0);
+                            crate::widgets::radio(ui, &mut self.vs_price, true, tr("Price"));
+                            crate::widgets::radio(ui, &mut self.vs_price, false, tr("A value"));
                         });
-                }
-            });
-            let src = self.sources[self.sel].cond.clone();
-            let value_text = self.value_text.get_or_insert_with(|| number_text(self.value));
-            let value = &mut self.value;
-            let mut value_field = |ui: &mut Ui, w: f32| {
-                let r = ui.add(field(value_text).desired_width(w).hint_text(tr("Price")));
-                if r.changed()
-                    && let Ok(v) = value_text.trim().replace(',', "").parse::<f64>()
-                {
-                    *value = v;
-                }
-            };
-            let op = &mut self.op;
-            let mut op_field = |ui: &mut Ui, w: f32| {
-                crate::widgets::combo("alert-op")
-                    .width(w)
-                    .selected_text(tr(op.name()))
-                    .show_ui(ui, |ui| {
-                        for o in Op::ALL {
-                            crate::widgets::option_value(ui, op, o, tr(o.name()));
-                        }
-                    });
-            };
-            match &src {
-                Condition::Price { .. } => {
-                    pair(ui, t, (tr("When it's"), &mut op_field), (tr("Value"), &mut value_field))
-                }
-                Condition::Plot { .. } => {
-                    pair(
-                        ui,
-                        t,
-                        (tr("When it's"), &mut op_field),
-                        (tr("Compared with"), &mut |ui: &mut Ui, _w: f32| {
-                            ui.horizontal(|ui| {
-                                ui.set_min_height(32.0);
-                                crate::widgets::radio(ui, &mut self.vs_price, true, tr("Price"));
-                                crate::widgets::radio(ui, &mut self.vs_price, false, tr("A value"));
-                            });
-                        }),
-                    );
-                    if !self.vs_price {
-                        stacked(ui, t, tr("Value"), full, |ui| value_field(ui, full));
-                    }
-                }
-                Condition::Line { .. } => {
-                    stacked(ui, t, tr("When the price is"), full, |ui| op_field(ui, full));
-                }
-                Condition::Script { .. } => {}
-                Condition::Move { .. } => {
-                    let dir = &mut self.dir;
-                    let pct_text = self.pct_text.get_or_insert_with(|| number_text(self.pct));
-                    let pct = &mut self.pct;
-                    pair(
-                        ui,
-                        t,
-                        (tr("When it's"), &mut |ui: &mut Ui, w: f32| {
-                            crate::widgets::combo("alert-dir")
-                                .width(w)
-                                .selected_text(tr(dir.name()))
-                                .show_ui(ui, |ui| {
-                                    for d in Dir::ALL {
-                                        crate::widgets::option_value(ui, dir, d, tr(d.name()));
-                                    }
-                                });
-                        }),
-                        (tr("By %"), &mut |ui: &mut Ui, w: f32| {
-                            let r = ui.add(field(pct_text).desired_width(w).hint_text("5"));
-                            if r.changed() {
-                                *pct = pct_text
-                                    .trim()
-                                    .trim_end_matches('%')
-                                    .replace(',', ".")
-                                    .parse::<f64>()
-                                    .unwrap_or(f64::NAN);
-                            }
-                        }),
-                    );
-                    let bars = &mut self.bars;
-                    let tf = &mut self.alert.tf;
-                    pair(
-                        ui,
-                        t,
-                        (tr("Within (bars)"), &mut |ui: &mut Ui, _w: f32| {
-                            crate::widgets::number(ui, egui::Id::new("alert-bars"), bars, 1.0, 1.0, 500.0, 0);
-                        }),
-                        (tr("Of"), &mut |ui: &mut Ui, w: f32| {
-                            let mut choices: Vec<String> = MOVE_INTERVALS.iter().map(|s| s.to_string()).collect();
-                            if !choices.contains(tf) {
-                                choices.insert(0, tf.clone());
-                            }
-                            crate::widgets::combo("alert-move-tf")
-                                .width(w)
-                                .selected_text(tf.as_str())
-                                .show_ui(ui, |ui| {
-                                    for c in choices {
-                                        crate::widgets::option_value(ui, tf, c.clone(), c.as_str());
-                                    }
-                                });
-                        }),
-                    );
+                    }),
+                );
+                if !self.vs_price {
+                    ui.add_space(4.0);
+                    stacked(ui, t, tr("Value"), full, |ui| value_field(ui, full));
                 }
             }
-            let freq = &mut self.alert.freq;
-            let (expire, days) = (&mut self.expire, &mut self.expire_days);
-            pair(
-                ui,
-                t,
-                (tr("Trigger"), &mut |ui: &mut Ui, w: f32| {
-                    crate::widgets::combo("alert-freq")
-                        .width(w)
-                        .selected_text(tr(freq.name()))
-                        .show_ui(ui, |ui| {
-                            for f in Freq::ALL {
-                                // A watchlist alert fires per symbol: never just once.
-                                if listed && f == Freq::Once {
-                                    continue;
+            Condition::Line { .. } => {
+                stacked(ui, t, tr("When the price is"), full, |ui| op_field(ui, full));
+            }
+            Condition::Script { .. } => {}
+            Condition::Move { .. } => {
+                let pct_text = self.pct_text.get_or_insert_with(|| number_text(self.pct));
+                let pct = &mut self.pct;
+                pair(
+                    ui,
+                    t,
+                    (tr("When it's"), &mut op_field),
+                    (tr("Value"), &mut |ui: &mut Ui, w: f32| {
+                        if suffixed_field(ui, t, pct_text, "5", w, "%").changed() {
+                            *pct = pct_text
+                                .trim()
+                                .trim_end_matches('%')
+                                .replace(',', ".")
+                                .parse::<f64>()
+                                .unwrap_or(f64::NAN);
+                        }
+                    }),
+                );
+                ui.add_space(4.0);
+                let bars = &mut self.bars;
+                let tf = &mut self.alert.tf;
+                pair(
+                    ui,
+                    t,
+                    (tr("Within (bars)"), &mut |ui: &mut Ui, _w: f32| {
+                        crate::widgets::number(ui, egui::Id::new("alert-bars"), bars, 1.0, 1.0, 500.0, 0);
+                    }),
+                    (tr("Of"), &mut |ui: &mut Ui, w: f32| {
+                        let mut choices: Vec<String> = MOVE_INTERVALS.iter().map(|s| s.to_string()).collect();
+                        if !choices.contains(tf) {
+                            choices.insert(0, tf.clone());
+                        }
+                        crate::widgets::combo("alert-move-tf")
+                            .width(w)
+                            .selected_text(tf.as_str())
+                            .show_ui(ui, |ui| {
+                                for c in choices {
+                                    crate::widgets::option_value(ui, tf, c.clone(), c.as_str());
                                 }
-                                crate::widgets::option_value(ui, freq, f, tr(f.name()));
+                            });
+                    }),
+                );
+            }
+        }
+        ui.add_space(4.0);
+        let freq = &mut self.alert.freq;
+        let (expire, days) = (&mut self.expire, &mut self.expire_days);
+        pair(
+            ui,
+            t,
+            (tr("Trigger"), &mut |ui: &mut Ui, w: f32| {
+                crate::widgets::combo("alert-freq")
+                    .width(w)
+                    .selected_text(tr(freq.name()))
+                    .show_ui(ui, |ui| {
+                        for f in Freq::ALL {
+                            // A watchlist alert fires per symbol: never just once.
+                            if listed && f == Freq::Once {
+                                continue;
                             }
-                        });
-                }),
-                (tr("Expires"), &mut |ui: &mut Ui, _w: f32| {
-                    ui.horizontal(|ui| {
-                        ui.set_min_height(32.0);
-                        crate::widgets::checkbox(ui, expire, if *expire { tr("After") } else { tr("Never") });
-                        if *expire {
-                            ui.add_sized([96.0, 32.0], egui::DragValue::new(days).range(1..=365).suffix(" days"));
+                            crate::widgets::option_value(ui, freq, f, tr(f.name()));
                         }
                     });
-                }),
-            );
-            crate::widgets::form_rule(ui, t);
-            stacked(ui, t, tr("Message"), full, |ui| {
+            }),
+            (tr("Expires"), &mut |ui: &mut Ui, w: f32| {
+                let mut choice = expire.then_some(*days);
+                let mut offered: Vec<u32> = EXPIRY_DAYS.to_vec();
+                if let Some(d) = choice
+                    && !offered.contains(&d)
+                {
+                    offered.push(d);
+                    offered.sort_unstable();
+                }
+                crate::widgets::combo("alert-expires")
+                    .width(w)
+                    .selected_text(expiry_name(choice))
+                    .show_ui(ui, |ui| {
+                        crate::widgets::option_value(ui, &mut choice, None, expiry_name(None));
+                        for d in offered {
+                            crate::widgets::option_value(ui, &mut choice, Some(d), expiry_name(Some(d)));
+                        }
+                    });
+                *expire = choice.is_some();
+                if let Some(d) = choice {
+                    *days = d;
+                }
+            }),
+        );
+        ui.add_space(10.0);
+        ui.add(
+            crate::widgets::area(&mut self.alert.message)
+                .hint_text(tr("Something to remember"))
+                .desired_rows(1)
+                .desired_width(full),
+        );
+        crate::widgets::form_rule(ui, t);
+        crate::widgets::field_label(ui, t, tr("Notify me"));
+        let webhook_on = self.webhook_on.get_or_insert(!self.alert.webhook.trim().is_empty());
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
+            crate::widgets::chip(ui, t, &mut self.alert.notify, ph::BELL, tr("Notification"));
+            crate::widgets::chip(ui, t, &mut self.alert.sound, ph::SPEAKER_HIGH, tr("Sound"));
+            crate::widgets::chip(ui, t, webhook_on, ph::WEBHOOKS_LOGO, tr("Webhook"));
+            crate::widgets::chip(ui, t, &mut self.alert.telegram, ph::TELEGRAM_LOGO, tr("Telegram"));
+            crate::widgets::chip(ui, t, &mut self.alert.email, ph::ENVELOPE_SIMPLE, tr("Email"));
+        });
+        if !*webhook_on {
+            self.alert.webhook.clear();
+        } else {
+            ui.add_space(4.0);
+            stacked(ui, t, tr("Webhook URL"), full, |ui| {
                 ui.add(
-                    crate::widgets::area(&mut self.alert.message)
-                        .hint_text(tr("Something to remember"))
-                        .desired_rows(2)
+                    field(&mut self.alert.webhook)
+                        .hint_text(tr("https://…"))
                         .desired_width(full),
                 );
             });
-            crate::widgets::form_rule(ui, t);
-            crate::widgets::field_label(ui, t, tr("Notify me"));
-            let webhook_on = self.webhook_on.get_or_insert(!self.alert.webhook.trim().is_empty());
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
-                use crate::icons::ph;
-                crate::widgets::chip(ui, t, &mut self.alert.notify, ph::BELL, tr("Notification"));
-                crate::widgets::chip(ui, t, &mut self.alert.sound, ph::SPEAKER_HIGH, tr("Sound"));
-                crate::widgets::chip(ui, t, webhook_on, ph::WEBHOOKS_LOGO, tr("Webhook"));
-                crate::widgets::chip(ui, t, &mut self.alert.telegram, ph::TELEGRAM_LOGO, tr("Telegram"));
-                crate::widgets::chip(ui, t, &mut self.alert.email, ph::ENVELOPE_SIMPLE, tr("Email"));
+        }
+        let quiet = |ui: &mut Ui, text: &str| {
+            ui.label(egui::RichText::new(text).color(t.text3).size(11.5));
+        };
+        if self.alert.telegram && !self.telegram_ready {
+            quiet(ui, tr("Set up Telegram in Settings → Notifications."));
+        }
+        if self.alert.email && !self.email_ready {
+            quiet(ui, tr("Set up email in Settings → Notifications."));
+        }
+        if self.alert.sound {
+            // Its own tone and repeat, or Settings' ("Default").
+            let defaults = crate::sound::defaults(&app.store);
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                let gap = 8.0;
+                ui.spacing_mut().item_spacing.x = gap;
+                let play_w = 36.0;
+                let w = ((full - play_w - gap * 2.0) / 2.0).floor();
+                let mut tone = self.alert.tone.as_deref().and_then(Tone::from_key);
+                let default_tone = trf!("Default ({})", tr(defaults.tone.name()));
+                crate::widgets::combo("alert-tone")
+                    .width(w)
+                    .selected_text(tone.map_or(default_tone.clone(), |x| tr(x.name()).to_string()))
+                    .show_ui(ui, |ui| {
+                        crate::widgets::option_value(ui, &mut tone, None, default_tone.as_str());
+                        for x in Tone::ALL {
+                            crate::widgets::option_value(ui, &mut tone, Some(x), tr(x.name()));
+                        }
+                    });
+                let mut repeat = self.alert.repeat.map(Repeat::from_code);
+                let default_repeat = trf!("Default ({})", defaults.repeat.label());
+                crate::widgets::combo("alert-repeat")
+                    .width(w)
+                    .selected_text(repeat.map_or(default_repeat.clone(), |r| r.label()))
+                    .show_ui(ui, |ui| {
+                        crate::widgets::option_value(ui, &mut repeat, None, default_repeat.as_str());
+                        for r in Repeat::ALL {
+                            crate::widgets::option_value(ui, &mut repeat, Some(r), r.label());
+                        }
+                    });
+                let spec = crate::sound::Spec {
+                    tone: tone.unwrap_or(defaults.tone),
+                    ..defaults
+                };
+                if crate::widgets::button(ui, crate::widgets::Kind::Secondary, true, Some(ph::PLAY), "")
+                    .on_hover_text(tr("Play"))
+                    .clicked()
+                {
+                    crate::sound::preview(spec);
+                }
+                let new_tone = tone.map(|x| x.key().to_string());
+                if new_tone != self.alert.tone && tone.is_some() {
+                    crate::sound::preview(spec);
+                }
+                self.alert.tone = new_tone;
+                self.alert.repeat = repeat.map(Repeat::code);
             });
-            if !*webhook_on {
-                self.alert.webhook.clear();
-            } else {
-                ui.add_space(4.0);
-                stacked(ui, t, tr("Webhook URL"), full, |ui| {
-                    ui.add(
-                        field(&mut self.alert.webhook)
-                            .hint_text(tr("https://…"))
-                            .desired_width(full),
-                    );
-                });
-            }
-            let quiet = |ui: &mut Ui, text: &str| {
-                ui.label(egui::RichText::new(text).color(t.text3).size(11.5));
-            };
-            if self.alert.telegram && !self.telegram_ready {
-                quiet(ui, tr("Set up Telegram in Settings → Notifications."));
-            }
-            if self.alert.email && !self.email_ready {
-                quiet(ui, tr("Set up email in Settings → Notifications."));
-            }
-            if self.alert.sound {
-                // Its own tone and repeat, or Settings' ("Default").
-                let defaults = crate::sound::defaults(&app.store);
-                ui.add_space(4.0);
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 8.0;
-                    let mut tone = self.alert.tone.as_deref().and_then(Tone::from_key);
-                    let default_tone = trf!("Default ({})", tr(defaults.tone.name()));
-                    crate::widgets::combo("alert-tone")
-                        .width(180.0)
-                        .selected_text(tone.map_or(default_tone.clone(), |x| tr(x.name()).to_string()))
-                        .show_ui(ui, |ui| {
-                            crate::widgets::option_value(ui, &mut tone, None, default_tone.as_str());
-                            for x in Tone::ALL {
-                                crate::widgets::option_value(ui, &mut tone, Some(x), tr(x.name()));
-                            }
-                        });
-                    let mut repeat = self.alert.repeat.map(Repeat::from_code);
-                    let default_repeat = trf!("Default ({})", defaults.repeat.label());
-                    crate::widgets::combo("alert-repeat")
-                        .width(180.0)
-                        .selected_text(repeat.map_or(default_repeat.clone(), |r| r.label()))
-                        .show_ui(ui, |ui| {
-                            crate::widgets::option_value(ui, &mut repeat, None, default_repeat.as_str());
-                            for r in Repeat::ALL {
-                                crate::widgets::option_value(ui, &mut repeat, Some(r), r.label());
-                            }
-                        });
-                    let spec = crate::sound::Spec {
-                        tone: tone.unwrap_or(defaults.tone),
-                        ..defaults
-                    };
-                    if crate::widgets::tool_button(ui, t, crate::icons::ph::PLAY, tr("Play"), false, 30.0).clicked() {
-                        crate::sound::preview(spec);
-                    }
-                    let new_tone = tone.map(|x| x.key().to_string());
-                    if new_tone != self.alert.tone && tone.is_some() {
-                        crate::sound::preview(spec);
-                    }
-                    self.alert.tone = new_tone;
-                    self.alert.repeat = repeat.map(Repeat::code);
-                });
-            }
         }
     }
 
     fn buttons(&mut self, ui: &mut Ui, app: &mut App, editing: bool, done: &mut Done) {
         let t = app.t();
         let src = self.sources[self.sel].cond.clone();
-        {
-            if !self.error.is_empty() {
-                ui.add_space(4.0);
-                ui.label(egui::RichText::new(trm(&self.error)).color(t.neg));
+        if !self.error.is_empty() {
+            ui.add_space(8.0);
+            ui.label(egui::RichText::new(trm(&self.error)).color(t.neg));
+        }
+        footer_rule(ui, &t);
+        ui.horizontal(|ui| {
+            if editing && crate::widgets::button(ui, crate::widgets::Kind::Danger, true, None, tr("Delete")).clicked() {
+                app.delete_alert(self.alert.id);
+                *done = Done::Close;
             }
-            ui.add_space(10.0);
-            ui.horizontal(|ui| {
-                if editing
-                    && crate::widgets::button(ui, crate::widgets::Kind::Danger, true, None, tr("Delete")).clicked()
-                {
-                    app.delete_alert(self.alert.id);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let label = if editing { tr("Save") } else { tr("Create") };
+                if crate::widgets::primary(ui, &format!("  {label}  ")).clicked() {
+                    match self.build(&src, app) {
+                        Ok(a) => {
+                            if self.alert.telegram && !self.telegram_ready {
+                                self.error = nt!("Set up Telegram in Settings → Notifications first.").into();
+                                return;
+                            }
+                            if self.alert.email && !self.email_ready {
+                                self.error = nt!("Set up email in Settings → Notifications first.").into();
+                                return;
+                            }
+                            app.save_alert(a);
+                            *done = Done::Close;
+                        }
+                        Err(e) => self.error = e,
+                    }
+                }
+                if crate::widgets::secondary(ui, tr("Cancel")).clicked() {
                     *done = Done::Close;
                 }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let label = if editing { tr("Save") } else { tr("Create") };
-                    if crate::widgets::primary(ui, &format!("  {label}  ")).clicked() {
-                        match self.build(&src, app) {
-                            Ok(a) => {
-                                if self.alert.telegram && !self.telegram_ready {
-                                    self.error = nt!("Set up Telegram in Settings → Notifications first.").into();
-                                    return;
-                                }
-                                if self.alert.email && !self.email_ready {
-                                    self.error = nt!("Set up email in Settings → Notifications first.").into();
-                                    return;
-                                }
-                                app.save_alert(a);
-                                *done = Done::Close;
-                            }
-                            Err(e) => self.error = e,
-                        }
-                    }
-                    if crate::widgets::secondary(ui, tr("Cancel")).clicked() {
-                        *done = Done::Close;
-                    }
-                });
             });
-        }
+        });
     }
 
     fn build(&self, src: &Condition, app: &App) -> Result<Alert, String> {

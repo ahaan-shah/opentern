@@ -35,8 +35,27 @@ pub struct PriceMenu {
     pub pos: egui::Pos2,
 }
 
-/// Store key: the chart look new workspaces start with.
+/// Store key: the app's chart look (Settings → Chart), which new
+/// workspaces start with.
 const NEW_CHART_LOOK: &str = "new_chart_look";
+/// Store key: whether new charts show extended hours (Settings → Chart).
+const NEW_CHART_EXT: &str = "new_chart_ext";
+
+/// The app's chart look, set in Settings → Chart: new workspaces' charts
+/// start with it. Before that page was ever changed, the chart template
+/// starred in older versions, if any.
+pub(crate) fn app_chart_look(store: &Store) -> Option<ChartStyle> {
+    let json = store
+        .value(NEW_CHART_LOOK)
+        .filter(|j| !j.is_empty())
+        .or_else(|| store.default_template("chart").map(|t| t.json.clone()))?;
+    serde_json::from_str(&json).ok()
+}
+
+/// Whether new charts show extended hours (Settings → Chart).
+pub(crate) fn app_chart_ext(store: &Store) -> bool {
+    store.value(NEW_CHART_EXT).is_some_and(|v| v == "1")
+}
 
 pub struct App {
     pub store: Store,
@@ -321,15 +340,14 @@ impl App {
             .is_none();
         let chart = {
             // A brand-new workspace: Bitcoin hourly with volume, in the
-            // default chart template if one was made.
+            // app's chart look (Settings → Chart).
             let btc = opentern_core::starter_watchlist().remove(0);
             let mut c = Chart::new(1, btc, Timeframe::parse("1h").expect("valid"));
-            if let Some(t) = store.default_template("chart")
-                && let Ok(s) = serde_json::from_str::<ChartStyle>(&t.json)
-            {
+            if let Some(s) = app_chart_look(&store) {
                 c.style = s;
                 c.apply_timezone();
             }
+            c.ext = app_chart_ext(&store);
             if let Some(v) = opentern_series::builtins::by_id("volume") {
                 c.add_study(v, &v.default_inputs(), StudyLook::defaults(v), None);
             }
@@ -1035,6 +1053,7 @@ impl App {
                 kind: TemplateKind::Indicators,
                 name: String::new(),
                 keep_text: false,
+                look: None,
             }),
             s => s.strip_prefix("study:").and_then(|id| {
                 let uid = self.chart.studies.iter().find(|x| x.meta().id == id)?.uid;
@@ -1566,9 +1585,10 @@ impl App {
     }
 
     /// `keep_text`: a drawing template keeps the drawing's text too.
-    pub fn save_template(&mut self, kind: TemplateKind, name: &str, keep_text: bool) {
+    /// `look`: a chart template's look, else the chart's.
+    pub fn save_template(&mut self, kind: TemplateKind, name: &str, keep_text: bool, look: Option<&ChartStyle>) {
         let json = match kind {
-            TemplateKind::Chart => serde_json::to_string(&self.chart.style),
+            TemplateKind::Chart => serde_json::to_string(look.unwrap_or(&self.chart.style)),
             TemplateKind::Indicators => serde_json::to_string(&StudyTemplate {
                 version: 1,
                 studies: self.chart.saved_studies(),
@@ -1588,32 +1608,25 @@ impl App {
         let _ = self.store.delete_template(&kind.key(), name);
     }
 
-    pub fn set_default_template(&mut self, kind: TemplateKind, name: Option<&str>) {
-        let _ = self.store.set_default_template(&kind.key(), name);
-        if kind == TemplateKind::Chart {
-            // The starred template is now the look for new charts.
-            let json = name
-                .and_then(|n| self.store.templates("chart").iter().find(|t| t.name == n))
-                .map(|t| t.json.clone());
-            self.set_new_chart_look(json.as_deref());
+    /// Sets the app's chart look (Settings → Chart).
+    pub(crate) fn set_app_chart_look(&mut self, style: &ChartStyle) {
+        if let Ok(json) = serde_json::to_string(style) {
+            let _ = self.store.set_value(NEW_CHART_LOOK, &json);
         }
     }
 
-    /// Remembers the look new workspaces' charts start with: the last one
-    /// set in Settings → Chart, or the template starred there (`None`: the
-    /// starred template, if any).
-    pub(crate) fn set_new_chart_look(&mut self, json: Option<&str>) {
-        let _ = self.store.set_value(NEW_CHART_LOOK, json.unwrap_or(""));
+    /// The app's chart look (`app_chart_look`).
+    pub(crate) fn app_chart_look(&self) -> Option<ChartStyle> {
+        app_chart_look(&self.store)
     }
 
-    /// The look new workspaces' charts start with (`set_new_chart_look`).
-    pub(crate) fn new_chart_look(&self) -> Option<crate::chart::style::ChartStyle> {
-        let json = self
-            .store
-            .value(NEW_CHART_LOOK)
-            .filter(|j| !j.is_empty())
-            .or_else(|| self.store.default_template("chart").map(|t| t.json.clone()))?;
-        serde_json::from_str(&json).ok()
+    /// Sets whether new charts show extended hours (Settings → Chart).
+    pub(crate) fn set_app_chart_ext(&mut self, on: bool) {
+        let _ = self.store.set_value(NEW_CHART_EXT, if on { "1" } else { "0" });
+    }
+
+    pub(crate) fn app_chart_ext(&self) -> bool {
+        app_chart_ext(&self.store)
     }
 
     pub fn apply_indicator_template(&mut self, name: &str) {
