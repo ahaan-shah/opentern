@@ -1,0 +1,37 @@
+# The Android build is its own workspace: the desktop workspace never sees
+# it, and nothing here edits the desktop tree. All desktop-only crates the
+# shared sources use are replaced by the small shims in `vendor/`.
+[workspace]
+resolver = "3"
+members = [
+    "opentern-android",
+    "vendor/keyring",
+    "vendor/arboard",
+    "vendor/rfd",
+    "vendor/notify-rust",
+]
+
+[workspace.package]
+version = "0.3.22"
+edition = "2024"
+license = "MIT"
+rust-version = "1.89"
+
+# Debug for the first builds: fast to link, still optimized enough to be
+# usable on a phone. `build-apk.sh` uses this profile.
+[profile.dev]
+opt-level = 1
+debug = 0
+
+[profile.release]
+opt-level = 2
+lto = false
+codegen-units = 16
+strip = true
+panic = "unwind"
+
+[patch.crates-io]
+keyring = { path = "vendor/keyring" }
+arboard = { path = "vendor/arboard" }
+rfd = { path = "vendor/rfd" }
+notify-rust = { path = "vendor/notify-rust" }

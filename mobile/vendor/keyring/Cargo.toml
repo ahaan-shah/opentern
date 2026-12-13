@@ -1,0 +1,24 @@
+[package]
+name = "keyring"
+version = "3.6.3"
+edition = "2021"
+license = "MIT"
+description = "Android shim for the keyring crate: app-private file store"
+publish = false
+
+# The desktop crate's feature names, so the dependency in opentern-core
+# resolves unchanged. None of them do anything here.
+[features]
+default = []
+apple-native = []
+windows-native = []
+linux-native = []
+sync-secret-service = []
+async-secret-service = []
+crypto-rust = []
+crypto-openssl = []
+async-io = []
+vendored = []
+
+[dependencies]
+serde_json = "1"

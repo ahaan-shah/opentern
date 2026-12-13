@@ -1,0 +1,13 @@
+[package]
+name = "rfd"
+version = "0.17.2"
+edition = "2021"
+license = "MIT"
+description = "Android shim for rfd: dialogs report 'cancelled'"
+publish = false
+
+[features]
+default = []
+xdg-portal = []
+gtk3 = []
+common-controls-v6 = []

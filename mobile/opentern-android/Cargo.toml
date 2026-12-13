@@ -1,0 +1,64 @@
+[package]
+name = "opentern-android"
+description = "Opentern for Android: the desktop UI compiled for a phone"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+name = "opentern_android"
+crate-type = ["cdylib"]
+
+# Same set as crates/app/Cargo.toml, minus the desktop-only platform crates
+# and with the Android activity glue turned on.
+[dependencies]
+getrandom = "0.3.4"
+eframe = { version = "0.36.2", default-features = false, features = [
+    "glow",
+    "default_fonts",
+    "persistence",
+    "android-native-activity",
+] }
+egui = "0.36.2"
+egui-phosphor = { version = "0.14.0", features = ["regular", "fill"] }
+crossbeam-channel = "0.5.15"
+jiff = "0.2.37"
+lettre = { version = "0.11.23", default-features = false, features = [
+    "smtp-transport",
+    "builder",
+    "rustls-tls",
+    "hostname",
+] }
+notify = "9.0.0"
+notify-rust = "4"
+opentern-core = { version = "0.3.22", path = "../../crates/core" }
+opentern-data = { version = "0.3.22", path = "../../crates/data" }
+opentern-engine = { version = "0.3.22", path = "../../crates/engine" }
+opentern-i18n-macros = { version = "0.3.22", path = "../../crates/i18n-macros" }
+opentern-pine = { version = "0.3.22", path = "../../crates/pine" }
+opentern-script = { version = "0.3.22", path = "../../crates/script" }
+opentern-series = { version = "0.3.22", path = "../../crates/series" }
+fontdb = { version = "0.24", default-features = false, features = [
+    "std",
+    "fs",
+    "fontconfig",
+] }
+memmap2 = "0.9"
+png = "0.18"
+pollster = "1.0.1"
+base64 = "0.22.1"
+percent-encoding = "2.3.2"
+rayon = "1.10"
+resvg = { version = "0.45.1", default-features = false }
+rfd = "0.17.2"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+sys-locale = "0.3"
+ureq = { version = "3.4.2", features = ["socks-proxy"] }
+arboard = "3.6.1"
+# rquickjs-sys ships no Android bindings; bindgen generates them (libclang).
+rquickjs = { version = "0.14.0", features = ["parallel", "bindgen"] }
+# Only for the `AndroidApp` type eframe's NativeOptions wants.
+winit = { version = "0.30.13", default-features = false }

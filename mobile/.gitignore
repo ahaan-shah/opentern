@@ -1,0 +1,8 @@
+target/
+.gradle/
+build/
+*.apk
+*.keystore
+local.properties
+.debug.keystore
+*.idsig

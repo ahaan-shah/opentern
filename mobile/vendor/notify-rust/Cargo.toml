@@ -1,0 +1,12 @@
+[package]
+name = "notify-rust"
+version = "4.17.0"
+edition = "2021"
+license = "MIT"
+description = "Android shim for notify-rust: alerts are in-app only"
+publish = false
+
+[features]
+default = []
+d = []
+z = []

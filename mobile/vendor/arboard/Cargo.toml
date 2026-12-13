@@ -1,0 +1,12 @@
+[package]
+name = "arboard"
+version = "3.6.1"
+edition = "2021"
+license = "MIT"
+description = "Android shim for arboard: no system clipboard yet"
+publish = false
+
+[features]
+default = []
+image-data = []
+wayland-data-control = []
