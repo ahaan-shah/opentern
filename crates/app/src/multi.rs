@@ -272,6 +272,17 @@ impl Default for Sync {
     }
 }
 
+/// What a cell that was never shown starts with: the layout menu's
+/// "New charts".
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum NewChart {
+    /// The active chart whole: symbol, interval, indicators, panes, look.
+    #[default]
+    CopyActive,
+    /// Its symbol and interval, with nothing on it.
+    Blank,
+}
+
 /// A saved layout: the grid and every chart in it.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct LayoutState {
@@ -424,6 +435,12 @@ impl Multi {
     pub(crate) fn take_kept(&mut self, i: usize) -> Option<ChartState> {
         self.dormant.get_mut(i).and_then(Option::take)
     }
+
+    /// The charts a smaller grid hides, by cell: their state is all there
+    /// is of them, so "every chart" work has to reach them too.
+    pub(crate) fn hidden(&mut self) -> impl Iterator<Item = &mut ChartState> {
+        self.dormant.iter_mut().flatten()
+    }
 }
 
 impl App {
@@ -571,7 +588,10 @@ impl App {
         // Cells a smaller grid hides keep their place after the shown ones,
         // so a bigger grid brings each back where it was.
         for (i, kept) in self.multi.dormant.iter().enumerate() {
-            if i >= grid && i >= charts.len() && let Some(s) = kept {
+            if i >= grid
+                && i >= charts.len()
+                && let Some(s) = kept
+            {
                 while charts.len() < i {
                     let first = charts[0].clone();
                     charts.push(first);
@@ -673,9 +693,28 @@ impl App {
         self.multi.changed += 1;
     }
 
+    /// The chart a cell that was never shown starts with (the layout menu's
+    /// "New charts"): the active one whole, or its symbol and interval with
+    /// nothing on it, taking the default chart template's look as a new
+    /// workspace does.
+    pub(crate) fn new_chart(&mut self) -> Chart {
+        if self.layout.new_chart == NewChart::CopyActive {
+            return Chart::from_state(0, self.chart.state());
+        }
+        let mut c = Chart::new(0, self.chart.symbol.clone(), self.chart.tf);
+        if let Some(t) = self.store.default_template("chart")
+            && let Ok(s) = serde_json::from_str::<crate::chart::style::ChartStyle>(&t.json)
+        {
+            c.style = s;
+            c.apply_timezone();
+        }
+        c
+    }
+
     /// Changes the grid. A smaller one hides its extra charts (state kept,
     /// data and scripts stopped); a bigger one shows them again as they
-    /// were, and only cells that were never shown copy the active chart.
+    /// were, and only cells that were never shown start as "New charts"
+    /// says.
     pub fn set_grid(&mut self, g: Grid) {
         if g == self.multi.grid {
             return;
@@ -709,11 +748,11 @@ impl App {
         }
         while self.slots.len() < n {
             let i = self.slots.len();
-            let state = self
-                .multi
-                .take_kept(i)
-                .unwrap_or_else(|| self.chart.state());
-            self.slots.push(Some(Slot::new(Chart::from_state(0, state))));
+            let chart = match self.multi.take_kept(i) {
+                Some(state) => Chart::from_state(0, state),
+                None => self.new_chart(),
+            };
+            self.slots.push(Some(Slot::new(chart)));
             self.with_slot(i, |a| {
                 a.reload_drawings();
                 a.open_chart_data();
@@ -1144,6 +1183,21 @@ impl App {
                 let tf = self.chart.tf;
                 self.set_interval_synced(tf);
             }
+        }
+        crate::widgets::menu_rule(ui, t);
+        crate::widgets::menu_heading(ui, t, tr("NEW CHARTS"));
+        let mut choice = self.layout.new_chart;
+        for (mode, label) in [
+            (NewChart::CopyActive, tr("Copy this chart")),
+            (NewChart::Blank, tr("Blank chart")),
+        ] {
+            if crate::widgets::menu_item(ui, t, None, label, "", choice == mode).clicked() {
+                choice = mode;
+            }
+        }
+        if choice != self.layout.new_chart {
+            self.layout.new_chart = choice;
+            self.multi.changed += 1;
         }
         let _ = ph::LAYOUT;
     }

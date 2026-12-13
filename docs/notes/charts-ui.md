@@ -304,13 +304,19 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   crosshair (default on), time, date range. **A smaller grid hides its extra charts**:
   their state (symbol, interval, indicators, panes, style, view) waits in `Multi::dormant`,
   data and scripts stopped; a bigger grid brings each back as it was left, and only cells
-  that were never shown copy the active chart. Sync reaches the cells on screen only.
+  that were never shown start as the layout menu's **NEW CHARTS** says: `NewChart`
+  (`Arrangement::new_chart`, default `CopyActive`) — the active chart whole, or its
+  symbol and interval with nothing on it (`Blank`). Blank cells take the default
+  chart template's look, as a new workspace does; a chart opened in its own window
+  follows the same choice. Sync reaches the cells on screen only. Chart settings'
+  "Apply to all charts" (`style_everywhere`, `ext_everywhere`) reaches the hidden
+  cells too, whose state is all they have.
   **The active chart lives in
   `App::chart`; the others in `App::slots`, swapped into place by `with_slot`**
   (panic-safe), so every "the chart" code path works per chart. Each slot has its own
   `ChartUi`, scripts and strategy runs; inactive charts poll scripts, strategies and
   paper lines each frame. Pressing a cell activates it. Layout JSON is now
-  `LayoutState { grid, sync, active, cells, charts }` (old single-chart JSON still loads).
+  `LayoutState { grid, sync, active, cells, charts, windows }` (old single-chart JSON still loads).
   `cells` are dragged sizes (unit rects; `None` = the grid's own; checked by
   `cells_fit`): `dividers` finds the edges, `move_divider` moves every cell edge at
   that position (so the grid stays tiled) down to `MIN_W`×`MIN_H` per chart; edges

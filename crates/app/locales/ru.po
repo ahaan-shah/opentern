@@ -925,6 +925,9 @@ msgstr "У Bitfinex нет баров {0}"
 msgid "Black Consciousness Day"
 msgstr "День чёрного самосознания"
 
+msgid "Blank chart"
+msgstr "Пустой график"
+
 msgid "Blue"
 msgstr "Синий"
 
@@ -1635,6 +1638,9 @@ msgstr "Копировать стоп-лосс"
 
 msgid "Copy take profit"
 msgstr "Копировать тейк-профит"
+
+msgid "Copy this chart"
+msgstr "Копировать этот график"
 
 msgid "Corpus Christi"
 msgstr "Праздник Тела Христова"
@@ -4160,6 +4166,9 @@ msgstr "Мой тариф включает SIP"
 
 msgid "My scripts"
 msgstr "Мои скрипты"
+
+msgid "NEW CHARTS"
+msgstr "НОВЫЕ ГРАФИКИ"
 
 msgid "NEW SCRIPT HERE"
 msgstr "НОВЫЙ СКРИПТ"
@@ -6974,6 +6983,8 @@ msgstr "В буфере обмена нет изображения или фай
 
 msgid "Thinking"
 msgstr "Думает"
+
+msgstr "Этот сервис данных не работает в вашем регионе. Может помочь другой прокси- или VPN-сервер."
 
 msgid "This device"
 msgstr "Это устройство"

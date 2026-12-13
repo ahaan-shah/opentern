@@ -1298,7 +1298,11 @@ mod tests {
             .get(2)
             .and_then(|d| d.as_ref())
             .map(|s| s.symbol.id.clone());
-        assert_eq!(hidden.as_deref(), Some(other.id.as_str()), "the hidden chart isn't synced");
+        assert_eq!(
+            hidden.as_deref(),
+            Some(other.id.as_str()),
+            "the hidden chart isn't synced"
+        );
         // Shown again, it still has its own market.
         d.app.set_grid(Grid::Four);
         d.wait(|a| a.slots.iter().flatten().all(|s| !s.chart.bars.is_empty()));
@@ -3778,6 +3782,40 @@ mod formula_tests {
         assert_eq!(d.app.panics, 0);
     }
 
+    /// "New charts" in the layout menu: a cell that was never shown takes
+    /// the active chart whole, or its symbol and interval with nothing on it.
+    #[test]
+    fn a_new_cell_starts_as_the_layout_says() {
+        use crate::multi::{Grid, NewChart};
+        let mut d = Driver::new("new-chart-mode");
+        let eth = opentern_core::starter_watchlist().remove(1);
+        d.app.open_symbol(eth.clone());
+        let ema = opentern_series::builtins::by_id("ema").unwrap();
+        d.app.add_study(ema);
+        // A fresh app starts with one study (volume), so compare against
+        // whatever the active chart has rather than a fixed count.
+        let base = d.app.chart.studies.len();
+        assert!(base >= 2, "volume and the EMA");
+        // Blank: the symbol and interval, with nothing on it.
+        d.app.layout.new_chart = NewChart::Blank;
+        d.app.set_grid(Grid::TwoCols);
+        let (sym, studies) = d
+            .app
+            .with_slot(1, |a| (a.chart.symbol.id.clone(), a.chart.studies.len()))
+            .unwrap();
+        assert_eq!(sym, eth.id, "the same symbol");
+        assert_eq!(studies, 0, "and nothing on it");
+        // Copy this chart: the active one whole, indicator included.
+        d.app.layout.new_chart = NewChart::CopyActive;
+        d.app.set_grid(Grid::ThreeCols);
+        let (sym, studies) = d
+            .app
+            .with_slot(2, |a| (a.chart.symbol.id.clone(), a.chart.studies.len()))
+            .unwrap();
+        assert_eq!(sym, eth.id);
+        assert_eq!(studies, base, "the indicator came with it");
+        assert_eq!(d.app.panics, 0);
+    }
     #[test]
     fn back_to_the_cursor_after_drawing_when_asked() {
         let mut d = Driver::new("after-drawing");

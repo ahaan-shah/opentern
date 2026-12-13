@@ -925,6 +925,9 @@ msgstr "Bitfinexに{0}足はありません"
 msgid "Black Consciousness Day"
 msgstr "黒人意識の日"
 
+msgid "Blank chart"
+msgstr "空のチャート"
+
 msgid "Blue"
 msgstr "青"
 
@@ -1635,6 +1638,9 @@ msgstr "ストップロスをコピー"
 
 msgid "Copy take profit"
 msgstr "テイクプロフィットをコピー"
+
+msgid "Copy this chart"
+msgstr "このチャートをコピー"
 
 msgid "Corpus Christi"
 msgstr "聖体の祝日"
@@ -4160,6 +4166,9 @@ msgstr "プランにSIPが含まれる"
 
 msgid "My scripts"
 msgstr "マイスクリプト"
+
+msgid "NEW CHARTS"
+msgstr "新しいチャート"
 
 msgid "NEW SCRIPT HERE"
 msgstr "ここに新規スクリプト"
@@ -6974,6 +6983,8 @@ msgstr "クリップボードに画像もファイルもありません。"
 
 msgid "Thinking"
 msgstr "考え中"
+
+msgstr "このデータサービスはお使いの地域では提供されていません。別のプロキシまたは VPN サーバーなら利用できる場合があります。"
 
 msgid "This device"
 msgstr "このデバイス"

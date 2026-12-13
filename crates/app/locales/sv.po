@@ -925,6 +925,9 @@ msgstr "Bitfinex har inga {0}-staplar"
 msgid "Black Consciousness Day"
 msgstr "Svarta medvetandets dag"
 
+msgid "Blank chart"
+msgstr "Tomt diagram"
+
 msgid "Blue"
 msgstr "Blå"
 
@@ -1635,6 +1638,9 @@ msgstr "Kopiera stop loss"
 
 msgid "Copy take profit"
 msgstr "Kopiera ta hem vinst"
+
+msgid "Copy this chart"
+msgstr "Kopiera detta diagram"
 
 msgid "Corpus Christi"
 msgstr "Kristi lekamens fest"
@@ -4160,6 +4166,9 @@ msgstr "Mitt abonnemang har SIP"
 
 msgid "My scripts"
 msgstr "Mina skript"
+
+msgid "NEW CHARTS"
+msgstr "NYA DIAGRAM"
 
 msgid "NEW SCRIPT HERE"
 msgstr "NYTT SKRIPT HÄR"
@@ -6974,6 +6983,8 @@ msgstr "Ingen bild eller fil i urklipp."
 
 msgid "Thinking"
 msgstr "Tänker"
+
+msgstr "Den här datatjänsten är inte tillgänglig i din region. En annan proxy- eller VPN-server kan fungera."
 
 msgid "This device"
 msgstr "Den här enheten"

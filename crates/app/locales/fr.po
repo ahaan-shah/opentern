@@ -925,6 +925,9 @@ msgstr "Bitfinex n'a pas de barres {0}"
 msgid "Black Consciousness Day"
 msgstr "Jour de la conscience noire"
 
+msgid "Blank chart"
+msgstr "Graphique vide"
+
 msgid "Blue"
 msgstr "Bleu"
 
@@ -1635,6 +1638,9 @@ msgstr "Copier le stop loss"
 
 msgid "Copy take profit"
 msgstr "Copier la prise de profit"
+
+msgid "Copy this chart"
+msgstr "Copier ce graphique"
 
 msgid "Corpus Christi"
 msgstr "Fête-Dieu"
@@ -4160,6 +4166,9 @@ msgstr "Mon forfait comprend SIP"
 
 msgid "My scripts"
 msgstr "Mes scripts"
+
+msgid "NEW CHARTS"
+msgstr "NOUVEAUX GRAPHIQUES"
 
 msgid "NEW SCRIPT HERE"
 msgstr "NOUVEAU SCRIPT ICI"
@@ -6974,6 +6983,8 @@ msgstr "Aucune image ni fichier dans le presse-papiers."
 
 msgid "Thinking"
 msgstr "Réflexion"
+
+msgstr "Ce service de données n'est pas disponible dans votre région. Un autre serveur proxy ou VPN pourrait fonctionner."
 
 msgid "This device"
 msgstr "Cet appareil"

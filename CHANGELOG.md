@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **A smaller grid no longer loses its charts.** Shrinking the layout hides the extra charts and keeps them as you left them (symbol, interval, indicators, panes, look, view); growing it again brings each back instead of copying the active chart over all of them. The hidden charts are saved with the layout.
+- **New charts start as you choose.** The layout menu's NEW CHARTS picks whether a cell that was never shown, or a chart opened in its own window, starts as a copy of the active chart or as its symbol and interval with nothing on it. "Apply to all charts" in Chart settings now reaches the charts a smaller grid hides.
+
 ## 0.3.22 (2026-12-13)
 
 A layout for each workspace, groups of drawings and visual order, shortcuts that draw at the pointer, and monthly charts on every exchange.
