@@ -7884,7 +7884,7 @@ msgstr ""
 msgid "Your conversations with your agents show up here."
 msgstr ""
 
-msgid "Your go to chart style. It applies to all charts across the app"
+msgid "Your go-to chart style. It applies to all charts across the app"
 msgstr ""
 
 msgid "Your own shortcuts"

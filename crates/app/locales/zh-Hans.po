@@ -7884,7 +7884,7 @@ msgstr "电脑的代理没有响应"
 msgid "Your conversations with your agents show up here."
 msgstr "你与代理的对话会显示在这里。"
 
-msgid "Your go to chart style. It applies to all charts across the app"
+msgid "Your go-to chart style. It applies to all charts across the app"
 msgstr "你的常用图表样式。它适用于整个应用中的所有图表"
 
 msgid "Your own shortcuts"

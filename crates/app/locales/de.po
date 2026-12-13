@@ -7884,7 +7884,7 @@ msgstr "Der Proxy deines Computers antwortet nicht"
 msgid "Your conversations with your agents show up here."
 msgstr "Deine Gespräche mit deinen Agenten erscheinen hier."
 
-msgid "Your go to chart style. It applies to all charts across the app"
+msgid "Your go-to chart style. It applies to all charts across the app"
 msgstr "Dein Standard-Chartstil. Er gilt für alle Charts in der App"
 
 msgid "Your own shortcuts"

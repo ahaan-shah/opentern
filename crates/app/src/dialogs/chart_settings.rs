@@ -221,7 +221,7 @@ impl ChartSettings {
         // Its colours are the app theme's (each theme keeps its own).
         self.style.follow_theme(t);
         ui.label(
-            egui::RichText::new(tr("Your go to chart style. It applies to all charts across the app"))
+            egui::RichText::new(tr("Your go-to chart style. It applies to all charts across the app"))
                 .font(theme::regular(13.0))
                 .color(t.text2),
         );

@@ -7884,7 +7884,7 @@ msgstr "Datorns proxy svarar inte"
 msgid "Your conversations with your agents show up here."
 msgstr "Dina samtal med agenterna visas här."
 
-msgid "Your go to chart style. It applies to all charts across the app"
+msgid "Your go-to chart style. It applies to all charts across the app"
 msgstr "Din självklara diagramstil. Den gäller alla diagram i appen"
 
 msgid "Your own shortcuts"

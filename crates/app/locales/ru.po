@@ -7884,7 +7884,7 @@ msgstr "Прокси компьютера не отвечает"
 msgid "Your conversations with your agents show up here."
 msgstr "Здесь появятся ваши беседы с агентами."
 
-msgid "Your go to chart style. It applies to all charts across the app"
+msgid "Your go-to chart style. It applies to all charts across the app"
 msgstr "Ваш основной стиль графика. Он применяется ко всем графикам в приложении"
 
 msgid "Your own shortcuts"

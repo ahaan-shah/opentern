@@ -7884,7 +7884,7 @@ msgstr "आपके कंप्यूटर का प्रॉक्सी �
 msgid "Your conversations with your agents show up here."
 msgstr "एजेंटों से आपकी बातचीत यहाँ दिखेगी।"
 
-msgid "Your go to chart style. It applies to all charts across the app"
+msgid "Your go-to chart style. It applies to all charts across the app"
 msgstr "आपकी पसंदीदा चार्ट स्टाइल। यह पूरे ऐप के सभी चार्ट पर लागू होती है"
 
 msgid "Your own shortcuts"
