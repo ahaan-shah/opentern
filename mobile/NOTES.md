@@ -68,6 +68,15 @@ BINDGEN_EXTRA_CLANG_ARGS="--sysroot=<ndk>/toolchains/llvm/prebuilt/linux-x86_64/
 - The debug keystore lives at `mobile/.debug.keystore` (gitignored) so
   reinstalls keep the same signature.
 
+## Touch has no hover
+
+The legend's row buttons (show, settings, source, remove, more) were shown
+while the pointer was over the row, which a touch screen never does. The
+shared code now lights a row on a tap too: `chart/ui.rs::row_lit` pins it
+for five seconds on `Event::Touch` with `TouchPhase::Start` inside the row.
+Desktop sends no touch events, so its behaviour is unchanged. Use the same
+pattern for any other hover-only control that must work on the phone.
+
 ## Not verified on a device
 
 There is no KVM in the build environment, so no emulator and no device run.
