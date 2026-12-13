@@ -4560,9 +4560,6 @@ msgstr "10月"
 msgid "October"
 msgstr "10月"
 
-msgid "Of"
-msgstr "足の種類"
-
 msgid "Of each fill's value"
 msgstr "各約定金額に対して"
 
@@ -6886,9 +6883,6 @@ msgstr "ゲートウェイURLは https://localhost:5000 の形式です"
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "インストールコマンドは接続が切れると再試行し、一時フォルダーがいっぱいのときは別の場所にダウンロードします。"
 
-msgid "The look for charts across the app. Right-click a chart to change just its workspace."
-msgstr "アプリ全体のチャートの見た目です。1つのワークスペースだけ変えるには、そのチャートを右クリックします。"
-
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr "マーケット概要と指数タブにチャートが加わりました: パフォーマンス、上昇・下落ランキング、ローテーション、相関、バリュエーションなど。ヒートマップの横から選べます。"
 
@@ -7740,9 +7734,6 @@ msgstr "勝ちトレード"
 msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
 msgstr "OANDA のキーがあれば、口座で取引できる全銘柄が検索に出ます。IBKR では米国外の株も見つかり、設定 → データプロバイダーでキーが使えないときに知らせます。"
 
-msgid "Within (bars)"
-msgstr "期間 (足の本数)"
-
 msgid "Women and Children's Day"
 msgstr "女性と子供の日"
 
@@ -7892,6 +7883,9 @@ msgstr "コンピューターのプロキシが応答しません"
 
 msgid "Your conversations with your agents show up here."
 msgstr "エージェントとの会話がここに表示されます。"
+
+msgid "Your go to chart style. It applies to all charts across the app"
+msgstr "いつものチャートスタイル。アプリ内のすべてのチャートに適用されます"
 
 msgid "Your own shortcuts"
 msgstr "自分のショートカット"

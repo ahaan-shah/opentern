@@ -221,11 +221,9 @@ impl ChartSettings {
         // Its colours are the app theme's (each theme keeps its own).
         self.style.follow_theme(t);
         ui.label(
-            egui::RichText::new(tr(
-                "The look for charts across the app. Right-click a chart to change just its workspace.",
-            ))
-            .font(theme::regular(13.0))
-            .color(t.text2),
+            egui::RichText::new(tr("Your go to chart style. It applies to all charts across the app"))
+                .font(theme::regular(13.0))
+                .color(t.text2),
         );
         ui.add_space(12.0);
         // Short names when the page is narrow, so all four fit.

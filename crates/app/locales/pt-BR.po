@@ -4560,9 +4560,6 @@ msgstr "out"
 msgid "October"
 msgstr "outubro"
 
-msgid "Of"
-msgstr "De"
-
 msgid "Of each fill's value"
 msgstr "Do valor de cada execução"
 
@@ -6886,9 +6883,6 @@ msgstr "A URL do gateway deve ser como https://localhost:5000"
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "O comando de instalação tenta de novo quando a conexão cai e baixa em outro lugar quando a pasta temporária está cheia."
 
-msgid "The look for charts across the app. Right-click a chart to change just its workspace."
-msgstr "A aparência dos gráficos em todo o app. Clique com o botão direito num gráfico para mudar só o espaço dele."
-
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr "A visão geral do mercado e a aba Índices ganham gráficos: desempenho, maiores altas e baixas, rotação, correlação, valuation e mais. Escolha um ao lado do mapa de calor."
 
@@ -7740,9 +7734,6 @@ msgstr "Operações vencedoras"
 msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
 msgstr "Com uma chave da OANDA, todo instrumento da sua conta está na busca. A IBKR também encontra ações fora dos EUA, e Configurações → Provedores de dados avisa quando uma chave não funciona."
 
-msgid "Within (bars)"
-msgstr "Em (barras)"
-
 msgid "Women and Children's Day"
 msgstr "Dia da Mulher e da Criança"
 
@@ -7892,6 +7883,9 @@ msgstr "O proxy do seu computador não está respondendo"
 
 msgid "Your conversations with your agents show up here."
 msgstr "Suas conversas com seus agentes aparecem aqui."
+
+msgid "Your go to chart style. It applies to all charts across the app"
+msgstr "Seu estilo de gráfico padrão. Vale para todos os gráficos do app"
 
 msgid "Your own shortcuts"
 msgstr "Seus próprios atalhos"

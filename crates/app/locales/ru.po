@@ -4560,9 +4560,6 @@ msgstr "окт."
 msgid "October"
 msgstr "октябрь"
 
-msgid "Of"
-msgstr "Из"
-
 msgid "Of each fill's value"
 msgstr "От суммы каждого исполнения"
 
@@ -6886,9 +6883,6 @@ msgstr "URL шлюза должен быть вида https://localhost:5000"
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "Команда установки повторяет попытку при обрыве соединения и загружает в другое место, если временная папка заполнена."
 
-msgid "The look for charts across the app. Right-click a chart to change just its workspace."
-msgstr "Вид графиков во всём приложении. Чтобы изменить только одну рабочую область, щёлкните правой кнопкой по её графику."
-
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr "Обзор рынка и вкладка «Индексы» получили графики: доходность, лидеры и аутсайдеры, ротация, корреляция, оценка и другое. Выберите рядом с тепловой картой."
 
@@ -7740,9 +7734,6 @@ msgstr "Прибыльные сделки"
 msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
 msgstr "С ключом OANDA в поиске есть каждый инструмент вашего счёта. IBKR находит и акции за пределами США, а «Настройки → Поставщики данных» сообщают, когда ключ не работает."
 
-msgid "Within (bars)"
-msgstr "За (бары)"
-
 msgid "Women and Children's Day"
 msgstr "День женщин и детей"
 
@@ -7892,6 +7883,9 @@ msgstr "Прокси компьютера не отвечает"
 
 msgid "Your conversations with your agents show up here."
 msgstr "Здесь появятся ваши беседы с агентами."
+
+msgid "Your go to chart style. It applies to all charts across the app"
+msgstr "Ваш основной стиль графика. Он применяется ко всем графикам в приложении"
 
 msgid "Your own shortcuts"
 msgstr "Свои горячие клавиши"

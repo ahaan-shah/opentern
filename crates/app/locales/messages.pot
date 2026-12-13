@@ -4560,9 +4560,6 @@ msgstr ""
 msgid "October"
 msgstr ""
 
-msgid "Of"
-msgstr ""
-
 msgid "Of each fill's value"
 msgstr ""
 
@@ -6886,9 +6883,6 @@ msgstr ""
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr ""
 
-msgid "The look for charts across the app. Right-click a chart to change just its workspace."
-msgstr ""
-
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr ""
 
@@ -7740,9 +7734,6 @@ msgstr ""
 msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
 msgstr ""
 
-msgid "Within (bars)"
-msgstr ""
-
 msgid "Women and Children's Day"
 msgstr ""
 
@@ -7891,6 +7882,9 @@ msgid "Your computer's proxy isn't answering"
 msgstr ""
 
 msgid "Your conversations with your agents show up here."
+msgstr ""
+
+msgid "Your go to chart style. It applies to all charts across the app"
 msgstr ""
 
 msgid "Your own shortcuts"

@@ -4560,9 +4560,6 @@ msgstr "अक्टू"
 msgid "October"
 msgstr "अक्टूबर"
 
-msgid "Of"
-msgstr "का"
-
 msgid "Of each fill's value"
 msgstr "हर फ़िल के मूल्य का"
 
@@ -6886,9 +6883,6 @@ msgstr "गेटवे URL https://localhost:5000 जैसा होना च
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "कनेक्शन टूटने पर इंस्टॉल कमांड फिर से कोशिश करता है, और अस्थायी फ़ोल्डर भर जाने पर कहीं और डाउनलोड करता है।"
 
-msgid "The look for charts across the app. Right-click a chart to change just its workspace."
-msgstr "पूरे ऐप में चार्ट का रूप। सिर्फ़ एक वर्कस्पेस का बदलने के लिए उसके चार्ट पर राइट-क्लिक करें।"
-
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr "मार्केट ओवरव्यू और इंडेक्स टैब में चार्ट आए: प्रदर्शन, सबसे आगे और पीछे, रोटेशन, सहसंबंध, मूल्यांकन और भी। हीटमैप के पास से चुनें।"
 
@@ -7740,9 +7734,6 @@ msgstr "लाभ वाले ट्रेड"
 msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
 msgstr "OANDA की कुंजी के साथ आपके खाते का हर इंस्ट्रूमेंट सर्च में है। IBKR अमेरिका के बाहर के शेयर भी ढूँढता है, और सेटिंग्स → डेटा प्रदाता बताता है जब कोई कुंजी काम नहीं करती।"
 
-msgid "Within (bars)"
-msgstr "भीतर (बार)"
-
 msgid "Women and Children's Day"
 msgstr "महिला एवं बाल दिवस"
 
@@ -7892,6 +7883,9 @@ msgstr "आपके कंप्यूटर का प्रॉक्सी �
 
 msgid "Your conversations with your agents show up here."
 msgstr "एजेंटों से आपकी बातचीत यहाँ दिखेगी।"
+
+msgid "Your go to chart style. It applies to all charts across the app"
+msgstr "आपकी पसंदीदा चार्ट स्टाइल। यह पूरे ऐप के सभी चार्ट पर लागू होती है"
 
 msgid "Your own shortcuts"
 msgstr "अपने शॉर्टकट"

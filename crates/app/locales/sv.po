@@ -4560,9 +4560,6 @@ msgstr "okt"
 msgid "October"
 msgstr "oktober"
 
-msgid "Of"
-msgstr "Av"
-
 msgid "Of each fill's value"
 msgstr "Av varje avsluts värde"
 
@@ -6886,9 +6883,6 @@ msgstr "Gateway-URL:en ska se ut som https://localhost:5000"
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "Installationskommandot försöker igen när en anslutning bryts och laddar ned någon annanstans när den tillfälliga mappen är full."
 
-msgid "The look for charts across the app. Right-click a chart to change just its workspace."
-msgstr "Utseendet för diagram i hela appen. Högerklicka på ett diagram för att bara ändra dess arbetsyta."
-
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr "Marknadsöversikten och fliken Index får diagram: utveckling, vinnare och förlorare, rotation, korrelation, värdering med mera. Välj ett bredvid värmekartan."
 
@@ -7740,9 +7734,6 @@ msgstr "Vinstaffärer"
 msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
 msgstr "Med en OANDA-nyckel finns varje instrument ditt konto handlar i sökningen. IBKR hittar även aktier utanför USA, och Inställningar → Dataleverantörer säger till när en nyckel inte fungerar."
 
-msgid "Within (bars)"
-msgstr "Inom (staplar)"
-
 msgid "Women and Children's Day"
 msgstr "Kvinnornas och barnens dag"
 
@@ -7892,6 +7883,9 @@ msgstr "Datorns proxy svarar inte"
 
 msgid "Your conversations with your agents show up here."
 msgstr "Dina samtal med agenterna visas här."
+
+msgid "Your go to chart style. It applies to all charts across the app"
+msgstr "Din självklara diagramstil. Den gäller alla diagram i appen"
 
 msgid "Your own shortcuts"
 msgstr "Egna kortkommandon"

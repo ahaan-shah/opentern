@@ -33,9 +33,6 @@ struct Source {
 /// session).
 pub const MAX_LIST: usize = 100;
 
-/// The intervals a change in % can be counted on.
-const MOVE_INTERVALS: [&str; 8] = ["1m", "5m", "15m", "30m", "1h", "4h", "1D", "1W"];
-
 pub struct AlertForm {
     alert: Alert,
     /// The chart's symbol (what "this symbol" means), and the watchlists
@@ -43,7 +40,8 @@ pub struct AlertForm {
     symbol: String,
     lists: Vec<(String, usize)>,
     list: Option<usize>,
-    /// A change in %: which way, how much, over how many bars.
+    /// A change in %: which way, how much, and over how many bars (1 of
+    /// 1D, the day's change, unless an edited alert has its own).
     dir: Dir,
     pct: f64,
     pct_text: Option<String>,
@@ -315,11 +313,25 @@ fn grouped_text(v: f64) -> String {
 }
 
 /// A text field with a unit at its right end (the quote currency, "%"),
-/// set off by a hairline.
-fn suffixed_field(ui: &mut Ui, t: &Theme, text: &mut String, hint: &str, width: f32, suffix: &str) -> egui::Response {
+/// set off by a hairline. With `switch`, the unit is a button (a caret
+/// after it) and the second value says it was clicked.
+fn suffixed_field(
+    ui: &mut Ui,
+    t: &Theme,
+    text: &mut String,
+    hint: &str,
+    width: f32,
+    unit: &str,
+    switch: bool,
+) -> (egui::Response, bool) {
+    let label = if switch {
+        format!("{unit}  {}", ph::CARET_DOWN)
+    } else {
+        unit.to_string()
+    };
     let font = crate::theme::medium(12.0);
-    let galley = ui.painter().layout_no_wrap(suffix.to_string(), font, t.text3);
-    let unit_w = if suffix.is_empty() { 0.0 } else { galley.size().x + 24.0 };
+    let galley = ui.painter().layout_no_wrap(label, font, t.text3);
+    let unit_w = if unit.is_empty() { 0.0 } else { galley.size().x + 24.0 };
     let r = ui.add(
         egui::TextEdit::singleline(text)
             .margin(egui::Margin {
@@ -331,8 +343,19 @@ fn suffixed_field(ui: &mut Ui, t: &Theme, text: &mut String, hint: &str, width: 
             .desired_width(width)
             .hint_text(hint),
     );
+    let mut clicked = false;
     if unit_w > 0.0 {
         let x = r.rect.right() - unit_w;
+        let area = egui::Rect::from_min_max(egui::pos2(x, r.rect.top()), r.rect.max);
+        let mut col = t.text3;
+        if switch {
+            let b = ui
+                .interact(area, r.id.with("unit"), egui::Sense::click())
+                .on_hover_cursor(egui::CursorIcon::PointingHand);
+            let hover = crate::motion::toggle(ui.ctx(), b.id, b.hovered(), crate::motion::MICRO);
+            col = crate::motion::lerp_color(t.text3, t.text, hover);
+            clicked = b.clicked();
+        }
         let p = ui.painter();
         p.vline(
             x,
@@ -340,9 +363,9 @@ fn suffixed_field(ui: &mut Ui, t: &Theme, text: &mut String, hint: &str, width: 
             egui::Stroke::new(1.0, t.border),
         );
         let c = egui::pos2(x + unit_w / 2.0, r.rect.center().y);
-        p.galley(c - galley.size() / 2.0, galley, t.text3);
+        p.galley_with_override_text_color(c - galley.size() / 2.0, galley, col);
     }
-    r
+    (r, clicked)
 }
 
 /// A price as typed: no trailing zeros ("164.595", "68270.49").
@@ -521,21 +544,9 @@ impl AlertForm {
         }
         ui.add_space(4.0);
         let src = self.sources[self.sel].cond.clone();
-        let currency = match &src {
-            Condition::Price { .. } => self.shown_symbol(app).currency,
-            _ => String::new(),
-        };
-        let value_text = self.value_text.get_or_insert_with(|| grouped_text(self.value));
-        let value = &mut self.value;
-        let mut value_field = |ui: &mut Ui, w: f32| {
-            if suffixed_field(ui, t, value_text, tr("Price"), w, &currency).changed()
-                && let Ok(v) = value_text.trim().replace(',', "").parse::<f64>()
-            {
-                *value = v;
-            }
-        };
-        // The price's level (an operator) or its change in % (a
-        // direction) are one menu, as on TradingView.
+        // The price: a level in its currency (crossing, greater than…) or
+        // a change in % over the day (moving up, down). The unit at the
+        // value's end switches between them, and When it's follows.
         let level = self
             .sources
             .iter()
@@ -545,40 +556,66 @@ impl AlertForm {
             .sources
             .iter()
             .position(|s| matches!(s.cond, Condition::Move { .. }));
-        let (op, dir, sel) = (&mut self.op, &mut self.dir, &mut self.sel);
-        let on_price = matches!(src, Condition::Price { .. } | Condition::Move { .. });
+        let moving = matches!(src, Condition::Move { .. });
+        let (unit, can_switch) = match &src {
+            Condition::Price { .. } | Condition::Move { .. } => (
+                if moving {
+                    "%".to_string()
+                } else {
+                    self.shown_symbol(app).currency
+                },
+                level.is_some() && moves.is_some(),
+            ),
+            _ => (String::new(), false),
+        };
+        let mut switched = false;
+        let value_text = self.value_text.get_or_insert_with(|| grouped_text(self.value));
+        let pct_text = self.pct_text.get_or_insert_with(|| number_text(self.pct));
+        let (value, pct) = (&mut self.value, &mut self.pct);
+        let mut value_field = |ui: &mut Ui, w: f32| {
+            if moving {
+                let (r, clicked) = suffixed_field(ui, t, pct_text, "5", w, &unit, can_switch);
+                switched |= clicked;
+                if r.changed() {
+                    *pct = pct_text
+                        .trim()
+                        .trim_end_matches('%')
+                        .replace(',', ".")
+                        .parse::<f64>()
+                        .unwrap_or(f64::NAN);
+                }
+            } else {
+                let (r, clicked) = suffixed_field(ui, t, value_text, tr("Price"), w, &unit, can_switch);
+                switched |= clicked;
+                if r.changed()
+                    && let Ok(v) = value_text.trim().replace(',', "").parse::<f64>()
+                {
+                    *value = v;
+                }
+            }
+        };
+        let (op, dir) = (&mut self.op, &mut self.dir);
         let mut op_field = |ui: &mut Ui, w: f32| {
-            let moving = matches!(src, Condition::Move { .. });
             let shown = if moving { tr(dir.name()) } else { tr(op.name()) };
             crate::widgets::combo("alert-op")
                 .width(w)
                 .selected_text(shown)
                 .show_ui(ui, |ui| {
-                    if !on_price || level.is_some() {
-                        for o in Op::ALL {
-                            if crate::widgets::option(ui, !moving && *op == o, tr(o.name())).clicked() {
-                                *op = o;
-                                if let Some(k) = level.filter(|_| on_price) {
-                                    *sel = k;
-                                }
-                            }
-                        }
-                    }
-                    if on_price && let Some(k) = moves {
-                        if level.is_some() {
-                            crate::widgets::menu_rule(ui, t);
-                        }
+                    if moving {
                         for d in Dir::ALL {
-                            if crate::widgets::option(ui, moving && *dir == d, tr(d.name())).clicked() {
-                                *dir = d;
-                                *sel = k;
-                            }
+                            crate::widgets::option_value(ui, dir, d, tr(d.name()));
+                        }
+                    } else {
+                        for o in Op::ALL {
+                            crate::widgets::option_value(ui, op, o, tr(o.name()));
                         }
                     }
                 });
         };
         match &src {
-            Condition::Price { .. } => pair(ui, t, (tr("When it's"), &mut op_field), (tr("Value"), &mut value_field)),
+            Condition::Price { .. } | Condition::Move { .. } => {
+                pair(ui, t, (tr("When it's"), &mut op_field), (tr("Value"), &mut value_field))
+            }
             Condition::Plot { .. } => {
                 pair(
                     ui,
@@ -601,49 +638,9 @@ impl AlertForm {
                 stacked(ui, t, tr("When the price is"), full, |ui| op_field(ui, full));
             }
             Condition::Script { .. } => {}
-            Condition::Move { .. } => {
-                let pct_text = self.pct_text.get_or_insert_with(|| number_text(self.pct));
-                let pct = &mut self.pct;
-                pair(
-                    ui,
-                    t,
-                    (tr("When it's"), &mut op_field),
-                    (tr("Value"), &mut |ui: &mut Ui, w: f32| {
-                        if suffixed_field(ui, t, pct_text, "5", w, "%").changed() {
-                            *pct = pct_text
-                                .trim()
-                                .trim_end_matches('%')
-                                .replace(',', ".")
-                                .parse::<f64>()
-                                .unwrap_or(f64::NAN);
-                        }
-                    }),
-                );
-                ui.add_space(4.0);
-                let bars = &mut self.bars;
-                let tf = &mut self.alert.tf;
-                pair(
-                    ui,
-                    t,
-                    (tr("Within (bars)"), &mut |ui: &mut Ui, _w: f32| {
-                        crate::widgets::number(ui, egui::Id::new("alert-bars"), bars, 1.0, 1.0, 500.0, 0);
-                    }),
-                    (tr("Of"), &mut |ui: &mut Ui, w: f32| {
-                        let mut choices: Vec<String> = MOVE_INTERVALS.iter().map(|s| s.to_string()).collect();
-                        if !choices.contains(tf) {
-                            choices.insert(0, tf.clone());
-                        }
-                        crate::widgets::combo("alert-move-tf")
-                            .width(w)
-                            .selected_text(tf.as_str())
-                            .show_ui(ui, |ui| {
-                                for c in choices {
-                                    crate::widgets::option_value(ui, tf, c.clone(), c.as_str());
-                                }
-                            });
-                    }),
-                );
-            }
+        }
+        if switched && let (Some(l), Some(m)) = (level, moves) {
+            self.sel = if moving { l } else { m };
         }
         ui.add_space(4.0);
         let freq = &mut self.alert.freq;
@@ -888,6 +885,12 @@ impl AlertForm {
                 if !(self.pct.is_finite() && self.pct > 0.0) {
                     return Err(nt!("Enter the change in %, more than 0.").into());
                 }
+                // The day's change, as the watchlist's. An alert made
+                // before with its own bars and interval keeps them.
+                let kept = self.alert.id != 0 && matches!(self.alert.condition, Condition::Move { .. });
+                if !kept {
+                    a.tf = "1D".into();
+                }
                 Condition::Move {
                     dir: self.dir,
                     pct: self.pct,
@@ -1010,7 +1013,6 @@ mod tests {
                 .any(|s| s.anywhere && matches!(s.cond, opentern_engine::alerts::Condition::Plot { .. }))
         );
         f.pct = 3.0;
-        f.bars = 2.0;
         let a = f.build(&src, &d.app).expect("builds");
         let list = a.list.expect("a watchlist alert");
         assert_eq!(list.name, d.app.watchlists[0].name);
@@ -1024,9 +1026,10 @@ mod tests {
             opentern_engine::alerts::Condition::Move {
                 dir: opentern_engine::alerts::Dir::Up,
                 pct: 3.0,
-                bars: 2
+                bars: 1
             }
         );
+        assert_eq!(a.tf, "1D", "the day's change");
         // Back to this symbol: a plain alert again.
         f.list = None;
         let a = f.build(&src, &d.app).expect("builds");
@@ -1073,5 +1076,42 @@ mod tests {
         assert_eq!(f.expire_days, 30);
         let got = f.build(&src, &d.app).expect("builds").expires.expect("expires");
         assert!((got - (now_ms() + 30 * DAY)).abs() < 60_000, "{got}");
+    }
+
+    /// The unit at the value's end switches the price between a level in
+    /// its currency (Crossing…) and a change in % (Moving up…).
+    #[test]
+    fn the_unit_switches_level_and_percent() {
+        use crate::icons::ph;
+        use opentern_engine::alerts::Condition;
+        let mut d = Driver::new("alert-unit");
+        d.frame(vec![]);
+        d.app.open_alert_dialog(None);
+        for _ in 0..30 {
+            d.frame(vec![]);
+        }
+        let unit = |d: &mut Driver, u: &str| {
+            d.all_texts()
+                .into_iter()
+                .find(|(s, _)| s.starts_with(u) && s.ends_with(ph::CARET_DOWN))
+                .map(|(_, r)| r.center())
+                .unwrap_or_else(|| panic!("the unit {u}"))
+        };
+        let cond = |d: &Driver| match &d.app.modal {
+            Some(Modal::Alert(f)) => f.sources[f.sel].cond.clone(),
+            _ => panic!("the alert dialog"),
+        };
+        assert!(matches!(cond(&d), Condition::Price { .. }));
+        assert!(d.texts().iter().any(|s| s == "Crossing"));
+        let currency = d.app.chart.symbol.currency.clone();
+        let at = unit(&mut d, &currency);
+        d.click(at);
+        d.frame(vec![]);
+        assert!(matches!(cond(&d), Condition::Move { .. }));
+        assert!(d.texts().iter().any(|s| s == "Moving up"), "{:?}", d.texts());
+        let at = unit(&mut d, "%");
+        d.click(at);
+        d.frame(vec![]);
+        assert!(matches!(cond(&d), Condition::Price { .. }));
     }
 }

@@ -27,8 +27,9 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   hairline and the buttons (`dialogs::footer_rule`). Watch is one list
   (`AlertForm::watch_entries`): Price, then each indicator's plots and alerts
   ("BB · Upper"; just the name when it has one), then each line (`AlertForm::groups`,
-  `Source::item`). The price's level or its change in % is picked under When it's, as
-  on TradingView: the operators, a rule, then Moving up / down / up or down. Plots kept
+  `Source::item`). The price's unit at the value's end is a toggle (`suffixed_field`
+  with `switch`): the quote currency is a level (When it's offers Crossing… only), "%"
+  a change in % (Moving up / down / up or down only); a watchlist alert is "%" only. Plots kept
   off the chart (`PlotSpec::visible` false: `display.none`, data window only) aren't
   offered (the maintainer, Nov 2026).
 - **Gotcha (hover flicker):** a row that shows buttons on hover must test
@@ -199,8 +200,9 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   `pct`% from the close `bars` bars of the alert's interval back (1 bar of
   1D = today's change). `Condition::op()` and `move_values` turn it into a
   (value, level) pair for `Watch::feed`, so every trigger option works. The
-  dialog offers it under When it's for the price (Moving up / down), with its own
-  interval picker (`MOVE_INTERVALS`). On the chart it's answered from the
+  dialog makes it the day's change (1 bar of 1D, the maintainer, 13 Dec 2026: "a 5%
+  move is enough"); there's no bars or interval picker. An alert made before with
+  other bars or another interval keeps them when edited. On the chart it's answered from the
   raw closes (`Chart::raw_closes`: not Heikin Ashi or Renko bricks).
 - `Alert::list` (`ListTarget`: the list's name and its symbols, at most
   `dialogs::alert::MAX_LIST` = 100, each a data session): checked on every

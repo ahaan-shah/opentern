@@ -4560,9 +4560,6 @@ msgstr "oct"
 msgid "October"
 msgstr "octubre"
 
-msgid "Of"
-msgstr "De"
-
 msgid "Of each fill's value"
 msgstr "Del valor de cada ejecución"
 
@@ -6886,9 +6883,6 @@ msgstr "La URL de la pasarela debe ser como https://localhost:5000"
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "El comando de instalación vuelve a intentarlo cuando se corta la conexión y descarga en otro lugar cuando la carpeta temporal está llena."
 
-msgid "The look for charts across the app. Right-click a chart to change just its workspace."
-msgstr "El aspecto de los gráficos en toda la app. Haz clic derecho en un gráfico para cambiar solo su espacio."
-
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr "El resumen del mercado y la pestaña Índices tienen gráficos: rendimiento, ganadores y perdedores, rotación, correlación, valoración y más. Elige uno junto al mapa de calor."
 
@@ -7740,9 +7734,6 @@ msgstr "Operaciones ganadoras"
 msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
 msgstr "Con una clave de OANDA, cada instrumento de tu cuenta está en la búsqueda. IBKR encuentra también acciones fuera de EE. UU., y Ajustes → Proveedores de datos avisa cuando una clave no funciona."
 
-msgid "Within (bars)"
-msgstr "En (barras)"
-
 msgid "Women and Children's Day"
 msgstr "Día de la Mujer y el Niño"
 
@@ -7892,6 +7883,9 @@ msgstr "El proxy de tu equipo no responde"
 
 msgid "Your conversations with your agents show up here."
 msgstr "Tus conversaciones con tus agentes aparecen aquí."
+
+msgid "Your go to chart style. It applies to all charts across the app"
+msgstr "Tu estilo de gráfico de siempre. Se aplica a todos los gráficos de la app"
 
 msgid "Your own shortcuts"
 msgstr "Tus propios atajos"

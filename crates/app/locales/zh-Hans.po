@@ -4560,9 +4560,6 @@ msgstr "10月"
 msgid "October"
 msgstr "十月"
 
-msgid "Of"
-msgstr "周期"
-
 msgid "Of each fill's value"
 msgstr "按每次成交金额"
 
@@ -6886,9 +6883,6 @@ msgstr "网关 URL 应类似 https://localhost:5000"
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "连接中断时，安装命令会自动重试；临时文件夹已满时，会改为下载到其他位置。"
 
-msgid "The look for charts across the app. Right-click a chart to change just its workspace."
-msgstr "整个应用中图表的外观。右键点击图表可只更改它所在的工作区。"
-
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr "市场概览和指数页新增图表：表现、领涨领跌、轮动、相关性、估值等。在热力图旁选择。"
 
@@ -7740,9 +7734,6 @@ msgstr "盈利交易"
 msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
 msgstr "有 OANDA 密钥时，账户可交易的每个品种都能搜索到。IBKR 也能找到美国以外的股票，设置 → 数据提供商会在密钥无效时告诉你。"
 
-msgid "Within (bars)"
-msgstr "期间（K 线数）"
-
 msgid "Women and Children's Day"
 msgstr "妇幼节"
 
@@ -7892,6 +7883,9 @@ msgstr "电脑的代理没有响应"
 
 msgid "Your conversations with your agents show up here."
 msgstr "你与代理的对话会显示在这里。"
+
+msgid "Your go to chart style. It applies to all charts across the app"
+msgstr "你的常用图表样式。它适用于整个应用中的所有图表"
 
 msgid "Your own shortcuts"
 msgstr "自定义快捷键"

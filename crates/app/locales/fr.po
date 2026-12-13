@@ -4560,9 +4560,6 @@ msgstr "oct."
 msgid "October"
 msgstr "octobre"
 
-msgid "Of"
-msgstr "De"
-
 msgid "Of each fill's value"
 msgstr "De la valeur de chaque exécution"
 
@@ -6886,9 +6883,6 @@ msgstr "L'URL de la passerelle doit ressembler à https://localhost:5000"
 msgid "The install command tries again when a connection drops, and downloads somewhere else when the temporary folder is full."
 msgstr "La commande d'installation réessaie quand la connexion se coupe et télécharge ailleurs quand le dossier temporaire est plein."
 
-msgid "The look for charts across the app. Right-click a chart to change just its workspace."
-msgstr "L’apparence des graphiques dans toute l’app. Faites un clic droit sur un graphique pour ne changer que son espace."
-
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr "L'aperçu des marchés et l'onglet Indices ont des graphiques : performance, meilleurs et pires, rotation, corrélation, valorisation et plus. Choisissez-en un à côté de la carte de chaleur."
 
@@ -7740,9 +7734,6 @@ msgstr "Transactions gagnantes"
 msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
 msgstr "Avec une clé OANDA, chaque instrument de votre compte est dans la recherche. IBKR trouve aussi les actions hors des États-Unis, et Paramètres → Fournisseurs de données signale une clé qui ne fonctionne pas."
 
-msgid "Within (bars)"
-msgstr "En (barres)"
-
 msgid "Women and Children's Day"
 msgstr "Fête des femmes et des enfants"
 
@@ -7892,6 +7883,9 @@ msgstr "Le proxy de votre ordinateur ne répond pas"
 
 msgid "Your conversations with your agents show up here."
 msgstr "Vos conversations avec vos agents apparaissent ici."
+
+msgid "Your go to chart style. It applies to all charts across the app"
+msgstr "Votre style de graphique habituel. Il s’applique à tous les graphiques de l’app"
 
 msgid "Your own shortcuts"
 msgstr "Vos propres raccourcis"
