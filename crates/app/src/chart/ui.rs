@@ -6242,11 +6242,20 @@ plot(bar_index == 2 ? na : close, linewidth=changed ? 4 : 1,
         d.frame(vec![]);
         d.frame(vec![]);
         let main = d.app.chart_ui.main_rect;
+        // The price scale's strip only (`scale_w` is at most 140): the
+        // watchlist beside it fills in quotes as they come (CI failed on
+        // EURUSD's arriving between the two looks). The bar's countdown
+        // ticks each second, so it's left out too.
         let scale = |d: &mut crate::drive::Driver| {
             let mut v: Vec<String> = d
                 .all_texts()
                 .into_iter()
-                .filter(|(_, r)| r.left() >= main.right() && main.y_range().contains(r.center().y))
+                .filter(|(_, r)| {
+                    r.left() >= main.right()
+                        && r.right() <= main.right() + 140.0
+                        && main.y_range().contains(r.center().y)
+                })
+                .filter(|(s, _)| !s.contains(':'))
                 .map(|(s, _)| s)
                 .collect();
             v.sort();
