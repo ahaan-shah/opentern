@@ -79,6 +79,7 @@ impl App {
             || self.alert_menu.is_some()
             || self.chart_menu.is_some()
             || self.scale_menu.is_some()
+            || self.interval_menu.is_some()
     }
 
     /// Whether menus and dialogs belong to viewport `vp` this frame.
@@ -324,5 +325,57 @@ mod tests {
             "opened from the main window, shown there"
         );
         assert!(d.text_rect(crate::i18n::tr("Open in new window")).is_some());
+    }
+
+    /// The interval in a chart's legend opens the intervals menu: in a
+    /// grid it changes the chart clicked, in a window the window's chart.
+    #[test]
+    fn the_legends_interval_changes_its_chart() {
+        use opentern_core::Timeframe;
+        let mut d = Driver::new("legend-interval");
+        d.frame(vec![]);
+        d.app.set_grid(crate::multi::Grid::TwoCols);
+        d.wait(|a| a.slots[1].as_ref().is_some_and(|s| !s.chart.bars.is_empty()));
+        for _ in 0..3 {
+            d.frame(vec![]);
+        }
+        let first = d.app.chart.tf;
+        // Chart `i`'s legend interval, then the `tf` row.
+        let pick = |d: &mut Driver, i: usize, tf: &str| {
+            let tf = Timeframe::parse(tf).unwrap();
+            let chart = d.app.with_slot(i, |a| a.chart.id).unwrap();
+            let at = d
+                .ctx
+                .read_response(egui::Id::new(("legend-tf", chart)))
+                .expect("the legend's interval")
+                .rect;
+            d.click(at.center());
+            assert!(d.app.interval_menu.is_some(), "the menu opens");
+            let row = d
+                .text_rect(&crate::shell::interval_name_for_tests(tf))
+                .expect("the interval's row");
+            d.click(row.center());
+            assert!(d.app.interval_menu.is_none(), "a pick closes it");
+            assert_eq!(d.app.active, i, "the chart clicked is the active one");
+            assert_eq!(d.app.chart.tf, tf);
+        };
+        // The grid's second chart, not the active one.
+        pick(&mut d, 1, "4h");
+        assert_eq!(
+            d.app.slots[0].as_ref().unwrap().chart.tf,
+            first,
+            "the other chart keeps its own"
+        );
+        // A chart in its own window.
+        d.app.open_chart_window();
+        d.wait(|a| a.slots[2].as_ref().is_some_and(|s| !s.chart.bars.is_empty()));
+        for _ in 0..3 {
+            d.frame(vec![]);
+        }
+        pick(&mut d, 2, "1D");
+        assert_eq!(
+            d.app.slots[1].as_ref().unwrap().chart.tf,
+            Timeframe::parse("4h").unwrap()
+        );
     }
 }

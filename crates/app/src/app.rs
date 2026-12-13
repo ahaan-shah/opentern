@@ -120,6 +120,8 @@ pub struct App {
     pub chart_menu: Option<(u64, egui::Pos2, Option<f64>)>,
     /// The price scale's right-click menu: on which chart, where.
     pub scale_menu: Option<(u64, egui::Pos2)>,
+    /// The intervals menu from the legend's interval: on which chart, where.
+    pub interval_menu: Option<(u64, egui::Pos2)>,
     /// The Settings page, when open (it takes the chart area).
     pub settings: Option<crate::settings::SettingsPage>,
     pub scripts: Vec<crate::scripting::ScriptRun>,
@@ -399,6 +401,7 @@ impl App {
             alert_menu: None,
             chart_menu: None,
             scale_menu: None,
+            interval_menu: None,
             ws: Default::default(),
             settings: None,
             scripts: Vec::new(),
@@ -1682,6 +1685,7 @@ impl App {
                     }
                 }
                 Action::ObjectTree => self.layout.widget = Some(crate::shell::Widget::ObjectTree),
+                Action::IntervalMenu(pos) => self.interval_menu = Some((self.chart.id, pos)),
                 Action::PriceMenu { price, text, pos } => {
                     self.price_menu = Some(PriceMenu {
                         chart: self.chart.id,
@@ -3311,6 +3315,7 @@ impl App {
         self.alert_line_menu(ctx);
         self.chart_menu(ctx);
         self.scale_menu(ctx);
+        self.legend_interval_menu(ctx);
     }
 
     /// A chart window's dialogs and menus (see `windows.rs`).
@@ -3386,6 +3391,7 @@ impl App {
         self.alert_menu = None;
         self.chart_menu = None;
         self.scale_menu = None;
+        self.interval_menu = None;
         if self.panics <= 3 {
             self.layout = Arrangement::default();
         }

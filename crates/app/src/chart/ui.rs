@@ -70,6 +70,9 @@ pub enum Action {
     /// A pane's legend had no room for all its indicators: its "N more"
     /// opens the Object tree, which lists them all.
     ObjectTree,
+    /// The interval in the legend's title was clicked: the intervals menu,
+    /// its top-left corner at the position.
+    IntervalMenu(Pos2),
 }
 
 /// Interaction state that isn't worth saving.
@@ -4401,7 +4404,27 @@ fn legend(
             if let Some(l) = logos {
                 l.paint(&painter, t, &chart.symbol, pos + vec2(9.0, 8.5), 9.0);
             }
+            let tf_slot = painter.add(egui::Shape::Noop);
             let r = painter.text(tpos, Align2::LEFT_TOP, &title, bold.clone(), pal.text);
+            // The interval opens the intervals menu, so a chart with no top
+            // bar of its own (in its own window) can change it too.
+            let before = painter.layout_no_wrap(format!("{} · ", chart.symbol.ticker()), bold.clone(), pal.text);
+            let tf_galley = painter.layout_no_wrap(chart.tf.label(), bold.clone(), pal.text);
+            let tf_rect =
+                Rect::from_min_size(tpos + vec2(before.size().x, 0.0), tf_galley.size()).expand2(vec2(4.0, 1.0));
+            let tf_resp = ui
+                .interact(tf_rect, Id::new(("legend-tf", chart.id)), Sense::click())
+                .on_hover_text(tr("Intervals"));
+            if tf_resp.hovered() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                painter.set(
+                    tf_slot,
+                    egui::epaint::RectShape::filled(tf_rect, CornerRadius::same(4), t.hover_wash()),
+                );
+            }
+            if tf_resp.clicked() {
+                actions.push(Action::IntervalMenu(tf_rect.left_bottom() + vec2(0.0, 4.0)));
+            }
             let mut xx = r.right() + 10.0;
             // Market open or closed (not for crypto, which never closes,
             // nor a rate published once a day).
