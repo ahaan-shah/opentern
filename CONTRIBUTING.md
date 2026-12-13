@@ -41,7 +41,8 @@ scripts or your own notes and planning files. Keep those outside the repository
 
 ## In the pull request
 
-- Say what it does, why, and how you checked it.
-- For anything on screen, add screenshots: dark and light theme, at the window's
-  smallest size (1000×640).
-- Fill in the checklist in the template.
+Follow [`docs/pull-requests.md`](docs/pull-requests.md): fill in every section of
+the template, and add screenshots for anything on screen or any bug you can see
+(dark and light theme, at the window's smallest size, 1000×640; before and after
+for a fix). Coding agents open pull requests with `gh`, which skips the template,
+so point yours at that file.
