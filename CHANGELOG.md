@@ -11,6 +11,7 @@
 
 ### Fixed
 - **Kraken pairs priced in CAD, AUD, CHF or BTC load.** Pairs like BTC/CAD or ETH/XBT asked Kraken for the wrong name, so their charts and order books stayed empty. Thanks to the author of pull request #92.
+- **Synced crosshairs update each chart's values too.** The OHLC, volume, indicator values and Data window now follow the mirrored crosshair's bar instead of staying on the latest bar. Each chart uses its own symbol and interval. Thanks to the author of pull request #93.
 
 ## 0.3.22 (2026-12-13)
 

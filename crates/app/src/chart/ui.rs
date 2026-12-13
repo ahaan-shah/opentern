@@ -1980,13 +1980,16 @@ pub fn show(
         (Some(_), Some(p)) => geos.first().filter(|g| g.rect.contains(p)).map(|g| g.y.value(p.y)),
         _ => None,
     };
+    // Resolve the foreign time once: the line and its displayed values
+    // must refer to the same candle on this chart's own interval.
+    let sync_idx = cui.sync_cross.and_then(|(time, _)| chart.crosshair_index(time));
     if hover_idx.is_none()
         && let Some((t0, price)) = cui.sync_cross
         && n > 0
     {
         // Another chart's crosshair, mirrored at the same time and price.
         let stroke = Stroke::new(1.0, pal.crosshair);
-        let i = chart.crosshair_index(t0).unwrap_or(0.0);
+        let i = sync_idx.unwrap_or(0.0);
         let xx = snap(x.x(i), ppp);
         if xx >= plot_all.left() && xx <= plot_all.right() {
             styled_vline(
@@ -2065,6 +2068,7 @@ pub fn show(
     }
     // ---- legend
     let legend_idx = hover_idx
+        .or(sync_idx)
         .filter(|i| *i >= 0.0 && (*i as usize) < n)
         .map(|i| i as usize)
         .or(n.checked_sub(1));
