@@ -6877,6 +6877,10 @@ msgstr "数据服务正在限制请求，{min} 分钟后重试。"
 msgid "The data service refused the key. Check it in Settings → Data providers."
 msgstr "数据服务拒绝了密钥。请在 设置 → 数据提供商 中检查。"
 
+#, message
+msgid "This data service doesn't serve your region. Another proxy or VPN server may work."
+msgstr "该数据服务不在你所在地区提供服务。换一个代理或 VPN 服务器可能有用。"
+
 msgid "The download came through damaged. Try again."
 msgstr "下载的文件已损坏。请重试。"
 

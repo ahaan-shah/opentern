@@ -6877,6 +6877,10 @@ msgstr "データサービスがリクエストを制限しています。{min}�
 msgid "The data service refused the key. Check it in Settings → Data providers."
 msgstr "データサービスがキーを拒否しました。設定 → データプロバイダーで確認してください。"
 
+#, message
+msgid "This data service doesn't serve your region. Another proxy or VPN server may work."
+msgstr "このデータサービスはお使いの地域では提供されていません。別のプロキシまたは VPN サーバーなら利用できる場合があります。"
+
 msgid "The download came through damaged. Try again."
 msgstr "ダウンロードが壊れていました。もう一度お試しください。"
 

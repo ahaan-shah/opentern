@@ -1015,6 +1015,11 @@ fn exchange_rank(ex: &str) -> u32 {
     }
 }
 
+/// How long a chart waits before asking a service that refused its region
+/// again: long enough not to fill the log, short enough to come back by
+/// itself once the connection leaves through somewhere else.
+const BLOCKED_RETRY: Duration = Duration::from_secs(300);
+
 /// One chart's data: cache, fetch, stream, reconnect.
 struct Session {
     chart: u64,
@@ -1332,6 +1337,7 @@ impl Session {
         let mut backoff = Duration::from_secs(1);
         let mut asked_corporate = false;
         loop {
+            let mut blocked = false;
             match self.load() {
                 Ok(()) => {
                     // The answer came: any earlier error goes away now,
@@ -1345,11 +1351,35 @@ impl Session {
                 // Closed mid-download: nothing more to say (the same
                 // chart may already be showing its new session).
                 Err(_) if crate::limits::cancelled() => return,
+                // A region block is the same answer however often it's asked:
+                // reconnecting every few seconds only fills the log, so say
+                // why and wait long before trying again.
+                Err(e) if e.permanent() => {
+                    blocked = true;
+                    let msg = e.to_string();
+                    if self.bars.is_empty() {
+                        self.status(Status::Error(msg));
+                    } else {
+                        self.status(Status::Offline(msg));
+                    }
+                }
                 Err(e) if self.bars.is_empty() => self.status(Status::Error(e.to_string())),
                 Err(e) => self.status(Status::Offline(e.to_string())),
             }
             if !self.handle_cmds() {
                 return;
+            }
+            if blocked {
+                // Nothing to stream: the service that would stream is the one
+                // refusing. Answer More and Stop meanwhile.
+                let until = Instant::now() + BLOCKED_RETRY;
+                while Instant::now() < until {
+                    if !self.handle_cmds() {
+                        return;
+                    }
+                    std::thread::sleep(Duration::from_millis(200));
+                }
+                continue;
             }
             let started = Instant::now();
             let mut live = false;
@@ -1378,7 +1408,10 @@ impl Session {
                 }
                 return;
             }
-            if started.elapsed() > Duration::from_secs(60) {
+            // A stream that carried prices is healthy, however brief: don't
+            // make the next reconnect wait (an unstable proxy used to push
+            // this to 30 s between attempts).
+            if live || started.elapsed() > Duration::from_secs(60) {
                 backoff = Duration::from_secs(1);
             }
             let msg = match result {
@@ -1394,7 +1427,7 @@ impl Session {
                 }
                 std::thread::sleep(Duration::from_millis(200));
             }
-            backoff = (backoff * 2).min(Duration::from_secs(30));
+            backoff = (backoff * 2).min(Duration::from_secs(10));
         }
     }
 

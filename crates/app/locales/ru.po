@@ -6877,6 +6877,10 @@ msgstr "Сервис данных ограничивает запросы. По�
 msgid "The data service refused the key. Check it in Settings → Data providers."
 msgstr "Служба данных отклонила ключ. Проверьте его в Настройки → Поставщики данных."
 
+#, message
+msgid "This data service doesn't serve your region. Another proxy or VPN server may work."
+msgstr "Этот сервис данных не работает в вашем регионе. Может помочь другой прокси- или VPN-сервер."
+
 msgid "The download came through damaged. Try again."
 msgstr "Загрузка пришла повреждённой. Повторите попытку."
 

@@ -16,6 +16,18 @@ pub enum Error {
     /// The service is down or too slow while the internet works; the
     /// message names it.
     Down(String),
+    /// The service won't serve this region at all (HTTP 451): the answer
+    /// won't change by asking again, only by leaving through another exit.
+    Blocked,
+}
+
+impl Error {
+    /// Whether asking again could change the answer: a region block won't
+    /// (a reconnect only fills the log), a lost connection or a busy
+    /// service will.
+    pub fn permanent(&self) -> bool {
+        matches!(self, Error::Blocked)
+    }
 }
 
 /// What an `Offline` error says when nothing has answered lately: the
@@ -34,6 +46,11 @@ pub const KEY_REFUSED: &str = "The data service refused the key. Check it in Set
 /// The start of what Yahoo's 404 says: a symbol it no longer has.
 pub const GONE: &str = "Yahoo has no data for this symbol";
 
+/// What a service says when it won't serve this region at all (HTTP 451, as
+/// Binance answers the United States): asking again or asking its mirror
+/// changes nothing, only another exit does.
+pub const REGION_BLOCKED: &str = "This data service doesn't serve your region. Another proxy or VPN server may work.";
+
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -42,6 +59,7 @@ impl std::fmt::Display for Error {
             Error::Offline if net_ok() => write!(f, "{UNREACHABLE}"),
             Error::Offline => write!(f, "{NO_INTERNET}"),
             Error::Bad(m) | Error::Down(m) => write!(f, "{m}"),
+            Error::Blocked => write!(f, "{REGION_BLOCKED}"),
         }
     }
 }
@@ -282,6 +300,10 @@ pub(crate) fn get_json_refusal(
     url: &str,
 ) -> std::result::Result<serde_json::Value, (Error, bool)> {
     fetch_json(agent, url, None).map_err(|f| match f {
+        // A region block (451, as Binance answers the United States) is the
+        // same at its mirrors and won't lift by asking again: no other host
+        // is worth asking, and the caller waits long before retrying.
+        Fail::Status(451) => (Error::Blocked, true),
         Fail::Status(c) => (
             Error::Bad(format!("The data service answered with an error ({c}).")),
             matches!(c, 400 | 404),

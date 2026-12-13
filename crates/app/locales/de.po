@@ -6877,6 +6877,10 @@ msgstr "Der Datendienst begrenzt die Anfragen. Neuer Versuch in {min} Min."
 msgid "The data service refused the key. Check it in Settings → Data providers."
 msgstr "Der Datendienst hat den Schlüssel abgelehnt. Prüfe ihn unter Einstellungen → Datenanbieter."
 
+#, message
+msgid "This data service doesn't serve your region. Another proxy or VPN server may work."
+msgstr "Dieser Datendienst ist in deiner Region nicht verfügbar. Ein anderer Proxy- oder VPN-Server könnte helfen."
+
 msgid "The download came through damaged. Try again."
 msgstr "Der Download ist beschädigt angekommen. Versuche es erneut."
 

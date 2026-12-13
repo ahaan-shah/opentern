@@ -18,6 +18,9 @@
 ### Fixed
 - **Kraken pairs priced in CAD, AUD, CHF or BTC load.** Pairs like BTC/CAD or ETH/XBT asked Kraken for the wrong name, so their charts and order books stayed empty. Thanks to the author of pull request #92.
 - **Synced crosshairs update each chart's values too.** The OHLC, volume, indicator values and Data window now follow the mirrored crosshair's bar instead of staying on the latest bar. Each chart uses its own symbol and interval. Thanks to the author of pull request #93.
+### Fixed
+- **A proxy hiccup no longer blanks every source.** Your computer's proxy was judged by one 1.5-second check: a single failure (a proxy restarting, a busy port) sent every connection direct for 30 seconds, and asking itself stalled a stream. It now stays in use until two checks in a row fail, is asked again within seconds rather than half a minute, and a tunnel that got through counts as proof it's back. Live streams also reconnect within 10 seconds instead of waiting up to 30, and one that carried even a single price reconnects at once.
+- **A service that won't serve your region says so, and stops retrying.** Binance answers the United States with HTTP 451 (its market-data mirror included), and a chart kept reconnecting every few seconds, filling the status line with "an error (451)" and never changing the answer. It now names the reason plainly and waits five minutes before trying again, so a proxy or VPN that moves you elsewhere brings the chart back by itself.
 
 ## 0.3.22 (2026-12-13)
 

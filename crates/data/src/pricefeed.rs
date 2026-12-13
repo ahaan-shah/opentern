@@ -30,7 +30,9 @@ const RETRY: Duration = Duration::from_secs(30);
 const SEND_GAP: Duration = Duration::from_millis(250);
 /// How often the book is looked over (due requests, prices to send).
 const TEND: Duration = Duration::from_millis(50);
-const BACKOFF_MAX: Duration = Duration::from_secs(30);
+/// Longest wait before the next connection. A stream that carried a price
+/// resets the wait: a shaky proxy used to push this to half a minute.
+const BACKOFF_MAX: Duration = Duration::from_secs(10);
 /// Binance spot's stream gives the day's open, its previous-close stand-in:
 /// REST is asked only if the stream says nothing for this long.
 const GRACE: Duration = Duration::from_secs(5);
@@ -306,6 +308,9 @@ struct Shard {
     answers: Receiver<Answer>,
     out: Out,
     tended: Option<Instant>,
+    /// A price came through on the connection now open: it works, and so
+    /// does whatever it goes through, so the next one needn't wait long.
+    heard: bool,
 }
 
 /// How a connection ended.
@@ -401,7 +406,9 @@ impl Shard {
                 Ok(Some(text)) => {
                     if let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) {
                         let now = Instant::now();
-                        for t in self.feed.parse(&v, &mut chans) {
+                        let ticks = self.feed.parse(&v, &mut chans);
+                        self.heard |= !ticks.is_empty();
+                        for t in ticks {
                             self.book.tick(t, now);
                         }
                     }
@@ -429,10 +436,15 @@ impl Shard {
                 continue;
             }
             let started = Instant::now();
+            // Whether this connection carries a price, not how long it lasts,
+            // is what says it works.
+            self.heard = false;
             match self.connection() {
                 End::Done => return,
                 End::Dropped => {
-                    if started.elapsed() > Duration::from_secs(60) {
+                    // A price that got through means the connection (and the
+                    // proxy) is fine: a short stream is no reason to wait long.
+                    if self.heard || started.elapsed() > Duration::from_secs(60) {
                         backoff = Duration::from_secs(1);
                     }
                     retry_at = Some(Instant::now() + backoff);
@@ -531,6 +543,7 @@ impl Streams {
             answers,
             out: self.out.clone(),
             tended: None,
+            heard: false,
         };
         if std::thread::Builder::new()
             .name(format!("quotes-{name}"))

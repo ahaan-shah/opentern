@@ -502,6 +502,7 @@ fn named(s: &Symbol, e: Error) -> Error {
         Error::Bad(m) => Error::Bad(format!("{}: {m}", s.id)),
         Error::Down(m) => Error::Down(format!("{}: {m}", s.id)),
         Error::Offline => Error::Offline,
+        Error::Blocked => Error::Blocked,
     }
 }
 
