@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **Synced crosshairs update each chart's values too.** The OHLC, volume, indicator values and Data window now follow the mirrored crosshair's bar instead of staying on the latest bar. Each chart uses its own symbol and interval.
+
 ## 0.3.22 (2026-12-13)
 
 A layout for each workspace, groups of drawings and visual order, shortcuts that draw at the pointer, and monthly charts on every exchange.

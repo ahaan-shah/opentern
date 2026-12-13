@@ -325,6 +325,9 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   Time sync by the candle holding the time, but can't lead it. Mirrored
   crosshairs land on the candle holding the time (`Chart::crosshair_index`;
   calendar months past the last bar), and their date tag names that candle.
+  The mirrored bar also selects the OHLC, volume, indicator legend values and
+  Data window; a local pointer takes priority, and without a crosshair the
+  values return to the latest bar.
   Session ids come from `chart::new_session_id()` (global). Drawings saved on one
   chart reload on other charts with the same symbol. Alerts still evaluate against
   the active chart's studies only.

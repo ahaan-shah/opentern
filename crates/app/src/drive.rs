@@ -3639,6 +3639,117 @@ mod formula_tests {
     }
 
     #[test]
+    fn synced_crosshairs_select_the_bar_for_prices_and_indicators() {
+        use crate::multi::Grid;
+        let mut d = Driver::new("crosshair-sync-values");
+        d.app.set_grid(Grid::TwoCols);
+        d.app.multi.sync.time = true;
+        d.wait(|a| a.slots.iter().flatten().all(|s| !s.chart.bars.is_empty()));
+        // Stop demo sessions so late history or ticks cannot change the fixture.
+        d.app.each_chart(|a| {
+            a.close_chart_data();
+            a.chart.id = crate::chart::new_session_id();
+            a.add_study(opentern_series::builtins::by_id("ema").unwrap());
+        });
+        d.frame(vec![]);
+        let left = d.app.chart_ui.main_rect;
+        for fraction in [0.35, 0.6] {
+            d.move_to(pos2(left.left() + left.width() * fraction, left.center().y));
+            d.frame(vec![]);
+            let time = d.app.multi.cross.expect("local crosshair").0;
+            let (index, close, ema, rect) = d
+                .app
+                .with_slot(1, |a| {
+                    let i = a.chart.crosshair_index(time).unwrap() as usize;
+                    assert!(i < a.chart.bars.len() - 1, "a historical bar, not the latest");
+                    assert_eq!(a.chart_ui.hover_index, Some(i), "mirrored data window index");
+                    let study = a.chart.studies.iter().find(|s| s.meta().id == "ema").unwrap();
+                    let fmt = |v| crate::format::price(v, a.chart.precision());
+                    (
+                        i,
+                        crate::format::price(a.chart.bars[i].close, a.chart.precision()),
+                        fmt(study.inst.out.plots[0][i]),
+                        a.chart_ui.main_rect,
+                    )
+                })
+                .unwrap();
+            let texts = d.all_texts();
+            for value in [close, ema] {
+                assert!(
+                    texts
+                        .iter()
+                        .any(|(text, r)| text == &value && rect.contains(r.left_top())),
+                    "bar {index}: follower paints {value}"
+                );
+            }
+        }
+        // Crossing to the other chart uses its local pointer, not stale sync.
+        let right = d.app.with_slot(1, |a| a.chart_ui.main_rect).unwrap();
+        d.move_to(right.center());
+        d.frame(vec![]);
+        let time = d.app.multi.cross.unwrap().0;
+        assert_eq!(
+            d.app.chart_ui.hover_index,
+            d.app.chart.crosshair_index(time).map(|i| i as usize)
+        );
+        // With sync off, or the pointer outside the grid, read the latest bar again.
+        d.app.multi.sync.crosshair = false;
+        d.frame(vec![]);
+        assert_eq!(d.app.chart_ui.hover_index, d.app.chart.bars.len().checked_sub(1));
+        d.app.multi.sync.crosshair = true;
+        d.move_to(pos2(10.0, 10.0));
+        d.frame(vec![]);
+        d.frame(vec![]);
+        d.app
+            .each_chart(|a| assert_eq!(a.chart_ui.hover_index, a.chart.bars.len().checked_sub(1)));
+        assert_eq!(d.app.panics, 0);
+    }
+
+    #[test]
+    fn synced_crosshair_values_use_the_followers_interval() {
+        use crate::multi::Grid;
+        let mut d = Driver::new("crosshair-sync-values-interval");
+        d.app.set_grid(Grid::TwoCols);
+        d.wait(|a| a.slots.iter().flatten().all(|s| !s.chart.bars.is_empty()));
+        d.app.each_chart(|a| {
+            a.close_chart_data();
+            a.chart.id = crate::chart::new_session_id();
+        });
+        let bars = d.app.chart.bars.clone();
+        let tf = d.app.chart.tf;
+        let other = opentern_core::starter_watchlist()
+            .into_iter()
+            .find(|s| s.id != d.app.chart.symbol.id)
+            .unwrap();
+        d.app.with_slot(1, |a| {
+            a.chart.tf = opentern_core::Timeframe {
+                count: tf.count * 3,
+                ..tf
+            };
+            a.chart.symbol = other;
+            a.chart.bars = bars.into_iter().step_by(3).collect();
+            a.chart.view.right = a.chart.bars.len() as f64;
+        });
+        d.frame(vec![]);
+        let left = d.app.chart_ui.main_rect;
+        d.move_to(left.center());
+        d.frame(vec![]);
+        let time = d.app.multi.cross.unwrap().0;
+        let source = d.app.chart_ui.hover_index.unwrap();
+        d.app.with_slot(1, |a| {
+            let i = a.chart_ui.hover_index.unwrap();
+            assert_eq!(i, source / 3, "containing candle, not the source index");
+            assert!(a.chart.bars[i].time <= time);
+            assert!(a.chart.bars[i + 1].time > time);
+            assert!(
+                matches!(a.chart_ui.sync_cross, Some((_, None))),
+                "no foreign price line"
+            );
+        });
+        assert_eq!(d.app.panics, 0);
+    }
+
+    #[test]
     fn charts_resize_switch_and_maximize() {
         use crate::multi::Grid;
         let mut d = Driver::new("multi-resize");
