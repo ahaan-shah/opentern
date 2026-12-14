@@ -315,6 +315,9 @@ pub fn guess_currency(id: &str) -> String {
             let t = t.strip_suffix(".P").unwrap_or(t).replace(['-', '/'], "");
             crate::provider::split_pair(&t)
                 .map(|(_, q)| q.to_string())
+                // Kraken's other quotes (CAD, AUD, CHF ...): the last three
+                // letters, as `kraken::pairs` reads them.
+                .or_else(|| (ex == "KRAKEN" && t.len() > 3 && t.is_ascii()).then(|| t[t.len() - 3..].to_string()))
                 .unwrap_or_default()
         }
         _ => String::new(),
@@ -841,6 +844,10 @@ mod tests {
         assert_eq!(guess_currency("BINANCE:BTCUSDT.P"), "USDT");
         assert_eq!(guess_currency("HYPERLIQUID:ETHUSDC.P"), "USDC");
         assert_eq!(guess_currency("YAHOO:VOD.L"), "");
+        // Quotes only Kraken lists, read as `kraken::pairs` does.
+        assert_eq!(guess_currency("KRAKEN:BTCCAD"), "CAD");
+        assert_eq!(guess_currency("KRAKEN:ETHCHF"), "CHF");
+        assert_eq!(guess_currency("KRAKEN:SOLAUD"), "AUD");
     }
 
     #[test]
