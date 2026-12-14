@@ -1047,6 +1047,11 @@ struct Session {
     cache: Option<Cache>,
     bars: Vec<Bar>,
     complete: bool,
+    /// The newest cached bar, when the chart went unopened too long and
+    /// only the newest bars were downloaded: older history comes from the
+    /// source until it reaches this bar, then from the cache, so the days
+    /// between aren't skipped.
+    gap: Option<i64>,
     /// Splits and bonus issues (date, ratio), for prices that don't
     /// reflect them yet (`yahoo::split_adjust`).
     splits: Vec<(i64, f64)>,
@@ -1107,6 +1112,7 @@ impl Session {
             cache,
             bars: Vec::new(),
             complete: false,
+            gap: None,
             splits: Vec::new(),
             cmds,
             out,
@@ -1193,12 +1199,14 @@ impl Session {
             Some(last) => {
                 let behind = bars_behind(last.time, self.base);
                 if behind > wanted {
-                    // Too far behind to patch: start over.
-                    if let Some(c) = &self.cache {
-                        let _ = c.clear(&self.cache_id, self.base);
-                    }
+                    // Too far behind to patch: the newest bars first. The
+                    // cached ones stay (the source may no longer have
+                    // them); scrolling back fills the days between first.
+                    let cached = last.time;
+                    let fresh = self.provider.latest(&self.symbol, self.base, wanted)?;
                     self.bars.clear();
-                    self.provider.latest(&self.symbol, self.base, wanted)?
+                    self.gap = fresh.first().filter(|f| f.time > cached).map(|_| cached);
+                    fresh
                 } else {
                     let fresh = self
                         .provider
@@ -1259,6 +1267,30 @@ impl Session {
             return;
         };
         let n = if self.base == self.tf { MORE } else { self.wanted() / 2 };
+        // The days between the cached bars and the newest download: from
+        // the source, only bars inside the hole (nothing twice).
+        if let Some(gap) = self.gap {
+            match self.provider.before(&self.symbol, self.base, first, n) {
+                Ok(net) => {
+                    if net.first().is_none_or(|b| b.time <= gap) {
+                        // Reached the cache, or the source has no more.
+                        self.gap = None;
+                    }
+                    let net: Vec<Bar> = net.into_iter().filter(|b| b.time > gap && b.time < first).collect();
+                    if !net.is_empty() {
+                        self.save(&net);
+                        self.bars.splice(0..0, net);
+                        self.publish();
+                        return;
+                    }
+                }
+                // The cache's older bars would skip the hole: ask again.
+                Err(e) => {
+                    self.status(Status::Offline(e.to_string()));
+                    return;
+                }
+            }
+        }
         let mut older = self
             .cache
             .as_ref()
@@ -3201,6 +3233,7 @@ mod tests {
             cache: None,
             bars: Vec::new(),
             complete: false,
+            gap: None,
             splits: Vec::new(),
             cmds: crx,
             out: Out {
@@ -3332,6 +3365,7 @@ mod tests {
             cache: Some(cache),
             bars: (100..110).map(bar).collect(),
             complete: false,
+            gap: None,
             splits: Vec::new(),
             cmds: crx,
             out: Out {
@@ -3360,6 +3394,89 @@ mod tests {
         assert_eq!(events(&erx), (Some(110), true), "the cached bars show");
         s.more();
         assert_eq!(events(&erx), (None, true), "nothing more to show");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A chart unopened for longer than one download: its cached bars stay,
+    /// and scrolling back fills the days between from the source before
+    /// the cache's, each bar once.
+    #[test]
+    fn a_long_unopened_chart_fills_its_hole() {
+        let min = 60_000;
+        let now = crate::provider::now_ms() / min * min;
+        let start = now - 10 * 1440 * min;
+        let bar = |t: i64| Bar {
+            time: t,
+            open: 1.0,
+            high: 1.0,
+            low: 1.0,
+            close: (t / min) as f64,
+            volume: 1.0,
+            quote_volume: None,
+        };
+        // The source has every minute of the last 10 days.
+        let all: Vec<Bar> = (0..10 * 1440).map(|i| bar(start + i * min)).collect();
+        struct Source(Vec<Bar>);
+        impl Provider for Source {
+            fn natives(&self) -> Vec<Timeframe> {
+                vec![Timeframe::new(1, opentern_core::Unit::Minute)]
+            }
+            fn latest(&self, _: &Symbol, _: Timeframe, n: usize) -> crate::provider::Result<Vec<Bar>> {
+                Ok(self.0[self.0.len().saturating_sub(n)..].to_vec())
+            }
+            fn since(&self, _: &Symbol, _: Timeframe, t: i64) -> crate::provider::Result<Vec<Bar>> {
+                Ok(self.0.iter().filter(|b| b.time >= t).copied().collect())
+            }
+            fn before(&self, _: &Symbol, _: Timeframe, end: i64, n: usize) -> crate::provider::Result<Vec<Bar>> {
+                let z = self.0.partition_point(|b| b.time < end);
+                Ok(self.0[z.saturating_sub(n)..z].to_vec())
+            }
+            fn stream(&self, _: &Symbol, _: Timeframe, _: &mut dyn FnMut(Live) -> bool) -> crate::provider::Result<()> {
+                Err(Error::Offline)
+            }
+        }
+        let dir = std::env::temp_dir().join(format!("opentern-hole-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let tf = Timeframe::new(1, opentern_core::Unit::Minute);
+        let cache = Cache::open(&dir).unwrap();
+        let sym = pair("BINANCE:BTCUSDT");
+        // Cached: the first day, plus 100 bars from before the source's reach.
+        let older: Vec<Bar> = (1..=100).map(|i| bar(start - i * min)).rev().collect();
+        cache.save(&sym.id, tf, &older).unwrap();
+        cache.save(&sym.id, tf, &all[..1440]).unwrap();
+        let (etx, _erx) = unbounded();
+        let (_ctx, crx) = unbounded();
+        let mut s = Session {
+            chart: 1,
+            cache_id: sym.id.clone(),
+            symbol: sym.clone(),
+            tf,
+            base: tf,
+            tz: TimeZone::UTC,
+            provider: Arc::new(Source(all.clone())),
+            cache: Some(Cache::open(&dir).unwrap()),
+            bars: Vec::new(),
+            complete: false,
+            gap: None,
+            splits: Vec::new(),
+            cmds: crx,
+            out: Out {
+                tx: etx,
+                wake: Arc::new(|| {}),
+            },
+        };
+        s.load().unwrap();
+        assert_eq!(s.bars.len(), INITIAL, "the newest bars first");
+        assert!(s.gap.is_some());
+        for _ in 0..20 {
+            s.more();
+        }
+        let want: Vec<i64> = older.iter().chain(&all).map(|b| b.time).collect();
+        let got: Vec<i64> = s.bars.iter().map(|b| b.time).collect();
+        assert_eq!(got, want, "every minute once, in order");
+        let kept = cache.last(&sym.id, tf, 1_000_000).unwrap();
+        assert_eq!(kept.len(), want.len(), "the cache kept its old bars, none twice");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
