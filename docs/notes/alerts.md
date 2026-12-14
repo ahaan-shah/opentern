@@ -19,6 +19,14 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   `OPENTERN_HEADLESS` is set.
 - UI: Create/Edit alert dialog (Alt+A, top-bar Alert, the widget's +), Alerts widget
   (state, pause/restart, edit, delete on hover); its clock button swaps the list for the History of what fired (`Alerts::history`, bin clears it). There is no Alerts log tab any more: an arrangement saved with it opens with no tab (`shell::known_tab`).
+- **What fired opens its chart** (`App::open_alert_chart`): a click on a
+  History row, on the alert's card (or its entry in Notifications:
+  `Note::fired`) or on the alert's row (double-click still edits) shows the
+  symbol on the active chart, synced like a watchlist pick. A watchlist
+  alert opens the symbol it fired on (its row, with no one symbol, opens
+  nothing). An indicator's or a script's alert brings its interval; a price
+  or line alert keeps the chart's. The symbol's details come from the alert
+  (`sym`, or the list's), else `Symbol::bare`.
 - The dialog (redesigned 13 Dec 2026 from the maintainer's mock): an alarm in the
   title (`dialogs::frame_icon`), then two columns: Symbol (with its logo, or a list
   icon for a watchlist) | Watch; When it's | Value (the quote currency, or "%", at the
