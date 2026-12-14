@@ -757,6 +757,13 @@ impl Alerts {
     }
 }
 
+/// The details alert `a` keeps of `id`: its symbol, or for a watchlist
+/// alert the list's.
+pub(crate) fn alert_symbol<'a>(a: &'a Alert, id: &str) -> Option<&'a opentern_core::Symbol> {
+    let listed = a.list.as_ref().and_then(|l| l.symbols.iter().find(|s| s.id == id));
+    listed.or(a.sym.as_ref().filter(|s| s.id == id))
+}
+
 /// [`Condition::summary`] in the interface's language.
 pub(crate) fn condition(c: &Condition) -> String {
     let op = |o: &opentern_engine::alerts::Op| tr(o.name()).to_lowercase();
@@ -1240,8 +1247,33 @@ impl App {
         let body = shown(&f.symbol, &f.message);
         let id = self.alerts.list[i].0.id;
         let rings = self.alerts.list[i].0.sound;
-        self.notify_alert_fired(&f.name, &body, rings.then_some(id));
+        self.notify_alert_fired(&f.name, &body, rings.then_some(id), (id, f.symbol.clone()));
         self.egui_ctx.request_repaint();
+    }
+
+    /// Shows an alert's symbol on the active chart (`symbol`: for a
+    /// watchlist alert, the one it fired on). An indicator's or a script's
+    /// alert brings its interval along; with the alert gone, just the symbol.
+    pub(crate) fn open_alert_chart(&mut self, alert: i64, symbol: &str) {
+        if symbol.is_empty() {
+            return;
+        }
+        let a = self.alerts.list.iter().map(|(a, _)| a).find(|a| a.id == alert);
+        let sym = a
+            .and_then(|a| alert_symbol(a, symbol))
+            .cloned()
+            .unwrap_or_else(|| opentern_core::Symbol::bare(symbol));
+        let tf = a
+            .filter(|a| matches!(a.condition, Condition::Plot { .. } | Condition::Script { .. }))
+            .and_then(|a| Timeframe::parse(&a.tf));
+        if sym.id == self.chart.symbol.id {
+            self.layout.overview = false;
+        } else {
+            self.open_symbol_synced(sym);
+        }
+        if let Some(tf) = tf {
+            self.set_interval_synced(tf);
+        }
     }
 
     /// Alerts that fired while the app was closed: one notification.
@@ -1332,6 +1364,7 @@ impl App {
         let mut edit = None;
         let mut delete = None;
         let mut toggle = None;
+        let mut open = None;
         let now = now_ms();
         egui::ScrollArea::vertical().id_salt("alerts-list").show(ui, |ui| {
             // Rounded rows that light up under the pointer, as the
@@ -1342,6 +1375,10 @@ impl App {
                 let p = ui.painter();
                 // Pointer inside, not `hovered()`: the buttons would steal it.
                 let inside = ui.rect_contains_pointer(r);
+                // A click shows its chart (a watchlist alert has no one symbol).
+                if inside && !a.symbol.is_empty() {
+                    ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                }
                 let hover = crate::motion::hover_if(&resp, inside);
                 p.rect_filled(
                     r,
@@ -1444,9 +1481,14 @@ impl App {
                 }
                 if resp.double_clicked() {
                     edit = Some(a.id);
+                } else if resp.clicked() {
+                    open = Some((a.id, a.symbol.clone()));
                 }
             }
         });
+        if let Some((id, symbol)) = open {
+            self.open_alert_chart(id, &symbol);
+        }
         if let Some(id) = toggle
             && let Some((a, _)) = self.alerts.list.iter().find(|(a, _)| a.id == id)
         {
@@ -1481,6 +1523,7 @@ impl App {
         const ROW: f32 = 52.0;
         let tz = self.chart.tz.clone();
         let n = self.alerts.log.len();
+        let mut open = None;
         egui::ScrollArea::vertical()
             .id_salt("alert-history")
             .auto_shrink([false; 2])
@@ -1488,7 +1531,7 @@ impl App {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 for k in range {
                     let f = &self.alerts.log[k];
-                    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::hover());
+                    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click());
                     let p = ui.painter();
                     p.rect_filled(
                         r,
@@ -1510,11 +1553,23 @@ impl App {
                     let what = crate::format::elide_to(p, &message, &font, r.width() - 20.0);
                     p.text(pos2(r.left() + 10.0, y2), Align2::LEFT_CENTER, &what, font, t.text2);
                     // Cut short: the whole message on hover.
-                    if what != message {
-                        resp.on_hover_text(message);
+                    let tip = if what != message {
+                        message
+                    } else {
+                        tr("Open chart").to_string()
+                    };
+                    if resp
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .on_hover_text(tip)
+                        .clicked()
+                    {
+                        open = Some((f.alert_id, f.symbol.clone()));
                     }
                 }
             });
+        if let Some((id, symbol)) = open {
+            self.open_alert_chart(id, &symbol);
+        }
     }
 }
 
@@ -1921,5 +1976,96 @@ mod tests {
         let t = Instant::now();
         super::finish_sending(Duration::from_millis(200));
         assert!(t.elapsed() < Duration::from_secs(5));
+    }
+
+    /// What fired opens its chart: a history row, the alert's card and the
+    /// alert's row show its symbol; an indicator's alert brings its
+    /// interval, a price alert keeps the chart's.
+    #[test]
+    fn what_fired_opens_its_chart() {
+        use opentern_engine::alerts::Op;
+        let mut d = crate::drive::Driver::new("alert-opens-chart");
+        d.app.layout.widget = Some(crate::shell::Widget::Alerts);
+        d.frame(vec![]);
+        let pick = |t: &str| {
+            opentern_core::starter_watchlist()
+                .into_iter()
+                .find(|s| s.ticker() == t)
+                .unwrap()
+        };
+        let (eth, btc) = (pick("ETHUSDT"), pick("BTCUSDT"));
+        let (h1, h4) = (Timeframe::parse("1h").unwrap(), Timeframe::parse("4h").unwrap());
+        let alert = |message: &str, condition: Condition| Alert {
+            symbol: eth.id.clone(),
+            tf: "4h".into(),
+            message: message.into(),
+            condition,
+            sym: Some(eth.clone()),
+            ..Default::default()
+        };
+        let rsi = Condition::Plot {
+            uid: 1,
+            study: "RSI".into(),
+            plot: 0,
+            title: "RSI".into(),
+            op: Op::CrossingUp,
+            value: Some(70.0),
+        };
+        d.app.save_alert(alert("ETH momentum", rsi));
+        let id = d.app.alerts.list.last().unwrap().0.id;
+        let back = |d: &mut crate::drive::Driver| {
+            d.app.open_symbol(btc.clone());
+            d.app.set_interval(h1);
+            for _ in 0..3 {
+                d.frame(vec![]);
+            }
+        };
+        let shown = |d: &crate::drive::Driver, tf| {
+            assert_eq!(d.app.chart.symbol.id, eth.id);
+            assert_eq!(d.app.chart.tf, tf);
+        };
+        // A history row.
+        back(&mut d);
+        d.app.alerts.history = true;
+        d.app.alerts.log.insert(
+            0,
+            Fired {
+                alert_id: id,
+                name: "ETH fired".into(),
+                symbol: eth.id.clone(),
+                time: 1_764_000_000_000,
+                message: "RSI crossing up 70".into(),
+            },
+        );
+        let row = d.text_rect("ETH fired").expect("history row");
+        d.click(row.center());
+        shown(&d, h4);
+        // The card.
+        d.app.alerts.history = false;
+        back(&mut d);
+        d.app
+            .notify_alert_fired("ETH card", "RSI crossing up 70", None, (id, eth.id.clone()));
+        // A card shows from its second frame (it's measured first).
+        d.frame(vec![]);
+        let card = d.text_rect("ETH card").expect("card");
+        d.click(card.center());
+        shown(&d, h4);
+        assert!(d.text_rect("ETH card").is_none(), "put away");
+        // The alert's row; a price alert keeps the chart's interval.
+        back(&mut d);
+        let row = d.text_rect("ETH momentum").expect("alert row");
+        d.click(row.center());
+        shown(&d, h4);
+        d.app.save_alert(alert(
+            "ETH level",
+            Condition::Price {
+                op: Op::Crossing,
+                value: 1.0,
+            },
+        ));
+        back(&mut d);
+        let row = d.text_rect("ETH level").expect("alert row");
+        d.click(row.center());
+        shown(&d, h1);
     }
 }

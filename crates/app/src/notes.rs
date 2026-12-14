@@ -23,6 +23,9 @@ pub struct Note {
     /// An alert that fired with its sound on (its id): the card stays while
     /// it rings, and putting it away stops the sound.
     pub ring: Option<i64>,
+    /// An alert that fired: its id and the symbol it fired on (a click
+    /// shows its chart).
+    pub fired: Option<(i64, String)>,
 }
 
 /// A card on screen.
@@ -57,13 +60,14 @@ impl App {
             path,
             alert: None,
             ring: None,
+            fired: None,
         };
         self.push_note(n);
     }
 
-    /// An alert that fired: its card, ringing until put away or muted when
-    /// `ring` (the alert's id) is set.
-    pub fn notify_alert_fired(&mut self, title: &str, body: &str, ring: Option<i64>) {
+    /// An alert that fired (`fired`: its id and the symbol it fired on): its
+    /// card, ringing until put away or muted when `ring` (the alert's id) is set.
+    pub fn notify_alert_fired(&mut self, title: &str, body: &str, ring: Option<i64>, fired: (i64, String)) {
         let n = Note {
             time: jiff::Timestamp::now().as_millisecond(),
             icon: ph::ALARM,
@@ -72,6 +76,7 @@ impl App {
             path: None,
             alert: None,
             ring,
+            fired: Some(fired),
         };
         // One card per ringing alert: a new firing takes the old one's place.
         if let Some(id) = ring {
@@ -92,6 +97,7 @@ impl App {
             path: None,
             alert: Some(key),
             ring: None,
+            fired: None,
         };
         self.push_note(n);
     }
@@ -118,6 +124,17 @@ impl App {
             self.notes.unread += 1;
         }
         self.egui_ctx.request_repaint();
+    }
+
+    /// What a click on a notification opens: its file or folder, or the
+    /// chart of the alert that fired.
+    fn open_note(&mut self, n: Note) {
+        if let Some(p) = n.path {
+            crate::app::open_path(&p);
+        }
+        if let Some((id, symbol)) = n.fired {
+            self.open_alert_chart(id, &symbol);
+        }
     }
 
     /// Every notification pops up as a small card in the window's top right
@@ -207,10 +224,8 @@ impl App {
             if let Some(id) = x.note.ring {
                 crate::sound::stop(id);
             }
-            if open.is_some()
-                && let Some(p) = x.note.path
-            {
-                crate::app::open_path(&p);
+            if open.is_some() {
+                self.open_note(x.note);
             }
         }
     }
@@ -247,7 +262,8 @@ impl App {
                     let h = 16.0 + 18.0 + body.as_ref().map(|g| g.size().y + 2.0).unwrap_or(0.0) + 12.0;
                     let (r, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
                     let p = ui.painter();
-                    let hover = crate::motion::hover_if(&resp, ui.rect_contains_pointer(r) && n.path.is_some());
+                    let opens = n.path.is_some() || n.fired.is_some();
+                    let hover = crate::motion::hover_if(&resp, ui.rect_contains_pointer(r) && opens);
                     if hover > 0.0 {
                         p.rect_filled(r, 8, crate::motion::with_alpha(t.hover_wash(), hover));
                     }
@@ -275,15 +291,13 @@ impl App {
                     if let Some(g) = body {
                         p.galley(egui::pos2(r.left() + text_x, ty + 11.0), g, t.text2);
                     }
-                    if resp.clicked()
-                        && let Some(p) = &n.path
-                    {
-                        open = Some(p.clone());
+                    if resp.clicked() && opens {
+                        open = Some(n.clone());
                     }
                 }
             });
-        if let Some(p) = open {
-            crate::app::open_path(&p);
+        if let Some(n) = open {
+            self.open_note(n);
         }
         let _ = ph::BELL;
     }
@@ -465,7 +479,12 @@ mod tests {
             volume: 0.5,
         };
         crate::sound::ring(7101, spec);
-        d.app.notify_alert_fired("BTCUSDT", "Price crossing 100", Some(7101));
+        d.app.notify_alert_fired(
+            "BTCUSDT",
+            "Price crossing 100",
+            Some(7101),
+            (7101, "BINANCE:BTCUSDT".into()),
+        );
         for x in &mut d.app.notes.toasts {
             x.born = Instant::now() - Duration::from_secs(60);
         }
@@ -496,7 +515,12 @@ mod tests {
         assert_eq!(d.app.notes.toasts.len(), 1, "the card stays once muted");
         // Ringing again, then put away: the sound stops with it.
         crate::sound::ring(7101, spec);
-        d.app.notify_alert_fired("BTCUSDT", "Price crossing 100", Some(7101));
+        d.app.notify_alert_fired(
+            "BTCUSDT",
+            "Price crossing 100",
+            Some(7101),
+            (7101, "BINANCE:BTCUSDT".into()),
+        );
         assert_eq!(d.app.notes.toasts.len(), 1, "one card per alert");
         d.frame(vec![]);
         let x = rect(&d, crate::icons::ph::X);

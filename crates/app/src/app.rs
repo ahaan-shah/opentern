@@ -780,21 +780,24 @@ impl App {
                 self.layout.widget = Some(crate::shell::Widget::Alerts);
                 self.alerts.history = true;
                 let now = crate::alerts::now_ms();
-                for (k, (name, message)) in [
-                    ("BTCUSDT", "BTCUSDT — Price crossing 81650"),
+                let starter = opentern_core::starter_watchlist();
+                for (k, (name, ticker, message)) in [
+                    ("BTCUSDT", "BTCUSDT", "BTCUSDT — Price crossing 81650"),
                     (
                         "ETH breakout",
+                        "ETHUSDT",
                         "Watch the volume on the retest before adding to the position",
                     ),
-                    ("AAPL", "AAPL — Price crossing 231.5"),
+                    ("AAPL", "AAPL", "AAPL — Price crossing 231.5"),
                 ]
                 .into_iter()
                 .enumerate()
                 {
+                    let symbol = starter.iter().find(|s| s.ticker() == ticker).map(|s| s.id.clone());
                     self.alerts.log.push(crate::alerts::Fired {
                         alert_id: k as i64,
                         name: name.into(),
-                        symbol: name.into(),
+                        symbol: symbol.unwrap_or_default(),
                         time: now - k as i64 * 3_600_000,
                         message: message.into(),
                     });
@@ -809,7 +812,8 @@ impl App {
                         volume: 0.0,
                     },
                 );
-                self.notify_alert_fired("BTCUSDT", "BTCUSDT — Price crossing 81650", Some(1));
+                let fired = (1, self.chart.symbol.id.clone());
+                self.notify_alert_fired("BTCUSDT", "BTCUSDT — Price crossing 81650", Some(1), fired);
             } else if part == "note" {
                 // A sample notification, for screenshots of the widget.
                 self.notify(
