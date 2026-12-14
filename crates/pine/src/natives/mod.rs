@@ -1564,6 +1564,36 @@ mod tests {
         assert_eq!(g.bucket(Timeframe::new(1, Unit::Month), t), 1_598_918_400_000);
     }
 
+    /// A pair's 4h bars count from 17:00 New York, as the chart's own do,
+    /// even on a Monday that opens at midnight UTC (Yahoo has no Sunday
+    /// evening bars; issue #119). A future's count from its first bar.
+    #[test]
+    fn forex_buckets_count_from_five_in_new_york() {
+        let h = 3_600_000;
+        let four = Timeframe::new(4, Unit::Hour);
+        let env = |id: &str, kind: &str| crate::Env {
+            tickerid: id.into(),
+            kind: kind.into(),
+            timezone: "Europe/London".into(),
+            ..Default::default()
+        };
+        // Monday 2026-12-14 00:00 UTC (Sunday 19:00 New York): the day's
+        // first bar. The 4h bars open at 22:00, 02:00 ... UTC.
+        let mon = 1_765_670_400_000;
+        let mut g = G::new(std::sync::Arc::new(env("FX:NZDJPY", "forex")), 6, 10);
+        g.tf = Timeframe::new(1, Unit::Hour);
+        g.day = (g.day_key(mon), mon);
+        assert_eq!(g.bucket(four, mon), mon - 2 * h);
+        assert_eq!(g.bucket(four, mon + 3 * h), mon + 2 * h);
+        assert_eq!(g.bucket(four, mon + 19 * h), mon + 18 * h);
+        // A future, its first bar at 23:00 UTC (18:00 New York).
+        let mut g = G::new(std::sync::Arc::new(env("COMEX:GC1!", "futures")), 6, 10);
+        g.tf = Timeframe::new(1, Unit::Hour);
+        let open = mon - h;
+        g.day = (g.day_key(open), open);
+        assert_eq!(g.bucket(four, mon + 4 * h), mon + 3 * h);
+    }
+
     #[test]
     fn sessions() {
         let ny = parse_tz("America/New_York").unwrap();

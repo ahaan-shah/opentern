@@ -91,12 +91,17 @@ pub enum Day {
     FirstBar,
     /// At local midnight, whatever the first bar: crypto.
     Midnight,
-    /// At the first bar from 17:00 New York, where forex's trading day
-    /// starts (Sunday 17:00 for the week), whatever the symbol's zone: a
-    /// pair's 4h bars open at 17:00, 21:00, 01:00 ... as on TradingView and
-    /// MetaTrader (Yahoo's own day is London's, so they opened at 00:00
-    /// London), and a future's at its 18:00 reopen.
+    /// At 17:00 New York, where forex's trading day starts (Sunday 17:00
+    /// for the week), whatever the symbol's zone and whatever bar comes
+    /// first: a pair's 4h bars open at 17:00, 21:00, 01:00 ... as on
+    /// TradingView and MetaTrader (Yahoo's own day is London's, so they
+    /// opened at 00:00 London; and Yahoo has no bars on Sunday evening, so
+    /// counting from the first bar put Monday's on 19:00, 23:00 ..., issue
+    /// #119). `opentern_core::bartime::forex_grid` says which symbols.
     Forex,
+    /// Forex's trading day (from 17:00 New York), counted from its first
+    /// bar: a future's 4h bars open at its 18:00 reopen.
+    Futures,
 }
 
 /// Forex's day ends at 17:00 New York: 7 hours before midnight.
@@ -111,7 +116,7 @@ impl Day {
 /// The day a bar at `t` belongs to (days since 1970).
 fn day_of(t: i64, tz: &TimeZone, day: Day, ny: &TimeZone) -> i64 {
     match day {
-        Day::Forex => local_day(t + FOREX_SHIFT, ny),
+        Day::Forex | Day::Futures => local_day(t + FOREX_SHIFT, ny),
         _ => local_day(t, tz),
     }
 }
@@ -124,7 +129,7 @@ pub fn forex_date(t: i64) -> i64 {
 
 fn new_york(day: Day) -> TimeZone {
     match day {
-        Day::Forex => TimeZone::get("America/New_York").unwrap_or(TimeZone::UTC),
+        Day::Forex | Day::Futures => TimeZone::get("America/New_York").unwrap_or(TimeZone::UTC),
         _ => TimeZone::UTC,
     }
 }
@@ -163,10 +168,10 @@ pub fn resample_on(base: &[Bar], tf: Timeframe, tz: &TimeZone, day_starts: Day) 
             let d = day_of(b.time, tz, day_starts, &ny);
             if d != day {
                 day = d;
-                anchor = if round_the_clock {
-                    local_midnight(b.time, tz)
-                } else {
-                    b.time
+                anchor = match day_starts {
+                    Day::Midnight => local_midnight(b.time, tz),
+                    Day::Forex => opentern_core::bartime::forex_day_open(d),
+                    Day::FirstBar | Day::Futures => b.time,
                 };
             }
             let len = len.unwrap_or(60_000);
@@ -740,8 +745,31 @@ mod tests {
                 );
             }
         }
+        // Yahoo has no bars on Sunday evening: Monday's first is at midnight
+        // UTC. The 4h bars stay on the grid all the same (issue #119).
+        let yahoo: Vec<Bar> = pair
+            .iter()
+            .copied()
+            .filter(|b| local(b.time).weekday() != jiff::civil::Weekday::Sunday)
+            .collect();
+        let london = TimeZone::get("Europe/London").unwrap();
+        let out = resample_on(&yahoo, tf("4h"), &london, Day::Forex);
+        for b in &out {
+            let z = local(b.time);
+            assert!([17, 21, 1, 5, 9, 13].contains(&z.hour()), "a 4h bar at {z}");
+        }
+        assert!(
+            out.iter()
+                .any(|b| local(b.time).weekday() == jiff::civil::Weekday::Monday)
+        );
+        for cut in [500, 1234, yahoo.len()] {
+            assert_eq!(
+                resample_last_on(&yahoo[..cut], tf("4h"), &london, Day::Forex),
+                resample_on(&yahoo[..cut], tf("4h"), &london, Day::Forex).pop(),
+            );
+        }
         let future = span(&|t| state(Market::Forex, t) == State::Open && local(t).hour() != 17);
-        let out = resample_on(&future, tf("4h"), &TimeZone::UTC, Day::Forex);
+        let out = resample_on(&future, tf("4h"), &TimeZone::UTC, Day::Futures);
         assert!(
             out.iter()
                 .all(|b| [18, 22, 2, 6, 10, 14].contains(&local(b.time).hour()))

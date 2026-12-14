@@ -881,13 +881,15 @@ fn extended_provider(sym: &Symbol) -> Option<Arc<dyn Provider>> {
 }
 
 /// Where a symbol's intraday days begin (`resample::resample_on`): crypto
-/// trades round the clock, so at midnight; forex (and the futures and CFDs
-/// filed with it) at 17:00 New York; everything else at its session open.
+/// trades round the clock, so at midnight; currency pairs at 17:00 New
+/// York sharp; the futures filed with forex at their first bar from then
+/// (an 18:00 reopen); everything else at its session open.
 fn day_starts(sym: &Symbol) -> resample::Day {
     use opentern_core::calendar::Market;
     match Market::of(sym) {
         Market::Crypto => resample::Day::Midnight,
-        Market::Forex => resample::Day::Forex,
+        Market::Forex if opentern_core::bartime::forex_grid(sym.exchange(), sym.kind) => resample::Day::Forex,
+        Market::Forex => resample::Day::Futures,
         _ => resample::Day::FirstBar,
     }
 }

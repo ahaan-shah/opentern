@@ -39,8 +39,12 @@ a pair with fewer.
   their first bar (a stock's session open; 04:00 with EXT), for crypto
   at midnight (`resample_on`, `hub::day_starts`: a fetch from 12:01
   put the first day's 3m bars off Binance's grid), and for `Market::Forex`
-  (pairs, OANDA, the futures) at the first bar from 17:00 New York
-  (`resample::Day::Forex`, Dec 2026): 4h at 17, 21, 01 ... like TradingView
+  (pairs, OANDA, the futures) from 17:00 New York
+  (`resample::Day::Forex`, Dec 2026): pairs and OANDA count from 17:00 sharp
+  (`bartime::forex_grid`; issue #119: Yahoo has no Sunday-evening bars, so
+  counting from the first bar put Monday's 4h on midnight UTC), the futures
+  from their first bar then (`Day::Futures`, an 18:00 reopen); Pine's
+  `request.security` uses the same day and anchor (`G::day_key`, `G::anchor`): 4h at 17, 21, 01 ... like TradingView
   and MetaTrader, a future's at its 18:00 reopen. Before, a pair's day was
   its zone's (Yahoo: London; the starter list: UTC), so 4h opened at 00:00
   London, out of step with every broker. **OANDA's days** run 17:00 to

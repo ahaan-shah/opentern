@@ -326,6 +326,9 @@ pub(crate) struct G {
     pub wanted: Vec<(String, Timeframe)>,
     /// The chart symbol's market (for when daily bars really close).
     pub market: Market,
+    /// Intraday bars counted from 17:00 New York sharp, as the chart's own
+    /// are (`opentern_core::bartime::forex_grid`): a currency pair.
+    pub forex_grid: bool,
     /// How many loops the code running is inside: a call there can run
     /// more than once on a bar.
     pub loops: u32,
@@ -335,6 +338,15 @@ impl G {
     pub fn new(env: Arc<Env>, version: u8, bar_hist: usize) -> G {
         let tz = jiff::tz::TimeZone::get(&env.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
         let market = market_of(env.prefix(), &env.kind);
+        let forex_grid = market == Market::Forex
+            && opentern_core::bartime::forex_grid(
+                env.prefix(),
+                if env.kind == "forex" {
+                    opentern_core::AssetKind::Forex
+                } else {
+                    opentern_core::AssetKind::Stock
+                },
+            );
         G {
             env,
             tz,
@@ -370,6 +382,7 @@ impl G {
             day: (i64::MIN, 0),
             wanted: Vec::new(),
             market,
+            forex_grid,
             loops: 0,
         }
     }
@@ -462,15 +475,14 @@ impl G {
     /// has. Intraday bars are counted from the day's first (a session's
     /// open, or midnight), as the chart's own are.
     pub fn bucket(&self, tf: Timeframe, t: i64) -> i64 {
-        let day = day_of(self.tf, t, &self.tz);
         if !tf.is_intraday() {
-            return calendar_bucket(day, tf);
+            return calendar_bucket(day_of(self.tf, t, &self.tz), tf);
         }
         if !self.tf.is_intraday() {
             return self.open_time(t);
         }
         let ms = tf.millis().unwrap_or(60_000).max(1);
-        let anchor = self.anchor(day);
+        let anchor = self.anchor(self.day_key(t));
         anchor + (t - anchor).div_euclid(ms) * ms
     }
 
@@ -486,9 +498,24 @@ impl G {
         }
     }
 
+    /// The day an intraday bar at `t` counts its higher intervals in: its
+    /// local date, or for forex and the futures filed with it, the trading
+    /// day from 17:00 New York (as the chart's own bars, `resample`).
+    pub fn day_key(&self, t: i64) -> i64 {
+        if self.market == Market::Forex && self.tf.is_intraday() {
+            opentern_core::bartime::forex_day(t)
+        } else {
+            day_of(self.tf, t, &self.tz)
+        }
+    }
+
     /// Where a local day's intraday bars are counted from.
     fn anchor(&self, day: i64) -> i64 {
         let first = (self.day.0 == day).then_some(self.day.1);
+        if self.market == Market::Forex {
+            let open = opentern_core::bartime::forex_day_open(day);
+            return if self.forex_grid { open } else { first.unwrap_or(open) };
+        }
         let open = session_on(self.market, day).map(|(o, _)| o);
         match (open, first) {
             (Some(o), Some(f)) => o.min(f),
@@ -1812,7 +1839,7 @@ impl PineStudy {
             count: 0,
             last: self.g.out.clone(),
         });
-        let day = day_of(c.tf, c.bar.time, &self.g.tz);
+        let day = self.g.day_key(c.bar.time);
         if day != self.g.day.0 {
             self.g.day = (day, c.bar.time);
         }
@@ -1881,7 +1908,7 @@ impl PineStudy {
         g.bar_no += 1;
         g.new_session = new_session;
         g.ops = 0;
-        let day = day_of(g.tf, b.time, &g.tz);
+        let day = g.day_key(b.time);
         if day != g.day.0 {
             g.day = (day, b.time);
         }

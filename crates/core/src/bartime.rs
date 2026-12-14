@@ -34,6 +34,35 @@ pub fn day_of(tf: Timeframe, t: i64, tz: &jiff::tz::TimeZone) -> i64 {
     local_day(t, tz)
 }
 
+/// Forex's trading day ends at 17:00 New York: 7 hours before midnight.
+const FOREX_SHIFT: i64 = 7 * 3_600_000;
+
+fn new_york() -> jiff::tz::TimeZone {
+    jiff::tz::TimeZone::get("America/New_York").unwrap_or(jiff::tz::TimeZone::UTC)
+}
+
+/// The forex trading day `t` is in (days since 1970): the one that opens
+/// at 17:00 New York the evening before (Sunday 17:00 is Monday's).
+pub fn forex_day(t: i64) -> i64 {
+    local_day(t + FOREX_SHIFT, &new_york())
+}
+
+/// When forex trading day `day` opens: 17:00 New York the evening before.
+/// New York changes its clocks at 02:00, never between 17:00 and midnight.
+pub fn forex_day_open(day: i64) -> i64 {
+    midnight(day, &new_york()) - FOREX_SHIFT
+}
+
+/// Whether a symbol's intraday bars are counted from 17:00 New York sharp
+/// (currency pairs and OANDA's CFDs, which OANDA itself aligns there),
+/// rather than from each day's first bar (futures reopen at 18:00, ICE's
+/// later). The first bar can't be trusted for pairs: Yahoo has none on
+/// Sunday evening, so Monday's came at midnight UTC and moved the whole
+/// day's 4h bars two hours off (issue #119).
+pub fn forex_grid(prefix: &str, kind: crate::AssetKind) -> bool {
+    matches!(prefix, "FX" | "OANDA") || kind == crate::AssetKind::Forex
+}
+
 pub fn local_day(t: i64, tz: &jiff::tz::TimeZone) -> i64 {
     match jiff::Timestamp::from_millisecond(t) {
         Ok(ts) => days_to(ts.to_zoned(tz.clone()).date()),
