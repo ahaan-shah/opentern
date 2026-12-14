@@ -223,8 +223,9 @@ pub fn dial(host: &str, port: u16, timeout: Duration) -> std::io::Result<TcpStre
 /// won't open this one site (a school's or an office's that blocks it) is
 /// still working: it isn't marked down, or everything would go around it.
 fn tunnel(s: &Spec, host: &str, port: u16, timeout: Duration) -> std::io::Result<TcpStream> {
+    let started = Instant::now();
     let reached = connect(&s.host, s.port, timeout);
-    note(s, reached.is_ok());
+    note(s, reached.is_ok(), started);
     let mut tcp = reached?;
     tcp.set_read_timeout(Some(timeout))?;
     tcp.set_write_timeout(Some(timeout))?;
@@ -398,13 +399,22 @@ fn known(s: &Spec) -> Option<(u8, Instant)> {
 }
 
 /// Records whether a probe, or a tunnel on its way, reached the proxy.
-fn note(s: &Spec, ok: bool) {
+fn note(s: &Spec, ok: bool, started: Instant) {
     let mut g = seen();
     g.retain(|h| h.at.elapsed() < KEEP);
     match g.iter_mut().find(|h| h.host == s.host && h.port == s.port) {
         Some(h) => {
+            // Connections that were already on their way when the last miss
+            // was noted (a burst of requests while the proxy restarts) are
+            // that same miss, not one each: else the burst alone makes it
+            // down.
+            let same_miss = !ok && h.fails > 0 && started < h.at;
             h.at = Instant::now();
-            h.fails = if ok { 0 } else { h.fails.saturating_add(1) };
+            if ok {
+                h.fails = 0;
+            } else if !same_miss {
+                h.fails = h.fails.saturating_add(1);
+            }
         }
         None => g.push(Health {
             host: s.host.clone(),
@@ -449,8 +459,9 @@ fn current(s: &Spec) -> bool {
 /// Whether the proxy takes a connection, recording the answer; blocks for the
 /// asking: background threads and `check`, not the UI thread.
 fn probe(s: &Spec) -> bool {
+    let started = Instant::now();
     let ok = connect(&s.host, s.port, Duration::from_millis(1500)).is_ok();
-    note(s, ok);
+    note(s, ok, started);
     ok
 }
 
@@ -726,8 +737,28 @@ mod tests {
         assert!(current(&s), "one failed probe keeps the route");
         assert!(!probe(&s));
         assert!(!current(&s), "two in a row: down");
-        note(&s, true);
+        note(&s, true, Instant::now());
         assert!(current(&s), "a tunnel got through: back");
+    }
+
+    /// Connections that fail together, as when the proxy restarts under a
+    /// burst of requests, are one miss: the proxy isn't down from that alone.
+    #[test]
+    fn failures_at_once_are_one_miss() {
+        let s = Spec {
+            kind: Kind::Http,
+            host: "127.0.0.1".into(),
+            port: 1,
+            login: None,
+        };
+        let started = Instant::now();
+        for _ in 0..4 {
+            note(&s, false, started);
+        }
+        assert_eq!(known(&s).map(|k| k.0), Some(1));
+        assert!(known(&s).is_some_and(|k| up(k.0)), "one miss keeps the route");
+        note(&s, false, Instant::now());
+        assert!(!known(&s).is_some_and(|k| up(k.0)), "a later miss: down");
     }
 
     /// A proxy that won't open one site (an office's that blocks it) still

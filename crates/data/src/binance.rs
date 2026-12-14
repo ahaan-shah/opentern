@@ -94,6 +94,10 @@ fn websocket(path: &str) -> Result<(provider::Socket, std::net::TcpStream)> {
                 WS_AT.store(i, Ordering::Relaxed);
                 return Ok(ws);
             }
+            // A region block (451) is the same at the other host, and a
+            // timeout there mustn't hide it: the caller waits long on it.
+            Err(e) if e.permanent() => return Err(e),
+            Err(Error::Offline) => {}
             Err(e) => last = e,
         }
     }

@@ -54,6 +54,85 @@ static EXIT_ID: AtomicU64 = AtomicU64::new(0);
 /// Whether the saved state was maximized and should be put back once the first
 /// frame is up: see `take_restore`.
 static MAXIMIZED: AtomicBool = AtomicBool::new(false);
+/// The file next to eframe's state that keeps where the window goes back to
+/// when fullscreen ends, while it's fullscreen: eframe saves that state as a
+/// plain window the size of the screen, so a restart in fullscreen forgot
+/// it was maximized (issue #117).
+const PLACE_FILE: &str = "pre-fullscreen-place";
+/// That file, and what it held at startup (`showCmd` and the normal rect).
+static KEPT: std::sync::Mutex<Option<(std::path::PathBuf, Option<Kept>)>> = std::sync::Mutex::new(None);
+
+type Kept = (u32, [i32; 4]);
+
+fn read_place(path: &std::path::Path) -> Option<Kept> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let n: Vec<i32> = text.split_whitespace().map(str::parse).collect::<Result<_, _>>().ok()?;
+    let [show, l, t, r, b] = n[..] else {
+        return None;
+    };
+    Some((u32::try_from(show).ok()?, [l, t, r, b]))
+}
+
+/// Keeps (or forgets) the pre-fullscreen placement on disk, for a restart
+/// while fullscreen.
+fn keep_place(p: Option<&WINDOWPLACEMENT>) {
+    let g = KEPT.lock().unwrap_or_else(|e| e.into_inner());
+    let Some((path, _)) = g.as_ref() else {
+        return;
+    };
+    match p {
+        Some(p) => {
+            let r = p.rcNormalPosition;
+            let _ = std::fs::write(
+                path,
+                format!("{} {} {} {} {}\n", p.showCmd, r.left, r.top, r.right, r.bottom),
+            );
+        }
+        None => {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
+/// Once, at startup: a window that came back fullscreen gets the placement
+/// it had before fullscreen back as the one to return to; any other start
+/// forgets it.
+fn adopt_kept_place(ctx: &Context) {
+    let Some(hwnd) = handle(ctx) else {
+        return;
+    };
+    // Only once the window is up as eframe restored it, fullscreen included.
+    if !ctx.data(|d| d.get_temp::<bool>(Id::new(CLOAK_DONE)).unwrap_or(false)) {
+        return;
+    }
+    let Some(full) = ctx.input(|i| i.viewport().fullscreen) else {
+        return;
+    };
+    let kept = {
+        let mut g = KEPT.lock().unwrap_or_else(|e| e.into_inner());
+        match g.as_mut() {
+            Some((_, k)) => k.take(),
+            None => return,
+        }
+    };
+    let Some((show, [left, top, right, bottom])) = kept else {
+        return;
+    };
+    match placement(hwnd) {
+        Some(mut p) if full => {
+            p.showCmd = show;
+            p.rcNormalPosition = windows_sys::Win32::Foundation::RECT {
+                left,
+                top,
+                right,
+                bottom,
+            };
+            ctx.data_mut(|d| d.insert_temp(Id::new(SAVED), p));
+        }
+        _ => keep_place(None),
+    }
+}
+
 /// How long the window may stay cloaked, at most.
 const SAFETY_NET: std::time::Duration = std::time::Duration::from_secs(3);
 
@@ -62,6 +141,8 @@ const SAFETY_NET: std::time::Duration = std::time::Duration::from_secs(3);
 /// state back. Only the window's entry changes; everything else is written as
 /// it was. `path` is eframe's state file (a separate workspace has its own).
 pub(crate) fn take_restore(path: &std::path::Path) {
+    let kept = path.with_file_name(PLACE_FILE);
+    *KEPT.lock().unwrap_or_else(|e| e.into_inner()) = Some((kept.clone(), read_place(&kept)));
     let Ok(text) = std::fs::read_to_string(path) else {
         return;
     };
@@ -191,14 +272,20 @@ pub(crate) fn fullscreen(ctx: &Context, on: bool) {
     use egui::ViewportCommand;
 
     if on {
+        // Back in before the last exit settled (issue #117): that exit lets go
+        // of the window now, or its clamp to the work area holds the new
+        // fullscreen short of the taskbar. The placement it was putting back
+        // is still the one to return to.
+        let resumed = cancel_exit(ctx);
+        if !resumed {
+            clear_saved(ctx);
+        }
         let maximized = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
-        if maximized && unmaximize_in_place(ctx) {
+        if (maximized && unmaximize_in_place(ctx)) || resumed {
             // The command matters as much as the Win32 call: it clears winit's
             // own MAXIMIZED flag, without which entering fullscreen writes
             // `WS_MAXIMIZE` straight back.
             ctx.send_viewport_cmd(ViewportCommand::Maximized(false));
-        } else {
-            clear_saved(ctx);
         }
         ctx.send_viewport_cmd(ViewportCommand::Fullscreen(true));
         return;
@@ -258,6 +345,15 @@ pub(crate) fn unmaximize_in_place(ctx: &Context) -> bool {
             return false;
         }
 
+        // `rcNormalPosition` is in workspace coordinates, which start at the
+        // work area: with the taskbar at the top or left, screen coordinates
+        // would put the window off by its size (issue #117).
+        let (dx, dy) = work_offset(hwnd);
+        rect.left -= dx;
+        rect.right -= dx;
+        rect.top -= dy;
+        rect.bottom -= dy;
+
         let mut now = WINDOWPLACEMENT {
             length: before.length,
             ..before
@@ -268,9 +364,64 @@ pub(crate) fn unmaximize_in_place(ctx: &Context) -> bool {
             return false;
         }
 
-        ctx.data_mut(|d| d.insert_temp(Id::new(SAVED), before));
+        // An exit cut short keeps the placement from before the first entry.
+        if !has_saved(ctx) {
+            ctx.data_mut(|d| d.insert_temp(Id::new(SAVED), before));
+            keep_place(Some(&before));
+        }
         true
     }
+}
+
+/// How far the window's monitor's work area is from its corner: what turns
+/// screen coordinates into workspace ones.
+fn work_offset(hwnd: HWND) -> (i32, i32) {
+    use windows_sys::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
+    };
+    // SAFETY: plain Win32 queries on our own window; a failure means no offset.
+    unsafe {
+        let monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        let mut info = MONITORINFO {
+            cbSize: size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
+        if GetMonitorInfoW(monitor, &mut info) == 0 {
+            return (0, 0);
+        }
+        (
+            info.rcWork.left - info.rcMonitor.left,
+            info.rcWork.top - info.rcMonitor.top,
+        )
+    }
+}
+
+/// Stops an exit from fullscreen that hasn't settled yet: the window's
+/// shape is let go and its animations are back. True when that exit still
+/// had the pre-fullscreen placement to put back, which stays saved.
+fn cancel_exit(ctx: &Context) -> bool {
+    let pending = ctx.data(|d| d.get_temp::<bool>(Id::new(PENDING))).unwrap_or(false);
+    let holding = ctx.data(|d| d.get_temp::<u32>(Id::new(EXIT_QUIET))).is_some();
+    if holding || EXITING.load(Ordering::Relaxed) {
+        // The safety net of the exit being cut short mustn't act on this one.
+        EXIT_ID.fetch_add(1, Ordering::Relaxed);
+        EXITING.store(false, Ordering::Relaxed);
+        if let Some(hwnd) = handle(ctx) {
+            use windows_sys::Win32::UI::Shell::RemoveWindowSubclass;
+            transitions(hwnd, true);
+            // SAFETY: removing our fixed-id subclass from the UI thread; a
+            // window without it ignores the call.
+            unsafe {
+                RemoveWindowSubclass(hwnd, Some(quiet_proc), QUIET_SUBCLASS);
+            }
+        }
+    }
+    ctx.data_mut(|d| {
+        d.remove_temp::<u32>(Id::new(EXIT_QUIET));
+        d.remove_temp::<bool>(Id::new(WANT_MAX));
+        d.remove_temp::<bool>(Id::new(PENDING));
+    });
+    pending && has_saved(ctx)
 }
 
 /// Whether the window is coming back from fullscreen and still has to be put
@@ -280,6 +431,7 @@ pub(crate) fn has_saved(ctx: &Context) -> bool {
 }
 
 pub(crate) fn clear_saved(ctx: &Context) {
+    keep_place(None);
     ctx.data_mut(|d| {
         d.remove_temp::<WINDOWPLACEMENT>(Id::new(SAVED));
         d.remove_temp::<bool>(Id::new(PENDING));
@@ -412,6 +564,7 @@ fn transitions(hwnd: HWND, on: bool) {
 /// winit restores the maximized size but loses `rcNormalPosition`, so a later
 /// "restore" would jump to the whole screen instead of the old window size.
 pub(crate) fn settle(ctx: &Context) {
+    adopt_kept_place(ctx);
     let pending = ctx.data(|d| d.get_temp::<bool>(Id::new(PENDING))).unwrap_or(false);
     let full = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
     if pending && !full {

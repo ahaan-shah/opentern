@@ -136,6 +136,9 @@ pub struct Alerts {
     /// An alert's row clicked once (its id, symbol and when): its chart
     /// opens once a double-click, which edits it instead, can't follow.
     open_soon: Option<(i64, String, f64)>,
+    /// The pass the list last drew in: a click waiting from before the list
+    /// was left is dropped, not opened the next time it shows.
+    list_pass: u64,
 }
 
 /// An alert the list shows as Triggered: a once-only alert that fired
@@ -481,6 +484,7 @@ impl Alerts {
             watcher: crate::watcher::Watcher::new(scripts),
             history: false,
             open_soon: None,
+            list_pass: 0,
         }
     }
 
@@ -1538,6 +1542,11 @@ impl App {
         // workspace behind the dialog.
         let time = ui.input(|i| i.time);
         let wait = ui.ctx().options(|o| o.input_options.max_double_click_delay);
+        let pass = ui.ctx().cumulative_pass_nr();
+        if pass > self.alerts.list_pass + 1 {
+            self.alerts.open_soon = None;
+        }
+        self.alerts.list_pass = pass;
         if edit.is_some() {
             self.alerts.open_soon = None;
         } else if let Some((id, symbol)) = clicked {
@@ -2191,5 +2200,15 @@ mod tests {
         settle_long(&mut d);
         shown(&d, &sol, h1, 3);
         home(&mut d);
+        // A click and then the panel left before a double-click could
+        // follow: nothing opens, then or when the panel is back (issue #117).
+        settle_long(&mut d);
+        let row = d.text_rect("SOL level").expect("alert row");
+        d.click(row.center());
+        d.app.layout.widget = None;
+        settle_long(&mut d);
+        d.app.layout.widget = Some(crate::shell::Widget::Alerts);
+        settle_long(&mut d);
+        assert_eq!(d.app.ws.current, 0, "a click from before isn't opened later");
     }
 }

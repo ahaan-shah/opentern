@@ -196,6 +196,9 @@ fn fetch_json(agent: &ureq::Agent, url: &str, limit: Option<Duration>) -> std::r
 /// What a failed request says, for the usual callers.
 fn fail_error(f: Fail) -> Error {
     match f {
+        // A region block, as `get_json_refusal` reads it: the caller waits
+        // long before asking again.
+        Fail::Status(451) => Error::Blocked,
         Fail::Status(c) => Error::Bad(format!("The data service answered with an error ({c}).")),
         Fail::Limited(m) => Error::Down(m),
         Fail::Slow | Fail::Connect => Error::Offline,
