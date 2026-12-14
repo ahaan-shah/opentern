@@ -18,6 +18,8 @@
 ### Fixed
 - **Kraken pairs priced in CAD, AUD, CHF or BTC load.** Pairs like BTC/CAD or ETH/XBT asked Kraken for the wrong name, so their charts and order books stayed empty. Thanks to the author of pull request #92.
 - **Synced crosshairs update each chart's values too.** The OHLC, volume, indicator values and Data window now follow the mirrored crosshair's bar instead of staying on the latest bar. Each chart uses its own symbol and interval. Thanks to the author of pull request #93.
+- **Fullscreen on Windows fills the screen and gives the window back as it was.** From a maximized window it no longer leaves a blank strip where the taskbar sits, and leaving it brings the window back maximized at its own size every time, without a title bar or restore animation flashing in between. Issue #72. Thanks to the author of pull request #97.
+- **Shift F no longer opens symbol search.** Going fullscreen with it also typed an "F" into the chart. Thanks to the author of pull request #97.
 
 ## 0.3.22 (2026-12-13)
 

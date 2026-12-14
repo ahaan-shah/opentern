@@ -2759,6 +2759,44 @@ mod formula_tests {
         assert_eq!(d.app.panics, 0);
     }
 
+    /// Shift F's own "F" isn't typing (PR #97), but letters typed after it,
+    /// or after a shortcut that types nothing (F2), still are.
+    #[test]
+    fn a_shift_shortcut_keeps_its_letter() {
+        use crate::keys::{Action, Chord};
+        let mut d = Driver::new("shift-shortcut-letter");
+        let key = |key, modifiers| Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers,
+        };
+        d.frame(vec![key(Key::F, Modifiers::SHIFT), Event::Text("F".into())]);
+        d.frame(vec![]);
+        assert!(d.app.modal.is_none(), "Shift F opened a dialog");
+
+        d.frame(vec![
+            key(Key::F, Modifiers::SHIFT),
+            Event::Text("F".into()),
+            key(Key::A, Modifiers::NONE),
+            Event::Text("a".into()),
+        ]);
+        assert!(matches!(&d.app.modal, Some(crate::dialogs::Modal::Symbol(s)) if s.query == "A"));
+        d.key(Key::Escape, Modifiers::NONE);
+
+        d.app
+            .keys
+            .set(Action::ResetView, Some(Chord::new(Key::F2, Modifiers::NONE)));
+        d.frame(vec![
+            key(Key::F2, Modifiers::NONE),
+            key(Key::B, Modifiers::NONE),
+            Event::Text("b".into()),
+        ]);
+        assert!(matches!(&d.app.modal, Some(crate::dialogs::Modal::Symbol(s)) if s.query == "B"));
+        assert_eq!(d.app.panics, 0);
+    }
+
     /// Typing a formula and pressing Enter at once opens the formula, not a
     /// symbol left over from before the search answered.
     #[test]

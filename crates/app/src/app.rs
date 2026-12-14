@@ -2954,8 +2954,14 @@ impl App {
                 })
                 .collect()
         };
+        // A shortcut on a letter with only Shift (Shift F) also sends that
+        // letter as text right after the key: it belongs to the shortcut, not
+        // to symbol search. Keys that type nothing (F1 to F12) don't count, or
+        // the next letter typed in the same frame would be lost.
+        let mut shortcut_texts = 0u32;
         while let Some(e) = events.next() {
             match e {
+                egui::Event::Text(_) if shortcut_texts > 0 => shortcut_texts -= 1,
                 egui::Event::Text(_) if chord => {}
                 egui::Event::Text(s) if asking && matches!(s.as_str(), "1" | "2" | "3") => {}
                 egui::Event::Text(s) if s == "/" => {
@@ -2982,6 +2988,10 @@ impl App {
                     modifiers,
                     ..
                 } if self.keys.action(crate::keys::Chord::new(key, modifiers)).is_some() => {
+                    let types = key.name().chars().count() == 1;
+                    if types && !modifiers.command && !modifiers.alt && !modifiers.ctrl {
+                        shortcut_texts += 1;
+                    }
                     if let Some(a) = self.keys.action(crate::keys::Chord::new(key, modifiers)) {
                         self.run_shortcut(ctx, a);
                     }
@@ -3429,7 +3439,9 @@ impl eframe::App for App {
         #[cfg(windows)]
         {
             crate::win::cloak_until_painted(ctx, _frame);
-            crate::win::settle_fullscreen(ctx);
+            // A frame after leaving fullscreen, once winit's own restore has
+            // landed: put the window back where it was before fullscreen.
+            crate::win::settle(ctx);
         }
         // Crash shield, as for frames.
         crate::diag::frame_begin();
