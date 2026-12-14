@@ -1943,6 +1943,9 @@ msgstr ""
 msgid "Daily"
 msgstr "日次"
 
+msgid "Daily currency candles have their bodies back, and 4-hour candles start at 5pm New York every day, Mondays too."
+msgstr "通貨ペアの日足に実体が戻り、4時間足は月曜も含め毎日ニューヨーク時間17時から始まります。"
+
 msgid "Dashed"
 msgstr "破線"
 
@@ -2674,6 +2677,9 @@ msgstr "FX"
 msgid "Forex Sessions"
 msgstr "FXセッション"
 
+msgid "Forex candles fixed"
+msgstr "FXのローソク足を修正"
+
 msgid "Forex sessions"
 msgstr "FXセッション"
 
@@ -2844,6 +2850,9 @@ msgstr "グループ {n}"
 
 msgid "Groups of drawings"
 msgstr "描画のグループ"
+
+msgid "Growing a grid copies your chart"
+msgstr "グリッドを広げるとチャートをコピー"
 
 msgid "Growth and margins"
 msgstr "成長と利益率"
@@ -3057,6 +3066,12 @@ msgstr "一目均衡表"
 
 msgid "Icons"
 msgstr "アイコン"
+
+msgid "Icons and text line up"
+msgstr "アイコンと文字がそろう"
+
+msgid "Icons sit level with the words beside them, in every language."
+msgstr "どの言語でも、アイコンが隣の文字と同じ高さにそろいます。"
 
 msgid "Id-Ul-Fitr"
 msgstr "イード・アル＝フィトル"
@@ -7776,6 +7791,9 @@ msgstr "勝ちトレード"
 
 msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
 msgstr "OANDA のキーがあれば、口座で取引できる全銘柄が検索に出ます。IBKR では米国外の株も見つかり、設定 → データプロバイダーでキーが使えないときに知らせます。"
+
+msgid "With new charts set to copy, a bigger layout copies the active chart instead of bringing back old empty cells."
+msgstr "新しいチャートをコピーにしている場合、レイアウトを広げると古い空のセルではなくアクティブなチャートがコピーされます。"
 
 msgid "Women and Children's Day"
 msgstr "女性と子供の日"

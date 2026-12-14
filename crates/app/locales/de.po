@@ -1943,6 +1943,9 @@ msgstr ""
 msgid "Daily"
 msgstr "Täglich"
 
+msgid "Daily currency candles have their bodies back, and 4-hour candles start at 5pm New York every day, Mondays too."
+msgstr "Tageskerzen von Währungspaaren haben wieder ihre Körper, und 4-Stunden-Kerzen beginnen jeden Tag um 17 Uhr New Yorker Zeit, auch montags."
+
 msgid "Dashed"
 msgstr "Gestrichelt"
 
@@ -2674,6 +2677,9 @@ msgstr "Forex"
 msgid "Forex Sessions"
 msgstr "Forex-Sitzungen"
 
+msgid "Forex candles fixed"
+msgstr "Forex-Kerzen korrigiert"
+
 msgid "Forex sessions"
 msgstr "Forex-Sitzungen"
 
@@ -2844,6 +2850,9 @@ msgstr "Gruppe {n}"
 
 msgid "Groups of drawings"
 msgstr "Gruppen von Zeichnungen"
+
+msgid "Growing a grid copies your chart"
+msgstr "Ein größeres Raster kopiert deinen Chart"
 
 msgid "Growth and margins"
 msgstr "Wachstum und Margen"
@@ -3057,6 +3066,12 @@ msgstr "Ichimoku-Wolke"
 
 msgid "Icons"
 msgstr "Symbole"
+
+msgid "Icons and text line up"
+msgstr "Symbole und Text auf einer Linie"
+
+msgid "Icons sit level with the words beside them, in every language."
+msgstr "Symbole stehen auf einer Höhe mit den Wörtern daneben, in jeder Sprache."
 
 msgid "Id-Ul-Fitr"
 msgstr "Fest des Fastenbrechens"
@@ -7776,6 +7791,9 @@ msgstr "Gewinntrades"
 
 msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
 msgstr "Mit einem OANDA-Schlüssel ist jedes Instrument deines Kontos in der Suche. IBKR findet auch Aktien außerhalb der USA, und Einstellungen → Datenanbieter sagt, wenn ein Schlüssel nicht funktioniert."
+
+msgid "With new charts set to copy, a bigger layout copies the active chart instead of bringing back old empty cells."
+msgstr "Wenn neue Charts als Kopie starten, kopiert ein größeres Layout den aktiven Chart, statt alte leere Zellen zurückzubringen."
 
 msgid "Women and Children's Day"
 msgstr "Frauen- und Kindertag"

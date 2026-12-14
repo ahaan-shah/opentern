@@ -1943,6 +1943,9 @@ msgstr ""
 msgid "Daily"
 msgstr "Дневной"
 
+msgid "Daily currency candles have their bodies back, and 4-hour candles start at 5pm New York every day, Mondays too."
+msgstr "У дневных свечей валютных пар снова есть тела, а 4-часовые свечи начинаются в 17:00 по Нью-Йорку каждый день, в понедельник тоже."
+
 msgid "Dashed"
 msgstr "Штриховая"
 
@@ -2674,6 +2677,9 @@ msgstr "Форекс"
 msgid "Forex Sessions"
 msgstr "Сессии Форекс"
 
+msgid "Forex candles fixed"
+msgstr "Свечи форекса исправлены"
+
 msgid "Forex sessions"
 msgstr "Сессии Форекс"
 
@@ -2844,6 +2850,9 @@ msgstr "Группа {n}"
 
 msgid "Groups of drawings"
 msgstr "Группы рисунков"
+
+msgid "Growing a grid copies your chart"
+msgstr "Увеличение сетки копирует ваш график"
 
 msgid "Growth and margins"
 msgstr "Рост и маржа"
@@ -3057,6 +3066,12 @@ msgstr "Облако Ишимоку"
 
 msgid "Icons"
 msgstr "Значки"
+
+msgid "Icons and text line up"
+msgstr "Значки и текст на одной линии"
+
+msgid "Icons sit level with the words beside them, in every language."
+msgstr "Значки стоят на одном уровне со словами рядом, на любом языке."
 
 msgid "Id-Ul-Fitr"
 msgstr "Ураза-байрам"
@@ -7776,6 +7791,9 @@ msgstr "Прибыльные сделки"
 
 msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
 msgstr "С ключом OANDA в поиске есть каждый инструмент вашего счёта. IBKR находит и акции за пределами США, а «Настройки → Поставщики данных» сообщают, когда ключ не работает."
+
+msgid "With new charts set to copy, a bigger layout copies the active chart instead of bringing back old empty cells."
+msgstr "Если новые графики создаются копией, большая раскладка копирует активный график, а не возвращает старые пустые ячейки."
 
 msgid "Women and Children's Day"
 msgstr "День женщин и детей"

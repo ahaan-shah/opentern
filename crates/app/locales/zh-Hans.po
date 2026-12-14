@@ -1943,6 +1943,9 @@ msgstr ""
 msgid "Daily"
 msgstr "每日"
 
+msgid "Daily currency candles have their bodies back, and 4-hour candles start at 5pm New York every day, Mondays too."
+msgstr "货币对日K线重新有了实体，4小时K线每天（包括周一）都从纽约时间下午5点开始。"
+
 msgid "Dashed"
 msgstr "虚线"
 
@@ -2674,6 +2677,9 @@ msgstr "外汇"
 msgid "Forex Sessions"
 msgstr "外汇交易时段"
 
+msgid "Forex candles fixed"
+msgstr "外汇K线已修复"
+
 msgid "Forex sessions"
 msgstr "外汇时段"
 
@@ -2844,6 +2850,9 @@ msgstr "组 {n}"
 
 msgid "Groups of drawings"
 msgstr "绘图编组"
+
+msgid "Growing a grid copies your chart"
+msgstr "扩大网格会复制你的图表"
 
 msgid "Growth and margins"
 msgstr "增长与利润率"
@@ -3057,6 +3066,12 @@ msgstr "一目均衡表"
 
 msgid "Icons"
 msgstr "图标"
+
+msgid "Icons and text line up"
+msgstr "图标与文字对齐"
+
+msgid "Icons sit level with the words beside them, in every language."
+msgstr "在所有语言中，图标都与旁边的文字对齐。"
 
 msgid "Id-Ul-Fitr"
 msgstr "开斋节"
@@ -7776,6 +7791,9 @@ msgstr "盈利交易"
 
 msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
 msgstr "有 OANDA 密钥时，账户可交易的每个品种都能搜索到。IBKR 也能找到美国以外的股票，设置 → 数据提供商会在密钥无效时告诉你。"
+
+msgid "With new charts set to copy, a bigger layout copies the active chart instead of bringing back old empty cells."
+msgstr "当新图表设为复制时，扩大布局会复制当前图表，而不是找回旧的空单元格。"
 
 msgid "Women and Children's Day"
 msgstr "妇幼节"

@@ -1943,6 +1943,9 @@ msgstr ""
 msgid "Daily"
 msgstr "दैनिक"
 
+msgid "Daily currency candles have their bodies back, and 4-hour candles start at 5pm New York every day, Mondays too."
+msgstr "करेंसी की दैनिक कैंडल में फिर से बॉडी दिखती है, और 4 घंटे की कैंडल हर दिन, सोमवार को भी, न्यूयॉर्क के शाम 5 बजे से शुरू होती हैं।"
+
 msgid "Dashed"
 msgstr "डैश वाली"
 
@@ -2674,6 +2677,9 @@ msgstr "फ़ॉरेक्स"
 msgid "Forex Sessions"
 msgstr "फ़ॉरेक्स सत्र"
 
+msgid "Forex candles fixed"
+msgstr "फ़ॉरेक्स कैंडल ठीक"
+
 msgid "Forex sessions"
 msgstr "फ़ॉरेक्स सत्र"
 
@@ -2844,6 +2850,9 @@ msgstr "समूह {n}"
 
 msgid "Groups of drawings"
 msgstr "ड्रॉइंग के समूह"
+
+msgid "Growing a grid copies your chart"
+msgstr "ग्रिड बड़ा करने पर आपका चार्ट कॉपी होता है"
 
 msgid "Growth and margins"
 msgstr "वृद्धि और मार्जिन"
@@ -3057,6 +3066,12 @@ msgstr "इचिमोकू क्लाउड"
 
 msgid "Icons"
 msgstr "आइकन"
+
+msgid "Icons and text line up"
+msgstr "आइकन और टेक्स्ट एक सीध में"
+
+msgid "Icons sit level with the words beside them, in every language."
+msgstr "हर भाषा में आइकन अपने पास के शब्दों की सीध में रहते हैं।"
 
 msgid "Id-Ul-Fitr"
 msgstr "ईद-उल-फ़ित्र"
@@ -7776,6 +7791,9 @@ msgstr "लाभ वाले ट्रेड"
 
 msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
 msgstr "OANDA की कुंजी के साथ आपके खाते का हर इंस्ट्रूमेंट सर्च में है। IBKR अमेरिका के बाहर के शेयर भी ढूँढता है, और सेटिंग्स → डेटा प्रदाता बताता है जब कोई कुंजी काम नहीं करती।"
+
+msgid "With new charts set to copy, a bigger layout copies the active chart instead of bringing back old empty cells."
+msgstr "जब नए चार्ट कॉपी के रूप में शुरू होते हैं, तो बड़ा लेआउट पुरानी खाली सेल वापस लाने के बजाय सक्रिय चार्ट कॉपी करता है।"
 
 msgid "Women and Children's Day"
 msgstr "महिला एवं बाल दिवस"

@@ -33,6 +33,33 @@ pub struct Notes {
 /// changed and why it helps, not how it works.
 pub const RELEASES: &[Notes] = &[
     Notes {
+        version: "0.3.24",
+        items: &[
+            Item {
+                icon: ph::CHART_BAR,
+                title: nt!("Forex candles fixed"),
+                body: nt!(
+                    "Daily currency candles have their bodies back, and 4-hour candles start at 5pm New York every day, Mondays too."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::SQUARES_FOUR,
+                title: nt!("Growing a grid copies your chart"),
+                body: nt!(
+                    "With new charts set to copy, a bigger layout copies the active chart instead of bringing back old empty cells."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::TEXT_T,
+                title: nt!("Icons and text line up"),
+                body: nt!("Icons sit level with the words beside them, in every language."),
+                image: None,
+            },
+        ],
+    },
+    Notes {
         version: "0.3.23",
         items: &[
             Item {

@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.24 (2026-12-15)
+
+A small fix release: forex candles drawn right on every interval, grids that copy the chart you're on, icons level with their text, and charts that keep their older history.
 
 ### Fixed
 - **Forex 4-hour candles line up on Mondays too.** Yahoo has no prices on Sunday evening, so Monday's candles started at midnight UTC instead of 5pm New York, two hours off from TradingView and every broker, and the countdown on the price said so. Pairs' 2, 3, 4, 6, 8 and 12-hour candles now always count from 5pm New York, on the chart and in a script's `request.security` alike. Issue #119.
@@ -12,6 +14,7 @@
 - **Region blocks are noticed on every request.** Binance's live prices and Hyperliquid now wait as they should when the service is blocked in your region, instead of retrying every few seconds. Issue #117.
 - **Paper orders on Kraken pairs quoted in CAD, AUD or CHF know their currency.** A pair like BTCCAD that wasn't on a chart or in a watchlist went in with no currency and no exchange rate. Thanks to the author of pull request #116.
 - **A proxy restarting isn't marked down at once.** Connections that fail together now count as one miss. Issue #117.
+- **Charts left unopened for a while keep their older history.** Opening a chart after more than a few days used to throw away its saved candles and start over from the newest ones. They're kept now, and scrolling back first fills in the days between from the exchange, so no stretch is skipped and no candle shows twice. From issue #106.
 
 ## 0.3.23 (2026-12-14)
 

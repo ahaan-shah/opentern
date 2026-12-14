@@ -1943,6 +1943,9 @@ msgstr ""
 msgid "Daily"
 msgstr ""
 
+msgid "Daily currency candles have their bodies back, and 4-hour candles start at 5pm New York every day, Mondays too."
+msgstr ""
+
 msgid "Dashed"
 msgstr ""
 
@@ -2674,6 +2677,9 @@ msgstr ""
 msgid "Forex Sessions"
 msgstr ""
 
+msgid "Forex candles fixed"
+msgstr ""
+
 msgid "Forex sessions"
 msgstr ""
 
@@ -2843,6 +2849,9 @@ msgid "Group {n}"
 msgstr ""
 
 msgid "Groups of drawings"
+msgstr ""
+
+msgid "Growing a grid copies your chart"
 msgstr ""
 
 msgid "Growth and margins"
@@ -3056,6 +3065,12 @@ msgid "Ichimoku Cloud"
 msgstr ""
 
 msgid "Icons"
+msgstr ""
+
+msgid "Icons and text line up"
+msgstr ""
+
+msgid "Icons sit level with the words beside them, in every language."
 msgstr ""
 
 msgid "Id-Ul-Fitr"
@@ -7775,6 +7790,9 @@ msgid "Winning trades"
 msgstr ""
 
 msgid "With an OANDA key, every instrument your account trades is in search. IBKR finds stocks outside the US too, and Settings → Data providers says when a key doesn't work."
+msgstr ""
+
+msgid "With new charts set to copy, a bigger layout copies the active chart instead of bringing back old empty cells."
 msgstr ""
 
 msgid "Women and Children's Day"
