@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **Forex candles have their bodies back.** Yahoo's daily bars for currency pairs (EURUSD and the rest) have closed at about their own open since 2010, so every day looked like a thin cross, and weeks, months and the day's change were off too. Each day now closes where the next one opens, and today at the latest price. Charts saved before are fetched again once. Issue #118.
+- **Windows: fullscreen from a maximized window.** Going back into fullscreen right after leaving it no longer leaves it short of the taskbar; with the taskbar at the top or left, the window no longer jumps on the way in; and quitting while fullscreen no longer forgets that the window was maximized. Issue #117.
+- **A click on an alert no longer opens its chart later.** Leaving the Alerts panel right after a click used to open that chart the next time the panel was shown. Issue #117.
+- **Region blocks are noticed on every request.** Binance's live prices and Hyperliquid now wait as they should when the service is blocked in your region, instead of retrying every few seconds. Issue #117.
+- **A proxy restarting isn't marked down at once.** Connections that fail together now count as one miss. Issue #117.
+
 ## 0.3.23 (2026-12-14)
 
 Alerts on any interval, alerts that open their chart, grids that keep their charts, arrow keys in every list and menu, and a long list of fixes from issues and pull requests.

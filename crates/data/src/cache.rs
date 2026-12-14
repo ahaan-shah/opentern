@@ -233,6 +233,16 @@ impl Cache {
             )?;
             c.set_meta("whole_history", "1")?;
         }
+        // Yahoo's days for currency pairs closed at about their open (issue
+        // #118, Dec 2026; `yahoo::fix_forex_days`): fetched again. Formulas
+        // with a pair in them too.
+        if c.meta("forex_closes")?.is_none() {
+            c.conn.execute(
+                "DELETE FROM bars WHERE sym LIKE '%FX:%' AND (tf GLOB '*D' OR tf GLOB '*W' OR tf GLOB '*M')",
+                [],
+            )?;
+            c.set_meta("forex_closes", "1")?;
+        }
         Ok(c)
     }
 

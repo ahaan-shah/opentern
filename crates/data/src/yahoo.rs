@@ -187,6 +187,42 @@ pub(crate) fn parse_chart(v: &serde_json::Value, daily: bool) -> Result<(Vec<Bar
     Ok((bars, meta))
 }
 
+/// Yahoo's daily bars for currency pairs (`=X`) close at about their own
+/// open since 2010 (issue #118: candles with no body; on EURUSD, 9 days in
+/// 10 in 2023–2025), though the open, high and low are the London day's.
+/// A pair trades round the clock, so a day closes where the next one opens;
+/// the latest day closes at the latest price. High and low take the close
+/// in. Weeks, months and every longer interval are built from these days,
+/// and the day change in quotes reads them too.
+fn fix_forex_days(bars: &mut [Bar], meta: &serde_json::Value) {
+    for i in 1..bars.len() {
+        let next_open = bars[i].open;
+        set_close(&mut bars[i - 1], next_open);
+    }
+    let tz = meta["exchangeTimezoneName"]
+        .as_str()
+        .and_then(|n| jiff::tz::TimeZone::get(n).ok())
+        .unwrap_or(jiff::tz::TimeZone::UTC);
+    let price = meta["regularMarketPrice"].as_f64();
+    let day = meta["regularMarketTime"]
+        .as_i64()
+        .and_then(provider::secs_ms)
+        .map(|t| to_utc_midnight(t, &tz));
+    if let (Some(last), Some(price), Some(day)) = (bars.last_mut(), price, day)
+        && last.time == day
+    {
+        set_close(last, price);
+    }
+}
+
+fn set_close(b: &mut Bar, close: f64) {
+    if close.is_finite() && close > 0.0 {
+        b.close = close;
+        b.high = b.high.max(close);
+        b.low = b.low.min(close);
+    }
+}
+
 /// Yahoo ends intraday replies with a point at the latest price's own time
 /// (`regularMarketTime`, open = high = low = close, no volume), off the bar
 /// grid. Left alone it became a flat bar of its own: before the open, the
@@ -614,6 +650,9 @@ impl Yahoo {
         );
         let v = provider::get_json(&self.agent, &url)?;
         let (mut bars, meta) = parse_chart(&v, !tf.is_intraday())?;
+        if !tf.is_intraday() && ticker(&sym.id).ends_with("=X") {
+            fix_forex_days(&mut bars, &meta);
+        }
         if let Some(step) = tf.millis().filter(|_| tf.is_intraday()) {
             fold_now_point(&mut bars, &meta, step, self.prepost);
             if self.prepost {
@@ -1412,6 +1451,37 @@ mod tests {
         let none: serde_json::Value =
             serde_json::from_str(r#"{"chart":{"result":null,"error":{"description":"No data found"}}}"#).unwrap();
         assert!(parse_chart(&none, true).is_err());
+    }
+
+    /// Yahoo's days for a pair close at about their open (issue #118): each
+    /// closes where the next opens, the latest at the latest price, and the
+    /// quote's previous close follows.
+    #[test]
+    fn a_pairs_days_close_where_the_next_opens() {
+        // London days 10, 11 and 12 Dec 2025 (00:00 London = 00:00 UTC).
+        let v: serde_json::Value = serde_json::from_str(
+            r#"{"chart":{"result":[{"meta":{"exchangeTimezoneName":"Europe/London","regularMarketPrice":1.0750,"regularMarketTime":1765562400},
+            "timestamp":[1765324800,1765411200,1765497600],
+            "indicators":{"quote":[{"open":[1.0890,1.0767,1.0791],"high":[1.0891,1.0848,1.0799],"low":[1.0782,1.0765,1.0740],"close":[1.0892,1.0762,1.0790],"volume":[0,0,0]}]}}],"error":null}}"#,
+        )
+        .unwrap();
+        let (mut bars, meta) = parse_chart(&v, true).unwrap();
+        fix_forex_days(&mut bars, &meta);
+        let ohlc: Vec<_> = bars.iter().map(|b| (b.open, b.high, b.low, b.close)).collect();
+        assert_eq!(
+            ohlc,
+            vec![
+                (1.0890, 1.0891, 1.0767, 1.0767),
+                (1.0767, 1.0848, 1.0765, 1.0791),
+                (1.0791, 1.0799, 1.0740, 1.0750),
+            ]
+        );
+        assert_eq!(quote_from(&bars, &meta, false).unwrap(), (1.0750, 1.0791));
+        // A latest price from another day leaves the last close alone.
+        let (mut bars, mut meta) = parse_chart(&v, true).unwrap();
+        meta["regularMarketTime"] = serde_json::json!(1_765_670_400); // 14 Dec 2025
+        fix_forex_days(&mut bars, &meta);
+        assert_eq!(bars[2].close, 1.0790);
     }
 
     fn sbin() -> Symbol {

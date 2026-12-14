@@ -51,8 +51,14 @@ a pair with fewer.
   asked for: their alignment is unclear; months were refused until Dec 2026,
   see below), live bars by
   `BarBuilder::forex_days`; the cache drops its old 2h–1M bars once
-  (`oanda_forex_day`). Tested on made-up replies only. **Yahoo's days are
-  not changed:** they're London dates and its 1h keeps only 2 years, so
+  (`oanda_forex_day`). Tested on made-up replies only. **Yahoo's days for pairs (`=X`) close
+  where the next opens** (`yahoo::fix_forex_days`, issue #118): since
+  2010 Yahoo's daily close for a pair is about its own open (on EURUSD 9
+  days in 10 in 2023–25), while its open, high and low match the London
+  day's hours; no other kind of symbol does this (checked Dec 2026:
+  indices, futures, stocks, crypto, funds). The latest day closes at
+  `regularMarketPrice`. **Yahoo's days are
+  not otherwise changed:** they're London dates and its 1h keeps only 2 years, so
   17:00 days would cost the history (the maintainer's call, Dec 2026). Longer than a session
   (7h, 9h, 12h on a US stock): one bar a session. Weeks start Monday,
   months on the 1st, 3M/6M/12M on quarters, halves, years.
