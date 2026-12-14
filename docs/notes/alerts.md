@@ -21,12 +21,17 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   (state, pause/restart, edit, delete on hover); its clock button swaps the list for the History of what fired (`Alerts::history`, bin clears it). There is no Alerts log tab any more: an arrangement saved with it opens with no tab (`shell::known_tab`).
 - **What fired opens its chart** (`App::open_alert_chart`): a click on a
   History row, on the alert's card (or its entry in Notifications:
-  `Note::fired`) or on the alert's row (double-click still edits) shows the
-  symbol on the active chart, synced like a watchlist pick. A watchlist
-  alert opens the symbol it fired on (its row, with no one symbol, opens
-  nothing). An indicator's or a script's alert brings its interval; a price
-  or line alert keeps the chart's. The symbol's details come from the alert
-  (`sym`, or the list's), else `Symbol::bare`.
+  `Note::fired`) or on the alert's row shows its chart **in a new
+  workspace** (the maintainer, 14 Dec 2026: the charts in use must never
+  change under a click on an alert). The active chart, or another
+  workspace's active chart, already showing it is shown instead, so
+  clicks don't pile up workspaces. The alert's row opens only once a
+  double-click can't follow (`Alerts::open_soon`, egui's
+  `max_double_click_delay`): a double-click edits it and opens nothing. A
+  watchlist alert opens the symbol it fired on (its row, with no one
+  symbol, opens nothing). An indicator's or a script's alert brings its
+  interval; a price or line alert takes the chart's. The symbol's details
+  come from the alert (`sym`, or the list's), else `Symbol::bare`.
 - The dialog (redesigned 13 Dec 2026 from the maintainer's mock): an alarm in the
   title (`dialogs::frame_icon`), then two columns: Symbol (with its logo, or a list
   icon for a watchlist) | Watch; When it's | Value (the quote currency, or "%", at the

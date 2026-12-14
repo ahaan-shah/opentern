@@ -133,6 +133,9 @@ pub struct Alerts {
     pub watcher: crate::watcher::Watcher,
     /// The Alerts panel shows what fired instead of the alerts.
     pub history: bool,
+    /// An alert's row clicked once (its id, symbol and when): its chart
+    /// opens once a double-click, which edits it instead, can't follow.
+    open_soon: Option<(i64, String, f64)>,
 }
 
 /// An alert the list shows as Triggered: a once-only alert that fired
@@ -477,6 +480,7 @@ impl Alerts {
             away: false,
             watcher: crate::watcher::Watcher::new(scripts),
             history: false,
+            open_soon: None,
         }
     }
 
@@ -1251,9 +1255,13 @@ impl App {
         self.egui_ctx.request_repaint();
     }
 
-    /// Shows an alert's symbol on the active chart (`symbol`: for a
-    /// watchlist alert, the one it fired on). An indicator's or a script's
-    /// alert brings its interval along; with the alert gone, just the symbol.
+    /// Shows the chart of what fired (`symbol`: for a watchlist alert, the
+    /// one it fired on). An indicator's or a script's alert brings its
+    /// interval along; with the alert gone, just the symbol.
+    ///
+    /// It never changes the charts the user is working on: a chart already
+    /// showing it (the active one, or another workspace's) is shown, else it
+    /// opens in a new workspace.
     pub(crate) fn open_alert_chart(&mut self, alert: i64, symbol: &str) {
         if symbol.is_empty() {
             return;
@@ -1266,13 +1274,23 @@ impl App {
         let tf = a
             .filter(|a| matches!(a.condition, Condition::Plot { .. } | Condition::Script { .. }))
             .and_then(|a| Timeframe::parse(&a.tf));
-        if sym.id == self.chart.symbol.id {
-            self.layout.overview = false;
-        } else {
-            self.open_symbol_synced(sym);
+        let fits = |c: &crate::chart::ChartState| c.symbol.id == sym.id && tf.is_none_or(|tf| tf == c.tf);
+        self.layout.overview = false;
+        if self.chart.symbol.id == sym.id && tf.is_none_or(|tf| tf == self.chart.tf) {
+            return;
         }
+        let current = self.ws.current;
+        let shown =
+            self.ws.list.iter().enumerate().position(|(i, w)| {
+                i != current && w.saved.as_ref().and_then(|l| l.charts.get(l.active)).is_some_and(fits)
+            });
+        if let Some(i) = shown {
+            self.switch_workspace(i);
+            return;
+        }
+        self.open_in_new_workspace(sym);
         if let Some(tf) = tf {
-            self.set_interval_synced(tf);
+            self.set_interval(tf);
         }
     }
 
@@ -1364,7 +1382,7 @@ impl App {
         let mut edit = None;
         let mut delete = None;
         let mut toggle = None;
-        let mut open = None;
+        let mut clicked = None;
         let now = now_ms();
         egui::ScrollArea::vertical().id_salt("alerts-list").show(ui, |ui| {
             // Rounded rows that light up under the pointer, as the
@@ -1481,13 +1499,28 @@ impl App {
                 }
                 if resp.double_clicked() {
                     edit = Some(a.id);
-                } else if resp.clicked() {
-                    open = Some((a.id, a.symbol.clone()));
+                } else if resp.clicked() && !a.symbol.is_empty() {
+                    clicked = Some((a.id, a.symbol.clone()));
                 }
             }
         });
-        if let Some((id, symbol)) = open {
-            self.open_alert_chart(id, &symbol);
+        // A click shows the alert's chart, but only once a double-click
+        // can't follow: that edits the alert, and shouldn't also open a
+        // workspace behind the dialog.
+        let time = ui.input(|i| i.time);
+        let wait = ui.ctx().options(|o| o.input_options.max_double_click_delay);
+        if edit.is_some() {
+            self.alerts.open_soon = None;
+        } else if let Some((id, symbol)) = clicked {
+            self.alerts.open_soon = Some((id, symbol, time));
+        }
+        if let Some((_, _, at)) = &self.alerts.open_soon {
+            let left = at + wait - time;
+            if left > 0.0 {
+                ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(left));
+            } else if let Some((id, symbol, _)) = self.alerts.open_soon.take() {
+                self.open_alert_chart(id, &symbol);
+            }
         }
         if let Some(id) = toggle
             && let Some((a, _)) = self.alerts.list.iter().find(|(a, _)| a.id == id)
@@ -1552,18 +1585,23 @@ impl App {
                     let message = shown(&f.symbol, &f.message);
                     let what = crate::format::elide_to(p, &message, &font, r.width() - 20.0);
                     p.text(pos2(r.left() + 10.0, y2), Align2::LEFT_CENTER, &what, font, t.text2);
-                    // Cut short: the whole message on hover.
+                    // A click shows its chart; cut short, the whole message
+                    // on hover. A line kept without its symbol opens nothing.
+                    let opens = !f.symbol.is_empty();
                     let tip = if what != message {
-                        message
+                        Some(message)
                     } else {
-                        tr("Open chart").to_string()
+                        opens.then(|| tr("Open chart").to_string())
                     };
-                    if resp
-                        .on_hover_cursor(egui::CursorIcon::PointingHand)
-                        .on_hover_text(tip)
-                        .clicked()
-                    {
-                        open = Some((f.alert_id, f.symbol.clone()));
+                    let resp = match tip {
+                        Some(tip) => resp.on_hover_text(tip),
+                        None => resp,
+                    };
+                    if opens {
+                        let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+                        if resp.clicked() {
+                            open = Some((f.alert_id, f.symbol.clone()));
+                        }
                     }
                 }
             });
@@ -1978,9 +2016,11 @@ mod tests {
         assert!(t.elapsed() < Duration::from_secs(5));
     }
 
-    /// What fired opens its chart: a history row, the alert's card and the
-    /// alert's row show its symbol; an indicator's alert brings its
-    /// interval, a price alert keeps the chart's.
+    /// What fired opens its chart in a new workspace, never over the one in
+    /// use: a history row, the alert's card and the alert's row all show it;
+    /// a chart already showing it is reused, not opened again. An
+    /// indicator's alert brings its interval, a price alert takes the
+    /// chart's.
     #[test]
     fn what_fired_opens_its_chart() {
         use opentern_engine::alerts::Op;
@@ -1993,14 +2033,14 @@ mod tests {
                 .find(|s| s.ticker() == t)
                 .unwrap()
         };
-        let (eth, btc) = (pick("ETHUSDT"), pick("BTCUSDT"));
+        let (eth, btc, sol) = (pick("ETHUSDT"), pick("BTCUSDT"), pick("SOLUSDT"));
         let (h1, h4) = (Timeframe::parse("1h").unwrap(), Timeframe::parse("4h").unwrap());
-        let alert = |message: &str, condition: Condition| Alert {
-            symbol: eth.id.clone(),
+        let alert = |sym: &opentern_core::Symbol, message: &str, condition: Condition| Alert {
+            symbol: sym.id.clone(),
             tf: "4h".into(),
             message: message.into(),
             condition,
-            sym: Some(eth.clone()),
+            sym: Some(sym.clone()),
             ..Default::default()
         };
         let rsi = Condition::Plot {
@@ -2011,21 +2051,40 @@ mod tests {
             op: Op::CrossingUp,
             value: Some(70.0),
         };
-        d.app.save_alert(alert("ETH momentum", rsi));
+        let level = Condition::Price {
+            op: Op::Crossing,
+            value: 1.0,
+        };
+        d.app.save_alert(alert(&eth, "ETH momentum", rsi));
         let id = d.app.alerts.list.last().unwrap().0.id;
-        let back = |d: &mut crate::drive::Driver| {
-            d.app.open_symbol(btc.clone());
-            d.app.set_interval(h1);
+        d.app.open_symbol(btc.clone());
+        d.app.set_interval(h1);
+        let settle = |d: &mut crate::drive::Driver| {
             for _ in 0..3 {
                 d.frame(vec![]);
             }
         };
-        let shown = |d: &crate::drive::Driver, tf| {
-            assert_eq!(d.app.chart.symbol.id, eth.id);
-            assert_eq!(d.app.chart.tf, tf);
+        settle(&mut d);
+        // Past the double-click window (the driver's clock: 1/60 s a frame).
+        let settle_long = |d: &mut crate::drive::Driver| {
+            for _ in 0..30 {
+                d.frame(vec![]);
+            }
         };
-        // A history row.
-        back(&mut d);
+        // Back to the workspace in use, which must still show BTCUSDT 1h.
+        let home = |d: &mut crate::drive::Driver| {
+            d.app.switch_workspace(0);
+            settle(d);
+            assert_eq!(d.app.chart.symbol.id, btc.id, "the workspace in use is untouched");
+            assert_eq!(d.app.chart.tf, h1);
+        };
+        let shown = |d: &crate::drive::Driver, sym: &opentern_core::Symbol, tf, workspaces| {
+            assert_eq!(d.app.chart.symbol.id, sym.id);
+            assert_eq!(d.app.chart.tf, tf);
+            assert_eq!(d.app.ws.list.len(), workspaces);
+            assert_ne!(d.app.ws.current, 0);
+        };
+        // A history row: a new workspace.
         d.app.alerts.history = true;
         d.app.alerts.log.insert(
             0,
@@ -2037,35 +2096,50 @@ mod tests {
                 message: "RSI crossing up 70".into(),
             },
         );
+        settle(&mut d);
         let row = d.text_rect("ETH fired").expect("history row");
         d.click(row.center());
-        shown(&d, h4);
-        // The card.
+        shown(&d, &eth, h4, 2);
+        // Again: that workspace, not another one.
+        d.click(row.center());
+        shown(&d, &eth, h4, 2);
+        // The card, from the workspace in use.
+        home(&mut d);
         d.app.alerts.history = false;
-        back(&mut d);
         d.app
             .notify_alert_fired("ETH card", "RSI crossing up 70", None, (id, eth.id.clone()));
         // A card shows from its second frame (it's measured first).
         d.frame(vec![]);
         let card = d.text_rect("ETH card").expect("card");
         d.click(card.center());
-        shown(&d, h4);
+        shown(&d, &eth, h4, 2);
         assert!(d.text_rect("ETH card").is_none(), "put away");
-        // The alert's row; a price alert keeps the chart's interval.
-        back(&mut d);
+        // The alert's row, once a double-click (which edits it) can't
+        // follow; a double-click edits it without opening anything.
+        home(&mut d);
         let row = d.text_rect("ETH momentum").expect("alert row");
+        // Well after the card's click, or egui counts a triple-click.
+        settle_long(&mut d);
         d.click(row.center());
-        shown(&d, h4);
-        d.app.save_alert(alert(
-            "ETH level",
-            Condition::Price {
-                op: Op::Crossing,
-                value: 1.0,
-            },
-        ));
-        back(&mut d);
-        let row = d.text_rect("ETH level").expect("alert row");
         d.click(row.center());
-        shown(&d, h1);
+        settle_long(&mut d);
+        assert_eq!(d.app.ws.current, 0, "editing opens no workspace");
+        assert!(d.app.modal.is_some(), "the edit dialog");
+        d.app.modal = None;
+        d.frame(vec![]);
+        d.click(row.center());
+        assert_eq!(d.app.ws.current, 0, "not before a double-click could follow");
+        settle_long(&mut d);
+        shown(&d, &eth, h4, 2);
+        // A price alert on a symbol not shown anywhere: a new workspace, at
+        // the chart's interval.
+        home(&mut d);
+        d.app.save_alert(alert(&sol, "SOL level", level));
+        settle(&mut d);
+        let row = d.text_rect("SOL level").expect("alert row");
+        d.click(row.center());
+        settle_long(&mut d);
+        shown(&d, &sol, h1, 3);
+        home(&mut d);
     }
 }
