@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Fixed
+- **Growing a grid copies your chart instead of bringing back empty cells.** With NEW CHARTS on "Copy this chart", growing a layout could bring back old empty cells (or copies made before the chart had its indicators) instead of copying the chart in the green frame. A new cell now copies it whenever the old one has nothing the copy lacks; charts you worked on still come back as you left them, after a restart too. Picking "Copy this chart" right after growing the grid also fills the cells just made. Thanks to the author of pull request #114.
 - **Forex candles have their bodies back.** Yahoo's daily bars for currency pairs (EURUSD and the rest) have closed at about their own open since 2010, so every day looked like a thin cross, and weeks, months and the day's change were off too. Each day now closes where the next one opens, and today at the latest price. Charts saved before are fetched again once. Issue #118.
 - **Windows: fullscreen from a maximized window.** Going back into fullscreen right after leaving it no longer leaves it short of the taskbar; with the taskbar at the top or left, the window no longer jumps on the way in; and quitting while fullscreen no longer forgets that the window was maximized. Issue #117.
 - **A click on an alert no longer opens its chart later.** Leaving the Alerts panel right after a click used to open that chart the next time the panel was shown. Issue #117.

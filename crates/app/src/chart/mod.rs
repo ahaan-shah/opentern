@@ -146,7 +146,7 @@ impl Compare {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SavedCompare {
     pub symbol: Symbol,
     pub color: opentern_series::Rgba,
@@ -211,7 +211,7 @@ impl StudyView {
 }
 
 /// Price-scale state of one pane.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PaneScale {
     pub auto: bool,
     pub lo: f64,
@@ -228,7 +228,7 @@ impl Default for PaneScale {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Pane {
     pub id: u64,
     pub weight: f32,
@@ -467,7 +467,7 @@ pub enum MoveTo {
 
 /// What's saved of a chart: in the layout, and (studies only) in
 /// indicator templates.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SavedStudy {
     pub id: String,
     pub inputs: Inputs,
@@ -532,6 +532,49 @@ pub struct SavedView {
     pub bar_w: f32,
     #[serde(default)]
     pub right_time: Option<i64>,
+}
+
+impl ChartState {
+    /// Whether this chart, made new, has everything `old` has: the same
+    /// symbol and interval, no compared symbols or look of its own there,
+    /// and each of its indicators. A hidden chart it covers can give way to
+    /// it without anything being lost.
+    pub fn covers(&self, old: &ChartState) -> bool {
+        self.symbol.id == old.symbol.id
+            && self.tf == old.tf
+            && old.compares.is_empty()
+            && (!old.own_style || old.style == self.style)
+            && old
+                .studies
+                .iter()
+                .all(|s| self.studies.iter().any(|n| n.id == s.id && n.inputs == s.inputs))
+    }
+
+    /// Whether this is the same chart as `other` in what was put on it:
+    /// where it's scrolled, a pane's price scale (both move with the bars
+    /// that come in) and a look the workspace hands round don't count. A
+    /// cell that still matches the state it was made in hasn't been worked
+    /// on: only its pane ids and weights are compared, so a dragged
+    /// divider still shows as a change.
+    pub fn same_chart(&self, other: &ChartState) -> bool {
+        self.version == other.version
+            && self.symbol == other.symbol
+            && self.tf == other.tf
+            && self.studies == other.studies
+            && self.panes.len() == other.panes.len()
+            && self
+                .panes
+                .iter()
+                .zip(other.panes.iter())
+                .all(|(a, b)| a.id == b.id && a.weight == b.weight)
+            && self.log == other.log
+            && self.adj == other.adj
+            && self.ext == other.ext
+            && self.compares == other.compares
+            && self.percent == other.percent
+            && self.invert == other.invert
+            && self.legend_collapsed == other.legend_collapsed
+    }
 }
 
 /// An indicator template: the studies and how the panes were split.

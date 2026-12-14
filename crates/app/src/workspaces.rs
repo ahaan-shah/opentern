@@ -1017,8 +1017,13 @@ mod tests {
         d.app.switch_workspace(0);
         d.frame(vec![]);
         // Cells a smaller grid hides take it too (they're state, not charts).
+        // Each given a symbol of its own: one hidden as it was made isn't kept.
         d.app.set_grid(Grid::Four);
         d.frame(vec![]);
+        let eth = opentern_core::starter_watchlist().remove(1);
+        for i in [2, 3] {
+            d.app.with_slot(i, |a| a.open_symbol(eth.clone()));
+        }
         d.app.set_grid(Grid::TwoCols);
         d.frame(vec![]);
         assert_eq!(d.app.multi.dormant.iter().flatten().count(), 2, "two hidden");

@@ -415,6 +415,18 @@ pub struct Multi {
     /// scripts), so a bigger grid shows them again as they were left
     /// instead of copying the active chart over them.
     pub(crate) dormant: Vec<Option<ChartState>>,
+    /// Cells a bigger grid made new this run, with the state they started
+    /// in: one hidden again still as it started isn't kept, so the next
+    /// bigger grid makes it as NEW CHARTS says then.
+    pub(crate) made: Vec<(usize, ChartState)>,
+    /// Of those, the ones made while the grid menu is open: until something
+    /// about one changes, the menu's NEW CHARTS can still say what it should
+    /// be (the menu's diagrams come before NEW CHARTS and it stays open, so
+    /// a person often picks `Copy this chart` after the new cell is there).
+    pub(crate) fresh: Vec<usize>,
+    /// The pass the grid menu last drew in: `fresh` lasts while it stays
+    /// open, so picking Copy later doesn't reach cells grown long before.
+    pub(crate) menu_pass: u64,
     /// Charts in their own windows (`App::slots` after the grid's).
     pub windows: Vec<ChartWindow>,
     /// The window (or `ROOT`) that menus and dialogs show in: where the
@@ -664,10 +676,13 @@ impl App {
         }
         let active = l.active.min(n - 1);
         // Cells this layout keeps beyond the grid it shows: a bigger grid
-        // brings each back where it was, not copying the active chart.
+        // brings each back where it was, unless a new chart would have all
+        // of it (`set_grid`).
         let mut dormant: Vec<Option<ChartState>> = vec![None; n];
         dormant.extend(charts.split_off(n).into_iter().map(Some));
         self.multi.dormant = dormant;
+        self.multi.made.clear();
+        self.multi.fresh.clear();
         self.multi.grid = l.grid;
         self.multi.sync = l.sync;
         self.multi.cells = l.cells.filter(|c| cells_fit(c, n));
@@ -754,16 +769,35 @@ impl App {
                 a.close_chart_data();
                 state
             });
-            if let Some(state) = kept {
+            // A cell made new and never touched since isn't kept: the next
+            // bigger grid makes it as NEW CHARTS says by then.
+            let start = self.multi.made.iter().position(|(c, _)| *c == i);
+            let untouched = start
+                .zip(kept.as_ref())
+                .is_some_and(|(k, state)| state.same_chart(&self.multi.made[k].1));
+            if let Some(k) = start {
+                self.multi.made.remove(k);
+            }
+            if let Some(state) = kept.filter(|_| !untouched) {
                 self.multi.keep(i, state);
             }
             self.slots.pop();
         }
         while self.slots.len() < n {
             let i = self.slots.len();
+            // A hidden chart comes back as it was left, unless the new chart
+            // NEW CHARTS would make has all of it already (an empty cell, or
+            // an old copy from before the active chart had its indicators):
+            // then the new one takes its place, and nothing is lost.
+            let new = self.new_chart();
             let chart = match self.multi.take_kept(i) {
-                Some(state) => Chart::from_state(0, state),
-                None => self.new_chart(),
+                Some(state) if !new.state().covers(&state) => Chart::from_state(0, state),
+                _ => {
+                    // NEW CHARTS can still change it until it does.
+                    self.multi.made.push((i, new.state()));
+                    self.multi.fresh.push(i);
+                    new
+                }
             };
             self.slots.push(Some(Slot::new(chart)));
             self.with_slot(i, |a| {
@@ -771,6 +805,8 @@ impl App {
                 a.open_chart_data();
             });
         }
+        self.multi.made.retain(|(i, _)| *i < n);
+        self.multi.fresh.retain(|i| *i < n);
         self.slots.extend(windows);
         self.multi.grid = g;
         self.multi.cells = None;
@@ -778,6 +814,64 @@ impl App {
         self.multi.dragging = None;
         self.multi.last_view = None;
         self.multi.changed += 1;
+    }
+
+    /// "Copy this chart" picked after the grid was made bigger: the cells
+    /// that grid just made, still as they started, take the active chart
+    /// now. One that was changed in the meantime (another symbol, an
+    /// indicator, a look of its own) is left as it is.
+    pub(crate) fn copy_into_fresh_cells(&mut self) {
+        let fresh = std::mem::take(&mut self.multi.fresh);
+        if fresh.is_empty() {
+            return;
+        }
+        let source = self.chart.state();
+        for i in fresh {
+            // The active chart is the one copied.
+            if i == self.active {
+                continue;
+            }
+            let Some(k) = self.multi.made.iter().position(|(c, _)| *c == i) else {
+                continue;
+            };
+            let Some(state) = self.with_slot(i, |a| a.chart.state()) else {
+                continue;
+            };
+            if !state.same_chart(&self.multi.made[k].1) {
+                continue;
+            }
+            self.replace_slot(i, Chart::from_state(0, source.clone()));
+            // It starts again, as a copy.
+            if let Some(now) = self.with_slot(i, |a| a.chart.state()) {
+                self.multi.made[k].1 = now;
+            }
+        }
+    }
+
+    /// Puts `chart` in cell `i` in place of what was there; the old one's
+    /// data and scripts stop first.
+    fn replace_slot(&mut self, i: usize, chart: Chart) {
+        if i == self.active {
+            self.close_chart_data();
+            self.scripts.clear();
+            self.strategies = Default::default();
+            self.chart_ui.draw.cancel();
+            self.study_menu = None;
+            self.chart = chart;
+            self.chart_ui = Default::default();
+            self.reload_drawings();
+            self.open_chart_data();
+        } else if self.slots.get(i).is_some_and(Option::is_some) {
+            self.with_slot(i, |a| {
+                a.save_drawings_now();
+                a.close_chart_data();
+            });
+            self.slots[i] = Some(Slot::new(chart));
+            self.with_slot(i, |a| {
+                a.reload_drawings();
+                a.open_chart_data();
+            });
+        }
     }
 
     /// Applies a symbol to the active chart, and to all of them when the
@@ -1143,6 +1237,12 @@ impl App {
     /// what to sync.
     pub(crate) fn grid_menu(&mut self, ui: &mut Ui, t: &Theme) {
         ui.set_min_width(250.0);
+        // Opened again: cells grown before are no longer the menu's to change.
+        let pass = ui.ctx().cumulative_pass_nr();
+        if pass > self.multi.menu_pass + 1 {
+            self.multi.fresh.clear();
+        }
+        self.multi.menu_pass = pass;
         crate::widgets::menu_heading(ui, t, tr("CHARTS IN THIS WINDOW"));
         let per_row = 5;
         for row in Grid::ALL.chunks(per_row) {
@@ -1248,17 +1348,25 @@ impl App {
         crate::widgets::menu_rule(ui, t);
         crate::widgets::menu_heading(ui, t, tr("NEW CHARTS"));
         let mut choice = self.layout.new_chart;
+        let mut copy_clicked = false;
         for (mode, label) in [
             (NewChart::CopyActive, tr("Copy this chart")),
             (NewChart::Blank, tr("Blank chart")),
         ] {
             if crate::widgets::menu_item(ui, t, None, label, "", choice == mode).clicked() {
                 choice = mode;
+                copy_clicked = copy_clicked || mode == NewChart::CopyActive;
             }
         }
         if choice != self.layout.new_chart {
             self.layout.new_chart = choice;
             self.multi.changed += 1;
+        }
+        // Picking Copy is a fresh instruction even when it was already the
+        // selected mode: cells grown while this menu is open, still as they
+        // started, take the active chart now.
+        if copy_clicked {
+            self.copy_into_fresh_cells();
         }
         let _ = ph::LAYOUT;
     }
