@@ -139,3 +139,4 @@ state that's hard to reach, add a still for it.
 | — | Unticked checkboxes invisible in a menu (their edge matched the surface) → a `t.text3` edge in menus |
 | — | A caret pointing down on a button whose menu opens upwards (Chart settings' Template) → `ph::CARET_UP` |
 | — | egui's `menu_button` for a nested menu (row out of line with the others, the menu as wide as the screen and opening on its far side) → `widgets::submenu` |
+| — | Icons a pixel above the text beside them, Chinese and Japanese a pixel below it → fallback fonts on the interface font's baseline (`theme::baseline_shift`), icons unhinted |

@@ -45,6 +45,9 @@ resvg = { version = "0.45.1", default-features = false }
 rfd = "0.17.2"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
+# Fonts' vertical metrics, read as egui reads them (egui is built on it), to put
+# fallback fonts on the interface font's baseline (theme::baseline_shift).
+skrifa = { version = "0.44.0", default-features = false, features = ["std"] }
 # The system's language, for the first launch.
 sys-locale = "0.3"
 ureq = { version = "3.4.2", features = ["socks-proxy"] }

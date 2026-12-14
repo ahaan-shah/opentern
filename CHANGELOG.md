@@ -16,6 +16,7 @@
 - **Up/down colours sit with the candle colours.** Settings → Chart and a chart's Settings (Symbol tab) show the choice right under Color bars based on previous close, and Body, Borders and Wick switch with it as you pick. Colours you set by hand for each way are kept. Thanks to the author of pull request #94.
 
 ### Fixed
+- **Icons and text line up.** Icons sat about a pixel above the words beside them, and Chinese and Japanese about a pixel below Latin letters and numbers. Every language's font now shares the interface font's baseline, and icons are drawn where they're designed to be.
 - **Kraken pairs priced in CAD, AUD, CHF or BTC load.** Pairs like BTC/CAD or ETH/XBT asked Kraken for the wrong name, so their charts and order books stayed empty. Thanks to the author of pull request #92.
 - **Synced crosshairs update each chart's values too.** The OHLC, volume, indicator values and Data window now follow the mirrored crosshair's bar instead of staying on the latest bar. Each chart uses its own symbol and interval. Thanks to the author of pull request #93.
 
