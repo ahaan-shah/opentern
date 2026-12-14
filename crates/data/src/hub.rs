@@ -557,7 +557,18 @@ fn fetch_bars(
     tf: Timeframe,
     count: usize,
 ) -> crate::provider::Result<Vec<Bar>> {
-    let provider = provider_for(symbol, demo);
+    fetch_bars_from(&*provider_for(symbol, demo), dir, demo, symbol, tf, count)
+}
+
+/// `fetch_bars` from a given source.
+fn fetch_bars_from(
+    provider: &dyn Provider,
+    dir: &std::path::Path,
+    demo: bool,
+    symbol: &Symbol,
+    tf: Timeframe,
+    count: usize,
+) -> crate::provider::Result<Vec<Bar>> {
     let base = resample::choose_base(tf, &provider.natives()).ok_or_else(|| {
         crate::provider::Error::Bad(format!("{} bars aren't available for {}.", tf.label(), symbol.ticker()))
     })?;
@@ -610,8 +621,10 @@ fn fetch_bars(
         };
     }
     // A fresh download shorter than asked for is the source's whole
-    // history (no cached bars are left when it came from `latest`).
-    let whole = !recorded && bars.is_empty() && fresh.as_ref().is_ok_and(|f| f.len() < wanted);
+    // history (no cached bars are left when it came from `latest`), unless
+    // the source only serves its newest bars.
+    let whole =
+        !recorded && bars.is_empty() && provider.whole_history(base) && fresh.as_ref().is_ok_and(|f| f.len() < wanted);
     let fresh = match fresh {
         Ok(f) => f,
         // Offline: what the cache has is better than nothing.
@@ -1128,8 +1141,9 @@ impl Session {
         } else {
             let day = day_starts(&self.symbol);
             // Until the source's history ends, the oldest period may lack
-            // its first days: leave it out rather than show it wrong.
-            let bars = if self.complete {
+            // its first days: leave it out rather than show it wrong. A
+            // source that only serves its newest bars ends mid-history.
+            let bars = if self.complete && self.provider.whole_history(self.base) {
                 bars
             } else {
                 resample::whole_periods(bars, self.tf, &self.tz, day)
@@ -3207,6 +3221,62 @@ mod tests {
             t.elapsed() < Duration::from_secs(2),
             "closing doesn't wait the minutes out"
         );
+    }
+
+    /// Issue #100: a source that serves only its newest days (Kraken's
+    /// 720) answers short of what weeks ask for. Its first week starts
+    /// mid-week, so it's left out; a source whose short reply is the whole
+    /// history keeps a listing's first, partial week.
+    #[test]
+    fn a_capped_source_never_shows_a_partial_first_week() {
+        const DAY: i64 = 86_400_000;
+        struct Days {
+            whole: bool,
+        }
+        impl Provider for Days {
+            fn natives(&self) -> Vec<Timeframe> {
+                vec![Timeframe::new(1, opentern_core::Unit::Day)]
+            }
+            fn latest(&self, _: &Symbol, _: Timeframe, n: usize) -> crate::provider::Result<Vec<Bar>> {
+                // 720 days ending on a Monday (day 19_996 from 1970), so the
+                // first is a Wednesday.
+                Ok((19_996 - 719.min(n as i64 - 1)..=19_996)
+                    .map(|d| Bar {
+                        time: d * DAY,
+                        open: d as f64,
+                        high: d as f64 + 1.0,
+                        low: d as f64 - 1.0,
+                        close: d as f64,
+                        volume: 1.0,
+                        quote_volume: None,
+                    })
+                    .collect())
+            }
+            fn since(&self, _: &Symbol, _: Timeframe, _: i64) -> crate::provider::Result<Vec<Bar>> {
+                Ok(Vec::new())
+            }
+            fn before(&self, _: &Symbol, _: Timeframe, _: i64, _: usize) -> crate::provider::Result<Vec<Bar>> {
+                Ok(Vec::new())
+            }
+            fn stream(&self, _: &Symbol, _: Timeframe, _: &mut dyn FnMut(Live) -> bool) -> crate::provider::Result<()> {
+                Ok(())
+            }
+            fn whole_history(&self, _: Timeframe) -> bool {
+                self.whole
+            }
+        }
+        let dir = std::env::temp_dir().join(format!("opentern-capped-{}", std::process::id()));
+        let sym = pair("KRAKEN:BTCUSD");
+        let week = Timeframe::new(1, opentern_core::Unit::Week);
+        let first_open = |whole: bool| {
+            let bars = fetch_bars_from(&Days { whole }, &dir, true, &sym, week, INITIAL).unwrap();
+            assert!((bars[0].time / DAY + 3).rem_euclid(7) == 0, "weeks start on Monday");
+            bars[0].open
+        };
+        // Capped: the first week shown is the first whole one.
+        assert_eq!(first_open(false), (19_996 - 719 + 5) as f64);
+        // Whole history: the listing's partial first week stays.
+        assert_eq!(first_open(true), (19_996 - 719) as f64);
     }
 
     /// Scrolling back offline still shows the older bars the cache has

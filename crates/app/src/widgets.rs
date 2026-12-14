@@ -651,6 +651,37 @@ pub fn area(text: &mut dyn egui::TextBuffer) -> egui::TextEdit<'_> {
     egui::TextEdit::multiline(text).margin(vec2(12.0, 8.0))
 }
 
+/// While text in the field `id` is selected by dragging, scrolls the scroll
+/// area it's in once the pointer passes `view`'s edges, faster the further
+/// out, so the selection keeps growing (issue #111). Call inside the scroll
+/// area, after the field.
+pub fn drag_autoscroll(ui: &Ui, id: egui::Id, view: Rect) {
+    if !ui.ctx().is_being_dragged(id) {
+        return;
+    }
+    let Some(p) = ui.ctx().pointer_latest_pos() else {
+        return;
+    };
+    let dt = ui.input(|i| i.stable_dt).min(0.05);
+    // Points a second, by how far past the edge the pointer is.
+    let speed = |past: f32| {
+        if past > 0.0 {
+            (200.0 + past * 12.0).min(4000.0) * dt
+        } else {
+            0.0
+        }
+    };
+    // Positive moves the content down: back up the text.
+    let delta = vec2(
+        speed(view.left() - p.x) - speed(p.x - view.right()),
+        speed(view.top() - p.y) - speed(p.y - view.bottom()),
+    );
+    if delta != egui::Vec2::ZERO {
+        ui.scroll_with_delta_animation(delta, egui::style::ScrollAnimation::none());
+        ui.ctx().request_repaint();
+    }
+}
+
 /// A field's name, above it: small, medium weight, muted.
 pub fn field_label(ui: &mut Ui, t: &Theme, text: &str) {
     ui.add_space(2.0);

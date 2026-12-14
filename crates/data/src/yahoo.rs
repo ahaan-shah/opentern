@@ -736,6 +736,12 @@ impl Yahoo {
 }
 
 impl Provider for Yahoo {
+    fn whole_history(&self, tf: Timeframe) -> bool {
+        // Days, weeks and months go back to the listing; intraday bars only
+        // a fixed range.
+        !tf.is_intraday()
+    }
+
     fn natives(&self) -> Vec<Timeframe> {
         ["1m", "2m", "5m", "15m", "30m", "90m", "1h", "1D", "1W", "1M"]
             .iter()

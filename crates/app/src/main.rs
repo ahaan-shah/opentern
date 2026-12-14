@@ -225,13 +225,26 @@ fn main() -> eframe::Result<()> {
     let slot = std::rc::Rc::new(std::cell::RefCell::new(Some(store)));
 
     let icon = windows::window_icon();
+    // eframe's file for the window and UI state: a separate workspace's is
+    // in its folder (eframe takes the file's path, not its folder's).
+    let window_state = if separate {
+        Some(dir.join("app.ron"))
+    } else {
+        eframe::storage_dir(opentern_core::app_name()).map(|d| d.join("app.ron"))
+    };
+    // eframe centres the window after putting it back where it was, which
+    // always moved it to the primary monitor (issue #100): centre only a
+    // first launch.
+    let restored = window_state
+        .as_deref()
+        .and_then(|f| std::fs::read_to_string(f).ok())
+        .is_some_and(|t| t.lines().any(|l| l.trim_start().starts_with("\"window\":")));
     // A window built maximized is shown by winit before it is hidden again, so
     // every start that restored a maximized window flashed; the flag is put
-    // back once the first frame is up. A separate workspace keeps its window
-    // state elsewhere, so it's left alone.
+    // back once the first frame is up.
     #[cfg(windows)]
-    if !separate {
-        win::take_restore();
+    if let Some(f) = &window_state {
+        win::take_restore(f);
     }
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
@@ -253,9 +266,9 @@ fn main() -> eframe::Result<()> {
             vsync: false,
             ..Default::default()
         },
-        centered: true,
+        centered: !restored,
         persist_window: true,
-        persistence_path: separate.then(|| dir.clone()),
+        persistence_path: separate.then(|| dir.join("app.ron")),
         ..Default::default()
     };
     // Keep native window controls, but let the workspace row occupy the

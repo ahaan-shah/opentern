@@ -60,14 +60,9 @@ const SAFETY_NET: std::time::Duration = std::time::Duration::from_secs(3);
 /// Drops `maximized:true` from eframe's saved window state before eframe reads
 /// it, so the window is built hidden and plain; `cloak_until_painted` puts the
 /// state back. Only the window's entry changes; everything else is written as
-/// it was. Not for a separate workspace (`--data-dir`, `--demo`): eframe keeps
-/// its window state elsewhere then, and this file belongs to the main one.
-pub(crate) fn take_restore() {
-    let Some(dir) = eframe::storage_dir(opentern_core::app_name()) else {
-        return;
-    };
-    let path = dir.join("app.ron");
-    let Ok(text) = std::fs::read_to_string(&path) else {
+/// it was. `path` is eframe's state file (a separate workspace has its own).
+pub(crate) fn take_restore(path: &std::path::Path) {
+    let Ok(text) = std::fs::read_to_string(path) else {
         return;
     };
     // eframe pretty-prints its map, one entry a line; the window's settings
@@ -84,7 +79,7 @@ pub(crate) fn take_restore() {
             }
         })
         .collect();
-    if found && std::fs::write(&path, out).is_ok() {
+    if found && std::fs::write(path, out).is_ok() {
         MAXIMIZED.store(true, Ordering::Relaxed);
     }
 }

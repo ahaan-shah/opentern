@@ -307,6 +307,33 @@ mod tests {
         d.frame(vec![]);
     }
 
+    /// Issue #100: with one chart in the grid, a window's chart still
+    /// follows it in time, and leads it when scrolled on its own (a wheel
+    /// over a window that hasn't the focus).
+    #[test]
+    fn a_window_syncs_time_with_a_single_chart_grid() {
+        let mut d = Driver::new("chart-window-time-sync");
+        d.app.multi.sync.time = true;
+        d.wait(|a| !a.chart.bars.is_empty());
+        d.app.open_chart_window();
+        d.wait(|a| a.slots[1].as_ref().is_some_and(|s| !s.chart.bars.is_empty()));
+        d.app.each_chart(|a| {
+            a.close_chart_data();
+            a.chart.id = crate::chart::new_session_id();
+        });
+        let bars = d.app.chart.bars.clone();
+        d.app.with_slot(1, |a| a.chart.bars = bars.clone());
+        d.frame(vec![]);
+        let right = |d: &mut Driver, i| d.app.with_slot(i, |a| a.chart.view.right).unwrap();
+        d.app.with_slot(0, |a| a.chart.view.right = 300.0);
+        d.frame(vec![]);
+        assert!((right(&mut d, 1) - 300.0).abs() < 1e-6, "the window follows the grid");
+        d.frame(vec![]);
+        d.app.with_slot(1, |a| a.chart.view.right = 250.0);
+        d.frame(vec![]);
+        assert!((right(&mut d, 0) - 250.0).abs() < 1e-6, "the grid follows the window");
+    }
+
     /// Menus open in the window they were opened from.
     #[test]
     fn a_windows_menus_show_there() {

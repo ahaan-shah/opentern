@@ -299,6 +299,11 @@ impl Ibkr {
 }
 
 impl Provider for Ibkr {
+    fn whole_history(&self, _tf: Timeframe) -> bool {
+        // The gateway's history reaches back a limited period per bar size.
+        false
+    }
+
     fn natives(&self) -> Vec<Timeframe> {
         ["1m", "2m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "1D", "1W", "1M"]
             .iter()

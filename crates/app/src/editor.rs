@@ -2146,6 +2146,9 @@ impl App {
                 } else {
                     edit(&mut doc.text, id, width, rows).layouter(&mut layouter).show(ui)
                 };
+                // Selecting past the top or bottom (or the sides) scrolls.
+                let code = Rect::from_min_max(pos2(view.left() + gutter_w, view.top()), view.max);
+                crate::widgets::drag_autoscroll(ui, id, code);
                 let g = &out.galley;
                 let origin = out.galley_pos;
                 // Focus as egui's memory has it (a response's also needs
@@ -3265,6 +3268,47 @@ mod tests {
             assert_eq!(job.text, src);
             assert!(job.sections.len() > 10);
         }
+    }
+
+    /// Issue #111: dragging a selection past the bottom of the code keeps
+    /// scrolling, and the selection with it, while the button is held.
+    #[test]
+    fn selecting_past_the_edge_scrolls() {
+        let mut d = crate::drive::Driver::new("editor-drag-autoscroll");
+        let root = d.app.scripts_dir();
+        std::fs::create_dir_all(&root).unwrap();
+        let code: String = (0..300).map(|i| format!("v{i} = {i}\n")).collect();
+        std::fs::write(root.join("long.pine"), code).unwrap();
+        d.app.open_in_editor("long.pine");
+        d.app.layout.tab = Some(crate::shell::Tab::Editor);
+        d.app.layout.panel_h = 420.0;
+        for _ in 0..60 {
+            d.frame(vec![]);
+        }
+        // Press in line 12's text, then hold the button below the code.
+        // The gutter's "12": the editor is the lowest thing on screen.
+        let num = d
+            .text_rects("12")
+            .into_iter()
+            .max_by(|a, b| a.top().total_cmp(&b.top()))
+            .expect("line 12 shows");
+        let from = egui::pos2(num.right() + 60.0, num.center().y);
+        let below = egui::pos2(from.x, d.screen.y - 2.0);
+        d.move_to(from);
+        d.frame(vec![crate::drive::Driver::button(from, true)]);
+        d.frame(vec![egui::Event::PointerMoved(below)]);
+        for _ in 0..180 {
+            d.frame(vec![]);
+        }
+        let id = egui::Id::new(("code", "long.pine"));
+        let state = egui::TextEdit::load_state(&d.ctx, id).expect("the code has a cursor");
+        let range = state.cursor.char_range().expect("a selection");
+        let text = &d.app.editor.docs[0].text;
+        let line = |i: usize| text.chars().take(i).filter(|c| *c == '\n').count();
+        let (a, b) = (line(range.secondary.index.0), line(range.primary.index.0));
+        assert_eq!(a, 11, "it starts where pressed");
+        assert!(b > 80, "the selection followed the scroll: to line {}", b + 1);
+        d.frame(vec![crate::drive::Driver::button(below, false)]);
     }
 
     /// Typing a name opens completions under the cursor; Enter takes one

@@ -112,6 +112,14 @@ pub trait Provider: Send + Sync {
     fn recorded(&self) -> bool {
         false
     }
+    /// Whether `latest` reaches back to the listing's first bar when asked
+    /// for more than there is: a shorter reply is then the whole history.
+    /// False for sources that serve only their newest bars (Kraken's 720,
+    /// Hyperliquid's 5000): a short reply there starts mid-history, and its
+    /// first week or month is only part of one (issue #100).
+    fn whole_history(&self, _tf: Timeframe) -> bool {
+        true
+    }
 }
 
 /// The agent a long-lived source keeps: always the one for the proxy route

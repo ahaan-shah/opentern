@@ -261,10 +261,11 @@ pub fn choose_base(tf: Timeframe, natives: &[Timeframe]) -> Option<Timeframe> {
         (Unit::Month, Unit::Day) => b.count == 1,
         (Unit::Month, _) => false,
         (Unit::Week, Unit::Week) => tf.count.is_multiple_of(b.count),
-        (Unit::Week | Unit::Day, Unit::Day) => {
-            let days = if tf.unit == Unit::Week { tf.count * 7 } else { tf.count };
-            days % b.count == 0
-        }
+        // Days and weeks from single days only (issue #100): a source's own
+        // multi-day bars (Hyperliquid's and Binance's 3D) follow its own
+        // grid, so 3D bars straddle Mondays and the weekday buckets of a
+        // market closed at weekends.
+        (Unit::Week | Unit::Day, Unit::Day) => b.count == 1,
         (Unit::Day, _) | (Unit::Week, _) => false,
         _ => match (tf.millis(), b.millis()) {
             (Some(t), Some(m)) => b.is_intraday() && t % m == 0,
@@ -806,6 +807,14 @@ mod tests {
         assert_eq!(choose_base(tf("1W"), &coinbase), Some(tf("1D")));
         assert_eq!(choose_base(tf("1W"), &kraken), Some(tf("1W")));
         assert_eq!(choose_base(tf("1M"), &[tf("3D"), tf("1W")]), None);
+        // Issue #100: Hyperliquid has 3D but no weeks of its own; 3D bars
+        // straddle Mondays, so weeks and longer days come from single days.
+        let hyperliquid: Vec<Timeframe> = ["1h", "4h", "1D", "3D"].into_iter().map(tf).collect();
+        for t in ["1W", "2W", "3W", "6W", "2D", "6D", "9D"] {
+            assert_eq!(choose_base(tf(t), &hyperliquid), Some(tf("1D")), "{t}");
+        }
+        assert_eq!(choose_base(tf("3D"), &hyperliquid), Some(tf("3D")));
+        assert_eq!(choose_base(tf("6D"), &[tf("3D")]), None);
         assert_eq!(choose_base(tf("1M"), &[tf("1h")]), None);
         assert_eq!(base_per_bar(tf("1M"), tf("1D")), 31);
         assert_eq!(base_per_bar(tf("3M"), tf("1D")), 93);

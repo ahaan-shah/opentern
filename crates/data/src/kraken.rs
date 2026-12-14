@@ -142,6 +142,11 @@ impl Kraken {
 }
 
 impl Provider for Kraken {
+    fn whole_history(&self, _tf: Timeframe) -> bool {
+        // Its OHLC serves the newest 720 bars and no further back.
+        false
+    }
+
     fn natives(&self) -> Vec<Timeframe> {
         ["1m", "5m", "15m", "30m", "1h", "4h", "1D"]
             .iter()

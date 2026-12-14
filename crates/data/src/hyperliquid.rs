@@ -324,6 +324,11 @@ fn span(tf: Timeframe) -> i64 {
 }
 
 impl Provider for Hyperliquid {
+    fn whole_history(&self, _tf: Timeframe) -> bool {
+        // Only the newest 5000 candles of each interval are served.
+        false
+    }
+
     fn natives(&self) -> Vec<Timeframe> {
         [
             "1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "8h", "12h", "1D", "3D",

@@ -89,7 +89,13 @@ a pair with fewer.
   starting mid-week or mid-month would build that period from its last
   days (wrong open, high, low, volume), and a stock's first fetched day
   puts its 2h/4h on the wrong grid. A listing's first period shows once
-  the history's start has loaded.
+  the history's start has loaded. **Sources that serve only their newest
+  bars** (Kraken, Gemini, Hyperliquid, OANDA, IBKR, Yahoo intraday) say so
+  with `Provider::whole_history` = false: a short reply or an empty
+  `before` from them is not the listing's start (issue #100). A new
+  provider whose `latest` doesn't page back to the listing overrides it.
+  Days and weeks are built only from single days (or weeks from weeks),
+  never from a source's own 3D bars, which follow its own grid.
 - **Coinbase lost one bar in every 300** until Dec 2026: each window
   covered 299 intervals and the next page started 300 back
   (`page_back_at_once` wants `(end - span, end]`), so bars at seams not

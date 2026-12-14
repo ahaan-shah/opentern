@@ -181,6 +181,11 @@ impl Gemini {
 }
 
 impl Provider for Gemini {
+    fn whole_history(&self, _tf: Timeframe) -> bool {
+        // Gemini serves only its latest candles.
+        false
+    }
+
     fn natives(&self) -> Vec<Timeframe> {
         ["1m", "5m", "15m", "30m", "1h", "6h", "1D"]
             .iter()

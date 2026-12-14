@@ -583,6 +583,10 @@ impl ExprProvider {
 }
 
 impl Provider for ExprProvider {
+    fn whole_history(&self, tf: Timeframe) -> bool {
+        self.legs.iter().all(|(_, p)| p.whole_history(tf))
+    }
+
     fn natives(&self) -> Vec<Timeframe> {
         let mut it = self.legs.iter().map(|(_, p)| p.natives());
         let first = it.next().unwrap_or_default();

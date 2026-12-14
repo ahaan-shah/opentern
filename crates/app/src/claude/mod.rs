@@ -2840,6 +2840,7 @@ impl App {
                                 .frame(egui::Frame::NONE)
                                 .desired_width(ui.available_width()),
                         );
+                        crate::widgets::drag_autoscroll(ui, input_id, ui.clip_rect());
                     });
                 // While the agent works, Enter queues the message.
                 if enter {

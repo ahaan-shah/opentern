@@ -460,9 +460,20 @@ impl App {
             return Some(f(self));
         }
         let mut s = self.slots.get_mut(i)?.take()?;
+        let saved = s.drawings_saved;
         self.swap_slot(&mut s);
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(self)));
         self.swap_slot(&mut s);
+        // Drawings saved meanwhile reach the other charts on the symbol
+        // (`save_drawings`), but the active chart was out of the slots then
+        // (issue #100: it kept the older ones and saved them over these).
+        if s.drawings_saved != saved
+            && s.chart.symbol.id == self.chart.symbol.id
+            && s.chart.drawings != self.chart.drawings
+        {
+            self.chart.set_drawings(s.chart.drawings.clone());
+            self.drawings_saved = self.chart.drawings_changed;
+        }
         self.slots[i] = Some(s);
         match r {
             Ok(v) => Some(v),
@@ -498,6 +509,9 @@ impl App {
         if i == self.active || i >= self.slots.len() {
             return;
         }
+        // Edits held back while a drawing is selected (`save_drawings`)
+        // reach the other charts on the symbol before this one takes over.
+        self.save_drawings_now();
         let Some(mut s) = self.slots[i].take() else { return };
         self.chart_ui.draw.cancel();
         self.study_menu = None;
@@ -798,6 +812,10 @@ impl App {
             self.multi.cross = None;
             // The grid's chart (the active one may be in a window).
             self.with_slot(0, |a| a.chart_cell(ui, t, full, 0));
+            // Charts in their own windows still follow this one (issue #100).
+            if self.chart_count() > 1 {
+                self.sync_views(None);
+            }
             return;
         }
         let unit = self.unit_cells();
@@ -1068,7 +1086,14 @@ impl App {
                     .unwrap_or((0, false))
             })
             .collect();
-        let lead = match over.into_iter().chain([self.active]).find(|&i| moved(i)) {
+        // The chart under the pointer, then the active one, then any other
+        // that moved: a window's chart scrolled without focus (issue #100).
+        let lead = match over
+            .into_iter()
+            .chain([self.active])
+            .chain(0..self.chart_count())
+            .find(|&i| moved(i))
+        {
             Some(i) => i,
             None if self.multi.last_view.as_ref() != Some(&widths) => self.active,
             None => return,
@@ -1441,6 +1466,37 @@ mod tests {
         }
         assert!((right(&mut d, 0) - a).abs() < 1e-6);
         assert!((right(&mut d, 1) - b).abs() < 1e-6);
+    }
+
+    /// Issue #100: a drawing just placed (still selected, so its save waits)
+    /// on one of two charts of a symbol survives switching to the other
+    /// chart at once: it shows there and stays in the layout.
+    #[test]
+    fn a_fresh_drawing_survives_switching_charts_on_its_symbol() {
+        use crate::chart::draw::Tool;
+        let mut d = crate::drive::Driver::new("multi-drawing-switch-same-symbol");
+        d.app.set_grid(Grid::TwoCols);
+        d.wait(|a| a.slots.iter().flatten().all(|s| !s.chart.bars.is_empty()));
+        let sym = d.app.chart.symbol.clone();
+        assert_eq!(d.app.with_slot(1, |a| a.chart.symbol.id.clone()).unwrap(), sym.id);
+        d.pick(Tool::HorizontalLine);
+        d.click(d.at(0.5, 0.5));
+        d.frame(vec![]);
+        assert_eq!(d.app.chart.drawings.len(), 1);
+        assert!(d.app.chart_ui.draw.selected.is_some());
+        // Held back: the other chart hasn't got it yet.
+        assert_eq!(d.app.with_slot(1, |a| a.chart.drawings.len()).unwrap(), 0);
+        d.app.activate(1);
+        for _ in 0..3 {
+            d.frame(vec![]);
+        }
+        assert_eq!(d.app.active, 1);
+        assert_eq!(d.app.chart.drawings.len(), 1, "the chart switched to shows it");
+        assert_eq!(
+            d.app.drawings_now().get(&sym.id).map(Vec::len),
+            Some(1),
+            "the layout keeps it"
+        );
     }
 
     #[test]
