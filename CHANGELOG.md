@@ -7,6 +7,7 @@
 - **Windows: fullscreen from a maximized window.** Going back into fullscreen right after leaving it no longer leaves it short of the taskbar; with the taskbar at the top or left, the window no longer jumps on the way in; and quitting while fullscreen no longer forgets that the window was maximized. Issue #117.
 - **A click on an alert no longer opens its chart later.** Leaving the Alerts panel right after a click used to open that chart the next time the panel was shown. Issue #117.
 - **Region blocks are noticed on every request.** Binance's live prices and Hyperliquid now wait as they should when the service is blocked in your region, instead of retrying every few seconds. Issue #117.
+- **Paper orders on Kraken pairs quoted in CAD, AUD or CHF know their currency.** A pair like BTCCAD that wasn't on a chart or in a watchlist went in with no currency and no exchange rate. Thanks to the author of pull request #116.
 - **A proxy restarting isn't marked down at once.** Connections that fail together now count as one miss. Issue #117.
 
 ## 0.3.23 (2026-12-14)
