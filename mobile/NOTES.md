@@ -86,6 +86,20 @@ the dialog is narrow. Never clamp to `ui.available_width()` inside an area:
 that is the area's own width from the last frame, so the dialog shrinks
 every frame. Use `ui.ctx().content_rect()` instead.
 
+## Long press and back
+
+`mobile/opentern-android/src/touch.rs` (Android only, called from
+`App::raw_input_hook` and `App::logic` behind `cfg(target_os = "android")`):
+
+- A finger held 0.45 s within 12 px is sent to egui as a right click, so
+  `secondary_clicked()` menus open. The pending primary press is released
+  far off screen first, so the tap doesn't also click the row and the real
+  release can't land on the menu.
+- Android's back key arrives as `Key::BrowserBack` (winit maps keycode 4);
+  winit marks it handled, so the system no longer finishes the activity.
+  Back closes a popup, then a dialog (with `cancel`), then Settings, then
+  the overview, and otherwise sends `ViewportCommand::Close`.
+
 ## Not verified on a device
 
 There is no KVM in the build environment, so no emulator and no device run.

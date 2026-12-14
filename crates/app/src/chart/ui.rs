@@ -4355,31 +4355,6 @@ fn pane_heights(ctx: &egui::Context, chart: &Chart, total: f32, total_w: f32) ->
 /// Whether a legend row should show its buttons. A mouse lights the row by
 /// hovering; touch has no hover, so a tap keeps the buttons up for a few
 /// seconds, long enough to tap one.
-fn row_lit(ui: &Ui, row: Rect, id: Id) -> bool {
-    const LIT: f64 = 5.0;
-    let now = ui.input(|i| i.time);
-    let tapped = ui.input(|i| {
-        i.events.iter().any(|e| {
-            matches!(
-                e,
-                egui::Event::Touch {
-                    phase: egui::TouchPhase::Start,
-                    pos,
-                    ..
-                } if row.contains(*pos)
-            )
-        })
-    });
-    if tapped {
-        ui.memory_mut(|m| m.data.insert_temp(id, now));
-    }
-    let lit = ui.memory(|m| m.data.get_temp::<f64>(id)).is_some_and(|t| now - t < LIT);
-    if lit {
-        ui.ctx().request_repaint_after(std::time::Duration::from_millis(150));
-    }
-    ui.rect_contains_pointer(row) || lit
-}
-
 #[allow(clippy::too_many_arguments)]
 fn legend(
     ui: &mut Ui,
@@ -4653,7 +4628,7 @@ fn legend(
                 let col = c32(c.color);
                 let dim = if c.visible { 1.0 } else { 0.45 };
                 let row_rect = Rect::from_min_size(pos - vec2(4.0, 2.0), vec2(g.rect.width() * 0.75, LEGEND_ROW));
-                let hovered = row_lit(ui, row_rect, Id::new(("legend-cmp-pin", chart.id, ci)));
+                let hovered = crate::widgets::row_lit(ui, row_rect, Id::new(("legend-cmp-pin", chart.id, ci)));
                 let slot = painter.add(egui::Shape::Noop);
                 let tpos = match logos {
                     Some(l) => {
@@ -4806,7 +4781,7 @@ fn legend(
             // Hover covers the title, its buttons and its values, however wide.
             let row_w = (g.rect.width() * 0.75).max(inset + title_w + 12.0 + LEGEND_BUTTONS);
             let row_rect = Rect::from_min_size(pos - vec2(4.0, 2.0), vec2(row_w, height));
-            let hovered = row_lit(ui, row_rect, Id::new(("legend-pin", chart.id, uid)));
+            let hovered = crate::widgets::row_lit(ui, row_rect, Id::new(("legend-pin", chart.id, uid)));
             let slot = painter.add(egui::Shape::Noop);
             let title_rect = match galley {
                 Some(gal) => {

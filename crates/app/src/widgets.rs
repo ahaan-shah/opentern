@@ -6,7 +6,7 @@
 use crate::icons::ph;
 use crate::motion;
 use crate::theme::{self, Theme};
-use egui::{Align2, Color32, CornerRadius, Rect, Response, Sense, Stroke, Ui, vec2};
+use egui::{Align2, Color32, CornerRadius, Id, Rect, Response, Sense, Stroke, Ui, vec2};
 
 /// A square icon button, as in the drawing toolbar and the widget rail.
 /// `active` marks the selected tool or open widget.
@@ -1620,4 +1620,32 @@ mod tests {
         assert_eq!(decimals_of(0.25), 2);
         assert_eq!(decimals_of(3.0), 0);
     }
+}
+
+/// Whether a row shows its hover-only controls: while the pointer is over
+/// it, and for a few seconds after a touch taps it (a phone has no hover,
+/// so the buttons would otherwise never appear).
+pub fn row_lit(ui: &Ui, row: Rect, id: Id) -> bool {
+    const LIT: f64 = 5.0;
+    let now = ui.input(|i| i.time);
+    let tapped = ui.input(|i| {
+        i.events.iter().any(|e| {
+            matches!(
+                e,
+                egui::Event::Touch {
+                    phase: egui::TouchPhase::Start,
+                    pos,
+                    ..
+                } if row.contains(*pos)
+            )
+        })
+    });
+    if tapped {
+        ui.memory_mut(|m| m.data.insert_temp(id, now));
+    }
+    let lit = ui.memory(|m| m.data.get_temp::<f64>(id)).is_some_and(|t| now - t < LIT);
+    if lit {
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(150));
+    }
+    ui.rect_contains_pointer(row) || lit
 }

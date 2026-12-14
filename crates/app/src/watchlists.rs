@@ -1242,6 +1242,9 @@ impl App {
                         let wash = rect.with_min_x(rect.left() - ROW_OUT);
                         let fz = Rect::from_center_size(pos2(rect.left() + FLAG_X, rect.center().y), vec2(16.0, 24.0));
                         let inside = ui.rect_contains_pointer(wash) && dragging.is_none();
+                        // A phone has no hover: a tap keeps the flag and the remove
+                        // button up for a few seconds.
+                        let lit = crate::widgets::row_lit(ui, wash, resp.id.with("lit")) && dragging.is_none();
                         let hov = motion::toggle(ui.ctx(), resp.id, inside, motion::MICRO);
                         let lifted = dragging == Some(k);
                         let p = ui.painter();
@@ -1279,7 +1282,7 @@ impl App {
                         );
                         // The flag at the left edge: its colour when set, an
                         // outline on hover to set one (the colour used last).
-                        if flag.is_some() || inside {
+                        if flag.is_some() || lit {
                             let fr = ui.interact(fz, resp.id.with("flag"), Sense::click());
                             match flag {
                                 Some(f) => paint_flag(ui.painter(), fz.center(), 13.0, f.color()),
@@ -1299,7 +1302,7 @@ impl App {
                                 continue;
                             }
                         }
-                        if inside {
+                        if lit {
                             let x = Rect::from_center_size(pos2(rect.right() - 12.0, y), vec2(20.0, 20.0));
                             let xr = ui.interact(x, resp.id.with("x"), Sense::click());
                             let c = motion::with_alpha(motion::lerp_color(t.text3, t.neg, motion::hover(&xr)), hov);

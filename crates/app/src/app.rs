@@ -3406,6 +3406,8 @@ impl eframe::App for App {
     /// ignored, so a resting pointer leaves no crosshair and keys typed
     /// elsewhere while the window has focus never reach it.
     fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+        #[cfg(target_os = "android")]
+        crate::touch::before_pass(_ctx, raw);
         if std::env::var_os("OPENTERN_STILL_NOINPUT").is_some() {
             raw.events.retain(|e| {
                 !matches!(
@@ -3433,7 +3435,11 @@ impl eframe::App for App {
         }
         // Crash shield, as for frames.
         crate::diag::frame_begin();
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.run_logic(ctx)));
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            #[cfg(target_os = "android")]
+            crate::touch::back(self, ctx);
+            self.run_logic(ctx)
+        }));
         crate::diag::frame_end("logic pass");
         if result.is_err() {
             self.recover();

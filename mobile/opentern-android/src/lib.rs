@@ -131,6 +131,7 @@ mod theme;
 mod timezones;
 #[path = "../../../crates/app/src/titlebar.rs"]
 mod titlebar;
+mod touch;
 #[path = "../../../crates/app/src/transfer.rs"]
 mod transfer;
 #[path = "../../../crates/app/src/updater.rs"]

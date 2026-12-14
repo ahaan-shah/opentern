@@ -1342,6 +1342,8 @@ impl App {
                 let p = ui.painter();
                 // Pointer inside, not `hovered()`: the buttons would steal it.
                 let inside = ui.rect_contains_pointer(r);
+                // A phone has no hover: a tap keeps the buttons up for a few seconds.
+                let lit = crate::widgets::row_lit(ui, r, resp.id.with("lit"));
                 let hover = crate::motion::hover_if(&resp, inside);
                 p.rect_filled(
                     r,
@@ -1368,7 +1370,7 @@ impl App {
                     None => (ticker.to_string(), condition(&a.condition)),
                 };
                 // Clear of the buttons that show on hover.
-                let room = r.width() - 28.0 - if inside { 84.0 } else { 8.0 };
+                let room = r.width() - 28.0 - if lit { 84.0 } else { 8.0 };
                 let font = theme::medium(13.5);
                 let name = crate::format::elide_to(p, &name, &font, room);
                 p.text(pos2(r.left() + 26.0, y1), Align2::LEFT_CENTER, name, font, t.text);
@@ -1409,8 +1411,9 @@ impl App {
                     theme::regular(11.5),
                     c,
                 );
-                if inside {
-                    // Pause/resume, edit and delete, on hover.
+                if lit {
+                    // Pause/resume, edit and delete: on hover, or a while after a tap.
+                    let shown = if inside { hover } else { 1.0 };
                     let mut x = r.right() - 4.0;
                     for (glyph, what) in [
                         (crate::icons::ph::TRASH, 2),
@@ -1429,7 +1432,7 @@ impl App {
                         let b = ui.interact(br, ui.id().with((a.id, what)), Sense::click());
                         let col = crate::motion::with_alpha(
                             crate::motion::lerp_color(t.text2, t.text, crate::motion::hover(&b)),
-                            hover,
+                            shown,
                         );
                         ui.painter()
                             .text(br.center(), Align2::CENTER_CENTER, glyph, theme::regular(14.0), col);
