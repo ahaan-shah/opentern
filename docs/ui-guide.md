@@ -139,3 +139,4 @@ state that's hard to reach, add a still for it.
 | — | Unticked checkboxes invisible in a menu (their edge matched the surface) → a `t.text3` edge in menus |
 | — | A caret pointing down on a button whose menu opens upwards (Chart settings' Template) → `ph::CARET_UP` |
 | — | egui's `menu_button` for a nested menu (row out of line with the others, the menu as wide as the screen and opening on its far side) → `widgets::submenu` |
+| #105 | A hover wash on a word inside a line of text (the legend's interval) reaching the "·" beside it → room for the wash in the gaps around it (`TITLE_GAP`, `TITLE_WASH_X`), a few points clear of its neighbours |

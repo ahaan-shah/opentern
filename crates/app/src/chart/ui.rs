@@ -70,6 +70,31 @@ pub enum Action {
     /// A pane's legend had no room for all its indicators: its "N more"
     /// opens the Object tree, which lists them all.
     ObjectTree,
+    /// The interval in the legend's title was clicked: the intervals menu,
+    /// under the interval's rect.
+    IntervalMenu(Rect),
+}
+
+/// The space on each side of a "·" in the legend's title, wider than a
+/// space so the interval's wash (`TITLE_WASH_X` past its text) keeps a few
+/// points clear of the dots beside it.
+const TITLE_GAP: f32 = 7.0;
+/// How far the interval's wash reaches past its text on each side.
+const TITLE_WASH_X: f32 = 3.0;
+
+/// Which chart's legend interval has its menu open (`App::interval_menu`),
+/// so its wash stays while it is.
+pub fn set_interval_menu_open(ctx: &egui::Context, chart: Option<u64>) {
+    let id = Id::new("legend-tf-open");
+    if ctx.data(|d| d.get_temp::<Option<u64>>(id)).flatten() != chart {
+        ctx.data_mut(|d| d.insert_temp(id, chart));
+        ctx.request_repaint();
+    }
+}
+
+fn interval_menu_open(ctx: &egui::Context) -> Option<u64> {
+    ctx.data(|d| d.get_temp::<Option<u64>>(Id::new("legend-tf-open")))
+        .flatten()
 }
 
 /// Interaction state that isn't worth saving.
@@ -4385,23 +4410,73 @@ fn legend(
                 Some(_) => pos + vec2(24.0, 0.0),
                 None => pos,
             };
-            // On a pane too narrow for the whole title, the exchange goes.
-            let full = format!(
-                "{} · {} · {}",
-                chart.symbol.ticker(),
-                chart.tf.label(),
-                chart.symbol.exchange()
-            );
-            let room = g.rect.right() - 6.0 - tpos.x;
-            let title = if painter.layout_no_wrap(full.clone(), bold.clone(), pal.text).size().x + 24.0 > room {
-                format!("{} · {}", chart.symbol.ticker(), chart.tf.label())
-            } else {
-                full
+            // The title, one line: "BTCUSDT · 1h · BINANCE". The gaps around
+            // its dots are wider than a space, so the interval's wash (a
+            // button, below) stays clear of the dots on either side.
+            let ticker = chart.symbol.ticker();
+            let interval = chart.tf.label();
+            let exchange = chart.symbol.exchange();
+            let space = painter.layout_no_wrap(" ".into(), bold.clone(), pal.text).size().x;
+            let lead = (TITLE_GAP - space).max(0.0);
+            let title = |parts: &[&str]| {
+                let format = egui::TextFormat::simple(bold.clone(), pal.text);
+                let mut job = egui::text::LayoutJob::default();
+                for (i, part) in parts.iter().enumerate() {
+                    if i > 0 {
+                        job.append(" ·", lead, format.clone());
+                        job.append(" ", lead, format.clone());
+                    }
+                    job.append(part, 0.0, format.clone());
+                }
+                painter.layout_job(job)
             };
+            let room = g.rect.right() - 6.0 - tpos.x;
+            // On a pane too narrow for the whole title, the exchange goes.
+            let mut galley = title(&[ticker, &interval, exchange]);
+            if galley.size().x + 24.0 > room {
+                galley = title(&[ticker, &interval]);
+            }
             if let Some(l) = logos {
                 l.paint(&painter, t, &chart.symbol, pos + vec2(9.0, 8.5), 9.0);
             }
-            let r = painter.text(tpos, Align2::LEFT_TOP, &title, bold.clone(), pal.text);
+            // Where the interval's glyphs are: one glyph a character, after
+            // the ticker and " · ".
+            let first = ticker.chars().count() + 3;
+            let last = first + interval.chars().count().max(1) - 1;
+            let tf_text = galley
+                .rows
+                .first()
+                .and_then(|row| {
+                    let (a, b) = (row.row.glyphs.get(first)?, row.row.glyphs.get(last)?);
+                    let at = tpos + row.pos.to_vec2();
+                    Some(Rect::from_x_y_ranges(
+                        at.x + a.pos.x..=at.x + b.max_x(),
+                        at.y..=at.y + row.row.size.y,
+                    ))
+                })
+                .unwrap_or(Rect::NOTHING);
+            let tf_slot = painter.add(egui::Shape::Noop);
+            let r = Rect::from_min_size(tpos, galley.size());
+            painter.galley(tpos, galley, pal.text);
+            // The interval opens the intervals menu, so a chart with no top
+            // bar of its own (in its own window) can change it too. Its wash
+            // shows on hover and while its menu is open.
+            let tf_rect = tf_text.expand2(vec2(TITLE_WASH_X, 1.0));
+            let tf_resp = ui
+                .interact(tf_rect, Id::new(("legend-tf", chart.id)), Sense::click())
+                .on_hover_text(tr("Intervals"));
+            if tf_resp.hovered() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            }
+            if tf_resp.hovered() || interval_menu_open(ui.ctx()) == Some(chart.id) {
+                painter.set(
+                    tf_slot,
+                    egui::epaint::RectShape::filled(tf_rect, CornerRadius::same(4), t.hover_wash()),
+                );
+            }
+            if tf_resp.clicked() {
+                actions.push(Action::IntervalMenu(tf_rect));
+            }
             let mut xx = r.right() + 10.0;
             // Market open or closed (not for crypto, which never closes,
             // nor a rate published once a day).

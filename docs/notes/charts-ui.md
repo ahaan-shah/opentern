@@ -233,6 +233,18 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
 - The price pane's legend ends in a faint caret button (`legend_toggle`) that
   folds its indicator and compare rows away (`Chart::legend_collapsed`, saved
   in `ChartState`); the symbol's row stays. Lower panes don't fold.
+- The interval in the symbol's row (`legend-tf`) opens the intervals menu
+  (`Action::IntervalMenu` → `App::interval_menu`, drawn by
+  `legend_interval_menu`); its rows are the top bar's (`interval_rows`).
+  A press on a grid cell or a chart window activates that chart first, so
+  it changes the chart clicked (all of them with Sync interval on), in
+  its own window too, where there's no top bar. The title is one
+  galley with `TITLE_GAP` around each "·" (sections' leading space), so
+  the interval's wash (`TITLE_WASH_X` past its glyphs) keeps clear of the
+  dots, and its text stays "BTCUSDT · 1h · BINANCE" for tests; the wash also
+  shows while its menu is open (`set_interval_menu_open`). The menu hangs
+  under the interval's rect, and a press there is the toggle's, not a
+  click outside (a second click closes it).
 - **Narrow panes** (PR #57, reworked): the symbol's row is measured, never
   cut. After the title come groups of cells (funding; O H L C; change and
   volume), placed by `title_block` one step at a time: beside the title

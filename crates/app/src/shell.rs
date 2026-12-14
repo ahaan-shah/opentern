@@ -769,9 +769,7 @@ impl App {
         });
     }
 
-    /// The "more intervals" menu: every standard interval by unit, a star
-    /// beside each to pin it to the top bar, and a field for a custom one
-    /// ("7m", "3h").
+    /// The top bar's "more intervals" menu (its rows: `interval_rows`).
     fn interval_menu(&mut self, ui: &mut Ui, t: &Theme) {
         let resp = w::bar_button(ui, t, Some(ph::CARET_DOWN), "", tr("Intervals"), false);
         // A fixed id: starring or unstarring changes the buttons before
@@ -785,50 +783,92 @@ impl App {
             .id(menu_id)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| {
-                ui.set_width(196.0);
-                ui.spacing_mut().item_spacing.y = 1.0;
-                let favs = self.intervals();
-                let mut last = None;
-                for tf in Timeframe::STANDARD {
-                    let unit = match tf.unit {
-                        Unit::Second | Unit::Minute => tr("MINUTES"),
-                        Unit::Hour => tr("HOURS"),
-                        _ => tr("DAYS"),
-                    };
-                    if last != Some(unit) {
-                        if last.is_some() {
-                            w::menu_rule(ui, t);
-                        }
-                        w::menu_heading(ui, t, unit);
-                        last = Some(unit);
-                    }
-                    let fav = favs.contains(tf);
-                    let (pick, star) = interval_row(ui, t, *tf, self.chart.tf == *tf, fav);
-                    if star {
-                        self.toggle_interval_favorite(*tf);
-                    } else if pick {
-                        self.set_interval_synced(*tf);
-                        ui.close();
-                    }
-                }
-                w::menu_rule(ui, t);
-                let id = Id::new("custom-interval");
-                let mut text: String = ui.data(|d| d.get_temp(id)).unwrap_or_default();
-                let r = ui.add(
-                    w::field(&mut text)
-                        .hint_text(tr("Custom: 7m, 3h, 2D"))
-                        .desired_width(f32::INFINITY),
-                );
-                if r.lost_focus()
-                    && ui.input(|i| i.key_pressed(egui::Key::Enter))
-                    && let Some(tf) = Timeframe::parse(&text)
-                {
-                    self.set_interval_synced(tf);
-                    text.clear();
+                if self.interval_rows(ui, t) {
                     ui.close();
                 }
-                ui.data_mut(|d| d.insert_temp(id, text));
             });
+    }
+
+    /// The intervals menu's rows: every standard interval by unit, a star
+    /// beside each to pin it to the top bar, and a field for a custom one
+    /// ("7m", "3h"). Returns whether one was picked (the menu closes).
+    fn interval_rows(&mut self, ui: &mut Ui, t: &Theme) -> bool {
+        ui.set_width(196.0);
+        ui.spacing_mut().item_spacing.y = 1.0;
+        let favs = self.intervals();
+        let mut last = None;
+        for tf in Timeframe::STANDARD {
+            let unit = match tf.unit {
+                Unit::Second | Unit::Minute => tr("MINUTES"),
+                Unit::Hour => tr("HOURS"),
+                _ => tr("DAYS"),
+            };
+            if last != Some(unit) {
+                if last.is_some() {
+                    w::menu_rule(ui, t);
+                }
+                w::menu_heading(ui, t, unit);
+                last = Some(unit);
+            }
+            let fav = favs.contains(tf);
+            let (pick, star) = interval_row(ui, t, *tf, self.chart.tf == *tf, fav);
+            if star {
+                self.toggle_interval_favorite(*tf);
+            } else if pick {
+                self.set_interval_synced(*tf);
+                return true;
+            }
+        }
+        w::menu_rule(ui, t);
+        let id = Id::new("custom-interval");
+        let mut text: String = ui.data(|d| d.get_temp(id)).unwrap_or_default();
+        let r = ui.add(
+            w::field(&mut text)
+                .hint_text(tr("Custom: 7m, 3h, 2D"))
+                .desired_width(f32::INFINITY),
+        );
+        let mut picked = false;
+        if r.lost_focus()
+            && ui.input(|i| i.key_pressed(egui::Key::Enter))
+            && let Some(tf) = Timeframe::parse(&text)
+        {
+            self.set_interval_synced(tf);
+            text.clear();
+            picked = true;
+        }
+        ui.data_mut(|d| d.insert_temp(id, text));
+        picked
+    }
+
+    /// The intervals menu from the interval in a chart's legend (`Action::
+    /// IntervalMenu`): the top bar's rows, for any chart, in its own window
+    /// too.
+    pub(crate) fn legend_interval_menu(&mut self, ctx: &egui::Context) {
+        if self.interval_menu.is_some_and(|(chart, _)| chart != self.chart.id) {
+            self.interval_menu = None;
+        }
+        crate::chart::ui::set_interval_menu_open(ctx, self.interval_menu.map(|(chart, _)| chart));
+        let Some((_, at)) = self.interval_menu else {
+            return;
+        };
+        let t = self.t();
+        let mut picked = false;
+        let area = egui::Area::new(Id::new("legend-interval-menu"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(at.left_bottom() + egui::vec2(0.0, 4.0))
+            .constrain(true)
+            .show(ctx, |ui| {
+                egui::Frame::menu(ui.style()).show(ui, |ui| picked = self.interval_rows(ui, &t));
+            });
+        // A press on the interval itself is its toggle's (`Action::
+        // IntervalMenu`), not a click outside: closing here would reopen it.
+        let outside = ctx
+            .input(|i| i.pointer.any_pressed().then(|| i.pointer.interact_pos()).flatten())
+            .is_some_and(|p| !area.response.rect.contains(p) && !at.contains(p));
+        if picked || outside || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.interval_menu = None;
+            crate::chart::ui::set_interval_menu_open(ctx, None);
+        }
     }
 
     /// The bars style menu, from the caret after the styles: every style, a
@@ -1673,6 +1713,7 @@ impl App {
             && self.compare_menu.is_none()
             && self.price_menu.is_none()
             && self.chart_menu.is_none()
+            && self.interval_menu.is_none()
             && !egui::Popup::is_any_open(ui.ctx());
         let saved = self.draw_styles.clone();
         let styles = move |tool| {

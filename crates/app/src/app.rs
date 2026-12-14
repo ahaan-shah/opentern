@@ -120,6 +120,9 @@ pub struct App {
     pub chart_menu: Option<(u64, egui::Pos2, Option<f64>)>,
     /// The price scale's right-click menu: on which chart, where.
     pub scale_menu: Option<(u64, egui::Pos2)>,
+    /// The intervals menu from the legend's interval: on which chart, and
+    /// the interval's rect it hangs under.
+    pub interval_menu: Option<(u64, egui::Rect)>,
     /// The Settings page, when open (it takes the chart area).
     pub settings: Option<crate::settings::SettingsPage>,
     pub scripts: Vec<crate::scripting::ScriptRun>,
@@ -188,6 +191,8 @@ pub struct App {
     still_chart_menu: bool,
     /// `scale-menu`: the price scale's right-click menu.
     still_scale_menu: bool,
+    /// `legend-interval`: the legend's intervals menu, once bars are in.
+    still_legend_interval: bool,
     /// `workspaces`: three more workspaces in the row (one renamed).
     still_workspaces: Option<String>,
     /// `OPENTERN_STILL=fib` (or `fib:levels`): a selected Fib retracement
@@ -399,6 +404,7 @@ impl App {
             alert_menu: None,
             chart_menu: None,
             scale_menu: None,
+            interval_menu: None,
             ws: Default::default(),
             settings: None,
             scripts: Vec::new(),
@@ -436,6 +442,7 @@ impl App {
             still_alert_menu: false,
             still_chart_menu: false,
             still_scale_menu: false,
+            still_legend_interval: false,
             still_workspaces: None,
             still_fib: None,
             still_tool: None,
@@ -743,6 +750,8 @@ impl App {
                 self.still_select = Some(id.to_string());
             } else if part == "scale-menu" {
                 self.still_scale_menu = true;
+            } else if part == "legend-interval" {
+                self.still_legend_interval = true;
             } else if part == "invert" {
                 // The price scale upside down.
                 self.chart.invert = true;
@@ -1682,6 +1691,11 @@ impl App {
                     }
                 }
                 Action::ObjectTree => self.layout.widget = Some(crate::shell::Widget::ObjectTree),
+                // A second click on the interval closes its menu.
+                Action::IntervalMenu(at) => {
+                    let open = self.interval_menu.is_some_and(|(c, _)| c == self.chart.id);
+                    self.interval_menu = (!open).then_some((self.chart.id, at));
+                }
                 Action::PriceMenu { price, text, pos } => {
                     self.price_menu = Some(PriceMenu {
                         chart: self.chart.id,
@@ -2452,6 +2466,13 @@ impl App {
             self.still_scale_menu = false;
             let at = egui::pos2(self.grid_rect.right() - 30.0, self.grid_rect.top() + 160.0);
             self.scale_menu = Some((self.chart.id, at));
+        }
+        if self.still_legend_interval
+            && !self.chart.bars.is_empty()
+            && let Some(r) = self.egui_ctx.read_response(egui::Id::new(("legend-tf", self.chart.id)))
+        {
+            self.still_legend_interval = false;
+            self.interval_menu = Some((self.chart.id, r.rect));
         }
         if self.still_chart_menu
             && let Some(b) = self.chart.bars.last()
@@ -3321,6 +3342,7 @@ impl App {
         self.alert_line_menu(ctx);
         self.chart_menu(ctx);
         self.scale_menu(ctx);
+        self.legend_interval_menu(ctx);
     }
 
     /// A chart window's dialogs and menus (see `windows.rs`).
@@ -3396,6 +3418,7 @@ impl App {
         self.alert_menu = None;
         self.chart_menu = None;
         self.scale_menu = None;
+        self.interval_menu = None;
         if self.panics <= 3 {
             self.layout = Arrangement::default();
         }
