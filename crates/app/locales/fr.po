@@ -1557,9 +1557,6 @@ msgstr "Comparer les indices"
 msgid "Compared the indices"
 msgstr "Indices comparés"
 
-msgid "Compared with"
-msgstr "Comparé à"
-
 msgid "Completions in the Script Editor"
 msgstr "La complétion dans l’Éditeur de scripts"
 
@@ -6116,6 +6113,9 @@ msgstr "Configurez l'e-mail dans Paramètres → Notifications."
 msgid "Settings"
 msgstr "Paramètres"
 
+msgid "Settings → Chart → Up/down colours flips them across the app, as many Asian markets show them."
+msgstr "Paramètres → Graphique → Couleurs de hausse/baisse les inverse dans toute l'app, comme sur de nombreux marchés asiatiques."
+
 msgid "Settings → Drawings sets how new drawings look. Right-click the chart for a quick menu."
 msgstr "Réglages → Dessins définit l'apparence des nouveaux dessins. Clic droit sur le graphique pour un menu rapide."
 
@@ -6127,9 +6127,6 @@ msgstr "Paramètres → Exporter et importer → Sauvegarde enregistre tout dans
 
 msgid "Settings → Export and import → Import → Receive"
 msgstr "Paramètres → Exporter et importer → Importer → Recevoir"
-
-msgid "Settings → Chart → Up/down colours flips them across the app, as many Asian markets show them."
-msgstr "Paramètres → Graphique → Couleurs de hausse/baisse les inverse dans toute l'app, comme sur de nombreux marchés asiatiques."
 
 msgid "Several drawings at once"
 msgstr "Plusieurs dessins à la fois"
@@ -6880,10 +6877,6 @@ msgstr "Le service de données limite les requêtes. Nouvel essai dans {min} min
 msgid "The data service refused the key. Check it in Settings → Data providers."
 msgstr "Le service de données a refusé la clé. Vérifiez-la dans Paramètres → Fournisseurs de données."
 
-#, message
-msgid "This data service doesn't serve your region. Another proxy or VPN server may work."
-msgstr "Ce service de données n'est pas disponible dans votre région. Un autre serveur proxy ou VPN pourrait fonctionner."
-
 msgid "The download came through damaged. Try again."
 msgstr "Le téléchargement est arrivé endommagé. Réessayez."
 
@@ -6978,6 +6971,10 @@ msgstr "Aucune image ni fichier dans le presse-papiers."
 
 msgid "Thinking"
 msgstr "Réflexion"
+
+#, message
+msgid "This data service doesn't serve your region. Another proxy or VPN server may work."
+msgstr "Ce service de données n'est pas disponible dans votre région. Un autre serveur proxy ou VPN pourrait fonctionner."
 
 msgid "This device"
 msgstr "Cet appareil"

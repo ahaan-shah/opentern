@@ -208,6 +208,29 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   there are none, the count beside it) and **Delete all** (red). Choosing from
   the menu is the second step, so nothing arms any more.
 
+## Intervals (PR #101, Dec 2026)
+- A study's or a script's alert (`Condition::on_study`) picks its
+  intervals in the dialog, beside Expires: Trigger keeps the left half and
+  the two share the right (`widgets::halves`; the maintainer's call, the
+  PR had a full row). `interval_picker`: ticks in a list that stays open,
+  one at least, shortest first; `INTERVALS` plus the chart's. Each picked
+  interval is an alert of its own (`AlertForm::per_interval`): nothing
+  below the dialog changed, since the watcher already runs a study on an
+  alert's own bars (issue #52). An edited alert stays itself on its own
+  interval while that's ticked, else on the first. A price, a change in %
+  (the day's) or a line has no interval to pick.
+- **An indicator's alert looks like a price alert** (the maintainer, 14
+  Dec 2026): When it's and Value side by side. Value is "Price" (a menu:
+  Price / A value) or the number, whose caret opens the same menu
+  (`suffixed_field` with a caret and no unit). No "Compared with" row.
+- **No picker for a Python study** (`picks_interval` = the source's
+  `anywhere`): only the chart runs Python, so on another interval the
+  alert would only wait for the chart to show it (`waits_for_interval`).
+  Its alert takes the chart's interval, as before.
+- A study's or a script's interval shows with it (`alerts::interval`):
+  after what it watches on its row ("… · 1h") and after the ticker in
+  what fired ("BTCUSDT 1h · Mine").
+
 ## Change in % and watchlist alerts (Dec 2026)
 - `Condition::Move { dir, pct, bars }`: the price up, down or either way by
   `pct`% from the close `bars` bars of the alert's interval back (1 bar of

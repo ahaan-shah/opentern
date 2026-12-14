@@ -715,10 +715,12 @@ impl Alerts {
         } else {
             message.clone()
         };
+        // "BTCUSDT 1h": a study's alert per interval says which one fired.
+        let on = interval(&a).map_or(ticker.clone(), |tf| format!("{ticker} {tf}"));
         let name = match (&list, a.name.is_empty()) {
             (_, false) => a.name.clone(),
-            (Some(l), true) => format!("{ticker} · {l}"),
-            (None, true) => ticker.clone(),
+            (Some(l), true) => format!("{on} · {l}"),
+            (None, true) => on,
         };
         let f = Fired {
             alert_id: a.id,
@@ -799,6 +801,12 @@ fn moved(dir: opentern_engine::alerts::Dir, pct: f64, bars: u32) -> String {
         (Dir::Either, 1) => trf!("Moving up or down {}% in 1 bar", p),
         (Dir::Either, bars) => trf!("Moving up or down {}% in {bars} bars", p),
     }
+}
+
+/// A study's or a script's interval, which changes what it sees: shown
+/// with the alert.
+fn interval(a: &Alert) -> Option<&str> {
+    a.condition.on_study().then_some(a.tf.as_str())
 }
 
 /// What an alert is called where it's listed: the first line of its
@@ -1272,7 +1280,7 @@ impl App {
             .cloned()
             .unwrap_or_else(|| opentern_core::Symbol::bare(symbol));
         let tf = a
-            .filter(|a| matches!(a.condition, Condition::Plot { .. } | Condition::Script { .. }))
+            .filter(|a| a.condition.on_study())
             .and_then(|a| Timeframe::parse(&a.tf));
         let fits = |c: &crate::chart::ChartState| c.symbol.id == sym.id && tf.is_none_or(|tf| tf == c.tf);
         self.layout.overview = false;
@@ -1421,6 +1429,10 @@ impl App {
                 let (name, what) = match title(a) {
                     Some(m) => (m.to_string(), condition_on(ticker, &a.condition)),
                     None => (ticker.to_string(), condition(&a.condition)),
+                };
+                let what = match interval(a) {
+                    Some(tf) => format!("{what} · {tf}"),
+                    None => what,
                 };
                 // Clear of the buttons that show on hover.
                 let room = r.width() - 28.0 - if inside { 84.0 } else { 8.0 };

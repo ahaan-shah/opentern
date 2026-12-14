@@ -171,6 +171,12 @@ impl Condition {
         }
     }
 
+    /// A study's plot or a script's alert: what it sees depends on its
+    /// interval's bars (RSI on 5 minutes isn't RSI on 1 hour).
+    pub fn on_study(&self) -> bool {
+        matches!(self, Condition::Plot { .. } | Condition::Script { .. })
+    }
+
     /// The comparison [`Watch::feed`] makes (none for script alerts).
     pub fn op(&self) -> Option<Op> {
         match self {

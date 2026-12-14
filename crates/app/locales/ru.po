@@ -1557,9 +1557,6 @@ msgstr "Сравнить индексы"
 msgid "Compared the indices"
 msgstr "Индексы сравнены"
 
-msgid "Compared with"
-msgstr "В сравнении с"
-
 msgid "Completions in the Script Editor"
 msgstr "Автодополнение в редакторе скриптов"
 
@@ -6116,6 +6113,9 @@ msgstr "Настройте почту в Настройки → Уведомле
 msgid "Settings"
 msgstr "Настройки"
 
+msgid "Settings → Chart → Up/down colours flips them across the app, as many Asian markets show them."
+msgstr "Настройки → График → Цвета роста/падения меняют их местами во всём приложении, как на многих азиатских рынках."
+
 msgid "Settings → Drawings sets how new drawings look. Right-click the chart for a quick menu."
 msgstr "Настройки → Рисование задают вид новых рисунков. Правый клик по графику открывает быстрое меню."
 
@@ -6127,9 +6127,6 @@ msgstr "Настройки → Экспорт и импорт → Резервн
 
 msgid "Settings → Export and import → Import → Receive"
 msgstr "Настройки → Экспорт и импорт → Импорт → Получить"
-
-msgid "Settings → Chart → Up/down colours flips them across the app, as many Asian markets show them."
-msgstr "Настройки → График → Цвета роста/падения меняют их местами во всём приложении, как на многих азиатских рынках."
 
 msgid "Several drawings at once"
 msgstr "Несколько рисунков сразу"
@@ -6880,10 +6877,6 @@ msgstr "Сервис данных ограничивает запросы. По�
 msgid "The data service refused the key. Check it in Settings → Data providers."
 msgstr "Служба данных отклонила ключ. Проверьте его в Настройки → Поставщики данных."
 
-#, message
-msgid "This data service doesn't serve your region. Another proxy or VPN server may work."
-msgstr "Этот сервис данных не работает в вашем регионе. Может помочь другой прокси- или VPN-сервер."
-
 msgid "The download came through damaged. Try again."
 msgstr "Загрузка пришла повреждённой. Повторите попытку."
 
@@ -6978,6 +6971,10 @@ msgstr "В буфере обмена нет изображения или фай
 
 msgid "Thinking"
 msgstr "Думает"
+
+#, message
+msgid "This data service doesn't serve your region. Another proxy or VPN server may work."
+msgstr "Этот сервис данных не работает в вашем регионе. Может помочь другой прокси- или VPN-сервер."
 
 msgid "This device"
 msgstr "Это устройство"

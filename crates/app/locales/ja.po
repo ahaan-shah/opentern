@@ -1557,9 +1557,6 @@ msgstr "指数を比較"
 msgid "Compared the indices"
 msgstr "指数を比較しました"
 
-msgid "Compared with"
-msgstr "比較対象"
-
 msgid "Completions in the Script Editor"
 msgstr "スクリプトエディターの入力補完"
 
@@ -6116,6 +6113,9 @@ msgstr "設定 → 通知 でメールを設定してください。"
 msgid "Settings"
 msgstr "設定"
 
+msgid "Settings → Chart → Up/down colours flips them across the app, as many Asian markets show them."
+msgstr "設定 → チャート → 上昇・下落の配色で、アプリ全体の色を入れ替えられます。多くのアジア市場と同じ表示です。"
+
 msgid "Settings → Drawings sets how new drawings look. Right-click the chart for a quick menu."
 msgstr "設定 → 描画で新しい描画の見た目を決めます。チャートを右クリックするとメニューが開きます。"
 
@@ -6127,9 +6127,6 @@ msgstr "設定 → エクスポートとインポート → バックアップ�
 
 msgid "Settings → Export and import → Import → Receive"
 msgstr "設定 → エクスポートとインポート → インポート → 受信"
-
-msgid "Settings → Chart → Up/down colours flips them across the app, as many Asian markets show them."
-msgstr "設定 → チャート → 上昇・下落の配色で、アプリ全体の色を入れ替えられます。多くのアジア市場と同じ表示です。"
 
 msgid "Several drawings at once"
 msgstr "複数の描画をまとめて"
@@ -6880,10 +6877,6 @@ msgstr "データサービスがリクエストを制限しています。{min}�
 msgid "The data service refused the key. Check it in Settings → Data providers."
 msgstr "データサービスがキーを拒否しました。設定 → データプロバイダーで確認してください。"
 
-#, message
-msgid "This data service doesn't serve your region. Another proxy or VPN server may work."
-msgstr "このデータサービスはお使いの地域では提供されていません。別のプロキシまたは VPN サーバーなら利用できる場合があります。"
-
 msgid "The download came through damaged. Try again."
 msgstr "ダウンロードが壊れていました。もう一度お試しください。"
 
@@ -6978,6 +6971,10 @@ msgstr "クリップボードに画像もファイルもありません。"
 
 msgid "Thinking"
 msgstr "考え中"
+
+#, message
+msgid "This data service doesn't serve your region. Another proxy or VPN server may work."
+msgstr "このデータサービスはお使いの地域では提供されていません。別のプロキシまたは VPN サーバーなら利用できる場合があります。"
 
 msgid "This device"
 msgstr "このデバイス"

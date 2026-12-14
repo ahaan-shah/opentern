@@ -33,6 +33,12 @@ struct Source {
 /// session).
 pub const MAX_LIST: usize = 100;
 
+/// The intervals a study's or a script's alert can be checked on; the
+/// chart's own is added when it isn't one of them.
+const INTERVALS: [&str; 13] = [
+    "1m", "3m", "5m", "15m", "30m", "45m", "1h", "2h", "3h", "4h", "1D", "1W", "1M",
+];
+
 pub struct AlertForm {
     alert: Alert,
     /// The chart's symbol (what "this symbol" means), and the watchlists
@@ -46,6 +52,8 @@ pub struct AlertForm {
     pct: f64,
     pct_text: Option<String>,
     bars: f64,
+    /// A study's or a script's intervals: one alert each, shortest first.
+    tfs: Vec<String>,
     /// What's picked first: the symbol's price, each indicator, each line.
     groups: Vec<String>,
     sources: Vec<Source>,
@@ -196,6 +204,7 @@ impl App {
             pct: 5.0,
             pct_text: None,
             bars: 1.0,
+            tfs: vec![self.chart.tf.label()],
             groups,
             sources,
             sel: 0,
@@ -264,6 +273,7 @@ impl App {
                 form.expire_days = days;
                 form.kept_expiry = Some((at, days));
             }
+            form.tfs = vec![a.tf.clone()];
             form.alert = a;
         }
         self.modal = Some(super::Modal::Alert(Box::new(form)));
@@ -314,7 +324,7 @@ fn grouped_text(v: f64) -> String {
 
 /// A text field with a unit at its right end (the quote currency, "%"),
 /// set off by a hairline. With `switch`, the unit is a button (a caret
-/// after it) and the second value says it was clicked.
+/// after it; only the caret with no unit), returned second.
 fn suffixed_field(
     ui: &mut Ui,
     t: &Theme,
@@ -323,15 +333,19 @@ fn suffixed_field(
     width: f32,
     unit: &str,
     switch: bool,
-) -> (egui::Response, bool) {
-    let label = if switch {
-        format!("{unit}  {}", ph::CARET_DOWN)
-    } else {
-        unit.to_string()
+) -> (egui::Response, Option<egui::Response>) {
+    let label = match (switch, unit.is_empty()) {
+        (true, true) => ph::CARET_DOWN.to_string(),
+        (true, false) => format!("{unit}  {}", ph::CARET_DOWN),
+        (false, _) => unit.to_string(),
     };
     let font = crate::theme::medium(12.0);
     let galley = ui.painter().layout_no_wrap(label, font, t.text3);
-    let unit_w = if unit.is_empty() { 0.0 } else { galley.size().x + 24.0 };
+    let unit_w = if unit.is_empty() && !switch {
+        0.0
+    } else {
+        galley.size().x + 24.0
+    };
     let r = ui.add(
         egui::TextEdit::singleline(text)
             .margin(egui::Margin {
@@ -343,7 +357,7 @@ fn suffixed_field(
             .desired_width(width)
             .hint_text(hint),
     );
-    let mut clicked = false;
+    let mut button = None;
     if unit_w > 0.0 {
         let x = r.rect.right() - unit_w;
         let area = egui::Rect::from_min_max(egui::pos2(x, r.rect.top()), r.rect.max);
@@ -354,7 +368,7 @@ fn suffixed_field(
                 .on_hover_cursor(egui::CursorIcon::PointingHand);
             let hover = crate::motion::toggle(ui.ctx(), b.id, b.hovered(), crate::motion::MICRO);
             col = crate::motion::lerp_color(t.text3, t.text, hover);
-            clicked = b.clicked();
+            button = Some(b);
         }
         let p = ui.painter();
         p.vline(
@@ -365,7 +379,7 @@ fn suffixed_field(
         let c = egui::pos2(x + unit_w / 2.0, r.rect.center().y);
         p.galley_with_override_text_color(c - galley.size() / 2.0, galley, col);
     }
-    (r, clicked)
+    (r, button)
 }
 
 /// A price as typed: no trailing zeros ("164.595", "68270.49").
@@ -377,7 +391,58 @@ fn number_text(v: f64) -> String {
     s.trim_end_matches('0').trim_end_matches('.').to_string()
 }
 
+/// Intervals ticked in a list that stays open while ticking; at least
+/// one stays ticked. Shown shortest first.
+fn interval_picker(ui: &mut Ui, id: &str, w: f32, tfs: &mut Vec<String>) -> egui::Response {
+    let mut choices: Vec<String> = INTERVALS.iter().map(|s| s.to_string()).collect();
+    for tf in tfs.iter() {
+        if !choices.contains(tf) {
+            choices.push(tf.clone());
+        }
+    }
+    // Months have no fixed length: last.
+    let len = |tf: &str| {
+        opentern_core::Timeframe::parse(tf)
+            .and_then(|t| t.millis())
+            .unwrap_or(i64::MAX)
+    };
+    choices.sort_by_key(|c| len(c));
+    crate::widgets::combo(id)
+        .width(w)
+        .truncate()
+        .close_on_click_outside()
+        .selected_text(tfs.join(", "))
+        .show_ui(ui, |ui| {
+            for c in &choices {
+                let mut on = tfs.contains(c);
+                if crate::widgets::checkbox(ui, &mut on, c.as_str()).changed() && (on || tfs.len() > 1) {
+                    if on {
+                        tfs.push(c.clone());
+                    } else {
+                        tfs.retain(|x| x != c);
+                    }
+                    tfs.sort_by_key(|c| len(c));
+                }
+            }
+        })
+        .response
+}
+
 impl AlertForm {
+    /// A still: an indicator's plot on two intervals, against the price
+    /// if `price`, else a number.
+    pub(crate) fn still_intervals(&mut self, price: bool) {
+        self.vs_price = price;
+        if let Some(k) = self
+            .sources
+            .iter()
+            .position(|s| matches!(s.cond, Condition::Plot { .. }))
+        {
+            self.sel = k;
+        }
+        self.tfs = vec!["15m".into(), "1h".into()];
+    }
+
     /// A still: a change in %, on the first watchlist if `list`.
     pub(crate) fn still_move(&mut self, list: bool) {
         self.sel = self
@@ -571,11 +636,12 @@ impl AlertForm {
         let mut switched = false;
         let value_text = self.value_text.get_or_insert_with(|| grouped_text(self.value));
         let pct_text = self.pct_text.get_or_insert_with(|| number_text(self.pct));
-        let (value, pct) = (&mut self.value, &mut self.pct);
+        let (value, pct, vs_price) = (&mut self.value, &mut self.pct, &mut self.vs_price);
+        let plot = matches!(src, Condition::Plot { .. });
         let mut value_field = |ui: &mut Ui, w: f32| {
             if moving {
-                let (r, clicked) = suffixed_field(ui, t, pct_text, "5", w, &unit, can_switch);
-                switched |= clicked;
+                let (r, b) = suffixed_field(ui, t, pct_text, "5", w, &unit, can_switch);
+                switched |= b.is_some_and(|b| b.clicked());
                 if r.changed() {
                     *pct = pct_text
                         .trim()
@@ -584,9 +650,38 @@ impl AlertForm {
                         .parse::<f64>()
                         .unwrap_or(f64::NAN);
                 }
+            } else if plot {
+                // A study's plot against the price or a number: one box,
+                // "Price" (a menu) or the number (its caret, the menu).
+                let pick = |ui: &mut Ui, vs: &mut bool| {
+                    crate::widgets::option_value(ui, vs, true, tr("Price"));
+                    crate::widgets::option_value(ui, vs, false, tr("A value"));
+                };
+                if *vs_price {
+                    crate::widgets::combo("alert-vs")
+                        .width(w)
+                        .selected_text(tr("Price"))
+                        .show_ui(ui, |ui| pick(ui, vs_price));
+                } else {
+                    let (r, b) = suffixed_field(ui, t, value_text, "0", w, "", true);
+                    if let Some(b) = b {
+                        egui::Popup::menu(&b)
+                            .align(egui::RectAlign::BOTTOM_END)
+                            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                            .show(|ui| {
+                                ui.set_min_width(w * 0.5);
+                                pick(ui, vs_price);
+                            });
+                    }
+                    if r.changed()
+                        && let Ok(v) = value_text.trim().replace(',', "").parse::<f64>()
+                    {
+                        *value = v;
+                    }
+                }
             } else {
-                let (r, clicked) = suffixed_field(ui, t, value_text, tr("Price"), w, &unit, can_switch);
-                switched |= clicked;
+                let (r, b) = suffixed_field(ui, t, value_text, tr("Price"), w, &unit, can_switch);
+                switched |= b.is_some_and(|b| b.clicked());
                 if r.changed()
                     && let Ok(v) = value_text.trim().replace(',', "").parse::<f64>()
                 {
@@ -613,26 +708,8 @@ impl AlertForm {
                 });
         };
         match &src {
-            Condition::Price { .. } | Condition::Move { .. } => {
+            Condition::Price { .. } | Condition::Move { .. } | Condition::Plot { .. } => {
                 pair(ui, t, (tr("When it's"), &mut op_field), (tr("Value"), &mut value_field))
-            }
-            Condition::Plot { .. } => {
-                pair(
-                    ui,
-                    t,
-                    (tr("When it's"), &mut op_field),
-                    (tr("Compared with"), &mut |ui: &mut Ui, _w: f32| {
-                        ui.horizontal(|ui| {
-                            ui.set_min_height(32.0);
-                            crate::widgets::radio(ui, &mut self.vs_price, true, tr("Price"));
-                            crate::widgets::radio(ui, &mut self.vs_price, false, tr("A value"));
-                        });
-                    }),
-                );
-                if !self.vs_price {
-                    ui.add_space(4.0);
-                    stacked(ui, t, tr("Value"), full, |ui| value_field(ui, full));
-                }
             }
             Condition::Line { .. } => {
                 stacked(ui, t, tr("When the price is"), full, |ui| op_field(ui, full));
@@ -643,49 +720,59 @@ impl AlertForm {
             self.sel = if moving { l } else { m };
         }
         ui.add_space(4.0);
+        // A study or a script sees what its interval's bars show: its
+        // intervals share the right half with Expires.
+        let picks = self.picks_interval();
         let freq = &mut self.alert.freq;
         let (expire, days) = (&mut self.expire, &mut self.expire_days);
-        pair(
-            ui,
-            t,
-            (tr("Trigger"), &mut |ui: &mut Ui, w: f32| {
-                crate::widgets::combo("alert-freq")
-                    .width(w)
-                    .selected_text(tr(freq.name()))
-                    .show_ui(ui, |ui| {
-                        for f in Freq::ALL {
-                            // A watchlist alert fires per symbol: never just once.
-                            if listed && f == Freq::Once {
-                                continue;
-                            }
-                            crate::widgets::option_value(ui, freq, f, tr(f.name()));
+        let tfs = &mut self.tfs;
+        let mut interval = |ui: &mut Ui, w: f32| {
+            let r = interval_picker(ui, "alert-tf", w, tfs);
+            app.still_open(ui, &r, "alert-intervals");
+        };
+        let mut trigger = |ui: &mut Ui, w: f32| {
+            crate::widgets::combo("alert-freq")
+                .width(w)
+                .selected_text(tr(freq.name()))
+                .show_ui(ui, |ui| {
+                    for f in Freq::ALL {
+                        // A watchlist alert fires per symbol: never just once.
+                        if listed && f == Freq::Once {
+                            continue;
                         }
-                    });
-            }),
-            (tr("Expires"), &mut |ui: &mut Ui, w: f32| {
-                let mut choice = expire.then_some(*days);
-                let mut offered: Vec<u32> = EXPIRY_DAYS.to_vec();
-                if let Some(d) = choice
-                    && !offered.contains(&d)
-                {
-                    offered.push(d);
-                    offered.sort_unstable();
-                }
-                crate::widgets::combo("alert-expires")
-                    .width(w)
-                    .selected_text(expiry_name(choice))
-                    .show_ui(ui, |ui| {
-                        crate::widgets::option_value(ui, &mut choice, None, expiry_name(None));
-                        for d in offered {
-                            crate::widgets::option_value(ui, &mut choice, Some(d), expiry_name(Some(d)));
-                        }
-                    });
-                *expire = choice.is_some();
-                if let Some(d) = choice {
-                    *days = d;
-                }
-            }),
-        );
+                        crate::widgets::option_value(ui, freq, f, tr(f.name()));
+                    }
+                });
+        };
+        let mut expires = |ui: &mut Ui, w: f32| {
+            let mut choice = expire.then_some(*days);
+            let mut offered: Vec<u32> = EXPIRY_DAYS.to_vec();
+            if let Some(d) = choice
+                && !offered.contains(&d)
+            {
+                offered.push(d);
+                offered.sort_unstable();
+            }
+            crate::widgets::combo("alert-expires")
+                .width(w)
+                .selected_text(expiry_name(choice))
+                .show_ui(ui, |ui| {
+                    crate::widgets::option_value(ui, &mut choice, None, expiry_name(None));
+                    for d in offered {
+                        crate::widgets::option_value(ui, &mut choice, Some(d), expiry_name(Some(d)));
+                    }
+                });
+            *expire = choice.is_some();
+            if let Some(d) = choice {
+                *days = d;
+            }
+        };
+        let mut right: Vec<crate::widgets::Half<'_>> = Vec::new();
+        if picks {
+            right.push((tr("Interval"), &mut interval));
+        }
+        right.push((tr("Expires"), &mut expires));
+        crate::widgets::halves(ui, t, (tr("Trigger"), &mut trigger), &mut right);
         ui.add_space(10.0);
         ui.add(
             crate::widgets::area(&mut self.alert.message)
@@ -802,7 +889,9 @@ impl AlertForm {
                                 self.error = nt!("Set up email in Settings → Notifications first.").into();
                                 return;
                             }
-                            app.save_alert(a);
+                            for a in self.per_interval(a) {
+                                app.save_alert(a);
+                            }
                             *done = Done::Close;
                         }
                         Err(e) => self.error = e,
@@ -813,6 +902,34 @@ impl AlertForm {
                 }
             });
         });
+    }
+
+    /// Whether the watched source picks its intervals: a study or a
+    /// script the watcher can run on any bars. A Python one runs only on
+    /// the chart, so its alert stays on the chart's interval (on another
+    /// it would wait for the chart to show it).
+    fn picks_interval(&self) -> bool {
+        let s = &self.sources[self.sel];
+        s.anywhere && s.cond.on_study()
+    }
+
+    /// A study's or a script's alert, once per picked interval; anything
+    /// else is one. An edited alert stays itself on its own interval while
+    /// that's still ticked (else on the first), and the others are new.
+    fn per_interval(&self, a: Alert) -> Vec<Alert> {
+        if !self.picks_interval() || !a.condition.on_study() {
+            return vec![a];
+        }
+        let own = self.tfs.iter().position(|tf| *tf == a.tf).unwrap_or(0);
+        self.tfs
+            .iter()
+            .enumerate()
+            .map(|(k, tf)| Alert {
+                id: if k == own { a.id } else { 0 },
+                tf: tf.clone(),
+                ..a.clone()
+            })
+            .collect()
     }
 
     fn build(&self, src: &Condition, app: &App) -> Result<Alert, String> {
@@ -915,6 +1032,7 @@ impl AlertForm {
 mod tests {
     use crate::dialogs::Modal;
     use crate::drive::Driver;
+    use opentern_engine::alerts::Alert;
 
     /// An indicator is one choice under Watch, its plots a second list.
     #[test]
@@ -1035,6 +1153,107 @@ mod tests {
         let a = f.build(&src, &d.app).expect("builds");
         assert!(a.list.is_none());
         assert_eq!(a.symbol, d.app.chart.symbol.id);
+    }
+
+    /// An indicator's Value box picks the price or a number, as a price
+    /// alert's picks its unit: "Price" is a menu; the number's caret opens
+    /// the same menu to go back.
+    #[test]
+    fn a_plots_value_is_the_price_or_a_number() {
+        use crate::icons::ph;
+        let mut d = Driver::new("alert-plot-value");
+        d.app.add_study(opentern_series::builtins::by_id("rsi").expect("RSI"));
+        d.frame(vec![]);
+        d.app.open_alert_dialog(None);
+        let Some(Modal::Alert(f)) = &mut d.app.modal else {
+            panic!("the alert dialog")
+        };
+        f.still_intervals(false);
+        for _ in 0..30 {
+            d.frame(vec![]);
+        }
+        let vs_price = |d: &Driver| match &d.app.modal {
+            Some(Modal::Alert(f)) => f.vs_price,
+            _ => panic!("the alert dialog"),
+        };
+        assert!(!vs_price(&d));
+        assert!(d.text_rect("Compared with").is_none(), "no row of its own");
+        // The number's caret: the rightmost one in When it's row.
+        let row = d.text_rect("Crossing").expect("When it's").center().y;
+        let caret = d
+            .text_rects(ph::CARET_DOWN)
+            .into_iter()
+            .filter(|r| (r.center().y - row).abs() < 12.0)
+            .max_by(|a, b| a.center().x.total_cmp(&b.center().x))
+            .expect("the Value box's caret");
+        d.click(caret.center());
+        d.frame(vec![]);
+        let price = *d.text_rects("Price").last().expect("the menu");
+        d.click(price.center());
+        d.frame(vec![]);
+        assert!(vs_price(&d), "back to the price");
+        // "Price" is a menu now: pick a number again.
+        let shown = d.text_rect("Price").expect("the Value box");
+        d.click(shown.center());
+        d.frame(vec![]);
+        let value = d.text_rect("A value").expect("the menu");
+        d.click(value.center());
+        d.frame(vec![]);
+        assert!(!vs_price(&d), "a number again");
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// A study's alert on several intervals is one alert per interval; an
+    /// edited one keeps the first. A price level stays one alert.
+    #[test]
+    fn an_alert_per_picked_interval() {
+        use opentern_engine::alerts::Condition;
+        let mut d = Driver::new("alert-intervals");
+        d.app.add_study(opentern_series::builtins::by_id("rsi").expect("RSI"));
+        d.frame(vec![]);
+        d.app.open_alert_dialog(None);
+        let Some(Modal::Alert(mut f)) = d.app.modal.take() else {
+            panic!("the alert dialog")
+        };
+        assert_eq!(f.tfs, vec![d.app.chart.tf.label()], "the chart's interval first");
+        f.sel = f
+            .sources
+            .iter()
+            .position(|s| matches!(s.cond, Condition::Plot { .. }))
+            .expect("RSI's plot");
+        f.tfs = vec!["15m".into(), "1h".into()];
+        let src = f.sources[f.sel].cond.clone();
+        let a = f.build(&src, &d.app).expect("builds");
+        let each = f.per_interval(a.clone());
+        assert_eq!(each.iter().map(|a| a.tf.as_str()).collect::<Vec<_>>(), ["15m", "1h"]);
+        assert!(each.iter().all(|a| a.id == 0 && a.condition == each[0].condition));
+        // Edited: it stays itself on its own interval while that's
+        // ticked (a 1h alert given 15m too doesn't move to 15m), else on
+        // the first.
+        let edited = f.per_interval(Alert {
+            id: 7,
+            tf: "1h".into(),
+            ..a.clone()
+        });
+        let ids: Vec<_> = edited.iter().map(|a| (a.tf.as_str(), a.id)).collect();
+        assert_eq!(ids, [("15m", 0), ("1h", 7)]);
+        let edited = f.per_interval(Alert {
+            id: 7,
+            tf: "4h".into(),
+            ..a.clone()
+        });
+        let ids: Vec<_> = edited.iter().map(|a| (a.tf.as_str(), a.id)).collect();
+        assert_eq!(ids, [("15m", 7), ("1h", 0)]);
+        // A Python study runs only on the chart: no picker, one alert on
+        // the chart's interval.
+        f.sources[f.sel].anywhere = false;
+        assert!(!f.picks_interval());
+        assert_eq!(f.per_interval(a.clone()).len(), 1);
+        f.sources[f.sel].anywhere = true;
+        // A price level: one alert, whatever was ticked.
+        let price = f.sources[0].cond.clone();
+        let a = f.build(&price, &d.app).expect("builds");
+        assert_eq!(f.per_interval(a).len(), 1);
     }
 
     /// Editing an alert keeps when it expires, unless its days are

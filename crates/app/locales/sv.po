@@ -1557,9 +1557,6 @@ msgstr "Jämför indexen"
 msgid "Compared the indices"
 msgstr "Jämförde indexen"
 
-msgid "Compared with"
-msgstr "Jämfört med"
-
 msgid "Completions in the Script Editor"
 msgstr "Kodförslag i Skriptredigeraren"
 
@@ -6116,6 +6113,9 @@ msgstr "Konfigurera e-post i Inställningar → Aviseringar."
 msgid "Settings"
 msgstr "Inställningar"
 
+msgid "Settings → Chart → Up/down colours flips them across the app, as many Asian markets show them."
+msgstr "Inställningar → Diagram → Upp-/nedfärger byter dem i hela appen, så som många asiatiska marknader visar dem."
+
 msgid "Settings → Drawings sets how new drawings look. Right-click the chart for a quick menu."
 msgstr "Inställningar → Ritningar bestämmer hur nya ritningar ser ut. Högerklicka på diagrammet för en snabbmeny."
 
@@ -6127,9 +6127,6 @@ msgstr "Inställningar → Exportera och importera → Säkerhetskopia sparar al
 
 msgid "Settings → Export and import → Import → Receive"
 msgstr "Inställningar → Exportera och importera → Importera → Ta emot"
-
-msgid "Settings → Chart → Up/down colours flips them across the app, as many Asian markets show them."
-msgstr "Inställningar → Diagram → Upp-/nedfärger byter dem i hela appen, så som många asiatiska marknader visar dem."
 
 msgid "Several drawings at once"
 msgstr "Flera ritningar på en gång"
@@ -6880,10 +6877,6 @@ msgstr "Datatjänsten begränsar förfrågningarna. Nytt försök om {min} min."
 msgid "The data service refused the key. Check it in Settings → Data providers."
 msgstr "Datatjänsten nekade nyckeln. Kontrollera den i Inställningar → Dataleverantörer."
 
-#, message
-msgid "This data service doesn't serve your region. Another proxy or VPN server may work."
-msgstr "Den här datatjänsten är inte tillgänglig i din region. En annan proxy- eller VPN-server kan fungera."
-
 msgid "The download came through damaged. Try again."
 msgstr "Nedladdningen kom fram skadad. Försök igen."
 
@@ -6978,6 +6971,10 @@ msgstr "Ingen bild eller fil i urklipp."
 
 msgid "Thinking"
 msgstr "Tänker"
+
+#, message
+msgid "This data service doesn't serve your region. Another proxy or VPN server may work."
+msgstr "Den här datatjänsten är inte tillgänglig i din region. En annan proxy- eller VPN-server kan fungera."
 
 msgid "This device"
 msgstr "Den här enheten"

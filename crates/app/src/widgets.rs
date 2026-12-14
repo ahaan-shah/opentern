@@ -674,12 +674,23 @@ pub type Half<'a> = (&'a str, &'a mut dyn FnMut(&mut Ui, f32));
 
 /// Two stacked fields side by side, each half the row.
 pub fn pair(ui: &mut Ui, t: &Theme, left: Half<'_>, right: Half<'_>) {
+    halves(ui, t, left, &mut [right]);
+}
+
+/// A stacked field on the left half of the row, and the right half shared
+/// by `right` (one or more, side by side): its edges line up with a
+/// [`pair`] above or below.
+pub fn halves(ui: &mut Ui, t: &Theme, left: Half<'_>, right: &mut [Half<'_>]) {
     let gap = 12.0;
     let w = ((ui.available_width() - gap) / 2.0).floor();
+    let n = right.len().max(1) as f32;
+    let each = ((w - gap * (n - 1.0)) / n).floor();
     ui.horizontal_top(|ui| {
         ui.spacing_mut().item_spacing.x = gap;
         stacked(ui, t, left.0, w, |ui| (left.1)(ui, w));
-        stacked(ui, t, right.0, w, |ui| (right.1)(ui, w));
+        for (label, control) in right.iter_mut() {
+            stacked(ui, t, label, each, |ui| control(ui, each));
+        }
     });
 }
 

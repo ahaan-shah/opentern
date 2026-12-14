@@ -1557,9 +1557,6 @@ msgstr "Comparar los índices"
 msgid "Compared the indices"
 msgstr "Comparó los índices"
 
-msgid "Compared with"
-msgstr "Comparado con"
-
 msgid "Completions in the Script Editor"
 msgstr "Autocompletado en el Editor de scripts"
 
@@ -6116,6 +6113,9 @@ msgstr "Configura el correo en Ajustes → Notificaciones."
 msgid "Settings"
 msgstr "Ajustes"
 
+msgid "Settings → Chart → Up/down colours flips them across the app, as many Asian markets show them."
+msgstr "Ajustes → Gráfico → Colores de subida/bajada los invierte en toda la app, como los muestran muchos mercados asiáticos."
+
 msgid "Settings → Drawings sets how new drawings look. Right-click the chart for a quick menu."
 msgstr "Ajustes → Dibujos define cómo se ven los dibujos nuevos. Haz clic derecho en el gráfico para un menú rápido."
 
@@ -6127,9 +6127,6 @@ msgstr "Ajustes → Exportar e importar → Copia de seguridad guarda todo en un
 
 msgid "Settings → Export and import → Import → Receive"
 msgstr "Ajustes → Exportar e importar → Importar → Recibir"
-
-msgid "Settings → Chart → Up/down colours flips them across the app, as many Asian markets show them."
-msgstr "Ajustes → Gráfico → Colores de subida/bajada los invierte en toda la app, como los muestran muchos mercados asiáticos."
 
 msgid "Several drawings at once"
 msgstr "Varios dibujos a la vez"
@@ -6880,10 +6877,6 @@ msgstr "El servicio de datos está limitando las solicitudes. Se reintentará en
 msgid "The data service refused the key. Check it in Settings → Data providers."
 msgstr "El servicio de datos rechazó la clave. Revísala en Ajustes → Proveedores de datos."
 
-#, message
-msgid "This data service doesn't serve your region. Another proxy or VPN server may work."
-msgstr "Este servicio de datos no está disponible en tu región. Puede que otro servidor proxy o VPN funcione."
-
 msgid "The download came through damaged. Try again."
 msgstr "La descarga llegó dañada. Vuelve a intentarlo."
 
@@ -6978,6 +6971,10 @@ msgstr "No hay imagen ni archivo en el portapapeles."
 
 msgid "Thinking"
 msgstr "Pensando"
+
+#, message
+msgid "This data service doesn't serve your region. Another proxy or VPN server may work."
+msgstr "Este servicio de datos no está disponible en tu región. Puede que otro servidor proxy o VPN funcione."
 
 msgid "This device"
 msgstr "Este dispositivo"
