@@ -6629,6 +6629,9 @@ msgstr "Farbfelder"
 msgid "Swiss National Day"
 msgstr "Schweizer Bundesfeier"
 
+msgid "Switch agent"
+msgstr "Agent wechseln"
+
 msgid "Switch to dark theme"
 msgstr "Zum dunklen Design wechseln"
 

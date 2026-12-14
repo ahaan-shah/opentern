@@ -9,8 +9,22 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   ended with the panel closed (`Claude::dot`). First open shows a card per agent (`claude_picker`);
   picking one moves into its panel (the card shrinks into the header and the
   logo flies there, `claude_pick_overlay`, `ANIM` 0.6 s). The header's logo opens a
-  menu of every account of every installed agent (`claude_logo_menu`); with only one
-  it's just a logo. No agent or account name beside the title (the maintainer).
+  menu of every account of every installed agent (`claude_logo_menu`, `agent_menu`); with only one
+  it's just a logo. With a choice, a caret beside it says it's a menu (PR #96: a
+  user signed out of Codex saw only its sign-in page and never found Claude;
+  ~8 points clear of the logo). An empty chat's name is not a menu (the
+  maintainer, 14 Dec 2026). No agent or account name beside the title (the
+  maintainer).
+- **Switching agent or account starts a new chat** (`claude_pick_agent`, the
+  maintainer, 14 Dec 2026): a chat belongs to its agent and account (another
+  account can't resume its session), and older chats are in the Chats list.
+  An empty chat of that agent is used (`claude_fresh_chat`, taking the
+  account, model and effort a new one would) so none pile up; the picker's
+  first pick also opens one. Picking the agent and account of the chat shown
+  keeps it (that account becomes current). It compares with the chat shown,
+  not the current account: an older chat opened from the list, on another
+  account than the current one, used to stay when that current account was
+  picked. `claude_set_account` only switches the account's state.
   Each chat has an `agent`; each agent keeps its open chat (`last`); opening
   another agent's chat from the list switches. Saved `agent: None` = picker.
   No suggested prompts: the empty chat shows the logo on a halo, and the

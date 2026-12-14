@@ -6629,6 +6629,9 @@ msgstr "スウォッチ"
 msgid "Swiss National Day"
 msgstr "スイス建国記念日"
 
+msgid "Switch agent"
+msgstr "エージェントを切り替え"
+
 msgid "Switch to dark theme"
 msgstr "ダークテーマに切り替え"
 

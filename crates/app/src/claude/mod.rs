@@ -1061,7 +1061,7 @@ impl App {
                 model: (!chat.model.is_empty()).then(|| chat.model.clone()),
                 resume: chat.session.clone(),
                 system,
-                account: chat.account.clone().unwrap_or_else(|| accounts::launched(agent)),
+                account: chat_account(chat),
                 effort: (!chat.effort.is_empty()).then(|| chat.effort.clone()),
             };
             let _ = std::fs::create_dir_all(&launch.cwd);
@@ -1746,6 +1746,7 @@ impl App {
         if let Some((a, r, logo)) = picked {
             self.claude.picker_shown = None;
             self.claude_switch(a, Some((r, logo)), now);
+            self.claude_fresh_chat(a);
         }
     }
 
@@ -1907,11 +1908,8 @@ impl App {
             self.claude.view = View::Chats;
             self.claude.chat_query.clear();
         }
-        if let Some((a, dir)) = pick {
-            if a != agent {
-                self.claude_switch(a, None, now);
-            }
-            self.claude_set_account(a, &dir);
+        if let Some(pick) = pick {
+            self.claude_pick_agent(pick, now);
         }
         ui.add_space(10.0);
     }
@@ -1927,7 +1925,45 @@ impl App {
         pop: f32,
         hide: bool,
     ) -> Option<(Agent, String)> {
-        let mut choices: Vec<(Agent, String, String)> = Vec::new();
+        let choices = self.claude_agent_choices(agent);
+        let many = choices.len() > 1;
+        let sense = if many { Sense::click() } else { Sense::hover() };
+        // With a choice, a caret beside the logo says it's a menu: about 8
+        // points clear of the logo, as far from the wash's edge as the logo.
+        let caret = if many { 16.0 } else { 0.0 };
+        let (r, resp) = ui.allocate_exact_size(vec2(34.0 + caret, 34.0), sense);
+        if many {
+            let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&resp));
+            let k = crate::motion::hover_if(&resp, resp.hovered() || open);
+            let p = ui.painter();
+            p.rect_filled(r, style::RADIUS, crate::motion::with_alpha(t.hover_wash(), k));
+            p.text(
+                egui::pos2(r.right() - 10.5, r.center().y + 1.0),
+                egui::Align2::CENTER_CENTER,
+                if open { ph::CARET_UP } else { ph::CARET_DOWN },
+                theme::regular(11.0),
+                crate::motion::lerp_color(t.text3, t.text, k),
+            );
+        }
+        let logo = egui::Rect::from_center_size(egui::pos2(r.left() + 17.0, r.center().y), vec2(21.0, 21.0));
+        self.claude.header_logo = Some(logo);
+        if !hide {
+            agent::paint(ui, logo.scale_from_center(pop), agent, agent.tint(t), 0.0);
+        }
+        if !many {
+            return None;
+        }
+        let resp = resp
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text(tr("Switch agent"));
+        self.claude_still_menu(ui, &resp, "account");
+        agent_menu(t, &resp, egui::RectAlign::BOTTOM_START, agent, choices)
+    }
+
+    /// Every installed agent's accounts (just the agent when it has one),
+    /// `agent`'s even when it isn't installed: (agent, account, label).
+    fn claude_agent_choices(&mut self, agent: Agent) -> Vec<(Agent, String, String)> {
+        let mut choices = Vec::new();
         for a in Agent::ALL {
             if a != agent && self.claude.cli_for(a).is_none() {
                 continue;
@@ -1941,56 +1977,65 @@ impl App {
                 choices.push((a, acc.dir, tr(&acc.label).to_string()));
             }
         }
-        let many = choices.len() > 1;
-        let sense = if many { Sense::click() } else { Sense::hover() };
-        let (r, resp) = ui.allocate_exact_size(vec2(34.0, 34.0), sense);
-        if many {
-            let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&resp));
-            let k = crate::motion::hover_if(&resp, resp.hovered() || open);
-            ui.painter()
-                .rect_filled(r, style::RADIUS, crate::motion::with_alpha(t.hover_wash(), k));
+        choices
+    }
+
+    /// Opens `to` as account `dir` from the agent menu, in a new chat: a
+    /// chat belongs to its agent and account (another account can't resume
+    /// its session), and older chats are in the Chats list. Picking the
+    /// agent and account of the chat shown keeps it (that account becomes
+    /// the current one, as the menu's check then says).
+    fn claude_pick_agent(&mut self, (to, dir): (Agent, String), now: f64) {
+        let shown = self.claude.current() == to
+            && self
+                .claude
+                .chat()
+                .is_some_and(|c| c.agent == to && chat_account(c) == dir);
+        if shown {
+            self.claude_set_account(to, &dir);
+            return;
         }
-        let logo = egui::Rect::from_center_size(r.center(), vec2(21.0, 21.0));
-        self.claude.header_logo = Some(logo);
-        if !hide {
-            agent::paint(ui, logo.scale_from_center(pop), agent, agent.tint(t), 0.0);
+        if to != self.claude.current() {
+            self.claude_switch(to, None, now);
         }
-        if !many {
-            return None;
+        self.claude_set_account(to, &dir);
+        self.claude_fresh_chat(to);
+    }
+
+    /// A new chat for `agent` on its current account, shown. An empty one
+    /// it already has is used instead, so switching back and forth doesn't
+    /// leave empty chats behind; it takes the account and settings a new
+    /// chat would have.
+    fn claude_fresh_chat(&mut self, agent: Agent) {
+        self.claude_load();
+        self.claude.view = View::Chat;
+        let active = self.claude.active;
+        let empty = self
+            .claude
+            .chats
+            .iter()
+            .filter(|c| c.agent == agent && c.items.is_empty())
+            // The open one first.
+            .max_by_key(|c| (Some(c.id) == active, c.updated))
+            .map(|c| c.id);
+        let Some(id) = empty else {
+            self.new_chat();
+            return;
+        };
+        let (model, effort) = (
+            self.claude.model_for(agent).to_string(),
+            self.claude.effort_for(agent).to_string(),
+        );
+        if let Some(c) = self.claude.chat_mut(id) {
+            c.account = Some(accounts::current(agent));
+            if c.model != model {
+                c.model = model;
+                c.model_name.clear();
+            }
+            c.effort = effort;
         }
-        let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
-        self.claude_still_menu(ui, &resp, "account");
-        let mut picked = None;
-        egui::Popup::menu(&resp)
-            .align(egui::RectAlign::BOTTOM_START)
-            .gap(6.0)
-            .width(190.0)
-            .show(|ui| {
-                ui.spacing_mut().item_spacing.y = 2.0;
-                let mut last = None;
-                for (a, dir, label) in choices {
-                    if last.is_some_and(|l| l != a) {
-                        effort::rule(ui, t);
-                    }
-                    last = Some(a);
-                    let on = a == agent && dir == accounts::current(a);
-                    let row = menu_pick(ui, t, &format!("       {label}"), "", on);
-                    let mark = egui::Rect::from_center_size(row.rect.left_center() + vec2(21.0, 0.0), vec2(15.0, 15.0));
-                    agent::paint(ui, mark, a, a.tint(t), 0.0);
-                    let tip = accounts::folder(a, &dir)
-                        .filter(|_| label != a.name())
-                        .map(|f| f.to_string_lossy().to_string());
-                    let row = match tip {
-                        Some(tip) => row.on_hover_text(tip),
-                        None => row,
-                    };
-                    if row.clicked() {
-                        picked = Some((a, dir));
-                        ui.close();
-                    }
-                }
-            });
-        picked
+        self.claude.active = Some(id);
+        self.claude.dirty = true;
     }
 
     /// The title being edited, where it stands (`rect` is `TITLE_PAD` wider on
@@ -2040,8 +2085,8 @@ impl App {
     }
 
     /// Runs `agent` as another account from now on: its sign-in, model and
-    /// usage are the new account's, and the open chat (if it has started)
-    /// gives way to a new one. Older chats keep their own account.
+    /// usage are the new account's. Older chats keep their own account; the
+    /// chat shown is the caller's (`claude_pick_agent` opens a new one).
     pub(crate) fn claude_set_account(&mut self, agent: Agent, dir: &str) {
         if accounts::current(agent) == dir {
             return;
@@ -2074,18 +2119,6 @@ impl App {
             }
             // One account only: never switched.
             Agent::Antigravity => {}
-        }
-        if self
-            .claude
-            .chat()
-            .is_some_and(|ch| ch.agent == agent && ch.account.as_deref() != Some(dir) && !ch.items.is_empty())
-        {
-            self.new_chat();
-        } else if let Some(id) = self.claude.active
-            && let Some(ch) = self.claude.chat_mut(id)
-            && ch.items.is_empty()
-        {
-            ch.account = Some(dir.to_string());
         }
     }
 
@@ -3273,6 +3306,12 @@ const LINE_H: f32 = 18.5;
 const MAX_LINES: f32 = 8.0;
 
 /// The settings key holding an agent's account.
+/// The account a chat runs as (one saved before accounts: the launch one,
+/// as `Launch` takes it).
+fn chat_account(c: &Chat) -> String {
+    c.account.clone().unwrap_or_else(|| accounts::launched(c.agent))
+}
+
 fn account_key(a: Agent) -> String {
     format!("agent_account:{}", a.name().to_lowercase())
 }
@@ -4350,6 +4389,44 @@ fn send_button(ui: &mut Ui, t: &Theme, busy: bool, can_send: bool) -> egui::Resp
         p.text(c, egui::Align2::CENTER_CENTER, ph::ARROW_UP, theme::semibold(16.0), ink);
     }
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// The agents and accounts to choose from, under `resp` (`align`ed to
+/// it); the one picked.
+fn agent_menu(
+    t: &Theme,
+    resp: &egui::Response,
+    align: egui::RectAlign,
+    agent: Agent,
+    choices: Vec<(Agent, String, String)>,
+) -> Option<(Agent, String)> {
+    let mut picked = None;
+    egui::Popup::menu(resp).align(align).gap(6.0).width(190.0).show(|ui| {
+        ui.spacing_mut().item_spacing.y = 2.0;
+        let mut last = None;
+        for (a, dir, label) in choices {
+            if last.is_some_and(|l| l != a) {
+                effort::rule(ui, t);
+            }
+            last = Some(a);
+            let on = a == agent && dir == accounts::current(a);
+            let row = menu_pick(ui, t, &format!("       {label}"), "", on);
+            let mark = egui::Rect::from_center_size(row.rect.left_center() + vec2(21.0, 0.0), vec2(15.0, 15.0));
+            agent::paint(ui, mark, a, a.tint(t), 0.0);
+            let tip = accounts::folder(a, &dir)
+                .filter(|_| label != a.name())
+                .map(|f| f.to_string_lossy().to_string());
+            let row = match tip {
+                Some(tip) => row.on_hover_text(tip),
+                None => row,
+            };
+            if row.clicked() {
+                picked = Some((a, dir));
+                ui.close();
+            }
+        }
+    });
+    picked
 }
 
 /// A compact menu row: a name, an optional note, a check when picked.
@@ -5444,6 +5521,13 @@ mod tests {
             d.frame(vec![]);
         }
         assert!(d.app.claude.anim.is_none(), "the move finishes");
+        assert!(
+            d.app
+                .claude
+                .chat()
+                .is_some_and(|c| c.agent == Agent::Codex && c.items.is_empty()),
+            "the picker opens a new chat"
+        );
         // A Codex chat, then Claude's panel, then back to the Codex chat.
         let codex_chat = d.app.new_chat();
         d.app
@@ -5468,6 +5552,85 @@ mod tests {
                 .iter()
                 .any(|c| c.id == codex_chat && c.agent == Agent::Codex)
         );
+    }
+
+    /// Switching agent or account from the header's menu always lands on
+    /// a new chat (older ones are in the Chats list): a chat belongs to
+    /// its agent and account, and another account can't resume it. An
+    /// empty chat is used rather than another made; the agent and account
+    /// of the chat shown change nothing.
+    #[test]
+    fn switching_agent_or_account_starts_a_new_chat() {
+        let mut d = crate::drive::Driver::new("claude-switch-new-chat");
+        d.app.layout.widget = Some(crate::shell::Widget::Claude);
+        d.app.claude.cli = Some(Some(PathBuf::from("claude")));
+        d.app.claude.auth.insert(Agent::Claude, auth::Auth::In);
+        d.app.claude.codex_cli = Some(Some(PathBuf::from("codex")));
+        d.app.claude.auth.insert(Agent::Codex, auth::Auth::In);
+        // The account a new Claude chat runs as is the app's, for every
+        // test: put back whatever happens here.
+        struct Restore(String);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                accounts::set_current(Agent::Claude, &self.0);
+            }
+        }
+        let _restore = Restore(accounts::current(Agent::Claude));
+        let said = |d: &mut crate::drive::Driver, agent| {
+            let id = d.app.new_chat();
+            let c = d.app.claude.chat_mut(id).unwrap();
+            assert_eq!(c.agent, agent);
+            c.items.push(Item::User("hi".into()));
+            id
+        };
+        let pick = |d: &mut crate::drive::Driver, agent: Agent, dir: &str| {
+            d.app.claude_pick_agent((agent, dir.to_string()), 0.0);
+        };
+        let shown = |d: &crate::drive::Driver| d.app.claude.chat().map(|c| (c.id, c.agent, c.items.is_empty()));
+        // A started Codex chat, then a started Claude chat.
+        d.app.claude_switch(Agent::Codex, None, 0.0);
+        let codex_chat = said(&mut d, Agent::Codex);
+        d.app.claude_switch(Agent::Claude, None, 0.0);
+        let a = accounts::current(Agent::Claude);
+        let claude_chat = said(&mut d, Agent::Claude);
+        // The same agent and account: nothing changes.
+        pick(&mut d, Agent::Claude, &a);
+        assert_eq!(d.app.claude.active, Some(claude_chat));
+        // Codex: a new chat, not Codex's last one.
+        pick(&mut d, Agent::Codex, &accounts::current(Agent::Codex));
+        let (fresh, agent, empty) = shown(&d).unwrap();
+        assert!(agent == Agent::Codex && empty && fresh != codex_chat);
+        // Back to Claude: a new chat there too.
+        pick(&mut d, Agent::Claude, &a);
+        let (claude_fresh, agent, empty) = shown(&d).unwrap();
+        assert!(agent == Agent::Claude && empty && claude_fresh != claude_chat);
+        // And Codex again: its empty chat, not another.
+        let chats = d.app.claude.chats.len();
+        pick(&mut d, Agent::Codex, &accounts::current(Agent::Codex));
+        assert_eq!(d.app.claude.active, Some(fresh));
+        assert_eq!(d.app.claude.chats.len(), chats, "no empty chats piling up");
+        // Another Claude account, in a started Claude chat: a new chat on it.
+        d.app.claude.active = Some(claude_chat);
+        d.app.claude_switch(Agent::Claude, None, 0.0);
+        let b = d.dir.join("claude-b").to_string_lossy().to_string();
+        pick(&mut d, Agent::Claude, &b);
+        let chat = d.app.claude.chat().unwrap();
+        assert!(chat.items.is_empty() && chat.id != claude_chat);
+        assert_eq!(chat.account.as_deref(), Some(b.as_str()));
+        // An older chat of the first account opened from the list, with
+        // the second one current: picking the second still starts anew
+        // (it used to keep the old chat, its account being current).
+        d.app.claude.active = Some(claude_chat);
+        pick(&mut d, Agent::Claude, &b);
+        let chat = d.app.claude.chat().unwrap();
+        assert!(chat.items.is_empty() && chat.id != claude_chat);
+        assert_eq!(chat.account.as_deref(), Some(b.as_str()));
+        // Its own account: it stays, and that account is the current one.
+        d.app.claude.active = Some(claude_chat);
+        pick(&mut d, Agent::Claude, &a);
+        assert_eq!(d.app.claude.active, Some(claude_chat));
+        assert_eq!(accounts::current(Agent::Claude), a);
+        assert_eq!(d.app.panics, 0);
     }
 
     /// Ctrl+V with no text to paste looks for an image (egui-winit eats

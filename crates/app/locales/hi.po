@@ -6629,6 +6629,9 @@ msgstr "स्वॉच"
 msgid "Swiss National Day"
 msgstr "स्विस राष्ट्रीय दिवस"
 
+msgid "Switch agent"
+msgstr "एजेंट बदलें"
+
 msgid "Switch to dark theme"
 msgstr "डार्क थीम पर जाएँ"
 

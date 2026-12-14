@@ -6629,6 +6629,9 @@ msgstr "Färgprover"
 msgid "Swiss National Day"
 msgstr "Schweiz nationaldag"
 
+msgid "Switch agent"
+msgstr "Byt agent"
+
 msgid "Switch to dark theme"
 msgstr "Byt till mörkt tema"
 

@@ -6629,6 +6629,9 @@ msgstr "Nuancier"
 msgid "Swiss National Day"
 msgstr "Fête nationale suisse"
 
+msgid "Switch agent"
+msgstr "Changer d'agent"
+
 msgid "Switch to dark theme"
 msgstr "Passer au thème sombre"
 

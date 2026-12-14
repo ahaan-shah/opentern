@@ -6629,6 +6629,9 @@ msgstr "Amostras"
 msgid "Swiss National Day"
 msgstr "Dia Nacional da Suíça"
 
+msgid "Switch agent"
+msgstr "Trocar de agente"
+
 msgid "Switch to dark theme"
 msgstr "Mudar para o tema escuro"
 
