@@ -2,6 +2,13 @@
 
 Thanks for helping. Bug reports, fixes and new features are all welcome.
 
+Questions go in [Q&A](https://github.com/ahaan-shah/opentern/discussions/categories/q-a),
+ideas in [Ideas](https://github.com/ahaan-shah/opentern/discussions/categories/ideas),
+and scripts you'd like to share in
+[Community scripts](https://github.com/ahaan-shah/opentern/discussions/categories/community-scripts)
+(say which licence it's under). Issues are for bugs and agreed work. Everyone here
+follows the [code of conduct](CODE_OF_CONDUCT.md).
+
 ## Before you start
 
 - **Something big?** Open an issue first and say what you'd like to do, so we can

@@ -12,7 +12,7 @@ TradingView's Strategy Report, alerts, paper trading and a coding agent beside
 the chart. It's for analysis: it never places real orders. A native Rust app for Linux, macOS and Windows, with no account and no
 telemetry. Your data stays on your computer.
 
-[Website](https://ahaan-shah.github.io/opentern/) · [Install](#install) · [Features](#features) · [Scripting](#scripting) · [Keyboard](#keyboard) · [Your data](#your-data) · [Building](#building-from-source)
+[Website](https://ahaan-shah.github.io/opentern/) · [Install](#install) · [Features](#features) · [Scripting](#scripting) · [Keyboard](#keyboard) · [Your data](#your-data) · [Building](#building-from-source) · [Discussions](https://github.com/ahaan-shah/opentern/discussions)
 
 <img src="site/media/home-dark.webp" alt="Opentern's chart with a Supertrend strategy, a volume profile and MACD, with a row of workspaces" width="900">
 
@@ -262,7 +262,8 @@ Scripts live in your workspace's `scripts` folder. Write them in the built-in
 editor or in your own: the chart reloads when you save. A script that fails
 shows a plain error with the line number in its legend row, and never takes the
 app down. See [docs/scripting.md](docs/scripting.md) for the Python, Luau and
-JS API.
+JS API. Scripts others have shared are in
+[Community scripts](https://github.com/ahaan-shah/opentern/discussions/categories/community-scripts).
 
 ```pine
 //@version=6
