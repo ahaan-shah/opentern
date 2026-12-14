@@ -13,6 +13,10 @@ maintainer asked), plus most loose ends. Phase 14 (ship) has started: the repo i
 public on GitHub (since v0.1.2, 21 Oct 2026); releases build for Linux, macOS and Windows.
 Read "Resume here" below first.
 
+**Filing on GitHub (e.g. with `gh`):** bug reports go in Issues. Feature requests and
+ideas go in [Discussions → Ideas](https://github.com/ahaan-shah/opentern/discussions/categories/ideas),
+not Issues (questions in Q&A, scripts in Community scripts; see `CONTRIBUTING.md`).
+
 ## Where the rest lives
 
 Read the note for the area you're working on before changing it. A "§" number anywhere
