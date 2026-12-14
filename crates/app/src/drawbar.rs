@@ -96,7 +96,12 @@ impl App {
             .order(egui::Order::Foreground)
             .pivot(egui::Align2::CENTER_TOP)
             .fixed_pos(anchor)
+            // On a phone the bar is wider than the screen: it wraps its
+            // controls onto more rows instead of running off both sides.
+            .constrain(true)
             .show(ctx, |ui| {
+                let screen = ui.ctx().content_rect().width();
+                ui.set_max_width((screen - 24.0).max(240.0));
                 // The floating bars' surface (`favbar.rs`): the popups'
                 // fill, edge and shadow, the same height.
                 egui::Frame::new()
@@ -106,7 +111,7 @@ impl App {
                     .inner_margin(Margin::symmetric(6, 5))
                     .shadow(ui.visuals().popup_shadow)
                     .show(ui, |ui| {
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             ui.spacing_mut().item_spacing.x = 4.0;
                             ui.set_min_height(BTN);
                             ui.add_space(6.0);
@@ -136,11 +141,23 @@ impl App {
                                 width_and_line(ui, &t, &mut edit.style, BTN);
                             }
                             if matches!(d.tool, Tool::Text | Tool::ArrowUp | Tool::ArrowDown | Tool::Callout) {
-                                ui.add(
+                                // A text drawing just placed starts in typing
+                                // mode, so it can be written straight away.
+                                let focus_key = egui::Id::new("drawing-text-focus");
+                                let fresh = d.tool.is_text()
+                                    && edit.text.is_empty()
+                                    && ctx.data(|m| m.get_temp::<u64>(focus_key)) != Some(d.id);
+                                if fresh {
+                                    ctx.data_mut(|m| m.insert_temp(focus_key, d.id));
+                                }
+                                let r = ui.add(
                                     crate::widgets::field(&mut edit.text)
                                         .hint_text(tr("Text"))
                                         .desired_width(140.0),
                                 );
+                                if fresh {
+                                    r.request_focus();
+                                }
                             }
                             if carries {
                                 let r = w::tool_button(

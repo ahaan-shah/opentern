@@ -1,4 +1,4 @@
-//! Touch gestures the desktop doesn't need: a long press counts as a right
+//! Touch gestures the desktop doesn't need: a double tap counts as a right
 //! click, and the back button closes what's open before it leaves the app.
 //!
 //! Both are Android-only: `crate::app` calls them from behind
@@ -7,102 +7,105 @@
 use crate::app::App;
 use egui::{Event, PointerButton, Pos2, TouchPhase};
 
-/// How long a finger must rest before it counts as a right click.
-const HOLD: f64 = 0.45;
-/// How far it may wander meanwhile: past this it's a drag or a pinch.
-/// Fingers shake, so this is generous (points, not pixels).
+/// Two taps closer together than this (seconds), and this far apart
+/// (points), are a double tap: the phone's right click.
+const DOUBLE: f64 = 0.4;
+const NEAR: f32 = 40.0;
+/// A finger that wanders further than this is dragging, not tapping.
 const SLOP: f32 = 30.0;
 
 #[derive(Clone, Copy)]
-struct Hold {
+struct Taps {
+    /// A finger is down.
     down: bool,
-    /// A drag or a second finger: this gesture is never a long press.
-    cancelled: bool,
-    /// Where the finger came down, for the slop; `pos` follows it.
+    /// This touch has moved too far to be a tap, or is a second finger.
+    moved: bool,
     start: Pos2,
-    pos: Pos2,
-    since: f64,
-    fired: bool,
+    /// When and where the last clean tap ended.
+    last: Option<(f64, Pos2)>,
 }
 
-impl Default for Hold {
+impl Default for Taps {
     fn default() -> Self {
         Self {
             down: false,
-            cancelled: false,
+            moved: false,
             start: Pos2::ZERO,
-            pos: Pos2::ZERO,
-            since: 0.0,
-            fired: false,
+            last: None,
         }
     }
 }
 
-/// Called before egui takes the frame's input: a finger held still becomes a
-/// right click, so the chart's menu (and the others) can open on a phone.
+/// Called before egui takes the frame's input: the second tap of a double
+/// tap becomes a right click, so the chart's menu (and the others) open.
 pub fn before_pass(ctx: &egui::Context, raw: &mut egui::RawInput) {
-    let id = egui::Id::new("opentern-long-press");
+    let id = egui::Id::new("opentern-double-tap");
     let now = raw.time.unwrap_or_else(|| ctx.input(|i| i.time));
-    let mut h: Hold = ctx.data(|d| d.get_temp(id)).unwrap_or_default();
+    let mut s: Taps = ctx.data(|d| d.get_temp(id)).unwrap_or_default();
+    let mut extra: Vec<Event> = Vec::new();
 
     for e in &raw.events {
         if let Event::Touch { phase, pos, .. } = e {
             match phase {
-                TouchPhase::Start if h.down => h.cancelled = true,
                 TouchPhase::Start => {
-                    h = Hold {
-                        down: true,
-                        cancelled: false,
-                        start: *pos,
-                        pos: *pos,
-                        since: now,
-                        fired: false,
-                    };
-                }
-                TouchPhase::Move if h.down => {
-                    if pos.distance(h.start) > SLOP {
-                        h.cancelled = true;
-                    } else {
-                        // Follow the finger: the menu opens where it is now.
-                        h.pos = *pos;
+                    if s.down {
+                        // A second finger: a pinch, never a tap.
+                        s.moved = true;
+                        continue;
+                    }
+                    s.down = true;
+                    s.moved = false;
+                    s.start = *pos;
+                    let double = s
+                        .last
+                        .is_some_and(|(at, p)| now - at <= DOUBLE && pos.distance(p) <= NEAR);
+                    if double {
+                        s.last = None;
+                        s.moved = true;
+                        right_click(&mut extra, *pos);
                     }
                 }
-                TouchPhase::End | TouchPhase::Cancel => h.down = false,
-                TouchPhase::Move => {}
+                TouchPhase::Move => {
+                    if s.down && pos.distance(s.start) > SLOP {
+                        s.moved = true;
+                    }
+                }
+                TouchPhase::End | TouchPhase::Cancel => {
+                    if s.down && !s.moved {
+                        s.last = Some((now, *pos));
+                    }
+                    s.down = false;
+                }
             }
         }
     }
+    raw.events.extend(extra);
+    ctx.data_mut(|d| d.insert_temp(id, s));
+}
 
-    if h.down && !h.cancelled && !h.fired && now - h.since >= HOLD {
-        h.fired = true;
-        // The press is cancelled far away, so the tap that started this
-        // doesn't also click what's under the finger, and the real release
-        // later can't land on the menu that's about to open there.
-        let away = egui::pos2(-1.0e5, -1.0e5);
-        raw.events.push(Event::PointerButton {
-            pos: away,
-            button: PointerButton::Primary,
-            pressed: false,
-            modifiers: Default::default(),
-        });
-        raw.events.push(Event::PointerButton {
-            pos: h.pos,
-            button: PointerButton::Secondary,
-            pressed: true,
-            modifiers: Default::default(),
-        });
-        raw.events.push(Event::PointerButton {
-            pos: h.pos,
-            button: PointerButton::Secondary,
-            pressed: false,
-            modifiers: Default::default(),
-        });
-    }
-    if h.down && !h.cancelled && !h.fired {
-        // Keep frames coming while a finger rests, so the timer can fire.
-        ctx.request_repaint_after(std::time::Duration::from_millis(40));
-    }
-    ctx.data_mut(|d| d.insert_temp(id, h));
+/// A right click at `at`. The tap's own press is released far away first,
+/// so it doesn't also click what's under the finger and the real release
+/// later can't land on the menu that's about to open there.
+fn right_click(extra: &mut Vec<Event>, at: Pos2) {
+    let away = egui::pos2(-1.0e5, -1.0e5);
+    extra.push(Event::PointerButton {
+        pos: away,
+        button: PointerButton::Primary,
+        pressed: false,
+        modifiers: Default::default(),
+    });
+    extra.push(Event::PointerButton {
+        pos: at,
+        button: PointerButton::Secondary,
+        pressed: true,
+        modifiers: Default::default(),
+    });
+    extra.push(Event::PointerButton {
+        pos: at,
+        button: PointerButton::Secondary,
+        pressed: false,
+        modifiers: Default::default(),
+    });
 }
 
 /// The back button: close the topmost thing, or leave the app.

@@ -91,10 +91,13 @@ every frame. Use `ui.ctx().content_rect()` instead.
 `mobile/opentern-android/src/touch.rs` (Android only, called from
 `App::raw_input_hook` and `App::logic` behind `cfg(target_os = "android")`):
 
-- A finger held 0.45 s within 30 points is sent to egui as a right click, so
-  `secondary_clicked()` menus open. The pending primary press is released
-  far off screen first, so the tap doesn't also click the row and the real
-  release can't land on the menu. The menu opens where the finger is now.
+- A double tap (two taps within 0.4 s and 40 points) is sent to egui as a
+  right click, so `secondary_clicked()` menus open. The second tap's press
+  is released far off screen first, so it doesn't also click what's under
+  the finger and the real release can't land on the menu. The menu opens where the finger is now.
+- The drawing bar wraps its controls (`horizontal_wrapped`, width capped to
+  the screen) and is constrained to the screen, so it stays usable in
+  portrait. A text drawing placed there starts in typing mode.
 - Symbol search doesn't grab focus on Android: the keyboard opens on a tap
   of the field and closes on a tap elsewhere; the manifest resizes the
   window for the keyboard (`windowSoftInputMode="adjustResize"`).
