@@ -311,7 +311,8 @@ pub fn guess_currency(id: &str) -> String {
         | "CBOT_MINI" => "USD".into(),
         "FX" | "OANDA" if t.replace('_', "").len() == 6 => t.replace('_', "")[3..].to_string(),
         "BINANCE" | "BYBIT" | "OKX" | "COINBASE" | "KRAKEN" | "BITFINEX" | "GEMINI" | "HYPERLIQUID" => {
-            let t = t.replace(['-', '/'], "");
+            // A perpetual ("BTCUSDT.P") is quoted like its spot pair.
+            let t = t.strip_suffix(".P").unwrap_or(t).replace(['-', '/'], "");
             crate::provider::split_pair(&t)
                 .map(|(_, q)| q.to_string())
                 .unwrap_or_default()
@@ -832,6 +833,9 @@ mod tests {
         assert_eq!(guess_currency("OANDA:EUR_JPY"), "JPY");
         assert_eq!(guess_currency("BINANCE:BTCUSDT"), "USDT");
         assert_eq!(guess_currency("COINBASE:BTC-EUR"), "EUR");
+        // Perpetuals: quoted like their spot pair.
+        assert_eq!(guess_currency("BINANCE:BTCUSDT.P"), "USDT");
+        assert_eq!(guess_currency("HYPERLIQUID:ETHUSDC.P"), "USDC");
         assert_eq!(guess_currency("YAHOO:VOD.L"), "");
     }
 

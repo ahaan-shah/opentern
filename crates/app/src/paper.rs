@@ -174,11 +174,16 @@ impl App {
             .find_map(|c| c.last_price())
     }
 
-    /// A symbol's currency: from its details when they're loaded (the
-    /// chart's, a watchlist's), else from its id; "" when unknown.
+    /// A symbol's currency: from its details when they're loaded (any open
+    /// chart's, as `last_price` looks, then a watchlist's), else from its
+    /// id; "" when unknown.
     pub(crate) fn currency_of(&self, id: &str) -> String {
-        if self.chart.symbol.id == id && !self.chart.symbol.currency.is_empty() {
-            return self.chart.symbol.currency.clone();
+        let slots = self.slots.iter().flatten().map(|s| &s.chart);
+        if let Some(c) = std::iter::once(&self.chart)
+            .chain(slots)
+            .find(|c| c.symbol.id == id && !c.symbol.currency.is_empty())
+        {
+            return c.symbol.currency.clone();
         }
         self.watchlists
             .iter()
@@ -1197,5 +1202,25 @@ mod tests {
         assert_eq!(num(1.5), "1.50");
         assert_eq!(signed(-2.0), "−2.0000".replace("2.0000", &num(2.0)));
         assert_eq!(short("BINANCE:BTCUSDT"), "BTCUSDT");
+    }
+
+    /// An order's currency comes from any open chart that has the symbol's
+    /// details, not only the active one (a London stock's id doesn't say
+    /// it's in pence); a perpetual nowhere on screen takes its spot pair's.
+    #[test]
+    fn an_orders_currency_from_any_open_chart() {
+        let mut d = crate::drive::Driver::new("paper-currency");
+        d.frame(vec![]);
+        d.app.set_grid(crate::multi::Grid::TwoCols);
+        d.frame(vec![]);
+        let other = (0..2).find(|&i| i != d.app.active).unwrap();
+        let vod = opentern_core::Symbol {
+            currency: "GBp".into(),
+            ..opentern_core::Symbol::bare("YAHOO:VOD.L")
+        };
+        d.app.with_slot(other, |a| a.chart.symbol = vod.clone());
+        assert_ne!(d.app.chart.symbol.id, vod.id, "not the active chart");
+        assert_eq!(d.app.currency_of(&vod.id), "GBp");
+        assert_eq!(d.app.currency_of("BINANCE:BTCUSDT.P"), "USDT");
     }
 }
