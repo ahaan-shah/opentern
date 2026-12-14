@@ -34,6 +34,18 @@ maintainer, after issue #24 (Adanos) was declined.
 - **Before picking a provider:** a free tier that's usable for one person, terms that
   allow showing and briefly caching the numbers, and a company likely to last.
 
+## Star count on the website's GitHub button (Dec 2026)
+Built and shelved 14 Dec 2026 (the maintainer's call: "remove it for now"). The
+header's GitHub button showed a filled yellow star (`#E3B341`) and the repo's
+star count on its left, behind a divider (the new tab stayed). The
+count came from `api.github.com/repos/ahaan-shah/opentern` (`stargazers_count`;
+60 requests an hour per visitor without a key, so `site.js` kept it in
+`localStorage` for an hour) and stayed hidden until it loaded. A click can't
+star the repo for the visitor (GitHub has no such link; it would need an OAuth
+app), so it only opens the repo page. The patch and screenshots are in the
+git-ignored `shelved/github-stars/` on the maintainer's machine
+(`git apply shelved/github-stars/site.patch`).
+
 ## Stablecoin market caps (Dec 2026)
 Add market caps for stablecoins, including USDT and USDC.
 Add TradingView-style crypto market caps: TOTAL (top 125), TOTAL2 (excluding BTC),
