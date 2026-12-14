@@ -164,6 +164,15 @@ a pair with fewer.
   names a service that's failing. The chart shows the no-signal icon only
   for `provider::NO_INTERNET`. A session's status goes `Live` as soon as a
   load succeeds.
+- **Region blocks** (PR #99): HTTP 451, to REST (`get_json_refusal`) or at a
+  websocket's handshake (`provider::refusal`), is `Error::Blocked`
+  (`permanent()`; "doesn't serve your region", `REGION_BLOCKED`). Binance
+  answers the United States so, its mirror too, so the mirror isn't asked.
+  A chart session and a watchlist feed wait `BLOCKED_RETRY` (5 min) before
+  asking again, so another VPN server brings them back by themselves.
+  Other drops reconnect after 1 s doubling to 10 s; a stream resets that
+  only after carrying prices for 10 s (`STEADY`), or a network that cuts
+  it after its first price would reconnect, and reload history, every second.
 - **Custom index charts:** `ExprProvider::latest` fetches members through
   `hub::fetch_cached` (the bar cache, in parallel); each member streams and
   retries on its own thread, a member behind counts at its last close, and
@@ -700,9 +709,15 @@ asked again at once.
   Dec 2026, as it covers every connection) (settings key `proxy`, its password in the keychain
   as `proxy-password`) always; else the computer's (`ALL_PROXY`/`HTTPS_PROXY`/
   `HTTP_PROXY`, then `scutil --proxy`, GNOME's `gsettings`, Windows' Internet
-  settings via `reg query`; looked up every 5 min) while it answers a TCP probe
-  (every 30 s). A typed proxy that doesn't answer is not bypassed (it may be there
-  for privacy). `http://` (CONNECT) and `socks5://`/`socks5h://`; the proxy
+  settings via `reg query`; looked up every 5 min) while it answers. Down means
+  two TCP probes in a row failed (`DOWN_AFTER`; one is a proxy restarting);
+  a verdict stands 30 s, or 3 s after a failure, and `route()` never waits
+  for one (a stale verdict is asked again in the background; a proxy never
+  asked yet counts as up). Reaching the proxy for a tunnel counts as a
+  probe; a proxy that answers but refuses one site (CONNECT 403) is still
+  up, or an office proxy blocking one exchange would send everything around
+  it (PR #99). A typed proxy that doesn't answer is not bypassed (it may be
+  there for privacy). `http://` (CONNECT) and `socks5://`/`socks5h://`; the proxy
   resolves host names (blocked sites' names are often answered falsely).
 - HTTP: every agent starts from `net::agent_builder()` (it also overrides ureq's
   own env proxy, which had no fallback); long-lived sources hold
@@ -711,8 +726,7 @@ asked again at once.
   `net::dial` (CONNECT or SOCKS5 handshake, then TLS). IBKR's gateway on this
   machine, and anything on localhost, goes direct.
 - UI: never blocks on a check (`system_now`, `answering_now` ask in the
-  background). `proxywatch.rs`: a thread asks every 10 s (`net::check`; answers
-  last 30 s) and wakes the UI only when the answer changes; the frame then shows
+  background). `proxywatch.rs`: a thread asks every 10 s (`net::check`) and wakes the UI only when the answer changes; the frame then shows
   or clears a red notice (`App::notify_alert`/`clear_alert`, key "proxy"): typed
   proxy down = "nothing loads", the computer's = "connecting directly". It stays
   until put away or the proxy answers; put away, it's back only after the next stop.

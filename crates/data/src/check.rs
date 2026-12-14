@@ -16,7 +16,7 @@
 //! the app's (`dialogs/providers.rs`), so they're translated.
 
 use crate::creds::Credentials;
-use crate::provider::{Error, KEY_REFUSED};
+use crate::provider::{Error, KEY_REFUSED, REGION_BLOCKED};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Keyed {
@@ -80,6 +80,7 @@ fn problem(e: Error) -> Problem {
     match e {
         Error::Offline => Problem::Unreachable,
         Error::Bad(m) if m == KEY_REFUSED => Problem::Refused,
+        Error::Blocked => Problem::Other(REGION_BLOCKED.to_string()),
         Error::Bad(m) | Error::Down(m) => Problem::Other(m),
     }
 }

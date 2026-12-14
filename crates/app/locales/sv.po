@@ -6877,6 +6877,10 @@ msgstr "Datatjänsten begränsar förfrågningarna. Nytt försök om {min} min."
 msgid "The data service refused the key. Check it in Settings → Data providers."
 msgstr "Datatjänsten nekade nyckeln. Kontrollera den i Inställningar → Dataleverantörer."
 
+#, message
+msgid "This data service doesn't serve your region. Another proxy or VPN server may work."
+msgstr "Den här datatjänsten är inte tillgänglig i din region. En annan proxy- eller VPN-server kan fungera."
+
 msgid "The download came through damaged. Try again."
 msgstr "Nedladdningen kom fram skadad. Försök igen."
 

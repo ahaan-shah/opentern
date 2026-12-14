@@ -16,6 +16,18 @@ pub enum Error {
     /// The service is down or too slow while the internet works; the
     /// message names it.
     Down(String),
+    /// The service won't serve this region at all (HTTP 451): the answer
+    /// won't change by asking again, only by leaving through another exit.
+    Blocked,
+}
+
+impl Error {
+    /// Whether asking again could change the answer: a region block won't
+    /// (a reconnect only fills the log), a lost connection or a busy
+    /// service will.
+    pub fn permanent(&self) -> bool {
+        matches!(self, Error::Blocked)
+    }
 }
 
 /// What an `Offline` error says when nothing has answered lately: the
@@ -34,6 +46,16 @@ pub const KEY_REFUSED: &str = "The data service refused the key. Check it in Set
 /// The start of what Yahoo's 404 says: a symbol it no longer has.
 pub const GONE: &str = "Yahoo has no data for this symbol";
 
+/// What a service says when it won't serve this region at all (HTTP 451, as
+/// Binance answers the United States, to REST and to its streams alike):
+/// asking again or asking its mirror changes nothing, only another exit does.
+/// How long a source that refused this region waits before asking again:
+/// long enough not to fill the log, short enough to come back by itself once
+/// the connection leaves through somewhere else (another VPN server).
+pub const BLOCKED_RETRY: Duration = Duration::from_secs(300);
+
+pub const REGION_BLOCKED: &str = "This data service doesn't serve your region. Another proxy or VPN server may work.";
+
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -42,6 +64,7 @@ impl std::fmt::Display for Error {
             Error::Offline if net_ok() => write!(f, "{UNREACHABLE}"),
             Error::Offline => write!(f, "{NO_INTERNET}"),
             Error::Bad(m) | Error::Down(m) => write!(f, "{m}"),
+            Error::Blocked => write!(f, "{REGION_BLOCKED}"),
         }
     }
 }
@@ -282,6 +305,10 @@ pub(crate) fn get_json_refusal(
     url: &str,
 ) -> std::result::Result<serde_json::Value, (Error, bool)> {
     fetch_json(agent, url, None).map_err(|f| match f {
+        // A region block (451, as Binance answers the United States) is the
+        // same at its mirrors and won't lift by asking again: no other host
+        // is worth asking, and the caller waits long before retrying.
+        Fail::Status(451) => (Error::Blocked, true),
         Fail::Status(c) => (
             Error::Bad(format!("The data service answered with an error ({c}).")),
             matches!(c, 400 | 404),
@@ -369,11 +396,23 @@ pub(crate) fn websocket(host: &str, port: u16, path: &str) -> Result<(Socket, Tc
     let limits = tungstenite::protocol::WebSocketConfig::default()
         .max_message_size(Some(WS_MAX_MESSAGE))
         .max_frame_size(Some(WS_MAX_MESSAGE));
-    let (ws, _) = tungstenite::client_tls_with_config(url, tcp, Some(limits), None).map_err(|_| Error::Offline)?;
+    let (ws, _) = tungstenite::client_tls_with_config(url, tcp, Some(limits), None).map_err(|e| refusal(&e))?;
     handle
         .set_read_timeout(Some(Duration::from_millis(250)))
         .map_err(|_| Error::Offline)?;
     Ok((ws, handle))
+}
+
+/// Why a websocket handshake failed: refused for this region (HTTP 451, as
+/// Binance's streams answer the United States) is as permanent as the same
+/// answer to REST; anything else is a connection to try again.
+fn refusal<R: tungstenite::handshake::HandshakeRole>(e: &tungstenite::HandshakeError<R>) -> Error {
+    match e {
+        tungstenite::HandshakeError::Failure(tungstenite::Error::Http(r)) if r.status().as_u16() == 451 => {
+            Error::Blocked
+        }
+        _ => Error::Offline,
+    }
 }
 
 /// How long a websocket may stay silent before it's asked for a pong, and
@@ -1023,5 +1062,27 @@ mod paging_at_once_tests {
                 assert!(expect.ends_with(&got), "windows are the real bars, n {n}, end {end}");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod refusal_tests {
+    use super::*;
+    use tungstenite::handshake::client::ClientHandshake;
+
+    #[test]
+    fn a_stream_refused_for_the_region_is_a_block() {
+        type Failed = tungstenite::HandshakeError<ClientHandshake<TcpStream>>;
+        let answer = |code: u16| -> Failed {
+            let r = tungstenite::http::Response::builder().status(code).body(None).unwrap();
+            tungstenite::HandshakeError::Failure(tungstenite::Error::Http(Box::new(r)))
+        };
+        assert!(matches!(refusal(&answer(451)), Error::Blocked));
+        assert!(
+            matches!(refusal(&answer(503)), Error::Offline),
+            "a busy service is worth asking again"
+        );
+        let lost: Failed = tungstenite::HandshakeError::Failure(tungstenite::Error::ConnectionClosed);
+        assert!(matches!(refusal(&lost), Error::Offline));
     }
 }

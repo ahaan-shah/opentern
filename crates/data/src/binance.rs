@@ -461,6 +461,39 @@ mod tests {
         assert!(matches!(get_from(&agent, &dead2, &at, "/x"), Err(Error::Offline)));
     }
 
+    /// A one-shot HTTP server on localhost answering `status` to everything.
+    fn serve_status(status: &'static str) -> String {
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = l.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for mut c in l.incoming().flatten() {
+                let mut buf = [0u8; 4096];
+                let _ = c.read(&mut buf);
+                let _ = write!(c, "HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            }
+        });
+        format!("http://{addr}")
+    }
+
+    #[test]
+    fn a_region_block_stops_at_once_without_asking_the_mirror() {
+        // Binance answers the United States with 451: the mirror would say
+        // the same, so there's no point asking it, and only leaving through
+        // somewhere else will help.
+        let blocked = serve_status("451 Unavailable For Legal Reasons");
+        let live = serve(r#"{"ok":true}"#);
+        let hosts = [blocked.as_str(), live.as_str()];
+        let at = AtomicUsize::new(0);
+        let agent = provider::agent();
+        assert!(
+            matches!(get_from(&agent, &hosts, &at, "/x"), Err(Error::Blocked)),
+            "a 451 reads as a region block, not a passing error"
+        );
+        assert_eq!(at.load(Ordering::Relaxed), 0, "the mirror wasn't asked");
+        assert!(Error::Blocked.permanent(), "waiting won't change it");
+    }
+
     #[test]
     fn interval_names() {
         let n = |s| interval(Timeframe::parse(s).unwrap());

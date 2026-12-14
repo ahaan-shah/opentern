@@ -6877,6 +6877,10 @@ msgstr "Le service de données limite les requêtes. Nouvel essai dans {min} min
 msgid "The data service refused the key. Check it in Settings → Data providers."
 msgstr "Le service de données a refusé la clé. Vérifiez-la dans Paramètres → Fournisseurs de données."
 
+#, message
+msgid "This data service doesn't serve your region. Another proxy or VPN server may work."
+msgstr "Ce service de données n'est pas disponible dans votre région. Un autre serveur proxy ou VPN pourrait fonctionner."
+
 msgid "The download came through damaged. Try again."
 msgstr "Le téléchargement est arrivé endommagé. Réessayez."
 

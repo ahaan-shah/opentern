@@ -1015,6 +1015,10 @@ fn exchange_rank(ex: &str) -> u32 {
     }
 }
 
+/// How long a stream has to have carried prices before its next reconnect
+/// starts again from the shortest wait.
+const STEADY: Duration = Duration::from_secs(10);
+
 /// One chart's data: cache, fetch, stream, reconnect.
 struct Session {
     chart: u64,
@@ -1274,6 +1278,19 @@ impl Session {
     }
 
     /// Drains pending commands. Returns false when the chart closed.
+    /// Waits `d` before the next attempt, still answering More and Stop.
+    /// False once the chart has closed.
+    fn wait(&mut self, d: Duration) -> bool {
+        let until = Instant::now() + d;
+        while Instant::now() < until {
+            if !self.handle_cmds() {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(200));
+        }
+        true
+    }
+
     fn handle_cmds(&mut self) -> bool {
         while let Ok(cmd) = self.cmds.try_recv() {
             match cmd {
@@ -1332,6 +1349,7 @@ impl Session {
         let mut backoff = Duration::from_secs(1);
         let mut asked_corporate = false;
         loop {
+            let mut blocked = false;
             match self.load() {
                 Ok(()) => {
                     // The answer came: any earlier error goes away now,
@@ -1345,11 +1363,31 @@ impl Session {
                 // Closed mid-download: nothing more to say (the same
                 // chart may already be showing its new session).
                 Err(_) if crate::limits::cancelled() => return,
+                // A region block is the same answer however often it's asked:
+                // reconnecting every few seconds only fills the log, so say
+                // why and wait long before trying again.
+                Err(e) if e.permanent() => {
+                    blocked = true;
+                    let msg = e.to_string();
+                    if self.bars.is_empty() {
+                        self.status(Status::Error(msg));
+                    } else {
+                        self.status(Status::Offline(msg));
+                    }
+                }
                 Err(e) if self.bars.is_empty() => self.status(Status::Error(e.to_string())),
                 Err(e) => self.status(Status::Offline(e.to_string())),
             }
             if !self.handle_cmds() {
                 return;
+            }
+            if blocked {
+                // Nothing to stream: the service that would stream is the one
+                // refusing.
+                if !self.wait(crate::provider::BLOCKED_RETRY) {
+                    return;
+                }
+                continue;
             }
             let started = Instant::now();
             let mut live = false;
@@ -1378,23 +1416,34 @@ impl Session {
                 }
                 return;
             }
-            if started.elapsed() > Duration::from_secs(60) {
+            // A stream that carried prices for a while is healthy: the next
+            // reconnect needn't wait (an unstable proxy used to push this to
+            // 30 s). One that drops right after its first price isn't, or a
+            // network that keeps cutting it would reconnect, and download
+            // the history again, every second.
+            if (live && started.elapsed() > STEADY) || started.elapsed() > Duration::from_secs(60) {
                 backoff = Duration::from_secs(1);
+            }
+            // The stream refused for this region (at its handshake): the same
+            // long wait as a refused download, without "Reconnecting…".
+            if let Err(e) = &result
+                && e.permanent()
+            {
+                self.status(Status::Offline(e.to_string()));
+                if !self.wait(crate::provider::BLOCKED_RETRY) {
+                    return;
+                }
+                continue;
             }
             let msg = match result {
                 Err(e) => e.to_string(),
                 Ok(()) => "The live connection closed.".into(),
             };
             self.status(Status::Offline(format!("{msg} Reconnecting…")));
-            // Wait, still answering requests, then reconnect.
-            let until = Instant::now() + backoff;
-            while Instant::now() < until {
-                if !self.handle_cmds() {
-                    return;
-                }
-                std::thread::sleep(Duration::from_millis(200));
+            if !self.wait(backoff) {
+                return;
             }
-            backoff = (backoff * 2).min(Duration::from_secs(30));
+            backoff = (backoff * 2).min(Duration::from_secs(10));
         }
     }
 
@@ -3089,6 +3138,75 @@ mod tests {
         }
         assert!(got_bars && got_tick);
         hub.send(Request::Close { chart: 1 });
+    }
+
+    /// A service that refuses the region (HTTP 451) is asked once, says why,
+    /// and isn't asked again for minutes; the chart still closes at once.
+    #[test]
+    fn a_region_block_waits_instead_of_retrying() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        struct Refuses(Arc<AtomicUsize>);
+        impl Refuses {
+            fn ask<T>(&self) -> crate::provider::Result<T> {
+                self.0.fetch_add(1, Ordering::Relaxed);
+                Err(Error::Blocked)
+            }
+        }
+        impl Provider for Refuses {
+            fn natives(&self) -> Vec<Timeframe> {
+                vec![Timeframe::new(1, opentern_core::Unit::Minute)]
+            }
+            fn latest(&self, _: &Symbol, _: Timeframe, _: usize) -> crate::provider::Result<Vec<Bar>> {
+                self.ask()
+            }
+            fn since(&self, _: &Symbol, _: Timeframe, _: i64) -> crate::provider::Result<Vec<Bar>> {
+                self.ask()
+            }
+            fn before(&self, _: &Symbol, _: Timeframe, _: i64, _: usize) -> crate::provider::Result<Vec<Bar>> {
+                self.ask()
+            }
+            fn stream(&self, _: &Symbol, _: Timeframe, _: &mut dyn FnMut(Live) -> bool) -> crate::provider::Result<()> {
+                self.ask()
+            }
+        }
+        let asked = Arc::new(AtomicUsize::new(0));
+        let tf = Timeframe::new(1, opentern_core::Unit::Minute);
+        let sym = pair("BINANCE:BTCUSDT");
+        let (etx, erx) = unbounded();
+        let (ctx, crx) = unbounded();
+        let mut s = Session {
+            chart: 1,
+            cache_id: sym.id.clone(),
+            symbol: sym,
+            tf,
+            base: tf,
+            tz: TimeZone::UTC,
+            provider: Arc::new(Refuses(asked.clone())),
+            cache: None,
+            bars: Vec::new(),
+            complete: false,
+            splits: Vec::new(),
+            cmds: crx,
+            out: Out {
+                tx: etx,
+                wake: Arc::new(|| {}),
+            },
+        };
+        let run = std::thread::spawn(move || s.main());
+        // A few seconds: the old loop had asked again by then.
+        std::thread::sleep(Duration::from_millis(2500));
+        assert_eq!(asked.load(Ordering::Relaxed), 1, "asked once, then waited");
+        let said = erx.try_iter().any(
+            |e| matches!(e, Event::Status { status: Status::Error(m), .. } if m == crate::provider::REGION_BLOCKED),
+        );
+        assert!(said, "the status says why");
+        ctx.send(Cmd::Stop).unwrap();
+        let t = Instant::now();
+        run.join().unwrap();
+        assert!(
+            t.elapsed() < Duration::from_secs(2),
+            "closing doesn't wait the minutes out"
+        );
     }
 
     /// Scrolling back offline still shows the older bars the cache has

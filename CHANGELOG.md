@@ -20,6 +20,8 @@
 - **Synced crosshairs update each chart's values too.** The OHLC, volume, indicator values and Data window now follow the mirrored crosshair's bar instead of staying on the latest bar. Each chart uses its own symbol and interval. Thanks to the author of pull request #93.
 - **Fullscreen on Windows fills the screen and gives the window back as it was.** From a maximized window it no longer leaves a blank strip where the taskbar sits, and leaving it brings the window back maximized at its own size every time, without a title bar or restore animation flashing in between. Issue #72. Thanks to the author of pull request #97.
 - **Shift F no longer opens symbol search.** Going fullscreen with it also typed an "F" into the chart. Thanks to the author of pull request #97.
+- **A proxy hiccup no longer sends everything around it.** Your computer's proxy used to be dropped for 30 seconds after one failed check, and checking it could freeze a live chart for a moment. Now it's only skipped after two failed checks in a row, checks never hold anything up, and a proxy that blocks one site still counts as working. Live charts and watchlist prices reconnect within 10 seconds instead of up to 30. Thanks to the author of pull request #99.
+- **A service that won't serve your region says so.** Binance refuses the United States, and a chart kept retrying every few seconds with "an error (451)". It now says the service doesn't serve your region and tries again every five minutes, so switching to another VPN server brings the chart and the watchlist's prices back by themselves. Thanks to the author of pull request #99.
 
 ## 0.3.22 (2026-12-13)
 

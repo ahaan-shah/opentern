@@ -5,8 +5,13 @@
 //!   whoever set it may rely on it to keep their traffic private.
 //! - Otherwise the computer's own proxy (the environment's `ALL_PROXY`,
 //!   `HTTPS_PROXY` or `HTTP_PROXY`; macOS's, GNOME's or Windows' settings)
-//!   is used while it answers, and connections go direct when it doesn't.
+//!   is used while it answers, and connections go direct once two probes in
+//!   a row fail: one is a proxy restarting, not an outage.
 //! - Nothing set: direct, as before.
+//!
+//! [`route`] never waits for a probe; the last verdict stands until a fresh
+//! one replaces it, and reaching the proxy for a tunnel (or not) counts as
+//! one. A proxy that refuses one site is still up.
 //!
 //! Connections to this machine never go through a proxy. `http://` and
 //! `socks5://` proxies (`socks5h://` too); the proxy looks up host names,
@@ -145,6 +150,10 @@ pub enum Route {
 }
 
 /// The route for outside connections right now.
+///
+/// Never waits: the last verdict about the computer's proxy stands while a
+/// stale one is asked again in the background (blocking here used to stall a
+/// stream for 1.5 s, and a single failed probe blanked every source for 30 s).
 pub fn route() -> Route {
     if let Some(u) = typed() {
         // Typed but unreadable: Settings refuses those, so this is an old
@@ -152,7 +161,7 @@ pub fn route() -> Route {
         return parse(&u).map_or(Route::Proxy(unusable()), Route::Proxy);
     }
     match system().and_then(|u| parse(&u)) {
-        Some(s) if answers(&s) => Route::Proxy(s),
+        Some(s) if current(&s) => Route::Proxy(s),
         _ => Route::Direct,
     }
 }
@@ -203,21 +212,29 @@ pub fn agent() -> ureq::Agent {
 pub fn dial(host: &str, port: u16, timeout: Duration) -> std::io::Result<TcpStream> {
     let local = matches!(host.to_ascii_lowercase().as_str(), "localhost" | "127.0.0.1" | "::1");
     match route() {
-        Route::Proxy(s) if !local => {
-            let tcp = connect(&s.host, s.port, timeout)?;
-            tcp.set_read_timeout(Some(timeout))?;
-            tcp.set_write_timeout(Some(timeout))?;
-            let mut tcp = tcp;
-            match s.kind {
-                Kind::Http => http_connect(&mut tcp, &s, host, port)?,
-                Kind::Socks5 => socks5_connect(&mut tcp, &s, host, port)?,
-            }
-            tcp.set_read_timeout(None)?;
-            tcp.set_write_timeout(None)?;
-            Ok(tcp)
-        }
+        Route::Proxy(s) if !local => tunnel(&s, host, port, timeout),
         _ => connect(host, port, timeout),
     }
+}
+
+/// A connection through the proxy, tunneled and ready for the caller's TLS.
+///
+/// Reaching the proxy, or not, counts as a probe. A proxy that answers but
+/// won't open this one site (a school's or an office's that blocks it) is
+/// still working: it isn't marked down, or everything would go around it.
+fn tunnel(s: &Spec, host: &str, port: u16, timeout: Duration) -> std::io::Result<TcpStream> {
+    let reached = connect(&s.host, s.port, timeout);
+    note(s, reached.is_ok());
+    let mut tcp = reached?;
+    tcp.set_read_timeout(Some(timeout))?;
+    tcp.set_write_timeout(Some(timeout))?;
+    match s.kind {
+        Kind::Http => http_connect(&mut tcp, s, host, port)?,
+        Kind::Socks5 => socks5_connect(&mut tcp, s, host, port)?,
+    }
+    tcp.set_read_timeout(None)?;
+    tcp.set_write_timeout(None)?;
+    Ok(tcp)
 }
 
 fn connect(host: &str, port: u16, timeout: Duration) -> std::io::Result<TcpStream> {
@@ -337,57 +354,122 @@ pub(crate) fn base64(s: &str) -> String {
     out
 }
 
-type Seen = Vec<(String, u16, Instant, bool)>;
-static SEEN: Mutex<Seen> = Mutex::new(Vec::new());
-
-/// The last answer about a proxy, and whether it's fresh (30 seconds).
-fn seen(s: &Spec) -> Option<(bool, bool)> {
-    let g = SEEN.lock().ok()?;
-    g.iter()
-        .find(|x| x.0 == s.host && x.1 == s.port)
-        .map(|x| (x.3, x.2.elapsed() < Duration::from_secs(30)))
+/// What's known about one proxy: probes in a row that failed, and when it was
+/// last judged.
+struct Health {
+    host: String,
+    port: u16,
+    fails: u8,
+    at: Instant,
 }
 
+static SEEN: Mutex<Vec<Health>> = Mutex::new(Vec::new());
+
+/// A verdict older than this is dropped.
+const KEEP: Duration = Duration::from_secs(600);
+
+/// Failed probes in a row that make a proxy down: one is a proxy restarting
+/// or a busy port, no reason to send traffic around it.
+const DOWN_AFTER: u8 = 2;
+
+/// Whether a proxy with this many failures in a row is taken to work.
+fn up(fails: u8) -> bool {
+    fails < DOWN_AFTER
+}
+
+/// The table of verdicts; a panic elsewhere while it was held doesn't lose
+/// it (a poisoned lock used to read as "never asked": up).
+fn seen() -> std::sync::MutexGuard<'static, Vec<Health>> {
+    SEEN.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// How long a verdict stands: a proxy that just failed is asked again in 3 s,
+/// one that works every 30 s.
+fn ttl(fails: u8) -> Duration {
+    Duration::from_secs(if fails == 0 { 30 } else { 3 })
+}
+
+/// The last verdict about `s`: probes in a row that failed, and when.
+fn known(s: &Spec) -> Option<(u8, Instant)> {
+    seen()
+        .iter()
+        .find(|h| h.host == s.host && h.port == s.port)
+        .map(|h| (h.fails, h.at))
+}
+
+/// Records whether a probe, or a tunnel on its way, reached the proxy.
+fn note(s: &Spec, ok: bool) {
+    let mut g = seen();
+    g.retain(|h| h.at.elapsed() < KEEP);
+    match g.iter_mut().find(|h| h.host == s.host && h.port == s.port) {
+        Some(h) => {
+            h.at = Instant::now();
+            h.fails = if ok { 0 } else { h.fails.saturating_add(1) };
+        }
+        None => g.push(Health {
+            host: s.host.clone(),
+            port: s.port,
+            fails: u8::from(!ok),
+            at: Instant::now(),
+        }),
+    }
+}
+
+/// A verdict stale enough to ask about again.
+fn stale(s: &Spec) -> bool {
+    !known(s).is_some_and(|(fails, at)| at.elapsed() < ttl(fails))
+}
+
+/// Asks the proxy in the background, one probe at a time.
+fn ask(s: &Spec) {
+    static ASKING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if ASKING.swap(true, std::sync::atomic::Ordering::AcqRel) {
+        return;
+    }
+    let s = s.clone();
+    let spawned = std::thread::Builder::new().name("proxy-check".into()).spawn(move || {
+        probe(&s);
+        ASKING.store(false, std::sync::atomic::Ordering::Release);
+    });
+    if spawned.is_err() {
+        ASKING.store(false, std::sync::atomic::Ordering::Release);
+    }
+}
+
+/// Whether the proxy is taken to work right now, a stale verdict asked again
+/// in the background; never waits (an unasked proxy gets the benefit of the
+/// doubt).
+fn current(s: &Spec) -> bool {
+    if stale(s) {
+        ask(s);
+    }
+    known(s).is_none_or(|(fails, _)| up(fails))
+}
+
+/// Whether the proxy takes a connection, recording the answer; blocks for the
+/// asking: background threads and `check`, not the UI thread.
 fn probe(s: &Spec) -> bool {
     let ok = connect(&s.host, s.port, Duration::from_millis(1500)).is_ok();
-    if let Ok(mut g) = SEEN.lock() {
-        g.retain(|x| !(x.0 == s.host && x.1 == s.port));
-        g.push((s.host.clone(), s.port, Instant::now(), ok));
-    }
+    note(s, ok);
     ok
 }
 
-/// Whether a proxy takes connections, asked at most every 30 seconds
-/// (blocks for the asking: not for the UI thread).
-fn answers(s: &Spec) -> bool {
-    match seen(s) {
-        Some((ok, true)) => ok,
-        _ => probe(s),
-    }
-}
-
-/// Whether the proxy at `url` takes connections (None: not an address);
-/// asked at most every 30 seconds, blocking for the asking: not for the UI
-/// thread.
+/// Whether the proxy at `url` is taken to work (None: not an address); asked
+/// now, blocking for the asking: not for the UI thread.
 pub fn check(url: &str) -> Option<bool> {
-    parse(url).map(|s| answers(&s))
+    let s = parse(url)?;
+    probe(&s);
+    Some(known(&s).is_none_or(|(fails, _)| up(fails)))
 }
 
 /// For the UI: what's known about a proxy without waiting (None: not yet);
 /// a stale answer is asked again in the background.
 pub fn answering_now(url: &str) -> Option<bool> {
     let s = parse(url)?;
-    let known = seen(&s);
-    if !known.is_some_and(|k| k.1) {
-        static ASKING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-        if !ASKING.swap(true, std::sync::atomic::Ordering::AcqRel) {
-            let _ = std::thread::Builder::new().name("proxy-check".into()).spawn(move || {
-                probe(&s);
-                ASKING.store(false, std::sync::atomic::Ordering::Release);
-            });
-        }
+    if stale(&s) {
+        ask(&s);
     }
-    known.map(|k| k.0)
+    known(&s).map(|(fails, _)| up(fails))
 }
 
 static SYSTEM: Mutex<Option<(Instant, Option<String>)>> = Mutex::new(None);
@@ -640,6 +722,37 @@ mod tests {
             port,
             login: None,
         };
-        assert!(!answers(&s));
+        assert!(!probe(&s), "the first failure is a blip");
+        assert!(current(&s), "one failed probe keeps the route");
+        assert!(!probe(&s));
+        assert!(!current(&s), "two in a row: down");
+        note(&s, true);
+        assert!(current(&s), "a tunnel got through: back");
+    }
+
+    /// A proxy that won't open one site (an office's that blocks it) still
+    /// answers: it isn't marked down, so traffic doesn't go around it.
+    #[test]
+    fn a_proxy_that_refuses_a_site_stays_up() {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for mut c in l.incoming().flatten() {
+                let mut buf = [0u8; 1024];
+                let _ = c.read(&mut buf);
+                let _ = c.write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n");
+            }
+        });
+        let s = Spec {
+            kind: Kind::Http,
+            host: "127.0.0.1".into(),
+            port,
+            login: None,
+        };
+        for _ in 0..3 {
+            assert!(tunnel(&s, "example.com", 443, Duration::from_secs(2)).is_err());
+        }
+        assert_eq!(known(&s).map(|k| k.0), Some(0), "reached every time");
+        assert!(current(&s));
     }
 }
