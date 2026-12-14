@@ -306,10 +306,7 @@ fn news_query(sym: &Symbol) -> String {
         "BINANCE" | "BYBIT" | "OKX" | "COINBASE" | "KRAKEN" | "BITFINEX" | "GEMINI" | "HYPERLIQUID" => {
             let t = sym.ticker();
             let t = t.strip_suffix(".P").unwrap_or(t);
-            let base = ["USDT", "USDC", "USD", "BTC", "EUR"]
-                .iter()
-                .find_map(|q| t.strip_suffix(q).filter(|b| !b.is_empty()))
-                .unwrap_or(t);
+            let base = provider::split_pair(t).map_or(t, |(b, _)| b);
             format!("{base}-USD")
         }
         _ => crate::yahoo::ticker(&sym.id),
@@ -705,6 +702,11 @@ mod tests {
             "Nifty 50"
         );
         assert_eq!(news_name(&s("NSE:TCS", "", AssetKind::Stock)), "TCS");
+        // Any quote a pair can have, not only USDT, USDC, USD, BTC and EUR.
+        assert_eq!(news_name(&s("BINANCE:BTCFDUSD", "", AssetKind::Crypto)), "Bitcoin");
+        assert_eq!(news_name(&s("BINANCE:ETHTRY", "", AssetKind::Crypto)), "Ethereum");
+        assert_eq!(news_name(&s("KRAKEN:SOLGBP", "", AssetKind::Crypto)), "Solana");
+        assert_eq!(news_query(&Symbol::bare("BINANCE:LINKETH")), "LINK-USD");
         let terms = vec!["solana".to_string(), "sol".to_string()];
         assert!(mentions("Mirae issues tokenized notes on Solana", &terms));
         assert!(!mentions("A solution for stablecoins", &terms));
