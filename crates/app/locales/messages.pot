@@ -198,6 +198,9 @@ msgstr ""
 msgid "A small helper keeps checking your alerts and notifies you. It stops when you open Opentern again, or when no alert is left."
 msgstr ""
 
+msgid "A smaller grid keeps its charts"
+msgstr ""
+
 msgid "A special session"
 msgstr ""
 
@@ -429,6 +432,9 @@ msgstr ""
 msgid "Alerts in this file send to {0}."
 msgstr ""
 
+msgid "Alerts on any interval"
+msgstr ""
+
 msgid "Alerts on moves and watchlists"
 msgstr ""
 
@@ -522,6 +528,9 @@ msgid "An economic calendar"
 msgstr ""
 
 msgid "An empty list"
+msgstr ""
+
+msgid "An indicator's or a script's alert picks its intervals in the alert dialog, one or several, instead of taking the chart's."
 msgstr ""
 
 msgid "An indicator's ⋯ menu has Move to: the pane above or below, a new pane, or the main chart."
@@ -630,6 +639,9 @@ msgid "Aroon Up"
 msgstr ""
 
 msgid "Arrow"
+msgstr ""
+
+msgid "Arrow keys in lists and menus"
 msgstr ""
 
 msgid "Arrow mark down"
@@ -1436,6 +1448,9 @@ msgid "Click a bar to start from it"
 msgstr ""
 
 msgid "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
+msgstr ""
+
+msgid "Click an alert's card or its line in the history, and its chart opens in a new workspace, so the charts you're working on stay as they are."
 msgstr ""
 
 msgid "Click the + by the price scale to add an alert or a horizontal line at that price."
@@ -2259,6 +2274,9 @@ msgid "EV/EBITDA"
 msgstr ""
 
 msgid "EXT"
+msgstr ""
+
+msgid "Each chart has a maximize button in its corner, and clicking its interval in the top left changes it."
 msgstr ""
 
 msgid "Each drawing is one go; pick the tool again for the next."
@@ -5299,6 +5317,9 @@ msgstr ""
 msgid "Quarterly"
 msgstr ""
 
+msgid "Quicker chart controls"
+msgstr ""
+
 msgid "Quieter when markets are shut"
 msgstr ""
 
@@ -6259,6 +6280,9 @@ msgid "Shri Mahavir Jayanti"
 msgstr ""
 
 msgid "Shri Ram Navami"
+msgstr ""
+
+msgid "Shrinking the layout hides the extra charts instead of losing them, and growing it brings them back. New charts start as a copy of the active one or blank, as you choose."
 msgstr ""
 
 msgid "Shuffle the order"
@@ -7613,6 +7637,9 @@ msgstr ""
 msgid "Waiting to sell. Click a row here to sell at that price."
 msgstr ""
 
+msgid "Walk the watchlist, the screener and every menu with ↑ ↓, open a symbol with Enter, and take one off the watchlist with Delete."
+msgstr ""
+
 msgid "Walk-forward"
 msgstr ""
 
@@ -7681,6 +7708,9 @@ msgid "Weighting"
 msgstr ""
 
 msgid "What do you trade?"
+msgstr ""
+
+msgid "What fired opens its chart"
 msgstr ""
 
 msgid "What was here is saved in the backups folder."

@@ -198,6 +198,9 @@ msgstr "Ein schärferer, ruhigerer Look"
 msgid "A small helper keeps checking your alerts and notifies you. It stops when you open Opentern again, or when no alert is left."
 msgstr "Ein kleiner Helfer prüft deine Alarme weiter und benachrichtigt dich. Er endet, wenn du Opentern wieder öffnest oder kein Alarm mehr übrig ist."
 
+msgid "A smaller grid keeps its charts"
+msgstr "Ein kleineres Raster behält seine Charts"
+
 msgid "A special session"
 msgstr "Eine Sondersitzung"
 
@@ -429,6 +432,9 @@ msgstr "Alarme"
 msgid "Alerts in this file send to {0}."
 msgstr "Alarme in dieser Datei senden an {0}."
 
+msgid "Alerts on any interval"
+msgstr "Alarme auf jedem Intervall"
+
 msgid "Alerts on moves and watchlists"
 msgstr "Alarme auf Bewegungen und Watchlists"
 
@@ -523,6 +529,9 @@ msgstr "Ein Wirtschaftskalender"
 
 msgid "An empty list"
 msgstr "Leere Liste"
+
+msgid "An indicator's or a script's alert picks its intervals in the alert dialog, one or several, instead of taking the chart's."
+msgstr "Der Alarm eines Indikators oder Skripts wählt seine Intervalle im Alarmdialog, eines oder mehrere, statt das des Charts zu übernehmen."
 
 msgid "An indicator's ⋯ menu has Move to: the pane above or below, a new pane, or the main chart."
 msgstr "Das ⋯-Menü eines Indikators hat Verschieben nach: den Bereich darüber oder darunter, einen neuen Bereich oder den Hauptchart."
@@ -631,6 +640,9 @@ msgstr "Aroon Aufwärts"
 
 msgid "Arrow"
 msgstr "Pfeil"
+
+msgid "Arrow keys in lists and menus"
+msgstr "Pfeiltasten in Listen und Menüs"
 
 msgid "Arrow mark down"
 msgstr "Pfeilmarke nach unten"
@@ -1437,6 +1449,9 @@ msgstr "Klicke auf einen Balken, um dort zu beginnen"
 
 msgid "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
 msgstr "Klick auf den linken Rand einer Zeile markiert ein Symbol in einer von sieben Farben. Jede Farbe ist eine eigene Liste."
+
+msgid "Click an alert's card or its line in the history, and its chart opens in a new workspace, so the charts you're working on stay as they are."
+msgstr "Klicke auf die Karte eines Alarms oder seine Zeile im Verlauf, und sein Chart öffnet sich in einem neuen Arbeitsbereich. Deine offenen Charts bleiben, wie sie sind."
 
 msgid "Click the + by the price scale to add an alert or a horizontal line at that price."
 msgstr "Klicke auf das + an der Preisskala, um bei diesem Preis einen Alarm oder eine horizontale Linie hinzuzufügen."
@@ -2260,6 +2275,9 @@ msgstr ""
 
 msgid "EXT"
 msgstr ""
+
+msgid "Each chart has a maximize button in its corner, and clicking its interval in the top left changes it."
+msgstr "Jeder Chart hat in seiner Ecke eine Schaltfläche zum Maximieren, und ein Klick auf sein Intervall oben links ändert es."
 
 msgid "Each drawing is one go; pick the tool again for the next."
 msgstr "Jede Zeichnung einzeln; für die nächste das Werkzeug erneut wählen."
@@ -5299,6 +5317,9 @@ msgstr "Quartal"
 msgid "Quarterly"
 msgstr "Vierteljährlich"
 
+msgid "Quicker chart controls"
+msgstr "Schnellere Chart-Steuerung"
+
 msgid "Quieter when markets are shut"
 msgstr "Ruhiger, wenn Märkte geschlossen sind"
 
@@ -6260,6 +6281,9 @@ msgstr ""
 
 msgid "Shri Ram Navami"
 msgstr ""
+
+msgid "Shrinking the layout hides the extra charts instead of losing them, and growing it brings them back. New charts start as a copy of the active one or blank, as you choose."
+msgstr "Wird das Layout verkleinert, werden die übrigen Charts ausgeblendet statt verloren, und beim Vergrößern kommen sie zurück. Neue Charts starten als Kopie des aktiven oder leer, wie du willst."
 
 msgid "Shuffle the order"
 msgstr "Reihenfolge mischen"
@@ -7613,6 +7637,9 @@ msgstr "Wartet auf Verkauf"
 msgid "Waiting to sell. Click a row here to sell at that price."
 msgstr "Wartet auf Verkauf. Klick auf eine Zeile hier verkauft zu diesem Kurs."
 
+msgid "Walk the watchlist, the screener and every menu with ↑ ↓, open a symbol with Enter, and take one off the watchlist with Delete."
+msgstr "Geh mit ↑ ↓ durch die Watchlist, den Screener und jedes Menü, öffne ein Symbol mit Enter und nimm eins mit Entf von der Watchlist."
+
 msgid "Walk-forward"
 msgstr "Walk-Forward"
 
@@ -7682,6 +7709,9 @@ msgstr "Gewichtung"
 
 msgid "What do you trade?"
 msgstr "Was handelst du?"
+
+msgid "What fired opens its chart"
+msgstr "Ausgelöste Alarme öffnen ihren Chart"
 
 msgid "What was here is saved in the backups folder."
 msgstr "Das Vorhandene liegt im Backup-Ordner."

@@ -198,6 +198,9 @@ msgstr "Ett skarpare, lugnare utseende"
 msgid "A small helper keeps checking your alerts and notifies you. It stops when you open Opentern again, or when no alert is left."
 msgstr "En liten hjälpare fortsätter bevaka dina larm och meddelar dig. Den slutar när du öppnar Opentern igen eller när inga larm finns kvar."
 
+msgid "A smaller grid keeps its charts"
+msgstr "Ett mindre rutnät behåller sina diagram"
+
 msgid "A special session"
 msgstr "En särskild handelsdag"
 
@@ -429,6 +432,9 @@ msgstr "Larm"
 msgid "Alerts in this file send to {0}."
 msgstr "Larm i den här filen skickas till {0}."
 
+msgid "Alerts on any interval"
+msgstr "Larm på vilket intervall som helst"
+
 msgid "Alerts on moves and watchlists"
 msgstr "Larm på rörelser och bevakningslistor"
 
@@ -523,6 +529,9 @@ msgstr "En ekonomisk kalender"
 
 msgid "An empty list"
 msgstr "En tom lista"
+
+msgid "An indicator's or a script's alert picks its intervals in the alert dialog, one or several, instead of taking the chart's."
+msgstr "Larmet för en indikator eller ett skript väljer sina intervall i larmdialogen, ett eller flera, i stället för att ta diagrammets."
 
 msgid "An indicator's ⋯ menu has Move to: the pane above or below, a new pane, or the main chart."
 msgstr "En indikators ⋯-meny har Flytta till: rutan ovanför eller under, en ny ruta eller huvuddiagrammet."
@@ -631,6 +640,9 @@ msgstr "Aroon upp"
 
 msgid "Arrow"
 msgstr "Pil"
+
+msgid "Arrow keys in lists and menus"
+msgstr "Piltangenter i listor och menyer"
 
 msgid "Arrow mark down"
 msgstr "Pilmarkering ned"
@@ -1437,6 +1449,9 @@ msgstr "Klicka på en stapel för att börja där"
 
 msgid "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
 msgstr "Klicka på en rads vänstra kant för att flagga en symbol i en av sju färger. Varje färg är en egen lista."
+
+msgid "Click an alert's card or its line in the history, and its chart opens in a new workspace, so the charts you're working on stay as they are."
+msgstr "Klicka på ett larms kort eller dess rad i historiken, så öppnas dess diagram i en ny arbetsyta och diagrammen du arbetar med får vara i fred."
 
 msgid "Click the + by the price scale to add an alert or a horizontal line at that price."
 msgstr "Klicka på + vid prisskalan för att lägga till ett larm eller en horisontell linje vid det priset."
@@ -2260,6 +2275,9 @@ msgstr ""
 
 msgid "EXT"
 msgstr ""
+
+msgid "Each chart has a maximize button in its corner, and clicking its interval in the top left changes it."
+msgstr "Varje diagram har en knapp för att maximera i hörnet, och ett klick på dess intervall uppe till vänster byter det."
 
 msgid "Each drawing is one go; pick the tool again for the next."
 msgstr "En ritning i taget; välj verktyget igen för nästa."
@@ -5299,6 +5317,9 @@ msgstr "Kvartal"
 msgid "Quarterly"
 msgstr "Kvartalsvis"
 
+msgid "Quicker chart controls"
+msgstr "Snabbare diagramkontroller"
+
 msgid "Quieter when markets are shut"
 msgstr "Lugnare när marknaderna är stängda"
 
@@ -6260,6 +6281,9 @@ msgstr ""
 
 msgid "Shri Ram Navami"
 msgstr ""
+
+msgid "Shrinking the layout hides the extra charts instead of losing them, and growing it brings them back. New charts start as a copy of the active one or blank, as you choose."
+msgstr "När layouten krymps döljs de extra diagrammen i stället för att försvinna, och när den växer kommer de tillbaka. Nya diagram börjar som en kopia av det aktiva eller tomma, som du vill."
 
 msgid "Shuffle the order"
 msgstr "Blanda ordningen"
@@ -7613,6 +7637,9 @@ msgstr "Väntar på sälj"
 msgid "Waiting to sell. Click a row here to sell at that price."
 msgstr "Väntar på sälj. Klicka på en rad här för att sälja till det priset."
 
+msgid "Walk the watchlist, the screener and every menu with ↑ ↓, open a symbol with Enter, and take one off the watchlist with Delete."
+msgstr "Gå igenom bevakningslistan, aktiefiltret och alla menyer med ↑ ↓, öppna en symbol med Enter och ta bort en från bevakningslistan med Delete."
+
 msgid "Walk-forward"
 msgstr "Walk-forward"
 
@@ -7682,6 +7709,9 @@ msgstr "Viktning"
 
 msgid "What do you trade?"
 msgstr "Vad handlar du?"
+
+msgid "What fired opens its chart"
+msgstr "Utlösta larm öppnar sitt diagram"
 
 msgid "What was here is saved in the backups folder."
 msgstr "Det som fanns är sparat i mappen för säkerhetskopior."

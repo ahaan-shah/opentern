@@ -198,6 +198,9 @@ msgstr "更清晰、更沉静的外观"
 msgid "A small helper keeps checking your alerts and notifies you. It stops when you open Opentern again, or when no alert is left."
 msgstr "一个小助手会继续检查你的警报并通知你。再次打开 Opentern 或没有警报时，它就会停止。"
 
+msgid "A smaller grid keeps its charts"
+msgstr "网格变小也不丢图表"
+
 msgid "A special session"
 msgstr "特别交易时段"
 
@@ -429,6 +432,9 @@ msgstr "警报"
 msgid "Alerts in this file send to {0}."
 msgstr "此文件中的警报会发送到 {0}。"
 
+msgid "Alerts on any interval"
+msgstr "任意周期的警报"
+
 msgid "Alerts on moves and watchlists"
 msgstr "涨跌幅与自选列表警报"
 
@@ -523,6 +529,9 @@ msgstr "经济日历"
 
 msgid "An empty list"
 msgstr "空列表"
+
+msgid "An indicator's or a script's alert picks its intervals in the alert dialog, one or several, instead of taking the chart's."
+msgstr "指标或脚本的警报可在警报对话框中选择周期，一个或多个，不再沿用图表的周期。"
 
 msgid "An indicator's ⋯ menu has Move to: the pane above or below, a new pane, or the main chart."
 msgstr "指标的 ⋯ 菜单里有移至：上方或下方窗格、新窗格或主图。"
@@ -631,6 +640,9 @@ msgstr "阿隆上升"
 
 msgid "Arrow"
 msgstr "箭头"
+
+msgid "Arrow keys in lists and menus"
+msgstr "列表和菜单支持方向键"
 
 msgid "Arrow mark down"
 msgstr "向下箭头标记"
@@ -1437,6 +1449,9 @@ msgstr "点击一根 K 线从那里开始"
 
 msgid "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
 msgstr "点击某行的左边缘，可用七种颜色之一为品种加旗标。每种颜色都是一个独立的列表。"
+
+msgid "Click an alert's card or its line in the history, and its chart opens in a new workspace, so the charts you're working on stay as they are."
+msgstr "点击警报卡片或历史中的那一行，它的图表会在新工作区打开，你正在用的图表保持不变。"
 
 msgid "Click the + by the price scale to add an alert or a horizontal line at that price."
 msgstr "点价格刻度旁的 +，即可在该价格添加警报或水平线。"
@@ -2260,6 +2275,9 @@ msgstr ""
 
 msgid "EXT"
 msgstr ""
+
+msgid "Each chart has a maximize button in its corner, and clicking its interval in the top left changes it."
+msgstr "每个图表的角落都有最大化按钮，点击左上角的周期即可切换。"
 
 msgid "Each drawing is one go; pick the tool again for the next."
 msgstr "每次只画一个；下一个请重新选择工具。"
@@ -5299,6 +5317,9 @@ msgstr "季度"
 msgid "Quarterly"
 msgstr "每季"
 
+msgid "Quicker chart controls"
+msgstr "更快捷的图表控件"
+
 msgid "Quieter when markets are shut"
 msgstr "休市时更安静"
 
@@ -6260,6 +6281,9 @@ msgstr ""
 
 msgid "Shri Ram Navami"
 msgstr ""
+
+msgid "Shrinking the layout hides the extra charts instead of losing them, and growing it brings them back. New charts start as a copy of the active one or blank, as you choose."
+msgstr "缩小布局时多出的图表会被隐藏而不是丢失，放大后又会回来。新图表可按你的选择从当前图表的副本或空白开始。"
 
 msgid "Shuffle the order"
 msgstr "打乱顺序"
@@ -7613,6 +7637,9 @@ msgstr "等待卖出"
 msgid "Waiting to sell. Click a row here to sell at that price."
 msgstr "等待卖出。点击此处一行即在该价卖出。"
 
+msgid "Walk the watchlist, the screener and every menu with ↑ ↓, open a symbol with Enter, and take one off the watchlist with Delete."
+msgstr "用 ↑ ↓ 浏览自选、筛选器和所有菜单，按 Enter 打开品种，按 Delete 将其移出自选。"
+
 msgid "Walk-forward"
 msgstr "滚动优化"
 
@@ -7682,6 +7709,9 @@ msgstr "加权方式"
 
 msgid "What do you trade?"
 msgstr "你交易什么？"
+
+msgid "What fired opens its chart"
+msgstr "触发的警报可打开其图表"
 
 msgid "What was here is saved in the backups folder."
 msgstr "原有内容已保存在备份文件夹中。"

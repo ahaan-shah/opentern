@@ -198,6 +198,9 @@ msgstr "よりくっきり、落ち着いた見た目"
 msgid "A small helper keeps checking your alerts and notifies you. It stops when you open Opentern again, or when no alert is left."
 msgstr "小さなヘルパーがアラートの監視を続けて通知します。Openternを再び開くか、アラートがなくなると停止します。"
 
+msgid "A smaller grid keeps its charts"
+msgstr "グリッドを小さくしてもチャートは消えません"
+
 msgid "A special session"
 msgstr "特別セッション"
 
@@ -429,6 +432,9 @@ msgstr "アラート"
 msgid "Alerts in this file send to {0}."
 msgstr "このファイルのアラートは{0}に送信されます。"
 
+msgid "Alerts on any interval"
+msgstr "どの時間足でもアラート"
+
 msgid "Alerts on moves and watchlists"
 msgstr "値動きとウォッチリストのアラート"
 
@@ -523,6 +529,9 @@ msgstr "経済カレンダー"
 
 msgid "An empty list"
 msgstr "空のリスト"
+
+msgid "An indicator's or a script's alert picks its intervals in the alert dialog, one or several, instead of taking the chart's."
+msgstr "インジケーターやスクリプトのアラートは、チャートの時間足ではなく、アラート画面で選んだ時間足（1つでも複数でも）で動きます。"
 
 msgid "An indicator's ⋯ menu has Move to: the pane above or below, a new pane, or the main chart."
 msgstr "インジケーターの ⋯ メニューに移動先があります：上または下のペイン、新しいペイン、メインチャート。"
@@ -631,6 +640,9 @@ msgstr "アルーンアップ"
 
 msgid "Arrow"
 msgstr "矢印"
+
+msgid "Arrow keys in lists and menus"
+msgstr "リストとメニューで矢印キー"
 
 msgid "Arrow mark down"
 msgstr "下矢印マーク"
@@ -1437,6 +1449,9 @@ msgstr "開始する足をクリック"
 
 msgid "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
 msgstr "行の左端をクリックすると、7色のいずれかで銘柄にフラグを付けられます。色ごとに独自のリストになります。"
+
+msgid "Click an alert's card or its line in the history, and its chart opens in a new workspace, so the charts you're working on stay as they are."
+msgstr "アラートのカードや履歴の行をクリックすると、そのチャートが新しいワークスペースで開きます。作業中のチャートはそのままです。"
 
 msgid "Click the + by the price scale to add an alert or a horizontal line at that price."
 msgstr "価格スケール横の + をクリックすると、その価格にアラートや水平線を追加できます。"
@@ -2260,6 +2275,9 @@ msgstr ""
 
 msgid "EXT"
 msgstr ""
+
+msgid "Each chart has a maximize button in its corner, and clicking its interval in the top left changes it."
+msgstr "各チャートの角に最大化ボタンがあり、左上の時間足をクリックすると切り替えられます。"
 
 msgid "Each drawing is one go; pick the tool again for the next."
 msgstr "描画は1回ずつ。次はツールを選び直します。"
@@ -5299,6 +5317,9 @@ msgstr "四半期"
 msgid "Quarterly"
 msgstr "四半期"
 
+msgid "Quicker chart controls"
+msgstr "チャート操作がもっと手軽に"
+
 msgid "Quieter when markets are shut"
 msgstr "市場が閉まっているときは控えめに"
 
@@ -6260,6 +6281,9 @@ msgstr ""
 
 msgid "Shri Ram Navami"
 msgstr ""
+
+msgid "Shrinking the layout hides the extra charts instead of losing them, and growing it brings them back. New charts start as a copy of the active one or blank, as you choose."
+msgstr "レイアウトを小さくすると余ったチャートは消えずに隠れ、大きくすると戻ります。新しいチャートはアクティブなチャートのコピーか空から、選んで始められます。"
 
 msgid "Shuffle the order"
 msgstr "順序をシャッフル"
@@ -7613,6 +7637,9 @@ msgstr "売り待ち"
 msgid "Waiting to sell. Click a row here to sell at that price."
 msgstr "売り待ち。ここの行をクリックするとその価格で売ります。"
 
+msgid "Walk the watchlist, the screener and every menu with ↑ ↓, open a symbol with Enter, and take one off the watchlist with Delete."
+msgstr "ウォッチリスト、スクリーナー、すべてのメニューを ↑ ↓ で移動し、Enter で銘柄を開き、Delete でウォッチリストから外せます。"
+
 msgid "Walk-forward"
 msgstr "ウォークフォワード"
 
@@ -7682,6 +7709,9 @@ msgstr "加重方法"
 
 msgid "What do you trade?"
 msgstr "何を取引しますか?"
+
+msgid "What fired opens its chart"
+msgstr "発動したアラートからチャートへ"
 
 msgid "What was here is saved in the backups folder."
 msgstr "以前の内容はバックアップフォルダーに保存されています。"

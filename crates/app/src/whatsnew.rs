@@ -33,6 +33,51 @@ pub struct Notes {
 /// changed and why it helps, not how it works.
 pub const RELEASES: &[Notes] = &[
     Notes {
+        version: "0.3.23",
+        items: &[
+            Item {
+                icon: ph::BELL_RINGING,
+                title: nt!("Alerts on any interval"),
+                body: nt!(
+                    "An indicator's or a script's alert picks its intervals in the alert dialog, one or several, instead of taking the chart's."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::ARROW_SQUARE_OUT,
+                title: nt!("What fired opens its chart"),
+                body: nt!(
+                    "Click an alert's card or its line in the history, and its chart opens in a new workspace, so the charts you're working on stay as they are."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::SQUARES_FOUR,
+                title: nt!("A smaller grid keeps its charts"),
+                body: nt!(
+                    "Shrinking the layout hides the extra charts instead of losing them, and growing it brings them back. New charts start as a copy of the active one or blank, as you choose."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::KEYBOARD,
+                title: nt!("Arrow keys in lists and menus"),
+                body: nt!(
+                    "Walk the watchlist, the screener and every menu with ↑ ↓, open a symbol with Enter, and take one off the watchlist with Delete."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::CORNERS_OUT,
+                title: nt!("Quicker chart controls"),
+                body: nt!(
+                    "Each chart has a maximize button in its corner, and clicking its interval in the top left changes it."
+                ),
+                image: None,
+            },
+        ],
+    },
+    Notes {
         version: "0.3.22",
         items: &[
             Item {

@@ -198,6 +198,9 @@ msgstr "Более чёткий и спокойный вид"
 msgid "A small helper keeps checking your alerts and notifies you. It stops when you open Opentern again, or when no alert is left."
 msgstr "Небольшой помощник продолжает проверять оповещения и уведомляет вас. Он останавливается, когда вы снова откроете Opentern или когда оповещений не останется."
 
+msgid "A smaller grid keeps its charts"
+msgstr "Меньшая сетка сохраняет графики"
+
 msgid "A special session"
 msgstr "Особая сессия"
 
@@ -429,6 +432,9 @@ msgstr "Оповещения"
 msgid "Alerts in this file send to {0}."
 msgstr "Оповещения из этого файла отправляются на {0}."
 
+msgid "Alerts on any interval"
+msgstr "Оповещения на любом интервале"
+
 msgid "Alerts on moves and watchlists"
 msgstr "Оповещения о движениях и по спискам"
 
@@ -523,6 +529,9 @@ msgstr "Экономический календарь"
 
 msgid "An empty list"
 msgstr "Пустой список"
+
+msgid "An indicator's or a script's alert picks its intervals in the alert dialog, one or several, instead of taking the chart's."
+msgstr "Оповещение индикатора или скрипта само выбирает интервалы в окне оповещения, один или несколько, а не берёт интервал графика."
 
 msgid "An indicator's ⋯ menu has Move to: the pane above or below, a new pane, or the main chart."
 msgstr "В меню ⋯ индикатора есть Переместить: на панель выше или ниже, на новую панель или на основной график."
@@ -631,6 +640,9 @@ msgstr "Aroon вверх"
 
 msgid "Arrow"
 msgstr "Стрелка"
+
+msgid "Arrow keys in lists and menus"
+msgstr "Стрелки в списках и меню"
 
 msgid "Arrow mark down"
 msgstr "Метка стрелка вниз"
@@ -1437,6 +1449,9 @@ msgstr "Щёлкните бар, чтобы начать с него"
 
 msgid "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
 msgstr "Щёлкните по левому краю строки, чтобы отметить символ флажком одного из семи цветов. Каждый цвет — отдельный список."
+
+msgid "Click an alert's card or its line in the history, and its chart opens in a new workspace, so the charts you're working on stay as they are."
+msgstr "Нажмите на карточку оповещения или его строку в истории, и его график откроется в новой рабочей области, а графики, с которыми вы работаете, останутся как есть."
 
 msgid "Click the + by the price scale to add an alert or a horizontal line at that price."
 msgstr "Нажмите + у ценовой шкалы, чтобы добавить оповещение или горизонтальную линию на этой цене."
@@ -2260,6 +2275,9 @@ msgstr ""
 
 msgid "EXT"
 msgstr ""
+
+msgid "Each chart has a maximize button in its corner, and clicking its interval in the top left changes it."
+msgstr "У каждого графика в углу есть кнопка развернуть, а щелчок по его интервалу слева вверху меняет интервал."
 
 msgid "Each drawing is one go; pick the tool again for the next."
 msgstr "Один рисунок за раз; для следующего выберите инструмент снова."
@@ -5299,6 +5317,9 @@ msgstr "Квартал"
 msgid "Quarterly"
 msgstr "Квартальный"
 
+msgid "Quicker chart controls"
+msgstr "Удобнее управлять графиком"
+
 msgid "Quieter when markets are shut"
 msgstr "Тише, когда рынки закрыты"
 
@@ -6260,6 +6281,9 @@ msgstr ""
 
 msgid "Shri Ram Navami"
 msgstr ""
+
+msgid "Shrinking the layout hides the extra charts instead of losing them, and growing it brings them back. New charts start as a copy of the active one or blank, as you choose."
+msgstr "При уменьшении раскладки лишние графики скрываются, а не теряются, и при увеличении возвращаются. Новые графики начинаются копией активного или пустыми, как выберете."
 
 msgid "Shuffle the order"
 msgstr "Перемешать порядок"
@@ -7613,6 +7637,9 @@ msgstr "Ждёт продажи"
 msgid "Waiting to sell. Click a row here to sell at that price."
 msgstr "Ждёт продажи. Щёлкните по строке здесь, чтобы продать по этой цене."
 
+msgid "Walk the watchlist, the screener and every menu with ↑ ↓, open a symbol with Enter, and take one off the watchlist with Delete."
+msgstr "Ходите по списку, скринеру и любому меню клавишами ↑ ↓, открывайте символ клавишей Enter и убирайте его из списка клавишей Delete."
+
 msgid "Walk-forward"
 msgstr "Walk-forward"
 
@@ -7682,6 +7709,9 @@ msgstr "Взвешивание"
 
 msgid "What do you trade?"
 msgstr "Чем вы торгуете?"
+
+msgid "What fired opens its chart"
+msgstr "Сработавшее оповещение открывает свой график"
 
 msgid "What was here is saved in the backups folder."
 msgstr "Прежние данные сохранены в папке резервных копий."

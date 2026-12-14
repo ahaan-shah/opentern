@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.23 (2026-12-14)
+
+Alerts on any interval, alerts that open their chart, grids that keep their charts, arrow keys in every list and menu, and a long list of fixes from issues and pull requests.
 
 ### New
 - **Alerts on any interval, or several.** An alert on an indicator or a script picks its intervals in the alert dialog, beside Expires, instead of taking the chart's: tick one or more, and each becomes an alert of its own. The Alerts list and what fired say which interval it was. Python scripts still use the chart's interval, since only the chart runs them. An indicator's alert now looks like a price alert too: Value is either the price or a number, picked in the Value box. Thanks to the author of pull request #101.

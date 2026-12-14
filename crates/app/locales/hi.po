@@ -198,6 +198,9 @@ msgstr "ज़्यादा साफ़ और शांत रूप"
 msgid "A small helper keeps checking your alerts and notifies you. It stops when you open Opentern again, or when no alert is left."
 msgstr "एक छोटा सहायक आपके अलर्ट जाँचता रहता है और सूचना देता है। Opentern दोबारा खोलने पर या कोई अलर्ट न बचने पर यह रुक जाता है।"
 
+msgid "A smaller grid keeps its charts"
+msgstr "छोटा ग्रिड अपने चार्ट रखता है"
+
 msgid "A special session"
 msgstr "विशेष सत्र"
 
@@ -429,6 +432,9 @@ msgstr "अलर्ट"
 msgid "Alerts in this file send to {0}."
 msgstr "इस फ़ाइल के अलर्ट {0} पर भेजे जाते हैं।"
 
+msgid "Alerts on any interval"
+msgstr "किसी भी अंतराल पर अलर्ट"
+
 msgid "Alerts on moves and watchlists"
 msgstr "चाल और वॉचलिस्ट पर अलर्ट"
 
@@ -523,6 +529,9 @@ msgstr "आर्थिक कैलेंडर"
 
 msgid "An empty list"
 msgstr "खाली सूची"
+
+msgid "An indicator's or a script's alert picks its intervals in the alert dialog, one or several, instead of taking the chart's."
+msgstr "किसी इंडिकेटर या स्क्रिप्ट का अलर्ट अब चार्ट का अंतराल लेने के बजाय, अलर्ट डायलॉग में अपने अंतराल खुद चुनता है, एक या कई।"
 
 msgid "An indicator's ⋯ menu has Move to: the pane above or below, a new pane, or the main chart."
 msgstr "इंडिकेटर के ⋯ मेन्यू में यहाँ ले जाएँ है: ऊपर या नीचे वाला पेन, नया पेन, या मुख्य चार्ट।"
@@ -631,6 +640,9 @@ msgstr "अरून अप"
 
 msgid "Arrow"
 msgstr "तीर"
+
+msgid "Arrow keys in lists and menus"
+msgstr "सूचियों और मेन्यू में ऐरो कीज़"
 
 msgid "Arrow mark down"
 msgstr "नीचे तीर चिह्न"
@@ -1437,6 +1449,9 @@ msgstr "जहाँ से शुरू करना हो उस बार �
 
 msgid "Click a row's left edge to flag a symbol in one of seven colours. Each colour is a list of its own."
 msgstr "किसी पंक्ति के बाएँ किनारे पर क्लिक करके सिंबल पर सात में से एक रंग का झंडा लगाएँ। हर रंग अपनी एक सूची है।"
+
+msgid "Click an alert's card or its line in the history, and its chart opens in a new workspace, so the charts you're working on stay as they are."
+msgstr "किसी अलर्ट के कार्ड या इतिहास में उसकी लाइन पर क्लिक करें, उसका चार्ट नए वर्कस्पेस में खुलता है, ताकि जिन चार्ट पर आप काम कर रहे हैं वे वैसे ही रहें।"
 
 msgid "Click the + by the price scale to add an alert or a horizontal line at that price."
 msgstr "उस कीमत पर अलर्ट या क्षैतिज रेखा जोड़ने के लिए प्राइस स्केल के पास + पर क्लिक करें।"
@@ -2260,6 +2275,9 @@ msgstr ""
 
 msgid "EXT"
 msgstr ""
+
+msgid "Each chart has a maximize button in its corner, and clicking its interval in the top left changes it."
+msgstr "हर चार्ट के कोने में अधिकतम करने का बटन है, और ऊपर बाईं ओर उसके अंतराल पर क्लिक करने से वह बदलता है।"
 
 msgid "Each drawing is one go; pick the tool again for the next."
 msgstr "हर ड्रॉइंग एक बार में; अगली के लिए टूल फिर चुनें।"
@@ -5299,6 +5317,9 @@ msgstr "तिमाही"
 msgid "Quarterly"
 msgstr "त्रैमासिक"
 
+msgid "Quicker chart controls"
+msgstr "चार्ट के तेज़ कंट्रोल"
+
 msgid "Quieter when markets are shut"
 msgstr "बाज़ार बंद होने पर शांत"
 
@@ -6260,6 +6281,9 @@ msgstr "श्री महावीर जयंती"
 
 msgid "Shri Ram Navami"
 msgstr "श्री राम नवमी"
+
+msgid "Shrinking the layout hides the extra charts instead of losing them, and growing it brings them back. New charts start as a copy of the active one or blank, as you choose."
+msgstr "लेआउट छोटा करने पर बाकी चार्ट खोते नहीं, छिप जाते हैं, और बड़ा करने पर वापस आ जाते हैं। नए चार्ट आपकी पसंद से सक्रिय चार्ट की कॉपी या खाली शुरू होते हैं।"
 
 msgid "Shuffle the order"
 msgstr "क्रम मिलाएँ"
@@ -7613,6 +7637,9 @@ msgstr "बेचने का इंतज़ार"
 msgid "Waiting to sell. Click a row here to sell at that price."
 msgstr "बेचने का इंतज़ार। उस भाव पर बेचने के लिए यहाँ किसी पंक्ति पर क्लिक करें।"
 
+msgid "Walk the watchlist, the screener and every menu with ↑ ↓, open a symbol with Enter, and take one off the watchlist with Delete."
+msgstr "वॉचलिस्ट, स्क्रीनर और हर मेन्यू में ↑ ↓ से चलें, Enter से सिंबल खोलें, और Delete से उसे वॉचलिस्ट से हटाएँ।"
+
 msgid "Walk-forward"
 msgstr "वॉक-फ़ॉरवर्ड"
 
@@ -7682,6 +7709,9 @@ msgstr "भार विधि"
 
 msgid "What do you trade?"
 msgstr "आप क्या ट्रेड करते हैं?"
+
+msgid "What fired opens its chart"
+msgstr "जो अलर्ट बजा, उसका चार्ट खुलता है"
 
 msgid "What was here is saved in the backups folder."
 msgstr "पहले जो था वह बैकअप फ़ोल्डर में सहेजा है।"
