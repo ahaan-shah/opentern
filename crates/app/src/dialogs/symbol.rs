@@ -384,8 +384,16 @@ impl SymbolSearch {
             } else if let Some(c) = egui::TextEdit::load_state(ui.ctx(), r.id).and_then(|s| s.cursor.char_range()) {
                 self.cursor = c.primary.index.0;
             }
-            // Typing always goes to the search field.
-            if !r.has_focus() {
+            // Typing always goes to the search field on a computer. A phone
+            // opens its keyboard only when the field is tapped, and closes it
+            // when something else is tapped.
+            if cfg!(target_os = "android") {
+                if !self.focused {
+                    self.focused = true;
+                } else if r.has_focus() && ui.input(|i| i.pointer.any_click()) && !ui.rect_contains_pointer(r.rect) {
+                    r.surrender_focus();
+                }
+            } else if !r.has_focus() {
                 r.request_focus();
                 if !self.focused {
                     // Put the cursor after what was typed to open the dialog.
@@ -433,6 +441,13 @@ impl SymbolSearch {
             ui.add_space(6.0);
             if let Pick::Compare { mode } = &mut self.purpose {
                 use crate::chart::CompareMode as M;
+                let tip = match mode {
+                    M::Percent => tr("Percent change, on the chart's scale"),
+                    M::Scale => tr("Over the chart, with its own scale"),
+                    M::Pane => tr("In a pane of its own, below"),
+                };
+                // Beside the switch when there's room; under it on a phone.
+                let narrow = ui.available_width() < 560.0;
                 ui.horizontal(|ui| {
                     crate::widgets::segmented(
                         ui,
@@ -444,13 +459,14 @@ impl SymbolSearch {
                             (M::Pane, tr(M::Pane.label())),
                         ],
                     );
-                    let tip = match mode {
-                        M::Percent => tr("Percent change, on the chart's scale"),
-                        M::Scale => tr("Over the chart, with its own scale"),
-                        M::Pane => tr("In a pane of its own, below"),
-                    };
-                    ui.label(egui::RichText::new(tip).font(theme::regular(12.0)).color(t.text3));
+                    if !narrow {
+                        ui.label(egui::RichText::new(tip).font(theme::regular(12.0)).color(t.text3));
+                    }
                 });
+                if narrow {
+                    ui.add_space(2.0);
+                    ui.label(egui::RichText::new(tip).font(theme::regular(12.0)).color(t.text3));
+                }
                 ui.add_space(4.0);
             }
             let tags_h = self.filters_row(ui, t, app);
@@ -699,63 +715,76 @@ impl SymbolSearch {
                             }
                             edge = r.left() - 2.0;
                         }
-                        // Fixed columns, so prices and changes line up down the list.
-                        let tag_font = theme::regular(12.0);
-                        let right = crate::format::elide_to(&p, &right, &tag_font, TAG_W);
-                        let right = p.text(pos2(edge, y), Align2::RIGHT_CENTER, right, tag_font, t.text3);
-                        // Price and day change: the feed's when it follows the
-                        // symbol, else fetched for the search.
-                        let change_x = edge - TAG_W - 14.0;
-                        let mut room = right.left() - 14.0;
-                        if let Row::Sym(s, _) = row
-                            && let Some(&(last, prev)) = app.quotes.get(&s.id).or_else(|| self.peek.get(&s.id))
-                            && last.is_finite()
-                            && last > 0.0
-                        {
-                            let nf = theme::regular(12.5);
-                            if prev > 0.0 {
-                                let pct = (last / prev - 1.0) * 100.0;
-                                let c = if pct > 0.0 {
-                                    t.up()
-                                } else if pct < 0.0 {
-                                    t.down()
-                                } else {
-                                    t.text3
-                                };
-                                p.text(
-                                    pos2(change_x, y),
+                        // Fixed columns, so prices and changes line up down the
+                        // list. A phone is too narrow for them: there the
+                        // ticker and the description take the row.
+                        let narrow = rect.width() < 470.0;
+                        let mut room = edge - 8.0;
+                        if !narrow {
+                            // Fixed columns, so prices and changes line up down the
+                            // list.
+                            let tag_font = theme::regular(12.0);
+                            let right = crate::format::elide_to(&p, &right, &tag_font, TAG_W);
+                            let right = p.text(pos2(edge, y), Align2::RIGHT_CENTER, right, tag_font, t.text3);
+                            // Price and day change: the feed's when it follows the
+                            // symbol, else fetched for the search.
+                            let change_x = edge - TAG_W - 14.0;
+                            room = right.left() - 14.0;
+                            if let Row::Sym(s, _) = row
+                                && let Some(&(last, prev)) = app.quotes.get(&s.id).or_else(|| self.peek.get(&s.id))
+                                && last.is_finite()
+                                && last > 0.0
+                            {
+                                let nf = theme::regular(12.5);
+                                if prev > 0.0 {
+                                    let pct = (last / prev - 1.0) * 100.0;
+                                    let c = if pct > 0.0 {
+                                        t.up()
+                                    } else if pct < 0.0 {
+                                        t.down()
+                                    } else {
+                                        t.text3
+                                    };
+                                    p.text(
+                                        pos2(change_x, y),
+                                        Align2::RIGHT_CENTER,
+                                        crate::format::signed_pct(pct),
+                                        nf.clone(),
+                                        c,
+                                    );
+                                }
+                                let d = s.precision_at(last).max(if last < 1.0 { 4 } else { 2 });
+                                let pr = p.text(
+                                    pos2(change_x - CHANGE_W, y),
                                     Align2::RIGHT_CENTER,
-                                    crate::format::signed_pct(pct),
-                                    nf.clone(),
-                                    c,
+                                    crate::format::grouped(last, d),
+                                    nf,
+                                    t.text,
                                 );
+                                room = pr.left() - 16.0;
                             }
-                            let d = s.precision_at(last).max(if last < 1.0 { 4 } else { 2 });
-                            let pr = p.text(
-                                pos2(change_x - CHANGE_W, y),
-                                Align2::RIGHT_CENTER,
-                                crate::format::grouped(last, d),
-                                nf,
-                                t.text,
-                            );
-                            room = pr.left() - 16.0;
                         }
                         // Each column elided to its own room, so nothing overlaps.
                         let (tf, df) = (theme::semibold(13.5), theme::regular(13.0));
                         let formula_row = matches!(row, Row::Formula(_));
+                        let tick_w = p.layout_no_wrap(ticker.clone(), tf.clone(), t.text).size().x;
                         let desc_x = if formula_row {
-                            let w = p.layout_no_wrap(ticker.clone(), tf.clone(), t.text).size().x;
-                            (rect.left() + 40.0 + w + 16.0).min(room - 60.0)
+                            (rect.left() + 40.0 + tick_w + 16.0).min(room - 60.0)
+                        } else if narrow {
+                            (rect.left() + 40.0 + tick_w.min(130.0) + 14.0).min(room - 40.0)
                         } else {
                             rect.left() + 170.0
-                        };
+                        }
+                        .max(rect.left() + 64.0);
                         let tick = crate::format::elide_to(&p, &ticker, &tf, desc_x - rect.left() - 48.0);
                         let hl = if formula_row { "" } else { words.as_str() };
                         let g = ui.fonts_mut(|f| f.layout_job(marked(&tick, hl, tf.clone(), t.text, t.accent)));
                         p.galley(pos2(rect.left() + 40.0, y - g.size().y / 2.0), g, t.text);
-                        let desc = crate::format::elide_to(&p, &desc, &df, room - desc_x);
-                        let g = ui.fonts_mut(|f| f.layout_job(marked(&desc, hl, df.clone(), t.text2, t.accent)));
-                        p.galley(pos2(desc_x, y - g.size().y / 2.0), g, t.text2);
+                        if room - desc_x > 24.0 {
+                            let desc = crate::format::elide_to(&p, &desc, &df, room - desc_x);
+                            let g = ui.fonts_mut(|f| f.layout_job(marked(&desc, hl, df.clone(), t.text2, t.accent)));
+                            p.galley(pos2(desc_x, y - g.size().y / 2.0), g, t.text2);
+                        }
                         // Only arrow keys bring the selection into view, so
                         // the wheel and the scrollbar scroll freely.
                         if i == self.selected && (up || down) {

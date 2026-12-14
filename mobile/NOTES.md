@@ -91,10 +91,13 @@ every frame. Use `ui.ctx().content_rect()` instead.
 `mobile/opentern-android/src/touch.rs` (Android only, called from
 `App::raw_input_hook` and `App::logic` behind `cfg(target_os = "android")`):
 
-- A finger held 0.45 s within 12 px is sent to egui as a right click, so
+- A finger held 0.45 s within 30 points is sent to egui as a right click, so
   `secondary_clicked()` menus open. The pending primary press is released
   far off screen first, so the tap doesn't also click the row and the real
-  release can't land on the menu.
+  release can't land on the menu. The menu opens where the finger is now.
+- Symbol search doesn't grab focus on Android: the keyboard opens on a tap
+  of the field and closes on a tap elsewhere; the manifest resizes the
+  window for the keyboard (`windowSoftInputMode="adjustResize"`).
 - Android's back key arrives as `Key::BrowserBack` (winit maps keycode 4);
   winit marks it handled, so the system no longer finishes the activity.
   Back closes a popup, then a dialog (with `cancel`), then Settings, then

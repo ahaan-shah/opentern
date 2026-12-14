@@ -22,6 +22,7 @@
             android:name="android.app.NativeActivity"
             android:exported="true"
             android:screenOrientation="fullSensor"
+            android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|keyboardHidden|keyboard|navigation|screenSize|smallestScreenSize|screenLayout|uiMode|density">
             <meta-data
                 android:name="android.app.lib_name"

@@ -16,8 +16,10 @@
 - **Up/down colours sit with the candle colours.** Settings → Chart and a chart's Settings (Symbol tab) show the choice right under Color bars based on previous close, and Body, Borders and Wick switch with it as you pick. Colours you set by hand for each way are kept. Thanks to the author of pull request #94.
 
 ### Fixed
-- **A long press is a right click.** Holding a finger on the chart, a drawing or a list opens the menu the right mouse button opens on a computer; a drag or a second finger cancels it.
+- **A long press is a right click.** Holding a finger on the chart, a drawing or a list opens the menu the right mouse button opens on a computer; a drag or a second finger cancels it. The finger may wander 30 points while it rests (a shaking hand is not a drag), and the menu opens where it is.
 - **Rows keep their buttons up after a tap.** A watchlist row's flag and remove buttons and an alert's pause, edit and delete no longer need a mouse hovering the row.
+- **Symbol search fits a phone.** In portrait its rows drop the price, change and exchange columns, which never fitted, and the comparison switch puts its tip underneath; nothing is cut off at either edge any more.
+- **A phone's keyboard waits to be asked.** The symbol search no longer opens it by itself: tap the field to type, and tap anywhere else to close it. The window shrinks to the keyboard, so the list stays in view.
 - **The back button closes what's open.** On Android it closes a menu first, then a dialog (cancelling a settings preview), then Settings or the market overview, and only then leaves the app.
 - **Dialogs fit small screens.** No dialog is wider than the window any more, and its scrolling body leaves room for the title and the buttons, so an indicator's settings, chart settings and the rest stay whole on a phone or a small window. Chart settings puts its tabs in a row when the dialog is narrow.
 - **A legend's buttons open on a tap, not only on a hover.** On a touch screen, tapping an indicator's or a compared symbol's legend row keeps its buttons up for a few seconds, long enough to pick one; a mouse still shows them on hover.

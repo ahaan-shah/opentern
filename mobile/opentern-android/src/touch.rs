@@ -10,12 +10,16 @@ use egui::{Event, PointerButton, Pos2, TouchPhase};
 /// How long a finger must rest before it counts as a right click.
 const HOLD: f64 = 0.45;
 /// How far it may wander meanwhile: past this it's a drag or a pinch.
-const SLOP: f32 = 12.0;
+/// Fingers shake, so this is generous (points, not pixels).
+const SLOP: f32 = 30.0;
 
 #[derive(Clone, Copy)]
 struct Hold {
-    /// Fingers on the screen; more than one is a pinch, never a long press.
-    touches: u8,
+    down: bool,
+    /// A drag or a second finger: this gesture is never a long press.
+    cancelled: bool,
+    /// Where the finger came down, for the slop; `pos` follows it.
+    start: Pos2,
     pos: Pos2,
     since: f64,
     fired: bool,
@@ -24,17 +28,13 @@ struct Hold {
 impl Default for Hold {
     fn default() -> Self {
         Self {
-            touches: 0,
+            down: false,
+            cancelled: false,
+            start: Pos2::ZERO,
             pos: Pos2::ZERO,
             since: 0.0,
             fired: false,
         }
-    }
-}
-
-impl Hold {
-    fn down(&self) -> bool {
-        self.touches == 1
     }
 }
 
@@ -48,28 +48,32 @@ pub fn before_pass(ctx: &egui::Context, raw: &mut egui::RawInput) {
     for e in &raw.events {
         if let Event::Touch { phase, pos, .. } = e {
             match phase {
+                TouchPhase::Start if h.down => h.cancelled = true,
                 TouchPhase::Start => {
-                    h.touches = h.touches.saturating_add(1);
-                    if h.touches == 1 {
+                    h = Hold {
+                        down: true,
+                        cancelled: false,
+                        start: *pos,
+                        pos: *pos,
+                        since: now,
+                        fired: false,
+                    };
+                }
+                TouchPhase::Move if h.down => {
+                    if pos.distance(h.start) > SLOP {
+                        h.cancelled = true;
+                    } else {
+                        // Follow the finger: the menu opens where it is now.
                         h.pos = *pos;
-                        h.since = now;
-                        h.fired = false;
                     }
                 }
-                TouchPhase::Move => {
-                    if h.down() && pos.distance(h.pos) > SLOP {
-                        // A drag: it must not turn into a right click later.
-                        h.touches = 0;
-                    }
-                }
-                TouchPhase::End | TouchPhase::Cancel => {
-                    h.touches = h.touches.saturating_sub(1);
-                }
+                TouchPhase::End | TouchPhase::Cancel => h.down = false,
+                TouchPhase::Move => {}
             }
         }
     }
 
-    if h.down() && !h.fired && now - h.since >= HOLD {
+    if h.down && !h.cancelled && !h.fired && now - h.since >= HOLD {
         h.fired = true;
         // The press is cancelled far away, so the tap that started this
         // doesn't also click what's under the finger, and the real release
@@ -94,7 +98,7 @@ pub fn before_pass(ctx: &egui::Context, raw: &mut egui::RawInput) {
             modifiers: Default::default(),
         });
     }
-    if h.down() {
+    if h.down && !h.cancelled && !h.fired {
         // Keep frames coming while a finger rests, so the timer can fire.
         ctx.request_repaint_after(std::time::Duration::from_millis(40));
     }
