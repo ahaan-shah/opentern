@@ -566,6 +566,28 @@ pub fn preview_family(name: &str) -> FontFamily {
     FontFamily::Name(format!("preview:{name}").into())
 }
 
+/// How far, in em, glyphs of face `index` of `font` move down to sit on the
+/// baseline of `main` when the two share a line. egui centres each font's
+/// own line box (ascent, descent, line gap) on the line and draws from that
+/// box's top, so two fonts meet on one baseline only when their
+/// `ascent - line height / 2` agree. The metrics are skrifa's, as egui reads
+/// them. 0 for a font that can't be read.
+pub(crate) fn baseline_shift(font: &[u8], index: u32, main: &[u8]) -> f32 {
+    use skrifa::MetadataProvider;
+    let centred = |bytes: &[u8], index: u32| {
+        let m = skrifa::FontRef::from_index(bytes, index).ok()?.metrics(
+            skrifa::instance::Size::unscaled(),
+            skrifa::instance::LocationRef::default(),
+        );
+        let height = m.ascent - m.descent + m.leading;
+        Some((m.ascent - height / 2.0) / f32::from(m.units_per_em))
+    };
+    match (centred(main, 0), centred(font, index)) {
+        (Some(main), Some(font)) => main - font,
+        _ => 0.0,
+    }
+}
+
 /// Loads `font_name` as the interface font (plus small previews of every
 /// font for the Settings picker). Safe to call again to switch fonts live.
 pub fn install_fonts(ctx: &egui::Context, font_name: &str) {
@@ -607,33 +629,36 @@ pub fn install_fonts(ctx: &egui::Context, font_name: &str) {
     if crate::i18n::current() == crate::i18n::Lang::Chinese {
         scripts.swap(2, 3);
     }
+    // Each on the interface font's baseline (`baseline_shift`): Noto Sans
+    // SC and JP sat 0.07 em low beside Inter, Devanagari 0.12 em high.
     for (name, regular, medium) in scripts {
-        // Noto Sans Devanagari leaves room above for its marks, which puts
-        // the letters high beside Latin.
-        let y_offset_factor = if name == "devanagari" { 0.1 } else { 0.0 };
-        let mut add = |key: String, bytes: &'static [u8]| {
+        let mut add = |key: String, bytes: &'static [u8], main: &[u8]| {
             let tweak = egui::FontTweak {
-                y_offset_factor,
+                y_offset_factor: baseline_shift(bytes, 0, main),
                 ..Default::default()
             };
             fonts
                 .font_data
                 .insert(key, FontData::from_static(bytes).tweak(tweak).into());
         };
-        add(name.to_string(), regular);
-        add(format!("{name}-medium"), medium);
+        add(name.to_string(), regular, f.regular);
+        add(format!("{name}-medium"), medium, f.medium);
     }
 
     // The computer's own fonts, last, for what nothing bundled draws
     // (sysfonts.rs; none until they've been found).
     let system: Vec<String> = crate::sysfonts::faces().iter().map(|f| f.key.clone()).collect();
+    let main = f.regular;
     for f in crate::sysfonts::faces() {
         fonts.font_data.insert(
             f.key.clone(),
             std::sync::Arc::new(FontData {
                 font: std::borrow::Cow::Borrowed(f.bytes),
                 index: f.index,
-                tweak: Default::default(),
+                tweak: egui::FontTweak {
+                    y_offset_factor: baseline_shift(f.bytes, f.index, main),
+                    ..Default::default()
+                },
             }),
         );
     }
@@ -681,8 +706,19 @@ pub fn install_fonts(ctx: &egui::Context, font_name: &str) {
         v.extend(system.iter().cloned());
     }
     // Phosphor icons as a fallback in every family so icons mix into text.
-    let phosphor = egui_phosphor::Variant::Regular.font_bytes();
-    add(&mut fonts, "phosphor", phosphor);
+    // Drawn unhinted: the font has no hinting of its own, and the automatic
+    // one snapped icons about a pixel above the text beside them.
+    let unhinted = |bytes: &'static [u8]| {
+        let tweak = egui::FontTweak {
+            hinting: Some(false),
+            ..Default::default()
+        };
+        std::sync::Arc::new(FontData::from_static(bytes).tweak(tweak))
+    };
+    fonts.font_data.insert(
+        "phosphor".into(),
+        unhinted(egui_phosphor::Variant::Regular.font_bytes()),
+    );
     for fam in ["medium", "semibold", "display"] {
         if let Some(v) = fonts.families.get_mut(&FontFamily::Name(fam.into())) {
             v.insert(1, "phosphor".into());
@@ -693,7 +729,9 @@ pub fn install_fonts(ctx: &egui::Context, font_name: &str) {
     }
     // Filled icons (a set favourite's star), picked by family: the
     // variants share codepoints, so they can't both be fallbacks.
-    egui_phosphor::add_font_bytes_as_family(&mut fonts, FILLED, egui_phosphor::Variant::Fill.font_bytes());
+    let fill = egui_phosphor::Variant::Fill.font_bytes();
+    egui_phosphor::add_font_bytes_as_family(&mut fonts, FILLED, fill);
+    fonts.font_data.insert(FILLED.into(), unhinted(fill));
     ctx.set_fonts(fonts);
 }
 
@@ -969,5 +1007,38 @@ pub(crate) fn brand(c: Color32) -> Color32 {
         Color32::from_rgba_premultiplied(c.r(), c.b(), c.g(), c.a())
     } else {
         c
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::baseline_shift;
+
+    const INTER: &[u8] = include_bytes!("../assets/fonts/Inter-Regular.ttf");
+
+    /// Each bundled script's font moves onto Inter's baseline by its own
+    /// metrics: Noto Sans SC and JP (ascent 1160, descent -288 over 1000)
+    /// sat 0.072 em below Inter (1984, -494 over 2048); Noto Sans
+    /// Devanagari (896, -408) 0.12 em above; the Cyrillic is Inter's own.
+    #[test]
+    fn fallback_fonts_sit_on_the_interface_fonts_baseline() {
+        let shift = |bytes: &[u8]| baseline_shift(bytes, 0, INTER);
+        let near = |got: f32, want: f32| assert!((got - want).abs() < 1e-3, "{got} not {want}");
+        assert_eq!(shift(INTER), 0.0);
+        near(
+            shift(include_bytes!("../assets/fonts/i18n/chinese-Regular.ttf")),
+            -0.0722,
+        );
+        near(
+            shift(include_bytes!("../assets/fonts/i18n/japanese-Medium.ttf")),
+            -0.0722,
+        );
+        near(
+            shift(include_bytes!("../assets/fonts/i18n/devanagari-Regular.ttf")),
+            0.1198,
+        );
+        near(shift(include_bytes!("../assets/fonts/i18n/cyrillic-Regular.ttf")), 0.0);
+        // A font that can't be read stays where it is.
+        assert_eq!(baseline_shift(b"not a font", 0, INTER), 0.0);
     }
 }
