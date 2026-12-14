@@ -920,6 +920,8 @@ fn position_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, d: &mut Drawi
                         .response
                         .on_hover_text(tr("The quantity rounds down to it; 0 for any."));
                     });
+                    let tool = d.tool;
+                    row(ui, tr("Background"), &mut |ui| background_slider(ui, t, tool, style));
                     w::checkbox(ui, &mut style.stats, tr("Always show stats"));
                     if let Some(y) = divider {
                         ui.painter()
@@ -1118,6 +1120,24 @@ fn templates_menu(ui: &mut egui::Ui, t: &theme::Theme, names: &[String], pick: &
     }
 }
 
+/// A drawing's background (issue #109): its opacity, 0 for none. A
+/// pitchfork's old switch follows it (off at 0).
+fn background_slider(ui: &mut egui::Ui, t: &theme::Theme, tool: Tool, style: &mut DrawStyle) {
+    let usual = crate::chart::draw::usual_shade(tool);
+    let mut pct = if tool == Tool::Pitchfork && !style.background {
+        0
+    } else {
+        style.shade.unwrap_or(usual) as i32
+    };
+    if w::slider(ui, t, &mut pct, 0..=100, "%").changed() {
+        let pct = pct.clamp(0, 100) as u8;
+        style.shade = (pct != usual).then_some(pct);
+        if tool == Tool::Pitchfork {
+            style.background = pct > 0;
+        }
+    }
+}
+
 /// The levels under the bar: each one on or off, its value and colour,
 /// remove it; add a level by its value; back to the standard ones. A
 /// pitchfork's has its background switch too.
@@ -1126,7 +1146,6 @@ fn fib_levels_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, tool: Tool,
     let standard = style.standard_levels(tool);
     // Time zones count bars: whole numbers.
     let (step, decimals) = if tool == Tool::FibTimeZone { (1.0, 0) } else { (0.01, 3) };
-    let mut background = style.background;
     let before = levels.clone();
     let new_key = egui::Id::new("fib-level-new");
     let mut typed: String = ctx.data(|m| m.get_temp(new_key)).unwrap_or_default();
@@ -1192,9 +1211,13 @@ fn fib_levels_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, tool: Tool,
                             typed.clear();
                         }
                     });
-                    if tool == Tool::Pitchfork {
+                    if matches!(tool, Tool::Pitchfork | Tool::FibRetracement | Tool::FibExtension) {
                         ui.add_space(2.0);
-                        w::checkbox(ui, &mut background, tr("Background"));
+                        ui.horizontal(|ui| {
+                            ui.label(egui::RichText::new(tr("Background")).color(t.text2));
+                            ui.add_space(4.0);
+                            background_slider(ui, t, tool, style);
+                        });
                     }
                     ui.add_space(2.0);
                     if w::text_link(ui, t, tr("Reset levels")).clicked() {
@@ -1203,7 +1226,6 @@ fn fib_levels_panel(ctx: &egui::Context, t: &theme::Theme, at: Pos2, tool: Tool,
                 });
         });
     ctx.data_mut(|m| m.insert_temp(new_key, typed));
-    style.background = background;
     if levels != before {
         // The standard set is stored as none, so it follows the defaults.
         style.levels = (levels != standard || DrawStyle::keeps_levels(tool)).then_some(levels);
@@ -1757,7 +1779,7 @@ mod tests {
     }
 
     /// A pitchfork's bar picks its style; its Levels panel turns levels on
-    /// and its bands' shading.
+    /// and sets its bands' opacity.
     #[test]
     fn pitchfork_style_and_levels_from_its_bar() {
         use crate::chart::draw::Fork;
@@ -1788,11 +1810,44 @@ mod tests {
             .map(|(_, r, _)| r.center())
             .expect("the Levels button");
         d.click(levels);
-        // Shaded from the start, as TradingView's.
+        // Shaded from the start, as TradingView's; 0% turns it off.
         assert!(style(&d, id).background);
-        let bg = d.text_rect(tr("Background")).expect("the Background switch").center();
-        d.click(bg);
+        let pct = d.text_rect("18%").expect("the opacity");
+        let w = d.ctx.global_style().spacing.slider_width;
+        let handle = egui::pos2(pct.left() - 6.0 - w + 0.18 * w + 4.0, pct.center().y);
+        d.drag(handle, handle - egui::vec2(w, 0.0));
         assert!(!style(&d, id).background);
+    }
+
+    /// Issue #109: a Fib's Levels panel sets its background's opacity;
+    /// 0 paints no bands.
+    #[test]
+    fn a_fibs_background_turns_off() {
+        let mut d = Driver::new("drawing-fib-background");
+        d.pick(Tool::FibRetracement);
+        d.click(d.at(0.3, 0.3));
+        d.click(d.at(0.6, 0.7));
+        d.key(Key::Escape, Modifiers::NONE);
+        let id = d.app.chart.drawings.last().unwrap().id;
+        d.app.chart_ui.draw.selected = Some(id);
+        d.frame(vec![]);
+        let levels = d
+            .labelled_rects()
+            .into_iter()
+            .find(|(s, _, _)| s == ph::LIST_NUMBERS)
+            .map(|(_, r, _)| r.center())
+            .expect("the Levels button");
+        d.click(levels);
+        assert_eq!(style(&d, id).shade, None, "shaded from the start");
+        assert!(d.text_rect(tr("Background")).is_some());
+        // The slider sits left of its value: dragged past its left end.
+        let pct = d.text_rect("12%").expect("the opacity");
+        let w = d.ctx.global_style().spacing.slider_width;
+        let handle = egui::pos2(pct.left() - 6.0 - w + 0.12 * w + 4.0, pct.center().y);
+        d.drag(handle, handle - egui::vec2(w, 0.0));
+        assert_eq!(style(&d, id).shade, Some(0));
+        assert_eq!(style(&d, id).shade(Tool::FibRetracement), 0.0);
+        assert_eq!(d.app.panics, 0);
     }
 
     /// Issue #25: a horizontal line's price typed into its bar; a trend

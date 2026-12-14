@@ -2166,6 +2166,16 @@ impl App {
         let defs = self.indices.defs.clone();
         let mut pick = None;
         let mut compare = false;
+        // ↑ ↓ walk the indices, Enter opens one.
+        let claim = crate::listnav::Claim::default();
+        let (mut keys, nav) =
+            crate::listnav::List::<String>::begin(ui, Id::new("indices-keys"), ui.available_rect_before_wrap(), claim);
+        if let Some(tk) = nav.enter.as_ref()
+            && let Some(d) = defs.iter().find(|d| &d.ticker == tk)
+            && (self.indices.compare || self.indices.map || self.indices.open.as_deref() != Some(tk))
+        {
+            pick = Some(d.clone());
+        }
         egui::ScrollArea::vertical()
             .id_salt("indices-list")
             .auto_shrink([false, false])
@@ -2233,6 +2243,7 @@ impl App {
                         !self.indices.compare && !self.indices.map && self.indices.open.as_deref() == Some(&d.ticker);
                     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 56.0), Sense::click());
                     card(ui, t, r, on, crate::motion::hover(&resp));
+                    keys.row(ui, t, d.ticker.clone(), r, on);
                     let now = self.index_now(d);
                     let p = ui.painter();
                     let name = crate::format::elide_to(p, &d.name, &theme::semibold(13.0), r.width() - 24.0);
@@ -2272,6 +2283,7 @@ impl App {
                         pick = Some(d.clone());
                     }
                 }
+                keys.end(ui);
             });
         if compare {
             self.indices.compare = true;
@@ -3147,16 +3159,25 @@ fn metric_table(
         }
         ui.painter()
             .hline(head.x_range(), head.bottom(), Stroke::new(1.0, t.border));
+        let all: Vec<(&TRow, bool)> = pinned
+            .map(|p| (p, true))
+            .into_iter()
+            .chain(order.iter().map(|r| (*r, false)))
+            .collect();
+        // ↑ ↓ walk the rows that open something, Enter opens one.
+        let claim = crate::listnav::Claim::default();
+        let (mut keys, nav) =
+            crate::listnav::List::<String>::begin(ui, Id::new((salt, "keys")), ui.available_rect_before_wrap(), claim);
+        if let Some(label) = nav.enter.as_ref()
+            && let Some((row, _)) = all.iter().find(|(r, _)| &r.label == label)
+        {
+            click = row.click.clone();
+        }
         egui::ScrollArea::vertical()
             .id_salt((salt, "v"))
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
-                let all: Vec<(&TRow, bool)> = pinned
-                    .map(|p| (p, true))
-                    .into_iter()
-                    .chain(order.iter().map(|r| (*r, false)))
-                    .collect();
                 for (row, pin) in all {
                     let sense = if row.click.is_some() {
                         Sense::click()
@@ -3164,6 +3185,9 @@ fn metric_table(
                         Sense::hover()
                     };
                     let (r, resp) = ui.allocate_exact_size(vec2(total, row_h), sense);
+                    if matches!(row.click, Some(Click::Symbol(_) | Click::Index(_))) {
+                        keys.row(ui, t, row.label.clone(), r, false);
+                    }
                     // Not `hovered()`: the tick box takes the hover.
                     let hovered = !pin && ui.rect_contains_pointer(r);
                     let hover = crate::motion::hover_if(&resp, hovered);
@@ -3350,6 +3374,7 @@ fn metric_table(
                         click = row.click.clone();
                     }
                 }
+                keys.end(ui);
             });
     });
     click

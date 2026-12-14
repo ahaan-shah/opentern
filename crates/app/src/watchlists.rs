@@ -161,6 +161,17 @@ enum Act {
     AddToSection(usize),
     /// Flag a symbol, or take its flag off (`None`).
     SetFlag(Symbol, Option<Flag>),
+    /// Ctrl+Z after Delete.
+    Undo(Undo),
+}
+
+/// What Delete did in the list, for Ctrl+Z.
+#[derive(Clone)]
+enum Undo {
+    /// Item `k` of list `id`.
+    Removed(i64, usize, Item),
+    /// A colour's list: the flag taken off.
+    Unflagged(Symbol, Flag),
 }
 
 /// Ids for the bits of edit state the widget keeps between frames.
@@ -1114,6 +1125,50 @@ impl App {
             let r = Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), 30.0));
             (dragging != Some(k) && !ui.clip_rect().expand(90.0).intersects(r)).then(|| ui.allocate_space(r.size()).1)
         };
+        // ↑ ↓ walk the symbols (skipping headers), Enter opens one;
+        // Delete removes, Ctrl+Z puts it back.
+        let claim = crate::listnav::Claim {
+            delete: true,
+            undo: true,
+            ..Default::default()
+        };
+        let (mut keys, nav) =
+            crate::listnav::List::<String>::begin(ui, state_id("keys"), ui.available_rect_before_wrap(), claim);
+        let symbol_at = |id: &str| {
+            list.items.iter().enumerate().find_map(|(k, i)| match i {
+                Item::Symbol(s) if s.id == id => Some((k, s.clone())),
+                _ => None,
+            })
+        };
+        if let Some((_, s)) = nav.enter.as_ref().and_then(|id| symbol_at(id))
+            && s.id != self.chart.symbol.id
+        {
+            acts.push(Act::Pick(s));
+        }
+        if let Some(id) = &nav.delete
+            && let Some((k, s)) = symbol_at(id)
+        {
+            if let Some(next) = keys.neighbor(id) {
+                keys.set_cursor(next);
+            }
+            acts.push(match view {
+                Some(_) => Act::SetFlag(s.clone(), None),
+                None => Act::Remove(k),
+            });
+            let undo = match (view, self.flag_of(&s.id)) {
+                (Some(_), Some(f)) => Some(Undo::Unflagged(s, f)),
+                (Some(_), None) => None,
+                (None, _) => Some(Undo::Removed(list.id, k, Item::Symbol(s))),
+            };
+            ui.data_mut(|d| d.insert_temp(state_id("undo"), undo));
+        }
+        if nav.undo
+            && let Some(u) = ui
+                .data_mut(|d| d.remove_temp::<Option<Undo>>(state_id("undo")))
+                .flatten()
+        {
+            acts.push(Act::Undo(u));
+        }
         egui::ScrollArea::vertical().id_salt("watchlist-rows").show(ui, |ui| {
             // Rows wash a little past their left edge, into the panel's
             // margin, so a row's flag sits inside its highlight.
@@ -1225,17 +1280,19 @@ impl App {
                         if hidden {
                             continue;
                         }
+                        let active = self.chart.symbol.id == s.id;
                         if let Some(r) = skipped(ui, k) {
+                            keys.row(ui, t, s.id.clone(), r.with_min_x(r.left() - ROW_OUT), active);
                             slots.push((k, r));
                             continue;
                         }
                         let (last, chg, col) = price(s);
                         let flag = self.flag_of(&s.id);
                         let stale = self.stale_quote(s, now_ms);
-                        let active = self.chart.symbol.id == s.id;
                         let (rect, resp) =
                             ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click_and_drag());
                         slots.push((k, rect));
+                        keys.row(ui, t, s.id.clone(), rect.with_min_x(rect.left() - ROW_OUT), active);
                         // The pointer, not `hovered()`: the × button on top would
                         // otherwise take the hover, hide itself and flicker.
                         // The wash reaches past the row's left edge, over its flag.
@@ -1427,6 +1484,7 @@ impl App {
                     ui.data_mut(|d| d.insert_temp::<Option<usize>>(drag_id, None));
                 }
             }
+            keys.end(ui);
         });
 
         let released = ui.input(|i| i.pointer.any_released());
@@ -1501,6 +1559,13 @@ impl App {
                     ));
                 }
                 Act::SetFlag(s, f) => self.set_flag(&s, f),
+                Act::Undo(Undo::Unflagged(s, f)) => self.set_flag(&s, Some(f)),
+                Act::Undo(Undo::Removed(id, k, item)) => {
+                    if let Some(l) = self.watchlists.iter_mut().find(|l| l.id == id) {
+                        l.items.insert(k.min(l.items.len()), item);
+                        changed = true;
+                    }
+                }
             }
         }
         ui.data_mut(|d| d.insert_temp(section_edit_id, section_edit));
@@ -2161,6 +2226,64 @@ mod flag_tests {
         assert!(d.app.ws.incoming.is_none());
         let after: Vec<String> = d.app.watchlist().iter().map(|s| s.id.clone()).collect();
         assert_eq!(after, order, "not moved in the list");
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// Issue #106: the watchlist has the keys from the start; ↑ ↓ walk
+    /// its symbols and Enter opens one; Delete removes the row and Ctrl+Z
+    /// puts it back; a click elsewhere lets go of the keys.
+    #[test]
+    fn arrows_walk_the_watchlist() {
+        use egui::{Key, Modifiers};
+        let mut d = Driver::new("watch-keys");
+        d.frame(vec![]);
+        assert!(crate::listnav::has(&d.ctx, state_id("keys")), "no click needed");
+        let list = d.app.watchlist();
+        let r = d.text_rect(list[1].ticker()).expect("the second row");
+        d.click(r.center());
+        assert_eq!(d.app.chart.symbol.id, list[1].id);
+        d.key(Key::ArrowDown, Modifiers::NONE);
+        d.frame(vec![]);
+        assert_eq!(d.app.chart.symbol.id, list[1].id, "the arrows only move");
+        d.key(Key::ArrowDown, Modifiers::NONE);
+        d.key(Key::ArrowUp, Modifiers::NONE);
+        d.key(Key::Enter, Modifiers::NONE);
+        d.frame(vec![]);
+        assert_eq!(d.app.chart.symbol.id, list[2].id, "Enter opens");
+        // Delete, then Ctrl+Z.
+        let n = d.app.watchlist().len();
+        d.key(Key::Delete, Modifiers::NONE);
+        assert_eq!(d.app.watchlist().len(), n - 1);
+        assert!(!d.app.watching(&list[2].id));
+        d.key(Key::Z, Modifiers::COMMAND);
+        assert_eq!(d.app.watchlist(), list, "back where it was");
+        // A click on the chart: the keys are no longer the list's.
+        d.click(d.at(0.5, 0.5));
+        let before = d.app.chart.symbol.id.clone();
+        d.key(Key::ArrowDown, Modifiers::NONE);
+        d.key(Key::Enter, Modifiers::NONE);
+        d.frame(vec![]);
+        assert_eq!(d.app.chart.symbol.id, before);
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// Menus take ↑ ↓ and Enter (issue #106).
+    #[test]
+    fn menus_work_from_the_keyboard() {
+        use egui::{Key, Modifiers};
+        let mut d = Driver::new("watch-menu-keys");
+        d.frame(vec![]);
+        let list = d.app.watchlist();
+        let r = d.text_rect(list[1].ticker()).expect("the second row");
+        d.right_click(r.center());
+        assert!(d.text_rect(tr("Open in new workspace")).is_some());
+        // Open chart, then Open in new workspace.
+        d.key(Key::ArrowDown, Modifiers::NONE);
+        d.key(Key::ArrowDown, Modifiers::NONE);
+        d.key(Key::Enter, Modifiers::NONE);
+        d.frame(vec![]);
+        assert_eq!(d.app.ws.list.len(), 2);
+        assert_eq!(d.app.chart.symbol.id, list[1].id);
         assert_eq!(d.app.panics, 0);
     }
 

@@ -2197,6 +2197,16 @@ impl App {
                 ui.label(RichText::new(body).color(t.text2));
             });
         }
+        // ↑ ↓ walk the chats, Enter opens one.
+        let (mut keys, nav) = crate::listnav::List::<u64>::begin(
+            ui,
+            egui::Id::new("claude-chats-keys"),
+            ui.available_rect_before_wrap(),
+            crate::listnav::Claim::default(),
+        );
+        if nav.enter.is_some() {
+            open = nav.enter;
+        }
         egui::ScrollArea::vertical()
             .id_salt("claude-chats")
             .auto_shrink([false, false])
@@ -2301,6 +2311,7 @@ impl App {
                         pf,
                         t.text2,
                     );
+                    keys.row(ui, t, c.id, r, on);
                     let mut on_tool = false;
                     if tools {
                         for (rect, glyph, what) in [(pen, ph::PENCIL_SIMPLE, 0), (bin, ph::TRASH, 1)] {
@@ -2330,6 +2341,7 @@ impl App {
                         open = Some(c.id);
                     }
                 }
+                keys.end(ui);
             });
         if back {
             self.claude.view = View::Chat;

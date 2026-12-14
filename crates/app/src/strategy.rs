@@ -461,7 +461,7 @@ impl App {
             ReportTab::Performance => performance(ui, t, &run.report, &ctx),
             ReportTab::Trades => trades_analysis(ui, t, &run.report, &ctx),
             ReportTab::Ratios => ratios(ui, t, &run.report, &ctx),
-            ReportTab::List => list_of_trades(ui, t, &run.broker, &ctx),
+            ReportTab::List => jump = list_of_trades(ui, t, &run.broker, &ctx),
             ReportTab::Properties => {
                 let sym = self.chart.symbol.id.clone();
                 let tf = self.chart.tf.label();
@@ -1020,11 +1020,15 @@ fn ratios(ui: &mut Ui, t: &Theme, r: &Report, f: &Fmt) {
     table(ui, t, "ratios", &[tr("Value")], &rows);
 }
 
-fn list_of_trades(ui: &mut Ui, t: &Theme, b: &Broker, f: &Fmt) {
+/// The trades, newest first. A click or ↑ ↓ shows that trade on the
+/// chart: returns its middle bar.
+fn list_of_trades(ui: &mut Ui, t: &Theme, b: &Broker, f: &Fmt) -> Option<usize> {
     if b.trades.is_empty() {
         ui.label(egui::RichText::new(tr("No closed trades yet.")).color(t.text3));
-        return;
+        return None;
     }
+    let mut jump = None;
+    let middle = |idx: usize| b.trades.get(idx).map(|tr| (tr.entry_bar + tr.exit_bar) / 2);
     let cols: [(&str, f32, bool); 10] = [
         (tr("Trade #"), 64.0, false),
         (tr("Type"), 92.0, false),
@@ -1061,15 +1065,33 @@ fn list_of_trades(ui: &mut Ui, t: &Theme, b: &Broker, f: &Fmt) {
         ui.painter()
             .hline(hr.x_range(), hr.bottom(), Stroke::new(1.0, t.border));
         let n = b.trades.len();
+        let (mut keys, nav) = crate::listnav::List::<usize>::begin(
+            ui,
+            egui::Id::new("trades-keys"),
+            ui.available_rect_before_wrap(),
+            crate::listnav::Claim::default(),
+        );
+        if let Some(idx) = nav.moved.or(nav.enter) {
+            jump = middle(idx);
+        }
+        keys.order((0..n).rev().collect());
+        let stride = row_h * 2.0 + ui.spacing().item_spacing.y;
         // Newest first; two lines per trade (exit, then entry).
         egui::ScrollArea::vertical()
             .id_salt("trades-v")
             .auto_shrink([false; 2])
             .show_rows(ui, row_h * 2.0, n, |ui, range| {
+                let start = range.start;
+                let mut first = None;
                 for k in range {
                     let idx = n - 1 - k;
                     let tr = &b.trades[idx];
-                    let (r, resp) = ui.allocate_exact_size(vec2(total, row_h * 2.0), Sense::hover());
+                    let (r, resp) = ui.allocate_exact_size(vec2(total, row_h * 2.0), Sense::click());
+                    first.get_or_insert(r);
+                    keys.row(ui, t, idx, r, false);
+                    if resp.clicked() {
+                        jump = middle(idx);
+                    }
                     let p = ui.painter();
                     p.rect_filled(
                         r,
@@ -1136,8 +1158,13 @@ fn list_of_trades(ui: &mut Ui, t: &Theme, b: &Broker, f: &Fmt) {
                     }
                     p.hline(r.x_range(), r.bottom(), Stroke::new(1.0, t.border.gamma_multiply(0.5)));
                 }
+                if let Some(first) = first {
+                    keys.scroll_rows(ui, start, first, stride);
+                }
+                keys.end(ui);
             });
     });
+    jump
 }
 
 #[allow(clippy::too_many_arguments)]

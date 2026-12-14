@@ -71,17 +71,11 @@ pub struct Editor {
     /// Tried opening the first script once (an empty editor stays empty
     /// after the last tab is closed).
     started: bool,
-    /// The explorer has the keyboard (a row was clicked): arrows move
-    /// `cursor`, Enter opens, F2 renames, Delete deletes, Ctrl C/X/V copy,
-    /// cut and paste scripts.
-    tree_focus: bool,
-    /// The explorer row the keys act on (a script or folder path).
+    /// The explorer row the keys act on (a script or folder path). The
+    /// explorer has the keyboard once a row is clicked (`listnav`).
     cursor: Option<String>,
     /// A script copied (false) or cut (true) for pasting into a folder.
     clip: Option<(String, bool)>,
-    /// The pass the explorer was last drawn in (its keys only count while
-    /// it's on screen).
-    tree_pass: u64,
     /// Completions open under the cursor, for this file (its key).
     pub(crate) complete: Option<(String, crate::complete::Popup)>,
     /// The Pine debugger (the Debug tab).
@@ -112,10 +106,8 @@ impl Default for Editor {
             open_dirs: Default::default(),
             new_dir: String::new(),
             started: false,
-            tree_focus: false,
             cursor: None,
             clip: None,
-            tree_pass: 0,
             complete: None,
             debug: Default::default(),
         }
@@ -123,12 +115,6 @@ impl Default for Editor {
 }
 
 impl Editor {
-    /// Whether the scripts explorer has the keyboard (the app's own
-    /// shortcuts stand down meanwhile).
-    pub fn tree_has_keys(&self, ctx: &egui::Context) -> bool {
-        self.tree_focus && ctx.cumulative_pass_nr().saturating_sub(self.tree_pass) <= 1
-    }
-
     pub fn doc(&self) -> Option<&Doc> {
         self.docs.get(self.active)
     }
@@ -1081,15 +1067,28 @@ impl App {
         use crate::widgets as w;
         let c = code_colors(t);
         let full = ui.max_rect();
-        self.editor.tree_pass = ui.ctx().cumulative_pass_nr();
-        // A press anywhere else gives the keyboard back.
-        if ui.input(|i| i.pointer.any_pressed() && i.pointer.interact_pos().is_some_and(|p| !full.contains(p))) {
-            self.editor.tree_focus = false;
+        // The keys, as in VS Code's: arrows move (Right opens a folder, Left
+        // closes it or goes to its folder), Enter opens, F2 renames, Delete
+        // deletes (asking first), Ctrl C / X / V copy, cut and paste a
+        // script into the folder at the cursor, a letter jumps to the next
+        // name starting with it.
+        let claim = crate::listnav::Claim {
+            letters: true,
+            sideways: true,
+            rename: true,
+            delete: true,
+            clipboard: true,
+            ..Default::default()
+        };
+        let keys_id = Id::new("explorer-keys");
+        // The cursor also moves by paste and by Left to a folder.
+        crate::listnav::put_cursor(ui.ctx(), keys_id, self.editor.cursor.clone());
+        let (mut keys, nav) = crate::listnav::List::<String>::begin(ui, keys_id, full, claim);
+        if let Some(k) = &nav.moved {
+            self.editor.cursor = Some(k.clone());
         }
-        // Rows in the order shown, for the arrow keys: (path, is a folder).
+        // Rows in the order shown: (path, is a folder).
         let mut order: Vec<(String, bool)> = Vec::new();
-        let tree_focus = self.editor.tree_focus;
-        let cursor = self.editor.cursor.clone();
         let head = Rect::from_min_size(full.min, vec2(full.width(), 40.0));
         ui.painter().text(
             pos2(head.left() + 16.0, head.center().y),
@@ -1299,13 +1298,10 @@ impl App {
                                 order.push((path.clone(), true));
                                 let picked = self.editor.new_dir == path;
                                 let resp = dir_row(ui, t, base_name(&path), open, depth + 1, count, picked);
-                                if tree_focus && cursor.as_deref() == Some(path.as_str()) {
-                                    focus_ring(ui, t, resp.rect);
-                                }
+                                keys.row_named(ui, t, path.clone(), pill(resp.rect), false, base_name(&path));
                                 if resp.clicked() {
                                     action = Some((15, path.clone()));
                                     self.editor.cursor = Some(path.clone());
-                                    self.editor.tree_focus = true;
                                 }
                                 if resp.double_clicked() {
                                     action = Some((4, path.clone()));
@@ -1324,16 +1320,13 @@ impl App {
                                 let lifted = egui::DragAndDrop::payload::<String>(ui.ctx()).is_some_and(|d| *d == f);
                                 let resp = file_row(ui, t, lang, label, selected, on_chart, dirty, depth + 1, lifted);
                                 // The open script's fill already marks it.
-                                if tree_focus && !selected && cursor.as_deref() == Some(f.as_str()) {
-                                    focus_ring(ui, t, resp.rect);
-                                }
+                                keys.row_named(ui, t, f.clone(), pill(resp.rect), selected, base_name(&f));
                                 if resp.drag_started() {
                                     resp.dnd_set_drag_payload(f.clone());
                                 }
                                 if resp.clicked() {
                                     open = Some(f.clone());
                                     self.editor.cursor = Some(f.clone());
-                                    self.editor.tree_focus = true;
                                 }
                                 if resp.double_clicked() {
                                     action = Some((4, f.clone()));
@@ -1508,8 +1501,9 @@ impl App {
             d.jump = Some(line);
         }
 
-        if self.editor.tree_focus && self.editor.renaming.is_none() && ui.ctx().memory(|m| m.focused().is_none()) {
-            self.tree_keys(ui, &order, &mut open, &mut action);
+        keys.end(ui);
+        if self.editor.renaming.is_none() {
+            self.tree_keys(ui, &order, nav, &mut open, &mut action);
         }
         if let Some(k) = open {
             match k.strip_prefix("builtin:") {
@@ -1583,121 +1577,62 @@ impl App {
         }
     }
 
-    /// The explorer's keys, as in VS Code's: arrows move (Right opens a
-    /// folder, Left closes it or goes to its folder), Enter opens, F2
-    /// renames, Delete deletes (asking first), Ctrl C / X / V copy, cut
-    /// and paste a script into the folder at the cursor, a letter jumps to
-    /// the next name starting with it, Esc lets go.
+    /// What the explorer's keys did (`explorer` lists them).
     fn tree_keys(
         &mut self,
         ui: &mut Ui,
         order: &[(String, bool)],
+        nav: crate::listnav::Nav<String>,
         open: &mut Option<String>,
         action: &mut Option<(u8, String)>,
     ) {
-        use egui::Event;
-        let events = ui.input_mut(|i| {
-            let mut taken = Vec::new();
-            i.events.retain(|e| {
-                let mine = match e {
-                    Event::Key {
-                        key,
-                        pressed: true,
-                        modifiers,
-                        ..
-                    } => {
-                        !modifiers.alt
-                            && matches!(
-                                key,
-                                Key::ArrowUp
-                                    | Key::ArrowDown
-                                    | Key::ArrowLeft
-                                    | Key::ArrowRight
-                                    | Key::Enter
-                                    | Key::F2
-                                    | Key::Delete
-                                    | Key::Escape
-                                    | Key::Home
-                                    | Key::End
-                            )
-                    }
-                    Event::Copy | Event::Cut | Event::Paste(_) => true,
-                    Event::Text(s) => s.chars().all(|c| c.is_alphanumeric()),
-                    _ => false,
-                };
-                if mine {
-                    taken.push(e.clone());
-                }
-                !mine
-            });
-            taken
-        });
-        if events.is_empty() {
-            return;
-        }
-        let at = self
-            .editor
-            .cursor
-            .as_ref()
-            .and_then(|c| order.iter().position(|(p, _)| p == c));
-        let go = |k: usize, this: &mut Self| {
-            if let Some((p, _)) = order.get(k) {
-                this.editor.cursor = Some(p.clone());
-            }
+        let row = |p: &Option<String>| {
+            p.as_ref()
+                .and_then(|p| order.iter().position(|(q, _)| q == p))
+                .map(|k| (k, order[k].0.clone(), order[k].1))
         };
-        for e in events {
-            let here = at.and_then(|k| order.get(k).cloned());
+        if let Some((k, p, dir)) = row(&nav.right)
+            && dir
+        {
+            if self.editor.open_dirs.contains(&p) {
+                if let Some((q, _)) = order.get(k + 1) {
+                    self.editor.cursor = Some(q.clone());
+                }
+            } else {
+                self.editor.open_dirs.insert(p);
+            }
+        }
+        match row(&nav.left) {
+            Some((_, p, true)) if self.editor.open_dirs.contains(&p) => {
+                self.editor.open_dirs.remove(&p);
+            }
+            Some((_, p, _)) => {
+                let up = parent_dir(&p).to_string();
+                if !up.is_empty() {
+                    self.editor.cursor = Some(up);
+                }
+            }
+            None => {}
+        }
+        match row(&nav.enter) {
+            Some((_, p, true)) => *action = Some((15, p)),
+            Some((_, p, false)) => *open = Some(p),
+            None => {}
+        }
+        if let Some((_, p, _)) = row(&nav.rename) {
+            *action = Some((4, p));
+        }
+        match row(&nav.delete) {
+            Some((_, p, true)) => *action = Some((11, p)),
+            Some((_, p, false)) => *action = Some((6, p)),
+            None => {}
+        }
+        let here = row(&self.editor.cursor);
+        for e in nav.clipboard {
             match e {
-                Event::Key {
-                    key: Key::ArrowDown, ..
-                } => go(at.map_or(0, |k| (k + 1).min(order.len().saturating_sub(1))), self),
-                Event::Key { key: Key::ArrowUp, .. } => go(at.map_or(0, |k| k.saturating_sub(1)), self),
-                Event::Key { key: Key::Home, .. } => go(0, self),
-                Event::Key { key: Key::End, .. } => go(order.len().saturating_sub(1), self),
-                Event::Key {
-                    key: Key::ArrowRight, ..
-                } => {
-                    if let Some((p, true)) = &here {
-                        if self.editor.open_dirs.contains(p) {
-                            go(at.unwrap_or(0) + 1, self);
-                        } else {
-                            self.editor.open_dirs.insert(p.clone());
-                        }
-                    }
-                }
-                Event::Key {
-                    key: Key::ArrowLeft, ..
-                } => match &here {
-                    Some((p, true)) if self.editor.open_dirs.contains(p) => {
-                        self.editor.open_dirs.remove(p);
-                    }
-                    Some((p, _)) => {
-                        let up = parent_dir(p).to_string();
-                        if !up.is_empty() {
-                            self.editor.cursor = Some(up);
-                        }
-                    }
-                    None => {}
-                },
-                Event::Key { key: Key::Enter, .. } => match &here {
-                    Some((p, true)) => *action = Some((15, p.clone())),
-                    Some((p, false)) => *open = Some(p.clone()),
-                    None => {}
-                },
-                Event::Key { key: Key::F2, .. } => {
-                    if let Some((p, _)) = &here {
-                        *action = Some((4, p.clone()));
-                    }
-                }
-                Event::Key { key: Key::Delete, .. } => match &here {
-                    Some((p, true)) => *action = Some((11, p.clone())),
-                    Some((p, false)) => *action = Some((6, p.clone())),
-                    None => {}
-                },
-                Event::Key { key: Key::Escape, .. } => self.editor.tree_focus = false,
-                Event::Copy | Event::Cut => {
-                    if let Some((p, false)) = &here {
-                        let cut = matches!(e, Event::Cut);
+                egui::Event::Copy | egui::Event::Cut => {
+                    if let Some((_, p, false)) = &here {
+                        let cut = matches!(e, egui::Event::Cut);
                         self.editor.clip = Some((p.clone(), cut));
                         // Also as text, so Ctrl+V brings a paste event back.
                         ui.ctx().copy_text(p.clone());
@@ -1707,10 +1642,10 @@ impl App {
                         );
                     }
                 }
-                Event::Paste(_) => {
+                egui::Event::Paste(_) => {
                     let dir = match &here {
-                        Some((p, true)) => p.clone(),
-                        Some((p, false)) => parent_dir(p).to_string(),
+                        Some((_, p, true)) => p.clone(),
+                        Some((_, p, false)) => parent_dir(p).to_string(),
                         None => String::new(),
                     };
                     if let Some((file, cut)) = self.editor.clip.clone() {
@@ -1720,18 +1655,6 @@ impl App {
                         } else {
                             self.copy_script_to(&file, &dir);
                         }
-                    }
-                }
-                Event::Text(s) => {
-                    // The next row whose name starts with the letter.
-                    let s = s.to_lowercase();
-                    let start = at.map_or(0, |k| k + 1);
-                    let n = order.len();
-                    if let Some(k) = (0..n)
-                        .map(|j| (start + j) % n.max(1))
-                        .find(|&j| base_name(&order[j].0).to_lowercase().starts_with(&s))
-                    {
-                        go(k, self);
                     }
                 }
                 _ => {}
@@ -2962,16 +2885,6 @@ fn folder_menu(ui: &mut Ui, t: &Theme, dir: &str, action: &mut Option<(u8, Strin
 
 /// One file in the explorer: its language's icon and name, a dot when
 /// it's on the chart, a filled circle when unsaved.
-/// The keyboard cursor's outline on an explorer row.
-fn focus_ring(ui: &Ui, t: &Theme, r: Rect) {
-    ui.painter().rect_stroke(
-        pill(r),
-        CornerRadius::same(6),
-        egui::Stroke::new(1.0, crate::motion::with_alpha(t.accent, 0.6)),
-        egui::StrokeKind::Inside,
-    );
-}
-
 #[allow(clippy::too_many_arguments)]
 fn file_row(
     ui: &mut Ui,
@@ -3156,7 +3069,7 @@ mod tests {
             .center();
         d.click(at);
         d.frame(vec![]);
-        assert!(d.app.editor.tree_focus);
+        assert!(crate::listnav::has(&d.ctx, Id::new("explorer-keys")));
         assert_eq!(d.app.editor.cursor.as_deref(), Some("alpha.pine"));
         let right_before = d.app.chart.view.right;
         d.key(Key::ArrowDown, Modifiers::NONE);
@@ -3192,7 +3105,6 @@ mod tests {
         d.frame(vec![]);
         assert!(d.app.editor.renaming.is_none());
         // Delete asks, then deletes.
-        d.app.editor.tree_focus = true;
         d.app.editor.cursor = Some("beta.pine".into());
         d.key(Key::Delete, Modifiers::NONE);
         assert!(root.join("beta.pine").exists(), "the first Delete only asks");

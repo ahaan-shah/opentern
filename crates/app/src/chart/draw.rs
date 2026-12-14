@@ -537,6 +537,12 @@ pub struct DrawStyle {
     /// from the middle; none is 2.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub deviation: Option<f64>,
+    /// The background's opacity in percent (issue #109): the bands between
+    /// a Fib's or a pitchfork's levels and a position's zones. 0 is none
+    /// (TradingView's Background off); none is the tool's usual
+    /// (`usual_shade`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shade: Option<u8>,
 }
 
 /// A pitchfork's style, as TradingView's: where its median line starts.
@@ -762,6 +768,11 @@ impl DrawStyle {
         v
     }
 
+    /// The background's opacity, 0 to 1 (`shade`).
+    pub fn shade(&self, tool: Tool) -> f32 {
+        self.shade.unwrap_or_else(|| usual_shade(tool)).min(100) as f32 / 100.0
+    }
+
     /// The regression trend's deviations.
     pub fn deviation(&self) -> f64 {
         self.deviation.filter(|d| d.is_finite()).unwrap_or(2.0)
@@ -790,6 +801,7 @@ impl Default for DrawStyle {
             fork: Fork::Original,
             background: false,
             deviation: None,
+            shade: None,
         }
     }
 }
@@ -1165,6 +1177,15 @@ impl DrawingTemplate {
 pub enum Part {
     Point(usize),
     Body,
+}
+
+/// A tool's background opacity in percent, before it's changed.
+pub fn usual_shade(tool: Tool) -> u8 {
+    match tool {
+        Tool::Pitchfork => 18,
+        Tool::LongPosition | Tool::ShortPosition => 24,
+        _ => 12,
+    }
 }
 
 /// TradingView's Fibonacci levels and colours.
@@ -1921,6 +1942,7 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
                 p.extend(Shape::dashed_line(&pts, tl, 5.0, 4.0));
             }
             let mut prev: Option<(f32, Rgba)> = None;
+            let shade = d.style.shade(d.tool);
             for FibLevel {
                 value: lvl, color: col, ..
             } in shown_levels(d)
@@ -1928,9 +1950,11 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
                 let price = base + span * lvl;
                 let y = g.y.y(price);
                 let c = c32(col);
-                if let Some((py, pc)) = prev {
+                if let Some((py, pc)) = prev
+                    && shade > 0.0
+                {
                     let band = Rect::from_x_y_ranges(x0..=x1, py.min(y)..=py.max(y));
-                    p.rect_filled(band, CornerRadius::ZERO, c32(pc.transp(88)));
+                    p.rect_filled(band, CornerRadius::ZERO, c32(pc).to_opaque().gamma_multiply(shade));
                 }
                 p.hline(x0..=x1, y, Stroke::new(1.0, c));
                 if d.style.labels {
@@ -1956,7 +1980,8 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
         Pitchfork if pts.len() >= 2 => {
             let Some(f) = ForkGeo::of(d, &pts) else { return };
             let levels = shown_levels(d);
-            if d.style.background {
+            let shade = d.style.shade(d.tool);
+            if d.style.background && shade > 0.0 {
                 // Bands from the median out, each in the colour of the
                 // level at its outer edge.
                 let mut inner = [f.mid, f.mid];
@@ -1966,7 +1991,7 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
                         let (q0, q1) = (inner[k], outer[k]);
                         p.add(Shape::convex_polygon(
                             vec![q0, f.far(q0, r), f.far(q1, r), q1],
-                            c32(l.color).gamma_multiply(0.18),
+                            c32(l.color).gamma_multiply(shade),
                             Stroke::NONE,
                         ));
                     }
@@ -2269,7 +2294,8 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
                 // The colours are the drawing's: target (its colour) and
                 // stop (its second colour).
                 let (tc, sc) = position_colors(&d.style);
-                let (green, red) = (tc.gamma_multiply(0.24), sc.gamma_multiply(0.24));
+                let shade = d.style.shade(d.tool);
+                let (green, red) = (tc.gamma_multiply(shade), sc.gamma_multiply(shade));
                 p.rect_filled(
                     Rect::from_x_y_ranges(x0..=x1, ye.min(yt)..=ye.max(yt)),
                     CornerRadius::ZERO,

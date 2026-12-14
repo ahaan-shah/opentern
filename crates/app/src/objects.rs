@@ -131,6 +131,23 @@ impl App {
         let mut rows: Vec<Row> = Vec::new();
         // The row being dragged, and whether it was let go this frame.
         let mut drag: Option<(Src, bool)> = None;
+        // ↑ ↓ select the drawing (or the whole group) on the next row.
+        // Rows are keyed (is a group's row, group or drawing id).
+        let area = ui.available_rect_before_wrap().intersect(ui.clip_rect());
+        let (mut keys, nav) = crate::listnav::List::<(bool, u64)>::begin(
+            ui,
+            egui::Id::new("object-tree-keys"),
+            area,
+            crate::listnav::Claim::default(),
+        );
+        if let Some((header, id)) = nav.moved {
+            let ids = if header {
+                groups::members(&self.chart.drawings, id)
+            } else {
+                vec![id]
+            };
+            act.push(Act::Select(ids, false));
+        }
         let list = &self.chart.drawings;
         let mut k = list.len();
         while k > 0 {
@@ -271,6 +288,21 @@ impl App {
                 &mut drag,
             );
         }
+        for r in &rows {
+            let key = match (r.header, r.group) {
+                (true, Some(g)) => (true, g),
+                _ => (false, r.id),
+            };
+            let picked = if key.0 {
+                groups::members(list, key.1)
+                    .iter()
+                    .all(|x| self.chart_ui.draw.is_selected(*x))
+            } else {
+                self.chart_ui.draw.is_selected(r.id)
+            };
+            keys.row(ui, t, key, r.rect, picked);
+        }
+        keys.end(ui);
         // Drag and drop: a line where it would go.
         if let Some((src, released)) = drag
             && let Some(p) = ui.ctx().pointer_latest_pos()

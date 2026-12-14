@@ -1392,12 +1392,25 @@ impl App {
         let mut toggle = None;
         let mut clicked = None;
         let now = now_ms();
+        // ↑ ↓ walk the alerts, Enter shows the chart.
+        let (mut keys, nav) = crate::listnav::List::<i64>::begin(
+            ui,
+            egui::Id::new("alerts-keys"),
+            ui.available_rect_before_wrap(),
+            crate::listnav::Claim::default(),
+        );
+        let entered = nav
+            .enter
+            .and_then(|id| self.alerts.list.iter().find(|(a, _)| a.id == id))
+            .filter(|(a, _)| !a.symbol.is_empty())
+            .map(|(a, _)| (a.id, a.symbol.clone()));
         egui::ScrollArea::vertical().id_salt("alerts-list").show(ui, |ui| {
             // Rounded rows that light up under the pointer, as the
             // watchlist's; no rules between them.
             ui.spacing_mut().item_spacing.y = 2.0;
             for (a, _) in self.alerts.list.iter().rev() {
                 let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 70.0), Sense::click());
+                keys.row(ui, t, a.id, r, false);
                 let p = ui.painter();
                 // Pointer inside, not `hovered()`: the buttons would steal it.
                 let inside = ui.rect_contains_pointer(r);
@@ -1515,7 +1528,11 @@ impl App {
                     clicked = Some((a.id, a.symbol.clone()));
                 }
             }
+            keys.end(ui);
         });
+        if let Some((id, symbol)) = entered {
+            self.open_alert_chart(id, &symbol);
+        }
         // A click shows the alert's chart, but only once a double-click
         // can't follow: that edits the alert, and shouldn't also open a
         // workspace behind the dialog.
@@ -1569,14 +1586,31 @@ impl App {
         let tz = self.chart.tz.clone();
         let n = self.alerts.log.len();
         let mut open = None;
+        // ↑ ↓ walk what fired, Enter shows its chart.
+        let (mut keys, nav) = crate::listnav::List::<usize>::begin(
+            ui,
+            egui::Id::new("alert-history-keys"),
+            ui.available_rect_before_wrap(),
+            crate::listnav::Claim::default(),
+        );
+        if let Some(f) = nav.enter.and_then(|k| self.alerts.log.get(k))
+            && !f.symbol.is_empty()
+        {
+            open = Some((f.alert_id, f.symbol.clone()));
+        }
+        keys.order((0..n).collect());
         egui::ScrollArea::vertical()
             .id_salt("alert-history")
             .auto_shrink([false; 2])
             .show_rows(ui, ROW, n, |ui, range| {
                 ui.spacing_mut().item_spacing.y = 0.0;
+                let start = range.start;
+                let mut first = None;
                 for k in range {
                     let f = &self.alerts.log[k];
                     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click());
+                    first.get_or_insert(r);
+                    keys.row(ui, t, k, r, false);
                     let p = ui.painter();
                     p.rect_filled(
                         r,
@@ -1616,6 +1650,10 @@ impl App {
                         }
                     }
                 }
+                if let Some(first) = first {
+                    keys.scroll_rows(ui, start, first, ROW);
+                }
+                keys.end(ui);
             });
         if let Some((id, symbol)) = open {
             self.open_alert_chart(id, &symbol);

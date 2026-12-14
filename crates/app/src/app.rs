@@ -2948,7 +2948,7 @@ impl App {
         {
             return;
         }
-        if self.modal.is_some() || ctx.egui_wants_keyboard_input() || self.editor.tree_has_keys(ctx) {
+        if self.modal.is_some() || ctx.egui_wants_keyboard_input() {
             return;
         }
         // Settings has the chart's place: Esc closes it, nothing else
@@ -2995,6 +2995,10 @@ impl App {
         // the next letter typed in the same frame would be lost.
         let mut shortcut_texts = 0u32;
         while let Some(e) = events.next() {
+            // Keys for the list that has the keyboard (`listnav`).
+            if crate::listnav::claims(ctx, &e) {
+                continue;
+            }
             match e {
                 egui::Event::Text(_) if shortcut_texts > 0 => shortcut_texts -= 1,
                 egui::Event::Text(_) if chord => {}
@@ -3118,6 +3122,8 @@ impl App {
 
     pub(crate) fn frame(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
+        // No list has the keys while a dialog is up (`listnav`).
+        crate::listnav::block(&ctx, self.modal.is_some());
         self.theme.tick(&ctx);
         theme::tick_scrollbars(&ctx);
         // The computer's fallback fonts were found: put them behind ours.

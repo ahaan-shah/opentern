@@ -899,3 +899,30 @@ TradingView.
   auto-scaled pane moves those every tick: that made the prompt flaky). Other workspaces keep their unsaved state in memory;
   closing the app drops it (no prompt there yet).
 
+
+## Arrow keys in lists and menus (issue #106, Dec 2026)
+
+`listnav.rs` gives one list at a time the keyboard. A list takes it as it
+opens (drawn after a frame without it), and when the list that had it
+closes the next one drawn takes it; a press inside a list takes it too, a
+press elsewhere gives it back. Esc stays the app's (lists taking it broke
+Esc backing out of the overview's charts). Nothing while a text field has the
+cursor, a menu is open or a dialog is up (`listnav::block`, set each
+frame). A list calls `List::begin` (before its rows: the keys act on last
+frame's rows), `row`/`row_named` per row (rows drawn only in view: `order`
++ `scroll_rows`), then `end`; its `Claim` asks for letters, ← →, F2,
+Delete, Ctrl+Z or the clipboard. The cursor's row is lit with the hover
+wash, no outline (the maintainer: "just keep the highlight"), and the
+pointer moving over a row moves the cursor there. Lists that pick a chart
+(watchlist, screener, indices) move on the arrows and open on Enter (the
+maintainer's call; an earlier take opened the row once the cursor rested).
+Keys a list claims never reach `App::shortcuts` (`listnav::claims`), so
+Delete in the watchlist doesn't delete a drawing.
+
+Wired: the watchlist (Delete, Ctrl+Z), screener, indices list and an
+index's / Compare table, Strategy Report trades (the chart moves to the
+trade's middle bar, on click too), alerts and their history and the
+agent's Chats (Enter opens), the Object tree (arrows select), and the
+editor's explorer (all of it; its old `tree_focus` is gone). Menus need
+nothing: every `widgets::menu_*` row goes through `listnav::menu_row`, one
+highlight for pointer and keys, Enter clicks it.

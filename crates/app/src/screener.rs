@@ -1316,13 +1316,33 @@ impl App {
                 };
                 if desc { o.reverse() } else { o }
             });
+            // ↑ ↓ walk the rows, Enter opens one.
+            let claim = crate::listnav::Claim::default();
+            let (mut keys, nav) = crate::listnav::List::<String>::begin(
+                ui,
+                egui::Id::new("screener-keys"),
+                ui.available_rect_before_wrap(),
+                claim,
+            );
+            if let Some(id) = nav.enter.as_ref()
+                && let Some(r) = rows.iter().find(|r| &r.symbol.id == id)
+                && r.symbol.id != self.chart.symbol.id
+            {
+                open = Some(r.symbol.clone());
+            }
+            keys.order(rows.iter().map(|r| r.symbol.id.clone()).collect());
+            let stride = row_h + ui.spacing().item_spacing.y;
             // Only the rows in view are drawn (a scan can list hundreds).
             egui::ScrollArea::vertical()
                 .id_salt("screener-rows")
                 .auto_shrink([false, false])
                 .show_rows(ui, row_h, rows.len(), |ui, range| {
+                    let start = range.start;
+                    let mut first = None;
                     for r in &rows[range] {
                         let (rect, resp) = ui.allocate_exact_size(vec2(table_w, row_h), Sense::click());
+                        first.get_or_insert(rect);
+                        keys.row(ui, t, r.symbol.id.clone(), rect, false);
                         ui.painter().rect_filled(
                             rect,
                             4,
@@ -1389,6 +1409,10 @@ impl App {
                             open = Some(r.symbol.clone());
                         }
                     }
+                    if let Some(first) = first {
+                        keys.scroll_rows(ui, start, first, stride);
+                    }
+                    keys.end(ui);
                 });
         });
         if let Some(s) = open {

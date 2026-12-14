@@ -808,7 +808,7 @@ pub fn slider(ui: &mut Ui, t: &Theme, value: &mut i32, range: std::ops::RangeInc
                 .font(theme::medium(13.0))
                 .color(t.text),
         );
-        r
+        r.on_hover_cursor(egui::CursorIcon::PointingHand)
     })
     .inner
 }
@@ -1188,14 +1188,11 @@ fn menu_row_tinted(
 ) -> Response {
     let width = ui.available_width().max(120.0);
     let sense = if enabled { Sense::click() } else { Sense::hover() };
-    let (rect, resp) = ui.allocate_exact_size(vec2(width, 32.0), sense);
+    let (rect, mut resp) = ui.allocate_exact_size(vec2(width, 32.0), sense);
+    // ↑ ↓ and Enter in menus (`listnav::menu_row`).
+    let lit = crate::listnav::menu_row(ui, &mut resp, enabled);
     if ui.is_rect_visible(rect) {
-        let hover = motion::toggle(
-            ui.ctx(),
-            resp.id.with("hover"),
-            enabled && resp.hovered(),
-            motion::MICRO,
-        );
+        let hover = motion::toggle(ui.ctx(), resp.id.with("hover"), lit, motion::MICRO);
         let p = ui.painter();
         if selected {
             p.rect_filled(rect, CornerRadius::same(8), t.accent_soft());
