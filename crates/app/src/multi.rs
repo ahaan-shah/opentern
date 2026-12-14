@@ -415,6 +415,17 @@ pub struct Multi {
     /// scripts), so a bigger grid shows them again as they were left
     /// instead of copying the active chart over them.
     pub(crate) dormant: Vec<Option<ChartState>>,
+    /// The NEW CHARTS choice in force when each chart went dormant. A
+    /// bigger grid brings a hidden chart back only while that choice still
+    /// holds; once the person picks a different one, the cell follows the
+    /// new choice instead of restoring a chart made under the old one.
+    pub(crate) dormant_choice: Vec<Option<NewChart>>,
+    /// Cells a bigger grid just made, by cell, with the state they
+    /// started in: until something about one changes, the layout menu's
+    /// NEW CHARTS can still say what it should be (the menu's diagrams
+    /// come before NEW CHARTS and it stays open, so a person often picks
+    /// `Copy this chart` after the new cell is already there).
+    pub(crate) fresh: Vec<(usize, ChartState)>,
     /// Charts in their own windows (`App::slots` after the grid's).
     pub windows: Vec<ChartWindow>,
     /// The window (or `ROOT`) that menus and dialogs show in: where the
@@ -423,17 +434,45 @@ pub struct Multi {
 }
 
 impl Multi {
-    /// Keeps cell `i`'s state, for a bigger grid to show it again.
-    pub(crate) fn keep(&mut self, i: usize, state: ChartState) {
+    /// Keeps cell `i`'s state, for a bigger grid to show it again while the
+    /// NEW CHARTS choice is unchanged.
+    pub(crate) fn keep(&mut self, i: usize, state: ChartState, choice: NewChart) {
         if self.dormant.len() <= i {
             self.dormant.resize(i + 1, None);
+            self.dormant_choice.resize(i + 1, None);
         }
         self.dormant[i] = Some(state);
+        self.dormant_choice[i] = Some(choice);
     }
 
-    /// Takes what cell `i` kept, if anything.
-    pub(crate) fn take_kept(&mut self, i: usize) -> Option<ChartState> {
+    /// Takes what cell `i` kept, if anything, but only when the NEW CHARTS
+    /// choice is the one it was hidden under. A different choice means the
+    /// cell should be made fresh instead.
+    pub(crate) fn take_kept(&mut self, i: usize, choice: NewChart) -> Option<ChartState> {
+        if self.dormant_choice.get(i).copied().flatten() != Some(choice) {
+            return None;
+        }
         self.dormant.get_mut(i).and_then(Option::take)
+    }
+
+    /// Drops what cell `i` kept: a new chart was built in its place, so the
+    /// kept one must not come back later.
+    pub(crate) fn drop_kept(&mut self, i: usize) {
+        if let Some(slot) = self.dormant.get_mut(i) {
+            *slot = None;
+        }
+        if let Some(slot) = self.dormant_choice.get_mut(i) {
+            *slot = None;
+        }
+    }
+
+    /// "Copy this chart" was picked: a bigger grid must copy the active chart
+    /// rather than show charts a smaller grid hid, which may be stale (an old
+    /// blank cell made before the active chart had its indicators). Forget
+    /// them so the next expand builds every new cell from the active chart.
+    pub(crate) fn forget_dormant(&mut self) {
+        self.dormant.clear();
+        self.dormant_choice.clear();
     }
 
     /// The charts a smaller grid hides, by cell: their state is all there
@@ -649,11 +688,17 @@ impl App {
             charts.push(c);
         }
         let active = l.active.min(n - 1);
-        // Cells this layout keeps beyond the grid it shows: a bigger grid
-        // brings each back where it was, not copying the active chart.
+        // Cells this layout keeps beyond the grid it shows. They were never
+        // shown in this session, so no choice of theirs is recorded: a
+        // bigger grid makes each afresh, as NEW CHARTS says, instead of
+        // handing back the saved copy (which is usually an empty cell from
+        // before the active chart had its indicators). Only cells a smaller
+        // grid hides while the app runs come back as they were (`keep`).
         let mut dormant: Vec<Option<ChartState>> = vec![None; n];
         dormant.extend(charts.split_off(n).into_iter().map(Some));
+        self.multi.dormant_choice = vec![None; dormant.len()];
         self.multi.dormant = dormant;
+        self.multi.fresh.clear();
         self.multi.grid = l.grid;
         self.multi.sync = l.sync;
         self.multi.cells = l.cells.filter(|c| cells_fit(c, n));
@@ -741,15 +786,21 @@ impl App {
                 state
             });
             if let Some(state) = kept {
-                self.multi.keep(i, state);
+                self.multi.keep(i, state, self.layout.new_chart);
             }
             self.slots.pop();
         }
         while self.slots.len() < n {
             let i = self.slots.len();
-            let chart = match self.multi.take_kept(i) {
+            let chart = match self.multi.take_kept(i, self.layout.new_chart) {
                 Some(state) => Chart::from_state(0, state),
-                None => self.new_chart(),
+                None => {
+                    self.multi.drop_kept(i);
+                    let c = self.new_chart();
+                    // NEW CHARTS can still change it until it does.
+                    self.multi.fresh.push((i, c.state()));
+                    c
+                }
             };
             self.slots.push(Some(Slot::new(chart)));
             self.with_slot(i, |a| {
@@ -757,6 +808,7 @@ impl App {
                 a.open_chart_data();
             });
         }
+        self.multi.fresh.retain(|(i, _)| *i < n);
         self.slots.extend(windows);
         self.multi.grid = g;
         self.multi.cells = None;
@@ -764,6 +816,53 @@ impl App {
         self.multi.dragging = None;
         self.multi.last_view = None;
         self.multi.changed += 1;
+    }
+
+    /// "Copy this chart" picked after the grid was made bigger: the cells
+    /// that grid just made, still as they started, take the active chart
+    /// now. One that was changed in the meantime (another symbol, an
+    /// indicator, a look of its own) is left as it is.
+    pub(crate) fn copy_into_fresh_cells(&mut self) {
+        let fresh = std::mem::take(&mut self.multi.fresh);
+        if fresh.is_empty() {
+            return;
+        }
+        let source = self.chart.state();
+        for (i, start) in fresh {
+            let Some(state) = self.with_slot(i, |a| a.chart.state()) else {
+                continue;
+            };
+            if !state.same_chart(&start) {
+                continue;
+            }
+            self.replace_slot(i, Chart::from_state(0, source.clone()));
+        }
+    }
+
+    /// Puts `chart` in cell `i` in place of what was there; the old one's
+    /// data and scripts stop first.
+    fn replace_slot(&mut self, i: usize, chart: Chart) {
+        if i == self.active {
+            self.close_chart_data();
+            self.scripts.clear();
+            self.strategies = Default::default();
+            self.chart_ui.draw.cancel();
+            self.study_menu = None;
+            self.chart = chart;
+            self.chart_ui = Default::default();
+            self.reload_drawings();
+            self.open_chart_data();
+        } else if self.slots.get(i).is_some_and(Option::is_some) {
+            self.with_slot(i, |a| {
+                a.save_drawings_now();
+                a.close_chart_data();
+            });
+            self.slots[i] = Some(Slot::new(chart));
+            self.with_slot(i, |a| {
+                a.reload_drawings();
+                a.open_chart_data();
+            });
+        }
     }
 
     /// Applies a symbol to the active chart, and to all of them when the
@@ -1223,17 +1322,27 @@ impl App {
         crate::widgets::menu_rule(ui, t);
         crate::widgets::menu_heading(ui, t, tr("NEW CHARTS"));
         let mut choice = self.layout.new_chart;
+        let mut copy_clicked = false;
         for (mode, label) in [
             (NewChart::CopyActive, tr("Copy this chart")),
             (NewChart::Blank, tr("Blank chart")),
         ] {
             if crate::widgets::menu_item(ui, t, None, label, "", choice == mode).clicked() {
                 choice = mode;
+                copy_clicked = copy_clicked || mode == NewChart::CopyActive;
             }
         }
         if choice != self.layout.new_chart {
             self.layout.new_chart = choice;
             self.multi.changed += 1;
+        }
+        // Picking Copy is a fresh instruction even when it was already the
+        // selected mode: stale cells a smaller grid hid must not come back
+        // over the active chart on the next expand, and cells already grown
+        // under this menu take the active chart now.
+        if copy_clicked {
+            self.multi.forget_dormant();
+            self.copy_into_fresh_cells();
         }
         let _ = ph::LAYOUT;
     }

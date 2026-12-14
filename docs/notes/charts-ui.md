@@ -324,13 +324,27 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
 - **Multi-chart** (`multi.rs`): 15 grids for 1–8 charts; sync symbol, interval,
   crosshair (default on), time, date range. **A smaller grid hides its extra charts**:
   their state (symbol, interval, indicators, panes, style, view) waits in `Multi::dormant`,
-  data and scripts stopped; a bigger grid brings each back as it was left, and only cells
-  that were never shown start as the layout menu's **NEW CHARTS** says: `NewChart`
+  data and scripts stopped; a bigger grid brings each back as it was left, and every other
+  cell starts as the layout menu's **NEW CHARTS** says: `NewChart`
   (`Arrangement::new_chart`, default `CopyActive`) — the active chart whole, or its
   symbol and interval with nothing on it (`Blank`). Blank cells take the workspace's
   look (the active chart's style and EXT: a chart's Settings changes its whole
   workspace), not the app's; a chart opened in its own window follows the same
-  choice. Sync reaches the cells on screen only. "Apply to all charts", in
+  choice. The grid diagrams sit above NEW CHARTS and the menu stays open, so
+  growing the grid and *then* picking "Copy this chart" still fills the cells
+  the grid just made (`Multi::fresh`): a cell is left alone once worked on
+  (`ChartState::same_chart` ignores scroll and a pane's data-driven price scale,
+  but not a dragged divider). A saved layout keeps more charts than its grid shows
+  (a three-cell layout of six saved cells, the last three empty); those are **not** handed back
+  on a grow — they were never shown in this session, so `install_layout` records no
+  choice for them (`dormant_choice` is `None`) and the bigger grid builds fresh cells
+  as NEW CHARTS says. Only a cell a smaller grid hid **while the app runs** (`keep`)
+  restores, and only while the choice it was hidden under is unchanged: hidden under
+  Blank with Copy picked now, the cell is made afresh instead. Clicking "Copy this chart"
+  is a fresh instruction even when it is already the selected choice: it drops the hidden
+  charts (`forget_dormant`) so the next grow copies the framed chart rather than restoring
+  a stale cell that was blank when made.
+  Sync reaches the cells on screen only. "Apply to all charts", in
   Settings → Chart (`style_everywhere`, `ext_everywhere`) or a chart's Settings
   (`style_in_workspace`, `ext_in_workspace`), reaches the hidden
   cells too, whose state is all they have.

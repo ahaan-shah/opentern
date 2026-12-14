@@ -1637,7 +1637,7 @@ msgid "Copy take profit"
 msgstr "复制止盈价"
 
 msgid "Copy this chart"
-msgstr "复制此图表"
+msgstr "复制已选图表"
 
 msgid "Corpus Christi"
 msgstr "基督圣体节"

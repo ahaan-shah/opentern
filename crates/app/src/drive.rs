@@ -4031,6 +4031,109 @@ mod formula_tests {
         assert_eq!(d.app.panics, 0);
     }
 
+    /// The green frame's chart is the one a new cell copies, not the first
+    /// cell of the grid.
+    #[test]
+    fn a_new_cell_copies_the_chart_in_the_green_frame() {
+        use crate::multi::Grid;
+        let mut d = Driver::new("copy-green-frame");
+        d.app.set_grid(Grid::TwoCols);
+        d.frame(vec![]);
+        // The second cell is the green frame, with a symbol, an indicator and
+        // a look of its own.
+        d.app.activate(1);
+        let eth = opentern_core::starter_watchlist().remove(1);
+        d.app.open_symbol(eth.clone());
+        let ema = opentern_series::builtins::by_id("ema").unwrap();
+        d.app.add_study(ema);
+        let mut look = d.app.chart.style.clone();
+        look.up_body = opentern_series::Rgba::hex(0x123456);
+        d.app.chart.style = look.clone();
+        let n = d.app.chart.studies.len();
+        d.app.set_grid(Grid::ThreeCols);
+        let (sym, studies, up) = d
+            .app
+            .with_slot(2, |a| {
+                (a.chart.symbol.id.clone(), a.chart.studies.len(), a.chart.style.up_body)
+            })
+            .unwrap();
+        assert_eq!(sym, eth.id, "the green frame's symbol");
+        assert_eq!(studies, n, "its indicators");
+        assert_eq!(up, look.up_body, "its look");
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// A layout saved and restored from disk still copies the active chart
+    /// into a new cell.
+    #[test]
+    fn a_restored_layout_still_copies_the_active_chart() {
+        use crate::multi::Grid;
+        let dir = std::env::temp_dir().join(format!("opentern-drive-restore-copy-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (n, sym) = {
+            let mut d = Driver::open(dir.clone());
+            d.app.set_grid(Grid::TwoCols);
+            d.frame(vec![]);
+            d.app.activate(1);
+            let eth = opentern_core::starter_watchlist().remove(1);
+            d.app.open_symbol(eth.clone());
+            let ema = opentern_series::builtins::by_id("ema").unwrap();
+            d.app.add_study(ema);
+            d.frame(vec![]);
+            d.app.on_exit_for_tests();
+            d.frame(vec![]);
+            (d.app.chart.studies.len(), eth.id)
+        };
+        let mut d = Driver::open(dir);
+        d.frame(vec![]);
+        assert_eq!(d.app.active, 1, "the green frame is back");
+        assert_eq!(d.app.chart.symbol.id, sym, "with its symbol");
+        d.app.set_grid(Grid::ThreeCols);
+        let (s, studies) = d
+            .app
+            .with_slot(2, |a| (a.chart.symbol.id.clone(), a.chart.studies.len()))
+            .unwrap();
+        assert_eq!(s, sym, "the active chart's symbol came with it");
+        assert_eq!(studies, n, "and its indicators");
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// The grid menu's "Copy this chart", clicked as a person would.
+    #[test]
+    fn the_grid_menu_copies_the_active_chart() {
+        use crate::i18n::tr;
+        use crate::icons::ph;
+        use crate::multi::{Grid, NewChart};
+        let mut d = Driver::new("grid-menu-copy");
+        let ema = opentern_series::builtins::by_id("ema").unwrap();
+        d.app.add_study(ema);
+        let n = d.app.chart.studies.len();
+        // Blank, as someone who picked it before would have it.
+        d.app.layout.new_chart = NewChart::Blank;
+        let btn = d.text_rects(ph::LAYOUT);
+        assert_eq!(btn.len(), 1, "{btn:?}");
+        d.click(btn[0].center());
+        // The selected grid (One) is the only cell with a fill; the others
+        // sit 4 apart in the same row.
+        let first = d
+            .filled_rects()
+            .into_iter()
+            .map(|(r, _)| r)
+            .find(|r| (r.width() - 42.0).abs() < 1.0 && (r.height() - 32.0).abs() < 1.0)
+            .expect("the selected grid's cell");
+        let two_cols = egui::pos2(first.left() + 46.0 + 21.0, first.center().y);
+        // Expand first, then pick "Copy this chart" in the same menu, as
+        // the menu lays it out (grid diagrams above NEW CHARTS).
+        d.click(two_cols);
+        assert_eq!(d.app.multi.grid, Grid::TwoCols);
+        let copy = d.text_rect(tr("Copy this chart")).expect("the item");
+        d.click(copy.center());
+        assert_eq!(d.app.layout.new_chart, NewChart::CopyActive);
+        let studies = d.app.with_slot(1, |a| a.chart.studies.len()).unwrap();
+        assert_eq!(studies, n, "the active chart's indicators came with it");
+        assert_eq!(d.app.panics, 0);
+    }
+
     /// "New charts" in the layout menu: a cell that was never shown takes
     /// the active chart whole, or its symbol and interval with nothing on it.
     #[test]
@@ -4070,6 +4173,142 @@ mod formula_tests {
             .unwrap();
         assert_eq!(sym, eth.id);
         assert_eq!(studies, base, "the indicator came with it");
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// The reported flow: pick Copy in the menu, then expand the grid. A
+    /// cell that went dormant while shrinking must not come back blank.
+    #[test]
+    fn copy_new_charts_beats_a_dormant_blank_cell() {
+        use crate::multi::{Grid, NewChart};
+        let mut d = Driver::new("copy-vs-dormant");
+        let ema = opentern_series::builtins::by_id("ema").unwrap();
+        d.app.add_study(ema);
+        let n = d.app.chart.studies.len();
+        assert!(n >= 2, "volume and the EMA");
+
+        // Pick Blank, so the extra cell is genuinely blank when hidden.
+        d.app.layout.new_chart = NewChart::Blank;
+        d.app.set_grid(Grid::Four);
+        // Shrink: slot 3 goes dormant as a blank chart.
+        d.app.set_grid(Grid::ThreeCols);
+
+        // Now pick Copy and expand again, as the user does.
+        d.app.layout.new_chart = NewChart::CopyActive;
+        d.app.set_grid(Grid::Four);
+        let studies = d.app.with_slot(3, |a| a.chart.studies.len()).unwrap();
+        assert_eq!(studies, n, "the dormant blank must not win over Copy this chart");
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// A saved layout keeps more cells than it shows (the reported one: three
+    /// on screen, six in the file, the extra ones empty). Expanding it must
+    /// build the new cells as NEW CHARTS says — the framed chart copied, not
+    /// the empty cells the layout remembers — and Blank must give blanks.
+    #[test]
+    fn expanding_a_saved_layout_follows_new_charts() {
+        use crate::multi::{Grid, NewChart};
+        let mut d = Driver::new("saved-layout-expand");
+        // A four-cell layout whose extra cell is empty, as saved before the
+        // active chart had anything on it.
+        d.app.layout.new_chart = NewChart::Blank;
+        d.app.set_grid(Grid::Four);
+        let mut saved = d.app.layout_state();
+        // Shown as three cells; the fourth waits in the file, empty.
+        saved.grid = Grid::ThreeCols;
+        saved.active = 0;
+        d.app.layout.new_chart = NewChart::CopyActive;
+        d.app.install_layout(saved);
+        assert_eq!(d.app.grid_count(), 3);
+        assert_eq!(d.app.multi.dormant.len(), 4, "the saved fourth cell");
+        // The framed chart gains an indicator.
+        let ema = opentern_series::builtins::by_id("ema").unwrap();
+        d.app.add_study(ema);
+        let (n, sym) = (d.app.chart.studies.len(), d.app.chart.symbol.id.clone());
+        assert!(n >= 2, "volume and the EMA");
+        // Expand: the new cell copies the framed chart, not the saved blank.
+        d.app.set_grid(Grid::Four);
+        let (s, studies) = d
+            .app
+            .with_slot(3, |a| (a.chart.symbol.id.clone(), a.chart.studies.len()))
+            .unwrap();
+        assert_eq!(studies, n, "the framed chart's indicators");
+        assert_eq!(s, sym, "and its symbol");
+        // Blank: the next new cell is empty.
+        d.app.set_grid(Grid::ThreeCols);
+        d.app.layout.new_chart = NewChart::Blank;
+        d.app.set_grid(Grid::Four);
+        let blank = d.app.with_slot(3, |a| a.chart.studies.len()).unwrap();
+        assert_eq!(blank, 0, "NEW CHARTS says blank");
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// The green-framed chart in a 3-chart layout has indicators; after the
+    /// user picks Copy in the layout menu and expands to four, the new cell
+    /// copies that framed chart's symbol and indicators in full.
+    #[test]
+    fn copy_in_menu_then_expand_copies_the_framed_chart() {
+        use crate::i18n::tr;
+        use crate::icons::ph;
+        use crate::multi::{Grid, NewChart};
+        let mut d = Driver::new("copy-framed");
+        d.app.set_grid(Grid::ThreeCols);
+        d.app.activate(2); // chart 2 is green-framed
+        let ema = opentern_series::builtins::by_id("ema").unwrap();
+        d.app.add_study(ema);
+        let n = d.app.chart.studies.len();
+        let sym = d.app.chart.symbol.id.clone();
+        assert!(n >= 2, "volume + EMA");
+
+        let btn = d.text_rects(ph::LAYOUT);
+        assert_eq!(btn.len(), 1, "{btn:?}");
+        d.click(btn[0].center());
+        let copy = d.text_rect(tr("Copy this chart")).expect("the Copy item");
+        d.click(copy.center());
+        assert_eq!(d.app.layout.new_chart, NewChart::CopyActive);
+
+        // The grid diagram click calls set_grid, so take that path.
+        d.app.set_grid(Grid::Four);
+        let (studies, sym3) = d
+            .app
+            .with_slot(3, |a| (a.chart.studies.len(), a.chart.symbol.id.clone()))
+            .unwrap();
+        assert_eq!(studies, n, "the framed chart's indicators came to the new cell");
+        assert_eq!(sym3, sym, "and its symbol");
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// A cell hidden by a smaller grid under CopyActive can be stale (it was
+    /// blank when made, before the framed chart had indicators). Clicking
+    /// "Copy this chart" again — even when already selected — discards those
+    /// hidden cells so the next expand copies the framed chart, not the stale
+    /// blank one. This is the reported "changed it but still blank" bug.
+    #[test]
+    fn clicking_copy_discards_a_stale_hidden_blank_cell() {
+        use crate::i18n::tr;
+        use crate::icons::ph;
+        use crate::multi::{Grid, NewChart};
+        let mut d = Driver::new("copy-stale-hidden");
+        d.app.layout.new_chart = NewChart::CopyActive;
+        d.app.set_grid(Grid::Four);
+        d.app.set_grid(Grid::ThreeCols); // slot 3 goes dormant under CopyActive
+        let ema = opentern_series::builtins::by_id("ema").unwrap();
+        d.app.add_study(ema);
+        let n = d.app.chart.studies.len();
+
+        // Click Copy in the menu (already the choice) — a fresh instruction.
+        let btn = d.text_rects(ph::LAYOUT);
+        d.click(btn[0].center());
+        let copy = d.text_rect(tr("Copy this chart")).expect("the Copy item");
+        d.click(copy.center());
+        assert!(
+            d.app.multi.dormant.iter().flatten().next().is_none(),
+            "hidden cells were discarded"
+        );
+
+        d.app.set_grid(Grid::Four);
+        let studies = d.app.with_slot(3, |a| a.chart.studies.len()).unwrap();
+        assert_eq!(studies, n, "the stale blank must not beat the framed chart");
         assert_eq!(d.app.panics, 0);
     }
 
