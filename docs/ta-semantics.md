@@ -33,6 +33,6 @@ export confirmed it; until then each line is "as documented / as remembered".
 | `ta.vwap` (session) | resets each session | | bands: stdev from Σv·p² | no |
 | `ta.cum(x)` | | `na` counts as 0 | | no |
 | Division | | x/0 → `na` | as in Pine; the built-ins use `ta::div`, and `±inf` never reaches a plot | no |
-| `ta.pivothigh/low(src, l, r)` | `l + r + 1` values | `na` neighbours don't block | left side must be strictly beaten, ties allowed on the right (**to verify**) | no |
+| `ta.pivothigh/low(src, l, r)` | `l + r + 1` values | `na` neighbours don't block | ties go to the latest bar: equal values on the left are allowed, on the right they're not (issue #107) | yes (TradingView, Dec 2026) |
 | `ta.valuewhen` / `ta.barssince` | | `na` until the condition first holds | | no |
 | `ta.change(bool)` | | | a bool: true when it differs from n bars ago | no |

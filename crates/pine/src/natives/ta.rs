@@ -961,10 +961,10 @@ fn pivot(a: &[V], st: &mut Option<Ta>, high: bool) -> Result<V, String> {
             (false, false) => c <= x,
         }
     };
-    // Left of the pivot must be strictly beaten; on the right, ties are
-    // allowed (see docs/ta-semantics.md).
-    let left = (r + 1..n).all(|i| beats(w.get(i), true));
-    let right = (0..r).all(|i| beats(w.get(i), false));
+    // Ties go to the latest bar, as on TradingView: an equal value on the
+    // left is fine, one on the right takes the pivot (docs/ta-semantics.md).
+    let left = (r + 1..n).all(|i| beats(w.get(i), false));
+    let right = (0..r).all(|i| beats(w.get(i), true));
     Ok(if left && right { V::Float(c) } else { V::Na })
 }
 

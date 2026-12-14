@@ -310,8 +310,9 @@ struct PivotsHl {
     lows: Hist,
 }
 
-/// `ta.pivothigh` (or low): the value `right` bars ago if it beats the
-/// `left` bars before it strictly and the `right` bars after it or ties.
+/// `ta.pivothigh` (or low): the value `right` bars ago if it beats or ties
+/// the `left` bars before it and strictly beats the `right` bars after it
+/// (ties go to the latest bar, as on TradingView).
 fn pivot(h: &Hist, left: usize, right: usize, high: bool) -> f64 {
     let n = left + right + 1;
     if h.seen() < n {
@@ -330,7 +331,7 @@ fn pivot(h: &Hist, left: usize, right: usize, high: bool) -> f64 {
                 (false, false) => c <= x,
             }
     };
-    let ok = (right + 1..n).all(|i| beats(h.get(i), true)) && (0..right).all(|i| beats(h.get(i), false));
+    let ok = (right + 1..n).all(|i| beats(h.get(i), false)) && (0..right).all(|i| beats(h.get(i), true));
     if ok { c } else { f64::NAN }
 }
 

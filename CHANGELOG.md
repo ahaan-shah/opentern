@@ -23,6 +23,7 @@
 - **Up/down colours sit with the candle colours.** Settings → Chart and a chart's Settings (Symbol tab) show the choice right under Color bars based on previous close, and Body, Borders and Wick switch with it as you pick. Colours you set by hand for each way are kept. Thanks to the author of pull request #94.
 
 ### Fixed
+- **Pivots on equal highs or lows land on the right bar.** When two or more bars tie for a swing high or low, `ta.pivothigh`, `ta.pivotlow` and the Pivot Points High Low indicator now mark the latest of them, as TradingView does, instead of the first. From issue #107.
 - **Weeks on Hyperliquid start on Monday.** Weeks of two or more were built from Hyperliquid's 3-day bars, which run across Mondays, so a bar mixed two weeks' prices. Weeks, and days of two or more, are now always built from single days. Issue #100.
 - **No half-built first week or month on Kraken, Gemini and Hyperliquid.** These only serve their newest bars, so the oldest weekly or monthly bar on the chart was built from just its last few days. It's left out now, as on other exchanges. Issue #100.
 - **A new drawing shows on every chart of its symbol, even right after you switch charts.** Clicking another chart of the same symbol within two seconds of drawing could lose the drawing on that chart, and then from the saved layout. Issue #100.
