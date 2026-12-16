@@ -933,6 +933,11 @@ impl App {
                 }
                 self.chart.push_undo();
                 let ids: Vec<u64> = made.iter().map(|d| d.id).collect();
+                if self.agent_anim {
+                    let name = self.claude.chat_agent(ctx.0).name();
+                    self.chart.agent.add(name, ids.iter().copied());
+                    self.egui_ctx.request_repaint();
+                }
                 self.chart.drawings.extend(made);
                 self.chart.drawings_changed += 1;
                 self.layout.hide_drawings = false;

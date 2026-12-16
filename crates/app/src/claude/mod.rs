@@ -25,6 +25,7 @@ pub mod proxy;
 pub mod setup;
 pub mod style;
 pub mod tools;
+pub mod typing;
 
 use crate::app::App;
 use crate::i18n::{date, msg, nt, tr, trf, trl, trm};
@@ -498,6 +499,15 @@ impl Claude {
 
     pub fn chat(&self) -> Option<&Chat> {
         self.chats.iter().find(|c| Some(c.id) == self.active)
+    }
+
+    /// The agent chat `id` talks to (the panel's when there's no such chat).
+    pub fn chat_agent(&self, id: u64) -> Agent {
+        self.chats
+            .iter()
+            .find(|c| c.id == id)
+            .map(|c| c.agent)
+            .unwrap_or(self.current())
     }
 
     /// The agent the panel shows (Claude until one is picked).
@@ -1272,6 +1282,7 @@ impl App {
     /// Reads every running chat's events; answers the app's tool calls.
     pub(crate) fn poll_claude(&mut self) {
         self.poll_tool_waits();
+        self.typing_tick();
         if self.claude.clients.is_empty() {
             if self.claude.dirty {
                 self.claude_save();
@@ -1345,6 +1356,16 @@ impl App {
             l.default = Some(level);
             self.claude.dirty = true;
             return;
+        }
+        // The agent writing a script: typed into the editor (`typing.rs`).
+        match &e {
+            Event::ToolStart { index, id: tid, name } => {
+                return self.typing_start(id, *index, tid.clone(), name.clone());
+            }
+            Event::ToolDelta { index, json } => return self.typing_delta(id, *index, json),
+            Event::ToolUse { id: tid, name, input } => self.typing_call(id, tid, name, input),
+            Event::ToolResult { id: tid, error, .. } => self.typing_answer(id, tid, *error),
+            _ => {}
         }
         let mut exited = false;
         let mut done = false;
@@ -1470,7 +1491,12 @@ impl App {
                 expire_asks(chat);
                 drop_empty(chat);
             }
-            Event::Mcp { .. } | Event::Limits(_) | Event::Models(_) | Event::Effort { .. } => {}
+            Event::Mcp { .. }
+            | Event::Limits(_)
+            | Event::Models(_)
+            | Event::Effort { .. }
+            | Event::ToolStart { .. }
+            | Event::ToolDelta { .. } => {}
         }
         self.claude.dirty = true;
         if (done || exited) && self.layout.widget != Some(crate::shell::Widget::Claude) {

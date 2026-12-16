@@ -423,6 +423,9 @@ msgstr "{0} के मुकाबले"
 msgid "Agent"
 msgstr "एजेंट"
 
+msgid "Agent drawing animations"
+msgstr "एजेंट की ड्रॉइंग एनिमेशन"
+
 msgid "Agent panel"
 msgstr "एजेंट पैनल"
 
@@ -6988,6 +6991,9 @@ msgstr "खाता रीसेट हुआ।"
 
 msgid "The agent knows more"
 msgstr "एजेंट अब ज़्यादा जानता है"
+
+msgid "The agent's cursor draws on the chart, and its code types itself into the Script Editor."
+msgstr "एजेंट का कर्सर चार्ट पर ड्रॉ करता है, और उसका कोड स्क्रिप्ट एडिटर में अपने आप टाइप होता है।"
 
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
 msgstr "चलाएँ के पास वाला कीड़े का बटन आपकी स्क्रिप्ट को हर बार से गुज़ारता है और हर बार पर हर वेरिएबल का मान दिखाता है।"

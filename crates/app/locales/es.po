@@ -423,6 +423,9 @@ msgstr "Frente a {0}"
 msgid "Agent"
 msgstr "Agente"
 
+msgid "Agent drawing animations"
+msgstr "Animaciones de dibujo del agente"
+
 msgid "Agent panel"
 msgstr "Panel del agente"
 
@@ -6988,6 +6991,9 @@ msgstr "La cuenta se restableció."
 
 msgid "The agent knows more"
 msgstr "El agente sabe más"
+
+msgid "The agent's cursor draws on the chart, and its code types itself into the Script Editor."
+msgstr "El cursor del agente dibuja en el gráfico y su código se escribe solo en el Editor de scripts."
 
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
 msgstr "El botón del bicho junto a Ejecutar recorre tu script barra a barra y muestra el valor de cada variable en cada una."

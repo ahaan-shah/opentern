@@ -423,6 +423,9 @@ msgstr "相对 {0}"
 msgid "Agent"
 msgstr "代理"
 
+msgid "Agent drawing animations"
+msgstr "代理绘图动画"
+
 msgid "Agent panel"
 msgstr "代理面板"
 
@@ -6988,6 +6991,9 @@ msgstr "账户已重置。"
 
 msgid "The agent knows more"
 msgstr "智能体知道得更多"
+
+msgid "The agent's cursor draws on the chart, and its code types itself into the Script Editor."
+msgstr "代理的光标在图表上绘图，其代码会自动输入到脚本编辑器中。"
 
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
 msgstr "“运行”旁边的虫子按钮让脚本逐根 K 线执行，并显示每根 K 线上每个变量的值。"

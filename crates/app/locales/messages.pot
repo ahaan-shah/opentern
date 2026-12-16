@@ -423,6 +423,9 @@ msgstr ""
 msgid "Agent"
 msgstr ""
 
+msgid "Agent drawing animations"
+msgstr ""
+
 msgid "Agent panel"
 msgstr ""
 
@@ -6987,6 +6990,9 @@ msgid "The account was reset."
 msgstr ""
 
 msgid "The agent knows more"
+msgstr ""
+
+msgid "The agent's cursor draws on the chart, and its code types itself into the Script Editor."
 msgstr ""
 
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."

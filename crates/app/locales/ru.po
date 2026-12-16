@@ -423,6 +423,9 @@ msgstr "Относительно {0}"
 msgid "Agent"
 msgstr "Агент"
 
+msgid "Agent drawing animations"
+msgstr "Анимация рисования агента"
+
 msgid "Agent panel"
 msgstr "Панель агента"
 
@@ -6988,6 +6991,9 @@ msgstr "Счёт сброшен."
 
 msgid "The agent knows more"
 msgstr "Агент знает больше"
+
+msgid "The agent's cursor draws on the chart, and its code types itself into the Script Editor."
+msgstr "Курсор агента рисует на графике, а его код сам набирается в редакторе скриптов."
 
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
 msgstr "Кнопка с жуком рядом с «Запустить» проводит скрипт по барам и показывает значение каждой переменной на каждом из них."

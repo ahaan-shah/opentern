@@ -110,6 +110,16 @@ pub enum Event {
     TextStart,
     Text(String),
     Thinking,
+    /// A tool call starts streaming (its JSON follows in `ToolDelta`s).
+    ToolStart {
+        index: u64,
+        id: String,
+        name: String,
+    },
+    ToolDelta {
+        index: u64,
+        json: String,
+    },
     ToolUse {
         id: String,
         name: String,
@@ -650,8 +660,21 @@ pub fn parse(v: &Value) -> Vec<Event> {
                 Some("content_block_start") => match e["content_block"]["type"].as_str() {
                     Some("text") => out.push(Event::TextStart),
                     Some("thinking") => out.push(Event::Thinking),
+                    Some("tool_use") => out.push(Event::ToolStart {
+                        index: e["index"].as_u64().unwrap_or(0),
+                        id: e["content_block"]["id"].as_str().unwrap_or("").to_string(),
+                        name: e["content_block"]["name"].as_str().unwrap_or("").to_string(),
+                    }),
                     _ => {}
                 },
+                Some("content_block_delta") if e["delta"]["type"] == "input_json_delta" => {
+                    if let Some(j) = e["delta"]["partial_json"].as_str() {
+                        out.push(Event::ToolDelta {
+                            index: e["index"].as_u64().unwrap_or(0),
+                            json: j.to_string(),
+                        });
+                    }
+                }
                 Some("content_block_delta") if e["delta"]["type"] == "text_delta" => {
                     if let Some(t) = e["delta"]["text"].as_str() {
                         out.push(Event::Text(t.to_string()));

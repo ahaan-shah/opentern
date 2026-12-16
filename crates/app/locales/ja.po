@@ -423,6 +423,9 @@ msgstr "{0}比"
 msgid "Agent"
 msgstr "エージェント"
 
+msgid "Agent drawing animations"
+msgstr "エージェントの描画アニメーション"
+
 msgid "Agent panel"
 msgstr "エージェントパネル"
 
@@ -6988,6 +6991,9 @@ msgstr "口座をリセットしました。"
 
 msgid "The agent knows more"
 msgstr "エージェントがもっと詳しく"
+
+msgid "The agent's cursor draws on the chart, and its code types itself into the Script Editor."
+msgstr "エージェントのカーソルがチャートに描画し、そのコードがスクリプトエディターに自動で入力されます。"
 
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
 msgstr "「実行」の隣の虫のボタンで、スクリプトをバーごとに進め、各バーでの全変数の値を表示します。"

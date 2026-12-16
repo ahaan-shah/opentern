@@ -34,6 +34,18 @@ impl Doc {
     pub(crate) fn dirty(&self) -> bool {
         !self.readonly && self.text != self.saved
     }
+
+    /// Shows `text` as what's on disk (the agent wrote it).
+    pub(crate) fn reload(&mut self, text: String, mtime: Option<SystemTime>) {
+        self.saved = text.clone();
+        self.text = text;
+        self.mtime = mtime;
+    }
+
+    /// Back to what's on disk.
+    pub(crate) fn revert(&mut self) {
+        self.text = self.saved.clone();
+    }
 }
 
 pub struct Editor {
@@ -921,7 +933,8 @@ impl App {
         let Some(d) = self.editor.docs.get(self.editor.active) else {
             return false;
         };
-        if d.readonly {
+        // Not while the agent types into it (it's writing the file itself).
+        if d.readonly || self.typing_view(&d.key).is_some() {
             return false;
         }
         let file = d.key.clone();
@@ -985,7 +998,14 @@ impl App {
     fn sync_editor_files(&mut self) {
         let dir = self.scripts_dir();
         let mut changed = Vec::new();
-        for d in self.editor.docs.iter_mut().filter(|d| !d.readonly) {
+        // The agent's typing ends on what's on disk (`claude/typing.rs`).
+        let typing = self.typing.now.as_ref().map(|t| t.file.clone());
+        for d in self
+            .editor
+            .docs
+            .iter_mut()
+            .filter(|d| !d.readonly && Some(&d.key) != typing.as_ref())
+        {
             let now = std::fs::metadata(dir.join(&d.key)).and_then(|m| m.modified()).ok();
             // One that can't be read keeps what's open (it looked empty, and
             // saving it emptied the file).
@@ -1986,7 +2006,10 @@ impl App {
         let c = code_colors(t);
         let key = doc.key.clone();
         let lang = doc.lang;
-        let readonly = doc.readonly;
+        // The agent typing into it (`claude/typing.rs`): it can't be edited
+        // meanwhile.
+        let typing = self.typing_view(&key);
+        let readonly = doc.readonly || typing.is_some();
         let err_line = self
             .scripts
             .iter()
@@ -2069,7 +2092,6 @@ impl App {
         let out = scroll.show(&mut child, |ui| {
             let view = ui.clip_rect();
             let bg = ui.painter().add(egui::Shape::Noop);
-            let fg = ui.painter().add(egui::Shape::Noop);
             ui.horizontal_top(|ui| {
                 ui.add_space(gutter_w);
                 let width = (view.width() - gutter_w - 8.0).max(100.0);
@@ -2177,8 +2199,44 @@ impl App {
                 // The gutter stays put while the code scrolls sideways.
                 let gutter = Rect::from_min_size(view.min, vec2(gutter_w - 6.0, view.height()));
                 over.insert(0, egui::Shape::rect_filled(gutter, 0.0, c.bg));
+                let mut agent_caret = None;
+                if let Some(v) = &typing {
+                    let at = |ci: usize| g.pos_from_cursor(CCursor::new(ci)).translate(origin.to_vec2());
+                    let wash = |under: &mut Vec<egui::Shape>, (a, b): (usize, usize), color: Color32| {
+                        if b > a {
+                            let (ra, rb) = (at(a), at(b));
+                            let r = Rect::from_x_y_ranges(full_x, ra.top()..=rb.bottom());
+                            under.push(egui::Shape::rect_filled(r, 0.0, color));
+                        }
+                    };
+                    wash(&mut under, v.typed, t.accent.gamma_multiply(0.07));
+                    if let Some(d) = v.doomed {
+                        wash(&mut under, d, t.neg.gamma_multiply(0.22));
+                    }
+                    let r = at(v.caret);
+                    over.push(egui::Shape::rect_filled(
+                        Rect::from_min_size(r.min, vec2(2.0, r.height())),
+                        1.0,
+                        t.accent,
+                    ));
+                    // The pill goes past the line's end, off the code.
+                    let eol = doc.text.chars().skip(v.caret).take_while(|c| *c != '\n').count();
+                    agent_caret = Some((r, at(v.caret + eol).right()));
+                }
                 ui.painter().set(bg, egui::Shape::Vec(under));
-                ui.painter().set(fg, egui::Shape::Vec(over));
+                // After the code, so code scrolled sideways goes under the
+                // gutter, not over its line numbers.
+                ui.painter().add(egui::Shape::Vec(over));
+                if let (Some((r, eol)), Some(v)) = (agent_caret, &typing) {
+                    let p = ui.painter().with_clip_rect(view);
+                    crate::chart::agent::pill_at(&p, t, pos2(eol + 14.0, r.center().y - 10.0), v.agent, 1.0, true);
+                    // Keep it in sight, clear of the gutter.
+                    let near = Rect::from_min_max(
+                        pos2(r.left() - gutter_w - 24.0, r.top() - row_h * 3.0),
+                        pos2(r.right() + 40.0, r.bottom() + row_h * 3.0),
+                    );
+                    ui.scroll_to_rect(near, None);
+                }
                 if let Some(line) = ui.data_mut(|d| d.remove_temp::<usize>(id.with("scroll-to")))
                     && let Some(row) = g.rows.get(line)
                 {

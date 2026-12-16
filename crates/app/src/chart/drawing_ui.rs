@@ -152,7 +152,7 @@ impl DrawUi {
     }
 }
 
-fn geo<'a>(chart: &'a Chart, x: XMap, y: YMap, rect: Rect) -> Geo<'a> {
+pub(super) fn geo<'a>(chart: &'a Chart, x: XMap, y: YMap, rect: Rect) -> Geo<'a> {
     Geo {
         tm: draw::TimeMap {
             bars: &chart.bars,
@@ -632,9 +632,26 @@ pub fn paint(
     let g = geo(chart, x, y, rect);
     let p = painter.with_clip_rect(rect);
     if !tools.hide_all {
+        let now = painter.ctx().input(|i| i.time);
+        let playing = chart.agent.active();
         for d in chart.drawings.iter().filter(|d| d.shows_on(chart.tf)) {
             let sel = du.is_selected(d.id) || du.hovered == Some(d.id);
-            draw::paint(&p, d, &g, sel, bg);
+            if !playing {
+                draw::paint(&p, d, &g, sel, bg);
+                continue;
+            }
+            // The agent drawing it (`agent.rs`).
+            match chart.agent.stage(d, now) {
+                super::agent::Stage::Done => draw::paint(&p, d, &g, sel, bg),
+                super::agent::Stage::Fresh => draw::paint(&p, d, &g, sel, bg),
+                super::agent::Stage::Hidden => {}
+                super::agent::Stage::Partial(pts) => {
+                    let mut d = d.clone();
+                    d.pts = pts;
+                    d.text.clear();
+                    draw::paint(&p, &d, &g, false, bg);
+                }
+            }
         }
     }
     if let Some(d) = &du.placing {

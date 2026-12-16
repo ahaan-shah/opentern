@@ -477,6 +477,7 @@ impl App {
                 if !self.script_files().contains(&f) {
                     return Some(error(format!("There's no {f} in the scripts folder.")));
                 }
+                self.agent_adds_study();
                 if self.add_script(&f) {
                     return Some(text(format!("Confirm the inputs for {f} in Opentern.")));
                 }
@@ -519,6 +520,7 @@ impl App {
                     .or_else(|| all.iter().find(|m| m.name.to_lowercase().contains(&q)));
                 match m {
                     Some(m) => {
+                        self.agent_adds_study();
                         self.add_study(m);
                         text(format!("Added {} to the chart.", m.name))
                     }

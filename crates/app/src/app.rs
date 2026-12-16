@@ -175,6 +175,11 @@ pub struct App {
     pub(crate) still_menu: Option<String>,
     /// `OPENTERN_STILL=measure`: show a measure once bars are in.
     still_measure: bool,
+    /// `agent-draw`: the agent's cursor drawing sample markup.
+    still_agent: bool,
+    /// `agent-type`: a made-up agent writing a script, then editing it:
+    /// how far it's got (bytes of the call's JSON sent, per step).
+    pub(crate) still_type: Option<(usize, usize)>,
     /// `OPENTERN_STILL=alert:move|list|intervals`, `complete`, `debug`: the
     /// alert dialog on a change in % (on a watchlist, or a study on two
     /// intervals), the editor's completions,
@@ -248,6 +253,11 @@ pub struct App {
     /// Settings → Drawings: after each drawing, back to the cursor (else
     /// the tool stays picked until another is, or Esc).
     pub(crate) back_to_cursor: bool,
+    /// Settings → Drawings → "Agent drawing animations": the agent's
+    /// cursor draws on the chart and types in the Script Editor.
+    pub(crate) agent_anim: bool,
+    /// The agent typing a script into the editor (`claude/typing.rs`).
+    pub(crate) typing: crate::claude::typing::State,
     /// The open layout's drawings by symbol, as last taken from its charts
     /// (`drawings_now` adds what's on them since).
     pub(crate) layout_drawings: std::collections::BTreeMap<String, Vec<Drawing>>,
@@ -449,6 +459,8 @@ impl App {
             grid_rect: egui::Rect::NOTHING,
             still_menu: None,
             still_measure: false,
+            still_agent: false,
+            still_type: None,
             still_feature: None,
             still_watch_drag: None,
             still_text: None,
@@ -480,6 +492,8 @@ impl App {
             egui_ctx: ctx.clone(),
             draw_styles: HashMap::new(),
             back_to_cursor: false,
+            agent_anim: true,
+            typing: Default::default(),
             layout_drawings: Default::default(),
             layout_autosave: true,
             layout_clean: None,
@@ -495,6 +509,7 @@ impl App {
             panics: 0,
         };
         app.back_to_cursor = app.store.value(crate::settings::AFTER_DRAWING).as_deref() == Some("cursor");
+        app.agent_anim = app.store.value(crate::settings::AGENT_ANIM).as_deref() != Some("off");
         app.layout_autosave = app.store.value(crate::layouts::AUTOSAVE).as_deref() != Some("off");
         for t in app.store.templates("drawing") {
             if let (Some(tool), Ok(style)) = (
@@ -997,6 +1012,10 @@ impl App {
                 }
             } else if part == "measure" {
                 self.still_measure = true;
+            } else if part == "agent-draw" {
+                self.still_agent = true;
+            } else if part == "agent-type" {
+                self.still_type = Some((0, 0));
             } else if part == "window" {
                 self.open_chart_window();
             } else if matches!(
@@ -3384,6 +3403,37 @@ impl App {
         }
         if self.chart.bars.len() > 80 {
             self.still_samples();
+        }
+        if let Some((step, sent)) = self.still_type {
+            self.still_type_step(step, sent);
+        }
+        if self.still_agent
+            && self.chart.bars.len() > 80
+            && self.chart_ui.main_rect.width() > 50.0
+            && self.egui_ctx.input(|i| i.time) > 2.5
+        {
+            self.still_agent = false;
+            let b = &self.chart.bars;
+            let n = b.len();
+            let hi = b[n - 60..].iter().map(|x| x.high).fold(f64::MIN, f64::max);
+            let lo = b[n - 60..].iter().map(|x| x.low).fold(f64::MAX, f64::min);
+            let (gt, gb) = (b[n - 30].high, b[n - 28].low.min(b[n - 30].high - (hi - lo) * 0.04));
+            let entry = b[n - 12].close;
+            let r = (hi - lo) * 0.08;
+            let a = serde_json::json!({"action": "add", "drawings": [
+                {"tool": "trend_line", "text": "Buyside liquidity", "points": [{"bars_ago": 58, "price": hi}, {"bars_ago": 1, "price": hi}]},
+                {"tool": "trend_line", "text": "Sellside liquidity", "points": [{"bars_ago": 55, "price": lo}, {"bars_ago": 1, "price": lo}]},
+                {"tool": "rectangle", "text": "FVG", "points": [{"bars_ago": 30, "price": gt}, {"bars_ago": 3, "price": gb}]},
+                {"tool": "long_position", "points": [{"bars_ago": 12, "price": entry}, {"bars_ago": 0, "price": entry + 2.0 * r}, {"bars_ago": 0, "price": entry - r}]},
+            ]});
+            let _ = self.tool_drawings((0, "", &serde_json::Value::Null), &a);
+            self.agent_adds_study();
+            if let Some(m) = opentern_series::builtins::all()
+                .iter()
+                .find(|m| m.name.starts_with("Bollinger Bands"))
+            {
+                self.add_study(m);
+            }
         }
         if self.still_measure && self.chart.bars.len() > 80 {
             self.still_measure = false;

@@ -423,6 +423,9 @@ msgstr "Mot {0}"
 msgid "Agent"
 msgstr "Agent"
 
+msgid "Agent drawing animations"
+msgstr "Agentens ritanimationer"
+
 msgid "Agent panel"
 msgstr "Agentpanel"
 
@@ -6988,6 +6991,9 @@ msgstr "Kontot återställdes."
 
 msgid "The agent knows more"
 msgstr "Agenten vet mer"
+
+msgid "The agent's cursor draws on the chart, and its code types itself into the Script Editor."
+msgstr "Agentens markör ritar på diagrammet, och dess kod skriver sig själv i Skriptredigeraren."
 
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
 msgstr "Insektsknappen bredvid Kör stegar ditt skript genom staplarna och visar varje variabels värde på var och en."

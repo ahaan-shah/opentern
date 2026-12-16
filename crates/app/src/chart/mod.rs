@@ -2,6 +2,7 @@
 //! panes and how it's scrolled and zoomed. Drawing and input live in
 //! `paint.rs` and `ui.rs`; this file owns the data and its life cycle.
 
+pub mod agent;
 pub mod draw;
 pub mod drawing_ui;
 pub mod groups;
@@ -297,6 +298,8 @@ pub struct Chart {
     pub drawings: Vec<draw::Drawing>,
     /// Bumped when drawings change, so they get saved.
     pub drawings_changed: u64,
+    /// The agent drawing on it (`agent.rs`), played back.
+    pub agent: agent::Show,
     undo: Vec<Step>,
     redo: Vec<Step>,
     /// Bumped on every change worth saving.
@@ -647,6 +650,7 @@ impl Chart {
             fit_days: None,
             drawings: Vec::new(),
             drawings_changed: 0,
+            agent: Default::default(),
             undo: Vec::new(),
             redo: Vec::new(),
             changed: 0,

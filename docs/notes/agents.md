@@ -542,3 +542,29 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   colours, like Codex. Credited in the README and THIRD-PARTY-LICENSES.
 - Not done: a Windows npm install isn't followed (`npm_binary`); the model
   menu isn't grouped by provider yet (long with many providers).
+
+## The agent at work (Dec 2026)
+After a TradingView-style "AI marks up the chart" video. Settings →
+Drawings → "Agent drawing animations" (`App::agent_anim`, store key
+`agent_animations`) turns all of it off.
+- **Chart** (`chart/agent.rs`): drawings the agent adds are in the chart at
+  once (the tool answers straight away); `Chart::agent` (`Show`) plays them
+  back: a pointer with the agent's name in an accent pill (ghost pills
+  trail it) glides to each one and drags it out point by point; a drawing
+  waiting its turn isn't painted. The chart scrolls first when a drawing is
+  out of view. Studies the agent adds draw in from the left once they have
+  values (`expect_studies`, `swept` in `chart/ui.rs`).
+- **No "clear the agent's drawings" chip** (built, then dropped: the
+  maintainer found it bloat on the chart, and it overlapped the legend and
+  multi-chart's maximize). The eraser, undo, or asking the agent do it.
+- **Script Editor** (`claude/typing.rs`): Claude Code's tool calls stream
+  (`ToolStart`/`ToolDelta` from `input_json_delta`; `fields` reads the JSON
+  so far), so a Write or Edit to a script types in as the model writes it.
+  The others' edits play from the file as it was when the call started to
+  the file as it is. An edit lights the replaced text red, then types the
+  new. While it plays the doc can't be edited or saved, and the "changed
+  on disk" reload leaves it alone; at the end it holds exactly the disk.
+- Stills: `agent-draw` (sample markup plus Bollinger Bands, 2.5 s in) and
+  `agent-type` (a made-up Write, then an Edit).
+- Checked with simulated calls (the stills) and the maintainer's own try
+  with Claude; not yet with Codex, Antigravity or OpenCode.

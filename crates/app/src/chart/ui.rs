@@ -498,6 +498,8 @@ pub fn show(
 ) -> Vec<Action> {
     let mut actions = Vec::new();
     chart.replay_tick(ui.ctx());
+    super::agent::Show::tick(chart, ui.ctx(), cui.main_rect.width());
+    let now = ui.ctx().input(|i| i.time);
     let full = ui.max_rect();
     let pal = chart.style.palette(t);
     let painter = ui.painter_at(full);
@@ -1463,7 +1465,19 @@ pub fn show(
                 log: false,
                 invert: false,
             };
-            draw_study(&p, &chart.bars, s, 0, &bottom_y, &x, first, last, n, ppp, g.rect);
+            draw_study(
+                &swept(&p, chart, s.uid, g.rect, now),
+                &chart.bars,
+                s,
+                0,
+                &bottom_y,
+                &x,
+                first,
+                last,
+                n,
+                ppp,
+                g.rect,
+            );
         }
         // Pane indicators moved onto the price chart: their own scale, the
         // pane's whole height (an RSI over the candles).
@@ -1473,7 +1487,19 @@ pub fn show(
             .filter(|s| s.pane == 0 && s.shown(chart.tf) && s.meta().placement == Placement::Pane)
         {
             let own_y = own_study_ymap(chart, s, &x, first, last, n, g.rect);
-            draw_study(&p, &chart.bars, s, 0, &own_y, &x, first, last, n, ppp, g.rect);
+            draw_study(
+                &swept(&p, chart, s.uid, g.rect, now),
+                &chart.bars,
+                s,
+                0,
+                &own_y,
+                &x,
+                first,
+                last,
+                n,
+                ppp,
+                g.rect,
+            );
         }
         for s in chart.studies.iter().filter(|s| s.shown(chart.tf)) {
             draw_bg(&p, s, 0, &x, first, last, n, g.rect);
@@ -1491,13 +1517,37 @@ pub fn show(
                         && (s.meta().plots.iter().any(|plot| plot.pane(s.pane) == 0) || overlay_drawings(s))))
         };
         for s in chart.studies.iter().filter(on_main).filter(|s| behind_bars(s)) {
-            draw_study(&p, &chart.bars, s, 0, &g.y, &x, first, last, n, ppp, g.rect);
+            draw_study(
+                &swept(&p, chart, s.uid, g.rect, now),
+                &chart.bars,
+                s,
+                0,
+                &g.y,
+                &x,
+                first,
+                last,
+                n,
+                ppp,
+                g.rect,
+            );
         }
         draw_series(&p, chart, &g.y, &x, first, last, ppp, g.rect);
         draw_compares(&p, chart, &g.y, &x, first, last, &owns);
         super::profile::paint_overlays(&p, chart, &g.y, &x, first, last, g.rect);
         for s in chart.studies.iter().filter(on_main).filter(|s| !behind_bars(s)) {
-            draw_study(&p, &chart.bars, s, 0, &g.y, &x, first, last, n, ppp, g.rect);
+            draw_study(
+                &swept(&p, chart, s.uid, g.rect, now),
+                &chart.bars,
+                s,
+                0,
+                &g.y,
+                &x,
+                first,
+                last,
+                n,
+                ppp,
+                g.rect,
+            );
         }
         // Pane indicators moved onto the price chart: their `force_overlay`
         // drawings on the price scale.
@@ -1540,7 +1590,19 @@ pub fn show(
                 super::profile::paint_seasonality(&p, years, &g.y, g.rect, pal.text2);
                 continue;
             }
-            draw_study(&p, &chart.bars, s, pane_id, &g.y, &x, first, last, n, ppp, g.rect);
+            draw_study(
+                &swept(&p, chart, s.uid, g.rect, now),
+                &chart.bars,
+                s,
+                pane_id,
+                &g.y,
+                &x,
+                first,
+                last,
+                n,
+                ppp,
+                g.rect,
+            );
         }
         // Divider line above the pane.
         painter.hline(
@@ -2173,6 +2235,15 @@ pub fn show(
     }
     if let Some(g) = geos.first() {
         super::drawing_ui::paint_measure(&painter, chart, &cui.draw, x, g.y, g.rect);
+    }
+    // The agent's cursor, over it all.
+    if let Some(g) = geos.first()
+        && chart.agent.active()
+    {
+        let mut show = std::mem::take(&mut chart.agent);
+        let geo = super::drawing_ui::geo(chart, x, g.y, g.rect);
+        show.paint(&painter, chart, &geo, t, now);
+        chart.agent = show;
     }
 
     // ---- states with nothing to draw yet
@@ -3252,6 +3323,17 @@ fn draw_hline(p: &Painter, h: &super::style::HLineLook, y: &YMap, ppp: f32, rect
         Stroke::new(h.width as f32, c32(h.color)),
         h.style,
     );
+}
+
+/// A study's painter, cut to the part the agent's sweep has reached.
+fn swept(p: &Painter, chart: &Chart, uid: u64, rect: Rect, now: f64) -> Painter {
+    match chart.agent.sweep(uid, now) {
+        Some(f) => p.with_clip_rect(Rect::from_min_max(
+            rect.min,
+            pos2(rect.left() + rect.width() * f, rect.bottom()),
+        )),
+        None => p.clone(),
+    }
 }
 
 #[allow(clippy::too_many_arguments)]

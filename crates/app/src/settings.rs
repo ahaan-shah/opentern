@@ -265,6 +265,10 @@ const CACHE_SIZE_ID: &str = "settings-cache-size";
 /// ("cursor": back to the cursor; else it stays picked).
 pub const AFTER_DRAWING: &str = "after_drawing";
 
+/// Settings → Drawings: "off" plays no agent animations (drawings and
+/// code appear at once).
+pub const AGENT_ANIM: &str = "agent_animations";
+
 impl App {
     /// Opens Settings at `cat` (or closes it if it's already showing that).
     pub(crate) fn open_settings(&mut self, cat: Cat) {
@@ -1019,6 +1023,20 @@ impl App {
             let _ = self
                 .store
                 .set_value(AFTER_DRAWING, if back { "cursor" } else { "keep" });
+        }
+        ui.add_space(22.0);
+        crate::dialogs::section(ui, t, tr("Agents"));
+        ui.add_space(4.0);
+        let mut on = self.agent_anim;
+        crate::widgets::checkbox(ui, &mut on, tr("Agent drawing animations")).on_hover_text(tr(
+            "The agent's cursor draws on the chart, and its code types itself into the Script Editor.",
+        ));
+        if on != self.agent_anim {
+            self.agent_anim = on;
+            let _ = self.store.set_value(AGENT_ANIM, if on { "on" } else { "off" });
+            if !on {
+                self.chart.agent.finish();
+            }
         }
         ui.add_space(22.0);
         crate::dialogs::section(ui, t, tr("Default look"));

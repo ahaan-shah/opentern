@@ -423,6 +423,9 @@ msgstr "Gegenüber {0}"
 msgid "Agent"
 msgstr "Agent"
 
+msgid "Agent drawing animations"
+msgstr "Zeichenanimationen des Agenten"
+
 msgid "Agent panel"
 msgstr "Agent-Panel"
 
@@ -6988,6 +6991,9 @@ msgstr "Das Konto wurde zurückgesetzt."
 
 msgid "The agent knows more"
 msgstr "Der Agent weiß mehr"
+
+msgid "The agent's cursor draws on the chart, and its code types itself into the Script Editor."
+msgstr "Der Cursor des Agenten zeichnet auf dem Chart, und sein Code tippt sich selbst in den Skript-Editor."
 
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
 msgstr "Der Käfer-Knopf neben Ausführen geht dein Skript Bar für Bar durch und zeigt auf jeder den Wert jeder Variablen."
