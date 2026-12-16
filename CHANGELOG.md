@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **Forex in a script's `request.security` counts days like the pair's own chart.** Asking for a currency pair from a chart of something else (say BTCUSDT) counted its 4-hour candles from midnight New York instead of 5pm, an hour off; a gold or oil future asked for from a forex chart counted from 5pm instead of its first bar; and those futures said they were "forex" in `syminfo.type`. Issue #122.
+- **Windows: fullscreen right after leaving it.** Going back in during the same moment the window was put back maximized could leave fullscreen short of the taskbar. Issue #122.
+
 ## 0.3.24 (2026-12-15)
 
 A small fix release: forex candles drawn right on every interval, grids that copy the chart you're on, icons level with their text, and charts that keep their older history.

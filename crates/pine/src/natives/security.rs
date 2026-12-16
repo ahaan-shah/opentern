@@ -13,7 +13,7 @@
 
 use crate::compile::{Sec, SecBody};
 use crate::feed_key;
-use crate::run::{Frame, G, Ring, Stop, X, close_in, day_of, market_of, open_in};
+use crate::run::{Frame, G, Ring, Stop, X, close_in, day_key, day_of, market_of, open_in};
 use crate::value::V;
 use crate::{
     Env,
@@ -63,6 +63,7 @@ pub(crate) struct SecState {
     env: Option<Arc<Env>>,
     tz: jiff::tz::TimeZone,
     market: Market,
+    forex_grid: bool,
 }
 
 impl SecState {
@@ -104,11 +105,14 @@ impl SecState {
 
     /// A new bar of this context.
     fn push(&mut self, b: Bar) {
-        self.raw = Some(b);
+        let prev = self.raw.replace(b).map(|p| day_of(self.tf, p.time, &self.tz));
         self.bars.push(self.shown(&b));
         self.count += 1;
-        let day = day_of(self.tf, b.time, &self.tz);
-        self.new_session = !self.tf.is_intraday() || day != self.day.0;
+        // Sessions start at local midnight, as the chart's own
+        // (`opentern_series::study::sessions`); higher intervals count from
+        // the market's day (17:00 New York for forex), as `G::day_key`.
+        self.new_session = !self.tf.is_intraday() || prev != Some(day_of(self.tf, b.time, &self.tz));
+        let day = day_key(self.market, self.tf, b.time, &self.tz);
         if day != self.day.0 {
             self.day = (day, b.time);
         }
@@ -229,14 +233,17 @@ pub(crate) fn security(x: &mut X, sec: &Sec, f: &mut Frame, root: Option<&Frame>
 
 fn new_state(x: &X, sec: &SecBody, symbol: Option<&str>, tf: Timeframe, ha: bool) -> SecState {
     let g = &*x.g;
-    let (env, tz, market) = match symbol {
-        None => (None, g.tz.clone(), g.market),
+    let (env, tz, market, forex_grid) = match symbol {
+        None => (None, g.tz.clone(), g.market, g.forex_grid),
         Some(s) => {
-            let market = market_of(s.split_once(':').map_or("", |(p, _)| p), "");
+            let prefix = s.split_once(':').map_or("", |(p, _)| p);
+            let market = market_of(prefix, "");
             let (tz, kind) = match market {
                 Market::Other => (g.tz.clone(), g.env.kind.as_str()),
                 Market::Crypto => (market.tz(), "crypto"),
-                Market::Forex => (market.tz(), "forex"),
+                // Pairs (FX, OANDA), or the futures that trade forex hours.
+                Market::Forex if matches!(prefix, "FX" | "OANDA") => (market.tz(), "forex"),
+                Market::Forex => (market.tz(), "futures"),
                 _ => (market.tz(), "stock"),
             };
             let env = Env {
@@ -245,7 +252,8 @@ fn new_state(x: &X, sec: &SecBody, symbol: Option<&str>, tf: Timeframe, ha: bool
                 libraries: Vec::new(),
                 ..(*g.env).clone()
             };
-            (Some(Arc::new(env)), tz, market)
+            let grid = crate::run::forex_grid(market, prefix, kind);
+            (Some(Arc::new(env)), tz, market, grid)
         }
     };
     SecState {
@@ -269,6 +277,7 @@ fn new_state(x: &X, sec: &SecBody, symbol: Option<&str>, tf: Timeframe, ha: bool
         env,
         tz,
         market,
+        forex_grid,
     }
 }
 
@@ -281,6 +290,7 @@ fn run_on(x: &mut X, sec: &SecBody, st: &mut SecState, fr: &mut Frame) -> Result
         std::mem::swap(&mut g.tf, &mut st.tf);
         std::mem::swap(&mut g.tz, &mut st.tz);
         std::mem::swap(&mut g.market, &mut st.market);
+        std::mem::swap(&mut g.forex_grid, &mut st.forex_grid);
         if let Some(e) = &mut st.env {
             std::mem::swap(&mut g.env, e);
         }

@@ -338,15 +338,7 @@ impl G {
     pub fn new(env: Arc<Env>, version: u8, bar_hist: usize) -> G {
         let tz = jiff::tz::TimeZone::get(&env.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
         let market = market_of(env.prefix(), &env.kind);
-        let forex_grid = market == Market::Forex
-            && opentern_core::bartime::forex_grid(
-                env.prefix(),
-                if env.kind == "forex" {
-                    opentern_core::AssetKind::Forex
-                } else {
-                    opentern_core::AssetKind::Stock
-                },
-            );
+        let forex_grid = forex_grid(market, env.prefix(), &env.kind);
         G {
             env,
             tz,
@@ -502,11 +494,7 @@ impl G {
     /// local date, or for forex and the futures filed with it, the trading
     /// day from 17:00 New York (as the chart's own bars, `resample`).
     pub fn day_key(&self, t: i64) -> i64 {
-        if self.market == Market::Forex && self.tf.is_intraday() {
-            opentern_core::bartime::forex_day(t)
-        } else {
-            day_of(self.tf, t, &self.tz)
-        }
+        day_key(self.market, self.tf, t, &self.tz)
     }
 
     /// Where a local day's intraday bars are counted from.
@@ -523,6 +511,29 @@ impl G {
             _ => midnight(day, &self.tz),
         }
     }
+}
+
+/// `G::day_key` for any context (`request.security`'s own).
+pub(crate) fn day_key(market: Market, tf: Timeframe, t: i64, tz: &jiff::tz::TimeZone) -> i64 {
+    if market == Market::Forex && tf.is_intraday() {
+        opentern_core::bartime::forex_day(t)
+    } else {
+        day_of(tf, t, tz)
+    }
+}
+
+/// Whether a symbol's intraday bars sit on the 17:00 New York grid
+/// (`opentern_core::bartime::forex_grid`).
+pub(crate) fn forex_grid(market: Market, prefix: &str, kind: &str) -> bool {
+    market == Market::Forex
+        && opentern_core::bartime::forex_grid(
+            prefix,
+            if kind == "forex" {
+                opentern_core::AssetKind::Forex
+            } else {
+                opentern_core::AssetKind::Stock
+            },
+        )
 }
 
 /// The stamp of the daily-or-longer bar a local date falls in (as the

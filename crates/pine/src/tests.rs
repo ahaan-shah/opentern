@@ -2005,3 +2005,49 @@ plot(ta.ema(close, 4))"#;
     let i = b.len() - 1;
     assert!((inst.out.plots[0][i] - inst.out.plots[1][i]).abs() < 1e-9);
 }
+
+/// `request.security` on another market counts that market's days and 4h
+/// bars as its own chart would (issue #122): a pair's from 17:00 New York
+/// sharp, a future's from its day's first bar, whatever the chart is.
+#[test]
+fn security_counts_another_markets_day_as_its_chart_does() {
+    // Monday 2026-12-14 00:00 UTC (Sunday 19:00 New York), 48 hourly bars.
+    let mon = 1_765_670_400_000;
+    let h = 3_600_000;
+    let b: Vec<Bar> = (0..48)
+        .map(|i| Bar {
+            time: mon + i * h,
+            open: 1.0,
+            high: 1.0,
+            low: 1.0,
+            close: 1.0,
+            quote_volume: None,
+            volume: 1.0,
+        })
+        .collect();
+    let env = |id: &str, kind: &str| Env {
+        tickerid: id.into(),
+        kind: kind.into(),
+        timezone: "Etc/UTC".into(),
+        ..Env::default()
+    };
+    let feed = |e: &Env, sym: &str| {
+        e.feeds
+            .write()
+            .unwrap()
+            .insert(crate::feed_key(sym, H1), std::sync::Arc::new(b.clone()));
+    };
+    let body = |sym: &str| format!("plot(request.security(\"{sym}\", \"60\", time(\"240\")))");
+    for (chart, kind, sym) in [
+        ("BINANCE:BTCUSDT", "crypto", "FX:EURUSD"),
+        ("BINANCE:BTCUSDT", "crypto", "COMEX:GC1!"),
+        ("FX:EURUSD", "forex", "COMEX:GC1!"),
+    ] {
+        let e = env(chart, kind);
+        feed(&e, sym);
+        let (via, _) = run_fed(&body(sym), &b, e);
+        let own_kind = if sym.starts_with("FX:") { "forex" } else { "futures" };
+        let (own, _) = run_fed("plot(time(\"240\"))", &b, env(sym, own_kind));
+        assert_eq!(via, own, "{sym} from a {chart} chart");
+    }
+}

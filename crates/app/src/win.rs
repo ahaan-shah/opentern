@@ -280,8 +280,10 @@ pub(crate) fn fullscreen(ctx: &Context, on: bool) {
         if !resumed {
             clear_saved(ctx);
         }
-        let maximized = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
-        if (maximized && unmaximize_in_place(ctx)) || resumed {
+        // Asks the window itself (`IsZoomed`), not egui's `maximized`: that was
+        // read before this pass, and `settle` may have maximized the window
+        // since (issue #122).
+        if unmaximize_in_place(ctx) || resumed {
             // The command matters as much as the Win32 call: it clears winit's
             // own MAXIMIZED flag, without which entering fullscreen writes
             // `WS_MAXIMIZE` straight back.
