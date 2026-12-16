@@ -6,6 +6,7 @@
 //! Filters keep the rows that match; clicking a row opens it on the chart.
 
 use crate::app::App;
+use crate::dialogs::{Modal, TemplateKind};
 use crate::i18n::{msg, nt, tr, trm};
 use crate::icons::ph;
 use crate::theme::{self, Theme};
@@ -333,7 +334,48 @@ pub struct ScreenSetup {
     script: ScreenScript,
 }
 
+/// A saved screen (template kind `screener`): what to measure and which
+/// rows to keep, not where or how often.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ScreenTemplate {
+    pub scripts: Vec<ScriptCol>,
+    pub filters: Vec<Filter>,
+    pub hidden: Vec<Field>,
+}
+
+impl ScreenTemplate {
+    /// Nothing set up: no indicator and no filter.
+    pub fn is_empty(&self) -> bool {
+        self.scripts.is_empty() && self.filters.is_empty()
+    }
+}
+
 impl ScreenSetup {
+    /// This setup as a template. Empty boxes at the end are left out (the
+    /// toolbar always shows one).
+    pub(crate) fn template(&self) -> ScreenTemplate {
+        let full = self
+            .scripts
+            .iter()
+            .rposition(|c| c.script != ScreenScript::None)
+            .map_or(0, |i| i + 1);
+        ScreenTemplate {
+            scripts: self.scripts[..full].to_vec(),
+            filters: self.filters.clone(),
+            hidden: self.hidden.clone(),
+        }
+    }
+
+    /// Takes a template's indicators, filters and hidden columns in place
+    /// of its own; the list and the interval stay.
+    pub(crate) fn with_template(mut self, tpl: ScreenTemplate) -> ScreenSetup {
+        self.scripts = tpl.scripts;
+        self.filters = tpl.filters;
+        self.hidden = tpl.hidden;
+        self.migrated()
+    }
+
     /// An old save's single script becomes the first box; filters on
     /// columns that are gone go.
     pub(crate) fn migrated(mut self) -> ScreenSetup {
@@ -494,11 +536,57 @@ pub struct Screener {
     /// before it's removed), with when.
     born: Option<(usize, f64)>,
     dying: Option<(usize, f64)>,
+    /// A filter was just added: scroll the setup down to it.
+    added: bool,
     /// The search in the Add script list.
     add_query: String,
     /// Pine scripts' declarations by file, with the file's time when it
     /// was compiled (a column's name, plots and inputs).
     metas: HashMap<String, (Option<std::time::SystemTime>, &'static opentern_series::Meta)>,
+}
+
+impl Screener {
+    /// The table's rows, in its order: those that pass the filters, and
+    /// those still loading or that couldn't load.
+    fn shown(&self) -> Vec<&Row> {
+        let filters = &self.setup.filters;
+        let (sf, desc) = self.sort;
+        let mut rows: Vec<&Row> = self
+            .rows
+            .iter()
+            .filter(|r| !r.done || r.error.is_some() || r.passes(filters))
+            .collect();
+        rows.sort_by(|a, b| {
+            let (x, y) = (a.get(sf), b.get(sf));
+            let o = match (x.is_finite(), y.is_finite()) {
+                (true, true) => x.partial_cmp(&y).unwrap_or(std::cmp::Ordering::Equal),
+                (true, false) => std::cmp::Ordering::Greater,
+                (false, true) => std::cmp::Ordering::Less,
+                _ => std::cmp::Ordering::Equal,
+            };
+            if desc { o.reverse() } else { o }
+        });
+        rows
+    }
+
+    /// The symbols that pass the filters, in the table's order, once the
+    /// run is done.
+    fn matches(&self) -> Vec<Symbol> {
+        if self.pending > 0 {
+            return Vec::new();
+        }
+        self.shown()
+            .into_iter()
+            .filter(|r| r.done && r.error.is_none())
+            .map(|r| r.symbol.clone())
+            .collect()
+    }
+}
+
+/// What was picked in the Templates menu.
+enum Pick {
+    Apply(String),
+    Delete(String),
 }
 
 impl Default for Screener {
@@ -519,6 +607,7 @@ impl Default for Screener {
             panel: None,
             born: None,
             dying: None,
+            added: false,
             add_query: String::new(),
             metas: HashMap::new(),
         }
@@ -1096,8 +1185,9 @@ impl App {
         }
         // The setup scrolls on its own past half the panel, so the table
         // always has room however many indicators and filters there are.
-        let most = (ui.available_height() * 0.5).max(140.0);
-        egui::ScrollArea::vertical()
+        // The row of buttons under it stays put.
+        let most = (ui.available_height() * 0.5 - 38.0).max(102.0);
+        let setup = egui::ScrollArea::vertical()
             .id_salt("screen-setup")
             .max_height(most)
             .auto_shrink([false, true])
@@ -1224,22 +1314,12 @@ impl App {
                     if let Some(k) = remove {
                         self.screener.setup.filters.remove(k);
                     }
-                    if crate::widgets::button(
-                        ui,
-                        crate::widgets::Kind::Secondary,
-                        true,
-                        Some(ph::FUNNEL),
-                        tr("Add filter"),
-                    )
-                    .clicked()
-                    {
-                        self.screener
-                            .setup
-                            .filters
-                            .push(Filter::new(Field::Change, Op::Above, 0.0));
+                    if std::mem::take(&mut self.screener.added) {
+                        ui.scroll_to_cursor(Some(Align::BOTTOM));
                     }
                 });
             });
+        self.screener_actions(ui, setup.inner_rect.right());
         let field_names: Vec<(Field, String)> = Field::all(&self.screener.setup.scripts)
             .into_iter()
             .map(|f| (f, self.field_name(f)))
@@ -1325,24 +1405,7 @@ impl App {
                     }
                 }
             });
-            let filters = self.screener.setup.filters.clone();
-            let (sf, desc) = self.screener.sort;
-            let mut rows: Vec<&Row> = self
-                .screener
-                .rows
-                .iter()
-                .filter(|r| !r.done || r.error.is_some() || r.passes(&filters))
-                .collect();
-            rows.sort_by(|a, b| {
-                let (x, y) = (a.get(sf), b.get(sf));
-                let o = match (x.is_finite(), y.is_finite()) {
-                    (true, true) => x.partial_cmp(&y).unwrap_or(std::cmp::Ordering::Equal),
-                    (true, false) => std::cmp::Ordering::Greater,
-                    (false, true) => std::cmp::Ordering::Less,
-                    _ => std::cmp::Ordering::Equal,
-                };
-                if desc { o.reverse() } else { o }
-            });
+            let rows = self.screener.shown();
             // ↑ ↓ walk the rows, Enter opens one.
             let claim = crate::listnav::Claim::default();
             let (mut keys, nav) = crate::listnav::List::<String>::begin(
@@ -1447,6 +1510,117 @@ impl App {
         }
     }
 
+    /// Between the setup and the table: Add filter, Save template, and
+    /// (right, under Hidden at `right`) a new watchlist of the symbols that
+    /// match.
+    fn screener_actions(&mut self, ui: &mut Ui, right: f32) {
+        use crate::widgets::{Kind, button};
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 6.0;
+            if button(ui, Kind::Secondary, true, Some(ph::FUNNEL), tr("Add filter")).clicked() {
+                self.screener
+                    .setup
+                    .filters
+                    .push(Filter::new(Field::Change, Op::Above, 0.0));
+                self.screener.added = true;
+            }
+            let some = !self.screener.setup.template().is_empty();
+            if button(ui, Kind::Secondary, some, Some(ph::FLOPPY_DISK), tr("Save template")).clicked() {
+                self.modal = Some(Modal::SaveTemplate {
+                    kind: TemplateKind::Screener,
+                    name: String::new(),
+                    keep_text: false,
+                    look: None,
+                });
+            }
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.add_space((ui.max_rect().right() - right).max(0.0));
+                let found = self.screener.matches();
+                if button(
+                    ui,
+                    Kind::Secondary,
+                    !found.is_empty(),
+                    Some(ph::LIST_PLUS),
+                    tr("Create new list"),
+                )
+                .clicked()
+                {
+                    self.new_watchlist_of(ui.ctx(), found);
+                    self.layout.widget = Some(crate::shell::Widget::Watchlist);
+                }
+            });
+        });
+    }
+
+    /// Templates (beside Hidden): the saved screens, the one in use lit;
+    /// the bin shows on hover.
+    fn screener_templates(&mut self, ui: &mut Ui, t: &Theme) -> Option<Pick> {
+        let saved = self.store.templates(&TemplateKind::Screener.key()).to_vec();
+        let now = self.screener.setup.template();
+        let mut pick = None;
+        let r = crate::widgets::combo("screen-templates")
+            .selected_text(format!("{}  {}", ph::SQUARES_FOUR, tr("Templates")))
+            .close_on_click_outside()
+            .show_ui(ui, |ui| {
+                ui.set_width(230.0);
+                ui.spacing_mut().item_spacing.y = 1.0;
+                if saved.is_empty() {
+                    ui.add_space(8.0);
+                    ui.vertical_centered(|ui| ui.label(egui::RichText::new(tr("No templates yet")).color(t.text3)));
+                    ui.add_space(8.0);
+                }
+                for tpl in &saved {
+                    let on = serde_json::from_str::<ScreenTemplate>(&tpl.json).is_ok_and(|s| s == now);
+                    let resp = crate::widgets::menu_item_trailing(ui, t, None, &tpl.name, "", on, 28.0);
+                    let bin =
+                        egui::Rect::from_center_size(resp.rect.right_center() - vec2(16.0, 0.0), vec2(24.0, 24.0));
+                    let b = ui.interact(bin, resp.id.with("del"), Sense::click());
+                    let near = crate::motion::hover_if(&resp, resp.hovered() || b.hovered());
+                    if near > 0.0 {
+                        ui.painter().text(
+                            bin.center(),
+                            egui::Align2::CENTER_CENTER,
+                            ph::TRASH,
+                            theme::regular(14.0),
+                            crate::motion::with_alpha(
+                                crate::motion::lerp_color(t.text3, t.neg, crate::motion::hover(&b)),
+                                near,
+                            ),
+                        );
+                    }
+                    if b.on_hover_text(tr("Delete")).clicked() {
+                        pick = Some(Pick::Delete(tpl.name.clone()));
+                    } else if resp.clicked() {
+                        pick = Some(Pick::Apply(tpl.name.clone()));
+                        ui.close();
+                    }
+                }
+            });
+        self.still_open(ui, &r.response, "screener-templates");
+        pick
+    }
+
+    /// Puts a saved screen in place of the indicators and filters, and
+    /// runs it.
+    fn apply_screen_template(&mut self, name: &str) {
+        let Some(tpl) = self
+            .store
+            .templates(&TemplateKind::Screener.key())
+            .iter()
+            .find(|x| x.name == name)
+            .and_then(|x| serde_json::from_str::<ScreenTemplate>(&x.json).ok())
+        else {
+            return;
+        };
+        let sc = &mut self.screener;
+        sc.setup = std::mem::take(&mut sc.setup).with_template(tpl);
+        (sc.editing, sc.panel, sc.born, sc.dying) = (None, None, None, None);
+        if matches!(sc.sort.0, Field::Script(_)) {
+            sc.sort = (Field::Change, true);
+        }
+        self.run_screener();
+    }
+
     /// The toolbar, flowing onto more rows as boxes are added or the
     /// panel narrows: where, how often, each indicator box (whole, with
     /// its plot, settings and ×), +, Run; Hidden on the right of the first
@@ -1478,6 +1652,7 @@ impl App {
             rows.push(vec![Piece::Plus]);
         }
         let mut remove = None;
+        let mut pick = None;
         for (r, row) in rows.iter().enumerate() {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = gap;
@@ -1572,9 +1747,17 @@ impl App {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         let rect = ui.scope(|ui| self.hidden_picker(ui, t)).response.rect;
                         ui.data_mut(|d| d.insert_temp(egui::Id::new("screen-hidden-w"), rect.width()));
+                        ui.spacing_mut().item_spacing.x = gap;
+                        pick = self.screener_templates(ui, t);
                     });
                 }
             });
+        }
+        // After the boxes are drawn: a template changes how many there are.
+        match pick {
+            Some(Pick::Apply(name)) => return self.apply_screen_template(&name),
+            Some(Pick::Delete(name)) => self.delete_template(TemplateKind::Screener, &name),
+            None => {}
         }
         if let Some(k) = remove {
             self.screener.dying = None;
@@ -2296,5 +2479,86 @@ mod tests {
                 "script_3"
             ]
         );
+    }
+
+    #[test]
+    fn a_template_keeps_indicators_filters_and_hidden() {
+        let mut s = ScreenSetup {
+            tf: "4h".into(),
+            ..Default::default()
+        };
+        assert!(s.template().is_empty());
+        s.scripts = vec![
+            ScriptCol::new(ScreenScript::Builtin("sma".into(), 0)),
+            ScriptCol::new(ScreenScript::None),
+        ];
+        s.filters = vec![Filter::new(Field::Script(0), Op::Below, 5.0)];
+        s.hidden = vec![Field::Atr];
+        let tpl = s.template();
+        assert_eq!(tpl.scripts.len(), 1, "the empty box is left out");
+        let back: ScreenTemplate = serde_json::from_str(&serde_json::to_string(&tpl).unwrap()).unwrap();
+        let on = ScreenSetup::default().with_template(back);
+        assert_eq!(on.template(), tpl);
+        assert_eq!(on.tf, "1D", "the interval stays");
+    }
+
+    /// Save template, change the setup, then one click brings it back and
+    /// runs it; Create new list keeps the matches in a list of their own.
+    #[test]
+    fn templates_and_a_list_of_the_matches() {
+        use crate::drive::Driver;
+        use egui::{Event, Key, Modifiers};
+        let press = |d: &mut Driver, text: &str| {
+            let at = d
+                .all_texts()
+                .into_iter()
+                .find(|(s, _)| s.contains(text))
+                .unwrap_or_else(|| panic!("no {text}"))
+                .1
+                .center();
+            d.click(at);
+            d.frame(vec![]);
+        };
+        let mut d = Driver::new("screener-templates");
+        d.app.layout.tab = Some(crate::shell::Tab::Screener);
+        d.app.last_tab = crate::shell::Tab::Screener;
+        d.app.layout.widget = None;
+        for _ in 0..60 {
+            d.frame(vec![]);
+        }
+        d.app.screener.setup.scripts = vec![
+            ScriptCol::new(ScreenScript::Builtin("rsi".into(), 0)),
+            ScriptCol::new(ScreenScript::Builtin("sma".into(), 0)),
+        ];
+        d.app.screener.setup.filters = vec![Filter::new(Field::Last, Op::Above, 0.0)];
+        let saved = d.app.screener.setup.template();
+        d.frame(vec![]);
+        press(&mut d, tr("Save template"));
+        assert!(d.app.modal.is_some(), "asks for a name");
+        d.frame(vec![Event::Text("Trend".into())]);
+        d.key(Key::Enter, Modifiers::NONE);
+        assert!(d.app.modal.is_none(), "saved");
+
+        // Fewer boxes than the template, then back with one click.
+        d.app.screener.setup.remove_script(1);
+        d.app.screener.setup.filters.clear();
+        d.frame(vec![]);
+        press(&mut d, tr("Templates"));
+        for _ in 0..30 {
+            d.frame(vec![]);
+        }
+        press(&mut d, "Trend");
+        assert_eq!(d.app.screener.setup.template(), saved);
+        assert!(!d.app.screener.rows.is_empty(), "it runs");
+        d.wait(|a| a.screener.pending == 0);
+
+        let lists = d.app.watchlists.len();
+        let want: Vec<String> = d.app.screener.matches().iter().map(|s| s.id.clone()).collect();
+        assert!(!want.is_empty());
+        press(&mut d, tr("Create new list"));
+        assert_eq!(d.app.watchlists.len(), lists + 1);
+        let got: Vec<String> = d.app.watchlist().iter().map(|s| s.id.clone()).collect();
+        assert_eq!(got, want, "the matches, in the table's order");
+        assert!(d.app.layout.widget == Some(crate::shell::Widget::Watchlist));
     }
 }

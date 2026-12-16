@@ -1879,6 +1879,9 @@ msgstr "Skapa larm (Alt+A)"
 msgid "Create an alert"
 msgstr "Skapa ett larm"
 
+msgid "Create new list"
+msgstr "Skapa ny lista"
+
 #, message
 msgid "Create {0}"
 msgstr "Skapa {0}"
@@ -4505,6 +4508,9 @@ msgstr "Inga symboler matchar."
 msgid "No symbols yet"
 msgstr "Inga symboler än"
 
+msgid "No templates yet"
+msgstr "Inga mallar än"
+
 msgid "No valuation numbers yet"
 msgstr "Inga värderingssiffror än"
 
@@ -5969,6 +5975,12 @@ msgstr "Spara indikatormall"
 
 msgid "Save layout"
 msgstr "Spara layout"
+
+msgid "Save screener template"
+msgstr "Spara filtermall"
+
+msgid "Save template"
+msgstr "Spara mall"
 
 msgid "Save template as"
 msgstr "Spara mall som"

@@ -606,13 +606,18 @@ impl App {
     }
 
     fn new_watchlist(&mut self, ctx: &egui::Context) {
+        self.new_watchlist_of(ctx, Vec::new());
+    }
+
+    /// A new list holding `symbols`, opened and ready to be named.
+    pub(crate) fn new_watchlist_of(&mut self, ctx: &egui::Context, symbols: Vec<Symbol>) {
         self.flag_view = None;
         let id = self.watchlists.iter().map(|w| w.id).max().unwrap_or(0) + 1;
         let name = trf!("List {}", self.watchlists.len() + 1);
         self.watchlists.push(Watchlist {
             id,
             name: name.clone(),
-            items: Vec::new(),
+            items: symbols.into_iter().map(Item::Symbol).collect(),
         });
         self.active_list = self.watchlists.len() - 1;
         self.save_watchlists();

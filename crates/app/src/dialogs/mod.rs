@@ -74,6 +74,8 @@ pub enum TemplateKind {
     /// A drawing tool's named styles. Kept apart from the plain `drawing`
     /// kind, which holds each tool's style for new drawings (the star).
     Drawing(crate::chart::draw::Tool),
+    /// The screener's indicators, filters and hidden columns.
+    Screener,
 }
 
 impl TemplateKind {
@@ -82,6 +84,7 @@ impl TemplateKind {
             TemplateKind::Chart => "chart".into(),
             TemplateKind::Indicators => "indicators".into(),
             TemplateKind::Drawing(tool) => format!("drawing:{}", tool.key()),
+            TemplateKind::Screener => "screener".into(),
         }
     }
 }
@@ -321,6 +324,7 @@ fn save_template(
         TemplateKind::Chart => tr("Save chart template"),
         TemplateKind::Indicators => tr("Save indicator template"),
         TemplateKind::Drawing(_) => tr("Save drawing template"),
+        TemplateKind::Screener => tr("Save screener template"),
     };
     let mut done = Done::Keep;
     if frame(ui, t, title, 380.0, |ui| {

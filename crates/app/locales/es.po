@@ -1879,6 +1879,9 @@ msgstr "Crear alerta (Alt+A)"
 msgid "Create an alert"
 msgstr "Crear una alerta"
 
+msgid "Create new list"
+msgstr "Crear lista nueva"
+
 #, message
 msgid "Create {0}"
 msgstr "Crear {0}"
@@ -4505,6 +4508,9 @@ msgstr "Ningún símbolo coincide."
 msgid "No symbols yet"
 msgstr "Aún no hay símbolos"
 
+msgid "No templates yet"
+msgstr "Aún no hay plantillas"
+
 msgid "No valuation numbers yet"
 msgstr "Aún no hay datos de valoración"
 
@@ -5969,6 +5975,12 @@ msgstr "Guardar plantilla de indicadores"
 
 msgid "Save layout"
 msgstr "Guardar diseño"
+
+msgid "Save screener template"
+msgstr "Guardar plantilla del filtro"
+
+msgid "Save template"
+msgstr "Guardar plantilla"
 
 msgid "Save template as"
 msgstr "Guardar plantilla como"

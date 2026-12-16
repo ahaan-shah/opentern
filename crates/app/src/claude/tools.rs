@@ -226,7 +226,8 @@ pub fn specs() -> Value {
                 "action": s("get, set, run or results."),
                 "universe": t("string"), "timeframe": t("string"),
                 "filters": {"type": "array", "items": {"type": "object"}},
-                "script": t("object"), "scripts": {"type": "array", "items": {"type": "object"}, "description": "Script columns: [{builtin or file, plot?, inputs?}]."}, "top": t("integer"),
+                "script": t("object"), "scripts": {"type": "array", "items": {"type": "object"}, "description": "Script columns: [{builtin or file, plot?, inputs?}]."},
+                "top": {"type": "integer", "description": "For results: how many rows (default 50, no maximum). run answers with the first 50; when passing_filters is more, ask results for the rest with a higher top."},
             }),
             &["action"]
         ),

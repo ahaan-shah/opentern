@@ -1879,6 +1879,9 @@ msgstr "アラートを作成 (Alt+A)"
 msgid "Create an alert"
 msgstr "アラートを作成"
 
+msgid "Create new list"
+msgstr "新しいリストを作成"
+
 #, message
 msgid "Create {0}"
 msgstr "{0}を作成"
@@ -4505,6 +4508,9 @@ msgstr "一致する銘柄はありません。"
 msgid "No symbols yet"
 msgstr "銘柄はまだありません"
 
+msgid "No templates yet"
+msgstr "テンプレートはまだありません"
+
 msgid "No valuation numbers yet"
 msgstr "バリュエーションの数値はまだありません"
 
@@ -5969,6 +5975,12 @@ msgstr "インジケーターテンプレートを保存"
 
 msgid "Save layout"
 msgstr "レイアウトを保存"
+
+msgid "Save screener template"
+msgstr "スクリーナーテンプレートを保存"
+
+msgid "Save template"
+msgstr "テンプレートを保存"
 
 msgid "Save template as"
 msgstr "テンプレートとして保存"

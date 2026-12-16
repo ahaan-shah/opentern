@@ -1675,6 +1675,7 @@ impl App {
             }),
             // The selected drawing's look (and text, if kept), else what new ones would get.
             TemplateKind::Drawing(tool) => serde_json::to_string(&self.drawing_template_now(tool, keep_text)),
+            TemplateKind::Screener => serde_json::to_string(&self.screener.setup.template()),
         };
         if let Ok(j) = json
             && let Err(e) = self.store.save_template(&kind.key(), name, &j)

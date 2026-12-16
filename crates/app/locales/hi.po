@@ -1879,6 +1879,9 @@ msgstr "अलर्ट बनाएँ (Alt+A)"
 msgid "Create an alert"
 msgstr "अलर्ट बनाएँ"
 
+msgid "Create new list"
+msgstr "नई सूची बनाएँ"
+
 #, message
 msgid "Create {0}"
 msgstr "{0} बनाएँ"
@@ -4505,6 +4508,9 @@ msgstr "कोई सिंबल मेल नहीं खाता।"
 msgid "No symbols yet"
 msgstr "अभी कोई सिंबल नहीं"
 
+msgid "No templates yet"
+msgstr "अभी कोई टेम्पलेट नहीं"
+
 msgid "No valuation numbers yet"
 msgstr "अभी मूल्यांकन के आंकड़े नहीं"
 
@@ -5969,6 +5975,12 @@ msgstr "इंडिकेटर टेम्पलेट सहेजें"
 
 msgid "Save layout"
 msgstr "लेआउट सहेजें"
+
+msgid "Save screener template"
+msgstr "स्क्रीनर टेम्पलेट सहेजें"
+
+msgid "Save template"
+msgstr "टेम्पलेट सहेजें"
 
 msgid "Save template as"
 msgstr "टेम्पलेट इस नाम से सहेजें"

@@ -418,6 +418,14 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   settings panel unfolds with `widgets::unfold` (height eased, last frame's height). The setup is read before any run or
   save (`screener_load`; a still's run once saved defaults over it). The agent's tool
   takes `scripts: [{builtin|file, plot?, inputs?}]`; fields `script`, `script_2`, … by box.
+- **Screener templates and Create new list** (Dec 2026): `ScreenTemplate` (indicators,
+  filters, hidden columns; not the list or the interval) saved as template kind
+  `screener`, so Export and import carries it. Templates (beside Hidden) lists them, the
+  one matching the setup lit; a click replaces the setup and runs it. A row between the
+  setup and the table, outside its scroll, holds Add filter, Save template and (right)
+  Create new list: `Screener::matches` (rows that loaded and pass, in the table's order,
+  once the run is done) into a new watchlist, opened for naming.
+  `OPENTERN_STILL=tab:screener,screener-filters,menu:screener-templates` opens the list.
 - **Screener crosses** (Dec 2026): `Op::{CrossedAbove, CrossedBelow}`; a `Filter` may
   compare `against` another column, look `within` 1–`MAX_WITHIN` (20) bars, and skip the
   forming bar (`closed`). `measure` keeps each column's last `KEEP` values aligned bar for

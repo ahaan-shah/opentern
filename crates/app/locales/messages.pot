@@ -1879,6 +1879,9 @@ msgstr ""
 msgid "Create an alert"
 msgstr ""
 
+msgid "Create new list"
+msgstr ""
+
 #, message
 msgid "Create {0}"
 msgstr ""
@@ -4505,6 +4508,9 @@ msgstr ""
 msgid "No symbols yet"
 msgstr ""
 
+msgid "No templates yet"
+msgstr ""
+
 msgid "No valuation numbers yet"
 msgstr ""
 
@@ -5968,6 +5974,12 @@ msgid "Save indicator template"
 msgstr ""
 
 msgid "Save layout"
+msgstr ""
+
+msgid "Save screener template"
+msgstr ""
+
+msgid "Save template"
 msgstr ""
 
 msgid "Save template as"

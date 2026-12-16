@@ -1879,6 +1879,9 @@ msgstr "创建警报 (Alt+A)"
 msgid "Create an alert"
 msgstr "创建警报"
 
+msgid "Create new list"
+msgstr "创建新列表"
+
 #, message
 msgid "Create {0}"
 msgstr "创建 {0}"
@@ -4505,6 +4508,9 @@ msgstr "没有匹配的品种。"
 msgid "No symbols yet"
 msgstr "暂无品种"
 
+msgid "No templates yet"
+msgstr "暂无模板"
+
 msgid "No valuation numbers yet"
 msgstr "暂无估值数据"
 
@@ -5969,6 +5975,12 @@ msgstr "保存指标模板"
 
 msgid "Save layout"
 msgstr "保存布局"
+
+msgid "Save screener template"
+msgstr "保存筛选器模板"
+
+msgid "Save template"
+msgstr "保存模板"
 
 msgid "Save template as"
 msgstr "将模板另存为"

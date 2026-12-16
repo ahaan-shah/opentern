@@ -1879,6 +1879,9 @@ msgstr "Создать оповещение (Alt+A)"
 msgid "Create an alert"
 msgstr "Создать оповещение"
 
+msgid "Create new list"
+msgstr "Создать новый список"
+
 #, message
 msgid "Create {0}"
 msgstr "Создать {0}"
@@ -4505,6 +4508,9 @@ msgstr "Символы не найдены."
 msgid "No symbols yet"
 msgstr "Символов пока нет"
 
+msgid "No templates yet"
+msgstr "Шаблонов пока нет"
+
 msgid "No valuation numbers yet"
 msgstr "Пока нет показателей оценки"
 
@@ -5969,6 +5975,12 @@ msgstr "Сохранить шаблон индикаторов"
 
 msgid "Save layout"
 msgstr "Сохранить макет"
+
+msgid "Save screener template"
+msgstr "Сохранить шаблон скринера"
+
+msgid "Save template"
+msgstr "Сохранить шаблон"
 
 msgid "Save template as"
 msgstr "Сохранить шаблон как"
