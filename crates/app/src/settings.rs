@@ -233,7 +233,7 @@ pub(crate) fn folder_card(
 
 pub struct SettingsPage {
     pub cat: Cat,
-    providers: Option<Providers>,
+    pub(crate) providers: Option<Providers>,
     proxy: Option<crate::dialogs::proxy::ProxyForm>,
     chart: Option<ChartSettings>,
     /// Its flows stop when Settings closes.

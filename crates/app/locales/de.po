@@ -512,9 +512,6 @@ msgstr "Almaty"
 msgid "Alpaca has no {0} bars"
 msgstr "Alpaca hat keine {0}-Balken"
 
-msgid "Alpaca · US stocks"
-msgstr "Alpaca · US-Aktien"
-
 msgid "Also change the charts already open, in every workspace"
 msgstr "Auch die schon geöffneten Charts ändern, in jedem Arbeitsbereich"
 
@@ -709,6 +706,9 @@ msgstr "Auto"
 
 msgid "Auto (fits data to screen)"
 msgstr "Auto (Daten einpassen)"
+
+msgid "Auto ({0})"
+msgstr "Auto ({0})"
 
 msgid "Auto Fib Extension"
 msgstr "Auto-Fib-Extension"
@@ -937,9 +937,6 @@ msgstr "Berlin"
 
 msgid "Best: {0}  →  {1} ({2}), {3} trades"
 msgstr "Beste: {0}  →  {1} ({2}), {3} Trades"
-
-msgid "Beta"
-msgstr "Beta"
 
 msgid "Bids"
 msgstr ""
@@ -2383,6 +2380,9 @@ msgstr "E-Mail"
 msgid "Emperor Naruhito's Birthday"
 msgstr "Geburtstag von Kaiser Naruhito"
 
+msgid "Enable the IBKR gateway first."
+msgstr "Aktiviere zuerst das IBKR-Gateway."
+
 msgid "End of Year Holiday"
 msgstr "Feiertag zum Jahresende"
 
@@ -2414,8 +2414,17 @@ msgstr "Gib sowohl den Stop- als auch den Limitpreis ein."
 msgid "Enter how far the stop trails the price."
 msgstr "Gib ein, wie weit der Stop dem Preis folgt."
 
+msgid "Enter the Alpaca key ID and secret key."
+msgstr "Gib die Schlüssel-ID und den geheimen Schlüssel von Alpaca ein."
+
+msgid "Enter the OANDA API token and account ID."
+msgstr "Gib das API-Token und die Konto-ID von OANDA ein."
+
 msgid "Enter the Telegram chat id to send alerts to."
 msgstr "Gib die Telegram-Chat-ID ein, an die Alarme gehen sollen."
+
+msgid "Enter the Upstox access token."
+msgstr "Gib das Zugriffstoken von Upstox ein."
 
 msgid "Enter the change in %, more than 0."
 msgstr "Gib die Veränderung in % ein, größer als 0."
@@ -3163,6 +3172,9 @@ msgstr "Indische Märkte"
 msgid "Indian large caps"
 msgstr "Indische Large Caps"
 
+msgid "Indian stocks"
+msgstr "Indische Aktien"
+
 msgid "Indicator"
 msgstr "Indikator"
 
@@ -3210,9 +3222,6 @@ msgstr "{0} installieren"
 
 msgid "Installing {0}"
 msgstr "{0} wird installiert"
-
-msgid "Interactive Brokers"
-msgstr "Interactive Brokers"
 
 msgid "Interval"
 msgstr "Intervall"
@@ -3589,6 +3598,9 @@ msgstr "{0} Symbole werden geladen…"
 
 msgid "Loading…"
 msgstr "Wird geladen…"
+
+msgid "Loads {0} from this source"
+msgstr "Lädt {0} aus dieser Quelle"
 
 msgid "Local"
 msgstr "Lokal"
@@ -4382,6 +4394,7 @@ msgstr "Noch keine Agenten"
 msgid "No alerts yet"
 msgstr "Noch keine Alarme"
 
+#, message
 msgid "No bars came back."
 msgstr "Es kamen keine Balken zurück."
 
@@ -4554,9 +4567,6 @@ msgstr "Nicht installiert"
 msgid "Not set up"
 msgstr "Nicht eingerichtet"
 
-msgid "Not yet tried with a real account. Compare its prices with another source before relying on them."
-msgstr "Noch nicht mit einem echten Konto getestet. Vergleiche die Kurse mit einer anderen Quelle, bevor du dich darauf verlässt."
-
 msgid "Nothing coming up"
 msgstr "Nichts in Sicht"
 
@@ -4624,9 +4634,6 @@ msgstr "OANDA hat keine {0}-Balken"
 #, message
 msgid "OANDA refused the token. Check it in Settings → Data providers."
 msgstr "OANDA hat das Token abgelehnt. Prüfe es unter Einstellungen → Datenanbieter."
-
-msgid "OANDA · forex and CFDs"
-msgstr "OANDA · Forex und CFDs"
 
 #, message
 msgid "OKX has no {0} bars"
@@ -5317,6 +5324,9 @@ msgstr "Preise und Positionsgröße"
 msgid "Prices are asked for every 5 minutes while a market is closed, and Opentern backs off when Yahoo limits requests."
 msgstr "Bei geschlossenem Markt werden Kurse alle 5 Minuten abgefragt, und Opentern hält sich zurück, wenn Yahoo Anfragen begrenzt."
 
+msgid "Prices received."
+msgstr "Kurse empfangen."
+
 msgid "Prices since {0}"
 msgstr "Kurse seit {0}"
 
@@ -5642,6 +5652,9 @@ msgstr "Aus Watchlist entfernen (Umschalt+Enter)"
 
 msgid "Remove indicators"
 msgstr "Indikatoren entfernen"
+
+msgid "Remove saved keys"
+msgstr "Gespeicherte Schlüssel entfernen"
 
 msgid "Remove section"
 msgstr "Abschnitt entfernen"
@@ -5975,6 +5988,9 @@ msgstr "Indikatorvorlage speichern"
 
 msgid "Save layout"
 msgstr "Layout speichern"
+
+msgid "Save removes the {0} keys from this computer."
+msgstr "Beim Speichern werden die {0}-Schlüssel von diesem Computer entfernt."
 
 msgid "Save screener template"
 msgstr "Screener-Vorlage speichern"
@@ -6511,6 +6527,9 @@ msgstr "Quelle"
 msgid "Source code"
 msgstr "Quellcode"
 
+msgid "Sources"
+msgstr "Quellen"
+
 msgid "Special hours"
 msgstr "Sonderzeiten"
 
@@ -6879,6 +6898,12 @@ msgstr "Vorlagen"
 
 msgid "Templates that keep the text"
 msgstr "Vorlagen, die den Text behalten"
+
+msgid "Test"
+msgstr "Testen"
+
+msgid "Testing"
+msgstr "Wird getestet"
 
 msgid "Text"
 msgstr "Text"
@@ -7391,11 +7416,17 @@ msgstr ""
 msgid "US Markets"
 msgstr "US-Märkte"
 
+msgid "US and Indian stocks"
+msgstr "US- und indische Aktien"
+
 msgid "US index futures"
 msgstr "US-Index-Futures"
 
 msgid "US large caps"
 msgstr "US-Large-Caps"
+
+msgid "US stocks"
+msgstr "US-Aktien"
 
 msgid "USA"
 msgstr "USA"
@@ -7519,9 +7550,6 @@ msgstr "Upstox hat keine {0}-Balken"
 
 msgid "Upstox refused the token. It lasts until the next morning: paste a new one."
 msgstr "Upstox hat das Token abgelehnt. Es gilt bis zum nächsten Morgen: Füge ein neues ein."
-
-msgid "Upstox · NSE and BSE"
-msgstr "Upstox · NSE und BSE"
 
 #, message
 msgid "Upstox: couldn't read the instrument list."

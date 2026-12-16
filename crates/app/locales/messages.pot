@@ -512,9 +512,6 @@ msgstr ""
 msgid "Alpaca has no {0} bars"
 msgstr ""
 
-msgid "Alpaca · US stocks"
-msgstr ""
-
 msgid "Also change the charts already open, in every workspace"
 msgstr ""
 
@@ -708,6 +705,9 @@ msgid "Auto"
 msgstr ""
 
 msgid "Auto (fits data to screen)"
+msgstr ""
+
+msgid "Auto ({0})"
 msgstr ""
 
 msgid "Auto Fib Extension"
@@ -936,9 +936,6 @@ msgid "Berlin"
 msgstr ""
 
 msgid "Best: {0}  →  {1} ({2}), {3} trades"
-msgstr ""
-
-msgid "Beta"
 msgstr ""
 
 msgid "Bids"
@@ -2383,6 +2380,9 @@ msgstr ""
 msgid "Emperor Naruhito's Birthday"
 msgstr ""
 
+msgid "Enable the IBKR gateway first."
+msgstr ""
+
 msgid "End of Year Holiday"
 msgstr ""
 
@@ -2414,7 +2414,16 @@ msgstr ""
 msgid "Enter how far the stop trails the price."
 msgstr ""
 
+msgid "Enter the Alpaca key ID and secret key."
+msgstr ""
+
+msgid "Enter the OANDA API token and account ID."
+msgstr ""
+
 msgid "Enter the Telegram chat id to send alerts to."
+msgstr ""
+
+msgid "Enter the Upstox access token."
 msgstr ""
 
 msgid "Enter the change in %, more than 0."
@@ -3163,6 +3172,9 @@ msgstr ""
 msgid "Indian large caps"
 msgstr ""
 
+msgid "Indian stocks"
+msgstr ""
+
 msgid "Indicator"
 msgstr ""
 
@@ -3209,9 +3221,6 @@ msgid "Install {0}"
 msgstr ""
 
 msgid "Installing {0}"
-msgstr ""
-
-msgid "Interactive Brokers"
 msgstr ""
 
 msgid "Interval"
@@ -3588,6 +3597,9 @@ msgid "Loading {0} symbols…"
 msgstr ""
 
 msgid "Loading…"
+msgstr ""
+
+msgid "Loads {0} from this source"
 msgstr ""
 
 msgid "Local"
@@ -4382,6 +4394,7 @@ msgstr ""
 msgid "No alerts yet"
 msgstr ""
 
+#, message
 msgid "No bars came back."
 msgstr ""
 
@@ -4554,9 +4567,6 @@ msgstr ""
 msgid "Not set up"
 msgstr ""
 
-msgid "Not yet tried with a real account. Compare its prices with another source before relying on them."
-msgstr ""
-
 msgid "Nothing coming up"
 msgstr ""
 
@@ -4623,9 +4633,6 @@ msgstr ""
 
 #, message
 msgid "OANDA refused the token. Check it in Settings → Data providers."
-msgstr ""
-
-msgid "OANDA · forex and CFDs"
 msgstr ""
 
 #, message
@@ -5317,6 +5324,9 @@ msgstr ""
 msgid "Prices are asked for every 5 minutes while a market is closed, and Opentern backs off when Yahoo limits requests."
 msgstr ""
 
+msgid "Prices received."
+msgstr ""
+
 msgid "Prices since {0}"
 msgstr ""
 
@@ -5641,6 +5651,9 @@ msgid "Remove from watchlist (Shift+Enter)"
 msgstr ""
 
 msgid "Remove indicators"
+msgstr ""
+
+msgid "Remove saved keys"
 msgstr ""
 
 msgid "Remove section"
@@ -5974,6 +5987,9 @@ msgid "Save indicator template"
 msgstr ""
 
 msgid "Save layout"
+msgstr ""
+
+msgid "Save removes the {0} keys from this computer."
 msgstr ""
 
 msgid "Save screener template"
@@ -6511,6 +6527,9 @@ msgstr ""
 msgid "Source code"
 msgstr ""
 
+msgid "Sources"
+msgstr ""
+
 msgid "Special hours"
 msgstr ""
 
@@ -6878,6 +6897,12 @@ msgid "Templates"
 msgstr ""
 
 msgid "Templates that keep the text"
+msgstr ""
+
+msgid "Test"
+msgstr ""
+
+msgid "Testing"
 msgstr ""
 
 msgid "Text"
@@ -7391,10 +7416,16 @@ msgstr ""
 msgid "US Markets"
 msgstr ""
 
+msgid "US and Indian stocks"
+msgstr ""
+
 msgid "US index futures"
 msgstr ""
 
 msgid "US large caps"
+msgstr ""
+
+msgid "US stocks"
 msgstr ""
 
 msgid "USA"
@@ -7518,9 +7549,6 @@ msgid "Upstox has no {0} bars"
 msgstr ""
 
 msgid "Upstox refused the token. It lasts until the next morning: paste a new one."
-msgstr ""
-
-msgid "Upstox · NSE and BSE"
 msgstr ""
 
 #, message

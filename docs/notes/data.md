@@ -27,8 +27,9 @@ a pair with fewer.
   `alpaca.rs` (US stocks, IEX/SIP trades → bars), `oanda.rs` (forex, HTTP pricing
   stream, UTC day alignment), `upstox.rs` (NSE/BSE, v3 candles, instrument list
   download for keys, quotes polled 1/s), `ibkr.rs` (Client Portal gateway, snapshots
-  polled 1/s). **The four keyed ones are written from their documented APIs and tested
-  on recorded replies only; nobody has run them against a real account yet.**
+  polled 1/s). The keyed providers have recorded-reply tests. Alpaca's IEX history
+  endpoint was also checked live: send exactly one `limit` per request
+  (a duplicate returns HTTP 400), including on later pages.
   Alpaca without EXT drops pre- and after-hours bars from each page, so
   `latest`/`before` page back (`Alpaca::newest`, `gather`, at most 20 pages)
   until they hold the bars asked for (issue #52, Dec 2026).
@@ -123,7 +124,23 @@ a pair with fewer.
   `creds.rs` (`Credentials`, `Debug` redacts). Routing in `hub::provider_for` by
   exchange prefix: `BYBIT:`, `OKX:`, `COINBASE:`, `KRAKEN:`, `BITFINEX:`, `GEMINI:`,
   `OANDA:`, `IBKR:`; US
-  stocks → Alpaca and NSE/BSE → Upstox when their keys are set, else Yahoo. Changing
+  stocks → Alpaca and NSE/BSE → Upstox when their keys are set, else Yahoo.
+  **Sources per market** (PR #127, widened Dec 2026): Settings → Data
+  providers → Sources picks each market's source (`creds::Market`, settings
+  `source_us`, `source_india`, `source_forex`): US stocks (NASDAQ, NYSE,
+  AMEX, ARCA, BATS) Yahoo, Alpaca or IBKR; NSE/BSE Yahoo, Upstox or IBKR;
+  `FX:` pairs Yahoo or OANDA. Auto (the default) is the keyed source once its
+  keys are saved, else Yahoo; IBKR only when picked. A pick without its keys
+  says so on the chart: no silent fallback. `hub::market_provider` serves
+  charts, EXT (Alpaca and IBKR only), quotes and Settings' Test (two daily
+  bars of `Market::sample`, off the UI thread, with the unsaved form).
+  Explicit `IBKR:`/`OANDA:` symbols keep their own route and cache. IBKR as a
+  market's source takes only the exact listing on that exchange
+  (`ibkr::exact_contract`; untested live, and IBKR cuts long NSE tickers, so
+  some won't be found). Remove saved keys (Alpaca, OANDA, Upstox) is staged
+  until Save; switching never removes keys.
+  `Provider::cache_id` keeps Alpaca (IEX/SIP), Upstox, OANDA and IBKR bars
+  apart from each other and from Yahoo's. Changing
   credentials restarts open chart sessions. Quotes for non-Yahoo, non-Binance symbols
   come from two daily bars every 30 s.
 - **Symbol lists (`lists.rs`, Dec 2026):** every source search keeps a list for is one

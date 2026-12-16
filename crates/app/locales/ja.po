@@ -512,9 +512,6 @@ msgstr "アルマトイ"
 msgid "Alpaca has no {0} bars"
 msgstr "Alpacaに{0}足はありません"
 
-msgid "Alpaca · US stocks"
-msgstr "Alpaca · 米国株"
-
 msgid "Also change the charts already open, in every workspace"
 msgstr "開いているチャートも、すべてのワークスペースで変更"
 
@@ -709,6 +706,9 @@ msgstr "自動"
 
 msgid "Auto (fits data to screen)"
 msgstr "自動 (データを画面に合わせる)"
+
+msgid "Auto ({0})"
+msgstr "自動（{0}）"
 
 msgid "Auto Fib Extension"
 msgstr "自動フィボエクステンション"
@@ -937,9 +937,6 @@ msgstr "ベルリン"
 
 msgid "Best: {0}  →  {1} ({2}), {3} trades"
 msgstr "最良: {0}  →  {1} ({2})、{3}トレード"
-
-msgid "Beta"
-msgstr "ベータ"
 
 msgid "Bids"
 msgstr "買い板"
@@ -2383,6 +2380,9 @@ msgstr "メール"
 msgid "Emperor Naruhito's Birthday"
 msgstr "天皇誕生日"
 
+msgid "Enable the IBKR gateway first."
+msgstr "先に IBKR ゲートウェイを有効にしてください。"
+
 msgid "End of Year Holiday"
 msgstr "年末休業日"
 
@@ -2414,8 +2414,17 @@ msgstr "逆指値と指値の両方を入力してください。"
 msgid "Enter how far the stop trails the price."
 msgstr "ストップが価格を追う幅を入力してください。"
 
+msgid "Enter the Alpaca key ID and secret key."
+msgstr "Alpaca のキー ID とシークレットキーを入力してください。"
+
+msgid "Enter the OANDA API token and account ID."
+msgstr "OANDA の API トークンと口座 ID を入力してください。"
+
 msgid "Enter the Telegram chat id to send alerts to."
 msgstr "アラートの送信先のTelegramチャットIDを入力してください。"
+
+msgid "Enter the Upstox access token."
+msgstr "Upstox のアクセストークンを入力してください。"
 
 msgid "Enter the change in %, more than 0."
 msgstr "変化率 (%) を 0 より大きい値で入力してください。"
@@ -3163,6 +3172,9 @@ msgstr "インド市場"
 msgid "Indian large caps"
 msgstr "インド大型株"
 
+msgid "Indian stocks"
+msgstr "インド株"
+
 msgid "Indicator"
 msgstr "インジケーター"
 
@@ -3210,9 +3222,6 @@ msgstr "{0}をインストール"
 
 msgid "Installing {0}"
 msgstr "{0} をインストールしています"
-
-msgid "Interactive Brokers"
-msgstr ""
 
 msgid "Interval"
 msgstr "時間足"
@@ -3589,6 +3598,9 @@ msgstr "{0}銘柄を読み込み中…"
 
 msgid "Loading…"
 msgstr "読み込み中…"
+
+msgid "Loads {0} from this source"
+msgstr "このソースから {0} を読み込みます"
 
 msgid "Local"
 msgstr "ローカル"
@@ -4382,6 +4394,7 @@ msgstr "エージェントはまだありません"
 msgid "No alerts yet"
 msgstr "アラートはまだありません"
 
+#, message
 msgid "No bars came back."
 msgstr "足が届きませんでした。"
 
@@ -4554,9 +4567,6 @@ msgstr "未インストール"
 msgid "Not set up"
 msgstr "未設定"
 
-msgid "Not yet tried with a real account. Compare its prices with another source before relying on them."
-msgstr "実口座ではまだ試されていません。頼る前に別のデータ元と価格を比べてください。"
-
 msgid "Nothing coming up"
 msgstr "予定はありません"
 
@@ -4624,9 +4634,6 @@ msgstr "OANDAに{0}足はありません"
 #, message
 msgid "OANDA refused the token. Check it in Settings → Data providers."
 msgstr "OANDAがトークンを拒否しました。設定 → データプロバイダーで確認してください。"
-
-msgid "OANDA · forex and CFDs"
-msgstr "OANDA · FXとCFD"
 
 #, message
 msgid "OKX has no {0} bars"
@@ -5317,6 +5324,9 @@ msgstr "価格とポジションサイズ"
 msgid "Prices are asked for every 5 minutes while a market is closed, and Opentern backs off when Yahoo limits requests."
 msgstr "市場が閉まっている間は 5 分ごとに価格を取得し、Yahoo がリクエストを制限したときは Opentern が間隔をあけます。"
 
+msgid "Prices received."
+msgstr "価格を受信しました。"
+
 msgid "Prices since {0}"
 msgstr "{0}からの価格"
 
@@ -5642,6 +5652,9 @@ msgstr "ウォッチリストから削除 (Shift+Enter)"
 
 msgid "Remove indicators"
 msgstr "インジケーターを削除"
+
+msgid "Remove saved keys"
+msgstr "保存したキーを削除"
 
 msgid "Remove section"
 msgstr "セクションを削除"
@@ -5975,6 +5988,9 @@ msgstr "インジケーターテンプレートを保存"
 
 msgid "Save layout"
 msgstr "レイアウトを保存"
+
+msgid "Save removes the {0} keys from this computer."
+msgstr "保存すると、このコンピュータから {0} のキーが削除されます。"
 
 msgid "Save screener template"
 msgstr "スクリーナーテンプレートを保存"
@@ -6511,6 +6527,9 @@ msgstr "ソース"
 msgid "Source code"
 msgstr "ソースコード"
 
+msgid "Sources"
+msgstr "ソース"
+
 msgid "Special hours"
 msgstr "特別時間"
 
@@ -6879,6 +6898,12 @@ msgstr "テンプレート"
 
 msgid "Templates that keep the text"
 msgstr "テキストを保持するテンプレート"
+
+msgid "Test"
+msgstr "テスト"
+
+msgid "Testing"
+msgstr "テスト中"
 
 msgid "Text"
 msgstr "テキスト"
@@ -7391,11 +7416,17 @@ msgstr ""
 msgid "US Markets"
 msgstr "米国市場"
 
+msgid "US and Indian stocks"
+msgstr "米国株とインド株"
+
 msgid "US index futures"
 msgstr "米国株価指数先物"
 
 msgid "US large caps"
 msgstr "米国大型株"
+
+msgid "US stocks"
+msgstr "米国株"
 
 msgid "USA"
 msgstr "米国"
@@ -7519,9 +7550,6 @@ msgstr "Upstoxに{0}足はありません"
 
 msgid "Upstox refused the token. It lasts until the next morning: paste a new one."
 msgstr "Upstox がトークンを拒否しました。有効期限は翌朝までです。新しいトークンを貼り付けてください。"
-
-msgid "Upstox · NSE and BSE"
-msgstr "Upstox · NSEとBSE"
 
 #, message
 msgid "Upstox: couldn't read the instrument list."

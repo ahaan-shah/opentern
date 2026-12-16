@@ -93,6 +93,11 @@ pub enum Live {
 }
 
 pub trait Provider: Send + Sync {
+    /// Sources with different bars for the same ticker need distinct cache keys.
+    fn cache_id(&self, sym: &Symbol) -> String {
+        sym.id.clone()
+    }
+
     /// Intervals the source serves directly; others are resampled.
     fn natives(&self) -> Vec<Timeframe>;
     /// The newest `n` bars, oldest first.

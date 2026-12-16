@@ -120,6 +120,19 @@ pub(crate) fn parse_conid(v: &serde_json::Value, venue: Option<&str>) -> Option<
     }
 }
 
+/// The listing of exactly `ticker` on one of `venues` (a US or Indian
+/// stock picked to come from IBKR): never a similarly named or foreign
+/// one.
+fn exact_contract(v: &serde_json::Value, ticker: &str, venues: &[&str]) -> Option<String> {
+    v.as_array()?
+        .iter()
+        .find(|row| {
+            row["description"].as_str().is_some_and(|d| venues.contains(&d))
+                && row["symbol"].as_str().is_some_and(|s| s.trim() == ticker)
+        })
+        .and_then(conid_of)
+}
+
 /// A secdef search reply → the stock listings on exchanges we know the
 /// hours of, each with its contract id.
 pub(crate) fn parse_search(v: &serde_json::Value) -> Vec<(Symbol, String)> {
@@ -240,7 +253,12 @@ impl Ibkr {
             "/iserver/secdef/search?symbol={}&secType=STK",
             crate::yahoo::urlencode(&ticker)
         ))?;
-        let c = parse_conid(&v, venue).ok_or_else(|| Error::Bad(format!("IBKR doesn't know {}.", sym.ticker())))?;
+        let contract = match sym.exchange() {
+            "IBKR" => parse_conid(&v, venue),
+            e @ ("NSE" | "BSE") => exact_contract(&v, &ticker, &[e]),
+            _ => exact_contract(&v, &ticker, &US),
+        };
+        let c = contract.ok_or_else(|| Error::Bad(format!("IBKR doesn't know {}.", sym.ticker())))?;
         conids()
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -299,6 +317,14 @@ impl Ibkr {
 }
 
 impl Provider for Ibkr {
+    fn cache_id(&self, sym: &Symbol) -> String {
+        if sym.exchange() == "IBKR" {
+            sym.id.clone()
+        } else {
+            format!("{}#ibkr", sym.id)
+        }
+    }
+
     fn whole_history(&self, _tf: Timeframe) -> bool {
         // The gateway's history reaches back a limited period per bar size.
         false
@@ -374,6 +400,18 @@ impl Provider for Ibkr {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_market_source_uses_the_exact_listing() {
+        let v = serde_json::json!([
+            {"symbol":"ABC","description":"LSE","conid":1},
+            {"symbol":"ABCD","description":"NASDAQ","conid":2},
+            {"symbol":"BRK B","description":"NYSE","conid":3}
+        ]);
+        assert_eq!(exact_contract(&v, "ABC", &US), None);
+        assert_eq!(exact_contract(&v, "BRK B", &US).as_deref(), Some("3"));
+        assert_eq!(exact_contract(&v, "ABC", &["NSE"]), None);
+    }
 
     #[test]
     fn only_this_machine_skips_the_certificate_check() {

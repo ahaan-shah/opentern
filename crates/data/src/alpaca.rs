@@ -61,15 +61,24 @@ impl Alpaca {
             .map(|_| ())
     }
 
-    /// One request; returns bars (oldest first) and the next page token.
-    fn bars(&self, sym: &Symbol, tf: Timeframe, query: &str) -> Result<(Vec<Bar>, Option<String>)> {
+    fn bars_url(&self, sym: &Symbol, tf: Timeframe, limit: usize, range: &str, token: Option<&str>) -> Result<String> {
         let iv = timeframe(tf).ok_or_else(|| Error::Bad(format!("Alpaca has no {} bars", tf.label())))?;
-        let url = format!(
-            "{REST}/v2/stocks/{}/bars?timeframe={iv}&adjustment=split&feed={}&limit=10000{query}",
+        // Alpaca rejects a repeated limit with HTTP 400, even on the first page.
+        let mut url = format!(
+            "{REST}/v2/stocks/{}/bars?timeframe={iv}&adjustment=split&feed={}&limit={limit}{range}",
             sym.ticker(),
             self.feed()
         );
-        let v = self.get(&url)?;
+        if let Some(t) = token {
+            // Tokens are base64: a raw `+` would reach Alpaca as a space.
+            url += &format!("&page_token={}", crate::yahoo::urlencode(t));
+        }
+        Ok(url)
+    }
+
+    /// One request; returns bars (oldest first) and the next page token.
+    fn bars(&self, sym: &Symbol, tf: Timeframe, url: &str) -> Result<(Vec<Bar>, Option<String>)> {
+        let v = self.get(url)?;
         let tz = jiff::tz::TimeZone::get(&sym.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
         let mut bars = parse_bars(&v, !tf.is_intraday(), &tz)?;
         if tf.is_intraday() && !self.extended {
@@ -95,12 +104,10 @@ impl Alpaca {
         let end = end
             .map(|e| format!("&end={}", provider::rfc3339(e - 1000)))
             .unwrap_or_default();
+        let range = format!("&start={EPOCH}{end}&sort=desc");
         gather(n, |token| {
-            let mut q = format!("&start={EPOCH}{end}&sort=desc&limit={limit}");
-            if let Some(t) = token {
-                q += &format!("&page_token={t}");
-            }
-            self.bars(sym, tf, &q)
+            let url = self.bars_url(sym, tf, limit, &range, token)?;
+            self.bars(sym, tf, &url)
         })
     }
 }
@@ -191,6 +198,10 @@ pub(crate) fn parse_trades(v: &serde_json::Value) -> Vec<(i64, f64, f64)> {
 }
 
 impl Provider for Alpaca {
+    fn cache_id(&self, sym: &Symbol) -> String {
+        format!("{}#alpaca-{}", sym.id, self.feed())
+    }
+
     fn natives(&self) -> Vec<Timeframe> {
         // Regular hours: Alpaca's hours start on the clock hour (09:00 holds
         // pre-market), so they're built from 30 minutes, from 09:30.
@@ -208,12 +219,10 @@ impl Provider for Alpaca {
     fn since(&self, sym: &Symbol, tf: Timeframe, start: i64) -> Result<Vec<Bar>> {
         let mut out = Vec::new();
         let mut token: Option<String> = None;
+        let range = format!("&start={}&sort=asc", provider::rfc3339(start));
         loop {
-            let mut q = format!("&start={}&sort=asc", provider::rfc3339(start));
-            if let Some(t) = &token {
-                q += &format!("&page_token={t}");
-            }
-            let (page, next) = self.bars(sym, tf, &q)?;
+            let url = self.bars_url(sym, tf, 10_000, &range, token.as_deref())?;
+            let (page, next) = self.bars(sym, tf, &url)?;
             out.extend(page);
             match next {
                 Some(t) if out.len() < 200_000 => token = Some(t),
@@ -271,6 +280,25 @@ impl Provider for Alpaca {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn history_has_one_page_limit() {
+        let sym = Symbol::bare("NASDAQ:AAPL");
+        let tf = Timeframe::parse("1D").unwrap();
+        for (sip, limit, order) in [(false, 2, "desc"), (true, 10_000, "asc")] {
+            let client = Alpaca::new("k", "s", sip);
+            let url = client
+                .bars_url(&sym, tf, limit, &format!("&start={EPOCH}&sort={order}"), Some("next"))
+                .unwrap();
+            assert_eq!(url.matches("&limit=").count(), 1);
+            assert!(url.contains(&format!("&feed={}&limit={limit}&start=", client.feed())));
+            assert!(url.ends_with(&format!("&sort={order}&page_token=next")));
+        }
+        let url = Alpaca::new("k", "s", false)
+            .bars_url(&sym, tf, 2, "", Some("QUF+UEw/fA=="))
+            .unwrap();
+        assert!(url.ends_with("&page_token=QUF%2BUEw%2FfA%3D%3D"), "{url}");
+    }
 
     /// Pages are asked for until `n` bars are in, newest kept, oldest
     /// first; a later page failing keeps what came (issue #52).

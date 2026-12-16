@@ -512,9 +512,6 @@ msgstr "Almaty"
 msgid "Alpaca has no {0} bars"
 msgstr "Alpaca har inga {0}-staplar"
 
-msgid "Alpaca · US stocks"
-msgstr "Alpaca · amerikanska aktier"
-
 msgid "Also change the charts already open, in every workspace"
 msgstr "Ändra även diagrammen som redan är öppna, i varje arbetsyta"
 
@@ -709,6 +706,9 @@ msgstr "Auto"
 
 msgid "Auto (fits data to screen)"
 msgstr "Auto (passar in data)"
+
+msgid "Auto ({0})"
+msgstr "Auto ({0})"
 
 msgid "Auto Fib Extension"
 msgstr "Automatisk Fib-förlängning"
@@ -937,9 +937,6 @@ msgstr "Berlin"
 
 msgid "Best: {0}  →  {1} ({2}), {3} trades"
 msgstr "Bäst: {0}  →  {1} ({2}), {3} affärer"
-
-msgid "Beta"
-msgstr "Beta"
 
 msgid "Bids"
 msgstr "Köpbud"
@@ -2383,6 +2380,9 @@ msgstr "E-post"
 msgid "Emperor Naruhito's Birthday"
 msgstr "Kejsar Naruhitos födelsedag"
 
+msgid "Enable the IBKR gateway first."
+msgstr "Aktivera IBKR-gatewayen först."
+
 msgid "End of Year Holiday"
 msgstr "Helgdag vid årets slut"
 
@@ -2414,8 +2414,17 @@ msgstr "Ange både stopp- och limitpris."
 msgid "Enter how far the stop trails the price."
 msgstr "Ange hur långt efter priset stoppen följer."
 
+msgid "Enter the Alpaca key ID and secret key."
+msgstr "Ange nyckel-ID och hemlig nyckel för Alpaca."
+
+msgid "Enter the OANDA API token and account ID."
+msgstr "Ange API-token och konto-ID för OANDA."
+
 msgid "Enter the Telegram chat id to send alerts to."
 msgstr "Ange det Telegram-chatt-id som larmen ska skickas till."
+
+msgid "Enter the Upstox access token."
+msgstr "Ange åtkomsttoken för Upstox."
 
 msgid "Enter the change in %, more than 0."
 msgstr "Ange förändringen i %, större än 0."
@@ -3163,6 +3172,9 @@ msgstr "Indiska marknader"
 msgid "Indian large caps"
 msgstr "Stora indiska bolag"
 
+msgid "Indian stocks"
+msgstr "Indiska aktier"
+
 msgid "Indicator"
 msgstr "Indikator"
 
@@ -3210,9 +3222,6 @@ msgstr "Installera {0}"
 
 msgid "Installing {0}"
 msgstr "Installerar {0}"
-
-msgid "Interactive Brokers"
-msgstr ""
 
 msgid "Interval"
 msgstr "Intervall"
@@ -3589,6 +3598,9 @@ msgstr "Laddar {0} symboler…"
 
 msgid "Loading…"
 msgstr "Laddar…"
+
+msgid "Loads {0} from this source"
+msgstr "Hämtar {0} från den här källan"
 
 msgid "Local"
 msgstr "Lokal"
@@ -4382,6 +4394,7 @@ msgstr "Inga agenter än"
 msgid "No alerts yet"
 msgstr "Inga larm än"
 
+#, message
 msgid "No bars came back."
 msgstr "Inga staplar kom tillbaka."
 
@@ -4554,9 +4567,6 @@ msgstr "Inte installerat"
 msgid "Not set up"
 msgstr "Inte konfigurerat"
 
-msgid "Not yet tried with a real account. Compare its prices with another source before relying on them."
-msgstr "Ännu inte provat med ett riktigt konto. Jämför priserna med en annan källa innan du förlitar dig på dem."
-
 msgid "Nothing coming up"
 msgstr "Inget på gång"
 
@@ -4624,9 +4634,6 @@ msgstr "OANDA har inga {0}-staplar"
 #, message
 msgid "OANDA refused the token. Check it in Settings → Data providers."
 msgstr "OANDA nekade token. Kontrollera den i Inställningar → Dataleverantörer."
-
-msgid "OANDA · forex and CFDs"
-msgstr "OANDA · valuta och CFD"
 
 #, message
 msgid "OKX has no {0} bars"
@@ -5317,6 +5324,9 @@ msgstr "Priser och positionsstorlek"
 msgid "Prices are asked for every 5 minutes while a market is closed, and Opentern backs off when Yahoo limits requests."
 msgstr "När marknaden är stängd hämtas priser var 5:e minut, och Opentern backar när Yahoo begränsar förfrågningar."
 
+msgid "Prices received."
+msgstr "Priser mottagna."
+
 msgid "Prices since {0}"
 msgstr "Priser sedan {0}"
 
@@ -5642,6 +5652,9 @@ msgstr "Ta bort från bevakningslistan (Skift+Retur)"
 
 msgid "Remove indicators"
 msgstr "Ta bort indikatorer"
+
+msgid "Remove saved keys"
+msgstr "Ta bort sparade nycklar"
 
 msgid "Remove section"
 msgstr "Ta bort avsnitt"
@@ -5975,6 +5988,9 @@ msgstr "Spara indikatormall"
 
 msgid "Save layout"
 msgstr "Spara layout"
+
+msgid "Save removes the {0} keys from this computer."
+msgstr "När du sparar tas nycklarna för {0} bort från den här datorn."
 
 msgid "Save screener template"
 msgstr "Spara filtermall"
@@ -6511,6 +6527,9 @@ msgstr "Källa"
 msgid "Source code"
 msgstr "Källkod"
 
+msgid "Sources"
+msgstr "Källor"
+
 msgid "Special hours"
 msgstr "Särskilda tider"
 
@@ -6879,6 +6898,12 @@ msgstr "Mallar"
 
 msgid "Templates that keep the text"
 msgstr "Mallar som behåller texten"
+
+msgid "Test"
+msgstr "Testa"
+
+msgid "Testing"
+msgstr "Testar"
 
 msgid "Text"
 msgstr "Text"
@@ -7391,11 +7416,17 @@ msgstr ""
 msgid "US Markets"
 msgstr "USA-marknader"
 
+msgid "US and Indian stocks"
+msgstr "Amerikanska och indiska aktier"
+
 msgid "US index futures"
 msgstr "Terminer på amerikanska index"
 
 msgid "US large caps"
 msgstr "Stora USA-bolag"
+
+msgid "US stocks"
+msgstr "Amerikanska aktier"
 
 msgid "USA"
 msgstr "USA"
@@ -7519,9 +7550,6 @@ msgstr "Upstox har inga {0}-staplar"
 
 msgid "Upstox refused the token. It lasts until the next morning: paste a new one."
 msgstr "Upstox godtog inte token. Den gäller till nästa morgon: klistra in en ny."
-
-msgid "Upstox · NSE and BSE"
-msgstr "Upstox · NSE och BSE"
 
 #, message
 msgid "Upstox: couldn't read the instrument list."

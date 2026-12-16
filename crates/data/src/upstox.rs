@@ -238,6 +238,11 @@ impl Upstox {
 }
 
 impl Provider for Upstox {
+    /// Kept apart from Yahoo's bars for the same listing.
+    fn cache_id(&self, sym: &Symbol) -> String {
+        format!("{}#upstox", sym.id)
+    }
+
     fn natives(&self) -> Vec<Timeframe> {
         ["1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "1D", "1W", "1M"]
             .iter()
