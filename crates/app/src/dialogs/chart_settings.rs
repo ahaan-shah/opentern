@@ -413,6 +413,8 @@ fn theme_color(ui: &mut Ui, t: &Theme, c: &mut Option<Rgba>, fallback: egui::Col
 fn direction_settings(ui: &mut Ui, t: &Theme, s: &mut ChartStyle, app: &mut App) -> bool {
     let was = app.store.settings().red_up;
     let mut red_up = was;
+    // Room above and below sets the choice apart from the rows around it.
+    ui.add_space(8.0);
     section(ui, t, tr("Up/down colours"));
     for (value, label) in [(false, tr("Green up, red down")), (true, tr("Red up, green down"))] {
         let (up, down) = if value { (t.neg, t.pos) } else { (t.pos, t.neg) };
@@ -429,6 +431,7 @@ fn direction_settings(ui: &mut Ui, t: &Theme, s: &mut ChartStyle, app: &mut App)
             mini_candle(p, pos2(r.left() + 18.0, r.center().y), false, down);
         });
     }
+    ui.add_space(8.0);
     if red_up == was {
         return false;
     }
