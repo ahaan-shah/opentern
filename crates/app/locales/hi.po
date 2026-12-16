@@ -313,6 +313,9 @@ msgstr "खाते का आकार"
 msgid "Account size required"
 msgstr "आवश्यक खाता आकार"
 
+msgid "Accounts"
+msgstr "खाते"
+
 msgid "Accumulation/Distribution"
 msgstr "संचय/वितरण"
 
@@ -2714,6 +2717,9 @@ msgstr "फ़ाइलें मिलीं: {0}"
 msgid "Frankfurt"
 msgstr "फ़्रैंकफ़र्ट"
 
+msgid "Free"
+msgstr "मुफ़्त"
+
 msgid "Free float"
 msgstr "फ़्री फ़्लोट"
 
@@ -3196,9 +3202,6 @@ msgstr "इनपुट एक पंक्ति साझा करते ह�
 msgid "Inside"
 msgstr "अंदर"
 
-msgid "Install"
-msgstr "इंस्टॉल करें"
-
 msgid "Install {0}"
 msgstr "{0} इंस्टॉल करें"
 
@@ -3586,9 +3589,6 @@ msgstr "लोड हो रहा है…"
 
 msgid "Local"
 msgstr "स्थानीय"
-
-msgid "Location"
-msgstr "स्थान"
 
 msgid "Lock"
 msgstr "लॉक करें"
@@ -4680,6 +4680,9 @@ msgstr "चार्ट पर"
 msgid "On the line"
 msgstr "रेखा पर"
 
+msgid "On this computer"
+msgstr "इस कंप्यूटर पर"
+
 msgid "On your other device, open Export and import → Send to another device."
 msgstr "अपने दूसरे डिवाइस पर निर्यात और आयात → दूसरे डिवाइस पर भेजें खोलें।"
 
@@ -4959,6 +4962,9 @@ msgstr "समस्याएँ"
 
 msgid "PVT"
 msgstr ""
+
+msgid "Paid"
+msgstr "सशुल्क"
 
 msgid "Paid between longs and shorts at the countdown's end. Positive: longs pay shorts."
 msgstr "उलटी गिनती के अंत में लॉन्ग और शॉर्ट के बीच भुगतान। धनात्मक: लॉन्ग शॉर्ट को देते हैं।"
@@ -6357,9 +6363,6 @@ msgstr "पक्ष"
 msgid "Sigma"
 msgstr "सिग्मा"
 
-msgid "Sign in"
-msgstr "साइन इन"
-
 msgid "Sign in to {0}"
 msgstr "{0} में साइन इन करें"
 
@@ -7612,9 +7615,6 @@ msgstr "मान"
 
 msgid "Vancouver"
 msgstr "वैंकूवर"
-
-msgid "Version"
-msgstr "संस्करण"
 
 msgid "Vert grid lines"
 msgstr "लंबवत ग्रिड"

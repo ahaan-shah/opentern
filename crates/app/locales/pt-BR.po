@@ -313,6 +313,9 @@ msgstr "Tamanho da conta"
 msgid "Account size required"
 msgstr "Tamanho de conta necessário"
 
+msgid "Accounts"
+msgstr "Contas"
+
 msgid "Accumulation/Distribution"
 msgstr "Acumulação/Distribuição"
 
@@ -2714,6 +2717,9 @@ msgstr "Arquivos encontrados: {0}"
 msgid "Frankfurt"
 msgstr ""
 
+msgid "Free"
+msgstr "Gratuitos"
+
 msgid "Free float"
 msgstr "Free float"
 
@@ -3196,9 +3202,6 @@ msgstr "As entradas dividem linhas, mostram ajuda e ficam acinzentadas até outr
 msgid "Inside"
 msgstr "Dentro"
 
-msgid "Install"
-msgstr "Instalar"
-
 msgid "Install {0}"
 msgstr "Instalar {0}"
 
@@ -3585,9 +3588,6 @@ msgid "Loading…"
 msgstr "Carregando…"
 
 msgid "Local"
-msgstr "Local"
-
-msgid "Location"
 msgstr "Local"
 
 msgid "Lock"
@@ -4680,6 +4680,9 @@ msgstr "No gráfico"
 msgid "On the line"
 msgstr "Sobre a linha"
 
+msgid "On this computer"
+msgstr "Neste computador"
+
 msgid "On your other device, open Export and import → Send to another device."
 msgstr "No seu outro dispositivo, abra Exportar e importar → Enviar para outro dispositivo."
 
@@ -4959,6 +4962,9 @@ msgstr "PROBLEMAS"
 
 msgid "PVT"
 msgstr ""
+
+msgid "Paid"
+msgstr "Pagos"
 
 msgid "Paid between longs and shorts at the countdown's end. Positive: longs pay shorts."
 msgstr "Pago entre comprados e vendidos ao fim da contagem. Positivo: comprados pagam vendidos."
@@ -6357,9 +6363,6 @@ msgstr "Lado"
 msgid "Sigma"
 msgstr "Sigma"
 
-msgid "Sign in"
-msgstr "Entrar"
-
 msgid "Sign in to {0}"
 msgstr "Entrar no {0}"
 
@@ -7612,9 +7615,6 @@ msgstr "Valores"
 
 msgid "Vancouver"
 msgstr "Vancouver"
-
-msgid "Version"
-msgstr "Versão"
 
 msgid "Vert grid lines"
 msgstr "Grade vert."

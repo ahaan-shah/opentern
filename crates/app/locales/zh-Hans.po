@@ -313,6 +313,9 @@ msgstr "账户规模"
 msgid "Account size required"
 msgstr "所需账户规模"
 
+msgid "Accounts"
+msgstr "账户"
+
 msgid "Accumulation/Distribution"
 msgstr "累积/派发"
 
@@ -2714,6 +2717,9 @@ msgstr "已查找文件：{0}"
 msgid "Frankfurt"
 msgstr "法兰克福"
 
+msgid "Free"
+msgstr "免费"
+
 msgid "Free float"
 msgstr "自由流通"
 
@@ -3196,9 +3202,6 @@ msgstr "输入可以共用一行、显示帮助，并在另一个输入开启前
 msgid "Inside"
 msgstr "内部"
 
-msgid "Install"
-msgstr "安装"
-
 msgid "Install {0}"
 msgstr "安装 {0}"
 
@@ -3586,9 +3589,6 @@ msgstr "加载中…"
 
 msgid "Local"
 msgstr "本地"
-
-msgid "Location"
-msgstr "位置"
 
 msgid "Lock"
 msgstr "锁定"
@@ -4680,6 +4680,9 @@ msgstr "在图表上"
 msgid "On the line"
 msgstr "线上"
 
+msgid "On this computer"
+msgstr "在这台电脑上"
+
 msgid "On your other device, open Export and import → Send to another device."
 msgstr "在另一台设备上打开 导出与导入 → 发送到另一台设备。"
 
@@ -4959,6 +4962,9 @@ msgstr "问题"
 
 msgid "PVT"
 msgstr ""
+
+msgid "Paid"
+msgstr "付费"
 
 msgid "Paid between longs and shorts at the countdown's end. Positive: longs pay shorts."
 msgstr "倒计时结束时在多空之间支付。为正时多头付给空头。"
@@ -6357,9 +6363,6 @@ msgstr "方向"
 msgid "Sigma"
 msgstr "西格玛"
 
-msgid "Sign in"
-msgstr "登录"
-
 msgid "Sign in to {0}"
 msgstr "登录 {0}"
 
@@ -7612,9 +7615,6 @@ msgstr "数值"
 
 msgid "Vancouver"
 msgstr "温哥华"
-
-msgid "Version"
-msgstr "版本"
 
 msgid "Vert grid lines"
 msgstr "垂直网格线"

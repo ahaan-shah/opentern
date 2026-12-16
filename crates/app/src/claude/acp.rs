@@ -489,6 +489,9 @@ fn thinking_of(r: &Value) -> Option<(String, super::effort::Levels)> {
             None => vec![o],
         })
         .filter_map(|v| v["value"].as_str().map(str::to_string))
+        // OpenCode lists "default" (the model's own) after its levels: it
+        // isn't a level of its own, and picking none means it.
+        .filter(|v| v != "default")
         .collect();
     if all.is_empty() {
         return None;
@@ -496,7 +499,10 @@ fn thinking_of(r: &Value) -> Option<(String, super::effort::Levels)> {
     Some((
         o["id"].as_str()?.to_string(),
         super::effort::Levels {
-            default: o["currentValue"].as_str().map(str::to_string),
+            default: o["currentValue"]
+                .as_str()
+                .filter(|v| all.iter().any(|l| l == v))
+                .map(str::to_string),
             all,
         },
     ))
@@ -1418,6 +1424,18 @@ mod tests {
 
     /// The MCP server answers only with its secret, and hands calls to the
     /// app.
+    /// OpenCode lists "default" after its levels: it's no level (the slider
+    /// showed it as the top one, above Max).
+    #[test]
+    fn opencodes_default_is_no_level() {
+        let r = json!({"configOptions": [{"id": "effort", "category": "thought_level", "currentValue": "default",
+            "options": [{"value": "low"}, {"value": "high"}, {"value": "max"}, {"value": "default"}]}]});
+        let (id, l) = thinking_of(&r).unwrap();
+        assert_eq!(id, "effort");
+        assert_eq!(l.all, ["low", "high", "max"]);
+        assert_eq!(l.default, None);
+    }
+
     #[test]
     fn the_tool_server_needs_its_secret() {
         let (tx, rx) = unbounded();

@@ -313,6 +313,9 @@ msgstr "Kontostorlek"
 msgid "Account size required"
 msgstr "Nödvändig kontostorlek"
 
+msgid "Accounts"
+msgstr "Konton"
+
 msgid "Accumulation/Distribution"
 msgstr "Ackumulation/distribution"
 
@@ -2714,6 +2717,9 @@ msgstr "Hittade filer: {0}"
 msgid "Frankfurt"
 msgstr ""
 
+msgid "Free"
+msgstr "Gratis"
+
 msgid "Free float"
 msgstr "Fri handel"
 
@@ -3196,9 +3202,6 @@ msgstr "Indata delar rad, visar hjälp och blir gråa tills en annan slår på d
 msgid "Inside"
 msgstr "Inuti"
 
-msgid "Install"
-msgstr "Installera"
-
 msgid "Install {0}"
 msgstr "Installera {0}"
 
@@ -3586,9 +3589,6 @@ msgstr "Laddar…"
 
 msgid "Local"
 msgstr "Lokal"
-
-msgid "Location"
-msgstr "Plats"
 
 msgid "Lock"
 msgstr "Lås"
@@ -4680,6 +4680,9 @@ msgstr "I diagrammet"
 msgid "On the line"
 msgstr "På linjen"
 
+msgid "On this computer"
+msgstr "På den här datorn"
+
 msgid "On your other device, open Export and import → Send to another device."
 msgstr "Öppna Exportera och importera → Skicka till en annan enhet på din andra enhet."
 
@@ -4959,6 +4962,9 @@ msgstr "PROBLEM"
 
 msgid "PVT"
 msgstr ""
+
+msgid "Paid"
+msgstr "Betalda"
 
 msgid "Paid between longs and shorts at the countdown's end. Positive: longs pay shorts."
 msgstr "Betalas mellan långa och korta när nedräkningen tar slut. Positivt: långa betalar korta."
@@ -6357,9 +6363,6 @@ msgstr "Sida"
 msgid "Sigma"
 msgstr "Sigma"
 
-msgid "Sign in"
-msgstr "Logga in"
-
 msgid "Sign in to {0}"
 msgstr "Logga in på {0}"
 
@@ -7612,9 +7615,6 @@ msgstr "Värden"
 
 msgid "Vancouver"
 msgstr "Vancouver"
-
-msgid "Version"
-msgstr "Version"
 
 msgid "Vert grid lines"
 msgstr "Vert. rutnät"

@@ -19,6 +19,7 @@ pub mod flow;
 pub mod mark;
 pub mod markets;
 pub mod more;
+pub mod opencode;
 pub mod process;
 pub mod proxy;
 pub mod setup;
@@ -228,6 +229,12 @@ struct Saved {
     /// The effort last picked for each agent.
     #[serde(default)]
     efforts: Vec<(Agent, String)>,
+    /// Names given to accounts in Opentern: (agent, folder, name).
+    #[serde(default)]
+    account_names: Vec<(Agent, String, String)>,
+    /// OpenCode's models as it last listed them, with their price.
+    #[serde(default)]
+    opencode_catalog: Vec<opencode::OcModel>,
 }
 
 /// The move from the picker (or the other agent) into an agent's panel.
@@ -295,6 +302,13 @@ pub struct Claude {
     pub opencode_model: String,
     pub opencode_models: Vec<(String, String)>,
     opencode_cli: Option<Option<PathBuf>>,
+    /// OpenCode's models from its own list (`opencode::fetch`, once a run,
+    /// when its panel or card shows): names, providers, prices, efforts.
+    pub opencode_catalog: Vec<opencode::OcModel>,
+    opencode_catalog_rx: Option<crossbeam_channel::Receiver<Option<opencode::Catalog>>>,
+    opencode_catalog_asked: bool,
+    /// The account being named in Settings → Agents: (agent, folder, text).
+    pub renaming_account: Option<(Agent, String, String)>,
     /// Antigravity's quota (`agy::usage`, asked when the usage card opens),
     /// the answer on its way, and why the last ask failed.
     pub agy_limits: Vec<Window>,
@@ -534,13 +548,65 @@ impl Claude {
                 .find(|(k, _)| k == id)
                 .map(|(_, n)| n.clone())
                 .unwrap_or_else(|| codex_name(id)),
-            Agent::Antigravity | Agent::OpenCode => self
+            Agent::OpenCode => self
+                .opencode_catalog
+                .iter()
+                .find(|m| m.id == id)
+                .map(|m| m.name.clone())
+                .or_else(|| {
+                    self.opencode_models
+                        .iter()
+                        .find(|(k, _)| k == id)
+                        .map(|(_, n)| opencode::split_label(n).0)
+                })
+                .unwrap_or_else(|| id.split_once('/').map_or(id, |(_, m)| m).to_string()),
+            Agent::Antigravity => self
                 .acp_models(a)
                 .iter()
                 .find(|(k, _)| k == id)
                 .map(|(_, n)| n.clone())
                 .unwrap_or_else(|| id.to_string()),
         }
+    }
+
+    /// Who serves an OpenCode model and whether it's local, paid or free.
+    fn model_source(&self, a: Agent, id: &str) -> Option<(String, opencode::Tier)> {
+        if a != Agent::OpenCode {
+            return None;
+        }
+        self.opencode_catalog
+            .iter()
+            .find(|m| m.id == id)
+            .map(|m| (m.provider.clone(), m.tier))
+    }
+
+    /// OpenCode's own list of its models came: it names them and gives
+    /// their efforts from now on (the session's list is only a fallback).
+    fn set_opencode_catalog(&mut self, c: opencode::Catalog) {
+        for m in &c.models {
+            let was = self.levels.get(&m.id).and_then(|l| l.default.clone());
+            let l = effort::Levels {
+                default: was.filter(|d| m.levels.contains(d)),
+                all: m.levels.clone(),
+            };
+            self.levels.insert(m.id.clone(), l);
+        }
+        if let Some(d) = c.default {
+            self.defaults.insert(Agent::OpenCode, d);
+        }
+        let list: Vec<(String, String)> = c.models.iter().map(|m| (m.id.clone(), m.name.clone())).collect();
+        let gone = |m: &str| !m.is_empty() && !list.iter().any(|(k, _)| k == m);
+        if gone(&self.opencode_model) {
+            self.opencode_model.clear();
+        }
+        for ch in self.chats.iter_mut().filter(|ch| ch.agent == Agent::OpenCode) {
+            if gone(&ch.model) {
+                ch.model.clear();
+            }
+        }
+        self.opencode_models = list;
+        self.opencode_catalog = c.models;
+        self.dirty = true;
     }
 
     /// The models an ACP agent's (agy's, OpenCode's) last session offered.
@@ -554,7 +620,7 @@ impl Claude {
     /// The models an ACP agent's latest session offered. A pick that's
     /// gone goes back to the agent's own default.
     fn set_acp_models(&mut self, a: Agent, list: Vec<effort::Model>) {
-        if list.is_empty() {
+        if list.is_empty() || (a == Agent::OpenCode && !self.opencode_catalog.is_empty()) {
             return;
         }
         let list = self.learn(list);
@@ -671,7 +737,8 @@ impl Claude {
             Agent::Claude => !self.claude_models_asked,
             Agent::Codex => !self.codex_models_fresh && self.models_rx.is_none() && !self.models_asked,
             // They come with each session.
-            Agent::Antigravity | Agent::OpenCode => false,
+            Agent::Antigravity => false,
+            Agent::OpenCode => !self.opencode_catalog_asked,
         }
     }
 
@@ -829,6 +896,8 @@ impl App {
         c.defaults = s.defaults.into_iter().collect();
         c.levels = s.levels.into_iter().collect();
         c.efforts = s.efforts.into_iter().collect();
+        accounts::set_aliases(s.account_names);
+        c.opencode_catalog = s.opencode_catalog;
         // The open chat belongs to the agent on show.
         if let Some(a) = c.agent
             && c.chat().is_some_and(|x| x.agent != a)
@@ -865,6 +934,8 @@ impl App {
             defaults: c.defaults.iter().map(|(a, m)| (*a, m.clone())).collect(),
             levels: c.levels.iter().map(|(m, l)| (m.clone(), l.clone())).collect(),
             efforts: c.efforts.iter().map(|(a, e)| (*a, e.clone())).collect(),
+            account_names: accounts::aliases_saved(),
+            opencode_catalog: c.opencode_catalog.clone(),
         };
         let path = self.claude_file();
         if let Some(d) = path.parent() {
@@ -2131,7 +2202,8 @@ impl App {
                 continue;
             }
             for acc in list {
-                choices.push((a, acc.dir, tr(&acc.label).to_string()));
+                let name = acc.shown();
+                choices.push((a, acc.dir, name));
             }
         }
         choices
@@ -2878,6 +2950,9 @@ impl App {
     fn claude_composer(&mut self, ui: &mut Ui, t: &Theme) {
         let busy = self.claude.chat().is_some_and(|c| c.busy);
         let agent = self.claude.current();
+        if agent == Agent::OpenCode {
+            self.opencode_catalog();
+        }
         let accent = t.accent;
         let mode = self.claude.chat().map(|c| c.mode).unwrap_or(self.claude.mode);
         let model = self
@@ -3163,13 +3238,15 @@ self.claude.footer.push(resp.rect);
                                     self.claude.models_asked = true;
                                     self.claude.models_rx = Some(codex::models(exe, dir));
                                 }
-                                Agent::Antigravity | Agent::OpenCode => {}
+                                Agent::OpenCode => self.opencode_catalog(),
+                                Agent::Antigravity => {}
                             }
                         }
                         if !open {
                             self.claude.models_asked = false;
                         }
-                        let menu_w = self.claude.composer.map_or(220.0, |r| r.width() - 24.0).clamp(150.0, 230.0);
+                        let widest = if agent == Agent::OpenCode { 290.0 } else { 230.0 };
+                        let menu_w = self.claude.composer.map_or(220.0, |r| r.width() - 24.0).clamp(150.0, widest);
                         // Anchored to the composer's right edge, so it stays in the pane.
                         let edge = self.claude.composer.map_or(resp.rect.right(), |c| c.right());
                         let y = above(&resp, top).top();
@@ -3182,10 +3259,8 @@ self.claude.footer.push(resp.rect);
                             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
                             .show(|ui| {
                                 ui.spacing_mut().item_spacing.y = 2.0;
-                                for (k, l) in &models {
-                                    if menu_pick(ui, t, l, "", *k == ticked).clicked() && *k != ticked {
-                                        set_model = Some(k.clone());
-                                    }
+                                if let Some(k) = model_rows(ui, t, &self.claude, agent, &models, &ticked) {
+                                    set_model = Some(k);
                                 }
                                 if self.claude.models_rx.is_some()
                                     && self.claude.codex_models.is_empty()
@@ -3265,6 +3340,36 @@ self.claude.footer.push(resp.rect);
         }
     }
 
+    /// Asks OpenCode for its models once a run (its panel or card is
+    /// showing), and takes the answer when it comes.
+    pub(crate) fn opencode_catalog(&mut self) {
+        if let Some(rx) = &self.claude.opencode_catalog_rx {
+            match rx.try_recv() {
+                Ok(found) => {
+                    self.claude.opencode_catalog_rx = None;
+                    if let Some(c) = found {
+                        self.claude.set_opencode_catalog(c);
+                        self.claude_save();
+                    }
+                }
+                Err(crossbeam_channel::TryRecvError::Disconnected) => self.claude.opencode_catalog_rx = None,
+                Err(crossbeam_channel::TryRecvError::Empty) => {}
+            }
+            return;
+        }
+        if self.claude.opencode_catalog_asked
+            || (crate::app::headless() && std::env::var_os(Agent::OpenCode.env()).is_none())
+        {
+            return;
+        }
+        let Some(exe) = self.claude.cli_for(Agent::OpenCode) else {
+            return;
+        };
+        self.claude.opencode_catalog_asked = true;
+        let ctx = self.egui_ctx.clone();
+        self.claude.opencode_catalog_rx = Some(opencode::fetch(exe, self.scripts_dir(), move || ctx.request_repaint()));
+    }
+
     /// Asks `agy usage` for Antigravity's quota (the user opened the usage
     /// card; never in the background).
     fn claude_agy_usage(&mut self) {
@@ -3332,7 +3437,12 @@ self.claude.footer.push(resp.rect);
                     } else if asking && limits.is_empty() {
                         ui.vertical_centered(|ui| agent::spinner(ui, 18.0, agent, agent.tint(t)));
                     }
-                } else if limits.is_empty() {
+                } else if limits.is_empty()
+                    && !self
+                        .claude
+                        .chat()
+                        .is_some_and(|c| c.usage != Usage::default() || c.context > 0)
+                {
                     ui.label(
                         RichText::new(tr("Shows after your first message."))
                             .color(t.text3)
@@ -3351,20 +3461,17 @@ self.claude.footer.push(resp.rect);
                 let row = |ui: &mut Ui, k: &str, v: String| {
                     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 20.0), Sense::hover());
                     let p = ui.painter();
-                    p.text(
+                    let key = p.text(
                         r.left_center(),
                         egui::Align2::LEFT_CENTER,
                         k,
                         theme::regular(12.5),
                         t.text2,
                     );
-                    p.text(
-                        r.right_center(),
-                        egui::Align2::RIGHT_CENTER,
-                        v,
-                        FontId::monospace(12.0),
-                        t.text,
-                    );
+                    // Never over the name (a long model name is cut short).
+                    let font = FontId::monospace(12.0);
+                    let v = crate::format::elide_to(p, &v, &font, r.right() - key.right() - 16.0);
+                    p.text(r.right_center(), egui::Align2::RIGHT_CENTER, v, font, t.text);
                 };
                 if !c.model_name.is_empty() {
                     row(ui, tr("Model"), self.claude.model_label(c.agent, &c.model_name));
@@ -4583,7 +4690,10 @@ fn agent_menu(
     can_add: bool,
 ) -> Option<Pick> {
     let mut picked = None;
-    egui::Popup::menu(resp).align(align).gap(6.0).width(190.0).show(|ui| {
+    // Accounts show their folder under their name.
+    let folders = choices.iter().any(|(a, _, label)| label != a.name());
+    let width = if folders { 230.0 } else { 190.0 };
+    egui::Popup::menu(resp).align(align).gap(6.0).width(width).show(|ui| {
         ui.spacing_mut().item_spacing.y = 2.0;
         let mut last = None;
         for (a, dir, label) in choices {
@@ -4597,18 +4707,19 @@ fn agent_menu(
             } else {
                 format!("       {label}")
             };
-            let row = menu_pick(ui, t, &text, "", on);
+            let folder = accounts::folder(a, &dir).filter(|_| label != a.name());
+            let row = match &folder {
+                Some(f) => menu_pick_sub(ui, t, &text, &setup::home_short(f), on),
+                None => menu_pick(ui, t, &text, "", on),
+            };
             if a.has_wordmark() {
                 agent::wordmark(ui.painter(), row.rect.left() + 12.0, row.rect.center().y, 13.0, t.text);
             } else {
                 let mark = egui::Rect::from_center_size(row.rect.left_center() + vec2(21.0, 0.0), vec2(15.0, 15.0));
                 agent::paint(ui, mark, a, a.tint(t), 0.0);
             }
-            let tip = accounts::folder(a, &dir)
-                .filter(|_| label != a.name())
-                .map(|f| f.to_string_lossy().to_string());
-            let row = match tip {
-                Some(tip) => row.on_hover_text(tip),
+            let row = match folder {
+                Some(f) => row.on_hover_text(f.to_string_lossy()),
                 None => row,
             };
             if row.clicked() {
@@ -4635,7 +4746,108 @@ fn agent_menu(
     picked
 }
 
-/// A compact menu row: a name, an optional note, a check when picked.
+/// The rows of a model menu: OpenCode's grouped into local, paid and free
+/// (each with who serves it), the others as listed. The id picked, if it
+/// isn't `ticked`.
+pub(crate) fn model_rows(
+    ui: &mut Ui,
+    t: &Theme,
+    c: &Claude,
+    agent: Agent,
+    models: &[(String, String)],
+    ticked: &str,
+) -> Option<String> {
+    let mut picked = None;
+    let mut group = None;
+    for (k, l) in models {
+        let source = c.model_source(agent, k);
+        if let Some((_, tier)) = &source
+            && group != Some(*tier)
+        {
+            if group.is_some() {
+                effort::rule(ui, t);
+            }
+            group = Some(*tier);
+            menu_head(
+                ui,
+                t,
+                match tier {
+                    opencode::Tier::Local => tr("On this computer"),
+                    opencode::Tier::Paid => tr("Paid"),
+                    opencode::Tier::Free => tr("Free"),
+                },
+            );
+        }
+        let hint = source.map(|(p, _)| format!("· {p}")).unwrap_or_default();
+        if menu_pick(ui, t, l, &hint, k == ticked).clicked() && k != ticked {
+            picked = Some(k.clone());
+        }
+    }
+    picked
+}
+
+/// A small heading over a group of menu rows.
+fn menu_head(ui: &mut Ui, t: &Theme, text: &str) {
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::hover());
+    ui.painter().text(
+        egui::pos2(r.left() + 12.0, r.center().y + 1.0),
+        egui::Align2::LEFT_CENTER,
+        text,
+        theme::medium(11.5),
+        t.text3,
+    );
+}
+
+/// A taller menu row: a name with a line under it (an account's folder).
+fn menu_pick_sub(ui: &mut Ui, t: &Theme, label: &str, sub: &str, on: bool) -> egui::Response {
+    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 42.0), Sense::click());
+    let hover = crate::motion::hover_if(&resp, ui.rect_contains_pointer(r));
+    let picked = crate::motion::toggle(ui.ctx(), resp.id.with("on"), on, crate::motion::MICRO);
+    let p = ui.painter();
+    p.rect_filled(
+        r,
+        style::RADIUS,
+        crate::motion::with_alpha(t.hover_wash(), hover * (1.0 - picked)),
+    );
+    p.rect_filled(r, style::RADIUS, crate::motion::with_alpha(style::tint(t), picked));
+    let room = r.width() - 24.0 - if on { 22.0 } else { 0.0 };
+    let font = theme::medium(12.5);
+    p.text(
+        egui::pos2(r.left() + 12.0, r.center().y - 7.5),
+        egui::Align2::LEFT_CENTER,
+        crate::format::elide_to(p, label, &font, room),
+        font,
+        crate::motion::lerp_color(t.text2, t.text, hover.max(picked)),
+    );
+    // Under the name, past the logo's room (the name starts with spaces).
+    let spaces = &label[..label.len() - label.trim_start().len()];
+    let x = r.left()
+        + 12.0
+        + p.layout_no_wrap(spaces.to_string(), theme::medium(12.5), t.text)
+            .size()
+            .x;
+    let font = theme::regular(11.0);
+    p.text(
+        egui::pos2(x, r.center().y + 8.5),
+        egui::Align2::LEFT_CENTER,
+        crate::format::elide_to(p, sub, &font, r.right() - 12.0 - x - if on { 22.0 } else { 0.0 }),
+        font,
+        t.text3,
+    );
+    if on {
+        p.text(
+            egui::pos2(r.right() - 12.0, r.center().y),
+            egui::Align2::RIGHT_CENTER,
+            ph::CHECK,
+            theme::regular(13.0),
+            t.accent,
+        );
+    }
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// A compact menu row: a name, an optional note, a check when picked. Too
+/// long for the menu, the name is cut short with "…" (the note goes first).
 fn menu_pick(ui: &mut Ui, t: &Theme, label: &str, hint: &str, on: bool) -> egui::Response {
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
     let hover = crate::motion::hover_if(&resp, ui.rect_contains_pointer(r));
@@ -4647,19 +4859,39 @@ fn menu_pick(ui: &mut Ui, t: &Theme, label: &str, hint: &str, on: bool) -> egui:
         crate::motion::with_alpha(t.hover_wash(), hover * (1.0 - picked)),
     );
     p.rect_filled(r, style::RADIUS, crate::motion::with_alpha(style::tint(t), picked));
+    let room = r.width() - 24.0 - if on { 22.0 } else { 0.0 };
+    let font = theme::medium(12.5);
+    let hint_font = theme::regular(11.5);
+    let label_w = |s: &str| p.layout_no_wrap(s.to_string(), font.clone(), t.text).size().x;
+    let hint_w = if hint.is_empty() {
+        0.0
+    } else {
+        p.layout_no_wrap(hint.to_string(), hint_font.clone(), t.text3).size().x + 6.0
+    };
+    // The note only where there's room: the name is never cut for it.
+    let (shown, hint) = if label_w(label) + hint_w <= room {
+        (label.to_string(), hint)
+    } else {
+        (crate::format::elide_to(p, label, &font, room), "")
+    };
     let g = p.text(
         egui::pos2(r.left() + 12.0, r.center().y),
         egui::Align2::LEFT_CENTER,
-        label,
-        theme::medium(12.5),
+        &shown,
+        font.clone(),
         crate::motion::lerp_color(t.text2, t.text, hover.max(picked)),
     );
+    let resp = if shown != label {
+        resp.on_hover_text(label)
+    } else {
+        resp
+    };
     if !hint.is_empty() {
         p.text(
-            egui::pos2(g.right() + 8.0, r.center().y),
+            egui::pos2(g.right() + 6.0, r.center().y),
             egui::Align2::LEFT_CENTER,
             hint,
-            theme::regular(11.5),
+            hint_font,
             t.text3,
         );
     }

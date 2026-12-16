@@ -152,6 +152,25 @@ const SETTLE: f32 = 16.0;
 /// `now` is the level on show (none: not known yet). Returns the one picked,
 /// once the pointer lets go.
 pub fn slider(ui: &mut Ui, t: &Theme, levels: &[String], now: Option<&str>) -> Option<String> {
+    let bg = ui.visuals().window_fill;
+    slider_in(ui, t, levels, now, 12.0, bg, true)
+}
+
+/// The slider on a card (Settings → Agents): flush with the card's other
+/// rows, cut out of `bg`, with a notch at each level.
+pub fn card_slider(ui: &mut Ui, t: &Theme, levels: &[String], now: Option<&str>) -> Option<String> {
+    slider_in(ui, t, levels, now, 0.0, t.card, true)
+}
+
+fn slider_in(
+    ui: &mut Ui,
+    t: &Theme,
+    levels: &[String],
+    now: Option<&str>,
+    inset: f32,
+    bg: egui::Color32,
+    notches: bool,
+) -> Option<String> {
     let n = levels.len();
     if n < 2 {
         return None;
@@ -162,7 +181,7 @@ pub fn slider(ui: &mut Ui, t: &Theme, levels: &[String], now: Option<&str>) -> O
     let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
     #[cfg(test)]
     ui.data_mut(|d| d.insert_temp(egui::Id::new("effort-slider"), r));
-    let bar = Rect::from_center_size(r.center(), vec2(r.width() - 24.0, 12.0));
+    let bar = Rect::from_center_size(r.center(), vec2(r.width() - 2.0 * inset, 12.0));
     // The thumb's middle stays a little inside the bar's ends.
     let (x0, x1) = (bar.left() + 5.0, bar.right() - 5.0);
     let at = now.and_then(|l| levels.iter().position(|x| x == l));
@@ -221,30 +240,46 @@ pub fn slider(ui: &mut Ui, t: &Theme, levels: &[String], now: Option<&str>) -> O
     }
     let p = ui.painter();
     p.text(
-        pos2(head.left() + 12.0, head.center().y),
+        pos2(head.left() + inset, head.center().y),
         Align2::LEFT_CENTER,
         tr("Effort"),
         theme::medium(12.5),
         t.text2,
     );
-    // The level it would be, as it's dragged.
-    if let Some(v) = target {
-        p.text(
-            pos2(head.right() - 12.0, head.center().y),
-            Align2::RIGHT_CENTER,
-            name(&levels[v.round() as usize]),
-            theme::semibold(12.5),
-            t.accent,
-        );
-    }
+    // The level it would be, as it's dragged; none picked: the model's own.
+    let (text, color) = match target {
+        Some(v) => (name(&levels[v.round() as usize]), t.accent),
+        None => (tr("Default").to_string(), t.text3),
+    };
+    p.text(
+        pos2(head.right() - inset, head.center().y),
+        Align2::RIGHT_CENTER,
+        text,
+        theme::semibold(12.5),
+        color,
+    );
     p.rect_filled(bar, 6, style::rail(t));
+    if notches {
+        for k in 0..n {
+            let x = x0 + (x1 - x0) * k as f32 / last;
+            p.circle_filled(pos2(x, bar.center().y), 1.6, t.text3.gamma_multiply(0.7));
+        }
+    }
     if let Some(v) = pos {
         let x = x0 + (x1 - x0) * v / last;
         let fill = Rect::from_min_max(bar.min, pos2((x + 1.0).max(bar.left() + 12.0), bar.bottom()));
         p.rect_filled(fill, 6, t.accent);
+        if notches {
+            for k in 0..n {
+                let nx = x0 + (x1 - x0) * k as f32 / last;
+                if nx < x - 4.0 {
+                    p.circle_filled(pos2(nx, bar.center().y), 1.6, t.on_accent.gamma_multiply(0.6));
+                }
+            }
+        }
         let grow = motion::hover_if(&resp, held || resp.hovered());
         let thumb = Rect::from_center_size(pos2(x, bar.center().y), vec2(5.0, 22.0 + 3.0 * grow));
-        p.rect_filled(thumb.expand2(vec2(3.0, 0.0)), 0, ui.visuals().window_fill);
+        p.rect_filled(thumb.expand2(vec2(3.0, 0.0)), 0, bg);
         p.rect_filled(thumb, 2.5, t.text);
     }
     picked

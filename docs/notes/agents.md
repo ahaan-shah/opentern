@@ -447,13 +447,25 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
 - **Upgrades:** a chats.json without `added` (older versions) adds every agent
   with a chat, and the one picked (the maintainer's call: nothing they use
   disappears).
-- **Each agent's card:** signed in / signed out / not installed / checking,
-  its version (`<cli> --version`, once a run while the page shows;
-  `setup::version_in`), where the CLI is (`~` for home), its account (a
-  dropdown when there are several), the model and effort new chats start
-  with (the panel's menus change the same), and Remove (takes it out of the
-  panel; the CLI and its chats stay). A chat of a removed agent opens on
+- **Each agent's card** (redone 16 Dec 2026 after the maintainer found the
+  first one "scaffolding looking": label/value rows and dropdowns): a header
+  with the logo and name, the version beside the name (`<cli> --version`,
+  once a run while the page shows; `setup::version_in`) and where the CLI is
+  under it (`~` for home, the full path on hover); a status pill (signed in /
+  signed out / not installed / checking) and Remove at the right. Under it,
+  only what applies: Install and Check again, the sign-in command, the
+  accounts as tiles (radio, name, folder; a click uses one), and the model
+  (a button with the panel's model menu) beside the effort slider
+  (`effort::card_slider`, a notch per level; "Default" while none is
+  picked), one under the other below 500 points. Remove takes it out of the
+  panel; the CLI and its chats stay. A chat of a removed agent opens on
   "<agent> isn't added" with Add agent.
+- **Account names** (the maintainer: "Personal" and "Work" instead of
+  "Default" and a folder's name): the pencil on a tile (or a double click)
+  names it; empty gives the folder's name back. Names live only in
+  Opentern (`accounts::rename`, saved in chats.json as `account_names`) and
+  show wherever accounts do. The panel's account menu shows each account's
+  folder under its name.
 - **Checks only while shown:** the dialog looks for the CLI every 2 s and asks
   the sign-in every 4 s (once the last answer came); nothing at launch.
 - Stills: `settings:agents`, `agents` (all four added), `add-agent` (the
@@ -472,7 +484,22 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   the gate shows `opencode auth login`. One account (no switching).
 - **Its session:** config options `model` (every provider's models, "Ollama /
   qwen3:4b", "OpenCode / …"), `effort` (`thought_level`: low, high, max,
-  default) and `mode` (build, plan); no `modes` list. HTTP MCP servers
+  default) and `mode` (build, plan); no `modes` list. "default" is no level
+  (the slider showed it above Max): `acp::thinking_of` drops it, and picking
+  none means it.
+- **Its models come from its own API** (`claude/opencode.rs`): the session's
+  list arrives only once a chat starts (the menu said "Default" until then)
+  and its names are "Provider / Name". `opencode api model.list`,
+  `provider.list` and `model.default` (once a run, when OpenCode's panel or
+  card shows; through the background service, the relay's proxy applied)
+  give names, providers, prices and each model's efforts (its variants).
+  The menu groups them: on this computer (the provider's address is
+  loopback: Ollama, LM Studio), paid (a price), free (price 0; "Free" taken
+  off the name). A free user is only offered free models, so the paid group
+  doesn't show for them; a remote model with no price counts as paid.
+  Rows read "Name · Provider". Checked live: 12 models (qwen3:4b on
+  Ollama, 11 free), the default `opencode/deepseek-v4.1-flash-free`
+  (`opencode::tests::live_catalog`, ignored). HTTP MCP servers
   (`mcpCapabilities.http`). Updates as agy's, plus `usage_update` with
   context size. No plan limits (no usage ring).
 - **Ask first:** OpenCode asks before nothing by default, and no ACP mode

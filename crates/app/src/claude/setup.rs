@@ -280,6 +280,9 @@ impl App {
     /// An added agent's card: whether it's signed in, and what it runs.
     /// True when Remove was clicked.
     fn agent_card(&mut self, ui: &mut Ui, t: &Theme, a: Agent) -> bool {
+        if a == Agent::OpenCode {
+            self.opencode_catalog();
+        }
         let exe = self.claude.cli_for(a);
         let status = match &exe {
             None => Status::Missing,
@@ -291,141 +294,44 @@ impl App {
         egui::Frame::new()
             .fill(t.card)
             .stroke(Stroke::new(1.0, t.border.gamma_multiply(0.7)))
-            .corner_radius(CornerRadius::same(12))
+            .corner_radius(CornerRadius::same(14))
             .inner_margin(Margin {
-                left: 16,
-                right: 10,
-                top: 10,
-                bottom: 12,
+                left: 18,
+                right: 12,
+                top: 14,
+                bottom: 16,
             })
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.horizontal(|ui| {
-                    ui.set_height(34.0);
-                    if a.has_wordmark() {
-                        let (r, _) = ui.allocate_exact_size(vec2(1.0, 22.0), Sense::hover());
-                        let w = agent::wordmark(ui.painter(), r.left(), r.center().y, 16.0, t.text);
-                        ui.add_space(w);
-                    } else {
-                        let (r, _) = ui.allocate_exact_size(vec2(22.0, 22.0), Sense::hover());
-                        agent::paint(ui, r, a, a.tint(t), 0.0);
-                        ui.add_space(4.0);
-                        ui.label(RichText::new(a.product()).font(theme::semibold(14.0)).color(t.text));
-                    }
-                    ui.add_space(6.0);
-                    let (dot, text) = match &status {
-                        Status::In => (Some(t.pos), tr("Signed in")),
-                        Status::Out(_) => (Some(t.warn), tr("Signed out")),
-                        Status::Missing => (None, tr("Not installed")),
-                        Status::Checking => (None, tr("Checking")),
-                    };
-                    if let Some(c) = dot {
-                        let (r, _) = ui.allocate_exact_size(vec2(8.0, 14.0), Sense::hover());
-                        ui.painter().circle_filled(r.center(), 3.5, c);
-                    }
-                    ui.label(RichText::new(text).font(theme::regular(12.5)).color(t.text2));
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        remove = w::tool_button(ui, t, ph::TRASH, tr("Remove"), false, 28.0)
-                            .on_hover_text(tr("Takes it out of Opentern. Its chats stay."))
-                            .clicked();
-                    });
-                });
-                ui.add_space(4.0);
-                let label_w = 120.0;
+                remove = card_head(ui, t, a, &status, version.as_deref(), exe.as_deref());
                 match &exe {
                     None => {
-                        crate::dialogs::form_row_w(ui, t, label_w, tr("Install"), |ui| {
-                            if w::button(ui, Kind::Secondary, true, Some(ph::ARROW_SQUARE_OUT), a.product()).clicked() {
+                        ui.add_space(12.0);
+                        ui.horizontal(|ui| {
+                            if w::button(
+                                ui,
+                                Kind::Primary,
+                                true,
+                                Some(ph::ARROW_SQUARE_OUT),
+                                &trf!("Install {}", a.product()),
+                            )
+                            .clicked()
+                            {
                                 crate::app::open_url(a.install_url());
                             }
                             again = w::secondary(ui, tr("Check again")).clicked();
                         });
                     }
-                    Some(exe) => {
-                        let shown = version.unwrap_or_else(|| "—".into());
-                        crate::dialogs::form_row_w(ui, t, label_w, tr("Version"), |ui| {
-                            ui.label(RichText::new(shown).font(theme::regular(13.0)).color(t.text));
-                        });
-                        crate::dialogs::form_row_w(ui, t, label_w, tr("Location"), |ui| {
-                            let full = exe.to_string_lossy().to_string();
-                            ui.add(
-                                egui::Label::new(
-                                    RichText::new(home_short(exe)).font(theme::regular(13.0)).color(t.text),
-                                )
-                                .truncate(),
-                            )
-                            .on_hover_text(full);
-                        });
-                        let accounts = accounts::list(a);
-                        if accounts.len() > 1 {
-                            let mut current = accounts::current(a);
-                            let shown = accounts::label(a, &current);
-                            crate::dialogs::form_row_w(ui, t, label_w, tr("Account"), |ui| {
-                                w::combo(("agent-account", a))
-                                    .selected_text(tr(&shown))
-                                    .width(200.0)
-                                    .show_ui(ui, |ui| {
-                                        for acc in &accounts {
-                                            w::option_value(ui, &mut current, acc.dir.clone(), tr(&acc.label));
-                                        }
-                                    });
-                            });
-                            if current != accounts::current(a) {
-                                self.claude_set_account(a, &current);
-                            }
-                        }
-                        // What new chats start with (the panel's menus change
-                        // them too).
-                        let mut model = self.claude.model_for(a).to_string();
-                        let shown = self.claude.current_label(a, &model);
-                        let models = self.claude.models_for(a);
-                        crate::dialogs::form_row_w(ui, t, label_w, tr("Model"), |ui| {
-                            w::combo(("agent-model", a))
-                                .selected_text(shown)
-                                .width(260.0)
-                                .show_ui(ui, |ui| {
-                                    for (id, name) in &models {
-                                        w::option_value(ui, &mut model, id.clone(), name.as_str());
-                                    }
-                                });
-                        });
-                        if model != self.claude.model_for(a) {
-                            *self.claude.model_mut(a) = model.clone();
-                            self.claude.dirty = true;
-                        }
-                        let levels = self.claude.levels_for(a, &model);
-                        if !levels.all.is_empty() {
-                            let picked = self.claude.effort_for(a).to_string();
-                            let mut level = self.claude.effort_shown(a, &model, &picked).unwrap_or_default();
-                            let before = level.clone();
-                            crate::dialogs::form_row_w(ui, t, label_w, tr("Effort"), |ui| {
-                                w::combo(("agent-effort", a))
-                                    .selected_text(if level.is_empty() {
-                                        tr("Default").to_string()
-                                    } else {
-                                        super::effort::name(&level)
-                                    })
-                                    .width(160.0)
-                                    .show_ui(ui, |ui| {
-                                        for l in &levels.all {
-                                            w::option_value(ui, &mut level, l.clone(), super::effort::name(l));
-                                        }
-                                    });
-                            });
-                            if level != before {
-                                self.claude.efforts.insert(a, level);
-                                self.claude.dirty = true;
-                            }
-                        }
+                    Some(_) => {
                         if let Status::Out(command) = &status {
-                            crate::dialogs::form_row_w(ui, t, label_w, tr("Sign in"), |ui| {
-                                let width = ui.available_width().min(380.0);
-                                super::login_box(ui, t, command, width, egui::Id::new(("agent-card-login", a)));
-                            });
-                            crate::dialogs::form_row_w(ui, t, label_w, "", |ui| {
-                                again = w::secondary(ui, tr("Check again")).clicked();
-                            });
+                            ui.add_space(12.0);
+                            let width = (ui.available_width() - 6.0).min(420.0);
+                            super::login_box(ui, t, command, width, egui::Id::new(("agent-card-login", a)));
+                            ui.add_space(8.0);
+                            again = w::secondary(ui, tr("Check again")).clicked();
                         }
+                        self.card_accounts(ui, t, a);
+                        self.card_model_effort(ui, t, a);
                     }
                 }
             });
@@ -434,6 +340,236 @@ impl App {
             self.claude.auth.remove(&a);
         }
         remove
+    }
+
+    /// The card's accounts, side by side, when there's more than one: a
+    /// click uses one, the pencil (or a double click) names it.
+    fn card_accounts(&mut self, ui: &mut Ui, t: &Theme, a: Agent) {
+        let list = accounts::list(a);
+        if list.len() < 2 {
+            return;
+        }
+        ui.add_space(16.0);
+        section(ui, t, tr("Accounts"));
+        let current = accounts::current(a);
+        let mut pick = None;
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
+            let n = list.len() as f32;
+            let tile_w = ((ui.available_width() - 8.0 * (n - 1.0)) / n).clamp(180.0, 260.0);
+            for acc in &list {
+                let path = accounts::folder(a, &acc.dir)
+                    .map(|f| home_short(&f))
+                    .unwrap_or_default();
+                if self.account_tile(ui, t, a, acc, &path, acc.dir == current, tile_w) {
+                    pick = Some(acc.dir.clone());
+                }
+            }
+        });
+        if let Some(dir) = pick.filter(|d| *d != current) {
+            self.claude_set_account(a, &dir);
+        }
+    }
+
+    /// One account: true when clicked (to use it).
+    #[allow(clippy::too_many_arguments)]
+    fn account_tile(
+        &mut self,
+        ui: &mut Ui,
+        t: &Theme,
+        a: Agent,
+        acc: &accounts::Account,
+        path: &str,
+        on: bool,
+        width: f32,
+    ) -> bool {
+        let (r, resp) = ui.allocate_exact_size(vec2(width, 54.0), Sense::click());
+        let id = resp.id;
+        let hover = crate::motion::hover_if(&resp, ui.rect_contains_pointer(r));
+        let lit = crate::motion::toggle(ui.ctx(), id.with("on"), on, crate::motion::MICRO);
+        let p = ui.painter().clone();
+        p.rect_filled(r, 10, crate::motion::with_alpha(t.hover_wash(), hover * (1.0 - lit)));
+        p.rect_filled(r, 10, crate::motion::with_alpha(super::style::tint(t), lit));
+        p.rect_stroke(
+            r,
+            10,
+            Stroke::new(1.0 + 0.5 * lit, crate::motion::lerp_color(t.border, t.accent, lit)),
+            egui::StrokeKind::Inside,
+        );
+        // The radio.
+        let dot = pos2(r.left() + 18.0, r.center().y);
+        p.circle_stroke(
+            dot,
+            6.5,
+            Stroke::new(1.5, crate::motion::lerp_color(t.text3, t.accent, lit)),
+        );
+        if lit > 0.0 {
+            p.circle_filled(dot, 3.5 * lit, t.accent);
+        }
+        let x = r.left() + 34.0;
+        let pen = egui::Rect::from_center_size(pos2(r.right() - 18.0, r.top() + 18.0), vec2(24.0, 24.0));
+        let editing = self
+            .claude
+            .renaming_account
+            .as_ref()
+            .is_some_and(|(ra, d, _)| *ra == a && *d == acc.dir);
+        let name_rect = egui::Rect::from_min_max(pos2(x - 2.0, r.top() + 7.0), pos2(pen.left() - 4.0, r.top() + 29.0));
+        if editing {
+            self.account_rename_field(ui, t, name_rect, acc);
+        } else {
+            let font = theme::semibold(13.0);
+            let name = crate::format::elide_to(&p, &acc.shown(), &font, name_rect.width());
+            p.text(pos2(x, r.top() + 18.0), Align2::LEFT_CENTER, name, font, t.text);
+        }
+        let font = theme::regular(11.5);
+        let shown = crate::format::elide_to(&p, path, &font, r.right() - 12.0 - x);
+        p.text(pos2(x, r.top() + 37.0), Align2::LEFT_CENTER, shown, font, t.text3);
+        let mut clicked = resp.clicked() && !editing;
+        let rename = if editing {
+            false
+        } else {
+            let pr = ui.interact(pen, id.with("pen"), Sense::click());
+            let shown = hover.max(crate::motion::hover_if(&pr, pr.hovered()));
+            if shown > 0.0 {
+                p.text(
+                    pen.center(),
+                    Align2::CENTER_CENTER,
+                    ph::PENCIL_SIMPLE,
+                    theme::regular(14.0),
+                    crate::motion::with_alpha(if pr.hovered() { t.text } else { t.text3 }, shown),
+                );
+            }
+            let pr = pr
+                .on_hover_text(tr("Rename"))
+                .on_hover_cursor(egui::CursorIcon::PointingHand);
+            if pr.clicked() {
+                clicked = false;
+            }
+            pr.clicked() || resp.double_clicked()
+        };
+        if rename {
+            self.claude.renaming_account = Some((a, acc.dir.clone(), acc.alias.clone().unwrap_or_default()));
+        }
+        resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(
+            accounts::folder(a, &acc.dir)
+                .map(|f| f.to_string_lossy().to_string())
+                .unwrap_or_default(),
+        );
+        clicked && !rename
+    }
+
+    /// The field an account's name is typed in: Enter or clicking away
+    /// keeps it (empty: the folder's name again), Esc puts it back.
+    fn account_rename_field(&mut self, ui: &mut Ui, t: &Theme, rect: egui::Rect, acc: &accounts::Account) {
+        let Some((a, dir, mut text)) = self.claude.renaming_account.clone() else {
+            return;
+        };
+        let field_id = egui::Id::new(("account-rename", a, &dir));
+        ui.painter().rect_filled(rect, 6, t.bg);
+        ui.painter()
+            .rect_stroke(rect, 6, Stroke::new(1.0, t.accent), egui::StrokeKind::Inside);
+        let resp = ui.put(
+            rect.shrink2(vec2(6.0, 0.0)),
+            egui::TextEdit::singleline(&mut text)
+                .id(field_id)
+                .font(theme::semibold(13.0))
+                .text_color(t.text)
+                .hint_text(RichText::new(tr(&acc.label)).color(t.text3))
+                .char_limit(40)
+                .frame(egui::Frame::NONE)
+                .margin(Margin::ZERO)
+                .vertical_align(Align::Center),
+        );
+        if !resp.has_focus() && !resp.lost_focus() {
+            resp.request_focus();
+        }
+        if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.claude.renaming_account = None;
+        } else if resp.lost_focus() {
+            accounts::rename(a, &dir, &text);
+            self.claude.renaming_account = None;
+            self.claude.dirty = true;
+            self.claude_save();
+        } else {
+            self.claude.renaming_account = Some((a, dir, text));
+        }
+    }
+
+    /// The model new chats start on, and its effort, side by side (one
+    /// under the other on a narrow card).
+    fn card_model_effort(&mut self, ui: &mut Ui, t: &Theme, a: Agent) {
+        let model = self.claude.model_for(a).to_string();
+        let ticked = if model.is_empty() {
+            self.claude.default_model(a).unwrap_or_default()
+        } else {
+            model.clone()
+        };
+        let levels = self.claude.levels_for(a, &ticked);
+        let picked = self.claude.effort_for(a).to_string();
+        let now = self.claude.effort_shown(a, &ticked, &picked);
+        let models = self.claude.models_for(a);
+        let name = self.claude.current_label(a, &model);
+        let hint = self.claude.model_source(a, &ticked).map(|(p, _)| format!("· {p}"));
+        ui.add_space(16.0);
+        let wide = ui.available_width() >= 500.0;
+        let gap = 28.0;
+        let col = if wide && levels.all.len() > 1 {
+            (ui.available_width() - gap) / 2.0
+        } else {
+            ui.available_width()
+        };
+        let mut set_model = None;
+        let mut set_effort = None;
+        let mut model_col = |ui: &mut Ui| {
+            ui.allocate_ui_with_layout(vec2(col, 60.0), Layout::top_down(Align::Min), |ui| {
+                ui.set_width(col);
+                let (head, _) = ui.allocate_exact_size(vec2(col, 26.0), Sense::hover());
+                ui.painter().text(
+                    pos2(head.left(), head.center().y),
+                    Align2::LEFT_CENTER,
+                    tr("Model"),
+                    theme::medium(12.5),
+                    t.text2,
+                );
+                let resp = model_button(ui, t, &name, hint.as_deref(), col);
+                egui::Popup::menu(&resp).gap(4.0).width(col.max(240.0)).show(|ui| {
+                    ui.spacing_mut().item_spacing.y = 2.0;
+                    egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
+                        if let Some(k) = super::model_rows(ui, t, &self.claude, a, &models, &ticked) {
+                            set_model = Some(k);
+                            ui.close();
+                        }
+                    });
+                });
+            });
+        };
+        let mut effort_col = |ui: &mut Ui| {
+            ui.allocate_ui_with_layout(vec2(col, 60.0), Layout::top_down(Align::Min), |ui| {
+                ui.set_width(col);
+                set_effort = super::effort::card_slider(ui, t, &levels.all, now.as_deref());
+            });
+        };
+        if col < ui.available_width() {
+            ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing.x = gap;
+                model_col(ui);
+                effort_col(ui);
+            });
+        } else {
+            model_col(ui);
+            if levels.all.len() > 1 {
+                ui.add_space(12.0);
+                effort_col(ui);
+            }
+        }
+        if let Some(k) = set_model {
+            *self.claude.model_mut(a) = k;
+            self.claude.dirty = true;
+        }
+        if let Some(l) = set_effort {
+            self.claude.efforts.insert(a, l);
+            self.claude.dirty = true;
+        }
     }
 
     /// `a`'s version, asked once a run (`<cli> --version`, off the UI thread).
@@ -461,8 +597,144 @@ impl App {
     }
 }
 
+/// The card's top: logo and name (OpenCode: its wordmark), the version
+/// beside it and where the CLI is under it; its status and Remove at the
+/// right. True when Remove was clicked.
+fn card_head(ui: &mut Ui, t: &Theme, a: Agent, status: &Status, version: Option<&str>, exe: Option<&Path>) -> bool {
+    let (head, _) = ui.allocate_exact_size(vec2(ui.available_width(), 42.0), Sense::hover());
+    let mut right = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(head)
+            .layout(Layout::right_to_left(Align::Center)),
+    );
+    let remove = w::tool_button(&mut right, t, ph::TRASH, tr("Remove"), false, 28.0)
+        .on_hover_text(tr("Takes it out of Opentern. Its chats stay."))
+        .clicked();
+    right.add_space(8.0);
+    let (dot, text) = match status {
+        Status::In => (t.pos, tr("Signed in")),
+        Status::Out(_) => (t.warn, tr("Signed out")),
+        Status::Missing => (t.text3, tr("Not installed")),
+        Status::Checking => (t.text3, tr("Checking")),
+    };
+    let font = theme::medium(12.0);
+    let text_w = right
+        .painter()
+        .layout_no_wrap(text.to_string(), font.clone(), t.text)
+        .size()
+        .x;
+    let (pill, _) = right.allocate_exact_size(vec2(text_w + 30.0, 24.0), Sense::hover());
+    let p = ui.painter();
+    p.rect_filled(pill, 12, dot.gamma_multiply(0.14));
+    p.circle_filled(pos2(pill.left() + 12.0, pill.center().y), 3.5, dot);
+    p.text(
+        pos2(pill.left() + 21.0, pill.center().y),
+        Align2::LEFT_CENTER,
+        text,
+        font,
+        t.text,
+    );
+    let room = pill.left() - 16.0;
+    let (top, low) = (head.top() + 12.0, head.top() + 32.0);
+    let mut x = head.left();
+    if a.has_wordmark() {
+        x += agent::wordmark(p, x, top, 16.0, t.text) + 10.0;
+    } else {
+        let logo = egui::Rect::from_center_size(pos2(x + 14.0, head.center().y), vec2(28.0, 28.0));
+        agent::paint(ui, logo, a, a.tint(t), 0.0);
+        x += 40.0;
+        let g = p.text(
+            pos2(x, top),
+            Align2::LEFT_CENTER,
+            a.product(),
+            theme::semibold(15.0),
+            t.text,
+        );
+        x = g.right() + 8.0;
+    }
+    if let Some(v) = version {
+        p.text(
+            pos2(x, top + 1.0),
+            Align2::LEFT_CENTER,
+            v,
+            theme::regular(12.0),
+            t.text3,
+        );
+    }
+    if let Some(exe) = exe {
+        let left = if a.has_wordmark() {
+            head.left()
+        } else {
+            head.left() + 40.0
+        };
+        let font = theme::regular(11.5);
+        let shown = crate::format::elide_to(p, &home_short(exe), &font, room - left);
+        let g = p.text(pos2(left, low), Align2::LEFT_CENTER, shown, font, t.text3);
+        ui.interact(g, egui::Id::new(("agent-card-path", a)), Sense::hover())
+            .on_hover_text(exe.to_string_lossy());
+    }
+    remove
+}
+
+/// A small heading inside a card.
+fn section(ui: &mut Ui, t: &Theme, text: &str) {
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::hover());
+    ui.painter()
+        .text(r.left_center(), Align2::LEFT_CENTER, text, theme::medium(12.5), t.text2);
+    ui.add_space(4.0);
+}
+
+/// The button that opens a card's model menu: the model's name, who
+/// serves it, a caret.
+fn model_button(ui: &mut Ui, t: &Theme, name: &str, hint: Option<&str>, width: f32) -> egui::Response {
+    let (r, resp) = ui.allocate_exact_size(vec2(width, 34.0), Sense::click());
+    let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&resp));
+    let hover = crate::motion::hover_if(&resp, resp.hovered() || open);
+    let p = ui.painter();
+    p.rect_filled(r, 9, crate::motion::with_alpha(t.hover_wash(), 0.6 + 0.4 * hover));
+    p.rect_stroke(
+        r,
+        9,
+        Stroke::new(1.0, crate::motion::lerp_color(t.border, t.text3, hover)),
+        egui::StrokeKind::Inside,
+    );
+    let caret = p.text(
+        pos2(r.right() - 12.0, r.center().y),
+        Align2::RIGHT_CENTER,
+        ph::CARET_DOWN,
+        theme::regular(13.0),
+        t.text2,
+    );
+    let font = theme::medium(13.0);
+    let hint_font = theme::regular(12.0);
+    let hint_w = hint.map_or(0.0, |h| {
+        p.layout_no_wrap(h.to_string(), hint_font.clone(), t.text3).size().x + 6.0
+    });
+    let room = caret.left() - 8.0 - (r.left() + 12.0);
+    let name = crate::format::elide_to(p, name, &font, (room - hint_w).max(room * 0.6));
+    let g = p.text(
+        pos2(r.left() + 12.0, r.center().y),
+        Align2::LEFT_CENTER,
+        name,
+        font,
+        t.text,
+    );
+    if let Some(h) = hint
+        && g.right() + hint_w <= caret.left() - 8.0
+    {
+        p.text(
+            pos2(g.right() + 6.0, r.center().y),
+            Align2::LEFT_CENTER,
+            h,
+            hint_font,
+            t.text3,
+        );
+    }
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
 /// A path with the home folder shown as `~` (Unix-like systems only).
-fn home_short(p: &Path) -> String {
+pub(super) fn home_short(p: &Path) -> String {
     let full = p.to_string_lossy().to_string();
     if cfg!(windows) {
         return full;

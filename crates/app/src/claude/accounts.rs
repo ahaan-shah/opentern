@@ -13,7 +13,7 @@
 //! then look for `.claude.json` inside it).
 
 use super::Agent;
-use crate::i18n::nt;
+use crate::i18n::{nt, tr};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -27,6 +27,55 @@ pub struct Account {
     /// The folder's name without the CLI's prefix ("work" for
     /// `.claude-work`), or "Default".
     pub label: String,
+    /// The name the user gave it in Opentern, if any.
+    pub alias: Option<String>,
+}
+
+impl Account {
+    /// The name shown: the user's, else the folder's (translated when it's
+    /// "Default").
+    pub fn shown(&self) -> String {
+        self.alias.clone().unwrap_or_else(|| tr(&self.label).to_string())
+    }
+}
+
+/// Names the user gave accounts, by agent and folder. They live only in
+/// Opentern (saved with the chats); the CLIs never see them.
+fn aliases() -> &'static RwLock<HashMap<(Agent, String), String>> {
+    static A: std::sync::OnceLock<RwLock<HashMap<(Agent, String), String>>> = std::sync::OnceLock::new();
+    A.get_or_init(|| RwLock::new(HashMap::new()))
+}
+
+pub fn alias(agent: Agent, dir: &str) -> Option<String> {
+    aliases().read().ok()?.get(&(agent, dir.to_string())).cloned()
+}
+
+/// Names `dir`'s account; an empty name gives it back its folder's.
+pub fn rename(agent: Agent, dir: &str, name: &str) {
+    if let Ok(mut m) = aliases().write() {
+        let name = name.trim();
+        if name.is_empty() {
+            m.remove(&(agent, dir.to_string()));
+        } else {
+            m.insert((agent, dir.to_string()), name.chars().take(40).collect());
+        }
+    }
+}
+
+/// Every name given, for saving: (agent, folder, name).
+pub fn aliases_saved() -> Vec<(Agent, String, String)> {
+    let mut v: Vec<_> = aliases()
+        .read()
+        .map(|m| m.iter().map(|((a, d), n)| (*a, d.clone(), n.clone())).collect())
+        .unwrap_or_default();
+    v.sort_by(|x, y| (x.0.name(), &x.1).cmp(&(y.0.name(), &y.1)));
+    v
+}
+
+pub fn set_aliases(list: Vec<(Agent, String, String)>) {
+    if let Ok(mut m) = aliases().write() {
+        *m = list.into_iter().map(|(a, d, n)| ((a, d), n)).collect();
+    }
 }
 
 /// The variable that names the config folder.
@@ -89,11 +138,13 @@ pub fn list(agent: Agent) -> Vec<Account> {
     let mut out = vec![Account {
         dir: String::new(),
         label: nt!("Default").into(),
+        alias: alias(agent, ""),
     }];
     let mut add = |dir: String| {
         if !dir.is_empty() && !out.iter().any(|a| a.dir == dir) {
             out.push(Account {
                 label: label(agent, &dir),
+                alias: alias(agent, &dir),
                 dir,
             });
         }
@@ -194,6 +245,24 @@ mod tests {
         assert_eq!(label(Agent::Claude, "/h/.claude-work"), "work");
         assert_eq!(label(Agent::Codex, "/h/.codex-personal"), "personal");
         assert_eq!(label(Agent::Claude, "/h/other"), "other");
+    }
+
+    #[test]
+    fn accounts_take_the_names_given() {
+        let dir = "/x/.codex-names-test";
+        assert_eq!(alias(Agent::Codex, dir), None);
+        rename(Agent::Codex, dir, "  Work ");
+        assert_eq!(alias(Agent::Codex, dir).as_deref(), Some("Work"));
+        assert!(aliases_saved().contains(&(Agent::Codex, dir.to_string(), "Work".to_string())));
+        let acc = Account {
+            dir: dir.into(),
+            label: label(Agent::Codex, dir),
+            alias: alias(Agent::Codex, dir),
+        };
+        assert_eq!(acc.shown(), "Work");
+        rename(Agent::Codex, dir, "");
+        assert_eq!(alias(Agent::Codex, dir), None, "empty: the folder's name again");
+        assert_eq!(label(Agent::Codex, dir), "names-test");
     }
 
     #[test]

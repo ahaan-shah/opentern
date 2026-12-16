@@ -313,6 +313,9 @@ msgstr "Размер счёта"
 msgid "Account size required"
 msgstr "Необходимый размер счёта"
 
+msgid "Accounts"
+msgstr "Аккаунты"
+
 msgid "Accumulation/Distribution"
 msgstr "Накопление/распределение"
 
@@ -2714,6 +2717,9 @@ msgstr "Найдены файлы: {0}"
 msgid "Frankfurt"
 msgstr "Франкфурт"
 
+msgid "Free"
+msgstr "Бесплатные"
+
 msgid "Free float"
 msgstr "Free float"
 
@@ -3196,9 +3202,6 @@ msgstr "Параметры делят строку, показывают под�
 msgid "Inside"
 msgstr "Внутри"
 
-msgid "Install"
-msgstr "Установить"
-
 msgid "Install {0}"
 msgstr "Установить {0}"
 
@@ -3586,9 +3589,6 @@ msgstr "Загрузка…"
 
 msgid "Local"
 msgstr "Местное"
-
-msgid "Location"
-msgstr "Расположение"
 
 msgid "Lock"
 msgstr "Закрепить"
@@ -4680,6 +4680,9 @@ msgstr "На графике"
 msgid "On the line"
 msgstr "На линии"
 
+msgid "On this computer"
+msgstr "На этом компьютере"
+
 msgid "On your other device, open Export and import → Send to another device."
 msgstr "На другом устройстве откройте Экспорт и импорт → Отправить на другое устройство."
 
@@ -4959,6 +4962,9 @@ msgstr "ПРОБЛЕМЫ"
 
 msgid "PVT"
 msgstr ""
+
+msgid "Paid"
+msgstr "Платные"
 
 msgid "Paid between longs and shorts at the countdown's end. Positive: longs pay shorts."
 msgstr "Выплачивается между лонгами и шортами в конце отсчёта. Плюс: лонги платят шортам."
@@ -6357,9 +6363,6 @@ msgstr "Сторона"
 msgid "Sigma"
 msgstr "Сигма"
 
-msgid "Sign in"
-msgstr "Вход"
-
 msgid "Sign in to {0}"
 msgstr "Войти в {0}"
 
@@ -7612,9 +7615,6 @@ msgstr "Значения"
 
 msgid "Vancouver"
 msgstr "Ванкувер"
-
-msgid "Version"
-msgstr "Версия"
 
 msgid "Vert grid lines"
 msgstr "Верт. сетка"
