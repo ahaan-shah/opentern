@@ -283,8 +283,8 @@ macOS runner (30 s; 2 s locally), so `Driver::wait` allows 120 s now.
   point is Discussions #112 (Community scripts; was issue #78, converted 14
   Dec 2026) until the maintainer decides how it ships. It sums OI across exchanges, so don't bundle it as a built-in
   without asking (see `docs/notes/data.md` → Open interest).
-- Keyed providers (Alpaca, OANDA, Upstox, IBKR) have never run against a real
-  account. NSE 2026 holidays are in (from brokers' copies of NSE's list; check
+- Keyed providers (OANDA, Upstox, IBKR) have never run against a real
+  account; Alpaca's IEX history was checked live by PR #126's author. NSE 2026 holidays are in (from brokers' copies of NSE's list; check
   against the circular); add 2027's when announced.
 
 **Testing the app for the maintainer:** run `scripts/dev-install.sh` (fast build,

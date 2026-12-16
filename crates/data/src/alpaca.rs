@@ -70,7 +70,8 @@ impl Alpaca {
             self.feed()
         );
         if let Some(t) = token {
-            url += &format!("&page_token={t}");
+            // Tokens are base64: a raw `+` would reach Alpaca as a space.
+            url += &format!("&page_token={}", crate::yahoo::urlencode(t));
         }
         Ok(url)
     }
@@ -289,6 +290,10 @@ mod tests {
             assert!(url.contains(&format!("&feed={}&limit={limit}&start=", client.feed())));
             assert!(url.ends_with(&format!("&sort={order}&page_token=next")));
         }
+        let url = Alpaca::new("k", "s", false)
+            .bars_url(&sym, tf, 2, "", Some("QUF+UEw/fA=="))
+            .unwrap();
+        assert!(url.ends_with("&page_token=QUF%2BUEw%2FfA%3D%3D"), "{url}");
     }
 
     /// Pages are asked for until `n` bars are in, newest kept, oldest
