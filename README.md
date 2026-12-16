@@ -235,6 +235,12 @@ Prefer a regular installer? Download
 and run it. It isn't code-signed yet, so SmartScreen may say "Windows protected
 your PC". Click **More info**, then **Run anyway**.
 
+### NixOS (community)
+
+[weissmall/opentern-flake](https://github.com/weissmall/opentern-flake) packages
+the Linux releases as a Nix flake and follows new ones daily: `nix run
+github:weissmall/opentern-flake`. It's kept up by a user, not by us.
+
 ### Other downloads
 
 The [latest release](https://github.com/ahaan-shah/opentern/releases/latest)
