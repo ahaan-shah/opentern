@@ -160,17 +160,17 @@ impl AddAgent {
         }
         ui.vertical_centered(|ui| {
             ui.add_space(6.0);
-            super::halo(ui, t, a, 34.0);
+            dialog_head(ui, t, a);
             ui.add_space(10.0);
             match &status {
                 Status::Checking => {
-                    ui.label(RichText::new(a.product()).font(theme::semibold(15.0)));
+                    title(ui, a);
                     ui.add_space(14.0);
                     agent::spinner(ui, 22.0, a, a.tint(t));
                     ui.ctx().request_repaint();
                 }
                 Status::Missing => {
-                    ui.label(RichText::new(a.product()).font(theme::semibold(15.0)));
+                    title(ui, a);
                     ui.add_space(8.0);
                     problem(ui, t, ph::WARNING, &trf!("{} isn't installed", a.product()));
                     ui.add_space(14.0);
@@ -189,7 +189,7 @@ impl AddAgent {
                     waiting(ui, t, &trf!("Looking for {}", a.product()));
                 }
                 Status::Out(command) => {
-                    ui.label(RichText::new(a.product()).font(theme::semibold(15.0)));
+                    title(ui, a);
                     ui.add_space(8.0);
                     problem(ui, t, ph::WARNING, &super::acp::signed_out(a));
                     ui.add_space(14.0);
@@ -228,6 +228,27 @@ impl AddAgent {
             app.claude.auth.remove(&a);
         }
         false
+    }
+}
+
+/// The agent at the top of the dialog: its logo on a halo, or OpenCode's
+/// wordmark (its logo can't sit over its name).
+fn dialog_head(ui: &mut Ui, t: &Theme, a: Agent) {
+    if a.has_wordmark() {
+        ui.add_space(14.0);
+        let h = 24.0;
+        let (r, _) = ui.allocate_exact_size(vec2(h * super::mark::WORDMARK_ASPECT, h), Sense::hover());
+        agent::wordmark(ui.painter(), r.left(), r.center().y, h, t.text);
+        ui.add_space(4.0);
+    } else {
+        super::halo(ui, t, a, 34.0);
+    }
+}
+
+/// The agent's name under its logo (none under a wordmark).
+fn title(ui: &mut Ui, a: Agent) {
+    if !a.has_wordmark() {
+        ui.label(RichText::new(a.product()).font(theme::semibold(15.0)));
     }
 }
 

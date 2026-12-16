@@ -2843,6 +2843,16 @@ impl App {
         let agent = self.claude.current();
         ui.add_space((ui.max_rect().height() * 0.5 - 70.0).max(12.0));
         ui.vertical_centered(|ui| {
+            // OpenCode: its wordmark alone (its logo can't sit with words,
+            // and the logo and wordmark never show together).
+            if agent.has_wordmark() {
+                ui.add_space(30.0);
+                let h = 28.0;
+                let (r, _) = ui.allocate_exact_size(vec2(h * mark::WORDMARK_ASPECT, h), Sense::hover());
+                agent::wordmark(ui.painter(), r.left(), r.center().y, h, t.text);
+                ui.add_space(30.0);
+                return;
+            }
             halo(ui, t, agent, 40.0);
             ui.add_space(12.0);
             ui.label(RichText::new(agent.name()).font(theme::semibold(18.0)));

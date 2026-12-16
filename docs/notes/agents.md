@@ -536,7 +536,9 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   16 × 20 px; never recoloured or turned (the spinner pulses it). "Don't put
   other words next to the logo": where the other agents show logo and name
   (picker cards, the add dialog, the settings card, the header menu) it shows
-  its wordmark (`assets/opencode-wordmark-*.svg`, unaltered). Neutral panel
+  its wordmark (`assets/opencode-wordmark-*.svg`, unaltered). Its empty
+  chat and the add dialog's top show the wordmark alone (the maintainer,
+  16 Dec 2026), not the logo over its name. Neutral panel
   colours, like Codex. Credited in the README and THIRD-PARTY-LICENSES.
 - Not done: a Windows npm install isn't followed (`npm_binary`); the model
   menu isn't grouped by provider yet (long with many providers).
