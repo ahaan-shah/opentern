@@ -9,6 +9,7 @@
 //! their own process and aren't rerun here.
 
 use crate::app::App;
+use crate::claude::cursor;
 use crate::i18n::{msg, nt, tr, trf, trm};
 use crate::icons::ph;
 use crate::shell::small_button;
@@ -382,6 +383,27 @@ impl App {
             }
             _ => crate::scripting::other_builder(run.lang, src, file, over),
         }
+    }
+
+    /// The mode picked and the inputs it varies, for the agent's cursor.
+    pub(crate) fn lab_mode(&self) -> u8 {
+        self.lab.setup.mode as u8
+    }
+
+    /// The ids of the inputs it can vary.
+    pub(crate) fn lab_inputs(&mut self) -> Vec<String> {
+        match self.lab_target() {
+            Ok(t) => self.lab_params(t.meta).iter().map(|r| r.id.to_string()).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    pub(crate) fn lab_varied(&mut self) -> Vec<usize> {
+        let Ok(target) = self.lab_target() else {
+            return Vec::new();
+        };
+        let rows = self.lab_params(target.meta).iter().enumerate();
+        rows.filter(|(_, r)| r.on).map(|(k, _)| k).collect()
     }
 
     /// Keeps the parameter table in step with the strategy's inputs.
@@ -1010,6 +1032,7 @@ impl App {
                     for m in Mode::ALL {
                         let on = self.lab.setup.mode == m;
                         let r = small_button(ui, t, tr(m.title()), on);
+                        cursor::mark(ui, cursor::Spot::LabMode(m as u8), r.rect);
                         if on && reveal {
                             r.scroll_to_me(Some(Align::Center));
                         }
@@ -1028,7 +1051,10 @@ impl App {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
                 if running {
-                    if small_button(ui, t, tr("Stop"), false).clicked() {
+                    let stop = small_button(ui, t, tr("Stop"), false);
+                    // The agent pressed Run, which is this by now.
+                    cursor::mark(ui, cursor::Spot::LabRun, stop.rect);
+                    if stop.clicked() {
                         if let Some(j) = &self.lab.job {
                             j.progress.cancel.store(true, Ordering::Relaxed);
                         }
@@ -1047,9 +1073,10 @@ impl App {
                     );
                     ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
                 } else {
-                    if crate::widgets::button(ui, crate::widgets::Kind::Primary, true, Some(ph::PLAY), tr("Run"))
-                        .clicked()
-                    {
+                    let run =
+                        crate::widgets::button(ui, crate::widgets::Kind::Primary, true, Some(ph::PLAY), tr("Run"));
+                    cursor::mark(ui, cursor::Spot::LabRun, run.rect);
+                    if run.clicked() {
                         self.lab_run();
                     }
                     let has = match self.lab.setup.mode {
@@ -1339,9 +1366,10 @@ impl App {
             ui.label(egui::RichText::new(tr("This strategy has no inputs to vary.")).color(t.text3));
             return;
         }
-        for r in rows.iter_mut() {
+        for (k, r) in rows.iter_mut().enumerate() {
             let title = egui::RichText::new(&r.title).color(if r.on { t.text } else { t.text2 });
-            crate::widgets::checkbox(ui, &mut r.on, title);
+            let tick = crate::widgets::checkbox(ui, &mut r.on, title);
+            cursor::mark(ui, cursor::Spot::LabInput(k), tick.rect);
             if !r.on {
                 continue;
             }
@@ -1526,7 +1554,10 @@ impl App {
                     for i in range {
                         let trial = &outcome.trials[i];
                         let (r, resp) = ui.allocate_exact_size(vec2(table_w, row_h), Sense::click());
-                        let p = ui.painter();
+                        let alpha = cursor::part(ui, cursor::Scene::Lab, i);
+                        cursor::wash(ui, t, r, alpha);
+                        let mut p = ui.painter().clone();
+                        p.multiply_opacity(alpha);
                         if self.lab.selected == Some(i) {
                             p.rect_filled(r, CornerRadius::same(4), t.accent_soft());
                         } else {
@@ -1627,6 +1658,10 @@ impl App {
         for (y, row) in heat.cells.iter().enumerate() {
             for (x, v) in row.iter().enumerate() {
                 // Highest values at the top.
+                // The agent's run fills in from the bottom left.
+                let alpha = cursor::part(ui, cursor::Scene::Lab, x + y);
+                let mut p = p.clone();
+                p.multiply_opacity(alpha);
                 let r = Rect::from_min_size(
                     pos2(grid.left() + cw * x as f32, grid.bottom() - ch * (y + 1) as f32),
                     vec2(cw, ch),
@@ -1995,55 +2030,90 @@ fn cards_row(ui: &mut Ui, t: &Theme, cards: &[(&str, String, Color32)]) {
     let avail = ui.available_width();
     let per_row = (((avail + gap) / (150.0 + gap)).floor() as usize).clamp(1, cards.len());
     let w = (avail - gap * (per_row - 1) as f32) / per_row as f32;
+    let mut nth = 0;
     for chunk in cards.chunks(per_row) {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = gap;
             for (label, value, c) in chunk {
-                kpi(ui, t, w, false, label, value, "", *c);
+                let alpha = cursor::part(ui, cursor::Scene::Lab, nth);
+                nth += 1;
+                cursor::faded(ui, alpha, |ui| kpi(ui, t, w, false, label, value, "", *c));
             }
         });
         ui.add_space(gap * 0.6);
     }
 }
 
-/// A simple table with a header, rows scrolling under it.
+/// Each column's width in a `grid_table`: its values always fit, its
+/// heading as far as `HEAD_MOST` (a long input's name is cut short). Room
+/// to spare is shared out, up to `SPREAD` a column.
+fn column_widths(ui: &Ui, heads: &[String], rows: &[Vec<(String, Color32)>], avail: f32) -> Vec<f32> {
+    const HEAD_MOST: f32 = 124.0;
+    const SPREAD: f32 = 160.0;
+    let (head, cell) = (theme::medium(12.0), theme::regular(12.5));
+    let mut widths: Vec<f32> = (0..heads.len())
+        .map(|k| {
+            let values = rows.iter().filter_map(|r| r.get(k)).map(|(s, _)| s.as_str());
+            let values = crate::widgets::widest(ui, cell.clone(), values);
+            let title = crate::widgets::widest(ui, head.clone(), [heads[k].as_str()]).min(HEAD_MOST);
+            (values.max(title) + 18.0).ceil().max(64.0)
+        })
+        .collect();
+    let spare = (avail - widths.iter().sum::<f32>()).max(0.0) / widths.len().max(1) as f32;
+    for w in &mut widths {
+        *w = (*w + spare).min(w.max(SPREAD));
+    }
+    widths
+}
+
+/// A simple table with a header, rows scrolling under it. Too wide for the
+/// panel, it scrolls sideways.
 fn grid_table(ui: &mut Ui, t: &Theme, id: &str, heads: &[String], rows: &[Vec<(String, Color32)>]) {
-    let w = ui.available_width();
-    let first = (w * 0.26).clamp(120.0, 230.0);
-    let col_w = ((w - first) / (heads.len().max(2) - 1) as f32).clamp(70.0, 160.0);
-    let table_w = first + col_w * (heads.len() - 1) as f32;
+    let widths = column_widths(ui, heads, rows, ui.available_width());
+    let table_w = widths.iter().sum::<f32>();
     let row_h = 24.0;
-    let x_of = |k: usize, r: Rect| {
+    // Column `k`'s cell in a row, without its padding: the first column
+    // reads from the left, the rest from the right.
+    let cell = |k: usize, r: Rect| {
+        let left = r.left() + widths[..k].iter().sum::<f32>();
+        Rect::from_x_y_ranges(left + 6.0..=left + widths[k] - 8.0, r.y_range())
+    };
+    let anchor = |k: usize, c: Rect| {
         if k == 0 {
-            (r.left() + 6.0, Align2::LEFT_CENTER)
+            (c.left_center(), Align2::LEFT_CENTER)
         } else {
-            (r.left() + first + col_w * k as f32 - 8.0, Align2::RIGHT_CENTER)
+            (c.right_center(), Align2::RIGHT_CENTER)
         }
     };
     egui::ScrollArea::horizontal().id_salt((id, "h")).show(ui, |ui| {
         ui.set_min_width(table_w);
         let (r, _) = ui.allocate_exact_size(vec2(table_w, row_h), Sense::hover());
+        let font = theme::medium(12.0);
         for (k, h) in heads.iter().enumerate() {
-            let (x, a) = x_of(k, r);
-            ui.painter()
-                .text(pos2(x, r.center().y), a, h, theme::medium(12.0), t.text3);
+            let c = cell(k, r);
+            let shown = crate::format::elide_to(ui.painter(), h, &font, c.width());
+            let (at, align) = anchor(k, c);
+            ui.painter().text(at, align, &shown, font.clone(), t.text3);
+            if shown != *h {
+                ui.interact(c, ui.id().with((id, "head", k)), Sense::hover())
+                    .on_hover_text(h);
+            }
         }
         ui.painter().hline(r.x_range(), r.bottom(), Stroke::new(1.0, t.border));
-        {
-            {
-                for row in rows {
-                    let (r, resp) = ui.allocate_exact_size(vec2(table_w, row_h), Sense::hover());
-                    ui.painter().rect_filled(
-                        r,
-                        CornerRadius::same(4),
-                        crate::motion::with_alpha(t.hover_wash(), crate::motion::hover(&resp)),
-                    );
-                    for (k, (text, c)) in row.iter().enumerate() {
-                        let (x, a) = x_of(k, r);
-                        ui.painter()
-                            .text(pos2(x, r.center().y), a, text, theme::regular(12.5), *c);
-                    }
-                }
+        for (nth, row) in rows.iter().enumerate() {
+            let (r, resp) = ui.allocate_exact_size(vec2(table_w, row_h), Sense::hover());
+            let alpha = cursor::part(ui, cursor::Scene::Lab, nth);
+            cursor::wash(ui, t, r, alpha);
+            let mut p = ui.painter().clone();
+            p.multiply_opacity(alpha);
+            p.rect_filled(
+                r,
+                CornerRadius::same(4),
+                crate::motion::with_alpha(t.hover_wash(), crate::motion::hover(&resp)),
+            );
+            for (k, (text, color)) in row.iter().enumerate() {
+                let (at, align) = anchor(k, cell(k, r));
+                p.text(at, align, text, theme::regular(12.5), *color);
             }
         }
     });
@@ -2063,7 +2133,7 @@ fn curve_chart(
     hover: Option<egui::Pos2>,
     x_label: &dyn Fn(f64) -> String,
 ) {
-    let p = ui.painter_at(rect);
+    let p = ui.painter_at(cursor::clip(ui, cursor::Scene::Lab, rect));
     p.rect(
         rect,
         CornerRadius::same(8),

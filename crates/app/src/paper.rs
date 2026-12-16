@@ -649,6 +649,7 @@ impl App {
         let c = if self.paper.buy { t.up() } else { t.down() };
         let (r, resp) = ui.allocate_exact_size(vec2(244.0, 34.0), Sense::click());
         let hover = crate::motion::hover(&resp);
+        crate::claude::cursor::mark(ui, crate::claude::cursor::Spot::PaperOrder, r);
         ui.painter()
             .rect_filled(r, CornerRadius::same(8), c.gamma_multiply(1.0 - 0.15 * hover));
         ui.painter().text(

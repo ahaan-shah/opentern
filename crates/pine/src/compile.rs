@@ -15,6 +15,7 @@ use opentern_series::study::{
     InputDisplay, InputKind, InputPresentation, InputSpec, Inputs, LineStyle, Location, Meta, Offset, Placement,
     PlotInput, PlotOptions, PlotSpec, PlotStyle, ShapeKind, ShapeSpec, Value,
 };
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -337,6 +338,8 @@ pub(crate) struct Func {
     pub params: Vec<String>,
     pub body: Block,
     pub layout: Layout,
+    /// The Pine version it's written in (a library keeps its own).
+    pub version: u8,
 }
 
 #[derive(Clone, Debug)]
@@ -476,6 +479,10 @@ pub(crate) struct Program {
     /// The script's top-level variables (name, line, root slot), in the
     /// order they're written: what the debugger shows.
     pub vars: Vec<(String, usize, u16)>,
+    /// What to tell the user in the script's log.
+    pub notes: Vec<String>,
+    /// It asks which bars are in view.
+    pub reads_view: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -488,8 +495,24 @@ enum Bind {
 /// A variable: its frame (numbered as compiled) and slot.
 type Var = (u32, u16);
 type Scope = (usize, HashMap<String, Bind>);
-/// An argument, and the scopes it's read in.
-type CallArg = (Rc<Expr>, Rc<Vec<Scope>>);
+/// An argument, and the code and scopes it's read in.
+type CallArg = (Rc<Expr>, Rc<Vec<Scope>>, Rc<Home>);
+
+/// The source some code comes from: the script, or a library it imports.
+/// Names, the language version and what's reassigned are the source's own,
+/// wherever its functions are called from.
+#[derive(Debug, Default)]
+struct Home {
+    /// A library's prefix: its alias, after the importing library's own
+    /// (`PCltf.PCtime`). `None` for the script.
+    lib: Option<String>,
+    version: u8,
+    /// Variables it reassigns, by declaration (line, name).
+    mutable: HashSet<(usize, String)>,
+    /// A library's top-level variables (its demo code: only constants can be
+    /// used by what it exports).
+    globals: HashSet<String>,
+}
 
 /// Where a variable that's never reassigned gets its value, so that
 /// `request.security` can compute it on other bars.
@@ -499,8 +522,8 @@ enum Def {
     Value(Rc<Expr>, usize),
     /// One of `[x, y] = value`
     Tuple(Rc<Expr>, usize, Rc<Vec<Option<Var>>>),
-    /// A parameter: the argument, and the scopes it's read in.
-    Arg(Rc<Expr>, usize, Rc<Vec<Scope>>),
+    /// A parameter: the argument, and the code and scopes it's read in.
+    Arg(Rc<Expr>, usize, Rc<Vec<Scope>>, Rc<Home>),
     /// A parameter of a function that's being compiled by itself.
     Param,
 }
@@ -526,8 +549,7 @@ struct LateRequest {
     after: Vec<Stmt>,
     scopes: Vec<Scope>,
     uids: Vec<u32>,
-    lib: Option<String>,
-    mutable: Rc<HashSet<(usize, String)>>,
+    home: Rc<Home>,
     calls: Vec<Calling>,
     line: usize,
     at: usize,
@@ -539,8 +561,7 @@ struct FnInfo {
     params: Rc<Vec<Param>>,
     body: Rc<ast::Block>,
     line: usize,
-    lib: Option<String>,
-    mutable: Rc<HashSet<(usize, String)>>,
+    home: Rc<Home>,
     flags: Flags,
 }
 
@@ -668,7 +689,6 @@ fn reassigned(b: &ast::Block) -> HashSet<(usize, String)> {
 }
 
 struct Cx {
-    version: u8,
     env: Arc<Env>,
     /// Scopes, innermost last, each with the frame depth it belongs to.
     scopes: Vec<Scope>,
@@ -700,8 +720,10 @@ struct Cx {
     calls: Vec<Calling>,
     /// What the functions being compiled do, innermost last.
     flags: Vec<Flags>,
-    /// Variables this script (or library) reassigns.
-    mutable: Rc<HashSet<(usize, String)>>,
+    /// The source being compiled.
+    home: Rc<Home>,
+    /// The script itself.
+    script: Rc<Home>,
     fnames: HashMap<String, u16>,
     /// Every function declared under a name, in order (overloads).
     overloads: HashMap<String, Vec<u16>>,
@@ -710,6 +732,7 @@ struct Cx {
     types: Vec<TypeDef>,
     /// The types' field defaults.
     type_defaults: Vec<Vec<Option<Rc<Expr>>>>,
+    type_homes: Vec<Rc<Home>>,
     /// What variables made only of constants and inputs are, in terms of
     /// those.
     known: HashMap<Var, E>,
@@ -759,25 +782,34 @@ struct Cx {
     /// Compiling source for a second time: its inputs exist already.
     again: usize,
     input_cache: HashMap<(usize, String), E>,
-    /// Constants of the imported libraries, as `alias.NAME`.
+    /// Constants of the imported libraries, as `prefix.NAME`.
     lib_consts: HashMap<String, V>,
     timeframe: Option<String>,
     timeframe_gaps: bool,
     requests: bool,
     /// Enums: members and their titles (a member's value is its title).
     enums: HashMap<String, Vec<(String, String)>>,
-    /// While compiling an imported library: its alias, so its own names
-    /// resolve to `alias.name`.
-    lib_prefix: Option<String>,
+    /// Library functions that can't be used, and why: they read the
+    /// library's own variables, as its demo code does.
+    lib_broken: HashMap<String, Error>,
+    /// The last error was about such a variable.
+    lib_global: bool,
     /// Libraries being imported (to catch cycles).
     importing: Vec<String>,
+    /// What to tell the user in the script's log.
+    notes: Vec<String>,
+    reads_view: bool,
 }
 
 type R<T> = Result<T, Error>;
 
 pub(crate) fn compile(prog: &ast::Block, version: u8, env: Env, _file: &str) -> R<Program> {
-    let mut cx = Cx {
+    let script = Rc::new(Home {
         version,
+        mutable: reassigned(prog),
+        ..Home::default()
+    });
+    let mut cx = Cx {
         env: Arc::new(env),
         scopes: vec![(0, HashMap::new())],
         frames: vec![Layout::default()],
@@ -796,12 +828,14 @@ pub(crate) fn compile(prog: &ast::Block, version: u8, env: Env, _file: &str) -> 
         late: Vec::new(),
         calls: Vec::new(),
         flags: Vec::new(),
-        mutable: Rc::new(reassigned(prog)),
+        home: script.clone(),
+        script,
         fnames: HashMap::new(),
         overloads: HashMap::new(),
         methods: HashMap::new(),
         types: Vec::new(),
         type_defaults: Vec::new(),
+        type_homes: Vec::new(),
         known: HashMap::new(),
         input_vars: HashMap::new(),
         dropped_series: false,
@@ -839,8 +873,11 @@ pub(crate) fn compile(prog: &ast::Block, version: u8, env: Env, _file: &str) -> 
         timeframe_gaps: true,
         requests: false,
         enums: HashMap::new(),
-        lib_prefix: None,
+        lib_broken: HashMap::new(),
+        lib_global: false,
         importing: Vec::new(),
+        notes: Vec::new(),
+        reads_view: false,
     };
     let mut root = Vec::new();
     for (k, s) in prog.iter().enumerate() {
@@ -899,8 +936,10 @@ pub(crate) fn compile(prog: &ast::Block, version: u8, env: Env, _file: &str) -> 
         timeframe: cx.timeframe,
         timeframe_gaps: cx.timeframe_gaps,
         requests: cx.requests,
+        reads_view: cx.reads_view,
         late,
         vars,
+        notes: cx.notes,
     })
 }
 
@@ -1131,6 +1170,8 @@ pub(crate) const IGNORED_ARGS: &[&str] = &[
     "format",
     "precision",
     "active",
+    // Older versions': a price scale to share.
+    "linktoseries",
 ];
 
 fn slug(title: &str) -> String {
@@ -1498,9 +1539,13 @@ impl Cx {
         self.lookup_at(name).map(|(b, _)| b)
     }
 
-    /// What `name` is, and the scope it's declared in.
+    /// What `name` is, and the scope it's declared in. A library doesn't
+    /// see the script's variables.
     fn lookup_at(&self, name: &str) -> Option<(Bind, usize)> {
         let k = self.scopes.iter().rposition(|(_, s)| s.contains_key(name))?;
+        if k == 0 && self.home.lib.is_some() {
+            return None;
+        }
         Some((self.scopes[k].1[name], k))
     }
 
@@ -1714,6 +1759,7 @@ impl Cx {
                         .filter_map(|(i, field)| field.varip.then_some(i))
                         .collect(),
                 });
+                self.type_homes.push(self.home.clone());
                 self.type_defaults
                     .push(fields.iter().map(|field| field.default.clone().map(Rc::new)).collect());
                 Ok(None)
@@ -1740,94 +1786,54 @@ impl Cx {
     /// `import user/Name/1 as alias`: the library's functions, methods,
     /// types and enums, under `alias.`. Libraries are scripts in the user's
     /// scripts folder, found by their `library("Name")` title, or ones that
-    /// ship with the app (`TradingView/ta/9`), matched by the whole path.
+    /// ship with the app (`TradingView/ta/14`), matched by the whole path.
+    /// What a library imports itself goes under its own prefix, so two
+    /// libraries (and the script) can use different versions of a third.
     fn import(&mut self, path: &str, alias: &str) -> R<()> {
         let name = path.split('/').nth(1).unwrap_or(path).to_string();
-        let Some(src) = crate::libs::bundled(path).map(str::to_string).or_else(|| {
-            self.env
-                .libraries
-                .iter()
-                .find(|(t, _)| *t == name)
-                .map(|(_, s)| s.clone())
-        }) else {
+        let own = || self.env.libraries.iter().find(|(t, _)| *t == name);
+        let src: Cow<'static, str> = if let Some(lib) = crate::libs::bundled(path) {
+            if lib.path != path {
+                self.notes.push(format!(
+                    "Opentern doesn't have {path}; this script runs with {}, the next version.",
+                    lib.path
+                ));
+            }
+            lib.source.into()
+        } else if let Some((_, s)) = own() {
+            s.clone().into()
+        } else {
             let publisher_name = path.rsplit_once('/').map_or(path, |(pn, _)| pn);
-            if let Some(have) = crate::libs::bundled_versions(publisher_name).first() {
-                return Err(self.err(format!(
-                    "Opentern includes {have}, not {path}. Change the import to {have}."
-                )));
+            let have = crate::libs::bundled_versions(publisher_name);
+            if !have.is_empty() {
+                return Err(self.err(format!("Opentern doesn't have {path}. It has {}.", have.join(", "))));
             }
             return Err(self.err(format!(
                 "There's no library called \"{name}\" in your scripts. Add a script that starts with library(\"{name}\")."
             )));
         };
-        if self.importing.contains(&name) {
+        // Another version of a library isn't the library itself.
+        if self.importing.iter().any(|p| p == path) {
             return Err(self.err(format!("The library \"{name}\" imports itself.")));
         }
         let line = self.line;
-        let ast = crate::lexer::lines(&src)
+        let ast = crate::lexer::lines(src.trim_start_matches('\u{feff}'))
             .and_then(|l| crate::parser::Parser::new(l).program())
             .map_err(|e| self.err(format!("In the library \"{name}\": {e}")))?;
-        self.importing.push(name.clone());
-        let saved = self.lib_prefix.replace(alias.to_string());
-        let saved_mutable = std::mem::replace(&mut self.mutable, Rc::new(reassigned(&ast)));
-        let r = (|| {
-            for s in &ast {
-                match s {
-                    Stmt::Func {
-                        name: f,
-                        params,
-                        body,
-                        line,
-                        method,
-                    } => {
-                        self.line = *line;
-                        let full = if *method { f.clone() } else { format!("{alias}.{f}") };
-                        self.func(&full, params, body, *method)?;
-                    }
-                    Stmt::Type { name: t, .. } | Stmt::Enum { name: t, .. } => {
-                        // Registered under the alias.
-                        let renamed = match s.clone() {
-                            Stmt::Type { fields, line, .. } => Stmt::Type {
-                                name: format!("{alias}.{t}"),
-                                fields,
-                                line,
-                            },
-                            Stmt::Enum { members, line, .. } => Stmt::Enum {
-                                name: format!("{alias}.{t}"),
-                                members,
-                                line,
-                            },
-                            _ => unreachable!(),
-                        };
-                        self.stmt(&renamed)?;
-                    }
-                    Stmt::Import { path, alias: a, line } => {
-                        self.line = *line;
-                        self.import(path, a)?;
-                    }
-                    // Its constants, for its functions and (exported) for us.
-                    Stmt::Decl {
-                        persist: Persist::No,
-                        names,
-                        value,
-                        line,
-                        ..
-                    } if names.len() == 1 && !self.mutable.contains(&(*line, names[0].clone())) => {
-                        self.line = *line;
-                        if constant_like(value)
-                            && let Ok(e) = self.expr(value)
-                            && let Some(v) = self.const_value(&e)
-                        {
-                            self.lib_consts.insert(format!("{alias}.{}", names[0]), v);
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            Ok(())
-        })();
-        self.lib_prefix = saved;
-        self.mutable = saved_mutable;
+        self.importing.push(path.to_string());
+        let prefix = self.in_lib(alias);
+        let globals = ast.iter().flat_map(|s| match s {
+            Stmt::Decl { names, .. } => names.clone(),
+            _ => Vec::new(),
+        });
+        let home = self.enter(Rc::new(Home {
+            lib: Some(prefix.clone()),
+            version: crate::version_of(&src),
+            mutable: reassigned(&ast),
+            globals: globals.collect(),
+        }));
+        let r = ast.iter().try_for_each(|s| self.import_stmt(&prefix, s));
+        self.home = home;
         self.importing.pop();
         self.line = line;
         r.map_err(|e: Error| {
@@ -1842,21 +1848,117 @@ impl Cx {
         })
     }
 
-    /// `name` as the library being compiled knows it (`alias.name`), when
-    /// `exists` finds that; else `name`.
-    fn in_lib(&self, name: &str, exists: impl Fn(&Self, &str) -> bool) -> String {
-        if let Some(p) = &self.lib_prefix {
-            let full = format!("{p}.{name}");
-            if exists(self, &full) {
-                return full;
+    /// One top-level statement of the library imported as `prefix`.
+    fn import_stmt(&mut self, prefix: &str, s: &Stmt) -> R<()> {
+        match s {
+            Stmt::Func {
+                name: f,
+                params,
+                body,
+                line,
+                method,
+            } => {
+                self.line = *line;
+                let full = format!("{prefix}.{f}");
+                let at = (self.scopes.len(), self.frames.len(), self.flags.len(), self.local);
+                self.lib_global = false;
+                match self.func(if *method { f } else { &full }, params, body, *method) {
+                    // Part of the library's demo code, which reads its own
+                    // variables: nobody can call it, so the rest still works.
+                    Err(e) if self.lib_global => {
+                        self.scopes.truncate(at.0);
+                        self.frames.truncate(at.1);
+                        self.uids.truncate(at.1);
+                        self.flags.truncate(at.2);
+                        self.local = at.3;
+                        self.secs.clear();
+                        self.sec_depth = 0;
+                        self.inlining.clear();
+                        self.lib_broken.insert(full, e);
+                        Ok(())
+                    }
+                    r => r,
+                }
             }
+            // Registered under the prefix.
+            Stmt::Type { name: t, fields, line } => self
+                .stmt(&Stmt::Type {
+                    name: format!("{prefix}.{t}"),
+                    fields: fields.clone(),
+                    line: *line,
+                })
+                .map(|_| ()),
+            Stmt::Enum { name: t, members, line } => self
+                .stmt(&Stmt::Enum {
+                    name: format!("{prefix}.{t}"),
+                    members: members.clone(),
+                    line: *line,
+                })
+                .map(|_| ()),
+            Stmt::Import { path, alias, line } => {
+                self.line = *line;
+                self.import(path, alias)
+            }
+            // Its constants, for its functions and (exported) for us.
+            Stmt::Decl {
+                persist: Persist::No,
+                names,
+                value,
+                line,
+                ..
+            } if names.len() == 1 && !self.home.mutable.contains(&(*line, names[0].clone())) => {
+                self.line = *line;
+                if constant_like(value)
+                    && let Ok(e) = self.expr(value)
+                    && let Some(v) = self.const_value(&e)
+                {
+                    self.lib_consts.insert(format!("{prefix}.{}", names[0]), v);
+                }
+                Ok(())
+            }
+            _ => Ok(()),
         }
-        name.to_string()
+    }
+
+    /// Compiles `home`'s code from here on; returns whose it was before.
+    fn enter(&mut self, home: Rc<Home>) -> Rc<Home> {
+        std::mem::replace(&mut self.home, home)
+    }
+
+    /// The full name of what the source being compiled calls `name`: in a
+    /// library, `prefix.name`, whether or not there is such a thing (it
+    /// doesn't see the script's own, or another library's).
+    fn in_lib(&self, name: &str) -> String {
+        match &self.home.lib {
+            Some(p) => format!("{p}.{name}"),
+            None => name.to_string(),
+        }
+    }
+
+    /// A type as `home` writes it, by its full name (`array<T>` too).
+    fn full_type(&self, t: &str, home: &Home) -> String {
+        let Some(p) = &home.lib else { return t.to_string() };
+        if let Some((outer, inner)) = t.split_once('<')
+            && let Some(inner) = inner.strip_suffix('>')
+        {
+            let inner: Vec<String> = inner.split(',').map(|x| self.full_type(x.trim(), home)).collect();
+            return format!("{outer}<{}>", inner.join(","));
+        }
+        let full = format!("{p}.{t}");
+        if self.types.iter().any(|x| x.name == full) || self.enums.contains_key(&full) {
+            full
+        } else {
+            t.to_string()
+        }
     }
 
     fn type_id(&self, t: &str) -> Option<usize> {
-        let t = self.in_lib(t, |cx, n| cx.types.iter().any(|x| x.name == n));
-        self.types.iter().position(|x| x.name == t)
+        let full = self.in_lib(t);
+        self.types
+            .iter()
+            .position(|x| x.name == full)
+            // Already a full name (`infer`'s).
+            .or_else(|| self.types.iter().position(|x| x.name == t))
     }
 
     fn decl(
@@ -1924,10 +2026,12 @@ impl Cx {
         let line = self.line;
         // A `var` that's a constant and never changes is one too.
         let constant = persist == Persist::Var && names.len() == 1 && self.const_value(&e).is_some();
-        let immutable = |cx: &Cx, n: &str| !cx.mutable.contains(&(line, n.to_string()));
+        let immutable = |cx: &Cx, n: &str| !cx.home.mutable.contains(&(line, n.to_string()));
         let fixed = |cx: &Cx, n: &str| (persist == Persist::No || constant) && immutable(cx, n);
         if names.len() == 1 {
-            let ty = declared.map(str::to_string).or_else(|| self.infer(value));
+            let ty = declared
+                .map(|t| self.full_type(t, &self.home))
+                .or_else(|| self.infer(value));
             // `float x = 5` is 5.0 (it matters to v5's division).
             if declared == Some("float")
                 && let Some(V::Int(i)) = self.const_value(&e)
@@ -2011,13 +2115,7 @@ impl Cx {
         let k = d.fields.iter().position(|x| x == f)?;
         let ty = d.ftypes[k].clone()?;
         // A library's own types are known by its alias here.
-        if let Some((lib, _)) = d.name.rsplit_once('.') {
-            let full = format!("{lib}.{ty}");
-            if self.types.iter().any(|x| x.name == full) {
-                return Some(full);
-            }
-        }
-        Some(ty)
+        Some(self.full_type(&ty, &self.type_homes[self.type_id(t)?]))
     }
 
     /// What a built-in method of a value of type `t` returns.
@@ -2088,7 +2186,7 @@ impl Cx {
                     "syminfo.mintick" | "syminfo.pointvalue" => "float",
                     "timeframe.multiplier" => "int",
                     n if n.starts_with("syminfo.") || n.starts_with("timeframe.") => "string",
-                    n => match constant_in(self.version, n) {
+                    n => match constant_in(self.home.version, n) {
                         Some(V::Color(_)) => "color",
                         Some(V::Float(_)) => "float",
                         Some(V::Int(_)) => "int",
@@ -2121,10 +2219,7 @@ impl Cx {
                 {
                     return Some(t);
                 }
-                if self
-                    .fnames
-                    .contains_key(&self.in_lib(name, |cx, n| cx.fnames.contains_key(n)))
-                {
+                if self.fnames.contains_key(&self.in_lib(name)) {
                     return None;
                 }
                 match name {
@@ -2233,29 +2328,25 @@ impl Cx {
     /// variable in its unused branch.
     fn is_input_qualified(&self, e: &Expr) -> bool {
         let qualified = |e: &Expr| self.is_input_qualified(e);
-        let bool_arg = |e: &Expr| self.version < 6 || self.infer(e).is_none_or(|t| t == "bool");
+        let bool_arg = |e: &Expr| self.home.version < 6 || self.infer(e).is_none_or(|t| t == "bool");
         match e {
             Expr::Int(_) | Expr::Float(_) | Expr::Str(_) | Expr::Bool(_) | Expr::Color(_) | Expr::Na => true,
             Expr::Name(n) => match self.lookup(n) {
                 Some(Bind::Slot { depth, slot }) => self.input_qualified.contains(&(self.uids[depth], slot)),
                 Some(_) => false,
                 None => {
-                    constant_in(self.version, n).is_some()
+                    constant_in(self.home.version, n).is_some()
                         || natives::lookup(n).is_some_and(|d| d.var && d.pure)
-                        || self
-                            .lib_consts
-                            .contains_key(&self.in_lib(n, |cx, n| cx.lib_consts.contains_key(n)))
+                        || self.lib_consts.contains_key(&self.in_lib(n))
                         || n.rsplit_once('.').is_some_and(|(en, member)| {
                             self.enums
-                                .get(&self.in_lib(en, |cx, n| cx.enums.contains_key(n)))
+                                .get(&self.in_lib(en))
                                 .is_some_and(|members| members.iter().any(|(m, _)| m == member))
                         })
                 }
             },
             Expr::Call { callee, args } => {
-                !self
-                    .fnames
-                    .contains_key(&self.in_lib(callee, |cx, n| cx.fnames.contains_key(n)))
+                !self.fnames.contains_key(&self.in_lib(callee))
                     && ((is_input_call(callee) && callee != "input.source")
                         || natives::lookup(callee).is_some_and(|f| f.pure))
                     && args.iter().all(|a| qualified(&a.value))
@@ -2310,7 +2401,7 @@ impl Cx {
             libraries: Vec::new(),
             feeds: Default::default(),
         });
-        let version = self.version;
+        let version = self.home.version;
         Ok(Some(InputCondition::new(move |inputs| {
             let read = |i| {
                 let (id, default, conv) = &deps[&i];
@@ -2344,17 +2435,11 @@ impl Cx {
         Ok((expr?, dropped))
     }
 
-    fn func(
-        &mut self,
-        name: &str,
-        params: &[(String, Option<Expr>, Option<String>)],
-        body: &ast::Block,
-        method: bool,
-    ) -> R<()> {
+    fn func(&mut self, name: &str, params: &[Param], body: &ast::Block, method: bool) -> R<()> {
         if self.depth() != 0 || self.local > 0 {
             return Err(self.err("Functions can only be declared at the top level of the script."));
         }
-        for (_, d, _) in params {
+        for (_, d, ..) in params {
             if let Some(e) = d {
                 let e = self.expr(e)?;
                 // Pine allows built-in series (`source = close`) too.
@@ -2378,13 +2463,13 @@ impl Cx {
             params: params.iter().map(|p| p.0.clone()).collect(),
             body: body_s,
             layout,
+            version: self.home.version,
         });
         self.fn_info.push(FnInfo {
             params: Rc::new(params.to_vec()),
             body: Rc::new(body.clone()),
             line,
-            lib: self.lib_prefix.clone(),
-            mutable: self.mutable.clone(),
+            home: self.home.clone(),
             flags,
         });
         if method {
@@ -2411,14 +2496,15 @@ impl Cx {
         self.scopes.push((d, HashMap::new()));
         self.flags.push(Flags::default());
         let local = std::mem::take(&mut self.local);
-        for (k, (p, _, ty)) in params.iter().enumerate() {
+        for (k, (p, _, ty, _)) in params.iter().enumerate() {
             let slot = self.new_slot();
             if let Some(t) = ty {
-                self.slot_types.insert((uid, slot), t.clone());
+                let t = self.full_type(t, &self.home);
+                self.slot_types.insert((uid, slot), t);
             }
-            if !self.mutable.contains(&(line, p.clone())) {
+            if !self.home.mutable.contains(&(line, p.clone())) {
                 let def = match args {
-                    Some(a) => Def::Arg(a[k].0.clone(), self.line, a[k].1.clone()),
+                    Some(a) => Def::Arg(a[k].0.clone(), self.line, a[k].1.clone(), a[k].2.clone()),
                     None => Def::Param,
                 };
                 self.defs.insert((uid, slot), def);
@@ -2442,8 +2528,7 @@ impl Cx {
         let info = self.fn_info[f as usize].clone();
         let globals = vec![self.scopes[0].clone()];
         let scopes = std::mem::replace(&mut self.scopes, globals);
-        let lib = std::mem::replace(&mut self.lib_prefix, info.lib.clone());
-        let mutable = std::mem::replace(&mut self.mutable, info.mutable.clone());
+        let home = self.enter(info.home.clone());
         let line = self.line;
         self.again += 1;
         self.calls.push((
@@ -2455,8 +2540,7 @@ impl Cx {
         self.calls.pop();
         self.again -= 1;
         self.line = line;
-        self.mutable = mutable;
-        self.lib_prefix = lib;
+        self.home = home;
         self.scopes = scopes;
         let (body, layout, flags) = r?;
         // What it does, its caller does.
@@ -2469,6 +2553,7 @@ impl Cx {
             params: base.params.clone(),
             body,
             layout,
+            version: base.version,
         };
         self.funcs.push(func);
         self.fn_info.push(info);
@@ -2493,26 +2578,30 @@ impl Cx {
         if !(flags.per_call || (in_sec && flags.globals)) {
             return Ok(f);
         }
-        let params = info.params.clone();
+        let (params, theirs) = (info.params.clone(), info.home.clone());
         let here = Rc::new(self.scopes.clone());
         let globals = Rc::new(vec![self.scopes[0].clone()]);
         let args: Vec<CallArg> = params
             .iter()
             .enumerate()
             .map(|(k, p)| match args.get(k).copied().flatten() {
-                Some(e) => (Rc::new(e.clone()), here.clone()),
-                None => (Rc::new(p.1.clone().unwrap_or(Expr::Na)), globals.clone()),
+                Some(e) => (Rc::new(e.clone()), here.clone(), self.home.clone()),
+                None => (
+                    Rc::new(p.1.clone().unwrap_or(Expr::Na)),
+                    globals.clone(),
+                    theirs.clone(),
+                ),
             })
             .collect();
         self.instance(f, &args)
     }
 
     /// A default argument, compiled for a call.
-    fn default_arg(&mut self, e: &Expr, lib: Option<String>) -> R<E> {
+    fn default_arg(&mut self, e: &Expr, home: Rc<Home>) -> R<E> {
         let tail = self.scopes.split_off(1);
-        let lib = std::mem::replace(&mut self.lib_prefix, lib);
+        let home = self.enter(home);
         let r = self.expr(e);
-        self.lib_prefix = lib;
+        self.home = home;
         self.scopes.extend(tail);
         r
     }
@@ -2540,7 +2629,7 @@ impl Cx {
             }
             Expr::Binary(op, a, b) => {
                 let (a, b) = (self.expr(a)?, self.expr(b)?);
-                let lazy = self.version >= 6;
+                let lazy = self.home.version >= 6;
                 match *op {
                     "and" => E::And(Box::new(a), Box::new(b), lazy),
                     "or" => E::Or(Box::new(a), Box::new(b), lazy),
@@ -2548,7 +2637,7 @@ impl Cx {
                         let bop = Bin::of(op).ok_or_else(|| self.err(format!("Unknown operator {op}.")))?;
                         // v5 divides constant ints as ints.
                         if bop == Bin::Div
-                            && self.version < 6
+                            && self.home.version < 6
                             && let (Some(V::Int(p)), Some(V::Int(q))) = (self.const_value(&a), self.const_value(&b))
                             && q != 0
                         {
@@ -2670,10 +2759,12 @@ impl Cx {
                 self.prelude(*at, S::Let(s, v));
                 Ok(vec![(var, s)])
             }
-            Def::Arg(e, at, scopes) => {
+            Def::Arg(e, at, scopes, home) => {
                 self.line = *at;
                 let own = std::mem::replace(&mut self.scopes, (**scopes).clone());
+                let home = self.enter(home.clone());
                 let v = self.in_request(sd, e);
+                self.home = home;
                 self.scopes = own;
                 let v = v?;
                 let s = self.new_slot();
@@ -2751,15 +2842,15 @@ impl Cx {
             };
             return Ok(self.nat(def, args));
         }
-        if let Some(v) = constant_in(self.version, n) {
+        if let Some(v) = constant_in(self.home.version, n) {
             return Ok(E::K(v));
         }
-        let lib = self.in_lib(n, |cx, n| cx.lib_consts.contains_key(n));
+        let lib = self.in_lib(n);
         if let Some(v) = self.lib_consts.get(&lib) {
             return Ok(E::K(v.clone()));
         }
         if let Some((en, m)) = n.rsplit_once('.')
-            && let en = self.in_lib(en, |cx, e| cx.enums.contains_key(e))
+            && let en = self.in_lib(en)
             && let Some(members) = self.enums.get(&en)
         {
             return match members.iter().find(|(name, _)| name == m) {
@@ -2774,7 +2865,7 @@ impl Cx {
             let (oe, fi) = self.field_path(obj, field)?;
             return Ok(E::Get(Box::new(oe), fi));
         }
-        if self.version < 4
+        if self.home.version < 4
             && let Some(v) = bare_constant(n)
         {
             return Ok(E::K(v));
@@ -2785,18 +2876,24 @@ impl Cx {
         if let Some(full) = renamed(n)
             && (full == "bar_index" || natives::lookup(&full).is_some_and(|d| d.var))
         {
-            if self.version < 5 {
+            if self.home.version < 5 {
                 return self.name(&full);
             }
             return Err(self.err(format!("Unknown name \"{n}\". Did you mean {full}?")));
         }
-        if self.version < 4
+        if self.home.version < 4
             && let Some(v) = bare_constant(n)
         {
             return Ok(E::K(v));
         }
-        if self.version < 5 && n.starts_with("input.") {
+        if self.home.version < 5 && n.starts_with("input.") {
             return Ok(E::K(V::str(n)));
+        }
+        if self.home.globals.contains(n.split('.').next().unwrap_or(n)) {
+            self.lib_global = true;
+            return Err(self.err(format!(
+                "This function uses \"{n}\", a variable of the library itself; only its constants can be used."
+            )));
         }
         Err(self.err(format!("Unknown name \"{n}\".")))
     }
@@ -2833,12 +2930,13 @@ impl Cx {
         }
         if f.pure && args.iter().all(|a| matches!(a, E::K(_))) {
             let vals: Vec<V> = args.iter().map(|a| const_of(a).unwrap_or_default()).collect();
-            let mut g = crate::run::G::scratch(self.env.clone(), self.version);
+            let mut g = crate::run::G::scratch(self.env.clone(), self.home.version);
             let mut st = None;
             if let Ok(v) = (f.f)(&mut g, &vals, &mut st) {
                 return E::K(v);
             }
         }
+        self.reads_view |= matches!(f.name, "chart.left_visible_bar_time" | "chart.right_visible_bar_time");
         let site = if f.state { self.new_state() } else { u16::MAX };
         E::Nat { f, args, site }
     }
@@ -2925,10 +3023,38 @@ impl Cx {
             None => callee,
         };
         // User functions shadow built-ins.
-        let user = self.in_lib(callee, |cx, n| cx.fnames.contains_key(n));
+        let user = self.in_lib(callee);
+        // A method that shares its name with a function: which of them
+        // `f(x, …)` is depends on what `x` is.
+        if self.fnames.contains_key(&user)
+            && let (lib, m) = match callee.rsplit_once('.') {
+                Some((lib, m)) => (Some(self.in_lib(lib)), m),
+                None => (self.home.lib.clone(), callee),
+            }
+            && let Some(fs) = self.methods.get(m)
+            && let Some(first) = args.first().filter(|a| a.name.is_none())
+            && let Some(t) = self.infer(&first.value)
+            && fs.iter().any(|f| {
+                self.fn_info[*f as usize].home.lib == lib
+                    && match self.this_of(*f) {
+                        This::Udt(i) => self.types[i as usize].name == t,
+                        This::Of(want, _) => *want == *base_type(&t),
+                        This::Any => false,
+                    }
+            })
+        {
+            return match &lib {
+                Some(lib) => self.method_of(Some(lib), &first.value, m, &args[1..]),
+                None => self.method(&first.value, m, &args[1..]),
+            };
+        }
         if self.fnames.contains_key(&user) {
             let f = self.overload(&user, args)?;
             return self.user_call(f, args);
+        }
+        if let Some(e) = self.lib_broken.get(&user) {
+            self.lib_global = true;
+            return Err(self.err(e.message.clone()));
         }
         if let Some(t) = callee.strip_suffix(".new")
             && let Some(ti) = self.type_id(t)
@@ -2966,10 +3092,11 @@ impl Cx {
             && natives::lookup(callee).is_none()
         {
             let var = self.lookup(obj.split('.').next().unwrap_or(obj)).is_some();
-            let built_in = self.methods.contains_key(m)
-                && (Field::by_name(obj).is_some()
-                    || natives::lookup(obj).is_some_and(|d| d.var)
-                    || constant_in(self.version, obj).is_some());
+            // `line.all.size()`, a library constant's `NAME.repeat(3)`.
+            let built_in = natives::lookup(obj).is_some_and(|d| d.var)
+                || self.lib_consts.contains_key(&self.in_lib(obj))
+                || (self.methods.contains_key(m)
+                    && (Field::by_name(obj).is_some() || constant_in(self.home.version, obj).is_some()));
             if var || built_in {
                 return self.method(&Expr::Name(obj.to_string()), m, args);
             }
@@ -3008,6 +3135,17 @@ impl Cx {
             }
             return Ok(self.nat(def, argv));
         }
+        // A library's method, called by its full name: `lib.f(x, …)`.
+        if let Some((lib, m)) = callee.rsplit_once('.')
+            && let lib = self.in_lib(lib)
+            && self.methods.get(m).is_some_and(|fs| {
+                fs.iter()
+                    .any(|f| self.fn_info[*f as usize].home.lib.as_deref() == Some(lib.as_str()))
+            })
+            && let Some(first) = args.first().filter(|a| a.name.is_none())
+        {
+            return self.method_of(Some(&lib), &first.value, m, &args[1..]);
+        }
         // A method called as a function: `f(x, …)` is `x.f(…)`.
         if self.methods.contains_key(callee)
             && let Some(first) = args.first().filter(|a| a.name.is_none())
@@ -3017,7 +3155,7 @@ impl Cx {
         if self.methods.contains_key(callee) {
             return Err(self.err(format!("{callee} is a method; call it on a value: x.{callee}(…).")));
         }
-        if self.version < 5 {
+        if self.home.version < 5 {
             match (callee, args) {
                 ("iff", [c, a, b]) => {
                     return self.expr(&Expr::Ternary(
@@ -3035,7 +3173,7 @@ impl Cx {
         if let Some(full) = renamed(callee)
             && natives::lookup(&full).is_some()
         {
-            if self.version < 5 {
+            if self.home.version < 5 {
                 // tostring(x, y)'s names.
                 let mut args = args.to_vec();
                 if full == "str.tostring" {
@@ -3080,7 +3218,7 @@ impl Cx {
         // v4's strategy.entry(long = true).
         let mut own: Vec<Arg>;
         let mut args = args;
-        if self.version < 5 && matches!(def.name, "strategy.entry" | "strategy.order") {
+        if self.home.version < 5 && matches!(def.name, "strategy.entry" | "strategy.order") {
             own = args.to_vec();
             for a in &mut own {
                 if a.name.as_deref() == Some("long") {
@@ -3181,13 +3319,20 @@ impl Cx {
             let Ok(bound) = bind(name, &params, args, self.line) else {
                 return None;
             };
-            // How many conversions it takes.
+            let want = |k: usize| Some(self.full_type(info.params[k].2.as_deref()?, &info.home));
+            // How many conversions it takes. A `simple` parameter isn't for a
+            // value that changes from bar to bar, if another overload is.
             let mut cost = 0;
+            for (k, a) in bound.iter().enumerate() {
+                if info.params[k].3 && a.is_some_and(|e| !self.is_input_qualified(e)) {
+                    cost += 100;
+                }
+            }
             for (k, a) in bound.iter().enumerate() {
                 match a {
                     None if info.params[k].1.is_some() => {}
                     None => return None,
-                    Some(e) => match (self.infer(e), info.params[k].2.as_deref()) {
+                    Some(e) => match (self.infer(e), want(k).as_deref()) {
                         (Some(have), Some(want)) if have == want || have == "na" => {}
                         (Some(have), Some("float")) if have == "int" => cost += 1,
                         (Some(have), Some(want)) if base_type(&have) == want || have == base_type(want) => cost += 1,
@@ -3215,7 +3360,7 @@ impl Cx {
         for (k, a) in bound.iter().enumerate() {
             argv.push(match (a, &info.params[k].1) {
                 (Some(e), _) => self.expr(e)?,
-                (None, Some(e)) => self.default_arg(e, info.lib.clone())?,
+                (None, Some(e)) => self.default_arg(e, info.home.clone())?,
                 (None, None) => {
                     return Err(self.err(format!("{name}() needs a value for \"{}\".", params[k])));
                 }
@@ -3237,7 +3382,7 @@ impl Cx {
             vals.push(match a {
                 Some(e) => self.expr(e)?,
                 None => match self.type_defaults[ti][k].clone() {
-                    Some(d) => self.default_arg(&d, t.name.rsplit_once('.').map(|(p, _)| p.to_string()))?,
+                    Some(d) => self.default_arg(&d, self.type_homes[ti].clone())?,
                     None => E::K(V::Na),
                 },
             });
@@ -3251,10 +3396,8 @@ impl Cx {
         let Some(t) = info.params.first().and_then(|p| p.2.as_deref()) else {
             return This::Any;
         };
-        let full = match &info.lib {
-            Some(p) if self.types.iter().any(|x| x.name == format!("{p}.{t}")) => format!("{p}.{t}"),
-            _ => t.to_string(),
-        };
+        let full = self.full_type(t, &info.home);
+        let t = full.as_str();
         if let Some(i) = self.types.iter().position(|x| x.name == full) {
             return This::Udt(i as u16);
         }
@@ -3266,6 +3409,22 @@ impl Cx {
     }
 
     fn method(&mut self, recv: &Expr, m: &str, args: &[Arg]) -> R<E> {
+        self.method_of(None, recv, m, args)
+    }
+
+    /// Whether the source being compiled can call `home`'s methods: its own,
+    /// and those of the libraries it imports.
+    fn sees(&self, home: &Home) -> bool {
+        home.lib == self.home.lib
+            || home
+                .lib
+                .as_deref()
+                .is_some_and(|l| l.rsplit_once('.').map(|(p, _)| p) == self.home.lib.as_deref())
+    }
+
+    /// `recv.m(args)`, or (`of`) a library's method called by its full name,
+    /// `lib.m(recv, args)`.
+    fn method_of(&mut self, of: Option<&str>, recv: &Expr, m: &str, args: &[Arg]) -> R<E> {
         let r = self.expr(recv)?;
         let hint = self.infer(recv).map(Arc::from);
         let mut argv = Vec::new();
@@ -3279,6 +3438,9 @@ impl Cx {
         let mut mismatch = None;
         for f in self.methods.get(m).cloned().unwrap_or_default() {
             let info = self.fn_info[f as usize].clone();
+            if !self.sees(&info.home) || of.is_some_and(|l| info.home.lib.as_deref() != Some(l)) {
+                continue;
+            }
             let params: Vec<&str> = info.params.iter().skip(1).map(|p| p.0.as_str()).collect();
             let bound = match bind(m, &params, args, self.line) {
                 Ok(b) => b,
@@ -3292,7 +3454,7 @@ impl Cx {
             let mut defaults = Vec::new();
             for p in info.params.iter() {
                 defaults.push(match &p.1 {
-                    Some(e) => Some(self.default_arg(e, info.lib.clone())?),
+                    Some(e) => Some(self.default_arg(e, info.home.clone())?),
                     None => None,
                 });
             }
@@ -3407,8 +3569,7 @@ impl Cx {
                         after,
                         scopes: self.scopes.clone(),
                         uids: self.uids.clone(),
-                        lib: self.lib_prefix.clone(),
-                        mutable: self.mutable.clone(),
+                        home: self.home.clone(),
                         calls: self.calls.clone(),
                         line: self.line,
                         at: self.root_at,
@@ -3452,14 +3613,14 @@ impl Cx {
             self.scopes = l.scopes;
             // Everything declared by now, for the statements below it.
             self.scopes[0] = globals.clone();
-            self.lib_prefix = l.lib;
-            self.mutable = l.mutable;
+            self.home = l.home;
             self.calls = l.calls;
             self.line = l.line;
             self.root_at = l.at;
             self.local = 0;
             out.push(self.request_body(&l.expr, &l.before, &l.after)?);
         }
+        self.home = self.script.clone();
         Ok(out)
     }
 
@@ -3548,6 +3709,8 @@ impl Cx {
         }
         let scopes = vec![self.scopes[0].clone(), std::mem::take(own)];
         let scopes = std::mem::replace(&mut self.scopes, scopes);
+        // They're the script's, even for a request in a library.
+        let home = self.enter(self.script.clone());
         let local = std::mem::take(&mut self.local);
         let mut out = Vec::new();
         let r = stmts.iter().try_for_each(|s| -> R<()> {
@@ -3574,6 +3737,7 @@ impl Cx {
             Ok(())
         });
         *own = std::mem::take(&mut self.scopes[1]);
+        self.home = home;
         self.scopes = scopes;
         self.local = local;
         r.map(|_| out)
@@ -3630,8 +3794,8 @@ impl Cx {
             "input.int" | "input.float" if options_third => CHOICE,
             "input.int" | "input.float" => NUMBER,
             "input.string" | "input.session" | "input.timeframe" | "input.enum" => CHOICE,
-            "input.source" if self.version >= 6 => SOURCE,
-            "input.text_area" if self.version >= 6 => TEXT_AREA,
+            "input.source" if self.home.version >= 6 => SOURCE,
+            "input.text_area" if self.home.version >= 6 => TEXT_AREA,
             "input.bool" | "input.color" | "input.source" | "input.symbol" | "input.text_area" | "input.time"
             | "input.price" => PLAIN,
             _ => return Err(self.err(format!("Unknown input type \"{callee}\"."))),
@@ -3809,7 +3973,7 @@ impl Cx {
                         "input.text_area" => InputKind::TextArea,
                         "input.timeframe" => InputKind::Timeframe {
                             options: arg("options").map(|_| opts_text()),
-                            version: self.version,
+                            version: self.home.version,
                         },
                         "input.session" => InputKind::Session {
                             options: arg("options").map(|_| opts_text()),
@@ -3936,7 +4100,7 @@ impl Cx {
             &|i| self.input_default(i),
             &|e| self.resolve(e),
             &self.env,
-            self.version,
+            self.home.version,
         )
     }
 
@@ -4155,7 +4319,7 @@ impl Cx {
         if self.title.is_empty() {
             return Err(self.err(format!("{callee}() needs a title, e.g. {callee}(\"My script\").")));
         }
-        if self.version >= 6 && callee == "study" {
+        if self.home.version >= 6 && callee == "study" {
             return Err(self.err("study() is from Pine v4; use indicator()."));
         }
         Ok(())
@@ -4295,7 +4459,7 @@ impl Cx {
             .map(|d| (d.spec.id, d.conv, d.spec.default.clone()))
             .collect();
         let env = self.env.clone();
-        let version = self.version;
+        let version = self.home.version;
         Some(move |inputs: &Inputs| {
             let input = |i: u16| {
                 let (id, conv, default) = &definitions[i as usize];
@@ -4650,6 +4814,7 @@ impl Cx {
                 "format",
                 "precision",
                 "force_overlay",
+                "transp",
             ],
             args,
             self.line,
@@ -4660,8 +4825,16 @@ impl Cx {
         let val = self.expr(series)?;
         let title = self.const_str(b[1])?;
         let title = self.plot_title(title);
-        let (up_color, up) = self.color_arg(b[2], value::opaque(0x4CAF50))?;
-        let (down_color, down) = self.color_arg(b[3], value::opaque(0xFF5252))?;
+        let (mut up_color, up) = self.color_arg(b[2], value::opaque(0x4CAF50))?;
+        let (mut down_color, down) = self.color_arg(b[3], value::opaque(0xFF5252))?;
+        if let Some(t) = b[13] {
+            // v4's transp argument.
+            let t = self.expr(t)?;
+            let f = natives::lookup("color.new").expect("color.new");
+            let given = |c: Option<E>, palette: &[u32]| c.unwrap_or_else(|| E::K(V::Color(palette[0])));
+            up_color = Some(self.nat(f, vec![given(up_color, &up), t.clone()]));
+            down_color = Some(self.nat(f, vec![given(down_color, &down), t]));
+        }
         let (offset, offset_input) = self.plot_offset(b[4])?;
         let mut options = self.plot_options(&b, 7, true)?;
         options.inputs.extend(offset_input);
@@ -4892,7 +5065,6 @@ impl Cx {
             .as_ref()
             .and_then(|e| self.eval_default(e))
             .map(|v| v.f())
-            .filter(|f| !f.is_nan())
             .ok_or_else(|| self.err("hline() needs a constant price (or an input)."))?;
         let color_e = match b[2] {
             Some(e) => {

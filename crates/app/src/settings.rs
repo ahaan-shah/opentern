@@ -432,6 +432,10 @@ impl App {
         ui.add_space(4.0);
         self.number_settings(ui, t);
         ui.add_space(22.0);
+        crate::dialogs::section(ui, t, tr("Agents"));
+        ui.add_space(4.0);
+        self.agent_anim_settings(ui);
+        ui.add_space(22.0);
         crate::dialogs::section(ui, t, tr("Price cache"));
         ui.add_space(4.0);
         self.cache_settings(ui, t);
@@ -449,6 +453,22 @@ impl App {
         crate::dialogs::section(ui, t, tr("Startup"));
         ui.add_space(4.0);
         self.startup_settings(ui, t);
+    }
+
+    /// Whether the agent's work plays back (`claude/cursor.rs`).
+    fn agent_anim_settings(&mut self, ui: &mut Ui) {
+        let mut on = self.agent_anim;
+        crate::widgets::checkbox(ui, &mut on, tr("Agent animations")).on_hover_text(tr(
+            "The agent's cursor draws on the chart, works the panels and types its code into the Script Editor.",
+        ));
+        if on != self.agent_anim {
+            self.agent_anim = on;
+            let _ = self.store.set_value(AGENT_ANIM, if on { "on" } else { "off" });
+            if !on {
+                self.chart.agent.finish();
+                self.cursor.finish();
+            }
+        }
     }
 
     /// The system's title bar instead of ours (`titlebar.rs`), on this
@@ -1023,20 +1043,6 @@ impl App {
             let _ = self
                 .store
                 .set_value(AFTER_DRAWING, if back { "cursor" } else { "keep" });
-        }
-        ui.add_space(22.0);
-        crate::dialogs::section(ui, t, tr("Agents"));
-        ui.add_space(4.0);
-        let mut on = self.agent_anim;
-        crate::widgets::checkbox(ui, &mut on, tr("Agent drawing animations")).on_hover_text(tr(
-            "The agent's cursor draws on the chart, and its code types itself into the Script Editor.",
-        ));
-        if on != self.agent_anim {
-            self.agent_anim = on;
-            let _ = self.store.set_value(AGENT_ANIM, if on { "on" } else { "off" });
-            if !on {
-                self.chart.agent.finish();
-            }
         }
         ui.add_space(22.0);
         crate::dialogs::section(ui, t, tr("Default look"));

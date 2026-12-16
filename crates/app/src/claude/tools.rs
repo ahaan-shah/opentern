@@ -129,7 +129,7 @@ pub fn specs() -> Value {
         ),
         tool(
             "strategy_report",
-            "The Strategy Report of a strategy on the active chart: TradingView's metrics (net profit, profit factor, drawdown, Sharpe, …) and the latest trades.",
+            "The Strategy Report of a strategy on the active chart: TradingView's metrics (net profit, profit factor, drawdown, Sharpe, …) and the latest trades. Opens the Strategy Report tab.",
             json!({"file": s("Optional: the strategy's script file, when there's more than one on the chart.")}),
             &[]
         ),
@@ -282,9 +282,12 @@ pub fn specs() -> Value {
         ),
         tool(
             "open_panel",
-            "Opens a bottom-panel tab so the user sees it: screener, seasonality, indices, editor, report (Strategy Report), lab (Strategy Lab), paper, alerts (log); none closes the panel.",
-            json!({"tab": s("The tab.")}),
-            &["tab"]
+            "Opens a bottom-panel tab so the user sees it, and sets how tall the panel is: screener, seasonality, indices, editor, report (Strategy Report), lab (Strategy Lab), paper, alerts (log); none closes the panel.",
+            json!({
+                "tab": s("The tab. Left out with a size: the tab that's open (or was last)."),
+                "size": s("How tall the panel is: small, half (the chart and the panel share the window, e.g. to show the chart and the report at once), large, max (the panel alone, no chart), or the panel's share in percent, like 40. Left out: as it is."),
+            }),
+            &[]
         ),
         tool(
             "calendar",
@@ -385,7 +388,19 @@ impl App {
         }
     }
 
+    /// Runs a tool call: its answer, or `None` when it comes later
+    /// (`tool_answer`). The agent's cursor plays back what it did.
     pub(crate) fn claude_tool(&mut self, chat: u64, request: &str, id: &Value, name: &str, a: &Value) -> Option<Value> {
+        let before = self.agent_before();
+        let answer = self.run_tool(chat, request, id, name, a);
+        let failed = answer.as_ref().is_some_and(|r| r["isError"].as_bool().unwrap_or(false));
+        if !failed {
+            self.agent_plays(chat, name, a, before);
+        }
+        answer
+    }
+
+    fn run_tool(&mut self, chat: u64, request: &str, id: &Value, name: &str, a: &Value) -> Option<Value> {
         let s = |k: &str| a.get(k).and_then(Value::as_str).unwrap_or("").trim().to_string();
         Some(match name {
             "get_chart" => pretty(&self.chart_summary()),
@@ -539,15 +554,27 @@ impl App {
                         trades.push_str(l);
                         trades.push('\n');
                     }
-                    pretty(&json!({
-                        "strategy": run.name,
-                        "symbol": self.chart.symbol.id,
-                        "timeframe": self.chart.tf.label(),
-                        "bars": self.chart.bars.len(),
-                        "units": "Money is in the account currency. Fields ending in _pct are already percentages (12.5 means 12.5%); drawdown and run-up _pct are relative to the initial capital, as in TradingView.",
-                        "report": run.report,
-                        "latest_trades_csv": trades,
-                    }))
+                    let (uid, report) = (
+                        run.uid,
+                        pretty(&json!({
+                            "strategy": run.name,
+                            "symbol": self.chart.symbol.id,
+                            "timeframe": self.chart.tf.label(),
+                            "bars": self.chart.bars.len(),
+                            "units": "Money is in the account currency. Fields ending in _pct are already percentages (12.5 means 12.5%); drawdown and run-up _pct are relative to the initial capital, as in TradingView.",
+                            "report": run.report,
+                            "latest_trades_csv": trades,
+                        })),
+                    );
+                    // Shown to the user too, unless they're writing a script.
+                    let writing = self.layout.tab == Some(crate::shell::Tab::Editor)
+                        && self.editor.docs.iter().any(|d| d.dirty());
+                    if !writing {
+                        self.strategies.selected = Some(uid);
+                        self.layout.tab = Some(crate::shell::Tab::Report);
+                        self.last_tab = crate::shell::Tab::Report;
+                    }
+                    report
                 }
                 None => error("There's no strategy on the chart. Add a strategy script first."),
             },
@@ -832,7 +859,11 @@ impl App {
 /// `scripting_guide`: the scripting API and the Pine notes.
 const GUIDE: &str = concat!(
     "# Pine Script\n\nOpentern runs Pine Script v5 and v6 natively (indicator, strategy and library scripts, ",
-    "request.security, drawings, arrays/maps/matrices, UDTs, methods, enums). `import TradingView/ta/9` works: ",
-    "it's bundled. Other libraries must be scripts in the scripts folder (found by their library(\"Name\") title).\n\n",
+    "request.security, drawings, arrays/maps/matrices, UDTs, methods, enums). These libraries are bundled, so ",
+    "`import` just works: TradingView/ta/14 (also 5, 7, 8, 9, 10, 12), TradingView/Color/2, TradingView/RelativeValue/4, ",
+    "TradingView/RiskMetrics/3, TradingView/Strategy/5, TradingView/TechnicalRating/3, TradingView/ValueAtTime/2, ",
+    "TradingView/ZigZag/9, PineCoders/Alerts/1, PineCoders/ConditionalAverages/2, PineCoders/getSeries/3, ",
+    "PineCoders/lower_tf/5, PineCoders/Strings/2, PineCoders/Time/5, PineCoders/VisibleChart/5. ",
+    "Other libraries must be scripts in the scripts folder (found by their library(\"Name\") title).\n\n",
     include_str!("../../../../docs/scripting.md")
 );

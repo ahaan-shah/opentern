@@ -1,0 +1,39 @@
+//@version=6
+indicator("RiskMetrics")
+import TradingView/RiskMetrics/3 as rm
+import TradingView/RiskMetrics/2 as old
+check(string what, float a, float b, float tol = 1e-9) =>
+    if na(a) != na(b) or (not na(a) and math.abs(a - b) > tol * math.max(1.0, math.abs(b)))
+        runtime.error(str.format("{0} on bar {1}: {2} instead of {3}", what, bar_index, str.tostring(a, "#.############"), str.tostring(b, "#.############")))
+same(string what, string a, string b) =>
+    if a != b
+        runtime.error(what + " on bar " + str.tostring(bar_index) + ": \"" + a + "\" instead of \"" + b + "\"")
+yes(string what, bool ok) =>
+    if not ok
+        runtime.error(what + " on bar " + str.tostring(bar_index))
+float change = ta.change(close) / close[1] * 100
+array<float> r = rm.getPeriodicReturns(change, 24)
+array<float> excess = rm.getPeriodicReturns(change, 0.0, 24)
+// Compounded by month, here.
+var array<float> mine = array.new<float>()
+var float base = close
+if not na(time[1]) and month(time, "UTC") != month(time[1], "UTC")
+    if not na(base)
+        mine.push((close[0] / base - 1) * 100)
+    base := close
+yes("months", math.abs(r.size() - mine.size()) <= 1)
+if r.size() > 1
+    check("month", r.last(), mine.last(), 1e-6)
+    check("excess over nothing", excess.last(), r.last(), 1e-6)
+if barstate.islast
+    yes("has months", r.size() > 1)
+    check("sharpe", r.sharpeRatio(2.0), (r.avg() - 2.0 / 12) / r.stdev())
+    check("sharpe yearly", rm.sharpeRatio(r, 2.0, periodsPerYear = 4), (r.avg() - 0.5) / r.stdev())
+    float down = 0.0
+    for x in r
+        down += math.pow(math.min(0, x - 2.0 / 12), 2)
+    check("sortino", r.sortinoRatio(2.0), (r.avg() - 2.0 / 12) / math.sqrt(down / r.size()))
+array<float> known = array.from(1.0, -2.0, 3.0, 0.5)
+check("sharpe of known", rm.sharpeRatio(known, 1.2, true), (0.625 - 0.1) / math.sqrt((math.pow(0.375, 2) + math.pow(2.625, 2) + math.pow(2.375, 2) + math.pow(0.125, 2)) / 4))
+check("sortino of known", rm.sortinoRatio(known, 1.2, true), (0.625 - 0.1) / math.sqrt(2.1 * 2.1 / 4))
+plot(r.size())

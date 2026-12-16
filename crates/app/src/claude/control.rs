@@ -234,6 +234,7 @@ impl App {
                 }
                 Wait::Screener => {
                     if self.screener.pending == 0 {
+                        self.agent_reveals(super::cursor::Scene::Screened);
                         Some(self.screener_results(50))
                     } else if age > Duration::from_secs(180) {
                         Some(error(format!(
@@ -246,6 +247,7 @@ impl App {
                 }
                 Wait::Lab => {
                     if !self.lab_busy() {
+                        self.agent_reveals(super::cursor::Scene::Lab);
                         Some(self.lab_results())
                     } else if age > Duration::from_secs(600) {
                         Some(text(
@@ -1076,6 +1078,8 @@ impl App {
     // --------------------------------------------------------- snapshot
 
     pub(crate) fn tool_snapshot(&mut self, (chat, request, id): (u64, &str, &Value)) -> Option<Value> {
+        // The agent looks at the window: all of it has to be there.
+        self.cursor.finish();
         if crate::app::headless() && std::env::var_os("OPENTERN_CLAUDE").is_none() {
             return Some(error("There's no window to take a picture of."));
         }
@@ -1968,19 +1972,44 @@ impl App {
 
     pub(crate) fn tool_open_panel(&mut self, a: &Value) -> Value {
         let want = norm(st(a, "tab"));
-        if matches!(want.as_str(), "" | "none" | "close") {
+        let size = match a.get("size") {
+            None | Some(Value::Null) => None,
+            Some(v) => {
+                let said = v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string());
+                match PanelSize::parse(&said) {
+                    Some(s) => Some(s),
+                    None => {
+                        return error(format!(
+                            "No size \"{said}\": small, half, large, max, or the panel's share in percent."
+                        ));
+                    }
+                }
+            }
+        };
+        if matches!(want.as_str(), "none" | "close") || (want.is_empty() && size.is_none()) {
             self.layout.tab = None;
             return text("The bottom panel is closed.");
         }
-        let tab = Tab::ALL.into_iter().find(|t| {
-            let n = norm(t.title());
-            n == want || n.starts_with(&want) || norm(&format!("{t:?}")) == want
-        });
+        let tab = if want.is_empty() {
+            Some(self.layout.tab.unwrap_or(self.last_tab))
+        } else {
+            Tab::ALL.into_iter().find(|t| {
+                let n = norm(t.title());
+                n == want || n.starts_with(&want) || norm(&format!("{t:?}")) == want
+            })
+        };
         match tab {
             Some(t) => {
                 self.layout.tab = Some(t);
                 self.last_tab = t;
-                text(format!("{} is open.", t.title()))
+                if let Some(s) = size {
+                    self.size_panel(s);
+                }
+                let how = match self.panel_share() {
+                    None => "it has the window to itself; the chart is hidden".to_string(),
+                    Some(p) => format!("the panel takes {p}% of the height, the chart the rest"),
+                };
+                text(format!("{} is open; {how}.", t.title()))
             }
             None => error(format!(
                 "No tab \"{}\". Tabs: {}.",
@@ -1988,6 +2017,34 @@ impl App {
                 Tab::ALL.map(|t| t.title()).join(", ")
             )),
         }
+    }
+}
+
+/// How tall `open_panel` makes the bottom panel.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum PanelSize {
+    /// All of the window under the top bar: no chart.
+    Max,
+    /// This share of the height it has with the chart.
+    Share(f32),
+}
+
+impl PanelSize {
+    fn parse(s: &str) -> Option<PanelSize> {
+        Some(match norm(s).as_str() {
+            "small" => PanelSize::Share(0.3),
+            "half" | "medium" | "split" | "restore" => PanelSize::Share(0.5),
+            "large" | "tall" => PanelSize::Share(0.7),
+            "max" | "maximize" | "maximise" | "maximized" | "maximised" | "full" => PanelSize::Max,
+            _ => {
+                let p: f32 = s.trim().trim_end_matches('%').trim().parse().ok()?;
+                match p {
+                    p if !(5.0..=100.0).contains(&p) => return None,
+                    100.0 => PanelSize::Max,
+                    p => PanelSize::Share(p / 100.0),
+                }
+            }
+        })
     }
 }
 
@@ -2005,6 +2062,11 @@ mod tests {
         assert_eq!(snake("FibRetracement"), "fib_retracement");
         assert_eq!(norm("Heikin Ashi"), norm("heikin_ashi"));
         assert_eq!(list(&json!({"s": "A, B"}), "s"), ["A", "B"]);
+        assert_eq!(PanelSize::parse("Half"), Some(PanelSize::Share(0.5)));
+        assert_eq!(PanelSize::parse("40%"), Some(PanelSize::Share(0.4)));
+        assert_eq!(PanelSize::parse("maximize"), Some(PanelSize::Max));
+        assert_eq!(PanelSize::parse("2000"), None);
+        assert_eq!(PanelSize::parse("huge"), None);
     }
 }
 

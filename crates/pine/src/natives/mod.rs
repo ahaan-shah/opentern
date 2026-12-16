@@ -490,7 +490,10 @@ fn core_defs() -> Vec<NatDef> {
         }),
         d("str.match", &["source", "regex"], |_, a, _| {
             let re = regex_of(str_or(a, 1, ""))?;
-            Ok(V::str(re.find(str_or(a, 0, "")).map_or("", |m| m.as_str())))
+            match re.find(str_or(a, 0, "")) {
+                Ok(m) => Ok(V::str(m.map_or("", |m| m.as_str()))),
+                Err(_) => Err("This pattern takes too long to match.".into()),
+            }
         }),
         d("str.format", &["*"], |g, a, _| {
             let fmt = str_or(a, 0, "");
@@ -698,10 +701,15 @@ fn core_defs() -> Vec<NatDef> {
         d("chart.is_pnf", &[], |_, _, _| Ok(V::Bool(false))).var(),
         d("chart.is_range", &[], |_, _, _| Ok(V::Bool(false))).var(),
         d("chart.is_renko", &[], |_, _, _| Ok(V::Bool(false))).var(),
-        // Scripts run on every bar loaded, not only the ones in view.
-        d("chart.left_visible_bar_time", &[], |_, _, _| Ok(V::Int(0))).var(),
+        // Away from a chart every bar counts as in view.
+        d("chart.left_visible_bar_time", &[], |g, _, _| {
+            let t = g.visible.map_or(g.first_time, |(left, _)| left.max(g.first_time));
+            Ok(V::Int(crate::run::open_in(g.main_tf, t, &g.tz, g.market)))
+        })
+        .var(),
         d("chart.right_visible_bar_time", &[], |g, _, _| {
-            Ok(V::Int(crate::run::open_in(g.main_tf, g.last_time, &g.tz, g.market)))
+            let t = g.visible.map_or(g.last_time, |(_, right)| right.min(g.last_time));
+            Ok(V::Int(crate::run::open_in(g.main_tf, t, &g.tz, g.market)))
         })
         .var(),
         // ---------------------------------------------------------------- barstate
@@ -987,9 +995,33 @@ fn extended(g: &G) -> Option<opentern_core::calendar::Extended> {
         .flatten()
 }
 
-fn regex_of(s: &str) -> Result<regex::Regex, String> {
-    regex::RegexBuilder::new(s)
-        .size_limit(1 << 20)
+/// A pattern as Pine's (Java's) regular expressions have it, with
+/// look-around, and `\Q…\E` around literal text.
+fn regex_of(s: &str) -> Result<fancy_regex::Regex, String> {
+    let mut pattern = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(k) = rest.find('\\') {
+        pattern.push_str(&rest[..k]);
+        let mut after = rest[k + 1..].chars();
+        match after.next() {
+            Some('Q') => {
+                let literal = after.as_str();
+                let (text, next) = literal.split_once("\\E").unwrap_or((literal, ""));
+                pattern.push_str(&fancy_regex::escape(text));
+                rest = next;
+            }
+            // A \E with nothing to end.
+            Some('E') => rest = after.as_str(),
+            c => {
+                pattern.push('\\');
+                pattern.extend(c);
+                rest = after.as_str();
+            }
+        }
+    }
+    pattern.push_str(rest);
+    fancy_regex::RegexBuilder::new(&pattern)
+        .delegate_size_limit(1 << 20)
         .build()
         .map_err(|_| format!("\"{s}\" isn't a pattern this engine understands."))
 }

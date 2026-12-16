@@ -481,7 +481,9 @@ impl App {
             self.tool_answer(b.chat, &b.request, &b.id, r);
             return;
         }
+        let (before, made) = (self.agent_before(), job.editing.is_none());
         let ticker = self.upsert_index(job.editing.as_deref(), &job.name, job.members, job.weighting);
+        self.agent_shows_index(b.chat, before, made);
         // Answer with the board once prices and share counts are in.
         self.claude.waiting.push(Waiting {
             chat: b.chat,

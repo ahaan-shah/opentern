@@ -595,6 +595,9 @@ pub fn show(
     } else {
         (x.index(plot_all.right()).ceil().max(0.0) as usize).min(n - 1)
     };
+    if chart.saw_bars(first, last) {
+        ui.ctx().request_repaint_after(super::VIEW_RESTS);
+    }
     if chart.wants_more(first_f) {
         actions.push(Action::MoreHistory);
     }
@@ -1834,7 +1837,7 @@ pub fn show(
                 if (s.pane == 0 && s.meta().placement != Placement::Overlay) || n == 0 {
                     continue;
                 }
-                for (pi, look) in s.look.plots.iter().enumerate() {
+                for pi in 0..s.look.plots.len() {
                     let spec = s.inst.plot_spec(pi);
                     if spec.pane(s.pane) != pane_id
                         || spec.style.colors_only()
@@ -1846,13 +1849,18 @@ pub fn show(
                     if s.inst.plot_offset(pi) != 0 {
                         continue;
                     }
+                    let (tint, tagged) = s.plot_tint(pi);
+                    if !tagged {
+                        continue;
+                    }
                     let Some(src) = s.plot_source(pi, n - 1, n) else {
                         continue;
                     };
                     let Some(v) = s.inst.out.plots[pi].get(src).copied().filter(|v| v.is_finite()) else {
                         continue;
                     };
-                    let ci = s.inst.out.colors[pi][src] as usize;
+                    let ci = s.inst.out.colors[tint][src] as usize;
+                    let look = &s.look.plots[tint];
                     let col = c32(*look.colors.get(ci).unwrap_or(&look.colors[0])).to_opaque();
                     let fmt = value_format(chart, spec.format(s.meta().format));
                     let yy = g.y.y(v);
@@ -4982,15 +4990,21 @@ fn legend(
                 && s.visible
                 && let Some(i) = idx
             {
-                for (pi, look) in s.look.plots.iter().enumerate() {
+                for pi in 0..s.look.plots.len() {
                     let spec = s.inst.plot_spec(pi);
+                    let tint = s.plot_tint(pi).0;
+                    let look = &s.look.plots[tint];
                     if spec.style.colors_only() || !s.plot_shown(pi, Display::STATUS_LINE) || !s.shown(chart.tf) {
                         continue;
                     }
                     let fmt = value_format(chart, spec.format(s.meta().format));
                     let (v, ci) = s
                         .plot_source(pi, i, n)
-                        .and_then(|src| s.inst.out.plots[pi].get(src).map(|v| (*v, s.inst.out.colors[pi][src])))
+                        .and_then(|src| {
+                            s.inst.out.plots[pi]
+                                .get(src)
+                                .map(|v| (*v, s.inst.out.colors[tint][src]))
+                        })
                         .unwrap_or((f64::NAN, 0));
                     let col = c32(*look.colors.get(ci as usize).unwrap_or(&look.colors[0])).to_opaque();
                     let text = if v.is_finite() { fmt(v) } else { "—".into() };

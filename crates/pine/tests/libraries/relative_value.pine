@@ -1,0 +1,42 @@
+//@version=6
+indicator("RelativeValue")
+import TradingView/RelativeValue/4 as rv
+import TradingView/RelativeValue/3 as rv3
+import TradingView/RelativeValue/2 as rv2
+import TradingView/ta/14 as tv
+check(string what, float a, float b, float tol = 1e-9) =>
+    if na(a) != na(b) or (not na(a) and math.abs(a - b) > tol * math.max(1.0, math.abs(b)))
+        runtime.error(str.format("{0} on bar {1}: {2} instead of {3}", what, bar_index, str.tostring(a, "#.############"), str.tostring(b, "#.############")))
+same(string what, string a, string b) =>
+    if a != b
+        runtime.error(what + " on bar " + str.tostring(bar_index) + ": \"" + a + "\" instead of \"" + b + "\"")
+yes(string what, bool ok) =>
+    if not ok
+        runtime.error(what + " on bar " + str.tostring(bar_index))
+bool day = timeframe.change("1D")
+var float sum = 0.0
+var int n = -1
+sum := day ? volume : sum + volume
+n := day ? 0 : n + 1
+check("cumulative", rv.calcCumulativeSeries(volume, day), sum)
+// The running total at this time of day, on the last 5 days.
+var array<float> totals = array.new<float>()
+totals.push(sum)
+float avg = rv.averageAtTime(volume, 5, "1D")
+float plain = rv.averageAtTime(volume, 5, day, false)
+int perDay = int(86400 / timeframe.in_seconds())
+if bar_index > 7 * perDay
+    float t = 0.0
+    float p = 0.0
+    for i = 1 to 5
+        t += totals.get(bar_index - i * perDay)
+        p += volume[i * perDay]
+    check("average at this time", avg, t / 5)
+    check("not cumulative", plain, p / 5)
+check("version 3", rv3.averageAtTime(volume, 5, "1D"), avg)
+check("version 2", rv2.averageAtTime(volume, 5, "1D"), avg)
+[cur, past, ratio] = tv.relativeVolume(5, "1D", true, false)
+if bar_index > 7 * perDay
+    check("ta.relativeVolume", ratio, cur / past)
+    check("its average", past, avg)
+plot(avg)

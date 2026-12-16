@@ -1,0 +1,8 @@
+//@version=6
+strategy("Exits by hand", initial_capital = 10000)
+if bar_index % 12 == 0
+    strategy.entry("L", strategy.long)
+ticks(p) => strategy.position_size != 0 ? p / 100 * strategy.position_avg_price / syminfo.mintick : na
+strategy.exit("Exit", loss = math.ceil(ticks(1.0)), profit = math.round(ticks(2.0)))
+plot(strategy.equity)
+plot(strategy.closedtrades)

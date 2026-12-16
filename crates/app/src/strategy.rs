@@ -5,6 +5,7 @@
 
 use crate::app::App;
 use crate::chart::{MarkFill, TradeMarkStyle, TradeMarks};
+use crate::claude::cursor;
 use crate::i18n::{msg, nt, tr, trf, trm};
 use crate::shell::small_button;
 use crate::theme::{self, Theme};
@@ -382,6 +383,7 @@ impl App {
                 } else {
                     small_button(ui, t, tr("Strategy settings"), false)
                 };
+                cursor::mark(ui, cursor::Spot::ReportSettings, settings.rect);
                 if settings
                     .on_hover_text(tr(
                         "Strategy settings: capital, order size, commission, slippage and margin",
@@ -461,7 +463,10 @@ impl App {
             ReportTab::Performance => performance(ui, t, &run.report, &ctx),
             ReportTab::Trades => trades_analysis(ui, t, &run.report, &ctx),
             ReportTab::Ratios => ratios(ui, t, &run.report, &ctx),
-            ReportTab::List => jump = list_of_trades(ui, t, &run.broker, &ctx),
+            ReportTab::List => {
+                let alpha = cursor::swept(ui, cursor::Scene::Report);
+                jump = cursor::faded(ui, alpha, |ui| list_of_trades(ui, t, &run.broker, &ctx));
+            }
             ReportTab::Properties => {
                 let sym = self.chart.symbol.id.clone();
                 let tf = self.chart.tf.label();
@@ -690,8 +695,9 @@ fn overview(
         };
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = gap;
-            for ((label, value, sub, c), w) in row.iter().zip(widths) {
-                kpi(ui, t, w, compact, label, value, sub, *c);
+            for (i, ((label, value, sub, c), w)) in row.iter().zip(widths).enumerate() {
+                let alpha = cursor::part(ui, cursor::Scene::Report, k * per_row + i);
+                cursor::faded(ui, alpha, |ui| kpi(ui, t, w, compact, label, value, sub, *c));
             }
         });
         ui.add_space(gap * 0.6);
@@ -703,7 +709,15 @@ fn overview(
         return None;
     }
     let (_, rect) = ui.allocate_space(vec2(ui.available_width(), h));
-    crate::equity::show(ui, t, &run.broker, &run.curves, view, colors, f, rect)
+    // The curve the agent looks at draws in from the left.
+    let mut chart = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+    chart.set_clip_rect(cursor::clip(ui, cursor::Scene::Report, rect).intersect(ui.clip_rect()));
+    let chart = if cursor::swept(ui, cursor::Scene::Report) < 1.0 {
+        &mut chart
+    } else {
+        ui
+    };
+    crate::equity::show(chart, t, &run.broker, &run.curves, view, colors, f, rect)
 }
 
 /// Splits `room` between cards that need `full` with their second figure
@@ -862,9 +876,17 @@ pub(crate) fn table(ui: &mut Ui, t: &Theme, id: &str, headers: &[&str], rows: &[
                 ui.painter().hline(r.x_range(), r.bottom(), Stroke::new(1.0, t.border));
             };
             head(ui);
-            for (label, vals) in rows {
+            let scene = if id.starts_with("lab") {
+                cursor::Scene::Lab
+            } else {
+                cursor::Scene::Report
+            };
+            for (nth, (label, vals)) in rows.iter().enumerate() {
                 let (r, resp) = ui.allocate_exact_size(vec2(w, row_h), Sense::hover());
-                let p = ui.painter();
+                let alpha = cursor::part(ui, scene, nth);
+                cursor::wash(ui, t, r, alpha);
+                let mut p = ui.painter().clone();
+                p.multiply_opacity(alpha);
                 p.rect_filled(
                     r,
                     CornerRadius::same(4),

@@ -1,0 +1,29 @@
+//@version=6
+// Technical Ratings: how many of 26 moving averages and oscillators point up
+// or down, from -1 (strong sell) to 1 (strong buy). The calculation is
+// TradingView's own, from its "TechnicalRating" library (MPL-2.0,
+// https://www.tradingview.com/script/jDWyb5PG-TechnicalRating/).
+// Written for Opentern (MIT).
+indicator("Technical Ratings", shorttitle = "Rating", precision = 2)
+import TradingView/TechnicalRating/3 as tr
+
+timeframeInput = input.timeframe("", "Timeframe")
+usesInput      = input.string("Both", "Rating uses", options = ["Both", "Moving averages", "Oscillators"])
+strongInput    = input.float(0.5, "Strong above", minval = 0.0, maxval = 1.0, step = 0.05)
+weakInput      = input.float(0.1, "Neutral below", minval = 0.0, maxval = 1.0, step = 0.05)
+buyInput       = input.color(#26A69A, "Buy")
+sellInput      = input.color(#EF5350, "Sell")
+neutralInput   = input.color(#787B86, "Neutral")
+
+[all, oscillators, averages] = request.security(syminfo.tickerid, timeframeInput, tr.calcRatingAll())
+rating = switch usesInput
+    "Moving averages" => averages
+    "Oscillators"     => oscillators
+    => all
+size = math.abs(rating)
+side = rating > 0 ? buyInput : sellInput
+col  = size <= weakInput ? neutralInput : size <= strongInput ? color.new(side, 45) : side
+hline(strongInput, "Strong buy", #787B8680)
+hline(0, "Zero", #787B8650)
+hline(-strongInput, "Strong sell", #787B8680)
+plot(rating, "Rating", col, style = plot.style_columns)

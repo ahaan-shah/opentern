@@ -423,8 +423,8 @@ msgstr "{0}比"
 msgid "Agent"
 msgstr "エージェント"
 
-msgid "Agent drawing animations"
-msgstr "エージェントの描画アニメーション"
+msgid "Agent animations"
+msgstr "エージェントのアニメーション"
 
 msgid "Agent panel"
 msgstr "エージェントパネル"
@@ -1331,6 +1331,9 @@ msgstr "チャート、スクリプト、バックテスト。すべて自分の
 msgid "Chat id"
 msgstr "チャット ID"
 
+msgid "Chat with OpenCode beside the chart, local models included. Add and manage agents in Settings → Agents."
+msgstr "チャートの横でOpenCodeとチャットできます。ローカルモデルも使えます。エージェントの追加と管理は設定 → エージェントで。"
+
 msgid "Chatham Islands"
 msgstr "チャタム諸島"
 
@@ -1395,6 +1398,9 @@ msgstr "スクリプトフォルダーを選択"
 
 msgid "Choose a snapshots folder"
 msgstr "スナップショットフォルダーを選択"
+
+msgid "Choose a source for US stocks, Indian stocks and forex in Settings → Data providers."
+msgstr "米国株、インド株、FXの取得元を設定 → データプロバイダーで選べます。"
 
 msgid "Choose file"
 msgstr "ファイルを選択"
@@ -1927,6 +1933,12 @@ msgstr "文化の日"
 
 msgid "Cum. profit"
 msgstr "累積損益"
+
+msgid "Cumulative Volume Delta"
+msgstr "累積出来高デルタ"
+
+msgid "Cumulative Volume Delta and Technical Ratings are in Indicators, worked out with TradingView's own code."
+msgstr "累積出来高デルタとテクニカルレーティングをインジケーターに追加しました。計算はTradingViewのコードです。"
 
 msgid "Currency"
 msgstr "通貨"
@@ -2637,6 +2649,9 @@ msgstr "フィボナッチ・タイムゾーン"
 msgid "Fibonacci"
 msgstr "フィボナッチ"
 
+msgid "Fifteen official libraries work with import, older versions too, and many more published scripts run."
+msgstr "15の公式ライブラリが旧バージョンも含めてimportで使え、動く公開スクリプトも大幅に増えました。"
+
 msgid "Fill"
 msgstr "塗り"
 
@@ -3121,6 +3136,9 @@ msgstr "イード・アル＝フィトル"
 msgid "Import"
 msgstr "インポート"
 
+msgid "Import a TradingView export, a CSV or a plain list of tickers."
+msgstr "TradingViewのエクスポート、CSV、ティッカーの一覧をインポートできます。"
+
 msgid "Import and restart"
 msgstr "インポートして再起動"
 
@@ -3253,6 +3271,9 @@ msgstr "コード{n}で終了しました。"
 
 msgid "Italic"
 msgstr "斜体"
+
+msgid "Its cursor draws on your chart, runs the Screener and Strategy Lab, and types scripts into the editor. Turn it off in Settings → General."
+msgstr "カーソルがチャートに描画し、スクリーナーとストラテジーラボを操作し、エディターにスクリプトを入力します。設定 → 一般でオフにできます。"
 
 msgid "JSON"
 msgstr ""
@@ -4809,6 +4830,9 @@ msgstr "OpenCodeはファイルの編集、コマンドの実行、ページの�
 msgid "OpenCode follows its own permission settings: by default it works without asking."
 msgstr "OpenCodeは自身の権限設定に従います。初期設定では確認せずに作業します。"
 
+msgid "OpenCode, and a page for your agents"
+msgstr "OpenCodeとエージェントのページ"
+
 msgid "Opened Order flow"
 msgstr "オーダーフローを開いた"
 
@@ -5153,6 +5177,9 @@ msgstr "フォローする市場を選択"
 
 msgid "Pick two different inputs."
 msgstr "異なる入力を2つ選んでください。"
+
+msgid "Pick where prices come from"
+msgstr "価格の取得元を選ぶ"
 
 msgid "Pick your agent"
 msgstr "エージェントを選択"
@@ -5968,6 +5995,9 @@ msgstr "土曜日"
 msgid "Save"
 msgstr "保存"
 
+msgid "Save a screen and run it again in one click, or turn its matches into a watchlist."
+msgstr "条件を保存してワンクリックで再実行したり、結果をウォッチリストにしたりできます。"
+
 msgid "Save a snapshot"
 msgstr "スナップショットを保存"
 
@@ -6068,6 +6098,9 @@ msgstr "スクリーナー"
 
 msgid "Screener settings"
 msgstr "スクリーナー設定"
+
+msgid "Screener templates"
+msgstr "スクリーナーのテンプレート"
 
 msgid "Script"
 msgstr "スクリプト"
@@ -6878,6 +6911,9 @@ msgstr "タシケント"
 msgid "Teachers' Day"
 msgstr "教師の日"
 
+msgid "Technical Ratings"
+msgstr "テクニカルレーティング"
+
 msgid "Technicals"
 msgstr "テクニカル"
 
@@ -6992,8 +7028,8 @@ msgstr "口座をリセットしました。"
 msgid "The agent knows more"
 msgstr "エージェントがもっと詳しく"
 
-msgid "The agent's cursor draws on the chart, and its code types itself into the Script Editor."
-msgstr "エージェントのカーソルがチャートに描画し、そのコードがスクリプトエディターに自動で入力されます。"
+msgid "The agent's cursor draws on the chart, works the panels and types its code into the Script Editor."
+msgstr "エージェントのカーソルがチャートに描画し、パネルを操作し、スクリプトエディターにコードを入力します。"
 
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
 msgstr "「実行」の隣の虫のボタンで、スクリプトをバーごとに進め、各バーでの全変数の値を表示します。"
@@ -7304,6 +7340,9 @@ msgstr "取引期間"
 
 msgid "Trading sessions"
 msgstr "取引セッション"
+
+msgid "TradingView's Pine libraries"
+msgstr "TradingViewのPineライブラリ"
 
 msgid "Traditional"
 msgstr "従来型"
@@ -7728,6 +7767,9 @@ msgstr "表示範囲の出来高プロファイル"
 msgid "Volume Weighted Moving Average"
 msgstr "出来高加重移動平均"
 
+msgid "Volume delta and ratings"
+msgstr "出来高デルタとレーティング"
+
 msgid "Volume leaders"
 msgstr "出来高上位"
 
@@ -7791,6 +7833,9 @@ msgstr "ワシントン誕生日"
 msgid "Watch"
 msgstr "監視対象"
 
+msgid "Watch the agent work"
+msgstr "エージェントの作業を見る"
+
 msgid "Watches the first {MAX_LIST} symbols."
 msgstr "最初の {MAX_LIST} 銘柄を監視します。"
 
@@ -7803,6 +7848,9 @@ msgstr "ウォッチリスト: {0}"
 
 msgid "Watchlists"
 msgstr "ウォッチリスト"
+
+msgid "Watchlists from a file"
+msgstr "ファイルからウォッチリスト"
 
 msgid "Weakening"
 msgstr "減速"

@@ -18,7 +18,7 @@ mod compile;
 #[allow(dead_code)]
 mod heap;
 mod lexer;
-mod libs;
+pub mod libs;
 mod natives;
 mod parser;
 mod run;
@@ -381,8 +381,9 @@ pub fn compile(src: &str, file: &str, env: Env) -> Result<Script, Error> {
 fn compile_here(src: &str, file: &str, env: Env) -> Result<Script, Error> {
     let src = src.trim_start_matches('\u{feff}');
     let lines = lexer::lines(src)?;
-    let ast = parser::Parser::new(lines).program()?;
     let version = version_of(src);
+    let ast = parser::Parser::new(lines).program()?;
+    let _repeats = args::Repeats::allow(version < 6);
     let prog = compile::compile(&ast, version, env, file)?;
     let meta = compile::meta(&prog, file);
     Ok(Script {
@@ -413,9 +414,14 @@ pub fn library_title(src: &str) -> Option<String> {
 /// `//@version=N`, 5 when missing (and for anything older, which is
 /// close enough for most v4 scripts that compile at all).
 fn version_of(src: &str) -> u8 {
-    for l in src.lines().take(30) {
-        let t = l.trim().trim_start_matches('/').trim();
-        if let Some(v) = t.strip_prefix("@version=") {
+    for l in src
+        .lines()
+        .filter(|l| l.trim_start_matches(['\u{feff}', ' ', '\t']).starts_with("//"))
+    {
+        let t = l.trim().trim_start_matches(['\u{feff}', '/']).trim();
+        // `//@version = 4` counts too.
+        let after = t.strip_prefix("@version").map(str::trim_start);
+        if let Some(v) = after.and_then(|v| v.strip_prefix('=')) {
             let digits: String = v.trim().chars().take_while(|c| c.is_ascii_digit()).collect();
             return digits.parse().unwrap_or(5);
         }

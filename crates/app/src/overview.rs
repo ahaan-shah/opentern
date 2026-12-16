@@ -7,6 +7,7 @@
 
 use crate::analysis::{self, Chart, ChartState, Item, Set};
 use crate::app::App;
+use crate::claude::cursor;
 use crate::i18n::{nt, tr, trf, trm};
 use crate::icons::ph;
 use crate::motion::{self, lerp_color, with_alpha};
@@ -913,6 +914,14 @@ impl App {
                 drawn.tiles.push((m.symbol.id.clone(), tr));
                 let c = m.change(period);
                 let f = fill(t, c, period);
+                // Opened by the agent: the tiles come in from the top left.
+                let far = (tr.min - area.min) / area.size().max(vec2(1.0, 1.0));
+                let mut p = p.clone();
+                p.multiply_opacity(cursor::part(
+                    ui,
+                    cursor::Scene::Overview,
+                    ((far.x + far.y) * 10.0) as usize,
+                ));
                 p.rect_filled(
                     tr,
                     CornerRadius::same(if tr.width().min(tr.height()) > 24.0 { 2 } else { 1 }),

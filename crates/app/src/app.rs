@@ -177,6 +177,9 @@ pub struct App {
     still_measure: bool,
     /// `agent-draw`: the agent's cursor drawing sample markup.
     still_agent: bool,
+    /// `agent-use:<screener|lab|report|indices|overview|panel>`: the agent
+    /// using that part of the app.
+    still_use: Option<String>,
     /// `agent-type`: a made-up agent writing a script, then editing it:
     /// how far it's got (bytes of the call's JSON sent, per step).
     pub(crate) still_type: Option<(usize, usize)>,
@@ -253,9 +256,11 @@ pub struct App {
     /// Settings → Drawings: after each drawing, back to the cursor (else
     /// the tool stays picked until another is, or Esc).
     pub(crate) back_to_cursor: bool,
-    /// Settings → Drawings → "Agent drawing animations": the agent's
-    /// cursor draws on the chart and types in the Script Editor.
+    /// Settings → General → "Agent animations": the agent's cursor draws
+    /// on the chart, works the panels and types in the Script Editor.
     pub(crate) agent_anim: bool,
+    /// The agent's cursor over the panels (`claude/cursor.rs`).
+    pub(crate) cursor: crate::claude::cursor::Cursor,
     /// The agent typing a script into the editor (`claude/typing.rs`).
     pub(crate) typing: crate::claude::typing::State,
     /// The open layout's drawings by symbol, as last taken from its charts
@@ -460,6 +465,7 @@ impl App {
             still_menu: None,
             still_measure: false,
             still_agent: false,
+            still_use: None,
             still_type: None,
             still_feature: None,
             still_watch_drag: None,
@@ -493,6 +499,7 @@ impl App {
             draw_styles: HashMap::new(),
             back_to_cursor: false,
             agent_anim: true,
+            cursor: Default::default(),
             typing: Default::default(),
             layout_drawings: Default::default(),
             layout_autosave: true,
@@ -1014,6 +1021,8 @@ impl App {
                 self.still_measure = true;
             } else if part == "agent-draw" {
                 self.still_agent = true;
+            } else if let Some(what) = part.strip_prefix("agent-use:") {
+                self.still_use = Some(what.to_string());
             } else if part == "agent-type" {
                 self.still_type = Some((0, 0));
             } else if part == "window" {
@@ -3435,6 +3444,12 @@ impl App {
                 self.add_study(m);
             }
         }
+        if self.chart.bars.len() > 80
+            && self.egui_ctx.input(|i| i.time) > 2.5
+            && let Some(what) = self.still_use.take()
+        {
+            self.still_agent_uses(&what);
+        }
         if self.still_measure && self.chart.bars.len() > 80 {
             self.still_measure = false;
             let n = self.chart.bars.len();
@@ -3462,6 +3477,9 @@ impl App {
         // one, or a chart's own window).
         let had = self.overlay_open();
         self.shortcuts(&ctx);
+        self.cursor.begin(&ctx);
+        // One cursor at a time: drawings wait until it's done here.
+        self.chart.agent.hold(self.cursor.playing());
         self.shell(ui);
         self.typing_last = ctx.egui_wants_keyboard_input();
         if !had && self.overlay_open() {
@@ -3475,6 +3493,8 @@ impl App {
         if here {
             self.modal(&ctx);
         }
+        let t = self.theme.current;
+        self.cursor.end(&ctx, &t, self.chart.agent.on_screen());
         // Over any dialog: a device is waiting for an answer.
         self.nearby_popup(&ctx);
         if let Some((custom, mut c)) = self.still_colors {
@@ -3515,6 +3535,43 @@ impl App {
     pub(crate) fn overlays(&mut self, ctx: &egui::Context) {
         self.modal(ctx);
         self.menus(ctx);
+    }
+
+    /// Screenshots: sample tool calls on one part of the app.
+    fn still_agent_uses(&mut self, what: &str) {
+        use serde_json::json;
+        // Every input the strategy on the chart has, a few values each.
+        let params = self
+            .lab_inputs()
+            .into_iter()
+            .map(|id| json!({"input": id}))
+            .collect::<Vec<_>>();
+        let calls = match what {
+            "screener" => vec![(
+                "screener",
+                json!({"action": "run", "universe": "US large caps", "timeframe": "1D",
+                    "scripts": [{"builtin": "rsi"}, {"builtin": "macd"}],
+                    "filters": [{"field": "rsi", "op": "above", "value": 30}, {"field": "change", "op": "above", "value": -20}]}),
+            )],
+            "lab" => vec![(
+                "strategy_lab",
+                json!({"action": "run", "mode": "optimize", "params": params, "method": "random", "trials": 60}),
+            )],
+            "walk" => vec![(
+                "strategy_lab",
+                json!({"action": "run", "mode": "walk_forward", "params": params, "method": "random", "trials": 30}),
+            )],
+            "report" => vec![("strategy_report", json!({})), ("open_panel", json!({"size": "half"}))],
+            "indices" => vec![(
+                "custom_index",
+                json!({"action": "create", "name": "Majors", "symbols": ["BTCUSDT", "ETHUSDT", "SOLUSDT"], "weighting": "equal"}),
+            )],
+            "overview" => vec![("market_overview", json!({"action": "open", "market": "us"}))],
+            _ => vec![("open_panel", json!({"tab": "seasonality", "size": "large"}))],
+        };
+        for (name, args) in calls {
+            let _ = self.claude_tool(0, "", &serde_json::Value::Null, name, &args);
+        }
     }
 
     /// Everything that isn't drawing: data, scripts, strategies, alerts

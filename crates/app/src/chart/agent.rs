@@ -5,7 +5,7 @@
 //! them back, so the agent never waits on it. A drawing still waiting its
 //! turn isn't painted; one being drawn is painted with its points so far.
 //!
-//! Settings → Drawings → "Agent drawing animations" turns it off
+//! Settings → General → "Agent animations" turns it off
 //! (`App::agent_anim`): drawings then appear at once, as before.
 
 use super::Chart;
@@ -63,6 +63,8 @@ pub struct Show {
     /// any new one in the next few seconds is its (a script's comes once
     /// it compiles).
     expect: Option<(Vec<u64>, Option<f64>)>,
+    /// The agent's cursor is at work elsewhere (`claude/cursor.rs`).
+    held: bool,
 }
 
 struct Cur {
@@ -116,6 +118,21 @@ impl Show {
         self.name = name.to_string();
         self.queue.extend(ids);
         self.idle = None;
+    }
+
+    /// Waits while the agent's cursor works the panels; one resting here
+    /// has moved there.
+    pub fn hold(&mut self, held: bool) {
+        self.held = held;
+        if held && self.cur.is_none() {
+            self.idle = None;
+            self.at = None;
+        }
+    }
+
+    /// Where the cursor was last seen.
+    pub fn on_screen(&self) -> Option<Pos2> {
+        self.trail.back().map(|(_, p)| *p)
     }
 
     /// Something to play or a cursor still on screen.
@@ -286,7 +303,7 @@ impl Show {
                 }
             }
         }
-        if chart.agent.cur.is_none() {
+        if chart.agent.cur.is_none() && !chart.agent.held {
             // The next one that's still there.
             while let Some(id) = chart.agent.queue.pop_front() {
                 let Some(d) = chart.drawings.iter().find(|d| d.id == id) else {
@@ -402,7 +419,7 @@ fn pan_for(chart: &Chart, pts: &[Anchor], plot_w: f32) -> Option<(f64, f64)> {
 
 /// The pill with the agent's name: the accent, a soft glow (a ghost in the
 /// trail is the pill alone).
-fn pill(p: &Painter, t: &Theme, tip: Pos2, name: &str, alpha: f32, glow: bool) {
+pub(crate) fn pill(p: &Painter, t: &Theme, tip: Pos2, name: &str, alpha: f32, glow: bool) {
     pill_at(p, t, tip + vec2(11.0, 15.0), name, alpha, glow);
 }
 
@@ -438,7 +455,7 @@ pub(crate) fn pill_at(p: &Painter, t: &Theme, at: Pos2, name: &str, alpha: f32, 
 }
 
 /// An arrow pointer with its tip at `tip`.
-fn pointer(p: &Painter, tip: Pos2, alpha: f32) {
+pub(crate) fn pointer(p: &Painter, tip: Pos2, alpha: f32) {
     let pts: Vec<Pos2> = [
         (0.0, 0.0),
         (0.0, 15.0),

@@ -6,6 +6,7 @@
 //! Filters keep the rows that match; clicking a row opens it on the chart.
 
 use crate::app::App;
+use crate::claude::cursor;
 use crate::dialogs::{Modal, TemplateKind};
 use crate::i18n::{msg, nt, tr, trm};
 use crate::icons::ph;
@@ -1222,7 +1223,10 @@ impl App {
                     let mut remove = None;
                     for (k, f) in self.screener.setup.filters.iter_mut().enumerate() {
                         // One filter: its controls in a soft outlined group.
-                        egui::Frame::new()
+                        let spot = cursor::Spot::ScreenFilter(k);
+                        let before = ui.opacity();
+                        ui.set_opacity(before * cursor::shown(ui, spot));
+                        let group = egui::Frame::new()
                             .stroke(egui::Stroke::new(1.0, t.border))
                             .corner_radius(10)
                             .inner_margin(egui::Margin::symmetric(4, 3))
@@ -1310,6 +1314,8 @@ impl App {
                                     }
                                 });
                             });
+                        ui.set_opacity(before);
+                        cursor::mark(ui, spot, group.response.rect);
                     }
                     if let Some(k) = remove {
                         self.screener.setup.filters.remove(k);
@@ -1429,8 +1435,13 @@ impl App {
                 .show_rows(ui, row_h, rows.len(), |ui, range| {
                     let start = range.start;
                     let mut first = None;
-                    for r in &rows[range] {
+                    for (k, r) in rows[range].iter().enumerate() {
                         let (rect, resp) = ui.allocate_exact_size(vec2(table_w, row_h), Sense::click());
+                        let nth = start + k;
+                        let alpha = cursor::part(ui, cursor::Scene::Screener, nth);
+                        let before = ui.opacity();
+                        ui.set_opacity(before * alpha);
+                        cursor::wash(ui, t, rect, cursor::part(ui, cursor::Scene::Screened, nth));
                         first.get_or_insert(rect);
                         keys.row(ui, t, r.symbol.id.clone(), rect, false);
                         ui.painter().rect_filled(
@@ -1491,6 +1502,7 @@ impl App {
                                 );
                             }
                         }
+                        ui.set_opacity(before);
                         let resp = match &r.error {
                             Some(e) => resp.on_hover_text(trm(e)),
                             None => resp,
@@ -1702,8 +1714,18 @@ impl App {
                         }
                         continue;
                     }
+                    let spot = match *p {
+                        Piece::Universe => Some(cursor::Spot::ScreenUniverse),
+                        Piece::Tf => Some(cursor::Spot::ScreenInterval),
+                        Piece::Box(k) => Some(cursor::Spot::ScreenScript(k)),
+                        Piece::Plus => None,
+                        Piece::Run => Some(cursor::Spot::ScreenRun),
+                    };
                     let rect = ui
                         .scope(|ui| {
+                            if let Some(s) = spot {
+                                ui.multiply_opacity(cursor::shown(ui, s));
+                            }
                             ui.spacing_mut().item_spacing.x = gap;
                             match *p {
                                 Piece::Universe => self.screener_universe(ui),
@@ -1738,6 +1760,9 @@ impl App {
                         })
                         .response
                         .rect;
+                    if let Some(s) = spot {
+                        cursor::mark(ui, s, rect);
+                    }
                     ui.data_mut(|d| d.insert_temp(egui::Id::new(("screen-piece", *p)), rect.width()));
                     if matches!(p, Piece::Box(_)) {
                         ui.data_mut(|d| d.insert_temp(egui::Id::new("screen-piece-h"), rect.height()));

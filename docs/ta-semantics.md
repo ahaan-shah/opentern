@@ -7,16 +7,16 @@ export confirmed it; until then each line is "as documented / as remembered".
 
 | Primitive | Warm-up | `na` handling | Notes | Verified |
 |---|---|---|---|---|
-| `math.sum(x, n)` | `na` until n values | any `na` in the window → `na` | | no |
-| `ta.sma(x, n)` | `na` until n values | any `na` in window → `na` | | no |
-| `ta.ema(x, n)` | first value = SMA of first n | `na` input → `na`, then re-seeds | alpha = 2/(n+1). **Seeding with the SMA is the biggest open question**: Pine's reference example seeds with the first value, TradingView's built-in is believed to seed with the SMA. Check first. | no |
+| `math.sum(x, n)` | `na` until n values | `na` on that bar; the window is the last n real values | | no |
+| `ta.sma(x, n)` | `na` until n values | `na` on that bar; the window is the last n real values | | no |
+| `ta.ema(x, n)` | first value = SMA of first n | `na` on that bar, then carries on from where it was | alpha = 2/(n+1). **Seeding with the SMA is the biggest open question**: Pine's reference example seeds with the first value, TradingView's built-in is believed to seed with the SMA. Check first. | no |
 | `ta.rma(x, n)` | first value = SMA of first n | as EMA | alpha = 1/n (documented SMA seed) | no |
 | `ta.wma(x, n)` | n values | `na` in window → `na` | weights n…1, newest heaviest | no |
 | `ta.vwma(x, n)` | n values | | sma(x·v)/sma(v) | no |
 | `ta.hma(x, n)` | | | wma(2·wma(x, n/2) − wma(x, n), floor(√n)); n/2 floored | no |
 | `ta.alma(x, n, off, σ)` | n values | | m = off·(n−1), s = n/σ | no |
 | `ta.linreg(x, n, off)` | n values | | least squares, x = 0 oldest; value at n−1−off | no |
-| `ta.stdev(x, n)` | n values | | population (biased); deviations within 1e-10 count as 0 | no |
+| `ta.stdev(x, n)` | n values | as SMA | population (biased); deviations within 1e-10 count as 0 | no |
 | `ta.dev(x, n)` | n values | | mean absolute deviation from the SMA | no |
 | `ta.highest/lowest(x, n)` | `na` until n values | `na` values skipped | ties: the newest wins (matters for `…bars`) | no |
 | `ta.change(x, n)` | n bars | | x − x[n] | no |

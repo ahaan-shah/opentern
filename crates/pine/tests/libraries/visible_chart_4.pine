@@ -1,0 +1,54 @@
+//@version=6
+indicator("VisibleChart", overlay = true)
+import PineCoders/VisibleChart/4 as vc
+check(string what, float a, float b, float tol = 1e-9) =>
+    if na(a) != na(b) or (not na(a) and math.abs(a - b) > tol * math.max(1.0, math.abs(b)))
+        runtime.error(str.format("{0} on bar {1}: {2} instead of {3}", what, bar_index, str.tostring(a, "#.############"), str.tostring(b, "#.############")))
+same(string what, string a, string b) =>
+    if a != b
+        runtime.error(what + " on bar " + str.tostring(bar_index) + ": \"" + a + "\" instead of \"" + b + "\"")
+yes(string what, bool ok) =>
+    if not ok
+        runtime.error(what + " on bar " + str.tostring(bar_index))
+bool seen = time >= chart.left_visible_bar_time and time <= chart.right_visible_bar_time
+yes("barIsVisible", vc.barIsVisible() == seen)
+var float hi = na
+var float lo = na
+var int at = na
+var int first = na
+var int n = 0
+var float vol = 0.0
+var float sum = 0.0
+var array<float> closes = array.new<float>()
+if seen
+    if na(hi) or high >= hi
+        hi := high
+        at := bar_index
+    lo := na(lo) ? low : math.min(lo, low)
+    first := na(first) ? bar_index : first
+    n += 1
+    vol += volume
+    sum += close
+    closes.push(close)
+check("high", vc.high(), hi)
+check("low", vc.low(), lo)
+check("highBarIndex", vc.highBarIndex(), at)
+check("bars", vc.bars(), n)
+check("volume", vc.volume(), vol)
+check("leftBarIndex", vc.leftBarIndex(), first)
+check("close", vc.close(), n == 0 ? na : closes.last())
+[o, h, l, c, v] = vc.ohlcv()
+check("ohlcv", h, hi)
+check("chartYPct", vc.chartYPct(50), (hi + lo) / 2)
+check("avg", vc.avg(), n == 0 ? na : sum / n)
+check("median", vc.median(), n == 0 ? na : closes.median())
+check("lowBarTime", nz(vc.lowBarTime()) > 0 ? 1 : 0, n > 0 ? 1 : 0)
+check("highBarTime", vc.highBarTime(), n > 0 ? time[bar_index - at] : na)
+vc.vVwap()
+vc.open()
+vc.rightBarIndex()
+vc.isLastVisibleBar()
+vc.chartXTimePct(10)
+vc.chartXIndexPct(10)
+yes("at most three", vc.whenVisible(close, close > open, 3).size() <= 3)
+plot(vc.high())

@@ -1,0 +1,8 @@
+//@version=6
+strategy("Exits 5", initial_capital = 10000)
+import TradingView/Strategy/5 as s
+if bar_index % 12 == 0
+    strategy.entry("L", strategy.long)
+s.exitPercent("Exit", 1.0, 2.0)
+plot(strategy.equity)
+plot(strategy.closedtrades)

@@ -26,6 +26,7 @@
 
 use crate::analysis::{self, Chart, ChartState, Item, Set};
 use crate::app::App;
+use crate::claude::cursor;
 use crate::dialogs::{Done, Modal, frame};
 use crate::i18n::{msg, nt, tr, trf, trm};
 use crate::icons::ph;
@@ -2242,6 +2243,10 @@ impl App {
                     let on =
                         !self.indices.compare && !self.indices.map && self.indices.open.as_deref() == Some(&d.ticker);
                     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 56.0), Sense::click());
+                    let spot = cursor::Spot::index(&d.ticker);
+                    cursor::mark(ui, spot, r);
+                    let before = ui.opacity();
+                    ui.set_opacity(before * cursor::shown(ui, spot));
                     card(ui, t, r, on, crate::motion::hover(&resp));
                     keys.row(ui, t, d.ticker.clone(), r, on);
                     let now = self.index_now(d);
@@ -2279,6 +2284,7 @@ impl App {
                             );
                         }
                     }
+                    ui.set_opacity(before);
                     if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                         pick = Some(d.clone());
                     }
@@ -2924,13 +2930,17 @@ fn kpi_strip(ui: &mut Ui, t: &Theme, values: &HashMap<Metric, f64>) {
     let fits = |n: f32| (avail - gap * (n - 1.0)) / n >= widest + 26.0;
     let per_row = [14.0, 7.0, 5.0].into_iter().find(|n| fits(*n)).unwrap_or(3.0);
     let tile_w = ((avail - gap * (per_row - 1.0)) / per_row).floor();
+    let mut nth = 0;
     for row in Metric::ALL.chunks(per_row as usize) {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = gap;
             for m in row {
                 let v = values.get(m).copied().unwrap_or(f64::NAN);
                 let (r, resp) = ui.allocate_exact_size(vec2(tile_w, 58.0), Sense::hover());
-                let p = ui.painter();
+                let mut p = ui.painter().clone();
+                p.multiply_opacity(cursor::part(ui, cursor::Scene::Index, nth));
+                nth += 1;
+                let p = &p;
                 p.rect(
                     r,
                     10,
@@ -3178,7 +3188,9 @@ fn metric_table(
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
-                for (row, pin) in all {
+                for (nth, (row, pin)) in all.into_iter().enumerate() {
+                    let before = ui.opacity();
+                    ui.set_opacity(before * cursor::part(ui, cursor::Scene::Index, nth));
                     let sense = if row.click.is_some() {
                         Sense::click()
                     } else {
@@ -3370,6 +3382,7 @@ fn metric_table(
                         Some(tip) => resp.on_hover_text(tip),
                         None => resp,
                     };
+                    ui.set_opacity(before);
                     if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                         click = row.click.clone();
                     }
@@ -3791,7 +3804,10 @@ fn treemap(
     let p = ui.painter_at(area);
     let hover = resp.hover_pos();
     let mut click = None;
-    for ((row, wgt), r) in items.iter().zip(rects) {
+    let whole = p;
+    for (nth, ((row, wgt), r)) in items.iter().zip(rects).enumerate() {
+        let mut p = whole.clone();
+        p.multiply_opacity(cursor::part(ui, cursor::Scene::Index, nth));
         let r = r.shrink(2.0);
         let v = row.get(metric);
         let fill = match metric.score(v, &all) {

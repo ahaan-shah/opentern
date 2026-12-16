@@ -33,6 +33,61 @@ pub struct Notes {
 /// changed and why it helps, not how it works.
 pub const RELEASES: &[Notes] = &[
     Notes {
+        version: "0.3.25",
+        items: &[
+            Item {
+                icon: ph::CURSOR_CLICK,
+                title: nt!("Watch the agent work"),
+                body: nt!(
+                    "Its cursor draws on your chart, runs the Screener and Strategy Lab, and types scripts into the editor. Turn it off in Settings → General."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::BOOKS,
+                title: nt!("TradingView's Pine libraries"),
+                body: nt!(
+                    "Fifteen official libraries work with import, older versions too, and many more published scripts run."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::CHART_BAR,
+                title: nt!("Volume delta and ratings"),
+                body: nt!(
+                    "Cumulative Volume Delta and Technical Ratings are in Indicators, worked out with TradingView's own code."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::ROBOT,
+                title: nt!("OpenCode, and a page for your agents"),
+                body: nt!(
+                    "Chat with OpenCode beside the chart, local models included. Add and manage agents in Settings → Agents."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::DATABASE,
+                title: nt!("Pick where prices come from"),
+                body: nt!("Choose a source for US stocks, Indian stocks and forex in Settings → Data providers."),
+                image: None,
+            },
+            Item {
+                icon: ph::DOWNLOAD_SIMPLE,
+                title: nt!("Watchlists from a file"),
+                body: nt!("Import a TradingView export, a CSV or a plain list of tickers."),
+                image: None,
+            },
+            Item {
+                icon: ph::FUNNEL,
+                title: nt!("Screener templates"),
+                body: nt!("Save a screen and run it again in one click, or turn its matches into a watchlist."),
+                image: None,
+            },
+        ],
+    },
+    Notes {
         version: "0.3.24",
         items: &[
             Item {

@@ -284,6 +284,9 @@ pub(crate) struct G {
     pub loaded: usize,
     /// The chart's bars start at the symbol's first (`Ctx::whole_history`).
     pub whole_history: bool,
+    /// The first bar's time, and the bars in view (`Ctx::visible`).
+    pub first_time: i64,
+    pub visible: Option<(i64, i64)>,
     pub forming: bool,
     pub new_session: bool,
     pub tf: Timeframe,
@@ -349,6 +352,8 @@ impl G {
             count: 0,
             loaded: 0,
             whole_history: false,
+            first_time: 0,
+            visible: None,
             forming: false,
             new_session: false,
             tf: Timeframe::new(1, Unit::Day),
@@ -1041,6 +1046,8 @@ impl X<'_> {
             child.touched[k] = bar;
         }
         let saved_line = self.g.line;
+        // A library's function runs by its own version's rules.
+        let version = std::mem::replace(&mut self.g.version, func.version);
         let r = {
             let globals: &Frame = match root {
                 Some(r) => r,
@@ -1049,6 +1056,7 @@ impl X<'_> {
             self.exec(&func.body, &mut child, Some(globals))
         };
         f.calls[site as usize] = Some(child);
+        self.g.version = version;
         self.g.line = saved_line;
         match r {
             Ok(v) => Ok(v),
@@ -1636,6 +1644,7 @@ impl PineStudy {
         g.ntypes = prog.types.len();
         g.keep_all = prog.requests;
         g.heap.limits = prog.limits;
+        g.logs = prog.notes.clone();
         if prog.kind == crate::Kind::Strategy {
             g.broker = Some(Broker::new(Props::from_json(
                 &prog.props,
@@ -1724,6 +1733,12 @@ impl PineStudy {
         &self.g.wanted
     }
 
+    /// Whether the script asks which bars are in view, so it has to run
+    /// again when those change.
+    pub fn reads_view(&self) -> bool {
+        self.prog.reads_view
+    }
+
     /// The feeds (symbol as written, timeframe) the requests read. A feed
     /// that changes only needs the charts whose scripts read it re-run.
     pub fn read_feeds(&self) -> &[(String, Timeframe)] {
@@ -1791,6 +1806,7 @@ impl PineStudy {
                 links: &[],
                 real: None,
                 whole_history: false,
+                visible: None,
             };
             o.values.fill(f64::NAN);
             o.colors.fill(0);
@@ -2132,6 +2148,10 @@ impl Study for PineStudy {
         g.last_time = c.last_time;
         g.loaded = c.loaded;
         g.whole_history = c.whole_history;
+        g.visible = c.visible;
+        if c.index == 0 {
+            g.first_time = c.bar.time;
+        }
         g.count = c.count;
         g.forming = c.forming;
         g.tf = c.tf;

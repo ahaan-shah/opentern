@@ -423,8 +423,8 @@ msgstr "相对 {0}"
 msgid "Agent"
 msgstr "代理"
 
-msgid "Agent drawing animations"
-msgstr "代理绘图动画"
+msgid "Agent animations"
+msgstr "代理动画"
 
 msgid "Agent panel"
 msgstr "代理面板"
@@ -1331,6 +1331,9 @@ msgstr "图表、脚本和回测，全在你自己的电脑上。"
 msgid "Chat id"
 msgstr "聊天 ID"
 
+msgid "Chat with OpenCode beside the chart, local models included. Add and manage agents in Settings → Agents."
+msgstr "在图表旁与 OpenCode 聊天，也支持本地模型。在设置 → 代理中添加和管理代理。"
+
 msgid "Chatham Islands"
 msgstr "查塔姆群岛"
 
@@ -1395,6 +1398,9 @@ msgstr "选择脚本文件夹"
 
 msgid "Choose a snapshots folder"
 msgstr "选择快照文件夹"
+
+msgid "Choose a source for US stocks, Indian stocks and forex in Settings → Data providers."
+msgstr "在设置 → 数据提供商中为美股、印度股票和外汇选择来源。"
 
 msgid "Choose file"
 msgstr "选择文件"
@@ -1927,6 +1933,12 @@ msgstr "文化日"
 
 msgid "Cum. profit"
 msgstr "累计盈亏"
+
+msgid "Cumulative Volume Delta"
+msgstr "累积成交量差"
+
+msgid "Cumulative Volume Delta and Technical Ratings are in Indicators, worked out with TradingView's own code."
+msgstr "指标中新增累积成交量差和技术评级，使用 TradingView 自己的代码计算。"
 
 msgid "Currency"
 msgstr "货币"
@@ -2637,6 +2649,9 @@ msgstr "斐波那契时间周期"
 msgid "Fibonacci"
 msgstr "斐波那契"
 
+msgid "Fifteen official libraries work with import, older versions too, and many more published scripts run."
+msgstr "十五个官方库可直接用 import，旧版本也行，能运行的已发布脚本也多了许多。"
+
 msgid "Fill"
 msgstr "填充"
 
@@ -3121,6 +3136,9 @@ msgstr "开斋节"
 msgid "Import"
 msgstr "导入"
 
+msgid "Import a TradingView export, a CSV or a plain list of tickers."
+msgstr "导入 TradingView 导出文件、CSV 或普通代码列表。"
+
 msgid "Import and restart"
 msgstr "导入并重启"
 
@@ -3253,6 +3271,9 @@ msgstr "以代码 {n} 结束。"
 
 msgid "Italic"
 msgstr "斜体"
+
+msgid "Its cursor draws on your chart, runs the Screener and Strategy Lab, and types scripts into the editor. Turn it off in Settings → General."
+msgstr "代理的光标会在图表上绘图、操作筛选器和策略实验室，并在编辑器中输入脚本。可在设置 → 常规中关闭。"
 
 msgid "JSON"
 msgstr ""
@@ -4809,6 +4830,9 @@ msgstr "OpenCode 在编辑文件、运行命令或获取网页前会先询问。
 msgid "OpenCode follows its own permission settings: by default it works without asking."
 msgstr "OpenCode 遵循它自己的权限设置：默认情况下它不询问就会执行。"
 
+msgid "OpenCode, and a page for your agents"
+msgstr "OpenCode 与代理页面"
+
 msgid "Opened Order flow"
 msgstr "已打开订单流"
 
@@ -5153,6 +5177,9 @@ msgstr "选择要关注的市场"
 
 msgid "Pick two different inputs."
 msgstr "请选择两个不同的参数。"
+
+msgid "Pick where prices come from"
+msgstr "选择价格来源"
 
 msgid "Pick your agent"
 msgstr "选择你的代理"
@@ -5968,6 +5995,9 @@ msgstr "星期六"
 msgid "Save"
 msgstr "保存"
 
+msgid "Save a screen and run it again in one click, or turn its matches into a watchlist."
+msgstr "保存筛选条件，一键再次运行，或将结果变成自选列表。"
+
 msgid "Save a snapshot"
 msgstr "保存快照"
 
@@ -6068,6 +6098,9 @@ msgstr "筛选器"
 
 msgid "Screener settings"
 msgstr "筛选器设置"
+
+msgid "Screener templates"
+msgstr "筛选器模板"
 
 msgid "Script"
 msgstr "脚本"
@@ -6878,6 +6911,9 @@ msgstr "塔什干"
 msgid "Teachers' Day"
 msgstr "教师节"
 
+msgid "Technical Ratings"
+msgstr "技术评级"
+
 msgid "Technicals"
 msgstr "技术面"
 
@@ -6992,8 +7028,8 @@ msgstr "账户已重置。"
 msgid "The agent knows more"
 msgstr "智能体知道得更多"
 
-msgid "The agent's cursor draws on the chart, and its code types itself into the Script Editor."
-msgstr "代理的光标在图表上绘图，其代码会自动输入到脚本编辑器中。"
+msgid "The agent's cursor draws on the chart, works the panels and types its code into the Script Editor."
+msgstr "代理的光标在图表上绘图、操作面板，并在脚本编辑器中输入代码。"
 
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
 msgstr "“运行”旁边的虫子按钮让脚本逐根 K 线执行，并显示每根 K 线上每个变量的值。"
@@ -7304,6 +7340,9 @@ msgstr "交易区间"
 
 msgid "Trading sessions"
 msgstr "交易时段"
+
+msgid "TradingView's Pine libraries"
+msgstr "TradingView 的 Pine 库"
 
 msgid "Traditional"
 msgstr "传统"
@@ -7728,6 +7767,9 @@ msgstr "可见范围成交量分布"
 msgid "Volume Weighted Moving Average"
 msgstr "成交量加权移动平均线"
 
+msgid "Volume delta and ratings"
+msgstr "成交量差与评级"
+
 msgid "Volume leaders"
 msgstr "成交量榜"
 
@@ -7791,6 +7833,9 @@ msgstr "华盛顿诞辰"
 msgid "Watch"
 msgstr "监视"
 
+msgid "Watch the agent work"
+msgstr "观看代理工作"
+
 msgid "Watches the first {MAX_LIST} symbols."
 msgstr "监视前 {MAX_LIST} 个品种。"
 
@@ -7803,6 +7848,9 @@ msgstr "自选：{0}"
 
 msgid "Watchlists"
 msgstr "自选列表"
+
+msgid "Watchlists from a file"
+msgstr "从文件导入自选"
 
 msgid "Weakening"
 msgstr "转弱"

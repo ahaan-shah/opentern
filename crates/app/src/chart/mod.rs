@@ -191,6 +191,20 @@ impl StudyView {
             .contains(target)
     }
 
+    /// The plot whose colour a value is written in, and whether its value gets
+    /// a tag on the scale: candles are four plots (open, high, low, close) in
+    /// the first one's colours, with one tag, the close's.
+    pub fn plot_tint(&self, plot: usize) -> (usize, bool) {
+        use opentern_series::study::PlotStyle;
+        let first = (plot.saturating_sub(3)..=plot)
+            .rev()
+            .find(|&p| matches!(self.inst.plot_spec(p).style, PlotStyle::Candle | PlotStyle::OhlcBar));
+        match first {
+            Some(p) if p == plot || self.inst.plot_spec(plot).style == PlotStyle::Hidden => (p, plot == p + 3),
+            _ => (plot, true),
+        }
+    }
+
     pub fn plot_source(&self, plot: usize, screen: usize, len: usize) -> Option<usize> {
         let inputs = &self.inst.inputs;
         let src = (screen as i64).checked_sub(self.inst.plot_offset(plot))?;
@@ -258,6 +272,19 @@ impl Default for View {
     fn default() -> Self {
         View { bar_w: 8.0, right: 0.0 }
     }
+}
+
+/// How long the bars in view stay put before the scripts that look at them
+/// run again.
+pub const VIEW_RESTS: std::time::Duration = std::time::Duration::from_millis(200);
+
+/// The bars in view: the first and last one's times (`i64::MAX` = newest).
+#[derive(Default)]
+struct InView {
+    now: Option<(i64, i64)>,
+    since: Option<std::time::Instant>,
+    /// What the scripts last ran with.
+    ran: Option<(i64, i64)>,
 }
 
 pub struct Chart {
@@ -355,6 +382,7 @@ pub struct Chart {
     /// lent to each study run (`Instance::set_real`): a strategy with
     /// `fill_orders_on_standard_ohlc` fills on them. None on other charts.
     real: Option<std::sync::Arc<Vec<Bar>>>,
+    in_view: InView,
     /// The box size (Renko, Kagi, Point & figure) the bars were built with.
     pub brick: f64,
     /// The chart type's transform key the bars were built with.
@@ -618,6 +646,7 @@ impl Chart {
             ext: false,
             raw: Vec::new(),
             real: None,
+            in_view: InView::default(),
             brick: 0.0,
             built_for: String::new(),
             compares: Vec::new(),
@@ -1169,6 +1198,7 @@ impl Chart {
                     tf: self.tf,
                     last_forming,
                     whole_history: self.complete,
+                    visible: self.in_view.ran,
                 };
                 if let Some(job) = jobs::Job::start(uid, work) {
                     self.jobs.push(job);
@@ -1190,6 +1220,7 @@ impl Chart {
         s.inst.set_links(links);
         s.inst.set_real(self.real.clone());
         s.inst.set_whole_history(self.complete);
+        s.inst.set_visible(self.in_view.ran);
         if full {
             s.inst.recompute_with_last(bars, sess, tf, last_forming);
         } else {
@@ -1924,11 +1955,63 @@ impl Chart {
         self.settle();
     }
 
+    /// The bars drawn this frame, first to last. Returns whether a script
+    /// that only looks at those has to run again once they stay put.
+    pub fn saw_bars(&mut self, first: usize, last: usize) -> bool {
+        let (Some(a), Some(b)) = (self.bars.get(first), self.bars.get(last)) else {
+            return false;
+        };
+        // With the newest bar in view, the next one will be too.
+        let right = if last + 1 == self.bars.len() { i64::MAX } else { b.time };
+        let now = Some((a.time, right));
+        if self.in_view.now != now {
+            self.in_view.now = now;
+            self.in_view.since = Some(std::time::Instant::now());
+        }
+        self.in_view.ran != now && !self.view_readers().is_empty()
+    }
+
+    /// The scripts that look at the bars in view (`chart.left_visible_bar_time`).
+    fn view_readers(&self) -> Vec<u64> {
+        self.studies
+            .iter()
+            .filter(|s| {
+                s.inst
+                    .latest_state()
+                    .and_then(|a| a.downcast_ref::<opentern_pine::PineStudy>())
+                    .is_some_and(|p| p.reads_view())
+            })
+            .map(|s| s.uid)
+            .collect()
+    }
+
+    /// Runs those scripts again after a scroll or zoom.
+    fn rerun_view_readers(&mut self) {
+        if self.in_view.ran == self.in_view.now || self.in_view.since.is_none_or(|t| t.elapsed() < VIEW_RESTS) {
+            return;
+        }
+        self.in_view.ran = self.in_view.now;
+        let mut due = Vec::new();
+        for uid in self.view_readers() {
+            due.push(uid);
+            due.extend(self.readers_of(uid));
+        }
+        for i in self.study_order() {
+            if due.contains(&self.studies[i].uid) {
+                self.run_study(i, true);
+            }
+        }
+        if !due.is_empty() {
+            self.touch();
+        }
+    }
+
     /// Steps the studies over the ticks that came since they last were.
     pub fn settle(&mut self) {
         if std::mem::take(&mut self.rebuild_due) {
             self.rebuild_with(true);
         }
+        self.rerun_view_readers();
         if std::mem::take(&mut self.studies_due) {
             for i in self.study_order() {
                 self.run_study(i, false);

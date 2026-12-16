@@ -128,11 +128,23 @@ impl Walk<'_> {
                 self.block(body);
                 self.locals.pop();
             }
-            Stmt::ForIn { over, body, .. } => {
+            Stmt::ForIn {
+                idx, var, over, body, ..
+            } => {
                 self.expr(over);
                 // Its items may be changed through the loop's variable.
-                self.changed(over);
+                let mut items = Walk {
+                    fns: self.fns,
+                    u: Use::default(),
+                    locals: Vec::new(),
+                };
+                items.block(body);
+                if items.u.writes_all.contains(var) {
+                    self.changed(over);
+                }
+                self.locals.push(idx.iter().chain([var]).cloned().collect());
                 self.block(body);
+                self.locals.pop();
             }
             Stmt::While { cond, body, .. } => {
                 self.expr(cond);

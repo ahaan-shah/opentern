@@ -3,6 +3,16 @@
 Ideas the maintainer wants kept but not built yet. Don't start one without
 their go; when one is built, move its notes into the right `docs/notes/` file and delete it here.
 
+## More bundled Pine libraries (a reminder for every few versions)
+The maintainer wants the set to keep growing: add MPL-2.0 (or freer) Pine libraries
+that are big and super useful. Fifteen official ones are in since 0.3.25
+(`docs/notes/scripts.md` → Bundled libraries has how to add one; the table is in
+`docs/indicators.md`).
+- Look for new versions of the ones we have (`ta` above all) and new ones from
+  TradingView and PineCoders first. Community ones only if the maintainer says so.
+- Check the licence in the file's own header; ship it unchanged with its tests.
+- Waiting on data: `TradingView/LibraryCOT` (CFTC reports), `TradingView/Request`.
+
 ## Strategies: bar magnifier and every-tick recalculation (Nov 2026)
 Waiting on outside pull requests for issues #5 (`calc_on_order_fills`) and #6
 (Strategy Report Overview chart); the maintainer reviews them first. These two

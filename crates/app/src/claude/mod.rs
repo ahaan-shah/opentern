@@ -14,6 +14,7 @@ pub mod attach;
 pub mod auth;
 pub mod codex;
 pub mod control;
+pub mod cursor;
 pub mod effort;
 pub mod flow;
 pub mod mark;

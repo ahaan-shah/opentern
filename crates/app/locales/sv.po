@@ -423,8 +423,8 @@ msgstr "Mot {0}"
 msgid "Agent"
 msgstr "Agent"
 
-msgid "Agent drawing animations"
-msgstr "Agentens ritanimationer"
+msgid "Agent animations"
+msgstr "Agentens animationer"
 
 msgid "Agent panel"
 msgstr "Agentpanel"
@@ -1331,6 +1331,9 @@ msgstr "Diagram, skript och backtester. Allt på din egen dator."
 msgid "Chat id"
 msgstr "Chatt-id"
 
+msgid "Chat with OpenCode beside the chart, local models included. Add and manage agents in Settings → Agents."
+msgstr "Chatta med OpenCode bredvid diagrammet, även med lokala modeller. Lägg till och hantera agenter i Inställningar → Agenter."
+
 msgid "Chatham Islands"
 msgstr "Chathamöarna"
 
@@ -1395,6 +1398,9 @@ msgstr "Välj en skriptmapp"
 
 msgid "Choose a snapshots folder"
 msgstr "Välj en mapp för ögonblicksbilder"
+
+msgid "Choose a source for US stocks, Indian stocks and forex in Settings → Data providers."
+msgstr "Välj en källa för amerikanska aktier, indiska aktier och valutor i Inställningar → Dataleverantörer."
 
 msgid "Choose file"
 msgstr "Välj fil"
@@ -1927,6 +1933,12 @@ msgstr "Kulturdagen"
 
 msgid "Cum. profit"
 msgstr "Ack. vinst"
+
+msgid "Cumulative Volume Delta"
+msgstr "Kumulativt volymdelta"
+
+msgid "Cumulative Volume Delta and Technical Ratings are in Indicators, worked out with TradingView's own code."
+msgstr "Kumulativt volymdelta och Tekniska betyg finns i Indikatorer, beräknade med TradingViews egen kod."
 
 msgid "Currency"
 msgstr "Valuta"
@@ -2637,6 +2649,9 @@ msgstr "Fib-tidszoner"
 msgid "Fibonacci"
 msgstr "Fibonacci"
 
+msgid "Fifteen official libraries work with import, older versions too, and many more published scripts run."
+msgstr "Femton officiella bibliotek fungerar med import, även äldre versioner, och många fler publicerade skript går att köra."
+
 msgid "Fill"
 msgstr "Fyllning"
 
@@ -3121,6 +3136,9 @@ msgstr "Id al-fitr"
 msgid "Import"
 msgstr "Importera"
 
+msgid "Import a TradingView export, a CSV or a plain list of tickers."
+msgstr "Importera en TradingView-export, en CSV eller en enkel lista med tickers."
+
 msgid "Import and restart"
 msgstr "Importera och starta om"
 
@@ -3253,6 +3271,9 @@ msgstr "Det slutade med kod {n}."
 
 msgid "Italic"
 msgstr "Kursiv"
+
+msgid "Its cursor draws on your chart, runs the Screener and Strategy Lab, and types scripts into the editor. Turn it off in Settings → General."
+msgstr "Markören ritar på ditt diagram, använder Aktiefilter och Strategilabb och skriver skript i redigeraren. Stäng av i Inställningar → Allmänt."
 
 msgid "JSON"
 msgstr ""
@@ -4809,6 +4830,9 @@ msgstr "OpenCode frågar innan det redigerar filer, kör kommandon eller hämtar
 msgid "OpenCode follows its own permission settings: by default it works without asking."
 msgstr "OpenCode följer sina egna behörighetsinställningar: som standard arbetar det utan att fråga."
 
+msgid "OpenCode, and a page for your agents"
+msgstr "OpenCode, och en sida för dina agenter"
+
 msgid "Opened Order flow"
 msgstr "Öppnade orderflöde"
 
@@ -5153,6 +5177,9 @@ msgstr "Välj marknaderna du följer"
 
 msgid "Pick two different inputs."
 msgstr "Välj två olika indata."
+
+msgid "Pick where prices come from"
+msgstr "Välj var priserna kommer ifrån"
 
 msgid "Pick your agent"
 msgstr "Välj din agent"
@@ -5968,6 +5995,9 @@ msgstr "lördag"
 msgid "Save"
 msgstr "Spara"
 
+msgid "Save a screen and run it again in one click, or turn its matches into a watchlist."
+msgstr "Spara ett filter och kör det igen med ett klick, eller gör en bevakningslista av träffarna."
+
 msgid "Save a snapshot"
 msgstr "Spara en ögonblicksbild"
 
@@ -6068,6 +6098,9 @@ msgstr "Aktiefilter"
 
 msgid "Screener settings"
 msgstr "Filterinställningar"
+
+msgid "Screener templates"
+msgstr "Filtermallar"
 
 msgid "Script"
 msgstr "Skript"
@@ -6878,6 +6911,9 @@ msgstr "Tasjkent"
 msgid "Teachers' Day"
 msgstr "Lärarnas dag"
 
+msgid "Technical Ratings"
+msgstr "Tekniska betyg"
+
 msgid "Technicals"
 msgstr "Teknisk analys"
 
@@ -6992,8 +7028,8 @@ msgstr "Kontot återställdes."
 msgid "The agent knows more"
 msgstr "Agenten vet mer"
 
-msgid "The agent's cursor draws on the chart, and its code types itself into the Script Editor."
-msgstr "Agentens markör ritar på diagrammet, och dess kod skriver sig själv i Skriptredigeraren."
+msgid "The agent's cursor draws on the chart, works the panels and types its code into the Script Editor."
+msgstr "Agentens markör ritar på diagrammet, använder panelerna och skriver sin kod i Skriptredigeraren."
 
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
 msgstr "Insektsknappen bredvid Kör stegar ditt skript genom staplarna och visar varje variabels värde på var och en."
@@ -7304,6 +7340,9 @@ msgstr "Handelsperiod"
 
 msgid "Trading sessions"
 msgstr "Handelssessioner"
+
+msgid "TradingView's Pine libraries"
+msgstr "TradingViews Pine-bibliotek"
 
 msgid "Traditional"
 msgstr "Traditionell"
@@ -7728,6 +7767,9 @@ msgstr "Volymprofil för synligt intervall"
 msgid "Volume Weighted Moving Average"
 msgstr "Volymviktat glidande medelvärde"
 
+msgid "Volume delta and ratings"
+msgstr "Volymdelta och betyg"
+
 msgid "Volume leaders"
 msgstr "Volymledare"
 
@@ -7791,6 +7833,9 @@ msgstr "Washingtons födelsedag"
 msgid "Watch"
 msgstr "Bevaka"
 
+msgid "Watch the agent work"
+msgstr "Se agenten arbeta"
+
 msgid "Watches the first {MAX_LIST} symbols."
 msgstr "Bevakar de första {MAX_LIST} symbolerna."
 
@@ -7803,6 +7848,9 @@ msgstr "Bevakningslista: {0}"
 
 msgid "Watchlists"
 msgstr "Bevakningslistor"
+
+msgid "Watchlists from a file"
+msgstr "Bevakningslistor från en fil"
 
 msgid "Weakening"
 msgstr "Försvagas"

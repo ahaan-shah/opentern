@@ -1,0 +1,190 @@
+// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © PineCoders
+
+// @version=6
+library("Strings", true)
+
+// Strings Library
+// v2, 2025.03.27
+
+// This code was written using the recommendations from the Pine Script® User Manual's Style guide:
+//    https://www.tradingview.com/pine-script-docs/writing/style-guide/
+
+
+
+//#region ———————————————————— Library functions
+
+
+// @function            Constructs a regex "string" for use as part of the `regex` argument of `str.match()`. The 
+//                      resulting pattern matches all characters in the `source` value literally, including special 
+//                      characters and escape sequences. 
+// @param source        (series string) The "string" for which to build the literal match pattern.
+// @returns             (string) A "string" that literally matches the `source` when used in the `regex` argument 
+///                     of `str.match()`.
+makeQuotePattern(series string source) =>
+    var string result = ""
+    var string srcVal = ""
+    if srcVal != source
+        result := switch
+            source == ""                => source
+            source == "\\E"             => "\\\\\\x45"
+            str.endswith(source, "\\E") => "\\Q" + str.match(
+                 str.replace_all(source, "\\E", "\\E\\\\\\x45\\Q"), "(?s).*(?=\\\\Q)"
+             )
+            str.contains(source, "\\E") => "\\Q" + str.replace_all(source, "\\E", "\\E\\\\\\x45\\Q") + "\\E"
+            =>                             "\\Q" + source + "\\E"
+        srcVal := source
+    result
+
+
+// @function            (Overload 1 of 2) Retrieves the substring containing all characters to the left of the nth
+//                      occurrence of a specified `separator` in the `source` value. 
+// @param source        (simple string) The "string" containing the character sequence to search.
+// @param separator     (simple string) A "string" representing the separator to locate in the `source` sequence. 
+// @param occurrence    (simple int) Optional. The occurrence number of the `separator` substring, where 0 means 
+//                      the first occurrence. The default is 0.
+// @returns             (string) A "string" containing the substring from the beginning of the `source` to the 
+//                      specified `occurrence` of the `separator`. If the `source` does not contain n occurrences 
+//                      of the `separator`, the result is an empty "string".  
+export leftOf(simple string source, simple string separator, simple int occurrence = 0) =>
+    var string regex = str.format(
+         "(?s)\\A(?:.*?{0}.*?)'{'{1}'}'.*?(?={0})", makeQuotePattern(separator), occurrence
+     )  
+    var string result = str.match(source, regex)
+
+
+// @function            (Overload 2 of 2) Retrieves the substring containing all characters to the left of the nth
+//                      occurrence of a specified `separator` in the `source` series. 
+// @param source        (series string) The "string" containing the character sequence to search.
+// @param separator     (series string) A "string" representing the separator to locate in the `source` sequence. 
+// @param occurrence    (series int) Optional. The occurrence number of the `separator` substring, where 0 means 
+//                      the first occurrence. The default is 0.
+// @returns             (string) A "string" containing the substring from the beginning of the `source` to the 
+//                      specified `occurrence` of the `separator`. If the `source` does not contain n occurrences 
+//                      of the `separator`, the result is an empty "string".  
+export leftOf(series string source, series string separator, series int occurrence = 0) =>
+    var string result = ""
+    var string regex  = ""
+    var string srcVal = ""
+    var string sepVal = ""
+    bool srcChanged = srcVal != source
+    bool sepChanged = sepVal != separator
+    if sepChanged
+        regex := str.format(
+             "(?s)\\A(?:.*?{0}.*?)'{'{1}'}'.*?(?={0})", makeQuotePattern(separator), occurrence
+         )
+        sepVal := separator
+    if srcChanged or sepChanged
+        result := str.match(source, regex)
+        srcVal := source
+    result
+
+
+// @function            (Overload 1 of 2) Retrieves the substring containing all characters to the right of the nth
+//                      occurrence of a specified `separator` in the `source` value. 
+// @param source        (simple string) The "string" containing the character sequence to search.
+// @param separator     (simple string) A "string" representing the separator to locate in the `source` sequence. 
+// @param occurrence    (simple int) Optional. The occurrence number of the `separator` substring, where 0 means 
+//                      the first occurrence. The default is 0.
+// @returns             (string) A "string" containing the substring from the end of the specified `occurrence` of 
+//                      the `separator` to the end of the `source`. If the `source` does not contain n occurrences 
+//                      of the `separator`, the result is an empty "string".  
+export rightOf(simple string source, simple string separator, simple int occurrence = 0) =>
+    var string regex = str.format(
+         "(?s)\\A(?:.*?{0}.*?)'{'{1}'}'.*?{0}", makeQuotePattern(separator), occurrence
+     )  
+    var string left = str.match(source, regex)
+    var string result = left == "" ? "" : str.replace(source, left, "")
+
+
+// @function            (Overload 2 of 2) Retrieves the substring containing all characters to the right of the nth
+//                      occurrence of a specified `separator` in the `source` series. 
+// @param source        (series string) The "string" containing the character sequence to search.
+// @param separator     (series string) A "string" representing the separator to locate in the `source` sequence. 
+// @param occurrence    (series int) Optional. The occurrence number of the `separator` substring, where 0 means 
+//                      the first occurrence. The default is 0.
+// @returns             (string) A "string" containing the substring from the end of the specified `occurrence` of 
+//                      the `separator` to the end of the `source`. If the `source` does not contain n occurrences 
+//                      of the `separator`, the result is an empty "string".  
+export rightOf(series string source, series string separator, series int occurrence = 0) =>
+    var string result = ""
+    var string regex  = ""
+    var string srcVal = ""
+    var string sepVal = ""
+    bool srcChanged = srcVal != source
+    bool sepChanged = sepVal != separator
+    if sepChanged
+        regex := str.format(
+             "(?s)\\A(?:.*?{0}.*?)'{'{1}'}'.*?{0}", makeQuotePattern(separator), occurrence
+         )
+        sepVal := separator
+    if srcChanged or sepChanged
+        result := str.match(source, regex)
+        srcVal := source
+    result
+//#endregion
+
+
+
+//#region ———————————————————— Example code
+
+
+// @variable A "string" containing input text from which to isolate left and right substrings.
+string sourceInput = input.text_area("123+\n456*?\n[789]\n(ab|c)\nd\\E", "Source")
+// @variable A "string" containing the separator to locate in the `sourceInput`.
+string sepInput = input.text_area("\n", "Separator")
+// @variable The occurrence of the `sepInput` to use in the match.
+int occurrenceInput = input.int(2, "Occurrence", 0)
+
+// Display table logic. Executes the local block only on the last bar. 
+if barstate.islast
+    // @variable A two-row, three-colum table that displays the results of `leftOf()` and `rightOf()` calls. 
+    var table display = table.new(
+         position.bottom_right, 2, 5, color.new(color.black, 100), color.gray, 1, color.gray, 1
+     )
+    // Define colors for the table cells. 
+    color codeColor   = color.blue
+    color resultColor = color.gray
+    color bgcolor1    = color.new(color.fuchsia, 60)
+    color bgcolor2    = color.new(color.lime, 60)
+    // Initialize the header cells.
+    display.cell(0, 0, "Code",   bgcolor = bgcolor1, text_color = color.white, text_halign = text.align_left)
+    display.cell(1, 0, "Result", bgcolor = bgcolor2, text_color = color.white, text_halign = text.align_left)
+    // Initialize fixed cells for the left column. 
+    display.cell(
+         0, 1, 'leftOf("NASDAQ:MSFT", ":")\nleftOf("yyyy-mm-dd", "-", 1)', text_color = codeColor, 
+         text_halign = text.align_left
+     )
+    display.cell(
+         0, 2, 'rightOf("NASDAQ:MSFT", ":")\nrightOf("NASDAQ:MSFT, NASDAQ:NVDA", ":", 1)', text_color = codeColor,
+         text_halign = text.align_left
+     )
+    // Initialize fixed cells for the right column.
+    display.cell(
+         1, 1, leftOf("NASDAQ:MSFT", ":") + "\n" + leftOf("yyyy-mm-dd", "-", 1), text_color = resultColor,
+         text_halign = text.align_left
+     )
+    display.cell(
+         1, 2, rightOf("NASDAQ:MSFT", ":") + "\n" + rightOf("NASDAQ:MSFT, NASDAQ:NVDA", ":", 1), 
+         text_color = resultColor, text_halign = text.align_left
+     )
+    
+    // Create formatted strings for the custom calls. 
+    var string sourceEsc = str.replace_all(
+         str.replace_all(str.replace_all(sourceInput, "\\", "\\\\"), "\n", "\\n"), "\t", "\\t"
+     )
+    var string sepEsc = str.replace_all(
+         str.replace_all(str.replace_all(sepInput, "\\", "\\\\"), "\n", "\\n"), "\t", "\\t"
+     )
+    var string customLeftText  = str.format('leftOf("{0}", "{1}", {2})',  sourceEsc, sepEsc, occurrenceInput)
+    var string customRightText = str.format('rightOf("{0}", "{1}", {2})', sourceEsc, sepEsc, occurrenceInput)
+    // Initialize cells for the custom calls. 
+    display.cell(0, 3, customLeftText,  text_color = codeColor, text_halign = text.align_left)
+    display.cell(0, 4, customRightText, text_color = codeColor, text_halign = text.align_left)
+    // Get the left and right results.
+    string customLeftResult  = leftOf(sourceInput,  sepInput, occurrenceInput)
+    string customRightResult = rightOf(sourceInput, sepInput, occurrenceInput)
+    // Initialize cells for the results. 
+    display.cell(1, 3, customLeftResult,  text_color = resultColor, text_halign = text.align_left)
+    display.cell(1, 4, customRightResult, text_color = resultColor, text_halign = text.align_left)
+//#endregion

@@ -1,0 +1,45 @@
+//@version=6
+indicator("ConditionalAverages")
+import PineCoders/ConditionalAverages/2 as ca
+check(string what, float a, float b, float tol = 1e-9) =>
+    if na(a) != na(b) or (not na(a) and math.abs(a - b) > tol * math.max(1.0, math.abs(b)))
+        runtime.error(str.format("{0} on bar {1}: {2} instead of {3}", what, bar_index, str.tostring(a, "#.############"), str.tostring(b, "#.############")))
+same(string what, string a, string b) =>
+    if a != b
+        runtime.error(what + " on bar " + str.tostring(bar_index) + ": \"" + a + "\" instead of \"" + b + "\"")
+yes(string what, bool ok) =>
+    if not ok
+        runtime.error(what + " on bar " + str.tostring(bar_index))
+bool up = close > open
+var float sum = 0.0
+var int n = 0
+var array<float> ups = array.new<float>()
+if up
+    sum += close
+    n += 1
+    ups.push(close)
+check("avgWhen", ca.avgWhen(close, up), n == 0 ? na : sum / n)
+float last5 = ca.avgWhenLast(close, up, 5)
+if up and ups.size() >= 5
+    check("avgWhenLast", last5, ups.slice(ups.size() - 5, ups.size()).avg())
+float s = 0.0
+int k = 0
+for i = 0 to 9
+    if close[i] > open[i]
+        s += close[i]
+        k += 1
+float inLast = ca.avgWhenInLast(close, up, 10)
+if bar_index >= 10
+    check("avgWhenInLast", inLast, k == 0 ? na : s / k)
+bool reset = bar_index % 30 == 0
+var array<float> since = array.new<float>()
+if reset
+    since.clear()
+since.push(close)
+check("avgSince", ca.avgSince(close, reset), since.avg(), 1e-8)
+int bar = timeframe.in_seconds() * 1000
+float total = ca.totalForTimeWhen(volume, 10 * bar)
+float sum10 = math.sum(volume, 10)
+if bar_index >= 9
+    check("totalForTimeWhen", total, sum10)
+plot(last5)

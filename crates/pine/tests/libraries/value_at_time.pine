@@ -1,0 +1,58 @@
+//@version=6
+indicator("ValueAtTime", max_bars_back = 2000)
+import TradingView/ValueAtTime/2 as vat
+import TradingView/ValueAtTime/1 as old
+check(string what, float a, float b, float tol = 1e-9) =>
+    if na(a) != na(b) or (not na(a) and math.abs(a - b) > tol * math.max(1.0, math.abs(b)))
+        runtime.error(str.format("{0} on bar {1}: {2} instead of {3}", what, bar_index, str.tostring(a, "#.############"), str.tostring(b, "#.############")))
+same(string what, string a, string b) =>
+    if a != b
+        runtime.error(what + " on bar " + str.tostring(bar_index) + ": \"" + a + "\" instead of \"" + b + "\"")
+yes(string what, bool ok) =>
+    if not ok
+        runtime.error(what + " on bar " + str.tostring(bar_index))
+int bar = timeframe.in_seconds() * 1000
+[v, t, now] = vat.valueAtTimeOffset(close, 5 * bar)
+if bar_index >= 5
+    check("value 5 bars ago", v, close[5])
+    check("time 5 bars ago", t, time[5])
+check("source", now, close)
+[v1, t1, now1] = old.valueAtTimeOffset(close, 5 * bar)
+check("version 1", v1, v)
+[vt, tt, _] = vat.valueAtTime(close, time - 3 * bar + 1)
+if bar_index >= 3
+    check("between bars: the one before", vt, close[3])
+// With a limit, older bars are gone.
+vat.Data few = vat.collectData(close, 10 * bar)
+yes("limit", few.times.size() == 10 and few.values.size() == 10)
+check("last kept", few.values.last(), close)
+vat.Data all = vat.collectData(high)
+yes("no limit", all.times.size() == bar_index + 1)
+if bar_index >= 7
+    [h, ht] = all.valueAtTime(time[7])
+    check("method on Data", h, high[7])
+    [h2, ht2] = all.valueAtTimeOffset(7 * bar)
+    check("method by offset", h2, high[7])
+array<string> list = vat.getArrayFromString(" 1D , 1W,YTD")
+same("list", array.join(list, "|"), "1D|1W|YTD")
+int ref = timestamp(2024, 3, 31, 5, 30)
+check("a year", vat.periodToTimestamp("1Y", ref), timestamp(2023, 3, 31, 5, 30))
+check("quarter back over new year", vat.periodToTimestamp("4M", timestamp(2024, 3, 15, 0, 0)), timestamp(2023, 11, 15, 0, 0))
+check("three months to December", vat.periodToTimestamp("3M", timestamp(2024, 3, 15, 0, 0)), timestamp(2023, 12, 15, 0, 0))
+check("two weeks", vat.periodToTimestamp("2W", ref), ref - 14 * 86400000)
+check("YTD", vat.periodToTimestamp("YTD", ref), timestamp(2024, 1, 1, 0, 0))
+array<string> periods = array.from("1D", "2D")
+[vals, times, src, name] = vat.getDataAtPeriodOffsets(periods, close, time)
+int perDay = int(86400000 / bar)
+if bar_index >= 2 * perDay
+    check("a day ago", vals.get(0), close[perDay])
+    check("two days ago", vals.get(1), close[2 * perDay])
+[vo, to, so, no] = vat.getDataAtTimeOffsets(array.from(bar, 2 * bar), close)
+[vs, ts, ss, ns] = vat.getDataAtTimes(array.from(time, time - bar), close)
+if bar_index >= 2
+    check("offsets", vo.get(1), close[2])
+    check("times", vs.get(1), close[1])
+[p, pt, ps] = vat.valueAtPeriodOffset(close, "1D")
+if bar_index >= perDay
+    check("period offset", p, close[perDay])
+plot(v)

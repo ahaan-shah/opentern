@@ -48,8 +48,9 @@ pub enum Persist {
     Varip,
 }
 
-/// A function parameter: name, default, declared type.
-pub type Param = (String, Option<Expr>, Option<String>);
+/// A parameter: name, default, type, and whether it only takes values that
+/// stay the same on every bar (`simple`, `const`).
+pub type Param = (String, Option<Expr>, Option<String>, bool);
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct TypeField {

@@ -153,14 +153,30 @@ def main():
         "Antigravity and the Antigravity logo are trademarks of Google LLC. The mark is\n"
         "used only to name the integration with the user's own Antigravity CLI.",
     )
-    libs = ROOT / "crates" / "pine" / "libs" / "TradingView"
+    libs = ROOT / "crates" / "pine" / "libs"
+    files = sorted(str(p.relative_to(libs)) for p in libs.glob("*/*.pine"))
     section(
-        "TradingView Pine libraries ta/9 and RelativeValue/3 (Mozilla Public License 2.0)",
-        "(c) TradingView. Bundled unmodified as source in crates/pine/libs/TradingView/\n"
-        "(" + ", ".join(sorted(p.name for p in libs.glob("*.pine"))) + "), each file keeping its\n"
-        "MPL-2.0 header. The full license: https://mozilla.org/MPL/2.0/\n"
-        "Sources: https://www.tradingview.com/script/BICzyhq0-ta/ and\n"
+        "Pine libraries by TradingView and PineCoders (Mozilla Public License 2.0)",
+        "(c) TradingView, (c) PineCoders. Bundled unmodified as source in\n"
+        "crates/pine/libs/, each file keeping its MPL-2.0 header:\n"
+        + "".join(f"  {f}\n" for f in files)
+        + "The full license: https://mozilla.org/MPL/2.0/\n"
+        "Sources:\n"
+        "https://www.tradingview.com/script/Fa4lStNd-Color/\n"
         "https://www.tradingview.com/script/cZnSLls2-RelativeValue/\n"
+        "https://www.tradingview.com/script/oOgZRqiM-RiskMetrics/\n"
+        "https://www.tradingview.com/script/mCOgJC67-Strategy/\n"
+        "https://www.tradingview.com/script/BICzyhq0-ta/\n"
+        "https://www.tradingview.com/script/jDWyb5PG-TechnicalRating/\n"
+        "https://www.tradingview.com/script/FjIfbP3i-ValueAtTime/\n"
+        "https://www.tradingview.com/script/bzIRuGXC-ZigZag/\n"
+        "https://www.tradingview.com/script/ukFhL5WK-Alerts/\n"
+        "https://www.tradingview.com/script/9l0ZpuQU-ConditionalAverages/\n"
+        "https://www.tradingview.com/script/Bn7QkdZR-getSeries/\n"
+        "https://www.tradingview.com/script/UxiDkNg0-lower-tf/\n"
+        "https://www.tradingview.com/script/rYX3lueB-Strings/\n"
+        "https://www.tradingview.com/script/tyeeNU9I-Time/\n"
+        "https://www.tradingview.com/script/j7vCseM2-VisibleChart/\n"
         "Pine Script and TradingView are trademarks of TradingView, Inc.",
     )
 

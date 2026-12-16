@@ -29,6 +29,19 @@ pub const BUNDLED: &[Bundled] = &[
         category: opentern_series::study::Category::Volume,
         source: include_str!("../assets/scripts/open_interest.pine"),
     },
+    // Both use TradingView's own libraries (`opentern_pine::libs`).
+    Bundled {
+        file: "@opentern/cumulative_volume_delta.pine",
+        name: "Cumulative Volume Delta",
+        category: opentern_series::study::Category::Volume,
+        source: include_str!("../assets/scripts/cumulative_volume_delta.pine"),
+    },
+    Bundled {
+        file: "@opentern/technical_ratings.pine",
+        name: "Technical Ratings",
+        category: opentern_series::study::Category::Oscillators,
+        source: include_str!("../assets/scripts/technical_ratings.pine"),
+    },
 ];
 
 /// A bundled script's source, by its path (`@opentern/…`).

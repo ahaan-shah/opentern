@@ -24,6 +24,8 @@ fn long_of(v: &V) -> Result<bool, String> {
         V::Str(s) if s.as_ref() == "long" => Ok(true),
         V::Str(s) if s.as_ref() == "short" => Ok(false),
         V::Bool(b) => Ok(*b),
+        // Up to version 4 a number did too: 0 is short.
+        V::Int(n) => Ok(*n != 0),
         _ => Err("The direction must be strategy.long or strategy.short.".into()),
     }
 }

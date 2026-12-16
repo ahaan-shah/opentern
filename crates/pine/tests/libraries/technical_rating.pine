@@ -1,0 +1,33 @@
+//@version=6
+indicator("TechnicalRating")
+import TradingView/TechnicalRating/3 as tr
+check(string what, float a, float b, float tol = 1e-9) =>
+    if na(a) != na(b) or (not na(a) and math.abs(a - b) > tol * math.max(1.0, math.abs(b)))
+        runtime.error(str.format("{0} on bar {1}: {2} instead of {3}", what, bar_index, str.tostring(a, "#.############"), str.tostring(b, "#.############")))
+same(string what, string a, string b) =>
+    if a != b
+        runtime.error(what + " on bar " + str.tostring(bar_index) + ": \"" + a + "\" instead of \"" + b + "\"")
+yes(string what, bool ok) =>
+    if not ok
+        runtime.error(what + " on bar " + str.tostring(bar_index))
+[total, other, ma] = tr.calcRatingAll()
+vote(float m) => math.sign(close - m)
+float senkou = math.avg(ta.highest(52), ta.lowest(52))
+float conv = math.avg(ta.highest(9), ta.lowest(9))
+float base = math.avg(ta.highest(26), ta.lowest(26))
+float lead = math.avg(conv, base)
+float sum = vote(ta.sma(close, 10)) + vote(ta.sma(close, 20)) + vote(ta.sma(close, 30)) + vote(ta.sma(close, 50)) + vote(ta.sma(close, 100)) + vote(ta.sma(close, 200)) + vote(ta.ema(close, 10)) + vote(ta.ema(close, 20)) + vote(ta.ema(close, 30)) + vote(ta.ema(close, 50)) + vote(ta.ema(close, 100)) + vote(ta.ema(close, 200)) + vote(ta.hma(close, 9)) + vote(ta.vwma(close, 20))
+sum += lead[26] > senkou[26] and base > lead[26] and conv > base and close > conv ? 1 : lead[26] < senkou[26] and base < lead[26] and conv < base and close < conv ? -1 : 0
+if bar_index > 260
+    check("moving averages", ma, sum / 15)
+    check("all", total, (ma + other) / 2)
+    yes("within bounds", math.abs(other) <= 1 and math.abs(ma) <= 1)
+same("strong buy", tr.ratingStatus(0.7), "Strong\nBuy ")
+same("sell", tr.ratingStatus(-0.2), "Sell")
+same("neutral", tr.ratingStatus(0.0), "Neutral")
+same("none", tr.ratingStatus(na), "-")
+int rising = tr.countRising(total)
+yes("rising", na(rising) or (rising >= 0 and rising <= 5))
+plot(total)
+plot(other)
+plot(ma)

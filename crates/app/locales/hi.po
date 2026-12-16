@@ -423,8 +423,8 @@ msgstr "{0} के मुकाबले"
 msgid "Agent"
 msgstr "एजेंट"
 
-msgid "Agent drawing animations"
-msgstr "एजेंट की ड्रॉइंग एनिमेशन"
+msgid "Agent animations"
+msgstr "एजेंट एनिमेशन"
 
 msgid "Agent panel"
 msgstr "एजेंट पैनल"
@@ -1331,6 +1331,9 @@ msgstr "चार्ट, स्क्रिप्ट और बैकटेस�
 msgid "Chat id"
 msgstr "चैट आईडी"
 
+msgid "Chat with OpenCode beside the chart, local models included. Add and manage agents in Settings → Agents."
+msgstr "चार्ट के बगल में OpenCode से चैट करें, लोकल मॉडल भी। सेटिंग्स → एजेंट में एजेंट जोड़ें और संभालें।"
+
 msgid "Chatham Islands"
 msgstr "चैथम द्वीपसमूह"
 
@@ -1395,6 +1398,9 @@ msgstr "स्क्रिप्ट फ़ोल्डर चुनें"
 
 msgid "Choose a snapshots folder"
 msgstr "स्नैपशॉट फ़ोल्डर चुनें"
+
+msgid "Choose a source for US stocks, Indian stocks and forex in Settings → Data providers."
+msgstr "सेटिंग्स → डेटा प्रदाता में अमेरिकी शेयर, भारतीय शेयर और फ़ॉरेक्स के लिए स्रोत चुनें।"
 
 msgid "Choose file"
 msgstr "फ़ाइल चुनें"
@@ -1927,6 +1933,12 @@ msgstr "संस्कृति दिवस"
 
 msgid "Cum. profit"
 msgstr "संचयी लाभ"
+
+msgid "Cumulative Volume Delta"
+msgstr "संचयी वॉल्यूम डेल्टा"
+
+msgid "Cumulative Volume Delta and Technical Ratings are in Indicators, worked out with TradingView's own code."
+msgstr "संचयी वॉल्यूम डेल्टा और तकनीकी रेटिंग इंडिकेटर में हैं, TradingView के अपने कोड से निकाले गए।"
 
 msgid "Currency"
 msgstr "मुद्रा"
@@ -2637,6 +2649,9 @@ msgstr "फ़िब टाइम ज़ोन"
 msgid "Fibonacci"
 msgstr "फ़िबोनाची"
 
+msgid "Fifteen official libraries work with import, older versions too, and many more published scripts run."
+msgstr "पंद्रह आधिकारिक लाइब्रेरी import से चलती हैं, पुराने वर्शन भी, और कहीं ज़्यादा प्रकाशित स्क्रिप्ट चलती हैं।"
+
 msgid "Fill"
 msgstr "भराव"
 
@@ -3121,6 +3136,9 @@ msgstr "ईद-उल-फ़ित्र"
 msgid "Import"
 msgstr "आयात"
 
+msgid "Import a TradingView export, a CSV or a plain list of tickers."
+msgstr "TradingView का एक्सपोर्ट, CSV या टिकर की सादी सूची आयात करें।"
+
 msgid "Import and restart"
 msgstr "आयात करके फिर शुरू करें"
 
@@ -3253,6 +3271,9 @@ msgstr "कोड {n} के साथ समाप्त हुआ।"
 
 msgid "Italic"
 msgstr "इटैलिक"
+
+msgid "Its cursor draws on your chart, runs the Screener and Strategy Lab, and types scripts into the editor. Turn it off in Settings → General."
+msgstr "उसका कर्सर आपके चार्ट पर ड्रॉ करता है, स्क्रीनर और स्ट्रैटेजी लैब चलाता है और एडिटर में स्क्रिप्ट टाइप करता है। इसे सेटिंग्स → सामान्य में बंद करें।"
 
 msgid "JSON"
 msgstr ""
@@ -4809,6 +4830,9 @@ msgstr "OpenCode फ़ाइलें बदलने, कमांड चल�
 msgid "OpenCode follows its own permission settings: by default it works without asking."
 msgstr "OpenCode अपनी अनुमति सेटिंग मानता है: डिफ़ॉल्ट रूप से यह बिना पूछे काम करता है।"
 
+msgid "OpenCode, and a page for your agents"
+msgstr "OpenCode, और आपके एजेंट के लिए एक पेज"
+
 msgid "Opened Order flow"
 msgstr "ऑर्डर फ़्लो खोला"
 
@@ -5153,6 +5177,9 @@ msgstr "जिन बाज़ारों पर नज़र रखनी ह�
 
 msgid "Pick two different inputs."
 msgstr "दो अलग इनपुट चुनें।"
+
+msgid "Pick where prices come from"
+msgstr "चुनें कि कीमतें कहाँ से आएँ"
 
 msgid "Pick your agent"
 msgstr "अपना एजेंट चुनें"
@@ -5968,6 +5995,9 @@ msgstr "शनिवार"
 msgid "Save"
 msgstr "सहेजें"
 
+msgid "Save a screen and run it again in one click, or turn its matches into a watchlist."
+msgstr "स्क्रीन सहेजें और एक क्लिक में फिर चलाएँ, या उसके नतीजों की वॉचलिस्ट बनाएँ।"
+
 msgid "Save a snapshot"
 msgstr "स्नैपशॉट सहेजें"
 
@@ -6068,6 +6098,9 @@ msgstr "स्क्रीनर"
 
 msgid "Screener settings"
 msgstr "स्क्रीनर सेटिंग्स"
+
+msgid "Screener templates"
+msgstr "स्क्रीनर टेम्पलेट"
 
 msgid "Script"
 msgstr "स्क्रिप्ट"
@@ -6878,6 +6911,9 @@ msgstr "ताशकंद"
 msgid "Teachers' Day"
 msgstr "शिक्षक दिवस"
 
+msgid "Technical Ratings"
+msgstr "तकनीकी रेटिंग"
+
 msgid "Technicals"
 msgstr "तकनीकी"
 
@@ -6992,8 +7028,8 @@ msgstr "खाता रीसेट हुआ।"
 msgid "The agent knows more"
 msgstr "एजेंट अब ज़्यादा जानता है"
 
-msgid "The agent's cursor draws on the chart, and its code types itself into the Script Editor."
-msgstr "एजेंट का कर्सर चार्ट पर ड्रॉ करता है, और उसका कोड स्क्रिप्ट एडिटर में अपने आप टाइप होता है।"
+msgid "The agent's cursor draws on the chart, works the panels and types its code into the Script Editor."
+msgstr "एजेंट का कर्सर चार्ट पर ड्रॉ करता है, पैनल चलाता है और स्क्रिप्ट एडिटर में अपना कोड टाइप करता है।"
 
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
 msgstr "चलाएँ के पास वाला कीड़े का बटन आपकी स्क्रिप्ट को हर बार से गुज़ारता है और हर बार पर हर वेरिएबल का मान दिखाता है।"
@@ -7304,6 +7340,9 @@ msgstr "ट्रेडिंग अवधि"
 
 msgid "Trading sessions"
 msgstr "ट्रेडिंग सेशन"
+
+msgid "TradingView's Pine libraries"
+msgstr "TradingView की Pine लाइब्रेरी"
 
 msgid "Traditional"
 msgstr "पारंपरिक"
@@ -7728,6 +7767,9 @@ msgstr "दृश्य रेंज वॉल्यूम प्रोफ़ा
 msgid "Volume Weighted Moving Average"
 msgstr "वॉल्यूम भारित मूविंग एवरेज"
 
+msgid "Volume delta and ratings"
+msgstr "वॉल्यूम डेल्टा और रेटिंग"
+
 msgid "Volume leaders"
 msgstr "वॉल्यूम में आगे"
 
@@ -7791,6 +7833,9 @@ msgstr "वॉशिंगटन जयंती"
 msgid "Watch"
 msgstr "निगरानी"
 
+msgid "Watch the agent work"
+msgstr "एजेंट को काम करते देखें"
+
 msgid "Watches the first {MAX_LIST} symbols."
 msgstr "पहले {MAX_LIST} सिंबल पर नज़र रखता है।"
 
@@ -7803,6 +7848,9 @@ msgstr "वॉचलिस्ट: {0}"
 
 msgid "Watchlists"
 msgstr "वॉचलिस्ट"
+
+msgid "Watchlists from a file"
+msgstr "फ़ाइल से वॉचलिस्ट"
 
 msgid "Weakening"
 msgstr "कमज़ोर होते"

@@ -2345,6 +2345,95 @@ mod tests {
         assert_eq!(d.app.panics, 0);
     }
 
+    /// A script that reads the visible bars follows the chart as it's
+    /// scrolled, here with PineCoders' VisibleChart.
+    #[test]
+    fn visible_chart_scripts_follow_the_view() {
+        let mut d = Driver::new("visible-chart");
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("vis.pine"),
+            "//@version=6\nindicator(\"Vis\")\nimport PineCoders/VisibleChart/5 as vc\nplot(vc.high())\nplot(vc.low())\n",
+        )
+        .unwrap();
+        d.wait(|a| a.chart.bars.len() > 200);
+        d.app.add_script("vis.pine");
+        let drawn = |a: &crate::app::App| {
+            let s = a.chart.studies.iter().find(|s| s.meta().id == "pine:vis.pine")?;
+            Some((*s.inst.out.plots[0].last()?, *s.inst.out.plots[1].last()?))
+        };
+        // The highest high and lowest low of the bars in view.
+        let width = d.at(1.0, 0.5).x - d.at(0.0, 0.5).x;
+        let in_view = |a: &crate::app::App| {
+            let w = width / a.chart.view.bar_w;
+            let last = (a.chart.view.right.round() as usize).min(a.chart.bars.len() - 1);
+            let first = (a.chart.view.right - w as f64).ceil().max(0.0) as usize;
+            let bars = &a.chart.bars[first..=last];
+            (
+                bars.iter().map(|b| b.high).fold(f64::MIN, f64::max),
+                bars.iter().map(|b| b.low).fold(f64::MAX, f64::min),
+            )
+        };
+        let right = |a: &crate::app::App| {
+            let (want, got) = (in_view(a), drawn(a));
+            got.is_some_and(|g| (g.0 - want.0).abs() < want.0 * 0.002 && (g.1 - want.1).abs() < want.1 * 0.002)
+        };
+        d.wait(right);
+        let before = drawn(&d.app);
+        for _ in 0..3 {
+            let (from, to) = (d.at(0.2, 0.5), d.at(0.8, 0.5));
+            d.drag(from, to);
+        }
+        d.wait(|a| drawn(a) != before && right(a));
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// The built-ins made with TradingView's libraries run from the app:
+    /// Cumulative Volume Delta asks for the minutes inside the chart's hours.
+    #[test]
+    fn volume_delta_and_ratings_are_built_in() {
+        let mut d = Driver::new("cvd");
+        d.wait(|a| a.chart.bars.len() > 100);
+        for name in ["Cumulative Volume Delta", "Technical Ratings"] {
+            let b = crate::sources::BUNDLED.iter().find(|b| b.name == name).unwrap();
+            d.app.add_script(b.file);
+            let id = format!("pine:{}", b.file);
+            d.wait(|a| {
+                let s = a.chart.studies.iter().find(|s| s.meta().id == id);
+                s.is_some_and(|s| {
+                    let p = &s.inst.out.plots[0];
+                    p.len() > 30 && p[p.len() - 30..].iter().all(|v| v.is_finite())
+                })
+            });
+            let run = d.app.scripts.last().unwrap();
+            assert!(
+                run.compile_error.is_none() && run.error.is_none(),
+                "{name}: {:?}",
+                run.error
+            );
+            let s = d.app.chart.studies.iter().find(|s| s.meta().id == id).unwrap();
+            let plots = &s.inst.out.plots;
+            let n = plots[0].len();
+            if name == "Technical Ratings" {
+                assert!(plots[0][n - 30..].iter().all(|v| (-1.0..=1.0).contains(v)));
+                continue;
+            }
+            // Its values are in the candle's colour, with one tag on the scale.
+            assert_eq!(
+                [0, 1, 2, 3].map(|p| s.plot_tint(p)),
+                [(0, false), (0, false), (0, false), (0, true)]
+            );
+            for i in n - 30..n - 1 {
+                let (o, h, l, c) = (plots[0][i], plots[1][i], plots[2][i], plots[3][i]);
+                assert!(l <= o.min(c) && o.max(c) <= h, "bar {i}");
+                // It carries on from the last bar, or starts the day at 0.
+                assert!(o == 0.0 || (o - plots[3][i - 1]).abs() < 1e-6, "bar {i}");
+            }
+        }
+        assert_eq!(d.app.panics, 0);
+    }
+
     /// The bundled Open Interest reads the chart's perpetual's `…_OI`
     /// ticker (a spot pair's: the same exchange's perpetual) and draws it as
     /// candles, the same values a script reading the ticker gets.

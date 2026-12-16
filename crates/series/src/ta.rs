@@ -102,7 +102,8 @@ impl Prev {
     }
 }
 
-/// `math.sum(x, len)`: `na` until `len` values, and if any is `na`.
+/// `math.sum(x, len)`: the last `len` values that aren't `na`. `na` until
+/// there are that many, and on a bar whose value is.
 #[derive(Clone, Debug)]
 pub struct Sum {
     h: Hist,
@@ -116,6 +117,9 @@ impl Sum {
     }
 
     pub fn update(&mut self, x: f64) -> f64 {
+        if x.is_nan() {
+            return NA;
+        }
         self.h.push(x);
         match self.h.window(self.len) {
             Some(w) => w.sum(),
@@ -146,7 +150,8 @@ impl Sma {
 }
 
 /// Exponential smoothing seeded with the SMA of the first `len` values:
-/// `ta.ema` (alpha = 2 / (len + 1)) and `ta.rma` (alpha = 1 / len).
+/// `ta.ema` (alpha = 2 / (len + 1)) and `ta.rma` (alpha = 1 / len). A bar
+/// whose value is `na` gives `na` and changes nothing.
 #[derive(Clone, Debug)]
 pub struct Smooth {
     alpha: f64,
@@ -156,6 +161,9 @@ pub struct Smooth {
 
 impl Smooth {
     pub fn update(&mut self, x: f64) -> f64 {
+        if x.is_nan() {
+            return NA;
+        }
         // The seed SMA sees every bar, as Pine evaluates it every bar.
         let s = self.seed.update(x);
         self.prev = if self.prev.is_nan() {
@@ -366,6 +374,9 @@ impl Stdev {
     }
 
     pub fn variance(&mut self, x: f64) -> f64 {
+        if x.is_nan() {
+            return NA;
+        }
         self.h.push(x);
         let avg = self.mean.update(x);
         let Some(w) = self.h.window(self.len) else { return NA };

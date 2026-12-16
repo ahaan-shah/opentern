@@ -1,0 +1,29 @@
+//@version=6
+indicator("getSeries")
+import PineCoders/getSeries/3 as gs
+check(string what, float a, float b, float tol = 1e-9) =>
+    if na(a) != na(b) or (not na(a) and math.abs(a - b) > tol * math.max(1.0, math.abs(b)))
+        runtime.error(str.format("{0} on bar {1}: {2} instead of {3}", what, bar_index, str.tostring(a, "#.############"), str.tostring(b, "#.############")))
+same(string what, string a, string b) =>
+    if a != b
+        runtime.error(what + " on bar " + str.tostring(bar_index) + ": \"" + a + "\" instead of \"" + b + "\"")
+yes(string what, bool ok) =>
+    if not ok
+        runtime.error(what + " on bar " + str.tostring(bar_index))
+bool start = bar_index % 25 == 0
+array<float> since = gs.whenSince(close, close > open, start, 5)
+yes("length", since.size() <= 5)
+float lastUp = ta.valuewhen(close > open, close, 0)
+if since.size() > 0
+    check("latest", since.last(), lastUp)
+int ms = timeframe.in_seconds() * 1000
+array<float> rolled = gs.rollOnTimeWhen(close, 20 * ms)
+yes("window", rolled.size() == math.min(20, bar_index + 1))
+float sma = ta.sma(close, 20)
+float highest = ta.highest(close, 20)
+if bar_index >= 19
+    check("average", rolled.avg(), sma)
+    check("highest", rolled.max(), highest)
+array<float> kept = gs.rollOnTimeWhen(close, ms, bar_index % 50 == 0, 3)
+yes("at least minBars", kept.size() == math.min(3, int(bar_index / 50) + 1))
+plot(rolled.avg())

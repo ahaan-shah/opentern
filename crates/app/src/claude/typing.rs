@@ -11,7 +11,7 @@
 //!
 //! The file on disk is the agent's: this only shows it. While it plays the
 //! file can't be edited here; at the end the editor holds exactly what's on
-//! disk. Settings → Drawings → "Agent drawing animations" turns it off.
+//! disk. Settings → General → "Agent animations" turns it off.
 
 use crate::app::App;
 use std::collections::HashMap;

@@ -82,6 +82,8 @@ pub(crate) struct Work {
     pub last_forming: bool,
     /// The bars start at the symbol's first (`Instance::set_whole_history`).
     pub whole_history: bool,
+    /// The bars in view (`Instance::set_visible`).
+    pub visible: Option<(i64, i64)>,
 }
 
 /// A run under way. Dropping it cancels it.
@@ -120,6 +122,7 @@ impl Job {
                 inst.set_links(w.links);
                 inst.set_real(w.real);
                 inst.set_whole_history(w.whole_history);
+                inst.set_visible(w.visible);
                 let done = inst.recompute_until_with_last(&w.bars, &w.sessions, w.tf, w.last_forming, &cancel);
                 // Lent for the run only: the chart updates them each tick.
                 inst.set_real(None);

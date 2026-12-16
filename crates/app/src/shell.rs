@@ -7,6 +7,7 @@
 use crate::app::App;
 use crate::chart::draw::{Group, Tool};
 use crate::chart::style::SeriesKind;
+use crate::claude::cursor::{self, Spot};
 use crate::dialogs::{Modal, TemplateKind};
 use crate::i18n::{nt, tr, trf, trm};
 use crate::icons::ph;
@@ -36,7 +37,7 @@ fn panel_max_h(window_h: f32) -> f32 {
 pub(crate) const CARD_R: f32 = 9.0;
 
 /// Widgets the right rail opens in the widget panel.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Hash, Eq, Serialize, Deserialize)]
 pub enum Widget {
     Watchlist,
     Alerts,
@@ -95,7 +96,7 @@ impl Widget {
 const TEMPLATE_FAVS: &str = "indicator_template";
 
 /// Tabs of the bottom panel.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Hash, Eq, Serialize, Deserialize)]
 pub enum Tab {
     Screener,
     Seasonality,
@@ -461,6 +462,7 @@ impl App {
         let ov = self.overview_open();
         let resp = crate::overview::button(ui, t, ov, &self.keys);
         self.overview.drawn.borrow_mut().button = Some(resp.rect);
+        cursor::mark(ui, Spot::Bar("overview"), resp.rect);
         if resp.clicked() {
             self.set_overview(!ov);
         }
@@ -584,7 +586,23 @@ impl App {
                     ($key:expr, $body:block) => {{
                         let x0 = ui.cursor().min.x;
                         $body;
-                        widths.insert($key.to_string(), ui.cursor().min.x - x0);
+                        let x1 = ui.cursor().min.x;
+                        widths.insert($key.to_string(), x1 - x0);
+                        let spot = match $key.to_string().as_str() {
+                            "ticker" => Some("ticker"),
+                            "indicators" => Some("indicators"),
+                            "alert" => Some("alert"),
+                            "replay" => Some("replay"),
+                            "iv-now" => Some("interval"),
+                            k if k.strip_prefix("iv:") == Some(tf_now.label().as_str()) => Some("interval"),
+                            _ => None,
+                        };
+                        if let Some(s) = spot {
+                            let row = ui.max_rect();
+                            let r =
+                                Rect::from_x_y_ranges(x0..=(x1 - 2.0).max(x0), row.y_range()).shrink2(vec2(0.0, 5.0));
+                            cursor::mark(ui, Spot::Bar(s), r);
+                        }
                     }};
                 }
 
@@ -1243,6 +1261,7 @@ impl App {
                 } else {
                     w::tool_button(ui, t, wd.icon(), tr(wd.title()), active, 34.0)
                 };
+                cursor::mark(ui, Spot::Rail(wd), resp.rect);
                 // An agent waiting for an answer, or done meanwhile.
                 if wd == Widget::Claude
                     && let Some(c) = self.claude.dot(t)
@@ -1581,6 +1600,30 @@ impl App {
 
     // ------------------------------------------------------ bottom panel
 
+    /// The height the chart and the bottom panel's content share.
+    fn shared_h(&self) -> f32 {
+        panel_max_h(self.egui_ctx.content_rect().height()) + CHART_MIN
+    }
+
+    /// Sets how tall the panel is (the agent's `open_panel`).
+    pub(crate) fn size_panel(&mut self, size: crate::claude::control::PanelSize) {
+        use crate::claude::control::PanelSize;
+        self.layout.panel_max = size == PanelSize::Max;
+        if let PanelSize::Share(s) = size {
+            let most = panel_max_h(self.egui_ctx.content_rect().height());
+            self.layout.panel_h = (self.shared_h() * s).clamp(140.0, most);
+        }
+    }
+
+    /// The panel's share of that height, in percent; `None` when it's
+    /// maximized.
+    pub(crate) fn panel_share(&self) -> Option<u32> {
+        (!self.layout.panel_max).then(|| {
+            let most = panel_max_h(self.egui_ctx.content_rect().height());
+            (self.layout.panel_h.min(most) / self.shared_h() * 100.0).round() as u32
+        })
+    }
+
     /// The tab strip and, when a tab is open, its body. Returns the body's
     /// card rect.
     fn bottom_panel(&mut self, ui: &mut Ui, t: &Theme, k: f32) -> Option<Rect> {
@@ -1617,6 +1660,7 @@ impl App {
                     for tab in Tab::ALL {
                         let active = self.layout.tab == Some(tab);
                         let r = small_button(ui, t, tr(tab.title()), active);
+                        cursor::mark(ui, Spot::PanelTab(tab), r.rect);
                         if active && reveal {
                             r.scroll_to_me(Some(Align::Center));
                         }
@@ -1638,7 +1682,9 @@ impl App {
                     } else {
                         (ph::ARROWS_OUT_SIMPLE, tr("Maximize panel"))
                     };
-                    if w::tool_button(ui, t, g, tip, max, 26.0).clicked() {
+                    let size = w::tool_button(ui, t, g, tip, max, 26.0);
+                    cursor::mark(ui, Spot::PanelSize, size.rect);
+                    if size.clicked() {
                         self.layout.panel_max = !max;
                         if !max && self.layout.tab.is_none() {
                             self.layout.tab = Some(self.last_tab);
@@ -1676,7 +1722,11 @@ impl App {
                 ui.set_opacity(k);
                 match self.last_tab {
                     Tab::Screener => self.screener_tab(ui, t),
-                    Tab::Seasonality => self.seasonal_tab(ui, t),
+                    Tab::Seasonality => {
+                        let body = cursor::clip(ui, cursor::Scene::Seasonality, ui.clip_rect());
+                        ui.set_clip_rect(body);
+                        self.seasonal_tab(ui, t)
+                    }
                     Tab::Indices => self.indices_tab(ui, t),
                     Tab::Editor => self.editor_tab(ui, t),
                     Tab::Report => self.report_tab(ui, t),

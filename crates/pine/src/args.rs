@@ -2,9 +2,29 @@
 //! call: the compiler's (functions, built-ins, constructors) and a method's,
 //! whose parameters are only known once the receiver picks it at run time.
 
+thread_local! {
+    static REPEATS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// While it lives, a parameter given twice keeps the first value: Pine before
+/// version 6 took that, and published scripts do it.
+pub(crate) struct Repeats(bool);
+
+impl Repeats {
+    pub(crate) fn allow(yes: bool) -> Repeats {
+        Repeats(REPEATS.replace(yes))
+    }
+}
+
+impl Drop for Repeats {
+    fn drop(&mut self) {
+        REPEATS.set(self.0);
+    }
+}
+
 /// Positional arguments fill the parameters in order, named ones go to their
 /// own. Too many arguments, a name there's no parameter for, or a parameter
-/// given twice is an error, as on TradingView. Arguments that only matter on
+/// given twice (but see `Repeats`) is an error, as on TradingView. Arguments that only matter on
 /// TradingView's servers (`IGNORED_ARGS`) are dropped.
 pub(crate) fn bind<'n, T>(
     fname: &str,
@@ -29,6 +49,9 @@ pub(crate) fn bind<'n, T>(
             },
         };
         if out[k].is_some() {
+            if REPEATS.get() {
+                continue;
+            }
             return Err(format!("{fname}() has \"{}\" twice.", params[k]));
         }
         out[k] = Some(v);

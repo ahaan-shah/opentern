@@ -423,8 +423,8 @@ msgstr "Относительно {0}"
 msgid "Agent"
 msgstr "Агент"
 
-msgid "Agent drawing animations"
-msgstr "Анимация рисования агента"
+msgid "Agent animations"
+msgstr "Анимация агента"
 
 msgid "Agent panel"
 msgstr "Панель агента"
@@ -1331,6 +1331,9 @@ msgstr "Графики, скрипты и бэктесты. Всё на ваше
 msgid "Chat id"
 msgstr "ID чата"
 
+msgid "Chat with OpenCode beside the chart, local models included. Add and manage agents in Settings → Agents."
+msgstr "Общайтесь с OpenCode рядом с графиком, в том числе с локальными моделями. Добавляйте агентов и управляйте ими в разделе Настройки → Агенты."
+
 msgid "Chatham Islands"
 msgstr "Острова Чатем"
 
@@ -1395,6 +1398,9 @@ msgstr "Выберите папку скриптов"
 
 msgid "Choose a snapshots folder"
 msgstr "Выберите папку снимков"
+
+msgid "Choose a source for US stocks, Indian stocks and forex in Settings → Data providers."
+msgstr "Выберите источник для акций США, индийских акций и форекса в разделе Настройки → Поставщики данных."
 
 msgid "Choose file"
 msgstr "Выбрать файл"
@@ -1927,6 +1933,12 @@ msgstr "День культуры"
 
 msgid "Cum. profit"
 msgstr "Накопл. прибыль"
+
+msgid "Cumulative Volume Delta"
+msgstr "Накопленная дельта объёма"
+
+msgid "Cumulative Volume Delta and Technical Ratings are in Indicators, worked out with TradingView's own code."
+msgstr "Накопленная дельта объёма и Технические рейтинги есть в индикаторах, расчёт ведёт код TradingView."
 
 msgid "Currency"
 msgstr "Валюта"
@@ -2637,6 +2649,9 @@ msgstr "Временные зоны Фибоначчи"
 msgid "Fibonacci"
 msgstr "Фибоначчи"
 
+msgid "Fifteen official libraries work with import, older versions too, and many more published scripts run."
+msgstr "Пятнадцать официальных библиотек работают через import, старые версии тоже, и запускается гораздо больше опубликованных скриптов."
+
 msgid "Fill"
 msgstr "Заливка"
 
@@ -3121,6 +3136,9 @@ msgstr "Ураза-байрам"
 msgid "Import"
 msgstr "Импорт"
 
+msgid "Import a TradingView export, a CSV or a plain list of tickers."
+msgstr "Импортируйте экспорт TradingView, CSV или простой список тикеров."
+
 msgid "Import and restart"
 msgstr "Импортировать и перезапустить"
 
@@ -3253,6 +3271,9 @@ msgstr "Завершено с кодом {n}."
 
 msgid "Italic"
 msgstr "Курсив"
+
+msgid "Its cursor draws on your chart, runs the Screener and Strategy Lab, and types scripts into the editor. Turn it off in Settings → General."
+msgstr "Его курсор рисует на графике, работает со скринером и лабораторией стратегий и набирает скрипты в редакторе. Отключается в разделе Настройки → Общие."
 
 msgid "JSON"
 msgstr ""
@@ -4809,6 +4830,9 @@ msgstr "OpenCode спрашивает, прежде чем менять файл
 msgid "OpenCode follows its own permission settings: by default it works without asking."
 msgstr "OpenCode следует своим настройкам разрешений: по умолчанию работает, не спрашивая."
 
+msgid "OpenCode, and a page for your agents"
+msgstr "OpenCode и страница для ваших агентов"
+
 msgid "Opened Order flow"
 msgstr "Открыл поток ордеров"
 
@@ -5153,6 +5177,9 @@ msgstr "Выберите рынки для отслеживания"
 
 msgid "Pick two different inputs."
 msgstr "Выберите два разных параметра."
+
+msgid "Pick where prices come from"
+msgstr "Выберите, откуда брать цены"
 
 msgid "Pick your agent"
 msgstr "Выберите агента"
@@ -5968,6 +5995,9 @@ msgstr "суббота"
 msgid "Save"
 msgstr "Сохранить"
 
+msgid "Save a screen and run it again in one click, or turn its matches into a watchlist."
+msgstr "Сохраните отбор и запускайте его одним щелчком или превратите результаты в список."
+
 msgid "Save a snapshot"
 msgstr "Сохранить снимок"
 
@@ -6068,6 +6098,9 @@ msgstr "Скринер"
 
 msgid "Screener settings"
 msgstr "Настройки скринера"
+
+msgid "Screener templates"
+msgstr "Шаблоны скринера"
 
 msgid "Script"
 msgstr "Скрипт"
@@ -6878,6 +6911,9 @@ msgstr "Ташкент"
 msgid "Teachers' Day"
 msgstr "День учителя"
 
+msgid "Technical Ratings"
+msgstr "Технические рейтинги"
+
 msgid "Technicals"
 msgstr "Технические"
 
@@ -6992,8 +7028,8 @@ msgstr "Счёт сброшен."
 msgid "The agent knows more"
 msgstr "Агент знает больше"
 
-msgid "The agent's cursor draws on the chart, and its code types itself into the Script Editor."
-msgstr "Курсор агента рисует на графике, а его код сам набирается в редакторе скриптов."
+msgid "The agent's cursor draws on the chart, works the panels and types its code into the Script Editor."
+msgstr "Курсор агента рисует на графике, работает с панелями и набирает код в редакторе скриптов."
 
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
 msgstr "Кнопка с жуком рядом с «Запустить» проводит скрипт по барам и показывает значение каждой переменной на каждом из них."
@@ -7304,6 +7340,9 @@ msgstr "Период торговли"
 
 msgid "Trading sessions"
 msgstr "Торговые сессии"
+
+msgid "TradingView's Pine libraries"
+msgstr "Библиотеки Pine от TradingView"
 
 msgid "Traditional"
 msgstr "Традиционный"
@@ -7728,6 +7767,9 @@ msgstr "Профиль объёма видимого диапазона"
 msgid "Volume Weighted Moving Average"
 msgstr "Средневзвешенная по объёму средняя"
 
+msgid "Volume delta and ratings"
+msgstr "Дельта объёма и рейтинги"
+
 msgid "Volume leaders"
 msgstr "Лидеры по объёму"
 
@@ -7791,6 +7833,9 @@ msgstr "День рождения Вашингтона"
 msgid "Watch"
 msgstr "Следить за"
 
+msgid "Watch the agent work"
+msgstr "Смотрите, как работает агент"
+
 msgid "Watches the first {MAX_LIST} symbols."
 msgstr "Следит за первыми {MAX_LIST} символами."
 
@@ -7803,6 +7848,9 @@ msgstr "Список: {0}"
 
 msgid "Watchlists"
 msgstr "Списки"
+
+msgid "Watchlists from a file"
+msgstr "Списки из файла"
 
 msgid "Weakening"
 msgstr "Ослабление"

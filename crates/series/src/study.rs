@@ -799,6 +799,9 @@ pub struct Ctx<'a> {
     /// nothing older). If not, a longer interval built from them has a
     /// first period that may lack its start: a script leaves it out.
     pub whole_history: bool,
+    /// The first and last bar in view on the chart, by time, for scripts
+    /// that only look at those. `None`: all of them.
+    pub visible: Option<(i64, i64)>,
 }
 
 /// Bar `i` of the real bars, when they line up with the chart's `n`.
@@ -1068,6 +1071,8 @@ pub struct Instance {
     real: Option<std::sync::Arc<Vec<Bar>>>,
     /// See [`Ctx::whole_history`].
     whole_history: bool,
+    /// See [`Ctx::visible`].
+    visible: Option<(i64, i64)>,
     /// The study it replaced, whose state (a strategy's trades) shows until
     /// this one has run (`show_meanwhile`).
     meanwhile: Option<Box<dyn Study>>,
@@ -1127,6 +1132,7 @@ impl Instance {
             links: Vec::new(),
             real: None,
             whole_history: false,
+            visible: None,
             meanwhile: None,
         }
     }
@@ -1173,6 +1179,12 @@ impl Instance {
     /// ([`Ctx::whole_history`]); set before a run from the first bar.
     pub fn set_whole_history(&mut self, whole: bool) {
         self.whole_history = whole;
+    }
+
+    /// The bars in view ([`Ctx::visible`]); set before a run from the first
+    /// bar.
+    pub fn set_visible(&mut self, visible: Option<(i64, i64)>) {
+        self.visible = visible;
     }
 
     /// Starts over on a new series (new history, changed inputs).
@@ -1379,6 +1391,7 @@ impl Instance {
                 links: &self.links,
                 real: real_at(&self.real, i, n),
                 whole_history: self.whole_history,
+                visible: self.visible,
             };
             self.committed.step(&c, &mut self.scratch);
             self.out.write(i, &self.scratch);
@@ -1406,6 +1419,7 @@ impl Instance {
             links: &self.links,
             real: real_at(&self.real, n - 1, n),
             whole_history: self.whole_history,
+            visible: self.visible,
         };
         last.step(&c, &mut self.scratch);
         self.out.write(n - 1, &self.scratch);

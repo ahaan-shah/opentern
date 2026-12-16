@@ -423,7 +423,7 @@ msgstr ""
 msgid "Agent"
 msgstr ""
 
-msgid "Agent drawing animations"
+msgid "Agent animations"
 msgstr ""
 
 msgid "Agent panel"
@@ -1331,6 +1331,9 @@ msgstr ""
 msgid "Chat id"
 msgstr ""
 
+msgid "Chat with OpenCode beside the chart, local models included. Add and manage agents in Settings → Agents."
+msgstr ""
+
 msgid "Chatham Islands"
 msgstr ""
 
@@ -1394,6 +1397,9 @@ msgid "Choose a scripts folder"
 msgstr ""
 
 msgid "Choose a snapshots folder"
+msgstr ""
+
+msgid "Choose a source for US stocks, Indian stocks and forex in Settings → Data providers."
 msgstr ""
 
 msgid "Choose file"
@@ -1926,6 +1932,12 @@ msgid "Culture Day"
 msgstr ""
 
 msgid "Cum. profit"
+msgstr ""
+
+msgid "Cumulative Volume Delta"
+msgstr ""
+
+msgid "Cumulative Volume Delta and Technical Ratings are in Indicators, worked out with TradingView's own code."
 msgstr ""
 
 msgid "Currency"
@@ -2637,6 +2649,9 @@ msgstr ""
 msgid "Fibonacci"
 msgstr ""
 
+msgid "Fifteen official libraries work with import, older versions too, and many more published scripts run."
+msgstr ""
+
 msgid "Fill"
 msgstr ""
 
@@ -3121,6 +3136,9 @@ msgstr ""
 msgid "Import"
 msgstr ""
 
+msgid "Import a TradingView export, a CSV or a plain list of tickers."
+msgstr ""
+
 msgid "Import and restart"
 msgstr ""
 
@@ -3252,6 +3270,9 @@ msgid "It ended with code {n}."
 msgstr ""
 
 msgid "Italic"
+msgstr ""
+
+msgid "Its cursor draws on your chart, runs the Screener and Strategy Lab, and types scripts into the editor. Turn it off in Settings → General."
 msgstr ""
 
 msgid "JSON"
@@ -4809,6 +4830,9 @@ msgstr ""
 msgid "OpenCode follows its own permission settings: by default it works without asking."
 msgstr ""
 
+msgid "OpenCode, and a page for your agents"
+msgstr ""
+
 msgid "Opened Order flow"
 msgstr ""
 
@@ -5152,6 +5176,9 @@ msgid "Pick the markets to follow"
 msgstr ""
 
 msgid "Pick two different inputs."
+msgstr ""
+
+msgid "Pick where prices come from"
 msgstr ""
 
 msgid "Pick your agent"
@@ -5968,6 +5995,9 @@ msgstr ""
 msgid "Save"
 msgstr ""
 
+msgid "Save a screen and run it again in one click, or turn its matches into a watchlist."
+msgstr ""
+
 msgid "Save a snapshot"
 msgstr ""
 
@@ -6067,6 +6097,9 @@ msgid "Screener"
 msgstr ""
 
 msgid "Screener settings"
+msgstr ""
+
+msgid "Screener templates"
 msgstr ""
 
 msgid "Script"
@@ -6878,6 +6911,9 @@ msgstr ""
 msgid "Teachers' Day"
 msgstr ""
 
+msgid "Technical Ratings"
+msgstr ""
+
 msgid "Technicals"
 msgstr ""
 
@@ -6992,7 +7028,7 @@ msgstr ""
 msgid "The agent knows more"
 msgstr ""
 
-msgid "The agent's cursor draws on the chart, and its code types itself into the Script Editor."
+msgid "The agent's cursor draws on the chart, works the panels and types its code into the Script Editor."
 msgstr ""
 
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
@@ -7303,6 +7339,9 @@ msgid "Trading range"
 msgstr ""
 
 msgid "Trading sessions"
+msgstr ""
+
+msgid "TradingView's Pine libraries"
 msgstr ""
 
 msgid "Traditional"
@@ -7728,6 +7767,9 @@ msgstr ""
 msgid "Volume Weighted Moving Average"
 msgstr ""
 
+msgid "Volume delta and ratings"
+msgstr ""
+
 msgid "Volume leaders"
 msgstr ""
 
@@ -7791,6 +7833,9 @@ msgstr ""
 msgid "Watch"
 msgstr ""
 
+msgid "Watch the agent work"
+msgstr ""
+
 msgid "Watches the first {MAX_LIST} symbols."
 msgstr ""
 
@@ -7802,6 +7847,9 @@ msgid "Watchlist: {0}"
 msgstr ""
 
 msgid "Watchlists"
+msgstr ""
+
+msgid "Watchlists from a file"
 msgstr ""
 
 msgid "Weakening"

@@ -1,0 +1,71 @@
+//@version=6
+strategy("Strategy", overlay = true, initial_capital = 10000)
+import TradingView/Strategy/5 as s
+import TradingView/Strategy/4 as old
+check(string what, float a, float b, float tol = 1e-9) =>
+    if na(a) != na(b) or (not na(a) and math.abs(a - b) > tol * math.max(1.0, math.abs(b)))
+        runtime.error(str.format("{0} on bar {1}: {2} instead of {3}", what, bar_index, str.tostring(a, "#.############"), str.tostring(b, "#.############")))
+same(string what, string a, string b) =>
+    if a != b
+        runtime.error(what + " on bar " + str.tostring(bar_index) + ": \"" + a + "\" instead of \"" + b + "\"")
+yes(string what, bool ok) =>
+    if not ok
+        runtime.error(what + " on bar " + str.tostring(bar_index))
+if bar_index % 10 == 0
+    strategy.entry("L", bar_index % 20 == 0 ? strategy.long : strategy.short, qty = 2)
+bool open = strategy.position_size != 0
+float avg = strategy.position_avg_price
+float side = math.sign(strategy.position_size)
+check("percentToTicks", s.percentToTicks(2), open ? 0.02 * avg / syminfo.mintick : na)
+check("percentToTicks from", s.percentToTicks(2, close), open ? 0.02 * close / syminfo.mintick : na)
+check("percentToPrice", s.percentToPrice(-3), open ? 0.97 * avg : na)
+check("percentToCurrency", s.percentToCurrency(close, 5), close * 0.05 * syminfo.pointvalue)
+check("percentProfit", s.percentProfit(close), open ? (close / avg - 1) * side * 100 : na, 1e-7)
+check("priceToTicks", s.priceToTicks(close), close / syminfo.mintick)
+check("ticksToPrice", s.ticksToPrice(50), open ? avg + 50 * syminfo.mintick : na)
+check("ticksToCurrency", s.ticksToCurrency(50), 50 * syminfo.mintick * syminfo.pointvalue)
+check("ticksToStopLevel", s.ticksToStopLevel(50), open ? avg - 50 * syminfo.mintick * side : na)
+check("ticksToTpLevel", s.ticksToTpLevel(50), open ? avg + 50 * syminfo.mintick * side : na)
+check("size by ticks", s.calcPositionSizeByStopLossTicks(100, 1), math.floor(strategy.equity * 0.01 / (100 * syminfo.mintick * syminfo.pointvalue)))
+check("size by percent", s.calcPositionSizeByStopLossPercent(5, 1), math.floor(strategy.equity * 0.01 / (close * 5 / 100 * syminfo.pointvalue)))
+check("version 4", old.percentToTicks(2), s.percentToTicks(2))
+check("version 4 Sharpe", old.sharpeRatio(2.0, true), s.sharpeRatio(2.0, true))
+// The exits it places are the ones strategy.exit() would.
+s.exitPercent("Exit", 1.0, 2.0)
+// Its ratios, from monthly returns worked out here.
+monthOf(int t) => year(t, "UTC") * 12 + month(t, "UTC") - 1
+add(array<float> into, int upTo, int from, float total) =>
+    into.push(total)
+    if upTo - from > 1
+        for _ = 1 to upTo - from - 1
+            into.push(0.0)
+    upTo
+if barstate.islast
+    array<float> months = array.new<float>()
+    int at = monthOf(strategy.closedtrades.entry_time(0))
+    float sum = 0.0
+    for i = 0 to strategy.closedtrades - 1
+        int m = monthOf(strategy.closedtrades.exit_time(i))
+        if m > at
+            at := add(months, m, at, sum)
+            sum := 0.0
+        sum += strategy.closedtrades.profit(i)
+    yes("enough trades", strategy.closedtrades > 20 and months.size() > 1)
+    if strategy.opentrades == 0
+        months.push(sum)
+        while months.size() > 0 and months.last() == 0
+            months.pop()
+        array<float> pct = array.new<float>()
+        float cum = strategy.initial_capital
+        for p in months
+            pct.push(p / cum)
+            cum += p
+        check("sharpeRatio", s.sharpeRatio(), (pct.avg() - 0.02 / 12) / pct.stdev(), 1e-7)
+        float down = 0.0
+        for p in pct
+            down += math.pow(math.min(0, p - 0.02 / 12), 2)
+        check("sortinoRatio", s.sortinoRatio(), (pct.avg() - 0.02 / 12) / math.sqrt(down / pct.size()), 1e-7)
+if barstate.isconfirmed and session.islastbar
+    s.closeAllAtEndOfSession("close")
+    s.closeAtEndOfSession("L")
+plot(strategy.equity)

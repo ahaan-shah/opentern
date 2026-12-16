@@ -42,6 +42,15 @@ fn lex_line(s: &str, line: usize) -> Result<Vec<Tok>, Error> {
         if ch == '/' && c.get(i + 1) == Some(&'/') {
             break;
         }
+        if (ch == '"' || ch == '\'') && c[i..].starts_with(&[ch; 3]) {
+            // As it's written, line breaks too.
+            let Some(n) = c[i + 3..].windows(3).position(|w| w == [ch; 3]) else {
+                return Err(Error::at(line, "This string isn't closed."));
+            };
+            out.push(Tok::Str(c[i + 3..i + 3 + n].iter().collect()));
+            i += n + 6;
+            continue;
+        }
         if ch == '"' || ch == '\'' {
             let mut j = i + 1;
             let mut text = String::new();
@@ -149,23 +158,7 @@ fn ends_open(toks: &[Tok]) -> bool {
     match toks.last() {
         Some(Tok::Op(op)) => matches!(
             *op,
-            "," | "("
-                | "["
-                | "+"
-                | "-"
-                | "*"
-                | "/"
-                | "%"
-                | "?"
-                | ":"
-                | "="
-                | ":="
-                | "=="
-                | "!="
-                | "<"
-                | ">"
-                | "<="
-                | ">="
+            "(" | "[" | "+" | "-" | "*" | "/" | "%" | "?" | ":" | "=" | ":=" | "==" | "!=" | "<" | ">" | "<=" | ">="
         ),
         Some(Tok::Ident(w)) => w == "and" || w == "or" || w == "not",
         _ => false,
@@ -182,23 +175,39 @@ fn depth(toks: &[Tok]) -> i32 {
         .sum()
 }
 
-/// Whether `s` ends inside a string literal (outside comments).
-fn ends_in_string(s: &str) -> bool {
+/// Whether `s` ends inside a string literal (outside comments), and whether
+/// that one's in triple quotes.
+fn ends_in_string(s: &str) -> Option<bool> {
     let mut quote = None;
+    let mut rest = s;
     let mut it = s.chars().peekable();
     while let Some(c) = it.next() {
+        if quote.is_none() && (rest.starts_with("\"\"\"") || rest.starts_with("'''")) {
+            let end = rest[3..].find(&rest[..3]);
+            match end {
+                Some(n) => {
+                    rest = &rest[n + 6..];
+                    it = rest.chars().peekable();
+                    continue;
+                }
+                None => return Some(true),
+            }
+        }
+        rest = &rest[c.len_utf8()..];
         match quote {
             Some(_) if c == '\\' => {
-                it.next();
+                if let Some(x) = it.next() {
+                    rest = &rest[x.len_utf8()..];
+                }
             }
             Some(q) if c == q => quote = None,
             Some(_) => {}
             None if c == '"' || c == '\'' => quote = Some(c),
-            None if c == '/' && it.peek() == Some(&'/') => return false,
+            None if c == '/' && it.peek() == Some(&'/') => return None,
             None => {}
         }
     }
-    quote.is_some()
+    quote.map(|_| false)
 }
 
 /// Splits source into logical lines.
@@ -211,8 +220,13 @@ pub fn lines(src: &str) -> Result<Vec<Line>, Error> {
         // A string wrapped onto indented lines (v6): the line break and the
         // next line's indentation aren't part of it.
         let mut raw = std::borrow::Cow::Borrowed(raw);
-        while ends_in_string(&raw) {
+        while let Some(triple) = ends_in_string(&raw) {
             match phys.next() {
+                // In triple quotes the text is kept as it's written.
+                Some((_, next)) if triple => {
+                    raw.to_mut().push('\n');
+                    raw.to_mut().push_str(next);
+                }
                 Some((_, next)) if next.starts_with([' ', '\t']) => raw.to_mut().push_str(next.trim_start()),
                 _ => return Err(Error::at(line_no, "This string isn't closed.")),
             }
@@ -237,6 +251,12 @@ pub fn lines(src: &str) -> Result<Vec<Line>, Error> {
             toks,
             line: line_no,
         });
+    }
+    // A comma after a line's last statement says nothing more.
+    for l in &mut out {
+        if l.toks.last() == Some(&Tok::Op(",")) {
+            l.toks.pop();
+        }
     }
     Ok(out)
 }

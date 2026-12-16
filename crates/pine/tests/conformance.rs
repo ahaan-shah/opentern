@@ -368,6 +368,7 @@ fn timing_step_overhead() {
                     links: &[],
                     real: None,
                     whole_history: false,
+                    visible: None,
                 };
                 st.step(&c, &mut o);
             }

@@ -145,14 +145,19 @@ in the editor.
   perpetual's `…_OI` ticker (a spot pair: the same exchange's perpetual; none
   elsewhere), `format.volume`, its own pane (`open_interest_is_built_in`).
   The data is in `docs/notes/data.md` → Open interest.
+- Cumulative Volume Delta (`@opentern/cumulative_volume_delta.pine`, Volume): candles
+  from `requestVolumeDelta` in TradingView's `ta/14`, restarting each anchor period
+  (1D); the bars inside are 1 minute on intraday charts, 5 minutes on daily ones and an
+  hour above (a second on seconds charts), or the interval picked. Checked against sums of the same intrabars worked out apart.
+- Technical Ratings (`@opentern/technical_ratings.pine`, Oscillators): TradingView's
+  `TechnicalRating/3`, coloured strong past ±0.5 and neutral within ±0.1.
 
 Still to port:
 - Need data Opentern doesn't fetch yet: Advance/Decline Line and Ratio (market
   breadth), Cumulative Volume Index (breadth),
-  Cumulative Volume Delta and Up/Down Volume (intrabar volume).
-- Not yet, to get exactly right: Technical Ratings (26 sub-ratings whose exact
-  buy/sell rules need TradingView's source) and Bollinger Bars (how it colours and
-  draws its bars). Both wait for the script source or an export.
+  Up/Down Volume (intrabar volume).
+- Not yet, to get exactly right: Bollinger Bars (how it colours and draws its bars);
+  it waits for the script source or an export.
 
 ## Defaults to double-check against TradingView
 
@@ -208,10 +213,23 @@ number of warm-up rows to ignore.
 Bundled Pine libraries (`crates/pine/libs/`, used through `import`, unchanged
 apart from line endings):
 
-| Library | Author | URL | Licence | Version |
+| Library | Author | URL | Licence | Versions |
 |---|---|---|---|---|
-| `TradingView/ta/9` | TradingView | https://www.tradingview.com/script/BICzyhq0-ta/ | MPL-2.0 | 9 (2024-11-26) |
-| `TradingView/RelativeValue/3` (imported by ta) | TradingView | https://www.tradingview.com/script/cZnSLls2-RelativeValue/ | MPL-2.0 | 3 (2024-11-26) |
+| `TradingView/Color` | TradingView | https://www.tradingview.com/script/Fa4lStNd-Color/ | MPL-2.0 | 2 |
+| `TradingView/RelativeValue` | TradingView | https://www.tradingview.com/script/cZnSLls2-RelativeValue/ | MPL-2.0 | 2, 3, 4 |
+| `TradingView/RiskMetrics` | TradingView | https://www.tradingview.com/script/oOgZRqiM-RiskMetrics/ | MPL-2.0 | 2, 3 |
+| `TradingView/Strategy` | TradingView | https://www.tradingview.com/script/mCOgJC67-Strategy/ | MPL-2.0 | 4, 5 |
+| `TradingView/ta` | TradingView | https://www.tradingview.com/script/BICzyhq0-ta/ | MPL-2.0 | 5, 7, 8, 9, 10, 12, 14 |
+| `TradingView/TechnicalRating` | TradingView | https://www.tradingview.com/script/jDWyb5PG-TechnicalRating/ | MPL-2.0 | 3 |
+| `TradingView/ValueAtTime` | TradingView | https://www.tradingview.com/script/FjIfbP3i-ValueAtTime/ | MPL-2.0 | 1, 2 |
+| `TradingView/ZigZag` | TradingView | https://www.tradingview.com/script/bzIRuGXC-ZigZag/ | MPL-2.0 | 7, 8, 9 |
+| `PineCoders/Alerts` | PineCoders | https://www.tradingview.com/script/ukFhL5WK-Alerts/ | MPL-2.0 | 1 |
+| `PineCoders/ConditionalAverages` | PineCoders | https://www.tradingview.com/script/9l0ZpuQU-ConditionalAverages/ | MPL-2.0 | 2 |
+| `PineCoders/getSeries` | PineCoders | https://www.tradingview.com/script/Bn7QkdZR-getSeries/ | MPL-2.0 | 3 |
+| `PineCoders/lower_tf` | PineCoders | https://www.tradingview.com/script/UxiDkNg0-lower-tf/ | MPL-2.0 | 4, 5 |
+| `PineCoders/Strings` | PineCoders | https://www.tradingview.com/script/rYX3lueB-Strings/ | MPL-2.0 | 1, 2 |
+| `PineCoders/Time` | PineCoders | https://www.tradingview.com/script/tyeeNU9I-Time/ | MPL-2.0 | 2, 4, 5 |
+| `PineCoders/VisibleChart` | PineCoders | https://www.tradingview.com/script/j7vCseM2-VisibleChart/ | MPL-2.0 | 4, 5 |
 
 No indicator ports yet. Only MPL-2.0 (or more permissive) open-source TradingView scripts may
 be ported; record author, URL, licence and version here, and keep the port's

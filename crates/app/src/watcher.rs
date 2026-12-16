@@ -326,6 +326,7 @@ impl Watcher {
                         // Alerts look at the newest bars: a cut-off first
                         // period stays out, as by default.
                         whole_history: false,
+                        visible: None,
                     };
                     if let Some(job) = crate::chart::jobs::Job::start(a.id as u64, work) {
                         r.job = Some(job);

@@ -182,18 +182,37 @@ keep their original pane.
   x` compiles their functions, methods, types and enums under `x.`; the env key hashes
   the libraries so importers recompile when one is saved. Library-level variables aren't
   imported.
-- **Bundled libraries** (Oct 2026, `crates/pine/libs/`, `src/libs.rs`): TradingView's
-  `ta/9` and the `RelativeValue/3` it imports (MPL-2.0, logged in `docs/indicators.md`;
-  list them in `THIRD-PARTY-LICENSES.txt` at Phase 14). An import matching the whole
-  path wins over the scripts folder; other versions get "Opentern includes …".
-  `import TradingView/ta/9 as ta` merges with the built-in `ta.*` (user functions
-  shadow natives). Tests: every export runs, and 17 match built-ins exactly (the
-  "alternate" `*2` versions and `vStop` seed differently, equal once warmed up).
-  Engine gaps the libraries found, now fixed: strings wrapped onto indented lines,
-  user-function overloads (picked by binding plus evident argument types), methods
-  called as functions `f(x, …)`, built-in series as parameter defaults (`= hl2`),
-  `security_lower_tf` with a tuple expression (a tuple of arrays), and
-  `timeframe.change` is false on the first bar (as TradingView's).
+- **Bundled libraries** (`crates/pine/libs/<publisher>/<name>-<version>.pine`, listed
+  in `src/libs.rs`; widened Dec 2026, issue #132): 15 official ones from TradingView and
+  PineCoders with the older versions scripts still import, as published (MPL-2.0; the
+  table is in `docs/indicators.md`). **Ship them unchanged**: no renaming, no "Opentern"
+  editions, fixes go in the engine. To add one: the file, a `lib!` line, the table, its
+  script in `crates/pine/tests/libraries/`, then `scripts/third-party-licenses.py`.
+  - An import matching the whole path wins over the scripts folder. A `TradingView/ta`
+    version we don't have runs on the next one up that we do, and the script's log says
+    so; any other missing version is an error naming the ones included.
+  - `import TradingView/ta/14 as ta` merges with the built-in `ta.*` (user functions
+    shadow natives).
+  - **Each library is its own world** (`compile.rs`, `Home`): its functions see its own
+    constants, imports, types and version's rules, never the script's, and two
+    libraries (or two versions of one) with the same names don't mix.
+  - Not bundled: `PineCoders/LibraryStopwatch`, `TradingView/Request`,
+    `TradingView/LibraryCOT` (data we don't have), and community ones.
+  - **Tests** (`crates/pine/tests/libraries.rs`): every export of every version runs on
+    ordinary and on odd data (gaps, no volume, few bars), results are checked against
+    values worked out independently, `requestVolumeDelta` against sums of the same
+    intrabars, the libraries are kept apart, and `VisibleChart` follows the view.
+- **The visible range** (`chart.left_visible_bar_time`, `right_…`; `Ctx::visible`): a
+  script that reads them (`reads_view`) reruns once the chart has stopped moving
+  (`chart/jobs.rs`, `rerun_view_readers`).
+- **What old scripts get away with** (`tests::loose_syntax`): before v6 an argument given
+  twice keeps the first (`args::Repeats`), a number as a strategy's direction (0 is
+  short), `linktoseries`, `//@version = 4`, a comma ending a line. In any version:
+  `for int i = …` and triple-quoted strings. Not supported: `request.seed`,
+  `request.earnings`, `request.footprint`.
+- **Checked against about 1,000 published scripts** (Dec 2026; they aren't ours to
+  commit): 908 run where 865 did, and none that ran stopped. Most of the rest import
+  community libraries.
 - Built-ins that draw (`series/src/builtins/drawn.rs`): Zig Zag, Auto Fib Retracement,
   Pivot Points Standard (six types), Linear Regression Channel. 92 built-ins in all.
 - App: a Pine script that fails its very first compile gets a placeholder legend row

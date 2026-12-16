@@ -403,10 +403,12 @@ impl Parser {
             c.pos += 2;
             let mut params = Vec::new();
             while !c.eat_op(")") {
+                let simple =
+                    matches!(c.peek(), Some(Tok::Ident(w)) if w == "simple" || w == "const") && is_name(c.peek_at(1));
                 let ty = try_type(&mut c);
                 let p = c.ident("a parameter name")?;
                 let default = if c.eat_op("=") { Some(Self::expr(&mut c)?) } else { None };
-                params.push((p, default, ty));
+                params.push((p, default, ty, simple));
                 if !c.eat_op(",") && !matches!(c.peek(), Some(Tok::Op(")"))) {
                     return Err(c.err("Expected ',' or ')' in the parameters."));
                 }
@@ -590,6 +592,11 @@ impl Parser {
                     body,
                     line: ln,
                 }));
+            }
+            // `for int i = …`: the type says nothing new.
+            let typed = matches!(c.peek(), Some(Tok::Ident(w)) if matches!(w.as_str(), "int" | "float" | "bool" | "string" | "color"));
+            if typed && is_name(c.peek_at(1)) && c.peek_at(1) != Some(&Tok::Ident("in".into())) {
+                c.pos += 1;
             }
             let var = c.ident("the loop variable")?;
             if c.eat_word("in") {

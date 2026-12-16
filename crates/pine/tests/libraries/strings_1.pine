@@ -1,0 +1,21 @@
+//@version=6
+indicator("Strings")
+import PineCoders/Strings/1 as st
+check(string what, float a, float b, float tol = 1e-9) =>
+    if na(a) != na(b) or (not na(a) and math.abs(a - b) > tol * math.max(1.0, math.abs(b)))
+        runtime.error(str.format("{0} on bar {1}: {2} instead of {3}", what, bar_index, str.tostring(a, "#.############"), str.tostring(b, "#.############")))
+same(string what, string a, string b) =>
+    if a != b
+        runtime.error(what + " on bar " + str.tostring(bar_index) + ": \"" + a + "\" instead of \"" + b + "\"")
+yes(string what, bool ok) =>
+    if not ok
+        runtime.error(what + " on bar " + str.tostring(bar_index))
+same("left", st.leftOf("BINANCE:BTCUSDT", ":"), "BINANCE")
+same("right", st.rightOf("BINANCE:BTCUSDT", ":"), "BTCUSDT")
+same("second", st.leftOf("a,b,c,d", ",", 1), "a,b")
+same("right of second", st.rightOf("a,b,c,d", ",", 1), "c,d")
+string changing = str.tostring(bar_index) + "/" + str.tostring(bar_index * 2)
+same("series left", st.leftOf(changing, "/"), str.tostring(bar_index))
+string sep = bar_index % 2 == 0 ? "-" : "+"
+same("series separator", st.leftOf("x" + sep + str.tostring(bar_index), sep), "x")
+plot(close)

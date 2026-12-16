@@ -1,0 +1,35 @@
+//@version=6
+indicator("ZigZag", overlay = true, max_lines_count = 500, max_labels_count = 500)
+import TradingView/ZigZag/7 as zz
+check(string what, float a, float b, float tol = 1e-9) =>
+    if na(a) != na(b) or (not na(a) and math.abs(a - b) > tol * math.max(1.0, math.abs(b)))
+        runtime.error(str.format("{0} on bar {1}: {2} instead of {3}", what, bar_index, str.tostring(a, "#.############"), str.tostring(b, "#.############")))
+same(string what, string a, string b) =>
+    if a != b
+        runtime.error(what + " on bar " + str.tostring(bar_index) + ": \"" + a + "\" instead of \"" + b + "\"")
+yes(string what, bool ok) =>
+    if not ok
+        runtime.error(what + " on bar " + str.tostring(bar_index))
+var settings = zz.Settings.new(3.0, 6, color.blue)
+var zigzag = zz.newInstance(settings)
+bool changed = zigzag.update()
+zz.Pivot last = zigzag.lastPivot()
+var int found = 0
+if changed
+    found += 1
+if not na(last)
+    yes("its price is a high or low in the past", last.end.index <= bar_index)
+    if not (barstate.islast)
+        check("the bar it names", last.isHigh ? high[bar_index - last.end.index] : low[bar_index - last.end.index], last.end.price)
+if barstate.islast
+    yes("pivots", zigzag.pivots.size() > 10 and found >= zigzag.pivots.size() - 1)
+    for i = 1 to zigzag.pivots.size() - 1
+        zz.Pivot a = zigzag.pivots.get(i - 1)
+        zz.Pivot b = zigzag.pivots.get(i)
+        yes("they alternate", a.isHigh != b.isHigh)
+        yes("they join up", a.end.index == b.start.index and a.end.price == b.start.price)
+        yes("the move is big enough", math.abs(b.end.price / a.end.price - 1) * 100 >= 3.0 - 1e-9)
+    yes("lines drawn", line.all.size() > 10)
+var def = zz.newInstance()
+def.update()
+plot(not na(last) ? last.end.price : na)

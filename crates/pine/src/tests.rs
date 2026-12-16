@@ -1291,15 +1291,24 @@ plot(ta.dema(close, 9) - (2 * ta.ema(close, 9) - ta.ema(ta.ema(close, 9), 9)))
     let dema_diff = &plots[plots.len() - 1];
     assert!(dema_diff.iter().filter(|v| v.is_finite()).all(|v| v.abs() < 1e-9));
 
-    // Older versions are part of the bundled one; newer ones say which ships.
+    // A version that isn't bundled gets the next one up, and the log says so.
+    let older = compile(
+        "//@version=6\nindicator(\"T\")\nimport TradingView/ta/11 as t\nplot(t.dema(close, 9))",
+        "t.pine",
+        Env::default(),
+    )
+    .unwrap();
+    let study = older.study(&Inputs::default());
+    assert!(study.logs()[0].contains("TradingView/ta/12"), "{:?}", study.logs());
+    // Another library's says which versions there are.
     let e = compile(
-        "//@version=6\nindicator(\"T\")\nimport TradingView/ta/10 as t\nplot(t.dema(close, 9))",
+        "//@version=6\nindicator(\"T\")\nimport TradingView/Color/9 as c\nplot(close)",
         "t.pine",
         Env::default(),
     )
     .err()
     .unwrap();
-    assert!(e.message.contains("TradingView/ta/9"), "{e}");
+    assert!(e.message.contains("TradingView/Color/2"), "{e}");
 }
 
 const VSTOP: &str = "volStop(src, atrlen, atrfactor) =>
@@ -2078,4 +2087,48 @@ fn security_counts_another_markets_day_as_its_chart_does() {
         let (own, _) = run_fed("plot(time(\"240\"))", &b, env(sym, own_kind));
         assert_eq!(via, own, "{sym} from a {chart} chart");
     }
+}
+
+/// Ways of writing things that real scripts use.
+#[test]
+fn loose_syntax() {
+    let last = |src: &str| -> f64 {
+        let s = compile(src, "t.pine", Env::default()).unwrap_or_else(|e| panic!("{src}: {e}"));
+        let mut st = s.study(&Inputs::default());
+        let out = st.run(&bars(60), H1);
+        assert!(st.error().is_none(), "{src}: {:?}", st.error());
+        *out.plots[0].last().unwrap()
+    };
+    // A loop variable's type, in both kinds of loop.
+    let v6 = "//@version=6\nindicator(\"T\")\n";
+    assert_eq!(
+        last(&format!("{v6}n = 0\nfor int i = 1 to 3\n    n += i\nplot(n)")),
+        6.0
+    );
+    let over = "n = 0.0\nfor float x in array.from(1.5, 2.5)\n    n += x\nplot(n)";
+    assert_eq!(last(&format!("{v6}{over}")), 4.0);
+    // Triple quotes hold line breaks and other quotes; `//` isn't a comment
+    // in them.
+    for q in ["\"\"\"", "'''"] {
+        let src = format!("{v6}s = {q}it's \"a\"\n  // b{q} + \"c\" // d\nplot(str.length(s))");
+        assert_eq!(last(&src), 16.0, "{src}");
+    }
+    assert!(compile(&format!("{v6}s = '''a\nplot(1)"), "t.pine", Env::default()).is_err());
+    // A comma at the end of a line joins nothing.
+    let v4 = "//@version=4\nstudy(\"T\")\n";
+    let src = "var a = array.new_float(0)\nif barstate.isfirst\n    array.push(a, 1),array.push(a, 2),\nn = array.size(a)\nplot(n)";
+    assert_eq!(last(&format!("{v4}{src}")), 2.0);
+    // Before version 6 an argument could come twice: the first counts.
+    let twice =
+        |v: u8| format!("//@version={v}\nindicator(\"T\", linktoseries = true)\nplot(5, title = \"a\", title = \"b\")");
+    assert_eq!(last(&twice(5)), 5.0);
+    assert!(compile(&twice(6), "t.pine", Env::default()).is_err());
+    let src = "//@version=5\nindicator(\"T\", title = \"U\")\nn = input.int(7, title = \"N\", defval = 9)\nplot(n)";
+    assert_eq!(last(src), 7.0);
+    // `//@version = 4`, and `transp` on plotarrow().
+    let src = "// (c) someone\n//@version = 4\nstudy(\"T\")\nplotarrow(round(2.4), transp = 40)";
+    assert_eq!(last(src), 2.0);
+    // A number as a direction.
+    let src = "//@version=4\nstrategy(\"T\")\nif bar_index == 5\n    strategy.entry(\"S\", 0, 2)\nplot(strategy.position_size)";
+    assert_eq!(last(src), -2.0);
 }

@@ -545,8 +545,23 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
 
 ## The agent at work (Dec 2026)
 After a TradingView-style "AI marks up the chart" video. Settings →
-Drawings → "Agent drawing animations" (`App::agent_anim`, store key
+General → "Agent animations" (`App::agent_anim`, store key
 `agent_animations`) turns all of it off.
+- **Panels** (`claude/cursor.rs`): the same pointer works the rest of the app:
+  the Screener (conditions, then Run), Strategy Lab (mode, inputs, Run),
+  Strategy Report, Indices, the market overview, Seasonality and the panel
+  tabs. A tool still does its work at once; `App::agent_plays` then plays a
+  `Scene` (`Step::press/add/then` on `Spot`s). Panels say where things are
+  while they draw (`cursor::mark`), parts not reached yet aren't painted
+  (`shown`, `part`), and results sweep in (`swept`). A spot out of view in a
+  list is scrolled to; one that never shows is skipped after `MISSING`; the
+  whole thing takes `MOST` at the longest; a click by the user, or
+  `snapshot`, shows everything at once. New panel tools: mark the spots and
+  add a scene.
+- **`open_panel` sizes the bottom panel** (`size`: small, half, large, max or a
+  percentage; `tab`), so the chart and a report fit together, and says what
+  share it took. `strategy_report` opens the Report's tab, unless the Script
+  Editor has unsaved edits.
 - **Chart** (`chart/agent.rs`): drawings the agent adds are in the chart at
   once (the tool answers straight away); `Chart::agent` (`Show`) plays them
   back: a pointer with the agent's name in an accent pill (ghost pills
@@ -565,6 +580,7 @@ Drawings → "Agent drawing animations" (`App::agent_anim`, store key
   new. While it plays the doc can't be edited or saved, and the "changed
   on disk" reload leaves it alone; at the end it holds exactly the disk.
 - Stills: `agent-draw` (sample markup plus Bollinger Bands, 2.5 s in) and
-  `agent-type` (a made-up Write, then an Edit).
+  `agent-type` (a made-up Write, then an Edit);
+  `agent-use:<screener|lab|walk|report|indices|overview|panel>` for the panels.
 - Checked with simulated calls (the stills) and the maintainer's own try
   with Claude; not yet with Codex, Antigravity or OpenCode.

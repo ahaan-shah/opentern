@@ -1,0 +1,86 @@
+//@version=6
+indicator("Color")
+import TradingView/Color/2 as c
+check(string what, float a, float b, float tol = 1e-9) =>
+    if na(a) != na(b) or (not na(a) and math.abs(a - b) > tol * math.max(1.0, math.abs(b)))
+        runtime.error(str.format("{0} on bar {1}: {2} instead of {3}", what, bar_index, str.tostring(a, "#.############"), str.tostring(b, "#.############")))
+same(string what, string a, string b) =>
+    if a != b
+        runtime.error(what + " on bar " + str.tostring(bar_index) + ": \"" + a + "\" instead of \"" + b + "\"")
+yes(string what, bool ok) =>
+    if not ok
+        runtime.error(what + " on bar " + str.tostring(bar_index))
+near(string what, color a, color b, float by = 1) =>
+    if math.abs(color.r(a) - color.r(b)) > by or math.abs(color.g(a) - color.g(b)) > by or math.abs(color.b(a) - color.b(b)) > by or math.abs(color.t(a) - color.t(b)) > 1
+        runtime.error(what + ": " + c.getHexString(a) + " instead of " + c.getHexString(b))
+// Known values.
+same("hex", c.getHexString(#2962FF), "#2962ffff")
+near("from hex", c.hexStringToColor("#2962FF"), #2962FF)
+[h, s, l, t] = c.getHSL(#FF0000)
+check("red's hue", h, 0)
+check("red's saturation", s > 1 ? s / 100 : s, 1)
+check("red's lightness", l > 1 ? l / 100 : l, 0.5)
+check("black on white", c.contrastRatio(color.black == #000000 ? color.black : #000000, #FFFFFF), 21, 1e-6)
+yes("white is light", c.isLightTheme(#FFFFFF) and not c.isLightTheme(#101010))
+near("negative", c.negative(#FF0000), #00FFFF)
+near("complement of red", c.complement(#FF0000), #00FFFF)
+[t1, t2] = c.triadicColors(#FF0000)
+near("triadic", t1, #00FF00)
+near("triadic 2", t2, #0000FF)
+near("black over white at half", c.overlay(color.new(#000000, 50), #FFFFFF), #7F7F7F, 2)
+near("added", c.add(#FF0000, #0000FF), #FF00FF)
+near("gradient start", c.fromGradient(0, 0, 1, #FF0000, #0000FF), #FF0000)
+near("gradient end", c.fromGradient(5, 0, 1, #FF0000, #0000FF), #0000FF)
+near("gradient middle", c.fromGradient(0.5, 0, 1, #000000, #C8C8C8), #646464)
+near("several steps", c.fromMultiStepGradient(15, array.from(0.0, 10.0, 20.0), array.from(#000000, #000000, #C8C8C8)), #646464)
+yes("palettes", c.gradientPalette(#FF0000, #0000FF, 7).size() == 7 and c.monoPalette(#2962FF).size() == 5)
+// There and back in every space, for a colour that changes with the bar.
+color x = color.rgb(bar_index * 37 % 256, bar_index * 59 % 256, bar_index * 83 % 256, bar_index * 7 % 100)
+round(color x, string space) =>
+    switch space
+        "LRGB" =>
+            [p, q, r, u] = c.getLRGB(x)
+            c.lrgbToColor(p, q, r, u)
+        "HSL" =>
+            [p, q, r, u] = c.getHSL(x)
+            c.hslToColor(p, q, r, u)
+        "HSV" =>
+            [p, q, r, u] = c.getHSV(x)
+            c.hsvToColor(p, q, r, u)
+        "HWB" =>
+            [p, q, r, u] = c.getHWB(x)
+            c.hwbToColor(p, q, r, u)
+        "XYZ" =>
+            [p, q, r, u] = c.getXYZ(x)
+            c.xyzToColor(p, q, r, u)
+        "XYY" =>
+            [p, q, r, u] = c.getXYY(x)
+            c.xyyToColor(p, q, r, u)
+        "LAB" =>
+            [p, q, r, u] = c.getLAB(x)
+            c.labToColor(p, q, r, u)
+        "OKLAB" =>
+            [p, q, r, u] = c.getOKLAB(x)
+            c.oklabToColor(p, q, r, u)
+        "LCH" =>
+            [p, q, r, u] = c.getLCH(x)
+            c.lchToColor(p, q, r, u)
+        "OKLCH" =>
+            [p, q, r, u] = c.getOKLCH(x)
+            c.oklchToColor(p, q, r, u)
+for space in array.from("LRGB", "HSL", "HSV", "HWB", "XYZ", "XYY", "LAB", "OKLAB", "LCH", "OKLCH")
+    near(space + " and back", round(x, space), x, str.startswith(space, "OK") ? 12 : 1)
+near("hex and back", c.hexStringToColor(c.getHexString(x)), x)
+[l1, a1, b1, u1] = c.getLAB(#FFFFFF)
+check("white's L*", l1, 100, 1e-3)
+if bar_index % 40 == 0
+    for kind in array.from("complementary", "split-complementary", "analogous", "triadic", "square", "rectangular", "pentadic", "hexadic")
+        matrix<color> m = c.harmonyPalette(color.new(x, 0), kind)
+        yes(kind, m.columns() == 5 and m.rows() >= 2)
+c.grayscale(x)
+c.analogousColors(x)
+c.splitComplements(x)
+c.tetradicColors(x)
+c.pentadicColors(x)
+c.hexadicColors(x)
+plot(close, color = x)

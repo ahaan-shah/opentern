@@ -2472,32 +2472,32 @@ impl App {
                     for e in &errors {
                         let line = error_line(e, &key);
                         let first = e.lines().find(|l| !l.trim().is_empty()).unwrap_or(e);
-                        let (rr, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::click());
+                        // The message wraps, so a long one is read whole; its
+                        // copy button keeps the right edge.
+                        let w = ui.available_width();
+                        let mut job = egui::text::LayoutJob::default();
+                        job.wrap.max_width = (w - 24.0 - 34.0).max(80.0);
+                        job.append(first, 0.0, egui::TextFormat::simple(mono.clone(), c.text));
+                        let at = format!("{}  {}", title, line.map(|l| trf!("[Ln {l}]")).unwrap_or_default());
+                        job.append(&at, 10.0, egui::TextFormat::simple(theme::regular(11.5), c.dim));
+                        let g = ui.painter().layout_job(job);
+                        let row = vec2(w, (g.size().y + 6.0).max(24.0));
+                        let (rr, resp) = ui.allocate_exact_size(row, Sense::click());
                         let hover = motion::hover_if(&resp, ui.rect_contains_pointer(rr));
                         ui.painter()
                             .rect_filled(rr, CornerRadius::same(4), motion::with_alpha(t.hover_wash(), hover));
                         let p = ui.painter();
                         p.text(
-                            pos2(rr.left() + 10.0, rr.center().y),
+                            pos2(rr.left() + 10.0, rr.top() + 12.0),
                             Align2::CENTER_CENTER,
                             ph::X_CIRCLE,
                             theme::regular(13.0),
                             t.neg,
                         );
-                        let g = p.text(
-                            pos2(rr.left() + 24.0, rr.center().y),
-                            Align2::LEFT_CENTER,
-                            first,
-                            mono.clone(),
-                            c.text,
-                        );
-                        p.text(
-                            pos2(g.right() + 10.0, rr.center().y),
-                            Align2::LEFT_CENTER,
-                            format!("{}  {}", title, line.map(|l| trf!("[Ln {l}]")).unwrap_or_default()),
-                            theme::regular(11.5),
-                            c.dim,
-                        );
+                        p.galley(pos2(rr.left() + 24.0, rr.center().y - g.size().y / 2.0), g, c.text);
+                        let copy = Rect::from_center_size(pos2(rr.right() - 14.0, rr.top() + 12.0), vec2(22.0, 22.0));
+                        let id = Id::new(("copy-problem", &key));
+                        crate::widgets::copy_button_tip(ui, t, e, copy, id, 14.0, Some(tr("Copy")));
                         if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                             jump = line;
                         }
@@ -3300,6 +3300,40 @@ mod tests {
         assert_eq!(a, 11, "it starts where pressed");
         assert!(b > 80, "the selection followed the scroll: to line {}", b + 1);
         d.frame(vec![crate::drive::Driver::button(below, false)]);
+    }
+
+    /// Issue #132: an error in Problems has a copy button that copies all of
+    /// it, and a long one wraps short of the button.
+    #[test]
+    fn a_problem_can_be_copied() {
+        let mut d = crate::drive::Driver::new("copy-problem");
+        let root = d.app.scripts_dir();
+        std::fs::create_dir_all(&root).unwrap();
+        let src = "//@version=6\nindicator(\"T\")\nimport someone/Missing/1 as PCtime\nplot(close)\n";
+        std::fs::write(root.join("a.pine"), src).unwrap();
+        d.app.open_in_editor("a.pine");
+        d.app.run_script();
+        d.wait(|a| a.scripts.iter().any(|s| s.error.is_some()));
+        let err = d.app.scripts[0].error.clone().unwrap().trim().to_string();
+        d.app.layout.tab = Some(crate::shell::Tab::Editor);
+        d.app.layout.panel_h = 420.0;
+        for _ in 0..60 {
+            d.frame(vec![]);
+        }
+        let text = d
+            .all_texts()
+            .into_iter()
+            .find(|(s, _)| s.starts_with(&err) && s.contains("a.pine"))
+            .expect("the error in Problems")
+            .1;
+        let copy = d
+            .text_rects(ph::COPY)
+            .into_iter()
+            .find(|c| c.left() >= text.right() && (text.top() - 6.0..text.bottom() + 6.0).contains(&c.center().y))
+            .expect("a copy button beside the error");
+        d.click(copy.center());
+        d.frame(vec![]);
+        assert_eq!(d.copied.as_deref(), Some(err.as_str()));
     }
 
     /// Issue #129: Run with an edit that can't be written says so, and the

@@ -1,0 +1,30 @@
+//@version=6
+indicator("Time")
+import PineCoders/Time/5 as PCtime
+import PineCoders/Time/4 as t4
+import PineCoders/Time/2 as t2
+check(string what, float a, float b, float tol = 1e-9) =>
+    if na(a) != na(b) or (not na(a) and math.abs(a - b) > tol * math.max(1.0, math.abs(b)))
+        runtime.error(str.format("{0} on bar {1}: {2} instead of {3}", what, bar_index, str.tostring(a, "#.############"), str.tostring(b, "#.############")))
+same(string what, string a, string b) =>
+    if a != b
+        runtime.error(what + " on bar " + str.tostring(bar_index) + ": \"" + a + "\" instead of \"" + b + "\"")
+yes(string what, bool ok) =>
+    if not ok
+        runtime.error(what + " on bar " + str.tostring(bar_index))
+check("next hour", PCtime.timeFrom(1, "hours"), time + 3600000)
+check("three days back, from the close", PCtime.timeFrom(-3, "days", "close"), timestamp(year(time_close), month(time_close), dayofmonth(time_close) - 3, hour(time_close), minute(time_close), second(time_close)))
+check("a month on", PCtime.timeFrom(1, "months"), timestamp(year, month + 1, dayofmonth, hour, minute, second))
+check("bars", PCtime.timeFrom(2, "chart"), time + 2 * timeframe.in_seconds() * 1000)
+check("version 4 has another order", t4.timeFrom("bar", 1, "hours"), time + 3600000)
+same("minutes", PCtime.formattedNoOfPeriods(90000), "1.5 minutes")
+same("one second", PCtime.formattedNoOfPeriods(1000), "1 second")
+same("in days", PCtime.formattedNoOfPeriods(129600000, "days"), "1.5 days")
+same("clock", t4.formattedTime(3723000), "01:02:03")
+same("date", t4.formattedDate(86400000), "1970-01-02")
+same("day", t4.formattedDay(0), "Thursday")
+same("hours as a timeframe", t4.secondsToTfString(3600), "60")
+same("days as a timeframe, by its own version's spelling", t4.secondsToTfString(86400), "1D")
+check("not since anything", PCtime.secondsSince(false), na)
+yes("since now", PCtime.secondsSince(true) >= 0)
+plot(close)
