@@ -120,12 +120,14 @@ pub(crate) fn parse_conid(v: &serde_json::Value, venue: Option<&str>) -> Option<
     }
 }
 
-/// Never substitute a similarly named or foreign listing for a US ticker.
-fn us_contract(v: &serde_json::Value, ticker: &str) -> Option<String> {
+/// The listing of exactly `ticker` on one of `venues` (a US or Indian
+/// stock picked to come from IBKR): never a similarly named or foreign
+/// one.
+fn exact_contract(v: &serde_json::Value, ticker: &str, venues: &[&str]) -> Option<String> {
     v.as_array()?
         .iter()
         .find(|row| {
-            row["description"].as_str().is_some_and(|d| US.contains(&d))
+            row["description"].as_str().is_some_and(|d| venues.contains(&d))
                 && row["symbol"].as_str().is_some_and(|s| s.trim() == ticker)
         })
         .and_then(conid_of)
@@ -251,10 +253,10 @@ impl Ibkr {
             "/iserver/secdef/search?symbol={}&secType=STK",
             crate::yahoo::urlencode(&ticker)
         ))?;
-        let contract = if sym.exchange() == "IBKR" {
-            parse_conid(&v, venue)
-        } else {
-            us_contract(&v, &ticker)
+        let contract = match sym.exchange() {
+            "IBKR" => parse_conid(&v, venue),
+            e @ ("NSE" | "BSE") => exact_contract(&v, &ticker, &[e]),
+            _ => exact_contract(&v, &ticker, &US),
         };
         let c = contract.ok_or_else(|| Error::Bad(format!("IBKR doesn't know {}.", sym.ticker())))?;
         conids()
@@ -400,14 +402,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn us_source_uses_the_exact_us_contract() {
+    fn a_market_source_uses_the_exact_listing() {
         let v = serde_json::json!([
             {"symbol":"ABC","description":"LSE","conid":1},
             {"symbol":"ABCD","description":"NASDAQ","conid":2},
             {"symbol":"BRK B","description":"NYSE","conid":3}
         ]);
-        assert_eq!(us_contract(&v, "ABC"), None);
-        assert_eq!(us_contract(&v, "BRK B").as_deref(), Some("3"));
+        assert_eq!(exact_contract(&v, "ABC", &US), None);
+        assert_eq!(exact_contract(&v, "BRK B", &US).as_deref(), Some("3"));
+        assert_eq!(exact_contract(&v, "ABC", &["NSE"]), None);
     }
 
     #[test]

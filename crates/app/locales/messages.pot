@@ -220,9 +220,6 @@ msgstr ""
 msgid "A value"
 msgstr ""
 
-msgid "AAPL daily bars received."
-msgstr ""
-
 msgid "AB=CD {0}"
 msgstr ""
 
@@ -515,6 +512,9 @@ msgstr ""
 msgid "Alpaca has no {0} bars"
 msgstr ""
 
+msgid "Alpaca · US stocks"
+msgstr ""
+
 msgid "Also change the charts already open, in every workspace"
 msgstr ""
 
@@ -708,6 +708,9 @@ msgid "Auto"
 msgstr ""
 
 msgid "Auto (fits data to screen)"
+msgstr ""
+
+msgid "Auto ({0})"
 msgstr ""
 
 msgid "Auto Fib Extension"
@@ -2420,7 +2423,13 @@ msgstr ""
 msgid "Enter the Alpaca key ID and secret key."
 msgstr ""
 
+msgid "Enter the OANDA API token and account ID."
+msgstr ""
+
 msgid "Enter the Telegram chat id to send alerts to."
+msgstr ""
+
+msgid "Enter the Upstox access token."
 msgstr ""
 
 msgid "Enter the change in %, more than 0."
@@ -3169,6 +3178,9 @@ msgstr ""
 msgid "Indian large caps"
 msgstr ""
 
+msgid "Indian stocks"
+msgstr ""
+
 msgid "Indicator"
 msgstr ""
 
@@ -3594,6 +3606,9 @@ msgid "Loading {0} symbols…"
 msgstr ""
 
 msgid "Loading…"
+msgstr ""
+
+msgid "Loads {0} from this source"
 msgstr ""
 
 msgid "Local"
@@ -5324,6 +5339,9 @@ msgstr ""
 msgid "Prices are asked for every 5 minutes while a market is closed, and Opentern backs off when Yahoo limits requests."
 msgstr ""
 
+msgid "Prices received."
+msgstr ""
+
 msgid "Prices since {0}"
 msgstr ""
 
@@ -5986,6 +6004,9 @@ msgstr ""
 msgid "Save layout"
 msgstr ""
 
+msgid "Save removes the {0} keys from this computer."
+msgstr ""
+
 msgid "Save screener template"
 msgstr ""
 
@@ -5999,9 +6020,6 @@ msgid "Save the results as CSV"
 msgstr ""
 
 msgid "Save the results as JSON"
-msgstr ""
-
-msgid "Save to remove both Alpaca keys from this device for all workspaces."
 msgstr ""
 
 msgid "Saved in your keychain (paste to replace)"
@@ -6524,6 +6542,9 @@ msgstr ""
 msgid "Source code"
 msgstr ""
 
+msgid "Sources"
+msgstr ""
+
 msgid "Special hours"
 msgstr ""
 
@@ -6893,7 +6914,10 @@ msgstr ""
 msgid "Templates that keep the text"
 msgstr ""
 
-msgid "Test connection"
+msgid "Test"
+msgstr ""
+
+msgid "Testing"
 msgstr ""
 
 msgid "Text"

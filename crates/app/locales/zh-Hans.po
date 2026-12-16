@@ -220,9 +220,6 @@ msgstr "横轴为估值或质量指标，纵轴为该期间涨跌"
 msgid "A value"
 msgstr "数值"
 
-msgid "AAPL daily bars received."
-msgstr "已收到 AAPL 日线数据。"
-
 msgid "AB=CD {0}"
 msgstr "AB=CD {0}"
 
@@ -515,6 +512,9 @@ msgstr "阿拉木图"
 msgid "Alpaca has no {0} bars"
 msgstr "Alpaca 没有 {0} K 线"
 
+msgid "Alpaca · US stocks"
+msgstr ""
+
 msgid "Also change the charts already open, in every workspace"
 msgstr "同时更改已打开的图表，在每个工作区中"
 
@@ -709,6 +709,9 @@ msgstr "自动"
 
 msgid "Auto (fits data to screen)"
 msgstr "自动（数据适应屏幕）"
+
+msgid "Auto ({0})"
+msgstr "自动（{0}）"
 
 msgid "Auto Fib Extension"
 msgstr "自动斐波那契扩展"
@@ -2420,8 +2423,14 @@ msgstr "请输入跟踪止损与价格的距离。"
 msgid "Enter the Alpaca key ID and secret key."
 msgstr "请输入 Alpaca 的密钥 ID 和密钥。"
 
+msgid "Enter the OANDA API token and account ID."
+msgstr "请输入 OANDA 的 API 令牌和账户 ID。"
+
 msgid "Enter the Telegram chat id to send alerts to."
 msgstr "请输入接收警报的 Telegram 聊天 ID。"
+
+msgid "Enter the Upstox access token."
+msgstr "请输入 Upstox 的访问令牌。"
 
 msgid "Enter the change in %, more than 0."
 msgstr "请输入涨跌幅 (%)，需大于 0。"
@@ -3169,6 +3178,9 @@ msgstr "印度市场"
 msgid "Indian large caps"
 msgstr "印度大盘股"
 
+msgid "Indian stocks"
+msgstr "印度股票"
+
 msgid "Indicator"
 msgstr "指标"
 
@@ -3595,6 +3607,9 @@ msgstr "正在加载 {0} 个品种…"
 
 msgid "Loading…"
 msgstr "加载中…"
+
+msgid "Loads {0} from this source"
+msgstr "从此来源加载 {0}"
 
 msgid "Local"
 msgstr "本地"
@@ -5324,6 +5339,9 @@ msgstr "价格和仓位大小"
 msgid "Prices are asked for every 5 minutes while a market is closed, and Opentern backs off when Yahoo limits requests."
 msgstr "休市期间每 5 分钟获取一次价格，Yahoo 限制请求时 Opentern 会主动退让。"
 
+msgid "Prices received."
+msgstr "已收到价格。"
+
 msgid "Prices since {0}"
 msgstr "{0} 起的价格"
 
@@ -5986,6 +6004,9 @@ msgstr "保存指标模板"
 msgid "Save layout"
 msgstr "保存布局"
 
+msgid "Save removes the {0} keys from this computer."
+msgstr "保存后将从此电脑移除 {0} 的密钥。"
+
 msgid "Save screener template"
 msgstr "保存筛选器模板"
 
@@ -6000,9 +6021,6 @@ msgstr "将结果保存为 CSV"
 
 msgid "Save the results as JSON"
 msgstr "将结果保存为 JSON"
-
-msgid "Save to remove both Alpaca keys from this device for all workspaces."
-msgstr "保存后将从此设备移除两项 Alpaca 密钥，影响所有工作区。"
 
 msgid "Saved in your keychain (paste to replace)"
 msgstr "已保存在钥匙串中（粘贴可替换）"
@@ -6524,6 +6542,9 @@ msgstr "来源"
 msgid "Source code"
 msgstr "源代码"
 
+msgid "Sources"
+msgstr "来源"
+
 msgid "Special hours"
 msgstr "特别时间"
 
@@ -6893,8 +6914,11 @@ msgstr "模板"
 msgid "Templates that keep the text"
 msgstr "保留文字的模板"
 
-msgid "Test connection"
-msgstr "测试连接"
+msgid "Test"
+msgstr "测试"
+
+msgid "Testing"
+msgstr "正在测试"
 
 msgid "Text"
 msgstr "文字"

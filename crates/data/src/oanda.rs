@@ -225,6 +225,15 @@ impl Oanda {
 }
 
 impl Provider for Oanda {
+    /// `FX:` pairs from OANDA keep their bars apart from Yahoo's.
+    fn cache_id(&self, sym: &Symbol) -> String {
+        if sym.exchange() == "OANDA" {
+            sym.id.clone()
+        } else {
+            format!("{}#oanda", sym.id)
+        }
+    }
+
     fn whole_history(&self, _tf: Timeframe) -> bool {
         // `latest` asks for one page of at most `COUNT` candles.
         false

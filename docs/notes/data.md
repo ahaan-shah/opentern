@@ -125,17 +125,22 @@ a pair with fewer.
   exchange prefix: `BYBIT:`, `OKX:`, `COINBASE:`, `KRAKEN:`, `BITFINEX:`, `GEMINI:`,
   `OANDA:`, `IBKR:`; US
   stocks → Alpaca and NSE/BSE → Upstox when their keys are set, else Yahoo.
-  Settings → Data providers → US stocks (`us_stock_source`) defaults to Auto.
-  Auto uses Alpaca with both keys, otherwise Yahoo. Explicit picks never
-  fall back silently. Yahoo and IBKR skip loading Alpaca for the hub and
-  alert daemon. IBKR needs an enabled gateway and a matching US contract;
-  explicit IBKR: symbols retain their original route and cache. The US
-  picker covers NASDAQ, NYSE, AMEX, ARCA and BATS. Test connection requests
-  two AAPL daily bars through the proposed provider off the UI thread,
-  without saving the edits. Removing the two device-wide Alpaca credentials
-  is staged until Save. Switching alone never removes them.
-  `Provider::cache_id` keeps IBKR, IEX and SIP bars apart from each other and
-  the original Yahoo cache for charts, extended hours and scripts. Changing
+  **Sources per market** (PR #127, widened Dec 2026): Settings → Data
+  providers → Sources picks each market's source (`creds::Market`, settings
+  `source_us`, `source_india`, `source_forex`): US stocks (NASDAQ, NYSE,
+  AMEX, ARCA, BATS) Yahoo, Alpaca or IBKR; NSE/BSE Yahoo, Upstox or IBKR;
+  `FX:` pairs Yahoo or OANDA. Auto (the default) is the keyed source once its
+  keys are saved, else Yahoo; IBKR only when picked. A pick without its keys
+  says so on the chart: no silent fallback. `hub::market_provider` serves
+  charts, EXT (Alpaca and IBKR only), quotes and Settings' Test (two daily
+  bars of `Market::sample`, off the UI thread, with the unsaved form).
+  Explicit `IBKR:`/`OANDA:` symbols keep their own route and cache. IBKR as a
+  market's source takes only the exact listing on that exchange
+  (`ibkr::exact_contract`; untested live, and IBKR cuts long NSE tickers, so
+  some won't be found). Remove saved keys (Alpaca, OANDA, Upstox) is staged
+  until Save; switching never removes keys.
+  `Provider::cache_id` keeps Alpaca (IEX/SIP), Upstox, OANDA and IBKR bars
+  apart from each other and from Yahoo's. Changing
   credentials restarts open chart sessions. Quotes for non-Yahoo, non-Binance symbols
   come from two daily bars every 30 s.
 - **Symbol lists (`lists.rs`, Dec 2026):** every source search keeps a list for is one

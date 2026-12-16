@@ -220,9 +220,6 @@ msgstr "En horizontal una medida de valoración o calidad, en vertical el cambio
 msgid "A value"
 msgstr "Un valor"
 
-msgid "AAPL daily bars received."
-msgstr "Se recibieron las velas diarias de AAPL."
-
 msgid "AB=CD {0}"
 msgstr "AB=CD {0}"
 
@@ -515,6 +512,9 @@ msgstr "Almaty"
 msgid "Alpaca has no {0} bars"
 msgstr "Alpaca no tiene barras de {0}"
 
+msgid "Alpaca · US stocks"
+msgstr ""
+
 msgid "Also change the charts already open, in every workspace"
 msgstr "Cambiar también los gráficos ya abiertos, en cada espacio"
 
@@ -709,6 +709,9 @@ msgstr "Auto"
 
 msgid "Auto (fits data to screen)"
 msgstr "Auto (ajustar datos a la pantalla)"
+
+msgid "Auto ({0})"
+msgstr "Auto ({0})"
 
 msgid "Auto Fib Extension"
 msgstr "Extensión Fib automática"
@@ -2420,8 +2423,14 @@ msgstr "Introduce a qué distancia sigue el stop al precio."
 msgid "Enter the Alpaca key ID and secret key."
 msgstr "Introduce el ID de clave y la clave secreta de Alpaca."
 
+msgid "Enter the OANDA API token and account ID."
+msgstr "Introduce el token de API y el ID de cuenta de OANDA."
+
 msgid "Enter the Telegram chat id to send alerts to."
 msgstr "Introduce el ID de chat de Telegram al que enviar las alertas."
+
+msgid "Enter the Upstox access token."
+msgstr "Introduce el token de acceso de Upstox."
 
 msgid "Enter the change in %, more than 0."
 msgstr "Escribe el cambio en %, mayor que 0."
@@ -3169,6 +3178,9 @@ msgstr "Mercados indios"
 msgid "Indian large caps"
 msgstr "Grandes empresas indias"
 
+msgid "Indian stocks"
+msgstr "Acciones de la India"
+
 msgid "Indicator"
 msgstr "Indicador"
 
@@ -3595,6 +3607,9 @@ msgstr "Cargando {0} símbolos…"
 
 msgid "Loading…"
 msgstr "Cargando…"
+
+msgid "Loads {0} from this source"
+msgstr "Carga {0} desde esta fuente"
 
 msgid "Local"
 msgstr "Local"
@@ -5324,6 +5339,9 @@ msgstr "Precios y tamaño de la posición"
 msgid "Prices are asked for every 5 minutes while a market is closed, and Opentern backs off when Yahoo limits requests."
 msgstr "Con el mercado cerrado, los precios se piden cada 5 minutos, y Opentern se frena cuando Yahoo limita las solicitudes."
 
+msgid "Prices received."
+msgstr "Precios recibidos."
+
 msgid "Prices since {0}"
 msgstr "Precios desde {0}"
 
@@ -5986,6 +6004,9 @@ msgstr "Guardar plantilla de indicadores"
 msgid "Save layout"
 msgstr "Guardar diseño"
 
+msgid "Save removes the {0} keys from this computer."
+msgstr "Al guardar se eliminan las claves de {0} de este ordenador."
+
 msgid "Save screener template"
 msgstr "Guardar plantilla del filtro"
 
@@ -6000,9 +6021,6 @@ msgstr "Guardar los resultados como CSV"
 
 msgid "Save the results as JSON"
 msgstr "Guardar los resultados como JSON"
-
-msgid "Save to remove both Alpaca keys from this device for all workspaces."
-msgstr "Al guardar, se eliminarán ambas claves de Alpaca de todos los espacios de trabajo de este dispositivo."
 
 msgid "Saved in your keychain (paste to replace)"
 msgstr "Guardado en tu llavero (pega para reemplazar)"
@@ -6524,6 +6542,9 @@ msgstr "Fuente"
 msgid "Source code"
 msgstr "Código fuente"
 
+msgid "Sources"
+msgstr "Fuentes"
+
 msgid "Special hours"
 msgstr "Horario especial"
 
@@ -6893,8 +6914,11 @@ msgstr "Plantillas"
 msgid "Templates that keep the text"
 msgstr "Plantillas que conservan el texto"
 
-msgid "Test connection"
-msgstr "Probar conexión"
+msgid "Test"
+msgstr "Probar"
+
+msgid "Testing"
+msgstr "Probando"
 
 msgid "Text"
 msgstr "Texto"

@@ -6,7 +6,7 @@
 use crate::binance::Binance;
 use crate::cache::Cache;
 pub use crate::creds::Credentials;
-use crate::creds::UsSource;
+use crate::creds::{Market, Source};
 use crate::demo::{self, Demo};
 use crate::provider::{Error, Live, Provider};
 use crate::resample;
@@ -761,11 +761,10 @@ pub(crate) fn provider_for(sym: &Symbol, demo: bool) -> Arc<dyn Provider> {
         "IBKR" => Arc::new(crate::ibkr::Ibkr::new(
             c.ibkr.as_deref().unwrap_or("https://localhost:5000"),
         )),
-        "NASDAQ" | "NYSE" | "AMEX" | "ARCA" | "BATS" => us_provider(&c, false),
-        "NSE" | "BSE" if c.upstox.is_some() => {
-            Arc::new(crate::upstox::Upstox::new(c.upstox.as_deref().unwrap_or_default()))
-        }
-        _ => Arc::new(Yahoo::default()),
+        e => match Market::of_exchange(e) {
+            Some(m) => market_provider(&c, m, false),
+            None => Arc::new(Yahoo::default()),
+        },
     }
 }
 
@@ -865,26 +864,38 @@ pub fn delayed_minutes(sym: &Symbol) -> Option<u32> {
     }
 }
 
-/// Shared by charts, extended hours, quote snapshots and the settings probe.
-fn us_provider(c: &Credentials, ext: bool) -> Arc<dyn Provider> {
-    match c.us_source.resolve(c.alpaca.is_some()) {
-        UsSource::Ibkr => match &c.ibkr {
+/// A market's chosen source (Settings → Data providers → Sources), for
+/// charts, extended hours, quotes and the settings' test. A source picked
+/// without its keys says so on the chart: no silent fallback.
+fn market_provider(c: &Credentials, m: Market, ext: bool) -> Arc<dyn Provider> {
+    let missing = |what: &str| -> Arc<dyn Provider> { Arc::new(Missing(what.into())) };
+    match c.source(m) {
+        Source::Ibkr => match &c.ibkr {
             Some(url) => Arc::new(crate::ibkr::Ibkr::new(url).outside_rth(ext)),
-            None => Arc::new(Missing("Enable the IBKR gateway first.".into())),
+            None => missing("Enable the IBKR gateway first."),
         },
-        UsSource::Alpaca => match &c.alpaca {
+        Source::Alpaca => match &c.alpaca {
             Some((key, secret, sip)) => Arc::new(crate::alpaca::Alpaca::new(key, secret, *sip).extended(ext)),
-            None => Arc::new(Missing("Enter the Alpaca key ID and secret key.".into())),
+            None => missing("Enter the Alpaca key ID and secret key."),
         },
-        UsSource::Yahoo if ext => Arc::new(Yahoo::extended()),
-        UsSource::Yahoo => Arc::new(Yahoo::default()),
-        UsSource::Auto => unreachable!(),
+        Source::Upstox => match &c.upstox {
+            Some(token) => Arc::new(crate::upstox::Upstox::new(token)),
+            None => missing("Add your Upstox access token in Settings → Data providers."),
+        },
+        Source::Oanda => match &c.oanda {
+            Some((token, account, live)) => Arc::new(crate::oanda::Oanda::new(token, account, *live)),
+            None => missing("Add your OANDA API token in Settings → Data providers to see OANDA prices."),
+        },
+        Source::Yahoo | Source::Auto if ext => Arc::new(Yahoo::extended()),
+        Source::Yahoo | Source::Auto => Arc::new(Yahoo::default()),
     }
 }
 
-/// Read a small, uncached daily series with the proposed settings.
-pub fn check_us_history(c: &Credentials) -> crate::provider::Result<()> {
-    let bars = us_provider(c, false).latest(&Symbol::bare("NASDAQ:AAPL"), Timeframe::parse("1D").unwrap(), 2)?;
+/// Two daily bars of the market's sample symbol from the source in `c`
+/// (unsaved settings included), uncached: Settings' Test.
+pub fn check_source(c: &Credentials, m: Market) -> crate::provider::Result<()> {
+    let tf = Timeframe::parse("1D").expect("1D parses");
+    let bars = market_provider(c, m, false).latest(&Symbol::bare(m.sample()), tf, 2)?;
     if bars.is_empty() {
         return Err(Error::Bad("No bars came back.".into()));
     }
@@ -902,8 +913,11 @@ fn extended_provider(sym: &Symbol) -> Option<Arc<dyn Provider>> {
         "IBKR" => Some(Arc::new(
             crate::ibkr::Ibkr::new(c.ibkr.as_deref().unwrap_or("https://localhost:5000")).outside_rth(true),
         )),
-        "NASDAQ" | "NYSE" | "AMEX" | "ARCA" | "BATS" => Some(us_provider(&c, true)),
-        _ => None,
+        e => match Market::of_exchange(e) {
+            // Upstox and OANDA have no extended hours.
+            Some(m) if matches!(c.source(m), Source::Alpaca | Source::Ibkr) => Some(market_provider(&c, m, true)),
+            _ => None,
+        },
     }
 }
 
@@ -926,9 +940,7 @@ fn yahoo_routed(sym: &Symbol) -> bool {
     match sym.exchange() {
         "BINANCE" | "BYBIT" | "OKX" | "COINBASE" | "KRAKEN" | "BITFINEX" | "GEMINI" | "HYPERLIQUID" | "OANDA"
         | "IBKR" | "NYFED" => false,
-        "NASDAQ" | "NYSE" | "AMEX" | "ARCA" | "BATS" => c.us_source.resolve(c.alpaca.is_some()) == UsSource::Yahoo,
-        "NSE" | "BSE" => c.upstox.is_none(),
-        _ => true,
+        e => Market::of_exchange(e).is_none_or(|m| c.source(m) == Source::Yahoo),
     }
 }
 
@@ -1625,6 +1637,7 @@ const QUOTE_SHUT: i64 = 300_000;
 fn keyed_every(sym: &Symbol) -> i64 {
     match sym.exchange() {
         "OANDA" => 10_000,
+        "FX" if creds().read().unwrap_or_else(|e| e.into_inner()).source(Market::Forex) == Source::Oanda => 10_000,
         _ => QUOTE_EVERY,
     }
 }
@@ -3361,27 +3374,40 @@ mod tests {
     }
 
     #[test]
-    fn us_source_routes_regular_and_extended_bars_without_silent_fallback() {
-        let sym = Symbol::bare("NASDAQ:AAPL");
+    fn each_market_routes_to_its_source_without_silent_fallback() {
+        let us = Symbol::bare("NASDAQ:AAPL");
+        let nse = Symbol::bare("NSE:RELIANCE");
+        let fx = Symbol::bare("FX:EURUSD");
+        let id = |c: &Credentials, m, s: &Symbol, ext| market_provider(c, m, ext).cache_id(s);
         let mut c = Credentials::default();
         for ext in [false, true] {
-            c.us_source = UsSource::Auto;
-            c.alpaca = None;
-            assert_eq!(us_provider(&c, ext).cache_id(&sym), sym.id);
+            c = Credentials::default();
+            assert_eq!(id(&c, Market::Us, &us, ext), us.id);
+            assert_eq!(id(&c, Market::India, &nse, ext), nse.id);
+            assert_eq!(id(&c, Market::Forex, &fx, ext), fx.id);
             c.alpaca = Some(("key".into(), "secret".into(), false));
-            assert_eq!(us_provider(&c, ext).cache_id(&sym), "NASDAQ:AAPL#alpaca-iex");
-            c.us_source = UsSource::Yahoo;
-            assert_eq!(us_provider(&c, ext).cache_id(&sym), sym.id);
-            c.us_source = UsSource::Ibkr;
-            c.ibkr = None;
-            assert!(check_us_history(&c).is_err());
-            c.ibkr = Some("https://localhost:5000".into());
-            assert_eq!(us_provider(&c, ext).cache_id(&sym), "NASDAQ:AAPL#ibkr");
-            c.us_source = UsSource::Alpaca;
+            c.upstox = Some("token".into());
+            c.oanda = Some(("token".into(), "101".into(), false));
+            assert_eq!(id(&c, Market::Us, &us, ext), "NASDAQ:AAPL#alpaca-iex");
+            assert_eq!(id(&c, Market::India, &nse, ext), "NSE:RELIANCE#upstox");
+            assert_eq!(id(&c, Market::Forex, &fx, ext), "FX:EURUSD#oanda");
+            c.set_source(Market::Us, Source::Yahoo);
+            assert_eq!(id(&c, Market::Us, &us, ext), us.id);
+            for m in [Market::Us, Market::India] {
+                c.set_source(m, Source::Ibkr);
+                c.ibkr = None;
+                assert!(check_source(&c, m).is_err());
+                c.ibkr = Some("https://localhost:5000".into());
+                assert!(id(&c, m, &nse, ext).ends_with("#ibkr"));
+            }
+            c.set_source(Market::Us, Source::Alpaca);
             c.alpaca = None;
-            assert!(check_us_history(&c).is_err());
-            assert_ne!(us_provider(&c, ext).cache_id(&sym), sym.id);
+            assert!(check_source(&c, Market::Us).is_err());
+            assert_ne!(id(&c, Market::Us, &us, ext), us.id);
         }
+        c.set_source(Market::Forex, Source::Oanda);
+        c.oanda = None;
+        assert!(check_source(&c, Market::Forex).is_err());
     }
 
     #[test]

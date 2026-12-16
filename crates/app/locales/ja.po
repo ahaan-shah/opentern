@@ -220,9 +220,6 @@ msgstr "横軸にバリュエーションや質の指標、縦軸に期間中の
 msgid "A value"
 msgstr "値"
 
-msgid "AAPL daily bars received."
-msgstr "AAPL の日足を取得しました。"
-
 msgid "AB=CD {0}"
 msgstr "AB=CD {0}"
 
@@ -515,6 +512,9 @@ msgstr "アルマトイ"
 msgid "Alpaca has no {0} bars"
 msgstr "Alpacaに{0}足はありません"
 
+msgid "Alpaca · US stocks"
+msgstr ""
+
 msgid "Also change the charts already open, in every workspace"
 msgstr "開いているチャートも、すべてのワークスペースで変更"
 
@@ -709,6 +709,9 @@ msgstr "自動"
 
 msgid "Auto (fits data to screen)"
 msgstr "自動 (データを画面に合わせる)"
+
+msgid "Auto ({0})"
+msgstr "自動（{0}）"
 
 msgid "Auto Fib Extension"
 msgstr "自動フィボエクステンション"
@@ -2420,8 +2423,14 @@ msgstr "ストップが価格を追う幅を入力してください。"
 msgid "Enter the Alpaca key ID and secret key."
 msgstr "Alpaca のキー ID とシークレットキーを入力してください。"
 
+msgid "Enter the OANDA API token and account ID."
+msgstr "OANDA の API トークンと口座 ID を入力してください。"
+
 msgid "Enter the Telegram chat id to send alerts to."
 msgstr "アラートの送信先のTelegramチャットIDを入力してください。"
+
+msgid "Enter the Upstox access token."
+msgstr "Upstox のアクセストークンを入力してください。"
 
 msgid "Enter the change in %, more than 0."
 msgstr "変化率 (%) を 0 より大きい値で入力してください。"
@@ -3169,6 +3178,9 @@ msgstr "インド市場"
 msgid "Indian large caps"
 msgstr "インド大型株"
 
+msgid "Indian stocks"
+msgstr "インド株"
+
 msgid "Indicator"
 msgstr "インジケーター"
 
@@ -3595,6 +3607,9 @@ msgstr "{0}銘柄を読み込み中…"
 
 msgid "Loading…"
 msgstr "読み込み中…"
+
+msgid "Loads {0} from this source"
+msgstr "このソースから {0} を読み込みます"
 
 msgid "Local"
 msgstr "ローカル"
@@ -5324,6 +5339,9 @@ msgstr "価格とポジションサイズ"
 msgid "Prices are asked for every 5 minutes while a market is closed, and Opentern backs off when Yahoo limits requests."
 msgstr "市場が閉まっている間は 5 分ごとに価格を取得し、Yahoo がリクエストを制限したときは Opentern が間隔をあけます。"
 
+msgid "Prices received."
+msgstr "価格を受信しました。"
+
 msgid "Prices since {0}"
 msgstr "{0}からの価格"
 
@@ -5986,6 +6004,9 @@ msgstr "インジケーターテンプレートを保存"
 msgid "Save layout"
 msgstr "レイアウトを保存"
 
+msgid "Save removes the {0} keys from this computer."
+msgstr "保存すると、このコンピュータから {0} のキーが削除されます。"
+
 msgid "Save screener template"
 msgstr "スクリーナーテンプレートを保存"
 
@@ -6000,9 +6021,6 @@ msgstr "結果をCSVで保存"
 
 msgid "Save the results as JSON"
 msgstr "結果をJSONで保存"
-
-msgid "Save to remove both Alpaca keys from this device for all workspaces."
-msgstr "保存すると、この端末のすべてのワークスペースから Alpaca の両方のキーを削除します。"
 
 msgid "Saved in your keychain (paste to replace)"
 msgstr "キーチェーンに保存済み (貼り付けで置き換え)"
@@ -6524,6 +6542,9 @@ msgstr "ソース"
 msgid "Source code"
 msgstr "ソースコード"
 
+msgid "Sources"
+msgstr "ソース"
+
 msgid "Special hours"
 msgstr "特別時間"
 
@@ -6893,8 +6914,11 @@ msgstr "テンプレート"
 msgid "Templates that keep the text"
 msgstr "テキストを保持するテンプレート"
 
-msgid "Test connection"
-msgstr "接続テスト"
+msgid "Test"
+msgstr "テスト"
+
+msgid "Testing"
+msgstr "テスト中"
 
 msgid "Text"
 msgstr "テキスト"

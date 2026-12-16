@@ -220,9 +220,6 @@ msgstr "По горизонтали показатель оценки или к�
 msgid "A value"
 msgstr "Значение"
 
-msgid "AAPL daily bars received."
-msgstr "Получены дневные бары AAPL."
-
 msgid "AB=CD {0}"
 msgstr "AB=CD {0}"
 
@@ -515,6 +512,9 @@ msgstr "Алматы"
 msgid "Alpaca has no {0} bars"
 msgstr "У Alpaca нет баров {0}"
 
+msgid "Alpaca · US stocks"
+msgstr ""
+
 msgid "Also change the charts already open, in every workspace"
 msgstr "Изменить и уже открытые графики, во всех рабочих областях"
 
@@ -709,6 +709,9 @@ msgstr "Авто"
 
 msgid "Auto (fits data to screen)"
 msgstr "Авто (вместить данные)"
+
+msgid "Auto ({0})"
+msgstr "Авто ({0})"
 
 msgid "Auto Fib Extension"
 msgstr "Авторасширение Фибоначчи"
@@ -2420,8 +2423,14 @@ msgstr "Введите, насколько стоп отстаёт от цены
 msgid "Enter the Alpaca key ID and secret key."
 msgstr "Введите идентификатор ключа и секретный ключ Alpaca."
 
+msgid "Enter the OANDA API token and account ID."
+msgstr "Введите API-токен и номер счёта OANDA."
+
 msgid "Enter the Telegram chat id to send alerts to."
 msgstr "Введите ID чата Telegram для отправки оповещений."
+
+msgid "Enter the Upstox access token."
+msgstr "Введите токен доступа Upstox."
 
 msgid "Enter the change in %, more than 0."
 msgstr "Введите изменение в %, больше 0."
@@ -3169,6 +3178,9 @@ msgstr "Рынки Индии"
 msgid "Indian large caps"
 msgstr "Крупные компании Индии"
 
+msgid "Indian stocks"
+msgstr "Акции Индии"
+
 msgid "Indicator"
 msgstr "Индикатор"
 
@@ -3595,6 +3607,9 @@ msgstr "Загрузка символов: {0}…"
 
 msgid "Loading…"
 msgstr "Загрузка…"
+
+msgid "Loads {0} from this source"
+msgstr "Загружает {0} из этого источника"
 
 msgid "Local"
 msgstr "Местное"
@@ -5324,6 +5339,9 @@ msgstr "Цены и размер позиции"
 msgid "Prices are asked for every 5 minutes while a market is closed, and Opentern backs off when Yahoo limits requests."
 msgstr "Пока рынок закрыт, цены запрашиваются раз в 5 минут, а когда Yahoo ограничивает запросы, Opentern делает паузу."
 
+msgid "Prices received."
+msgstr "Цены получены."
+
 msgid "Prices since {0}"
 msgstr "Цены с {0}"
 
@@ -5986,6 +6004,9 @@ msgstr "Сохранить шаблон индикаторов"
 msgid "Save layout"
 msgstr "Сохранить макет"
 
+msgid "Save removes the {0} keys from this computer."
+msgstr "При сохранении ключи {0} будут удалены с этого компьютера."
+
 msgid "Save screener template"
 msgstr "Сохранить шаблон скринера"
 
@@ -6000,9 +6021,6 @@ msgstr "Сохранить результаты в CSV"
 
 msgid "Save the results as JSON"
 msgstr "Сохранить результаты в JSON"
-
-msgid "Save to remove both Alpaca keys from this device for all workspaces."
-msgstr "После сохранения оба ключа Alpaca будут удалены для всех рабочих пространств на этом устройстве."
 
 msgid "Saved in your keychain (paste to replace)"
 msgstr "Сохранено в связке ключей (вставьте для замены)"
@@ -6524,6 +6542,9 @@ msgstr "Источник"
 msgid "Source code"
 msgstr "Исходный код"
 
+msgid "Sources"
+msgstr "Источники"
+
 msgid "Special hours"
 msgstr "Особые часы"
 
@@ -6893,8 +6914,11 @@ msgstr "Шаблоны"
 msgid "Templates that keep the text"
 msgstr "Шаблоны, сохраняющие текст"
 
-msgid "Test connection"
-msgstr "Проверить соединение"
+msgid "Test"
+msgstr "Проверить"
+
+msgid "Testing"
+msgstr "Проверка"
 
 msgid "Text"
 msgstr "Текст"
