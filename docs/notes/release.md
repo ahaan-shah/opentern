@@ -90,15 +90,23 @@ The indices shot wasn't retaken on 29 Nov (older look). **The agent section**
 (1 Dec 2026) has a tab per agent with its logo (`site/media/agents/`: Claude's
 Simple Icons mark in its colour, OpenAI's Simple Icons glyph inline so it
 follows the theme, Antigravity's lobe-icons mark; trademarks credited in the
-footer) and a shot each: `agent-claude.webp` (also `agent.webp`, the README's
-and the tour's), `agent-codex.webp`, `agent-antigravity.webp`. Each is
-`widget-w:400,agent:<claude|codex|antigravity>,claude:<msg>` (+`claude-model:sonnet`
-for Claude) with `OPENTERN_CLAUDE` / `OPENTERN_CODEX` / `OPENTERN_AGY` pointed at a
+footer; OpenCode's tab is its wordmark alone, light and dark sets swapped by
+the page's theme, never with its logo or name beside it) and a shot each:
+`agent-claude.webp` (also `agent.webp`, the README's and the tour's),
+`agent-codex.webp`, `agent-antigravity.webp`, `agent-opencode.webp` (16 Dec
+2026). Each is `widget-w:400,agent:<claude|codex|antigravity|opencode>,claude:<msg>`
+(+`claude-model:sonnet` for Claude) with `OPENTERN_CLAUDE` / `OPENTERN_CODEX` /
+`OPENTERN_AGY` / `OPENTERN_OPENCODE` pointed at a
 throwaway stand-in that speaks that CLI's protocol and calls Opentern's real
 tools (agy's through the app's MCP server), so the chart shows real work: Claude
 writes and backtests `trend_rider.pine`, Codex draws a Fib and a 1%-risk long
 from the last pullback, Antigravity marks support and resistance from swing
-points. Codex's shot runs with an empty `CODEX_HOME` so the user's own config
+points, OpenCode (on a local Ollama model, its stand-in also answering
+`opencode api model.list|provider.list|model.default`) sets alerts at
+yesterday's high and low and adds RSI; its stand-in must give `name:
+"execute"` on its code steps, as OpenCode does, or the step reads "execute".
+A message with an apostrophe goes in a launcher script, not inline in
+`hyprctl dispatch`. Codex's shot runs with an empty `CODEX_HOME` so the user's own config
 doesn't show. Keep the stand-ins out of the repo.
 **Link previews:** `site/media/card.png` (1200x630 PNG; X won't show a WebP
 card) is the `og:image`/`twitter:image` with `twitter:card =

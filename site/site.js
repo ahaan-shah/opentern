@@ -93,6 +93,7 @@ tabbed(document.querySelector("#agent"), [
   "Claude Code wrote a Supertrend strategy, checked it, put it on the chart and read back the Strategy Report.",
   "Codex found the last pullback, measured it with a Fib and drew a long sized to risk 1% of a 10k account.",
   "Antigravity marked the support zones price keeps bouncing from and the swing high overhead.",
+  "OpenCode, on a model running on this computer, set alerts at yesterday's high and low and added RSI.",
 ]);
 
 // Install: pick the visitor's platform, copy on click.
