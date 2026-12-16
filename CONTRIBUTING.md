@@ -3,11 +3,17 @@
 Thanks for helping. Bug reports, fixes and new features are all welcome.
 
 Questions go in [Q&A](https://github.com/ahaan-shah/opentern/discussions/categories/q-a),
-ideas in [Ideas](https://github.com/ahaan-shah/opentern/discussions/categories/ideas),
 and scripts you'd like to share in
 [Community scripts](https://github.com/ahaan-shah/opentern/discussions/categories/community-scripts)
-(say which licence it's under). Issues are for bugs and agreed work. Everyone here
-follows the [code of conduct](CODE_OF_CONDUCT.md).
+(say which licence it's under). Bugs, UI changes and feature requests go in Issues.
+Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md).
+
+## Opening an issue
+
+Pick a template and start the title with its kind: `[Bug]`, `[UI]` or
+`[Feature request]`, like "[Bug] Script Editor: Run reports an update after saving
+failed". [`docs/issues.md`](docs/issues.md) has the rest. Coding agents open issues
+with `gh`, which skips the templates, so point yours at that file.
 
 ## Before you start
 

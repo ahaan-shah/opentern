@@ -1,11 +1,8 @@
-blank_issues_enabled: true
+blank_issues_enabled: false
 contact_links:
   - name: Ask a question
     url: https://github.com/ahaan-shah/opentern/discussions/categories/q-a
     about: How to do something in Opentern.
-  - name: Suggest an idea
-    url: https://github.com/ahaan-shah/opentern/discussions/categories/ideas
-    about: A feature or a change you'd like.
   - name: Share a script
     url: https://github.com/ahaan-shah/opentern/discussions/categories/community-scripts
     about: An indicator or strategy you made for Opentern.
