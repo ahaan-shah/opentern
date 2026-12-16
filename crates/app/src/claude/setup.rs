@@ -258,10 +258,18 @@ fn ready(ui: &mut Ui, t: &Theme, a: Agent, at: f64, now: f64) {
     ui.ctx().request_repaint();
     ui.vertical_centered(|ui| {
         ui.add_space(6.0);
-        let r = super::halo(ui, t, a, 34.0);
-        // The check: grows past its size and settles.
+        let r = super::agent_head(ui, t, a, 34.0);
+        // The check: grows past its size and settles; on the logo's
+        // corner, or under a wordmark (nothing goes on that).
         let pop = crate::motion::ease_out_back(k);
-        let c = pos2(r.right() - 12.0, r.bottom() - 12.0);
+        let c = if a.has_wordmark() {
+            pos2(r.center().x, r.bottom() + 20.0)
+        } else {
+            pos2(r.right() - 12.0, r.bottom() - 12.0)
+        };
+        if a.has_wordmark() {
+            ui.add_space(14.0);
+        }
         ui.painter().circle_filled(c, 12.5 * pop, ui.visuals().window_fill);
         ui.painter().circle_filled(c, 10.5 * pop, t.pos);
         if pop > 0.3 {

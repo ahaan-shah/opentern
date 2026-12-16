@@ -1719,7 +1719,7 @@ impl App {
             ui.add_space(48.0);
             let mut add = false;
             ui.vertical_centered(|ui| {
-                halo(ui, t, agent, 38.0);
+                agent_head(ui, t, agent, 38.0);
                 ui.add_space(14.0);
                 ui.label(RichText::new(trf!("{} isn't added", agent.product())).font(theme::semibold(15.0)));
                 ui.add_space(14.0);
@@ -1731,7 +1731,7 @@ impl App {
         } else if self.claude.cli_for(agent).is_none() {
             ui.add_space(48.0);
             ui.vertical_centered(|ui| {
-                halo(ui, t, agent, 38.0);
+                agent_head(ui, t, agent, 38.0);
                 ui.add_space(14.0);
                 ui.label(RichText::new(trf!("{} isn't installed", agent.product())).font(theme::semibold(15.0)));
                 ui.add_space(4.0);
@@ -1831,7 +1831,7 @@ impl App {
         ui.add_space(48.0);
         let mut again = false;
         ui.vertical_centered(|ui| {
-            halo(ui, t, agent, 38.0);
+            agent_head(ui, t, agent, 38.0);
             ui.add_space(14.0);
             ui.label(RichText::new(trf!("Sign in to {}", agent.product())).font(theme::semibold(15.0)));
             ui.add_space(14.0);
@@ -5541,6 +5541,20 @@ fn halo(ui: &mut Ui, t: &Theme, agent: Agent, size: f32) -> egui::Rect {
         agent.tint(t),
         0.0,
     );
+    r
+}
+
+/// An agent over a line of text: its logo on a halo, or OpenCode's
+/// wordmark (its logo can't sit with words). The wordmark's rect when
+/// drawn, else the halo's.
+pub(crate) fn agent_head(ui: &mut Ui, t: &Theme, agent: Agent, size: f32) -> egui::Rect {
+    if !agent.has_wordmark() {
+        return halo(ui, t, agent, size);
+    }
+    let h = (size * 0.66).round();
+    let (outer, _) = ui.allocate_exact_size(vec2(h * mark::WORDMARK_ASPECT, size * 1.8), Sense::hover());
+    let r = egui::Rect::from_center_size(outer.center(), vec2(h * mark::WORDMARK_ASPECT, h));
+    agent::wordmark(ui.painter(), r.left(), r.center().y, h, t.text);
     r
 }
 
