@@ -153,6 +153,10 @@ pub fn list(agent: Agent) -> Vec<Account> {
         return out;
     }
     add(launched(agent));
+    #[cfg(test)]
+    for d in TEST_ACCOUNTS.with(|t| t.borrow().clone()) {
+        add(d);
+    }
     if let Some(h) = home()
         && let Ok(rd) = std::fs::read_dir(&h)
     {
@@ -189,6 +193,13 @@ pub fn label(agent: Agent, dir: &str) -> String {
     name.strip_prefix(&p)
         .map(str::to_string)
         .unwrap_or_else(|| name.trim_start_matches('.').to_string())
+}
+
+#[cfg(test)]
+thread_local! {
+    /// More account folders for this thread's tests (the computer's own
+    /// differ from one to the next).
+    pub static TEST_ACCOUNTS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 fn chosen() -> &'static RwLock<HashMap<Agent, String>> {

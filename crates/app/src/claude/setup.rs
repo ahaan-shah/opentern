@@ -969,4 +969,30 @@ mod tests {
         assert!(d.app.claude.added.is_empty());
         assert_eq!(d.app.claude.agent, None);
     }
+
+    /// Esc while an account is being named leaves the name, not Settings.
+    #[test]
+    fn esc_in_a_rename_keeps_settings_open() {
+        let mut d = crate::drive::Driver::new("agents-esc-rename");
+        d.screen = vec2(1000.0, 640.0);
+        accounts::TEST_ACCOUNTS.with(|t| *t.borrow_mut() = vec!["/x/.codex-work".into()]);
+        d.app.claude_load();
+        d.app.claude.added = vec![Agent::Codex];
+        d.app.claude.codex_cli = Some(Some(std::path::PathBuf::from("codex")));
+        d.app.claude.auth.insert(Agent::Codex, auth::Auth::In);
+        d.app.settings = Some(SettingsPage::new(Cat::Agents));
+        d.app.claude.renaming_account = Some((Agent::Codex, "/x/.codex-work".into(), "work".into()));
+        for _ in 0..6 {
+            d.frame(vec![]);
+        }
+        assert!(d.app.typing_last, "the name's field has the keys");
+        d.key(egui::Key::Escape, egui::Modifiers::NONE);
+        d.frame(vec![]);
+        assert!(d.app.claude.renaming_account.is_none(), "the rename is left");
+        assert!(d.app.settings.is_some(), "Settings stays");
+        d.key(egui::Key::Escape, egui::Modifiers::NONE);
+        d.frame(vec![]);
+        assert!(d.app.settings.is_none(), "a second Esc closes it");
+        accounts::TEST_ACCOUNTS.with(|t| t.borrow_mut().clear());
+    }
 }

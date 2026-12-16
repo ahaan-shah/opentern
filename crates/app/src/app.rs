@@ -157,6 +157,10 @@ pub struct App {
     /// macOS, where the workspace row sits in the titlebar: whether a press
     /// there moves the window (not on a pill or button; `workspace_bar`).
     pub(crate) titlebar_drag: bool,
+    /// A text field had the keys at the end of the last frame. egui lets
+    /// go of a field as Esc comes in, so this is how Esc is known to have
+    /// left a field (and not to close Settings round it).
+    pub(crate) typing_last: bool,
     /// What the window was last told (`main::set_window_movable`).
     #[cfg(target_os = "macos")]
     titlebar_set: Option<bool>,
@@ -434,6 +438,7 @@ impl App {
             claude: Default::default(),
             onboarding: None,
             titlebar_drag: true,
+            typing_last: false,
             #[cfg(target_os = "macos")]
             titlebar_set: None,
             own_titlebar: !headless() && !crate::titlebar::system_wanted(),
@@ -3019,7 +3024,9 @@ impl App {
             if page.recording.is_some() {
                 return;
             }
-            if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            // Esc that left a field (a rename, a key being typed) is the
+            // field's: Settings stays.
+            if ctx.input(|i| i.key_pressed(egui::Key::Escape)) && !self.typing_last {
                 self.settings = None;
             }
             return;
@@ -3380,6 +3387,7 @@ impl App {
         let had = self.overlay_open();
         self.shortcuts(&ctx);
         self.shell(ui);
+        self.typing_last = ctx.egui_wants_keyboard_input();
         if !had && self.overlay_open() {
             self.multi.overlay_in = egui::ViewportId::ROOT;
         }
