@@ -503,9 +503,6 @@ msgstr "Almaty"
 msgid "Alpaca has no {0} bars"
 msgstr "Alpaca hat keine {0}-Balken"
 
-msgid "Alpaca · US stocks"
-msgstr "Alpaca · US-Aktien"
-
 msgid "Also change the charts already open, in every workspace"
 msgstr "Auch die schon geöffneten Charts ändern, in jedem Arbeitsbereich"
 
@@ -2401,6 +2398,9 @@ msgstr "Gib sowohl den Stop- als auch den Limitpreis ein."
 #, message
 msgid "Enter how far the stop trails the price."
 msgstr "Gib ein, wie weit der Stop dem Preis folgt."
+
+msgid "Enter the Alpaca key ID and secret key."
+msgstr "Gib die Schlüssel-ID und den geheimen Schlüssel von Alpaca ein."
 
 msgid "Enter the Telegram chat id to send alerts to."
 msgstr "Gib die Telegram-Chat-ID ein, an die Alarme gehen sollen."
@@ -7345,6 +7345,9 @@ msgstr "US-Index-Futures"
 
 msgid "US large caps"
 msgstr "US-Large-Caps"
+
+msgid "US stocks"
+msgstr "US-Aktien"
 
 msgid "USA"
 msgstr "USA"

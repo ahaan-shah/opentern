@@ -123,7 +123,12 @@ a pair with fewer.
   `creds.rs` (`Credentials`, `Debug` redacts). Routing in `hub::provider_for` by
   exchange prefix: `BYBIT:`, `OKX:`, `COINBASE:`, `KRAKEN:`, `BITFINEX:`, `GEMINI:`,
   `OANDA:`, `IBKR:`; US
-  stocks → Alpaca and NSE/BSE → Upstox when their keys are set, else Yahoo. Changing
+  stocks → Alpaca and NSE/BSE → Upstox when their keys are set, else Yahoo.
+  Settings → Data providers → US stocks (`us_stock_source`) defaults to Auto.
+  Yahoo omits Alpaca from the credentials handed to the hub and alert daemon
+  without deleting the keys. Selecting Alpaca requires both keys to save.
+  `Provider::cache_id` keeps IEX and SIP bars apart from each other and the
+  original Yahoo cache, including for extended hours and script fetches. Changing
   credentials restarts open chart sessions. Quotes for non-Yahoo, non-Binance symbols
   come from two daily bars every 30 s.
 - **Symbol lists (`lists.rs`, Dec 2026):** every source search keeps a list for is one

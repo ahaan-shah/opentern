@@ -13,17 +13,51 @@ use opentern_data::check::{Keyed, Problem};
 use opentern_data::creds::keys;
 use std::sync::{Arc, Mutex};
 
+const US_SOURCE: &str = "us_stock_source";
 pub const ALPACA_SIP: &str = "alpaca_sip";
 pub const OANDA_ACCOUNT: &str = "oanda_account";
 pub const OANDA_LIVE: &str = "oanda_live";
 pub const IBKR_URL: &str = "ibkr_url";
 /// The non-secret provider settings.
-pub const SETTINGS: [&str; 4] = [ALPACA_SIP, OANDA_ACCOUNT, OANDA_LIVE, IBKR_URL];
+pub const SETTINGS: [&str; 5] = [US_SOURCE, ALPACA_SIP, OANDA_ACCOUNT, OANDA_LIVE, IBKR_URL];
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum UsSource {
+    Auto,
+    Yahoo,
+    Alpaca,
+}
+
+impl UsSource {
+    fn parse(value: &str) -> Self {
+        match value {
+            "yahoo" => Self::Yahoo,
+            "alpaca" => Self::Alpaca,
+            _ => Self::Auto,
+        }
+    }
+
+    fn value(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Yahoo => "yahoo",
+            Self::Alpaca => "alpaca",
+        }
+    }
+
+    fn credentials(self, sip: bool, read: impl Fn(&str) -> Option<String>) -> Option<(String, String, bool)> {
+        if self == Self::Yahoo {
+            return None;
+        }
+        Some((read(keys::ALPACA_KEY)?, read(keys::ALPACA_SECRET)?, sip))
+    }
+}
 
 /// Each checked provider and what's wrong with it, if anything.
 type Checked = Vec<(Keyed, Option<Problem>)>;
 
 pub struct Providers {
+    us_source: UsSource,
     alpaca_key: String,
     alpaca_secret: String,
     alpaca_sip: bool,
@@ -49,10 +83,8 @@ pub struct Providers {
 /// a locked keychain may ask to be unlocked).
 pub fn load_credentials(settings: &[(String, Option<String>)]) -> Credentials {
     let get = |k: &str| settings.iter().find(|(n, _)| n == k).and_then(|(_, v)| v.clone());
-    let alpaca = match (secrets::get(keys::ALPACA_KEY), secrets::get(keys::ALPACA_SECRET)) {
-        (Some(k), Some(s)) => Some((k, s, get(ALPACA_SIP).as_deref() == Some("1"))),
-        _ => None,
-    };
+    let source = UsSource::parse(&get(US_SOURCE).unwrap_or_default());
+    let alpaca = source.credentials(get(ALPACA_SIP).as_deref() == Some("1"), secrets::get);
     let oanda = match (secrets::get(keys::OANDA_TOKEN), get(OANDA_ACCOUNT)) {
         (Some(t), Some(a)) if !a.is_empty() => Some((t, a, get(OANDA_LIVE).as_deref() == Some("1"))),
         _ => None,
@@ -98,12 +130,14 @@ impl App {
     pub(crate) fn providers_form(&self) -> Providers {
         let v = |k: &str| self.store.value(k).unwrap_or_default();
         let have = [
-            secrets::get(keys::ALPACA_KEY).is_some(),
-            secrets::get(keys::ALPACA_SECRET).is_some(),
-            secrets::get(keys::OANDA_TOKEN).is_some(),
-            secrets::get(keys::UPSTOX_TOKEN).is_some(),
-        ];
+            keys::ALPACA_KEY,
+            keys::ALPACA_SECRET,
+            keys::OANDA_TOKEN,
+            keys::UPSTOX_TOKEN,
+        ]
+        .map(|key| self.key_checks() && secrets::get(key).is_some());
         Providers {
+            us_source: UsSource::parse(&v(US_SOURCE)),
             alpaca_key: String::new(),
             alpaca_secret: String::new(),
             alpaca_sip: v(ALPACA_SIP) == "1",
@@ -242,23 +276,42 @@ impl Providers {
         let form_row = |ui: &mut Ui, t: &Theme, label: &str, control: &mut dyn FnMut(&mut Ui)| {
             super::form_row_w(ui, t, lw, label, |ui| control(ui))
         };
-        super::section_beta(ui, t, tr("Alpaca · US stocks"));
-        note(
-            ui,
-            t,
-            tr("Free real-time prices (IEX). Keys: app.alpaca.markets → API keys."),
-        );
-        form_row(ui, t, tr("Key ID"), &mut |ui| {
-            secret_field(ui, &mut self.alpaca_key, self.have[0], "PK…")
+        super::section_beta(ui, t, tr("US stocks"));
+        let auto = if self.has_alpaca_keys() { "Alpaca" } else { "Yahoo" };
+        form_row(ui, t, tr("Source"), &mut |ui| {
+            let automatic = format!("{} ({auto})", tr("Auto"));
+            let label = |source| match source {
+                UsSource::Auto => automatic.as_str(),
+                UsSource::Yahoo => "Yahoo",
+                UsSource::Alpaca => "Alpaca",
+            };
+            crate::widgets::combo("us-stock-source")
+                .width(ui.available_width().min(220.0))
+                .selected_text(label(self.us_source))
+                .show_ui(ui, |ui| {
+                    for value in [UsSource::Auto, UsSource::Yahoo, UsSource::Alpaca] {
+                        crate::widgets::option_value(ui, &mut self.us_source, value, label(value));
+                    }
+                });
         });
-        form_row(ui, t, tr("Secret key"), &mut |ui| {
-            secret_field(ui, &mut self.alpaca_secret, self.have[1], "")
-        });
-        form_row(ui, t, tr("Feed"), &mut |ui| {
-            crate::widgets::checkbox(ui, &mut self.alpaca_sip, tr("My plan includes SIP"))
-                .on_hover_text(tr("SIP: prices from all US exchanges, not just IEX"));
-        });
-        self.problem(ui, t, Keyed::Alpaca);
+        if self.us_source != UsSource::Yahoo {
+            note(
+                ui,
+                t,
+                tr("Free real-time prices (IEX). Keys: app.alpaca.markets → API keys."),
+            );
+            form_row(ui, t, tr("Key ID"), &mut |ui| {
+                secret_field(ui, &mut self.alpaca_key, self.have[0], "PK…")
+            });
+            form_row(ui, t, tr("Secret key"), &mut |ui| {
+                secret_field(ui, &mut self.alpaca_secret, self.have[1], "")
+            });
+            form_row(ui, t, tr("Feed"), &mut |ui| {
+                crate::widgets::checkbox(ui, &mut self.alpaca_sip, tr("My plan includes SIP"))
+                    .on_hover_text(tr("SIP: prices from all US exchanges, not just IEX"));
+            });
+            self.problem(ui, t, Keyed::Alpaca);
+        }
         super::section_beta(ui, t, tr("OANDA · forex and CFDs"));
         note(
             ui,
@@ -324,6 +377,8 @@ impl Providers {
             ),
         );
         let before = (
+            self.us_source,
+            self.alpaca_sip,
             self.alpaca_key.clone(),
             self.alpaca_secret.clone(),
             self.oanda_token.clone(),
@@ -332,6 +387,8 @@ impl Providers {
         self.fields(ui, t);
         if before
             != (
+                self.us_source,
+                self.alpaca_sip,
                 self.alpaca_key.clone(),
                 self.alpaca_secret.clone(),
                 self.oanda_token.clone(),
@@ -339,6 +396,7 @@ impl Providers {
             )
         {
             self.saved = false;
+            self.error.clear();
         }
         ui.add_space(12.0);
         ui.horizontal(|ui| {
@@ -359,13 +417,24 @@ impl Providers {
         });
     }
 
+    fn has_alpaca_keys(&self) -> bool {
+        (self.have[0] || !self.alpaca_key.trim().is_empty()) && (self.have[1] || !self.alpaca_secret.trim().is_empty())
+    }
+
     fn save(&mut self, app: &mut App) -> Result<(), String> {
-        let put = |k: &str, v: &str| secrets::set(k, v.trim()).map_err(|e| msg!("Couldn't save to your keychain: {e}"));
-        if !self.alpaca_key.trim().is_empty() {
-            put(keys::ALPACA_KEY, &self.alpaca_key)?;
+        if self.us_source == UsSource::Alpaca && !self.has_alpaca_keys() {
+            return Err(nt!("Enter the Alpaca key ID and secret key.").into());
         }
-        if !self.alpaca_secret.trim().is_empty() {
+        let put = |k: &str, v: &str| secrets::set(k, v.trim()).map_err(|e| msg!("Couldn't save to your keychain: {e}"));
+        if self.us_source != UsSource::Yahoo && !self.alpaca_key.trim().is_empty() {
+            put(keys::ALPACA_KEY, &self.alpaca_key)?;
+            self.have[0] = true;
+            self.alpaca_key.clear();
+        }
+        if self.us_source != UsSource::Yahoo && !self.alpaca_secret.trim().is_empty() {
             put(keys::ALPACA_SECRET, &self.alpaca_secret)?;
+            self.have[1] = true;
+            self.alpaca_secret.clear();
         }
         if !self.oanda_token.trim().is_empty() {
             put(keys::OANDA_TOKEN, &self.oanda_token)?;
@@ -379,6 +448,7 @@ impl Providers {
         }
         let flag = |b: bool| if b { "1" } else { "0" };
         for (k, v) in [
+            (US_SOURCE, self.us_source.value()),
             (ALPACA_SIP, flag(self.alpaca_sip)),
             (OANDA_ACCOUNT, self.oanda_account.trim()),
             (OANDA_LIVE, flag(self.oanda_live)),
@@ -387,12 +457,60 @@ impl Providers {
             app.store.set_value(k, v).map_err(|e| msg!("Couldn't save: {e}"))?;
         }
         // New keys take effect at once: hand them over and reopen the chart.
-        let c = load_credentials(&app.provider_settings());
-        app.hub.send(opentern_data::Request::Credentials(c));
-        app.open_chart_data();
         if app.key_checks() {
-            self.check_due = Some(app.provider_settings());
+            let settings = app.provider_settings();
+            let c = load_credentials(&settings);
+            app.hub.send(opentern_data::Request::Credentials(c));
+            app.open_chart_data();
+            self.check_due = Some(settings);
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn us_source_save_requires_a_complete_pair_only_for_alpaca() {
+        let mut d = crate::drive::Driver::new("us-stock-source");
+        let mut form = d.app.providers_form();
+        assert_eq!(form.us_source, UsSource::Auto);
+        form.us_source = UsSource::Alpaca;
+        form.alpaca_key = "example".into();
+        assert!(form.save(&mut d.app).is_err());
+        assert!(d.app.store.value(US_SOURCE).is_none());
+        form.us_source = UsSource::Yahoo;
+        form.save(&mut d.app).unwrap();
+        assert_eq!(d.app.providers_form().us_source, UsSource::Yahoo);
+        let mut form = d.app.providers_form();
+        form.have[0..2].fill(true);
+        form.us_source = UsSource::Alpaca;
+        form.save(&mut d.app).unwrap();
+        assert_eq!(d.app.providers_form().us_source, UsSource::Alpaca);
+    }
+
+    #[test]
+    fn us_source_preserves_auto_and_can_skip_saved_keys() {
+        let keys = |name: &str| Some(name.to_string());
+        let expected = Some((keys::ALPACA_KEY.to_string(), keys::ALPACA_SECRET.to_string(), true));
+        for source in [UsSource::Auto, UsSource::Yahoo, UsSource::Alpaca] {
+            assert_eq!(UsSource::parse(source.value()), source);
+        }
+        for value in ["", "unknown", "auto", "alpaca"] {
+            assert_eq!(UsSource::parse(value).credentials(true, keys), expected);
+        }
+        assert!(UsSource::Auto.credentials(false, |_| None).is_none());
+        assert!(
+            UsSource::Auto
+                .credentials(false, |k| (k == keys::ALPACA_KEY).then(String::new))
+                .is_none()
+        );
+        assert!(
+            UsSource::Yahoo
+                .credentials(true, |_| panic!("read inactive credentials"))
+                .is_none()
+        );
     }
 }

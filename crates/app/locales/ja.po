@@ -503,9 +503,6 @@ msgstr "アルマトイ"
 msgid "Alpaca has no {0} bars"
 msgstr "Alpacaに{0}足はありません"
 
-msgid "Alpaca · US stocks"
-msgstr "Alpaca · 米国株"
-
 msgid "Also change the charts already open, in every workspace"
 msgstr "開いているチャートも、すべてのワークスペースで変更"
 
@@ -2401,6 +2398,9 @@ msgstr "逆指値と指値の両方を入力してください。"
 #, message
 msgid "Enter how far the stop trails the price."
 msgstr "ストップが価格を追う幅を入力してください。"
+
+msgid "Enter the Alpaca key ID and secret key."
+msgstr "Alpaca のキー ID とシークレットキーを入力してください。"
 
 msgid "Enter the Telegram chat id to send alerts to."
 msgstr "アラートの送信先のTelegramチャットIDを入力してください。"
@@ -7345,6 +7345,9 @@ msgstr "米国株価指数先物"
 
 msgid "US large caps"
 msgstr "米国大型株"
+
+msgid "US stocks"
+msgstr "米国株"
 
 msgid "USA"
 msgstr "米国"

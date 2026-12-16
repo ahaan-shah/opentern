@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- **Choose a US stock data source** in Settings → Data providers. Auto shows which source it uses. Switch to Yahoo without removing your Alpaca keys, then switch back at any time.
 - **Import a watchlist from a file.** A new list's "Import from file" button (also in the list's menu) takes a TradingView watchlist export (sections included), a plain list of tickers, or a CSV or TSV with a Symbol or Ticker column, like a broker's holdings export. Tickers can be written about any way: with or without an exchange (NASDAQ:AAPL, AAPL), Yahoo-style (RELIANCE.NS), with an ending Opentern doesn't use (AAPL.XYZ), or as pairs with a slash or dash (ETH/BTC, SUI-USDC), which always keep their quote currency. Symbols come in in the file's order, and anything that couldn't be found is listed once it's done. Thanks to the author of Discussions #125.
 
 ### Fixed

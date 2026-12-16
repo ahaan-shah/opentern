@@ -503,9 +503,6 @@ msgstr "अल्माटी"
 msgid "Alpaca has no {0} bars"
 msgstr "Alpaca के पास {0} बार नहीं हैं"
 
-msgid "Alpaca · US stocks"
-msgstr "Alpaca · अमेरिकी शेयर"
-
 msgid "Also change the charts already open, in every workspace"
 msgstr "पहले से खुले चार्ट भी बदलें, हर वर्कस्पेस में"
 
@@ -2401,6 +2398,9 @@ msgstr "स्टॉप और लिमिट दोनों भाव डा�
 #, message
 msgid "Enter how far the stop trails the price."
 msgstr "डालें कि स्टॉप भाव से कितना पीछे रहे।"
+
+msgid "Enter the Alpaca key ID and secret key."
+msgstr "Alpaca की कुंजी आईडी और गुप्त कुंजी दर्ज करें।"
 
 msgid "Enter the Telegram chat id to send alerts to."
 msgstr "Telegram चैट आईडी डालें जहाँ अलर्ट भेजने हैं।"
@@ -7345,6 +7345,9 @@ msgstr "अमेरिकी इंडेक्स फ़्यूचर्स"
 
 msgid "US large caps"
 msgstr "अमेरिकी लार्ज कैप"
+
+msgid "US stocks"
+msgstr "अमेरिकी शेयर"
 
 msgid "USA"
 msgstr "अमेरिका"

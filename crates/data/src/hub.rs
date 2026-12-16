@@ -579,9 +579,10 @@ fn fetch_bars_from(
     } else {
         Cache::open(dir).ok()
     };
+    let cache_id = provider.cache_id(symbol);
     let mut bars = cache
         .as_ref()
-        .and_then(|c| c.last(&symbol.id, base, wanted).ok())
+        .and_then(|c| c.last(&cache_id, base, wanted).ok())
         .unwrap_or_default();
     let recorded = provider.recorded();
     let fresh = match bars.last() {
@@ -599,7 +600,7 @@ fn fetch_bars_from(
                     // A split or bonus adjusted in since the bars were cached.
                     Ok(f) if history_changed(&bars, &f) => {
                         if let Some(c) = &cache {
-                            let _ = c.clear(&symbol.id, base);
+                            let _ = c.clear(&cache_id, base);
                         }
                         bars.clear();
                         provider.latest(symbol, base, wanted)
@@ -632,7 +633,7 @@ fn fetch_bars_from(
         Err(e) => return Err(e),
     };
     if let Some(c) = &cache {
-        let _ = c.save(&symbol.id, base, &fresh);
+        let _ = c.save(&cache_id, base, &fresh);
     }
     for b in fresh {
         match bars.last() {
@@ -1078,11 +1079,10 @@ impl Session {
         let extended = ext.then(|| extended_provider(&symbol)).flatten();
         let ext = extended.is_some();
         let provider: Arc<dyn Provider> = extended.unwrap_or_else(|| provider_for(&symbol, demo));
-        let cache_id = if ext {
-            format!("{}#ext", symbol.id)
-        } else {
-            symbol.id.clone()
-        };
+        let mut cache_id = provider.cache_id(&symbol);
+        if ext {
+            cache_id.push_str("#ext");
+        }
         let Some(base) = resample::choose_base(tf, &provider.natives()) else {
             out.send(Event::Status {
                 chart,
@@ -3309,6 +3309,18 @@ mod tests {
         assert_eq!(first_open(false), (19_996 - 719 + 5) as f64);
         // Whole history: the listing's partial first week stays.
         assert_eq!(first_open(true), (19_996 - 719) as f64);
+    }
+
+    #[test]
+    fn distinct_us_feeds_do_not_share_cached_bars() {
+        let sym = Symbol::bare("NASDAQ:AAPL");
+        let iex = crate::alpaca::Alpaca::new("k", "s", false);
+        let sip = crate::alpaca::Alpaca::new("k", "s", true);
+        let yahoo = Yahoo::default().cache_id(&sym);
+        assert_eq!(yahoo, sym.id);
+        assert_ne!(iex.cache_id(&sym), yahoo);
+        assert_ne!(sip.cache_id(&sym), yahoo);
+        assert_ne!(sip.cache_id(&sym), iex.cache_id(&sym));
     }
 
     /// Scrolling back offline still shows the older bars the cache has

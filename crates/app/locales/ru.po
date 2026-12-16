@@ -503,9 +503,6 @@ msgstr "Алматы"
 msgid "Alpaca has no {0} bars"
 msgstr "У Alpaca нет баров {0}"
 
-msgid "Alpaca · US stocks"
-msgstr "Alpaca · акции США"
-
 msgid "Also change the charts already open, in every workspace"
 msgstr "Изменить и уже открытые графики, во всех рабочих областях"
 
@@ -2401,6 +2398,9 @@ msgstr "Введите стоп- и лимитную цену."
 #, message
 msgid "Enter how far the stop trails the price."
 msgstr "Введите, насколько стоп отстаёт от цены."
+
+msgid "Enter the Alpaca key ID and secret key."
+msgstr "Введите идентификатор ключа и секретный ключ Alpaca."
 
 msgid "Enter the Telegram chat id to send alerts to."
 msgstr "Введите ID чата Telegram для отправки оповещений."
@@ -7345,6 +7345,9 @@ msgstr "Фьючерсы на индексы США"
 
 msgid "US large caps"
 msgstr "Крупные компании США"
+
+msgid "US stocks"
+msgstr "Акции США"
 
 msgid "USA"
 msgstr "США"
