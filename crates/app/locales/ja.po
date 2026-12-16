@@ -331,11 +331,11 @@ msgstr "{0} にアラートを追加"
 msgid "Add alert on {ticker} at {0}"
 msgstr "{ticker} の {0} にアラートを作成"
 
-msgid "Add another indicator"
-msgstr "インジケーターをもう1つ追加"
-
 msgid "Add filter"
 msgstr "フィルターを追加"
+
+msgid "Add indicator"
+msgstr "インジケーターを追加"
 
 msgid "Add level"
 msgstr "水準を追加"

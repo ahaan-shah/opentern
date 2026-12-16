@@ -331,11 +331,11 @@ msgstr "Lägg till larm vid {0}"
 msgid "Add alert on {ticker} at {0}"
 msgstr "Skapa larm för {ticker} vid {0}"
 
-msgid "Add another indicator"
-msgstr "Lägg till en indikator till"
-
 msgid "Add filter"
 msgstr "Lägg till filter"
+
+msgid "Add indicator"
+msgstr "Lägg till indikator"
 
 msgid "Add level"
 msgstr "Lägg till nivå"

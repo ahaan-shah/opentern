@@ -485,7 +485,7 @@ pub struct Screener {
     tx: crossbeam_channel::Sender<Computed>,
     rx: crossbeam_channel::Receiver<Computed>,
     pub status: String,
-    loaded: bool,
+    pub(crate) loaded: bool,
     /// The script column whose settings are open.
     pub editing: Option<usize>,
     /// The box whose settings show, kept while the panel folds away.
@@ -1094,129 +1094,156 @@ impl App {
         if self.screener.setup.scripts.is_empty() {
             self.screener.setup.scripts.push(ScriptCol::new(ScreenScript::None));
         }
-        self.screener_toolbar(ui, t);
-        // The open box's settings unfold under the toolbar (and fold away).
-        if let Some(e) = self.screener.editing {
-            self.screener.panel = Some(e);
-        }
-        if self.screener.panel.is_some() {
-            let open = self.screener.editing.is_some();
-            let fold = egui::Id::new("screen-settings-fold");
-            crate::widgets::unfold(ui, fold, open, |ui| {
-                ui.add_space(4.0);
-                self.screener_script_settings(ui, t);
+        // The setup scrolls on its own past half the panel, so the table
+        // always has room however many indicators and filters there are.
+        let most = (ui.available_height() * 0.5).max(140.0);
+        egui::ScrollArea::vertical()
+            .id_salt("screen-setup")
+            .max_height(most)
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                self.screener_toolbar(ui, t);
+                // The open box's settings unfold under the toolbar (and fold away).
+                if let Some(e) = self.screener.editing {
+                    self.screener.panel = Some(e);
+                }
+                if self.screener.panel.is_some() {
+                    let open = self.screener.editing.is_some();
+                    let fold = egui::Id::new("screen-settings-fold");
+                    crate::widgets::unfold(ui, fold, open, |ui| {
+                        ui.add_space(4.0);
+                        self.screener_script_settings(ui, t);
+                    });
+                    if !open && crate::motion::toggle(ui.ctx(), fold, false, crate::motion::STANDARD) <= 0.0 {
+                        self.screener.panel = None;
+                    }
+                }
+                // A line between the indicators and the filters.
+                crate::widgets::form_rule(ui, t);
+                // ---- filters
+                let field_names: Vec<(Field, String)> = Field::all(&self.screener.setup.scripts)
+                    .into_iter()
+                    .map(|f| (f, self.field_name(f)))
+                    .collect();
+                // One filter a row, one under the other, so a row is never cut off
+                // beside another (a row too wide for the panel wraps in itself).
+                ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
+                    let mut remove = None;
+                    for (k, f) in self.screener.setup.filters.iter_mut().enumerate() {
+                        // One filter: its controls in a soft outlined group.
+                        egui::Frame::new()
+                            .stroke(egui::Stroke::new(1.0, t.border))
+                            .corner_radius(10)
+                            .inner_margin(egui::Margin::symmetric(4, 3))
+                            .show(ui, |ui| {
+                                ui.horizontal_wrapped(|ui| {
+                                    let shown = field_names
+                                        .iter()
+                                        .find(|(x, _)| *x == f.field)
+                                        .map_or(String::new(), |(_, n)| n.clone());
+                                    crate::widgets::combo(("flt-field", k))
+                                        .selected_text(shown)
+                                        .width(110.0)
+                                        .truncate()
+                                        .show_ui(ui, |ui| {
+                                            for (fld, name) in &field_names {
+                                                crate::widgets::option_value(ui, &mut f.field, *fld, name.as_str());
+                                            }
+                                        });
+                                    crate::widgets::combo(("flt-op", k))
+                                        .selected_text(tr(f.op.name()))
+                                        .width(110.0)
+                                        .show_ui(ui, |ui| {
+                                            for op in Op::ALL {
+                                                crate::widgets::option_value(ui, &mut f.op, op, tr(op.name()));
+                                            }
+                                        });
+                                    // What it's compared with: a number, or another column.
+                                    let against = f.against.and_then(|a| field_names.iter().find(|(x, _)| *x == a));
+                                    crate::widgets::combo(("flt-to", k))
+                                        .selected_text(against.map_or(tr("Value").to_string(), |(_, n)| n.clone()))
+                                        .width(96.0)
+                                        .truncate()
+                                        .show_ui(ui, |ui| {
+                                            crate::widgets::option_value(ui, &mut f.against, None, tr("Value"));
+                                            for (fld, name) in field_names.iter().filter(|(x, _)| *x != f.field) {
+                                                crate::widgets::option_value(
+                                                    ui,
+                                                    &mut f.against,
+                                                    Some(*fld),
+                                                    name.as_str(),
+                                                );
+                                            }
+                                        });
+                                    if f.against.is_none() {
+                                        let places = crate::widgets::decimals_of(f.value).clamp(1, 4);
+                                        crate::widgets::number(
+                                            ui,
+                                            ui.id().with(("flt-value", k)),
+                                            &mut f.value,
+                                            0.1,
+                                            f64::MIN,
+                                            f64::MAX,
+                                            places,
+                                        );
+                                    }
+                                    if f.op.crosses() {
+                                        let mut n = f.within as f64;
+                                        if crate::widgets::number(
+                                            ui,
+                                            ui.id().with(("flt-within", k)),
+                                            &mut n,
+                                            1.0,
+                                            1.0,
+                                            MAX_WITHIN as f64,
+                                            0,
+                                        ) {
+                                            f.within = n as u32;
+                                        }
+                                        ui.label(egui::RichText::new(tr("bars")).color(t.text3))
+                                            .on_hover_text(tr("A cross on any of the last this many bars"));
+                                    }
+                                    crate::widgets::checkbox(ui, &mut f.closed, tr("Closed bars"))
+                                        .on_hover_text(tr("Leave out the bar that's still forming"));
+                                    if crate::widgets::button(
+                                        ui,
+                                        crate::widgets::Kind::Secondary,
+                                        true,
+                                        Some(ph::X),
+                                        "",
+                                    )
+                                    .on_hover_text(tr("Remove"))
+                                    .clicked()
+                                    {
+                                        remove = Some(k);
+                                    }
+                                });
+                            });
+                    }
+                    if let Some(k) = remove {
+                        self.screener.setup.filters.remove(k);
+                    }
+                    if crate::widgets::button(
+                        ui,
+                        crate::widgets::Kind::Secondary,
+                        true,
+                        Some(ph::FUNNEL),
+                        tr("Add filter"),
+                    )
+                    .clicked()
+                    {
+                        self.screener
+                            .setup
+                            .filters
+                            .push(Filter::new(Field::Change, Op::Above, 0.0));
+                    }
+                });
             });
-            if !open && crate::motion::toggle(ui.ctx(), fold, false, crate::motion::STANDARD) <= 0.0 {
-                self.screener.panel = None;
-            }
-        }
-        ui.add_space(4.0);
-        // ---- filters
         let field_names: Vec<(Field, String)> = Field::all(&self.screener.setup.scripts)
             .into_iter()
             .map(|f| (f, self.field_name(f)))
             .collect();
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing.x = 6.0;
-            let mut remove = None;
-            for (k, f) in self.screener.setup.filters.iter_mut().enumerate() {
-                // One filter: its controls in a soft outlined group.
-                egui::Frame::new()
-                    .stroke(egui::Stroke::new(1.0, t.border))
-                    .corner_radius(10)
-                    .inner_margin(egui::Margin::symmetric(4, 3))
-                    .show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            let shown = field_names
-                                .iter()
-                                .find(|(x, _)| *x == f.field)
-                                .map_or(String::new(), |(_, n)| n.clone());
-                            crate::widgets::combo(("flt-field", k))
-                                .selected_text(shown)
-                                .width(110.0)
-                                .truncate()
-                                .show_ui(ui, |ui| {
-                                    for (fld, name) in &field_names {
-                                        crate::widgets::option_value(ui, &mut f.field, *fld, name.as_str());
-                                    }
-                                });
-                            crate::widgets::combo(("flt-op", k))
-                                .selected_text(tr(f.op.name()))
-                                .width(110.0)
-                                .show_ui(ui, |ui| {
-                                    for op in Op::ALL {
-                                        crate::widgets::option_value(ui, &mut f.op, op, tr(op.name()));
-                                    }
-                                });
-                            // What it's compared with: a number, or another column.
-                            let against = f.against.and_then(|a| field_names.iter().find(|(x, _)| *x == a));
-                            crate::widgets::combo(("flt-to", k))
-                                .selected_text(against.map_or(tr("Value").to_string(), |(_, n)| n.clone()))
-                                .width(96.0)
-                                .truncate()
-                                .show_ui(ui, |ui| {
-                                    crate::widgets::option_value(ui, &mut f.against, None, tr("Value"));
-                                    for (fld, name) in field_names.iter().filter(|(x, _)| *x != f.field) {
-                                        crate::widgets::option_value(ui, &mut f.against, Some(*fld), name.as_str());
-                                    }
-                                });
-                            if f.against.is_none() {
-                                let places = crate::widgets::decimals_of(f.value).clamp(1, 4);
-                                crate::widgets::number(
-                                    ui,
-                                    ui.id().with(("flt-value", k)),
-                                    &mut f.value,
-                                    0.1,
-                                    f64::MIN,
-                                    f64::MAX,
-                                    places,
-                                );
-                            }
-                            if f.op.crosses() {
-                                let mut n = f.within as f64;
-                                if crate::widgets::number(
-                                    ui,
-                                    ui.id().with(("flt-within", k)),
-                                    &mut n,
-                                    1.0,
-                                    1.0,
-                                    MAX_WITHIN as f64,
-                                    0,
-                                ) {
-                                    f.within = n as u32;
-                                }
-                                ui.label(egui::RichText::new(tr("bars")).color(t.text3))
-                                    .on_hover_text(tr("A cross on any of the last this many bars"));
-                            }
-                            crate::widgets::checkbox(ui, &mut f.closed, tr("Closed bars"))
-                                .on_hover_text(tr("Leave out the bar that's still forming"));
-                            if crate::widgets::button(ui, crate::widgets::Kind::Secondary, true, Some(ph::X), "")
-                                .on_hover_text(tr("Remove"))
-                                .clicked()
-                            {
-                                remove = Some(k);
-                            }
-                        });
-                    });
-            }
-            if let Some(k) = remove {
-                self.screener.setup.filters.remove(k);
-            }
-            if crate::widgets::button(
-                ui,
-                crate::widgets::Kind::Secondary,
-                true,
-                Some(ph::FUNNEL),
-                tr("Add filter"),
-            )
-            .clicked()
-            {
-                self.screener
-                    .setup
-                    .filters
-                    .push(Filter::new(Field::Change, Op::Above, 0.0));
-            }
-        });
         ui.add_space(6.0);
         // ---- table
         let hidden = self.screener.setup.hidden.clone();
@@ -1433,41 +1460,22 @@ impl App {
             Plus,
             Run,
         }
+        // Where and how often, and Run, on the first row (Hidden at its
+        // right); then each indicator box on a row of its own, one under
+        // the other, and Add indicator under them.
         let n = self.screener.setup.scripts.len();
-        let mut pieces = vec![Piece::Universe, Piece::Tf];
-        pieces.extend((0..n).map(Piece::Box));
-        if n < MAX_SCRIPTS {
-            pieces.push(Piece::Plus);
-        }
-        pieces.push(Piece::Run);
         let gap = 6.0;
         let width_of = |ui: &Ui, p: Piece| -> f32 {
             ui.data(|d| d.get_temp::<f32>(egui::Id::new(("screen-piece", p))))
                 .unwrap_or(match p {
-                    Piece::Universe => 180.0,
-                    Piece::Tf => 70.0,
                     Piece::Box(_) => 300.0,
-                    Piece::Plus => 32.0,
-                    Piece::Run => 160.0,
+                    _ => 120.0,
                 })
         };
-        let hidden_w = ui
-            .data(|d| d.get_temp::<f32>(egui::Id::new("screen-hidden-w")))
-            .unwrap_or(130.0);
-        let full = ui.available_width();
-        let mut rows: Vec<Vec<Piece>> = vec![Vec::new()];
-        let mut used = 0.0;
-        for p in pieces {
-            let w = width_of(ui, p);
-            let room = if rows.len() == 1 { full - hidden_w - gap } else { full };
-            let row = rows.last_mut().expect("a row");
-            if !row.is_empty() && used + gap + w > room {
-                rows.push(vec![p]);
-                used = w;
-            } else {
-                used += if row.is_empty() { w } else { gap + w };
-                row.push(p);
-            }
+        let mut rows: Vec<Vec<Piece>> = vec![vec![Piece::Universe, Piece::Tf, Piece::Run]];
+        rows.extend((0..n).map(|k| vec![Piece::Box(k)]));
+        if n < MAX_SCRIPTS {
+            rows.push(vec![Piece::Plus]);
         }
         let mut remove = None;
         for (r, row) in rows.iter().enumerate() {
@@ -1540,9 +1548,8 @@ impl App {
                                         crate::widgets::Kind::Secondary,
                                         true,
                                         Some(ph::PLUS),
-                                        "",
+                                        tr("Add indicator"),
                                     )
-                                    .on_hover_text(tr("Add another indicator"))
                                     .clicked()
                                     {
                                         let now = ui.input(|i| i.time);

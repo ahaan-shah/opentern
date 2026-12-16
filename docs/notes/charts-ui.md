@@ -407,8 +407,12 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   chart's own inputs form, `dialogs::study::input_rows`) and ×. Names: the short name and
   the numbers of the first input group ("RSI 14", "MACD 12 26 9"), the plot when it isn't
   the main one (`screen_col_name`). Pine metas are cached by file and mtime
-  (`pine_meta`; each compile leaks its `Meta`). The toolbar flows pieces into rows by
-  last frame's widths (`screener_toolbar`) so a box never squeezes. Hidden (top right,
+  (`pine_meta`; each compile leaks its `Meta`). The maintainer wants it uniform and
+  never cut off (Dec 2026): list, interval and Run on the first row, then one indicator
+  box a row and "Add indicator", a hairline (`form_rule`), then one filter a row (a row
+  too wide wraps in itself) and "Add filter". The setup scrolls on its own past half
+  the panel, so the table keeps room. `OPENTERN_STILL=screener-filters` shows two
+  boxes and three filters. Hidden (top right,
   `setup.hidden`, the app's checkbox: ticked = hidden) keeps columns out of the table.
   Boxes grow in and shrink away (`ANIM`, drawn full width in a clipped child); the
   settings panel unfolds with `widgets::unfold` (height eased, last frame's height). The setup is read before any run or

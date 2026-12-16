@@ -906,6 +906,19 @@ impl App {
                 self.strategies.tab = crate::strategy::ReportTab::List;
             } else if part == "max" {
                 self.layout.panel_max = true;
+            } else if part == "screener-filters" {
+                // Two indicators and three filters, one a cross (not saved).
+                use crate::screener::{Field, Filter, Op, ScreenScript, ScriptCol};
+                self.screener.loaded = true;
+                self.screener.setup.scripts = vec![
+                    ScriptCol::new(ScreenScript::Builtin("rsi".into(), 0)),
+                    ScriptCol::new(ScreenScript::Builtin("sma".into(), 0)),
+                ];
+                self.screener.setup.filters = vec![
+                    Filter::new(Field::Change, Op::Above, 0.0),
+                    Filter::new(Field::Change, Op::CrossedAbove, 1.5),
+                    Filter::new(Field::Change, Op::Below, 5.0),
+                ];
             } else if part == "session-chips" {
                 // The sessions beside the clock, without saving it.
                 self.side.sessions.bar = Some(true);

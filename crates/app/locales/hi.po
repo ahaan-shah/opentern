@@ -331,11 +331,11 @@ msgstr "{0} पर अलर्ट जोड़ें"
 msgid "Add alert on {ticker} at {0}"
 msgstr "{ticker} पर {0} का अलर्ट बनाएँ"
 
-msgid "Add another indicator"
-msgstr "एक और इंडिकेटर जोड़ें"
-
 msgid "Add filter"
 msgstr "फ़िल्टर जोड़ें"
+
+msgid "Add indicator"
+msgstr "इंडिकेटर जोड़ें"
 
 msgid "Add level"
 msgstr "स्तर जोड़ें"

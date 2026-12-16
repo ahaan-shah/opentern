@@ -331,11 +331,11 @@ msgstr "Оповещение на {0}"
 msgid "Add alert on {ticker} at {0}"
 msgstr "Создать оповещение по {ticker} на {0}"
 
-msgid "Add another indicator"
-msgstr "Добавить ещё индикатор"
-
 msgid "Add filter"
 msgstr "Добавить фильтр"
+
+msgid "Add indicator"
+msgstr "Добавить индикатор"
 
 msgid "Add level"
 msgstr "Добавить уровень"

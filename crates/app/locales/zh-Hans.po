@@ -331,11 +331,11 @@ msgstr "在 {0} 添加警报"
 msgid "Add alert on {ticker} at {0}"
 msgstr "在 {0} 为 {ticker} 创建警报"
 
-msgid "Add another indicator"
-msgstr "再添加一个指标"
-
 msgid "Add filter"
 msgstr "添加筛选"
+
+msgid "Add indicator"
+msgstr "添加指标"
 
 msgid "Add level"
 msgstr "添加价位"

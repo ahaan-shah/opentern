@@ -331,11 +331,11 @@ msgstr "Alarm bei {0} hinzufügen"
 msgid "Add alert on {ticker} at {0}"
 msgstr "Alarm für {ticker} bei {0} erstellen"
 
-msgid "Add another indicator"
-msgstr "Weiteren Indikator hinzufügen"
-
 msgid "Add filter"
 msgstr "Filter hinzufügen"
+
+msgid "Add indicator"
+msgstr "Indikator hinzufügen"
 
 msgid "Add level"
 msgstr "Niveau hinzufügen"
