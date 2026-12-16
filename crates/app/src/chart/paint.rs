@@ -28,13 +28,18 @@ impl YMap {
     }
 
     pub fn y(&self, v: f64) -> f32 {
+        // Keep far-off values drawable without overflowing.
+        self.y64(v).clamp(-1e6, 1e6) as f32
+    }
+
+    /// [`Self::y`] in full, unclamped: for geometry that clips itself
+    /// (clamping one end of a line bends it).
+    pub fn y64(&self, v: f64) -> f64 {
         let (lo, hi) = (self.t(self.lo), self.t(self.hi));
         let span = (hi - lo).max(1e-300);
         let f = (self.t(v) - lo) / span;
         let f = if self.invert { 1.0 - f } else { f };
-        let y = self.bottom as f64 - f * (self.bottom - self.top) as f64;
-        // Keep far-off values drawable without overflowing.
-        y.clamp(-1e6, 1e6) as f32
+        self.bottom as f64 - f * (self.bottom - self.top) as f64
     }
 
     /// Which way rising prices go on screen: -1 (up), or 1 on an
@@ -72,6 +77,12 @@ impl XMap {
 
     pub fn index(&self, x: f32) -> f64 {
         self.right_index - ((self.right - x) / self.bar_w) as f64
+    }
+
+    /// [`Self::x`] in `f64`: a fraction of a bar a millisecond wide still
+    /// moves it.
+    pub fn x64(&self, i: f64) -> f64 {
+        self.right as f64 - (self.right_index - i) * self.bar_w as f64
     }
 }
 

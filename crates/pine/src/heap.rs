@@ -713,6 +713,8 @@ mod tests {
                 size: "normal".into(),
                 textalign: "center".into(),
                 tooltip: "".into(),
+                bold: false,
+                overlay: false,
             }),
         );
         h.gc(&mut [outer].into_iter());
@@ -735,6 +737,7 @@ mod tests {
                 color: 0,
                 style: "solid".into(),
                 width: 1.0,
+                overlay: false,
             })
         };
         let a = h.draw(DrawKind::Line, mk());

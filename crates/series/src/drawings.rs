@@ -28,6 +28,11 @@ pub struct Label {
     pub size: Arc<str>,
     pub textalign: Arc<str>,
     pub tooltip: Arc<str>,
+    /// `text.format_bold`.
+    pub bold: bool,
+    /// `force_overlay`: drawn on the price chart, whatever pane the study
+    /// is in.
+    pub overlay: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -43,6 +48,9 @@ pub struct Line {
     /// "solid", "dotted", "dashed", "arrow_left", "arrow_right", "arrow_both".
     pub style: Arc<str>,
     pub width: f64,
+    /// `force_overlay`: drawn on the price chart, whatever pane the study
+    /// is in.
+    pub overlay: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -62,6 +70,14 @@ pub struct PineBox {
     pub text_color: u32,
     pub text_halign: Arc<str>,
     pub text_valign: Arc<str>,
+    /// `text.wrap_auto`: the text wraps to the box's width (Pine's default
+    /// is `text.wrap_none`).
+    pub wrap: bool,
+    /// `text.format_bold`.
+    pub bold: bool,
+    /// `force_overlay`: drawn on the price chart, whatever pane the study
+    /// is in.
+    pub overlay: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -75,6 +91,8 @@ pub struct TableCell {
     pub text_size: Arc<str>,
     pub bgcolor: u32,
     pub tooltip: Arc<str>,
+    /// `text.format_bold`.
+    pub bold: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -92,6 +110,9 @@ pub struct Table {
     pub cells: Vec<TableCell>,
     /// Merged ranges: (col0, row0, col1, row1).
     pub merged: Vec<(usize, usize, usize, usize)>,
+    /// `force_overlay`: drawn on the price chart, whatever pane the study
+    /// is in.
+    pub overlay: bool,
 }
 
 /// A fill between two lines, resolved to their coordinates.
@@ -112,6 +133,9 @@ pub struct Polyline {
     pub fill_color: u32,
     pub line_style: Arc<str>,
     pub line_width: f64,
+    /// `force_overlay`: drawn on the price chart, whatever pane the study
+    /// is in.
+    pub overlay: bool,
 }
 
 /// Everything a script has drawn, oldest first.
@@ -145,7 +169,7 @@ impl Drawings {
     pub fn shift_bars(&mut self, k: i64) {
         let at = |x: &mut i64, loc: XLoc| {
             if loc == XLoc::BarIndex && *x != NO_X {
-                *x += k;
+                *x = x.saturating_add(k);
             }
         };
         let line = |l: &mut Line| {

@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Fixed
+- **Script lines a moment long point the right way.** A Pine line from `time` to `time + 1` with `extend.right` (a common way to draw a level from the last bar) came out as a vertical line on longer intervals; it's a level ray now. Lines, boxes and fills that reach far off the chart are also cut to it before they're drawn, so a steep dashed line can't slow the chart down. Issue #124.
+- **More of what scripts draw looks as on TradingView.** Drawings made with `force_overlay` go on the price chart (and its scale) when the script is in a pane of its own; closed polylines of any shape and fills between lines that cross fill only inside; `extend.right` follows the line's direction; label text keeps its `textalign` on every line and no longer wraps; box text wraps only with `text.wrap_auto`; bold text (`text.format_bold`) is bold; label and table-cell tooltips show on hover; and a merged table cell no longer widens just its first column. From issue #124.
+- **Rays you draw that point left can be picked up.** Clicking a leftward Ray missed it, and a straight-up one was drawn downward.
 - **Forex in a script's `request.security` counts days like the pair's own chart.** Asking for a currency pair from a chart of something else (say BTCUSDT) counted its 4-hour candles from midnight New York instead of 5pm, an hour off; a gold or oil future asked for from a forex chart counted from 5pm instead of its first bar; and those futures said they were "forex" in `syminfo.type`. Issue #122.
 - **Windows: fullscreen right after leaving it.** Going back in during the same moment the window was put back maximized could leave fullscreen short of the taskbar. Issue #122.
 

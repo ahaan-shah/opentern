@@ -5,6 +5,7 @@
 use super::input_markers::InputMarkers;
 use super::paint::{self, XMap, YMap, band_quad, polyline, rect_mesh, snap, styled_hline, styled_vline};
 use super::scale;
+use super::scripted::Which;
 use super::style::{Palette, SeriesKind, c32};
 use super::{Chart, CompareMode, PaneScale, StudyView};
 use crate::format;
@@ -691,9 +692,27 @@ pub fn show(
             // On the price chart, volume and pane indicators moved there
             // keep scales of their own, their drawings too.
             if main && s.meta().placement != Placement::Overlay {
+                // Their `force_overlay` drawings go on the price scale.
+                fit_drawings(
+                    chart,
+                    s,
+                    &tm,
+                    first,
+                    last,
+                    main,
+                    invert,
+                    &mut grow,
+                    &mut reach,
+                    Which::Overlay,
+                );
                 continue;
             }
-            fit_drawings(chart, s, &tm, first, last, main, invert, &mut grow, &mut reach);
+            let which = if s.meta().placement == Placement::Overlay {
+                Which::All
+            } else {
+                Which::Own
+            };
+            fit_drawings(chart, s, &tm, first, last, main, invert, &mut grow, &mut reach, which);
             // Volume in a pane of its own stands on zero.
             if s.meta().placement == Placement::Bottom {
                 grow(0.0);
@@ -723,6 +742,18 @@ pub fn show(
         }
         if main && !price_only {
             for s in chart.studies.iter().filter(|s| s.pane != 0 && s.shown(chart.tf)) {
+                fit_drawings(
+                    chart,
+                    s,
+                    &tm,
+                    first,
+                    last,
+                    main,
+                    invert,
+                    &mut grow,
+                    &mut reach,
+                    Which::Overlay,
+                );
                 for pi in 0..s.meta().plots.len() {
                     autoscale_plot(s, pi, pane.id, first, last, n, &mut grow);
                 }
@@ -1456,7 +1487,8 @@ pub fn show(
         let on_main = |s: &&StudyView| {
             s.shown(chart.tf)
                 && ((s.pane == 0 && s.meta().placement == Placement::Overlay)
-                    || (s.pane != 0 && s.meta().plots.iter().any(|plot| plot.pane(s.pane) == 0)))
+                    || (s.pane != 0
+                        && (s.meta().plots.iter().any(|plot| plot.pane(s.pane) == 0) || overlay_drawings(s))))
         };
         for s in chart.studies.iter().filter(on_main).filter(|s| behind_bars(s)) {
             draw_study(&p, &chart.bars, s, 0, &g.y, &x, first, last, n, ppp, g.rect);
@@ -1466,6 +1498,17 @@ pub fn show(
         super::profile::paint_overlays(&p, chart, &g.y, &x, first, last, g.rect);
         for s in chart.studies.iter().filter(on_main).filter(|s| !behind_bars(s)) {
             draw_study(&p, &chart.bars, s, 0, &g.y, &x, first, last, n, ppp, g.rect);
+        }
+        // Pane indicators moved onto the price chart: their `force_overlay`
+        // drawings on the price scale.
+        for s in chart
+            .studies
+            .iter()
+            .filter(|s| s.pane == 0 && s.shown(chart.tf) && s.meta().placement != Placement::Overlay)
+        {
+            if let Some(d) = &s.inst.drawings {
+                super::scripted::paint(&p, d, &chart.bars, &x, &g.y, g.rect, Which::Overlay);
+            }
         }
         if let Some(m) = &chart.marks {
             draw_trades(&p, m, &chart.bars, &g.y, &x, first, last, g.rect);
@@ -2326,6 +2369,7 @@ fn fit_drawings(
     invert: bool,
     grow: &mut impl FnMut(f64),
     reach: &mut Vec<(f64, f32, f32)>,
+    which: Which,
 ) {
     use opentern_series::drawings::XLoc;
     let Some(d) = &s.inst.drawings else { return };
@@ -2335,7 +2379,7 @@ fn fit_drawings(
     };
     let (a, b) = (first as f64 - 0.5, last as f64 + 0.5);
     let in_view = |i: f64| i >= a && i <= b;
-    for l in d.labels.iter() {
+    for l in d.labels.iter().filter(|l| which.takes(l.overlay)) {
         let i = index(l.x, l.xloc);
         if !in_view(i) {
             continue;
@@ -2378,10 +2422,10 @@ fn fit_drawings(
         grow(at(x1.max(a)));
         grow(at(x2.min(b)));
     };
-    for l in &d.lines {
+    for l in d.lines.iter().filter(|l| which.takes(l.overlay)) {
         segment((index(l.x1, l.xloc), l.y1), (index(l.x2, l.xloc), l.y2));
     }
-    for p in &d.polylines {
+    for p in d.polylines.iter().filter(|p| which.takes(p.overlay)) {
         for w in p.points.windows(2) {
             segment((index(w[0].0, p.xloc), w[0].1), (index(w[1].0, p.xloc), w[1].1));
         }
@@ -2391,7 +2435,7 @@ fn fit_drawings(
             segment((i, y), (i, y));
         }
     }
-    for bx in &d.boxes {
+    for bx in d.boxes.iter().filter(|b| which.takes(b.overlay)) {
         let (l, r) = (index(bx.left, bx.xloc), index(bx.right, bx.xloc));
         if l.min(r) <= b && l.max(r) >= a {
             grow(bx.top);
@@ -2491,7 +2535,18 @@ fn own_study_ymap(chart: &Chart, s: &StudyView, x: &XMap, first: usize, last: us
         x: XMap { ..*x },
     };
     let mut reach = Vec::new();
-    fit_drawings(chart, s, &tm, first, last, false, false, &mut grow, &mut reach);
+    fit_drawings(
+        chart,
+        s,
+        &tm,
+        first,
+        last,
+        false,
+        false,
+        &mut grow,
+        &mut reach,
+        Which::Own,
+    );
     let (lo, hi) = if lo.is_finite() {
         auto_range(&chart.style, lo, hi, false, &reach, rect.height())
     } else {
@@ -3238,11 +3293,30 @@ fn draw_study(
             (0..s.look.hlines.len()).for_each(|i| layer(opentern_pine::Layer::HLine(i)));
         }
     }
-    if s.pane == pane
-        && let Some(d) = &s.inst.drawings
-    {
-        super::scripted::paint(p, d, bars, x, y, rect);
+    // Drawings with `force_overlay` go on the price chart; the rest on
+    // the study's own pane (and scale).
+    if let Some(d) = &s.inst.drawings {
+        let which = if !own {
+            Which::Overlay
+        } else if s.meta().placement == Placement::Overlay {
+            Which::All
+        } else {
+            Which::Own
+        };
+        super::scripted::paint(p, d, bars, x, y, rect, which);
     }
+}
+
+/// Whether a study has drawings made with `force_overlay`.
+fn overlay_drawings(s: &StudyView) -> bool {
+    s.inst.drawings.as_ref().is_some_and(|d| {
+        d.labels.iter().any(|l| l.overlay)
+            || d.lines.iter().any(|l| l.overlay)
+            || d.boxes.iter().any(|b| b.overlay)
+            || d.polylines.iter().any(|p| p.overlay)
+            || d.tables.iter().any(|t| t.overlay)
+            || d.linefills.iter().any(|f| f.a.overlay)
+    })
 }
 
 /// The pane a fill is drawn on: its plots' (two `force_overlay` plots put
@@ -5951,7 +6025,65 @@ plot(close, show_last=1, offset=-99999, trackprice=true)
     }
 
     fn paint_study(s: &StudyView, bars: &[Bar]) -> Vec<egui::Shape> {
+        paint_on(s, bars, 7)
+    }
+
+    /// `force_overlay` drawings of a pane indicator go on the price chart,
+    /// the rest stay in its pane; the price scale fits only the first.
+    #[test]
+    fn overlay_drawings_go_on_the_price_chart() {
+        let (s, bars) = study(
+            "//@version=6\nindicator(\"T\")\nplot(close)\nif barstate.islast\n    line.new(bar_index - 1, 10, bar_index, 10, force_overlay = true)\n    label.new(bar_index, 5, \"in pane\")",
+        );
+        assert!(overlay_drawings(&s));
+        let lines = |shapes: &[egui::Shape]| {
+            shapes
+                .iter()
+                .filter(|x| matches!(x, egui::Shape::Path(p) if p.points.len() == 2 && p.points[0].y == p.points[1].y))
+                .count()
+        };
+        let texts = |shapes: &[egui::Shape]| shapes.iter().filter(|x| matches!(x, egui::Shape::Text(_))).count();
+        let (own, main) = (paint_on(&s, &bars, 7), paint_on(&s, &bars, 0));
+        assert_eq!((texts(&own), texts(&main)), (1, 0));
+        assert!(lines(&main) >= 1);
+        // The price scale takes the overlay line's 10; the pane's doesn't.
+        let tm = super::super::draw::TimeMap {
+            bars: &bars,
+            step: 60_000,
+            x: XMap {
+                right: 90.0,
+                right_index: 4.0,
+                bar_w: 20.0,
+            },
+        };
+        let chart = Chart::new(
+            1,
+            opentern_core::starter_watchlist().remove(0),
+            Timeframe::parse("1m").unwrap(),
+        );
+        let fit = |which| {
+            let mut got = Vec::new();
+            fit_drawings(
+                &chart,
+                &s,
+                &tm,
+                0,
+                4,
+                false,
+                false,
+                &mut |v| got.push(v),
+                &mut Vec::new(),
+                which,
+            );
+            got
+        };
+        assert!(fit(Which::Overlay).contains(&10.0) && !fit(Which::Own).contains(&10.0));
+        assert!(fit(Which::Own).contains(&5.0));
+    }
+
+    fn paint_on(s: &StudyView, bars: &[Bar], pane: u64) -> Vec<egui::Shape> {
         let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx, crate::theme::FONTS[0].name);
         let mut out = ctx.run_ui(Default::default(), |ui| {
             let rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(100.0, 100.0));
             let x = XMap {
@@ -5967,7 +6099,7 @@ plot(close, show_last=1, offset=-99999, trackprice=true)
                 log: false,
                 invert: false,
             };
-            draw_study(ui.painter(), bars, s, 7, &y, &x, 0, 4, bars.len(), 1.0, rect);
+            draw_study(ui.painter(), bars, s, pane, &y, &x, 0, 4, bars.len(), 1.0, rect);
         });
         out.textures_delta.clear();
         out.shapes.into_iter().map(|clipped| clipped.shape).collect()

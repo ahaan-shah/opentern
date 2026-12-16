@@ -1241,12 +1241,13 @@ impl TimeMap<'_> {
             return 0.0;
         }
         let step = self.step.max(1) as f64;
+        // Saturating: a script may put a drawing at any time at all.
         if t <= b[0].time {
-            return (t - b[0].time) as f64 / step;
+            return t.saturating_sub(b[0].time) as f64 / step;
         }
         let last = b.len() - 1;
         if t >= b[last].time {
-            return last as f64 + (t - b[last].time) as f64 / step;
+            return last as f64 + t.saturating_sub(b[last].time) as f64 / step;
         }
         match b.binary_search_by_key(&t, |x| x.time) {
             Ok(i) => i as f64,
@@ -1314,6 +1315,19 @@ fn extend(a: Pos2, b: Pos2, left: bool, right: bool, r: Rect) -> (Pos2, Pos2) {
     (p0, p1)
 }
 
+/// Where a ray from a through b leaves the rect (drawn and hit alike,
+/// whichever way it points).
+fn ray_end(a: Pos2, b: Pos2, r: Rect) -> Pos2 {
+    if (b.x - a.x).abs() < 1e-3 {
+        // Straight up or down: toward b.
+        pos2(a.x, if b.y < a.y { r.top() } else { r.bottom() })
+    } else if b.x >= a.x {
+        extend(a, b, false, true, r).1
+    } else {
+        extend(a, b, true, false, r).0
+    }
+}
+
 /// Screen geometry helpers for one frame.
 pub struct Geo<'a> {
     pub tm: TimeMap<'a>,
@@ -1340,6 +1354,25 @@ fn stroke(d: &Drawing, sel: bool) -> Stroke {
 }
 
 fn line(p: &Painter, a: Pos2, b: Pos2, s: Stroke, style: LineStyle) {
+    // Cut to the view first: a steep line extended to the edges can reach
+    // millions of points off it, and dashing all of that stalls the frame.
+    let r = super::geom::Bounds::of(p.clip_rect(), 10.0);
+    let q = |v: Pos2| super::geom::P::new(v.x as f64, v.y as f64);
+    let Some((t0, t1)) = super::geom::clip_t(q(a), q(b), super::geom::Reach::Segment, &r) else {
+        return;
+    };
+    let d = b - a;
+    let (mut a, b) = (a + d * t0 as f32, a + d * t1 as f32);
+    // Dashes keep their places from the line's start, so they don't crawl
+    // as the chart pans.
+    let period = match style {
+        LineStyle::Solid => 0.0,
+        LineStyle::Dashed => 12.0,
+        LineStyle::Dotted => 4.0,
+    };
+    if period > 0.0 && t0 > 0.0 {
+        a -= d.normalized() * (t0 as f32 * d.length()).rem_euclid(period);
+    }
     match style {
         LineStyle::Solid => {
             p.line_segment([a, b], s);
@@ -1867,13 +1900,7 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
             };
             let (a, b) = if d.tool == Ray {
                 // A ray goes from the first point through the second.
-                let (_, far) = extend(pts[0], pts[1], false, true, r);
-                let far = if pts[1].x >= pts[0].x {
-                    far
-                } else {
-                    extend(pts[0], pts[1], true, false, r).0
-                };
-                (pts[0], far)
+                (pts[0], ray_end(pts[0], pts[1], r))
             } else {
                 extend(pts[0], pts[1], l, rt, r)
             };
@@ -2870,10 +2897,7 @@ pub fn hit(d: &Drawing, g: &Geo, p: Pos2) -> Option<Part> {
             let (a, b) = extend(pts[0], pts[1], d.style.extend_left, d.style.extend_right, r);
             near_seg(a, b)
         }
-        Ray if pts.len() >= 2 => {
-            let (_, far) = extend(pts[0], pts[1], false, true, r);
-            near_seg(pts[0], far)
-        }
+        Ray if pts.len() >= 2 => near_seg(pts[0], ray_end(pts[0], pts[1], r)),
         ExtendedLine if pts.len() >= 2 => {
             let (a, b) = extend(pts[0], pts[1], true, true, r);
             near_seg(a, b)

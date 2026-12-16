@@ -108,6 +108,8 @@ fn label(x: i64, y: f64, text: String, style: &str, color: u32, textcolor: u32) 
         size: s("normal"),
         textalign: s("center"),
         tooltip: s(""),
+        bold: false,
+        overlay: false,
     }
 }
 
@@ -122,6 +124,7 @@ fn line(x1: i64, y1: f64, x2: i64, y2: f64, color: u32, width: f64, extend: &str
         color,
         style: s("solid"),
         width,
+        overlay: false,
     }
 }
 
@@ -419,6 +422,9 @@ impl Study for AutoFib {
                     text_color: 0,
                     text_halign: s("center"),
                     text_valign: s("center"),
+                    wrap: false,
+                    bold: false,
+                    overlay: false,
                 });
             }
             prev = Some((y, c));

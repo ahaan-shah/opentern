@@ -686,6 +686,34 @@ fn drawings_take_points_by_name() {
     assert_eq!((b.bgcolor, &*b.text), (0, "Z"));
 }
 
+/// Issue #124's script, and the options drawings had that were dropped:
+/// `force_overlay`, `text_wrap` and bold text.
+#[test]
+fn drawings_keep_their_overlay_wrap_and_bold() {
+    let d = drawn(
+        "indicator(\"T\")",
+        "if barstate.islast\n    line.new(time, low, time + 1, low, xloc.bar_time, extend.right, color.red, line.style_dashed)\n    line.new(bar_index - 1, low, bar_index, high, force_overlay = true)\n    label.new(bar_index, high, \"A\", force_overlay = true, text_formatting = text.format_bold + text.format_italic)\n    b = box.new(bar_index - 2, high, bar_index, low, text = \"long text\", text_wrap = text.wrap_auto, force_overlay = true)\n    box.new(bar_index - 2, high, bar_index, low, text = \"t\")\n    t = table.new(position.top_right, 1, 1, force_overlay = true)\n    table.cell(t, 0, 0, \"x\", text_formatting = text.format_bold)\n    polyline.new(array.from(chart.point.now(high), chart.point.now(low)), force_overlay = true)",
+        5,
+    );
+    let l = &d.lines[0];
+    assert_eq!(
+        (l.x2 - l.x1, &*l.extend, &*l.style, l.overlay),
+        (1, "right", "dashed", false)
+    );
+    assert!(d.lines[1].overlay);
+    assert!(d.labels[0].overlay && d.labels[0].bold);
+    assert!(d.boxes[0].overlay && d.boxes[0].wrap);
+    assert!(!d.boxes[1].overlay && !d.boxes[1].wrap && !d.boxes[1].bold);
+    assert!(d.tables[0].overlay && d.tables[0].cells[0].bold);
+    assert!(d.polylines[0].overlay);
+    let d = drawn(
+        "indicator(\"T\")",
+        "var b = box.new(0, 1, 1, 0, text = \"t\")\nvar l = label.new(0, 1)\nif barstate.islast\n    box.set_text_wrap(b, text.wrap_auto)\n    box.set_text_formatting(b, text.format_bold)\n    label.set_text_formatting(l, text.format_bold)",
+        3,
+    );
+    assert!(d.boxes[0].wrap && d.boxes[0].bold && d.labels[0].bold);
+}
+
 /// A point the compiler can't see (it comes from a function): the drawing
 /// still tells the positional arguments from the named ones.
 #[test]

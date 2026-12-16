@@ -147,6 +147,18 @@ keep their original pane.
   `Instance::drawings` holds the forming bar's set. The chart paints them above the
   study's plots (`app/src/chart/scripted.rs`: bubbles and marker styles, extend, arrows,
   dashed/dotted, tables at pane corners with merges, curved/closed polylines).
+  **Geometry is `f64` and clipped** (`chart/geom.rs`, issue #124): x comes from the
+  fractional bar index, never via `f32` pixels (`time` to `time + 1` on a daily chart is
+  1e-7 of a point apart, which `f32` rounds to nothing: the ray came out vertical).
+  `extend.right` is a ray from point 1 through point 2 and `extend.left` from point 2
+  back through point 1 (Pine's docs), not screen sides. Everything is cut to the pane
+  before it's stroked (dashing a line that reaches 1e9 px off stalls the frame) and
+  dashes keep their phase from point 1. Fills (closed polylines, linefills) go through
+  `geom::fill`: nonzero winding, split where edges cross, so concave shapes and crossing
+  lines fill right. `force_overlay` drawings (`overlay` on each type) go on the price
+  chart and its scale (`scripted::Which`); `text_wrap` (default none), `text_formatting`
+  bold, `textalign` per text line and label/cell tooltips are drawn. Labels and table
+  cells never wrap.
 - `request.security` on **this chart's symbol, same or higher timeframe**
   (`natives/security.rs`): HTF bars are built from chart bars; each finished HTF bar runs
   the expression once on the call site's frame (so `ta.*` and `x[1]` step per HTF bar);

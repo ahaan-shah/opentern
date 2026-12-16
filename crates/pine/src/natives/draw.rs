@@ -69,6 +69,16 @@ fn text(v: &V) -> Arc<str> {
     }
 }
 
+/// `text.format_bold`, alone or added to `text.format_italic`.
+fn bold(v: &V) -> bool {
+    v.as_str().is_some_and(|s| s.contains("format_bold"))
+}
+
+/// `text.wrap_auto` (the default, `text.wrap_none`, doesn't wrap).
+fn wraps(v: &V) -> bool {
+    v.as_str() == Some("text.wrap_auto")
+}
+
 fn xloc(v: &V) -> XLoc {
     match v.as_str() {
         Some("xloc.bar_time") => XLoc::BarTime,
@@ -378,6 +388,8 @@ pub(crate) fn defs() -> Vec<NatDef> {
                 size: name(arg(&a, 8), "size.", "normal"),
                 textalign: name(arg(&a, 9), "text.align_", "center"),
                 tooltip: text(arg(&a, 10)),
+                bold: bold(arg(&a, 13)),
+                overlay: super::bool_or(&a, 12, false),
             };
             Ok(V::Ref(g.heap.draw(DrawKind::Label, Obj::Label(l))))
         }),
@@ -464,6 +476,7 @@ pub(crate) fn defs() -> Vec<NatDef> {
                 color: color_arg(&a, 6, mask, BLUE),
                 style: name(arg(&a, 7), "line.style_", "solid"),
                 width: arg(&a, 8).f_or(1.0),
+                overlay: super::bool_or(&a, 9, false),
             };
             Ok(V::Ref(g.heap.draw(DrawKind::Line, Obj::Line(l))))
         }),
@@ -558,6 +571,9 @@ pub(crate) fn defs() -> Vec<NatDef> {
                 text_color: color_arg(&a, 12, mask, BLACK),
                 text_halign: name(arg(&a, 13), "text.align_", "center"),
                 text_valign: name(arg(&a, 14), "text.align_", "center"),
+                wrap: wraps(arg(&a, 15)),
+                bold: bold(arg(&a, 18)),
+                overlay: super::bool_or(&a, 17, false),
             };
             Ok(V::Ref(g.heap.draw(DrawKind::Box, Obj::Box(b))))
         }),
@@ -671,6 +687,7 @@ pub(crate) fn defs() -> Vec<NatDef> {
                     border_width: arg(a, 7).f_or(0.0),
                     cells: vec![TableCell::default(); c * r],
                     merged: Vec::new(),
+                    overlay: super::bool_or(a, 8, false),
                 };
                 Ok(V::Ref(g.heap.draw(DrawKind::Table, Obj::Table(t))))
             },
@@ -708,6 +725,7 @@ pub(crate) fn defs() -> Vec<NatDef> {
                     text_size: name(arg(a, 9), "size.", "normal"),
                     bgcolor: color_or_none(arg(a, 10)),
                     tooltip: text(arg(a, 11)),
+                    bold: bold(arg(a, 13)),
                 };
                 Ok(V::Na)
             },
@@ -823,7 +841,7 @@ pub(crate) fn defs() -> Vec<NatDef> {
             }
             Ok(V::Na)
         }),
-        // Fonts and bold/italic aren't drawn differently.
+        // Fonts and italics aren't drawn differently; bold is.
         d(
             "table.cell_set_text_font_family",
             &["table_id", "column", "row", "text_font_family"],
@@ -832,21 +850,33 @@ pub(crate) fn defs() -> Vec<NatDef> {
         d(
             "table.cell_set_text_formatting",
             &["table_id", "column", "row", "text_formatting"],
-            |_, _, _| Ok(V::Na),
+            |g, a, _| set_cell(g, a, |c, v| c.bold = bold(v)),
         ),
         d("label.set_text_font_family", &["id", "text_font_family"], |_, _, _| {
             Ok(V::Na)
         }),
-        d("label.set_text_formatting", &["id", "text_formatting"], |_, _, _| {
-            Ok(V::Na)
-        }),
+        setter!(
+            "label.set_text_formatting",
+            &["id", "text_formatting"],
+            label_mut,
+            |l, a| {
+                l.bold = bold(arg(a, 1));
+            }
+        ),
         d("box.set_text_font_family", &["id", "text_font_family"], |_, _, _| {
             Ok(V::Na)
         }),
-        d("box.set_text_formatting", &["id", "text_formatting"], |_, _, _| {
-            Ok(V::Na)
+        setter!(
+            "box.set_text_formatting",
+            &["id", "text_formatting"],
+            box_mut,
+            |b, a| {
+                b.bold = bold(arg(a, 1));
+            }
+        ),
+        setter!("box.set_text_wrap", &["id", "text_wrap"], box_mut, |b, a| {
+            b.wrap = wraps(arg(a, 1));
         }),
-        d("box.set_text_wrap", &["id", "text_wrap"], |_, _, _| Ok(V::Na)),
         d("table.delete", &["table_id"], |g, a, _| {
             delete(g, arg(a, 0), DrawKind::Table)
         }),
@@ -935,6 +965,7 @@ pub(crate) fn defs() -> Vec<NatDef> {
                     fill_color: color_or_none(arg(a, 5)),
                     line_style: name(arg(a, 6), "line.style_", "solid"),
                     line_width: arg(a, 7).f_or(1.0),
+                    overlay: super::bool_or(a, 8, false),
                 };
                 Ok(V::Ref(g.heap.draw(DrawKind::Polyline, Obj::Polyline(p))))
             },
