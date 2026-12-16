@@ -307,6 +307,8 @@ pub struct Claude {
     pub opencode_catalog: Vec<opencode::OcModel>,
     opencode_catalog_rx: Option<crossbeam_channel::Receiver<Option<opencode::Catalog>>>,
     opencode_catalog_asked: bool,
+    /// The agent just added, and when: its card glows for a moment.
+    pub just_added: Option<(Agent, f64)>,
     /// The account being named in Settings → Agents: (agent, folder, text).
     pub renaming_account: Option<(Agent, String, String)>,
     /// Antigravity's quota (`agy::usage`, asked when the usage card opens),
@@ -5514,7 +5516,7 @@ fn shimmer(ui: &mut Ui, t: &Theme, word: &str) {
 }
 
 /// An agent's logo on a soft halo of its colour.
-fn halo(ui: &mut Ui, t: &Theme, agent: Agent, size: f32) {
+fn halo(ui: &mut Ui, t: &Theme, agent: Agent, size: f32) -> egui::Rect {
     let (r, _) = ui.allocate_exact_size(vec2(size * 1.8, size * 1.8), Sense::hover());
     let c = agent.accent(t);
     let k = if agent == Agent::Codex { 0.6 } else { 1.0 };
@@ -5529,6 +5531,7 @@ fn halo(ui: &mut Ui, t: &Theme, agent: Agent, size: f32) {
         agent.tint(t),
         0.0,
     );
+    r
 }
 
 /// The face's blink, `since` seconds after it showed: a quick one every

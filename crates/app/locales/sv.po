@@ -3679,6 +3679,9 @@ msgstr "Letar efter enheter i närheten"
 msgid "Looking for your other device"
 msgstr "Söker efter din andra enhet"
 
+msgid "Looking for {0}"
+msgstr "Letar efter {0}"
+
 msgid "Los Angeles"
 msgstr "Los Angeles"
 
@@ -7694,6 +7697,9 @@ msgstr "Väntar på Windows"
 msgid "Waiting for the other device"
 msgstr "Väntar på den andra enheten"
 
+msgid "Waiting for you to sign in"
+msgstr "Väntar på att du loggar in"
+
 msgid "Waiting for your answer"
 msgstr "Väntar på ditt svar"
 
@@ -8205,6 +8211,9 @@ msgstr "{0} ({1})\n{bars} staplar, {time}"
 msgid "{0} MB of prices on this computer"
 msgstr "{0} MB priser på den här datorn"
 
+msgid "{0} added"
+msgstr "{0} tillagd"
+
 #, message
 msgid "{0} bars aren't available for this symbol."
 msgstr "{0}-staplar finns inte för symbolen."
@@ -8242,6 +8251,9 @@ msgstr "{0} har inga värden att prova."
 #, message
 msgid "{0} has unsaved changes: close again to discard them."
 msgstr "{0} har osparade ändringar: stäng igen för att kasta dem."
+
+msgid "{0} is ready"
+msgstr "{0} är redo"
 
 msgid "{0} isn't added"
 msgstr "{0} är inte tillagd"

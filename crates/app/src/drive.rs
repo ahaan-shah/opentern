@@ -3304,8 +3304,8 @@ mod formula_tests {
                 .find(|(text, r, clip)| text == "Green up, red down" && clip.contains_rect(*r))
                 .expect("both options fit");
             assert!(
-                (r.center().y - green_up.center().y).abs() < 1.0,
-                "options stay side by side"
+                r.top() >= green_up.bottom() && (r.left() - green_up.left()).abs() < 1.0,
+                "the options sit one under the other"
             );
             let row = |name| {
                 labels

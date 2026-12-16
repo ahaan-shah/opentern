@@ -3679,6 +3679,9 @@ msgstr "近くのデバイスを探しています"
 msgid "Looking for your other device"
 msgstr "もう一方のデバイスを探しています"
 
+msgid "Looking for {0}"
+msgstr "{0}を探しています"
+
 msgid "Los Angeles"
 msgstr "ロサンゼルス"
 
@@ -7694,6 +7697,9 @@ msgstr "Windowsを待っています"
 msgid "Waiting for the other device"
 msgstr "もう一方のデバイスを待っています"
 
+msgid "Waiting for you to sign in"
+msgstr "サインインを待っています"
+
 msgid "Waiting for your answer"
 msgstr "回答を待っています"
 
@@ -8205,6 +8211,9 @@ msgstr "{0} ({1})\n{bars}本、{time}"
 msgid "{0} MB of prices on this computer"
 msgstr "このコンピューターに{0} MBの価格"
 
+msgid "{0} added"
+msgstr "{0}を追加しました"
+
 #, message
 msgid "{0} bars aren't available for this symbol."
 msgstr "この銘柄では{0}足を利用できません。"
@@ -8242,6 +8251,9 @@ msgstr "{0}に試す値がありません。"
 #, message
 msgid "{0} has unsaved changes: close again to discard them."
 msgstr "{0}に未保存の変更があります。もう一度閉じると破棄します。"
+
+msgid "{0} is ready"
+msgstr "{0}の準備ができました"
 
 msgid "{0} isn't added"
 msgstr "{0}は追加されていません"

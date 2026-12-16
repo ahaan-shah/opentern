@@ -3679,6 +3679,9 @@ msgstr ""
 msgid "Looking for your other device"
 msgstr ""
 
+msgid "Looking for {0}"
+msgstr ""
+
 msgid "Los Angeles"
 msgstr ""
 
@@ -7694,6 +7697,9 @@ msgstr ""
 msgid "Waiting for the other device"
 msgstr ""
 
+msgid "Waiting for you to sign in"
+msgstr ""
+
 msgid "Waiting for your answer"
 msgstr ""
 
@@ -8205,6 +8211,9 @@ msgstr ""
 msgid "{0} MB of prices on this computer"
 msgstr ""
 
+msgid "{0} added"
+msgstr ""
+
 #, message
 msgid "{0} bars aren't available for this symbol."
 msgstr ""
@@ -8241,6 +8250,9 @@ msgstr ""
 
 #, message
 msgid "{0} has unsaved changes: close again to discard them."
+msgstr ""
+
+msgid "{0} is ready"
 msgstr ""
 
 msgid "{0} isn't added"

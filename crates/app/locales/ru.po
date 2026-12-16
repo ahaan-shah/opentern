@@ -3679,6 +3679,9 @@ msgstr "Поиск устройств поблизости"
 msgid "Looking for your other device"
 msgstr "Поиск другого устройства"
 
+msgid "Looking for {0}"
+msgstr "Ищем {0}"
+
 msgid "Los Angeles"
 msgstr "Лос-Анджелес"
 
@@ -7694,6 +7697,9 @@ msgstr "Ожидание Windows"
 msgid "Waiting for the other device"
 msgstr "Ожидание другого устройства"
 
+msgid "Waiting for you to sign in"
+msgstr "Ждём, пока вы войдёте"
+
 msgid "Waiting for your answer"
 msgstr "Ждёт вашего ответа"
 
@@ -8205,6 +8211,9 @@ msgstr "{0} ({1})\nбаров: {bars}, {time}"
 msgid "{0} MB of prices on this computer"
 msgstr "{0} МБ цен на этом компьютере"
 
+msgid "{0} added"
+msgstr "{0} добавлен"
+
 #, message
 msgid "{0} bars aren't available for this symbol."
 msgstr "Бары {0} недоступны для этого символа."
@@ -8242,6 +8251,9 @@ msgstr "У {0} нет значений для перебора."
 #, message
 msgid "{0} has unsaved changes: close again to discard them."
 msgstr "В {0} есть несохранённые изменения: закройте ещё раз, чтобы отбросить их."
+
+msgid "{0} is ready"
+msgstr "{0} готов"
 
 msgid "{0} isn't added"
 msgstr "{0} не добавлен"

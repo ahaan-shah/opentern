@@ -404,8 +404,9 @@ fn theme_color(ui: &mut Ui, t: &Theme, c: &mut Option<Rgba>, fallback: egui::Col
     changed
 }
 
-/// Up/down colours: the two ways round, side by side, under "Color bars
-/// based on previous close". The setting is the app's (`red_up`); picking one
+/// Up/down colours: the two ways round, one under the other (easier to
+/// read and pick, the maintainer, Dec 2026), under "Color bars based on
+/// previous close". The setting is the app's (`red_up`); picking one
 /// moves this look to that way's colours at once (`ChartStyle::follow_theme`),
 /// so the colour buttons below switch with it, and colours chosen by hand for
 /// each way are kept for when it comes back.
@@ -413,25 +414,21 @@ fn direction_settings(ui: &mut Ui, t: &Theme, s: &mut ChartStyle, app: &mut App)
     let was = app.store.settings().red_up;
     let mut red_up = was;
     section(ui, t, tr("Up/down colours"));
-    ui.horizontal(|ui| {
-        let swatches = ui.available_width() >= 380.0;
-        for (value, label) in [(false, tr("Green up, red down")), (true, tr("Red up, green down"))] {
-            let (up, down) = if value { (t.neg, t.pos) } else { (t.pos, t.neg) };
+    for (value, label) in [(false, tr("Green up, red down")), (true, tr("Red up, green down"))] {
+        let (up, down) = if value { (t.neg, t.pos) } else { (t.pos, t.neg) };
+        ui.horizontal(|ui| {
             crate::widgets::radio(ui, &mut red_up, value, label);
-            if swatches {
-                ui.add_space(4.0);
-                // Left one rising, right one falling, in that choice's colours.
-                let (r, swatch) = ui.allocate_exact_size(vec2(26.0, 24.0), Sense::click());
-                if swatch.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-                    red_up = value;
-                }
-                let p = ui.painter();
-                mini_candle(p, pos2(r.left() + 7.0, r.center().y), true, up);
-                mini_candle(p, pos2(r.left() + 18.0, r.center().y), false, down);
+            ui.add_space(4.0);
+            // Left one rising, right one falling, in that choice's colours.
+            let (r, swatch) = ui.allocate_exact_size(vec2(26.0, 24.0), Sense::click());
+            if swatch.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                red_up = value;
             }
-            ui.add_space(14.0);
-        }
-    });
+            let p = ui.painter();
+            mini_candle(p, pos2(r.left() + 7.0, r.center().y), true, up);
+            mini_candle(p, pos2(r.left() + 18.0, r.center().y), false, down);
+        });
+    }
     if red_up == was {
         return false;
     }

@@ -28,11 +28,29 @@ pub struct AddAgent {
     pub agent: Option<Agent>,
     /// When the CLI or the sign-in was last looked at.
     checked: f64,
+    /// Added, and when: the dialog shows it for a moment, then closes.
+    ready: Option<f64>,
+    /// Stays on "is ready" (`OPENTERN_STILL=add-agent-ready:<agent>`).
+    hold: bool,
 }
+
+/// How long the dialog shows an agent was added before it closes.
+const READY_FOR: f64 = 1.6;
 
 impl AddAgent {
     pub fn new(agent: Option<Agent>) -> AddAgent {
-        AddAgent { agent, checked: 0.0 }
+        AddAgent {
+            agent,
+            checked: 0.0,
+            ready: None,
+            hold: false,
+        }
+    }
+
+    /// Shows the agent as added, and stays (for screenshots).
+    pub fn hold_ready(&mut self) {
+        self.ready = Some(0.0);
+        self.hold = true;
     }
 
     pub fn show(&mut self, ui: &mut Ui, app: &mut App, t: &Theme) -> Done {
@@ -108,8 +126,12 @@ impl AddAgent {
         }
     }
 
-    /// Installing and signing in to `a`. True once it's added.
+    /// Installing and signing in to `a`. True once it's added and shown so.
     fn set_up(&mut self, ui: &mut Ui, app: &mut App, t: &Theme, a: Agent, now: f64) -> bool {
+        if let Some(at) = self.ready {
+            ready(ui, t, a, at, now);
+            return !self.hold && now - at >= READY_FOR;
+        }
         let mut back = false;
         let mut again = false;
         let ctx = ui.ctx().clone();
@@ -121,7 +143,11 @@ impl AddAgent {
         let wait = match status {
             Status::In => {
                 app.agent_added(a);
-                return true;
+                app.claude.just_added = Some((a, now));
+                app.notify(ph::CHECK_CIRCLE, &trf!("{} added", a.product()), "", None);
+                self.ready = Some(now);
+                ready(ui, t, a, now, now);
+                return false;
             }
             Status::Missing => FIND_EVERY,
             Status::Out(_) => SIGN_IN_EVERY,
@@ -144,11 +170,13 @@ impl AddAgent {
                     ui.ctx().request_repaint();
                 }
                 Status::Missing => {
-                    ui.label(RichText::new(trf!("{} isn't installed", a.product())).font(theme::semibold(15.0)));
-                    ui.add_space(12.0);
+                    ui.label(RichText::new(a.product()).font(theme::semibold(15.0)));
+                    ui.add_space(8.0);
+                    problem(ui, t, ph::WARNING, &trf!("{} isn't installed", a.product()));
+                    ui.add_space(14.0);
                     if w::button(
                         ui,
-                        Kind::Secondary,
+                        Kind::Primary,
                         true,
                         Some(ph::ARROW_SQUARE_OUT),
                         &trf!("Install {}", a.product()),
@@ -157,14 +185,20 @@ impl AddAgent {
                     {
                         crate::app::open_url(a.install_url());
                     }
+                    ui.add_space(12.0);
+                    waiting(ui, t, &trf!("Looking for {}", a.product()));
                 }
                 Status::Out(command) => {
-                    ui.label(RichText::new(trf!("Sign in to {}", a.product())).font(theme::semibold(15.0)));
-                    ui.add_space(12.0);
+                    ui.label(RichText::new(a.product()).font(theme::semibold(15.0)));
+                    ui.add_space(8.0);
+                    problem(ui, t, ph::WARNING, &super::acp::signed_out(a));
+                    ui.add_space(14.0);
                     ui.label(RichText::new(tr("Run this in a terminal")).color(t.text2).size(12.5));
                     ui.add_space(8.0);
                     let width = ui.available_width().min(360.0);
                     super::login_box(ui, t, command, width, egui::Id::new(("add-agent-login", a)));
+                    ui.add_space(12.0);
+                    waiting(ui, t, tr("Waiting for you to sign in"));
                 }
                 Status::In => {}
             }
@@ -195,6 +229,81 @@ impl AddAgent {
         }
         false
     }
+}
+
+/// Added: the logo with a check that pops in, and its name.
+fn ready(ui: &mut Ui, t: &Theme, a: Agent, at: f64, now: f64) {
+    let k = ((now - at) as f32 / 0.45).clamp(0.0, 1.0);
+    ui.ctx().request_repaint();
+    ui.vertical_centered(|ui| {
+        ui.add_space(6.0);
+        let r = super::halo(ui, t, a, 34.0);
+        // The check: grows past its size and settles.
+        let pop = crate::motion::ease_out_back(k);
+        let c = pos2(r.right() - 12.0, r.bottom() - 12.0);
+        ui.painter().circle_filled(c, 12.5 * pop, ui.visuals().window_fill);
+        ui.painter().circle_filled(c, 10.5 * pop, t.pos);
+        if pop > 0.3 {
+            ui.painter().text(
+                c,
+                Align2::CENTER_CENTER,
+                ph::CHECK,
+                theme::semibold(12.0 * pop.min(1.2)),
+                crate::motion::with_alpha(t.bg, ((pop - 0.3) / 0.4).clamp(0.0, 1.0)),
+            );
+        }
+        ui.add_space(10.0);
+        let rise = crate::motion::ease_out(((now - at) as f32 / 0.35).clamp(0.0, 1.0));
+        ui.label(
+            RichText::new(trf!("{} is ready", a.product()))
+                .font(theme::semibold(15.0))
+                .color(crate::motion::with_alpha(t.text, rise)),
+        );
+        ui.add_space(64.0);
+    });
+}
+
+/// What's in the way, with its icon, in the warning colour (centred).
+fn problem(ui: &mut Ui, t: &Theme, icon: &str, text: &str) {
+    let font = theme::medium(12.5);
+    let w = ui
+        .painter()
+        .layout_no_wrap(text.to_string(), font.clone(), t.text)
+        .size()
+        .x;
+    let (r, _) = ui.allocate_exact_size(vec2(w + 46.0, 30.0), Sense::hover());
+    let p = ui.painter();
+    p.rect_filled(r, 8, t.warn.gamma_multiply(0.12));
+    p.text(
+        pos2(r.left() + 20.0, r.center().y),
+        Align2::CENTER_CENTER,
+        icon,
+        theme::regular(14.0),
+        t.warn,
+    );
+    p.text(
+        pos2(r.left() + 32.0, r.center().y),
+        Align2::LEFT_CENTER,
+        text,
+        font,
+        t.text,
+    );
+}
+
+/// The dialog checks again by itself: a small spinner saying for what.
+fn waiting(ui: &mut Ui, t: &Theme, text: &str) {
+    ui.horizontal(|ui| {
+        let w = ui
+            .painter()
+            .layout_no_wrap(text.to_string(), theme::regular(12.0), t.text3)
+            .size()
+            .x
+            + 20.0;
+        ui.add_space(((ui.available_width() - w) / 2.0).max(0.0));
+        ui.spacing_mut().item_spacing.x = 6.0;
+        ui.add(egui::Spinner::new().size(12.0).color(t.text3));
+        ui.label(RichText::new(text).color(t.text3).size(12.0));
+    });
 }
 
 /// An added agent's CLI version, asked once a run while Settings shows it.
@@ -291,9 +400,21 @@ impl App {
         let version = exe.as_deref().and_then(|e| self.agent_version(a, e));
         let mut remove = false;
         let mut again = false;
+        // Just added: the card glows, then settles.
+        let now = ui.input(|i| i.time);
+        let glow = match self.claude.just_added {
+            Some((x, at)) if x == a && now - at < 2.4 => {
+                ui.ctx().request_repaint();
+                1.0 - crate::motion::ease_in_out(((now - at - 0.6) / 1.8).clamp(0.0, 1.0) as f32)
+            }
+            _ => 0.0,
+        };
         egui::Frame::new()
-            .fill(t.card)
-            .stroke(Stroke::new(1.0, t.border.gamma_multiply(0.7)))
+            .fill(crate::motion::lerp_color(t.card, super::style::tint(t), glow * 0.6))
+            .stroke(Stroke::new(
+                1.0 + glow,
+                crate::motion::lerp_color(t.border.gamma_multiply(0.7), t.accent, glow),
+            ))
             .corner_radius(CornerRadius::same(14))
             .inner_margin(Margin {
                 left: 18,
@@ -413,7 +534,7 @@ impl App {
             .renaming_account
             .as_ref()
             .is_some_and(|(ra, d, _)| *ra == a && *d == acc.dir);
-        let name_rect = egui::Rect::from_min_max(pos2(x - 2.0, r.top() + 7.0), pos2(pen.left() - 4.0, r.top() + 29.0));
+        let name_rect = egui::Rect::from_min_max(pos2(x, r.top() + 8.0), pos2(pen.left() - 4.0, r.top() + 28.0));
         if editing {
             self.account_rename_field(ui, t, name_rect, acc);
         } else {
@@ -448,7 +569,7 @@ impl App {
             pr.clicked() || resp.double_clicked()
         };
         if rename {
-            self.claude.renaming_account = Some((a, acc.dir.clone(), acc.alias.clone().unwrap_or_default()));
+            self.claude.renaming_account = Some((a, acc.dir.clone(), acc.shown()));
         }
         resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(
             accounts::folder(a, &acc.dir)
@@ -458,35 +579,54 @@ impl App {
         clicked && !rename
     }
 
-    /// The field an account's name is typed in: Enter or clicking away
-    /// keeps it (empty: the folder's name again), Esc puts it back.
+    /// The field an account's name is typed in, in the name's place (as a
+    /// chat's title is renamed), all of it selected at first: Enter or
+    /// clicking away keeps it (empty, or the folder's name: no name of its
+    /// own), Esc puts it back.
     fn account_rename_field(&mut self, ui: &mut Ui, t: &Theme, rect: egui::Rect, acc: &accounts::Account) {
         let Some((a, dir, mut text)) = self.claude.renaming_account.clone() else {
             return;
         };
         let field_id = egui::Id::new(("account-rename", a, &dir));
-        ui.painter().rect_filled(rect, 6, t.bg);
+        let font = theme::semibold(13.0);
+        let line = ui.fonts_mut(|f| f.row_height(&font));
         ui.painter()
-            .rect_stroke(rect, 6, Stroke::new(1.0, t.accent), egui::StrokeKind::Inside);
-        let resp = ui.put(
-            rect.shrink2(vec2(6.0, 0.0)),
+            .rect_filled(rect.expand2(vec2(5.0, 1.0)), 6, t.hover_wash());
+        let field = egui::Rect::from_min_max(
+            pos2(rect.left(), rect.center().y - line / 2.0),
+            pos2(rect.right(), rect.center().y + line / 2.0),
+        );
+        // A child: the field mustn't move the tiles after it.
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(field));
+        let resp = child.add(
             egui::TextEdit::singleline(&mut text)
                 .id(field_id)
-                .font(theme::semibold(13.0))
+                .font(font)
                 .text_color(t.text)
-                .hint_text(RichText::new(tr(&acc.label)).color(t.text3))
                 .char_limit(40)
                 .frame(egui::Frame::NONE)
                 .margin(Margin::ZERO)
-                .vertical_align(Align::Center),
+                .desired_width(field.width()),
         );
         if !resp.has_focus() && !resp.lost_focus() {
             resp.request_focus();
+            let all = egui::text::CCursorRange::two(
+                egui::text::CCursor::new(0),
+                egui::text::CCursor::new(text.chars().count()),
+            );
+            let mut state = egui::TextEdit::load_state(ui.ctx(), field_id).unwrap_or_default();
+            state.cursor.set_char_range(Some(all));
+            state.store(ui.ctx(), field_id);
         }
         if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.claude.renaming_account = None;
         } else if resp.lost_focus() {
-            accounts::rename(a, &dir, &text);
+            let name = if text.trim() == tr(&acc.label) {
+                ""
+            } else {
+                text.as_str()
+            };
+            accounts::rename(a, &dir, name);
             self.claude.renaming_account = None;
             self.claude.dirty = true;
             self.claude_save();
@@ -796,7 +936,23 @@ mod tests {
             d.frame(vec![]);
         }
         assert_eq!(d.app.claude.added, vec![Agent::Codex]);
-        assert!(d.app.modal.is_none(), "signed in: added and closed");
+        assert!(
+            d.text_rect(&trf!("{} is ready", Agent::Codex.product())).is_some(),
+            "signed in: added, and it says so"
+        );
+        assert!(
+            d.app
+                .notes
+                .list
+                .iter()
+                .any(|n| n.title == trf!("{} added", Agent::Codex.product()))
+        );
+        let start = std::time::Instant::now();
+        while d.app.modal.is_some() && start.elapsed().as_secs_f64() < 10.0 {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            d.frame(vec![]);
+        }
+        assert!(d.app.modal.is_none(), "then it closes");
         // The panel, with one agent, goes straight into it.
         d.app.settings = None;
         d.app.layout.widget = Some(crate::shell::Widget::Claude);

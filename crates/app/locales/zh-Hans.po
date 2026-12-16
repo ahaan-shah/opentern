@@ -3679,6 +3679,9 @@ msgstr "正在查找附近的设备"
 msgid "Looking for your other device"
 msgstr "正在寻找另一台设备"
 
+msgid "Looking for {0}"
+msgstr "正在查找 {0}"
+
 msgid "Los Angeles"
 msgstr "洛杉矶"
 
@@ -7694,6 +7697,9 @@ msgstr "正在等待 Windows"
 msgid "Waiting for the other device"
 msgstr "正在等待另一台设备"
 
+msgid "Waiting for you to sign in"
+msgstr "正在等待你登录"
+
 msgid "Waiting for your answer"
 msgstr "正在等待你的回答"
 
@@ -8205,6 +8211,9 @@ msgstr "{0} ({1})\n{bars} 根 K 线，{time}"
 msgid "{0} MB of prices on this computer"
 msgstr "这台电脑上有 {0} MB 价格数据"
 
+msgid "{0} added"
+msgstr "已添加 {0}"
+
 #, message
 msgid "{0} bars aren't available for this symbol."
 msgstr "此品种没有 {0} K 线。"
@@ -8242,6 +8251,9 @@ msgstr "{0} 没有可尝试的值。"
 #, message
 msgid "{0} has unsaved changes: close again to discard them."
 msgstr "{0} 有未保存的更改：再次关闭将放弃。"
+
+msgid "{0} is ready"
+msgstr "{0} 已就绪"
 
 msgid "{0} isn't added"
 msgstr "未添加 {0}"

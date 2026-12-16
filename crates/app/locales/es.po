@@ -3679,6 +3679,9 @@ msgstr "Buscando dispositivos cercanos"
 msgid "Looking for your other device"
 msgstr "Buscando tu otro dispositivo"
 
+msgid "Looking for {0}"
+msgstr "Buscando {0}"
+
 msgid "Los Angeles"
 msgstr "Los Ángeles"
 
@@ -7694,6 +7697,9 @@ msgstr "Esperando a Windows"
 msgid "Waiting for the other device"
 msgstr "Esperando al otro dispositivo"
 
+msgid "Waiting for you to sign in"
+msgstr "Esperando a que inicies sesión"
+
 msgid "Waiting for your answer"
 msgstr "Esperando tu respuesta"
 
@@ -8205,6 +8211,9 @@ msgstr "{0} ({1})\n{bars} barras, {time}"
 msgid "{0} MB of prices on this computer"
 msgstr "{0} MB de precios en este equipo"
 
+msgid "{0} added"
+msgstr "{0} añadido"
+
 #, message
 msgid "{0} bars aren't available for this symbol."
 msgstr "Las barras de {0} no están disponibles para este símbolo."
@@ -8242,6 +8251,9 @@ msgstr "{0} no tiene valores que probar."
 #, message
 msgid "{0} has unsaved changes: close again to discard them."
 msgstr "{0} tiene cambios sin guardar: ciérralo otra vez para descartarlos."
+
+msgid "{0} is ready"
+msgstr "{0} está listo"
 
 msgid "{0} isn't added"
 msgstr "{0} no está añadido"

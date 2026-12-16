@@ -466,6 +466,15 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   Opentern (`accounts::rename`, saved in chats.json as `account_names`) and
   show wherever accounts do. The panel's account menu shows each account's
   folder under its name.
+- **Added, and stuck** (the maintainer, 16 Dec 2026: "show some animation
+  and notification", "appropriate errors"): signed in, the dialog shows
+  "<agent> is ready" with a check that pops onto the logo for 1.6 s, a
+  notification says "<agent> added", and its card glows on the page for a
+  moment. Not installed or signed out, a warning row says so ("… isn't
+  installed" / "… isn't signed in") over Install or the sign-in command,
+  with a spinner while it checks again by itself. Stills:
+  `add-agent:<agent>` (its steps), `add-agent-ready:<agent>`,
+  `account-rename`.
 - **Checks only while shown:** the dialog looks for the CLI every 2 s and asks
   the sign-in every 4 s (once the last answer came); nothing at launch.
 - Stills: `settings:agents`, `agents` (all four added), `add-agent` (the

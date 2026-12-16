@@ -3679,6 +3679,9 @@ msgstr "पास के डिवाइस ढूँढ रहा है"
 msgid "Looking for your other device"
 msgstr "आपका दूसरा डिवाइस खोज रहे हैं"
 
+msgid "Looking for {0}"
+msgstr "{0} खोजा जा रहा है"
+
 msgid "Los Angeles"
 msgstr "लॉस एंजिल्स"
 
@@ -7694,6 +7697,9 @@ msgstr "Windows की प्रतीक्षा"
 msgid "Waiting for the other device"
 msgstr "दूसरे डिवाइस की प्रतीक्षा"
 
+msgid "Waiting for you to sign in"
+msgstr "आपके साइन इन करने का इंतज़ार है"
+
 msgid "Waiting for your answer"
 msgstr "आपके उत्तर की प्रतीक्षा"
 
@@ -8205,6 +8211,9 @@ msgstr "{0} ({1})\n{bars} बार, {time}"
 msgid "{0} MB of prices on this computer"
 msgstr "इस कंप्यूटर पर {0} MB भाव"
 
+msgid "{0} added"
+msgstr "{0} जोड़ा गया"
+
 #, message
 msgid "{0} bars aren't available for this symbol."
 msgstr "इस सिंबल के लिए {0} बार उपलब्ध नहीं हैं।"
@@ -8242,6 +8251,9 @@ msgstr "{0} में आज़माने के लिए मान नही
 #, message
 msgid "{0} has unsaved changes: close again to discard them."
 msgstr "{0} में बिना सहेजे बदलाव हैं: छोड़ने के लिए फिर बंद करें।"
+
+msgid "{0} is ready"
+msgstr "{0} तैयार है"
 
 msgid "{0} isn't added"
 msgstr "{0} जोड़ा नहीं गया है"

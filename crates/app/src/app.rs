@@ -708,6 +708,9 @@ impl App {
                 // Every agent added (Settings → Agents, the panel's picker).
                 self.claude_load();
                 self.claude.added = crate::claude::Agent::ALL.to_vec();
+            } else if part == "account-rename" {
+                // Claude Code's default account being named (Settings → Agents).
+                self.claude.renaming_account = Some((crate::claude::Agent::Claude, String::new(), "Personal".into()));
             } else if part == "claude-ask" {
                 // New chats start in Ask first.
                 self.claude_load();
@@ -1081,6 +1084,22 @@ impl App {
             "python-notice" => Some(Modal::PythonNotice),
             "add-agent" => {
                 self.open_agent_setup(None);
+                return;
+            }
+            // `add-agent:<agent>`: the dialog on that agent's steps;
+            // `add-agent-ready:<agent>`: as it shows the agent was added.
+            w if w.starts_with("add-agent:") || w.starts_with("add-agent-ready:") => {
+                let (ready, name) = w
+                    .split_once(':')
+                    .map(|(k, n)| (k.ends_with("ready"), n))
+                    .unwrap_or_default();
+                let a = crate::claude::agent::Agent::ALL
+                    .into_iter()
+                    .find(|a| a.name().to_lowercase().starts_with(name));
+                self.open_agent_setup(a);
+                if ready && let Some(Modal::AddAgent(d)) = &mut self.modal {
+                    d.hold_ready();
+                }
                 return;
             }
             // A strategy's Properties (put one on with `script:<file>` first).
