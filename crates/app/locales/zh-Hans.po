@@ -220,6 +220,9 @@ msgstr "横轴为估值或质量指标，纵轴为该期间涨跌"
 msgid "A value"
 msgstr "数值"
 
+msgid "AAPL daily bars received."
+msgstr "已收到 AAPL 日线数据。"
+
 msgid "AB=CD {0}"
 msgstr "AB=CD {0}"
 
@@ -2368,6 +2371,9 @@ msgstr "邮件"
 msgid "Emperor Naruhito's Birthday"
 msgstr "天皇诞辰"
 
+msgid "Enable the IBKR gateway first."
+msgstr "请先启用 IBKR 网关。"
+
 msgid "End of Year Holiday"
 msgstr "年末假日"
 
@@ -4361,6 +4367,7 @@ msgstr "新增九种绘图工具"
 msgid "No alerts yet"
 msgstr "暂无警报"
 
+#, message
 msgid "No bars came back."
 msgstr "未返回 K 线。"
 
@@ -5607,6 +5614,9 @@ msgstr "移出自选 (Shift+Enter)"
 msgid "Remove indicators"
 msgstr "移除指标"
 
+msgid "Remove saved keys"
+msgstr "移除已保存的密钥"
+
 msgid "Remove section"
 msgstr "移除分组"
 
@@ -5948,6 +5958,9 @@ msgstr "将结果保存为 CSV"
 
 msgid "Save the results as JSON"
 msgstr "将结果保存为 JSON"
+
+msgid "Save to remove both Alpaca keys from this device for all workspaces."
+msgstr "保存后将从此设备移除两项 Alpaca 密钥，影响所有工作区。"
 
 msgid "Saved in your keychain (paste to replace)"
 msgstr "已保存在钥匙串中（粘贴可替换）"
@@ -6828,6 +6841,9 @@ msgstr "模板"
 
 msgid "Templates that keep the text"
 msgstr "保留文字的模板"
+
+msgid "Test connection"
+msgstr "测试连接"
 
 msgid "Text"
 msgstr "文字"

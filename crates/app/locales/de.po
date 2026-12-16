@@ -220,6 +220,9 @@ msgstr "Waagerecht eine Bewertungs- oder Qualitätskennzahl, senkrecht die Verä
 msgid "A value"
 msgstr "Ein Wert"
 
+msgid "AAPL daily bars received."
+msgstr "AAPL-Tageskerzen empfangen."
+
 msgid "AB=CD {0}"
 msgstr "AB=CD {0}"
 
@@ -2368,6 +2371,9 @@ msgstr "E-Mail"
 msgid "Emperor Naruhito's Birthday"
 msgstr "Geburtstag von Kaiser Naruhito"
 
+msgid "Enable the IBKR gateway first."
+msgstr "Aktiviere zuerst das IBKR-Gateway."
+
 msgid "End of Year Holiday"
 msgstr "Feiertag zum Jahresende"
 
@@ -4361,6 +4367,7 @@ msgstr "Neun neue Zeichenwerkzeuge"
 msgid "No alerts yet"
 msgstr "Noch keine Alarme"
 
+#, message
 msgid "No bars came back."
 msgstr "Es kamen keine Balken zurück."
 
@@ -5607,6 +5614,9 @@ msgstr "Aus Watchlist entfernen (Umschalt+Enter)"
 msgid "Remove indicators"
 msgstr "Indikatoren entfernen"
 
+msgid "Remove saved keys"
+msgstr "Gespeicherte Schlüssel entfernen"
+
 msgid "Remove section"
 msgstr "Abschnitt entfernen"
 
@@ -5948,6 +5958,9 @@ msgstr "Ergebnisse als CSV speichern"
 
 msgid "Save the results as JSON"
 msgstr "Ergebnisse als JSON speichern"
+
+msgid "Save to remove both Alpaca keys from this device for all workspaces."
+msgstr "Beim Speichern werden beide Alpaca-Schlüssel für alle Arbeitsbereiche auf diesem Gerät entfernt."
 
 msgid "Saved in your keychain (paste to replace)"
 msgstr "Im Schlüsselbund gespeichert (zum Ersetzen einfügen)"
@@ -6828,6 +6841,9 @@ msgstr "Vorlagen"
 
 msgid "Templates that keep the text"
 msgstr "Vorlagen, die den Text behalten"
+
+msgid "Test connection"
+msgstr "Verbindung testen"
 
 msgid "Text"
 msgstr "Text"

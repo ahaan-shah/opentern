@@ -220,6 +220,9 @@ msgstr ""
 msgid "A value"
 msgstr ""
 
+msgid "AAPL daily bars received."
+msgstr ""
+
 msgid "AB=CD {0}"
 msgstr ""
 
@@ -2368,6 +2371,9 @@ msgstr ""
 msgid "Emperor Naruhito's Birthday"
 msgstr ""
 
+msgid "Enable the IBKR gateway first."
+msgstr ""
+
 msgid "End of Year Holiday"
 msgstr ""
 
@@ -4361,6 +4367,7 @@ msgstr ""
 msgid "No alerts yet"
 msgstr ""
 
+#, message
 msgid "No bars came back."
 msgstr ""
 
@@ -5607,6 +5614,9 @@ msgstr ""
 msgid "Remove indicators"
 msgstr ""
 
+msgid "Remove saved keys"
+msgstr ""
+
 msgid "Remove section"
 msgstr ""
 
@@ -5947,6 +5957,9 @@ msgid "Save the results as CSV"
 msgstr ""
 
 msgid "Save the results as JSON"
+msgstr ""
+
+msgid "Save to remove both Alpaca keys from this device for all workspaces."
 msgstr ""
 
 msgid "Saved in your keychain (paste to replace)"
@@ -6827,6 +6840,9 @@ msgid "Templates"
 msgstr ""
 
 msgid "Templates that keep the text"
+msgstr ""
+
+msgid "Test connection"
 msgstr ""
 
 msgid "Text"

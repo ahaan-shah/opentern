@@ -220,6 +220,9 @@ msgstr "Vågrätt ett mått på värdering eller kvalitet, lodrätt förändring
 msgid "A value"
 msgstr "Ett värde"
 
+msgid "AAPL daily bars received."
+msgstr "Dagsstaplar för AAPL har hämtats."
+
 msgid "AB=CD {0}"
 msgstr "AB=CD {0}"
 
@@ -2368,6 +2371,9 @@ msgstr "E-post"
 msgid "Emperor Naruhito's Birthday"
 msgstr "Kejsar Naruhitos födelsedag"
 
+msgid "Enable the IBKR gateway first."
+msgstr "Aktivera IBKR-gatewayen först."
+
 msgid "End of Year Holiday"
 msgstr "Helgdag vid årets slut"
 
@@ -4361,6 +4367,7 @@ msgstr "Nio nya ritverktyg"
 msgid "No alerts yet"
 msgstr "Inga larm än"
 
+#, message
 msgid "No bars came back."
 msgstr "Inga staplar kom tillbaka."
 
@@ -5607,6 +5614,9 @@ msgstr "Ta bort från bevakningslistan (Skift+Retur)"
 msgid "Remove indicators"
 msgstr "Ta bort indikatorer"
 
+msgid "Remove saved keys"
+msgstr "Ta bort sparade nycklar"
+
 msgid "Remove section"
 msgstr "Ta bort avsnitt"
 
@@ -5948,6 +5958,9 @@ msgstr "Spara resultaten som CSV"
 
 msgid "Save the results as JSON"
 msgstr "Spara resultaten som JSON"
+
+msgid "Save to remove both Alpaca keys from this device for all workspaces."
+msgstr "Spara för att ta bort båda Alpaca-nycklarna för alla arbetsytor på den här enheten."
 
 msgid "Saved in your keychain (paste to replace)"
 msgstr "Sparat i din nyckelring (klistra in för att ersätta)"
@@ -6828,6 +6841,9 @@ msgstr "Mallar"
 
 msgid "Templates that keep the text"
 msgstr "Mallar som behåller texten"
+
+msgid "Test connection"
+msgstr "Testa anslutningen"
 
 msgid "Text"
 msgstr "Text"

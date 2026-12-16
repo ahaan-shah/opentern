@@ -220,6 +220,9 @@ msgstr "横軸にバリュエーションや質の指標、縦軸に期間中の
 msgid "A value"
 msgstr "値"
 
+msgid "AAPL daily bars received."
+msgstr "AAPL の日足を取得しました。"
+
 msgid "AB=CD {0}"
 msgstr "AB=CD {0}"
 
@@ -2368,6 +2371,9 @@ msgstr "メール"
 msgid "Emperor Naruhito's Birthday"
 msgstr "天皇誕生日"
 
+msgid "Enable the IBKR gateway first."
+msgstr "先に IBKR ゲートウェイを有効にしてください。"
+
 msgid "End of Year Holiday"
 msgstr "年末休業日"
 
@@ -4361,6 +4367,7 @@ msgstr "描画ツールが9つ追加"
 msgid "No alerts yet"
 msgstr "アラートはまだありません"
 
+#, message
 msgid "No bars came back."
 msgstr "足が届きませんでした。"
 
@@ -5607,6 +5614,9 @@ msgstr "ウォッチリストから削除 (Shift+Enter)"
 msgid "Remove indicators"
 msgstr "インジケーターを削除"
 
+msgid "Remove saved keys"
+msgstr "保存したキーを削除"
+
 msgid "Remove section"
 msgstr "セクションを削除"
 
@@ -5948,6 +5958,9 @@ msgstr "結果をCSVで保存"
 
 msgid "Save the results as JSON"
 msgstr "結果をJSONで保存"
+
+msgid "Save to remove both Alpaca keys from this device for all workspaces."
+msgstr "保存すると、この端末のすべてのワークスペースから Alpaca の両方のキーを削除します。"
 
 msgid "Saved in your keychain (paste to replace)"
 msgstr "キーチェーンに保存済み (貼り付けで置き換え)"
@@ -6828,6 +6841,9 @@ msgstr "テンプレート"
 
 msgid "Templates that keep the text"
 msgstr "テキストを保持するテンプレート"
+
+msgid "Test connection"
+msgstr "接続テスト"
 
 msgid "Text"
 msgstr "テキスト"

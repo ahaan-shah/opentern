@@ -220,6 +220,9 @@ msgstr "По горизонтали показатель оценки или к�
 msgid "A value"
 msgstr "Значение"
 
+msgid "AAPL daily bars received."
+msgstr "Получены дневные бары AAPL."
+
 msgid "AB=CD {0}"
 msgstr "AB=CD {0}"
 
@@ -2368,6 +2371,9 @@ msgstr "Почта"
 msgid "Emperor Naruhito's Birthday"
 msgstr "День рождения императора Нарухито"
 
+msgid "Enable the IBKR gateway first."
+msgstr "Сначала включите шлюз IBKR."
+
 msgid "End of Year Holiday"
 msgstr "Выходной в конце года"
 
@@ -4361,6 +4367,7 @@ msgstr "Ещё девять инструментов рисования"
 msgid "No alerts yet"
 msgstr "Оповещений пока нет"
 
+#, message
 msgid "No bars came back."
 msgstr "Бары не получены."
 
@@ -5607,6 +5614,9 @@ msgstr "Убрать из списка (Shift+Enter)"
 msgid "Remove indicators"
 msgstr "Удалить индикаторы"
 
+msgid "Remove saved keys"
+msgstr "Удалить сохранённые ключи"
+
 msgid "Remove section"
 msgstr "Убрать раздел"
 
@@ -5948,6 +5958,9 @@ msgstr "Сохранить результаты в CSV"
 
 msgid "Save the results as JSON"
 msgstr "Сохранить результаты в JSON"
+
+msgid "Save to remove both Alpaca keys from this device for all workspaces."
+msgstr "После сохранения оба ключа Alpaca будут удалены для всех рабочих пространств на этом устройстве."
 
 msgid "Saved in your keychain (paste to replace)"
 msgstr "Сохранено в связке ключей (вставьте для замены)"
@@ -6828,6 +6841,9 @@ msgstr "Шаблоны"
 
 msgid "Templates that keep the text"
 msgstr "Шаблоны, сохраняющие текст"
+
+msgid "Test connection"
+msgstr "Проверить соединение"
 
 msgid "Text"
 msgstr "Текст"

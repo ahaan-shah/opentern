@@ -125,10 +125,16 @@ a pair with fewer.
   `OANDA:`, `IBKR:`; US
   stocks → Alpaca and NSE/BSE → Upstox when their keys are set, else Yahoo.
   Settings → Data providers → US stocks (`us_stock_source`) defaults to Auto.
-  Yahoo omits Alpaca from the credentials handed to the hub and alert daemon
-  without deleting the keys. Selecting Alpaca requires both keys to save.
-  `Provider::cache_id` keeps IEX and SIP bars apart from each other and the
-  original Yahoo cache, including for extended hours and script fetches. Changing
+  Auto uses Alpaca with both keys, otherwise Yahoo. Explicit picks never
+  fall back silently. Yahoo and IBKR skip loading Alpaca for the hub and
+  alert daemon. IBKR needs an enabled gateway and a matching US contract;
+  explicit IBKR: symbols retain their original route and cache. The US
+  picker covers NASDAQ, NYSE, AMEX, ARCA and BATS. Test connection requests
+  two AAPL daily bars through the proposed provider off the UI thread,
+  without saving the edits. Removing the two device-wide Alpaca credentials
+  is staged until Save. Switching alone never removes them.
+  `Provider::cache_id` keeps IBKR, IEX and SIP bars apart from each other and
+  the original Yahoo cache for charts, extended hours and scripts. Changing
   credentials restarts open chart sessions. Quotes for non-Yahoo, non-Binance symbols
   come from two daily bars every 30 s.
 - **Symbol lists (`lists.rs`, Dec 2026):** every source search keeps a list for is one

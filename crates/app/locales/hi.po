@@ -220,6 +220,9 @@ msgstr "आड़े में मूल्यांकन या गुणव�
 msgid "A value"
 msgstr "एक मान"
 
+msgid "AAPL daily bars received."
+msgstr "AAPL के दैनिक बार मिले।"
+
 msgid "AB=CD {0}"
 msgstr "AB=CD {0}"
 
@@ -2368,6 +2371,9 @@ msgstr "ईमेल"
 msgid "Emperor Naruhito's Birthday"
 msgstr "सम्राट नारुहितो का जन्मदिन"
 
+msgid "Enable the IBKR gateway first."
+msgstr "पहले IBKR गेटवे चालू करें।"
+
 msgid "End of Year Holiday"
 msgstr "वर्षांत अवकाश"
 
@@ -4361,6 +4367,7 @@ msgstr "नौ और ड्रॉइंग टूल"
 msgid "No alerts yet"
 msgstr "अभी कोई अलर्ट नहीं"
 
+#, message
 msgid "No bars came back."
 msgstr "कोई बार नहीं आया।"
 
@@ -5607,6 +5614,9 @@ msgstr "वॉचलिस्ट से हटाएँ (Shift+Enter)"
 msgid "Remove indicators"
 msgstr "इंडिकेटर हटाएँ"
 
+msgid "Remove saved keys"
+msgstr "सहेजी गई कुंजियाँ हटाएँ"
+
 msgid "Remove section"
 msgstr "सेक्शन हटाएँ"
 
@@ -5948,6 +5958,9 @@ msgstr "परिणाम CSV में सहेजें"
 
 msgid "Save the results as JSON"
 msgstr "परिणाम JSON में सहेजें"
+
+msgid "Save to remove both Alpaca keys from this device for all workspaces."
+msgstr "सहेजने पर इस डिवाइस के सभी कार्यस्थानों से Alpaca की दोनों कुंजियाँ हट जाएँगी।"
 
 msgid "Saved in your keychain (paste to replace)"
 msgstr "कीचेन में सहेजा है (बदलने के लिए पेस्ट करें)"
@@ -6828,6 +6841,9 @@ msgstr "टेम्पलेट"
 
 msgid "Templates that keep the text"
 msgstr "टेक्स्ट रखने वाले टेम्पलेट"
+
+msgid "Test connection"
+msgstr "कनेक्शन जाँचें"
 
 msgid "Text"
 msgstr "टेक्स्ट"

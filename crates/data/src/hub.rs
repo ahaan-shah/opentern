@@ -6,6 +6,7 @@
 use crate::binance::Binance;
 use crate::cache::Cache;
 pub use crate::creds::Credentials;
+use crate::creds::UsSource;
 use crate::demo::{self, Demo};
 use crate::provider::{Error, Live, Provider};
 use crate::resample;
@@ -15,7 +16,7 @@ use jiff::tz::TimeZone;
 use opentern_core::{Bar, SearchFilter, Symbol, Timeframe};
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::{Duration, Instant};
 
@@ -463,6 +464,7 @@ fn manager(dir: PathBuf, demo: bool, rx: Receiver<Request>, out: Out) {
                 *creds().write().unwrap_or_else(|e| e.into_inner()) = c;
                 // Charts may now come from another source: restart them.
                 if changed {
+                    QUOTE_GENERATION.fetch_add(1, Ordering::Release);
                     // Fetch the new key's symbol list now, so it's in by
                     // the time search opens.
                     let _ = search_tx.send((KEYS_CHANGED, String::new(), SearchFilter::default()));
@@ -663,6 +665,10 @@ fn fetch_bars_from(
     Ok(series)
 }
 
+// Polling timestamps belong to a particular source. A switch also
+// invalidates outstanding responses from the previous credentials.
+static QUOTE_GENERATION: AtomicU64 = AtomicU64::new(0);
+
 /// The keys the app handed over (one hub per process).
 fn creds() -> &'static RwLock<Credentials> {
     static C: OnceLock<RwLock<Credentials>> = OnceLock::new();
@@ -673,6 +679,10 @@ fn creds() -> &'static RwLock<Credentials> {
 struct Missing(String);
 
 impl Provider for Missing {
+    fn cache_id(&self, sym: &Symbol) -> String {
+        format!("{}#missing", sym.id)
+    }
+
     fn natives(&self) -> Vec<Timeframe> {
         ["1m", "1h", "1D"].iter().filter_map(|s| Timeframe::parse(s)).collect()
     }
@@ -751,10 +761,7 @@ pub(crate) fn provider_for(sym: &Symbol, demo: bool) -> Arc<dyn Provider> {
         "IBKR" => Arc::new(crate::ibkr::Ibkr::new(
             c.ibkr.as_deref().unwrap_or("https://localhost:5000"),
         )),
-        "NASDAQ" | "NYSE" | "AMEX" if c.alpaca.is_some() => {
-            let (k, s, sip) = c.alpaca.clone().unwrap_or_default();
-            Arc::new(crate::alpaca::Alpaca::new(&k, &s, sip))
-        }
+        "NASDAQ" | "NYSE" | "AMEX" | "ARCA" | "BATS" => us_provider(&c, false),
         "NSE" | "BSE" if c.upstox.is_some() => {
             Arc::new(crate::upstox::Upstox::new(c.upstox.as_deref().unwrap_or_default()))
         }
@@ -858,7 +865,32 @@ pub fn delayed_minutes(sym: &Symbol) -> Option<u32> {
     }
 }
 
-/// Whether Yahoo serves a symbol (its quotes come from Yahoo's quote API).
+/// Shared by charts, extended hours, quote snapshots and the settings probe.
+fn us_provider(c: &Credentials, ext: bool) -> Arc<dyn Provider> {
+    match c.us_source.resolve(c.alpaca.is_some()) {
+        UsSource::Ibkr => match &c.ibkr {
+            Some(url) => Arc::new(crate::ibkr::Ibkr::new(url).outside_rth(ext)),
+            None => Arc::new(Missing("Enable the IBKR gateway first.".into())),
+        },
+        UsSource::Alpaca => match &c.alpaca {
+            Some((key, secret, sip)) => Arc::new(crate::alpaca::Alpaca::new(key, secret, *sip).extended(ext)),
+            None => Arc::new(Missing("Enter the Alpaca key ID and secret key.".into())),
+        },
+        UsSource::Yahoo if ext => Arc::new(Yahoo::extended()),
+        UsSource::Yahoo => Arc::new(Yahoo::default()),
+        UsSource::Auto => unreachable!(),
+    }
+}
+
+/// Read a small, uncached daily series with the proposed settings.
+pub fn check_us_history(c: &Credentials) -> crate::provider::Result<()> {
+    let bars = us_provider(c, false).latest(&Symbol::bare("NASDAQ:AAPL"), Timeframe::parse("1D").unwrap(), 2)?;
+    if bars.is_empty() {
+        return Err(Error::Bad("No bars came back.".into()));
+    }
+    Ok(())
+}
+
 /// The source for a US stock's pre-market and after-hours bars (EXT): the
 /// one that serves it, asked for those hours. `None` where it has none.
 fn extended_provider(sym: &Symbol) -> Option<Arc<dyn Provider>> {
@@ -870,10 +902,7 @@ fn extended_provider(sym: &Symbol) -> Option<Arc<dyn Provider>> {
         "IBKR" => Some(Arc::new(
             crate::ibkr::Ibkr::new(c.ibkr.as_deref().unwrap_or("https://localhost:5000")).outside_rth(true),
         )),
-        "NASDAQ" | "NYSE" | "AMEX" => {
-            let (k, s, sip) = c.alpaca?;
-            Some(Arc::new(crate::alpaca::Alpaca::new(&k, &s, sip).extended(true)))
-        }
+        "NASDAQ" | "NYSE" | "AMEX" | "ARCA" | "BATS" => Some(us_provider(&c, true)),
         _ => None,
     }
 }
@@ -897,7 +926,7 @@ fn yahoo_routed(sym: &Symbol) -> bool {
     match sym.exchange() {
         "BINANCE" | "BYBIT" | "OKX" | "COINBASE" | "KRAKEN" | "BITFINEX" | "GEMINI" | "HYPERLIQUID" | "OANDA"
         | "IBKR" | "NYFED" => false,
-        "NASDAQ" | "NYSE" | "AMEX" => c.alpaca.is_none(),
+        "NASDAQ" | "NYSE" | "AMEX" | "ARCA" | "BATS" => c.us_source.resolve(c.alpaca.is_some()) == UsSource::Yahoo,
         "NSE" | "BSE" => c.upstox.is_none(),
         _ => true,
     }
@@ -1642,6 +1671,7 @@ impl YahooQuotes {
             return;
         }
         self.round = Some(Instant::now());
+        let generation = QUOTE_GENERATION.load(Ordering::Acquire);
         let now = crate::provider::now_ms();
         let mut sent = Vec::new();
         // Sparks the market overview fetched since: used at once (and the
@@ -1702,6 +1732,9 @@ impl YahooQuotes {
                 None if sparks.is_empty() && !batched.is_empty() => None,
                 None => yahoo.quote(s).ok(),
             };
+            if generation != QUOTE_GENERATION.load(Ordering::Acquire) {
+                return;
+            }
             if let Some((last, prev)) = quote {
                 lock(q).set(s.id.clone(), last, prev);
                 sent.push(s.id.clone());
@@ -1919,7 +1952,15 @@ fn yahoo_quotes(list: &List, q: &Mutex<Quoter>, stopped: &AtomicBool) {
         seen: HashMap::new(),
         round: None,
     };
+    let mut generation = QUOTE_GENERATION.load(Ordering::Acquire);
     while !stopped.load(Ordering::Relaxed) {
+        let current = QUOTE_GENERATION.load(Ordering::Acquire);
+        if current != generation {
+            generation = current;
+            yq.tried.clear();
+            yq.seen.clear();
+            yq.round = None;
+        }
         yq.syms = list.read().unwrap_or_else(|e| e.into_inner()).clone();
         yq.poll(&yahoo, q);
         std::thread::sleep(Duration::from_millis(200));
@@ -1932,7 +1973,13 @@ fn yahoo_quotes(list: &List, q: &Mutex<Quoter>, stopped: &AtomicBool) {
 fn keyed_quotes(list: &List, q: &Mutex<Quoter>, stopped: &AtomicBool) {
     // When each symbol's quote was last asked for (ms), kept across lists.
     let mut tried: HashMap<String, i64> = HashMap::new();
+    let mut generation = QUOTE_GENERATION.load(Ordering::Acquire);
     while !stopped.load(Ordering::Relaxed) {
+        let current = QUOTE_GENERATION.load(Ordering::Acquire);
+        if current != generation {
+            generation = current;
+            tried.clear();
+        }
         let syms = list.read().unwrap_or_else(|e| e.into_inner()).clone();
         let now = crate::provider::now_ms();
         for s in syms.iter().filter(|s| !yahoo_routed(s)) {
@@ -1943,7 +1990,9 @@ fn keyed_quotes(list: &List, q: &Mutex<Quoter>, stopped: &AtomicBool) {
                 continue;
             }
             tried.insert(s.id.clone(), now);
-            if let Some((last, prev)) = daily_quote(s) {
+            if let Some((last, prev)) = daily_quote(s)
+                && generation == QUOTE_GENERATION.load(Ordering::Acquire)
+            {
                 lock(q).send(s.id.clone(), last, prev);
             }
         }
@@ -3309,6 +3358,30 @@ mod tests {
         assert_eq!(first_open(false), (19_996 - 719 + 5) as f64);
         // Whole history: the listing's partial first week stays.
         assert_eq!(first_open(true), (19_996 - 719) as f64);
+    }
+
+    #[test]
+    fn us_source_routes_regular_and_extended_bars_without_silent_fallback() {
+        let sym = Symbol::bare("NASDAQ:AAPL");
+        let mut c = Credentials::default();
+        for ext in [false, true] {
+            c.us_source = UsSource::Auto;
+            c.alpaca = None;
+            assert_eq!(us_provider(&c, ext).cache_id(&sym), sym.id);
+            c.alpaca = Some(("key".into(), "secret".into(), false));
+            assert_eq!(us_provider(&c, ext).cache_id(&sym), "NASDAQ:AAPL#alpaca-iex");
+            c.us_source = UsSource::Yahoo;
+            assert_eq!(us_provider(&c, ext).cache_id(&sym), sym.id);
+            c.us_source = UsSource::Ibkr;
+            c.ibkr = None;
+            assert!(check_us_history(&c).is_err());
+            c.ibkr = Some("https://localhost:5000".into());
+            assert_eq!(us_provider(&c, ext).cache_id(&sym), "NASDAQ:AAPL#ibkr");
+            c.us_source = UsSource::Alpaca;
+            c.alpaca = None;
+            assert!(check_us_history(&c).is_err());
+            assert_ne!(us_provider(&c, ext).cache_id(&sym), sym.id);
+        }
     }
 
     #[test]

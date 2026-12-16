@@ -2,8 +2,46 @@
 //! keychain (the app reads them and hands them to the hub); `Debug` never
 //! prints them.
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum UsSource {
+    #[default]
+    Auto,
+    Yahoo,
+    Alpaca,
+    Ibkr,
+}
+
+impl UsSource {
+    pub fn parse(value: &str) -> Self {
+        match value {
+            "yahoo" => Self::Yahoo,
+            "ibkr" => Self::Ibkr,
+            "alpaca" => Self::Alpaca,
+            _ => Self::Auto,
+        }
+    }
+
+    pub fn value(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Yahoo => "yahoo",
+            Self::Ibkr => "ibkr",
+            Self::Alpaca => "alpaca",
+        }
+    }
+
+    pub fn resolve(self, has_keys: bool) -> Self {
+        match self {
+            Self::Auto if has_keys => Self::Alpaca,
+            Self::Auto => Self::Yahoo,
+            other => other,
+        }
+    }
+}
+
 #[derive(Clone, Default, PartialEq)]
 pub struct Credentials {
+    pub us_source: UsSource,
     /// Alpaca market data: key id, secret, and whether the account has the
     /// paid SIP feed (else the free IEX feed).
     pub alpaca: Option<(String, String, bool)>,
