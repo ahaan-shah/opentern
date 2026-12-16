@@ -348,6 +348,20 @@ workspace.
   remembered (their open questions are in `docs/indicators.md`); check them against
   exports.
 
+## Checks: light while working, the full run once at the end
+(the maintainer, 16 Dec 2026: full builds and tests heat their laptop.)
+- **While working:** check only what the change touches: `cargo check -p <crate>`,
+  `cargo test -p <crate> <test>` for the one or two tests that cover it, a still
+  when it's on screen. No `cargo test --all`, workspace clippy or repeated release
+  builds mid-task. `scripts/check-leaks.sh` is cheap: still run it before each commit.
+- **Log every change** in `pending-checks.md` (repo root, git-ignored, shared by
+  every session on this tree): commit or "uncommitted" · what changed · what was
+  checked · what's left to look at.
+- **The full run happens once:** before a push or release, or when the maintainer
+  says "run the checks": `cargo fmt --all --check`, clippy `-D warnings`,
+  `cargo test --all`, check-leaks, plus everything the log lists. Fix what it
+  finds, then clear the log. Opentern Dev is installed only when they ask.
+
 ## Dev loop
 ```bash
 cargo run --profile fast -- --demo --data-dir /tmp/opentern-test   # made-up prices, no network
