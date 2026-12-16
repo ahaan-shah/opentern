@@ -91,7 +91,8 @@ The indices shot wasn't retaken on 29 Nov (older look). **The agent section**
 Simple Icons mark in its colour, OpenAI's Simple Icons glyph inline so it
 follows the theme, Antigravity's lobe-icons mark; trademarks credited in the
 footer; OpenCode's tab is its wordmark alone, light and dark sets swapped by
-the page's theme, never with its logo or name beside it) and a shot each:
+the page's theme, never with its logo or name beside it; 14 px tall to match the tabs' text,
+under OpenCode's 21 px minimum, the maintainer's call) and a shot each:
 `agent-claude.webp` (also `agent.webp`, the README's and the tour's),
 `agent-codex.webp`, `agent-antigravity.webp`, `agent-opencode.webp` (16 Dec
 2026). Each is `widget-w:400,agent:<claude|codex|antigravity|opencode>,claude:<msg>`

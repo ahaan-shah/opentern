@@ -235,8 +235,9 @@ html:not(.js) .hero-shot .play, .hero-shot.playing .play { opacity: 0; pointer-e
 .agent-tabs button { display: flex; align-items: center; gap: 10px; padding: 11px 14px; }
 .agent-tabs img, .agent-tabs svg { flex: none; width: 20px; height: 20px; }
 /* OpenCode shows its wordmark alone (its logo can't sit with words), in the
-   set for the page's theme; at least 117 x 21 px, their minimum. */
-.agent-tabs img.wordmark { width: 117px; height: 21px; }
+   set for the page's theme, sized to the other tabs' text (the maintainer's
+   call, under OpenCode's 21 px minimum). */
+.agent-tabs img.wordmark { width: 78px; height: 14px; }
 .agent-tabs .on-dark { display: none; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .agent-tabs .on-light { display: none; }
