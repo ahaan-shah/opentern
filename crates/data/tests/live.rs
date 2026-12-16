@@ -649,10 +649,26 @@ fn news_for_each_market() {
         s("BINANCE:BTCFDUSD", "BTC / FDUSD", AssetKind::Crypto),
         s("COINBASE:ARBUSD", "ARB / USD", AssetKind::Crypto),
         s("BINANCE:1000PEPEUSDT.P", "1000PEPE / USDT Perpetual", AssetKind::Crypto),
-        s("HYPERLIQUID:XYZ_TSLAUSDC.P", "TSLA / USDC Perpetual (XYZ)", AssetKind::Crypto),
-        s("HYPERLIQUID:XYZ_GOLDUSDC.P", "Gold / USDC Perpetual (XYZ)", AssetKind::Crypto),
-        s("HYPERLIQUID:XYZ_SP500USDC.P", "S&P 500 / USDC Perpetual (XYZ)", AssetKind::Crypto),
-        s("HYPERLIQUID:PARA_OAIUSDH.P", "OpenAI / USDH Perpetual (PARA)", AssetKind::Crypto),
+        s(
+            "HYPERLIQUID:XYZ_TSLAUSDC.P",
+            "TSLA / USDC Perpetual (XYZ)",
+            AssetKind::Crypto,
+        ),
+        s(
+            "HYPERLIQUID:XYZ_GOLDUSDC.P",
+            "Gold / USDC Perpetual (XYZ)",
+            AssetKind::Crypto,
+        ),
+        s(
+            "HYPERLIQUID:XYZ_SP500USDC.P",
+            "S&P 500 / USDC Perpetual (XYZ)",
+            AssetKind::Crypto,
+        ),
+        s(
+            "HYPERLIQUID:PARA_OAIUSDH.P",
+            "OpenAI / USDH Perpetual (PARA)",
+            AssetKind::Crypto,
+        ),
     ] {
         let items = opentern_data::feeds::news(&sym, false).expect("news");
         let mut by: std::collections::BTreeMap<&str, usize> = Default::default();
