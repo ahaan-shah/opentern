@@ -369,6 +369,9 @@ msgstr "{0} जोड़ें"
 msgid "Add {0} to the chart"
 msgstr "{0} को चार्ट पर जोड़ें"
 
+msgid "Added 1 symbol"
+msgstr "1 सिंबल जोड़ा गया"
+
 #, message
 msgid "Added {0}"
 msgstr "{0} जोड़ा गया"
@@ -380,6 +383,12 @@ msgstr "{0} चार्ट पर जोड़ा गया"
 #, message
 msgid "Added {file} to the chart."
 msgstr "{file} चार्ट पर जोड़ी गई।"
+
+msgid "Added {n} symbols"
+msgstr "{n} सिंबल जोड़े गए"
+
+msgid "Adding {done} of {all}"
+msgstr "{all} में से {done} जोड़े जा रहे हैं"
 
 msgid "Address, like 192.168.1.20"
 msgstr "पता, जैसे 192.168.1.20"
@@ -462,6 +471,9 @@ msgstr "सब देख लिया"
 
 msgid "All exchanges"
 msgstr "सभी एक्सचेंज"
+
+msgid "All files"
+msgstr "सभी फ़ाइलें"
 
 msgid "All sectors (Esc)"
 msgstr "सभी सेक्टर (Esc)"
@@ -3085,6 +3097,9 @@ msgstr "आयात करके फिर शुरू करें"
 msgid "Import finished"
 msgstr "आयात पूरा"
 
+msgid "Import from file"
+msgstr "फ़ाइल से आयात करें"
+
 msgid "Import from {0}"
 msgstr "{0} से आयात"
 
@@ -3533,6 +3548,9 @@ msgstr "सूचकांक दिखाए"
 
 msgid "Listed your scripts"
 msgstr "आपकी स्क्रिप्ट दिखाईं"
+
+msgid "Lists"
+msgstr "सूचियाँ"
 
 msgid "Live"
 msgstr "लाइव"
@@ -4397,6 +4415,9 @@ msgstr "कोई सूची मेल नहीं खाती"
 msgid "No longer visible"
 msgstr "अब दिखाई नहीं दे रहा"
 
+msgid "No match for {list}"
+msgstr "{list} के लिए कोई मिलान नहीं"
+
 msgid "No matches"
 msgstr "कोई मेल नहीं"
 
@@ -4456,6 +4477,9 @@ msgstr "चार्ट पर कोई स्ट्रैटेजी नह�
 
 msgid "No symbol could be tested."
 msgstr "किसी सिंबल की जाँच नहीं हो सकी।"
+
+msgid "No symbols in that file."
+msgstr "इस फ़ाइल में कोई सिंबल नहीं है।"
 
 msgid "No symbols match."
 msgstr "कोई सिंबल मेल नहीं खाता।"
@@ -4535,6 +4559,9 @@ msgstr "अभी दिखाने को कुछ नहीं"
 
 msgid "Nothing traded yet."
 msgstr "अभी कोई ट्रेड नहीं।"
+
+msgid "Nothing was added"
+msgstr "कुछ नहीं जोड़ा गया"
 
 msgid "Notification"
 msgstr "सूचना"
@@ -6821,6 +6848,9 @@ msgstr "कोड मेल नहीं खाता। दूसरा डि�
 msgid "That file is damaged. Export it again."
 msgstr "फ़ाइल खराब है। फिर निर्यात करें।"
 
+msgid "That file is too big for a list."
+msgstr "यह फ़ाइल सूची के लिए बहुत बड़ी है।"
+
 #, message
 msgid "That file is too big to import."
 msgstr "फ़ाइल आयात के लिए बहुत बड़ी है।"
@@ -8346,6 +8376,9 @@ msgstr "{h} घं {mm} मि"
 
 msgid "{left} left"
 msgstr "{left} बाकी"
+
+msgid "{list} and {n} more"
+msgstr "{list} और {n} अन्य"
 
 msgid "{mm} min"
 msgstr "{mm} मि"

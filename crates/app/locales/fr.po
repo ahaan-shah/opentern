@@ -369,6 +369,9 @@ msgstr "Ajouter {0}"
 msgid "Add {0} to the chart"
 msgstr "Ajouter {0} au graphique"
 
+msgid "Added 1 symbol"
+msgstr "1 symbole ajouté"
+
 #, message
 msgid "Added {0}"
 msgstr "{0} ajouté"
@@ -380,6 +383,12 @@ msgstr "{0} ajouté au graphique"
 #, message
 msgid "Added {file} to the chart."
 msgstr "{file} ajouté au graphique."
+
+msgid "Added {n} symbols"
+msgstr "{n} symboles ajoutés"
+
+msgid "Adding {done} of {all}"
+msgstr "Ajout de {done} sur {all}"
 
 msgid "Address, like 192.168.1.20"
 msgstr "Adresse, par ex. 192.168.1.20"
@@ -462,6 +471,9 @@ msgstr "Tout est lu"
 
 msgid "All exchanges"
 msgstr "Toutes les places"
+
+msgid "All files"
+msgstr "Tous les fichiers"
 
 msgid "All sectors (Esc)"
 msgstr "Tous les secteurs (Échap)"
@@ -3085,6 +3097,9 @@ msgstr "Importer et redémarrer"
 msgid "Import finished"
 msgstr "Importation terminée"
 
+msgid "Import from file"
+msgstr "Importer depuis un fichier"
+
 msgid "Import from {0}"
 msgstr "Importer depuis {0}"
 
@@ -3533,6 +3548,9 @@ msgstr "Indices listés"
 
 msgid "Listed your scripts"
 msgstr "Scripts listés"
+
+msgid "Lists"
+msgstr "Listes"
 
 msgid "Live"
 msgstr "En direct"
@@ -4397,6 +4415,9 @@ msgstr "Aucune liste ne correspond"
 msgid "No longer visible"
 msgstr "N'est plus visible"
 
+msgid "No match for {list}"
+msgstr "Aucune correspondance pour {list}"
+
 msgid "No matches"
 msgstr "Aucun résultat"
 
@@ -4456,6 +4477,9 @@ msgstr "Aucune stratégie sur le graphique"
 
 msgid "No symbol could be tested."
 msgstr "Aucun symbole n'a pu être testé."
+
+msgid "No symbols in that file."
+msgstr "Aucun symbole dans ce fichier."
 
 msgid "No symbols match."
 msgstr "Aucun symbole ne correspond."
@@ -4535,6 +4559,9 @@ msgstr "Rien à afficher pour l’instant"
 
 msgid "Nothing traded yet."
 msgstr "Aucune transaction."
+
+msgid "Nothing was added"
+msgstr "Rien n'a été ajouté"
 
 msgid "Notification"
 msgstr "Notification"
@@ -6821,6 +6848,9 @@ msgstr "Ce code ne correspond pas. Vérifiez l'autre appareil et réessayez."
 msgid "That file is damaged. Export it again."
 msgstr "Ce fichier est endommagé. Exportez-le à nouveau."
 
+msgid "That file is too big for a list."
+msgstr "Ce fichier est trop volumineux pour une liste."
+
 #, message
 msgid "That file is too big to import."
 msgstr "Ce fichier est trop volumineux pour être importé."
@@ -8346,6 +8376,9 @@ msgstr "{h} h {mm} min"
 
 msgid "{left} left"
 msgstr "reste {left}"
+
+msgid "{list} and {n} more"
+msgstr "{list} et {n} de plus"
 
 msgid "{mm} min"
 msgstr "{mm} min"

@@ -369,6 +369,9 @@ msgstr "Lägg till {0}"
 msgid "Add {0} to the chart"
 msgstr "Lägg till {0} i diagrammet"
 
+msgid "Added 1 symbol"
+msgstr "1 symbol tillagd"
+
 #, message
 msgid "Added {0}"
 msgstr "Lade till {0}"
@@ -380,6 +383,12 @@ msgstr "Lade till {0} i diagrammet"
 #, message
 msgid "Added {file} to the chart."
 msgstr "{file} har lagts till i diagrammet."
+
+msgid "Added {n} symbols"
+msgstr "{n} symboler tillagda"
+
+msgid "Adding {done} of {all}"
+msgstr "Lägger till {done} av {all}"
 
 msgid "Address, like 192.168.1.20"
 msgstr "Adress, t.ex. 192.168.1.20"
@@ -462,6 +471,9 @@ msgstr "Allt är läst"
 
 msgid "All exchanges"
 msgstr "Alla börser"
+
+msgid "All files"
+msgstr "Alla filer"
 
 msgid "All sectors (Esc)"
 msgstr "Alla sektorer (Esc)"
@@ -3085,6 +3097,9 @@ msgstr "Importera och starta om"
 msgid "Import finished"
 msgstr "Importen är klar"
 
+msgid "Import from file"
+msgstr "Importera från fil"
+
 msgid "Import from {0}"
 msgstr "Importera från {0}"
 
@@ -3533,6 +3548,9 @@ msgstr "Listade indexen"
 
 msgid "Listed your scripts"
 msgstr "Listade dina skript"
+
+msgid "Lists"
+msgstr "Listor"
 
 msgid "Live"
 msgstr "Live"
@@ -4397,6 +4415,9 @@ msgstr "Inga listor matchar"
 msgid "No longer visible"
 msgstr "Inte längre synlig"
 
+msgid "No match for {list}"
+msgstr "Ingen träff för {list}"
+
 msgid "No matches"
 msgstr "Inga träffar"
 
@@ -4456,6 +4477,9 @@ msgstr "Ingen strategi i diagrammet"
 
 msgid "No symbol could be tested."
 msgstr "Ingen symbol kunde testas."
+
+msgid "No symbols in that file."
+msgstr "Inga symboler i den filen."
 
 msgid "No symbols match."
 msgstr "Inga symboler matchar."
@@ -4535,6 +4559,9 @@ msgstr "Inget att visa än"
 
 msgid "Nothing traded yet."
 msgstr "Inget har handlats än."
+
+msgid "Nothing was added"
+msgstr "Inget lades till"
 
 msgid "Notification"
 msgstr "Avisering"
@@ -6821,6 +6848,9 @@ msgstr "Koden stämmer inte. Kontrollera den andra enheten och försök igen."
 msgid "That file is damaged. Export it again."
 msgstr "Filen är skadad. Exportera den igen."
 
+msgid "That file is too big for a list."
+msgstr "Filen är för stor för en lista."
+
 #, message
 msgid "That file is too big to import."
 msgstr "Filen är för stor för att importeras."
@@ -8346,6 +8376,9 @@ msgstr "{h} h {mm} min"
 
 msgid "{left} left"
 msgstr "{left} kvar"
+
+msgid "{list} and {n} more"
+msgstr "{list} och {n} till"
 
 msgid "{mm} min"
 msgstr "{mm} min"

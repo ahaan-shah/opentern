@@ -495,6 +495,18 @@ Not checked on Windows yet (resize from the edges, Snap, the shadow).
   each run takes the new path and recompiles in place (Python gets a new
   worker), keeping its uid, inputs, look and pane; other workspaces, every
   saved layout's study ids and the strategy settings key follow.
+- **Watchlist import** (Dec 2026, Discussions #125; `listimport.rs`): "Import
+  from file" under a new list's empty state and in the list's menu. `parse` reads
+  TradingView's `###Section,EX:T,…`, plain lists, or a table by its symbol column
+  (`SYMBOL_HEADERS`; no known header = plain list); Yahoo's `.NS`/`.BO`/`=X` become
+  ours; `BTC/USDT`, `ETH-BTC` are joined (`join_pair`; a dash only before a known
+  quote, so `BRK-B` stays). Untrusted: 2 MB, `MAX_SYMBOLS`, ticker-shaped tokens
+  only. Lookups go through symbol search one at a time (seqs from `IMPORT_BASE`;
+  Yahoo blocks bursts). The maintainer wants any spelling to work, so a miss tries
+  `candidates` in turn: without the exchange, then without each ending (`.P` kept:
+  a perp isn't the spot pair). A result counts only if its id, or ticker, is the
+  query (`best`; `-` and `.` alike, for `BRK.B`): BTCUSDC never takes BTCUSDT. Rows come in in order; a progress line shows
+  above them; a notification lists what wasn't found.
 - **Watchlist switcher:** a sideways-scrolling strip of names
   (`list_tab`), hidden with one list.
 - **Calendar (Dec 2026, `side.rs`):** a market picker at the top right

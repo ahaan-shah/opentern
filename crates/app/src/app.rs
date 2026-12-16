@@ -72,6 +72,11 @@ pub struct App {
     pub flag_view: Option<crate::watchlists::Flag>,
     /// The colour a click on a row's flag sets.
     pub last_flag: crate::watchlists::Flag,
+    /// A watchlist being filled from a file (`listimport`), and the file
+    /// picker it waits on (the list's id).
+    pub list_import: Option<crate::listimport::ListImport>,
+    pub list_pick: Option<(i64, crossbeam_channel::Receiver<Option<std::path::PathBuf>>)>,
+    pub import_seq: u64,
     /// Last price and previous close per symbol id.
     pub quotes: HashMap<String, (f64, f64)>,
     /// When each symbol's quote last arrived (`watchlists::stale_quote`).
@@ -382,6 +387,9 @@ impl App {
             flags,
             flag_view: None,
             last_flag: Default::default(),
+            list_import: None,
+            list_pick: None,
+            import_seq: 0,
             quotes: HashMap::new(),
             quote_at: HashMap::new(),
             replaced_told: Default::default(),
@@ -2838,6 +2846,11 @@ impl App {
                         }
                     }
                 }
+                Event::Search { seq, results, done } if seq >= crate::listimport::IMPORT_BASE => {
+                    if done {
+                        self.import_found(seq, &results)
+                    }
+                }
                 Event::Search { seq, results, done } if seq >= crate::claude::tools::SEARCH_BASE => {
                     if done {
                         self.claude_search_done(seq, results)
@@ -3392,6 +3405,7 @@ impl App {
         self.alert_lines();
         self.poll_other_charts();
         self.poll_screener();
+        self.poll_list_import();
         // An index whose weights are being built again (after an edit or
         // an upgrade) fetches its members' data even with its tab shut, so
         // its chart comes back.

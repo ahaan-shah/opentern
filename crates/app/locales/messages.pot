@@ -369,6 +369,9 @@ msgstr ""
 msgid "Add {0} to the chart"
 msgstr ""
 
+msgid "Added 1 symbol"
+msgstr ""
+
 #, message
 msgid "Added {0}"
 msgstr ""
@@ -379,6 +382,12 @@ msgstr ""
 
 #, message
 msgid "Added {file} to the chart."
+msgstr ""
+
+msgid "Added {n} symbols"
+msgstr ""
+
+msgid "Adding {done} of {all}"
 msgstr ""
 
 msgid "Address, like 192.168.1.20"
@@ -461,6 +470,9 @@ msgid "All caught up"
 msgstr ""
 
 msgid "All exchanges"
+msgstr ""
+
+msgid "All files"
 msgstr ""
 
 msgid "All sectors (Esc)"
@@ -3085,6 +3097,9 @@ msgstr ""
 msgid "Import finished"
 msgstr ""
 
+msgid "Import from file"
+msgstr ""
+
 msgid "Import from {0}"
 msgstr ""
 
@@ -3532,6 +3547,9 @@ msgid "Listed the indices"
 msgstr ""
 
 msgid "Listed your scripts"
+msgstr ""
+
+msgid "Lists"
 msgstr ""
 
 msgid "Live"
@@ -4397,6 +4415,9 @@ msgstr ""
 msgid "No longer visible"
 msgstr ""
 
+msgid "No match for {list}"
+msgstr ""
+
 msgid "No matches"
 msgstr ""
 
@@ -4455,6 +4476,9 @@ msgid "No strategy on the chart"
 msgstr ""
 
 msgid "No symbol could be tested."
+msgstr ""
+
+msgid "No symbols in that file."
 msgstr ""
 
 msgid "No symbols match."
@@ -4534,6 +4558,9 @@ msgid "Nothing to chart yet"
 msgstr ""
 
 msgid "Nothing traded yet."
+msgstr ""
+
+msgid "Nothing was added"
 msgstr ""
 
 msgid "Notification"
@@ -6821,6 +6848,9 @@ msgstr ""
 msgid "That file is damaged. Export it again."
 msgstr ""
 
+msgid "That file is too big for a list."
+msgstr ""
+
 #, message
 msgid "That file is too big to import."
 msgstr ""
@@ -8345,6 +8375,9 @@ msgid "{h} h {mm} min"
 msgstr ""
 
 msgid "{left} left"
+msgstr ""
+
+msgid "{list} and {n} more"
 msgstr ""
 
 msgid "{mm} min"

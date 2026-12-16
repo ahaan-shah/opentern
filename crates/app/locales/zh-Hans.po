@@ -369,6 +369,9 @@ msgstr "添加 {0}"
 msgid "Add {0} to the chart"
 msgstr "将 {0} 添加到图表"
 
+msgid "Added 1 symbol"
+msgstr "已添加 1 个品种"
+
 #, message
 msgid "Added {0}"
 msgstr "已添加 {0}"
@@ -380,6 +383,12 @@ msgstr "已将 {0} 添加到图表"
 #, message
 msgid "Added {file} to the chart."
 msgstr "已将 {file} 添加到图表。"
+
+msgid "Added {n} symbols"
+msgstr "已添加 {n} 个品种"
+
+msgid "Adding {done} of {all}"
+msgstr "正在添加 {done}/{all}"
 
 msgid "Address, like 192.168.1.20"
 msgstr "地址，如 192.168.1.20"
@@ -462,6 +471,9 @@ msgstr "全部已读"
 
 msgid "All exchanges"
 msgstr "全部交易所"
+
+msgid "All files"
+msgstr "所有文件"
 
 msgid "All sectors (Esc)"
 msgstr "所有板块 (Esc)"
@@ -3085,6 +3097,9 @@ msgstr "导入并重启"
 msgid "Import finished"
 msgstr "导入完成"
 
+msgid "Import from file"
+msgstr "从文件导入"
+
 msgid "Import from {0}"
 msgstr "从 {0} 导入"
 
@@ -3533,6 +3548,9 @@ msgstr "已列出指数"
 
 msgid "Listed your scripts"
 msgstr "已列出你的脚本"
+
+msgid "Lists"
+msgstr "列表"
 
 msgid "Live"
 msgstr "实时"
@@ -4397,6 +4415,9 @@ msgstr "没有匹配的列表"
 msgid "No longer visible"
 msgstr "已不再可见"
 
+msgid "No match for {list}"
+msgstr "未找到：{list}"
+
 msgid "No matches"
 msgstr "没有匹配项"
 
@@ -4456,6 +4477,9 @@ msgstr "图表上没有策略"
 
 msgid "No symbol could be tested."
 msgstr "没有可测试的品种。"
+
+msgid "No symbols in that file."
+msgstr "该文件中没有品种。"
 
 msgid "No symbols match."
 msgstr "没有匹配的品种。"
@@ -4535,6 +4559,9 @@ msgstr "暂无可显示的内容"
 
 msgid "Nothing traded yet."
 msgstr "暂无交易。"
+
+msgid "Nothing was added"
+msgstr "未添加任何内容"
 
 msgid "Notification"
 msgstr "通知"
@@ -6821,6 +6848,9 @@ msgstr "代码不匹配。请检查另一台设备后重试。"
 msgid "That file is damaged. Export it again."
 msgstr "文件已损坏，请重新导出。"
 
+msgid "That file is too big for a list."
+msgstr "该文件太大，无法作为列表。"
+
 #, message
 msgid "That file is too big to import."
 msgstr "文件太大，无法导入。"
@@ -8346,6 +8376,9 @@ msgstr "{h}小时{mm}分"
 
 msgid "{left} left"
 msgstr "剩余 {left}"
+
+msgid "{list} and {n} more"
+msgstr "{list} 等另外 {n} 个"
 
 msgid "{mm} min"
 msgstr "{mm}分钟"

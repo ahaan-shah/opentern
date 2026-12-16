@@ -705,6 +705,13 @@ impl App {
                                 self.new_watchlist(ui.ctx());
                                 ui.close();
                             }
+                            if flagged.is_none()
+                                && !self.importing_list()
+                                && w(ui, t, Some(ph::FILE_ARROW_UP), tr("Import from file"), "", false).clicked()
+                            {
+                                self.pick_list_file();
+                                ui.close();
+                            }
                             if let Some(f) = flagged {
                                 crate::widgets::menu_rule(ui, t);
                                 if crate::widgets::menu_danger(ui, t, Some(crate::widgets::FLAG_ICON), tr("Clear list"))
@@ -1078,8 +1085,50 @@ impl App {
             self.sort_watchlist(by);
         }
 
+        // A file coming in: how far it's got.
+        if let Some((done, all)) = self
+            .list_import
+            .as_ref()
+            .filter(|i| self.flag_view.is_none() && i.list() == list.id)
+            .map(|i| i.progress())
+        {
+            ui.add_space(2.0);
+            ui.horizontal(|ui| {
+                ui.add_space(4.0);
+                ui.label(
+                    egui::RichText::new(trf!("Adding {done} of {all}"))
+                        .font(theme::regular(12.0))
+                        .color(t.text3),
+                );
+            });
+            ui.add_space(2.0);
+            let w = ui.available_width() - 8.0;
+            ui.horizontal(|ui| {
+                ui.add_space(4.0);
+                crate::widgets::progress(ui, t, state_id("import"), vec2(w, 3.0), done as f32 / all.max(1) as f32);
+            });
+            ui.add_space(6.0);
+        }
         if list.items.is_empty() {
             crate::widgets::empty_state(ui, t, ph::LIST_PLUS, tr("An empty list"));
+            if self.flag_view.is_none() {
+                let idle = !self.importing_list();
+                let clicked = ui
+                    .vertical_centered(|ui| {
+                        crate::widgets::button(
+                            ui,
+                            crate::widgets::Kind::Secondary,
+                            idle,
+                            Some(ph::FILE_ARROW_UP),
+                            tr("Import from file"),
+                        )
+                        .clicked()
+                    })
+                    .inner;
+                if clicked && idle {
+                    self.pick_list_file();
+                }
+            }
         }
         let sections = list.sections();
         let drag_id = state_id("drag");

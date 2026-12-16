@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- **Import a watchlist from a file.** A new list's "Import from file" button (also in the list's menu) takes a TradingView watchlist export (sections included), a plain list of tickers, or a CSV or TSV with a Symbol or Ticker column, like a broker's holdings export. Tickers can be written about any way: with or without an exchange (NASDAQ:AAPL, AAPL), Yahoo-style (RELIANCE.NS), with an ending Opentern doesn't use (AAPL.XYZ), or as pairs with a slash or dash (ETH/BTC, SUI-USDC), which always keep their quote currency. Symbols come in in the file's order, and anything that couldn't be found is listed once it's done. Thanks to the author of Discussions #125.
+
 ### Fixed
 - **News for every market, whatever it's quoted in.** Pairs quoted in FDUSD, TRY, GBP, ETH and other currencies, coins counted in thousands (1000PEPE) and Hyperliquid's markets on shares, gold, indices and private companies now show the right headlines: BTC/FDUSD shows Bitcoin's news, Hyperliquid's TSLA perpetual shows Tesla's, its gold perpetual gold's. Currency pairs search for the pair. Thanks to the author of pull request #120, who found it.
 - **Coinbase and Kraken pairs of coins ending in B or T.** ARB/USD (and pairs like it) was read as AR in BUSD, so Coinbase's chart couldn't load and Kraken's live prices didn't come; the logo of DOT/USD on Kraken was wrong too.

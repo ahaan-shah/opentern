@@ -369,6 +369,9 @@ msgstr "{0}を追加"
 msgid "Add {0} to the chart"
 msgstr "{0}をチャートに追加"
 
+msgid "Added 1 symbol"
+msgstr "1 銘柄を追加しました"
+
 #, message
 msgid "Added {0}"
 msgstr "{0}を追加しました"
@@ -380,6 +383,12 @@ msgstr "{0}をチャートに追加しました"
 #, message
 msgid "Added {file} to the chart."
 msgstr "{file}をチャートに追加しました。"
+
+msgid "Added {n} symbols"
+msgstr "{n} 銘柄を追加しました"
+
+msgid "Adding {done} of {all}"
+msgstr "{all} 件中 {done} 件を追加中"
 
 msgid "Address, like 192.168.1.20"
 msgstr "アドレス(例: 192.168.1.20)"
@@ -462,6 +471,9 @@ msgstr "すべて確認済み"
 
 msgid "All exchanges"
 msgstr "すべての取引所"
+
+msgid "All files"
+msgstr "すべてのファイル"
 
 msgid "All sectors (Esc)"
 msgstr "全セクター (Esc)"
@@ -3085,6 +3097,9 @@ msgstr "インポートして再起動"
 msgid "Import finished"
 msgstr "インポート完了"
 
+msgid "Import from file"
+msgstr "ファイルからインポート"
+
 msgid "Import from {0}"
 msgstr "{0}からインポート"
 
@@ -3533,6 +3548,9 @@ msgstr "指数を一覧表示しました"
 
 msgid "Listed your scripts"
 msgstr "スクリプトを一覧表示しました"
+
+msgid "Lists"
+msgstr "リスト"
 
 msgid "Live"
 msgstr "ライブ"
@@ -4397,6 +4415,9 @@ msgstr "一致するリストはありません"
 msgid "No longer visible"
 msgstr "表示されなくなりました"
 
+msgid "No match for {list}"
+msgstr "{list} は見つかりませんでした"
+
 msgid "No matches"
 msgstr "一致なし"
 
@@ -4456,6 +4477,9 @@ msgstr "チャートにストラテジーがありません"
 
 msgid "No symbol could be tested."
 msgstr "テストできた銘柄はありません。"
+
+msgid "No symbols in that file."
+msgstr "このファイルに銘柄がありません。"
 
 msgid "No symbols match."
 msgstr "一致する銘柄はありません。"
@@ -4535,6 +4559,9 @@ msgstr "まだ表示するものがありません"
 
 msgid "Nothing traded yet."
 msgstr "まだ取引がありません。"
+
+msgid "Nothing was added"
+msgstr "何も追加されませんでした"
 
 msgid "Notification"
 msgstr "通知"
@@ -6821,6 +6848,9 @@ msgstr "コードが一致しません。もう一方のデバイスを確認し
 msgid "That file is damaged. Export it again."
 msgstr "ファイルが破損しています。再度エクスポートしてください。"
 
+msgid "That file is too big for a list."
+msgstr "このファイルはリストには大きすぎます。"
+
 #, message
 msgid "That file is too big to import."
 msgstr "ファイルが大きすぎてインポートできません。"
@@ -8346,6 +8376,9 @@ msgstr "{h}時間{mm}分"
 
 msgid "{left} left"
 msgstr "残り{left}"
+
+msgid "{list} and {n} more"
+msgstr "{list} ほか {n} 件"
 
 msgid "{mm} min"
 msgstr "{mm}分"

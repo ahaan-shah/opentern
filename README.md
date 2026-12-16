@@ -237,9 +237,18 @@ your PC". Click **More info**, then **Run anyway**.
 
 ### NixOS (community)
 
-[weissmall/opentern-flake](https://github.com/weissmall/opentern-flake) packages
-the Linux releases as a Nix flake and follows new ones daily: `nix run
-github:weissmall/opentern-flake`. It's kept up by a user, not by us.
+On NixOS, you can use a flake made by a community member. To try Opentern
+without installing it:
+
+```bash
+nix run github:weissmall/opentern-flake
+```
+
+To keep it installed, add the flake to your system or Home Manager setup;
+[its README](https://github.com/weissmall/opentern-flake) shows how. It uses
+our release files as they are and picks up new versions within a day. Update
+it through Nix, not from inside the app. We don't maintain it, so report
+problems with the flake itself on its repo.
 
 ### Other downloads
 

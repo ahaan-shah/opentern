@@ -369,6 +369,9 @@ msgstr "Добавить {0}"
 msgid "Add {0} to the chart"
 msgstr "Добавить {0} на график"
 
+msgid "Added 1 symbol"
+msgstr "Добавлен 1 символ"
+
 #, message
 msgid "Added {0}"
 msgstr "Добавлено: {0}"
@@ -380,6 +383,12 @@ msgstr "{0} добавлено на график"
 #, message
 msgid "Added {file} to the chart."
 msgstr "{file} добавлен на график."
+
+msgid "Added {n} symbols"
+msgstr "Добавлено символов: {n}"
+
+msgid "Adding {done} of {all}"
+msgstr "Добавляется {done} из {all}"
 
 msgid "Address, like 192.168.1.20"
 msgstr "Адрес, например 192.168.1.20"
@@ -462,6 +471,9 @@ msgstr "Всё прочитано"
 
 msgid "All exchanges"
 msgstr "Все биржи"
+
+msgid "All files"
+msgstr "Все файлы"
 
 msgid "All sectors (Esc)"
 msgstr "Все секторы (Esc)"
@@ -3085,6 +3097,9 @@ msgstr "Импортировать и перезапустить"
 msgid "Import finished"
 msgstr "Импорт завершён"
 
+msgid "Import from file"
+msgstr "Импорт из файла"
+
 msgid "Import from {0}"
 msgstr "Импорт из {0}"
 
@@ -3533,6 +3548,9 @@ msgstr "Показаны индексы"
 
 msgid "Listed your scripts"
 msgstr "Показаны ваши скрипты"
+
+msgid "Lists"
+msgstr "Списки"
 
 msgid "Live"
 msgstr "Онлайн"
@@ -4397,6 +4415,9 @@ msgstr "Списки не найдены"
 msgid "No longer visible"
 msgstr "Больше не видно"
 
+msgid "No match for {list}"
+msgstr "Не найдено: {list}"
+
 msgid "No matches"
 msgstr "Ничего не найдено"
 
@@ -4456,6 +4477,9 @@ msgstr "На графике нет стратегии"
 
 msgid "No symbol could be tested."
 msgstr "Ни один символ не удалось проверить."
+
+msgid "No symbols in that file."
+msgstr "В этом файле нет символов."
 
 msgid "No symbols match."
 msgstr "Символы не найдены."
@@ -4535,6 +4559,9 @@ msgstr "Пока нечего показать"
 
 msgid "Nothing traded yet."
 msgstr "Сделок пока не было."
+
+msgid "Nothing was added"
+msgstr "Ничего не добавлено"
 
 msgid "Notification"
 msgstr "Уведомление"
@@ -6821,6 +6848,9 @@ msgstr "Код не подходит. Проверьте другое устро
 msgid "That file is damaged. Export it again."
 msgstr "Файл повреждён. Экспортируйте его заново."
 
+msgid "That file is too big for a list."
+msgstr "Этот файл слишком большой для списка."
+
 #, message
 msgid "That file is too big to import."
 msgstr "Файл слишком велик для импорта."
@@ -8346,6 +8376,9 @@ msgstr "{h} ч {mm} мин"
 
 msgid "{left} left"
 msgstr "осталось {left}"
+
+msgid "{list} and {n} more"
+msgstr "{list} и ещё {n}"
 
 msgid "{mm} min"
 msgstr "{mm} мин"
