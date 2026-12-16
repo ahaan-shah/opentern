@@ -5,17 +5,15 @@ written for the agent as much as for you.
 
 ## Title
 
-`[Kind] Area: what it's about`, in plain words. The kind is one of these three,
+`[Kind] Area: what it's about`, in plain words. The kind is one of these two,
 spelled exactly so:
 
 | Kind | For | Template (`.github/ISSUE_TEMPLATE/`) | Label |
 |---|---|---|---|
 | `[Bug]` | Something broken, wrong or crashing | `bug.md` | `bug` |
-| `[UI]` | Something on screen that works but could look, read or work better | `ui.md` | `enhancement` |
-| `[Feature request]` | Something Opentern can't do yet | `feature.md` | `enhancement` |
+| `[Feature request]` | Something Opentern can't do yet, or could do or show better | `feature.md` | `enhancement` |
 
 - "[Bug] Script Editor: Run reports an update after saving failed"
-- "[UI] Chart settings: more room around the up/down colours"
 - "[Feature request] Watchlists: import a list from a file"
 
 No version, count or severity in the title. Questions go in

@@ -13,8 +13,8 @@ maintainer asked), plus most loose ends. Phase 14 (ship) has started: the repo i
 public on GitHub (since v0.1.2, 21 Oct 2026); releases build for Linux, macOS and Windows.
 Read "Resume here" below first.
 
-**Filing on GitHub (e.g. with `gh`):** bugs, UI changes and feature requests all go in
-Issues, and the title starts with its kind: `[Bug]`, `[UI]` or `[Feature request]`, then
+**Filing on GitHub (e.g. with `gh`):** bugs and feature requests go in Issues, and
+the title starts with its kind: `[Bug]` or `[Feature request]`, then
 `Area: what it's about`. Read `docs/issues.md` first and fill in the matching template
 from `.github/ISSUE_TEMPLATE/` (`gh` skips it). Questions go in Discussions → Q&A,
 scripts in Community scripts.
@@ -28,7 +28,7 @@ refers to a section of `docs/design.md`.
 |---|---|
 | `docs/ui-guide.md` | **How the app looks: read before changing anything on screen.** Our widgets, dialogs, surfaces, colours, icon meanings, wording, and the mistakes we've fixed after merging |
 | `docs/pull-requests.md` | **How to open a pull request: read before opening one.** Title, the template's sections, screenshots (when, how, getting them in with `gh`) |
-| `docs/issues.md` | **How to open an issue: read before opening one.** The `[Bug]`/`[UI]`/`[Feature request]` titles, the templates, what to put in |
+| `docs/issues.md` | **How to open an issue: read before opening one.** The `[Bug]`/`[Feature request]` titles, the templates, what to put in |
 | `docs/design.md` | The plan: product bar, chart engine (§4), layout (§4a), customization (§4b), data (§5), scripting (§6), built-ins (§6a), backtester (§7), alerts (§8), roadmap (§9), deps, testing, licensing, sources, measured timings |
 | `docs/notes/charts-ui.md` | Drawings, layouts, watchlists, chart types, multi-chart, replay, screener, widgets, UI passes 4–6, onboarding, themes, shortcuts, What's new, Windows notes |
 | `docs/notes/scripts.md` | Python host, Pine engine (v1, v2, libraries), built-ins wave 2, Luau/JS/TS, feeds (`request.security` on other symbols) |

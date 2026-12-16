@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Something Opentern can't do yet.
+about: Something Opentern can't do yet, or could do or show better.
 title: "[Feature request] "
 labels: enhancement
 ---
