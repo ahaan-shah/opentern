@@ -120,6 +120,17 @@ pub(crate) fn parse_conid(v: &serde_json::Value, venue: Option<&str>) -> Option<
     }
 }
 
+/// Never substitute a similarly named or foreign listing for a US ticker.
+fn us_contract(v: &serde_json::Value, ticker: &str) -> Option<String> {
+    v.as_array()?
+        .iter()
+        .find(|row| {
+            row["description"].as_str().is_some_and(|d| US.contains(&d))
+                && row["symbol"].as_str().is_some_and(|s| s.trim() == ticker)
+        })
+        .and_then(conid_of)
+}
+
 /// A secdef search reply → the stock listings on exchanges we know the
 /// hours of, each with its contract id.
 pub(crate) fn parse_search(v: &serde_json::Value) -> Vec<(Symbol, String)> {
@@ -240,7 +251,12 @@ impl Ibkr {
             "/iserver/secdef/search?symbol={}&secType=STK",
             crate::yahoo::urlencode(&ticker)
         ))?;
-        let c = parse_conid(&v, venue).ok_or_else(|| Error::Bad(format!("IBKR doesn't know {}.", sym.ticker())))?;
+        let contract = if sym.exchange() == "IBKR" {
+            parse_conid(&v, venue)
+        } else {
+            us_contract(&v, &ticker)
+        };
+        let c = contract.ok_or_else(|| Error::Bad(format!("IBKR doesn't know {}.", sym.ticker())))?;
         conids()
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -299,6 +315,14 @@ impl Ibkr {
 }
 
 impl Provider for Ibkr {
+    fn cache_id(&self, sym: &Symbol) -> String {
+        if sym.exchange() == "IBKR" {
+            sym.id.clone()
+        } else {
+            format!("{}#ibkr", sym.id)
+        }
+    }
+
     fn whole_history(&self, _tf: Timeframe) -> bool {
         // The gateway's history reaches back a limited period per bar size.
         false
@@ -374,6 +398,17 @@ impl Provider for Ibkr {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn us_source_uses_the_exact_us_contract() {
+        let v = serde_json::json!([
+            {"symbol":"ABC","description":"LSE","conid":1},
+            {"symbol":"ABCD","description":"NASDAQ","conid":2},
+            {"symbol":"BRK B","description":"NYSE","conid":3}
+        ]);
+        assert_eq!(us_contract(&v, "ABC"), None);
+        assert_eq!(us_contract(&v, "BRK B").as_deref(), Some("3"));
+    }
 
     #[test]
     fn only_this_machine_skips_the_certificate_check() {

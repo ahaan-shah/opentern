@@ -220,6 +220,9 @@ msgstr ""
 msgid "A value"
 msgstr ""
 
+msgid "AAPL daily bars received."
+msgstr ""
+
 msgid "AB=CD {0}"
 msgstr ""
 
@@ -510,9 +513,6 @@ msgstr ""
 
 #, message
 msgid "Alpaca has no {0} bars"
-msgstr ""
-
-msgid "Alpaca · US stocks"
 msgstr ""
 
 msgid "Also change the charts already open, in every workspace"
@@ -2383,6 +2383,9 @@ msgstr ""
 msgid "Emperor Naruhito's Birthday"
 msgstr ""
 
+msgid "Enable the IBKR gateway first."
+msgstr ""
+
 msgid "End of Year Holiday"
 msgstr ""
 
@@ -2412,6 +2415,9 @@ msgstr ""
 
 #, message
 msgid "Enter how far the stop trails the price."
+msgstr ""
+
+msgid "Enter the Alpaca key ID and secret key."
 msgstr ""
 
 msgid "Enter the Telegram chat id to send alerts to."
@@ -4382,6 +4388,7 @@ msgstr ""
 msgid "No alerts yet"
 msgstr ""
 
+#, message
 msgid "No bars came back."
 msgstr ""
 
@@ -5643,6 +5650,9 @@ msgstr ""
 msgid "Remove indicators"
 msgstr ""
 
+msgid "Remove saved keys"
+msgstr ""
+
 msgid "Remove section"
 msgstr ""
 
@@ -5989,6 +5999,9 @@ msgid "Save the results as CSV"
 msgstr ""
 
 msgid "Save the results as JSON"
+msgstr ""
+
+msgid "Save to remove both Alpaca keys from this device for all workspaces."
 msgstr ""
 
 msgid "Saved in your keychain (paste to replace)"
@@ -6880,6 +6893,9 @@ msgstr ""
 msgid "Templates that keep the text"
 msgstr ""
 
+msgid "Test connection"
+msgstr ""
+
 msgid "Text"
 msgstr ""
 
@@ -7395,6 +7411,9 @@ msgid "US index futures"
 msgstr ""
 
 msgid "US large caps"
+msgstr ""
+
+msgid "US stocks"
 msgstr ""
 
 msgid "USA"

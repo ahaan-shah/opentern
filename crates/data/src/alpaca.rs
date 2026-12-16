@@ -198,6 +198,10 @@ pub(crate) fn parse_trades(v: &serde_json::Value) -> Vec<(i64, f64, f64)> {
 }
 
 impl Provider for Alpaca {
+    fn cache_id(&self, sym: &Symbol) -> String {
+        format!("{}#alpaca-{}", sym.id, self.feed())
+    }
+
     fn natives(&self) -> Vec<Timeframe> {
         // Regular hours: Alpaca's hours start on the clock hour (09:00 holds
         // pre-market), so they're built from 30 minutes, from 09:30.

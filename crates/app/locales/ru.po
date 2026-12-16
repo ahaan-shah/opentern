@@ -220,6 +220,9 @@ msgstr "По горизонтали показатель оценки или к�
 msgid "A value"
 msgstr "Значение"
 
+msgid "AAPL daily bars received."
+msgstr "Получены дневные бары AAPL."
+
 msgid "AB=CD {0}"
 msgstr "AB=CD {0}"
 
@@ -511,9 +514,6 @@ msgstr "Алматы"
 #, message
 msgid "Alpaca has no {0} bars"
 msgstr "У Alpaca нет баров {0}"
-
-msgid "Alpaca · US stocks"
-msgstr "Alpaca · акции США"
 
 msgid "Also change the charts already open, in every workspace"
 msgstr "Изменить и уже открытые графики, во всех рабочих областях"
@@ -2383,6 +2383,9 @@ msgstr "Почта"
 msgid "Emperor Naruhito's Birthday"
 msgstr "День рождения императора Нарухито"
 
+msgid "Enable the IBKR gateway first."
+msgstr "Сначала включите шлюз IBKR."
+
 msgid "End of Year Holiday"
 msgstr "Выходной в конце года"
 
@@ -2413,6 +2416,9 @@ msgstr "Введите стоп- и лимитную цену."
 #, message
 msgid "Enter how far the stop trails the price."
 msgstr "Введите, насколько стоп отстаёт от цены."
+
+msgid "Enter the Alpaca key ID and secret key."
+msgstr "Введите идентификатор ключа и секретный ключ Alpaca."
 
 msgid "Enter the Telegram chat id to send alerts to."
 msgstr "Введите ID чата Telegram для отправки оповещений."
@@ -4382,6 +4388,7 @@ msgstr "Агентов пока нет"
 msgid "No alerts yet"
 msgstr "Оповещений пока нет"
 
+#, message
 msgid "No bars came back."
 msgstr "Бары не получены."
 
@@ -5643,6 +5650,9 @@ msgstr "Убрать из списка (Shift+Enter)"
 msgid "Remove indicators"
 msgstr "Удалить индикаторы"
 
+msgid "Remove saved keys"
+msgstr "Удалить сохранённые ключи"
+
 msgid "Remove section"
 msgstr "Убрать раздел"
 
@@ -5990,6 +6000,9 @@ msgstr "Сохранить результаты в CSV"
 
 msgid "Save the results as JSON"
 msgstr "Сохранить результаты в JSON"
+
+msgid "Save to remove both Alpaca keys from this device for all workspaces."
+msgstr "После сохранения оба ключа Alpaca будут удалены для всех рабочих пространств на этом устройстве."
 
 msgid "Saved in your keychain (paste to replace)"
 msgstr "Сохранено в связке ключей (вставьте для замены)"
@@ -6880,6 +6893,9 @@ msgstr "Шаблоны"
 msgid "Templates that keep the text"
 msgstr "Шаблоны, сохраняющие текст"
 
+msgid "Test connection"
+msgstr "Проверить соединение"
+
 msgid "Text"
 msgstr "Текст"
 
@@ -7396,6 +7412,9 @@ msgstr "Фьючерсы на индексы США"
 
 msgid "US large caps"
 msgstr "Крупные компании США"
+
+msgid "US stocks"
+msgstr "Акции США"
 
 msgid "USA"
 msgstr "США"

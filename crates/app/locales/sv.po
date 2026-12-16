@@ -220,6 +220,9 @@ msgstr "Vågrätt ett mått på värdering eller kvalitet, lodrätt förändring
 msgid "A value"
 msgstr "Ett värde"
 
+msgid "AAPL daily bars received."
+msgstr "Dagsstaplar för AAPL har hämtats."
+
 msgid "AB=CD {0}"
 msgstr "AB=CD {0}"
 
@@ -511,9 +514,6 @@ msgstr "Almaty"
 #, message
 msgid "Alpaca has no {0} bars"
 msgstr "Alpaca har inga {0}-staplar"
-
-msgid "Alpaca · US stocks"
-msgstr "Alpaca · amerikanska aktier"
 
 msgid "Also change the charts already open, in every workspace"
 msgstr "Ändra även diagrammen som redan är öppna, i varje arbetsyta"
@@ -2383,6 +2383,9 @@ msgstr "E-post"
 msgid "Emperor Naruhito's Birthday"
 msgstr "Kejsar Naruhitos födelsedag"
 
+msgid "Enable the IBKR gateway first."
+msgstr "Aktivera IBKR-gatewayen först."
+
 msgid "End of Year Holiday"
 msgstr "Helgdag vid årets slut"
 
@@ -2413,6 +2416,9 @@ msgstr "Ange både stopp- och limitpris."
 #, message
 msgid "Enter how far the stop trails the price."
 msgstr "Ange hur långt efter priset stoppen följer."
+
+msgid "Enter the Alpaca key ID and secret key."
+msgstr "Ange nyckel-ID och hemlig nyckel för Alpaca."
 
 msgid "Enter the Telegram chat id to send alerts to."
 msgstr "Ange det Telegram-chatt-id som larmen ska skickas till."
@@ -4382,6 +4388,7 @@ msgstr "Inga agenter än"
 msgid "No alerts yet"
 msgstr "Inga larm än"
 
+#, message
 msgid "No bars came back."
 msgstr "Inga staplar kom tillbaka."
 
@@ -5643,6 +5650,9 @@ msgstr "Ta bort från bevakningslistan (Skift+Retur)"
 msgid "Remove indicators"
 msgstr "Ta bort indikatorer"
 
+msgid "Remove saved keys"
+msgstr "Ta bort sparade nycklar"
+
 msgid "Remove section"
 msgstr "Ta bort avsnitt"
 
@@ -5990,6 +6000,9 @@ msgstr "Spara resultaten som CSV"
 
 msgid "Save the results as JSON"
 msgstr "Spara resultaten som JSON"
+
+msgid "Save to remove both Alpaca keys from this device for all workspaces."
+msgstr "Spara för att ta bort båda Alpaca-nycklarna för alla arbetsytor på den här enheten."
 
 msgid "Saved in your keychain (paste to replace)"
 msgstr "Sparat i din nyckelring (klistra in för att ersätta)"
@@ -6880,6 +6893,9 @@ msgstr "Mallar"
 msgid "Templates that keep the text"
 msgstr "Mallar som behåller texten"
 
+msgid "Test connection"
+msgstr "Testa anslutningen"
+
 msgid "Text"
 msgstr "Text"
 
@@ -7396,6 +7412,9 @@ msgstr "Terminer på amerikanska index"
 
 msgid "US large caps"
 msgstr "Stora USA-bolag"
+
+msgid "US stocks"
+msgstr "Amerikanska aktier"
 
 msgid "USA"
 msgstr "USA"
