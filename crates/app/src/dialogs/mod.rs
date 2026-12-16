@@ -49,7 +49,6 @@ pub enum Modal {
     /// "Change interval": opened by typing a number.
     Interval(String),
     Alert(Box<AlertForm>),
-    Providers(Box<providers::Providers>),
     StrategyProps(Box<strategy_props::StrategyProps>),
     /// A paper account's name, starting capital and commission (new, or
     /// the one in use).
@@ -272,7 +271,6 @@ impl App {
                     } => save_template(ui, self, &t, *kind, name, keep_text, look.as_deref()),
                     Modal::Interval(text) => interval(ui, self, &t, text),
                     Modal::Alert(f) => f.show(ui, self, &t),
-                    Modal::Providers(p) => p.show(ui, self, &t),
                     Modal::StrategyProps(p) => p.show(ui, self, &t),
                     Modal::PaperAccount(f) => f.show(ui, self, &t),
                     Modal::Index(e) => e.show(ui, self, &t),
@@ -455,30 +453,6 @@ pub fn form_row_w(ui: &mut Ui, t: &Theme, w: f32, label: &str, control: impl FnO
             .galley(pos2(r.left(), r.center().y - galley.size().y / 2.0), galley, t.text2);
         control(ui);
     });
-}
-
-/// A section title with a "Beta" pill: for providers written from their
-/// documentation that nobody has yet run against a real account.
-pub fn section_beta(ui: &mut Ui, t: &Theme, title: &str) {
-    ui.add_space(6.0);
-    ui.horizontal(|ui| {
-        ui.label(
-            egui::RichText::new(title.to_uppercase())
-                .font(theme::semibold(11.0))
-                .color(t.text3),
-        );
-        let text = egui::RichText::new(tr("Beta")).font(theme::medium(10.5)).color(t.warn);
-        egui::Frame::new()
-            .inner_margin(egui::Margin::symmetric(6, 1))
-            .corner_radius(egui::CornerRadius::same(8))
-            .stroke(egui::Stroke::new(1.0, t.warn.gamma_multiply(0.5)))
-            .show(ui, |ui| ui.label(text))
-            .response
-            .on_hover_text(tr(
-                "Not yet tried with a real account. Compare its prices with another source before relying on them.",
-            ));
-    });
-    ui.add_space(2.0);
 }
 
 pub fn section(ui: &mut Ui, t: &Theme, title: &str) {

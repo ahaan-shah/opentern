@@ -512,9 +512,6 @@ msgstr "アルマトイ"
 msgid "Alpaca has no {0} bars"
 msgstr "Alpacaに{0}足はありません"
 
-msgid "Alpaca · US stocks"
-msgstr ""
-
 msgid "Also change the charts already open, in every workspace"
 msgstr "開いているチャートも、すべてのワークスペースで変更"
 
@@ -940,9 +937,6 @@ msgstr "ベルリン"
 
 msgid "Best: {0}  →  {1} ({2}), {3} trades"
 msgstr "最良: {0}  →  {1} ({2})、{3}トレード"
-
-msgid "Beta"
-msgstr "ベータ"
 
 msgid "Bids"
 msgstr "買い板"
@@ -3229,9 +3223,6 @@ msgstr "{0}をインストール"
 msgid "Installing {0}"
 msgstr "{0} をインストールしています"
 
-msgid "Interactive Brokers"
-msgstr ""
-
 msgid "Interval"
 msgstr "時間足"
 
@@ -4576,9 +4567,6 @@ msgstr "未インストール"
 msgid "Not set up"
 msgstr "未設定"
 
-msgid "Not yet tried with a real account. Compare its prices with another source before relying on them."
-msgstr "実口座ではまだ試されていません。頼る前に別のデータ元と価格を比べてください。"
-
 msgid "Nothing coming up"
 msgstr "予定はありません"
 
@@ -4646,9 +4634,6 @@ msgstr "OANDAに{0}足はありません"
 #, message
 msgid "OANDA refused the token. Check it in Settings → Data providers."
 msgstr "OANDAがトークンを拒否しました。設定 → データプロバイダーで確認してください。"
-
-msgid "OANDA · forex and CFDs"
-msgstr "OANDA · FXとCFD"
 
 #, message
 msgid "OKX has no {0} bars"
@@ -7431,6 +7416,9 @@ msgstr ""
 msgid "US Markets"
 msgstr "米国市場"
 
+msgid "US and Indian stocks"
+msgstr "米国株とインド株"
+
 msgid "US index futures"
 msgstr "米国株価指数先物"
 
@@ -7562,9 +7550,6 @@ msgstr "Upstoxに{0}足はありません"
 
 msgid "Upstox refused the token. It lasts until the next morning: paste a new one."
 msgstr "Upstox がトークンを拒否しました。有効期限は翌朝までです。新しいトークンを貼り付けてください。"
-
-msgid "Upstox · NSE and BSE"
-msgstr "Upstox · NSEとBSE"
 
 #, message
 msgid "Upstox: couldn't read the instrument list."

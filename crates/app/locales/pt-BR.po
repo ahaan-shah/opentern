@@ -512,9 +512,6 @@ msgstr "Almaty"
 msgid "Alpaca has no {0} bars"
 msgstr "Alpaca não tem barras de {0}"
 
-msgid "Alpaca · US stocks"
-msgstr ""
-
 msgid "Also change the charts already open, in every workspace"
 msgstr "Mudar também os gráficos já abertos, em cada espaço"
 
@@ -940,9 +937,6 @@ msgstr "Berlim"
 
 msgid "Best: {0}  →  {1} ({2}), {3} trades"
 msgstr "Melhor: {0}  →  {1} ({2}), {3} operações"
-
-msgid "Beta"
-msgstr "Beta"
 
 msgid "Bids"
 msgstr "Compras"
@@ -3229,9 +3223,6 @@ msgstr "Instalar {0}"
 msgid "Installing {0}"
 msgstr "Instalando {0}"
 
-msgid "Interactive Brokers"
-msgstr ""
-
 msgid "Interval"
 msgstr "Intervalo"
 
@@ -4576,9 +4567,6 @@ msgstr "Não instalado"
 msgid "Not set up"
 msgstr "Não configurado"
 
-msgid "Not yet tried with a real account. Compare its prices with another source before relying on them."
-msgstr "Ainda não testado com uma conta real. Compare os preços com outra fonte antes de confiar."
-
 msgid "Nothing coming up"
 msgstr "Nada por vir"
 
@@ -4646,9 +4634,6 @@ msgstr "OANDA não tem barras de {0}"
 #, message
 msgid "OANDA refused the token. Check it in Settings → Data providers."
 msgstr "A OANDA recusou o token. Confira em Configurações → Provedores de dados."
-
-msgid "OANDA · forex and CFDs"
-msgstr "OANDA · forex e CFDs"
 
 #, message
 msgid "OKX has no {0} bars"
@@ -7431,6 +7416,9 @@ msgstr ""
 msgid "US Markets"
 msgstr "Mercados dos EUA"
 
+msgid "US and Indian stocks"
+msgstr "Ações dos EUA e da Índia"
+
 msgid "US index futures"
 msgstr "Futuros de índices dos EUA"
 
@@ -7562,9 +7550,6 @@ msgstr "Upstox não tem barras de {0}"
 
 msgid "Upstox refused the token. It lasts until the next morning: paste a new one."
 msgstr "A Upstox recusou o token. Ele vale até a manhã seguinte: cole um novo."
-
-msgid "Upstox · NSE and BSE"
-msgstr "Upstox · NSE e BSE"
 
 #, message
 msgid "Upstox: couldn't read the instrument list."

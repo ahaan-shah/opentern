@@ -512,9 +512,6 @@ msgstr ""
 msgid "Alpaca has no {0} bars"
 msgstr ""
 
-msgid "Alpaca · US stocks"
-msgstr ""
-
 msgid "Also change the charts already open, in every workspace"
 msgstr ""
 
@@ -939,9 +936,6 @@ msgid "Berlin"
 msgstr ""
 
 msgid "Best: {0}  →  {1} ({2}), {3} trades"
-msgstr ""
-
-msgid "Beta"
 msgstr ""
 
 msgid "Bids"
@@ -3229,9 +3223,6 @@ msgstr ""
 msgid "Installing {0}"
 msgstr ""
 
-msgid "Interactive Brokers"
-msgstr ""
-
 msgid "Interval"
 msgstr ""
 
@@ -4576,9 +4567,6 @@ msgstr ""
 msgid "Not set up"
 msgstr ""
 
-msgid "Not yet tried with a real account. Compare its prices with another source before relying on them."
-msgstr ""
-
 msgid "Nothing coming up"
 msgstr ""
 
@@ -4645,9 +4633,6 @@ msgstr ""
 
 #, message
 msgid "OANDA refused the token. Check it in Settings → Data providers."
-msgstr ""
-
-msgid "OANDA · forex and CFDs"
 msgstr ""
 
 #, message
@@ -7431,6 +7416,9 @@ msgstr ""
 msgid "US Markets"
 msgstr ""
 
+msgid "US and Indian stocks"
+msgstr ""
+
 msgid "US index futures"
 msgstr ""
 
@@ -7561,9 +7549,6 @@ msgid "Upstox has no {0} bars"
 msgstr ""
 
 msgid "Upstox refused the token. It lasts until the next morning: paste a new one."
-msgstr ""
-
-msgid "Upstox · NSE and BSE"
 msgstr ""
 
 #, message

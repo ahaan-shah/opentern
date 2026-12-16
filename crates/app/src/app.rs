@@ -1121,7 +1121,7 @@ impl App {
             "whatsnew" => Some(Modal::WhatsNew(Box::new(crate::whatsnew::Card::current()))),
             "chart-settings" => Some(Modal::ChartSettings(crate::dialogs::ChartSettings::new(self))),
             "providers" => {
-                self.open_providers();
+                self.open_settings(crate::settings::Cat::Providers);
                 return;
             }
             "alert" => {

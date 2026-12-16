@@ -512,9 +512,6 @@ msgstr "Алматы"
 msgid "Alpaca has no {0} bars"
 msgstr "У Alpaca нет баров {0}"
 
-msgid "Alpaca · US stocks"
-msgstr ""
-
 msgid "Also change the charts already open, in every workspace"
 msgstr "Изменить и уже открытые графики, во всех рабочих областях"
 
@@ -940,9 +937,6 @@ msgstr "Берлин"
 
 msgid "Best: {0}  →  {1} ({2}), {3} trades"
 msgstr "Лучший: {0}  →  {1} ({2}), сделок: {3}"
-
-msgid "Beta"
-msgstr "Бета"
 
 msgid "Bids"
 msgstr "Биды"
@@ -3229,9 +3223,6 @@ msgstr "Установить {0}"
 msgid "Installing {0}"
 msgstr "Установка {0}"
 
-msgid "Interactive Brokers"
-msgstr ""
-
 msgid "Interval"
 msgstr "Интервал"
 
@@ -4576,9 +4567,6 @@ msgstr "Не установлено"
 msgid "Not set up"
 msgstr "Не настроено"
 
-msgid "Not yet tried with a real account. Compare its prices with another source before relying on them."
-msgstr "Ещё не проверено на реальном счёте. Сверьте цены с другим источником, прежде чем полагаться на них."
-
 msgid "Nothing coming up"
 msgstr "Ничего не ожидается"
 
@@ -4646,9 +4634,6 @@ msgstr "У OANDA нет баров {0}"
 #, message
 msgid "OANDA refused the token. Check it in Settings → Data providers."
 msgstr "OANDA отклонила токен. Проверьте его в Настройки → Поставщики данных."
-
-msgid "OANDA · forex and CFDs"
-msgstr "OANDA · форекс и CFD"
 
 #, message
 msgid "OKX has no {0} bars"
@@ -7431,6 +7416,9 @@ msgstr ""
 msgid "US Markets"
 msgstr "Рынки США"
 
+msgid "US and Indian stocks"
+msgstr "Акции США и Индии"
+
 msgid "US index futures"
 msgstr "Фьючерсы на индексы США"
 
@@ -7562,9 +7550,6 @@ msgstr "У Upstox нет баров {0}"
 
 msgid "Upstox refused the token. It lasts until the next morning: paste a new one."
 msgstr "Upstox отклонил токен. Он действует до следующего утра: вставьте новый."
-
-msgid "Upstox · NSE and BSE"
-msgstr "Upstox · NSE и BSE"
 
 #, message
 msgid "Upstox: couldn't read the instrument list."

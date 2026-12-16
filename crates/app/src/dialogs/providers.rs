@@ -1,9 +1,8 @@
-//! Settings → Data providers: where each market's prices come from, and
-//! keys for the sources that need an account. Secrets go to the OS
+//! Settings → Data providers: where each market's prices come from, then
+//! each market's sources that need an account. Secrets go to the OS
 //! keychain; the rest (sources, account ids, URLs, flags) to the
 //! workspace settings. Each section says where to get its key.
 
-use super::{Done, frame};
 use crate::app::App;
 use crate::i18n::{msg, nt, tr, trf, trm};
 use crate::theme::Theme;
@@ -152,10 +151,6 @@ impl App {
         });
     }
 
-    pub(crate) fn open_providers(&mut self) {
-        self.modal = Some(super::Modal::Providers(Box::new(self.providers_form())));
-    }
-
     /// The providers form, filled from the keychain and settings.
     pub(crate) fn providers_form(&self) -> Providers {
         let v = |k: &str| self.store.value(k).unwrap_or_default();
@@ -219,51 +214,46 @@ fn note(ui: &mut Ui, t: &Theme, text: &str) {
     ui.label(egui::RichText::new(text).color(t.text3).size(11.5));
 }
 
-impl Providers {
-    pub fn show(&mut self, ui: &mut Ui, app: &mut App, t: &Theme) -> Done {
-        let mut done = Done::Keep;
-        // Room for the title, the note above the fields, an error and the
-        // buttons; the fields scroll on short windows.
-        let error = if self.error.is_empty() { 0.0 } else { 26.0 };
-        let max_h = (ui.ctx().content_rect().height() - 270.0 - error).max(200.0);
-        let close = frame(ui, t, tr("Data providers"), 480.0, |ui| {
-            note(
-                ui,
-                t,
-                tr(
-                    "Crypto (Binance, Bybit, OKX, Coinbase, Kraken) and Yahoo need nothing. Add a key to use a source \
-                 that needs an account. Keys stay in your system keychain.",
-                ),
-            );
-            egui::ScrollArea::vertical()
-                .auto_shrink([false, true])
-                .max_height(max_h)
-                .show(ui, |ui| self.fields(ui, t));
-            if !self.error.is_empty() {
-                ui.add_space(4.0);
-                ui.label(egui::RichText::new(trm(&self.error)).color(t.neg));
-            }
-            ui.add_space(10.0);
-            ui.horizontal(|ui| {
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if crate::widgets::primary(ui, tr("Save")).clicked() {
-                        match self.save(app) {
-                            Ok(()) => done = Done::Close,
-                            Err(e) => self.error = e,
-                        }
-                    }
-                    if crate::widgets::secondary(ui, tr("Cancel")).clicked() {
-                        done = Done::Close;
-                    }
-                });
-            });
+/// One group of the form, on a card.
+fn card(ui: &mut Ui, t: &Theme, add: impl FnOnce(&mut Ui)) {
+    egui::Frame::new()
+        .fill(t.card)
+        .stroke(egui::Stroke::new(1.0, t.border.gamma_multiply(0.7)))
+        .corner_radius(egui::CornerRadius::same(10))
+        .inner_margin(egui::Margin {
+            left: 16,
+            right: 12,
+            top: 10,
+            bottom: 12,
+        })
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            add(ui);
         });
-        if close {
-            done = Done::Close;
-        }
-        done
-    }
+}
 
+/// A card's top: the source's name, and "Remove saved keys" at the right
+/// when `removable`. True when that was pressed.
+fn card_head(ui: &mut Ui, t: &Theme, name: &str, removable: bool) -> bool {
+    let mut pressed = false;
+    ui.horizontal(|ui| {
+        ui.set_min_height(30.0);
+        ui.label(
+            egui::RichText::new(name)
+                .font(crate::theme::semibold(13.5))
+                .color(t.text),
+        );
+        if removable {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                pressed = w::secondary(ui, tr("Remove saved keys")).clicked();
+            });
+        }
+    });
+    ui.add_space(2.0);
+    pressed
+}
+
+impl Providers {
     /// Starts a due key check on its own thread (reading the keychain
     /// there too); the form shows what it finds.
     fn start_check(&mut self, ctx: &egui::Context) {
@@ -433,7 +423,8 @@ impl Providers {
         }
     }
 
-    /// A market's row: its source and Test, then what the test found.
+    /// A market's row: its source, Test, and beside it what the test found
+    /// (or what the picked source still needs).
     fn source_row(&mut self, ui: &mut Ui, t: &Theme, lw: f32, m: Market) {
         let i = market_index(m);
         if let Probe::Running(rx) = &self.probes[i] {
@@ -450,6 +441,14 @@ impl Providers {
                 Source::Auto => auto.clone(),
                 s => s.name().to_string(),
             }
+        };
+        let shown = match &self.probes[i] {
+            Probe::Done(Ok(())) => Some((tr("Prices received.").to_string(), t.pos)),
+            Probe::Done(Err(e)) => Some((trm(e).to_string(), t.neg)),
+            _ if self.sources[i] != Source::Auto && !self.ready(self.sources[i]) => {
+                Some((tr(Self::needs(self.sources[i])).to_string(), t.text3))
+            }
+            _ => None,
         };
         let mut pick = self.sources[i];
         let mut test = false;
@@ -470,35 +469,40 @@ impl Providers {
                     m.sample().split(':').nth(1).unwrap_or_default()
                 ))
                 .clicked();
+            if let Some((text, color)) = shown {
+                // A service's error can be long: it wraps in what's left.
+                ui.add_space(8.0);
+                ui.add(egui::Label::new(egui::RichText::new(text).color(color).size(11.5)).wrap());
+            }
         });
         self.sources[i] = pick;
         if test {
             self.probes[i] = self.test(m, ui.ctx().clone());
         }
-        let shown = match &self.probes[i] {
-            Probe::Done(Ok(())) => Some((tr("Prices received.").to_string(), t.pos)),
-            Probe::Done(Err(e)) => Some((trm(e).to_string(), t.neg)),
-            _ if self.sources[i] != Source::Auto && !self.ready(self.sources[i]) => {
-                Some((tr(Self::needs(self.sources[i])).to_string(), t.text3))
-            }
-            _ => None,
-        };
-        if let Some((text, color)) = shown {
-            // A service's error can be long: it wraps beside the labels.
-            ui.horizontal_top(|ui| {
-                ui.add_space(lw);
-                ui.add(egui::Label::new(egui::RichText::new(text).color(color).size(11.5)).wrap());
-            });
-        }
     }
 
-    /// "Remove saved keys" under a keyed source's fields, or, once
-    /// pressed, the note that Save removes them and Undo.
-    fn removal(&mut self, ui: &mut Ui, t: &Theme, lw: f32, src: Source, saved: bool) {
+    /// A keyed source's card: its name (and "Remove saved keys" when it
+    /// has some), then its fields; once Remove is pressed, the note that
+    /// Save removes the keys, and Undo.
+    fn keyed_card(&mut self, ui: &mut Ui, t: &Theme, src: Source, saved: bool, body: impl FnOnce(&mut Self, &mut Ui)) {
         let Some(i) = keyed_index(src) else { return };
-        if self.forget[i] {
+        card(ui, t, |ui| {
+            let remove = card_head(ui, t, src.name(), saved && !self.forget[i]);
+            if remove {
+                self.forget[i] = true;
+                for m in Market::ALL {
+                    let k = market_index(m);
+                    if self.sources[k] == src {
+                        self.restore.push((m, src));
+                        self.sources[k] = Source::Auto;
+                    }
+                }
+            }
+            if !self.forget[i] {
+                body(self, ui);
+                return;
+            }
             ui.horizontal_wrapped(|ui| {
-                ui.add_space(lw);
                 note(ui, t, &trf!("Save removes the {} keys from this computer.", src.name()));
                 if w::secondary(ui, tr("Undo")).clicked() {
                     self.forget[i] = false;
@@ -515,82 +519,49 @@ impl Providers {
                     });
                 }
             });
-        } else if saved {
-            super::form_row_w(ui, t, lw, "", |ui| {
-                if w::secondary(ui, tr("Remove saved keys")).clicked() {
-                    self.forget[i] = true;
-                    for m in Market::ALL {
-                        let k = market_index(m);
-                        if self.sources[k] == src {
-                            self.restore.push((m, src));
-                            self.sources[k] = Source::Auto;
-                        }
-                    }
-                }
-            });
-        }
+        });
     }
 
-    /// The form's sections (shared by the dialog and the Settings page).
+    /// The form: where each market's prices come from, then each market's
+    /// sources that need an account (IBKR, for both stock markets, last).
     fn fields(&mut self, ui: &mut Ui, t: &Theme) {
         self.start_check(ui.ctx());
         let before = self.snapshot();
         // Labels take less room when the form is narrow (Settings beside
         // the widget panel in a small window).
-        let lw = (ui.available_width() * 0.36).clamp(110.0, 170.0);
+        let lw = (ui.available_width() * 0.3).clamp(110.0, 160.0);
         let form_row = |ui: &mut Ui, t: &Theme, label: &str, control: &mut dyn FnMut(&mut Ui)| {
             super::form_row_w(ui, t, lw, label, |ui| control(ui))
         };
-        super::section_beta(ui, t, tr("Sources"));
-        for m in Market::ALL {
-            self.source_row(ui, t, lw, m);
-        }
-        super::section_beta(ui, t, tr("Alpaca · US stocks"));
-        if !self.forget[0] {
+        super::section(ui, t, tr("Sources"));
+        card(ui, t, |ui| {
+            for m in Market::ALL {
+                self.source_row(ui, t, lw, m);
+            }
+        });
+        super::section(ui, t, tr("US stocks"));
+        let saved = self.have[0] || self.have[1];
+        self.keyed_card(ui, t, Source::Alpaca, saved, |me, ui| {
             note(
                 ui,
                 t,
                 tr("Free real-time prices (IEX). Keys: app.alpaca.markets → API keys."),
             );
             form_row(ui, t, tr("Key ID"), &mut |ui| {
-                secret_field(ui, &mut self.alpaca_key, self.have[0], "PK…");
+                secret_field(ui, &mut me.alpaca_key, me.have[0], "PK…");
             });
             form_row(ui, t, tr("Secret key"), &mut |ui| {
-                secret_field(ui, &mut self.alpaca_secret, self.have[1], "");
+                secret_field(ui, &mut me.alpaca_secret, me.have[1], "");
             });
             form_row(ui, t, tr("Feed"), &mut |ui| {
-                crate::widgets::checkbox(ui, &mut self.alpaca_sip, tr("My plan includes SIP"))
+                crate::widgets::checkbox(ui, &mut me.alpaca_sip, tr("My plan includes SIP"))
                     .on_hover_text(tr("SIP: prices from all US exchanges, not just IEX"));
             });
-            self.problem(ui, t, Keyed::Alpaca);
-        }
-        self.removal(ui, t, lw, Source::Alpaca, self.have[0] || self.have[1]);
-        super::section_beta(ui, t, tr("OANDA · forex and CFDs"));
-        if !self.forget[1] {
-            note(
-                ui,
-                t,
-                tr("Token: OANDA → My Services → Manage API Access. Use symbols like OANDA:EURUSD."),
-            );
-            form_row(ui, t, tr("API token"), &mut |ui| {
-                secret_field(ui, &mut self.oanda_token, self.have[2], "");
-            });
-            form_row(ui, t, tr("Account ID"), &mut |ui| {
-                ui.add(
-                    crate::widgets::field(&mut self.oanda_account)
-                        .hint_text("101-…")
-                        .desired_width(ui.available_width().min(260.0)),
-                );
-            });
-            form_row(ui, t, tr("Account"), &mut |ui| {
-                crate::widgets::radio(ui, &mut self.oanda_live, false, tr("Practice"));
-                crate::widgets::radio(ui, &mut self.oanda_live, true, tr("Live"));
-            });
-            self.problem(ui, t, Keyed::Oanda);
-        }
-        self.removal(ui, t, lw, Source::Oanda, self.have[2]);
-        super::section_beta(ui, t, tr("Upstox · NSE and BSE"));
-        if !self.forget[2] {
+            me.problem(ui, t, Keyed::Alpaca);
+        });
+        super::section(ui, t, tr("Indian stocks"));
+        let saved = self.have[3];
+        self.keyed_card(ui, t, Source::Upstox, saved, |me, ui| {
             note(
                 ui,
                 t,
@@ -600,29 +571,55 @@ impl Providers {
                 ),
             );
             form_row(ui, t, tr("Access token"), &mut |ui| {
-                secret_field(ui, &mut self.upstox_token, self.have[3], "");
+                secret_field(ui, &mut me.upstox_token, me.have[3], "");
             });
-            self.problem(ui, t, Keyed::Upstox);
-        }
-        self.removal(ui, t, lw, Source::Upstox, self.have[3]);
-        super::section_beta(ui, t, tr("Interactive Brokers"));
-        note(
-            ui,
-            t,
-            tr(
-                "Run IBKR's Client Portal gateway and log in; then use symbols like IBKR:AAPL. Needs IBKR \
-                 market-data subscriptions.",
-            ),
-        );
-        form_row(ui, t, tr("Use the gateway"), &mut |ui| {
-            crate::widgets::checkbox(ui, &mut self.ibkr_on, "");
+            me.problem(ui, t, Keyed::Upstox);
         });
-        if self.ibkr_on {
-            form_row(ui, t, tr("Gateway URL"), &mut |ui| {
-                ui.add(crate::widgets::field(&mut self.ibkr_url).desired_width(ui.available_width().min(260.0)));
+        super::section(ui, t, tr("Forex"));
+        let saved = self.have[2];
+        self.keyed_card(ui, t, Source::Oanda, saved, |me, ui| {
+            note(
+                ui,
+                t,
+                tr("Token: OANDA → My Services → Manage API Access. Use symbols like OANDA:EURUSD."),
+            );
+            form_row(ui, t, tr("API token"), &mut |ui| {
+                secret_field(ui, &mut me.oanda_token, me.have[2], "");
             });
-            self.problem(ui, t, Keyed::Ibkr);
-        }
+            form_row(ui, t, tr("Account ID"), &mut |ui| {
+                ui.add(
+                    crate::widgets::field(&mut me.oanda_account)
+                        .hint_text("101-…")
+                        .desired_width(ui.available_width().min(260.0)),
+                );
+            });
+            form_row(ui, t, tr("Account"), &mut |ui| {
+                crate::widgets::radio(ui, &mut me.oanda_live, false, tr("Practice"));
+                crate::widgets::radio(ui, &mut me.oanda_live, true, tr("Live"));
+            });
+            me.problem(ui, t, Keyed::Oanda);
+        });
+        super::section(ui, t, tr("US and Indian stocks"));
+        card(ui, t, |ui| {
+            card_head(ui, t, "Interactive Brokers", false);
+            note(
+                ui,
+                t,
+                tr(
+                    "Run IBKR's Client Portal gateway and log in; then use symbols like IBKR:AAPL. Needs IBKR \
+                     market-data subscriptions.",
+                ),
+            );
+            form_row(ui, t, tr("Use the gateway"), &mut |ui| {
+                crate::widgets::checkbox(ui, &mut self.ibkr_on, "");
+            });
+            if self.ibkr_on {
+                form_row(ui, t, tr("Gateway URL"), &mut |ui| {
+                    ui.add(crate::widgets::field(&mut self.ibkr_url).desired_width(ui.available_width().min(260.0)));
+                });
+                self.problem(ui, t, Keyed::Ibkr);
+            }
+        });
         let after = self.snapshot();
         if after != before {
             self.saved = false;
@@ -866,6 +863,34 @@ mod tests {
         assert_eq!(form.have, [false, false, true, true]);
         assert!(!form.alpaca_sip && form.forget == [false; 3]);
         assert_eq!(form.sources[market_index(Market::Us)], Source::Yahoo);
+    }
+
+    /// What a picked source still needs shows beside its Test, on the
+    /// same line.
+    #[test]
+    fn the_hint_sits_beside_test() {
+        let mut d = crate::drive::Driver::new("source-hint");
+        let mut form = d.app.providers_form();
+        pick(&mut form, Market::Us, Source::Alpaca);
+        let mut page = crate::settings::SettingsPage::new(crate::settings::Cat::Providers);
+        page.providers = Some(form);
+        d.app.settings = Some(page);
+        d.frame(vec![]);
+        d.frame(vec![]);
+        // US stocks is the first row: its Test is the topmost.
+        let test = d
+            .text_rects("Test")
+            .into_iter()
+            .min_by(|a, b| a.top().total_cmp(&b.top()))
+            .expect("Test");
+        let hint = d
+            .text_rect("Enter the Alpaca key ID and secret key.")
+            .expect("the hint");
+        assert!(hint.left() > test.right(), "{hint:?} right of {test:?}");
+        assert!(
+            (hint.center().y - test.center().y).abs() < 4.0,
+            "{hint:?} beside {test:?}"
+        );
     }
 
     /// Remove sends a market using that source back to Auto; Undo puts it
