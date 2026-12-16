@@ -18,6 +18,7 @@ pub enum Cat {
     Chart,
     Drawings,
     Providers,
+    Agents,
     Shortcuts,
     Notifications,
     Transfer,
@@ -25,11 +26,12 @@ pub enum Cat {
 }
 
 impl Cat {
-    pub const ALL: [Cat; 8] = [
+    pub const ALL: [Cat; 9] = [
         Cat::General,
         Cat::Chart,
         Cat::Drawings,
         Cat::Providers,
+        Cat::Agents,
         Cat::Shortcuts,
         Cat::Notifications,
         Cat::Transfer,
@@ -42,6 +44,7 @@ impl Cat {
             Cat::Chart => nt!("Chart"),
             Cat::Drawings => nt!("Drawings"),
             Cat::Providers => nt!("Data providers"),
+            Cat::Agents => nt!("Agents"),
             Cat::Shortcuts => nt!("Keyboard shortcuts"),
             Cat::Notifications => nt!("Notifications"),
             Cat::Transfer => nt!("Export and import"),
@@ -55,6 +58,7 @@ impl Cat {
             Cat::Chart => ph::CHART_LINE,
             Cat::Drawings => ph::PENCIL_SIMPLE_LINE,
             Cat::Providers => ph::DATABASE,
+            Cat::Agents => ph::SPARKLE,
             Cat::Shortcuts => ph::KEYBOARD,
             Cat::Notifications => ph::BELL_SIMPLE,
             Cat::Transfer => ph::ARROWS_LEFT_RIGHT,
@@ -376,6 +380,7 @@ impl App {
                     .get_or_insert_with(|| self.providers_form())
                     .page(ui, self, t),
                 Cat::Drawings => self.drawings_page(ui, t),
+                Cat::Agents => self.agents_page(ui, t),
                 Cat::Shortcuts => self.shortcuts_page(ui, t, &mut page.recording),
                 Cat::Notifications => {
                     let mut n = page

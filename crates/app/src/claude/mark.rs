@@ -23,6 +23,34 @@ pub const CLAUDE: Color32 = Color32::from_rgb(0xD9, 0x77, 0x57);
 const SVG: &str = include_str!("../../assets/claude.svg");
 const AGY_SVG: &str = include_str!("../../assets/antigravity.svg");
 const PX: u32 = 128;
+const WORDMARK_LIGHT: &str = include_str!("../../assets/opencode-wordmark-light.svg");
+const WORDMARK_DARK: &str = include_str!("../../assets/opencode-wordmark-dark.svg");
+/// OpenCode's wordmark: width over height (641 × 115).
+pub const WORDMARK_ASPECT: f32 = 641.0 / 115.0;
+
+/// OpenCode's wordmark (opencode.ai/brand, unaltered), for a dark or a
+/// light background, rendered once at 128 pixels tall.
+pub fn wordmark(ctx: &egui::Context, dark: bool) -> Option<TextureHandle> {
+    let (name, svg) = if dark {
+        ("opencode-wordmark-dark", WORDMARK_DARK)
+    } else {
+        ("opencode-wordmark-light", WORDMARK_LIGHT)
+    };
+    let id = egui::Id::new(name);
+    if let Some(t) = ctx.data(|d| d.get_temp::<TextureHandle>(id)) {
+        return Some(t);
+    }
+    let tree = usvg::Tree::from_str(svg, &usvg::Options::default()).ok()?;
+    let h = PX;
+    let w = (PX as f32 * WORDMARK_ASPECT).round() as u32;
+    let mut pm = tiny_skia::Pixmap::new(w, h)?;
+    let k = h as f32 / tree.size().height();
+    resvg::render(&tree, tiny_skia::Transform::from_scale(k, k), &mut pm.as_mut());
+    let img = egui::ColorImage::from_rgba_premultiplied([w as usize, h as usize], pm.data());
+    let tex = ctx.load_texture(name, img, egui::TextureOptions::LINEAR);
+    ctx.data_mut(|d| d.insert_temp(id, tex.clone()));
+    Some(tex)
+}
 
 /// A logo drawn from an SVG.
 #[derive(Clone, Copy, PartialEq, Eq)]

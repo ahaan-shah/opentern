@@ -325,6 +325,9 @@ msgstr "Aktivt"
 msgid "Add a strategy to the chart first. A strategy is a script that starts with strategy(…)."
 msgstr "Lägg först till en strategi i diagrammet. En strategi är ett skript som börjar med strategy(…)."
 
+msgid "Add agent"
+msgstr "Lägg till agent"
+
 msgid "Add alert at {0}"
 msgstr "Lägg till larm vid {0}"
 
@@ -419,6 +422,9 @@ msgstr "Agent"
 
 msgid "Agent panel"
 msgstr "Agentpanel"
+
+msgid "Agents"
+msgstr "Agenter"
 
 msgid "Alarm"
 msgstr "Larm"
@@ -3190,6 +3196,9 @@ msgstr "Indata delar rad, visar hjälp och blir gråa tills en annan slår på d
 msgid "Inside"
 msgstr "Inuti"
 
+msgid "Install"
+msgstr "Installera"
+
 msgid "Install {0}"
 msgstr "Installera {0}"
 
@@ -3577,6 +3586,9 @@ msgstr "Laddar…"
 
 msgid "Local"
 msgstr "Lokal"
+
+msgid "Location"
+msgstr "Plats"
 
 msgid "Lock"
 msgstr "Lås"
@@ -4358,6 +4370,9 @@ msgstr "Nio språk utöver engelska. Appen följer systemets språk; välj ett a
 msgid "Nine more drawing tools"
 msgstr "Nio nya ritverktyg"
 
+msgid "No agents yet"
+msgstr "Inga agenter än"
+
 msgid "No alerts yet"
 msgstr "Inga larm än"
 
@@ -4759,6 +4774,12 @@ msgstr "Öppna {0} i redigeraren"
 
 msgid "Open, high, low and close values"
 msgstr "Öppnings-, högsta, lägsta och stängningsvärden"
+
+msgid "OpenCode asks before it edits files, runs commands or fetches pages."
+msgstr "OpenCode frågar innan det redigerar filer, kör kommandon eller hämtar sidor."
+
+msgid "OpenCode follows its own permission settings: by default it works without asking."
+msgstr "OpenCode följer sina egna behörighetsinställningar: som standard arbetar det utan att fråga."
 
 msgid "Opened Order flow"
 msgstr "Öppnade orderflöde"
@@ -6336,6 +6357,9 @@ msgstr "Sida"
 msgid "Sigma"
 msgstr "Sigma"
 
+msgid "Sign in"
+msgstr "Logga in"
+
 msgid "Sign in to {0}"
 msgstr "Logga in på {0}"
 
@@ -6359,6 +6383,12 @@ msgstr "Signaletiketter"
 
 msgid "Signal line"
 msgstr "Signallinje"
+
+msgid "Signed in"
+msgstr "Inloggad"
+
+msgid "Signed out"
+msgstr "Utloggad"
 
 msgid "Singapore"
 msgstr ""
@@ -6777,6 +6807,9 @@ msgstr "Ta en ögonblicksbild (Alt+S)"
 
 msgid "Take profit"
 msgstr "Ta hem vinst"
+
+msgid "Takes it out of Opentern. Its chats stay."
+msgstr "Tar bort den från Opentern. Dess chattar finns kvar."
 
 msgid "Tallinn"
 msgstr "Tallinn"
@@ -7580,6 +7613,9 @@ msgstr "Värden"
 msgid "Vancouver"
 msgstr "Vancouver"
 
+msgid "Version"
+msgstr "Version"
+
 msgid "Vert grid lines"
 msgstr "Vert. rutnät"
 
@@ -8206,6 +8242,9 @@ msgstr "{0} har inga värden att prova."
 #, message
 msgid "{0} has unsaved changes: close again to discard them."
 msgstr "{0} har osparade ändringar: stäng igen för att kasta dem."
+
+msgid "{0} isn't added"
+msgstr "{0} är inte tillagd"
 
 msgid "{0} isn't installed"
 msgstr "{0} är inte installerat"

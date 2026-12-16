@@ -696,9 +696,22 @@ impl App {
                 let a = match m {
                     "codex" => crate::claude::Agent::Codex,
                     "antigravity" | "agy" => crate::claude::Agent::Antigravity,
+                    "opencode" => crate::claude::Agent::OpenCode,
                     _ => crate::claude::Agent::Claude,
                 };
+                self.claude_load();
+                if !self.claude.added.contains(&a) {
+                    self.claude.added.push(a);
+                }
                 self.claude_switch(a, None, 0.0);
+            } else if part == "agents" {
+                // Every agent added (Settings → Agents, the panel's picker).
+                self.claude_load();
+                self.claude.added = crate::claude::Agent::ALL.to_vec();
+            } else if part == "claude-ask" {
+                // New chats start in Ask first.
+                self.claude_load();
+                self.claude.mode = crate::claude::process::Mode::Manual;
             } else if let Some(m) = part.strip_prefix("claude-model:") {
                 self.claude_load();
                 self.claude.model = crate::claude::model_id(m);
@@ -1066,6 +1079,10 @@ impl App {
                 &w["search:".len()..].to_uppercase(),
             ))),
             "python-notice" => Some(Modal::PythonNotice),
+            "add-agent" => {
+                self.open_agent_setup(None);
+                return;
+            }
             // A strategy's Properties (put one on with `script:<file>` first).
             "strategy-props" => {
                 if let Some(uid) = self.scripts.iter().find_map(|r| r.uid) {

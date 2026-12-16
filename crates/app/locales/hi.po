@@ -325,6 +325,9 @@ msgstr "सक्रिय"
 msgid "Add a strategy to the chart first. A strategy is a script that starts with strategy(…)."
 msgstr "पहले चार्ट पर स्ट्रैटेजी जोड़ें। स्ट्रैटेजी वह स्क्रिप्ट है जो strategy(…) से शुरू होती है।"
 
+msgid "Add agent"
+msgstr "एजेंट जोड़ें"
+
 msgid "Add alert at {0}"
 msgstr "{0} पर अलर्ट जोड़ें"
 
@@ -419,6 +422,9 @@ msgstr "एजेंट"
 
 msgid "Agent panel"
 msgstr "एजेंट पैनल"
+
+msgid "Agents"
+msgstr "एजेंट"
 
 msgid "Alarm"
 msgstr "अलार्म"
@@ -3190,6 +3196,9 @@ msgstr "इनपुट एक पंक्ति साझा करते ह�
 msgid "Inside"
 msgstr "अंदर"
 
+msgid "Install"
+msgstr "इंस्टॉल करें"
+
 msgid "Install {0}"
 msgstr "{0} इंस्टॉल करें"
 
@@ -3577,6 +3586,9 @@ msgstr "लोड हो रहा है…"
 
 msgid "Local"
 msgstr "स्थानीय"
+
+msgid "Location"
+msgstr "स्थान"
 
 msgid "Lock"
 msgstr "लॉक करें"
@@ -4358,6 +4370,9 @@ msgstr "अंग्रेज़ी के अलावा नौ भाषा�
 msgid "Nine more drawing tools"
 msgstr "नौ और ड्रॉइंग टूल"
 
+msgid "No agents yet"
+msgstr "अभी कोई एजेंट नहीं"
+
 msgid "No alerts yet"
 msgstr "अभी कोई अलर्ट नहीं"
 
@@ -4759,6 +4774,12 @@ msgstr "{0} एडिटर में खोलें"
 
 msgid "Open, high, low and close values"
 msgstr "खुला, उच्च, निम्न और बंद मान"
+
+msgid "OpenCode asks before it edits files, runs commands or fetches pages."
+msgstr "OpenCode फ़ाइलें बदलने, कमांड चलाने या पेज लाने से पहले पूछता है।"
+
+msgid "OpenCode follows its own permission settings: by default it works without asking."
+msgstr "OpenCode अपनी अनुमति सेटिंग मानता है: डिफ़ॉल्ट रूप से यह बिना पूछे काम करता है।"
 
 msgid "Opened Order flow"
 msgstr "ऑर्डर फ़्लो खोला"
@@ -6336,6 +6357,9 @@ msgstr "पक्ष"
 msgid "Sigma"
 msgstr "सिग्मा"
 
+msgid "Sign in"
+msgstr "साइन इन"
+
 msgid "Sign in to {0}"
 msgstr "{0} में साइन इन करें"
 
@@ -6359,6 +6383,12 @@ msgstr "सिग्नल लेबल"
 
 msgid "Signal line"
 msgstr "सिग्नल लाइन"
+
+msgid "Signed in"
+msgstr "साइन इन है"
+
+msgid "Signed out"
+msgstr "साइन आउट है"
 
 msgid "Singapore"
 msgstr "सिंगापुर"
@@ -6777,6 +6807,9 @@ msgstr "स्नैपशॉट लें (Alt+S)"
 
 msgid "Take profit"
 msgstr "टेक प्रॉफ़िट"
+
+msgid "Takes it out of Opentern. Its chats stay."
+msgstr "इसे Opentern से हटाता है। इसकी चैट बनी रहती हैं।"
 
 msgid "Tallinn"
 msgstr "तालिन"
@@ -7580,6 +7613,9 @@ msgstr "मान"
 msgid "Vancouver"
 msgstr "वैंकूवर"
 
+msgid "Version"
+msgstr "संस्करण"
+
 msgid "Vert grid lines"
 msgstr "लंबवत ग्रिड"
 
@@ -8206,6 +8242,9 @@ msgstr "{0} में आज़माने के लिए मान नही
 #, message
 msgid "{0} has unsaved changes: close again to discard them."
 msgstr "{0} में बिना सहेजे बदलाव हैं: छोड़ने के लिए फिर बंद करें।"
+
+msgid "{0} isn't added"
+msgstr "{0} जोड़ा नहीं गया है"
 
 msgid "{0} isn't installed"
 msgstr "{0} इंस्टॉल नहीं है"

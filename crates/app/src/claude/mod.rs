@@ -9,6 +9,7 @@
 pub mod accounts;
 pub mod acp;
 pub mod agent;
+pub mod agy;
 pub mod attach;
 pub mod auth;
 pub mod codex;
@@ -20,6 +21,7 @@ pub mod markets;
 pub mod more;
 pub mod process;
 pub mod proxy;
+pub mod setup;
 pub mod style;
 pub mod tools;
 
@@ -187,6 +189,10 @@ struct Saved {
     /// The agent picked on the panel (none yet: the picker shows).
     #[serde(default)]
     agent: Option<Agent>,
+    /// The agents added in Settings → Agents (`None`: saved before there
+    /// was such a list; see `claude_load`).
+    #[serde(default)]
+    added: Option<Vec<Agent>>,
     #[serde(default)]
     codex_model: String,
     #[serde(default)]
@@ -204,6 +210,12 @@ struct Saved {
     /// Antigravity's models as its last session listed them.
     #[serde(default)]
     agy_models: Vec<(String, String)>,
+    /// OpenCode's model for new chats, and its models as its last session
+    /// listed them.
+    #[serde(default)]
+    opencode_model: String,
+    #[serde(default)]
+    opencode_models: Vec<(String, String)>,
     /// Each agent's open chat, for switching back.
     #[serde(default)]
     last: Vec<(Agent, u64)>,
@@ -230,6 +242,15 @@ pub struct Anim {
 /// How long the move into an agent's panel takes.
 const ANIM: f32 = 0.6;
 
+/// An agent's CLI: not found, being asked, signed in, or signed out (with
+/// the command that signs in).
+pub enum Status {
+    Missing,
+    Checking,
+    In,
+    Out(String),
+}
+
 /// What the panel shows: a chat, or the list of chats.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum View {
@@ -242,6 +263,11 @@ pub enum View {
 pub struct Claude {
     /// The agent the panel shows; `None` until one is picked.
     pub agent: Option<Agent>,
+    /// The agents set up in Settings → Agents, in the order they were
+    /// added: the only ones the panel lists.
+    pub added: Vec<Agent>,
+    /// Their CLIs' versions (Settings → Agents).
+    versions: HashMap<Agent, setup::Version>,
     pub anim: Option<Anim>,
     /// The picker's cards, last frame (the move starts from them).
     cards: Vec<(Agent, egui::Rect, egui::Rect)>,
@@ -265,7 +291,11 @@ pub struct Claude {
     pub agy_model: String,
     pub agy_models: Vec<(String, String)>,
     agy_cli: Option<Option<PathBuf>>,
-    /// Antigravity's quota (`acp::usage`, asked when the usage card opens),
+    /// The same for OpenCode (its models come with each session too).
+    pub opencode_model: String,
+    pub opencode_models: Vec<(String, String)>,
+    opencode_cli: Option<Option<PathBuf>>,
+    /// Antigravity's quota (`agy::usage`, asked when the usage card opens),
     /// the answer on its way, and why the last ask failed.
     pub agy_limits: Vec<Window>,
     agy_usage_rx: Option<crossbeam_channel::Receiver<Result<Vec<Window>, String>>>,
@@ -465,6 +495,16 @@ impl Claude {
             Agent::Claude => &self.model,
             Agent::Codex => &self.codex_model,
             Agent::Antigravity => &self.agy_model,
+            Agent::OpenCode => &self.opencode_model,
+        }
+    }
+
+    fn model_mut(&mut self, a: Agent) -> &mut String {
+        match a {
+            Agent::Claude => &mut self.model,
+            Agent::Codex => &mut self.codex_model,
+            Agent::Antigravity => &mut self.agy_model,
+            Agent::OpenCode => &mut self.opencode_model,
         }
     }
 
@@ -474,6 +514,8 @@ impl Claude {
             Agent::Codex => &self.codex_limits,
             // Not over ACP: `agy usage`, when the card opens.
             Agent::Antigravity => &self.agy_limits,
+            // OpenCode reports no plan limits.
+            Agent::OpenCode => &[],
         }
     }
 
@@ -492,8 +534,8 @@ impl Claude {
                 .find(|(k, _)| k == id)
                 .map(|(_, n)| n.clone())
                 .unwrap_or_else(|| codex_name(id)),
-            Agent::Antigravity => self
-                .agy_models
+            Agent::Antigravity | Agent::OpenCode => self
+                .acp_models(a)
                 .iter()
                 .find(|(k, _)| k == id)
                 .map(|(_, n)| n.clone())
@@ -501,24 +543,36 @@ impl Claude {
         }
     }
 
-    /// The models agy's latest session offered. A pick that's gone goes
-    /// back to agy's own default.
-    fn set_agy_models(&mut self, list: Vec<effort::Model>) {
+    /// The models an ACP agent's (agy's, OpenCode's) last session offered.
+    fn acp_models(&self, a: Agent) -> &[(String, String)] {
+        match a {
+            Agent::OpenCode => &self.opencode_models,
+            _ => &self.agy_models,
+        }
+    }
+
+    /// The models an ACP agent's latest session offered. A pick that's
+    /// gone goes back to the agent's own default.
+    fn set_acp_models(&mut self, a: Agent, list: Vec<effort::Model>) {
         if list.is_empty() {
             return;
         }
         let list = self.learn(list);
         let gone = |m: &str| !m.is_empty() && !list.iter().any(|(k, _)| k == m);
-        if gone(&self.agy_model) {
-            self.agy_model.clear();
+        let (pick, models) = match a {
+            Agent::OpenCode => (&mut self.opencode_model, &mut self.opencode_models),
+            _ => (&mut self.agy_model, &mut self.agy_models),
+        };
+        if gone(pick) {
+            pick.clear();
         }
-        for c in self.chats.iter_mut().filter(|c| c.agent == Agent::Antigravity) {
+        if *models != list {
+            *models = list.clone();
+        }
+        for c in self.chats.iter_mut().filter(|c| c.agent == a) {
             if gone(&c.model) {
                 c.model.clear();
             }
-        }
-        if self.agy_models != list {
-            self.agy_models = list;
         }
         self.dirty = true;
     }
@@ -587,7 +641,7 @@ impl Claude {
         match (self.levels.get(&id), a) {
             (Some(l), _) => l.clone(),
             (None, Agent::Claude) => effort::claude_levels(),
-            (None, Agent::Codex | Agent::Antigravity) => effort::Levels::default(),
+            (None, Agent::Codex | Agent::Antigravity | Agent::OpenCode) => effort::Levels::default(),
         }
     }
 
@@ -617,7 +671,7 @@ impl Claude {
             Agent::Claude => !self.claude_models_asked,
             Agent::Codex => !self.codex_models_fresh && self.models_rx.is_none() && !self.models_asked,
             // They come with each session.
-            Agent::Antigravity => false,
+            Agent::Antigravity | Agent::OpenCode => false,
         }
     }
 
@@ -630,7 +684,7 @@ impl Claude {
             .cloned()
             .or_else(|| match a {
                 Agent::Codex => self.codex_models.first().map(|(k, _)| k.clone()),
-                Agent::Claude | Agent::Antigravity => None,
+                Agent::Claude | Agent::Antigravity | Agent::OpenCode => None,
             })
     }
 
@@ -662,7 +716,7 @@ impl Claude {
                     .map(|(k, l)| (k.to_string(), l.to_string())),
             ),
             Agent::Codex => v.extend(self.codex_models.iter().cloned()),
-            Agent::Antigravity => v.extend(self.agy_models.iter().cloned()),
+            Agent::Antigravity | Agent::OpenCode => v.extend(self.acp_models(a).iter().cloned()),
         }
         if let Some(m) = known
             && !v.iter().any(|(k, _)| *k == m)
@@ -676,11 +730,23 @@ impl Claude {
         self.chats.iter_mut().find(|c| c.id == id)
     }
 
+    /// Looks for `a`'s CLI again next time (it may have been installed).
+    fn forget_cli(&mut self, a: Agent) {
+        match a {
+            Agent::Claude => self.cli = None,
+            Agent::Codex => self.codex_cli = None,
+            Agent::Antigravity => self.agy_cli = None,
+            Agent::OpenCode => self.opencode_cli = None,
+        }
+        self.versions.remove(&a);
+    }
+
     fn cli_for(&mut self, a: Agent) -> Option<PathBuf> {
         match a {
             Agent::Claude => self.cli.get_or_insert_with(|| a.find()).clone(),
             Agent::Codex => self.codex_cli.get_or_insert_with(|| a.find()).clone(),
             Agent::Antigravity => self.agy_cli.get_or_insert_with(|| a.find()).clone(),
+            Agent::OpenCode => self.opencode_cli.get_or_insert_with(|| a.find()).clone(),
         }
     }
 }
@@ -741,6 +807,14 @@ impl App {
         c.limits = s.limits;
         c.limits_at = s.limits_at;
         c.show_usage = s.show_usage;
+        // Before Settings → Agents, every agent showed: the ones already
+        // used (a chat, or picked) stay.
+        c.added = s.added.unwrap_or_else(|| {
+            Agent::ALL
+                .into_iter()
+                .filter(|a| s.agent == Some(*a) || c.chats.iter().any(|x| x.agent == *a))
+                .collect()
+        });
         c.agent = s.agent;
         c.codex_model = s.codex_model;
         c.codex_models = s.codex_models;
@@ -749,6 +823,8 @@ impl App {
         c.agy_model = s.agy_model;
         c.agy_limits = s.agy_limits;
         c.agy_models = s.agy_models;
+        c.opencode_model = s.opencode_model;
+        c.opencode_models = s.opencode_models;
         c.last = s.last.into_iter().collect();
         c.defaults = s.defaults.into_iter().collect();
         c.levels = s.levels.into_iter().collect();
@@ -775,6 +851,7 @@ impl App {
             show_usage: c.show_usage,
             mode_picked: c.mode_picked,
             agent: c.agent,
+            added: Some(c.added.clone()),
             codex_model: c.codex_model.clone(),
             codex_models: c.codex_models.clone(),
             claude_models: c.claude_models.clone(),
@@ -782,6 +859,8 @@ impl App {
             agy_model: c.agy_model.clone(),
             agy_limits: c.agy_limits.clone(),
             agy_models: c.agy_models.clone(),
+            opencode_model: c.opencode_model.clone(),
+            opencode_models: c.opencode_models.clone(),
             last: c.last.iter().map(|(a, id)| (*a, *id)).collect(),
             defaults: c.defaults.iter().map(|(a, m)| (*a, m.clone())).collect(),
             levels: c.levels.iter().map(|(m, l)| (m.clone(), l.clone())).collect(),
@@ -906,7 +985,7 @@ impl App {
     fn claude_system(&self, agent: Agent) -> String {
         let p = match agent {
             Agent::Claude => "mcp__opentern__",
-            Agent::Codex | Agent::Antigravity => "",
+            Agent::Codex | Agent::Antigravity | Agent::OpenCode => "",
         };
         let text = format!(
             "You're running inside Opentern, a local market analysis terminal (TradingView-style charts, Pine Script \
@@ -1033,6 +1112,12 @@ impl App {
         let Some(exe) = self.claude.cli_for(agent) else {
             return false;
         };
+        // OpenCode takes Ask first only when it starts: a chat whose mode
+        // changed starts it again (resuming its session).
+        let mode = self.claude.chat_mut(id).map(|c| c.mode).unwrap_or_default();
+        if self.claude.clients.get(&id).is_some_and(|c| c.restart_for(mode)) {
+            self.claude.clients.remove(&id);
+        }
         if !self.claude.clients.contains_key(&id) {
             if crate::app::headless() && std::env::var_os(agent.env()).is_none() {
                 return false;
@@ -1165,7 +1250,7 @@ impl App {
             match agent {
                 Agent::Claude => self.claude.limits = ws,
                 Agent::Codex => self.claude.codex_limits = ws,
-                Agent::Antigravity => {}
+                Agent::Antigravity | Agent::OpenCode => {}
             }
             self.claude.limits_at = now_ms();
             self.claude.dirty = true;
@@ -1173,7 +1258,7 @@ impl App {
         }
         if let Event::Models(list) = e {
             match agent {
-                Agent::Antigravity => self.claude.set_agy_models(list),
+                Agent::Antigravity | Agent::OpenCode => self.claude.set_acp_models(agent, list),
                 _ => self.claude.set_codex_models(list),
             }
             return;
@@ -1182,7 +1267,7 @@ impl App {
             // What it runs at when none is picked.
             let l = match agent {
                 Agent::Claude => self.claude.levels.entry(model).or_insert_with(effort::claude_levels),
-                Agent::Codex | Agent::Antigravity => self.claude.levels.entry(model).or_default(),
+                Agent::Codex | Agent::Antigravity | Agent::OpenCode => self.claude.levels.entry(model).or_default(),
             };
             l.default = Some(level);
             self.claude.dirty = true;
@@ -1258,7 +1343,7 @@ impl App {
                 chat.thinking = false;
                 chat.updated = now_ms();
                 // agy stays up when it finds it isn't signed in.
-                signed_out = error && message.starts_with(acp::SIGNED_OUT);
+                signed_out = error && message.starts_with(&acp::signed_out(agent));
                 if error {
                     chat.items.push(Item::Note {
                         text: message,
@@ -1394,6 +1479,7 @@ impl App {
             Agent::Claude => self.claude.model = model.to_string(),
             Agent::Codex => self.claude.codex_model = model.to_string(),
             Agent::Antigravity => self.claude.agy_model = model.to_string(),
+            Agent::OpenCode => self.claude.opencode_model = model.to_string(),
         }
         // An effort the new model doesn't take becomes one it does.
         let picked = self
@@ -1515,8 +1601,17 @@ impl App {
         self.claude.panel = Some(full);
         self.claude.prompt_shown = false;
         if self.claude.agent.is_none() {
-            self.claude_picker(ui, t, now);
-            return;
+            // With one agent set up, there's nothing to pick.
+            match self.claude.added[..] {
+                [only] => {
+                    self.claude_switch(only, None, now);
+                    self.claude_fresh_chat(only);
+                }
+                _ => {
+                    self.claude_picker(ui, t, now);
+                    return;
+                }
+            }
         }
         // From here on, the open agent's own colours.
         let own = self.claude.current().theme(t);
@@ -1546,7 +1641,21 @@ impl App {
         let body = crate::motion::ease_out(((p - 0.25) / 0.75).clamp(0.0, 1.0));
         ui.multiply_opacity(body);
         ui.add_space(16.0 * (1.0 - body));
-        if self.claude.cli_for(agent).is_none() {
+        if !self.claude.added.contains(&agent) {
+            // A chat with an agent taken out of Settings → Agents.
+            ui.add_space(48.0);
+            let mut add = false;
+            ui.vertical_centered(|ui| {
+                halo(ui, t, agent, 38.0);
+                ui.add_space(14.0);
+                ui.label(RichText::new(trf!("{} isn't added", agent.product())).font(theme::semibold(15.0)));
+                ui.add_space(14.0);
+                add = w::button(ui, w::Kind::Primary, true, Some(ph::PLUS), tr("Add agent")).clicked();
+            });
+            if add {
+                self.open_agent_setup(Some(agent));
+            }
+        } else if self.claude.cli_for(agent).is_none() {
             ui.add_space(48.0);
             ui.vertical_centered(|ui| {
                 halo(ui, t, agent, 38.0);
@@ -1576,11 +1685,7 @@ impl App {
                 }
                 ui.add_space(14.0);
                 if w::secondary(ui, tr("Check again")).clicked() {
-                    match agent {
-                        Agent::Claude => self.claude.cli = None,
-                        Agent::Codex => self.claude.codex_cli = None,
-                        Agent::Antigravity => self.claude.agy_cli = None,
-                    }
+                    self.claude.forget_cli(agent);
                 }
             });
         } else if self.claude_signed_in(ui, t, agent) {
@@ -1606,14 +1711,13 @@ impl App {
         }
     }
 
-    /// Whether `agent`'s CLI is signed in; otherwise shows the sign-in gate
-    /// (or a spinner while the CLI is asked) and returns false.
-    fn claude_signed_in(&mut self, ui: &mut Ui, t: &Theme, agent: Agent) -> bool {
+    /// What's known about `agent`'s sign-in, asking its CLI the first time.
+    pub(crate) fn claude_status(&mut self, agent: Agent) -> Status {
         if crate::app::headless() && std::env::var_os(agent.env()).is_none() && !self.claude.auth.contains_key(&agent) {
-            return true;
+            return Status::In;
         }
         let Some(exe) = self.claude.cli_for(agent) else {
-            return true;
+            return Status::Missing;
         };
         let ctx = self.egui_ctx.clone();
         let wake = move || ctx.request_repaint_after(crate::app::STREAM_FRAME);
@@ -1623,24 +1727,34 @@ impl App {
             .auth
             .entry(agent)
             .or_insert_with(|| auth::Auth::Checking(auth::check(agent, &exe, &cwd, wake)));
-        match state {
-            auth::Auth::In => return true,
-            auth::Auth::Checking(rx) => match rx.try_recv() {
-                Ok(true) => {
-                    *state = auth::Auth::In;
-                    return true;
-                }
+        if let auth::Auth::Checking(rx) = state {
+            match rx.try_recv() {
+                Ok(true) => *state = auth::Auth::In,
                 Ok(false) => *state = auth::Auth::Out(auth::login_command(agent, &exe)),
-                Err(_) => {
-                    ui.add_space(96.0);
-                    ui.vertical_centered(|ui| agent::spinner(ui, 26.0, agent, agent.tint(t)));
-                    ui.ctx().request_repaint();
-                    return false;
-                }
-            },
-            auth::Auth::Out(_) => {}
+                Err(_) => return Status::Checking,
+            }
         }
-        let auth::Auth::Out(command) = state else { return false };
+        match state {
+            auth::Auth::In => Status::In,
+            auth::Auth::Out(command) => Status::Out(command.clone()),
+            auth::Auth::Checking(_) => Status::Checking,
+        }
+    }
+
+    /// Whether `agent`'s CLI is signed in; otherwise shows the sign-in gate
+    /// (or a spinner while the CLI is asked) and returns false.
+    fn claude_signed_in(&mut self, ui: &mut Ui, t: &Theme, agent: Agent) -> bool {
+        let command = match self.claude_status(agent) {
+            Status::In | Status::Missing => return true,
+            Status::Checking => {
+                ui.add_space(96.0);
+                ui.vertical_centered(|ui| agent::spinner(ui, 26.0, agent, agent.tint(t)));
+                ui.ctx().request_repaint();
+                return false;
+            }
+            Status::Out(command) => command,
+        };
+        let command = &command;
         ui.add_space(48.0);
         let mut again = false;
         ui.vertical_centered(|ui| {
@@ -1685,13 +1799,19 @@ impl App {
                 }
 
                 ui.add_space(14.0);
-                ui.label(RichText::new(tr("Pick your agent")).font(theme::semibold(17.0)));
+                let title = if self.claude.added.is_empty() {
+                    tr("No agents yet")
+                } else {
+                    tr("Pick your agent")
+                };
+                ui.label(RichText::new(title).font(theme::semibold(17.0)));
             });
         });
         ui.add_space(22.0);
         let mut picked = None;
         self.claude.cards.clear();
-        for (k, a) in Agent::ALL.into_iter().enumerate() {
+        let added = self.claude.added.clone();
+        for (k, a) in added.iter().copied().enumerate() {
             let e = crate::motion::appear(&ctx, shown, 0.08 + k as f32 * 0.07, crate::motion::EMPHASIS);
             let installed = self.claude.cli_for(a).is_some();
             let (slot, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 64.0), Sense::click());
@@ -1707,19 +1827,30 @@ impl App {
                 egui::StrokeKind::Inside,
             );
             let badge = egui::Rect::from_center_size(egui::pos2(r.left() + 37.0, r.center().y), vec2(42.0, 42.0));
-            p.circle_filled(badge.center(), 21.0, crate::motion::with_alpha(t.bg, alpha * 0.7));
 
             let logo = egui::Rect::from_center_size(badge.center(), vec2(22.0, 22.0));
-            agent::paint(ui, logo, a, crate::motion::with_alpha(a.tint(t), alpha), 0.0);
             let p = ui.painter();
-            let x = r.left() + 70.0;
-            p.text(
-                egui::pos2(x, r.center().y),
-                egui::Align2::LEFT_CENTER,
-                a.name(),
-                theme::semibold(14.5),
-                crate::motion::with_alpha(t.text, alpha),
-            );
+            if a.has_wordmark() {
+                // Its wordmark stands for both (never beside its logo).
+                agent::wordmark(
+                    p,
+                    r.left() + 18.0,
+                    r.center().y,
+                    18.0,
+                    crate::motion::with_alpha(t.text, alpha),
+                );
+            } else {
+                p.circle_filled(badge.center(), 21.0, crate::motion::with_alpha(t.bg, alpha * 0.7));
+                agent::paint(ui, logo, a, crate::motion::with_alpha(a.tint(t), alpha), 0.0);
+                ui.painter().text(
+                    egui::pos2(r.left() + 70.0, r.center().y),
+                    egui::Align2::LEFT_CENTER,
+                    a.name(),
+                    theme::semibold(14.5),
+                    crate::motion::with_alpha(t.text, alpha),
+                );
+            }
+            let p = ui.painter();
             if installed {
                 p.text(
                     egui::pos2(r.right() - 18.0 + 3.0 * hover, r.center().y),
@@ -1742,6 +1873,25 @@ impl App {
                 picked = Some((a, r, logo));
             }
             ui.add_space(10.0);
+        }
+        if added.len() < Agent::ALL.len() {
+            let e = crate::motion::appear(&ctx, shown, 0.08 + added.len() as f32 * 0.07, crate::motion::EMPHASIS);
+            ui.add_space(4.0);
+            let mut add = false;
+            ui.scope(|ui| {
+                ui.multiply_opacity(e);
+                ui.vertical_centered(|ui| {
+                    let kind = if added.is_empty() {
+                        w::Kind::Primary
+                    } else {
+                        w::Kind::Secondary
+                    };
+                    add = w::button(ui, kind, true, Some(ph::PLUS), tr("Add agent")).clicked();
+                });
+            });
+            if add {
+                self.open_agent_setup(None);
+            }
         }
         if let Some((a, r, logo)) = picked {
             self.claude.picker_shown = None;
@@ -1914,9 +2064,9 @@ impl App {
         ui.add_space(10.0);
     }
 
-    /// The header's logo. With more than one account to choose from (the
-    /// agents', all together), a click lists them; otherwise it's only a
-    /// logo. Returns the one picked.
+    /// The header's logo. A click lists the agents and accounts to choose
+    /// from (the agents', all together) and Add agent; with nothing to
+    /// choose or add, it's only a logo. Returns the one picked.
     fn claude_logo_menu(
         &mut self,
         ui: &mut Ui,
@@ -1926,7 +2076,8 @@ impl App {
         hide: bool,
     ) -> Option<(Agent, String)> {
         let choices = self.claude_agent_choices(agent);
-        let many = choices.len() > 1;
+        let can_add = self.claude.added.len() < Agent::ALL.len();
+        let many = choices.len() > 1 || can_add;
         let sense = if many { Sense::click() } else { Sense::hover() };
         // With a choice, a caret beside the logo says it's a menu: about 8
         // points clear of the logo, as far from the wash's edge as the logo.
@@ -1957,15 +2108,21 @@ impl App {
             .on_hover_cursor(egui::CursorIcon::PointingHand)
             .on_hover_text(tr("Switch agent"));
         self.claude_still_menu(ui, &resp, "account");
-        agent_menu(t, &resp, egui::RectAlign::BOTTOM_START, agent, choices)
+        match agent_menu(t, &resp, egui::RectAlign::BOTTOM_START, agent, choices, can_add)? {
+            Pick::Agent(a, dir) => Some((a, dir)),
+            Pick::Add => {
+                self.open_agent_setup(None);
+                None
+            }
+        }
     }
 
-    /// Every installed agent's accounts (just the agent when it has one),
-    /// `agent`'s even when it isn't installed: (agent, account, label).
+    /// Every added agent's accounts (just the agent when it has one),
+    /// `agent`'s even when it isn't added: (agent, account, label).
     fn claude_agent_choices(&mut self, agent: Agent) -> Vec<(Agent, String, String)> {
         let mut choices = Vec::new();
         for a in Agent::ALL {
-            if a != agent && self.claude.cli_for(a).is_none() {
+            if a != agent && !self.claude.added.contains(&a) {
                 continue;
             }
             let list = accounts::list(a);
@@ -2118,7 +2275,7 @@ impl App {
                 c.models_asked = false;
             }
             // One account only: never switched.
-            Agent::Antigravity => {}
+            Agent::Antigravity | Agent::OpenCode => {}
         }
     }
 
@@ -2931,6 +3088,7 @@ self.claude_still_menu(ui, &resp, "mode");
                                         Agent::Claude => tr("Claude asks before it edits files or runs commands."),
                                         Agent::Codex => tr("Codex asks before it edits files or runs anything it doesn't know is safe."),
                                         Agent::Antigravity => tr("Antigravity asks before it edits files or runs commands."),
+                                        Agent::OpenCode => tr("OpenCode asks before it edits files, runs commands or fetches pages."),
                                     },
                                 ),
                                 (
@@ -2946,6 +3104,9 @@ self.claude_still_menu(ui, &resp, "mode");
                                         }
                                         Agent::Antigravity => {
                                             tr("Antigravity's auto mode: it decides what's safe and asks when it isn't.")
+                                        }
+                                        Agent::OpenCode => {
+                                            tr("OpenCode follows its own permission settings: by default it works without asking.")
                                         }
                                     },
                                 ),
@@ -3002,7 +3163,7 @@ self.claude.footer.push(resp.rect);
                                     self.claude.models_asked = true;
                                     self.claude.models_rx = Some(codex::models(exe, dir));
                                 }
-                                Agent::Antigravity => {}
+                                Agent::Antigravity | Agent::OpenCode => {}
                             }
                         }
                         if !open {
@@ -3116,7 +3277,7 @@ self.claude.footer.push(resp.rect);
         let (tx, rx) = crossbeam_channel::bounded(1);
         let ctx = self.egui_ctx.clone();
         let _ = std::thread::Builder::new().name("agy-usage".into()).spawn(move || {
-            let _ = tx.send(acp::usage(&exe));
+            let _ = tx.send(agy::usage(&exe));
             ctx.request_repaint();
         });
         self.claude.agy_usage_rx = Some(rx);
@@ -3346,13 +3507,14 @@ fn config_model(a: Agent) -> Option<String> {
             let text = std::fs::read_to_string(dir.join("config.toml")).ok()?;
             toml_model(&text)
         }
-        // agy's own settings aren't read; its session names the model.
-        Agent::Antigravity => None,
+        // agy's and OpenCode's own settings aren't read; their sessions
+        // name the model.
+        Agent::Antigravity | Agent::OpenCode => None,
     }?;
     let m = m.trim().to_string();
     (!m.is_empty()).then(|| match a {
         Agent::Claude => model_id(&m),
-        Agent::Codex | Agent::Antigravity => m,
+        Agent::Codex | Agent::Antigravity | Agent::OpenCode => m,
     })
 }
 
@@ -4404,15 +4566,22 @@ fn send_button(ui: &mut Ui, t: &Theme, busy: bool, can_send: bool) -> egui::Resp
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
+/// What the agent menu picked.
+enum Pick {
+    Agent(Agent, String),
+    Add,
+}
+
 /// The agents and accounts to choose from, under `resp` (`align`ed to
-/// it); the one picked.
+/// it), and Add agent when `can_add`; the one picked.
 fn agent_menu(
     t: &Theme,
     resp: &egui::Response,
     align: egui::RectAlign,
     agent: Agent,
     choices: Vec<(Agent, String, String)>,
-) -> Option<(Agent, String)> {
+    can_add: bool,
+) -> Option<Pick> {
     let mut picked = None;
     egui::Popup::menu(resp).align(align).gap(6.0).width(190.0).show(|ui| {
         ui.spacing_mut().item_spacing.y = 2.0;
@@ -4423,9 +4592,18 @@ fn agent_menu(
             }
             last = Some(a);
             let on = a == agent && dir == accounts::current(a);
-            let row = menu_pick(ui, t, &format!("       {label}"), "", on);
-            let mark = egui::Rect::from_center_size(row.rect.left_center() + vec2(21.0, 0.0), vec2(15.0, 15.0));
-            agent::paint(ui, mark, a, a.tint(t), 0.0);
+            let text = if a.has_wordmark() {
+                String::new()
+            } else {
+                format!("       {label}")
+            };
+            let row = menu_pick(ui, t, &text, "", on);
+            if a.has_wordmark() {
+                agent::wordmark(ui.painter(), row.rect.left() + 12.0, row.rect.center().y, 13.0, t.text);
+            } else {
+                let mark = egui::Rect::from_center_size(row.rect.left_center() + vec2(21.0, 0.0), vec2(15.0, 15.0));
+                agent::paint(ui, mark, a, a.tint(t), 0.0);
+            }
             let tip = accounts::folder(a, &dir)
                 .filter(|_| label != a.name())
                 .map(|f| f.to_string_lossy().to_string());
@@ -4434,7 +4612,22 @@ fn agent_menu(
                 None => row,
             };
             if row.clicked() {
-                picked = Some((a, dir));
+                picked = Some(Pick::Agent(a, dir));
+                ui.close();
+            }
+        }
+        if can_add {
+            effort::rule(ui, t);
+            let row = menu_pick(ui, t, &format!("       {}", tr("Add agent")), "", false);
+            ui.painter().text(
+                row.rect.left_center() + vec2(21.0, 0.0),
+                egui::Align2::CENTER_CENTER,
+                ph::PLUS,
+                theme::regular(14.0),
+                t.text2,
+            );
+            if row.clicked() {
+                picked = Some(Pick::Add);
                 ui.close();
             }
         }
@@ -5520,12 +5713,14 @@ mod tests {
         d.app.claude.auth.insert(Agent::Claude, auth::Auth::In);
         d.app.claude.codex_cli = Some(Some(PathBuf::from("codex")));
         d.app.claude.auth.insert(Agent::Codex, auth::Auth::In);
+        d.app.claude.added = Agent::ALL.to_vec();
         for _ in 0..40 {
             d.frame(vec![]);
         }
         assert_eq!(d.app.claude.agent, None);
-        assert_eq!(d.app.claude.cards.len(), 3, "picker cards");
+        assert_eq!(d.app.claude.cards.len(), 4, "picker cards");
         assert_eq!(d.app.claude.cards[2].0, Agent::Antigravity);
+        assert_eq!(d.app.claude.cards[3].0, Agent::OpenCode);
         let (a, r, _) = d.app.claude.cards[1];
         assert_eq!(a, Agent::Codex);
         d.click(r.center());
@@ -5658,6 +5853,7 @@ mod tests {
         d.app.layout.widget = Some(crate::shell::Widget::Claude);
         d.app.claude_load();
         d.app.claude.agent = Some(Agent::Claude);
+        d.app.claude.added = Agent::ALL.to_vec();
         d.app.claude.cli = Some(Some(PathBuf::from("claude")));
         d.app.claude.auth.insert(Agent::Claude, auth::Auth::In);
         for _ in 0..20 {
@@ -5688,6 +5884,7 @@ mod tests {
         d.app.layout.widget = Some(crate::shell::Widget::Claude);
         d.app.claude_load();
         d.app.claude.agent = Some(Agent::Claude);
+        d.app.claude.added = Agent::ALL.to_vec();
         d.app.claude.cli = Some(Some(PathBuf::from("claude")));
         // Signed in (another test may point OPENTERN_CLAUDE at its fake CLI).
         d.app.claude.auth.insert(Agent::Claude, auth::Auth::In);
@@ -5751,6 +5948,7 @@ mod tests {
         }
         d.app.claude_load();
         d.app.claude.agent = Some(Agent::Codex);
+        d.app.claude.added = Agent::ALL.to_vec();
         d.app.claude.mode = Mode::Manual;
         d.app.claude.codex_model = std::env::var("CODEX_MODEL").unwrap_or_default();
         d.app.claude.input = "Call get_chart, then create hello.pine with a one-line Pine v6 indicator that \
@@ -5851,6 +6049,7 @@ mod tests {
         d.app.layout.widget = Some(crate::shell::Widget::Claude);
         d.app.claude_load();
         d.app.claude.agent = Some(Agent::Codex);
+        d.app.claude.added = Agent::ALL.to_vec();
         d.app.claude.codex_cli = Some(Some(PathBuf::from("codex")));
         d.app.claude.auth.insert(Agent::Codex, auth::Auth::In);
         d.app.claude.configured.clear();
@@ -5942,6 +6141,7 @@ mod tests {
         d.app.layout.widget = Some(crate::shell::Widget::Claude);
         d.app.claude_load();
         d.app.claude.agent = Some(Agent::Claude);
+        d.app.claude.added = Agent::ALL.to_vec();
         d.app.claude.cli = Some(Some(PathBuf::from("claude")));
         d.app.claude.auth.insert(Agent::Claude, auth::Auth::In);
         let id = d.app.new_chat();
@@ -5980,6 +6180,7 @@ mod tests {
         d.app.layout.widget = Some(crate::shell::Widget::Claude);
         d.app.claude_load();
         d.app.claude.agent = Some(Agent::Claude);
+        d.app.claude.added = Agent::ALL.to_vec();
         d.app.claude.cli = Some(Some(PathBuf::from("claude")));
         d.app.claude.auth.insert(Agent::Claude, auth::Auth::In);
         let id = d.app.new_chat();
@@ -6049,6 +6250,7 @@ mod tests {
         d.app.layout.widget = Some(crate::shell::Widget::Claude);
         d.app.claude_load();
         d.app.claude.agent = Some(Agent::Claude);
+        d.app.claude.added = Agent::ALL.to_vec();
         d.app.claude.cli = Some(Some(PathBuf::from("claude")));
         d.app.claude.auth.insert(Agent::Claude, auth::Auth::In);
         let id = d.app.new_chat();
@@ -6107,6 +6309,7 @@ mod tests {
         d.app.claude.codex_cli = Some(Some(d.dir.join("codex")));
         for (agent, login) in [(Agent::Claude, "auth login"), (Agent::Codex, "login")] {
             d.app.claude.agent = Some(agent);
+            d.app.claude.added = Agent::ALL.to_vec();
             let exe = d.dir.join(agent.command());
             let command = auth::login_command(agent, &exe);
             assert!(command.ends_with(&format!(" {login}")) || command.ends_with(&format!("' {login}")));
@@ -6222,6 +6425,7 @@ mod tests {
         d.app.claude.codex_cli = Some(Some(exe));
         d.app.claude.auth.insert(Agent::Codex, auth::Auth::In);
         d.app.claude.agent = Some(Agent::Codex);
+        d.app.claude.added = Agent::ALL.to_vec();
         d.app.claude.codex_models = vec![("gpt-5".into(), "GPT-5".into())];
         d.frame(vec![]);
         assert!(d.app.claude.models_rx.is_none(), "nothing starts until the menu opens");
@@ -6239,6 +6443,7 @@ mod tests {
         d.app.layout.widget = Some(crate::shell::Widget::Claude);
         d.app.claude_load();
         d.app.claude.agent = Some(Agent::Claude);
+        d.app.claude.added = Agent::ALL.to_vec();
         d.app.claude.model = "claude-sonnet-5-5".into();
         d.app.claude.efforts.insert(Agent::Claude, "xhigh".into());
         // The composer only shows once Claude Code is found; CI has none.

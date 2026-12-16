@@ -1,4 +1,4 @@
-# Notes: the agent panel (Claude Code, Codex and Antigravity)
+# Notes: the agent panel (Claude Code, Codex, Antigravity and OpenCode)
 
 Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current: update it in the same commit as the code.
 
@@ -312,7 +312,7 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   (`long_chat_frame_times`). Code blocks use `editor::highlight_cached`.
   The client wakes the UI at most every `app::STREAM_FRAME`.
 
-## Antigravity (Dec 2026, `claude/acp.rs`)
+## Antigravity (Dec 2026, `claude/acp.rs`, `claude/agy.rs`)
 - **Terms first** (the maintainer: "exactly how Google allows it"). Google's
   Antigravity Additional Terms §6 (rewritten 1 Dec 2026, antigravity.google/terms)
   permit "running the unmodified Antigravity harness through its supported
@@ -434,3 +434,73 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   server's secret).
 - Still: `agent:antigravity` picks it.
 
+
+## Settings → Agents (Dec 2026, `claude/setup.rs`)
+- **The maintainer's design (16 Dec 2026):** agents are set up in Settings →
+  Agents ("Add agent": a card per agent not added, then its install and
+  sign-in, each step only while needed; signed in, it's added and the dialog
+  closes). The panel lists only the added agents (`Claude::added`, saved in
+  chats.json as `added`), in the order added: the picker's cards, the header
+  menu (plus "Add agent", which opens Settings → Agents with the dialog), and
+  with one agent the picker is skipped. No agents: the picker says "No agents
+  yet" with Add agent. "Add agent", not "provider": Data providers sits beside it.
+- **Upgrades:** a chats.json without `added` (older versions) adds every agent
+  with a chat, and the one picked (the maintainer's call: nothing they use
+  disappears).
+- **Each agent's card:** signed in / signed out / not installed / checking,
+  its version (`<cli> --version`, once a run while the page shows;
+  `setup::version_in`), where the CLI is (`~` for home), its account (a
+  dropdown when there are several), the model and effort new chats start
+  with (the panel's menus change the same), and Remove (takes it out of the
+  panel; the CLI and its chats stay). A chat of a removed agent opens on
+  "<agent> isn't added" with Add agent.
+- **Checks only while shown:** the dialog looks for the CLI every 2 s and asks
+  the sign-in every 4 s (once the last answer came); nothing at launch.
+- Stills: `settings:agents`, `agents` (all four added), `add-agent` (the
+  dialog), `agent:<name>` (adds and opens it), `claude-ask` (new chats in Ask
+  first).
+
+## OpenCode (Dec 2026, `claude/acp.rs`)
+- **Why and how:** issue #98 asked for more agents and for local models; we
+  added OpenCode only (MIT; its ACP is documented for "other ACP clients"; its
+  terms cover only its hosted services). It runs on the same ACP client as
+  agy (`acp::Acp`, `agent` in its state): `opencode acp`, nothing else on the
+  command line. Checked against OpenCode 2.5.0 (Arch's package) with Ollama
+  0.40 and qwen3:4b, and its free hosted models.
+- **No sign-in of its own:** it comes with free models and finds Ollama by
+  itself. Ready = `opencode models` lists a model (`auth::check`); otherwise
+  the gate shows `opencode auth login`. One account (no switching).
+- **Its session:** config options `model` (every provider's models, "Ollama /
+  qwen3:4b", "OpenCode / …"), `effort` (`thought_level`: low, high, max,
+  default) and `mode` (build, plan); no `modes` list. HTTP MCP servers
+  (`mcpCapabilities.http`). Updates as agy's, plus `usage_update` with
+  context size. No plan limits (no usage ring).
+- **Ask first:** OpenCode asks before nothing by default, and no ACP mode
+  asks. Ask first starts it with `OPENCODE_CONFIG_CONTENT` =
+  `acp::OPENCODE_ASK` (edit, bash and webfetch "ask"); it then sends
+  `session/request_permission` (allow once / always / reject), shown as the
+  usual cards. Auto sets nothing, so the user's own OpenCode settings
+  decide (overriding them could auto-allow what they denied). The setting
+  holds only for that process (checked: a later run without it didn't ask),
+  so a chat whose mode changed restarts OpenCode on its next message
+  (`Client::restart_for`), resuming its session.
+- **The app's tools:** OpenCode 2.x calls MCP tools from a script in an
+  "execute" step (`tools.opentern.get_chart({})`, after `tools.search`);
+  the script comes in a later update. The panel waits for it and shows the
+  step as the app tool it calls (`acp::code_step`; `tools.search` alone is a
+  hidden ToolSearch). Checked live: get_chart through the MCP server.
+- **Proxy:** OpenCode honours the relay's `HTTPS_PROXY` (checked: a dead proxy
+  failed the turn); `NO_PROXY` keeps local runtimes like Ollama direct.
+- **Background service:** OpenCode 2.x keeps a background server
+  (`opencode serve --service`, started by its own commands, `models`
+  included) that outlives Opentern. That's OpenCode's design, not ours; the
+  per-process settings above still reach each `acp` run.
+- **Logo (opencode.ai/brand):** drawn from its shapes in its own colours
+  (light set on light themes), in whole-pixel steps of 4 × 5, at least
+  16 × 20 px; never recoloured or turned (the spinner pulses it). "Don't put
+  other words next to the logo": where the other agents show logo and name
+  (picker cards, the add dialog, the settings card, the header menu) it shows
+  its wordmark (`assets/opencode-wordmark-*.svg`, unaltered). Neutral panel
+  colours, like Codex. Credited in the README and THIRD-PARTY-LICENSES.
+- Not done: a Windows npm install isn't followed (`npm_binary`); the model
+  menu isn't grouped by provider yet (long with many providers).

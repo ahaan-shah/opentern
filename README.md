@@ -80,16 +80,18 @@ every trade size agree to the cent.
 
 <img src="site/media/agent.webp" alt="Claude Code beside the chart, after writing a strategy and reading its Strategy Report" width="900">
 
-**An agent beside the chart.** If you use [Claude Code](https://claude.com/claude-code)
-OpenAI's [Codex CLI](https://github.com/openai/codex) or Google's
-[Antigravity CLI](https://antigravity.google/docs/getting-started?tab=cli), ask it to write a
-strategy, explain an indicator or read your backtest. It sees the chart, writes
-scripts in your scripts folder, checks they compile, puts them on the chart and
-reads the Strategy Report. Pick your agent the first time you open the panel and
-switch any time; each keeps its own chats. With more than one Claude Code or
-Codex account on your computer, pick which one it uses. Opentern starts the CLI already on your
-computer, so it uses your own sign-in and plan. Opentern has no key of its own,
-and nothing runs until you send a message.
+**An agent beside the chart.** If you use [Claude Code](https://claude.com/claude-code),
+OpenAI's [Codex CLI](https://github.com/openai/codex), Google's
+[Antigravity CLI](https://antigravity.google/docs/getting-started?tab=cli) or
+[OpenCode](https://opencode.ai), ask it to write a strategy, explain an indicator
+or read your backtest. It sees the chart, writes scripts in your scripts folder,
+checks they compile, puts them on the chart and reads the Strategy Report. Add
+the agents you use in Settings → Agents (the panel shows only those) and switch
+any time; each keeps its own chats. With more than one Claude Code or Codex
+account on your computer, pick which one it uses. Opentern starts the CLI already
+on your computer, so it uses your own sign-in and plan. Opentern has no key of its
+own, and nothing runs until you send a message. OpenCode also runs local models
+(Ollama, LM Studio and others), so a chat can stay on your computer.
 
 <table>
 <tr>
@@ -387,7 +389,7 @@ The licenses of everything Opentern includes are in
 **Scripts and agents run on your computer.** Python scripts run in your own
 Python interpreter with the same access to your files, network and computer as
 any program you start; Opentern doesn't sandbox them. The agent panel starts
-Claude Code, Codex or the Antigravity CLI, which can read and write files, run commands and run
+Claude Code, Codex, the Antigravity CLI or OpenCode, which can read and write files, run commands and run
 scripts on your computer, within the permissions you give it (Ask first or
 Auto). Read a script before you run it, and only give an agent the access you'd
 give any program. Opentern holds back Python scripts that arrive in an imported
@@ -405,5 +407,5 @@ affiliated with the New York Fed.
 
 Pine Script® and TradingView® are trademarks of TradingView, Inc. Claude and the
 Claude logo are trademarks of Anthropic. OpenAI, Codex and the OpenAI logo are
-trademarks of OpenAI. Google, Antigravity and the Antigravity logo are trademarks of Google LLC. Opentern is an independent project, not affiliated with or
+trademarks of OpenAI. Google, Antigravity and the Antigravity logo are trademarks of Google LLC. OpenCode and the OpenCode logo are trademarks of Anomaly. Opentern is an independent project, not affiliated with or
 endorsed by any of them.

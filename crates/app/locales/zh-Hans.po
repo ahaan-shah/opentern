@@ -325,6 +325,9 @@ msgstr "启用"
 msgid "Add a strategy to the chart first. A strategy is a script that starts with strategy(…)."
 msgstr "请先向图表添加策略。策略是以 strategy(…) 开头的脚本。"
 
+msgid "Add agent"
+msgstr "添加代理"
+
 msgid "Add alert at {0}"
 msgstr "在 {0} 添加警报"
 
@@ -419,6 +422,9 @@ msgstr "代理"
 
 msgid "Agent panel"
 msgstr "代理面板"
+
+msgid "Agents"
+msgstr "代理"
 
 msgid "Alarm"
 msgstr "警报"
@@ -3190,6 +3196,9 @@ msgstr "输入可以共用一行、显示帮助，并在另一个输入开启前
 msgid "Inside"
 msgstr "内部"
 
+msgid "Install"
+msgstr "安装"
+
 msgid "Install {0}"
 msgstr "安装 {0}"
 
@@ -3577,6 +3586,9 @@ msgstr "加载中…"
 
 msgid "Local"
 msgstr "本地"
+
+msgid "Location"
+msgstr "位置"
 
 msgid "Lock"
 msgstr "锁定"
@@ -4358,6 +4370,9 @@ msgstr "除英语外新增九种语言。默认跟随系统语言，可在设置
 msgid "Nine more drawing tools"
 msgstr "新增九种绘图工具"
 
+msgid "No agents yet"
+msgstr "还没有代理"
+
 msgid "No alerts yet"
 msgstr "暂无警报"
 
@@ -4759,6 +4774,12 @@ msgstr "在编辑器中打开 {0}"
 
 msgid "Open, high, low and close values"
 msgstr "开、高、低、收数值"
+
+msgid "OpenCode asks before it edits files, runs commands or fetches pages."
+msgstr "OpenCode 在编辑文件、运行命令或获取网页前会先询问。"
+
+msgid "OpenCode follows its own permission settings: by default it works without asking."
+msgstr "OpenCode 遵循它自己的权限设置：默认情况下它不询问就会执行。"
 
 msgid "Opened Order flow"
 msgstr "已打开订单流"
@@ -6336,6 +6357,9 @@ msgstr "方向"
 msgid "Sigma"
 msgstr "西格玛"
 
+msgid "Sign in"
+msgstr "登录"
+
 msgid "Sign in to {0}"
 msgstr "登录 {0}"
 
@@ -6359,6 +6383,12 @@ msgstr "信号标签"
 
 msgid "Signal line"
 msgstr "信号线"
+
+msgid "Signed in"
+msgstr "已登录"
+
+msgid "Signed out"
+msgstr "未登录"
 
 msgid "Singapore"
 msgstr "新加坡"
@@ -6777,6 +6807,9 @@ msgstr "截取快照 (Alt+S)"
 
 msgid "Take profit"
 msgstr "止盈"
+
+msgid "Takes it out of Opentern. Its chats stay."
+msgstr "将它从 Opentern 中移除。它的聊天会保留。"
 
 msgid "Tallinn"
 msgstr "塔林"
@@ -7580,6 +7613,9 @@ msgstr "数值"
 msgid "Vancouver"
 msgstr "温哥华"
 
+msgid "Version"
+msgstr "版本"
+
 msgid "Vert grid lines"
 msgstr "垂直网格线"
 
@@ -8206,6 +8242,9 @@ msgstr "{0} 没有可尝试的值。"
 #, message
 msgid "{0} has unsaved changes: close again to discard them."
 msgstr "{0} 有未保存的更改：再次关闭将放弃。"
+
+msgid "{0} isn't added"
+msgstr "未添加 {0}"
 
 msgid "{0} isn't installed"
 msgstr "{0} 未安装"

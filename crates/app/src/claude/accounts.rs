@@ -34,8 +34,8 @@ pub fn var(agent: Agent) -> &'static str {
     match agent {
         Agent::Claude => "CLAUDE_CONFIG_DIR",
         Agent::Codex => "CODEX_HOME",
-        // None: agy's own account only.
-        Agent::Antigravity => "",
+        // None: agy's and OpenCode's own account only.
+        Agent::Antigravity | Agent::OpenCode => "",
     }
 }
 
@@ -50,6 +50,7 @@ fn prefix(agent: Agent) -> &'static str {
         Agent::Claude => ".claude",
         Agent::Codex => ".codex",
         Agent::Antigravity => ".gemini",
+        Agent::OpenCode => ".opencode",
     }
 }
 
@@ -77,7 +78,7 @@ fn is_account(agent: Agent, dir: &Path) -> bool {
     let marks: &[&str] = match agent {
         Agent::Claude => &[".credentials.json", ".claude.json", "settings.json"],
         Agent::Codex => &["auth.json", "config.toml"],
-        Agent::Antigravity => return false,
+        Agent::Antigravity | Agent::OpenCode => return false,
     };
     dir.is_dir() && marks.iter().any(|m| dir.join(m).exists())
 }

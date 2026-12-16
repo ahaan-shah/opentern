@@ -7,6 +7,15 @@
 //! icon font). OpenAI and Codex are trademarks of OpenAI; the mark is used
 //! only to name the integration with the user's own Codex CLI. Antigravity's
 //! mark is in `mark.rs`.
+//!
+//! OpenCode's logo is drawn from the shapes in its brand files
+//! (opencode.ai/brand), in their colours: the light set on light themes,
+//! the dark set on dark ones. OpenCode and its logo are trademarks of
+//! Anomaly, used only to name the integration with the user's own OpenCode.
+//! Their rules, kept here: whole pixels in steps of 4 × 5, at least 16 × 20
+//! px, never recoloured, turned or put beside other words. So where the
+//! other agents show their logo and name, OpenCode shows its wordmark
+//! (`wordmark`), and its spinner pulses instead of turning.
 
 use super::mark;
 use crate::icons::ph;
@@ -21,16 +30,18 @@ pub enum Agent {
     Claude,
     Codex,
     Antigravity,
+    OpenCode,
 }
 
 impl Agent {
-    pub const ALL: [Agent; 3] = [Agent::Claude, Agent::Codex, Agent::Antigravity];
+    pub const ALL: [Agent; 4] = [Agent::Claude, Agent::Codex, Agent::Antigravity, Agent::OpenCode];
 
     pub fn name(self) -> &'static str {
         match self {
             Agent::Claude => "Claude",
             Agent::Codex => "Codex",
             Agent::Antigravity => "Antigravity",
+            Agent::OpenCode => "OpenCode",
         }
     }
 
@@ -40,6 +51,7 @@ impl Agent {
             Agent::Claude => "Claude Code",
             Agent::Codex => "Codex",
             Agent::Antigravity => "Antigravity CLI",
+            Agent::OpenCode => "OpenCode",
         }
     }
 
@@ -49,6 +61,7 @@ impl Agent {
             Agent::Claude => "claude",
             Agent::Codex => "codex",
             Agent::Antigravity => "agy",
+            Agent::OpenCode => "opencode",
         }
     }
 
@@ -58,6 +71,7 @@ impl Agent {
             Agent::Claude => "https://code.claude.com/docs/en/setup",
             Agent::Codex => "https://developers.openai.com/codex/cli",
             Agent::Antigravity => "https://antigravity.google/docs/getting-started?tab=cli",
+            Agent::OpenCode => "https://opencode.ai/docs/#install",
         }
     }
 
@@ -67,15 +81,16 @@ impl Agent {
             Agent::Claude => "OPENTERN_CLAUDE",
             Agent::Codex => "OPENTERN_CODEX",
             Agent::Antigravity => "OPENTERN_AGY",
+            Agent::OpenCode => "OPENTERN_OPENCODE",
         }
     }
 
-    /// The agent's colour: Claude's terracotta; Codex is monochrome;
-    /// Antigravity a calm blue.
+    /// The agent's colour: Claude's terracotta; Codex and OpenCode are
+    /// monochrome; Antigravity a calm blue.
     pub fn accent(self, t: &Theme) -> Color32 {
         match self {
             Agent::Claude => mark::CLAUDE,
-            Agent::Codex => t.text,
+            Agent::Codex | Agent::OpenCode => t.text,
             Agent::Antigravity => AGY,
         }
     }
@@ -84,8 +99,13 @@ impl Agent {
     pub fn on_accent(self, t: &Theme) -> Color32 {
         match self {
             Agent::Claude | Agent::Antigravity => Color32::WHITE,
-            Agent::Codex => t.bg,
+            Agent::Codex | Agent::OpenCode => t.bg,
         }
+    }
+
+    /// Whether its name is shown as its wordmark, not beside its logo.
+    pub fn has_wordmark(self) -> bool {
+        self == Agent::OpenCode
     }
 
     /// The theme in the agent's colours, for its panel.
@@ -116,6 +136,8 @@ impl Agent {
             dirs.push(home.join(".claude").join("local"));
             dirs.push(home.join(".npm-global").join("bin"));
             dirs.push(home.join(".cargo").join("bin"));
+            // OpenCode's install script.
+            dirs.push(home.join(".opencode").join("bin"));
         }
         if let Some(app) = std::env::var_os("APPDATA") {
             dirs.push(PathBuf::from(app).join("npm"));
@@ -183,8 +205,9 @@ impl Agent {
         let tail = ["vendor", triple, "bin", "codex.exe"];
         let found = match self {
             Agent::Claude => vec![at(&["@anthropic-ai", "claude-code", "bin", "claude.exe"])],
-            // Installed natively, never through npm.
-            Agent::Antigravity => Vec::new(),
+            // Installed natively, never through npm. OpenCode's npm shim
+            // isn't followed (not checked on Windows yet).
+            Agent::Antigravity | Agent::OpenCode => Vec::new(),
             Agent::Codex => [
                 &["@openai", "codex", "node_modules", "@openai", &pkg][..],
                 &["@openai", &pkg][..],
@@ -206,6 +229,7 @@ pub const AGY: Color32 = Color32::from_rgb(0x4C, 0x8D, 0xF6);
 /// Paints an agent's logo in `rect`, tinted, turned by `angle` radians.
 pub fn paint(ui: &Ui, rect: Rect, agent: Agent, color: Color32, angle: f32) {
     match agent {
+        Agent::OpenCode => opencode(ui.painter(), rect, color, angle),
         Agent::Claude => mark::paint(ui, rect, color, angle),
         Agent::Antigravity => mark::paint_mark(ui, rect, mark::Mark::Antigravity, color, angle),
         Agent::Codex => {
@@ -226,6 +250,7 @@ pub fn paint(ui: &Ui, rect: Rect, agent: Agent, color: Color32, angle: f32) {
 /// Paints an agent's logo upright on any painter (an overlay layer).
 pub fn paint_flat(p: &egui::Painter, rect: Rect, agent: Agent, color: Color32) {
     match agent {
+        Agent::OpenCode => opencode(p, rect, color, 0.0),
         Agent::Claude => mark::paint_flat(p, rect, color),
         Agent::Antigravity => mark::paint_mark_flat(p, rect, mark::Mark::Antigravity, color),
         Agent::Codex => {
@@ -239,6 +264,82 @@ pub fn paint_flat(p: &egui::Painter, rect: Rect, agent: Agent, color: Color32) {
             );
         }
     }
+}
+
+/// OpenCode's two sets of colours: (outline, inner shade), for a light
+/// background and for a dark one (opencode.ai/brand).
+const OPENCODE_LIGHT: (Color32, Color32) = (Color32::from_rgb(0x1F, 0x1F, 0x1F), Color32::from_rgb(0xD2, 0xD2, 0xD2));
+const OPENCODE_DARK: (Color32, Color32) = (Color32::from_rgb(0xEE, 0xEE, 0xEE), Color32::from_rgb(0x4B, 0x4B, 0x4B));
+
+/// Whether `color` (the text colour the logo stands in for) is on a dark
+/// background: light text means a dark theme.
+fn on_dark(color: Color32) -> bool {
+    let [r, g, b, _] = color.to_array();
+    u32::from(r) + u32::from(g) + u32::from(b) > 3 * 128
+}
+
+/// OpenCode's logo, as large as fits `rect` in its own steps of 4 × 5
+/// pixels, centred on whole pixels. `color` picks the set (and its alpha
+/// fades it); a turning `angle` (the spinner) pulses it instead.
+fn opencode(p: &egui::Painter, rect: Rect, color: Color32, angle: f32) {
+    let ppp = p.ctx().pixels_per_point();
+    // At least 16 × 20 pixels, as their rules ask.
+    let steps = ((rect.height() * ppp / 5.0).floor()).max(4.0);
+    let (w, h) = (steps * 4.0 / ppp, steps * 5.0 / ppp);
+    let snap = |v: f32| (v * ppp).round() / ppp;
+    let min = egui::pos2(snap(rect.center().x - w / 2.0), snap(rect.center().y - h / 2.0));
+    let r = Rect::from_min_size(min, vec2(w, h));
+    let (edge, shade) = if on_dark(color) { OPENCODE_DARK } else { OPENCODE_LIGHT };
+    let pulse = if angle == 0.0 {
+        1.0
+    } else {
+        0.55 + 0.45 * (angle * 1.6).cos().abs()
+    };
+    let fade = |c: Color32| c.gamma_multiply(color.a() as f32 / 255.0 * pulse);
+    // The frame is a quarter of the width thick; the shade fills the lower
+    // two thirds of the opening.
+    let k = w / 4.0;
+    let inner = Rect::from_min_max(r.min + vec2(k, k), r.max - vec2(k, k));
+    let lower = Rect::from_min_max(egui::pos2(inner.left(), inner.top() + inner.height() / 3.0), inner.max);
+    p.rect_filled(lower, 0.0, fade(shade));
+    for part in [
+        Rect::from_min_max(r.min, egui::pos2(r.right(), inner.top())),
+        Rect::from_min_max(egui::pos2(r.left(), inner.bottom()), r.max),
+        Rect::from_min_max(
+            egui::pos2(r.left(), inner.top()),
+            egui::pos2(inner.left(), inner.bottom()),
+        ),
+        Rect::from_min_max(
+            egui::pos2(inner.right(), inner.top()),
+            egui::pos2(r.right(), inner.bottom()),
+        ),
+    ] {
+        p.rect_filled(part, 0.0, fade(edge));
+    }
+}
+
+/// An agent's wordmark (only OpenCode has one: `has_wordmark`), its left
+/// edge at `left`, centred on `y`, about `height` tall (never under their
+/// 21 pixels); `color` picks light or dark. Returns how wide it was.
+pub fn wordmark(p: &egui::Painter, left: f32, y: f32, height: f32, color: Color32) -> f32 {
+    let dark = on_dark(color);
+    let Some(tex) = mark::wordmark(p.ctx(), dark) else {
+        return 0.0;
+    };
+    let ppp = p.ctx().pixels_per_point();
+    let px = (height * ppp).max(21.0).round();
+    let h = px / ppp;
+    let w = (px * mark::WORDMARK_ASPECT).round() / ppp;
+    let top = ((y - h / 2.0) * ppp).round() / ppp;
+    let left = (left * ppp).round() / ppp;
+    let r = Rect::from_min_size(egui::pos2(left, top), vec2(w, h));
+    p.image(
+        tex.id(),
+        r,
+        Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+        Color32::from_white_alpha(color.a()),
+    );
+    w
 }
 
 /// The spinner while the agent works: its logo, turning.

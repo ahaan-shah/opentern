@@ -325,6 +325,9 @@ msgstr "有効"
 msgid "Add a strategy to the chart first. A strategy is a script that starts with strategy(…)."
 msgstr "まずチャートにストラテジーを追加してください。ストラテジーは strategy(…) で始まるスクリプトです。"
 
+msgid "Add agent"
+msgstr "エージェントを追加"
+
 msgid "Add alert at {0}"
 msgstr "{0} にアラートを追加"
 
@@ -419,6 +422,9 @@ msgstr "エージェント"
 
 msgid "Agent panel"
 msgstr "エージェントパネル"
+
+msgid "Agents"
+msgstr "エージェント"
 
 msgid "Alarm"
 msgstr "アラーム"
@@ -3190,6 +3196,9 @@ msgstr "入力は行を共有し、ヘルプを表示し、別の入力がオン
 msgid "Inside"
 msgstr "内側"
 
+msgid "Install"
+msgstr "インストール"
+
 msgid "Install {0}"
 msgstr "{0}をインストール"
 
@@ -3577,6 +3586,9 @@ msgstr "読み込み中…"
 
 msgid "Local"
 msgstr "ローカル"
+
+msgid "Location"
+msgstr "場所"
 
 msgid "Lock"
 msgstr "ロック"
@@ -4358,6 +4370,9 @@ msgstr "英語のほかに9言語に対応しました。システムの言語�
 msgid "Nine more drawing tools"
 msgstr "描画ツールが9つ追加"
 
+msgid "No agents yet"
+msgstr "エージェントはまだありません"
+
 msgid "No alerts yet"
 msgstr "アラートはまだありません"
 
@@ -4759,6 +4774,12 @@ msgstr "{0}をエディターで開く"
 
 msgid "Open, high, low and close values"
 msgstr "始値、高値、安値、終値"
+
+msgid "OpenCode asks before it edits files, runs commands or fetches pages."
+msgstr "OpenCodeはファイルの編集、コマンドの実行、ページの取得の前に確認します。"
+
+msgid "OpenCode follows its own permission settings: by default it works without asking."
+msgstr "OpenCodeは自身の権限設定に従います。初期設定では確認せずに作業します。"
 
 msgid "Opened Order flow"
 msgstr "オーダーフローを開いた"
@@ -6336,6 +6357,9 @@ msgstr "売買"
 msgid "Sigma"
 msgstr "シグマ"
 
+msgid "Sign in"
+msgstr "サインイン"
+
 msgid "Sign in to {0}"
 msgstr "{0}にサインイン"
 
@@ -6359,6 +6383,12 @@ msgstr "シグナルラベル"
 
 msgid "Signal line"
 msgstr "シグナル線"
+
+msgid "Signed in"
+msgstr "サインイン済み"
+
+msgid "Signed out"
+msgstr "サインアウト"
 
 msgid "Singapore"
 msgstr "シンガポール"
@@ -6777,6 +6807,9 @@ msgstr "スナップショットを撮る (Alt+S)"
 
 msgid "Take profit"
 msgstr "テイクプロフィット"
+
+msgid "Takes it out of Opentern. Its chats stay."
+msgstr "Opentern から外します。チャットは残ります。"
 
 msgid "Tallinn"
 msgstr "タリン"
@@ -7580,6 +7613,9 @@ msgstr "値"
 msgid "Vancouver"
 msgstr "バンクーバー"
 
+msgid "Version"
+msgstr "バージョン"
+
 msgid "Vert grid lines"
 msgstr "縦グリッド線"
 
@@ -8206,6 +8242,9 @@ msgstr "{0}に試す値がありません。"
 #, message
 msgid "{0} has unsaved changes: close again to discard them."
 msgstr "{0}に未保存の変更があります。もう一度閉じると破棄します。"
+
+msgid "{0} isn't added"
+msgstr "{0}は追加されていません"
 
 msgid "{0} isn't installed"
 msgstr "{0}はインストールされていません"

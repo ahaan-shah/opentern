@@ -1291,6 +1291,18 @@ used only to name the integration with the user's own Antigravity CLI.
 
 
 ------------------------------------------------------------------------------
+OpenCode logo and wordmark (crates/app/assets/opencode-wordmark-*.svg)
+------------------------------------------------------------------------------
+
+From OpenCode's brand page, https://opencode.ai/brand: the wordmark files
+unaltered, and the logo drawn from the shapes and colours given there.
+
+OpenCode and the OpenCode logo are trademarks of Anomaly. They are used only
+to name the integration with the user's own OpenCode, following the brand
+page's rules; Opentern isn't endorsed or sponsored by Anomaly.
+
+
+------------------------------------------------------------------------------
 TradingView Pine libraries ta/9 and RelativeValue/3 (Mozilla Public License 2.0)
 ------------------------------------------------------------------------------
 

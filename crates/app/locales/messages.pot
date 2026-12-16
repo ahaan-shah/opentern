@@ -325,6 +325,9 @@ msgstr ""
 msgid "Add a strategy to the chart first. A strategy is a script that starts with strategy(…)."
 msgstr ""
 
+msgid "Add agent"
+msgstr ""
+
 msgid "Add alert at {0}"
 msgstr ""
 
@@ -418,6 +421,9 @@ msgid "Agent"
 msgstr ""
 
 msgid "Agent panel"
+msgstr ""
+
+msgid "Agents"
 msgstr ""
 
 msgid "Alarm"
@@ -3190,6 +3196,9 @@ msgstr ""
 msgid "Inside"
 msgstr ""
 
+msgid "Install"
+msgstr ""
+
 msgid "Install {0}"
 msgstr ""
 
@@ -3576,6 +3585,9 @@ msgid "Loading…"
 msgstr ""
 
 msgid "Local"
+msgstr ""
+
+msgid "Location"
 msgstr ""
 
 msgid "Lock"
@@ -4358,6 +4370,9 @@ msgstr ""
 msgid "Nine more drawing tools"
 msgstr ""
 
+msgid "No agents yet"
+msgstr ""
+
 msgid "No alerts yet"
 msgstr ""
 
@@ -4758,6 +4773,12 @@ msgid "Open {0} in the editor"
 msgstr ""
 
 msgid "Open, high, low and close values"
+msgstr ""
+
+msgid "OpenCode asks before it edits files, runs commands or fetches pages."
+msgstr ""
+
+msgid "OpenCode follows its own permission settings: by default it works without asking."
 msgstr ""
 
 msgid "Opened Order flow"
@@ -6336,6 +6357,9 @@ msgstr ""
 msgid "Sigma"
 msgstr ""
 
+msgid "Sign in"
+msgstr ""
+
 msgid "Sign in to {0}"
 msgstr ""
 
@@ -6358,6 +6382,12 @@ msgid "Signal labels"
 msgstr ""
 
 msgid "Signal line"
+msgstr ""
+
+msgid "Signed in"
+msgstr ""
+
+msgid "Signed out"
 msgstr ""
 
 msgid "Singapore"
@@ -6776,6 +6806,9 @@ msgid "Take a snapshot (Alt+S)"
 msgstr ""
 
 msgid "Take profit"
+msgstr ""
+
+msgid "Takes it out of Opentern. Its chats stay."
 msgstr ""
 
 msgid "Tallinn"
@@ -7580,6 +7613,9 @@ msgstr ""
 msgid "Vancouver"
 msgstr ""
 
+msgid "Version"
+msgstr ""
+
 msgid "Vert grid lines"
 msgstr ""
 
@@ -8205,6 +8241,9 @@ msgstr ""
 
 #, message
 msgid "{0} has unsaved changes: close again to discard them."
+msgstr ""
+
+msgid "{0} isn't added"
 msgstr ""
 
 msgid "{0} isn't installed"

@@ -325,6 +325,9 @@ msgstr "Activa"
 msgid "Add a strategy to the chart first. A strategy is a script that starts with strategy(…)."
 msgstr "Añade primero una estrategia al gráfico. Una estrategia es un script que empieza con strategy(…)."
 
+msgid "Add agent"
+msgstr "Añadir agente"
+
 msgid "Add alert at {0}"
 msgstr "Añadir alerta en {0}"
 
@@ -419,6 +422,9 @@ msgstr "Agente"
 
 msgid "Agent panel"
 msgstr "Panel del agente"
+
+msgid "Agents"
+msgstr "Agentes"
 
 msgid "Alarm"
 msgstr "Alarma"
@@ -3190,6 +3196,9 @@ msgstr "Las entradas comparten fila, muestran ayuda y se atenúan hasta que otra
 msgid "Inside"
 msgstr "Dentro"
 
+msgid "Install"
+msgstr "Instalar"
+
 msgid "Install {0}"
 msgstr "Instalar {0}"
 
@@ -3577,6 +3586,9 @@ msgstr "Cargando…"
 
 msgid "Local"
 msgstr "Local"
+
+msgid "Location"
+msgstr "Ubicación"
 
 msgid "Lock"
 msgstr "Bloquear"
@@ -4358,6 +4370,9 @@ msgstr "Nueve idiomas además del inglés. Sigue el de tu sistema; elige otro en
 msgid "Nine more drawing tools"
 msgstr "Nueve herramientas de dibujo más"
 
+msgid "No agents yet"
+msgstr "Aún no hay agentes"
+
 msgid "No alerts yet"
 msgstr "Aún no hay alertas"
 
@@ -4759,6 +4774,12 @@ msgstr "Abrir {0} en el editor"
 
 msgid "Open, high, low and close values"
 msgstr "Valores de apertura, máximo, mínimo y cierre"
+
+msgid "OpenCode asks before it edits files, runs commands or fetches pages."
+msgstr "OpenCode pregunta antes de editar archivos, ejecutar comandos u obtener páginas."
+
+msgid "OpenCode follows its own permission settings: by default it works without asking."
+msgstr "OpenCode sigue su propia configuración de permisos: por defecto trabaja sin preguntar."
 
 msgid "Opened Order flow"
 msgstr "Abrió el flujo de órdenes"
@@ -6336,6 +6357,9 @@ msgstr "Lado"
 msgid "Sigma"
 msgstr "Sigma"
 
+msgid "Sign in"
+msgstr "Iniciar sesión"
+
 msgid "Sign in to {0}"
 msgstr "Iniciar sesión en {0}"
 
@@ -6359,6 +6383,12 @@ msgstr "Etiquetas de señal"
 
 msgid "Signal line"
 msgstr "Línea de señal"
+
+msgid "Signed in"
+msgstr "Sesión iniciada"
+
+msgid "Signed out"
+msgstr "Sesión cerrada"
 
 msgid "Singapore"
 msgstr "Singapur"
@@ -6777,6 +6807,9 @@ msgstr "Hacer una captura (Alt+S)"
 
 msgid "Take profit"
 msgstr "Toma de beneficios"
+
+msgid "Takes it out of Opentern. Its chats stay."
+msgstr "Lo quita de Opentern. Sus chats se conservan."
 
 msgid "Tallinn"
 msgstr "Tallin"
@@ -7580,6 +7613,9 @@ msgstr "Valores"
 msgid "Vancouver"
 msgstr "Vancouver"
 
+msgid "Version"
+msgstr "Versión"
+
 msgid "Vert grid lines"
 msgstr "Cuadrícula vert."
 
@@ -8206,6 +8242,9 @@ msgstr "{0} no tiene valores que probar."
 #, message
 msgid "{0} has unsaved changes: close again to discard them."
 msgstr "{0} tiene cambios sin guardar: ciérralo otra vez para descartarlos."
+
+msgid "{0} isn't added"
+msgstr "{0} no está añadido"
 
 msgid "{0} isn't installed"
 msgstr "{0} no está instalado"

@@ -1,7 +1,9 @@
 //! Whether the user is signed in to an agent's CLI. Claude Code answers
 //! `claude auth status` (JSON, `loggedIn`), Codex `codex login status` (exit
 //! 0 when signed in), Antigravity a short-lived `agy acp`'s `session/list`
-//! (`acp::signed_in`). Both checked against claude-code 2.1.332 and codex-cli
+//! (`acp::signed_in`). OpenCode needs no sign-in of its own: it's ready
+//! when `opencode models` lists a model (its free ones, a local runtime's
+//! like Ollama's, or a provider's it's signed in to). Both checked against claude-code 2.1.332 and codex-cli
 //! 0.172.
 //!
 //! Signing in happens outside the app: the panel shows the CLI's own login
@@ -57,7 +59,7 @@ pub fn check(agent: Agent, exe: &Path, cwd: &Path, wake: impl Fn() + Send + 'sta
     if agent == Agent::Antigravity {
         let (exe, cwd) = (exe.to_path_buf(), cwd.to_path_buf());
         let _ = std::thread::Builder::new().name("agent-auth".into()).spawn(move || {
-            let _ = tx.send(super::acp::signed_in(&exe, &cwd, std::time::Duration::from_secs(15)));
+            let _ = tx.send(super::agy::signed_in(&exe, &cwd, std::time::Duration::from_secs(15)));
             wake();
         });
         return rx;
@@ -67,6 +69,7 @@ pub fn check(agent: Agent, exe: &Path, cwd: &Path, wake: impl Fn() + Send + 'sta
     match agent {
         Agent::Claude => cmd.args(["auth", "status", "--json"]),
         Agent::Codex => cmd.args(["login", "status"]),
+        Agent::OpenCode => cmd.arg("models"),
         Agent::Antigravity => unreachable!("asked over ACP"),
     };
     let _ = std::thread::Builder::new().name("agent-auth".into()).spawn(move || {
@@ -109,6 +112,24 @@ pub fn check(agent: Agent, exe: &Path, cwd: &Path, wake: impl Fn() + Send + 'sta
     rx
 }
 
+/// `<cli> --version`'s number, off the UI thread (Settings → Agents).
+pub fn version(agent: Agent, exe: &Path, wake: impl Fn() + Send + 'static) -> Receiver<Option<String>> {
+    let (tx, rx) = unbounded();
+    let mut cmd = command(agent, exe);
+    cmd.arg("--version");
+    let _ = std::thread::Builder::new().name("agent-version".into()).spawn(move || {
+        let found = cmd
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()
+            .ok()
+            .and_then(|o| super::setup::version_in(&String::from_utf8_lossy(&o.stdout)));
+        let _ = tx.send(found);
+        wake();
+    });
+    rx
+}
+
 /// The answer to a status command (see `check`).
 fn signed_in(agent: Agent, ok: bool, out: &str) -> bool {
     match agent {
@@ -121,6 +142,8 @@ fn signed_in(agent: Agent, ok: bool, out: &str) -> bool {
         }
         Agent::Codex => ok || !out.to_lowercase().contains("not logged in"),
         Agent::Antigravity => ok,
+        // A model to run, or a CLI too old to list them.
+        Agent::OpenCode => !ok || out.lines().any(|l| l.contains('/')),
     }
 }
 
@@ -159,6 +182,7 @@ fn login_text(agent: Agent, exe: &str, plain: bool, dir: &str, inherited: bool, 
         Agent::Codex => format!("{cli} login"),
         // agy signs in when it starts in a terminal (Google's own advice).
         Agent::Antigravity => cli,
+        Agent::OpenCode => format!("{cli} auth login"),
     };
     match (dir.is_empty(), windows) {
         (true, _) if !inherited => login,
@@ -196,6 +220,12 @@ mod tests {
         assert!(!signed_in(Agent::Codex, false, "WARNING: …\nNot logged in\n"));
         assert!(signed_in(Agent::Codex, true, "Logged in using ChatGPT"));
         assert!(signed_in(Agent::Codex, false, "error: unrecognized subcommand"));
+        assert!(signed_in(
+            Agent::OpenCode,
+            true,
+            "ollama/qwen3:4b\nopencode/big-pickle\n"
+        ));
+        assert!(!signed_in(Agent::OpenCode, true, ""));
     }
 
     #[test]

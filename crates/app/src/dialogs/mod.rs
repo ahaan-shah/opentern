@@ -63,6 +63,8 @@ pub enum Modal {
     /// "Save changes to …?": the layout has unsaved changes (Autosave
     /// off) and is about to be left.
     SaveChanges(crate::layouts::Then),
+    /// Settings → Agents' "Add agent".
+    AddAgent(Box<crate::claude::setup::AddAgent>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -274,6 +276,7 @@ impl App {
                     Modal::ClearCache => clear_cache(ui, self, &t),
                     Modal::PythonNotice => python_notice(ui, &t),
                     Modal::SaveChanges(then) => save_changes(ui, self, &t, *then),
+                    Modal::AddAgent(a) => a.show(ui, self, &t),
                     Modal::WhatsNew(c) => {
                         if crate::whatsnew::card(c, ui, &t) {
                             Done::Close

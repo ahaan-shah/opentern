@@ -325,6 +325,9 @@ msgstr "Активно"
 msgid "Add a strategy to the chart first. A strategy is a script that starts with strategy(…)."
 msgstr "Сначала добавьте стратегию на график. Стратегия — это скрипт, который начинается с strategy(…)."
 
+msgid "Add agent"
+msgstr "Добавить агента"
+
 msgid "Add alert at {0}"
 msgstr "Оповещение на {0}"
 
@@ -419,6 +422,9 @@ msgstr "Агент"
 
 msgid "Agent panel"
 msgstr "Панель агента"
+
+msgid "Agents"
+msgstr "Агенты"
 
 msgid "Alarm"
 msgstr "Будильник"
@@ -3190,6 +3196,9 @@ msgstr "Параметры делят строку, показывают под�
 msgid "Inside"
 msgstr "Внутри"
 
+msgid "Install"
+msgstr "Установить"
+
 msgid "Install {0}"
 msgstr "Установить {0}"
 
@@ -3577,6 +3586,9 @@ msgstr "Загрузка…"
 
 msgid "Local"
 msgstr "Местное"
+
+msgid "Location"
+msgstr "Расположение"
 
 msgid "Lock"
 msgstr "Закрепить"
@@ -4358,6 +4370,9 @@ msgstr "Девять языков помимо английского. Язык 
 msgid "Nine more drawing tools"
 msgstr "Ещё девять инструментов рисования"
 
+msgid "No agents yet"
+msgstr "Агентов пока нет"
+
 msgid "No alerts yet"
 msgstr "Оповещений пока нет"
 
@@ -4759,6 +4774,12 @@ msgstr "Открыть {0} в редакторе"
 
 msgid "Open, high, low and close values"
 msgstr "Значения открытия, максимума, минимума и закрытия"
+
+msgid "OpenCode asks before it edits files, runs commands or fetches pages."
+msgstr "OpenCode спрашивает, прежде чем менять файлы, запускать команды или загружать страницы."
+
+msgid "OpenCode follows its own permission settings: by default it works without asking."
+msgstr "OpenCode следует своим настройкам разрешений: по умолчанию работает, не спрашивая."
 
 msgid "Opened Order flow"
 msgstr "Открыл поток ордеров"
@@ -6336,6 +6357,9 @@ msgstr "Сторона"
 msgid "Sigma"
 msgstr "Сигма"
 
+msgid "Sign in"
+msgstr "Вход"
+
 msgid "Sign in to {0}"
 msgstr "Войти в {0}"
 
@@ -6359,6 +6383,12 @@ msgstr "Метки сигналов"
 
 msgid "Signal line"
 msgstr "Сигнальная линия"
+
+msgid "Signed in"
+msgstr "Вход выполнен"
+
+msgid "Signed out"
+msgstr "Вход не выполнен"
 
 msgid "Singapore"
 msgstr "Сингапур"
@@ -6777,6 +6807,9 @@ msgstr "Сделать снимок (Alt+S)"
 
 msgid "Take profit"
 msgstr "Тейк-профит"
+
+msgid "Takes it out of Opentern. Its chats stay."
+msgstr "Убирает его из Opentern. Чаты останутся."
 
 msgid "Tallinn"
 msgstr "Таллин"
@@ -7580,6 +7613,9 @@ msgstr "Значения"
 msgid "Vancouver"
 msgstr "Ванкувер"
 
+msgid "Version"
+msgstr "Версия"
+
 msgid "Vert grid lines"
 msgstr "Верт. сетка"
 
@@ -8206,6 +8242,9 @@ msgstr "У {0} нет значений для перебора."
 #, message
 msgid "{0} has unsaved changes: close again to discard them."
 msgstr "В {0} есть несохранённые изменения: закройте ещё раз, чтобы отбросить их."
+
+msgid "{0} isn't added"
+msgstr "{0} не добавлен"
 
 msgid "{0} isn't installed"
 msgstr "{0} не установлен"
