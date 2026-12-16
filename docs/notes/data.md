@@ -27,8 +27,9 @@ a pair with fewer.
   `alpaca.rs` (US stocks, IEX/SIP trades → bars), `oanda.rs` (forex, HTTP pricing
   stream, UTC day alignment), `upstox.rs` (NSE/BSE, v3 candles, instrument list
   download for keys, quotes polled 1/s), `ibkr.rs` (Client Portal gateway, snapshots
-  polled 1/s). **The four keyed ones are written from their documented APIs and tested
-  on recorded replies only; nobody has run them against a real account yet.**
+  polled 1/s). The keyed providers have recorded-reply tests. Alpaca's IEX history
+  endpoint was also checked live: send exactly one `limit` per request
+  (a duplicate returns HTTP 400), including on later pages.
   Alpaca without EXT drops pre- and after-hours bars from each page, so
   `latest`/`before` page back (`Alpaca::newest`, `gather`, at most 20 pages)
   until they hold the bars asked for (issue #52, Dec 2026).
