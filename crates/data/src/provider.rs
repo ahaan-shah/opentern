@@ -711,14 +711,10 @@ pub(crate) fn parse_time(s: &str) -> Option<i64> {
     s.parse::<jiff::Timestamp>().ok().map(|t| t.as_millisecond())
 }
 
-/// "BTCUSDT" → ("BTC", "USDT"), splitting at a known quote currency.
-pub(crate) fn split_pair(t: &str) -> Option<(&str, &str)> {
-    const QUOTES: [&str; 12] = [
-        "USDT", "USDC", "FDUSD", "BUSD", "DAI", "USD", "EUR", "GBP", "JPY", "BTC", "ETH", "TRY",
-    ];
-    QUOTES
-        .iter()
-        .find_map(|q| t.strip_suffix(q).filter(|b| !b.is_empty()).map(|b| (b, *q)))
+/// "BTCUSDT" → ("BTC", "USDT"), splitting at a known quote currency of
+/// `exchange` (`opentern_core::split_quote`).
+pub(crate) fn split_pair<'a>(exchange: &str, t: &'a str) -> Option<(&'a str, &'a str)> {
+    opentern_core::split_quote(exchange, t)
 }
 
 #[cfg(test)]
@@ -855,8 +851,14 @@ mod paging_tests {
         let fwd = fwd.unwrap();
         assert_eq!(fwd.first().map(|b| b.time), Some(960));
         assert_eq!(fwd.last().map(|b| b.time), Some(990));
-        assert_eq!(split_pair("BTCUSDT"), Some(("BTC", "USDT")));
-        assert_eq!(split_pair("ETHBTC"), Some(("ETH", "BTC")));
+        assert_eq!(split_pair("BINANCE", "BTCUSDT"), Some(("BTC", "USDT")));
+        assert_eq!(split_pair("BINANCE", "ETHBTC"), Some(("ETH", "BTC")));
+        assert_eq!(split_pair("BINANCE", "BTCFDUSD"), Some(("BTC", "FDUSD")));
+        // Elsewhere there are no BUSD or TUSD pairs: ARB and DOT in dollars.
+        assert_eq!(split_pair("COINBASE", "ARBUSD"), Some(("ARB", "USD")));
+        assert_eq!(split_pair("KRAKEN", "DOTUSD"), Some(("DOT", "USD")));
+        assert_eq!(split_pair("KRAKEN", "BTCCAD"), Some(("BTC", "CAD")));
+        assert_eq!(split_pair("HYPERLIQUID", "HYPEUSDT0"), Some(("HYPE", "USDT0")));
         assert_eq!(parse_time("2024-01-02T14:30:00.000000000Z"), Some(1_704_205_800_000));
         assert_eq!(rfc3339(1_704_205_800_000), "2024-01-02T14:30:00Z");
     }

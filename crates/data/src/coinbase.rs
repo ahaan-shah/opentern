@@ -40,7 +40,7 @@ pub fn product(sym: &Symbol) -> String {
     if t.contains('-') {
         return t.to_string();
     }
-    match provider::split_pair(t) {
+    match provider::split_pair("COINBASE", t) {
         Some((b, q)) => format!("{b}-{q}"),
         None => t.to_string(),
     }
@@ -198,5 +198,7 @@ mod tests {
             serde_json::json!({"type":"match","price":"64210.5","size":"0.01","time":"2023-11-14T22:13:20.123456Z"});
         assert_eq!(parse_match(&m), Some((1_700_000_000_123, 64210.5, 0.01)));
         assert_eq!(product(&Symbol::bare("COINBASE:ETHUSD")), "ETH-USD");
+        // A coin ending in B in dollars: not "AR-BUSD".
+        assert_eq!(product(&Symbol::bare("COINBASE:ARBUSD")), "ARB-USD");
     }
 }

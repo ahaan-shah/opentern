@@ -60,7 +60,7 @@ pub fn inst_id(sym: &Symbol) -> String {
     if t.contains('-') {
         return format!("{t}{swap}");
     }
-    match provider::split_pair(t) {
+    match provider::split_pair("OKX", t) {
         Some((b, q)) => format!("{b}-{q}{swap}"),
         None => format!("{t}{swap}"),
     }

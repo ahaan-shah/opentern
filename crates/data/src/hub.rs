@@ -800,10 +800,7 @@ pub fn successor(known: &[Symbol], sym: &Symbol) -> Option<Symbol> {
     if !has_list {
         return None;
     }
-    let base = match sym.description.split_once(" / ") {
-        Some((b, _)) => crate::overview::coin_ticker(b),
-        None => crate::overview::coin_ticker(crate::provider::split_pair(sym.ticker())?.0),
-    };
+    let base = crate::overview::coin_ticker(&crate::asset::coin(sym)?);
     crate::overview::crypto_pairs(known).remove(&base)
 }
 
@@ -2631,8 +2628,8 @@ mod tests {
     use super::*;
 
     fn pair(id: &str) -> Symbol {
-        let (_, t) = id.split_once(':').unwrap();
-        let (b, q) = crate::provider::split_pair(t).unwrap();
+        let (ex, t) = id.split_once(':').unwrap();
+        let (b, q) = crate::provider::split_pair(ex, t).unwrap();
         Symbol {
             id: id.into(),
             description: format!("{b} / {q}"),

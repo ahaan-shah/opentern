@@ -625,8 +625,9 @@ fn crypto_hotlist() {
     }
 }
 
-/// Headlines from every source for a coin, Indian and US stocks, an index
-/// and a currency pair.
+/// Headlines from every source for a coin, Indian and US stocks, an index,
+/// a currency pair, pairs in other quotes and Hyperliquid's markets on
+/// shares, gold, an index and a private company.
 #[test]
 #[ignore]
 fn news_for_each_market() {
@@ -644,6 +645,14 @@ fn news_for_each_market() {
         s("NSE:NIFTY", "Nifty 50 Index", AssetKind::Index),
         s("NASDAQ:AAPL", "Apple Inc.", AssetKind::Stock),
         s("FX:EURUSD", "EUR/USD", AssetKind::Forex),
+        // Pairs in other quotes, and markets that follow something else.
+        s("BINANCE:BTCFDUSD", "BTC / FDUSD", AssetKind::Crypto),
+        s("COINBASE:ARBUSD", "ARB / USD", AssetKind::Crypto),
+        s("BINANCE:1000PEPEUSDT.P", "1000PEPE / USDT Perpetual", AssetKind::Crypto),
+        s("HYPERLIQUID:XYZ_TSLAUSDC.P", "TSLA / USDC Perpetual (XYZ)", AssetKind::Crypto),
+        s("HYPERLIQUID:XYZ_GOLDUSDC.P", "Gold / USDC Perpetual (XYZ)", AssetKind::Crypto),
+        s("HYPERLIQUID:XYZ_SP500USDC.P", "S&P 500 / USDC Perpetual (XYZ)", AssetKind::Crypto),
+        s("HYPERLIQUID:PARA_OAIUSDH.P", "OpenAI / USDH Perpetual (PARA)", AssetKind::Crypto),
     ] {
         let items = opentern_data::feeds::news(&sym, false).expect("news");
         let mut by: std::collections::BTreeMap<&str, usize> = Default::default();

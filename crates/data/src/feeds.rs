@@ -300,20 +300,21 @@ fn demo_hotlist(market: HotMarket, kind: HotKind) -> Vec<HotRow> {
     rows
 }
 
-/// The query Yahoo's search understands for a symbol's news.
+/// The query Yahoo's search understands for a symbol's news (not a
+/// coin's: those come from crypto outlets).
 fn news_query(sym: &Symbol) -> String {
-    match sym.exchange() {
-        "BINANCE" | "BYBIT" | "OKX" | "COINBASE" | "KRAKEN" | "BITFINEX" | "GEMINI" | "HYPERLIQUID" => {
-            let t = sym.ticker();
-            let t = t.strip_suffix(".P").unwrap_or(t);
-            let base = ["USDT", "USDC", "USD", "BTC", "EUR"]
-                .iter()
-                .find_map(|q| t.strip_suffix(q).filter(|b| !b.is_empty()))
-                .unwrap_or(t);
-            format!("{base}-USD")
-        }
-        _ => crate::yahoo::ticker(&sym.id),
+    let t = crate::yahoo::ticker(&sym.id);
+    // Yahoo writes share classes with a dash: BRK-B.
+    if matches!(sym.exchange(), "NASDAQ" | "NYSE" | "AMEX" | "ARCA" | "BATS" | "US") {
+        t.replace('.', "-")
+    } else {
+        t
     }
+}
+
+/// A coin's ticker for its news: the market's coin, else its ticker.
+fn news_coin(sym: &Symbol) -> String {
+    crate::asset::coin(sym).unwrap_or_else(|| sym.ticker().trim_end_matches(".P").to_string())
 }
 
 pub(crate) fn parse_news(v: &serde_json::Value) -> Vec<NewsItem> {
@@ -438,13 +439,19 @@ pub(crate) const COINS: [(&str, &str); 30] = [
 /// "Reliance Industries Limited", "Bitcoin" for BTCUSDT.
 fn news_name(sym: &Symbol) -> String {
     if sym.kind == AssetKind::Crypto {
-        let base = news_query(sym);
-        let base = base.trim_end_matches("-USD");
+        let base = news_coin(sym);
         return COINS
             .iter()
             .find(|c| c.0 == base)
             .map(|c| c.1.to_string())
-            .unwrap_or_else(|| base.to_string());
+            .unwrap_or(base);
+    }
+    // A currency pair by its pair ("EUR/USD"), not its first currency.
+    if sym.kind == AssetKind::Forex {
+        let t: String = sym.ticker().chars().filter(|c| c.is_ascii_alphabetic()).collect();
+        if t.len() == 6 {
+            return format!("{}/{}", &t[..3], &t[3..]);
+        }
     }
     let mut name = sym.description.split(" / ").next().unwrap_or("").trim().to_string();
     if name.is_empty() || name == sym.ticker() {
@@ -531,10 +538,28 @@ pub fn news(sym: &Symbol, demo: bool) -> Result<Vec<NewsItem>> {
             })
             .collect());
     }
+    // A perpetual or token that follows a share, a commodity, an index or
+    // a currency (Hyperliquid's XYZ_TSLA, Binance's XAUUSDT.P): that
+    // one's news.
+    match crate::asset::underlying(sym) {
+        Some(crate::asset::Underlying::UsShare(t)) => {
+            let share = Symbol {
+                kind: AssetKind::Stock,
+                ..Symbol::bare(&format!("US:{t}"))
+            };
+            return news(&share, demo);
+        }
+        Some(crate::asset::Underlying::Listed(s)) => return news(&s, demo),
+        Some(crate::asset::Underlying::Unlisted { ticker, name }) => {
+            let q = format!("\"{}\"", name.unwrap_or(&ticker));
+            return Ok(merge(google_news(&q, false)?, provider::now_ms()));
+        }
+        None => {}
+    }
     let name = news_name(sym);
     let mut terms = vec![name.to_lowercase()];
     let ticker = match sym.kind {
-        AssetKind::Crypto => news_query(sym).trim_end_matches("-USD").to_lowercase(),
+        AssetKind::Crypto => news_coin(sym).to_lowercase(),
         _ => sym.ticker().to_lowercase(),
     };
     if ticker.len() >= 3 && !terms.contains(&ticker) {
@@ -668,7 +693,7 @@ mod tests {
         let r = parse_yahoo_screener(&v);
         assert_eq!(r[0].symbol.id, "NASDAQ:AAPL");
         let btc = Symbol::bare("BINANCE:BTCUSDT");
-        assert_eq!(news_query(&btc), "BTC-USD");
+        assert_eq!(news_coin(&btc), "BTC");
         let rss = "<rss><channel><item><title><![CDATA[Bitcoin &amp; friends]]></title><link>https://a/b</link>\
                    <pubDate>Sat, 10 Oct 2026 06:45:51 +0000</pubDate></item></channel></rss>";
         let n = parse_rss(rss, "X");
@@ -705,6 +730,17 @@ mod tests {
             "Nifty 50"
         );
         assert_eq!(news_name(&s("NSE:TCS", "", AssetKind::Stock)), "TCS");
+        // Any quote a pair has (issue raised in pull request #120), and
+        // coins counted in thousands.
+        assert_eq!(news_name(&s("BINANCE:BTCFDUSD", "", AssetKind::Crypto)), "Bitcoin");
+        assert_eq!(news_name(&s("BINANCE:ETHTRY", "", AssetKind::Crypto)), "Ethereum");
+        assert_eq!(news_name(&s("KRAKEN:SOLGBP", "SOL / GBP", AssetKind::Crypto)), "Solana");
+        assert_eq!(news_name(&s("BINANCE:1000PEPEUSDT.P", "", AssetKind::Crypto)), "Pepe");
+        assert_eq!(
+            news_name(&s("FX:EURUSD", "Euro / U.S. Dollar", AssetKind::Forex)),
+            "EUR/USD"
+        );
+        assert_eq!(news_query(&Symbol::bare("US:BRK.B")), "BRK-B");
         let terms = vec!["solana".to_string(), "sol".to_string()];
         assert!(mentions("Mirae issues tokenized notes on Solana", &terms));
         assert!(!mentions("A solution for stablecoins", &terms));

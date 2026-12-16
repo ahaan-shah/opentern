@@ -147,15 +147,7 @@ fn ink(t: &Theme, fill: Color32) -> Color32 {
 
 /// What a tile shows: the coin, not the pair.
 pub fn short(m: &Member) -> String {
-    let t = m.symbol.ticker();
-    if m.symbol.kind == opentern_core::AssetKind::Crypto {
-        for q in ["USDT", "USDC", "USD"] {
-            if let Some(b) = t.strip_suffix(q).filter(|b| !b.is_empty()) {
-                return b.to_string();
-            }
-        }
-    }
-    t.to_string()
+    opentern_data::asset::coin(&m.symbol).unwrap_or_else(|| m.symbol.ticker().to_string())
 }
 
 /// A market cap or volume in the market's style (Settings → General).

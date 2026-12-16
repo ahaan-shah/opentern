@@ -63,11 +63,6 @@ pub struct Logos {
     got_tx: Sender<(String, Option<Image>)>,
 }
 
-/// Quote currencies stripped from a crypto pair to find its coin.
-const QUOTES: [&str; 12] = [
-    "USDT", "USDC", "FDUSD", "BUSD", "TUSD", "DAI", "USD", "EUR", "GBP", "TRY", "BTC", "ETH",
-];
-
 /// The cache key for a symbol's logo (None: letter disc only).
 fn key(s: &Symbol) -> Option<String> {
     // It names a file, and symbols can come from an imported watchlist.
@@ -77,7 +72,7 @@ fn key(s: &Symbol) -> Option<String> {
 fn file_key(s: &Symbol) -> Option<String> {
     let ticker = s.ticker().to_uppercase();
     match s.kind {
-        AssetKind::Crypto => coin(&ticker).map(|c| format!("coin-{c}")),
+        AssetKind::Crypto => coin(s).map(|c| format!("coin-{c}")),
         AssetKind::Stock | AssetKind::Fund => {
             let t: String = ticker.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
             (!t.is_empty()).then(|| format!("co-{}-{}", s.exchange().to_lowercase(), t.to_lowercase()))
@@ -262,163 +257,6 @@ fn forex_flags(s: &Symbol) -> Option<(&'static str, &'static str)> {
     Some((currency_flag(&b)?, currency_flag(&q)?))
 }
 
-/// Hyperliquid's builder-dex markets that aren't a listed company, a
-/// commodity, a currency or an index we draw: private companies, crypto
-/// gauges, foreign shares with no US ticker. A letter, never a look-alike.
-const HYPERLIQUID_NO_LOGO: [&str; 26] = [
-    "OAI",
-    "ANTH",
-    "ANT",
-    "SPCX",
-    "MINIMAX",
-    "ZHIPU",
-    "SHEIN",
-    "UNITREE",
-    "CXMT",
-    "JIO",
-    "TOTAL2",
-    "OTHERS",
-    "BTCD",
-    "BVIV",
-    "PURRDAT",
-    "ANSEM",
-    "SMSN",
-    "SKHX",
-    "SKHY",
-    "SOFTBANK",
-    "HYUNDAI",
-    "KIOXIA",
-    "XIAOMI",
-    "TCNT",
-    "CAMBRICON",
-    "GIGADEV",
-];
-
-/// US shares and funds traded as tokens on crypto exchanges (Bybit's
-/// xStocks, Binance's bStocks): the coin and the share it follows. Taken
-/// from the exchanges' own lists (Dec 2026: Bybit's `symbolType: xstocks`,
-/// Binance's products named "… (bStocks)"), never guessed from the suffix:
-/// BB, CVX and BEAMX are coins of their own. Private companies are left out
-/// (a letter, as on Hyperliquid). New listings: add them here.
-const TOKENIZED: [(&str, &str); 116] = [
-    ("AAOIB", "AAOI"),
-    ("AAPLB", "AAPL"),
-    ("AAPLX", "AAPL"),
-    ("ADBEB", "ADBE"),
-    ("AGPUB", "AGPU"),
-    ("ALABB", "ALAB"),
-    ("AMATB", "AMAT"),
-    ("AMCB", "AMC"),
-    ("AMDB", "AMD"),
-    ("AMZNB", "AMZN"),
-    ("AMZNX", "AMZN"),
-    ("APPB", "APP"),
-    ("ARMB", "ARM"),
-    ("ASMLB", "ASML"),
-    ("ASTSB", "ASTS"),
-    ("AVGOB", "AVGO"),
-    ("AXTIB", "AXTI"),
-    ("BABAB", "BABA"),
-    ("BEB", "BE"),
-    ("BMNRB", "BMNR"),
-    ("BNCB", "BNC"),
-    ("BOTB", "BOT"),
-    ("BRKBB", "BRK.B"),
-    ("CBRSB", "CBRS"),
-    ("COHRB", "COHR"),
-    ("COINB", "COIN"),
-    ("COINX", "COIN"),
-    ("CRCLB", "CRCL"),
-    ("CRCLX", "CRCL"),
-    ("CRDOB", "CRDO"),
-    ("CRMB", "CRM"),
-    ("CRWDB", "CRWD"),
-    ("CRWVB", "CRWV"),
-    ("CYPHB", "CYPH"),
-    ("DELLB", "DELL"),
-    ("DJTB", "DJT"),
-    ("DRAMB", "DRAM"),
-    ("EWJB", "EWJ"),
-    ("EWTB", "EWT"),
-    ("EWYB", "EWY"),
-    ("EWZB", "EWZ"),
-    ("EWZSB", "EWZS"),
-    ("FLNCB", "FLNC"),
-    ("FWDIB", "FWDI"),
-    ("GLWB", "GLW"),
-    ("GMEB", "GME"),
-    ("GOOGLB", "GOOGL"),
-    ("GOOGLX", "GOOGL"),
-    ("GPROB", "GPRO"),
-    ("GSB", "GS"),
-    ("HIMSB", "HIMS"),
-    ("HOODB", "HOOD"),
-    ("HOODX", "HOOD"),
-    ("HPEB", "HPE"),
-    ("IBMB", "IBM"),
-    ("INTCB", "INTC"),
-    ("INTWB", "INTW"),
-    ("IRENB", "IREN"),
-    ("IWMB", "IWM"),
-    ("JPMB", "JPM"),
-    ("KORUB", "KORU"),
-    ("LITEB", "LITE"),
-    ("LLYB", "LLY"),
-    ("MCDX", "MCD"),
-    ("MDBB", "MDB"),
-    ("MELIB", "MELI"),
-    ("METAB", "META"),
-    ("METAX", "META"),
-    ("MRNAB", "MRNA"),
-    ("MRVLB", "MRVL"),
-    ("MSFTB", "MSFT"),
-    ("MSTRB", "MSTR"),
-    ("MUB", "MU"),
-    ("MUUB", "MUU"),
-    ("MVLLB", "MVLL"),
-    ("NBISB", "NBIS"),
-    ("NFLXB", "NFLX"),
-    ("NOKB", "NOK"),
-    ("NUB", "NU"),
-    ("NVDAB", "NVDA"),
-    ("NVDAX", "NVDA"),
-    ("ORCLB", "ORCL"),
-    ("PDDB", "PDD"),
-    ("PLTRB", "PLTR"),
-    ("PYPLB", "PYPL"),
-    ("QCOMB", "QCOM"),
-    ("QNTB", "QNT"),
-    ("QQQB", "QQQ"),
-    ("RDDTB", "RDDT"),
-    ("RKLBB", "RKLB"),
-    ("SECZB", "SECZ"),
-    ("SHAZB", "SHAZ"),
-    ("SKDDB", "SKDD"),
-    ("SKUUB", "SKUU"),
-    ("SMCIB", "SMCI"),
-    ("SMHB", "SMH"),
-    ("SNDKB", "SNDK"),
-    ("SNXXB", "SNXX"),
-    ("SOXLB", "SOXL"),
-    ("SOXSB", "SOXS"),
-    ("SPYB", "SPY"),
-    ("SQQQB", "SQQQ"),
-    ("STXB", "STX"),
-    ("TENCENTB", "TENCENT"),
-    ("TMFB", "TMF"),
-    ("TQQQB", "TQQQ"),
-    ("TSLAB", "TSLA"),
-    ("TSLAX", "TSLA"),
-    ("TSMB", "TSM"),
-    ("USARB", "USAR"),
-    ("USDEB", "USDE"),
-    ("UVXYB", "UVXY"),
-    ("VSTB", "VST"),
-    ("WDCB", "WDC"),
-    ("WENB", "WEN"),
-    ("ZMB", "ZM"),
-];
-
 /// A US share or fund: on the exchange whose logo we ship, else any of them
 /// (`US`, tried in turn).
 fn us_share(ticker: &str) -> Symbol {
@@ -448,6 +286,7 @@ fn us_share(ticker: &str) -> Symbol {
 /// index or company it follows (`COMEX:GC1!`, `FX:EURUSD`, `SP:SPX`,
 /// `NASDAQ:TSLA`). None for anything else (the symbol itself).
 fn stand_in(s: &Symbol) -> Option<Symbol> {
+    use opentern_data::asset::{Underlying, underlying};
     // Open interest (`…_OI`): its perpetual's logo.
     if let Some(perp) = opentern_core::oi_perp(&s.id) {
         let perp = Symbol {
@@ -456,124 +295,31 @@ fn stand_in(s: &Symbol) -> Option<Symbol> {
         };
         return stand_in(&perp).or(Some(perp));
     }
-    // A perpetual on a share, a commodity or a currency pair (Binance's,
-    // Bybit's and OKX's lists say which): what it follows.
-    if let Some(f) = opentern_core::perp_follows(s) {
-        let base = s
-            .description
-            .split(" / ")
-            .next()
-            .unwrap_or_default()
-            .to_ascii_uppercase();
-        if base.is_empty() || !base.chars().all(|c| c.is_ascii_alphanumeric()) {
-            return None;
-        }
-        return match f {
-            opentern_core::Follows::Stock => Some(us_share(match base.as_str() {
-                "BRKB" => "BRK.B",
-                "BRKA" => "BRK.A",
-                b => b,
-            })),
-            opentern_core::Follows::Commodity => {
-                let c = Symbol {
-                    kind: AssetKind::Commodity,
-                    ..Symbol::bare(&format!("PERP:{base}"))
-                };
-                opentern_core::commodity_of(&c).is_some().then_some(c)
-            }
-            opentern_core::Follows::Forex => {
-                let pair = if base.len() == 3 { format!("{base}USD") } else { base };
-                Some(Symbol {
-                    kind: AssetKind::Forex,
-                    ..Symbol::bare(&format!("FX:{pair}"))
-                })
-            }
-        };
-    }
-    if s.kind == AssetKind::Crypto
-        && let Some(base) = coin(s.ticker())
-        && let Some((_, share)) = TOKENIZED.iter().find(|(t, _)| t.eq_ignore_ascii_case(&base))
-    {
-        return Some(us_share(share));
-    }
-    if s.exchange() != "HYPERLIQUID" {
-        return None;
-    }
-    let t = s.ticker().strip_suffix(".P").unwrap_or(s.ticker());
-    let t = ["USDC", "USDT0", "USDH", "USDE"]
-        .iter()
-        .find_map(|q| t.strip_suffix(q).filter(|b| !b.is_empty()))
-        .unwrap_or(t);
-    let make = |id: &str, kind| {
-        Some(Symbol {
-            kind,
-            ..Symbol::bare(id)
-        })
-    };
-    let Some((_, name)) = t.split_once('_') else {
+    match underlying(s) {
+        Some(Underlying::UsShare(t)) => Some(us_share(&t)),
+        Some(Underlying::Listed(l)) => Some(l),
+        // Named as itself, so its letter is its own.
+        Some(Underlying::Unlisted { ticker, .. }) => Some(Symbol {
+            kind: AssetKind::Futures,
+            ..Symbol::bare(&format!("HYPERLIQUID:{ticker}"))
+        }),
         // kPEPE is a thousand PEPE: the coin's logo.
-        let coin = t
-            .strip_prefix('k')
-            .filter(|c| c.starts_with(|ch: char| ch.is_ascii_uppercase()))?;
-        return make(&format!("HYPERLIQUID:{coin}USDC.P"), AssetKind::Crypto);
-    };
-    let name = name.to_ascii_uppercase();
-    let (id, kind) = match name.as_str() {
-        "GOLD" => ("COMEX:GC1!", AssetKind::Commodity),
-        "SILVER" => ("COMEX:SI1!", AssetKind::Commodity),
-        "COPPER" => ("COMEX:HG1!", AssetKind::Commodity),
-        "PLATINUM" => ("NYMEX:PL1!", AssetKind::Commodity),
-        "PALLADIUM" => ("NYMEX:PA1!", AssetKind::Commodity),
-        "CL" | "WTI" => ("NYMEX:CL1!", AssetKind::Commodity),
-        "BRENTOIL" | "BRENT" => ("ICEEUR:BRN1!", AssetKind::Commodity),
-        "NATGAS" => ("NYMEX:NG1!", AssetKind::Commodity),
-        "HO" => ("NYMEX:HO1!", AssetKind::Commodity),
-        "EUR" => ("FX:EURUSD", AssetKind::Forex),
-        "GBP" => ("FX:GBPUSD", AssetKind::Forex),
-        "JPY" => ("FX:USDJPY", AssetKind::Forex),
-        "SP500" => ("SP:SPX", AssetKind::Index),
-        "XYZ100" => ("NASDAQ:NDX", AssetKind::Index),
-        "JP225" => ("TVC:NI225", AssetKind::Index),
-        "KR200" => ("TVC:KOSPI", AssetKind::Index),
-        "NIFTY" => ("NSE:NIFTY", AssetKind::Index),
-        "2Y" | "10Y" | "30Y" => ("TVC:US10Y", AssetKind::Index),
-        "RELIANCE" => ("NSE:RELIANCE", AssetKind::Stock),
-        n if HYPERLIQUID_NO_LOGO.contains(&n) || !n.chars().all(|c| c.is_ascii_alphanumeric()) => {
-            // Named as itself, so its letter is its own.
-            return make(&format!("HYPERLIQUID:{n}"), AssetKind::Futures);
+        None if s.exchange() == "HYPERLIQUID" => {
+            let c = opentern_data::asset::coin(s)?;
+            let own = s.ticker().trim_end_matches(".P");
+            (!own.starts_with(&c)).then(|| Symbol {
+                kind: AssetKind::Crypto,
+                ..Symbol::bare(&format!("HYPERLIQUID:{c}USDC.P"))
+            })
         }
-        n => return Some(us_share(n)),
-    };
-    make(id, kind)
+        None => None,
+    }
 }
 
-/// A crypto pair's coin: BTCUSDT → btc.
-fn coin(ticker: &str) -> Option<String> {
-    // A perpetual (BTCUSDT.P) and its open interest (BTCUSDT.P_OI) show
-    // the coin's logo.
-    let pair = ticker
-        .trim_end_matches("_OI")
-        .trim_end_matches(".P")
-        .replace(['-', '/', '_'], "");
-    let base = QUOTES
-        .iter()
-        .find_map(|q| pair.strip_suffix(q).filter(|b| b.len() >= 2))
-        .unwrap_or(&pair);
-    let base = match base {
-        "XBT" => "BTC",
-        "XDG" => "DOGE",
-        b => b,
-    };
-    // Binance quotes some coins per thousand or million (1000SATS,
-    // 1MBABYDOGE): the coin's own logo.
-    let base = ["1000000", "1000", "1M"]
-        .iter()
-        .find_map(|m| {
-            base.strip_prefix(m)
-                .filter(|b| b.len() >= 2 && b.starts_with(|c: char| c.is_ascii_alphabetic()))
-        })
-        .unwrap_or(base);
-    (!base.is_empty() && base.chars().all(|c| c.is_ascii_alphanumeric())).then(|| base.to_lowercase())
+/// A crypto market's coin, lower case: BTCUSDT → btc, 1000PEPEUSDT.P →
+/// pepe (`opentern_data::asset::coin`, as news and the overview read it).
+fn coin(s: &Symbol) -> Option<String> {
+    opentern_data::asset::coin(s).map(|c| c.to_lowercase())
 }
 
 /// Words that say what kind of company, not which.
@@ -745,7 +491,7 @@ fn find(
     dir: &Path,
 ) -> Option<String> {
     if s.kind == AssetKind::Crypto {
-        let c = coin(&s.ticker().to_uppercase())?;
+        let c = coin(s)?;
         let w3 = format!("{W3}/dist/svgs/tokens/background/{}.svg.js", c.to_uppercase());
         if let Some(svg) = fetch(agent, m, &w3).and_then(|js| js_string(&js)) {
             return Some(format!("square\n{svg}"));
@@ -1409,10 +1155,18 @@ mod tests {
         assert_eq!(key(&sym("BTCUSDT")).as_deref(), Some("coin-btc"));
         assert_eq!(key(&sym("EURUSD")), None);
         // Coins quoted per thousand or million share the coin's logo.
-        assert_eq!(coin("1000SATSUSDT").as_deref(), Some("sats"));
-        assert_eq!(coin("1MBABYDOGEUSDT").as_deref(), Some("babydoge"));
-        assert_eq!(coin("1INCHUSDT").as_deref(), Some("1inch"));
-        assert_eq!(coin("BTCUSDT.P").as_deref(), Some("btc"));
+        let c = |id: &str| {
+            coin(&Symbol {
+                kind: AssetKind::Crypto,
+                ..Symbol::bare(id)
+            })
+        };
+        assert_eq!(c("BINANCE:1000SATSUSDT").as_deref(), Some("sats"));
+        assert_eq!(c("BINANCE:1MBABYDOGEUSDT").as_deref(), Some("babydoge"));
+        assert_eq!(c("BINANCE:1INCHUSDT").as_deref(), Some("1inch"));
+        assert_eq!(c("BINANCE:BTCUSDT.P").as_deref(), Some("btc"));
+        // Not DO in TUSD: Polkadot's logo.
+        assert_eq!(c("KRAKEN:DOTUSD").as_deref(), Some("dot"));
         let slugs: HashSet<String> = ["apple", "nvidia", "reliance-industries-limited", "reliance"]
             .into_iter()
             .map(String::from)

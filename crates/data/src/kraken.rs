@@ -36,7 +36,7 @@ fn minutes(tf: Timeframe) -> Option<u32> {
 /// "KRAKEN:BTCUSD" → ("XBTUSD" for REST, "BTC/USD" for the websocket).
 pub fn pairs(sym: &Symbol) -> (String, String) {
     let t = sym.ticker();
-    let (b, q) = provider::split_pair(t)
+    let (b, q) = provider::split_pair("KRAKEN", t)
         // Quotes `split_pair` doesn't know (CAD, AUD, CHF ...): the last
         // three letters, like Kraken's other fiat quotes.
         .or_else(|| (t.len() > 3 && t.is_ascii()).then(|| t.split_at(t.len() - 3)))
@@ -211,7 +211,11 @@ mod tests {
             pairs(&Symbol::bare("KRAKEN:BTCUSD")),
             ("XBTUSD".into(), "BTC/USD".into())
         );
-        // Kraken lists these quotes too; `split_pair` doesn't know them.
+        // Kraken's other fiat quotes; ARB in dollars, not AR in BUSD.
+        assert_eq!(
+            pairs(&Symbol::bare("KRAKEN:ARBUSD")),
+            ("ARBUSD".into(), "ARB/USD".into())
+        );
         assert_eq!(
             pairs(&Symbol::bare("KRAKEN:BTCCAD")),
             ("XBTCAD".into(), "BTC/CAD".into())

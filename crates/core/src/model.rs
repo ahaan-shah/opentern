@@ -155,7 +155,7 @@ impl Symbol {
         if let Some(perp) = oi_perp(id) {
             return open_interest(&Symbol::bare(perp));
         }
-        let crypto = id.starts_with("BINANCE:");
+        let crypto = id.split_once(':').is_some_and(|(ex, _)| CRYPTO_EXCHANGES.contains(&ex));
         let forex = id.starts_with("FX:");
         Symbol {
             id: id.to_string(),
@@ -716,6 +716,51 @@ pub fn oi_in_usd(exchange: &str) -> bool {
     matches!(exchange, "OKX" | "HYPERLIQUID")
 }
 
+/// The crypto exchanges: a symbol on one is a coin (or follows something
+/// as a perpetual or token) from the moment it's known by its id alone.
+pub const CRYPTO_EXCHANGES: [&str; 8] = [
+    "BINANCE",
+    "BYBIT",
+    "OKX",
+    "COINBASE",
+    "KRAKEN",
+    "BITFINEX",
+    "GEMINI",
+    "HYPERLIQUID",
+];
+
+/// The currencies and coins crypto pairs are quoted in, in one place.
+/// `split_quote` picks the longest that ends a ticker.
+const QUOTES: [&str; 37] = [
+    // Stablecoins (Hyperliquid's dexes settle in USDT0, USDH and USDE).
+    "USDT", "USDT0", "USDC", "USDE", "USDH", "USD1", "PYUSD", "RLUSD", "DAI", "EURC", "USD", // Money.
+    "EUR", "GBP", "JPY", "TRY", "BRL", "AUD", "CAD", "CHF", "ARS", "MXN", "PLN", "ZAR", "UAH", "IDR", "COP", "CZK",
+    "RON", "NGN", "INR", "KRW", "SGD", "HKD", // Coins.
+    "BTC", "ETH", "BNB", "XBT",
+];
+
+/// Quoted only on Binance (which has no plain USD pairs): elsewhere
+/// `ARBUSD` is ARB in dollars, not AR in BUSD, and `DOTUSD` DOT, not DO
+/// in TUSD.
+const BINANCE_QUOTES: [&str; 3] = ["FDUSD", "BUSD", "TUSD"];
+
+/// A crypto pair's coin and quote on `exchange`: `BTCUSDT` → (BTC, USDT),
+/// `BTCFDUSD` on Binance → (BTC, FDUSD), `ARBUSD` on Kraken → (ARB, USD).
+/// No ".P" (take it off first). None when no quote we know ends it.
+/// A symbol's own `currency`, when it has one, is surer than this.
+pub fn split_quote<'a>(exchange: &str, t: &'a str) -> Option<(&'a str, &'a str)> {
+    let extra: &[&str] = if exchange == "BINANCE" || exchange.is_empty() {
+        &BINANCE_QUOTES
+    } else {
+        &[]
+    };
+    QUOTES
+        .iter()
+        .chain(extra)
+        .filter_map(|q| t.strip_suffix(q).filter(|b| !b.is_empty()).map(|b| (b, &t[b.len()..])))
+        .max_by_key(|(_, q)| q.len())
+}
+
 /// A perpetual's coin: from its description ("BTC / USDT Perpetual"), else
 /// its ticker ("BTCUSDT.P", "XYZ_GOLDUSDC.P").
 fn perp_coin(perp: &Symbol) -> String {
@@ -726,11 +771,7 @@ fn perp_coin(perp: &Symbol) -> String {
     }
     let t = perp.ticker().trim_end_matches(".P");
     let t = t.split_once('_').map_or(t, |(_, c)| c);
-    ["USDT0", "USDT", "USDC", "USDH", "USDE", "USD"]
-        .iter()
-        .find_map(|q| t.strip_suffix(q).filter(|c| !c.is_empty()))
-        .unwrap_or(t)
-        .to_string()
+    split_quote(perp.exchange(), t).map_or(t, |(b, _)| b).to_string()
 }
 
 /// The open interest ticker of a perpetual: its id and `_OI`, counted in

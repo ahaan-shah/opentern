@@ -867,3 +867,29 @@ TradingView's name: the perp's id and `_OI` (`BYBIT:BTCUSDT.P_OI`;
   network, and OKX's www host too, while its other hosts answer the history
   endpoint with an empty list (the current value works, so an OKX OI chart
   records). Rerun on another network.
+
+## What a market is about (`asset.rs`, Dec 2026, from PR #120)
+
+One place says what any symbol is about; don't strip quotes by hand anywhere
+else. `asset::coin(sym)` is a crypto market's coin, upper case: the
+symbol's own `currency` first, then its description's base when the ticker
+starts with it, then `opentern_core::split_quote(exchange, ticker)`; then
+`1000`/`10000`/`1000000`/`1M` (and Hyperliquid's `k`) come off, and
+XBT/XDG become BTC/DOGE. `asset::underlying(sym)` is what a perpetual or
+token follows: a US share (`UsShare`), a commodity, index or currency pair
+(`Listed`, its description the plain name) or something unlisted (a
+private company, a gauge). News, logos (`stand_in` is a thin adapter), the
+overview's tiles and the related-pairs lookup all read these.
+
+- **One quote list** (`core::split_quote`), longest match wins. FDUSD, BUSD
+  and TUSD count only on Binance: elsewhere `ARBUSD` is ARB in dollars and
+  `DOTUSD` DOT (before, Coinbase asked for `AR-BUSD` and Kraken's stream
+  for `AR/BUSD`). `provider::split_pair` takes the exchange.
+- `Symbol::bare` marks every exchange in `CRYPTO_EXCHANGES` as crypto, not
+  only Binance.
+- News for a market that follows something is that thing's news (Yahoo and
+  Google for TSLA, "Gold price", the S&P 500's); an unlisted one is searched
+  by name. Forex news searches the pair ("EUR/USD").
+- Search ranking's quote preferences (`hub.rs`) and the overview's
+  USDT-only lists are about choosing pairs, not reading them: left as they
+  are.

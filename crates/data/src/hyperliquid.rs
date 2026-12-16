@@ -127,7 +127,7 @@ pub(crate) fn parse_ws(v: &serde_json::Value) -> Vec<Bar> {
 /// (Hyperliquid lists only tickers), so a search by name finds them.
 /// Listed companies are found through the stock search instead
 /// (`underlying`).
-fn name_of(c: &str) -> Option<&'static str> {
+pub(crate) fn name_of(c: &str) -> Option<&'static str> {
     Some(match c {
         "SPCX" => "SpaceX",
         "OAI" => "OpenAI",

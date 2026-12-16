@@ -313,7 +313,7 @@ pub fn guess_currency(id: &str) -> String {
         "BINANCE" | "BYBIT" | "OKX" | "COINBASE" | "KRAKEN" | "BITFINEX" | "GEMINI" | "HYPERLIQUID" => {
             // A perpetual ("BTCUSDT.P") is quoted like its spot pair.
             let t = t.strip_suffix(".P").unwrap_or(t).replace(['-', '/'], "");
-            crate::provider::split_pair(&t)
+            crate::provider::split_pair(ex, &t)
                 .map(|(_, q)| q.to_string())
                 // Kraken's other quotes (CAD, AUD, CHF ...): the last three
                 // letters, as `kraken::pairs` reads them.
@@ -846,6 +846,8 @@ mod tests {
         assert_eq!(guess_currency("YAHOO:VOD.L"), "");
         // Quotes only Kraken lists, read as `kraken::pairs` does.
         assert_eq!(guess_currency("KRAKEN:BTCCAD"), "CAD");
+        assert_eq!(guess_currency("COINBASE:ARBUSD"), "USD");
+        assert_eq!(guess_currency("BINANCE:BTCFDUSD"), "FDUSD");
         assert_eq!(guess_currency("KRAKEN:ETHCHF"), "CHF");
         assert_eq!(guess_currency("KRAKEN:SOLAUD"), "AUD");
     }
