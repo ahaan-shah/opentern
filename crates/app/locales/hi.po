@@ -1820,6 +1820,9 @@ msgstr "टोकन कीचेन में नहीं सहेजा ज�
 msgid "Couldn't save to your keychain: {e}"
 msgstr "कीचेन में नहीं सहेजा जा सका: {e}"
 
+msgid "Couldn't save your changes"
+msgstr "बदलाव सहेजे नहीं जा सके"
+
 #, message
 msgid "Couldn't save: {e}"
 msgstr "सहेजा नहीं जा सका: {e}"
@@ -4397,6 +4400,9 @@ msgstr "अभी कोई अलर्ट नहीं"
 #, message
 msgid "No bars came back."
 msgstr "कोई बार नहीं आया।"
+
+msgid "No bars yet"
+msgstr "अभी कोई बार नहीं"
 
 msgid "No chat mentions that."
 msgstr "किसी चैट में यह नहीं है।"

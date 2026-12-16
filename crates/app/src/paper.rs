@@ -148,9 +148,8 @@ impl App {
         accounts.extend(self.paper.others.iter().cloned());
         match serde_json::to_string(&Saved { accounts, active: 0 }) {
             Ok(s) => {
-                if let Err(e) = self.store.set_value(KEY, &s) {
-                    crate::diag::crumb(format!("couldn't save the paper account: {e}"));
-                }
+                let result = self.store.set_value(KEY, &s);
+                self.saving(crate::saving::Unsaved::Paper, result.map_err(|e| e.to_string()));
             }
             Err(e) => crate::diag::crumb(format!("couldn't save the paper account: {e}")),
         }

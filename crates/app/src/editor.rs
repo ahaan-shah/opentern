@@ -738,9 +738,12 @@ impl App {
             Lang::Js => JS_TEMPLATE,
             Lang::Ts => TS_TEMPLATE,
         };
-        if std::fs::write(self.scripts_dir().join(&name), body).is_ok() {
-            self.open_in_editor(&name);
-            self.editor.renaming = Some((name.clone(), base_name(&name).to_string()));
+        match std::fs::write(self.scripts_dir().join(&name), body) {
+            Ok(()) => {
+                self.open_in_editor(&name);
+                self.editor.renaming = Some((name.clone(), base_name(&name).to_string()));
+            }
+            Err(e) => self.editor.status = msg!("Couldn't save: {e}"),
         }
     }
 
@@ -775,8 +778,9 @@ impl App {
         let stem = base_name(file).strip_suffix(lang.ext()).unwrap_or(base_name(file));
         let name = self.free_name(parent_dir(file), &format!("{stem} copy"), lang.ext());
         let root = self.scripts_dir();
-        if std::fs::copy(root.join(file), root.join(&name)).is_ok() {
-            self.open_in_editor(&name);
+        match std::fs::copy(root.join(file), root.join(&name)) {
+            Ok(_) => self.open_in_editor(&name),
+            Err(e) => self.editor.status = msg!("Couldn't copy it: {e}"),
         }
     }
 
@@ -901,19 +905,24 @@ impl App {
     }
 
     fn delete_script(&mut self, file: &str) {
-        if std::fs::remove_file(self.scripts_dir().join(file)).is_ok()
-            && let Some(i) = self.doc_index(file)
-        {
-            self.close_doc(i);
+        match std::fs::remove_file(self.scripts_dir().join(file)) {
+            Ok(()) => {
+                if let Some(i) = self.doc_index(file) {
+                    self.close_doc(i);
+                }
+            }
+            Err(e) => self.editor.status = msg!("Couldn't delete it: {e}"),
         }
     }
 
-    pub(crate) fn save_script(&mut self) {
+    /// Saves the open script; false when it couldn't be written (the status
+    /// says why, and the edit stays unsaved).
+    pub(crate) fn save_script(&mut self) -> bool {
         let Some(d) = self.editor.docs.get(self.editor.active) else {
-            return;
+            return false;
         };
         if d.readonly {
-            return;
+            return false;
         }
         let file = d.key.clone();
         let path = self.scripts_dir().join(&file);
@@ -929,8 +938,12 @@ impl App {
                         self.compile_pine(i);
                     }
                 }
+                true
             }
-            Err(e) => self.editor.status = msg!("Couldn't save: {e}"),
+            Err(e) => {
+                self.editor.status = msg!("Couldn't save: {e}");
+                false
+            }
         }
     }
 
@@ -954,7 +967,9 @@ impl App {
             self.editor.status = msg!("Added {file} to the chart.");
             return;
         }
-        self.save_script();
+        if !self.save_script() {
+            return;
+        }
         if !self.scripts.iter().any(|r| r.file == file) {
             if self.add_script(&file) {
                 self.editor.status.clear();
@@ -972,8 +987,14 @@ impl App {
         let mut changed = Vec::new();
         for d in self.editor.docs.iter_mut().filter(|d| !d.readonly) {
             let now = std::fs::metadata(dir.join(&d.key)).and_then(|m| m.modified()).ok();
-            if now.is_some() && now != d.mtime && d.text == d.saved {
-                d.text = std::fs::read_to_string(dir.join(&d.key)).unwrap_or_default();
+            // One that can't be read keeps what's open (it looked empty, and
+            // saving it emptied the file).
+            if now.is_some()
+                && now != d.mtime
+                && d.text == d.saved
+                && let Ok(text) = std::fs::read_to_string(dir.join(&d.key))
+            {
+                d.text = text;
                 d.saved = d.text.clone();
                 d.mtime = now;
                 changed.push(d.key.clone());
@@ -3221,6 +3242,39 @@ mod tests {
         assert_eq!(a, 11, "it starts where pressed");
         assert!(b > 80, "the selection followed the scroll: to line {}", b + 1);
         d.frame(vec![crate::drive::Driver::button(below, false)]);
+    }
+
+    /// Issue #129: Run with an edit that can't be written says so, and the
+    /// chart isn't updated; once it can be, Run goes through.
+    #[test]
+    fn run_stops_when_the_script_cant_be_saved() {
+        let mut d = crate::drive::Driver::new("run-unsaved");
+        let root = d.app.scripts_dir();
+        std::fs::create_dir_all(root.join("sub")).unwrap();
+        let file = root.join("sub/a.pine");
+        std::fs::write(&file, PINE_TEMPLATE).unwrap();
+        d.app.open_in_editor("sub/a.pine");
+        // Its folder is gone: writing fails, on every system.
+        let away = root.join("away");
+        for on_chart in [false, true] {
+            let edit = format!("{PINE_TEMPLATE}\n// {on_chart}\n");
+            let a = d.app.editor.active;
+            d.app.editor.docs[a].text = edit.clone();
+            std::fs::rename(root.join("sub"), &away).unwrap();
+            d.app.run_script();
+            assert!(
+                d.app.editor.status.starts_with("Couldn't save"),
+                "{}",
+                d.app.editor.status
+            );
+            assert!(d.app.editor.docs[a].dirty() && d.app.editor.docs[a].text == edit);
+            assert_eq!(d.app.scripts.len(), on_chart as usize, "nothing added");
+            std::fs::rename(&away, root.join("sub")).unwrap();
+            d.app.run_script();
+            assert!(!d.app.editor.docs[a].dirty());
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), edit);
+            assert_eq!(d.app.scripts.len(), 1);
+        }
     }
 
     /// Typing a name opens completions under the cursor; Enter takes one

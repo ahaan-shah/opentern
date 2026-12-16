@@ -89,3 +89,5 @@ winresource = "0.1"
 [dev-dependencies]
 # How eframe stores the arrangement (already in the tree through eframe).
 ron = "0.12"
+# Breaks a table to see failed saves handled (already in the tree through opentern-core).
+rusqlite = { version = "0.41.1", features = ["bundled"] }

@@ -3531,6 +3531,7 @@ dependencies = [
  "resvg",
  "rfd",
  "ron",
+ "rusqlite",
  "serde",
  "serde_json",
  "skrifa",

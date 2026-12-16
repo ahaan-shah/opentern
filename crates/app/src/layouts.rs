@@ -5,6 +5,7 @@ use crate::app::App;
 use crate::i18n::{tr, trf};
 use crate::icons::ph;
 use crate::multi::LayoutState;
+use crate::saving::Unsaved;
 use crate::theme::Theme;
 use crate::workspaces::UNTITLED;
 use egui::Ui;
@@ -22,11 +23,10 @@ pub enum Then {
 }
 
 impl App {
-    /// Saves the current layout before leaving it, if it's autosaved.
-    pub(crate) fn save_if_auto(&mut self) {
-        if self.layout_autosave {
-            self.save_layout_now();
-        }
+    /// Saves the current layout before leaving it, if it's autosaved. False
+    /// when that failed: leaving would lose it.
+    pub(crate) fn save_if_auto(&mut self) -> bool {
+        !self.layout_autosave || self.save_layout_now()
     }
 
     pub(crate) fn set_layout_autosave(&mut self, on: bool) {
@@ -40,17 +40,20 @@ impl App {
 
     /// The other workspaces' layouts, as they stand (a change made to
     /// them all, or Autosave turned back on).
-    pub(crate) fn save_other_workspaces(&mut self) {
+    pub(crate) fn save_other_workspaces(&mut self) -> bool {
+        let mut result = Ok(());
         for (i, w) in self.ws.list.iter().enumerate() {
             if i == self.ws.current || w.layout_id == UNTITLED {
                 continue;
             }
             if let Some(state) = &w.saved
                 && let Ok(j) = serde_json::to_string(state)
+                && let Err(e) = self.store.save_layout(w.layout_id, &w.layout_name, &j)
             {
-                let _ = self.store.save_layout(w.layout_id, &w.layout_name, &j);
+                result = Err(e.to_string());
             }
         }
+        self.saving(Unsaved::OtherLayouts, result)
     }
 
     fn chart_json(&self) -> String {
@@ -63,17 +66,22 @@ impl App {
     }
 
     /// Saves the current layout now (an Untitled one isn't a layout yet:
-    /// see `save_as_layout`).
-    pub fn save_layout_now(&mut self) {
+    /// see `save_as_layout`). False when it couldn't be: it stays unsaved,
+    /// and autosave tries again.
+    pub fn save_layout_now(&mut self) -> bool {
         if self.untitled() {
-            return;
+            return true;
         }
         let j = self.chart_json();
-        if let Err(e) = self.store.save_layout(self.layout_id, &self.layout_name, &j) {
-            crate::diag::crumb(format!("couldn't save layout: {e}"));
+        let result = self.store.save_layout(self.layout_id, &self.layout_name, &j);
+        if !self.saving(Unsaved::Layout, result.map_err(|e| e.to_string())) {
+            self.save_due();
+            return false;
         }
+        self.saved_layout = (self.layout_id, self.layout_name.clone(), j);
         let _ = self.store.set_value("layout_id", &self.layout_id.to_string());
         self.mark_clean();
+        true
     }
 
     /// Remembers the layout as it is now as having nothing unsaved (just
@@ -139,7 +147,9 @@ impl App {
         else {
             return;
         };
-        self.save_if_auto();
+        if !self.save_if_auto() {
+            return;
+        }
         self.layout_id = id;
         self.layout_name = info.name;
         self.install_layout(state);
@@ -147,10 +157,13 @@ impl App {
         self.ws.changed += 1;
     }
 
-    /// After the Save changes prompt: save first or not, then go on.
+    /// After the Save changes prompt: save first or not, then go on (not
+    /// when the save failed: the changes would be lost).
     pub(crate) fn after_prompt(&mut self, save: bool, then: Then) {
-        if save {
-            self.save_layout_now();
+        if !save {
+            self.nothing_unsaved(Unsaved::Layout);
+        } else if !self.save_layout_now() {
+            return;
         }
         match then {
             Then::Open(id) => self.open_layout_here(id),
@@ -183,7 +196,9 @@ impl App {
             }
         };
         let state = self.layout_state();
-        let (id, name) = self.create_layout_with(name, &state);
+        let Some((id, name)) = self.create_layout_with(name, &state) else {
+            return;
+        };
         self.layout_id = id;
         self.layout_name = name;
         let _ = self.store.set_value("layout_id", &id.to_string());
@@ -212,7 +227,9 @@ impl App {
     /// A fresh Untitled layout here, as a new workspace has: nothing is
     /// made until it's saved.
     pub(crate) fn make_new_layout(&mut self) {
-        self.save_if_auto();
+        if !self.save_if_auto() {
+            return;
+        }
         let state = self.blank_state();
         self.layout_id = UNTITLED;
         self.layout_name = tr("Untitled").to_string();
@@ -229,9 +246,12 @@ impl App {
             self.save_as_layout(None);
             return;
         }
-        self.save_if_auto();
+        if !self.save_if_auto() {
+            return;
+        }
         let name = trf!("{} copy", self.layout_name);
-        if let Ok(id) = self.store.create_layout(&name, &self.chart_json()) {
+        let state = self.layout_state();
+        if let Some((id, name)) = self.create_layout_with(name, &state) {
             self.layout_id = id;
             self.layout_name = name;
             self.mark_clean();
@@ -244,8 +264,10 @@ impl App {
             self.save_as_layout(Some(name));
             return;
         }
-        self.layout_name = name.to_string();
-        self.save_layout_now();
+        let was = std::mem::replace(&mut self.layout_name, name.to_string());
+        if !self.save_layout_now() {
+            self.layout_name = was;
+        }
     }
 
     /// The layout menu in the top bar.
@@ -341,8 +363,10 @@ impl App {
             self.load_layout(id);
             ui.close();
         }
-        if let Some(id) = delete {
-            let _ = self.store.delete_layout(id);
+        if let Some(id) = delete
+            && let Err(e) = self.store.delete_layout(id)
+        {
+            self.couldnt_save(e);
         }
     }
 }
@@ -572,7 +596,7 @@ mod step_tests {
         let mut d = crate::drive::Driver::new("layout-clean");
         let mut other = d.app.layout_state();
         other.charts[0].style.show_grid_horz = !d.app.chart.style.show_grid_horz;
-        let (id, _) = d.app.create_layout_with("Other".into(), &other);
+        let (id, _) = d.app.create_layout_with("Other".into(), &other).unwrap();
         d.app.new_workspace();
         d.app.modal = None;
         d.app.set_layout_autosave(false);

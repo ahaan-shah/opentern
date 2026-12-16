@@ -1820,6 +1820,9 @@ msgstr "Не удалось сохранить токен в связке клю
 msgid "Couldn't save to your keychain: {e}"
 msgstr "Не удалось сохранить в связке ключей: {e}"
 
+msgid "Couldn't save your changes"
+msgstr "Не удалось сохранить изменения"
+
 #, message
 msgid "Couldn't save: {e}"
 msgstr "Не удалось сохранить: {e}"
@@ -4397,6 +4400,9 @@ msgstr "Оповещений пока нет"
 #, message
 msgid "No bars came back."
 msgstr "Бары не получены."
+
+msgid "No bars yet"
+msgstr "Баров пока нет"
 
 msgid "No chat mentions that."
 msgstr "Ни в одном чате этого нет."

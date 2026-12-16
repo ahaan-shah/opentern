@@ -1820,6 +1820,9 @@ msgstr "无法将令牌保存到钥匙串：{e}"
 msgid "Couldn't save to your keychain: {e}"
 msgstr "无法保存到钥匙串：{e}"
 
+msgid "Couldn't save your changes"
+msgstr "无法保存更改"
+
 #, message
 msgid "Couldn't save: {e}"
 msgstr "无法保存：{e}"
@@ -4397,6 +4400,9 @@ msgstr "暂无警报"
 #, message
 msgid "No bars came back."
 msgstr "未返回 K 线。"
+
+msgid "No bars yet"
+msgstr "暂无K线"
 
 msgid "No chat mentions that."
 msgstr "没有对话提到它。"

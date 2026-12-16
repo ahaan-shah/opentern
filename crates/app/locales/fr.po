@@ -1820,6 +1820,9 @@ msgstr "Impossible d'enregistrer le jeton dans votre trousseau : {e}"
 msgid "Couldn't save to your keychain: {e}"
 msgstr "Impossible d'enregistrer dans votre trousseau : {e}"
 
+msgid "Couldn't save your changes"
+msgstr "Impossible d’enregistrer les modifications"
+
 #, message
 msgid "Couldn't save: {e}"
 msgstr "Enregistrement impossible : {e}"
@@ -4397,6 +4400,9 @@ msgstr "Aucune alerte"
 #, message
 msgid "No bars came back."
 msgstr "Aucune barre reçue."
+
+msgid "No bars yet"
+msgstr "Pas encore de barres"
 
 msgid "No chat mentions that."
 msgstr "Aucun chat n'en parle."

@@ -408,6 +408,40 @@ mod tests {
         }
     }
 
+    /// Issue #130: history that came back empty isn't still loading; the
+    /// next price fills the chart.
+    #[test]
+    fn an_empty_history_says_no_bars_yet() {
+        use opentern_data::{Event as Hub, hub::Status};
+        let mut d = Driver::new("no-bars-yet");
+        let bar = *d.app.chart.bars.last().unwrap();
+        // A session of its own, so no demo price reaches it.
+        d.app.chart.id = crate::chart::new_session_id();
+        let chart = d.app.chart.id;
+        let says = |d: &mut Driver, text: &str| {
+            d.frame(vec![]);
+            d.texts().iter().any(|t| t == text)
+        };
+        d.app.chart.apply(Hub::Bars {
+            chart,
+            bars: Vec::new(),
+            complete: false,
+        });
+        d.app.chart.apply(Hub::Status {
+            chart,
+            status: Status::Loading,
+        });
+        assert!(says(&mut d, "Loading…"));
+        d.app.chart.apply(Hub::Status {
+            chart,
+            status: Status::Live,
+        });
+        assert!(says(&mut d, "No bars yet") && !says(&mut d, "Loading…"));
+        d.app.chart.apply(Hub::Tick { chart, bar });
+        assert!(!says(&mut d, "No bars yet"));
+        assert_eq!(d.app.chart.bars.len(), 1);
+    }
+
     #[test]
     fn place_move_undo_delete_a_trend_line() {
         let mut d = Driver::new("trend");
@@ -3474,7 +3508,7 @@ mod formula_tests {
             sym: Some(from.clone()),
             ..Default::default()
         };
-        d.app.alerts.save(&mut d.app.store, alert);
+        let _ = d.app.alerts.save(&mut d.app.store, alert);
         let notes = d.app.notes.list.len();
         d.app.pair_replaced(from.clone(), to.clone());
         // Twice (the chart and the quotes both find it): one notification.

@@ -266,7 +266,9 @@ pub struct App {
     /// The layout as last written (id, name, JSON): new prices and
     /// script results mark the charts changed but rarely the layout, so an
     /// identical one isn't written again.
-    saved_layout: (i64, String, String),
+    pub(crate) saved_layout: (i64, String, String),
+    /// Saves that failed, tried again (`saving.rs`).
+    pub(crate) saves: crate::saving::Saving,
     /// Whether someone starred their own intervals (`intervals_set`), read
     /// once: the top bar asks every frame.
     intervals_set: std::cell::Cell<Option<bool>>,
@@ -405,6 +407,7 @@ impl App {
             hub,
             saved: u64::MAX,
             saved_layout: Default::default(),
+            saves: Default::default(),
             intervals_set: Default::default(),
             chart,
             chart_ui: ChartUi::default(),
@@ -1183,6 +1186,7 @@ impl App {
         }
         self.hub.send(Request::Close { chart: self.chart.id });
         self.chart.id = crate::chart::new_session_id();
+        self.chart.status = opentern_data::hub::Status::Loading;
         self.hub.send(Request::Open {
             chart: self.chart.id,
             symbol: self.chart.symbol.clone(),
@@ -1360,6 +1364,7 @@ impl App {
         }
         c.session = crate::chart::new_session_id();
         c.bars.clear();
+        c.status = opentern_data::hub::Status::Loading;
         self.hub.send(Request::Open {
             chart: c.session,
             symbol: c.symbol.clone(),
@@ -1559,7 +1564,7 @@ impl App {
             .set_favorites("interval", &list)
             .and_then(|_| self.store.set_value(INTERVALS_SET, "1"))
         {
-            crate::diag::crumb(format!("couldn't save favourites: {e}"));
+            self.couldnt_save(e);
         }
         self.intervals_set.set(None);
     }
@@ -1601,7 +1606,7 @@ impl App {
             list.push(key.to_string());
         }
         if let Err(e) = self.store.set_favorites(kind, &list) {
-            crate::diag::crumb(format!("couldn't save favourites: {e}"));
+            self.couldnt_save(e);
         }
     }
 
@@ -1636,7 +1641,7 @@ impl App {
         if let Ok(j) = serde_json::to_string(&d)
             && let Err(e) = self.store.set_indicator_default(meta.id, Some(&j))
         {
-            crate::diag::crumb(format!("couldn't save default: {e}"));
+            self.couldnt_save(e);
         }
     }
 
@@ -1680,12 +1685,14 @@ impl App {
         if let Ok(j) = json
             && let Err(e) = self.store.save_template(&kind.key(), name, &j)
         {
-            crate::diag::crumb(format!("couldn't save template: {e}"));
+            self.couldnt_save(e);
         }
     }
 
     pub fn delete_template(&mut self, kind: TemplateKind, name: &str) {
-        let _ = self.store.delete_template(&kind.key(), name);
+        if let Err(e) = self.store.delete_template(&kind.key(), name) {
+            self.couldnt_save(e);
+        }
     }
 
     /// Sets the app's chart look (Settings → Chart).
@@ -2979,8 +2986,23 @@ impl App {
         }
     }
 
-    /// Saves the chart when it changed, at most every couple of seconds.
+    /// The layout has to be written, though nothing changed since (saving it
+    /// failed): tried again in a couple of seconds.
+    pub(crate) fn save_due(&mut self) {
+        self.saved = u64::MAX;
+        self.last_save = Instant::now();
+    }
+
+    /// Saves the chart when it changed, at most every couple of seconds, and
+    /// tries again what couldn't be saved.
     fn autosave(&mut self, force: bool) {
+        self.saves.quiet = true;
+        self.retry_saves(force);
+        self.autosave_layout(force);
+        self.saves.quiet = false;
+    }
+
+    fn autosave_layout(&mut self, force: bool) {
         let version = self.layout_version();
         if version == self.saved || (!force && self.last_save.elapsed() < Duration::from_secs(2)) {
             self.save_rows(false);
@@ -2996,11 +3018,14 @@ impl App {
         if let Ok(j) = serde_json::to_string(&self.layout_state()) {
             let (id, name, json) = &self.saved_layout;
             if *id != self.layout_id || *name != self.layout_name || *json != j {
-                match self.store.save_layout(self.layout_id, &self.layout_name, &j) {
-                    Ok(()) => self.saved_layout = (self.layout_id, self.layout_name.clone(), j),
-                    Err(e) => crate::diag::crumb(format!("couldn't save layout: {e}")),
+                let result = self.store.save_layout(self.layout_id, &self.layout_name, &j);
+                if !self.saving(crate::saving::Unsaved::Layout, result.map_err(|e| e.to_string())) {
+                    self.save_due();
+                    return;
                 }
+                self.saved_layout = (self.layout_id, self.layout_name.clone(), j);
             }
+            self.nothing_unsaved(crate::saving::Unsaved::Layout);
         }
         self.saved = version;
         self.last_save = Instant::now();

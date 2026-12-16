@@ -14,6 +14,10 @@
 - **The up/down colour choices in Chart settings sit one under the other,** each with its candles, so they're easier to read and pick.
 
 ### Fixed
+- **Changes that can't be saved are no longer lost quietly.** When a layout, watchlist, alert, flag or paper account can't be written (a full disk, say), a notification says so, the change stays, and Opentern keeps trying until it's saved. A layout whose Save failed stays open instead of being replaced. Issue #128.
+- **Run in the Script Editor stops when the script can't be saved,** and keeps the error in view, instead of saying the chart was updated. Making, copying or deleting a script says so too when it fails, and a file that can't be read for a moment no longer empties its tab. Issue #129.
+- **A chart with no bars says "No bars yet"** instead of "Loading…" for good, and fills in with the first price. An empty answer from a data source no longer wipes the bars already there, and a listing only days old shows its first bar on weekly and longer charts. Issue #130.
+- **Scripts' other symbols stop refreshing once no script uses them,** so they don't use up a data source's request limit. Issue #131.
 - **The screener's indicators and filters no longer get cut off.** Each indicator and each filter now sits on its own row, one under the other, with a line between the two groups, and the setup scrolls on its own when there are many, so the results table always has room. Before, several filters ran side by side off the edge of the panel.
 - **Alpaca charts load again.** Opening a US stock or scrolling back for older bars could return error 400 because the request sent two limits. Thanks to the author of pull request #126.
 - **News for every market, whatever it's quoted in.** Pairs quoted in FDUSD, TRY, GBP, ETH and other currencies, coins counted in thousands (1000PEPE) and Hyperliquid's markets on shares, gold, indices and private companies now show the right headlines: BTC/FDUSD shows Bitcoin's news, Hyperliquid's TSLA perpetual shows Tesla's, its gold perpetual gold's. Currency pairs search for the pair. Thanks to the author of pull request #120, who found it.

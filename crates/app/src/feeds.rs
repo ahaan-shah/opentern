@@ -2,14 +2,14 @@
 //! script that asks for a series it doesn't have gets `na` and lists it
 //! (`PineStudy::wanted`); this fetches it into the shared `Feeds`
 //! (`opentern_pine::Env::feeds`, one store for every chart) and reruns the
-//! scripts. Feeds in use are refreshed once a minute, so realtime values
-//! keep moving. A first load replays the scripts over its history; a refresh
+//! scripts. Feeds a script on a chart reads are refreshed once a minute, so
+//! realtime values keep moving; the others stop. A first load replays the scripts over its history; a refresh
 //! only steps them over the newest bars (see `App::update_pine`).
 
 use crate::app::App;
 use opentern_core::{Bar, Symbol, Timeframe};
 use opentern_pine::PineStudy;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -23,8 +23,6 @@ pub struct FeedReq {
     pub tf: Timeframe,
     seq: u64,
     asked: Instant,
-    /// When a script last asked for it (refreshes stop for unused feeds).
-    used: Instant,
     pending: bool,
 }
 
@@ -75,6 +73,10 @@ fn store_feed(feeds: &mut HashMap<String, Arc<Vec<Bar>>>, key: &str, bars: Vec<B
         feeds.insert(key.to_string(), Arc::new(bars));
         return CatchUp::Replay;
     };
+    // An empty answer says nothing about the bars there are.
+    if bars.is_empty() {
+        return CatchUp::None;
+    }
     match merge_feed(old, &bars) {
         None => {
             feeds.insert(key.to_string(), Arc::new(bars));
@@ -148,19 +150,19 @@ impl App {
     /// Asks for what this chart's scripts want; refreshes feeds in use.
     pub(crate) fn request_feeds(&mut self) {
         let mut wanted: Vec<(String, Timeframe)> = Vec::new();
+        let mut read: HashSet<String> = HashSet::new();
         for s in &self.chart.studies {
             if let Some(p) = s.inst.latest_state().and_then(|a| a.downcast_ref::<PineStudy>()) {
                 wanted.extend(p.wanted().iter().cloned());
+                read.extend(
+                    p.wanted()
+                        .iter()
+                        .chain(p.read_feeds())
+                        .map(|(sym, tf)| opentern_pine::feed_key(sym, *tf)),
+                );
             }
         }
-        // Feeds already loaded aren't "wanted" any more; keep them fresh
-        // while a script on this chart uses them.
         let now = Instant::now();
-        if self.scripts.iter().any(|r| r.pine.is_some()) {
-            for r in self.feeds_state.reqs.values_mut() {
-                r.used = now;
-            }
-        }
         let count_for = |tf| bars_needed(&self.chart.bars, self.chart.tf, tf);
         let mut sends = Vec::new();
         for (sym, tf) in wanted {
@@ -178,15 +180,15 @@ impl App {
                     tf,
                     seq,
                     asked: now,
-                    used: now,
                     pending: true,
                 },
             );
             sends.push((seq, sym, tf, count_for(tf)));
         }
-        // Refresh feeds that are in use and a minute old.
-        for r in self.feeds_state.reqs.values_mut() {
-            if !r.pending && now - r.asked > REFRESH && now - r.used < REFRESH * 2 {
+        // Refresh the minute-old feeds this chart's scripts read. Any other
+        // is another chart's to refresh, or nobody's (issue #131).
+        for (key, r) in &mut self.feeds_state.reqs {
+            if !r.pending && now - r.asked > REFRESH && read.contains(key) {
                 r.asked = now;
                 r.pending = true;
                 sends.push((r.seq, r.symbol.clone(), r.tf, count_for(r.tf)));
@@ -309,6 +311,55 @@ mod tests {
         feeds.get(key).map(|b| b.as_ref().clone()).unwrap_or_default()
     }
 
+    /// Issue #131: only feeds a script on the chart reads are asked for
+    /// again; one left from a script that's gone stays idle.
+    #[test]
+    fn only_feeds_in_use_are_refreshed() {
+        let mut d = crate::drive::Driver::new("feeds-in-use");
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("reads.pine"),
+            "//@version=6\nindicator(\"Reads\")\nplot(request.security(\"ETHUSDT\", timeframe.period, close))\n",
+        )
+        .unwrap();
+        d.app.add_script("reads.pine");
+        d.wait(|a| {
+            a.feeds_state
+                .reqs
+                .iter()
+                .any(|(k, r)| !r.pending && !a.feed_readers(k).is_empty())
+        });
+        let used = d.app.feeds_state.reqs.keys().next().unwrap().clone();
+        let old = Instant::now() - REFRESH * 3;
+        let left = opentern_pine::feed_key("SOLUSDT", d.app.chart.tf);
+        d.app.feeds_state.reqs.insert(
+            left.clone(),
+            FeedReq {
+                symbol: "SOLUSDT".into(),
+                tf: d.app.chart.tf,
+                seq: 1,
+                asked: old,
+                pending: false,
+            },
+        );
+        d.app.feeds_state.reqs.get_mut(&used).unwrap().asked = old;
+        d.app.request_feeds();
+        assert!(d.app.feeds_state.reqs[&used].pending, "in use: refreshed");
+        assert!(!d.app.feeds_state.reqs[&left].pending, "read by nobody: idle");
+    }
+
+    #[test]
+    fn an_empty_refresh_keeps_the_bars() {
+        let mut feeds = HashMap::new();
+        let bars = vec![bar(0, 1.0), bar(60_000, 2.0)];
+        assert_eq!(store_feed(&mut feeds, "ETHUSDT|5", Vec::new()), CatchUp::Replay);
+        assert_eq!(store_feed(&mut feeds, "ETHUSDT|5", Vec::new()), CatchUp::None);
+        assert_eq!(store_feed(&mut feeds, "ETHUSDT|5", bars.clone()), CatchUp::Replay);
+        assert_eq!(store_feed(&mut feeds, "ETHUSDT|5", Vec::new()), CatchUp::None);
+        assert_eq!(stored(&feeds, "ETHUSDT|5"), bars);
+    }
+
     #[test]
     fn a_first_load_replays_and_an_unchanged_refresh_does_nothing() {
         let mut feeds = HashMap::new();
@@ -415,7 +466,6 @@ mod tests {
                 tf,
                 seq,
                 asked: now,
-                used: now,
                 pending: true,
             },
         );
@@ -465,7 +515,6 @@ mod tests {
                 tf,
                 seq,
                 asked: now,
-                used: now,
                 pending: true,
             },
         );
@@ -508,7 +557,6 @@ mod tests {
                 tf,
                 seq,
                 asked: now,
-                used: now,
                 pending: true,
             },
         );
@@ -535,7 +583,6 @@ mod tests {
                 tf,
                 seq,
                 asked: now,
-                used: now,
                 pending: true,
             },
         );

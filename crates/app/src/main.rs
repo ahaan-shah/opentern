@@ -60,6 +60,7 @@ mod pine_host;
 mod popups;
 mod proxywatch;
 mod pywatch;
+mod saving;
 mod screener;
 mod scripting;
 mod seasonal;

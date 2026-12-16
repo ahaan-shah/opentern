@@ -1820,6 +1820,9 @@ msgstr "トークンをキーチェーンに保存できません: {e}"
 msgid "Couldn't save to your keychain: {e}"
 msgstr "キーチェーンに保存できません: {e}"
 
+msgid "Couldn't save your changes"
+msgstr "変更を保存できませんでした"
+
 #, message
 msgid "Couldn't save: {e}"
 msgstr "保存できません: {e}"
@@ -4397,6 +4400,9 @@ msgstr "アラートはまだありません"
 #, message
 msgid "No bars came back."
 msgstr "足が届きませんでした。"
+
+msgid "No bars yet"
+msgstr "バーはまだありません"
 
 msgid "No chat mentions that."
 msgstr "該当するチャットはありません。"

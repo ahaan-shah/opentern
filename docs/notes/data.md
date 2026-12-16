@@ -485,6 +485,20 @@ a pair with fewer.
 - Live-tested 12 Nov 2026: US closes matched Nasdaq for 33 sessions on 4
   symbols; Binance vs Coinbase median gap 0.13%.
 
+## Empty answers and failed saves (issues #128, #130, #131, Dec 2026)
+- **An empty answer is an answer, not an update.** `Session::load`, `fetch_bars_from` and
+  `feeds::store_feed` keep the bars they have when a source replies with none; the cache
+  is cleared for a split only once the new bars are in. `Status::Live` with no bars draws
+  "No bars yet", so whatever opens a session sets `Status::Loading` itself.
+- A resampled series whose days don't fill one period asks for older bars by itself
+  (`Session::load`): a chart with no bars never asks.
+- **Pine feeds** are refreshed by the chart whose scripts read them (`read_feeds`), with
+  that chart's bar count. A feed nobody reads stays in `reqs`, idle.
+- **Failed saves** go through `App::saving(Unsaved::…, result)` (`app/src/saving.rs`):
+  one red card until it's all in, retried every 2 s and on exit. Never drop a store
+  error for something the user made; a one-off (a template) uses `couldnt_save`. Nothing
+  leaves a layout whose save failed (`save_if_auto` and `save_layout_now` return false).
+
 ## Request limits and one quote worker (issue #76, Dec 2026)
 A user switching coins a few times got blocked by Bybit: every
 `Request::Quotes` (sent on each chart switch, since charted symbols are

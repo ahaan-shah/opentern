@@ -2227,7 +2227,9 @@ pub fn show(
     {
         let msg = match &chart.status {
             Status::Error(e) | Status::Offline(e) => trm(e).into_owned(),
-            _ => tr("Loading…").to_string(),
+            Status::Loading => tr("Loading…").to_string(),
+            // The answer came, with no bars in it (issue #130).
+            Status::Live => tr("No bars yet").to_string(),
         };
         painter.text(
             g.rect.center() + vec2(0.0, 48.0),
@@ -4798,7 +4800,8 @@ fn legend(
                 let text = match (value, &c.status) {
                     (Some(v), _) => format::price(v, c.symbol.precision()),
                     (None, Status::Error(e)) | (None, Status::Offline(e)) => trm(e).into_owned(),
-                    (None, _) => tr("Loading…").into(),
+                    (None, Status::Loading) => tr("Loading…").into(),
+                    (None, Status::Live) => "—".into(),
                 };
                 let r = painter.text(pos2(xx, pos.y), Align2::LEFT_TOP, text, font.clone(), col);
                 // The name and value take a right-click; registered before the

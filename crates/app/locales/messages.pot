@@ -1820,6 +1820,9 @@ msgstr ""
 msgid "Couldn't save to your keychain: {e}"
 msgstr ""
 
+msgid "Couldn't save your changes"
+msgstr ""
+
 #, message
 msgid "Couldn't save: {e}"
 msgstr ""
@@ -4396,6 +4399,9 @@ msgstr ""
 
 #, message
 msgid "No bars came back."
+msgstr ""
+
+msgid "No bars yet"
 msgstr ""
 
 msgid "No chat mentions that."

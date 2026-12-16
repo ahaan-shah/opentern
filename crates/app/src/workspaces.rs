@@ -12,6 +12,7 @@ use crate::i18n::tr;
 use crate::icons::ph;
 use crate::keys::Action;
 use crate::multi::{Grid, LayoutState};
+use crate::saving::Unsaved;
 use crate::theme::{self, Theme};
 use crate::widgets as w;
 use egui::{Align2, CornerRadius, Sense, Stroke, Ui, pos2, vec2};
@@ -220,11 +221,15 @@ impl App {
     /// Saves the row when it changed, or `force` (an Untitled workspace's
     /// charts changed: they're kept with it). Whatever Autosave says.
     pub(crate) fn save_rows(&mut self, force: bool) {
-        if self.ws.changed == self.ws.rows_saved && !force {
+        // One that failed is tried again by `retry_saves`, not every frame.
+        if !force && (self.ws.changed == self.ws.rows_saved || self.is_unsaved(Unsaved::Rows)) {
             return;
         }
         if let Ok(j) = serde_json::to_string(&self.rows()) {
-            let _ = self.store.set_value(ROWS_KEY, &j);
+            let result = self.store.set_value(ROWS_KEY, &j);
+            if !self.saving(Unsaved::Rows, result.map_err(|e| e.to_string())) {
+                return;
+            }
             let _ = self.store.set_value("layout_id", &self.layout_id.to_string());
         }
         self.ws.rows_saved = self.ws.changed;
@@ -286,11 +291,17 @@ impl App {
         true
     }
 
-    /// A new layout in the store holding `state`; its id and name.
-    pub(crate) fn create_layout_with(&mut self, name: String, state: &LayoutState) -> (i64, String) {
+    /// A new layout in the store holding `state`; its id and name. None
+    /// (and the user is told) when it couldn't be saved.
+    pub(crate) fn create_layout_with(&mut self, name: String, state: &LayoutState) -> Option<(i64, String)> {
         let json = serde_json::to_string(state).unwrap_or_default();
-        let id = self.store.create_layout(&name, &json).unwrap_or(0);
-        (id, name)
+        match self.store.create_layout(&name, &json) {
+            Ok(id) => Some((id, name)),
+            Err(e) => {
+                self.couldnt_save(e);
+                None
+            }
+        }
     }
 
     /// The workspace showing layout `id`, if one does (never an Untitled).
@@ -324,7 +335,11 @@ impl App {
         self.alert_menu = None;
         self.chart_menu = None;
         self.layout.overview = false;
-        self.save_if_auto();
+        // Its charts stay in memory: saved from there if that failed.
+        if !self.save_if_auto() {
+            self.later(Unsaved::OtherLayouts);
+        }
+        self.nothing_unsaved(Unsaved::Layout);
         let state = self.layout_state();
         let clean = self.layout_clean.take();
         let leaving = &mut self.ws.list[cur];
@@ -448,6 +463,10 @@ impl App {
         }
         if i == self.ws.current {
             self.switch_workspace(if i + 1 < n { i + 1 } else { i - 1 });
+        }
+        // Not while its layout can't be saved: closing would lose it.
+        if self.is_unsaved(Unsaved::OtherLayouts) && self.layout_autosave && !self.save_other_workspaces() {
+            return;
         }
         let w = self.ws.list.remove(i);
         if self.ws.current > i {

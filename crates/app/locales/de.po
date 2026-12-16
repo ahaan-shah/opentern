@@ -1820,6 +1820,9 @@ msgstr "Das Token konnte nicht im Schlüsselbund gespeichert werden: {e}"
 msgid "Couldn't save to your keychain: {e}"
 msgstr "Speichern im Schlüsselbund nicht möglich: {e}"
 
+msgid "Couldn't save your changes"
+msgstr "Änderungen konnten nicht gespeichert werden"
+
 #, message
 msgid "Couldn't save: {e}"
 msgstr "Speichern nicht möglich: {e}"
@@ -4397,6 +4400,9 @@ msgstr "Noch keine Alarme"
 #, message
 msgid "No bars came back."
 msgstr "Es kamen keine Balken zurück."
+
+msgid "No bars yet"
+msgstr "Noch keine Balken"
 
 msgid "No chat mentions that."
 msgstr "Kein Chat erwähnt das."

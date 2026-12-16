@@ -11,6 +11,7 @@
 use crate::app::App;
 use crate::chart::draw::Tool;
 use crate::i18n::{msg, nt, tr, trc, trf, trm};
+use crate::saving::Unsaved;
 use crate::theme::{self, Theme};
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use egui::{Align, Align2, CornerRadius, Layout, Sense, Ui, pos2, vec2};
@@ -139,6 +140,8 @@ pub struct Alerts {
     /// The pass the list last drew in: a click waiting from before the list
     /// was left is dropped, not opened the next time it shows.
     list_pass: u64,
+    /// Alerts as they are in `list` but not in the store: saving them failed.
+    pub(crate) unsaved: HashSet<i64>,
 }
 
 /// An alert the list shows as Triggered: a once-only alert that fired
@@ -485,6 +488,7 @@ impl Alerts {
             history: false,
             open_soon: None,
             list_pass: 0,
+            unsaved: HashSet::new(),
         }
     }
 
@@ -533,12 +537,27 @@ impl Alerts {
         if let Some((old, _)) = self.list.iter().find(|(x, _)| x.id == a.id)
             && old.failures != a.failures
         {
-            self.save(store, a);
+            let _ = self.save(store, a);
         }
     }
 
-    /// Saves an alert (new ones get their id) and keeps it in the list.
-    pub fn save(&mut self, store: &mut opentern_core::Store, mut a: Alert) {
+    /// Saves again the alerts that couldn't be.
+    pub(crate) fn retry(&mut self, store: &mut opentern_core::Store) -> Result<(), String> {
+        let mut result = Ok(());
+        for id in std::mem::take(&mut self.unsaved) {
+            if let Some(a) = self.list.iter().find(|(a, _)| a.id == id).map(|(a, _)| a.clone())
+                && let Err(e) = self.save(store, a)
+            {
+                result = Err(e);
+            }
+        }
+        result
+    }
+
+    /// Saves an alert (new ones get their id) and keeps it in the list. When
+    /// that fails, a new one isn't added; a change to an old one holds, and
+    /// is saved later (`retry`): an only-once alert that fired stays off.
+    pub fn save(&mut self, store: &mut opentern_core::Store, mut a: Alert) -> Result<(), String> {
         if a.created == 0 {
             a.created = now_ms();
         }
@@ -546,37 +565,48 @@ impl Alerts {
             Ok(j) => j,
             Err(e) => {
                 crate::diag::crumb(format!("couldn't save an alert: {e}"));
-                return;
+                return Err(e.to_string());
             }
         };
-        match store.save_alert(a.id, &json) {
+        let result = match store.save_alert(a.id, &json) {
             Ok(id) => {
                 a.id = id;
-                // Firing saves it too (its count): what it watches is the
-                // same then, and it keeps its memory, or "once per bar"
-                // fired again on the next price. An edit, or a resume,
-                // starts it afresh.
-                let same = |x: &Alert| {
-                    x.condition == a.condition
-                        && x.freq == a.freq
-                        && x.tf == a.tf
-                        && x.symbol == a.symbol
-                        && x.list == a.list
-                        && x.active == a.active
-                };
-                match self.list.iter_mut().find(|(x, _)| x.id == id) {
-                    Some((x, _)) if same(x) => *x = a,
-                    Some(slot) => {
-                        *slot = (a, Watch::default());
-                        self.fed.retain(|k, _| k.0 != id);
-                        self.seen.retain(|k, _| k.0 != id);
-                        self.subs.retain(|k, _| k.0 != id);
-                    }
-                    None => self.list.push((a, Watch::default())),
-                }
+                self.unsaved.remove(&id);
+                Ok(())
             }
-            Err(e) => crate::diag::crumb(format!("couldn't save an alert: {e}")),
+            Err(e) => {
+                crate::diag::crumb(format!("couldn't save an alert: {e}"));
+                if a.id == 0 {
+                    return Err(e.to_string());
+                }
+                self.unsaved.insert(a.id);
+                Err(e.to_string())
+            }
+        };
+        let id = a.id;
+        // Firing saves it too (its count): what it watches is the
+        // same then, and it keeps its memory, or "once per bar"
+        // fired again on the next price. An edit, or a resume,
+        // starts it afresh.
+        let same = |x: &Alert| {
+            x.condition == a.condition
+                && x.freq == a.freq
+                && x.tf == a.tf
+                && x.symbol == a.symbol
+                && x.list == a.list
+                && x.active == a.active
+        };
+        match self.list.iter_mut().find(|(x, _)| x.id == id) {
+            Some((x, _)) if same(x) => *x = a,
+            Some(slot) => {
+                *slot = (a, Watch::default());
+                self.fed.retain(|k, _| k.0 != id);
+                self.seen.retain(|k, _| k.0 != id);
+                self.subs.retain(|k, _| k.0 != id);
+            }
+            None => self.list.push((a, Watch::default())),
         }
+        result
     }
 
     /// Feeds every active alert what it sees now (`probe`; a watchlist
@@ -669,7 +699,7 @@ impl Alerts {
         for i in expired {
             let mut a = self.list[i].0.clone();
             a.active = false;
-            self.save(store, a);
+            let _ = self.save(store, a);
         }
         // An "only once" watchlist alert stops at its first symbol.
         let mut once = HashSet::new();
@@ -762,7 +792,7 @@ impl Alerts {
                 email,
             });
         }
-        self.save(store, saved);
+        let _ = self.save(store, saved);
         f
     }
 }
@@ -880,7 +910,14 @@ impl App {
     /// symbol's details and, for plot and script alerts, the study.
     pub(crate) fn save_alert(&mut self, mut a: Alert) {
         self.fill_alert_context(&mut a);
-        self.alerts.save(&mut self.store, a);
+        let new = a.id == 0;
+        match self.alerts.save(&mut self.store, a) {
+            Err(e) if new => self.couldnt_save(e),
+            Err(e) => {
+                self.saving(Unsaved::Alerts, Err(e));
+            }
+            Ok(()) => {}
+        }
     }
 
     /// Fills an alert's symbol details and study from the charts showing
@@ -918,7 +955,7 @@ impl App {
             let mut a = self.alerts.list[i].0.clone();
             self.fill_alert_context(&mut a);
             if a != self.alerts.list[i].0 {
-                self.alerts.save(&mut self.store, a);
+                let _ = self.alerts.save(&mut self.store, a);
             }
         }
     }
@@ -1064,7 +1101,9 @@ impl App {
 
     pub(crate) fn delete_alert(&mut self, id: i64) {
         if let Err(e) = self.store.delete_alert(id) {
-            crate::diag::crumb(format!("couldn't delete an alert: {e}"));
+            // It would be back at the next start: it stays.
+            self.couldnt_save(e);
+            return;
         }
         self.alerts.list.retain(|(a, _)| a.id != id);
         crate::sound::stop(id);
@@ -1208,7 +1247,7 @@ impl App {
             }
         }
         for a in changed {
-            self.alerts.save(&mut self.store, a);
+            let _ = self.alerts.save(&mut self.store, a);
         }
     }
 
@@ -1834,7 +1873,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let mut store = opentern_core::Store::open(&dir).unwrap();
         let mut alerts = Alerts::load(&store, dir.join("scripts"));
-        alerts.save(
+        let _ = alerts.save(
             &mut store,
             Alert {
                 symbol: "TEST:X".into(),
@@ -1870,7 +1909,7 @@ mod tests {
         let mut store = opentern_core::Store::open(&dir).unwrap();
         let mut alerts = Alerts::load(&store, dir.join("scripts"));
         let syms = vec![Symbol::bare("TEST:AAA"), Symbol::bare("TEST:BBB")];
-        alerts.save(
+        let _ = alerts.save(
             &mut store,
             Alert {
                 tf: "1D".into(),

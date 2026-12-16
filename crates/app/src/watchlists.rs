@@ -12,6 +12,7 @@ use crate::app::App;
 use crate::i18n::{msg, nt, tr, trf};
 use crate::icons::ph;
 use crate::motion;
+use crate::saving::Unsaved;
 use crate::theme::{self, Theme};
 use egui::{Align, Align2, Color32, CornerRadius, Layout, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
 use opentern_core::Symbol;
@@ -221,11 +222,10 @@ impl App {
             .unwrap_or_default()
     }
 
-    fn save_flags(&mut self) {
+    pub(crate) fn save_flags(&mut self) {
         let json = serde_json::to_string(&self.flags).unwrap_or_default();
-        if let Err(e) = self.store.set_value(FLAGS_KEY, &json) {
-            crate::diag::crumb(format!("couldn't save flags: {e}"));
-        }
+        let result = self.store.set_value(FLAGS_KEY, &json);
+        self.saving(Unsaved::Flags, result.map_err(|e| e.to_string()));
     }
 
     /// A symbol's flag, if it has one.
@@ -292,6 +292,12 @@ impl App {
     }
 
     pub(crate) fn save_watchlists(&mut self) {
+        self.write_watchlists();
+        self.subscribe_quotes();
+    }
+
+    /// Writes the watchlists; false (and tried again later) if that failed.
+    pub(crate) fn write_watchlists(&mut self) -> bool {
         let rows: Vec<(i64, String, String)> = self
             .watchlists
             .iter()
@@ -303,12 +309,13 @@ impl App {
                 )
             })
             .collect();
-        if let Err(e) = self.store.save_watchlists(&rows) {
-            crate::diag::crumb(format!("couldn't save watchlists: {e}"));
+        let result = self.store.save_watchlists(&rows);
+        if !self.saving(Unsaved::Watchlists, result.map_err(|e| e.to_string())) {
+            return false;
         }
         let id = self.watchlists[self.active_list].id;
         let _ = self.store.set_value("watchlist_id", &id.to_string());
-        self.subscribe_quotes();
+        true
     }
 
     /// A crypto pair its exchange stopped trading carries on where the coin
@@ -377,7 +384,7 @@ impl App {
         for mut a in moved {
             a.symbol = to.id.clone();
             a.sym = Some(to.clone());
-            self.alerts.save(&mut self.store, a);
+            let _ = self.alerts.save(&mut self.store, a);
         }
         if charts {
             self.save_layout_now();

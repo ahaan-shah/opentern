@@ -1820,6 +1820,9 @@ msgstr "Det gick inte att spara token i din nyckelring: {e}"
 msgid "Couldn't save to your keychain: {e}"
 msgstr "Det gick inte att spara i din nyckelring: {e}"
 
+msgid "Couldn't save your changes"
+msgstr "Det gick inte att spara ändringarna"
+
 #, message
 msgid "Couldn't save: {e}"
 msgstr "Det gick inte att spara: {e}"
@@ -4397,6 +4400,9 @@ msgstr "Inga larm än"
 #, message
 msgid "No bars came back."
 msgstr "Inga staplar kom tillbaka."
+
+msgid "No bars yet"
+msgstr "Inga staplar än"
 
 msgid "No chat mentions that."
 msgstr "Ingen chatt nämner det."

@@ -587,6 +587,9 @@ fn fetch_bars_from(
         .and_then(|c| c.last(&cache_id, base, wanted).ok())
         .unwrap_or_default();
     let recorded = provider.recorded();
+    // The cached bars a fresh download takes the place of.
+    let mut replaced = Vec::new();
+    let mut readjusted = false;
     let fresh = match bars.last() {
         // History the source can't give again is kept, whatever the gap.
         Some(_) if recorded => provider
@@ -595,16 +598,14 @@ fn fetch_bars_from(
         Some(last) if bars.len() >= wanted / 2 => {
             let behind = bars_behind(last.time, base);
             if behind > wanted {
-                bars.clear();
+                replaced = std::mem::take(&mut bars);
                 provider.latest(symbol, base, wanted)
             } else {
                 match provider.since(symbol, base, overlap_start(&bars)) {
                     // A split or bonus adjusted in since the bars were cached.
                     Ok(f) if history_changed(&bars, &f) => {
-                        if let Some(c) = &cache {
-                            let _ = c.clear(&cache_id, base);
-                        }
-                        bars.clear();
+                        readjusted = true;
+                        replaced = std::mem::take(&mut bars);
                         provider.latest(symbol, base, wanted)
                     }
                     other => other,
@@ -612,7 +613,7 @@ fn fetch_bars_from(
             }
         }
         _ => {
-            bars.clear();
+            replaced = std::mem::take(&mut bars);
             provider.latest(symbol, base, wanted)
         }
     };
@@ -622,6 +623,12 @@ fn fetch_bars_from(
             Ok(_) => g.remove(&symbol.id),
             Err(_) => false,
         };
+    }
+    if fresh.as_ref().is_ok_and(|f| f.is_empty()) {
+        // An empty answer doesn't take the place of what's there.
+        bars = replaced;
+    } else if readjusted && let Some(c) = &cache {
+        let _ = c.clear(&cache_id, base);
     }
     // A fresh download shorter than asked for is the source's whole
     // history (no cached bars are left when it came from `latest`), unless
@@ -1242,8 +1249,11 @@ impl Session {
                     // them); scrolling back fills the days between first.
                     let cached = last.time;
                     let fresh = self.provider.latest(&self.symbol, self.base, wanted)?;
-                    self.bars.clear();
-                    self.gap = fresh.first().filter(|f| f.time > cached).map(|_| cached);
+                    // An empty answer doesn't take the place of what's there.
+                    if !fresh.is_empty() {
+                        self.bars.clear();
+                        self.gap = fresh.first().filter(|f| f.time > cached).map(|_| cached);
+                    }
                     fresh
                 } else {
                     let fresh = self
@@ -1252,12 +1262,15 @@ impl Session {
                     if history_changed(&self.bars, &fresh) {
                         // A split or bonus was adjusted into the provider's
                         // history: the cached bars are in old units.
-                        if let Some(c) = &self.cache {
-                            let _ = c.clear(&self.cache_id, self.base);
+                        let fresh = self.provider.latest(&self.symbol, self.base, wanted)?;
+                        if !fresh.is_empty() {
+                            if let Some(c) = &self.cache {
+                                let _ = c.clear(&self.cache_id, self.base);
+                            }
+                            self.bars.clear();
+                            self.complete = false;
                         }
-                        self.bars.clear();
-                        self.complete = false;
-                        self.provider.latest(&self.symbol, self.base, wanted)?
+                        fresh
                     } else {
                         fresh
                     }
@@ -1270,6 +1283,11 @@ impl Session {
             self.upsert(b);
         }
         self.publish();
+        // A new listing's few days don't fill one week, so nothing shows
+        // until the source says there's nothing older.
+        if self.base != self.tf && !self.bars.is_empty() && self.series().is_empty() {
+            self.more();
+        }
         Ok(())
     }
 
@@ -3503,6 +3521,139 @@ mod tests {
         s.more();
         assert_eq!(events(&erx), (None, true), "nothing more to show");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Issue #130: a source that answers with no bars doesn't wipe the ones
+    /// there are, however old they are.
+    #[test]
+    fn an_empty_answer_keeps_the_bars() {
+        struct Empty;
+        impl Provider for Empty {
+            fn natives(&self) -> Vec<Timeframe> {
+                vec![Timeframe::new(1, opentern_core::Unit::Minute)]
+            }
+            fn latest(&self, _: &Symbol, _: Timeframe, _: usize) -> crate::provider::Result<Vec<Bar>> {
+                Ok(Vec::new())
+            }
+            fn since(&self, _: &Symbol, _: Timeframe, _: i64) -> crate::provider::Result<Vec<Bar>> {
+                Ok(Vec::new())
+            }
+            fn before(&self, _: &Symbol, _: Timeframe, _: i64, _: usize) -> crate::provider::Result<Vec<Bar>> {
+                Ok(Vec::new())
+            }
+            fn stream(&self, _: &Symbol, _: Timeframe, _: &mut dyn FnMut(Live) -> bool) -> crate::provider::Result<()> {
+                Ok(())
+            }
+        }
+        let tf = Timeframe::new(1, opentern_core::Unit::Minute);
+        let now = crate::provider::now_ms() / 60_000 * 60_000;
+        for newest in [now, now - 400 * 86_400_000] {
+            let bars: Vec<Bar> = (0..10)
+                .map(|i| Bar {
+                    time: newest - (9 - i) * 60_000,
+                    open: 1.0,
+                    high: 1.0,
+                    low: 1.0,
+                    close: 1.0,
+                    volume: 1.0,
+                    quote_volume: None,
+                })
+                .collect();
+            let sym = pair("BINANCE:BTCUSDT");
+            let (etx, erx) = unbounded();
+            let (_ctx, crx) = unbounded();
+            let mut s = Session {
+                chart: 1,
+                cache_id: sym.id.clone(),
+                symbol: sym,
+                tf,
+                base: tf,
+                tz: TimeZone::UTC,
+                provider: Arc::new(Empty),
+                cache: None,
+                bars,
+                complete: false,
+                gap: None,
+                splits: Vec::new(),
+                cmds: crx,
+                out: Out {
+                    tx: etx,
+                    wake: Arc::new(|| {}),
+                },
+            };
+            s.load().unwrap();
+            assert!(
+                erx.try_iter()
+                    .any(|e| matches!(e, Event::Bars { bars, .. } if bars.len() == 10))
+            );
+        }
+    }
+
+    /// A listing two days old on weekly bars shows its one partial week at
+    /// once: the chart can't ask for older bars while it has none.
+    #[test]
+    fn a_new_listing_shows_its_first_week() {
+        const DAY: i64 = 86_400_000;
+        struct TwoDays(Vec<Bar>);
+        impl Provider for TwoDays {
+            fn natives(&self) -> Vec<Timeframe> {
+                vec![Timeframe::new(1, opentern_core::Unit::Day)]
+            }
+            fn latest(&self, _: &Symbol, _: Timeframe, _: usize) -> crate::provider::Result<Vec<Bar>> {
+                Ok(self.0.clone())
+            }
+            fn since(&self, _: &Symbol, _: Timeframe, _: i64) -> crate::provider::Result<Vec<Bar>> {
+                Ok(self.0.clone())
+            }
+            fn before(&self, _: &Symbol, _: Timeframe, _: i64, _: usize) -> crate::provider::Result<Vec<Bar>> {
+                Ok(Vec::new())
+            }
+            fn stream(&self, _: &Symbol, _: Timeframe, _: &mut dyn FnMut(Live) -> bool) -> crate::provider::Result<()> {
+                Ok(())
+            }
+        }
+        // 1 January 1970 was a Thursday: days 6 and 7 are a Wednesday and
+        // a Thursday.
+        let bars = [6, 7].map(|i| Bar {
+            time: i * DAY,
+            open: 1.0,
+            high: 1.0,
+            low: 1.0,
+            close: 1.0,
+            volume: 1.0,
+            quote_volume: None,
+        });
+        let sym = pair("BINANCE:BTCUSDT");
+        let (etx, erx) = unbounded();
+        let (_ctx, crx) = unbounded();
+        let mut s = Session {
+            chart: 1,
+            cache_id: sym.id.clone(),
+            symbol: sym,
+            tf: Timeframe::new(1, opentern_core::Unit::Week),
+            base: Timeframe::new(1, opentern_core::Unit::Day),
+            tz: TimeZone::UTC,
+            provider: Arc::new(TwoDays(bars.to_vec())),
+            cache: None,
+            bars: Vec::new(),
+            complete: false,
+            gap: None,
+            splits: Vec::new(),
+            cmds: crx,
+            out: Out {
+                tx: etx,
+                wake: Arc::new(|| {}),
+            },
+        };
+        s.load().unwrap();
+        let shown = erx
+            .try_iter()
+            .filter_map(|e| match e {
+                Event::Bars { bars, .. } => Some(bars.len()),
+                _ => None,
+            })
+            .last();
+        assert_eq!(shown, Some(1));
     }
 
     /// A chart unopened for longer than one download: its cached bars stay,

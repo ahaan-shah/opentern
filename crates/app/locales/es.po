@@ -1820,6 +1820,9 @@ msgstr "No se pudo guardar el token en tu llavero: {e}"
 msgid "Couldn't save to your keychain: {e}"
 msgstr "No se pudo guardar en tu llavero: {e}"
 
+msgid "Couldn't save your changes"
+msgstr "No se pudieron guardar los cambios"
+
 #, message
 msgid "Couldn't save: {e}"
 msgstr "No se pudo guardar: {e}"
@@ -4397,6 +4400,9 @@ msgstr "Aún no hay alertas"
 #, message
 msgid "No bars came back."
 msgstr "No llegó ninguna barra."
+
+msgid "No bars yet"
+msgstr "Aún no hay barras"
 
 msgid "No chat mentions that."
 msgstr "Ningún chat menciona eso."
