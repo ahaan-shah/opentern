@@ -86,6 +86,15 @@ TOTAL3 (excluding BTC and ETH), and TOTALES (excluding stablecoins).
 - **Not DefiLlama** (the maintainer, Dec 2026): it has stablecoin supply history but no
   other coins' supply, and its terms (personal use, no copying, steep fines) are too risky.
 
+## Dictation in the agent panel (on hold, 17 Dec 2026)
+A mic button in the agent panel's message box. On hold until the agent makers ship
+solid voice input (the maintainer: "they are all still building it"). Checked then:
+Claude Code 2.1.351's dictation only works in its own terminal (a private endpoint,
+nothing on stream-json); Codex 0.178's app server takes audio input and has an
+experimental realtime voice mode; Antigravity and OpenCode have nothing. The
+fallback that works for every agent is local Whisper (`cpal` + `whisper-rs`, model
+downloaded on request). Recheck the CLIs before picking.
+
 ## Feature ideas (Dec 2026)
 Raised after the performance rework. The bar magnifier is above, and live
 trading is on the roadmap. Built since (Dec 2026, notes in `docs/notes/`):
