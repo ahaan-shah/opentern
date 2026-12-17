@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.26 (2026-12-17)
+
+The agent does much more: market overview charts, templates and layouts, every kind of alert, news, recolouring and undo. Your own Pine libraries work by version, two popular community libraries are built in, and a few Pine and chart bugs are fixed.
 
 ### Added
 - **The agent draws alerts and works the replay.** A price alert's line is drawn across the chart by its cursor. A replay starts with the cut moving to its bar, and the agent presses Play, Step, the speed and Close on the replay's bar; several steps go one bar after another.

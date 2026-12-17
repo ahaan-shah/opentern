@@ -370,6 +370,9 @@ msgstr ""
 msgid "Add to watchlist (Shift+Enter)"
 msgstr ""
 
+msgid "Add your own libraries by version. jdehorty's KernelFunctions and MLExtensions come built in, so scripts like Lorentzian Classification run."
+msgstr ""
+
 #, message
 msgid "Add {0}"
 msgstr ""
@@ -692,6 +695,9 @@ msgid "Asia-Pacific"
 msgstr ""
 
 msgid "Ask first"
+msgstr ""
+
+msgid "Ask it to compare sectors in the market overview, save templates and layouts, set any kind of alert, read the news or recolour your charts."
 msgstr ""
 
 msgid "Asks"
@@ -4202,6 +4208,9 @@ msgstr ""
 msgid "More"
 msgstr ""
 
+msgid "More Pine libraries"
+msgstr ""
+
 msgid "More logos"
 msgstr ""
 
@@ -4457,6 +4466,9 @@ msgid "New price scale"
 msgstr ""
 
 msgid "New script"
+msgstr ""
+
+msgid "New script, by kind"
 msgstr ""
 
 msgid "New section"
@@ -5246,6 +5258,9 @@ msgid "Perth"
 msgstr ""
 
 msgid "Phoenix"
+msgstr ""
+
+msgid "Pick Indicator, Strategy or Library, then the language."
 msgstr ""
 
 msgid "Pick a date"
@@ -6195,6 +6210,9 @@ msgid "Saves everything to a folder you choose. Pick one OneDrive, Google Drive 
 msgstr ""
 
 msgid "Saving a backup"
+msgstr ""
+
+msgid "Say \"put that back\" and it takes back its last change. If you've changed the same thing since, it asks first."
 msgstr ""
 
 msgid "Scale and more"
@@ -7159,6 +7177,9 @@ msgstr ""
 msgid "The account was reset."
 msgstr ""
 
+msgid "The agent does more for you"
+msgstr ""
+
 msgid "The agent knows more"
 msgstr ""
 
@@ -7626,6 +7647,9 @@ msgid "Ultra"
 msgstr ""
 
 msgid "Undo"
+msgstr ""
+
+msgid "Undo what the agent did"
 msgstr ""
 
 msgid "Ungroup"

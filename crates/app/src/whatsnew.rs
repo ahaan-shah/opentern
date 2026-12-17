@@ -33,6 +33,41 @@ pub struct Notes {
 /// changed and why it helps, not how it works.
 pub const RELEASES: &[Notes] = &[
     Notes {
+        version: "0.3.26",
+        items: &[
+            Item {
+                icon: ph::ROBOT,
+                title: nt!("The agent does more for you"),
+                body: nt!(
+                    "Ask it to compare sectors in the market overview, save templates and layouts, set any kind of alert, read the news or recolour your charts."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::ARROW_COUNTER_CLOCKWISE,
+                title: nt!("Undo what the agent did"),
+                body: nt!(
+                    "Say \"put that back\" and it takes back its last change. If you've changed the same thing since, it asks first."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::BOOKS,
+                title: nt!("More Pine libraries"),
+                body: nt!(
+                    "Add your own libraries by version. jdehorty's KernelFunctions and MLExtensions come built in, so scripts like Lorentzian Classification run."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::FILE_PLUS,
+                title: nt!("New script, by kind"),
+                body: nt!("Pick Indicator, Strategy or Library, then the language."),
+                image: None,
+            },
+        ],
+    },
+    Notes {
         version: "0.3.25",
         items: &[
             Item {

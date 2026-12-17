@@ -370,6 +370,9 @@ msgstr "Zur Watchlist hinzufügen"
 msgid "Add to watchlist (Shift+Enter)"
 msgstr "Zur Watchlist hinzufügen (Umschalt+Enter)"
 
+msgid "Add your own libraries by version. jdehorty's KernelFunctions and MLExtensions come built in, so scripts like Lorentzian Classification run."
+msgstr "Füge eigene Bibliotheken nach Version hinzu. jdehortys KernelFunctions und MLExtensions sind eingebaut, sodass Skripte wie Lorentzian Classification laufen."
+
 #, message
 msgid "Add {0}"
 msgstr "{0} hinzufügen"
@@ -693,6 +696,9 @@ msgstr "Asien-Pazifik"
 
 msgid "Ask first"
 msgstr "Zuerst fragen"
+
+msgid "Ask it to compare sectors in the market overview, save templates and layouts, set any kind of alert, read the news or recolour your charts."
+msgstr "Lass ihn Sektoren in der Marktübersicht vergleichen, Vorlagen und Layouts speichern, jede Art von Alarm setzen, die Nachrichten lesen oder deine Charts umfärben."
 
 msgid "Asks"
 msgstr ""
@@ -4202,6 +4208,9 @@ msgstr "Mondphasen"
 msgid "More"
 msgstr "Mehr"
 
+msgid "More Pine libraries"
+msgstr "Mehr Pine-Bibliotheken"
+
 msgid "More logos"
 msgstr "Mehr Logos"
 
@@ -4458,6 +4467,9 @@ msgstr "Neue Preisskala"
 
 msgid "New script"
 msgstr "Neues Skript"
+
+msgid "New script, by kind"
+msgstr "Neues Skript, nach Art"
 
 msgid "New section"
 msgstr "Neuer Abschnitt"
@@ -5247,6 +5259,9 @@ msgstr "Perth"
 
 msgid "Phoenix"
 msgstr "Phoenix"
+
+msgid "Pick Indicator, Strategy or Library, then the language."
+msgstr "Wähle Indikator, Strategie oder Bibliothek, dann die Sprache."
 
 msgid "Pick a date"
 msgstr "Datum wählen"
@@ -6196,6 +6211,9 @@ msgstr "Sichert alles in einem Ordner deiner Wahl. Wähle einen, den OneDrive, G
 
 msgid "Saving a backup"
 msgstr "Sicherung wird gespeichert"
+
+msgid "Say \"put that back\" and it takes back its last change. If you've changed the same thing since, it asks first."
+msgstr "Sag „mach das rückgängig“, und er nimmt seine letzte Änderung zurück. Hast du dasselbe inzwischen geändert, fragt er zuerst."
 
 msgid "Scale and more"
 msgstr "Skala und mehr"
@@ -7159,6 +7177,9 @@ msgstr "Die Sätze der New York Fed wurden nicht geladen."
 msgid "The account was reset."
 msgstr "Das Konto wurde zurückgesetzt."
 
+msgid "The agent does more for you"
+msgstr "Der Agent kann mehr für dich tun"
+
 msgid "The agent knows more"
 msgstr "Der Agent weiß mehr"
 
@@ -7627,6 +7648,9 @@ msgstr "Ultra"
 
 msgid "Undo"
 msgstr "Rückgängig"
+
+msgid "Undo what the agent did"
+msgstr "Rückgängig machen, was der Agent getan hat"
 
 msgid "Ungroup"
 msgstr "Gruppierung aufheben"

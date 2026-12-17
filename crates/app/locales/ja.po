@@ -370,6 +370,9 @@ msgstr "ウォッチリストに追加"
 msgid "Add to watchlist (Shift+Enter)"
 msgstr "ウォッチリストに追加 (Shift+Enter)"
 
+msgid "Add your own libraries by version. jdehorty's KernelFunctions and MLExtensions come built in, so scripts like Lorentzian Classification run."
+msgstr "自分のライブラリをバージョンごとに追加できます。jdehortyのKernelFunctionsとMLExtensionsを内蔵したので、Lorentzian Classificationなどのスクリプトが動きます。"
+
 #, message
 msgid "Add {0}"
 msgstr "{0}を追加"
@@ -693,6 +696,9 @@ msgstr "アジア太平洋"
 
 msgid "Ask first"
 msgstr "先に確認"
+
+msgid "Ask it to compare sectors in the market overview, save templates and layouts, set any kind of alert, read the news or recolour your charts."
+msgstr "マーケット概要でのセクター比較、テンプレートやレイアウトの保存、あらゆる種類のアラート設定、ニュースの確認、チャートの配色変更を頼めます。"
 
 msgid "Asks"
 msgstr "売り板"
@@ -4202,6 +4208,9 @@ msgstr "月の満ち欠け"
 msgid "More"
 msgstr "その他"
 
+msgid "More Pine libraries"
+msgstr "Pineライブラリが増えました"
+
 msgid "More logos"
 msgstr "ロゴを追加"
 
@@ -4458,6 +4467,9 @@ msgstr "新しい価格スケール"
 
 msgid "New script"
 msgstr "新しいスクリプト"
+
+msgid "New script, by kind"
+msgstr "種類を選んで新しいスクリプト"
 
 msgid "New section"
 msgstr "新しいセクション"
@@ -5247,6 +5259,9 @@ msgstr "パース"
 
 msgid "Phoenix"
 msgstr "フェニックス"
+
+msgid "Pick Indicator, Strategy or Library, then the language."
+msgstr "インジケーター、ストラテジー、ライブラリを選び、次に言語を選びます。"
 
 msgid "Pick a date"
 msgstr "日付を選択"
@@ -6196,6 +6211,9 @@ msgstr "選んだフォルダーにすべてを保存します。OneDrive、Goog
 
 msgid "Saving a backup"
 msgstr "バックアップを保存中"
+
+msgid "Say \"put that back\" and it takes back its last change. If you've changed the same thing since, it asks first."
+msgstr "「元に戻して」と言えば、直前の変更を取り消します。その後あなたが同じものを変えていれば、先に確認します。"
 
 msgid "Scale and more"
 msgstr "スケールなど"
@@ -7159,6 +7177,9 @@ msgstr "ニューヨーク連銀の金利を読み込めませんでした。"
 msgid "The account was reset."
 msgstr "口座をリセットしました。"
 
+msgid "The agent does more for you"
+msgstr "エージェントにできることが増えました"
+
 msgid "The agent knows more"
 msgstr "エージェントがもっと詳しく"
 
@@ -7627,6 +7648,9 @@ msgstr "ウルトラ"
 
 msgid "Undo"
 msgstr "元に戻す"
+
+msgid "Undo what the agent did"
+msgstr "エージェントの変更を元に戻す"
 
 msgid "Ungroup"
 msgstr "グループ解除"

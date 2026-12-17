@@ -370,6 +370,9 @@ msgstr "加入自选"
 msgid "Add to watchlist (Shift+Enter)"
 msgstr "加入自选 (Shift+Enter)"
 
+msgid "Add your own libraries by version. jdehorty's KernelFunctions and MLExtensions come built in, so scripts like Lorentzian Classification run."
+msgstr "按版本添加你自己的库。内置了 jdehorty 的 KernelFunctions 和 MLExtensions，Lorentzian Classification 等脚本可以直接运行。"
+
 #, message
 msgid "Add {0}"
 msgstr "添加 {0}"
@@ -693,6 +696,9 @@ msgstr "亚太"
 
 msgid "Ask first"
 msgstr "先询问"
+
+msgid "Ask it to compare sectors in the market overview, save templates and layouts, set any kind of alert, read the news or recolour your charts."
+msgstr "让它在市场概览中比较板块、保存模板和布局、设置任意类型的警报、阅读新闻或为图表换色。"
 
 msgid "Asks"
 msgstr "卖盘"
@@ -4202,6 +4208,9 @@ msgstr "月相"
 msgid "More"
 msgstr "更多"
 
+msgid "More Pine libraries"
+msgstr "更多 Pine 库"
+
 msgid "More logos"
 msgstr "更多图标"
 
@@ -4458,6 +4467,9 @@ msgstr "新价格刻度"
 
 msgid "New script"
 msgstr "新建脚本"
+
+msgid "New script, by kind"
+msgstr "按类型新建脚本"
 
 msgid "New section"
 msgstr "新建分组"
@@ -5247,6 +5259,9 @@ msgstr "珀斯"
 
 msgid "Phoenix"
 msgstr "菲尼克斯"
+
+msgid "Pick Indicator, Strategy or Library, then the language."
+msgstr "选择指标、策略或库，然后选择语言。"
 
 msgid "Pick a date"
 msgstr "选择日期"
@@ -6196,6 +6211,9 @@ msgstr "将所有内容保存到你选择的文件夹。选择由 OneDrive、Goo
 
 msgid "Saving a backup"
 msgstr "正在保存备份"
+
+msgid "Say \"put that back\" and it takes back its last change. If you've changed the same thing since, it asks first."
+msgstr "说“改回去”，它就会撤销上一次更改。如果你之后改过同一处，它会先问你。"
 
 msgid "Scale and more"
 msgstr "刻度及更多"
@@ -7159,6 +7177,9 @@ msgstr "未能加载纽约联储的利率。"
 msgid "The account was reset."
 msgstr "账户已重置。"
 
+msgid "The agent does more for you"
+msgstr "代理能为你做更多事"
+
 msgid "The agent knows more"
 msgstr "智能体知道得更多"
 
@@ -7627,6 +7648,9 @@ msgstr "Ultra"
 
 msgid "Undo"
 msgstr "撤销"
+
+msgid "Undo what the agent did"
+msgstr "撤销代理的操作"
 
 msgid "Ungroup"
 msgstr "取消编组"
