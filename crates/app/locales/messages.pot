@@ -438,6 +438,9 @@ msgstr ""
 msgid "Agents"
 msgstr ""
 
+msgid "Agents are easier to find"
+msgstr ""
+
 msgid "Alarm"
 msgstr ""
 
@@ -2461,6 +2464,9 @@ msgstr ""
 msgid "Email"
 msgstr ""
 
+msgid "Emoji in full colour"
+msgstr ""
+
 msgid "Emperor Naruhito's Birthday"
 msgstr ""
 
@@ -2565,6 +2571,9 @@ msgid "Every combination"
 msgstr ""
 
 msgid "Every dark theme has a light partner, and the moon and sun button switches between them. Charts take the theme's colours."
+msgstr ""
+
+msgid "Every emoji now shows properly on charts, in scripts, in chats and in names."
 msgstr ""
 
 msgid "Every in-sample window starts at the first bar"
@@ -2745,8 +2754,14 @@ msgstr ""
 msgid "Find"
 msgstr ""
 
+msgid "Find and replace in the Script Editor"
+msgstr ""
+
 #, message
 msgid "Find files: {0}"
+msgstr ""
+
+msgid "Find, replace, go to a line and comment lines from the keyboard. Page Up and Page Down work too. The keys are in Settings → Keyboard shortcuts."
 msgstr ""
 
 msgid "Findable by trusted devices"
@@ -4233,6 +4248,12 @@ msgid "More"
 msgstr ""
 
 msgid "More Pine libraries"
+msgstr ""
+
+msgid "More Pine scripts run"
+msgstr ""
+
+msgid "More libraries load, and styled letters show in tables and labels."
 msgstr ""
 
 msgid "More logos"
@@ -7235,6 +7256,9 @@ msgstr ""
 
 #, message
 msgid "The New York Fed's rates didn't load."
+msgstr ""
+
+msgid "The OpenCode or ChatGPT desktop app is enough: Opentern uses the tool inside it. Installs from npm, Bun, Homebrew and others are found too."
 msgstr ""
 
 msgid "The account was reset."

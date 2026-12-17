@@ -438,6 +438,9 @@ msgstr "エージェントパネル"
 msgid "Agents"
 msgstr "エージェント"
 
+msgid "Agents are easier to find"
+msgstr "エージェントが見つかりやすく"
+
 msgid "Alarm"
 msgstr "アラーム"
 
@@ -2461,6 +2464,9 @@ msgstr "楕円"
 msgid "Email"
 msgstr "メール"
 
+msgid "Emoji in full colour"
+msgstr "Emojiをフルカラーで表示"
+
 msgid "Emperor Naruhito's Birthday"
 msgstr "天皇誕生日"
 
@@ -2566,6 +2572,9 @@ msgstr "全組み合わせ"
 
 msgid "Every dark theme has a light partner, and the moon and sun button switches between them. Charts take the theme's colours."
 msgstr "すべてのダークテーマにライトの相方があり、月と太陽のボタンで切り替えられます。チャートはテーマの色になります。"
+
+msgid "Every emoji now shows properly on charts, in scripts, in chats and in names."
+msgstr "すべてのEmojiがチャート、スクリプト、チャット、名前で正しく表示されます。"
 
 msgid "Every in-sample window starts at the first bar"
 msgstr "各インサンプル期間は最初の足から始まります"
@@ -2745,9 +2754,15 @@ msgstr "銘柄検索のフィルター"
 msgid "Find"
 msgstr "検索"
 
+msgid "Find and replace in the Script Editor"
+msgstr "スクリプトエディターで検索と置換"
+
 #, message
 msgid "Find files: {0}"
 msgstr "ファイルを検索: {0}"
+
+msgid "Find, replace, go to a line and comment lines from the keyboard. Page Up and Page Down work too. The keys are in Settings → Keyboard shortcuts."
+msgstr "検索、置換、行への移動、行のコメントがキーボードでできます。Page UpとPage Downも使えます。キーは「設定 → キーボードショートカット」にあります。"
 
 msgid "Findable by trusted devices"
 msgstr "信頼したデバイスから見つけられるようにする"
@@ -4234,6 +4249,12 @@ msgstr "その他"
 
 msgid "More Pine libraries"
 msgstr "Pineライブラリが増えました"
+
+msgid "More Pine scripts run"
+msgstr "より多くのPineスクリプトが動作"
+
+msgid "More libraries load, and styled letters show in tables and labels."
+msgstr "より多くのライブラリが読み込めるようになり、スタイル付きの文字がテーブルやラベルに表示されます。"
 
 msgid "More logos"
 msgstr "ロゴを追加"
@@ -7236,6 +7257,9 @@ msgstr "ニューヨーク連銀から金利が届きませんでした。"
 #, message
 msgid "The New York Fed's rates didn't load."
 msgstr "ニューヨーク連銀の金利を読み込めませんでした。"
+
+msgid "The OpenCode or ChatGPT desktop app is enough: Opentern uses the tool inside it. Installs from npm, Bun, Homebrew and others are found too."
+msgstr "OpenCodeまたはChatGPTのデスクトップアプリがあれば十分です。Openternがその中のツールを使います。npm、Bun、Homebrewなどで入れたものも見つかります。"
 
 msgid "The account was reset."
 msgstr "口座をリセットしました。"

@@ -438,6 +438,9 @@ msgstr "代理面板"
 msgid "Agents"
 msgstr "代理"
 
+msgid "Agents are easier to find"
+msgstr "更容易找到代理"
+
 msgid "Alarm"
 msgstr "警报"
 
@@ -2461,6 +2464,9 @@ msgstr "椭圆"
 msgid "Email"
 msgstr "邮件"
 
+msgid "Emoji in full colour"
+msgstr "Emoji 全色显示"
+
 msgid "Emperor Naruhito's Birthday"
 msgstr "天皇诞辰"
 
@@ -2566,6 +2572,9 @@ msgstr "所有组合"
 
 msgid "Every dark theme has a light partner, and the moon and sun button switches between them. Charts take the theme's colours."
 msgstr "每个深色主题都有一个浅色搭档，月亮和太阳按钮可在两者之间切换。图表采用主题的颜色。"
+
+msgid "Every emoji now shows properly on charts, in scripts, in chats and in names."
+msgstr "所有 Emoji 现在都能在图表、脚本、聊天和名称中正确显示。"
 
 msgid "Every in-sample window starts at the first bar"
 msgstr "每个样本内窗口都从第一根 K 线开始"
@@ -2745,9 +2754,15 @@ msgstr "品种搜索中的筛选"
 msgid "Find"
 msgstr "查找"
 
+msgid "Find and replace in the Script Editor"
+msgstr "脚本编辑器中的查找和替换"
+
 #, message
 msgid "Find files: {0}"
 msgstr "查找文件：{0}"
+
+msgid "Find, replace, go to a line and comment lines from the keyboard. Page Up and Page Down work too. The keys are in Settings → Keyboard shortcuts."
+msgstr "用键盘即可查找、替换、转到某行和注释代码行。Page Up 和 Page Down 也能用。按键列在“设置 → 键盘快捷键”中。"
 
 msgid "Findable by trusted devices"
 msgstr "允许受信任的设备发现"
@@ -4234,6 +4249,12 @@ msgstr "更多"
 
 msgid "More Pine libraries"
 msgstr "更多 Pine 库"
+
+msgid "More Pine scripts run"
+msgstr "更多 Pine 脚本可以运行"
+
+msgid "More libraries load, and styled letters show in tables and labels."
+msgstr "更多库可以加载，带样式的字母也能在表格和标签中显示。"
 
 msgid "More logos"
 msgstr "更多图标"
@@ -7236,6 +7257,9 @@ msgstr "纽约联储未发送任何利率。"
 #, message
 msgid "The New York Fed's rates didn't load."
 msgstr "未能加载纽约联储的利率。"
+
+msgid "The OpenCode or ChatGPT desktop app is enough: Opentern uses the tool inside it. Installs from npm, Bun, Homebrew and others are found too."
+msgstr "有 OpenCode 或 ChatGPT 的电脑版应用就够了：Opentern 会使用其中的工具。通过 npm、Bun、Homebrew 等安装的也能找到。"
 
 msgid "The account was reset."
 msgstr "账户已重置。"

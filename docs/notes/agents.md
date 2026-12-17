@@ -463,8 +463,8 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   "Default" and a folder's name): the pencil on a tile (or a double click)
   names it; empty gives the folder's name back. Names live only in
   Opentern (`accounts::rename`, saved in chats.json as `account_names`) and
-  show wherever accounts do. The panel's account menu shows each account's
-  folder under its name.
+  show wherever accounts do. The panel's account menu shows names only (the
+  maintainer, 17 Dec 2026); the folders are in Settings → Agents.
 - **Added, and stuck** (the maintainer, 16 Dec 2026: "show some animation
   and notification", "appropriate errors"): signed in, the dialog shows
   "<agent> is ready" with a check that pops onto the logo for 1.6 s, a

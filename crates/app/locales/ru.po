@@ -438,6 +438,9 @@ msgstr "Панель агента"
 msgid "Agents"
 msgstr "Агенты"
 
+msgid "Agents are easier to find"
+msgstr "Агентов легче найти"
+
 msgid "Alarm"
 msgstr "Будильник"
 
@@ -2461,6 +2464,9 @@ msgstr "Эллипс"
 msgid "Email"
 msgstr "Почта"
 
+msgid "Emoji in full colour"
+msgstr "Цветные эмодзи"
+
 msgid "Emperor Naruhito's Birthday"
 msgstr "День рождения императора Нарухито"
 
@@ -2566,6 +2572,9 @@ msgstr "Все комбинации"
 
 msgid "Every dark theme has a light partner, and the moon and sun button switches between them. Charts take the theme's colours."
 msgstr "У каждой тёмной темы есть светлая пара, а кнопка с луной и солнцем переключает между ними. Графики берут цвета темы."
+
+msgid "Every emoji now shows properly on charts, in scripts, in chats and in names."
+msgstr "Все эмодзи теперь правильно показываются на графиках, в скриптах, чатах и названиях."
 
 msgid "Every in-sample window starts at the first bar"
 msgstr "Каждое окно выборки начинается с первого бара"
@@ -2745,9 +2754,15 @@ msgstr "Фильтры в поиске символа"
 msgid "Find"
 msgstr "Найти"
 
+msgid "Find and replace in the Script Editor"
+msgstr "Поиск и замена в редакторе скриптов"
+
 #, message
 msgid "Find files: {0}"
 msgstr "Найти файлы: {0}"
+
+msgid "Find, replace, go to a line and comment lines from the keyboard. Page Up and Page Down work too. The keys are in Settings → Keyboard shortcuts."
+msgstr "Ищите, заменяйте, переходите к строке и комментируйте строки с клавиатуры. Page Up и Page Down тоже работают. Клавиши указаны в разделе Настройки → Горячие клавиши."
 
 msgid "Findable by trusted devices"
 msgstr "Видно доверенным устройствам"
@@ -4234,6 +4249,12 @@ msgstr "Ещё"
 
 msgid "More Pine libraries"
 msgstr "Больше библиотек Pine"
+
+msgid "More Pine scripts run"
+msgstr "Работает больше скриптов Pine"
+
+msgid "More libraries load, and styled letters show in tables and labels."
+msgstr "Загружается больше библиотек, а стилизованные буквы видны в таблицах и метках."
 
 msgid "More logos"
 msgstr "Больше логотипов"
@@ -7236,6 +7257,9 @@ msgstr "ФРБ Нью-Йорка не прислал ставок."
 #, message
 msgid "The New York Fed's rates didn't load."
 msgstr "Не удалось загрузить ставки ФРБ Нью-Йорка."
+
+msgid "The OpenCode or ChatGPT desktop app is enough: Opentern uses the tool inside it. Installs from npm, Bun, Homebrew and others are found too."
+msgstr "Достаточно настольного приложения OpenCode или ChatGPT: Opentern использует инструмент внутри него. Установки через npm, Bun, Homebrew и другие тоже находятся."
 
 msgid "The account was reset."
 msgstr "Счёт сброшен."

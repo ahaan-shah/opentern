@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.27 (2026-12-17)
+
+The Script Editor gets find and replace, go to line and more keys, emoji show in full colour everywhere, agents are found however you installed them, and a few Pine scripts that failed now run.
 
 ### Added
 - **Find and Replace in the Script Editor** (issue #134): Ctrl F finds and Ctrl H replaces, with match case, whole word and regular expressions (`$1` puts back a group). Matches are lit in the code and marked on the minimap; Enter and Shift Enter, or F3 and Shift F3, step through them. Replace all is one undo. With nothing selected, Find looks for the word the cursor is in. Thanks to the author of pull request #135 for that one, and for the request itself.
@@ -10,6 +12,7 @@
 - **Ctrl K comments lines** and uncomments them again, as Ctrl / does.
 
 ### Changed
+- The agent panel's account menu shows just the names. Each account's folder is in Settings → Agents.
 - Commenting the line the cursor is in keeps the cursor in its place instead of selecting the line.
 - **Agents are found however you installed them.** Having the OpenCode or ChatGPT (Codex) desktop app is enough: Opentern uses the command-line tool inside it. Installs from Bun, pnpm, Yarn, nvm, mise and others are found too, also when Opentern is opened from the Dock or a launcher. Claude Code and Antigravity still need their CLI.
 

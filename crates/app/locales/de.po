@@ -438,6 +438,9 @@ msgstr "Agent-Panel"
 msgid "Agents"
 msgstr "Agenten"
 
+msgid "Agents are easier to find"
+msgstr "Agenten werden leichter gefunden"
+
 msgid "Alarm"
 msgstr "Wecker"
 
@@ -2461,6 +2464,9 @@ msgstr "Ellipse"
 msgid "Email"
 msgstr "E-Mail"
 
+msgid "Emoji in full colour"
+msgstr "Emojis in voller Farbe"
+
 msgid "Emperor Naruhito's Birthday"
 msgstr "Geburtstag von Kaiser Naruhito"
 
@@ -2566,6 +2572,9 @@ msgstr "Jede Kombination"
 
 msgid "Every dark theme has a light partner, and the moon and sun button switches between them. Charts take the theme's colours."
 msgstr "Jedes dunkle Theme hat einen hellen Partner, und der Mond-und-Sonne-Knopf wechselt zwischen ihnen. Charts übernehmen die Farben des Themes."
+
+msgid "Every emoji now shows properly on charts, in scripts, in chats and in names."
+msgstr "Jedes Emoji wird jetzt richtig angezeigt: in Charts, Skripten, Chats und Namen."
 
 msgid "Every in-sample window starts at the first bar"
 msgstr "Jedes In-Sample-Fenster beginnt beim ersten Balken"
@@ -2745,9 +2754,15 @@ msgstr "Filter in der Symbolsuche"
 msgid "Find"
 msgstr "Suchen"
 
+msgid "Find and replace in the Script Editor"
+msgstr "Suchen und Ersetzen im Skript-Editor"
+
 #, message
 msgid "Find files: {0}"
 msgstr "Dateien suchen: {0}"
+
+msgid "Find, replace, go to a line and comment lines from the keyboard. Page Up and Page Down work too. The keys are in Settings → Keyboard shortcuts."
+msgstr "Suchen, ersetzen, zu einer Zeile springen und Zeilen auskommentieren, alles per Tastatur. Bild auf und Bild ab funktionieren auch. Die Tasten stehen unter Einstellungen → Tastenkürzel."
 
 msgid "Findable by trusted devices"
 msgstr "Für vertrauenswürdige Geräte auffindbar"
@@ -4234,6 +4249,12 @@ msgstr "Mehr"
 
 msgid "More Pine libraries"
 msgstr "Mehr Pine-Bibliotheken"
+
+msgid "More Pine scripts run"
+msgstr "Mehr Pine-Skripte laufen"
+
+msgid "More libraries load, and styled letters show in tables and labels."
+msgstr "Mehr Bibliotheken werden geladen, und verzierte Buchstaben erscheinen in Tabellen und Beschriftungen."
 
 msgid "More logos"
 msgstr "Mehr Logos"
@@ -7236,6 +7257,9 @@ msgstr "Die New York Fed hat keine Sätze geschickt."
 #, message
 msgid "The New York Fed's rates didn't load."
 msgstr "Die Sätze der New York Fed wurden nicht geladen."
+
+msgid "The OpenCode or ChatGPT desktop app is enough: Opentern uses the tool inside it. Installs from npm, Bun, Homebrew and others are found too."
+msgstr "Die Desktop-App von OpenCode oder ChatGPT genügt: Opentern nutzt das Werkzeug darin. Installationen über npm, Bun, Homebrew und andere werden auch gefunden."
 
 msgid "The account was reset."
 msgstr "Das Konto wurde zurückgesetzt."

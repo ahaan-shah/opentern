@@ -438,6 +438,9 @@ msgstr "Painel do agente"
 msgid "Agents"
 msgstr "Agentes"
 
+msgid "Agents are easier to find"
+msgstr "Agentes mais fáceis de encontrar"
+
 msgid "Alarm"
 msgstr "Alarme"
 
@@ -2461,6 +2464,9 @@ msgstr "Elipse"
 msgid "Email"
 msgstr "E-mail"
 
+msgid "Emoji in full colour"
+msgstr "Emojis em cores"
+
 msgid "Emperor Naruhito's Birthday"
 msgstr "Aniversário do imperador Naruhito"
 
@@ -2566,6 +2572,9 @@ msgstr "Todas as combinações"
 
 msgid "Every dark theme has a light partner, and the moon and sun button switches between them. Charts take the theme's colours."
 msgstr "Cada tema escuro tem um par claro, e o botão de lua e sol alterna entre eles. Os gráficos usam as cores do tema."
+
+msgid "Every emoji now shows properly on charts, in scripts, in chats and in names."
+msgstr "Todos os emojis agora aparecem direito nos gráficos, scripts, conversas e nomes."
 
 msgid "Every in-sample window starts at the first bar"
 msgstr "Cada janela da amostra começa na primeira barra"
@@ -2745,9 +2754,15 @@ msgstr "Filtros na busca de símbolos"
 msgid "Find"
 msgstr "Localizar"
 
+msgid "Find and replace in the Script Editor"
+msgstr "Localizar e substituir no editor de scripts"
+
 #, message
 msgid "Find files: {0}"
 msgstr "Procurar arquivos: {0}"
+
+msgid "Find, replace, go to a line and comment lines from the keyboard. Page Up and Page Down work too. The keys are in Settings → Keyboard shortcuts."
+msgstr "Localize, substitua, vá para uma linha e comente linhas pelo teclado. Page Up e Page Down também funcionam. As teclas estão em Configurações → Atalhos de teclado."
 
 msgid "Findable by trusted devices"
 msgstr "Visível para dispositivos confiáveis"
@@ -4234,6 +4249,12 @@ msgstr "Mais"
 
 msgid "More Pine libraries"
 msgstr "Mais bibliotecas Pine"
+
+msgid "More Pine scripts run"
+msgstr "Mais scripts Pine funcionam"
+
+msgid "More libraries load, and styled letters show in tables and labels."
+msgstr "Mais bibliotecas carregam, e letras estilizadas aparecem em tabelas e rótulos."
 
 msgid "More logos"
 msgstr "Mais logos"
@@ -7236,6 +7257,9 @@ msgstr "O Fed de Nova York não enviou taxas."
 #, message
 msgid "The New York Fed's rates didn't load."
 msgstr "As taxas do Fed de Nova York não carregaram."
+
+msgid "The OpenCode or ChatGPT desktop app is enough: Opentern uses the tool inside it. Installs from npm, Bun, Homebrew and others are found too."
+msgstr "O aplicativo de desktop do OpenCode ou do ChatGPT basta: o Opentern usa a ferramenta dentro dele. Instalações por npm, Bun, Homebrew e outros também são encontradas."
 
 msgid "The account was reset."
 msgstr "A conta foi redefinida."

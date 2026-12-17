@@ -4828,10 +4828,7 @@ fn agent_menu(
     can_add: bool,
 ) -> Option<Pick> {
     let mut picked = None;
-    // Accounts show their folder under their name.
-    let folders = choices.iter().any(|(a, _, label)| label != a.name());
-    let width = if folders { 230.0 } else { 190.0 };
-    egui::Popup::menu(resp).align(align).gap(6.0).width(width).show(|ui| {
+    egui::Popup::menu(resp).align(align).gap(6.0).width(190.0).show(|ui| {
         ui.spacing_mut().item_spacing.y = 2.0;
         let mut last = None;
         for (a, dir, label) in choices {
@@ -4845,21 +4842,13 @@ fn agent_menu(
             } else {
                 format!("       {label}")
             };
-            let folder = accounts::folder(a, &dir).filter(|_| label != a.name());
-            let row = match &folder {
-                Some(f) => menu_pick_sub(ui, t, &text, &setup::home_short(f), on),
-                None => menu_pick(ui, t, &text, "", on),
-            };
+            let row = menu_pick(ui, t, &text, "", on);
             if a.has_wordmark() {
                 agent::wordmark(ui.painter(), row.rect.left() + 12.0, row.rect.center().y, 13.0, t.text);
             } else {
                 let mark = egui::Rect::from_center_size(row.rect.left_center() + vec2(21.0, 0.0), vec2(15.0, 15.0));
                 agent::paint(ui, mark, a, a.tint(t), 0.0);
             }
-            let row = match folder {
-                Some(f) => row.on_hover_text(f.to_string_lossy()),
-                None => row,
-            };
             if row.clicked() {
                 picked = Some(Pick::Agent(a, dir));
                 ui.close();
@@ -4934,54 +4923,6 @@ fn menu_head(ui: &mut Ui, t: &Theme, text: &str) {
         theme::medium(11.5),
         t.text3,
     );
-}
-
-/// A taller menu row: a name with a line under it (an account's folder).
-fn menu_pick_sub(ui: &mut Ui, t: &Theme, label: &str, sub: &str, on: bool) -> egui::Response {
-    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 42.0), Sense::click());
-    let hover = crate::motion::hover_if(&resp, ui.rect_contains_pointer(r));
-    let picked = crate::motion::toggle(ui.ctx(), resp.id.with("on"), on, crate::motion::MICRO);
-    let p = ui.painter();
-    p.rect_filled(
-        r,
-        style::RADIUS,
-        crate::motion::with_alpha(t.hover_wash(), hover * (1.0 - picked)),
-    );
-    p.rect_filled(r, style::RADIUS, crate::motion::with_alpha(style::tint(t), picked));
-    let room = r.width() - 24.0 - if on { 22.0 } else { 0.0 };
-    let font = theme::medium(12.5);
-    p.text(
-        egui::pos2(r.left() + 12.0, r.center().y - 7.5),
-        egui::Align2::LEFT_CENTER,
-        crate::format::elide_to(p, label, &font, room),
-        font,
-        crate::motion::lerp_color(t.text2, t.text, hover.max(picked)),
-    );
-    // Under the name, past the logo's room (the name starts with spaces).
-    let spaces = &label[..label.len() - label.trim_start().len()];
-    let x = r.left()
-        + 12.0
-        + p.layout_no_wrap(spaces.to_string(), theme::medium(12.5), t.text)
-            .size()
-            .x;
-    let font = theme::regular(11.0);
-    p.text(
-        egui::pos2(x, r.center().y + 8.5),
-        egui::Align2::LEFT_CENTER,
-        crate::format::elide_to(p, sub, &font, r.right() - 12.0 - x - if on { 22.0 } else { 0.0 }),
-        font,
-        t.text3,
-    );
-    if on {
-        p.text(
-            egui::pos2(r.right() - 12.0, r.center().y),
-            egui::Align2::RIGHT_CENTER,
-            ph::CHECK,
-            theme::regular(13.0),
-            t.accent,
-        );
-    }
-    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 /// A compact menu row: a name, an optional note, a check when picked. Too

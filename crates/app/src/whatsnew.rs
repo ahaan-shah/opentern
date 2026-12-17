@@ -33,6 +33,39 @@ pub struct Notes {
 /// changed and why it helps, not how it works.
 pub const RELEASES: &[Notes] = &[
     Notes {
+        version: "0.3.27",
+        items: &[
+            Item {
+                icon: ph::MAGNIFYING_GLASS,
+                title: nt!("Find and replace in the Script Editor"),
+                body: nt!(
+                    "Find, replace, go to a line and comment lines from the keyboard. Page Up and Page Down work too. The keys are in Settings → Keyboard shortcuts."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::SMILEY,
+                title: nt!("Emoji in full colour"),
+                body: nt!("Every emoji now shows properly on charts, in scripts, in chats and in names."),
+                image: None,
+            },
+            Item {
+                icon: ph::ROBOT,
+                title: nt!("Agents are easier to find"),
+                body: nt!(
+                    "The OpenCode or ChatGPT desktop app is enough: Opentern uses the tool inside it. Installs from npm, Bun, Homebrew and others are found too."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::CODE,
+                title: nt!("More Pine scripts run"),
+                body: nt!("More libraries load, and styled letters show in tables and labels."),
+                image: None,
+            },
+        ],
+    },
+    Notes {
         version: "0.3.26",
         items: &[
             Item {

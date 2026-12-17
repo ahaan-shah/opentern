@@ -438,6 +438,9 @@ msgstr "Agentpanel"
 msgid "Agents"
 msgstr "Agenter"
 
+msgid "Agents are easier to find"
+msgstr "Agenter hittas lättare"
+
 msgid "Alarm"
 msgstr "Larm"
 
@@ -2461,6 +2464,9 @@ msgstr "Ellips"
 msgid "Email"
 msgstr "E-post"
 
+msgid "Emoji in full colour"
+msgstr "Emojier i full färg"
+
 msgid "Emperor Naruhito's Birthday"
 msgstr "Kejsar Naruhitos födelsedag"
 
@@ -2566,6 +2572,9 @@ msgstr "Alla kombinationer"
 
 msgid "Every dark theme has a light partner, and the moon and sun button switches between them. Charts take the theme's colours."
 msgstr "Varje mörkt tema har en ljus partner, och mån- och solknappen växlar mellan dem. Diagrammen får temats färger."
+
+msgid "Every emoji now shows properly on charts, in scripts, in chats and in names."
+msgstr "Alla emojier visas nu rätt i diagram, skript, chattar och namn."
 
 msgid "Every in-sample window starts at the first bar"
 msgstr "Varje urvalsfönster börjar vid första stapeln"
@@ -2745,9 +2754,15 @@ msgstr "Filter i symbolsökningen"
 msgid "Find"
 msgstr "Sök"
 
+msgid "Find and replace in the Script Editor"
+msgstr "Sök och ersätt i skriptredigeraren"
+
 #, message
 msgid "Find files: {0}"
 msgstr "Hitta filer: {0}"
+
+msgid "Find, replace, go to a line and comment lines from the keyboard. Page Up and Page Down work too. The keys are in Settings → Keyboard shortcuts."
+msgstr "Sök, ersätt, gå till en rad och kommentera rader från tangentbordet. Page Up och Page Down fungerar också. Tangenterna finns i Inställningar → Kortkommandon."
 
 msgid "Findable by trusted devices"
 msgstr "Synlig för betrodda enheter"
@@ -4234,6 +4249,12 @@ msgstr "Mer"
 
 msgid "More Pine libraries"
 msgstr "Fler Pine-bibliotek"
+
+msgid "More Pine scripts run"
+msgstr "Fler Pine-skript fungerar"
+
+msgid "More libraries load, and styled letters show in tables and labels."
+msgstr "Fler bibliotek laddas, och stiliserade bokstäver visas i tabeller och etiketter."
 
 msgid "More logos"
 msgstr "Fler logotyper"
@@ -7236,6 +7257,9 @@ msgstr "New York Fed skickade inga räntor."
 #, message
 msgid "The New York Fed's rates didn't load."
 msgstr "New York Feds räntor kunde inte laddas."
+
+msgid "The OpenCode or ChatGPT desktop app is enough: Opentern uses the tool inside it. Installs from npm, Bun, Homebrew and others are found too."
+msgstr "Skrivbordsappen för OpenCode eller ChatGPT räcker: Opentern använder verktyget i den. Installationer från npm, Bun, Homebrew och andra hittas också."
 
 msgid "The account was reset."
 msgstr "Kontot återställdes."

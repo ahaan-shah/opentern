@@ -438,6 +438,9 @@ msgstr "एजेंट पैनल"
 msgid "Agents"
 msgstr "एजेंट"
 
+msgid "Agents are easier to find"
+msgstr "एजेंट ढूँढना आसान"
+
 msgid "Alarm"
 msgstr "अलार्म"
 
@@ -2461,6 +2464,9 @@ msgstr "दीर्घवृत्त"
 msgid "Email"
 msgstr "ईमेल"
 
+msgid "Emoji in full colour"
+msgstr "रंगीन इमोजी"
+
 msgid "Emperor Naruhito's Birthday"
 msgstr "सम्राट नारुहितो का जन्मदिन"
 
@@ -2566,6 +2572,9 @@ msgstr "हर संयोजन"
 
 msgid "Every dark theme has a light partner, and the moon and sun button switches between them. Charts take the theme's colours."
 msgstr "हर डार्क थीम का एक लाइट साथी है, और चाँद-सूरज बटन उनके बीच बदलता है। चार्ट थीम के रंग लेते हैं।"
+
+msgid "Every emoji now shows properly on charts, in scripts, in chats and in names."
+msgstr "अब हर इमोजी चार्ट, स्क्रिप्ट, चैट और नामों में सही दिखता है।"
 
 msgid "Every in-sample window starts at the first bar"
 msgstr "हर इन-सैंपल विंडो पहले बार से शुरू होती है"
@@ -2745,9 +2754,15 @@ msgstr "सिंबल खोज में फ़िल्टर"
 msgid "Find"
 msgstr "खोजें"
 
+msgid "Find and replace in the Script Editor"
+msgstr "स्क्रिप्ट एडिटर में खोजें और बदलें"
+
 #, message
 msgid "Find files: {0}"
 msgstr "फ़ाइलें खोजें: {0}"
+
+msgid "Find, replace, go to a line and comment lines from the keyboard. Page Up and Page Down work too. The keys are in Settings → Keyboard shortcuts."
+msgstr "कीबोर्ड से खोजें, बदलें, किसी लाइन पर जाएँ और लाइनों को कमेंट करें। Page Up और Page Down भी काम करते हैं। कुंजियाँ सेटिंग्स → कीबोर्ड शॉर्टकट में हैं।"
 
 msgid "Findable by trusted devices"
 msgstr "भरोसेमंद डिवाइस इसे ढूँढ सकें"
@@ -4234,6 +4249,12 @@ msgstr "और"
 
 msgid "More Pine libraries"
 msgstr "और Pine लाइब्रेरी"
+
+msgid "More Pine scripts run"
+msgstr "ज़्यादा Pine स्क्रिप्ट चलती हैं"
+
+msgid "More libraries load, and styled letters show in tables and labels."
+msgstr "ज़्यादा लाइब्रेरी लोड होती हैं, और स्टाइल वाले अक्षर टेबल और लेबल में दिखते हैं।"
 
 msgid "More logos"
 msgstr "और लोगो"
@@ -7236,6 +7257,9 @@ msgstr "न्यूयॉर्क फ़ेड ने कोई दर नह�
 #, message
 msgid "The New York Fed's rates didn't load."
 msgstr "न्यूयॉर्क फ़ेड की दरें लोड नहीं हुईं।"
+
+msgid "The OpenCode or ChatGPT desktop app is enough: Opentern uses the tool inside it. Installs from npm, Bun, Homebrew and others are found too."
+msgstr "OpenCode या ChatGPT का डेस्कटॉप ऐप काफ़ी है: Opentern उसके अंदर का टूल इस्तेमाल करता है। npm, Bun, Homebrew और दूसरे तरीकों से किए गए इंस्टॉल भी मिल जाते हैं।"
 
 msgid "The account was reset."
 msgstr "खाता रीसेट हुआ।"
