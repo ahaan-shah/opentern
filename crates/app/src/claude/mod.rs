@@ -18,6 +18,7 @@ pub mod control;
 pub mod cursor;
 pub mod effort;
 pub mod flow;
+pub mod locate;
 pub mod looks;
 pub mod mark;
 pub mod markets;
@@ -1208,6 +1209,11 @@ impl App {
         let Some(agent) = self.claude.chat_mut(id).map(|c| c.agent) else {
             return false;
         };
+        // A desktop app's CLI sits in a folder per version: after an update
+        // the one found earlier is gone.
+        if (self.claude.cli_for(agent)).is_some_and(|p| p.is_absolute() && !p.is_file()) {
+            self.claude.forget_cli(agent);
+        }
         let Some(exe) = self.claude.cli_for(agent) else {
             return false;
         };

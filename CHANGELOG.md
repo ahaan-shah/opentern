@@ -10,8 +10,10 @@
 
 ### Changed
 - Commenting the line the cursor is in keeps the cursor in its place instead of selecting the line.
+- **Agents are found however you installed them.** Having the OpenCode, ChatGPT (Codex) or Claude desktop app is enough: Opentern uses the command-line tool inside it. Installs from Bun, pnpm, Yarn, nvm, mise and others are found too, also when Opentern is opened from the Dock or a launcher. Antigravity still needs its CLI, as its app doesn't include one.
 
 ### Fixed
+- **OpenCode installed with npm on Windows** showed as not installed. On Linux, OpenCode's desktop app could be taken for its command-line tool.
 - **Emoji** that drew as empty boxes (🤣 🙂 🤔 🥳 🟢 and hundreds more) now show in full colour wherever text does: chart text, scripts' tables and labels, the Script Editor, agent chats, and the names of watchlists, layouts and workspaces. Every emoji is there, with flags, skin tones and families as one picture.
 - **Styled letters in scripts' tables and labels** (𝐁𝐨𝐥𝐝, 𝘐𝘵𝘢𝘭𝘪𝘤, 𝒮𝒸𝓇𝒾𝓅𝓉) drew as empty boxes. They now draw on every computer.
 - **A library's `var` settings** that never change can be read by its functions, as on TradingView. Libraries that do this failed to load.

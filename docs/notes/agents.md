@@ -544,7 +544,8 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   chat and the add dialog's top show the wordmark alone (the maintainer,
   16 Dec 2026), not the logo over its name. Neutral panel
   colours, like Codex. Credited in the README and THIRD-PARTY-LICENSES.
-- Not done: a Windows npm install isn't followed (`npm_binary`); the model
+- Found in its desktop app and from npm on Windows too: "Finding the CLIs".
+- Not done: the model
   menu isn't grouped by provider yet (long with many providers).
 
 ## The agent at work (Dec 2026)
@@ -630,3 +631,33 @@ General → "Agent animations" (`App::agent_anim`, store key
   for the rest.
 - Checked with simulated calls (the stills) and the maintainer's own try
   with Claude; not yet with Codex, Antigravity or OpenCode.
+
+## Finding the CLIs (Dec 2026, `claude/agent.rs` `find`, `claude/locate.rs`)
+The maintainer: having the agent in any form should be enough. Order: the env
+var, the PATH, the folders of installers and package managers
+(`Places::bins`: Bun, pnpm, Yarn, Volta, mise, nvm, fnm, WinGet, agy's own on
+Windows; a Dock or launcher start often lacks them on the PATH), then the CLI
+inside the agent's desktop app (`Places::desktop`):
+- **OpenCode** ships it as `opencode-cli` (read in its 2.6.1 source): macOS
+  `OpenCode.app/Contents/Resources/`; Windows `%LOCALAPPDATA%\Programs\ai.opencode.desktop\`
+  (older: `OpenCode\resources\`), though the app's own copy under
+  `%APPDATA%\rune-opencode.stable\cli\` goes first so a running CLI doesn't
+  hold up its updates; Linux `/usr/share/opencode/`, or only the copy under
+  `~/.local/share/rune-opencode.stable/cli/` for an AppImage that has run.
+  **Its Linux packages install the window itself as `/usr/bin/opencode`**:
+  `is_opencode_app` skips it.
+- **Codex** (the app is now called ChatGPT; paths from openai/codex issues):
+  macOS `ChatGPT.app/Contents/Resources/codex-cli/…` (older: `Codex.app/…/codex`),
+  Linux `/usr/lib/chatgpt/resources/codex`, Windows
+  `%LOCALAPPDATA%\OpenAI\Codex\bin\<hash>\codex.exe` (the Store package's own
+  copy refuses outside programs: "Access denied").
+- **Claude** (paths from anthropics/claude-code issues): its app downloads
+  Claude Code into `<its data folder>/claude-code/<version>/`, probably when
+  the Code tab first opens. On Windows the data folder moved to
+  `%LOCALAPPDATA%\Claude-Data\claude_*` in app 3.1623. Versions go away on
+  update, so `claude_dispatch` looks again when the path is gone.
+- **Antigravity**'s app has no `agy` (google-antigravity/antigravity-cli#2368
+  asks for it): the CLI must be installed.
+- A Windows `.cmd` shim is followed to the `.exe` it names (`shim_target`);
+  npm's `codex.js` without `node` on the PATH runs Codex's own binary.
+- Only tested on made-up folders: no real desktop app, Windows or macOS yet.

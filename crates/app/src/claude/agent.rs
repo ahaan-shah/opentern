@@ -17,7 +17,7 @@
 //! other agents show their logo and name, OpenCode shows its wordmark
 //! (`wordmark`), and its spinner pulses instead of turning.
 
-use super::mark;
+use super::{locate, mark};
 use crate::icons::ph;
 use crate::theme::Theme;
 use egui::{Align2, Color32, Rect, Response, Sense, Ui, vec2};
@@ -122,29 +122,26 @@ impl Agent {
     }
 
     /// Where the CLI is: its env var, then the PATH, then the places the
-    /// installers put it (a desktop launch may not have them on the PATH).
+    /// installers put it (a desktop launch may not have them on the PATH),
+    /// then the copy inside the agent's own desktop app.
     pub fn find(self) -> Option<PathBuf> {
         if let Some(p) = std::env::var_os(self.env()) {
             return Some(PathBuf::from(p)).filter(|p| p.is_file());
         }
-        let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
+        let path: Vec<PathBuf> = std::env::var_os("PATH")
             .map(|p| std::env::split_paths(&p).collect())
             .unwrap_or_default();
-        if let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")) {
-            let home = PathBuf::from(home);
-            dirs.push(home.join(".local").join("bin"));
-            dirs.push(home.join(".claude").join("local"));
-            dirs.push(home.join(".npm-global").join("bin"));
-            dirs.push(home.join(".cargo").join("bin"));
-            // OpenCode's install script.
-            dirs.push(home.join(".opencode").join("bin"));
+        let places = locate::Places::this();
+        let mut dirs = path.clone();
+        dirs.extend(places.iter().flat_map(|p| p.bins()));
+        if let Some(exe) = self.find_in(&dirs, cfg!(windows)) {
+            let node = cfg!(windows) || path.iter().any(|d| d.join("node").is_file());
+            if self == Agent::Codex && !node {
+                return Some(locate::codex_without_node(&exe).unwrap_or(exe));
+            }
+            return Some(exe);
         }
-        if let Some(app) = std::env::var_os("APPDATA") {
-            dirs.push(PathBuf::from(app).join("npm"));
-        }
-        dirs.push(PathBuf::from("/usr/local/bin"));
-        dirs.push(PathBuf::from("/opt/homebrew/bin"));
-        self.find_in(&dirs, cfg!(windows))
+        places?.desktop(self)
     }
 
     /// Whether the CLI's bare name runs `exe` in a terminal.
@@ -172,22 +169,23 @@ impl Agent {
 
     fn find_in(self, dirs: &[PathBuf], windows: bool) -> Option<PathBuf> {
         let name = self.command();
+        let is_cli = |p: &PathBuf| p.is_file() && !(self == Agent::OpenCode && locate::is_opencode_app(p));
         if !windows {
-            return dirs.iter().map(|d| d.join(name)).find(|p| p.is_file());
+            return dirs.iter().map(|d| d.join(name)).find(is_cli);
         }
         // A native install wins from any folder, even with an npm shim
         // earlier on the PATH.
         let exe = format!("{name}.exe");
-        if let Some(p) = dirs.iter().map(|d| d.join(&exe)).find(|p| p.is_file()) {
+        if let Some(p) = dirs.iter().map(|d| d.join(&exe)).find(is_cli) {
             return Some(p);
         }
-        // npm's `claude.cmd`/`codex.cmd` would run us through cmd.exe, which
-        // can't carry our arguments (JSON, newlines). Both packages carry the
+        // A shim like npm's `claude.cmd` would run us through cmd.exe, which
+        // can't carry our arguments (JSON, newlines). The packages carry the
         // real binary, so run that.
         let cmd = format!("{name}.cmd");
         dirs.iter()
             .filter(|d| d.join(&cmd).is_file())
-            .find_map(|d| self.npm_binary(d))
+            .find_map(|d| self.npm_binary(d).or_else(|| locate::shim_target(&d.join(&cmd))))
     }
 
     /// The native binary inside an npm global install whose shims are in
@@ -205,9 +203,9 @@ impl Agent {
         let tail = ["vendor", triple, "bin", "codex.exe"];
         let found = match self {
             Agent::Claude => vec![at(&["@anthropic-ai", "claude-code", "bin", "claude.exe"])],
-            // Installed natively, never through npm. OpenCode's npm shim
-            // isn't followed (not checked on Windows yet).
-            Agent::Antigravity | Agent::OpenCode => Vec::new(),
+            Agent::OpenCode => vec![at(&["@opencode", "cli", "bin", "opencode.exe"])],
+            // Installed natively, never through npm.
+            Agent::Antigravity => Vec::new(),
             Agent::Codex => [
                 &["@openai", "codex", "node_modules", "@openai", &pkg][..],
                 &["@openai", &pkg][..],
