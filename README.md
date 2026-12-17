@@ -12,7 +12,9 @@ TradingView's Strategy Report, alerts, paper trading and a coding agent beside
 the chart. It's for analysis: it never places real orders. A native Rust app for Linux, macOS and Windows, with no account and no
 telemetry. Your data stays on your computer.
 
-[Website](https://ahaan-shah.github.io/opentern/) · [Install](#install) · [Features](#features) · [Scripting](#scripting) · [Keyboard](#keyboard) · [Your data](#your-data) · [Building](#building-from-source) · [Discussions](https://github.com/ahaan-shah/opentern/discussions)
+[Website](https://ahaan-shah.github.io/opentern/) · [Install](#install) · [Features](#features) · [Scripting](#scripting) · [Your data](#your-data) · [Discussions](https://github.com/ahaan-shah/opentern/discussions)
+
+<sub>──────────&nbsp;&nbsp; Made by Ahaan&nbsp;&nbsp;<a href="https://x.com/ahaanfrfr"><img src="site/media/x.svg" height="11" alt="X"></a> &nbsp;&nbsp;──────────</sub>
 
 <img src="site/media/home-dark.webp" alt="Opentern's chart with a Supertrend strategy, a volume profile and MACD, with a row of workspaces" width="900">
 

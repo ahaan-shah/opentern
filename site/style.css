@@ -345,18 +345,21 @@ html:not(.js) .hero-shot .play, .hero-shot.playing .play { opacity: 0; pointer-e
 
 /* Made by */
 .maker { text-align: center; padding-bottom: 88px; }
-.maker a {
+.maker .card {
   display: inline-flex; align-items: center; gap: 16px; text-align: left;
-  padding: 14px 24px 14px 14px; border-radius: 18px;
+  padding: 14px 16px 14px 14px; border-radius: 18px;
   background: var(--card); border: 1px solid var(--line); color: var(--text);
-  transition: transform .2s, box-shadow .2s;
 }
-.maker a:hover { text-decoration: none; transform: translateY(-1px); box-shadow: var(--shadow); }
 .maker img { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; }
-.maker a > span { display: flex; flex-direction: column; line-height: 1.35; }
+.maker .card > span:not(.links) { display: flex; flex-direction: column; line-height: 1.35; }
 .maker small { color: var(--text3); font-size: 13px; }
 .maker b { font-weight: 500; font-size: 18px; }
-.maker .handle { color: var(--text2); font-size: 14px; }
+.maker .links { display: flex; gap: 4px; margin-left: 12px; }
+.maker .links a {
+  display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%;
+  color: var(--text2); transition: background .2s, color .2s;
+}
+.maker .links a:hover { background: var(--line); color: var(--text); text-decoration: none; }
 
 footer {
   max-width: 1160px; margin: 0 auto; padding: 28px 16px 40px;
