@@ -221,10 +221,12 @@ pub fn specs() -> Value {
         ),
         tool(
             "screener",
-            "The Screener tab. Actions: get (setup, presets, fields); set or run, either taking {universe?: a watchlist or preset name, timeframe?, filters?: [{field, op: above|below|crossed_above|crossed_below, value or against (another field, e.g. rsi crossed_above script for its MA, last above sma50), within? (crosses: on any of the last N bars, 1-20, default 1), closed? (true: leave out the bar still forming)}] (crossed_above 60 = above 60 now and at or below it the bar before: a fresh cross, not already above), scripts?: [{builtin or file, plot?, inputs?: {input id: value}}] (up to 15 script columns, in order; replaces them all; [] clears), script?: one such (the same as a list of one)}; results. run waits for the results (filtered rows, best change first). Fields: last, change, perf_week, perf_month, volume, rel_volume, rsi, sma50, sma200, atr, then script, script_2, … for the script columns (get names them).",
+            "The Screener tab. Actions: get (setup, presets, fields); set or run, either taking {universe?: a watchlist or preset name, timeframe?, filters?: [{field, op: above|below|crossed_above|crossed_below, value or against (another field, e.g. rsi crossed_above script for its MA, last above sma50), within? (crosses: on any of the last N bars, 1-20, default 1), closed? (true: leave out the bar still forming)}] (crossed_above 60 = above 60 now and at or below it the bar before: a fresh cross, not already above), scripts?: [{builtin or file, plot?, inputs?: {input id: value}}] (up to 15 script columns, in order; replaces them all; [] clears), script?: one such (the same as a list of one), columns?: the only columns to show, as field names (the rest are hidden; \"scripts\" = every script column, \"all\" = everything), hide?: columns to hide, show?: hidden ones to bring back}; results. run waits for the results (filtered rows, best change first). Fields: last, change, perf_week, perf_month, volume, rel_volume, rsi, sma50, sma200, atr, then script, script_2, … for the script columns (get names them).",
             json!({
                 "action": s("get, set, run or results."),
                 "universe": t("string"), "timeframe": t("string"),
+                "columns": {"type": "array", "items": {"type": "string"}, "description": "For set or run: the only columns the table shows, e.g. [\"last\", \"change\", \"scripts\"]. It only changes the table, not the results."},
+                "hide": {"type": "array", "items": {"type": "string"}}, "show": {"type": "array", "items": {"type": "string"}},
                 "filters": {"type": "array", "items": {"type": "object"}},
                 "script": t("object"), "scripts": {"type": "array", "items": {"type": "object"}, "description": "Script columns: [{builtin or file, plot?, inputs?}]."},
                 "top": {"type": "integer", "description": "For results: how many rows (default 50, no maximum). run answers with the first 50; when passing_filters is more, ask results for the rest with a higher top."},
@@ -282,10 +284,11 @@ pub fn specs() -> Value {
         ),
         tool(
             "open_panel",
-            "Opens a bottom-panel tab so the user sees it, and sets how tall the panel is: screener, seasonality, indices, editor, report (Strategy Report), lab (Strategy Lab), paper, alerts (log); none closes the panel.",
+            "Opens a bottom-panel tab so the user sees it, and sets how tall that panel and how wide the side panel (the one on the right: the watchlist, this chat, …) are: screener, seasonality, indices, editor, report (Strategy Report), lab (Strategy Lab), paper, alerts (log); none closes the panel.",
             json!({
                 "tab": s("The tab. Left out with a size: the tab that's open (or was last)."),
                 "size": s("How tall the panel is: small, half (the chart and the panel share the window, e.g. to show the chart and the report at once), large, max (the panel alone, no chart), or the panel's share in percent, like 40. Left out: as it is."),
+                "side_width": s("How wide the side panel is: narrow, normal, wide, max, or its share of the window's width in percent, like 30 (it goes from 220 to 560 points). On its own it leaves the bottom panel as it is."),
             }),
             &[]
         ),
@@ -388,19 +391,9 @@ impl App {
         }
     }
 
-    /// Runs a tool call: its answer, or `None` when it comes later
-    /// (`tool_answer`). The agent's cursor plays back what it did.
-    pub(crate) fn claude_tool(&mut self, chat: u64, request: &str, id: &Value, name: &str, a: &Value) -> Option<Value> {
-        let before = self.agent_before();
-        let answer = self.run_tool(chat, request, id, name, a);
-        let failed = answer.as_ref().is_some_and(|r| r["isError"].as_bool().unwrap_or(false));
-        if !failed {
-            self.agent_plays(chat, name, a, before);
-        }
-        answer
-    }
-
-    fn run_tool(&mut self, chat: u64, request: &str, id: &Value, name: &str, a: &Value) -> Option<Value> {
+    /// Does what a tool call asks: its answer, or `None` when it comes
+    /// later (`tool_answer`). Called through `claude_tool` (`cursor.rs`).
+    pub(super) fn run_tool(&mut self, chat: u64, request: &str, id: &Value, name: &str, a: &Value) -> Option<Value> {
         let s = |k: &str| a.get(k).and_then(Value::as_str).unwrap_or("").trim().to_string();
         Some(match name {
             "get_chart" => pretty(&self.chart_summary()),
@@ -567,9 +560,7 @@ impl App {
                         })),
                     );
                     // Shown to the user too, unless they're writing a script.
-                    let writing = self.layout.tab == Some(crate::shell::Tab::Editor)
-                        && self.editor.docs.iter().any(|d| d.dirty());
-                    if !writing {
+                    if !self.writing_script() {
                         self.strategies.selected = Some(uid);
                         self.layout.tab = Some(crate::shell::Tab::Report);
                         self.last_tab = crate::shell::Tab::Report;
@@ -635,8 +626,13 @@ impl App {
             .unwrap_or_else(|_| raw.to_string())
     }
 
+    /// The user is in the middle of a script.
+    pub(super) fn writing_script(&self) -> bool {
+        self.layout.tab == Some(crate::shell::Tab::Editor) && self.editor.docs.iter().any(|d| d.dirty())
+    }
+
     /// The strategy run a call names by its file, else the current one.
-    fn strategy_for(&self, a: &Value) -> Option<&crate::strategy::StrategyRun> {
+    pub(super) fn strategy_for(&self, a: &Value) -> Option<&crate::strategy::StrategyRun> {
         let f = self.script_arg(a);
         let uid = self
             .scripts

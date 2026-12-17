@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **The agent draws alerts and works the replay.** A price alert's line is drawn across the chart by its cursor. A replay starts with the cut moving to its bar, and the agent presses Play, Step, the speed and Close on the replay's bar; several steps go one bar after another.
+- **You see what the agent removes and adds.** Drawings and indicators go as its cursor clicks them, and watchlist symbols come in and go row by row.
+- **The agent can pick the screener's columns,** so "hide everything but price, change and my indicators" works.
+- **The agent can set how wide the side panel is.** Panels it resizes glide to their new size.
+
+### Changed
+- **The agent's cursor and what it does happen together.** A tab, symbol, interval or panel changes as the cursor clicks it, not before.
+- **It clicks only what it changes.** Running the Strategy Lab no longer ticks inputs that were already on, and adding an indicator, an alert or a replay no longer clicks their buttons in the top bar.
+
 ## 0.3.25 (2026-12-17)
 
 You can watch the agent work all over the app, TradingView's official Pine libraries are built in, OpenCode joins the agent panel, and you pick where each market's prices come from.

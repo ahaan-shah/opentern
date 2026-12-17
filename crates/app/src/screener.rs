@@ -911,6 +911,15 @@ impl App {
         }
     }
 
+    /// The same as its picker shows it.
+    pub(crate) fn universe_label(&self) -> String {
+        let name = self.universe_name();
+        match &self.screener.setup.universe {
+            Universe::Preset(_) => tr(&name).to_string(),
+            _ => name,
+        }
+    }
+
     pub(crate) fn universe_name(&self) -> String {
         match &self.screener.setup.universe {
             Universe::Watchlist(id) => self
@@ -1771,6 +1780,7 @@ impl App {
                 if r == 0 {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         let rect = ui.scope(|ui| self.hidden_picker(ui, t)).response.rect;
+                        cursor::mark(ui, cursor::Spot::ScreenHidden, rect);
                         ui.data_mut(|d| d.insert_temp(egui::Id::new("screen-hidden-w"), rect.width()));
                         ui.spacing_mut().item_spacing.x = gap;
                         pick = self.screener_templates(ui, t);
@@ -1855,12 +1865,9 @@ impl App {
     }
 
     fn screener_universe(&mut self, ui: &mut Ui) {
-        let current = self.universe_name();
+        let label = cursor::was(ui, cursor::Spot::ScreenUniverse).unwrap_or_else(|| self.universe_label());
         crate::widgets::combo("screen-universe")
-            .selected_text(match &self.screener.setup.universe {
-                Universe::Preset(_) => tr(&current).to_string(),
-                _ => current,
-            })
+            .selected_text(label)
             .width(170.0)
             .truncate()
             .show_ui(ui, |ui| {
@@ -1887,8 +1894,9 @@ impl App {
     }
 
     fn screener_tf(&mut self, ui: &mut Ui) {
+        let label = cursor::was(ui, cursor::Spot::ScreenInterval).unwrap_or_else(|| self.screener.setup.tf.clone());
         crate::widgets::combo("screen-tf")
-            .selected_text(self.screener.setup.tf.clone())
+            .selected_text(label)
             .width(60.0)
             .show_ui(ui, |ui| {
                 for tf in ["15m", "1h", "4h", "1D", "1W"] {
@@ -1908,7 +1916,8 @@ impl App {
         {
             self.run_screener();
         }
-        if !self.screener.status.is_empty() {
+        // Not before the agent has pressed Run.
+        if !self.screener.status.is_empty() && !cursor::pending(ui, cursor::Spot::ScreenRun) {
             ui.label(egui::RichText::new(trm(&self.screener.status)).color(t.text3));
         }
     }

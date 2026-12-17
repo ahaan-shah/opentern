@@ -51,6 +51,33 @@ pub enum Wait {
     OrderFlow {
         args: Value,
     },
+    /// A replay going forward bar by bar, so the user sees it move: how
+    /// many are left, at a time, and done; and when the last ones came.
+    Steps {
+        left: usize,
+        each: usize,
+        done: usize,
+        last: Option<Instant>,
+    },
+}
+
+/// Between the steps of a replay the agent moves forward, and how many
+/// times it moves at most.
+const STEP_EVERY: Duration = Duration::from_millis(40);
+const STEP_MOVES: usize = 20;
+
+/// How many symbols added to a watchlist the agent's cursor puts in.
+const WATCH_SHOWN: usize = 10;
+
+/// What an `open_panel` call comes to.
+pub(super) struct PanelPlan {
+    /// It's about the bottom panel (else only the side one).
+    pub bottom: bool,
+    /// The tab that's open after it (none: closed).
+    pub tab: Option<Tab>,
+    pub size: Option<PanelSize>,
+    /// The side panel's width.
+    pub side: Option<f32>,
 }
 
 pub struct Waiting {
@@ -203,6 +230,7 @@ impl App {
 
     /// Answers the calls whose wait is over. Every frame.
     pub(crate) fn poll_tool_waits(&mut self) {
+        self.poll_leads();
         if self.claude.waiting.is_empty() {
             return;
         }
@@ -221,7 +249,11 @@ impl App {
                         let mut args = args.clone();
                         args["_waited"] = json!(true);
                         let name = name.clone();
-                        self.claude_tool(w.chat, &w.request, &w.id, &name, &args)
+                        match self.claude_tool(w.chat, &w.request, &w.id, &name, &args) {
+                            Some(r) => Some(r),
+                            // It's answered later, by whatever it waits for.
+                            None => continue,
+                        }
                     } else {
                         // Older bars, a page at a time, once the last page is in.
                         let n = self.chart.bars.len();
@@ -304,6 +336,20 @@ impl App {
                         None
                     }
                 }
+                Wait::Steps { left, each, done, last } => {
+                    if last.is_none_or(|t| t.elapsed() >= STEP_EVERY) {
+                        *last = Some(Instant::now());
+                        for _ in 0..(*each).min(*left) {
+                            if !self.chart.replay_step() {
+                                *left = 0;
+                                break;
+                            }
+                            *left -= 1;
+                            *done += 1;
+                        }
+                    }
+                    (*left == 0).then(|| self.stepped(*done))
+                }
                 Wait::Snapshot => match self.claude.picture.take() {
                     Some(png) => Some(json!({"content": [
                         {"type": "image", "data": png, "mimeType": "image/png"},
@@ -320,7 +366,6 @@ impl App {
             };
             match result {
                 Some(r) => self.tool_answer(w.chat, &w.request, &w.id, r),
-                None if matches!(w.wait, Wait::History { .. }) && age > Duration::from_secs(45) => {}
                 None => keep.push(w),
             }
         }
@@ -328,8 +373,24 @@ impl App {
         keep.append(&mut self.claude.waiting);
         self.claude.waiting = keep;
         if !self.claude.waiting.is_empty() {
-            self.egui_ctx.request_repaint_after(Duration::from_millis(100));
+            let soon = if self.stepping() {
+                STEP_EVERY / 2
+            } else {
+                Duration::from_millis(100)
+            };
+            self.egui_ctx.request_repaint_after(soon);
         }
+    }
+
+    /// A replay is going forward for a tool call.
+    pub(super) fn stepping(&self) -> bool {
+        self.claude.waiting.iter().any(|w| matches!(w.wait, Wait::Steps { .. }))
+    }
+
+    fn stepped(&self, n: usize) -> Value {
+        let mut s = self.replay_status();
+        s["stepped"] = json!(n);
+        pretty(&s)
     }
 
     /// A study on the active chart by its title (with or without inputs)
@@ -356,7 +417,7 @@ impl App {
     }
 
     /// How many bars fit across the plot at the current zoom.
-    fn visible_bars(&self) -> f64 {
+    pub(super) fn visible_bars(&self) -> f64 {
         (self.plot_width() / self.chart.view.bar_w) as f64
     }
 
@@ -996,6 +1057,27 @@ impl App {
         })
     }
 
+    /// Those of `ids` with a point or a side in view, left to right.
+    pub(super) fn drawings_in_view(&self, ids: &[u64]) -> Vec<u64> {
+        let right = self.chart.view.right;
+        let left = right - self.visible_bars();
+        let mut out: Vec<(f64, u64)> = self
+            .chart
+            .drawings
+            .iter()
+            .filter(|d| ids.contains(&d.id) && !d.hidden && d.shows_on(self.chart.tf))
+            // One it only just added, and never got to draw, just goes.
+            .filter(|d| !self.chart.agent.waits(d.id))
+            .filter_map(|d| {
+                let at = d.pts.iter().filter_map(|p| self.chart.crosshair_index(p.t));
+                let (lo, hi) = at.fold((f64::MAX, f64::MIN), |(l, h), i| (l.min(i), h.max(i)));
+                (lo <= right && hi >= left).then_some((lo, d.id))
+            })
+            .collect();
+        out.sort_by(|a, b| a.0.total_cmp(&b.0));
+        out.into_iter().map(|(_, id)| id).collect()
+    }
+
     // ----------------------------------------------------------- replay
 
     fn replay_status(&self) -> Value {
@@ -1043,13 +1125,28 @@ impl App {
                     return Some(error("Start a replay first."));
                 }
                 let n = num(a, "bars").unwrap_or(1.0).clamp(1.0, 1000.0) as usize;
+                if self.agent_anim && n > 1 {
+                    let (chat, request, id) = ctx;
+                    self.claude.waiting.push(Waiting {
+                        chat,
+                        request: request.to_string(),
+                        id: id.clone(),
+                        wait: Wait::Steps {
+                            left: n,
+                            each: n.div_ceil(STEP_MOVES),
+                            done: 0,
+                            last: None,
+                        },
+                        since: Instant::now(),
+                    });
+                    self.egui_ctx.request_repaint();
+                    return None;
+                }
                 let mut stepped = 0;
                 while stepped < n && self.chart.replay_step() {
                     stepped += 1;
                 }
-                let mut s = self.replay_status();
-                s["stepped"] = json!(stepped);
-                pretty(&s)
+                self.stepped(stepped)
             }
             "play" | "pause" => {
                 let play = st(a, "action") == "play";
@@ -1058,10 +1155,7 @@ impl App {
                     return Some(error("Start a replay first."));
                 };
                 r.playing = play;
-                if let Some(k) = crate::chart::replay::SPEEDS
-                    .iter()
-                    .position(|(_, l)| *l == speed || speed.trim_end_matches(" per bar") == *l)
-                {
+                if let Some(k) = crate::chart::replay::speed_named(&speed) {
                     r.speed = k;
                 }
                 self.egui_ctx.request_repaint();
@@ -1097,7 +1191,7 @@ impl App {
 
     // -------------------------------------------------------- watchlist
 
-    fn list_index(&self, name: &str) -> Option<usize> {
+    pub(super) fn list_index(&self, name: &str) -> Option<usize> {
         if name.is_empty() {
             return Some(self.active_list);
         }
@@ -1204,15 +1298,11 @@ impl App {
                 let Some(k) = self.list_index(name) else {
                     return Some(error(format!("No watchlist called \"{name}\".")));
                 };
-                let gone: Vec<String> = list(a, "symbols").iter().map(|s| s.to_uppercase()).collect();
+                let gone = self.watch_matches(k, a);
                 let w = &mut self.watchlists[k];
                 let before = w.items.len();
-                w.items.retain(|i| match i {
-                    Item::Symbol(s) => {
-                        !gone.contains(&s.id.to_uppercase()) && !gone.contains(&s.ticker().to_uppercase())
-                    }
-                    Item::Section { .. } => true,
-                });
+                w.items
+                    .retain(|i| !matches!(i, Item::Symbol(s) if gone.contains(&s.id)));
                 let n = before - w.items.len();
                 self.save_watchlists();
                 text(format!("Removed {n} symbol{}.", if n == 1 { "" } else { "s" }))
@@ -1235,6 +1325,16 @@ impl App {
                 "watchlist has no action \"{other}\". Use list, show, create, switch, rename, delete, add, remove or add_section."
             )),
         })
+    }
+
+    /// The ids in list `k` a `remove` call names.
+    pub(super) fn watch_matches(&self, k: usize, a: &Value) -> Vec<String> {
+        let gone: Vec<String> = list(a, "symbols").iter().map(|s| s.to_uppercase()).collect();
+        let named = |s: &opentern_core::Symbol| {
+            gone.contains(&s.id.to_uppercase()) || gone.contains(&s.ticker().to_uppercase())
+        };
+        let symbols = self.watchlists[k].symbols();
+        symbols.iter().filter(|s| named(s)).map(|s| s.id.clone()).collect()
     }
 
     /// Looks up each symbol and adds the matches to watchlist `list`.
@@ -1277,18 +1377,32 @@ impl App {
             return;
         };
         b.left = b.left.saturating_sub(1);
+        let (chat, nth) = (b.chat, b.added.len());
+        let mut new = None;
         match found {
             Some(s) => {
                 b.added.push(s.id.clone());
                 if let Some(w) = self.watchlists.iter_mut().find(|w| w.id == list_id)
                     && !w.items.iter().any(|i| matches!(i, Item::Symbol(x) if x.id == s.id))
                 {
+                    new = Some(s.id.clone());
                     w.items.push(Item::Symbol(s));
                 }
             }
             None => b.missed.push(query.to_string()),
         }
-        if b.left > 0 {
+        let left = b.left;
+        // The agent's cursor puts the first ones in, on the list on screen.
+        if let Some(id) = new
+            && self.agent_anim
+            && nth < WATCH_SHOWN
+            && let Some(k) = self.watchlists.iter().position(|w| w.id == list_id)
+            && self.agent_sees_list(k)
+        {
+            use super::cursor::{Spot, Step};
+            self.agent_steps(chat, vec![Step::add(Spot::watch(&id))]);
+        }
+        if left > 0 {
             return;
         }
         let Some(b) = self.claude.batches.remove(&batch) else {
@@ -1358,6 +1472,64 @@ impl App {
                 _ => None,
             }).collect::<Vec<_>>(),
         }))
+    }
+
+    /// A screener column by the agent's name for it (`rsi`, `script_2`), or
+    /// the one it has in the table.
+    fn screen_field(&self, name: &str) -> Result<crate::screener::Field, String> {
+        use crate::screener::Field;
+        let fields = Field::all(&self.screener.setup.scripts);
+        let want = norm(name);
+        let found = fields.iter().copied().find(|x| {
+            norm(&x.key()) == want
+                || norm(x.name()) == want && !matches!(x, Field::Script(_))
+                || matches!(x, Field::Script(i) if norm(&self.screen_col_name(*i as usize)) == want)
+        });
+        found.ok_or_else(|| {
+            format!(
+                "No screener field \"{name}\". Fields: {}.",
+                fields.iter().map(|x| x.key()).collect::<Vec<_>>().join(", ")
+            )
+        })
+    }
+
+    /// The columns kept out of the table after a call's `columns`, `hide`
+    /// and `show`, if it has any.
+    pub(super) fn screen_hidden(&self, a: &Value) -> Result<Option<Vec<crate::screener::Field>>, String> {
+        use crate::screener::Field;
+        if ["columns", "hide", "show"]
+            .iter()
+            .all(|k| a.get(k).is_none_or(Value::is_null))
+        {
+            return Ok(None);
+        }
+        let all = Field::all(&self.screener.setup.scripts);
+        let named = |k: &str| -> Result<Vec<Field>, String> {
+            let mut out = Vec::new();
+            for n in list(a, k) {
+                match norm(&n).as_str() {
+                    // The symbol's own column always shows.
+                    "symbol" => {}
+                    "all" => out.extend(&all),
+                    "scripts" | "indicators" => out.extend(all.iter().filter(|f| matches!(f, Field::Script(_)))),
+                    _ => out.push(self.screen_field(&n)?),
+                }
+            }
+            Ok(out)
+        };
+        let mut hidden = self.screener.setup.hidden.clone();
+        if a.get("columns").is_some_and(|v| !v.is_null()) {
+            let keep = named("columns")?;
+            hidden = all.iter().copied().filter(|f| !keep.contains(f)).collect();
+        }
+        for f in named("hide")? {
+            if !hidden.contains(&f) {
+                hidden.push(f);
+            }
+        }
+        let back = named("show")?;
+        hidden.retain(|f| !back.contains(f));
+        Ok(Some(hidden))
     }
 
     pub(crate) fn tool_screener(&mut self, (chat, request, id): (u64, &str, &Value), a: &Value) -> Option<Value> {
@@ -1444,28 +1616,23 @@ impl App {
                     .setup
                     .filters
                     .retain(|f| !matches!(f.field, Field::Script(i) if i as usize >= n));
+                self.screener
+                    .setup
+                    .hidden
+                    .retain(|f| !matches!(f, Field::Script(i) if *i as usize >= n));
                 self.screener.editing = None;
+            }
+            match self.screen_hidden(a) {
+                Ok(Some(h)) => self.screener.setup.hidden = h,
+                Ok(None) => {}
+                Err(e) => return Some(error(e)),
             }
             if let Some(fs) = a.get("filters").and_then(Value::as_array) {
                 let mut out = Vec::new();
-                let fields = Field::all(&self.screener.setup.scripts);
-                let find = |name: &str| {
-                    let want = norm(name);
-                    fields.iter().copied().find(|x| {
-                        norm(&x.key()) == want
-                            || norm(x.name()) == want && !matches!(x, Field::Script(_))
-                            || matches!(x, Field::Script(i) if norm(&self.screen_col_name(*i as usize)) == want)
-                    })
-                };
-                let unknown = |name: &str| {
-                    error(format!(
-                        "No screener field \"{name}\". Fields: {}.",
-                        fields.iter().map(|x| x.key()).collect::<Vec<_>>().join(", ")
-                    ))
-                };
                 for f in fs {
-                    let Some(field) = find(st(f, "field")) else {
-                        return Some(unknown(st(f, "field")));
+                    let field = match self.screen_field(st(f, "field")) {
+                        Ok(x) => x,
+                        Err(e) => return Some(error(e)),
                     };
                     let op = match norm(st(f, "op")).as_str() {
                         "below" | "lt" | "lessthan" => Op::Below,
@@ -1482,9 +1649,9 @@ impl App {
                     };
                     let against = match st(f, "against") {
                         "" => None,
-                        a => match find(a) {
-                            Some(x) => Some(x),
-                            None => return Some(unknown(a)),
+                        a => match self.screen_field(a) {
+                            Ok(x) => Some(x),
+                            Err(e) => return Some(error(e)),
                         },
                     };
                     let value = num(f, "value");
@@ -1557,6 +1724,7 @@ impl App {
                     "presets": crate::screener::presets().iter().map(|(n, _)| *n).collect::<Vec<_>>(),
                     "watchlists": self.watchlists.iter().map(|w| w.name.clone()).collect::<Vec<_>>(),
                     "fields": Field::all(&s.scripts).iter().map(|x| x.key()).collect::<Vec<_>>(),
+                    "hidden_columns": s.hidden.iter().map(|x| x.key()).collect::<Vec<_>>(),
                 }))
             }
         })
@@ -1970,53 +2138,121 @@ impl App {
 
     // -------------------------------------------------------- open_panel
 
-    pub(crate) fn tool_open_panel(&mut self, a: &Value) -> Value {
-        let want = norm(st(a, "tab"));
-        let size = match a.get("size") {
+    /// What an `open_panel` call asks for.
+    pub(super) fn panel_plan(&self, a: &Value) -> Result<PanelPlan, String> {
+        let said = |k: &str| match a.get(k) {
             None | Some(Value::Null) => None,
-            Some(v) => {
-                let said = v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string());
-                match PanelSize::parse(&said) {
-                    Some(s) => Some(s),
-                    None => {
-                        return error(format!(
-                            "No size \"{said}\": small, half, large, max, or the panel's share in percent."
-                        ));
+            Some(v) => Some(v.as_str().map_or_else(|| v.to_string(), str::to_string)),
+        };
+        let want = norm(st(a, "tab"));
+        let size = match said("size") {
+            None => None,
+            Some(s) => Some(PanelSize::parse(&s).ok_or_else(|| {
+                format!("No size \"{s}\": small, half, large, max, or the panel's share in percent.")
+            })?),
+        };
+        let side = match said("side_width") {
+            None => None,
+            Some(s) => Some(self.side_width(&s).ok_or_else(|| {
+                format!("No side_width \"{s}\": narrow, normal, wide, max, or its share of the window in percent.")
+            })?),
+        };
+        let asked = !want.is_empty() || size.is_some();
+        let tab = match want.as_str() {
+            "none" | "close" => None,
+            "" if side.is_some() && !asked => self.layout.tab,
+            "" if size.is_none() => None,
+            "" => Some(self.layout.tab.unwrap_or(self.last_tab)),
+            _ => Some(
+                Tab::ALL
+                    .into_iter()
+                    .find(|t| {
+                        let n = norm(t.title());
+                        n == want || n.starts_with(&want) || norm(&format!("{t:?}")) == want
+                    })
+                    .ok_or_else(|| {
+                        format!(
+                            "No tab \"{}\". Tabs: {}.",
+                            st(a, "tab"),
+                            Tab::ALL.map(|t| t.title()).join(", ")
+                        )
+                    })?,
+            ),
+        };
+        Ok(PanelPlan {
+            bottom: asked || side.is_none(),
+            tab,
+            size,
+            side,
+        })
+    }
+
+    fn side_width(&self, s: &str) -> Option<f32> {
+        use crate::shell::{SIDE_MAX, SIDE_MIN, SIDE_W};
+        Some(match norm(s).as_str() {
+            "narrow" | "small" | "min" => SIDE_MIN + 20.0,
+            "normal" | "medium" | "default" => SIDE_W,
+            "wide" | "large" => 430.0,
+            "max" | "widest" | "maximum" => SIDE_MAX,
+            _ => {
+                let p: f32 = s.trim().trim_end_matches('%').trim().parse().ok()?;
+                let window = self.egui_ctx.content_rect().width();
+                (1.0..=100.0)
+                    .contains(&p)
+                    .then(|| (window * p / 100.0).clamp(SIDE_MIN, SIDE_MAX))?
+            }
+        })
+    }
+
+    pub(crate) fn tool_open_panel(&mut self, a: &Value) -> Value {
+        use super::cursor::Spot;
+        let plan = match self.panel_plan(a) {
+            Ok(p) => p,
+            Err(e) => return error(e),
+        };
+        let now = self.egui_ctx.input(|i| i.time);
+        let mut said = Vec::new();
+        if plan.bottom {
+            let was = (self.layout.tab, self.panel_shown());
+            self.layout.tab = plan.tab;
+            match plan.tab {
+                None => said.push("The bottom panel is closed.".to_string()),
+                Some(t) => {
+                    self.last_tab = t;
+                    if let Some(s) = plan.size {
+                        self.size_panel(s);
+                        if self.agent_anim && was.0.is_some() {
+                            self.cursor.glide(Spot::PanelEdge, was.1, now);
+                        }
                     }
+                    let how = match self.panel_share() {
+                        None => "it has the window to itself; the chart is hidden".to_string(),
+                        Some(p) => format!("the panel takes {p}% of the height, the chart the rest"),
+                    };
+                    said.push(format!("{} is open; {how}.", t.title()));
                 }
             }
-        };
-        if matches!(want.as_str(), "none" | "close") || (want.is_empty() && size.is_none()) {
-            self.layout.tab = None;
-            return text("The bottom panel is closed.");
         }
-        let tab = if want.is_empty() {
-            Some(self.layout.tab.unwrap_or(self.last_tab))
-        } else {
-            Tab::ALL.into_iter().find(|t| {
-                let n = norm(t.title());
-                n == want || n.starts_with(&want) || norm(&format!("{t:?}")) == want
-            })
-        };
-        match tab {
-            Some(t) => {
-                self.layout.tab = Some(t);
-                self.last_tab = t;
-                if let Some(s) = size {
-                    self.size_panel(s);
+        if let Some(w) = plan.side {
+            let was = std::mem::replace(&mut self.layout.widget_w, w);
+            let window = self.egui_ctx.content_rect().width().max(1.0);
+            let share = (w / window * 100.0).round();
+            match self.layout.widget {
+                Some(x) => {
+                    if self.agent_anim {
+                        self.cursor.glide(Spot::SideEdge, was, now);
+                    }
+                    said.push(format!(
+                        "The side panel ({}) takes {share}% of the window's width.",
+                        x.title()
+                    ));
                 }
-                let how = match self.panel_share() {
-                    None => "it has the window to itself; the chart is hidden".to_string(),
-                    Some(p) => format!("the panel takes {p}% of the height, the chart the rest"),
-                };
-                text(format!("{} is open; {how}.", t.title()))
+                None => said.push(format!(
+                    "The side panel is closed; it will take {share}% of the window's width when the user opens it."
+                )),
             }
-            None => error(format!(
-                "No tab \"{}\". Tabs: {}.",
-                st(a, "tab"),
-                Tab::ALL.map(|t| t.title()).join(", ")
-            )),
         }
+        text(said.join(" "))
     }
 }
 

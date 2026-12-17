@@ -8,6 +8,7 @@ use super::scale;
 use super::scripted::Which;
 use super::style::{Palette, SeriesKind, c32};
 use super::{Chart, CompareMode, PaneScale, StudyView};
+use crate::claude::cursor::{self, Spot};
 use crate::format;
 use crate::i18n::{date, tr, trc, trf, trm};
 use crate::icons::ph;
@@ -1804,6 +1805,37 @@ pub fn show(
                     painter.galley(r.min + vec2(7.0, 3.0), gal, paint::text_on(a_col));
                 }
             }
+            // One the agent is making: its cursor draws the line across, then
+            // it's the alert's own (or goes, with Alert lines off).
+            if let Some((price, far, left)) = cursor::alert_line(ui, chart.id) {
+                let yy = g.y.y(price);
+                if yy >= g.rect.top() && yy <= g.rect.bottom() {
+                    let at = |x: f32| Rect::from_center_size(pos2(x, yy), vec2(8.0, 8.0));
+                    let (from, to) = (g.rect.left() + g.rect.width() * 0.12, g.rect.right() - 84.0);
+                    cursor::mark(ui, Spot::AlertFrom, at(from));
+                    cursor::mark(ui, Spot::AlertTo, at(to));
+                    // Done: the line reaches the scale.
+                    let end = if far < 1.0 {
+                        egui::lerp(from..=to, far)
+                    } else {
+                        g.rect.right()
+                    };
+                    if far > 0.0 {
+                        styled_hline(
+                            &clip_painter(g.rect),
+                            g.rect.left(),
+                            end,
+                            snap(yy, ppp),
+                            Stroke::new(chart.style.alert_width.max(1) as f32, motion::with_alpha(a_col, left)),
+                            chart.style.alert_style,
+                        );
+                    }
+                    if left >= 1.0 {
+                        let text = format!("{} {}", ph::ALARM, format::price(price, prec));
+                        tags.push((yy, text, a_col, None, None));
+                    }
+                }
+            }
             // The pre-market or after-hours price, unless those bars show.
             if let Some(e) = chart.extended_now().filter(|_| !chart.shows_ext()) {
                 let col = crate::chart::extended_color(t, e.session);
@@ -2198,19 +2230,23 @@ pub fn show(
         && n > 0
     {
         let i = hi.clamp(0.0, (n - 1) as f64);
-        let xx = snap(x.x(i), ppp);
-        let shade = Rect::from_min_max(pos2(xx, plot_all.top()), plot_all.max);
-        painter.rect_filled(shade, CornerRadius::ZERO, motion::with_alpha(pal.bg, 0.6));
-        painter.vline(xx, plot_all.y_range(), Stroke::new(1.5, t.accent));
-        painter.text(
-            pos2(xx, plot_all.top() + 14.0),
-            Align2::CENTER_CENTER,
-            ph::SCISSORS,
-            theme::regular(16.0),
-            t.accent,
-        );
+        replay_cut_line(&painter, snap(x.x(i), ppp), plot_all, &pal, t);
         if plot_resp.clicked() {
             chart.replay_from(i as usize);
+        }
+    }
+
+    // The agent choosing it: the cut goes with its cursor.
+    if let Some((time, at)) = cursor::replay_cut(ui, chart.id)
+        && let Some(i) = chart.crosshair_index(time)
+        && !chart.agent.sliding()
+    {
+        let xx = snap(x.x(i), ppp);
+        if plot_all.x_range().contains(xx) {
+            let spot = pos2(xx, plot_all.top() + plot_all.height() * 0.4);
+            cursor::mark(ui, Spot::ReplayCut, Rect::from_center_size(spot, vec2(8.0, 8.0)));
+            let at = at.map_or(xx, |p| p.x.clamp(plot_all.left(), plot_all.right()));
+            replay_cut_line(&painter, at, plot_all, &pal, t);
         }
     }
 
@@ -3333,9 +3369,25 @@ fn draw_hline(p: &Painter, h: &super::style::HLineLook, y: &YMap, ppp: f32, rect
     );
 }
 
-/// A study's painter, cut to the part the agent's sweep has reached.
+/// Where a replay would start: what comes after it greyed out.
+fn replay_cut_line(p: &Painter, xx: f32, plot: Rect, pal: &Palette, t: &Theme) {
+    let shade = Rect::from_min_max(pos2(xx, plot.top()), plot.max);
+    p.rect_filled(shade, CornerRadius::ZERO, motion::with_alpha(pal.bg, 0.6));
+    p.vline(xx, plot.y_range(), Stroke::new(1.5, t.accent));
+    p.text(
+        pos2(xx, plot.top() + 14.0),
+        Align2::CENTER_CENTER,
+        ph::SCISSORS,
+        theme::regular(16.0),
+        t.accent,
+    );
+}
+
+/// A study's painter, cut to the part the agent's sweep has reached (or
+/// left, when it's taking the study off).
 fn swept(p: &Painter, chart: &Chart, uid: u64, rect: Rect, now: f64) -> Painter {
-    match chart.agent.sweep(uid, now) {
+    let left = cursor::shown_in(p.ctx(), Spot::Study(chart.id, uid));
+    match chart.agent.sweep(uid, now).or((left < 1.0).then_some(left)) {
         Some(f) => p.with_clip_rect(Rect::from_min_max(
             rect.min,
             pos2(rect.left() + rect.width() * f, rect.bottom()),
@@ -5125,6 +5177,7 @@ fn legend(
                 right = right.max(r.right());
             }
             legend_backing(&painter, slot, pos, right, height, pal, t, hovered);
+            cursor::mark(ui, Spot::Study(chart.id, uid), title_rect);
             // Double-click the title for settings, as on TradingView.
             let mut title_resp = ui.interact(title_rect, Id::new(("legend-title", chart.id, uid)), Sense::click());
             if cut {

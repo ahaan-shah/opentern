@@ -4,6 +4,7 @@
 //! strategy's trades appear as the replay reaches them.
 
 use super::Chart;
+use crate::claude::cursor::{self, Spot};
 use crate::i18n::{tr, trf};
 use crate::icons::ph;
 use crate::motion;
@@ -21,6 +22,12 @@ pub const SPEEDS: [(f32, &str); 6] = [
     (10.0, "0.1s"),
     (30.0, "0.03s"),
 ];
+
+/// A speed by its name ("1s", "1s per bar").
+pub fn speed_named(s: &str) -> Option<usize> {
+    let s = s.trim().trim_end_matches(" per bar");
+    SPEEDS.iter().position(|(_, l)| *l == s)
+}
 
 pub struct Replay {
     /// Choosing the bar to start from (the cursor shows where it cuts).
@@ -244,6 +251,9 @@ pub fn controls(ui: &mut Ui, chart: &mut Chart, t: &Theme, pane: Rect) {
         let r = Rect::from_min_size(pos2(*x, top), vec2(BTN, BTN));
         *x = r.right() + GAP;
         let resp = ui.interact(r, Id::new(("replay", key, id)), Sense::click());
+        if let Some(b) = ["play", "step", "close"].into_iter().find(|b| *b == id) {
+            cursor::mark(ui, Spot::Replay(b), r);
+        }
         crate::widgets::tool_button_look(ui, t, resp, glyph, tip, on).clicked()
     };
     if icon(ui, &mut x, ph::SCISSORS, tr("Select bar"), selecting, "select")
@@ -288,6 +298,7 @@ pub fn controls(ui: &mut Ui, chart: &mut Chart, t: &Theme, pane: Rect) {
     let sr = Rect::from_min_size(pos2(x, top), vec2(speed_w, BTN));
     x = sr.right() + GAP;
     let resp = ui.interact(sr, Id::new(("replay", key, "speed")), Sense::click());
+    cursor::mark(ui, Spot::Replay("speed"), sr);
     let hov = motion::toggle(ui.ctx(), resp.id, resp.hovered(), motion::MICRO);
     let pt = ui.painter();
     pt.rect_filled(sr, CornerRadius::same(7), motion::with_alpha(t.hover_wash(), hov));

@@ -398,12 +398,12 @@ impl App {
         }
     }
 
-    pub(crate) fn lab_varied(&mut self) -> Vec<usize> {
-        let Ok(target) = self.lab_target() else {
-            return Vec::new();
-        };
-        let rows = self.lab_params(target.meta).iter().enumerate();
-        rows.filter(|(_, r)| r.on).map(|(k, _)| k).collect()
+    /// The inputs it can vary, as the table has them.
+    pub(crate) fn lab_rows(&mut self) -> Vec<ParamRow> {
+        match self.lab_target() {
+            Ok(t) => self.lab_params(t.meta).clone(),
+            Err(_) => Vec::new(),
+        }
     }
 
     /// Keeps the parameter table in step with the strategy's inputs.
@@ -1021,7 +1021,23 @@ impl App {
 
     pub(crate) fn lab_tab(&mut self, ui: &mut Ui, t: &Theme) {
         self.lab_load();
-        let running = self.lab.job.is_some() || self.lab.fetch.is_some();
+        // The agent has yet to press its new mode: the old one shows.
+        let now = self.lab.setup.mode;
+        let was = cursor::was(ui, cursor::Spot::LabMode(now as u8))
+            .and_then(|w| Mode::ALL.into_iter().find(|m| (*m as u8).to_string() == w));
+        if let Some(was) = was {
+            self.lab.setup.mode = was;
+        }
+        self.lab_page(ui, t);
+        if was == Some(self.lab.setup.mode) {
+            self.lab.setup.mode = now;
+        }
+    }
+
+    fn lab_page(&mut self, ui: &mut Ui, t: &Theme) {
+        // The agent has yet to press Run: it isn't running, to the user.
+        let running =
+            (self.lab.job.is_some() || self.lab.fetch.is_some()) && !cursor::pending(ui, cursor::Spot::LabRun);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
             // Run keeps its room; the modes scroll in what's left.
@@ -1367,14 +1383,23 @@ impl App {
             return;
         }
         for (k, r) in rows.iter_mut().enumerate() {
-            let title = egui::RichText::new(&r.title).color(if r.on { t.text } else { t.text2 });
-            let tick = crate::widgets::checkbox(ui, &mut r.on, title);
-            cursor::mark(ui, cursor::Spot::LabInput(k), tick.rect);
-            if !r.on {
+            let spot = cursor::Spot::LabInput(k);
+            // The agent has yet to switch it: it shows as it was.
+            let late = cursor::pending(ui, spot);
+            let mut on = r.on != late;
+            let title = egui::RichText::new(&r.title).color(if on { t.text } else { t.text2 });
+            let tick = crate::widgets::checkbox(ui, &mut on, title);
+            if tick.changed() {
+                r.on = on;
+            }
+            cursor::mark(ui, spot, tick.rect);
+            if !on {
                 continue;
             }
             // The range on its own line under the name, so it fits narrow panels.
-            ui.horizontal(|ui| {
+            let range = cursor::Spot::LabRange(k);
+            let line = ui.horizontal(|ui| {
+                ui.multiply_opacity(cursor::shown(ui, range));
                 ui.spacing_mut().item_spacing.x = 4.0;
                 ui.add_space(24.0);
                 let word = |ui: &mut Ui, w: &str| {
@@ -1406,6 +1431,7 @@ impl App {
                     Range::Choice(c) => word(ui, &trf!("Tries all {} choices", c.len())),
                 }
             });
+            cursor::mark(ui, range, line.response.rect);
             ui.add_space(2.0);
         }
     }

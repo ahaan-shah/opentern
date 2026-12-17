@@ -39,7 +39,7 @@ use egui::{Align, Color32, CornerRadius, FontId, Layout, Margin, RichText, Sense
 use process::{Client, Event, Launch, Mode, Usage, Window};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -357,6 +357,8 @@ pub struct Claude {
     pub search_seq: u64,
     /// Tool calls that answer once something is done (`control.rs`).
     pub waiting: Vec<control::Waiting>,
+    /// Calls waiting for the agent's cursor, in order (`cursor.rs`).
+    pub leads: VecDeque<cursor::LeadCall>,
     pub batches: HashMap<u64, control::Batch>,
     pub batch_seq: u64,
     /// The `snapshot` tool's picture (PNG, base64) once it's taken.

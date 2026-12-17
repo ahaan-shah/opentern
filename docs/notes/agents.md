@@ -547,21 +547,39 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
 After a TradingView-style "AI marks up the chart" video. Settings →
 General → "Agent animations" (`App::agent_anim`, store key
 `agent_animations`) turns all of it off.
-- **Panels** (`claude/cursor.rs`): the same pointer works the rest of the app:
-  the Screener (conditions, then Run), Strategy Lab (mode, inputs, Run),
-  Strategy Report, Indices, the market overview, Seasonality and the panel
-  tabs. A tool still does its work at once; `App::agent_plays` then plays a
-  `Scene` (`Step::press/add/then` on `Spot`s). Panels say where things are
-  while they draw (`cursor::mark`), parts not reached yet aren't painted
-  (`shown`, `part`), and results sweep in (`swept`). A spot out of view in a
-  list is scrolled to; one that never shows is skipped after `MISSING`; the
-  whole thing takes `MOST` at the longest; a click by the user, or
-  `snapshot`, shows everything at once. New panel tools: mark the spots and
-  add a scene.
+- **The rest of the app** (`claude/cursor.rs`): the same pointer works the
+  Screener, Strategy Lab, Strategy Report, Indices, the market overview,
+  Seasonality, the watchlist, the panels' tabs and edges, the replay and
+  alerts. The maintainer's rule (17 Dec 2026): **a thing happens as the cursor
+  presses it, never before**, and it presses only what changes.
+  - *What shows at once waits for the press.* `claude_tool` asks `agent_leads`
+    what the user would press for the call (a tab, the symbol, an interval, a
+    panel's edge, a replay button, the thing being removed); `poll_leads` runs
+    the tool when the cursor gets there (about 0.25 s). Later calls queue
+    behind it, in order. No cursor, no wait: a place that isn't on screen is
+    passed over, a hidden window (no frames for 0.3 s) or 3.5 s runs the call,
+    and a click by the user does everything now. A call that changes nothing
+    has no lead.
+  - *Settings are changed at once and played back.* `agent_plays` compares the
+    setup with `Before`: only a changed universe, interval, filter, indicator,
+    Lab mode, input or range gets a step. Until the cursor is there the widget
+    shows it as it `was` (or not at all: `shown`, `pending`), then Run, then
+    the results sweep in (`Scene`, `part`, `swept`).
+  - *On the chart:* a price alert's line is drawn across by the cursor
+    (`alert_line`), then it's the alert's own or fades (Alert lines off); a
+    replay's cut follows the cursor to its bar (`replay_cut`; the chart
+    scrolls there first), steps go one bar after another (`Wait::Steps`);
+    removed drawings and indicators fade or draw back as it clicks them. The
+    Alert, Replay and Indicators buttons aren't pressed (the maintainer found
+    it odd).
+  - New tools: mark the spot (`cursor::mark`), and add a lead or a step.
 - **`open_panel` sizes the bottom panel** (`size`: small, half, large, max or a
-  percentage; `tab`), so the chart and a report fit together, and says what
-  share it took. `strategy_report` opens the Report's tab, unless the Script
-  Editor has unsaved edits.
+  percentage; `tab`) and the side one (`side_width`: narrow, normal, wide, max
+  or a percentage of the window; alone it leaves the bottom panel be), and
+  says what share they took. `strategy_report` opens the Report's tab, unless
+  the Script Editor has unsaved edits.
+- **`screener` sets the table's columns:** `columns` (the only ones shown;
+  `scripts` = every indicator's), `hide`, `show`.
 - **Chart** (`chart/agent.rs`): drawings the agent adds are in the chart at
   once (the tool answers straight away); `Chart::agent` (`Show`) plays them
   back: a pointer with the agent's name in an accent pill (ghost pills
@@ -581,6 +599,7 @@ General → "Agent animations" (`App::agent_anim`, store key
   on disk" reload leaves it alone; at the end it holds exactly the disk.
 - Stills: `agent-draw` (sample markup plus Bollinger Bands, 2.5 s in) and
   `agent-type` (a made-up Write, then an Edit);
-  `agent-use:<screener|lab|walk|report|indices|overview|panel>` for the panels.
+  `agent-use:<screener|columns|lab|walk|report|indices|overview|panel|side|alert|replay|remove>`
+  for the rest.
 - Checked with simulated calls (the stills) and the maintainer's own try
   with Claude; not yet with Codex, Antigravity or OpenCode.

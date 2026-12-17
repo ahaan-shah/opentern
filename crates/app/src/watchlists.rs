@@ -9,6 +9,7 @@
 //! list") in the switcher. Saved as the `flags` setting.
 
 use crate::app::App;
+use crate::claude::cursor;
 use crate::i18n::{msg, nt, tr, trf};
 use crate::icons::ph;
 use crate::motion;
@@ -1343,6 +1344,7 @@ impl App {
                         }
                         let active = self.chart.symbol.id == s.id;
                         if let Some(r) = skipped(ui, k) {
+                            cursor::mark(ui, cursor::Spot::watch(&s.id), r);
                             keys.row(ui, t, s.id.clone(), r.with_min_x(r.left() - ROW_OUT), active);
                             slots.push((k, r));
                             continue;
@@ -1362,7 +1364,12 @@ impl App {
                         let inside = ui.rect_contains_pointer(wash) && dragging.is_none();
                         let hov = motion::toggle(ui.ctx(), resp.id, inside, motion::MICRO);
                         let lifted = dragging == Some(k);
-                        let p = ui.painter();
+                        // The agent putting it in or taking it out.
+                        let spot = cursor::Spot::watch(&s.id);
+                        cursor::mark(ui, spot, rect);
+                        let mut p = ui.painter().clone();
+                        p.multiply_opacity(cursor::shown(ui, spot));
+                        let p = &p;
                         p.rect_filled(wash, CornerRadius::same(6), motion::with_alpha(t.hover_wash(), hov));
                         if active {
                             p.rect_filled(wash, CornerRadius::same(6), t.accent_soft());

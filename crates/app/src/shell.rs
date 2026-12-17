@@ -36,6 +36,11 @@ fn panel_max_h(window_h: f32) -> f32 {
 }
 pub(crate) const CARD_R: f32 = 9.0;
 
+/// The side panel's width: at first, and as far as it goes.
+pub(crate) const SIDE_W: f32 = 300.0;
+pub(crate) const SIDE_MIN: f32 = 220.0;
+pub(crate) const SIDE_MAX: f32 = 560.0;
+
 /// Widgets the right rail opens in the widget panel.
 #[derive(Clone, Copy, Debug, PartialEq, Hash, Eq, Serialize, Deserialize)]
 pub enum Widget {
@@ -187,7 +192,7 @@ impl Default for Arrangement {
     fn default() -> Self {
         Arrangement {
             widget: Some(Widget::Watchlist),
-            widget_w: 300.0,
+            widget_w: SIDE_W,
             tab: None,
             panel_h: 280.0,
             tool: Tool::Cross,
@@ -265,7 +270,8 @@ impl App {
         let open = self.layout.widget.is_some();
         let k = motion::toggle(ui.ctx(), Id::new("widget-open"), open, motion::STANDARD);
         if k > 0.001 {
-            let width = self.layout.widget_w * k;
+            let now = ui.input(|i| i.time);
+            let width = self.cursor.glided(Spot::SideEdge, self.layout.widget_w, now) * k;
             egui::Panel::right("widget-panel")
                 .exact_size(width)
                 .resizable(false)
@@ -293,14 +299,8 @@ impl App {
             self.layout.tab.is_some(),
             motion::STANDARD,
         );
-        let most = panel_max_h(ui.ctx().content_rect().height());
-        let panel_h = if full {
-            (ui.ctx().content_rect().height() - crate::workspaces::BAR_H - TOP_H - TABS_H - GAP).max(140.0)
-        } else if self.layout.panel_max {
-            most
-        } else {
-            self.layout.panel_h.min(most)
-        };
+        let now = ui.input(|i| i.time);
+        let panel_h = self.cursor.glided(Spot::PanelEdge, self.panel_shown(), now);
         if !covered {
             egui::Panel::bottom("bottom-panel")
                 .exact_size(TABS_H + panel_h * k)
@@ -590,18 +590,23 @@ impl App {
                         widths.insert($key.to_string(), x1 - x0);
                         let spot = match $key.to_string().as_str() {
                             "ticker" => Some("ticker"),
-                            "indicators" => Some("indicators"),
-                            "alert" => Some("alert"),
-                            "replay" => Some("replay"),
-                            "iv-now" => Some("interval"),
-                            k if k.strip_prefix("iv:") == Some(tf_now.label().as_str()) => Some("interval"),
+                            // An interval without a button of its own.
+                            "iv-menu" => Some("interval"),
                             _ => None,
-                        };
+                        }
+                        .map(Spot::Bar);
+                        let spot = spot.or_else(|| {
+                            let label = $key.to_string();
+                            let tf = intervals
+                                .iter()
+                                .find(|tf| label.strip_prefix("iv:") == Some(&tf.label()));
+                            tf.map(|tf| Spot::Interval(*tf))
+                        });
                         if let Some(s) = spot {
                             let row = ui.max_rect();
                             let r =
                                 Rect::from_x_y_ranges(x0..=(x1 - 2.0).max(x0), row.y_range()).shrink2(vec2(0.0, 5.0));
-                            cursor::mark(ui, Spot::Bar(s), r);
+                            cursor::mark(ui, s, r);
                         }
                     }};
                 }
@@ -1403,8 +1408,10 @@ impl App {
             "widget-resize",
             true,
         );
+        let edge = pos2(full.left() - GAP / 2.0, full.center().y);
+        cursor::mark_free(ui, Spot::SideEdge, Rect::from_center_size(edge, vec2(8.0, 30.0)));
         if d != 0.0 {
-            self.layout.widget_w = (self.layout.widget_w - d).clamp(220.0, 560.0);
+            self.layout.widget_w = (self.layout.widget_w - d).clamp(SIDE_MIN, SIDE_MAX);
         }
         let Some(widget) = self.layout.widget else { return };
         // A child of exactly the panel's size, clipped: content that's too
@@ -1605,6 +1612,19 @@ impl App {
         panel_max_h(self.egui_ctx.content_rect().height()) + CHART_MIN
     }
 
+    /// How tall the panel's content is drawn.
+    pub(crate) fn panel_shown(&self) -> f32 {
+        let window = self.egui_ctx.content_rect().height();
+        let most = panel_max_h(window);
+        if self.layout.panel_max && self.layout.tab.is_some() {
+            (window - crate::workspaces::BAR_H - TOP_H - TABS_H - GAP).max(140.0)
+        } else if self.layout.panel_max {
+            most
+        } else {
+            self.layout.panel_h.min(most)
+        }
+    }
+
     /// Sets how tall the panel is (the agent's `open_panel`).
     pub(crate) fn size_panel(&mut self, size: crate::claude::control::PanelSize) {
         use crate::claude::control::PanelSize;
@@ -1630,6 +1650,8 @@ impl App {
         let full = ui.max_rect();
         let mut card = None;
         if k > 0.0 {
+            let edge = pos2(full.center().x, full.top());
+            cursor::mark_free(ui, Spot::PanelEdge, Rect::from_center_size(edge, vec2(30.0, 8.0)));
             let d = w::drag_handle(
                 ui,
                 t,

@@ -3,7 +3,19 @@
 use super::Chart;
 use super::draw::{self, Anchor, DrawStyle, Drawing, Geo, Part, Tool};
 use super::paint::{XMap, YMap};
+use crate::claude::cursor::{self, Spot};
 use egui::{Pos2, Rect, Response, Ui};
+
+/// Where one would take hold of a drawing: a point of it in view, the middle
+/// of a side, or the nearest place in view.
+fn grab(d: &Drawing, g: &Geo) -> Option<Pos2> {
+    let pts: Vec<Pos2> = d.pts.iter().map(|a| g.pos(*a)).collect();
+    let mids = pts.windows(2).map(|w| w[0].lerp(w[1], 0.5));
+    let inside = g.rect.shrink(4.0);
+    mids.chain(pts.iter().copied())
+        .find(|p| inside.contains(*p))
+        .or_else(|| pts.first().map(|p| inside.clamp(*p)))
+}
 
 /// The drawing toolbar's state, as the chart needs it this frame.
 pub struct Tools<'a> {
@@ -636,20 +648,36 @@ pub fn paint(
         let playing = chart.agent.active();
         for d in chart.drawings.iter().filter(|d| d.shows_on(chart.tf)) {
             let sel = du.is_selected(d.id) || du.hovered == Some(d.id);
+            // The agent taking it away.
+            if cursor::at_work(p.ctx())
+                && let Some(at) = grab(d, &g)
+            {
+                cursor::mark_at(&p, Spot::Drawing(chart.id, d.id), at);
+            }
+            let left = cursor::shown_in(p.ctx(), Spot::Drawing(chart.id, d.id));
+            let faded;
+            let p = if left < 1.0 {
+                let mut q = p.clone();
+                q.multiply_opacity(left);
+                faded = q;
+                &faded
+            } else {
+                &p
+            };
             if !playing {
-                draw::paint(&p, d, &g, sel, bg);
+                draw::paint(p, d, &g, sel, bg);
                 continue;
             }
             // The agent drawing it (`agent.rs`).
             match chart.agent.stage(d, now) {
-                super::agent::Stage::Done => draw::paint(&p, d, &g, sel, bg),
-                super::agent::Stage::Fresh => draw::paint(&p, d, &g, sel, bg),
+                super::agent::Stage::Done => draw::paint(p, d, &g, sel, bg),
+                super::agent::Stage::Fresh => draw::paint(p, d, &g, sel, bg),
                 super::agent::Stage::Hidden => {}
                 super::agent::Stage::Partial(pts) => {
                     let mut d = d.clone();
                     d.pts = pts;
                     d.text.clear();
-                    draw::paint(&p, &d, &g, false, bg);
+                    draw::paint(p, &d, &g, false, bg);
                 }
             }
         }

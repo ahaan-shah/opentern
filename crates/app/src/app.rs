@@ -177,7 +177,7 @@ pub struct App {
     still_measure: bool,
     /// `agent-draw`: the agent's cursor drawing sample markup.
     still_agent: bool,
-    /// `agent-use:<screener|lab|report|indices|overview|panel>`: the agent
+    /// `agent-use:<screener|columns|lab|report|indices|overview|panel|side|alert|replay|remove>`: the agent
     /// using that part of the app.
     still_use: Option<String>,
     /// `agent-type`: a made-up agent writing a script, then editing it:
@@ -3494,7 +3494,8 @@ impl App {
             self.modal(&ctx);
         }
         let t = self.theme.current;
-        self.cursor.end(&ctx, &t, self.chart.agent.on_screen());
+        let drawing = self.chart.agent.drawing(ctx.input(|i| i.time));
+        self.cursor.end(&ctx, &t, self.chart.agent.on_screen(), drawing);
         // Over any dialog: a device is waiting for an answer.
         self.nearby_popup(&ctx);
         if let Some((custom, mut c)) = self.still_colors {
@@ -3567,6 +3568,45 @@ impl App {
                 json!({"action": "create", "name": "Majors", "symbols": ["BTCUSDT", "ETHUSDT", "SOLUSDT"], "weighting": "equal"}),
             )],
             "overview" => vec![("market_overview", json!({"action": "open", "market": "us"}))],
+            "alert" => {
+                let price = self.chart.bars.last().map_or(0.0, |b| b.close * 1.004);
+                vec![("alerts", json!({"action": "create", "value": price}))]
+            }
+            "replay" => {
+                let n = self.chart.bars.len();
+                let at = crate::claude::control::iso(self.chart.bars[n.saturating_sub(45)].time);
+                vec![
+                    ("replay", json!({"action": "start", "time": at})),
+                    ("replay", json!({"action": "step", "bars": 12})),
+                    ("replay", json!({"action": "play", "speed": "0.3s"})),
+                ]
+            }
+            "columns" => vec![
+                (
+                    "screener",
+                    json!({"action": "run", "universe": "Crypto majors", "scripts": [{"builtin": "rsi"}]}),
+                ),
+                (
+                    "screener",
+                    json!({"action": "set", "columns": ["last", "change", "scripts"]}),
+                ),
+            ],
+            "side" => vec![("open_panel", json!({"side_width": "max"}))],
+            "remove" => {
+                let p = self.chart.bars.last().map_or(0.0, |b| b.close);
+                // Already there, as far as the cursor knows.
+                self.agent_anim = false;
+                let _ = self.claude_tool(0, "", &serde_json::Value::Null, "add_indicator", &json!({"id": "rsi"}));
+                let add = json!({"action": "add", "drawings": [
+                    {"tool": "trend_line", "points": [{"bars_ago": 60, "price": p * 0.97}, {"bars_ago": 20, "price": p}]},
+                    {"tool": "rectangle", "points": [{"bars_ago": 50, "price": p * 0.94}, {"bars_ago": 10, "price": p * 0.95}]}]});
+                let _ = self.claude_tool(0, "", &serde_json::Value::Null, "drawings", &add);
+                self.agent_anim = true;
+                vec![
+                    ("drawings", json!({"action": "clear"})),
+                    ("remove_from_chart", json!({"name": "RSI"})),
+                ]
+            }
             _ => vec![("open_panel", json!({"tab": "seasonality", "size": "large"}))],
         };
         for (name, args) in calls {

@@ -65,6 +65,8 @@ pub struct Show {
     expect: Option<(Vec<u64>, Option<f64>)>,
     /// The agent's cursor is at work elsewhere (`claude/cursor.rs`).
     held: bool,
+    /// The view's right edge scrolling there: from, to, since when.
+    slide: Option<(f64, f64, Option<f64>)>,
 }
 
 struct Cur {
@@ -143,6 +145,27 @@ impl Show {
             || !self.fresh.is_empty()
             || !self.sweeps.is_empty()
             || self.expect.is_some()
+            || self.slide.is_some()
+    }
+
+    /// It's in the middle of a drawing.
+    pub fn drawing(&self, now: f64) -> bool {
+        self.cur.as_ref().is_some_and(|c| now - c.start < PAN + TRAVEL + DRAGS)
+    }
+
+    /// Whether a drawing has yet to be drawn (nobody has seen it).
+    pub fn waits(&self, id: u64) -> bool {
+        self.queue.contains(&id)
+    }
+
+    /// Scrolls the chart from one right edge to another.
+    pub fn slide(&mut self, from: f64, to: f64) {
+        self.slide = Some((from, to, None));
+    }
+
+    /// The chart is scrolling there.
+    pub fn sliding(&self) -> bool {
+        self.slide.is_some()
     }
 
     /// The agent is adding a study: the ones already there (`uids`) stay
@@ -281,6 +304,13 @@ impl Show {
             .retain(|(uid, start, _)| studies.iter().any(|s| s.uid == *uid) && start.is_none_or(|t| now - t < SWEEP));
         if !chart.agent.active() {
             return;
+        }
+        if let Some((from, to, since)) = &mut chart.agent.slide {
+            let u = (now - *since.get_or_insert(now)) / PAN;
+            chart.view.right = *from + (*to - *from) * ease(u);
+            if u >= 1.0 {
+                chart.agent.slide = None;
+            }
         }
         // The current drawing done (or gone: undone, deleted)?
         if let Some(c) = &chart.agent.cur {
