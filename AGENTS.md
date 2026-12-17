@@ -249,13 +249,12 @@ picker / "Combined" book, market Buy/Sell buttons, a Trades list.
   still open in the oracle README in `crates/pine/tests/oracles/order_fills/`:
   TradingView's 3 passes to our 4 on the public repro bar (no trade changes).
   The contributor's live take-profit miss awaits their retest.
-- **Issue #15** (IBKR, closed 1 Dec 2026): EXT works. The reporter saw wrong
-  volume on IBKR intraday bars; we asked for the history reply's
-  `volumeFactor`, one bar's volume in Opentern against TWS, and whether live
-  bars are off too. No answer yet; if one comes, it's on the closed issue.
-  Likely cause: `ibkr.rs` ignores `volumeFactor` (and maybe field 87's units).
-  Don't ask for raw gateway data: it's licensed to them and can carry their
-  account number.
+- **Issue #15** (IBKR, reopened 17 Dec 2026, to be fixed soon): EXT works.
+  Historical volume is off by exactly the history reply's `volumeFactor` (40 for
+  AAPL), which `ibkr.rs` ignores. Live volume is 100x or more too high, in RTH and
+  EXT (maybe field 87's units). Yahoo's live pre-market candles also draw wrongly
+  with EXT on: extra candles in between, and they stay. Don't ask for raw gateway
+  data: it's licensed to them and can carry their account number.
 
 **Flaky tests:** the two from Dec 2026 are fixed (0.3.18): the demo
 provider's intervals disagreed with its quote (a paper order filled on the
@@ -268,27 +267,15 @@ coarsest step and reads the rows just before each click (3 full runs green).
 `lab::tests::strategy_settings_and_every_lab_mode` timed out once on a
 macOS runner (30 s; 2 s locally), so `Driver::wait` allows 120 s now.
 
-**What's left, in order:**
-1. **The maintainer's UI/UX feedback**, folded in iteratively. Use the Magpie-style
-   widgets in `widgets.rs`, not egui's checkbox/ComboBox/selectable_value/Button.
-   Past passes: `docs/ui-backlog.md`, `docs/notes/charts-ui.md`.
-2. **The agent panel** (`docs/notes/agents.md`). Iterate on the maintainer's
-   feedback before the next release.
-3. **Phase 14:** still to do: notarizing the macOS app (`docs/notes/release.md`).
-
-**Loose ends from earlier phases** (fit in where natural):
-- Bollinger Bars (needs TradingView's source or an export); the breadth
-  built-ins and Up/Down Volume (`docs/indicators.md`).
-- Open interest (`docs/notes/data.md` → Open interest) is unchecked live for
-  Binance and OKX (blocked on this network): rerun
-  `open_interest_from_each_exchange` elsewhere. The GHOST Market State
-  Reader (MPL-2.0) isn't in the app yet: thanked 11 Dec 2026; its download
-  point is Discussions #112 (Community scripts; was issue #78, converted 14
-  Dec 2026) until the maintainer decides how it ships. It sums OI across exchanges, so don't bundle it as a built-in
-  without asking (see `docs/notes/data.md` → Open interest).
-- Keyed providers (OANDA, Upstox, IBKR) have never run against a real
-  account; Alpaca's IEX history was checked live by PR #126's author. NSE 2026 holidays are in (from brokers' copies of NSE's list; check
-  against the circular); add 2027's when announced.
+**What's left:** the to-do list is `todo.md` (repo root, git-ignored, shared by every
+session on this tree; a fresh clone doesn't have it). Read it when picking up work, add
+what comes up and delete what's done. Future ideas go in `docs/ideas.md`.
+- On screen, use the Magpie-style widgets in `widgets.rs`, not egui's
+  checkbox/ComboBox/selectable_value/Button. Past passes: `docs/ui-backlog.md`,
+  `docs/notes/charts-ui.md`.
+- The GHOST Market State Reader (MPL-2.0) is shared in Discussions #112. It sums OI
+  across exchanges, so don't bundle it as a built-in without asking
+  (`docs/notes/data.md` → Open interest).
 
 **Testing the app for the maintainer:** run `scripts/dev-install.sh` (fast build,
 installed as "Opentern Dev" in their app launcher, replacing the last one; its icon is the

@@ -24,3 +24,5 @@ PR-handling.md
 pending-checks.md
 # The Robustness mode build guide (kept private; docs/ideas.md points to it).
 /docs/robustness-mode.md
+# The maintainer's to-do list.
+/todo.md
