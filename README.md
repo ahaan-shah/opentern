@@ -14,7 +14,7 @@ telemetry. Your data stays on your computer.
 
 [Website](https://ahaan-shah.github.io/opentern/) · [Install](#install) · [Features](#features) · [Scripting](#scripting) · [Your data](#your-data) · [Discussions](https://github.com/ahaan-shah/opentern/discussions)
 
-<sub>──────────&nbsp;&nbsp; Made by Ahaan&nbsp;&nbsp;<a href="https://x.com/ahaanfrfr"><img src="site/media/x.svg" height="11" alt="X"></a> &nbsp;&nbsp;──────────</sub>
+<sub>──────────&nbsp;&nbsp; Made by Ahaan&nbsp;&nbsp;<a href="https://x.com/ahaanfrfr"><img src="site/media/x.svg" height="9" alt="X"></a> &nbsp;&nbsp;──────────</sub>
 
 <img src="site/media/home-dark.webp" alt="Opentern's chart with a Supertrend strategy, a volume profile and MACD, with a row of workspaces" width="900">
 
