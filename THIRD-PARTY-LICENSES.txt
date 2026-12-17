@@ -1291,10 +1291,10 @@ used only to name the integration with the user's own Antigravity CLI.
 
 
 ------------------------------------------------------------------------------
-Pine libraries by TradingView and PineCoders (Mozilla Public License 2.0)
+Pine libraries by TradingView, PineCoders and jdehorty (Mozilla Public License 2.0)
 ------------------------------------------------------------------------------
 
-(c) TradingView, (c) PineCoders. Bundled unmodified as source in
+(c) TradingView, (c) PineCoders, (c) jdehorty. Bundled unmodified as source in
 crates/pine/libs/, each file keeping its MPL-2.0 header:
   PineCoders/Alerts-1.pine
   PineCoders/ConditionalAverages-2.pine
@@ -1329,6 +1329,11 @@ crates/pine/libs/, each file keeping its MPL-2.0 header:
   TradingView/ta-7.pine
   TradingView/ta-8.pine
   TradingView/ta-9.pine
+  jdehorty/KernelFunctions-1.pine
+  jdehorty/KernelFunctions-2.pine
+  jdehorty/MLExtensions-1.pine
+  jdehorty/MLExtensions-2.pine
+  jdehorty/MLExtensions-3.pine
 The full license: https://mozilla.org/MPL/2.0/
 Sources:
 https://www.tradingview.com/script/Fa4lStNd-Color/
@@ -1346,6 +1351,8 @@ https://www.tradingview.com/script/UxiDkNg0-lower-tf/
 https://www.tradingview.com/script/rYX3lueB-Strings/
 https://www.tradingview.com/script/tyeeNU9I-Time/
 https://www.tradingview.com/script/j7vCseM2-VisibleChart/
+https://www.tradingview.com/script/e0Ek9x99-KernelFunctions/
+https://www.tradingview.com/script/ia5ozyMF-MLExtensions/
 Pine Script and TradingView are trademarks of TradingView, Inc.
 
 

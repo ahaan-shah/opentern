@@ -1,0 +1,43 @@
+//@version=6
+indicator("KernelFunctions")
+import jdehorty/KernelFunctions/1 as k1
+import jdehorty/KernelFunctions/2 as k2
+check(string what, float a, float b, float tol = 1e-9) =>
+    if na(a) != na(b) or (not na(a) and math.abs(a - b) > tol * math.max(1.0, math.abs(b)))
+        runtime.error(str.format("{0} on bar {1}: {2} instead of {3}", what, bar_index, str.tostring(a, "#.############"), str.tostring(b, "#.############")))
+// The average of the last 27 closes (25 asks for two more), by these weights.
+weighted(array<float> w) =>
+    var array<float> closes = array.new<float>()
+    closes.unshift(close)
+    if closes.size() > 27
+        closes.pop()
+    float sum = 0.0
+    if closes.size() == 27
+        for [i, c] in closes
+            sum += c * w.get(i)
+    closes.size() < 27 ? na : sum / w.sum()
+var array<float> rq = array.new<float>()
+var array<float> rq_half = array.new<float>()
+var array<float> ga = array.new<float>()
+var array<float> pe = array.new<float>()
+var array<float> lp = array.new<float>()
+if barstate.isfirst
+    for i = 0 to 26
+        float g = math.exp(-0.5 * (i / 8.0) * (i / 8.0))
+        float s = math.sin(math.pi * i / 24.0) / 8.0
+        float p = math.exp(-2.0 * s * s)
+        rq.push(1.0 / math.pow(1.0 + i * i / 256.0, 2))
+        rq_half.push(1.0 / math.sqrt(1.0 + i * i / 64.0))
+        ga.push(g)
+        pe.push(p)
+        lp.push(p * g)
+check("rationalQuadratic 1", k1.rationalQuadratic(close, 8, 2, 25), weighted(rq))
+check("rationalQuadratic 2", k2.rationalQuadratic(close, 8, 2, 25), weighted(rq))
+check("rationalQuadratic 0.5", k2.rationalQuadratic(close, 8, 0.5, 25), weighted(rq_half))
+check("gaussian 1", k1.gaussian(close, 8, 25), weighted(ga))
+check("gaussian 2", k2.gaussian(close, 8, 25), weighted(ga))
+check("periodic 1", k1.periodic(close, 8, 24, 25), weighted(pe))
+check("periodic 2", k2.periodic(close, 8, 24, 25), weighted(pe))
+check("locallyPeriodic 1", k1.locallyPeriodic(close, 8, 24, 25), weighted(lp))
+check("locallyPeriodic 2", k2.locallyPeriodic(close, 8, 24, 25), weighted(lp))
+plot(k2.gaussian(close, 8, 25))

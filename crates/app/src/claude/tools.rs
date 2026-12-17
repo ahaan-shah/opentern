@@ -931,9 +931,10 @@ const GUIDE: &str = concat!(
     "`import` just works: TradingView/ta/14 (also 5, 7, 8, 9, 10, 12), TradingView/Color/2, TradingView/RelativeValue/4, ",
     "TradingView/RiskMetrics/3, TradingView/Strategy/5, TradingView/TechnicalRating/3, TradingView/ValueAtTime/2, ",
     "TradingView/ZigZag/9, PineCoders/Alerts/1, PineCoders/ConditionalAverages/2, PineCoders/getSeries/3, ",
-    "PineCoders/lower_tf/5, PineCoders/Strings/2, PineCoders/Time/5, PineCoders/VisibleChart/5. ",
+    "PineCoders/lower_tf/5, PineCoders/Strings/2, PineCoders/Time/5, PineCoders/VisibleChart/5, ",
+    "jdehorty/KernelFunctions/2, jdehorty/MLExtensions/3. ",
     "Other libraries go in the scripts folder as libraries/<Author>/<Name>-<version>.pine (the file for ",
-    "`import jdehorty/KernelFunctions/2` is libraries/jdehorty/KernelFunctions-2.pine; another version of it is used, ",
+    "`import someone/Waves/2` is libraries/someone/Waves-2.pine; another version of it is used, ",
     "with a note in the log, when that one is missing), or anywhere in it as a script titled library(\"Name\").\n\n",
     include_str!("../../../../docs/scripting.md")
 );

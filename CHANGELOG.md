@@ -15,6 +15,7 @@
 - **The agent reads the news** for any symbol, so you can ask why something is moving.
 - **The agent opens the side panels and flags symbols** in your watchlists.
 - **Your own Pine libraries, by version.** A script that imports a library Opentern doesn't have shows "Add this library" under its error: it makes the file where that import looks (`libraries/<Author>/<Name>-<version>.pine` in your scripts folder) and opens it for you to paste the library's code. Several versions of a library can sit side by side, and a script asking for one you don't have runs with the nearest one, saying which in its log. Libraries anywhere else in the scripts folder still work by their name.
+- **Two popular community Pine libraries:** jdehorty's KernelFunctions and MLExtensions, every version, shipped unchanged (MPL-2.0). Scripts that import them now run as they are, Machine Learning: Lorentzian Classification among them.
 - **New script asks what you're making.** The Script Editor's new-file menu has Indicator, Strategy and Library; Indicator and Strategy then ask for the language. The new script starts empty, with "Write your indicator here" (or strategy, or library) in grey until you type.
 
 ### Changed

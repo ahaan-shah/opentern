@@ -193,7 +193,8 @@ keep their original pane.
 - **Bundled libraries** (`crates/pine/libs/<publisher>/<name>-<version>.pine`, listed
   in `src/libs.rs`; widened Dec 2026, issue #132): 15 official ones from TradingView and
   PineCoders with the older versions scripts still import, as published (MPL-2.0; the
-  table is in `docs/indicators.md`). **Ship them unchanged**: no renaming, no "Opentern"
+  table is in `docs/indicators.md`), and jdehorty's KernelFunctions and MLExtensions
+  (17 Dec 2026; Lorentzian Classification and the Nadaraya-Watson scripts use them). **Ship them unchanged**: no renaming, no "Opentern"
   editions, fixes go in the engine. To add one: the file, a `lib!` line, the table, its
   script in `crates/pine/tests/libraries/`, then `scripts/third-party-licenses.py`.
   - An import matching the whole path wins over the scripts folder. A `TradingView/ta`
@@ -205,7 +206,8 @@ keep their original pane.
     constants, imports, types and version's rules, never the script's, and two
     libraries (or two versions of one) with the same names don't mix.
   - Not bundled: `PineCoders/LibraryStopwatch`, `TradingView/Request`,
-    `TradingView/LibraryCOT` (data we don't have), and community ones.
+    `TradingView/LibraryCOT` (data we don't have, and no `syminfo.cftc_code`), and other
+    community ones.
   - **Tests** (`crates/pine/tests/libraries.rs`): every export of every version runs on
     ordinary and on odd data (gaps, no volume, few bars), results are checked against
     values worked out independently, `requestVolumeDelta` against sums of the same

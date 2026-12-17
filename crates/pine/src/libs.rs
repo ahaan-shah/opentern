@@ -56,6 +56,11 @@ pub const BUNDLED: &[Lib] = &[
     lib!("PineCoders", "Time", 5),
     lib!("PineCoders", "VisibleChart", 4),
     lib!("PineCoders", "VisibleChart", 5),
+    lib!("jdehorty", "KernelFunctions", 1),
+    lib!("jdehorty", "KernelFunctions", 2),
+    lib!("jdehorty", "MLExtensions", 1),
+    lib!("jdehorty", "MLExtensions", 2),
+    lib!("jdehorty", "MLExtensions", 3),
 ];
 
 /// The bundled library an `import` path names, if any. A version of

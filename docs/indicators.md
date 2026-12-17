@@ -230,6 +230,8 @@ apart from line endings):
 | `PineCoders/Strings` | PineCoders | https://www.tradingview.com/script/rYX3lueB-Strings/ | MPL-2.0 | 1, 2 |
 | `PineCoders/Time` | PineCoders | https://www.tradingview.com/script/tyeeNU9I-Time/ | MPL-2.0 | 2, 4, 5 |
 | `PineCoders/VisibleChart` | PineCoders | https://www.tradingview.com/script/j7vCseM2-VisibleChart/ | MPL-2.0 | 4, 5 |
+| `jdehorty/KernelFunctions` | jdehorty | https://www.tradingview.com/script/e0Ek9x99-KernelFunctions/ | MPL-2.0 | 1, 2 |
+| `jdehorty/MLExtensions` | jdehorty | https://www.tradingview.com/script/ia5ozyMF-MLExtensions/ | MPL-2.0 | 1, 2, 3 |
 
 No indicator ports yet. Only MPL-2.0 (or more permissive) open-source TradingView scripts may
 be ported; record author, URL, licence and version here, and keep the port's

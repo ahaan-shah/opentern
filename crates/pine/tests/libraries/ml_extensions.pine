@@ -1,0 +1,172 @@
+//@version=6
+indicator("MLExtensions")
+import jdehorty/MLExtensions/1 as m1
+import jdehorty/MLExtensions/2 as m2
+import jdehorty/MLExtensions/3 as m3
+check(string what, float a, float b, float tol = 1e-9) =>
+    if na(a) != na(b) or (not na(a) and math.abs(a - b) > tol * math.max(1.0, math.abs(b)))
+        runtime.error(str.format("{0} on bar {1}: {2} instead of {3}", what, bar_index, str.tostring(a, "#.############"), str.tostring(b, "#.############")))
+yes(string what, bool ok) =>
+    if not ok
+        runtime.error(what + " on bar " + str.tostring(bar_index))
+// Where x lies between its lowest and highest so far.
+placed(float x) =>
+    var float lo = na
+    var float hi = na
+    lo := na(x) ? lo : na(lo) ? x : math.min(lo, x)
+    hi := na(x) ? hi : na(hi) ? x : math.max(hi, x)
+    (x - lo) / math.max(hi - lo, 1e-9)
+smoothed(float x, int length) =>
+    var float f1 = 0.0
+    var float f2 = 0.0
+    float w = 99 * math.pi / (70 * length)
+    float a = math.exp(-w)
+    float b = 2 * a * math.cos(w)
+    float f = (1 - b + a * a) * (x + nz(x[1], x)) / 2 + b * f1 - a * a * f2
+    f2 := f1
+    f1 := nz(f)
+    f
+float move = close - close[2]
+float deriv = move / math.sqrt(nz(ta.sma(move * move, 20)))
+float squashed = (math.exp(2 * deriv) - 1) / (math.exp(2 * deriv) + 1)
+float smooth = smoothed(squashed, 10)
+float rsi = ta.ema(ta.rsi(close, 14), 3) / 100
+float cci = placed(ta.ema(ta.cci(close, 20), 3))
+float mean = ta.ema(hlc3, 10)
+float wave = ta.ema((hlc3 - mean) / (0.015 * ta.ema(math.abs(hlc3 - mean), 10)), 11)
+float wt = placed(wave - ta.sma(wave, 4))
+float close01 = placed(close)
+[diPlus, diMinus, adx] = ta.dmi(14, 14)
+bool calm = ta.atr(1) > ta.atr(10)
+var float v1 = 0.0
+var float v2 = 0.0
+var float kalman = 0.0
+float kalmanWas = kalman
+v1 := bar_index == 0 ? 0.0 : 0.2 * (ohlc4 - ohlc4[1]) + 0.8 * v1
+v2 := 0.1 * (high - low) + 0.8 * v2
+float q = math.pow(v1 / v2, 2)
+float gain = (math.sqrt(q * q + 16 * q) - q) / 8
+kalman := gain * ohlc4 + (1 - gain) * kalmanWas
+// The library's first bar has no bar before it, so it starts on the second.
+float slope = bar_index < 2 ? na : math.abs(kalman - kalmanWas)
+float slopes = ta.ema(slope, 200)
+// Longs run from bar 0 to 10 of every 40, shorts from 20 to 30.
+int at = bar_index % 40
+float price = (high + low + 2 * open) / 4
+// A trade already under way at the start counts from the first bar's price.
+var float entry = price
+var int wins = 0
+var int losses = 0
+var int flips = 0
+if bar_index > 100
+    if at == 0 or at == 20
+        entry := price
+    if at == 10 or at == 30
+        float made = at == 10 ? price - entry : entry - price
+        wins += made > 0 ? 1 : 0
+        losses += made < 0 ? 1 : 0
+        flips += at == 30 ? 1 : 0
+bool settled = bar_index >= 1500
+check("normalizeDeriv 1", m1.normalizeDeriv(close, 20), deriv, 1e-7)
+check("normalize 1", m1.normalize(close, 0, 1), close01)
+check("normalize, 2 to 5 1", m1.normalize(close, 2, 5), 2 + 3 * close01)
+check("rescale 1", m1.rescale(close, 50, 150, -1, 1), (close - 100) / 50)
+check("tanh 1", m1.tanh(deriv), squashed)
+check("dualPoleFilter 1", m1.dualPoleFilter(squashed, 10), smooth)
+check("tanhTransform 1", m1.tanhTransform(close, 10, 20), smooth, 1e-7)
+check("n_rsi 1", m1.n_rsi(close, 14, 3), rsi)
+check("n_cci 1", m1.n_cci(close, 20, 3), cci, 1e-7)
+check("n_wt 1", m1.n_wt(hlc3, 10, 11), wt, 1e-7)
+float adx1 = m1.n_adx(high, low, close, 14)
+bool trending1 = m1.filter_adx(close, 14, 20, true)
+bool calm1 = m1.filter_volatility(1, 10, true)
+bool regime1 = m1.regime_filter(ohlc4, -0.1, true)
+if settled
+    check("n_adx 1", adx1, adx / 100)
+    yes("filter_adx 1", trending1 == (adx > 20))
+    yes("regime_filter 1", regime1 == ((slope - slopes) / slopes >= -0.1))
+yes("filter_volatility 1", calm1 == calm)
+yes("filters off 1", m1.filter_adx(close, 14, 20, false) and m1.filter_volatility(1, 10, false) and m1.regime_filter(ohlc4, -0.1, false))
+yes("color_green 1", m1.color_green(9) == #15FF00 and m1.color_green(4.5) == #15FF007F and m1.color_green(0) == #15FF0019)
+yes("color_red 1", m1.color_red(9) == #CC3311 and m1.color_red(7) == #B23111CC and m1.color_red(-1) == #CC331119)
+[won1, lost1, flipped1, trades1, title1, ratio1, rate1] = m1.backtest(high, low, open, at == 0, at == 10, at == 20, at == 30, at == 30, 100, bar_index)
+if bar_index > 120
+    check("backtest wins 1", won1, wins)
+    check("backtest losses 1", lost1, losses)
+    check("backtest flips 1", flipped1, flips)
+    check("backtest trades 1", trades1, wins + losses)
+    check("backtest ratio 1", ratio1, wins + losses == 0 ? na : wins / (wins + losses))
+    check("backtest rate 1", rate1, wins + losses == 0 ? na : wins / (wins + losses))
+var table tbl1 = m1.init_table()
+if barstate.islast
+    m1.update_table(tbl1, title1, trades1, won1, lost1, ratio1, rate1, flipped1)
+check("normalizeDeriv 2", m2.normalizeDeriv(close, 20), deriv, 1e-7)
+check("normalize 2", m2.normalize(close, 0, 1), close01)
+check("normalize, 2 to 5 2", m2.normalize(close, 2, 5), 2 + 3 * close01)
+check("rescale 2", m2.rescale(close, 50, 150, -1, 1), (close - 100) / 50)
+check("tanh 2", m2.tanh(deriv), squashed)
+check("dualPoleFilter 2", m2.dualPoleFilter(squashed, 10), smooth)
+check("tanhTransform 2", m2.tanhTransform(close, 10, 20), smooth, 1e-7)
+check("n_rsi 2", m2.n_rsi(close, 14, 3), rsi)
+check("n_cci 2", m2.n_cci(close, 20, 3), cci, 1e-7)
+check("n_wt 2", m2.n_wt(hlc3, 10, 11), wt, 1e-7)
+float adx2 = m2.n_adx(high, low, close, 14)
+bool trending2 = m2.filter_adx(close, 14, 20, true)
+bool calm2 = m2.filter_volatility(1, 10, true)
+bool regime2 = m2.regime_filter(ohlc4, -0.1, true)
+if settled
+    check("n_adx 2", adx2, adx / 100)
+    yes("filter_adx 2", trending2 == (adx > 20))
+    yes("regime_filter 2", regime2 == ((slope - slopes) / slopes >= -0.1))
+yes("filter_volatility 2", calm2 == calm)
+yes("filters off 2", m2.filter_adx(close, 14, 20, false) and m2.filter_volatility(1, 10, false) and m2.regime_filter(ohlc4, -0.1, false))
+yes("color_green 2", m2.color_green(9) == #15FF00 and m2.color_green(4.5) == #15FF007F and m2.color_green(0) == #15FF0019)
+yes("color_red 2", m2.color_red(9) == #CC3311 and m2.color_red(7) == #B23111CC and m2.color_red(-1) == #CC331119)
+[won2, lost2, flipped2, trades2, title2, ratio2, rate2] = m2.backtest(high, low, open, at == 0, at == 10, at == 20, at == 30, at == 30, 100, bar_index, close, false)
+if bar_index > 120
+    check("backtest wins 2", won2, wins)
+    check("backtest losses 2", lost2, losses)
+    check("backtest flips 2", flipped2, flips)
+    check("backtest trades 2", trades2, wins + losses)
+    check("backtest ratio 2", ratio2, wins + losses == 0 ? na : wins / (wins + losses))
+    check("backtest rate 2", rate2, wins + losses == 0 ? na : wins / (wins + losses))
+var table tbl2 = m2.init_table()
+if barstate.islast
+    m2.update_table(tbl2, title2, trades2, won2, lost2, ratio2, rate2, flipped2)
+check("normalizeDeriv 3", m3.normalizeDeriv(close, 20), deriv, 1e-7)
+check("normalize 3", m3.normalize(close, 0, 1), close01)
+check("normalize, 2 to 5 3", m3.normalize(close, 2, 5), 2 + 3 * close01)
+check("rescale 3", m3.rescale(close, 50, 150, -1, 1), (close - 100) / 50)
+check("tanh 3", m3.tanh(deriv), squashed)
+check("dualPoleFilter 3", m3.dualPoleFilter(squashed, 10), smooth)
+check("tanhTransform 3", m3.tanhTransform(close, 10, 20), smooth, 1e-7)
+check("n_rsi 3", m3.n_rsi(close, 14, 3), rsi)
+check("n_cci 3", m3.n_cci(close, 20, 3), cci, 1e-7)
+check("n_wt 3", m3.n_wt(hlc3, 10, 11), wt, 1e-7)
+float adx3 = m3.n_adx(high, low, close, 14)
+bool trending3 = m3.filter_adx(close, 14, 20, true)
+bool calm3 = m3.filter_volatility(1, 10, true)
+bool regime3 = m3.regime_filter(ohlc4, -0.1, true)
+if settled
+    check("n_adx 3", adx3, adx / 100)
+    yes("filter_adx 3", trending3 == (adx > 20))
+    yes("regime_filter 3", regime3 == ((slope - slopes) / slopes >= -0.1))
+yes("filter_volatility 3", calm3 == calm)
+yes("filters off 3", m3.filter_adx(close, 14, 20, false) and m3.filter_volatility(1, 10, false) and m3.regime_filter(ohlc4, -0.1, false))
+yes("color_green 3", m3.color_green(9) == #15FF00 and m3.color_green(4.5) == #15FF007F and m3.color_green(0) == #15FF0019)
+yes("color_red 3", m3.color_red(9) == #CC3311 and m3.color_red(7) == #B23111CC and m3.color_red(-1) == #CC331119)
+[won3, lost3, flipped3, trades3, title3, ratio3, rate3] = m3.backtest(high, low, open, at == 0, at == 10, at == 20, at == 30, at == 30, 100, bar_index, close, false)
+if bar_index > 120
+    check("backtest wins 3", won3, wins)
+    check("backtest losses 3", lost3, losses)
+    check("backtest flips 3", flipped3, flips)
+    check("backtest trades 3", trades3, wins + losses)
+    check("backtest ratio 3", ratio3, wins + losses == 0 ? na : wins / (wins + losses))
+    check("backtest rate 3", rate3, wins + losses == 0 ? na : wins / (wins + losses))
+var table tbl3 = m3.init_table()
+if barstate.islast
+    m3.update_table(tbl3, title3, trades3, won3, lost3, ratio3, rate3, flipped3)
+array<color> shades = m3.getColorShades(color.rgb(200, 100, 40))
+yes("getColorShades", shades.size() == 4 and shades.get(0) == color.rgb(50, 25, 10) and shades.get(1) == color.rgb(100, 50, 20) and shades.get(3) == color.rgb(200, 100, 40))
+yes("getPredictionColor", m3.getPredictionColor(8, 8, shades) == shades.get(3) and m3.getPredictionColor(4, 8, shades) == shades.get(2) and m3.getPredictionColor(1, 8, shades) == shades.get(0) and na(m3.getPredictionColor(-1, 8, shades)))
+plot(smooth)

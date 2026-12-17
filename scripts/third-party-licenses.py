@@ -156,8 +156,8 @@ def main():
     libs = ROOT / "crates" / "pine" / "libs"
     files = sorted(str(p.relative_to(libs)) for p in libs.glob("*/*.pine"))
     section(
-        "Pine libraries by TradingView and PineCoders (Mozilla Public License 2.0)",
-        "(c) TradingView, (c) PineCoders. Bundled unmodified as source in\n"
+        "Pine libraries by TradingView, PineCoders and jdehorty (Mozilla Public License 2.0)",
+        "(c) TradingView, (c) PineCoders, (c) jdehorty. Bundled unmodified as source in\n"
         "crates/pine/libs/, each file keeping its MPL-2.0 header:\n"
         + "".join(f"  {f}\n" for f in files)
         + "The full license: https://mozilla.org/MPL/2.0/\n"
@@ -177,6 +177,8 @@ def main():
         "https://www.tradingview.com/script/rYX3lueB-Strings/\n"
         "https://www.tradingview.com/script/tyeeNU9I-Time/\n"
         "https://www.tradingview.com/script/j7vCseM2-VisibleChart/\n"
+        "https://www.tradingview.com/script/e0Ek9x99-KernelFunctions/\n"
+        "https://www.tradingview.com/script/ia5ozyMF-MLExtensions/\n"
         "Pine Script and TradingView are trademarks of TradingView, Inc.",
     )
 
