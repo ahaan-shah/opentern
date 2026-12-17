@@ -235,7 +235,12 @@ impl Vwma {
         }
     }
 
+    /// A bar where either is `na` is skipped by both averages, so they keep
+    /// to the same bars.
     pub fn update(&mut self, x: f64, volume: f64) -> f64 {
+        if x.is_nan() || volume.is_nan() {
+            return NA;
+        }
         let a = self.xv.update(x * volume);
         let b = self.v.update(volume);
         div(a, b)
@@ -417,7 +422,11 @@ impl Dev {
         }
     }
 
+    /// `na` is skipped, as by its mean, so both see the same values.
     pub fn update(&mut self, x: f64) -> f64 {
+        if x.is_nan() {
+            return NA;
+        }
         self.h.push(x);
         let avg = self.mean.update(x);
         match self.h.window(self.len) {
@@ -1318,5 +1327,37 @@ mod tests {
         assert_eq!(v.update(10.0, 1.0, true).0, 10.0);
         assert_eq!(v.update(20.0, 3.0, false).0, 17.5);
         assert_eq!(v.update(30.0, 1.0, true).0, 30.0);
+    }
+
+    /// An `na` in the middle: `ta.dev` and `ta.vwma` skip it in every part
+    /// of their sums, as `ta.sma` and `ta.stdev` do (issue #133), so the
+    /// next bar already has a value, the same as without the gap.
+    #[test]
+    fn dev_and_vwma_skip_na_whole() {
+        let mut d = Dev::new(3);
+        let mut c = Cci::new(3);
+        let mut v = Vwma::new(3);
+        let mut plain = (Dev::new(3), Vwma::new(3));
+        for (k, x) in [1.0, 2.0, 3.0, NA, 5.0, 6.0].into_iter().enumerate() {
+            let (dv, vw) = (d.update(x), v.update(x, 2.0 + k as f64));
+            c.update(x);
+            if x.is_nan() {
+                assert!(dv.is_nan() && vw.is_nan());
+                // Volume there but no price: still skipped by both sides.
+                continue;
+            }
+            let (pd, pv) = (plain.0.update(x), plain.1.update(x, 2.0 + k as f64));
+            assert!(dv == pd || (dv.is_nan() && pd.is_nan()), "bar {k}: {dv} vs {pd}");
+            assert!(vw == pv || (vw.is_nan() && pv.is_nan()), "bar {k}: {vw} vs {pv}");
+        }
+        // 5, 6, 7 → mean 6, deviations 1, 0, 1.
+        assert!((d.update(7.0) - 2.0 / 3.0).abs() < 1e-12);
+        assert!(!c.update(7.0).is_nan());
+        // A price with no volume is skipped too.
+        let mut v = Vwma::new(2);
+        v.update(1.0, 1.0);
+        v.update(2.0, 1.0);
+        assert!(v.update(100.0, NA).is_nan());
+        assert_eq!(v.update(4.0, 1.0), 3.0);
     }
 }

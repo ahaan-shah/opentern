@@ -27,6 +27,12 @@
 - **The trading sessions beside the clock look like the rest of the bottom bar:** plain text with a flag, instead of green pills.
 - **It clicks only what it changes.** Running the Strategy Lab no longer ticks inputs that were already on, and adding an indicator, an alert or a replay no longer clicks their buttons in the top bar.
 
+### Fixed
+- **`ta.dev`, `ta.cci` and `ta.vwma` with `na` values** (issue #133): `ta.dev` and `ta.cci` gave `na` for a whole window after one `na`, and `ta.vwma` averaged a different set of bars above and below the line when the price was `na` but the volume wasn't. Both now skip an `na` bar whole, as `ta.sma` and `ta.stdev` do.
+- **A v5 library imported by a v6 script** can give an argument twice, as v5 allows, in calls and in methods; the script itself still may not (issue #133).
+- **A tab typed inside a Pine string stays a tab** instead of turning into four spaces (issue #133).
+- **An overlay indicator moved into a pane of its own** drew its `force_overlay` drawings twice, in its pane as well as on the price chart, and fitted its pane's scale to them (issue #133).
+
 ## 0.3.25 (2026-12-17)
 
 You can watch the agent work all over the app, TradingView's official Pine libraries are built in, OpenCode joins the agent panel, and you pick where each market's prices come from.

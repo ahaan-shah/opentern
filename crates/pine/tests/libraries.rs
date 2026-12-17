@@ -256,7 +256,7 @@ fn libraries_are_kept_apart() {
         libraries: vec![
             lib(
                 "Old",
-                "//@version=5\nlibrary(\"Old\")\nint SIZE = 3\nexport size() => SIZE\nexport period() => timeframe.period\nhelper(float x) => x * 2\nexport twice(float x) => helper(x)\nexport type Point\n    float x = 1\nexport method move(Point this, float by) => this.x + by\nexport make() => Point.new(5)\n",
+                "//@version=5\nlibrary(\"Old\")\nint SIZE = 3\nexport size() => SIZE\nexport period() => timeframe.period\nhelper(float x) => x * 2\nexport twice(float x) => helper(x)\nexport type Point\n    float x = 1\nexport method move(Point this, float by) => this.x + by\nexport make() => Point.new(5)\nexport rounded() => math.round(number = 2.4, number = 9.9)\nexport moved() => make().move(by = 1, by = 9)\n",
             ),
             lib(
                 "New",
@@ -305,6 +305,20 @@ fn libraries_are_kept_apart() {
         12.0
     );
     assert_eq!(value("plot(old.move(old.Point.new(4), 1))"), 5.0);
+    // A v5 library keeps its repeated arguments (the first one counts),
+    // in calls and in methods, while the v6 script still may not.
+    assert_eq!(value("plot(old.rounded())"), 2.0);
+    assert_eq!(value("plot(old.moved())"), 6.0);
+    assert!(
+        first("plot(math.round(number = 2.4, number = 9.9))")
+            .unwrap_err()
+            .contains("twice")
+    );
+    assert!(
+        first("plot(old.make().move(by = 1, by = 9))")
+            .unwrap_err()
+            .contains("twice")
+    );
     // A library's own imports aren't the script's.
     assert!(first("plot(inner.size())").is_err());
     // Demo code that can't be exported doesn't stop the rest.

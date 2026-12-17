@@ -196,6 +196,11 @@ fn strings() {
         plot("plot(str.substring(\"abcdef\", 1, 3) == \"bc\" ? 1 : 0)", 1)[0],
         1.0
     );
+    // A tab typed inside a string stays one tab (issue #133); one in the
+    // indentation still counts as four spaces.
+    assert_eq!(plot("plot(str.length(\"a\tb\"))", 1)[0], 3.0);
+    assert_eq!(plot("s = \"\"\"a\tb\n\tc\"\"\"\nplot(str.length(s))", 1)[0], 6.0);
+    assert_eq!(plot("f(x) =>\n\tx * 2\nplot(f(3))", 1)[0], 6.0);
 }
 
 #[test]

@@ -730,11 +730,9 @@ fn show_as(
                 );
                 continue;
             }
-            let which = if s.meta().placement == Placement::Overlay {
-                Which::All
-            } else {
-                Which::Own
-            };
+            // An overlay moved into a pane of its own keeps only its own
+            // drawings there: its `force_overlay` ones fit the price chart.
+            let which = if main { Which::All } else { Which::Own };
             fit_drawings(chart, s, &tm, first, last, main, invert, &mut grow, &mut reach, which);
             // Volume in a pane of its own stands on zero.
             if s.meta().placement == Placement::Bottom {
@@ -3503,7 +3501,7 @@ fn draw_study(
     if let Some(d) = &s.inst.drawings {
         let which = if !own {
             Which::Overlay
-        } else if s.meta().placement == Placement::Overlay {
+        } else if pane == 0 && s.meta().placement == Placement::Overlay {
             Which::All
         } else {
             Which::Own
@@ -6292,6 +6290,34 @@ plot(close, show_last=1, offset=-99999, trackprice=true)
         };
         assert!(fit(Which::Overlay).contains(&10.0) && !fit(Which::Own).contains(&10.0));
         assert!(fit(Which::Own).contains(&5.0));
+    }
+
+    /// An overlay indicator moved into a pane of its own: its
+    /// `force_overlay` line stays on the price chart only, not twice
+    /// (issue #133), while its other drawings follow it into the pane.
+    #[test]
+    fn a_moved_overlay_draws_its_overlay_drawings_once() {
+        let (mut s, bars) = study(
+            "//@version=6\nindicator(\"T\", overlay = true)\nplot(close)\nif barstate.islast\n    line.new(bar_index - 1, 10, bar_index, 10, force_overlay = true)\n    label.new(bar_index, 5, \"in pane\")",
+        );
+        assert_eq!(s.meta().placement, Placement::Overlay);
+        let flat = |shapes: &[egui::Shape]| {
+            shapes
+                .iter()
+                .filter(|x| matches!(x, egui::Shape::Path(p) if p.points.len() == 2 && p.points[0].y == p.points[1].y))
+                .count()
+        };
+        let texts = |shapes: &[egui::Shape]| shapes.iter().filter(|x| matches!(x, egui::Shape::Text(_))).count();
+        // Where it was made: both on the price chart.
+        s.pane = 0;
+        let home = paint_on(&s, &bars, 0);
+        assert!(flat(&home) >= 1 && texts(&home) == 1);
+        // Moved: the label in its pane, the line only on the price chart.
+        s.pane = 7;
+        let (own, main) = (paint_on(&s, &bars, 7), paint_on(&s, &bars, 0));
+        assert_eq!((texts(&own), texts(&main)), (1, 0));
+        assert!(flat(&main) >= 1);
+        assert_eq!(flat(&own), flat(&home) - flat(&main), "the line is drawn twice");
     }
 
     fn paint_on(s: &StudyView, bars: &[Bar], pane: u64) -> Vec<egui::Shape> {

@@ -177,6 +177,9 @@ pub(crate) struct MethodSite {
     /// The receiver's type when it's plain from the source (for a
     /// receiver that's `na`).
     pub hint: Option<Arc<str>>,
+    /// Whether a parameter given twice keeps the first value: the version
+    /// of the code the call is in (`args::Repeats`), checked when it runs.
+    pub repeats: bool,
 }
 
 /// A user method a call may pick.
@@ -1832,7 +1835,7 @@ impl Cx {
             globals: globals.collect(),
         }));
         let r = ast.iter().try_for_each(|s| self.import_stmt(&prefix, s));
-        self.home = home;
+        self.enter(home);
         self.importing.pop();
         self.line = line;
         r.map_err(|e: Error| {
@@ -1920,7 +1923,10 @@ impl Cx {
     }
 
     /// Compiles `home`'s code from here on; returns whose it was before.
+    /// Arguments given twice follow that code's own version (`args::Repeats`):
+    /// a v5 library keeps its repeats inside a v6 script.
     fn enter(&mut self, home: Rc<Home>) -> Rc<Home> {
+        crate::args::set_repeats(home.version < 6);
         std::mem::replace(&mut self.home, home)
     }
 
@@ -2539,7 +2545,7 @@ impl Cx {
         self.calls.pop();
         self.again -= 1;
         self.line = line;
-        self.home = home;
+        self.enter(home);
         self.scopes = scopes;
         let (body, layout, flags) = r?;
         // What it does, its caller does.
@@ -2600,7 +2606,7 @@ impl Cx {
         let tail = self.scopes.split_off(1);
         let home = self.enter(home);
         let r = self.expr(e);
-        self.home = home;
+        self.enter(home);
         self.scopes.extend(tail);
         r
     }
@@ -2763,7 +2769,7 @@ impl Cx {
                 let own = std::mem::replace(&mut self.scopes, (**scopes).clone());
                 let home = self.enter(home.clone());
                 let v = self.in_request(sd, e);
-                self.home = home;
+                self.enter(home);
                 self.scopes = own;
                 let v = v?;
                 let s = self.new_slot();
@@ -3485,6 +3491,7 @@ impl Cx {
                 names,
                 user,
                 hint,
+                repeats: self.home.version < 6,
             }),
         })
     }
@@ -3612,14 +3619,14 @@ impl Cx {
             self.scopes = l.scopes;
             // Everything declared by now, for the statements below it.
             self.scopes[0] = globals.clone();
-            self.home = l.home;
+            self.enter(l.home);
             self.calls = l.calls;
             self.line = l.line;
             self.root_at = l.at;
             self.local = 0;
             out.push(self.request_body(&l.expr, &l.before, &l.after)?);
         }
-        self.home = self.script.clone();
+        self.enter(self.script.clone());
         Ok(out)
     }
 
@@ -3736,7 +3743,7 @@ impl Cx {
             Ok(())
         });
         *own = std::mem::take(&mut self.scopes[1]);
-        self.home = home;
+        self.enter(home);
         self.scopes = scopes;
         self.local = local;
         r.map(|_| out)

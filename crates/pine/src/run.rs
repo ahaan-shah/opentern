@@ -886,7 +886,7 @@ impl X<'_> {
                 V::Ref(self.g.heap.alloc(Obj::Udt { ty: *ty, fields }))
             }
             E::Method { recv, args, site } => self.eval_method(
-                (&site.name, &site.native),
+                (&site.name, &site.native, site.repeats),
                 recv,
                 args,
                 &site.names,
@@ -944,7 +944,7 @@ impl X<'_> {
     #[allow(clippy::too_many_arguments)]
     fn eval_method(
         &mut self,
-        dispatch: (&str, &natives::NativeMethods),
+        dispatch: (&str, &natives::NativeMethods, bool),
         recv: &E,
         args: &[E],
         names: &[Option<Arc<str>>],
@@ -958,7 +958,10 @@ impl X<'_> {
         for a in args {
             vals.push(self.eval(a, f, root)?);
         }
-        self.method(dispatch, vals, names, user, f, root)
+        let (name, native, repeats) = dispatch;
+        // The arguments are bound by the rules of the call's own version.
+        let _repeats = crate::args::Repeats::allow(repeats);
+        self.method((name, native), vals, names, user, f, root)
     }
 }
 

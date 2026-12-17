@@ -231,9 +231,12 @@ pub fn lines(src: &str) -> Result<Vec<Line>, Error> {
                 _ => return Err(Error::at(line_no, "This string isn't closed.")),
             }
         }
-        let expanded = raw.replace('\t', "    ");
-        let spaces = expanded.len() - expanded.trim_start().len();
-        let toks = lex_line(&expanded, line_no)?;
+        // A tab in the indentation counts as four spaces; one inside a
+        // string stays a tab (elsewhere it's only a space between tokens).
+        let body = raw.trim_start();
+        let lead = &raw[..raw.len() - body.len()];
+        let spaces = lead.chars().map(|c| if c == '\t' { 4 } else { 1 }).sum::<usize>();
+        let toks = lex_line(body, line_no)?;
         if toks.is_empty() {
             continue;
         }

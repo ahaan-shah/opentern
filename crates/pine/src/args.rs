@@ -16,6 +16,12 @@ impl Repeats {
     }
 }
 
+/// Sets the rule for what's compiled next (the compiler, as it moves between
+/// the script and its libraries); `Repeats` puts the old one back.
+pub(crate) fn set_repeats(yes: bool) {
+    REPEATS.set(yes);
+}
+
 impl Drop for Repeats {
     fn drop(&mut self) {
         REPEATS.set(self.0);
