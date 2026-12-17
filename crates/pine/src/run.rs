@@ -643,9 +643,11 @@ pub(crate) fn binary(op: Bin, a: &V, b: &V) -> V {
             })
         }
         Bin::Add if matches!(a, V::Str(_)) || matches!(b, V::Str(_)) => {
+            // na adds nothing, as on TradingView: `"5.22" + (pct ? " %" : na)`
+            // is "5.22" (tables often build their cells so).
             let s = |v: &V| match v {
                 V::Str(s) => s.to_string(),
-                V::Na => "NaN".into(),
+                V::Na => String::new(),
                 other => value::fmt_num(other.f()),
             };
             V::str(s(a) + &s(b))

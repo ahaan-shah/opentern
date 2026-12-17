@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **Styled letters in scripts' tables and labels** (𝐁𝐨𝐥𝐝, 𝘐𝘵𝘢𝘭𝘪𝘤, 𝒮𝒸𝓇𝒾𝓅𝓉) drew as empty boxes. They now draw on every computer.
+- **A library's `var` settings** that never change can be read by its functions, as on TradingView. Libraries that do this failed to load.
+- **Text plus na** now adds nothing, as on TradingView: `"5.22" + na` is "5.22", not "5.22NaN".
+
 ## 0.3.26 (2026-12-17)
 
 The agent does much more: market overview charts, templates and layouts, every kind of alert, news, recolouring and undo. Your own Pine libraries work by version, two popular community libraries are built in, and a few Pine and chart bugs are fixed.

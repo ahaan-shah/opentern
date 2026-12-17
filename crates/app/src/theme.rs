@@ -645,6 +645,20 @@ pub fn install_fonts(ctx: &egui::Context, font_name: &str) {
         add(format!("{name}-medium"), medium, f.medium);
     }
 
+    // The styled letters Pine scripts write their tables and labels in
+    // (𝐁𝐨𝐥𝐝, 𝘐𝘵𝘢𝘭𝘪𝘤, 𝒮𝒸𝓇𝒾𝓅𝓉: U+1D400 to U+1D7FF; Noto Sans Math, subset by
+    // scripts/i18n-fonts.py). Few computers have a font with them.
+    let math = include_bytes!("../assets/fonts/i18n/math-Regular.ttf");
+    fonts.font_data.insert(
+        "math".into(),
+        FontData::from_static(math)
+            .tweak(egui::FontTweak {
+                y_offset_factor: baseline_shift(math, 0, f.regular),
+                ..Default::default()
+            })
+            .into(),
+    );
+
     // The computer's own fonts, last, for what nothing bundled draws
     // (sysfonts.rs; none until they've been found).
     let system: Vec<String> = crate::sysfonts::faces().iter().map(|f| f.key.clone()).collect();
@@ -675,6 +689,7 @@ pub fn install_fonts(ctx: &egui::Context, font_name: &str) {
             "-medium"
         };
         v.extend(scripts.map(|(n, ..)| format!("{n}{heavy}")));
+        v.push("math".into());
         v.extend(fallbacks.iter().cloned());
         v.extend(system.iter().cloned());
         v
@@ -703,6 +718,7 @@ pub fn install_fonts(ctx: &egui::Context, font_name: &str) {
         for (i, (n, ..)) in scripts.iter().enumerate() {
             v.insert(i + 1, (*n).into());
         }
+        v.insert(scripts.len() + 1, "math".into());
         v.extend(system.iter().cloned());
     }
     // Phosphor icons as a fallback in every family so icons mix into text.
@@ -1040,5 +1056,20 @@ mod tests {
         near(shift(include_bytes!("../assets/fonts/i18n/cyrillic-Regular.ttf")), 0.0);
         // A font that can't be read stays where it is.
         assert_eq!(baseline_shift(b"not a font", 0, INTER), 0.0);
+    }
+
+    /// The styled letters scripts' tables use (some write
+    /// their labels in them) have a font: they drew as boxes.
+    #[test]
+    fn styled_letters_have_a_font() {
+        use skrifa::MetadataProvider;
+        let font = skrifa::FontRef::new(include_bytes!("../assets/fonts/i18n/math-Regular.ttf")).unwrap();
+        let map = font.charmap();
+        for c in "𝐄𝐪𝐮𝐢𝐭𝐲 𝙎𝙤𝙧𝙩𝙞𝙣𝙤 𝘽𝙖𝙘𝙠𝙩𝙚𝙨𝙩𝙞𝙣𝙜 𝓝𝓮𝓽 𝓟𝓻𝓸𝓯𝓲𝓽 𝟏𝟐𝟑"
+            .chars()
+            .filter(|c| *c != ' ')
+        {
+            assert!(map.map(c).is_some(), "no glyph for {c} (U+{:X})", c as u32);
+        }
     }
 }

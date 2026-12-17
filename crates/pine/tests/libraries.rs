@@ -267,6 +267,10 @@ fn libraries_are_kept_apart() {
                 "//@version=6\nlibrary(\"Broken\")\nfloat demo = close > open ? 1 : 2\ninside() => demo + 1\nexport bad() => inside()\nexport good() => 4\n",
             ),
             lib("Typo", "//@version=6\nlibrary(\"Typo\")\nexport f() => nowhere + 1\n"),
+            lib(
+                "Vars",
+                "//@version=6\nlibrary(\"Vars\")\nvar cut = -25\nvar float mult = 1.5\nvar counter = 0\ncounter += 1\nexport scaled() => cut * mult\nexport count() => counter\n",
+            ),
         ],
         ..Env::default()
     };
@@ -324,6 +328,11 @@ fn libraries_are_kept_apart() {
     // Demo code that can't be exported doesn't stop the rest.
     assert_eq!(value("import me/Broken/1 as b\nplot(b.good())"), 4.0);
     let e = first("import me/Broken/1 as b\nplot(b.bad())").unwrap_err();
+    assert!(e.contains("a variable of the library itself"), "{e}");
+    // A `var` never reassigned is as good as a constant (some
+    // libraries read their settings so); one that changes still can't be used.
+    assert_eq!(value("import me/Vars/1 as v\nplot(v.scaled())"), -37.5);
+    let e = first("import me/Vars/1 as v\nplot(v.count())").unwrap_err();
     assert!(e.contains("a variable of the library itself"), "{e}");
     let e = first("import me/Typo/1 as b\nplot(1)").unwrap_err();
     assert!(e.contains("Unknown name \"nowhere\""), "{e}");

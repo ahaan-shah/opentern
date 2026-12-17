@@ -1901,14 +1901,12 @@ impl Cx {
                 self.line = *line;
                 self.import(path, alias)
             }
-            // Its constants, for its functions and (exported) for us.
-            Stmt::Decl {
-                persist: Persist::No,
-                names,
-                value,
-                line,
-                ..
-            } if names.len() == 1 && !self.home.mutable.contains(&(*line, names[0].clone())) => {
+            // Its constants, for its functions and (exported) for us. A `var`
+            // never reassigned keeps its first value, so it counts too, as on
+            // TradingView (`var cut = -25` read inside an exported function).
+            Stmt::Decl { names, value, line, .. }
+                if names.len() == 1 && !self.home.mutable.contains(&(*line, names[0].clone())) =>
+            {
                 self.line = *line;
                 if constant_like(value)
                     && let Ok(e) = self.expr(value)

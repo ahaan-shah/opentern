@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Builds the small fonts that draw the interface in Russian, Hindi,
-Japanese and Chinese: crates/app/assets/fonts/i18n/.
+Japanese and Chinese: crates/app/assets/fonts/i18n/. Also math-Regular.ttf,
+the styled letters (𝐁𝐨𝐥𝐝, 𝘐𝘵𝘢𝘭𝘪𝘤, 𝒮𝒸𝓇𝒾𝓅𝓉, U+1D400 to U+1D7FF) that Pine
+scripts put in their tables and labels.
 
 The interface fonts are Latin only and many computers have no Chinese or
 Japanese font, so each script gets a subset of an open font (Inter, Noto
@@ -8,7 +10,7 @@ Sans; SIL Open Font License) with what the catalogs use. Re-run after the
 catalogs change (a test says when a character is missing):
 
     pip install fonttools
-    python3 scripts/i18n-fonts.py
+    python3 scripts/i18n-fonts.py [cache folder] [--math-only]
 """
 
 import pathlib
@@ -31,6 +33,7 @@ SOURCES = {
     "japanese": ("notosansjp/NotoSansJP%5Bwght%5D.ttf", "Noto Sans JP"),
     "chinese": ("notosanssc/NotoSansSC%5Bwght%5D.ttf", "Noto Sans SC"),
 }
+MATH = ("notosansmath/NotoSansMath-Regular.ttf", "Noto Sans Math")
 # Language names in the picker, whatever the language.
 NAMES = "日本語简体中文"
 KANA = "".join(map(chr, [*range(0x3000, 0x3040), *range(0x3041, 0x30FF), *range(0xFF01, 0xFF5F)]))
@@ -49,9 +52,32 @@ def chars(name):
     return (used("ja") if name == "japanese" else used("zh-Hans")) | set(NAMES) | set(KANA)
 
 
+def math(cache):
+    src = cache / "math.ttf"
+    if not src.exists():
+        urllib.request.urlretrieve(BASE + MATH[0], src)
+    font = TTFont(src)
+    opts = subset.Options()
+    opts.layout_features = []
+    opts.drop_tables += ["MATH"]
+    opts.hinting = False
+    opts.name_IDs = [0, 1, 2, 13, 14]
+    opts.notdef_outline = True
+    s = subset.Subsetter(opts)
+    s.populate(unicodes=range(0x1D400, 0x1D800))
+    s.subset(font)
+    out = OUT / "math-Regular.ttf"
+    font.save(out)
+    print(f"{out.name}: {len(font.getBestCmap())} characters, {out.stat().st_size // 1024} KB ({MATH[1]})")
+
+
 def main():
-    cache = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path(tempfile.mkdtemp())
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    cache = pathlib.Path(args[0]) if args else pathlib.Path(tempfile.mkdtemp())
     OUT.mkdir(parents=True, exist_ok=True)
+    math(cache)
+    if "--math-only" in sys.argv:
+        return
     for name, (url, family) in SOURCES.items():
         src = cache / f"{name}.ttf"
         if not src.exists():

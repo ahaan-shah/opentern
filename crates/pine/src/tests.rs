@@ -179,6 +179,15 @@ fn values_and_na() {
 #[test]
 fn strings() {
     assert_eq!(plot("plot(str.length(\"abc\" + str.tostring(12)))", 1)[0], 5.0);
+    // na adds nothing to a string (checked on TradingView: "[5.22]").
+    assert_eq!(
+        plot(
+            "plot(str.length(\"[\" + str.tostring(5.22) + (false ? \" %\" : na) + \"]\"))",
+            1
+        )[0],
+        6.0
+    );
+    assert_eq!(plot("string s = na\nplot(str.length(s + \"ab\"))", 1)[0], 2.0);
     assert_eq!(plot("plot(str.tonumber(\"1.5\") * 2)", 1)[0], 3.0);
     assert_eq!(
         plot("plot(str.contains(str.upper(\"pine\"), \"IN\") ? 1 : 0)", 1)[0],

@@ -182,7 +182,8 @@ keep their original pane.
   (`libs::versioned_path`; blank ones skipped), other `library("Name")` scripts by
   title. `import user/Name/1 as x` compiles their functions, methods, types and enums
   under `x.`; the env key hashes the libraries so importers recompile when one is saved.
-  Library-level variables aren't imported. **Lookup order** (`libs::resolve`): bundled
+  Library-level variables aren't imported; its functions may read its constants and
+  any `var` never reassigned (TradingView allows that). **Lookup order** (`libs::resolve`): bundled
   exact, the user's exact version, the next bundled `TradingView/ta`, the user's nearest
   version of that author's library (next up, else newest below; a log note), a library
   titled with the name, the same name by another author (a note). A missing one's error
