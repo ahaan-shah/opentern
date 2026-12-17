@@ -19,7 +19,7 @@
 
 ### Changed
 - **The agent's cursor and what it does happen together.** A tab, symbol, interval or panel changes as the cursor clicks it, not before.
-- **The Script Editor's Problems, Output and Debug panel can be resized** by dragging its top edge (its handle shows on hover, like the side panels').
+- **The Script Editor's Problems, Output and Debug panel can be resized** by dragging its top edge; its handle and the explorer's look like the side panels'.
 - The Script Editor's file search says "Search".
 - **The Script Editor's explorer lights one row:** the one you last picked, or the open script. Its ⋯ menu is now just a button to hide the sidebar (the scripts folder still opens from the editor's ⋯), New script and New folder have simpler icons, the play button is softer, and the code starts a little lower under its path.
 - **The side panel lines up with a maximized bottom panel.**

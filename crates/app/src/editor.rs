@@ -1167,19 +1167,6 @@ impl App {
             ui.painter().rect_filled(side, CornerRadius::ZERO, c.side);
             ui.painter()
                 .vline(side.right() - 0.5, side.y_range(), Stroke::new(1.0, c.line));
-            let d = crate::widgets::drag_handle(
-                ui,
-                t,
-                Rect::from_min_max(
-                    pos2(side.right() - 3.0, side.top()),
-                    pos2(side.right() + 3.0, side.bottom()),
-                ),
-                "explorer-resize",
-                true,
-            );
-            if d != 0.0 {
-                self.editor.explorer_w = (ew + d).clamp(170.0, 460.0);
-            }
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(side));
             child.set_clip_rect(side.intersect(ui.clip_rect()));
             self.explorer(&mut child, t, &files);
@@ -1187,6 +1174,18 @@ impl App {
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(main));
         child.set_clip_rect(main.intersect(ui.clip_rect()));
         self.editor_main(&mut child, t);
+        // After the explorer and the code, so its line shows whole (as the
+        // Problems panel's does) and it takes the pointer over them.
+        if self.editor.sidebar {
+            let edge = Rect::from_min_max(
+                pos2(main.left() - 3.0, work.top()),
+                pos2(main.left() + 3.0, work.bottom()),
+            );
+            let d = crate::widgets::drag_handle(ui, t, edge, "explorer-resize", true);
+            if d != 0.0 {
+                self.editor.explorer_w = (ew + d).clamp(170.0, 460.0);
+            }
+        }
         self.status_bar(ui, t, status);
     }
 
@@ -2234,7 +2233,7 @@ impl App {
                         .margin(egui::Margin {
                             left: 4,
                             right: 4,
-                            top: 20,
+                            top: 28,
                             bottom: 8,
                         })
                 }
