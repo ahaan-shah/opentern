@@ -272,8 +272,8 @@ impl Emoji {
                 let rows = &mut Arc::make_mut(&mut t.galley).rows;
                 let mesh = &mut Arc::make_mut(&mut rows[r].row).visuals.mesh;
                 for q in quads {
-                    for k in q..q + 4 {
-                        mesh.vertices[k].pos = ink.center();
+                    for v in &mut mesh.vertices[q..q + 4] {
+                        v.pos = ink.center();
                     }
                 }
                 let half = Vec2::splat(px / ppp / 2.0);
@@ -370,10 +370,7 @@ mod tests {
                 })
                 .collect();
             assert_eq!(pictures.len(), want, "{text}");
-            let sent = format!(
-                "{:?}",
-                out.textures_delta.set.iter().map(|(id, _)| *id).collect::<Vec<_>>()
-            );
+            let sent = format!("{:?}", out.textures_delta.set.keys().copied().collect::<Vec<_>>());
             for p in pictures {
                 assert!(sent.contains(&format!("{p:?}")), "{text}: its picture comes with it");
             }
