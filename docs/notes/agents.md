@@ -651,11 +651,16 @@ inside the agent's desktop app (`Places::desktop`):
   Linux `/usr/lib/chatgpt/resources/codex`, Windows
   `%LOCALAPPDATA%\OpenAI\Codex\bin\<hash>\codex.exe` (the Store package's own
   copy refuses outside programs: "Access denied").
-- **Claude** (paths from anthropics/claude-code issues): its app downloads
-  Claude Code into `<its data folder>/claude-code/<version>/`, probably when
-  the Code tab first opens. On Windows the data folder moved to
-  `%LOCALAPPDATA%\Claude-Data\claude_*` in app 3.1623. Versions go away on
-  update, so `claude_dispatch` looks again when the path is gone.
+- **Claude's desktop app is left alone** (the maintainer, 17 Dec 2026). It
+  keeps a Claude Code of its own, but Anthropic's terms
+  (code.claude.com/docs/en/legal-and-compliance) want Claude Code "installed
+  and run as published by Anthropic" and don't say whether another app may
+  run that copy. Claude users install the CLI. Don't add it unless Anthropic
+  says it's fine.
+- Codex's and OpenCode's copies sit in a folder per version that goes away on
+  update, so `claude_dispatch` looks again when the path is gone. Terms read
+  17 Dec 2026: none mention the copy in a desktop app; OpenCode is MIT, Codex
+  Apache 2.0 and its app-server terms are as above.
 - **Antigravity**'s app has no `agy` (google-antigravity/antigravity-cli#2368
   asks for it): the CLI must be installed.
 - A Windows `.cmd` shim is followed to the `.exe` it names (`shim_target`);

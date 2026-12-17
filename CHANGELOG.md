@@ -10,7 +10,7 @@
 
 ### Changed
 - Commenting the line the cursor is in keeps the cursor in its place instead of selecting the line.
-- **Agents are found however you installed them.** Having the OpenCode, ChatGPT (Codex) or Claude desktop app is enough: Opentern uses the command-line tool inside it. Installs from Bun, pnpm, Yarn, nvm, mise and others are found too, also when Opentern is opened from the Dock or a launcher. Antigravity still needs its CLI, as its app doesn't include one.
+- **Agents are found however you installed them.** Having the OpenCode or ChatGPT (Codex) desktop app is enough: Opentern uses the command-line tool inside it. Installs from Bun, pnpm, Yarn, nvm, mise and others are found too, also when Opentern is opened from the Dock or a launcher. Claude Code and Antigravity still need their CLI.
 
 ### Fixed
 - **OpenCode installed with npm on Windows** showed as not installed. On Linux, OpenCode's desktop app could be taken for its command-line tool.

@@ -1,8 +1,9 @@
 //! Where an agent's CLI can be besides the PATH: the folders of package
-//! managers, and inside the agent's own desktop app (OpenCode, Codex and
-//! Claude ship their CLI with it; Antigravity's app has no `agy`). Read from
-//! OpenCode's source (2.6.1) and from paths in Codex's and Claude Code's
-//! public issues; `docs/notes/agents.md` → "Finding the CLIs".
+//! managers, and inside the agent's own desktop app (OpenCode and Codex ship
+//! their CLI with it; Antigravity's app has no `agy`; Claude's copy is left
+//! alone, its terms being unclear). Read from OpenCode's source (2.6.1) and
+//! from paths in Codex's public issues; `docs/notes/agents.md` → "Finding
+//! the CLIs".
 
 use super::agent::Agent;
 use std::path::{Path, PathBuf};
@@ -105,8 +106,7 @@ impl Places {
         let found = match agent {
             Agent::OpenCode => self.opencode(),
             Agent::Codex => self.codex(),
-            Agent::Claude => self.claude(),
-            Agent::Antigravity => Vec::new(),
+            Agent::Claude | Agent::Antigravity => Vec::new(),
         };
         found.into_iter().find(|p| is_program(p))
     }
@@ -180,41 +180,6 @@ impl Places {
             }
             Os::Linux => vec![self.root.join("usr/lib/chatgpt/resources/codex")],
         }
-    }
-
-    /// Claude's app downloads Claude Code into its data folder the first
-    /// time its Code tab opens, a folder per version.
-    fn claude(&self) -> Vec<PathBuf> {
-        let roots = match self.os {
-            Os::Mac => vec![self.home.join("Library/Application Support/Claude")],
-            Os::Linux => vec![self.home.join(".config/Claude")],
-            Os::Windows => {
-                let package = |d: &PathBuf| name(d).to_lowercase().starts_with("claude_");
-                let mut v: Vec<PathBuf> = folders(&self.local.join("Claude-Data"))
-                    .into_iter()
-                    .filter(package)
-                    .collect();
-                v.extend(
-                    folders(&self.local.join("Packages"))
-                        .into_iter()
-                        .filter(package)
-                        .map(|d| d.join("LocalCache/Roaming/Claude")),
-                );
-                v.push(self.roaming.join("Claude"));
-                v
-            }
-        };
-        let mut found = Vec::new();
-        for version in roots.iter().flat_map(|r| newest(&r.join("claude-code"))) {
-            if self.os == Os::Windows {
-                found.push(version.join("claude.exe"));
-                found.extend(by_time(&version).into_iter().map(|d| d.join("claude.exe")));
-            } else {
-                found.push(version.join("claude.app/Contents/MacOS/claude"));
-                found.push(version.join("claude"));
-            }
-        }
-        found
     }
 }
 
@@ -362,11 +327,6 @@ mod tests {
                 "Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
             ),
             (
-                Os::Mac,
-                Agent::Claude,
-                "me/Library/Application Support/Claude/claude-code/2.1.351/claude.app/Contents/MacOS/claude",
-            ),
-            (
                 Os::Windows,
                 Agent::OpenCode,
                 "me/AppData/Local/Programs/ai.opencode.desktop/opencode-cli.exe",
@@ -381,21 +341,6 @@ mod tests {
                 Agent::Codex,
                 "me/AppData/Local/OpenAI/Codex/bin/994e8469124a0d31/codex.exe",
             ),
-            (
-                Os::Windows,
-                Agent::Claude,
-                "me/AppData/Local/Claude-Data/claude_abc/claude-code/2.1.351/0f3a/claude.exe",
-            ),
-            (
-                Os::Windows,
-                Agent::Claude,
-                "me/AppData/Local/Packages/Claude_abc/LocalCache/Roaming/Claude/claude-code/2.1.9/claude.exe",
-            ),
-            (
-                Os::Windows,
-                Agent::Claude,
-                "me/AppData/Roaming/Claude/claude-code/2.1.9/claude.exe",
-            ),
             (Os::Linux, Agent::OpenCode, "usr/share/opencode/opencode-cli"),
             (
                 Os::Linux,
@@ -403,7 +348,6 @@ mod tests {
                 "me/.local/share/rune-opencode.stable/cli/2.6.1-x64-ab12/opencode-cli",
             ),
             (Os::Linux, Agent::Codex, "usr/lib/chatgpt/resources/codex"),
-            (Os::Linux, Agent::Claude, "me/.config/Claude/claude-code/2.1.351/claude"),
         ];
         for (i, (os, agent, path)) in cases.into_iter().enumerate() {
             let p = places(&format!("app{i}"), os);
@@ -418,18 +362,18 @@ mod tests {
     }
 
     #[test]
-    fn the_newest_version_wins_and_unfinished_copies_dont() {
-        let p = places("newest", Os::Linux);
-        let at = |v: &str| p.home.join(".config/Claude/claude-code").join(v).join("claude");
-        for v in ["2.1.99", "2.1.351", "2.1.100"] {
-            file(&at(v), BIG);
-        }
-        assert_eq!(p.desktop(Agent::Claude), Some(at("2.1.351")));
-        let _ = std::fs::remove_dir_all(&p.root);
-
+    fn unfinished_copies_dont_count() {
         let p = places("staging", Os::Windows);
         file(&p.local.join("OpenAI/Codex/bin/.staging-ab/codex.exe"), BIG);
         assert_eq!(p.desktop(Agent::Codex), None);
+        let _ = std::fs::remove_dir_all(&p.root);
+    }
+
+    #[test]
+    fn claudes_app_is_left_alone() {
+        let p = places("claude", Os::Linux);
+        file(&p.home.join(".config/Claude/claude-code/2.1.351/claude"), BIG);
+        assert_eq!(p.desktop(Agent::Claude), None);
         let _ = std::fs::remove_dir_all(&p.root);
     }
 
