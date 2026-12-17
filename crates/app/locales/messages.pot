@@ -8149,6 +8149,15 @@ msgstr ""
 msgid "Workspaces work like a browser's tabs: each has its own layout, with its own drawings. A new one starts blank, and autosave can be turned off in the layout menu."
 msgstr ""
 
+msgid "Write your indicator here"
+msgstr ""
+
+msgid "Write your library here"
+msgstr ""
+
+msgid "Write your strategy here"
+msgstr ""
+
 #, message
 msgid "Wrote {0}"
 msgstr ""

@@ -8149,6 +8149,15 @@ msgstr "ワークスペース"
 msgid "Workspaces work like a browser's tabs: each has its own layout, with its own drawings. A new one starts blank, and autosave can be turned off in the layout menu."
 msgstr "ワークスペースはブラウザのタブのように使えます。それぞれに専用のレイアウトと描画があり、新しいワークスペースは空の状態から始まります。自動保存はレイアウトメニューでオフにできます。"
 
+msgid "Write your indicator here"
+msgstr "ここにインジケーターを書いてください"
+
+msgid "Write your library here"
+msgstr "ここにライブラリを書いてください"
+
+msgid "Write your strategy here"
+msgstr "ここにストラテジーを書いてください"
+
 #, message
 msgid "Wrote {0}"
 msgstr "{0}を書き込みました"

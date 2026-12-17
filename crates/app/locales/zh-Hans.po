@@ -8149,6 +8149,15 @@ msgstr "工作区"
 msgid "Workspaces work like a browser's tabs: each has its own layout, with its own drawings. A new one starts blank, and autosave can be turned off in the layout menu."
 msgstr "工作区就像浏览器的标签页：每个都有自己的布局和绘图。新工作区从空白开始，自动保存可在布局菜单中关闭。"
 
+msgid "Write your indicator here"
+msgstr "在此编写你的指标"
+
+msgid "Write your library here"
+msgstr "在此编写你的库"
+
+msgid "Write your strategy here"
+msgstr "在此编写你的策略"
+
 #, message
 msgid "Wrote {0}"
 msgstr "已写入 {0}"

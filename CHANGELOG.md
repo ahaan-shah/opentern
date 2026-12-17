@@ -15,13 +15,13 @@
 - **The agent reads the news** for any symbol, so you can ask why something is moving.
 - **The agent opens the side panels and flags symbols** in your watchlists.
 - **Your own Pine libraries, by version.** A script that imports a library Opentern doesn't have shows "Add this library" under its error: it makes the file where that import looks (`libraries/<Author>/<Name>-<version>.pine` in your scripts folder) and opens it for you to paste the library's code. Several versions of a library can sit side by side, and a script asking for one you don't have runs with the nearest one, saying which in its log. Libraries anywhere else in the scripts folder still work by their name.
-- **New script asks what you're making.** The Script Editor's new-file menu has Indicator, Strategy and Library; Indicator and Strategy then ask for the language, and each starts from a template of that kind.
+- **New script asks what you're making.** The Script Editor's new-file menu has Indicator, Strategy and Library; Indicator and Strategy then ask for the language. The new script starts empty, with "Write your indicator here" (or strategy, or library) in grey until you type.
 
 ### Changed
 - **The agent's cursor and what it does happen together.** A tab, symbol, interval or panel changes as the cursor clicks it, not before.
-- **The Script Editor's Problems, Output and Debug panel can be resized** by dragging its top edge.
+- **The Script Editor's Problems, Output and Debug panel can be resized** by dragging its top edge (its handle shows on hover, like the side panels').
 - The Script Editor's file search says "Search".
-- **The Script Editor's explorer lights one row:** the one you last picked, or the open script. Its ⋯ menu is now just a button to hide the sidebar (the scripts folder still opens from the editor's ⋯), New script and New folder have softer, rounded icons, as does the play button, and the code starts a little lower under its path.
+- **The Script Editor's explorer lights one row:** the one you last picked, or the open script. Its ⋯ menu is now just a button to hide the sidebar (the scripts folder still opens from the editor's ⋯), New script and New folder have simpler icons, the play button is softer, and the code starts a little lower under its path.
 - **The side panel lines up with a maximized bottom panel.**
 - **The trading sessions beside the clock look like the rest of the bottom bar:** plain text with a flag, instead of green pills.
 - **It clicks only what it changes.** Running the Strategy Lab no longer ticks inputs that were already on, and adding an indicator, an alert or a replay no longer clicks their buttons in the top bar.

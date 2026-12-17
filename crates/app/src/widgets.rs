@@ -210,10 +210,20 @@ pub fn hdivider(ui: &mut Ui, t: &Theme, width: f32) {
 /// drag delta along its axis this frame (0 when idle) and paints a faint
 /// accent line while hovered or dragged.
 pub fn drag_handle(ui: &mut Ui, t: &Theme, rect: Rect, id: &str, vertical: bool) -> f32 {
+    handle(ui, t, rect, id, vertical, !vertical)
+}
+
+/// A `drag_handle` that shows only on hover, as the side handles do: for
+/// an edge inside a card (the Script Editor's Problems panel).
+pub fn quiet_handle(ui: &mut Ui, t: &Theme, rect: Rect, id: &str, vertical: bool) -> f32 {
+    handle(ui, t, rect, id, vertical, false)
+}
+
+fn handle(ui: &mut Ui, t: &Theme, rect: Rect, id: &str, vertical: bool, resting: bool) -> f32 {
     let resp = ui.interact(rect, ui.id().with(id), Sense::drag());
     let lit = motion::toggle(ui.ctx(), resp.id, resp.hovered() || resp.dragged(), motion::MICRO);
-    // Always a faint grip in the middle, so it's clear where to drag; on
-    // hover the grip takes the accent and a thin line marks the edge.
+    // A faint grip in the middle (`resting`), so it's clear where to drag;
+    // on hover the grip takes the accent and a thin line marks the edge.
     let c = rect.center();
     let grip = if vertical {
         Rect::from_center_size(c, egui::vec2(5.0, 44.0))
@@ -231,10 +241,10 @@ pub fn drag_handle(ui: &mut Ui, t: &Theme, rect: Rect, id: &str, vertical: bool)
     }
     // Side handles sit in the gap between cards, where a resting grip reads
     // as a scrollbar: they show on hover only.
-    let rest = if vertical {
-        Color32::TRANSPARENT
-    } else {
+    let rest = if resting {
         t.text3.gamma_multiply(0.55)
+    } else {
+        Color32::TRANSPARENT
     };
     p.rect_filled(grip, CornerRadius::same(3), motion::lerp_color(rest, t.accent, lit));
     let resp = resp.on_hover_cursor(if vertical {

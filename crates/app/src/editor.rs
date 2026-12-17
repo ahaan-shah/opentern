@@ -28,6 +28,9 @@ pub struct Doc {
     pub readonly: bool,
     /// A line to move the cursor to on the next frame (0-based).
     pub(crate) jump: Option<usize>,
+    /// What it was made as from the New script menu, for its watermark
+    /// while empty.
+    pub(crate) kind: Option<NewKind>,
 }
 
 impl Doc {
@@ -139,6 +142,8 @@ impl Editor {
     }
 }
 
+// Sample scripts in each language, for the tests.
+#[cfg(test)]
 pub const PYTHON_TEMPLATE: &str = r##"from opentern import *
 
 indicator("My indicator", overlay=True)
@@ -150,6 +155,7 @@ def compute(bars):
     plot(basis, "Basis", color="#2962FF", linewidth=2)
 "##;
 
+#[cfg(test)]
 pub const PINE_TEMPLATE: &str = r##"//@version=6
 indicator("My script", overlay=true)
 length = input.int(20, "Length")
@@ -158,6 +164,7 @@ basis = ta.sma(src, length)
 plot(basis, "Basis", color=color.blue, linewidth=2)
 "##;
 
+#[cfg(test)]
 pub const LUAU_TEMPLATE: &str = r##"indicator("My script", { overlay = true })
 local length = input.int("Length", 20, { min = 1 })
 local src = input.source("Source", "close")
@@ -169,6 +176,7 @@ function on_bar(bar)
 end
 "##;
 
+#[cfg(test)]
 pub const JS_TEMPLATE: &str = r##"indicator("My script", { overlay: true });
 const length = input.int("Length", 20, { min: 1 });
 const src = input.source("Source", "close");
@@ -180,6 +188,7 @@ function onBar(bar) {
 }
 "##;
 
+#[cfg(test)]
 pub const TS_TEMPLATE: &str = r##"indicator("My script", { overlay: true });
 const length: number = input.int("Length", 20, { min: 1 });
 const src: string = input.source("Source", "close");
@@ -188,87 +197,6 @@ const src: string = input.source("Source", "close");
 function onBar(bar: Record<string, number>): void {
   const basis: number = ta.sma(bar[src], length);
   plot(basis, "Basis", { color: "#2962FF", linewidth: 2 });
-}
-"##;
-
-pub const PINE_STRATEGY: &str = r##"//@version=6
-strategy("My strategy", overlay=true)
-fastLength = input.int(9, "Fast")
-slowLength = input.int(21, "Slow")
-fast = ta.sma(close, fastLength)
-slow = ta.sma(close, slowLength)
-if ta.crossover(fast, slow)
-    strategy.entry("Long", strategy.long)
-if ta.crossunder(fast, slow)
-    strategy.close("Long")
-plot(fast, "Fast", color=color.blue)
-plot(slow, "Slow", color=color.orange)
-"##;
-
-pub const PINE_LIBRARY: &str = r##"//@version=6
-library("MyLibrary")
-
-export double(float x) =>
-    x * 2
-"##;
-
-pub const PYTHON_STRATEGY: &str = r##"from opentern import *
-
-strategy("My strategy", overlay=True)
-fast_length = input.int(9, "Fast")
-slow_length = input.int(21, "Slow")
-
-def compute(bars):
-    fast = ta.sma(bars["close"], fast_length)
-    slow = ta.sma(bars["close"], slow_length)
-    strategy.entry("Long", strategy.long, when=ta.crossover(fast, slow))
-    strategy.close("Long", when=ta.crossunder(fast, slow))
-    plot(fast, "Fast", color="#2962FF")
-    plot(slow, "Slow", color="#FF6D00")
-"##;
-
-pub const LUAU_STRATEGY: &str = r##"strategy("My strategy", { overlay = true })
-local fastLength = input.int("Fast", 9, { min = 1 })
-local slowLength = input.int("Slow", 21, { min = 1 })
-
--- Runs on every bar. Keep values that carry over to the next bar in `state`.
-function on_bar(bar)
-  local fast = ta.sma(bar.close, fastLength)
-  local slow = ta.sma(bar.close, slowLength)
-  if ta.crossover(fast, slow) then strategy.entry("Long", strategy.long) end
-  if ta.crossunder(fast, slow) then strategy.close("Long") end
-  plot(fast, "Fast", { color = color.blue })
-  plot(slow, "Slow", { color = color.orange })
-end
-"##;
-
-pub const JS_STRATEGY: &str = r##"strategy("My strategy", { overlay: true });
-const fastLength = input.int("Fast", 9, { min: 1 });
-const slowLength = input.int("Slow", 21, { min: 1 });
-
-// Runs on every bar. Keep values that carry over to the next bar in `state`.
-function onBar(bar) {
-  const fast = ta.sma(bar.close, fastLength);
-  const slow = ta.sma(bar.close, slowLength);
-  if (ta.crossover(fast, slow)) strategy.entry("Long", strategy.long);
-  if (ta.crossunder(fast, slow)) strategy.close("Long");
-  plot(fast, "Fast", { color: color.blue });
-  plot(slow, "Slow", { color: color.orange });
-}
-"##;
-
-pub const TS_STRATEGY: &str = r##"strategy("My strategy", { overlay: true });
-const fastLength: number = input.int("Fast", 9, { min: 1 });
-const slowLength: number = input.int("Slow", 21, { min: 1 });
-
-// Runs on every bar. Keep values that carry over to the next bar in `state`.
-function onBar(bar: Record<string, number>): void {
-  const fast: number = ta.sma(bar.close, fastLength);
-  const slow: number = ta.sma(bar.close, slowLength);
-  if (ta.crossover(fast, slow)) strategy.entry("Long", strategy.long);
-  if (ta.crossunder(fast, slow)) strategy.close("Long");
-  plot(fast, "Fast", { color: color.blue });
-  plot(slow, "Slow", { color: color.orange });
 }
 "##;
 
@@ -282,6 +210,15 @@ pub(crate) enum NewKind {
 }
 
 impl NewKind {
+    /// The watermark of an empty script made as this.
+    fn watermark(self) -> (&'static str, &'static str) {
+        match self {
+            NewKind::Indicator => (ph::CHART_LINE_UP, tr("Write your indicator here")),
+            NewKind::Strategy => (ph::STRATEGY, tr("Write your strategy here")),
+            NewKind::Library => (ph::BOOKS, tr("Write your library here")),
+        }
+    }
+
     fn code(self) -> char {
         match self {
             NewKind::Indicator => 'i',
@@ -300,23 +237,6 @@ impl NewKind {
 }
 
 const LANGS: [Lang; 5] = [Lang::Pine, Lang::Python, Lang::Luau, Lang::Js, Lang::Ts];
-
-/// A new script's code.
-pub(crate) fn template(lang: Lang, kind: NewKind) -> &'static str {
-    match (kind, lang) {
-        (NewKind::Library, _) => PINE_LIBRARY,
-        (NewKind::Indicator, Lang::Pine) => PINE_TEMPLATE,
-        (NewKind::Indicator, Lang::Python) => PYTHON_TEMPLATE,
-        (NewKind::Indicator, Lang::Luau) => LUAU_TEMPLATE,
-        (NewKind::Indicator, Lang::Js) => JS_TEMPLATE,
-        (NewKind::Indicator, Lang::Ts) => TS_TEMPLATE,
-        (NewKind::Strategy, Lang::Pine) => PINE_STRATEGY,
-        (NewKind::Strategy, Lang::Python) => PYTHON_STRATEGY,
-        (NewKind::Strategy, Lang::Luau) => LUAU_STRATEGY,
-        (NewKind::Strategy, Lang::Js) => JS_STRATEGY,
-        (NewKind::Strategy, Lang::Ts) => TS_STRATEGY,
-    }
-}
 
 /// The "New script" menu's rows: Indicator and Strategy open the
 /// languages; a library is Pine's. What was picked closes the menu.
@@ -828,6 +748,7 @@ impl App {
                 mtime: None,
                 readonly: true,
                 jump: None,
+                kind: None,
             });
             self.editor.active = self.editor.docs.len() - 1;
             return;
@@ -843,6 +764,7 @@ impl App {
             mtime: std::fs::metadata(&path).and_then(|m| m.modified()).ok(),
             readonly: false,
             jump: None,
+            kind: None,
         });
         self.editor.active = self.editor.docs.len() - 1;
         self.editor.status.clear();
@@ -866,6 +788,7 @@ impl App {
             mtime: None,
             readonly: true,
             jump: None,
+            kind: None,
         });
         self.editor.active = self.editor.docs.len() - 1;
     }
@@ -903,16 +826,19 @@ impl App {
         }
     }
 
-    /// A new indicator, strategy or library from its template, in the
-    /// folder last picked in the explorer; its name is ready to type.
+    /// A new, empty indicator, strategy or library (its watermark says
+    /// which) in the folder last picked in the explorer; its name is ready
+    /// to type.
     pub(crate) fn new_script(&mut self, lang: Lang, kind: NewKind) {
         let dir = self.editor.new_dir.clone();
         let _ = std::fs::create_dir_all(self.scripts_dir().join(&dir));
         let name = self.free_name(&dir, "Untitled", lang.ext());
-        let body = template(lang, kind);
-        match std::fs::write(self.scripts_dir().join(&name), body) {
+        match std::fs::write(self.scripts_dir().join(&name), "") {
             Ok(()) => {
                 self.open_in_editor(&name);
+                if let Some(d) = self.editor.docs.iter_mut().find(|d| d.key == name) {
+                    d.kind = Some(kind);
+                }
                 self.editor.renaming = Some((name.clone(), base_name(&name).to_string()));
             }
             Err(e) => self.editor.status = msg!("Couldn't save: {e}"),
@@ -1319,11 +1245,11 @@ impl App {
             self.editor.filtering = !find;
             self.editor.filter.clear();
         }
-        if new_button(&mut bar, t, true, tr("New folder")).clicked() {
+        if w::tool_button(&mut bar, t, ph::FOLDER_SIMPLE_PLUS, tr("New folder"), false, 26.0).clicked() {
             let dir = self.editor.new_dir.clone();
             self.new_folder(&dir);
         }
-        let add = new_button(&mut bar, t, false, tr("New script"));
+        let add = w::tool_button(&mut bar, t, ph::PLUS, tr("New script"), false, 26.0);
         let menu_id = Id::new("new-script-menu");
         if self.still_menu.as_deref() == Some("new-script") {
             self.still_menu = None;
@@ -1955,7 +1881,7 @@ impl App {
                 pos2(panel.left(), panel.top() - 3.0),
                 pos2(panel.right(), panel.top() + 3.0),
             );
-            let d = crate::widgets::drag_handle(ui, t, edge, "problems-resize", false);
+            let d = crate::widgets::quiet_handle(ui, t, edge, "problems-resize", false);
             if d != 0.0 {
                 self.editor.panel_h = (panel_h - d).clamp(PANEL_H, tallest);
             }
@@ -2187,11 +2113,17 @@ impl App {
         // meanwhile.
         let typing = self.typing_view(&key);
         let readonly = doc.readonly || typing.is_some();
-        // A library just added by "Add this library": where its code goes.
-        let hint = (doc.text.is_empty() && !readonly)
-            .then(|| opentern_pine::libs::versioned_path(&key))
-            .flatten()
-            .map(|path| egui::RichText::new(trf!("Paste the code of {path} here.")).color(c.dim));
+        // An empty script's watermark: what it was made as, or for a library
+        // just added by "Add this library", where its code goes.
+        let watermark = (doc.text.is_empty() && !readonly)
+            .then(|| match opentern_pine::libs::versioned_path(&key) {
+                Some(path) => Some((ph::BOOKS, trf!("Paste the code of {path} here."))),
+                None => doc.kind.map(|k| {
+                    let (icon, text) = k.watermark();
+                    (icon, text.to_string())
+                }),
+            })
+            .flatten();
         let err_line = self
             .scripts
             .iter()
@@ -2248,6 +2180,19 @@ impl App {
             ui.data_mut(|d| d.insert_temp(id.with("scroll-to"), line));
         }
 
+        // Drawn under the code, like the empty states elsewhere, but grey.
+        if let Some((icon, text)) = &watermark {
+            let at = text_rect.center() - vec2(0.0, 30.0);
+            let p = ui.painter();
+            p.text(at, Align2::CENTER_BOTTOM, *icon, theme::regular(34.0), t.text3);
+            p.text(
+                at + vec2(0.0, 6.0),
+                Align2::CENTER_TOP,
+                text,
+                theme::semibold(14.0),
+                c.dim,
+            );
+        }
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(text_rect));
         child.set_clip_rect(text_rect.intersect(ui.clip_rect()));
         let tt = *t;
@@ -2278,38 +2223,26 @@ impl App {
                 ui.add_space(gutter_w);
                 let width = (view.width() - gutter_w - 8.0).max(100.0);
                 let rows = ((view.height() - 12.0) / row_h).max(1.0) as usize;
-                fn edit(
-                    text: &mut dyn egui::TextBuffer,
-                    id: Id,
-                    width: f32,
-                    rows: usize,
-                    hint: Option<egui::RichText>,
-                ) -> egui::TextEdit<'_> {
-                    let e = egui::TextEdit::multiline(text);
-                    match hint {
-                        Some(h) => e.hint_text(h),
-                        None => e,
-                    }
-                    .id(id)
-                    .frame(egui::Frame::NONE)
-                    .code_editor()
-                    .lock_focus(true)
-                    .desired_width(width)
-                    .desired_rows(rows)
-                    .margin(egui::Margin {
-                        left: 4,
-                        right: 4,
-                        top: 14,
-                        bottom: 8,
-                    })
+                fn edit(text: &mut dyn egui::TextBuffer, id: Id, width: f32, rows: usize) -> egui::TextEdit<'_> {
+                    egui::TextEdit::multiline(text)
+                        .id(id)
+                        .frame(egui::Frame::NONE)
+                        .code_editor()
+                        .lock_focus(true)
+                        .desired_width(width)
+                        .desired_rows(rows)
+                        .margin(egui::Margin {
+                            left: 4,
+                            right: 4,
+                            top: 20,
+                            bottom: 8,
+                        })
                 }
                 let out = if readonly {
                     let mut ro: &str = doc.text.as_str();
-                    edit(&mut ro, id, width, rows, None).layouter(&mut layouter).show(ui)
+                    edit(&mut ro, id, width, rows).layouter(&mut layouter).show(ui)
                 } else {
-                    edit(&mut doc.text, id, width, rows, hint)
-                        .layouter(&mut layouter)
-                        .show(ui)
+                    edit(&mut doc.text, id, width, rows).layouter(&mut layouter).show(ui)
                 };
                 // Selecting past the top or bottom (or the sides) scrolls.
                 let code = Rect::from_min_max(pos2(view.left() + gutter_w, view.top()), view.max);
@@ -3075,46 +3008,6 @@ fn chevron(p: &egui::Painter, c: egui::Pos2, open: f32, color: Color32) {
     );
 }
 
-/// The explorer's New script / New folder button: a rounded page or
-/// folder, drawn to the toolbar glyphs' weight, its plus turning a quarter
-/// on hover.
-fn new_button(ui: &mut Ui, t: &Theme, folder: bool, tip: &str) -> egui::Response {
-    let resp = crate::widgets::tool_button(ui, t, "", tip, false, 26.0);
-    if !ui.is_rect_visible(resp.rect) {
-        return resp;
-    }
-    let hover = motion::toggle(ui.ctx(), resp.id, resp.hovered(), motion::MICRO);
-    let color = motion::lerp_color(t.text2, t.text, hover);
-    let stroke = Stroke::new(1.25, color);
-    let p = ui.painter();
-    let c = resp.rect.center();
-    let plus_at = if folder {
-        // The body, with a tab on its top left; every corner rounded.
-        let (l, r, top, b) = (c.x - 7.0, c.x + 7.0, c.y - 5.5, c.y + 5.5);
-        let tab = top + 2.5;
-        let corners = [
-            (pos2(l, top), 1.6),
-            (pos2(l + 5.0, top), 1.0),
-            (pos2(l + 7.0, tab), 1.0),
-            (pos2(r, tab), 2.2),
-            (pos2(r, b), 2.2),
-            (pos2(l, b), 2.2),
-        ];
-        p.add(egui::Shape::closed_line(rounded(&corners), stroke));
-        pos2(c.x, (tab + b) / 2.0)
-    } else {
-        let page = Rect::from_center_size(c, vec2(10.5, 13.5));
-        p.rect_stroke(page, CornerRadius::same(3), stroke, egui::StrokeKind::Middle);
-        c
-    };
-    let turn = hover * std::f32::consts::FRAC_PI_2;
-    let arm = vec2(turn.cos(), turn.sin()) * 2.6;
-    let across = vec2(-arm.y, arm.x);
-    p.line_segment([plus_at - arm, plus_at + arm], stroke);
-    p.line_segment([plus_at - across, plus_at + across], stroke);
-    resp
-}
-
 /// A closed outline through `corners` (point, radius), each corner
 /// rounded with a short curve.
 fn rounded(corners: &[(egui::Pos2, f32)]) -> Vec<egui::Pos2> {
@@ -3547,49 +3440,22 @@ mod tests {
         assert!(!root.join("empty").exists());
     }
 
-    /// Every new script from the "New script" menu compiles as what was
-    /// picked (Python's run in its worker; see `python_templates.py` in
-    /// the pending checks).
+    /// A new script starts empty, its watermark saying what it was made as,
+    /// in the language picked.
     #[test]
-    fn every_template_is_what_was_picked() {
-        let sym = opentern_core::starter_watchlist().remove(0);
-        for lang in LANGS {
-            for kind in [NewKind::Indicator, NewKind::Strategy, NewKind::Library] {
-                if kind == NewKind::Library && lang != Lang::Pine {
-                    continue;
-                }
-                let src = template(lang, kind);
-                let file = format!("t{}", lang.ext());
-                let strategy = match lang {
-                    Lang::Python => {
-                        let declared = if kind == NewKind::Strategy {
-                            "\nstrategy("
-                        } else {
-                            "\nindicator("
-                        };
-                        assert!(src.contains(declared), "{lang:?} {kind:?}");
-                        continue;
-                    }
-                    Lang::Pine => {
-                        let s = opentern_pine::compile(src, &file, crate::pine_host::env_of(&sym))
-                            .unwrap_or_else(|e| panic!("{kind:?}: {e}"));
-                        if kind == NewKind::Library {
-                            assert_eq!(s.kind(), opentern_pine::Kind::Library);
-                            continue;
-                        }
-                        s.kind() == opentern_pine::Kind::Strategy
-                    }
-                    _ => opentern_script::inproc::compile(
-                        crate::pine_host::inproc_lang(lang),
-                        src,
-                        &file,
-                        crate::pine_host::syminfo_of(&sym),
-                    )
-                    .unwrap_or_else(|e| panic!("{lang:?} {kind:?}: {e}"))
-                    .is_strategy(),
-                };
-                assert_eq!(strategy, kind == NewKind::Strategy, "{lang:?} {kind:?}");
-            }
+    fn new_scripts_start_empty() {
+        let mut d = crate::drive::Driver::new("editor-new-empty");
+        for (lang, kind) in [
+            (Lang::Pine, NewKind::Indicator),
+            (Lang::Luau, NewKind::Strategy),
+            (Lang::Pine, NewKind::Library),
+        ] {
+            d.app.new_script(lang, kind);
+            let doc = d.app.editor.doc().expect("it opens");
+            assert!(doc.key.ends_with(lang.ext()), "{}", doc.key);
+            assert_eq!((doc.text.as_str(), doc.kind), ("", Some(kind)));
+            let on_disk = std::fs::read_to_string(d.app.scripts_dir().join(&doc.key)).unwrap();
+            assert_eq!(on_disk, "");
         }
     }
 

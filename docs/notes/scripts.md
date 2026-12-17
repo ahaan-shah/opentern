@@ -188,7 +188,8 @@ keep their original pane.
   titled with the name, the same name by another author (a note). A missing one's error
   names its file; `libs::missing_library` reads that error back, and the editor's
   Problems shows "Add this library" (`App::add_library`: an empty file there, opened,
-  with a "Paste the code of … here." hint).
+  with a "Paste the code of … here." watermark). New scripts start empty; `Doc::kind`
+  (from the New script menu) picks their watermark.
 - **Bundled libraries** (`crates/pine/libs/<publisher>/<name>-<version>.pine`, listed
   in `src/libs.rs`; widened Dec 2026, issue #132): 15 official ones from TradingView and
   PineCoders with the older versions scripts still import, as published (MPL-2.0; the

@@ -8149,6 +8149,15 @@ msgstr "Arbeitsbereiche"
 msgid "Workspaces work like a browser's tabs: each has its own layout, with its own drawings. A new one starts blank, and autosave can be turned off in the layout menu."
 msgstr "Arbeitsbereiche funktionieren wie Browser-Tabs: Jeder hat sein eigenes Layout mit eigenen Zeichnungen. Ein neuer beginnt leer, und das automatische Speichern lässt sich im Layout-Menü abschalten."
 
+msgid "Write your indicator here"
+msgstr "Schreib hier deinen Indikator"
+
+msgid "Write your library here"
+msgstr "Schreib hier deine Bibliothek"
+
+msgid "Write your strategy here"
+msgstr "Schreib hier deine Strategie"
+
 #, message
 msgid "Wrote {0}"
 msgstr "{0} geschrieben"
