@@ -352,6 +352,9 @@ msgstr "添加分组"
 msgid "Add symbol"
 msgstr "添加品种"
 
+msgid "Add this library"
+msgstr "添加此库"
+
 msgid "Add to a watchlist section"
 msgstr "添加到自选分组"
 
@@ -2673,9 +2676,6 @@ msgstr "填充"
 msgid "Fills orders on past bars along the smaller bars inside them, as TradingView's bar magnifier does"
 msgstr "在历史K线上按照其内部更小的K线成交订单，与 TradingView 的 K线放大器相同"
 
-msgid "Filter"
-msgstr "筛选"
-
 msgid "Filters in symbol search"
 msgstr "品种搜索中的筛选"
 
@@ -2977,8 +2977,8 @@ msgstr "隐藏指标图例"
 msgid "Hide the drawing toolbar"
 msgstr "隐藏绘图工具栏"
 
-msgid "Hide the sidebar"
-msgstr "隐藏侧栏"
+msgid "Hide the sidebar ({0})"
+msgstr "隐藏侧栏 ({0})"
 
 msgid "Hide toolbar"
 msgstr "隐藏工具栏"
@@ -3524,6 +3524,9 @@ msgstr "价位格式"
 
 msgid "Leverage"
 msgstr "杠杆"
+
+msgid "Library"
+msgstr "库"
 
 msgid "Like 15, 4h, D, W or 3M"
 msgstr "如 15、4h、D、W 或 3M"
@@ -5076,6 +5079,9 @@ msgstr "粘贴图片"
 
 msgid "Paste it anywhere."
 msgstr "可粘贴到任何地方。"
+
+msgid "Paste the code of {path} here."
+msgstr "在此粘贴 {path} 的代码。"
 
 msgid "Paste the email password (an app password)."
 msgstr "请粘贴邮箱密码（应用专用密码）。"

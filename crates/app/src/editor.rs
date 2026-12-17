@@ -72,6 +72,8 @@ pub struct Editor {
     /// Problems / Output under the code: open, and which (0, 1).
     pub(crate) panel_open: bool,
     pub(crate) panel_tab: u8,
+    /// Its height while open (dragged by its top edge).
+    panel_h: f32,
     /// Scroll the code here next frame (a minimap click).
     minimap_to: Option<f32>,
     /// The last error shown, so a new one opens Problems once.
@@ -88,6 +90,9 @@ pub struct Editor {
     cursor: Option<String>,
     /// A script copied (false) or cut (true) for pasting into a folder.
     clip: Option<(String, bool)>,
+    /// The open script the explorer last saw: switching tabs moves its
+    /// lit row to the new one.
+    seen_active: Option<String>,
     /// Completions open under the cursor, for this file (its key).
     pub(crate) complete: Option<(String, crate::complete::Popup)>,
     /// The Pine debugger (the Debug tab).
@@ -113,6 +118,7 @@ impl Default for Editor {
             outline_open: true,
             panel_open: false,
             panel_tab: 0,
+            panel_h: PANEL_H,
             minimap_to: None,
             seen_error: None,
             open_dirs: Default::default(),
@@ -120,6 +126,7 @@ impl Default for Editor {
             started: false,
             cursor: None,
             clip: None,
+            seen_active: None,
             complete: None,
             debug: Default::default(),
         }
@@ -183,6 +190,165 @@ function onBar(bar: Record<string, number>): void {
   plot(basis, "Basis", { color: "#2962FF", linewidth: 2 });
 }
 "##;
+
+pub const PINE_STRATEGY: &str = r##"//@version=6
+strategy("My strategy", overlay=true)
+fastLength = input.int(9, "Fast")
+slowLength = input.int(21, "Slow")
+fast = ta.sma(close, fastLength)
+slow = ta.sma(close, slowLength)
+if ta.crossover(fast, slow)
+    strategy.entry("Long", strategy.long)
+if ta.crossunder(fast, slow)
+    strategy.close("Long")
+plot(fast, "Fast", color=color.blue)
+plot(slow, "Slow", color=color.orange)
+"##;
+
+pub const PINE_LIBRARY: &str = r##"//@version=6
+library("MyLibrary")
+
+export double(float x) =>
+    x * 2
+"##;
+
+pub const PYTHON_STRATEGY: &str = r##"from opentern import *
+
+strategy("My strategy", overlay=True)
+fast_length = input.int(9, "Fast")
+slow_length = input.int(21, "Slow")
+
+def compute(bars):
+    fast = ta.sma(bars["close"], fast_length)
+    slow = ta.sma(bars["close"], slow_length)
+    strategy.entry("Long", strategy.long, when=ta.crossover(fast, slow))
+    strategy.close("Long", when=ta.crossunder(fast, slow))
+    plot(fast, "Fast", color="#2962FF")
+    plot(slow, "Slow", color="#FF6D00")
+"##;
+
+pub const LUAU_STRATEGY: &str = r##"strategy("My strategy", { overlay = true })
+local fastLength = input.int("Fast", 9, { min = 1 })
+local slowLength = input.int("Slow", 21, { min = 1 })
+
+-- Runs on every bar. Keep values that carry over to the next bar in `state`.
+function on_bar(bar)
+  local fast = ta.sma(bar.close, fastLength)
+  local slow = ta.sma(bar.close, slowLength)
+  if ta.crossover(fast, slow) then strategy.entry("Long", strategy.long) end
+  if ta.crossunder(fast, slow) then strategy.close("Long") end
+  plot(fast, "Fast", { color = color.blue })
+  plot(slow, "Slow", { color = color.orange })
+end
+"##;
+
+pub const JS_STRATEGY: &str = r##"strategy("My strategy", { overlay: true });
+const fastLength = input.int("Fast", 9, { min: 1 });
+const slowLength = input.int("Slow", 21, { min: 1 });
+
+// Runs on every bar. Keep values that carry over to the next bar in `state`.
+function onBar(bar) {
+  const fast = ta.sma(bar.close, fastLength);
+  const slow = ta.sma(bar.close, slowLength);
+  if (ta.crossover(fast, slow)) strategy.entry("Long", strategy.long);
+  if (ta.crossunder(fast, slow)) strategy.close("Long");
+  plot(fast, "Fast", { color: color.blue });
+  plot(slow, "Slow", { color: color.orange });
+}
+"##;
+
+pub const TS_STRATEGY: &str = r##"strategy("My strategy", { overlay: true });
+const fastLength: number = input.int("Fast", 9, { min: 1 });
+const slowLength: number = input.int("Slow", 21, { min: 1 });
+
+// Runs on every bar. Keep values that carry over to the next bar in `state`.
+function onBar(bar: Record<string, number>): void {
+  const fast: number = ta.sma(bar.close, fastLength);
+  const slow: number = ta.sma(bar.close, slowLength);
+  if (ta.crossover(fast, slow)) strategy.entry("Long", strategy.long);
+  if (ta.crossunder(fast, slow)) strategy.close("Long");
+  plot(fast, "Fast", { color: color.blue });
+  plot(slow, "Slow", { color: color.orange });
+}
+"##;
+
+/// What a new script is: the "New script" menu's three kinds.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum NewKind {
+    Indicator,
+    Strategy,
+    /// Pine only.
+    Library,
+}
+
+impl NewKind {
+    fn code(self) -> char {
+        match self {
+            NewKind::Indicator => 'i',
+            NewKind::Strategy => 's',
+            NewKind::Library => 'l',
+        }
+    }
+
+    fn from_code(c: &str) -> NewKind {
+        match c {
+            "s" => NewKind::Strategy,
+            "l" => NewKind::Library,
+            _ => NewKind::Indicator,
+        }
+    }
+}
+
+const LANGS: [Lang; 5] = [Lang::Pine, Lang::Python, Lang::Luau, Lang::Js, Lang::Ts];
+
+/// A new script's code.
+pub(crate) fn template(lang: Lang, kind: NewKind) -> &'static str {
+    match (kind, lang) {
+        (NewKind::Library, _) => PINE_LIBRARY,
+        (NewKind::Indicator, Lang::Pine) => PINE_TEMPLATE,
+        (NewKind::Indicator, Lang::Python) => PYTHON_TEMPLATE,
+        (NewKind::Indicator, Lang::Luau) => LUAU_TEMPLATE,
+        (NewKind::Indicator, Lang::Js) => JS_TEMPLATE,
+        (NewKind::Indicator, Lang::Ts) => TS_TEMPLATE,
+        (NewKind::Strategy, Lang::Pine) => PINE_STRATEGY,
+        (NewKind::Strategy, Lang::Python) => PYTHON_STRATEGY,
+        (NewKind::Strategy, Lang::Luau) => LUAU_STRATEGY,
+        (NewKind::Strategy, Lang::Js) => JS_STRATEGY,
+        (NewKind::Strategy, Lang::Ts) => TS_STRATEGY,
+    }
+}
+
+/// The "New script" menu's rows: Indicator and Strategy open the
+/// languages; a library is Pine's. What was picked closes the menu.
+fn new_script_rows(ui: &mut Ui, t: &Theme) -> Option<(Lang, NewKind)> {
+    use crate::widgets as w;
+    let mut picked = None;
+    for (kind, icon, label) in [
+        (NewKind::Indicator, ph::CHART_LINE_UP, tr("Indicator")),
+        (NewKind::Strategy, ph::STRATEGY, tr("Strategy")),
+    ] {
+        let lang = w::submenu(ui, t, Some(icon), label, 210.0, |ui| {
+            let mut pick = None;
+            for lang in LANGS {
+                let (icon, _) = file_icon(lang);
+                if w::menu_item(ui, t, Some(icon), lang_name(lang), lang.ext(), false).clicked() {
+                    pick = Some(lang);
+                }
+            }
+            pick
+        });
+        if let Some(Some(lang)) = lang {
+            picked = Some((lang, kind));
+        }
+    }
+    if w::menu_item(ui, t, Some(ph::BOOKS), tr("Library"), Lang::Pine.ext(), false).clicked() {
+        picked = Some((Lang::Pine, NewKind::Library));
+    }
+    if picked.is_some() {
+        ui.close();
+    }
+    picked
+}
 
 const LUAU_KEYWORDS: &[&str] = &[
     "local", "function", "end", "if", "then", "else", "elseif", "for", "in", "do", "while", "repeat", "until",
@@ -737,19 +903,13 @@ impl App {
         }
     }
 
-    /// A new script from its language's template, in the folder last
-    /// picked in the explorer; its name is ready to type.
-    fn new_script(&mut self, lang: Lang) {
+    /// A new indicator, strategy or library from its template, in the
+    /// folder last picked in the explorer; its name is ready to type.
+    pub(crate) fn new_script(&mut self, lang: Lang, kind: NewKind) {
         let dir = self.editor.new_dir.clone();
         let _ = std::fs::create_dir_all(self.scripts_dir().join(&dir));
         let name = self.free_name(&dir, "Untitled", lang.ext());
-        let body = match lang {
-            Lang::Python => PYTHON_TEMPLATE,
-            Lang::Pine => PINE_TEMPLATE,
-            Lang::Luau => LUAU_TEMPLATE,
-            Lang::Js => JS_TEMPLATE,
-            Lang::Ts => TS_TEMPLATE,
-        };
+        let body = template(lang, kind);
         match std::fs::write(self.scripts_dir().join(&name), body) {
             Ok(()) => {
                 self.open_in_editor(&name);
@@ -1150,49 +1310,30 @@ impl App {
                 .layout(egui::Layout::right_to_left(egui::Align::Center)),
         );
         bar.spacing_mut().item_spacing.x = 0.0;
-        let more = w::tool_button(&mut bar, t, ph::DOTS_THREE, "", false, 26.0);
-        egui::Popup::menu(&more).show(|ui| {
-            ui.set_width(220.0);
-            ui.spacing_mut().item_spacing.y = 1.0;
-            if w::menu_item(ui, t, Some(ph::FOLDER_OPEN), tr("Open the scripts folder"), "", false).clicked() {
-                let dir = self.scripts_dir();
-                let _ = std::fs::create_dir_all(&dir);
-                crate::app::open_path(&dir);
-                ui.close();
-            }
-            if w::menu_item(
-                ui,
-                t,
-                Some(ph::SIDEBAR_SIMPLE),
-                tr("Hide the sidebar"),
-                shortcut!("B"),
-                false,
-            )
-            .clicked()
-            {
-                self.editor.sidebar = false;
-                ui.close();
-            }
-        });
+        let hide = trf!("Hide the sidebar ({})", shortcut!("B"));
+        if w::tool_button(&mut bar, t, ph::SIDEBAR_SIMPLE, &hide, false, 26.0).clicked() {
+            self.editor.sidebar = false;
+        }
         let find = self.editor.filtering;
         if w::tool_button(&mut bar, t, ph::MAGNIFYING_GLASS, "", find, 26.0).clicked() {
             self.editor.filtering = !find;
             self.editor.filter.clear();
         }
-        if w::tool_button(&mut bar, t, ph::FOLDER_PLUS, tr("New folder"), false, 26.0).clicked() {
+        if new_button(&mut bar, t, true, tr("New folder")).clicked() {
             let dir = self.editor.new_dir.clone();
             self.new_folder(&dir);
         }
-        let add = w::tool_button(&mut bar, t, ph::FILE_PLUS, tr("New script"), false, 26.0);
-        egui::Popup::menu(&add).show(|ui| {
-            ui.set_width(210.0);
+        let add = new_button(&mut bar, t, false, tr("New script"));
+        let menu_id = Id::new("new-script-menu");
+        if self.still_menu.as_deref() == Some("new-script") {
+            self.still_menu = None;
+            egui::Popup::open_id(ui.ctx(), menu_id);
+        }
+        egui::Popup::menu(&add).id(menu_id).show(|ui| {
+            ui.set_width(180.0);
             ui.spacing_mut().item_spacing.y = 1.0;
-            for lang in [Lang::Pine, Lang::Python, Lang::Luau, Lang::Js, Lang::Ts] {
-                let (icon, _) = file_icon(lang);
-                if w::menu_item(ui, t, Some(icon), lang_name(lang), lang.ext(), false).clicked() {
-                    self.new_script(lang);
-                    ui.close();
-                }
+            if let Some((lang, kind)) = new_script_rows(ui, t) {
+                self.new_script(lang, kind);
             }
         });
 
@@ -1200,7 +1341,7 @@ impl App {
         if self.editor.filtering {
             let r = Rect::from_min_size(pos2(full.left() + 10.0, y), vec2(full.width() - 20.0, 34.0));
             let mut f = ui.new_child(egui::UiBuilder::new().max_rect(r));
-            let resp = w::search_field(&mut f, t, &mut self.editor.filter, tr("Filter"), r.width());
+            let resp = w::search_field(&mut f, t, &mut self.editor.filter, tr("Search"), r.width());
             if !resp.has_focus() && self.editor.filter.is_empty() && f.input(|i| i.key_pressed(Key::Escape)) {
                 self.editor.filtering = false;
             }
@@ -1219,6 +1360,10 @@ impl App {
 
         let q = self.editor.filter.trim().to_lowercase();
         let active_key = self.editor.doc().map(|d| d.key.clone());
+        if active_key != self.editor.seen_active {
+            self.editor.seen_active = active_key.clone();
+            self.editor.cursor = None;
+        }
         let mut open = None;
         let mut action: Option<(u8, String)> = None;
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(files_rect));
@@ -1231,11 +1376,18 @@ impl App {
                 // The scripts folder as a tree; with a filter, matching
                 // scripts as a flat list of paths.
                 let dirs = self.script_dirs();
+                // One row is lit: the one last clicked or moved to with the
+                // keys, else the open script.
+                let lit = match &self.editor.cursor {
+                    Some(c) if files.contains(c) || dirs.contains(c) => Some(c.clone()),
+                    _ => active_key.clone(),
+                };
                 let root_open = self.editor.scripts_open || !q.is_empty();
                 let head = folder_row(ui, t, tr("Scripts"), root_open, files.len());
                 if head.clicked() {
                     self.editor.scripts_open = !self.editor.scripts_open;
                     self.editor.new_dir.clear();
+                    self.editor.cursor = None;
                 }
                 drop_target(ui, t, &head, "", &mut action);
                 head.context_menu(|ui| folder_menu(ui, t, "", &mut action));
@@ -1337,9 +1489,9 @@ impl App {
                                 count,
                             } => {
                                 order.push((path.clone(), true));
-                                let picked = self.editor.new_dir == path;
+                                let picked = lit.as_deref() == Some(path.as_str());
                                 let resp = dir_row(ui, t, base_name(&path), open, depth + 1, count, picked);
-                                keys.row_named(ui, t, path.clone(), pill(resp.rect), false, base_name(&path));
+                                keys.row_named(ui, t, path.clone(), pill(resp.rect), picked, base_name(&path));
                                 if resp.clicked() {
                                     action = Some((15, path.clone()));
                                     self.editor.cursor = Some(path.clone());
@@ -1353,7 +1505,7 @@ impl App {
                             Node::File { path: f, depth } => {
                                 let lang = Lang::of(&f).unwrap_or(Lang::Pine);
                                 let on_chart = self.scripts.iter().any(|r| r.file == f);
-                                let selected = active_key.as_deref() == Some(f.as_str());
+                                let selected = lit.as_deref() == Some(f.as_str());
                                 let dirty = self.editor.docs.iter().any(|d| d.key == f && d.dirty());
                                 // Filtered: the path, so same names in two folders read apart.
                                 let label = if q.is_empty() { base_name(&f) } else { f.as_str() };
@@ -1419,9 +1571,10 @@ impl App {
                 if open_list {
                     for (id, name) in list {
                         let key = format!("builtin:{id}");
-                        let selected = active_key.as_deref() == Some(key.as_str());
+                        let selected = lit.as_deref() == Some(key.as_str());
                         if file_row(ui, t, Lang::Pine, name, selected, false, false, 1, false).clicked() {
                             open = Some(key);
+                            self.editor.cursor = None;
                         }
                     }
                 }
@@ -1585,15 +1738,16 @@ impl App {
                     self.move_script(file, dir);
                 }
             }
-            Some((14, both)) => {
-                if let Some((dir, ext)) = both.split_once('\0')
+            Some((14, all)) => {
+                let mut parts = all.split('\0');
+                if let (Some(dir), Some(ext), Some(kind)) = (parts.next(), parts.next(), parts.next())
                     && let Some(lang) = Lang::of(&format!("x{ext}"))
                 {
                     self.editor.new_dir = dir.to_string();
                     if !dir.is_empty() {
                         self.editor.open_dirs.insert(dir.to_string());
                     }
-                    self.new_script(lang);
+                    self.new_script(lang, NewKind::from_code(kind));
                 }
             }
             Some((15, dir)) => {
@@ -1783,13 +1937,29 @@ impl App {
         self.breadcrumbs(ui, t, crumbs);
 
         // Problems / Output under the code.
-        let panel_h = if self.editor.panel_open { PANEL_H } else { 28.0 };
+        // Open, it's as tall as dragged, leaving the code a few lines.
+        let tallest = (full.bottom() - crumbs.bottom() - 90.0).max(PANEL_H);
+        let panel_h = if self.editor.panel_open {
+            self.editor.panel_h.clamp(PANEL_H, tallest)
+        } else {
+            28.0
+        };
         let panel = Rect::from_min_max(pos2(full.left(), full.bottom() - panel_h), full.max);
         let code = Rect::from_min_max(pos2(full.left(), crumbs.bottom()), pos2(full.right(), panel.top()));
         if code.height() > 30.0 {
             self.code_view(ui, t, code);
         }
         self.problems(ui, t, panel);
+        if self.editor.panel_open {
+            let edge = Rect::from_min_max(
+                pos2(panel.left(), panel.top() - 3.0),
+                pos2(panel.right(), panel.top() + 3.0),
+            );
+            let d = crate::widgets::drag_handle(ui, t, edge, "problems-resize", false);
+            if d != 0.0 {
+                self.editor.panel_h = (panel_h - d).clamp(PANEL_H, tallest);
+            }
+        }
     }
 
     fn breadcrumbs(&self, ui: &mut Ui, t: &Theme, r: Rect) {
@@ -1968,8 +2138,15 @@ impl App {
         let hov = motion::toggle(ui.ctx(), resp.id, resp.hovered(), motion::MICRO);
         ui.painter()
             .rect_filled(r, CornerRadius::same(7), motion::with_alpha(t.hover_wash(), hov));
+        // A play triangle with soft, rounded corners.
+        let c = r.center() + vec2(0.8, 0.0);
+        let tri = [
+            (pos2(c.x - 4.2, c.y - 5.6), 1.8),
+            (pos2(c.x + 5.0, c.y), 1.8),
+            (pos2(c.x - 4.2, c.y + 5.6), 1.8),
+        ];
         ui.painter()
-            .text(r.center(), Align2::CENTER_CENTER, ph::PLAY, theme::regular(16.0), t.pos);
+            .add(egui::Shape::closed_line(rounded(&tri), Stroke::new(1.5, t.pos)));
         if resp
             .on_hover_text(tip)
             .on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -2010,6 +2187,11 @@ impl App {
         // meanwhile.
         let typing = self.typing_view(&key);
         let readonly = doc.readonly || typing.is_some();
+        // A library just added by "Add this library": where its code goes.
+        let hint = (doc.text.is_empty() && !readonly)
+            .then(|| opentern_pine::libs::versioned_path(&key))
+            .flatten()
+            .map(|path| egui::RichText::new(trf!("Paste the code of {path} here.")).color(c.dim));
         let err_line = self
             .scripts
             .iter()
@@ -2096,21 +2278,38 @@ impl App {
                 ui.add_space(gutter_w);
                 let width = (view.width() - gutter_w - 8.0).max(100.0);
                 let rows = ((view.height() - 12.0) / row_h).max(1.0) as usize;
-                fn edit(text: &mut dyn egui::TextBuffer, id: Id, width: f32, rows: usize) -> egui::TextEdit<'_> {
-                    egui::TextEdit::multiline(text)
-                        .id(id)
-                        .frame(egui::Frame::NONE)
-                        .code_editor()
-                        .lock_focus(true)
-                        .desired_width(width)
-                        .desired_rows(rows)
-                        .margin(vec2(4.0, 8.0))
+                fn edit(
+                    text: &mut dyn egui::TextBuffer,
+                    id: Id,
+                    width: f32,
+                    rows: usize,
+                    hint: Option<egui::RichText>,
+                ) -> egui::TextEdit<'_> {
+                    let e = egui::TextEdit::multiline(text);
+                    match hint {
+                        Some(h) => e.hint_text(h),
+                        None => e,
+                    }
+                    .id(id)
+                    .frame(egui::Frame::NONE)
+                    .code_editor()
+                    .lock_focus(true)
+                    .desired_width(width)
+                    .desired_rows(rows)
+                    .margin(egui::Margin {
+                        left: 4,
+                        right: 4,
+                        top: 14,
+                        bottom: 8,
+                    })
                 }
                 let out = if readonly {
                     let mut ro: &str = doc.text.as_str();
-                    edit(&mut ro, id, width, rows).layouter(&mut layouter).show(ui)
+                    edit(&mut ro, id, width, rows, None).layouter(&mut layouter).show(ui)
                 } else {
-                    edit(&mut doc.text, id, width, rows).layouter(&mut layouter).show(ui)
+                    edit(&mut doc.text, id, width, rows, hint)
+                        .layouter(&mut layouter)
+                        .show(ui)
                 };
                 // Selecting past the top or bottom (or the sides) scrolls.
                 let code = Rect::from_min_max(pos2(view.left() + gutter_w, view.top()), view.max);
@@ -2444,6 +2643,7 @@ impl App {
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body.shrink2(vec2(14.0, 4.0))));
         child.set_clip_rect(body.intersect(ui.clip_rect()));
         let mut jump = None;
+        let mut add_lib = None;
         egui::ScrollArea::both()
             .id_salt(("panel", self.editor.panel_tab))
             .auto_shrink([false; 2])
@@ -2509,6 +2709,22 @@ impl App {
                                     .extend(),
                             );
                         }
+                        // A library the script imports that isn't here.
+                        if let Some(path) = opentern_pine::libs::missing_library(e) {
+                            ui.horizontal(|ui| {
+                                ui.add_space(24.0);
+                                let b = crate::widgets::button(
+                                    ui,
+                                    crate::widgets::Kind::Secondary,
+                                    true,
+                                    Some(ph::FILE_PLUS),
+                                    tr("Add this library"),
+                                );
+                                if b.clicked() {
+                                    add_lib = Some(path);
+                                }
+                            });
+                        }
                     }
                 } else if !log.is_empty() {
                     ui.add(egui::Label::new(egui::RichText::new(&log).font(mono).color(c.text)).extend());
@@ -2517,6 +2733,34 @@ impl App {
         if let (Some(n), Some(d)) = (jump, self.editor.docs.get_mut(self.editor.active)) {
             d.jump = Some(n.saturating_sub(1));
         }
+        if let Some(path) = add_lib {
+            self.add_library(&path);
+        }
+    }
+
+    /// "Add this library": an empty file where `import path` finds it
+    /// (`libraries/<Author>/<Name>-<version>.pine`), open for its code to
+    /// be pasted in (an existing one just opens).
+    pub(crate) fn add_library(&mut self, path: &str) {
+        let Some(file) = opentern_pine::libs::versioned_file(path) else {
+            return;
+        };
+        let full = self.scripts_dir().join(&file);
+        if !full.exists() {
+            if let Some(dir) = full.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            if let Err(e) = std::fs::write(&full, "") {
+                self.editor.status = msg!("Couldn't save: {e}");
+                return;
+            }
+        }
+        let mut dir = String::new();
+        for part in parent_dir(&file).split('/') {
+            dir = join_path(&dir, part);
+            self.editor.open_dirs.insert(dir.clone());
+        }
+        self.open_in_editor(&file);
     }
 
     fn status_bar(&mut self, ui: &mut Ui, t: &Theme, r: Rect) {
@@ -2831,6 +3075,68 @@ fn chevron(p: &egui::Painter, c: egui::Pos2, open: f32, color: Color32) {
     );
 }
 
+/// The explorer's New script / New folder button: a rounded page or
+/// folder, drawn to the toolbar glyphs' weight, its plus turning a quarter
+/// on hover.
+fn new_button(ui: &mut Ui, t: &Theme, folder: bool, tip: &str) -> egui::Response {
+    let resp = crate::widgets::tool_button(ui, t, "", tip, false, 26.0);
+    if !ui.is_rect_visible(resp.rect) {
+        return resp;
+    }
+    let hover = motion::toggle(ui.ctx(), resp.id, resp.hovered(), motion::MICRO);
+    let color = motion::lerp_color(t.text2, t.text, hover);
+    let stroke = Stroke::new(1.25, color);
+    let p = ui.painter();
+    let c = resp.rect.center();
+    let plus_at = if folder {
+        // The body, with a tab on its top left; every corner rounded.
+        let (l, r, top, b) = (c.x - 7.0, c.x + 7.0, c.y - 5.5, c.y + 5.5);
+        let tab = top + 2.5;
+        let corners = [
+            (pos2(l, top), 1.6),
+            (pos2(l + 5.0, top), 1.0),
+            (pos2(l + 7.0, tab), 1.0),
+            (pos2(r, tab), 2.2),
+            (pos2(r, b), 2.2),
+            (pos2(l, b), 2.2),
+        ];
+        p.add(egui::Shape::closed_line(rounded(&corners), stroke));
+        pos2(c.x, (tab + b) / 2.0)
+    } else {
+        let page = Rect::from_center_size(c, vec2(10.5, 13.5));
+        p.rect_stroke(page, CornerRadius::same(3), stroke, egui::StrokeKind::Middle);
+        c
+    };
+    let turn = hover * std::f32::consts::FRAC_PI_2;
+    let arm = vec2(turn.cos(), turn.sin()) * 2.6;
+    let across = vec2(-arm.y, arm.x);
+    p.line_segment([plus_at - arm, plus_at + arm], stroke);
+    p.line_segment([plus_at - across, plus_at + across], stroke);
+    resp
+}
+
+/// A closed outline through `corners` (point, radius), each corner
+/// rounded with a short curve.
+fn rounded(corners: &[(egui::Pos2, f32)]) -> Vec<egui::Pos2> {
+    let n = corners.len();
+    let mut out = Vec::new();
+    for i in 0..n {
+        let (a, (p, r), b) = (corners[(i + n - 1) % n].0, corners[i], corners[(i + 1) % n].0);
+        let cut = |q: egui::Pos2| {
+            let v = q - p;
+            p + v.normalized() * r.min(v.length() / 2.0)
+        };
+        let (from, to) = (cut(a), cut(b));
+        for k in 0..=4 {
+            let s = k as f32 / 4.0;
+            // A quadratic curve with the corner as its control point.
+            let q = from.to_vec2() * (1.0 - s) * (1.0 - s) + p.to_vec2() * 2.0 * s * (1.0 - s) + to.to_vec2() * s * s;
+            out.push(q.to_pos2());
+        }
+    }
+    out
+}
+
 /// A section heading (Scripts, Built-in indicators, Outline): chevron,
 /// title, how many it holds.
 fn folder_row(ui: &mut Ui, t: &Theme, title: &str, open: bool, count: usize) -> egui::Response {
@@ -2863,7 +3169,7 @@ fn folder_row(ui: &mut Ui, t: &Theme, title: &str, open: bool, count: usize) -> 
 }
 
 /// A folder in the explorer's tree: chevron, folder icon, name, how many
-/// scripts are in it. `picked`: new scripts go here.
+/// scripts are in it. `picked`: the explorer's one lit row.
 fn dir_row(ui: &mut Ui, t: &Theme, name: &str, open: bool, depth: usize, count: usize, picked: bool) -> egui::Response {
     let c = code_colors(t);
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click());
@@ -2933,12 +3239,8 @@ fn folder_menu(ui: &mut Ui, t: &Theme, dir: &str, action: &mut Option<(u8, Strin
     ui.set_width(220.0);
     ui.spacing_mut().item_spacing.y = 1.0;
     w::menu_heading(ui, t, tr("NEW SCRIPT HERE"));
-    for lang in [Lang::Pine, Lang::Python, Lang::Luau, Lang::Js, Lang::Ts] {
-        let (icon, _) = file_icon(lang);
-        if w::menu_item(ui, t, Some(icon), lang_name(lang), lang.ext(), false).clicked() {
-            *action = Some((14, format!("{dir}\0{}", lang.ext())));
-            ui.close();
-        }
+    if let Some((lang, kind)) = new_script_rows(ui, t) {
+        *action = Some((14, format!("{dir}\0{}\0{}", lang.ext(), kind.code())));
     }
     w::menu_rule(ui, t);
     if w::menu_item(ui, t, Some(ph::FOLDER_PLUS), tr("New folder"), "", false).clicked() {
@@ -3243,6 +3545,82 @@ mod tests {
         assert!(root.join("research/top.pine").exists(), "a folder with scripts stays");
         d.app.delete_folder("empty");
         assert!(!root.join("empty").exists());
+    }
+
+    /// Every new script from the "New script" menu compiles as what was
+    /// picked (Python's run in its worker; see `python_templates.py` in
+    /// the pending checks).
+    #[test]
+    fn every_template_is_what_was_picked() {
+        let sym = opentern_core::starter_watchlist().remove(0);
+        for lang in LANGS {
+            for kind in [NewKind::Indicator, NewKind::Strategy, NewKind::Library] {
+                if kind == NewKind::Library && lang != Lang::Pine {
+                    continue;
+                }
+                let src = template(lang, kind);
+                let file = format!("t{}", lang.ext());
+                let strategy = match lang {
+                    Lang::Python => {
+                        let declared = if kind == NewKind::Strategy {
+                            "\nstrategy("
+                        } else {
+                            "\nindicator("
+                        };
+                        assert!(src.contains(declared), "{lang:?} {kind:?}");
+                        continue;
+                    }
+                    Lang::Pine => {
+                        let s = opentern_pine::compile(src, &file, crate::pine_host::env_of(&sym))
+                            .unwrap_or_else(|e| panic!("{kind:?}: {e}"));
+                        if kind == NewKind::Library {
+                            assert_eq!(s.kind(), opentern_pine::Kind::Library);
+                            continue;
+                        }
+                        s.kind() == opentern_pine::Kind::Strategy
+                    }
+                    _ => opentern_script::inproc::compile(
+                        crate::pine_host::inproc_lang(lang),
+                        src,
+                        &file,
+                        crate::pine_host::syminfo_of(&sym),
+                    )
+                    .unwrap_or_else(|e| panic!("{lang:?} {kind:?}: {e}"))
+                    .is_strategy(),
+                };
+                assert_eq!(strategy, kind == NewKind::Strategy, "{lang:?} {kind:?}");
+            }
+        }
+    }
+
+    /// "Add this library" makes the file the import looks for and opens it;
+    /// once its code is pasted in, the script finds it.
+    #[test]
+    fn adding_a_missing_library() {
+        let mut d = crate::drive::Driver::new("editor-add-library");
+        let root = d.app.scripts_dir();
+        std::fs::create_dir_all(&root).unwrap();
+        let script = "//@version=6\nindicator(\"T\")\nimport jd/Kernels/2 as k\nplot(k.half(close))";
+        let compile = |root: &std::path::Path| {
+            let env = opentern_pine::Env {
+                libraries: crate::pine_host::libraries_in(root),
+                ..Default::default()
+            };
+            opentern_pine::compile(script, "t.pine", env).map(|_| ())
+        };
+        let err = compile(&root).unwrap_err().to_string();
+        let path = opentern_pine::libs::missing_library(&err).expect("it names the library");
+        d.app.add_library(&path);
+        let file = "libraries/jd/Kernels-2.pine";
+        assert_eq!(std::fs::read_to_string(root.join(file)).unwrap(), "");
+        assert_eq!(d.app.editor.doc().map(|x| x.key.as_str()), Some(file));
+        assert!(compile(&root).is_err(), "an empty file isn't the library yet");
+        std::fs::write(
+            root.join(file),
+            "//@version=6\nlibrary(\"Kernels\")\nexport half(float x) => x / 2",
+        )
+        .unwrap();
+        compile(&root).unwrap();
     }
 
     #[test]

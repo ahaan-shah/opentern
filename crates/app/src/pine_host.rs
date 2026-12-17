@@ -123,15 +123,26 @@ pub(crate) fn env_of(s: &opentern_core::Symbol) -> Env {
     }
 }
 
-/// Library scripts anywhere in `dir`, by their `library()` title.
+/// The user's libraries in `dir` (see `opentern_pine::Env::libraries`):
+/// those in `libraries/<Author>/<Name>-<version>.pine` by their import path,
+/// even before their code compiles (but not while empty), and library
+/// scripts anywhere else by their `library()` title.
 pub(crate) fn libraries_in(dir: &std::path::Path) -> Vec<(String, String)> {
     let (files, _) = crate::scripting::scan_scripts(dir);
     let mut out: Vec<(String, String)> = files
         .into_iter()
         .filter(|f| f.ends_with(".pine"))
-        .filter_map(|f| std::fs::read_to_string(dir.join(f)).ok())
-        .filter(|src| src.contains("library("))
-        .filter_map(|src| opentern_pine::library_title(&src).map(|t| (t, src)))
+        .filter_map(|f| {
+            let src = std::fs::read_to_string(dir.join(&f)).ok()?;
+            match opentern_pine::libs::versioned_path(&f) {
+                Some(path) => (!src.trim().is_empty()).then_some((path, src)),
+                None => src
+                    .contains("library(")
+                    .then(|| opentern_pine::library_title(&src))
+                    .flatten()
+                    .map(|t| (t, src)),
+            }
+        })
         .collect();
     out.sort();
     out

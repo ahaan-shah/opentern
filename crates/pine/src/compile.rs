@@ -1784,33 +1784,32 @@ impl Cx {
     }
 
     /// `import user/Name/1 as alias`: the library's functions, methods,
-    /// types and enums, under `alias.`. Libraries are scripts in the user's
-    /// scripts folder, found by their `library("Name")` title, or ones that
-    /// ship with the app (`TradingView/ta/14`), matched by the whole path.
+    /// types and enums, under `alias.`. Libraries ship with the app
+    /// (`TradingView/ta/14`) or are the user's, by version in
+    /// `libraries/<Author>/<Name>-<version>.pine` or anywhere in the scripts
+    /// folder by their `library("Name")` title (`libs::resolve` has the order).
     /// What a library imports itself goes under its own prefix, so two
     /// libraries (and the script) can use different versions of a third.
     fn import(&mut self, path: &str, alias: &str) -> R<()> {
         let name = path.split('/').nth(1).unwrap_or(path).to_string();
-        let own = || self.env.libraries.iter().find(|(t, _)| *t == name);
-        let src: Cow<'static, str> = if let Some(lib) = crate::libs::bundled(path) {
-            if lib.path != path {
-                self.notes.push(format!(
-                    "Opentern doesn't have {path}; this script runs with {}, the next version.",
-                    lib.path
-                ));
+        let src: Cow<'_, str> = match crate::libs::resolve(path, &self.env.libraries) {
+            Some((src, note)) => {
+                self.notes.extend(note);
+                src.into_owned().into()
             }
-            lib.source.into()
-        } else if let Some((_, s)) = own() {
-            s.clone().into()
-        } else {
-            let publisher_name = path.rsplit_once('/').map_or(path, |(pn, _)| pn);
-            let have = crate::libs::bundled_versions(publisher_name);
-            if !have.is_empty() {
-                return Err(self.err(format!("Opentern doesn't have {path}. It has {}.", have.join(", "))));
+            None => {
+                let publisher_name = path.rsplit_once('/').map_or(path, |(pn, _)| pn);
+                let have = crate::libs::bundled_versions(publisher_name);
+                if !have.is_empty() {
+                    return Err(self.err(format!("Opentern doesn't have {path}. It has {}.", have.join(", "))));
+                }
+                return Err(self.err(match crate::libs::versioned_file(path) {
+                    Some(file) => format!("There's no library {path} in your scripts. Paste its code into {file}."),
+                    None => format!(
+                        "There's no library called \"{name}\" in your scripts. Add a script that starts with library(\"{name}\")."
+                    ),
+                }));
             }
-            return Err(self.err(format!(
-                "There's no library called \"{name}\" in your scripts. Add a script that starts with library(\"{name}\")."
-            )));
         };
         // Another version of a library isn't the library itself.
         if self.importing.iter().any(|p| p == path) {

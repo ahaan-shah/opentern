@@ -12,6 +12,22 @@ that are big and super useful. Fifteen official ones are in since 0.3.25
   TradingView and PineCoders first. Community ones only if the maintainer says so.
 - Check the licence in the file's own header; ship it unchanged with its tests.
 - Waiting on data: `TradingView/LibraryCOT` (CFTC reports), `TradingView/Request`.
+- **Candidates, licences checked on TradingView (17 Dec 2026)**, from each
+  source's own header. Recheck the header of the version you actually ship.
+
+  | Library (latest import) | Licence | Can we ship it? |
+  |---|---|---|
+  | `jdehorty/KernelFunctions/2` | MPL-2.0 | Yes: Nadaraya-Watson and kernel scripts |
+  | `jdehorty/MLExtensions/3` | MPL-2.0 | Yes: Lorentzian Classification needs it with KernelFunctions |
+  | `TradingView/Request/4` | MPL-2.0 | Yes, once we have the data it asks for |
+  | `TradingView/LibraryCOT/6` | MPL-2.0 | Yes, once we have CFTC data |
+  | `PineCoders/LibraryStopwatch/1` | None in the header | Only if PineCoders confirm a licence; it's only for script developers anyway |
+  | `Trendoscope/ZigzagLite/4`, `abstractchartpatterns/11`, `basechartpatterns/9` | CC BY-NC-SA 4.0 | No: non-commercial doesn't fit MIT. Users can paste them as their own libraries |
+  | `HeWhoMustNotBeNamed/DrawingTypes/2`, `DrawingMethods/2`, `ZigzagTypes/5`, `ZigzagMethods/6` (Trendoscope) | CC BY-NC-SA 4.0 | No, same reason |
+
+  Copies under other names (e.g. `ajitgorde121/ZigzagLite`, `bootcampuk2505/chartpatterns`)
+  carry Trendoscope's CC BY-NC-SA header too. Before adding jdehorty's two, check which
+  versions popular scripts import, and what the libraries import themselves.
 
 ## Strategies: bar magnifier and every-tick recalculation (Nov 2026)
 Waiting on outside pull requests for issues #5 (`calc_on_order_fills`) and #6

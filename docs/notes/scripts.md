@@ -177,11 +177,18 @@ keep their original pane.
   (`Ctx::whole_history`, the chart's `complete`; set through
   `Instance::set_whole_history` and `jobs::Work`), where the first period is
   rightly short. Alerts' runs and tests default to leaving it out.
-- Libraries: `library("Name")` scripts in the scripts folder are found by title
-  (`opentern_pine::library_title`, passed in `Env::libraries`); `import user/Name/1 as
-  x` compiles their functions, methods, types and enums under `x.`; the env key hashes
-  the libraries so importers recompile when one is saved. Library-level variables aren't
-  imported.
+- Libraries: the user's are passed in `Env::libraries` (`pine_host::libraries_in`):
+  files at `libraries/<Author>/<Name>-<version>.pine` by their import path
+  (`libs::versioned_path`; blank ones skipped), other `library("Name")` scripts by
+  title. `import user/Name/1 as x` compiles their functions, methods, types and enums
+  under `x.`; the env key hashes the libraries so importers recompile when one is saved.
+  Library-level variables aren't imported. **Lookup order** (`libs::resolve`): bundled
+  exact, the user's exact version, the next bundled `TradingView/ta`, the user's nearest
+  version of that author's library (next up, else newest below; a log note), a library
+  titled with the name, the same name by another author (a note). A missing one's error
+  names its file; `libs::missing_library` reads that error back, and the editor's
+  Problems shows "Add this library" (`App::add_library`: an empty file there, opened,
+  with a "Paste the code of … here." hint).
 - **Bundled libraries** (`crates/pine/libs/<publisher>/<name>-<version>.pine`, listed
   in `src/libs.rs`; widened Dec 2026, issue #132): 15 official ones from TradingView and
   PineCoders with the older versions scripts still import, as published (MPL-2.0; the

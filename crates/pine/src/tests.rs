@@ -1195,7 +1195,76 @@ fn libraries() {
     )
     .err()
     .unwrap();
-    assert!(e.message.contains("no library called \"Nope\""), "{e}");
+    assert!(
+        e.message.contains("no library a/Nope/1") && e.message.contains("libraries/a/Nope-1.pine"),
+        "{e}"
+    );
+    assert_eq!(
+        crate::libs::missing_library(&e.to_string()).as_deref(),
+        Some("a/Nope/1")
+    );
+}
+
+/// Libraries by version (`libraries/<Author>/<Name>-<version>.pine`): the
+/// exact one, else the nearest with a note, and the old by-title ones still.
+#[test]
+fn user_library_versions() {
+    use crate::libs::{missing_library, versioned_file, versioned_path};
+    assert_eq!(
+        versioned_path("libraries/jd/Kernels-2.pine").as_deref(),
+        Some("jd/Kernels/2")
+    );
+    assert_eq!(
+        versioned_path("libraries/jd/My-Lib-10.pine").as_deref(),
+        Some("jd/My-Lib/10")
+    );
+    assert_eq!(versioned_path("libraries/Kernels-2.pine"), None);
+    assert_eq!(versioned_path("ideas/jd/Kernels-2.pine"), None);
+    assert_eq!(versioned_path("libraries/jd/Kernels.pine"), None);
+    assert_eq!(
+        versioned_file("jd/Kernels/2").as_deref(),
+        Some("libraries/jd/Kernels-2.pine")
+    );
+    assert_eq!(versioned_file("../x/Kernels/2"), None);
+    assert_eq!(versioned_file("jd/Kernels"), None);
+    let lib = |n: f64| format!("//@version=6\nlibrary(\"Kernels\")\nexport k() => {n}");
+    let env = |libs: &[(&str, f64)]| Env {
+        libraries: libs.iter().map(|(k, n)| (k.to_string(), lib(*n))).collect(),
+        ..Env::default()
+    };
+    let run = |path: &str, env: Env| {
+        let src = format!("//@version=6\nindicator(\"T\")\nimport {path} as k\nplot(k.k())");
+        let mut study = compile(&src, "t.pine", env)?.study(&Inputs::default());
+        let notes = study.logs().join("\n");
+        Ok::<_, crate::Error>((study.run(&bars(1), H1).plots[0][0], notes))
+    };
+    let three = env(&[
+        ("jd/Kernels/1", 1.0),
+        ("jd/Kernels/2", 2.0),
+        ("jd/Kernels/4", 4.0),
+        ("Kernels", 9.0),
+    ]);
+    for (path, want, note) in [
+        ("jd/Kernels/2", 2.0, ""),
+        ("jd/Kernels/3", 4.0, "runs with jd/Kernels/4"),
+        ("jd/Kernels/7", 4.0, "runs with jd/Kernels/4"),
+        ("other/Kernels/1", 9.0, ""),
+    ] {
+        let (got, notes) = run(path, three.clone()).unwrap_or_else(|e| panic!("{path}: {e}"));
+        assert_eq!(got, want, "{path}");
+        assert!(notes.contains(note), "{path}: {notes}");
+    }
+    // Someone else's library of that name, with a note; none at all says
+    // where to paste it.
+    let (got, notes) = run("other/Kernels/1", env(&[("jd/Kernels/2", 2.0)])).unwrap();
+    assert_eq!((got, notes.contains("runs with jd/Kernels/2")), (2.0, true));
+    let e = run("jd/Nope/2", three).err().unwrap();
+    assert_eq!(missing_library(&e.to_string()).as_deref(), Some("jd/Nope/2"));
+    // A bundled library comes first, but the user can add a version we lack.
+    let e = run("PineCoders/Time/3", Env::default()).err().unwrap();
+    assert_eq!(missing_library(&e.to_string()).as_deref(), Some("PineCoders/Time/3"));
+    let (got, notes) = run("PineCoders/Time/3", env(&[("PineCoders/Time/3", 3.0)])).unwrap();
+    assert_eq!((got, notes.as_str()), (3.0, ""));
 }
 
 #[test]

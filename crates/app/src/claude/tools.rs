@@ -860,6 +860,8 @@ const GUIDE: &str = concat!(
     "TradingView/RiskMetrics/3, TradingView/Strategy/5, TradingView/TechnicalRating/3, TradingView/ValueAtTime/2, ",
     "TradingView/ZigZag/9, PineCoders/Alerts/1, PineCoders/ConditionalAverages/2, PineCoders/getSeries/3, ",
     "PineCoders/lower_tf/5, PineCoders/Strings/2, PineCoders/Time/5, PineCoders/VisibleChart/5. ",
-    "Other libraries must be scripts in the scripts folder (found by their library(\"Name\") title).\n\n",
+    "Other libraries go in the scripts folder as libraries/<Author>/<Name>-<version>.pine (the file for ",
+    "`import jdehorty/KernelFunctions/2` is libraries/jdehorty/KernelFunctions-2.pine; another version of it is used, ",
+    "with a note in the log, when that one is missing), or anywhere in it as a script titled library(\"Name\").\n\n",
     include_str!("../../../../docs/scripting.md")
 );

@@ -233,8 +233,10 @@ pub struct Env {
     pub min_qty: f64,
     /// The exchange's timezone (IANA name).
     pub timezone: String,
-    /// Libraries `import` can use: (title, source), from the user's
-    /// scripts folder.
+    /// The user's libraries `import` can use, as (key, source): the key is
+    /// the import path (`Author/Name/3`) for a file at
+    /// `libraries/Author/Name-3.pine` in the scripts folder
+    /// ([`libs::versioned_path`]), else its `library()` title.
     pub libraries: Vec<(String, String)>,
     /// Bars of other symbols and timeframes for `request.security`, filled
     /// by the app on demand (see [`PineStudy::wanted`]).

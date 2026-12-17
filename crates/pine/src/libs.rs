@@ -4,6 +4,8 @@
 //! `THIRD-PARTY-LICENSES.txt` and `docs/indicators.md`). Scripts import an
 //! exact version, so old ones stay when a new one is added.
 
+use std::borrow::Cow;
+
 pub struct Lib {
     /// `publisher/name/version`.
     pub path: &'static str,
@@ -81,4 +83,91 @@ pub fn bundled_versions(publisher_name: &str) -> Vec<&'static str> {
         .filter(|l| l.path.rsplit_once('/').is_some_and(|(pn, _)| pn == publisher_name))
         .map(|l| l.path)
         .collect()
+}
+
+/// The folder, in the scripts folder, that holds the user's libraries by
+/// version: `libraries/<Author>/<Name>-<version>.pine`.
+pub const USER_DIR: &str = "libraries";
+
+/// The import path of a user's library file, if it sits where versions go
+/// (`libraries/jdehorty/KernelFunctions-2.pine` is `jdehorty/KernelFunctions/2`).
+pub fn versioned_path(file: &str) -> Option<String> {
+    let rest = file.strip_prefix(USER_DIR)?.strip_prefix('/')?;
+    let (author, f) = rest.split_once('/')?;
+    let (name, v) = f.strip_suffix(".pine")?.rsplit_once('-')?;
+    let v: u32 = v.parse().ok().filter(|_| v.bytes().all(|b| b.is_ascii_digit()))?;
+    (!author.is_empty() && !name.is_empty()).then(|| format!("{author}/{name}/{v}"))
+}
+
+/// Where the user puts the library `import` names (`Author/Name/version`),
+/// relative to the scripts folder.
+pub fn versioned_file(path: &str) -> Option<String> {
+    let mut p = path.split('/');
+    let (author, name, v) = (p.next()?, p.next()?, p.next()?);
+    let ok = |s: &str| !s.is_empty() && !s.contains(['\\', '.', ':']);
+    (p.next().is_none() && ok(author) && ok(name) && v.parse::<u32>().is_ok())
+        .then(|| format!("{USER_DIR}/{author}/{name}-{v}.pine"))
+}
+
+/// The source `import path` reads, and a note when it isn't that exact
+/// library. `own` is the user's libraries (see `Env::libraries`): keyed by
+/// import path when versioned, else by `library()` title. In order: a
+/// bundled library, the user's exact version, the next bundled
+/// `TradingView/ta`, the user's nearest version of it (the next one up,
+/// else the newest below), a library titled with its name, the same name
+/// by someone else.
+pub(crate) fn resolve<'a>(path: &str, own: &'a [(String, String)]) -> Option<(Cow<'a, str>, Option<String>)> {
+    let bundled = bundled(path);
+    if let Some(l) = bundled.filter(|l| l.path == path) {
+        return Some((l.source.into(), None));
+    }
+    if let Some((_, s)) = own.iter().find(|(k, _)| k == path) {
+        return Some((s.as_str().into(), None));
+    }
+    if let Some(l) = bundled {
+        let note = format!(
+            "Opentern doesn't have {path}; this script runs with {}, the next version.",
+            l.path
+        );
+        return Some((l.source.into(), Some(note)));
+    }
+    let instead = |k: &str, s: &'a str| {
+        let note = format!("Your scripts don't have {path}; this script runs with {k}.");
+        Some((Cow::Borrowed(s), Some(note)))
+    };
+    let (publisher_name, want) = path.rsplit_once('/').unwrap_or((path, ""));
+    let want: u32 = want.parse().unwrap_or(0);
+    let versions = |pn: &str| {
+        let mut v: Vec<(u32, &'a str, &'a str)> = own
+            .iter()
+            .filter_map(|(k, s)| {
+                let (kpn, kv) = k.rsplit_once('/')?;
+                (kpn == pn).then_some(())?;
+                Some((kv.parse().ok()?, k.as_str(), s.as_str()))
+            })
+            .collect();
+        v.sort_by_key(|x| x.0);
+        v
+    };
+    let mine = versions(publisher_name);
+    if let Some((_, k, s)) = mine.iter().find(|x| x.0 >= want).or(mine.last()) {
+        return instead(k, s);
+    }
+    let name = path.split('/').nth(1).unwrap_or(path);
+    if let Some((_, s)) = own.iter().find(|(k, _)| k == name) {
+        return Some((s.as_str().into(), None));
+    }
+    own.iter()
+        .filter(|(k, _)| k.contains('/') && k.split('/').nth(1) == Some(name))
+        .max_by_key(|(k, _)| k.rsplit('/').next().and_then(|v| v.parse::<u32>().ok()))
+        .and_then(|(k, s)| instead(k, s))
+}
+
+/// The library an error says is missing (`Author/Name/version`), when the
+/// user can add it as their own (see [`versioned_file`]).
+pub fn missing_library(error: &str) -> Option<String> {
+    let after = |marker: &str| error.split_once(marker).map(|(_, r)| r);
+    let rest = after("There's no library ").or_else(|| after("Opentern doesn't have "))?;
+    let path = rest.split([' ', ';']).next()?.trim_end_matches('.');
+    versioned_file(path).map(|_| path.to_string())
 }

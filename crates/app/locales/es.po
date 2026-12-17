@@ -352,6 +352,9 @@ msgstr "Añadir sección"
 msgid "Add symbol"
 msgstr "Añadir símbolo"
 
+msgid "Add this library"
+msgstr "Añadir esta biblioteca"
+
 msgid "Add to a watchlist section"
 msgstr "Añadir a una sección de la lista"
 
@@ -2673,9 +2676,6 @@ msgstr "Rellenos"
 msgid "Fills orders on past bars along the smaller bars inside them, as TradingView's bar magnifier does"
 msgstr "Ejecuta las órdenes en barras pasadas siguiendo las barras más pequeñas que contienen, como la lupa de barras de TradingView"
 
-msgid "Filter"
-msgstr "Filtrar"
-
 msgid "Filters in symbol search"
 msgstr "Filtros en la búsqueda de símbolos"
 
@@ -2977,8 +2977,8 @@ msgstr "Ocultar leyenda de indicadores"
 msgid "Hide the drawing toolbar"
 msgstr "Ocultar la barra de dibujo"
 
-msgid "Hide the sidebar"
-msgstr "Ocultar la barra lateral"
+msgid "Hide the sidebar ({0})"
+msgstr "Ocultar la barra lateral ({0})"
 
 msgid "Hide toolbar"
 msgstr "Ocultar barra de herramientas"
@@ -3524,6 +3524,9 @@ msgstr "Formato de niveles"
 
 msgid "Leverage"
 msgstr "Apalancamiento"
+
+msgid "Library"
+msgstr "Biblioteca"
 
 msgid "Like 15, 4h, D, W or 3M"
 msgstr "Como 15, 4h, D, W o 3M"
@@ -5076,6 +5079,9 @@ msgstr "Pegar una imagen"
 
 msgid "Paste it anywhere."
 msgstr "Pégala donde quieras."
+
+msgid "Paste the code of {path} here."
+msgstr "Pega aquí el código de {path}."
 
 msgid "Paste the email password (an app password)."
 msgstr "Pega la contraseña del correo (una contraseña de aplicación)."

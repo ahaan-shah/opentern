@@ -267,6 +267,16 @@ impl App {
         // panel (else Settings would have no room; closing it brings the
         // panel back as it was).
         let covered = ov || (full && self.settings.is_some());
+        // The bottom panel's height, worked out first: beside it maximized,
+        // the side panel's card starts level with its card.
+        let pk = motion::toggle(
+            ui.ctx(),
+            Id::new("panel-open"),
+            self.layout.tab.is_some(),
+            motion::STANDARD,
+        );
+        let now = ui.input(|i| i.time);
+        let panel_h = self.cursor.glided(Spot::PanelEdge, self.panel_shown(), now);
         let open = self.layout.widget.is_some();
         let k = motion::toggle(ui.ctx(), Id::new("widget-open"), open, motion::STANDARD);
         if k > 0.001 {
@@ -281,7 +291,12 @@ impl App {
                     right: 0,
                     // Beside a maximized bottom panel, the card starts
                     // level with that panel's card, under its tab strip.
-                    top: if full && !covered { TABS_H as i8 } else { GAP as i8 },
+                    top: if full && !covered {
+                        let room = ui.available_rect_before_wrap().height();
+                        (room - panel_h * pk).clamp(GAP, 127.0) as i8
+                    } else {
+                        GAP as i8
+                    },
                     bottom: GAP as i8,
                 }))
                 .show(ui, |ui| {
@@ -293,14 +308,7 @@ impl App {
 
         // Bottom panel: the tab strip always shows; the content slides up
         // when a tab is open.
-        let k = motion::toggle(
-            ui.ctx(),
-            Id::new("panel-open"),
-            self.layout.tab.is_some(),
-            motion::STANDARD,
-        );
-        let now = ui.input(|i| i.time);
-        let panel_h = self.cursor.glided(Spot::PanelEdge, self.panel_shown(), now);
+        let k = pk;
         if !covered {
             egui::Panel::bottom("bottom-panel")
                 .exact_size(TABS_H + panel_h * k)

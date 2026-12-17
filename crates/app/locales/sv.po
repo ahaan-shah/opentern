@@ -352,6 +352,9 @@ msgstr "Lägg till avsnitt"
 msgid "Add symbol"
 msgstr "Lägg till symbol"
 
+msgid "Add this library"
+msgstr "Lägg till det här biblioteket"
+
 msgid "Add to a watchlist section"
 msgstr "Lägg till i ett avsnitt i bevakningslistan"
 
@@ -2673,9 +2676,6 @@ msgstr "Fyllningar"
 msgid "Fills orders on past bars along the smaller bars inside them, as TradingView's bar magnifier does"
 msgstr "Fyller order på tidigare staplar längs de mindre staplarna inuti dem, som TradingViews stapelförstorare"
 
-msgid "Filter"
-msgstr "Filter"
-
 msgid "Filters in symbol search"
 msgstr "Filter i symbolsökningen"
 
@@ -2977,8 +2977,8 @@ msgstr "Dölj indikatorförklaring"
 msgid "Hide the drawing toolbar"
 msgstr "Dölj ritverktygsfältet"
 
-msgid "Hide the sidebar"
-msgstr "Dölj sidofältet"
+msgid "Hide the sidebar ({0})"
+msgstr "Dölj sidofältet ({0})"
 
 msgid "Hide toolbar"
 msgstr "Dölj verktygsfältet"
@@ -3524,6 +3524,9 @@ msgstr "Nivåformat"
 
 msgid "Leverage"
 msgstr "Hävstång"
+
+msgid "Library"
+msgstr "Bibliotek"
 
 msgid "Like 15, 4h, D, W or 3M"
 msgstr "Till exempel 15, 4h, D, W eller 3M"
@@ -5076,6 +5079,9 @@ msgstr "Klistra in en bild"
 
 msgid "Paste it anywhere."
 msgstr "Klistra in den var som helst."
+
+msgid "Paste the code of {path} here."
+msgstr "Klistra in koden för {path} här."
 
 msgid "Paste the email password (an app password)."
 msgstr "Klistra in e-postlösenordet (ett applösenord)."

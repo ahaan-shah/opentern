@@ -352,6 +352,9 @@ msgstr "セクションを追加"
 msgid "Add symbol"
 msgstr "シンボルを追加"
 
+msgid "Add this library"
+msgstr "このライブラリを追加"
+
 msgid "Add to a watchlist section"
 msgstr "ウォッチリストのセクションに追加"
 
@@ -2673,9 +2676,6 @@ msgstr "塗り"
 msgid "Fills orders on past bars along the smaller bars inside them, as TradingView's bar magnifier does"
 msgstr "過去のバーの注文を、その中の小さなバーに従って約定させます（TradingView のバーマグニファイアと同じ）"
 
-msgid "Filter"
-msgstr "フィルター"
-
 msgid "Filters in symbol search"
 msgstr "銘柄検索のフィルター"
 
@@ -2977,8 +2977,8 @@ msgstr "インジケーターのレジェンドを隠す"
 msgid "Hide the drawing toolbar"
 msgstr "描画ツールバーを隠す"
 
-msgid "Hide the sidebar"
-msgstr "サイドバーを隠す"
+msgid "Hide the sidebar ({0})"
+msgstr "サイドバーを隠す ({0})"
 
 msgid "Hide toolbar"
 msgstr "ツールバーを隠す"
@@ -3524,6 +3524,9 @@ msgstr "水準の形式"
 
 msgid "Leverage"
 msgstr "レバレッジ"
+
+msgid "Library"
+msgstr "ライブラリ"
 
 msgid "Like 15, 4h, D, W or 3M"
 msgstr "例: 15, 4h, D, W, 3M"
@@ -5076,6 +5079,9 @@ msgstr "画像を貼り付け"
 
 msgid "Paste it anywhere."
 msgstr "どこにでも貼り付けられます。"
+
+msgid "Paste the code of {path} here."
+msgstr "{path} のコードをここに貼り付けてください。"
 
 msgid "Paste the email password (an app password)."
 msgstr "メールのパスワード（アプリパスワード）を貼り付けてください。"

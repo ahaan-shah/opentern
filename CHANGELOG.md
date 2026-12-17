@@ -7,9 +7,15 @@
 - **You see what the agent removes and adds.** Drawings and indicators go as its cursor clicks them, and watchlist symbols come in and go row by row.
 - **The agent can pick the screener's columns,** so "hide everything but price, change and my indicators" works.
 - **The agent can set how wide the side panel is.** Panels it resizes glide to their new size.
+- **Your own Pine libraries, by version.** A script that imports a library Opentern doesn't have shows "Add this library" under its error: it makes the file where that import looks (`libraries/<Author>/<Name>-<version>.pine` in your scripts folder) and opens it for you to paste the library's code. Several versions of a library can sit side by side, and a script asking for one you don't have runs with the nearest one, saying which in its log. Libraries anywhere else in the scripts folder still work by their name.
+- **New script asks what you're making.** The Script Editor's new-file menu has Indicator, Strategy and Library; Indicator and Strategy then ask for the language, and each starts from a template of that kind.
 
 ### Changed
 - **The agent's cursor and what it does happen together.** A tab, symbol, interval or panel changes as the cursor clicks it, not before.
+- **The Script Editor's Problems, Output and Debug panel can be resized** by dragging its top edge.
+- The Script Editor's file search says "Search".
+- **The Script Editor's explorer lights one row:** the one you last picked, or the open script. Its ⋯ menu is now just a button to hide the sidebar (the scripts folder still opens from the editor's ⋯), New script and New folder have softer, rounded icons, as does the play button, and the code starts a little lower under its path.
+- **The side panel lines up with a maximized bottom panel.**
 - **It clicks only what it changes.** Running the Strategy Lab no longer ticks inputs that were already on, and adding an indicator, an alert or a replay no longer clicks their buttons in the top bar.
 
 ## 0.3.25 (2026-12-17)

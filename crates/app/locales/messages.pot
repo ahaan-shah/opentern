@@ -352,6 +352,9 @@ msgstr ""
 msgid "Add symbol"
 msgstr ""
 
+msgid "Add this library"
+msgstr ""
+
 msgid "Add to a watchlist section"
 msgstr ""
 
@@ -2673,9 +2676,6 @@ msgstr ""
 msgid "Fills orders on past bars along the smaller bars inside them, as TradingView's bar magnifier does"
 msgstr ""
 
-msgid "Filter"
-msgstr ""
-
 msgid "Filters in symbol search"
 msgstr ""
 
@@ -2977,7 +2977,7 @@ msgstr ""
 msgid "Hide the drawing toolbar"
 msgstr ""
 
-msgid "Hide the sidebar"
+msgid "Hide the sidebar ({0})"
 msgstr ""
 
 msgid "Hide toolbar"
@@ -3523,6 +3523,9 @@ msgid "Levels format"
 msgstr ""
 
 msgid "Leverage"
+msgstr ""
+
+msgid "Library"
 msgstr ""
 
 msgid "Like 15, 4h, D, W or 3M"
@@ -5075,6 +5078,9 @@ msgid "Paste an image"
 msgstr ""
 
 msgid "Paste it anywhere."
+msgstr ""
+
+msgid "Paste the code of {path} here."
 msgstr ""
 
 msgid "Paste the email password (an app password)."
