@@ -484,7 +484,12 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
 ## OpenCode (Dec 2026, `claude/acp.rs`)
 - **Why and how:** issue #98 asked for more agents and for local models; we
   added OpenCode only (MIT; its ACP is documented for "other ACP clients"; its
-  terms cover only its hosted services). It runs on the same ACP client as
+  terms cover only its hosted services). **No more agents for now** (the
+  maintainer, 17 Dec 2026; #98 closed as not planned): the four cover what
+  most people use, OpenCode covers other and local models, and Python scripts
+  cover homemade trading logic. No custom agent files, no ACP Registry, no
+  Copilot (its terms allow it; too few traders use it). New agents are asked
+  for in Discussions → Ideas and considered if they get traction. It runs on the same ACP client as
   agy (`acp::Acp`, `agent` in its state): `opencode acp`, nothing else on the
   command line. Checked against OpenCode 2.5.0 (Arch's package) with Ollama
   0.40 and qwen3:4b, and its free hosted models.
