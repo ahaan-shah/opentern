@@ -95,6 +95,13 @@ experimental realtime voice mode; Antigravity and OpenCode have nothing. The
 fallback that works for every agent is local Whisper (`cpal` + `whisper-rs`, model
 downloaded on request). Recheck the CLIs before picking.
 
+## Robustness mode in Strategy Lab (on hold, 17 Dec 2026)
+A fifth Lab mode that runs a strategy through tests the user picks (settings
+nudged, other markets, start dates, back in time, chosen time windows) and
+grades each run by rules the user writes. The full build guide is
+`docs/robustness-mode.md` (git-ignored, on the maintainer's machine only):
+read it before starting. Don't build it without the maintainer's go.
+
 ## Feature ideas (Dec 2026)
 Raised after the performance rework. The bar magnifier is above, and live
 trading is on the roadmap. Built since (Dec 2026, notes in `docs/notes/`):

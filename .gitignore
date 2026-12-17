@@ -22,3 +22,5 @@ PR-handling.md
 # Shelved features kept for later (not shipped; see each folder's README).
 /shelved/
 pending-checks.md
+# The Robustness mode build guide (kept private; docs/ideas.md points to it).
+/docs/robustness-mode.md
