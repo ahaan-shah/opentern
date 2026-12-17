@@ -3557,6 +3557,7 @@ dependencies = [
  "resvg",
  "rfd",
  "ron",
+ "rquickjs",
  "rusqlite",
  "serde",
  "serde_json",

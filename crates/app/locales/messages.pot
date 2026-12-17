@@ -2733,6 +2733,9 @@ msgstr ""
 msgid "Filters in symbol search"
 msgstr ""
 
+msgid "Find"
+msgstr ""
+
 #, message
 msgid "Find files: {0}"
 msgstr ""
@@ -2906,6 +2909,12 @@ msgid "Give a trend line, a line or a rectangle text from the T on its bar. Drag
 msgstr ""
 
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
+msgstr ""
+
+msgid "Go"
+msgstr ""
+
+msgid "Go to line"
 msgstr ""
 
 msgid "Good Friday"
@@ -3307,6 +3316,9 @@ msgstr ""
 msgid "Intervals"
 msgstr ""
 
+msgid "Invalid regular expression"
+msgstr ""
+
 msgid "Invert"
 msgstr ""
 
@@ -3601,6 +3613,9 @@ msgid "Line break"
 msgstr ""
 
 msgid "Line color"
+msgstr ""
+
+msgid "Line out of range"
 msgstr ""
 
 msgid "Line style: {0}"
@@ -4034,6 +4049,9 @@ msgid "Martin Luther King Jr. Day"
 msgstr ""
 
 msgid "Mass Index"
+msgstr ""
+
+msgid "Match case"
 msgstr ""
 
 msgid "Max"
@@ -4487,6 +4505,9 @@ msgid "Next earnings {0}\nEstimate {1}"
 msgstr ""
 
 msgid "Next layout"
+msgstr ""
+
+msgid "Next match"
 msgstr ""
 
 #, message
@@ -5411,6 +5432,9 @@ msgstr ""
 msgid "Previous layout"
 msgstr ""
 
+msgid "Previous match"
+msgstr ""
+
 msgid "Previous workspace"
 msgstr ""
 
@@ -5745,6 +5769,9 @@ msgstr ""
 msgid "Regular"
 msgstr ""
 
+msgid "Regular expression"
+msgstr ""
+
 msgid "Rel volume"
 msgstr ""
 
@@ -5857,6 +5884,9 @@ msgid "Repeat"
 msgstr ""
 
 msgid "Replace"
+msgstr ""
+
+msgid "Replace all"
 msgstr ""
 
 msgid "Replace and restart"
@@ -6283,6 +6313,9 @@ msgstr ""
 
 #, message
 msgid "Search for {0}"
+msgstr ""
+
+msgid "Search limit reached"
 msgstr ""
 
 msgid "Search lists"
@@ -8083,6 +8116,9 @@ msgid "When you save a drawing template, tick Keep text and applying it puts the
 msgstr ""
 
 msgid "Whit Monday"
+msgstr ""
+
+msgid "Whole word"
 msgstr ""
 
 msgid "Why an alert didn't arrive"

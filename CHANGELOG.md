@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Script Editor editing shortcuts.** Ctrl+F finds text, Ctrl+H replaces it, and Ctrl+G jumps to a line. Ctrl+K followed by Ctrl+C comments lines, and Ctrl+K followed by Ctrl+U removes those comments.
+
 ## 0.3.26 (2026-12-17)
 
 The agent does much more: market overview charts, templates and layouts, every kind of alert, news, recolouring and undo. Your own Pine libraries work by version, two popular community libraries are built in, and a few Pine and chart bugs are fixed.

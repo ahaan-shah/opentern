@@ -2733,6 +2733,9 @@ msgstr "Исполняет ордера на прошлых барах по ме
 msgid "Filters in symbol search"
 msgstr "Фильтры в поиске символа"
 
+msgid "Find"
+msgstr "Найти"
+
 #, message
 msgid "Find files: {0}"
 msgstr "Найти файлы: {0}"
@@ -2907,6 +2910,12 @@ msgstr "Добавьте текст к линии тренда, линии ил�
 
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr "Gmail, Outlook и большинство служб требуют пароль приложения: создайте его в настройках безопасности своей учётной записи."
+
+msgid "Go"
+msgstr "Перейти"
+
+msgid "Go to line"
+msgstr "Перейти к строке"
 
 msgid "Good Friday"
 msgstr "Страстная пятница"
@@ -3307,6 +3316,9 @@ msgstr "Интервал"
 msgid "Intervals"
 msgstr "Интервалы"
 
+msgid "Invalid regular expression"
+msgstr "Недопустимое регулярное выражение"
+
 msgid "Invert"
 msgstr "Перевернуть"
 
@@ -3602,6 +3614,9 @@ msgstr "Линейный прорыв"
 
 msgid "Line color"
 msgstr "Цвет линии"
+
+msgid "Line out of range"
+msgstr "Номер строки вне диапазона"
 
 msgid "Line style: {0}"
 msgstr "Тип линии: {0}"
@@ -4035,6 +4050,9 @@ msgstr "День Мартина Лютера Кинга"
 
 msgid "Mass Index"
 msgstr "Индекс массы"
+
+msgid "Match case"
+msgstr "Учитывать регистр"
 
 msgid "Max"
 msgstr "Максимум"
@@ -4488,6 +4506,9 @@ msgstr "Следующий отчёт {0}\nПрогноз {1}"
 
 msgid "Next layout"
 msgstr "Следующий макет"
+
+msgid "Next match"
+msgstr "Следующее совпадение"
 
 #, message
 msgid "Next rebalance {0} (1 April and 1 October)."
@@ -5411,6 +5432,9 @@ msgstr "Предыдущий бар"
 msgid "Previous layout"
 msgstr "Предыдущий макет"
 
+msgid "Previous match"
+msgstr "Предыдущее совпадение"
+
 msgid "Previous workspace"
 msgstr "Предыдущая рабочая область"
 
@@ -5745,6 +5769,9 @@ msgstr "Канал регрессии, Голова и плечи, ABCD, Вол�
 msgid "Regular"
 msgstr "Обычный"
 
+msgid "Regular expression"
+msgstr "Регулярное выражение"
+
 msgid "Rel volume"
 msgstr "Отн. объём"
 
@@ -5858,6 +5885,9 @@ msgstr "Повтор"
 
 msgid "Replace"
 msgstr "Заменить"
+
+msgid "Replace all"
+msgstr "Заменить всё"
 
 msgid "Replace and restart"
 msgstr "Заменить и перезапустить"
@@ -6284,6 +6314,9 @@ msgstr "Поиск чатов"
 #, message
 msgid "Search for {0}"
 msgstr "Искать {0}"
+
+msgid "Search limit reached"
+msgstr "Достигнут предел поиска"
 
 msgid "Search lists"
 msgstr "Поиск списков"
@@ -8084,6 +8117,9 @@ msgstr "При сохранении шаблона рисунка отметьт
 
 msgid "Whit Monday"
 msgstr "Духов день"
+
+msgid "Whole word"
+msgstr "Слово целиком"
 
 msgid "Why an alert didn't arrive"
 msgstr "Почему оповещение не дошло"

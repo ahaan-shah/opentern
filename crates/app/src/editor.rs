@@ -16,6 +16,8 @@ use egui::text::{CCursor, CCursorRange, LayoutJob, TextFormat};
 use egui::{Align2, Color32, CornerRadius, FontId, Id, Key, Modifiers, Rect, Sense, Stroke, Ui, pos2, vec2};
 use std::time::SystemTime;
 
+mod essentials;
+
 /// An open file (a tab).
 pub struct Doc {
     /// The file name in the scripts folder, or `builtin:<id>`.
@@ -98,6 +100,7 @@ pub struct Editor {
     seen_active: Option<String>,
     /// Completions open under the cursor, for this file (its key).
     pub(crate) complete: Option<(String, crate::complete::Popup)>,
+    essentials: essentials::Essentials,
     /// The Pine debugger (the Debug tab).
     pub(crate) debug: crate::debugger::Debugger,
 }
@@ -131,12 +134,18 @@ impl Default for Editor {
             clip: None,
             seen_active: None,
             complete: None,
+            essentials: Default::default(),
             debug: Default::default(),
         }
     }
 }
 
 impl Editor {
+    pub(crate) fn editing_tools_handle_escape(&self, ctx: &egui::Context) -> bool {
+        self.doc()
+            .is_some_and(|doc| self.essentials.handles_escape(ctx, Id::new(("code", &doc.key))))
+    }
+
     pub fn doc(&self) -> Option<&Doc> {
         self.docs.get(self.active)
     }
@@ -1851,6 +1860,7 @@ impl App {
             .hline(bar.x_range(), bar.bottom() - 0.5, Stroke::new(1.0, c.line));
 
         if self.editor.docs.is_empty() {
+            self.editor.essentials.reset(None);
             let rest = Rect::from_min_max(pos2(full.left(), bar.bottom()), full.max);
             let mut e = ui.new_child(egui::UiBuilder::new().max_rect(rest.shrink(20.0)));
             crate::widgets::empty_state(&mut e, t, ph::CODE, tr("No file open"));
@@ -2112,6 +2122,22 @@ impl App {
         // meanwhile.
         let typing = self.typing_view(&key);
         let readonly = doc.readonly || typing.is_some();
+        let id = Id::new(("code", &key));
+        let tools_active =
+            self.layout.tab == Some(crate::shell::Tab::Editor) && self.modal.is_none() && self.settings.is_none();
+        if tools_active {
+            let action = self.editor.essentials.shortcuts(ui, id, &doc.text, readonly);
+            let doc = &mut self.editor.docs[a];
+            if let Some(action) = action {
+                self.editor
+                    .essentials
+                    .apply_comment(ui.ctx(), id, &mut doc.text, comment_prefix(lang), action);
+            }
+            self.editor.essentials.show(ui, t, id, rect, &mut doc.text, readonly);
+        } else {
+            self.editor.essentials.reset(None);
+        }
+        let doc = &self.editor.docs[a];
         // An empty script's watermark: what it was made as, or for a library
         // just added by "Add this library", where its code goes.
         let watermark = (doc.text.is_empty() && !readonly)
@@ -2129,7 +2155,6 @@ impl App {
             .find(|r| r.file == key)
             .and_then(|r| r.error.as_deref())
             .and_then(|e| error_line(e, &key));
-        let id = Id::new(("code", &key));
         let font = FontId::monospace(CODE_SIZE);
         let row_h = ui.fonts_mut(|f| f.row_height(&font));
         let char_w = ui.fonts_mut(|f| f.glyph_width(&font, 'm'));
@@ -2195,8 +2220,11 @@ impl App {
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(text_rect));
         child.set_clip_rect(text_rect.intersect(ui.clip_rect()));
         let tt = *t;
+        let reveal = self.editor.essentials.take_reveal();
+        let essentials = &self.editor.essentials;
         let mut layouter = |ui: &Ui, text: &dyn egui::TextBuffer, _wrap: f32| {
             let mut job = highlight_cached(text.as_str(), lang, &tt, FontId::monospace(CODE_SIZE));
+            essentials.highlight(&mut job, &tt, ui.ctx(), id);
             job.wrap.max_width = f32::INFINITY;
             ui.ctx().fonts_mut(|f| f.layout_job(job))
         };
@@ -2237,12 +2265,14 @@ impl App {
                             bottom: 8,
                         })
                 }
-                let out = if readonly {
-                    let mut ro: &str = doc.text.as_str();
-                    edit(&mut ro, id, width, rows).layouter(&mut layouter).show(ui)
-                } else {
-                    edit(&mut doc.text, id, width, rows).layouter(&mut layouter).show(ui)
-                };
+                let out = essentials.keep_code_selection(ui, id, |ui| {
+                    if readonly {
+                        let mut ro: &str = doc.text.as_str();
+                        edit(&mut ro, id, width, rows).layouter(&mut layouter).show(ui)
+                    } else {
+                        edit(&mut doc.text, id, width, rows).layouter(&mut layouter).show(ui)
+                    }
+                });
                 // Selecting past the top or bottom (or the sides) scrolls.
                 let code = Rect::from_min_max(pos2(view.left() + gutter_w, view.top()), view.max);
                 crate::widgets::drag_autoscroll(ui, id, code);
@@ -2255,13 +2285,27 @@ impl App {
                 {
                     let ci = cr.primary.index.0;
                     typed_at = Some((ci, out.response.response.changed(), typed));
+                    if out.response.response.changed() && essentials.search_is_open() {
+                        ui.ctx().request_repaint();
+                    }
                     let at = word_start.filter(|s| *s <= ci).unwrap_or(ci);
                     caret_rect = Some(g.pos_from_cursor(CCursor::new(at)).translate(origin.to_vec2()));
                 }
                 let full_x = view.x_range();
                 let mut under = Vec::new();
                 let mut over = Vec::new();
-                let cursor_line = out.cursor_range.map(|cr| {
+                if !focused && let Some(ci) = essentials.empty_match_at(ui.ctx(), id, &doc.text) {
+                    let r = g.pos_from_cursor(CCursor::new(ci)).translate(origin.to_vec2());
+                    over.push(egui::Shape::vline(r.left(), r.y_range(), Stroke::new(2.0, t.accent)));
+                }
+                let selection = out.cursor_range.or_else(|| {
+                    if essentials.search_is_open() {
+                        egui::TextEdit::load_state(ui.ctx(), id)?.cursor.char_range()
+                    } else {
+                        None
+                    }
+                });
+                let cursor_line = selection.map(|cr| {
                     let ci = cr.primary.index.0;
                     let before: String = doc.text.chars().take(ci).collect();
                     let line = before.matches('\n').count();
@@ -2368,6 +2412,16 @@ impl App {
                     );
                     ui.scroll_to_rect(near, None);
                 }
+                if let Some(ci) = reveal {
+                    let r = g.pos_from_cursor(CCursor::new(ci)).translate(origin.to_vec2());
+                    let visible = Rect::from_min_max(pos2(view.left() + gutter_w, view.top()), view.max);
+                    if !visible.contains_rect(r) {
+                        ui.scroll_to_rect(
+                            Rect::from_min_max(pos2(r.left() - gutter_w, r.top()), r.max),
+                            Some(egui::Align::Center),
+                        );
+                    }
+                }
                 if let Some(line) = ui.data_mut(|d| d.remove_temp::<usize>(id.with("scroll-to")))
                     && let Some(row) = g.rows.get(line)
                 {
@@ -2376,6 +2430,7 @@ impl App {
                 }
             });
         });
+        self.editor.essentials.finish_frame(ui.ctx(), id);
         if let Some(cr) = caret {
             self.editor.caret = cr;
         }
@@ -3502,6 +3557,100 @@ mod tests {
             assert_eq!(job.text, src);
             assert!(job.sections.len() > 10);
         }
+    }
+
+    #[test]
+    fn editing_tools_from_the_script_editor() {
+        use egui::{Event, Key, Modifiers};
+
+        let mut d = crate::drive::Driver::new("editor-essentials");
+        let path = d.app.scripts_dir().join("editing.pine");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let source = "alpha ALPHA\n".to_string() + &(2..=180).map(|i| format!("n{i} = {i}\n")).collect::<String>();
+        std::fs::write(&path, &source).unwrap();
+        d.app.open_in_editor("editing.pine");
+        d.app.layout.tab = Some(crate::shell::Tab::Editor);
+        d.app.layout.panel_h = 420.0;
+        for _ in 0..15 {
+            d.frame(vec![]);
+        }
+
+        let id = Id::new(("code", "editing.pine"));
+        let ctrl = Modifiers {
+            ctrl: true,
+            command: true,
+            ..Modifiers::NONE
+        };
+        let cursor = |ctx: &egui::Context| {
+            let r = egui::TextEdit::load_state(ctx, id)
+                .unwrap()
+                .cursor
+                .char_range()
+                .unwrap();
+            (r.primary.index.0, r.secondary.index.0)
+        };
+        let focus = |ctx: &egui::Context, at| {
+            essentials::set_cursor(ctx, id, CCursorRange::one(CCursor::new(at)));
+            ctx.memory_mut(|m| m.request_focus(id));
+        };
+
+        // Legacy toggle still adds and removes a line comment. Tab and Enter
+        // still reach the editor when neither editing popup has the keys.
+        focus(&d.ctx, 2);
+        d.key(Key::Slash, ctrl);
+        assert!(d.app.editor.doc().unwrap().text.starts_with("// alpha ALPHA\n"));
+        d.key(Key::Slash, ctrl);
+        assert_eq!(d.app.editor.doc().unwrap().text, source);
+        focus(&d.ctx, 0);
+        d.key(Key::Tab, Modifiers::NONE);
+        assert!(d.app.editor.doc().unwrap().text.starts_with("    alpha"));
+        // Reset after the Tab check. Shift+Tab is not asserted through Driver:
+        // the same round trip is not reproducible on the untouched baseline.
+        d.app.editor.docs[0].text.clone_from(&source);
+        focus(&d.ctx, 0);
+        d.key(Key::K, ctrl);
+        // The native egui-winit event for Ctrl+C.
+        d.mods = ctrl;
+        d.frame(vec![Event::Copy]);
+        d.mods = Modifiers::NONE;
+        assert!(d.app.editor.doc().unwrap().text.starts_with("// alpha"));
+        d.key(Key::K, ctrl);
+        d.key(Key::U, ctrl);
+        assert_eq!(d.app.editor.doc().unwrap().text, source);
+        focus(&d.ctx, 11);
+        d.key(Key::Enter, Modifiers::NONE);
+        assert!(d.app.editor.doc().unwrap().text.starts_with("alpha ALPHA\n\n"));
+        d.app.editor.docs[0].text.clone_from(&source);
+
+        focus(&d.ctx, 1);
+        d.key(Key::F, ctrl);
+        assert!(d.ctx.memory(|m| m.has_focus(id.with("find"))));
+        assert_eq!(cursor(&d.ctx), (5, 0));
+        d.key(Key::F3, Modifiers::NONE);
+        assert_eq!(cursor(&d.ctx), (11, 6));
+        d.key(Key::Enter, Modifiers::NONE);
+        assert_eq!(cursor(&d.ctx), (5, 0));
+        d.key(Key::Escape, Modifiers::NONE);
+        assert!(d.ctx.memory(|m| m.has_focus(id)));
+        assert_eq!(cursor(&d.ctx), (5, 0));
+
+        d.key(Key::G, ctrl);
+        d.frame(vec![Event::Text("140".into())]);
+        d.key(Key::Enter, Modifiers::NONE);
+        let at = source.find("n140 =").unwrap();
+        assert_eq!(cursor(&d.ctx), (at, at));
+        assert!(d.ctx.memory(|m| m.has_focus(id)));
+        for _ in 0..45 {
+            d.frame(vec![]);
+        }
+        assert!(!d.text_rects("140").is_empty(), "the target line is in the viewport");
+
+        d.key(Key::B, ctrl);
+        assert!(!d.app.editor.sidebar);
+        d.key(Key::S, ctrl);
+        assert_eq!(std::fs::read_to_string(path).unwrap(), source);
+        d.key(Key::W, ctrl);
+        assert!(d.app.editor.docs.is_empty());
     }
 
     /// Issue #111: dragging a selection past the bottom of the code keeps

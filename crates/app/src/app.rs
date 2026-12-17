@@ -3062,6 +3062,16 @@ impl App {
     /// TradingView's keys: start typing for symbol search, `/` for
     /// indicators, Alt+R to reset the chart.
     pub(crate) fn shortcuts(&mut self, ctx: &egui::Context) {
+        // Escape releases egui focus before the editor draws. Reserve it for
+        // the focused editor popup before the chart shortcuts see it.
+        if self.modal.is_none()
+            && self.settings.is_none()
+            && self.layout.tab == Some(crate::shell::Tab::Editor)
+            && ctx.input(|i| i.key_pressed(egui::Key::Escape) && !i.modifiers.any())
+            && self.editor.editing_tools_handle_escape(ctx)
+        {
+            return;
+        }
         if self.modal.is_none()
             && self.study_menu.is_none()
             && ctx.input(|i| i.key_pressed(egui::Key::Escape))
