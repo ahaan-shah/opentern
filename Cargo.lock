@@ -3532,6 +3532,7 @@ dependencies = [
  "eframe",
  "egui",
  "egui-phosphor",
+ "flate2",
  "fontdb",
  "getrandom 0.3.4",
  "jiff",

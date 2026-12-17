@@ -659,6 +659,23 @@ pub fn install_fonts(ctx: &egui::Context, font_name: &str) {
             .into(),
     );
 
+    // Every emoji, in one colour (Noto Emoji, scripts/i18n-fonts.py). Ahead
+    // of egui's own older cut, which lacks hundreds (🤣 🙂 🤔 🟢) and can't
+    // join flags, skin tones and families; sized as egui sizes that one.
+    fonts.font_data.insert(
+        "emoji".into(),
+        FontData::from_static(EMOJI)
+            .tweak(egui::FontTweak {
+                scale: 0.81,
+                ..Default::default()
+            })
+            .into(),
+    );
+    for v in fonts.families.values_mut() {
+        let at = v.iter().position(|n| n == "NotoEmoji-Regular").unwrap_or(v.len());
+        v.insert(at, "emoji".into());
+    }
+
     // The computer's own fonts, last, for what nothing bundled draws
     // (sysfonts.rs; none until they've been found).
     let system: Vec<String> = crate::sysfonts::faces().iter().map(|f| f.key.clone()).collect();
@@ -750,6 +767,8 @@ pub fn install_fonts(ctx: &egui::Context, font_name: &str) {
     fonts.font_data.insert(FILLED.into(), unhinted(fill));
     ctx.set_fonts(fonts);
 }
+
+const EMOJI: &[u8] = include_bytes!("../assets/fonts/i18n/emoji-Regular.ttf");
 
 const FILLED: &str = "phosphor-fill";
 
@@ -1060,6 +1079,27 @@ mod tests {
 
     /// The styled letters scripts' tables use (some write
     /// their labels in them) have a font: they drew as boxes.
+    #[test]
+    fn emoji_have_a_font_and_join_up() {
+        let ctx = egui::Context::default();
+        super::install_fonts(&ctx, "Inter");
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            for id in [super::regular(14.0), super::medium(14.0), egui::FontId::monospace(14.0)] {
+                ui.fonts_mut(|f| {
+                    for c in "🤣🙂🤔🥳🟢🚀🔥🫡🫨🪙".chars() {
+                        assert!(f.has_glyph(&id, c), "{c} in {id:?}");
+                    }
+                    let mut width = |s: &str| f.layout_no_wrap(s.into(), id.clone(), egui::Color32::WHITE).size().x;
+                    let one = width("🙂");
+                    for s in ["🇮🇳", "👍🏽", "👨‍👩‍👧"] {
+                        assert!(width(s) < one * 1.5, "{s} is one picture");
+                    }
+                });
+            }
+        });
+        out.textures_delta.clear();
+    }
+
     #[test]
     fn styled_letters_have_a_font() {
         use skrifa::MetadataProvider;

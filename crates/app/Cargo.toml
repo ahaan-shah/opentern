@@ -32,6 +32,8 @@ opentern-i18n-macros = { version = "0.3.26", path = "../i18n-macros" }
 opentern-pine = { version = "0.3.26", path = "../pine" }
 opentern-script = { version = "0.3.26", path = "../script" }
 opentern-series = { version = "0.3.26", path = "../series" }
+# The packed colour emoji (emoji.rs); already in the tree.
+flate2 = "1.1"
 # Fonts on the computer, as fallbacks for scripts the bundled ones lack
 # (sysfonts.rs); mapped, not read, so only glyphs drawn cost memory.
 fontdb = { version = "0.24", default-features = false, features = ["std", "fs", "fontconfig"] }

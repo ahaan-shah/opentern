@@ -63,9 +63,8 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
 - **Enter / Shift+Enter:** `consume_key(NONE, Enter)` ignores Shift (egui's
   `matches_logically`), so the composer removes only exact plain-Enter events;
   Shift+Enter reaches the TextEdit as a new line.
-- **Emoji** are pasted (no picker; the maintainer didn't want a button). egui
-  draws them with its bundled monochrome Noto Emoji: no colour, and newer ones
-  it lacks (🤣 🙂 🤔 🥳 🟢) show as boxes.
+- **Emoji** are pasted (no picker; the maintainer didn't want a button). They
+  draw in colour, as everywhere (`docs/notes/i18n.md` → Emoji).
 - Never read `ctx.data` (e.g. `code_color`) inside `ui.fonts_mut(|…|)`: the
   context is locked there and the frame deadlocks (the stall watchdog fires).
 - Stills: `agent:claude|codex` picks an agent (skips the picker).

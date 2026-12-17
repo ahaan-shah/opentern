@@ -854,7 +854,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 
 ------------------------------------------------------------------------------
-Noto Sans Devanagari, Noto Sans JP, Noto Sans SC, subset (SIL Open Font License 1.1)
+Noto Sans Devanagari, Noto Sans JP, Noto Sans SC, Noto Sans Math, Noto Emoji, subset (SIL Open Font License 1.1)
 ------------------------------------------------------------------------------
 
 Noto Sans JP and Noto Sans SC:
@@ -862,6 +862,12 @@ Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Sour
 
 Noto Sans Devanagari:
 Copyright 2022 The Noto Project Authors (https://github.com/notofonts/devanagari)
+
+Noto Sans Math (math-Regular.ttf):
+Copyright 2022 Google LLC. All Rights Reserved.
+
+Noto Emoji (emoji-Regular.ttf):
+Copyright 2013 Google LLC
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
@@ -1226,6 +1232,15 @@ Exchange trading days (crates/core/src/venue_days.rs)
 
 Generated from exchange_calendars, Apache License 2.0,
 https://github.com/gerrymanoim/exchange_calendars
+
+
+------------------------------------------------------------------------------
+Emoji (crates/app/assets/emoji)
+------------------------------------------------------------------------------
+
+Twemoji 17.0.3, graphics licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Copyright Twitter, Inc and other contributors, and jdecked,
+https://github.com/jdecked/twemoji. Packed into one file, otherwise unchanged.
 
 
 ------------------------------------------------------------------------------

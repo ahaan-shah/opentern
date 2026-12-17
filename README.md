@@ -387,6 +387,7 @@ latest release; if `main` has changes that aren't released yet, you get them ear
 by file, with their authors credited in [docs/indicators.md](docs/indicators.md).
 The licenses of everything Opentern includes are in
 [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt) (`opentern --licenses`).
+Emoji are [Twemoji](https://github.com/jdecked/twemoji), CC BY 4.0.
 
 **Scripts and agents run on your computer.** Python scripts run in your own
 Python interpreter with the same access to your files, network and computer as

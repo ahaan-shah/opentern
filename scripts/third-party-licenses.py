@@ -84,7 +84,7 @@ def main():
         (fonts / "OFL-LICENSES.txt").read_text(),
     )
     section(
-        "Noto Sans Devanagari, Noto Sans JP, Noto Sans SC, subset (SIL Open Font License 1.1)",
+        "Noto Sans Devanagari, Noto Sans JP, Noto Sans SC, Noto Sans Math, Noto Emoji, subset (SIL Open Font License 1.1)",
         (fonts / "i18n" / "OFL.txt").read_text(),
     )
     reg = pathlib.Path(next(p for p in meta["packages"] if p.get("source"))["manifest_path"]).parents[1]
@@ -108,6 +108,12 @@ def main():
         "Exchange trading days (crates/core/src/venue_days.rs)",
         "Generated from exchange_calendars, Apache License 2.0,\n"
         "https://github.com/gerrymanoim/exchange_calendars",
+    )
+    section(
+        "Emoji (crates/app/assets/emoji)",
+        "Twemoji 17.0.3, graphics licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/\n"
+        "Copyright Twitter, Inc and other contributors, and jdecked,\n"
+        "https://github.com/jdecked/twemoji. Packed into one file, otherwise unchanged.",
     )
     section(
         "Country flags (crates/app/assets/flags)",

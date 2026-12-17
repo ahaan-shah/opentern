@@ -2,7 +2,8 @@
 """Builds the small fonts that draw the interface in Russian, Hindi,
 Japanese and Chinese: crates/app/assets/fonts/i18n/. Also math-Regular.ttf,
 the styled letters (𝐁𝐨𝐥𝐝, 𝘐𝘵𝘢𝘭𝘪𝘤, 𝒮𝒸𝓇𝒾𝓅𝓉, U+1D400 to U+1D7FF) that Pine
-scripts put in their tables and labels.
+scripts put in their tables and labels, and emoji-Regular.ttf, every emoji in
+one colour (egui's own emoji font is an old one that lacks hundreds).
 
 The interface fonts are Latin only and many computers have no Chinese or
 Japanese font, so each script gets a subset of an open font (Inter, Noto
@@ -10,7 +11,7 @@ Sans; SIL Open Font License) with what the catalogs use. Re-run after the
 catalogs change (a test says when a character is missing):
 
     pip install fonttools
-    python3 scripts/i18n-fonts.py [cache folder] [--math-only]
+    python3 scripts/i18n-fonts.py [cache folder] [--math-only | --emoji-only]
 """
 
 import pathlib
@@ -33,6 +34,7 @@ SOURCES = {
     "japanese": ("notosansjp/NotoSansJP%5Bwght%5D.ttf", "Noto Sans JP"),
     "chinese": ("notosanssc/NotoSansSC%5Bwght%5D.ttf", "Noto Sans SC"),
 }
+EMOJI = ("notoemoji/NotoEmoji%5Bwght%5D.ttf", "Noto Emoji")
 MATH = ("notosansmath/NotoSansMath-Regular.ttf", "Noto Sans Math")
 # Language names in the picker, whatever the language.
 NAMES = "日本語简体中文"
@@ -71,12 +73,37 @@ def math(cache):
     print(f"{out.name}: {len(font.getBestCmap())} characters, {out.stat().st_size // 1024} KB ({MATH[1]})")
 
 
+def emoji(cache):
+    src = cache / "emoji.ttf"
+    if not src.exists():
+        urllib.request.urlretrieve(BASE + EMOJI[0], src)
+    font = instancer.instantiateVariableFont(TTFont(src), {"wght": 400})
+    opts = subset.Options()
+    # Joins flags, skin tones and families into one picture.
+    opts.layout_features = ["ccmp"]
+    opts.hinting = False
+    opts.name_IDs = [0, 1, 2, 13, 14]
+    opts.notdef_outline = True
+    s = subset.Subsetter(opts)
+    # Without egui's box for missing characters: it takes whatever font has
+    # that to lack everything (`has_glyph`).
+    s.populate(unicodes=[c for c in font.getBestCmap() if c > 0x2000 and c != 0x25FB])
+    s.subset(font)
+    out = OUT / "emoji-Regular.ttf"
+    font.save(out)
+    print(f"{out.name}: {len(font.getBestCmap())} characters, {out.stat().st_size // 1024} KB ({EMOJI[1]})")
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     cache = pathlib.Path(args[0]) if args else pathlib.Path(tempfile.mkdtemp())
     OUT.mkdir(parents=True, exist_ok=True)
-    math(cache)
+    if "--emoji-only" not in sys.argv:
+        math(cache)
     if "--math-only" in sys.argv:
+        return
+    emoji(cache)
+    if "--emoji-only" in sys.argv:
         return
     for name, (url, family) in SOURCES.items():
         src = cache / f"{name}.ttf"

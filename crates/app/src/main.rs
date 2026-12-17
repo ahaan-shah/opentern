@@ -32,6 +32,7 @@ mod dialogs;
 mod dom;
 mod drawbar;
 mod editor;
+mod emoji;
 mod equity;
 mod favbar;
 mod feeds;

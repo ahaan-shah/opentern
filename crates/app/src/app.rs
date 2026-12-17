@@ -338,6 +338,7 @@ impl App {
             crate::sysfonts::start(move || wake.request_repaint());
         }
         crate::popups::install(ctx);
+        crate::emoji::install(ctx);
         let theme = ThemeState::new(ctx, &store.settings().theme);
         // The proxy before anything connects (its password, if any, comes
         // from the keychain with the keys).
@@ -2444,7 +2445,11 @@ impl App {
                 tool,
                 pts,
                 style: DrawStyle::for_tool(tool),
-                text: text.into(),
+                text: if mode == "emoji" {
+                    format!("🟢 {text} 🚀")
+                } else {
+                    text.into()
+                },
                 locked: false,
                 hidden: false,
                 visible_on: None,
