@@ -318,7 +318,7 @@ impl ScriptCol {
 }
 
 /// Saved between launches (settings key `screener`).
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ScreenSetup {
     pub universe: Universe,
@@ -572,7 +572,12 @@ impl Screener {
 
     /// The symbols that pass the filters, in the table's order, once the
     /// run is done.
-    fn matches(&self) -> Vec<Symbol> {
+    /// Every symbol in the table, matching or not.
+    pub(crate) fn symbols(&self) -> Vec<Symbol> {
+        self.rows.iter().map(|r| r.symbol.clone()).collect()
+    }
+
+    pub(crate) fn matches(&self) -> Vec<Symbol> {
         if self.pending > 0 {
             return Vec::new();
         }
@@ -1623,7 +1628,7 @@ impl App {
 
     /// Puts a saved screen in place of the indicators and filters, and
     /// runs it.
-    fn apply_screen_template(&mut self, name: &str) {
+    pub(crate) fn apply_screen_template(&mut self, name: &str) {
         let Some(tpl) = self
             .store
             .templates(&TemplateKind::Screener.key())

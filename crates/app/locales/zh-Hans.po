@@ -620,6 +620,10 @@ msgstr "澳新军团日"
 msgid "Applied a lab result"
 msgstr "已应用实验室结果"
 
+#, message
+msgid "Applied the template {0}"
+msgstr "已应用模板 {0}"
+
 msgid "Applied to the chart."
 msgstr "已应用到图表。"
 
@@ -631,6 +635,10 @@ msgstr "应用最佳"
 
 msgid "Apply defaults"
 msgstr "应用默认值"
+
+#, message
+msgid "Apply the template {0}"
+msgstr "应用模板 {0}"
 
 msgid "Apply to all charts"
 msgstr "应用到所有图表"
@@ -1258,8 +1266,14 @@ msgstr "较前收盘涨跌"
 msgid "Change the interval"
 msgstr "更改周期"
 
+msgid "Change the layout"
+msgstr "更改布局"
+
 msgid "Change the strategy settings"
 msgstr "更改策略设置"
+
+msgid "Change the theme"
+msgstr "更改主题"
 
 #, message
 msgid "Change the {what}"
@@ -1271,6 +1285,12 @@ msgstr "更改 {0}"
 #, message
 msgid "Change {0}'s inputs"
 msgstr "更改 {0} 的参数"
+
+msgid "Changed the layout"
+msgstr "已更改布局"
+
+msgid "Changed the theme"
+msgstr "已更改主题"
 
 #, message
 msgid "Changed the {what}"
@@ -1498,6 +1518,12 @@ msgstr "关闭 ({0})"
 msgid "Close others"
 msgstr "关闭其他"
 
+msgid "Close the market overview"
+msgstr "关闭市场概览"
+
+msgid "Close the panel"
+msgstr "关闭面板"
+
 msgid "Close the position at market"
 msgstr "按市价平仓"
 
@@ -1509,6 +1535,12 @@ msgstr "休市"
 
 msgid "Closed bars"
 msgstr "仅已收盘的 K 线"
+
+msgid "Closed the market overview"
+msgstr "已关闭市场概览"
+
+msgid "Closed the panel"
+msgstr "已关闭面板"
 
 #, message
 msgid "Closed {0}."
@@ -2078,8 +2110,16 @@ msgstr "删除列表"
 msgid "Delete only triggered"
 msgstr "仅删除已触发"
 
+#, message
+msgid "Delete the layout {0}"
+msgstr "删除布局 {0}"
+
 msgid "Delete the selected drawing"
 msgstr "删除选中的绘图"
+
+#, message
+msgid "Delete the template {0}"
+msgstr "删除模板 {0}"
 
 msgid "Delete this account"
 msgstr "删除此账户"
@@ -2095,6 +2135,14 @@ msgstr "删除 {f}？再次选择“删除”以确认。"
 #, message
 msgid "Deleted the folder {dir}."
 msgstr "已删除文件夹 {dir}。"
+
+#, message
+msgid "Deleted the layout {0}"
+msgstr "已删除布局 {0}"
+
+#, message
+msgid "Deleted the template {0}"
+msgstr "已删除模板 {0}"
 
 #, message
 msgid "Deleted {0}"
@@ -3686,14 +3734,26 @@ msgstr "多头持仓"
 msgid "Long {0}"
 msgstr "多头 {0}"
 
+msgid "Look at its changes"
+msgstr "查看自己的更改"
+
 msgid "Look at the chart"
 msgstr "查看图表"
+
+msgid "Look at the colours"
+msgstr "查看颜色"
 
 msgid "Look at the drawings"
 msgstr "查看绘图"
 
 msgid "Look at the paper account"
 msgstr "查看模拟账户"
+
+msgid "Look at your layouts"
+msgstr "查看你的布局"
+
+msgid "Look at your templates"
+msgstr "查看你的模板"
 
 #, message
 msgid "Look at {0}"
@@ -3702,14 +3762,26 @@ msgstr "查看 {0}"
 msgid "Look up indicators"
 msgstr "查找指标"
 
+msgid "Looked at its changes"
+msgstr "已查看自己的更改"
+
 msgid "Looked at the chart"
 msgstr "已查看图表"
+
+msgid "Looked at the colours"
+msgstr "已查看颜色"
 
 msgid "Looked at the drawings"
 msgstr "已查看绘图"
 
 msgid "Looked at the paper account"
 msgstr "已查看模拟账户"
+
+msgid "Looked at your layouts"
+msgstr "已查看你的布局"
+
+msgid "Looked at your templates"
+msgstr "已查看你的模板"
 
 #, message
 msgid "Looked at {0}"
@@ -4810,6 +4882,13 @@ msgstr "打开面板"
 msgid "Open snapshots folder"
 msgstr "打开快照文件夹"
 
+#, message
+msgid "Open the layout {0}"
+msgstr "打开布局 {0}"
+
+msgid "Open the market overview"
+msgstr "打开市场概览"
+
 msgid "Open the scripts folder"
 msgstr "打开脚本文件夹"
 
@@ -4838,6 +4917,13 @@ msgstr "OpenCode 与代理页面"
 
 msgid "Opened Order flow"
 msgstr "已打开订单流"
+
+#, message
+msgid "Opened the layout {0}"
+msgstr "已打开布局 {0}"
+
+msgid "Opened the market overview"
+msgstr "已打开市场概览"
 
 #, message
 msgid "Opened {0}"
@@ -5550,6 +5636,16 @@ msgstr "读取日历"
 msgid "Read the chart's bars"
 msgstr "读取图表 K 线"
 
+msgid "Read the market overview"
+msgstr "读取市场概览"
+
+msgid "Read the news"
+msgstr "读取新闻"
+
+#, message
+msgid "Read the news on {0}"
+msgstr "读取 {0} 的新闻"
+
 msgid "Read the order book"
 msgstr "读取订单簿"
 
@@ -5597,6 +5693,12 @@ msgstr "接收"
 
 msgid "Receiving from {peer}"
 msgstr "正在从 {peer} 接收"
+
+msgid "Recolour the charts"
+msgstr "更改图表颜色"
+
+msgid "Recoloured the charts"
+msgstr "已更改图表颜色"
 
 msgid "Reconnecting"
 msgstr "重新连接中"
@@ -5785,6 +5887,9 @@ msgstr "重置设置"
 msgid "Reset the account to change its currency"
 msgstr "重置账户才能更改货币"
 
+msgid "Reset the chart colours"
+msgstr "重置图表颜色"
+
 msgid "Reset the chart view"
 msgstr "重置图表视图"
 
@@ -5796,6 +5901,12 @@ msgstr "重置成交"
 
 msgid "Resize and maximize charts"
 msgstr "调整图表大小并最大化"
+
+msgid "Resize the panels"
+msgstr "调整面板大小"
+
+msgid "Resized the panels"
+msgstr "已调整面板大小"
 
 msgid "Respect for the Aged Day"
 msgstr "敬老日"
@@ -6046,14 +6157,28 @@ msgstr "保存模板"
 msgid "Save template as"
 msgstr "将模板另存为"
 
+msgid "Save the layout"
+msgstr "保存布局"
+
 msgid "Save the results as CSV"
 msgstr "将结果保存为 CSV"
 
 msgid "Save the results as JSON"
 msgstr "将结果保存为 JSON"
 
+#, message
+msgid "Save the template {0}"
+msgstr "保存模板 {0}"
+
 msgid "Saved in your keychain (paste to replace)"
 msgstr "已保存在钥匙串中（粘贴可替换）"
+
+msgid "Saved the layout"
+msgstr "已保存布局"
+
+#, message
+msgid "Saved the template {0}"
+msgstr "已保存模板 {0}"
 
 #, message
 msgid "Saved to {0}"
@@ -6890,6 +7015,9 @@ msgstr "截取图表图片"
 msgid "Take a snapshot (Alt+S)"
 msgstr "截取快照 (Alt+S)"
 
+msgid "Take back a change"
+msgstr "撤销一项更改"
+
 msgid "Take profit"
 msgstr "止盈"
 
@@ -7280,6 +7408,9 @@ msgstr "错误代码过多，请重新开始。"
 
 msgid "Took a picture of the chart"
 msgstr "已截取图表图片"
+
+msgid "Took back a change"
+msgstr "已撤销一项更改"
 
 msgid "Top"
 msgstr "顶部"

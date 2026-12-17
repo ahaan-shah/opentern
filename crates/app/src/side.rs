@@ -101,6 +101,10 @@ impl App {
                 self.side.news = Some(result);
                 self.side.news_busy = None;
             }
+            // One the agent asked for.
+            opentern_data::Event::News { seq, result } if seq >= crate::claude::news::NEWS_BASE => {
+                self.claude.news.insert(seq, result);
+            }
             _ => {}
         }
     }

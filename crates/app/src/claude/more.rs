@@ -9,11 +9,12 @@ use super::tools::{error, pretty, text};
 use crate::app::App;
 use crate::chart::draw::{Along, DrawStyle, Drawing, FibLevel, Fork, Side, Sizing, TextAt, Tool};
 use crate::dialogs::TemplateKind;
+use opentern_engine::alerts::{Alert, Condition, Dir, Freq, ListTarget, Op};
 use opentern_series::Rgba;
 use opentern_series::study::LineStyle;
 use serde_json::{Value, json};
 
-fn hex(c: Rgba) -> String {
+pub(super) fn hex(c: Rgba) -> String {
     format!("#{:06X}", c.0 >> 8)
 }
 
@@ -517,6 +518,189 @@ impl App {
                 pretty(&out)
             }
             _ => return None,
+        })
+    }
+
+    /// The alert an `alerts` create call asks for.
+    pub(super) fn alert_from(&self, a: &Value) -> Result<Alert, String> {
+        let said = norm(st(a, "op"));
+        let op = match said.as_str() {
+            "crossingup" | "crossesup" | "up" => Op::CrossingUp,
+            "crossingdown" | "crossesdown" | "down" => Op::CrossingDown,
+            "greaterthan" | "above" | "gt" => Op::GreaterThan,
+            "lessthan" | "below" | "lt" => Op::LessThan,
+            _ => Op::Crossing,
+        };
+        let mut freq = match norm(st(a, "freq")).as_str() {
+            "onceperbar" => Freq::OncePerBar,
+            "onceperbarclose" => Freq::OncePerBarClose,
+            "everytime" => Freq::EveryTime,
+            _ => Freq::Once,
+        };
+        let mut tf = match st(a, "timeframe") {
+            "" => self.chart.tf.label(),
+            t => opentern_core::Timeframe::parse(t)
+                .ok_or(format!("\"{t}\" isn't a timeframe."))?
+                .label(),
+        };
+        let (ind, value) = (st(a, "indicator"), num(a, "value"));
+        // A watchlist alert runs on symbols no chart shows.
+        let mut anywhere = true;
+        let condition = if let Some(pct) = num(a, "change_pct") {
+            if !(pct.is_finite() && pct != 0.0) {
+                return Err("change_pct is the move in %, like 5.".into());
+            }
+            let dir = match said.as_str() {
+                _ if pct < 0.0 => Dir::Down,
+                "down" | "falls" | "drops" | "below" | "lessthan" | "crossingdown" => Dir::Down,
+                "up" | "rises" | "above" | "greaterthan" | "crossingup" => Dir::Up,
+                _ => Dir::Either,
+            };
+            // The day's change, as the watchlist's, unless told otherwise.
+            if st(a, "timeframe").is_empty() {
+                tf = "1D".into();
+            }
+            Condition::Move {
+                dir,
+                pct: pct.abs(),
+                bars: num(a, "bars").unwrap_or(1.0).clamp(1.0, 500.0) as u32,
+            }
+        } else if let Some(id) = num(a, "drawing") {
+            let Some(d) = self.chart.drawings.iter().find(|d| d.id == id as u64) else {
+                return Err("No drawing with that id on this chart (see drawings list).".into());
+            };
+            anywhere = false;
+            let c = crate::alerts::line_condition(d, op).ok_or(format!(
+                "{} can't have an alert: a trend line, ray, extended line, horizontal line or horizontal ray can.",
+                d.tool.name()
+            ))?;
+            // A trend line only counts between its ends.
+            if let Condition::Line {
+                extend: false, t1, t2, ..
+            } = &c
+                && *t1.max(t2) <= crate::alerts::now_ms()
+            {
+                return Err(
+                    "That trend line ends before now, so its alert could never go off. Draw a ray through the same points and use that."
+                        .into(),
+                );
+            }
+            c
+        } else if !ind.is_empty() {
+            let uid = self.find_study(ind).ok_or(format!("\"{ind}\" isn't on the chart."))?;
+            let sv = self.chart.studies.iter().find(|s| s.uid == uid);
+            let m = sv.ok_or("That study just went away.")?.meta();
+            let run = self.scripts.iter().find(|r| r.uid == Some(uid));
+            // Python runs only with the app, on the chart's symbol.
+            anywhere = run.is_none_or(|r| r.pine.is_some() || r.lang.in_process());
+            let want = st(a, "script_alert");
+            if want.is_empty() {
+                let pt = norm(st(a, "plot"));
+                let k = m.plots.iter().position(|p| norm(p.title) == pt);
+                if k.is_none() && !pt.is_empty() {
+                    let all: Vec<&str> = m.plots.iter().map(|p| p.title).collect();
+                    return Err(format!(
+                        "{} has no plot \"{}\". It has: {}.",
+                        m.short,
+                        st(a, "plot"),
+                        all.join(", ")
+                    ));
+                }
+                let k = k.unwrap_or(0);
+                let p = m.plots.get(k).ok_or(format!("{} has no plots to alert on.", m.short))?;
+                Condition::Plot {
+                    uid,
+                    study: m.short.to_string(),
+                    plot: k,
+                    title: format!("{} {}", m.short, p.title),
+                    op,
+                    value,
+                }
+            } else {
+                let run = run
+                    .filter(|_| anywhere)
+                    .ok_or(format!("{} has no alerts of its own.", m.short))?;
+                let titles = run.pine.as_ref().map(|p| p.alert_conditions()).unwrap_or_default();
+                let title = titles.iter().find(|t| norm(t) == norm(want)).cloned();
+                if title.is_none() && norm(want) != "any" {
+                    return Err(match titles.is_empty() {
+                        true => format!(
+                            "{} has no alertcondition(); use script_alert \"any\" for its alert() calls.",
+                            m.short
+                        ),
+                        false => format!(
+                            "{} has no alert \"{want}\". It has: {}; or any.",
+                            m.short,
+                            titles.join(", ")
+                        ),
+                    });
+                }
+                Condition::Script {
+                    uid,
+                    study: m.short.to_string(),
+                    title,
+                }
+            }
+        } else {
+            anywhere = false;
+            Condition::Price {
+                op,
+                value: value
+                    .ok_or("Say what to watch: \"value\" (a price), \"change_pct\", \"drawing\" or \"indicator\".")?,
+            }
+        };
+        let (wl, symbol) = (st(a, "watchlist"), st(a, "symbol"));
+        let mut list = None;
+        let symbol = if !wl.is_empty() {
+            let k = self.list_index(wl).ok_or(format!("No watchlist called \"{wl}\"."))?;
+            if !anywhere {
+                return Err(
+                    "A watchlist alert can watch a move in % (change_pct) or an indicator, not a price, a drawing or a Python script."
+                        .into(),
+                );
+            }
+            let w = &self.watchlists[k];
+            let symbols: Vec<_> = w.symbols().into_iter().take(crate::dialogs::alert::MAX_LIST).collect();
+            if symbols.is_empty() {
+                return Err(format!("{} has no symbols.", w.name));
+            }
+            list = Some(ListTarget {
+                name: w.name.clone(),
+                symbols,
+            });
+            // Once would stop at the first symbol.
+            if freq == Freq::Once {
+                freq = Freq::OncePerBar;
+            }
+            String::new()
+        } else if symbol.is_empty() {
+            self.chart.symbol.id.clone()
+        } else {
+            let id = match self.known_symbol(symbol) {
+                Some(s) => s.id,
+                None if symbol.contains(':') => symbol.to_uppercase(),
+                None => {
+                    return Err(format!(
+                        "Which {symbol}? Give its full id, like NASDAQ:AAPL (see search_symbols)."
+                    ));
+                }
+            };
+            if id != self.chart.symbol.id && (condition.on_study() || num(a, "drawing").is_some()) {
+                return Err("Indicators and drawings are the chart's: open the symbol first, or use watchlist.".into());
+            }
+            id
+        };
+        let expires = num(a, "expires_days").filter(|d| *d > 0.0);
+        Ok(Alert {
+            name: st(a, "name").to_string(),
+            symbol,
+            tf,
+            message: st(a, "message").to_string(),
+            freq,
+            condition,
+            list,
+            expires: expires.map(|d| crate::alerts::now_ms() + (d * 86_400_000.0) as i64),
+            ..Alert::default()
         })
     }
 

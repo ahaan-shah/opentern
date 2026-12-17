@@ -572,7 +572,30 @@ General → "Agent animations" (`App::agent_anim`, store key
     removed drawings and indicators fade or draw back as it clicks them. The
     Alert, Replay and Indicators buttons aren't pressed (the maintainer found
     it odd).
+  - *A new look sweeps across the chart* (`Cursor::repaint`, `old_look`): the
+    style is the new one at once, but `chart::ui::show` draws the chart as it
+    was, and the background, volume and bars left of the cursor in the new
+    look. A theme change presses the sun or moon and fades as always instead.
+  - *Several presses for one call:* `market_overview` does each part (market,
+    chart, period, sector, a line) as it's pressed (`overview_pressed`), then
+    the tool runs and finds it all done.
   - New tools: mark the spot (`cursor::mark`), and add a lead or a step.
+- **Tools added 17 Dec 2026** (tests: `claude/use_tests.rs`):
+  - `appearance`, `templates`, `layouts` (`claude/looks.rs`). Saving over a
+    template needs `replace`, deleting a layout `confirm`: the agent asks first.
+  - `undo` (`claude/undo.rs`): a copy of what a call may change (`areas`) is
+    kept before and after it, per chat. It refuses when the same thing changed
+    since, unless `force`. Not covered: workspaces, layouts, paper orders, the
+    Lab, files. A new tool that changes something: add it to `areas`.
+  - `market_overview` charts (`claude/charts.rs`): `chart_json` gives what each
+    chart of `analysis.rs` shows, and `findings`, sentences worked out from the
+    same numbers, so the agent reads conclusions rather than doing sums.
+    `custom_index` get/compare with `view` gives the same for indices.
+  - `alerts` create covers % moves, lines, scripts' own alerts and watchlists
+    (`alert_from`); it refuses a trend line that already ended (it could never
+    go off). `news` (`claude/news.rs`), `open_panel side`, `watchlist flag`.
+  - Left out on purpose: API keys, data sources, notification accounts and
+    export/import.
 - **`open_panel` sizes the bottom panel** (`size`: small, half, large, max or a
   percentage; `tab`) and the side one (`side_width`: narrow, normal, wide, max
   or a percentage of the window; alone it leaves the bottom panel be), and

@@ -36,7 +36,7 @@ fn strings(a: &Value, k: &str) -> Vec<String> {
     }
 }
 
-fn round(v: f64) -> Value {
+pub(super) fn round(v: f64) -> Value {
     if v.is_finite() {
         json!((v * 100.0).round() / 100.0)
     } else {
@@ -180,6 +180,14 @@ impl App {
         waiting == 0 && !def.pending && (def.ready() || def.members.is_empty())
     }
 
+    /// An index's board, or the chart of it `args` asks for.
+    pub(crate) fn index_answer(&mut self, ticker: &str, args: &Value) -> Option<Value> {
+        Some(match index_chart(args) {
+            Some(c) => self.index_chart(Some(ticker), c, args),
+            None => self.index_detail(ticker),
+        })
+    }
+
     fn wait_index(&mut self, (chat, request, id): (u64, &str, &Value), ticker: &str, rebalance: bool) -> Option<Value> {
         if self.index_settled(ticker, rebalance) {
             return Some(self.index_detail(ticker));
@@ -192,6 +200,7 @@ impl App {
                 ticker: ticker.to_string(),
                 rebalance,
                 note: String::new(),
+                args: Value::Null,
             },
             since: Instant::now(),
         });
@@ -227,9 +236,28 @@ impl App {
                 }
             }
             "get" => match def {
+                Some(d) if index_chart(a).is_some() => {
+                    if self.index_settled(&d.ticker, false) {
+                        return self.index_answer(&d.ticker, a);
+                    }
+                    let mut r = self.wait_index(ctx, &d.ticker, false);
+                    if let Some(Waiting {
+                        wait: Wait::Index { args, .. },
+                        ..
+                    }) = self.claude.waiting.last_mut()
+                    {
+                        *args = a.clone();
+                        r = None;
+                    }
+                    return r;
+                }
                 Some(d) => return self.wait_index(ctx, &d.ticker, false),
                 None => self.no_index(name),
             },
+            "compare" if let Some(c) = index_chart(a) => {
+                self.indices_want();
+                self.index_chart(None, c, a)
+            }
             "compare" => {
                 self.indices_want();
                 let defs = self.indices.defs.clone();
@@ -373,25 +401,8 @@ impl App {
                 None => self.no_index(name),
             },
             "open" | "show" => {
-                if let Some(v) = st(a, "view").get(..1) {
-                    self.indices.view = if v == "m" {
-                        crate::indices::View::Map
-                    } else {
-                        crate::indices::View::Table
-                    };
-                }
-                let m = norm(st(a, "metric"));
-                if !m.is_empty() {
-                    match Metric::ALL.into_iter().find(|k| norm(k.name()).starts_with(&m)) {
-                        Some(k) => self.indices.metric = k,
-                        None => {
-                            return Some(error(format!(
-                                "No metric \"{}\". Metrics: {}.",
-                                st(a, "metric"),
-                                Metric::ALL.map(|k| k.name()).join(", ")
-                            )));
-                        }
-                    }
+                if let Err(e) = self.index_view(a) {
+                    return Some(error(e));
                 }
                 self.layout.tab = Some(crate::shell::Tab::Indices);
                 self.last_tab = crate::shell::Tab::Indices;
@@ -493,10 +504,17 @@ impl App {
                 ticker,
                 rebalance: false,
                 note: format!("Saved.{missed}"),
+                args: Value::Null,
             },
             since: Instant::now(),
         });
     }
+}
+
+/// The chart a `view` names (the table and the map have no numbers of
+/// their own).
+fn index_chart(a: &Value) -> Option<crate::analysis::Chart> {
+    super::charts::chart_named(st(a, "view")).filter(|c| *c != crate::analysis::Chart::Map)
 }
 
 pub(crate) fn seasonal_answer(r: Result<Value, String>) -> Value {
@@ -512,85 +530,11 @@ pub const INDEX_WAIT: Duration = Duration::from_secs(90);
 // ------------------------------------------------------ market overview
 
 impl App {
-    pub(crate) fn tool_overview(&mut self, (chat, request, id): (u64, &str, &Value), a: &Value) -> Option<Value> {
-        use opentern_data::overview::{Market, Period};
-        let market = match st(a, "market") {
-            "" => self.overview.market,
-            m => match Market::from_key(&norm(m).replace("stocks", "")) {
-                Some(m) => m,
-                None => return Some(error("market is us, india or crypto.")),
-            },
-        };
-        let period = match st(a, "period") {
-            "" => self.overview.period,
-            p => match Period::from_label(p) {
-                Some(p) => p,
-                None => return Some(error("period is 1D, 1W, 1M, 3M, 6M, YTD or 1Y.")),
-            },
-        };
-        let mut a = a.clone();
-        a["market"] = json!(market.key());
-        a["period"] = json!(period.label());
-        match norm(st(&a, "action")).as_str() {
-            "close" => {
-                self.set_overview(false);
-                Some(text("The charts are showing again."))
-            }
-            "open" => {
-                self.overview.market = market;
-                self.overview.period = period;
-                self.overview.sector = match st(&a, "sector") {
-                    "" => None,
-                    s => Some(self.overview_sector(market, s).unwrap_or_else(|| s.to_string())),
-                };
-                self.save_overview();
-                self.set_overview(true);
-                Some(text(format!(
-                    "The overview shows {} ({}), {}{}.",
-                    market.label(),
-                    market.universe(),
-                    period.label(),
-                    self.overview
-                        .sector
-                        .as_ref()
-                        .map(|s| format!(", zoomed into {s}"))
-                        .unwrap_or_default()
-                )))
-            }
-            "get" => {
-                if self.overview.boards.contains_key(&market) {
-                    return Some(self.overview_answer(&a));
-                }
-                self.overview_fetch(market);
-                self.claude.waiting.push(Waiting {
-                    chat,
-                    request: request.to_string(),
-                    id: id.clone(),
-                    wait: Wait::Overview { market, args: a },
-                    since: Instant::now(),
-                });
-                None
-            }
-            _ => Some(error("action is open, close or get.")),
-        }
-    }
-
-    /// A sector's name as the board spells it.
-    fn overview_sector(&self, market: opentern_data::overview::Market, s: &str) -> Option<String> {
-        let b = self.overview.boards.get(&market)?;
-        let n = norm(s);
-        b.members
-            .iter()
-            .map(|m| &m.sector)
-            .find(|x| norm(x) == n || norm(x).starts_with(&n))
-            .cloned()
-    }
-
     pub(crate) fn overview_answer(&self, a: &Value) -> Value {
         use crate::overview::{sectors, weighted};
         use opentern_data::overview::{Market, Period, Sizing};
-        let market = Market::from_key(st(a, "market")).unwrap_or_default();
-        let period = Period::from_label(st(a, "period")).unwrap_or_default();
+        let market = Market::from_key(&norm(st(a, "market")).replace("stocks", "")).unwrap_or(self.overview.market);
+        let period = Period::from_label(st(a, "period")).unwrap_or(self.overview.period);
         let Some(b) = self.overview.boards.get(&market) else {
             return error(
                 self.overview
@@ -601,15 +545,17 @@ impl App {
             );
         };
         let sector = match st(a, "sector") {
-            "" => None,
-            s => match self.overview_sector(market, s) {
-                Some(s) => Some(s),
-                None => {
-                    let names: Vec<String> = sectors(b, None).into_iter().map(|g| g.0).collect();
-                    return error(format!("No sector called \"{s}\". Sectors: {}.", names.join(", ")));
-                }
+            "" | "all" => None,
+            s => match super::charts::sector_named(b, s) {
+                Ok(s) => Some(s),
+                Err(e) => return error(e),
             },
         };
+        if let Some(c) = super::charts::chart_named(st(a, "chart"))
+            && c != crate::analysis::Chart::Map
+        {
+            return self.overview_chart(b, a, sector.as_deref(), c, period);
+        }
         let top = a.get("top").and_then(Value::as_u64).unwrap_or(10).clamp(1, 50) as usize;
         let groups = sectors(b, sector.as_deref());
         let total: f64 = groups.iter().map(|g| g.1).sum();

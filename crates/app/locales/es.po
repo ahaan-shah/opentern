@@ -620,6 +620,10 @@ msgstr "Día de Anzac"
 msgid "Applied a lab result"
 msgstr "Aplicó un resultado del laboratorio"
 
+#, message
+msgid "Applied the template {0}"
+msgstr "Aplicó la plantilla {0}"
+
 msgid "Applied to the chart."
 msgstr "Aplicado al gráfico."
 
@@ -631,6 +635,10 @@ msgstr "Aplicar el mejor"
 
 msgid "Apply defaults"
 msgstr "Aplicar valores por defecto"
+
+#, message
+msgid "Apply the template {0}"
+msgstr "Aplicar la plantilla {0}"
 
 msgid "Apply to all charts"
 msgstr "Aplicar a todos los gráficos"
@@ -1258,8 +1266,14 @@ msgstr "Cambio desde el cierre anterior"
 msgid "Change the interval"
 msgstr "Cambiar el intervalo"
 
+msgid "Change the layout"
+msgstr "Cambiar el diseño"
+
 msgid "Change the strategy settings"
 msgstr "Cambiar los ajustes de la estrategia"
+
+msgid "Change the theme"
+msgstr "Cambiar el tema"
 
 #, message
 msgid "Change the {what}"
@@ -1271,6 +1285,12 @@ msgstr "Cambiar {0}"
 #, message
 msgid "Change {0}'s inputs"
 msgstr "Cambiar los parámetros de {0}"
+
+msgid "Changed the layout"
+msgstr "Cambió el diseño"
+
+msgid "Changed the theme"
+msgstr "Cambió el tema"
 
 #, message
 msgid "Changed the {what}"
@@ -1498,6 +1518,12 @@ msgstr "Cerrar ({0})"
 msgid "Close others"
 msgstr "Cerrar los demás"
 
+msgid "Close the market overview"
+msgstr "Cerrar el panorama del mercado"
+
+msgid "Close the panel"
+msgstr "Cerrar el panel"
+
 msgid "Close the position at market"
 msgstr "Cerrar la posición a mercado"
 
@@ -1509,6 +1535,12 @@ msgstr "Cerrado"
 
 msgid "Closed bars"
 msgstr "Solo barras cerradas"
+
+msgid "Closed the market overview"
+msgstr "Cerró el panorama del mercado"
+
+msgid "Closed the panel"
+msgstr "Cerró el panel"
 
 #, message
 msgid "Closed {0}."
@@ -2078,8 +2110,16 @@ msgstr "Eliminar lista"
 msgid "Delete only triggered"
 msgstr "Eliminar solo las disparadas"
 
+#, message
+msgid "Delete the layout {0}"
+msgstr "Eliminar el diseño {0}"
+
 msgid "Delete the selected drawing"
 msgstr "Eliminar el dibujo seleccionado"
+
+#, message
+msgid "Delete the template {0}"
+msgstr "Eliminar la plantilla {0}"
 
 msgid "Delete this account"
 msgstr "Eliminar esta cuenta"
@@ -2095,6 +2135,14 @@ msgstr "¿Eliminar {f}? Elige Eliminar otra vez para confirmar."
 #, message
 msgid "Deleted the folder {dir}."
 msgstr "Se eliminó la carpeta {dir}."
+
+#, message
+msgid "Deleted the layout {0}"
+msgstr "Eliminó el diseño {0}"
+
+#, message
+msgid "Deleted the template {0}"
+msgstr "Eliminó la plantilla {0}"
 
 #, message
 msgid "Deleted {0}"
@@ -3686,14 +3734,26 @@ msgstr "Posición larga"
 msgid "Long {0}"
 msgstr "Largo {0}"
 
+msgid "Look at its changes"
+msgstr "Mirar sus cambios"
+
 msgid "Look at the chart"
 msgstr "Mirar el gráfico"
+
+msgid "Look at the colours"
+msgstr "Mirar los colores"
 
 msgid "Look at the drawings"
 msgstr "Mirar los dibujos"
 
 msgid "Look at the paper account"
 msgstr "Mirar la cuenta simulada"
+
+msgid "Look at your layouts"
+msgstr "Mirar tus diseños"
+
+msgid "Look at your templates"
+msgstr "Mirar tus plantillas"
 
 #, message
 msgid "Look at {0}"
@@ -3702,14 +3762,26 @@ msgstr "Mirar {0}"
 msgid "Look up indicators"
 msgstr "Buscar indicadores"
 
+msgid "Looked at its changes"
+msgstr "Miró sus cambios"
+
 msgid "Looked at the chart"
 msgstr "Miró el gráfico"
+
+msgid "Looked at the colours"
+msgstr "Miró los colores"
 
 msgid "Looked at the drawings"
 msgstr "Miró los dibujos"
 
 msgid "Looked at the paper account"
 msgstr "Miró la cuenta simulada"
+
+msgid "Looked at your layouts"
+msgstr "Miró tus diseños"
+
+msgid "Looked at your templates"
+msgstr "Miró tus plantillas"
 
 #, message
 msgid "Looked at {0}"
@@ -4810,6 +4882,13 @@ msgstr "Abrir panel"
 msgid "Open snapshots folder"
 msgstr "Abrir carpeta de capturas"
 
+#, message
+msgid "Open the layout {0}"
+msgstr "Abrir el diseño {0}"
+
+msgid "Open the market overview"
+msgstr "Abrir el panorama del mercado"
+
 msgid "Open the scripts folder"
 msgstr "Abrir la carpeta de scripts"
 
@@ -4838,6 +4917,13 @@ msgstr "OpenCode y una página para tus agentes"
 
 msgid "Opened Order flow"
 msgstr "Abrió el flujo de órdenes"
+
+#, message
+msgid "Opened the layout {0}"
+msgstr "Abrió el diseño {0}"
+
+msgid "Opened the market overview"
+msgstr "Abrió el panorama del mercado"
 
 #, message
 msgid "Opened {0}"
@@ -5550,6 +5636,16 @@ msgstr "Leer el calendario"
 msgid "Read the chart's bars"
 msgstr "Leer las barras del gráfico"
 
+msgid "Read the market overview"
+msgstr "Leer el panorama del mercado"
+
+msgid "Read the news"
+msgstr "Leer las noticias"
+
+#, message
+msgid "Read the news on {0}"
+msgstr "Leer las noticias de {0}"
+
 msgid "Read the order book"
 msgstr "Leer el libro de órdenes"
 
@@ -5597,6 +5693,12 @@ msgstr "Recibir"
 
 msgid "Receiving from {peer}"
 msgstr "Recibiendo de {peer}"
+
+msgid "Recolour the charts"
+msgstr "Cambiar los colores de los gráficos"
+
+msgid "Recoloured the charts"
+msgstr "Cambió los colores de los gráficos"
 
 msgid "Reconnecting"
 msgstr "Reconectando"
@@ -5785,6 +5887,9 @@ msgstr "Restablecer ajustes"
 msgid "Reset the account to change its currency"
 msgstr "Restablece la cuenta para cambiar su divisa"
 
+msgid "Reset the chart colours"
+msgstr "Restablecer los colores del gráfico"
+
 msgid "Reset the chart view"
 msgstr "Restablecer la vista del gráfico"
 
@@ -5796,6 +5901,12 @@ msgstr "Reiniciar negociado"
 
 msgid "Resize and maximize charts"
 msgstr "Cambia el tamaño de los gráficos y maximízalos"
+
+msgid "Resize the panels"
+msgstr "Ajustar los paneles"
+
+msgid "Resized the panels"
+msgstr "Ajustó los paneles"
 
 msgid "Respect for the Aged Day"
 msgstr "Día del Respeto a los Mayores"
@@ -6046,14 +6157,28 @@ msgstr "Guardar plantilla"
 msgid "Save template as"
 msgstr "Guardar plantilla como"
 
+msgid "Save the layout"
+msgstr "Guardar el diseño"
+
 msgid "Save the results as CSV"
 msgstr "Guardar los resultados como CSV"
 
 msgid "Save the results as JSON"
 msgstr "Guardar los resultados como JSON"
 
+#, message
+msgid "Save the template {0}"
+msgstr "Guardar la plantilla {0}"
+
 msgid "Saved in your keychain (paste to replace)"
 msgstr "Guardado en tu llavero (pega para reemplazar)"
+
+msgid "Saved the layout"
+msgstr "Guardó el diseño"
+
+#, message
+msgid "Saved the template {0}"
+msgstr "Guardó la plantilla {0}"
 
 #, message
 msgid "Saved to {0}"
@@ -6890,6 +7015,9 @@ msgstr "Hacer una captura del gráfico"
 msgid "Take a snapshot (Alt+S)"
 msgstr "Hacer una captura (Alt+S)"
 
+msgid "Take back a change"
+msgstr "Deshacer un cambio"
+
 msgid "Take profit"
 msgstr "Toma de beneficios"
 
@@ -7280,6 +7408,9 @@ msgstr "Demasiados códigos incorrectos. Empieza de nuevo."
 
 msgid "Took a picture of the chart"
 msgstr "Hizo una captura del gráfico"
+
+msgid "Took back a change"
+msgstr "Deshizo un cambio"
 
 msgid "Top"
 msgstr "Superior"

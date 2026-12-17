@@ -28,6 +28,10 @@ pub enum Then {
         batch: u64,
         list: i64,
     },
+    /// Its headlines.
+    News {
+        top: usize,
+    },
     /// A member for a custom index (one of a batch of lookups).
     Index {
         batch: u64,
@@ -163,6 +167,56 @@ pub fn specs() -> Value {
             &["action"]
         ),
         tool(
+            "appearance",
+            "How the app and the charts look. Actions: get (the theme, every theme's name, the active chart's look); set {look, scope?} changes only what look names; reset {scope?} puts the theme's own colours back; theme {name: a theme's name, light, dark or toggle; up_colour?: green or red (which colour means up, app-wide)}. look: up, down (a candle's body, border and wick at once) or up_body, down_body, up_border, down_border, up_wick, down_wick; line (line and area charts); baseline_up, baseline_down; background, background_bottom (makes it a gradient); grid, grid_vertical, grid_horizontal (a colour, or false to hide); crosshair; scale_text; and true/false: bodies, borders, wicks, watermark, countdown, color_on_prev_close. Colours: #RRGGBB, #RRGGBBAA or a name (blue, orange, teal, …); \"theme\" gives the background, grid, crosshair or scale_text back to the theme. scope: workspace (default: every chart in this workspace), chart (the active one) or all (every workspace, and new charts). Colours are kept per theme, so set the theme first. For candles coloured by a rule (volume, a trend), write a script with barcolor() instead.",
+            json!({
+                "action": s("get, set, reset or theme."),
+                "look": {"type": "object", "description": "For set, e.g. {\"up\": \"#2962FF\", \"down\": \"orange\", \"grid\": false}."},
+                "scope": s("workspace, chart or all."),
+                "name": t("string"), "up_colour": t("string"),
+            }),
+            &["action"]
+        ),
+        tool(
+            "templates",
+            "Saved templates, as in the app's Template menus. kind: chart (a look: chart type, colours, scales), indicators (the indicators on the active chart, with inputs and panes) or screener (its indicators, filters and hidden columns, not the list or the interval). Actions: list (every kind's); save {kind, name, replace?, look? (chart: as appearance's, saved without changing the charts), star? (indicators: a button in the top bar)} keeps what's set up now; apply {kind, name, scope? (chart: workspace, chart or all)} (indicators replaces the ones on the chart; screener also runs it); delete {kind, name}; star {name, on?}. To make one from scratch, set it up first (add_indicator, screener, appearance), then save. Drawing templates are in the drawings tool.",
+            json!({
+                "action": s("list, save, apply, delete or star."),
+                "kind": s("chart, indicators or screener."),
+                "name": t("string"), "look": t("object"), "scope": t("string"),
+                "replace": t("boolean"), "star": t("boolean"), "on": t("boolean"),
+            }),
+            &["action"]
+        ),
+        tool(
+            "layouts",
+            "Saved layouts: a workspace's charts (grid, symbols, intervals, indicators, drawings) under a name. Actions: list; save {name?} (the open one; an untitled one needs a name); save_as {name} (a new layout from what's shown, then open); open {name} (here, or the workspace that has it); new (untitled, a blank chart); copy; rename {name?, new_name}; delete {name, confirm: true} (no undo: ask the user first); autosave {on?}. To make one: set up the charts (chart_view layout and activate, open_symbol, set_timeframe, add_indicator), then save_as.",
+            json!({
+                "action": s("list, save, save_as, open, new, copy, rename, delete or autosave."),
+                "name": t("string"), "new_name": t("string"),
+                "confirm": t("boolean"), "on": t("boolean"),
+            }),
+            &["action"]
+        ),
+        tool(
+            "undo",
+            "Takes back what you changed with these tools in this chat, newest first: indicators and their inputs, drawings, the symbol or interval, the look and theme, watchlists and flags, the screener's setup, alerts, panels, and templates you saved or deleted. Use it when the user says \"undo that\" or \"put it back\". Not covered: workspaces, layouts, paper orders, the Strategy Lab and files. Actions: undo {steps? (default 1), force?}; list. It refuses when the same thing changed since, unless force is true (ask the user first).",
+            json!({
+                "action": s("undo (default) or list."),
+                "steps": t("integer"), "force": t("boolean"),
+            }),
+            &[]
+        ),
+        tool(
+            "news",
+            "The latest headlines about a symbol (title, publisher, time, link), from the News panel's sources: up to two weeks back. Use it for questions like \"why is NVDA down today?\", with get_bars for what the price did.",
+            json!({
+                "symbol": s("Its id or ticker (default: the active chart's)."),
+                "count": {"type": "integer", "description": "How many (default 15, at most 50)."},
+            }),
+            &[]
+        ),
+        tool(
             "indicator",
             "One indicator or script on the active chart, by its title from get_chart. Actions: get (inputs with ids, values and kinds; plots), set {inputs: {id or title: value}}, show, hide.",
             json!({
@@ -210,20 +264,21 @@ pub fn specs() -> Value {
         ),
         tool(
             "watchlist",
-            "The user's watchlists. Actions: list (every list, and the open one's symbols with prices), show {name}, create {name, symbols?}, switch {name}, rename {name, new_name}, delete {name}, add {symbols, name?}, remove {symbols, name?}, add_section {name, list?}. Without name, the open list.",
+            "The user's watchlists. Actions: list (every list, and the open one's symbols with prices), show {name}, create {name, symbols?}, switch {name}, rename {name, new_name}, delete {name}, add {symbols, name?}, remove {symbols, name?}, add_section {name, list?}, flag {symbols, color: red, blue, green, orange, purple, cyan, pink or none} (a flag beside a symbol the app knows: in a watchlist, the screener or on a chart; each colour is a list too: switch {name: \"red list\"} opens it). Without name, the open list.",
             json!({
-                "action": s("list, show, create, switch, rename, delete, add, remove or add_section."),
+                "action": s("list, show, create, switch, rename, delete, add, remove, add_section or flag."),
                 "name": s("The list (or the new section's name for add_section)."),
                 "symbols": {"type": "array", "items": {"type": "string"}, "description": "Tickers or ids, e.g. BTCUSDT, NASDAQ:AAPL."},
-                "new_name": t("string"), "list": t("string"),
+                "new_name": t("string"), "list": t("string"), "color": t("string"),
             }),
             &["action"]
         ),
         tool(
             "screener",
-            "The Screener tab. Actions: get (setup, presets, fields); set or run, either taking {universe?: a watchlist or preset name, timeframe?, filters?: [{field, op: above|below|crossed_above|crossed_below, value or against (another field, e.g. rsi crossed_above script for its MA, last above sma50), within? (crosses: on any of the last N bars, 1-20, default 1), closed? (true: leave out the bar still forming)}] (crossed_above 60 = above 60 now and at or below it the bar before: a fresh cross, not already above), scripts?: [{builtin or file, plot?, inputs?: {input id: value}}] (up to 15 script columns, in order; replaces them all; [] clears), script?: one such (the same as a list of one), columns?: the only columns to show, as field names (the rest are hidden; \"scripts\" = every script column, \"all\" = everything), hide?: columns to hide, show?: hidden ones to bring back}; results. run waits for the results (filtered rows, best change first). Fields: last, change, perf_week, perf_month, volume, rel_volume, rsi, sma50, sma200, atr, then script, script_2, … for the script columns (get names them).",
+            "The Screener tab. Actions: get (setup, presets, fields); set or run, either taking {universe?: a watchlist or preset name, timeframe?, filters?: [{field, op: above|below|crossed_above|crossed_below, value or against (another field, e.g. rsi crossed_above script for its MA, last above sma50), within? (crosses: on any of the last N bars, 1-20, default 1), closed? (true: leave out the bar still forming)}] (crossed_above 60 = above 60 now and at or below it the bar before: a fresh cross, not already above), scripts?: [{builtin or file, plot?, inputs?: {input id: value}}] (up to 15 script columns, in order; replaces them all; [] clears), script?: one such (the same as a list of one), columns?: the only columns to show, as field names (the rest are hidden; \"scripts\" = every script column, \"all\" = everything), hide?: columns to hide, show?: hidden ones to bring back}; results; to_watchlist {name, top?, replace?} makes a watchlist of the symbols that match, in the table's order. To save the setup for later, use templates (kind screener). run waits for the results (filtered rows, best change first). Fields: last, change, perf_week, perf_month, volume, rel_volume, rsi, sma50, sma200, atr, then script, script_2, … for the script columns (get names them).",
             json!({
-                "action": s("get, set, run or results."),
+                "action": s("get, set, run, results or to_watchlist."),
+                "name": t("string"), "replace": t("boolean"),
                 "universe": t("string"), "timeframe": t("string"),
                 "columns": {"type": "array", "items": {"type": "string"}, "description": "For set or run: the only columns the table shows, e.g. [\"last\", \"change\", \"scripts\"]. It only changes the table, not the results."},
                 "hide": {"type": "array", "items": {"type": "string"}}, "show": {"type": "array", "items": {"type": "string"}},
@@ -272,22 +327,25 @@ pub fn specs() -> Value {
         ),
         tool(
             "alerts",
-            "The user's alerts. Actions: list; create {value, op?: crossing|crossing_up|crossing_down|greater_than|less_than, symbol?, indicator?, plot?, freq?: once|once_per_bar|once_per_bar_close|every_time, message?, name?} (a price alert, or with indicator: a plot of a study on the chart against value, or against the price without value); delete {id}; pause {id}; resume {id}; move {id, price} (a price alert's level, as dragging its line); delete_all {confirm: true} (every alert, no undo: ask the user first).",
+            "The user's alerts. Actions: list; create {one thing to watch, symbol? or watchlist?, op?: crossing|crossing_up|crossing_down|greater_than|less_than, freq?: once|once_per_bar|once_per_bar_close|every_time, timeframe?, expires_days?, message?, name?}. What to watch: value (a price); change_pct (a move in %, e.g. 5, with op up, down or either; over bars? bars of timeframe?, default 1 day); drawing (a line's id from drawings list: the price against it, following it if it moves); indicator with plot? (a plot of a study on the chart against value, or against the price without value); indicator with script_alert (a script's alertcondition title, or \"any\" for its alert() calls). watchlist: a list's name, every symbol in it watched on its own (for change_pct and indicators, not a price or a drawing); delete {id}; pause {id}; resume {id}; move {id, price} (a price alert's level, as dragging its line); delete_all {confirm: true} (every alert, no undo: ask the user first).",
             json!({
                 "action": s("list, create, delete, pause, resume, move or delete_all."),
                 "price": t("number"), "confirm": t("boolean"),
                 "value": t("number"), "op": t("string"), "symbol": t("string"),
                 "indicator": t("string"), "plot": t("string"), "freq": t("string"),
                 "message": t("string"), "name": t("string"), "id": t("integer"),
+                "change_pct": t("number"), "bars": t("integer"), "drawing": t("integer"), "script_alert": t("string"),
+                "watchlist": t("string"), "timeframe": t("string"), "expires_days": t("integer"),
             }),
             &["action"]
         ),
         tool(
             "open_panel",
-            "Opens a bottom-panel tab so the user sees it, and sets how tall that panel and how wide the side panel (the one on the right: the watchlist, this chat, …) are: screener, seasonality, indices, editor, report (Strategy Report), lab (Strategy Lab), paper, alerts (log); none closes the panel.",
+            "Opens a bottom-panel tab so the user sees it, and sets how tall that panel and how wide the side panel (the one on the right: the watchlist, this chat, …) are: screener, seasonality, indices, editor, report (Strategy Report), lab (Strategy Lab), paper, alerts (log); none closes the panel. side opens a panel on the right: watchlist, alerts, object_tree, data_window, hotlists, order_flow, calendar, news, notifications or agent (this chat); none closes it. It takes this chat's place (the user gets back with the agent button on the right edge), so open one only when they ask to see it; to read what's in it, use its tool.",
             json!({
                 "tab": s("The tab. Left out with a size: the tab that's open (or was last)."),
                 "size": s("How tall the panel is: small, half (the chart and the panel share the window, e.g. to show the chart and the report at once), large, max (the panel alone, no chart), or the panel's share in percent, like 40. Left out: as it is."),
+                "side": s("The panel on the right, as above. Left out: as it is."),
                 "side_width": s("How wide the side panel is: narrow, normal, wide, max, or its share of the window's width in percent, like 30 (it goes from 220 to 560 points). On its own it leaves the bottom panel as it is."),
             }),
             &[]
@@ -319,19 +377,24 @@ pub fn specs() -> Value {
         ),
         tool(
             "market_overview",
-            "The market overview (the heatmap beside the layout grid button): every member of the S&P 500 (market us), the NIFTY 500 (india) or the largest coins (crypto), grouped by sector, sized by market cap and coloured by the change over a period (1D, 1W, 1M, 3M, 6M, YTD or 1Y). Actions: open {market?, period?, sector?} shows it in place of the charts (sector zooms into one); close shows the charts again; get {market?, period?, sector?, top?} answers with each sector's share of the market and size-weighted change, the largest members and the top gainers and losers (top of each, default 10).",
+            "The market overview (the button beside the layout grid): every member of the S&P 500 (market us), the NIFTY 500 (india) or the largest coins (crypto), by sector. It shows a heatmap or a chart of the sectors (or of one sector's members). Actions: open {market?, period?, chart?, sector?, lines?, best?, worst?, show?, hide?} shows it in place of the charts, and changes it while it's open (only what you pass); close shows the charts again; get {market?, period?, sector?, chart?, top?, lines?, best?, worst?} answers with numbers without opening anything: without chart, each sector's share and size-weighted change, the largest members and the top gainers and losers (top of each, default 10); with chart, what that chart shows. chart: heatmap, all (every chart at once, small), performance (each one's % change as a line, from the same start), leaders (ranked, against the market), returns (every period at once), rotation (relative strength and its momentum: leading, weakening, lagging or improving), correlation, contribution (points each added to the market's move). sector zooms into one (\"all\": back to every sector). Performance's lines: best and worst show only the so many best and worst over the period (best: 5), lines only the named ones, show/hide turn some on or off; \"market\" is the dashed one. To analyse a chart, get it: you can't see the screen, but get gives every number behind it (the whole correlation matrix too) and findings, what stands out. chart all gives every chart at once: use it for \"what do these charts tell me\", and say what it means (who leads, what's turning, what moves together, what drove the market), not the numbers one by one. To show the user, open it too.",
             json!({
                 "action": s("open, close or get."),
                 "market": s("us, india or crypto (default: the one showing)."),
                 "period": s("1D, 1W, 1M, 3M, 6M, YTD or 1Y (default: the one showing)."),
+                "chart": s("heatmap, all, performance, leaders, returns, rotation, correlation or contribution."),
                 "sector": t("string"),
+                "lines": {"type": "array", "items": {"type": "string"}},
+                "show": {"type": "array", "items": {"type": "string"}},
+                "hide": {"type": "array", "items": {"type": "string"}},
+                "best": t("integer"), "worst": t("integer"),
                 "top": t("integer"),
             }),
             &["action"]
         ),
         tool(
             "custom_index",
-            "The user's custom indices (Indices tab): baskets weighted like NSE's indices (free-float market cap by default, base 1000, rebalanced 1 April and 1 October keeping the level), charted as CUSTOM:<TICKER>. Actions: list; get {name} (value, day change, the index's metrics and every member's weight, price and metrics: returns, P/E, EV/EBITDA, growth, margins, RSI, vs 50/200 SMA); compare (every index's numbers side by side); create {name, symbols, weighting?: free_float|market_cap|equal}; edit {name, new_name?, symbols? (replaces the members), add?, remove?, weighting?} (a member change rebalances); exclude/include {name, symbols} unticks or ticks members on the board: left-out members stay listed but don't count, and the index is rebuilt over its whole history from the ticked ones; The index reaches back as far as its oldest member's prices; a younger member joins the day after it lists (chain-linked, level kept), as NSE adds a stock. get shows each member's history_years and prices_since; rebalance {name} (fresh share counts, new weights, same level); delete {name}; open {name or \"compare\", view?: table|map, metric?} shows it on the Indices tab and the chart. create, edit and rebalance answer with the board once the members' data is in.",
+            "The user's custom indices (Indices tab): baskets weighted like NSE's indices (free-float market cap by default, base 1000, rebalanced 1 April and 1 October keeping the level), charted as CUSTOM:<TICKER>. Actions: list; get {name} (value, day change, the index's metrics and every member's weight, price and metrics: returns, P/E, EV/EBITDA, growth, margins, RSI, vs 50/200 SMA); compare (every index's numbers side by side); get or compare with view (a chart, below) and period gives that chart's numbers and findings instead; create {name, symbols, weighting?: free_float|market_cap|equal}; edit {name, new_name?, symbols? (replaces the members), add?, remove?, weighting?} (a member change rebalances); exclude/include {name, symbols} unticks or ticks members on the board: left-out members stay listed but don't count, and the index is rebuilt over its whole history from the ticked ones; The index reaches back as far as its oldest member's prices; a younger member joins the day after it lists (chain-linked, level kept), as NSE adds a stock. get shows each member's history_years and prices_since; rebalance {name} (fresh share counts, new weights, same level); delete {name}; open {name or \"compare\", view?: table, map or a chart of its members (all, performance, leaders, returns, rotation, correlation, valuation, contribution), period? (1D to 1Y), metric? (the map's colour, or valuation's measure)} shows it on the Indices tab and the chart. create, edit and rebalance answer with the board once the members' data is in.",
             json!({
                 "action": s("list, get, compare, create, edit, include, exclude, rebalance, delete or open."),
                 "name": s("The index's name or ticker."),
@@ -339,7 +402,7 @@ pub fn specs() -> Value {
                 "add": {"type": "array", "items": {"type": "string"}},
                 "remove": {"type": "array", "items": {"type": "string"}},
                 "new_name": t("string"), "weighting": t("string"),
-                "view": t("string"), "metric": t("string"),
+                "view": t("string"), "period": t("string"), "metric": t("string"),
             }),
             &["action"]
         ),
@@ -601,6 +664,11 @@ impl App {
                 None => self.tool_alerts(a),
             },
             "workspaces" => self.tool_workspaces(a),
+            "appearance" => self.tool_appearance(a),
+            "templates" => return self.tool_templates((chat, request, id), a),
+            "layouts" => self.tool_layouts(a),
+            "news" => return self.tool_news((chat, request, id), a),
+            "undo" => self.tool_undo(chat, a),
             "open_panel" => self.tool_open_panel(a),
             "seasonality" => return self.tool_seasonality((chat, request, id), a),
             "calendar" => self.tool_calendar(a),
@@ -840,6 +908,10 @@ impl App {
                     },
                     since: std::time::Instant::now(),
                 });
+                return;
+            }
+            (Then::News { top }, Some(sym)) => {
+                self.ask_news((p.chat, &p.request, &p.id), sym, top);
                 return;
             }
             (Then::Compare(mode), Some(sym)) => {

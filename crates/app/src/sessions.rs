@@ -384,43 +384,37 @@ impl App {
         ui.add_space(4.0);
         // Right to left: the last one first.
         for (r, when) in chips.iter().rev() {
+            // Looks like the clock and the scale buttons beside it: plain
+            // text, with their wash under the pointer.
             let name = tr(r.short);
             let p = ui.painter();
-            let (nf, wf) = (theme::medium(11.5), theme::regular(11.5));
+            let (nf, wf) = (theme::medium(12.5), theme::regular(12.5));
             let nw = p.layout_no_wrap(name.to_string(), nf.clone(), t.text).size().x;
             let ww = p.layout_no_wrap(when.clone(), wf.clone(), t.text2).size().x;
-            let w = 7.0 + 11.0 + 5.0 + nw + 5.0 + ww + 8.0;
+            let w = 8.0 + 13.0 + 6.0 + nw + 6.0 + ww + 8.0;
             if ui.available_width() - w < keep {
                 break;
             }
-            let (rect, resp) = ui.allocate_exact_size(vec2(w + 4.0, 22.0), Sense::click());
-            let rect = egui::Rect::from_min_size(rect.min + vec2(2.0, 1.0), vec2(w, 20.0));
-            let tone = if r.open { r.color } else { t.text3 };
+            let (rect, resp) = ui.allocate_exact_size(vec2(w, 26.0), Sense::click());
             let p = ui.painter();
             let hover = crate::motion::hover(&resp);
-            p.rect(
-                rect,
-                10,
-                with_alpha(tone, 0.10 + 0.08 * hover),
-                Stroke::new(1.0, with_alpha(tone, if r.open { 0.55 } else { 0.35 })),
-                egui::StrokeKind::Inside,
-            );
-            let fc = pos2(rect.left() + 7.0 + 5.5, rect.center().y);
-            self.logos.paint_flag(p, t, r.flag, fc, 5.5);
-            let x = fc.x + 5.5 + 5.0;
+            p.rect_filled(rect.shrink2(vec2(2.0, 0.0)), 6, with_alpha(t.hover_wash(), hover));
+            let fc = pos2(rect.left() + 8.0 + 6.5, rect.center().y);
+            self.logos.paint_flag(p, t, r.flag, fc, 6.5);
+            let x = fc.x + 6.5 + 6.0;
             p.text(
                 pos2(x, rect.center().y),
                 egui::Align2::LEFT_CENTER,
                 name,
                 nf,
-                if r.open { t.text } else { t.text2 },
+                crate::motion::lerp_color(t.text2, t.text, hover),
             );
             p.text(
-                pos2(x + nw + 5.0, rect.center().y),
+                pos2(x + nw + 6.0, rect.center().y),
                 egui::Align2::LEFT_CENTER,
                 when,
                 wf,
-                t.text2,
+                t.text3,
             );
             let tip = match r.hours {
                 Some(h) => format!("{}  {}", tr(r.name), hours_label(h, &tz, now)),

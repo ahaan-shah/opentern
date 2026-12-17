@@ -620,6 +620,10 @@ msgstr "Anzacdagen"
 msgid "Applied a lab result"
 msgstr "Använde ett labbresultat"
 
+#, message
+msgid "Applied the template {0}"
+msgstr "Använde mallen {0}"
+
 msgid "Applied to the chart."
 msgstr "Använt i diagrammet."
 
@@ -631,6 +635,10 @@ msgstr "Använd bästa"
 
 msgid "Apply defaults"
 msgstr "Använd standard"
+
+#, message
+msgid "Apply the template {0}"
+msgstr "Använd mallen {0}"
 
 msgid "Apply to all charts"
 msgstr "Använd på alla diagram"
@@ -1258,8 +1266,14 @@ msgstr "Förändring sedan föregående stängning"
 msgid "Change the interval"
 msgstr "Ändra intervallet"
 
+msgid "Change the layout"
+msgstr "Ändra layouten"
+
 msgid "Change the strategy settings"
 msgstr "Ändra strategiinställningarna"
+
+msgid "Change the theme"
+msgstr "Byt tema"
 
 #, message
 msgid "Change the {what}"
@@ -1271,6 +1285,12 @@ msgstr "Ändra {0}"
 #, message
 msgid "Change {0}'s inputs"
 msgstr "Ändra indata för {0}"
+
+msgid "Changed the layout"
+msgstr "Ändrade layouten"
+
+msgid "Changed the theme"
+msgstr "Bytte tema"
 
 #, message
 msgid "Changed the {what}"
@@ -1498,6 +1518,12 @@ msgstr "Stäng ({0})"
 msgid "Close others"
 msgstr "Stäng andra"
 
+msgid "Close the market overview"
+msgstr "Stäng marknadsöversikten"
+
+msgid "Close the panel"
+msgstr "Stäng panelen"
+
 msgid "Close the position at market"
 msgstr "Stäng positionen till marknadspris"
 
@@ -1509,6 +1535,12 @@ msgstr "Stängd"
 
 msgid "Closed bars"
 msgstr "Bara stängda staplar"
+
+msgid "Closed the market overview"
+msgstr "Stängde marknadsöversikten"
+
+msgid "Closed the panel"
+msgstr "Stängde panelen"
 
 #, message
 msgid "Closed {0}."
@@ -2078,8 +2110,16 @@ msgstr "Ta bort lista"
 msgid "Delete only triggered"
 msgstr "Ta bort endast utlösta"
 
+#, message
+msgid "Delete the layout {0}"
+msgstr "Ta bort layouten {0}"
+
 msgid "Delete the selected drawing"
 msgstr "Ta bort den valda ritningen"
+
+#, message
+msgid "Delete the template {0}"
+msgstr "Ta bort mallen {0}"
 
 msgid "Delete this account"
 msgstr "Ta bort det här kontot"
@@ -2095,6 +2135,14 @@ msgstr "Ta bort {f}? Välj Ta bort igen för att bekräfta."
 #, message
 msgid "Deleted the folder {dir}."
 msgstr "Tog bort mappen {dir}."
+
+#, message
+msgid "Deleted the layout {0}"
+msgstr "Tog bort layouten {0}"
+
+#, message
+msgid "Deleted the template {0}"
+msgstr "Tog bort mallen {0}"
 
 #, message
 msgid "Deleted {0}"
@@ -3686,14 +3734,26 @@ msgstr "Lång position"
 msgid "Long {0}"
 msgstr "Lång {0}"
 
+msgid "Look at its changes"
+msgstr "Titta på sina ändringar"
+
 msgid "Look at the chart"
 msgstr "Titta på diagrammet"
+
+msgid "Look at the colours"
+msgstr "Titta på färgerna"
 
 msgid "Look at the drawings"
 msgstr "Titta på ritningarna"
 
 msgid "Look at the paper account"
 msgstr "Titta på övningskontot"
+
+msgid "Look at your layouts"
+msgstr "Titta på dina layouter"
+
+msgid "Look at your templates"
+msgstr "Titta på dina mallar"
 
 #, message
 msgid "Look at {0}"
@@ -3702,14 +3762,26 @@ msgstr "Titta på {0}"
 msgid "Look up indicators"
 msgstr "Slå upp indikatorer"
 
+msgid "Looked at its changes"
+msgstr "Tittade på sina ändringar"
+
 msgid "Looked at the chart"
 msgstr "Tittade på diagrammet"
+
+msgid "Looked at the colours"
+msgstr "Tittade på färgerna"
 
 msgid "Looked at the drawings"
 msgstr "Tittade på ritningarna"
 
 msgid "Looked at the paper account"
 msgstr "Tittade på övningskontot"
+
+msgid "Looked at your layouts"
+msgstr "Tittade på dina layouter"
+
+msgid "Looked at your templates"
+msgstr "Tittade på dina mallar"
 
 #, message
 msgid "Looked at {0}"
@@ -4810,6 +4882,13 @@ msgstr "Öppna panelen"
 msgid "Open snapshots folder"
 msgstr "Öppna mappen för ögonblicksbilder"
 
+#, message
+msgid "Open the layout {0}"
+msgstr "Öppna layouten {0}"
+
+msgid "Open the market overview"
+msgstr "Öppna marknadsöversikten"
+
 msgid "Open the scripts folder"
 msgstr "Öppna skriptmappen"
 
@@ -4838,6 +4917,13 @@ msgstr "OpenCode, och en sida för dina agenter"
 
 msgid "Opened Order flow"
 msgstr "Öppnade orderflöde"
+
+#, message
+msgid "Opened the layout {0}"
+msgstr "Öppnade layouten {0}"
+
+msgid "Opened the market overview"
+msgstr "Öppnade marknadsöversikten"
 
 #, message
 msgid "Opened {0}"
@@ -5550,6 +5636,16 @@ msgstr "Läs kalendern"
 msgid "Read the chart's bars"
 msgstr "Läs diagrammets staplar"
 
+msgid "Read the market overview"
+msgstr "Läs marknadsöversikten"
+
+msgid "Read the news"
+msgstr "Läs nyheterna"
+
+#, message
+msgid "Read the news on {0}"
+msgstr "Läs nyheterna om {0}"
+
 msgid "Read the order book"
 msgstr "Läs orderboken"
 
@@ -5597,6 +5693,12 @@ msgstr "Ta emot"
 
 msgid "Receiving from {peer}"
 msgstr "Tar emot från {peer}"
+
+msgid "Recolour the charts"
+msgstr "Färga om diagrammen"
+
+msgid "Recoloured the charts"
+msgstr "Färgade om diagrammen"
 
 msgid "Reconnecting"
 msgstr "Återansluter"
@@ -5785,6 +5887,9 @@ msgstr "Återställ inställningar"
 msgid "Reset the account to change its currency"
 msgstr "Återställ kontot för att byta valuta"
 
+msgid "Reset the chart colours"
+msgstr "Återställ diagrammets färger"
+
 msgid "Reset the chart view"
 msgstr "Återställ diagramvyn"
 
@@ -5796,6 +5901,12 @@ msgstr "Nollställ handlat"
 
 msgid "Resize and maximize charts"
 msgstr "Ändra storlek på och maximera diagram"
+
+msgid "Resize the panels"
+msgstr "Ändra panelernas storlek"
+
+msgid "Resized the panels"
+msgstr "Ändrade panelernas storlek"
 
 msgid "Respect for the Aged Day"
 msgstr "De äldres dag"
@@ -6046,14 +6157,28 @@ msgstr "Spara mall"
 msgid "Save template as"
 msgstr "Spara mall som"
 
+msgid "Save the layout"
+msgstr "Spara layouten"
+
 msgid "Save the results as CSV"
 msgstr "Spara resultaten som CSV"
 
 msgid "Save the results as JSON"
 msgstr "Spara resultaten som JSON"
 
+#, message
+msgid "Save the template {0}"
+msgstr "Spara mallen {0}"
+
 msgid "Saved in your keychain (paste to replace)"
 msgstr "Sparat i din nyckelring (klistra in för att ersätta)"
+
+msgid "Saved the layout"
+msgstr "Sparade layouten"
+
+#, message
+msgid "Saved the template {0}"
+msgstr "Sparade mallen {0}"
 
 #, message
 msgid "Saved to {0}"
@@ -6890,6 +7015,9 @@ msgstr "Ta en bild av diagrammet"
 msgid "Take a snapshot (Alt+S)"
 msgstr "Ta en ögonblicksbild (Alt+S)"
 
+msgid "Take back a change"
+msgstr "Ångra en ändring"
+
 msgid "Take profit"
 msgstr "Ta hem vinst"
 
@@ -7280,6 +7408,9 @@ msgstr "För många felaktiga koder. Börja om."
 
 msgid "Took a picture of the chart"
 msgstr "Tog en bild av diagrammet"
+
+msgid "Took back a change"
+msgstr "Ångrade en ändring"
 
 msgid "Top"
 msgstr "Överkant"

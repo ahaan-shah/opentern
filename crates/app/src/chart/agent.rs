@@ -450,7 +450,18 @@ fn pan_for(chart: &Chart, pts: &[Anchor], plot_w: f32) -> Option<(f64, f64)> {
 /// The pill with the agent's name: the accent, a soft glow (a ghost in the
 /// trail is the pill alone).
 pub(crate) fn pill(p: &Painter, t: &Theme, tip: Pos2, name: &str, alpha: f32, glow: bool) {
-    pill_at(p, t, tip + vec2(11.0, 15.0), name, alpha, glow);
+    // By the window's right or bottom edge it moves in, so the name still
+    // reads.
+    let w = p.layout_no_wrap(name.to_string(), theme::medium(11.5), t.text).size().x + 20.0;
+    let edge = p.ctx().content_rect().max - vec2(w, 26.0);
+    let at = (tip + vec2(11.0, 15.0)).min(edge);
+    // Beside the pointer, not under it.
+    let at = if at.x < tip.x + 11.0 && at.y < tip.y + 11.0 {
+        pos2(tip.x - w - 2.0, at.y)
+    } else {
+        at
+    };
+    pill_at(p, t, at, name, alpha, glow);
 }
 
 /// The pill with its top left at `at` (the Script Editor's caret has it).

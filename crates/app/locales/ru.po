@@ -620,6 +620,10 @@ msgstr "День АНЗАК"
 msgid "Applied a lab result"
 msgstr "Применён результат лаборатории"
 
+#, message
+msgid "Applied the template {0}"
+msgstr "Шаблон {0} применён"
+
 msgid "Applied to the chart."
 msgstr "Применено к графику."
 
@@ -631,6 +635,10 @@ msgstr "Применить лучший"
 
 msgid "Apply defaults"
 msgstr "Применить умолчания"
+
+#, message
+msgid "Apply the template {0}"
+msgstr "Применить шаблон {0}"
 
 msgid "Apply to all charts"
 msgstr "Применить ко всем графикам"
@@ -1258,8 +1266,14 @@ msgstr "Изменение с предыдущего закрытия"
 msgid "Change the interval"
 msgstr "Сменить интервал"
 
+msgid "Change the layout"
+msgstr "Изменить макет"
+
 msgid "Change the strategy settings"
 msgstr "Изменить настройки стратегии"
+
+msgid "Change the theme"
+msgstr "Изменить тему"
 
 #, message
 msgid "Change the {what}"
@@ -1271,6 +1285,12 @@ msgstr "Изменить {0}"
 #, message
 msgid "Change {0}'s inputs"
 msgstr "Изменить параметры {0}"
+
+msgid "Changed the layout"
+msgstr "Макет изменён"
+
+msgid "Changed the theme"
+msgstr "Тема изменена"
 
 #, message
 msgid "Changed the {what}"
@@ -1498,6 +1518,12 @@ msgstr "Закрыть ({0})"
 msgid "Close others"
 msgstr "Закрыть остальные"
 
+msgid "Close the market overview"
+msgstr "Закрыть обзор рынка"
+
+msgid "Close the panel"
+msgstr "Закрыть панель"
+
 msgid "Close the position at market"
 msgstr "Закрыть позицию по рынку"
 
@@ -1509,6 +1535,12 @@ msgstr "Закрыто"
 
 msgid "Closed bars"
 msgstr "Только закрытые бары"
+
+msgid "Closed the market overview"
+msgstr "Обзор рынка закрыт"
+
+msgid "Closed the panel"
+msgstr "Панель закрыта"
 
 #, message
 msgid "Closed {0}."
@@ -2078,8 +2110,16 @@ msgstr "Удалить список"
 msgid "Delete only triggered"
 msgstr "Удалить только сработавшие"
 
+#, message
+msgid "Delete the layout {0}"
+msgstr "Удалить макет {0}"
+
 msgid "Delete the selected drawing"
 msgstr "Удалить выбранный рисунок"
+
+#, message
+msgid "Delete the template {0}"
+msgstr "Удалить шаблон {0}"
 
 msgid "Delete this account"
 msgstr "Удалить этот счёт"
@@ -2095,6 +2135,14 @@ msgstr "Удалить {f}? Выберите «Удалить» ещё раз д
 #, message
 msgid "Deleted the folder {dir}."
 msgstr "Папка {dir} удалена."
+
+#, message
+msgid "Deleted the layout {0}"
+msgstr "Макет {0} удалён"
+
+#, message
+msgid "Deleted the template {0}"
+msgstr "Шаблон {0} удалён"
 
 #, message
 msgid "Deleted {0}"
@@ -3686,14 +3734,26 @@ msgstr "Длинная позиция"
 msgid "Long {0}"
 msgstr "Лонг {0}"
 
+msgid "Look at its changes"
+msgstr "Посмотреть свои изменения"
+
 msgid "Look at the chart"
 msgstr "Посмотреть график"
+
+msgid "Look at the colours"
+msgstr "Посмотреть цвета"
 
 msgid "Look at the drawings"
 msgstr "Посмотреть рисунки"
 
 msgid "Look at the paper account"
 msgstr "Посмотреть демосчёт"
+
+msgid "Look at your layouts"
+msgstr "Посмотреть ваши макеты"
+
+msgid "Look at your templates"
+msgstr "Посмотреть ваши шаблоны"
 
 #, message
 msgid "Look at {0}"
@@ -3702,14 +3762,26 @@ msgstr "Посмотреть {0}"
 msgid "Look up indicators"
 msgstr "Найти индикаторы"
 
+msgid "Looked at its changes"
+msgstr "Просмотрены свои изменения"
+
 msgid "Looked at the chart"
 msgstr "Просмотрен график"
+
+msgid "Looked at the colours"
+msgstr "Просмотрены цвета"
 
 msgid "Looked at the drawings"
 msgstr "Просмотрены рисунки"
 
 msgid "Looked at the paper account"
 msgstr "Просмотрен демосчёт"
+
+msgid "Looked at your layouts"
+msgstr "Просмотрены ваши макеты"
+
+msgid "Looked at your templates"
+msgstr "Просмотрены ваши шаблоны"
 
 #, message
 msgid "Looked at {0}"
@@ -4810,6 +4882,13 @@ msgstr "Открыть панель"
 msgid "Open snapshots folder"
 msgstr "Открыть папку снимков"
 
+#, message
+msgid "Open the layout {0}"
+msgstr "Открыть макет {0}"
+
+msgid "Open the market overview"
+msgstr "Открыть обзор рынка"
+
 msgid "Open the scripts folder"
 msgstr "Открыть папку скриптов"
 
@@ -4838,6 +4917,13 @@ msgstr "OpenCode и страница для ваших агентов"
 
 msgid "Opened Order flow"
 msgstr "Открыл поток ордеров"
+
+#, message
+msgid "Opened the layout {0}"
+msgstr "Макет {0} открыт"
+
+msgid "Opened the market overview"
+msgstr "Обзор рынка открыт"
 
 #, message
 msgid "Opened {0}"
@@ -5550,6 +5636,16 @@ msgstr "Прочитать календарь"
 msgid "Read the chart's bars"
 msgstr "Прочитать бары графика"
 
+msgid "Read the market overview"
+msgstr "Прочитать обзор рынка"
+
+msgid "Read the news"
+msgstr "Прочитать новости"
+
+#, message
+msgid "Read the news on {0}"
+msgstr "Прочитать новости: {0}"
+
 msgid "Read the order book"
 msgstr "Прочитать стакан"
 
@@ -5597,6 +5693,12 @@ msgstr "Получить"
 
 msgid "Receiving from {peer}"
 msgstr "Получение от {peer}"
+
+msgid "Recolour the charts"
+msgstr "Изменить цвета графиков"
+
+msgid "Recoloured the charts"
+msgstr "Цвета графиков изменены"
 
 msgid "Reconnecting"
 msgstr "Переподключение"
@@ -5785,6 +5887,9 @@ msgstr "Сбросить настройки"
 msgid "Reset the account to change its currency"
 msgstr "Чтобы сменить валюту, сбросьте счёт"
 
+msgid "Reset the chart colours"
+msgstr "Сбросить цвета графика"
+
 msgid "Reset the chart view"
 msgstr "Сбросить вид графика"
 
@@ -5796,6 +5901,12 @@ msgstr "Сбросить сделки"
 
 msgid "Resize and maximize charts"
 msgstr "Меняйте размер графиков и разворачивайте их"
+
+msgid "Resize the panels"
+msgstr "Изменить размер панелей"
+
+msgid "Resized the panels"
+msgstr "Размер панелей изменён"
 
 msgid "Respect for the Aged Day"
 msgstr "День почитания пожилых"
@@ -6046,14 +6157,28 @@ msgstr "Сохранить шаблон"
 msgid "Save template as"
 msgstr "Сохранить шаблон как"
 
+msgid "Save the layout"
+msgstr "Сохранить макет"
+
 msgid "Save the results as CSV"
 msgstr "Сохранить результаты в CSV"
 
 msgid "Save the results as JSON"
 msgstr "Сохранить результаты в JSON"
 
+#, message
+msgid "Save the template {0}"
+msgstr "Сохранить шаблон {0}"
+
 msgid "Saved in your keychain (paste to replace)"
 msgstr "Сохранено в связке ключей (вставьте для замены)"
+
+msgid "Saved the layout"
+msgstr "Макет сохранён"
+
+#, message
+msgid "Saved the template {0}"
+msgstr "Шаблон {0} сохранён"
 
 #, message
 msgid "Saved to {0}"
@@ -6890,6 +7015,9 @@ msgstr "Сделать снимок графика"
 msgid "Take a snapshot (Alt+S)"
 msgstr "Сделать снимок (Alt+S)"
 
+msgid "Take back a change"
+msgstr "Отменить изменение"
+
 msgid "Take profit"
 msgstr "Тейк-профит"
 
@@ -7280,6 +7408,9 @@ msgstr "Слишком много неверных кодов. Начните з
 
 msgid "Took a picture of the chart"
 msgstr "Сделан снимок графика"
+
+msgid "Took back a change"
+msgstr "Изменение отменено"
 
 msgid "Top"
 msgstr "Сверху"

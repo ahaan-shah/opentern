@@ -6,7 +6,7 @@ use super::input_markers::InputMarkers;
 use super::paint::{self, XMap, YMap, band_quad, polyline, rect_mesh, snap, styled_hline, styled_vline};
 use super::scale;
 use super::scripted::Which;
-use super::style::{Palette, SeriesKind, c32};
+use super::style::{ChartStyle, Palette, SeriesKind, c32};
 use super::{Chart, CompareMode, PaneScale, StudyView};
 use crate::claude::cursor::{self, Spot};
 use crate::format;
@@ -497,6 +497,38 @@ pub fn show(
     interactive: bool,
     tools: &super::drawing_ui::Tools,
 ) -> Vec<Action> {
+    let Some((old, far)) = cursor::old_look(ui, chart.id) else {
+        return show_as(ui, chart, cui, t, interactive, tools, None);
+    };
+    // The agent is repainting it: all as it was, but for the part its
+    // cursor has been over.
+    let new = std::mem::replace(&mut chart.style, (*old).clone());
+    wear(chart);
+    let actions = show_as(ui, chart, cui, t, interactive, tools, Some((&new, far)));
+    chart.style = new;
+    wear(chart);
+    actions
+}
+
+/// Volume in the colours of the chart's bars, as `shell.rs` keeps it.
+fn wear(chart: &mut Chart) {
+    let (up, down) = (chart.style.up_body, chart.style.down_body);
+    for s in &mut chart.studies {
+        let meta = s.meta();
+        s.look.follow_bars(meta, up, down);
+    }
+}
+
+/// `painted`: a new look, and how far across the chart it is (0–1).
+fn show_as(
+    ui: &mut Ui,
+    chart: &mut Chart,
+    cui: &mut ChartUi,
+    t: &Theme,
+    interactive: bool,
+    tools: &super::drawing_ui::Tools,
+    painted: Option<(&ChartStyle, f32)>,
+) -> Vec<Action> {
     let mut actions = Vec::new();
     chart.replay_tick(ui.ctx());
     super::agent::Show::tick(chart, ui.ctx(), cui.main_rect.width());
@@ -504,26 +536,11 @@ pub fn show(
     let full = ui.max_rect();
     let pal = chart.style.palette(t);
     let painter = ui.painter_at(full);
-    match pal.bg2 {
-        // Top to bottom, as one mesh.
-        Some(bottom) => {
-            let mut mesh = Mesh::default();
-            let i = mesh.vertices.len() as u32;
-            for (p, c) in [
-                (full.left_top(), pal.bg),
-                (full.right_top(), pal.bg),
-                (full.right_bottom(), bottom),
-                (full.left_bottom(), bottom),
-            ] {
-                mesh.colored_vertex(p, c);
-            }
-            mesh.add_triangle(i, i + 1, i + 2);
-            mesh.add_triangle(i, i + 2, i + 3);
-            painter.add(egui::Shape::mesh(mesh));
-        }
-        None => {
-            painter.rect_filled(full, CornerRadius::ZERO, pal.bg);
-        }
+    paint_backdrop(&painter, full, &pal);
+    if let Some((style, far)) = painted {
+        let to = cui.main_rect.left() + cui.main_rect.width() * far;
+        let done = Rect::from_min_max(full.min, pos2(to, full.bottom()));
+        paint_backdrop(&ui.painter_at(done), full, &style.palette(t));
     }
     let ppp = ui.ctx().pixels_per_point();
     let scale_font = theme::regular(chart.style.scale_font as f32 - 0.5);
@@ -1448,11 +1465,11 @@ pub fn show(
     if let Some(g) = geos.first() {
         let p = clip_painter(g.rect);
         // Volume and friends: their own scale in the bottom fifth.
-        for s in chart
-            .studies
-            .iter()
-            .filter(|s| s.pane == 0 && s.shown(chart.tf) && s.meta().placement == Placement::Bottom)
-        {
+        for k in 0..chart.studies.len() {
+            let s = &chart.studies[k];
+            if s.pane != 0 || !s.shown(chart.tf) || s.meta().placement != Placement::Bottom {
+                continue;
+            }
             let mut vmax = 0.0f64;
             for pi in 0..s.look.plots.len() {
                 if s.plot_shown(pi, Display::PANE) {
@@ -1469,19 +1486,25 @@ pub fn show(
                 log: false,
                 invert: false,
             };
-            draw_study(
-                &swept(&p, chart, s.uid, g.rect, now),
-                &chart.bars,
-                s,
-                0,
-                &bottom_y,
-                &x,
-                first,
-                last,
-                n,
-                ppp,
-                g.rect,
-            );
+            let sp = swept(&p, chart, s.uid, g.rect, now);
+            let draw = |clip: Rect, s: &StudyView| {
+                let p = sp.with_clip_rect(clip.intersect(sp.clip_rect()));
+                draw_study(&p, &chart.bars, s, 0, &bottom_y, &x, first, last, n, ppp, g.rect);
+            };
+            match painted {
+                // What the agent's cursor has been over is in the new colours.
+                Some((new, far)) => {
+                    let to = g.rect.left() + g.rect.width() * far;
+                    let (up, down) = (chart.style.up_body, chart.style.down_body);
+                    let s = &mut chart.studies[k];
+                    let meta = s.meta();
+                    draw(g.rect.with_min_x(to), s);
+                    s.look.follow_bars(meta, new.up_body, new.down_body);
+                    draw(g.rect.with_max_x(to), s);
+                    s.look.follow_bars(meta, up, down);
+                }
+                None => draw(sp.clip_rect(), s),
+            }
         }
         // Pane indicators moved onto the price chart: their own scale, the
         // pane's whole height (an RSI over the candles).
@@ -1535,7 +1558,20 @@ pub fn show(
                 g.rect,
             );
         }
-        draw_series(&p, chart, &g.y, &x, first, last, ppp, g.rect);
+        match painted {
+            Some((style, far)) => {
+                let to = g.rect.left() + g.rect.width() * far;
+                let clip = |r: Rect| p.with_clip_rect(r.intersect(p.clip_rect()));
+                draw_series(&clip(g.rect.with_min_x(to)), chart, &g.y, &x, first, last, ppp, g.rect);
+                let was = std::mem::replace(&mut chart.style, style.clone());
+                draw_series(&clip(g.rect.with_max_x(to)), chart, &g.y, &x, first, last, ppp, g.rect);
+                chart.style = was;
+                let mid = g.rect.center().y;
+                cursor::mark_at(&p, Spot::PaintFrom(chart.id), pos2(g.rect.left() + 12.0, mid));
+                cursor::mark_at(&p, Spot::PaintTo(chart.id), pos2(g.rect.right() - 4.0, mid));
+            }
+            None => draw_series(&p, chart, &g.y, &x, first, last, ppp, g.rect),
+        }
         draw_compares(&p, chart, &g.y, &x, first, last, &owns);
         super::profile::paint_overlays(&p, chart, &g.y, &x, first, last, g.rect);
         for s in chart.studies.iter().filter(on_main).filter(|s| !behind_bars(s)) {
@@ -2813,6 +2849,31 @@ fn log_ticks(lo: f64, hi: f64, height: f32) -> (Vec<f64>, f64) {
         }
     }
     (out, step)
+}
+
+/// The chart's background: a colour, or a gradient from top to bottom.
+fn paint_backdrop(painter: &Painter, full: Rect, pal: &Palette) {
+    match pal.bg2 {
+        // Top to bottom, as one mesh.
+        Some(bottom) => {
+            let mut mesh = Mesh::default();
+            let i = mesh.vertices.len() as u32;
+            for (p, c) in [
+                (full.left_top(), pal.bg),
+                (full.right_top(), pal.bg),
+                (full.right_bottom(), bottom),
+                (full.left_bottom(), bottom),
+            ] {
+                mesh.colored_vertex(p, c);
+            }
+            mesh.add_triangle(i, i + 1, i + 2);
+            mesh.add_triangle(i, i + 2, i + 3);
+            painter.add(egui::Shape::mesh(mesh));
+        }
+        None => {
+            painter.rect_filled(full, CornerRadius::ZERO, pal.bg);
+        }
+    }
 }
 
 #[allow(clippy::too_many_arguments)]

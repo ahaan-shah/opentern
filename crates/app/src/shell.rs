@@ -98,7 +98,7 @@ impl Widget {
 }
 
 /// The favourites kind for starred indicator templates.
-const TEMPLATE_FAVS: &str = "indicator_template";
+pub(crate) const TEMPLATE_FAVS: &str = "indicator_template";
 
 /// Tabs of the bottom panel.
 #[derive(Clone, Copy, Debug, PartialEq, Hash, Eq, Serialize, Deserialize)]
@@ -1298,7 +1298,9 @@ impl App {
                 } else {
                     tr("Switch to dark theme")
                 };
-                if w::tool_button(ui, t, if dark { ph::SUN } else { ph::MOON }, tip, false, 34.0).clicked() {
+                let other = w::tool_button(ui, t, if dark { ph::SUN } else { ph::MOON }, tip, false, 34.0);
+                crate::claude::cursor::mark(ui, crate::claude::cursor::Spot::Theme, other.rect);
+                if other.clicked() {
                     self.toggle_dark(ui.ctx());
                 }
                 let on = self

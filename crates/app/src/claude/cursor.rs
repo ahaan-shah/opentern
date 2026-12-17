@@ -19,6 +19,7 @@
 
 use super::control::{PanelSize, norm, num, st};
 use crate::app::App;
+use crate::chart::ChartStyle;
 use crate::lab::ParamRow;
 use crate::motion;
 use crate::screener::ScreenSetup;
@@ -100,6 +101,23 @@ pub enum Spot {
     ReportSettings,
     Index(u64),
     PaperOrder,
+    /// The market overview: its market, chart and period, the heatmap's
+    /// button, a sector's title there, the way out of one, and a line of
+    /// Performance's legend.
+    OverMarket,
+    OverChart,
+    OverMap,
+    OverPeriod(opentern_data::overview::Period),
+    OverSector(u64),
+    OverBack,
+    OverLine(u64),
+    /// A symbol's flag in the watchlist (`Spot::flag`).
+    Flag(u64),
+    /// The theme's button in the top bar.
+    Theme,
+    /// Where a repaint starts and ends on a chart (its id).
+    PaintFrom(u64),
+    PaintTo(u64),
     /// A watchlist row (`Spot::watch`).
     Watch(u64),
     /// On a chart (its id): a study's legend row, a drawing, a button of the
@@ -117,19 +135,32 @@ pub enum Spot {
 impl Spot {
     /// A symbol's row in the watchlist.
     pub fn watch(id: &str) -> Spot {
-        match Spot::index(id) {
-            Spot::Index(h) => Spot::Watch(h),
-            s => s,
-        }
+        Spot::Watch(hash(id))
+    }
+
+    pub fn flag(id: &str) -> Spot {
+        Spot::Flag(hash(id))
     }
 
     /// An index in the Indices tab's list, by its ticker.
     pub fn index(ticker: &str) -> Spot {
-        use std::hash::{Hash, Hasher};
-        let mut h = std::collections::hash_map::DefaultHasher::new();
-        ticker.hash(&mut h);
-        Spot::Index(h.finish())
+        Spot::Index(hash(ticker))
     }
+
+    pub fn sector(name: &str) -> Spot {
+        Spot::OverSector(hash(name))
+    }
+
+    pub fn line(key: &str) -> Spot {
+        Spot::OverLine(hash(key))
+    }
+}
+
+fn hash(s: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    s.hash(&mut h);
+    h.finish()
 }
 
 /// A result that comes in piece by piece.
@@ -249,6 +280,9 @@ struct AlertDraw {
     done: Option<f64>,
 }
 
+/// How charts look, by their ids.
+type Looks = Vec<(u64, Arc<ChartStyle>)>;
+
 /// What this frame's widgets need to know.
 #[derive(Default)]
 struct Stage {
@@ -273,6 +307,9 @@ struct Stage {
     /// The chart and bar time a replay is about to start from, and whether
     /// the cursor is on its way there.
     cut: Option<(u64, i64, bool)>,
+    /// The charts being repainted, as they were, and how far it is.
+    paint: Looks,
+    painted: f32,
 }
 
 /// Where the places are this frame.
@@ -384,6 +421,14 @@ pub fn replay_cut(ui: &Ui, id: u64) -> Option<(i64, Option<Pos2>)> {
     Some((time, s.at.filter(|_| going)))
 }
 
+/// How chart `id` looked before the agent repainted it, and how far across
+/// (0–1) its new look has come.
+pub fn old_look(ui: &Ui, id: u64) -> Option<(Arc<ChartStyle>, f32)> {
+    let s = stage(ui.ctx())?;
+    let (_, style) = s.paint.iter().find(|(c, _)| *c == id)?;
+    Some((style.clone(), s.painted))
+}
+
 /// How much of a result's piece `k` shows (0–1).
 pub fn part(ui: &Ui, scene: Scene, k: usize) -> f32 {
     let Some(s) = stage(ui.ctx()) else { return 1.0 };
@@ -448,6 +493,9 @@ pub struct Cursor {
     erased: Vec<(Spot, f64)>,
     alert: Option<AlertDraw>,
     cut: Option<(u64, i64)>,
+    paint: Looks,
+    /// Pressed for a tool call that's still waiting (`App::agent_pressed`).
+    pressed: Vec<Spot>,
     /// Panel edges on the move: where from, since when.
     glides: Vec<(Spot, f32, f64)>,
     /// Frames drawn: none while the window is hidden.
@@ -501,6 +549,14 @@ impl Cursor {
             price,
             done: None,
         });
+    }
+
+    /// Charts just got a new look: the cursor sweeps it on, over how they
+    /// were. `on` is the one it's seen on.
+    pub fn repaint(&mut self, on: u64, was: Looks) -> Vec<Step> {
+        self.paint = was;
+        let to = Spot::PaintTo(on);
+        vec![Step::press(Spot::PaintFrom(on)), Step::new(to, Act::Drag)]
     }
 
     /// What `spot` said before the tool call: it does until the cursor gets
@@ -616,15 +672,21 @@ impl Cursor {
         self.alert.take_if(|a| a.done.is_some_and(|t| now - t > SETTLE));
         let pending: Vec<Spot> = self.todo().map(|s| s.spot).collect();
         self.was.retain(|(s, _)| pending.contains(s));
-        let dragged = match &self.cur {
+        // How far a line is drawn, or a chart painted.
+        let dragged = |to: fn(&Spot) -> bool| match &self.cur {
             Some(Cur {
                 step,
                 go: Some((at, _, travel)),
                 ..
-            }) if step.spot == Spot::AlertTo => motion::ease_in_out(((now - at) / travel) as f32),
-            _ if pending.contains(&Spot::AlertTo) => 0.0,
+            }) if to(&step.spot) => motion::ease_in_out(((now - at) / travel) as f32),
+            _ if pending.iter().any(to) => 0.0,
             _ => 1.0,
         };
+        let line = dragged(|s| *s == Spot::AlertTo);
+        let painted = dragged(|s| matches!(s, Spot::PaintTo(_)));
+        if painted >= 1.0 {
+            self.paint.clear();
+        }
         let going = |spot| {
             self.cur
                 .as_ref()
@@ -640,7 +702,9 @@ impl Cursor {
             erased: self.erased.clone(),
             scenes: self.scenes.clone(),
             at: self.at,
-            alert: self.alert.map(|a| (a, dragged)),
+            paint: self.paint.clone(),
+            painted,
+            alert: self.alert.map(|a| (a, line)),
             cut: self.cut.map(|(c, t)| (c, t, going(Spot::ReplayCut))),
         };
         ctx.data_mut(|d| {
@@ -716,6 +780,9 @@ impl Cursor {
                         c.there = true;
                         if c.step.act != Act::Drag {
                             self.popped.push((c.step.spot, now, c.step.act == Act::Add));
+                        }
+                        if c.step.lead && c.step.act == Act::Press {
+                            self.pressed.push(c.step.spot);
                         }
                         if c.step.act == Act::Erase {
                             self.erased.push((c.step.spot, now));
@@ -838,28 +905,43 @@ pub struct LeadCall {
 pub(crate) struct Before {
     screen: Option<(ScreenSetup, String)>,
     lab: Option<(u8, Vec<ParamRow>)>,
+    /// The market overview was open.
+    overview: bool,
+    /// The theme, and every chart on screen's look.
+    look: Option<(&'static str, Looks)>,
 }
 
 /// The most things the cursor takes away one by one.
 const ERASES: usize = 8;
 
 impl App {
-    pub(crate) fn agent_before(&mut self, tool: &str) -> Before {
+    pub(crate) fn agent_before(&mut self, tool: &str, a: &Value) -> Before {
         let mut b = Before::default();
+        let (tool, _) = alias(tool, a);
         match tool {
             _ if !self.agent_anim => {}
+            "appearance" | "templates" | "undo" => b.look = Some(self.looks_now()),
             "screener" => b.screen = Some((self.screener.setup.clone(), self.universe_label())),
             "strategy_lab" => b.lab = Some((self.lab_mode(), self.lab_rows())),
+            "market_overview" => b.overview = self.overview_open(),
             _ => {}
         }
         b
+    }
+
+    /// The theme, and how the charts on screen look.
+    fn looks_now(&self) -> (&'static str, Looks) {
+        let others = self.slots.iter().flatten().map(|s| &s.chart);
+        let charts = std::iter::once(&self.chart).chain(others);
+        let looks = charts.map(|c| (c.id, Arc::new(c.style.clone()))).collect();
+        (self.theme_now().name, looks)
     }
 
     /// Where the cursor goes before a tool call runs: what the user would
     /// press for it. Nothing when it changes nothing they'd see change, or
     /// is wrong.
     fn agent_leads(&mut self, tool: &str, a: &Value) -> Vec<Step> {
-        let action = norm(st(a, "action"));
+        let (tool, action) = alias(tool, a);
         let has = |k: &str| a.get(k).is_some_and(|v| !v.is_null());
         let on = self.layout.tab;
         let tab = |t: Tab| -> Vec<Step> {
@@ -890,9 +972,8 @@ impl App {
                 }
                 _ => Vec::new(),
             },
-            "market_overview" if (action == "open") != self.overview_open() && action != "get" => {
-                one(Spot::Bar("overview"))
-            }
+            "market_overview" if action == "close" && self.overview_open() => one(Spot::Bar("overview")),
+            "market_overview" if matches!(action.as_str(), "open" | "show" | "set") => self.overview_steps(a),
             "order_flow" if action == "open" && self.layout.widget != Some(Widget::Dom) => one(Spot::Rail(Widget::Dom)),
             "open_symbol" => {
                 let q = st(a, "symbol").to_uppercase();
@@ -907,12 +988,25 @@ impl App {
                 _ => Vec::new(),
             },
             "open_panel" => self.agent_leads_panel(a),
+            // The sun or moon, when it goes from light to dark or back.
+            "appearance" if action == "theme" => match self.theme_named(st(a, "name")) {
+                Ok(n) if crate::theme::Theme::by_name(n).dark != self.theme_now().dark => one(Spot::Theme),
+                _ => Vec::new(),
+            },
             "replay" => self.agent_leads_replay(&action, a),
             "alerts" if action == "create" => {
-                let here = st(a, "symbol").is_empty() || st(a, "symbol").to_uppercase() == self.chart.symbol.id;
-                let Some(price) = num(a, "value").filter(|_| here && st(a, "indicator").is_empty()) else {
+                let Ok(alert) = self.alert_from(a) else {
                     return Vec::new();
                 };
+                if let Some(id) = num(a, "drawing") {
+                    return one(Spot::Drawing(chart, id as u64));
+                }
+                let opentern_engine::alerts::Condition::Price { value: price, .. } = alert.condition else {
+                    return Vec::new();
+                };
+                if alert.symbol != self.chart.symbol.id {
+                    return Vec::new();
+                }
                 self.cursor.draw_alert(chart, price);
                 vec![Step::press(Spot::AlertFrom), Step::new(Spot::AlertTo, Act::Drag)]
             }
@@ -958,6 +1052,11 @@ impl App {
                     _ => None,
                 });
             }
+        }
+        if steps.is_empty()
+            && let Some(x) = p.widget.filter(|x| *x != self.layout.widget)
+        {
+            steps.extend(x.or(self.layout.widget).map(|w| Step::press(Spot::Rail(w))));
         }
         // One call, one click: the side panel moves along with the rest.
         if steps.is_empty() && p.side.is_some() && self.layout.widget.is_some() {
@@ -1023,6 +1122,7 @@ impl App {
             return self.tool_now(chat, request, id, name, a);
         }
         let started = (!steps.is_empty()).then(|| self.agent_sets_off(chat, steps));
+        self.cursor.pressed.clear();
         self.claude.leads.push_back(LeadCall {
             chat,
             request: request.to_string(),
@@ -1048,6 +1148,18 @@ impl App {
                 Some((at, frames)) => {
                     // A hidden window draws no frames, so no cursor either.
                     let hidden = self.cursor.frames == frames && at.elapsed() > Duration::from_millis(300);
+                    // Several presses for one call: each does its part.
+                    let pressed = std::mem::take(&mut self.cursor.pressed);
+                    if l.name == "market_overview" && norm(st(&l.args, "action")) != "close" {
+                        let args = l.args.clone();
+                        if !pressed.is_empty() {
+                            let (chat, request, id, name) = (l.chat, l.request.clone(), l.id.clone(), l.name.clone());
+                            self.undo_before(chat, &request, &id, &name, &args);
+                        }
+                        for spot in pressed {
+                            self.overview_pressed(spot, &args);
+                        }
+                    }
                     if self.cursor.leading() {
                         if !hidden && at.elapsed() < LEAD_MOST {
                             self.egui_ctx.request_repaint();
@@ -1083,9 +1195,15 @@ impl App {
     }
 
     fn tool_now(&mut self, chat: u64, request: &str, id: &Value, name: &str, a: &Value) -> Option<Value> {
-        let before = self.agent_before(name);
+        let before = self.agent_before(name, a);
         let tab = self.layout.tab;
+        if name != "undo" {
+            self.undo_before(chat, request, id, name, a);
+        }
         let answer = self.run_tool(chat, request, id, name, a);
+        if answer.is_some() {
+            self.undo_after(chat, request, id);
+        }
         let failed = answer.as_ref().is_some_and(|r| r["isError"].as_bool().unwrap_or(false));
         self.cursor.acted(self.egui_ctx.input(|i| i.time));
         if !failed && self.agent_anim {
@@ -1098,7 +1216,7 @@ impl App {
     /// changed (only those), Run, and what came in. `tab`: the one that was
     /// open before.
     fn agent_plays(&mut self, chat: u64, tool: &str, a: &Value, before: Before, tab: Option<Tab>) {
-        let action = norm(st(a, "action"));
+        let (tool, action) = alias(tool, a);
         let has = |k: &str| a.get(k).is_some_and(|v| !v.is_null());
         let on = self.layout.tab;
         let opened = on.is_some() && on != tab;
@@ -1152,6 +1270,16 @@ impl App {
                     steps.push(Step::press(Spot::LabRun));
                 }
             }
+            "appearance" | "templates" | "undo" => {
+                let (theme, mut was) = before.look.unwrap_or_default();
+                let (now, looks) = self.looks_now();
+                // A new theme fades in over the whole window instead.
+                was.retain(|(id, s)| looks.iter().any(|(c, n)| c == id && n != s));
+                if theme == now && !was.is_empty() && !self.overview_open() {
+                    let here = was.iter().find(|w| w.0 == self.chart.id).unwrap_or(&was[0]).0;
+                    steps = self.cursor.repaint(here, was);
+                }
+            }
             "strategy_report" if opened => self.cursor.reveal(Scene::Report),
             "custom_index" if matches!(action.as_str(), "open" | "show") && on == Some(Tab::Indices) => {
                 self.cursor.reveal(Scene::Index);
@@ -1159,7 +1287,9 @@ impl App {
             "custom_index" if matches!(action.as_str(), "edit" | "rebalance") => {
                 return self.agent_shows_index(chat, false);
             }
-            "market_overview" if action == "open" => self.cursor.reveal(Scene::Overview),
+            "market_overview" if action == "open" && self.overview.chart.is_none() && !before.overview => {
+                self.cursor.reveal(Scene::Overview);
+            }
             "seasonality" if on == Some(Tab::Seasonality) && (has("from_year") || has("to_year")) => {
                 self.cursor.reveal(Scene::Seasonality);
             }
@@ -1212,6 +1342,16 @@ impl App {
             self.egui_ctx.request_repaint();
         }
     }
+}
+
+/// A call as the cursor plays it: applying a screener template is a run of
+/// the screener.
+fn alias<'a>(tool: &'a str, a: &Value) -> (&'a str, String) {
+    let action = norm(st(a, "action"));
+    if tool == "templates" && action == "apply" && norm(st(a, "kind")).starts_with("screen") {
+        return ("screener", "run".into());
+    }
+    (tool, action)
 }
 
 /// The same columns, in any order.

@@ -620,6 +620,10 @@ msgstr "アンザック・デー"
 msgid "Applied a lab result"
 msgstr "ラボの結果を適用しました"
 
+#, message
+msgid "Applied the template {0}"
+msgstr "テンプレート{0}を適用しました"
+
 msgid "Applied to the chart."
 msgstr "チャートに適用しました。"
 
@@ -631,6 +635,10 @@ msgstr "最良を適用"
 
 msgid "Apply defaults"
 msgstr "既定値を適用"
+
+#, message
+msgid "Apply the template {0}"
+msgstr "テンプレート{0}を適用"
 
 msgid "Apply to all charts"
 msgstr "すべてのチャートに適用"
@@ -1258,8 +1266,14 @@ msgstr "前回終値からの変化"
 msgid "Change the interval"
 msgstr "時間足を変更"
 
+msgid "Change the layout"
+msgstr "レイアウトを変更"
+
 msgid "Change the strategy settings"
 msgstr "ストラテジー設定を変更"
+
+msgid "Change the theme"
+msgstr "テーマを変更"
 
 #, message
 msgid "Change the {what}"
@@ -1271,6 +1285,12 @@ msgstr "{0}を変更"
 #, message
 msgid "Change {0}'s inputs"
 msgstr "{0}の入力を変更"
+
+msgid "Changed the layout"
+msgstr "レイアウトを変更しました"
+
+msgid "Changed the theme"
+msgstr "テーマを変更しました"
 
 #, message
 msgid "Changed the {what}"
@@ -1498,6 +1518,12 @@ msgstr "閉じる ({0})"
 msgid "Close others"
 msgstr "他を閉じる"
 
+msgid "Close the market overview"
+msgstr "マーケット概要を閉じる"
+
+msgid "Close the panel"
+msgstr "パネルを閉じる"
+
 msgid "Close the position at market"
 msgstr "ポジションを成行で決済"
 
@@ -1509,6 +1535,12 @@ msgstr "休場"
 
 msgid "Closed bars"
 msgstr "確定足のみ"
+
+msgid "Closed the market overview"
+msgstr "マーケット概要を閉じました"
+
+msgid "Closed the panel"
+msgstr "パネルを閉じました"
 
 #, message
 msgid "Closed {0}."
@@ -2078,8 +2110,16 @@ msgstr "リストを削除"
 msgid "Delete only triggered"
 msgstr "発動済みのみ削除"
 
+#, message
+msgid "Delete the layout {0}"
+msgstr "レイアウト{0}を削除"
+
 msgid "Delete the selected drawing"
 msgstr "選択した描画を削除"
+
+#, message
+msgid "Delete the template {0}"
+msgstr "テンプレート{0}を削除"
 
 msgid "Delete this account"
 msgstr "この口座を削除"
@@ -2095,6 +2135,14 @@ msgstr "{f}を削除しますか? もう一度「削除」を選ぶと確定し�
 #, message
 msgid "Deleted the folder {dir}."
 msgstr "フォルダー{dir}を削除しました。"
+
+#, message
+msgid "Deleted the layout {0}"
+msgstr "レイアウト{0}を削除しました"
+
+#, message
+msgid "Deleted the template {0}"
+msgstr "テンプレート{0}を削除しました"
 
 #, message
 msgid "Deleted {0}"
@@ -3686,14 +3734,26 @@ msgstr "買いポジション"
 msgid "Long {0}"
 msgstr "ロング {0}"
 
+msgid "Look at its changes"
+msgstr "自分の変更を見る"
+
 msgid "Look at the chart"
 msgstr "チャートを見る"
+
+msgid "Look at the colours"
+msgstr "色を見る"
 
 msgid "Look at the drawings"
 msgstr "描画を見る"
 
 msgid "Look at the paper account"
 msgstr "デモ口座を見る"
+
+msgid "Look at your layouts"
+msgstr "レイアウトを見る"
+
+msgid "Look at your templates"
+msgstr "テンプレートを見る"
 
 #, message
 msgid "Look at {0}"
@@ -3702,14 +3762,26 @@ msgstr "{0}を見る"
 msgid "Look up indicators"
 msgstr "インジケーターを調べる"
 
+msgid "Looked at its changes"
+msgstr "自分の変更を見ました"
+
 msgid "Looked at the chart"
 msgstr "チャートを見ました"
+
+msgid "Looked at the colours"
+msgstr "色を見ました"
 
 msgid "Looked at the drawings"
 msgstr "描画を見ました"
 
 msgid "Looked at the paper account"
 msgstr "デモ口座を見ました"
+
+msgid "Looked at your layouts"
+msgstr "レイアウトを見ました"
+
+msgid "Looked at your templates"
+msgstr "テンプレートを見ました"
 
 #, message
 msgid "Looked at {0}"
@@ -4810,6 +4882,13 @@ msgstr "パネルを開く"
 msgid "Open snapshots folder"
 msgstr "スナップショットフォルダーを開く"
 
+#, message
+msgid "Open the layout {0}"
+msgstr "レイアウト{0}を開く"
+
+msgid "Open the market overview"
+msgstr "マーケット概要を開く"
+
 msgid "Open the scripts folder"
 msgstr "スクリプトフォルダーを開く"
 
@@ -4838,6 +4917,13 @@ msgstr "OpenCodeとエージェントのページ"
 
 msgid "Opened Order flow"
 msgstr "オーダーフローを開いた"
+
+#, message
+msgid "Opened the layout {0}"
+msgstr "レイアウト{0}を開きました"
+
+msgid "Opened the market overview"
+msgstr "マーケット概要を開きました"
 
 #, message
 msgid "Opened {0}"
@@ -5550,6 +5636,16 @@ msgstr "カレンダーを読む"
 msgid "Read the chart's bars"
 msgstr "チャートの足を読む"
 
+msgid "Read the market overview"
+msgstr "マーケット概要を読む"
+
+msgid "Read the news"
+msgstr "ニュースを読む"
+
+#, message
+msgid "Read the news on {0}"
+msgstr "{0}のニュースを読む"
+
 msgid "Read the order book"
 msgstr "板を読む"
 
@@ -5597,6 +5693,12 @@ msgstr "受信"
 
 msgid "Receiving from {peer}"
 msgstr "{peer}から受信中"
+
+msgid "Recolour the charts"
+msgstr "チャートの色を変更"
+
+msgid "Recoloured the charts"
+msgstr "チャートの色を変更しました"
 
 msgid "Reconnecting"
 msgstr "再接続中"
@@ -5785,6 +5887,9 @@ msgstr "設定をリセット"
 msgid "Reset the account to change its currency"
 msgstr "通貨を変えるには口座をリセットしてください"
 
+msgid "Reset the chart colours"
+msgstr "チャートの色をリセット"
+
 msgid "Reset the chart view"
 msgstr "チャート表示をリセット"
 
@@ -5796,6 +5901,12 @@ msgstr "約定をリセット"
 
 msgid "Resize and maximize charts"
 msgstr "チャートのサイズ変更と最大化"
+
+msgid "Resize the panels"
+msgstr "パネルのサイズを変更"
+
+msgid "Resized the panels"
+msgstr "パネルのサイズを変更しました"
 
 msgid "Respect for the Aged Day"
 msgstr "敬老の日"
@@ -6046,14 +6157,28 @@ msgstr "テンプレートを保存"
 msgid "Save template as"
 msgstr "テンプレートとして保存"
 
+msgid "Save the layout"
+msgstr "レイアウトを保存"
+
 msgid "Save the results as CSV"
 msgstr "結果をCSVで保存"
 
 msgid "Save the results as JSON"
 msgstr "結果をJSONで保存"
 
+#, message
+msgid "Save the template {0}"
+msgstr "テンプレート{0}を保存"
+
 msgid "Saved in your keychain (paste to replace)"
 msgstr "キーチェーンに保存済み (貼り付けで置き換え)"
+
+msgid "Saved the layout"
+msgstr "レイアウトを保存しました"
+
+#, message
+msgid "Saved the template {0}"
+msgstr "テンプレート{0}を保存しました"
 
 #, message
 msgid "Saved to {0}"
@@ -6890,6 +7015,9 @@ msgstr "チャートの画像を撮る"
 msgid "Take a snapshot (Alt+S)"
 msgstr "スナップショットを撮る (Alt+S)"
 
+msgid "Take back a change"
+msgstr "変更を元に戻す"
+
 msgid "Take profit"
 msgstr "テイクプロフィット"
 
@@ -7280,6 +7408,9 @@ msgstr "誤ったコードが多すぎます。最初からやり直してくだ
 
 msgid "Took a picture of the chart"
 msgstr "チャートの画像を撮りました"
+
+msgid "Took back a change"
+msgstr "変更を元に戻しました"
 
 msgid "Top"
 msgstr "上"

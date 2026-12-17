@@ -46,6 +46,14 @@ pub enum Wait {
         ticker: String,
         rebalance: bool,
         note: String,
+        /// `get`'s own, when it asked for a chart of it.
+        args: Value,
+    },
+    /// A symbol's headlines (`news.rs`).
+    News {
+        seq: u64,
+        symbol: String,
+        top: usize,
     },
     /// The order book coming in, then the `order_flow` read.
     OrderFlow {
@@ -67,7 +75,7 @@ const STEP_EVERY: Duration = Duration::from_millis(40);
 const STEP_MOVES: usize = 20;
 
 /// How many symbols added to a watchlist the agent's cursor puts in.
-const WATCH_SHOWN: usize = 10;
+pub(super) const WATCH_SHOWN: usize = 10;
 
 /// What an `open_panel` call comes to.
 pub(super) struct PanelPlan {
@@ -78,6 +86,10 @@ pub(super) struct PanelPlan {
     pub size: Option<PanelSize>,
     /// The side panel's width.
     pub side: Option<f32>,
+    /// The side panel to open (none: closed).
+    pub widget: Option<Option<crate::shell::Widget>>,
+    /// The Object tree's Data window.
+    pub data: bool,
 }
 
 pub struct Waiting {
@@ -160,7 +172,7 @@ pub(super) fn st<'a>(a: &'a Value, k: &str) -> &'a str {
 }
 
 /// A list argument given as an array or as one comma-separated string.
-fn list(a: &Value, k: &str) -> Vec<String> {
+pub(super) fn list(a: &Value, k: &str) -> Vec<String> {
     match a.get(k) {
         Some(Value::Array(v)) => v
             .iter()
@@ -174,6 +186,14 @@ fn list(a: &Value, k: &str) -> Vec<String> {
             .collect(),
         _ => Vec::new(),
     }
+}
+
+/// A flag by its colour, or its list's name ("Red list").
+fn flag_named(s: &str) -> Option<crate::watchlists::Flag> {
+    let n = norm(s);
+    crate::watchlists::Flag::ALL
+        .into_iter()
+        .find(|f| norm(f.name()) == n || norm(f.list_name()) == n)
 }
 
 /// The drawing tools the agent can use, by their snake_case name.
@@ -219,6 +239,7 @@ impl App {
     }
 
     pub(crate) fn tool_answer(&mut self, chat: u64, request: &str, id: &Value, result: Value) {
+        self.undo_after(chat, request, id);
         match self.claude.clients.get(&chat) {
             Some(c) => c.mcp_reply(request, json!({"jsonrpc": "2.0", "id": id, "result": result})),
             #[cfg(test)]
@@ -305,7 +326,10 @@ impl App {
                         || (!self.overview.loading(market) && self.overview.errors.contains_key(&market))
                         || age > Duration::from_secs(90)
                     {
-                        Some(self.overview_answer(&args))
+                        Some(match norm(st(&args, "action")).as_str() {
+                            "get" => self.overview_answer(&args),
+                            _ => self.overview_shown(&args),
+                        })
                     } else {
                         None
                     }
@@ -314,10 +338,11 @@ impl App {
                     ticker,
                     rebalance,
                     note,
+                    args,
                 } => {
-                    let (ticker, rebalance, note) = (ticker.clone(), *rebalance, note.clone());
+                    let (ticker, rebalance, note, args) = (ticker.clone(), *rebalance, note.clone(), args.clone());
                     if self.index_settled(&ticker, rebalance) || age > super::markets::INDEX_WAIT {
-                        let mut r = self.index_detail(&ticker);
+                        let mut r = self.index_answer(&ticker, &args).unwrap_or_default();
                         if !note.is_empty()
                             && let Some(t) = r["content"][0]["text"].as_str()
                         {
@@ -326,6 +351,15 @@ impl App {
                         Some(r)
                     } else {
                         None
+                    }
+                }
+                Wait::News { seq, symbol, top } => {
+                    let (seq, symbol, top) = (*seq, symbol.clone(), *top);
+                    match self.news_answer(seq, &symbol, top) {
+                        None if age > super::news::NEWS_WAIT => {
+                            Some(error("The news sites didn't answer. Try again in a moment."))
+                        }
+                        r => r,
                     }
                 }
                 Wait::OrderFlow { args } => {
@@ -1231,6 +1265,7 @@ impl App {
                     "name": w.name, "symbols": w.symbols().len(), "active": k == self.active_list,
                 })).collect::<Vec<_>>(),
                 "open": self.watchlist_json(self.active_list),
+                "flags": self.flags_json(),
             })),
             "show" => match self.list_index(name) {
                 Some(k) => pretty(&self.watchlist_json(k)),
@@ -1247,6 +1282,7 @@ impl App {
                     items: Vec::new(),
                 });
                 self.active_list = self.watchlists.len() - 1;
+                self.show_flagged(None);
                 self.save_watchlists();
                 if list(a, "symbols").is_empty() {
                     text(format!("Made the watchlist {name}; it's open."))
@@ -1257,8 +1293,16 @@ impl App {
             "switch" => match self.list_index(name) {
                 Some(k) => {
                     self.active_list = k;
+                    self.show_flagged(None);
                     self.save_watchlists();
                     text(format!("{} is open.", self.watchlists[k].name))
+                }
+                None if let Some(f) = flag_named(name) => {
+                    if self.flagged(f).is_empty() {
+                        return Some(error(format!("Nothing is flagged {}.", f.name().to_lowercase())));
+                    }
+                    self.show_flagged(Some(f));
+                    text(format!("{} is open.", f.list_name()))
                 }
                 None => error(format!("No watchlist called \"{name}\".")),
             },
@@ -1321,10 +1365,90 @@ impl App {
                 self.save_watchlists();
                 text(format!("Added the section {name}; symbols added next go under it."))
             }
+            "flag" => self.watch_flag(ctx.0, a),
             other => error(format!(
-                "watchlist has no action \"{other}\". Use list, show, create, switch, rename, delete, add, remove or add_section."
+                "watchlist has no action \"{other}\". Use list, show, create, switch, rename, delete, add, remove, add_section or flag."
             )),
         })
+    }
+
+    fn flags_json(&self) -> Value {
+        use crate::watchlists::Flag;
+        let mut o = serde_json::Map::new();
+        for f in Flag::ALL {
+            let ids: Vec<String> = self.flagged(f).into_iter().map(|s| s.id).collect();
+            if !ids.is_empty() {
+                o.insert(f.name().to_lowercase(), json!(ids));
+            }
+        }
+        Value::Object(o)
+    }
+
+    /// A symbol the app has in front of it: in a watchlist, flagged, in the
+    /// screener's table or on a chart.
+    pub(super) fn known_symbol(&self, name: &str) -> Option<opentern_core::Symbol> {
+        let charts = self.slots.iter().flatten().map(|s| &s.chart);
+        let charts = std::iter::once(&self.chart).chain(charts).map(|c| c.symbol.clone());
+        let lists = self.watchlists.iter().flat_map(|w| w.symbols());
+        let flags = self.flags.iter().map(|f| f.symbol.clone());
+        let all: Vec<_> = charts
+            .chain(lists)
+            .chain(flags)
+            .chain(self.screener.symbols())
+            .collect();
+        let by_id = all.iter().find(|s| s.id.eq_ignore_ascii_case(name));
+        by_id
+            .or_else(|| all.iter().find(|s| s.ticker().eq_ignore_ascii_case(name)))
+            .cloned()
+    }
+
+    /// Flags symbols, or takes their flags off.
+    fn watch_flag(&mut self, chat: u64, a: &Value) -> Value {
+        use super::cursor::{Spot, Step};
+        let (names, color) = (list(a, "symbols"), st(a, "color"));
+        if names.is_empty() {
+            return error("flag needs \"symbols\", e.g. [\"BTCUSDT\"].");
+        }
+        let flag = match norm(color).as_str() {
+            "none" | "off" | "remove" => None,
+            _ => match flag_named(color) {
+                Some(f) => Some(f),
+                None => {
+                    return error("color is red, blue, green, orange, purple, cyan, pink, or none to take flags off.");
+                }
+            },
+        };
+        let (mut done, mut missed, mut steps) = (Vec::new(), Vec::new(), Vec::new());
+        for n in names {
+            let Some(s) = self.known_symbol(&n) else {
+                missed.push(n);
+                continue;
+            };
+            if self.flag_of(&s.id) != flag {
+                self.set_flag(&s, flag);
+                if flag.is_some() && steps.len() < WATCH_SHOWN {
+                    steps.push(Step::add(Spot::flag(&s.id)));
+                }
+            }
+            done.push(s.id);
+        }
+        if self.agent_anim && self.layout.widget == Some(crate::shell::Widget::Watchlist) {
+            self.agent_steps(chat, steps);
+        }
+        let missed = match missed.is_empty() {
+            true => String::new(),
+            false => format!(
+                " Not known here (add them to a watchlist first): {}.",
+                missed.join(", ")
+            ),
+        };
+        if done.is_empty() {
+            return error(format!("Nothing was flagged.{missed}"));
+        }
+        let how = flag.map_or("Not flagged any more".to_string(), |f| {
+            format!("Flagged {}", f.name().to_lowercase())
+        });
+        text(format!("{how}: {}.{missed}", done.join(", ")))
     }
 
     /// The ids in list `k` a `remove` call names.
@@ -1688,6 +1812,7 @@ impl App {
                 });
                 return None;
             }
+            "to_watchlist" => self.tool_screen_list(chat, a),
             "results" => self.screener_results(num(a, "top").unwrap_or(50.0) as usize),
             _ => {
                 let s = &self.screener.setup;
@@ -2035,68 +2160,23 @@ impl App {
     // ----------------------------------------------------------- alerts
 
     pub(crate) fn tool_alerts(&mut self, a: &Value) -> Value {
-        use opentern_engine::alerts::{Alert, Condition, Freq, Op};
         let find = |app: &App| num(a, "id").and_then(|id| app.alerts.list.iter().position(|(x, _)| x.id == id as i64));
         match st(a, "action") {
-            "create" => {
-                let op = match norm(st(a, "op")).as_str() {
-                    "crossingup" | "crossesup" | "up" => Op::CrossingUp,
-                    "crossingdown" | "crossesdown" | "down" => Op::CrossingDown,
-                    "greaterthan" | "above" | "gt" => Op::GreaterThan,
-                    "lessthan" | "below" | "lt" => Op::LessThan,
-                    _ => Op::Crossing,
-                };
-                let freq = match norm(st(a, "freq")).as_str() {
-                    "onceperbar" => Freq::OncePerBar,
-                    "onceperbarclose" => Freq::OncePerBarClose,
-                    "everytime" => Freq::EveryTime,
-                    _ => Freq::Once,
-                };
-                let ind = st(a, "indicator");
-                let condition = if ind.is_empty() {
-                    let Some(value) = num(a, "value") else {
-                        return error("A price alert needs \"value\".");
+            "create" => match self.alert_from(a) {
+                Ok(alert) => {
+                    let on = match &alert.list {
+                        Some(l) => format!("each of {} ({} symbols)", l.name, l.symbols.len()),
+                        None => alert.symbol.clone(),
                     };
-                    Condition::Price { op, value }
-                } else {
-                    let Some(uid) = self.find_study(ind) else {
-                        return error(format!("\"{ind}\" isn't on the chart."));
-                    };
-                    let Some(sv) = self.chart.studies.iter().find(|s| s.uid == uid) else {
-                        return error("That study just went away.");
-                    };
-                    let m = sv.meta();
-                    let pt = st(a, "plot");
-                    let k = m.plots.iter().position(|p| norm(p.title) == norm(pt)).unwrap_or(0);
-                    let Some(p) = m.plots.get(k) else {
-                        return error(format!("{} has no plots to alert on.", m.short));
-                    };
-                    Condition::Plot {
-                        uid,
-                        study: m.short.to_string(),
-                        plot: k,
-                        title: format!("{} {}", m.short, p.title),
-                        op,
-                        value: num(a, "value"),
+                    let (n, what) = (self.alerts.list.len(), alert.condition.summary());
+                    self.save_alert(alert);
+                    if self.alerts.list.len() == n {
+                        return error("The alert couldn't be saved.");
                     }
-                };
-                let symbol = if ind.is_empty() && !st(a, "symbol").is_empty() {
-                    st(a, "symbol").to_uppercase()
-                } else {
-                    self.chart.symbol.id.clone()
-                };
-                let alert = Alert {
-                    name: st(a, "name").to_string(),
-                    symbol: symbol.clone(),
-                    tf: self.chart.tf.label(),
-                    message: st(a, "message").to_string(),
-                    freq,
-                    condition: condition.clone(),
-                    ..Alert::default()
-                };
-                self.save_alert(alert);
-                text(format!("Alert on {symbol}: {}.", condition.summary()))
-            }
+                    text(format!("Alert on {on}: {what}."))
+                }
+                Err(e) => error(e),
+            },
             "delete" => match find(self) {
                 Some(i) => {
                     let id = self.alerts.list[i].0.id;
@@ -2126,6 +2206,8 @@ impl App {
                         "id": x.id,
                         "name": x.name,
                         "symbol": x.symbol,
+                        "watchlist": x.list.as_ref().map(|l| &l.name),
+                        "timeframe": x.tf,
                         "condition": x.condition.summary(),
                         "active": x.active,
                         "fired": x.fired,
@@ -2157,10 +2239,21 @@ impl App {
                 format!("No side_width \"{s}\": narrow, normal, wide, max, or its share of the window in percent.")
             })?),
         };
+        let shows = norm(st(a, "side"));
+        let widget = match shows.as_str() {
+            "" => None,
+            s => Some(side_named(s).ok_or_else(|| {
+                format!(
+                    "No side panel \"{}\": watchlist, alerts, object_tree, data_window, hotlists, order_flow, calendar, news, notifications, agent or none.",
+                    st(a, "side")
+                )
+            })?),
+        };
         let asked = !want.is_empty() || size.is_some();
+        let only_side = side.is_some() || widget.is_some();
         let tab = match want.as_str() {
             "none" | "close" => None,
-            "" if side.is_some() && !asked => self.layout.tab,
+            "" if only_side && !asked => self.layout.tab,
             "" if size.is_none() => None,
             "" => Some(self.layout.tab.unwrap_or(self.last_tab)),
             _ => Some(
@@ -2180,10 +2273,12 @@ impl App {
             ),
         };
         Ok(PanelPlan {
-            bottom: asked || side.is_none(),
+            bottom: asked || !only_side,
             tab,
             size,
             side,
+            widget,
+            data: matches!(shows.as_str(), "datawindow" | "data"),
         })
     }
 
@@ -2233,6 +2328,21 @@ impl App {
                 }
             }
         }
+        if let Some(x) = plan.widget {
+            let was = std::mem::replace(&mut self.layout.widget, x);
+            match x {
+                Some(crate::shell::Widget::ObjectTree) => {
+                    use crate::side::ObjTab;
+                    self.side.obj_tab = if plan.data { ObjTab::Data } else { ObjTab::Tree };
+                }
+                Some(crate::shell::Widget::Watchlist) if was != x => self.show_flagged(None),
+                _ => {}
+            }
+            said.push(match x {
+                Some(x) => format!("{} is open on the right.", x.title()),
+                None => "The side panel is closed.".to_string(),
+            });
+        }
         if let Some(w) = plan.side {
             let was = std::mem::replace(&mut self.layout.widget_w, w);
             let window = self.egui_ctx.content_rect().width().max(1.0);
@@ -2254,6 +2364,24 @@ impl App {
         }
         text(said.join(" "))
     }
+}
+
+/// The side panel `open_panel`'s `side` names.
+fn side_named(s: &str) -> Option<Option<crate::shell::Widget>> {
+    use crate::shell::Widget;
+    Some(Some(match s {
+        "none" | "close" | "closed" => return Some(None),
+        "watchlist" | "watchlists" => Widget::Watchlist,
+        "alerts" | "alert" => Widget::Alerts,
+        "objecttree" | "objects" | "datawindow" | "data" => Widget::ObjectTree,
+        "hotlists" | "hotlist" | "movers" => Widget::Hotlists,
+        "orderflow" | "dom" | "orderbook" => Widget::Dom,
+        "calendar" => Widget::Calendar,
+        "news" => Widget::News,
+        "notifications" => Widget::Notifications,
+        "agent" | "chat" | "claude" => Widget::Claude,
+        _ => return None,
+    }))
 }
 
 /// How tall `open_panel` makes the bottom panel.

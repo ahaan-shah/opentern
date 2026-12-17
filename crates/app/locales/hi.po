@@ -620,6 +620,10 @@ msgstr "एंज़ैक दिवस"
 msgid "Applied a lab result"
 msgstr "लैब का परिणाम लागू किया"
 
+#, message
+msgid "Applied the template {0}"
+msgstr "टेम्पलेट {0} लागू किया"
+
 msgid "Applied to the chart."
 msgstr "चार्ट पर लागू किया गया।"
 
@@ -631,6 +635,10 @@ msgstr "सर्वोत्तम लागू करें"
 
 msgid "Apply defaults"
 msgstr "डिफ़ॉल्ट लागू करें"
+
+#, message
+msgid "Apply the template {0}"
+msgstr "टेम्पलेट {0} लागू करें"
 
 msgid "Apply to all charts"
 msgstr "सभी चार्ट पर लागू करें"
@@ -1258,8 +1266,14 @@ msgstr "पूर्व बंद भाव से बदलाव"
 msgid "Change the interval"
 msgstr "अंतराल बदलें"
 
+msgid "Change the layout"
+msgstr "लेआउट बदलें"
+
 msgid "Change the strategy settings"
 msgstr "स्ट्रैटेजी सेटिंग्स बदलें"
+
+msgid "Change the theme"
+msgstr "थीम बदलें"
 
 #, message
 msgid "Change the {what}"
@@ -1271,6 +1285,12 @@ msgstr "{0} बदलें"
 #, message
 msgid "Change {0}'s inputs"
 msgstr "{0} के इनपुट बदलें"
+
+msgid "Changed the layout"
+msgstr "लेआउट बदला"
+
+msgid "Changed the theme"
+msgstr "थीम बदली"
 
 #, message
 msgid "Changed the {what}"
@@ -1498,6 +1518,12 @@ msgstr "बंद करें ({0})"
 msgid "Close others"
 msgstr "बाकी बंद करें"
 
+msgid "Close the market overview"
+msgstr "बाज़ार अवलोकन बंद करें"
+
+msgid "Close the panel"
+msgstr "पैनल बंद करें"
+
 msgid "Close the position at market"
 msgstr "पोज़िशन मार्केट पर बंद करें"
 
@@ -1509,6 +1535,12 @@ msgstr "बंद"
 
 msgid "Closed bars"
 msgstr "केवल बंद बार"
+
+msgid "Closed the market overview"
+msgstr "बाज़ार अवलोकन बंद किया"
+
+msgid "Closed the panel"
+msgstr "पैनल बंद किया"
 
 #, message
 msgid "Closed {0}."
@@ -2078,8 +2110,16 @@ msgstr "सूची हटाएँ"
 msgid "Delete only triggered"
 msgstr "सिर्फ़ चल चुके हटाएँ"
 
+#, message
+msgid "Delete the layout {0}"
+msgstr "लेआउट {0} हटाएँ"
+
 msgid "Delete the selected drawing"
 msgstr "चुनी ड्रॉइंग हटाएँ"
+
+#, message
+msgid "Delete the template {0}"
+msgstr "टेम्पलेट {0} हटाएँ"
 
 msgid "Delete this account"
 msgstr "यह खाता हटाएँ"
@@ -2095,6 +2135,14 @@ msgstr "{f} हटाएँ? पुष्टि के लिए फिर ह�
 #, message
 msgid "Deleted the folder {dir}."
 msgstr "फ़ोल्डर {dir} हटाया गया।"
+
+#, message
+msgid "Deleted the layout {0}"
+msgstr "लेआउट {0} हटाया"
+
+#, message
+msgid "Deleted the template {0}"
+msgstr "टेम्पलेट {0} हटाया"
 
 #, message
 msgid "Deleted {0}"
@@ -3686,14 +3734,26 @@ msgstr "लॉन्ग पोज़िशन"
 msgid "Long {0}"
 msgstr "लॉन्ग {0}"
 
+msgid "Look at its changes"
+msgstr "अपने बदलाव देखें"
+
 msgid "Look at the chart"
 msgstr "चार्ट देखें"
+
+msgid "Look at the colours"
+msgstr "रंग देखें"
 
 msgid "Look at the drawings"
 msgstr "ड्रॉइंग देखें"
 
 msgid "Look at the paper account"
 msgstr "पेपर खाता देखें"
+
+msgid "Look at your layouts"
+msgstr "आपके लेआउट देखें"
+
+msgid "Look at your templates"
+msgstr "आपके टेम्पलेट देखें"
 
 #, message
 msgid "Look at {0}"
@@ -3702,14 +3762,26 @@ msgstr "{0} देखें"
 msgid "Look up indicators"
 msgstr "इंडिकेटर खोजें"
 
+msgid "Looked at its changes"
+msgstr "अपने बदलाव देखे"
+
 msgid "Looked at the chart"
 msgstr "चार्ट देखा"
+
+msgid "Looked at the colours"
+msgstr "रंग देखे"
 
 msgid "Looked at the drawings"
 msgstr "ड्रॉइंग देखीं"
 
 msgid "Looked at the paper account"
 msgstr "पेपर खाता देखा"
+
+msgid "Looked at your layouts"
+msgstr "आपके लेआउट देखे"
+
+msgid "Looked at your templates"
+msgstr "आपके टेम्पलेट देखे"
 
 #, message
 msgid "Looked at {0}"
@@ -4810,6 +4882,13 @@ msgstr "पैनल खोलें"
 msgid "Open snapshots folder"
 msgstr "स्नैपशॉट फ़ोल्डर खोलें"
 
+#, message
+msgid "Open the layout {0}"
+msgstr "लेआउट {0} खोलें"
+
+msgid "Open the market overview"
+msgstr "बाज़ार अवलोकन खोलें"
+
 msgid "Open the scripts folder"
 msgstr "स्क्रिप्ट फ़ोल्डर खोलें"
 
@@ -4838,6 +4917,13 @@ msgstr "OpenCode, और आपके एजेंट के लिए एक �
 
 msgid "Opened Order flow"
 msgstr "ऑर्डर फ़्लो खोला"
+
+#, message
+msgid "Opened the layout {0}"
+msgstr "लेआउट {0} खोला"
+
+msgid "Opened the market overview"
+msgstr "बाज़ार अवलोकन खोला"
 
 #, message
 msgid "Opened {0}"
@@ -5550,6 +5636,16 @@ msgstr "कैलेंडर पढ़ें"
 msgid "Read the chart's bars"
 msgstr "चार्ट के बार पढ़ें"
 
+msgid "Read the market overview"
+msgstr "बाज़ार अवलोकन पढ़ें"
+
+msgid "Read the news"
+msgstr "समाचार पढ़ें"
+
+#, message
+msgid "Read the news on {0}"
+msgstr "{0} के समाचार पढ़ें"
+
 msgid "Read the order book"
 msgstr "ऑर्डर बुक पढ़ें"
 
@@ -5597,6 +5693,12 @@ msgstr "प्राप्त करें"
 
 msgid "Receiving from {peer}"
 msgstr "{peer} से प्राप्त हो रहा है"
+
+msgid "Recolour the charts"
+msgstr "चार्ट के रंग बदलें"
+
+msgid "Recoloured the charts"
+msgstr "चार्ट के रंग बदले"
 
 msgid "Reconnecting"
 msgstr "फिर से जुड़ रहा है"
@@ -5785,6 +5887,9 @@ msgstr "सेटिंग्स रीसेट करें"
 msgid "Reset the account to change its currency"
 msgstr "मुद्रा बदलने के लिए खाता रीसेट करें"
 
+msgid "Reset the chart colours"
+msgstr "चार्ट के रंग रीसेट करें"
+
 msgid "Reset the chart view"
 msgstr "चार्ट दृश्य रीसेट करें"
 
@@ -5796,6 +5901,12 @@ msgstr "ट्रेड हुआ रीसेट करें"
 
 msgid "Resize and maximize charts"
 msgstr "चार्ट्स का आकार बदलें और बड़ा करें"
+
+msgid "Resize the panels"
+msgstr "पैनल का आकार बदलें"
+
+msgid "Resized the panels"
+msgstr "पैनल का आकार बदला"
 
 msgid "Respect for the Aged Day"
 msgstr "वृद्ध सम्मान दिवस"
@@ -6046,14 +6157,28 @@ msgstr "टेम्पलेट सहेजें"
 msgid "Save template as"
 msgstr "टेम्पलेट इस नाम से सहेजें"
 
+msgid "Save the layout"
+msgstr "लेआउट सहेजें"
+
 msgid "Save the results as CSV"
 msgstr "परिणाम CSV में सहेजें"
 
 msgid "Save the results as JSON"
 msgstr "परिणाम JSON में सहेजें"
 
+#, message
+msgid "Save the template {0}"
+msgstr "टेम्पलेट {0} सहेजें"
+
 msgid "Saved in your keychain (paste to replace)"
 msgstr "कीचेन में सहेजा है (बदलने के लिए पेस्ट करें)"
+
+msgid "Saved the layout"
+msgstr "लेआउट सहेजा"
+
+#, message
+msgid "Saved the template {0}"
+msgstr "टेम्पलेट {0} सहेजा"
 
 #, message
 msgid "Saved to {0}"
@@ -6890,6 +7015,9 @@ msgstr "चार्ट का चित्र लें"
 msgid "Take a snapshot (Alt+S)"
 msgstr "स्नैपशॉट लें (Alt+S)"
 
+msgid "Take back a change"
+msgstr "एक बदलाव वापस लें"
+
 msgid "Take profit"
 msgstr "टेक प्रॉफ़िट"
 
@@ -7280,6 +7408,9 @@ msgstr "बहुत अधिक गलत कोड। फिर से शु
 
 msgid "Took a picture of the chart"
 msgstr "चार्ट का चित्र लिया"
+
+msgid "Took back a change"
+msgstr "एक बदलाव वापस लिया"
 
 msgid "Top"
 msgstr "ऊपर"

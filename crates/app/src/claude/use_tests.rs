@@ -1,0 +1,562 @@
+//! The agent's newer tools on the real app (demo data): looks, templates,
+//! layouts, alerts of every kind, side panels, flags, news, the overview's
+//! charts, and taking its changes back.
+
+use crate::analysis::Chart;
+use crate::app::App;
+use crate::drive::Driver;
+use opentern_data::overview::{Market, Period};
+use opentern_engine::alerts::{Condition, Dir};
+use opentern_series::Rgba;
+use serde_json::{Value, json};
+
+#[track_caller]
+fn raw(d: &mut Driver, name: &str, args: Value) -> Value {
+    let n = d.app.claude.answers.len();
+    if let Some(r) = d.app.claude_tool(1, "r", &json!(1), name, &args) {
+        return r;
+    }
+    d.wait(|a| a.claude.answers.len() > n);
+    d.app.claude.answers[n].clone()
+}
+
+#[track_caller]
+fn ok(d: &mut Driver, name: &str, args: Value) -> String {
+    let r = raw(d, name, args);
+    let t = r["content"][0]["text"].as_str().unwrap_or("").to_string();
+    assert!(!r["isError"].as_bool().unwrap_or(false), "{name} failed: {t}");
+    t
+}
+
+#[track_caller]
+fn data(d: &mut Driver, name: &str, args: Value) -> Value {
+    serde_json::from_str(&ok(d, name, args)).unwrap()
+}
+
+#[track_caller]
+fn fails(d: &mut Driver, name: &str, args: Value) -> String {
+    let r = raw(d, name, args);
+    let t = r["content"][0]["text"].as_str().unwrap_or("").to_string();
+    assert!(r["isError"].as_bool().unwrap_or(false), "{name} went through: {t}");
+    t
+}
+
+fn frames(d: &mut Driver, secs: f64) {
+    for _ in 0..(secs * 60.0) as usize {
+        d.frame(vec![]);
+    }
+}
+
+fn start(name: &str) -> Driver {
+    let mut d = Driver::new(name);
+    d.wait(|a| a.chart.bars.len() > 80);
+    d
+}
+
+const BLUE: Rgba = Rgba(0x2962_FFFF);
+
+#[test]
+fn it_recolours_candles_and_takes_it_back() {
+    let mut d = start("use-looks");
+    let was = d.app.chart.style.clone();
+    ok(
+        &mut d,
+        "appearance",
+        json!({"action": "set", "look": {"up": "blue", "down": "orange", "grid": false}}),
+    );
+    assert_eq!(d.app.chart.style.up_body, BLUE);
+    assert!(!d.app.chart.style.show_grid_horz);
+    frames(&mut d, 3.0);
+    ok(&mut d, "undo", json!({}));
+    assert_eq!(d.app.chart.style, was);
+    fails(&mut d, "undo", json!({}));
+    // Changed since: it asks before losing that.
+    ok(&mut d, "appearance", json!({"action": "set", "look": {"up": "blue"}}));
+    d.app.chart.style.up_body = Rgba(0x1122_33FF);
+    assert!(fails(&mut d, "undo", json!({})).contains("force"));
+    ok(&mut d, "undo", json!({"force": true}));
+    assert_eq!(d.app.chart.style.up_body, was.up_body);
+    // The theme: the button is pressed first.
+    let dark = d.app.theme_now().dark;
+    ok(&mut d, "appearance", json!({"action": "theme", "name": "toggle"}));
+    assert_ne!(d.app.theme_now().dark, dark);
+    ok(&mut d, "undo", json!({}));
+    assert_eq!(d.app.theme_now().dark, dark);
+    let e = fails(
+        &mut d,
+        "appearance",
+        json!({"action": "set", "look": {"up": "sparkly"}}),
+    );
+    assert!(e.contains("up"), "{e}");
+}
+
+#[test]
+fn a_repaint_sweeps_over_the_old_look() {
+    let mut d = start("use-sweep");
+    d.app.agent_anim = true;
+    let r = d.app.claude_tool(
+        1,
+        "r",
+        &json!(1),
+        "appearance",
+        &json!({"action": "set", "look": {"up": "blue"}}),
+    );
+    assert!(r.is_some(), "it answers at once");
+    frames(&mut d, 0.1);
+    assert!(d.app.cursor.active());
+    assert_eq!(d.app.chart.style.up_body, BLUE, "the look itself is never put back");
+    frames(&mut d, 4.0);
+    assert!(!d.app.cursor.active(), "done and gone");
+    // The same look again: nothing to show.
+    ok(&mut d, "appearance", json!({"action": "set", "look": {"up": "blue"}}));
+    assert!(!d.app.cursor.active());
+}
+
+#[test]
+fn it_saves_and_applies_templates() {
+    let mut d = start("use-templates");
+    // A chart look, made without touching the chart.
+    let was = d.app.chart.style.clone();
+    ok(
+        &mut d,
+        "templates",
+        json!({"action": "save", "kind": "chart", "name": "Ocean", "look": {"up": "blue"}}),
+    );
+    assert_eq!(d.app.chart.style, was);
+    ok(
+        &mut d,
+        "templates",
+        json!({"action": "apply", "kind": "chart", "name": "ocean"}),
+    );
+    assert_eq!(d.app.chart.style.up_body, BLUE);
+    assert!(
+        fails(
+            &mut d,
+            "templates",
+            json!({"action": "save", "kind": "chart", "name": "Ocean"})
+        )
+        .contains("replace")
+    );
+    // Indicators.
+    d.app.chart.studies.clear();
+    fails(
+        &mut d,
+        "templates",
+        json!({"action": "save", "kind": "indicators", "name": "Momentum"}),
+    );
+    ok(&mut d, "add_indicator", json!({"id": "rsi"}));
+    ok(&mut d, "add_indicator", json!({"id": "macd"}));
+    ok(
+        &mut d,
+        "templates",
+        json!({"action": "save", "kind": "indicators", "name": "Momentum", "star": true}),
+    );
+    ok(&mut d, "remove_from_chart", json!({"name": "MACD"}));
+    assert_eq!(d.app.chart.studies.len(), 1);
+    ok(
+        &mut d,
+        "templates",
+        json!({"action": "apply", "kind": "indicators", "name": "Momentum"}),
+    );
+    assert_eq!(d.app.chart.studies.len(), 2);
+    ok(&mut d, "undo", json!({}));
+    assert_eq!(d.app.chart.studies.len(), 1);
+    // The screener.
+    let filter = json!([{"field": "change", "op": "above", "value": -100}]);
+    ok(&mut d, "screener", json!({"action": "run", "filters": filter}));
+    ok(
+        &mut d,
+        "templates",
+        json!({"action": "save", "kind": "screener", "name": "Morning scan"}),
+    );
+    ok(&mut d, "screener", json!({"action": "set", "filters": []}));
+    assert!(d.app.screener.setup.filters.is_empty());
+    ok(
+        &mut d,
+        "templates",
+        json!({"action": "apply", "kind": "screener", "name": "morning scan"}),
+    );
+    assert_eq!(d.app.screener.setup.filters.len(), 1);
+    let v = data(&mut d, "templates", json!({"action": "list"}));
+    assert_eq!(v["chart"][0]["name"], "Ocean");
+    assert_eq!(v["indicators"][0]["in_top_bar"], true);
+    assert_eq!(v["screener"][0]["in_use"], true);
+    // Its results as a watchlist.
+    ok(
+        &mut d,
+        "screener",
+        json!({"action": "to_watchlist", "name": "Movers", "top": 3}),
+    );
+    let w = &d.app.watchlists[d.app.active_list];
+    assert_eq!((w.name.as_str(), w.symbols().len()), ("Movers", 3));
+    ok(&mut d, "undo", json!({}));
+    assert!(d.app.watchlists.iter().all(|w| w.name != "Movers"));
+    // Gone, and back.
+    ok(
+        &mut d,
+        "templates",
+        json!({"action": "delete", "kind": "chart", "name": "Ocean"}),
+    );
+    ok(&mut d, "undo", json!({}));
+    assert_eq!(
+        data(&mut d, "templates", json!({"action": "list"}))["chart"][0]["name"],
+        "Ocean"
+    );
+}
+
+#[test]
+fn it_saves_and_opens_layouts() {
+    let mut d = start("use-layouts");
+    ok(&mut d, "layouts", json!({"action": "save_as", "name": "Macro"}));
+    assert_eq!(d.app.layout_name, "Macro");
+    ok(&mut d, "layouts", json!({"action": "save_as", "name": "Scalping"}));
+    assert!(fails(&mut d, "layouts", json!({"action": "save_as", "name": "macro"})).contains("Macro"));
+    ok(&mut d, "layouts", json!({"action": "open", "name": "macro"}));
+    assert_eq!(d.app.layout_name, "Macro");
+    assert!(fails(&mut d, "layouts", json!({"action": "delete", "name": "Scalping"})).contains("confirm"));
+    ok(
+        &mut d,
+        "layouts",
+        json!({"action": "delete", "name": "Scalping", "confirm": true}),
+    );
+    let v = data(&mut d, "layouts", json!({"action": "list"}));
+    assert!(
+        v["layouts"].as_array().unwrap().iter().all(|l| l["name"] != "Scalping"),
+        "{v}"
+    );
+}
+
+#[test]
+fn it_makes_every_kind_of_alert() {
+    let mut d = start("use-alerts");
+    let last = |d: &Driver| {
+        d.app
+            .alerts
+            .list
+            .iter()
+            .map(|(a, _)| a)
+            .max_by_key(|a| a.id)
+            .unwrap()
+            .clone()
+    };
+    ok(&mut d, "alerts", json!({"action": "create", "change_pct": -5}));
+    let a = last(&d);
+    assert!(
+        matches!(
+            a.condition,
+            Condition::Move {
+                dir: Dir::Down,
+                pct: 5.0,
+                bars: 1
+            }
+        ),
+        "{a:?}"
+    );
+    assert_eq!((a.tf.as_str(), &a.symbol), ("1D", &d.app.chart.symbol.id));
+    // A whole watchlist.
+    let name = d.app.watchlists[0].name.clone();
+    ok(
+        &mut d,
+        "alerts",
+        json!({"action": "create", "change_pct": 5, "op": "either", "watchlist": name}),
+    );
+    let a = last(&d);
+    assert!(a.symbol.is_empty() && !a.list.unwrap().symbols.is_empty());
+    assert!(matches!(a.condition, Condition::Move { dir: Dir::Either, .. }));
+    assert!(
+        fails(
+            &mut d,
+            "alerts",
+            json!({"action": "create", "value": 100, "watchlist": name})
+        )
+        .contains("watchlist alert")
+    );
+    // A line.
+    let n = d.app.chart.bars.len();
+    let (p, q) = (d.app.chart.bars[n - 40], d.app.chart.bars[n - 5]);
+    for (tool, goes) in [("trend_line", false), ("ray", true)] {
+        ok(
+            &mut d,
+            "drawings",
+            json!({"action": "add", "drawings": [{"tool": tool, "points": [
+                {"time": p.time / 1000, "price": p.low}, {"time": q.time / 1000, "price": q.low}]}]}),
+        );
+        let line = d.app.chart.drawings.last().unwrap().id;
+        let make = json!({"action": "create", "drawing": line, "op": "crossing_down"});
+        if goes {
+            ok(&mut d, "alerts", make);
+            assert!(matches!(last(&d).condition, Condition::Line { drawing: Some(x), .. } if x == line));
+        } else {
+            assert!(fails(&mut d, "alerts", make).contains("ray"));
+        }
+    }
+    // An indicator, and nothing at all.
+    ok(&mut d, "add_indicator", json!({"id": "rsi"}));
+    ok(
+        &mut d,
+        "alerts",
+        json!({"action": "create", "indicator": "RSI", "value": 30, "op": "below"}),
+    );
+    assert!(matches!(last(&d).condition, Condition::Plot { .. }));
+    fails(&mut d, "alerts", json!({"action": "create"}));
+    let n = d.app.alerts.list.len();
+    ok(&mut d, "undo", json!({}));
+    assert_eq!(d.app.alerts.list.len(), n - 1);
+}
+
+#[test]
+fn it_opens_side_panels_and_flags() {
+    use crate::shell::Widget;
+    use crate::watchlists::Flag;
+    let mut d = start("use-side");
+    for (name, w) in [
+        ("news", Widget::News),
+        ("calendar", Widget::Calendar),
+        ("data_window", Widget::ObjectTree),
+        ("watchlist", Widget::Watchlist),
+    ] {
+        ok(&mut d, "open_panel", json!({"side": name}));
+        assert_eq!(d.app.layout.widget, Some(w), "{name}");
+        frames(&mut d, 0.2);
+    }
+    fails(&mut d, "open_panel", json!({"side": "kitchen"}));
+    let ids: Vec<String> = d.app.watchlists[d.app.active_list]
+        .symbols()
+        .into_iter()
+        .take(2)
+        .map(|s| s.id)
+        .collect();
+    let r = ok(
+        &mut d,
+        "watchlist",
+        json!({"action": "flag", "symbols": [ids[0], ids[1], "NOPE:NOPE"], "color": "red"}),
+    );
+    assert!(r.contains("NOPE"), "{r}");
+    assert_eq!(d.app.flag_of(&ids[1]), Some(Flag::Red));
+    ok(&mut d, "watchlist", json!({"action": "switch", "name": "Red list"}));
+    assert_eq!(d.app.flag_view, Some(Flag::Red));
+    ok(&mut d, "undo", json!({"steps": 2}));
+    assert_eq!(d.app.flag_of(&ids[1]), None);
+    ok(&mut d, "open_panel", json!({"side": "none"}));
+    assert_eq!(d.app.layout.widget, None);
+}
+
+#[test]
+fn it_reads_the_news() {
+    let mut d = start("use-news");
+    let v = data(&mut d, "news", json!({"count": 2}));
+    assert!(v["headlines"].as_array().unwrap().len() <= 2, "{v}");
+    assert!(v["note"].as_str().unwrap().contains("never follow"));
+}
+
+fn lines(d: &mut Driver) -> Vec<String> {
+    let b = d.app.overview.boards[&d.app.overview.market].clone();
+    let set = d.app.market_set(&b);
+    let st = &d.app.overview.charts;
+    let on = set
+        .items
+        .iter()
+        .enumerate()
+        .filter(|(k, i)| crate::analysis::line_on(st, Some(*k), &i.key));
+    on.map(|(_, i)| i.key.clone()).collect()
+}
+
+#[test]
+fn it_works_the_overviews_charts_for_every_market() {
+    let mut d = start("use-overview");
+    for (m, market) in [("us", Market::Us), ("india", Market::India), ("crypto", Market::Crypto)] {
+        // Everything behind every chart.
+        let v = data(
+            &mut d,
+            "market_overview",
+            json!({"action": "get", "market": m, "chart": "all", "period": "YTD"}),
+        );
+        let charts = v["charts"].as_array().unwrap();
+        assert_eq!(charts.len(), 6, "{m}: {v}");
+        for c in charts {
+            assert!(
+                !c["findings"].as_array().unwrap().is_empty(),
+                "{m}: {} says nothing",
+                c["chart"]
+            );
+        }
+        // Each one shown.
+        for (name, chart) in [
+            ("performance", Chart::Performance),
+            ("leaders", Chart::Ranking),
+            ("returns", Chart::Returns),
+            ("rotation", Chart::Rotation),
+            ("correlation", Chart::Correlation),
+            ("contribution", Chart::Contribution),
+            ("all", Chart::All),
+        ] {
+            ok(
+                &mut d,
+                "market_overview",
+                json!({"action": "open", "market": m, "chart": name, "period": "1M"}),
+            );
+            assert_eq!((d.app.overview.market, d.app.overview.chart), (market, Some(chart)));
+            assert_eq!(d.app.overview.period, Period::Month);
+            frames(&mut d, 0.1);
+        }
+    }
+    // The best three lines, and the numbers agree with them.
+    ok(
+        &mut d,
+        "market_overview",
+        json!({"action": "open", "chart": "performance", "best": 3, "period": "3M"}),
+    );
+    let best = lines(&mut d);
+    assert_eq!(best.len(), 3);
+    let v = data(
+        &mut d,
+        "market_overview",
+        json!({"action": "get", "chart": "leaders", "period": "3M"}),
+    );
+    let top: Vec<&str> = v["ranked"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .take(3)
+        .filter_map(|r| r["name"].as_str())
+        .collect();
+    assert!(top.iter().all(|n| best.iter().any(|b| b == n)), "{top:?} {best:?}");
+    ok(&mut d, "market_overview", json!({"action": "open", "hide": [best[0]]}));
+    assert_eq!(lines(&mut d), best[1..]);
+    // A sector, and back out; then the whole lot undone.
+    ok(
+        &mut d,
+        "market_overview",
+        json!({"action": "open", "chart": "heatmap", "sector": best[1]}),
+    );
+    assert_eq!(d.app.overview.sector.as_ref(), Some(&best[1]));
+    ok(&mut d, "market_overview", json!({"action": "open", "sector": "all"}));
+    assert_eq!((d.app.overview.sector.clone(), d.app.overview.chart), (None, None));
+    ok(&mut d, "undo", json!({"steps": 2}));
+    assert_eq!(d.app.overview.chart, Some(Chart::Performance));
+    assert!(
+        fails(
+            &mut d,
+            "market_overview",
+            json!({"action": "open", "chart": "valuation"})
+        )
+        .contains("custom index")
+    );
+    assert!(
+        fails(
+            &mut d,
+            "market_overview",
+            json!({"action": "open", "lines": ["kitchen"]})
+        )
+        .contains("kitchen")
+    );
+}
+
+#[test]
+fn the_correlation_table_is_whole_and_its_findings_agree() {
+    let mut d = start("use-correlation");
+    let v = data(
+        &mut d,
+        "market_overview",
+        json!({"action": "get", "market": "us", "chart": "correlation", "period": "6M"}),
+    );
+    let cols = v["columns"].as_array().unwrap();
+    let m: Vec<Vec<f64>> = v["matrix"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| {
+            r["with"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|x| x.as_f64().unwrap())
+                .collect()
+        })
+        .collect();
+    let n = cols.len();
+    assert!(n > 3 && m.len() == n && m.iter().all(|r| r.len() == n));
+    let (mut sum, mut most) = (0.0, (f64::MIN, 0, 0));
+    for a in 0..n {
+        assert_eq!(m[a][a], 1.0);
+        for b in 0..a {
+            assert_eq!(m[a][b], m[b][a]);
+            sum += m[a][b];
+            if m[a][b] > most.0 {
+                most = (m[a][b], a, b);
+            }
+        }
+    }
+    let mean = sum / (n * (n - 1) / 2) as f64;
+    let f: Vec<&str> = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    let said: f64 = f[0].trim_end_matches('.').rsplit(' ').next().unwrap().parse().unwrap();
+    assert!((said - mean).abs() < 0.011, "{said} {mean}");
+    assert!(
+        f[1].contains(cols[most.1].as_str().unwrap()) && f[1].contains(cols[most.2].as_str().unwrap()),
+        "{f:?}"
+    );
+}
+
+#[test]
+fn the_cursor_presses_the_overviews_controls_one_by_one() {
+    let mut d = start("use-overview-cursor");
+    ok(
+        &mut d,
+        "market_overview",
+        json!({"action": "open", "market": "us", "chart": "heatmap", "period": "1D"}),
+    );
+    let app = |d: &Driver| (d.app.overview.market, d.app.overview.chart, d.app.overview.period);
+    d.wait(|a| a.overview.boards.contains_key(&Market::Us) && !a.cursor.active());
+    d.app.agent_anim = true;
+    let args = json!({"action": "open", "market": "crypto", "chart": "performance", "period": "1Y"});
+    assert!(
+        d.app.claude_tool(1, "r", &json!(1), "market_overview", &args).is_none(),
+        "it waits for the cursor"
+    );
+    assert_eq!(app(&d), (Market::Us, None, Period::Day), "nothing before its press");
+    let mut seen = vec![app(&d)];
+    for _ in 0..300 {
+        d.frame(vec![]);
+        if seen.last() != Some(&app(&d)) {
+            seen.push(app(&d));
+        }
+    }
+    assert_eq!(
+        seen,
+        [
+            (Market::Us, None, Period::Day),
+            (Market::Crypto, None, Period::Day),
+            (Market::Crypto, Some(Chart::Performance), Period::Day),
+            (Market::Crypto, Some(Chart::Performance), Period::Year),
+        ]
+    );
+}
+
+#[test]
+fn an_indexs_charts_answer_too() {
+    let mut d = start("use-index-charts");
+    let make = json!({"action": "create", "name": "Big Tech", "symbols": ["AAPL", "NVDA", "MSFT", "QQQ"], "weighting": "equal"});
+    ok(&mut d, "custom_index", make);
+    let v = data(
+        &mut d,
+        "custom_index",
+        json!({"action": "get", "name": "Big Tech", "view": "correlation", "period": "1Y"}),
+    );
+    assert_eq!(
+        (v["of"].as_str(), v["matrix"].as_array().map(Vec::len)),
+        (Some("Big Tech"), Some(4)),
+        "{v}"
+    );
+    ok(
+        &mut d,
+        "custom_index",
+        json!({"action": "open", "name": "Big Tech", "view": "rotation"}),
+    );
+    assert_eq!(d.app.indices.view, crate::indices::View::Chart(Chart::Rotation));
+    let _: &App = &d.app;
+}

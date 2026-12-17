@@ -177,7 +177,7 @@ pub struct App {
     still_measure: bool,
     /// `agent-draw`: the agent's cursor drawing sample markup.
     still_agent: bool,
-    /// `agent-use:<screener|columns|lab|report|indices|overview|panel|side|alert|replay|remove>`: the agent
+    /// `agent-use:<screener|columns|lab|report|indices|overview|charts|panel|side|paint|theme|flags|alert|replay|remove>`: the agent
     /// using that part of the app.
     still_use: Option<String>,
     /// `agent-type`: a made-up agent writing a script, then editing it:
@@ -3592,6 +3592,28 @@ impl App {
                 ),
             ],
             "side" => vec![("open_panel", json!({"side_width": "max"}))],
+            "paint" => vec![(
+                "appearance",
+                json!({"action": "set", "look": {"up": "#2962FF", "down": "#FF9800", "background": "#10141F"}}),
+            )],
+            "theme" => vec![("appearance", json!({"action": "theme", "name": "toggle"}))],
+            "flags" => {
+                let all = self.watchlist();
+                let some: Vec<&str> = all.iter().skip(1).take(3).map(|s| s.id.as_str()).collect();
+                vec![("watchlist", json!({"action": "flag", "symbols": some, "color": "red"}))]
+            }
+            "charts" => {
+                // On the heatmap first, as far as the cursor knows.
+                self.agent_anim = false;
+                let open = json!({"action": "open", "market": "us", "period": "1M"});
+                let _ = self.claude_tool(0, "", &serde_json::Value::Null, "market_overview", &open);
+                self.agent_anim = true;
+                let best = json!({"action": "open", "market": "crypto", "chart": "performance", "period": "1Y"});
+                vec![
+                    ("market_overview", best),
+                    ("market_overview", json!({"action": "open", "best": 3})),
+                ]
+            }
             "remove" => {
                 let p = self.chart.bars.last().map_or(0.0, |b| b.close);
                 // Already there, as far as the cursor knows.

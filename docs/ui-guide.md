@@ -145,4 +145,5 @@ state that's hard to reach, add a still for it.
 | #109 | A checkbox beside a 0–100% slider for the same thing → the slider alone (0% is off) |
 | #109 | A tooltip on a labelled slider, covering the row under it → no tooltip; sliders show the pointing hand |
 | #115 | Icons a pixel above the text beside them, Chinese and Japanese a pixel below it → fallback fonts on the interface font's baseline (`theme::baseline_shift`), icons unhinted |
+| — | Sessions beside the bottom bar's clock as outlined, tinted pills → plain text like the clock, with the bar's hover wash |
 | #127 | A settings page of loose rows under small caps titles, with "Beta" pills and a test's result on its own line → a section title per group, its rows on a card (Data providers); a result beside its button |

@@ -7,6 +7,13 @@
 - **You see what the agent removes and adds.** Drawings and indicators go as its cursor clicks them, and watchlist symbols come in and go row by row.
 - **The agent can pick the screener's columns,** so "hide everything but price, change and my indicators" works.
 - **The agent can set how wide the side panel is.** Panels it resizes glide to their new size.
+- **The agent works the market overview's charts.** Ask it for Performance, Leaders and laggards, Returns by period, Rotation, Correlation or Contribution, in the US, India or crypto, for every sector or the members of one, over any period. It can show only the best or worst few lines. It also reads every number behind each chart, the whole correlation table included, so it can tell you who leads, what's turning, what moves together and what drove the market. The same goes for your custom indices' charts.
+- **The agent saves and uses templates and layouts:** chart looks, sets of indicators, screener setups and whole layouts. "Save this as my morning scan" works, and so does making a watchlist from a screen.
+- **The agent recolours charts and changes the theme.** Candles, background and grid, on one chart, the workspace or everywhere; the new look sweeps across the chart as its cursor paints it.
+- **The agent takes back its own changes.** "No, put that back" undoes what it last did to the charts, drawings, watchlists, alerts, screener or panels. If you've changed the same thing since, it asks first.
+- **The agent makes every kind of alert:** a move in %, a line you or it drew, a script's own alerts, and every symbol in a watchlist at once.
+- **The agent reads the news** for any symbol, so you can ask why something is moving.
+- **The agent opens the side panels and flags symbols** in your watchlists.
 - **Your own Pine libraries, by version.** A script that imports a library Opentern doesn't have shows "Add this library" under its error: it makes the file where that import looks (`libraries/<Author>/<Name>-<version>.pine` in your scripts folder) and opens it for you to paste the library's code. Several versions of a library can sit side by side, and a script asking for one you don't have runs with the nearest one, saying which in its log. Libraries anywhere else in the scripts folder still work by their name.
 - **New script asks what you're making.** The Script Editor's new-file menu has Indicator, Strategy and Library; Indicator and Strategy then ask for the language, and each starts from a template of that kind.
 
@@ -16,6 +23,7 @@
 - The Script Editor's file search says "Search".
 - **The Script Editor's explorer lights one row:** the one you last picked, or the open script. Its ⋯ menu is now just a button to hide the sidebar (the scripts folder still opens from the editor's ⋯), New script and New folder have softer, rounded icons, as does the play button, and the code starts a little lower under its path.
 - **The side panel lines up with a maximized bottom panel.**
+- **The trading sessions beside the clock look like the rest of the bottom bar:** plain text with a flag, instead of green pills.
 - **It clicks only what it changes.** Running the Strategy Lab no longer ticks inputs that were already on, and adding an indicator, an alert or a replay no longer clicks their buttons in the top bar.
 
 ## 0.3.25 (2026-12-17)

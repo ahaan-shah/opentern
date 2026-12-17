@@ -7,7 +7,7 @@
 
 use crate::analysis::{self, Chart, ChartState, Item, Set};
 use crate::app::App;
-use crate::claude::cursor;
+use crate::claude::cursor::{self, Spot};
 use crate::i18n::{nt, tr, trf, trm};
 use crate::icons::ph;
 use crate::motion::{self, lerp_color, with_alpha};
@@ -632,7 +632,7 @@ impl App {
             egui::TextStyle::Body.resolve(ui.style()),
             Market::ALL.iter().map(|m| tr(m.label())),
         );
-        w::combo("overview-market")
+        let combo = w::combo("overview-market")
             .selected_text(tr(market.label()))
             .width((widest + 34.0).max(110.0))
             .show_ui(ui, |ui| {
@@ -640,6 +640,7 @@ impl App {
                     w::option_value(ui, &mut market, m, tr(m.label()));
                 }
             });
+        cursor::mark(ui, Spot::OverMarket, combo.response.rect);
         if market != self.overview.market {
             self.overview.market = market;
             self.overview.sector = None;
@@ -660,9 +661,9 @@ impl App {
         }
         w::vdivider(ui, t);
         // The heatmap, or a chart in its place.
-        if map_button(ui, t, self.overview.chart.is_none(), 30.0, tr("Heatmap")).clicked()
-            && self.overview.chart.is_some()
-        {
+        let map = map_button(ui, t, self.overview.chart.is_none(), 30.0, tr("Heatmap"));
+        cursor::mark(ui, Spot::OverMap, map.rect);
+        if map.clicked() && self.overview.chart.is_some() {
             self.overview.chart = None;
             self.overview.from_all = false;
             self.save_overview();
@@ -683,7 +684,11 @@ impl App {
             .map(|p| w::widest(ui, theme::medium(13.0), [tr(p.label())]).max(14.0) + 20.0)
             .sum();
         let room = ui.available_width() - chips - 64.0;
-        if analysis::picker(ui, t, "overview-chart", &mut self.overview.chart, &offered, room) {
+        let left = ui.cursor().min;
+        let picked = analysis::picker(ui, t, "overview-chart", &mut self.overview.chart, &offered, room);
+        let at = Rect::from_min_max(left, pos2(ui.min_rect().right(), ui.max_rect().bottom()));
+        cursor::mark(ui, Spot::OverChart, at.shrink2(vec2(0.0, 8.0)));
+        if picked {
             self.overview.from_all = false;
             self.save_overview();
         }
@@ -694,7 +699,9 @@ impl App {
         if let Some(s) = self.overview.sector.clone() {
             w::vdivider(ui, t);
             let label = format!("{s}  {}", ph::X);
-            if w::bar_button(ui, t, None, &label, tr("All sectors (Esc)"), false).clicked() {
+            let back = w::bar_button(ui, t, None, &label, tr("All sectors (Esc)"), false);
+            cursor::mark(ui, Spot::OverBack, back.rect);
+            if back.clicked() {
                 self.overview.sector = None;
             }
         }
@@ -760,7 +767,7 @@ impl App {
         {
             return s.clone();
         }
-        let set = std::sync::Arc::new(market_set(board, only.as_deref()));
+        let set = std::sync::Arc::new(set_of(board, only.as_deref()));
         self.overview.set = Some((key, set.clone()));
         set
     }
@@ -868,6 +875,7 @@ impl App {
             let body = if titled {
                 let bar = Rect::from_min_size(r.min, vec2(r.width(), SECTOR_H));
                 drawn.sectors.push((name.clone(), bar));
+                cursor::mark(ui, Spot::sector(name), bar);
                 let hovered = hover.is_some_and(|h| bar.contains(h));
                 let font = theme::medium(11.5);
                 let ch = match spec.sector_change.and_then(|c| c.get(name)) {
@@ -1136,7 +1144,7 @@ impl App {
 }
 
 /// See [`App::market_set`].
-fn market_set(board: &Board, only: Option<&str>) -> Set {
+pub(crate) fn set_of(board: &Board, only: Option<&str>) -> Set {
     let today = analysis::now();
     let sizing = board.sizing;
     let size_text = |v: f64| {
@@ -1395,7 +1403,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("opentern-live-charts-{}", std::process::id()));
         for m in [Market::Us, Market::India] {
             let b = opentern_data::overview::board(m, &dir, false).expect("a board");
-            let set = super::market_set(&b, None);
+            let set = super::set_of(&b, None);
             // Every member's own line ends at its change.
             let mut off = Vec::new();
             for x in &b.members {

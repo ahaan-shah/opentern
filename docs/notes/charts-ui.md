@@ -857,7 +857,9 @@ minute (`side.sessions`). "Show in the status bar" (settings key
 `session_chips`, off by default) puts a chip per open session beside the
 bottom bar's clock (else the next to open; London's forex session and its
 exchange share one chip); chips stop while the date ranges would lose their
-340 points; a click opens the view. Times read like the Calendar's
+340 points; a click opens the view. They look like the clock beside them
+(a flag and plain text, the hover wash; no fill or outline: the maintainer found
+the first version's green pills out of place). Times read like the Calendar's
 countdowns ("2 h 37 min"): the catalog skips a bare "{m}m".
 
 **Move to** (the ⋯ menu, `Chart::moves`/`move_study`): the pane above (the

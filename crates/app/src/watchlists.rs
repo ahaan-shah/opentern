@@ -1407,7 +1407,13 @@ impl App {
                         if flag.is_some() || inside {
                             let fr = ui.interact(fz, resp.id.with("flag"), Sense::click());
                             match flag {
-                                Some(f) => paint_flag(ui.painter(), fz.center(), 13.0, f.color()),
+                                Some(f) => {
+                                    use crate::claude::cursor;
+                                    let spot = cursor::Spot::flag(&s.id);
+                                    cursor::mark(ui, spot, fz);
+                                    let c = motion::with_alpha(f.color(), cursor::shown(ui, spot));
+                                    paint_flag(ui.painter(), fz.center(), 13.0, c);
+                                }
                                 None => {
                                     // Only a hint of the colour on hover; it's full once flagged.
                                     let c = motion::lerp_color(t.text3, last_flag.color(), 0.4 * motion::hover(&fr));

@@ -12,14 +12,17 @@ pub mod agent;
 pub mod agy;
 pub mod attach;
 pub mod auth;
+pub mod charts;
 pub mod codex;
 pub mod control;
 pub mod cursor;
 pub mod effort;
 pub mod flow;
+pub mod looks;
 pub mod mark;
 pub mod markets;
 pub mod more;
+pub mod news;
 pub mod opencode;
 pub mod process;
 pub mod proxy;
@@ -27,6 +30,7 @@ pub mod setup;
 pub mod style;
 pub mod tools;
 pub mod typing;
+pub mod undo;
 
 use crate::app::App;
 use crate::i18n::{date, msg, nt, tr, trf, trl, trm};
@@ -359,6 +363,13 @@ pub struct Claude {
     pub waiting: Vec<control::Waiting>,
     /// Calls waiting for the agent's cursor, in order (`cursor.rs`).
     pub leads: VecDeque<cursor::LeadCall>,
+    /// What each chat's agent changed, to take back (`undo.rs`), and the
+    /// calls still changing something.
+    pub undo: Vec<undo::Undo>,
+    pub doing: Vec<undo::Doing>,
+    /// Headlines that came in for the `news` tool, by request.
+    pub news: HashMap<u64, Result<Vec<opentern_data::feeds::NewsItem>, String>>,
+    pub news_seq: u64,
     pub batches: HashMap<u64, control::Batch>,
     pub batch_seq: u64,
     /// The `snapshot` tool's picture (PNG, base64) once it's taken.
@@ -1090,7 +1101,9 @@ impl App {
              add_indicator, indicator for inputs, add_script_to_chart, remove_from_chart, check_script), drawings \
              (drawings), bar replay (replay), watchlists, the screener, seasonality, custom indices \
              (custom_index), strategies (strategy_report, strategy_settings, strategy_lab), paper trading, \
-             alerts, and the bottom panel's tabs (open_panel). \
+             alerts, news headlines (news), the market overview with its charts (market_overview), the panels \
+             (open_panel), colours and themes (appearance), saved templates and layouts (templates, layouts), and \
+             undo, which takes back your own changes. \
              To show the user an example from history, find it with get_bars over a date range, then use \
              chart_view go_to, drawings and replay, and snapshot to check what they see. After you write or edit \
              a script, run check_script on it and fix every error before you reply. Scripts on the chart reload by \
@@ -3896,7 +3909,79 @@ pub fn tool_label(name: &str, input: &Value, asking: bool) -> Option<String> {
             a => (msg!("Paper trading: {a}"), msg!("Paper trading: {a}")),
         },
         "alerts" => (msg!("Alerts: {}", s("action")), msg!("Alerts: {}", s("action"))),
-        "open_panel" => (msg!("Opened {}", s("tab")), msg!("Open {}", s("tab"))),
+        "open_panel" => {
+            let what = match (s("tab"), s("side")) {
+                (t, _) if !t.is_empty() => t,
+                (_, w) => w.replace('_', " "),
+            };
+            match what.as_str() {
+                "" => (nt!("Resized the panels").into(), nt!("Resize the panels").into()),
+                "none" | "close" => (nt!("Closed the panel").into(), nt!("Close the panel").into()),
+                _ => (msg!("Opened {}", what), msg!("Open {}", what)),
+            }
+        }
+        "news" => match s("symbol") {
+            x if x.is_empty() => (nt!("Read the news").into(), nt!("Read the news").into()),
+            x => (msg!("Read the news on {}", x), msg!("Read the news on {}", x)),
+        },
+        "appearance" => match s("action").as_str() {
+            "theme" => (nt!("Changed the theme").into(), nt!("Change the theme").into()),
+            "set" => (nt!("Recoloured the charts").into(), nt!("Recolour the charts").into()),
+            "reset" => (
+                nt!("Reset the chart colours").into(),
+                nt!("Reset the chart colours").into(),
+            ),
+            _ => (nt!("Looked at the colours").into(), nt!("Look at the colours").into()),
+        },
+        "templates" => match s("action").as_str() {
+            "save" => (
+                msg!("Saved the template {}", s("name")),
+                msg!("Save the template {}", s("name")),
+            ),
+            "apply" => (
+                msg!("Applied the template {}", s("name")),
+                msg!("Apply the template {}", s("name")),
+            ),
+            "delete" => (
+                msg!("Deleted the template {}", s("name")),
+                msg!("Delete the template {}", s("name")),
+            ),
+            _ => (
+                nt!("Looked at your templates").into(),
+                nt!("Look at your templates").into(),
+            ),
+        },
+        "layouts" => match s("action").as_str() {
+            "save" | "save_as" => (nt!("Saved the layout").into(), nt!("Save the layout").into()),
+            "open" => (
+                msg!("Opened the layout {}", s("name")),
+                msg!("Open the layout {}", s("name")),
+            ),
+            "delete" => (
+                msg!("Deleted the layout {}", s("name")),
+                msg!("Delete the layout {}", s("name")),
+            ),
+            "list" | "" => (nt!("Looked at your layouts").into(), nt!("Look at your layouts").into()),
+            _ => (nt!("Changed the layout").into(), nt!("Change the layout").into()),
+        },
+        "undo" => match s("action").as_str() {
+            "list" => (nt!("Looked at its changes").into(), nt!("Look at its changes").into()),
+            _ => (nt!("Took back a change").into(), nt!("Take back a change").into()),
+        },
+        "market_overview" => match s("action").as_str() {
+            "close" => (
+                nt!("Closed the market overview").into(),
+                nt!("Close the market overview").into(),
+            ),
+            "get" => (
+                nt!("Read the market overview").into(),
+                nt!("Read the market overview").into(),
+            ),
+            _ => (
+                nt!("Opened the market overview").into(),
+                nt!("Open the market overview").into(),
+            ),
+        },
         "seasonality" => (nt!("Read the seasonality").into(), nt!("Read the seasonality").into()),
         "calendar" => (nt!("Read the calendar").into(), nt!("Read the calendar").into()),
         "order_flow" => match s("action").as_str() {
@@ -4020,6 +4105,12 @@ fn tool_icon(name: &str) -> &'static str {
         "paper_trading" => ph::WALLET,
         "alerts" => ph::ALARM,
         "open_panel" => ph::LAYOUT,
+        "news" => ph::NEWSPAPER,
+        "appearance" => ph::PALETTE,
+        "templates" => ph::BOOKMARK_SIMPLE,
+        "layouts" => ph::SQUARES_FOUR,
+        "undo" => ph::ARROW_COUNTER_CLOCKWISE,
+        "market_overview" => ph::GLOBE_HEMISPHERE_WEST,
         "seasonality" => ph::CALENDAR_BLANK,
         "calendar" => ph::CALENDAR_DOTS,
         "order_flow" => ph::ROWS,
@@ -5640,6 +5731,9 @@ fn login_box(ui: &mut Ui, t: &Theme, command: &str, width: f32, id: egui::Id) {
     #[cfg(test)]
     ui.data_mut(|d| d.insert_temp(egui::Id::new("agent-login-copy"), button));
 }
+
+#[cfg(test)]
+mod use_tests;
 
 #[cfg(test)]
 mod tests {

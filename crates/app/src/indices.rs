@@ -2307,6 +2307,13 @@ impl App {
         }
     }
 
+    /// An index's members for the charts, once its board is worked out.
+    pub(crate) fn index_chart_set(&mut self, ticker: &str) -> Option<Arc<Set>> {
+        self.index_board(ticker)?;
+        let q = App::index_quotes(self.demo, &self.quotes);
+        self.indices.index_set(ticker, q)
+    }
+
     fn index_dashboard(&mut self, ui: &mut Ui, t: &Theme) {
         let Some(def) = self.index_def().cloned() else { return };
         let Some(board) = self.index_board(&def.ticker) else {

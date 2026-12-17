@@ -8,6 +8,7 @@
 //! reads every member's history), keeps a [`ChartState`], and calls
 //! [`show`]; a click on an item comes back as its key.
 
+use crate::claude::cursor::{self, Spot};
 use crate::i18n::{nt, tr, trf};
 use crate::indices::Metric;
 use crate::motion::{self, lerp_color, with_alpha};
@@ -444,6 +445,7 @@ pub fn periods(ui: &mut Ui, t: &Theme, period: &mut Period, chart: Option<Chart>
             None => String::new(),
         };
         let r = period_chip(ui, t, tr(p.label()), usable && shown == p, usable);
+        cursor::mark(ui, Spot::OverPeriod(p), r.rect);
         let r = if tip.is_empty() { r } else { r.on_hover_text(tip) };
         if usable && r.clicked() && *period != p {
             *period = p;
@@ -815,6 +817,37 @@ fn rows_area<R>(ui: &mut Ui, id: Id, area: Rect, height: f32, draw: impl FnOnce(
 // ------------------------------------------------------------ performance
 
 /// Lines shown when nobody has picked: the bench and the biggest eight.
+/// Whether Performance draws this line (`None`: the bench).
+pub fn line_on(st: &ChartState, k: Option<usize>, key: &str) -> bool {
+    st.shown.get(key).copied().unwrap_or(k.is_none_or(shown_by_default))
+}
+
+/// The part of an item's history a period covers.
+pub fn period_line<'a>(set: &Set, item: &'a Item, p: Period) -> &'a [(i64, f64)] {
+    window(&item.history, p, set.asof(&item.history, now()))
+}
+
+/// Performance's line for an item: % from the period's start.
+pub fn rebased(set: &Set, item: &Item, p: Period) -> Hist {
+    let h = item.line(p);
+    let w = window(h, p, set.asof(h, now()));
+    match w.first().map(|x| x.1).filter(|b| *b > 0.0) {
+        Some(b) => w.iter().map(|(t, v)| (*t, (v / b - 1.0) * 100.0)).collect(),
+        None => Vec::new(),
+    }
+}
+
+/// What Rotation measures against: the bench, or the items' average.
+pub fn bench_line(set: &Set) -> Hist {
+    match &set.bench {
+        Some(b) => b.history.clone(),
+        None => {
+            let lines = set.items.iter().filter(|i| i.history.len() > 1);
+            basket(&lines.map(|i| (i.history.as_slice(), 1.0)).collect::<Vec<_>>())
+        }
+    }
+}
+
 fn shown_by_default(k: usize) -> bool {
     k < 8
 }
@@ -1026,6 +1059,9 @@ fn performance(ui: &mut Ui, t: &Theme, set: &Set, p: Period, st: &mut ChartState
                     None => st.shown.get(&it.key).copied().unwrap_or(true),
                     Some(k) => on(*k, &it.key),
                 };
+                if !small {
+                    cursor::mark(ui, Spot::line(&it.key), row);
+                }
                 let hv = motion::hover(&resp);
                 let pr = ui.painter();
                 pr.rect_filled(
@@ -1553,26 +1589,12 @@ pub fn rrg(item: &[(i64, f64)], bench: &[(i64, f64)]) -> Vec<(f64, f64)> {
 }
 
 fn rotation(ui: &mut Ui, t: &Theme, set: &Set, rect: Rect) -> Option<String> {
-    // Against the bench, or the items' average.
-    let avg;
-    let bench: &[(i64, f64)] = match &set.bench {
-        Some(b) => &b.history,
-        None => {
-            let parts: Vec<(&[(i64, f64)], f64)> = set
-                .items
-                .iter()
-                .filter(|i| i.history.len() > 1)
-                .map(|i| (i.history.as_slice(), 1.0))
-                .collect();
-            avg = basket(&parts);
-            &avg
-        }
-    };
+    let bench = bench_line(set);
     let tails: Vec<(usize, Vec<(f64, f64)>)> = set
         .items
         .iter()
         .enumerate()
-        .map(|(k, i)| (k, rrg(&i.history, bench)))
+        .map(|(k, i)| (k, rrg(&i.history, &bench)))
         .filter(|(_, v)| v.len() >= 2)
         .collect();
     if tails.is_empty() {
