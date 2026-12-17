@@ -1288,6 +1288,7 @@ impl App {
             fixed(nt!("Next match"), "F3"),
             fixed(nt!("Previous match"), "Shift F3"),
             fixed(nt!("Go to line"), "Ctrl G"),
+            fixed(nt!("Scroll a page"), "PgUp PgDn"),
             fixed(nt!("Comment lines"), shortcut!("K")),
             fixed(nt!("Suggestions"), "Ctrl Space"),
             fixed(nt!("Show or hide the files"), shortcut!("B")),

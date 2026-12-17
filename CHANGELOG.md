@@ -3,9 +3,10 @@
 ## Unreleased
 
 ### Added
-- **Find and Replace in the Script Editor** (issue #134): Ctrl F finds and Ctrl H replaces, with match case, whole word and regular expressions (`$1` puts back a group). Matches are lit in the code and marked on the minimap; Enter and Shift Enter, or F3 and Shift F3, step through them. Replace all is one undo.
+- **Find and Replace in the Script Editor** (issue #134): Ctrl F finds and Ctrl H replaces, with match case, whole word and regular expressions (`$1` puts back a group). Matches are lit in the code and marked on the minimap; Enter and Shift Enter, or F3 and Shift F3, step through them. Replace all is one undo. With nothing selected, Find looks for the word the cursor is in. Thanks to the author of pull request #135 for that one, and for the request itself.
 - **Go to line:** Ctrl G, or click "Ln, Col" in the editor's status bar. `120:5` goes to a column too. It stays open for the next line until you press Esc.
 - **The Script Editor's keys** are listed in Settings → Keyboard shortcuts.
+- **Page Up and Page Down** move through the code a page at a time; with Shift they select.
 - **Ctrl K comments lines** and uncomments them again, as Ctrl / does.
 
 ### Changed

@@ -208,6 +208,16 @@ fn parse_line(s: &str) -> Option<(usize, usize)> {
     Some((line.saturating_sub(1), col.saturating_sub(1)))
 }
 
+/// The word that character `at` is in or beside, first to last character.
+fn word_at(text: &str, at: usize) -> Option<(usize, usize)> {
+    let cs: Vec<char> = text.chars().collect();
+    let at = at.min(cs.len());
+    let word = |c: &&char| c.is_alphanumeric() || **c == '_';
+    let start = at - cs[..at].iter().rev().take_while(word).count();
+    let end = at + cs[at..].iter().take_while(word).count();
+    (start < end).then_some((start, end))
+}
+
 /// A field's selection as egui has it, first to last character.
 fn selection(ctx: &egui::Context, id: Id) -> (usize, usize) {
     egui::TextEdit::load_state(ctx, id)
@@ -379,10 +389,18 @@ impl App {
         ctx.memory_mut(|m| m.request_focus(id));
     }
 
-    /// Opens the bar, looking for what's selected in the code.
+    /// Opens the bar, looking for what's selected in the code, or the word the
+    /// cursor is in.
     pub(crate) fn open_find(&mut self, ctx: &egui::Context, id: Id, replace: bool) {
         let in_bar = [Field::Find, Field::Replace].contains(&self.find_field(ctx).unwrap_or(Field::Line));
-        let (s, e) = self.code_selection(ctx, id);
+        let (mut s, mut e) = self.code_selection(ctx, id);
+        if s == e
+            && !in_bar
+            && let Some(word) = self.editor.doc().and_then(|d| word_at(&d.text, s))
+        {
+            (s, e) = word;
+            self.select_code(ctx, id, word);
+        }
         let picked: String = match self.editor.doc() {
             Some(d) if !in_bar => d.text.chars().skip(s).take(e - s).collect(),
             _ => String::new(),
@@ -590,7 +608,7 @@ impl App {
         let input = |ui: &mut Ui, text: &mut String, field: Field, hint: &str, bad: bool| {
             let font = theme::regular(13.0);
             let row = ui.fonts_mut(|f| f.row_height(&font));
-            let color = if bad { t.neg } else { t.text };
+            let color = if bad { t.warn } else { t.text };
             ui.add(
                 w::field(text)
                     .id(field.id())
@@ -708,7 +726,8 @@ impl App {
             }
             // Where it is: "3 of 12".
             let count = match current {
-                _ if f.query.text.is_empty() || f.bad => String::new(),
+                _ if f.query.text.is_empty() => String::new(),
+                _ if f.bad => tr("Invalid pattern").to_string(),
                 _ if total == 0 => tr("No matches").to_string(),
                 Some(k) => trf!("{n} of {total}", n = k + 1),
                 None => trf!("{n} of {total}", n = "–"),
@@ -718,7 +737,7 @@ impl App {
                 Align2::RIGHT_CENTER,
                 count,
                 theme::regular(12.0),
-                t.text3,
+                if f.bad { t.warn } else { t.text3 },
             );
             let field = Rect::from_min_max(pos2(x, top), pos2(count.left() - 8.0, top + ROW));
             changed |= input(

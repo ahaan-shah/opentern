@@ -228,3 +228,79 @@ fn search_options_in_words() {
     d.key(Key::Escape, Modifiers::NONE);
     assert_eq!(d.app.editor.find.bar, None);
 }
+
+/// Page Down and Page Up move the cursor and the view, Shift selects, and
+/// the column survives a short line.
+#[test]
+fn paging_through_the_code() {
+    let code: String = (1..=200)
+        .map(|i| {
+            if i == 200 {
+                "end".into()
+            } else {
+                format!("value{i} = {i}\n")
+            }
+        })
+        .collect();
+    let (mut d, id) = open("editor-paging", &code);
+    cursor(&mut d, id, 5, 5);
+    d.key(Key::PageDown, Modifiers::NONE);
+    d.frame(vec![]);
+    let (line, col) = d.app.editor.caret;
+    assert!(line > 5 && col == 6, "{line}:{col}");
+    assert!(d.app.editor.scrolled.0 > 0.0, "the view moved");
+    for _ in 0..60 {
+        d.key(Key::PageDown, Modifiers::NONE);
+    }
+    assert_eq!(d.app.editor.caret, (200, 4), "the last line, at its end");
+    d.key(Key::PageUp, Modifiers::NONE);
+    d.frame(vec![]);
+    assert_eq!(d.app.editor.caret, (200 - (line - 1), 6), "back a page, in its column");
+    d.key(Key::PageUp, Modifiers::SHIFT);
+    let (a, b) = d.app.code_selection(&d.ctx, id);
+    assert!(b > a, "Shift selects");
+    assert_eq!(text(&d), code);
+}
+
+/// With nothing selected, Find takes the word the cursor is in; an expression
+/// that doesn't read says so.
+#[test]
+fn find_takes_the_word_at_the_cursor() {
+    let (mut d, id) = open("editor-find-word", "fast_len = 9\nplot(fast_len)\n");
+    cursor(&mut d, id, 20, 20);
+    d.key(Key::F, Modifiers::COMMAND);
+    d.frame(vec![]);
+    assert_eq!(d.app.editor.find.query.text, "fast_len");
+    assert_eq!(d.app.code_selection(&d.ctx, id), (18, 26));
+    assert!(d.all_texts().iter().any(|(t, _)| t == "2 of 2"));
+    // Away from any word, it keeps what was looked for.
+    d.key(Key::Escape, Modifiers::NONE);
+    cursor(&mut d, id, 10, 10);
+    d.app.editor.find.query.regex = true;
+    d.key(Key::F, Modifiers::COMMAND);
+    d.frame(vec![]);
+    assert_eq!(d.app.editor.find.query.text, "fast_len");
+    typed(&mut d, "(fast");
+    assert!(d.all_texts().iter().any(|(t, _)| t == "Invalid pattern"));
+    assert_eq!(word_at("a  b", 2), None);
+    assert_eq!(word_at("é_1 b", 3), Some((0, 3)));
+}
+
+/// Tab indents and Shift+Tab takes it back, for a cursor and for lines.
+#[test]
+fn tab_and_back() {
+    let code = "alpha\nbeta\n";
+    let (mut d, id) = open("editor-tab-back", code);
+    for (a, b) in [(0, 0), (0, 10)] {
+        cursor(&mut d, id, a, b);
+        d.key(Key::Tab, Modifiers::NONE);
+        assert!(text(&d).starts_with("    alpha"), "{a}-{b}: {:?}", text(&d));
+        assert!(d.ctx.memory(|m| m.has_focus(id)), "{a}-{b}: Tab kept the keyboard");
+        d.key(Key::Tab, Modifiers::SHIFT);
+        assert!(
+            d.ctx.memory(|m| m.has_focus(id)),
+            "{a}-{b}: Shift+Tab kept the keyboard"
+        );
+        assert_eq!(text(&d), code, "{a}-{b}");
+    }
+}

@@ -3325,6 +3325,9 @@ msgstr "時間足"
 msgid "Intervals"
 msgstr "時間足"
 
+msgid "Invalid pattern"
+msgstr "無効なパターン"
+
 msgid "Invert"
 msgstr "反転"
 
@@ -6313,6 +6316,9 @@ msgstr "スクリプト"
 
 msgid "Scripts work through their history in the background, so prices and the rest of the app keep moving."
 msgstr "スクリプトは履歴をバックグラウンドで計算するので、価格もアプリの他の部分も動き続けます。"
+
+msgid "Scroll a page"
+msgstr "1ページ移動"
 
 msgid "Scroll over the price or time scale to zoom it, as on TradingView."
 msgstr "価格軸や時間軸の上でスクロールするとズームします。TradingViewと同じです。"

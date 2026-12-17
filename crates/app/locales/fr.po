@@ -3325,6 +3325,9 @@ msgstr "Intervalle"
 msgid "Intervals"
 msgstr "Intervalles"
 
+msgid "Invalid pattern"
+msgstr "Motif non valide"
+
 msgid "Invert"
 msgstr "Inverser"
 
@@ -6313,6 +6316,9 @@ msgstr "Scripts"
 
 msgid "Scripts work through their history in the background, so prices and the rest of the app keep moving."
 msgstr "Les scripts parcourent leur historique en arrière-plan, les prix et le reste de l'app continuent de bouger."
+
+msgid "Scroll a page"
+msgstr "Défiler d’une page"
 
 msgid "Scroll over the price or time scale to zoom it, as on TradingView."
 msgstr "Faites défiler sur l'échelle de prix ou de temps pour zoomer, comme sur TradingView."

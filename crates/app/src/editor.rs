@@ -81,6 +81,11 @@ pub struct Editor {
     panel_h: f32,
     /// Scroll the code here next frame (a minimap click).
     minimap_to: Option<f32>,
+    /// The code as last scrolled: how far down, and how tall its view is.
+    scrolled: (f32, f32),
+    /// Where Page Up or Down last put the cursor and the column it keeps to,
+    /// so a short line on the way doesn't lose it.
+    paged: Option<(usize, usize)>,
     /// The last error shown, so a new one opens Problems once.
     seen_error: Option<String>,
     /// Folders open in the explorer (paths in the scripts folder).
@@ -127,6 +132,8 @@ impl Default for Editor {
             panel_tab: 0,
             panel_h: PANEL_H,
             minimap_to: None,
+            scrolled: (0.0, 0.0),
+            paged: None,
             seen_error: None,
             open_dirs: Default::default(),
             new_dir: String::new(),
@@ -2161,6 +2168,9 @@ impl App {
         if focused && !readonly {
             self.completion_keys(ui, id, &key, lang);
         }
+        if focused {
+            self.page_keys(ui, id, row_h);
+        }
         // Editing keys, before the text field sees them.
         if focused && !readonly {
             let (untab, tab, enter, comment) = ui.input_mut(|i| {
@@ -2451,6 +2461,7 @@ impl App {
         {
             self.completion_list(ui, t, id, r);
         }
+        self.editor.scrolled = (out.state.offset.y, out.inner_rect.height());
         if mini_w > 0.0 {
             let mini = Rect::from_min_max(pos2(rect.right() - mini_w, rect.top()), rect.max);
             let offset = out.state.offset.y;
@@ -3013,6 +3024,57 @@ impl App {
         };
         state.cursor.set_char_range(Some(range));
         state.store(ui.ctx(), id);
+    }
+
+    /// Page Up and Page Down move the cursor and the view by a page, less a
+    /// line; with Shift they select. The text field has neither.
+    fn page_keys(&mut self, ui: &Ui, id: Id, row_h: f32) {
+        let pressed = ui.input_mut(|i| {
+            [(Key::PageUp, true), (Key::PageDown, false)]
+                .into_iter()
+                .find_map(|(key, up)| {
+                    let select = i.consume_key(Modifiers::SHIFT, key);
+                    (select || i.consume_key(Modifiers::NONE, key)).then_some((up, select))
+                })
+        });
+        let (Some((up, select)), Some(doc)) = (pressed, self.editor.doc()) else {
+            return;
+        };
+        let (offset, height) = self.editor.scrolled;
+        let page = ((height / row_h) as usize).saturating_sub(1).max(1);
+        let mut state = egui::TextEdit::load_state(ui.ctx(), id).unwrap_or_default();
+        let range = state
+            .cursor
+            .char_range()
+            .unwrap_or_else(|| CCursorRange::one(CCursor::new(0)));
+        let at = range.primary.index.0;
+        let lines: Vec<usize> = doc.text.split('\n').map(|l| l.chars().count()).collect();
+        let (mut line, mut col) = (0, at);
+        while line + 1 < lines.len() && col > lines[line] {
+            col -= lines[line] + 1;
+            line += 1;
+        }
+        let col = self.editor.paged.filter(|p| p.0 == at).map_or(col, |p| p.1);
+        let to = if up {
+            line.saturating_sub(page)
+        } else {
+            (line + page).min(lines.len() - 1)
+        };
+        let ci = lines[..to].iter().map(|n| n + 1).sum::<usize>() + col.min(lines[to]);
+        state.cursor.set_char_range(Some(if select {
+            CCursorRange {
+                primary: CCursor::new(ci),
+                ..range
+            }
+        } else {
+            CCursorRange::one(CCursor::new(ci))
+        }));
+        state.store(ui.ctx(), id);
+        self.editor.paged = Some((ci, col));
+        let by = page as f32 * row_h;
+        self.editor.minimap_to = Some((if up { offset - by } else { offset + by }).max(0.0));
+        // In case it was scrolled out of sight.
+        self.editor.find.reveal = Some((ci, ci));
     }
 
     /// Comments or uncomments the lines selected. They stay selected; a

@@ -3325,6 +3325,9 @@ msgstr "周期"
 msgid "Intervals"
 msgstr "周期"
 
+msgid "Invalid pattern"
+msgstr "表达式无效"
+
 msgid "Invert"
 msgstr "反转"
 
@@ -6313,6 +6316,9 @@ msgstr "脚本"
 
 msgid "Scripts work through their history in the background, so prices and the rest of the app keep moving."
 msgstr "脚本在后台计算历史，价格和应用的其他部分照常运行。"
+
+msgid "Scroll a page"
+msgstr "翻页"
 
 msgid "Scroll over the price or time scale to zoom it, as on TradingView."
 msgstr "在价格轴或时间轴上滚动即可缩放，和 TradingView 一样。"
