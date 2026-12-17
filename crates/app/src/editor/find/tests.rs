@@ -1,0 +1,230 @@
+use super::*;
+use crate::drive::Driver;
+use egui::Event;
+
+fn q(text: &str) -> Query {
+    Query {
+        text: text.into(),
+        ..Default::default()
+    }
+}
+
+fn spans(q: &Query, text: &str) -> Vec<(usize, usize)> {
+    q.find(text).unwrap().into_iter().map(|h| h.chars).collect()
+}
+
+#[test]
+fn finds_by_case_word_and_expression() {
+    let text = "Len = len\nlength // é len";
+    assert_eq!(spans(&q("len"), text), [(0, 3), (6, 9), (10, 13), (22, 25)]);
+    assert_eq!(spans(&Query { case: true, ..q("Len") }, text), [(0, 3)]);
+    assert_eq!(
+        spans(&Query { word: true, ..q("len") }, text),
+        [(0, 3), (6, 9), (22, 25)]
+    );
+    // Characters, lines and columns, not bytes.
+    let last = q("len").find(text).unwrap().pop().unwrap();
+    assert_eq!((last.from, last.to), ((1, 12), (1, 15)));
+    assert_eq!(&text[last.bytes], "len");
+    // A dot is a dot until it's an expression.
+    assert!(spans(&q("l.n"), text).is_empty());
+    let re = |s: &str| Query { regex: true, ..q(s) };
+    assert_eq!(spans(&re(r"^l\w+$"), "len\r\nlen x\r\nlength"), [(0, 3), (12, 18)]);
+    // Half typed, it doesn't read; empty matches don't count.
+    assert!(re("(len").find(text).is_none());
+    assert!(spans(&re("x*"), text).is_empty());
+}
+
+#[test]
+fn replacements_fill_in_groups() {
+    let text = "sma(close, 20)";
+    let rx = Query {
+        regex: true,
+        ..q(r"(\w+)\((\w+), (\d+)\)")
+    };
+    let hit = rx.find(text).unwrap().remove(0);
+    let with = |w: &str| rx.replacement(&rx.compile().unwrap(), text, &hit, w);
+    assert_eq!(with("ta.$1($2, $35)"), "ta.sma(close, 205)");
+    assert_eq!(with(r"$$ $& $9 \n"), "$ sma(close, 20) $9 \n");
+    // Plain, it goes in as typed.
+    let plain = q("sma");
+    let hit = plain.find(text).unwrap().remove(0);
+    assert_eq!(
+        plain.replacement(&plain.compile().unwrap(), text, &hit, "$1\\n"),
+        "$1\\n"
+    );
+}
+
+#[test]
+fn lines_read() {
+    assert_eq!(parse_line(" 120 "), Some((119, 0)));
+    assert_eq!(parse_line("120:5"), Some((119, 4)));
+    assert_eq!(parse_line("0"), Some((0, 0)));
+    assert_eq!(parse_line("x"), None);
+}
+
+fn open(name: &str, code: &str) -> (Driver, Id) {
+    let mut d = Driver::new(name);
+    let root = d.app.scripts_dir();
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(root.join("f.pine"), code).unwrap();
+    d.app.open_in_editor("f.pine");
+    d.app.layout.tab = Some(crate::shell::Tab::Editor);
+    d.app.layout.panel_h = 420.0;
+    for _ in 0..60 {
+        d.frame(vec![]);
+    }
+    let id = Id::new(("code", "f.pine"));
+    cursor(&mut d, id, 0, 0);
+    (d, id)
+}
+
+fn cursor(d: &mut Driver, id: Id, a: usize, b: usize) {
+    let mut s = egui::TextEdit::load_state(&d.ctx, id).unwrap_or_default();
+    s.cursor
+        .set_char_range(Some(CCursorRange::two(CCursor::new(a), CCursor::new(b))));
+    s.store(&d.ctx, id);
+    d.ctx.memory_mut(|m| m.request_focus(id));
+    d.frame(vec![]);
+}
+
+fn typed(d: &mut Driver, s: &str) {
+    d.frame(vec![Event::Text(s.into())]);
+    d.frame(vec![]);
+}
+
+fn text(d: &Driver) -> String {
+    d.app.editor.docs[0].text.clone()
+}
+
+/// Opens Replace as this computer does.
+fn ctrl_h(d: &mut Driver) {
+    if cfg!(target_os = "macos") {
+        d.key(Key::F, Modifiers::COMMAND | Modifiers::ALT);
+    } else {
+        d.key(Key::H, Modifiers::COMMAND);
+    }
+}
+
+#[test]
+fn find_and_replace_from_the_keyboard() {
+    let code = "fast = 1\nslow = 2\nplot(fast)\nplot(fast + slow)\n";
+    let (mut d, id) = open("editor-find", code);
+    d.key(Key::F, Modifiers::COMMAND);
+    d.frame(vec![]);
+    assert!(
+        d.ctx.memory(|m| m.has_focus(Field::Find.id())),
+        "the field has the keyboard"
+    );
+    typed(&mut d, "fast");
+    assert_eq!(d.app.code_selection(&d.ctx, id), (0, 4));
+    assert!(d.all_texts().iter().any(|(t, _)| t == "1 of 3"));
+    d.key(Key::Enter, Modifiers::NONE);
+    assert_eq!(d.app.code_selection(&d.ctx, id), (23, 27));
+    d.key(Key::Enter, Modifiers::SHIFT);
+    d.key(Key::Enter, Modifiers::SHIFT);
+    assert_eq!(d.app.code_selection(&d.ctx, id), (34, 38), "round the top to the last");
+    assert!(d.ctx.memory(|m| m.has_focus(Field::Find.id())), "still in the field");
+    assert_eq!(text(&d), code, "nothing typed into the code");
+
+    // Esc closes it, the cursor back in the code, on the match.
+    d.key(Key::Escape, Modifiers::NONE);
+    assert_eq!(d.app.editor.find.bar, None);
+    assert!(d.ctx.memory(|m| m.has_focus(id)));
+    assert_eq!(d.app.code_selection(&d.ctx, id), (34, 38));
+
+    // Replace takes what's selected; one, then the rest.
+    ctrl_h(&mut d);
+    d.key(Key::Tab, Modifiers::NONE);
+    d.frame(vec![]);
+    assert!(d.ctx.memory(|m| m.has_focus(Field::Replace.id())));
+    typed(&mut d, "quick");
+    d.key(Key::Enter, Modifiers::NONE);
+    assert_eq!(text(&d), "fast = 1\nslow = 2\nplot(fast)\nplot(quick + slow)\n");
+    assert_eq!(
+        d.app.code_selection(&d.ctx, id),
+        (0, 4),
+        "on to the next, round the end"
+    );
+    let all = d.text_rects("Replace all")[0].center();
+    d.click(all);
+    let done = "quick = 1\nslow = 2\nplot(quick)\nplot(quick + slow)\n";
+    assert_eq!(text(&d), done);
+    // One undo takes all of it back.
+    assert!(d.ctx.memory(|m| m.has_focus(id)), "the code has the keyboard");
+    d.key(Key::Z, Modifiers::COMMAND);
+    assert_eq!(text(&d), "fast = 1\nslow = 2\nplot(fast)\nplot(quick + slow)\n");
+}
+
+#[test]
+fn going_to_a_line() {
+    let code: String = (1..=200).map(|i| format!("v{i} = {i}\n")).collect();
+    let (mut d, id) = open("editor-go-to-line", &code);
+    let ctrl = if cfg!(target_os = "macos") {
+        Modifiers::CTRL
+    } else {
+        Modifiers::COMMAND
+    };
+    d.key(Key::G, ctrl);
+    d.frame(vec![]);
+    typed(&mut d, "150:3");
+    d.key(Key::Enter, Modifiers::NONE);
+    for _ in 0..60 {
+        d.frame(vec![]);
+    }
+    assert_eq!(d.app.editor.caret, (150, 3));
+    assert!(!d.text_rects("150").is_empty(), "it scrolled there");
+    // It stays for the next line, what's typed taking the last one's place.
+    typed(&mut d, "7");
+    d.key(Key::Enter, Modifiers::NONE);
+    assert_eq!(d.app.editor.caret, (7, 1));
+    assert_eq!(d.app.editor.find.bar, Some(Bar::Line));
+    // Esc closes it, the cursor where it went.
+    d.key(Key::Escape, Modifiers::NONE);
+    assert_eq!(d.app.editor.find.bar, None);
+    assert!(d.ctx.memory(|m| m.has_focus(id)));
+    assert_eq!(d.app.editor.caret, (7, 1));
+}
+
+/// Ctrl+K comments the lines selected and uncomments them again; a cursor
+/// alone stays in its place, and Ctrl+U deletes nothing.
+#[test]
+fn ctrl_k_comments() {
+    let code = "a = 1\n    b = 2\nc = 3\n";
+    let (mut d, id) = open("editor-comment-key", code);
+    cursor(&mut d, id, 0, 15);
+    d.key(Key::K, Modifiers::COMMAND);
+    assert_eq!(text(&d), "// a = 1\n//     b = 2\nc = 3\n");
+    d.key(Key::K, Modifiers::COMMAND);
+    assert_eq!(text(&d), code);
+    cursor(&mut d, id, 2, 2);
+    d.key(Key::U, Modifiers::COMMAND);
+    assert_eq!(text(&d), code);
+    d.key(Key::K, Modifiers::COMMAND);
+    assert_eq!(d.app.code_selection(&d.ctx, id), (5, 5));
+}
+
+/// The search options are named in a menu; Esc closes it before the bar.
+#[test]
+fn search_options_in_words() {
+    let (mut d, _) = open("editor-find-options", "len = 1\nLen = 2\nlength = 3\n");
+    d.key(Key::F, Modifiers::COMMAND);
+    d.frame(vec![]);
+    typed(&mut d, "len");
+    assert_eq!(d.app.editor.find.hits.len(), 3);
+    let options = d.text_rects(ph::SLIDERS_HORIZONTAL);
+    let options = options.iter().max_by(|a, b| a.right().total_cmp(&b.right())).unwrap();
+    d.click(options.center());
+    let word = d.text_rects("Whole word")[0].center();
+    d.click(word);
+    assert_eq!(d.app.editor.find.hits.len(), 2);
+    let case = d.text_rects("Match case")[0].center();
+    d.click(case);
+    assert_eq!(d.app.editor.find.hits.len(), 1, "the menu stays open for a second");
+    d.key(Key::Escape, Modifiers::NONE);
+    d.frame(vec![]);
+    assert!(d.text_rects("Whole word").is_empty(), "the menu closed");
+    assert_eq!(d.app.editor.find.bar, Some(Bar::Find), "the bar didn't");
+    d.key(Key::Escape, Modifiers::NONE);
+    assert_eq!(d.app.editor.find.bar, None);
+}

@@ -1,0 +1,851 @@
+//! Find, Replace and Go to line in the Script Editor: a small bar over the
+//! code's top right corner, with Pine Editor's keys (Ctrl+F, Ctrl+H, Ctrl+G,
+//! F3). The match the bar is on
+//! is simply the code's selection, so closing it leaves the cursor there.
+
+use super::{CRUMB_H, code_colors};
+use crate::app::App;
+use crate::i18n::{tr, trf};
+use crate::icons::ph;
+use crate::motion;
+use crate::theme::{self, Theme};
+use crate::widgets as w;
+use egui::text::{CCursor, CCursorRange};
+use egui::{Align2, CornerRadius, Id, Key, Modifiers, Rect, Sense, Stroke, Ui, pos2, vec2};
+use std::hash::{Hash, Hasher};
+use std::ops::Range;
+
+/// A row of the bar, and how far it reaches up over the breadcrumbs.
+const ROW: f32 = 42.0;
+const LIFT: f32 = CRUMB_H - 2.0;
+
+/// Which bar is open.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Bar {
+    Find,
+    Line,
+}
+
+/// A field in the bar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Field {
+    Find,
+    Replace,
+    Line,
+}
+
+impl Field {
+    pub(crate) fn id(self) -> Id {
+        Id::new(("editor-find", self as u8))
+    }
+}
+
+/// What's looked for, and how.
+#[derive(Clone, Debug, Default, Hash)]
+pub(crate) struct Query {
+    pub text: String,
+    pub case: bool,
+    pub word: bool,
+    pub regex: bool,
+}
+
+/// A match: its bytes, its characters, and the (line, column) it starts and
+/// ends at, 0-based.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Hit {
+    pub bytes: Range<usize>,
+    pub chars: (usize, usize),
+    pub from: (usize, usize),
+    pub to: (usize, usize),
+}
+
+#[derive(Default)]
+pub(crate) struct Find {
+    pub bar: Option<Bar>,
+    /// The Replace row is open.
+    pub replacing: bool,
+    pub query: Query,
+    pub with: String,
+    /// The line typed in Go to line.
+    line: String,
+    pub hits: Vec<Hit>,
+    /// The regular expression doesn't read (it may be half typed).
+    bad: bool,
+    /// What `hits` were found in and for.
+    seen: u64,
+    /// The code or the bar had the keyboard last frame: Esc takes the focus
+    /// away before any widget runs.
+    near: bool,
+    /// The search options' menu is open.
+    options: bool,
+    /// Give a field the keyboard, selecting what's in it or not.
+    focus: Option<(Field, bool)>,
+    /// The code's selection (its id, first and last character), kept while
+    /// the bar has the keyboard: egui drops a field's when it loses it.
+    selected: Option<(Id, (usize, usize))>,
+    /// Characters of the code to bring into view.
+    pub(super) reveal: Option<(usize, usize)>,
+}
+
+impl Query {
+    fn compile(&self) -> Option<regex::Regex> {
+        let pattern = if self.regex {
+            self.text.clone()
+        } else {
+            regex::escape(&self.text)
+        };
+        regex::RegexBuilder::new(&pattern)
+            .case_insensitive(!self.case)
+            .multi_line(true)
+            .crlf(true)
+            .build()
+            .ok()
+    }
+
+    /// Every match in `text`, in order; None when the expression doesn't
+    /// read. Empty matches (`^`, `a*`) are left out.
+    pub(crate) fn find(&self, text: &str) -> Option<Vec<Hit>> {
+        if self.text.is_empty() {
+            return Some(Vec::new());
+        }
+        let re = self.compile()?;
+        let (mut byte, mut ci, mut line, mut col) = (0, 0, 0, 0);
+        // Counts on from the last place to `to`, so the text is read once.
+        let mut place = |to: usize| {
+            for c in text[byte..to].chars() {
+                ci += 1;
+                col += 1;
+                if c == '\n' {
+                    line += 1;
+                    col = 0;
+                }
+            }
+            byte = to;
+            (ci, (line, col))
+        };
+        Some(
+            re.find_iter(text)
+                .map(|m| m.range())
+                .filter(|r| !r.is_empty() && (!self.word || whole_word(text, r)))
+                .map(|r| {
+                    let (a, from) = place(r.start);
+                    let (b, to) = place(r.end);
+                    Hit {
+                        bytes: r,
+                        chars: (a, b),
+                        from,
+                        to,
+                    }
+                })
+                .collect(),
+        )
+    }
+
+    /// What replaces `hit`: `with` as typed, or with its `$1`, `$&` and `\n`
+    /// filled in when it's a regular expression.
+    fn replacement(&self, re: &regex::Regex, text: &str, hit: &Hit, with: &str) -> String {
+        match re.captures_at(text, hit.bytes.start).filter(|_| self.regex) {
+            Some(caps) => expand(with, &caps),
+            None => with.to_string(),
+        }
+    }
+}
+
+/// Neither end of `r` is inside a longer word.
+fn whole_word(text: &str, r: &Range<usize>) -> bool {
+    let word = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_');
+    let m = &text[r.clone()];
+    !(word(text[..r.start].chars().next_back()) && word(m.chars().next()))
+        && !(word(m.chars().next_back()) && word(text[r.end..].chars().next()))
+}
+
+/// A replacement as VS Code and Pine Editor read it: `$1` to `$99`, `$&` (or
+/// `$0`) for the whole match, `$$` for a dollar, `\n`, `\t` and `\\`. (The
+/// regex crate's own reads `$1a` as a group called "1a".)
+fn expand(with: &str, caps: &regex::Captures) -> String {
+    let group = |n: usize| caps.get(n).map_or("", |m| m.as_str());
+    let cs: Vec<char> = with.chars().collect();
+    let digit = |i: usize| cs.get(i).and_then(|c| c.to_digit(10)).map(|d| d as usize);
+    let mut out = String::new();
+    let mut i = 0;
+    while i < cs.len() {
+        let next = cs.get(i + 1).copied();
+        let mut used = 2;
+        match (cs[i], next) {
+            ('$', Some('$')) => out.push('$'),
+            ('$', Some('&')) => out.push_str(group(0)),
+            ('\\', Some('n')) => out.push('\n'),
+            ('\\', Some('t')) => out.push('\t'),
+            ('\\', Some('\\')) => out.push('\\'),
+            ('$', _) if digit(i + 1).is_some_and(|d| d < caps.len()) => {
+                let one = digit(i + 1).unwrap_or(0);
+                match digit(i + 2).map(|d| one * 10 + d) {
+                    Some(two) if one > 0 && two < caps.len() => {
+                        out.push_str(group(two));
+                        used = 3;
+                    }
+                    _ => out.push_str(group(one)),
+                }
+            }
+            (c, _) => {
+                out.push(c);
+                used = 1;
+            }
+        }
+        i += used;
+    }
+    out
+}
+
+/// "120" or "120:5" as a 0-based line and column.
+fn parse_line(s: &str) -> Option<(usize, usize)> {
+    let (line, col) = s.trim().split_once([':', ',']).unwrap_or((s.trim(), ""));
+    let line: usize = line.trim().parse().ok()?;
+    let col: usize = match col.trim() {
+        "" => 1,
+        c => c.parse().ok()?,
+    };
+    Some((line.saturating_sub(1), col.saturating_sub(1)))
+}
+
+/// A field's selection as egui has it, first to last character.
+fn selection(ctx: &egui::Context, id: Id) -> (usize, usize) {
+    egui::TextEdit::load_state(ctx, id)
+        .and_then(|s| s.cursor.char_range())
+        .map(|r| {
+            let (a, b) = (r.primary.index.0, r.secondary.index.0);
+            (a.min(b), a.max(b))
+        })
+        .unwrap_or((0, 0))
+}
+
+impl App {
+    fn find_readonly(&self) -> bool {
+        self.editor
+            .doc()
+            .is_none_or(|d| d.readonly || self.typing_view(&d.key).is_some())
+    }
+
+    /// Finds again when the code or what's looked for changed.
+    pub(super) fn find_refresh(&mut self) -> bool {
+        let Some(doc) = self.editor.docs.get(self.editor.active) else {
+            return false;
+        };
+        let f = &mut self.editor.find;
+        if f.bar != Some(Bar::Find) {
+            f.hits.clear();
+            f.seen = 0;
+            return false;
+        }
+        let mut h = std::hash::DefaultHasher::new();
+        (&doc.text, &f.query).hash(&mut h);
+        let now = h.finish();
+        if f.seen == now {
+            return false;
+        }
+        f.seen = now;
+        let found = f.query.find(&doc.text);
+        f.bad = found.is_none();
+        f.hits = found.unwrap_or_default();
+        true
+    }
+
+    /// The code's selection, also while the bar has the keyboard.
+    fn code_selection(&self, ctx: &egui::Context, id: Id) -> (usize, usize) {
+        match self.editor.find.selected {
+            Some((of, sel)) if of == id && !ctx.memory(|m| m.has_focus(id)) => sel,
+            _ => selection(ctx, id),
+        }
+    }
+
+    /// The match that's selected in the code.
+    pub(super) fn find_current(&self, ctx: &egui::Context, id: Id) -> Option<usize> {
+        let sel = self.code_selection(ctx, id);
+        self.editor.find.hits.iter().position(|h| h.chars == sel)
+    }
+
+    /// Selects characters `a` to `b` of the code and brings them into view.
+    fn select_code(&mut self, ctx: &egui::Context, id: Id, (a, b): (usize, usize)) {
+        let mut state = egui::TextEdit::load_state(ctx, id).unwrap_or_default();
+        state
+            .cursor
+            .set_char_range(Some(CCursorRange::two(CCursor::new(a), CCursor::new(b))));
+        state.store(ctx, id);
+        self.editor.find.selected = Some((id, (a, b)));
+        self.editor.find.reveal = Some((a, b));
+        // The status bar's, which the code only sets while it has the keyboard.
+        if let Some(d) = self.editor.doc() {
+            let (mut line, mut col) = (1, 1);
+            for c in d.text.chars().take(b) {
+                col += 1;
+                if c == '\n' {
+                    line += 1;
+                    col = 1;
+                }
+            }
+            self.editor.caret = (line, col);
+        }
+        ctx.request_repaint();
+    }
+
+    /// To the next match (or the one before), round the end.
+    fn find_step(&mut self, ctx: &egui::Context, id: Id, back: bool) {
+        self.find_refresh();
+        let (s, e) = self.code_selection(ctx, id);
+        let hits = &self.editor.find.hits;
+        let to = if back {
+            hits.iter().rev().find(|h| h.chars.1 <= s).or(hits.last())
+        } else {
+            hits.iter().find(|h| h.chars.0 >= e).or(hits.first())
+        };
+        if let Some(c) = to.map(|h| h.chars) {
+            self.select_code(ctx, id, c);
+        }
+    }
+
+    /// To the first match from where the cursor is, as it's typed.
+    fn find_typed(&mut self, ctx: &egui::Context, id: Id) {
+        self.find_refresh();
+        let (s, _) = self.code_selection(ctx, id);
+        let hits = &self.editor.find.hits;
+        if let Some(c) = hits.iter().find(|h| h.chars.0 >= s).or(hits.first()).map(|h| h.chars) {
+            self.select_code(ctx, id, c);
+        }
+    }
+
+    /// Makes the code as it is now one step of its undo, apart from what was
+    /// typed just before.
+    fn find_undo_point(&self, ctx: &egui::Context, id: Id) {
+        let Some(d) = self.editor.doc() else { return };
+        let mut state = egui::TextEdit::load_state(ctx, id).unwrap_or_default();
+        let mut undo = state.undoer();
+        let (a, b) = self.code_selection(ctx, id);
+        let range = CCursorRange::two(CCursor::new(a), CCursor::new(b));
+        undo.add_undo(&(range, d.text.clone()));
+        state.set_undoer(undo);
+        state.store(ctx, id);
+    }
+
+    /// Replaces the selected match and goes to the next; with none selected,
+    /// only goes to it.
+    fn replace_one(&mut self, ctx: &egui::Context, id: Id) {
+        self.find_refresh();
+        let Some(k) = self.find_current(ctx, id) else {
+            return self.find_step(ctx, id, false);
+        };
+        let Some(re) = self.editor.find.query.compile() else {
+            return;
+        };
+        if self.find_readonly() {
+            return;
+        }
+        self.find_undo_point(ctx, id);
+        let f = &self.editor.find;
+        let hit = f.hits[k].clone();
+        let doc = &mut self.editor.docs[self.editor.active];
+        let new = f.query.replacement(&re, &doc.text, &hit, &f.with);
+        doc.text.replace_range(hit.bytes, &new);
+        let end = hit.chars.0 + new.chars().count();
+        self.select_code(ctx, id, (end, end));
+        self.find_step(ctx, id, false);
+    }
+
+    /// Replaces every match, as one step of undo. The code takes the
+    /// keyboard, so Ctrl+Z takes it back.
+    fn replace_all(&mut self, ctx: &egui::Context, id: Id) {
+        self.find_refresh();
+        let Some(re) = self.editor.find.query.compile() else {
+            return;
+        };
+        if self.find_readonly() || self.editor.find.hits.is_empty() {
+            return;
+        }
+        self.find_undo_point(ctx, id);
+        let (s, _) = self.code_selection(ctx, id);
+        let f = &self.editor.find;
+        let doc = &mut self.editor.docs[self.editor.active];
+        let mut out = String::with_capacity(doc.text.len());
+        let mut last = 0;
+        for h in &f.hits {
+            out.push_str(&doc.text[last..h.bytes.start]);
+            out.push_str(&f.query.replacement(&re, &doc.text, h, &f.with));
+            last = h.bytes.end;
+        }
+        out.push_str(&doc.text[last..]);
+        let at = s.min(out.chars().count());
+        doc.text = out;
+        self.find_refresh();
+        self.select_code(ctx, id, (at, at));
+        ctx.memory_mut(|m| m.request_focus(id));
+    }
+
+    /// Opens the bar, looking for what's selected in the code.
+    pub(crate) fn open_find(&mut self, ctx: &egui::Context, id: Id, replace: bool) {
+        let in_bar = [Field::Find, Field::Replace].contains(&self.find_field(ctx).unwrap_or(Field::Line));
+        let (s, e) = self.code_selection(ctx, id);
+        let picked: String = match self.editor.doc() {
+            Some(d) if !in_bar => d.text.chars().skip(s).take(e - s).collect(),
+            _ => String::new(),
+        };
+        let readonly = self.find_readonly();
+        let f = &mut self.editor.find;
+        if !picked.is_empty() && !picked.contains('\n') {
+            f.query.text = if f.query.regex { regex::escape(&picked) } else { picked };
+        }
+        let was_open = f.bar == Some(Bar::Find);
+        f.bar = Some(Bar::Find);
+        f.replacing = (replace || (was_open && f.replacing)) && !readonly;
+        let to_replace = f.replacing && replace && was_open && !f.query.text.is_empty();
+        f.focus = Some((if to_replace { Field::Replace } else { Field::Find }, true));
+        self.find_refresh();
+    }
+
+    pub(super) fn open_go_to_line(&mut self) {
+        let f = &mut self.editor.find;
+        f.bar = Some(Bar::Line);
+        f.line.clear();
+        f.focus = Some((Field::Line, true));
+    }
+
+    fn close_find(&mut self, ctx: &egui::Context, id: Id) {
+        let sel = self.code_selection(ctx, id);
+        self.select_code(ctx, id, sel);
+        self.editor.find.bar = None;
+        self.find_refresh();
+        ctx.memory_mut(|m| m.request_focus(id));
+    }
+
+    /// Goes to the line typed, past the end to the last one.
+    fn go_to_line(&mut self, ctx: &egui::Context, id: Id) {
+        let (Some((line, col)), Some(d)) = (parse_line(&self.editor.find.line), self.editor.doc()) else {
+            return;
+        };
+        let lines: Vec<usize> = d.text.split('\n').map(|l| l.chars().count()).collect();
+        let line = line.min(lines.len() - 1);
+        let at = lines[..line].iter().map(|n| n + 1).sum::<usize>() + col.min(lines[line]);
+        self.select_code(ctx, id, (at, at));
+        // It stays for the next line; Esc closes it.
+        self.editor.find.focus = Some((Field::Line, true));
+    }
+
+    /// The bar's field with the keyboard.
+    fn find_field(&self, ctx: &egui::Context) -> Option<Field> {
+        let on = ctx.memory(|m| m.focused())?;
+        [Field::Find, Field::Replace, Field::Line]
+            .into_iter()
+            .find(|f| f.id() == on)
+    }
+
+    /// The keys, before the code and the bar's fields see them. Another
+    /// field with the keyboard (the agent's prompt) keeps its own.
+    pub(super) fn find_keys(&mut self, ui: &Ui, id: Id) {
+        let ctx = ui.ctx().clone();
+        let on = ctx.memory(|m| m.focused());
+        let field = self.find_field(&ctx);
+        if self.modal.is_some() || (on.is_some() && on != Some(id) && field.is_none()) {
+            return;
+        }
+        let mac = cfg!(target_os = "macos");
+        let (find, replace, line) = ui.input_mut(|i| {
+            // AltGr reads as Ctrl+Alt, and types.
+            if i.modifiers.alt && !mac {
+                return (false, false, false);
+            }
+            // Cmd+H hides the window on macOS, and Cmd+G is Find next there.
+            let replace = if mac {
+                i.consume_key(Modifiers::COMMAND | Modifiers::ALT, Key::F)
+            } else {
+                i.consume_key(Modifiers::COMMAND, Key::H)
+            };
+            (
+                i.consume_key(Modifiers::COMMAND, Key::F),
+                replace,
+                i.consume_key(if mac { Modifiers::CTRL } else { Modifiers::COMMAND }, Key::G),
+            )
+        });
+        if find || replace {
+            self.open_find(&ctx, id, replace);
+        } else if line {
+            self.open_go_to_line();
+        }
+        if !self.editor.find.query.text.is_empty() && (self.editor.find.near || on.is_some()) {
+            let (back, next) = ui.input_mut(|i| {
+                let back = i.consume_key(Modifiers::SHIFT, Key::F3)
+                    || (mac && i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::G));
+                let next =
+                    i.consume_key(Modifiers::NONE, Key::F3) || (mac && i.consume_key(Modifiers::COMMAND, Key::G));
+                (back, next)
+            });
+            if back || next {
+                self.editor.find.bar = Some(Bar::Find);
+                self.find_step(&ctx, id, back);
+            }
+        }
+        // Esc closes the options' menu first, then the bar.
+        if self.editor.find.options && ui.input(|i| i.key_pressed(Key::Escape)) {
+            self.editor.find.focus = Some((Field::Find, false));
+            return;
+        }
+        // Esc has taken the focus already, so it goes by last frame's.
+        if self.editor.find.bar.is_some()
+            && self.editor.find.near
+            && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))
+        {
+            return self.close_find(&ctx, id);
+        }
+        if let Some(field) = field {
+            let (back, enter, tab) = ui.input_mut(|i| {
+                (
+                    i.consume_key(Modifiers::SHIFT, Key::Enter),
+                    i.consume_key(Modifiers::NONE, Key::Enter),
+                    self.editor.find.replacing
+                        && field != Field::Line
+                        && (i.consume_key(Modifiers::SHIFT, Key::Tab) || i.consume_key(Modifiers::NONE, Key::Tab)),
+                )
+            });
+            match field {
+                Field::Find if back || enter => self.find_step(&ctx, id, back),
+                Field::Replace if enter => self.replace_one(&ctx, id),
+                Field::Line if enter => self.go_to_line(&ctx, id),
+                Field::Find if tab => self.editor.find.focus = Some((Field::Replace, true)),
+                Field::Replace if tab => self.editor.find.focus = Some((Field::Find, true)),
+                _ => {}
+            }
+        }
+    }
+
+    /// The line Go to line went to, lit while its field has the keyboard.
+    pub(super) fn line_gone_to(&self, id: Id) -> Option<usize> {
+        let f = &self.editor.find;
+        let here = f.bar == Some(Bar::Line) && f.selected.is_some_and(|(of, _)| of == id);
+        here.then(|| self.editor.caret.0.saturating_sub(1))
+    }
+
+    /// How much of the code's top the bar covers.
+    pub(super) fn find_covers(&self) -> f32 {
+        match self.editor.find.bar {
+            Some(Bar::Find) if self.editor.find.replacing => 2.0 * ROW - LIFT + 8.0,
+            Some(_) => ROW - LIFT + 8.0,
+            None => 0.0,
+        }
+    }
+
+    /// The bar, made as Bar Replay's controls are (`chart/replay.rs`: the same
+    /// buttons, rules, padding and corners): one surface at the top right, up over the breadcrumbs' empty
+    /// end, so a single row only covers the end of the code's (`area`) first line.
+    pub(super) fn find_bar(&mut self, ui: &mut Ui, t: &Theme, area: Rect, id: Id) {
+        const BTN: f32 = 32.0;
+        const RULE: f32 = 9.0;
+        const GUTTER: f32 = 40.0;
+        const PAD: f32 = 5.0;
+        let ctx = ui.ctx().clone();
+        let readonly = self.find_readonly();
+        if ctx.memory(|m| m.has_focus(id)) {
+            self.editor.find.selected = Some((id, selection(&ctx, id)));
+        }
+        let shown = motion::toggle(
+            &ctx,
+            Id::new("editor-find-shown"),
+            self.editor.find.bar.is_some(),
+            motion::MICRO,
+        );
+        let replacing = self.editor.find.bar == Some(Bar::Find) && self.editor.find.replacing && !readonly;
+        let unfold = motion::toggle(&ctx, Id::new("editor-find-unfold"), replacing, motion::MICRO);
+        let Some(bar) = self.editor.find.bar else {
+            self.editor.find.near = ctx.memory(|m| m.has_focus(id));
+            return;
+        };
+        let wide = if bar == Bar::Find { 430.0 } else { 250.0 };
+        let width = f32::min(wide, area.width() - 20.0);
+        // It settles down into place as it opens.
+        let top = area.top() - LIFT - 5.0 * (1.0 - shown);
+        let r = Rect::from_min_size(
+            pos2(area.right() - 10.0 - width, top),
+            vec2(width, ROW * (1.0 + unfold)),
+        );
+        let round = CornerRadius::same(12);
+        let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(r).id_salt("editor-find"));
+        ui.multiply_opacity(shown);
+        ui.painter().add(ui.visuals().popup_shadow.as_shape(r, round));
+        ui.painter().rect(
+            r,
+            round,
+            t.popup(),
+            Stroke::new(1.0, t.edge()),
+            egui::StrokeKind::Inside,
+        );
+        // The code under it takes no clicks.
+        ui.interact(r, Id::new("editor-find-bar"), Sense::click_and_drag());
+        // The Replace row is uncovered as the bar grows.
+        ui.set_clip_rect(r.intersect(ui.clip_rect()));
+        let painter = ui.painter().clone();
+        let glyph = |y: f32, glyph: &str| {
+            let at = pos2(r.left() + GUTTER / 2.0 + 1.0, y + ROW / 2.0);
+            painter.text(at, Align2::CENTER_CENTER, glyph, theme::regular(17.0), t.text3);
+        };
+
+        let mut at =
+            |r: Rect, salt: &str| ui.new_child(egui::UiBuilder::new().max_rect(r).id_salt(("editor-find", salt)));
+        // No box of its own: the bar is the field.
+        let input = |ui: &mut Ui, text: &mut String, field: Field, hint: &str, bad: bool| {
+            let font = theme::regular(13.0);
+            let row = ui.fonts_mut(|f| f.row_height(&font));
+            let color = if bad { t.neg } else { t.text };
+            ui.add(
+                w::field(text)
+                    .id(field.id())
+                    .frame(
+                        egui::Frame::NONE.inner_margin(egui::Margin::symmetric(0, ((ROW - row) / 2.0).round() as i8)),
+                    )
+                    .hint_text(egui::RichText::new(hint).color(t.text3))
+                    .font(font)
+                    .text_color(color)
+                    .desired_width(f32::INFINITY)
+                    // Tab goes to the other field (`find_keys`).
+                    .lock_focus(replacing),
+            )
+        };
+        let square = |right: f32, y: f32| Rect::from_min_size(pos2(right - BTN, y + (ROW - BTN) / 2.0), vec2(BTN, BTN));
+        let x = r.left() + GUTTER;
+
+        let rule = |right: &mut f32| {
+            let x = *right - RULE / 2.0;
+            painter.vline(x, top + PAD + 6.0..=top + ROW - PAD - 6.0, Stroke::new(1.0, t.border));
+            *right -= RULE;
+        };
+
+        if bar == Bar::Line {
+            glyph(top, ph::HASH);
+            let lines = self.editor.doc().map_or(1, |d| d.text.split('\n').count());
+            let range = painter.text(
+                pos2(r.right() - PAD - BTN - 6.0, top + ROW / 2.0),
+                Align2::RIGHT_CENTER,
+                format!("1–{lines}"),
+                theme::regular(12.0),
+                t.text3,
+            );
+            let row = Rect::from_min_max(pos2(x, top), pos2(range.left() - 8.0, top + ROW));
+            let f = &mut self.editor.find;
+            let bad = !f.line.trim().is_empty() && parse_line(&f.line).is_none();
+            input(&mut at(row, "line"), &mut f.line, Field::Line, tr("Go to line"), bad);
+            let b = square(r.right() - PAD, top);
+            if w::tool_button(&mut at(b, "close"), t, ph::X, tr("Close"), false, BTN).clicked() {
+                self.close_find(&ctx, id);
+            }
+        } else {
+            glyph(top, ph::MAGNIFYING_GLASS);
+            let current = self.find_current(&ctx, id);
+            let total = self.editor.find.hits.len();
+            // From the right: close, replace, the arrows, a hairline, how it
+            // looks, the count; the rest is the field's.
+            let mut right = r.right() - PAD;
+            let b = square(right, top);
+            let close = w::tool_button(&mut at(b, "close"), t, ph::X, tr("Close"), false, BTN).clicked();
+            right -= BTN;
+            if !readonly {
+                let tip = if cfg!(target_os = "macos") {
+                    trf!("Replace ({})", "Cmd Alt F")
+                } else {
+                    trf!("Replace ({})", "Ctrl H")
+                };
+                let b = square(right, top);
+                if w::tool_button(&mut at(b, "replace"), t, ph::REPEAT, &tip, replacing, BTN).clicked() {
+                    self.editor.find.replacing = !replacing;
+                    let to = if replacing { Field::Find } else { Field::Replace };
+                    self.editor.find.focus = Some((to, true));
+                }
+                right -= BTN;
+            }
+            rule(&mut right);
+            let mut step = None;
+            for (glyph, tip, back) in [
+                (ph::CARET_DOWN, trf!("Next match ({})", "Enter"), false),
+                (ph::CARET_UP, trf!("Previous match ({})", "Shift Enter"), true),
+            ] {
+                let b = square(right, top);
+                let mut child = at(b, glyph);
+                if total == 0 {
+                    child.disable();
+                }
+                if w::tool_button(&mut child, t, glyph, &tip, false, BTN).clicked() {
+                    step = Some(back);
+                }
+                right -= BTN;
+            }
+            rule(&mut right);
+            let f = &mut self.editor.find;
+            let mut changed = false;
+            // How it looks, in words rather than three cryptic buttons; lit
+            // while any of them is on.
+            let on = f.query.case || f.query.word || f.query.regex;
+            let b = square(right, top);
+            let tip = tr("Search options");
+            let more = w::tool_button(&mut at(b, "options"), t, ph::SLIDERS_HORIZONTAL, tip, on, BTN);
+            right -= BTN;
+            let mut picked = more.clicked();
+            let menu = egui::Popup::menu(&more)
+                .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                .show(|ui| {
+                    ui.set_width(220.0);
+                    ui.spacing_mut().item_spacing.y = 1.0;
+                    for (on, label) in [
+                        (&mut f.query.case, tr("Match case")),
+                        (&mut f.query.word, tr("Whole word")),
+                        (&mut f.query.regex, tr("Regular expression")),
+                    ] {
+                        let icon = if *on { ph::CHECK } else { " " };
+                        if w::menu_item(ui, t, Some(icon), label, "", *on).clicked() {
+                            *on = !*on;
+                            changed = true;
+                        }
+                    }
+                });
+            f.options = menu.is_some();
+            picked |= changed;
+            if picked {
+                // Typing stays in the field, not symbol search.
+                f.focus = Some((Field::Find, false));
+            }
+            // Where it is: "3 of 12".
+            let count = match current {
+                _ if f.query.text.is_empty() || f.bad => String::new(),
+                _ if total == 0 => tr("No matches").to_string(),
+                Some(k) => trf!("{n} of {total}", n = k + 1),
+                None => trf!("{n} of {total}", n = "–"),
+            };
+            let count = painter.text(
+                pos2(right - 6.0, top + ROW / 2.0),
+                Align2::RIGHT_CENTER,
+                count,
+                theme::regular(12.0),
+                t.text3,
+            );
+            let field = Rect::from_min_max(pos2(x, top), pos2(count.left() - 8.0, top + ROW));
+            changed |= input(
+                &mut at(field, "find"),
+                &mut f.query.text,
+                Field::Find,
+                tr("Find"),
+                f.bad,
+            )
+            .changed();
+
+            let (mut one, mut all) = (false, false);
+            if replacing {
+                let y = top + ROW;
+                painter.hline(r.left() + 1.0..=r.right() - 1.0, y, Stroke::new(1.0, t.border));
+                glyph(y, ph::REPEAT);
+                let mut right = r.right() - PAD;
+                for (label, tip, hit) in [(tr("Replace all"), "", &mut all), (tr("Replace"), "Enter", &mut one)] {
+                    let font = theme::medium(12.5);
+                    let wide = w::widest(&at(r, "measure"), font.clone(), [label]) + 18.0;
+                    let b = Rect::from_min_max(pos2(right - wide, y + PAD), pos2(right, y + ROW - PAD));
+                    let mut child = at(b, label);
+                    if total == 0 {
+                        child.disable();
+                    }
+                    let (b, resp) = child.allocate_exact_size(b.size(), Sense::click());
+                    let hover = motion::hover(&resp);
+                    let p = child.painter();
+                    p.rect_filled(b, CornerRadius::same(7), motion::with_alpha(t.hover_wash(), hover));
+                    let c = motion::lerp_color(t.text2, t.text, hover);
+                    p.text(b.center(), Align2::CENTER_CENTER, label, font, c);
+                    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+                    *hit = if tip.is_empty() { resp } else { resp.on_hover_text(tip) }.clicked();
+                    right -= wide + 2.0;
+                }
+                let field = Rect::from_min_max(pos2(x, y), pos2(right - 6.0, y + ROW));
+                input(
+                    &mut at(field, "with"),
+                    &mut f.with,
+                    Field::Replace,
+                    tr("Replace with"),
+                    false,
+                );
+            }
+            if changed {
+                self.find_typed(&ctx, id);
+            }
+            if let Some(back) = step {
+                self.find_step(&ctx, id, back);
+                self.editor.find.focus = Some((Field::Find, false));
+            }
+            if one {
+                self.replace_one(&ctx, id);
+                self.editor.find.focus = Some((Field::Replace, false));
+            } else if all {
+                self.replace_all(&ctx, id);
+            }
+            if close {
+                self.close_find(&ctx, id);
+            }
+        }
+
+        if let Some((field, all)) = self.editor.find.focus.take() {
+            ctx.memory_mut(|m| m.request_focus(field.id()));
+            if all {
+                let f = &self.editor.find;
+                let text = match field {
+                    Field::Find => &f.query.text,
+                    Field::Replace => &f.with,
+                    Field::Line => &f.line,
+                };
+                let mut state = egui::TextEdit::load_state(&ctx, field.id()).unwrap_or_default();
+                state.cursor.set_char_range(Some(CCursorRange::two(
+                    CCursor::new(0),
+                    CCursor::new(text.chars().count()),
+                )));
+                state.store(&ctx, field.id());
+            }
+            ctx.request_repaint();
+        }
+        let on = self.find_field(&ctx);
+        self.editor.find.near = on.is_some() || ctx.memory(|m| m.has_focus(id));
+    }
+
+    /// The `find` stills: the bar open on the sample script.
+    pub(crate) fn still_find(&mut self, what: &str) {
+        let Some(id) = self.editor.doc().map(|d| Id::new(("code", &d.key))) else {
+            return;
+        };
+        if what.starts_with("find:line") {
+            return self.open_go_to_line();
+        }
+        let ctx = self.egui_ctx.clone();
+        self.editor.find.query.text = "fast".into();
+        self.open_find(&ctx, id, what.starts_with("find:replace"));
+        self.find_typed(&ctx, id);
+    }
+
+    /// Marks on the minimap where the matches are.
+    pub(super) fn find_marks(&self, ui: &Ui, t: &Theme, r: Rect, line_h: f32) {
+        let p = ui.painter().with_clip_rect(r);
+        let mut last = None;
+        for h in &self.editor.find.hits {
+            // One mark per pixel is plenty.
+            let y = (r.top() + 4.0 + h.from.0 as f32 * line_h).round();
+            if last != Some(y) {
+                let mark = Rect::from_min_size(pos2(r.right() - 5.0, y), vec2(4.0, 2.0));
+                p.rect_filled(mark, 0.0, t.accent.gamma_multiply(0.8));
+                last = Some(y);
+            }
+        }
+    }
+
+    /// "Ln 3, Col 5" in the status bar opens Go to line.
+    pub(super) fn caret_button(&mut self, ui: &Ui, t: &Theme, text: &str, r: Rect) {
+        let resp = ui
+            .interact(r, Id::new("editor-caret"), Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text(trf!("Go to line ({})", "Ctrl G"));
+        let c = if resp.hovered() { t.text } else { code_colors(t).dim };
+        ui.painter()
+            .text(r.left_center(), Align2::LEFT_CENTER, text, theme::regular(11.5), c);
+        if resp.clicked() && self.editor.doc().is_some() {
+            self.open_go_to_line();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

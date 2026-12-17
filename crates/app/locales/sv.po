@@ -1524,6 +1524,9 @@ msgstr "Stäng ({0})"
 msgid "Close others"
 msgstr "Stäng andra"
 
+msgid "Close the file"
+msgstr "Stäng filen"
+
 msgid "Close the market overview"
 msgstr "Stäng marknadsöversikten"
 
@@ -1609,6 +1612,9 @@ msgstr "Kolumner"
 
 msgid "Coming of Age Day"
 msgstr "Myndighetsdagen"
+
+msgid "Comment lines"
+msgstr "Kommentera rader"
 
 msgid "Commission"
 msgstr "Courtage"
@@ -2419,6 +2425,9 @@ msgstr "Redigera {0}"
 msgid "Edited {0}"
 msgstr "Redigerade {0}"
 
+msgid "Editor"
+msgstr "Redigerare"
+
 msgid "Efficiency"
 msgstr "Effektivitet"
 
@@ -2733,6 +2742,9 @@ msgstr "Fyller order på tidigare staplar längs de mindre staplarna inuti dem, 
 msgid "Filters in symbol search"
 msgstr "Filter i symbolsökningen"
 
+msgid "Find"
+msgstr "Sök"
+
 #, message
 msgid "Find files: {0}"
 msgstr "Hitta filer: {0}"
@@ -2907,6 +2919,12 @@ msgstr "Ge en trendlinje, en linje eller en rektangel text med T:et i dess fält
 
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr "Gmail, Outlook och de flesta leverantörer kräver ett applösenord: skapa ett i kontots säkerhetsinställningar."
+
+msgid "Go to line"
+msgstr "Gå till rad"
+
+msgid "Go to line ({0})"
+msgstr "Gå till rad ({0})"
 
 msgid "Good Friday"
 msgstr "Långfredagen"
@@ -4036,6 +4054,9 @@ msgstr "Martin Luther King-dagen"
 msgid "Mass Index"
 msgstr "Mass Index"
 
+msgid "Match case"
+msgstr "Matcha skiftläge"
+
 msgid "Max"
 msgstr "Max"
 
@@ -4488,6 +4509,12 @@ msgstr "Nästa rapport {0}\nPrognos {1}"
 
 msgid "Next layout"
 msgstr "Nästa layout"
+
+msgid "Next match"
+msgstr "Nästa träff"
+
+msgid "Next match ({0})"
+msgstr "Nästa träff ({0})"
 
 #, message
 msgid "Next rebalance {0} (1 April and 1 October)."
@@ -5411,6 +5438,12 @@ msgstr "Föregående stapel"
 msgid "Previous layout"
 msgstr "Föregående layout"
 
+msgid "Previous match"
+msgstr "Föregående träff"
+
+msgid "Previous match ({0})"
+msgstr "Föregående träff ({0})"
+
 msgid "Previous workspace"
 msgstr "Föregående arbetsyta"
 
@@ -5745,6 +5778,9 @@ msgstr "Regressionstrend, Huvud och axlar, ABCD, Elliottvåg, Fib-tidszon, Platt
 msgid "Regular"
 msgstr "Normal"
 
+msgid "Regular expression"
+msgstr "Reguljärt uttryck"
+
 msgid "Rel volume"
 msgstr "Rel. volym"
 
@@ -5859,8 +5895,17 @@ msgstr "Upprepa"
 msgid "Replace"
 msgstr "Ersätt"
 
+msgid "Replace ({0})"
+msgstr "Ersätt ({0})"
+
+msgid "Replace all"
+msgstr "Ersätt alla"
+
 msgid "Replace and restart"
 msgstr "Ersätt och starta om"
+
+msgid "Replace with"
+msgstr "Ersätt med"
 
 msgid "Replay"
 msgstr "Repris"
@@ -6051,6 +6096,9 @@ msgstr "Kör Strategilabbet"
 
 msgid "Run the screener"
 msgstr "Kör aktiefiltret"
+
+msgid "Run the script"
+msgstr "Kör skriptet"
 
 msgid "Run this in a terminal"
 msgstr "Kör det här i en terminal"
@@ -6287,6 +6335,9 @@ msgstr "Sök efter {0}"
 
 msgid "Search lists"
 msgstr "Sök listor"
+
+msgid "Search options"
+msgstr "Sökalternativ"
 
 msgid "Search shows prices"
 msgstr "Sökningen visar priser"
@@ -6541,6 +6592,9 @@ msgstr "Visa på intervall"
 
 msgid "Show or hide"
 msgstr "Visa eller dölj"
+
+msgid "Show or hide the files"
+msgstr "Visa eller dölj filerna"
 
 msgid "Show prices"
 msgstr "Visa priser"
@@ -6931,6 +6985,9 @@ msgstr "Strategiinställningar: kapital, orderstorlek, courtage, glidning och ma
 
 msgid "Style"
 msgstr "Stil"
+
+msgid "Suggestions"
+msgstr "Förslag"
 
 msgid "Summer Bank Holiday"
 msgstr "Brittisk sommarhelgdag"
@@ -8085,6 +8142,9 @@ msgstr "När du sparar en ritmall, kryssa i Behåll text så kommer texten tillb
 msgid "Whit Monday"
 msgstr "Annandag pingst"
 
+msgid "Whole word"
+msgstr "Helt ord"
+
 msgid "Why an alert didn't arrive"
 msgstr "Varför ett larm inte kom fram"
 
@@ -8758,6 +8818,9 @@ msgstr "{n} minuter"
 
 msgid "{n} months"
 msgstr "{n} månader"
+
+msgid "{n} of {total}"
+msgstr "{n} av {total}"
 
 msgid "{n} seconds"
 msgstr "{n} sekunder"

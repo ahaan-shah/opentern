@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added
+- **Find and Replace in the Script Editor** (issue #134): Ctrl F finds and Ctrl H replaces, with match case, whole word and regular expressions (`$1` puts back a group). Matches are lit in the code and marked on the minimap; Enter and Shift Enter, or F3 and Shift F3, step through them. Replace all is one undo.
+- **Go to line:** Ctrl G, or click "Ln, Col" in the editor's status bar. `120:5` goes to a column too. It stays open for the next line until you press Esc.
+- **The Script Editor's keys** are listed in Settings → Keyboard shortcuts.
+- **Ctrl K comments lines** and uncomments them again, as Ctrl / does.
+
+### Changed
+- Commenting the line the cursor is in keeps the cursor in its place instead of selecting the line.
+
 ### Fixed
 - **Emoji** that drew as empty boxes (🤣 🙂 🤔 🥳 🟢 and hundreds more) now show in full colour wherever text does: chart text, scripts' tables and labels, the Script Editor, agent chats, and the names of watchlists, layouts and workspaces. Every emoji is there, with flags, skin tones and families as one picture.
 - **Styled letters in scripts' tables and labels** (𝐁𝐨𝐥𝐝, 𝘐𝘵𝘢𝘭𝘪𝘤, 𝒮𝒸𝓇𝒾𝓅𝓉) drew as empty boxes. They now draw on every computer.

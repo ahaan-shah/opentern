@@ -707,7 +707,7 @@ What's new reopens it. Still: `whatsnew`.
   changes, kept as JSON under `shortcuts` in settings, read once at launch.
 - `App::shortcuts` asks the keymap first (`run_shortcut`), then the fixed keys: typing
   to search, numbers, "/", arrows, Delete, Esc, Ctrl Shift Z (redo's second key). The
-  editor's and the agent panel's keys aren't in it.
+  editor's and the agent panel's keys aren't in it: the sheet lists them as fixed rows.
 - Every label of a shortcut comes from the keymap (`Keymap::label`, `tip`): tool
   flyouts, the favourites bar, undo/redo, scale buttons, hide drawings, overview.
 - The sheet (`settings.rs`): a pencil (or a click on the keys) records

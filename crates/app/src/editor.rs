@@ -2,7 +2,7 @@
 //! workspace's scripts, plus the read-only Pine source of built-ins), open
 //! files as tabs, a code view with line numbers, the current line and error
 //! lines marked, Run (Ctrl+Enter: save and put on the chart, or update it),
-//! auto-indent, Ctrl+/ comments, a console whose "Line N" errors jump to the
+//! auto-indent, Ctrl+/ or Ctrl+K comments, Find and Replace (`find.rs`), a console whose "Line N" errors jump to the
 //! line, and a status bar. Files can also be edited in your own editor: the
 //! chart reloads when they change.
 
@@ -15,6 +15,8 @@ use crate::theme::{self, Theme};
 use egui::text::{CCursor, CCursorRange, LayoutJob, TextFormat};
 use egui::{Align2, Color32, CornerRadius, FontId, Id, Key, Modifiers, Rect, Sense, Stroke, Ui, pos2, vec2};
 use std::time::SystemTime;
+
+pub(crate) mod find;
 
 /// An open file (a tab).
 pub struct Doc {
@@ -100,6 +102,8 @@ pub struct Editor {
     pub(crate) complete: Option<(String, crate::complete::Popup)>,
     /// The Pine debugger (the Debug tab).
     pub(crate) debug: crate::debugger::Debugger,
+    /// Find, Replace and Go to line.
+    pub(crate) find: find::Find,
 }
 
 impl Default for Editor {
@@ -132,6 +136,7 @@ impl Default for Editor {
             seen_active: None,
             complete: None,
             debug: Default::default(),
+            find: Default::default(),
         }
     }
 }
@@ -2148,6 +2153,7 @@ impl App {
             self.editor.complete = None;
             ui.memory_mut(|m| m.request_focus(id));
         }
+        self.find_keys(ui, id);
         let focused = ui.memory(|m| m.has_focus(id));
         if self.editor.complete.as_ref().is_some_and(|(k, _)| *k != key) || !focused || readonly {
             self.editor.complete = None;
@@ -2162,13 +2168,27 @@ impl App {
                     i.consume_key(Modifiers::SHIFT, Key::Tab),
                     i.consume_key(Modifiers::NONE, Key::Tab),
                     i.consume_key(Modifiers::NONE, Key::Enter),
-                    i.consume_key(Modifiers::COMMAND, Key::Slash),
+                    // Ctrl+K too: "/" needs Shift on many keyboards. The
+                    // text field's own Ctrl+K and Ctrl+U delete to the
+                    // line's end and start; neither should here.
+                    i.consume_key(Modifiers::COMMAND, Key::Slash)
+                        | (!i.modifiers.alt && i.consume_key(Modifiers::COMMAND, Key::K)),
                 )
             });
-            if untab || tab || enter || comment {
-                self.edit_keys(ui, id, untab, tab, enter, comment);
+            ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::U));
+            if comment {
+                self.comment_lines(ui, id);
+            } else if untab || tab || enter {
+                self.edit_keys(ui, id, untab, tab, enter);
             }
         }
+        self.find_refresh();
+        let current_hit = self.find_current(ui.ctx(), id);
+        let reveal = self.editor.find.reveal.take();
+        let gone_to = self.line_gone_to(id);
+        let hits = &self.editor.find.hits;
+        // What the bar covers.
+        let covered = self.find_covers();
         let doc = &mut self.editor.docs[a];
         if let Some(line) = doc.jump.take() {
             let ci: usize = doc.text.split('\n').take(line).map(|l| l.chars().count() + 1).sum();
@@ -2278,9 +2298,27 @@ impl App {
                         continue;
                     }
                     let band = Rect::from_x_y_ranges(full_x, y..=y + row_h);
-                    let cur = cursor_line == Some(line);
-                    if cur && focused {
+                    let cur = cursor_line.or(gone_to) == Some(line);
+                    if cur && (focused || gone_to.is_some()) {
                         under.push(egui::Shape::rect_filled(band, 0.0, c.current));
+                    }
+                    // What Find found, the one it's on stronger.
+                    let first = hits.partition_point(|h| h.to.0 < line);
+                    for (k, h) in hits.iter().enumerate().skip(first) {
+                        if h.from.0 > line {
+                            break;
+                        }
+                        let x = |col: usize| origin.x + row.pos.x + row.x_offset(col.into());
+                        let x0 = if h.from.0 == line { x(h.from.1) } else { x(0) };
+                        let x1 = if h.to.0 == line { x(h.to.1) } else { x(usize::MAX) };
+                        let wash = t
+                            .accent
+                            .gamma_multiply(if current_hit == Some(k) { 0.45 } else { 0.18 });
+                        under.push(egui::Shape::rect_filled(
+                            Rect::from_x_y_ranges(x0..=x1, y..=y + row_h),
+                            2.0,
+                            wash,
+                        ));
                     }
                     let is_err = err_line == Some(line + 1);
                     if is_err {
@@ -2368,6 +2406,24 @@ impl App {
                     );
                     ui.scroll_to_rect(near, None);
                 }
+                if let Some((a, b)) = reveal {
+                    let at = |ci: usize| g.pos_from_cursor(CCursor::new(ci)).translate(origin.to_vec2());
+                    let spot = at(a).union(at(b));
+                    let seen = Rect::from_min_max(pos2(view.left() + gutter_w, view.top() + covered), view.max);
+                    if !seen.contains_rect(spot) {
+                        // Near the middle when it's off the top or bottom.
+                        let air = if seen.y_range().contains(spot.top()) && seen.y_range().contains(spot.bottom()) {
+                            0.0
+                        } else {
+                            view.height() * 0.35
+                        };
+                        let near = Rect::from_min_max(
+                            pos2(spot.left() - gutter_w - 24.0, spot.top() - air),
+                            pos2(spot.right() + 40.0, spot.bottom() + air),
+                        );
+                        ui.scroll_to_rect(near, None);
+                    }
+                }
                 if let Some(line) = ui.data_mut(|d| d.remove_temp::<usize>(id.with("scroll-to")))
                     && let Some(row) = g.rows.get(line)
                 {
@@ -2401,6 +2457,11 @@ impl App {
             let view_h = out.inner_rect.height();
             self.minimap(ui, t, mini, row_h, offset, view_h);
         }
+        // The code may have changed since they were found.
+        if self.find_refresh() {
+            ui.ctx().request_repaint();
+        }
+        self.find_bar(ui, t, text_rect, id);
     }
 
     /// The minimap: every line as thin coloured bars, the visible part
@@ -2454,6 +2515,7 @@ impl App {
             }
         }
         p.extend(shapes);
+        self.find_marks(ui, t, r, lh);
         // The visible part.
         let first = offset / row_h.max(1.0);
         let shown = view_h / row_h.max(1.0);
@@ -2734,8 +2796,14 @@ impl App {
         let room = r.right() - 12.0 - x;
         let caret = right.split("      ").next().unwrap_or("").to_string();
         let wide = |s: &str| p.layout_no_wrap(s.to_string(), font.clone(), c.dim).size().x;
-        if let Some(text) = [right, caret].into_iter().find(|s| wide(s) <= room) {
-            p.text(pos2(r.right() - 12.0, y), Align2::RIGHT_CENTER, text, font, c.dim);
+        let caret_w = wide(&caret);
+        if let Some(text) = [right.clone(), caret.clone()].into_iter().find(|s| wide(s) <= room) {
+            let left = r.right() - 12.0 - wide(&text);
+            // The caret's part is a button, the rest only text.
+            let rest = text[caret.len()..].trim_start().to_string();
+            p.text(pos2(r.right() - 12.0, y), Align2::RIGHT_CENTER, rest, font, c.dim);
+            let at = Rect::from_min_max(pos2(left, r.top() + 1.0), pos2(left + caret_w, r.bottom()));
+            self.caret_button(ui, t, &caret, at);
         }
     }
 
@@ -2885,7 +2953,7 @@ impl App {
         }
     }
 
-    fn edit_keys(&mut self, ui: &Ui, id: Id, untab: bool, tab: bool, enter: bool, comment: bool) {
+    fn edit_keys(&mut self, ui: &Ui, id: Id, untab: bool, tab: bool, enter: bool) {
         let a = self.editor.active;
         let doc = &mut self.editor.docs[a];
         let lang = doc.lang;
@@ -2935,33 +3003,6 @@ impl App {
                     })
                     .collect()
             })
-        } else if comment {
-            let pre = comment_prefix(lang);
-            edit_lines(&mut doc.text, s, e, |ls| {
-                let all = ls
-                    .iter()
-                    .filter(|l| !l.trim().is_empty())
-                    .all(|l| l.trim_start().starts_with(pre));
-                let indent = ls
-                    .iter()
-                    .filter(|l| !l.trim().is_empty())
-                    .map(|l| l.len() - l.trim_start().len())
-                    .min()
-                    .unwrap_or(0);
-                ls.iter()
-                    .map(|l| {
-                        if l.trim().is_empty() {
-                            l.to_string()
-                        } else if all {
-                            let k = l.len() - l.trim_start().len();
-                            let rest = &l[k + pre.len()..];
-                            format!("{}{}", &l[..k], rest.strip_prefix(' ').unwrap_or(rest))
-                        } else {
-                            format!("{}{pre} {}", &l[..indent], &l[indent..])
-                        }
-                    })
-                    .collect()
-            })
         } else {
             return;
         };
@@ -2969,6 +3010,51 @@ impl App {
             CCursorRange::one(CCursor::new(new.0))
         } else {
             CCursorRange::two(CCursor::new(new.0), CCursor::new(new.1))
+        };
+        state.cursor.set_char_range(Some(range));
+        state.store(ui.ctx(), id);
+    }
+
+    /// Comments or uncomments the lines selected. They stay selected; a
+    /// cursor alone stays where it was in its line.
+    fn comment_lines(&mut self, ui: &Ui, id: Id) {
+        let doc = &mut self.editor.docs[self.editor.active];
+        let pre = comment_prefix(doc.lang);
+        let mut state = egui::TextEdit::load_state(ui.ctx(), id).unwrap_or_default();
+        let n = doc.text.chars().count();
+        let (s, e) = state
+            .cursor
+            .char_range()
+            .map(|r| {
+                let (x, y) = (r.primary.index.0.min(n), r.secondary.index.0.min(n));
+                (x.min(y), x.max(y))
+            })
+            .unwrap_or((n, n));
+        let (a, b) = edit_lines(&mut doc.text, s, e, |ls| {
+            let full = || ls.iter().filter(|l| !l.trim().is_empty());
+            let remove = full().all(|l| l.trim_start().starts_with(pre));
+            let indent = full().map(|l| l.len() - l.trim_start().len()).min().unwrap_or(0);
+            ls.iter()
+                .map(|l| {
+                    if l.trim().is_empty() {
+                        l.to_string()
+                    } else if remove {
+                        let k = l.len() - l.trim_start().len();
+                        match l[k..].strip_prefix(pre) {
+                            Some(rest) => format!("{}{}", &l[..k], rest.strip_prefix(' ').unwrap_or(rest)),
+                            None => l.to_string(),
+                        }
+                    } else {
+                        format!("{}{pre} {}", &l[..indent], &l[indent..])
+                    }
+                })
+                .collect()
+        });
+        let range = if s == e {
+            let now = doc.text.chars().count();
+            CCursorRange::one(CCursor::new((s + now).saturating_sub(n).clamp(a, b)))
+        } else {
+            CCursorRange::two(CCursor::new(a), CCursor::new(b))
         };
         state.cursor.set_char_range(Some(range));
         state.store(ui.ctx(), id);

@@ -1524,6 +1524,9 @@ msgstr "閉じる ({0})"
 msgid "Close others"
 msgstr "他を閉じる"
 
+msgid "Close the file"
+msgstr "ファイルを閉じる"
+
 msgid "Close the market overview"
 msgstr "マーケット概要を閉じる"
 
@@ -1609,6 +1612,9 @@ msgstr "カラム"
 
 msgid "Coming of Age Day"
 msgstr "成人の日"
+
+msgid "Comment lines"
+msgstr "行をコメント化"
 
 msgid "Commission"
 msgstr "手数料"
@@ -2419,6 +2425,9 @@ msgstr "{0}を編集"
 msgid "Edited {0}"
 msgstr "{0}を編集しました"
 
+msgid "Editor"
+msgstr "エディター"
+
 msgid "Efficiency"
 msgstr "効率"
 
@@ -2733,6 +2742,9 @@ msgstr "過去のバーの注文を、その中の小さなバーに従って約
 msgid "Filters in symbol search"
 msgstr "銘柄検索のフィルター"
 
+msgid "Find"
+msgstr "検索"
+
 #, message
 msgid "Find files: {0}"
 msgstr "ファイルを検索: {0}"
@@ -2907,6 +2919,12 @@ msgstr "トレンドライン、ライン、四角形にバーのTからテキ�
 
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr "Gmail、Outlookなど多くのサービスではアプリパスワードが必要です。アカウントのセキュリティ設定で作成してください。"
+
+msgid "Go to line"
+msgstr "行へ移動"
+
+msgid "Go to line ({0})"
+msgstr "行へ移動 ({0})"
 
 msgid "Good Friday"
 msgstr "聖金曜日"
@@ -4036,6 +4054,9 @@ msgstr "キング牧師記念日"
 msgid "Mass Index"
 msgstr "マスインデックス"
 
+msgid "Match case"
+msgstr "大文字と小文字を区別"
+
 msgid "Max"
 msgstr "最大"
 
@@ -4488,6 +4509,12 @@ msgstr "次の決算 {0}\n予想 {1}"
 
 msgid "Next layout"
 msgstr "次のレイアウト"
+
+msgid "Next match"
+msgstr "次の一致"
+
+msgid "Next match ({0})"
+msgstr "次の一致 ({0})"
 
 #, message
 msgid "Next rebalance {0} (1 April and 1 October)."
@@ -5411,6 +5438,12 @@ msgstr "前の足"
 msgid "Previous layout"
 msgstr "前のレイアウト"
 
+msgid "Previous match"
+msgstr "前の一致"
+
+msgid "Previous match ({0})"
+msgstr "前の一致 ({0})"
+
 msgid "Previous workspace"
 msgstr "前のワークスペース"
 
@@ -5745,6 +5778,9 @@ msgstr "回帰トレンド、ヘッドアンドショルダー、ABCD、エリ�
 msgid "Regular"
 msgstr "標準"
 
+msgid "Regular expression"
+msgstr "正規表現"
+
 msgid "Rel volume"
 msgstr "相対出来高"
 
@@ -5859,8 +5895,17 @@ msgstr "リピート"
 msgid "Replace"
 msgstr "置き換え"
 
+msgid "Replace ({0})"
+msgstr "置き換え ({0})"
+
+msgid "Replace all"
+msgstr "すべて置き換え"
+
 msgid "Replace and restart"
 msgstr "置き換えて再起動"
+
+msgid "Replace with"
+msgstr "置き換え後"
 
 msgid "Replay"
 msgstr "リプレイ"
@@ -6051,6 +6096,9 @@ msgstr "ストラテジーラボを実行"
 
 msgid "Run the screener"
 msgstr "スクリーナーを実行"
+
+msgid "Run the script"
+msgstr "スクリプトを実行"
 
 msgid "Run this in a terminal"
 msgstr "ターミナルで実行してください"
@@ -6287,6 +6335,9 @@ msgstr "{0}を検索"
 
 msgid "Search lists"
 msgstr "リストを検索"
+
+msgid "Search options"
+msgstr "検索オプション"
 
 msgid "Search shows prices"
 msgstr "検索に価格を表示"
@@ -6541,6 +6592,9 @@ msgstr "表示する時間足"
 
 msgid "Show or hide"
 msgstr "表示/非表示"
+
+msgid "Show or hide the files"
+msgstr "ファイルの表示を切り替え"
 
 msgid "Show prices"
 msgstr "価格を表示"
@@ -6931,6 +6985,9 @@ msgstr "ストラテジー設定: 資金、注文サイズ、手数料、スリ�
 
 msgid "Style"
 msgstr "スタイル"
+
+msgid "Suggestions"
+msgstr "サジェスト"
 
 msgid "Summer Bank Holiday"
 msgstr "夏の銀行休業日"
@@ -8085,6 +8142,9 @@ msgstr "描画テンプレートを保存するときに「テキストを保持
 msgid "Whit Monday"
 msgstr "聖霊降臨祭の月曜日"
 
+msgid "Whole word"
+msgstr "単語単位"
+
 msgid "Why an alert didn't arrive"
 msgstr "アラートが届かなかった理由"
 
@@ -8758,6 +8818,9 @@ msgstr "{n}分"
 
 msgid "{n} months"
 msgstr "{n}か月"
+
+msgid "{n} of {total}"
+msgstr "{n} / {total}"
 
 msgid "{n} seconds"
 msgstr "{n}秒"

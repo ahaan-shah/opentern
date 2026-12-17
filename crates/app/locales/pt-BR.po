@@ -1524,6 +1524,9 @@ msgstr "Fechar ({0})"
 msgid "Close others"
 msgstr "Fechar os outros"
 
+msgid "Close the file"
+msgstr "Fechar o arquivo"
+
 msgid "Close the market overview"
 msgstr "Fechar a visão do mercado"
 
@@ -1609,6 +1612,9 @@ msgstr "Colunas"
 
 msgid "Coming of Age Day"
 msgstr "Dia da Maioridade"
+
+msgid "Comment lines"
+msgstr "Comentar linhas"
 
 msgid "Commission"
 msgstr "Comissão"
@@ -2419,6 +2425,9 @@ msgstr "Editar {0}"
 msgid "Edited {0}"
 msgstr "Editou {0}"
 
+msgid "Editor"
+msgstr "Editor"
+
 msgid "Efficiency"
 msgstr "Eficiência"
 
@@ -2733,6 +2742,9 @@ msgstr "Executa as ordens em barras passadas seguindo as barras menores dentro d
 msgid "Filters in symbol search"
 msgstr "Filtros na busca de símbolos"
 
+msgid "Find"
+msgstr "Localizar"
+
 #, message
 msgid "Find files: {0}"
 msgstr "Procurar arquivos: {0}"
@@ -2907,6 +2919,12 @@ msgstr "Adicione texto a uma linha de tendência, uma linha ou um retângulo com
 
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr "Gmail, Outlook e a maioria dos provedores exigem uma senha de app: crie uma nas configurações de segurança da sua conta."
+
+msgid "Go to line"
+msgstr "Ir para a linha"
+
+msgid "Go to line ({0})"
+msgstr "Ir para a linha ({0})"
 
 msgid "Good Friday"
 msgstr "Sexta-feira Santa"
@@ -4036,6 +4054,9 @@ msgstr "Dia de Martin Luther King Jr."
 msgid "Mass Index"
 msgstr "Mass Index"
 
+msgid "Match case"
+msgstr "Diferenciar maiúsculas de minúsculas"
+
 msgid "Max"
 msgstr "Máximo"
 
@@ -4488,6 +4509,12 @@ msgstr "Próximos resultados {0}\nEstimativa {1}"
 
 msgid "Next layout"
 msgstr "Próximo layout"
+
+msgid "Next match"
+msgstr "Próxima ocorrência"
+
+msgid "Next match ({0})"
+msgstr "Próxima ocorrência ({0})"
 
 #, message
 msgid "Next rebalance {0} (1 April and 1 October)."
@@ -5411,6 +5438,12 @@ msgstr "Barra anterior"
 msgid "Previous layout"
 msgstr "Layout anterior"
 
+msgid "Previous match"
+msgstr "Ocorrência anterior"
+
+msgid "Previous match ({0})"
+msgstr "Ocorrência anterior ({0})"
+
 msgid "Previous workspace"
 msgstr "Espaço anterior"
 
@@ -5745,6 +5778,9 @@ msgstr "Tendência de regressão, Ombro-cabeça-ombro, ABCD, Onda de Elliott, Zo
 msgid "Regular"
 msgstr "Normal"
 
+msgid "Regular expression"
+msgstr "Expressão regular"
+
 msgid "Rel volume"
 msgstr "Volume rel."
 
@@ -5859,8 +5895,17 @@ msgstr "Repetir"
 msgid "Replace"
 msgstr "Substituir"
 
+msgid "Replace ({0})"
+msgstr "Substituir ({0})"
+
+msgid "Replace all"
+msgstr "Substituir tudo"
+
 msgid "Replace and restart"
 msgstr "Substituir e reiniciar"
+
+msgid "Replace with"
+msgstr "Substituir por"
 
 msgid "Replay"
 msgstr "Replay"
@@ -6051,6 +6096,9 @@ msgstr "Usar o Laboratório de estratégias"
 
 msgid "Run the screener"
 msgstr "Rodar o rastreador"
+
+msgid "Run the script"
+msgstr "Executar o script"
 
 msgid "Run this in a terminal"
 msgstr "Execute isto em um terminal"
@@ -6287,6 +6335,9 @@ msgstr "Buscar {0}"
 
 msgid "Search lists"
 msgstr "Buscar listas"
+
+msgid "Search options"
+msgstr "Opções de busca"
 
 msgid "Search shows prices"
 msgstr "A busca mostra preços"
@@ -6541,6 +6592,9 @@ msgstr "Mostrar nos intervalos"
 
 msgid "Show or hide"
 msgstr "Mostrar ou ocultar"
+
+msgid "Show or hide the files"
+msgstr "Mostrar ou ocultar os arquivos"
 
 msgid "Show prices"
 msgstr "Mostrar preços"
@@ -6931,6 +6985,9 @@ msgstr "Configurações da estratégia: capital, tamanho da ordem, comissão, sl
 
 msgid "Style"
 msgstr "Estilo"
+
+msgid "Suggestions"
+msgstr "Sugestões"
 
 msgid "Summer Bank Holiday"
 msgstr "Feriado bancário de verão"
@@ -8085,6 +8142,9 @@ msgstr "Ao salvar um modelo de desenho, marque Manter texto e, ao aplicá-lo, o 
 msgid "Whit Monday"
 msgstr "Segunda-feira de Pentecostes"
 
+msgid "Whole word"
+msgstr "Palavra inteira"
+
 msgid "Why an alert didn't arrive"
 msgstr "Por que um alerta não chegou"
 
@@ -8758,6 +8818,9 @@ msgstr "{n} minutos"
 
 msgid "{n} months"
 msgstr "{n} meses"
+
+msgid "{n} of {total}"
+msgstr "{n} de {total}"
 
 msgid "{n} seconds"
 msgstr "{n} segundos"

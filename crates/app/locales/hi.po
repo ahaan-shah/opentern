@@ -1524,6 +1524,9 @@ msgstr "बंद करें ({0})"
 msgid "Close others"
 msgstr "बाकी बंद करें"
 
+msgid "Close the file"
+msgstr "फ़ाइल बंद करें"
+
 msgid "Close the market overview"
 msgstr "बाज़ार अवलोकन बंद करें"
 
@@ -1609,6 +1612,9 @@ msgstr "कॉलम"
 
 msgid "Coming of Age Day"
 msgstr "वयस्कता दिवस"
+
+msgid "Comment lines"
+msgstr "लाइनों पर टिप्पणी लगाएँ"
 
 msgid "Commission"
 msgstr "कमीशन"
@@ -2419,6 +2425,9 @@ msgstr "{0} संपादित करें"
 msgid "Edited {0}"
 msgstr "{0} संपादित किया"
 
+msgid "Editor"
+msgstr "एडिटर"
+
 msgid "Efficiency"
 msgstr "दक्षता"
 
@@ -2733,6 +2742,9 @@ msgstr "पिछली बार पर ऑर्डर उनके अंद�
 msgid "Filters in symbol search"
 msgstr "सिंबल खोज में फ़िल्टर"
 
+msgid "Find"
+msgstr "खोजें"
+
 #, message
 msgid "Find files: {0}"
 msgstr "फ़ाइलें खोजें: {0}"
@@ -2907,6 +2919,12 @@ msgstr "ट्रेंड लाइन, लाइन या रेक्टे�
 
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr "Gmail, Outlook और अधिकतर सेवाओं में ऐप पासवर्ड चाहिए: अपने खाते की सुरक्षा सेटिंग्स में बनाएँ।"
+
+msgid "Go to line"
+msgstr "लाइन पर जाएँ"
+
+msgid "Go to line ({0})"
+msgstr "लाइन पर जाएँ ({0})"
 
 msgid "Good Friday"
 msgstr "गुड फ़्राइडे"
@@ -4036,6 +4054,9 @@ msgstr "मार्टिन लूथर किंग जूनियर द�
 msgid "Mass Index"
 msgstr "मास इंडेक्स"
 
+msgid "Match case"
+msgstr "अक्षरों का केस मिलाएँ"
+
 msgid "Max"
 msgstr "अधिकतम"
 
@@ -4488,6 +4509,12 @@ msgstr "अगले नतीजे {0}\nअनुमान {1}"
 
 msgid "Next layout"
 msgstr "अगला लेआउट"
+
+msgid "Next match"
+msgstr "अगला मिलान"
+
+msgid "Next match ({0})"
+msgstr "अगला मिलान ({0})"
 
 #, message
 msgid "Next rebalance {0} (1 April and 1 October)."
@@ -5411,6 +5438,12 @@ msgstr "पिछला बार"
 msgid "Previous layout"
 msgstr "पिछला लेआउट"
 
+msgid "Previous match"
+msgstr "पिछला मिलान"
+
+msgid "Previous match ({0})"
+msgstr "पिछला मिलान ({0})"
+
 msgid "Previous workspace"
 msgstr "पिछला वर्कस्पेस"
 
@@ -5745,6 +5778,9 @@ msgstr "रिग्रेशन ट्रेंड, हेड एंड शो�
 msgid "Regular"
 msgstr "सामान्य"
 
+msgid "Regular expression"
+msgstr "रेगुलर एक्सप्रेशन"
+
 msgid "Rel volume"
 msgstr "सापेक्ष वॉल्यूम"
 
@@ -5859,8 +5895,17 @@ msgstr "दोहराएँ"
 msgid "Replace"
 msgstr "बदलें"
 
+msgid "Replace ({0})"
+msgstr "बदलें ({0})"
+
+msgid "Replace all"
+msgstr "सभी बदलें"
+
 msgid "Replace and restart"
 msgstr "बदलकर फिर शुरू करें"
+
+msgid "Replace with"
+msgstr "इससे बदलें"
 
 msgid "Replay"
 msgstr "रीप्ले"
@@ -6051,6 +6096,9 @@ msgstr "स्ट्रैटेजी लैब चलाएँ"
 
 msgid "Run the screener"
 msgstr "स्क्रीनर चलाएँ"
+
+msgid "Run the script"
+msgstr "स्क्रिप्ट चलाएँ"
 
 msgid "Run this in a terminal"
 msgstr "इसे टर्मिनल में चलाएँ"
@@ -6287,6 +6335,9 @@ msgstr "{0} खोजें"
 
 msgid "Search lists"
 msgstr "सूचियाँ खोजें"
+
+msgid "Search options"
+msgstr "खोज के विकल्प"
 
 msgid "Search shows prices"
 msgstr "खोज में भाव दिखते हैं"
@@ -6541,6 +6592,9 @@ msgstr "इन अंतरालों पर दिखाएँ"
 
 msgid "Show or hide"
 msgstr "दिखाएँ या छिपाएँ"
+
+msgid "Show or hide the files"
+msgstr "फ़ाइलें दिखाएँ या छिपाएँ"
 
 msgid "Show prices"
 msgstr "भाव दिखाएँ"
@@ -6931,6 +6985,9 @@ msgstr "स्ट्रैटेजी सेटिंग्स: पूँजी
 
 msgid "Style"
 msgstr "शैली"
+
+msgid "Suggestions"
+msgstr "सुझाव"
 
 msgid "Summer Bank Holiday"
 msgstr "ग्रीष्म बैंक अवकाश"
@@ -8085,6 +8142,9 @@ msgstr "ड्रॉइंग टेम्पलेट सहेजते सम
 msgid "Whit Monday"
 msgstr "व्हिट सोमवार"
 
+msgid "Whole word"
+msgstr "पूरा शब्द"
+
 msgid "Why an alert didn't arrive"
 msgstr "अलर्ट क्यों नहीं पहुँचा"
 
@@ -8758,6 +8818,9 @@ msgstr "{n} मिनट"
 
 msgid "{n} months"
 msgstr "{n} महीने"
+
+msgid "{n} of {total}"
+msgstr "{total} में से {n}"
 
 msgid "{n} seconds"
 msgstr "{n} सेकंड"

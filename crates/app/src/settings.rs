@@ -1273,6 +1273,26 @@ impl App {
             ),
             fixed(nt!("Answer a prompt"), "1 2 3"),
         ];
+        let editor = [
+            fixed(nt!("Run the script"), shortcut!("Enter")),
+            fixed(nt!("Save"), shortcut!("S")),
+            fixed(nt!("Find"), shortcut!("F")),
+            fixed(
+                nt!("Replace"),
+                if cfg!(target_os = "macos") {
+                    "Cmd Alt F"
+                } else {
+                    "Ctrl H"
+                },
+            ),
+            fixed(nt!("Next match"), "F3"),
+            fixed(nt!("Previous match"), "Shift F3"),
+            fixed(nt!("Go to line"), "Ctrl G"),
+            fixed(nt!("Comment lines"), shortcut!("K")),
+            fixed(nt!("Suggestions"), "Ctrl Space"),
+            fixed(nt!("Show or hide the files"), shortcut!("B")),
+            fixed(nt!("Close the file"), shortcut!("W")),
+        ];
         let mut clicked = false;
         crate::dialogs::section(ui, t, tr("General"));
         ui.spacing_mut().item_spacing.y = 0.0;
@@ -1315,6 +1335,11 @@ impl App {
         }
         for tool in Tool::ALL.into_iter().filter(|t| *t != Tool::Cross) {
             clicked |= self.shortcut_edit_row(ui, t, Some(tool.icon()), Action::Tool(tool), recording);
+        }
+        ui.add_space(18.0);
+        crate::dialogs::section(ui, t, tr("Editor"));
+        for (what, keys) in editor {
+            shortcut_row(ui, t, None, tr(what), keys);
         }
         ui.add_space(18.0);
         crate::dialogs::section(ui, t, tr("Agent panel"));

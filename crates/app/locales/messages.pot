@@ -1524,6 +1524,9 @@ msgstr ""
 msgid "Close others"
 msgstr ""
 
+msgid "Close the file"
+msgstr ""
+
 msgid "Close the market overview"
 msgstr ""
 
@@ -1608,6 +1611,9 @@ msgid "Columns"
 msgstr ""
 
 msgid "Coming of Age Day"
+msgstr ""
+
+msgid "Comment lines"
 msgstr ""
 
 msgid "Commission"
@@ -2419,6 +2425,9 @@ msgstr ""
 msgid "Edited {0}"
 msgstr ""
 
+msgid "Editor"
+msgstr ""
+
 msgid "Efficiency"
 msgstr ""
 
@@ -2733,6 +2742,9 @@ msgstr ""
 msgid "Filters in symbol search"
 msgstr ""
 
+msgid "Find"
+msgstr ""
+
 #, message
 msgid "Find files: {0}"
 msgstr ""
@@ -2906,6 +2918,12 @@ msgid "Give a trend line, a line or a rectangle text from the T on its bar. Drag
 msgstr ""
 
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
+msgstr ""
+
+msgid "Go to line"
+msgstr ""
+
+msgid "Go to line ({0})"
 msgstr ""
 
 msgid "Good Friday"
@@ -4036,6 +4054,9 @@ msgstr ""
 msgid "Mass Index"
 msgstr ""
 
+msgid "Match case"
+msgstr ""
+
 msgid "Max"
 msgstr ""
 
@@ -4487,6 +4508,12 @@ msgid "Next earnings {0}\nEstimate {1}"
 msgstr ""
 
 msgid "Next layout"
+msgstr ""
+
+msgid "Next match"
+msgstr ""
+
+msgid "Next match ({0})"
 msgstr ""
 
 #, message
@@ -5411,6 +5438,12 @@ msgstr ""
 msgid "Previous layout"
 msgstr ""
 
+msgid "Previous match"
+msgstr ""
+
+msgid "Previous match ({0})"
+msgstr ""
+
 msgid "Previous workspace"
 msgstr ""
 
@@ -5745,6 +5778,9 @@ msgstr ""
 msgid "Regular"
 msgstr ""
 
+msgid "Regular expression"
+msgstr ""
+
 msgid "Rel volume"
 msgstr ""
 
@@ -5859,7 +5895,16 @@ msgstr ""
 msgid "Replace"
 msgstr ""
 
+msgid "Replace ({0})"
+msgstr ""
+
+msgid "Replace all"
+msgstr ""
+
 msgid "Replace and restart"
+msgstr ""
+
+msgid "Replace with"
 msgstr ""
 
 msgid "Replay"
@@ -6050,6 +6095,9 @@ msgid "Run the Strategy Lab"
 msgstr ""
 
 msgid "Run the screener"
+msgstr ""
+
+msgid "Run the script"
 msgstr ""
 
 msgid "Run this in a terminal"
@@ -6286,6 +6334,9 @@ msgid "Search for {0}"
 msgstr ""
 
 msgid "Search lists"
+msgstr ""
+
+msgid "Search options"
 msgstr ""
 
 msgid "Search shows prices"
@@ -6540,6 +6591,9 @@ msgid "Show on intervals"
 msgstr ""
 
 msgid "Show or hide"
+msgstr ""
+
+msgid "Show or hide the files"
 msgstr ""
 
 msgid "Show prices"
@@ -6930,6 +6984,9 @@ msgid "Strategy settings: capital, order size, commission, slippage and margin"
 msgstr ""
 
 msgid "Style"
+msgstr ""
+
+msgid "Suggestions"
 msgstr ""
 
 msgid "Summer Bank Holiday"
@@ -8085,6 +8142,9 @@ msgstr ""
 msgid "Whit Monday"
 msgstr ""
 
+msgid "Whole word"
+msgstr ""
+
 msgid "Why an alert didn't arrive"
 msgstr ""
 
@@ -8757,6 +8817,9 @@ msgid "{n} minutes"
 msgstr ""
 
 msgid "{n} months"
+msgstr ""
+
+msgid "{n} of {total}"
 msgstr ""
 
 msgid "{n} seconds"

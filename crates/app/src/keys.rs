@@ -5,7 +5,7 @@
 //! launch; frames only look them up.
 //!
 //! Keys that belong to typing or to a place stay as they are and aren't
-//! listed here: typing to search, a number for the interval, "/", the
+//! actions here: typing to search, a number for the interval, "/", the
 //! arrows, Delete, Esc, Shift-drag to measure, the editor's and the agent
 //! panel's keys.
 

@@ -1524,6 +1524,9 @@ msgstr "Cerrar ({0})"
 msgid "Close others"
 msgstr "Cerrar los demás"
 
+msgid "Close the file"
+msgstr "Cerrar el archivo"
+
 msgid "Close the market overview"
 msgstr "Cerrar el panorama del mercado"
 
@@ -1609,6 +1612,9 @@ msgstr "Columnas"
 
 msgid "Coming of Age Day"
 msgstr "Día de la Mayoría de Edad"
+
+msgid "Comment lines"
+msgstr "Comentar líneas"
 
 msgid "Commission"
 msgstr "Comisión"
@@ -2419,6 +2425,9 @@ msgstr "Editar {0}"
 msgid "Edited {0}"
 msgstr "Editó {0}"
 
+msgid "Editor"
+msgstr "Editor"
+
 msgid "Efficiency"
 msgstr "Eficiencia"
 
@@ -2733,6 +2742,9 @@ msgstr "Ejecuta las órdenes en barras pasadas siguiendo las barras más pequeñ
 msgid "Filters in symbol search"
 msgstr "Filtros en la búsqueda de símbolos"
 
+msgid "Find"
+msgstr "Buscar"
+
 #, message
 msgid "Find files: {0}"
 msgstr "Buscar archivos: {0}"
@@ -2907,6 +2919,12 @@ msgstr "Añade texto a una línea de tendencia, una línea o un rectángulo con 
 
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr "Gmail, Outlook y la mayoría de proveedores piden una contraseña de aplicación: créala en los ajustes de seguridad de tu cuenta."
+
+msgid "Go to line"
+msgstr "Ir a la línea"
+
+msgid "Go to line ({0})"
+msgstr "Ir a la línea ({0})"
 
 msgid "Good Friday"
 msgstr "Viernes Santo"
@@ -4036,6 +4054,9 @@ msgstr "Día de Martin Luther King Jr."
 msgid "Mass Index"
 msgstr "Mass Index"
 
+msgid "Match case"
+msgstr "Distinguir mayúsculas y minúsculas"
+
 msgid "Max"
 msgstr "Máximo"
 
@@ -4488,6 +4509,12 @@ msgstr "Próximos resultados {0}\nEstimación {1}"
 
 msgid "Next layout"
 msgstr "Diseño siguiente"
+
+msgid "Next match"
+msgstr "Coincidencia siguiente"
+
+msgid "Next match ({0})"
+msgstr "Coincidencia siguiente ({0})"
 
 #, message
 msgid "Next rebalance {0} (1 April and 1 October)."
@@ -5411,6 +5438,12 @@ msgstr "Barra anterior"
 msgid "Previous layout"
 msgstr "Diseño anterior"
 
+msgid "Previous match"
+msgstr "Coincidencia anterior"
+
+msgid "Previous match ({0})"
+msgstr "Coincidencia anterior ({0})"
+
 msgid "Previous workspace"
 msgstr "Espacio anterior"
 
@@ -5745,6 +5778,9 @@ msgstr "Tendencia de regresión, Hombro-cabeza-hombro, ABCD, Onda de Elliott, Zo
 msgid "Regular"
 msgstr "Normal"
 
+msgid "Regular expression"
+msgstr "Expresión regular"
+
 msgid "Rel volume"
 msgstr "Volumen rel."
 
@@ -5859,8 +5895,17 @@ msgstr "Repetir"
 msgid "Replace"
 msgstr "Reemplazar"
 
+msgid "Replace ({0})"
+msgstr "Reemplazar ({0})"
+
+msgid "Replace all"
+msgstr "Reemplazar todo"
+
 msgid "Replace and restart"
 msgstr "Reemplazar y reiniciar"
+
+msgid "Replace with"
+msgstr "Reemplazar con"
 
 msgid "Replay"
 msgstr "Repetición"
@@ -6051,6 +6096,9 @@ msgstr "Usar el Laboratorio de estrategias"
 
 msgid "Run the screener"
 msgstr "Ejecutar el filtro de valores"
+
+msgid "Run the script"
+msgstr "Ejecutar el script"
 
 msgid "Run this in a terminal"
 msgstr "Ejecuta esto en un terminal"
@@ -6287,6 +6335,9 @@ msgstr "Buscar {0}"
 
 msgid "Search lists"
 msgstr "Buscar listas"
+
+msgid "Search options"
+msgstr "Opciones de búsqueda"
 
 msgid "Search shows prices"
 msgstr "La búsqueda muestra precios"
@@ -6541,6 +6592,9 @@ msgstr "Mostrar en intervalos"
 
 msgid "Show or hide"
 msgstr "Mostrar u ocultar"
+
+msgid "Show or hide the files"
+msgstr "Mostrar u ocultar los archivos"
 
 msgid "Show prices"
 msgstr "Mostrar precios"
@@ -6931,6 +6985,9 @@ msgstr "Ajustes de la estrategia: capital, tamaño de orden, comisión, deslizam
 
 msgid "Style"
 msgstr "Estilo"
+
+msgid "Suggestions"
+msgstr "Sugerencias"
 
 msgid "Summer Bank Holiday"
 msgstr "Festivo bancario de verano"
@@ -8085,6 +8142,9 @@ msgstr "Al guardar una plantilla de dibujo, marca Conservar texto y al aplicarla
 msgid "Whit Monday"
 msgstr "Lunes de Pentecostés"
 
+msgid "Whole word"
+msgstr "Palabra completa"
+
 msgid "Why an alert didn't arrive"
 msgstr "Por qué no llegó una alerta"
 
@@ -8758,6 +8818,9 @@ msgstr "{n} minutos"
 
 msgid "{n} months"
 msgstr "{n} meses"
+
+msgid "{n} of {total}"
+msgstr "{n} de {total}"
 
 msgid "{n} seconds"
 msgstr "{n} segundos"

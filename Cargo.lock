@@ -3555,6 +3555,7 @@ dependencies = [
  "pollster 1.0.1",
  "raw-window-handle",
  "rayon",
+ "regex",
  "resvg",
  "rfd",
  "ron",

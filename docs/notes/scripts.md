@@ -426,6 +426,25 @@ the confirmation dialog. Reset points places all coordinates in declaration
 order and applies them together at the end. Esc discards a reset, and closing
 its prompt suspends it until Reset points is picked again.
 
+## Find, Replace and Go to line (Dec 2026, issue #134)
+`editor/find.rs`. The match Find is on is the code's selection. egui drops a
+field's selection when it loses the keyboard, so `Find::selected` keeps it while
+the bar has the focus. Keys go through `find_keys` before the code sees them:
+egui's text field has its own Ctrl+H (backspace), Ctrl+K and Ctrl+U (delete to the
+line's end or start). Ctrl+K toggles comments, as Ctrl+/ does: one key, not Pine
+Editor's Ctrl+K Ctrl+C sequence (the maintainer, 17 Dec 2026), and Ctrl+U does
+nothing. The bar is made as Bar Replay's
+controls are: one surface (no boxed fields inside it), up over the
+breadcrumbs' empty end so a single row only covers the first line's end. On macOS Replace is
+Cmd+Option+F (Cmd+H hides the window), Go to line Ctrl+G, and Cmd+G the next match.
+The `regex` crate can't hang on a bad pattern and has no lookarounds; `expand`
+reads replacements as VS Code does (`$1a` is group 1 and an "a"). Replacing adds
+an undo point first (`find_undo_point`), so typing just before isn't taken back
+with it. The keys are fixed; Settings → Keyboard
+shortcuts lists them under Editor. Go to line stays open after Enter, only Esc or ×
+closes it. Match case, Whole word and Regular expression are named in a menu: as
+`Aa`, `ab` and `.*` buttons nobody could tell what they were.
+
 ## Editor completions and the Pine debugger (Dec 2026)
 - **Completions** (`complete.rs`): a word of two letters (or a namespace and
   its dot; Ctrl+Space for one) opens a list under it: the file's own names
