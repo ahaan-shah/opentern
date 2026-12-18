@@ -218,11 +218,18 @@ pub fn specs() -> Value {
         ),
         tool(
             "indicator",
-            "One indicator or script on the active chart, by its title from get_chart. Actions: get (inputs with ids, values and kinds; plots), set {inputs: {id or title: value}}, show, hide.",
+            "Everything in one indicator's or script's settings dialog, on the active chart (by its title from get_chart). Actions: get (inputs, style, intervals, whether a default is saved); set {inputs: {id or title: value}}; style {plots?: [{plot (index or title), visible?, color? or colors?, width? 1-4, style? (line, line_with_breaks, step_line, histogram, columns, area, circles, cross, …)}], levels?: [{level, visible?, value?, color?, line_style? solid|dashed|dotted, width?}], fills?: [{fill, visible?, color? or colors?}], labels_on_scale?, precision? (\"default\" or 0-8)}; visibility {intervals: {seconds?, minutes?, hours?, days?, weeks?, months?: bool}}; defaults {do: reset|save|factory} (the dialog's Defaults menu); show; hide. Colours: #RRGGBB, #RRGGBBAA or a name.",
             json!({
-                "action": s("get, set, show or hide."),
+                "action": s("get, set, style, visibility, defaults, show or hide."),
                 "name": s("Its title or script file."),
                 "inputs": {"type": "object", "description": "For set: input id or title → new value."},
+                "plots": {"type": "array", "items": {"type": "object"}},
+                "levels": {"type": "array", "items": {"type": "object"}},
+                "fills": {"type": "array", "items": {"type": "object"}},
+                "labels_on_scale": t("boolean"),
+                "precision": {"description": "\"default\" or 0-8."},
+                "intervals": {"type": "object"},
+                "do": s("For defaults: reset, save or factory."),
             }),
             &["action", "name"]
         ),

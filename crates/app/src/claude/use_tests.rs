@@ -586,3 +586,145 @@ fn a_new_interval_or_symbol_can_be_taken_back() {
     assert_eq!((d.app.chart.symbol.id.clone(), d.app.chart.tf), (sym, tf));
     assert!(d.app.chart.studies.is_empty() || !d.app.chart.saved_studies().iter().any(|s| s.id == "rsi"));
 }
+
+/// Everything in an indicator's settings dialog: inputs of every kind,
+/// style, intervals, the Defaults menu; undo takes each change back.
+#[test]
+fn it_sets_everything_in_an_indicators_settings() {
+    let mut d = start("agent-indicator-settings");
+    ok(&mut d, "add_indicator", json!({"id": "rsi"}));
+    let rsi = |d: &Driver| {
+        d.app
+            .chart
+            .studies
+            .iter()
+            .find(|s| s.meta().id == "rsi")
+            .unwrap()
+            .look
+            .clone()
+    };
+    let got = data(&mut d, "indicator", json!({"action": "get", "name": "RSI"}));
+    assert_eq!(got["style"]["plots"][0]["title"], "RSI");
+    assert_eq!(got["intervals"]["hours"], true);
+    assert_eq!(got["saved_default"], false);
+    let levels = got["style"]["levels"].as_array().unwrap().len();
+    assert!(levels >= 2, "{got}");
+
+    // Inputs: a bad choice and a bad number are refused, a good one kept.
+    let e = fails(
+        &mut d,
+        "indicator",
+        json!({"action": "set", "name": "RSI", "inputs": {"Type": "Wobbly", "RSI Length": "lots", "source": "hl2"}}),
+    );
+    assert!(e.contains("Type") && e.contains("RSI Length"), "{e}");
+    let s = d.app.chart.studies.iter().find(|s| s.meta().id == "rsi").unwrap();
+    assert_eq!(
+        s.inst.inputs.values.get("source"),
+        Some(&opentern_series::study::Value::Text("hl2".into()))
+    );
+
+    // Style.
+    let was = rsi(&d);
+    ok(
+        &mut d,
+        "indicator",
+        json!({"action": "style", "name": "RSI",
+            "plots": [{"plot": "RSI", "color": "#FF0000", "width": 3, "style": "histogram"}, {"plot": 1, "visible": false}],
+            "levels": [{"level": 0, "value": 75, "line_style": "dashed", "color": "orange"}],
+            "labels_on_scale": false, "precision": 3}),
+    );
+    let look = rsi(&d);
+    assert_eq!(look.plots[0].colors[0], Rgba(0xFF00_00FF));
+    assert_eq!(look.plots[0].width, Some(3));
+    assert_eq!(look.plots[0].style, Some(opentern_series::study::PlotStyle::Histogram));
+    assert_eq!(look.plots[1].visible, Some(false));
+    assert_eq!(look.hlines[0].value, 75.0);
+    assert_eq!(look.hlines[0].style, opentern_series::study::LineStyle::Dashed);
+    assert!(!look.labels_on_scale);
+    assert_eq!(look.precision, Some(3));
+    let got = data(&mut d, "indicator", json!({"action": "get", "name": "RSI"}));
+    assert_eq!(got["style"]["plots"][0]["style"], "histogram");
+    assert_eq!(got["style"]["plots"][0]["colors"][0], "#FF0000");
+    // Nonsense is refused, and changes nothing.
+    let e = fails(
+        &mut d,
+        "indicator",
+        json!({"action": "style", "name": "RSI", "plots": [{"plot": "RSI", "color": "sparkly", "width": 9}]}),
+    );
+    assert!(e.contains("Nothing changed"), "{e}");
+    assert_eq!(rsi(&d), look);
+    ok(&mut d, "undo", json!({}));
+    assert_eq!(rsi(&d), was);
+
+    // Visibility.
+    ok(
+        &mut d,
+        "indicator",
+        json!({"action": "visibility", "name": "RSI", "intervals": {"hours": false, "minutes": false}}),
+    );
+    assert_eq!(rsi(&d).intervals, [true, false, false, true, true, true]);
+    fails(&mut d, "indicator", json!({"action": "visibility", "name": "RSI"}));
+    ok(&mut d, "undo", json!({}));
+    assert_eq!(rsi(&d).intervals, [true; 6]);
+
+    // Defaults: save, reset to it, factory.
+    ok(
+        &mut d,
+        "indicator",
+        json!({"action": "style", "name": "RSI", "plots": [{"plot": "RSI", "color": "green"}]}),
+    );
+    ok(
+        &mut d,
+        "indicator",
+        json!({"action": "defaults", "name": "RSI", "do": "save"}),
+    );
+    assert!(d.app.store.indicator_default("rsi").is_some());
+    ok(
+        &mut d,
+        "indicator",
+        json!({"action": "style", "name": "RSI", "plots": [{"plot": "RSI", "color": "red"}]}),
+    );
+    ok(
+        &mut d,
+        "indicator",
+        json!({"action": "defaults", "name": "RSI", "do": "reset"}),
+    );
+    assert_eq!(rsi(&d).plots[0].colors[0], Rgba(0x0899_81FF));
+    ok(
+        &mut d,
+        "indicator",
+        json!({"action": "defaults", "name": "RSI", "do": "factory"}),
+    );
+    assert!(d.app.store.indicator_default("rsi").is_none());
+    assert_ne!(rsi(&d).plots[0].colors[0], Rgba(0x0899_81FF));
+    let got = data(&mut d, "indicator", json!({"action": "get", "name": "RSI"}));
+    assert_eq!(got["saved_default"], false);
+    fails(
+        &mut d,
+        "indicator",
+        json!({"action": "defaults", "name": "RSI", "do": "maybe"}),
+    );
+
+    // A source can read another indicator's plot.
+    ok(&mut d, "add_indicator", json!({"id": "sma"}));
+    let got = data(&mut d, "indicator", json!({"action": "get", "name": "RSI"}));
+    let src = got["inputs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["id"] == "source")
+        .unwrap()
+        .clone();
+    let other = src["other_plots"][0].as_str().unwrap().to_string();
+    ok(
+        &mut d,
+        "indicator",
+        json!({"action": "set", "name": "RSI", "inputs": {"source": other}}),
+    );
+    let s = d.app.chart.studies.iter().find(|s| s.meta().id == "rsi").unwrap();
+    let v = s.inst.inputs.values.get("source").cloned();
+    assert!(
+        matches!(&v, Some(opentern_series::study::Value::Text(t)) if t.starts_with("study:")),
+        "{v:?}"
+    );
+}

@@ -12,7 +12,6 @@ use super::tools::{Then, error, pretty, text};
 use crate::app::App;
 use crate::chart::draw::{Anchor, DrawStyle, Drawing, Tool};
 use crate::shell::Tab;
-use opentern_series::study::{InputKind, Value as In};
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
@@ -778,114 +777,6 @@ impl App {
     }
 
     // -------------------------------------------------------- indicator
-
-    pub(crate) fn tool_indicator(&mut self, a: &Value) -> Value {
-        let Some(uid) = self.find_study(st(a, "name")) else {
-            return error(format!(
-                "Nothing called \"{}\" is on the chart. get_chart lists what is.",
-                st(a, "name")
-            ));
-        };
-        let Some(sv) = self.chart.studies.iter().find(|s| s.uid == uid) else {
-            return error("That study just went away.");
-        };
-        let meta = sv.meta();
-        match st(a, "action") {
-            "show" | "hide" => {
-                let on = st(a, "action") == "show";
-                if let Some(s) = self.chart.study_mut(uid) {
-                    s.visible = on;
-                }
-                self.chart.touch();
-                text(format!("{} {}.", meta.short, if on { "shown" } else { "hidden" }))
-            }
-            "set" => {
-                let Some(vals) = a.get("inputs").and_then(Value::as_object) else {
-                    return error("set needs \"inputs\": an object of input id or title → value.");
-                };
-                let mut ins = sv.inst.inputs.clone();
-                let mut bad = Vec::new();
-                for (k, v) in vals {
-                    let Some(spec) = meta
-                        .inputs
-                        .iter()
-                        .find(|s| s.id == k || s.title.eq_ignore_ascii_case(k) || norm(s.title) == norm(k))
-                    else {
-                        bad.push(format!("no input \"{k}\""));
-                        continue;
-                    };
-                    let as_text = v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string());
-                    let val = match &spec.kind {
-                        InputKind::Int { min, max, .. } => v
-                            .as_f64()
-                            .or_else(|| as_text.parse().ok())
-                            .map(|x| In::Int((x.round() as i64).clamp(*min, *max))),
-                        InputKind::Float { min, max, .. } => v
-                            .as_f64()
-                            .or_else(|| as_text.parse().ok())
-                            .map(|x| In::Float(x.clamp(*min, *max))),
-                        InputKind::Bool => v.as_bool().or_else(|| as_text.parse().ok()).map(In::Bool),
-                        InputKind::Choice(opts) => opts
-                            .iter()
-                            .find(|o| o.eq_ignore_ascii_case(&as_text))
-                            .map(|o| In::Text(o.to_string())),
-                        _ => Some(In::Text(as_text.clone())),
-                    };
-                    match val {
-                        Some(x) => ins.set(spec.id, x),
-                        None => bad.push(format!("{}: can't use {v}", spec.title)),
-                    }
-                }
-                self.chart.set_inputs(uid, &ins);
-                let title = self
-                    .chart
-                    .studies
-                    .iter()
-                    .find(|s| s.uid == uid)
-                    .map(|s| s.title(true))
-                    .unwrap_or_default();
-                if bad.is_empty() {
-                    text(format!("Now {title}."))
-                } else {
-                    error(format!("Now {title}. Skipped: {}.", bad.join("; ")))
-                }
-            }
-            _ => {
-                let inputs: Vec<Value> = meta
-                    .inputs
-                    .iter()
-                    .map(|s| {
-                        let cur = match sv.inst.inputs.values.get(s.id).unwrap_or(&s.default) {
-                            In::Int(v) => json!(v),
-                            In::Float(v) => json!(v),
-                            In::Bool(v) => json!(v),
-                            In::Text(v) => json!(v),
-                        };
-                        let kind = match &s.kind {
-                            InputKind::Int { .. } => json!("int"),
-                            InputKind::Float { .. } | InputKind::Price { .. } => json!("float"),
-                            InputKind::Bool => json!("bool"),
-                            InputKind::Source => json!("source: open, high, low, close, hl2, hlc3, ohlc4, hlcc4"),
-                            InputKind::Choice(o)
-                            | InputKind::NumericChoice { options: o, .. }
-                            | InputKind::Session { options: Some(o) }
-                            | InputKind::Timeframe { options: Some(o), .. } => json!({ "one_of": o }),
-                            InputKind::Color => json!("colour #RRGGBBAA"),
-                            InputKind::Symbol => json!("symbol, e.g. NASDAQ:AAPL or BINANCE:BTCUSDT"),
-                            _ => json!("text"),
-                        };
-                        json!({"id": s.id, "title": s.title, "value": cur, "kind": kind})
-                    })
-                    .collect();
-                pretty(&json!({
-                    "title": sv.title(true),
-                    "visible": sv.visible,
-                    "plots": meta.plots.iter().map(|p| p.title.to_string()).collect::<Vec<_>>(),
-                    "inputs": inputs,
-                }))
-            }
-        }
-    }
 
     // --------------------------------------------------------- drawings
 

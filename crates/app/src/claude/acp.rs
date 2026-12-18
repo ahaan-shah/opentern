@@ -295,6 +295,29 @@ impl Acp {
         }
     }
 
+    /// Switches the open session to `model` at once ("" = agy's own: that
+    /// takes a new start, so it says no). False when it can't.
+    pub fn set_model(&mut self, model: &str) -> bool {
+        let Ok(mut st) = self.st.lock() else { return false };
+        if model.is_empty() || st.busy {
+            return false;
+        }
+        st.model = Some(model.to_string());
+        let Some(session) = st.session.clone() else {
+            // Not open yet: it's picked as the session opens.
+            return true;
+        };
+        let p = match st.model_option.clone() {
+            Some(o) => (
+                "session/set_config_option",
+                json!({"sessionId": session, "configId": o, "value": model}),
+            ),
+            None => ("session/set_model", json!({"sessionId": session, "modelId": model})),
+        };
+        request(&self.stdin, &mut st, "model", p.0, p.1);
+        true
+    }
+
     /// Whether it must start again for `mode` (OpenCode takes Ask first
     /// only at its start).
     pub fn restart_for(&self, mode: Mode) -> bool {
@@ -1472,6 +1495,72 @@ mod tests {
         let r = ureq::post(&url).header("Authorization", &auth).send(&note).unwrap();
         assert_eq!(r.status(), 202);
         mcp.stop();
+    }
+
+    /// A session opened before any message (the model menu) lists the
+    /// models, sends nothing to the model, and switches model in place.
+    #[cfg(unix)]
+    #[test]
+    fn a_session_lists_models_before_a_message() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("opentern-agy-early-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let exe = dir.join("agy");
+        let src = r#"#!/usr/bin/env python3
+import json, sys
+def say(x): print(json.dumps(x), flush=True)
+for line in sys.stdin:
+    q = json.loads(line)
+    i, m, p = q.get('id'), q.get('method'), q.get('params') or {}
+    if m == 'initialize':
+        say({'jsonrpc': '2.0', 'id': i, 'result': {'protocolVersion': 1, 'agentCapabilities': {}}})
+    elif m == 'session/new':
+        say({'jsonrpc': '2.0', 'id': i, 'result': {'sessionId': 'S1',
+            'models': {'currentModelId': 'gem', 'availableModels': [{'modelId': 'gem', 'name': 'Gemini'}, {'modelId': 'helium', 'name': 'Helium'}]}}})
+    elif m == 'session/set_model':
+        assert p == {'sessionId': 'S1', 'modelId': 'helium'}, p
+        say({'jsonrpc': '2.0', 'id': i, 'result': {}})
+        say({'jsonrpc': '2.0', 'method': 'session/update', 'params': {'sessionId': 'S1', 'update': {'sessionUpdate': 'agent_message_chunk', 'content': {'type': 'text', 'text': 'switched'}}}})
+    elif m == 'session/prompt':
+        sys.exit('no prompt was sent')
+    elif i is not None:
+        say({'jsonrpc': '2.0', 'id': i, 'result': {}})
+"#;
+        std::fs::write(&exe, src).unwrap();
+        std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let l = Launch {
+            agent: super::super::Agent::Antigravity,
+            exe,
+            cwd: dir.clone(),
+            add_dirs: Vec::new(),
+            mode: Mode::Auto,
+            model: None,
+            resume: None,
+            system: "facts".into(),
+            account: String::new(),
+            effort: None,
+        };
+        let mut agy = Acp::start(&l, Arc::new(|| {})).unwrap();
+        let mut models = Vec::new();
+        while models.is_empty() {
+            match agy.events.recv_timeout(Duration::from_secs(10)).expect("an event") {
+                Event::Models(m) => models = m.into_iter().map(|m| m.id).collect(),
+                Event::Exited(e) => panic!("{e}"),
+                _ => {}
+            }
+        }
+        assert_eq!(models, ["gem", "helium"]);
+        assert!(agy.set_model("helium"));
+        loop {
+            match agy.events.recv_timeout(Duration::from_secs(10)).expect("an event") {
+                Event::Text(t) if t == "switched" => break,
+                Event::Exited(e) => panic!("{e}"),
+                _ => {}
+            }
+        }
+        // agy's own default takes a new start.
+        assert!(!agy.set_model(""));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A stand-in `agy` speaking ACP: signs in, opens a session, calls a

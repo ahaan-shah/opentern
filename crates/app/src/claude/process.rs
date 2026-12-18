@@ -249,6 +249,15 @@ impl Client {
         }
     }
 
+    /// Whether it took `model` without starting again (an ACP agent's open
+    /// session switches; the others start again with the next message).
+    pub fn set_model(&mut self, model: &str) -> bool {
+        match self {
+            Client::Acp(c) => c.set_model(model),
+            Client::Claude(_) | Client::Codex(_) => false,
+        }
+    }
+
     /// Whether a new effort goes with the next message (Codex). Claude Code
     /// takes it at its start.
     pub fn set_effort(&mut self, level: &str) -> bool {

@@ -95,9 +95,22 @@ pub struct Overview {
     lines: std::collections::HashMap<String, bool>,
 }
 
-/// What makes an indicator the same one (its look follows the bars).
-fn study_key(s: &SavedStudy) -> (&str, &opentern_series::study::Inputs, bool, u64) {
-    (&s.id, &s.inputs, s.visible, s.pane)
+/// What makes an indicator the same one: what its settings dialog sets.
+/// Not the volume bars' colours or the look's version, which follow the
+/// chart by themselves.
+fn study_key(s: &SavedStudy) -> impl PartialEq + '_ {
+    let l = &s.look;
+    (
+        (&s.id, &s.inputs, s.visible, s.pane),
+        (
+            &l.plots,
+            &l.hlines,
+            &l.fills,
+            l.labels_on_scale,
+            l.precision,
+            l.intervals,
+        ),
+    )
 }
 
 /// An alert without what firing changes.

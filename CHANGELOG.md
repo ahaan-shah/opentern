@@ -5,6 +5,8 @@
 ### Added
 - **Cumulative Volume Delta as a line:** its settings have a Style, Candles (as before) or Line. Thanks to the people in discussion #144.
 - **Editing queued messages in the agent panel:** while the agent works, Up in an empty box takes what's queued back into it. **Ctrl Enter sends now:** the agent stops what it's doing and gets your message at once.
+- **The agent sets everything in an indicator's settings:** colours, line widths and styles, levels, fills, labels on the price scale, precision, the intervals it shows on, and the Defaults menu (reset, save as default, factory defaults). A source can be another indicator's plot. Undo takes each change back.
+- **Antigravity's models before the first message:** opening its model menu in a new chat lists them (it opens the chat's session, without sending anything), and picking one switches the chat at once.
 - **Moving scripts and folders in the Script Editor:** drag a script or a folder onto a folder, onto a script (it goes into that script's folder) or onto Scripts (the top), or pick "Move to" in its menu. Tabs and scripts on the chart follow.
 
 ### Changed
@@ -23,6 +25,7 @@
 - **Emoji after Arabic text** (or other script whose letters join) drew in the wrong place, sometimes over the letters next to them.
 - **The agent's undo** can take back a new interval or symbol it set on a chart. It used to lose track of the chart, and of the chart's other changes once you switched workspaces and back. A forced undo no longer puts a look from another workspace onto the charts in front of you.
 - **Your own Pine libraries:** a file in a folder below `libraries/<Author>/` goes by its `library()` title again, and "Add this library" no longer makes a file (like `Name-+1.pine`) that the import can't find.
+- **The agent's undo of an indicator's look:** a change to only its colours or style wasn't recorded, so undo took back the change before it instead (even removing the indicator). The agent also set a price input as text, and took any colour or choice it was given without checking it.
 - **The agent renaming a layout** that couldn't be read now says so, instead of saving it empty.
 
 ## 0.3.27 (2026-12-17)

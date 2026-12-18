@@ -28,6 +28,7 @@ pub mod opencode;
 pub mod process;
 pub mod proxy;
 pub mod setup;
+pub mod study;
 pub mod style;
 pub mod tools;
 pub mod typing;
@@ -300,8 +301,8 @@ pub struct Claude {
     pub codex_limits: Vec<Window>,
     codex_cli: Option<Option<PathBuf>>,
     /// Antigravity's model for new chats ("" = its own default) and the
-    /// models its sessions offer (they come with each session; agy has no
-    /// way to list them before one).
+    /// models its sessions offer (they come with a session; agy has no way
+    /// to list them without one, so its model menu opens the chat's).
     pub agy_model: String,
     pub agy_models: Vec<(String, String)>,
     agy_cli: Option<Option<PathBuf>>,
@@ -314,6 +315,8 @@ pub struct Claude {
     pub opencode_catalog: Vec<opencode::OcModel>,
     opencode_catalog_rx: Option<crossbeam_channel::Receiver<Option<opencode::Catalog>>>,
     opencode_catalog_asked: bool,
+    /// Antigravity's model menu has opened a session this run.
+    agy_session_asked: bool,
     /// The agent just added, and when: its card glows for a moment.
     pub just_added: Option<(Agent, f64)>,
     /// The account being named in Settings → Agents: (agent, folder, text).
@@ -763,8 +766,8 @@ impl Claude {
         match a {
             Agent::Claude => !self.claude_models_asked,
             Agent::Codex => !self.codex_models_fresh && self.models_rx.is_none() && !self.models_asked,
-            // They come with each session.
-            Agent::Antigravity => false,
+            // They come with a session: the menu opens the chat's.
+            Agent::Antigravity => !self.agy_session_asked,
             Agent::OpenCode => !self.opencode_catalog_asked,
         }
     }
@@ -1243,59 +1246,8 @@ impl App {
         if self.claude.clients.get(&id).is_some_and(|c| c.restart_for(mode)) {
             self.claude.clients.remove(&id);
         }
-        if !self.claude.clients.contains_key(&id) {
-            // Tests never start a real CLI: only a stand-in, named by the
-            // agent's variable or put in the test's own workspace.
-            let stand_in = cfg!(test) && exe.starts_with(self.store.dir());
-            if crate::app::headless() && std::env::var_os(agent.env()).is_none() && !stand_in {
-                return false;
-            }
-            let scripts = self.scripts_dir();
-            // Claude Code finds a session only from the folder it started
-            // in, so a resumed chat starts there and gets the scripts folder
-            // added when that has moved since. Codex resumes anywhere.
-            let cwd = match self.claude.chat_mut(id) {
-                Some(c) if agent == Agent::Claude && c.session.is_some() => {
-                    c.folder.clone().unwrap_or_else(|| self.store.dir().join("scripts"))
-                }
-                _ => scripts.clone(),
-            };
-            if let Some(c) = self.claude.chat_mut(id) {
-                c.folder = Some(cwd.clone());
-            }
-            let system = self.claude_system(agent);
-            let chat = self.claude.chat_mut(id).expect("chat");
-            let launch = Launch {
-                agent,
-                exe,
-                add_dirs: if cwd == scripts { Vec::new() } else { vec![scripts] },
-                cwd,
-                mode: chat.mode,
-                model: (!chat.model.is_empty()).then(|| chat.model.clone()),
-                resume: chat.session.clone(),
-                system,
-                account: chat_account(chat),
-                effort: (!chat.effort.is_empty()).then(|| chat.effort.clone()),
-            };
-            let _ = std::fs::create_dir_all(&launch.cwd);
-            let ctx = self.egui_ctx.clone();
-            match Client::start(
-                &launch,
-                std::sync::Arc::new(move || ctx.request_repaint_after(crate::app::STREAM_FRAME)),
-            ) {
-                Ok(c) => {
-                    self.claude.clients.insert(id, c);
-                }
-                Err(e) => {
-                    if let Some(chat) = self.claude.chat_mut(id) {
-                        chat.items.push(Item::Note {
-                            text: msg!("Couldn't start {}: {e}", agent.product()),
-                            error: true,
-                        });
-                    }
-                    return false;
-                }
-            }
+        if !self.claude.clients.contains_key(&id) && !self.claude_start(id, agent, exe) {
+            return false;
         }
         let context = self.claude_context();
         if let Some(c) = self.claude.clients.get(&id) {
@@ -1321,6 +1273,93 @@ impl App {
         chat.updated = now_ms();
         self.claude.dirty = true;
         self.claude.to_end = true;
+        true
+    }
+
+    /// Antigravity lists its models only in a session: opening its model
+    /// menu opens the chat's session (no message; nothing reaches the
+    /// model), which the first message then goes on in. Once a run.
+    fn claude_open_session(&mut self) {
+        if self.claude.agy_session_asked {
+            return;
+        }
+        let id = match self.claude.active {
+            Some(id)
+                if self
+                    .claude
+                    .chat()
+                    .is_some_and(|c| c.agent == Agent::Antigravity && !c.busy) =>
+            {
+                id
+            }
+            Some(_) => return,
+            None => self.new_chat(),
+        };
+        if self.claude.clients.contains_key(&id) {
+            return;
+        }
+        let Some(exe) = self.claude.cli_for(Agent::Antigravity) else {
+            return;
+        };
+        self.claude.agy_session_asked = true;
+        self.claude_start(id, Agent::Antigravity, exe);
+    }
+
+    /// Starts chat `id`'s agent (no message yet: an ACP agent opens its
+    /// session, which lists its models).
+    fn claude_start(&mut self, id: u64, agent: Agent, exe: std::path::PathBuf) -> bool {
+        // Tests never start a real CLI: only a stand-in, named by the
+        // agent's variable or put in the test's own workspace.
+        let stand_in = cfg!(test) && exe.starts_with(self.store.dir());
+        if crate::app::headless() && std::env::var_os(agent.env()).is_none() && !stand_in {
+            return false;
+        }
+        let scripts = self.scripts_dir();
+        // Claude Code finds a session only from the folder it started
+        // in, so a resumed chat starts there and gets the scripts folder
+        // added when that has moved since. Codex resumes anywhere.
+        let cwd = match self.claude.chat_mut(id) {
+            Some(c) if agent == Agent::Claude && c.session.is_some() => {
+                c.folder.clone().unwrap_or_else(|| self.store.dir().join("scripts"))
+            }
+            _ => scripts.clone(),
+        };
+        if let Some(c) = self.claude.chat_mut(id) {
+            c.folder = Some(cwd.clone());
+        }
+        let system = self.claude_system(agent);
+        let chat = self.claude.chat_mut(id).expect("chat");
+        let launch = Launch {
+            agent,
+            exe,
+            add_dirs: if cwd == scripts { Vec::new() } else { vec![scripts] },
+            cwd,
+            mode: chat.mode,
+            model: (!chat.model.is_empty()).then(|| chat.model.clone()),
+            resume: chat.session.clone(),
+            system,
+            account: chat_account(chat),
+            effort: (!chat.effort.is_empty()).then(|| chat.effort.clone()),
+        };
+        let _ = std::fs::create_dir_all(&launch.cwd);
+        let ctx = self.egui_ctx.clone();
+        match Client::start(
+            &launch,
+            std::sync::Arc::new(move || ctx.request_repaint_after(crate::app::STREAM_FRAME)),
+        ) {
+            Ok(c) => {
+                self.claude.clients.insert(id, c);
+            }
+            Err(e) => {
+                if let Some(chat) = self.claude.chat_mut(id) {
+                    chat.items.push(Item::Note {
+                        text: msg!("Couldn't start {}: {e}", agent.product()),
+                        error: true,
+                    });
+                }
+                return false;
+            }
+        }
         true
     }
 
@@ -1641,8 +1680,11 @@ impl App {
                 && !busy
             {
                 chat.model = model.to_string();
-                // The next message restarts Claude Code on the new model.
-                self.claude.clients.remove(&id);
+                // An ACP agent's session switches at once; the others
+                // start again on the new model with the next message.
+                if !self.claude.clients.get_mut(&id).is_some_and(|c| c.set_model(model)) {
+                    self.claude.clients.remove(&id);
+                }
             }
         }
         self.claude.dirty = true;
@@ -3365,7 +3407,7 @@ self.claude.footer.push(resp.rect);
                                     self.claude.models_rx = Some(codex::models(exe, dir));
                                 }
                                 Agent::OpenCode => self.opencode_catalog(),
-                                Agent::Antigravity => {}
+                                Agent::Antigravity => self.claude_open_session(),
                             }
                         }
                         if !open {

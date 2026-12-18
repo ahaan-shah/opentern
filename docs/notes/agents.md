@@ -349,6 +349,11 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
     is not used): Opentern's facts go in a new session's first message
     (`<opentern_about>`), the context block in every message, as for the others.
   - `clientInfo` = opentern, truthfully.
+  - Models come only with a session, so opening the model menu (once a run)
+    opens the active chat's session: `initialize` + `session/new`, no
+    prompt, nothing reaches the model; the first message then goes on in
+    that same session (`claude_open_session`). Picking a model switches the
+    open session in place (`Acp::set_model`), no restart.
   - Models are whatever agy's session offers. Google offers third-party models
     (Claude etc.) only to some IDEs; we don't work around that.
 - **Proxy:** agy reads `HTTPS_PROXY` (Go) and goes through the relay like the
