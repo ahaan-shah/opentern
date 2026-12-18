@@ -3020,7 +3020,9 @@ impl App {
     /// One-off history arrived: for the screener, or a backtest over other
     /// symbols.
     fn fetched(&mut self, seq: u64, symbol: &str, _tf: Timeframe, result: Result<Vec<opentern_core::Bar>, String>) {
-        if seq >= crate::indices::SEQ_BASE {
+        if seq >= crate::claude::analyst::FETCH_BASE {
+            self.claude_fetched(seq, result);
+        } else if seq >= crate::indices::SEQ_BASE {
             self.indices_fetched(symbol, result);
         } else if seq >= crate::seasonal::SEQ_BASE {
             self.seasonal_fetched(seq, symbol, result);

@@ -447,6 +447,10 @@ msgstr "アラーム"
 msgid "Alert"
 msgstr "アラート"
 
+#, message
+msgid "Alert fired at {when}: {name}. {body}"
+msgstr "{when} にアラートが作動: {name}。{body}"
+
 msgid "Alert lines"
 msgstr "アラートライン"
 
@@ -3813,6 +3817,9 @@ msgstr "{0}を見る"
 msgid "Look up indicators"
 msgstr "インジケーターを調べる"
 
+msgid "Look up the symbol"
+msgstr "シンボルを調べる"
+
 msgid "Looked at its changes"
 msgstr "自分の変更を見ました"
 
@@ -3840,6 +3847,9 @@ msgstr "{0}を見ました"
 
 msgid "Looked up indicators"
 msgstr "インジケーターを調べました"
+
+msgid "Looked up the symbol"
+msgstr "シンボルを調べました"
 
 msgid "Looking for nearby devices"
 msgstr "近くのデバイスを探しています"
@@ -5674,6 +5684,9 @@ msgstr ""
 msgid "Ran the Strategy Lab"
 msgstr "ストラテジーラボを実行しました"
 
+msgid "Ran the debugger"
+msgstr "デバッガーを実行しました"
+
 msgid "Ran the screener"
 msgstr "スクリーナーを実行しました"
 
@@ -5745,6 +5758,10 @@ msgstr "約定を読む"
 #, message
 msgid "Read {0}"
 msgstr "{0}を読む"
+
+#, message
+msgid "Read {0}'s bars"
+msgstr "{0} のバーを読みました"
 
 msgid "Real-time Indian prices with an Upstox account. Make an app at upstox.com/developer and paste its access token (it lasts until the next morning)."
 msgstr "Upstox口座によるインドのリアルタイム価格。upstox.com/developer でアプリを作り、アクセストークンを貼り付けます(翌朝まで有効)。"
@@ -6126,6 +6143,9 @@ msgstr "コマンドを実行"
 
 msgid "Run the Strategy Lab"
 msgstr "ストラテジーラボを実行"
+
+msgid "Run the debugger"
+msgstr "デバッガーを実行"
 
 msgid "Run the screener"
 msgstr "スクリーナーを実行"
@@ -8283,6 +8303,10 @@ msgstr "ここにライブラリを書いてください"
 
 msgid "Write your strategy here"
 msgstr "ここにストラテジーを書いてください"
+
+#, message
+msgid "Write {0}"
+msgstr "{0} を書き込む"
 
 #, message
 msgid "Wrote {0}"

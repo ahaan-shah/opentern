@@ -58,6 +58,17 @@ pub enum Wait {
     OrderFlow {
         args: Value,
     },
+    /// Another symbol's or interval's bars from the hub (`analyst.rs`).
+    Fetch {
+        seq: u64,
+        symbol: String,
+        args: Value,
+    },
+    /// The Pine debugger's run of `file`.
+    Debug {
+        file: String,
+        args: Value,
+    },
     /// A replay going forward bar by bar, so the user sees it move: how
     /// many are left, at a time, and done; and when the last ones came.
     Steps {
@@ -382,6 +393,25 @@ impl App {
                         }
                     }
                     (*left == 0).then(|| self.stepped(*done))
+                }
+                Wait::Fetch { seq, symbol, args } => {
+                    let (seq, symbol, args) = (*seq, symbol.clone(), args.clone());
+                    match self.claude.fetched.remove(&seq) {
+                        Some(r) => Some(self.fetched_answer(&symbol, &args, r)),
+                        None if age > Duration::from_secs(90) => {
+                            Some(error(format!("{symbol}'s bars didn't come. Try again in a moment.")))
+                        }
+                        None => None,
+                    }
+                }
+                Wait::Debug { file, args } => {
+                    let (file, args) = (file.clone(), args.clone());
+                    match self.debug_answer(&file, &args) {
+                        None if age > Duration::from_secs(300) => {
+                            Some(error("The debugger is still running. Call debug_script again later."))
+                        }
+                        r => r,
+                    }
                 }
                 Wait::Snapshot => match self.claude.picture.take() {
                     Some(png) => Some(json!({"content": [

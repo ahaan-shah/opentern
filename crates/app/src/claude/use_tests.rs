@@ -728,3 +728,119 @@ fn it_sets_everything_in_an_indicators_settings() {
         "{v:?}"
     );
 }
+
+/// The data tools: another symbol's and interval's bars, a symbol's facts,
+/// an indicator's values, files written straight to the scripts folder,
+/// the debugger, and an alert that reports in its chat.
+#[test]
+fn it_reads_and_writes_data_for_analysts() {
+    let mut d = start("agent-analyst");
+    let chart = d.app.chart.symbol.id.clone();
+    let tf = d.app.chart.tf;
+
+    // Another interval of the chart's symbol, without touching the chart.
+    let csv = ok(&mut d, "get_bars", json!({"timeframe": "1W", "count": 5}));
+    assert!(csv.starts_with(&format!("# {chart} 1W\ntime,open")), "{csv}");
+    assert_eq!(csv.lines().count(), 7, "{csv}");
+    assert_eq!((d.app.chart.symbol.id.clone(), d.app.chart.tf), (chart.clone(), tf));
+    // Another symbol.
+    let csv = ok(
+        &mut d,
+        "get_bars",
+        json!({"symbol": "ETHUSDT", "timeframe": "60", "count": 3}),
+    );
+    assert!(csv.contains("ETHUSDT") && csv.lines().count() == 5, "{csv}");
+    assert_eq!(d.app.chart.symbol.id, chart);
+    fails(&mut d, "get_bars", json!({"timeframe": "sometimes"}));
+
+    // Facts.
+    let info = data(&mut d, "symbol_info", json!({}));
+    assert_eq!(info["symbol"], chart);
+    assert!(info["tick_size"].as_f64().unwrap() > 0.0, "{info}");
+    let info = data(&mut d, "symbol_info", json!({"symbol": "AAPL"}));
+    assert!(info["symbol"].as_str().unwrap().contains("AAPL"), "{info}");
+    assert!(info["session"].is_object(), "{info}");
+
+    // An indicator's values, as text and as a file.
+    ok(&mut d, "add_indicator", json!({"id": "rsi"}));
+    d.wait(|a| {
+        a.chart
+            .studies
+            .iter()
+            .any(|s| s.meta().id == "rsi" && !s.inst.out.plots.is_empty())
+    });
+    let v = ok(
+        &mut d,
+        "indicator",
+        json!({"action": "values", "name": "RSI", "count": 4}),
+    );
+    let lines: Vec<&str> = v.lines().collect();
+    assert_eq!(lines.len(), 5, "{v}");
+    assert!(lines[0].starts_with("time,RSI"), "{v}");
+    let dir = d.app.scripts_dir();
+    let r = ok(
+        &mut d,
+        "export",
+        json!({"what": "indicator", "name": "RSI", "file": "out/rsi"}),
+    );
+    assert!(r.contains("out/rsi.csv"), "{r}");
+    let written = std::fs::read_to_string(dir.join("out/rsi.csv")).unwrap();
+    assert_eq!(written.lines().count(), d.app.chart.bars.len() + 1);
+    let r = ok(
+        &mut d,
+        "export",
+        json!({"what": "bars", "file": "out/eth.csv", "symbol": "ETHUSDT", "timeframe": "1D", "count": 30}),
+    );
+    assert!(r.contains("30 bars"), "{r}");
+    assert_eq!(
+        std::fs::read_to_string(dir.join("out/eth.csv"))
+            .unwrap()
+            .lines()
+            .count(),
+        31
+    );
+    assert!(fails(&mut d, "export", json!({"what": "bars", "file": "../outside.csv"})).contains("scripts folder"));
+    assert!(!dir.join("../outside.csv").exists());
+    fails(&mut d, "export", json!({"what": "trades", "file": "t.csv"}));
+
+    // The debugger.
+    std::fs::write(
+        dir.join("dbg.pine"),
+        "//@version=6\nindicator(\"Dbg\")\nup = close > open\nrun = 0\nrun := up ? nz(run[1]) + 1 : 0\nplot(run)\n",
+    )
+    .unwrap();
+    let r = ok(
+        &mut d,
+        "debug_script",
+        json!({"file": "dbg.pine", "count": 3, "vars": ["run"]}),
+    );
+    assert!(
+        r.contains("run (line") && r.lines().filter(|l| l.contains("T")).count() >= 3,
+        "{r}"
+    );
+    assert!(r.lines().any(|l| l == "time,run"), "{r}");
+
+    // An alert that reports in the chat that made it.
+    let chat = d.app.new_chat();
+    let n = d.app.claude.answers.len();
+    let r = d
+        .app
+        .claude_tool(
+            chat,
+            "r",
+            &json!(1),
+            "alerts",
+            &json!({"action": "create", "value": 1.0, "tell_chat": true}),
+        )
+        .unwrap_or_else(|| {
+            d.wait(|a| a.claude.answers.len() > n);
+            d.app.claude.answers[n].clone()
+        });
+    assert!(!r["isError"].as_bool().unwrap_or(false), "{r}");
+    let id = *d.app.claude.chat_mut(chat).unwrap().alerts.last().expect("noted");
+    d.app.claude_alert_fired(id, "BTCUSDT", "crossed 1");
+    let c = d.app.claude.chat_mut(chat).unwrap();
+    assert!(matches!(c.items.last(), Some(super::Item::Note { text, .. }) if text.contains("crossed 1")));
+    d.app.claude.active = Some(chat);
+    assert!(d.app.claude_context().contains("fired since the last message: BTCUSDT"));
+}

@@ -1301,6 +1301,7 @@ impl App {
             .fire(&mut self.store, i, price, script_message, on.as_deref());
         let body = shown(&f.symbol, &f.message);
         let id = self.alerts.list[i].0.id;
+        self.claude_alert_fired(id, &f.name, &body);
         let rings = self.alerts.list[i].0.sound;
         self.notify_alert_fired(&f.name, &body, rings.then_some(id), (id, f.symbol.clone()));
         self.egui_ctx.request_repaint();

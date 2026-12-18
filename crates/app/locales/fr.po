@@ -447,6 +447,10 @@ msgstr "Alarme"
 msgid "Alert"
 msgstr "Alerte"
 
+#, message
+msgid "Alert fired at {when}: {name}. {body}"
+msgstr "Alerte déclenchée à {when} : {name}. {body}"
+
 msgid "Alert lines"
 msgstr "Lignes d'alerte"
 
@@ -3813,6 +3817,9 @@ msgstr "Regarder {0}"
 msgid "Look up indicators"
 msgstr "Chercher des indicateurs"
 
+msgid "Look up the symbol"
+msgstr "Consulter le symbole"
+
 msgid "Looked at its changes"
 msgstr "A regardé ses modifications"
 
@@ -3840,6 +3847,9 @@ msgstr "A regardé {0}"
 
 msgid "Looked up indicators"
 msgstr "A cherché des indicateurs"
+
+msgid "Looked up the symbol"
+msgstr "Symbole consulté"
 
 msgid "Looking for nearby devices"
 msgstr "Recherche d'appareils à proximité"
@@ -5674,6 +5684,9 @@ msgstr ""
 msgid "Ran the Strategy Lab"
 msgstr "A lancé le Labo de stratégies"
 
+msgid "Ran the debugger"
+msgstr "Débogueur lancé"
+
 msgid "Ran the screener"
 msgstr "A lancé le filtre de valeurs"
 
@@ -5745,6 +5758,10 @@ msgstr "Lire les transactions"
 #, message
 msgid "Read {0}"
 msgstr "Lire {0}"
+
+#, message
+msgid "Read {0}'s bars"
+msgstr "Barres de {0} lues"
 
 msgid "Real-time Indian prices with an Upstox account. Make an app at upstox.com/developer and paste its access token (it lasts until the next morning)."
 msgstr "Prix indiens en temps réel avec un compte Upstox. Créez une app sur upstox.com/developer et collez son jeton d'accès (valable jusqu'au lendemain matin)."
@@ -6126,6 +6143,9 @@ msgstr "Exécuter une commande"
 
 msgid "Run the Strategy Lab"
 msgstr "Lancer le Labo de stratégies"
+
+msgid "Run the debugger"
+msgstr "Lancer le débogueur"
 
 msgid "Run the screener"
 msgstr "Lancer le filtre de valeurs"
@@ -8283,6 +8303,10 @@ msgstr "Écrivez votre bibliothèque ici"
 
 msgid "Write your strategy here"
 msgstr "Écrivez votre stratégie ici"
+
+#, message
+msgid "Write {0}"
+msgstr "Écrire {0}"
 
 #, message
 msgid "Wrote {0}"

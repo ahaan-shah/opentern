@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![recursion_limit = "256"]
 
 /// A shortcut label with the platform's command key: `shortcut!("K")` is
 /// "Ctrl K" on Linux and Windows and "Cmd K" on macOS.

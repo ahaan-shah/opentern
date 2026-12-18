@@ -195,8 +195,13 @@ impl App {
             "visibility" => self.indicator_visibility(uid, a),
             "defaults" => self.indicator_defaults(uid, a),
             "get" | "" => self.indicator_get(uid),
+            // Its values on the chart's bars.
+            "values" => match self.indicator_csv(uid, a, 1000) {
+                Ok((csv, _)) => text(csv),
+                Err(e) => error(e),
+            },
             other => error(format!(
-                "No action \"{other}\": get, set, style, visibility, defaults, show or hide."
+                "No action \"{other}\": get, values, set, style, visibility, defaults, show or hide."
             )),
         }
     }

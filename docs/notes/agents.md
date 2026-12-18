@@ -699,3 +699,19 @@ inside the agent's desktop app (`Places::desktop`):
 - A Windows `.cmd` shim is followed to the `.exe` it names (`shim_target`);
   npm's `codex.js` without `node` on the PATH runs Codex's own binary.
 - Only tested on made-up folders: no real desktop app, Windows or macOS yet.
+
+## Data tools for analysts (Dec 2026, `claude/analyst.rs`)
+- `get_bars {symbol?, timeframe?}`: another symbol or interval goes through
+  the hub's one-off `Request::Fetch` (seq from `analyst::FETCH_BASE` = 1<<47,
+  routed in `App::fetched`), never the chart; `Wait::Fetch` answers it.
+  Enough bars are asked for to reach `from` (at most 20000).
+- `symbol_info`, `export {what: bars|indicator|trades|screener, file}` (a
+  relative `.csv` path in the scripts folder; `..` and full paths refused),
+  `indicator {action: values}`, `debug_script` (the Script Editor's debugger,
+  `Wait::Debug`).
+- Alerts made with `tell_chat` are kept on the chat (`Chat::alerts`); when one
+  fires (`fire_alert` → `claude_alert_fired`) the chat gets a note, and the
+  next message's context says so (`Chat::fired`, cleared once sent). Never a
+  turn of its own: every turn is a message the user sent.
+- One strategy over many symbols is the Strategy Lab's portfolio mode
+  (`strategy_lab {mode: portfolio, universe}`).

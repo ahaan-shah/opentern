@@ -447,6 +447,10 @@ msgstr "Larm"
 msgid "Alert"
 msgstr "Larm"
 
+#, message
+msgid "Alert fired at {when}: {name}. {body}"
+msgstr "Larm utlöst {when}: {name}. {body}"
+
 msgid "Alert lines"
 msgstr "Larmlinjer"
 
@@ -3813,6 +3817,9 @@ msgstr "Titta på {0}"
 msgid "Look up indicators"
 msgstr "Slå upp indikatorer"
 
+msgid "Look up the symbol"
+msgstr "Slå upp symbolen"
+
 msgid "Looked at its changes"
 msgstr "Tittade på sina ändringar"
 
@@ -3840,6 +3847,9 @@ msgstr "Tittade på {0}"
 
 msgid "Looked up indicators"
 msgstr "Slog upp indikatorer"
+
+msgid "Looked up the symbol"
+msgstr "Slog upp symbolen"
 
 msgid "Looking for nearby devices"
 msgstr "Letar efter enheter i närheten"
@@ -5674,6 +5684,9 @@ msgstr ""
 msgid "Ran the Strategy Lab"
 msgstr "Körde Strategilabbet"
 
+msgid "Ran the debugger"
+msgstr "Körde felsökaren"
+
 msgid "Ran the screener"
 msgstr "Körde aktiefiltret"
 
@@ -5745,6 +5758,10 @@ msgstr "Läs affärerna"
 #, message
 msgid "Read {0}"
 msgstr "Läs {0}"
+
+#, message
+msgid "Read {0}'s bars"
+msgstr "Läste staplarna för {0}"
 
 msgid "Real-time Indian prices with an Upstox account. Make an app at upstox.com/developer and paste its access token (it lasts until the next morning)."
 msgstr "Indiska realtidspriser med ett Upstox-konto. Skapa en app på upstox.com/developer och klistra in dess åtkomsttoken (den gäller till nästa morgon)."
@@ -6126,6 +6143,9 @@ msgstr "Kör ett kommando"
 
 msgid "Run the Strategy Lab"
 msgstr "Kör Strategilabbet"
+
+msgid "Run the debugger"
+msgstr "Kör felsökaren"
 
 msgid "Run the screener"
 msgstr "Kör aktiefiltret"
@@ -8283,6 +8303,10 @@ msgstr "Skriv ditt bibliotek här"
 
 msgid "Write your strategy here"
 msgstr "Skriv din strategi här"
+
+#, message
+msgid "Write {0}"
+msgstr "Skriv {0}"
 
 #, message
 msgid "Wrote {0}"

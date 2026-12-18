@@ -447,6 +447,10 @@ msgstr "警报"
 msgid "Alert"
 msgstr "警报"
 
+#, message
+msgid "Alert fired at {when}: {name}. {body}"
+msgstr "警报于 {when} 触发：{name}。{body}"
+
 msgid "Alert lines"
 msgstr "警报线"
 
@@ -3813,6 +3817,9 @@ msgstr "查看 {0}"
 msgid "Look up indicators"
 msgstr "查找指标"
 
+msgid "Look up the symbol"
+msgstr "查询代码"
+
 msgid "Looked at its changes"
 msgstr "已查看自己的更改"
 
@@ -3840,6 +3847,9 @@ msgstr "已查看 {0}"
 
 msgid "Looked up indicators"
 msgstr "已查找指标"
+
+msgid "Looked up the symbol"
+msgstr "已查询代码"
 
 msgid "Looking for nearby devices"
 msgstr "正在查找附近的设备"
@@ -5674,6 +5684,9 @@ msgstr ""
 msgid "Ran the Strategy Lab"
 msgstr "已运行策略实验室"
 
+msgid "Ran the debugger"
+msgstr "已运行调试器"
+
 msgid "Ran the screener"
 msgstr "已运行筛选器"
 
@@ -5745,6 +5758,10 @@ msgstr "读取成交"
 #, message
 msgid "Read {0}"
 msgstr "读取 {0}"
+
+#, message
+msgid "Read {0}'s bars"
+msgstr "已读取 {0} 的K线"
 
 msgid "Real-time Indian prices with an Upstox account. Make an app at upstox.com/developer and paste its access token (it lasts until the next morning)."
 msgstr "使用 Upstox 账户获取印度实时价格。在 upstox.com/developer 创建应用并粘贴访问令牌（有效期至次日早晨）。"
@@ -6126,6 +6143,9 @@ msgstr "运行命令"
 
 msgid "Run the Strategy Lab"
 msgstr "运行策略实验室"
+
+msgid "Run the debugger"
+msgstr "运行调试器"
 
 msgid "Run the screener"
 msgstr "运行筛选器"
@@ -8283,6 +8303,10 @@ msgstr "在此编写你的库"
 
 msgid "Write your strategy here"
 msgstr "在此编写你的策略"
+
+#, message
+msgid "Write {0}"
+msgstr "写入 {0}"
 
 #, message
 msgid "Wrote {0}"

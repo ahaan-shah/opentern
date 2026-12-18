@@ -10,6 +10,7 @@ pub mod accounts;
 pub mod acp;
 pub mod agent;
 pub mod agy;
+pub mod analyst;
 pub mod attach;
 pub mod auth;
 pub mod charts;
@@ -142,6 +143,13 @@ pub struct Chat {
     /// once the turn ends (as in Claude Code).
     #[serde(skip)]
     pub queued: Vec<Queued>,
+    /// Alerts the agent made that report here when they fire.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub alerts: Vec<i64>,
+    /// Alerts that fired since the user's last message: the agent hears of
+    /// them with the next one (never a turn of its own).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fired: Vec<String>,
 }
 
 /// A message waiting for the agent to finish its turn.
@@ -175,6 +183,8 @@ impl Chat {
             thinking: false,
             since: None,
             queued: Vec::new(),
+            alerts: Vec::new(),
+            fired: Vec::new(),
         }
     }
 }
@@ -363,6 +373,12 @@ pub struct Claude {
     pub clients: HashMap<u64, Client>,
     pub pending: Vec<tools::Pending>,
     pub search_seq: u64,
+    /// Data calls waiting for a symbol search, and the agent's bar fetches
+    /// and their answers (`analyst.rs`).
+    pub data_calls: Vec<analyst::DataCall>,
+    pub data_seq: u64,
+    pub fetch_seq: u64,
+    pub fetched: HashMap<u64, Result<Vec<opentern_core::Bar>, String>>,
     /// Tool calls that answer once something is done (`control.rs`).
     pub waiting: Vec<control::Waiting>,
     /// Calls waiting for the agent's cursor, in order (`cursor.rs`).
@@ -823,7 +839,7 @@ impl Claude {
         v
     }
 
-    fn chat_mut(&mut self, id: u64) -> Option<&mut Chat> {
+    pub(crate) fn chat_mut(&mut self, id: u64) -> Option<&mut Chat> {
         self.chats.iter_mut().find(|c| c.id == id)
     }
 
@@ -1039,6 +1055,29 @@ impl App {
         c.dirty = true;
     }
 
+    /// An alert the agent made fired: a note in its chat, and the agent
+    /// hears of it with the user's next message there.
+    pub(crate) fn claude_alert_fired(&mut self, alert: i64, name: &str, body: &str) {
+        let when = jiff::Zoned::now()
+            .with_time_zone(self.chart.tz.clone())
+            .strftime("%H:%M")
+            .to_string();
+        let Some(chat) = self.claude.chats.iter_mut().find(|c| c.alerts.contains(&alert)) else {
+            return;
+        };
+        chat.items.push(Item::Note {
+            text: msg!("Alert fired at {when}: {name}. {body}"),
+            error: false,
+        });
+        chat.fired.push(format!("{name} at {when}: {body}"));
+        chat.fired.truncate(20);
+        chat.updated = now_ms();
+        self.claude.dirty = true;
+        if self.claude.active == Some(chat.id) {
+            self.claude.to_end = true;
+        }
+    }
+
     /// What Claude sees before each message: the chart right now.
     pub(crate) fn claude_context(&self) -> String {
         let c = &self.chart;
@@ -1079,6 +1118,12 @@ impl App {
         // Always said, as the folder can move after a chat starts (the
         // system prompt keeps the one it started with).
         s.push_str(&format!("Scripts folder: {}.\n", self.scripts_dir().display()));
+        if let Some(c) = self.claude.chat().filter(|c| !c.fired.is_empty()) {
+            s.push_str(&format!(
+                "Alerts you set that fired since the last message: {}.\n",
+                c.fired.join("; ")
+            ));
+        }
         s.push_str("</opentern_context>");
         s
     }
@@ -1100,9 +1145,12 @@ impl App {
              in Pine Script v6, unless their message asks for another language. When you change an existing \
              script, keep its language unless they ask to convert it.\n\n\
              The mcp__opentern tools let you do what the user can do with clicks: see the chart (get_chart, \
-             get_bars, snapshot for a picture), change it (open_symbol, set_timeframe, chart_view for chart type, \
+             get_bars, also for any other symbol or interval without changing the chart, snapshot for a \
+             picture), a symbol's facts (symbol_info), large data straight to a CSV file in the scripts folder \
+             (export: bars, an indicator's values, a strategy's trades, the screener) instead of through the chat, \
+             a Pine script's variables bar by bar (debug_script), change it (open_symbol, set_timeframe, chart_view for chart type, \
              dates, scales, multi-chart layouts and compares), indicators and scripts (list_indicators, \
-             add_indicator, indicator for inputs, add_script_to_chart, remove_from_chart, check_script), drawings \
+             add_indicator, indicator for its inputs, style, intervals, defaults and values, add_script_to_chart, remove_from_chart, check_script), drawings \
              (drawings), bar replay (replay), watchlists, the screener, seasonality, custom indices \
              (custom_index), strategies (strategy_report, strategy_settings, strategy_lab), paper trading, \
              alerts, news headlines (news), the market overview with its charts (market_overview), the panels \
@@ -1252,6 +1300,10 @@ impl App {
         let context = self.claude_context();
         if let Some(c) = self.claude.clients.get(&id) {
             c.send(&context, &files, &text);
+        }
+        // Told once.
+        if let Some(c) = self.claude.chat_mut(id) {
+            c.fired.clear();
         }
         crate::diag::crumb("claude send");
         let chat = self.claude.chat_mut(id).expect("active chat");
@@ -3935,7 +3987,13 @@ pub fn tool_label(name: &str, input: &Value, asking: bool) -> Option<String> {
             msg!("Start a helper: {}", s("description")),
         ),
         "get_chart" => (nt!("Looked at the chart").into(), nt!("Look at the chart").into()),
+        "get_bars" if !s("symbol").is_empty() => {
+            (msg!("Read {}'s bars", s("symbol")), msg!("Read {}'s bars", s("symbol")))
+        }
         "get_bars" => (nt!("Read the chart's bars").into(), nt!("Read the chart's bars").into()),
+        "symbol_info" => (nt!("Looked up the symbol").into(), nt!("Look up the symbol").into()),
+        "export" => (msg!("Wrote {}", s("file")), msg!("Write {}", s("file"))),
+        "debug_script" => (nt!("Ran the debugger").into(), nt!("Run the debugger").into()),
         "search_symbols" => (
             msg!("Searched symbols: {}", s("query")),
             msg!("Search symbols: {}", s("query")),
@@ -4210,6 +4268,9 @@ fn tool_icon(name: &str) -> &'static str {
         "Task" | "Agent" => ph::ROBOT,
         "get_chart" => ph::CHART_LINE,
         "get_bars" => ph::TABLE,
+        "symbol_info" => ph::INFO,
+        "export" => ph::FILE_CSV,
+        "debug_script" => ph::BUG,
         "open_symbol" => ph::CHART_LINE_UP,
         "set_timeframe" => ph::CLOCK,
         "list_scripts" => ph::FILES,

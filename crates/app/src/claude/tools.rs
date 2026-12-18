@@ -36,6 +36,10 @@ pub enum Then {
     Index {
         batch: u64,
     },
+    /// A data call (`analyst.rs`) with this number.
+    Data {
+        req: u64,
+    },
 }
 
 /// A tool call waiting for search results.
@@ -69,11 +73,45 @@ pub fn specs() -> Value {
         ),
         tool(
             "get_bars",
-            "The active chart's bars as CSV (time in UTC, open, high, low, close, volume): the latest ones, or a date range (older history loads as needed).",
+            "Bars as CSV (time in UTC, open, high, low, close, volume): the active chart's, or any symbol's and interval's without changing the chart. The latest ones, or a date range (older history loads as needed).",
             json!({
+                "symbol": s("Optional: another symbol, e.g. NASDAQ:AAPL or ETHUSDT (default: the chart's)."),
+                "timeframe": s("Optional: another interval, e.g. 15, 60, 1D, 1W (default: the chart's)."),
                 "count": {"type": "integer", "description": "How many bars (default 100, at most 1000)."},
                 "from": s("Optional start, e.g. 2024-03-01 or 2024-03-01T14:00Z (UTC)."),
                 "to": s("Optional end."),
+            }),
+            &[]
+        ),
+        tool(
+            "symbol_info",
+            "A symbol's facts: description, exchange, kind, currency, tick size, minimum quantity, timezone, today's or the next session (open now, opens, closes), and how many minutes its data is delayed. Default: the chart's symbol.",
+            json!({"symbol": s("Optional, e.g. NSE:RELIANCE.")}),
+            &[]
+        ),
+        tool(
+            "export",
+            "Writes data straight to a CSV file in the scripts folder (it never passes through the chat, so it can be large): bars {symbol?, timeframe?, from?, to?, count?} (any symbol or interval; up to 20000), indicator {name, from?, to?, count?} (an indicator's or script's values on the chart's bars, every plot), trades {file of the strategy script?} (the Strategy Report's list of trades), screener (the screener's rows and columns). The user sees the file in the Script Editor's explorer.",
+            json!({
+                "what": s("bars, indicator, trades or screener."),
+                "file": s("A path in the scripts folder, e.g. exports/btc-daily.csv."),
+                "symbol": s("For bars."), "timeframe": s("For bars."),
+                "name": s("For indicator: its title from get_chart."),
+                "script": s("For trades: the strategy's file, when there are several."),
+                "from": s("Optional start (UTC)."), "to": s("Optional end."),
+                "count": t("integer"),
+            }),
+            &["what", "file"]
+        ),
+        tool(
+            "debug_script",
+            "Runs a Pine script in the Script Editor's debugger over the active chart's bars (with its inputs on the chart) and answers with its top-level variables' values bar by bar, as CSV, and where it stopped if it hit an error. Use it to find why a script misbehaves. Opens the Debug tab.",
+            json!({
+                "file": s("The script, in the scripts folder (default: the one open in the editor)."),
+                "vars": {"description": "Optional: only these variables (names)."},
+                "count": {"type": "integer", "description": "The latest bars (default 20, at most 200)."},
+                "from": s("Optional start (UTC)."), "to": s("Optional end."),
+                "file_out": s("Optional: write every bar's values to this CSV file in the scripts folder instead."),
             }),
             &[]
         ),
@@ -218,9 +256,11 @@ pub fn specs() -> Value {
         ),
         tool(
             "indicator",
-            "Everything in one indicator's or script's settings dialog, on the active chart (by its title from get_chart). Actions: get (inputs, style, intervals, whether a default is saved); set {inputs: {id or title: value}}; style {plots?: [{plot (index or title), visible?, color? or colors?, width? 1-4, style? (line, line_with_breaks, step_line, histogram, columns, area, circles, cross, …)}], levels?: [{level, visible?, value?, color?, line_style? solid|dashed|dotted, width?}], fills?: [{fill, visible?, color? or colors?}], labels_on_scale?, precision? (\"default\" or 0-8)}; visibility {intervals: {seconds?, minutes?, hours?, days?, weeks?, months?: bool}}; defaults {do: reset|save|factory} (the dialog's Defaults menu); show; hide. Colours: #RRGGBB, #RRGGBBAA or a name.",
+            "Everything in one indicator's or script's settings dialog, on the active chart (by its title from get_chart). Actions: get (inputs, style, intervals, whether a default is saved); values {from?, to?, count? (default 100, at most 1000)} (its plots' values bar by bar, as CSV); set {inputs: {id or title: value}}; style {plots?: [{plot (index or title), visible?, color? or colors?, width? 1-4, style? (line, line_with_breaks, step_line, histogram, columns, area, circles, cross, …)}], levels?: [{level, visible?, value?, color?, line_style? solid|dashed|dotted, width?}], fills?: [{fill, visible?, color? or colors?}], labels_on_scale?, precision? (\"default\" or 0-8)}; visibility {intervals: {seconds?, minutes?, hours?, days?, weeks?, months?: bool}}; defaults {do: reset|save|factory} (the dialog's Defaults menu); show; hide. Colours: #RRGGBB, #RRGGBBAA or a name.",
             json!({
-                "action": s("get, set, style, visibility, defaults, show or hide."),
+                "action": s("get, values, set, style, visibility, defaults, show or hide."),
+                "from": s("For values: start (UTC)."), "to": s("For values: end."),
+                "count": t("integer"),
                 "name": s("Its title or script file."),
                 "inputs": {"type": "object", "description": "For set: input id or title → new value."},
                 "plots": {"type": "array", "items": {"type": "object"}},
@@ -334,7 +374,7 @@ pub fn specs() -> Value {
         ),
         tool(
             "alerts",
-            "The user's alerts. Actions: list; create {one thing to watch, symbol? or watchlist?, op?: crossing|crossing_up|crossing_down|greater_than|less_than, freq?: once|once_per_bar|once_per_bar_close|every_time, timeframe?, expires_days?, message?, name?}. What to watch: value (a price); change_pct (a move in %, e.g. 5, with op up, down or either; over bars? bars of timeframe?, default 1 day); drawing (a line's id from drawings list: the price against it, following it if it moves); indicator with plot? (a plot of a study on the chart against value, or against the price without value); indicator with script_alert (a script's alertcondition title, or \"any\" for its alert() calls). watchlist: a list's name, every symbol in it watched on its own (for change_pct and indicators, not a price or a drawing); delete {id}; pause {id}; resume {id}; move {id, price} (a price alert's level, as dragging its line); delete_all {confirm: true} (every alert, no undo: ask the user first).",
+            "The user's alerts. Actions: list; create {one thing to watch, symbol? or watchlist?, op?: crossing|crossing_up|crossing_down|greater_than|less_than, freq?: once|once_per_bar|once_per_bar_close|every_time, timeframe?, expires_days?, message?, name?}. What to watch: value (a price); change_pct (a move in %, e.g. 5, with op up, down or either; over bars? bars of timeframe?, default 1 day); drawing (a line's id from drawings list: the price against it, following it if it moves); indicator with plot? (a plot of a study on the chart against value, or against the price without value); indicator with script_alert (a script's alertcondition title, or \"any\" for its alert() calls). watchlist: a list's name, every symbol in it watched on its own (for change_pct and indicators, not a price or a drawing); delete {id}; pause {id}; resume {id}; move {id, price} (a price alert's level, as dragging its line); delete_all {confirm: true} (every alert, no undo: ask the user first). tell_chat: true on create also notes it in this chat when it fires, and you're told with the user's next message (use it when the user wants to hear about it here).",
             json!({
                 "action": s("list, create, delete, pause, resume, move or delete_all."),
                 "price": t("number"), "confirm": t("boolean"),
@@ -343,6 +383,7 @@ pub fn specs() -> Value {
                 "message": t("string"), "name": t("string"), "id": t("integer"),
                 "change_pct": t("number"), "bars": t("integer"), "drawing": t("integer"), "script_alert": t("string"),
                 "watchlist": t("string"), "timeframe": t("string"), "expires_days": t("integer"),
+                "tell_chat": t("boolean"),
             }),
             &["action"]
         ),
@@ -468,6 +509,9 @@ impl App {
         Some(match name {
             "get_chart" => pretty(&self.chart_summary()),
             "get_bars" => {
+                if let Some(r) = self.bars_elsewhere((chat, request, id), a) {
+                    return r;
+                }
                 let n = a.get("count").and_then(Value::as_u64).unwrap_or(100).clamp(1, 1000) as usize;
                 let from = a.get("from").and_then(super::control::parse_time);
                 let to = a.get("to").and_then(super::control::parse_time);
@@ -608,6 +652,9 @@ impl App {
                     )),
                 }
             }
+            "symbol_info" => return self.tool_symbol_info((chat, request, id), a),
+            "export" => return self.tool_export((chat, request, id), a),
+            "debug_script" => return self.tool_debug((chat, request, id), a),
             "strategy_report" => match self.strategy_for(a) {
                 Some(run) => {
                     let csv = crate::strategy::trades_csv(&run.broker, &self.chart.tz);
@@ -666,10 +713,29 @@ impl App {
             "strategy_settings" => self.tool_strategy_settings(a),
             "strategy_lab" => return self.tool_strategy_lab((chat, request, id), a),
             "paper_trading" => self.tool_paper(a),
-            "alerts" => match self.tool_alerts_more(a) {
-                Some(v) => v,
-                None => self.tool_alerts(a),
-            },
+            "alerts" => {
+                let before: Vec<i64> = self.alerts.list.iter().map(|(x, _)| x.id).collect();
+                let r = match self.tool_alerts_more(a) {
+                    Some(v) => v,
+                    None => self.tool_alerts(a),
+                };
+                // A new alert that reports in this chat when it fires.
+                if a.get("tell_chat").and_then(Value::as_bool) == Some(true) && !r["isError"].as_bool().unwrap_or(false)
+                {
+                    let new: Vec<i64> = self
+                        .alerts
+                        .list
+                        .iter()
+                        .map(|(x, _)| x.id)
+                        .filter(|x| !before.contains(x))
+                        .collect();
+                    if let Some(c) = self.claude.chat_mut(chat) {
+                        c.alerts.extend(new);
+                        self.claude.dirty = true;
+                    }
+                }
+                r
+            }
             "workspaces" => self.tool_workspaces(a),
             "appearance" => self.tool_appearance(a),
             "templates" => return self.tool_templates((chat, request, id), a),
@@ -884,6 +950,10 @@ impl App {
             }
             (Then::Index { batch }, best) => {
                 self.index_found(batch, &p.query, best);
+                return;
+            }
+            (Then::Data { req }, best) => {
+                self.data_found((p.chat, &p.request, &p.id), req, best, &p.query);
                 return;
             }
             (Then::List, _) => {
