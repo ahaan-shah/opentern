@@ -2150,6 +2150,9 @@ msgstr "Dieses Konto löschen"
 msgid "Delete {0}"
 msgstr "{0} löschen"
 
+msgid "Delete {0} items?"
+msgstr "{0} Elemente löschen?"
+
 #, message
 msgid "Delete {f}? Choose Delete again to confirm."
 msgstr "{f} löschen? Wähle zur Bestätigung noch einmal Löschen."
@@ -2172,6 +2175,10 @@ msgstr "Vorlage {0} gelöscht"
 #, message
 msgid "Deleted {0}"
 msgstr "{0} gelöscht"
+
+#, message
+msgid "Deleted {0} items."
+msgstr "{0} Elemente gelöscht."
 
 #, message
 msgid "Deleted {0}."
@@ -2423,6 +2430,9 @@ msgstr "Ease of Movement"
 
 msgid "Easter Monday"
 msgstr "Ostermontag"
+
+msgid "Edit"
+msgstr "Bearbeiten"
 
 msgid "Edit alert"
 msgstr "Alarm bearbeiten"
@@ -4499,6 +4509,9 @@ msgstr "Neuer Chat"
 msgid "New device? On it, open Export and import → Import → Receive."
 msgstr "Neues Gerät? Öffne dort Export und Import → Import → Empfangen."
 
+msgid "New file"
+msgstr "Neue Datei"
+
 msgid "New folder"
 msgstr "Neuer Ordner"
 
@@ -4528,9 +4541,6 @@ msgstr "Neues Papierkonto"
 
 msgid "New price scale"
 msgstr "Neue Preisskala"
-
-msgid "New script"
-msgstr "Neues Skript"
 
 msgid "New script, by kind"
 msgstr "Neues Skript, nach Art"
@@ -5471,6 +5481,9 @@ msgstr "Enter für {0} drücken"
 
 msgid "Press keys"
 msgstr "Tasten drücken"
+
+msgid "Preview"
+msgstr "Vorschau"
 
 msgid "Previous 7 days"
 msgstr "Letzte 7 Tage"
@@ -6798,6 +6811,9 @@ msgstr "{qty} {sym} zu {price} verkauft"
 msgid "Solid"
 msgstr "Durchgezogen"
 
+msgid "Some are on the chart. Deleting them takes them off the chart too."
+msgstr "Einige sind auf dem Chart. Beim Löschen werden sie auch vom Chart entfernt."
+
 msgid "Some stocks showed a sudden drop or jump on 1 January where Yahoo had only partly adjusted for a split or bonus. Those charts are smooth again."
 msgstr "Manche Aktien zeigten am 1. Januar einen plötzlichen Sprung oder Absturz, wo Yahoo einen Split oder Bonus nur teilweise bereinigt hatte. Diese Charts sind wieder glatt."
 
@@ -7217,6 +7233,9 @@ msgstr "Wird getestet"
 
 msgid "Text"
 msgstr "Text"
+
+msgid "Text file"
+msgstr "Textdatei"
 
 msgid "Text on lines and boxes"
 msgstr "Text auf Linien und Rechtecken"

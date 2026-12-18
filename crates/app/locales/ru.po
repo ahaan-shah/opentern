@@ -2150,6 +2150,9 @@ msgstr "Удалить этот счёт"
 msgid "Delete {0}"
 msgstr "Удалить {0}"
 
+msgid "Delete {0} items?"
+msgstr "Удалить элементы ({0})?"
+
 #, message
 msgid "Delete {f}? Choose Delete again to confirm."
 msgstr "Удалить {f}? Выберите «Удалить» ещё раз для подтверждения."
@@ -2172,6 +2175,10 @@ msgstr "Шаблон {0} удалён"
 #, message
 msgid "Deleted {0}"
 msgstr "Удалено: {0}"
+
+#, message
+msgid "Deleted {0} items."
+msgstr "Удалено элементов: {0}."
 
 #, message
 msgid "Deleted {0}."
@@ -2423,6 +2430,9 @@ msgstr "Лёгкость движения"
 
 msgid "Easter Monday"
 msgstr "Пасхальный понедельник"
+
+msgid "Edit"
+msgstr "Изменить"
 
 msgid "Edit alert"
 msgstr "Изменить оповещение"
@@ -4499,6 +4509,9 @@ msgstr "Новый чат"
 msgid "New device? On it, open Export and import → Import → Receive."
 msgstr "Новое устройство? Откройте на нём Экспорт и импорт → Импорт → Получить."
 
+msgid "New file"
+msgstr "Новый файл"
+
 msgid "New folder"
 msgstr "Новая папка"
 
@@ -4528,9 +4541,6 @@ msgstr "Новый демосчёт"
 
 msgid "New price scale"
 msgstr "Новая шкала цен"
-
-msgid "New script"
-msgstr "Новый скрипт"
 
 msgid "New script, by kind"
 msgstr "Новый скрипт по типу"
@@ -5471,6 +5481,9 @@ msgstr "Нажмите Enter для {0}"
 
 msgid "Press keys"
 msgstr "Нажмите клавиши"
+
+msgid "Preview"
+msgstr "Просмотр"
 
 msgid "Previous 7 days"
 msgstr "Последние 7 дней"
@@ -6798,6 +6811,9 @@ msgstr "Продано {qty} {sym} по {price}"
 msgid "Solid"
 msgstr "Сплошная"
 
+msgid "Some are on the chart. Deleting them takes them off the chart too."
+msgstr "Некоторые из них на графике. При удалении они исчезнут и с графика."
+
 msgid "Some stocks showed a sudden drop or jump on 1 January where Yahoo had only partly adjusted for a split or bonus. Those charts are smooth again."
 msgstr "У некоторых акций 1 января был внезапный обвал или скачок там, где Yahoo лишь частично учёл сплит или бонусные акции. Теперь эти графики снова ровные."
 
@@ -7217,6 +7233,9 @@ msgstr "Проверка"
 
 msgid "Text"
 msgstr "Текст"
+
+msgid "Text file"
+msgstr "Текстовый файл"
 
 msgid "Text on lines and boxes"
 msgstr "Текст на линиях и прямоугольниках"

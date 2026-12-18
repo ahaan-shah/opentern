@@ -1118,6 +1118,10 @@ impl App {
         // Always said, as the folder can move after a chat starts (the
         // system prompt keeps the one it started with).
         s.push_str(&format!("Scripts folder: {}.\n", self.scripts_dir().display()));
+        // The user's own instructions, written in the Script Editor.
+        if self.scripts_dir().join("AGENTS.md").is_file() {
+            s.push_str("The user's instructions for you are in AGENTS.md in the scripts folder: follow them.\n");
+        }
         if let Some(c) = self.claude.chat().filter(|c| !c.fired.is_empty()) {
             s.push_str(&format!(
                 "Alerts you set that fired since the last message: {}.\n",
@@ -5389,7 +5393,14 @@ fn elapsed(s: u64) -> String {
 
 /// Enough Markdown for chat replies: paragraphs, headings, lists, code
 /// blocks, `inline code` and **bold**.
-fn markdown(ui: &mut Ui, t: &Theme, text: &str, key: (u64, usize), scripts: &[String], open: &mut Option<String>) {
+pub(crate) fn markdown(
+    ui: &mut Ui,
+    t: &Theme,
+    text: &str,
+    key: (u64, usize),
+    scripts: &[String],
+    open: &mut Option<String>,
+) {
     let mut in_code = false;
     let mut lang = String::new();
     let mut code = String::new();

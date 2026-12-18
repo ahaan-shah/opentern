@@ -2150,6 +2150,9 @@ msgstr ""
 msgid "Delete {0}"
 msgstr ""
 
+msgid "Delete {0} items?"
+msgstr ""
+
 #, message
 msgid "Delete {f}? Choose Delete again to confirm."
 msgstr ""
@@ -2171,6 +2174,10 @@ msgstr ""
 
 #, message
 msgid "Deleted {0}"
+msgstr ""
+
+#, message
+msgid "Deleted {0} items."
 msgstr ""
 
 #, message
@@ -2422,6 +2429,9 @@ msgid "Ease of Movement"
 msgstr ""
 
 msgid "Easter Monday"
+msgstr ""
+
+msgid "Edit"
 msgstr ""
 
 msgid "Edit alert"
@@ -4499,6 +4509,9 @@ msgstr ""
 msgid "New device? On it, open Export and import → Import → Receive."
 msgstr ""
 
+msgid "New file"
+msgstr ""
+
 msgid "New folder"
 msgstr ""
 
@@ -4527,9 +4540,6 @@ msgid "New paper account"
 msgstr ""
 
 msgid "New price scale"
-msgstr ""
-
-msgid "New script"
 msgstr ""
 
 msgid "New script, by kind"
@@ -5470,6 +5480,9 @@ msgid "Press Enter for {0}"
 msgstr ""
 
 msgid "Press keys"
+msgstr ""
+
+msgid "Preview"
 msgstr ""
 
 msgid "Previous 7 days"
@@ -6798,6 +6811,9 @@ msgstr ""
 msgid "Solid"
 msgstr ""
 
+msgid "Some are on the chart. Deleting them takes them off the chart too."
+msgstr ""
+
 msgid "Some stocks showed a sudden drop or jump on 1 January where Yahoo had only partly adjusted for a split or bonus. Those charts are smooth again."
 msgstr ""
 
@@ -7216,6 +7232,9 @@ msgid "Testing"
 msgstr ""
 
 msgid "Text"
+msgstr ""
+
+msgid "Text file"
 msgstr ""
 
 msgid "Text on lines and boxes"

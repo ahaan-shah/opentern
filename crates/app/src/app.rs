@@ -1105,6 +1105,11 @@ impl App {
                 if let Some(f) = self.script_files().into_iter().find(|f| !f.contains('/')) {
                     self.editor.renaming = Some((f.clone(), f));
                 }
+            } else if let Some(f) = part.strip_prefix("open:") {
+                // A file of the scripts folder open in the Script Editor.
+                self.open_in_editor(f);
+                self.editor.started = true;
+                self.layout.tab = Some(crate::shell::Tab::Editor);
             } else if let Some(tab) = part.strip_prefix("tab:") {
                 self.layout.tab = crate::shell::Tab::ALL
                     .into_iter()

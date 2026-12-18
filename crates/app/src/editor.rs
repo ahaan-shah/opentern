@@ -16,7 +16,9 @@ use egui::text::{CCursor, CCursorRange, LayoutJob, TextFormat};
 use egui::{Align2, Color32, CornerRadius, FontId, Id, Key, Modifiers, Rect, Sense, Stroke, Ui, pos2, vec2};
 use std::time::SystemTime;
 
+mod arrange;
 pub(crate) mod find;
+mod preview;
 
 /// An open file (a tab).
 pub struct Doc {
@@ -33,6 +35,8 @@ pub struct Doc {
     /// What it was made as from the New script menu, for its watermark
     /// while empty.
     pub(crate) kind: Option<NewKind>,
+    /// A Markdown or CSV file shown rendered (`preview.rs`), not as text.
+    pub(crate) preview: bool,
 }
 
 impl Doc {
@@ -68,6 +72,8 @@ pub struct Editor {
     /// A script on a chart whose Delete was chosen: "Delete …?" asks over
     /// the editor (`delete_prompt`).
     pub(crate) confirm_delete: Option<String>,
+    /// Several picked rows whose Delete was chosen: the same dialog asks.
+    pub(crate) confirm_many: Vec<String>,
     explorer_w: f32,
     /// Where the cursor is, for the status bar: (line, column), 1-based.
     caret: (usize, usize),
@@ -76,7 +82,10 @@ pub struct Editor {
     /// The explorer's filter field is open.
     filtering: bool,
     scripts_open: bool,
+    /// The Outline is open: kept in the workspace, so one closed stays
+    /// closed (read the first time the explorer shows).
     outline_open: bool,
+    outline_read: bool,
     /// Problems / Output under the code: open, and which (0, 1).
     pub(crate) panel_open: bool,
     pub(crate) panel_tab: u8,
@@ -100,12 +109,20 @@ pub struct Editor {
     new_dir: String,
     /// Tried opening the first script once (an empty editor stays empty
     /// after the last tab is closed).
-    started: bool,
+    pub(crate) started: bool,
     /// The explorer row the keys act on (a script or folder path). The
     /// explorer has the keyboard once a row is clicked (`listnav`).
     cursor: Option<String>,
     /// A script copied (false) or cut (true) for pasting into a folder.
     clip: Option<(String, bool)>,
+    /// Rows picked with Ctrl or Shift held (two or more), for dragging,
+    /// moving or deleting together; `anchor` is where Shift's run starts.
+    picked: Vec<String>,
+    anchor: Option<String>,
+    /// Each folder's own order of its files and folders (names), once
+    /// rearranged by dragging; others are alphabetical, folders first.
+    /// Read from the workspace the first time the explorer shows.
+    order: Option<std::collections::HashMap<String, Vec<String>>>,
     /// The open script the explorer last saw: switching tabs moves its
     /// lit row to the new one.
     seen_active: Option<String>,
@@ -129,12 +146,14 @@ impl Default for Editor {
             renaming: None,
             deleting: None,
             confirm_delete: None,
+            confirm_many: Vec::new(),
             explorer_w: 250.0,
             caret: (1, 1),
             sidebar: true,
             filtering: false,
             scripts_open: true,
             outline_open: true,
+            outline_read: false,
             panel_open: false,
             panel_tab: 0,
             panel_h: PANEL_H,
@@ -148,6 +167,9 @@ impl Default for Editor {
             started: false,
             cursor: None,
             clip: None,
+            picked: Vec::new(),
+            anchor: None,
+            order: None,
             seen_active: None,
             complete: None,
             debug: Default::default(),
@@ -284,6 +306,21 @@ fn new_script_rows(ui: &mut Ui, t: &Theme) -> Option<(Lang, NewKind)> {
     if w::menu_item(ui, t, Some(ph::BOOKS), tr("Library"), Lang::Pine.ext(), false).clicked() {
         picked = Some((Lang::Pine, NewKind::Library));
     }
+    // Notes, instructions for the agents and data: opened here, never run.
+    w::menu_rule(ui, t);
+    let text = w::submenu(ui, t, Some(ph::FILE_TEXT), tr("Text file"), 210.0, |ui| {
+        let mut pick = None;
+        for lang in [Lang::Text, Lang::Markdown, Lang::Csv] {
+            let (icon, _) = file_icon(lang);
+            if w::menu_item(ui, t, Some(icon), lang_name(lang), lang.ext(), false).clicked() {
+                pick = Some(lang);
+            }
+        }
+        pick
+    });
+    if let Some(Some(lang)) = text {
+        picked = Some((lang, NewKind::Indicator));
+    }
     if picked.is_some() {
         ui.close();
     }
@@ -419,6 +456,7 @@ fn constants(lang: Lang) -> &'static [&'static str] {
         Lang::Pine => &["true", "false", "na"],
         Lang::Luau => &["true", "false", "nil"],
         Lang::Js | Lang::Ts => &["true", "false", "null", "undefined", "NaN", "Infinity"],
+        Lang::Text | Lang::Markdown | Lang::Csv => &[],
     }
 }
 
@@ -466,6 +504,14 @@ pub fn highlight(text: &str, lang: Lang, t: &Theme, font: FontId) -> LayoutJob {
         Lang::Pine => ("//", PINE_KEYWORDS),
         Lang::Luau => ("--", LUAU_KEYWORDS),
         Lang::Js | Lang::Ts => ("//", JS_KEYWORDS),
+        // Text as it is: Markdown's headings stand out, nothing else.
+        Lang::Text | Lang::Markdown | Lang::Csv => {
+            for line in text.split_inclusive('\n') {
+                let head = lang == Lang::Markdown && line.trim_start().starts_with('#');
+                job.append(line, 0.0, fmt(if head { c.keyword } else { c.text }, false));
+            }
+            return job;
+        }
     };
     let consts = constants(lang);
     let chars: Vec<char> = text.chars().collect();
@@ -569,6 +615,9 @@ fn file_icon(lang: Lang) -> (&'static str, Color32) {
         Lang::Luau => (ph::MOON, Color32::from_rgb(0x7A, 0xA2, 0xF7)),
         Lang::Js => (ph::FILE_JS, Color32::from_rgb(0xE5, 0xC0, 0x4B)),
         Lang::Ts => (ph::FILE_TS, Color32::from_rgb(0x3C, 0x8C, 0xE7)),
+        Lang::Text => (ph::FILE_TXT, Color32::from_rgb(0x9A, 0xA0, 0xA6)),
+        Lang::Markdown => (ph::FILE_MD, Color32::from_rgb(0x6E, 0xA8, 0xD8)),
+        Lang::Csv => (ph::FILE_CSV, Color32::from_rgb(0x4C, 0xB0, 0x6A)),
     }
 }
 
@@ -579,6 +628,9 @@ fn lang_name(lang: Lang) -> &'static str {
         Lang::Luau => "Luau",
         Lang::Js => "JavaScript",
         Lang::Ts => "TypeScript",
+        Lang::Text => tr("Text"),
+        Lang::Markdown => "Markdown",
+        Lang::Csv => "CSV",
     }
 }
 
@@ -589,10 +641,12 @@ fn indent_unit(lang: Lang) -> &'static str {
     }
 }
 
+/// "" for files with no comments (text, Markdown, CSV).
 fn comment_prefix(lang: Lang) -> &'static str {
     match lang {
         Lang::Python => "#",
         Lang::Luau => "--",
+        Lang::Text | Lang::Markdown | Lang::Csv => "",
         _ => "//",
     }
 }
@@ -708,6 +762,7 @@ fn next_indent(line: &str, lang: Lang) -> String {
     let s = line.trim_end();
     let first = s.split_whitespace().next().unwrap_or("");
     let opens = match lang {
+        Lang::Text | Lang::Markdown | Lang::Csv => false,
         Lang::Python => s.ends_with(':'),
         Lang::Pine => {
             s.ends_with("=>")
@@ -761,35 +816,64 @@ enum Node {
 
 /// The explorer's rows: each folder's subfolders, then its scripts; a
 /// closed folder's contents left out.
-fn tree(files: &[String], dirs: &[String], open: &std::collections::HashSet<String>) -> Vec<Node> {
-    fn level(
-        at: &str,
-        depth: usize,
-        files: &[String],
-        dirs: &[String],
-        open: &std::collections::HashSet<String>,
-        out: &mut Vec<Node>,
-    ) {
-        for d in dirs.iter().filter(|d| parent_dir(d) == at) {
-            let is_open = open.contains(d);
-            let count = files.iter().filter(|f| f.starts_with(&format!("{d}/"))).count();
-            out.push(Node::Dir {
-                path: d.clone(),
-                depth,
-                open: is_open,
-                count,
-            });
-            if is_open {
-                level(d, depth + 1, files, dirs, open, out);
+/// The explorer's rows in order: folders first, then files, each
+/// alphabetical (`files` and `dirs` come sorted), unless the folder was
+/// rearranged (`order`): then its names go in that order, anything not in
+/// it after them.
+fn tree(
+    files: &[String],
+    dirs: &[String],
+    open: &std::collections::HashSet<String>,
+    order: &std::collections::HashMap<String, Vec<String>>,
+) -> Vec<Node> {
+    struct Tree<'a> {
+        files: &'a [String],
+        dirs: &'a [String],
+        open: &'a std::collections::HashSet<String>,
+        order: &'a std::collections::HashMap<String, Vec<String>>,
+    }
+    fn level(at: &str, depth: usize, tr: &Tree, out: &mut Vec<Node>) {
+        let kids = arrange::children(at, tr.files, tr.dirs, tr.order);
+        for (dir, p) in kids {
+            if dir {
+                let is_open = tr.open.contains(p);
+                let count = tr.files.iter().filter(|f| f.starts_with(&format!("{p}/"))).count();
+                out.push(Node::Dir {
+                    path: p.clone(),
+                    depth,
+                    open: is_open,
+                    count,
+                });
+                if is_open {
+                    level(p, depth + 1, tr, out);
+                }
+            } else {
+                out.push(Node::File { path: p.clone(), depth });
             }
-        }
-        for f in files.iter().filter(|f| parent_dir(f) == at) {
-            out.push(Node::File { path: f.clone(), depth });
         }
     }
     let mut out = Vec::new();
-    level("", 0, files, dirs, open, &mut out);
+    let tr = Tree {
+        files,
+        dirs,
+        open,
+        order,
+    };
+    level("", 0, &tr, &mut out);
     out
+}
+
+/// What's being dragged in the explorer: one row, or the picked rows.
+#[derive(Clone, Debug)]
+pub(crate) struct Lifted(pub Vec<String>);
+
+/// Where dragged rows land: into a folder, or just before or after a row
+/// (in that row's folder, rearranging it).
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Place {
+    Into(String),
+    Before(String),
+    After(String),
 }
 
 impl App {
@@ -803,7 +887,7 @@ impl App {
             self.editor.active = i;
             return;
         }
-        let Some(lang) = Lang::of(file) else { return };
+        let Some(lang) = Lang::of_file(file) else { return };
         // A bundled built-in: its source, read-only, as the others'.
         if let Some(b) = crate::sources::BUNDLED.iter().find(|b| b.file == file) {
             self.editor.docs.push(Doc {
@@ -816,6 +900,7 @@ impl App {
                 readonly: true,
                 jump: None,
                 kind: None,
+                preview: false,
             });
             self.editor.active = self.editor.docs.len() - 1;
             return;
@@ -826,12 +911,14 @@ impl App {
             key: file.to_string(),
             title: base_name(file).to_string(),
             lang,
-            saved: text.clone(),
-            text,
             mtime: std::fs::metadata(&path).and_then(|m| m.modified()).ok(),
             readonly: false,
             jump: None,
             kind: None,
+            // Markdown and CSV open rendered when there's something in them.
+            preview: preview::renders(lang) && !text.trim().is_empty(),
+            saved: text.clone(),
+            text,
         });
         self.editor.active = self.editor.docs.len() - 1;
         self.editor.status.clear();
@@ -856,6 +943,7 @@ impl App {
             readonly: true,
             jump: None,
             kind: None,
+            preview: false,
         });
         self.editor.active = self.editor.docs.len() - 1;
     }
@@ -939,7 +1027,7 @@ impl App {
     }
 
     fn duplicate_script(&mut self, file: &str) {
-        let Some(lang) = Lang::of(file) else { return };
+        let Some(lang) = Lang::of_file(file) else { return };
         let stem = base_name(file).strip_suffix(lang.ext()).unwrap_or(base_name(file));
         let name = self.free_name(parent_dir(file), &format!("{stem} copy"), lang.ext());
         let root = self.scripts_dir();
@@ -952,6 +1040,14 @@ impl App {
     /// Open tabs, and the explorer's state, follow a file or folder that
     /// moved from `from` to `to`.
     fn follow_move(&mut self, from: &str, to: &str) {
+        self.order_follow(from, to);
+        for p in self.editor.picked.iter_mut().chain(self.editor.anchor.iter_mut()) {
+            if p == from {
+                *p = to.to_string();
+            } else if let Some(rest) = p.strip_prefix(&format!("{from}/")) {
+                *p = format!("{to}/{rest}");
+            }
+        }
         let moved = |k: &str| -> Option<String> {
             if k == from {
                 Some(to.to_string())
@@ -962,7 +1058,13 @@ impl App {
         for d in self.editor.docs.iter_mut().filter(|d| !d.readonly) {
             if let Some(k) = moved(&d.key) {
                 d.title = base_name(&k).to_string();
-                d.lang = Lang::of(&k).unwrap_or(d.lang);
+                d.lang = Lang::of_file(&k).unwrap_or(d.lang);
+                if !d.lang.is_script() {
+                    d.kind = None;
+                }
+                if !preview::renders(d.lang) {
+                    d.preview = false;
+                }
                 d.key = k;
             }
         }
@@ -982,8 +1084,8 @@ impl App {
             return;
         }
         // A script keeps its language: "My RSI" becomes "My RSI.pine".
-        let name = match Lang::of(from) {
-            Some(lang) if !is_dir && Lang::of(to).is_none() => format!("{to}{}", lang.ext()),
+        let name = match Lang::of_file(from) {
+            Some(lang) if !is_dir && Lang::of_file(to).is_none() => format!("{to}{}", lang.ext()),
             _ => to.to_string(),
         };
         let dest = join_path(parent_dir(from), &name);
@@ -1160,6 +1262,11 @@ impl App {
         if d.readonly {
             return;
         }
+        // Text, Markdown and CSV only save.
+        if !d.lang.is_script() {
+            self.save_script();
+            return;
+        }
         let file = d.key.clone();
         if self.python_held(&file) {
             if self.editor.trust_asked.as_deref() != Some(&file) {
@@ -1226,7 +1333,7 @@ impl App {
 
     pub(crate) fn editor_tab(&mut self, ui: &mut Ui, t: &Theme) {
         self.sync_editor_files();
-        let files = self.script_files();
+        let files = self.explorer_files();
         if !self.editor.started {
             self.editor.started = true;
             if self.editor.docs.is_empty()
@@ -1262,9 +1369,10 @@ impl App {
         let full = ui.max_rect();
         // While "Delete …?" asks, the editor under it takes no input, and
         // Esc cancels it.
-        if self.editor.confirm_delete.is_some() {
+        if self.editor.confirm_delete.is_some() || !self.editor.confirm_many.is_empty() {
             if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
                 self.editor.confirm_delete = None;
+                self.editor.confirm_many.clear();
             }
             ui.disable();
         }
@@ -1290,6 +1398,7 @@ impl App {
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(main));
         child.set_clip_rect(main.intersect(ui.clip_rect()));
         self.editor_main(&mut child, t);
+        self.drop_on_code(ui, t, main);
         // After the explorer and the code, so its line shows whole (as the
         // Problems panel's does) and it takes the pointer over them.
         if self.editor.sidebar {
@@ -1309,10 +1418,16 @@ impl App {
     /// "Delete …?" over the editor (and only the editor): a script on a
     /// chart is about to be deleted. Its Delete takes it off every chart
     /// first; Cancel, Esc or a click beside it keeps it.
-    fn delete_prompt(&mut self, ui: &Ui, t: &Theme, over: Rect) {
-        let Some(file) = self.editor.confirm_delete.clone() else {
-            return;
+    fn delete_prompt(&mut self, ui: &mut Ui, t: &Theme, over: Rect) {
+        let many = self.editor.confirm_many.clone();
+        let file = match (&self.editor.confirm_delete, many.len()) {
+            (_, 2..) => String::new(),
+            (Some(f), _) => f.clone(),
+            (None, _) => return,
         };
+        // Several: whether any is on a chart (only then is there a line
+        // saying so).
+        let on_chart = !many.is_empty() && many.iter().any(|f| self.script_on_a_chart(f));
         let ctx = ui.ctx().clone();
         let id = Id::new("delete-script-prompt");
         let dim = egui::Area::new(id.with("dim"))
@@ -1329,6 +1444,11 @@ impl App {
         let mut close = dim.clicked();
         let mut delete = false;
         let name = file.rsplit('/').next().unwrap_or(&file);
+        let title = if many.len() > 1 {
+            trf!("Delete {} items?", many.len())
+        } else {
+            trf!("Delete {name}?")
+        };
         // The dialog's padding is 22 a side; keep 16 clear of the editor's
         // edges.
         let width = (over.width() - 44.0 - 32.0).clamp(200.0, 400.0);
@@ -1340,12 +1460,24 @@ impl App {
             .show(&ctx, |ui| {
                 crate::dialogs::dialog_frame(t).show(ui, |ui| {
                     let slots = crate::dialogs::sheen_slots(ui);
-                    if crate::dialogs::frame(ui, t, &trf!("Delete {name}?"), width, |ui| {
-                        ui.label(
-                            egui::RichText::new(tr("It's on the chart. Deleting it takes it off the chart too."))
+                    if crate::dialogs::frame(ui, t, &title, width, |ui| {
+                        if many.len() < 2 {
+                            ui.label(
+                                egui::RichText::new(tr("It's on the chart. Deleting it takes it off the chart too."))
+                                    .color(t.text2),
+                            );
+                            ui.add_space(16.0);
+                        } else if on_chart {
+                            ui.label(
+                                egui::RichText::new(tr(
+                                    "Some are on the chart. Deleting them takes them off the chart too.",
+                                ))
                                 .color(t.text2),
-                        );
-                        ui.add_space(16.0);
+                            );
+                            ui.add_space(16.0);
+                        } else {
+                            ui.add_space(4.0);
+                        }
                         // A fixed-size row: a bare right-to-left layout takes
                         // the whole height.
                         ui.allocate_ui_with_layout(
@@ -1370,10 +1502,101 @@ impl App {
             });
         if delete {
             self.editor.confirm_delete = None;
-            self.delete_script_everywhere(&file);
+            self.editor.confirm_many.clear();
+            if many.len() > 1 {
+                self.delete_rows(&many);
+            } else {
+                self.delete_script_everywhere(&file);
+            }
         } else if close {
             self.editor.confirm_delete = None;
+            self.editor.confirm_many.clear();
         }
+    }
+
+    /// Files dragged from the explorer onto the code open there (a file
+    /// already open switches to its tab); folders are left out. The area
+    /// is outlined while they're over it.
+    fn drop_on_code(&mut self, ui: &Ui, t: &Theme, main: Rect) {
+        let Some(l) = egui::DragAndDrop::payload::<Lifted>(ui.ctx()) else {
+            return;
+        };
+        let Some(p) = ui.ctx().pointer_latest_pos() else { return };
+        if !main.contains(p) {
+            return;
+        }
+        let root = self.scripts_dir();
+        let files: Vec<String> =
+            l.0.iter()
+                .filter(|f| Lang::of_file(f).is_some() && !root.join(f).is_dir())
+                .cloned()
+                .collect();
+        if files.is_empty() {
+            return;
+        }
+        let r = main.shrink(3.0);
+        let painter = ui
+            .ctx()
+            .layer_painter(egui::LayerId::new(egui::Order::Foreground, Id::new("code-drop")));
+        painter.rect_filled(r, CornerRadius::same(8), t.accent_soft().gamma_multiply(0.5));
+        painter.rect_stroke(
+            r,
+            CornerRadius::same(8),
+            Stroke::new(1.5, t.accent.gamma_multiply(0.7)),
+            egui::StrokeKind::Inside,
+        );
+        if ui.input(|i| i.pointer.any_released()) {
+            egui::DragAndDrop::clear_payload(ui.ctx());
+            for f in &files {
+                self.open_in_editor(f);
+            }
+        }
+    }
+
+    /// What dragging `path` lifts: the picked rows when it's one of them,
+    /// else just it.
+    fn lifted(&self, path: &str) -> Lifted {
+        if self.editor.picked.len() > 1 && self.editor.picked.iter().any(|p| p == path) {
+            Lifted(self.editor.picked.clone())
+        } else {
+            Lifted(vec![path.to_string()])
+        }
+    }
+
+    /// A Ctrl click adds a row to the picked ones or takes it out; a Shift
+    /// click picks every row from the last one clicked to this one, as the
+    /// Object tree does. `order`: the rows as shown.
+    fn pick_row(&mut self, order: &[(String, bool)], path: String, shift: bool) {
+        let e = &mut self.editor;
+        // The row lit before (the last one clicked, or the open file) is
+        // where a run starts and what a first Ctrl click adds to.
+        let lit = e
+            .anchor
+            .clone()
+            .or_else(|| e.cursor.clone())
+            .or_else(|| e.docs.get(e.active).map(|d| d.key.clone()))
+            .filter(|p| order.iter().any(|(q, _)| q == p));
+        let at = |p: &str| order.iter().position(|(q, _)| q == p);
+        if shift && let Some(a) = lit.as_deref().and_then(at) {
+            if let Some(b) = at(&path) {
+                let (lo, hi) = (a.min(b), a.max(b));
+                e.picked = order[lo..=hi].iter().map(|(p, _)| p.clone()).collect();
+            }
+        } else {
+            if e.picked.is_empty()
+                && let Some(l) = &lit
+                && *l != path
+            {
+                e.picked.push(l.clone());
+            }
+            if let Some(i) = e.picked.iter().position(|p| *p == path) {
+                e.picked.remove(i);
+            } else {
+                e.picked.push(path.clone());
+            }
+            e.anchor = Some(path.clone());
+        }
+        e.cursor = Some(path);
     }
 
     fn explorer(&mut self, ui: &mut Ui, t: &Theme, files: &[String]) {
@@ -1399,6 +1622,8 @@ impl App {
         let (mut keys, nav) = crate::listnav::List::<String>::begin(ui, keys_id, full, claim);
         if let Some(k) = &nav.moved {
             self.editor.cursor = Some(k.clone());
+            self.editor.picked.clear();
+            self.editor.anchor = Some(k.clone());
         }
         // Rows in the order shown: (path, is a folder).
         let mut order: Vec<(String, bool)> = Vec::new();
@@ -1435,7 +1660,7 @@ impl App {
             let dir = self.editor.new_dir.clone();
             self.new_folder(&dir);
         }
-        let add = w::tool_button(&mut bar, t, ph::PLUS, tr("New script"), false, 26.0);
+        let add = w::tool_button(&mut bar, t, ph::PLUS, tr("New file"), false, 26.0);
         let menu_id = Id::new("new-script-menu");
         if self.still_menu.as_deref() == Some("new-script") {
             self.still_menu = None;
@@ -1460,6 +1685,10 @@ impl App {
             y += 38.0;
         }
 
+        if !self.editor.outline_read {
+            self.editor.outline_read = true;
+            self.editor.outline_open = self.store.value("editor_outline").as_deref() != Some("closed");
+        }
         // The outline sits at the bottom, the files above it.
         let outline_items = self.editor.doc().map(|d| outline(&d.text, d.lang)).unwrap_or_default();
         let outline_h = if self.editor.outline_open {
@@ -1478,6 +1707,14 @@ impl App {
         }
         let mut open = None;
         let mut action: Option<(u8, String)> = None;
+        let rows_order = self.explorer_order().clone();
+        let (ctrl, shift) = ui.input(|i| (i.modifiers.command, i.modifiers.shift));
+        // A Ctrl or Shift click (picking rows), handled once every row is
+        // in `order`; where dragged rows would land, and where they did.
+        let mut click: Option<String> = None;
+        let mut hint: Option<(Place, Rect, usize)> = None;
+        let mut dropped: Option<(Vec<String>, Place)> = None;
+        let multi = self.editor.picked.len() > 1;
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(files_rect));
         child.set_clip_rect(files_rect.intersect(ui.clip_rect()));
         egui::ScrollArea::vertical()
@@ -1501,7 +1738,7 @@ impl App {
                     self.editor.new_dir.clear();
                     self.editor.cursor = None;
                 }
-                drop_target(ui, t, &head, "", &mut action);
+                row_drop(ui, &head, "", true, true, 0, &mut hint, &mut dropped);
                 head.context_menu(|ui| folder_menu(ui, t, "", &dirs, &mut action));
                 if root_open {
                     if files.is_empty() && dirs.is_empty() {
@@ -1515,7 +1752,7 @@ impl App {
                         });
                     }
                     let rows: Vec<Node> = if q.is_empty() {
-                        tree(files, &dirs, &self.editor.open_dirs)
+                        tree(files, &dirs, &self.editor.open_dirs, &rows_order)
                     } else {
                         files
                             .iter()
@@ -1543,7 +1780,7 @@ impl App {
                             let (glyph, col) = if is_dir {
                                 (ph::FOLDER_SIMPLE, Color32::from_rgb(0xE0, 0xA8, 0x4E))
                             } else {
-                                file_icon(Lang::of(&path).unwrap_or(Lang::Pine))
+                                file_icon(Lang::of_file(&path).unwrap_or(Lang::Pine))
                             };
                             ui.painter().text(
                                 pos2(x0 + 6.0, rowr.center().y),
@@ -1601,44 +1838,65 @@ impl App {
                                 count,
                             } => {
                                 order.push((path.clone(), true));
-                                let picked = lit.as_deref() == Some(path.as_str());
+                                let picked = if multi {
+                                    self.editor.picked.contains(&path)
+                                } else {
+                                    lit.as_deref() == Some(path.as_str())
+                                };
                                 let resp = dir_row(ui, t, base_name(&path), open, depth + 1, count, picked);
                                 keys.row_named(ui, t, path.clone(), pill(resp.rect), picked, base_name(&path));
                                 if resp.clicked() {
-                                    action = Some((15, path.clone()));
-                                    self.editor.cursor = Some(path.clone());
+                                    if ctrl || shift {
+                                        click = Some(path.clone());
+                                    } else {
+                                        action = Some((15, path.clone()));
+                                        self.editor.cursor = Some(path.clone());
+                                        self.editor.picked.clear();
+                                        self.editor.anchor = Some(path.clone());
+                                    }
                                 }
-                                if resp.double_clicked() {
+                                if resp.double_clicked() && !ctrl && !shift {
                                     action = Some((4, path.clone()));
                                 }
                                 if resp.drag_started() {
-                                    resp.dnd_set_drag_payload(path.clone());
+                                    resp.dnd_set_drag_payload(self.lifted(&path));
                                 }
-                                drop_target(ui, t, &resp, &path, &mut action);
+                                row_drop(ui, &resp, &path, true, open, depth + 1, &mut hint, &mut dropped);
                                 resp.context_menu(|ui| folder_menu(ui, t, &path, &dirs, &mut action));
                             }
                             Node::File { path: f, depth } => {
-                                let lang = Lang::of(&f).unwrap_or(Lang::Pine);
+                                let lang = Lang::of_file(&f).unwrap_or(Lang::Pine);
                                 let on_chart = self.scripts.iter().any(|r| r.file == f);
                                 let selected = lit.as_deref() == Some(f.as_str());
                                 let dirty = self.editor.docs.iter().any(|d| d.key == f && d.dirty());
                                 // Filtered: the path, so same names in two folders read apart.
                                 let label = if q.is_empty() { base_name(&f) } else { f.as_str() };
                                 order.push((f.clone(), false));
-                                let lifted = egui::DragAndDrop::payload::<String>(ui.ctx()).is_some_and(|d| *d == f);
+                                let lifted =
+                                    egui::DragAndDrop::payload::<Lifted>(ui.ctx()).is_some_and(|d| d.0.contains(&f));
+                                let selected = if multi {
+                                    self.editor.picked.contains(&f)
+                                } else {
+                                    selected
+                                };
                                 let resp = file_row(ui, t, lang, label, selected, on_chart, dirty, depth + 1, lifted);
                                 // The open script's fill already marks it.
                                 keys.row_named(ui, t, f.clone(), pill(resp.rect), selected, base_name(&f));
                                 if resp.drag_started() {
-                                    resp.dnd_set_drag_payload(f.clone());
+                                    resp.dnd_set_drag_payload(self.lifted(&f));
                                 }
-                                // Dropped on a script: into that script's folder.
-                                drop_target(ui, t, &resp, parent_dir(&f), &mut action);
+                                row_drop(ui, &resp, &f, false, false, depth + 1, &mut hint, &mut dropped);
                                 if resp.clicked() {
-                                    open = Some(f.clone());
-                                    self.editor.cursor = Some(f.clone());
+                                    if ctrl || shift {
+                                        click = Some(f.clone());
+                                    } else {
+                                        open = Some(f.clone());
+                                        self.editor.cursor = Some(f.clone());
+                                        self.editor.picked.clear();
+                                        self.editor.anchor = Some(f.clone());
+                                    }
                                 }
-                                if resp.double_clicked() {
+                                if resp.double_clicked() && !ctrl && !shift {
                                     action = Some((4, f.clone()));
                                 }
                                 resp.context_menu(|ui| {
@@ -1650,16 +1908,18 @@ impl App {
                                             ui.close();
                                         }
                                     };
-                                    item(
-                                        ui,
-                                        ph::PLAY,
-                                        if on_chart {
-                                            tr("Update on chart")
-                                        } else {
-                                            tr("Add to chart")
-                                        },
-                                        1,
-                                    );
+                                    if lang.is_script() {
+                                        item(
+                                            ui,
+                                            ph::PLAY,
+                                            if on_chart {
+                                                tr("Update on chart")
+                                            } else {
+                                                tr("Add to chart")
+                                            },
+                                            1,
+                                        );
+                                    }
                                     item(ui, ph::COPY, tr("Duplicate"), 2);
                                     item(ui, ph::PENCIL_SIMPLE, tr("Rename"), 4);
                                     let mut moved = None;
@@ -1676,6 +1936,34 @@ impl App {
                                 });
                             }
                         }
+                    }
+                }
+                // Where dragged rows would land: a line between rows, or
+                // a folder lit up.
+                if let Some((place, r, depth)) = &hint {
+                    drop_hint(ui, t, place, *r, *depth);
+                }
+                // Held near the top or bottom, the list scrolls on, so rows
+                // can go anywhere in a long list.
+                if egui::DragAndDrop::payload::<Lifted>(ui.ctx()).is_some()
+                    && let Some(p) = ui.ctx().pointer_latest_pos()
+                    && (files_rect.left()..=files_rect.right()).contains(&p.x)
+                {
+                    let edge = 28.0;
+                    let dt = ui.input(|i| i.stable_dt).min(0.05);
+                    let up = (files_rect.top() + edge - p.y).max(0.0);
+                    let down = (p.y - (files_rect.bottom() - edge)).max(0.0);
+                    let speed = |past: f32| {
+                        if past > 0.0 {
+                            (120.0 + past * 14.0).min(1600.0) * dt
+                        } else {
+                            0.0
+                        }
+                    };
+                    let dy = speed(up) - speed(down);
+                    if dy != 0.0 {
+                        ui.scroll_with_delta_animation(vec2(0.0, dy), egui::style::ScrollAnimation::none());
+                        ui.ctx().request_repaint();
                     }
                 }
                 // Built-ins' Pine source, read-only.
@@ -1703,20 +1991,25 @@ impl App {
 
         // A script being dragged follows the pointer as a small chip.
         let dirs = self.script_dirs();
-        if let Some(f) = egui::DragAndDrop::payload::<String>(ui.ctx())
-            && (files.contains(&*f) || dirs.contains(&*f))
+        if let Some(l) = egui::DragAndDrop::payload::<Lifted>(ui.ctx())
+            && let Some(f) = l.0.first()
+            && (files.contains(f) || dirs.contains(f))
             && let Some(at) = ui.ctx().pointer_hover_pos()
         {
             let p = ui
                 .ctx()
                 .layer_painter(egui::LayerId::new(egui::Order::Tooltip, Id::new("explorer-drag")));
             let font = theme::regular(13.0);
-            let name = base_name(&f).to_string();
+            // Several: the first one's name and how many more.
+            let name = match l.0.len() {
+                1 => base_name(f).to_string(),
+                n => format!("{} +{}", base_name(f), n - 1),
+            };
             let g = p.layout_no_wrap(name, font, c.text);
-            let (icon, col) = if dirs.contains(&*f) {
+            let (icon, col) = if dirs.contains(f) {
                 (ph::FOLDER_SIMPLE, Color32::from_rgb(0xE0, 0xA8, 0x4E))
             } else {
-                file_icon(Lang::of(&f).unwrap_or(Lang::Pine))
+                file_icon(Lang::of_file(f).unwrap_or(Lang::Pine))
             };
             let r = Rect::from_min_size(at + vec2(14.0, 6.0), vec2(g.size().x + 40.0, ROW));
             p.rect(
@@ -1756,6 +2049,10 @@ impl App {
         .clicked()
         {
             self.editor.outline_open = !self.editor.outline_open;
+            let v = if self.editor.outline_open { "open" } else { "closed" };
+            if let Err(e) = self.store.set_value("editor_outline", v) {
+                self.editor.status = msg!("Couldn't save: {e}");
+            }
         }
         let mut jump = None;
         if self.editor.outline_open {
@@ -1824,6 +2121,32 @@ impl App {
         if self.editor.renaming.is_none() {
             self.tree_keys(ui, &order, nav, &mut open, &mut action);
         }
+        if let Some(p) = click {
+            self.pick_row(&order, p, shift);
+        }
+        if let Some((paths, place)) = dropped {
+            self.place_rows(paths, place);
+        }
+        // With rows picked, the menu's Move to and Delete, and the Delete
+        // key, act on all of them.
+        let all = |p: &str| multi && self.editor.picked.iter().any(|q| q == p);
+        match &action {
+            Some((13, both)) => {
+                if let Some((file, dir)) = both.split_once('\0')
+                    && all(file)
+                {
+                    let picked = self.editor.picked.clone();
+                    self.place_rows(picked, Place::Into(dir.to_string()));
+                    action = None;
+                }
+            }
+            Some((6 | 11 | 16, p)) if all(p) => {
+                self.editor.deleting = None;
+                self.editor.confirm_many = self.editor.picked.clone();
+                action = None;
+            }
+            _ => {}
+        }
         if let Some(k) = open {
             match k.strip_prefix("builtin:") {
                 Some(id) => self.open_builtin_source(id),
@@ -1866,7 +2189,7 @@ impl App {
             Some((14, all)) => {
                 let mut parts = all.split('\0');
                 if let (Some(dir), Some(ext), Some(kind)) = (parts.next(), parts.next(), parts.next())
-                    && let Some(lang) = Lang::of(&format!("x{ext}"))
+                    && let Some(lang) = Lang::of_file(&format!("x{ext}"))
                 {
                     self.editor.new_dir = dir.to_string();
                     if !dir.is_empty() {
@@ -1998,7 +2321,7 @@ impl App {
 
     /// Copies a script into folder `dir` (a free name if it's taken).
     fn copy_script_to(&mut self, file: &str, dir: &str) {
-        let Some(lang) = Lang::of(file) else { return };
+        let Some(lang) = Lang::of_file(file) else { return };
         let name = base_name(file);
         let stem = name.strip_suffix(lang.ext()).unwrap_or(name);
         let stem = if parent_dir(file) == dir {
@@ -2086,7 +2409,11 @@ impl App {
         let panel = Rect::from_min_max(pos2(full.left(), full.bottom() - panel_h), full.max);
         let code = Rect::from_min_max(pos2(full.left(), crumbs.bottom()), pos2(full.right(), panel.top()));
         if code.height() > 30.0 {
-            self.code_view(ui, t, code);
+            if self.editor.doc().is_some_and(|d| d.preview && preview::renders(d.lang)) {
+                self.preview_view(ui, t, code);
+            } else {
+                self.code_view(ui, t, code);
+            }
         }
         self.problems(ui, t, panel);
         if self.editor.panel_open {
@@ -2267,6 +2594,24 @@ impl App {
             self.debug_button(ui, t);
             return;
         }
+        let lang = self.editor.doc().map(|d| d.lang).unwrap_or(Lang::Pine);
+        if !lang.is_script() {
+            // Notes and data: shown rendered or as text, never run.
+            if preview::renders(lang) {
+                let on = self.editor.doc().is_some_and(|d| d.preview);
+                let (icon, tip) = if on {
+                    (ph::PENCIL_SIMPLE, tr("Edit"))
+                } else {
+                    (ph::EYE, tr("Preview"))
+                };
+                if w::tool_button(ui, t, icon, tip, false, 28.0).clicked()
+                    && let Some(d) = self.editor.docs.get_mut(self.editor.active)
+                {
+                    d.preview = !on;
+                }
+            }
+            return;
+        }
         let tip = if on_chart {
             trf!("Save and update the chart ({})", shortcut!("Enter"))
         } else {
@@ -2328,7 +2673,7 @@ impl App {
         let readonly = doc.readonly || typing.is_some();
         // An empty script's watermark: what it was made as, or for a library
         // just added by "Add this library", where its code goes.
-        let watermark = (doc.text.is_empty() && !readonly)
+        let watermark = (doc.text.is_empty() && !readonly && lang.is_script())
             .then(|| match opentern_pine::libs::versioned_path(&key) {
                 Some(path) => Some((ph::BOOKS, trf!("Paste the code of {path} here."))),
                 None => doc.kind.map(|k| {
@@ -2996,11 +3341,15 @@ impl App {
         let key = self.editor.doc().map(|d| d.key.clone()).unwrap_or_default();
         let run = self.scripts.iter().find(|x| x.file == key);
         let errs = run.is_some_and(|x| x.error.is_some()) as usize;
-        put(
-            &format!("{}  {errs}", ph::X_CIRCLE),
-            if errs > 0 { t.neg } else { c.dim },
-        );
-        if self.editor.doc().is_some_and(|d| !d.readonly) {
+        // Notes and data have no errors and never go on the chart.
+        let script = self.editor.doc().is_none_or(|d| d.lang.is_script());
+        if script {
+            put(
+                &format!("{}  {errs}", ph::X_CIRCLE),
+                if errs > 0 { t.neg } else { c.dim },
+            );
+        }
+        if script && self.editor.doc().is_some_and(|d| !d.readonly) {
             match run {
                 Some(_) => put(&trf!("{}  On the chart", ph::CHART_LINE_UP), t.pos),
                 None => put(&trf!("{}  Not on the chart", ph::CHART_LINE_UP), c.dim),
@@ -3520,30 +3869,74 @@ fn dir_row(ui: &mut Ui, t: &Theme, name: &str, open: bool, depth: usize, count: 
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
-/// A folder row that takes a dragged script: it lights up while one hovers
-/// and moves it there on drop.
-fn drop_target(ui: &Ui, t: &Theme, resp: &egui::Response, dir: &str, action: &mut Option<(u8, String)>) {
-    // Not a folder onto itself or one of its own folders, nor a script
-    // onto its own row.
-    let fits = |p: &str| p != dir && !dir.starts_with(&format!("{p}/")) && parent_dir(p) != dir;
-    let over = resp.dnd_hover_payload::<String>().is_some_and(|p| fits(&p));
-    let k = motion::toggle(ui.ctx(), resp.id.with("drop"), over, motion::MICRO);
-    if k > 0.0 {
-        let r = pill(resp.rect);
-        ui.painter()
-            .rect_filled(r, CornerRadius::same(6), motion::with_alpha(t.accent_soft(), k));
-        ui.painter().rect_stroke(
-            r,
-            CornerRadius::same(6),
-            Stroke::new(1.0, motion::with_alpha(t.accent, 0.7 * k)),
-            egui::StrokeKind::Inside,
-        );
+/// A row that takes dragged rows: where they'd land as the pointer moves
+/// over it (`hint`), and where they did on release (`dropped`).
+#[allow(clippy::too_many_arguments)]
+fn row_drop(
+    ui: &Ui,
+    resp: &egui::Response,
+    path: &str,
+    is_dir: bool,
+    open: bool,
+    depth: usize,
+    hint: &mut Option<(Place, Rect, usize)>,
+    dropped: &mut Option<(Vec<String>, Place)>,
+) {
+    let Some(y) = ui.ctx().pointer_latest_pos().map(|p| p.y) else {
+        return;
+    };
+    // The Scripts row at the top: always into the scripts folder.
+    let place = |y: f32| {
+        if path.is_empty() {
+            Place::Into(String::new())
+        } else {
+            arrange::place_at(path, is_dir, open, resp.rect, y)
+        }
+    };
+    if let Some(l) = resp.dnd_hover_payload::<Lifted>() {
+        let p = place(y);
+        if arrange::fits(&l.0, &p) {
+            *hint = Some((p, resp.rect, depth));
+        }
     }
-    if let Some(file) = resp.dnd_release_payload::<String>()
-        && fits(&file)
-    {
-        *action = Some((13, format!("{file}\0{dir}")));
+    if let Some(l) = resp.dnd_release_payload::<Lifted>() {
+        let p = place(y);
+        if arrange::fits(&l.0, &p) {
+            *dropped = Some((l.0.clone(), p));
+        }
     }
+}
+
+/// Where dragged rows would land: a folder lit up, or an accent line in
+/// the gap before or after a row, from its icon to the right edge.
+fn drop_hint(ui: &Ui, t: &Theme, place: &Place, r: Rect, depth: usize) {
+    let p = ui.painter();
+    match place {
+        Place::Into(_) => {
+            let r = pill(r);
+            p.rect_filled(r, CornerRadius::same(6), t.accent_soft());
+            p.rect_stroke(
+                r,
+                CornerRadius::same(6),
+                Stroke::new(1.0, t.accent.gamma_multiply(0.7)),
+                egui::StrokeKind::Inside,
+            );
+        }
+        Place::Before(_) | Place::After(_) => {
+            let y = if matches!(place, Place::Before(_)) {
+                r.top()
+            } else {
+                r.bottom()
+            };
+            let x0 = r.left() + 14.0 + depth as f32 * 14.0 - 2.0;
+            let x1 = pill(r).right();
+            p.hline(x0..=x1, y, Stroke::new(2.0, t.accent));
+            p.circle_stroke(pos2(x0, y), 3.0, Stroke::new(1.5, t.accent));
+        }
+    }
+    #[cfg(test)]
+    ui.ctx()
+        .data_mut(|d| d.insert_temp(Id::new("explorer-drop-hint"), place.clone()));
 }
 
 /// "Move to": the scripts folder and every folder `path` can go into.
@@ -3700,6 +4093,11 @@ pub fn outline(text: &str, lang: Lang) -> Vec<(usize, String, Outline)> {
         let l = raw.trim();
         let after = |p: &str| l.strip_prefix(p).map(|r| ident(r.trim_start()));
         let item = match lang {
+            // Markdown: its headings.
+            Lang::Markdown if l.starts_with('#') => {
+                let h = l.trim_start_matches('#').trim();
+                (!h.is_empty()).then(|| (h.to_string(), Outline::Type))
+            }
             Lang::Pine if top => {
                 if let Some(n) = after("type ")
                     .or_else(|| after("export type "))
@@ -3936,10 +4334,16 @@ mod tests {
         assert_eq!(d.app.script_dirs(), ["empty", "ideas", "ideas/momentum"]);
         // The tree: folders first, open ones show what's in them.
         let mut open = std::collections::HashSet::new();
-        assert_eq!(tree(&d.app.script_files(), &d.app.script_dirs(), &open).len(), 3);
+        assert_eq!(
+            tree(&d.app.script_files(), &d.app.script_dirs(), &open, &Default::default()).len(),
+            3
+        );
         open.insert("ideas".to_string());
         open.insert("ideas/momentum".to_string());
-        assert_eq!(tree(&d.app.script_files(), &d.app.script_dirs(), &open).len(), 5);
+        assert_eq!(
+            tree(&d.app.script_files(), &d.app.script_dirs(), &open, &Default::default()).len(),
+            5
+        );
 
         // A script in a subfolder opens and runs on the chart.
         d.app.open_in_editor("ideas/momentum/rsi.pine");
@@ -4031,6 +4435,154 @@ mod tests {
         settle(&mut d);
         assert!(root.join("alpha/inner/x.pine").exists(), "{}", d.app.editor.status);
         assert_eq!(d.app.editor.doc().unwrap().key, "alpha/inner/x.pine");
+    }
+
+    /// The explorer lists text, Markdown and CSV files and shows the last
+    /// two rendered; rows rearrange by dragging (kept in the workspace),
+    /// Ctrl and Shift pick several that then move together, a file dropped
+    /// on the code opens, a long list scrolls while a row is held at its
+    /// edge, and a closed Outline stays closed.
+    #[test]
+    fn the_explorer_arranges_picks_and_opens() {
+        let mut d = crate::drive::Driver::new("editor-arrange");
+        let root = d.app.scripts_dir();
+        std::fs::create_dir_all(root.join("dir")).unwrap();
+        std::fs::write(root.join("dir/x.pine"), PINE_TEMPLATE).unwrap();
+        for f in ["a.pine", "b.pine"] {
+            std::fs::write(root.join(f), PINE_TEMPLATE).unwrap();
+        }
+        std::fs::write(root.join("c.md"), "# Plan heading\n\nSome **notes**.\n").unwrap();
+        std::fs::write(
+            root.join("data.csv"),
+            "symbol,close\nBTCUSDT,97000\n\"ETH, USDT\",3500\n",
+        )
+        .unwrap();
+        std::fs::write(root.join("notes.txt"), "plain words").unwrap();
+        d.app.editor.scripts_open = true;
+        d.app.layout.tab = Some(crate::shell::Tab::Editor);
+        d.app.layout.panel_h = 460.0;
+        let settle = |d: &mut crate::drive::Driver| {
+            for _ in 0..20 {
+                d.frame(vec![]);
+            }
+        };
+        settle(&mut d);
+        // The explorer's row (left-most), not a tab or breadcrumb.
+        let row = |d: &mut crate::drive::Driver, name: &str| -> Rect {
+            d.text_rects(name)
+                .into_iter()
+                .min_by(|a, b| a.left().total_cmp(&b.left()))
+                .unwrap_or_else(|| panic!("{name}'s row"))
+        };
+        for f in ["c.md", "data.csv", "notes.txt"] {
+            row(&mut d, f);
+        }
+        // Markdown and CSV open rendered; text as text.
+        let p = row(&mut d, "c.md").center();
+        d.click(p);
+        settle(&mut d);
+        assert!(
+            d.app
+                .editor
+                .doc()
+                .is_some_and(|x| x.lang == Lang::Markdown && x.preview)
+        );
+        assert!(d.text_rect("Plan heading").is_some(), "the heading, rendered");
+        let p = row(&mut d, "data.csv").center();
+        d.click(p);
+        settle(&mut d);
+        assert!(d.app.editor.doc().is_some_and(|x| x.lang == Lang::Csv && x.preview));
+        assert!(d.text_rect("ETH, USDT").is_some(), "a quoted cell");
+        // Rearranged: c.md dragged onto a.pine's top half goes before it.
+        let a = row(&mut d, "a.pine");
+        let c = row(&mut d, "c.md");
+        d.drag(c.center(), pos2(a.center().x, a.top() + 2.0));
+        settle(&mut d);
+        assert!(row(&mut d, "c.md").top() < row(&mut d, "a.pine").top());
+        let saved = d.app.store.value("editor_order").unwrap_or_default();
+        assert!(saved.contains("c.md"), "{saved}");
+        // Shift picks a run, Ctrl takes one out; the picked move together.
+        let p = row(&mut d, "a.pine").center();
+        d.click(p);
+        d.mods = Modifiers::SHIFT;
+        let p = row(&mut d, "data.csv").center();
+        d.click(p);
+        d.mods = Modifiers::NONE;
+        assert_eq!(d.app.editor.picked, ["a.pine", "b.pine", "data.csv"]);
+        d.mods = Modifiers::COMMAND;
+        let p = row(&mut d, "b.pine").center();
+        d.click(p);
+        d.mods = Modifiers::NONE;
+        assert_eq!(d.app.editor.picked, ["a.pine", "data.csv"]);
+        let (a, b) = (row(&mut d, "a.pine").center(), row(&mut d, "dir").center());
+        d.drag(a, b);
+        settle(&mut d);
+        assert!(
+            root.join("dir/a.pine").exists() && root.join("dir/data.csv").exists(),
+            "{}",
+            d.app.editor.status
+        );
+        assert!(root.join("b.pine").exists());
+        // A file dropped on the code opens there.
+        let code = d.text_rect("Explorer").map(|r| r.right()).unwrap_or(300.0) + 300.0;
+        let n = row(&mut d, "notes.txt");
+        d.drag(n.center(), pos2(code, n.center().y));
+        settle(&mut d);
+        assert_eq!(d.app.editor.doc().map(|x| x.key.as_str()), Some("notes.txt"));
+        // A closed Outline stays closed, also when the workspace is read
+        // again.
+        let p = row(&mut d, "Outline").center();
+        d.click(p);
+        settle(&mut d);
+        assert!(!d.app.editor.outline_open);
+        d.app.editor.outline_read = false;
+        settle(&mut d);
+        assert!(!d.app.editor.outline_open);
+        // An untitled script renamed to .md becomes a Markdown file.
+        d.app.new_script(Lang::Pine, NewKind::Indicator);
+        let from = d.app.editor.doc().unwrap().key.clone();
+        d.app.editor.renaming = None;
+        d.app.rename_path(&from, "todo.md");
+        let doc = d.app.editor.doc().unwrap();
+        assert_eq!(
+            (doc.key.as_str(), doc.lang, doc.kind),
+            ("todo.md", Lang::Markdown, None)
+        );
+    }
+
+    /// Held near the bottom of a long list, a dragged row scrolls it on.
+    #[test]
+    fn a_held_row_scrolls_the_explorer() {
+        let mut d = crate::drive::Driver::new("editor-autoscroll");
+        let root = d.app.scripts_dir();
+        std::fs::create_dir_all(&root).unwrap();
+        for k in 0..60 {
+            std::fs::write(root.join(format!("f{k:02}.pine")), "").unwrap();
+        }
+        d.app.editor.scripts_open = true;
+        d.app.layout.tab = Some(crate::shell::Tab::Editor);
+        d.app.layout.panel_h = 360.0;
+        for _ in 0..20 {
+            d.frame(vec![]);
+        }
+        let first = d.text_rect("f01.pine").expect("f01's row");
+        let outline = d.text_rect("Outline").expect("the outline's head");
+        d.move_to(first.center());
+        d.frame(vec![crate::drive::Driver::button(first.center(), true)]);
+        let low = pos2(first.center().x, outline.top() - 6.0);
+        for k in 1..=40 {
+            let p = first.center() + (low - first.center()) * (k as f32 / 40.0).min(1.0);
+            d.frame(vec![egui::Event::PointerMoved(p)]);
+        }
+        // Held there a while.
+        for _ in 0..30 {
+            d.frame(vec![egui::Event::PointerMoved(low)]);
+        }
+        // Another row: the chip by the pointer carries the held one's name.
+        let moved = d.text_rect("f03.pine").map(|r| r.top());
+        d.frame(vec![crate::drive::Driver::button(low, false)]);
+        let was = first.top() + 2.0 * ROW;
+        assert!(moved.is_none_or(|y| y < was - 40.0), "{moved:?} vs {was}");
     }
 
     /// A new script starts empty, its watermark saying what it was made as,

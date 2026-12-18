@@ -2150,6 +2150,9 @@ msgstr "Supprimer ce compte"
 msgid "Delete {0}"
 msgstr "Supprimer {0}"
 
+msgid "Delete {0} items?"
+msgstr "Supprimer {0} éléments ?"
+
 #, message
 msgid "Delete {f}? Choose Delete again to confirm."
 msgstr "Supprimer {f} ? Choisissez encore Supprimer pour confirmer."
@@ -2172,6 +2175,10 @@ msgstr "Modèle {0} supprimé"
 #, message
 msgid "Deleted {0}"
 msgstr "{0} supprimé"
+
+#, message
+msgid "Deleted {0} items."
+msgstr "{0} éléments supprimés."
 
 #, message
 msgid "Deleted {0}."
@@ -2423,6 +2430,9 @@ msgstr "Ease of Movement"
 
 msgid "Easter Monday"
 msgstr "Lundi de Pâques"
+
+msgid "Edit"
+msgstr "Modifier"
 
 msgid "Edit alert"
 msgstr "Modifier l'alerte"
@@ -4499,6 +4509,9 @@ msgstr "Nouveau chat"
 msgid "New device? On it, open Export and import → Import → Receive."
 msgstr "Nouvel appareil ? Sur celui-ci, ouvrez Exporter et importer → Importer → Recevoir."
 
+msgid "New file"
+msgstr "Nouveau fichier"
+
 msgid "New folder"
 msgstr "Nouveau dossier"
 
@@ -4528,9 +4541,6 @@ msgstr "Nouveau compte fictif"
 
 msgid "New price scale"
 msgstr "Nouvelle échelle de prix"
-
-msgid "New script"
-msgstr "Nouveau script"
 
 msgid "New script, by kind"
 msgstr "Nouveau script, par type"
@@ -5471,6 +5481,9 @@ msgstr "Appuyez sur Entrée pour {0}"
 
 msgid "Press keys"
 msgstr "Appuyez sur les touches"
+
+msgid "Preview"
+msgstr "Aperçu"
 
 msgid "Previous 7 days"
 msgstr "7 derniers jours"
@@ -6798,6 +6811,9 @@ msgstr "{qty} {sym} vendus à {price}"
 msgid "Solid"
 msgstr "Continu"
 
+msgid "Some are on the chart. Deleting them takes them off the chart too."
+msgstr "Certains sont sur le graphique. Les supprimer les retire aussi du graphique."
+
 msgid "Some stocks showed a sudden drop or jump on 1 January where Yahoo had only partly adjusted for a split or bonus. Those charts are smooth again."
 msgstr "Certaines actions montraient une chute ou un bond soudain le 1er janvier, là où Yahoo n'avait ajusté qu'en partie une division ou une attribution gratuite. Ces graphiques sont de nouveau continus."
 
@@ -7217,6 +7233,9 @@ msgstr "Test en cours"
 
 msgid "Text"
 msgstr "Texte"
+
+msgid "Text file"
+msgstr "Fichier texte"
 
 msgid "Text on lines and boxes"
 msgstr "Du texte sur les lignes et les rectangles"

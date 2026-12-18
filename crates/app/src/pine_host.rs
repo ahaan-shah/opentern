@@ -76,6 +76,10 @@ pub(crate) fn lang_key(l: Lang) -> &'static str {
         Lang::Luau => "luau",
         Lang::Js => "js",
         Lang::Ts => "ts",
+        // Never run.
+        Lang::Text => "txt",
+        Lang::Markdown => "md",
+        Lang::Csv => "csv",
     }
 }
 

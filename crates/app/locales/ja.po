@@ -2150,6 +2150,9 @@ msgstr "この口座を削除"
 msgid "Delete {0}"
 msgstr "{0}を削除"
 
+msgid "Delete {0} items?"
+msgstr "{0} 個の項目を削除しますか？"
+
 #, message
 msgid "Delete {f}? Choose Delete again to confirm."
 msgstr "{f}を削除しますか? もう一度「削除」を選ぶと確定します。"
@@ -2172,6 +2175,10 @@ msgstr "テンプレート{0}を削除しました"
 #, message
 msgid "Deleted {0}"
 msgstr "{0}を削除しました"
+
+#, message
+msgid "Deleted {0} items."
+msgstr "{0} 個の項目を削除しました。"
 
 #, message
 msgid "Deleted {0}."
@@ -2423,6 +2430,9 @@ msgstr "イーズ・オブ・ムーブメント"
 
 msgid "Easter Monday"
 msgstr "イースターマンデー"
+
+msgid "Edit"
+msgstr "編集"
 
 msgid "Edit alert"
 msgstr "アラートを編集"
@@ -4499,6 +4509,9 @@ msgstr "新しいチャット"
 msgid "New device? On it, open Export and import → Import → Receive."
 msgstr "新しいデバイスの場合は、そのデバイスで エクスポートとインポート → インポート → 受信 を開いてください。"
 
+msgid "New file"
+msgstr "新しいファイル"
+
 msgid "New folder"
 msgstr "新しいフォルダー"
 
@@ -4528,9 +4541,6 @@ msgstr "新しいデモ口座"
 
 msgid "New price scale"
 msgstr "新しい価格スケール"
-
-msgid "New script"
-msgstr "新しいスクリプト"
 
 msgid "New script, by kind"
 msgstr "種類を選んで新しいスクリプト"
@@ -5471,6 +5481,9 @@ msgstr "Enterで{0}に変更"
 
 msgid "Press keys"
 msgstr "キーを押してください"
+
+msgid "Preview"
+msgstr "プレビュー"
 
 msgid "Previous 7 days"
 msgstr "過去7日間"
@@ -6798,6 +6811,9 @@ msgstr "{sym}を{qty}、{price}で売りました"
 msgid "Solid"
 msgstr "実線"
 
+msgid "Some are on the chart. Deleting them takes them off the chart too."
+msgstr "一部はチャート上にあります。削除するとチャートからも外れます。"
+
 msgid "Some stocks showed a sudden drop or jump on 1 January where Yahoo had only partly adjusted for a split or bonus. Those charts are smooth again."
 msgstr "Yahoo が株式分割や無償交付を一部しか調整していなかった銘柄で、1月1日に急落や急騰が表示されていました。これらのチャートは正しくつながります。"
 
@@ -7217,6 +7233,9 @@ msgstr "テスト中"
 
 msgid "Text"
 msgstr "テキスト"
+
+msgid "Text file"
+msgstr "テキストファイル"
 
 msgid "Text on lines and boxes"
 msgstr "ラインと四角形にテキスト"

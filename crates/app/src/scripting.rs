@@ -22,9 +22,35 @@ pub enum Lang {
     Luau,
     Js,
     Ts,
+    /// Not scripts: files the Script Editor opens too (notes, instructions
+    /// for the agents, data). `Lang::of` never gives these.
+    Text,
+    Markdown,
+    Csv,
 }
 
 impl Lang {
+    /// A file the Script Editor opens: a script, or a text, Markdown or
+    /// CSV file.
+    pub fn of_file(file: &str) -> Option<Lang> {
+        let lower = file.to_ascii_lowercase();
+        Lang::of(file).or(if lower.ends_with(".txt") {
+            Some(Lang::Text)
+        } else if lower.ends_with(".md") || lower.ends_with(".markdown") {
+            Some(Lang::Markdown)
+        } else if lower.ends_with(".csv") {
+            Some(Lang::Csv)
+        } else {
+            None
+        })
+    }
+
+    /// It runs (on the chart, in the screener, …): not a text file.
+    pub fn is_script(self) -> bool {
+        !matches!(self, Lang::Text | Lang::Markdown | Lang::Csv)
+    }
+
+    /// A script language by its file name. Only scripts.
     pub fn of(file: &str) -> Option<Lang> {
         if file.ends_with(".py") {
             Some(Lang::Python)
@@ -49,12 +75,15 @@ impl Lang {
             Lang::Luau => ".luau",
             Lang::Js => ".js",
             Lang::Ts => ".ts",
+            Lang::Text => ".txt",
+            Lang::Markdown => ".md",
+            Lang::Csv => ".csv",
         }
     }
 
     /// Compiled and run in process (everything but Python).
     pub fn in_process(self) -> bool {
-        self != Lang::Python
+        self != Lang::Python && self.is_script()
     }
 }
 
@@ -341,7 +370,23 @@ fn rewrite_ids(v: &mut serde_json::Value, id: &dyn Fn(&str) -> Option<String>) -
 }
 
 pub fn scan_scripts(root: &std::path::Path) -> (Vec<String>, Vec<String>) {
-    fn walk(root: &std::path::Path, rel: &str, depth: usize, files: &mut Vec<String>, dirs: &mut Vec<String>) {
+    scan(root, false)
+}
+
+/// Scripts, and the text, Markdown and CSV files the Script Editor opens.
+pub fn scan_files(root: &std::path::Path) -> (Vec<String>, Vec<String>) {
+    scan(root, true)
+}
+
+fn scan(root: &std::path::Path, all: bool) -> (Vec<String>, Vec<String>) {
+    fn walk(
+        root: &std::path::Path,
+        rel: &str,
+        depth: usize,
+        all: bool,
+        files: &mut Vec<String>,
+        dirs: &mut Vec<String>,
+    ) {
         if depth > 8 {
             return;
         }
@@ -363,14 +408,18 @@ pub fn scan_scripts(root: &std::path::Path) -> (Vec<String>, Vec<String>) {
             let Ok(ft) = e.file_type() else { continue };
             if ft.is_dir() {
                 dirs.push(path.clone());
-                walk(root, &path, depth + 1, files, dirs);
-            } else if Lang::of(&name).is_some() {
+                walk(root, &path, depth + 1, all, files, dirs);
+            } else if if all {
+                Lang::of_file(&name).is_some()
+            } else {
+                Lang::of(&name).is_some()
+            } {
                 files.push(path);
             }
         }
     }
     let (mut files, mut dirs) = (Vec::new(), Vec::new());
-    walk(root, "", 0, &mut files, &mut dirs);
+    walk(root, "", 0, all, &mut files, &mut dirs);
     files.sort_by_key(|n| n.to_lowercase());
     dirs.sort_by_key(|n| n.to_lowercase());
     (files, dirs)
@@ -403,6 +452,13 @@ impl App {
     /// relative to it ("ideas/rsi.pine"), sorted.
     pub fn script_files(&self) -> Vec<String> {
         let (files, _) = scan_scripts(&self.scripts_dir());
+        files
+    }
+
+    /// What the Script Editor's explorer lists: scripts and text,
+    /// Markdown and CSV files.
+    pub fn explorer_files(&self) -> Vec<String> {
+        let (files, _) = scan_files(&self.scripts_dir());
         files
     }
 

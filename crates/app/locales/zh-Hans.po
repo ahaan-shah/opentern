@@ -2150,6 +2150,9 @@ msgstr "删除此账户"
 msgid "Delete {0}"
 msgstr "删除 {0}"
 
+msgid "Delete {0} items?"
+msgstr "删除 {0} 项？"
+
 #, message
 msgid "Delete {f}? Choose Delete again to confirm."
 msgstr "删除 {f}？再次选择“删除”以确认。"
@@ -2172,6 +2175,10 @@ msgstr "已删除模板 {0}"
 #, message
 msgid "Deleted {0}"
 msgstr "已删除 {0}"
+
+#, message
+msgid "Deleted {0} items."
+msgstr "已删除 {0} 项。"
 
 #, message
 msgid "Deleted {0}."
@@ -2423,6 +2430,9 @@ msgstr "简易波动指标"
 
 msgid "Easter Monday"
 msgstr "复活节星期一"
+
+msgid "Edit"
+msgstr "编辑"
 
 msgid "Edit alert"
 msgstr "编辑警报"
@@ -4499,6 +4509,9 @@ msgstr "新对话"
 msgid "New device? On it, open Export and import → Import → Receive."
 msgstr "新设备？请在该设备上打开 导出与导入 → 导入 → 接收。"
 
+msgid "New file"
+msgstr "新建文件"
+
 msgid "New folder"
 msgstr "新建文件夹"
 
@@ -4528,9 +4541,6 @@ msgstr "新建模拟账户"
 
 msgid "New price scale"
 msgstr "新价格刻度"
-
-msgid "New script"
-msgstr "新建脚本"
 
 msgid "New script, by kind"
 msgstr "按类型新建脚本"
@@ -5471,6 +5481,9 @@ msgstr "按 Enter 切换到 {0}"
 
 msgid "Press keys"
 msgstr "请按键"
+
+msgid "Preview"
+msgstr "预览"
 
 msgid "Previous 7 days"
 msgstr "过去 7 天"
@@ -6798,6 +6811,9 @@ msgstr "以 {price} 卖出 {qty} {sym}"
 msgid "Solid"
 msgstr "实线"
 
+msgid "Some are on the chart. Deleting them takes them off the chart too."
+msgstr "其中一些在图表上。删除后也会从图表上移除。"
+
 msgid "Some stocks showed a sudden drop or jump on 1 January where Yahoo had only partly adjusted for a split or bonus. Those charts are smooth again."
 msgstr "部分股票在 1 月 1 日出现突然的下跌或跳涨，原因是 Yahoo 只对拆股或送股做了部分调整。这些图表现已恢复连贯。"
 
@@ -7217,6 +7233,9 @@ msgstr "正在测试"
 
 msgid "Text"
 msgstr "文字"
+
+msgid "Text file"
+msgstr "文本文件"
 
 msgid "Text on lines and boxes"
 msgstr "线条和矩形上的文字"

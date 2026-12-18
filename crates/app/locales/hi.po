@@ -2150,6 +2150,9 @@ msgstr "यह खाता हटाएँ"
 msgid "Delete {0}"
 msgstr "{0} हटाएँ"
 
+msgid "Delete {0} items?"
+msgstr "{0} आइटम हटाएँ?"
+
 #, message
 msgid "Delete {f}? Choose Delete again to confirm."
 msgstr "{f} हटाएँ? पुष्टि के लिए फिर हटाएँ चुनें।"
@@ -2172,6 +2175,10 @@ msgstr "टेम्पलेट {0} हटाया"
 #, message
 msgid "Deleted {0}"
 msgstr "{0} हटाया"
+
+#, message
+msgid "Deleted {0} items."
+msgstr "{0} आइटम हटाए गए।"
 
 #, message
 msgid "Deleted {0}."
@@ -2423,6 +2430,9 @@ msgstr "ईज़ ऑफ़ मूवमेंट"
 
 msgid "Easter Monday"
 msgstr "ईस्टर सोमवार"
+
+msgid "Edit"
+msgstr "संपादित करें"
 
 msgid "Edit alert"
 msgstr "अलर्ट संपादित करें"
@@ -4499,6 +4509,9 @@ msgstr "नई चैट"
 msgid "New device? On it, open Export and import → Import → Receive."
 msgstr "नया डिवाइस? उस पर निर्यात और आयात → आयात → प्राप्त करें खोलें।"
 
+msgid "New file"
+msgstr "नई फ़ाइल"
+
 msgid "New folder"
 msgstr "नया फ़ोल्डर"
 
@@ -4528,9 +4541,6 @@ msgstr "नया पेपर खाता"
 
 msgid "New price scale"
 msgstr "नया भाव स्केल"
-
-msgid "New script"
-msgstr "नई स्क्रिप्ट"
 
 msgid "New script, by kind"
 msgstr "नई स्क्रिप्ट, प्रकार के अनुसार"
@@ -5471,6 +5481,9 @@ msgstr "{0} के लिए Enter दबाएँ"
 
 msgid "Press keys"
 msgstr "कुंजियाँ दबाएँ"
+
+msgid "Preview"
+msgstr "पूर्वावलोकन"
 
 msgid "Previous 7 days"
 msgstr "पिछले 7 दिन"
@@ -6798,6 +6811,9 @@ msgstr "{qty} {sym} {price} पर बेचा"
 msgid "Solid"
 msgstr "ठोस"
 
+msgid "Some are on the chart. Deleting them takes them off the chart too."
+msgstr "कुछ चार्ट पर हैं। उन्हें हटाने से वे चार्ट से भी हट जाएँगे।"
+
 msgid "Some stocks showed a sudden drop or jump on 1 January where Yahoo had only partly adjusted for a split or bonus. Those charts are smooth again."
 msgstr "कुछ शेयरों में 1 जनवरी को अचानक गिरावट या उछाल दिखता था, जहाँ Yahoo ने स्प्लिट या बोनस को केवल आंशिक रूप से समायोजित किया था। वे चार्ट अब फिर से सही हैं।"
 
@@ -7217,6 +7233,9 @@ msgstr "जाँच रहे हैं"
 
 msgid "Text"
 msgstr "टेक्स्ट"
+
+msgid "Text file"
+msgstr "टेक्स्ट फ़ाइल"
 
 msgid "Text on lines and boxes"
 msgstr "लाइनों और बॉक्स पर टेक्स्ट"

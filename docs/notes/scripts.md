@@ -11,6 +11,18 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   Python/Pine from templates, highlights, saves (Ctrl+S), adds to chart, opens in your
   own editor (the chart reloads on save), shows errors and prints. Errors also show in
   the study's legend row.
+- The explorer also lists `.txt`, `.md` and `.csv` (`Lang::Text/Markdown/Csv`;
+  `Lang::of_file` vs `Lang::of`, which stays scripts only, so nothing else
+  tries to run them). Markdown and CSV open rendered (`editor/preview.rs`;
+  Markdown through the agent panel's renderer, CSV a grid parsed once per
+  text). `AGENTS.md` in the scripts folder is named in every agent message.
+- Rows arrange (`editor/arrange.rs`): a drop in a row's top or bottom part is
+  before or after it (an accent line), a folder's middle is into it. Each
+  folder's order is the workspace value `editor_order` (folder → names;
+  names not in it follow, folders first); renames and moves update it
+  (`order_follow`). Ctrl/Shift click picks rows (`Editor::picked`); a drag
+  of a picked row lifts them all (`Lifted`), and Move to / Delete act on
+  all. The Outline's open state is the value `editor_outline`.
 - The explorer moves scripts and folders (`move_script`): drag onto a folder,
   onto a script (into its folder) or onto the Scripts row (the top), "Move to"
   in a row's menu, or cut and paste. A folder never goes into itself; open

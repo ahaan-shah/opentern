@@ -2150,6 +2150,9 @@ msgstr "Ta bort det här kontot"
 msgid "Delete {0}"
 msgstr "Ta bort {0}"
 
+msgid "Delete {0} items?"
+msgstr "Ta bort {0} objekt?"
+
 #, message
 msgid "Delete {f}? Choose Delete again to confirm."
 msgstr "Ta bort {f}? Välj Ta bort igen för att bekräfta."
@@ -2172,6 +2175,10 @@ msgstr "Tog bort mallen {0}"
 #, message
 msgid "Deleted {0}"
 msgstr "Tog bort {0}"
+
+#, message
+msgid "Deleted {0} items."
+msgstr "Tog bort {0} objekt."
 
 #, message
 msgid "Deleted {0}."
@@ -2423,6 +2430,9 @@ msgstr "Ease of Movement"
 
 msgid "Easter Monday"
 msgstr "Annandag påsk"
+
+msgid "Edit"
+msgstr "Redigera"
 
 msgid "Edit alert"
 msgstr "Redigera larm"
@@ -4499,6 +4509,9 @@ msgstr "Ny chatt"
 msgid "New device? On it, open Export and import → Import → Receive."
 msgstr "Ny enhet? Öppna Exportera och importera → Importera → Ta emot på den."
 
+msgid "New file"
+msgstr "Ny fil"
+
 msgid "New folder"
 msgstr "Ny mapp"
 
@@ -4528,9 +4541,6 @@ msgstr "Nytt övningskonto"
 
 msgid "New price scale"
 msgstr "Ny prisskala"
-
-msgid "New script"
-msgstr "Nytt skript"
 
 msgid "New script, by kind"
 msgstr "Nytt skript, efter sort"
@@ -5471,6 +5481,9 @@ msgstr "Tryck på Retur för {0}"
 
 msgid "Press keys"
 msgstr "Tryck på tangenterna"
+
+msgid "Preview"
+msgstr "Förhandsvisning"
 
 msgid "Previous 7 days"
 msgstr "Senaste 7 dagarna"
@@ -6798,6 +6811,9 @@ msgstr "Sålde {qty} {sym} för {price}"
 msgid "Solid"
 msgstr "Heldragen"
 
+msgid "Some are on the chart. Deleting them takes them off the chart too."
+msgstr "Några finns på diagrammet. Tar du bort dem försvinner de också från diagrammet."
+
 msgid "Some stocks showed a sudden drop or jump on 1 January where Yahoo had only partly adjusted for a split or bonus. Those charts are smooth again."
 msgstr "Vissa aktier visade ett plötsligt fall eller hopp den 1 januari där Yahoo bara delvis justerat för en split eller fondemission. De diagrammen är jämna igen."
 
@@ -7217,6 +7233,9 @@ msgstr "Testar"
 
 msgid "Text"
 msgstr "Text"
+
+msgid "Text file"
+msgstr "Textfil"
 
 msgid "Text on lines and boxes"
 msgstr "Text på linjer och rutor"

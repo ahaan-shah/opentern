@@ -2150,6 +2150,9 @@ msgstr "Eliminar esta cuenta"
 msgid "Delete {0}"
 msgstr "Eliminar {0}"
 
+msgid "Delete {0} items?"
+msgstr "¿Eliminar {0} elementos?"
+
 #, message
 msgid "Delete {f}? Choose Delete again to confirm."
 msgstr "¿Eliminar {f}? Elige Eliminar otra vez para confirmar."
@@ -2172,6 +2175,10 @@ msgstr "Eliminó la plantilla {0}"
 #, message
 msgid "Deleted {0}"
 msgstr "Eliminó {0}"
+
+#, message
+msgid "Deleted {0} items."
+msgstr "Se eliminaron {0} elementos."
 
 #, message
 msgid "Deleted {0}."
@@ -2423,6 +2430,9 @@ msgstr "Facilidad de movimiento"
 
 msgid "Easter Monday"
 msgstr "Lunes de Pascua"
+
+msgid "Edit"
+msgstr "Editar"
 
 msgid "Edit alert"
 msgstr "Editar alerta"
@@ -4499,6 +4509,9 @@ msgstr "Chat nuevo"
 msgid "New device? On it, open Export and import → Import → Receive."
 msgstr "¿Dispositivo nuevo? En él, abre Exportar e importar → Importar → Recibir."
 
+msgid "New file"
+msgstr "Archivo nuevo"
+
 msgid "New folder"
 msgstr "Carpeta nueva"
 
@@ -4528,9 +4541,6 @@ msgstr "Cuenta simulada nueva"
 
 msgid "New price scale"
 msgstr "Escala de precios nueva"
-
-msgid "New script"
-msgstr "Script nuevo"
 
 msgid "New script, by kind"
 msgstr "Script nuevo, por tipo"
@@ -5471,6 +5481,9 @@ msgstr "Pulsa Intro para {0}"
 
 msgid "Press keys"
 msgstr "Pulsa las teclas"
+
+msgid "Preview"
+msgstr "Vista previa"
 
 msgid "Previous 7 days"
 msgstr "Últimos 7 días"
@@ -6798,6 +6811,9 @@ msgstr "Vendido {qty} {sym} a {price}"
 msgid "Solid"
 msgstr "Continua"
 
+msgid "Some are on the chart. Deleting them takes them off the chart too."
+msgstr "Algunos están en el gráfico. Al eliminarlos también se quitan del gráfico."
+
 msgid "Some stocks showed a sudden drop or jump on 1 January where Yahoo had only partly adjusted for a split or bonus. Those charts are smooth again."
 msgstr "Algunas acciones mostraban una caída o subida repentina el 1 de enero, donde Yahoo solo había ajustado en parte un split o una bonificación. Esos gráficos vuelven a ser continuos."
 
@@ -7217,6 +7233,9 @@ msgstr "Probando"
 
 msgid "Text"
 msgstr "Texto"
+
+msgid "Text file"
+msgstr "Archivo de texto"
 
 msgid "Text on lines and boxes"
 msgstr "Texto en líneas y rectángulos"
