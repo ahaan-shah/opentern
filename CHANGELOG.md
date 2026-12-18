@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- **Cumulative Volume Delta as a line:** its settings have a Style, Candles (as before) or Line. Thanks to the people in discussion #144.
 - **Editing queued messages in the agent panel:** while the agent works, Up in an empty box takes what's queued back into it. **Ctrl Enter sends now:** the agent stops what it's doing and gets your message at once.
 - **Moving scripts and folders in the Script Editor:** drag a script or a folder onto a folder, onto a script (it goes into that script's folder) or onto Scripts (the top), or pick "Move to" in its menu. Tabs and scripts on the chart follow.
 

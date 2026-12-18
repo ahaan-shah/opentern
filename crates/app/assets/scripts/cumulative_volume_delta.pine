@@ -1,12 +1,14 @@
 //@version=6
 // Cumulative Volume Delta: volume bought less volume sold, added up over the
 // anchor period. Each bar's volume is split by the direction of the smaller
-// bars inside it. The calculation is TradingView's own, from its "ta" library
+// bars inside it, drawn as candles (the delta's open, high, low and close) or
+// as a line of its close. The calculation is TradingView's own, from its "ta" library
 // (MPL-2.0, https://www.tradingview.com/script/BICzyhq0-ta/).
 // Written for Opentern (MIT).
 indicator("Cumulative Volume Delta", shorttitle = "CVD", format = format.volume)
 import TradingView/ta/14 as tv
 
+styleInput  = input.string("Candles", "Style", options = ["Candles", "Line"], display = display.none)
 anchorInput = input.timeframe("1D", "Anchor period")
 customInput = input.bool(false, "Use custom timeframe")
 lowerInput  = input.timeframe("1", "Timeframe", active = customInput)
@@ -22,4 +24,6 @@ lower = switch
 [o, h, l, c] = tv.requestVolumeDelta(lower, anchorInput)
 col = c >= o ? upInput : downInput
 hline(0, "Zero", #787B8680)
-plotcandle(o, h, l, c, "CVD", color = col, wickcolor = col, bordercolor = col)
+candles = styleInput == "Candles"
+plotcandle(o, h, l, c, "CVD", color = col, wickcolor = col, bordercolor = col, display = candles ? display.all : display.none)
+plot(c, "CVD line", color = col, linewidth = 2, display = candles ? display.none : display.all)

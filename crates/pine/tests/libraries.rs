@@ -245,7 +245,37 @@ fn volume_delta_is_right() {
                 );
             }
         }
+        // The built-in's line is the candles' close.
+        if name == "the built-in" {
+            let (close, line) = (&out.plots[3], &out.plots[4]);
+            assert!(
+                close
+                    .iter()
+                    .zip(line)
+                    .all(|(a, b)| a == b || (a.is_nan() && b.is_nan()))
+            );
+        }
     }
+}
+
+/// The built-in CVD's Style: candles, or a line of the close (discussion
+/// #144), one or the other on the chart.
+#[test]
+fn cvd_draws_candles_or_a_line() {
+    use opentern_series::study::{Display, Instance, Value};
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../app/assets/scripts/cumulative_volume_delta.pine");
+    let src = std::fs::read_to_string(path).unwrap().replace('\r', "");
+    let script = compile(&src, "cvd.pine", Env::default()).unwrap();
+    let meta = script.meta();
+    let study = Instance::with_factory(meta, &meta.default_inputs(), script.factory());
+    let shown = |s: &Instance| [0, 4].map(|i| s.plot_spec(i).display().contains(Display::PANE));
+    assert_eq!(shown(&study), [true, false], "candles by default");
+    let mut inputs = study.inputs.clone();
+    inputs.set("style", Value::Text("Line".into()));
+    assert_eq!(shown(&study.with_inputs(&inputs)), [false, true]);
+    inputs.set("style", Value::Text("Candles".into()));
+    assert_eq!(shown(&study.with_inputs(&inputs)), [true, false]);
 }
 
 /// Libraries keep to themselves: their own Pine version, names and imports.

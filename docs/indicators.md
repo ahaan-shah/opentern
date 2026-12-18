@@ -146,7 +146,8 @@ in the editor.
   elsewhere), `format.volume`, its own pane (`open_interest_is_built_in`).
   The data is in `docs/notes/data.md` → Open interest.
 - Cumulative Volume Delta (`@opentern/cumulative_volume_delta.pine`, Volume): candles
-  from `requestVolumeDelta` in TradingView's `ta/14`, restarting each anchor period
+  (or a line of their close: its Style input, ours, not TradingView's; discussion
+  #144; the input stays off the legend) from `requestVolumeDelta` in TradingView's `ta/14`, restarting each anchor period
   (1D); the bars inside are 1 minute on intraday charts, 5 minutes on daily ones and an
   hour above (a second on seconds charts), or the interval picked. Checked against sums of the same intrabars worked out apart.
 - Technical Ratings (`@opentern/technical_ratings.pine`, Oscillators): TradingView's
