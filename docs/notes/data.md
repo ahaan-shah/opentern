@@ -255,6 +255,12 @@ a pair with fewer.
   funds whatever the price source) → `Event::Corporate` → D/S markers at the bottom of
   the price pane (hover for details) and the ADJ toggle (dividend back-adjustment;
   Yahoo's prices are already split-adjusted). `ChartState.adj` is saved.
+  Fetched once per symbol (`hub::shared_corporate`, issue #137): every chart
+  of the symbol uses that answer for an hour, and one asking while another
+  fetches waits for it. Before, each chart asked (a whole daily history plus
+  two earnings requests), so three intervals of one symbol sent 9 extra Yahoo
+  requests per switch and Yahoo blocked after three switches in a minute.
+  Only an answer is kept; a refusal keeps the last one.
 - Commodities (Oct 2026): `AssetKind::Commodity`, `opentern_core::commodities()`
   (gold, silver, platinum, palladium, copper, WTI, Brent, natural gas, RBOB,
   heating oil, wheat, corn, soybeans, coffee, sugar, cocoa, cotton, cattle) named
@@ -597,7 +603,9 @@ asked again at once.
   (doubling on each block in a row, up to 15; an answer resets it),
   without trying the other host. Afterwards requests go out 0.5 s apart
   for a minute. Yahoo publishes no limits; community reports say blocks
-  follow bursts and last minutes to an hour.
+  follow bursts and last minutes to an hour, so its requests leave at
+  least 100 ms apart (issue #137: three charts asked in the same
+  millisecond).
 - **Yahoo leaves the forming intraday bar empty** (1m: the whole minute)
   and sends the live price as one extra point stamped `regularMarketTime`.
   `fold_now_point` starts the forming bar from that point, on the session's

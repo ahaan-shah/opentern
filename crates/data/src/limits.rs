@@ -180,8 +180,9 @@ fn bitfinex_body(v: &serde_json::Value) -> bool {
 // Published limits, per IP address unless said (checked Dec 2026). The
 // gaps keep well inside them, since the charts, the watchlist and search
 // all share them.
-/// Yahoo publishes none; it blocks bursts.
-pub(crate) static YAHOO: Service = Service::new("Yahoo", 0);
+/// Yahoo publishes none; it blocks bursts (issue #137: several charts
+/// asking at the same moment), so requests leave a little apart.
+pub(crate) static YAHOO: Service = Service::new("Yahoo", 100);
 /// Spot: 6,000 weight a minute; a page of klines weighs 2.
 static BINANCE: Service = Service::new("Binance", 25);
 /// Futures: 2,400 weight a minute; a page of 1,000 klines weighs 10.

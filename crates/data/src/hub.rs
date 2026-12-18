@@ -1105,6 +1105,54 @@ struct Session {
     out: Out,
 }
 
+/// How long a symbol's dividends, splits and earnings serve its other
+/// charts (and a switch back to it).
+const CORPORATE_FOR: i64 = 60 * 60_000;
+
+/// A symbol's dividends, splits and earnings, asked for once however many
+/// charts show it (issue #137: three charts of one symbol on three
+/// intervals asked three times on every switch, four requests each, and
+/// Yahoo blocked after a few switches). A chart that asks while another is
+/// fetching waits for that answer. `fetch` says whether the source
+/// answered: only an answer is kept (a block mustn't leave a symbol with
+/// no events for an hour); until one comes, the last kept is used.
+fn shared_corporate(
+    id: &str,
+    now: i64,
+    fetch: impl FnOnce() -> (crate::yahoo::Corporate, bool),
+) -> crate::yahoo::Corporate {
+    type Slot = Arc<Mutex<Option<(i64, crate::yahoo::Corporate)>>>;
+    static KEPT: OnceLock<Mutex<HashMap<String, Slot>>> = OnceLock::new();
+    let slot = KEPT
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .entry(id.to_string())
+        .or_default()
+        .clone();
+    let mut kept = slot.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((at, c)) = kept.as_ref()
+        && now - at < CORPORATE_FOR
+    {
+        return c.clone();
+    }
+    let (c, answered) = fetch();
+    if answered {
+        *kept = Some((now, c.clone()));
+        return c;
+    }
+    match kept.as_ref() {
+        Some((_, last)) if c.dividends.is_empty() && c.splits.is_empty() => {
+            let mut last = last.clone();
+            if !c.earnings.is_empty() {
+                last.earnings = c.earnings;
+            }
+            last
+        }
+        _ => c,
+    }
+}
+
 impl Session {
     #[allow(clippy::too_many_arguments)]
     fn run(
@@ -1429,11 +1477,16 @@ impl Session {
                 ..Default::default()
             }
         } else {
-            let mut c = Yahoo::default().corporate(&self.symbol).unwrap_or_default();
-            if earns {
-                c.earnings = crate::earnings::fetch(&self.symbol).unwrap_or_default();
-            }
-            c
+            let symbol = self.symbol.clone();
+            shared_corporate(&self.symbol.id, crate::provider::now_ms(), move || {
+                let events = Yahoo::default().corporate(&symbol);
+                let answered = events.is_ok();
+                let mut c = events.unwrap_or_default();
+                if earns {
+                    c.earnings = crate::earnings::fetch(&symbol).unwrap_or_default();
+                }
+                (c, answered)
+            })
         };
         if !c.splits.is_empty() {
             self.splits = c.splits.clone();
@@ -2706,6 +2759,56 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String, SearchFilt
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Issue #137: three charts of a symbol opening at once ask once.
+    #[test]
+    fn a_symbols_events_are_asked_for_once() {
+        use crate::yahoo::Corporate;
+        use std::sync::atomic::AtomicUsize;
+        let asked = Arc::new(AtomicUsize::new(0));
+        let some = || Corporate {
+            dividends: vec![(1, 0.5)],
+            ..Default::default()
+        };
+        let charts: Vec<_> = (0..3)
+            .map(|_| {
+                let asked = asked.clone();
+                std::thread::spawn(move || {
+                    shared_corporate("TEST:ONCE", 1_000, || {
+                        asked.fetch_add(1, Ordering::SeqCst);
+                        std::thread::sleep(Duration::from_millis(100));
+                        (some(), true)
+                    })
+                })
+            })
+            .collect();
+        for c in charts {
+            assert_eq!(c.join().unwrap(), some());
+        }
+        assert_eq!(asked.load(Ordering::SeqCst), 1);
+        // Within the hour: kept. After it: asked again.
+        let again = |now: i64, answer: (Corporate, bool)| {
+            let asked = asked.clone();
+            shared_corporate("TEST:ONCE", now, move || {
+                asked.fetch_add(1, Ordering::SeqCst);
+                answer
+            })
+        };
+        assert_eq!(again(1_000 + CORPORATE_FOR - 1, (Corporate::default(), true)), some());
+        assert_eq!(asked.load(Ordering::SeqCst), 1);
+        // Refused (a block): the last answer stays, and isn't replaced.
+        assert_eq!(again(1_000 + CORPORATE_FOR, (Corporate::default(), false)), some());
+        assert_eq!(asked.load(Ordering::SeqCst), 2);
+        assert_eq!(
+            again(1_000 + CORPORATE_FOR + 1, (Corporate::default(), true)),
+            Corporate::default()
+        );
+        assert_eq!(asked.load(Ordering::SeqCst), 3);
+        // A refusal with nothing kept isn't kept either.
+        let first = shared_corporate("TEST:REFUSED", 0, || (Corporate::default(), false));
+        assert_eq!(first, Corporate::default());
+        assert_eq!(shared_corporate("TEST:REFUSED", 1, || (some(), true)), some());
+    }
 
     fn pair(id: &str) -> Symbol {
         let (ex, t) = id.split_once(':').unwrap();
