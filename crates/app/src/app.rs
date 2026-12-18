@@ -1168,6 +1168,7 @@ impl App {
                 self.open_alert_dialog(None);
                 return;
             }
+            "delete-script" => Some(Modal::DeleteScript("ideas/alpha.pine".into())),
             "save-template" => Some(Modal::SaveTemplate {
                 kind: TemplateKind::Indicators,
                 name: String::new(),

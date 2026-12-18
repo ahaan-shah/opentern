@@ -2150,6 +2150,9 @@ msgstr "{0} हटाएँ"
 msgid "Delete {f}? Choose Delete again to confirm."
 msgstr "{f} हटाएँ? पुष्टि के लिए फिर हटाएँ चुनें।"
 
+msgid "Delete {name}?"
+msgstr "{name} हटाएँ?"
+
 #, message
 msgid "Deleted the folder {dir}."
 msgstr "फ़ोल्डर {dir} हटाया गया।"
@@ -3361,6 +3364,9 @@ msgstr "यह बाज़ार की छुट्टियाँ, डिव�
 #, message
 msgid "It ended with code {n}."
 msgstr "कोड {n} के साथ समाप्त हुआ।"
+
+msgid "It's on the chart. Deleting it takes it off the chart too."
+msgstr "यह चार्ट पर है। हटाने से यह चार्ट से भी हट जाएगा।"
 
 msgid "Italic"
 msgstr "इटैलिक"

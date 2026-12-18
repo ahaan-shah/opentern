@@ -2150,6 +2150,9 @@ msgstr "{0}を削除"
 msgid "Delete {f}? Choose Delete again to confirm."
 msgstr "{f}を削除しますか? もう一度「削除」を選ぶと確定します。"
 
+msgid "Delete {name}?"
+msgstr "{name}を削除しますか?"
+
 #, message
 msgid "Deleted the folder {dir}."
 msgstr "フォルダー{dir}を削除しました。"
@@ -3361,6 +3364,9 @@ msgstr "市場の休日、配当、株式分割、決算を調べ、板を読め
 #, message
 msgid "It ended with code {n}."
 msgstr "コード{n}で終了しました。"
+
+msgid "It's on the chart. Deleting it takes it off the chart too."
+msgstr "チャート上にあります。削除するとチャートからも外れます。"
 
 msgid "Italic"
 msgstr "斜体"

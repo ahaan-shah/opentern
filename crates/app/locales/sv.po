@@ -2150,6 +2150,9 @@ msgstr "Ta bort {0}"
 msgid "Delete {f}? Choose Delete again to confirm."
 msgstr "Ta bort {f}? Välj Ta bort igen för att bekräfta."
 
+msgid "Delete {name}?"
+msgstr "Ta bort {name}?"
+
 #, message
 msgid "Deleted the folder {dir}."
 msgstr "Tog bort mappen {dir}."
@@ -3361,6 +3364,9 @@ msgstr "Den kan slå upp börshelgdagar, utdelningar, splittar och rapporter och
 #, message
 msgid "It ended with code {n}."
 msgstr "Det slutade med kod {n}."
+
+msgid "It's on the chart. Deleting it takes it off the chart too."
+msgstr "Det finns i diagrammet. Tar du bort det försvinner det även från diagrammet."
 
 msgid "Italic"
 msgstr "Kursiv"

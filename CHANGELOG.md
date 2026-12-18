@@ -7,6 +7,7 @@
 - **Moving scripts and folders in the Script Editor:** drag a script or a folder onto a folder, onto a script (it goes into that script's folder) or onto Scripts (the top), or pick "Move to" in its menu. Tabs and scripts on the chart follow.
 
 ### Changed
+- **Deleting a script that's on the chart** (issue #142): its menu in the Script Editor always has Delete now, and Delete there or the Delete key asks in a small dialog. Deleting takes it off the chart too.
 - **The agent chat's scrollbar** shows while the pointer is over the messages, so it can be grabbed and dragged.
 - **Ctrl K is a chord in the Script Editor**, as in VS Code and TradingView's Pine Editor (issue #134): Ctrl K then Ctrl C comments the lines, Ctrl K then Ctrl U uncomments them. Ctrl / still comments or uncomments in one go. The status bar shows what Ctrl K is waiting for. Thanks to the author of pull request #135 for the feedback.
 

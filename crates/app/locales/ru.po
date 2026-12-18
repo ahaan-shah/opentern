@@ -2150,6 +2150,9 @@ msgstr "Удалить {0}"
 msgid "Delete {f}? Choose Delete again to confirm."
 msgstr "Удалить {f}? Выберите «Удалить» ещё раз для подтверждения."
 
+msgid "Delete {name}?"
+msgstr "Удалить {name}?"
+
 #, message
 msgid "Deleted the folder {dir}."
 msgstr "Папка {dir} удалена."
@@ -3361,6 +3364,9 @@ msgstr "Он находит биржевые выходные, дивиденд�
 #, message
 msgid "It ended with code {n}."
 msgstr "Завершено с кодом {n}."
+
+msgid "It's on the chart. Deleting it takes it off the chart too."
+msgstr "Он на графике. При удалении он будет убран и с графика."
 
 msgid "Italic"
 msgstr "Курсив"

@@ -1066,6 +1066,46 @@ impl App {
         }
     }
 
+    /// Whether any chart of the layout runs this script (or is about to:
+    /// a layout's script waiting to start).
+    pub(crate) fn script_on_a_chart(&mut self, file: &str) -> bool {
+        let mut on = false;
+        self.each_chart(|a| {
+            on |= a.scripts.iter().any(|r| r.file == file)
+                || a.chart
+                    .pending_scripts
+                    .iter()
+                    .any(|s| s.id.split_once(':').is_some_and(|(_, f)| f == file));
+        });
+        on
+    }
+
+    /// Takes the script off every chart, then deletes it (the "Delete …?"
+    /// dialog's Delete).
+    pub(crate) fn delete_script_everywhere(&mut self, file: &str) {
+        self.each_chart(|a| {
+            let uids: Vec<u64> = a
+                .scripts
+                .iter()
+                .filter(|r| r.file == file)
+                .filter_map(|r| r.uid)
+                .collect();
+            for uid in uids {
+                a.chart.remove_study(uid);
+            }
+            a.scripts.retain(|r| r.file != file);
+            a.chart
+                .pending_scripts
+                .retain(|s| s.id.split_once(':').is_none_or(|(_, f)| f != file));
+        });
+        self.delete_script(file);
+        if self.scripts_dir().join(file).exists() {
+            return;
+        }
+        let f = file;
+        self.editor.status = msg!("Deleted {f}.");
+    }
+
     fn delete_script(&mut self, file: &str) {
         match std::fs::remove_file(self.scripts_dir().join(file)) {
             Ok(()) => {
@@ -1545,12 +1585,10 @@ impl App {
                                     if moved.is_some() {
                                         action = moved;
                                     }
-                                    if !on_chart {
-                                        w::menu_rule(ui, t);
-                                        if w::menu_danger(ui, t, Some(ph::TRASH), tr("Delete")).clicked() {
-                                            action = Some((6, f.clone()));
-                                            ui.close();
-                                        }
+                                    w::menu_rule(ui, t);
+                                    if w::menu_danger(ui, t, Some(ph::TRASH), tr("Delete")).clicked() {
+                                        action = Some((6, f.clone()));
+                                        ui.close();
                                     }
                                 });
                             }
@@ -1762,7 +1800,11 @@ impl App {
             }
             Some((5, f)) => crate::app::open_path(&self.scripts_dir().join(&f)),
             Some((6, f)) => {
-                if self.editor.deleting.as_deref() == Some(f.as_str()) {
+                if self.script_on_a_chart(&f) {
+                    // On a chart: the dialog asks instead.
+                    self.editor.deleting = None;
+                    self.modal = Some(crate::dialogs::Modal::DeleteScript(f));
+                } else if self.editor.deleting.as_deref() == Some(f.as_str()) {
                     self.editor.deleting = None;
                     self.delete_script(&f);
                     self.editor.status = msg!("Deleted {f}.");
@@ -3727,6 +3769,41 @@ mod tests {
         assert!(root.join("beta.pine").exists(), "the first Delete only asks");
         d.key(Key::Delete, Modifiers::NONE);
         assert!(!root.join("beta.pine").exists());
+        // On the chart, Delete asks in a dialog; Cancel keeps it.
+        std::fs::write(root.join("gamma.pine"), PINE_TEMPLATE).unwrap();
+        d.frame(vec![]);
+        d.app.add_script("gamma.pine");
+        d.wait(|a| a.scripts.iter().any(|r| r.file == "gamma.pine" && r.uid.is_some()));
+        let studies = d.app.chart.studies.len();
+        d.app.editor.cursor = Some("gamma.pine".into());
+        let open_dialog = |d: &mut crate::drive::Driver| {
+            d.key(Key::Delete, Modifiers::NONE);
+            assert!(
+                matches!(&d.app.modal, Some(crate::dialogs::Modal::DeleteScript(f)) if f == "gamma.pine"),
+                "the first Delete opens the dialog"
+            );
+        };
+        open_dialog(&mut d);
+        let cancel = d.text_rect("Cancel").expect("Cancel").center();
+        d.click(cancel);
+        d.frame(vec![]);
+        assert!(d.app.modal.is_none() && root.join("gamma.pine").exists());
+        assert_eq!(d.app.chart.studies.len(), studies, "still on the chart");
+        // Delete takes it off the chart, then deletes the file.
+        d.app.editor.cursor = Some("gamma.pine".into());
+        open_dialog(&mut d);
+        let del = d
+            .text_rects("Delete")
+            .into_iter()
+            .max_by(|a, b| a.left().total_cmp(&b.left()))
+            .expect("the dialog's Delete")
+            .center();
+        d.click(del);
+        d.frame(vec![]);
+        assert!(d.app.modal.is_none());
+        assert!(!root.join("gamma.pine").exists());
+        assert_eq!(d.app.chart.studies.len(), studies - 1, "off the chart");
+        assert!(!d.app.scripts.iter().any(|r| r.file == "gamma.pine"));
     }
 
     #[test]

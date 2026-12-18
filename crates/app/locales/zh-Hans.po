@@ -2150,6 +2150,9 @@ msgstr "删除 {0}"
 msgid "Delete {f}? Choose Delete again to confirm."
 msgstr "删除 {f}？再次选择“删除”以确认。"
 
+msgid "Delete {name}?"
+msgstr "删除 {name}？"
+
 #, message
 msgid "Deleted the folder {dir}."
 msgstr "已删除文件夹 {dir}。"
@@ -3361,6 +3364,9 @@ msgstr "它可以查询市场假日、分红、拆股和财报，并读取订单
 #, message
 msgid "It ended with code {n}."
 msgstr "以代码 {n} 结束。"
+
+msgid "It's on the chart. Deleting it takes it off the chart too."
+msgstr "它在图表上。删除后也会从图表上移除。"
 
 msgid "Italic"
 msgstr "斜体"

@@ -2150,6 +2150,9 @@ msgstr "Excluir {0}"
 msgid "Delete {f}? Choose Delete again to confirm."
 msgstr "Excluir {f}? Escolha Excluir de novo para confirmar."
 
+msgid "Delete {name}?"
+msgstr "Excluir {name}?"
+
 #, message
 msgid "Deleted the folder {dir}."
 msgstr "Pasta {dir} excluída."
@@ -3361,6 +3364,9 @@ msgstr "Ele consulta feriados do mercado, dividendos, desdobramentos e resultado
 #, message
 msgid "It ended with code {n}."
 msgstr "Terminou com o código {n}."
+
+msgid "It's on the chart. Deleting it takes it off the chart too."
+msgstr "Está no gráfico. Excluí-lo também o tira do gráfico."
 
 msgid "Italic"
 msgstr "Itálico"

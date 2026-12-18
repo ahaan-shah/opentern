@@ -2150,6 +2150,9 @@ msgstr ""
 msgid "Delete {f}? Choose Delete again to confirm."
 msgstr ""
 
+msgid "Delete {name}?"
+msgstr ""
+
 #, message
 msgid "Deleted the folder {dir}."
 msgstr ""
@@ -3360,6 +3363,9 @@ msgstr ""
 
 #, message
 msgid "It ended with code {n}."
+msgstr ""
+
+msgid "It's on the chart. Deleting it takes it off the chart too."
 msgstr ""
 
 msgid "Italic"

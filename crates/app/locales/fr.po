@@ -2150,6 +2150,9 @@ msgstr "Supprimer {0}"
 msgid "Delete {f}? Choose Delete again to confirm."
 msgstr "Supprimer {f} ? Choisissez encore Supprimer pour confirmer."
 
+msgid "Delete {name}?"
+msgstr "Supprimer {name} ?"
+
 #, message
 msgid "Deleted the folder {dir}."
 msgstr "Dossier {dir} supprimé."
@@ -3361,6 +3364,9 @@ msgstr "Il peut consulter les jours fériés des marchés, les dividendes, les d
 #, message
 msgid "It ended with code {n}."
 msgstr "Terminé avec le code {n}."
+
+msgid "It's on the chart. Deleting it takes it off the chart too."
+msgstr "Il est sur le graphique. Le supprimer le retire aussi du graphique."
 
 msgid "Italic"
 msgstr "Italique"
