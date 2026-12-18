@@ -249,7 +249,7 @@ picker / "Combined" book, market Buy/Sell buttons, a Trades list.
   still open in the oracle README in `crates/pine/tests/oracles/order_fills/`:
   TradingView's 3 passes to our 4 on the public repro bar (no trade changes).
   The contributor's live take-profit miss awaits their retest.
-- **Issue #15** (IBKR; fixed 18 Dec 2026, awaiting their retest): EXT works.
+- **Issue #15** (IBKR; fixed and closed 18 Dec 2026, they may reopen after retesting): EXT works.
   History volume is multiplied by `volumeFactor`; live volume reads field 7762;
   Yahoo's extended-hours "now" point no longer leaves a bar per poll
   (`docs/notes/data.md`). Unconfirmed: whether 7762 needs `volumeFactor` too,
