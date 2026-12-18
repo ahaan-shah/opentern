@@ -1619,6 +1619,9 @@ msgstr "वयस्कता दिवस"
 msgid "Comment lines"
 msgstr "लाइनों पर टिप्पणी लगाएँ"
 
+msgid "Comment or uncomment"
+msgstr "टिप्पणी लगाएँ या हटाएँ"
+
 msgid "Commission"
 msgstr "कमीशन"
 
@@ -7733,6 +7736,9 @@ msgstr "अल्टीमेट ऑसिलेटर"
 msgid "Ultra"
 msgstr "अल्ट्रा"
 
+msgid "Uncomment lines"
+msgstr "लाइनों से टिप्पणी हटाएँ"
+
 msgid "Undo"
 msgstr "पूर्ववत करें"
 
@@ -8735,6 +8741,13 @@ msgstr "{combos} संयोजन: सबको आज़माने के �
 
 msgid "{count} others"
 msgstr "{count} अन्य"
+
+#, message
+msgid "{ctrl} K {ctrl} {name} isn't a shortcut."
+msgstr "{ctrl} K {ctrl} {name} कोई शॉर्टकट नहीं है।"
+
+msgid "{ctrl} K: {ctrl} C comments, {ctrl} U uncomments"
+msgstr "{ctrl} K: {ctrl} C टिप्पणी लगाता है, {ctrl} U हटाता है"
 
 #, message
 msgid "{dir} already has a {0}."

@@ -186,22 +186,119 @@ fn going_to_a_line() {
     assert_eq!(d.app.editor.caret, (7, 1));
 }
 
-/// Ctrl+K comments the lines selected and uncomments them again; a cursor
-/// alone stays in its place, and Ctrl+U deletes nothing.
+/// Ctrl+K starts a chord, as in VS Code and Pine Editor: Ctrl+C then
+/// comments the lines (never copying them), Ctrl+U uncomments them. Outside
+/// a chord Ctrl+C copies, and a chord never waits for long.
 #[test]
-fn ctrl_k_comments() {
+fn ctrl_k_chords_comment_and_uncomment() {
     let code = "a = 1\n    b = 2\nc = 3\n";
-    let (mut d, id) = open("editor-comment-key", code);
+    let commented = "// a = 1\n//     b = 2\nc = 3\n";
+    let (mut d, id) = open("editor-comment-chord", code);
+    let ctrl = |d: &mut Driver, k: Key| d.key(k, Modifiers::COMMAND);
+    // Ctrl+C reaches the editor as a copy, not a key.
+    let copy = |d: &mut Driver| {
+        d.copied = None;
+        d.frame(vec![Event::Copy]);
+        d.frame(vec![]);
+    };
     cursor(&mut d, id, 0, 15);
-    d.key(Key::K, Modifiers::COMMAND);
-    assert_eq!(text(&d), "// a = 1\n//     b = 2\nc = 3\n");
-    d.key(Key::K, Modifiers::COMMAND);
+    ctrl(&mut d, Key::K);
+    assert_eq!(text(&d), code, "Ctrl+K alone waits");
+    assert!(d.app.editor.chord.is_some());
+    copy(&mut d);
+    assert_eq!(text(&d), commented);
+    assert_eq!(d.copied, None, "the chord's Ctrl+C copies nothing");
+    assert!(d.app.editor.chord.is_none());
+    // Commenting comments again; uncommenting takes one off at a time.
+    ctrl(&mut d, Key::K);
+    copy(&mut d);
+    assert_eq!(text(&d), "// // a = 1\n// //     b = 2\nc = 3\n");
+    for want in [commented, code, code] {
+        ctrl(&mut d, Key::K);
+        ctrl(&mut d, Key::U);
+        assert_eq!(text(&d), want);
+    }
+    // Ctrl+/ still toggles.
+    ctrl(&mut d, Key::Slash);
+    assert_eq!(text(&d), commented);
+    ctrl(&mut d, Key::Slash);
     assert_eq!(text(&d), code);
+    // Ctrl+U alone deletes nothing; Ctrl+C alone copies.
     cursor(&mut d, id, 2, 2);
-    d.key(Key::U, Modifiers::COMMAND);
+    ctrl(&mut d, Key::U);
     assert_eq!(text(&d), code);
-    d.key(Key::K, Modifiers::COMMAND);
-    assert_eq!(d.app.code_selection(&d.ctx, id), (5, 5));
+    cursor(&mut d, id, 0, 5);
+    copy(&mut d);
+    assert_eq!(d.copied.as_deref(), Some("a = 1"));
+    // Esc lets the chord go, and Ctrl+C copies again.
+    ctrl(&mut d, Key::K);
+    d.key(Key::Escape, Modifiers::NONE);
+    assert!(d.app.editor.chord.is_none());
+    copy(&mut d);
+    assert_eq!((text(&d).as_str(), d.copied.as_deref()), (code, Some("a = 1")));
+    // So do a click and a few seconds' wait.
+    ctrl(&mut d, Key::K);
+    let at = d.ctx.content_rect().center();
+    d.click(at);
+    assert!(d.app.editor.chord.is_none());
+    cursor(&mut d, id, 0, 5);
+    ctrl(&mut d, Key::K);
+    if let Some((_, at)) = d.app.editor.chord.as_mut() {
+        *at -= crate::editor::CHORD_WAIT + 1.0;
+    }
+    copy(&mut d);
+    assert_eq!((text(&d).as_str(), d.copied.as_deref()), (code, Some("a = 1")));
+    // Both keys in one frame (typed fast).
+    let k = Event::Key {
+        key: Key::K,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::COMMAND,
+    };
+    cursor(&mut d, id, 0, 15);
+    d.copied = None;
+    d.frame(vec![k.clone(), Event::Copy]);
+    d.frame(vec![]);
+    assert_eq!((text(&d).as_str(), d.copied.as_deref()), (commented, None));
+    d.frame(vec![
+        k,
+        Event::Key {
+            key: Key::U,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::COMMAND,
+        },
+    ]);
+    d.frame(vec![]);
+    assert_eq!(text(&d), code);
+    cursor(&mut d, id, 0, 5);
+    // Another Ctrl key isn't a chord: it does nothing, and says so.
+    ctrl(&mut d, Key::K);
+    ctrl(&mut d, Key::J);
+    assert_eq!(text(&d), code);
+    assert!(
+        d.app.editor.status.contains("isn't a shortcut"),
+        "{}",
+        d.app.editor.status
+    );
+    // A key without Ctrl ends it and types.
+    cursor(&mut d, id, 0, 0);
+    ctrl(&mut d, Key::K);
+    d.frame(vec![
+        Event::Key {
+            key: Key::X,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        },
+        Event::Text("x".into()),
+    ]);
+    d.frame(vec![]);
+    assert_eq!(text(&d), format!("x{code}"));
+    assert!(d.app.editor.chord.is_none());
 }
 
 /// The search options are named in a menu; Esc closes it before the bar.

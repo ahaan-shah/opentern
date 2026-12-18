@@ -1619,6 +1619,9 @@ msgstr "成人の日"
 msgid "Comment lines"
 msgstr "行をコメント化"
 
+msgid "Comment or uncomment"
+msgstr "コメントの切り替え"
+
 msgid "Commission"
 msgstr "手数料"
 
@@ -7733,6 +7736,9 @@ msgstr "アルティメットオシレーター"
 msgid "Ultra"
 msgstr "ウルトラ"
 
+msgid "Uncomment lines"
+msgstr "行のコメントを解除"
+
 msgid "Undo"
 msgstr "元に戻す"
 
@@ -8735,6 +8741,13 @@ msgstr "{combos}通りは多すぎて総当たりできません。ランダム�
 
 msgid "{count} others"
 msgstr "その他{count}件"
+
+#, message
+msgid "{ctrl} K {ctrl} {name} isn't a shortcut."
+msgstr "{ctrl} K {ctrl} {name} はショートカットではありません。"
+
+msgid "{ctrl} K: {ctrl} C comments, {ctrl} U uncomments"
+msgstr "{ctrl} K: {ctrl} C でコメント化、{ctrl} U で解除"
 
 #, message
 msgid "{dir} already has a {0}."

@@ -1619,6 +1619,9 @@ msgstr "Myndighetsdagen"
 msgid "Comment lines"
 msgstr "Kommentera rader"
 
+msgid "Comment or uncomment"
+msgstr "Kommentera eller avkommentera"
+
 msgid "Commission"
 msgstr "Courtage"
 
@@ -7733,6 +7736,9 @@ msgstr "Ultimate-oscillator"
 msgid "Ultra"
 msgstr "Ultra"
 
+msgid "Uncomment lines"
+msgstr "Avkommentera rader"
+
 msgid "Undo"
 msgstr "Ångra"
 
@@ -8735,6 +8741,13 @@ msgstr "{combos} kombinationer: för många för att prova alla. Använd Slumpm�
 
 msgid "{count} others"
 msgstr "{count} till"
+
+#, message
+msgid "{ctrl} K {ctrl} {name} isn't a shortcut."
+msgstr "{ctrl} K {ctrl} {name} är inget kortkommando."
+
+msgid "{ctrl} K: {ctrl} C comments, {ctrl} U uncomments"
+msgstr "{ctrl} K: {ctrl} C kommenterar, {ctrl} U avkommenterar"
 
 #, message
 msgid "{dir} already has a {0}."

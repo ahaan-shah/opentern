@@ -431,9 +431,16 @@ its prompt suspends it until Reset points is picked again.
 field's selection when it loses the keyboard, so `Find::selected` keeps it while
 the bar has the focus. Keys go through `find_keys` before the code sees them:
 egui's text field has its own Ctrl+H (backspace), Ctrl+K and Ctrl+U (delete to the
-line's end or start). Ctrl+K toggles comments, as Ctrl+/ does: one key, not Pine
-Editor's Ctrl+K Ctrl+C sequence (the maintainer, 17 Dec 2026), and Ctrl+U does
-nothing. The bar is made as Bar Replay's
+line's end or start). **Ctrl+K is a chord prefix**, as in VS Code and Pine Editor
+(issue #134, the maintainer, 18 Dec 2026; a one-key toggle in 0.3.27 fought
+people's muscle memory): `chord_keys` runs before `find_keys`, and the next key
+finishes it from `CHORDS` (Ctrl+C comments, Ctrl+U uncomments; new editor tools
+go there). Ctrl+C reaches the editor as `Event::Copy`, not a key, so the chord
+takes that event and nothing is copied. A chord lasts `CHORD_WAIT` (5 s) and
+ends on any click, focus change or other file, so a stray Ctrl+K can't take a
+later copy; Esc ends it and keeps the focus (egui drops it on Esc otherwise).
+Another Ctrl key isn't a chord (it says so); a plain key types. Ctrl+/ stays the
+toggle, and Ctrl+U alone does nothing. The bar is made as Bar Replay's
 controls are: one surface (no boxed fields inside it), up over the
 breadcrumbs' empty end so a single row only covers the first line's end. On macOS Replace is
 Cmd+Option+F (Cmd+H hides the window), Go to line Ctrl+G, and Cmd+G the next match.

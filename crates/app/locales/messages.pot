@@ -1619,6 +1619,9 @@ msgstr ""
 msgid "Comment lines"
 msgstr ""
 
+msgid "Comment or uncomment"
+msgstr ""
+
 msgid "Commission"
 msgstr ""
 
@@ -7733,6 +7736,9 @@ msgstr ""
 msgid "Ultra"
 msgstr ""
 
+msgid "Uncomment lines"
+msgstr ""
+
 msgid "Undo"
 msgstr ""
 
@@ -8734,6 +8740,13 @@ msgid "{combos} combinations: too many for every combination. Use Random or Baye
 msgstr ""
 
 msgid "{count} others"
+msgstr ""
+
+#, message
+msgid "{ctrl} K {ctrl} {name} isn't a shortcut."
+msgstr ""
+
+msgid "{ctrl} K: {ctrl} C comments, {ctrl} U uncomments"
 msgstr ""
 
 #, message

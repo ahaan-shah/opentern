@@ -1619,6 +1619,9 @@ msgstr "Jour de la majorité"
 msgid "Comment lines"
 msgstr "Commenter les lignes"
 
+msgid "Comment or uncomment"
+msgstr "Commenter ou décommenter"
+
 msgid "Commission"
 msgstr "Commission"
 
@@ -7733,6 +7736,9 @@ msgstr "Ultimate Oscillator"
 msgid "Ultra"
 msgstr "Ultra"
 
+msgid "Uncomment lines"
+msgstr "Décommenter les lignes"
+
 msgid "Undo"
 msgstr "Annuler"
 
@@ -8735,6 +8741,13 @@ msgstr "{combos} combinaisons : trop pour les essayer toutes. Utilisez Aléatoir
 
 msgid "{count} others"
 msgstr "{count} autres"
+
+#, message
+msgid "{ctrl} K {ctrl} {name} isn't a shortcut."
+msgstr "{ctrl} K {ctrl} {name} n'est pas un raccourci."
+
+msgid "{ctrl} K: {ctrl} C comments, {ctrl} U uncomments"
+msgstr "{ctrl} K : {ctrl} C commente, {ctrl} U décommente"
 
 #, message
 msgid "{dir} already has a {0}."

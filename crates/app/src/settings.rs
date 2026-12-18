@@ -1289,7 +1289,23 @@ impl App {
             fixed(nt!("Previous match"), "Shift F3"),
             fixed(nt!("Go to line"), "Ctrl G"),
             fixed(nt!("Scroll a page"), "PgUp PgDn"),
-            fixed(nt!("Comment lines"), shortcut!("K")),
+            fixed(nt!("Comment or uncomment"), shortcut!("/")),
+            fixed(
+                nt!("Comment lines"),
+                if cfg!(target_os = "macos") {
+                    "Cmd K  Cmd C"
+                } else {
+                    "Ctrl K  Ctrl C"
+                },
+            ),
+            fixed(
+                nt!("Uncomment lines"),
+                if cfg!(target_os = "macos") {
+                    "Cmd K  Cmd U"
+                } else {
+                    "Ctrl K  Ctrl U"
+                },
+            ),
             fixed(nt!("Suggestions"), "Ctrl Space"),
             fixed(nt!("Show or hide the files"), shortcut!("B")),
             fixed(nt!("Close the file"), shortcut!("W")),

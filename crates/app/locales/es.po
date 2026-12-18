@@ -1619,6 +1619,9 @@ msgstr "Día de la Mayoría de Edad"
 msgid "Comment lines"
 msgstr "Comentar líneas"
 
+msgid "Comment or uncomment"
+msgstr "Comentar o descomentar"
+
 msgid "Commission"
 msgstr "Comisión"
 
@@ -7733,6 +7736,9 @@ msgstr "Oscilador definitivo"
 msgid "Ultra"
 msgstr "Ultra"
 
+msgid "Uncomment lines"
+msgstr "Descomentar líneas"
+
 msgid "Undo"
 msgstr "Deshacer"
 
@@ -8735,6 +8741,13 @@ msgstr "{combos} combinaciones: demasiadas para probarlas todas. Usa Aleatoria o
 
 msgid "{count} others"
 msgstr "{count} más"
+
+#, message
+msgid "{ctrl} K {ctrl} {name} isn't a shortcut."
+msgstr "{ctrl} K {ctrl} {name} no es un atajo."
+
+msgid "{ctrl} K: {ctrl} C comments, {ctrl} U uncomments"
+msgstr "{ctrl} K: {ctrl} C comenta, {ctrl} U descomenta"
 
 #, message
 msgid "{dir} already has a {0}."

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- **Ctrl K is a chord in the Script Editor**, as in VS Code and TradingView's Pine Editor (issue #134): Ctrl K then Ctrl C comments the lines, Ctrl K then Ctrl U uncomments them. Ctrl / still comments or uncomments in one go. The status bar shows what Ctrl K is waiting for. Thanks to the author of pull request #135 for the feedback.
+
 ### Fixed
 - **Pre-market and after-hours charts from Yahoo** (EXT on) filled with extra flat candles between the real ones, a new one every few seconds, and they stayed after a restart (issue #15). The live price now moves the current candle as it does in regular hours, and the extra candles already saved are removed once. Hourly candles also start a new one at the open and at 16:00, as Yahoo's own do.
 - **Volume from Interactive Brokers** (issue #15): history was 40 times too small for AAPL (the gateway sends it scaled down), and live candles came out far too high. Live volume now comes from the gateway's exact day total, not the rounded one it shows ("1.2M"). Upstox's live volume no longer spikes after a reply that left it out.

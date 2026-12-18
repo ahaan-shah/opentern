@@ -1619,6 +1619,9 @@ msgstr "成人节"
 msgid "Comment lines"
 msgstr "注释行"
 
+msgid "Comment or uncomment"
+msgstr "注释或取消注释"
+
 msgid "Commission"
 msgstr "手续费"
 
@@ -7733,6 +7736,9 @@ msgstr "终极震荡指标"
 msgid "Ultra"
 msgstr "Ultra"
 
+msgid "Uncomment lines"
+msgstr "取消注释行"
+
 msgid "Undo"
 msgstr "撤销"
 
@@ -8735,6 +8741,13 @@ msgstr "{combos} 种组合太多，无法全部尝试。请使用随机或贝叶
 
 msgid "{count} others"
 msgstr "其他 {count} 个"
+
+#, message
+msgid "{ctrl} K {ctrl} {name} isn't a shortcut."
+msgstr "{ctrl} K {ctrl} {name} 不是快捷键。"
+
+msgid "{ctrl} K: {ctrl} C comments, {ctrl} U uncomments"
+msgstr "{ctrl} K：{ctrl} C 注释，{ctrl} U 取消注释"
 
 #, message
 msgid "{dir} already has a {0}."

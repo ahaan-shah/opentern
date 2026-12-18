@@ -86,6 +86,9 @@ pub struct Editor {
     /// Where Page Up or Down last put the cursor and the column it keeps to,
     /// so a short line on the way doesn't lose it.
     paged: Option<(usize, usize)>,
+    /// Ctrl+K was pressed in this file (and when): the next key finishes
+    /// the chord (`CHORDS`).
+    pub(crate) chord: Option<(String, f64)>,
     /// The last error shown, so a new one opens Problems once.
     seen_error: Option<String>,
     /// Folders open in the explorer (paths in the scripts folder).
@@ -134,6 +137,7 @@ impl Default for Editor {
             minimap_to: None,
             scrolled: (0.0, 0.0),
             paged: None,
+            chord: None,
             seen_error: None,
             open_dirs: Default::default(),
             new_dir: String::new(),
@@ -627,11 +631,32 @@ fn line_end(chars: &[char], ci: usize) -> usize {
         .unwrap_or(chars.len())
 }
 
-/// Comments the lines out (at their shared indentation), or back in when
-/// every one already is.
-fn toggle_comment(ls: &[&str], pre: &str) -> Vec<String> {
+/// What a comment key does to the lines.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Comment {
+    /// Out, or back in when every one already is (Ctrl+/).
+    Toggle,
+    /// Out, even ones that already are (Ctrl+K Ctrl+C).
+    Add,
+    /// Back in, where they are (Ctrl+K Ctrl+U).
+    Remove,
+}
+
+/// How long Ctrl+K waits for its second key, in seconds.
+pub(crate) const CHORD_WAIT: f64 = 5.0;
+
+/// Ctrl+K's second keys, as in VS Code and TradingView's Pine Editor. More
+/// of the editor's tools can go here.
+const CHORDS: [(Key, Comment); 2] = [(Key::C, Comment::Add), (Key::U, Comment::Remove)];
+
+/// Comments the lines out (at their shared indentation) or back in.
+fn toggle_comment(ls: &[&str], pre: &str, how: Comment) -> Vec<String> {
     let full = || ls.iter().filter(|l| !l.trim().is_empty());
-    let remove = full().all(|l| l.trim_start().starts_with(pre));
+    let remove = match how {
+        Comment::Toggle => full().all(|l| l.trim_start().starts_with(pre)),
+        Comment::Add => false,
+        Comment::Remove => true,
+    };
     // In characters: a space and an ideographic space differ in bytes.
     let lead = |l: &str| l.chars().take_while(|c| c.is_whitespace()).count();
     let indent = full().map(|l| lead(l)).min().unwrap_or(0);
@@ -2186,6 +2211,20 @@ impl App {
             self.editor.complete = None;
             ui.memory_mut(|m| m.request_focus(id));
         }
+        // Esc lets a Ctrl+K chord go, and the code keeps the focus.
+        if self.editor.chord.as_ref().is_some_and(|(f, _)| *f == key)
+            && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))
+        {
+            self.editor.chord = None;
+            ui.memory_mut(|m| m.request_focus(id));
+        }
+        let focused = ui.memory(|m| m.has_focus(id));
+        // A chord's second key before anything else can take it.
+        if focused && !readonly {
+            self.chord_keys(ui, id, &key);
+        } else if self.editor.chord.is_some() {
+            self.editor.chord = None;
+        }
         self.find_keys(ui, id);
         let focused = ui.memory(|m| m.has_focus(id));
         if self.editor.complete.as_ref().is_some_and(|(k, _)| *k != key) || !focused || readonly {
@@ -2204,16 +2243,13 @@ impl App {
                     i.consume_key(Modifiers::SHIFT, Key::Tab),
                     i.consume_key(Modifiers::NONE, Key::Tab),
                     i.consume_key(Modifiers::NONE, Key::Enter),
-                    // Ctrl+K too: "/" needs Shift on many keyboards. The
-                    // text field's own Ctrl+K and Ctrl+U delete to the
-                    // line's end and start; neither should here.
-                    i.consume_key(Modifiers::COMMAND, Key::Slash)
-                        | (!i.modifiers.alt && i.consume_key(Modifiers::COMMAND, Key::K)),
+                    i.consume_key(Modifiers::COMMAND, Key::Slash),
                 )
             });
+            // The text field's own Ctrl+U deletes to the line's start.
             ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::U));
             if comment {
-                self.comment_lines(ui, id);
+                self.comment_lines(ui, id, Comment::Toggle);
             } else if untab || tab || enter {
                 self.edit_keys(ui, id, untab, tab, enter);
             }
@@ -2819,7 +2855,11 @@ impl App {
                 None => put(&trf!("{}  Not on the chart", ph::CHART_LINE_UP), c.dim),
             }
         }
-        if !self.editor.status.is_empty() {
+        let now = ui.input(|i| i.time);
+        if self.editor.chord.as_ref().is_some_and(|(_, at)| now - at < CHORD_WAIT) {
+            let ctrl = if cfg!(target_os = "macos") { "Cmd" } else { "Ctrl" };
+            put(&trf!("{ctrl} K: {ctrl} C comments, {ctrl} U uncomments"), c.text2);
+        } else if !self.editor.status.is_empty() {
             put(&trm(&self.editor.status), c.text2);
         }
         let Some(d) = self.editor.doc() else { return };
@@ -3105,7 +3145,77 @@ impl App {
 
     /// Comments or uncomments the lines selected. They stay selected; a
     /// cursor alone stays where it was in its line.
-    fn comment_lines(&mut self, ui: &Ui, id: Id) {
+    /// Ctrl+K starts a chord and the next key finishes it: Ctrl+C comments
+    /// the lines, Ctrl+U uncomments them (`CHORDS`). Esc lets it go, as
+    /// does another key with Ctrl (not a chord: it does nothing), or one
+    /// without (it types). The text field's own Ctrl+K (delete to the
+    /// line's end) never runs, and Ctrl+C here doesn't copy.
+    fn chord_keys(&mut self, ui: &Ui, id: Id, file: &str) {
+        let now = ui.input(|i| i.time);
+        // A Ctrl+K left waiting must never take a later Ctrl+C from copying:
+        // it lasts a few seconds, and a click ends it.
+        let clicked = ui.input(|i| i.pointer.any_pressed());
+        let waiting = self
+            .editor
+            .chord
+            .as_ref()
+            .is_some_and(|(f, at)| f == file && now - at < CHORD_WAIT && !clicked);
+        if !waiting {
+            self.editor.chord = None;
+        }
+        // Ctrl+K (again: still waiting). AltGr reads as Ctrl+Alt, and types.
+        // Its second key can come in the same frame (typed fast).
+        if ui.input_mut(|i| !i.modifiers.alt && i.consume_key(Modifiers::COMMAND, Key::K)) {
+            self.editor.chord = Some((file.to_string(), now));
+            self.editor.status.clear();
+        }
+        if self.editor.chord.is_none() {
+            return;
+        }
+        // The status bar's hint goes when the wait does.
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_secs_f64(CHORD_WAIT + 0.05));
+        // The next key pressed. Ctrl+C, X and V come as copy, cut and paste.
+        let next = ui.input(|i| {
+            i.events.iter().enumerate().find_map(|(at, e)| match e {
+                egui::Event::Copy => Some((at, Key::C, true)),
+                egui::Event::Cut => Some((at, Key::X, true)),
+                egui::Event::Paste(_) => Some((at, Key::V, true)),
+                egui::Event::Key {
+                    key,
+                    pressed: true,
+                    modifiers,
+                    ..
+                } => Some((at, *key, modifiers.command && !modifiers.alt)),
+                _ => None,
+            })
+        });
+        let Some((at, key, command)) = next else { return };
+        self.editor.chord = None;
+        if !command && key != Key::Escape {
+            return;
+        }
+        // Taken: with its text, if it typed any.
+        ui.input_mut(|i| {
+            i.events.remove(at);
+            if matches!(i.events.get(at), Some(egui::Event::Text(_))) {
+                i.events.remove(at);
+            }
+        });
+        if key == Key::Escape {
+            return;
+        }
+        match CHORDS.iter().find(|(k, _)| *k == key) {
+            Some(&(_, how)) => self.comment_lines(ui, id, how),
+            None => {
+                let name = key.name();
+                let ctrl = if cfg!(target_os = "macos") { "Cmd" } else { "Ctrl" };
+                self.editor.status = msg!("{ctrl} K {ctrl} {name} isn't a shortcut.");
+            }
+        }
+    }
+
+    fn comment_lines(&mut self, ui: &Ui, id: Id, how: Comment) {
         let doc = &mut self.editor.docs[self.editor.active];
         let pre = comment_prefix(doc.lang);
         let mut state = egui::TextEdit::load_state(ui.ctx(), id).unwrap_or_default();
@@ -3118,7 +3228,7 @@ impl App {
                 (x.min(y), x.max(y))
             })
             .unwrap_or((n, n));
-        let (a, b) = edit_lines(&mut doc.text, s, e, |ls| toggle_comment(ls, pre));
+        let (a, b) = edit_lines(&mut doc.text, s, e, |ls| toggle_comment(ls, pre, how));
         let range = if s == e {
             let now = doc.text.chars().count();
             CCursorRange::one(CCursor::new((s + now).saturating_sub(n).clamp(a, b)))
@@ -3473,13 +3583,26 @@ mod tests {
 
     #[test]
     fn comments_lines_indented_with_any_whitespace() {
-        let on = toggle_comment(&[" a", "\u{3000}b", "\u{00A0}\u{00A0}c", ""], "//");
+        let on = toggle_comment(&[" a", "\u{3000}b", "\u{00A0}\u{00A0}c", ""], "//", Comment::Toggle);
         assert_eq!(on, [" // a", "\u{3000}// b", "\u{00A0}// \u{00A0}c", ""]);
         let refs: Vec<&str> = on.iter().map(String::as_str).collect();
         assert_eq!(
-            toggle_comment(&refs, "//"),
+            toggle_comment(&refs, "//", Comment::Toggle),
             [" a", "\u{3000}b", "\u{00A0}\u{00A0}c", ""]
         );
+    }
+
+    #[test]
+    fn comments_go_on_and_come_off_as_asked() {
+        let ls = ["a", "  // b", "", "  c"];
+        let add = toggle_comment(&ls, "//", Comment::Add);
+        // At the lines' shared indentation (none here).
+        assert_eq!(add, ["// a", "//   // b", "", "//   c"]);
+        let off = toggle_comment(&ls, "//", Comment::Remove);
+        assert_eq!(off, ["a", "  b", "", "  c"]);
+        // Toggling: not every line is a comment, so all become one.
+        assert_eq!(toggle_comment(&ls, "//", Comment::Toggle), add);
+        assert_eq!(toggle_comment(&["# x"], "#", Comment::Remove), ["x"]);
     }
 
     #[test]

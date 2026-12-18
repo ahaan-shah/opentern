@@ -1619,6 +1619,9 @@ msgstr "День совершеннолетия"
 msgid "Comment lines"
 msgstr "Закомментировать строки"
 
+msgid "Comment or uncomment"
+msgstr "Закомментировать или раскомментировать"
+
 msgid "Commission"
 msgstr "Комиссия"
 
@@ -7733,6 +7736,9 @@ msgstr "Окончательный осциллятор"
 msgid "Ultra"
 msgstr "Ультра"
 
+msgid "Uncomment lines"
+msgstr "Раскомментировать строки"
+
 msgid "Undo"
 msgstr "Отменить"
 
@@ -8735,6 +8741,13 @@ msgstr "Комбинаций: {combos} — слишком много для по
 
 msgid "{count} others"
 msgstr "Другие: {count}"
+
+#, message
+msgid "{ctrl} K {ctrl} {name} isn't a shortcut."
+msgstr "{ctrl} K {ctrl} {name} — не сочетание клавиш."
+
+msgid "{ctrl} K: {ctrl} C comments, {ctrl} U uncomments"
+msgstr "{ctrl} K: {ctrl} C — закомментировать, {ctrl} U — раскомментировать"
 
 #, message
 msgid "{dir} already has a {0}."

@@ -1619,6 +1619,9 @@ msgstr "Tag der Volljährigkeit"
 msgid "Comment lines"
 msgstr "Zeilen auskommentieren"
 
+msgid "Comment or uncomment"
+msgstr "Kommentieren oder Kommentar entfernen"
+
 msgid "Commission"
 msgstr "Kommission"
 
@@ -7733,6 +7736,9 @@ msgstr "Ultimate Oscillator"
 msgid "Ultra"
 msgstr "Ultra"
 
+msgid "Uncomment lines"
+msgstr "Kommentar entfernen"
+
 msgid "Undo"
 msgstr "Rückgängig"
 
@@ -8735,6 +8741,13 @@ msgstr "{combos} Kombinationen: zu viele, um jede zu testen. Nutze Zufällig ode
 
 msgid "{count} others"
 msgstr "{count} weitere"
+
+#, message
+msgid "{ctrl} K {ctrl} {name} isn't a shortcut."
+msgstr "{ctrl} K {ctrl} {name} ist kein Tastenkürzel."
+
+msgid "{ctrl} K: {ctrl} C comments, {ctrl} U uncomments"
+msgstr "{ctrl} K: {ctrl} C kommentiert, {ctrl} U entfernt Kommentare"
 
 #, message
 msgid "{dir} already has a {0}."
