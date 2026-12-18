@@ -400,9 +400,11 @@ mod tests {
 
     /// Where a text's pictures go (their left edges), top to bottom.
     fn pictures_at(ctx: &Context, text: &str) -> Vec<f32> {
-        let out = ctx.run_ui(egui::RawInput::default(), |ui| {
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
             ui.label(text);
         });
+        // Debug builds check the pictures sent were handled.
+        out.textures_delta.clear();
         let mut at: Vec<(f32, f32)> = out
             .shapes
             .iter()
