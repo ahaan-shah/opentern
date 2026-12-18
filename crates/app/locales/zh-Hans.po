@@ -8945,3 +8945,6 @@ msgstr "在图表的 {n} 根 K 线上，{w} 个窗口 × {p} 次运行。"
 
 msgid "{w}px"
 msgstr ""
+
+msgid "↑ to edit, {ctrl} Enter to send now"
+msgstr "↑ 编辑，{ctrl} Enter 立即发送"

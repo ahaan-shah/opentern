@@ -8945,3 +8945,6 @@ msgstr "{w} fenêtres × {p} essais sur les {n} barres du graphique."
 
 msgid "{w}px"
 msgstr ""
+
+msgid "↑ to edit, {ctrl} Enter to send now"
+msgstr "↑ pour modifier, {ctrl} Entrée pour envoyer tout de suite"

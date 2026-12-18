@@ -2,10 +2,16 @@
 
 ## Unreleased
 
+### Added
+- **Editing queued messages in the agent panel:** while the agent works, Up in an empty box takes what's queued back into it. **Ctrl Enter sends now:** the agent stops what it's doing and gets your message at once.
+- **Moving scripts and folders in the Script Editor:** drag a script or a folder onto a folder, onto a script (it goes into that script's folder) or onto Scripts (the top), or pick "Move to" in its menu. Tabs and scripts on the chart follow.
+
 ### Changed
+- **The agent chat's scrollbar** shows while the pointer is over the messages, so it can be grabbed and dragged.
 - **Ctrl K is a chord in the Script Editor**, as in VS Code and TradingView's Pine Editor (issue #134): Ctrl K then Ctrl C comments the lines, Ctrl K then Ctrl U uncomments them. Ctrl / still comments or uncomments in one go. The status bar shows what Ctrl K is waiting for. Thanks to the author of pull request #135 for the feedback.
 
 ### Fixed
+- **Tables in a narrow agent panel** were cut off at the edge with their words broken mid-word, and everything after them in the reply was cut off too. Columns now shrink to fit, and a table too wide for the panel shows each row as a small card.
 - **"Yahoo is limiting requests" after a few symbol changes** with several charts of one symbol (issue #137). Each chart fetched the symbol's dividends, splits and earnings on its own; now they're fetched once and shared, so a change sends about half as many requests, and switching back within the hour sends none for them. Yahoo's requests are also spread out a little rather than sent all at once.
 - **Pre-market and after-hours charts from Yahoo** (EXT on) filled with extra flat candles between the real ones, a new one every few seconds, and they stayed after a restart (issue #15). The live price now moves the current candle as it does in regular hours, and the extra candles already saved are removed once. Hourly candles also start a new one at the open and at 16:00, as Yahoo's own do.
 - **Volume from Interactive Brokers** (issue #15): history was 40 times too small for AAPL (the gateway sends it scaled down), and live candles came out far too high. Live volume now comes from the gateway's exact day total, not the rounded one it shows ("1.2M"). Upstox's live volume no longer spikes after a reply that left it out.

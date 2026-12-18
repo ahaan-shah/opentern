@@ -998,10 +998,11 @@ impl App {
         self.follow_script_move(from, &dest);
     }
 
-    /// Moves a script into folder `dir` ("" is the scripts folder itself).
+    /// Moves a script or a folder into folder `dir` ("" is the scripts
+    /// folder itself). A folder never goes into itself or a folder of its own.
     fn move_script(&mut self, file: &str, dir: &str) {
         let dest = join_path(dir, base_name(file));
-        if dest == file || parent_dir(file) == dir {
+        if dest == file || parent_dir(file) == dir || dir == file || dir.starts_with(&format!("{file}/")) {
             return;
         }
         let root = self.scripts_dir();
@@ -1378,7 +1379,7 @@ impl App {
                     self.editor.cursor = None;
                 }
                 drop_target(ui, t, &head, "", &mut action);
-                head.context_menu(|ui| folder_menu(ui, t, "", &mut action));
+                head.context_menu(|ui| folder_menu(ui, t, "", &dirs, &mut action));
                 if root_open {
                     if files.is_empty() && dirs.is_empty() {
                         ui.horizontal(|ui| {
@@ -1487,8 +1488,11 @@ impl App {
                                 if resp.double_clicked() {
                                     action = Some((4, path.clone()));
                                 }
+                                if resp.drag_started() {
+                                    resp.dnd_set_drag_payload(path.clone());
+                                }
                                 drop_target(ui, t, &resp, &path, &mut action);
-                                resp.context_menu(|ui| folder_menu(ui, t, &path, &mut action));
+                                resp.context_menu(|ui| folder_menu(ui, t, &path, &dirs, &mut action));
                             }
                             Node::File { path: f, depth } => {
                                 let lang = Lang::of(&f).unwrap_or(Lang::Pine);
@@ -1505,6 +1509,8 @@ impl App {
                                 if resp.drag_started() {
                                     resp.dnd_set_drag_payload(f.clone());
                                 }
+                                // Dropped on a script: into that script's folder.
+                                drop_target(ui, t, &resp, parent_dir(&f), &mut action);
                                 if resp.clicked() {
                                     open = Some(f.clone());
                                     self.editor.cursor = Some(f.clone());
@@ -1533,7 +1539,12 @@ impl App {
                                     );
                                     item(ui, ph::COPY, tr("Duplicate"), 2);
                                     item(ui, ph::PENCIL_SIMPLE, tr("Rename"), 4);
+                                    let mut moved = None;
+                                    move_menu(ui, t, &f, &dirs, &mut moved);
                                     item(ui, ph::ARROW_SQUARE_OUT, tr("Open in your editor"), 5);
+                                    if moved.is_some() {
+                                        action = moved;
+                                    }
                                     if !on_chart {
                                         w::menu_rule(ui, t);
                                         if w::menu_danger(ui, t, Some(ph::TRASH), tr("Delete")).clicked() {
@@ -1570,8 +1581,9 @@ impl App {
             });
 
         // A script being dragged follows the pointer as a small chip.
+        let dirs = self.script_dirs();
         if let Some(f) = egui::DragAndDrop::payload::<String>(ui.ctx())
-            && files.contains(&*f)
+            && (files.contains(&*f) || dirs.contains(&*f))
             && let Some(at) = ui.ctx().pointer_hover_pos()
         {
             let p = ui
@@ -1580,7 +1592,11 @@ impl App {
             let font = theme::regular(13.0);
             let name = base_name(&f).to_string();
             let g = p.layout_no_wrap(name, font, c.text);
-            let (icon, col) = file_icon(Lang::of(&f).unwrap_or(Lang::Pine));
+            let (icon, col) = if dirs.contains(&*f) {
+                (ph::FOLDER_SIMPLE, Color32::from_rgb(0xE0, 0xA8, 0x4E))
+            } else {
+                file_icon(Lang::of(&f).unwrap_or(Lang::Pine))
+            };
             let r = Rect::from_min_size(at + vec2(14.0, 6.0), vec2(g.size().x + 40.0, ROW));
             p.rect(
                 r.expand(1.0),
@@ -3329,7 +3345,7 @@ fn folder_row(ui: &mut Ui, t: &Theme, title: &str, open: bool, count: usize) -> 
 /// scripts are in it. `picked`: the explorer's one lit row.
 fn dir_row(ui: &mut Ui, t: &Theme, name: &str, open: bool, depth: usize, count: usize, picked: bool) -> egui::Response {
     let c = code_colors(t);
-    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click());
+    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click_and_drag());
     let dragging = egui::DragAndDrop::has_any_payload(ui.ctx());
     let hover = motion::hover_if(&resp, ui.rect_contains_pointer(r) && !dragging);
     let turn = motion::toggle(ui.ctx(), resp.id.with("open"), open, motion::MICRO);
@@ -3372,7 +3388,10 @@ fn dir_row(ui: &mut Ui, t: &Theme, name: &str, open: bool, depth: usize, count: 
 /// A folder row that takes a dragged script: it lights up while one hovers
 /// and moves it there on drop.
 fn drop_target(ui: &Ui, t: &Theme, resp: &egui::Response, dir: &str, action: &mut Option<(u8, String)>) {
-    let over = resp.dnd_hover_payload::<String>().is_some();
+    // Not a folder onto itself or one of its own folders, nor a script
+    // onto its own row.
+    let fits = |p: &str| p != dir && !dir.starts_with(&format!("{p}/")) && parent_dir(p) != dir;
+    let over = resp.dnd_hover_payload::<String>().is_some_and(|p| fits(&p));
     let k = motion::toggle(ui.ctx(), resp.id.with("drop"), over, motion::MICRO);
     if k > 0.0 {
         let r = pill(resp.rect);
@@ -3385,13 +3404,48 @@ fn drop_target(ui: &Ui, t: &Theme, resp: &egui::Response, dir: &str, action: &mu
             egui::StrokeKind::Inside,
         );
     }
-    if let Some(file) = resp.dnd_release_payload::<String>() {
+    if let Some(file) = resp.dnd_release_payload::<String>()
+        && fits(&file)
+    {
         *action = Some((13, format!("{file}\0{dir}")));
     }
 }
 
+/// "Move to": the scripts folder and every folder `path` can go into.
+fn move_menu(ui: &mut Ui, t: &Theme, path: &str, dirs: &[String], action: &mut Option<(u8, String)>) {
+    use crate::widgets as w;
+    let from = parent_dir(path);
+    let targets: Vec<&str> = std::iter::once("")
+        .chain(dirs.iter().map(String::as_str))
+        .filter(|d| *d != from && *d != path && !d.starts_with(&format!("{path}/")))
+        .collect();
+    if targets.is_empty() {
+        return;
+    }
+    let picked = w::submenu(ui, t, Some(ph::FOLDER_SIMPLE), tr("Move to"), 220.0, |ui| {
+        let mut pick = None;
+        egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
+            for d in &targets {
+                let (icon, label) = if d.is_empty() {
+                    (ph::FOLDER_OPEN, tr("Scripts"))
+                } else {
+                    (ph::FOLDER_SIMPLE, *d)
+                };
+                if w::menu_item(ui, t, Some(icon), label, "", false).clicked() {
+                    pick = Some(d.to_string());
+                }
+            }
+        });
+        pick
+    });
+    if let Some(Some(dir)) = picked {
+        *action = Some((13, format!("{path}\0{dir}")));
+        ui.close();
+    }
+}
+
 /// A folder's right-click menu ("" is the scripts folder itself).
-fn folder_menu(ui: &mut Ui, t: &Theme, dir: &str, action: &mut Option<(u8, String)>) {
+fn folder_menu(ui: &mut Ui, t: &Theme, dir: &str, dirs: &[String], action: &mut Option<(u8, String)>) {
     use crate::widgets as w;
     ui.set_width(220.0);
     ui.spacing_mut().item_spacing.y = 1.0;
@@ -3413,6 +3467,7 @@ fn folder_menu(ui: &mut Ui, t: &Theme, dir: &str, action: &mut Option<(u8, Strin
             *action = Some((4, dir.to_string()));
             ui.close();
         }
+        move_menu(ui, t, dir, dirs, action);
         w::menu_rule(ui, t);
         if w::menu_danger(ui, t, Some(ph::TRASH), tr("Delete folder (if empty)")).clicked() {
             *action = Some((11, dir.to_string()));
@@ -3726,6 +3781,61 @@ mod tests {
         assert!(root.join("research/top.pine").exists(), "a folder with scripts stays");
         d.app.delete_folder("empty");
         assert!(!root.join("empty").exists());
+    }
+
+    /// Scripts and folders move by dragging (onto a folder, or onto a
+    /// script in one) and by "Move to"; a folder never goes into itself.
+    #[test]
+    fn scripts_and_folders_move() {
+        let mut d = crate::drive::Driver::new("editor-move");
+        let root = d.app.scripts_dir();
+        std::fs::create_dir_all(root.join("alpha/inner")).unwrap();
+        std::fs::create_dir_all(root.join("beta")).unwrap();
+        std::fs::write(root.join("alpha/inner/x.pine"), PINE_TEMPLATE).unwrap();
+        std::fs::write(root.join("beta/y.pine"), PINE_TEMPLATE).unwrap();
+        std::fs::write(root.join("top.pine"), PINE_TEMPLATE).unwrap();
+        // A folder with an open script in it moves; the tab follows.
+        d.app.open_in_editor("alpha/inner/x.pine");
+        d.app.move_script("alpha", "beta");
+        assert!(root.join("beta/alpha/inner/x.pine").exists());
+        assert_eq!(d.app.editor.doc().unwrap().key, "beta/alpha/inner/x.pine");
+        // Never into itself or a folder of its own.
+        d.app.move_script("beta", "beta/alpha");
+        d.app.move_script("beta", "beta");
+        assert!(root.join("beta/y.pine").exists());
+        assert!(root.join("beta/alpha/inner/x.pine").exists());
+        // In the explorer: top.pine dragged onto y.pine lands in beta.
+        d.app.editor.open_dirs.insert("beta".into());
+        d.app.editor.scripts_open = true;
+        d.app.layout.tab = Some(crate::shell::Tab::Editor);
+        d.app.layout.panel_h = 420.0;
+        let settle = |d: &mut crate::drive::Driver| {
+            for _ in 0..30 {
+                d.frame(vec![]);
+            }
+        };
+        settle(&mut d);
+        let from = d.text_rect("top.pine").expect("top.pine's row").center();
+        let to = d.text_rect("y.pine").expect("y.pine's row").center();
+        d.drag(from, to);
+        settle(&mut d);
+        assert!(root.join("beta/top.pine").exists(), "{}", d.app.editor.status);
+        // The folder alpha dragged onto the Scripts row goes to the top.
+        // The explorer's row, not the breadcrumb over the code.
+        let row = |d: &mut crate::drive::Driver, name: &str| {
+            let rects = d.text_rects(name);
+            rects
+                .into_iter()
+                .min_by(|a, b| a.left().total_cmp(&b.left()))
+                .expect(name)
+                .center()
+        };
+        let from = row(&mut d, "alpha");
+        let to = row(&mut d, "Scripts");
+        d.drag(from, to);
+        settle(&mut d);
+        assert!(root.join("alpha/inner/x.pine").exists(), "{}", d.app.editor.status);
+        assert_eq!(d.app.editor.doc().unwrap().key, "alpha/inner/x.pine");
     }
 
     /// A new script starts empty, its watermark saying what it was made as,

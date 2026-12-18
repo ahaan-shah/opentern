@@ -59,7 +59,20 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   turn's `Done` arrives they all go as one message (`claude_send_queued`), as in
   Claude Code. Stop, or the CLI exiting, puts them back in the input box
   (`claude_unqueue`). Queued in the app, not written to the CLI mid-turn, so
-  Claude and Codex behave the same. Not saved.
+  Claude and Codex behave the same. Not saved. Up at the start of the box
+  takes them back into it to edit (`claude_unqueue`); Ctrl+Enter sends now
+  (`claude_send_now`): while the agent works it queues the box and
+  interrupts, and the `Done` that follows sends the queue (Dec 2026).
+- **Tables in replies** never get wider than the pane (`md_table`): a wider
+  one widened the whole message column, so every message after it was cut
+  off at the pane's edge. Columns shrink to their longest word; when even
+  that doesn't fit, each row becomes a card (`md_table_cards`).
+- **The chat's scrollbar** shows while the pointer is over the messages (they
+  keep an 8 px gutter for it, so it covers nothing); elsewhere in the app bars
+  show only while scrolling.
+- **Tests start a stand-in CLI** either through the agent's variable
+  (`OPENTERN_CLAUDE`, shared by tests) or from inside the test's own workspace
+  (`claude.cli` set to a script there), never a real one.
 - **Enter / Shift+Enter:** `consume_key(NONE, Enter)` ignores Shift (egui's
   `matches_logically`), so the composer removes only exact plain-Enter events;
   Shift+Enter reaches the TextEdit as a new line.

@@ -1153,6 +1153,26 @@ impl App {
         }
     }
 
+    /// Ctrl+Enter: sends the box now. While the agent works, the box joins
+    /// the queue and the turn stops; the queue goes as soon as it has
+    /// (`Event::Done`), not after the agent finishes its work.
+    pub(crate) fn claude_send_now(&mut self) {
+        let busy = self.claude.chat().is_some_and(|c| c.busy);
+        let queued = self.claude.chat().is_some_and(|c| !c.queued.is_empty());
+        let typed = !self.claude.input.trim().is_empty() || !self.claude.attached.is_empty();
+        if typed {
+            self.claude_send();
+        }
+        if !busy || !(typed || queued) {
+            return;
+        }
+        if let Some(id) = self.claude.active
+            && let Some(c) = self.claude.clients.get_mut(&id)
+        {
+            c.interrupt();
+        }
+    }
+
     /// Sends everything queued in a chat as one message.
     fn claude_send_queued(&mut self, id: u64) {
         let Some(chat) = self.claude.chat_mut(id) else { return };
@@ -1224,7 +1244,10 @@ impl App {
             self.claude.clients.remove(&id);
         }
         if !self.claude.clients.contains_key(&id) {
-            if crate::app::headless() && std::env::var_os(agent.env()).is_none() {
+            // Tests never start a real CLI: only a stand-in, named by the
+            // agent's variable or put in the test's own workspace.
+            let stand_in = cfg!(test) && exe.starts_with(self.store.dir());
+            if crate::app::headless() && std::env::var_os(agent.env()).is_none() && !stand_in {
                 return false;
             }
             let scripts = self.scripts_dir();
@@ -2689,6 +2712,18 @@ impl App {
         if std::mem::take(&mut self.claude.to_end) && self.claude.end_y > 0.0 {
             area = area.vertical_scroll_offset(self.claude.end_y);
         }
+        // The messages keep a gutter for their bar, so it can show while
+        // the pointer is over them (to grab and drag), not only while
+        // scrolling: it covers nothing.
+        let quiet = ui.style().spacing.scroll;
+        {
+            let s = &mut ui.style_mut().spacing.scroll;
+            s.floating_width = 4.0;
+            s.bar_width = 8.0;
+            s.active_handle_opacity = s.active_handle_opacity.max(0.3);
+            s.interact_handle_opacity = 0.55;
+            s.interact_background_opacity = 0.06;
+        }
         let scrolled = area.show(ui, |ui| {
             // Room for the floating scrollbar on the right.
             let width = ui.available_width() - 8.0;
@@ -2844,6 +2879,7 @@ impl App {
             }
             ui.add_space(6.0);
         });
+        ui.style_mut().spacing.scroll = quiet;
         // Scrolled up: a button back to the end.
         self.claude.end_y = (scrolled.content_size.y - scrolled.inner_rect.height()).max(0.0);
         let below = scrolled.content_size.y - scrolled.state.offset.y - scrolled.inner_rect.height();
@@ -3021,6 +3057,8 @@ impl App {
             .map(|c| c.model.clone())
             .unwrap_or(self.claude.model_for(agent).to_string());
         let mut send = false;
+        let mut send_now = false;
+        let mut unqueue_now = false;
         let mut stop = false;
         let mut set_mode = None;
         let mut set_model = None;
@@ -3122,6 +3160,31 @@ impl App {
                         });
                         i.events.len() != before
                     });
+                // Ctrl+Enter sends now: while the agent works, it stops the
+                // turn and what's queued goes at once, as in Claude Code.
+                let force = focused
+                    && ui.input_mut(|i| {
+                        let before = i.events.len();
+                        i.events.retain(|e| {
+                            !matches!(e, egui::Event::Key { key: egui::Key::Enter, pressed: true, modifiers, .. }
+                                if modifiers.matches_exact(egui::Modifiers::COMMAND))
+                        });
+                        i.events.len() != before
+                    });
+                // Up at the start of the box takes the queued messages back
+                // into it, to edit them.
+                let at_start = || {
+                    egui::TextEdit::load_state(ui.ctx(), input_id)
+                        .and_then(|s| s.cursor.char_range())
+                        .is_none_or(|r| r.primary.index.0 == 0 && r.secondary.index.0 == 0)
+                };
+                if focused
+                    && self.claude.chat().is_some_and(|c| !c.queued.is_empty())
+                    && (self.claude.input.is_empty() || at_start())
+                    && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowUp))
+                {
+                    unqueue_now = true;
+                }
                 // A softer cursor than the app's fields.
                 let cursor = &mut ui.visuals_mut().text_cursor.stroke;
                 cursor.color = crate::motion::with_alpha(t.text, 0.45);
@@ -3149,6 +3212,9 @@ impl App {
                 // While the agent works, Enter queues the message.
                 if enter {
                     send = true;
+                }
+                if force {
+                    send_now = true;
                 }
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
@@ -3394,6 +3460,19 @@ self.claude.footer.push(resp.rect);
         }
         if send {
             self.claude_send();
+        }
+        if send_now {
+            self.claude_send_now();
+        }
+        if unqueue_now && let Some(id) = self.claude.active {
+            self.claude_unqueue(id);
+            // The caret at the end of what came back.
+            let ctx = ui.ctx();
+            let mut state = egui::TextEdit::load_state(ctx, input_id).unwrap_or_default();
+            let end = egui::text::CCursor::new(self.claude.input.chars().count());
+            state.cursor.set_char_range(Some(egui::text::CCursorRange::one(end)));
+            state.store(ctx, input_id);
+            self.claude.dirty = true;
         }
         if stop {
             self.claude_stop();
@@ -4579,6 +4658,11 @@ fn queued_bubble(ui: &mut Ui, t: &Theme, q: &Queued, width: f32, key: (u64, usiz
     let size = galley.size() + pad * 2.0;
     let (row, _) = ui.allocate_exact_size(vec2(width, size.y), Sense::hover());
     let r = egui::Rect::from_min_size(egui::pos2(row.right() - size.x, row.top()), size);
+    ui.interact(r, ui.id().with(("queued", key)), Sense::hover())
+        .on_hover_text({
+            let ctrl = if cfg!(target_os = "macos") { "Cmd" } else { "Ctrl" };
+            trf!("↑ to edit, {ctrl} Enter to send now")
+        });
     let p = ui.painter();
     p.rect_stroke(r, style::CARD, Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
     p.galley(r.min + pad, galley, t.text3);
@@ -5322,7 +5406,10 @@ fn cell_job(code_c: Color32, text: &str, font: FontId, color: Color32, wrap: f32
 }
 
 /// A Markdown table: header shaded, rows ruled, columns sized to their
-/// content and squeezed (text wraps) when the pane is narrow.
+/// content. A narrow pane squeezes the columns down to their longest
+/// word; when even that doesn't fit, each row becomes a card of
+/// "header  value" lines. It's never wider than the pane: a wider one
+/// widened the whole column, and every message after it was cut off.
 fn md_table(ui: &mut Ui, t: &Theme, lines: &[&str]) {
     let is_rule = |l: &str| l.contains('-') && l.chars().all(|c| matches!(c, '|' | '-' | ':' | ' '));
     let rows: Vec<Vec<String>> = lines.iter().filter(|l| !is_rule(l)).map(|l| table_cells(l)).collect();
@@ -5333,30 +5420,48 @@ fn md_table(ui: &mut Ui, t: &Theme, lines: &[&str]) {
     let pad = vec2(14.0, 8.0);
     let font = theme::regular(12.5);
     let head = theme::semibold(12.5);
-    let avail = ui.available_width();
-    // Natural widths, then shrunk to fit.
+    let code_c = code_color(ui.ctx(), t);
+    let avail = ui.available_width().max(1.0);
+    let measure = |ui: &mut Ui, text: &str, f: FontId| {
+        ui.fonts_mut(|fo| fo.layout_job(cell_job(code_c, text, f, t.text, f32::INFINITY)))
+            .size()
+            .x
+    };
+    // Natural widths, and the narrowest each column can go without
+    // breaking a word.
     let mut natural = vec![0.0f32; cols];
+    let mut least = vec![0.0f32; cols];
     for (ri, r) in rows.iter().enumerate() {
+        let f = if ri == 0 { head.clone() } else { font.clone() };
         for (c, cell) in r.iter().enumerate() {
-            let f = if ri == 0 { head.clone() } else { font.clone() };
-            let code_c = code_color(ui.ctx(), t);
-            let g = ui.fonts_mut(|fo| fo.layout_job(cell_job(code_c, cell, f, t.text, f32::INFINITY)));
-            natural[c] = natural[c].max(g.size().x + pad.x * 2.0);
+            natural[c] = natural[c].max(measure(ui, cell, f.clone()).ceil() + 2.0 + pad.x * 2.0);
+            for word in cell.split_whitespace() {
+                let word = word.trim_matches(|ch| ch == '*' || ch == '`');
+                // A little slack: a word exactly as wide as its column
+                // still breaks (after a minus sign, say).
+                let w = measure(ui, word, f.clone()).max(measure(ui, word, FontId::monospace(11.5)));
+                least[c] = least[c].max(w.ceil() + 2.0 + pad.x * 2.0);
+            }
         }
     }
     let total: f32 = natural.iter().sum();
+    let floor: f32 = least.iter().sum();
+    if total > avail && floor > avail {
+        md_table_cards(ui, t, &rows, cols, avail);
+        return;
+    }
     let widths: Vec<f32> = if total <= avail {
         natural.clone()
     } else {
-        let min = 56.0f32;
-        let flex: f32 = natural.iter().map(|w| (w - min).max(0.0)).sum();
-        let spare = (avail - min * cols as f32).max(0.0);
+        let flex: f32 = natural.iter().zip(&least).map(|(n, l)| (n - l).max(0.0)).sum();
+        let spare = avail - floor;
         natural
             .iter()
-            .map(|w| min + (w - min).max(0.0) * if flex > 0.0 { spare / flex } else { 0.0 })
+            .zip(&least)
+            .map(|(n, l)| l + (n - l).max(0.0) * if flex > 0.0 { spare / flex } else { 0.0 })
             .collect()
     };
-    let width: f32 = widths.iter().sum();
+    let width: f32 = widths.iter().sum::<f32>().min(avail);
     // Lay out every cell, then paint.
     let mut grid = Vec::new();
     let mut heights = Vec::new();
@@ -5370,7 +5475,6 @@ fn md_table(ui: &mut Ui, t: &Theme, lines: &[&str]) {
             } else {
                 (font.clone(), t.text)
             };
-            let code_c = code_color(ui.ctx(), t);
             let g = ui.fonts_mut(|fo| fo.layout_job(cell_job(code_c, cell, f, color, w - pad.x * 2.0)));
             h = h.max(g.size().y);
             row.push(g);
@@ -5393,6 +5497,66 @@ fn md_table(ui: &mut Ui, t: &Theme, lines: &[&str]) {
         y += heights[ri];
         if ri + 1 < heights.len() {
             p.hline(rect.x_range().shrink(pad.x), y, line);
+        }
+    }
+}
+
+/// A table too wide for the pane: each row a card, its first cell the
+/// title and every other cell under its column's header.
+fn md_table_cards(ui: &mut Ui, t: &Theme, rows: &[Vec<String>], cols: usize, avail: f32) {
+    let pad = vec2(12.0, 8.0);
+    let gap = 10.0;
+    let font = theme::regular(12.5);
+    let code_c = code_color(ui.ctx(), t);
+    let Some((header, body)) = rows.split_first() else {
+        return;
+    };
+    let inner = (avail - pad.x * 2.0).max(1.0);
+    // Headers take up to 40% of the card; values the rest.
+    let label_w = (1..cols)
+        .map(|c| {
+            let h = header.get(c).map(String::as_str).unwrap_or("");
+            ui.fonts_mut(|fo| fo.layout_job(cell_job(code_c, h, font.clone(), t.text3, f32::INFINITY)))
+                .size()
+                .x
+        })
+        .fold(0.0f32, f32::max)
+        .min(inner * 0.4)
+        .ceil();
+    let value_w = (inner - label_w - gap).max(1.0);
+    let line = Stroke::new(1.0, crate::motion::with_alpha(t.border, 0.9));
+    for (k, r) in body.iter().enumerate() {
+        if k > 0 {
+            ui.add_space(6.0);
+        }
+        let title = r.first().map(String::as_str).unwrap_or("");
+        let title = ui.fonts_mut(|fo| fo.layout_job(cell_job(code_c, title, theme::semibold(12.5), t.accent, inner)));
+        let mut pairs = Vec::new();
+        for c in 1..cols {
+            let h = header.get(c).map(String::as_str).unwrap_or("");
+            let v = r.get(c).map(String::as_str).unwrap_or("");
+            let hg = ui.fonts_mut(|fo| fo.layout_job(cell_job(code_c, h, font.clone(), t.text3, label_w)));
+            let vg = ui.fonts_mut(|fo| fo.layout_job(cell_job(code_c, v, font.clone(), t.text, value_w)));
+            pairs.push((hg, vg));
+        }
+        let rows_h: f32 = pairs.iter().map(|(h, v)| h.size().y.max(v.size().y) + 4.0).sum();
+        let height = pad.y * 2.0 + title.size().y + if pairs.is_empty() { 0.0 } else { 6.0 + rows_h };
+        let (rect, _) = ui.allocate_exact_size(vec2(avail, height), Sense::hover());
+        let p = ui.painter();
+        p.rect_filled(rect, 14, style::surface(t));
+        let x = rect.left() + pad.x;
+        let mut y = rect.top() + pad.y;
+        y += title.size().y;
+        p.galley(egui::pos2(x, rect.top() + pad.y), title, t.text);
+        if !pairs.is_empty() {
+            p.hline((x)..=(rect.right() - pad.x), y + 3.0, line);
+            y += 6.0;
+        }
+        for (hg, vg) in pairs {
+            let h = hg.size().y.max(vg.size().y);
+            p.galley(egui::pos2(x, y + 2.0), hg, t.text3);
+            p.galley(egui::pos2(x + label_w + gap, y + 2.0), vg, t.text);
+            y += h + 4.0;
         }
     }
 }
@@ -5733,6 +5897,98 @@ mod tests {
         assert_eq!(script_link("ema.pine", &scripts).as_deref(), Some("ideas/ema.pine"));
         assert_eq!(script_link("other.pine", &scripts), None);
         assert_eq!(script_link("rsi_bands", &scripts), None);
+    }
+
+    /// While the agent works: Up takes queued messages back into the box,
+    /// and Ctrl+Enter stops the turn and sends what's queued at once.
+    #[cfg(unix)]
+    #[test]
+    fn up_edits_the_queue_and_ctrl_enter_sends_now() {
+        use egui::{Key, Modifiers};
+        use std::os::unix::fs::PermissionsExt;
+        let mut d = crate::drive::Driver::new("claude-send-now");
+        // A turn that only ends when interrupted; the next one echoes.
+        let fake = d.dir.join("fake_busy.py");
+        std::fs::write(
+            &fake,
+            r#"#!/usr/bin/env python3
+import json, sys
+def out(o):
+    sys.stdout.write(json.dumps(o) + "\n"); sys.stdout.flush()
+if sys.argv[1:3] == ["auth", "status"]:
+    out({"loggedIn": True}); sys.exit(0)
+turn = 0
+for line in sys.stdin:
+    d = json.loads(line)
+    if d.get("type") == "control_request" and d["request"].get("subtype") == "interrupt":
+        out({"type": "result", "subtype": "success", "is_error": False, "total_cost_usd": 0.0, "usage": {}})
+        continue
+    if d.get("type") != "user":
+        continue
+    turn += 1
+    out({"type": "system", "subtype": "init", "session_id": "s", "model": "m"})
+    if turn > 1:
+        text = d["message"]["content"][-1]["text"]
+        out({"type": "stream_event", "parent_tool_use_id": None, "event": {"type": "content_block_start", "content_block": {"type": "text"}}})
+        out({"type": "stream_event", "parent_tool_use_id": None, "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "got " + text}}})
+        out({"type": "result", "subtype": "success", "is_error": False, "total_cost_usd": 0.0, "usage": {}})
+"#,
+        )
+        .unwrap();
+        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+        d.app.layout.widget = Some(crate::shell::Widget::Claude);
+        d.app.claude_load();
+        d.app.claude.agent = Some(Agent::Claude);
+        d.app.claude.added = vec![Agent::Claude];
+        d.app.claude.cli = Some(Some(fake));
+        d.app.claude.auth.insert(Agent::Claude, auth::Auth::In);
+        d.app.claude.input = "Start".into();
+        d.app.claude_send();
+        d.wait(|a| a.claude.chat().is_some_and(|c| c.busy));
+        let focus = |d: &mut crate::drive::Driver| {
+            d.ctx.memory_mut(|m| m.request_focus(egui::Id::new("claude-input")));
+            d.frame(vec![]);
+        };
+        d.app.claude.input = "Then this".into();
+        d.app.claude_send();
+        assert_eq!(d.app.claude.chat().unwrap().queued.len(), 1);
+        // Up with text in the box and the caret after it: just moves the caret.
+        d.app.claude.input = "draft".into();
+        focus(&mut d);
+        let end = egui::text::CCursor::new(5);
+        let mut st = egui::TextEdit::load_state(&d.ctx, egui::Id::new("claude-input")).unwrap_or_default();
+        st.cursor.set_char_range(Some(egui::text::CCursorRange::one(end)));
+        st.store(&d.ctx, egui::Id::new("claude-input"));
+        d.key(Key::ArrowUp, Modifiers::NONE);
+        assert_eq!(d.app.claude.chat().unwrap().queued.len(), 1);
+        assert_eq!(d.app.claude.input, "draft");
+        // In an empty box, Up brings the queue back to edit.
+        d.app.claude.input.clear();
+        focus(&mut d);
+        d.key(Key::ArrowUp, Modifiers::NONE);
+        assert!(d.app.claude.chat().unwrap().queued.is_empty());
+        assert_eq!(d.app.claude.input, "Then this");
+        assert!(d.app.claude.chat().unwrap().busy, "still working");
+        // Edited, then Ctrl+Enter: the turn stops and it goes at once.
+        d.app.claude.input = "Then this instead".into();
+        focus(&mut d);
+        d.key(Key::Enter, Modifiers::COMMAND);
+        assert!(d.app.claude.input.is_empty());
+        d.wait(|a| {
+            a.claude.chat().is_some_and(|c| {
+                !c.busy
+                    && c.items
+                        .iter()
+                        .any(|i| matches!(i, Item::Assistant(t) if t.contains("got Then this instead")))
+            })
+        });
+        let c = d.app.claude.chat().unwrap();
+        assert!(c.queued.is_empty());
+        assert!(
+            c.items
+                .iter()
+                .any(|i| matches!(i, Item::User(t) if t == "Then this instead"))
+        );
     }
 
     /// The whole loop against a stand-in CLI: a turn that uses the app's
@@ -6810,6 +7066,16 @@ mod tests {
                     "|---|---|---|",
                     "| Net profit | -2,094.26 (-20.9%) | after commission of 0.1% per trade |",
                     "| **Win rate** | `42.9%` | 12 wins and 16 losses |",
+                ],
+            );
+            // Six columns can't fit at all: cards, still inside.
+            md_table(
+                ui,
+                &t,
+                &[
+                    "| Metric | All trades | Long | Short | Buy & hold | Notes |",
+                    "|---|---|---|---|---|---|",
+                    "| Net profit | -2,094.26 USDT (-20.94%) | -1,203.10 | -891.16 | +45,201.88 | after 0.1% commission |",
                 ],
             );
             used = ui.min_rect();

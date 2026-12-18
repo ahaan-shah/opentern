@@ -8945,3 +8945,6 @@ msgstr "{w} fönster × {p} körningar på diagrammets {n} staplar."
 
 msgid "{w}px"
 msgstr ""
+
+msgid "↑ to edit, {ctrl} Enter to send now"
+msgstr "↑ för att redigera, {ctrl} Enter för att skicka nu"

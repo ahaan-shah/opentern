@@ -8945,3 +8945,6 @@ msgstr "Окон: {w} × прогонов: {p}, баров на графике: 
 
 msgid "{w}px"
 msgstr ""
+
+msgid "↑ to edit, {ctrl} Enter to send now"
+msgstr "↑ — изменить, {ctrl} Enter — отправить сейчас"
