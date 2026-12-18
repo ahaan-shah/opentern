@@ -63,8 +63,11 @@ pub struct Editor {
     show_builtins: bool,
     /// (file, new name) while a file is being renamed in the explorer.
     pub(crate) renaming: Option<(String, String)>,
-    /// A file whose Delete was pressed once (press again to delete).
+    /// A file whose Delete key was pressed once (press again to delete).
     deleting: Option<String>,
+    /// A script on a chart whose Delete was chosen: "Delete …?" asks over
+    /// the editor (`delete_prompt`).
+    pub(crate) confirm_delete: Option<String>,
     explorer_w: f32,
     /// Where the cursor is, for the status bar: (line, column), 1-based.
     caret: (usize, usize),
@@ -125,6 +128,7 @@ impl Default for Editor {
             show_builtins: false,
             renaming: None,
             deleting: None,
+            confirm_delete: None,
             explorer_w: 250.0,
             caret: (1, 1),
             sidebar: true,
@@ -1256,6 +1260,14 @@ impl App {
         }
 
         let full = ui.max_rect();
+        // While "Delete …?" asks, the editor under it takes no input, and
+        // Esc cancels it.
+        if self.editor.confirm_delete.is_some() {
+            if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+                self.editor.confirm_delete = None;
+            }
+            ui.disable();
+        }
         let c = code_colors(t);
         ui.painter().rect_filled(full, CornerRadius::ZERO, c.bg);
         let status = Rect::from_min_max(pos2(full.left(), full.bottom() - STATUS_H), full.max);
@@ -1291,6 +1303,77 @@ impl App {
             }
         }
         self.status_bar(ui, t, status);
+        self.delete_prompt(ui, t, full);
+    }
+
+    /// "Delete …?" over the editor (and only the editor): a script on a
+    /// chart is about to be deleted. Its Delete takes it off every chart
+    /// first; Cancel, Esc or a click beside it keeps it.
+    fn delete_prompt(&mut self, ui: &Ui, t: &Theme, over: Rect) {
+        let Some(file) = self.editor.confirm_delete.clone() else {
+            return;
+        };
+        let ctx = ui.ctx().clone();
+        let id = Id::new("delete-script-prompt");
+        let dim = egui::Area::new(id.with("dim"))
+            .order(egui::Order::Middle)
+            .fixed_pos(over.min)
+            .show(&ctx, |ui| {
+                let (r, resp) = ui.allocate_exact_size(over.size(), Sense::click());
+                let a = if t.dark { 150 } else { 70 };
+                ui.painter()
+                    .rect_filled(r, CornerRadius::ZERO, Color32::from_black_alpha(a));
+                resp
+            })
+            .inner;
+        let mut close = dim.clicked();
+        let mut delete = false;
+        let name = file.rsplit('/').next().unwrap_or(&file);
+        // The dialog's padding is 22 a side; keep 16 clear of the editor's
+        // edges.
+        let width = (over.width() - 44.0 - 32.0).clamp(200.0, 400.0);
+        egui::Area::new(id)
+            .order(egui::Order::Foreground)
+            .pivot(Align2::CENTER_CENTER)
+            .fixed_pos(over.center())
+            .constrain_to(over)
+            .show(&ctx, |ui| {
+                crate::dialogs::dialog_frame(t).show(ui, |ui| {
+                    let slots = crate::dialogs::sheen_slots(ui);
+                    if crate::dialogs::frame(ui, t, &trf!("Delete {name}?"), width, |ui| {
+                        ui.label(
+                            egui::RichText::new(tr("It's on the chart. Deleting it takes it off the chart too."))
+                                .color(t.text2),
+                        );
+                        ui.add_space(16.0);
+                        // A fixed-size row: a bare right-to-left layout takes
+                        // the whole height.
+                        ui.allocate_ui_with_layout(
+                            vec2(ui.available_width(), 32.0),
+                            egui::Layout::right_to_left(egui::Align::Center),
+                            |ui| {
+                                if crate::widgets::button(ui, crate::widgets::Kind::Danger, true, None, tr("Delete"))
+                                    .clicked()
+                                {
+                                    delete = true;
+                                }
+                                if crate::widgets::secondary(ui, tr("Cancel")).clicked() {
+                                    close = true;
+                                }
+                            },
+                        );
+                    }) {
+                        close = true;
+                    }
+                    crate::dialogs::finish_sheen(ui, t, &slots);
+                });
+            });
+        if delete {
+            self.editor.confirm_delete = None;
+            self.delete_script_everywhere(&file);
+        } else if close {
+            self.editor.confirm_delete = None;
+        }
     }
 
     fn explorer(&mut self, ui: &mut Ui, t: &Theme, files: &[String]) {
@@ -1587,7 +1670,7 @@ impl App {
                                     }
                                     w::menu_rule(ui, t);
                                     if w::menu_danger(ui, t, Some(ph::TRASH), tr("Delete")).clicked() {
-                                        action = Some((6, f.clone()));
+                                        action = Some((16, f.clone()));
                                         ui.close();
                                     }
                                 });
@@ -1799,11 +1882,21 @@ impl App {
                 self.editor.new_dir = dir;
             }
             Some((5, f)) => crate::app::open_path(&self.scripts_dir().join(&f)),
+            // The menu's Delete: at once, unless it's on a chart.
+            Some((16, f)) => {
+                self.editor.deleting = None;
+                if self.script_on_a_chart(&f) {
+                    self.editor.confirm_delete = Some(f);
+                } else {
+                    self.delete_script(&f);
+                    self.editor.status = msg!("Deleted {f}.");
+                }
+            }
+            // The Delete key: pressed twice, or asks when it's on a chart.
             Some((6, f)) => {
                 if self.script_on_a_chart(&f) {
-                    // On a chart: the dialog asks instead.
                     self.editor.deleting = None;
-                    self.modal = Some(crate::dialogs::Modal::DeleteScript(f));
+                    self.editor.confirm_delete = Some(f);
                 } else if self.editor.deleting.as_deref() == Some(f.as_str()) {
                     self.editor.deleting = None;
                     self.delete_script(&f);
@@ -3779,7 +3872,7 @@ mod tests {
         let open_dialog = |d: &mut crate::drive::Driver| {
             d.key(Key::Delete, Modifiers::NONE);
             assert!(
-                matches!(&d.app.modal, Some(crate::dialogs::Modal::DeleteScript(f)) if f == "gamma.pine"),
+                d.app.editor.confirm_delete.as_deref() == Some("gamma.pine"),
                 "the first Delete opens the dialog"
             );
         };
@@ -3787,8 +3880,15 @@ mod tests {
         let cancel = d.text_rect("Cancel").expect("Cancel").center();
         d.click(cancel);
         d.frame(vec![]);
-        assert!(d.app.modal.is_none() && root.join("gamma.pine").exists());
+        assert!(d.app.editor.confirm_delete.is_none() && root.join("gamma.pine").exists());
         assert_eq!(d.app.chart.studies.len(), studies, "still on the chart");
+        // Esc keeps it too.
+        d.app.editor.cursor = Some("gamma.pine".into());
+        open_dialog(&mut d);
+        d.frame(vec![]);
+        d.key(Key::Escape, Modifiers::NONE);
+        d.frame(vec![]);
+        assert!(d.app.editor.confirm_delete.is_none() && root.join("gamma.pine").exists());
         // Delete takes it off the chart, then deletes the file.
         d.app.editor.cursor = Some("gamma.pine".into());
         open_dialog(&mut d);
@@ -3800,10 +3900,28 @@ mod tests {
             .center();
         d.click(del);
         d.frame(vec![]);
-        assert!(d.app.modal.is_none());
+        assert!(d.app.editor.confirm_delete.is_none());
         assert!(!root.join("gamma.pine").exists());
         assert_eq!(d.app.chart.studies.len(), studies - 1, "off the chart");
         assert!(!d.app.scripts.iter().any(|r| r.file == "gamma.pine"));
+        // Off the chart, the menu's Delete deletes at once.
+        std::fs::write(root.join("delta.pine"), PINE_TEMPLATE).unwrap();
+        for _ in 0..3 {
+            d.frame(vec![]);
+        }
+        let row = d
+            .text_rects("delta.pine")
+            .into_iter()
+            .min_by(|a, b| a.left().total_cmp(&b.left()))
+            .expect("delta's row")
+            .center();
+        d.right_click(row);
+        d.frame(vec![]);
+        let del = d.text_rect("Delete").expect("the menu's Delete").center();
+        d.click(del);
+        d.frame(vec![]);
+        assert!(d.app.editor.confirm_delete.is_none());
+        assert!(!root.join("delta.pine").exists(), "no second click");
     }
 
     #[test]

@@ -57,9 +57,6 @@ pub enum Modal {
     Index(Box<crate::indices::IndexEditor>),
     /// "Clear the price cache?" (Settings → General).
     ClearCache,
-    /// "Delete …?": a script on a chart is about to be deleted (the
-    /// Script Editor's Delete, from its menu or the Delete key).
-    DeleteScript(String),
     /// The first Python script in the scripts folder: what Python can do.
     PythonNotice,
     /// "Save changes to …?": the layout has unsaved changes (Autosave
@@ -278,7 +275,6 @@ impl App {
                     Modal::PaperAccount(f) => f.show(ui, self, &t),
                     Modal::Index(e) => e.show(ui, self, &t),
                     Modal::ClearCache => clear_cache(ui, self, &t),
-                    Modal::DeleteScript(file) => delete_script(ui, self, &t, file),
                     Modal::PythonNotice => python_notice(ui, &t),
                     Modal::SaveChanges(then) => save_changes(ui, self, &t, *then),
                     Modal::AddAgent(a) => a.show(ui, self, &t),
@@ -526,33 +522,6 @@ fn save_changes(ui: &mut Ui, app: &mut App, t: &Theme, then: crate::layouts::The
                     app.after_prompt(false, then);
                 }
                 if w::secondary(ui, tr("Cancel")).clicked() {
-                    done = Done::Close;
-                }
-            },
-        );
-    }) {
-        done = Done::Close;
-    }
-    done
-}
-
-fn delete_script(ui: &mut Ui, app: &mut App, t: &Theme, file: &str) -> Done {
-    let mut done = Done::Keep;
-    let name = file.rsplit('/').next().unwrap_or(file);
-    if frame(ui, t, &trf!("Delete {name}?"), 400.0, |ui| {
-        ui.label(egui::RichText::new(tr("It's on the chart. Deleting it takes it off the chart too.")).color(t.text2));
-        ui.add_space(16.0);
-        // A fixed-size row: a bare right-to-left layout takes the whole
-        // modal's height.
-        ui.allocate_ui_with_layout(
-            vec2(ui.available_width(), 32.0),
-            Layout::right_to_left(Align::Center),
-            |ui| {
-                if crate::widgets::button(ui, crate::widgets::Kind::Danger, true, None, tr("Delete")).clicked() {
-                    app.delete_script_everywhere(file);
-                    done = Done::Close;
-                }
-                if crate::widgets::secondary(ui, tr("Cancel")).clicked() {
                     done = Done::Close;
                 }
             },

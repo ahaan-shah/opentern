@@ -15,10 +15,11 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   onto a script (into its folder) or onto the Scripts row (the top), "Move to"
   in a row's menu, or cut and paste. A folder never goes into itself; open
   tabs and scripts on the chart follow (`follow_move`, `follow_script_move`).
-- Delete (a row's menu, or the Delete key) asks twice in the status bar. A
-  script on any chart of the layout asks in a dialog instead
-  (`Modal::DeleteScript`, issue #142), and its Delete takes it off every chart
-  first (`delete_script_everywhere`).
+- A row's menu Delete deletes at once; the Delete key asks twice in the
+  status bar. A script on any chart of the layout asks instead, in a dialog
+  over the editor only (`Editor::confirm_delete`, `delete_prompt`; issue
+  #142): its Delete takes it off every chart first
+  (`delete_script_everywhere`); Cancel, Esc or a click beside it keeps it.
 - Python runs re-trigger on new data at most twice a second, immediately on new
   inputs. The worker polls the file's mtime every second (the `notify`
   crate is only used for the Python notice, `pywatch.rs`).

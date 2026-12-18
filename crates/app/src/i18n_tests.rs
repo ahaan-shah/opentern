@@ -531,7 +531,6 @@ fn audit_untranslated() {
         ("interval", Modal::Interval("1".into())),
         ("compare", Modal::Symbol(crate::dialogs::SymbolSearch::for_compare())),
         ("cache", Modal::ClearCache),
-        ("delete-script", Modal::DeleteScript("ideas/alpha.pine".into())),
         ("index", Modal::Index(Box::new(crate::indices::IndexEditor::new(None)))),
     ] {
         d.app.modal = Some(m);

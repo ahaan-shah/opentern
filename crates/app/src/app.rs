@@ -1168,7 +1168,11 @@ impl App {
                 self.open_alert_dialog(None);
                 return;
             }
-            "delete-script" => Some(Modal::DeleteScript("ideas/alpha.pine".into())),
+            "delete-script" => {
+                self.editor.confirm_delete = Some("ideas/alpha.pine".into());
+                self.layout.tab = Some(crate::shell::Tab::Editor);
+                return;
+            }
             "save-template" => Some(Modal::SaveTemplate {
                 kind: TemplateKind::Indicators,
                 name: String::new(),
