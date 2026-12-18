@@ -69,12 +69,12 @@ impl Service {
         }
     }
 
-    const fn first_pause(mut self, ms: i64) -> Service {
+    pub(crate) const fn first_pause(mut self, ms: i64) -> Service {
         self.first = ms;
         self
     }
 
-    const fn forbidden_is_limit(mut self) -> Service {
+    pub(crate) const fn forbidden_is_limit(mut self) -> Service {
         self.forbidden_is_limit = true;
         self
     }

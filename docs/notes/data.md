@@ -551,8 +551,13 @@ asked again at once.
   `EGeneral:Too many requests`, Bitfinex 11010). A limit pauses every
   request to that service for `Retry-After`, else 2 min doubling to 15
   (Bybit 10: its ban; it says more than 30 min may be permanent; a 403
-  whose page names a country or region is its country block, left an
-  ordinary error, unverified: no blocked network to try). During
+  whose page names a country or region is its country block (the US and
+  mainland China), read as a region block like a 451: `REGION_BLOCKED`,
+  no pause; the page's wording is from reports, unverified: no blocked
+  network to try). Issue #137 (Dec 2026): a Bybit ban after 3 synced
+  switches of 3 charts; measured ~15 Bybit requests a switch, peak 21 in
+  5 s against 600, so it came from elsewhere on that IP (a shared VPN or
+  proxy exit, another app). During
   a pause requests fail at once with "{name} is limiting requests. Trying
   again in N min."; streams already open carry on and exchange feeds don't
   reconnect. Unknown hosts get a service each (per host and port).

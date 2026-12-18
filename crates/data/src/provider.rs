@@ -247,7 +247,9 @@ fn read_json(
     })?;
     let status = resp.status().as_u16();
     // Bybit's 403 is its IP ban, unless it's the country block (its
-    // CDN's page names the country or region): that's no reason to wait.
+    // CDN's page names the country or region; Bybit refuses the United
+    // States and mainland China): that's no reason to wait, and it reads
+    // as the region block it is (as a 451 would), not "an error (403)".
     if status == 403 && svc.limits(403) {
         let page = resp
             .body_mut()
@@ -257,7 +259,7 @@ fn read_json(
             .unwrap_or_default()
             .to_ascii_lowercase();
         if page.contains("country") || page.contains("region") {
-            return Err(Fail::Status(403));
+            return Err(Fail::Status(451));
         }
     }
     if let Some(f) = limited(svc, &resp) {
@@ -1102,5 +1104,51 @@ mod refusal_tests {
         );
         let lost: Failed = tungstenite::HandshakeError::Failure(tungstenite::Error::ConnectionClosed);
         assert!(matches!(refusal(&lost), Error::Offline));
+    }
+}
+
+/// Bybit's two 403s: its country block, and its IP ban.
+#[cfg(test)]
+mod forbidden_tests {
+    use super::*;
+    use std::io::{Read, Write};
+
+    /// Answers one request with a 403 and `page`.
+    fn forbidden(page: &'static str) -> String {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let (mut c, _) = l.accept().unwrap();
+            let mut b = [0u8; 4096];
+            let _ = c.read(&mut b);
+            let head = format!(
+                "HTTP/1.1 403 Forbidden\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                page.len()
+            );
+            let _ = c.write_all(head.as_bytes());
+            let _ = c.write_all(page.as_bytes());
+        });
+        format!("http://127.0.0.1:{port}/v5/market/kline")
+    }
+
+    #[test]
+    fn a_country_block_is_no_rate_limit() {
+        let agent: ureq::Agent = ureq::Agent::config_builder().build().into();
+        let ask = |svc: &limits::Service, url: &str| {
+            read_json(svc, agent.get(url).config().http_status_as_error(false).build().call())
+        };
+        let svc = limits::Service::new("Bybit", 0)
+            .first_pause(10 * 60_000)
+            .forbidden_is_limit();
+        let page = "<HTML><BODY><H1>403 ERROR</H1>The request could not be satisfied. The Amazon \
+                    CloudFront distribution is configured to block access from your country.</BODY></HTML>";
+        let r = ask(&svc, &forbidden(page));
+        assert!(matches!(r, Err(Fail::Status(451))), "the region block");
+        assert!(matches!(fail_error(Fail::Status(451)), Error::Blocked));
+        assert!(!svc.paused(now_ms()), "nothing waits on it");
+        // Any other 403 is the IP ban: every request waits 10 minutes.
+        let r = ask(&svc, &forbidden("access too frequent"));
+        assert!(matches!(r, Err(Fail::Limited(_))));
+        assert!(svc.paused(now_ms() + 9 * 60_000) && !svc.paused(now_ms() + 11 * 60_000));
     }
 }
