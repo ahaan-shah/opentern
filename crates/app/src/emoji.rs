@@ -199,12 +199,22 @@ impl Emoji {
         // its first character in them, so the text is what's read; only a line
         // cut short with "…" no longer matches it.
         let text: Vec<char> = t.galley.job.text.chars().collect();
-        let mut next = 0;
+        // Shaping can make more glyphs than characters (Arabic does), so
+        // each line starts from its place in the text, not from a count.
+        let lines: Vec<usize> = std::iter::once(0)
+            .chain(text.iter().enumerate().filter(|(_, c)| **c == '\n').map(|(i, _)| i + 1))
+            .collect();
+        let (mut next, mut line) = (0, 0);
         let last = t.galley.rows.len().saturating_sub(1);
         for r in 0..t.galley.rows.len() {
             let placed = &t.galley.rows[r];
             let start = next;
-            next += placed.row.glyphs.len() + usize::from(placed.ends_with_newline);
+            if placed.ends_with_newline {
+                line += 1;
+                next = lines.get(line).copied().unwrap_or(text.len());
+            } else {
+                next += placed.row.glyphs.len();
+            }
             let cut = t.galley.elided && r == last;
             // A long script: only the lines on screen.
             if t.angle == 0.0 {
@@ -221,7 +231,9 @@ impl Emoji {
             };
             let mut at = 0;
             while at < row.glyphs.len() {
-                let Some((entry, n)) = find(row.glyphs.len(), chr, at) else {
+                // An emoji's first glyph is its first character: if the text
+                // read here says otherwise, it's out of step, so leave it be.
+                let Some((entry, n)) = find(row.glyphs.len(), chr, at).filter(|_| row.glyphs[at].chr == chr(at)) else {
                     at += 1;
                     continue;
                 };
@@ -355,8 +367,16 @@ mod tests {
         let ctx = Context::default();
         crate::theme::install_fonts(&ctx, "Inter");
         install(&ctx);
-        let mut texts = ["🟢 long 🔴 short", "👨‍👩‍👧 🇮🇳 👍🏽 1️⃣ ❤️", "plain ✔ text"].into_iter();
-        for want in [2, 5, 0] {
+        let mut texts = [
+            "🟢 long 🔴 short",
+            "👨‍👩‍👧 🇮🇳 👍🏽 1️⃣ ❤️",
+            "plain ✔ text",
+            // More glyphs than characters, then lines after it.
+            "الله\n🟡 x\nabc 🔵",
+            "a\r\n🟣 b\r\nabc 🟠",
+        ]
+        .into_iter();
+        for want in [2, 5, 0, 2, 2] {
             let text = texts.next().unwrap();
             let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
                 ui.label(text);
@@ -375,6 +395,40 @@ mod tests {
                 assert!(sent.contains(&format!("{p:?}")), "{text}: its picture comes with it");
             }
             out.textures_delta.clear();
+        }
+    }
+
+    /// Where a text's pictures go (their left edges), top to bottom.
+    fn pictures_at(ctx: &Context, text: &str) -> Vec<f32> {
+        let out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            ui.label(text);
+        });
+        let mut at: Vec<(f32, f32)> = out
+            .shapes
+            .iter()
+            .filter_map(|s| match &s.shape {
+                Shape::Mesh(m) => Some(m.calc_bounds()),
+                _ => None,
+            })
+            .map(|r| (r.top(), r.left()))
+            .collect();
+        at.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        at.into_iter().map(|(_, x)| x).collect()
+    }
+
+    #[test]
+    fn pictures_stay_on_their_emoji_after_shaped_or_crlf_lines() {
+        let ctx = Context::default();
+        crate::theme::install_fonts(&ctx, "Inter");
+        install(&ctx);
+        let alone = [pictures_at(&ctx, "🟢 x"), pictures_at(&ctx, "abc 🔴")].concat();
+        assert_eq!(alone.len(), 2);
+        for text in ["الله\n🟢 x\nabc 🔴", "a\r\n🟢 x\r\nabc 🔴", "a\n🟢 x\nabc 🔴"] {
+            let got = pictures_at(&ctx, text);
+            assert_eq!(got.len(), 2, "{text:?}");
+            for (g, w) in got.iter().zip(&alone) {
+                assert!((g - w).abs() < 0.5, "{text:?}: a picture at {g}, not {w}");
+            }
         }
     }
 }

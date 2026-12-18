@@ -40,7 +40,7 @@ pub struct Look {
     red_up: bool,
     /// The look new charts get.
     app: Option<ChartStyle>,
-    /// The charts on screen, by id; the ones a smaller grid hides; and each
+    /// The charts on screen, by key; the ones a smaller grid hides; and each
     /// other workspace's.
     charts: Vec<(u64, ChartLook)>,
     hidden: Vec<(ChartStyle, bool)>,
@@ -231,14 +231,14 @@ impl App {
         }
     }
 
-    /// The place of the chart with this id, if it's on screen.
+    /// The place of the chart with this key (`Chart::key`), if it's on screen.
     fn chart_at(&self, id: u64) -> Option<usize> {
-        if self.chart.id == id {
+        if self.chart.key == id {
             return Some(self.active);
         }
         self.slots
             .iter()
-            .position(|s| s.as_ref().is_some_and(|s| s.chart.id == id))
+            .position(|s| s.as_ref().is_some_and(|s| s.chart.key == id))
     }
 
     fn keep(&mut self, area: Area, chart: u64) -> Option<Kept> {
@@ -308,7 +308,7 @@ impl App {
         self.each_chart(|a| {
             let c = &a.chart;
             charts.push((
-                c.id,
+                c.key,
                 (themed(&c.style), c.style_given.as_ref().map(themed), c.style_own),
             ));
         });
@@ -351,7 +351,7 @@ impl App {
         if areas.is_empty() || self.claude.doing.iter().any(known) {
             return;
         }
-        let chart = self.chart.id;
+        let chart = self.chart.key;
         let before = areas.iter().filter_map(|x| self.keep(*x, chart)).collect();
         let what = super::tool_label(tool, a, false).unwrap_or_else(|| tool.to_string());
         self.claude.doing.push(Doing {
@@ -441,10 +441,7 @@ impl App {
                     "\"{what}\" was on a chart that isn't on screen any more, so it can't be taken back."
                 ));
             };
-            // An alert's changes are put back one by one.
-            if force || matches!(k, Kept::Alerts(_)) {
-                continue;
-            }
+            // Even forced: put back here, it would land on this workspace's charts.
             if let (Kept::Look(a), Kept::Look(b)) = (&k, &now)
                 && a.workspace != b.workspace
             {
@@ -452,6 +449,10 @@ impl App {
                     "\"{what}\" was in workspace {}; switch to it first.",
                     a.workspace + 1
                 ));
+            }
+            // An alert's changes are put back one by one.
+            if force || matches!(k, Kept::Alerts(_)) {
+                continue;
             }
             if !now.same(&k) {
                 return Err(format!(
@@ -577,7 +578,7 @@ impl App {
             self.set_theme(&ctx, l.theme);
         }
         self.each_chart(|a| {
-            if let Some((_, (style, given, own))) = l.charts.iter().find(|(id, _)| *id == a.chart.id) {
+            if let Some((_, (style, given, own))) = l.charts.iter().find(|(key, _)| *key == a.chart.key) {
                 a.set_chart_style(style.clone());
                 a.chart.style_given = given.clone();
                 a.chart.style_own = *own;

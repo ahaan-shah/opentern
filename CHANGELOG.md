@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **Commenting lines out** (Ctrl / or Ctrl K) could close the app when their indentation mixed ordinary and other spaces (a no-break or full-width space). Thanks to the author of issue #136 for this and the fixes below.
+- **Emoji after Arabic text** (or other script whose letters join) drew in the wrong place, sometimes over the letters next to them.
+- **The agent's undo** can take back a new interval or symbol it set on a chart. It used to lose track of the chart, and of the chart's other changes once you switched workspaces and back. A forced undo no longer puts a look from another workspace onto the charts in front of you.
+- **Your own Pine libraries:** a file in a folder below `libraries/<Author>/` goes by its `library()` title again, and "Add this library" no longer makes a file (like `Name-+1.pine`) that the import can't find.
+- **The agent renaming a layout** that couldn't be read now says so, instead of saving it empty.
+
 ## 0.3.27 (2026-12-17)
 
 The Script Editor gets find and replace, go to line and more keys, emoji show in full colour everywhere, agents are found however you installed them, and a few Pine scripts that failed now run.

@@ -1241,6 +1241,18 @@ fn user_library_versions() {
     );
     assert_eq!(versioned_file("../x/Kernels/2"), None);
     assert_eq!(versioned_file("jd/Kernels"), None);
+    // Deeper folders aren't versions (a script there goes by its title).
+    assert_eq!(versioned_path("libraries/jd/sub/Kernels-2.pine"), None);
+    // Both ways agree: a version is plain digits.
+    for v in ["+1", "01", " 1", "1.0", ""] {
+        assert_eq!(versioned_file(&format!("jd/Kernels/{v}")), None, "{v:?}");
+        assert_eq!(versioned_path(&format!("libraries/jd/Kernels-{v}.pine")), None, "{v:?}");
+    }
+    assert_eq!(versioned_file("jd/Kernels/-1"), None);
+    for path in ["jd/Kernels/1", "jd/My-Lib/10", "jd/Kernels-/1", "a/b/0"] {
+        let file = versioned_file(path).unwrap();
+        assert_eq!(versioned_path(&file).as_deref(), Some(path));
+    }
     let lib = |n: f64| format!("//@version=6\nlibrary(\"Kernels\")\nexport k() => {n}");
     let env = |libs: &[(&str, f64)]| Env {
         libraries: libs.iter().map(|(k, n)| (k.to_string(), lib(*n))).collect(),

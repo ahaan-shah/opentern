@@ -96,12 +96,12 @@ pub const USER_DIR: &str = "libraries";
 
 /// The import path of a user's library file, if it sits where versions go
 /// (`libraries/jdehorty/KernelFunctions-2.pine` is `jdehorty/KernelFunctions/2`).
+/// The way back is [`versioned_file`]: the two agree on every name.
 pub fn versioned_path(file: &str) -> Option<String> {
     let rest = file.strip_prefix(USER_DIR)?.strip_prefix('/')?;
     let (author, f) = rest.split_once('/')?;
     let (name, v) = f.strip_suffix(".pine")?.rsplit_once('-')?;
-    let v: u32 = v.parse().ok().filter(|_| v.bytes().all(|b| b.is_ascii_digit()))?;
-    (!author.is_empty() && !name.is_empty()).then(|| format!("{author}/{name}/{v}"))
+    (part(author) && part(name) && version(v)).then(|| format!("{author}/{name}/{v}"))
 }
 
 /// Where the user puts the library `import` names (`Author/Name/version`),
@@ -109,9 +109,18 @@ pub fn versioned_path(file: &str) -> Option<String> {
 pub fn versioned_file(path: &str) -> Option<String> {
     let mut p = path.split('/');
     let (author, name, v) = (p.next()?, p.next()?, p.next()?);
-    let ok = |s: &str| !s.is_empty() && !s.contains(['\\', '.', ':']);
-    (p.next().is_none() && ok(author) && ok(name) && v.parse::<u32>().is_ok())
+    (p.next().is_none() && part(author) && part(name) && version(v))
         .then(|| format!("{USER_DIR}/{author}/{name}-{v}.pine"))
+}
+
+/// An author or a library name, as one folder or file name.
+fn part(s: &str) -> bool {
+    !s.is_empty() && !s.contains(['/', '\\', '.', ':'])
+}
+
+/// A version as `import` writes it: digits, no sign or leading zero.
+fn version(v: &str) -> bool {
+    v.parse::<u32>().is_ok() && v.bytes().all(|b| b.is_ascii_digit()) && (v == "0" || !v.starts_with('0'))
 }
 
 /// The source `import path` reads, and a note when it isn't that exact

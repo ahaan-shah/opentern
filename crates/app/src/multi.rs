@@ -689,10 +689,7 @@ impl App {
         self.multi.maximized = None;
         self.multi.dragging = None;
         self.multi.last_view = None;
-        self.slots = charts
-            .into_iter()
-            .map(|c| Some(Slot::new(Chart::from_state(0, c))))
-            .collect();
+        self.slots = charts.into_iter().map(|c| Some(Slot::new(Chart::back(c)))).collect();
         // The active one moves into place.
         if let Some(mut s) = self.slots[active].take() {
             self.swap_slot(&mut s);
@@ -706,7 +703,7 @@ impl App {
         }
         self.multi.windows.clear();
         for w in l.windows {
-            self.slots.push(Some(Slot::new(Chart::from_state(0, w.chart))));
+            self.slots.push(Some(Slot::new(Chart::back(w.chart))));
             self.multi.windows.push(ChartWindow {
                 key: crate::chart::new_session_id(),
                 rect: w.rect,

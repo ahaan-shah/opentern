@@ -734,7 +734,15 @@ impl App {
                 } else if let Some(k) = self.ws_with_layout(id) {
                     return error(format!("{n} is open in workspace {}: switch to it first.", k + 1));
                 } else {
-                    let json = self.store.layout_json(id).ok().flatten().unwrap_or_default();
+                    // Unread, it would be saved empty: its charts gone.
+                    let json = match self.store.layout_json(id) {
+                        Ok(Some(j)) => j,
+                        Ok(None) => return error(format!("No saved layout called \"{name}\" (see list).")),
+                        Err(e) => {
+                            self.couldnt_save(e);
+                            return error("The layout couldn't be renamed.");
+                        }
+                    };
                     if let Err(e) = self.store.save_layout(id, new, &json) {
                         self.couldnt_save(e);
                         return error("The layout couldn't be renamed.");

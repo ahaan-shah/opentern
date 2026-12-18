@@ -430,7 +430,13 @@ impl App {
             None => None,
         };
         let name = self.ws.list.get(i).and_then(|w| w.name.clone());
-        if let Some(layout) = layout {
+        if let Some(mut layout) = layout {
+            // New charts, not the same ones twice.
+            let charts = layout
+                .charts
+                .iter_mut()
+                .chain(layout.windows.iter_mut().map(|w| &mut w.chart));
+            charts.for_each(|c| c.key = 0);
             self.insert_workspace(
                 i + 1,
                 Ws {

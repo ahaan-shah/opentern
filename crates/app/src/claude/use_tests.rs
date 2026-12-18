@@ -76,6 +76,19 @@ fn it_recolours_candles_and_takes_it_back() {
     assert!(fails(&mut d, "undo", json!({})).contains("force"));
     ok(&mut d, "undo", json!({"force": true}));
     assert_eq!(d.app.chart.style.up_body, was.up_body);
+    // Made in another workspace: not put back here, even forced.
+    ok(&mut d, "appearance", json!({"action": "set", "look": {"up": "blue"}}));
+    d.app.new_workspace();
+    d.app.modal = None;
+    frames(&mut d, 0.5);
+    let here = d.app.chart.style.clone();
+    assert!(fails(&mut d, "undo", json!({"force": true})).contains("workspace 1"));
+    assert_eq!(d.app.chart.style, here);
+    d.app.switch_workspace(0);
+    frames(&mut d, 0.5);
+    // The new workspace is part of the look now, so it asks first.
+    ok(&mut d, "undo", json!({"force": true}));
+    assert_eq!(d.app.chart.style.up_body, was.up_body);
     // The theme: the button is pressed first.
     let dark = d.app.theme_now().dark;
     ok(&mut d, "appearance", json!({"action": "theme", "name": "toggle"}));
@@ -559,4 +572,17 @@ fn an_indexs_charts_answer_too() {
     );
     assert_eq!(d.app.indices.view, crate::indices::View::Chart(Chart::Rotation));
     let _: &App = &d.app;
+}
+
+#[test]
+fn a_new_interval_or_symbol_can_be_taken_back() {
+    let mut d = start("use-undo-series");
+    let (sym, tf) = (d.app.chart.symbol.id.clone(), d.app.chart.tf);
+    let other = if tf.label() == "4h" { "1D" } else { "4h" };
+    ok(&mut d, "set_timeframe", json!({"timeframe": other}));
+    assert_ne!(d.app.chart.tf, tf);
+    ok(&mut d, "add_indicator", json!({"id": "rsi"}));
+    ok(&mut d, "undo", json!({"steps": 2}));
+    assert_eq!((d.app.chart.symbol.id.clone(), d.app.chart.tf), (sym, tf));
+    assert!(d.app.chart.studies.is_empty() || !d.app.chart.saved_studies().iter().any(|s| s.id == "rsi"));
 }

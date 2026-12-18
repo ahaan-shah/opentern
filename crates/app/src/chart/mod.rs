@@ -288,7 +288,11 @@ struct InView {
 }
 
 pub struct Chart {
+    /// Its data session: a new one whenever its symbol or interval changes.
     pub id: u64,
+    /// The chart itself, for as long as it's in its workspace (the agent's
+    /// undo finds it by this).
+    pub key: u64,
     pub symbol: Symbol,
     pub tf: Timeframe,
     pub bars: Vec<Bar>,
@@ -554,6 +558,9 @@ pub struct ChartState {
     /// The legend's indicator rows were collapsed.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub legend_collapsed: bool,
+    /// `Chart::key`, kept only while its workspace is in the background.
+    #[serde(skip)]
+    pub key: u64,
 }
 
 /// A chart's scroll and zoom as saved: the bar width and the time at the
@@ -632,6 +639,7 @@ impl Chart {
         let sym_tz = TimeZone::get(&symbol.timezone).unwrap_or(TimeZone::UTC);
         let mut c = Chart {
             id,
+            key: new_session_id(),
             tz: sym_tz.clone(),
             sym_tz,
             marks: None,
@@ -694,6 +702,17 @@ impl Chart {
             shared: None,
         };
         c.apply_timezone();
+        c
+    }
+
+    /// A chart of a workspace coming back to the front: the same chart, so
+    /// it keeps its key.
+    pub fn back(s: ChartState) -> Chart {
+        let key = s.key;
+        let mut c = Chart::from_state(0, s);
+        if key != 0 {
+            c.key = key;
+        }
         c
     }
 
@@ -799,6 +818,7 @@ impl Chart {
             percent: self.percent,
             invert: self.invert,
             legend_collapsed: self.legend_collapsed,
+            key: self.key,
             compares: self
                 .compares
                 .iter()

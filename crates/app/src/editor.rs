@@ -627,6 +627,32 @@ fn line_end(chars: &[char], ci: usize) -> usize {
         .unwrap_or(chars.len())
 }
 
+/// Comments the lines out (at their shared indentation), or back in when
+/// every one already is.
+fn toggle_comment(ls: &[&str], pre: &str) -> Vec<String> {
+    let full = || ls.iter().filter(|l| !l.trim().is_empty());
+    let remove = full().all(|l| l.trim_start().starts_with(pre));
+    // In characters: a space and an ideographic space differ in bytes.
+    let lead = |l: &str| l.chars().take_while(|c| c.is_whitespace()).count();
+    let indent = full().map(|l| lead(l)).min().unwrap_or(0);
+    ls.iter()
+        .map(|l| {
+            if l.trim().is_empty() {
+                l.to_string()
+            } else if remove {
+                let k = l.len() - l.trim_start().len();
+                match l[k..].strip_prefix(pre) {
+                    Some(rest) => format!("{}{}", &l[..k], rest.strip_prefix(' ').unwrap_or(rest)),
+                    None => l.to_string(),
+                }
+            } else {
+                let k = byte_at(l, indent);
+                format!("{}{pre} {}", &l[..k], &l[k..])
+            }
+        })
+        .collect()
+}
+
 /// Rewrites the whole lines from char `a` to char `b` with `f`; returns the
 /// new block's char range (to select it).
 fn edit_lines(text: &mut String, a: usize, b: usize, f: impl Fn(&[&str]) -> Vec<String>) -> (usize, usize) {
@@ -3092,26 +3118,7 @@ impl App {
                 (x.min(y), x.max(y))
             })
             .unwrap_or((n, n));
-        let (a, b) = edit_lines(&mut doc.text, s, e, |ls| {
-            let full = || ls.iter().filter(|l| !l.trim().is_empty());
-            let remove = full().all(|l| l.trim_start().starts_with(pre));
-            let indent = full().map(|l| l.len() - l.trim_start().len()).min().unwrap_or(0);
-            ls.iter()
-                .map(|l| {
-                    if l.trim().is_empty() {
-                        l.to_string()
-                    } else if remove {
-                        let k = l.len() - l.trim_start().len();
-                        match l[k..].strip_prefix(pre) {
-                            Some(rest) => format!("{}{}", &l[..k], rest.strip_prefix(' ').unwrap_or(rest)),
-                            None => l.to_string(),
-                        }
-                    } else {
-                        format!("{}{pre} {}", &l[..indent], &l[indent..])
-                    }
-                })
-                .collect()
-        });
+        let (a, b) = edit_lines(&mut doc.text, s, e, |ls| toggle_comment(ls, pre));
         let range = if s == e {
             let now = doc.text.chars().count();
             CCursorRange::one(CCursor::new((s + now).saturating_sub(n).clamp(a, b)))
@@ -3463,6 +3470,17 @@ pub fn outline(text: &str, lang: Lang) -> Vec<(usize, String, Outline)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn comments_lines_indented_with_any_whitespace() {
+        let on = toggle_comment(&[" a", "\u{3000}b", "\u{00A0}\u{00A0}c", ""], "//");
+        assert_eq!(on, [" // a", "\u{3000}// b", "\u{00A0}// \u{00A0}c", ""]);
+        let refs: Vec<&str> = on.iter().map(String::as_str).collect();
+        assert_eq!(
+            toggle_comment(&refs, "//"),
+            [" a", "\u{3000}b", "\u{00A0}\u{00A0}c", ""]
+        );
+    }
 
     #[test]
     fn the_explorer_works_from_the_keyboard() {
