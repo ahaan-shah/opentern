@@ -203,7 +203,11 @@ impl Agent {
         let tail = ["vendor", triple, "bin", "codex.exe"];
         let found = match self {
             Agent::Claude => vec![at(&["@anthropic-ai", "claude-code", "bin", "claude.exe"])],
-            Agent::OpenCode => vec![at(&["@opencode", "cli", "bin", "opencode.exe"])],
+            // 2.x is `@opencode/cli`; 1.x was `opencode-ai`.
+            Agent::OpenCode => vec![
+                at(&["@opencode", "cli", "bin", "opencode.exe"]),
+                at(&["opencode-ai", "bin", "opencode.exe"]),
+            ],
             // Installed natively, never through npm.
             Agent::Antigravity => Vec::new(),
             Agent::Codex => [
@@ -396,6 +400,14 @@ mod tests {
             .join("codex.exe");
         file(codex.clone(), big);
         assert_eq!(Agent::Codex.find_in(&dirs, true), Some(codex));
+        // OpenCode 1.x from npm (`opencode-ai`); 2.x is `@opencode/cli`.
+        file(npm.join("opencode.cmd"), 10);
+        let opencode = m.join("opencode-ai").join("bin").join("opencode.exe");
+        file(opencode.clone(), big);
+        assert_eq!(Agent::OpenCode.find_in(&dirs, true), Some(opencode));
+        let v2 = m.join("@opencode").join("cli").join("bin").join("opencode.exe");
+        file(v2.clone(), big);
+        assert_eq!(Agent::OpenCode.find_in(&dirs, true), Some(v2));
         // A native install wins even when it comes later.
         file(local.join("claude.exe"), big);
         assert_eq!(Agent::Claude.find_in(&dirs, true), Some(local.join("claude.exe")));

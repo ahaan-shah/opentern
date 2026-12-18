@@ -1,9 +1,9 @@
 //! Where an agent's CLI can be besides the PATH: the folders of package
 //! managers, and inside the agent's own desktop app (OpenCode and Codex ship
 //! their CLI with it; Antigravity's app has no `agy`; Claude's copy is left
-//! alone, its terms being unclear). Read from OpenCode's source (2.6.1) and
-//! from paths in Codex's public issues; `docs/notes/agents.md` → "Finding
-//! the CLIs".
+//! alone, its terms being unclear). Read from OpenCode's source (2.6.1; its
+//! Rune app's channels from `packages/desktop`, Dec 2026) and from paths in
+//! Codex's public issues; `docs/notes/agents.md` → "Finding the CLIs".
 
 use super::agent::Agent;
 use std::path::{Path, PathBuf};
@@ -36,17 +36,27 @@ pub struct Places {
     /// `%APPDATA%` and `%LOCALAPPDATA%`.
     pub roaming: PathBuf,
     pub local: PathBuf,
+    /// `%ProgramData%` (Chocolatey).
+    pub program_data: PathBuf,
+    /// Linux's `$XDG_DATA_HOME` and `$XDG_CONFIG_HOME` (`~/.local/share`,
+    /// `~/.config`).
+    pub data: PathBuf,
+    pub config: PathBuf,
 }
 
 impl Places {
     pub fn this() -> Option<Places> {
         let var = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
         let home = var("HOME").or_else(|| var("USERPROFILE"))?;
+        let abs = |k: &str| var(k).filter(|p| p.is_absolute());
         Some(Places {
             os: Os::this(),
             root: PathBuf::from("/"),
             roaming: var("APPDATA").unwrap_or_else(|| home.join("AppData/Roaming")),
             local: var("LOCALAPPDATA").unwrap_or_else(|| home.join("AppData/Local")),
+            program_data: var("ProgramData").unwrap_or_else(|| PathBuf::from("C:/ProgramData")),
+            data: abs("XDG_DATA_HOME").unwrap_or_else(|| home.join(".local/share")),
+            config: abs("XDG_CONFIG_HOME").unwrap_or_else(|| home.join(".config")),
             home,
         })
     }
@@ -57,6 +67,7 @@ impl Places {
         let h = |p: &str| self.home.join(p);
         let mut dirs = vec![
             h(".local/bin"),
+            h("bin"),
             h(".claude/local"),
             h(".npm-global/bin"),
             h(".cargo/bin"),
@@ -65,28 +76,54 @@ impl Places {
             h(".bun/bin"),
             h(".volta/bin"),
             h(".yarn/bin"),
+            h(".asdf/shims"),
+            h(".nodenv/shims"),
         ];
+        // npm's own global folder, when it was moved (`npm config set
+        // prefix`).
+        if let Some(prefix) = self.npm_prefix() {
+            dirs.push(if self.os == Os::Windows {
+                prefix
+            } else {
+                prefix.join("bin")
+            });
+        }
         match self.os {
-            Os::Windows => dirs.extend([
-                self.roaming.join("npm"),
-                self.local.join("agy/bin"),
-                self.local.join("Programs/OpenAI/Codex/bin"),
-                self.local.join("Microsoft/WinGet/Links"),
-                self.local.join("pnpm"),
-                self.local.join("mise/shims"),
-            ]),
+            Os::Windows => {
+                dirs.extend([
+                    self.roaming.join("npm"),
+                    self.local.join("agy/bin"),
+                    self.local.join("Programs/OpenAI/Codex/bin"),
+                    self.local.join("Microsoft/WinGet/Links"),
+                    self.local.join("pnpm"),
+                    self.local.join("mise/shims"),
+                    h("scoop/shims"),
+                    self.program_data.join("chocolatey/bin"),
+                ]);
+                // nvm for Windows: npm's commands sit in each version's folder.
+                dirs.extend(newest(&self.roaming.join("nvm")));
+            }
             Os::Mac => dirs.extend([
                 self.root.join("usr/local/bin"),
                 self.root.join("opt/homebrew/bin"),
+                self.root.join("opt/local/bin"),
                 h("Library/pnpm"),
                 h(".local/share/mise/shims"),
+                h(".nix-profile/bin"),
+                self.root.join("run/current-system/sw/bin"),
+                self.root.join("nix/var/nix/profiles/default/bin"),
             ]),
             Os::Linux => dirs.extend([
                 self.root.join("usr/local/bin"),
                 self.root.join("usr/bin"),
+                self.root.join("snap/bin"),
                 self.root.join("home/linuxbrew/.linuxbrew/bin"),
-                h(".local/share/pnpm"),
-                h(".local/share/mise/shims"),
+                h(".linuxbrew/bin"),
+                self.data.join("pnpm"),
+                self.data.join("mise/shims"),
+                h(".nix-profile/bin"),
+                self.root.join("run/current-system/sw/bin"),
+                self.root.join("nix/var/nix/profiles/default/bin"),
             ]),
         }
         if self.os != Os::Windows {
@@ -115,44 +152,79 @@ impl Places {
         [&self.root, &self.home].map(|r| r.join("Applications").join(name).join("Contents"))
     }
 
+    /// npm's global folder when it was moved: `prefix=` in `~/.npmrc`.
+    fn npm_prefix(&self) -> Option<PathBuf> {
+        let text = std::fs::read_to_string(self.home.join(".npmrc")).ok()?;
+        let line = text.lines().map(str::trim).find_map(|l| l.strip_prefix("prefix"))?;
+        let value = line.trim_start().strip_prefix('=')?.trim().trim_matches('"');
+        let value = value.replace("${HOME}", &self.home.to_string_lossy());
+        let p = match value.strip_prefix("~/") {
+            Some(rest) => self.home.join(rest),
+            None => PathBuf::from(value),
+        };
+        p.is_absolute().then_some(p)
+    }
+
+    /// OpenCode's desktop app brings its CLI as `opencode-cli`, in every
+    /// build: the Electron app and Rune's (2.6+), on its stable, beta and dev
+    /// channels and pull requests' builds, each installed and keeping its
+    /// files under its own name. They're found by those names' beginnings,
+    /// so a channel added later is found too.
     fn opencode(&self) -> Vec<PathBuf> {
-        // The copies the app runs itself, in its data folder. On Windows they
-        // come first: running the installed one would hold up its updates.
-        let copies = |data: &Path| by_time(&data.join("cli"));
-        match self.os {
-            Os::Mac => self
-                .apps("OpenCode.app")
-                .map(|c| c.join("Resources/opencode-cli"))
-                .to_vec(),
-            Os::Windows => {
-                let exe = "opencode-cli.exe";
-                let mut v: Vec<PathBuf> = ["rune-opencode.stable", "ai.opencode.desktop"]
-                    .iter()
-                    .flat_map(|d| copies(&self.roaming.join(d)))
-                    .map(|d| d.join(exe))
-                    .collect();
-                for app in ["ai.opencode.desktop", "OpenCode", "@opencodedesktop"] {
-                    let dir = self.local.join("Programs").join(app);
-                    v.extend([dir.join(exe), dir.join("resources").join(exe)]);
-                }
-                v
-            }
-            Os::Linux => {
-                let mut v = vec![
-                    self.root.join("usr/share/opencode/opencode-cli"),
-                    self.root.join("opt/OpenCode/resources/opencode-cli"),
-                ];
-                // An AppImage leaves only its copy.
-                for data in [".local/share/rune-opencode.stable", ".config/ai.opencode.desktop"] {
-                    v.extend(
-                        copies(&self.home.join(data))
-                            .into_iter()
-                            .map(|d| d.join("opencode-cli")),
-                    );
-                }
-                v
-            }
-        }
+        let exe = if self.os == Os::Windows {
+            "opencode-cli.exe"
+        } else {
+            "opencode-cli"
+        };
+        // The copies each app runs itself, in its data folder (Rune:
+        // `rune-opencode`, `.stable`, `.beta`, `.pr-<N>`; Electron: its
+        // `ai.opencode.desktop`, `.dev`, `.beta`), newest first. They come
+        // first: on Windows running the installed one would hold up its
+        // updates, and an AppImage leaves nothing else.
+        let data = match self.os {
+            Os::Mac => vec![self.home.join("Library/Application Support")],
+            Os::Windows => vec![self.roaming.clone()],
+            Os::Linux => vec![self.data.clone(), self.config.clone()],
+        };
+        let mut copies: Vec<PathBuf> = data
+            .iter()
+            .flat_map(|d| named(d, &["rune-opencode", "opencode-rune", "ai.opencode.desktop"]))
+            .flat_map(|d| folders(&d.join("cli")))
+            .map(|d| d.join(exe))
+            .collect();
+        copies.sort_by_cached_key(|p| std::cmp::Reverse(p.metadata().and_then(|m| m.modified()).ok()));
+        let installed: Vec<PathBuf> = match self.os {
+            // `OpenCode.app`, `OpenCode Dev.app`, `OpenCode (Rune) Beta.app`,
+            // `OpenCode (Rune) · <branch>.app`.
+            Os::Mac => [&self.root, &self.home]
+                .iter()
+                .flat_map(|r| named(&r.join("Applications"), &["opencode"]))
+                .filter(|a| name(a).to_lowercase().ends_with(".app"))
+                .map(|a| a.join("Contents/Resources").join(exe))
+                .collect(),
+            // `Programs\ai.opencode.desktop`, `ai.opencode.desktop.dev`, the
+            // beta's own folder, older `OpenCode` and `@opencodedesktop`.
+            Os::Windows => named(
+                &self.local.join("Programs"),
+                &["ai.opencode", "opencode", "@opencodedesktop"],
+            )
+            .into_iter()
+            .flat_map(|d| [d.join(exe), d.join("resources").join(exe)])
+            .collect(),
+            // The packages: `/usr/share/opencode` (stable), `opencode-dev`,
+            // `opencode-rune` (beta); Electron's under `/opt/OpenCode…`.
+            Os::Linux => named(&self.root.join("usr/share"), &["opencode"])
+                .into_iter()
+                .map(|d| d.join(exe))
+                .chain(
+                    named(&self.root.join("opt"), &["opencode"])
+                        .into_iter()
+                        .flat_map(|d| [d.join("resources").join(exe), d.join(exe)]),
+                )
+                .collect(),
+        };
+        copies.extend(installed);
+        copies
     }
 
     /// Codex's app is called ChatGPT since autumn 2026.
@@ -187,6 +259,11 @@ impl Places {
 /// install the app itself as `/usr/bin/opencode`.
 pub fn is_opencode_app(exe: &Path) -> bool {
     let real = exe.canonicalize().unwrap_or_else(|_| exe.to_path_buf());
+    // A link to the app's own CLI (macOS's "Install CLI" makes one) is the
+    // CLI, though the CLI's folder holds `opencode-cli`: it is that file.
+    if name(&real).to_lowercase().starts_with("opencode-cli") {
+        return false;
+    }
     let Some(dir) = real.parent() else { return false };
     ["opencode-cli", "opencode-cli.exe", "resources/opencode-cli.exe"]
         .iter()
@@ -263,6 +340,21 @@ fn folders(dir: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
+/// The folders in `dir` whose names start with one of `starts` (any case),
+/// the shortest name first: the stable build's own name (`opencode`,
+/// `OpenCode.app`) before its channels'.
+fn named(dir: &Path, starts: &[&str]) -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = folders(dir)
+        .into_iter()
+        .filter(|p| {
+            let n = name(p).to_lowercase();
+            starts.iter().any(|s| n.starts_with(s))
+        })
+        .collect();
+    v.sort_by_cached_key(|p| (name(p).len(), name(p)));
+    v
+}
+
 /// Folders named by version ("2.1.351", "v24.1.0"), newest first.
 fn newest(dir: &Path) -> Vec<PathBuf> {
     let mut v = folders(dir);
@@ -304,6 +396,9 @@ mod tests {
             home: dir.join("me"),
             roaming: dir.join("me/AppData/Roaming"),
             local: dir.join("me/AppData/Local"),
+            program_data: dir.join("ProgramData"),
+            data: dir.join("me/.local/share"),
+            config: dir.join("me/.config"),
         }
     }
 
@@ -348,6 +443,60 @@ mod tests {
                 "me/.local/share/rune-opencode.stable/cli/2.6.1-x64-ab12/opencode-cli",
             ),
             (Os::Linux, Agent::Codex, "usr/lib/chatgpt/resources/codex"),
+            // OpenCode's Rune app on each channel (issue #139), and Electron's.
+            (Os::Linux, Agent::OpenCode, "usr/share/opencode-dev/opencode-cli"),
+            (Os::Linux, Agent::OpenCode, "usr/share/opencode-rune/opencode-cli"),
+            (
+                Os::Linux,
+                Agent::OpenCode,
+                "me/.local/share/rune-opencode/cli/2.6.4-x64-cd34/opencode-cli",
+            ),
+            (
+                Os::Linux,
+                Agent::OpenCode,
+                "me/.local/share/rune-opencode.beta/cli/2.6.4-x64-ef56/opencode-cli",
+            ),
+            (
+                Os::Linux,
+                Agent::OpenCode,
+                "me/.config/ai.opencode.desktop.dev/cli/1.19.6/opencode-cli",
+            ),
+            (Os::Linux, Agent::OpenCode, "opt/OpenCode Dev/resources/opencode-cli"),
+            (
+                Os::Mac,
+                Agent::OpenCode,
+                "Applications/OpenCode Dev.app/Contents/Resources/opencode-cli",
+            ),
+            (
+                Os::Mac,
+                Agent::OpenCode,
+                "Applications/OpenCode (Rune) Beta.app/Contents/Resources/opencode-cli",
+            ),
+            (
+                Os::Mac,
+                Agent::OpenCode,
+                "me/Library/Application Support/rune-opencode/cli/2.6.4-arm64-ab12/opencode-cli",
+            ),
+            (
+                Os::Windows,
+                Agent::OpenCode,
+                "me/AppData/Local/Programs/ai.opencode.desktop.dev/opencode-cli.exe",
+            ),
+            (
+                Os::Windows,
+                Agent::OpenCode,
+                "me/AppData/Local/Programs/OpenCode (Rune) Beta/opencode-cli.exe",
+            ),
+            (
+                Os::Windows,
+                Agent::OpenCode,
+                "me/AppData/Roaming/rune-opencode/cli/2.6.4-x64-ab12/opencode-cli.exe",
+            ),
+            (
+                Os::Windows,
+                Agent::OpenCode,
+                "me/AppData/Roaming/rune-opencode.beta/cli/2.6.4-x64-ab12/opencode-cli.exe",
+            ),
         ];
         for (i, (os, agent, path)) in cases.into_iter().enumerate() {
             let p = places(&format!("app{i}"), os);
@@ -397,6 +546,66 @@ mod tests {
         file(&p.root.join("usr/share/opencode/opencode-cli"), BIG);
         assert!(is_opencode_app(&exe));
         let _ = std::fs::remove_dir_all(&p.root);
+    }
+
+    /// macOS's "Install CLI" links `/usr/local/bin/opencode` to the app's
+    /// own `opencode-cli`: that's the CLI, though `opencode-cli` sits there.
+    #[cfg(unix)]
+    #[test]
+    fn a_link_to_the_apps_cli_is_the_cli() {
+        let p = places("cli-link", Os::Mac);
+        let cli = p.root.join("Applications/OpenCode.app/Contents/Resources/opencode-cli");
+        file(&cli, BIG);
+        file(&p.root.join("Applications/OpenCode.app/Contents/MacOS/OpenCode"), BIG);
+        let link = p.root.join("usr/local/bin/opencode");
+        std::fs::create_dir_all(link.parent().unwrap()).unwrap();
+        std::os::unix::fs::symlink(&cli, &link).unwrap();
+        assert!(!is_opencode_app(&link));
+        let _ = std::fs::remove_dir_all(&p.root);
+    }
+
+    /// The stable app wins over its channels, and the newest copy the apps
+    /// made over an older one.
+    #[test]
+    fn opencodes_builds_in_order() {
+        let p = places("order", Os::Linux);
+        for d in ["opencode-rune", "opencode-dev", "opencode"] {
+            file(&p.root.join("usr/share").join(d).join("opencode-cli"), BIG);
+        }
+        assert_eq!(
+            p.desktop(Agent::OpenCode),
+            Some(p.root.join("usr/share/opencode/opencode-cli"))
+        );
+        let old = p.data.join("rune-opencode.stable/cli/2.6.1-x64-a/opencode-cli");
+        file(&old, BIG);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        let new = p.data.join("rune-opencode/cli/2.6.4-x64-b/opencode-cli");
+        file(&new, BIG);
+        assert_eq!(p.desktop(Agent::OpenCode), Some(new));
+        let _ = std::fs::remove_dir_all(&p.root);
+    }
+
+    /// Package managers' folders: Snap, Scoop, Chocolatey, nvm for
+    /// Windows, and npm's own folder moved in `~/.npmrc`.
+    #[test]
+    fn package_managers_folders() {
+        let p = places("bins", Os::Linux);
+        assert!(p.bins().contains(&p.root.join("snap/bin")));
+        file(&p.home.join(".npmrc"), 0);
+        std::fs::write(p.home.join(".npmrc"), "fund=false\nprefix = ~/.npm-packages\n").unwrap();
+        assert!(p.bins().contains(&p.home.join(".npm-packages/bin")));
+        let _ = std::fs::remove_dir_all(&p.root);
+        let w = places("bins-win", Os::Windows);
+        std::fs::create_dir_all(w.roaming.join("nvm/v22.11.0")).unwrap();
+        let bins = w.bins();
+        for d in [
+            w.home.join("scoop/shims"),
+            w.program_data.join("chocolatey/bin"),
+            w.roaming.join("nvm/v22.11.0"),
+        ] {
+            assert!(bins.contains(&d), "{d:?}");
+        }
+        let _ = std::fs::remove_dir_all(&w.root);
     }
 
     #[test]

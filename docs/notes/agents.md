@@ -651,14 +651,29 @@ var, the PATH, the folders of installers and package managers
 (`Places::bins`: Bun, pnpm, Yarn, Volta, mise, nvm, fnm, WinGet, agy's own on
 Windows; a Dock or launcher start often lacks them on the PATH), then the CLI
 inside the agent's desktop app (`Places::desktop`):
-- **OpenCode** ships it as `opencode-cli` (read in its 2.6.1 source): macOS
-  `OpenCode.app/Contents/Resources/`; Windows `%LOCALAPPDATA%\Programs\ai.opencode.desktop\`
-  (older: `OpenCode\resources\`), though the app's own copy under
-  `%APPDATA%\rune-opencode.stable\cli\` goes first so a running CLI doesn't
-  hold up its updates; Linux `/usr/share/opencode/`, or only the copy under
-  `~/.local/share/rune-opencode.stable/cli/` for an AppImage that has run.
-  **Its Linux packages install the window itself as `/usr/bin/opencode`**:
-  `is_opencode_app` skips it.
+- **OpenCode** ships it as `opencode-cli` (read in its 2.6.1 source; the
+  Rune app's channels in `packages/desktop`, Dec 2026, issue #139). Every
+  build installs and keeps its files under its own name, so they're found
+  by the names' beginnings (`named`): Rune's stable, beta (`OpenCode (Rune)
+  Beta`, Linux `opencode-rune`), dev (`OpenCode Dev`, Linux `opencode-dev`)
+  and pull requests' builds, and the Electron app (`ai.opencode.desktop`,
+  `.dev`, `.beta`). First the copies the apps run themselves, newest first
+  (`<data>/cli/<version>/`: `rune-opencode`, `rune-opencode.stable`, `.beta`,
+  `.pr-<N>`; Electron's `ai.opencode.desktop*`; in `~/Library/Application
+  Support`, `%APPDATA%`, or Linux's `$XDG_DATA_HOME` and `$XDG_CONFIG_HOME`):
+  a running CLI would hold up a Windows update, and an AppImage leaves
+  nothing else. Then the installs: macOS `OpenCode*.app/Contents/Resources/`;
+  Windows `%LOCALAPPDATA%\Programs\ai.opencode*`, `OpenCode*` (also
+  `resources\`); Linux `/usr/share/opencode*/`, `/opt/OpenCode*/resources/`.
+  The stable build's shorter name sorts first.
+  **Its Linux stable package installs the window itself as `/usr/bin/opencode`**
+  (dev's is `opencode-dev`, beta's `opencode-rune`): `is_opencode_app` skips
+  it, but not a link to the app's own `opencode-cli` (macOS's "Install CLI").
+  npm on Windows: `@opencode/cli` (2.x) or `opencode-ai` (1.x).
+- **Package managers' folders** (`Places::bins`), besides the PATH: npm's
+  moved prefix (`prefix=` in `~/.npmrc`), Snap, Homebrew and Linuxbrew,
+  MacPorts, Nix, asdf, nodenv, every nvm and fnm version (and nvm for
+  Windows), Scoop, Chocolatey, WinGet.
 - **Codex** (the app is now called ChatGPT; paths from openai/codex issues):
   macOS `ChatGPT.app/Contents/Resources/codex-cli/…` (older: `Codex.app/…/codex`),
   Linux `/usr/lib/chatgpt/resources/codex`, Windows

@@ -12,6 +12,7 @@
 - **Ctrl K is a chord in the Script Editor**, as in VS Code and TradingView's Pine Editor (issue #134): Ctrl K then Ctrl C comments the lines, Ctrl K then Ctrl U uncomments them. Ctrl / still comments or uncomments in one go. The status bar shows what Ctrl K is waiting for. Thanks to the author of pull request #135 for the feedback.
 
 ### Fixed
+- **OpenCode wasn't found** with its Rune desktop app on the dev or beta channel (issue #139), or with the CLI from Snap, Scoop, Chocolatey, Nix, MacPorts, asdf, nodenv, nvm for Windows or npm in a folder of your choosing. Every OpenCode desktop build is found now, on macOS, Windows and Linux, and so is the CLI that macOS's OpenCode app links with "Install CLI".
 - **Bybit refusing your region** (it refuses the United States and mainland China, also through a proxy or VPN server there) now says so, instead of "The data service answered with an error (403)".
 - **Tables in a narrow agent panel** were cut off at the edge with their words broken mid-word, and everything after them in the reply was cut off too. Columns now shrink to fit, and a table too wide for the panel shows each row as a small card.
 - **"Yahoo is limiting requests" after a few symbol changes** with several charts of one symbol (issue #137). Each chart fetched the symbol's dividends, splits and earnings on its own; now they're fetched once and shared, so a change sends about half as many requests, and switching back within the hour sends none for them. Yahoo's requests are also spread out a little rather than sent all at once.
