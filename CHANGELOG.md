@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Fixed
+- **Pre-market and after-hours charts from Yahoo** (EXT on) filled with extra flat candles between the real ones, a new one every few seconds, and they stayed after a restart (issue #15). The live price now moves the current candle as it does in regular hours, and the extra candles already saved are removed once. Hourly candles also start a new one at the open and at 16:00, as Yahoo's own do.
+- **Volume from Interactive Brokers** (issue #15): history was 40 times too small for AAPL (the gateway sends it scaled down), and live candles came out far too high. Live volume now comes from the gateway's exact day total, not the rounded one it shows ("1.2M"). Upstox's live volume no longer spikes after a reply that left it out.
 - **Commenting lines out** (Ctrl / or Ctrl K) could close the app when their indentation mixed ordinary and other spaces (a no-break or full-width space). Thanks to the author of issue #136 for this and the fixes below.
 - **Emoji after Arabic text** (or other script whose letters join) drew in the wrong place, sometimes over the letters next to them.
 - **The agent's undo** can take back a new interval or symbol it set on a chart. It used to lose track of the chart, and of the chart's other changes once you switched workspaces and back. A forced undo no longer puts a look from another workspace onto the charts in front of you.

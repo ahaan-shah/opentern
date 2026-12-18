@@ -58,6 +58,12 @@ pub(crate) fn parse_history(v: &serde_json::Value, daily: bool, tz: &jiff::tz::T
     if let Some(e) = v["error"].as_str() {
         return Err(Error::Bad(format!("IBKR: {e}")));
     }
+    // Volumes come divided by this (issue #15: 40 for AAPL, exactly the
+    // ratio to TWS's).
+    let factor = v["volumeFactor"]
+        .as_f64()
+        .filter(|f| f.is_finite() && *f > 0.0)
+        .unwrap_or(1.0);
     let empty = Vec::new();
     let mut bars: Vec<Bar> = v["data"]
         .as_array()
@@ -76,7 +82,7 @@ pub(crate) fn parse_history(v: &serde_json::Value, daily: bool, tz: &jiff::tz::T
                 low: b["l"].as_f64()?,
                 close: b["c"].as_f64()?,
                 quote_volume: None,
-                volume: b["v"].as_f64().unwrap_or(0.0),
+                volume: b["v"].as_f64().unwrap_or(0.0) * factor,
             })
         })
         .collect();
@@ -173,12 +179,18 @@ pub(crate) fn parse_search(v: &serde_json::Value) -> Vec<(Symbol, String)> {
 }
 
 /// A snapshot row → (last price, day volume). Field 31 is the last price
-/// (sometimes prefixed with "C" for a prior close), 87 the volume.
-pub(crate) fn parse_snapshot(v: &serde_json::Value) -> Option<(f64, f64)> {
+/// (sometimes prefixed with "C" for a prior close). The day's volume is
+/// 7762 in full; 87 is rounded for show ("1.2M"), and the change between
+/// two of those is no bar's volume (issue #15: live bars 100x too high), so
+/// it's used only when it's a plain number. None: no volume known.
+pub(crate) fn parse_snapshot(v: &serde_json::Value) -> Option<(f64, Option<f64>)> {
     let row = v.as_array()?.first()?;
     let last = row["31"].as_str()?.trim_start_matches(['C', 'H']);
     let price: f64 = last.parse().ok()?;
-    let vol = row["87_raw"].as_f64().or_else(|| num(&row["87"])).unwrap_or(0.0);
+    let vol = [&row["7762"], &row["87_raw"], &row["87"]]
+        .into_iter()
+        .find_map(num)
+        .filter(|v| v.is_finite() && *v >= 0.0);
     Some((price, vol))
 }
 
@@ -367,7 +379,7 @@ impl Provider for Ibkr {
         let last = self.latest(sym, tf, 1)?.pop();
         let tz = jiff::tz::TimeZone::get(&sym.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
         let mut builder = BarBuilder::new(tf, tz, last);
-        let path = format!("/iserver/marketdata/snapshot?conids={conid}&fields=31,87");
+        let path = format!("/iserver/marketdata/snapshot?conids={conid}&fields=31,87,7762");
         let mut prev_volume: Option<f64> = None;
         let mut next = Instant::now();
         loop {
@@ -375,8 +387,12 @@ impl Provider for Ibkr {
                 next = Instant::now() + Duration::from_secs(1);
                 // The first snapshots after subscribing can be empty.
                 if let Some((price, volume)) = parse_snapshot(&self.get(&path)?) {
-                    let dv = prev_volume.map(|p| (volume - p).max(0.0)).unwrap_or(0.0);
-                    prev_volume = Some(volume);
+                    // A new day starts the count again.
+                    let dv = match (prev_volume, volume) {
+                        (Some(p), Some(v)) => (v - p).max(0.0),
+                        _ => 0.0,
+                    };
+                    prev_volume = volume.or(prev_volume);
                     let now = provider::now_ms();
                     // The snapshot moves in pre-market and after hours too:
                     // with EXT off those prices aren't the chart's.
@@ -467,7 +483,19 @@ mod tests {
             Some("8314")
         );
         let s = serde_json::json!([{"31":"C185.50","87":"1.2M","87_raw":1200000.0,"conid":265598}]);
-        assert_eq!(parse_snapshot(&s), Some((185.5, 1_200_000.0)));
+        assert_eq!(parse_snapshot(&s), Some((185.5, Some(1_200_000.0))));
+        // The full count first; a rounded one never.
+        let s = serde_json::json!([{"31":"185.50","87":"1.2M","7762":"1234567"}]);
+        assert_eq!(parse_snapshot(&s), Some((185.5, Some(1_234_567.0))));
+        let s = serde_json::json!([{"31":"185.50","87":"1.2M"}]);
+        assert_eq!(parse_snapshot(&s), Some((185.5, None)));
+        let s = serde_json::json!([{"31":"185.50","87":"9500"}]);
+        assert_eq!(parse_snapshot(&s), Some((185.5, Some(9500.0))));
+        // History's volumes are scaled by `volumeFactor`.
+        let v = serde_json::json!({"volumeFactor":40,"data":[{"o":1.0,"c":1.0,"h":1.0,"l":1.0,"v":25.0,"t":1704205800000i64}]});
+        assert_eq!(parse_history(&v, false, &ny).unwrap()[0].volume, 1000.0);
+        let v = serde_json::json!({"volumeFactor":0,"data":[{"o":1.0,"c":1.0,"h":1.0,"l":1.0,"v":25.0,"t":1704205800000i64}]});
+        assert_eq!(parse_history(&v, false, &ny).unwrap()[0].volume, 25.0);
         assert_eq!(period(Timeframe::parse("1D").unwrap(), 500), "2y");
         assert_eq!(bar_size(Timeframe::parse("1h").unwrap()).as_deref(), Some("1h"));
     }

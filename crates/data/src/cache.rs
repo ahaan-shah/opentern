@@ -211,6 +211,18 @@ impl Cache {
             c.conn.execute("DELETE FROM bars WHERE sym LIKE '%#ext'", [])?;
             c.set_meta("ext_trimmed", "1")?;
         }
+        // Yahoo's live point in pre-market and after hours was kept as a
+        // flat, volume-less bar of its own at every poll (issue #15, Dec
+        // 2026; `yahoo::fold_now_point`): those are at a trade's time, off
+        // the minute grid. Removed once.
+        if c.meta("ext_now_points")?.is_none() {
+            c.conn.execute(
+                "DELETE FROM bars WHERE sym LIKE '%#ext' AND v = 0 AND o = h AND h = l AND l = c
+                   AND substr(tf, -1) IN ('s', 'm', 'h') AND t % 60000 != 0",
+                [],
+            )?;
+            c.set_meta("ext_now_points", "1")?;
+        }
         // Coinbase answered some requests with bars from the future
         // (`Coinbase::window`, Dec 2026); ones saved before the fix go.
         if c.meta("coinbase_future")?.is_none() {
@@ -707,6 +719,48 @@ mod tests {
         assert_eq!(times("BINANCE:BTCUSDT", "15m"), vec![close]);
         assert!(times("NASDAQ:NVDA", "1W").is_empty());
         assert_eq!(times("BINANCE:BTCUSDT", "1W").len(), 1);
+    }
+
+    /// Issue #15: Yahoo's live point in pre-market, saved as a bar at every
+    /// poll; only those go (a quiet bar on the grid, or one with volume, stays).
+    #[test]
+    fn extended_hours_now_points_are_removed_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let m15 = Timeframe::parse("15m").unwrap();
+        let bar = |t: i64, flat: bool, v: f64| Bar {
+            time: t,
+            open: 1.0,
+            high: if flat { 1.0 } else { 2.0 },
+            low: 1.0,
+            close: 1.0,
+            quote_volume: None,
+            volume: v,
+        };
+        let grid = 1_797_593_400_000; // 18 Dec 2026 11:30 UTC, pre-market
+        let kept = vec![grid, grid + 900_000, grid + 1_800_000];
+        {
+            let c = Cache::open(dir.path()).unwrap();
+            let all = [
+                bar(grid, true, 0.0),
+                bar(grid + 383_000, true, 0.0),
+                bar(grid + 900_000, false, 0.0),
+                bar(grid + 1_163_000, true, 0.0),
+                bar(grid + 1_800_000, true, 4.0),
+            ];
+            c.save("NASDAQ:AMZN#ext", m15, &all).unwrap();
+            c.save("NASDAQ:AMZN", m15, &[bar(grid + 383_000, true, 0.0)]).unwrap();
+            c.conn
+                .execute("DELETE FROM meta WHERE key = 'ext_now_points'", [])
+                .unwrap();
+        }
+        let c = Cache::open(dir.path()).unwrap();
+        let times = |s: &str| c.last(s, m15, 10).unwrap().iter().map(|b| b.time).collect::<Vec<_>>();
+        assert_eq!(times("NASDAQ:AMZN#ext"), kept);
+        assert_eq!(
+            times("NASDAQ:AMZN"),
+            vec![grid + 383_000],
+            "not an extended-hours series"
+        );
     }
 
     #[test]

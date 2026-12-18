@@ -27,7 +27,13 @@ a pair with fewer.
   `alpaca.rs` (US stocks, IEX/SIP trades → bars), `oanda.rs` (forex, HTTP pricing
   stream, UTC day alignment), `upstox.rs` (NSE/BSE, v3 candles, instrument list
   download for keys, quotes polled 1/s), `ibkr.rs` (Client Portal gateway, snapshots
-  polled 1/s). The keyed providers have recorded-reply tests. Alpaca's IEX history
+  polled 1/s). Live volume on both is the change in the day's total
+  between polls: a poll without a total counts nothing (it used to read
+  as 0, and the next poll's change was the whole day). IBKR's history
+  volumes come divided by the reply's `volumeFactor` (40 for AAPL,
+  confirmed against TWS in issue #15) and are multiplied back; its live
+  total is field 7762 (87 is rounded for show, "1.2M", and its changes
+  made 100x bars). Whether 7762 needs the same factor is unconfirmed. The keyed providers have recorded-reply tests. Alpaca's IEX history
   endpoint was also checked live: send exactly one `limit` per request
   (a duplicate returns HTTP 400), including on later pages.
   Alpaca without EXT drops pre- and after-hours bars from each page, so
@@ -678,7 +684,14 @@ asked again at once.
   bar). Yahoo's weekly and monthly bars do the same with today's whole
   day (a bar of its own, the week ending yesterday), so weeks and months
   are built from daily bars for every Yahoo symbol. Before Nov 2026 it was kept as a bar; the cache drops those once
-  (meta `yahoo_now_points`).
+  (meta `yahoo_now_points`). **In pre-market and after hours (EXT) the
+  point isn't at `regularMarketTime`**: that stays the last regular
+  trade's (seen live, AMZN 18 Dec 2026), and Yahoo's extended-hours bars
+  have no volume at all. There the point is the flat bar off the grid,
+  and the grid restarts at each session's start (hourly bars run 9:00,
+  9:30, 10:30 … 15:30, 16:00 New York). Before Dec 2026 every poll left
+  one as a bar of its own in EXT series (issue #15); the cache drops
+  those once (meta `ext_now_points`).
 - **Yahoo's hourly bars are adjusted by the listed split ratio only**:
   Bajaj Finance's 16 Jun 2025 hourly bars jump ×5 (daily ones are fine).
   `Yahoo::chart` asks `events=split` and runs `split_adjust`, which takes

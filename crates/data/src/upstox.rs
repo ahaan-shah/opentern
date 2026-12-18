@@ -113,10 +113,11 @@ pub(crate) fn parse_candles(v: &serde_json::Value, daily: bool) -> Result<Vec<Ba
     Ok(bars)
 }
 
-/// A quotes reply → (last price, day volume).
-pub(crate) fn parse_quote(v: &serde_json::Value) -> Option<(f64, f64)> {
+/// A quotes reply → (last price, day volume, if it came).
+pub(crate) fn parse_quote(v: &serde_json::Value) -> Option<(f64, Option<f64>)> {
     let q = v["data"].as_object()?.values().next()?;
-    Some((num(&q["last_price"])?, num(&q["volume"]).unwrap_or(0.0)))
+    let volume = num(&q["volume"]).filter(|v| v.is_finite() && *v >= 0.0);
+    Some((num(&q["last_price"])?, volume))
 }
 
 fn encode(key: &str) -> String {
@@ -289,8 +290,13 @@ impl Provider for Upstox {
                 next = Instant::now() + Duration::from_secs(1);
                 let (price, volume) = parse_quote(&self.get(&url)?)
                     .ok_or_else(|| Error::Bad("Upstox: no quote for this symbol.".into()))?;
-                let dv = prev_volume.map(|p| (volume - p).max(0.0)).unwrap_or(0.0);
-                prev_volume = Some(volume);
+                // A reply without the volume isn't a day of none: the next
+                // one's change would be the whole day's.
+                let dv = match (prev_volume, volume) {
+                    (Some(p), Some(v)) => (v - p).max(0.0),
+                    _ => 0.0,
+                };
+                prev_volume = volume.or(prev_volume);
                 if !sink(Live::Bar(builder.trade(provider::now_ms(), price, dv))) {
                     return Ok(());
                 }
@@ -340,7 +346,9 @@ mod tests {
         assert_eq!(m.len(), 1);
         let q =
             serde_json::json!({"status":"success","data":{"NSE_EQ:RELIANCE":{"last_price":1255.5,"volume":123456}}});
-        assert_eq!(parse_quote(&q), Some((1255.5, 123456.0)));
+        assert_eq!(parse_quote(&q), Some((1255.5, Some(123456.0))));
+        let q = serde_json::json!({"status":"success","data":{"NSE_EQ:RELIANCE":{"last_price":1255.5}}});
+        assert_eq!(parse_quote(&q), Some((1255.5, None)));
         assert_eq!(encode("NSE_INDEX|Nifty 50"), "NSE_INDEX%7CNifty%2050");
     }
 }

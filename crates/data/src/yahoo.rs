@@ -223,17 +223,6 @@ fn set_close(b: &mut Bar, close: f64) {
     }
 }
 
-/// Yahoo ends intraday replies with a point at the latest price's own time
-/// (`regularMarketTime`, open = high = low = close, no volume), off the bar
-/// grid. Left alone it became a flat bar of its own: before the open, the
-/// previous day's closing print at 16:00 showed as an extra 15m bar, and in
-/// a session Yahoo's bars skip it hid the trading from `OwnBar` (it looked
-/// like Yahoo's own bar for the period). It moves the last bar when it falls
-/// inside it, or (outside the session) right at its end: the closing print,
-/// so the last bar ends at the official close like the quote and
-/// TradingView's. Anywhere else it's dropped: in session Yahoo's own bar for
-/// a new period comes with the next poll, and a session its bars skip is
-/// `OwnBar`'s.
 /// The closing print Yahoo's history keeps as a bar of its own on some
 /// days (seen on early closes: 27 Nov 2026, AAPL, a 5-minute bar with no
 /// volume at 13:00): it starts as the session ends, so it isn't the
@@ -290,6 +279,19 @@ fn trim_bad_prints(bars: &mut [Bar]) {
     }
 }
 
+/// Yahoo ends intraday replies with a point at the latest price's own time
+/// (`regularMarketTime`, open = high = low = close, no volume), off the bar
+/// grid. Left alone it became a flat bar of its own: before the open, the
+/// previous day's closing print at 16:00 showed as an extra 15m bar, and in
+/// a session Yahoo's bars skip it hid the trading from `OwnBar` (it looked
+/// like Yahoo's own bar for the period). It moves the last bar when it falls
+/// inside it, or (outside the session) right at its end: the closing print,
+/// so the last bar ends at the official close like the quote and
+/// TradingView's. Anywhere else it's dropped: in session Yahoo's own bar for
+/// a new period comes with the next poll, and a session its bars skip is
+/// `OwnBar`'s. In pre-market and after hours `regularMarketTime` is still
+/// the last regular trade's, so there the point is the one off the grid
+/// (issue #15: every poll left a flat bar of its own, and they were saved).
 fn fold_now_point(bars: &mut Vec<Bar>, meta: &serde_json::Value, step: i64, prepost: bool) {
     let n = bars.len();
     if n < 2 {
@@ -298,29 +300,45 @@ fn fold_now_point(bars: &mut Vec<Bar>, meta: &serde_json::Value, step: i64, prep
     let (p, prev) = (bars[n - 1], bars[n - 2]);
     let now = meta["regularMarketTime"].as_i64().and_then(provider::secs_ms);
     let flat = p.open == p.high && p.high == p.low && p.low == p.close && p.volume == 0.0;
-    if !flat || now != Some(p.time) {
-        return;
-    }
     let period = &meta["currentTradingPeriod"];
     let edge = |k: &str, e: &str| period[k][e].as_i64().and_then(provider::secs_ms);
+    // Where the bar holding `t` starts: on the last bar's grid, unless a
+    // session began since (hourly bars start again at 9:30 and 16:00).
+    let starts: Vec<i64> = ["pre", "regular", "post"]
+        .into_iter()
+        .filter_map(|k| edge(k, "start"))
+        .filter(|&e| e > prev.time)
+        .collect();
+    let bucket = |t: i64| {
+        let on = |from: i64| from + (t - from).div_euclid(step) * step;
+        starts
+            .iter()
+            .filter(|&&e| e <= t)
+            .map(|&e| on(e))
+            .fold(on(prev.time), i64::max)
+    };
+    // The point: at the quote's time, or (in pre-market and after hours,
+    // when that's still the last regular trade's) off the bars' grid.
+    let point = now == Some(p.time) || p.time % 60_000 != 0 || bucket(p.time) != p.time;
+    if !flat || !point || p.time <= prev.time {
+        return;
+    }
     let (from, to) = if prepost {
         (edge("pre", "start"), edge("post", "end"))
     } else {
         (edge("regular", "start"), edge("regular", "end"))
     };
     let in_session = matches!((from, to), (Some(a), Some(b)) if a <= p.time && p.time < b);
-    let end = prev.time + step;
-    let joins = p.time > prev.time && (p.time < end || (!in_session && p.time == end));
+    let at = bucket(p.time);
     bars.pop();
     // In session, past the last bar: Yahoo leaves the forming bar empty
     // (1m: all minute long) and sends the live price only as this point.
     // It starts that bar, on the session's grid, until Yahoo's own comes.
     // Only within the same session; a session Yahoo's bars skip is left
     // to `OwnBar`.
-    if in_session && p.time >= end && from.is_some_and(|f| prev.time >= f) {
-        let time = prev.time + (p.time - prev.time) / step * step;
+    if in_session && at > prev.time && from.is_some_and(|f| prev.time >= f) {
         bars.push(Bar {
-            time,
+            time: at,
             open: p.close,
             high: p.close,
             low: p.close,
@@ -330,7 +348,7 @@ fn fold_now_point(bars: &mut Vec<Bar>, meta: &serde_json::Value, step: i64, prep
         });
         return;
     }
-    if joins {
+    if at == prev.time || (!in_session && p.time == prev.time + step) {
         let last = bars.last_mut().expect("two bars");
         last.close = p.close;
         last.high = last.high.max(p.close);
@@ -1217,6 +1235,57 @@ mod tests {
         assert_eq!(b.len(), 3);
     }
 
+    /// Issue #15: in pre-market (EXT on) `regularMarketTime` is yesterday's
+    /// close, so the point was kept as a bar of its own at every poll.
+    /// AMZN, 18 Dec 2026 (seconds), as Yahoo sent it.
+    #[test]
+    fn the_now_point_in_extended_hours_isnt_a_bar_of_its_own() {
+        let bar = |t: i64, c: f64| Bar {
+            time: t * 1000,
+            open: c,
+            high: c,
+            low: c,
+            close: c,
+            quote_volume: None,
+            volume: 0.0,
+        };
+        let meta = serde_json::json!({ "regularMarketTime": 1797541201i64, "currentTradingPeriod": {
+            "pre": { "start": 1797584400i64, "end": 1797604200i64 },
+            "regular": { "start": 1797604200i64, "end": 1797627600i64 },
+            "post": { "start": 1797627600i64, "end": 1797642000i64 } } });
+        let m15 = 900_000;
+        // Pre-market bars have no volume on Yahoo; past the last: a new bar
+        // on the grid.
+        let mut b = vec![bar(1797592500, 260.0), bar(1797593400, 259.96)];
+        b.push(bar(1797594383, 259.93));
+        fold_now_point(&mut b, &meta, m15, true);
+        assert_eq!(
+            b.iter().map(|x| x.time / 1000).collect::<Vec<_>>(),
+            [1797592500, 1797593400, 1797594300]
+        );
+        // Inside the last bar: it moves that bar.
+        let mut b = vec![bar(1797592500, 260.0), bar(1797593400, 259.96)];
+        b.push(bar(1797593700, 259.5));
+        fold_now_point(&mut b, &meta, m15, true);
+        assert_eq!((b.len(), b[1].low, b[1].close), (2, 259.5, 259.5));
+        // A real bar that didn't move (on the grid) stays.
+        let mut b = vec![bar(1797592500, 260.0), bar(1797593400, 259.96), bar(1797594300, 259.96)];
+        fold_now_point(&mut b, &meta, m15, true);
+        assert_eq!(b.len(), 3);
+        // Hourly bars start again at the open (9:30): a point just after
+        // it starts the 9:30 bar, not the 9:00 pre-market one.
+        let h1 = 3_600_000;
+        let mut b = vec![bar(1797598800, 259.0), bar(1797602400, 259.5)];
+        b.push(bar(1797604813, 261.0));
+        fold_now_point(&mut b, &meta, h1, true);
+        assert_eq!((b.len(), b[2].time / 1000, b[1].close), (3, 1797604200, 259.5));
+        // After hours begin at 16:00: the 16:00 bar (after one at 15:30)
+        // is on the grid.
+        let mut b = vec![bar(1797622200, 259.0), bar(1797625800, 259.5), bar(1797627600, 259.5)];
+        fold_now_point(&mut b, &meta, h1, true);
+        assert_eq!(b.len(), 3);
+    }
+
     #[test]
     fn missing_splits_are_adjusted_and_adjusted_ones_left_alone() {
         let day = 86_400_000;
@@ -1636,3 +1705,4 @@ mod tests {
         );
     }
 }
+

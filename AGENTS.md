@@ -249,12 +249,13 @@ picker / "Combined" book, market Buy/Sell buttons, a Trades list.
   still open in the oracle README in `crates/pine/tests/oracles/order_fills/`:
   TradingView's 3 passes to our 4 on the public repro bar (no trade changes).
   The contributor's live take-profit miss awaits their retest.
-- **Issue #15** (IBKR, reopened 17 Dec 2026, to be fixed soon): EXT works.
-  Historical volume is off by exactly the history reply's `volumeFactor` (40 for
-  AAPL), which `ibkr.rs` ignores. Live volume is 100x or more too high, in RTH and
-  EXT (maybe field 87's units). Yahoo's live pre-market candles also draw wrongly
-  with EXT on: extra candles in between, and they stay. Don't ask for raw gateway
-  data: it's licensed to them and can carry their account number.
+- **Issue #15** (IBKR; fixed 18 Dec 2026, awaiting their retest): EXT works.
+  History volume is multiplied by `volumeFactor`; live volume reads field 7762;
+  Yahoo's extended-hours "now" point no longer leaves a bar per poll
+  (`docs/notes/data.md`). Unconfirmed: whether 7762 needs `volumeFactor` too,
+  and the gap between IBKR's last history bar and the first live one in their
+  screenshot. Don't ask for raw gateway data: it's licensed to them and can
+  carry their account number.
 
 **Flaky tests:** the two from Dec 2026 are fixed (0.3.18): the demo
 provider's intervals disagreed with its quote (a paper order filled on the
