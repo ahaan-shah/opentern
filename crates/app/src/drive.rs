@@ -2459,6 +2459,123 @@ mod tests {
         assert_eq!(d.app.panics, 0);
     }
 
+    /// Bollinger Bars: the whole bar in blue, its body over it.
+    #[test]
+    fn bollinger_bars_are_built_in() {
+        let mut d = Driver::new("bollinger-bars");
+        d.wait(|a| a.chart.bars.len() > 100);
+        let b = crate::sources::BUNDLED
+            .iter()
+            .find(|b| b.name == "Bollinger Bars")
+            .unwrap();
+        d.app.add_script(b.file);
+        let id = format!("pine:{}", b.file);
+        d.wait(|a| a.chart.studies.iter().any(|s| s.meta().id == id));
+        d.wait(|a| {
+            let s = a.chart.studies.iter().find(|s| s.meta().id == id).unwrap();
+            s.inst.out.plots[0].len() == a.chart.bars.len() && s.inst.out.plots[0][50].is_finite()
+        });
+        let run = d.app.scripts.last().unwrap();
+        assert!(run.compile_error.is_none() && run.error.is_none(), "{:?}", run.error);
+        let s = d.app.chart.studies.iter().find(|s| s.meta().id == id).unwrap();
+        assert_eq!(s.meta().placement, opentern_series::study::Placement::Overlay);
+        let (p, bar) = (&s.inst.out.plots, d.app.chart.bars[50]);
+        let at = |k: usize| p[k][50];
+        assert_eq!([at(0), at(3)], [bar.high, bar.low], "the whole bar");
+        assert_eq!([at(4), at(7)], [bar.open, bar.close], "its body");
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// Pivot Points Standard reads the symbol's daily bars on an hourly
+    /// chart, as far back as its period needs, and again when that grows.
+    #[test]
+    fn pivots_read_daily_bars() {
+        use opentern_series::study::Value;
+        let mut d = Driver::new("pivots-daily");
+        let h1 = opentern_core::Timeframe::parse("60").unwrap();
+        d.app.set_interval(h1);
+        d.wait(|a| a.chart.tf == h1 && a.chart.bars.len() > 100);
+        let m = opentern_series::builtins::by_id("pivots_std").unwrap();
+        d.app.add_study(m);
+        let uid = d.app.chart.studies.last().unwrap().uid;
+        let key = format!("{}|1D", d.app.chart.symbol.id);
+        let lines = |a: &App| {
+            let s = a.chart.studies.iter().find(|s| s.uid == uid).unwrap();
+            s.inst.drawings.as_ref().map_or(Vec::new(), |d| d.lines.clone())
+        };
+        let set = |d: &mut Driver, tf: &str| {
+            let s = d.app.chart.studies.iter().find(|s| s.uid == uid).unwrap();
+            let mut ins = s.inst.inputs.clone();
+            ins.set("tf", Value::Text(tf.into()));
+            d.app.chart.set_inputs(uid, &ins);
+        };
+        set(&mut d, "Daily");
+        d.wait(|a| !lines(a).is_empty());
+        // The newest day's P is the day before's high, low and close.
+        let daily = d.app.feeds.read().unwrap()[&key].clone();
+        let all = lines(&d.app);
+        let p = &all[all.len() - 11];
+        let k = daily.partition_point(|b| b.time <= p.x1) - 1;
+        let b = daily[k - 1];
+        assert!((p.y1 - (b.high + b.low + b.close) / 3.0).abs() < 1e-9 * p.y1);
+        let had = daily.len();
+        set(&mut d, "Biyearly");
+        d.wait(|a| a.feeds.read().unwrap()[&key].len() > had && !lines(a).is_empty());
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// Up/Down Volume splits each bar's volume by the smaller bars inside
+    /// it: up above zero, down below, the notch at their sum.
+    #[test]
+    fn up_down_volume_is_built_in() {
+        let mut d = Driver::new("up-down-volume");
+        d.wait(|a| a.chart.bars.len() > 100);
+        // The same sums worked out apart, from the minutes themselves.
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("apart.pine"),
+            "//@version=6\nindicator(\"Apart\")\n\
+             ltf = timeframe.isintraday ? \"1\" : timeframe.isdaily ? \"5\" : \"60\"\n\
+             dir() =>\n    var int s = 1\n    s := close > open ? 1 : close < open ? -1 : close > close[1] ? 1 : close < close[1] ? -1 : s\n    s\n\
+             [s, v] = request.security_lower_tf(syminfo.tickerid, ltf, [dir(), volume])\n\
+             float u = 0\nfloat n = 0\n\
+             if s.size() > 0\n    for i = 0 to s.size() - 1\n        if s.get(i) > 0\n            u += v.get(i)\n        else\n            n -= v.get(i)\n\
+             plot(s.size() > 0 ? u : na)\nplot(s.size() > 0 ? n : na)\n",
+        )
+        .unwrap();
+        let b = crate::sources::BUNDLED
+            .iter()
+            .find(|b| b.name == "Up/Down Volume")
+            .unwrap();
+        d.app.add_script(b.file);
+        d.app.add_script("apart.pine");
+        let id = format!("pine:{}", b.file);
+        let plots = |a: &App, id: &str| {
+            let s = a.chart.studies.iter().find(|s| s.meta().id == id);
+            s.map(|s| s.inst.out.plots.clone()).unwrap_or_default()
+        };
+        let ready = |a: &App, id: &str| {
+            plots(a, id)
+                .first()
+                .is_some_and(|p| p.len() > 30 && p[p.len() - 30..].iter().all(|v| v.is_finite()))
+        };
+        d.wait(|a| ready(a, &id) && ready(a, "pine:apart.pine"));
+        let run = d.app.scripts.iter().find(|r| r.file == b.file).unwrap();
+        assert!(run.compile_error.is_none() && run.error.is_none(), "{:?}", run.error);
+        let (ours, apart) = (plots(&d.app, &id), plots(&d.app, "pine:apart.pine"));
+        let n = ours[0].len();
+        // Not the live bar: its minutes may have moved on between the two.
+        for i in n - 30..n - 1 {
+            let (up, down, delta) = (ours[0][i], ours[1][i], ours[2][i]);
+            assert!(up >= 0.0 && down <= 0.0 && up - down > 0.0, "bar {i}");
+            assert!((up + down - delta).abs() <= 1e-9 * (up - down), "bar {i}");
+            let near = |a: f64, b: f64| (a - b).abs() <= 1e-9 * (up - down);
+            assert!(near(up, apart[0][i]) && near(down, apart[1][i]), "bar {i}");
+        }
+        assert_eq!(d.app.panics, 0);
+    }
+
     /// The bundled Open Interest reads the chart's perpetual's `…_OI`
     /// ticker (a spot pair's: the same exchange's perpetual) and draws it as
     /// candles, the same values a script reading the ticker gets.

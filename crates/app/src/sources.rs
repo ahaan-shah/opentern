@@ -22,6 +22,12 @@ pub const BUNDLED: &[Bundled] = &[
         category: opentern_series::study::Category::Oscillators,
         source: include_str!("../assets/scripts/correlation_coefficient.pine"),
     },
+    Bundled {
+        file: "@opentern/bollinger_bars.pine",
+        name: "Bollinger Bars",
+        category: opentern_series::study::Category::Bands,
+        source: include_str!("../assets/scripts/bollinger_bars.pine"),
+    },
     // The chart's perpetual's `…_OI` ticker (`opentern_data::oi`).
     Bundled {
         file: "@opentern/open_interest.pine",
@@ -29,12 +35,18 @@ pub const BUNDLED: &[Bundled] = &[
         category: opentern_series::study::Category::Volume,
         source: include_str!("../assets/scripts/open_interest.pine"),
     },
-    // Both use TradingView's own libraries (`opentern_pine::libs`).
+    // These use TradingView's own libraries (`opentern_pine::libs`).
     Bundled {
         file: "@opentern/cumulative_volume_delta.pine",
         name: "Cumulative Volume Delta",
         category: opentern_series::study::Category::Volume,
         source: include_str!("../assets/scripts/cumulative_volume_delta.pine"),
+    },
+    Bundled {
+        file: "@opentern/up_down_volume.pine",
+        name: "Up/Down Volume",
+        category: opentern_series::study::Category::Volume,
+        source: include_str!("../assets/scripts/up_down_volume.pine"),
     },
     Bundled {
         file: "@opentern/technical_ratings.pine",

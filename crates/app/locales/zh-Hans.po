@@ -997,6 +997,9 @@ msgstr "Bitfinex 和 Gemini"
 msgid "Bitfinex has no {0} bars"
 msgstr "Bitfinex 没有 {0} K 线"
 
+msgid "Biyearly"
+msgstr "每2年"
+
 msgid "Black Consciousness Day"
 msgstr "黑人觉醒日"
 
@@ -1038,6 +1041,9 @@ msgstr "布林带"
 
 msgid "Bollinger Bands %B"
 msgstr "布林带 %B"
+
+msgid "Bollinger Bars"
+msgstr "布林线柱"
 
 msgid "Book"
 msgstr "盘口"
@@ -2114,6 +2120,9 @@ msgstr "12月"
 
 msgid "December"
 msgstr "十二月"
+
+msgid "Decennially"
+msgstr "每10年"
 
 msgid "Decline"
 msgstr "拒绝"
@@ -5725,6 +5734,9 @@ msgstr "更快捷的图表控件"
 msgid "Quieter when markets are shut"
 msgstr "休市时更安静"
 
+msgid "Quinquennially"
+msgstr "每5年"
+
 msgid "RBI rate decision"
 msgstr "印度央行利率决议"
 
@@ -7776,6 +7788,9 @@ msgstr "已触发"
 msgid "Triple EMA"
 msgstr "三重 EMA"
 
+msgid "Triyearly"
+msgstr "每3年"
+
 msgid "True Range"
 msgstr "真实波幅"
 
@@ -7917,6 +7932,9 @@ msgstr "上涨成交量"
 msgid "Up/Down"
 msgstr "上/下"
 
+msgid "Up/Down Volume"
+msgstr "上涨/下跌成交量"
+
 msgid "Up/down colours"
 msgstr "涨跌配色"
 
@@ -8020,6 +8038,9 @@ msgstr "改用一次性验证码"
 
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "请使用类似 socks5://127.0.0.1:7890 或 http://127.0.0.1:7890 的地址"
+
+msgid "Use daily-based values"
+msgstr "使用日线数值"
 
 msgid "Use the Strategy Lab"
 msgstr "使用策略实验室"

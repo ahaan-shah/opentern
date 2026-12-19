@@ -1809,6 +1809,7 @@ impl PineStudy {
                 // Every bar is closed history here.
                 loaded: bars.len() + 1,
                 links: &[],
+                daily: None,
                 real: None,
                 whole_history: false,
                 visible: None,

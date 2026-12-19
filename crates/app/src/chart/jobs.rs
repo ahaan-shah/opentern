@@ -11,7 +11,7 @@
 //! script that panics stops only itself.
 
 use opentern_core::{Bar, Timeframe};
-use opentern_series::study::{Factory, Inputs, Instance, Links, Meta};
+use opentern_series::study::{Daily, Factory, Inputs, Instance, Links, Meta};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, OnceLock, mpsc};
 
@@ -76,6 +76,8 @@ pub(crate) struct Work {
     pub links: Links,
     /// The bars as they traded, on a Heikin Ashi chart (`Instance::set_real`).
     pub real: Option<Arc<Vec<Bar>>>,
+    /// The symbol's daily bars, when it reads them (`Instance::set_daily`).
+    pub daily: Option<Daily>,
     pub bars: Arc<Vec<Bar>>,
     pub sessions: Arc<Vec<bool>>,
     pub tf: Timeframe,
@@ -121,6 +123,7 @@ impl Job {
                 };
                 inst.set_links(w.links);
                 inst.set_real(w.real);
+                inst.set_daily(w.daily);
                 inst.set_whole_history(w.whole_history);
                 inst.set_visible(w.visible);
                 let done = inst.recompute_until_with_last(&w.bars, &w.sessions, w.tf, w.last_forming, &cancel);

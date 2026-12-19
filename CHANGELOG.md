@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+- **Up/Down Volume** is in Indicators: each bar's volume split into up and down by the smaller bars inside it, with a notch at the difference, worked out with TradingView's own code.
+- **Bollinger Bars** are in Indicators: the open to close in green or red, the rest of each bar up to its high and low in blue, as on TradingView.
+- **Pivot Points Standard:** pivots of 2, 3, 5 and 10 years, and "Use daily-based values", on by default as on TradingView: the levels come from the symbol's daily bars on any interval, so a stock's pivots on a 5-minute chart match its daily ones.
+- **Reordering the Editor's tabs:** drag an open file's tab left or right.
+
 ### Fixed
 - **Strategies that reverse at full size actually reverse:** the short side of a long-and-short strategy at 100% of equity never opened (the exit commission left it a hair short of margin). It now opens at what the account can pay for, and orders are sized on equity after the open trade's commission.
 - **Margin calls work like a broker's:** they come once equity falls below the maintenance margin (half the margin in use, as in paper trading), sell just enough to cover the full margin, and fill where equity crossed that line rather than at the bar's high or low. Strategy settings → Margin calls → Strict brings back TradingView's rules.

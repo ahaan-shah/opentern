@@ -536,9 +536,10 @@ impl App {
     }
 }
 
-/// Where the tool at `from` would land if let go at `pointer`: its index in
-/// the list without it (the number of other tools before the pointer).
-fn drop_slot(rects: &[Rect], from: usize, pointer: Pos2, vertical: bool) -> usize {
+/// Where the item at `from` (a tool, or an Editor tab) would land if let go
+/// at `pointer`: its index in the list without it (the number of others
+/// before the pointer).
+pub(crate) fn drop_slot(rects: &[Rect], from: usize, pointer: Pos2, vertical: bool) -> usize {
     rects
         .iter()
         .enumerate()

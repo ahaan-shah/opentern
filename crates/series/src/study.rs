@@ -774,6 +774,15 @@ fn trim_float(v: f64) -> String {
     s.trim_end_matches('0').trim_end_matches('.').to_string()
 }
 
+/// A symbol's daily bars (each at 00:00 UTC of its trading day), lent to a
+/// study on a chart of any interval.
+#[derive(Clone)]
+pub struct Daily {
+    pub bars: std::sync::Arc<Vec<Bar>>,
+    /// The trading day a chart's bar at this time belongs to, at 00:00 UTC.
+    pub day: std::sync::Arc<dyn Fn(i64) -> i64 + Send + Sync + std::panic::RefUnwindSafe>,
+}
+
 /// What a study sees on each bar.
 pub struct Ctx<'a> {
     pub bar: &'a Bar,
@@ -795,6 +804,10 @@ pub struct Ctx<'a> {
     /// The bar as it traded, when the chart shows it changed (Heikin
     /// Ashi): a strategy with `fill_orders_on_standard_ohlc` fills on it.
     pub real: Option<&'a Bar>,
+    /// The symbol's daily bars, for studies that ask ([`Study::wants_daily`]).
+    /// `None`: whoever runs the study has none to lend; no bars in it: they're
+    /// on their way.
+    pub daily: Option<&'a Daily>,
     /// The bars start where the symbol's history does (the source has
     /// nothing older). If not, a longer interval built from them has a
     /// first period that may lack its start: a script leaves it out.
@@ -904,6 +917,12 @@ pub trait Study: StudyClone + Send {
     #[doc(hidden)]
     fn carry_bar(&mut self, last: &dyn std::any::Any, _bar: &Bar) {
         self.carry(last);
+    }
+
+    /// How many days before the chart's first bar it needs the symbol's
+    /// daily bars from ([`Ctx::daily`]); `None` when it doesn't read them.
+    fn wants_daily(&self) -> Option<usize> {
+        None
     }
 
     /// The price (and colour, when an input sets it) of each of the
@@ -1069,6 +1088,8 @@ pub struct Instance {
     links: Links,
     /// See [`Instance::set_real`].
     real: Option<std::sync::Arc<Vec<Bar>>>,
+    /// See [`Ctx::daily`].
+    daily: Option<Daily>,
     /// See [`Ctx::whole_history`].
     whole_history: bool,
     /// See [`Ctx::visible`].
@@ -1131,6 +1152,7 @@ impl Instance {
             inputs,
             links: Vec::new(),
             real: None,
+            daily: None,
             whole_history: false,
             visible: None,
             meanwhile: None,
@@ -1169,6 +1191,16 @@ impl Instance {
     /// run (set, run, set `None`): the chart updates them on every tick.
     pub fn set_real(&mut self, real: Option<std::sync::Arc<Vec<Bar>>>) {
         self.real = real;
+    }
+
+    /// Lends the symbol's daily bars ([`Ctx::daily`]); set before a run.
+    pub fn set_daily(&mut self, daily: Option<Daily>) {
+        self.daily = daily;
+    }
+
+    /// See [`Study::wants_daily`].
+    pub fn wants_daily(&self) -> Option<usize> {
+        self.committed.wants_daily()
     }
 
     pub fn set_links(&mut self, links: Links) {
@@ -1390,6 +1422,7 @@ impl Instance {
                 loaded: self.loaded,
                 links: &self.links,
                 real: real_at(&self.real, i, n),
+                daily: self.daily.as_ref(),
                 whole_history: self.whole_history,
                 visible: self.visible,
             };
@@ -1418,6 +1451,7 @@ impl Instance {
             loaded: self.loaded,
             links: &self.links,
             real: real_at(&self.real, n - 1, n),
+            daily: self.daily.as_ref(),
             whole_history: self.whole_history,
             visible: self.visible,
         };

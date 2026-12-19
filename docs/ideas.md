@@ -102,6 +102,14 @@ grades each run by rules the user writes. The full build guide is
 `docs/robustness-mode.md` (git-ignored, on the maintainer's machine only):
 read it before starting. Don't build it without the maintainer's go.
 
+## Market breadth indicators (Dec 2026)
+Advance/Decline Line, Advance/Decline Ratio and Cumulative Volume Index: how many
+stocks in the whole market rose or fell, and the volume behind them.
+- TradingView's read its own `USI:` breadth symbols; we have no source for those counts.
+- Counting the S&P 500 or NIFTY 500 ourselves is possible (the market overview has both
+  lists), but the history needs daily bars for every stock, and the result wouldn't match
+  TradingView's, which count a whole exchange.
+
 ## Feature ideas (Dec 2026)
 Raised after the performance rework. The bar magnifier is above, and live
 trading is on the roadmap. Built since (Dec 2026, notes in `docs/notes/`):

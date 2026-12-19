@@ -386,6 +386,9 @@ pub struct Chart {
     /// lent to each study run (`Instance::set_real`): a strategy with
     /// `fill_orders_on_standard_ohlc` fills on them. None on other charts.
     real: Option<std::sync::Arc<Vec<Bar>>>,
+    /// The symbol's daily bars (with its id), for the studies that read them
+    /// on any interval (`App::lend_daily`).
+    pub(crate) daily: Option<(String, opentern_series::study::Daily)>,
     in_view: InView,
     /// The box size (Renko, Kagi, Point & figure) the bars were built with.
     pub brick: f64,
@@ -654,6 +657,7 @@ impl Chart {
             ext: false,
             raw: Vec::new(),
             real: None,
+            daily: None,
             in_view: InView::default(),
             brick: 0.0,
             built_for: String::new(),
@@ -1207,6 +1211,7 @@ impl Chart {
                     factory: inst.factory(),
                     links: self.links_for(i),
                     real: self.real.clone(),
+                    daily: self.daily_for(i),
                     bars: self
                         .shared
                         .as_ref()
@@ -1235,10 +1240,12 @@ impl Chart {
             return;
         }
         let links = self.links_for(i);
+        let daily = self.daily_for(i);
         let (bars, sess, tf) = (&self.bars, &self.sessions, self.tf);
         let s = &mut self.studies[i];
         s.inst.set_links(links);
         s.inst.set_real(self.real.clone());
+        s.inst.set_daily(daily);
         s.inst.set_whole_history(self.complete);
         s.inst.set_visible(self.in_view.ran);
         if full {
@@ -1247,6 +1254,20 @@ impl Chart {
             s.inst.update_with_last(bars, sess, tf, last_forming);
         }
         s.inst.set_real(None);
+    }
+
+    /// The daily bars study `i` reads, if it does: none in them while this
+    /// symbol's are on their way.
+    fn daily_for(&self, i: usize) -> Option<opentern_series::study::Daily> {
+        self.studies[i].inst.wants_daily()?;
+        let have = self.daily.as_ref().filter(|(id, _)| *id == self.symbol.id);
+        Some(have.map_or_else(
+            || opentern_series::study::Daily {
+                bars: Default::default(),
+                day: std::sync::Arc::new(|t| t),
+            },
+            |(_, d)| d.clone(),
+        ))
     }
 
     /// The studies `uid` reads (its linked inputs' studies).

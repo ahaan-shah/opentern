@@ -997,6 +997,9 @@ msgstr "Bitfinex और Gemini"
 msgid "Bitfinex has no {0} bars"
 msgstr "Bitfinex के पास {0} बार नहीं हैं"
 
+msgid "Biyearly"
+msgstr "हर 2 वर्ष"
+
 msgid "Black Consciousness Day"
 msgstr "अश्वेत चेतना दिवस"
 
@@ -1038,6 +1041,9 @@ msgstr "बोलिंजर बैंड"
 
 msgid "Bollinger Bands %B"
 msgstr "बोलिंजर बैंड %B"
+
+msgid "Bollinger Bars"
+msgstr "बोलिंजर बार"
 
 msgid "Book"
 msgstr "बुक"
@@ -2114,6 +2120,9 @@ msgstr "दिस"
 
 msgid "December"
 msgstr "दिसंबर"
+
+msgid "Decennially"
+msgstr "हर 10 वर्ष"
 
 msgid "Decline"
 msgstr "अस्वीकार करें"
@@ -5725,6 +5734,9 @@ msgstr "चार्ट के तेज़ कंट्रोल"
 msgid "Quieter when markets are shut"
 msgstr "बाज़ार बंद होने पर शांत"
 
+msgid "Quinquennially"
+msgstr "हर 5 वर्ष"
+
 msgid "RBI rate decision"
 msgstr "RBI ब्याज दर फ़ैसला"
 
@@ -7776,6 +7788,9 @@ msgstr "चल चुका"
 msgid "Triple EMA"
 msgstr "ट्रिपल EMA"
 
+msgid "Triyearly"
+msgstr "हर 3 वर्ष"
+
 msgid "True Range"
 msgstr "ट्रू रेंज"
 
@@ -7917,6 +7932,9 @@ msgstr "बढ़त वॉल्यूम"
 msgid "Up/Down"
 msgstr "ऊपर/नीचे"
 
+msgid "Up/Down Volume"
+msgstr "बढ़त/गिरावट वॉल्यूम"
+
 msgid "Up/down colours"
 msgstr "बढ़त/गिरावट के रंग"
 
@@ -8020,6 +8038,9 @@ msgstr "इसके बजाय OTP इस्तेमाल करें"
 
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "socks5://127.0.0.1:7890 या http://127.0.0.1:7890 जैसा पता लिखें"
+
+msgid "Use daily-based values"
+msgstr "दैनिक मानों का उपयोग करें"
 
 msgid "Use the Strategy Lab"
 msgstr "स्ट्रैटेजी लैब इस्तेमाल करें"

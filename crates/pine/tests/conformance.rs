@@ -367,6 +367,7 @@ fn timing_step_overhead() {
                     loaded: b.len() + 1,
                     links: &[],
                     real: None,
+                    daily: None,
                     whole_history: false,
                     visible: None,
                 };

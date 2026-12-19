@@ -212,6 +212,20 @@ impl Default for Editor {
 }
 
 impl Editor {
+    /// Moves an open file's tab: `to` is its place among the others. The
+    /// open file stays open.
+    fn move_doc(&mut self, from: usize, to: usize) {
+        if from >= self.docs.len() || from == to {
+            return;
+        }
+        let open = self.docs.get(self.active).map(|d| d.key.clone());
+        let d = self.docs.remove(from);
+        self.docs.insert(to.min(self.docs.len()), d);
+        if let Some(i) = self.docs.iter().position(|d| Some(&d.key) == open.as_ref()) {
+            self.active = i;
+        }
+    }
+
     pub fn doc(&self) -> Option<&Doc> {
         self.docs.get(self.active)
     }
@@ -2096,38 +2110,17 @@ impl App {
             && (files.contains(f) || dirs.contains(f))
             && let Some(at) = ui.ctx().pointer_hover_pos()
         {
-            let p = ui
-                .ctx()
-                .layer_painter(egui::LayerId::new(egui::Order::Tooltip, Id::new("explorer-drag")));
-            let font = theme::regular(13.0);
             // Several: the first one's name and how many more.
             let name = match l.0.len() {
                 1 => base_name(f).to_string(),
                 n => format!("{} +{}", base_name(f), n - 1),
             };
-            let g = p.layout_no_wrap(name, font, c.text);
             let (icon, col) = if dirs.contains(f) {
                 (ph::FOLDER_SIMPLE, Color32::from_rgb(0xE0, 0xA8, 0x4E))
             } else {
                 file_icon(Lang::of_file(f).unwrap_or(Lang::Pine))
             };
-            let r = Rect::from_min_size(at + vec2(14.0, 6.0), vec2(g.size().x + 40.0, ROW));
-            p.rect(
-                r.expand(1.0),
-                CornerRadius::same(7),
-                t.popup(),
-                Stroke::new(1.0, t.border),
-                egui::StrokeKind::Inside,
-            );
-            p.text(
-                pos2(r.left() + 16.0, r.center().y),
-                Align2::CENTER_CENTER,
-                icon,
-                theme::regular(14.0),
-                col,
-            );
-            p.galley(pos2(r.left() + 30.0, r.center().y - g.size().y / 2.0), g, c.text);
-            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+            drag_chip(ui, t, at, icon, col, name);
         }
 
         // Outline: what's defined in the open file; a click goes there.
@@ -2595,6 +2588,10 @@ impl App {
         let fixed = 12.0 + 16.0 + 7.0 + 10.0 + 20.0 + 6.0;
         let mut pick = None;
         let mut close = None;
+        // A tab being dragged, and where it was let go: (from, to).
+        let mut lifted: Option<usize> = None;
+        let mut dropped = false;
+        let mut reorder = None;
         let active = self.editor.active;
         let seen_id = Id::new("doc-tabs-seen");
         let now = (
@@ -2631,18 +2628,30 @@ impl App {
             .show(&mut bar, |ui| {
                 let (row, _) = ui.allocate_exact_size(vec2(total, rect.height()), Sense::hover());
                 let mut x = row.left();
+                let mut rects = Vec::with_capacity(n);
                 for (i, (d, (name, w))) in self.editor.docs.iter().zip(tabs).enumerate() {
                     let r = Rect::from_min_size(pos2(x, row.top()), vec2(w, row.height()));
                     x += w;
+                    rects.push(r);
                     if reveal && i == active {
                         // With a bit of its neighbours, so it's clear there are more.
                         ui.scroll_to_rect(r.expand2(vec2(28.0, 0.0)), None);
                     }
-                    let resp = ui.interact(r, Id::new(("doc-tab", &d.key)), Sense::click());
+                    let resp = ui.interact(r, Id::new(("doc-tab", &d.key)), Sense::click_and_drag());
+                    if resp.dragged() || resp.drag_stopped() {
+                        lifted = Some(i);
+                        dropped = resp.drag_stopped();
+                        // Held at either end of the row, it scrolls.
+                        let view = rect.shrink2(vec2(24.0, 0.0)).expand2(vec2(0.0, 10_000.0));
+                        crate::widgets::drag_autoscroll(ui, resp.id, view);
+                    }
                     let on = i == self.editor.active;
                     let inside = ui.rect_contains_pointer(r);
                     let hover = motion::hover_if(&resp, inside);
-                    let p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
+                    let mut p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
+                    if resp.dragged() {
+                        p.multiply_opacity(0.4);
+                    }
                     if on {
                         p.rect_filled(r, CornerRadius::ZERO, c.bg);
                         p.hline(r.x_range(), r.bottom() - 1.0, Stroke::new(2.0, t.accent));
@@ -2692,9 +2701,32 @@ impl App {
                         pick = Some(i);
                     }
                 }
+                // A tab on the move: a line marks where it would land, and
+                // its name follows the pointer.
+                if let Some(from) = lifted
+                    && let Some(at) = ui.ctx().pointer_latest_pos()
+                {
+                    let to = crate::favbar::drop_slot(&rects, from, at, false);
+                    if dropped {
+                        reorder = Some((from, to));
+                    } else {
+                        if to != from {
+                            let x = if to < from { rects[to].left() } else { rects[to].right() };
+                            let x = x.clamp(rect.left() + 1.0, rect.right() - 1.0);
+                            ui.painter()
+                                .vline(x, row.y_range().shrink(3.0), Stroke::new(2.0, t.accent));
+                        }
+                        let d = &self.editor.docs[from];
+                        let (icon, col) = file_icon(d.lang);
+                        drag_chip(ui, t, at, icon, col, d.title.clone());
+                    }
+                }
             });
         if let Some(i) = pick {
             self.editor.active = i;
+        }
+        if let Some((from, to)) = reorder {
+            self.editor.move_doc(from, to);
         }
         if let Some(i) = close {
             self.close_or_ask(i);
@@ -4109,6 +4141,33 @@ fn row_drop(
     }
 }
 
+/// What's being dragged (explorer rows, a tab), as a small chip by the
+/// pointer at `at`.
+fn drag_chip(ui: &Ui, t: &Theme, at: egui::Pos2, icon: &str, col: Color32, name: String) {
+    let c = code_colors(t);
+    let p = ui
+        .ctx()
+        .layer_painter(egui::LayerId::new(egui::Order::Tooltip, Id::new("explorer-drag")));
+    let g = p.layout_no_wrap(name, theme::regular(13.0), c.text);
+    let r = Rect::from_min_size(at + vec2(14.0, 6.0), vec2(g.size().x + 40.0, ROW));
+    p.rect(
+        r.expand(1.0),
+        CornerRadius::same(7),
+        t.popup(),
+        Stroke::new(1.0, t.border),
+        egui::StrokeKind::Inside,
+    );
+    p.text(
+        pos2(r.left() + 16.0, r.center().y),
+        Align2::CENTER_CENTER,
+        icon,
+        theme::regular(14.0),
+        col,
+    );
+    p.galley(pos2(r.left() + 30.0, r.center().y - g.size().y / 2.0), g, c.text);
+    ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+}
+
 /// Where dragged rows would land: a folder lit up, or an accent line in
 /// the gap before or after a row, from its icon to the right edge.
 fn drop_hint(ui: &Ui, t: &Theme, place: &Place, r: Rect, depth: usize) {
@@ -4445,6 +4504,53 @@ mod tests {
             first.top() < last.bottom() && first.bottom() > last.top(),
             "{first:?} {last:?}"
         );
+    }
+
+    /// Dragging a tab moves it along the row; the open file stays open.
+    #[test]
+    fn dragging_a_tab_reorders_it() {
+        let mut d = crate::drive::Driver::new("tab-reorder");
+        let root = d.app.scripts_dir();
+        std::fs::create_dir_all(&root).unwrap();
+        for f in ["one.pine", "two.pine", "three.pine"] {
+            std::fs::write(root.join(f), PINE_TEMPLATE).unwrap();
+            d.app.open_in_editor(f);
+        }
+        d.app.layout.tab = Some(crate::shell::Tab::Editor);
+        d.app.layout.panel_h = 420.0;
+        for _ in 0..60 {
+            d.frame(vec![]);
+        }
+        let tab = |d: &mut crate::drive::Driver, f: &str| {
+            let r = d.text_rects(f);
+            r.into_iter().min_by(|a, b| a.top().total_cmp(&b.top())).expect("a tab")
+        };
+        let keys =
+            |d: &crate::drive::Driver| -> Vec<String> { d.app.editor.docs.iter().map(|d| d.key.clone()).collect() };
+        // The first, past the middle of the last.
+        let (one, three) = (
+            tab(&mut d, "one.pine").center(),
+            tab(&mut d, "three.pine").right_center(),
+        );
+        d.drag(one, three + vec2(6.0, 0.0));
+        assert_eq!(keys(&d), ["two.pine", "three.pine", "one.pine"]);
+        assert_eq!(d.app.editor.docs[d.app.editor.active].key, "three.pine", "still open");
+        // The open one, to the front.
+        let (three, two) = (
+            tab(&mut d, "three.pine").center(),
+            tab(&mut d, "two.pine").left_center(),
+        );
+        d.drag(three, two);
+        assert_eq!(keys(&d), ["three.pine", "two.pine", "one.pine"]);
+        assert_eq!(d.app.editor.active, 0);
+        // Let go where it was: nothing moves. A click still opens a file.
+        let two = tab(&mut d, "two.pine").center();
+        d.drag(two, two + vec2(8.0, 30.0));
+        assert_eq!(keys(&d), ["three.pine", "two.pine", "one.pine"]);
+        assert_eq!(d.app.editor.active, 0, "a drag isn't a click");
+        d.click(two);
+        assert_eq!(d.app.editor.active, 1);
+        assert_eq!(d.app.panics, 0);
     }
 
     #[test]

@@ -7,8 +7,10 @@
 //! only steps them over the newest bars (see `App::update_pine`).
 
 use crate::app::App;
-use opentern_core::{Bar, Symbol, Timeframe};
+use opentern_core::calendar::Market;
+use opentern_core::{Bar, Symbol, Timeframe, Unit, bartime};
 use opentern_pine::PineStudy;
+use opentern_series::study::Daily;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -16,6 +18,10 @@ use std::time::{Duration, Instant};
 /// Fetch sequence numbers for feeds start here (the screener and the
 /// Strategy Lab use lower ranges).
 pub const SEQ_BASE: u64 = 1 << 42;
+const DAILY: Timeframe = Timeframe {
+    count: 1,
+    unit: Unit::Day,
+};
 const REFRESH: Duration = Duration::from_secs(60);
 
 pub struct FeedReq {
@@ -27,6 +33,8 @@ pub struct FeedReq {
     first: Option<u64>,
     asked: Instant,
     pending: bool,
+    /// The most bars asked for so far.
+    count: usize,
 }
 
 #[derive(Default)]
@@ -186,6 +194,8 @@ impl App {
                 );
             }
         }
+        self.lend_daily();
+        let daily = self.daily_need();
         let now = Instant::now();
         let count_for = |tf| bars_needed(&self.chart.bars, self.chart.tf, tf);
         let left = (self.chart.view.right - self.visible_bars()).max(0.0) as usize;
@@ -215,9 +225,43 @@ impl App {
                     first,
                     asked: now,
                     pending: true,
+                    count,
                 },
             );
             sends.push((seq, sym, tf, count));
+        }
+        // The symbol's daily bars, for the built-ins that read them, as far
+        // back as they need (more than a script asked for, perhaps).
+        if let Some((key, count)) = daily {
+            read.insert(key.clone());
+            let st = &mut self.feeds_state;
+            match st.reqs.get_mut(&key) {
+                Some(r) if r.pending || r.count >= count => {}
+                Some(r) => {
+                    r.asked = now;
+                    r.pending = true;
+                    r.count = count;
+                    sends.push((r.seq, r.symbol.clone(), r.tf, count));
+                }
+                None => {
+                    st.next_seq += 1;
+                    let seq = SEQ_BASE + st.next_seq;
+                    let symbol = self.chart.symbol.id.clone();
+                    sends.push((seq, symbol.clone(), DAILY, count));
+                    st.reqs.insert(
+                        key,
+                        FeedReq {
+                            symbol,
+                            tf: DAILY,
+                            seq,
+                            first: None,
+                            asked: now,
+                            pending: true,
+                            count,
+                        },
+                    );
+                }
+            }
         }
         // Refresh the minute-old feeds this chart's scripts read. Any other
         // is another chart's to refresh, or nobody's (issue #131).
@@ -231,6 +275,60 @@ impl App {
         for (seq, sym, tf, count) in sends {
             let symbol = self.feed_symbol(&sym);
             self.hub.send(opentern_data::Request::Fetch { seq, symbol, tf, count });
+        }
+    }
+
+    /// The feed with this chart's symbol's daily bars, and how many of them
+    /// its built-ins need, when any reads them (`Study::wants_daily`).
+    fn daily_need(&self) -> Option<(String, usize)> {
+        let before = self.chart.studies.iter().filter_map(|s| s.inst.wants_daily()).max()?;
+        let first = self.chart.bars.first()?.time;
+        let now = jiff::Timestamp::now().as_millisecond();
+        let days = ((now - first).max(0) / 86_400_000) as usize;
+        let key = opentern_pine::feed_key(&self.chart.symbol.id, DAILY);
+        Some((key, (days + before).clamp(300, 20_000)))
+    }
+
+    /// Hands the chart its symbol's daily bars once they're in, and runs
+    /// the studies that were waiting for them.
+    fn lend_daily(&mut self) {
+        let Some((key, _)) = self.daily_need() else { return };
+        let Some(bars) = self.feeds.read().unwrap_or_else(|e| e.into_inner()).get(&key).cloned() else {
+            return;
+        };
+        let symbol = &self.chart.symbol;
+        let had = self.chart.daily.as_ref().filter(|(id, _)| *id == symbol.id);
+        if had.is_some_and(|(_, d)| Arc::ptr_eq(&d.bars, &bars)) {
+            return;
+        }
+        let waiting = had.is_none();
+        let forex = Market::of(symbol) == Market::Forex;
+        let tz = self.chart.sym_tz.clone();
+        let day = move |t: i64| {
+            let d = if forex {
+                bartime::forex_day(t)
+            } else {
+                bartime::local_day(t, &tz)
+            };
+            d * 86_400_000
+        };
+        let id = symbol.id.clone();
+        self.chart.daily = Some((
+            id,
+            Daily {
+                bars,
+                day: Arc::new(day),
+            },
+        ));
+        if waiting {
+            let uids: Vec<u64> = self
+                .chart
+                .studies
+                .iter()
+                .filter(|s| s.inst.wants_daily().is_some())
+                .map(|s| s.uid)
+                .collect();
+            self.rerun_pine(&uids);
         }
     }
 
@@ -272,11 +370,13 @@ impl App {
             // The feed's history is new or was corrected: run those scripts
             // from the first bar (on a worker, so this is quick).
             CatchUp::Replay => self.each_chart(|a| {
+                a.lend_daily();
                 let uids = a.feed_readers(&key);
                 a.rerun_pine(&uids);
             }),
             // Only the newest bars are new: step the forming bar again.
             CatchUp::Step => self.each_chart(|a| {
+                a.lend_daily();
                 if !a.feed_readers(&key).is_empty() {
                     a.update_pine();
                 }
@@ -294,10 +394,14 @@ impl App {
                 .chain(p.read_feeds())
                 .any(|(sym, tf)| opentern_pine::feed_key(sym, *tf) == key)
         };
+        let daily = opentern_pine::feed_key(&self.chart.symbol.id, DAILY) == key;
         self.chart
             .studies
             .iter()
             .filter(|s| {
+                if daily && s.inst.wants_daily().is_some() {
+                    return true;
+                }
                 s.inst
                     .latest_state()
                     .and_then(|st| st.downcast_ref::<PineStudy>())
@@ -385,6 +489,7 @@ mod tests {
                 first: None,
                 asked: old,
                 pending: false,
+                count: 0,
             },
         );
         d.app.feeds_state.reqs.get_mut(&used).unwrap().asked = old;
@@ -544,6 +649,7 @@ mod tests {
                 first: None,
                 asked: now,
                 pending: true,
+                count: 0,
             },
         );
         let before = d.app.chart.changed;
@@ -594,6 +700,7 @@ mod tests {
                 first: None,
                 asked: now,
                 pending: true,
+                count: 0,
             },
         );
         let before = d.app.chart.changed;
@@ -637,6 +744,7 @@ mod tests {
                 first: None,
                 asked: now,
                 pending: true,
+                count: 0,
             },
         );
         let before = d.app.chart.changed;
@@ -664,6 +772,7 @@ mod tests {
                 first: None,
                 asked: now,
                 pending: true,
+                count: 0,
             },
         );
         d.app.feed_fetched(seq, result);

@@ -296,6 +296,11 @@ keep their original pane.
   community libraries.
 - Built-ins that draw (`series/src/builtins/drawn.rs`): Zig Zag, Auto Fib Retracement,
   Pivot Points Standard (six types), Linear Regression Channel. 92 built-ins in all.
+- **Daily bars for a Rust built-in** (Dec 2026, Pivot Points Standard): a study whose
+  `Study::wants_daily` says how many days it needs before the chart gets the symbol's
+  daily bars in `Ctx::daily`, on any interval. They come through the scripts' feeds
+  (`feeds.rs` `lend_daily`), are refreshed with them, and are empty until they're in.
+  `None` (tests, the watcher) means nobody lends any: the study falls back to the chart's bars.
 - App: a Pine script that fails its very first compile gets a placeholder legend row
   showing the error (it used to be invisible); fixing the file swaps in the real study.
   `OPENTERN_STILL=add:<id>` adds a built-in at launch (for screenshots).

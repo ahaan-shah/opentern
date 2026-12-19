@@ -997,6 +997,9 @@ msgstr ""
 msgid "Bitfinex has no {0} bars"
 msgstr ""
 
+msgid "Biyearly"
+msgstr ""
+
 msgid "Black Consciousness Day"
 msgstr ""
 
@@ -1037,6 +1040,9 @@ msgid "Bollinger Bands"
 msgstr ""
 
 msgid "Bollinger Bands %B"
+msgstr ""
+
+msgid "Bollinger Bars"
 msgstr ""
 
 msgid "Book"
@@ -2113,6 +2119,9 @@ msgid "Dec"
 msgstr ""
 
 msgid "December"
+msgstr ""
+
+msgid "Decennially"
 msgstr ""
 
 msgid "Decline"
@@ -5725,6 +5734,9 @@ msgstr ""
 msgid "Quieter when markets are shut"
 msgstr ""
 
+msgid "Quinquennially"
+msgstr ""
+
 msgid "RBI rate decision"
 msgstr ""
 
@@ -7776,6 +7788,9 @@ msgstr ""
 msgid "Triple EMA"
 msgstr ""
 
+msgid "Triyearly"
+msgstr ""
+
 msgid "True Range"
 msgstr ""
 
@@ -7917,6 +7932,9 @@ msgstr ""
 msgid "Up/Down"
 msgstr ""
 
+msgid "Up/Down Volume"
+msgstr ""
+
 msgid "Up/down colours"
 msgstr ""
 
@@ -8019,6 +8037,9 @@ msgid "Use an OTP instead"
 msgstr ""
 
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
+msgstr ""
+
+msgid "Use daily-based values"
 msgstr ""
 
 msgid "Use the Strategy Lab"

@@ -575,7 +575,31 @@ impl Study for AutoFib {
 type Levels = Vec<(&'static str, f64)>;
 
 const PIVOT_TYPES: &[&str] = &["Traditional", "Fibonacci", "Woodie", "Classic", "DM", "Camarilla"];
-const PIVOT_TFS: &[&str] = &["Auto", "Daily", "Weekly", "Monthly", "Quarterly", "Yearly"];
+const PIVOT_TFS: &[&str] = &[
+    "Auto",
+    "Daily",
+    "Weekly",
+    "Monthly",
+    "Quarterly",
+    "Yearly",
+    "Biyearly",
+    "Triyearly",
+    "Quinquennially",
+    "Decennially",
+];
+
+/// The years in a yearly or longer period. They start in years that divide
+/// by it (2020, 2030, …), as TradingView's do.
+fn period_years(unit: &str) -> Option<i16> {
+    Some(match unit {
+        "Yearly" => 1,
+        "Biyearly" => 2,
+        "Triyearly" => 3,
+        "Quinquennially" => 5,
+        "Decennially" => 10,
+        _ => return None,
+    })
+}
 
 /// The levels of one period from the previous period's prices.
 pub(crate) fn pivot_levels(kind: &str, o: f64, h: f64, l: f64, c: f64, cur_open: f64) -> Levels {
@@ -690,8 +714,13 @@ fn period(unit: &str, t: i64) -> (i64, i64) {
             let m = ((d.month() - 1) / 3) * 3 + 1;
             (jiff::civil::date(d.year(), m, 1), 3.months())
         }
-        "Yearly" => (jiff::civil::date(d.year(), 1, 1), 1.year()),
-        _ => (d, 1.day()),
+        _ => match period_years(unit) {
+            Some(n) => (
+                jiff::civil::date(d.year() - d.year().rem_euclid(n), 1, 1),
+                i64::from(n).years(),
+            ),
+            None => (d, 1.day()),
+        },
     };
     let ms = |x: jiff::civil::Date| {
         x.to_zoned(TimeZone::UTC)
@@ -710,11 +739,32 @@ struct Period {
     close: f64,
 }
 
+impl Period {
+    fn new(start: i64, b: &Bar) -> Period {
+        Period {
+            start,
+            open: b.open,
+            high: b.high,
+            low: b.low,
+            close: b.close,
+        }
+    }
+
+    fn add(&mut self, b: &Bar) {
+        self.high = self.high.max(b.high);
+        self.low = self.low.min(b.low);
+        self.close = b.close;
+    }
+}
+
 #[derive(Clone)]
 struct PivotsStd {
     kind: &'static str,
     unit: String,
     back: usize,
+    /// "Use daily-based values": the levels come from the symbol's daily
+    /// bars, whatever the chart's interval.
+    daily: bool,
     labels: bool,
     prices: bool,
     left: bool,
@@ -723,6 +773,36 @@ struct PivotsStd {
     cur: Option<Period>,
     /// Periods with their levels (from the period before).
     drawn: Vec<(i64, i64, Levels)>,
+    /// The period the chart's first bar is in, drawn only when no other is
+    /// (a chart that fits inside one period), as TradingView does.
+    first: Option<(i64, i64, Levels)>,
+}
+
+impl PivotsStd {
+    /// The levels of the period starting at `start`, from the daily bars of
+    /// the period before it. `open`: its open, if its first day isn't in.
+    fn daily_levels(&self, bars: &[Bar], start: i64, end: i64, open: f64) -> Option<Levels> {
+        let at = bars.partition_point(|b| b.time < start);
+        let (before, _) = period(&self.unit, bars.get(at.checked_sub(1)?)?.time);
+        let from = bars.partition_point(|b| b.time < before);
+        let mut p = Period::new(before, &bars[from]);
+        for b in &bars[from + 1..at] {
+            p.add(b);
+        }
+        let open = bars.get(at).filter(|b| b.time < end).map_or(open, |b| b.open);
+        Some(pivot_levels(self.kind, p.open, p.high, p.low, p.close, open))
+    }
+
+    /// A new period's levels; the last one's lines end where it starts.
+    fn push(&mut self, at: i64, end: i64, lv: Levels) {
+        if let Some(last) = self.drawn.last_mut() {
+            last.1 = at;
+        }
+        self.drawn.push((at, end, lv));
+        if self.drawn.len() > self.back {
+            self.drawn.remove(0);
+        }
+    }
 }
 
 impl Study for PivotsStd {
@@ -737,35 +817,54 @@ impl Study for PivotsStd {
             .into();
         }
         let b = c.bar;
+        if let Some(d) = c.daily.filter(|_| self.daily) {
+            let day = if c.tf.is_intraday() { (d.day)(b.time) } else { b.time };
+            let (start, end) = period(&self.unit, day);
+            if self.cur.as_ref().is_some_and(|p| p.start == start) {
+                return;
+            }
+            let first = self.cur.is_none();
+            self.cur = Some(Period::new(start, b));
+            if let Some(lv) = self.daily_levels(&d.bars, start, end, b.open) {
+                if first {
+                    self.first = Some((b.time, end, lv));
+                } else {
+                    self.push(b.time, end, lv);
+                }
+            }
+            return;
+        }
         let (start, end) = period(&self.unit, b.time);
         match &mut self.cur {
-            Some(p) if p.start == start => {
-                p.high = p.high.max(b.high);
-                p.low = p.low.min(b.low);
-                p.close = b.close;
-            }
+            Some(p) if p.start == start => p.add(b),
             prev => {
-                if let Some(p) = prev.take() {
+                let p = prev.replace(Period::new(start, b));
+                if let Some(p) = p {
                     let lv = pivot_levels(self.kind, p.open, p.high, p.low, p.close, b.open);
-                    self.drawn.push((start, end, lv));
-                    if self.drawn.len() > self.back {
-                        self.drawn.remove(0);
-                    }
+                    self.push(b.time, end, lv);
                 }
-                *prev = Some(Period {
-                    start,
-                    open: b.open,
-                    high: b.high,
-                    low: b.low,
-                    close: b.close,
-                });
             }
         }
     }
 
+    /// Two whole periods before the chart: the one its first bar is in may
+    /// have begun before it, and the levels come from the one before that.
+    fn wants_daily(&self) -> Option<usize> {
+        let days = match self.unit.as_str() {
+            "Daily" => 10,
+            "Weekly" => 8,
+            "Monthly" => 32,
+            "Quarterly" => 93,
+            // Auto, not yet settled: at most a year.
+            unit => 367 * period_years(unit).unwrap_or(1) as usize,
+        };
+        self.daily.then_some(2 * days)
+    }
+
     fn drawings(&self) -> Option<Drawings> {
         let mut d = Drawings::default();
-        for (start, end, lv) in &self.drawn {
+        let only = self.first.as_ref().filter(|_| self.drawn.is_empty());
+        for (start, end, lv) in self.drawn.iter().chain(only) {
             for (name, y) in lv {
                 let mut l = line(*start, *y, *end, *y, self.color, self.width, "none");
                 l.xloc = XLoc::BarTime;
@@ -1073,6 +1172,7 @@ pub(super) fn metas() -> Vec<Meta> {
                 choice("type", "Type", "Traditional", PIVOT_TYPES),
                 choice("tf", "Pivots timeframe", "Auto", PIVOT_TFS),
                 int("back", "Number of pivots back", 15, 1, 5000),
+                flag("daily", "Use daily-based values", true),
                 flag("labels", "Show labels", true),
                 flag("prices", "Show prices", true),
                 choice("labels_pos", "Labels position", "Left", &["Left", "Right"]),
@@ -1088,6 +1188,7 @@ pub(super) fn metas() -> Vec<Meta> {
                         .unwrap_or("Traditional"),
                     unit: i.text("tf").to_string(),
                     back: i.len("back"),
+                    daily: i.bool("daily"),
                     labels: i.bool("labels"),
                     prices: i.bool("prices"),
                     left: i.text("labels_pos") == "Left",
@@ -1095,6 +1196,7 @@ pub(super) fn metas() -> Vec<Meta> {
                     color: colour_of(i, "color", tv::AMBER),
                     cur: None,
                     drawn: Vec::new(),
+                    first: None,
                 })
             },
         ),
@@ -1253,6 +1355,70 @@ mod tests {
             .collect::<std::collections::BTreeSet<_>>()
             .len();
         assert_eq!(d.lines.len(), (days - 1) * 11);
+    }
+
+    /// Long periods start in years that divide by their length.
+    #[test]
+    fn pivot_periods_of_several_years() {
+        let ms = |y: i16| {
+            let d = jiff::civil::date(y, 1, 1).to_zoned(jiff::tz::TimeZone::UTC).unwrap();
+            d.timestamp().as_millisecond()
+        };
+        let t = ms(2026) + 200 * 86_400_000;
+        for (unit, from, to) in [
+            ("Yearly", 2026, 2027),
+            ("Biyearly", 2026, 2028),
+            ("Triyearly", 2025, 2028),
+            ("Quinquennially", 2025, 2030),
+            ("Decennially", 2020, 2030),
+        ] {
+            assert_eq!(period(unit, t), (ms(from), ms(to)), "{unit}");
+        }
+    }
+
+    /// Daily-based pivots take the day before's own prices, not the chart's
+    /// bars, and show nothing until the daily bars are in.
+    #[test]
+    fn pivots_from_daily_bars() {
+        const DAY: i64 = 86_400_000;
+        let hourly = bars(&(0..24 * 4).map(|i| 100.0 + (i % 24) as f64).collect::<Vec<_>>());
+        let first = hourly[0].time.div_euclid(DAY) * DAY;
+        let days: Vec<Bar> = (-3..5)
+            .map(|k| Bar {
+                time: first + k * DAY,
+                open: 500.0,
+                high: 520.0 + k as f64,
+                low: 480.0,
+                close: 510.0,
+                ..hourly[0]
+            })
+            .collect();
+        let m = by_id("pivots_std").unwrap();
+        let run = |days: Vec<Bar>, bars: &[Bar]| {
+            let mut ins = m.default_inputs();
+            ins.set("tf", Value::Text("Daily".into()));
+            let mut inst = Instance::new(m, &ins);
+            assert_eq!(inst.wants_daily(), Some(20));
+            inst.set_daily(Some(crate::study::Daily {
+                bars: std::sync::Arc::new(days),
+                day: std::sync::Arc::new(|t| t.div_euclid(DAY) * DAY),
+            }));
+            inst.update(bars, &[], Timeframe::new(1, Unit::Hour));
+            inst.drawings.map(|d| (*d).clone()).unwrap_or_default()
+        };
+        assert!(run(Vec::new(), &hourly).lines.is_empty());
+        let d = run(days.clone(), &hourly);
+        let starts: std::collections::BTreeSet<i64> = d.lines.iter().map(|l| l.x1).collect();
+        assert_eq!(d.lines.len(), starts.len() * 11);
+        for l in d.lines.iter().step_by(11) {
+            // P, from the day before.
+            let k = (l.x1 - first) / DAY - 1;
+            let p = (520.0 + k as f64 + 480.0 + 510.0) / 3.0;
+            assert!((l.y1 - p).abs() < 1e-9, "day {k}: {} {p}", l.y1);
+        }
+        // A chart inside one day still gets that day's.
+        let d = run(days, &hourly[..3]);
+        assert_eq!(d.lines.len(), 11);
     }
 
     #[test]

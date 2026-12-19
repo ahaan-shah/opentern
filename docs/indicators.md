@@ -150,15 +150,20 @@ in the editor.
   #144; the input stays off the legend) from `requestVolumeDelta` in TradingView's `ta/14`, restarting each anchor period
   (1D); the bars inside are 1 minute on intraday charts, 5 minutes on daily ones and an
   hour above (a second on seconds charts), or the interval picked. Checked against sums of the same intrabars worked out apart.
+- Bollinger Bars (`@opentern/bollinger_bars.pine`, Bands and channels): two
+  `plotcandle`s, the whole bar in blue and its body over it, the same values and
+  colours as TradingView's source (19 Dec 2026).
+- Up/Down Volume (`@opentern/up_down_volume.pine`, Volume): columns of up volume above
+  zero and down volume below, a notch at their sum, from `requestUpAndDownVolume` in
+  TradingView's `ta/14`. Intervals inside as Cumulative Volume Delta's, which is
+  TradingView's documented rule. Checked against the same sums worked out apart
+  (`up_down_volume_is_built_in`). Colours as in TradingView's source (19 Dec 2026).
 - Technical Ratings (`@opentern/technical_ratings.pine`, Oscillators): TradingView's
   `TechnicalRating/3`, coloured strong past ±0.5 and neutral within ±0.1.
 
 Still to port:
 - Need data Opentern doesn't fetch yet: Advance/Decline Line and Ratio (market
-  breadth), Cumulative Volume Index (breadth),
-  Up/Down Volume (intrabar volume).
-- Not yet, to get exactly right: Bollinger Bars (how it colours and draws its bars);
-  it waits for the script source or an export.
+  breadth), Cumulative Volume Index (breadth); see `docs/ideas.md`.
 
 ## Defaults to double-check against TradingView
 
@@ -178,8 +183,11 @@ remembered, not copied from them. When you make the exports, also check these
 - Visible Average Price: mean of visible closes, as TradingView's source.
 - Seasonality: base is the prior year's last close; default 3 years.
 - Pivot Points Standard: the Auto rule (≤15m → D, intraday → W, D → M, else 12M)
-  and one colour (#FB8C00) match TradingView's source; periods are in UTC here
-  (TradingView uses the symbol's trading day, so stocks may differ).
+  and one colour (#FB8C00) match TradingView's source. Periods of several years
+  start in years that divide by their length. "Use daily-based values" (on by default) takes the levels from the
+  symbol's daily bars and the chart's trading day; off, they come from the chart's own
+  bars with periods in UTC. Not done: TradingView also draws the next period's levels
+  once a market has closed for the last one, and colours each level separately.
 
 ## Making a golden test (TradingView export)
 

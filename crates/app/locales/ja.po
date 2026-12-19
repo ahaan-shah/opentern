@@ -997,6 +997,9 @@ msgstr "Bitfinex と Gemini"
 msgid "Bitfinex has no {0} bars"
 msgstr "Bitfinexに{0}足はありません"
 
+msgid "Biyearly"
+msgstr "2年ごと"
+
 msgid "Black Consciousness Day"
 msgstr "黒人意識の日"
 
@@ -1038,6 +1041,9 @@ msgstr "ボリンジャーバンド"
 
 msgid "Bollinger Bands %B"
 msgstr "ボリンジャーバンド %B"
+
+msgid "Bollinger Bars"
+msgstr "ボリンジャーバー"
 
 msgid "Book"
 msgstr "板"
@@ -2114,6 +2120,9 @@ msgstr "12月"
 
 msgid "December"
 msgstr "12月"
+
+msgid "Decennially"
+msgstr "10年ごと"
 
 msgid "Decline"
 msgstr "拒否"
@@ -5725,6 +5734,9 @@ msgstr "チャート操作がもっと手軽に"
 msgid "Quieter when markets are shut"
 msgstr "市場が閉まっているときは控えめに"
 
+msgid "Quinquennially"
+msgstr "5年ごと"
+
 msgid "RBI rate decision"
 msgstr "RBI 政策金利発表"
 
@@ -7776,6 +7788,9 @@ msgstr "発動済み"
 msgid "Triple EMA"
 msgstr "三重EMA"
 
+msgid "Triyearly"
+msgstr "3年ごと"
+
 msgid "True Range"
 msgstr "トゥルーレンジ"
 
@@ -7917,6 +7932,9 @@ msgstr "上昇出来高"
 msgid "Up/Down"
 msgstr "上/下"
 
+msgid "Up/Down Volume"
+msgstr "上昇/下落出来高"
+
 msgid "Up/down colours"
 msgstr "上昇・下落の配色"
 
@@ -8020,6 +8038,9 @@ msgstr "代わりにワンタイムコードを使う"
 
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "socks5://127.0.0.1:7890 や http://127.0.0.1:7890 のようなアドレスを入力してください"
+
+msgid "Use daily-based values"
+msgstr "日足の値を使用"
 
 msgid "Use the Strategy Lab"
 msgstr "ストラテジーラボを使う"

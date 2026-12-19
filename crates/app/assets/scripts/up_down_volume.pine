@@ -1,0 +1,24 @@
+//@version=6
+// Up/Down Volume: how much of each bar's volume traded while the price rose
+// (above zero) and while it fell (below zero), by the direction of the smaller
+// bars inside it, with a notch at the difference. The calculation is
+// TradingView's own, from its "ta" library
+// (MPL-2.0, https://www.tradingview.com/script/BICzyhq0-ta/).
+// Written for Opentern (MIT).
+indicator("Up/Down Volume", shorttitle = "Up/Down Vol", format = format.volume)
+import TradingView/ta/14 as tv
+
+customInput = input.bool(false, "Use custom timeframe")
+lowerInput  = input.timeframe("1", "Timeframe", active = customInput)
+
+lower = switch
+    customInput          => lowerInput
+    timeframe.isseconds  => "1S"
+    timeframe.isintraday => "1"
+    timeframe.isdaily    => "5"
+    => "60"
+[up, down, delta] = tv.requestUpAndDownVolume(lower)
+hline(0, "Zero", #787B8680)
+plot(up, "Up volume", color.new(color.green, 60), style = plot.style_columns)
+plot(down, "Down volume", color.new(color.red, 60), style = plot.style_columns)
+plotchar(delta, "Delta", "—", location.absolute, delta > 0 ? color.green : color.red, size = size.tiny)

@@ -1,0 +1,11 @@
+//@version=6
+// Bollinger Bars: the bars as John Bollinger draws them. The open to close is
+// green or red, and the rest of the bar, up to the high and down to the low,
+// is blue and just as wide. Drawn as TradingView draws its own.
+// Written for Opentern (MIT).
+indicator("Bollinger Bars", overlay = true, behind_chart = false, explicit_plot_zorder = true)
+
+wick = #0D349E
+body = close > open ? #089981 : #F23645
+plotcandle(high, high, low, low, "Wicks", color = wick, bordercolor = wick, wickcolor = na, display = display.pane)
+plotcandle(open, high, low, close, "Body", color = body, bordercolor = body, wickcolor = na)

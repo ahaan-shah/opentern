@@ -997,6 +997,9 @@ msgstr "Bitfinex и Gemini"
 msgid "Bitfinex has no {0} bars"
 msgstr "У Bitfinex нет баров {0}"
 
+msgid "Biyearly"
+msgstr "Каждые 2 года"
+
 msgid "Black Consciousness Day"
 msgstr "День чёрного самосознания"
 
@@ -1038,6 +1041,9 @@ msgstr "Полосы Боллинджера"
 
 msgid "Bollinger Bands %B"
 msgstr "Полосы Боллинджера %B"
+
+msgid "Bollinger Bars"
+msgstr "Бары Боллинджера"
 
 msgid "Book"
 msgstr "Стакан"
@@ -2114,6 +2120,9 @@ msgstr "дек."
 
 msgid "December"
 msgstr "декабрь"
+
+msgid "Decennially"
+msgstr "Каждые 10 лет"
 
 msgid "Decline"
 msgstr "Отклонить"
@@ -5725,6 +5734,9 @@ msgstr "Удобнее управлять графиком"
 msgid "Quieter when markets are shut"
 msgstr "Тише, когда рынки закрыты"
 
+msgid "Quinquennially"
+msgstr "Каждые 5 лет"
+
 msgid "RBI rate decision"
 msgstr "Решение RBI по ставке"
 
@@ -7776,6 +7788,9 @@ msgstr "Сработало"
 msgid "Triple EMA"
 msgstr "Тройная EMA"
 
+msgid "Triyearly"
+msgstr "Каждые 3 года"
+
 msgid "True Range"
 msgstr "Истинный диапазон"
 
@@ -7917,6 +7932,9 @@ msgstr "Объём роста"
 msgid "Up/Down"
 msgstr "Вверх/вниз"
 
+msgid "Up/Down Volume"
+msgstr "Объём роста/падения"
+
 msgid "Up/down colours"
 msgstr "Цвета роста/падения"
 
@@ -8020,6 +8038,9 @@ msgstr "Использовать одноразовый код"
 
 msgid "Use an address like socks5://127.0.0.1:7890 or http://127.0.0.1:7890"
 msgstr "Укажите адрес вида socks5://127.0.0.1:7890 или http://127.0.0.1:7890"
+
+msgid "Use daily-based values"
+msgstr "Использовать дневные значения"
 
 msgid "Use the Strategy Lab"
 msgstr "Использовать лабораторию стратегий"
