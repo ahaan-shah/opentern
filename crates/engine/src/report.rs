@@ -286,12 +286,43 @@ impl Report {
             open_trades: b.lots.len(),
             ..Default::default()
         };
+        // TradingView takes the open trades' entry commission (already
+        // paid) off net profit and counts it as a loss (checked against its
+        // report: the net profit, profit factor and commission share).
+        for (side, long) in [
+            (&mut r.all, None),
+            (&mut r.long, Some(true)),
+            (&mut r.short, Some(false)),
+        ] {
+            let paid: f64 = b
+                .lots
+                .iter()
+                .filter(|l| long.is_none_or(|x| x == l.long))
+                .map(|l| l.commission)
+                .sum();
+            if paid != 0.0 {
+                side.net_profit -= paid;
+                side.gross_loss += paid;
+                side.commission += paid;
+                side.profit_factor = if side.gross_loss > 0.0 {
+                    side.gross_profit / side.gross_loss
+                } else {
+                    f64::NAN
+                };
+            }
+        }
         if n == 0 {
             return r;
         }
-        // Buy and hold: the whole capital at the first bar's open, to the
-        // last close.
-        let first = bars[0].open;
+        // Buy and hold: the whole capital from the first trade's entry
+        // price (TradingView's basis; the first bar's open with no
+        // trades) to the last close.
+        let first = b
+            .fills
+            .iter()
+            .find(|f| !f.exit)
+            .map(|f| f.price)
+            .unwrap_or(bars[0].open);
         if first > 0.0 {
             r.buy_hold_pct = (last_close / first - 1.0) * 100.0;
             r.buy_hold_pnl = cap * (last_close / first - 1.0);
@@ -300,7 +331,8 @@ impl Report {
         // Sharpe and Sortino on monthly returns, risk-free rate 2% a year.
         let rets = monthly_returns(&bars[..n], &b.equity[..n]);
         (r.sharpe, r.sortino) = sharpe_sortino(&rets);
-        let final_eq = b.equity[n - 1];
+        // CAGR on closed trades only, as TradingView's report has it.
+        let final_eq = cap + r.all.net_profit;
         let days = (bars[n - 1].time - bars[0].time) as f64 / 86_400_000.0;
         r.cagr = if days > 0.0 && final_eq > 0.0 && cap > 0.0 {
             ((final_eq / cap).powf(365.0 / days) - 1.0) * 100.0

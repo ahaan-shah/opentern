@@ -453,7 +453,7 @@ pub(super) fn metas() -> Vec<Meta> {
             placement: Placement::Pane,
             format: Format::Fixed(2),
             inputs: dmi_inputs(),
-            plots: vec![line("ADX", tv::MAGENTA)],
+            plots: vec![line("ADX", tv::RED)],
             hlines: vec![],
             fills: vec![],
             build: |i| {

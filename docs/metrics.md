@@ -50,16 +50,21 @@ currency; percentages of initial capital unless stated.
   go negative, `TRUNCATE(funds / margin% / price)` × 4 is liquidated at that price
   ("Margin call"). The manual's example (111,052 shares at 3.9) is a test.
 
+Orders sized by % of equity, and the margin check, use equity net of the open
+trades' entry commission. The new side of a reversal opens even when the exit
+commission leaves it short of margin; the margin call then trims it (TradingView
+does both).
+
 ## Performance
 | Metric | Formula |
 |---|---|
-| Net profit | Σ trade P&L after commission |
-| Gross profit / loss | Σ positive / |Σ negative| trade P&L |
+| Net profit | Σ trade P&L after commission, minus the open trades' entry commission (already paid) |
+| Gross profit / loss | Σ positive / |Σ negative| trade P&L; the open trades' entry commission counts as a loss |
 | Profit factor | gross profit / gross loss |
-| Commission paid | Σ entry and exit commission of closed trades |
+| Commission paid | Σ entry and exit commission of closed trades, plus the open trades' entry commission |
 | Expected payoff (avg trade) | net profit / closed trades |
 | Open P&L | open position marked at the last close |
-| Buy & hold P&L | initial capital × (last close / first bar's open − 1) — verify basis |
+| Buy & hold P&L | initial capital × (last close / first trade's entry price − 1); the first bar's open with no trades |
 | Strategy outperformance | net profit − buy & hold P&L |
 | Sharpe | (mean monthly return − 2%/12) / σ(monthly returns), population σ — verify |
 | Sortino | (mean monthly return − 2%/12) / downside deviation vs the risk-free rate — verify |
@@ -72,7 +77,7 @@ trades, winners, losers (exit bar − entry bar); max contracts held.
 ## Capital efficiency
 | Metric | Formula |
 |---|---|
-| CAGR | (final equity / initial)^(365 / days) − 1 |
+| CAGR | ((initial + net profit) / initial)^(365 / days) − 1: closed trades only, days from the first bar to the last |
 | Return on initial capital | net profit / initial capital |
 | Account size required | max intrabar drawdown + max margin used (capped at capital) — verify |
 | Return on account size required | net profit / account size required |
@@ -80,6 +85,12 @@ trades, winners, losers (exit bar − entry bar); max contracts held.
 | Avg / max margin used | |position| × close × margin% on bars in the market |
 | Margin efficiency | net profit / max margin used — verify |
 | Margin calls | count of margin-call liquidations |
+
+Checked against TradingView's report on 19 Dec 2026 (BINANCE:BTCUSDT 1D, an SMA
+20/50 cross, long and short at 100% of equity, 0.1% commission): all 218 trades,
+144 margin calls, net profit, profit factor, commission share, CAGR, buy & hold and
+max drawdown matched. Sharpe, Sortino, account size and margin efficiency are paid
+features there, so they're still to verify.
 
 ## Run-ups and drawdowns
 - **Max drawdown (the headline figure, "intrabar")**: from the peak of *closed-trade*

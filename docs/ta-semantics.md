@@ -9,7 +9,7 @@ export confirmed it; until then each line is "as documented / as remembered".
 |---|---|---|---|---|
 | `math.sum(x, n)` | `na` until n values | `na` on that bar; the window is the last n real values | | no |
 | `ta.sma(x, n)` | `na` until n values | `na` on that bar; the window is the last n real values | | no |
-| `ta.ema(x, n)` | first value = SMA of first n | `na` on that bar, then carries on from where it was | alpha = 2/(n+1). **Seeding with the SMA is the biggest open question**: Pine's reference example seeds with the first value, TradingView's built-in is believed to seed with the SMA. Check first. | no |
+| `ta.ema(x, n)` | first value = SMA of first n | `na` on that bar, then carries on from where it was | alpha = 2/(n+1). SMA seed **verified on TradingView** (19 Dec 2026: `ta.ema(close, 10)` on BTCUSDT 1D starts on bar 9 and matches the SMA-seeded recursion to 1e-10; the first-value seed doesn't). | no |
 | `ta.rma(x, n)` | first value = SMA of first n | as EMA | alpha = 1/n (documented SMA seed) | no |
 | `ta.wma(x, n)` | n values | `na` in window → `na` | weights n…1, newest heaviest | no |
 | `ta.vwma(x, n)` | n values | a bar where x or v is `na` gives `na` and is skipped by both averages | sma(x·v)/sma(v) | no |

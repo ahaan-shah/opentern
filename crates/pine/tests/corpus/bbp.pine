@@ -1,7 +1,8 @@
-//@version=5
-indicator(title="Bull Bear Power", shorttitle="BBPower", format=format.price, precision=2, timeframe="", timeframe_gaps=true)
+//@version=6
+indicator("Bull Bear Power", shorttitle="BBP", format=format.price, precision=2)
 lengthInput = input.int(13, title="Length")
 bullPower = high - ta.ema(close, lengthInput)
 bearPower = low - ta.ema(close, lengthInput)
 bbp = bullPower + bearPower
-plot(bbp, title="BBPower", color=#2962FF, style=plot.style_columns)
+plot(bbp, color = bbp >= 0 ? #089981 : #f23645, title="BBPower", style = plot.style_columns)
+hline(0, "Zero line")

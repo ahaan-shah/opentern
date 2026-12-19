@@ -300,7 +300,9 @@ struct Bbp {
 impl Study for Bbp {
     fn step(&mut self, c: &Ctx, o: &mut Out) {
         let e = self.ema.update(c.bar.close);
-        o.values[0] = (c.bar.high - e) + (c.bar.low - e);
+        let v = (c.bar.high - e) + (c.bar.low - e);
+        o.values[0] = v;
+        o.colors[0] = if v >= 0.0 { 0 } else { 1 };
     }
 }
 
@@ -769,14 +771,18 @@ pub(super) fn metas() -> Vec<Meta> {
                 })
             },
         ),
-        {
+        with_zero({
             let mut m = pane(
                 "bbp",
                 "Bull Bear Power",
                 "BBP",
                 O,
                 vec![length(13)],
-                vec![line("BBPower", tv::BLUE).style(PlotStyle::Columns)],
+                vec![
+                    line("BBPower", tv::GREEN)
+                        .style(PlotStyle::Columns)
+                        .colors(&[("Positive", tv::GREEN), ("Negative", tv::RED)]),
+                ],
                 |i| {
                     Box::new(Bbp {
                         ema: ta::ema(i.len("length")),
@@ -785,7 +791,7 @@ pub(super) fn metas() -> Vec<Meta> {
             );
             m.format = Format::Price;
             m
-        },
+        }),
         with_zero({
             let mut m = pane(
                 "efi",

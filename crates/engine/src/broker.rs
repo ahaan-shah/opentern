@@ -663,6 +663,13 @@ impl Broker {
         self.props.initial_capital + self.net_profit + self.open_profit(price)
     }
 
+    /// Equity net of the open entries' commission, as TradingView counts
+    /// it when it sizes orders and checks margin (checked on BTCUSDT 1D:
+    /// a reversal at 100% of equity sizes to the 0.00001).
+    fn equity_net(&self, price: f64) -> f64 {
+        self.equity_at(price) - self.lots.iter().map(|l| l.commission).sum::<f64>()
+    }
+
     pub fn wins(&self) -> usize {
         self.trades.iter().filter(|t| t.pnl > 0.0).count()
     }
@@ -733,7 +740,7 @@ impl Broker {
                     // The position and its entry commission together make
                     // up the share of equity (checked against TradingView
                     // for percent commission).
-                    let cash = self.equity_at(price) * v / 100.0;
+                    let cash = self.equity_net(price) * v / 100.0;
                     let c = self.props.commission_value;
                     match self.props.commission {
                         Commission::Percent => cash / (price * (1.0 + c / 100.0)),
@@ -775,7 +782,7 @@ impl Broker {
             .iter()
             .map(|l| l.qty * price * self.margin_ratio(l.long))
             .sum();
-        self.equity_at(price) - used
+        self.equity_net(price) - used
     }
 
     /// Whether the account can pay the margin for `qty` more at `price`
@@ -884,7 +891,7 @@ impl Broker {
             return 0.0;
         }
         // An entry the account can't pay the margin for isn't opened.
-        if !self.affordable(o.long, qty, price) {
+        if reversal_close.is_none() && !self.affordable(o.long, qty, price) {
             return 0.0;
         }
         let commission = self.commission(qty, price);
@@ -2237,6 +2244,48 @@ mod tests {
         };
         let b = run(&bars, v5, entry);
         assert_eq!(b.position_size(), 100.0);
+    }
+
+    #[test]
+    fn a_reversal_at_full_size_opens_and_is_margin_called() {
+        // 100% of equity with 0.1% commission, flat at 10. The short is
+        // sized on equity net of the long's entry commission; the long's
+        // exit commission then leaves it a hair short of margin.
+        // TradingView opens it anyway and margin-calls the shortfall
+        // (checked on BTCUSDT 1D: every trade to the cent).
+        let bars = [
+            bar(0, 10.0, 10.0, 10.0, 10.0),
+            bar(1, 10.0, 10.0, 10.0, 10.0),
+            bar(2, 10.0, 10.0, 10.0, 10.0),
+            bar(3, 10.0, 10.0, 10.0, 10.0),
+        ];
+        let props = Props {
+            initial_capital: 1000.0,
+            qty_type: QtyType::PercentOfEquity,
+            qty_value: 100.0,
+            commission: Commission::Percent,
+            commission_value: 0.1,
+            min_qty: 0.00001,
+            ..Props::default()
+        };
+        let mut sized = 0.0;
+        let b = run(&bars, props, |i, b| {
+            if i == 0 {
+                b.submit(Order::market("L", OrderKind::Entry, true));
+            }
+            if i == 1 {
+                let paid: f64 = b.lots.iter().map(|l| l.commission).sum();
+                assert!(paid > 0.0);
+                sized = b.default_qty(10.0);
+                let want = (b.equity_at(10.0) - paid) / (10.0 * 1.001);
+                assert!((sized - (want * 1e5).floor() / 1e5).abs() < 1e-9, "{sized} vs {want}");
+                b.submit(Order::market("S", OrderKind::Entry, false));
+            }
+        });
+        assert!(b.position_size() < 0.0, "the short opened");
+        assert!(!b.margin_calls.is_empty(), "then a margin call");
+        let shorts: f64 = b.trades.iter().filter(|t| !t.long).map(|t| t.qty).sum();
+        assert!((shorts - b.position_size() - sized).abs() < 1e-9);
     }
 
     #[test]

@@ -247,15 +247,11 @@ impl Study for Median {
         let median = median_of(&self.win, self.n);
         let atr = self.mult * self.atr.update(c.bar.high, c.bar.low, c.bar.close);
         let ema = self.ema.update(median);
-        o.values[0] = median + atr;
-        o.values[1] = median;
+        o.values[0] = median;
+        o.values[1] = median + atr;
         o.values[2] = median - atr;
         o.values[3] = ema;
-        let up = if median > ema { 0 } else { 1 };
-        o.colors[0] = up;
-        o.colors[1] = up;
-        o.colors[2] = up;
-        o.fills[0] = up;
+        o.fills[0] = if median > ema { 0 } else { 1 };
     }
 }
 
@@ -1568,7 +1564,6 @@ pub(super) fn metas() -> Vec<Meta> {
             },
         ),
         {
-            let up_down = [("Up", Rgba::hex(0x089981)), ("Down", Rgba::hex(0xF23645))];
             meta(
                 "median",
                 "Median",
@@ -1581,11 +1576,12 @@ pub(super) fn metas() -> Vec<Meta> {
                     int("atr_length", "ATR Length", 14, 1, 5000),
                     float("mult", "ATR Multiplier", 2.0, 0.0, 1000.0, 0.1),
                 ],
+                // TradingView's (v6 colours: red #F23645, lime, fuchsia, blue).
                 vec![
-                    line("Upper", tv::GREEN).colors(&up_down),
-                    line("Median", tv::GREEN).colors(&up_down).width(2),
-                    line("Lower", tv::GREEN).colors(&up_down),
-                    line("Median EMA", tv::BLUE).hidden(),
+                    line("Median", Rgba::hex(0xF23645)).width(3),
+                    line("Upper Band", Rgba::hex(0x00E676)),
+                    line("Lower Band", Rgba::hex(0xE040FB)),
+                    line("Median EMA", Rgba::hex(0x2196F3)),
                 ],
                 |i| {
                     let n = i.len("length");
@@ -1650,9 +1646,10 @@ pub(super) fn metas() -> Vec<Meta> {
                 m.fills = vec![fill_p("Background", 1, 2, blue_band)];
             }
             "median" => {
-                m.fills = vec![fill_p("Background", 0, 2, Rgba::hex(0x089981).transp(90)).colors(&[
-                    ("Up", Rgba::hex(0x089981).transp(90)),
-                    ("Down", Rgba::hex(0xF23645).transp(90)),
+                // Between the median and its EMA, as TradingView fills it.
+                m.fills = vec![fill_p("Fill color", 0, 3, Rgba::hex(0x00E676).transp(10)).colors(&[
+                    ("Up", Rgba::hex(0x00E676).transp(10)),
+                    ("Down", Rgba::hex(0xE040FB).transp(10)),
                 ])];
             }
             "majority_rule" => {

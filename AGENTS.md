@@ -338,14 +338,11 @@ workspace.
 - Area-specific gotchas live in the notes (data and providers: `docs/notes/data.md`).
 
 ## Open questions for the maintainer / to verify
-- **EMA seeding** (SMA of the first n values, as implemented) is the first thing to
-  confirm with a TradingView export; see `docs/ta-semantics.md`.
 - Default inputs/colours under "Defaults to double-check" in `docs/indicators.md`.
-- Strategy Report formulas marked "to verify" in `docs/metrics.md` (Sharpe/Sortino
-  period and stdev convention, buy & hold basis, account size required, margin).
-- Zig Zag, Auto Fib and Pivot Points Standard follow TradingView's behaviour as
-  remembered (their open questions are in `docs/indicators.md`); check them against
-  exports.
+- Strategy Report formulas still marked "to verify" in `docs/metrics.md` (Sharpe,
+  Sortino, account size, margin efficiency: paid features on TradingView).
+- Seasonality follows TradingView's behaviour as remembered (its open questions are
+  in `docs/indicators.md`).
 
 ## Checks: light while working, the full run once at the end
 (the maintainer, 16 Dec 2026: full builds and tests heat their laptop.)

@@ -48,7 +48,8 @@ pub mod tv {
     pub const ORANGE: Rgba = Rgba::hex(0xFF6D00);
     pub const PURPLE: Rgba = Rgba::hex(0x7E57C2);
     pub const GRAY: Rgba = Rgba::hex(0x787B86);
-    pub const YELLOW: Rgba = Rgba::hex(0xE2CC00);
+    /// Pine v6 `color.yellow` (the RSI-based MA).
+    pub const YELLOW: Rgba = Rgba::hex(0xFDD835);
     pub const PINK: Rgba = Rgba::hex(0xE91E63);
     pub const DARK_RED: Rgba = Rgba::hex(0xB71C1C);
     pub const LEAF: Rgba = Rgba::hex(0x43A047);

@@ -22,14 +22,14 @@ What the automated tests already check for every built-in:
 | Accumulation/Distribution | `ad` | Volume | Ported; awaiting TradingView export |
 | Arnaud Legoux Moving Average | `alma` | Moving averages | Ported; awaiting TradingView export |
 | Aroon | `aroon` | Trend | Ported; awaiting TradingView export |
-| Average Directional Index | `adx` | Trend | Ported; awaiting TradingView export |
+| Average Directional Index | `adx` | Trend | Ported; source and colour (red) checked against TradingView's |
 | Average True Range | `atr` | Volatility | Ported; awaiting TradingView export |
 | Awesome Oscillator | `ao` | Oscillators | Ported; awaiting TradingView export |
 | Balance of Power | `bop` | Oscillators | Ported; awaiting TradingView export |
 | Bollinger Bands | `bb` | Bands and channels | Ported; awaiting TradingView export |
 | Bollinger Bands %B | `bbpb` | Bands and channels | Ported; awaiting TradingView export |
 | Bollinger BandWidth | `bbw` | Bands and channels | Ported; awaiting TradingView export |
-| Bull Bear Power | `bbp` | Oscillators | Ported; awaiting TradingView export |
+| Bull Bear Power | `bbp` | Oscillators | Ported; columns green ≥ 0 / red, zero line, as TradingView's source |
 | Chaikin Money Flow | `cmf` | Volume | Ported; awaiting TradingView export |
 | Chande Momentum Oscillator | `cmo` | Oscillators | Ported; awaiting TradingView export |
 | Choppiness Index | `chop` | Trend | Ported; awaiting TradingView export |
@@ -111,13 +111,13 @@ What the automated tests already check for every built-in:
 | Volatility Stop | `volatility_stop` | Volatility | Ported (wave 2); Pine twin matches; awaiting TradingView export |
 | Williams Fractals | `fractals` | Trend | Ported (wave 2); Pine twin matches; awaiting TradingView export |
 | Woodies CCI | `woodies_cci` | Oscillators | Ported (wave 2); Pine twin matches; awaiting TradingView export |
-| Zig Zag | `zigzag` | Trend | Ported (Phase 10, draws); pivot rule to verify against an export |
-| Auto Fib Retracement | `auto_fib` | Trend | Ported (Phase 10, draws); uses Zig Zag's last leg; to verify |
-| Auto Fib Extension | `auto_fib_ext` | Trend | Ported (Oct 2026, draws); the last three Zig Zag pivots: 0 at C, 1 at C + (B − A); to verify |
-| Median | `median` | Bands | Ported (Oct 2026); Pine twin matches (colours too); written from memory of TradingView's script, to verify |
+| Zig Zag | `zigzag` | Trend | Ported (Phase 10, draws); pivots match TradingView's source (ZigZag library 9) on BTCUSDT 1D |
+| Auto Fib Retracement | `auto_fib` | Trend | Ported (Phase 10, draws); Zig Zag's last leg, deviation = multiplier × ATR(10) as % of close; matches TradingView's source |
+| Auto Fib Extension | `auto_fib_ext` | Trend | TradingView's own pivot search (no deviation; the last leg retraces 0.236–1 of the one before); levels matched its chart to the cent |
+| Median | `median` | Bands | TradingView's plots and colours (median red, bands lime/fuchsia, EMA blue, fill median–EMA) |
 | Majority Rule | `majority_rule` | Oscillators | Ported (Oct 2026); Pine twin matches; % of the last 14 bars whose close rose, to verify |
-| Pivot Points Standard | `pivots_std` | Trend | Ported (Phase 10, draws); all six types; to verify |
-| Linear Regression Channel | `linreg_channel` | Trend | Ported (Phase 10, draws) line by line from the published source; to verify |
+| Pivot Points Standard | `pivots_std` | Trend | Ported (Phase 10, draws); all six types; Traditional levels matched TradingView's chart on BTCUSDT 1D |
+| Linear Regression Channel | `linreg_channel` | Trend | Ported line by line; values and colours match TradingView's source |
 | Volume Profile Visible Range | `vpvr` | Volume | Phase 11, drawn by the chart (`app/src/chart/profile.rs`); to verify |
 | Session Volume Profile | `vpsv` | Volume | Phase 11, drawn by the chart; to verify |
 | Visible Average Price | `vap` | Trend | Phase 11, drawn by the chart (mean close of visible bars); to verify |
@@ -165,26 +165,21 @@ Still to port:
 Inputs, colours and levels were written from TradingView's built-in scripts as
 remembered, not copied from them. When you make the exports, also check these
 (they're the ones most likely to differ):
-- RSI: is the "RSI-based MA" on by default (SMA 14), and its colour?
-- Volume: up/down colours and transparency; whether colouring uses previous close.
-- HMA: half length rounding (`length / 2` is floored here).
-- DPO: `barsback = length / 2 + 1` with integer division here.
-- MA Cross / EMA Cross colours; ADX colour; Bull Bear Power plot style.
-- Zig Zag: a pivot needs `depth / 2` bars on each side here (is "Pivot legs" the
-  per-side count instead?); the label layout (price, change, volume).
-- Auto Fib: which end is level 0, default extend right, which levels are on.
-  Extension: is level 0 at C, and does "Reverse" flip the projection?
-- Median: plots (upper/median/lower coloured by median vs its EMA, a fill), the
-  default source hl2, lengths 3 and 14, multiplier 2, and the colours.
+- Checked against TradingView's sources (19 Dec 2026): HMA and DPO truncate
+  (`ta.wma(x, 9/2)` is the 4-bar WMA, `m[21/2 + 1]` is `m[11]`), the Zig Zag's
+  "Pivot legs" is the total (half each side), Auto Fib's level 0 is the end of
+  the leg, extend Right by default, and the levels on by default.
+- RSI: the "RSI-based MA" (SMA 14) is on by default, `color.yellow`.
 - Majority Rule: the default length (14 here) and whether a level is drawn at 50.
 - Volume profiles: without lower-timeframe data each bar's volume is spread evenly
   over the rows its high–low covers (TradingView uses intrabar data); colours
   (up #2962FF / down #FBC02D at 30%, value area 70%, POC red) and Session VP's
   70% width are from memory.
-- Visible Average Price: mean of visible closes here (or is it hlc3 / volume-weighted?).
+- Visible Average Price: mean of visible closes, as TradingView's source.
 - Seasonality: base is the prior year's last close; default 3 years.
-- Pivot Points Standard: the Auto timeframe rule (≤15m → D, intraday → W, D → M, else
-  12M), one colour for every level, periods in UTC (stocks should use the session).
+- Pivot Points Standard: the Auto rule (≤15m → D, intraday → W, D → M, else 12M)
+  and one colour (#FB8C00) match TradingView's source; periods are in UTC here
+  (TradingView uses the symbol's trading day, so stocks may differ).
 
 ## Making a golden test (TradingView export)
 

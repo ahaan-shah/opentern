@@ -142,7 +142,7 @@ const CASES: &[Case] = &[
     ("ppo.pine", "ppo", &[(0, 0)], false),
     ("eom.pine", "eom", &[(0, 0)], false),
     ("vosc.pine", "vosc", &[(0, 0)], false),
-    ("bbp.pine", "bbp", &[(0, 0)], false),
+    ("bbp.pine", "bbp", &[(0, 0)], true),
     ("alligator.pine", "alligator", &[(0, 0), (1, 1), (2, 2)], false),
     ("dpo.pine", "dpo", &[(0, 0)], false),
     // Wave 2.

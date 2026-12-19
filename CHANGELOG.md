@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **Strategies that reverse at full size match TradingView:** the new side of a reversal opens even when the exit commission leaves it a little short of margin (a margin call then trims it), and orders are sized on equity after the open trade's commission. Checked against TradingView's report trade by trade.
+- **Strategy Report:** net profit, profit factor and commission count the open trade's entry commission; buy & hold runs from the first trade's entry; CAGR uses closed trades only, all as TradingView's report has them.
+- **Auto Fib Retracement** finds its pivots with TradingView's ATR-based deviation, and **Auto Fib Extension** uses TradingView's own pivot search, so both pick the same legs as TradingView. Both have all 22 of TradingView's levels (the extra ones off by default), and their labels read like TradingView's.
+- **Indicator colours as on TradingView:** Median (red median, lime and fuchsia bands, blue EMA, filled between the median and its EMA), Bull Bear Power (green above zero, red below, with a zero line), ADX (red), the Linear Regression Channel's lines and the RSI-based MA's yellow.
+
 ## 0.3.28 (2026-12-19)
 
 The Editor holds Markdown notes with images, text and CSV files as well as scripts, keeps your work with undo, autosave and a question before closing, and lets you arrange its files; the agent can set everything in an indicator's settings and do much more; Cumulative Volume Delta loads faster.

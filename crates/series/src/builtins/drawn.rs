@@ -141,7 +141,7 @@ pub(crate) struct Pivot {
 
 #[derive(Clone)]
 pub(crate) struct ZigZag {
-    dev: f64,
+    pub dev: f64,
     legs: usize,
     highs: Hist,
     lows: Hist,
@@ -309,23 +309,42 @@ impl Study for ZigZagStudy {
 
 // ------------------------------------------------------------ Auto Fib Retracement
 
-const FIB_LEVELS: [(&str, f64, u32, bool); 11] = [
+/// TradingView's levels, in its order (id, level, colour, on by default).
+const FIB_LEVELS: [(&str, f64, u32, bool); 22] = [
+    ("ln065", -0.65, 0x009688, false),
+    ("ln0618", -0.618, 0x009688, false),
+    ("ln0382", -0.382, 0x81C784, false),
+    ("ln0236", -0.236, 0xF44336, false),
     ("l0", 0.0, 0x787B86, true),
     ("l0236", 0.236, 0xF44336, true),
     ("l0382", 0.382, 0x81C784, true),
     ("l05", 0.5, 0x4CAF50, true),
     ("l0618", 0.618, 0x009688, true),
+    ("l065", 0.65, 0x009688, false),
     ("l0786", 0.786, 0x64B5F6, true),
     ("l1", 1.0, 0x787B86, true),
+    ("l1272", 1.272, 0x81C784, false),
+    ("l1414", 1.414, 0xF44336, false),
     ("l1618", 1.618, 0x2962FF, true),
+    ("l165", 1.65, 0x2962FF, false),
     ("l2618", 2.618, 0xF44336, true),
+    ("l265", 2.65, 0xF44336, false),
     ("l3618", 3.618, 0x9C27B0, true),
+    ("l365", 3.65, 0x9C27B0, false),
     ("l4236", 4.236, 0xE91E63, true),
+    ("l4618", 4.618, 0x81C784, false),
 ];
+
+/// A pivot of the Extension's own search: bar and price.
+type Point = (i64, f64);
 
 #[derive(Clone)]
 struct AutoFib {
     zz: ZigZag,
+    /// Retracement: the deviation is `mult` × ATR(10) as a % of the close,
+    /// set every bar (TradingView's `devThreshold`).
+    atr: crate::ta::Atr,
+    mult: f64,
     reverse: bool,
     extend_left: bool,
     extend_right: bool,
@@ -336,47 +355,137 @@ struct AutoFib {
     bg: bool,
     shown: Vec<bool>,
     last: i64,
-    /// Auto Fib Extension: levels project the leg before last (A→B) from
-    /// the last pivot (C), instead of retracing the last leg.
+    /// Auto Fib Extension: TradingView's own pivot search (no deviation),
+    /// then the leg before last projected from the last pivot.
     extension: bool,
+    legs: usize,
+    highs: Hist,
+    lows: Hist,
+    piv_h: Vec<Point>,
+    piv_l: Vec<Point>,
+}
+
+/// The Extension's `pivots()`: the bar `legs` back is a pivot when no bar
+/// within `legs` either side goes past it.
+fn ext_pivot(h: &Hist, legs: usize, high: bool) -> Option<f64> {
+    if h.seen() <= legs {
+        return None;
+    }
+    let p = h.get(legs);
+    let p = if p.is_nan() { 0.0 } else { p };
+    for i in 0..=legs * 2 {
+        let v = h.get(i);
+        if (high && v > p) || (!high && v < p) {
+            return None;
+        }
+    }
+    Some(p)
+}
+
+impl AutoFib {
+    fn step_extension(&mut self, index: usize, b: &Bar) {
+        self.highs.push(b.high);
+        self.lows.push(b.low);
+        let x = index as i64 - self.legs as i64;
+        let mut h = ext_pivot(&self.highs, self.legs, true).map(|p| (x, p));
+        let mut l = ext_pivot(&self.lows, self.legs, false).map(|p| (x, p));
+        if let (Some(&last_h), Some(&last_l)) = (self.piv_h.last(), self.piv_l.last()) {
+            if last_h.0 > last_l.0 {
+                if let Some(p) = h.take()
+                    && p.1 > last_h.1
+                {
+                    *self.piv_h.last_mut().unwrap() = p;
+                }
+            } else if let Some(p) = l.take()
+                && p.1 < last_l.1
+            {
+                *self.piv_l.last_mut().unwrap() = p;
+            }
+        }
+        self.piv_h.extend(h);
+        self.piv_l.extend(l);
+    }
+
+    /// The Extension's last-bar search: (pivot before the leg, the leg's
+    /// start, its end).
+    fn extension_legs(&self) -> Option<(Point, Point, Point)> {
+        const UPPER: f64 = 0.236;
+        const LOWER: f64 = 1.0;
+        let (mut hs, mut ls) = (self.piv_h.clone(), self.piv_l.clone());
+        while !hs.is_empty() && !ls.is_empty() {
+            let mut last_h = hs.pop()?;
+            let last_l = ls.pop()?;
+            let high_last = last_h.0 > last_l.0;
+            let piv = if high_last { &mut hs } else { &mut ls };
+            // Highs after the low: drop them, keeping the highest.
+            while let Some(&p) = piv.last() {
+                if p.0 < last_l.0 {
+                    break;
+                }
+                piv.pop();
+                if p.1 > last_h.1 {
+                    last_h = p;
+                }
+            }
+            if hs.is_empty() || ls.is_empty() {
+                break;
+            }
+            let high_last = last_h.0 > last_l.0;
+            if high_last {
+                let prev = *hs.last()?;
+                let diff = (prev.1 - last_l.1).abs();
+                if last_h.1 > last_l.1 + diff * LOWER || last_h.1 < last_l.1 + diff * UPPER {
+                    ls.push(last_l);
+                    continue;
+                }
+                return Some((prev, last_l, last_h));
+            }
+            let prev = *ls.last()?;
+            let diff = (prev.1 - last_h.1).abs();
+            if last_l.1 < last_h.1 - diff * LOWER || last_l.1 > last_h.1 - diff * UPPER {
+                hs.push(last_h);
+                continue;
+            }
+            return Some((prev, last_h, last_l));
+        }
+        None
+    }
 }
 
 impl Study for AutoFib {
     fn step(&mut self, c: &Ctx, _: &mut Out) {
-        self.zz.update(c.index, c.bar);
+        if self.extension {
+            self.step_extension(c.index, c.bar);
+        } else {
+            let atr = self.atr.update(c.bar.high, c.bar.low, c.bar.close);
+            self.zz.dev = atr / c.bar.close * 100.0 * self.mult;
+            self.zz.update(c.index, c.bar);
+        }
         self.last = c.index as i64;
     }
 
     fn drawings(&self) -> Option<Drawings> {
-        let p = &self.zz.pivots;
-        let (a, b, c) = match (p.len(), self.extension) {
-            (n, false) if n >= 2 => (&p[n - 2], &p[n - 1], None),
-            (n, true) if n >= 3 => (&p[n - 3], &p[n - 2], Some(&p[n - 1])),
-            _ => return None,
-        };
-        // Retracement: 1 at the leg's start, 0 at its end (reversed: the
-        // other way). Extension: 0 at C, 1 at C + (B − A).
-        let (end, height) = match c {
-            Some(c) => {
-                let leg = b.price - a.price;
-                if self.reverse {
-                    (c.price + leg, -leg)
-                } else {
-                    (c.price, leg)
-                }
+        // Level m sits at `base + height × m`, drawn from x1 to x2; the
+        // legs measured are drawn dashed.
+        let (base, height, x1, x2, legs) = if self.extension {
+            let (prev, a, b) = self.extension_legs()?;
+            let dir = if self.reverse { -1.0 } else { 1.0 };
+            let height = (a.1 - prev.1) * dir;
+            let legs = vec![(prev, a, tv::RED.0), (a, b, Rgba::hex(0x4CAF50).0)];
+            (b.1, height, a.0, b.0, legs)
+        } else {
+            let p = &self.zz.pivots;
+            if p.len() < 2 {
+                return None;
             }
-            None => {
-                let (start, end) = if self.reverse {
-                    (b.price, a.price)
-                } else {
-                    (a.price, b.price)
-                };
-                (end, start - end)
-            }
-        };
-        let a = match c {
-            Some(c) => c,
-            None => a,
+            let (a, b) = (&p[p.len() - 2], &p[p.len() - 1]);
+            let (base, other) = if self.reverse {
+                (a.price, b.price)
+            } else {
+                (b.price, a.price)
+            };
+            let legs = vec![((a.x, a.price), (b.x, b.price), tv::GRAY.0)];
+            (base, other - base, a.x, b.x, legs)
         };
         let extend = match (self.extend_left, self.extend_right) {
             (true, true) => "both",
@@ -384,27 +493,27 @@ impl Study for AutoFib {
             (false, true) => "right",
             _ => "none",
         };
-        let (x1, x2) = (a.x, self.last.max(a.x + 1));
         let mut d = Drawings::default();
         let mut prev: Option<(f64, u32)> = None;
         for (k, (_, lvl, col, _)) in FIB_LEVELS.iter().enumerate() {
             if !self.shown[k] {
                 continue;
             }
-            let y = end + height * lvl;
+            let y = base + height * lvl;
             let c = Rgba::hex(*col).0;
             d.lines.push(line(x1, y, x2, y, c, 1.0, extend));
             if self.bg
                 && let Some((py, _)) = prev
             {
-                let (l, r) = match extend {
-                    "left" | "both" => (x1 - 100_000, x2),
-                    _ => (x1, x2),
+                let l = if matches!(extend, "left" | "both") {
+                    x1 - 100_000
+                } else {
+                    x1
                 };
                 let r = if matches!(extend, "right" | "both") {
-                    r + 100_000
+                    x2 + 100_000
                 } else {
-                    r
+                    x2
                 };
                 d.boxes.push(PineBox {
                     left: l,
@@ -428,6 +537,7 @@ impl Study for AutoFib {
                 });
             }
             prev = Some((y, c));
+            // TradingView's text: "0.618(68065.12)", no space.
             let mut text = String::new();
             if self.levels {
                 text = if self.percent {
@@ -437,25 +547,21 @@ impl Study for AutoFib {
                 };
             }
             if self.prices {
-                let pr = format!("({})", price_text(y));
-                text = if text.is_empty() { pr } else { format!("{text} {pr}") };
+                text.push_str(&format!("({})", price_text(y)));
             }
             if !text.is_empty() {
                 let (x, style) = if self.left {
                     (x1, "label_right")
+                } else if self.extend_right {
+                    (self.last, "label_left")
                 } else {
                     (x2, "label_left")
                 };
                 d.labels.push(label(x, y, text, style, 0xFFFF_FF00, c));
             }
         }
-        // The leg(s) measured, dashed.
-        let pts: Vec<&Pivot> = match self.extension {
-            true => p[p.len() - 3..].iter().collect(),
-            false => p[p.len() - 2..].iter().collect(),
-        };
-        for w in pts.windows(2) {
-            let mut leg = line(w[0].x, w[0].price, w[1].x, w[1].price, tv::GRAY.0, 1.0, "none");
+        for (a, b, col) in legs {
+            let mut leg = line(a.0, a.1, b.0, b.1, col, 1.0, "none");
             leg.style = s("dashed");
             d.lines.push(leg);
         }
@@ -762,12 +868,13 @@ impl LinReg {
             1.0,
             self.extend,
         );
+        // TradingView draws the lower line in the upper colour too.
         let lower = line(
             x1,
             start - dn_off,
             last,
             end - dn_off,
-            opaque(self.lower_col),
+            opaque(self.upper_col),
             1.0,
             self.extend,
         );
@@ -859,13 +966,15 @@ pub(super) fn metas() -> Vec<Meta> {
         choice("labels_pos", "Labels position", "Left", &["Left", "Right"]),
         flag("background", "Background", true),
     ];
-    let fib_titles: [&'static str; 11] = [
-        "0", "0.236", "0.382", "0.5", "0.618", "0.786", "1", "1.618", "2.618", "3.618", "4.236",
+    let fib_titles: [&'static str; 22] = [
+        "-0.65", "-0.618", "-0.382", "-0.236", "0", "0.236", "0.382", "0.5", "0.618", "0.65", "0.786", "1", "1.272",
+        "1.414", "1.618", "1.65", "2.618", "2.65", "3.618", "3.65", "4.236", "4.618",
     ];
     for (k, (id, _, _, on)) in FIB_LEVELS.iter().enumerate() {
         fib_inputs.push(flag(id, fib_titles[k], *on).group("Levels"));
     }
-    let fib_inputs_ext = fib_inputs.clone();
+    // The Extension has no deviation: it finds its own pivots.
+    let fib_inputs_ext: Vec<_> = fib_inputs.iter().filter(|x| x.id != "dev").cloned().collect();
     vec![
         meta(
             "zigzag",
@@ -904,6 +1013,8 @@ pub(super) fn metas() -> Vec<Meta> {
             |i| {
                 Box::new(AutoFib {
                     zz: ZigZag::new(i.float("dev"), i.len("depth")),
+                    atr: crate::ta::Atr::new(10),
+                    mult: i.float("dev"),
                     reverse: i.bool("reverse"),
                     extend_left: i.bool("extend_left"),
                     extend_right: i.bool("extend_right"),
@@ -915,6 +1026,11 @@ pub(super) fn metas() -> Vec<Meta> {
                     shown: FIB_LEVELS.iter().map(|l| i.bool(l.0)).collect(),
                     last: 0,
                     extension: false,
+                    legs: i.len("depth") / 2,
+                    highs: Hist::new(i.len("depth") / 2 * 2 + 1),
+                    lows: Hist::new(i.len("depth") / 2 * 2 + 1),
+                    piv_h: Vec::new(),
+                    piv_l: Vec::new(),
                 })
             },
         ),
@@ -926,7 +1042,9 @@ pub(super) fn metas() -> Vec<Meta> {
             fib_inputs_ext,
             |i| {
                 Box::new(AutoFib {
-                    zz: ZigZag::new(i.float("dev"), i.len("depth")),
+                    zz: ZigZag::new(0.0, i.len("depth")),
+                    atr: crate::ta::Atr::new(10),
+                    mult: 0.0,
                     reverse: i.bool("reverse"),
                     extend_left: i.bool("extend_left"),
                     extend_right: i.bool("extend_right"),
@@ -938,6 +1056,11 @@ pub(super) fn metas() -> Vec<Meta> {
                     shown: FIB_LEVELS.iter().map(|l| i.bool(l.0)).collect(),
                     last: 0,
                     extension: true,
+                    legs: i.len("depth") / 2,
+                    highs: Hist::new(i.len("depth") / 2 * 2 + 1),
+                    lows: Hist::new(i.len("depth") / 2 * 2 + 1),
+                    piv_h: Vec::new(),
+                    piv_l: Vec::new(),
                 })
             },
         ),
@@ -991,7 +1114,7 @@ pub(super) fn metas() -> Vec<Meta> {
                 flag("extend_left", "Extend lines left", false).group("Display settings"),
                 flag("extend_right", "Extend lines right", true).group("Display settings"),
                 colour("upper", "Upper color", Rgba::hex(0x2196F3).transp(85)),
-                colour("lower", "Lower color", Rgba::hex(0xFF5252).transp(85)),
+                colour("lower", "Lower color", Rgba::hex(0xF23645).transp(85)),
             ],
             |i| {
                 let n = i.len("length").min(5000);
@@ -1008,7 +1131,7 @@ pub(super) fn metas() -> Vec<Meta> {
                         _ => "none",
                     },
                     upper_col: colour_of(i, "upper", Rgba::hex(0x2196F3).transp(85)),
-                    lower_col: colour_of(i, "lower", Rgba::hex(0xFF5252).transp(85)),
+                    lower_col: colour_of(i, "lower", Rgba::hex(0xF23645).transp(85)),
                     srcs: Hist::new(n),
                     highs: Hist::new(n),
                     lows: Hist::new(n),
@@ -1076,7 +1199,7 @@ mod tests {
         let y = |lvl: f64| d.lines.iter().any(|l| (l.y1 - (104.5 + 16.0 * lvl)).abs() < 1e-9);
         assert!(y(0.0) && y(0.5) && y(1.0) && y(0.618));
         assert!(
-            d.labels.iter().any(|l| l.text.as_ref() == "0.618 (114.388)"),
+            d.labels.iter().any(|l| l.text.as_ref() == "0.618(114.388)"),
             "{:?}",
             d.labels.iter().map(|l| &l.text).collect::<Vec<_>>()
         );

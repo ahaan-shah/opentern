@@ -1,18 +1,14 @@
-//@version=5
-indicator(title="Median", shorttitle="Median", overlay=true, timeframe="", timeframe_gaps=true)
-source = input.source(hl2, "Source")
-median_length = input.int(3, "Median Length", minval=1)
-atr_length = input.int(14, "ATR Length", minval=1)
-atr_mult = input.float(2, "ATR Multiplier", minval=0)
-median = ta.percentile_nearest_rank(source, median_length, 50)
+//@version=6
+indicator(title="Median", overlay=true, timeframe="", timeframe_gaps=true)
+source = input(hl2, title="Median Source")
+length = input(3, title="Median Length")
+atr_length = input(14, title="ATR Length")
+atr_mult = input(2, title="ATR Multiplier")
+median = ta.percentile_nearest_rank(source, length, 50)
+median_plot = plot(median, color=color.red, linewidth=3, title="Median")
 atr_ = atr_mult * ta.atr(atr_length)
-upper = median + atr_
-lower = median - atr_
-median_ema = ta.ema(median, median_length)
-up = median > median_ema
-col = up ? #089981 : #F23645
-p1 = plot(upper, "Upper", color=col)
-plot(median, "Median", color=col, linewidth=2)
-p2 = plot(lower, "Lower", color=col)
-plot(median_ema, "Median EMA", display=display.none)
-fill(p1, p2, color=up ? color.new(#089981, 90) : color.new(#F23645, 90))
+plot(median + atr_, color=color.lime, title="Upper Band")
+plot(median - atr_, color=color.fuchsia, title="Lower Band")
+median_ema = ta.ema(median, length)
+ema_plot = plot(median_ema, color=color.blue, title="Median EMA")
+fill(median_plot, ema_plot, title="Fill color", color = median > median_ema ? color.new(color.lime, 10) : color.new(color.fuchsia, 10))
