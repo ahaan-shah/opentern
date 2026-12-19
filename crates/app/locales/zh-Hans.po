@@ -213,6 +213,9 @@ msgstr "特别交易时段"
 msgid "A steadier install line"
 msgstr "更可靠的安装命令"
 
+msgid "A table of each month's change by year, and a box showing where an average month would end."
+msgstr "一张按年份列出每月涨跌的表格，以及一个显示平均月份会在哪里结束的方框。"
+
 msgid "A top bar that fits"
 msgstr "适应宽度的顶栏"
 
@@ -859,6 +862,9 @@ msgstr "正在备份"
 
 msgid "Backtest's max drawdown"
 msgstr "回测最大回撤"
+
+msgid "Backtests closer to a broker's"
+msgstr "更接近券商的回测"
 
 msgid "Backup"
 msgstr "备份"
@@ -1537,6 +1543,9 @@ msgstr "清除已保存的图标"
 msgid "Clear the price cache?"
 msgstr "清除价格缓存？"
 
+msgid "Clearer Pine errors"
+msgstr "更清楚的 Pine 错误"
+
 msgid "Clearing…"
 msgstr "正在清除…"
 
@@ -1664,6 +1673,9 @@ msgstr "大宗商品"
 
 msgid "Commodity Channel Index"
 msgstr "商品通道指数 (CCI)"
+
+msgid "Common slips say what's wrong and how to fix it, on the right line, and misspelt names get a suggestion."
+msgstr "常见错误会在正确的行说明哪里不对、如何修改，拼错的名称会给出建议。"
 
 msgid "Compare"
 msgstr "对比"
@@ -2450,6 +2462,9 @@ msgstr "每个图表的角落都有最大化按钮，点击左上角的周期即
 msgid "Each drawing is one go; pick the tool again for the next."
 msgstr "每次只画一个；下一个请重新选择工具。"
 
+msgid "Each level has its own switch and colour, periods go up to 10 years, and the next session's levels show once the market closes."
+msgstr "每个水平都有自己的开关和颜色，周期最长 10 年，收盘后会显示下一交易时段的水平。"
+
 msgid "Each one's change over the period, from the same start"
 msgstr "从同一起点算起，各自在该期间的涨跌"
 
@@ -2875,6 +2890,9 @@ msgstr "字体"
 msgid "Footprint"
 msgstr "足迹图"
 
+msgid "Footprint charts"
+msgstr "足迹图"
+
 msgid "Footprints need an interval from 1 minute to 1 day"
 msgstr "足迹图需要 1 分钟到 1 天的周期"
 
@@ -3084,6 +3102,9 @@ msgstr ""
 
 msgid "Halifax"
 msgstr "哈利法克斯"
+
+msgid "Handier Editor"
+msgstr "更顺手的编辑器"
 
 msgid "Hangul Proclamation Day"
 msgstr "韩文日"
@@ -5480,6 +5501,9 @@ msgstr "选择你的第一张图表"
 msgid "Pin"
 msgstr "固定"
 
+msgid "Pin files to the top, drag tabs into order, and open the file you closed last again."
+msgstr "把文件固定在顶部，拖动标签页排序，并重新打开上次关闭的文件。"
+
 msgid "Pine functions in loops, one-cancels-the-other orders and Heikin Ashi fills match TradingView, and alerts no longer fire on a late price."
 msgstr "循环中的 Pine 函数、二择一委托单以及平均 K 线上的成交都与 TradingView 一致，警报也不再因迟到的价格而触发。"
 
@@ -5527,6 +5551,9 @@ msgstr "标准枢轴点"
 
 msgid "Pivot legs"
 msgstr "枢轴边数"
+
+msgid "Pivot points your way"
+msgstr "按你的方式设置枢轴点"
 
 msgid "Pivots timeframe"
 msgstr "枢轴时间周期"
@@ -6555,6 +6582,9 @@ msgstr "季节性"
 msgid "Seasonality by Year"
 msgstr "按年份的季节性"
 
+msgid "Seasonality on the chart"
+msgstr "图表上的季节性"
+
 msgid "Seconds"
 msgstr "秒"
 
@@ -6563,6 +6593,9 @@ msgstr "私密密钥"
 
 msgid "Secure connection failed"
 msgstr "安全连接失败"
+
+msgid "See what was bought and sold at each price inside every crypto candle. Pick Footprint in the bars style menu."
+msgstr "查看每根加密货币K线内每个价格的买入量和卖出量。在K线样式菜单中选择足迹图。"
 
 msgid "See your price alerts as lines on the chart and drag one to move its alert. Turn them on in Chart settings → Scales and lines."
 msgstr "把价格提醒显示为图表上的线，拖动一条线即可移动其提醒。在图表设置 → 坐标轴和线中开启。"
@@ -7152,6 +7185,9 @@ msgstr "止损单"
 msgid "Strategies on live bars"
 msgstr "实时 K 线上的策略"
 
+msgid "Strategies that reverse at full size really reverse, and a margin call sells just enough to cover."
+msgstr "满仓反手的策略会真正反手，追加保证金时只卖出所需的数量。"
+
 msgid "Strategy"
 msgstr "策略"
 
@@ -7582,6 +7618,9 @@ msgstr "此市场没有免费的订单簿。加密货币交易所有。"
 msgid "There's no image or file on the clipboard."
 msgstr "剪贴板中没有图片或文件。"
 
+msgid "They're built from the smaller bars inside each candle, so the volume sits at the prices where it traded."
+msgstr "由每根K线内更小的K线构成，成交量会落在实际成交的价格上。"
+
 msgid "Thinking"
 msgstr "思考中"
 
@@ -7826,6 +7865,9 @@ msgstr "真实波幅"
 
 msgid "True Strength Index"
 msgstr "真实强弱指数"
+
+msgid "Truer volume profiles"
+msgstr "更准确的成交量分布"
 
 msgid "Trust"
 msgstr "信任"

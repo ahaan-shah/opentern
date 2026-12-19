@@ -33,6 +33,65 @@ pub struct Notes {
 /// changed and why it helps, not how it works.
 pub const RELEASES: &[Notes] = &[
     Notes {
+        version: "0.3.29",
+        items: &[
+            Item {
+                icon: ph::CHART_BAR,
+                title: nt!("Footprint charts"),
+                body: nt!(
+                    "See what was bought and sold at each price inside every crypto candle. Pick Footprint in the bars style menu."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::ROWS,
+                title: nt!("Truer volume profiles"),
+                body: nt!(
+                    "They're built from the smaller bars inside each candle, so the volume sits at the prices where it traded."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::CODE,
+                title: nt!("Clearer Pine errors"),
+                body: nt!(
+                    "Common slips say what's wrong and how to fix it, on the right line, and misspelt names get a suggestion."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::SLIDERS_HORIZONTAL,
+                title: nt!("Pivot points your way"),
+                body: nt!(
+                    "Each level has its own switch and colour, periods go up to 10 years, and the next session's levels show once the market closes."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::CALENDAR_BLANK,
+                title: nt!("Seasonality on the chart"),
+                body: nt!(
+                    "A table of each month's change by year, and a box showing where an average month would end."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::SCALES,
+                title: nt!("Backtests closer to a broker's"),
+                body: nt!(
+                    "Strategies that reverse at full size really reverse, and a margin call sells just enough to cover."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::PUSH_PIN,
+                title: nt!("Handier Editor"),
+                body: nt!("Pin files to the top, drag tabs into order, and open the file you closed last again."),
+                image: None,
+            },
+        ],
+    },
+    Notes {
         version: "0.3.28",
         items: &[
             Item {

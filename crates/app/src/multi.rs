@@ -338,6 +338,18 @@ pub struct ChartWindow {
 }
 
 impl LayoutState {
+    /// Every chart: the grid's, the ones it has no room for, and those in
+    /// their own windows.
+    pub fn all_charts(&self) -> impl Iterator<Item = &ChartState> {
+        self.charts.iter().chain(self.windows.iter().map(|w| &w.chart))
+    }
+
+    pub fn all_charts_mut(&mut self) -> impl Iterator<Item = &mut ChartState> {
+        self.charts
+            .iter_mut()
+            .chain(self.windows.iter_mut().map(|w| &mut w.chart))
+    }
+
     /// Reads a layout, including ones saved before there were grids (a
     /// single chart's state).
     pub fn parse(json: &str) -> Option<LayoutState> {
@@ -619,7 +631,11 @@ impl App {
                 && let Some(s) = kept
             {
                 while charts.len() < i {
-                    let first = charts[0].clone();
+                    // (A copy, not the same chart twice.)
+                    let first = ChartState {
+                        key: 0,
+                        ..charts[0].clone()
+                    };
                     charts.push(first);
                 }
                 charts.push(s.clone());
@@ -788,7 +804,7 @@ impl App {
             // then the new one takes its place, and nothing is lost.
             let new = self.new_chart();
             let chart = match self.multi.take_kept(i) {
-                Some(state) if !new.state().covers(&state) => Chart::from_state(0, state),
+                Some(state) if !new.state().covers(&state) => Chart::back(state),
                 _ => {
                     // NEW CHARTS can still change it until it does.
                     self.multi.made.push((i, new.state()));

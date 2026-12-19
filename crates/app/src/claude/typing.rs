@@ -306,10 +306,7 @@ fn changed(old: &str, new: &str) -> (usize, usize) {
 impl App {
     /// A file of the Editor's (text it can show), by the path an agent gave.
     fn script_key(&self, path: &str) -> Option<String> {
-        let dir = self.scripts_dir();
-        let p = std::path::Path::new(path);
-        let rel = if p.is_absolute() { p.strip_prefix(&dir).ok()? } else { p };
-        let key = rel.to_string_lossy().replace('\\', "/");
+        let key = super::tools::in_scripts(&self.scripts_dir(), path)?;
         Lang::of_file(&key).filter(|l| *l != Lang::Image).map(|_| key)
     }
 

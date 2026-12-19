@@ -213,6 +213,9 @@ msgstr "Особая сессия"
 msgid "A steadier install line"
 msgstr "Более надёжная команда установки"
 
+msgid "A table of each month's change by year, and a box showing where an average month would end."
+msgstr "Таблица изменений каждого месяца по годам и рамка, которая показывает, где закончился бы средний месяц."
+
 msgid "A top bar that fits"
 msgstr "Верхняя панель, которая помещается"
 
@@ -859,6 +862,9 @@ msgstr "Создаётся копия"
 
 msgid "Backtest's max drawdown"
 msgstr "Макс. просадка бэктеста"
+
+msgid "Backtests closer to a broker's"
+msgstr "Бэктесты ближе к брокеру"
 
 msgid "Backup"
 msgstr "Резервная копия"
@@ -1537,6 +1543,9 @@ msgstr "Удалить сохранённые логотипы"
 msgid "Clear the price cache?"
 msgstr "Очистить кэш цен?"
 
+msgid "Clearer Pine errors"
+msgstr "Понятные ошибки Pine"
+
 msgid "Clearing…"
 msgstr "Очистка…"
 
@@ -1664,6 +1673,9 @@ msgstr "Сырьё"
 
 msgid "Commodity Channel Index"
 msgstr "Индекс товарного канала (CCI)"
+
+msgid "Common slips say what's wrong and how to fix it, on the right line, and misspelt names get a suggestion."
+msgstr "Частые ошибки объясняют, что не так и как исправить, на нужной строке, а для опечаток в именах есть подсказка."
 
 msgid "Compare"
 msgstr "Сравнить"
@@ -2450,6 +2462,9 @@ msgstr "У каждого графика в углу есть кнопка ра�
 msgid "Each drawing is one go; pick the tool again for the next."
 msgstr "Один рисунок за раз; для следующего выберите инструмент снова."
 
+msgid "Each level has its own switch and colour, periods go up to 10 years, and the next session's levels show once the market closes."
+msgstr "У каждого уровня свой переключатель и цвет, периоды до 10 лет, а после закрытия рынка видны уровни следующей сессии."
+
 msgid "Each one's change over the period, from the same start"
 msgstr "Изменение каждого за период от одной точки"
 
@@ -2875,6 +2890,9 @@ msgstr "Шрифт"
 msgid "Footprint"
 msgstr "Футпринт"
 
+msgid "Footprint charts"
+msgstr "Футпринт-графики"
+
 msgid "Footprints need an interval from 1 minute to 1 day"
 msgstr "Для футпринтов нужен интервал от 1 минуты до 1 дня"
 
@@ -3084,6 +3102,9 @@ msgstr ""
 
 msgid "Halifax"
 msgstr "Галифакс"
+
+msgid "Handier Editor"
+msgstr "Удобнее в редакторе"
 
 msgid "Hangul Proclamation Day"
 msgstr "День хангыля"
@@ -5480,6 +5501,9 @@ msgstr "Выберите первый график"
 msgid "Pin"
 msgstr "Закрепить"
 
+msgid "Pin files to the top, drag tabs into order, and open the file you closed last again."
+msgstr "Закрепляйте файлы сверху, перетаскивайте вкладки и снова открывайте последний закрытый файл."
+
 msgid "Pine functions in loops, one-cancels-the-other orders and Heikin Ashi fills match TradingView, and alerts no longer fire on a late price."
 msgstr "Функции Pine в циклах, ордера, где один отменяет другой, и исполнения на Хейкен-Аши совпадают с TradingView, а оповещения больше не срабатывают на запоздалой цене."
 
@@ -5527,6 +5551,9 @@ msgstr "Стандартные пивоты"
 
 msgid "Pivot legs"
 msgstr "Плечи пивота"
+
+msgid "Pivot points your way"
+msgstr "Пивоты на ваш вкус"
 
 msgid "Pivots timeframe"
 msgstr "Таймфрейм пивотов"
@@ -6555,6 +6582,9 @@ msgstr "Сезонность"
 msgid "Seasonality by Year"
 msgstr "Сезонность по годам"
 
+msgid "Seasonality on the chart"
+msgstr "Сезонность на графике"
+
 msgid "Seconds"
 msgstr "Секунды"
 
@@ -6563,6 +6593,9 @@ msgstr "Секретный ключ"
 
 msgid "Secure connection failed"
 msgstr "Ошибка защищённого соединения"
+
+msgid "See what was bought and sold at each price inside every crypto candle. Pick Footprint in the bars style menu."
+msgstr "Смотрите, что покупали и продавали по каждой цене внутри каждой криптосвечи. Выберите «Футпринт» в меню стиля баров."
 
 msgid "See your price alerts as lines on the chart and drag one to move its alert. Turn them on in Chart settings → Scales and lines."
 msgstr "Ценовые оповещения видны как линии на графике; перетащите линию, чтобы сдвинуть оповещение. Включаются в Настройках графика → Шкалы и линии."
@@ -7152,6 +7185,9 @@ msgstr "Стоп"
 msgid "Strategies on live bars"
 msgstr "Стратегии на живых барах"
 
+msgid "Strategies that reverse at full size really reverse, and a margin call sells just enough to cover."
+msgstr "Стратегии, которые переворачиваются на весь объём, действительно переворачиваются, а маржин-колл продаёт ровно сколько нужно."
+
 msgid "Strategy"
 msgstr "Стратегия"
 
@@ -7582,6 +7618,9 @@ msgstr "Для этого рынка нет бесплатного стакан�
 msgid "There's no image or file on the clipboard."
 msgstr "В буфере обмена нет изображения или файла."
 
+msgid "They're built from the smaller bars inside each candle, so the volume sits at the prices where it traded."
+msgstr "Они строятся по меньшим барам внутри каждой свечи, поэтому объём стоит на тех ценах, где шла торговля."
+
 msgid "Thinking"
 msgstr "Думает"
 
@@ -7826,6 +7865,9 @@ msgstr "Истинный диапазон"
 
 msgid "True Strength Index"
 msgstr "Индекс истинной силы"
+
+msgid "Truer volume profiles"
+msgstr "Более точные профили объёма"
 
 msgid "Trust"
 msgstr "Доверять"

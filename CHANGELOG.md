@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.29 (2026-12-20)
+
+Footprint charts show what was bought and sold at each price, volume profiles are built from smaller bars, Pine errors say what's wrong and how to fix it, pivots and Seasonality do more, and backtests count more like a broker.
 
 ### Added
 - **Footprint charts** for crypto: pick Footprint in the bars style menu to see what was sold (left) and bought (right) at each price inside every bar, with the busiest price outlined, imbalances marked, and the bar's delta and total under it. They come from the exchange's own trades (Binance, Bybit, OKX and Kraken), never an estimate; a bar whose trades aren't all there stays a candle. Row size and imbalance are in Chart settings → Symbol.
@@ -26,6 +28,14 @@
 ### Fixed
 - **Antigravity in Auto** no longer asks before each of Opentern's own tools (its 1.6 update changed how it names them).
 - **Script tables that fill their pane** stay clear of the indicator's name and values, and their text shrinks to fit thin rows.
+- **The agent's undo across workspaces:** a change to a chart's indicators, drawings or symbol isn't forgotten when you ask from another workspace; it can be taken back once you switch to that one. New candle colours no longer make it think the indicators changed (issue #145).
+- **"Apply to all charts"** reaches charts in their own windows in the other workspaces too.
+- **Long histories on big intervals** (Binance and Coinbase, e.g. thousands of weekly bars) load instead of failing (issue #145).
+- **Bybit's temporary bans** are no longer mistaken for a country block when the refusal page only mentions a region, so Opentern waits them out (issue #145).
+- **Deleting a picture** also takes it out of notes in subfolders, and pictures linked by a full `file:///` path show on Windows (issue #145).
+- **Renaming only the case** of a file or folder (notes.md to Notes.md) works on Windows and macOS (issue #145).
+- **Importing and exporting** never touch a file of yours with a similar name (issue #145).
+- **The agent's debugger** opens a script once whatever way its path is written, and only from the scripts folder (issue #145).
 - **Arrays, maps and objects inside `request.security` with lookahead** no longer collect the same bar again on every chart bar.
 - **A bracket that's never closed** is named, on its own line ("Missing ')'"), instead of "Expected ','".
 - **A script that doesn't work yet isn't added to the chart** as an empty row: it opens in the Editor at the line with the error. One that worked before keeps running as it last did. Reported in discussion #143.

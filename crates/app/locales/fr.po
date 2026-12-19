@@ -213,6 +213,9 @@ msgstr "Une séance spéciale"
 msgid "A steadier install line"
 msgstr "Une commande d'installation plus fiable"
 
+msgid "A table of each month's change by year, and a box showing where an average month would end."
+msgstr "Un tableau de la variation de chaque mois par année, et un cadre qui montre où finirait un mois moyen."
+
 msgid "A top bar that fits"
 msgstr "Une barre qui s'adapte"
 
@@ -859,6 +862,9 @@ msgstr "Sauvegarde en cours"
 
 msgid "Backtest's max drawdown"
 msgstr "Drawdown max. du backtest"
+
+msgid "Backtests closer to a broker's"
+msgstr "Des backtests plus proches d'un courtier"
 
 msgid "Backup"
 msgstr "Sauvegarde"
@@ -1537,6 +1543,9 @@ msgstr "Effacer les logos enregistrés"
 msgid "Clear the price cache?"
 msgstr "Vider le cache des prix ?"
 
+msgid "Clearer Pine errors"
+msgstr "Des erreurs Pine plus claires"
+
 msgid "Clearing…"
 msgstr "Nettoyage…"
 
@@ -1664,6 +1673,9 @@ msgstr "Matières premières"
 
 msgid "Commodity Channel Index"
 msgstr "Commodity Channel Index"
+
+msgid "Common slips say what's wrong and how to fix it, on the right line, and misspelt names get a suggestion."
+msgstr "Les erreurs courantes disent ce qui ne va pas et comment le corriger, à la bonne ligne, et un nom mal écrit reçoit une suggestion."
 
 msgid "Compare"
 msgstr "Comparer"
@@ -2450,6 +2462,9 @@ msgstr "Chaque graphique a un bouton pour l'agrandir dans son coin, et un clic s
 msgid "Each drawing is one go; pick the tool again for the next."
 msgstr "Un dessin à la fois ; rechoisissez l’outil pour le suivant."
 
+msgid "Each level has its own switch and colour, periods go up to 10 years, and the next session's levels show once the market closes."
+msgstr "Chaque niveau a son interrupteur et sa couleur, les périodes vont jusqu'à 10 ans, et les niveaux de la prochaine séance s'affichent après la clôture."
+
 msgid "Each one's change over the period, from the same start"
 msgstr "La variation de chacun sur la période, depuis le même départ"
 
@@ -2875,6 +2890,9 @@ msgstr "Police"
 msgid "Footprint"
 msgstr "Footprint"
 
+msgid "Footprint charts"
+msgstr "Graphiques footprint"
+
 msgid "Footprints need an interval from 1 minute to 1 day"
 msgstr "Les footprints demandent un intervalle de 1 minute à 1 jour"
 
@@ -3084,6 +3102,9 @@ msgstr ""
 
 msgid "Halifax"
 msgstr "Halifax"
+
+msgid "Handier Editor"
+msgstr "Un Éditeur plus pratique"
 
 msgid "Hangul Proclamation Day"
 msgstr "Jour du hangeul"
@@ -5480,6 +5501,9 @@ msgstr "Choisissez votre premier graphique"
 msgid "Pin"
 msgstr "Épingler"
 
+msgid "Pin files to the top, drag tabs into order, and open the file you closed last again."
+msgstr "Épinglez des fichiers en haut, réordonnez les onglets en les glissant et rouvrez le dernier fichier fermé."
+
 msgid "Pine functions in loops, one-cancels-the-other orders and Heikin Ashi fills match TradingView, and alerts no longer fire on a late price."
 msgstr "Les fonctions Pine dans les boucles, les ordres où l'un annule l'autre et les exécutions en Heikin Ashi correspondent à TradingView, et les alertes ne se déclenchent plus sur un prix en retard."
 
@@ -5527,6 +5551,9 @@ msgstr "Points pivots standard"
 
 msgid "Pivot legs"
 msgstr "Branches du pivot"
+
+msgid "Pivot points your way"
+msgstr "Les points pivots à votre façon"
 
 msgid "Pivots timeframe"
 msgstr "Unité de temps des pivots"
@@ -6555,6 +6582,9 @@ msgstr "Saisonnalité"
 msgid "Seasonality by Year"
 msgstr "Saisonnalité par année"
 
+msgid "Seasonality on the chart"
+msgstr "La saisonnalité sur le graphique"
+
 msgid "Seconds"
 msgstr "Secondes"
 
@@ -6563,6 +6593,9 @@ msgstr "Clé secrète"
 
 msgid "Secure connection failed"
 msgstr "Échec de la connexion sécurisée"
+
+msgid "See what was bought and sold at each price inside every crypto candle. Pick Footprint in the bars style menu."
+msgstr "Voyez ce qui a été acheté et vendu à chaque prix dans chaque bougie crypto. Choisissez Footprint dans le menu du style des barres."
 
 msgid "See your price alerts as lines on the chart and drag one to move its alert. Turn them on in Chart settings → Scales and lines."
 msgstr "Voyez vos alertes de prix comme des lignes sur le graphique et faites-en glisser une pour déplacer son alerte. À activer dans Réglages du graphique → Échelles et lignes."
@@ -7152,6 +7185,9 @@ msgstr "Stop"
 msgid "Strategies on live bars"
 msgstr "Stratégies sur les barres en direct"
 
+msgid "Strategies that reverse at full size really reverse, and a margin call sells just enough to cover."
+msgstr "Les stratégies qui s'inversent à pleine taille s'inversent vraiment, et un appel de marge ne vend que le nécessaire."
+
 msgid "Strategy"
 msgstr "Stratégie"
 
@@ -7582,6 +7618,9 @@ msgstr "Il n’y a pas de carnet d’ordres gratuit pour ce marché. Les platefo
 msgid "There's no image or file on the clipboard."
 msgstr "Aucune image ni fichier dans le presse-papiers."
 
+msgid "They're built from the smaller bars inside each candle, so the volume sits at the prices where it traded."
+msgstr "Ils sont construits à partir des petites barres de chaque bougie, pour que le volume soit aux prix où il s'est échangé."
+
 msgid "Thinking"
 msgstr "Réflexion"
 
@@ -7826,6 +7865,9 @@ msgstr "Amplitude vraie"
 
 msgid "True Strength Index"
 msgstr "True Strength Index"
+
+msgid "Truer volume profiles"
+msgstr "Des profils de volume plus justes"
 
 msgid "Trust"
 msgstr "Faire confiance"

@@ -153,7 +153,8 @@ impl Provider for Coinbase {
         // still at most 300 bars. A window one bar shorter dropped the bar
         // at every seam whose end wasn't on the grid (Dec 2026).
         provider::page_back_at_once(
-            |e| self.window(sym, tf, e - ms * PAGE + 1000, e),
+            // (It refuses a start before 1970 too.)
+            |e| self.window(sym, tf, (e - ms * PAGE + 1000).max(0), e),
             end,
             n,
             ms * PAGE,

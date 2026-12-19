@@ -554,7 +554,8 @@ asked again at once.
   `EGeneral:Too many requests`, Bitfinex 11010). A limit pauses every
   request to that service for `Retry-After`, else 2 min doubling to 15
   (Bybit 10: its ban; it says more than 30 min may be permanent; a 403
-  whose page names a country or region is its country block (the US and
+  whose page says it's the visitor's country or region
+  (`blocks_the_country`; one only mentioned isn't, issue #145) is its country block (the US and
   mainland China), read as a region block like a 451: `REGION_BLOCKED`,
   no pause; the page's wording is from reports, unverified: no blocked
   network to try). Issue #137 (Dec 2026): a Bybit ban after 3 synced

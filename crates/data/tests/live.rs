@@ -2016,6 +2016,27 @@ fn weeks_and_months_from_days_through_the_hub() {
     assert_eq!(failures, 0);
 }
 
+/// Asking for more bars than there are since 1970 gives all there are
+/// (issue #145: the exchanges refuse an earlier time).
+#[test]
+#[ignore]
+fn more_bars_than_the_history_is_fine() {
+    use opentern_data::provider::Provider;
+    let b = opentern_data::binance::Binance::default();
+    let c = opentern_data::coinbase::Coinbase::default();
+    let all: [(&dyn Provider, &str, &str, usize); 3] = [
+        (&b, "BINANCE:BTCUSDT", "1W", 5_000),
+        (&b, "BINANCE:BTCUSDT", "1D", 25_000),
+        (&c, "COINBASE:BTCUSD", "1D", 25_000),
+    ];
+    for (p, id, tf, n) in all {
+        let now = jiff::Timestamp::now().as_millisecond();
+        let bars = p.before(&crypto(id), Timeframe::parse(tf).unwrap(), now, n).unwrap();
+        println!("{id} {tf}: {} bars of {n} asked for", bars.len());
+        assert!(bars.len() > 400);
+    }
+}
+
 /// Footprints against the exchanges' own bars: every bar that has one adds
 /// up to that bar's volume, and none has trades outside its range.
 /// `FOOTPRINTS=BINANCE:BTCUSDT@5m` picks one.

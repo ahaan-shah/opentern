@@ -540,13 +540,24 @@ pub fn export(dir: &Path, items: &[Item], out: &Path) -> Result<Manifest> {
     export_files(dir, items, out, true)
 }
 
+/// A free name beside `path` to write it under first: never one of the
+/// user's own files (`foo.part` beside `foo.opentern` is a browser's
+/// unfinished download), and short whatever the file's called.
+fn beside(path: &Path) -> PathBuf {
+    let pid = std::process::id();
+    (0u32..)
+        .map(|k| path.with_file_name(format!(".opentern-{pid}-{k}.part")))
+        .find(|p| p.symlink_metadata().is_err())
+        .expect("a free name")
+}
+
 /// [`export`], with the whole of the Editor's folder or only its scripts and
 /// notes.
 fn export_files(dir: &Path, items: &[Item], out: &Path, whole: bool) -> Result<Manifest> {
     let mut conn = read_only(dir)?;
     // One read transaction, so the file is one moment in time.
     let tx = conn.transaction()?;
-    let part = out.with_extension("part");
+    let part = beside(out);
     if let Some(parent) = out.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -1118,7 +1129,7 @@ fn apply_scripts(root: &Path, scripts: Vec<(String, Vec<u8>)>, mode: Mode, whole
     let mut left_out = Vec::new();
     for (rel, bytes) in scripts {
         let path = root.join(&rel);
-        let tmp = path.with_extension("import-part");
+        let tmp = beside(&path);
         let saved = (!cfg!(windows) || windows_can_save(&rel))
             && path.parent().is_none_or(|p| std::fs::create_dir_all(p).is_ok())
             && std::fs::write(&tmp, &bytes).is_ok()
@@ -2345,7 +2356,32 @@ mod tests {
         assert!(export(from.path(), &Item::ALL, &blocker.join("out.opentern")).is_err());
         let f = file_in(tmp.path());
         export(from.path(), &Item::ALL, &f).unwrap();
-        assert!(!f.with_extension("part").exists());
+        let left = std::fs::read_dir(tmp.path()).unwrap().flatten();
+        let mut left: Vec<_> = left.map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        left.sort();
+        let mut want = vec![
+            "blocker".to_string(),
+            f.file_name().unwrap().to_string_lossy().into_owned(),
+        ];
+        want.sort();
+        assert_eq!(left, want, "no working file stays");
+    }
+
+    /// A file of the user's beside the one being written stays as it is.
+    #[test]
+    fn working_files_never_take_a_users_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        let p = |n: &str| tmp.path().join(n);
+        std::fs::write(p("foo.import-part"), "mine").unwrap();
+        std::fs::write(p("foo.part"), "a download").unwrap();
+        let files = vec![("foo.pine".to_string(), b"plot(1)".to_vec())];
+        assert!(apply_scripts(tmp.path(), files, Mode::Merge, false).unwrap().is_empty());
+        seeded(&p("w"));
+        export(&p("w"), &Item::ALL, &p("foo.opentern")).unwrap();
+        assert_eq!(std::fs::read_to_string(p("foo.import-part")).unwrap(), "mine");
+        assert_eq!(std::fs::read_to_string(p("foo.part")).unwrap(), "a download");
+        assert_eq!(std::fs::read_to_string(p("foo.pine")).unwrap(), "plot(1)");
+        assert_eq!(std::fs::read_dir(tmp.path()).unwrap().count(), 5, "nothing left over");
     }
 
     #[test]

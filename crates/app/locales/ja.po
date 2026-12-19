@@ -213,6 +213,9 @@ msgstr "特別セッション"
 msgid "A steadier install line"
 msgstr "より確実なインストールコマンド"
 
+msgid "A table of each month's change by year, and a box showing where an average month would end."
+msgstr "年ごとの各月の変化の表と、平均的な月ならどこで終わるかを示す枠を表示します。"
+
 msgid "A top bar that fits"
 msgstr "収まるトップバー"
 
@@ -859,6 +862,9 @@ msgstr "バックアップ中"
 
 msgid "Backtest's max drawdown"
 msgstr "バックテストの最大ドローダウン"
+
+msgid "Backtests closer to a broker's"
+msgstr "ブローカーに近いバックテスト"
 
 msgid "Backup"
 msgstr "バックアップ"
@@ -1537,6 +1543,9 @@ msgstr "保存済みロゴを消去"
 msgid "Clear the price cache?"
 msgstr "価格キャッシュを消去しますか?"
 
+msgid "Clearer Pine errors"
+msgstr "わかりやすいPineのエラー"
+
 msgid "Clearing…"
 msgstr "消去中…"
 
@@ -1664,6 +1673,9 @@ msgstr "商品"
 
 msgid "Commodity Channel Index"
 msgstr "商品チャネル指数 (CCI)"
+
+msgid "Common slips say what's wrong and how to fix it, on the right line, and misspelt names get a suggestion."
+msgstr "よくあるミスは、何が間違いでどう直すかを正しい行に表示し、名前の打ち間違いには候補を示します。"
 
 msgid "Compare"
 msgstr "比較"
@@ -2450,6 +2462,9 @@ msgstr "各チャートの角に最大化ボタンがあり、左上の時間足
 msgid "Each drawing is one go; pick the tool again for the next."
 msgstr "描画は1回ずつ。次はツールを選び直します。"
 
+msgid "Each level has its own switch and colour, periods go up to 10 years, and the next session's levels show once the market closes."
+msgstr "レベルごとに表示の切り替えと色があり、期間は10年まで選べ、市場が閉じると次のセッションのレベルを表示します。"
+
 msgid "Each one's change over the period, from the same start"
 msgstr "同じ起点からの、期間中のそれぞれの変化"
 
@@ -2875,6 +2890,9 @@ msgstr "フォント"
 msgid "Footprint"
 msgstr "フットプリント"
 
+msgid "Footprint charts"
+msgstr "フットプリントチャート"
+
 msgid "Footprints need an interval from 1 minute to 1 day"
 msgstr "フットプリントには1分から1日までの時間足が必要です"
 
@@ -3084,6 +3102,9 @@ msgstr ""
 
 msgid "Halifax"
 msgstr "ハリファックス"
+
+msgid "Handier Editor"
+msgstr "便利になったエディター"
 
 msgid "Hangul Proclamation Day"
 msgstr "ハングルの日"
@@ -5480,6 +5501,9 @@ msgstr "最初のチャートを選択"
 msgid "Pin"
 msgstr "ピン留め"
 
+msgid "Pin files to the top, drag tabs into order, and open the file you closed last again."
+msgstr "ファイルを上にピン留めし、タブをドラッグで並べ替え、最後に閉じたファイルを開き直せます。"
+
 msgid "Pine functions in loops, one-cancels-the-other orders and Heikin Ashi fills match TradingView, and alerts no longer fire on a late price."
 msgstr "ループ内の Pine 関数、OCO 注文、平均足での約定が TradingView と一致し、遅れて届いた価格でアラートが発火することもなくなりました。"
 
@@ -5527,6 +5551,9 @@ msgstr "ピボットポイント 標準"
 
 msgid "Pivot legs"
 msgstr "ピボットの足数"
+
+msgid "Pivot points your way"
+msgstr "ピボットポイントを自分好みに"
 
 msgid "Pivots timeframe"
 msgstr "ピボットの時間枠"
@@ -6555,6 +6582,9 @@ msgstr "季節性"
 msgid "Seasonality by Year"
 msgstr "年別の季節性"
 
+msgid "Seasonality on the chart"
+msgstr "チャートに季節性"
+
 msgid "Seconds"
 msgstr "秒"
 
@@ -6563,6 +6593,9 @@ msgstr "シークレットキー"
 
 msgid "Secure connection failed"
 msgstr "安全な接続に失敗しました"
+
+msgid "See what was bought and sold at each price inside every crypto candle. Pick Footprint in the bars style menu."
+msgstr "暗号資産の各ローソク足の中で、価格ごとに何が買われ、売られたかを表示します。バーのスタイルのメニューでフットプリントを選んでください。"
 
 msgid "See your price alerts as lines on the chart and drag one to move its alert. Turn them on in Chart settings → Scales and lines."
 msgstr "価格アラートをチャート上のラインで表示し、ドラッグでアラートを動かせます。チャート設定 → スケールとラインでオンにします。"
@@ -7152,6 +7185,9 @@ msgstr "逆指値"
 msgid "Strategies on live bars"
 msgstr "リアルタイムの足でのストラテジー"
 
+msgid "Strategies that reverse at full size really reverse, and a margin call sells just enough to cover."
+msgstr "全額でのドテンが実際に行われ、マージンコールは必要な分だけ売ります。"
+
 msgid "Strategy"
 msgstr "ストラテジー"
 
@@ -7582,6 +7618,9 @@ msgstr "この市場には無料の板情報がありません。暗号資産の
 msgid "There's no image or file on the clipboard."
 msgstr "クリップボードに画像もファイルもありません。"
 
+msgid "They're built from the smaller bars inside each candle, so the volume sits at the prices where it traded."
+msgstr "各ローソク足の中の小さい足から作るので、出来高は実際に取引された価格に表示されます。"
+
 msgid "Thinking"
 msgstr "考え中"
 
@@ -7826,6 +7865,9 @@ msgstr "トゥルーレンジ"
 
 msgid "True Strength Index"
 msgstr "真の強度指数"
+
+msgid "Truer volume profiles"
+msgstr "より正確な出来高プロファイル"
 
 msgid "Trust"
 msgstr "信頼する"

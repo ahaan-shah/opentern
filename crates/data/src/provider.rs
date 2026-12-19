@@ -247,9 +247,9 @@ fn read_json(
     })?;
     let status = resp.status().as_u16();
     // Bybit's 403 is its IP ban, unless it's the country block (its
-    // CDN's page names the country or region; Bybit refuses the United
-    // States and mainland China): that's no reason to wait, and it reads
-    // as the region block it is (as a 451 would), not "an error (403)".
+    // CDN's page says it's the visitor's; Bybit refuses the United States
+    // and mainland China): that's no reason to wait, and it reads as the
+    // region block it is (as a 451 would), not "an error (403)".
     if status == 403 && svc.limits(403) {
         let page = resp
             .body_mut()
@@ -258,7 +258,7 @@ fn read_json(
             .read_to_string()
             .unwrap_or_default()
             .to_ascii_lowercase();
-        if page.contains("country") || page.contains("region") {
+        if blocks_the_country(&page) {
             return Err(Fail::Status(451));
         }
     }
@@ -284,6 +284,27 @@ fn read_json(
     }
     svc.answered();
     Ok(v)
+}
+
+/// Whether a refusal page (in lower case) says it's about where the visitor
+/// is. A page that only mentions a region (its own server's, say) isn't
+/// that, and taking it for one would keep asking through an IP ban (issue
+/// #145).
+fn blocks_the_country(page: &str) -> bool {
+    let words: Vec<&str> = page
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect();
+    let page = words.join(" ");
+    let place = ["country", "region", "location", "jurisdiction"];
+    place.iter().any(|p| {
+        ["your", "your current", "this", "certain", "some", "restricted"]
+            .iter()
+            .any(|w| format!(" {page} ").contains(&format!(" {w} {p} ")))
+    }) || page.contains("country or region")
+        || page.contains("countries or regions")
+        || page.contains("restricted countries")
+        || page.contains("restricted regions")
 }
 
 /// A reply whose status says "too many requests": pauses `svc` for as
@@ -583,7 +604,9 @@ pub(crate) fn get_json_with(agent: &ureq::Agent, url: &str, headers: &[(&str, &s
 pub(crate) fn page_back(mut fetch: impl FnMut(i64) -> Result<Vec<Bar>>, end: i64, n: usize) -> Result<Vec<Bar>> {
     let mut out: Vec<Bar> = Vec::new();
     let mut end = end - 1;
-    while out.len() < n {
+    // (No market is older than 1970, and the exchanges refuse a time before
+    // it.)
+    while out.len() < n && end >= 0 {
         let page: Vec<Bar> = fetch(end)?.into_iter().filter(|b| b.time <= end).collect();
         let Some(first) = page.first() else { break };
         end = first.time - 1;
@@ -600,7 +623,9 @@ pub(crate) fn page_back(mut fetch: impl FnMut(i64) -> Result<Vec<Bar>>, end: i64
 /// window about `span` ms long, and the windows are laid end to end back
 /// from `end`. A window with fewer bars (a quiet market) only leaves more
 /// to ask for in the next round; a round whose oldest window is empty has
-/// reached the start of the history. The source's own spacing
+/// reached the start of the history. No window ends before 1970: the
+/// exchanges refuse such a time (issue #145), and one refused page would
+/// lose them all. The source's own spacing
 /// (`limits`) keeps them to its rate.
 pub(crate) fn page_back_at_once(
     fetch: impl Fn(i64) -> Result<Vec<Bar>> + Sync,
@@ -615,9 +640,13 @@ pub(crate) fn page_back_at_once(
     let per_page = per_page.max(1);
     let mut out: std::collections::BTreeMap<i64, Bar> = std::collections::BTreeMap::new();
     let mut e = end - 1;
-    while out.len() < n {
+    while out.len() < n && e >= 0 {
         let pages = (n - out.len()).div_ceil(per_page).clamp(1, 32);
-        let ends: Vec<i64> = (0..pages as i64).map(|k| e - k * span).collect();
+        let ends: Vec<i64> = (0..pages as i64)
+            .map(|k| e - k * span)
+            .take_while(|&e| e >= 0)
+            .collect();
+        let pages = ends.len();
         let got: Vec<Result<Vec<Bar>>> = std::thread::scope(|sc| {
             let hs: Vec<_> = ends
                 .iter()
@@ -1081,6 +1110,40 @@ mod paging_at_once_tests {
         }
     }
 
+    /// More bars than fit since 1970 (Binance's 1W at 5,000): no window
+    /// ends before it, which the exchanges refuse, and nothing is lost.
+    #[test]
+    fn pages_never_ask_for_a_time_before_1970() {
+        let times: Vec<i64> = (500..1_000).collect();
+        let asked = |e: i64| -> Result<Vec<Bar>> {
+            if e < 0 {
+                return Err(Error::Bad("refused".into()));
+            }
+            let i = times.partition_point(|&t| t <= e);
+            Ok(times[i.saturating_sub(10)..i].iter().map(|&t| bar(t)).collect())
+        };
+        for n in [400, 1_000, 5_000, 100_000] {
+            let got = page_back_at_once(asked, 1_000, n, 10, 10).unwrap();
+            assert_eq!(got.len(), n.min(500), "n {n}");
+            let got = page_back_at_once(asked, 1_000, n, 400, 10).unwrap();
+            assert!(!got.is_empty(), "n {n}");
+        }
+        // A source with bars from the very start.
+        let all = |e: i64| {
+            assert!(e >= 0);
+            Ok((0..=e)
+                .rev()
+                .take(10)
+                .map(bar)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect())
+        };
+        assert_eq!(page_back(all, 35, 100).unwrap().len(), 35);
+        assert_eq!(page_back_at_once(all, 35, 100, 10, 10).unwrap().len(), 35);
+    }
+
     /// Asking for pages at once gives exactly what one page at a time
     /// does: with gaps in the market, at the start of the history, and
     /// for both kinds of source (n bars before a time, or a time window).
@@ -1187,8 +1250,13 @@ mod forbidden_tests {
         assert!(matches!(r, Err(Fail::Status(451))), "the region block");
         assert!(matches!(fail_error(Fail::Status(451)), Error::Blocked));
         assert!(!svc.paused(now_ms()), "nothing waits on it");
+        assert!(blocks_the_country("not available in your country/region."));
+        assert!(blocks_the_country("service is restricted in your current location"));
+        // A page that only mentions one isn't about where the user is.
+        assert!(!blocks_the_country("blocked by waf. server region: us-east-1"));
+        assert!(!blocks_the_country("select country: <option>france</option>"));
         // Any other 403 is the IP ban: every request waits 10 minutes.
-        let r = ask(&svc, &forbidden("access too frequent"));
+        let r = ask(&svc, &forbidden("access too frequent (edge region: ap-southeast-1)"));
         assert!(matches!(r, Err(Fail::Limited(_))));
         assert!(svc.paused(now_ms() + 9 * 60_000) && !svc.paused(now_ms() + 11 * 60_000));
     }

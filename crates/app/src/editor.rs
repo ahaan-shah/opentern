@@ -1020,6 +1020,33 @@ pub(crate) enum Place {
     After(String),
 }
 
+/// Whether two paths are one file or folder by name: in the same folder,
+/// and alike but for the case where the disk doesn't tell it apart
+/// (Windows, macOS). A link and what it points to are two.
+pub(crate) fn same_file(a: &std::path::Path, b: &std::path::Path) -> bool {
+    if a == b {
+        return true;
+    }
+    let (Some(x), Some(y)) = (a.file_name(), b.file_name()) else {
+        return false;
+    };
+    let folder = |p: &std::path::Path| p.parent().and_then(|p| p.canonicalize().ok());
+    let Some(dir) = folder(a).filter(|d| folder(b).as_ref() == Some(d)) else {
+        return false;
+    };
+    if x == y {
+        return true;
+    }
+    if x.to_string_lossy().to_lowercase() != y.to_string_lossy().to_lowercase() || !a.exists() || !b.exists() {
+        return false;
+    }
+    // Both names there: two files that differ in case.
+    let names: Vec<_> = std::fs::read_dir(dir)
+        .map(|d| d.flatten().map(|e| e.file_name()).collect())
+        .unwrap_or_default();
+    !(names.iter().any(|n| n == x) && names.iter().any(|n| n == y))
+}
+
 impl App {
     fn doc_index(&self, key: &str) -> Option<usize> {
         self.editor.docs.iter().position(|d| d.key == key)
@@ -1323,7 +1350,8 @@ impl App {
         if dest == from {
             return;
         }
-        if root.join(&dest).exists() {
+        // (Windows and macOS find the file itself when only the case changes.)
+        if root.join(&dest).exists() && !same_file(&root.join(from), &root.join(&dest)) {
             self.editor.status = msg!("There's already something called {name} there.");
             return;
         }
@@ -4915,6 +4943,39 @@ mod tests {
         assert_eq!(d.app.scripts[0].uid, uid);
         assert!(d.app.chart.studies.iter().any(|s| s.meta().id == "pine:Momentum.pine"));
         assert!(d.app.chart.saved_studies().iter().all(|s| s.id != "pine:rsi.pine"));
+
+        // Only the case of its name: the file itself isn't in the way
+        // (Windows and macOS find it under both).
+        d.app.rename_path("Momentum.pine", "momentum.pine");
+        let names = |dir: &std::path::Path| -> Vec<String> {
+            let all = std::fs::read_dir(dir).unwrap().flatten();
+            all.map(|e| e.file_name().to_string_lossy().into_owned()).collect()
+        };
+        assert!(
+            names(&root).contains(&"momentum.pine".to_string()),
+            "{}",
+            d.app.editor.status
+        );
+        assert_eq!(d.app.scripts[0].file, "momentum.pine");
+        d.app.rename_path("momentum.pine", "Momentum.pine");
+        d.app.rename_path("ideas", "Ideas");
+        assert!(names(&root).contains(&"Ideas".to_string()), "{}", d.app.editor.status);
+        d.app.rename_path("Ideas", "ideas");
+        // Two files whose names differ in case, where the disk allows it:
+        // neither goes over the other.
+        std::fs::write(root.join("Case.txt"), "one").unwrap();
+        std::fs::write(root.join("case.txt"), "two").unwrap();
+        if names(&root)
+            .iter()
+            .filter(|n| n.eq_ignore_ascii_case("case.txt"))
+            .count()
+            == 2
+        {
+            d.app.rename_path("case.txt", "Case.txt");
+            assert_eq!(std::fs::read_to_string(root.join("Case.txt")).unwrap(), "one");
+        }
+        let _ = std::fs::remove_file(root.join("Case.txt"));
+        let _ = std::fs::remove_file(root.join("case.txt"));
 
         // Folders rename; only empty ones delete.
         d.app.rename_path("ideas", "research");

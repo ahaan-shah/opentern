@@ -574,6 +574,12 @@ impl Page {
     }
 }
 
+/// A network path (`\\server\share`, or with slashes), as Windows reads it.
+fn on_the_network(p: &Path) -> bool {
+    let p = p.to_string_lossy().replace('\\', "/");
+    p.starts_with("//")
+}
+
 fn web(to: &str) -> bool {
     let to = to.to_ascii_lowercase();
     to.starts_with("https://") || to.starts_with("http://")
@@ -2020,7 +2026,10 @@ impl App {
                 continue;
             }
             let page = Page::read(&text, &[]);
-            let shows = |p: &&Pic| self.picture_file(&note, &p.to).is_some_and(|f| f == path);
+            let shows = |p: &&Pic| {
+                self.picture_file(&note, &p.to)
+                    .is_some_and(|f| super::same_file(&f, &path))
+            };
             let marks: Vec<String> = page
                 .pics
                 .iter()
@@ -2099,15 +2108,19 @@ impl App {
         if web(to) {
             return None;
         }
-        let name = to.strip_prefix("file://").unwrap_or(to);
-        let name = percent_encoding::percent_decode_str(name).decode_utf8().ok()?;
-        let p = Path::new(name.as_ref());
+        let p = match to.strip_prefix("file://") {
+            Some(uri) => crate::claude::attach::uri_path(uri)?,
+            None => PathBuf::from(percent_encoding::percent_decode_str(to).decode_utf8().ok()?.as_ref()),
+        };
         let root = self.scripts_dir();
-        let here = [
-            root.join(super::parent_dir(key)).join(p),
-            root.join(p),
-            self.attachments_dir().join(p.file_name()?),
-        ];
+        let named = self.attachments_dir().join(p.file_name()?);
+        // Another computer's folder: a note never makes Windows sign in to
+        // one by itself.
+        let here = if on_the_network(&p) {
+            vec![named]
+        } else {
+            vec![root.join(super::parent_dir(key)).join(&p), root.join(&p), named]
+        };
         here.into_iter().find(|p| is_picture(p) && p.is_file())
     }
 
@@ -3363,6 +3376,14 @@ mod tests {
         let was = std::fs::read(&file).unwrap();
         assert!(!d.app.save_script());
         assert_eq!(std::fs::read(&file).unwrap(), was);
+        // By its full path, as another app writes it (`file:///C:/…` on
+        // Windows).
+        let full = file.to_string_lossy().replace('\\', "/").replace(' ', "%20");
+        let uri = format!("file:///{}", full.trim_start_matches('/'));
+        assert_eq!(d.app.picture_file("n.md", &uri), Some(file.clone()));
+        // Never another computer's folder.
+        assert!(on_the_network(Path::new("//host/share/a.png")) && on_the_network(Path::new(r"\\host\share\a.png")));
+        assert_eq!(d.app.picture_file("n.md", "//host/share/none.png"), None);
         // One on the web is a link, never fetched.
         assert_eq!(d.app.picture_file("n.md", "https://x.example/a.png"), None);
     }
@@ -3445,7 +3466,12 @@ mod tests {
             "a\n![x|50](attachments/shot.png)\nb ![y](no.png)\n",
         )
         .unwrap();
+        std::fs::create_dir_all(root.join("notes/deep")).unwrap();
+        let up = "a\n![x](../../attachments/shot.png)\nb\n";
+        std::fs::write(root.join("notes/deep/plan.md"), up).unwrap();
         d.app.delete_rows(&["attachments/shot.png".to_string()]);
+        let left = std::fs::read_to_string(root.join("notes/deep/plan.md")).unwrap();
+        assert_eq!(left, "a\nb\n", "a note in a folder names it with ..");
         assert_eq!(d.app.editor.docs[0].text, "# Note\n");
         assert_eq!(std::fs::read_to_string(root.join("n.md")).unwrap(), "# Note\n");
         assert_eq!(

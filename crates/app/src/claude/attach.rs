@@ -89,14 +89,34 @@ pub fn blocks(files: &[String]) -> Vec<Value> {
     out
 }
 
-/// Files a paste names: `file://` URIs or absolute paths, one per line,
-/// all existing. Anything else is ordinary text.
 /// `C:` or `C:/…`: a Windows drive.
 fn is_drive(s: &str) -> bool {
     let b = s.as_bytes();
     b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':' && (b.len() == 2 || matches!(b[2], b'/' | b'\\'))
 }
 
+/// The path a `file://` link names, from what follows those slashes.
+pub(crate) fn uri_path(rest: &str) -> Option<PathBuf> {
+    // file://host/path: drop a host (but not a Windows drive, as in
+    // file://C:/x).
+    let rest = if rest.starts_with('/') || is_drive(rest) {
+        rest
+    } else {
+        rest.find('/').map(|i| &rest[i..])?
+    };
+    let decoded = percent_encoding::percent_decode_str(rest)
+        .decode_utf8()
+        .ok()?
+        .into_owned();
+    // file:///C:/x on Windows: the drive has no slash before it.
+    Some(match decoded.strip_prefix('/') {
+        Some(d) if cfg!(windows) && is_drive(d) => PathBuf::from(d),
+        _ => PathBuf::from(decoded),
+    })
+}
+
+/// Files a paste names: `file://` URIs or absolute paths, one per line,
+/// all existing. Anything else is ordinary text.
 pub fn pasted_files(text: &str) -> Option<Vec<PathBuf>> {
     let lines: Vec<&str> = text
         .lines()
@@ -109,24 +129,7 @@ pub fn pasted_files(text: &str) -> Option<Vec<PathBuf>> {
     let mut out = Vec::new();
     for l in lines {
         let path = match l.strip_prefix("file://") {
-            Some(rest) => {
-                // file://host/path: drop a host (but not a Windows drive,
-                // as in file://C:/x).
-                let rest = if rest.starts_with('/') || is_drive(rest) {
-                    rest
-                } else {
-                    rest.find('/').map(|i| &rest[i..])?
-                };
-                let decoded = percent_encoding::percent_decode_str(rest)
-                    .decode_utf8()
-                    .ok()?
-                    .into_owned();
-                // file:///C:/x on Windows: the drive has no slash before it.
-                match decoded.strip_prefix('/') {
-                    Some(d) if cfg!(windows) && is_drive(d) => PathBuf::from(d),
-                    _ => PathBuf::from(decoded),
-                }
-            }
+            Some(rest) => uri_path(rest)?,
             None => PathBuf::from(l),
         };
         if !path.is_absolute() || !path.is_file() {

@@ -432,11 +432,7 @@ impl App {
         let name = self.ws.list.get(i).and_then(|w| w.name.clone());
         if let Some(mut layout) = layout {
             // New charts, not the same ones twice.
-            let charts = layout
-                .charts
-                .iter_mut()
-                .chain(layout.windows.iter_mut().map(|w| &mut w.chart));
-            charts.for_each(|c| c.key = 0);
+            layout.all_charts_mut().for_each(|c| c.key = 0);
             self.insert_workspace(
                 i + 1,
                 Ws {
@@ -593,7 +589,7 @@ impl App {
             if i == current {
                 continue;
             }
-            for c in w.saved.iter_mut().flat_map(|s| s.charts.iter_mut()) {
+            for c in w.saved.iter_mut().flat_map(|s| s.all_charts_mut()) {
                 c.style = style.clone();
                 c.own_style = false;
             }
@@ -616,7 +612,7 @@ impl App {
             if i == current {
                 continue;
             }
-            for c in w.saved.iter_mut().flat_map(|s| s.charts.iter_mut()) {
+            for c in w.saved.iter_mut().flat_map(|s| s.all_charts_mut()) {
                 c.ext = on;
             }
         }

@@ -475,6 +475,26 @@ pub(super) fn pretty(v: &Value) -> Value {
     text(serde_json::to_string_pretty(v).unwrap_or_default())
 }
 
+/// A path an agent gave, as the scripts folder's own name for the file:
+/// relative to it, with `/` between the parts. `None` when it's elsewhere.
+pub(super) fn in_scripts(dir: &std::path::Path, raw: &str) -> Option<String> {
+    use std::path::{Component, Path};
+    let p = Path::new(raw.trim());
+    let rel = if p.is_absolute() { p.strip_prefix(dir).ok()? } else { p };
+    let rel = rel.to_string_lossy().replace('\\', "/");
+    let mut parts = Vec::new();
+    for c in Path::new(&rel).components() {
+        match c {
+            Component::Normal(n) => parts.push(n.to_string_lossy().into_owned()),
+            Component::CurDir => {}
+            _ => return None,
+        }
+    }
+    // (`C:\x` isn't a full path anywhere but on Windows.)
+    let drive = parts.first().is_some_and(|p| p.len() == 2 && p.ends_with(':'));
+    (!parts.is_empty() && !drive).then(|| parts.join("/"))
+}
+
 impl App {
     /// One MCP message from Claude. Returns the JSON-RPC reply, or `None`
     /// when it will come later (a symbol search).
@@ -754,17 +774,34 @@ impl App {
 
     /// A script argument, however Claude names it (`file`, `path`,
     /// `file_path`), relative to the scripts folder.
-    fn script_arg(&self, a: &Value) -> String {
+    pub(super) fn script_arg(&self, a: &Value) -> String {
         let raw = ["file", "path", "file_path", "name"]
             .iter()
             .find_map(|k| a.get(*k).and_then(Value::as_str))
             .unwrap_or("")
             .trim();
-        let dir = self.scripts_dir();
-        std::path::Path::new(raw)
-            .strip_prefix(&dir)
-            .map(|p| p.to_string_lossy().replace('\\', "/"))
-            .unwrap_or_else(|_| raw.to_string())
+        in_scripts(&self.scripts_dir(), raw).unwrap_or_else(|| raw.to_string())
+    }
+
+    /// The scripts folder's file `file` (as `script_arg` gives it), by the
+    /// name it has there: one key per file, or the Editor opens it twice.
+    /// `None`: there's no such file, or it's outside the folder.
+    pub(super) fn script_at(&self, file: &str) -> Option<String> {
+        let root = self.scripts_dir();
+        let key = in_scripts(&root, file)?;
+        let path = root.join(&key);
+        if !path.is_file() {
+            return None;
+        }
+        // Windows and macOS find "a.pine" for "A.pine".
+        let files = self.explorer_files();
+        if files.contains(&key) {
+            return Some(key);
+        }
+        let as_it_is = files
+            .into_iter()
+            .find(|f| crate::editor::same_file(&root.join(f), &path));
+        Some(as_it_is.unwrap_or(key))
     }
 
     /// The user is in the middle of a script.
@@ -790,8 +827,10 @@ impl App {
         if file.is_empty() {
             return error("Say which script: check_script needs \"file\", a path relative to the scripts folder.");
         }
-        let path = self.scripts_dir().join(file);
-        let Ok(src) = std::fs::read_to_string(&path) else {
+        let src = self
+            .script_at(file)
+            .map(|f| std::fs::read_to_string(self.scripts_dir().join(f)));
+        let Some(Ok(src)) = src else {
             return error(format!("Couldn't read {file} from the scripts folder."));
         };
         let Some(lang) = Lang::of(file) else {

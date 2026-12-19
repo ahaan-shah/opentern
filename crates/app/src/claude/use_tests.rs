@@ -89,6 +89,20 @@ fn it_recolours_candles_and_takes_it_back() {
     // The new workspace is part of the look now, so it asks first.
     ok(&mut d, "undo", json!({"force": true}));
     assert_eq!(d.app.chart.style.up_body, was.up_body);
+    // An indicator, a drawing and the symbol are kept the same way: not
+    // dropped for being out of sight, and theirs again back there.
+    let n = d.app.chart.studies.len();
+    ok(&mut d, "add_indicator", json!({"id": "rsi"}));
+    assert_eq!(d.app.chart.studies.len(), n + 1);
+    d.app.switch_workspace(1);
+    frames(&mut d, 0.5);
+    for _ in 0..2 {
+        assert!(fails(&mut d, "undo", json!({})).contains("workspace 1"));
+    }
+    d.app.switch_workspace(0);
+    frames(&mut d, 0.5);
+    ok(&mut d, "undo", json!({}));
+    assert_eq!(d.app.chart.studies.len(), n);
     // The theme: the button is pressed first.
     let dark = d.app.theme_now().dark;
     ok(&mut d, "appearance", json!({"action": "theme", "name": "toggle"}));
@@ -819,6 +833,19 @@ fn it_reads_and_writes_data_for_analysts() {
         "{r}"
     );
     assert!(r.lines().any(|l| l == "time,run"), "{r}");
+
+    // By any name of the same file, it's the one tab; never one outside.
+    let full = dir.join("dbg.pine").to_string_lossy().into_owned();
+    for f in [full.as_str(), "./dbg.pine", ".\\dbg.pine"] {
+        ok(&mut d, "debug_script", json!({"file": f, "count": 1}));
+    }
+    assert_eq!(d.app.editor.docs.iter().filter(|x| x.key.contains("dbg")).count(), 1);
+    let out = dir.parent().unwrap().join("outside.pine");
+    std::fs::write(&out, "//@version=6\nindicator(\"Out\")\nplot(close)\n").unwrap();
+    for f in [out.to_string_lossy().as_ref(), "../outside.pine", "..\\outside.pine"] {
+        assert!(fails(&mut d, "debug_script", json!({"file": f})).contains("scripts folder"));
+        assert!(fails(&mut d, "check_script", json!({"file": f})).contains("scripts folder"));
+    }
 
     // An alert that reports in the chat that made it.
     let chat = d.app.new_chat();

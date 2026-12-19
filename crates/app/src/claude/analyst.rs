@@ -444,15 +444,14 @@ impl App {
     /// `debug_script`: runs a Pine script in the debugger over the chart's
     /// bars and answers with its variables, bar by bar.
     pub(crate) fn tool_debug(&mut self, (chat, request, id): (u64, &str, &Value), a: &Value) -> Option<Value> {
-        let file = st(a, "file");
+        let file = self.script_arg(a);
         if !file.is_empty() {
             let open = self.editor.doc().is_some_and(|d| d.key == file);
             if !open {
-                let path = self.scripts_dir().join(file);
-                if !path.is_file() {
+                let Some(file) = self.script_at(&file) else {
                     return Some(error(format!("No script {file} in the scripts folder.")));
-                }
-                self.open_in_editor(file);
+                };
+                self.open_in_editor(&file);
             }
         }
         let Some(doc) = self.editor.doc() else {

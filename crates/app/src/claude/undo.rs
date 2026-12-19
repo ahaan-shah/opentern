@@ -100,16 +100,13 @@ pub struct Overview {
 /// chart by themselves.
 fn study_key(s: &SavedStudy) -> impl PartialEq + '_ {
     let l = &s.look;
+    let mut plots = l.plots.clone();
+    for p in plots.iter_mut().filter(|p| l.bar_colors.as_ref() == Some(&p.colors)) {
+        p.colors.clear();
+    }
     (
         (&s.id, &s.inputs, s.visible, s.pane),
-        (
-            &l.plots,
-            &l.hlines,
-            &l.fills,
-            l.labels_on_scale,
-            l.precision,
-            l.intervals,
-        ),
+        (plots, &l.hlines, &l.fills, l.labels_on_scale, l.precision, l.intervals),
     )
 }
 
@@ -126,6 +123,14 @@ fn alert_key(a: &Alert) -> Alert {
 }
 
 impl Kept {
+    /// The chart it's on, for what belongs to one.
+    fn chart(&self) -> Option<u64> {
+        match self {
+            Kept::Studies { chart, .. } | Kept::Drawings { chart, .. } | Kept::Series { chart, .. } => Some(*chart),
+            _ => None,
+        }
+    }
+
     fn same(&self, other: &Kept) -> bool {
         match (self, other) {
             (Kept::Studies { set: a, .. }, Kept::Studies { set: b, .. }) => {
@@ -254,6 +259,19 @@ impl App {
             .position(|s| s.as_ref().is_some_and(|s| s.chart.key == id))
     }
 
+    /// Where the chart with this key is, when it isn't on screen but comes
+    /// back as itself: in another workspace, or hidden by a smaller grid.
+    fn chart_away(&mut self, id: u64) -> Option<String> {
+        let current = self.ws.current;
+        let holds = |w: &crate::workspaces::Ws| w.saved.as_ref().is_some_and(|s| s.all_charts().any(|c| c.key == id));
+        let there = (self.ws.list.iter().enumerate()).position(|(i, w)| i != current && holds(w));
+        if let Some(i) = there {
+            return Some(format!("in workspace {}; switch to it first.", i + 1));
+        }
+        let hidden = self.multi.hidden().any(|c| c.key == id);
+        hidden.then(|| "on a chart this grid has no room for; pick a bigger grid first.".to_string())
+    }
+
     fn keep(&mut self, area: Area, chart: u64) -> Option<Kept> {
         let at = self.chart_at(chart);
         Some(match area {
@@ -327,7 +345,7 @@ impl App {
         });
         let current = self.ws.current;
         let others = self.ws.list.iter().enumerate().map(|(i, w)| {
-            let saved = w.saved.iter().filter(|_| i != current).flat_map(|s| s.charts.iter());
+            let saved = w.saved.iter().filter(|_| i != current).flat_map(|s| s.all_charts());
             saved.map(|c| (themed(&c.style), c.own_style)).collect()
         });
         Look {
@@ -449,6 +467,11 @@ impl App {
         let after: Vec<Kept> = u.changed.iter().map(|(_, a)| a.clone()).collect();
         for k in after {
             let Some(now) = self.keep_again(&k) else {
+                // Its chart may only be out of sight: the change can still go
+                // once it's back.
+                if let Some(where_) = k.chart().and_then(|c| self.chart_away(c)) {
+                    return Err(format!("\"{what}\" was {where_}"));
+                }
                 self.claude.undo.remove(i);
                 return Err(format!(
                     "\"{what}\" was on a chart that isn't on screen any more, so it can't be taken back."
@@ -604,7 +627,7 @@ impl App {
         let current = self.ws.current;
         for (i, w) in self.ws.list.iter_mut().enumerate().filter(|(i, _)| *i != current) {
             let Some(was) = l.others.get(i) else { continue };
-            let charts = w.saved.iter_mut().flat_map(|s| s.charts.iter_mut());
+            let charts = w.saved.iter_mut().flat_map(|s| s.all_charts_mut());
             for (c, (style, own)) in charts.zip(was) {
                 c.style = style.clone();
                 c.own_style = *own;

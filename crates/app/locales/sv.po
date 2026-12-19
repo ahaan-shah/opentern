@@ -213,6 +213,9 @@ msgstr "En särskild handelsdag"
 msgid "A steadier install line"
 msgstr "Ett stabilare installationskommando"
 
+msgid "A table of each month's change by year, and a box showing where an average month would end."
+msgstr "En tabell över varje månads förändring per år och en ruta som visar var en genomsnittlig månad skulle sluta."
+
 msgid "A top bar that fits"
 msgstr "En toppfält som får plats"
 
@@ -859,6 +862,9 @@ msgstr "Säkerhetskopierar"
 
 msgid "Backtest's max drawdown"
 msgstr "Backtestets största nedgång"
+
+msgid "Backtests closer to a broker's"
+msgstr "Backtester närmare en mäklares"
 
 msgid "Backup"
 msgstr "Säkerhetskopia"
@@ -1537,6 +1543,9 @@ msgstr "Rensa sparade logotyper"
 msgid "Clear the price cache?"
 msgstr "Tömma priscachen?"
 
+msgid "Clearer Pine errors"
+msgstr "Tydligare Pine-fel"
+
 msgid "Clearing…"
 msgstr "Rensar…"
 
@@ -1664,6 +1673,9 @@ msgstr "Råvaror"
 
 msgid "Commodity Channel Index"
 msgstr "Råvarukanalindex (CCI)"
+
+msgid "Common slips say what's wrong and how to fix it, on the right line, and misspelt names get a suggestion."
+msgstr "Vanliga misstag säger vad som är fel och hur du rättar det, på rätt rad, och felstavade namn får ett förslag."
 
 msgid "Compare"
 msgstr "Jämför"
@@ -2450,6 +2462,9 @@ msgstr "Varje diagram har en knapp för att maximera i hörnet, och ett klick p�
 msgid "Each drawing is one go; pick the tool again for the next."
 msgstr "En ritning i taget; välj verktyget igen för nästa."
 
+msgid "Each level has its own switch and colour, periods go up to 10 years, and the next session's levels show once the market closes."
+msgstr "Varje nivå har egen brytare och färg, perioderna går upp till 10 år och nästa sessions nivåer visas när marknaden stängt."
+
 msgid "Each one's change over the period, from the same start"
 msgstr "Var och ens förändring under perioden, från samma start"
 
@@ -2875,6 +2890,9 @@ msgstr "Typsnitt"
 msgid "Footprint"
 msgstr "Footprint"
 
+msgid "Footprint charts"
+msgstr "Footprint-diagram"
+
 msgid "Footprints need an interval from 1 minute to 1 day"
 msgstr "Footprints kräver ett intervall från 1 minut till 1 dag"
 
@@ -3084,6 +3102,9 @@ msgstr ""
 
 msgid "Halifax"
 msgstr "Halifax"
+
+msgid "Handier Editor"
+msgstr "Smidigare Editor"
 
 msgid "Hangul Proclamation Day"
 msgstr "Hanguldagen"
@@ -5480,6 +5501,9 @@ msgstr "Välj ditt första diagram"
 msgid "Pin"
 msgstr "Fäst"
 
+msgid "Pin files to the top, drag tabs into order, and open the file you closed last again."
+msgstr "Fäst filer högst upp, dra flikar i ordning och öppna den senast stängda filen igen."
+
 msgid "Pine functions in loops, one-cancels-the-other orders and Heikin Ashi fills match TradingView, and alerts no longer fire on a late price."
 msgstr "Pine-funktioner i loopar, order där den ena avbryter den andra och Heikin Ashi-fyllningar stämmer med TradingView, och larm utlöses inte längre på ett försenat pris."
 
@@ -5527,6 +5551,9 @@ msgstr "Pivåpunkter standard"
 
 msgid "Pivot legs"
 msgstr "Pivåben"
+
+msgid "Pivot points your way"
+msgstr "Pivotpunkter på ditt sätt"
 
 msgid "Pivots timeframe"
 msgstr "Pivåernas tidsram"
@@ -6555,6 +6582,9 @@ msgstr "Säsongsmönster"
 msgid "Seasonality by Year"
 msgstr "Säsongsmönster per år"
 
+msgid "Seasonality on the chart"
+msgstr "Säsongsmönster i diagrammet"
+
 msgid "Seconds"
 msgstr "Sekunder"
 
@@ -6563,6 +6593,9 @@ msgstr "Hemlig nyckel"
 
 msgid "Secure connection failed"
 msgstr "Säker anslutning misslyckades"
+
+msgid "See what was bought and sold at each price inside every crypto candle. Pick Footprint in the bars style menu."
+msgstr "Se vad som köptes och såldes till varje pris i varje kryptoljus. Välj Footprint i menyn för staplarnas stil."
 
 msgid "See your price alerts as lines on the chart and drag one to move its alert. Turn them on in Chart settings → Scales and lines."
 msgstr "Se dina prislarm som linjer i diagrammet och dra en för att flytta larmet. Slå på i Diagraminställningar → Skalor och linjer."
@@ -7152,6 +7185,9 @@ msgstr "Stopp"
 msgid "Strategies on live bars"
 msgstr "Strategier på live-staplar"
 
+msgid "Strategies that reverse at full size really reverse, and a margin call sells just enough to cover."
+msgstr "Strategier som vänder med full storlek vänder på riktigt, och ett margin call säljer bara så mycket som behövs."
+
 msgid "Strategy"
 msgstr "Strategi"
 
@@ -7582,6 +7618,9 @@ msgstr "Det finns ingen gratis orderbok för den här marknaden. Kryptobörser h
 msgid "There's no image or file on the clipboard."
 msgstr "Ingen bild eller fil i urklipp."
 
+msgid "They're built from the smaller bars inside each candle, so the volume sits at the prices where it traded."
+msgstr "De byggs av de mindre staplarna i varje ljus, så volymen hamnar på priserna där den handlades."
+
 msgid "Thinking"
 msgstr "Tänker"
 
@@ -7826,6 +7865,9 @@ msgstr "Sant intervall"
 
 msgid "True Strength Index"
 msgstr "Sant styrkeindex"
+
+msgid "Truer volume profiles"
+msgstr "Rättvisare volymprofiler"
 
 msgid "Trust"
 msgstr "Lita på"
