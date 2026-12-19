@@ -707,6 +707,9 @@ msgstr "Fråga först"
 msgid "Ask it to compare sectors in the market overview, save templates and layouts, set any kind of alert, read the news or recolour your charts."
 msgstr "Be den jämföra sektorer i marknadsöversikten, spara mallar och layouter, skapa alla sorters larm, läsa nyheterna eller färga om dina diagram."
 
+msgid "Ask which type"
+msgstr "Fråga efter typ"
+
 msgid "Asks"
 msgstr "Säljbud"
 
@@ -6296,6 +6299,12 @@ msgstr "Spara som"
 msgid "Save as default"
 msgstr "Spara som standard"
 
+msgid "Save changes to {0} files?"
+msgstr "Spara ändringar i {0} filer?"
+
+msgid "Save changes to {name}?"
+msgstr "Spara ändringar i {name}?"
+
 msgid "Save changes to “{name}”?"
 msgstr "Spara ändringarna i ”{name}”?"
 
@@ -6304,6 +6313,9 @@ msgstr "Spara diagrammall"
 
 msgid "Save drawing template"
 msgstr "Spara ritmall"
+
+msgid "Save files automatically"
+msgstr "Spara filer automatiskt"
 
 msgid "Save indicator template"
 msgstr "Spara indikatormall"
@@ -8463,6 +8475,9 @@ msgstr "Din agent följer det som står i {0}. Importera det bara från någon d
 msgid "Your broker's symbols in search"
 msgstr "Din mäklares symboler i sökningen"
 
+msgid "Your changes will be lost if you don't save them."
+msgstr "Dina ändringar går förlorade om du inte sparar dem."
+
 msgid "Your chat id (e.g. from @userinfobot)"
 msgstr "Ditt chatt-id (t.ex. från @userinfobot)"
 
@@ -8705,10 +8720,6 @@ msgstr "{0} h {1} min"
 #, message
 msgid "{0} has no values to try."
 msgstr "{0} har inga värden att prova."
-
-#, message
-msgid "{0} has unsaved changes: close again to discard them."
-msgstr "{0} har osparade ändringar: stäng igen för att kasta dem."
 
 msgid "{0} is ready"
 msgstr "{0} är redo"

@@ -713,9 +713,10 @@ What's new reopens it. Still: `whatsnew`.
   them with `Keymap::pressed` where each belongs. Bold and the files share Ctrl B
   (`Ed::meets`). A default whose keys the user gave to another does nothing. Only
   defaults can be two keys in a row (`Chord::then`, Ctrl K Ctrl C); `Control` is macOS's
-  own key. Run, Save, Close and Files work anywhere in the tab and come before the app's
-  same keys while the last click was in the bottom panel (`Editor::home`,
-  `editor_has_keys`); elsewhere the app's win (Ctrl W used to close workspaces from the
+  own key. Run, New, Save, Close, Undo, Redo and Files work anywhere in the tab and come before the app's
+  same keys while the last click was in the Editor (`Editor::home`,
+  `editor_has_keys`); a click anywhere else, the panel's tabs too, takes the cursor out of
+  the text and the app's win (Ctrl W used to close workspaces from the
   explorer or after a tab closed). The text field's Ctrl H/K/U/W (they delete) are always swallowed.
 - Every label of a shortcut comes from the keymap (`Keymap::label`, `tip`): tool
   flyouts, the favourites bar, undo/redo, scale buttons, hide drawings, overview.

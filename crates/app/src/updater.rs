@@ -206,6 +206,13 @@ impl Updater {
         }
     }
 
+    /// It didn't close after all (the user cancelled): closing later only
+    /// closes.
+    pub fn stay(&mut self) {
+        self.restart_on_exit = false;
+        self.relaunch_only = false;
+    }
+
     /// Restarts the same version (an import was staged).
     pub fn relaunch(&mut self, ctx: &egui::Context) {
         self.restart_on_exit = true;

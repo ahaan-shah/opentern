@@ -707,6 +707,9 @@ msgstr "Perguntar antes"
 msgid "Ask it to compare sectors in the market overview, save templates and layouts, set any kind of alert, read the news or recolour your charts."
 msgstr "Peça para ele comparar setores na visão geral do mercado, salvar modelos e layouts, criar qualquer tipo de alerta, ler as notícias ou mudar as cores dos seus gráficos."
 
+msgid "Ask which type"
+msgstr "Perguntar o tipo"
+
 msgid "Asks"
 msgstr "Vendas"
 
@@ -6296,6 +6299,12 @@ msgstr "Salvar como"
 msgid "Save as default"
 msgstr "Salvar como padrão"
 
+msgid "Save changes to {0} files?"
+msgstr "Salvar as alterações em {0} arquivos?"
+
+msgid "Save changes to {name}?"
+msgstr "Salvar as alterações em {name}?"
+
 msgid "Save changes to “{name}”?"
 msgstr "Salvar as alterações em “{name}”?"
 
@@ -6304,6 +6313,9 @@ msgstr "Salvar modelo de gráfico"
 
 msgid "Save drawing template"
 msgstr "Salvar modelo de desenho"
+
+msgid "Save files automatically"
+msgstr "Salvar arquivos automaticamente"
 
 msgid "Save indicator template"
 msgstr "Salvar modelo de indicadores"
@@ -8463,6 +8475,9 @@ msgstr "Seu agente vai seguir o que está escrito em {0}. Importe só de alguém
 msgid "Your broker's symbols in search"
 msgstr "Os símbolos da sua corretora na busca"
 
+msgid "Your changes will be lost if you don't save them."
+msgstr "Suas alterações serão perdidas se você não as salvar."
+
 msgid "Your chat id (e.g. from @userinfobot)"
 msgstr "Seu ID de chat (ex. pelo @userinfobot)"
 
@@ -8705,10 +8720,6 @@ msgstr "{0} h {1} min"
 #, message
 msgid "{0} has no values to try."
 msgstr "{0} não tem valores para testar."
-
-#, message
-msgid "{0} has unsaved changes: close again to discard them."
-msgstr "{0} tem alterações não salvas: feche de novo para descartá-las."
 
 msgid "{0} is ready"
 msgstr "{0} está pronto"

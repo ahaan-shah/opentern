@@ -1662,7 +1662,7 @@ impl App {
     /// card rect.
     fn bottom_panel(&mut self, ui: &mut Ui, t: &Theme, k: f32) -> Option<Rect> {
         let full = ui.max_rect();
-        self.panel_rect = Some(full);
+        self.panel_rect = None;
         let mut card = None;
         if k > 0.0 {
             let edge = pos2(full.center().x, full.top());
@@ -1703,6 +1703,8 @@ impl App {
                         }
                         if r.clicked() {
                             self.layout.tab = if active { None } else { Some(tab) };
+                            // Opened to work in it.
+                            self.editor.home = tab == Tab::Editor && !active;
                         }
                     }
                 });
@@ -1743,6 +1745,7 @@ impl App {
             );
             ui.painter().rect_filled(body, CornerRadius::ZERO, t.bg);
             card = Some(body);
+            self.panel_rect = (self.last_tab == Tab::Editor).then_some(body);
             // A child that can't grow the panel: content taller than the
             // panel is clipped (and scrolls where it's long), never pushes
             // the tab strip under the range bar.

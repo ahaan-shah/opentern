@@ -42,6 +42,21 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   - A whole job without a section counts as empty and isn't drawn.
   - Links open the web (by a click), headings and the Editor's own files only.
     Web images are never fetched (no new outbound traffic).
+  - Enter sets `Editor::rise`: the new line scrolls up to about the middle
+    (`keep_clear`, code too); typing only keeps two rows under the cursor.
+  - A picture's edges drag (`size_handles`): laid out live from `Live::sizing`,
+    written as `|W` on release (`with_width`). Backspace or Delete at one, or
+    with part of it selected, takes all its markup (`picture_cut`); deleting
+    the file takes it out of every note (`picture_in_notes`, `without`).
+- **Undo is ours** (`editor/history.rs`), not the text field's, so buttons,
+  Replace, pictures and the agent's writing are all steps: `note_changes` compares the
+  text before and after each frame, and typing joins by the word. Its keys work with
+  the text focused or nothing; other fields keep their own.
+- **Questions over the Editor** are in `editor/ask.rs`: Delete, Save changes (a file, or
+  Opentern: `hold_for_unsaved` answers the close with `CancelClose`, `leaving` lets the
+  next one through, and Cancel clears the updater's restart), the new file's type (Ctrl T). Autosave
+  (`editor_autosave`, off) waits for 1 s without typing and never writes over a file that
+  changed on disk. `editor_new_file` holds Ctrl T's ending, empty to ask.
 - **Pictures** go into `App::attachments_dir()` (setting `attachments_dir`,
   default `<scripts>/attachments`), read and scaled on the rayon pool, with
   their room kept from the file's header. They're found beside the note, in
@@ -500,9 +515,8 @@ controls are: one surface (no boxed fields inside it), up over the
 breadcrumbs' empty end so a single row only covers the first line's end. On macOS Replace is
 Cmd+Option+F (Cmd+H hides the window), Go to line Ctrl+G, and Cmd+G the next match.
 The `regex` crate can't hang on a bad pattern and has no lookarounds; `expand`
-reads replacements as VS Code does (`$1a` is group 1 and an "a"). Replacing adds
-an undo point first (`find_undo_point`), so typing just before isn't taken back
-with it. The keys are in Settings → Keyboard
+reads replacements as VS Code does (`$1a` is group 1 and an "a"). Replacing is
+an undo step of its own. The keys are in Settings → Keyboard
 shortcuts, under Editor, and can be changed there (`keys::Ed`). Go to line stays open after Enter, only Esc or ×
 closes it. Match case, Whole word and Regular expression are named in a menu: as
 `Aa`, `ab` and `.*` buttons nobody could tell what they were.

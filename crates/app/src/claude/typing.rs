@@ -1,20 +1,25 @@
-//! The agent writing code in the Script Editor: when it writes or edits a
-//! script, the file opens in the editor and the code types itself in at the
+//! The agent writing in the Editor: when it writes or edits a file there (a
+//! script, a note, data), the file opens and the text types itself in at the
 //! agent's caret (its name in a pill beside it), the replaced lines lit red
-//! for a moment first.
+//! for a moment first. Several files written at once play one after another.
 //!
 //! Claude Code streams its tool calls (`--include-partial-messages`), so its
 //! code types in as the model writes it: `ToolStart`/`ToolDelta` carry the
 //! call's JSON so far, read by [`fields`]. The other agents say what they
 //! changed once it's done; then the change plays from the file as it was
-//! (read when the call started) to the file as it is.
+//! (read when the call started) to the file as it is. So do files a command
+//! of its wrote, and the app's own `export`: the folder is looked over when
+//! the call starts and once it's answered.
 //!
 //! The file on disk is the agent's: this only shows it. While it plays the
 //! file can't be edited here; at the end the editor holds exactly what's on
 //! disk. Settings → General → "Agent animations" turns it off.
 
 use crate::app::App;
-use std::collections::HashMap;
+use crate::scripting::Lang;
+use std::collections::{HashMap, VecDeque};
+use std::sync::Arc;
+use std::time::SystemTime;
 
 /// How long the replaced text stays lit before it goes.
 const LIT: f64 = 0.4;
@@ -22,6 +27,16 @@ const LIT: f64 = 0.4;
 const MIN_RATE: f64 = 90.0;
 /// What's known but not shown yet is caught up within about this long.
 const CATCH_UP: f64 = 0.9;
+/// The most of one change that's typed, in bytes; the rest is there at the
+/// end. And the longest file one is played in (each frame lays it out).
+const MOST: usize = 3_000;
+const LONGEST: usize = 300_000;
+/// Files looked over for a command's changes: how many, how big each is
+/// whose text is kept.
+const FILES: usize = 400;
+const KEPT: u64 = 64_000;
+/// How many files wait to be played.
+const WAITING: usize = 4;
 
 /// One file being typed.
 pub struct Typing {
@@ -102,10 +117,32 @@ impl Typing {
 #[derive(Default)]
 pub struct State {
     pub now: Option<Typing>,
+    /// What plays next.
+    next: VecDeque<Typing>,
     /// Streamed tool calls: (chat, block index) → (call id, tool, JSON so far).
     streams: HashMap<(u64, u64), (String, String, String)>,
-    /// Calls that write a script: call id → (file, its text before).
-    before: HashMap<String, (String, String)>,
+    /// Calls that may write files: call id → the file it named, and the
+    /// folder before.
+    before: HashMap<String, (Option<String>, HashMap<String, Seen>)>,
+    /// The files as last looked at, so only changed ones are read again.
+    seen: HashMap<String, Seen>,
+    /// Files whose last change is the user's, or was played already.
+    known: HashMap<String, Option<SystemTime>>,
+}
+
+/// A file when it was looked at: when it was written, and its text unless
+/// it's long.
+#[derive(Clone)]
+struct Seen {
+    at: Option<SystemTime>,
+    text: Option<Arc<str>>,
+}
+
+impl State {
+    /// The user saved `file` (written at `at`): it isn't the agent's work.
+    pub fn mine(&mut self, file: &str, at: Option<SystemTime>) {
+        self.known.insert(file.to_string(), at);
+    }
 }
 
 /// A tool call's top-level string fields from its JSON so far: (key, value,
@@ -223,17 +260,133 @@ fn writes(tool: &str) -> bool {
     matches!(tool, "Write" | "Edit" | "MultiEdit")
 }
 
+/// The tools that may write files without saying which: commands, and the
+/// app's that write data.
+fn may_write(tool: &str) -> bool {
+    writes(tool)
+        || matches!(
+            tool,
+            "Bash" | "PowerShell" | "mcp__opentern__export" | "mcp__opentern__debug_script"
+        )
+}
+
+/// At most `MOST` of `text`, up to a line's end.
+fn cut(text: &str) -> &str {
+    if text.len() <= MOST {
+        return text;
+    }
+    let end = (0..=MOST).rev().find(|i| text.is_char_boundary(*i)).unwrap_or(0);
+    let end = text[..end].rfind('\n').map_or(end, |i| i + 1);
+    &text[..end]
+}
+
+/// The part that changed from `old` to `new`, from a line's start: where it
+/// starts, and how much at the end is the same.
+fn changed(old: &str, new: &str) -> (usize, usize) {
+    let pre = old
+        .char_indices()
+        .zip(new.chars())
+        .find(|((_, a), b)| a != b)
+        .map(|((i, _), _)| i)
+        .unwrap_or(old.len().min(new.len()));
+    let pre = old[..pre].rfind('\n').map(|i| i + 1).unwrap_or(0);
+    let max_suf = (old.len() - pre).min(new.len() - pre);
+    let mut suf = 0;
+    let (ob, nb) = (old.as_bytes(), new.as_bytes());
+    while suf < max_suf && ob[ob.len() - 1 - suf] == nb[nb.len() - 1 - suf] {
+        suf += 1;
+    }
+    // On a char boundary in both.
+    while suf > 0 && (!old.is_char_boundary(old.len() - suf) || !new.is_char_boundary(new.len() - suf)) {
+        suf -= 1;
+    }
+    (pre, suf)
+}
+
 impl App {
-    /// A script in the scripts folder, by the path an agent gave.
+    /// A file of the Editor's (text it can show), by the path an agent gave.
     fn script_key(&self, path: &str) -> Option<String> {
         let dir = self.scripts_dir();
         let p = std::path::Path::new(path);
         let rel = if p.is_absolute() { p.strip_prefix(&dir).ok()? } else { p };
         let key = rel.to_string_lossy().replace('\\', "/");
-        crate::scripting::Lang::of(&key).map(|_| key)
+        Lang::of_file(&key).filter(|l| *l != Lang::Image).map(|_| key)
     }
 
-    /// Opens `file` in the editor, the Script Editor tab up front. False when
+    /// The files folder as it is now.
+    fn look_over(&mut self) -> HashMap<String, Seen> {
+        let dir = self.scripts_dir();
+        let mut out = HashMap::new();
+        for f in self.explorer_files().into_iter().take(FILES) {
+            if Lang::of_file(&f).is_none_or(|l| l == Lang::Image) {
+                continue;
+            }
+            let Ok(meta) = std::fs::metadata(dir.join(&f)) else {
+                continue;
+            };
+            let at = meta.modified().ok();
+            let seen = match self.typing.seen.get(&f) {
+                Some(s) if s.at == at => s.clone(),
+                _ => Seen {
+                    at,
+                    text: (meta.len() <= KEPT)
+                        .then(|| std::fs::read_to_string(dir.join(&f)).ok())
+                        .flatten()
+                        .map(Arc::from),
+                },
+            };
+            out.insert(f, seen);
+        }
+        self.typing.seen = out.clone();
+        out
+    }
+
+    /// Starts the next one waiting, if it can be shown.
+    fn typing_next(&mut self) {
+        let now = self.egui_ctx.input(|i| i.time);
+        while let Some(mut t) = self.typing.next.pop_front() {
+            if !self.typing_open(&t.file) {
+                continue;
+            }
+            (t.started, t.last) = (now, now);
+            if let Some(d) = self.editor.docs.iter_mut().find(|d| d.key == t.file) {
+                d.text = t.text(now);
+            }
+            self.typing.now = Some(t);
+            self.egui_ctx.request_repaint();
+            return;
+        }
+    }
+
+    /// Plays `file` going from `old` to `new` (what's on disk), after what's
+    /// playing now.
+    fn typing_play(&mut self, chat: u64, id: &str, file: String, old: &str, new: &str) {
+        if new == old || self.typing.next.len() >= WAITING {
+            return;
+        }
+        // Only the part that changed is typed, and not all of a long one.
+        let (pre, suf) = changed(old, new);
+        let (gone, part) = (cut(&old[pre..old.len() - suf]), cut(&new[pre..new.len() - suf]));
+        if pre + suf > LONGEST {
+            return;
+        }
+        self.typing.next.push_back(Typing {
+            file,
+            tool: id.to_string(),
+            agent: self.claude.chat_agent(chat).name(),
+            prefix: old[..pre].to_string(),
+            suffix: old[old.len() - suf..].to_string(),
+            old: gone.to_string(),
+            new: part.to_string(),
+            complete: true,
+            result: Some(true),
+            shown: 0.0,
+            started: 0.0,
+            last: 0.0,
+        });
+    }
+
+    /// Opens `file` in the editor, its tab up front. False when
     /// it can't be shown (unsaved changes there).
     fn typing_open(&mut self, file: &str) -> bool {
         self.open_in_editor(file);
@@ -306,6 +459,7 @@ impl App {
             _ => return,
         };
         self.typing_finish();
+        self.typing.next.clear();
         if !self.typing_open(&file) {
             return;
         }
@@ -327,10 +481,10 @@ impl App {
         self.egui_ctx.request_repaint();
     }
 
-    /// A whole tool call (every agent): a script about to be written is read
-    /// first, to play the change from; a streamed one learns its last part.
+    /// A whole tool call (every agent): the files are looked over first, to
+    /// play what changes from; a streamed one learns its last part.
     pub(crate) fn typing_call(&mut self, chat: u64, id: &str, tool: &str, input: &serde_json::Value) {
-        if !self.agent_anim || !writes(tool) {
+        if !self.agent_anim || !may_write(tool) {
             return;
         }
         self.typing.streams.retain(|_, (i, _, _)| i != id);
@@ -344,12 +498,12 @@ impl App {
             self.typing_feed(chat, id, tool, &f, true);
             return;
         }
-        let Some(path) = input["file_path"].as_str() else {
+        let file = input["file_path"].as_str().and_then(|p| self.script_key(p));
+        if writes(tool) && input["file_path"].is_string() && file.is_none() {
             return;
-        };
-        let Some(file) = self.script_key(path) else { return };
-        let text = std::fs::read_to_string(self.scripts_dir().join(&file)).unwrap_or_default();
-        self.typing.before.insert(id.to_string(), (file, text));
+        }
+        let was = self.look_over();
+        self.typing.before.insert(id.to_string(), (file, was));
     }
 
     /// A tool call's answer: the file is written (or it isn't, `error`).
@@ -362,58 +516,40 @@ impl App {
             }
             return;
         }
-        let Some((file, old)) = self.typing.before.remove(id) else {
+        let Some((named, was)) = self.typing.before.remove(id) else {
             return;
         };
-        if error || !self.agent_anim {
+        // (A command that failed may have written files all the same.)
+        if !self.agent_anim || (error && named.is_some()) {
             return;
         }
-        let Ok(new) = std::fs::read_to_string(self.scripts_dir().join(&file)) else {
-            return;
-        };
-        if new == old {
-            return;
+        let now = self.look_over();
+        let dir = self.scripts_dir();
+        let mut files: Vec<(Option<SystemTime>, String)> = now
+            .iter()
+            .filter(|(f, s)| was.get(*f).is_none_or(|w| w.at != s.at))
+            .filter(|(f, s)| self.typing.known.get(*f).is_none_or(|k| *k != s.at))
+            .map(|(f, s)| (s.at, f.clone()))
+            .collect();
+        // In the order they were written.
+        files.sort();
+        for (at, f) in files {
+            self.typing.known.insert(f.clone(), at);
+            let old = match was.get(&f) {
+                None => Arc::from(""),
+                // Too long to have been kept: it only reloads.
+                Some(w) => match &w.text {
+                    Some(t) => t.clone(),
+                    None => continue,
+                },
+            };
+            if let Ok(new) = std::fs::read_to_string(dir.join(&f)) {
+                self.typing_play(chat, id, f, &old, &new);
+            }
         }
-        // Only the part that changed is typed.
-        let pre = old
-            .char_indices()
-            .zip(new.chars())
-            .find(|((_, a), b)| a != b)
-            .map(|((i, _), _)| i)
-            .unwrap_or(old.len().min(new.len()));
-        // Back to a line start, so a line types in whole.
-        let pre = old[..pre].rfind('\n').map(|i| i + 1).unwrap_or(0);
-        let max_suf = (old.len() - pre).min(new.len() - pre);
-        let mut suf = 0;
-        let (ob, nb) = (old.as_bytes(), new.as_bytes());
-        while suf < max_suf && ob[ob.len() - 1 - suf] == nb[nb.len() - 1 - suf] {
-            suf += 1;
+        if self.typing.now.is_none() {
+            self.typing_next();
         }
-        // On a char boundary in both.
-        while suf > 0 && (!old.is_char_boundary(old.len() - suf) || !new.is_char_boundary(new.len() - suf)) {
-            suf -= 1;
-        }
-        self.typing_finish();
-        if !self.typing_open(&file) {
-            return;
-        }
-        let now = self.egui_ctx.input(|i| i.time);
-        let agent = self.claude.chat_agent(chat).name();
-        self.typing.now = Some(Typing {
-            file,
-            tool: id.to_string(),
-            agent,
-            prefix: old[..pre].to_string(),
-            suffix: old[old.len() - suf..].to_string(),
-            old: old[pre..old.len() - suf].to_string(),
-            new: new[pre..new.len() - suf].to_string(),
-            complete: true,
-            result: Some(true),
-            shown: 0.0,
-            started: now,
-            last: now,
-        });
-        self.egui_ctx.request_repaint();
     }
 
     /// Moves the typing on (each frame the editor shows).
@@ -440,6 +576,7 @@ impl App {
         }
         if done {
             self.typing_finish();
+            self.typing_next();
         } else {
             self.egui_ctx.request_repaint();
         }
@@ -456,7 +593,9 @@ impl App {
         if t.result == Some(true)
             && let Ok(text) = std::fs::read_to_string(&path)
         {
-            d.reload(text, std::fs::metadata(&path).and_then(|m| m.modified()).ok());
+            let at = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
+            d.reload(text, at);
+            self.typing.known.insert(t.file.clone(), at);
             for i in 0..self.scripts.len() {
                 if self.scripts[i].file == t.file && self.scripts[i].lang.in_process() {
                     self.compile_pine(i);

@@ -707,6 +707,9 @@ msgstr "पहले पूछें"
 msgid "Ask it to compare sectors in the market overview, save templates and layouts, set any kind of alert, read the news or recolour your charts."
 msgstr "उससे मार्केट ओवरव्यू में सेक्टरों की तुलना करने, टेम्पलेट और लेआउट सेव करने, किसी भी तरह का अलर्ट लगाने, खबरें पढ़ने या चार्ट के रंग बदलने को कहें।"
 
+msgid "Ask which type"
+msgstr "प्रकार पूछें"
+
 msgid "Asks"
 msgstr "आस्क"
 
@@ -6296,6 +6299,12 @@ msgstr "इस रूप में सहेजें"
 msgid "Save as default"
 msgstr "डिफ़ॉल्ट के रूप में सहेजें"
 
+msgid "Save changes to {0} files?"
+msgstr "{0} फ़ाइलों के बदलाव सेव करें?"
+
+msgid "Save changes to {name}?"
+msgstr "{name} के बदलाव सेव करें?"
+
 msgid "Save changes to “{name}”?"
 msgstr "“{name}” में बदलाव सेव करें?"
 
@@ -6304,6 +6313,9 @@ msgstr "चार्ट टेम्पलेट सहेजें"
 
 msgid "Save drawing template"
 msgstr "ड्रॉइंग टेम्पलेट सहेजें"
+
+msgid "Save files automatically"
+msgstr "फ़ाइलें अपने आप सेव करें"
 
 msgid "Save indicator template"
 msgstr "इंडिकेटर टेम्पलेट सहेजें"
@@ -8463,6 +8475,9 @@ msgstr "आपका एजेंट {0} में लिखी बातों 
 msgid "Your broker's symbols in search"
 msgstr "सर्च में आपके ब्रोकर के सिंबल"
 
+msgid "Your changes will be lost if you don't save them."
+msgstr "सेव नहीं करने पर आपके बदलाव खो जाएंगे।"
+
 msgid "Your chat id (e.g. from @userinfobot)"
 msgstr "आपकी चैट आईडी (जैसे @userinfobot से)"
 
@@ -8705,10 +8720,6 @@ msgstr "{0} घं {1} मि"
 #, message
 msgid "{0} has no values to try."
 msgstr "{0} में आज़माने के लिए मान नहीं हैं।"
-
-#, message
-msgid "{0} has unsaved changes: close again to discard them."
-msgstr "{0} में बिना सहेजे बदलाव हैं: छोड़ने के लिए फिर बंद करें।"
 
 msgid "{0} is ready"
 msgstr "{0} तैयार है"

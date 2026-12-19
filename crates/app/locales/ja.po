@@ -707,6 +707,9 @@ msgstr "先に確認"
 msgid "Ask it to compare sectors in the market overview, save templates and layouts, set any kind of alert, read the news or recolour your charts."
 msgstr "マーケット概要でのセクター比較、テンプレートやレイアウトの保存、あらゆる種類のアラート設定、ニュースの確認、チャートの配色変更を頼めます。"
 
+msgid "Ask which type"
+msgstr "種類を確認する"
+
 msgid "Asks"
 msgstr "売り板"
 
@@ -6296,6 +6299,12 @@ msgstr "名前を付けて保存"
 msgid "Save as default"
 msgstr "既定として保存"
 
+msgid "Save changes to {0} files?"
+msgstr "{0}個のファイルの変更を保存しますか?"
+
+msgid "Save changes to {name}?"
+msgstr "{name}の変更を保存しますか?"
+
 msgid "Save changes to “{name}”?"
 msgstr "「{name}」の変更を保存しますか？"
 
@@ -6304,6 +6313,9 @@ msgstr "チャートテンプレートを保存"
 
 msgid "Save drawing template"
 msgstr "描画テンプレートを保存"
+
+msgid "Save files automatically"
+msgstr "ファイルを自動で保存"
 
 msgid "Save indicator template"
 msgstr "インジケーターテンプレートを保存"
@@ -8463,6 +8475,9 @@ msgstr "エージェントは{0}に書かれた内容に従います。信頼で
 msgid "Your broker's symbols in search"
 msgstr "ブローカーの銘柄を検索に"
 
+msgid "Your changes will be lost if you don't save them."
+msgstr "保存しないと変更は失われます。"
+
 msgid "Your chat id (e.g. from @userinfobot)"
 msgstr "チャットID (例: @userinfobot で取得)"
 
@@ -8705,10 +8720,6 @@ msgstr "{0}時間{1}分"
 #, message
 msgid "{0} has no values to try."
 msgstr "{0}に試す値がありません。"
-
-#, message
-msgid "{0} has unsaved changes: close again to discard them."
-msgstr "{0}に未保存の変更があります。もう一度閉じると破棄します。"
 
 msgid "{0} is ready"
 msgstr "{0}の準備ができました"

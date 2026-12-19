@@ -707,6 +707,9 @@ msgstr ""
 msgid "Ask it to compare sectors in the market overview, save templates and layouts, set any kind of alert, read the news or recolour your charts."
 msgstr ""
 
+msgid "Ask which type"
+msgstr ""
+
 msgid "Asks"
 msgstr ""
 
@@ -6296,6 +6299,12 @@ msgstr ""
 msgid "Save as default"
 msgstr ""
 
+msgid "Save changes to {0} files?"
+msgstr ""
+
+msgid "Save changes to {name}?"
+msgstr ""
+
 msgid "Save changes to “{name}”?"
 msgstr ""
 
@@ -6303,6 +6312,9 @@ msgid "Save chart template"
 msgstr ""
 
 msgid "Save drawing template"
+msgstr ""
+
+msgid "Save files automatically"
 msgstr ""
 
 msgid "Save indicator template"
@@ -8463,6 +8475,9 @@ msgstr ""
 msgid "Your broker's symbols in search"
 msgstr ""
 
+msgid "Your changes will be lost if you don't save them."
+msgstr ""
+
 msgid "Your chat id (e.g. from @userinfobot)"
 msgstr ""
 
@@ -8704,10 +8719,6 @@ msgstr ""
 
 #, message
 msgid "{0} has no values to try."
-msgstr ""
-
-#, message
-msgid "{0} has unsaved changes: close again to discard them."
 msgstr ""
 
 msgid "{0} is ready"

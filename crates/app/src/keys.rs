@@ -85,13 +85,19 @@ pub enum Ed {
     Suggest,
     Bold,
     Italic,
+    New,
+    Undo,
+    Redo,
 }
 
 impl Ed {
-    pub const ALL: [Ed; 15] = [
+    pub const ALL: [Ed; 18] = [
         Ed::Run,
+        Ed::New,
         Ed::Save,
         Ed::Close,
+        Ed::Undo,
+        Ed::Redo,
         Ed::Files,
         Ed::Find,
         Ed::Replace,
@@ -111,6 +117,9 @@ impl Ed {
             Ed::Run => nt!("Run the script"),
             Ed::Save => nt!("Save"),
             Ed::Close => nt!("Close the file"),
+            Ed::New => nt!("New file"),
+            Ed::Undo => nt!("Undo"),
+            Ed::Redo => nt!("Redo"),
             Ed::Files => nt!("Show or hide the files"),
             Ed::Find => nt!("Find"),
             Ed::Replace => nt!("Replace"),
@@ -132,6 +141,9 @@ impl Ed {
             Ed::Run => "Ctrl Enter",
             Ed::Save => "Ctrl S",
             Ed::Close => "Ctrl W",
+            Ed::New => "Ctrl T",
+            Ed::Undo => "Ctrl Z",
+            Ed::Redo => "Ctrl Y",
             Ed::Files | Ed::Bold => "Ctrl B",
             Ed::Find => "Ctrl F",
             // Cmd H hides the window on macOS, Cmd G is Find next and Cmd
@@ -480,7 +492,7 @@ impl Chord {
 
     /// Takes every press of this from the frame's keys, with what it typed
     /// (Alt and a letter types that letter). Whether there was one.
-    fn take(self, i: &mut egui::InputState) -> bool {
+    pub(crate) fn take(self, i: &mut egui::InputState) -> bool {
         let mut found = false;
         let mut typed = false;
         i.events.retain(|e| match e {
@@ -666,6 +678,13 @@ impl Keymap {
     pub fn pressed(&self, ui: &egui::Ui, e: Ed) -> bool {
         let c = self.editor(e).filter(|c| c.then.is_none());
         c.is_some_and(|c| ui.input_mut(|i| c.take(i)))
+    }
+
+    /// The Editor's other keys for Redo, as in most editors, unless they
+    /// were given to something there.
+    pub fn second_redo(&self) -> Option<Chord> {
+        let c = Chord::parse("Ctrl Shift Z");
+        c.filter(|_| Ed::ALL.iter().all(|e| self.editor(*e) != c))
     }
 
     /// Whether the first of two keys in a row was pressed; taken.
@@ -859,7 +878,9 @@ mod in_the_app {
 
     /// Where `glyph` is painted on `name`'s row of the sheet.
     fn on_row(d: &mut Driver, name: &str, glyph: &str) -> Option<egui::Pos2> {
-        let row = d.text_rect(tr(name)).unwrap_or_else(|| panic!("{name}'s row"));
+        // (Undo and Redo are the Editor's too, further down.)
+        let rows = d.text_rects(tr(name));
+        let row = *rows.first().unwrap_or_else(|| panic!("{name}'s row"));
         d.labelled_rects()
             .into_iter()
             .find(|(s, r, _)| s == glyph && r.center().x > row.right() && (r.center().y - row.center().y).abs() < 6.0)

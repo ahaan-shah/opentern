@@ -10,6 +10,12 @@
 - **Antigravity's models before the first message:** opening its model menu in a new chat lists them (it opens the chat's session, without sending anything), and picking one switches the chat at once.
 - **Markdown notes, written as they read:** a .md file in the Editor is its own live preview. Headings, lists, tables, code, quotes, callouts and links look finished as you type, and the markup shows only where the cursor is. Tick a task by clicking its box; Enter carries a list on, Tab nests it, Ctrl B and Ctrl I make text bold and italic, and plain again.
 - **Images in notes:** paste one, drop it on the note, or pick "Insert an image" in the Editor's ⋯ menu. They're kept in an attachments folder beside your files, at the bottom of the explorer, and open in a tab of their own. `![name|300](file.png)` sets a width, and `![[file.png]]` works too. Images on the web aren't loaded; they show as links.
+- **Resizing images in notes:** drag an image's right edge, bottom or corner; a double click there puts its own size back. Deleting an image takes its whole line of markup with it, and deleting the file takes it out of every note that shows it.
+- **Undo, redo and save buttons** in the Editor, beside its ⋯ menu. Ctrl Z undoes and Ctrl Y (or Ctrl Shift Z) redoes.
+- **Ctrl T in the Editor makes a new file:** it asks which type, or always makes the one you pick in Settings → Editor.
+- **Files can save themselves:** Settings → Editor → Save files automatically.
+- **Unsaved changes are asked about** when you close a file or Opentern: Save, Don't save or Cancel. Closing Opentern used to lose them.
+- **The agent types every kind of file:** notes, text and CSV files write themselves in as scripts do, also ones it makes with a command or an export.
 - **The Editor's shortcuts can be changed** in Settings → Keyboard shortcuts, like the rest.
 - **Settings → Editor:** the folder for the Editor's files, the one for attachments, and a button to the Editor's keyboard shortcuts.
 - **Text and CSV files in the Editor:** + has a Text file group (.txt, .md, .csv). A CSV opens as a table, with a button to edit it as text. Renaming a file to .txt or .md turns it into one. An `AGENTS.md` in the scripts folder is passed to the agent as your instructions.
@@ -19,7 +25,7 @@
 ### Changed
 - **The Script Editor is now the Editor**, since it holds notes, data and images too.
 - **Settings always fills the window**, whatever the bottom panel's size; an open side panel steps aside and comes back when you close it.
-- **Room past the end of a file** in the Editor: scroll its last lines up instead of writing at the bottom edge.
+- **Room past the end of a file** in the Editor: scroll its last lines up instead of writing at the bottom edge. Enter near the bottom brings the new line up by itself.
 - **The Editor's tabs scroll** with the mouse wheel or two fingers when they don't fit, and the open file's tab stays in sight.
 - **Indicators that read a lower timeframe load much faster**, like Cumulative Volume Delta: the newest candles show in about a second, and the older ones fill in behind them.
 - **The agent's cursor** shows it changing an indicator's settings, as it does its other actions.
@@ -29,7 +35,7 @@
 - **Ctrl K is a chord in the Editor**, as in VS Code and TradingView's Pine Editor (issue #134): Ctrl K then Ctrl C comments the lines, Ctrl K then Ctrl U uncomments them. Ctrl / still comments or uncomments in one go. The status bar shows what Ctrl K is waiting for. Thanks to the author of pull request #135 for the feedback.
 
 ### Fixed
-- **Ctrl W in the Editor** could close the workspace instead of the file, when the cursor wasn't in the text. It goes to whichever you last clicked now, and on a file with unsaved changes it says so.
+- **Ctrl W in the Editor** could close the workspace instead of the file, when the cursor wasn't in the text. It goes to whichever you last clicked now.
 - **The Editor's Outline** opened again after a restart or a workspace switch once you'd closed it. It stays closed now until you open it.
 - **OpenCode wasn't found** with its Rune desktop app on the dev or beta channel (issue #139), or with the CLI from Snap, Scoop, Chocolatey, Nix, MacPorts, asdf, nodenv, nvm for Windows or npm in a folder of your choosing. Every OpenCode desktop build is found now, on macOS, Windows and Linux, and so is the CLI that macOS's OpenCode app links with "Install CLI".
 - **Bybit refusing your region** (it refuses the United States and mainland China, also through a proxy or VPN server there) now says so, instead of "The data service answered with an error (403)".

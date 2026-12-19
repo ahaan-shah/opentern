@@ -707,6 +707,9 @@ msgstr "先询问"
 msgid "Ask it to compare sectors in the market overview, save templates and layouts, set any kind of alert, read the news or recolour your charts."
 msgstr "让它在市场概览中比较板块、保存模板和布局、设置任意类型的警报、阅读新闻或为图表换色。"
 
+msgid "Ask which type"
+msgstr "询问类型"
+
 msgid "Asks"
 msgstr "卖盘"
 
@@ -6296,6 +6299,12 @@ msgstr "另存为"
 msgid "Save as default"
 msgstr "保存为默认"
 
+msgid "Save changes to {0} files?"
+msgstr "保存对 {0} 个文件的更改?"
+
+msgid "Save changes to {name}?"
+msgstr "保存对 {name} 的更改?"
+
 msgid "Save changes to “{name}”?"
 msgstr "保存对“{name}”的更改？"
 
@@ -6304,6 +6313,9 @@ msgstr "保存图表模板"
 
 msgid "Save drawing template"
 msgstr "保存绘图模板"
+
+msgid "Save files automatically"
+msgstr "自动保存文件"
 
 msgid "Save indicator template"
 msgstr "保存指标模板"
@@ -8463,6 +8475,9 @@ msgstr "你的代理会遵循 {0} 中的内容。请仅从你信任的人那里�
 msgid "Your broker's symbols in search"
 msgstr "搜索中有你券商的品种"
 
+msgid "Your changes will be lost if you don't save them."
+msgstr "如果不保存,更改将会丢失。"
+
 msgid "Your chat id (e.g. from @userinfobot)"
 msgstr "你的聊天 ID（如从 @userinfobot 获取）"
 
@@ -8705,10 +8720,6 @@ msgstr "{0} 小时 {1} 分"
 #, message
 msgid "{0} has no values to try."
 msgstr "{0} 没有可尝试的值。"
-
-#, message
-msgid "{0} has unsaved changes: close again to discard them."
-msgstr "{0} 有未保存的更改：再次关闭将放弃。"
 
 msgid "{0} is ready"
 msgstr "{0} 已就绪"

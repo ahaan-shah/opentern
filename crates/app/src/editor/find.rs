@@ -324,19 +324,6 @@ impl App {
         }
     }
 
-    /// Makes the code as it is now one step of its undo, apart from what was
-    /// typed just before.
-    fn find_undo_point(&self, ctx: &egui::Context, id: Id) {
-        let Some(d) = self.editor.doc() else { return };
-        let mut state = egui::TextEdit::load_state(ctx, id).unwrap_or_default();
-        let mut undo = state.undoer();
-        let (a, b) = self.code_selection(ctx, id);
-        let range = CCursorRange::two(CCursor::new(a), CCursor::new(b));
-        undo.add_undo(&(range, d.text.clone()));
-        state.set_undoer(undo);
-        state.store(ctx, id);
-    }
-
     /// Replaces the selected match and goes to the next; with none selected,
     /// only goes to it.
     fn replace_one(&mut self, ctx: &egui::Context, id: Id) {
@@ -350,7 +337,6 @@ impl App {
         if self.find_readonly() {
             return;
         }
-        self.find_undo_point(ctx, id);
         let f = &self.editor.find;
         let hit = f.hits[k].clone();
         let doc = &mut self.editor.docs[self.editor.active];
@@ -371,7 +357,6 @@ impl App {
         if self.find_readonly() || self.editor.find.hits.is_empty() {
             return;
         }
-        self.find_undo_point(ctx, id);
         let (s, _) = self.code_selection(ctx, id);
         let f = &self.editor.find;
         let doc = &mut self.editor.docs[self.editor.active];

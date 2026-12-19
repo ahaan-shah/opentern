@@ -485,6 +485,10 @@ impl App {
         ui.add_space(8.0);
         self.folder_row(ui, t, Folder::Attachments);
         ui.add_space(22.0);
+        crate::dialogs::section(ui, t, tr("Files"));
+        ui.add_space(4.0);
+        self.editor_file_settings(ui, t);
+        ui.add_space(22.0);
         crate::dialogs::section(ui, t, tr("Keyboard shortcuts"));
         ui.add_space(4.0);
         crate::widgets::button(

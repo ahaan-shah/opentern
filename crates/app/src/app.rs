@@ -161,7 +161,7 @@ pub struct App {
     /// go of a field as Esc comes in, so this is how Esc is known to have
     /// left a field (and not to close Settings round it).
     pub(crate) typing_last: bool,
-    /// Where the bottom panel is, its tab strip included (last frame's).
+    /// Where the bottom panel's body is, while it's open (last frame's).
     pub(crate) panel_rect: Option<egui::Rect>,
     /// What the window was last told (`main::set_window_movable`).
     #[cfg(target_os = "macos")]
@@ -521,6 +521,7 @@ impl App {
         };
         app.back_to_cursor = app.store.value(crate::settings::AFTER_DRAWING).as_deref() == Some("cursor");
         app.agent_anim = app.store.value(crate::settings::AGENT_ANIM).as_deref() != Some("off");
+        app.read_editor_settings();
         app.layout_autosave = app.store.value(crate::layouts::AUTOSAVE).as_deref() != Some("off");
         for t in app.store.templates("drawing") {
             if let (Some(tool), Ok(style)) = (
@@ -1183,6 +1184,11 @@ impl App {
             "delete-script" => {
                 self.editor.confirm_delete = Some("ideas/alpha.pine".into());
                 self.layout.tab = Some(crate::shell::Tab::Editor);
+                return;
+            }
+            "new-file" | "unsaved" | "unsaved:app" | "picture-edges" => {
+                self.layout.tab = Some(crate::shell::Tab::Editor);
+                self.editor.still(&what);
                 return;
             }
             "save-template" => Some(Modal::SaveTemplate {
@@ -3104,7 +3110,7 @@ impl App {
         {
             return;
         }
-        if self.modal.is_some() || ctx.egui_wants_keyboard_input() {
+        if self.modal.is_some() || self.asks_to_leave() || ctx.egui_wants_keyboard_input() {
             return;
         }
         // Settings has the chart's place: Esc closes it, nothing else
@@ -3559,6 +3565,8 @@ impl App {
             self.menus(&ctx);
         }
         self.onboarding_overlay(&ctx);
+        let t = self.t();
+        self.leaving_prompt(&ctx, &t);
         self.chart_windows(&ctx);
     }
 
@@ -3684,6 +3692,9 @@ impl App {
     /// for a repaint: work never piles up behind a hidden window, and alerts
     /// fire on time.
     pub(crate) fn run_logic(&mut self, ctx: &egui::Context) {
+        // Before anything can return: an unsaved file must not be lost.
+        self.hold_for_unsaved(ctx);
+        self.autosave_files(ctx);
         self.poll_data();
         self.poll_debugger(ctx.cumulative_pass_nr());
         let now = ctx.input(|i| i.time);

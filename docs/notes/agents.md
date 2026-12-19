@@ -637,11 +637,16 @@ General → "Agent animations" (`App::agent_anim`, store key
   multi-chart's maximize). The eraser, undo, or asking the agent do it.
 - **Editor** (`claude/typing.rs`): Claude Code's tool calls stream
   (`ToolStart`/`ToolDelta` from `input_json_delta`; `fields` reads the JSON
-  so far), so a Write or Edit to a script types in as the model writes it.
+  so far), so a Write or Edit to any text file of the Editor types in as the model writes it
+  (a CSV as text, then its table; Markdown in its live preview).
   The others' edits play from the file as it was when the call started to
   the file as it is. An edit lights the replaced text red, then types the
   new. While it plays the doc can't be edited or saved, and the "changed
   on disk" reload leaves it alone; at the end it holds exactly the disk.
+  Commands and the app's `export` don't say what they write, so the folder is
+  looked over at the call and at its answer (`look_over`: 400 files, text kept up to 64 KB;
+  the user's own saves don't count, `State::mine`). Several files queue (4), and only
+  the first 3,000 bytes of a change are typed.
 - Stills: `agent-draw` (sample markup plus Bollinger Bands, 2.5 s in) and
   `agent-type` (a made-up Write, then an Edit);
   `agent-use:<screener|columns|lab|walk|report|indices|overview|panel|side|alert|replay|remove>`

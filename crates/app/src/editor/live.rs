@@ -779,7 +779,9 @@ fn columns(natural: &[f32], avail: f32) -> Vec<f32> {
 }
 
 /// Lays `text` out `width` wide. `sel` (bytes): whose markup shows.
-/// `pic`: a picture's size in pixels, once it's loaded.
+/// `pic`: a picture's size in pixels, once it's loaded. `wide`: the width of
+/// the one at a byte while it's dragged.
+#[allow(clippy::too_many_arguments)]
 fn lay(
     ui: &Ui,
     ink: &Ink,
@@ -788,6 +790,7 @@ fn lay(
     sel: Option<(usize, usize)>,
     width: f32,
     pic: &dyn Fn(&str) -> Option<Vec2>,
+    wide: &dyn Fn(usize) -> Option<f32>,
 ) -> Laid {
     let t = ink.t;
     let mut grids = Vec::new();
@@ -982,7 +985,7 @@ fn lay(
                         }
                         continue;
                     };
-                    let most = p.wide.unwrap_or(size.x).min(wrap - 4.0).max(8.0);
+                    let most = wide(p.at.start).or(p.wide).unwrap_or(size.x).min(wrap - 4.0).max(8.0);
                     let size = size * (most / size.x.max(1.0));
                     let showing = touches(sel, &p.at);
                     if !showing {
@@ -1245,6 +1248,86 @@ struct Shown {
 /// size (it may be kept smaller).
 type Read = (PathBuf, Option<(egui::ColorImage, Vec2)>);
 
+/// A picture being resized: in which note, the byte its markup starts at,
+/// and how wide it is for now.
+#[derive(Clone, Debug)]
+struct Sizing {
+    note: String,
+    at: usize,
+    wide: f32,
+}
+
+/// What the edges of a picture ask for.
+enum Pull {
+    To(f32),
+    Done(f32),
+    /// A double click: as big as it is.
+    Reset,
+}
+
+/// A picture's right and bottom edge and the corner between them, to drag:
+/// it keeps its shape. They show while the pointer is on it.
+fn size_handles(ui: &Ui, p: &egui::Painter, t: &Theme, id: Id, r: Rect, most: f32, shown: bool) -> Option<Pull> {
+    const GRAB: f32 = 7.0;
+    let side = Rect::from_min_max(
+        pos2(r.right() - GRAB, r.top()),
+        pos2(r.right() + GRAB, r.bottom() - GRAB),
+    );
+    let low = Rect::from_min_max(
+        pos2(r.left(), r.bottom() - GRAB),
+        pos2(r.right() - GRAB, r.bottom() + 4.0),
+    );
+    let corner = Rect::from_min_max(r.max - vec2(2.0 * GRAB, 2.0 * GRAB), r.max + vec2(GRAB, 4.0));
+    let shape = r.width() / r.height().max(1.0);
+    let mut out = None;
+    let mut busy = false;
+    let edges = [
+        (side, egui::CursorIcon::ResizeHorizontal),
+        (low, egui::CursorIcon::ResizeVertical),
+        (corner, egui::CursorIcon::ResizeNwSe),
+    ];
+    for (i, (edge, icon)) in edges.into_iter().enumerate() {
+        let resp = ui
+            .interact(edge, id.with(i), Sense::click_and_drag())
+            .on_hover_cursor(icon);
+        busy |= resp.hovered() || resp.dragged();
+        // From where it was grabbed, so it doesn't jump.
+        let start = resp.id.with("from");
+        if resp.drag_started() {
+            ui.data_mut(|d| d.insert_temp(start, r.size()));
+        }
+        let was = ui.data(|d| d.get_temp::<Vec2>(start)).unwrap_or(r.size());
+        let pull = resp.total_drag_delta().unwrap_or_default();
+        let wide = match i {
+            0 => was.x + pull.x,
+            1 => (was.y + pull.y) * shape,
+            _ => (was.x + pull.x).max((was.y + pull.y) * shape),
+        };
+        let wide = wide.clamp(40.0, most.max(40.0)).round();
+        if resp.drag_stopped() {
+            // (How far it went isn't told any more: as last shown.)
+            out = Some(Pull::Done(r.width().round()));
+        } else if resp.dragged() {
+            ui.ctx().set_cursor_icon(icon);
+            out = Some(Pull::To(wide));
+        } else if resp.double_clicked() {
+            out = Some(Pull::Reset);
+        }
+    }
+    let on = shown || busy || ui.rect_contains_pointer(r);
+    let k = crate::motion::toggle(ui.ctx(), id.with("shown"), on, crate::motion::MICRO);
+    if k > 0.0 {
+        // A short bar in the edge's middle, light on a dark rim: it shows on
+        // any picture.
+        let len = (r.height() * 0.4).clamp(12.0, 44.0);
+        let bar = Rect::from_center_size(pos2(r.right() - 7.0, r.center().y), vec2(4.0, len));
+        p.rect_filled(bar.expand(1.5), 4, Color32::from_black_alpha((110.0 * k) as u8));
+        let light = if busy { t.accent } else { Color32::WHITE };
+        p.rect_filled(bar, 2, light.gamma_multiply(k));
+    }
+    out
+}
+
 pub(crate) struct Live {
     page: Option<(u64, Arc<Page>)>,
     /// Whose markup shows (characters): the cursor's. It stays as it is while
@@ -1275,6 +1358,10 @@ pub(crate) struct Live {
     /// its release asks for a picture), and when text last came.
     v_down: bool,
     pasted: f64,
+    /// The picture whose edge is held.
+    sizing: Option<Sizing>,
+    /// Pictures' edges show without the pointer (a still).
+    pub(super) edges: bool,
     /// Characters picked for a screenshot (`OPENTERN_STILL=pick:<from>-<to>`).
     pub(crate) still: Option<(usize, usize)>,
     #[cfg(test)]
@@ -1286,6 +1373,8 @@ impl Default for Live {
         Live {
             page: None,
             near: None,
+            sizing: None,
+            edges: false,
             held: (None, 0.0),
             before: None,
             of: String::new(),
@@ -1697,6 +1786,82 @@ fn emphasize_at(
     (s + n, s + n)
 }
 
+/// A picture's markup with its width set (`![name|300](to)`, as Obsidian
+/// writes it), or as it was made (`None`). `None` for one that names its
+/// file elsewhere (`![name][a]`).
+fn with_width(mark: &str, wide: Option<f32>) -> Option<String> {
+    let (open, name, rest) = if let Some(inner) = mark.strip_prefix("![[") {
+        ("![[", inner.strip_suffix("]]")?, "]]")
+    } else {
+        let inner = mark.strip_prefix("![")?;
+        let k = inner.find("](")?;
+        ("![", &inner[..k], &inner[k..])
+    };
+    let is_width = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit() || "x. ".contains(c));
+    let name = match name.rsplit_once('|') {
+        Some((n, w)) if is_width(w) => n,
+        None if open == "![" && is_width(name) => "",
+        _ => name,
+    };
+    let wide = wide.map(|w| format!("|{}", w.round())).unwrap_or_default();
+    Some(format!("{open}{name}{wide}{rest}"))
+}
+
+/// `text` without these pieces of markup; a line with nothing else on it
+/// goes with them.
+pub(super) fn without(text: &str, marks: &[String]) -> String {
+    let mut out = String::with_capacity(text.len());
+    for line in text.split_inclusive('\n') {
+        if !marks.iter().any(|m| line.contains(m.as_str())) {
+            out.push_str(line);
+            continue;
+        }
+        let mut rest = line.to_string();
+        for m in marks {
+            rest = rest.replace(m.as_str(), "");
+        }
+        if !rest.trim().is_empty() {
+            out.push_str(&rest);
+        }
+    }
+    out
+}
+
+/// What Backspace (or Delete: `ahead`) takes with a picture at the cursor or
+/// half selected (bytes): all of its markup, and its line if it has it to
+/// itself. `None` when it's plain text being deleted.
+fn picture_cut(text: &str, page: &Page, (a, b): (usize, usize), ahead: bool) -> Option<Range<usize>> {
+    let hit = |p: &&Pic| {
+        let (from, to) = (p.at.start, p.at.end);
+        match a == b {
+            true => a == if ahead { from } else { to },
+            // Not inside it: that's its name being edited.
+            false => a < to && b > from && (a <= from || b >= to),
+        }
+    };
+    let mut cut = a..b;
+    for p in page.pics.iter().filter(hit) {
+        cut = cut.start.min(p.at.start)..cut.end.max(p.at.end);
+    }
+    if cut == (a..b) && a == b {
+        return None;
+    }
+    let (first, last) = (
+        &page.lines[page.line_of(cut.start)].at,
+        &page.lines[page.line_of(cut.end)].at,
+    );
+    let alone = text[first.start..cut.start].trim().is_empty() && text[cut.end..last.end].trim().is_empty();
+    if a == b && alone {
+        // With its line break: the one after it, or before the last line's.
+        if last.end < text.len() {
+            cut = first.start..last.end + 1;
+        } else {
+            cut = first.start.saturating_sub(1)..last.end;
+        }
+    }
+    (cut != (a..b)).then_some(cut)
+}
+
 /// The system's picker for pictures, without blocking the UI.
 pub(super) fn pick_pictures() -> crossbeam_channel::Receiver<Vec<PathBuf>> {
     let (tx, rx) = crossbeam_channel::bounded(1);
@@ -1717,6 +1882,7 @@ impl App {
         let bold = self.keys.pressed(ui, Ed::Bold);
         let italic = self.keys.pressed(ui, Ed::Italic);
         super::no_line_keys(ui);
+        self.delete_picture(ui, id);
         let (untab, tab, enter) = ui.input_mut(|i| {
             (
                 i.consume_key(Modifiers::SHIFT, Key::Tab),
@@ -1740,6 +1906,7 @@ impl App {
         let l = &page.lines[page.line_of(a)];
         let code = matches!(l.kind, Kind::Code(_) | Kind::Fence(_));
         let line = doc.text[l.at.clone()].to_string();
+        self.editor.rise |= enter;
         let new = if bold || italic {
             emphasize(&mut doc.text, &page, s, e, if bold { BOLD } else { ITALIC })
         } else if enter {
@@ -1806,6 +1973,64 @@ impl App {
         let range = CCursorRange::two(CCursor::new(new.0), CCursor::new(new.1));
         state.cursor.set_char_range(Some(range));
         state.store(ui.ctx(), id);
+    }
+
+    /// Backspace or Delete at a picture, or with part of one selected, takes
+    /// all of it: half its markup is of no use.
+    fn delete_picture(&mut self, ui: &Ui, id: Id) {
+        let pressed = |k| ui.input(|i| i.modifiers.is_none() && i.key_pressed(k));
+        let (back, ahead) = (pressed(Key::Backspace), pressed(Key::Delete));
+        if !back && !ahead {
+            return;
+        }
+        let scripts = self.explorer_files();
+        let (s, e) = self.code_selection(ui.ctx(), id);
+        let doc = &mut self.editor.docs[self.editor.active];
+        let page = self.editor.live.page(&doc.text, &scripts);
+        let n = doc.text.chars().count();
+        let sel = (page.byte_of(s.min(n)), page.byte_of(e.min(n)));
+        let Some(cut) = picture_cut(&doc.text, &page, sel, ahead) else {
+            return;
+        };
+        ui.input_mut(|i| {
+            i.consume_key(Modifiers::NONE, Key::Backspace);
+            i.consume_key(Modifiers::NONE, Key::Delete);
+        });
+        let at = page.char_of(cut.start);
+        doc.text.replace_range(cut, "");
+        self.select_code(ui.ctx(), id, (at, at));
+    }
+
+    /// The notes that show the picture `file` (its path in the files
+    /// folder), and its markup in each.
+    pub(super) fn picture_in_notes(&self, file: &str) -> Vec<(String, Vec<String>)> {
+        let path = self.scripts_dir().join(file);
+        let mut out = Vec::new();
+        for note in self.explorer_files() {
+            if Lang::of_file(&note) != Some(Lang::Markdown) {
+                continue;
+            }
+            let open = self.editor.docs.iter().find(|d| d.key == note);
+            let text = match open {
+                Some(d) => d.text.clone(),
+                None => std::fs::read_to_string(self.scripts_dir().join(&note)).unwrap_or_default(),
+            };
+            if !text.contains("![") {
+                continue;
+            }
+            let page = Page::read(&text, &[]);
+            let shows = |p: &&Pic| self.picture_file(&note, &p.to).is_some_and(|f| f == path);
+            let marks: Vec<String> = page
+                .pics
+                .iter()
+                .filter(shows)
+                .map(|p| text[p.at.clone()].into())
+                .collect();
+            if !marks.is_empty() {
+                out.push((note, marks));
+            }
+        }
+        out
     }
 
     /// Puts `what` in the open note at the cursor, on a line of its own when
@@ -1968,7 +2193,11 @@ impl App {
         let a = self.editor.active;
         let Some(doc) = self.editor.docs.get(a) else { return };
         let c = code_colors(t);
-        let (key, readonly) = (doc.key.clone(), doc.readonly);
+        let key = doc.key.clone();
+        // The agent writing in it (`claude/typing.rs`): it shows as it's
+        // written, and can't be edited meanwhile.
+        let typing = self.typing_view(&key);
+        let readonly = doc.readonly || typing.is_some();
         let id = Id::new(("code", &key));
         self.editor.complete = None;
         self.editor.chord = None;
@@ -1992,6 +2221,7 @@ impl App {
         self.find_refresh();
         let current_hit = self.find_current(ui.ctx(), id);
         let reveal = self.editor.find.reveal.take();
+        let rise = std::mem::take(&mut self.editor.rise);
         let gone_to = self.line_gone_to(id);
         let covered = self.find_covers();
         let scripts = self.explorer_files();
@@ -2055,7 +2285,15 @@ impl App {
             live.near = sel;
             live.len = page.bytes.len();
         }
-        let (near, len) = (live.near, live.len);
+        let edges = live.edges;
+        let (near, len) = match &typing {
+            Some(v) => (Some((v.caret, v.caret)), page.bytes.len()),
+            None => (live.near, live.len),
+        };
+        // A picture being made wider or narrower.
+        let sizing = live.sizing.clone().filter(|s| s.note == key && !readonly);
+        let mut sized: Option<(Range<usize>, Option<f32>)> = None;
+        let mut held: Option<Sizing> = None;
 
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
         child.set_clip_rect(rect.intersect(ui.clip_rect()));
@@ -2090,7 +2328,8 @@ impl App {
                     let to = |c: usize| page.byte_of((c as isize + moved).max(0) as usize);
                     let sel = near.map(|(a, b)| (to(a), to(b)));
                     let pic = |to: &str| sizes.get(to).map(|(_, s)| *s);
-                    let l = Arc::new(lay(ui, &ink, &page, text.as_str(), sel, body, &pic));
+                    let wide = |at: usize| sizing.as_ref().filter(|s| s.at == at).map(|s| s.wide);
+                    let l = Arc::new(lay(ui, &ink, &page, text.as_str(), sel, body, &pic, &wide));
                     let g = l.galley.clone();
                     *laid.borrow_mut() = Some((page, l));
                     g
@@ -2416,6 +2655,21 @@ impl App {
                     if chosen(&pic.at) {
                         p.rect_filled(r, CornerRadius::same(6), wash);
                     }
+                    if !readonly && with_width(&doc.text[pic.at.clone()], None).is_some() {
+                        let most = body - (r.left() - origin.x) - 4.0;
+                        match size_handles(ui, &p, t, id.with(("size", *k)), r, most, edges) {
+                            Some(Pull::To(wide)) => {
+                                held = Some(Sizing {
+                                    note: key.clone(),
+                                    at: pic.at.start,
+                                    wide,
+                                });
+                            }
+                            Some(Pull::Done(wide)) => sized = Some((pic.at.clone(), Some(wide))),
+                            Some(Pull::Reset) => sized = Some((pic.at.clone(), None)),
+                            None => {}
+                        }
+                    }
                 }
                 // Links, unless the cursor is in one (then it's being edited).
                 for (n, l) in page.links.iter().enumerate() {
@@ -2435,6 +2689,47 @@ impl App {
                         if resp.clicked() {
                             follow = Some(l.to.clone());
                         }
+                    }
+                }
+
+                if let Some(v) = &typing {
+                    // What it wrote lit faintly (what goes, red), its caret,
+                    // and its name past the line's end.
+                    let p = p.with_clip_rect(view);
+                    let wash = |(a, b): (usize, usize), color: Color32| {
+                        if b > a {
+                            let (from, to) = (page.line_of(page.byte_of(a)), page.line_of(page.byte_of(b)));
+                            let y = laid.span(from).min + origin.y..=laid.span(to).max + origin.y;
+                            let x = origin.x - 10.0..=origin.x + laid.width + 10.0;
+                            p.rect_filled(Rect::from_x_y_ranges(x, y), CornerRadius::same(6), color);
+                        }
+                    };
+                    wash(v.typed, t.accent.gamma_multiply(0.05));
+                    if let Some(d) = v.doomed {
+                        wash(d, t.neg.gamma_multiply(0.16));
+                    }
+                    let r = laid.caret(CCursor::new(v.caret)).translate(origin);
+                    p.rect_filled(r, 1, t.accent);
+                    let end = page.lines[page.line_of(page.byte_of(v.caret))].at.end;
+                    let eol = laid
+                        .galley
+                        .pos_from_cursor(CCursor::new(page.char_of(end)))
+                        .translate(origin);
+                    let x = if (eol.center().y - r.center().y).abs() < LINE / 2.0 {
+                        eol.right()
+                    } else {
+                        r.right()
+                    };
+                    let at = pos2(x + 14.0, r.center().y - 10.0);
+                    crate::chart::agent::pill_at(&p, t, at, v.agent, 1.0, true);
+                    ui.scroll_to_rect(r.expand2(vec2(0.0, LINE * 3.0)), None);
+                }
+
+                // A new line goes up from the bottom edge.
+                if let Some(cr) = out.cursor_range.filter(|_| rise || changed) {
+                    let r = laid.galley.pos_from_cursor(cr.primary).translate(origin);
+                    if let Some(to) = super::keep_clear(r, view, LINE, rise) {
+                        ui.scroll_to_rect(to, None);
                     }
                 }
 
@@ -2482,6 +2777,27 @@ impl App {
             self.select_code(ui.ctx(), id, (c, c));
             self.editor.find.reveal = None;
             self.editor.live.held.0 = Some((c, c));
+        }
+        self.editor.live.sizing = held;
+        if let Some((at, wide)) = sized {
+            let d = &mut self.editor.docs[a];
+            let new = d.text.get(at.clone()).and_then(|m| with_width(m, wide));
+            if let Some(new) = new {
+                // (The cursor stays where it is in the text.)
+                let (s, e) = self.code_selection(ui.ctx(), id);
+                let d = &mut self.editor.docs[a];
+                let from = d.text[..at.start].chars().count();
+                let (was, now) = (d.text[at.clone()].chars().count(), new.chars().count());
+                let to = |c: usize| match c {
+                    c if c >= from + was => c - was + now,
+                    c => c.min(from + now),
+                };
+                d.text.replace_range(at, &new);
+                self.select_code(ui.ctx(), id, (to(s), to(e)));
+                self.editor.find.reveal = None;
+                self.editor.live.near = None;
+            }
+            ui.ctx().request_repaint();
         }
         if let Some((at, on)) = tick {
             let d = &mut self.editor.docs[a];
@@ -2761,7 +3077,7 @@ mod tests {
             for part in [&text[..e], &text[e..]] {
                 let p = Page::read(part, &[]);
                 for sel in [None, Some((0, 0)), Some((part.len(), part.len()))] {
-                    let l = lay(&ui, &ink, &p, part, sel, 300.0, &|_| Some(vec2(40.0, 20.0)));
+                    let l = lay(&ui, &ink, &p, part, sel, 300.0, &|_| Some(vec2(40.0, 20.0)), &|_| None);
                     assert_eq!(l.galley.end().index.0, part.chars().count(), "{part:?}");
                     assert_eq!(l.rows.len(), p.lines.len());
                 }
@@ -3050,6 +3366,114 @@ mod tests {
         assert_eq!(std::fs::read(&file).unwrap(), was);
         // One on the web is a link, never fetched.
         assert_eq!(d.app.picture_file("n.md", "https://x.example/a.png"), None);
+    }
+
+    #[test]
+    fn a_pictures_width_and_its_markup() {
+        let w = |m: &str, wide: Option<f32>| with_width(m, wide);
+        assert_eq!(
+            w("![a b](x/a%20b.png)", Some(300.4)).as_deref(),
+            Some("![a b|300](x/a%20b.png)")
+        );
+        assert_eq!(w("![a|200](a.png)", Some(300.0)).as_deref(), Some("![a|300](a.png)"));
+        assert_eq!(w("![a|200x90](a.png)", None).as_deref(), Some("![a](a.png)"));
+        assert_eq!(w("![a|b](a.png)", Some(50.0)).as_deref(), Some("![a|b|50](a.png)"));
+        assert_eq!(w("![[a.png]]", Some(50.0)).as_deref(), Some("![[a.png|50]]"));
+        assert_eq!(w("![[a.png|20]]", None).as_deref(), Some("![[a.png]]"));
+        assert_eq!(w("![a][b]", Some(50.0)), None);
+
+        let m = ["![a](a.png)".to_string()];
+        assert_eq!(without("x\n![a](a.png)\ny ![a](a.png) z\n", &m), "x\ny  z\n");
+
+        let cut = |t: &str, sel: (usize, usize), ahead: bool| {
+            let p = Page::read(t, &[]);
+            picture_cut(t, &p, sel, ahead).map(|r| format!("{}{}", &t[..r.start], &t[r.end..]))
+        };
+        let t = "x\n![a](a.png)\ny";
+        assert_eq!(cut(t, (13, 13), false).as_deref(), Some("x\ny"));
+        assert_eq!(cut(t, (2, 2), true).as_deref(), Some("x\ny"));
+        assert_eq!(cut("x\n![a](a.png)", (13, 13), false).as_deref(), Some("x"));
+        assert_eq!(cut("x ![a](a.png) y", (13, 13), false).as_deref(), Some("x  y"));
+        // Half of it selected: all of it goes. Inside it, text is text.
+        assert_eq!(cut(t, (0, 6), false).as_deref(), Some("\ny"));
+        assert_eq!(cut(t, (4, 5), false), None);
+        assert_eq!(cut(t, (8, 8), false), None);
+        assert_eq!(cut(t, (2, 2), false), None);
+    }
+
+    #[test]
+    fn a_picture_is_dragged_wider_and_goes_with_its_file() {
+        let (mut d, id) = note("live-size", "# Note\n");
+        let from = d.dir.join("shot.png");
+        image::RgbaImage::new(200, 100).save(&from).unwrap();
+        pick(&mut d, id, 7, 7);
+        let ctx = d.ctx.clone();
+        d.app.add_pictures(&ctx, id, std::slice::from_ref(&from));
+        d.wait(|a| (a.editor.live.shown.values()).any(|s| matches!(s.slot, Slot::Ready(..))));
+        pick(&mut d, id, 0, 0);
+        for _ in 0..40 {
+            d.frame(vec![]);
+        }
+        // Its right edge, by where it's laid out.
+        let r = d.app.editor.live.area.expect("the note");
+        let left = r.left() + ((r.width() - (r.width() - 48.0).min(MEASURE)) / 2.0).max(24.0);
+        let line = d.text_rect("shot.png").is_some();
+        assert!(!line, "its folder is shut");
+        let edge = (0..40)
+            .map(|k| pos2(left + 199.0, r.top() + 60.0 + 4.0 * k as f32))
+            .find(|at| {
+                d.move_to(*at);
+                d.frame(vec![]);
+                d.frame(vec![]);
+                d.ctx.output(|o| o.cursor_icon) == egui::CursorIcon::ResizeHorizontal
+                    || d.ctx.interaction_snapshot(|i| {
+                        i.hovered.iter().any(|h| *h == id.with(("size", 0usize)).with(0usize))
+                    })
+            })
+            .expect("an edge to grab");
+        d.drag(edge, edge + vec2(-80.0, 0.0));
+        let text = d.app.editor.docs[0].text.clone();
+        assert_eq!(text, "# Note\n![shot|120](attachments/shot.png)\n");
+        // Undone as one step.
+        d.frame(vec![]);
+        d.key(Key::Z, Modifiers::COMMAND);
+        assert_eq!(d.app.editor.docs[0].text, "# Note\n![shot](attachments/shot.png)\n");
+        // The file deleted: every note that shows it lets it go.
+        d.app.save_script();
+        let root = d.app.scripts_dir();
+        std::fs::write(
+            root.join("other.md"),
+            "a\n![x|50](attachments/shot.png)\nb ![y](no.png)\n",
+        )
+        .unwrap();
+        d.app.delete_rows(&["attachments/shot.png".to_string()]);
+        assert_eq!(d.app.editor.docs[0].text, "# Note\n");
+        assert_eq!(std::fs::read_to_string(root.join("n.md")).unwrap(), "# Note\n");
+        assert_eq!(
+            std::fs::read_to_string(root.join("other.md")).unwrap(),
+            "a\nb ![y](no.png)\n"
+        );
+    }
+
+    #[test]
+    fn a_new_line_comes_up_from_the_bottom() {
+        let text = "line\n\n".repeat(60);
+        let (mut d, id) = note("live-rise", text.trim_end());
+        let n = text.trim_end().chars().count();
+        pick(&mut d, id, n, n);
+        for _ in 0..60 {
+            d.frame(vec![]);
+        }
+        for _ in 0..3 {
+            d.key(Key::Enter, Modifiers::NONE);
+        }
+        for _ in 0..60 {
+            d.frame(vec![]);
+        }
+        let (offset, view) = d.app.editor.scrolled;
+        let tall: f32 = d.ctx.data(|x| x.get_temp(id.with("tall"))).unwrap();
+        let end = 22.0 + tall - offset;
+        assert!(end > view * 0.4 && end < view * 0.65, "{end} of {view}");
     }
 
     /// A long note stays quick to draw.
