@@ -2785,7 +2785,12 @@ mod tests {
                 let mut ok = true;
                 for (k, want) in alone.out.plots.iter().enumerate() {
                     // Keltner's and Median's middle lines are the source's alone.
-                    if atr && !(k == 1 && meta.id != "volatility_stop") {
+                    let middle = match meta.id {
+                        "kc" => Some(1),
+                        "median" => Some(0),
+                        _ => None,
+                    };
+                    if atr && middle != Some(k) {
                         continue;
                     }
                     for (i, (a, b)) in got[k].iter().zip(want).enumerate() {
