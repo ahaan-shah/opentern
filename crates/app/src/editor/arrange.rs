@@ -11,6 +11,8 @@ use crate::i18n::msg;
 /// The workspace key the explorer's order is kept under (JSON: folder →
 /// names in order; "" is the scripts folder itself).
 const ORDER_KEY: &str = "editor_order";
+/// And its pinned files (JSON: paths in order).
+const PINS_KEY: &str = "editor_pins";
 
 /// A row's name in its folder's order. The attachments folder (`last`) is
 /// kept as "name/", and only once it was moved itself: until then it stays
@@ -95,6 +97,57 @@ impl App {
         let dir = self.attachments_dir();
         let rel = dir.strip_prefix(self.scripts_dir()).unwrap_or(std::path::Path::new(""));
         rel.to_string_lossy().replace('\\', "/")
+    }
+
+    /// The files pinned to the top, read from the workspace the first time.
+    pub(super) fn pins(&mut self) -> &mut Vec<String> {
+        if self.editor.pins.is_none() {
+            let saved = self.store.value(PINS_KEY);
+            self.editor.pins = Some(saved.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default());
+        }
+        self.editor.pins.as_mut().expect("loaded")
+    }
+
+    fn save_pins(&mut self) {
+        let json = serde_json::to_string(self.pins()).unwrap_or_default();
+        if let Err(e) = self.store.set_value(PINS_KEY, &json) {
+            self.editor.status = msg!("Couldn't save: {e}");
+        }
+    }
+
+    /// Pins files, or unpins them when they all are.
+    pub(super) fn toggle_pins(&mut self, files: Vec<String>) {
+        let pins = self.pins();
+        if files.iter().all(|f| pins.contains(f)) {
+            pins.retain(|p| !files.contains(p));
+        } else {
+            for f in files {
+                if !pins.contains(&f) {
+                    pins.push(f);
+                }
+            }
+        }
+        self.save_pins();
+    }
+
+    pub(super) fn unpin(&mut self, file: &str) {
+        if self.pins().iter().any(|p| p == file) {
+            self.toggle_pins(vec![file.to_string()]);
+        }
+    }
+
+    /// Pins follow a file or folder that moved.
+    pub(super) fn pins_follow(&mut self, from: &str, to: &str) {
+        let mut changed = false;
+        for p in self.pins() {
+            if let Some(rest) = p.strip_prefix(from).filter(|r| r.is_empty() || r.starts_with('/')) {
+                *p = format!("{to}{rest}");
+                changed = true;
+            }
+        }
+        if changed {
+            self.save_pins();
+        }
     }
 
     fn save_order(&mut self) {

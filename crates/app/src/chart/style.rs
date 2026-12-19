@@ -36,6 +36,7 @@ pub enum SeriesKind {
     LineBreak,
     Kagi,
     PointFigure,
+    Footprint,
 }
 
 /// How a chart type changes the bars (see `transform.rs`).
@@ -51,7 +52,7 @@ pub enum Transform {
 }
 
 impl SeriesKind {
-    pub const ALL: [SeriesKind; 15] = [
+    pub const ALL: [SeriesKind; 16] = [
         SeriesKind::Bars,
         SeriesKind::Candles,
         SeriesKind::HollowCandles,
@@ -67,6 +68,7 @@ impl SeriesKind {
         SeriesKind::LineBreak,
         SeriesKind::Kagi,
         SeriesKind::PointFigure,
+        SeriesKind::Footprint,
     ];
 
     /// The key a favourite is saved under (stable across versions).
@@ -87,6 +89,7 @@ impl SeriesKind {
             SeriesKind::LineBreak => "line_break",
             SeriesKind::Kagi => "kagi",
             SeriesKind::PointFigure => "point_figure",
+            SeriesKind::Footprint => "footprint",
         }
     }
 
@@ -107,6 +110,7 @@ impl SeriesKind {
             SeriesKind::LineBreak => nt!("Line break"),
             SeriesKind::Kagi => nt!("Kagi"),
             SeriesKind::PointFigure => nt!("Point & figure"),
+            SeriesKind::Footprint => nt!("Footprint"),
         }
     }
 
@@ -174,6 +178,10 @@ pub struct ChartStyle {
     pub atr_length: u16,
     pub pnf_reversal: u8,
     pub line_break: u8,
+    /// Footprint: ticks to a row (`None`: whatever fits), and how many
+    /// percent of the other side makes an imbalance.
+    pub row_ticks: Option<u32>,
+    pub imbalance: u32,
     pub precision: Option<u8>,
     pub timezone: TimeZoneChoice,
     // Status line
@@ -319,6 +327,8 @@ impl Default for ChartStyle {
             atr_length: 14,
             pnf_reversal: 3,
             line_break: 3,
+            row_ticks: None,
+            imbalance: 300,
             precision: None,
             timezone: TimeZoneChoice::Exchange,
             show_title: true,
@@ -888,6 +898,14 @@ pub fn paint_kind_icon(p: &egui::Painter, r: egui::Rect, kind: SeriesKind, color
                 &[(7.0, 10.0), (11.0, 10.0), (11.0, 2.5), (14.5, 2.5)],
                 Stroke::new(2.4, color),
             );
+        }
+        SeriesKind::Footprint => {
+            // Rows either side of a bar, as long as what traded there.
+            p.line_segment([at(8.0, 1.5), at(8.0, 14.5)], thin);
+            for (y, l, r) in [(2.5, 2.5, 4.5), (6.5, 5.5, 6.0), (10.5, 4.0, 2.5)] {
+                p.rect_filled(rect(6.6 - l, y, 6.6, y + 2.8), CornerRadius::ZERO, color);
+                p.rect_filled(rect(9.4, y, 9.4 + r, y + 2.8), CornerRadius::ZERO, color);
+            }
         }
         SeriesKind::PointFigure => {
             let x = |cx: f32, cy: f32| {

@@ -523,9 +523,17 @@ pub fn button(ui: &mut Ui, kind: Kind, enabled: bool, icon: Option<&str>, label:
         let p = ui.painter();
         let a = accent(&v);
         let neg = v.error_fg_color;
-        let lift = if v.dark_mode { Color32::WHITE } else { Color32::BLACK };
         let (bg, stroke, fg) = match kind {
-            Kind::Primary => (motion::lerp_color(a, lift, 0.10 * hover), Stroke::NONE, ink_on(a)),
+            // Away from its own lightness: white on a near-white accent
+            // showed nothing.
+            Kind::Primary => {
+                let light = ink_on(a) != Color32::WHITE;
+                let (to, by) = match light {
+                    true => (Color32::BLACK, 0.18),
+                    false => (Color32::WHITE, 0.16),
+                };
+                (motion::lerp_color(a, to, by * hover), Stroke::NONE, ink_on(a))
+            }
             Kind::Secondary => (
                 motion::lerp_color(v.widgets.inactive.bg_fill, v.widgets.hovered.bg_fill, hover),
                 Stroke::new(
@@ -535,12 +543,23 @@ pub fn button(ui: &mut Ui, kind: Kind, enabled: bool, icon: Option<&str>, label:
                 v.text_color(),
             ),
             Kind::Danger => (
-                motion::with_alpha(neg, 0.10 + 0.08 * hover),
-                Stroke::new(1.0, motion::with_alpha(neg, 0.35)),
+                motion::with_alpha(neg, 0.10 + 0.16 * hover),
+                Stroke::new(1.0, motion::with_alpha(neg, 0.35 + 0.45 * hover)),
                 neg,
             ),
         };
         let fade = if enabled { 1.0 } else { 0.45 };
+        // Under the pointer: a soft ring around it, so it's clear which one
+        // a click presses.
+        if hover > 0.0 {
+            let ring = if kind == Kind::Danger { neg } else { a };
+            p.rect_stroke(
+                rect,
+                CornerRadius::same(8),
+                Stroke::new(2.5, motion::with_alpha(ring, 0.28 * hover)),
+                egui::StrokeKind::Outside,
+            );
+        }
         p.rect(
             rect,
             CornerRadius::same(8),

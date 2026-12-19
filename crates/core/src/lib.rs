@@ -7,6 +7,7 @@ pub mod bartime;
 pub mod calendar;
 pub mod db;
 pub mod economy;
+pub mod footprint;
 #[doc(hidden)]
 pub mod fuzzing;
 pub mod handoff;

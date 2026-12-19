@@ -624,6 +624,29 @@ fn symbol_tab(ui: &mut Ui, t: &Theme, s: &mut ChartStyle, exchange: &jiff::tz::T
             changed |= ui.add(egui::DragValue::new(&mut s.line_break).range(1..=10)).changed();
         });
     }
+    if s.kind == SeriesKind::Footprint {
+        section(ui, t, tr("Footprint"));
+        form_row(ui, t, tr("Row size"), |ui| {
+            let mut auto = s.row_ticks.is_none();
+            crate::widgets::combo("row-size")
+                .selected_text(if auto { tr("Auto") } else { tr("Ticks") })
+                .show_ui(ui, |ui| {
+                    changed |= crate::widgets::option_value(ui, &mut auto, true, tr("Auto")).changed();
+                    changed |= crate::widgets::option_value(ui, &mut auto, false, tr("Ticks")).changed();
+                });
+            if auto {
+                s.row_ticks = None;
+            } else {
+                let n = s.row_ticks.get_or_insert(app.chart.print_ticks.max(1));
+                changed |= ui.add(egui::DragValue::new(n).range(1..=1_000_000)).changed();
+            }
+        });
+        form_row(ui, t, tr("Imbalance"), |ui| {
+            changed |= ui
+                .add(egui::DragValue::new(&mut s.imbalance).range(100..=1000).suffix("%"))
+                .changed();
+        });
+    }
     section(ui, t, tr("Data modification"));
     form_row(ui, t, tr("Precision"), |ui| {
         let label = s.precision.map(|p| p.to_string()).unwrap_or(tr("Default").into());

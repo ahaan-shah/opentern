@@ -2872,6 +2872,12 @@ msgstr "跟随应用主题"
 msgid "Font"
 msgstr "字体"
 
+msgid "Footprint"
+msgstr "足迹图"
+
+msgid "Footprints need an interval from 1 minute to 1 day"
+msgstr "足迹图需要 1 分钟到 1 天的周期"
+
 msgid "For networks that block the data sources. Every connection goes through it; one that doesn't answer stops loading rather than connecting directly. Leave it empty to use your computer's proxy, if it has one, while it answers."
 msgstr "用于屏蔽数据源的网络。所有连接都经过它；它不响应时会停止加载，而不是直接连接。留空则在电脑有代理且可用时使用电脑的代理。"
 
@@ -3294,6 +3300,9 @@ msgstr "图片"
 
 msgid "Images"
 msgstr "图片"
+
+msgid "Imbalance"
+msgstr "失衡"
 
 msgid "Import"
 msgstr "导入"
@@ -4706,6 +4715,9 @@ msgstr "暂无收藏"
 msgid "No file open"
 msgstr "未打开文件"
 
+msgid "No footprints for this symbol"
+msgstr "该品种没有足迹图数据"
+
 #, message
 msgid "No funding rate for this symbol."
 msgstr "此品种没有资金费率。"
@@ -4842,6 +4854,9 @@ msgstr "历史周数尚不足"
 
 msgid "Not installed"
 msgstr "未安装"
+
+msgid "Not saved"
+msgstr "未保存"
 
 msgid "Not set up"
 msgstr "未设置"
@@ -5462,6 +5477,9 @@ msgstr "选择你的代理"
 msgid "Pick your first chart"
 msgstr "选择你的第一张图表"
 
+msgid "Pin"
+msgstr "固定"
+
 msgid "Pine functions in loops, one-cancels-the-other orders and Heikin Ashi fills match TradingView, and alerts no longer fire on a late price."
 msgstr "循环中的 Pine 函数、二择一委托单以及平均 K 线上的成交都与 TradingView 一致，警报也不再因迟到的价格而触发。"
 
@@ -5482,6 +5500,9 @@ msgstr "粉色"
 
 msgid "Pink list"
 msgstr "粉色列表"
+
+msgid "Pinned"
+msgstr "已固定"
 
 msgid "Pitchfork"
 msgstr "音叉线"
@@ -6040,6 +6061,9 @@ msgstr "砖形图"
 msgid "Reopen closed workspace"
 msgstr "重新打开已关闭的工作区"
 
+msgid "Reopen the closed file"
+msgstr "重新打开已关闭的文件"
+
 msgid "Reorder your watchlists"
 msgstr "调整自选列表顺序"
 
@@ -6230,6 +6254,9 @@ msgstr "轮动"
 msgid "Routine backups"
 msgstr "定期备份"
 
+msgid "Row size"
+msgstr "行高"
+
 msgid "Ruin at drawdown"
 msgstr "破产回撤"
 
@@ -6335,6 +6362,9 @@ msgstr "保存筛选条件，一键再次运行，或将结果变成自选列表
 msgid "Save a snapshot"
 msgstr "保存快照"
 
+msgid "Save all"
+msgstr "全部保存"
+
 msgid "Save and add to the chart"
 msgstr "保存并添加到图表"
 
@@ -6361,9 +6391,6 @@ msgstr "保存图表模板"
 
 msgid "Save drawing template"
 msgstr "保存绘图模板"
-
-msgid "Save files automatically"
-msgstr "自动保存文件"
 
 msgid "Save indicator template"
 msgstr "保存指标模板"
@@ -7611,6 +7638,9 @@ msgstr "请勾选要变化的参数。"
 msgid "Ticked members of {0}"
 msgstr "已勾选 {0} 的成分"
 
+msgid "Ticks"
+msgstr "跳动点"
+
 msgid "Tidier positions"
 msgstr "更简明的持仓"
 
@@ -7899,11 +7929,18 @@ msgstr "撤销代理的操作"
 msgid "Undo, redo and save buttons, files that can save themselves, and a question before a file or Opentern closes with unsaved changes."
 msgstr "撤销、重做和保存按钮，可以自动保存的文件，以及在文件或 Opentern 带着未保存的更改关闭前的提醒。"
 
+#, message
+msgid "Unexpected reply from the data service."
+msgstr "数据服务返回了意外的响应。"
+
 msgid "Ungroup"
 msgstr "取消编组"
 
 msgid "Union Budget session"
 msgstr "联邦预算特别时段"
+
+msgid "Unpin"
+msgstr "取消固定"
 
 msgid "Unrealized"
 msgstr "未实现"
@@ -9010,6 +9047,10 @@ msgstr "{name} 意外停止。重新发送消息即可继续。"
 #, message
 msgid "{name} stopped: {err}"
 msgstr "{name} 已停止：{err}"
+
+#, message
+msgid "{name} wasn't added to the chart: it has an error."
+msgstr "{name} 未添加到图表：它有错误。"
 
 #, message
 msgid "{n} alerts fired while Opentern was closed"

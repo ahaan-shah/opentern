@@ -427,7 +427,7 @@ impl Okx {
 
     /// Coins per contract of a swap, from OKX's instrument list: only when
     /// the contract is sized in the coin itself.
-    fn contract_size(inst: &str) -> Result<f64> {
+    pub(super) fn contract_size(inst: &str) -> Result<f64> {
         let v = crate::okx::Okx::default().get(&format!("/api/v5/public/instruments?instType=SWAP&instId={inst}"))?;
         let d = &v["data"][0];
         let base = inst.split('-').next().unwrap_or_default();

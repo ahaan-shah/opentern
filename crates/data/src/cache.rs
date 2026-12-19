@@ -24,6 +24,12 @@ CREATE TABLE IF NOT EXISTS bars (
     v   REAL NOT NULL,
     PRIMARY KEY (sym, tf, t)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS prints (
+    sym  TEXT NOT NULL,
+    t    INTEGER NOT NULL,
+    rows BLOB NOT NULL,
+    PRIMARY KEY (sym, t)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS symbols (
     id          TEXT PRIMARY KEY,
     source      TEXT NOT NULL,
@@ -113,7 +119,7 @@ pub fn size(dir: &Path) -> u64 {
 /// Symbol lists stay, so search keeps working offline.
 pub fn clear(dir: &Path) -> Result<()> {
     let c = Cache::open(dir)?;
-    c.conn.execute("DELETE FROM bars", [])?;
+    c.conn.execute_batch("DELETE FROM bars; DELETE FROM prints;")?;
     // VACUUM writes the smaller file through the WAL; the checkpoint after
     // it moves that into the file and truncates the WAL.
     let _ = c.conn.execute_batch("VACUUM; PRAGMA wal_checkpoint(TRUNCATE);");
@@ -266,6 +272,49 @@ impl Cache {
             c.set_meta("forex_weekends", "1")?;
         }
         Ok(c)
+    }
+
+    /// Footprint minutes kept for a symbol in `from..to`, by time
+    /// (`footprint.rs` packs them).
+    pub(crate) fn prints(&self, sym: &str, from: i64, to: i64) -> Result<Vec<(i64, Vec<u8>)>> {
+        self.conn
+            .prepare_cached("SELECT t, rows FROM prints WHERE sym = ?1 AND t >= ?2 AND t < ?3 ORDER BY t")?
+            .query_map(params![sym, from, to], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect()
+    }
+
+    pub(crate) fn save_prints(&self, sym: &str, minutes: &[(i64, Vec<u8>)]) -> Result<()> {
+        if minutes.is_empty() {
+            return Ok(());
+        }
+        let tx = self.conn.unchecked_transaction()?;
+        {
+            let mut q = tx.prepare_cached("INSERT OR REPLACE INTO prints (sym, t, rows) VALUES (?1, ?2, ?3)")?;
+            for (t, rows) in minutes {
+                q.execute(params![sym, t, rows])?;
+            }
+        }
+        tx.commit()
+    }
+
+    /// Keeps footprints to about `most` bytes: the oldest days go first.
+    pub(crate) fn trim_prints(&self, most: i64) -> Result<()> {
+        let mut days: Vec<(i64, i64)> = self
+            .conn
+            .prepare("SELECT t / 86400000, SUM(LENGTH(rows) + 24) FROM prints GROUP BY 1")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<_>>()?;
+        days.sort_unstable();
+        let mut all: i64 = days.iter().map(|d| d.1).sum();
+        for (day, size) in days {
+            if all <= most {
+                break;
+            }
+            self.conn
+                .execute("DELETE FROM prints WHERE t / 86400000 = ?1", params![day])?;
+            all -= size;
+        }
+        Ok(())
     }
 
     /// US stocks' intraday bars outside the regular session, from series

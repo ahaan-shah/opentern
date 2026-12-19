@@ -241,7 +241,50 @@ pub struct Env {
     /// Bars of other symbols and timeframes for `request.security`, filled
     /// by the app on demand (see [`PineStudy::wanted`]).
     pub feeds: Feeds,
+    /// Footprints for `request.footprint`, filled by the app on demand (see
+    /// [`PineStudy::prints`]).
+    pub prints: Prints,
 }
+
+/// Which footprints a script asked for.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct PrintKey {
+    /// The symbol as the script wrote it.
+    pub symbol: String,
+    pub tf: opentern_core::Timeframe,
+    /// Ticks to a row.
+    pub ticks: u32,
+}
+
+/// Why there are no footprints at all.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoPrints {
+    Loading,
+    /// Too short or too long an interval.
+    Interval,
+    /// The symbol's exchange doesn't say who started its trades.
+    Unsupported,
+}
+
+/// The footprints there are for one [`PrintKey`], by bar time.
+#[derive(Clone, Debug, Default)]
+pub struct PrintSet {
+    pub bars: Arc<std::collections::HashMap<i64, Arc<opentern_core::footprint::Footprint>>>,
+    pub none: Option<NoPrints>,
+    /// The price step the rows were counted in (0: the script's mintick).
+    pub tick: f64,
+}
+
+/// A footprint a script asked for, and on which bars (with their ends;
+/// the newest few thousand).
+#[derive(Clone, Debug)]
+pub struct PrintWant {
+    pub key: PrintKey,
+    pub bars: Vec<(opentern_core::Bar, i64)>,
+}
+
+/// Shared as [`Feeds`] are.
+pub type Prints = Arc<std::sync::RwLock<std::collections::HashMap<PrintKey, PrintSet>>>;
 
 /// Other series by [`feed_key`]: shared between the app (which fills it)
 /// and every script compiled with it.
@@ -282,6 +325,7 @@ impl Default for Env {
             timezone: "UTC".into(),
             libraries: Vec::new(),
             feeds: Feeds::default(),
+            prints: Prints::default(),
         }
     }
 }

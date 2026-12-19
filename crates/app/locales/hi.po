@@ -2872,6 +2872,12 @@ msgstr "ऐप थीम के अनुसार"
 msgid "Font"
 msgstr "फ़ॉन्ट"
 
+msgid "Footprint"
+msgstr "फ़ुटप्रिंट"
+
+msgid "Footprints need an interval from 1 minute to 1 day"
+msgstr "फ़ुटप्रिंट के लिए 1 मिनट से 1 दिन तक का अंतराल चाहिए"
+
 msgid "For networks that block the data sources. Every connection goes through it; one that doesn't answer stops loading rather than connecting directly. Leave it empty to use your computer's proxy, if it has one, while it answers."
 msgstr "उन नेटवर्क के लिए जो डेटा स्रोतों को रोकते हैं। हर कनेक्शन इसी से जाता है; जवाब न दे तो सीधे जुड़ने के बजाय कुछ लोड नहीं होता। खाली छोड़ें तो आपके कंप्यूटर का प्रॉक्सी, अगर है और जवाब देता है, इस्तेमाल होगा।"
 
@@ -3294,6 +3300,9 @@ msgstr "चित्र"
 
 msgid "Images"
 msgstr "चित्र"
+
+msgid "Imbalance"
+msgstr "असंतुलन"
 
 msgid "Import"
 msgstr "आयात"
@@ -4706,6 +4715,9 @@ msgstr "अभी कोई पसंदीदा नहीं"
 msgid "No file open"
 msgstr "कोई फ़ाइल नहीं खुली"
 
+msgid "No footprints for this symbol"
+msgstr "इस सिंबल के लिए फ़ुटप्रिंट नहीं हैं"
+
 #, message
 msgid "No funding rate for this symbol."
 msgstr "इस सिंबल की फ़ंडिंग दर नहीं है।"
@@ -4842,6 +4854,9 @@ msgstr "अभी पर्याप्त हफ़्तों का इत�
 
 msgid "Not installed"
 msgstr "इंस्टॉल नहीं"
+
+msgid "Not saved"
+msgstr "सेव नहीं हुआ"
 
 msgid "Not set up"
 msgstr "सेट नहीं है"
@@ -5462,6 +5477,9 @@ msgstr "अपना एजेंट चुनें"
 msgid "Pick your first chart"
 msgstr "अपना पहला चार्ट चुनें"
 
+msgid "Pin"
+msgstr "पिन करें"
+
 msgid "Pine functions in loops, one-cancels-the-other orders and Heikin Ashi fills match TradingView, and alerts no longer fire on a late price."
 msgstr "लूप में Pine फ़ंक्शन, एक-दूसरे को रद्द करने वाले ऑर्डर और हाइकिन आशी पर फ़िल TradingView से मेल खाते हैं, और अलर्ट अब देर से आई कीमत पर नहीं बजते।"
 
@@ -5482,6 +5500,9 @@ msgstr "गुलाबी"
 
 msgid "Pink list"
 msgstr "गुलाबी सूची"
+
+msgid "Pinned"
+msgstr "पिन किए हुए"
 
 msgid "Pitchfork"
 msgstr "पिचफ़ोर्क"
@@ -6040,6 +6061,9 @@ msgstr "रेन्को"
 msgid "Reopen closed workspace"
 msgstr "बंद वर्कस्पेस फिर खोलें"
 
+msgid "Reopen the closed file"
+msgstr "बंद की गई फ़ाइल फिर खोलें"
+
 msgid "Reorder your watchlists"
 msgstr "अपनी वॉचलिस्ट का क्रम बदलें"
 
@@ -6230,6 +6254,9 @@ msgstr "रोटेशन"
 msgid "Routine backups"
 msgstr "नियमित बैकअप"
 
+msgid "Row size"
+msgstr "पंक्ति का आकार"
+
 msgid "Ruin at drawdown"
 msgstr "इस ड्रॉडाउन पर बर्बादी"
 
@@ -6335,6 +6362,9 @@ msgstr "स्क्रीन सहेजें और एक क्लिक �
 msgid "Save a snapshot"
 msgstr "स्नैपशॉट सहेजें"
 
+msgid "Save all"
+msgstr "सभी सेव करें"
+
 msgid "Save and add to the chart"
 msgstr "सहेजें और चार्ट पर जोड़ें"
 
@@ -6361,9 +6391,6 @@ msgstr "चार्ट टेम्पलेट सहेजें"
 
 msgid "Save drawing template"
 msgstr "ड्रॉइंग टेम्पलेट सहेजें"
-
-msgid "Save files automatically"
-msgstr "फ़ाइलें अपने आप सेव करें"
 
 msgid "Save indicator template"
 msgstr "इंडिकेटर टेम्पलेट सहेजें"
@@ -7611,6 +7638,9 @@ msgstr "बदलने वाले इनपुट चुनें।"
 msgid "Ticked members of {0}"
 msgstr "{0} के सदस्य चुने"
 
+msgid "Ticks"
+msgstr "टिक"
+
 msgid "Tidier positions"
 msgstr "साफ़-सुथरी पोज़िशन"
 
@@ -7899,11 +7929,18 @@ msgstr "एजेंट का किया हुआ वापस लें"
 msgid "Undo, redo and save buttons, files that can save themselves, and a question before a file or Opentern closes with unsaved changes."
 msgstr "अनडू, रीडू और सेव बटन, अपने आप सेव होने वाली फ़ाइलें, और बिना सेव किए बदलावों के साथ कोई फ़ाइल या Opentern बंद होने से पहले एक सवाल।"
 
+#, message
+msgid "Unexpected reply from the data service."
+msgstr "डेटा सेवा से अनपेक्षित जवाब मिला।"
+
 msgid "Ungroup"
 msgstr "समूह हटाएँ"
 
 msgid "Union Budget session"
 msgstr "केंद्रीय बजट सत्र"
+
+msgid "Unpin"
+msgstr "पिन हटाएँ"
 
 msgid "Unrealized"
 msgstr "अप्राप्त"
@@ -9010,6 +9047,10 @@ msgstr "{name} अचानक रुक गया। वहीं से जा
 #, message
 msgid "{name} stopped: {err}"
 msgstr "{name} रुक गया: {err}"
+
+#, message
+msgid "{name} wasn't added to the chart: it has an error."
+msgstr "{name} चार्ट में नहीं जोड़ा गया: इसमें गड़बड़ी है।"
 
 #, message
 msgid "{n} alerts fired while Opentern was closed"

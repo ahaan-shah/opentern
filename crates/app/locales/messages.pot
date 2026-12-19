@@ -2872,6 +2872,12 @@ msgstr ""
 msgid "Font"
 msgstr ""
 
+msgid "Footprint"
+msgstr ""
+
+msgid "Footprints need an interval from 1 minute to 1 day"
+msgstr ""
+
 msgid "For networks that block the data sources. Every connection goes through it; one that doesn't answer stops loading rather than connecting directly. Leave it empty to use your computer's proxy, if it has one, while it answers."
 msgstr ""
 
@@ -3293,6 +3299,9 @@ msgid "Image"
 msgstr ""
 
 msgid "Images"
+msgstr ""
+
+msgid "Imbalance"
 msgstr ""
 
 msgid "Import"
@@ -4706,6 +4715,9 @@ msgstr ""
 msgid "No file open"
 msgstr ""
 
+msgid "No footprints for this symbol"
+msgstr ""
+
 #, message
 msgid "No funding rate for this symbol."
 msgstr ""
@@ -4841,6 +4853,9 @@ msgid "Not enough weeks of history yet"
 msgstr ""
 
 msgid "Not installed"
+msgstr ""
+
+msgid "Not saved"
 msgstr ""
 
 msgid "Not set up"
@@ -5462,6 +5477,9 @@ msgstr ""
 msgid "Pick your first chart"
 msgstr ""
 
+msgid "Pin"
+msgstr ""
+
 msgid "Pine functions in loops, one-cancels-the-other orders and Heikin Ashi fills match TradingView, and alerts no longer fire on a late price."
 msgstr ""
 
@@ -5481,6 +5499,9 @@ msgid "Pink"
 msgstr ""
 
 msgid "Pink list"
+msgstr ""
+
+msgid "Pinned"
 msgstr ""
 
 msgid "Pitchfork"
@@ -6040,6 +6061,9 @@ msgstr ""
 msgid "Reopen closed workspace"
 msgstr ""
 
+msgid "Reopen the closed file"
+msgstr ""
+
 msgid "Reorder your watchlists"
 msgstr ""
 
@@ -6230,6 +6254,9 @@ msgstr ""
 msgid "Routine backups"
 msgstr ""
 
+msgid "Row size"
+msgstr ""
+
 msgid "Ruin at drawdown"
 msgstr ""
 
@@ -6335,6 +6362,9 @@ msgstr ""
 msgid "Save a snapshot"
 msgstr ""
 
+msgid "Save all"
+msgstr ""
+
 msgid "Save and add to the chart"
 msgstr ""
 
@@ -6360,9 +6390,6 @@ msgid "Save chart template"
 msgstr ""
 
 msgid "Save drawing template"
-msgstr ""
-
-msgid "Save files automatically"
 msgstr ""
 
 msgid "Save indicator template"
@@ -7611,6 +7638,9 @@ msgstr ""
 msgid "Ticked members of {0}"
 msgstr ""
 
+msgid "Ticks"
+msgstr ""
+
 msgid "Tidier positions"
 msgstr ""
 
@@ -7899,10 +7929,17 @@ msgstr ""
 msgid "Undo, redo and save buttons, files that can save themselves, and a question before a file or Opentern closes with unsaved changes."
 msgstr ""
 
+#, message
+msgid "Unexpected reply from the data service."
+msgstr ""
+
 msgid "Ungroup"
 msgstr ""
 
 msgid "Union Budget session"
+msgstr ""
+
+msgid "Unpin"
 msgstr ""
 
 msgid "Unrealized"
@@ -9009,6 +9046,10 @@ msgstr ""
 
 #, message
 msgid "{name} stopped: {err}"
+msgstr ""
+
+#, message
+msgid "{name} wasn't added to the chart: it has an error."
 msgstr ""
 
 #, message

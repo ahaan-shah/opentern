@@ -2227,3 +2227,107 @@ fn loose_syntax() {
     let src = "//@version=4\nstrategy(\"T\")\nif bar_index == 5\n    strategy.entry(\"S\", 0, 2)\nplot(strategy.position_size)";
     assert_eq!(last(src), -2.0);
 }
+
+/// `request.footprint`: the rows, what's read off them, as functions and
+/// methods, on the chart's bars and through `request.security`.
+#[test]
+fn footprints_read_as_on_tradingview() {
+    use crate::{NoPrints, PrintKey, PrintSet};
+    use opentern_core::footprint::{Footprint, Row};
+    use std::sync::Arc;
+    let b = bars(8);
+    let env = Env::default();
+    let tick = env.mintick;
+    let row = |at, buy, sell| Row { at, buy, sell };
+    // Rows of 10 ticks from price 99.8 (at 0.01); the second is empty.
+    let k = (99.8 / (tick * 10.0)).round() as i64;
+    let f = Arc::new(Footprint {
+        rows: vec![row(k, 1.0, 5.0), row(k + 2, 16.0, 2.0), row(k + 3, 4.0, 4.0)],
+    });
+    let give = |tf: Timeframe, none| {
+        let env = env.clone();
+        let key = PrintKey {
+            symbol: env.tickerid.clone(),
+            tf,
+            ticks: 10,
+        };
+        let bars = b
+            .iter()
+            .skip(4)
+            .map(|b| {
+                (
+                    if tf == H1 {
+                        b.time
+                    } else {
+                        b.time.div_euclid(14_400_000) * 14_400_000
+                    },
+                    f.clone(),
+                )
+            })
+            .collect();
+        let set = PrintSet {
+            bars: Arc::new(bars),
+            none,
+            tick,
+        };
+        Env {
+            prints: Arc::new(std::sync::RwLock::new([(key, set)].into())),
+            ..env
+        }
+    };
+    let last = |body: &str| {
+        let src = format!("footprint f = request.footprint(10)\nplot({body})");
+        *run_fed(&src, &b, give(H1, None)).0.last().unwrap()
+    };
+    for (body, want) in [
+        ("na(f) ? na : f.buy_volume()", 21.0),
+        ("na(f) ? na : footprint.sell_volume(f)", 11.0),
+        ("na(f) ? na : f.total_volume()", 32.0),
+        ("na(f) ? na : f.delta()", 10.0),
+        ("na(f) ? na : f.rows().size()", 4.0),
+        ("na(f) ? na : f.rows().get(1).total_volume()", 0.0),
+        ("na(f) ? na : f.poc().down_price()", 100.0),
+        ("na(f) ? na : f.poc().up_price()", 100.1),
+        ("na(f) ? na : f.vah().up_price()", 100.2),
+        ("na(f) ? na : f.val().down_price()", 100.0),
+        ("na(f) ? na : f.get_row_by_price(100.05).delta()", 14.0),
+        ("na(f) ? na : f.get_row_by_price(100.1).buy_volume()", 4.0),
+        ("na(f) ? na : na(f.get_row_by_price(300)) ? 1 : 0", 1.0),
+        ("na(f) ? na : f.poc().has_buy_imbalance() ? 1 : 0", 1.0),
+        ("na(f) ? na : f.rows().last().has_sell_imbalance() ? 1 : 0", 0.0),
+    ] {
+        let got = last(body);
+        assert!((got - want).abs() < 1e-9, "{body}: {got}, not {want}");
+    }
+    // Looping over the rows, with their type written out.
+    let src = "f = request.footprint(10)\nfloat sum = 0\nif not na(f)\n    array<volume_row> rows = f.rows()\n    \
+               for r in rows\n        sum += r.buy_volume()\nplot(sum)";
+    let p = run_fed(src, &b, give(H1, None)).0;
+    assert_eq!((p[0], p[7]), (0.0, 21.0));
+    // The bar before's, and a longer interval's.
+    let src = "f = request.footprint(10)[1]\nplot(na(f) ? -1 : f.delta())";
+    let p = run_fed(src, &b, give(H1, None)).0;
+    assert_eq!((p[4], p[5]), (-1.0, 10.0));
+    let h4 = Timeframe::parse("4h").unwrap();
+    let src = "f = request.security(syminfo.tickerid, \"240\", request.footprint(10))\nplot(na(f) ? -1 : f.delta())";
+    assert_eq!(*run_fed(src, &b, give(h4, None)).0.last().unwrap(), 10.0);
+
+    // Nothing there: na, and what's said when it's read anyway.
+    let says = |env: Env| {
+        let src = "//@version=6\nindicator(\"T\")\nf = request.footprint(10)\nplot(f.delta())";
+        let s = compile(src, "t.pine", env).unwrap();
+        let mut st = s.study(&Inputs::default());
+        st.run(&b, H1);
+        assert_eq!(st.prints()[0].key.ticks, 10);
+        st.error().unwrap().to_string()
+    };
+    assert!(says(env.clone()).contains("still loading"));
+    let none = says(give(h4, None));
+    assert!(none.contains("still loading"), "{none}");
+    let none = says(give(H1, Some(NoPrints::Unsupported)));
+    assert!(none.contains("isn't available for this symbol"), "{none}");
+    let none = says(give(H1, None));
+    assert!(none.contains("check it with na()"), "{none}");
+    let na = run_fed("f = request.footprint(10)\nplot(na(f) ? 1 : 0)", &b, env.clone()).0;
+    assert!(na.iter().all(|v| *v == 1.0));
+}

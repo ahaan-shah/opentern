@@ -2015,3 +2015,81 @@ fn weeks_and_months_from_days_through_the_hub() {
     }
     assert_eq!(failures, 0);
 }
+
+/// Footprints against the exchanges' own bars: every bar that has one adds
+/// up to that bar's volume, and none has trades outside its range.
+/// `FOOTPRINTS=BINANCE:BTCUSDT@5m` picks one.
+#[test]
+#[ignore]
+fn footprints_add_up_to_the_bars() {
+    use opentern_data::footprint::{Ask, Footprints, State};
+    let picked = std::env::var("FOOTPRINTS").ok();
+    let all = "BINANCE:BTCUSDT@5m BINANCE:ATOMUSDT@4h KRAKEN:ETHUSD@15m BYBIT:ATOMUSDT@1D BYBIT:ATOMUSDT.P@1h \
+               BYBIT:BTCUSDT.P@1m";
+    for one in picked.as_deref().unwrap_or(all).split_whitespace() {
+        let (id, tf) = one.split_once('@').unwrap();
+        let tf = Timeframe::parse(tf).unwrap();
+        let s = crypto(id);
+        let p: Box<dyn opentern_data::provider::Provider> = match s.exchange() {
+            "KRAKEN" => Box::new(opentern_data::kraken::Kraken::default()),
+            "BYBIT" if id.ends_with(".P") => Box::new(opentern_data::bybit::Bybit::perp()),
+            "BYBIT" => Box::new(opentern_data::bybit::Bybit::default()),
+            "OKX" => Box::new(opentern_data::okx::Okx::default()),
+            _ => Box::new(opentern_data::binance::Binance::default()),
+        };
+        let tick_size = if id.contains("ATOM") { 0.001 } else { 0.01 };
+        let sym = Symbol { tick_size, ..s };
+        let mut bars = p.latest(&sym, tf, 30).unwrap();
+        bars = bars.split_off(bars.len().saturating_sub(30));
+        let ms = tf.millis().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let t0 = std::time::Instant::now();
+        let f = Footprints::start(&sym, dir.path().into(), false, std::sync::Arc::new(|| {}));
+        f.ask(Ask {
+            bars: bars.iter().map(|b| (*b, b.time + ms)).collect(),
+            ticks: 10,
+        });
+        let mut first = None;
+        while t0.elapsed().as_secs() < 100 {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            let shot = f.shot();
+            if !shot.bars.is_empty() && first.is_none() {
+                first = Some(t0.elapsed());
+            }
+            if let State::Failed(e) = &shot.state {
+                println!("{one}: {e}");
+            }
+            if shot.state == State::Ready && t0.elapsed().as_secs() > 8 {
+                break;
+            }
+        }
+        let took = t0.elapsed();
+        // Closed bars, as they ended up.
+        let now = jiff::Timestamp::now().as_millisecond();
+        let (shot, last) = (f.shot(), p.latest(&sym, tf, 30).unwrap());
+        let mut off = Vec::new();
+        let mut n = 0;
+        for b in last.iter().filter(|b| b.time + ms < now - 5_000) {
+            let Some(x) = shot.bars.get(&b.time) else { continue };
+            n += 1;
+            let v = x.buy() + x.sell();
+            let lo = x.rows.first().map_or(b.low, |r| r.at as f64 * shot.size);
+            let hi = x.rows.last().map_or(b.high, |r| (r.at + 1) as f64 * shot.size);
+            if (v - b.volume).abs() > b.volume * 1e-6 || lo > b.low + 1e-9 || hi < b.high - 1e-9 {
+                off.push((b.time, v, b.volume, lo, b.low, hi, b.high));
+            }
+        }
+        let forming = shot.bars.get(&bars.last().unwrap().time).map(|x| x.buy() + x.sell());
+        println!(
+            "{one} tick {}: {n} of {} closed bars, {} off, first after {first:?}, all after {took:?}, {:?}; forming {forming:?} of {:?}",
+            sym.tick_size,
+            bars.len() - 1,
+            off.len(),
+            shot.state,
+            last.last().map(|b| b.volume)
+        );
+        for o in off.iter().take(4) {
+            println!("   {o:?}");
+        }
+    }
+}

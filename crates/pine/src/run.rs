@@ -327,6 +327,10 @@ pub(crate) struct G {
     pub day: (i64, i64),
     /// Series `request.security` asked for that aren't loaded yet.
     pub wanted: Vec<(String, Timeframe)>,
+    /// The footprints `request.footprint` asked for, and why the last one
+    /// had nothing (None: only this bar has none).
+    pub prints: Vec<crate::PrintWant>,
+    pub no_print: Option<crate::NoPrints>,
     /// The chart symbol's market (for when daily bars really close).
     pub market: Market,
     /// Intraday bars counted from 17:00 New York sharp, as the chart's own
@@ -378,6 +382,8 @@ impl G {
             feeds_read: Vec::new(),
             day: (i64::MIN, 0),
             wanted: Vec::new(),
+            prints: Vec::new(),
+            no_print: None,
             market,
             forex_grid,
             loops: 0,
@@ -1093,6 +1099,8 @@ impl X<'_> {
                 Some(Obj::Table(_)) => (None, "table"),
                 Some(Obj::Linefill { .. }) => (None, "linefill"),
                 Some(Obj::Polyline(_)) => (None, "polyline"),
+                Some(Obj::Footprint(_)) => (None, "footprint"),
+                Some(Obj::VolumeRow(..)) => (None, "volume_row"),
                 None => (None, ""),
             },
             V::Str(_) => (None, "str"),
@@ -1132,6 +1140,14 @@ impl X<'_> {
             let gone = matches!(vals[0], V::Ref(r) if self.g.heap.get(r).is_none());
             if (gone || matches!(vals[0], V::Na)) && native.accepts_na {
                 return Ok(V::Na);
+            }
+            if matches!(vals[0], V::Na)
+                && !self.g.prints.is_empty()
+                && ["footprint", "volume_row"]
+                    .iter()
+                    .any(|f| native.for_family(f).is_some())
+            {
+                return Err(Stop::Err(natives::footprint::none_here(self.g, name)));
             }
             if matches!(vals[0], V::Na) {
                 return Err(Stop::Err(format!("Can't call {name}() on a value that is na.")));
@@ -1736,6 +1752,12 @@ impl PineStudy {
     /// fetches them and reruns the script.
     pub fn wanted(&self) -> &[(String, Timeframe)] {
         &self.g.wanted
+    }
+
+    /// The footprints `request.footprint` asked for: the app fills
+    /// `Env::prints` with them.
+    pub fn prints(&self) -> &[crate::PrintWant] {
+        &self.g.prints
     }
 
     /// Whether the script asks which bars are in view, so it has to run

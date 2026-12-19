@@ -119,6 +119,8 @@ pub struct ScriptRun {
     /// symbol it was compiled for (`syminfo.*` is baked in).
     pub(crate) pine: Option<opentern_pine::Script>,
     /// Pine: the last compile error (the last good version keeps running).
+    /// Python: open the Editor on its first error if it never ran.
+    pub(crate) tell: bool,
     pub(crate) compile_error: Option<String>,
     pub(crate) mtime: Option<std::time::SystemTime>,
     pub(crate) env_key: String,
@@ -654,6 +656,7 @@ impl App {
             props: serde_json::Value::Null,
             pine: None,
             compile_error: None,
+            tell: false,
             mtime: None,
             env_key: String::new(),
             checked: None,
@@ -661,7 +664,20 @@ impl App {
         });
         if lang.in_process() {
             let i = self.scripts.len() - 1;
-            return self.compile_on_chart(i, confirm);
+            if self.compile_on_chart(i, confirm) {
+                return true;
+            }
+            // One that doesn't work isn't added: the Editor says why.
+            let new = |r: &ScriptRun| r.uid.is_none() && r.restore.is_none();
+            match self.scripts.get(i).and_then(|r| r.compile_error.clone()) {
+                Some(e) if new(&self.scripts[i]) => {
+                    self.scripts.remove(i);
+                    self.editor.broken.insert(file.to_string(), e);
+                }
+                _ => {
+                    self.editor.broken.remove(file);
+                }
+            }
         }
         false
     }
@@ -683,6 +699,7 @@ impl App {
     pub(crate) fn poll_scripts(&mut self) {
         self.sync_scripts();
         self.request_feeds();
+        self.poll_footprints();
         self.publish_script_errors();
         let n = self.chart.bars.len();
         for i in 0..self.scripts.len() {
@@ -783,6 +800,11 @@ impl App {
                     python::Event::Error(m) => {
                         run.in_flight = false;
                         run.error = Some(m);
+                        // Picked in the Indicators dialog, and it never ran.
+                        if std::mem::take(&mut run.tell) && run.uid.is_none() && run.restore.is_none() {
+                            let file = run.file.clone();
+                            self.show_broken(&file);
+                        }
                     }
                     python::Event::Log(l) => {
                         run.log.push_str(&l);

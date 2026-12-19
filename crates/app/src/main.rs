@@ -37,6 +37,7 @@ mod emoji;
 mod equity;
 mod favbar;
 mod feeds;
+mod footprint;
 mod format;
 mod i18n;
 mod icons;

@@ -235,7 +235,7 @@ pub fn wan_yi(v: f64) -> String {
     format!("{}{s}", trim(format!("{:.2}", v / d)))
 }
 
-fn trim(s: String) -> String {
+pub(crate) fn trim(s: String) -> String {
     if s.contains('.') {
         s.trim_end_matches('0').trim_end_matches('.').to_string()
     } else {

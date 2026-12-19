@@ -147,6 +147,8 @@ pub struct App {
     pub dom: crate::dom::Dom,
     /// Other series for Pine `request.security`, shared by every chart.
     pub feeds: opentern_pine::Feeds,
+    /// Footprints for the charts and scripts that want them.
+    pub prints: crate::footprint::Prints,
     pub feeds_state: crate::feeds::FeedState,
     pub notes: crate::notes::Notes,
     pub side: crate::side::Side,
@@ -453,6 +455,7 @@ impl App {
             lab: Default::default(),
             dom: Default::default(),
             feeds: Default::default(),
+            prints: Default::default(),
             feeds_state: Default::default(),
             notes: Default::default(),
             side: Default::default(),
@@ -1718,7 +1721,8 @@ impl App {
     pub fn set_chart_style(&mut self, style: ChartStyle) {
         if self.chart.style != style {
             let right_changed = self.chart.style.right_margin != style.right_margin;
-            self.chart.style = style;
+            let was = std::mem::replace(&mut self.chart.style, style).kind;
+            self.chart.zoom_for_kind(was);
             if right_changed {
                 self.chart.view.right = self.chart.latest_right();
             }

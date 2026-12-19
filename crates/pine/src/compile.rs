@@ -30,6 +30,18 @@ pub enum Kind {
     Library,
 }
 
+/// What `request.footprint` and the functions on what it gives return.
+fn print_type(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "request.footprint" => "footprint",
+        "footprint.rows" => "array<volume_row>",
+        "footprint.poc" | "footprint.vah" | "footprint.val" | "footprint.get_row_by_price" => "volume_row",
+        "volume_row.has_buy_imbalance" | "volume_row.has_sell_imbalance" => "bool",
+        n if n.starts_with("footprint.") || n.starts_with("volume_row.") => "float",
+        _ => return None,
+    })
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Field {
     Open,
@@ -2124,6 +2136,9 @@ impl Cx {
     /// What a built-in method of a value of type `t` returns.
     fn method_type(&self, t: &str, m: &str) -> Option<String> {
         let elem = || Some(t.strip_prefix("array<")?.strip_suffix('>')?.to_string());
+        if t == "footprint" || t == "volume_row" {
+            return print_type(&format!("{t}.{m}")).map(String::from);
+        }
         match m {
             "copy" | "concat" | "slice" => Some(t.to_string()),
             "get" | "first" | "last" | "pop" | "shift" | "remove" if t.starts_with("array<") => elem(),
@@ -2254,6 +2269,7 @@ impl Cx {
                             .or_else(|| args.first().filter(|a| a.name.is_none()))?;
                         return self.infer(&defval.value);
                     }
+                    n if print_type(n).is_some() => print_type(n)?,
                     "nz" | "fixnan" | "ta.valuewhen" => return self.infer(&args.first()?.value),
                     "ta.change" | "math.abs" | "math.max" | "math.min" => match self.infer(&args.first()?.value)? {
                         t if t == "bool" => "bool",
@@ -2403,6 +2419,7 @@ impl Cx {
             timezone: self.env.timezone.clone(),
             libraries: Vec::new(),
             feeds: Default::default(),
+            prints: Default::default(),
         });
         let version = self.home.version;
         Ok(Some(InputCondition::new(move |inputs| {

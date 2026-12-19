@@ -115,6 +115,9 @@ pub(crate) enum Obj {
         color: u32,
     },
     Polyline(Polyline),
+    Footprint(Arc<crate::natives::footprint::Print>),
+    /// One row of a footprint.
+    VolumeRow(Arc<crate::natives::footprint::Print>, usize),
 }
 
 impl Obj {

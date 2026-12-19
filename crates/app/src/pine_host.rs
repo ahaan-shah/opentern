@@ -12,7 +12,7 @@ use opentern_pine::{Env, Kind, PineStudy};
 use opentern_series::study::{Category, Format, Inputs, Instance, Meta, Placement};
 use std::time::{Duration, Instant};
 
-fn kind_name(k: AssetKind) -> &'static str {
+pub(crate) fn kind_name(k: AssetKind) -> &'static str {
     match k {
         AssetKind::Crypto => "crypto",
         AssetKind::Stock => "stock",
@@ -125,6 +125,7 @@ pub(crate) fn env_of(s: &opentern_core::Symbol) -> Env {
         timezone: s.timezone.clone(),
         libraries: Vec::new(),
         feeds: Default::default(),
+        prints: Default::default(),
     }
 }
 
@@ -200,6 +201,7 @@ impl App {
         Env {
             libraries: self.pine_libraries(),
             feeds: self.feeds.clone(),
+            prints: self.prints.store.clone(),
             ..env_of(s)
         }
     }
@@ -262,7 +264,8 @@ impl App {
                 // Keep the last good version on the chart; show the error.
                 run.compile_error = Some(e);
                 run.error = run.compile_error.clone();
-                if run.uid.is_none() {
+                // (A new one isn't added: `start_script`.)
+                if run.uid.is_none() && run.restore.is_some() {
                     self.placeholder(i);
                 }
                 return false;
@@ -385,8 +388,8 @@ impl App {
         self.after_pine_run(i);
     }
 
-    /// A script that has never compiled still gets a legend row (named
-    /// after its file) so its error shows on the chart; the real study
+    /// A saved layout's script that doesn't compile still gets its legend
+    /// row (named after its file) so its error shows on the chart; the real study
     /// replaces it once it compiles.
     fn placeholder(&mut self, i: usize) {
         let run = &self.scripts[i];

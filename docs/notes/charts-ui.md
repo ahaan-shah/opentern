@@ -974,3 +974,12 @@ agent's Chats (Enter opens), the Object tree (arrows select), and the
 editor's explorer (all of it; its old `tree_focus` is gone). Menus need
 nothing: every `widgets::menu_*` row goes through `listnav::menu_row`, one
 highlight for pointer and keys, Enter clicks it.
+
+## Footprint charts (Dec 2026)
+`SeriesKind::Footprint`, drawn by `chart/footprint.rs`; `crates/app/src/footprint.rs` asks for
+the bars on screen (one worker per chart and row size). Rows are sized to the scale in round
+numbers of ticks, with room before they change (`plan`); Chart settings → Symbol fixes
+them. Picking it zooms in (`Chart::zoom_for_kind`), bars go up to 260 points wide and the
+right margin shrinks to half a bar. Text outside the 70% value area is dimmer. Bars under 40
+points wide, or without a footprint, are candles; the legend says why (`print_note`).
+Demo mode makes rows up from the bar.

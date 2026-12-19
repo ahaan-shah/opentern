@@ -315,6 +315,47 @@ pub(crate) fn paused(url: &str) -> bool {
     limits::service(url).paused(now_ms())
 }
 
+/// A file to read as it comes: its size and contents, or `None` when
+/// there's no such file. Big ones take longer than a request may, so only
+/// a stall ends it.
+pub(crate) fn download(url: &str) -> Result<Option<(u64, impl std::io::Read + 'static + use<>)>> {
+    let svc = limits::service(url);
+    limits::wait(svc)?;
+    static AGENT: std::sync::Mutex<Option<(opentern_core::net::Route, ureq::Agent)>> = std::sync::Mutex::new(None);
+    let agent = {
+        let route = opentern_core::net::route();
+        let mut a = AGENT.lock().unwrap_or_else(|e| e.into_inner());
+        match &*a {
+            Some((r, a)) if *r == route => a.clone(),
+            _ => {
+                let new: ureq::Agent = opentern_core::net::agent_builder()
+                    .timeout_connect(Some(Duration::from_secs(8)))
+                    .timeout_recv_response(Some(Duration::from_secs(20)))
+                    .timeout_recv_body(Some(Duration::from_secs(600)))
+                    .http_status_as_error(false)
+                    .build()
+                    .into();
+                *a = Some((route, new.clone()));
+                new
+            }
+        }
+    };
+    let resp = agent.get(url).call().map_err(|_| Error::Offline)?;
+    if limited(svc, &resp).is_some() {
+        return Err(Error::Down(svc.message(now_ms())));
+    }
+    match resp.status().as_u16() {
+        200 => {}
+        // Storage servers say 403 for a file that isn't there.
+        403 | 404 => return Ok(None),
+        451 => return Err(Error::Blocked),
+        c => return Err(Error::Bad(format!("The data service answered with an error ({c})."))),
+    }
+    mark_ok();
+    let size = resp.body().content_length().unwrap_or(0);
+    Ok(Some((size, resp.into_body().into_reader())))
+}
+
 /// `get_json`, also saying whether the host refused the request itself
 /// (400 or 404, or limited): a mirror of the same API would refuse it
 /// too, so there's no point asking another host.

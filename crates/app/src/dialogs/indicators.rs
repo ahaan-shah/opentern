@@ -384,7 +384,14 @@ pub(crate) fn add_entry(app: &mut App, e: Entry) -> bool {
             app.add_study(m);
             false
         }
-        Entry::Script { file, .. } => app.add_script(&file),
+        Entry::Script { file, .. } => {
+            let confirms = app.add_script(&file);
+            // One that doesn't work opens in the Editor, where it says why.
+            if !confirms && let Some(r) = app.scripts.iter_mut().rfind(|r| r.file == file) {
+                r.tell = true;
+            }
+            confirms || app.show_broken(&file)
+        }
     }
 }
 

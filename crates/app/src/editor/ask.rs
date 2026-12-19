@@ -254,7 +254,8 @@ impl App {
             }
             (trf!("Save changes to {} files?", files.len()), names.join(", "))
         };
-        let buttons = [(Kind::Primary, tr("Save")), (Kind::Danger, tr("Don't save"))];
+        let save = if files.len() > 1 { tr("Save all") } else { tr("Save") };
+        let buttons = [(Kind::Primary, save), (Kind::Danger, tr("Don't save"))];
         let id = Id::new("unsaved-prompt");
         let Some(answer) = ask(ctx, t, id, over, &title, &text, &buttons, true) else {
             return;
@@ -352,7 +353,7 @@ impl App {
         saved
     }
 
-    /// Settings → Editor → "Save files automatically".
+    /// Settings → Editor → Autosave.
     pub(crate) fn autosave_files(&mut self, ctx: &egui::Context) {
         if !self.editor.autosave || self.editor.closing.is_some() {
             return;
@@ -453,7 +454,7 @@ impl App {
     /// Settings → Editor: saving by itself, and what Ctrl T makes.
     pub(crate) fn editor_file_settings(&mut self, ui: &mut Ui, t: &Theme) {
         let mut on = self.editor.autosave;
-        w::checkbox(ui, &mut on, tr("Save files automatically"));
+        w::checkbox(ui, &mut on, tr("Autosave"));
         if on != self.editor.autosave {
             match self.store.set_value(AUTOSAVE, if on { "on" } else { "off" }) {
                 Ok(()) => self.editor.autosave = on,

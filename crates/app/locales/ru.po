@@ -2872,6 +2872,12 @@ msgstr "Как тема приложения"
 msgid "Font"
 msgstr "Шрифт"
 
+msgid "Footprint"
+msgstr "Футпринт"
+
+msgid "Footprints need an interval from 1 minute to 1 day"
+msgstr "Для футпринтов нужен интервал от 1 минуты до 1 дня"
+
 msgid "For networks that block the data sources. Every connection goes through it; one that doesn't answer stops loading rather than connecting directly. Leave it empty to use your computer's proxy, if it has one, while it answers."
 msgstr "Для сетей, где источники данных заблокированы. Все подключения идут через него; если он не отвечает, ничего не загружается, а не подключается напрямую. Оставьте пустым, чтобы использовать прокси компьютера, если он есть и отвечает."
 
@@ -3294,6 +3300,9 @@ msgstr "Изображение"
 
 msgid "Images"
 msgstr "Изображения"
+
+msgid "Imbalance"
+msgstr "Дисбаланс"
 
 msgid "Import"
 msgstr "Импорт"
@@ -4706,6 +4715,9 @@ msgstr "Избранного пока нет"
 msgid "No file open"
 msgstr "Файл не открыт"
 
+msgid "No footprints for this symbol"
+msgstr "Для этого символа нет футпринтов"
+
 #, message
 msgid "No funding rate for this symbol."
 msgstr "Нет ставки финансирования для этого символа."
@@ -4842,6 +4854,9 @@ msgstr "Пока недостаточно недель истории"
 
 msgid "Not installed"
 msgstr "Не установлено"
+
+msgid "Not saved"
+msgstr "Не сохранено"
 
 msgid "Not set up"
 msgstr "Не настроено"
@@ -5462,6 +5477,9 @@ msgstr "Выберите агента"
 msgid "Pick your first chart"
 msgstr "Выберите первый график"
 
+msgid "Pin"
+msgstr "Закрепить"
+
 msgid "Pine functions in loops, one-cancels-the-other orders and Heikin Ashi fills match TradingView, and alerts no longer fire on a late price."
 msgstr "Функции Pine в циклах, ордера, где один отменяет другой, и исполнения на Хейкен-Аши совпадают с TradingView, а оповещения больше не срабатывают на запоздалой цене."
 
@@ -5482,6 +5500,9 @@ msgstr "Розовый"
 
 msgid "Pink list"
 msgstr "Розовый список"
+
+msgid "Pinned"
+msgstr "Закреплённые"
 
 msgid "Pitchfork"
 msgstr "Вилы"
@@ -6040,6 +6061,9 @@ msgstr "Ренко"
 msgid "Reopen closed workspace"
 msgstr "Вернуть закрытую рабочую область"
 
+msgid "Reopen the closed file"
+msgstr "Открыть закрытый файл снова"
+
 msgid "Reorder your watchlists"
 msgstr "Меняйте порядок списков"
 
@@ -6230,6 +6254,9 @@ msgstr "Ротация"
 msgid "Routine backups"
 msgstr "Регулярные резервные копии"
 
+msgid "Row size"
+msgstr "Размер строки"
+
 msgid "Ruin at drawdown"
 msgstr "Разорение при просадке"
 
@@ -6335,6 +6362,9 @@ msgstr "Сохраните отбор и запускайте его одним 
 msgid "Save a snapshot"
 msgstr "Сохранить снимок"
 
+msgid "Save all"
+msgstr "Сохранить все"
+
 msgid "Save and add to the chart"
 msgstr "Сохранить и добавить на график"
 
@@ -6361,9 +6391,6 @@ msgstr "Сохранить шаблон графика"
 
 msgid "Save drawing template"
 msgstr "Сохранить шаблон рисунка"
-
-msgid "Save files automatically"
-msgstr "Сохранять файлы автоматически"
 
 msgid "Save indicator template"
 msgstr "Сохранить шаблон индикаторов"
@@ -7611,6 +7638,9 @@ msgstr "Отметьте параметры для перебора."
 msgid "Ticked members of {0}"
 msgstr "Отмечены участники {0}"
 
+msgid "Ticks"
+msgstr "Тики"
+
 msgid "Tidier positions"
 msgstr "Аккуратные позиции"
 
@@ -7899,11 +7929,18 @@ msgstr "Отменить действия агента"
 msgid "Undo, redo and save buttons, files that can save themselves, and a question before a file or Opentern closes with unsaved changes."
 msgstr "Кнопки отмены, повтора и сохранения, файлы, которые сохраняются сами, и вопрос перед закрытием файла или Opentern с несохранёнными изменениями."
 
+#, message
+msgid "Unexpected reply from the data service."
+msgstr "Неожиданный ответ службы данных."
+
 msgid "Ungroup"
 msgstr "Разгруппировать"
 
 msgid "Union Budget session"
 msgstr "Сессия бюджета Индии"
+
+msgid "Unpin"
+msgstr "Открепить"
 
 msgid "Unrealized"
 msgstr "Нереализовано"
@@ -9010,6 +9047,10 @@ msgstr "{name} неожиданно остановился. Отправьте �
 #, message
 msgid "{name} stopped: {err}"
 msgstr "{name} остановился: {err}"
+
+#, message
+msgid "{name} wasn't added to the chart: it has an error."
+msgstr "{name} не добавлен на график: в нём ошибка."
 
 #, message
 msgid "{n} alerts fired while Opentern was closed"

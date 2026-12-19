@@ -19,6 +19,7 @@ use std::time::SystemTime;
 
 mod arrange;
 pub(crate) mod ask;
+mod broken;
 pub(crate) mod find;
 mod history;
 pub(crate) mod live;
@@ -156,6 +157,14 @@ pub struct Editor {
     autosave: bool,
     /// Enter was pressed: the new line scrolls up from the bottom edge.
     rise: bool,
+    /// Scripts that were to go on the chart and don't work yet, and why:
+    /// they aren't added, Problems says what's wrong (`broken.rs`).
+    pub(crate) broken: std::collections::HashMap<String, String>,
+    /// Files pinned to the top of the explorer, in order, read from the
+    /// workspace the first time it shows (`arrange.rs`).
+    pins: Option<Vec<String>>,
+    /// Closed tabs, the last one at the end, for Ctrl Shift T.
+    closed: Vec<String>,
 }
 
 impl Default for Editor {
@@ -207,6 +216,9 @@ impl Default for Editor {
             new_last: None,
             autosave: false,
             rise: false,
+            broken: Default::default(),
+            pins: None,
+            closed: Vec::new(),
         }
     }
 }
@@ -445,6 +457,10 @@ pub struct CodeColors {
     pub comment: Color32,
     pub op: Color32,
     pub punct: Color32,
+    /// Brackets by how deep they are, going round, and one that closes
+    /// nothing.
+    pub brackets: [Color32; 3],
+    pub stray: Color32,
 }
 
 pub fn code_colors(t: &Theme) -> CodeColors {
@@ -466,6 +482,8 @@ pub fn code_colors(t: &Theme) -> CodeColors {
         comment: rgb(0),
         op: rgb(0),
         punct: rgb(0),
+        brackets: [rgb(0); 3],
+        stray: t.neg,
     };
     if t.dark {
         CodeColors {
@@ -478,6 +496,7 @@ pub fn code_colors(t: &Theme) -> CodeColors {
             comment: rgb(0x6C7086),
             op: rgb(0x89DCEB),
             punct: rgb(0x9399B2),
+            brackets: [rgb(0xF9E2AF), rgb(0xF5C2E7), rgb(0x74C7EC)],
             ..base
         }
     } else {
@@ -491,6 +510,7 @@ pub fn code_colors(t: &Theme) -> CodeColors {
             comment: rgb(0x9CA0B0),
             op: rgb(0x04A5E5),
             punct: rgb(0x7C7F93),
+            brackets: [rgb(0xDF8E1D), rgb(0xEA76CB), rgb(0x209FB5)],
             ..base
         }
     }
@@ -508,7 +528,7 @@ fn constants(lang: Lang) -> &'static [&'static str] {
 }
 
 /// Colours code: comments (italic), strings, numbers, keywords, constants,
-/// namespaces, function calls, operators and punctuation.
+/// namespaces, function calls, operators, punctuation and pairs of brackets.
 /// [`highlight`], kept while the text, language and colours stay the same:
 /// the editor and its minimap ask every frame, and colouring a long script
 /// took milliseconds each time.
@@ -564,6 +584,8 @@ pub fn highlight(text: &str, lang: Lang, t: &Theme, font: FontId) -> LayoutJob {
     let consts = constants(lang);
     let chars: Vec<char> = text.chars().collect();
     let mut i = 0;
+    // The brackets open here, for a pair's colour.
+    let mut depth: Vec<char> = Vec::new();
     let mut plain = String::new();
     let flush = |job: &mut LayoutJob, plain: &mut String| {
         if !plain.is_empty() {
@@ -644,7 +666,29 @@ pub fn highlight(text: &str, lang: Lang, t: &Theme, font: FontId) -> LayoutJob {
             i = j;
         } else if "()[]{},;.".contains(ch) {
             flush(&mut job, &mut plain);
-            job.append(&ch.to_string(), 0.0, fmt(c.punct, false));
+            let nth = |n: usize| c.brackets[n % c.brackets.len()];
+            let col = match ch {
+                '(' | '[' | '{' => {
+                    depth.push(ch);
+                    nth(depth.len() - 1)
+                }
+                ')' | ']' | '}' => {
+                    let open = match ch {
+                        ')' => '(',
+                        ']' => '[',
+                        _ => '{',
+                    };
+                    match depth.last() == Some(&open) {
+                        true => {
+                            depth.pop();
+                            nth(depth.len())
+                        }
+                        false => c.stray,
+                    }
+                }
+                _ => c.punct,
+            };
+            job.append(&ch.to_string(), 0.0, fmt(col, false));
             i += 1;
         } else {
             plain.push(ch);
@@ -892,6 +936,9 @@ fn split_ext(name: &str) -> (&str, &str) {
 
 /// A row of the explorer's tree.
 enum Node {
+    /// "Pinned" and "Files".
+    Pinned,
+    Files,
     Dir {
         path: String,
         depth: usize,
@@ -1100,9 +1147,18 @@ impl App {
     pub(crate) fn editor_has_keys(&self, c: crate::keys::Chord) -> bool {
         self.editor.home
             && self.layout.tab == Some(crate::shell::Tab::Editor)
-            && ([Ed::Run, Ed::Save, Ed::Close, Ed::Files, Ed::New, Ed::Undo, Ed::Redo]
-                .iter()
-                .any(|e| self.keys.editor(*e) == Some(c))
+            && ([
+                Ed::Run,
+                Ed::Save,
+                Ed::Close,
+                Ed::Files,
+                Ed::New,
+                Ed::Reopen,
+                Ed::Undo,
+                Ed::Redo,
+            ]
+            .iter()
+            .any(|e| self.keys.editor(*e) == Some(c))
                 || self.keys.second_redo() == Some(c))
     }
 
@@ -1110,9 +1166,30 @@ impl App {
         if i >= self.editor.docs.len() {
             return;
         }
-        self.editor.docs.remove(i);
+        let key = self.editor.docs.remove(i).key;
+        self.editor.closed.retain(|k| *k != key);
+        self.editor.closed.push(key);
         if self.editor.active > i || self.editor.active >= self.editor.docs.len() {
             self.editor.active = self.editor.active.saturating_sub(1);
+        }
+    }
+
+    /// Opens the tab closed last again (one open already, or whose file is
+    /// gone, is passed over).
+    fn reopen_doc(&mut self) {
+        while let Some(k) = self.editor.closed.pop() {
+            if self.doc_index(&k).is_some() {
+                continue;
+            }
+            if let Some(id) = k.strip_prefix("builtin:") {
+                self.open_builtin_source(id);
+                return;
+            }
+            let bundled = crate::sources::BUNDLED.iter().any(|b| b.file == k);
+            if bundled || self.scripts_dir().join(&k).is_file() {
+                self.open_in_editor(&k);
+                return;
+            }
         }
     }
 
@@ -1178,6 +1255,7 @@ impl App {
     /// moved from `from` to `to`.
     fn follow_move(&mut self, from: &str, to: &str) {
         self.order_follow(from, to);
+        self.pins_follow(from, to);
         for p in self.editor.picked.iter_mut().chain(self.editor.anchor.iter_mut()) {
             if p == from {
                 *p = to.to_string();
@@ -1205,6 +1283,13 @@ impl App {
                 d.key = k;
             }
         }
+        for k in &mut self.editor.closed {
+            if let Some(n) = moved(k) {
+                *k = n;
+            }
+        }
+        let broken = std::mem::take(&mut self.editor.broken).into_iter();
+        self.editor.broken = broken.map(|(k, e)| (moved(&k).unwrap_or(k), e)).collect();
         let open: Vec<String> = self.editor.open_dirs.iter().cloned().collect();
         self.editor.open_dirs = open.into_iter().map(|d| moved(&d).unwrap_or(d)).collect();
         if let Some(k) = moved(&self.editor.new_dir) {
@@ -1362,6 +1447,8 @@ impl App {
         match std::fs::remove_file(self.scripts_dir().join(file)) {
             Ok(()) => {
                 self.drop_from_notes(shown);
+                self.unpin(file);
+                self.editor.broken.remove(file);
                 if let Some(i) = self.doc_index(file) {
                     self.close_doc(i);
                 }
@@ -1401,6 +1488,7 @@ impl App {
                         self.compile_pine(i);
                     }
                 }
+                self.recheck_broken();
                 true
             }
             Err(e) => {
@@ -1441,11 +1529,14 @@ impl App {
         if !self.scripts.iter().any(|r| r.file == file) {
             if self.add_script(&file) {
                 self.editor.status.clear();
-            } else {
+            } else if !self.show_broken(&file) {
                 self.editor.status = msg!("Added {file} to the chart.");
             }
-        } else {
+        } else if self.runs_here(&file) {
             self.editor.status = msg!("Updated {file} on the chart.");
+        } else {
+            // A Python script that never ran starts over by itself.
+            self.editor.status.clear();
         }
     }
 
@@ -1474,6 +1565,9 @@ impl App {
                 d.mtime = now;
                 changed.push(d.key.clone());
             }
+        }
+        if !changed.is_empty() {
+            self.recheck_broken();
         }
         for file in changed {
             self.editor.status = msg!("Reloaded {file}: it changed on disk.");
@@ -1522,6 +1616,8 @@ impl App {
                 .any(|e| matches!(e, egui::Event::Key { repeat: true, .. }))
         });
         let close = pressed(self, Ed::Close) && !held;
+        // (Shift first: Ctrl T is in Ctrl Shift T.)
+        let reopen = pressed(self, Ed::Reopen);
         let new = pressed(self, Ed::New) && !held;
         // Undo is the open file's while its text has the cursor or nothing
         // does; a field being typed in has its own.
@@ -1554,7 +1650,10 @@ impl App {
         if undo || redo {
             self.undo_code(ui.ctx(), redo);
         }
-        if new {
+        if reopen {
+            self.reopen_doc();
+            self.focus_code(ui.ctx());
+        } else if new {
             self.new_file(ui.ctx());
         }
         if close {
@@ -1822,6 +1921,7 @@ impl App {
         let mut action: Option<(u8, String)> = None;
         let rows_order = self.explorer_order().clone();
         let attachments = self.attachments_row();
+        let pins: Vec<String> = self.pins().iter().filter(|p| files.contains(p)).cloned().collect();
         let (ctrl, shift) = ui.input(|i| (i.modifiers.command, i.modifiers.shift));
         // A Ctrl or Shift click (picking rows), handled once every row is
         // in `order`; where dragged rows would land, and where they did.
@@ -1846,40 +1946,64 @@ impl App {
                     _ => active_key.clone(),
                 };
                 let root_open = self.editor.scripts_open || !q.is_empty();
-                let head = folder_row(ui, t, tr("Files"), root_open, files.len());
-                if head.clicked() {
-                    self.editor.scripts_open = !self.editor.scripts_open;
-                    self.editor.new_dir.clear();
-                    self.editor.cursor = None;
-                }
-                row_drop(ui, &head, "", true, true, 0, &mut hint, &mut dropped);
-                head.context_menu(|ui| folder_menu(ui, t, "", &dirs, &mut action));
-                if root_open {
-                    if files.is_empty() && dirs.is_empty() {
-                        ui.horizontal(|ui| {
-                            ui.add_space(30.0);
-                            ui.label(
-                                egui::RichText::new(tr("No scripts yet. Press + to start one."))
-                                    .font(theme::regular(12.0))
-                                    .color(c.dim),
-                            );
-                        });
-                    }
-                    let rows: Vec<Node> = if q.is_empty() {
-                        tree(files, &dirs, &self.editor.open_dirs, &rows_order, &attachments)
-                    } else {
-                        files
-                            .iter()
-                            .filter(|f| f.to_lowercase().contains(&q))
-                            .map(|f| Node::File {
-                                path: f.clone(),
-                                depth: 0,
-                            })
-                            .collect()
+                {
+                    let file = |f: &String| Node::File {
+                        path: f.clone(),
+                        depth: 0,
                     };
-                    for row in rows {
+                    let mut rows: Vec<Node> = Vec::new();
+                    if q.is_empty() {
+                        // Pinned files are at the top, and only there.
+                        if !pins.is_empty() {
+                            rows.push(Node::Pinned);
+                            rows.extend(pins.iter().map(file));
+                        }
+                        rows.push(Node::Files);
+                        if root_open {
+                            let rest: Vec<String> = files.iter().filter(|f| !pins.contains(f)).cloned().collect();
+                            let open = &self.editor.open_dirs;
+                            rows.extend(tree(&rest, &dirs, open, &rows_order, &attachments));
+                        }
+                    } else {
+                        rows.push(Node::Files);
+                        rows.extend(files.iter().filter(|f| f.to_lowercase().contains(&q)).map(file));
+                    }
+                    for (n, row) in rows.into_iter().enumerate() {
+                        let pinned = q.is_empty() && n <= pins.len() && !pins.is_empty();
                         let (path, depth) = match &row {
                             Node::Dir { path, depth, .. } | Node::File { path, depth } => (path.clone(), *depth),
+                            Node::Pinned => {
+                                let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), HEAD), Sense::hover());
+                                ui.painter().text(
+                                    pos2(r.left() + 12.0, r.center().y),
+                                    Align2::LEFT_CENTER,
+                                    tr("Pinned"),
+                                    theme::semibold(12.5),
+                                    c.text2,
+                                );
+                                continue;
+                            }
+                            Node::Files => {
+                                let head = folder_row(ui, t, tr("Files"), root_open, files.len());
+                                if head.clicked() {
+                                    self.editor.scripts_open = !self.editor.scripts_open;
+                                    self.editor.new_dir.clear();
+                                    self.editor.cursor = None;
+                                }
+                                row_drop(ui, &head, "", true, true, 0, &mut hint, &mut dropped);
+                                head.context_menu(|ui| folder_menu(ui, t, "", &dirs, &mut action));
+                                if files.is_empty() && dirs.is_empty() && root_open {
+                                    ui.horizontal(|ui| {
+                                        ui.add_space(30.0);
+                                        ui.label(
+                                            egui::RichText::new(tr("No scripts yet. Press + to start one."))
+                                                .font(theme::regular(12.0))
+                                                .color(c.dim),
+                                        );
+                                    });
+                                }
+                                continue;
+                            }
                         };
                         // Being renamed: a field in the row's place.
                         if let Some((from, to)) = &mut self.editor.renaming
@@ -1945,6 +2069,7 @@ impl App {
                             continue;
                         }
                         match row {
+                            Node::Pinned | Node::Files => {}
                             Node::Dir {
                                 path,
                                 depth,
@@ -1980,7 +2105,7 @@ impl App {
                             }
                             Node::File { path: f, depth } => {
                                 let lang = Lang::of_file(&f).unwrap_or(Lang::Pine);
-                                let on_chart = self.scripts.iter().any(|r| r.file == f);
+                                let on_chart = self.runs_here(&f);
                                 let selected = lit.as_deref() == Some(f.as_str());
                                 let dirty = self.editor.docs.iter().any(|d| d.key == f && d.dirty());
                                 // Filtered: the path, so same names in two folders read apart.
@@ -1999,7 +2124,9 @@ impl App {
                                 if resp.drag_started() {
                                     resp.dnd_set_drag_payload(self.lifted(&f));
                                 }
-                                row_drop(ui, &resp, &f, false, false, depth + 1, &mut hint, &mut dropped);
+                                if !pinned {
+                                    row_drop(ui, &resp, &f, false, false, depth + 1, &mut hint, &mut dropped);
+                                }
                                 if resp.clicked() {
                                     if ctrl || shift {
                                         click = Some(f.clone());
@@ -2033,6 +2160,10 @@ impl App {
                                             },
                                             1,
                                         );
+                                    }
+                                    match pinned {
+                                        true => item(ui, ph::PUSH_PIN_SLASH, tr("Unpin"), 17),
+                                        false => item(ui, ph::PUSH_PIN, tr("Pin"), 17),
                                     }
                                     item(ui, ph::COPY, tr("Duplicate"), 2);
                                     item(ui, ph::PENCIL_SIMPLE, tr("Rename"), 4);
@@ -2222,7 +2353,8 @@ impl App {
         }
         // With rows picked, the menu's Move to and Delete, and the Delete
         // key, act on all of them.
-        let all = |p: &str| multi && self.editor.picked.iter().any(|q| q == p);
+        let rows = self.editor.picked.clone();
+        let all = |p: &str| multi && rows.iter().any(|q| q == p);
         match &action {
             Some((13, both)) => {
                 if let Some((file, dir)) = both.split_once('\0')
@@ -2298,6 +2430,10 @@ impl App {
                 self.editor.new_dir = dir;
             }
             Some((5, f)) => crate::app::open_path(&self.scripts_dir().join(&f)),
+            Some((17, f)) => self.toggle_pins(match all(&f) {
+                true => rows.iter().filter(|p| files.contains(p)).cloned().collect(),
+                false => vec![f],
+            }),
             // The menu's Delete: at once, unless it's on a chart.
             Some((16, f)) => {
                 self.editor.deleting = None;
@@ -2668,6 +2804,12 @@ impl App {
                         theme::regular(14.0),
                         col,
                     );
+                    // On the chart: a green dot at the icon's corner.
+                    if self.runs_here(&d.key) {
+                        let at = pos2(r.left() + 26.0, cy + 6.0);
+                        p.circle_filled(at, 4.5, if on { c.bg } else { c.side });
+                        p.circle_filled(at, 3.0, t.pos);
+                    }
                     p.text(
                         pos2(r.left() + 12.0 + 16.0 + 7.0, cy),
                         Align2::LEFT_CENTER,
@@ -2678,7 +2820,7 @@ impl App {
                     let xr = Rect::from_center_size(pos2(r.right() - 16.0, cy), vec2(20.0, 20.0));
                     let xresp = ui.interact(xr, Id::new(("doc-x", &d.key)), Sense::click());
                     if d.dirty() && !inside {
-                        p.circle_filled(xr.center(), 3.5, c.text2);
+                        p.circle_filled(xr.center(), 3.5, t.warn);
                     } else if inside || on {
                         let over = motion::hover(&xresp);
                         p.rect_filled(xr, CornerRadius::same(4), motion::with_alpha(t.hover_wash(), over));
@@ -2738,7 +2880,7 @@ impl App {
         let Some(d) = self.editor.doc() else { return };
         ui.spacing_mut().item_spacing.x = 0.0;
         let (file, readonly) = (d.key.clone(), d.readonly);
-        let on_chart = self.scripts.iter().any(|r| r.file == file);
+        let on_chart = self.runs_here(&file);
         let more = w::tool_button(ui, t, ph::DOTS_THREE, "", false, 28.0);
         egui::Popup::menu(&more).show(|ui| {
             ui.set_width(230.0);
@@ -2899,12 +3041,7 @@ impl App {
                 }),
             })
             .flatten();
-        let err_line = self
-            .scripts
-            .iter()
-            .find(|r| r.file == key)
-            .and_then(|r| r.error.as_deref())
-            .and_then(|e| error_line(e, &key));
+        let err_line = self.script_error(&key).and_then(|e| error_line(&e, &key));
         let id = Id::new(("code", &key));
         let font = FontId::monospace(CODE_SIZE);
         let row_h = ui.fonts_mut(|f| f.row_height(&font));
@@ -3339,9 +3476,9 @@ impl App {
         let Some(d) = self.editor.doc() else { return };
         let (key, readonly, title) = (d.key.clone(), d.readonly, d.title.clone());
         let run = self.scripts.iter().find(|x| x.file == key);
-        let on_chart = run.is_some();
-        let errors: Vec<String> = run
-            .and_then(|x| x.error.clone())
+        let on_chart = self.runs_here(&key);
+        let errors: Vec<String> = self
+            .script_error(&key)
             .map(|e| vec![e.trim().to_string()])
             .unwrap_or_default();
         let log = run.map(|x| x.log.trim().to_string()).unwrap_or_default();
@@ -3565,8 +3702,7 @@ impl App {
             x = g.right() + 14.0;
         };
         let key = self.editor.doc().map(|d| d.key.clone()).unwrap_or_default();
-        let run = self.scripts.iter().find(|x| x.file == key);
-        let errs = run.is_some_and(|x| x.error.is_some()) as usize;
+        let errs = self.script_error(&key).is_some() as usize;
         // Notes and data have no errors and never go on the chart.
         let script = self.editor.doc().is_none_or(|d| d.lang.is_script());
         if script {
@@ -3576,9 +3712,9 @@ impl App {
             );
         }
         if script && self.editor.doc().is_some_and(|d| !d.readonly) {
-            match run {
-                Some(_) => put(&trf!("{}  On the chart", ph::CHART_LINE_UP), t.pos),
-                None => put(&trf!("{}  Not on the chart", ph::CHART_LINE_UP), c.dim),
+            match self.runs_here(&key) {
+                true => put(&trf!("{}  On the chart", ph::CHART_LINE_UP), t.pos),
+                false => put(&trf!("{}  Not on the chart", ph::CHART_LINE_UP), c.dim),
             }
         }
         let now = ui.input(|i| i.time);
@@ -4264,8 +4400,8 @@ fn folder_menu(ui: &mut Ui, t: &Theme, dir: &str, dirs: &[String], action: &mut 
     }
 }
 
-/// One file in the explorer: its language's icon and name, a dot when
-/// it's on the chart, a filled circle when unsaved.
+/// One file in the explorer: its language's icon and name, a green dot
+/// when it's on the chart, an amber one when it isn't saved.
 #[allow(clippy::too_many_arguments)]
 fn file_row(
     ui: &mut Ui,
@@ -4308,7 +4444,11 @@ fn file_row(
         col,
     );
     let font = theme::regular(13.0);
-    let right_pad = if on_chart || dirty { 30.0 } else { 12.0 };
+    let right_pad = match (on_chart, dirty) {
+        (true, true) => 42.0,
+        (false, false) => 12.0,
+        _ => 30.0,
+    };
     let shown = crate::format::elide_to(p, name, &font, r.right() - right_pad - (x0 + 20.0));
     p.text(
         pos2(x0 + 20.0, y),
@@ -4321,16 +4461,20 @@ fn file_row(
             motion::lerp_color(c.text2, c.text, hover)
         },
     );
+    // Green: on the chart. Amber: edited and not saved. Both can show.
     if dirty {
-        p.circle_filled(pos2(r.right() - 18.0, y), 3.5, c.text2);
-    } else if on_chart {
-        p.circle_filled(pos2(r.right() - 18.0, y), 3.0, t.pos);
+        p.circle_filled(pos2(r.right() - 18.0, y), 3.5, t.warn);
+    }
+    if on_chart {
+        let x = if dirty { 30.0 } else { 18.0 };
+        p.circle_filled(pos2(r.right() - x, y), 3.5, t.pos);
     }
     let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
-    if on_chart {
-        resp.on_hover_text(tr("On the chart"))
-    } else {
-        resp
+    match (on_chart, dirty) {
+        (true, true) => resp.on_hover_text(format!("{}\n{}", tr("On the chart"), tr("Not saved"))),
+        (true, false) => resp.on_hover_text(tr("On the chart")),
+        (false, true) => resp.on_hover_text(tr("Not saved")),
+        (false, false) => resp,
     }
 }
 
@@ -5076,8 +5220,7 @@ mod tests {
         std::fs::write(root.join("a.pine"), src).unwrap();
         d.app.open_in_editor("a.pine");
         d.app.run_script();
-        d.wait(|a| a.scripts.iter().any(|s| s.error.is_some()));
-        let err = d.app.scripts[0].error.clone().unwrap().trim().to_string();
+        let err = d.app.script_error("a.pine").unwrap().trim().to_string();
         d.app.layout.tab = Some(crate::shell::Tab::Editor);
         d.app.layout.panel_h = 420.0;
         for _ in 0..60 {
@@ -5358,6 +5501,140 @@ mod tests {
         d.key(Key::Enter, Modifiers::NONE);
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "one\nx");
         assert!(close(&mut d));
+    }
+
+    /// Several unsaved: one answer saves them all.
+    #[test]
+    fn leaving_saves_every_unsaved_file() {
+        let mut d = editor_with(
+            "editor-leaving-all",
+            &[("a.txt", "one\n"), ("b.txt", "two\n"), ("c.txt", "3\n")],
+        );
+        for doc in &mut d.app.editor.docs[..2] {
+            doc.text.push('x');
+        }
+        d.app.editor.closing = Some(ask::Closing::App);
+        frames(&mut d, 3);
+        assert!(d.text_rect("Save changes to 2 files?").is_some());
+        press(&mut d, "Save all");
+        let read = |f: &str| std::fs::read_to_string(d.app.scripts_dir().join(f)).unwrap();
+        assert_eq!((read("a.txt"), read("b.txt")), ("one\nx".into(), "two\nx".into()));
+        assert!(d.app.editor.leaving && d.app.editor.docs.iter().all(|d| !d.dirty()));
+    }
+
+    /// A script that doesn't compile isn't added: no row on the chart, the
+    /// Editor is on the line with the error, and it goes on once fixed.
+    #[test]
+    fn a_broken_script_opens_instead_of_being_added() {
+        let bad = "//@version=6\nindicator(\"Bad\")\nx = nope(1)\nplot(x)\n";
+        let mut d = editor_with("editor-broken", &[("bad.pine", bad), ("lib.pine", "library(\"L\")\n")]);
+        d.app.close_doc(1);
+        d.app.close_doc(0);
+        d.app.layout.tab = None;
+        let had = d.app.chart.studies.len();
+        let entry = |f: &str| crate::dialogs::Entry::Script {
+            file: f.into(),
+            name: f.into(),
+            strategy: false,
+            bundled: None,
+        };
+        assert!(
+            crate::dialogs::add_entry(&mut d.app, entry("bad.pine")),
+            "the dialog closes"
+        );
+        assert!(d.app.scripts.is_empty() && d.app.chart.studies.len() == had);
+        assert_eq!(d.app.layout.tab, Some(crate::shell::Tab::Editor));
+        assert_eq!(d.app.editor.doc().unwrap().jump, Some(2));
+        frames(&mut d, 3);
+        assert_eq!(d.app.editor.caret.0, 3);
+        assert!(d.app.script_error("bad.pine").unwrap().contains("nope"));
+        // Run says so again, and adds nothing.
+        d.app.run_script();
+        assert!(d.app.scripts.is_empty() && d.app.chart.studies.len() == had);
+        assert!(d.app.editor.status.contains("wasn't added"), "{}", d.app.editor.status);
+        // Fixed: the error goes with the save, and Run adds it.
+        d.app.editor.docs[0].text = bad.replace("nope(1)", "close");
+        assert!(d.app.save_script());
+        assert_eq!(d.app.script_error("bad.pine"), None);
+        d.app.run_script();
+        assert_eq!((d.app.scripts.len(), d.app.chart.studies.len()), (1, had + 1));
+        // Broken after that, it keeps its last good version.
+        d.app.editor.docs[0].text = bad.into();
+        d.app.run_script();
+        assert_eq!((d.app.scripts.len(), d.app.chart.studies.len()), (1, had + 1));
+        assert!(d.app.script_error("bad.pine").is_some());
+        // A library isn't added either.
+        assert!(crate::dialogs::add_entry(&mut d.app, entry("lib.pine")));
+        assert_eq!(d.app.scripts.len(), 1);
+    }
+
+    /// Ctrl Shift T opens closed files again, the last one first; pins go to
+    /// the top and follow a rename.
+    #[test]
+    fn closed_files_reopen_and_files_pin() {
+        let mut d = editor_with("editor-reopen", &[("a.txt", "1\n"), ("b.txt", "2\n"), ("c.txt", "3\n")]);
+        let at = d.app.panel_rect.unwrap().center();
+        d.click(at);
+        let spaces = d.app.ws.list.len();
+        d.key(Key::W, Modifiers::COMMAND);
+        d.key(Key::W, Modifiers::COMMAND);
+        assert_eq!(d.app.editor.docs.len(), 1);
+        // One renamed and one deleted meanwhile.
+        d.app.rename_path("b.txt", "z.txt");
+        let again = Modifiers::COMMAND | Modifiers::SHIFT;
+        d.key(Key::T, again);
+        assert_eq!(d.app.editor.doc().unwrap().key, "z.txt");
+        assert!(d.app.editor.new_pick.is_none());
+        d.key(Key::W, Modifiers::COMMAND);
+        std::fs::remove_file(d.app.scripts_dir().join("z.txt")).unwrap();
+        d.key(Key::T, again);
+        assert_eq!(d.app.editor.doc().unwrap().key, "c.txt");
+        d.key(Key::T, again);
+        assert_eq!((d.app.editor.docs.len(), d.app.ws.list.len()), (2, spaces));
+
+        assert!(d.text_rect("Pinned").is_none());
+        let menu = d
+            .text_rects("c.txt")
+            .into_iter()
+            .min_by_key(|r| r.left() as i32)
+            .unwrap();
+        d.right_click(menu.center());
+        frames(&mut d, 3);
+        press(&mut d, "Pin");
+        assert_eq!(*d.app.pins(), ["c.txt"]);
+        frames(&mut d, 3);
+        let (top, files) = (d.text_rect("Pinned").unwrap(), d.text_rect("Files").unwrap());
+        let row = d
+            .text_rects("c.txt")
+            .into_iter()
+            .min_by_key(|r| r.left() as i32)
+            .unwrap();
+        assert!(top.bottom() < row.top() && row.bottom() < files.top());
+        d.app.rename_path("c.txt", "notes.txt");
+        // Kept in the workspace.
+        d.app.editor.pins = None;
+        assert_eq!(*d.app.pins(), ["notes.txt"]);
+        d.app.delete_script("notes.txt");
+        assert!(d.app.pins().is_empty());
+    }
+
+    /// A pair of brackets has one colour, the next pair in has another, and
+    /// one that closes nothing is red; text in quotes doesn't count.
+    #[test]
+    fn brackets_are_coloured_in_pairs() {
+        let t = Theme::by_name("Tern Dark");
+        let c = code_colors(&t);
+        let job = highlight("f(a[1], \")\") }", Lang::Pine, &t, FontId::monospace(12.0));
+        let of = |ch: &str| {
+            let s = job
+                .sections
+                .iter()
+                .filter(|s| &job.text[s.byte_range.start.0..s.byte_range.end.0] == ch);
+            s.map(|s| s.format.color).collect::<Vec<_>>()
+        };
+        assert_eq!((of("("), of(")")), (vec![c.brackets[0]], vec![c.brackets[0]]));
+        assert_eq!((of("["), of("]")), (vec![c.brackets[1]], vec![c.brackets[1]]));
+        assert_eq!(of("}"), [c.stray]);
     }
 
     /// The agent's notes and data type themselves in, whatever tool wrote

@@ -290,7 +290,16 @@ keep their original pane.
   twice keeps the first (`args::Repeats`), a number as a strategy's direction (0 is
   short), `linktoseries`, `//@version = 4`, a comma ending a line. In any version:
   `for int i = …` and triple-quoted strings. Not supported: `request.seed`,
-  `request.earnings`, `request.footprint`.
+  `request.earnings`.
+- **`request.footprint`** (Dec 2026, discussion #143; `natives/footprint.rs`): `na` until
+  `Env::prints` has the bar. The study lists what it asked for and on which bars
+  (`PineStudy::prints`); the app's `footprint.rs` fetches from the left of the screen on
+  and reruns it (only steps it when just the forming bar changed). Reading one that's
+  `na` stops the script with why: loading, the symbol, the interval, or this bar. The
+  Screener, the Strategy Lab and background alerts don't fetch any, so it's `na` there.
+- **A script that fails its first run isn't added** (`editor/broken.rs`): it opens in the
+  Editor at the error. A saved layout's broken script keeps its row
+  (`pine_host.rs` `placeholder`).
 - **Checked against about 1,000 published scripts** (Dec 2026; they aren't ours to
   commit): 908 run where 865 did, and none that ran stopped. Most of the rest import
   community libraries.

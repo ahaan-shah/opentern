@@ -2872,6 +2872,12 @@ msgstr "Följ appens tema"
 msgid "Font"
 msgstr "Typsnitt"
 
+msgid "Footprint"
+msgstr "Footprint"
+
+msgid "Footprints need an interval from 1 minute to 1 day"
+msgstr "Footprints kräver ett intervall från 1 minut till 1 dag"
+
 msgid "For networks that block the data sources. Every connection goes through it; one that doesn't answer stops loading rather than connecting directly. Leave it empty to use your computer's proxy, if it has one, while it answers."
 msgstr "För nätverk som blockerar datakällorna. Alla anslutningar går genom den; svarar den inte laddas inget i stället för att ansluta direkt. Lämna tomt för att använda datorns proxy, om den har en som svarar."
 
@@ -3294,6 +3300,9 @@ msgstr "Bild"
 
 msgid "Images"
 msgstr "Bilder"
+
+msgid "Imbalance"
+msgstr "Obalans"
 
 msgid "Import"
 msgstr "Importera"
@@ -4706,6 +4715,9 @@ msgstr "Inga favoriter än"
 msgid "No file open"
 msgstr "Ingen fil öppen"
 
+msgid "No footprints for this symbol"
+msgstr "Inga footprints för den här symbolen"
+
 #, message
 msgid "No funding rate for this symbol."
 msgstr "Ingen finansieringsränta för symbolen."
@@ -4842,6 +4854,9 @@ msgstr "Inte tillräckligt många veckors historik än"
 
 msgid "Not installed"
 msgstr "Inte installerat"
+
+msgid "Not saved"
+msgstr "Inte sparad"
 
 msgid "Not set up"
 msgstr "Inte konfigurerat"
@@ -5462,6 +5477,9 @@ msgstr "Välj din agent"
 msgid "Pick your first chart"
 msgstr "Välj ditt första diagram"
 
+msgid "Pin"
+msgstr "Fäst"
+
 msgid "Pine functions in loops, one-cancels-the-other orders and Heikin Ashi fills match TradingView, and alerts no longer fire on a late price."
 msgstr "Pine-funktioner i loopar, order där den ena avbryter den andra och Heikin Ashi-fyllningar stämmer med TradingView, och larm utlöses inte längre på ett försenat pris."
 
@@ -5482,6 +5500,9 @@ msgstr "Rosa"
 
 msgid "Pink list"
 msgstr "Rosa lista"
+
+msgid "Pinned"
+msgstr "Fästa"
 
 msgid "Pitchfork"
 msgstr "Högaffel"
@@ -6040,6 +6061,9 @@ msgstr "Renko"
 msgid "Reopen closed workspace"
 msgstr "Öppna stängd arbetsyta igen"
 
+msgid "Reopen the closed file"
+msgstr "Öppna den stängda filen igen"
+
 msgid "Reorder your watchlists"
 msgstr "Ordna om dina bevakningslistor"
 
@@ -6230,6 +6254,9 @@ msgstr "Rotation"
 msgid "Routine backups"
 msgstr "Regelbundna säkerhetskopior"
 
+msgid "Row size"
+msgstr "Radstorlek"
+
 msgid "Ruin at drawdown"
 msgstr "Ruin vid nedgång"
 
@@ -6335,6 +6362,9 @@ msgstr "Spara ett filter och kör det igen med ett klick, eller gör en bevaknin
 msgid "Save a snapshot"
 msgstr "Spara en ögonblicksbild"
 
+msgid "Save all"
+msgstr "Spara alla"
+
 msgid "Save and add to the chart"
 msgstr "Spara och lägg till i diagrammet"
 
@@ -6361,9 +6391,6 @@ msgstr "Spara diagrammall"
 
 msgid "Save drawing template"
 msgstr "Spara ritmall"
-
-msgid "Save files automatically"
-msgstr "Spara filer automatiskt"
 
 msgid "Save indicator template"
 msgstr "Spara indikatormall"
@@ -7611,6 +7638,9 @@ msgstr "Markera indata att variera."
 msgid "Ticked members of {0}"
 msgstr "Markerade medlemmar i {0}"
 
+msgid "Ticks"
+msgstr "Ticks"
+
 msgid "Tidier positions"
 msgstr "Snyggare positioner"
 
@@ -7899,11 +7929,18 @@ msgstr "Ångra det agenten gjorde"
 msgid "Undo, redo and save buttons, files that can save themselves, and a question before a file or Opentern closes with unsaved changes."
 msgstr "Knappar för ångra, gör om och spara, filer som kan spara sig själva och en fråga innan en fil eller Opentern stängs med osparade ändringar."
 
+#, message
+msgid "Unexpected reply from the data service."
+msgstr "Oväntat svar från datatjänsten."
+
 msgid "Ungroup"
 msgstr "Dela upp grupp"
 
 msgid "Union Budget session"
 msgstr "Budgetsession"
+
+msgid "Unpin"
+msgstr "Lossa"
 
 msgid "Unrealized"
 msgstr "Orealiserat"
@@ -9010,6 +9047,10 @@ msgstr "{name} avslutades oväntat. Skicka meddelandet igen för att fortsätta 
 #, message
 msgid "{name} stopped: {err}"
 msgstr "{name} avslutades: {err}"
+
+#, message
+msgid "{name} wasn't added to the chart: it has an error."
+msgstr "{name} lades inte till i diagrammet: det finns ett fel i den."
 
 #, message
 msgid "{n} alerts fired while Opentern was closed"

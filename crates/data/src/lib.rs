@@ -17,6 +17,7 @@ pub mod demo;
 pub mod earnings;
 pub mod expr;
 pub mod feeds;
+pub mod footprint;
 pub mod fundamentals;
 #[cfg(test)]
 mod fuzz;

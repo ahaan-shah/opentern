@@ -2872,6 +2872,12 @@ msgstr "Wie das App-Design"
 msgid "Font"
 msgstr "Schriftart"
 
+msgid "Footprint"
+msgstr "Footprint"
+
+msgid "Footprints need an interval from 1 minute to 1 day"
+msgstr "Footprints brauchen ein Intervall von 1 Minute bis 1 Tag"
+
 msgid "For networks that block the data sources. Every connection goes through it; one that doesn't answer stops loading rather than connecting directly. Leave it empty to use your computer's proxy, if it has one, while it answers."
 msgstr "Für Netzwerke, die die Datenquellen sperren. Jede Verbindung läuft darüber; antwortet er nicht, wird nichts geladen statt direkt zu verbinden. Leer lassen, um den Proxy deines Computers zu nutzen, falls vorhanden und erreichbar."
 
@@ -3294,6 +3300,9 @@ msgstr "Bild"
 
 msgid "Images"
 msgstr "Bilder"
+
+msgid "Imbalance"
+msgstr "Ungleichgewicht"
 
 msgid "Import"
 msgstr "Importieren"
@@ -4706,6 +4715,9 @@ msgstr "Noch keine Favoriten"
 msgid "No file open"
 msgstr "Keine Datei geöffnet"
 
+msgid "No footprints for this symbol"
+msgstr "Keine Footprints für dieses Symbol"
+
 #, message
 msgid "No funding rate for this symbol."
 msgstr "Keine Funding-Rate für dieses Symbol."
@@ -4842,6 +4854,9 @@ msgstr "Noch nicht genug Wochen an Verlauf"
 
 msgid "Not installed"
 msgstr "Nicht installiert"
+
+msgid "Not saved"
+msgstr "Nicht gespeichert"
 
 msgid "Not set up"
 msgstr "Nicht eingerichtet"
@@ -5462,6 +5477,9 @@ msgstr "Wähle deinen Agenten"
 msgid "Pick your first chart"
 msgstr "Wähle deinen ersten Chart"
 
+msgid "Pin"
+msgstr "Anheften"
+
 msgid "Pine functions in loops, one-cancels-the-other orders and Heikin Ashi fills match TradingView, and alerts no longer fire on a late price."
 msgstr "Pine-Funktionen in Schleifen, One-Cancels-Other-Orders und Heikin-Ashi-Ausführungen stimmen mit TradingView überein, und Alarme lösen nicht mehr bei einem verspäteten Kurs aus."
 
@@ -5482,6 +5500,9 @@ msgstr "Pink"
 
 msgid "Pink list"
 msgstr "Pinke Liste"
+
+msgid "Pinned"
+msgstr "Angeheftet"
 
 msgid "Pitchfork"
 msgstr "Pitchfork"
@@ -6040,6 +6061,9 @@ msgstr "Renko"
 msgid "Reopen closed workspace"
 msgstr "Geschlossenen Arbeitsbereich wieder öffnen"
 
+msgid "Reopen the closed file"
+msgstr "Geschlossene Datei wieder öffnen"
+
 msgid "Reorder your watchlists"
 msgstr "Watchlists neu ordnen"
 
@@ -6230,6 +6254,9 @@ msgstr "Rotation"
 msgid "Routine backups"
 msgstr "Regelmäßige Sicherungen"
 
+msgid "Row size"
+msgstr "Zeilenhöhe"
+
 msgid "Ruin at drawdown"
 msgstr "Ruin bei Drawdown"
 
@@ -6335,6 +6362,9 @@ msgstr "Speichere einen Screen und starte ihn mit einem Klick neu, oder mach aus
 msgid "Save a snapshot"
 msgstr "Snapshot speichern"
 
+msgid "Save all"
+msgstr "Alle speichern"
+
 msgid "Save and add to the chart"
 msgstr "Speichern und zum Chart hinzufügen"
 
@@ -6361,9 +6391,6 @@ msgstr "Chartvorlage speichern"
 
 msgid "Save drawing template"
 msgstr "Zeichenvorlage speichern"
-
-msgid "Save files automatically"
-msgstr "Dateien automatisch speichern"
 
 msgid "Save indicator template"
 msgstr "Indikatorvorlage speichern"
@@ -7611,6 +7638,9 @@ msgstr "Kreuze die zu variierenden Eingaben an."
 msgid "Ticked members of {0}"
 msgstr "Mitglieder von {0} angekreuzt"
 
+msgid "Ticks"
+msgstr "Ticks"
+
 msgid "Tidier positions"
 msgstr "Aufgeräumte Positionen"
 
@@ -7899,11 +7929,18 @@ msgstr "Rückgängig machen, was der Agent getan hat"
 msgid "Undo, redo and save buttons, files that can save themselves, and a question before a file or Opentern closes with unsaved changes."
 msgstr "Schaltflächen für Rückgängig, Wiederholen und Speichern, Dateien, die sich selbst speichern können, und eine Rückfrage, bevor eine Datei oder Opentern mit ungespeicherten Änderungen schließt."
 
+#, message
+msgid "Unexpected reply from the data service."
+msgstr "Unerwartete Antwort vom Datendienst."
+
 msgid "Ungroup"
 msgstr "Gruppierung aufheben"
 
 msgid "Union Budget session"
 msgstr "Sitzung zum Unionshaushalt"
+
+msgid "Unpin"
+msgstr "Lösen"
 
 msgid "Unrealized"
 msgstr "Unrealisiert"
@@ -9010,6 +9047,10 @@ msgstr "{name} wurde unerwartet beendet. Sende deine Nachricht erneut, um dort w
 #, message
 msgid "{name} stopped: {err}"
 msgstr "{name} wurde beendet: {err}"
+
+#, message
+msgid "{name} wasn't added to the chart: it has an error."
+msgstr "{name} wurde nicht zum Chart hinzugefügt: Es enthält einen Fehler."
 
 #, message
 msgid "{n} alerts fired while Opentern was closed"

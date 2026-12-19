@@ -5,6 +5,7 @@
 
 mod collections;
 mod draw;
+pub(crate) mod footprint;
 pub(crate) use draw::{OMITTED_MASK, POINTS_LAID_OUT, point_names};
 mod security;
 mod strategy;
@@ -184,6 +185,7 @@ pub(crate) fn lookup(name: &str) -> Option<&'static NatDef> {
                 .chain(strategy::defs())
                 .chain(collections::defs())
                 .chain(draw::defs())
+                .chain(footprint::defs())
             {
                 m.insert(d.name, d);
             }
@@ -204,9 +206,18 @@ impl NativeMethods {
     pub fn new(name: &str) -> Self {
         const DRAWINGS: [&str; 6] = ["label", "line", "box", "table", "linefill", "polyline"];
         let mut defs = Vec::new();
-        for family in ["array", "map", "matrix", "str", "color", "math"]
-            .into_iter()
-            .chain(DRAWINGS)
+        for family in [
+            "array",
+            "map",
+            "matrix",
+            "str",
+            "color",
+            "math",
+            "footprint",
+            "volume_row",
+        ]
+        .into_iter()
+        .chain(DRAWINGS)
         {
             if let Some(def) = lookup(&format!("{family}.{name}")) {
                 defs.push((family, def));
@@ -239,6 +250,7 @@ pub fn signatures() -> Vec<(&'static str, &'static [&'static str], bool)> {
         .chain(strategy::defs())
         .chain(collections::defs())
         .chain(draw::defs())
+        .chain(footprint::defs())
         .map(|d| (d.name, d.params, d.var))
         .collect();
     v.sort_unstable_by_key(|d| d.0);

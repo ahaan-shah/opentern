@@ -2872,6 +2872,12 @@ msgstr "アプリのテーマに合わせる"
 msgid "Font"
 msgstr "フォント"
 
+msgid "Footprint"
+msgstr "フットプリント"
+
+msgid "Footprints need an interval from 1 minute to 1 day"
+msgstr "フットプリントには1分から1日までの時間足が必要です"
+
 msgid "For networks that block the data sources. Every connection goes through it; one that doesn't answer stops loading rather than connecting directly. Leave it empty to use your computer's proxy, if it has one, while it answers."
 msgstr "データソースがブロックされるネットワーク向け。すべての接続がこれを通ります。応答しない場合は直接接続せず読み込みを止めます。空欄にすると、コンピューターのプロキシ（あり、応答する場合）を使います。"
 
@@ -3294,6 +3300,9 @@ msgstr "画像"
 
 msgid "Images"
 msgstr "画像"
+
+msgid "Imbalance"
+msgstr "インバランス"
 
 msgid "Import"
 msgstr "インポート"
@@ -4706,6 +4715,9 @@ msgstr "お気に入りはまだありません"
 msgid "No file open"
 msgstr "ファイルが開かれていません"
 
+msgid "No footprints for this symbol"
+msgstr "この銘柄のフットプリントはありません"
+
 #, message
 msgid "No funding rate for this symbol."
 msgstr "この銘柄の資金調達率はありません。"
@@ -4842,6 +4854,9 @@ msgstr "まだ十分な週数の履歴がありません"
 
 msgid "Not installed"
 msgstr "未インストール"
+
+msgid "Not saved"
+msgstr "未保存"
 
 msgid "Not set up"
 msgstr "未設定"
@@ -5462,6 +5477,9 @@ msgstr "エージェントを選択"
 msgid "Pick your first chart"
 msgstr "最初のチャートを選択"
 
+msgid "Pin"
+msgstr "ピン留め"
+
 msgid "Pine functions in loops, one-cancels-the-other orders and Heikin Ashi fills match TradingView, and alerts no longer fire on a late price."
 msgstr "ループ内の Pine 関数、OCO 注文、平均足での約定が TradingView と一致し、遅れて届いた価格でアラートが発火することもなくなりました。"
 
@@ -5482,6 +5500,9 @@ msgstr "ピンク"
 
 msgid "Pink list"
 msgstr "ピンクのリスト"
+
+msgid "Pinned"
+msgstr "ピン留め済み"
 
 msgid "Pitchfork"
 msgstr "ピッチフォーク"
@@ -6040,6 +6061,9 @@ msgstr "練行足"
 msgid "Reopen closed workspace"
 msgstr "閉じたワークスペースを再度開く"
 
+msgid "Reopen the closed file"
+msgstr "閉じたファイルを開き直す"
+
 msgid "Reorder your watchlists"
 msgstr "ウォッチリストの並べ替え"
 
@@ -6230,6 +6254,9 @@ msgstr "ローテーション"
 msgid "Routine backups"
 msgstr "定期バックアップ"
 
+msgid "Row size"
+msgstr "行の幅"
+
 msgid "Ruin at drawdown"
 msgstr "破産とみなすドローダウン"
 
@@ -6335,6 +6362,9 @@ msgstr "条件を保存してワンクリックで再実行したり、結果を
 msgid "Save a snapshot"
 msgstr "スナップショットを保存"
 
+msgid "Save all"
+msgstr "すべて保存"
+
 msgid "Save and add to the chart"
 msgstr "保存してチャートに追加"
 
@@ -6361,9 +6391,6 @@ msgstr "チャートテンプレートを保存"
 
 msgid "Save drawing template"
 msgstr "描画テンプレートを保存"
-
-msgid "Save files automatically"
-msgstr "ファイルを自動で保存"
 
 msgid "Save indicator template"
 msgstr "インジケーターテンプレートを保存"
@@ -7611,6 +7638,9 @@ msgstr "変化させる入力にチェックを入れてください。"
 msgid "Ticked members of {0}"
 msgstr "{0}の構成銘柄を選択しました"
 
+msgid "Ticks"
+msgstr "ティック"
+
 msgid "Tidier positions"
 msgstr "すっきりしたポジション"
 
@@ -7899,11 +7929,18 @@ msgstr "エージェントの変更を元に戻す"
 msgid "Undo, redo and save buttons, files that can save themselves, and a question before a file or Opentern closes with unsaved changes."
 msgstr "元に戻す・やり直す・保存ボタン、自動で保存できるファイル、そして未保存の変更があるままファイルや Opentern を閉じる前の確認。"
 
+#, message
+msgid "Unexpected reply from the data service."
+msgstr "データサービスから予期しない応答がありました。"
+
 msgid "Ungroup"
 msgstr "グループ解除"
 
 msgid "Union Budget session"
 msgstr "連邦予算セッション"
+
+msgid "Unpin"
+msgstr "ピン留めを外す"
 
 msgid "Unrealized"
 msgstr "未実現"
@@ -9010,6 +9047,10 @@ msgstr "{name}が予期せず停止しました。もう一度メッセージを
 #, message
 msgid "{name} stopped: {err}"
 msgstr "{name}が停止しました: {err}"
+
+#, message
+msgid "{name} wasn't added to the chart: it has an error."
+msgstr "{name} はエラーがあるため、チャートに追加されませんでした。"
 
 #, message
 msgid "{n} alerts fired while Opentern was closed"

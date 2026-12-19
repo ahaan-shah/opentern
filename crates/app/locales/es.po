@@ -2872,6 +2872,12 @@ msgstr "Según el tema de la app"
 msgid "Font"
 msgstr "Fuente"
 
+msgid "Footprint"
+msgstr "Footprint"
+
+msgid "Footprints need an interval from 1 minute to 1 day"
+msgstr "Los footprints necesitan un intervalo de 1 minuto a 1 día"
+
 msgid "For networks that block the data sources. Every connection goes through it; one that doesn't answer stops loading rather than connecting directly. Leave it empty to use your computer's proxy, if it has one, while it answers."
 msgstr "Para redes que bloquean las fuentes de datos. Todas las conexiones pasan por él; si no responde, no se carga nada en vez de conectar directamente. Déjalo vacío para usar el proxy de tu equipo, si tiene uno y responde."
 
@@ -3294,6 +3300,9 @@ msgstr "Imagen"
 
 msgid "Images"
 msgstr "Imágenes"
+
+msgid "Imbalance"
+msgstr "Desequilibrio"
 
 msgid "Import"
 msgstr "Importar"
@@ -4706,6 +4715,9 @@ msgstr "Aún no hay favoritos"
 msgid "No file open"
 msgstr "Ningún archivo abierto"
 
+msgid "No footprints for this symbol"
+msgstr "No hay footprints para este símbolo"
+
 #, message
 msgid "No funding rate for this symbol."
 msgstr "No hay tasa de financiación para este símbolo."
@@ -4842,6 +4854,9 @@ msgstr "Aún no hay suficientes semanas de historial"
 
 msgid "Not installed"
 msgstr "No instalado"
+
+msgid "Not saved"
+msgstr "Sin guardar"
 
 msgid "Not set up"
 msgstr "No configurado"
@@ -5462,6 +5477,9 @@ msgstr "Elige tu agente"
 msgid "Pick your first chart"
 msgstr "Elige tu primer gráfico"
 
+msgid "Pin"
+msgstr "Fijar"
+
 msgid "Pine functions in loops, one-cancels-the-other orders and Heikin Ashi fills match TradingView, and alerts no longer fire on a late price."
 msgstr "Las funciones de Pine en bucles, las órdenes en las que una cancela la otra y las ejecuciones en Heikin Ashi coinciden con TradingView, y las alertas ya no se activan con un precio atrasado."
 
@@ -5482,6 +5500,9 @@ msgstr "Rosa"
 
 msgid "Pink list"
 msgstr "Lista rosa"
+
+msgid "Pinned"
+msgstr "Fijados"
 
 msgid "Pitchfork"
 msgstr "Tridente"
@@ -6040,6 +6061,9 @@ msgstr "Renko"
 msgid "Reopen closed workspace"
 msgstr "Reabrir espacio cerrado"
 
+msgid "Reopen the closed file"
+msgstr "Reabrir el archivo cerrado"
+
 msgid "Reorder your watchlists"
 msgstr "Reordena tus listas"
 
@@ -6230,6 +6254,9 @@ msgstr "Rotación"
 msgid "Routine backups"
 msgstr "Copias de seguridad periódicas"
 
+msgid "Row size"
+msgstr "Tamaño de fila"
+
 msgid "Ruin at drawdown"
 msgstr "Ruina con drawdown"
 
@@ -6335,6 +6362,9 @@ msgstr "Guarda un filtro y ejecútalo de nuevo con un clic, o convierte sus resu
 msgid "Save a snapshot"
 msgstr "Guardar una captura"
 
+msgid "Save all"
+msgstr "Guardar todo"
+
 msgid "Save and add to the chart"
 msgstr "Guardar y añadir al gráfico"
 
@@ -6361,9 +6391,6 @@ msgstr "Guardar plantilla de gráfico"
 
 msgid "Save drawing template"
 msgstr "Guardar plantilla de dibujo"
-
-msgid "Save files automatically"
-msgstr "Guardar los archivos automáticamente"
 
 msgid "Save indicator template"
 msgstr "Guardar plantilla de indicadores"
@@ -7611,6 +7638,9 @@ msgstr "Marca los parámetros a variar."
 msgid "Ticked members of {0}"
 msgstr "Marcó miembros de {0}"
 
+msgid "Ticks"
+msgstr "Ticks"
+
 msgid "Tidier positions"
 msgstr "Posiciones más ordenadas"
 
@@ -7899,11 +7929,18 @@ msgstr "Deshacer lo que hizo el agente"
 msgid "Undo, redo and save buttons, files that can save themselves, and a question before a file or Opentern closes with unsaved changes."
 msgstr "Botones para deshacer, rehacer y guardar, archivos que se guardan solos y una pregunta antes de que un archivo u Opentern se cierre con cambios sin guardar."
 
+#, message
+msgid "Unexpected reply from the data service."
+msgstr "Respuesta inesperada del servicio de datos."
+
 msgid "Ungroup"
 msgstr "Desagrupar"
 
 msgid "Union Budget session"
 msgstr "Sesión del presupuesto de la Unión"
+
+msgid "Unpin"
+msgstr "Dejar de fijar"
 
 msgid "Unrealized"
 msgstr "No realizado"
@@ -9010,6 +9047,10 @@ msgstr "{name} se detuvo de forma inesperada. Envía tu mensaje otra vez para co
 #, message
 msgid "{name} stopped: {err}"
 msgstr "{name} se detuvo: {err}"
+
+#, message
+msgid "{name} wasn't added to the chart: it has an error."
+msgstr "{name} no se añadió al gráfico: tiene un error."
 
 #, message
 msgid "{n} alerts fired while Opentern was closed"

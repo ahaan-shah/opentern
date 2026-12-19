@@ -965,3 +965,27 @@ once (`page_back_at_once`, 2 weight each, through `limits`); **perpetuals stay
 one after another** (10 weight a page, near their 2,400 a minute). Measured on
 BTCUSDT 15m: newest in 0.7 s, whole in 6.5 s (`volume_delta_loads_soon`,
 ignored); it was about 30 s.
+
+## Footprints (Dec 2026)
+`data/src/footprint.rs`: what was bought and sold at each price inside each bar. **Exact or
+nothing** (the maintainer): only exchanges whose trades say who started them, and a bar
+with a minute missing gets none. So no stocks (Alpaca's and IBKR's trades don't say).
+- Kept per minute and price tick in `bars.db` (`prints`; sums in hundred-millionths), so any
+  interval from 1 minute to 1 day and any row size come from one download. About 600 MB
+  at most, oldest days dropped; Clear price cache empties it.
+- **Past days: the exchanges' daily files.** Binance `data.binance.vision` (spot times in
+  microseconds, perpetuals in ms), Bybit `public.bybit.com` (spot and perpetuals have
+  different columns), OKX `static.okx.com` (a day runs 16:00 to 16:00 UTC; perpetuals count
+  contracts, × `ctVal`). Downloads have their own agent without the 20 s limit
+  (`provider::download`).
+- **Today and the newest minutes: trades by the page** (Binance, OKX, Kraken), up to an
+  hour at a time. **Bybit lists only its latest trades**, so today's earlier bars stay
+  candles until its file is out the next day.
+- **The minute being traded** is asked for every 1 to 5 s, carrying on from the last trade's
+  id; a gap drops that minute rather than guess. Kraken's `since` repeats the last trade:
+  the id tells them apart.
+- One look downloads at most 400 MB and 1,500 pages; scrolling further back starts again.
+- `footprints_add_up_to_the_bars` (live, ignored) compares with the exchanges' own candles:
+  Binance spot, Kraken, Bybit spot and perpetuals match on every bar (19 Dec 2026).
+  Not checked live: Binance perpetuals' and OKX's trades API (no route from that
+  network); their files' columns are in `every_exchanges_files_read`.

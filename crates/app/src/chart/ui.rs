@@ -1101,7 +1101,7 @@ fn show_as(
         {
             // Zoom around the bar under the pointer.
             let anchor = x.index(p.x);
-            let new_w = (chart.view.bar_w * factor).clamp(0.4, 80.0);
+            let new_w = (chart.view.bar_w * factor).clamp(0.4, chart.max_bar_w());
             chart.view.right = anchor + (chart.view.right - anchor) * (chart.view.bar_w / new_w) as f64;
             chart.view.bar_w = new_w;
         }
@@ -1312,10 +1312,10 @@ fn show_as(
         let right = plot_all.right();
         let (from, to) = (right - x0, right - p.x);
         if from > 1.0 && to > 1.0 {
-            chart.view.bar_w = (w0 * to / from).clamp(0.4, 80.0);
+            chart.view.bar_w = (w0 * to / from).clamp(0.4, chart.max_bar_w());
         }
     } else if time_resp.hovered() && wheel != 0.0 {
-        chart.view.bar_w = (chart.view.bar_w * (wheel * 0.003).exp()).clamp(0.4, 80.0);
+        chart.view.bar_w = (chart.view.bar_w * (wheel * 0.003).exp()).clamp(0.4, chart.max_bar_w());
     }
     if time_resp.drag_stopped() {
         cui.time_drag = None;
@@ -1533,6 +1533,9 @@ fn show_as(
             draw_ext_hours(&p, chart, &x, first, last, g.rect);
         }
         draw_target_band(&p, chart, &g.y, &x, first, last, g.rect);
+        if chart.style.kind == SeriesKind::Footprint {
+            super::footprint::plan(chart, &g.y);
+        }
         // Indicators on the price pane go behind the bars, as on
         // TradingView, unless a script sets `behind_chart = false`.
         let on_main = |s: &&StudyView| {
@@ -1560,15 +1563,35 @@ fn show_as(
             Some((style, far)) => {
                 let to = g.rect.left() + g.rect.width() * far;
                 let clip = |r: Rect| p.with_clip_rect(r.intersect(p.clip_rect()));
-                draw_series(&clip(g.rect.with_min_x(to)), chart, &g.y, &x, first, last, ppp, g.rect);
+                draw_series(
+                    &clip(g.rect.with_min_x(to)),
+                    chart,
+                    &g.y,
+                    &x,
+                    first,
+                    last,
+                    ppp,
+                    g.rect,
+                    &pal,
+                );
                 let was = std::mem::replace(&mut chart.style, style.clone());
-                draw_series(&clip(g.rect.with_max_x(to)), chart, &g.y, &x, first, last, ppp, g.rect);
+                draw_series(
+                    &clip(g.rect.with_max_x(to)),
+                    chart,
+                    &g.y,
+                    &x,
+                    first,
+                    last,
+                    ppp,
+                    g.rect,
+                    &pal,
+                );
                 chart.style = was;
                 let mid = g.rect.center().y;
                 cursor::mark_at(&p, Spot::PaintFrom(chart.id), pos2(g.rect.left() + 12.0, mid));
                 cursor::mark_at(&p, Spot::PaintTo(chart.id), pos2(g.rect.right() - 4.0, mid));
             }
-            None => draw_series(&p, chart, &g.y, &x, first, last, ppp, g.rect),
+            None => draw_series(&p, chart, &g.y, &x, first, last, ppp, g.rect, &pal),
         }
         draw_compares(&p, chart, &g.y, &x, first, last, &owns);
         super::profile::paint_overlays(&p, chart, &g.y, &x, first, last, g.rect);
@@ -2875,7 +2898,17 @@ fn paint_backdrop(painter: &Painter, full: Rect, pal: &Palette) {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn draw_series(p: &Painter, chart: &Chart, y: &YMap, x: &XMap, first: usize, last: usize, ppp: f32, rect: Rect) {
+fn draw_series(
+    p: &Painter,
+    chart: &Chart,
+    y: &YMap,
+    x: &XMap,
+    first: usize,
+    last: usize,
+    ppp: f32,
+    rect: Rect,
+    pal: &Palette,
+) {
     let n = chart.bars.len();
     if n == 0 || first >= n {
         return;
@@ -3136,12 +3169,16 @@ fn draw_series(p: &Painter, chart: &Chart, y: &YMap, x: &XMap, first: usize, las
         | SeriesKind::Bars
         | SeriesKind::HeikinAshi
         | SeriesKind::Renko
-        | SeriesKind::LineBreak => {
+        | SeriesKind::LineBreak
+        | SeriesKind::Footprint => {
             let bricks = matches!(st.kind, SeriesKind::Renko | SeriesKind::LineBreak);
             let mut bodies = Mesh::default();
             let mut wicks = Mesh::default();
             let bars = paint::BarPx::new(bw, ppp, 0.8, true);
             for i in first..=last {
+                if st.kind == SeriesKind::Footprint && super::footprint::draw(p, chart, i, y, x, rect, ppp, pal) {
+                    continue;
+                }
                 let b = &chart.bars[i];
                 let up = bar_color(chart, i, b);
                 let cx = x.x(i as f64);
@@ -4958,7 +4995,8 @@ fn legend(
                 );
                 pos.y += LEGEND_ROW;
             }
-            if let Some(m) = chart.data_gap(jiff::Timestamp::now().as_millisecond()) {
+            let gap = chart.data_gap(jiff::Timestamp::now().as_millisecond());
+            for m in chart.print_note.clone().into_iter().chain(gap) {
                 painter.text(
                     pos + vec2(inset, 0.0),
                     Align2::LEFT_TOP,
@@ -6124,7 +6162,17 @@ plot(close, show_last=1, offset=-99999, trackprice=true)
             chart.bars[0].open = open;
             chart.bars[0].close = close;
             let mut out = ctx.run_ui(Default::default(), |ui| {
-                draw_series(ui.painter(), &chart, &y, &x, 0, 0, 1.0, rect);
+                draw_series(
+                    ui.painter(),
+                    &chart,
+                    &y,
+                    &x,
+                    0,
+                    0,
+                    1.0,
+                    rect,
+                    &chart.style.palette(&Theme::by_name("Tern Dark")),
+                );
             });
             out.textures_delta.clear();
             let meshes: Vec<_> = out
@@ -6192,7 +6240,17 @@ plot(close, show_last=1, offset=-99999, trackprice=true)
         // The wick quads' vertical spans (wicks are painted first).
         let spans = |chart: &Chart| {
             let mut out = ctx.run_ui(Default::default(), |ui| {
-                draw_series(ui.painter(), chart, &y, &x, 0, 0, 1.0, rect);
+                draw_series(
+                    ui.painter(),
+                    chart,
+                    &y,
+                    &x,
+                    0,
+                    0,
+                    1.0,
+                    rect,
+                    &chart.style.palette(&Theme::by_name("Tern Dark")),
+                );
             });
             out.textures_delta.clear();
             let egui::Shape::Mesh(wicks) = &out.shapes[0].shape else {

@@ -86,16 +86,18 @@ pub enum Ed {
     Bold,
     Italic,
     New,
+    Reopen,
     Undo,
     Redo,
 }
 
 impl Ed {
-    pub const ALL: [Ed; 18] = [
+    pub const ALL: [Ed; 19] = [
         Ed::Run,
         Ed::New,
         Ed::Save,
         Ed::Close,
+        Ed::Reopen,
         Ed::Undo,
         Ed::Redo,
         Ed::Files,
@@ -118,6 +120,7 @@ impl Ed {
             Ed::Save => nt!("Save"),
             Ed::Close => nt!("Close the file"),
             Ed::New => nt!("New file"),
+            Ed::Reopen => nt!("Reopen the closed file"),
             Ed::Undo => nt!("Undo"),
             Ed::Redo => nt!("Redo"),
             Ed::Files => nt!("Show or hide the files"),
@@ -142,6 +145,7 @@ impl Ed {
             Ed::Save => "Ctrl S",
             Ed::Close => "Ctrl W",
             Ed::New => "Ctrl T",
+            Ed::Reopen => "Ctrl Shift T",
             Ed::Undo => "Ctrl Z",
             Ed::Redo => "Ctrl Y",
             Ed::Files | Ed::Bold => "Ctrl B",

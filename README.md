@@ -29,7 +29,7 @@ opens faster and asks your computer for less.
 
 **Charts.**
 - Candles, hollow candles, bars, line, line with markers, step, area, baseline,
-  columns, high-low, Heikin Ashi, Renko, Line Break, Kagi and Point & Figure.
+  columns, high-low, Heikin Ashi, Renko, Line Break, Kagi, Point & Figure and, for crypto, footprint.
 - Any interval, including custom ones like 7m, 45m or 2h, with scroll-back history.
 - Log, percent and locked scales. Compare or overlay other symbols, or chart a
   formula like `BTCUSDT/ETHUSDT`.

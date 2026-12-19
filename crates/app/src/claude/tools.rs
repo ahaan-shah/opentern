@@ -603,8 +603,8 @@ impl App {
                 if self.add_script(&f) {
                     return Some(text(format!("Confirm the inputs for {f} in Opentern.")));
                 }
-                match self.scripts.last().and_then(|r| r.compile_error.clone()) {
-                    Some(e) => error(format!("Added, but it doesn't compile: {e}")),
+                match self.editor.broken.get(&f) {
+                    Some(e) => error(format!("{f} doesn't compile, so it wasn't added: {e}")),
                     None => text(format!("{f} is on the chart.")),
                 }
             }

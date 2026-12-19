@@ -2326,6 +2326,7 @@ mod tests {
             timezone: "UTC".into(),
             libraries: Vec::new(),
             feeds: Default::default(),
+            prints: Default::default(),
         };
         let src = "//@version=5\nindicator(\"t\")\nplot(close - close[10])\n";
         let job = pine_job(src, &env, None);

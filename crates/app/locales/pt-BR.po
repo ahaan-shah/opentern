@@ -2872,6 +2872,12 @@ msgstr "Seguir o tema do app"
 msgid "Font"
 msgstr "Fonte"
 
+msgid "Footprint"
+msgstr "Footprint"
+
+msgid "Footprints need an interval from 1 minute to 1 day"
+msgstr "Footprints precisam de um intervalo de 1 minuto a 1 dia"
+
 msgid "For networks that block the data sources. Every connection goes through it; one that doesn't answer stops loading rather than connecting directly. Leave it empty to use your computer's proxy, if it has one, while it answers."
 msgstr "Para redes que bloqueiam as fontes de dados. Toda conexão passa por ele; se não responder, nada carrega em vez de conectar diretamente. Deixe vazio para usar o proxy do seu computador, se houver e estiver respondendo."
 
@@ -3294,6 +3300,9 @@ msgstr "Imagem"
 
 msgid "Images"
 msgstr "Imagens"
+
+msgid "Imbalance"
+msgstr "Desequilíbrio"
 
 msgid "Import"
 msgstr "Importar"
@@ -4706,6 +4715,9 @@ msgstr "Nenhum favorito ainda"
 msgid "No file open"
 msgstr "Nenhum arquivo aberto"
 
+msgid "No footprints for this symbol"
+msgstr "Não há footprints para este símbolo"
+
 #, message
 msgid "No funding rate for this symbol."
 msgstr "Sem taxa de funding para este símbolo."
@@ -4842,6 +4854,9 @@ msgstr "Ainda não há semanas suficientes de histórico"
 
 msgid "Not installed"
 msgstr "Não instalado"
+
+msgid "Not saved"
+msgstr "Não salvo"
 
 msgid "Not set up"
 msgstr "Não configurado"
@@ -5462,6 +5477,9 @@ msgstr "Escolha seu agente"
 msgid "Pick your first chart"
 msgstr "Escolha seu primeiro gráfico"
 
+msgid "Pin"
+msgstr "Fixar"
+
 msgid "Pine functions in loops, one-cancels-the-other orders and Heikin Ashi fills match TradingView, and alerts no longer fire on a late price."
 msgstr "Funções do Pine em loops, ordens em que uma cancela a outra e execuções em Heikin Ashi batem com o TradingView, e os alertas não disparam mais com um preço atrasado."
 
@@ -5482,6 +5500,9 @@ msgstr "Rosa"
 
 msgid "Pink list"
 msgstr "Lista rosa"
+
+msgid "Pinned"
+msgstr "Fixados"
 
 msgid "Pitchfork"
 msgstr "Garfo"
@@ -6040,6 +6061,9 @@ msgstr "Renko"
 msgid "Reopen closed workspace"
 msgstr "Reabrir espaço fechado"
 
+msgid "Reopen the closed file"
+msgstr "Reabrir o arquivo fechado"
+
 msgid "Reorder your watchlists"
 msgstr "Reordene suas listas"
 
@@ -6230,6 +6254,9 @@ msgstr "Rotação"
 msgid "Routine backups"
 msgstr "Backups periódicos"
 
+msgid "Row size"
+msgstr "Tamanho da linha"
+
 msgid "Ruin at drawdown"
 msgstr "Ruína no drawdown"
 
@@ -6335,6 +6362,9 @@ msgstr "Salve um filtro e rode de novo com um clique, ou transforme os resultado
 msgid "Save a snapshot"
 msgstr "Salvar uma captura"
 
+msgid "Save all"
+msgstr "Salvar tudo"
+
 msgid "Save and add to the chart"
 msgstr "Salvar e adicionar ao gráfico"
 
@@ -6361,9 +6391,6 @@ msgstr "Salvar modelo de gráfico"
 
 msgid "Save drawing template"
 msgstr "Salvar modelo de desenho"
-
-msgid "Save files automatically"
-msgstr "Salvar arquivos automaticamente"
 
 msgid "Save indicator template"
 msgstr "Salvar modelo de indicadores"
@@ -7611,6 +7638,9 @@ msgstr "Marque os parâmetros a variar."
 msgid "Ticked members of {0}"
 msgstr "Marcou membros de {0}"
 
+msgid "Ticks"
+msgstr "Ticks"
+
 msgid "Tidier positions"
 msgstr "Posições mais limpas"
 
@@ -7899,11 +7929,18 @@ msgstr "Desfazer o que o agente fez"
 msgid "Undo, redo and save buttons, files that can save themselves, and a question before a file or Opentern closes with unsaved changes."
 msgstr "Botões de desfazer, refazer e salvar, arquivos que se salvam sozinhos e uma pergunta antes que um arquivo ou o Opentern feche com alterações não salvas."
 
+#, message
+msgid "Unexpected reply from the data service."
+msgstr "Resposta inesperada do serviço de dados."
+
 msgid "Ungroup"
 msgstr "Desagrupar"
 
 msgid "Union Budget session"
 msgstr "Sessão do orçamento da União"
+
+msgid "Unpin"
+msgstr "Desafixar"
 
 msgid "Unrealized"
 msgstr "Não realizado"
@@ -9010,6 +9047,10 @@ msgstr "{name} parou inesperadamente. Envie sua mensagem de novo para continuar 
 #, message
 msgid "{name} stopped: {err}"
 msgstr "{name} parou: {err}"
+
+#, message
+msgid "{name} wasn't added to the chart: it has an error."
+msgstr "{name} não foi adicionado ao gráfico: tem um erro."
 
 #, message
 msgid "{n} alerts fired while Opentern was closed"

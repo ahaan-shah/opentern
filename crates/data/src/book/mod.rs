@@ -190,6 +190,11 @@ impl Drop for Feed {
     }
 }
 
+/// Coins per contract of an OKX swap.
+pub(crate) fn okx_contract(inst: &str) -> Result<f64> {
+    venues::Okx::contract_size(inst)
+}
+
 /// Every exchange's message handler on one message (the fuzz tests).
 #[cfg(test)]
 pub(crate) fn fuzz_messages(v: &serde_json::Value) {

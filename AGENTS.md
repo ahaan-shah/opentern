@@ -166,7 +166,9 @@ their own from the first launch. Nothing about the maintainer may be baked in.
   `markets.newyorkfed.org` (keyless; `data/src/nyfed.rs`), only while it's on a
   chart, in a watchlist or in an alert: the whole history once per run, then the
   last 10 days after 9:05 and 14:35 New York time. **Not FRED** (its terms forbid
-  caching). The New York Fed's notice (`nyfed::NOTICE`) stays in English, in the
+  caching). Footprints (a Footprint chart, or a script that reads them; only while open)
+  download trade files from `data.binance.vision`, `public.bybit.com` and `static.okx.com`, and
+  trades from the exchange's API (`docs/notes/data.md` → Footprints). The New York Fed's notice (`nyfed::NOTICE`) stays in English, in the
   legend tooltip and the README. **No CoinGecko** (removed Nov 2026, the
   maintainer's call: its keyless API is "for testing" and needs a visible
   credit; prices come from the exchanges anyway). The agent

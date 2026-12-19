@@ -5,6 +5,7 @@
 pub mod agent;
 pub mod draw;
 pub mod drawing_ui;
+pub mod footprint;
 pub mod groups;
 pub(crate) mod input_markers;
 pub mod jobs;
@@ -392,6 +393,11 @@ pub struct Chart {
     /// The next session the studies were last told of (`App::lend_next`).
     pub(crate) next_lent: Option<(i64, i64)>,
     in_view: InView,
+    /// Footprint bars (`crate::footprint` fills them): ticks to a row for
+    /// the scale as it is, what's there, and what to say meanwhile.
+    pub print_ticks: u32,
+    pub prints: Option<std::sync::Arc<opentern_data::footprint::Shot>>,
+    pub print_note: Option<String>,
     /// The box size (Renko, Kagi, Point & figure) the bars were built with.
     pub brick: f64,
     /// The chart type's transform key the bars were built with.
@@ -670,6 +676,9 @@ impl Chart {
             alerts: Vec::new(),
             alerts_sig: 0,
             corporate: None,
+            print_ticks: 0,
+            prints: None,
+            print_note: None,
             extended: None,
             funding: None,
             funding_asked: None,
@@ -1798,7 +1807,38 @@ impl Chart {
 
     /// The plot edge is half a bar beyond the last occupied slot.
     pub fn latest_right(&self) -> f64 {
-        self.last_index() + 0.5 + f64::from(self.style.right_margin)
+        // Footprints are wide: ten empty ones would be the whole chart.
+        let margin = if self.style.kind == style::SeriesKind::Footprint {
+            f64::from(self.style.right_margin).min(0.5)
+        } else {
+            f64::from(self.style.right_margin)
+        };
+        self.last_index() + 0.5 + margin
+    }
+
+    /// The widest a bar zooms to.
+    pub fn max_bar_w(&self) -> f32 {
+        if self.style.kind == style::SeriesKind::Footprint {
+            footprint::MAX_W
+        } else {
+            80.0
+        }
+    }
+
+    /// Footprints picked: zoomed in until they can be read. Another type
+    /// after them: back to the usual zoom.
+    pub fn zoom_for_kind(&mut self, was: style::SeriesKind) {
+        let prints = |k| k == style::SeriesKind::Footprint;
+        let w = match (prints(was), prints(self.style.kind)) {
+            (false, true) if self.view.bar_w < footprint::OPEN_W => footprint::OPEN_W,
+            (true, false) if self.view.bar_w > 30.0 => View::default().bar_w,
+            _ => return,
+        };
+        // The newest bar shown stays at the edge.
+        let edge = self.view.right.min(self.last_index());
+        let newest = self.following();
+        self.view.bar_w = w;
+        self.view.right = if newest { self.latest_right() } else { edge + 0.5 };
     }
 
     /// Empty bar slots the chart scrolls to after the newest bar: about
@@ -2027,7 +2067,7 @@ impl Chart {
         if let Some(v) = saved {
             // Back as it was left: its zoom, and the same time at the right
             // edge (or the newest bar, if it was following).
-            self.view.bar_w = v.bar_w.clamp(0.4, 80.0);
+            self.view.bar_w = v.bar_w.clamp(0.4, self.max_bar_w());
             self.view.right = match (v.right_time, self.tf.millis()) {
                 (Some(t), Some(step)) => crate::multi::index_at(&self.bars, step, t),
                 _ => self.latest_right(),

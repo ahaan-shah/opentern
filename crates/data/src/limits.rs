@@ -204,6 +204,9 @@ static OKX_STATS: Service = Service::new("OKX", 220).body(okx_body);
 static COINBASE: Service = Service::new("Coinbase", 125);
 /// About one public request a second.
 static KRAKEN: Service = Service::new("Kraken", 1_000).body(kraken_body);
+/// The exchanges' daily trade files (footprints): plain downloads, one at
+/// a time.
+static FILES: Service = Service::new("", 200);
 /// Candles: 30 requests a minute.
 static BITFINEX: Service = Service::new("Bitfinex", 2_000).body(bitfinex_body);
 /// 120 requests a minute.
@@ -244,6 +247,7 @@ pub(crate) fn service(url: &str) -> &'static Service {
         "www.okx.com" | "app.okx.com" | "my.okx.com" => &OKX,
         "api.exchange.coinbase.com" => &COINBASE,
         "api.kraken.com" => &KRAKEN,
+        "data.binance.vision" | "public.bybit.com" | "static.okx.com" => &FILES,
         "api-pub.bitfinex.com" => &BITFINEX,
         "api.gemini.com" => &GEMINI,
         "api.hyperliquid.xyz" => &HYPERLIQUID,

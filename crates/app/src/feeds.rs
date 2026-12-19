@@ -152,7 +152,7 @@ fn merge_feed(old: &[Bar], bars: &[Bar]) -> Option<Vec<Bar>> {
 impl App {
     /// The symbol a script's string means: a full id, or a bare ticker
     /// resolved against the watchlists (as formulas are).
-    fn feed_symbol(&self, text: &str) -> Symbol {
+    pub(crate) fn feed_symbol(&self, text: &str) -> Symbol {
         let mut known: Vec<Symbol> = opentern_core::starter_watchlist();
         for w in &self.watchlists {
             known.extend(w.symbols());
@@ -421,7 +421,7 @@ impl App {
     /// Recomputes Pine studies `uids` from the first bar (a feed they read
     /// first arrived, or its history changed). The studies that read their
     /// plots follow (`Chart::set_inputs`).
-    fn rerun_pine(&mut self, uids: &[u64]) {
+    pub(crate) fn rerun_pine(&mut self, uids: &[u64]) {
         for &uid in uids {
             if let Some(ins) = self
                 .chart
