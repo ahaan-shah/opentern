@@ -185,6 +185,12 @@ msgstr "ワークスペースごとのレイアウト"
 msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
 msgstr "ライブの板を3つのタブで：Book、Delta、DOM。Tradeをオンにすると、価格をクリックして仮想注文を出せます。"
 
+msgid "A margin call comes as soon as equity falls below the full margin. It sells four times the shortfall, at the bar's price then. A reversal opens at full size even when a little short of margin, and is trimmed by a margin call."
+msgstr "純資産が証拠金全額を下回るとすぐにマージンコールになります。不足分の4倍を、その時点のバーの価格で売ります。ドテンは証拠金がわずかに足りなくても全量で建て、マージンコールで削られます。"
+
+msgid "A margin call comes when equity falls below half the margin in use. It sells just enough to cover the full margin again, at the price where equity crossed that line. A reversal a little short of margin opens smaller."
+msgstr "純資産が使用中の証拠金の半分を下回るとマージンコールになります。証拠金全額を再び満たす分だけ売り、純資産がその線を割った価格で約定します。証拠金がわずかに足りないドテンは小さく建てます。"
+
 #, message
 msgid "A market order has no price to move."
 msgstr "成行注文には動かす価格がありません。"
@@ -2787,6 +2793,9 @@ msgstr "ファイル"
 msgid "Fill"
 msgstr "塗り"
 
+msgid "Fill color"
+msgstr ""
+
 msgid "Fill in every field first."
 msgstr "先にすべての欄を入力してください。"
 
@@ -4065,6 +4074,9 @@ msgstr "メイン"
 msgid "Main chart"
 msgstr "メインチャート"
 
+msgid "Maintenance"
+msgstr "維持証拠金"
+
 msgid "Majority Rule"
 msgstr "多数決ルール"
 
@@ -4104,6 +4116,9 @@ msgstr "証拠金"
 
 msgid "Margin calls"
 msgstr "マージンコール"
+
+msgid "Margin calls|rule"
+msgstr ""
 
 msgid "Margin efficiency"
 msgstr "証拠金効率"
@@ -7124,6 +7139,9 @@ msgstr "ストラテジー設定 → スタイルで、取引の連結線とポ�
 
 msgid "Strategy settings: capital, order size, commission, slippage and margin"
 msgstr "ストラテジー設定: 資金、注文サイズ、手数料、スリッページ、証拠金"
+
+msgid "Strict"
+msgstr "即時"
 
 msgid "Style"
 msgstr "スタイル"

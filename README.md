@@ -70,8 +70,8 @@ Profile family, Ichimoku, SuperTrend, Zig Zag, Auto Fib and Pivot Points.
 
 **Backtests checked trade for trade against TradingView.** On BTCUSDT 1D, with
 TradingView's rules, every trade, the net profit, max drawdown and profit factor
-agreed with its Strategy Report to the cent. Where those rules cut corners (margin
-calls, buy & hold without costs), Opentern counts it like a real broker instead.
+agreed with its Strategy Report to the cent. Margin calls work like a real
+broker's by default, or exactly like TradingView's (Strategy settings → Margin calls).
 - A broker emulator with TradingView's fill rules: next-open fills, the intrabar
   path for stops and limits, pyramiding, brackets, margin, commission and slippage.
 - The Strategy Report has TradingView's tabs and metric names: Overview,

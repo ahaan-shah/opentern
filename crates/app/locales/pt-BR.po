@@ -185,6 +185,12 @@ msgstr "Um layout para cada espaço"
 msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
 msgstr "Um livro de ofertas ao vivo em três abas: Book, Delta e DOM. Ative Trade para clicar num preço e enviar uma ordem simulada."
 
+msgid "A margin call comes as soon as equity falls below the full margin. It sells four times the shortfall, at the bar's price then. A reversal opens at full size even when a little short of margin, and is trimmed by a margin call."
+msgstr "Uma chamada de margem vem assim que o patrimônio cai abaixo da margem inteira. Ela vende quatro vezes o déficit, ao preço da barra naquele momento. Uma reversão abre no tamanho cheio mesmo com um pouco menos de margem, e uma chamada de margem a reduz."
+
+msgid "A margin call comes when equity falls below half the margin in use. It sells just enough to cover the full margin again, at the price where equity crossed that line. A reversal a little short of margin opens smaller."
+msgstr "Uma chamada de margem vem quando o patrimônio cai abaixo da metade da margem em uso. Ela vende só o necessário para cobrir a margem inteira de novo, ao preço em que o patrimônio cruzou essa linha. Uma reversão com um pouco menos de margem abre menor."
+
 #, message
 msgid "A market order has no price to move."
 msgstr "Uma ordem a mercado não tem preço para mover."
@@ -2787,6 +2793,9 @@ msgstr "Arquivos"
 msgid "Fill"
 msgstr "Preenchimento"
 
+msgid "Fill color"
+msgstr ""
+
 msgid "Fill in every field first."
 msgstr "Preencha todos os campos antes."
 
@@ -4065,6 +4074,9 @@ msgstr "Principal"
 msgid "Main chart"
 msgstr "Gráfico principal"
 
+msgid "Maintenance"
+msgstr "Manutenção"
+
 msgid "Majority Rule"
 msgstr "Regra da maioria"
 
@@ -4104,6 +4116,9 @@ msgstr "Margem"
 
 msgid "Margin calls"
 msgstr "Chamadas de margem"
+
+msgid "Margin calls|rule"
+msgstr ""
 
 msgid "Margin efficiency"
 msgstr "Eficiência da margem"
@@ -7124,6 +7139,9 @@ msgstr "Configurações da estratégia → Estilo pode desligar as ligações da
 
 msgid "Strategy settings: capital, order size, commission, slippage and margin"
 msgstr "Configurações da estratégia: capital, tamanho da ordem, comissão, slippage e margem"
+
+msgid "Strict"
+msgstr "Estrito"
 
 msgid "Style"
 msgstr "Estilo"

@@ -185,6 +185,12 @@ msgstr "En layout för varje arbetsyta"
 msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
 msgstr "En orderbok i realtid i tre flikar: Book, Delta och DOM. Slå på Trade för att klicka på ett pris och lägga en pappersorder."
 
+msgid "A margin call comes as soon as equity falls below the full margin. It sells four times the shortfall, at the bar's price then. A reversal opens at full size even when a little short of margin, and is trimmed by a margin call."
+msgstr "Ett marginalkrav kommer så snart kapitalet faller under hela marginalen. Det säljer fyra gånger underskottet, till stapelns pris just då. En vändning öppnas i full storlek även när lite marginal saknas, och ett marginalkrav skär sedan ner den."
+
+msgid "A margin call comes when equity falls below half the margin in use. It sells just enough to cover the full margin again, at the price where equity crossed that line. A reversal a little short of margin opens smaller."
+msgstr "Ett marginalkrav kommer när kapitalet faller under hälften av marginalen som används. Det säljer precis så mycket att hela marginalen täcks igen, till priset där kapitalet korsade den gränsen. En vändning som saknar lite marginal öppnas mindre."
+
 #, message
 msgid "A market order has no price to move."
 msgstr "En marknadsorder har inget pris att flytta."
@@ -2787,6 +2793,9 @@ msgstr "Filer"
 msgid "Fill"
 msgstr "Fyllning"
 
+msgid "Fill color"
+msgstr ""
+
 msgid "Fill in every field first."
 msgstr "Fyll i alla fält först."
 
@@ -4065,6 +4074,9 @@ msgstr "Huvud"
 msgid "Main chart"
 msgstr "Huvuddiagrammet"
 
+msgid "Maintenance"
+msgstr "Underhåll"
+
 msgid "Majority Rule"
 msgstr "Majoritetsregel"
 
@@ -4104,6 +4116,9 @@ msgstr "Marginal"
 
 msgid "Margin calls"
 msgstr "Marginalkrav"
+
+msgid "Margin calls|rule"
+msgstr ""
 
 msgid "Margin efficiency"
 msgstr "Marginaleffektivitet"
@@ -7124,6 +7139,9 @@ msgstr "Strategiinställningar → Stil kan stänga av affärslänkarna och linj
 
 msgid "Strategy settings: capital, order size, commission, slippage and margin"
 msgstr "Strategiinställningar: kapital, orderstorlek, courtage, glidning och marginal"
+
+msgid "Strict"
+msgstr "Strikt"
 
 msgid "Style"
 msgstr "Stil"

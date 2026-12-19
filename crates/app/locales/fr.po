@@ -185,6 +185,12 @@ msgstr "Une disposition par espace"
 msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
 msgstr "Un carnet d'ordres en direct en trois onglets : Book, Delta et DOM. Activez Trade pour cliquer sur un prix et passer un ordre fictif."
 
+msgid "A margin call comes as soon as equity falls below the full margin. It sells four times the shortfall, at the bar's price then. A reversal opens at full size even when a little short of margin, and is trimmed by a margin call."
+msgstr "Un appel de marge survient dès que les fonds propres passent sous la marge entière. Il vend quatre fois le manque, au prix de la barre à ce moment. Un retournement s'ouvre en taille entière même s'il manque un peu de marge, puis un appel de marge le réduit."
+
+msgid "A margin call comes when equity falls below half the margin in use. It sells just enough to cover the full margin again, at the price where equity crossed that line. A reversal a little short of margin opens smaller."
+msgstr "Un appel de marge survient quand les fonds propres passent sous la moitié de la marge utilisée. Il vend juste assez pour couvrir à nouveau la marge entière, au prix où les fonds propres ont franchi ce seuil. Un retournement auquel il manque un peu de marge s'ouvre plus petit."
+
 #, message
 msgid "A market order has no price to move."
 msgstr "Un ordre au marché n'a pas de prix à déplacer."
@@ -2787,6 +2793,9 @@ msgstr "Fichiers"
 msgid "Fill"
 msgstr "Remplissage"
 
+msgid "Fill color"
+msgstr ""
+
 msgid "Fill in every field first."
 msgstr "Remplissez d'abord tous les champs."
 
@@ -4065,6 +4074,9 @@ msgstr "Principal"
 msgid "Main chart"
 msgstr "Graphique principal"
 
+msgid "Maintenance"
+msgstr "Maintenance"
+
 msgid "Majority Rule"
 msgstr "Règle de la majorité"
 
@@ -4104,6 +4116,9 @@ msgstr "Marge"
 
 msgid "Margin calls"
 msgstr "Appels de marge"
+
+msgid "Margin calls|rule"
+msgstr ""
 
 msgid "Margin efficiency"
 msgstr "Efficacité de la marge"
@@ -7124,6 +7139,9 @@ msgstr "Paramètres de la stratégie → Style peut masquer les liens des transa
 
 msgid "Strategy settings: capital, order size, commission, slippage and margin"
 msgstr "Paramètres de la stratégie : capital, taille d'ordre, commission, glissement et marge"
+
+msgid "Strict"
+msgstr "Strict"
 
 msgid "Style"
 msgstr "Style"

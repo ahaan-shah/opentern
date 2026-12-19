@@ -185,6 +185,12 @@ msgstr "हर वर्कस्पेस का अपना लेआउट"
 msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
 msgstr "तीन टैब में लाइव ऑर्डर बुक: Book, Delta और DOM। किसी कीमत पर क्लिक करके पेपर ऑर्डर लगाने के लिए Trade चालू करें।"
 
+msgid "A margin call comes as soon as equity falls below the full margin. It sells four times the shortfall, at the bar's price then. A reversal opens at full size even when a little short of margin, and is trimmed by a margin call."
+msgstr "इक्विटी के पूरे मार्जिन से नीचे गिरते ही मार्जिन कॉल आती है। यह कमी का चार गुना बेचती है, उस समय बार की कीमत पर। थोड़ा मार्जिन कम होने पर भी रिवर्सल पूरे साइज़ में खुलता है, फिर मार्जिन कॉल उसे घटा देती है।"
+
+msgid "A margin call comes when equity falls below half the margin in use. It sells just enough to cover the full margin again, at the price where equity crossed that line. A reversal a little short of margin opens smaller."
+msgstr "मार्जिन कॉल तब आती है जब इक्विटी इस्तेमाल हो रहे मार्जिन के आधे से नीचे गिरती है। यह उतना ही बेचती है जितना पूरा मार्जिन फिर से कवर करने के लिए ज़रूरी है, उसी कीमत पर जहाँ इक्विटी ने वह रेखा पार की। थोड़े कम मार्जिन वाला रिवर्सल छोटा खुलता है।"
+
 #, message
 msgid "A market order has no price to move."
 msgstr "मार्केट ऑर्डर में बदलने के लिए कोई भाव नहीं होता।"
@@ -2787,6 +2793,9 @@ msgstr "फ़ाइलें"
 msgid "Fill"
 msgstr "भराव"
 
+msgid "Fill color"
+msgstr ""
+
 msgid "Fill in every field first."
 msgstr "पहले सभी फ़ील्ड भरें।"
 
@@ -4065,6 +4074,9 @@ msgstr "मुख्य"
 msgid "Main chart"
 msgstr "मुख्य चार्ट"
 
+msgid "Maintenance"
+msgstr "मेंटेनेंस"
+
 msgid "Majority Rule"
 msgstr "बहुमत नियम"
 
@@ -4104,6 +4116,9 @@ msgstr "मार्जिन"
 
 msgid "Margin calls"
 msgstr "मार्जिन कॉल"
+
+msgid "Margin calls|rule"
+msgstr ""
 
 msgid "Margin efficiency"
 msgstr "मार्जिन दक्षता"
@@ -7124,6 +7139,9 @@ msgstr "स्ट्रैटेजी सेटिंग्स → शैली
 
 msgid "Strategy settings: capital, order size, commission, slippage and margin"
 msgstr "स्ट्रैटेजी सेटिंग्स: पूँजी, ऑर्डर आकार, कमीशन, स्लिपेज और मार्जिन"
+
+msgid "Strict"
+msgstr "सख़्त"
 
 msgid "Style"
 msgstr "शैली"

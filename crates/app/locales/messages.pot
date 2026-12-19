@@ -185,6 +185,12 @@ msgstr ""
 msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
 msgstr ""
 
+msgid "A margin call comes as soon as equity falls below the full margin. It sells four times the shortfall, at the bar's price then. A reversal opens at full size even when a little short of margin, and is trimmed by a margin call."
+msgstr ""
+
+msgid "A margin call comes when equity falls below half the margin in use. It sells just enough to cover the full margin again, at the price where equity crossed that line. A reversal a little short of margin opens smaller."
+msgstr ""
+
 #, message
 msgid "A market order has no price to move."
 msgstr ""
@@ -2787,6 +2793,9 @@ msgstr ""
 msgid "Fill"
 msgstr ""
 
+msgid "Fill color"
+msgstr ""
+
 msgid "Fill in every field first."
 msgstr ""
 
@@ -4065,6 +4074,9 @@ msgstr ""
 msgid "Main chart"
 msgstr ""
 
+msgid "Maintenance"
+msgstr ""
+
 msgid "Majority Rule"
 msgstr ""
 
@@ -4103,6 +4115,9 @@ msgid "Margin"
 msgstr ""
 
 msgid "Margin calls"
+msgstr ""
+
+msgid "Margin calls|rule"
 msgstr ""
 
 msgid "Margin efficiency"
@@ -7123,6 +7138,9 @@ msgid "Strategy settings → Style can turn off the trade links and the position
 msgstr ""
 
 msgid "Strategy settings: capital, order size, commission, slippage and margin"
+msgstr ""
+
+msgid "Strict"
 msgstr ""
 
 msgid "Style"

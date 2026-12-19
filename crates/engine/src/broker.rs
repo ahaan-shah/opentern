@@ -82,10 +82,27 @@ pub struct Props {
     /// bars inside them ([`magnifier_tf`]) where there are some.
     #[serde(default)]
     pub magnifier: bool,
+    /// How margin calls work (Opentern's own setting; not in Pine).
+    #[serde(default)]
+    pub margin_calls: MarginCalls,
 }
 
 fn yes() -> bool {
     true
+}
+
+/// How margin calls work.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MarginCalls {
+    /// Below the maintenance margin (half the margin in use), sell enough to
+    /// cover the full margin, where equity crossed that line; a reversal a
+    /// little short of margin opens smaller.
+    #[default]
+    Maintenance,
+    /// As TradingView: below the full margin, sell four times the shortfall
+    /// at that price; a reversal opens at full size even a little short of
+    /// margin, and only the margin counts for whether an entry is affordable.
+    Strict,
 }
 
 /// The lower timeframe the bar magnifier looks inside a chart bar with:
@@ -147,6 +164,7 @@ impl Default for Props {
             limit_ticks: 0,
             standard_ohlc: false,
             magnifier: false,
+            margin_calls: MarginCalls::Maintenance,
         }
     }
 }
@@ -208,6 +226,11 @@ impl Props {
                 .and_then(|x| x.as_bool())
                 .unwrap_or(false),
             magnifier: v.get("use_bar_magnifier").and_then(|x| x.as_bool()).unwrap_or(false),
+            margin_calls: if s("margin_calls") == "strict" {
+                MarginCalls::Strict
+            } else {
+                MarginCalls::Maintenance
+            },
         }
     }
 
@@ -239,6 +262,10 @@ impl Props {
             "backtest_fill_limits_assumption": self.limit_ticks,
             "fill_orders_on_standard_ohlc": self.standard_ohlc,
             "use_bar_magnifier": self.magnifier,
+            "margin_calls": match self.margin_calls {
+                MarginCalls::Maintenance => "maintenance",
+                MarginCalls::Strict => "strict",
+            },
         })
     }
 
@@ -820,7 +847,10 @@ impl Broker {
         if r == 0.0 {
             return true;
         }
-        let (unit, fixed) = self.commission_parts(price);
+        let (unit, fixed) = match self.props.margin_calls {
+            MarginCalls::Maintenance => self.commission_parts(price),
+            MarginCalls::Strict => (0.0, 0.0),
+        };
         let need = qty * (price * r + unit) + fixed;
         let have = self.available_funds(price);
         need <= have + 1e-9 * have.abs().max(1.0)
@@ -845,6 +875,10 @@ impl Broker {
     fn margin_call(&mut self, from: f64, to: f64) {
         let pos = self.position_size();
         if pos == 0.0 || !to.is_finite() || to <= 0.0 || self.margin_ratio(pos > 0.0) == 0.0 {
+            return;
+        }
+        if self.props.margin_calls == MarginCalls::Strict {
+            self.strict_margin_call(to);
             return;
         }
         let end = self.over_maintenance(to);
@@ -875,6 +909,29 @@ impl Broker {
             size = (size / m - 1e-9).ceil() * m;
         }
         let size = size.min(pos.abs());
+        if size <= 0.0 {
+            return;
+        }
+        let closed = self.close("", size, price, "Margin call", "Margin call");
+        if closed > 0.0 {
+            self.margin_calls.push(closed);
+        }
+    }
+
+    /// TradingView's margin call: when available funds go negative at
+    /// `price`, it liquidates four times the quantity that covers the
+    /// shortfall (so the next bars don't call again), at that price.
+    fn strict_margin_call(&mut self, price: f64) {
+        let pos = self.position_size();
+        let r = self.margin_ratio(pos > 0.0);
+        let avail = self.available_funds(price);
+        if avail >= 0.0 {
+            return;
+        }
+        let m = self.props.min_qty;
+        let cover = (avail / r / price).abs();
+        let cover = if m > 0.0 { (cover / m).trunc() * m } else { cover };
+        let size = (cover * 4.0).min(pos.abs());
         if size <= 0.0 {
             return;
         }
@@ -953,10 +1010,13 @@ impl Broker {
         // short).
         let qty = if self.affordable(o.long, qty, price) {
             qty
-        } else if reversal_close.is_some() {
-            self.affordable_qty(o.long, price).min(qty)
-        } else {
+        } else if reversal_close.is_none() {
             return 0.0;
+        } else if self.props.margin_calls == MarginCalls::Strict {
+            // TradingView opens it at full size; a margin call then trims it.
+            qty
+        } else {
+            self.affordable_qty(o.long, price).min(qty)
         };
         if qty <= 0.0 {
             return 0.0;
@@ -1846,11 +1906,12 @@ mod tests {
             limit_ticks: 2,
             standard_ohlc: true,
             magnifier: true,
+            margin_calls: MarginCalls::Strict,
         };
         assert_eq!(Props::from_json(&p.to_json(), 0.5, 0.0), p);
         let base = Props::default();
         let d = p.diff_json(&base);
-        assert_eq!(d.as_object().map(|o| o.len()), Some(16));
+        assert_eq!(d.as_object().map(|o| o.len()), Some(17));
         let mut q = base.clone();
         q.slippage = 2;
         assert_eq!(q.diff_json(&base), serde_json::json!({"slippage": 2}));
@@ -2294,6 +2355,66 @@ mod tests {
         assert!(equity >= left * p * 0.25 - 1e-6);
         assert!(equity < (left + 1.0) * p * 0.25);
         assert_eq!(b.margin_calls, vec![q - left]);
+    }
+
+    #[test]
+    fn strict_margin_calls_are_tradingviews() {
+        // The Pine manual's example: at 3.9 available funds are −27,069.19
+        // → cover 27,763 shares, × 4 = 111,052 sold at 3.9.
+        let props = Props {
+            qty_type: QtyType::PercentOfEquity,
+            qty_value: 300.0,
+            margin_long: 25.0,
+            min_qty: 1.0,
+            mintick: 0.001,
+            margin_calls: MarginCalls::Strict,
+            ..Props::default()
+        };
+        let bars = [
+            bar(0, 4.3, 4.4, 4.3, 4.396),
+            bar(1, 4.43, 4.5, 4.40, 4.45),
+            bar(2, 4.2, 4.25, 3.9, 4.0),
+        ];
+        let b = run(&bars, props, |i, b| {
+            if i == 0 {
+                b.submit(Order::market("Long", OrderKind::Entry, true));
+            }
+        });
+        assert_eq!(b.margin_calls, vec![111_052.0]);
+        let t = &b.trades[0];
+        assert_eq!((t.qty, t.exit_price, t.exit_bar), (111_052.0, 3.9, 2));
+        // A full-size reversal with commission opens at full size, then a
+        // margin call trims it (checked on BTCUSDT 1D: every trade to the
+        // cent).
+        let flat = [
+            bar(0, 10.0, 10.0, 10.0, 10.0),
+            bar(1, 10.0, 10.0, 10.0, 10.0),
+            bar(2, 10.0, 10.0, 10.0, 10.0),
+            bar(3, 10.0, 10.0, 10.0, 10.0),
+        ];
+        let props = Props {
+            initial_capital: 1000.0,
+            qty_type: QtyType::PercentOfEquity,
+            qty_value: 100.0,
+            commission: Commission::Percent,
+            commission_value: 0.1,
+            min_qty: 0.00001,
+            margin_calls: MarginCalls::Strict,
+            ..Props::default()
+        };
+        let mut sized = 0.0;
+        let b = run(&flat, props, |i, b| {
+            if i == 0 {
+                b.submit(Order::market("L", OrderKind::Entry, true));
+            }
+            if i == 1 {
+                sized = b.default_qty(10.0);
+                b.submit(Order::market("S", OrderKind::Entry, false));
+            }
+        });
+        assert!(!b.margin_calls.is_empty());
+        let shorts: f64 = b.trades.iter().filter(|t| !t.long).map(|t| t.qty).sum();
+        assert!((shorts - b.position_size() - sized).abs() < 1e-9, "opened at full size");
     }
 
     #[test]

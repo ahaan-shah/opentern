@@ -185,6 +185,12 @@ msgstr "每个工作区一个布局"
 msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
 msgstr "三个标签页中的实时订单簿：Book、Delta 和 DOM。打开 Trade 后，点击价格即可下模拟单。"
 
+msgid "A margin call comes as soon as equity falls below the full margin. It sells four times the shortfall, at the bar's price then. A reversal opens at full size even when a little short of margin, and is trimmed by a margin call."
+msgstr "权益一跌破全部保证金就触发追加保证金。按当时K线的价格卖出缺口的四倍。即使保证金略有不足，反手也以全部仓位开仓，再由追加保证金削减。"
+
+msgid "A margin call comes when equity falls below half the margin in use. It sells just enough to cover the full margin again, at the price where equity crossed that line. A reversal a little short of margin opens smaller."
+msgstr "当权益跌破已用保证金的一半时触发追加保证金。只卖出足以重新满足全部保证金的数量，成交价为权益跌破该线时的价格。保证金略有不足的反手会以较小仓位开仓。"
+
 #, message
 msgid "A market order has no price to move."
 msgstr "市价单没有可移动的价格。"
@@ -2787,6 +2793,9 @@ msgstr "文件"
 msgid "Fill"
 msgstr "填充"
 
+msgid "Fill color"
+msgstr ""
+
 msgid "Fill in every field first."
 msgstr "请先填写所有字段。"
 
@@ -4065,6 +4074,9 @@ msgstr "主要"
 msgid "Main chart"
 msgstr "主图"
 
+msgid "Maintenance"
+msgstr "维持保证金"
+
 msgid "Majority Rule"
 msgstr "多数规则"
 
@@ -4104,6 +4116,9 @@ msgstr "保证金"
 
 msgid "Margin calls"
 msgstr "追加保证金次数"
+
+msgid "Margin calls|rule"
+msgstr "追加保证金"
 
 msgid "Margin efficiency"
 msgstr "保证金效率"
@@ -7124,6 +7139,9 @@ msgstr "策略设置 → 样式 可以关闭交易连线和持仓均价线。"
 
 msgid "Strategy settings: capital, order size, commission, slippage and margin"
 msgstr "策略设置：资金、订单规模、手续费、滑点和保证金"
+
+msgid "Strict"
+msgstr "即时"
 
 msgid "Style"
 msgstr "样式"

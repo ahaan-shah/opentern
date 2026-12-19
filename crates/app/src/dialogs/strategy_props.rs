@@ -12,7 +12,7 @@ use crate::chart::TradeMarkStyle;
 use crate::i18n::{tr, trf};
 use crate::theme::Theme;
 use egui::Ui;
-use opentern_engine::{Commission, Props, QtyType};
+use opentern_engine::{Commission, MarginCalls, Props, QtyType};
 
 pub struct StrategyProps {
     file: String,
@@ -234,6 +234,29 @@ impl StrategyProps {
         });
         form_row(ui, t, tr("Margin for short positions"), |ui| {
             number(ui, &mut p.margin_short, 1.0, 0.0, 100.0, " %");
+        });
+        let maintenance_tip = tr(
+            "A margin call comes when equity falls below half the margin in use. It sells just enough to cover the full margin again, at the price where equity crossed that line. A reversal a little short of margin opens smaller.",
+        );
+        let strict_tip = tr(
+            "A margin call comes as soon as equity falls below the full margin. It sells four times the shortfall, at the bar's price then. A reversal opens at full size even when a little short of margin, and is trimmed by a margin call.",
+        );
+        form_row(ui, t, crate::i18n::trc("rule", "Margin calls"), |ui| {
+            let (name, tip) = match p.margin_calls {
+                MarginCalls::Maintenance => (tr("Maintenance"), maintenance_tip),
+                MarginCalls::Strict => (tr("Strict"), strict_tip),
+            };
+            crate::widgets::combo("props-margin-calls")
+                .selected_text(name)
+                .width(110.0)
+                .show_ui(ui, |ui| {
+                    crate::widgets::option_value(ui, &mut p.margin_calls, MarginCalls::Maintenance, tr("Maintenance"))
+                        .on_hover_text(maintenance_tip);
+                    crate::widgets::option_value(ui, &mut p.margin_calls, MarginCalls::Strict, tr("Strict"))
+                        .on_hover_text(strict_tip);
+                })
+                .response
+                .on_hover_text(tip);
         });
         section(ui, t, tr("Fills"));
         form_row(ui, t, tr("Fill orders on bar close"), |ui| {

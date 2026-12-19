@@ -2553,6 +2553,8 @@ mod tests {
             "Position average price",
             "Bar magnifier",
             "Fill on real prices",
+            "Margin calls",
+            "Maintenance",
         ] {
             assert!(texts.iter().any(|t| t == name), "missing {name}: {texts:?}");
         }

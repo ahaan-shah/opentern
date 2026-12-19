@@ -185,6 +185,12 @@ msgstr "Свой макет у каждой рабочей области"
 msgid "A live order book in three tabs: Book, Delta and DOM. Turn on Trade to click a price and place a paper order."
 msgstr "Живой стакан на трёх вкладках: Book, Delta и DOM. Включите Trade, чтобы нажать на цену и выставить бумажный ордер."
 
+msgid "A margin call comes as soon as equity falls below the full margin. It sells four times the shortfall, at the bar's price then. A reversal opens at full size even when a little short of margin, and is trimmed by a margin call."
+msgstr "Маржин-колл наступает, как только капитал падает ниже всей маржи. Продаётся вчетверо больше недостачи, по цене бара в этот момент. Разворот открывается полным объёмом, даже если чуть не хватает маржи, а маржин-колл его урезает."
+
+msgid "A margin call comes when equity falls below half the margin in use. It sells just enough to cover the full margin again, at the price where equity crossed that line. A reversal a little short of margin opens smaller."
+msgstr "Маржин-колл наступает, когда капитал падает ниже половины используемой маржи. Продаётся ровно столько, чтобы снова покрыть всю маржу, по цене, где капитал пересёк эту границу. Разворот, которому чуть не хватает маржи, открывается меньшим объёмом."
+
 #, message
 msgid "A market order has no price to move."
 msgstr "У рыночной заявки нет цены, которую можно сдвинуть."
@@ -2787,6 +2793,9 @@ msgstr "Файлы"
 msgid "Fill"
 msgstr "Заливка"
 
+msgid "Fill color"
+msgstr ""
+
 msgid "Fill in every field first."
 msgstr "Сначала заполните все поля."
 
@@ -4065,6 +4074,9 @@ msgstr "Основной"
 msgid "Main chart"
 msgstr "Основной график"
 
+msgid "Maintenance"
+msgstr "Поддерживающая"
+
 msgid "Majority Rule"
 msgstr "Правило большинства"
 
@@ -4104,6 +4116,9 @@ msgstr "Маржа"
 
 msgid "Margin calls"
 msgstr "Маржин-коллы"
+
+msgid "Margin calls|rule"
+msgstr ""
 
 msgid "Margin efficiency"
 msgstr "Эффективность маржи"
@@ -7124,6 +7139,9 @@ msgstr "Настройки стратегии → Стиль позволяют 
 
 msgid "Strategy settings: capital, order size, commission, slippage and margin"
 msgstr "Настройки стратегии: капитал, размер заявки, комиссия, проскальзывание и маржа"
+
+msgid "Strict"
+msgstr "Строгая"
 
 msgid "Style"
 msgstr "Стиль"

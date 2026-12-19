@@ -46,13 +46,20 @@ currency; percentages of initial capital unless stated.
 - Margin (`margin_long`/`margin_short`; default 100 in v6, 0 in v5 — v6 migration
   guide): an entry whose margin and commission (qty × price × margin% + its
   commission) exceed the available funds (equity − margin of the open position)
-  isn't opened. The new side of a reversal opens at what the account can pay for
-  instead (the old side's exit commission can leave a full-size reversal a hair
-  short). **Margin calls** are checked along the intrabar path, after the orders
-  price passed on the way: once equity is below the maintenance margin (half the
-  margin in use, as in paper trading), enough is sold to cover the full margin
-  again, at the price where equity crossed that line (equity and margin both move
-  with the price, so it's found exactly; at the open on a gap).
+  isn't opened. **Margin calls** are checked along the intrabar path, after the
+  orders price passed on the way. Strategy settings → Margin calls picks how
+  (`Props::margin_calls`, saved with the strategy's overrides; not a Pine argument):
+  - **Maintenance** (default): once equity is below the maintenance margin (half
+    the margin in use, as in paper trading), enough is sold to cover the full
+    margin again, at the price where equity crossed that line (equity and margin
+    both move with the price, so it's found exactly; at the open on a gap). The
+    new side of a reversal opens at what the account can pay for (the old side's
+    exit commission can leave a full-size reversal a hair short), and an entry's
+    own commission counts toward what it needs.
+  - **Strict** (TradingView's): when funds go negative,
+    `TRUNCATE(funds / margin% / price)` × 4 is liquidated at that price; a
+    reversal opens at full size and is trimmed; only the margin counts. The
+    manual's example (111,052 shares at 3.9) is a test.
 
 Orders sized by % of equity, and the margin check, use equity net of the open
 trades' entry commission (TradingView's way: that commission is already paid).
@@ -65,10 +72,9 @@ so the same strategy reads differently here:
 
 | | TradingView | Opentern |
 |---|---|---|
-| A reversal a hair short of margin | opens full size, then margin-calls the shortfall at once (an extra trade and commission each time) | opens at what the account can pay for |
-| Margin calls | as soon as equity is below the full margin, selling 4× the shortfall at a bar's high/low; at 100% margin every commission calls (144 on that strategy) | below the maintenance margin (half), selling enough to cover the full margin, where equity crossed the line (1 on that strategy) |
-| Net profit, commission | count the open trade's entry commission but not its profit | closed trades only |
-| Buy & hold | from the first trade's entry, no costs | from the first bar's open, with the strategy's commission and slippage |
+| A reversal a hair short of margin | opens full size, then margin-calls the shortfall at once (an extra trade and commission each time) | Maintenance: opens at what the account can pay for (Strict: as TradingView) |
+| Margin calls | as soon as equity is below the full margin, selling 4× the shortfall at a bar's high/low; at 100% margin every commission calls (144 on that strategy) | Maintenance: below half the margin, selling enough to cover the full margin, where equity crossed the line (1 on that strategy); Strict: as TradingView (144) |
+| Net profit, commission | count the open trade's entry commission but not its profit | closed trades only (on that strategy with Strict: 55,052.24 to TradingView's 54,990.62, the open trade's 61.62 entry commission) |
 
 ## Performance
 | Metric | Formula |
@@ -79,7 +85,7 @@ so the same strategy reads differently here:
 | Commission paid | Σ entry and exit commission of closed trades |
 | Expected payoff (avg trade) | net profit / closed trades |
 | Open P&L | open position marked at the last close |
-| Buy & hold P&L | as many units as the capital buys at the first bar's open (after commission and slippage, rounded down to the minimum quantity), sold at the last close, less both commissions |
+| Buy & hold P&L | initial capital × (last close / first trade's entry price − 1), no costs, as TradingView (the first bar's open with no trades) |
 | Strategy outperformance | net profit − buy & hold P&L |
 | Sharpe | (mean monthly return − 2%/12) / σ(monthly returns), population σ — verify |
 | Sortino | (mean monthly return − 2%/12) / downside deviation vs the risk-free rate — verify |
