@@ -58,7 +58,11 @@ refers to a section of `docs/design.md`.
 - Markets: crypto, US stocks, Indian stocks (NSE/BSE), forex/futures. Crypto goes first.
 - Scope: analysis, scripting, backtests, alerts and **paper** trading. Live order routing
   comes later.
-- **Strategy metrics and chart overlays must match TradingView** (names, formulas, look).
+- **Strategy metrics and chart overlays must match TradingView** (names, formulas, look),
+  **except where ours is sounder** (the maintainer, 19 Dec 2026: "the best of
+  everything is opentern"). Take TradingView's rule where it's better, keep ours where
+  ours is, and fix both where both are bad; list each difference in
+  `docs/metrics.md` → Where we differ.
 - Pine: "whatever's best, not PineTS if there's a better route". Chosen: a **native Rust
   Pine engine** (§6).
 - License: MIT. It's for personal investing and trading analysis first, so it must be

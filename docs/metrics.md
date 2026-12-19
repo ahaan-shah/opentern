@@ -44,27 +44,42 @@ currency; percentages of initial capital unless stated.
   the Pine manual's margin example: 300% of 1,000,000 at a 4.396 close = 682,438 shares,
   filled at 4.43 (a test reproduces it).
 - Margin (`margin_long`/`margin_short`; default 100 in v6, 0 in v5 — v6 migration
-  guide): an entry whose margin (qty × price × margin%) exceeds the available funds
-  (equity − margin of the open position) isn't opened. **Margin calls** are checked at
-  each point of the intrabar path, after the orders price passed on the way: when funds
-  go negative, `TRUNCATE(funds / margin% / price)` × 4 is liquidated at that price
-  ("Margin call"). The manual's example (111,052 shares at 3.9) is a test.
+  guide): an entry whose margin and commission (qty × price × margin% + its
+  commission) exceed the available funds (equity − margin of the open position)
+  isn't opened. The new side of a reversal opens at what the account can pay for
+  instead (the old side's exit commission can leave a full-size reversal a hair
+  short). **Margin calls** are checked along the intrabar path, after the orders
+  price passed on the way: once equity is below the maintenance margin (half the
+  margin in use, as in paper trading), enough is sold to cover the full margin
+  again, at the price where equity crossed that line (equity and margin both move
+  with the price, so it's found exactly; at the open on a gap).
 
 Orders sized by % of equity, and the margin check, use equity net of the open
-trades' entry commission. The new side of a reversal opens even when the exit
-commission leaves it short of margin; the margin call then trims it (TradingView
-does both).
+trades' entry commission (TradingView's way: that commission is already paid).
+
+### Where we differ from TradingView (on purpose)
+Checked against TradingView's report on 19 Dec 2026 (BINANCE:BTCUSDT 1D, an SMA
+20/50 cross, long and short at 100% of equity, 0.1% commission). With TradingView's
+rules every trade matched to the cent; these are the rules where ours are sounder,
+so the same strategy reads differently here:
+
+| | TradingView | Opentern |
+|---|---|---|
+| A reversal a hair short of margin | opens full size, then margin-calls the shortfall at once (an extra trade and commission each time) | opens at what the account can pay for |
+| Margin calls | as soon as equity is below the full margin, selling 4× the shortfall at a bar's high/low; at 100% margin every commission calls (144 on that strategy) | below the maintenance margin (half), selling enough to cover the full margin, where equity crossed the line (1 on that strategy) |
+| Net profit, commission | count the open trade's entry commission but not its profit | closed trades only |
+| Buy & hold | from the first trade's entry, no costs | from the first bar's open, with the strategy's commission and slippage |
 
 ## Performance
 | Metric | Formula |
 |---|---|
-| Net profit | Σ trade P&L after commission, minus the open trades' entry commission (already paid) |
-| Gross profit / loss | Σ positive / |Σ negative| trade P&L; the open trades' entry commission counts as a loss |
+| Net profit | Σ closed trade P&L after commission |
+| Gross profit / loss | Σ positive / |Σ negative| trade P&L |
 | Profit factor | gross profit / gross loss |
-| Commission paid | Σ entry and exit commission of closed trades, plus the open trades' entry commission |
+| Commission paid | Σ entry and exit commission of closed trades |
 | Expected payoff (avg trade) | net profit / closed trades |
 | Open P&L | open position marked at the last close |
-| Buy & hold P&L | initial capital × (last close / first trade's entry price − 1); the first bar's open with no trades |
+| Buy & hold P&L | as many units as the capital buys at the first bar's open (after commission and slippage, rounded down to the minimum quantity), sold at the last close, less both commissions |
 | Strategy outperformance | net profit − buy & hold P&L |
 | Sharpe | (mean monthly return − 2%/12) / σ(monthly returns), population σ — verify |
 | Sortino | (mean monthly return − 2%/12) / downside deviation vs the risk-free rate — verify |
@@ -86,11 +101,9 @@ trades, winners, losers (exit bar − entry bar); max contracts held.
 | Margin efficiency | net profit / max margin used — verify |
 | Margin calls | count of margin-call liquidations |
 
-Checked against TradingView's report on 19 Dec 2026 (BINANCE:BTCUSDT 1D, an SMA
-20/50 cross, long and short at 100% of equity, 0.1% commission): all 218 trades,
-144 margin calls, net profit, profit factor, commission share, CAGR, buy & hold and
-max drawdown matched. Sharpe, Sortino, account size and margin efficiency are paid
-features there, so they're still to verify.
+CAGR and drawdowns matched TradingView's on the 19 Dec 2026 check (with its margin
+rules). Sharpe, Sortino, account size and margin efficiency are paid features there,
+so they're still to verify.
 
 ## Run-ups and drawdowns
 - **Max drawdown (the headline figure, "intrabar")**: from the peak of *closed-trade*

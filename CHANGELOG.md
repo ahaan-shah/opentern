@@ -3,8 +3,9 @@
 ## Unreleased
 
 ### Fixed
-- **Strategies that reverse at full size match TradingView:** the new side of a reversal opens even when the exit commission leaves it a little short of margin (a margin call then trims it), and orders are sized on equity after the open trade's commission. Checked against TradingView's report trade by trade.
-- **Strategy Report:** net profit, profit factor and commission count the open trade's entry commission; buy & hold runs from the first trade's entry; CAGR uses closed trades only, all as TradingView's report has them.
+- **Strategies that reverse at full size actually reverse:** the short side of a long-and-short strategy at 100% of equity never opened (the exit commission left it a hair short of margin). It now opens at what the account can pay for, and orders are sized on equity after the open trade's commission.
+- **Margin calls work like a broker's:** they come once equity falls below the maintenance margin (half the margin in use, as in paper trading), sell just enough to cover the full margin, and fill where equity crossed that line rather than at the bar's high or low.
+- **Strategy Report:** buy & hold now pays the strategy's commission and slippage too; CAGR counts closed trades only.
 - **Auto Fib Retracement** finds its pivots with TradingView's ATR-based deviation, and **Auto Fib Extension** uses TradingView's own pivot search, so both pick the same legs as TradingView. Both have all 22 of TradingView's levels (the extra ones off by default), and their labels read like TradingView's.
 - **Indicator colours as on TradingView:** Median (red median, lime and fuchsia bands, blue EMA, filled between the median and its EMA), Bull Bear Power (green above zero, red below, with a zero line), ADX (red), the Linear Regression Channel's lines and the RSI-based MA's yellow.
 

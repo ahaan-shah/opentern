@@ -712,7 +712,7 @@ impl Broker {
         self.pending.retain(|p| p.kind == OrderKind::Close);
     }
 
-    fn commission(&self, qty: f64, price: f64) -> f64 {
+    pub(crate) fn commission(&self, qty: f64, price: f64) -> f64 {
         let v = self.props.commission_value;
         match self.props.commission {
             Commission::Percent => qty * price * v / 100.0,
@@ -775,49 +775,106 @@ impl Broker {
         m.max(0.0) / 100.0
     }
 
-    /// Equity minus the margin the open position ties up, at `price`.
-    fn available_funds(&self, price: f64) -> f64 {
-        let used: f64 = self
-            .lots
+    /// The margin the open position ties up at `price`.
+    fn margin_used(&self, price: f64) -> f64 {
+        self.lots
             .iter()
             .map(|l| l.qty * price * self.margin_ratio(l.long))
-            .sum();
-        self.equity_net(price) - used
+            .sum()
     }
 
-    /// Whether the account can pay the margin for `qty` more at `price`
-    /// (always, with no margin set: Pine v5's default).
+    /// Equity minus the margin the open position ties up, at `price`.
+    fn available_funds(&self, price: f64) -> f64 {
+        self.equity_net(price) - self.margin_used(price)
+    }
+
+    /// An order's commission per contract and per order at `price`.
+    fn commission_parts(&self, price: f64) -> (f64, f64) {
+        let v = self.props.commission_value;
+        match self.props.commission {
+            Commission::Percent => (price * v / 100.0, 0.0),
+            Commission::CashPerContract => (v, 0.0),
+            Commission::CashPerOrder => (0.0, v),
+        }
+    }
+
+    /// The most the account can pay the margin and commission for at
+    /// `price`, rounded down to the minimum quantity (unlimited with no
+    /// margin set: Pine v5's default).
+    fn affordable_qty(&self, long: bool, price: f64) -> f64 {
+        let r = self.margin_ratio(long);
+        if r == 0.0 {
+            return f64::INFINITY;
+        }
+        let (unit, fixed) = self.commission_parts(price);
+        let have = self.available_funds(price) - fixed;
+        let q = (have / (price * r + unit)).max(0.0);
+        let m = self.props.min_qty;
+        if m > 0.0 { (q / m + 1e-9).floor() * m } else { q }
+    }
+
+    /// Whether the account can pay the margin and commission for `qty`
+    /// more at `price`.
     fn affordable(&self, long: bool, qty: f64, price: f64) -> bool {
         let r = self.margin_ratio(long);
         if r == 0.0 {
             return true;
         }
-        let need = qty * price * r;
+        let (unit, fixed) = self.commission_parts(price);
+        let need = qty * (price * r + unit) + fixed;
         let have = self.available_funds(price);
         need <= have + 1e-9 * have.abs().max(1.0)
     }
 
-    /// TradingView's margin call: when available funds go negative at
-    /// `price`, it liquidates four times the quantity that covers the
-    /// shortfall (so the next bars don't call again), at that price.
-    fn margin_call(&mut self, price: f64) {
+    /// Equity at `price` above the maintenance margin (`MAINTENANCE` of the
+    /// margin in use, as the paper broker has it); below zero calls.
+    fn over_maintenance(&self, price: f64) -> f64 {
+        self.equity_net(price) - self.margin_used(price) * crate::paper::MAINTENANCE
+    }
+
+    /// A margin call: once equity falls below the maintenance margin, enough
+    /// of the position is sold to bring it back to the full margin. It sells
+    /// where equity crossed that line on the way from `from` to `to` (both
+    /// move with the price, so the line is found exactly), or at `to` when
+    /// it was already below at `from` (a gap).
+    ///
+    /// TradingView calls as soon as equity is below the full margin and
+    /// sells four times the shortfall; at 100% margin that turned every
+    /// commission into a call. Brokers ask for less to hold a position than
+    /// to open it.
+    fn margin_call(&mut self, from: f64, to: f64) {
         let pos = self.position_size();
-        if pos == 0.0 || !price.is_finite() || price <= 0.0 {
+        if pos == 0.0 || !to.is_finite() || to <= 0.0 || self.margin_ratio(pos > 0.0) == 0.0 {
             return;
         }
+        let end = self.over_maintenance(to);
+        if end >= 0.0 {
+            return;
+        }
+        let start = if from.is_finite() && from > 0.0 && from != to {
+            self.over_maintenance(from)
+        } else {
+            end
+        };
+        let price = if start > 0.0 {
+            from + (to - from) * start / (start - end)
+        } else {
+            to
+        };
+        let short = self.margin_used(price) - self.equity_net(price);
         let r = self.margin_ratio(pos > 0.0);
-        if r == 0.0 {
-            return;
-        }
-        let avail = self.available_funds(price);
-        if avail >= 0.0 {
-            return;
-        }
-        let loss = avail / r;
+        let (unit, fixed) = self.commission_parts(price);
+        let per = price * r - unit;
+        let mut size = if per > 0.0 {
+            (short + fixed) / per
+        } else {
+            f64::INFINITY
+        };
         let m = self.props.min_qty;
-        let cover = (loss / price).abs();
-        let cover = if m > 0.0 { (cover / m).trunc() * m } else { cover };
-        let size = (cover * 4.0).min(pos.abs());
+        if m > 0.0 && size.is_finite() {
+            size = (size / m - 1e-9).ceil() * m;
+        }
+        let size = size.min(pos.abs());
         if size <= 0.0 {
             return;
         }
@@ -880,7 +937,7 @@ impl Broker {
         }
     }
 
-    fn slip(&self, price: f64, buy: bool) -> f64 {
+    pub(crate) fn slip(&self, price: f64, buy: bool) -> f64 {
         let s = self.props.slippage as f64 * self.props.mintick;
         if buy { price + s } else { price - s }
     }
@@ -890,8 +947,18 @@ impl Broker {
         if qty <= 0.0 || !qty.is_finite() {
             return 0.0;
         }
-        // An entry the account can't pay the margin for isn't opened.
-        if reversal_close.is_none() && !self.affordable(o.long, qty, price) {
+        // An entry the account can't pay the margin for isn't opened; the
+        // new side of a reversal opens at what it can pay for (the old
+        // side's exit commission can leave a full-size reversal a hair
+        // short).
+        let qty = if self.affordable(o.long, qty, price) {
+            qty
+        } else if reversal_close.is_some() {
+            self.affordable_qty(o.long, price).min(qty)
+        } else {
+            return 0.0;
+        };
+        if qty <= 0.0 {
             return 0.0;
         }
         let commission = self.commission(qty, price);
@@ -1280,7 +1347,7 @@ impl Broker {
             matches!(o.kind, OrderKind::Close) || (o.kind != OrderKind::Exit && o.limit.is_none() && o.stop.is_none())
         });
         self.fill_batch(market, bar.open, &mut waiting);
-        self.margin_call(bar.open);
+        self.margin_call(bar.open, bar.open);
         self.check_risk(bar.open);
         // Then stops and limits along the intrabar path.
         for seg in 0..path.len().saturating_sub(1) {
@@ -1318,7 +1385,7 @@ impl Broker {
             }
             // Margin is checked at each point of the path, after the
             // orders that price passed on the way there.
-            self.margin_call(b);
+            self.margin_call(a, b);
             self.check_risk(b);
         }
         // Unfilled orders (exits included) wait for later bars.
@@ -1625,7 +1692,11 @@ impl Broker {
             if cursor.margin_due {
                 cursor.margin_due = false;
                 let before = self.fills.len();
-                self.margin_call(cursor.price);
+                let from = match cursor.vertex {
+                    0 => cursor.price,
+                    v => cursor.path[v - 1],
+                };
+                self.margin_call(from, cursor.price);
                 self.check_risk(cursor.price);
                 if self.fills.len() != before {
                     return true;
@@ -2180,10 +2251,12 @@ mod tests {
     }
 
     #[test]
-    fn tradingviews_margin_call_example() {
+    fn a_margin_call_sells_where_equity_crosses_the_maintenance_margin() {
         // The Pine manual's example: TSLA daily, 300% of equity, 25% margin.
         // The order is sized at the signal bar's close (4.396), rounded down
-        // to whole shares, and fills at the next open (4.43).
+        // to whole shares, and fills at the next open (4.43). TradingView
+        // calls at 3.9 (equity below the full margin); here it holds until
+        // equity is below half of it.
         let props = Props {
             qty_type: QtyType::PercentOfEquity,
             qty_value: 300.0,
@@ -2192,24 +2265,35 @@ mod tests {
             mintick: 0.001,
             ..Props::default()
         };
-        let bars = [
+        let mut bars = vec![
             bar(0, 4.3, 4.4, 4.3, 4.396),
             bar(1, 4.43, 4.5, 4.40, 4.45),
             bar(2, 4.2, 4.25, 3.9, 4.0),
         ];
-        let b = run(&bars, props, |i, b| {
+        let entry = |i: usize, b: &mut Broker| {
             if i == 0 {
                 b.submit(Order::market("Long", OrderKind::Entry, true));
             }
-        });
+        };
+        let b = run(&bars, props.clone(), entry);
         assert_eq!(b.fills[0].qty, 682_438.0);
         assert_eq!(b.fills[0].price, 4.43);
-        // At 3.9: available funds −27,069.19 → cover 27,763 shares, × 4.
-        assert_eq!(b.margin_calls, vec![111_052.0]);
+        assert!(b.margin_calls.is_empty(), "equity 638,308 over a maintenance of 83,172");
+        // A fall to 3.0: equity is 1,000,000 − 682,438 × (4.43 − p), the
+        // maintenance 682,438 × p × 12.5%; they meet at p = 3.3564…
+        bars.push(bar(3, 3.9, 3.9, 3.0, 3.1));
+        let b = run(&bars, props, entry);
+        let q = 682_438.0;
+        let p = (q * 4.43 - 1_000_000.0) / (q * (1.0 - 0.125));
         let t = &b.trades[0];
-        assert_eq!((t.qty, t.exit_price, t.exit_bar), (111_052.0, 3.9, 2));
         assert_eq!(t.exit_id, "Margin call");
-        assert_eq!(b.position_size(), 682_438.0 - 111_052.0);
+        assert!((t.exit_price - p).abs() < 1e-9, "{} vs {p}", t.exit_price);
+        // It sells enough to cover the full margin again.
+        let left = b.position_size();
+        let equity = 1_000_000.0 - q * (4.43 - p);
+        assert!(equity >= left * p * 0.25 - 1e-6);
+        assert!(equity < (left + 1.0) * p * 0.25);
+        assert_eq!(b.margin_calls, vec![q - left]);
     }
 
     #[test]
@@ -2247,12 +2331,12 @@ mod tests {
     }
 
     #[test]
-    fn a_reversal_at_full_size_opens_and_is_margin_called() {
+    fn a_reversal_a_hair_short_of_margin_opens_at_what_it_can_pay_for() {
         // 100% of equity with 0.1% commission, flat at 10. The short is
         // sized on equity net of the long's entry commission; the long's
-        // exit commission then leaves it a hair short of margin.
-        // TradingView opens it anyway and margin-calls the shortfall
-        // (checked on BTCUSDT 1D: every trade to the cent).
+        // exit commission then leaves it a hair short of margin. TradingView
+        // opens it anyway and margin-calls the shortfall at once (an extra
+        // trade and commission); here it opens a little smaller.
         let bars = [
             bar(0, 10.0, 10.0, 10.0, 10.0),
             bar(1, 10.0, 10.0, 10.0, 10.0),
@@ -2282,20 +2366,28 @@ mod tests {
                 b.submit(Order::market("S", OrderKind::Entry, false));
             }
         });
-        assert!(b.position_size() < 0.0, "the short opened");
-        assert!(!b.margin_calls.is_empty(), "then a margin call");
-        let shorts: f64 = b.trades.iter().filter(|t| !t.long).map(|t| t.qty).sum();
-        assert!((shorts - b.position_size() - sized).abs() < 1e-9);
+        assert!(b.margin_calls.is_empty());
+        assert_eq!(b.trades.len(), 1, "only the long closed");
+        let short = -b.position_size();
+        assert!(short > 0.0 && short < sized, "{short} vs {sized}");
+        // It's the most the account could pay for.
+        let equity = 1000.0 + b.net_profit;
+        let cost = |q: f64| q * 10.0 * 1.001;
+        assert!(cost(short) <= equity + 1e-9);
+        assert!(cost(short + 0.00001) > equity);
     }
 
     #[test]
     fn a_losing_short_at_full_size_is_margin_called() {
-        // Short 100 at 10 with 1,000 and 100% margin: at 11 equity is 900
-        // and the margin 1,100, so funds are −200 → cover 18 → 72 bought back.
+        // Short 100 at 10 with 1,000 and 100% margin. Equity is
+        // 2,000 − 100p and the maintenance 50p: they meet at 13.33…, where
+        // it buys back enough to cover the full margin: 2,000 − 1,333.33 ≥
+        // (100 − x) × 13.33 → x = 50.
         let bars = [
             bar(0, 10.0, 10.0, 10.0, 10.0),
             bar(1, 10.0, 10.0, 10.0, 10.0),
-            bar(2, 10.0, 11.0, 10.0, 11.0),
+            bar(2, 10.0, 12.0, 10.0, 12.0),
+            bar(3, 12.0, 15.0, 12.0, 15.0),
         ];
         let props = Props {
             initial_capital: 1000.0,
@@ -2309,8 +2401,9 @@ mod tests {
                 b.submit(Order::market("S", OrderKind::Entry, false));
             }
         });
-        assert_eq!(b.margin_calls, vec![72.0]);
-        assert_eq!(b.position_size(), -28.0);
+        assert_eq!(b.margin_calls, vec![50.0], "not at 12 (equity 800, maintenance 600)");
+        assert!((b.trades[0].exit_price - 40.0 / 3.0).abs() < 1e-9);
+        assert_eq!(b.position_size(), -50.0);
     }
 
     #[test]

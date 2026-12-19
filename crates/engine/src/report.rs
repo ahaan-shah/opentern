@@ -286,46 +286,26 @@ impl Report {
             open_trades: b.lots.len(),
             ..Default::default()
         };
-        // TradingView takes the open trades' entry commission (already
-        // paid) off net profit and counts it as a loss (checked against its
-        // report: the net profit, profit factor and commission share).
-        for (side, long) in [
-            (&mut r.all, None),
-            (&mut r.long, Some(true)),
-            (&mut r.short, Some(false)),
-        ] {
-            let paid: f64 = b
-                .lots
-                .iter()
-                .filter(|l| long.is_none_or(|x| x == l.long))
-                .map(|l| l.commission)
-                .sum();
-            if paid != 0.0 {
-                side.net_profit -= paid;
-                side.gross_loss += paid;
-                side.commission += paid;
-                side.profit_factor = if side.gross_loss > 0.0 {
-                    side.gross_profit / side.gross_loss
-                } else {
-                    f64::NAN
-                };
-            }
-        }
         if n == 0 {
             return r;
         }
-        // Buy and hold: the whole capital from the first trade's entry
-        // price (TradingView's basis; the first bar's open with no
-        // trades) to the last close.
-        let first = b
-            .fills
-            .iter()
-            .find(|f| !f.exit)
-            .map(|f| f.price)
-            .unwrap_or(bars[0].open);
-        if first > 0.0 {
-            r.buy_hold_pct = (last_close / first - 1.0) * 100.0;
-            r.buy_hold_pnl = cap * (last_close / first - 1.0);
+        // Buy and hold: as much as the capital buys at the first bar's open,
+        // sold at the last close, both with the strategy's commission and
+        // slippage. (TradingView starts at the first trade's entry and
+        // leaves the costs out.)
+        let (buy, sell) = (b.slip(bars[0].open, true), b.slip(last_close, false));
+        if buy > 0.0 && cap > 0.0 {
+            let unit = b.commission(1.0, buy) - b.commission(0.0, buy);
+            let fixed = b.commission(0.0, buy);
+            let mut q = ((cap - fixed) / (buy + unit)).max(0.0);
+            let m = b.props.min_qty;
+            if m > 0.0 {
+                q = (q / m + 1e-9).floor() * m;
+            }
+            if q > 0.0 {
+                r.buy_hold_pnl = q * (sell - buy) - b.commission(q, buy) - b.commission(q, sell);
+            }
+            r.buy_hold_pct = r.buy_hold_pnl / cap * 100.0;
         }
         r.outperformance = r.all.net_profit - r.buy_hold_pnl;
         // Sharpe and Sortino on monthly returns, risk-free rate 2% a year.

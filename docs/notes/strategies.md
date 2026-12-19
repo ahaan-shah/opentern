@@ -123,11 +123,12 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   placed at that bar's close and floored to `Props::min_qty` (`min_qty_for`:
   1 for stocks/funds/indices/futures, fractional for crypto/forex, unverified);
   v6 margin (default 100, v5 0; `pine_version` goes into the props) refuses
-  unaffordable entries (but not the new side of a reversal: TradingView opens it
-  and margin-calls the shortfall) and runs TradingView's margin-call formula;
-  sizing and the margin check use equity net of the open entries' commission
-  (19 Dec 2026: an SMA-cross reversal strategy on BTCUSDT 1D matched all 218
-  trades and 144 margin calls to the cent); v6
+  unaffordable entries (the new side of a reversal opens at what it can pay
+  for); sizing and the margin check use equity net of the open entries'
+  commission. With TradingView's margin rules an SMA-cross reversal strategy
+  on BTCUSDT 1D matched all 218 trades to the cent (19 Dec 2026); margin calls,
+  reversals short of margin, net profit and buy & hold now follow sounder rules
+  of our own (`docs/metrics.md` → Where we differ); v6
   `strategy.exit` takes the nearer of `limit`/`profit`, `stop`/`loss`. The
   manual's margin example is a test. Then, from the maintainer's own report
   (BTCUSDT 1D, matched to the cent): %-of-equity sizing leaves room for the

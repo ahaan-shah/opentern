@@ -298,13 +298,16 @@ if strategy.closedtrades == 1 and not seen and strategy.closedtrades.exit_id(0) 
         &data,
     );
     let b = run.broker().unwrap();
-    assert_eq!(b.margin_calls, [10.0]);
+    // Equity 2,000 − 10p falls below half the margin (5p) at 133.33…;
+    // buying back 5 covers the full margin again.
+    assert_eq!(b.margin_calls.len(), 1);
+    assert!((b.margin_calls[0] - 5.0).abs() < 1e-9);
     assert_eq!(b.fills[1].id, "Margin call");
-    assert_eq!(b.net_profit, -500.0);
+    assert!((b.fills[1].price - 400.0 / 3.0).abs() < 1e-9);
+    assert!((b.trades[0].pnl + 500.0 / 3.0).abs() < 1e-9);
     // Position can open at the next tick, the close after the high.
-    assert_eq!(b.fills[2].id, "after liquidation");
-    assert_eq!(b.fills[2].bar, 1);
-    assert_eq!(b.fills[2].price, 105.0);
+    let after = b.fills.iter().find(|f| f.id == "after liquidation").unwrap();
+    assert_eq!((after.bar, after.price), (1, 105.0));
 }
 
 #[test]
