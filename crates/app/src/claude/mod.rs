@@ -1113,7 +1113,7 @@ impl App {
             s.push_str(&format!("On the chart: {}.\n", on.join("; ")));
         }
         if let Some(d) = self.editor.doc().filter(|d| !d.readonly) {
-            s.push_str(&format!("Open in the Script Editor: {}.\n", d.key));
+            s.push_str(&format!("Open in the Editor: {}.\n", d.key));
         }
         // Always said, as the folder can move after a chat starts (the
         // system prompt keeps the one it started with).
@@ -2818,8 +2818,15 @@ impl App {
             let s = &mut ui.style_mut().spacing.scroll;
             s.floating_width = 4.0;
             s.bar_width = 8.0;
-            s.active_handle_opacity = s.active_handle_opacity.max(0.3);
-            s.interact_handle_opacity = 0.55;
+            // In the text's colour: the widgets' fill is the panel's own
+            // grey, and the bar couldn't be seen. Long enough to grab in a
+            // long chat.
+            s.foreground_color = true;
+            s.handle_min_length = 36.0;
+            // There's room beside the messages, so it can stay in sight.
+            s.dormant_handle_opacity = 0.14;
+            s.active_handle_opacity = s.active_handle_opacity.max(0.28);
+            s.interact_handle_opacity = 0.5;
             s.interact_background_opacity = 0.06;
         }
         let scrolled = area.show(ui, |ui| {
@@ -3108,6 +3115,10 @@ impl App {
                 !i.raw.hovered_files.is_empty(),
             )
         });
+        // Over an open note, they're the note's.
+        if self.drop_is_for_note(ui.ctx()) {
+            return;
+        }
         if !dropped.is_empty() {
             self.claude_attach(dropped);
         }
@@ -5393,14 +5404,7 @@ fn elapsed(s: u64) -> String {
 
 /// Enough Markdown for chat replies: paragraphs, headings, lists, code
 /// blocks, `inline code` and **bold**.
-pub(crate) fn markdown(
-    ui: &mut Ui,
-    t: &Theme,
-    text: &str,
-    key: (u64, usize),
-    scripts: &[String],
-    open: &mut Option<String>,
-) {
+fn markdown(ui: &mut Ui, t: &Theme, text: &str, key: (u64, usize), scripts: &[String], open: &mut Option<String>) {
     let mut in_code = false;
     let mut lang = String::new();
     let mut code = String::new();
@@ -5713,7 +5717,7 @@ fn md_line(ui: &mut Ui, t: &Theme, line: &str, scripts: &[String], open: &mut Op
 
 /// The script a word names, if it's a file in the scripts folder: its
 /// path there, or a unique file with that name.
-fn script_link(word: &str, scripts: &[String]) -> Option<String> {
+pub(crate) fn script_link(word: &str, scripts: &[String]) -> Option<String> {
     let w = word.trim_matches(|c: char| !c.is_alphanumeric() && !matches!(c, '_' | '-' | '.' | '/'));
     let w = w.trim_end_matches('.').trim_start_matches("./");
     if !matches!(w.rsplit('.').next(), Some("pine" | "luau" | "lua" | "js" | "ts" | "py")) {
@@ -6016,6 +6020,51 @@ mod tests {
     /// While the agent works: Up takes queued messages back into the box,
     /// and Ctrl+Enter stops the turn and sends what's queued at once.
     #[cfg(unix)]
+    /// A long chat has a bar to grab: in sight, and dragging it scrolls.
+    #[test]
+    fn a_long_chat_has_a_scrollbar() {
+        let mut d = crate::drive::Driver::new("claude-bar");
+        d.app.claude_load();
+        d.app.claude.added = vec![Agent::Claude];
+        d.app.claude.cli = Some(Some("claude".into()));
+        d.app.claude.auth.insert(Agent::Claude, auth::Auth::In);
+        d.app.claude_switch(Agent::Claude, None, 0.0);
+        d.app.layout.widget = Some(crate::shell::Widget::Claude);
+        d.app.claude_new_chat();
+        let id = d.app.claude.active;
+        for _ in 0..60 {
+            let c = d
+                .app
+                .claude
+                .chats
+                .iter_mut()
+                .find(|c| Some(c.id) == id)
+                .expect("the chat");
+            c.items.push(Item::Assistant("A reply.".into()));
+        }
+        d.app.claude.view = View::Chat;
+        for _ in 0..90 {
+            d.frame(vec![]);
+        }
+        let bar = |d: &mut crate::drive::Driver| {
+            let right = d.screen.x - 60.0;
+            let all = d.filled_rects();
+            let thin = all.into_iter().map(|(r, _)| r).filter(|r| {
+                r.width() > 1.0
+                    && r.width() < 10.0
+                    && r.height() > 30.0
+                    && r.right() > right - 30.0
+                    && r.right() < right + 20.0
+            });
+            thin.min_by(|a, b| a.height().total_cmp(&b.height()))
+        };
+        let at = bar(&mut d).expect("the bar, the pointer elsewhere");
+        let c = at.center();
+        d.drag(c, c - egui::vec2(0.0, 150.0));
+        let after = bar(&mut d).expect("the bar");
+        assert!(after.top() < at.top() - 100.0, "{at:?} {after:?}");
+    }
+
     #[test]
     fn up_edits_the_queue_and_ctrl_enter_sends_now() {
         use egui::{Key, Modifiers};

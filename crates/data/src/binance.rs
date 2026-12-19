@@ -341,6 +341,19 @@ impl Provider for Binance {
     }
 
     fn before(&self, sym: &Symbol, tf: Timeframe, end: i64, n: usize) -> Result<Vec<Bar>> {
+        // Several pages at once on spot: a page weighs 2 of the 6,000 a
+        // minute, and `limits` spaces them, so even the biggest load stays
+        // far inside it. A perpetual's page weighs 10 of 2,400: those go
+        // one after another.
+        if let Some(ms) = tf.millis().filter(|_| !self.perp && n > PAGE) {
+            return provider::page_back_at_once(
+                |e| self.klines(sym, tf, &format!("&endTime={e}")),
+                end,
+                n,
+                ms * PAGE as i64,
+                PAGE,
+            );
+        }
         let mut out: Vec<Bar> = Vec::new();
         let mut end = end - 1;
         while out.len() < n {

@@ -719,6 +719,9 @@ msgstr ""
 msgid "Attach files"
 msgstr ""
 
+msgid "Attachments"
+msgstr ""
+
 msgid "Aug"
 msgstr ""
 
@@ -1213,6 +1216,9 @@ msgstr ""
 msgid "Categories"
 msgstr ""
 
+msgid "Caution"
+msgstr ""
+
 msgid "Center on the last price"
 msgstr ""
 
@@ -1429,13 +1435,16 @@ msgstr ""
 msgid "Choose a device"
 msgstr ""
 
-msgid "Choose a scripts folder"
+msgid "Choose a folder for the Editor's files"
 msgstr ""
 
 msgid "Choose a snapshots folder"
 msgstr ""
 
 msgid "Choose a source for US stocks, Indian stocks and forex in Settings → Data providers."
+msgstr ""
+
+msgid "Choose an attachments folder"
 msgstr ""
 
 msgid "Choose file"
@@ -1787,6 +1796,10 @@ msgstr ""
 
 #, message
 msgid "Couldn't export: {e}"
+msgstr ""
+
+#, message
+msgid "Couldn't find {file}."
 msgstr ""
 
 msgid "Couldn't get the import ready."
@@ -2747,6 +2760,9 @@ msgstr ""
 msgid "Fifteen official libraries work with import, older versions too, and many more published scripts run."
 msgstr ""
 
+msgid "Files"
+msgstr ""
+
 msgid "Fill"
 msgstr ""
 
@@ -3240,6 +3256,9 @@ msgstr ""
 msgid "Id-Ul-Fitr"
 msgstr ""
 
+msgid "Images"
+msgstr ""
+
 msgid "Import"
 msgstr ""
 
@@ -3258,7 +3277,10 @@ msgstr ""
 msgid "Import from {0}"
 msgstr ""
 
-msgid "Imported. Press Run in the Script Editor to start it."
+msgid "Important"
+msgstr ""
+
+msgid "Imported. Press Run in the Editor to start it."
 msgstr ""
 
 msgid "Importing"
@@ -3343,6 +3365,9 @@ msgid "Inputs"
 msgstr ""
 
 msgid "Inputs share rows, show help and grey out until another turns them on. Time inputs have a calendar, and a script's time and price points can be placed and dragged right on the chart."
+msgstr ""
+
+msgid "Insert an image"
 msgstr ""
 
 msgid "Inside"
@@ -4764,6 +4789,9 @@ msgstr ""
 msgid "Not set up"
 msgstr ""
 
+msgid "Note"
+msgstr ""
+
 msgid "Nothing coming up"
 msgstr ""
 
@@ -4974,14 +5002,14 @@ msgstr ""
 msgid "Open snapshots folder"
 msgstr ""
 
+msgid "Open the files folder"
+msgstr ""
+
 #, message
 msgid "Open the layout {0}"
 msgstr ""
 
 msgid "Open the market overview"
-msgstr ""
-
-msgid "Open the scripts folder"
 msgstr ""
 
 msgid "Open this formula"
@@ -6368,9 +6396,6 @@ msgstr ""
 msgid "Script"
 msgstr ""
 
-msgid "Script Editor"
-msgstr ""
-
 msgid "Script failed"
 msgstr ""
 
@@ -6669,6 +6694,9 @@ msgid "Show prices"
 msgstr ""
 
 msgid "Show symbol logos"
+msgstr ""
+
+msgid "Show the Editor's shortcuts"
 msgstr ""
 
 msgid "Show the drawing toolbar"
@@ -7318,7 +7346,7 @@ msgstr ""
 msgid "The agent knows more"
 msgstr ""
 
-msgid "The agent's cursor draws on the chart, works the panels and types its code into the Script Editor."
+msgid "The agent's cursor draws on the chart, works the panels and types its code into the Editor."
 msgstr ""
 
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
@@ -7530,6 +7558,9 @@ msgid "Timeframe"
 msgstr ""
 
 msgid "Timezone"
+msgstr ""
+
+msgid "Tip"
 msgstr ""
 
 msgid "Tiradentes"
@@ -8121,6 +8152,9 @@ msgid "Walk the watchlist, the screener and every menu with ↑ ↓, open a symb
 msgstr ""
 
 msgid "Walk-forward"
+msgstr ""
+
+msgid "Warning"
 msgstr ""
 
 msgid "Warsaw"
@@ -8838,7 +8872,7 @@ msgid "{file} was imported, and Python has full access to this computer. Press R
 msgstr ""
 
 #, message
-msgid "{file} was imported. To run it, open it in the Script Editor and press Run."
+msgid "{file} was imported. To run it, open it in the Editor and press Run."
 msgstr ""
 
 msgid "{here} and above"
@@ -8983,7 +9017,7 @@ msgstr ""
 msgid "{what} placed."
 msgstr ""
 
-msgid "{what}, and Python has full access to this computer. Nothing will run until you press Run in the Script Editor."
+msgid "{what}, and Python has full access to this computer. Nothing will run until you press Run in the Editor."
 msgstr ""
 
 msgid "{word} · made-up book (demo)"

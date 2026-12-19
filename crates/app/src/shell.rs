@@ -128,7 +128,7 @@ impl Tab {
             Tab::Screener => nt!("Screener"),
             Tab::Seasonality => nt!("Seasonality"),
             Tab::Indices => nt!("Indices"),
-            Tab::Editor => nt!("Script Editor"),
+            Tab::Editor => nt!("Editor"),
             Tab::Report => nt!("Strategy Report"),
             Tab::Lab => nt!("Strategy Lab"),
             Tab::Paper => nt!("Paper Trading"),
@@ -263,10 +263,11 @@ impl App {
         // range bar's): everything under the top bar.
         let full = self.layout.panel_max && self.layout.tab.is_some();
         // What hides the bottom panel (and the range bar) for now, leaving
-        // the layout as it is: the overview, or Settings over a maximized
-        // panel (else Settings would have no room; closing it brings the
-        // panel back as it was).
-        let covered = ov || (full && self.settings.is_some());
+        // the layout as it is: the overview, or Settings, which takes the
+        // side panel's and the drawing toolbar's place too, so it's always
+        // the same size. Closing it brings them back as they were.
+        let set = self.settings.is_some();
+        let covered = ov || set;
         // The bottom panel's height, worked out first: beside it maximized,
         // the side panel's card starts level with its card.
         let pk = motion::toggle(
@@ -277,7 +278,7 @@ impl App {
         );
         let now = ui.input(|i| i.time);
         let panel_h = self.cursor.glided(Spot::PanelEdge, self.panel_shown(), now);
-        let open = self.layout.widget.is_some();
+        let open = self.layout.widget.is_some() && !set;
         let k = motion::toggle(ui.ctx(), Id::new("widget-open"), open, motion::STANDARD);
         if k > 0.001 {
             let now = ui.input(|i| i.time);
@@ -335,7 +336,7 @@ impl App {
         let tk = motion::toggle(
             ui.ctx(),
             Id::new("toolbar-open"),
-            self.layout.toolbar && !ov,
+            self.layout.toolbar && !covered,
             motion::STANDARD,
         );
         if tk > 0.001 {
@@ -358,7 +359,7 @@ impl App {
         egui::CentralPanel::no_frame()
             .frame(egui::Frame::new().fill(t.sidebar).inner_margin(Margin {
                 left: (GAP * (1.0 - tk)).round() as i8,
-                right: if self.layout.widget.is_some() { 0 } else { GAP as i8 },
+                right: if open { 0 } else { GAP as i8 },
                 top: GAP as i8,
                 bottom: if covered { GAP as i8 } else { 0 },
             }))
@@ -1268,7 +1269,9 @@ impl App {
         ui.vertical_centered(|ui| {
             ui.spacing_mut().item_spacing.y = 4.0;
             for wd in Widget::ALL {
-                let active = self.layout.widget == Some(wd);
+                // Settings covers the side panel: its button there leaves
+                // Settings and shows it.
+                let active = self.layout.widget == Some(wd) && self.settings.is_none();
                 let resp = if wd == Widget::Claude {
                     crate::claude::mark::rail_button(ui, t, tr(wd.title()), active, 34.0)
                 } else {
@@ -1288,6 +1291,7 @@ impl App {
                 }
                 if resp.clicked() {
                     self.layout.widget = if active { None } else { Some(wd) };
+                    self.settings = None;
                 }
             }
             ui.with_layout(Layout::bottom_up(Align::Center), |ui| {

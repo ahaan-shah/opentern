@@ -261,7 +261,7 @@ impl App {
     }
 
     /// The code's selection, also while the bar has the keyboard.
-    fn code_selection(&self, ctx: &egui::Context, id: Id) -> (usize, usize) {
+    pub(super) fn code_selection(&self, ctx: &egui::Context, id: Id) -> (usize, usize) {
         match self.editor.find.selected {
             Some((of, sel)) if of == id && !ctx.memory(|m| m.has_focus(id)) => sel,
             _ => selection(ctx, id),
@@ -275,7 +275,7 @@ impl App {
     }
 
     /// Selects characters `a` to `b` of the code and brings them into view.
-    fn select_code(&mut self, ctx: &egui::Context, id: Id, (a, b): (usize, usize)) {
+    pub(super) fn select_code(&mut self, ctx: &egui::Context, id: Id, (a, b): (usize, usize)) {
         let mut state = egui::TextEdit::load_state(ctx, id).unwrap_or_default();
         state
             .cursor

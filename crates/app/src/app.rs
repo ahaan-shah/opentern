@@ -1110,6 +1110,10 @@ impl App {
                 self.open_in_editor(f);
                 self.editor.started = true;
                 self.layout.tab = Some(crate::shell::Tab::Editor);
+            } else if let Some(r) = part.strip_prefix("pick:") {
+                // Text picked in the open note: `pick:40-90`, or the cursor at `pick:40`.
+                let (a, b) = r.split_once('-').unwrap_or((r, r));
+                self.editor.live.still = a.parse().ok().zip(b.parse().ok());
             } else if let Some(tab) = part.strip_prefix("tab:") {
                 self.layout.tab = crate::shell::Tab::ALL
                     .into_iter()

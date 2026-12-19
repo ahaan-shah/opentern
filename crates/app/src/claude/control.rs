@@ -480,7 +480,7 @@ impl App {
     }
 
     /// How many bars fit across the plot at the current zoom.
-    pub(super) fn visible_bars(&self) -> f64 {
+    pub(crate) fn visible_bars(&self) -> f64 {
         (self.plot_width() / self.chart.view.bar_w) as f64
     }
 

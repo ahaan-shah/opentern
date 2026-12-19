@@ -1536,7 +1536,7 @@ impl Review {
                 warn(
                     ui,
                     trf!(
-                        "{what}, and Python has full access to this computer. Nothing will run until you press Run in the Script Editor."
+                        "{what}, and Python has full access to this computer. Nothing will run until you press Run in the Editor."
                     ),
                 );
             }

@@ -951,7 +951,7 @@ mod tests {
         d.app.claude.codex_cli = Some(Some(std::path::PathBuf::from("codex")));
         d.app.claude.auth.insert(Agent::Codex, super::super::auth::Auth::In);
         d.app.open_settings(Cat::Agents);
-        for _ in 0..10 {
+        for _ in 0..60 {
             d.frame(vec![]);
         }
         assert!(d.app.claude.added.is_empty());

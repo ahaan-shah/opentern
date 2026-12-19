@@ -1,6 +1,5 @@
-//! Markdown and CSV files in the Script Editor, shown rendered: Markdown
-//! as the agent panel draws replies, CSV as a table. The Edit button (or
-//! the explorer's double click on the file's tab) goes back to the text.
+//! CSV files in the Editor, shown as a table. The Edit button goes to the
+//! text. (Markdown is shown as it's written: `live.rs`.)
 
 use egui::{Align2, Color32, CornerRadius, FontId, Rect, ScrollArea, Sense, Stroke, Ui, pos2, vec2};
 
@@ -10,7 +9,7 @@ use crate::theme::{self, Theme};
 
 /// The kinds that have a rendered view.
 pub(crate) fn renders(lang: Lang) -> bool {
-    matches!(lang, Lang::Markdown | Lang::Csv)
+    lang == Lang::Csv
 }
 
 /// Splits CSV text into rows of cells: quoted cells may hold commas,
@@ -66,41 +65,12 @@ const ROW_H: f32 = 26.0;
 const PAD: f32 = 10.0;
 
 impl App {
-    /// The open Markdown or CSV file, rendered in `rect`.
+    /// The open CSV file as a table in `rect`.
     pub(super) fn preview_view(&mut self, ui: &mut Ui, t: &Theme, rect: Rect) {
         let Some(d) = self.editor.doc() else { return };
-        let (key, lang, text) = (d.key.clone(), d.lang, d.text.clone());
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
         child.set_clip_rect(rect.intersect(ui.clip_rect()));
-        match lang {
-            Lang::Csv => csv_table(&mut child, t, &key, &text),
-            _ => {
-                let scripts = self.explorer_files();
-                let mut open = None;
-                ScrollArea::vertical()
-                    .id_salt(("md-preview", &key))
-                    .auto_shrink([false; 2])
-                    .show(&mut child, |ui| {
-                        // A readable measure, centred in a wide editor.
-                        let w = ui.available_width();
-                        let body = w.min(760.0) - 2.0 * 24.0;
-                        let side = ((w - body) / 2.0).max(24.0);
-                        ui.add_space(18.0);
-                        ui.horizontal(|ui| {
-                            ui.add_space(side);
-                            ui.vertical(|ui| {
-                                ui.set_width(body.max(80.0));
-                                let k = egui::Id::new(&key).value();
-                                crate::claude::markdown(ui, t, &text, (k, 0), &scripts, &mut open);
-                            });
-                        });
-                        ui.add_space(24.0);
-                    });
-                if let Some(f) = open {
-                    self.open_in_editor(&f);
-                }
-            }
-        }
+        csv_table(&mut child, t, &d.key, &d.text);
     }
 }
 

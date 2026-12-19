@@ -950,3 +950,15 @@ overview's tiles and the related-pairs lookup all read these.
 - Search ranking's quote preferences (`hub.rs`) and the overview's
   USDT-only lists are about choosing pairs, not reading them: left as they
   are.
+
+## Long lower-timeframe feeds load newest first (Dec 2026)
+
+A study that reads a lower interval (Cumulative Volume Delta: ~75 pages of
+1-minute bars for a 15m chart) waited for the whole history. `feeds.rs` now
+asks for a short newest part as well (`first_look`: `LEAD` bars when the whole
+is over `LONG`), shows that, then swaps in the whole. Strategies still wait for
+the whole, or their trades would change. Binance spot pages come several at
+once (`page_back_at_once`, 2 weight each, through `limits`); **perpetuals stay
+one after another** (10 weight a page, near their 2,400 a minute). Measured on
+BTCUSDT 15m: newest in 0.7 s, whole in 6.5 s (`volume_delta_loads_soon`,
+ignored); it was about 30 s.

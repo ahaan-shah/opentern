@@ -18,6 +18,7 @@ use std::time::SystemTime;
 
 mod arrange;
 pub(crate) mod find;
+pub(crate) mod live;
 mod preview;
 
 /// An open file (a tab).
@@ -35,7 +36,7 @@ pub struct Doc {
     /// What it was made as from the New script menu, for its watermark
     /// while empty.
     pub(crate) kind: Option<NewKind>,
-    /// A Markdown or CSV file shown rendered (`preview.rs`), not as text.
+    /// A CSV file shown as a table (`preview.rs`), not as text.
     pub(crate) preview: bool,
 }
 
@@ -132,6 +133,8 @@ pub struct Editor {
     pub(crate) debug: crate::debugger::Debugger,
     /// Find, Replace and Go to line.
     pub(crate) find: find::Find,
+    /// Markdown notes' live preview.
+    pub(crate) live: live::Live,
 }
 
 impl Default for Editor {
@@ -174,6 +177,7 @@ impl Default for Editor {
             complete: None,
             debug: Default::default(),
             find: Default::default(),
+            live: Default::default(),
         }
     }
 }
@@ -504,7 +508,8 @@ pub fn highlight(text: &str, lang: Lang, t: &Theme, font: FontId) -> LayoutJob {
         Lang::Pine => ("//", PINE_KEYWORDS),
         Lang::Luau => ("--", LUAU_KEYWORDS),
         Lang::Js | Lang::Ts => ("//", JS_KEYWORDS),
-        // Text as it is: Markdown's headings stand out, nothing else.
+        // Text as it is: Markdown's headings stand out (while the agent
+        // types it; else it's shown live, `live.rs`), nothing else.
         Lang::Text | Lang::Markdown | Lang::Csv => {
             for line in text.split_inclusive('\n') {
                 let head = lang == Lang::Markdown && line.trim_start().starts_with('#');
@@ -915,7 +920,7 @@ impl App {
             readonly: false,
             jump: None,
             kind: None,
-            // Markdown and CSV open rendered when there's something in them.
+            // A CSV opens as a table when there's something in it.
             preview: preview::renders(lang) && !text.trim().is_empty(),
             saved: text.clone(),
             text,
@@ -1342,13 +1347,18 @@ impl App {
                 self.open_in_editor(&f.clone());
             }
         }
+        let in_note = self
+            .editor
+            .doc()
+            .is_some_and(|d| d.lang == Lang::Markdown && ui.memory(|m| m.has_focus(Id::new(("code", &d.key)))));
         // Shortcuts that work anywhere in the tab.
         let (run, save, close, side) = ui.input_mut(|i| {
             (
                 i.consume_key(Modifiers::COMMAND, Key::Enter),
                 i.consume_key(Modifiers::COMMAND, Key::S),
                 i.consume_key(Modifiers::COMMAND, Key::W),
-                i.consume_key(Modifiers::COMMAND, Key::B),
+                // Ctrl+B in a note makes the text bold.
+                !in_note && i.consume_key(Modifiers::COMMAND, Key::B),
             )
         });
         if run {
@@ -1724,7 +1734,8 @@ impl App {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 // The scripts folder as a tree; with a filter, matching
                 // scripts as a flat list of paths.
-                let dirs = self.script_dirs();
+                let mut dirs = self.script_dirs();
+                self.hide_attachments(files, &mut dirs);
                 // One row is lit: the one last clicked or moved to with the
                 // keys, else the open script.
                 let lit = match &self.editor.cursor {
@@ -1732,7 +1743,7 @@ impl App {
                     _ => active_key.clone(),
                 };
                 let root_open = self.editor.scripts_open || !q.is_empty();
-                let head = folder_row(ui, t, tr("Scripts"), root_open, files.len());
+                let head = folder_row(ui, t, tr("Files"), root_open, files.len());
                 if head.clicked() {
                     self.editor.scripts_open = !self.editor.scripts_open;
                     self.editor.new_dir.clear();
@@ -2346,6 +2357,7 @@ impl App {
     fn editor_main(&mut self, ui: &mut Ui, t: &Theme) {
         let c = code_colors(t);
         let full = ui.max_rect();
+        self.editor.live.area = None;
         // Tabs, with the run and more buttons at the end.
         let bar = Rect::from_min_size(full.min, vec2(full.width(), TAB_H));
         ui.painter().rect_filled(bar, CornerRadius::ZERO, c.side);
@@ -2401,7 +2413,14 @@ impl App {
         // Problems / Output under the code.
         // Open, it's as tall as dragged, leaving the code a few lines.
         let tallest = (full.bottom() - crumbs.bottom() - 90.0).max(PANEL_H);
-        let panel_h = if self.editor.panel_open {
+        // (Notes and data have no problems and print nothing.)
+        let runs = self
+            .editor
+            .doc()
+            .is_none_or(|d| !matches!(d.lang, Lang::Text | Lang::Markdown | Lang::Csv));
+        let panel_h = if !runs {
+            0.0
+        } else if self.editor.panel_open {
             self.editor.panel_h.clamp(PANEL_H, tallest)
         } else {
             28.0
@@ -2411,9 +2430,18 @@ impl App {
         if code.height() > 30.0 {
             if self.editor.doc().is_some_and(|d| d.preview && preview::renders(d.lang)) {
                 self.preview_view(ui, t, code);
+            } else if self
+                .editor
+                .doc()
+                .is_some_and(|d| d.lang == Lang::Markdown && self.typing_view(&d.key).is_none())
+            {
+                self.live_view(ui, t, code);
             } else {
                 self.code_view(ui, t, code);
             }
+        }
+        if !runs {
+            return;
         }
         self.problems(ui, t, panel);
         if self.editor.panel_open {
@@ -2467,78 +2495,106 @@ impl App {
         if n == 0 {
             return;
         }
-        // Each tab: [pad][icon][gap][name][gap][close][pad]; names shrink
-        // (with "…") when the tabs don't fit.
+        // Each tab: [pad][icon][gap][name][gap][close][pad]. When they don't
+        // fit the row scrolls sideways (wheel or two fingers), and goes to
+        // the open file's tab when that changes.
         let fixed = 12.0 + 16.0 + 7.0 + 10.0 + 20.0 + 6.0;
-        let room = ((rect.width() / n as f32) - fixed).clamp(36.0, 170.0);
-        let mut x = rect.left();
         let mut pick = None;
         let mut close = None;
-        for (i, d) in self.editor.docs.iter().enumerate() {
-            let p = ui.painter();
-            let label = if d.readonly {
-                format!("{}  {}", d.title, ph::LOCK_SIMPLE)
-            } else {
-                d.title.clone()
-            };
-            let name = crate::format::elide_to(p, &label, &font, room);
-            let name_w = p.layout_no_wrap(name.clone(), font.clone(), c.text).size().x;
-            let w = fixed + name_w;
-            if x + w > rect.right() + 0.5 {
-                break;
-            }
-            let r = Rect::from_min_size(pos2(x, rect.top()), vec2(w, rect.height()));
-            x += w;
-            let resp = ui.interact(r, Id::new(("doc-tab", &d.key)), Sense::click());
-            let on = i == self.editor.active;
-            let inside = ui.rect_contains_pointer(r);
-            let hover = motion::hover_if(&resp, inside);
-            let p = ui.painter().with_clip_rect(r);
-            if on {
-                p.rect_filled(r, CornerRadius::ZERO, c.bg);
-                p.hline(r.x_range(), r.bottom() - 1.0, Stroke::new(2.0, t.accent));
-            } else if hover > 0.0 {
-                p.rect_filled(r, CornerRadius::ZERO, t.hover_wash().gamma_multiply(0.6 * hover));
-            }
-            p.vline(r.right() - 0.5, r.y_range(), Stroke::new(1.0, c.line));
-            let cy = r.center().y;
-            let (icon, col) = file_icon(d.lang);
-            p.text(
-                pos2(r.left() + 20.0, cy),
-                Align2::CENTER_CENTER,
-                icon,
-                theme::regular(14.0),
-                col,
-            );
-            p.text(
-                pos2(r.left() + 12.0 + 16.0 + 7.0, cy),
-                Align2::LEFT_CENTER,
-                name,
-                font.clone(),
-                if on { c.text } else { c.text2 },
-            );
-            let xr = Rect::from_center_size(pos2(r.right() - 16.0, cy), vec2(20.0, 20.0));
-            let xresp = ui.interact(xr, Id::new(("doc-x", &d.key)), Sense::click());
-            if d.dirty() && !inside {
-                p.circle_filled(xr.center(), 3.5, c.text2);
-            } else if inside || on {
-                let over = motion::hover(&xresp);
-                p.rect_filled(xr, CornerRadius::same(4), motion::with_alpha(t.hover_wash(), over));
-                let shown = if on { 1.0 } else { hover };
-                p.text(
-                    xr.center(),
-                    Align2::CENTER_CENTER,
-                    ph::X,
-                    theme::regular(12.0),
-                    motion::with_alpha(c.text2, shown),
-                );
-            }
-            if xresp.on_hover_text(trf!("Close ({})", shortcut!("W"))).clicked() || resp.middle_clicked() {
-                close = Some(i);
-            } else if resp.on_hover_text(&d.title).clicked() {
-                pick = Some(i);
-            }
-        }
+        let active = self.editor.active;
+        let seen_id = Id::new("doc-tabs-seen");
+        let now = (
+            self.editor.docs.get(active).map(|d| d.key.clone()),
+            n,
+            rect.width() as i32,
+        );
+        let reveal = ui.data(|d| d.get_temp(seen_id)).as_ref() != Some(&now);
+        ui.data_mut(|d| d.insert_temp(seen_id, now));
+        let tabs: Vec<(String, f32)> = self
+            .editor
+            .docs
+            .iter()
+            .map(|d| {
+                let p = ui.painter();
+                let label = if d.readonly {
+                    format!("{}  {}", d.title, ph::LOCK_SIMPLE)
+                } else {
+                    d.title.clone()
+                };
+                let name = crate::format::elide_to(p, &label, &font, 200.0);
+                let w = fixed + p.layout_no_wrap(name.clone(), font.clone(), c.text).size().x;
+                (name, w)
+            })
+            .collect();
+        let total: f32 = tabs.iter().map(|(_, w)| w).sum();
+        let mut bar = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+        bar.set_clip_rect(rect.intersect(ui.clip_rect()));
+        bar.style_mut().always_scroll_the_only_direction = true;
+        egui::ScrollArea::horizontal()
+            .id_salt("doc-tabs")
+            .auto_shrink([false; 2])
+            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+            .show(&mut bar, |ui| {
+                let (row, _) = ui.allocate_exact_size(vec2(total, rect.height()), Sense::hover());
+                let mut x = row.left();
+                for (i, (d, (name, w))) in self.editor.docs.iter().zip(tabs).enumerate() {
+                    let r = Rect::from_min_size(pos2(x, row.top()), vec2(w, row.height()));
+                    x += w;
+                    if reveal && i == active {
+                        // With a bit of its neighbours, so it's clear there are more.
+                        ui.scroll_to_rect(r.expand2(vec2(28.0, 0.0)), None);
+                    }
+                    let resp = ui.interact(r, Id::new(("doc-tab", &d.key)), Sense::click());
+                    let on = i == self.editor.active;
+                    let inside = ui.rect_contains_pointer(r);
+                    let hover = motion::hover_if(&resp, inside);
+                    let p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
+                    if on {
+                        p.rect_filled(r, CornerRadius::ZERO, c.bg);
+                        p.hline(r.x_range(), r.bottom() - 1.0, Stroke::new(2.0, t.accent));
+                    } else if hover > 0.0 {
+                        p.rect_filled(r, CornerRadius::ZERO, t.hover_wash().gamma_multiply(0.6 * hover));
+                    }
+                    p.vline(r.right() - 0.5, r.y_range(), Stroke::new(1.0, c.line));
+                    let cy = r.center().y;
+                    let (icon, col) = file_icon(d.lang);
+                    p.text(
+                        pos2(r.left() + 20.0, cy),
+                        Align2::CENTER_CENTER,
+                        icon,
+                        theme::regular(14.0),
+                        col,
+                    );
+                    p.text(
+                        pos2(r.left() + 12.0 + 16.0 + 7.0, cy),
+                        Align2::LEFT_CENTER,
+                        name,
+                        font.clone(),
+                        if on { c.text } else { c.text2 },
+                    );
+                    let xr = Rect::from_center_size(pos2(r.right() - 16.0, cy), vec2(20.0, 20.0));
+                    let xresp = ui.interact(xr, Id::new(("doc-x", &d.key)), Sense::click());
+                    if d.dirty() && !inside {
+                        p.circle_filled(xr.center(), 3.5, c.text2);
+                    } else if inside || on {
+                        let over = motion::hover(&xresp);
+                        p.rect_filled(xr, CornerRadius::same(4), motion::with_alpha(t.hover_wash(), over));
+                        let shown = if on { 1.0 } else { hover };
+                        p.text(
+                            xr.center(),
+                            Align2::CENTER_CENTER,
+                            ph::X,
+                            theme::regular(12.0),
+                            motion::with_alpha(c.text2, shown),
+                        );
+                    }
+                    if xresp.on_hover_text(trf!("Close ({})", shortcut!("W"))).clicked() || resp.middle_clicked() {
+                        close = Some(i);
+                    } else if resp.on_hover_text(&d.title).clicked() {
+                        pick = Some(i);
+                    }
+                }
+            });
         if let Some(i) = pick {
             self.editor.active = i;
         }
@@ -2575,6 +2631,12 @@ impl App {
                 self.save_script();
                 ui.close();
             }
+            if self.editor.doc().is_some_and(|d| d.lang == Lang::Markdown)
+                && w::menu_item(ui, t, Some(ph::IMAGE), tr("Insert an image"), "", false).clicked()
+            {
+                self.editor.live.picker = Some(live::pick_pictures());
+                ui.close();
+            }
             if w::menu_item(ui, t, Some(ph::ARROW_SQUARE_OUT), tr("Open in your editor"), "", false)
                 .on_hover_text(tr("The chart reloads when you save there"))
                 .clicked()
@@ -2582,7 +2644,7 @@ impl App {
                 crate::app::open_path(&self.scripts_dir().join(&file));
                 ui.close();
             }
-            if w::menu_item(ui, t, Some(ph::FOLDER_OPEN), tr("Open the scripts folder"), "", false).clicked() {
+            if w::menu_item(ui, t, Some(ph::FOLDER_OPEN), tr("Open the files folder"), "", false).clicked() {
                 crate::app::open_path(&self.scripts_dir());
                 ui.close();
             }
@@ -2596,7 +2658,7 @@ impl App {
         }
         let lang = self.editor.doc().map(|d| d.lang).unwrap_or(Lang::Pine);
         if !lang.is_script() {
-            // Notes and data: shown rendered or as text, never run.
+            // Notes and data never run; a CSV shows as a table or as text.
             if preview::renders(lang) {
                 let on = self.editor.doc().is_some_and(|d| d.preview);
                 let (icon, tip) = if on {
@@ -3931,7 +3993,6 @@ fn drop_hint(ui: &Ui, t: &Theme, place: &Place, r: Rect, depth: usize) {
             let x0 = r.left() + 14.0 + depth as f32 * 14.0 - 2.0;
             let x1 = pill(r).right();
             p.hline(x0..=x1, y, Stroke::new(2.0, t.accent));
-            p.circle_stroke(pos2(x0, y), 3.0, Stroke::new(1.5, t.accent));
         }
     }
     #[cfg(test)]
@@ -3955,7 +4016,7 @@ fn move_menu(ui: &mut Ui, t: &Theme, path: &str, dirs: &[String], action: &mut O
         egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
             for d in &targets {
                 let (icon, label) = if d.is_empty() {
-                    (ph::FOLDER_OPEN, tr("Scripts"))
+                    (ph::FOLDER_OPEN, tr("Files"))
                 } else {
                     (ph::FOLDER_SIMPLE, *d)
                 };
@@ -4191,6 +4252,59 @@ mod tests {
         // Toggling: not every line is a comment, so all become one.
         assert_eq!(toggle_comment(&ls, "//", Comment::Toggle), add);
         assert_eq!(toggle_comment(&["# x"], "#", Comment::Remove), ["x"]);
+    }
+
+    /// More files open than fit: the open one's tab is in sight, and both
+    /// the wheel and two fingers sideways move the row.
+    #[test]
+    fn the_tab_row_scrolls() {
+        let mut d = crate::drive::Driver::new("tab-row");
+        let root = d.app.scripts_dir();
+        std::fs::create_dir_all(&root).unwrap();
+        for k in 0..12 {
+            let f = format!("a_long_script_name_{k:02}.pine");
+            std::fs::write(root.join(&f), PINE_TEMPLATE).unwrap();
+            d.app.open_in_editor(&f);
+        }
+        d.app.layout.tab = Some(crate::shell::Tab::Editor);
+        d.app.layout.panel_h = 420.0;
+        for _ in 0..60 {
+            d.frame(vec![]);
+        }
+        // The tabs are the topmost (the breadcrumb and explorer are below).
+        let tab = |d: &mut crate::drive::Driver, k: usize| {
+            let r = d.text_rects(&format!("a_long_script_name_{k:02}.pine"));
+            r.into_iter().min_by(|a, b| a.top().total_cmp(&b.top()))
+        };
+        let last = tab(&mut d, 11).expect("the open file's tab");
+        let wheel = |d: &mut crate::drive::Driver, by: egui::Vec2| {
+            d.move_to(last.center());
+            d.frame(vec![egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: by,
+                phase: egui::TouchPhase::Move,
+                modifiers: Modifiers::NONE,
+            }]);
+            for _ in 0..30 {
+                d.frame(vec![]);
+            }
+        };
+        for by in [vec2(0.0, 150.0), vec2(150.0, 0.0)] {
+            let before = tab(&mut d, 11).expect("in sight").left();
+            wheel(&mut d, by / 2.0);
+            let after = tab(&mut d, 11).expect("in sight").left();
+            assert!(after > before + 20.0, "{by:?}: {before} to {after}");
+        }
+        // Another file opened: its tab comes into sight.
+        d.app.open_in_editor("a_long_script_name_00.pine");
+        for _ in 0..60 {
+            d.frame(vec![]);
+        }
+        let first = tab(&mut d, 0).expect("the first tab");
+        assert!(
+            first.top() < last.bottom() && first.bottom() > last.top(),
+            "{first:?} {last:?}"
+        );
     }
 
     #[test]
@@ -4430,7 +4544,7 @@ mod tests {
                 .center()
         };
         let from = row(&mut d, "alpha");
-        let to = row(&mut d, "Scripts");
+        let to = row(&mut d, "Files");
         d.drag(from, to);
         settle(&mut d);
         assert!(root.join("alpha/inner/x.pine").exists(), "{}", d.app.editor.status);
@@ -4477,7 +4591,7 @@ mod tests {
         for f in ["c.md", "data.csv", "notes.txt"] {
             row(&mut d, f);
         }
-        // Markdown and CSV open rendered; text as text.
+        // Markdown shows live, CSV as a table; text as text.
         let p = row(&mut d, "c.md").center();
         d.click(p);
         settle(&mut d);
@@ -4485,7 +4599,7 @@ mod tests {
             d.app
                 .editor
                 .doc()
-                .is_some_and(|x| x.lang == Lang::Markdown && x.preview)
+                .is_some_and(|x| x.lang == Lang::Markdown && !x.preview)
         );
         assert!(d.text_rect("Plan heading").is_some(), "the heading, rendered");
         let p = row(&mut d, "data.csv").center();

@@ -719,6 +719,9 @@ msgstr "アテネ"
 msgid "Attach files"
 msgstr "ファイルを添付"
 
+msgid "Attachments"
+msgstr "添付ファイル"
+
 msgid "Aug"
 msgstr "8月"
 
@@ -1213,6 +1216,9 @@ msgstr "現金"
 msgid "Categories"
 msgstr "カテゴリー"
 
+msgid "Caution"
+msgstr "警告"
+
 msgid "Center on the last price"
 msgstr "最終価格を中央に"
 
@@ -1429,14 +1435,17 @@ msgstr "バックアップ先フォルダーを選択"
 msgid "Choose a device"
 msgstr "デバイスを選択"
 
-msgid "Choose a scripts folder"
-msgstr "スクリプトフォルダーを選択"
+msgid "Choose a folder for the Editor's files"
+msgstr "エディターのファイル用フォルダーを選択"
 
 msgid "Choose a snapshots folder"
 msgstr "スナップショットフォルダーを選択"
 
 msgid "Choose a source for US stocks, Indian stocks and forex in Settings → Data providers."
 msgstr "米国株、インド株、FXの取得元を設定 → データプロバイダーで選べます。"
+
+msgid "Choose an attachments folder"
+msgstr "添付ファイルのフォルダーを選択"
 
 msgid "Choose file"
 msgstr "ファイルを選択"
@@ -1788,6 +1797,10 @@ msgstr "エクスポートできません。"
 #, message
 msgid "Couldn't export: {e}"
 msgstr "エクスポートできません: {e}"
+
+#, message
+msgid "Couldn't find {file}."
+msgstr "{file}が見つかりませんでした。"
 
 msgid "Couldn't get the import ready."
 msgstr "インポートの準備ができませんでした。"
@@ -2747,6 +2760,9 @@ msgstr "フィボナッチ"
 msgid "Fifteen official libraries work with import, older versions too, and many more published scripts run."
 msgstr "15の公式ライブラリが旧バージョンも含めてimportで使え、動く公開スクリプトも大幅に増えました。"
 
+msgid "Files"
+msgstr "ファイル"
+
 msgid "Fill"
 msgstr "塗り"
 
@@ -3240,6 +3256,9 @@ msgstr "どの言語でも、アイコンが隣の文字と同じ高さにそろ
 msgid "Id-Ul-Fitr"
 msgstr "イード・アル＝フィトル"
 
+msgid "Images"
+msgstr "画像"
+
 msgid "Import"
 msgstr "インポート"
 
@@ -3258,8 +3277,11 @@ msgstr "ファイルからインポート"
 msgid "Import from {0}"
 msgstr "{0}からインポート"
 
-msgid "Imported. Press Run in the Script Editor to start it."
-msgstr "インポートしました。スクリプトエディターで「実行」を押すと開始します。"
+msgid "Important"
+msgstr "重要"
+
+msgid "Imported. Press Run in the Editor to start it."
+msgstr "インポートしました。エディターで「実行」を押すと開始します。"
 
 msgid "Importing"
 msgstr "インポート中"
@@ -3344,6 +3366,9 @@ msgstr "入力"
 
 msgid "Inputs share rows, show help and grey out until another turns them on. Time inputs have a calendar, and a script's time and price points can be placed and dragged right on the chart."
 msgstr "入力は行を共有し、ヘルプを表示し、別の入力がオンにするまでグレーになります。時刻の入力にはカレンダーがあり、スクリプトの時刻と価格のポイントはチャート上で置いてドラッグできます。"
+
+msgid "Insert an image"
+msgstr "画像を挿入"
 
 msgid "Inside"
 msgstr "内側"
@@ -4764,6 +4789,9 @@ msgstr "未インストール"
 msgid "Not set up"
 msgstr "未設定"
 
+msgid "Note"
+msgstr "メモ"
+
 msgid "Nothing coming up"
 msgstr "予定はありません"
 
@@ -4974,15 +5002,15 @@ msgstr "パネルを開く"
 msgid "Open snapshots folder"
 msgstr "スナップショットフォルダーを開く"
 
+msgid "Open the files folder"
+msgstr "ファイルのフォルダーを開く"
+
 #, message
 msgid "Open the layout {0}"
 msgstr "レイアウト{0}を開く"
 
 msgid "Open the market overview"
 msgstr "マーケット概要を開く"
-
-msgid "Open the scripts folder"
-msgstr "スクリプトフォルダーを開く"
 
 msgid "Open this formula"
 msgstr "この式を開く"
@@ -6368,9 +6396,6 @@ msgstr "スクリーナーのテンプレート"
 msgid "Script"
 msgstr "スクリプト"
 
-msgid "Script Editor"
-msgstr "スクリプトエディター"
-
 msgid "Script failed"
 msgstr "スクリプト失敗"
 
@@ -6670,6 +6695,9 @@ msgstr "価格を表示"
 
 msgid "Show symbol logos"
 msgstr "銘柄ロゴを表示"
+
+msgid "Show the Editor's shortcuts"
+msgstr "エディターのショートカットを表示"
 
 msgid "Show the drawing toolbar"
 msgstr "描画ツールバーを表示"
@@ -7318,8 +7346,8 @@ msgstr "エージェントにできることが増えました"
 msgid "The agent knows more"
 msgstr "エージェントがもっと詳しく"
 
-msgid "The agent's cursor draws on the chart, works the panels and types its code into the Script Editor."
-msgstr "エージェントのカーソルがチャートに描画し、パネルを操作し、スクリプトエディターにコードを入力します。"
+msgid "The agent's cursor draws on the chart, works the panels and types its code into the Editor."
+msgstr "エージェントのカーソルがチャートに描画し、パネルを操作し、エディターにコードを入力します。"
 
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
 msgstr "「実行」の隣の虫のボタンで、スクリプトをバーごとに進め、各バーでの全変数の値を表示します。"
@@ -7531,6 +7559,9 @@ msgstr "時間枠"
 
 msgid "Timezone"
 msgstr "タイムゾーン"
+
+msgid "Tip"
+msgstr "ヒント"
 
 msgid "Tiradentes"
 msgstr "チラデンテス"
@@ -8122,6 +8153,9 @@ msgstr "ウォッチリスト、スクリーナー、すべてのメニューを
 
 msgid "Walk-forward"
 msgstr "ウォークフォワード"
+
+msgid "Warning"
+msgstr "注意"
 
 msgid "Warsaw"
 msgstr "ワルシャワ"
@@ -8838,8 +8872,8 @@ msgid "{file} was imported, and Python has full access to this computer. Press R
 msgstr "{file}はインポートされたもので、Pythonはこのコンピューターに完全にアクセスできます。信頼できる場合はもう一度「実行」を押してください。"
 
 #, message
-msgid "{file} was imported. To run it, open it in the Script Editor and press Run."
-msgstr "{file}をインポートしました。実行するにはスクリプトエディターで開いて「実行」を押してください。"
+msgid "{file} was imported. To run it, open it in the Editor and press Run."
+msgstr "{file}をインポートしました。実行するにはエディターで開いて「実行」を押してください。"
 
 msgid "{here} and above"
 msgstr "{here} 以上"
@@ -8983,8 +9017,8 @@ msgstr "{unsaved}個のスクリプトに未保存の変更があります。含
 msgid "{what} placed."
 msgstr "{what}を発注しました。"
 
-msgid "{what}, and Python has full access to this computer. Nothing will run until you press Run in the Script Editor."
-msgstr "{what}。Pythonはこのコンピューターに完全にアクセスできます。スクリプトエディターで「実行」を押すまで何も実行されません。"
+msgid "{what}, and Python has full access to this computer. Nothing will run until you press Run in the Editor."
+msgstr "{what}。Pythonはこのコンピューターに完全にアクセスできます。エディターで「実行」を押すまで何も実行されません。"
 
 msgid "{word} · made-up book (demo)"
 msgstr "{word} · 架空の板 (デモ)"

@@ -38,10 +38,14 @@ flate2 = "1.1"
 # (sysfonts.rs); mapped, not read, so only glyphs drawn cost memory.
 fontdb = { version = "0.24", default-features = false, features = ["std", "fs", "fontconfig"] }
 memmap2 = "0.9"
+# Pictures in Markdown notes (editor/live.rs); png was in the tree already.
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
 png = "0.18"
 pollster = "1.0.1"
 base64 = "0.22.1"
 percent-encoding = "2.3.2"
+# Markdown's structure, with where each piece is in the text (editor/live.rs).
+pulldown-cmark = { version = "0.13.6", default-features = false }
 rayon = "1.10"
 # The Script Editor's Find (already in the tree through opentern-script).
 regex = "1.13"

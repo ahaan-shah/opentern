@@ -187,7 +187,7 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   box (folded once a turn of 3+ finishes; open while live); user bubbles are drawn
   by hand (left-aligned text); replies use 1.55 line height; inline code is a soft
   terracotta (no background: egui paints it at full line height); script names in
-  replies are links to the Script Editor (`inline` lays out its own galley only
+  replies are links to the Editor (`inline` lays out its own galley only
   when a line has one, so other text stays selectable); menus open upward and fit
   the pane; scrollbars are floating and hidden until used. Models are exact ids
   shown by name. **The list comes from Claude Code** (`process::models`: a
@@ -265,7 +265,7 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   menu), the title, and round buttons for usage, chats and a new chat. Usage meters: a
   plain bar with a mark for how much of the window's time has passed, red from 85%.
   Steps are one pill (the last step and how many) that opens into a card.
-  Code has the Script Editor's colours and its own sideways scrolling. The effort slider
+  Code has the Editor's colours and its own sideways scrolling. The effort slider
   is the same bar with a thumb that keeps up with the pointer and picks on release.
   **A hover-only control must keep its room** (reply copy buttons once shifted the chat
   as they came and went: `hovering_replies_moves_nothing`). Claude Code 2.1.332 lists
@@ -623,7 +623,7 @@ General → "Agent animations" (`App::agent_anim`, store key
   percentage; `tab`) and the side one (`side_width`: narrow, normal, wide, max
   or a percentage of the window; alone it leaves the bottom panel be), and
   says what share they took. `strategy_report` opens the Report's tab, unless
-  the Script Editor has unsaved edits.
+  the Editor has unsaved edits.
 - **`screener` sets the table's columns:** `columns` (the only ones shown;
   `scripts` = every indicator's), `hide`, `show`.
 - **Chart** (`chart/agent.rs`): drawings the agent adds are in the chart at
@@ -636,7 +636,7 @@ General → "Agent animations" (`App::agent_anim`, store key
 - **No "clear the agent's drawings" chip** (built, then dropped: the
   maintainer found it bloat on the chart, and it overlapped the legend and
   multi-chart's maximize). The eraser, undo, or asking the agent do it.
-- **Script Editor** (`claude/typing.rs`): Claude Code's tool calls stream
+- **Editor** (`claude/typing.rs`): Claude Code's tool calls stream
   (`ToolStart`/`ToolDelta` from `input_json_delta`; `fields` reads the JSON
   so far), so a Write or Edit to a script types in as the model writes it.
   The others' edits play from the file as it was when the call started to
@@ -707,7 +707,7 @@ inside the agent's desktop app (`Places::desktop`):
   Enough bars are asked for to reach `from` (at most 20000).
 - `symbol_info`, `export {what: bars|indicator|trades|screener, file}` (a
   relative `.csv` path in the scripts folder; `..` and full paths refused),
-  `indicator {action: values}`, `debug_script` (the Script Editor's debugger,
+  `indicator {action: values}`, `debug_script` (the Editor's debugger,
   `Wait::Debug`).
 - Alerts made with `tell_chat` are kept on the chat (`Chat::alerts`); when one
   fires (`fire_alert` → `claude_alert_fired`) the chat gets a note, and the

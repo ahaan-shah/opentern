@@ -719,6 +719,9 @@ msgstr "Aten"
 msgid "Attach files"
 msgstr "Bifoga filer"
 
+msgid "Attachments"
+msgstr "Bilagor"
+
 msgid "Aug"
 msgstr "aug"
 
@@ -1213,6 +1216,9 @@ msgstr "Kontanter"
 msgid "Categories"
 msgstr "Kategorier"
 
+msgid "Caution"
+msgstr "Försiktighet"
+
 msgid "Center on the last price"
 msgstr "Centrera på senaste priset"
 
@@ -1429,14 +1435,17 @@ msgstr "Välj en mapp för säkerhetskopior"
 msgid "Choose a device"
 msgstr "Välj en enhet"
 
-msgid "Choose a scripts folder"
-msgstr "Välj en skriptmapp"
+msgid "Choose a folder for the Editor's files"
+msgstr "Välj en mapp för Redigerarens filer"
 
 msgid "Choose a snapshots folder"
 msgstr "Välj en mapp för ögonblicksbilder"
 
 msgid "Choose a source for US stocks, Indian stocks and forex in Settings → Data providers."
 msgstr "Välj en källa för amerikanska aktier, indiska aktier och valutor i Inställningar → Dataleverantörer."
+
+msgid "Choose an attachments folder"
+msgstr "Välj en mapp för bilagor"
 
 msgid "Choose file"
 msgstr "Välj fil"
@@ -1788,6 +1797,10 @@ msgstr "Det gick inte att exportera."
 #, message
 msgid "Couldn't export: {e}"
 msgstr "Det gick inte att exportera: {e}"
+
+#, message
+msgid "Couldn't find {file}."
+msgstr "Kunde inte hitta {file}."
 
 msgid "Couldn't get the import ready."
 msgstr "Det gick inte att förbereda importen."
@@ -2747,6 +2760,9 @@ msgstr "Fibonacci"
 msgid "Fifteen official libraries work with import, older versions too, and many more published scripts run."
 msgstr "Femton officiella bibliotek fungerar med import, även äldre versioner, och många fler publicerade skript går att köra."
 
+msgid "Files"
+msgstr "Filer"
+
 msgid "Fill"
 msgstr "Fyllning"
 
@@ -3240,6 +3256,9 @@ msgstr "Ikonerna ligger i höjd med orden bredvid, på alla språk."
 msgid "Id-Ul-Fitr"
 msgstr "Id al-fitr"
 
+msgid "Images"
+msgstr "Bilder"
+
 msgid "Import"
 msgstr "Importera"
 
@@ -3258,8 +3277,11 @@ msgstr "Importera från fil"
 msgid "Import from {0}"
 msgstr "Importera från {0}"
 
-msgid "Imported. Press Run in the Script Editor to start it."
-msgstr "Importerat. Tryck på Kör i Skriptredigeraren för att starta."
+msgid "Important"
+msgstr "Viktigt"
+
+msgid "Imported. Press Run in the Editor to start it."
+msgstr "Importerat. Tryck på Kör i Redigeraren för att starta."
 
 msgid "Importing"
 msgstr "Importerar"
@@ -3344,6 +3366,9 @@ msgstr "Indata"
 
 msgid "Inputs share rows, show help and grey out until another turns them on. Time inputs have a calendar, and a script's time and price points can be placed and dragged right on the chart."
 msgstr "Indata delar rad, visar hjälp och blir gråa tills en annan slår på dem. Tidsindata har en kalender, och ett skripts tids- och prispunkter kan placeras och dras direkt i diagrammet."
+
+msgid "Insert an image"
+msgstr "Infoga en bild"
 
 msgid "Inside"
 msgstr "Inuti"
@@ -4764,6 +4789,9 @@ msgstr "Inte installerat"
 msgid "Not set up"
 msgstr "Inte konfigurerat"
 
+msgid "Note"
+msgstr "Obs"
+
 msgid "Nothing coming up"
 msgstr "Inget på gång"
 
@@ -4974,15 +5002,15 @@ msgstr "Öppna panelen"
 msgid "Open snapshots folder"
 msgstr "Öppna mappen för ögonblicksbilder"
 
+msgid "Open the files folder"
+msgstr "Öppna filmappen"
+
 #, message
 msgid "Open the layout {0}"
 msgstr "Öppna layouten {0}"
 
 msgid "Open the market overview"
 msgstr "Öppna marknadsöversikten"
-
-msgid "Open the scripts folder"
-msgstr "Öppna skriptmappen"
 
 msgid "Open this formula"
 msgstr "Öppna den här formeln"
@@ -6368,9 +6396,6 @@ msgstr "Filtermallar"
 msgid "Script"
 msgstr "Skript"
 
-msgid "Script Editor"
-msgstr "Skriptredigerare"
-
 msgid "Script failed"
 msgstr "Skriptet misslyckades"
 
@@ -6670,6 +6695,9 @@ msgstr "Visa priser"
 
 msgid "Show symbol logos"
 msgstr "Visa symbollogotyper"
+
+msgid "Show the Editor's shortcuts"
+msgstr "Visa Redigerarens kortkommandon"
 
 msgid "Show the drawing toolbar"
 msgstr "Visa ritverktygsfältet"
@@ -7318,8 +7346,8 @@ msgstr "Agenten gör mer åt dig"
 msgid "The agent knows more"
 msgstr "Agenten vet mer"
 
-msgid "The agent's cursor draws on the chart, works the panels and types its code into the Script Editor."
-msgstr "Agentens markör ritar på diagrammet, använder panelerna och skriver sin kod i Skriptredigeraren."
+msgid "The agent's cursor draws on the chart, works the panels and types its code into the Editor."
+msgstr "Agentens markör ritar på diagrammet, använder panelerna och skriver sin kod i Redigeraren."
 
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
 msgstr "Insektsknappen bredvid Kör stegar ditt skript genom staplarna och visar varje variabels värde på var och en."
@@ -7531,6 +7559,9 @@ msgstr "Tidsram"
 
 msgid "Timezone"
 msgstr "Tidszon"
+
+msgid "Tip"
+msgstr "Tips"
 
 msgid "Tiradentes"
 msgstr ""
@@ -8122,6 +8153,9 @@ msgstr "Gå igenom bevakningslistan, aktiefiltret och alla menyer med ↑ ↓, �
 
 msgid "Walk-forward"
 msgstr "Walk-forward"
+
+msgid "Warning"
+msgstr "Varning"
 
 msgid "Warsaw"
 msgstr "Warszawa"
@@ -8838,8 +8872,8 @@ msgid "{file} was imported, and Python has full access to this computer. Press R
 msgstr "{file} importerades, och Python har full åtkomst till datorn. Tryck på Kör igen om du litar på det."
 
 #, message
-msgid "{file} was imported. To run it, open it in the Script Editor and press Run."
-msgstr "{file} importerades. Öppna det i Skriptredigeraren och tryck på Kör för att köra det."
+msgid "{file} was imported. To run it, open it in the Editor and press Run."
+msgstr "{file} importerades. Öppna det i Redigeraren och tryck på Kör för att köra det."
 
 msgid "{here} and above"
 msgstr "{here} och uppåt"
@@ -8983,8 +9017,8 @@ msgstr "{unsaved} skript har osparade ändringar. Spara dem för att ta med dem.
 msgid "{what} placed."
 msgstr "{what}: lagd."
 
-msgid "{what}, and Python has full access to this computer. Nothing will run until you press Run in the Script Editor."
-msgstr "{what}, och Python har full åtkomst till datorn. Inget körs förrän du trycker på Kör i Skriptredigeraren."
+msgid "{what}, and Python has full access to this computer. Nothing will run until you press Run in the Editor."
+msgstr "{what}, och Python har full åtkomst till datorn. Inget körs förrän du trycker på Kör i Redigeraren."
 
 msgid "{word} · made-up book (demo)"
 msgstr "{word} · påhittad orderbok (demo)"

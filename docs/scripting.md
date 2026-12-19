@@ -2,7 +2,7 @@
 
 Opentern runs indicators and strategies written in Pine Script®, Python, **Luau**,
 **JavaScript** and **TypeScript**. Put a `.luau`, `.js` or `.ts` file in the scripts
-folder (Script Editor → New script) and add it to the chart. It reloads whenever the
+folder (Editor → New script) and add it to the chart. It reloads whenever the
 file is saved, here or in your own editor.
 
 Luau, JavaScript and TypeScript run inside the app, sandboxed. They get no file,
@@ -63,7 +63,7 @@ up to 5,000 bars back.
 | `plot(value, title, { color, style, linewidth })` | `style`: `line`, `linebr`, `stepline`, `histogram`, `columns`, `area`, `circles` or `cross`. Title and style come from the first bars; `color` may change per bar |
 | `bgcolor(color)`, `barcolor(color)` | |
 | `alert(message)` | Pick "any alert() call" in the alert dialog |
-| `log(...)` (also `print` in Luau) | Shown in the Script Editor's console |
+| `log(...)` (also `print` in Luau) | Shown in the Editor's console |
 | `na(x)`, `nz(x, replacement)` | `NaN` is "no value" |
 | `close(n)`, `open(n)`, `high(n)`, `low(n)`, `volume(n)`, `time(n)` | `n` bars ago |
 

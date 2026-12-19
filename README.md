@@ -23,7 +23,7 @@ telemetry. Your data stays on your computer.
 ## Features
 
 **Laid out like TradingView.** Drawing tools on the left, symbol and interval in
-the top bar, widgets on the right, and the Script Editor, Strategy Report and
+the top bar, widgets on the right, and the Editor, Strategy Report and
 Paper Trading along the bottom. Traders already know where everything is. It just
 opens faster and asks your computer for less.
 
@@ -97,7 +97,7 @@ own, and nothing runs until you send a message. OpenCode also runs local models
 
 <table>
 <tr>
-<td><img src="site/media/editor.webp" alt="The Script Editor"></td>
+<td><img src="site/media/editor.webp" alt="The Editor"></td>
 <td><img src="site/media/lab.webp" alt="The Strategy Lab's optimizer heatmap"></td>
 </tr>
 <tr>

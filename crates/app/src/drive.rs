@@ -2389,6 +2389,31 @@ mod tests {
         assert_eq!(d.app.panics, 0);
     }
 
+    /// How long Cumulative Volume Delta takes on real data, the first time.
+    #[test]
+    #[ignore = "real services"]
+    fn volume_delta_loads_soon() {
+        let mut d = Driver::live("cvd-live");
+        let m15 = opentern_core::Timeframe::parse("15").unwrap();
+        d.app.set_interval(m15);
+        d.wait(|a| a.chart.tf == m15 && a.chart.bars.len() > 500);
+        let t0 = std::time::Instant::now();
+        let b = crate::sources::BUNDLED
+            .iter()
+            .find(|b| b.name == "Cumulative Volume Delta");
+        d.app.add_script(b.unwrap().file);
+        let have = |a: &App| {
+            let s = a.chart.studies.last().filter(|s| s.meta().id.contains("pine:"));
+            s.and_then(|s| s.inst.out.plots.first())
+                .map_or(0, |p| p.iter().filter(|v| v.is_finite()).count())
+        };
+        d.wait(|a| have(a) > 100);
+        eprintln!("the newest bars: {:?} ({} of them)", t0.elapsed(), have(&d.app));
+        let whole = d.app.chart.bars.len() * 9 / 10;
+        d.wait(|a| have(a) > whole);
+        eprintln!("the whole chart: {:?}", t0.elapsed());
+    }
+
     /// The built-ins made with TradingView's libraries run from the app:
     /// Cumulative Volume Delta asks for the minutes inside the chart's hours.
     #[test]
@@ -3409,6 +3434,10 @@ mod formula_tests {
             d.app.open_settings(crate::settings::Cat::General);
             assert!(!d.texts().iter().any(|text| text == "Up/down colours"));
             d.app.open_settings(crate::settings::Cat::Chart);
+            // The panels beside it slide away first.
+            for _ in 0..60 {
+                d.frame(vec![]);
+            }
             let mut option = None;
             for _ in 0..30 {
                 option = d

@@ -719,6 +719,9 @@ msgstr "Афины"
 msgid "Attach files"
 msgstr "Прикрепить файлы"
 
+msgid "Attachments"
+msgstr "Вложения"
+
 msgid "Aug"
 msgstr "авг."
 
@@ -1213,6 +1216,9 @@ msgstr "Наличные"
 msgid "Categories"
 msgstr "Категории"
 
+msgid "Caution"
+msgstr "Осторожно"
+
 msgid "Center on the last price"
 msgstr "Центрировать на последней цене"
 
@@ -1429,14 +1435,17 @@ msgstr "Выберите папку для копий"
 msgid "Choose a device"
 msgstr "Выберите устройство"
 
-msgid "Choose a scripts folder"
-msgstr "Выберите папку скриптов"
+msgid "Choose a folder for the Editor's files"
+msgstr "Выберите папку для файлов редактора"
 
 msgid "Choose a snapshots folder"
 msgstr "Выберите папку снимков"
 
 msgid "Choose a source for US stocks, Indian stocks and forex in Settings → Data providers."
 msgstr "Выберите источник для акций США, индийских акций и форекса в разделе Настройки → Поставщики данных."
+
+msgid "Choose an attachments folder"
+msgstr "Выберите папку вложений"
 
 msgid "Choose file"
 msgstr "Выбрать файл"
@@ -1788,6 +1797,10 @@ msgstr "Не удалось экспортировать."
 #, message
 msgid "Couldn't export: {e}"
 msgstr "Не удалось экспортировать: {e}"
+
+#, message
+msgid "Couldn't find {file}."
+msgstr "Не удалось найти {file}."
 
 msgid "Couldn't get the import ready."
 msgstr "Не удалось подготовить импорт."
@@ -2747,6 +2760,9 @@ msgstr "Фибоначчи"
 msgid "Fifteen official libraries work with import, older versions too, and many more published scripts run."
 msgstr "Пятнадцать официальных библиотек работают через import, старые версии тоже, и запускается гораздо больше опубликованных скриптов."
 
+msgid "Files"
+msgstr "Файлы"
+
 msgid "Fill"
 msgstr "Заливка"
 
@@ -3240,6 +3256,9 @@ msgstr "Значки стоят на одном уровне со словами
 msgid "Id-Ul-Fitr"
 msgstr "Ураза-байрам"
 
+msgid "Images"
+msgstr "Изображения"
+
 msgid "Import"
 msgstr "Импорт"
 
@@ -3258,8 +3277,11 @@ msgstr "Импорт из файла"
 msgid "Import from {0}"
 msgstr "Импорт из {0}"
 
-msgid "Imported. Press Run in the Script Editor to start it."
-msgstr "Импортировано. Нажмите «Запустить» в редакторе скриптов."
+msgid "Important"
+msgstr "Важно"
+
+msgid "Imported. Press Run in the Editor to start it."
+msgstr "Импортировано. Нажмите «Запустить» в редакторе."
 
 msgid "Importing"
 msgstr "Импорт"
@@ -3344,6 +3366,9 @@ msgstr "Параметры"
 
 msgid "Inputs share rows, show help and grey out until another turns them on. Time inputs have a calendar, and a script's time and price points can be placed and dragged right on the chart."
 msgstr "Параметры делят строку, показывают подсказку и становятся неактивными, пока другой их не включит. У параметров времени есть календарь, а точки времени и цены скрипта можно ставить и перетаскивать прямо на графике."
+
+msgid "Insert an image"
+msgstr "Вставить изображение"
 
 msgid "Inside"
 msgstr "Внутри"
@@ -4764,6 +4789,9 @@ msgstr "Не установлено"
 msgid "Not set up"
 msgstr "Не настроено"
 
+msgid "Note"
+msgstr "Примечание"
+
 msgid "Nothing coming up"
 msgstr "Ничего не ожидается"
 
@@ -4974,15 +5002,15 @@ msgstr "Открыть панель"
 msgid "Open snapshots folder"
 msgstr "Открыть папку снимков"
 
+msgid "Open the files folder"
+msgstr "Открыть папку файлов"
+
 #, message
 msgid "Open the layout {0}"
 msgstr "Открыть макет {0}"
 
 msgid "Open the market overview"
 msgstr "Открыть обзор рынка"
-
-msgid "Open the scripts folder"
-msgstr "Открыть папку скриптов"
 
 msgid "Open this formula"
 msgstr "Открыть эту формулу"
@@ -6368,9 +6396,6 @@ msgstr "Шаблоны скринера"
 msgid "Script"
 msgstr "Скрипт"
 
-msgid "Script Editor"
-msgstr "Редактор скриптов"
-
 msgid "Script failed"
 msgstr "Ошибка скрипта"
 
@@ -6670,6 +6695,9 @@ msgstr "Показывать цены"
 
 msgid "Show symbol logos"
 msgstr "Показывать логотипы символов"
+
+msgid "Show the Editor's shortcuts"
+msgstr "Показать сочетания клавиш редактора"
 
 msgid "Show the drawing toolbar"
 msgstr "Показать панель рисования"
@@ -7318,8 +7346,8 @@ msgstr "Агент умеет больше"
 msgid "The agent knows more"
 msgstr "Агент знает больше"
 
-msgid "The agent's cursor draws on the chart, works the panels and types its code into the Script Editor."
-msgstr "Курсор агента рисует на графике, работает с панелями и набирает код в редакторе скриптов."
+msgid "The agent's cursor draws on the chart, works the panels and types its code into the Editor."
+msgstr "Курсор агента рисует на графике, работает с панелями и набирает код в редакторе."
 
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
 msgstr "Кнопка с жуком рядом с «Запустить» проводит скрипт по барам и показывает значение каждой переменной на каждом из них."
@@ -7531,6 +7559,9 @@ msgstr "Таймфрейм"
 
 msgid "Timezone"
 msgstr "Часовой пояс"
+
+msgid "Tip"
+msgstr "Совет"
 
 msgid "Tiradentes"
 msgstr "Тирадентис"
@@ -8122,6 +8153,9 @@ msgstr "Ходите по списку, скринеру и любому мен�
 
 msgid "Walk-forward"
 msgstr "Walk-forward"
+
+msgid "Warning"
+msgstr "Предупреждение"
 
 msgid "Warsaw"
 msgstr "Варшава"
@@ -8838,8 +8872,8 @@ msgid "{file} was imported, and Python has full access to this computer. Press R
 msgstr "{file} импортирован, а у Python полный доступ к этому компьютеру. Нажмите «Запустить» ещё раз, если доверяете ему."
 
 #, message
-msgid "{file} was imported. To run it, open it in the Script Editor and press Run."
-msgstr "{file} импортирован. Чтобы запустить, откройте его в редакторе скриптов и нажмите «Запустить»."
+msgid "{file} was imported. To run it, open it in the Editor and press Run."
+msgstr "{file} импортирован. Чтобы запустить, откройте его в редакторе и нажмите «Запустить»."
 
 msgid "{here} and above"
 msgstr "{here} и выше"
@@ -8983,8 +9017,8 @@ msgstr "Скриптов с несохранёнными изменениями:
 msgid "{what} placed."
 msgstr "{what}: выставлено."
 
-msgid "{what}, and Python has full access to this computer. Nothing will run until you press Run in the Script Editor."
-msgstr "{what}, а у Python полный доступ к этому компьютеру. Ничего не запустится, пока вы не нажмёте «Запустить» в редакторе скриптов."
+msgid "{what}, and Python has full access to this computer. Nothing will run until you press Run in the Editor."
+msgstr "{what}, а у Python полный доступ к этому компьютеру. Ничего не запустится, пока вы не нажмёте «Запустить» в редакторе."
 
 msgid "{word} · made-up book (demo)"
 msgstr "{word} · выдуманный стакан (демо)"

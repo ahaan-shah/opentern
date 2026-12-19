@@ -22,6 +22,9 @@ pub struct FeedReq {
     pub symbol: String,
     pub tf: Timeframe,
     seq: u64,
+    /// A first, short fetch of just what's on screen, while the whole
+    /// history comes in.
+    first: Option<u64>,
     asked: Instant,
     pending: bool,
 }
@@ -44,6 +47,21 @@ fn bars_needed(chart: &[Bar], chart_tf: Timeframe, tf: Timeframe) -> usize {
     let lower = chart_tf.millis().is_none_or(|c| ms < c);
     let most = if lower { 200_000 } else { 20_000 };
     ((span / ms) as usize + 300).clamp(300, most)
+}
+
+/// Fetches this long or longer show their newest part first.
+const LONG: usize = 8_000;
+/// Bars of it before what's on screen: more than a day of minutes, so a
+/// volume delta that starts over each day is whole on the days shown.
+const LEAD: usize = 2_000;
+
+/// How many bars of `tf` a first look needs: from the chart's bar `left`
+/// (the leftmost on screen) to now. `None` when the whole fetch is short, or
+/// the look would be most of it.
+fn first_look(chart: &[Bar], left: usize, tf: Timeframe, count: usize) -> Option<usize> {
+    let (a, b) = (chart.get(left)?, chart.last()?);
+    let n = ((b.time - a.time).max(0) / tf.millis()?.max(1)) as usize + LEAD;
+    (count >= LONG && n * 2 <= count).then_some(n)
 }
 
 /// How the studies have to catch up with a feed response.
@@ -151,9 +169,15 @@ impl App {
     pub(crate) fn request_feeds(&mut self) {
         let mut wanted: Vec<(String, Timeframe)> = Vec::new();
         let mut read: HashSet<String> = HashSet::new();
+        // A strategy waits for all of it: trades on half its history would
+        // be wrong ones.
+        let mut whole: HashSet<String> = HashSet::new();
         for s in &self.chart.studies {
             if let Some(p) = s.inst.latest_state().and_then(|a| a.downcast_ref::<PineStudy>()) {
                 wanted.extend(p.wanted().iter().cloned());
+                if p.broker().is_some() {
+                    whole.extend(p.wanted().iter().map(|(sym, tf)| opentern_pine::feed_key(sym, *tf)));
+                }
                 read.extend(
                     p.wanted()
                         .iter()
@@ -164,6 +188,7 @@ impl App {
         }
         let now = Instant::now();
         let count_for = |tf| bars_needed(&self.chart.bars, self.chart.tf, tf);
+        let left = (self.chart.view.right - self.visible_bars()).max(0.0) as usize;
         let mut sends = Vec::new();
         for (sym, tf) in wanted {
             let key = opentern_pine::feed_key(&sym, tf);
@@ -173,17 +198,26 @@ impl App {
             let st = &mut self.feeds_state;
             st.next_seq += 1;
             let seq = SEQ_BASE + st.next_seq;
+            let count = count_for(tf);
+            let look = first_look(&self.chart.bars, left, tf, count).filter(|_| !whole.contains(&key));
+            let first = look.map(|n| {
+                st.next_seq += 1;
+                let seq = SEQ_BASE + st.next_seq;
+                sends.push((seq, sym.clone(), tf, n));
+                seq
+            });
             st.reqs.insert(
                 key,
                 FeedReq {
                     symbol: sym.clone(),
                     tf,
                     seq,
+                    first,
                     asked: now,
                     pending: true,
                 },
             );
-            sends.push((seq, sym, tf, count_for(tf)));
+            sends.push((seq, sym, tf, count));
         }
         // Refresh the minute-old feeds this chart's scripts read. Any other
         // is another chart's to refresh, or nobody's (issue #131).
@@ -205,10 +239,19 @@ impl App {
     /// its history) are replayed; a refresh only steps the studies over the
     /// newest bars.
     pub(crate) fn feed_fetched(&mut self, seq: u64, result: Result<Vec<Bar>, String>) {
-        let Some((key, req)) = self.feeds_state.reqs.iter_mut().find(|(_, r)| r.seq == seq) else {
+        let mine = |r: &FeedReq| r.seq == seq || r.first == Some(seq);
+        let Some((key, req)) = self.feeds_state.reqs.iter_mut().find(|(_, r)| mine(r)) else {
             return;
         };
-        req.pending = false;
+        if req.first == Some(seq) {
+            req.first = None;
+            // The whole history came first, or is still to come.
+            if !req.pending || result.as_ref().map_or(true, Vec::is_empty) {
+                return;
+            }
+        } else {
+            req.pending = false;
+        }
         let bars = match result {
             Ok(b) => b,
             // A refresh that failed (a network blip) keeps the bars the
@@ -339,6 +382,7 @@ mod tests {
                 symbol: "SOLUSDT".into(),
                 tf: d.app.chart.tf,
                 seq: 1,
+                first: None,
                 asked: old,
                 pending: false,
             },
@@ -347,6 +391,38 @@ mod tests {
         d.app.request_feeds();
         assert!(d.app.feeds_state.reqs[&used].pending, "in use: refreshed");
         assert!(!d.app.feeds_state.reqs[&left].pending, "read by nobody: idle");
+    }
+
+    /// A long history (the minute bars under a volume delta) shows its
+    /// newest part first; a short one comes at once.
+    #[test]
+    fn a_long_feed_shows_its_newest_part_first() {
+        let m15: Vec<Bar> = (0..5_000).map(|i| bar(i * 900_000, 1.0)).collect();
+        let tf = Timeframe::parse("1").unwrap();
+        let count = bars_needed(&m15, Timeframe::parse("15").unwrap(), tf);
+        assert!(count > 75_000);
+        let look = first_look(&m15, 4_850, tf, count).unwrap();
+        assert!((4_000..5_000).contains(&look), "{look}");
+        assert_eq!(first_look(&m15, 0, tf, count), None, "all of it is on screen");
+        assert_eq!(first_look(&m15, 4_990, tf, 1_000), None);
+
+        let mut d = crate::drive::Driver::new("feeds-first-look");
+        let key = two_scripts(&mut d);
+        let all = d.app.feeds.read().unwrap()[&key].as_ref().clone();
+        d.app.feeds.write().unwrap().remove(&key);
+        let r = d.app.feeds_state.reqs.get_mut(&key).unwrap();
+        (r.seq, r.first, r.pending) = (SEQ_BASE + 900, Some(SEQ_BASE + 901), true);
+        let newest = all[all.len() - 5..].to_vec();
+        d.app.feed_fetched(SEQ_BASE + 901, Ok(newest.clone()));
+        assert_eq!(*d.app.feeds.read().unwrap()[&key], newest);
+        assert!(d.app.feeds_state.reqs[&key].pending, "the rest is on its way");
+        d.app.feed_fetched(SEQ_BASE + 900, Ok(all.clone()));
+        assert_eq!(*d.app.feeds.read().unwrap()[&key], all);
+        assert!(!d.app.feeds_state.reqs[&key].pending);
+        // A first look that comes after the whole changes nothing.
+        d.app.feeds_state.reqs.get_mut(&key).unwrap().first = Some(SEQ_BASE + 901);
+        d.app.feed_fetched(SEQ_BASE + 901, Ok(newest));
+        assert_eq!(*d.app.feeds.read().unwrap()[&key], all);
     }
 
     #[test]
@@ -465,6 +541,7 @@ mod tests {
                 symbol,
                 tf,
                 seq,
+                first: None,
                 asked: now,
                 pending: true,
             },
@@ -514,6 +591,7 @@ mod tests {
                 symbol: "SOLUSDT".to_string(),
                 tf,
                 seq,
+                first: None,
                 asked: now,
                 pending: true,
             },
@@ -556,6 +634,7 @@ mod tests {
                 symbol: "SOLUSDT".to_string(),
                 tf,
                 seq,
+                first: None,
                 asked: now,
                 pending: true,
             },
@@ -582,6 +661,7 @@ mod tests {
                 symbol,
                 tf,
                 seq,
+                first: None,
                 asked: now,
                 pending: true,
             },

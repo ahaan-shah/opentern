@@ -91,7 +91,7 @@ pub fn specs() -> Value {
         ),
         tool(
             "export",
-            "Writes data straight to a CSV file in the scripts folder (it never passes through the chat, so it can be large): bars {symbol?, timeframe?, from?, to?, count?} (any symbol or interval; up to 20000), indicator {name, from?, to?, count?} (an indicator's or script's values on the chart's bars, every plot), trades {file of the strategy script?} (the Strategy Report's list of trades), screener (the screener's rows and columns). The user sees the file in the Script Editor's explorer.",
+            "Writes data straight to a CSV file in the scripts folder (it never passes through the chat, so it can be large): bars {symbol?, timeframe?, from?, to?, count?} (any symbol or interval; up to 20000), indicator {name, from?, to?, count?} (an indicator's or script's values on the chart's bars, every plot), trades {file of the strategy script?} (the Strategy Report's list of trades), screener (the screener's rows and columns). The user sees the file in the Editor's explorer.",
             json!({
                 "what": s("bars, indicator, trades or screener."),
                 "file": s("A path in the scripts folder, e.g. exports/btc-daily.csv."),
@@ -105,7 +105,7 @@ pub fn specs() -> Value {
         ),
         tool(
             "debug_script",
-            "Runs a Pine script in the Script Editor's debugger over the active chart's bars (with its inputs on the chart) and answers with its top-level variables' values bar by bar, as CSV, and where it stopped if it hit an error. Use it to find why a script misbehaves. Opens the Debug tab.",
+            "Runs a Pine script in the Editor's debugger over the active chart's bars (with its inputs on the chart) and answers with its top-level variables' values bar by bar, as CSV, and where it stopped if it hit an error. Use it to find why a script misbehaves. Opens the Debug tab.",
             json!({
                 "file": s("The script, in the scripts folder (default: the one open in the editor)."),
                 "vars": {"description": "Optional: only these variables (names)."},
@@ -177,7 +177,7 @@ pub fn specs() -> Value {
         ),
         tool(
             "open_in_editor",
-            "Opens a script in Opentern's Script Editor so the user can see it.",
+            "Opens a script in Opentern's Editor so the user can see it.",
             json!({"file": s("Path relative to the scripts folder.")}),
             &["file"]
         ),
@@ -694,7 +694,7 @@ impl App {
                 self.open_in_editor(&f);
                 self.layout.tab = Some(crate::shell::Tab::Editor);
                 self.last_tab = crate::shell::Tab::Editor;
-                text(format!("{f} is open in the Script Editor."))
+                text(format!("{f} is open in the Editor."))
             }
             "scripting_guide" => text(GUIDE),
             "chart_view" => match self.tool_chart_view_more(a) {

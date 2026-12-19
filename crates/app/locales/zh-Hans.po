@@ -719,6 +719,9 @@ msgstr "雅典"
 msgid "Attach files"
 msgstr "附加文件"
 
+msgid "Attachments"
+msgstr "附件"
+
 msgid "Aug"
 msgstr "8月"
 
@@ -1213,6 +1216,9 @@ msgstr "现金"
 msgid "Categories"
 msgstr "分类"
 
+msgid "Caution"
+msgstr "当心"
+
 msgid "Center on the last price"
 msgstr "以最新价居中"
 
@@ -1429,14 +1435,17 @@ msgstr "选择备份文件夹"
 msgid "Choose a device"
 msgstr "选择设备"
 
-msgid "Choose a scripts folder"
-msgstr "选择脚本文件夹"
+msgid "Choose a folder for the Editor's files"
+msgstr "选择编辑器文件的文件夹"
 
 msgid "Choose a snapshots folder"
 msgstr "选择快照文件夹"
 
 msgid "Choose a source for US stocks, Indian stocks and forex in Settings → Data providers."
 msgstr "在设置 → 数据提供商中为美股、印度股票和外汇选择来源。"
+
+msgid "Choose an attachments folder"
+msgstr "选择附件文件夹"
 
 msgid "Choose file"
 msgstr "选择文件"
@@ -1788,6 +1797,10 @@ msgstr "无法导出。"
 #, message
 msgid "Couldn't export: {e}"
 msgstr "无法导出：{e}"
+
+#, message
+msgid "Couldn't find {file}."
+msgstr "找不到 {file}。"
 
 msgid "Couldn't get the import ready."
 msgstr "无法准备导入。"
@@ -2747,6 +2760,9 @@ msgstr "斐波那契"
 msgid "Fifteen official libraries work with import, older versions too, and many more published scripts run."
 msgstr "十五个官方库可直接用 import，旧版本也行，能运行的已发布脚本也多了许多。"
 
+msgid "Files"
+msgstr "文件"
+
 msgid "Fill"
 msgstr "填充"
 
@@ -3240,6 +3256,9 @@ msgstr "在所有语言中，图标都与旁边的文字对齐。"
 msgid "Id-Ul-Fitr"
 msgstr "开斋节"
 
+msgid "Images"
+msgstr "图片"
+
 msgid "Import"
 msgstr "导入"
 
@@ -3258,8 +3277,11 @@ msgstr "从文件导入"
 msgid "Import from {0}"
 msgstr "从 {0} 导入"
 
-msgid "Imported. Press Run in the Script Editor to start it."
-msgstr "已导入。在脚本编辑器中点击“运行”即可启动。"
+msgid "Important"
+msgstr "重要"
+
+msgid "Imported. Press Run in the Editor to start it."
+msgstr "已导入。在编辑器中点击“运行”即可启动。"
 
 msgid "Importing"
 msgstr "正在导入"
@@ -3344,6 +3366,9 @@ msgstr "参数"
 
 msgid "Inputs share rows, show help and grey out until another turns them on. Time inputs have a calendar, and a script's time and price points can be placed and dragged right on the chart."
 msgstr "输入可以共用一行、显示帮助，并在另一个输入开启前不可用。时间输入带有日历，脚本的时间和价格点可以直接在图表上放置和拖动。"
+
+msgid "Insert an image"
+msgstr "插入图片"
 
 msgid "Inside"
 msgstr "内部"
@@ -4764,6 +4789,9 @@ msgstr "未安装"
 msgid "Not set up"
 msgstr "未设置"
 
+msgid "Note"
+msgstr "备注"
+
 msgid "Nothing coming up"
 msgstr "近期没有安排"
 
@@ -4974,15 +5002,15 @@ msgstr "打开面板"
 msgid "Open snapshots folder"
 msgstr "打开快照文件夹"
 
+msgid "Open the files folder"
+msgstr "打开文件所在文件夹"
+
 #, message
 msgid "Open the layout {0}"
 msgstr "打开布局 {0}"
 
 msgid "Open the market overview"
 msgstr "打开市场概览"
-
-msgid "Open the scripts folder"
-msgstr "打开脚本文件夹"
 
 msgid "Open this formula"
 msgstr "打开此公式"
@@ -6368,9 +6396,6 @@ msgstr "筛选器模板"
 msgid "Script"
 msgstr "脚本"
 
-msgid "Script Editor"
-msgstr "脚本编辑器"
-
 msgid "Script failed"
 msgstr "脚本失败"
 
@@ -6670,6 +6695,9 @@ msgstr "显示价格"
 
 msgid "Show symbol logos"
 msgstr "显示品种图标"
+
+msgid "Show the Editor's shortcuts"
+msgstr "显示编辑器的快捷键"
 
 msgid "Show the drawing toolbar"
 msgstr "显示绘图工具栏"
@@ -7318,8 +7346,8 @@ msgstr "代理能为你做更多事"
 msgid "The agent knows more"
 msgstr "智能体知道得更多"
 
-msgid "The agent's cursor draws on the chart, works the panels and types its code into the Script Editor."
-msgstr "代理的光标在图表上绘图、操作面板，并在脚本编辑器中输入代码。"
+msgid "The agent's cursor draws on the chart, works the panels and types its code into the Editor."
+msgstr "代理的光标在图表上绘图、操作面板，并在编辑器中输入代码。"
 
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
 msgstr "“运行”旁边的虫子按钮让脚本逐根 K 线执行，并显示每根 K 线上每个变量的值。"
@@ -7531,6 +7559,9 @@ msgstr "时间周期"
 
 msgid "Timezone"
 msgstr "时区"
+
+msgid "Tip"
+msgstr "提示"
 
 msgid "Tiradentes"
 msgstr "蒂拉登特斯日"
@@ -8122,6 +8153,9 @@ msgstr "用 ↑ ↓ 浏览自选、筛选器和所有菜单，按 Enter 打开�
 
 msgid "Walk-forward"
 msgstr "滚动优化"
+
+msgid "Warning"
+msgstr "警告"
 
 msgid "Warsaw"
 msgstr "华沙"
@@ -8838,8 +8872,8 @@ msgid "{file} was imported, and Python has full access to this computer. Press R
 msgstr "{file} 是导入的，而 Python 可完全访问这台电脑。如果信任它，请再次点击“运行”。"
 
 #, message
-msgid "{file} was imported. To run it, open it in the Script Editor and press Run."
-msgstr "{file} 已导入。要运行它，请在脚本编辑器中打开并点击“运行”。"
+msgid "{file} was imported. To run it, open it in the Editor and press Run."
+msgstr "{file} 已导入。要运行它，请在编辑器中打开并点击“运行”。"
 
 msgid "{here} and above"
 msgstr "{here} 及以上"
@@ -8983,8 +9017,8 @@ msgstr "{unsaved} 个脚本有未保存的更改。保存后才会包含在内�
 msgid "{what} placed."
 msgstr "{what}已提交。"
 
-msgid "{what}, and Python has full access to this computer. Nothing will run until you press Run in the Script Editor."
-msgstr "{what}，而 Python 可完全访问这台电脑。在脚本编辑器中点击“运行”之前，不会运行任何内容。"
+msgid "{what}, and Python has full access to this computer. Nothing will run until you press Run in the Editor."
+msgstr "{what}，而 Python 可完全访问这台电脑。在编辑器中点击“运行”之前，不会运行任何内容。"
 
 msgid "{word} · made-up book (demo)"
 msgstr "{word} · 虚构的订单簿（演示）"

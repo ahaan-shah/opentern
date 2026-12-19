@@ -369,6 +369,9 @@ fn rewrite_ids(v: &mut serde_json::Value, id: &dyn Fn(&str) -> Option<String>) -
     }
 }
 
+/// The folder for notes' pictures, in the scripts folder unless moved.
+pub const ATTACHMENTS: &str = "attachments";
+
 pub fn scan_scripts(root: &std::path::Path) -> (Vec<String>, Vec<String>) {
     scan(root, false)
 }
@@ -426,13 +429,22 @@ fn scan(root: &std::path::Path, all: bool) -> (Vec<String>, Vec<String>) {
 }
 
 impl App {
-    /// The scripts folder: the one picked in Settings → General, else
+    /// The scripts folder: the one picked in Settings → Editor, else
     /// `scripts` in the workspace.
     pub fn scripts_dir(&self) -> PathBuf {
         self.folders
             .scripts
             .clone()
             .unwrap_or_else(|| self.store.dir().join("scripts"))
+    }
+
+    /// Where pictures added to notes are saved: picked in Settings →
+    /// Editor, else `attachments` in the scripts folder.
+    pub fn attachments_dir(&self) -> PathBuf {
+        self.folders
+            .attachments
+            .clone()
+            .unwrap_or_else(|| self.scripts_dir().join(ATTACHMENTS))
     }
 
     /// Where snapshots are saved: picked in Settings → General, else
@@ -601,7 +613,7 @@ impl App {
             self.notify(
                 crate::icons::ph::WARNING,
                 nt!("Python script not started"),
-                &msg!("{file} was imported. To run it, open it in the Script Editor and press Run."),
+                &msg!("{file} was imported. To run it, open it in the Editor and press Run."),
                 None,
             );
         }
@@ -625,7 +637,7 @@ impl App {
             restore,
             desc: None,
             signature: String::new(),
-            error: held.then(|| nt!("Imported. Press Run in the Script Editor to start it.").to_string()),
+            error: held.then(|| nt!("Imported. Press Run in the Editor to start it.").to_string()),
             log: String::new(),
             sent_version: u64::MAX,
             sent_inputs: None,

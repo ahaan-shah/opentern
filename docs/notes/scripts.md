@@ -7,24 +7,47 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   close_all` with per-bar `when` series), `input.int/float/bool/string/source`,
   `plot`, `hline`, `Bars` (`.close`, `["hl2"]`, `.df()` with pandas), and `ta.*` in pure
   Python with Pine semantics (no numpy needed; numpy/pandas values accepted).
-- Scripts live in `<workspace>/scripts/`; the Script Editor tab lists them, creates
+- Scripts live in `<workspace>/scripts/` (shown as "Files"); the Editor tab (the Script
+  Editor until Dec 2026) lists them, creates
   Python/Pine from templates, highlights, saves (Ctrl+S), adds to chart, opens in your
   own editor (the chart reloads on save), shows errors and prints. Errors also show in
   the study's legend row.
 - The explorer also lists `.txt`, `.md` and `.csv` (`Lang::Text/Markdown/Csv`;
   `Lang::of_file` vs `Lang::of`, which stays scripts only, so nothing else
-  tries to run them). Markdown and CSV open rendered (`editor/preview.rs`;
-  Markdown through the agent panel's renderer, CSV a grid parsed once per
-  text). `AGENTS.md` in the scripts folder is named in every agent message.
+  tries to run them). CSV opens as a grid parsed once per text
+  (`editor/preview.rs`), with an Edit button. `AGENTS.md` in the scripts folder is named in every agent message.
+- **Markdown is a live preview** (`editor/live.rs`, as Obsidian's; no edit and
+  view modes). One `TextEdit` over the raw text, so copy, undo and Find work
+  as in code; `Page::read` (pulldown-cmark's offsets) says what each byte is,
+  `lay` lays each line out by itself and moves the rows (indents, gaps), with
+  hidden markup in a font too small to see. Rules to keep:
+  - The field is drawn at zero opacity and we paint the galley, the selection
+    and the cursor ourselves: egui's selection recolours the text and shows
+    what's hidden. A selection over several rows is one block as wide as the
+    page (line by line it looked ragged).
+  - Markup shows only where the cursor is (`Live::near`), and never changes
+    while the mouse is down, for 0.3 s after a click (a double click) or
+    while something is selected: nothing may move under a selection.
+  - Anything half typed must lay out: `half_typed_markdown_never_breaks` reads
+    a nasty note at every step. Ranges are bytes, so step by whole characters.
+  - A whole job without a section counts as empty and isn't drawn.
+  - Links open the web (by a click), headings and the Editor's own files only.
+    Web images are never fetched (no new outbound traffic).
+- **Pictures** go into `App::attachments_dir()` (setting `attachments_dir`,
+  default `<scripts>/attachments`), read and scaled on the rayon pool, with
+  their room kept from the file's header. They're found beside the note, in
+  the files folder, or by name in the attachments folder. The explorer hides
+  that folder while it only holds pictures. Export doesn't carry notes or
+  pictures, only scripts.
 - Rows arrange (`editor/arrange.rs`): a drop in a row's top or bottom part is
-  before or after it (an accent line), a folder's middle is into it. Each
+  before or after it (an accent line, as the watchlist's), a folder's middle is into it. Each
   folder's order is the workspace value `editor_order` (folder → names;
   names not in it follow, folders first); renames and moves update it
   (`order_follow`). Ctrl/Shift click picks rows (`Editor::picked`); a drag
   of a picked row lifts them all (`Lifted`), and Move to / Delete act on
   all. The Outline's open state is the value `editor_outline`.
 - The explorer moves scripts and folders (`move_script`): drag onto a folder,
-  onto a script (into its folder) or onto the Scripts row (the top), "Move to"
+  onto a script (into its folder) or onto the Files row (the top), "Move to"
   in a row's menu, or cut and paste. A folder never goes into itself; open
   tabs and scripts on the chart follow (`follow_move`, `follow_script_move`).
 - A row's menu Delete deletes at once; the Delete key asks twice in the

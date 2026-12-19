@@ -1016,6 +1016,18 @@ impl App {
                 .map(|uid| Step::erase(Spot::Study(chart, uid)))
                 .into_iter()
                 .collect(),
+            // Its name in the legend, as a click there opens its settings.
+            "indicator"
+                if matches!(
+                    action.as_str(),
+                    "set" | "style" | "visibility" | "defaults" | "show" | "hide"
+                ) =>
+            {
+                self.find_study(st(a, "name"))
+                    .map(|uid| Step::press(Spot::Study(chart, uid)))
+                    .into_iter()
+                    .collect()
+            }
             "drawings" if matches!(action.as_str(), "remove" | "clear") => {
                 let ids: Vec<u64> = match a.get("ids").and_then(Value::as_array) {
                     Some(v) if action == "remove" => v.iter().filter_map(Value::as_u64).collect(),
@@ -1878,6 +1890,24 @@ mod drive_tests {
         // An indicator, from its name in the legend.
         call(&mut d, "add_indicator", json!({"id": "rsi"}));
         frames(&mut d, 3.0);
+        // Its settings change as the cursor presses its name; reading them
+        // needs no cursor.
+        let length = |a: &App| {
+            let s = a.chart.studies.iter().find(|s| s.meta().id == "rsi").unwrap();
+            s.title(true)
+        };
+        let was = length(&d.app);
+        leads(
+            &mut d,
+            "indicator",
+            json!({"action": "set", "name": "RSI", "inputs": {"length": 21}}),
+        );
+        assert_eq!(length(&d.app), was);
+        let t = until(&mut d, |a| length(a) != was);
+        assert!((0.2..1.0).contains(&t), "{t}");
+        frames(&mut d, 2.0);
+        let get = json!({"action": "get", "name": "RSI"});
+        assert!(d.app.claude_tool(1, "r", &json!(1), "indicator", &get).is_some());
         let n = d.app.chart.studies.len();
         leads(&mut d, "remove_from_chart", json!({"name": "RSI"}));
         until(&mut d, |a| a.cursor.erased.len() == 1);

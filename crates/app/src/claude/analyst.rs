@@ -456,7 +456,7 @@ impl App {
             }
         }
         let Some(doc) = self.editor.doc() else {
-            return Some(error("No script is open in the Script Editor: give file."));
+            return Some(error("No script is open in the Editor: give file."));
         };
         if doc.lang != crate::scripting::Lang::Pine {
             return Some(error("The debugger runs Pine scripts only."));

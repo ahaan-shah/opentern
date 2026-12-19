@@ -1,6 +1,6 @@
 //! Settings: a page that takes the chart area (☰ or the gear opens it,
 //! Esc or × closes it), with its categories down the left: General
-//! (folders, theme, symbol logos), Chart, Data providers, Keyboard
+//! (folders, theme, symbol logos), Chart, Editor (its folders), Data providers, Keyboard
 //! shortcuts, Notifications (`notify_page.rs`), Export and import, and About.
 
 use crate::app::App;
@@ -17,6 +17,7 @@ pub enum Cat {
     General,
     Chart,
     Drawings,
+    Editor,
     Providers,
     Agents,
     Shortcuts,
@@ -26,10 +27,11 @@ pub enum Cat {
 }
 
 impl Cat {
-    pub const ALL: [Cat; 9] = [
+    pub const ALL: [Cat; 10] = [
         Cat::General,
         Cat::Chart,
         Cat::Drawings,
+        Cat::Editor,
         Cat::Providers,
         Cat::Agents,
         Cat::Shortcuts,
@@ -43,6 +45,7 @@ impl Cat {
             Cat::General => nt!("General"),
             Cat::Chart => nt!("Chart"),
             Cat::Drawings => nt!("Drawings"),
+            Cat::Editor => nt!("Editor"),
             Cat::Providers => nt!("Data providers"),
             Cat::Agents => nt!("Agents"),
             Cat::Shortcuts => nt!("Keyboard shortcuts"),
@@ -57,6 +60,7 @@ impl Cat {
             Cat::General => ph::SLIDERS_HORIZONTAL,
             Cat::Chart => ph::CHART_LINE,
             Cat::Drawings => ph::PENCIL_SIMPLE_LINE,
+            Cat::Editor => ph::CODE,
             Cat::Providers => ph::DATABASE,
             Cat::Agents => ph::SPARKLE,
             Cat::Shortcuts => ph::KEYBOARD,
@@ -67,10 +71,12 @@ impl Cat {
     }
 }
 
-/// A folder Settings → General can move out of the workspace.
+/// A folder Settings can move out of the workspace: the Editor's files
+/// and the pictures in its notes (Settings → Editor), snapshots (General).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Folder {
     Scripts,
+    Attachments,
     Snapshots,
 }
 
@@ -78,15 +84,17 @@ impl Folder {
     fn key(self) -> &'static str {
         match self {
             Folder::Scripts => "scripts_dir",
+            Folder::Attachments => "attachments_dir",
             Folder::Snapshots => "snapshots_dir",
         }
     }
 }
 
-/// The folders picked in Settings → General (`None` = the workspace's own).
+/// The folders picked in Settings (`None` = the workspace's own).
 #[derive(Default)]
 pub struct Folders {
     pub scripts: Option<std::path::PathBuf>,
+    pub attachments: Option<std::path::PathBuf>,
     pub snapshots: Option<std::path::PathBuf>,
     /// A folder picker that's open, and the folder it's for.
     picking: Option<(Folder, crossbeam_channel::Receiver<Option<std::path::PathBuf>>)>,
@@ -102,6 +110,7 @@ impl Folders {
         };
         Folders {
             scripts: get(Folder::Scripts),
+            attachments: get(Folder::Attachments),
             snapshots: get(Folder::Snapshots),
             picking: None,
         }
@@ -110,6 +119,7 @@ impl Folders {
     fn slot(&mut self, f: Folder) -> &mut Option<std::path::PathBuf> {
         match f {
             Folder::Scripts => &mut self.scripts,
+            Folder::Attachments => &mut self.attachments,
             Folder::Snapshots => &mut self.snapshots,
         }
     }
@@ -241,6 +251,9 @@ pub struct SettingsPage {
     notify: Option<crate::notify_page::NotifyPage>,
     /// The shortcut waiting for its new keys.
     pub(crate) recording: Option<crate::keys::Action>,
+    /// Start Keyboard shortcuts at its Editor section (the button in
+    /// Settings → Editor).
+    to_editor_keys: bool,
 }
 
 impl SettingsPage {
@@ -253,6 +266,7 @@ impl SettingsPage {
             transfer: None,
             notify: None,
             recording: None,
+            to_editor_keys: false,
         }
     }
 }
@@ -384,8 +398,17 @@ impl App {
                     .get_or_insert_with(|| self.providers_form())
                     .page(ui, self, t),
                 Cat::Drawings => self.drawings_page(ui, t),
+                Cat::Editor => {
+                    if self.editor_page(ui, t) {
+                        page.cat = Cat::Shortcuts;
+                        page.to_editor_keys = true;
+                    }
+                }
                 Cat::Agents => self.agents_page(ui, t),
-                Cat::Shortcuts => self.shortcuts_page(ui, t, &mut page.recording),
+                Cat::Shortcuts => {
+                    let there = std::mem::take(&mut page.to_editor_keys);
+                    self.shortcuts_page(ui, t, &mut page.recording, there)
+                }
                 Cat::Notifications => {
                     let mut n = page
                         .notify
@@ -418,8 +441,6 @@ impl App {
         ui.add_space(22.0);
         crate::dialogs::section(ui, t, tr("Folders"));
         ui.add_space(4.0);
-        self.folder_row(ui, t, Folder::Scripts);
-        ui.add_space(8.0);
         self.folder_row(ui, t, Folder::Snapshots);
         ui.add_space(22.0);
         self.appearance(ui, t);
@@ -455,11 +476,32 @@ impl App {
         self.startup_settings(ui, t);
     }
 
+    /// The Editor's folders and its keys. Whether its keys were asked for.
+    fn editor_page(&mut self, ui: &mut Ui, t: &Theme) -> bool {
+        self.poll_folder_pick();
+        crate::dialogs::section(ui, t, tr("Folders"));
+        ui.add_space(4.0);
+        self.folder_row(ui, t, Folder::Scripts);
+        ui.add_space(8.0);
+        self.folder_row(ui, t, Folder::Attachments);
+        ui.add_space(22.0);
+        crate::dialogs::section(ui, t, tr("Keyboard shortcuts"));
+        ui.add_space(4.0);
+        crate::widgets::button(
+            ui,
+            crate::widgets::Kind::Secondary,
+            true,
+            Some(ph::KEYBOARD),
+            tr("Show the Editor's shortcuts"),
+        )
+        .clicked()
+    }
+
     /// Whether the agent's work plays back (`claude/cursor.rs`).
     fn agent_anim_settings(&mut self, ui: &mut Ui) {
         let mut on = self.agent_anim;
         crate::widgets::checkbox(ui, &mut on, tr("Agent animations")).on_hover_text(tr(
-            "The agent's cursor draws on the chart, works the panels and types its code into the Script Editor.",
+            "The agent's cursor draws on the chart, works the panels and types its code into the Editor.",
         ));
         if on != self.agent_anim {
             self.agent_anim = on;
@@ -606,10 +648,11 @@ impl App {
     /// Points `f` at `dir` (`None` = back inside the workspace) and saves it.
     pub(crate) fn set_folder(&mut self, f: Folder, dir: Option<std::path::PathBuf>) {
         // The workspace's own folder picked by hand is the default.
-        let own = self.store.dir().join(match f {
-            Folder::Scripts => "scripts",
-            Folder::Snapshots => "snapshots",
-        });
+        let own = match f {
+            Folder::Scripts => self.store.dir().join("scripts"),
+            Folder::Attachments => self.scripts_dir().join(crate::scripting::ATTACHMENTS),
+            Folder::Snapshots => self.store.dir().join("snapshots"),
+        };
         let dir = dir.filter(|d| *d != own);
         let _ = self.store.set_value(
             f.key(),
@@ -623,18 +666,21 @@ impl App {
 
     fn folder_row(&mut self, ui: &mut Ui, t: &Theme, f: Folder) {
         let (name, icon, dir) = match f {
-            Folder::Scripts => (nt!("Scripts"), ph::CODE, self.scripts_dir()),
+            Folder::Scripts => (nt!("Files"), ph::FILES, self.scripts_dir()),
+            Folder::Attachments => (nt!("Attachments"), ph::IMAGE, self.attachments_dir()),
             Folder::Snapshots => (nt!("Snapshots"), ph::CAMERA, self.snapshots_dir()),
         };
         let custom = match f {
             Folder::Scripts => self.folders.scripts.is_some(),
+            Folder::Attachments => self.folders.attachments.is_some(),
             Folder::Snapshots => self.folders.snapshots.is_some(),
         };
         match folder_card(ui, t, icon, tr(name), &dir, f.key(), custom) {
             Some(FolderPress::Change) if self.folders.picking.is_none() => {
                 let _ = std::fs::create_dir_all(&dir);
                 let title = match f {
-                    Folder::Scripts => tr("Choose a scripts folder"),
+                    Folder::Scripts => tr("Choose a folder for the Editor's files"),
+                    Folder::Attachments => tr("Choose an attachments folder"),
                     Folder::Snapshots => tr("Choose a snapshots folder"),
                 };
                 self.folders.picking = Some((f, pick_folder(title, &dir)));
@@ -1201,7 +1247,7 @@ impl App {
         }
     }
 
-    fn shortcuts_page(&mut self, ui: &mut Ui, t: &Theme, recording: &mut Option<Action>) {
+    fn shortcuts_page(&mut self, ui: &mut Ui, t: &Theme, recording: &mut Option<Action>, to_editor: bool) {
         use crate::chart::draw::Tool;
         // The next chord goes to the row that's waiting for it.
         // A hold key is a modifier pressed on its own: Ctrl, Alt or Shift.
@@ -1354,6 +1400,9 @@ impl App {
             clicked |= self.shortcut_edit_row(ui, t, Some(tool.icon()), Action::Tool(tool), recording);
         }
         ui.add_space(18.0);
+        if to_editor {
+            ui.scroll_to_cursor(Some(egui::Align::TOP));
+        }
         crate::dialogs::section(ui, t, tr("Editor"));
         for (what, keys) in editor {
             shortcut_row(ui, t, None, tr(what), keys);
@@ -1716,6 +1765,31 @@ mod tests {
         assert_eq!(held(&cache), 0);
     }
 
+    /// Settings is the whole window under the top bar, whatever was open.
+    #[test]
+    fn settings_covers_the_panels() {
+        let mut d = Driver::new("settings-covers");
+        d.app.layout.tab = Some(crate::shell::Tab::Screener);
+        d.app.layout.panel_h = 400.0;
+        for _ in 0..60 {
+            d.frame(vec![]);
+        }
+        assert!(d.text_rect("Seasonality").is_some() && d.text_rect("Watchlist").is_some());
+        d.app.open_settings(Cat::General);
+        for _ in 0..60 {
+            d.frame(vec![]);
+        }
+        assert!(d.text_rect("Seasonality").is_none(), "the bottom panel");
+        assert!(d.text_rect("Watchlist").is_none(), "the side panel");
+        // Closed, they're back as they were.
+        d.app.settings = None;
+        for _ in 0..60 {
+            d.frame(vec![]);
+        }
+        assert!(d.text_rect("Seasonality").is_some() && d.text_rect("Watchlist").is_some());
+        assert_eq!(d.app.layout.panel_h, 400.0);
+    }
+
     #[test]
     fn folders_move_scripts_and_snapshots_and_stay_moved() {
         let mut d = Driver::new("folders");
@@ -1754,10 +1828,15 @@ mod tests {
         // The page shows them.
         d.app.open_settings(Cat::General);
         let texts = d.texts().join("\n");
-        assert!(
-            texts.contains("Folders") && texts.contains("Scripts") && texts.contains("Snapshots"),
-            "{texts}"
-        );
+        assert!(texts.contains("Folders") && texts.contains("Snapshots"), "{texts}");
+        d.app.open_settings(Cat::Editor);
+        let texts = d.texts().join("\n");
+        assert!(texts.contains("Files") && texts.contains("Attachments"), "{texts}");
+        // Notes' pictures go with the files until they're given a folder.
+        assert_eq!(d.app.attachments_dir(), scripts.join("attachments"));
+        d.app.set_folder(Folder::Attachments, Some(snaps.clone()));
+        assert_eq!(d.app.attachments_dir(), snaps);
+        d.app.set_folder(Folder::Attachments, None);
 
         // Loaded again at the next start.
         let f = Folders::load(&opentern_core::Store::open(&ws).unwrap());

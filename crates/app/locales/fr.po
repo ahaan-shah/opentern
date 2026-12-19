@@ -719,6 +719,9 @@ msgstr "Athènes"
 msgid "Attach files"
 msgstr "Joindre des fichiers"
 
+msgid "Attachments"
+msgstr "Pièces jointes"
+
 msgid "Aug"
 msgstr "août"
 
@@ -1213,6 +1216,9 @@ msgstr "Espèces"
 msgid "Categories"
 msgstr "Catégories"
 
+msgid "Caution"
+msgstr "Prudence"
+
 msgid "Center on the last price"
 msgstr "Centrer sur le dernier prix"
 
@@ -1429,14 +1435,17 @@ msgstr "Choisir un dossier de sauvegarde"
 msgid "Choose a device"
 msgstr "Choisissez un appareil"
 
-msgid "Choose a scripts folder"
-msgstr "Choisir un dossier de scripts"
+msgid "Choose a folder for the Editor's files"
+msgstr "Choisir un dossier pour les fichiers de l'Éditeur"
 
 msgid "Choose a snapshots folder"
 msgstr "Choisir un dossier de captures"
 
 msgid "Choose a source for US stocks, Indian stocks and forex in Settings → Data providers."
 msgstr "Choisissez une source pour les actions américaines, les actions indiennes et le forex dans Paramètres → Fournisseurs de données."
+
+msgid "Choose an attachments folder"
+msgstr "Choisir un dossier de pièces jointes"
 
 msgid "Choose file"
 msgstr "Choisir un fichier"
@@ -1788,6 +1797,10 @@ msgstr "Exportation impossible."
 #, message
 msgid "Couldn't export: {e}"
 msgstr "Exportation impossible : {e}"
+
+#, message
+msgid "Couldn't find {file}."
+msgstr "{file} est introuvable."
 
 msgid "Couldn't get the import ready."
 msgstr "Impossible de préparer l'importation."
@@ -2747,6 +2760,9 @@ msgstr "Fibonacci"
 msgid "Fifteen official libraries work with import, older versions too, and many more published scripts run."
 msgstr "Quinze bibliothèques officielles fonctionnent avec import, anciennes versions comprises, et bien plus de scripts publiés s'exécutent."
 
+msgid "Files"
+msgstr "Fichiers"
+
 msgid "Fill"
 msgstr "Remplissage"
 
@@ -3240,6 +3256,9 @@ msgstr "Les icônes sont à la hauteur des mots à côté, dans toutes les langu
 msgid "Id-Ul-Fitr"
 msgstr "Aïd el-Fitr"
 
+msgid "Images"
+msgstr "Images"
+
 msgid "Import"
 msgstr "Importer"
 
@@ -3258,8 +3277,11 @@ msgstr "Importer depuis un fichier"
 msgid "Import from {0}"
 msgstr "Importer depuis {0}"
 
-msgid "Imported. Press Run in the Script Editor to start it."
-msgstr "Importé. Cliquez sur Exécuter dans l'Éditeur de scripts pour le lancer."
+msgid "Important"
+msgstr "Important"
+
+msgid "Imported. Press Run in the Editor to start it."
+msgstr "Importé. Cliquez sur Exécuter dans l'Éditeur pour le lancer."
 
 msgid "Importing"
 msgstr "Importation"
@@ -3344,6 +3366,9 @@ msgstr "Paramètres"
 
 msgid "Inputs share rows, show help and grey out until another turns them on. Time inputs have a calendar, and a script's time and price points can be placed and dragged right on the chart."
 msgstr "Les entrées partagent une ligne, affichent une aide et sont grisées jusqu'à ce qu'une autre les active. Les entrées de temps ont un calendrier, et les points de temps et de prix d'un script se placent et se déplacent sur le graphique."
+
+msgid "Insert an image"
+msgstr "Insérer une image"
 
 msgid "Inside"
 msgstr "À l'intérieur"
@@ -4764,6 +4789,9 @@ msgstr "Non installé"
 msgid "Not set up"
 msgstr "Non configuré"
 
+msgid "Note"
+msgstr "Note"
+
 msgid "Nothing coming up"
 msgstr "Rien à venir"
 
@@ -4974,15 +5002,15 @@ msgstr "Ouvrir le panneau"
 msgid "Open snapshots folder"
 msgstr "Ouvrir le dossier des captures"
 
+msgid "Open the files folder"
+msgstr "Ouvrir le dossier des fichiers"
+
 #, message
 msgid "Open the layout {0}"
 msgstr "Ouvrir la disposition {0}"
 
 msgid "Open the market overview"
 msgstr "Ouvrir la vue du marché"
-
-msgid "Open the scripts folder"
-msgstr "Ouvrir le dossier des scripts"
 
 msgid "Open this formula"
 msgstr "Ouvrir cette formule"
@@ -6368,9 +6396,6 @@ msgstr "Modèles de filtre"
 msgid "Script"
 msgstr "Script"
 
-msgid "Script Editor"
-msgstr "Éditeur de scripts"
-
 msgid "Script failed"
 msgstr "Échec du script"
 
@@ -6670,6 +6695,9 @@ msgstr "Afficher les prix"
 
 msgid "Show symbol logos"
 msgstr "Afficher les logos des symboles"
+
+msgid "Show the Editor's shortcuts"
+msgstr "Afficher les raccourcis de l'Éditeur"
 
 msgid "Show the drawing toolbar"
 msgstr "Afficher la barre de dessin"
@@ -7318,8 +7346,8 @@ msgstr "L'agent en fait plus pour vous"
 msgid "The agent knows more"
 msgstr "L'agent en sait plus"
 
-msgid "The agent's cursor draws on the chart, works the panels and types its code into the Script Editor."
-msgstr "Le curseur de l'agent dessine sur le graphique, utilise les panneaux et écrit son code dans l'Éditeur de scripts."
+msgid "The agent's cursor draws on the chart, works the panels and types its code into the Editor."
+msgstr "Le curseur de l'agent dessine sur le graphique, utilise les panneaux et écrit son code dans l'Éditeur."
 
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
 msgstr "Le bouton insecte à côté d’Exécuter parcourt votre script barre par barre et montre la valeur de chaque variable sur chacune."
@@ -7531,6 +7559,9 @@ msgstr "Unité de temps"
 
 msgid "Timezone"
 msgstr "Fuseau horaire"
+
+msgid "Tip"
+msgstr "Astuce"
 
 msgid "Tiradentes"
 msgstr ""
@@ -8122,6 +8153,9 @@ msgstr "Parcourez la liste, le filtre de valeurs et chaque menu avec ↑ ↓, ou
 
 msgid "Walk-forward"
 msgstr "Walk-forward"
+
+msgid "Warning"
+msgstr "Avertissement"
 
 msgid "Warsaw"
 msgstr "Varsovie"
@@ -8838,8 +8872,8 @@ msgid "{file} was imported, and Python has full access to this computer. Press R
 msgstr "{file} a été importé, et Python a un accès complet à cet ordinateur. Cliquez encore sur Exécuter si vous lui faites confiance."
 
 #, message
-msgid "{file} was imported. To run it, open it in the Script Editor and press Run."
-msgstr "{file} a été importé. Pour l'exécuter, ouvrez-le dans l'Éditeur de scripts et cliquez sur Exécuter."
+msgid "{file} was imported. To run it, open it in the Editor and press Run."
+msgstr "{file} a été importé. Pour l'exécuter, ouvrez-le dans l'Éditeur et cliquez sur Exécuter."
 
 msgid "{here} and above"
 msgstr "{here} et au-dessus"
@@ -8983,8 +9017,8 @@ msgstr "{unsaved} scripts ont des modifications non enregistrées. Enregistrez-l
 msgid "{what} placed."
 msgstr "{what} : passé."
 
-msgid "{what}, and Python has full access to this computer. Nothing will run until you press Run in the Script Editor."
-msgstr "{what}, et Python a un accès complet à cet ordinateur. Rien ne s'exécutera avant que vous cliquiez sur Exécuter dans l'Éditeur de scripts."
+msgid "{what}, and Python has full access to this computer. Nothing will run until you press Run in the Editor."
+msgstr "{what}, et Python a un accès complet à cet ordinateur. Rien ne s'exécutera avant que vous cliquiez sur Exécuter dans l'Éditeur."
 
 msgid "{word} · made-up book (demo)"
 msgstr "{word} · carnet inventé (démo)"

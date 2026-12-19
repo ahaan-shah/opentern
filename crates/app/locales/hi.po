@@ -719,6 +719,9 @@ msgstr "एथेंस"
 msgid "Attach files"
 msgstr "फ़ाइलें जोड़ें"
 
+msgid "Attachments"
+msgstr "अटैचमेंट"
+
 msgid "Aug"
 msgstr "अग"
 
@@ -1213,6 +1216,9 @@ msgstr "नकद"
 msgid "Categories"
 msgstr "श्रेणियाँ"
 
+msgid "Caution"
+msgstr "सावधानी"
+
 msgid "Center on the last price"
 msgstr "आखिरी भाव पर बीच में लाएँ"
 
@@ -1429,14 +1435,17 @@ msgstr "बैकअप फ़ोल्डर चुनें"
 msgid "Choose a device"
 msgstr "डिवाइस चुनें"
 
-msgid "Choose a scripts folder"
-msgstr "स्क्रिप्ट फ़ोल्डर चुनें"
+msgid "Choose a folder for the Editor's files"
+msgstr "एडिटर की फ़ाइलों के लिए फ़ोल्डर चुनें"
 
 msgid "Choose a snapshots folder"
 msgstr "स्नैपशॉट फ़ोल्डर चुनें"
 
 msgid "Choose a source for US stocks, Indian stocks and forex in Settings → Data providers."
 msgstr "सेटिंग्स → डेटा प्रदाता में अमेरिकी शेयर, भारतीय शेयर और फ़ॉरेक्स के लिए स्रोत चुनें।"
+
+msgid "Choose an attachments folder"
+msgstr "अटैचमेंट फ़ोल्डर चुनें"
 
 msgid "Choose file"
 msgstr "फ़ाइल चुनें"
@@ -1788,6 +1797,10 @@ msgstr "निर्यात नहीं हो सका।"
 #, message
 msgid "Couldn't export: {e}"
 msgstr "निर्यात नहीं हो सका: {e}"
+
+#, message
+msgid "Couldn't find {file}."
+msgstr "{file} नहीं मिली।"
 
 msgid "Couldn't get the import ready."
 msgstr "आयात तैयार नहीं हो सका।"
@@ -2747,6 +2760,9 @@ msgstr "फ़िबोनाची"
 msgid "Fifteen official libraries work with import, older versions too, and many more published scripts run."
 msgstr "पंद्रह आधिकारिक लाइब्रेरी import से चलती हैं, पुराने वर्शन भी, और कहीं ज़्यादा प्रकाशित स्क्रिप्ट चलती हैं।"
 
+msgid "Files"
+msgstr "फ़ाइलें"
+
 msgid "Fill"
 msgstr "भराव"
 
@@ -3240,6 +3256,9 @@ msgstr "हर भाषा में आइकन अपने पास के
 msgid "Id-Ul-Fitr"
 msgstr "ईद-उल-फ़ित्र"
 
+msgid "Images"
+msgstr "चित्र"
+
 msgid "Import"
 msgstr "आयात"
 
@@ -3258,8 +3277,11 @@ msgstr "फ़ाइल से आयात करें"
 msgid "Import from {0}"
 msgstr "{0} से आयात"
 
-msgid "Imported. Press Run in the Script Editor to start it."
-msgstr "आयात हुआ। शुरू करने के लिए स्क्रिप्ट एडिटर में चलाएँ दबाएँ।"
+msgid "Important"
+msgstr "महत्वपूर्ण"
+
+msgid "Imported. Press Run in the Editor to start it."
+msgstr "आयात हुआ। शुरू करने के लिए एडिटर में चलाएँ दबाएँ।"
 
 msgid "Importing"
 msgstr "आयात हो रहा है"
@@ -3344,6 +3366,9 @@ msgstr "इनपुट"
 
 msgid "Inputs share rows, show help and grey out until another turns them on. Time inputs have a calendar, and a script's time and price points can be placed and dragged right on the chart."
 msgstr "इनपुट एक पंक्ति साझा करते हैं, मदद दिखाते हैं और तब तक धुंधले रहते हैं जब तक कोई दूसरा उन्हें चालू न करे। समय इनपुट में कैलेंडर है, और स्क्रिप्ट के समय और भाव पॉइंट चार्ट पर ही रखे और खींचे जा सकते हैं।"
+
+msgid "Insert an image"
+msgstr "चित्र डालें"
 
 msgid "Inside"
 msgstr "अंदर"
@@ -4764,6 +4789,9 @@ msgstr "इंस्टॉल नहीं"
 msgid "Not set up"
 msgstr "सेट नहीं है"
 
+msgid "Note"
+msgstr "नोट"
+
 msgid "Nothing coming up"
 msgstr "आगे कुछ नहीं"
 
@@ -4974,15 +5002,15 @@ msgstr "पैनल खोलें"
 msgid "Open snapshots folder"
 msgstr "स्नैपशॉट फ़ोल्डर खोलें"
 
+msgid "Open the files folder"
+msgstr "फ़ाइलों का फ़ोल्डर खोलें"
+
 #, message
 msgid "Open the layout {0}"
 msgstr "लेआउट {0} खोलें"
 
 msgid "Open the market overview"
 msgstr "बाज़ार अवलोकन खोलें"
-
-msgid "Open the scripts folder"
-msgstr "स्क्रिप्ट फ़ोल्डर खोलें"
 
 msgid "Open this formula"
 msgstr "यह सूत्र खोलें"
@@ -6368,9 +6396,6 @@ msgstr "स्क्रीनर टेम्पलेट"
 msgid "Script"
 msgstr "स्क्रिप्ट"
 
-msgid "Script Editor"
-msgstr "स्क्रिप्ट एडिटर"
-
 msgid "Script failed"
 msgstr "स्क्रिप्ट विफल"
 
@@ -6670,6 +6695,9 @@ msgstr "भाव दिखाएँ"
 
 msgid "Show symbol logos"
 msgstr "सिंबल लोगो दिखाएँ"
+
+msgid "Show the Editor's shortcuts"
+msgstr "एडिटर के शॉर्टकट दिखाएँ"
 
 msgid "Show the drawing toolbar"
 msgstr "ड्रॉइंग टूलबार दिखाएँ"
@@ -7318,8 +7346,8 @@ msgstr "एजेंट अब आपके लिए और भी करता
 msgid "The agent knows more"
 msgstr "एजेंट अब ज़्यादा जानता है"
 
-msgid "The agent's cursor draws on the chart, works the panels and types its code into the Script Editor."
-msgstr "एजेंट का कर्सर चार्ट पर ड्रॉ करता है, पैनल चलाता है और स्क्रिप्ट एडिटर में अपना कोड टाइप करता है।"
+msgid "The agent's cursor draws on the chart, works the panels and types its code into the Editor."
+msgstr "एजेंट का कर्सर चार्ट पर ड्रॉ करता है, पैनल चलाता है और एडिटर में अपना कोड टाइप करता है।"
 
 msgid "The bug button beside Run steps your script through the bars and shows every variable's value on each one."
 msgstr "चलाएँ के पास वाला कीड़े का बटन आपकी स्क्रिप्ट को हर बार से गुज़ारता है और हर बार पर हर वेरिएबल का मान दिखाता है।"
@@ -7531,6 +7559,9 @@ msgstr "टाइमफ़्रेम"
 
 msgid "Timezone"
 msgstr "समय क्षेत्र"
+
+msgid "Tip"
+msgstr "सुझाव"
 
 msgid "Tiradentes"
 msgstr "तिरादेंतेस"
@@ -8122,6 +8153,9 @@ msgstr "वॉचलिस्ट, स्क्रीनर और हर मे�
 
 msgid "Walk-forward"
 msgstr "वॉक-फ़ॉरवर्ड"
+
+msgid "Warning"
+msgstr "चेतावनी"
 
 msgid "Warsaw"
 msgstr "वारसॉ"
@@ -8838,8 +8872,8 @@ msgid "{file} was imported, and Python has full access to this computer. Press R
 msgstr "{file} आयात की गई थी, और Python की इस कंप्यूटर पर पूरी पहुँच है। भरोसा हो तो फिर चलाएँ दबाएँ।"
 
 #, message
-msgid "{file} was imported. To run it, open it in the Script Editor and press Run."
-msgstr "{file} आयात की गई। चलाने के लिए स्क्रिप्ट एडिटर में खोलकर चलाएँ दबाएँ।"
+msgid "{file} was imported. To run it, open it in the Editor and press Run."
+msgstr "{file} आयात की गई। चलाने के लिए एडिटर में खोलकर चलाएँ दबाएँ।"
 
 msgid "{here} and above"
 msgstr "{here} और ऊपर"
@@ -8983,8 +9017,8 @@ msgstr "{unsaved} स्क्रिप्ट में बिना सहे�
 msgid "{what} placed."
 msgstr "{what} लगाया गया।"
 
-msgid "{what}, and Python has full access to this computer. Nothing will run until you press Run in the Script Editor."
-msgstr "{what}, और Python की इस कंप्यूटर पर पूरी पहुँच है। स्क्रिप्ट एडिटर में चलाएँ दबाने तक कुछ नहीं चलेगा।"
+msgid "{what}, and Python has full access to this computer. Nothing will run until you press Run in the Editor."
+msgstr "{what}, और Python की इस कंप्यूटर पर पूरी पहुँच है। एडिटर में चलाएँ दबाने तक कुछ नहीं चलेगा।"
 
 msgid "{word} · made-up book (demo)"
 msgstr "{word} · काल्पनिक बुक (डेमो)"
