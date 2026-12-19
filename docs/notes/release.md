@@ -155,7 +155,7 @@ must match `install.sh` / `install.ps1` and the README.
    scripts/third-party-licenses.py`. Run `cargo audit` (CI fails on advisories).
 4. fmt / clippy / test / `scripts/check-leaks.sh`, plus the cross-checks
    against second sources (`cargo test -p opentern-data --test crosscheck --
-   --ignored --nocapture --test-threads=1`: US closes = Nasdaq's to the cent,
+   --ignored --nocapture --test-threads=1`: US closes = the consolidated tape's (Alpaca SIP; set `ALPACA_KEY` and `ALPACA_SECRET`, skipped otherwise) to the cent,
    Binance vs Coinbase, NSE vs BSE listings, old prices pinned). Then commit, push `main`, and
    **wait until every CI job is green on that commit** before tagging
    (CI covers Linux, macOS and Windows since 0.2.5). Also look at the

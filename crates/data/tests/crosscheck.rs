@@ -2,6 +2,7 @@
 //! that must never change. Not run by default (real services); run before
 //! every release:
 //!   cargo test -p opentern-data --test crosscheck -- --ignored --nocapture --test-threads=1
+//! (US closes need ALPACA_KEY and ALPACA_SECRET; see that test.)
 //!
 //! A failure here means a source changed what it sends, or our parsing of it
 //! broke: find out which before releasing. NSE's and BSE's own files are
@@ -41,73 +42,47 @@ fn rel(a: f64, b: f64) -> f64 {
     (a / b - 1.0).abs()
 }
 
-/// Nasdaq's own daily closes (its site's history API: about the last two
-/// years), keyed by UTC midnight of the session's date.
-fn nasdaq_closes(ticker: &str, class: &str) -> BTreeMap<i64, f64> {
-    let to = jiff::Zoned::now().date();
-    let from = to.checked_sub(jiff::Span::new().days(45)).unwrap();
-    let url = format!(
-        "https://api.nasdaq.com/api/quote/{ticker}/historical?assetclass={class}&fromdate={from}&todate={to}&limit=60"
-    );
-    let text = ureq::get(&url)
-        .header("User-Agent", "Mozilla/5.0")
-        .header("Accept", "application/json")
-        .call()
-        .unwrap_or_else(|e| panic!("Nasdaq {ticker}: {e}"))
-        .body_mut()
-        .read_to_string()
-        .unwrap();
-    let v: serde_json::Value = serde_json::from_str(&text).unwrap();
-    let rows = v["data"]["tradesTable"]["rows"].as_array().cloned().unwrap_or_default();
-    rows.iter()
-        .filter_map(|r| {
-            let (m, rest) = r["date"].as_str()?.split_once('/')?;
-            let (d, y) = rest.split_once('/')?;
-            let date = jiff::civil::date(y.parse().ok()?, m.parse().ok()?, d.parse().ok()?);
-            let t = date
-                .to_zoned(jiff::tz::TimeZone::UTC)
-                .ok()?
-                .timestamp()
-                .as_millisecond();
-            let close: f64 = r["close"]
-                .as_str()?
-                .trim_start_matches('$')
-                .replace(',', "")
-                .parse()
-                .ok()?;
-            Some((t, close))
-        })
-        .collect()
-}
-
-/// US daily closes from Yahoo (what the charts use) equal Nasdaq's own, to
-/// the cent, on the same set of sessions.
+/// US daily closes from Yahoo (what the charts use) equal the consolidated
+/// tape's (Alpaca's SIP feed, free with a key for anything over 15 minutes
+/// old), to the cent, on the same set of sessions. Nasdaq's own history API
+/// was the source until it began refusing command-line clients (17 Dec
+/// 2026); Stooq's downloads sit behind a browser check. Skipped without a key:
+///   ALPACA_KEY=… ALPACA_SECRET=… cargo test -p opentern-data --test crosscheck -- --ignored --nocapture us_closes
+/// (a key of your own choosing; the test never reads the keychain).
 #[test]
 #[ignore]
-fn us_closes_match_nasdaq() {
+fn us_closes_match_the_consolidated_tape() {
+    let (Ok(key), Ok(secret)) = (std::env::var("ALPACA_KEY"), std::env::var("ALPACA_SECRET")) else {
+        println!("set ALPACA_KEY and ALPACA_SECRET to check US closes (skipped)");
+        return;
+    };
     let y = opentern_data::yahoo::Yahoo::default();
-    for (id, class) in [
-        ("NASDAQ:AAPL", "stocks"),
-        ("NASDAQ:NVDA", "stocks"),
-        ("NYSE:JPM", "stocks"),
-        ("AMEX:SPY", "etf"),
-    ] {
+    let a = opentern_data::alpaca::Alpaca::new(&key, &secret, true);
+    for id in ["NASDAQ:AAPL", "NASDAQ:NVDA", "NYSE:JPM", "AMEX:SPY"] {
         let s = sym(id, AssetKind::Stock, "America/New_York");
+        let theirs = closed(&daily(&a, &s, 40));
+        assert!(theirs.len() >= 20, "{id}: Alpaca gave {} days", theirs.len());
         let ours = closed(&daily(&y, &s, 60));
-        let theirs = nasdaq_closes(s.ticker(), class);
-        assert!(theirs.len() >= 20, "{id}: Nasdaq gave {} days", theirs.len());
         let from = *theirs.keys().next().unwrap();
         let ours: BTreeMap<_, _> = ours.range(from..).collect();
         let missing: Vec<_> = theirs.keys().filter(|t| !ours.contains_key(t)).collect();
         let extra: Vec<_> = ours.keys().filter(|t| !theirs.contains_key(t)).collect();
-        assert!(missing.is_empty(), "{id}: days Nasdaq has and we don't: {missing:?}");
-        assert!(extra.is_empty(), "{id}: days we have and Nasdaq doesn't: {extra:?}");
+        assert!(
+            missing.is_empty(),
+            "{id}: days the tape has and Yahoo doesn't: {missing:?}"
+        );
+        assert!(extra.is_empty(), "{id}: days Yahoo has and the tape doesn't: {extra:?}");
         for (t, c) in &theirs {
             let b = ours[t];
-            assert!((b.close - c).abs() < 0.006, "{id} {t}: close {} vs Nasdaq {c}", b.close);
+            assert!(
+                (b.close - c.close).abs() < 0.006,
+                "{id} {t}: close {} vs the tape's {}",
+                b.close,
+                c.close
+            );
             assert!(b.low <= b.close && b.close <= b.high && b.low <= b.open && b.open <= b.high);
         }
-        println!("{id}: {} sessions match Nasdaq", theirs.len());
+        println!("{id}: {} sessions match the consolidated tape", theirs.len());
     }
 }
 
