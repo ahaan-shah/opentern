@@ -247,10 +247,9 @@ user-facing changes to a fresh `## Unreleased` section at the top of
 `docs/notes/release.md`.
 
 **Order flow (the depth-of-market panel)** was rebuilt and committed 30 Nov
-2026 (`docs/notes/strategies.md` → "Order flow"). Still to do: rerun
-`order_books_stay_in_sync` for Binance perps and Kraken on a network that
-reaches `fstream.binance.com` and `ws.kraken.com` (Jio blocks the first and
-mostly resets the second). Not built (on purpose or for later): the exchange
+2026 (`docs/notes/strategies.md` → "Order flow"). Binance perps and Kraken
+were checked live on another network on 19 Dec 2026 (`order_books_stay_in_sync`:
+live in about 2 s, no resyncs). Not built (on purpose or for later): the exchange
 picker / "Combined" book, market Buy/Sell buttons, a Trades list.
 
 **Waiting on others (0.3.22 shipped 13 Dec 2026; PR #77 merged and thanked 13 Dec, with city names added for every language):**
