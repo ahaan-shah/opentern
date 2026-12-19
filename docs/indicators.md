@@ -163,7 +163,7 @@ in the editor.
 
 Still to port:
 - Need data Opentern doesn't fetch yet: Advance/Decline Line and Ratio (market
-  breadth), Cumulative Volume Index (breadth); see `docs/ideas.md`.
+  breadth), Cumulative Volume Index (breadth).
 
 ## Defaults to double-check against TradingView
 

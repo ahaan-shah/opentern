@@ -173,5 +173,8 @@ must match `install.sh` / `install.ps1` and the README.
    build (`cargo build --profile fast`), open it for them on workspace 10
    (see `CLAUDE.local.md`), and wait for their go. Skip only when they
    say so, and even then suggest they try it first.
+   **Once it's out:** in `docs/ideas.md`, move the next version's items to
+   `todo.md` (and rename its "Next release" heading), delete that version's
+   heading and add a new empty one at the end.
 7. Asset names are a contract with `install.sh`, `install.ps1` and
    `update::asset_name`. Don't rename them.

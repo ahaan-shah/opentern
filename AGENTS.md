@@ -47,7 +47,7 @@ refers to a section of `docs/design.md`.
 | `docs/notes/transfer-security.md` | Export and import, device handoff, untrusted-input rules, fuzzing, cargo-deny |
 | `docs/notes/i18n.md` | Languages: how text is translated, catalogs, fonts, adding a text or a language |
 | `docs/notes/release.md` | CI and packaging, website and screenshots, the release checklist |
-| `docs/indicators.md`, `docs/ta-semantics.md`, `docs/metrics.md`, `docs/scripting.md`, `docs/ui-backlog.md`, `docs/ideas.md` | Built-in status, `ta.*` semantics, report formulas, the script API, UI backlog, future ideas |
+| `docs/indicators.md`, `docs/ta-semantics.md`, `docs/metrics.md`, `docs/scripting.md`, `docs/ui-backlog.md` | Built-in status, `ta.*` semantics, report formulas, the script API, UI backlog |
 | `CHANGELOG.md` | Release history |
 
 ## Decisions so far (from the maintainer, Oct 2026)
@@ -282,7 +282,8 @@ macOS runner (30 s; 2 s locally), so `Driver::wait` allows 120 s now.
 
 **What's left:** the to-do list is `todo.md` (repo root, git-ignored, shared by every
 session on this tree; a fresh clone doesn't have it). Read it when picking up work, add
-what comes up and delete what's done. Future ideas go in `docs/ideas.md`.
+what comes up and delete what's done. It holds the next release, checks, dates and small
+suggestions; later releases and unplanned ideas are in `docs/ideas.md` (git-ignored too).
 - On screen, use the Magpie-style widgets in `widgets.rs`, not egui's
   checkbox/ComboBox/selectable_value/Button. Past passes: `docs/ui-backlog.md`,
   `docs/notes/charts-ui.md`.
