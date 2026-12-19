@@ -867,10 +867,14 @@ mod in_the_app {
         }
     }
 
+    /// Ctrl Alt, or Cmd Option on macOS, as egui reports them (a Mac's
+    /// Control is a key of its own there).
     fn ctrl_alt() -> Modifiers {
+        let mac = cfg!(target_os = "macos");
         Modifiers {
             alt: true,
-            ctrl: true,
+            ctrl: !mac,
+            mac_cmd: mac,
             command: true,
             ..Modifiers::NONE
         }

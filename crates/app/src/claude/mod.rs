@@ -6079,6 +6079,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn up_edits_the_queue_and_ctrl_enter_sends_now() {
         use egui::{Key, Modifiers};
         use std::os::unix::fs::PermissionsExt;
