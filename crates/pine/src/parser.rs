@@ -898,7 +898,9 @@ impl Parser {
             if c.eat_op(")") {
                 break;
             }
-            c.expect_op(",")?;
+            if !c.eat_op(",") {
+                return Err(c.err("Expected ',' or ')'."));
+            }
         }
         Ok(args)
     }
@@ -925,7 +927,9 @@ impl Parser {
                         if c.eat_op("]") {
                             break;
                         }
-                        c.expect_op(",")?;
+                        if !c.eat_op(",") {
+                            return Err(c.err("Expected ',' or ']'."));
+                        }
                     }
                 }
                 Ok(Expr::Tuple(items))
@@ -1173,8 +1177,10 @@ mod tests {
 
     #[test]
     fn errors_have_lines() {
-        let e = Parser::new(lines("x = 1\nx = (2\n").unwrap()).program().unwrap_err();
+        let e = Parser::new(lines("x = 1\nx = (2 3)\n").unwrap()).program().unwrap_err();
         assert_eq!(e.line, 2);
+        let e = Parser::new(lines("x = f(2 3)").unwrap()).program().unwrap_err();
+        assert_eq!(e.message, "Expected ',' or ')'.");
     }
 
     #[test]

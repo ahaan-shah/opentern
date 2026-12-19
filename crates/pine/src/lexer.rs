@@ -214,6 +214,8 @@ fn ends_in_string(s: &str) -> Option<bool> {
 pub fn lines(src: &str) -> Result<Vec<Line>, Error> {
     let mut out: Vec<Line> = Vec::new();
     let mut open = false;
+    // The brackets still open, and the lines they're on.
+    let mut brackets: Vec<(&str, usize)> = Vec::new();
     let mut phys = src.lines().enumerate();
     while let Some((n, raw)) = phys.next() {
         let line_no = n + 1;
@@ -240,6 +242,16 @@ pub fn lines(src: &str) -> Result<Vec<Line>, Error> {
         if toks.is_empty() {
             continue;
         }
+        for t in &toks {
+            match t {
+                Tok::Op("(") => brackets.push((")", line_no)),
+                Tok::Op("[") => brackets.push(("]", line_no)),
+                Tok::Op(o @ (")" | "]")) if brackets.last().is_some_and(|b| b.0 == *o) => {
+                    brackets.pop();
+                }
+                _ => {}
+            }
+        }
         // A continuation: an unfinished previous line, or Pine's "not a
         // multiple of four" indent.
         let cont = open || (spaces % 4 != 0 && !out.is_empty());
@@ -254,6 +266,13 @@ pub fn lines(src: &str) -> Result<Vec<Line>, Error> {
             toks,
             line: line_no,
         });
+    }
+    // A bracket never closed takes in all the lines after it: say which one,
+    // not where the mix-up first shows.
+    if out.last().is_some_and(|l| depth(&l.toks) > 0)
+        && let Some((close, line)) = brackets.last()
+    {
+        return Err(Error::at(*line, format!("Missing '{close}'.")));
     }
     // A comma after a line's last statement says nothing more.
     for l in &mut out {
@@ -288,6 +307,15 @@ mod tests {
         );
         assert!(lines("s = \"open").is_err());
         assert!(lines("s = \"open\nx = 1").is_err());
+        // A bracket left open, on its own line.
+        for (src, line, says) in [
+            ("x = 1\ny = f(a, b * 2\n\nplot(x)\nplot(y)", 2, "Missing ')'."),
+            ("y = f(a,\n  g(b)\nplot(y)", 1, "Missing ')'."),
+            ("[a, b = f()", 1, "Missing ']'."),
+        ] {
+            let e = lines(src).unwrap_err();
+            assert_eq!((e.line, e.message.as_str()), (line, says), "{src}");
+        }
         let ls = lines("s = \"a long\n  text\" // c\nx = 1").unwrap();
         assert_eq!(ls[0].toks[2], Tok::Str("a longtext".into()));
         assert_eq!(ls[1].line, 3);

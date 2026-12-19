@@ -5,7 +5,7 @@
 ### Added
 - **Footprint charts** for crypto: pick Footprint in the bars style menu to see what was sold (left) and bought (right) at each price inside every bar, with the busiest price outlined, imbalances marked, and the bar's delta and total under it. They come from the exchange's own trades (Binance, Bybit, OKX and Kraken), never an estimate; a bar whose trades aren't all there stays a candle. Row size and imbalance are in Chart settings → Symbol.
 - **Pine's `request.footprint`**, with the `footprint` and `volume_row` types: on those same markets scripts read the same numbers; anywhere else it's `na`, so scripts that only use footprints where there are any still run. Asked for in discussion #143.
-- **Pinning files in the Editor:** right-click a file → Pin keeps it at the top of the explorer.
+- **Pinning files in the Editor:** right-click a file → Pin shows it at the top of the explorer too, for quick access; it stays in its folder.
 - **Ctrl Shift T** in the Editor reopens the file you closed last.
 - **Dots in the Editor:** green on a script that's on the chart, amber on a file with unsaved changes.
 - **Coloured brackets** in the Editor: each pair in its own colour by depth, a stray one in red.
@@ -20,6 +20,7 @@
 - Buttons light up clearly under the pointer.
 
 ### Fixed
+- **A bracket that's never closed** is named, on its own line ("Missing ')'"), instead of "Expected ','".
 - **A script that doesn't work yet isn't added to the chart** as an empty row: it opens in the Editor at the line with the error. One that worked before keeps running as it last did. Reported in discussion #143.
 - **Strategies that reverse at full size actually reverse:** the short side of a long-and-short strategy at 100% of equity never opened (the exit commission left it a hair short of margin). It now opens at what the account can pay for, and orders are sized on equity after the open trade's commission.
 - **Margin calls work like a broker's:** they come once equity falls below the maintenance margin (half the margin in use, as in paper trading), sell just enough to cover the full margin, and fill where equity crossed that line rather than at the bar's high or low. Strategy settings → Margin calls → Strict brings back TradingView's rules.

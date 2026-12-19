@@ -75,6 +75,9 @@ pub struct Editor {
     show_builtins: bool,
     /// (file, new name) while a file is being renamed in the explorer.
     pub(crate) renaming: Option<(String, String)>,
+    /// The rename began on the file's row under Pinned, so that's where
+    /// its field is.
+    rename_pin: bool,
     /// A file whose Delete key was pressed once (press again to delete).
     deleting: Option<String>,
     /// A script on a chart whose Delete was chosen: "Delete …?" asks over
@@ -177,6 +180,7 @@ impl Default for Editor {
             filter: String::new(),
             show_builtins: false,
             renaming: None,
+            rename_pin: false,
             deleting: None,
             confirm_delete: None,
             confirm_many: Vec::new(),
@@ -1207,6 +1211,7 @@ impl App {
                     d.kind = Some(kind);
                 }
                 self.editor.renaming = Some((name.clone(), base_name(&name).to_string()));
+                self.editor.rename_pin = false;
             }
             Err(e) => self.editor.status = msg!("Couldn't save: {e}"),
         }
@@ -1953,23 +1958,32 @@ impl App {
                     };
                     let mut rows: Vec<Node> = Vec::new();
                     if q.is_empty() {
-                        // Pinned files are at the top, and only there.
+                        // Pinned files are at the top as well as in their
+                        // folders.
                         if !pins.is_empty() {
                             rows.push(Node::Pinned);
                             rows.extend(pins.iter().map(file));
                         }
                         rows.push(Node::Files);
                         if root_open {
-                            let rest: Vec<String> = files.iter().filter(|f| !pins.contains(f)).cloned().collect();
                             let open = &self.editor.open_dirs;
-                            rows.extend(tree(&rest, &dirs, open, &rows_order, &attachments));
+                            rows.extend(tree(files, &dirs, open, &rows_order, &attachments));
                         }
                     } else {
                         rows.push(Node::Files);
                         rows.extend(files.iter().filter(|f| f.to_lowercase().contains(&q)).map(file));
                     }
+                    // Pinned files whose own rows show too.
+                    let twice: Vec<String> = rows
+                        .iter()
+                        .skip(pins.len() + 1)
+                        .filter_map(|r| match r {
+                            Node::File { path, .. } if q.is_empty() && pins.contains(path) => Some(path.clone()),
+                            _ => None,
+                        })
+                        .collect();
                     for (n, row) in rows.into_iter().enumerate() {
-                        let pinned = q.is_empty() && n <= pins.len() && !pins.is_empty();
+                        let on_top = q.is_empty() && n <= pins.len() && !pins.is_empty();
                         let (path, depth) = match &row {
                             Node::Dir { path, depth, .. } | Node::File { path, depth } => (path.clone(), *depth),
                             Node::Pinned => {
@@ -2008,6 +2022,7 @@ impl App {
                         // Being renamed: a field in the row's place.
                         if let Some((from, to)) = &mut self.editor.renaming
                             && *from == path
+                            && (!twice.contains(&path) || self.editor.rename_pin == on_top)
                         {
                             // In the row's own place and height: its icon, then
                             // the name in a box whose text sits where the name
@@ -2110,7 +2125,12 @@ impl App {
                                 let dirty = self.editor.docs.iter().any(|d| d.key == f && d.dirty());
                                 // Filtered: the path, so same names in two folders read apart.
                                 let label = if q.is_empty() { base_name(&f) } else { f.as_str() };
-                                order.push((f.clone(), false));
+                                let pinned = pins.contains(&f);
+                                // The keys walk a file's own row when both show.
+                                let walked = !on_top || !twice.contains(&f);
+                                if walked {
+                                    order.push((f.clone(), false));
+                                }
                                 let lifted =
                                     egui::DragAndDrop::payload::<Lifted>(ui.ctx()).is_some_and(|d| d.0.contains(&f));
                                 let selected = if multi {
@@ -2120,11 +2140,16 @@ impl App {
                                 };
                                 let resp = file_row(ui, t, lang, label, selected, on_chart, dirty, depth + 1, lifted);
                                 // The open script's fill already marks it.
-                                keys.row_named(ui, t, f.clone(), pill(resp.rect), selected, base_name(&f));
+                                if walked {
+                                    keys.row_named(ui, t, f.clone(), pill(resp.rect), selected, base_name(&f));
+                                }
+                                if resp.clicked() || resp.secondary_clicked() {
+                                    self.editor.rename_pin = on_top;
+                                }
                                 if resp.drag_started() {
                                     resp.dnd_set_drag_payload(self.lifted(&f));
                                 }
-                                if !pinned {
+                                if !on_top {
                                     row_drop(ui, &resp, &f, false, false, depth + 1, &mut hint, &mut dropped);
                                 }
                                 if resp.clicked() {
@@ -2506,6 +2531,7 @@ impl App {
             None => {}
         }
         if let Some((_, p, _)) = row(&nav.rename) {
+            self.editor.rename_pin = false;
             *action = Some((4, p));
         }
         match row(&nav.delete) {
@@ -5610,6 +5636,27 @@ mod tests {
             .min_by_key(|r| r.left() as i32)
             .unwrap();
         assert!(top.bottom() < row.top() && row.bottom() < files.top());
+        // Still in its folder too, below.
+        let mut rows = d.text_rects("c.txt");
+        rows.retain(|r| (r.left() - row.left()).abs() < 1.0);
+        assert!(rows.iter().any(|r| r.top() > files.bottom()), "{rows:?}");
+        // Renamed from either, one field opens, where it was asked for.
+        for own in [false, true] {
+            let at = rows
+                .iter()
+                .find(|r| (r.top() > files.bottom()) == own)
+                .unwrap()
+                .center();
+            d.right_click(at);
+            frames(&mut d, 3);
+            assert!(d.text_rect("Unpin").is_some());
+            press(&mut d, "Rename");
+            frames(&mut d, 3);
+            assert_eq!(d.app.editor.rename_pin, !own);
+            assert!(d.app.editor.renaming.is_some());
+            d.key(Key::Escape, Modifiers::NONE);
+            frames(&mut d, 3);
+        }
         d.app.rename_path("c.txt", "notes.txt");
         // Kept in the workspace.
         d.app.editor.pins = None;
