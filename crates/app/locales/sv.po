@@ -680,6 +680,9 @@ msgstr "Aroon ned"
 msgid "Aroon Up"
 msgstr "Aroon upp"
 
+msgid "Arrange your files"
+msgstr "Ordna dina filer"
+
 msgid "Arrow"
 msgstr "Pil"
 
@@ -1257,6 +1260,9 @@ msgstr "Förändring"
 
 msgid "Change %"
 msgstr "Förändring %"
+
+msgid "Change a queued message"
+msgstr "Ändra ett köat meddelande"
 
 msgid "Change any shortcut in Settings → Keyboard shortcuts: press the pencil, then the keys."
 msgstr "Ändra vilket kortkommando som helst i Inställningar → Kortkommandon: tryck på pennan och sedan tangenterna."
@@ -2016,6 +2022,9 @@ msgstr "Kumulativt volymdelta"
 msgid "Cumulative Volume Delta and Technical Ratings are in Indicators, worked out with TradingView's own code."
 msgstr "Kumulativt volymdelta och Tekniska betyg finns i Indikatorer, beräknade med TradingViews egen kod."
 
+msgid "Cumulative Volume Delta loads faster"
+msgstr "Kumulativt volymdelta laddas snabbare"
+
 msgid "Currency"
 msgstr "Valuta"
 
@@ -2321,6 +2330,9 @@ msgstr "Dra en listas flik till en ny plats, eller högerklicka på den och väl
 
 msgid "Drag across the Strategy Report's equity chart to see a range's profit, drawdown and trades. Percent, log scale and your own colours too."
 msgstr "Dra över kapitaldiagrammet i Strategirapporten för att se ett intervalls vinst, nedgång och affärer. Även procent, logskala och dina egna färger."
+
+msgid "Drag files and folders in the Editor to order them or move them into folders."
+msgstr "Dra filer och mappar i redigeraren för att ordna dem eller flytta dem till mappar."
 
 msgid "Drag the edge between charts to resize them, and press Alt+Enter to show one chart alone."
 msgstr "Dra kanten mellan diagram för att ändra storlek, och tryck Alt+Enter för att visa ett diagram ensamt."
@@ -3413,6 +3425,9 @@ msgstr "Den kan slå upp börshelgdagar, utdelningar, splittar och rapporter och
 msgid "It ended with code {n}."
 msgstr "Det slutade med kod {n}."
 
+msgid "It sets everything in an indicator's settings, reads bars and values of any symbol, writes them to CSV files and sets alerts for you."
+msgstr "Den ställer in allt i en indikators inställningar, läser staplar och värden för vilken symbol som helst, skriver dem till CSV-filer och sätter larm åt dig."
+
 msgid "It's on the chart. Deleting it takes it off the chart too."
 msgstr "Det finns i diagrammet. Tar du bort det försvinner det även från diagrammet."
 
@@ -3424,6 +3439,9 @@ msgstr "Kursiv i en anteckning"
 
 msgid "Its cursor draws on your chart, runs the Screener and Strategy Lab, and types scripts into the editor. Turn it off in Settings → General."
 msgstr "Markören ritar på ditt diagram, använder Aktiefilter och Strategilabb och skriver skript i redigeraren. Stäng av i Inställningar → Allmänt."
+
+msgid "Its newest candles show in about a second, and it can be drawn as a line."
+msgstr "De senaste ljusen visas på ungefär en sekund, och det kan ritas som en linje."
 
 msgid "JSON"
 msgstr ""
@@ -4107,6 +4125,9 @@ msgstr "Marimba"
 
 msgid "Marine Day"
 msgstr "Havets dag"
+
+msgid "Markdown notes look finished as you type, with tables, task lists and images you can paste and resize. Text and CSV files open there too."
+msgstr "Markdown-anteckningar ser färdiga ut medan du skriver, med tabeller, uppgiftslistor och bilder som du kan klistra in och ändra storlek på. Text- och CSV-filer öppnas där också."
 
 msgid "Market"
 msgstr "Marknad"
@@ -4806,6 +4827,9 @@ msgstr "Inte konfigurerat"
 
 msgid "Note"
 msgstr "Obs"
+
+msgid "Notes in the Editor"
+msgstr "Anteckningar i redigeraren"
 
 msgid "Nothing coming up"
 msgstr "Inget på gång"
@@ -7362,6 +7386,9 @@ msgstr "Skrivbordsappen för OpenCode eller ChatGPT räcker: Opentern använder 
 msgid "The account was reset."
 msgstr "Kontot återställdes."
 
+msgid "The agent does more"
+msgstr "Agenten gör mer"
+
 msgid "The agent does more for you"
 msgstr "Agenten gör mer åt dig"
 
@@ -7839,6 +7866,9 @@ msgstr "Ångra"
 msgid "Undo what the agent did"
 msgstr "Ångra det agenten gjorde"
 
+msgid "Undo, redo and save buttons, files that can save themselves, and a question before a file or Opentern closes with unsaved changes."
+msgstr "Knappar för ångra, gör om och spara, filer som kan spara sig själva och en fråga innan en fil eller Opentern stängs med osparade ändringar."
+
 msgid "Ungroup"
 msgstr "Dela upp grupp"
 
@@ -8272,6 +8302,9 @@ msgstr "När priset är"
 msgid "When you save a drawing template, tick Keep text and applying it puts the text back too."
 msgstr "När du sparar en ritmall, kryssa i Behåll text så kommer texten tillbaka när du använder den."
 
+msgid "While the agent works, Up takes your queued message back to edit. Ctrl Enter sends it at once."
+msgstr "Medan agenten arbetar hämtar Uppåtpil tillbaka ditt köade meddelande så att du kan ändra det. Ctrl Enter skickar det direkt."
+
 msgid "Whit Monday"
 msgstr "Annandag pingst"
 
@@ -8501,6 +8534,9 @@ msgstr "Din proxy svarar inte"
 
 msgid "Your watchlists, layouts, drawings, alerts and scripts stay."
 msgstr "Dina bevakningslistor, layouter, ritningar, larm och skript finns kvar."
+
+msgid "Your work is kept"
+msgstr "Ditt arbete sparas"
 
 msgid "Zero"
 msgstr "Noll"

@@ -680,6 +680,9 @@ msgstr "Aroon Abwärts"
 msgid "Aroon Up"
 msgstr "Aroon Aufwärts"
 
+msgid "Arrange your files"
+msgstr "Ordne deine Dateien"
+
 msgid "Arrow"
 msgstr "Pfeil"
 
@@ -1257,6 +1260,9 @@ msgstr "Änderung"
 
 msgid "Change %"
 msgstr "Änderung %"
+
+msgid "Change a queued message"
+msgstr "Eine wartende Nachricht ändern"
 
 msgid "Change any shortcut in Settings → Keyboard shortcuts: press the pencil, then the keys."
 msgstr "Ändere jedes Tastenkürzel unter Einstellungen → Tastenkürzel: erst den Stift, dann die Tasten drücken."
@@ -2016,6 +2022,9 @@ msgstr "Kumulatives Volumendelta"
 msgid "Cumulative Volume Delta and Technical Ratings are in Indicators, worked out with TradingView's own code."
 msgstr "Kumulatives Volumendelta und Technische Bewertungen sind unter Indikatoren, berechnet mit dem Code von TradingView."
 
+msgid "Cumulative Volume Delta loads faster"
+msgstr "Kumulatives Volumendelta lädt schneller"
+
 msgid "Currency"
 msgstr "Währung"
 
@@ -2321,6 +2330,9 @@ msgstr "Zieh den Tab einer Liste an eine neue Stelle oder klicke ihn mit rechts 
 
 msgid "Drag across the Strategy Report's equity chart to see a range's profit, drawdown and trades. Percent, log scale and your own colours too."
 msgstr "Ziehe über den Kapitalchart im Strategiebericht, um Gewinn, Drawdown und Trades eines Bereichs zu sehen. Dazu Prozent, Log-Skala und eigene Farben."
+
+msgid "Drag files and folders in the Editor to order them or move them into folders."
+msgstr "Ziehe Dateien und Ordner im Editor, um sie zu sortieren oder in Ordner zu verschieben."
 
 msgid "Drag the edge between charts to resize them, and press Alt+Enter to show one chart alone."
 msgstr "Zieh den Rand zwischen Charts, um ihre Größe zu ändern, und drück Alt+Enter, um einen Chart allein zu zeigen."
@@ -3413,6 +3425,9 @@ msgstr "Er kann Börsenfeiertage, Dividenden, Splits und Quartalszahlen nachschl
 msgid "It ended with code {n}."
 msgstr "Mit Code {n} beendet."
 
+msgid "It sets everything in an indicator's settings, reads bars and values of any symbol, writes them to CSV files and sets alerts for you."
+msgstr "Er stellt alles in den Einstellungen eines Indikators ein, liest Kerzen und Werte jedes Symbols, schreibt sie in CSV-Dateien und setzt Alarme für dich."
+
 msgid "It's on the chart. Deleting it takes it off the chart too."
 msgstr "Es ist auf dem Chart. Beim Löschen wird es auch vom Chart entfernt."
 
@@ -3424,6 +3439,9 @@ msgstr "Kursiv in einer Notiz"
 
 msgid "Its cursor draws on your chart, runs the Screener and Strategy Lab, and types scripts into the editor. Turn it off in Settings → General."
 msgstr "Sein Cursor zeichnet auf deinem Chart, bedient Screener und Strategielabor und tippt Skripte in den Editor. Abschalten unter Einstellungen → Allgemein."
+
+msgid "Its newest candles show in about a second, and it can be drawn as a line."
+msgstr "Die neuesten Kerzen erscheinen in etwa einer Sekunde, und es lässt sich als Linie zeichnen."
 
 msgid "JSON"
 msgstr "JSON"
@@ -4107,6 +4125,9 @@ msgstr "Marimba"
 
 msgid "Marine Day"
 msgstr "Tag des Meeres"
+
+msgid "Markdown notes look finished as you type, with tables, task lists and images you can paste and resize. Text and CSV files open there too."
+msgstr "Markdown-Notizen sehen schon beim Tippen fertig aus, mit Tabellen, Aufgabenlisten und Bildern, die du einfügen und in der Größe ändern kannst. Auch Text- und CSV-Dateien öffnen sich dort."
 
 msgid "Market"
 msgstr "Market"
@@ -4806,6 +4827,9 @@ msgstr "Nicht eingerichtet"
 
 msgid "Note"
 msgstr "Hinweis"
+
+msgid "Notes in the Editor"
+msgstr "Notizen im Editor"
 
 msgid "Nothing coming up"
 msgstr "Nichts in Sicht"
@@ -7362,6 +7386,9 @@ msgstr "Die Desktop-App von OpenCode oder ChatGPT genügt: Opentern nutzt das We
 msgid "The account was reset."
 msgstr "Das Konto wurde zurückgesetzt."
 
+msgid "The agent does more"
+msgstr "Der Agent kann mehr"
+
 msgid "The agent does more for you"
 msgstr "Der Agent kann mehr für dich tun"
 
@@ -7839,6 +7866,9 @@ msgstr "Rückgängig"
 msgid "Undo what the agent did"
 msgstr "Rückgängig machen, was der Agent getan hat"
 
+msgid "Undo, redo and save buttons, files that can save themselves, and a question before a file or Opentern closes with unsaved changes."
+msgstr "Schaltflächen für Rückgängig, Wiederholen und Speichern, Dateien, die sich selbst speichern können, und eine Rückfrage, bevor eine Datei oder Opentern mit ungespeicherten Änderungen schließt."
+
 msgid "Ungroup"
 msgstr "Gruppierung aufheben"
 
@@ -8272,6 +8302,9 @@ msgstr "Wenn der Preis"
 msgid "When you save a drawing template, tick Keep text and applying it puts the text back too."
 msgstr "Hake beim Speichern einer Zeichnungsvorlage „Text behalten“ an, dann setzt das Anwenden auch den Text wieder ein."
 
+msgid "While the agent works, Up takes your queued message back to edit. Ctrl Enter sends it at once."
+msgstr "Während der Agent arbeitet, holt Pfeil nach oben deine wartende Nachricht zum Bearbeiten zurück. Strg Enter sendet sie sofort."
+
 msgid "Whit Monday"
 msgstr "Pfingstmontag"
 
@@ -8501,6 +8534,9 @@ msgstr "Dein Proxy antwortet nicht"
 
 msgid "Your watchlists, layouts, drawings, alerts and scripts stay."
 msgstr "Deine Watchlists, Layouts, Zeichnungen, Alarme und Skripte bleiben."
+
+msgid "Your work is kept"
+msgstr "Deine Arbeit bleibt erhalten"
 
 msgid "Zero"
 msgstr "Null"

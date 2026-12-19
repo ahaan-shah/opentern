@@ -680,6 +680,9 @@ msgstr ""
 msgid "Aroon Up"
 msgstr ""
 
+msgid "Arrange your files"
+msgstr ""
+
 msgid "Arrow"
 msgstr ""
 
@@ -1256,6 +1259,9 @@ msgid "Change"
 msgstr ""
 
 msgid "Change %"
+msgstr ""
+
+msgid "Change a queued message"
 msgstr ""
 
 msgid "Change any shortcut in Settings → Keyboard shortcuts: press the pencil, then the keys."
@@ -2016,6 +2022,9 @@ msgstr ""
 msgid "Cumulative Volume Delta and Technical Ratings are in Indicators, worked out with TradingView's own code."
 msgstr ""
 
+msgid "Cumulative Volume Delta loads faster"
+msgstr ""
+
 msgid "Currency"
 msgstr ""
 
@@ -2320,6 +2329,9 @@ msgid "Drag a list's tab to a new place, or right-click it and pick Move left or
 msgstr ""
 
 msgid "Drag across the Strategy Report's equity chart to see a range's profit, drawdown and trades. Percent, log scale and your own colours too."
+msgstr ""
+
+msgid "Drag files and folders in the Editor to order them or move them into folders."
 msgstr ""
 
 msgid "Drag the edge between charts to resize them, and press Alt+Enter to show one chart alone."
@@ -3413,6 +3425,9 @@ msgstr ""
 msgid "It ended with code {n}."
 msgstr ""
 
+msgid "It sets everything in an indicator's settings, reads bars and values of any symbol, writes them to CSV files and sets alerts for you."
+msgstr ""
+
 msgid "It's on the chart. Deleting it takes it off the chart too."
 msgstr ""
 
@@ -3423,6 +3438,9 @@ msgid "Italic in a note"
 msgstr ""
 
 msgid "Its cursor draws on your chart, runs the Screener and Strategy Lab, and types scripts into the editor. Turn it off in Settings → General."
+msgstr ""
+
+msgid "Its newest candles show in about a second, and it can be drawn as a line."
 msgstr ""
 
 msgid "JSON"
@@ -4106,6 +4124,9 @@ msgid "Marimba"
 msgstr ""
 
 msgid "Marine Day"
+msgstr ""
+
+msgid "Markdown notes look finished as you type, with tables, task lists and images you can paste and resize. Text and CSV files open there too."
 msgstr ""
 
 msgid "Market"
@@ -4805,6 +4826,9 @@ msgid "Not set up"
 msgstr ""
 
 msgid "Note"
+msgstr ""
+
+msgid "Notes in the Editor"
 msgstr ""
 
 msgid "Nothing coming up"
@@ -7362,6 +7386,9 @@ msgstr ""
 msgid "The account was reset."
 msgstr ""
 
+msgid "The agent does more"
+msgstr ""
+
 msgid "The agent does more for you"
 msgstr ""
 
@@ -7839,6 +7866,9 @@ msgstr ""
 msgid "Undo what the agent did"
 msgstr ""
 
+msgid "Undo, redo and save buttons, files that can save themselves, and a question before a file or Opentern closes with unsaved changes."
+msgstr ""
+
 msgid "Ungroup"
 msgstr ""
 
@@ -8272,6 +8302,9 @@ msgstr ""
 msgid "When you save a drawing template, tick Keep text and applying it puts the text back too."
 msgstr ""
 
+msgid "While the agent works, Up takes your queued message back to edit. Ctrl Enter sends it at once."
+msgstr ""
+
 msgid "Whit Monday"
 msgstr ""
 
@@ -8500,6 +8533,9 @@ msgid "Your proxy isn't answering"
 msgstr ""
 
 msgid "Your watchlists, layouts, drawings, alerts and scripts stay."
+msgstr ""
+
+msgid "Your work is kept"
 msgstr ""
 
 msgid "Zero"

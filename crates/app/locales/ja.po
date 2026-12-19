@@ -680,6 +680,9 @@ msgstr "アルーンダウン"
 msgid "Aroon Up"
 msgstr "アルーンアップ"
 
+msgid "Arrange your files"
+msgstr "ファイルを整理"
+
 msgid "Arrow"
 msgstr "矢印"
 
@@ -1257,6 +1260,9 @@ msgstr "変化"
 
 msgid "Change %"
 msgstr "変化率 %"
+
+msgid "Change a queued message"
+msgstr "待機中のメッセージを変更"
 
 msgid "Change any shortcut in Settings → Keyboard shortcuts: press the pencil, then the keys."
 msgstr "設定 → キーボードショートカットで、どのショートカットも変更できます。鉛筆を押してからキーを押します。"
@@ -2016,6 +2022,9 @@ msgstr "累積出来高デルタ"
 msgid "Cumulative Volume Delta and Technical Ratings are in Indicators, worked out with TradingView's own code."
 msgstr "累積出来高デルタとテクニカルレーティングをインジケーターに追加しました。計算はTradingViewのコードです。"
 
+msgid "Cumulative Volume Delta loads faster"
+msgstr "累積出来高デルタの読み込みが速くなりました"
+
 msgid "Currency"
 msgstr "通貨"
 
@@ -2321,6 +2330,9 @@ msgstr "リストのタブをドラッグして好きな位置へ。右クリッ
 
 msgid "Drag across the Strategy Report's equity chart to see a range's profit, drawdown and trades. Percent, log scale and your own colours too."
 msgstr "ストラテジーレポートの資産チャートをドラッグすると、その期間の損益・ドローダウン・取引を表示します。パーセント表示、対数スケール、好きな色にも対応。"
+
+msgid "Drag files and folders in the Editor to order them or move them into folders."
+msgstr "エディターでファイルやフォルダーをドラッグして、並べ替えたりフォルダーに移したりできます。"
 
 msgid "Drag the edge between charts to resize them, and press Alt+Enter to show one chart alone."
 msgstr "チャートの間の境目をドラッグしてサイズを変え、Alt+Enterで1つのチャートだけを表示します。"
@@ -3413,6 +3425,9 @@ msgstr "市場の休日、配当、株式分割、決算を調べ、板を読め
 msgid "It ended with code {n}."
 msgstr "コード{n}で終了しました。"
 
+msgid "It sets everything in an indicator's settings, reads bars and values of any symbol, writes them to CSV files and sets alerts for you."
+msgstr "インジケーターの設定をすべて変更し、どの銘柄のバーや値も読み取り、CSV ファイルに書き出し、アラートも設定します。"
+
 msgid "It's on the chart. Deleting it takes it off the chart too."
 msgstr "チャート上にあります。削除するとチャートからも外れます。"
 
@@ -3424,6 +3439,9 @@ msgstr "メモで斜体"
 
 msgid "Its cursor draws on your chart, runs the Screener and Strategy Lab, and types scripts into the editor. Turn it off in Settings → General."
 msgstr "カーソルがチャートに描画し、スクリーナーとストラテジーラボを操作し、エディターにスクリプトを入力します。設定 → 一般でオフにできます。"
+
+msgid "Its newest candles show in about a second, and it can be drawn as a line."
+msgstr "最新のローソク足が約 1 秒で表示され、ラインとしても描けます。"
 
 msgid "JSON"
 msgstr ""
@@ -4107,6 +4125,9 @@ msgstr "マリンバ"
 
 msgid "Marine Day"
 msgstr "海の日"
+
+msgid "Markdown notes look finished as you type, with tables, task lists and images you can paste and resize. Text and CSV files open there too."
+msgstr "Markdown のノートは入力しながら仕上がった見た目になります。表やタスクリスト、貼り付けてサイズを変えられる画像も使えます。テキストや CSV ファイルもここで開けます。"
 
 msgid "Market"
 msgstr "成行"
@@ -4806,6 +4827,9 @@ msgstr "未設定"
 
 msgid "Note"
 msgstr "メモ"
+
+msgid "Notes in the Editor"
+msgstr "エディターでノート"
 
 msgid "Nothing coming up"
 msgstr "予定はありません"
@@ -7362,6 +7386,9 @@ msgstr "OpenCodeまたはChatGPTのデスクトップアプリがあれば十分
 msgid "The account was reset."
 msgstr "口座をリセットしました。"
 
+msgid "The agent does more"
+msgstr "エージェントができることが増えました"
+
 msgid "The agent does more for you"
 msgstr "エージェントにできることが増えました"
 
@@ -7839,6 +7866,9 @@ msgstr "元に戻す"
 msgid "Undo what the agent did"
 msgstr "エージェントの変更を元に戻す"
 
+msgid "Undo, redo and save buttons, files that can save themselves, and a question before a file or Opentern closes with unsaved changes."
+msgstr "元に戻す・やり直す・保存ボタン、自動で保存できるファイル、そして未保存の変更があるままファイルや Opentern を閉じる前の確認。"
+
 msgid "Ungroup"
 msgstr "グループ解除"
 
@@ -8272,6 +8302,9 @@ msgstr "価格が次のとき"
 msgid "When you save a drawing template, tick Keep text and applying it puts the text back too."
 msgstr "描画テンプレートを保存するときに「テキストを保持」をオンにすると、適用時にテキストも戻ります。"
 
+msgid "While the agent works, Up takes your queued message back to edit. Ctrl Enter sends it at once."
+msgstr "エージェントの作業中、↑ キーで待機中のメッセージを戻して編集できます。Ctrl Enter ですぐに送信します。"
+
 msgid "Whit Monday"
 msgstr "聖霊降臨祭の月曜日"
 
@@ -8501,6 +8534,9 @@ msgstr "プロキシが応答しません"
 
 msgid "Your watchlists, layouts, drawings, alerts and scripts stay."
 msgstr "ウォッチリスト、レイアウト、描画、アラート、スクリプトは残ります。"
+
+msgid "Your work is kept"
+msgstr "作業が失われません"
 
 msgid "Zero"
 msgstr "ゼロ"

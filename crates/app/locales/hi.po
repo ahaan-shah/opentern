@@ -680,6 +680,9 @@ msgstr "अरून डाउन"
 msgid "Aroon Up"
 msgstr "अरून अप"
 
+msgid "Arrange your files"
+msgstr "अपनी फ़ाइलें सजाएँ"
+
 msgid "Arrow"
 msgstr "तीर"
 
@@ -1257,6 +1260,9 @@ msgstr "बदलाव"
 
 msgid "Change %"
 msgstr "बदलाव %"
+
+msgid "Change a queued message"
+msgstr "कतार में रखा संदेश बदलें"
 
 msgid "Change any shortcut in Settings → Keyboard shortcuts: press the pencil, then the keys."
 msgstr "सेटिंग्स → कीबोर्ड शॉर्टकट में कोई भी शॉर्टकट बदलें: पेंसिल दबाएँ, फिर कुंजियाँ।"
@@ -2016,6 +2022,9 @@ msgstr "संचयी वॉल्यूम डेल्टा"
 msgid "Cumulative Volume Delta and Technical Ratings are in Indicators, worked out with TradingView's own code."
 msgstr "संचयी वॉल्यूम डेल्टा और तकनीकी रेटिंग इंडिकेटर में हैं, TradingView के अपने कोड से निकाले गए।"
 
+msgid "Cumulative Volume Delta loads faster"
+msgstr "संचयी वॉल्यूम डेल्टा तेज़ी से लोड होता है"
+
 msgid "Currency"
 msgstr "मुद्रा"
 
@@ -2321,6 +2330,9 @@ msgstr "किसी लिस्ट का टैब नई जगह खीं
 
 msgid "Drag across the Strategy Report's equity chart to see a range's profit, drawdown and trades. Percent, log scale and your own colours too."
 msgstr "किसी अवधि का मुनाफ़ा, ड्रॉडाउन और ट्रेड देखने के लिए स्ट्रैटेजी रिपोर्ट के इक्विटी चार्ट पर खींचें। प्रतिशत, लॉग स्केल और आपके अपने रंग भी।"
+
+msgid "Drag files and folders in the Editor to order them or move them into folders."
+msgstr "एडिटर में फ़ाइलें और फ़ोल्डर खींचकर उनका क्रम बदलें या उन्हें फ़ोल्डरों में ले जाएँ।"
 
 msgid "Drag the edge between charts to resize them, and press Alt+Enter to show one chart alone."
 msgstr "चार्ट्स के बीच का किनारा खींचकर उनका आकार बदलें, और एक चार्ट अकेले देखने के लिए Alt+Enter दबाएँ।"
@@ -3413,6 +3425,9 @@ msgstr "यह बाज़ार की छुट्टियाँ, डिव�
 msgid "It ended with code {n}."
 msgstr "कोड {n} के साथ समाप्त हुआ।"
 
+msgid "It sets everything in an indicator's settings, reads bars and values of any symbol, writes them to CSV files and sets alerts for you."
+msgstr "यह इंडिकेटर की सेटिंग्स में सब कुछ सेट करता है, किसी भी सिंबल के बार और वैल्यू पढ़ता है, उन्हें CSV फ़ाइलों में लिखता है और आपके लिए अलर्ट लगाता है।"
+
 msgid "It's on the chart. Deleting it takes it off the chart too."
 msgstr "यह चार्ट पर है। हटाने से यह चार्ट से भी हट जाएगा।"
 
@@ -3424,6 +3439,9 @@ msgstr "नोट में इटैलिक"
 
 msgid "Its cursor draws on your chart, runs the Screener and Strategy Lab, and types scripts into the editor. Turn it off in Settings → General."
 msgstr "उसका कर्सर आपके चार्ट पर ड्रॉ करता है, स्क्रीनर और स्ट्रैटेजी लैब चलाता है और एडिटर में स्क्रिप्ट टाइप करता है। इसे सेटिंग्स → सामान्य में बंद करें।"
+
+msgid "Its newest candles show in about a second, and it can be drawn as a line."
+msgstr "इसकी सबसे नई कैंडल लगभग एक सेकंड में दिखती हैं, और इसे लाइन के रूप में भी बनाया जा सकता है।"
 
 msgid "JSON"
 msgstr ""
@@ -4107,6 +4125,9 @@ msgstr "मारिम्बा"
 
 msgid "Marine Day"
 msgstr "समुद्र दिवस"
+
+msgid "Markdown notes look finished as you type, with tables, task lists and images you can paste and resize. Text and CSV files open there too."
+msgstr "Markdown नोट्स लिखते-लिखते ही तैयार दिखते हैं, टेबल, टास्क लिस्ट और ऐसी इमेज के साथ जिन्हें आप पेस्ट करके छोटा-बड़ा कर सकते हैं। टेक्स्ट और CSV फ़ाइलें भी वहीं खुलती हैं।"
 
 msgid "Market"
 msgstr "मार्केट"
@@ -4806,6 +4827,9 @@ msgstr "सेट नहीं है"
 
 msgid "Note"
 msgstr "नोट"
+
+msgid "Notes in the Editor"
+msgstr "एडिटर में नोट्स"
 
 msgid "Nothing coming up"
 msgstr "आगे कुछ नहीं"
@@ -7362,6 +7386,9 @@ msgstr "OpenCode या ChatGPT का डेस्कटॉप ऐप काफ
 msgid "The account was reset."
 msgstr "खाता रीसेट हुआ।"
 
+msgid "The agent does more"
+msgstr "एजेंट अब ज़्यादा करता है"
+
 msgid "The agent does more for you"
 msgstr "एजेंट अब आपके लिए और भी करता है"
 
@@ -7839,6 +7866,9 @@ msgstr "पूर्ववत करें"
 msgid "Undo what the agent did"
 msgstr "एजेंट का किया हुआ वापस लें"
 
+msgid "Undo, redo and save buttons, files that can save themselves, and a question before a file or Opentern closes with unsaved changes."
+msgstr "अनडू, रीडू और सेव बटन, अपने आप सेव होने वाली फ़ाइलें, और बिना सेव किए बदलावों के साथ कोई फ़ाइल या Opentern बंद होने से पहले एक सवाल।"
+
 msgid "Ungroup"
 msgstr "समूह हटाएँ"
 
@@ -8272,6 +8302,9 @@ msgstr "जब भाव"
 msgid "When you save a drawing template, tick Keep text and applying it puts the text back too."
 msgstr "ड्रॉइंग टेम्पलेट सहेजते समय टेक्स्ट रखें चुनें, तो उसे लागू करने पर टेक्स्ट भी वापस आ जाता है।"
 
+msgid "While the agent works, Up takes your queued message back to edit. Ctrl Enter sends it at once."
+msgstr "जब एजेंट काम कर रहा हो, ऊपर वाली कुंजी कतार में रखा संदेश बदलने के लिए वापस ले आती है। Ctrl Enter उसे तुरंत भेज देता है।"
+
 msgid "Whit Monday"
 msgstr "व्हिट सोमवार"
 
@@ -8501,6 +8534,9 @@ msgstr "आपका प्रॉक्सी जवाब नहीं दे �
 
 msgid "Your watchlists, layouts, drawings, alerts and scripts stay."
 msgstr "आपकी वॉचलिस्ट, लेआउट, ड्रॉइंग, अलर्ट और स्क्रिप्ट बने रहेंगे।"
+
+msgid "Your work is kept"
+msgstr "आपका काम सुरक्षित रहता है"
 
 msgid "Zero"
 msgstr "शून्य"

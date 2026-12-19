@@ -680,6 +680,9 @@ msgstr "阿隆下降"
 msgid "Aroon Up"
 msgstr "阿隆上升"
 
+msgid "Arrange your files"
+msgstr "整理你的文件"
+
 msgid "Arrow"
 msgstr "箭头"
 
@@ -1257,6 +1260,9 @@ msgstr "涨跌"
 
 msgid "Change %"
 msgstr "涨跌幅 %"
+
+msgid "Change a queued message"
+msgstr "修改等待发送的消息"
 
 msgid "Change any shortcut in Settings → Keyboard shortcuts: press the pencil, then the keys."
 msgstr "在 设置 → 键盘快捷键 中修改任意快捷键：先点铅笔，再按键。"
@@ -2016,6 +2022,9 @@ msgstr "累积成交量差"
 msgid "Cumulative Volume Delta and Technical Ratings are in Indicators, worked out with TradingView's own code."
 msgstr "指标中新增累积成交量差和技术评级，使用 TradingView 自己的代码计算。"
 
+msgid "Cumulative Volume Delta loads faster"
+msgstr "累积成交量差加载更快"
+
 msgid "Currency"
 msgstr "货币"
 
@@ -2321,6 +2330,9 @@ msgstr "把列表的标签拖到新位置，或右键点击它，选择左移或
 
 msgid "Drag across the Strategy Report's equity chart to see a range's profit, drawdown and trades. Percent, log scale and your own colours too."
 msgstr "在策略报告的权益图上拖动，查看一段区间的盈亏、回撤和交易。还支持百分比、对数刻度和自定义颜色。"
+
+msgid "Drag files and folders in the Editor to order them or move them into folders."
+msgstr "在编辑器中拖动文件和文件夹来排序，或把它们移进文件夹。"
 
 msgid "Drag the edge between charts to resize them, and press Alt+Enter to show one chart alone."
 msgstr "拖动图表之间的边缘来调整大小，按 Alt+Enter 只显示一个图表。"
@@ -3413,6 +3425,9 @@ msgstr "它可以查询市场假日、分红、拆股和财报，并读取订单
 msgid "It ended with code {n}."
 msgstr "以代码 {n} 结束。"
 
+msgid "It sets everything in an indicator's settings, reads bars and values of any symbol, writes them to CSV files and sets alerts for you."
+msgstr "它能设置指标的所有选项，读取任意品种的 K 线和数值，写入 CSV 文件，并替你设置提醒。"
+
 msgid "It's on the chart. Deleting it takes it off the chart too."
 msgstr "它在图表上。删除后也会从图表上移除。"
 
@@ -3424,6 +3439,9 @@ msgstr "笔记中斜体"
 
 msgid "Its cursor draws on your chart, runs the Screener and Strategy Lab, and types scripts into the editor. Turn it off in Settings → General."
 msgstr "代理的光标会在图表上绘图、操作筛选器和策略实验室，并在编辑器中输入脚本。可在设置 → 常规中关闭。"
+
+msgid "Its newest candles show in about a second, and it can be drawn as a line."
+msgstr "最新的 K 线大约一秒就能显示，还可以画成线。"
 
 msgid "JSON"
 msgstr ""
@@ -4107,6 +4125,9 @@ msgstr "马林巴"
 
 msgid "Marine Day"
 msgstr "海之日"
+
+msgid "Markdown notes look finished as you type, with tables, task lists and images you can paste and resize. Text and CSV files open there too."
+msgstr "Markdown 笔记边写边显示最终效果，支持表格、任务列表，以及可粘贴和调整大小的图片。文本和 CSV 文件也能在这里打开。"
 
 msgid "Market"
 msgstr "市价"
@@ -4806,6 +4827,9 @@ msgstr "未设置"
 
 msgid "Note"
 msgstr "备注"
+
+msgid "Notes in the Editor"
+msgstr "编辑器里的笔记"
 
 msgid "Nothing coming up"
 msgstr "近期没有安排"
@@ -7362,6 +7386,9 @@ msgstr "有 OpenCode 或 ChatGPT 的电脑版应用就够了：Opentern 会使�
 msgid "The account was reset."
 msgstr "账户已重置。"
 
+msgid "The agent does more"
+msgstr "代理能做的更多了"
+
 msgid "The agent does more for you"
 msgstr "代理能为你做更多事"
 
@@ -7839,6 +7866,9 @@ msgstr "撤销"
 msgid "Undo what the agent did"
 msgstr "撤销代理的操作"
 
+msgid "Undo, redo and save buttons, files that can save themselves, and a question before a file or Opentern closes with unsaved changes."
+msgstr "撤销、重做和保存按钮，可以自动保存的文件，以及在文件或 Opentern 带着未保存的更改关闭前的提醒。"
+
 msgid "Ungroup"
 msgstr "取消编组"
 
@@ -8272,6 +8302,9 @@ msgstr "当价格"
 msgid "When you save a drawing template, tick Keep text and applying it puts the text back too."
 msgstr "保存绘图模板时勾选“保留文字”，应用时文字也会一并恢复。"
 
+msgid "While the agent works, Up takes your queued message back to edit. Ctrl Enter sends it at once."
+msgstr "代理工作时，按向上键可以取回等待发送的消息进行编辑。Ctrl Enter 立即发送。"
+
 msgid "Whit Monday"
 msgstr "圣灵降临节星期一"
 
@@ -8501,6 +8534,9 @@ msgstr "你的代理没有响应"
 
 msgid "Your watchlists, layouts, drawings, alerts and scripts stay."
 msgstr "你的自选、布局、绘图、警报和脚本都会保留。"
+
+msgid "Your work is kept"
+msgstr "你的工作不会丢"
 
 msgid "Zero"
 msgstr "零"

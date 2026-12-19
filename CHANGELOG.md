@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.28 (2026-12-19)
+
+The Editor holds Markdown notes with images, text and CSV files as well as scripts, keeps your work with undo, autosave and a question before closing, and lets you arrange its files; the agent can set everything in an indicator's settings and do much more; Cumulative Volume Delta loads faster.
 
 ### Added
 - **Cumulative Volume Delta as a line:** its settings have a Style, Candles (as before) or Line. Thanks to the people in discussion #144.

@@ -209,7 +209,8 @@ impl Page {
             | Options::ENABLE_YAML_STYLE_METADATA_BLOCKS;
         // Links and pictures being read: (whole, where, what's inside it so
         // far, a picture).
-        let mut open: Vec<(Range<usize>, String, Option<Range<usize>>, bool)> = Vec::new();
+        type Open = (Range<usize>, String, Option<Range<usize>>, bool);
+        let mut open: Vec<Open> = Vec::new();
         for (ev, r) in Parser::new_ext(text, options).into_offset_iter() {
             let r = r.start..r.start + text[r.clone()].trim_end().len();
             let mut inside = |r: &Range<usize>| {
@@ -1916,7 +1917,7 @@ impl App {
             } else {
                 carry_on(&line).filter(|c| match c {
                     // Only from inside the item, not in front of it.
-                    Some(_) => a - l.at.start >= line.len() - line.trim_start_matches([' ', '>']).len() + 1,
+                    Some(_) => a - l.at.start > line.len() - line.trim_start_matches([' ', '>']).len(),
                     None => s == e,
                 })
             };
@@ -2085,10 +2086,9 @@ impl App {
     /// The clipboard's picture, or the picture files copied.
     #[cfg_attr(test, allow(dead_code))]
     fn paste_picture(&mut self, ctx: &egui::Context, id: Id) {
-        match crate::claude::attach::from_clipboard(&self.attachments_dir()) {
-            Ok(files) => self.add_pictures(ctx, id, &files),
-            // Nothing there we know: Ctrl+V does nothing, as everywhere.
-            Err(_) => {}
+        // Nothing there we know: Ctrl+V does nothing, as everywhere.
+        if let Ok(files) = crate::claude::attach::from_clipboard(&self.attachments_dir()) {
+            self.add_pictures(ctx, id, &files);
         }
     }
 
@@ -2317,7 +2317,7 @@ impl App {
         let out = scroll.show(&mut child, |ui| {
             let view = ui.clip_rect();
             let full = ui.available_width();
-            let body = (full - 2.0 * 24.0).min(MEASURE).max(80.0);
+            let body = (full - 2.0 * 24.0).clamp(80.0, MEASURE);
             let side = ((full - body) / 2.0).max(24.0);
             ui.horizontal_top(|ui| {
                 ui.add_space(side);
@@ -2532,8 +2532,7 @@ impl App {
                         under.push(egui::Shape::rect_filled(r, round, t.text3.gamma_multiply(0.45)));
                     }
                 }
-                for i in first..=last {
-                    let l = &page.lines[i];
+                for (i, l) in page.lines.iter().enumerate().take(last + 1).skip(first) {
                     if l.kind == Kind::Rule && !touches(sel, &l.at) {
                         let x = origin.x + l.quote as f32 * QUOTE + l.depth as f32 * LIST;
                         let y = laid.span(i).center() + origin.y;

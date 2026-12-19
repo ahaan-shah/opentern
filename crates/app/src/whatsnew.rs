@@ -33,6 +33,55 @@ pub struct Notes {
 /// changed and why it helps, not how it works.
 pub const RELEASES: &[Notes] = &[
     Notes {
+        version: "0.3.28",
+        items: &[
+            Item {
+                icon: ph::NOTE_PENCIL,
+                title: nt!("Notes in the Editor"),
+                body: nt!(
+                    "Markdown notes look finished as you type, with tables, task lists and images you can paste and resize. Text and CSV files open there too."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::FLOPPY_DISK,
+                title: nt!("Your work is kept"),
+                body: nt!(
+                    "Undo, redo and save buttons, files that can save themselves, and a question before a file or Opentern closes with unsaved changes."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::SLIDERS_HORIZONTAL,
+                title: nt!("The agent does more"),
+                body: nt!(
+                    "It sets everything in an indicator's settings, reads bars and values of any symbol, writes them to CSV files and sets alerts for you."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::FOLDERS,
+                title: nt!("Arrange your files"),
+                body: nt!("Drag files and folders in the Editor to order them or move them into folders."),
+                image: None,
+            },
+            Item {
+                icon: ph::LIGHTNING,
+                title: nt!("Cumulative Volume Delta loads faster"),
+                body: nt!("Its newest candles show in about a second, and it can be drawn as a line."),
+                image: None,
+            },
+            Item {
+                icon: ph::CHAT_TEXT,
+                title: nt!("Change a queued message"),
+                body: nt!(
+                    "While the agent works, Up takes your queued message back to edit. Ctrl Enter sends it at once."
+                ),
+                image: None,
+            },
+        ],
+    },
+    Notes {
         version: "0.3.27",
         items: &[
             Item {

@@ -1097,12 +1097,12 @@ impl App {
         ui.add_space(22.0);
         crate::dialogs::section(ui, t, tr("Default look"));
         // "Reset all" at the heading's right, once any tool has its own look.
-        let head = ui.min_rect();
+        // The rows' right edge (they take the whole width), not the widest
+        // thing drawn so far: that ends at the heading's text.
+        let bottom = ui.min_rect().bottom();
+        let right = ui.cursor().left() + ui.available_width();
         if !self.draw_styles.is_empty() {
-            let r = Rect::from_min_max(
-                pos2(head.right() - 120.0, head.bottom() - 34.0),
-                pos2(head.right(), head.bottom()),
-            );
+            let r = Rect::from_min_max(pos2(right - 120.0, bottom - 34.0), pos2(right, bottom));
             let mut c = ui.new_child(
                 egui::UiBuilder::new()
                     .max_rect(r)
