@@ -68,9 +68,10 @@ Profile family, Ichimoku, SuperTrend, Zig Zag, Auto Fib and Pivot Points.
 
 <img src="site/media/report.webp" alt="The Strategy Report for a Supertrend strategy" width="900">
 
-**Backtests that match TradingView.** Checked against a TradingView Strategy
-Report on BTCUSDT 1D over 40 trades: net profit, max drawdown, profit factor and
-every trade size agree to the cent.
+**Backtests checked trade for trade against TradingView.** On BTCUSDT 1D, with
+TradingView's rules, every trade, the net profit, max drawdown and profit factor
+agreed with its Strategy Report to the cent. Where those rules cut corners (margin
+calls, buy & hold without costs), Opentern counts it like a real broker instead.
 - A broker emulator with TradingView's fill rules: next-open fills, the intrabar
   path for stops and limits, pyramiding, brackets, margin, commission and slippage.
 - The Strategy Report has TradingView's tabs and metric names: Overview,
