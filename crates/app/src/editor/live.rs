@@ -130,6 +130,9 @@ struct Table {
 pub(crate) struct Page {
     style: Vec<u16>,
     marks: Vec<Mark>,
+    /// Bold, italic and struck text: which, all of it, and how long the
+    /// marks at its ends are.
+    spans: Vec<(u16, Range<usize>, usize)>,
     links: Vec<Link>,
     pics: Vec<Pic>,
     /// Task boxes: the "[ ]", and whether it's ticked.
@@ -366,14 +369,18 @@ impl Page {
             Tag::Strong => {
                 self.add(&r, BOLD);
                 self.ends(&r, 2);
+                self.spans.push((BOLD, r, 2));
             }
             Tag::Emphasis => {
                 self.add(&r, ITALIC);
                 self.ends(&r, 1);
+                self.spans.push((ITALIC, r, 1));
             }
             Tag::Strikethrough => {
                 self.add(&r, STRIKE);
-                self.ends(&r, if t.starts_with("~~") { 2 } else { 1 });
+                let n = if t.starts_with("~~") { 2 } else { 1 };
+                self.ends(&r, n);
+                self.spans.push((STRIKE, r, n));
             }
             Tag::BlockQuote(kind) => {
                 let lines = self.lines_of(&r);
@@ -1467,22 +1474,227 @@ fn step_of(line: &str) -> Option<usize> {
     (n > 0 && (l[n..].starts_with(". ") || l[n..].starts_with(") "))).then_some(n + 2)
 }
 
-/// Puts `with` around characters `s` to `e` (bold, italic), or takes it off
-/// again. The new selection.
-fn wrap_in(text: &mut String, s: usize, e: usize, with: &str) -> (usize, usize) {
+/// Where what's written on a line starts: after its quote marks, list
+/// marker, task box or heading's #s.
+fn written_from(line: &str) -> usize {
+    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let re = RE.get_or_init(|| {
+        regex::Regex::new(r"^[ \t>]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:#{1,6}[ \t]+)?")
+            .expect("a pattern")
+    });
+    re.find(line).map_or(0, |m| m.end())
+}
+
+/// Makes characters `s` to `e` bold (or italic), or plain again when all of
+/// it already is. It goes by what's read, not by where the markup is: part
+/// of a bold phrase, or one selected with some of its marks, works too. With
+/// nothing selected it's the phrase the cursor is in; at that phrase's end,
+/// typing goes on outside it. The new selection.
+fn emphasize(text: &mut String, page: &Page, s: usize, e: usize, style: u16) -> (usize, usize) {
+    let with = if style == BOLD { "**" } else { "*" };
     let n = with.len();
-    let (a, b) = (super::byte_at(text, s), super::byte_at(text, e));
-    // Just these marks: one * inside two isn't italic's.
-    let extra = |c: Option<char>| c == with.chars().next();
-    let around = text[..a].ends_with(with) && text[b..].starts_with(with);
-    if around && !(extra(text[..a - n].chars().next_back()) && extra(text[b + n..].chars().next())) {
-        text.replace_range(b..b + n, "");
-        text.replace_range(a - n..a, "");
-        return (s - n, e - n);
+    let (a, b) = (page.byte_of(s), page.byte_of(e));
+    let inner = |(_, r, n): &(u16, Range<usize>, usize)| r.start + n..r.end - n;
+    let own: Vec<(Range<usize>, Range<usize>)> = (page.spans.iter())
+        .filter(|x| x.0 == style)
+        .map(|x| (x.1.clone(), inner(x)))
+        .collect();
+    if s == e {
+        return emphasize_at(text, page, s, &own, with);
     }
-    text.insert_str(b, with);
-    text.insert_str(a, with);
-    (s + n, e + n)
+
+    // The marks that go, and those of other styles and links, which the new
+    // ones may not cross.
+    let mut gone: Vec<Range<usize>> = Vec::new();
+    for (full, inner) in own.iter().filter(|(f, _)| f.start < b && f.end > a) {
+        gone.push(full.start..inner.start);
+        gone.push(inner.end..full.end);
+    }
+    let others: Vec<(Range<usize>, Range<usize>)> = (page.spans.iter())
+        .filter(|x| x.0 != style)
+        .map(|x| (x.1.clone(), inner(x)))
+        .chain((page.links.iter().filter(|l| l.at != l.text)).map(|l| (l.at.clone(), l.text.clone())))
+        .collect();
+    let is_mark =
+        |i: usize| gone.iter().any(|r| r.contains(&i)) || others.iter().any(|(f, t)| f.contains(&i) && !t.contains(&i));
+    let whole = text.clone();
+    let blank = |i: usize| whole.as_bytes()[i].is_ascii_whitespace();
+    // Without spaces or dropped marks at its ends.
+    let trim = |mut r: Range<usize>| {
+        let off = |i: usize| blank(i) || gone.iter().any(|g| g.contains(&i));
+        while r.start < r.end && off(r.start) {
+            r.start += 1;
+        }
+        while r.end > r.start && off(r.end - 1) {
+            r.end -= 1;
+        }
+        r
+    };
+    let split = |r: Range<usize>| {
+        let mut out = vec![r];
+        for (f, t) in &others {
+            let mut next = Vec::new();
+            for r in out {
+                let apart = r.end <= f.start || r.start >= f.end;
+                let holds = r.start <= f.start && r.end >= f.end;
+                let within = r.start >= t.start && r.end <= t.end;
+                if apart || holds || within {
+                    next.push(r);
+                } else {
+                    next.push(r.start..r.end.min(f.start));
+                    next.push(r.start.max(t.start)..r.end.min(t.end));
+                    next.push(r.start.max(f.end)..r.end);
+                }
+            }
+            out = next;
+        }
+        out.into_iter()
+            .filter(|r| r.start < r.end)
+            .map(trim)
+            .filter(|r| r.start < r.end)
+            .collect::<Vec<_>>()
+    };
+
+    // What's selected, line by line (and cell by cell).
+    let mut picked = Vec::new();
+    for l in &page.lines[page.line_of(a)..=page.line_of(b)] {
+        let line = &whole[l.at.clone()];
+        if matches!(l.kind, Kind::Code(_) | Kind::Fence(_) | Kind::Rule) {
+            continue;
+        }
+        let mut from = l.at.start + written_from(line);
+        let mut cells = Vec::new();
+        if matches!(l.kind, Kind::Table(_)) {
+            if line.chars().all(|c| "|-: \t".contains(c)) {
+                continue;
+            }
+            for (i, _) in line.match_indices('|') {
+                cells.push(from..l.at.start + i);
+                from = l.at.start + i + 1;
+            }
+        }
+        cells.push(from..l.at.end);
+        for c in cells {
+            let mut r = c.start.max(a)..c.end.min(b);
+            if r.start >= r.end {
+                continue;
+            }
+            // Inline code and pictures are in or out as a whole.
+            let code = page.washes.iter().filter(|(_, lit)| !lit).map(|(w, _)| {
+                let ticks = |t: &str| t.len() - t.trim_start_matches('`').len();
+                let before = whole[..w.start].len() - whole[..w.start].trim_end_matches('`').len();
+                w.start - before..w.end + ticks(&whole[w.end..])
+            });
+            for w in code.chain(page.pics.iter().map(|p| p.at.clone())) {
+                if r.start < w.end && r.end > w.start && w.start >= c.start && w.end <= c.end {
+                    r = r.start.min(w.start)..r.end.max(w.end);
+                }
+            }
+            picked.extend(split(r));
+        }
+    }
+    let (Some(first), Some(last)) = (picked.first().cloned(), picked.last().cloned()) else {
+        return (s, e);
+    };
+
+    let on = (picked.iter().cloned().flatten())
+        .filter(|i| !blank(*i) && !is_mark(*i))
+        .all(|i| own.iter().any(|(_, t)| t.contains(&i)));
+    let mut keep: Vec<Range<usize>> = (own.iter())
+        .filter(|(f, _)| f.start < b && f.end > a)
+        .map(|(_, t)| t.clone())
+        .collect();
+    if on {
+        for p in &picked {
+            keep = (keep.into_iter())
+                .flat_map(|k| [k.start..k.end.min(p.start), k.start.max(p.end)..k.end])
+                .filter(|k| k.start < k.end)
+                .collect();
+        }
+    } else {
+        keep.extend(picked.iter().cloned());
+        keep.sort_by_key(|k| k.start);
+        let mut joined: Vec<Range<usize>> = Vec::new();
+        for k in keep {
+            match joined.last_mut() {
+                Some(j) if (j.end..k.start).all(|i| gone.iter().any(|g| g.contains(&i))) => j.end = j.end.max(k.end),
+                _ => joined.push(k),
+            }
+        }
+        keep = joined;
+    }
+    let keep: Vec<Range<usize>> = keep.into_iter().flat_map(split).collect();
+
+    let mut out = String::with_capacity(whole.len() + 4 * keep.len());
+    for (i, c) in whole.char_indices() {
+        let here = keep.iter().filter(|k| k.start == i || k.end == i).count();
+        (0..here).for_each(|_| out.push_str(with));
+        if !gone.iter().any(|g| g.contains(&i)) {
+            out.push(c);
+        }
+    }
+    if keep.iter().any(|k| k.end == whole.len()) {
+        out.push_str(with);
+    }
+    *text = out;
+    // The selection stays on what was picked, inside its marks.
+    let moved = |at: usize, after: bool| {
+        let cut: usize = gone.iter().map(|g| g.end.min(at).saturating_sub(g.start)).sum();
+        let put = (keep.iter().flat_map(|k| [k.start, k.end]))
+            .filter(|p| *p < at || (after && *p == at))
+            .count();
+        whole[..at].chars().count() - cut + put * n
+    };
+    (moved(first.start, true), moved(last.end, false))
+}
+
+/// `emphasize` with nothing selected, the cursor at character `s`.
+fn emphasize_at(
+    text: &mut String,
+    page: &Page,
+    s: usize,
+    own: &[(Range<usize>, Range<usize>)],
+    with: &str,
+) -> (usize, usize) {
+    let n = with.len();
+    let c = page.byte_of(s);
+    let l = &page.lines[page.line_of(c)];
+    if matches!(l.kind, Kind::Code(_) | Kind::Fence(_) | Kind::Rule) && !text[l.at.clone()].contains(with) {
+        return (s, s);
+    }
+    if let Some((full, inner)) = own.iter().rfind(|(f, _)| f.start <= c && c <= f.end) {
+        let to = |b: usize| (page.char_of(b), page.char_of(b));
+        if c == full.end {
+            return to(inner.end);
+        }
+        if c >= inner.end {
+            return to(full.end);
+        }
+        let at = page.char_of(c.max(inner.start)) - n;
+        text.replace_range(inner.end..full.end, "");
+        text.replace_range(full.start..inner.start, "");
+        return (at, at);
+    }
+    let mark = with.chars().next();
+    let (before, after) = (&text[l.at.start..c], &text[c..l.at.end]);
+    if let (Some(x), Some(y)) = (before.strip_suffix(with), after.strip_prefix(with)) {
+        // Nothing was written between them. One * inside two isn't italic's.
+        if !(x.chars().next_back() == mark && y.chars().next() == mark) {
+            text.replace_range(c - n..c + n, "");
+            return (s - n, s - n);
+        }
+    } else if after.starts_with(with)
+        && let Some(k) = before.rfind(with)
+        && !before[k + n..].trim().is_empty()
+    {
+        // "**word |**": the space goes outside, or it isn't bold.
+        let word = before.trim_end().len() + l.at.start;
+        let space = text[word..c].to_string();
+        text.replace_range(word..c + n, &format!("{with}{space}"));
+        return (s + n, s + n);
+    }
+    text.insert_str(c, &with.repeat(2));
+    (s + n, s + n)
 }
 
 /// The system's picker for pictures, without blocking the UI.
@@ -1529,7 +1741,7 @@ impl App {
         let code = matches!(l.kind, Kind::Code(_) | Kind::Fence(_));
         let line = doc.text[l.at.clone()].to_string();
         let new = if bold || italic {
-            wrap_in(&mut doc.text, s, e, if bold { "**" } else { "*" })
+            emphasize(&mut doc.text, &page, s, e, if bold { BOLD } else { ITALIC })
         } else if enter {
             let carried = if code {
                 let lead = line.len() - line.trim_start_matches([' ', '\t']).len();
@@ -1883,20 +2095,24 @@ impl App {
                     *laid.borrow_mut() = Some((page, l));
                     g
                 };
-                let rows = ((view.height() - 80.0) / LINE).max(1.0) as usize;
-                fn edit(text: &mut dyn egui::TextBuffer, id: Id, width: f32, rows: usize) -> egui::TextEdit<'_> {
+                // As tall as the page was last frame (a new one isn't known:
+                // tall enough for wherever it was scrolled to).
+                let tall = ui.data(|d| d.get_temp::<f32>(id.with("tall"))).unwrap_or(1e5);
+                let height = super::with_room(22.0 + tall, view.height());
+                fn edit(text: &mut dyn egui::TextBuffer, id: Id, width: f32, height: f32) -> egui::TextEdit<'_> {
                     egui::TextEdit::multiline(text)
                         .id(id)
                         .frame(egui::Frame::NONE.inner_margin(egui::Margin {
                             left: 0,
                             right: 0,
                             top: 22,
-                            bottom: 60,
+                            bottom: 0,
                         }))
                         .font(theme::regular(SIZE))
                         .lock_focus(true)
                         .desired_width(width)
-                        .desired_rows(rows)
+                        .desired_rows(1)
+                        .min_size(vec2(0.0, height))
                 }
                 // The field takes the input; the page is drawn below (its own
                 // selection covers markup that's hidden, and colours).
@@ -1905,9 +2121,9 @@ impl App {
                         ui.set_opacity(0.0);
                         if readonly {
                             let mut ro: &str = doc.text.as_str();
-                            edit(&mut ro, id, body, rows).layouter(&mut layouter).show(ui)
+                            edit(&mut ro, id, body, height).layouter(&mut layouter).show(ui)
                         } else {
-                            edit(&mut doc.text, id, body, rows).layouter(&mut layouter).show(ui)
+                            edit(&mut doc.text, id, body, height).layouter(&mut layouter).show(ui)
                         }
                     })
                     .inner;
@@ -1916,6 +2132,11 @@ impl App {
                 let Some((page, laid)) = laid.borrow_mut().take() else {
                     return;
                 };
+                let now_tall = laid.galley.size().y;
+                if now_tall != tall {
+                    ui.data_mut(|d| d.insert_temp(id.with("tall"), now_tall));
+                    ui.ctx().request_repaint();
+                }
                 let origin = egui::emath::GuiRounding::round_to_pixels(out.galley_pos, ui.ctx().pixels_per_point());
                 let origin = origin.to_vec2();
                 if let Some(cr) = out.cursor_range {
@@ -2562,17 +2783,104 @@ mod tests {
         assert_eq!(on("2026 was"), None);
     }
 
+    /// `[` and `]` are the selection, `|` the cursor.
+    fn emphasized(from: &str, style: u16) -> String {
+        let at = |c: char| {
+            from.chars()
+                .filter(|x| *x == c || !"[]|".contains(*x))
+                .position(|x| x == c)
+        };
+        let mut text: String = from.chars().filter(|c| !"[]|".contains(*c)).collect();
+        let (s, e) = match at('|') {
+            Some(c) => (c, c),
+            None => (at('[').unwrap(), at(']').unwrap()),
+        };
+        let page = Page::read(&text, &[]);
+        let (s, e) = emphasize(&mut text, &page, s, e, style);
+        let mut out: Vec<char> = text.chars().collect();
+        if s == e {
+            out.insert(s, '|');
+        } else {
+            out.insert(e, ']');
+            out.insert(s, '[');
+        }
+        out.into_iter().collect()
+    }
+
     #[test]
     fn bold_goes_on_and_off() {
-        let mut s = String::from("a bé c");
-        assert_eq!(wrap_in(&mut s, 2, 4, "**"), (4, 6));
-        assert_eq!(s, "a **bé** c");
-        // Italic inside bold is its own.
-        assert_eq!(wrap_in(&mut s, 4, 6, "*"), (5, 7));
-        assert_eq!(s, "a ***bé*** c");
-        let mut s = String::from("a **bé** c");
-        assert_eq!(wrap_in(&mut s, 4, 6, "**"), (2, 4));
-        assert_eq!(s, "a bé c");
+        let b = |t: &str| emphasized(t, BOLD);
+        let i = |t: &str| emphasized(t, ITALIC);
+        assert_eq!(b("a [bé] c"), "a **[bé]** c");
+        // Off again, however much of the marks is selected with it.
+        for t in [
+            "a **[bé]** c",
+            "a [**bé**] c",
+            "a **[bé**] c",
+            "a [**bé]** c",
+            "a[ **bé** ]c",
+            "a *[*bé*]* c",
+        ] {
+            assert_eq!(b(t), "a [bé] c", "{t}");
+        }
+        // Some of a bold phrase, and more than one.
+        assert_eq!(b("**one [two] three**"), "**one** [two] **three**");
+        assert_eq!(b("**one [two]**"), "**one** [two]");
+        assert_eq!(b("[**one** two]"), "**[one two]**");
+        assert_eq!(b("**one**[ two]"), "**one** **[two]**");
+        // Italic inside bold is its own, and the other way round.
+        assert_eq!(i("a **[bé]** c"), "a ***[bé]*** c");
+        assert_eq!(i("a ***[bé]*** c"), "a **[bé]** c");
+        assert_eq!(b("a ***[bé]*** c"), "a *[bé]* c");
+        assert_eq!(i("a [*bé*] c"), "a [bé] c");
+        // Marks never cross other markup.
+        assert_eq!(b("[a *b] c*"), "**[a** ***b]** c*");
+        assert_eq!(b("[see `a]b` x"), "**[see `ab`]** x");
+        // Each line has its own, and none around its marker.
+        assert_eq!(b("[- one\n- two]"), "- **[one**\n- **two]**");
+        assert_eq!(b("[- **one**\n- **two**]"), "- [one\n- two]");
+        assert_eq!(b("[# one]"), "# **[one]**");
+        assert_eq!(b("```\n[a]\n```"), "```\n[a]\n```");
+    }
+
+    #[test]
+    fn bold_at_the_cursor() {
+        let b = |t: &str| emphasized(t, BOLD);
+        // Typing: on, off with nothing written, and out at the end.
+        assert_eq!(b("a |"), "a **|**");
+        assert_eq!(b("a **|** c"), "a | c");
+        assert_eq!(b("a **bé|**"), "a **bé**|");
+        assert_eq!(b("a **bé |**"), "a **bé** |");
+        assert_eq!(b("a **bé**|"), "a **bé|**");
+        // Anywhere else in it, the phrase is plain again.
+        assert_eq!(b("a **on|e two** c"), "a on|e two c");
+        assert_eq!(b("a **|one** c"), "a |one c");
+        assert_eq!(emphasized("a *on|e* c", ITALIC), "a on|e c");
+        assert_eq!(emphasized("a **on|e** c", ITALIC), "a **on*|*e** c");
+    }
+
+    #[test]
+    fn a_notes_end_scrolls_up() {
+        let text = "line\n\n".repeat(60);
+        let (mut d, id) = note("live-room", text.trim_end());
+        let n = text.trim_end().chars().count();
+        pick(&mut d, id, n, n);
+        // (The scroll to the cursor comes to rest first.)
+        for _ in 0..60 {
+            d.frame(vec![]);
+        }
+        d.app.editor.minimap_to = Some(1e6);
+        for _ in 0..5 {
+            d.frame(vec![]);
+        }
+        let (offset, view) = d.app.editor.scrolled;
+        let tall: f32 = d.ctx.data(|x| x.get_temp(id.with("tall"))).unwrap();
+        let end = 22.0 + tall - offset;
+        assert!(end > LINE && end < view * 0.4, "{end} of {view}");
+        // Written there, it stays there.
+        d.frame(vec![egui::Event::Text("more".into())]);
+        d.frame(vec![]);
+        assert_eq!(d.app.editor.scrolled.0, offset);
     }
 
     #[test]

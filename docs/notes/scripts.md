@@ -26,6 +26,12 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
     as in code (the maintainer's pick over one page-wide block): square, each
     row as far as its text, a stub on empty lines (`Laid::selected`), the
     text in the selection's colour (`Laid::lit`).
+  - Ctrl B/I (`emphasize`) go by the parsed spans, not the marks beside the selection:
+    part of a phrase, or one picked with some of its hidden marks, toggles; marks never
+    cross other markup or lines. With no selection: the phrase the cursor is in, and at
+    its end the cursor steps out.
+  - Files scroll past their end (`with_room`; the field itself is taller, so a click
+    there still puts the cursor at the end).
   - A heading's style and its mark reach the line's end, trailing spaces too
     (pulldown-cmark leaves them out, and it shrank at every space typed).
   - Markup shows only where the cursor is (`Live::near`), and never changes

@@ -1662,6 +1662,7 @@ impl App {
     /// card rect.
     fn bottom_panel(&mut self, ui: &mut Ui, t: &Theme, k: f32) -> Option<Rect> {
         let full = ui.max_rect();
+        self.panel_rect = Some(full);
         let mut card = None;
         if k > 0.0 {
             let edge = pos2(full.center().x, full.top());

@@ -161,6 +161,8 @@ pub struct App {
     /// go of a field as Esc comes in, so this is how Esc is known to have
     /// left a field (and not to close Settings round it).
     pub(crate) typing_last: bool,
+    /// Where the bottom panel is, its tab strip included (last frame's).
+    pub(crate) panel_rect: Option<egui::Rect>,
     /// What the window was last told (`main::set_window_movable`).
     #[cfg(target_os = "macos")]
     titlebar_set: Option<bool>,
@@ -458,6 +460,7 @@ impl App {
             onboarding: None,
             titlebar_drag: true,
             typing_last: false,
+            panel_rect: None,
             #[cfg(target_os = "macos")]
             titlebar_set: None,
             own_titlebar: !headless() && !crate::titlebar::system_wanted(),
@@ -3181,6 +3184,12 @@ impl App {
                     pressed: true,
                     modifiers,
                     ..
+                } if self.editor_has_keys(crate::keys::Chord::new(key, modifiers)) => {}
+                egui::Event::Key {
+                    key,
+                    pressed: true,
+                    modifiers,
+                    ..
                 } if self.keys.action(crate::keys::Chord::new(key, modifiers)).is_some() => {
                     let types = key.name().chars().count() == 1;
                     if types && !modifiers.command && !modifiers.alt && !modifiers.ctrl {
@@ -3505,6 +3514,7 @@ impl App {
         }
         self.updater.background_check(&ctx, self.store.settings().check_updates);
         self.claude_note_click(&ctx);
+        self.editor_note_click(&ctx);
         // Menus and dialogs show in the window they were opened from (this
         // one, or a chart's own window).
         let had = self.overlay_open();

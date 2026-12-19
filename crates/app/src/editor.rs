@@ -136,6 +136,12 @@ pub struct Editor {
     pub(crate) find: find::Find,
     /// Markdown notes' live preview.
     pub(crate) live: live::Live,
+    /// The last click was in the bottom panel: with the Editor open there,
+    /// its shortcuts come before the app's (`editor_has_keys`).
+    pub(crate) home: bool,
+    /// An unsaved file asked to close once, and its text then: closing it
+    /// again discards that, but nothing typed since.
+    closing: Option<(String, String)>,
 }
 
 impl Default for Editor {
@@ -179,6 +185,8 @@ impl Default for Editor {
             debug: Default::default(),
             find: Default::default(),
             live: Default::default(),
+            home: false,
+            closing: None,
         }
     }
 }
@@ -663,6 +671,13 @@ fn no_line_keys(ui: &Ui) {
     });
 }
 
+/// How tall a file `text` high is in a view: past its end there's room to
+/// scroll the last lines up, so what's written there isn't stuck at the
+/// bottom.
+fn with_room(text: f32, view: f32) -> f32 {
+    (text + view * 0.7).max(view)
+}
+
 fn comment_prefix(lang: Lang) -> &'static str {
     match lang {
         Lang::Python => "#",
@@ -1003,6 +1018,44 @@ impl App {
     /// Whether a study has source the editor can show.
     pub(crate) fn has_source(id: &str) -> bool {
         id.contains(':') || crate::sources::of(id).is_some()
+    }
+
+    /// Closes a file; one with unsaved changes says so first, and closes the
+    /// second time.
+    fn close_or_ask(&mut self, i: usize) {
+        let Some(d) = self.editor.docs.get(i) else { return };
+        let now = (d.key.clone(), d.text.clone());
+        if d.dirty() && self.editor.closing.as_ref() != Some(&now) {
+            self.editor.status = msg!("{} has unsaved changes: close again to discard them.", d.title);
+            self.editor.closing = Some(now);
+        } else {
+            if self.editor.closing.take().is_some() {
+                self.editor.status.clear();
+            }
+            self.close_doc(i);
+        }
+    }
+
+    /// Notes whether a click landed in the bottom panel (before it draws,
+    /// against last frame's place). One in a menu or dialog over it changes
+    /// nothing.
+    pub(crate) fn editor_note_click(&mut self, ctx: &egui::Context) {
+        let Some(at) = ctx.input(|i| i.pointer.any_pressed().then(|| i.pointer.press_origin()).flatten()) else {
+            return;
+        };
+        if ctx.layer_id_at(at).is_none_or(|l| l.order == egui::Order::Background) {
+            self.editor.home = self.panel_rect.is_some_and(|r| r.contains(at));
+        }
+    }
+
+    /// Whether these keys are the Editor's now, not the app's: the last
+    /// click was there, and they do something anywhere in it.
+    pub(crate) fn editor_has_keys(&self, c: crate::keys::Chord) -> bool {
+        self.editor.home
+            && self.layout.tab == Some(crate::shell::Tab::Editor)
+            && [Ed::Run, Ed::Save, Ed::Close, Ed::Files]
+                .iter()
+                .any(|e| self.keys.editor(*e) == Some(c))
     }
 
     fn close_doc(&mut self, i: usize) {
@@ -1387,26 +1440,45 @@ impl App {
             .editor
             .doc()
             .is_some_and(|d| d.lang == Lang::Markdown && ui.memory(|m| m.has_focus(Id::new(("code", &d.key)))));
-        // Shortcuts that work anywhere in the tab.
-        let run = self.keys.pressed(ui, Ed::Run);
-        let save = self.keys.pressed(ui, Ed::Save);
-        let close = self.keys.pressed(ui, Ed::Close);
+        // Shortcuts that work anywhere in the tab; from elsewhere, only with
+        // keys the app has no use for.
+        if let Some(d) = self.editor.doc()
+            && ui.memory(|m| m.has_focus(Id::new(("code", &d.key))))
+        {
+            self.editor.home = true;
+        }
+        let pressed = |a: &App, e| {
+            let ours = a.editor.home || a.keys.editor(e).is_none_or(|c| a.keys.action(c).is_none());
+            a.modal.is_none() && ours && a.keys.pressed(ui, e)
+        };
+        let run = pressed(self, Ed::Run);
+        let save = pressed(self, Ed::Save);
+        // Held down, it closes one file, not all of them.
+        let held = ui.input(|i| {
+            i.events
+                .iter()
+                .any(|e| matches!(e, egui::Event::Key { repeat: true, .. }))
+        });
+        let close = pressed(self, Ed::Close) && !held;
         // Ctrl+B in a note makes the text bold.
         let note_has = |e| {
             self.keys
                 .editor(e)
                 .is_some_and(|c| self.keys.editor(Ed::Files) == Some(c))
         };
-        let side = !(in_note && (note_has(Ed::Bold) || note_has(Ed::Italic))) && self.keys.pressed(ui, Ed::Files);
+        let side = !(in_note && (note_has(Ed::Bold) || note_has(Ed::Italic))) && pressed(self, Ed::Files);
         if run {
             self.run_script();
         } else if save {
             self.save_script();
         }
         if close {
-            let a = self.editor.active;
-            if self.editor.doc().is_some_and(|d| !d.dirty()) {
-                self.close_doc(a);
+            let code = |a: &App| a.editor.doc().map(|d| Id::new(("code", &d.key)));
+            let typing = code(self).is_some_and(|id| ui.memory(|m| m.has_focus(id)));
+            self.close_or_ask(self.editor.active);
+            // The next file is ready to type in.
+            if typing && let Some(id) = code(self) {
+                ui.memory_mut(|m| m.request_focus(id));
             }
         }
         if side {
@@ -2646,14 +2718,7 @@ impl App {
             self.editor.active = i;
         }
         if let Some(i) = close {
-            let d = &self.editor.docs[i];
-            if d.dirty() && self.editor.deleting.as_deref() != Some(d.key.as_str()) {
-                self.editor.status = msg!("{} has unsaved changes: close again to discard them.", d.title);
-                self.editor.deleting = Some(d.key.clone());
-            } else {
-                self.editor.deleting = None;
-                self.close_doc(i);
-            }
+            self.close_or_ask(i);
         }
     }
 
@@ -2934,27 +2999,28 @@ impl App {
             ui.horizontal_top(|ui| {
                 ui.add_space(gutter_w);
                 let width = (view.width() - gutter_w - 8.0).max(100.0);
-                let rows = ((view.height() - 12.0) / row_h).max(1.0) as usize;
-                fn edit(text: &mut dyn egui::TextBuffer, id: Id, width: f32, rows: usize) -> egui::TextEdit<'_> {
+                let height = with_room(28.0 + doc.text.split('\n').count() as f32 * row_h, view.height());
+                fn edit(text: &mut dyn egui::TextBuffer, id: Id, width: f32, height: f32) -> egui::TextEdit<'_> {
                     egui::TextEdit::multiline(text)
                         .id(id)
                         .frame(egui::Frame::NONE)
                         .code_editor()
                         .lock_focus(true)
                         .desired_width(width)
-                        .desired_rows(rows)
+                        .desired_rows(1)
+                        .min_size(vec2(0.0, height))
                         .margin(egui::Margin {
                             left: 4,
                             right: 4,
                             top: 28,
-                            bottom: 8,
+                            bottom: 0,
                         })
                 }
                 let out = if readonly {
                     let mut ro: &str = doc.text.as_str();
-                    edit(&mut ro, id, width, rows).layouter(&mut layouter).show(ui)
+                    edit(&mut ro, id, width, height).layouter(&mut layouter).show(ui)
                 } else {
-                    edit(&mut doc.text, id, width, rows).layouter(&mut layouter).show(ui)
+                    edit(&mut doc.text, id, width, height).layouter(&mut layouter).show(ui)
                 };
                 // Selecting past the top or bottom (or the sides) scrolls.
                 let code = Rect::from_min_max(pos2(view.left() + gutter_w, view.top()), view.max);
@@ -3763,7 +3829,8 @@ impl App {
         }));
         state.store(ui.ctx(), id);
         self.editor.paged = Some((ci, col));
-        let by = page as f32 * row_h;
+        // Not on into the room past the end.
+        let by = page.min(to.abs_diff(line)) as f32 * row_h;
         self.editor.minimap_to = Some((if up { offset - by } else { offset + by }).max(0.0));
         // In case it was scrolled out of sight.
         self.editor.find.reveal = Some((ci, ci));
@@ -4954,6 +5021,56 @@ mod tests {
     /// Typing a name opens completions under the cursor; Enter takes one
     /// (a function with its bracket), Esc closes them, and they stay shut
     /// in a comment.
+    /// Ctrl W closes the Editor's files while the last click was there, and
+    /// the workspace only after one on the chart.
+    #[test]
+    fn ctrl_w_goes_where_the_last_click_was() {
+        let mut d = crate::drive::Driver::new("editor-ctrl-w");
+        let root = d.app.scripts_dir();
+        std::fs::create_dir_all(&root).unwrap();
+        for f in ["a.txt", "b.txt", "c.txt"] {
+            std::fs::write(root.join(f), "one\n").unwrap();
+            d.app.open_in_editor(f);
+        }
+        d.app.new_workspace();
+        d.app.modal = None;
+        let spaces = d.app.ws.list.len();
+        assert!(spaces > 1);
+        d.app.layout.tab = Some(crate::shell::Tab::Editor);
+        d.app.layout.panel_h = 300.0;
+        for _ in 0..60 {
+            d.frame(vec![]);
+        }
+        let w = |d: &mut crate::drive::Driver| {
+            d.key(Key::W, Modifiers::COMMAND);
+            d.frame(vec![]);
+            (d.app.editor.docs.len(), d.app.ws.list.len())
+        };
+        let open = d.app.editor.docs.len();
+        assert!(open >= 3, "{open}");
+        let panel = d.app.panel_rect.unwrap();
+        // In the code: one with changes asks first.
+        d.click(panel.center());
+        d.frame(vec![egui::Event::Text("x".into())]);
+        assert!(d.app.editor.doc().unwrap().dirty());
+        assert_eq!(w(&mut d), (open, spaces));
+        // Typed since: it asks again.
+        d.frame(vec![egui::Event::Text("y".into())]);
+        assert_eq!(w(&mut d), (open, spaces));
+        assert_eq!(w(&mut d), (open - 1, spaces));
+        // On through the rest, with nothing focused too, and never on to
+        // the workspaces.
+        d.ctx.memory_mut(|m| m.stop_text_input());
+        for k in 2..=open + 1 {
+            assert_eq!(w(&mut d), (open.saturating_sub(k), spaces));
+        }
+        // On the chart it's the workspace's, and no file closes.
+        d.app.open_in_editor("a.txt");
+        d.click(pos2(panel.center().x, panel.top() - 120.0));
+        assert_eq!(w(&mut d).1, spaces - 1);
+        assert!(root.join("a.txt").exists());
+    }
+
     #[test]
     fn completions_open_as_you_type() {
         use egui::{Event, Key, Modifiers};
