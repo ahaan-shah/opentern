@@ -8,7 +8,7 @@
 
 use crate::app::App;
 use opentern_core::calendar::Market;
-use opentern_core::{Bar, Symbol, Timeframe, Unit, bartime};
+use opentern_core::{Bar, Symbol, Timeframe, Unit};
 use opentern_pine::PineStudy;
 use opentern_series::study::Daily;
 use std::collections::{HashMap, HashSet};
@@ -195,6 +195,7 @@ impl App {
             }
         }
         self.lend_daily();
+        self.lend_next();
         let daily = self.daily_need();
         let now = Instant::now();
         let count_for = |tf| bars_needed(&self.chart.bars, self.chart.tf, tf);
@@ -302,16 +303,9 @@ impl App {
             return;
         }
         let waiting = had.is_none();
-        let forex = Market::of(symbol) == Market::Forex;
+        let market = Market::of(symbol);
         let tz = self.chart.sym_tz.clone();
-        let day = move |t: i64| {
-            let d = if forex {
-                bartime::forex_day(t)
-            } else {
-                bartime::local_day(t, &tz)
-            };
-            d * 86_400_000
-        };
+        let day = move |t: i64| crate::chart::trading_day(market, &tz, t);
         let id = symbol.id.clone();
         self.chart.daily = Some((
             id,
@@ -329,6 +323,19 @@ impl App {
                 .map(|s| s.uid)
                 .collect();
             self.rerun_pine(&uids);
+        }
+    }
+
+    /// Steps the studies again when the market closes or opens, for those
+    /// that draw the next session's levels.
+    fn lend_next(&mut self) {
+        if !self.chart.studies.iter().any(|s| s.inst.reads_next()) {
+            return;
+        }
+        let next = self.chart.next_session();
+        if next != self.chart.next_lent {
+            self.chart.next_lent = next;
+            self.chart.update_studies();
         }
     }
 

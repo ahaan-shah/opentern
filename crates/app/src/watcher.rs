@@ -320,6 +320,7 @@ impl Watcher {
                         // The watcher runs on the bars as they traded.
                         real: None,
                         daily: None,
+                        about: Default::default(),
                         bars: std::sync::Arc::new(f.bars.clone()),
                         sessions: std::sync::Arc::new(f.sessions.clone()),
                         tf: f.tf,

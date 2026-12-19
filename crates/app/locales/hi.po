@@ -1629,9 +1629,6 @@ msgstr "टूलबार समेटें"
 msgid "Colombo"
 msgstr "कोलंबो"
 
-msgid "Color"
-msgstr "रंग"
-
 msgid "Color bars based on previous close"
 msgstr "पिछले बंद भाव से बार रंगें"
 

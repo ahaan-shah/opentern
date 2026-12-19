@@ -88,6 +88,9 @@ a pair with fewer.
   request starts, its 5d is irregular. 3M/6M/12M stay calendar quarters,
   halves and years (stable however much history loads). The time axis:
   `scale::every_time_label_is_true_of_its_bar`.
+- **Yahoo sends a currency pair's latest price at the weekend as a day of its own**
+  (seen Saturday 19 Dec 2026). `fix_forex_days` closes Friday with it and drops it; Sunday
+  evening's is dated Monday. On a Saturday the day change is Friday's (`quote_from`).
 - **Weeks and months from days** (issue #85, Dec 2026): `choose_base`
   builds months (and 2M/3M/6M/12M) from 1D when a source has no months
   (Coinbase, Kraken, Bitfinex, Gemini, OANDA, custom indices with

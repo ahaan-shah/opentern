@@ -389,6 +389,8 @@ pub struct Chart {
     /// The symbol's daily bars (with its id), for the studies that read them
     /// on any interval (`App::lend_daily`).
     pub(crate) daily: Option<(String, opentern_series::study::Daily)>,
+    /// The next session the studies were last told of (`App::lend_next`).
+    pub(crate) next_lent: Option<(i64, i64)>,
     in_view: InView,
     /// The box size (Renko, Kagi, Point & figure) the bars were built with.
     pub brick: f64,
@@ -637,6 +639,24 @@ pub struct StudyDefault {
 /// Bars and their sessions, shared with background runs.
 type Shared = (std::sync::Arc<Vec<Bar>>, std::sync::Arc<Vec<bool>>);
 
+/// The trading day a bar at `t` belongs to, at 00:00 UTC (how daily bars are
+/// stamped). Forex's starts at 17:00 New York, and it has none on a weekend:
+/// a stray quote after Friday's close counts as Monday's.
+pub(crate) fn trading_day(m: opentern_core::calendar::Market, tz: &TimeZone, t: i64) -> i64 {
+    use opentern_core::bartime;
+    let day = if m == opentern_core::calendar::Market::Forex {
+        let d = bartime::forex_day(t);
+        match bartime::date_of(d).weekday() {
+            jiff::civil::Weekday::Saturday => d + 2,
+            jiff::civil::Weekday::Sunday => d + 1,
+            _ => d,
+        }
+    } else {
+        bartime::local_day(t, tz)
+    };
+    day * 86_400_000
+}
+
 impl Chart {
     pub fn new(id: u64, symbol: Symbol, tf: Timeframe) -> Chart {
         let sym_tz = TimeZone::get(&symbol.timezone).unwrap_or(TimeZone::UTC);
@@ -658,6 +678,7 @@ impl Chart {
             raw: Vec::new(),
             real: None,
             daily: None,
+            next_lent: None,
             in_view: InView::default(),
             brick: 0.0,
             built_for: String::new(),
@@ -1212,6 +1233,7 @@ impl Chart {
                     links: self.links_for(i),
                     real: self.real.clone(),
                     daily: self.daily_for(i),
+                    about: self.about_for(i),
                     bars: self
                         .shared
                         .as_ref()
@@ -1241,11 +1263,13 @@ impl Chart {
         }
         let links = self.links_for(i);
         let daily = self.daily_for(i);
+        let about = self.about_for(i);
         let (bars, sess, tf) = (&self.bars, &self.sessions, self.tf);
         let s = &mut self.studies[i];
         s.inst.set_links(links);
         s.inst.set_real(self.real.clone());
         s.inst.set_daily(daily);
+        s.inst.set_about(about);
         s.inst.set_whole_history(self.complete);
         s.inst.set_visible(self.in_view.ran);
         if full {
@@ -1268,6 +1292,30 @@ impl Chart {
             },
             |(_, d)| d.clone(),
         ))
+    }
+
+    /// What study `i` is told of the symbol.
+    fn about_for(&self, i: usize) -> opentern_series::study::About {
+        opentern_series::study::About {
+            tick: Some((self.symbol.tick_size, self.symbol.precision())),
+            next: self.studies[i].inst.reads_next().then(|| self.next_session()).flatten(),
+        }
+    }
+
+    /// While the market is closed: when the next session opens, and its
+    /// trading day (00:00 UTC). `None` in a replay, and while extended hours
+    /// on the chart still bring bars.
+    pub(crate) fn next_session(&self) -> Option<(i64, i64)> {
+        use opentern_core::calendar::{self, Market, State};
+        let now = jiff::Timestamp::now().as_millisecond();
+        if self.replaying() || (self.ext && calendar::us_extended(now).is_some()) {
+            return None;
+        }
+        let m = Market::of(&self.symbol);
+        match calendar::state(m, now) {
+            State::Closed(Some(open)) => Some((open, trading_day(m, &self.sym_tz, open))),
+            _ => None,
+        }
     }
 
     /// The studies `uid` reads (its linked inputs' studies).
@@ -2767,6 +2815,23 @@ mod tests {
             complete: true,
         });
         assert_eq!(plot(&c, a, 0).len(), 81);
+    }
+
+    /// Forex's day starts at 17:00 New York, and quotes after Friday's close
+    /// are Monday's.
+    #[test]
+    fn trading_days() {
+        use opentern_core::calendar::Market;
+        let ms = |s: &str| s.parse::<jiff::Timestamp>().unwrap().as_millisecond();
+        let day = |m, tz: &str, t: &str| trading_day(m, &TimeZone::get(tz).unwrap(), ms(t));
+        let monday = ms("2026-12-21T00:00:00Z");
+        let friday = ms("2026-12-18T00:00:00Z");
+        let fx = |t| day(Market::Forex, "America/New_York", t);
+        assert_eq!(fx("2026-12-18T21:55:00Z"), friday);
+        assert_eq!(fx("2026-12-18T22:15:00Z"), monday);
+        assert_eq!(fx("2026-12-20T22:00:00Z"), monday);
+        assert_eq!(day(Market::Us, "America/New_York", "2026-12-19T00:30:00Z"), friday);
+        assert_eq!(day(Market::India, "Asia/Kolkata", "2026-12-18T03:45:00Z"), friday);
     }
 
     // ---- more combinations, each checked against a separate run

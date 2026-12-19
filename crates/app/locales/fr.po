@@ -1629,9 +1629,6 @@ msgstr "Réduire la barre d'outils"
 msgid "Colombo"
 msgstr "Colombo"
 
-msgid "Color"
-msgstr "Couleur"
-
 msgid "Color bars based on previous close"
 msgstr "Colorer les barres selon la clôture précédente"
 

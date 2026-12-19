@@ -1629,9 +1629,6 @@ msgstr "收起工具栏"
 msgid "Colombo"
 msgstr "科伦坡"
 
-msgid "Color"
-msgstr "颜色"
-
 msgid "Color bars based on previous close"
 msgstr "按前收盘价给 K 线着色"
 

@@ -5,7 +5,7 @@
 ### Added
 - **Up/Down Volume** is in Indicators: each bar's volume split into up and down by the smaller bars inside it, with a notch at the difference, worked out with TradingView's own code.
 - **Bollinger Bars** are in Indicators: the open to close in green or red, the rest of each bar up to its high and low in blue, as on TradingView.
-- **Pivot Points Standard:** pivots of 2, 3, 5 and 10 years, and "Use daily-based values", on by default as on TradingView: the levels come from the symbol's daily bars on any interval, so a stock's pivots on a 5-minute chart match its daily ones.
+- **Pivot Points Standard:** pivots of 2, 3, 5 and 10 years, and "Use daily-based values", on by default as on TradingView: the levels come from the symbol's daily bars on any interval, so a stock's pivots on a 5-minute chart match its daily ones. Each level has its own switch and colour, and once the market has closed the next session's levels show.
 - **Reordering the Editor's tabs:** drag an open file's tab left or right.
 
 ### Fixed
@@ -14,6 +14,8 @@
 - **Strategy Report:** buy & hold runs from the first trade's entry and CAGR counts closed trades only, as on TradingView.
 - **Auto Fib Retracement** finds its pivots with TradingView's ATR-based deviation, and **Auto Fib Extension** uses TradingView's own pivot search, so both pick the same legs as TradingView. Both have all 22 of TradingView's levels (the extra ones off by default), and their labels read like TradingView's.
 - **Indicator colours as on TradingView:** Median (red median, lime and fuchsia bands, blue EMA, filled between the median and its EMA), Bull Bear Power (green above zero, red below, with a zero line), ADX (red), the Linear Regression Channel's lines and the RSI-based MA's yellow.
+- **Currency pairs at the weekend:** Yahoo's latest price no longer makes a Saturday of its own on daily charts, and the watchlist shows Friday's change instead of 0%.
+- **Pivot Points Standard's labels** are rounded to the symbol's price step.
 
 ## 0.3.28 (2026-12-19)
 

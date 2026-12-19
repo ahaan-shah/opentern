@@ -301,6 +301,9 @@ keep their original pane.
   daily bars in `Ctx::daily`, on any interval. They come through the scripts' feeds
   (`feeds.rs` `lend_daily`), are refreshed with them, and are empty until they're in.
   `None` (tests, the watcher) means nobody lends any: the study falls back to the chart's bars.
+- **What a built-in knows beyond its bars** (Dec 2026): `Ctx::about` has the price step and,
+  while the market is closed, when the next session opens and its trading day. A study whose
+  `Study::reads_next` is true is stepped again when that changes (`feeds.rs` `lend_next`).
 - App: a Pine script that fails its very first compile gets a placeholder legend row
   showing the error (it used to be invisible); fixing the file swaps in the real study.
   `OPENTERN_STILL=add:<id>` adds a built-in at launch (for screenshots).

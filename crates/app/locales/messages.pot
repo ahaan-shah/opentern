@@ -1629,9 +1629,6 @@ msgstr ""
 msgid "Colombo"
 msgstr ""
 
-msgid "Color"
-msgstr ""
-
 msgid "Color bars based on previous close"
 msgstr ""
 

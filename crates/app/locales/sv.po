@@ -1629,9 +1629,6 @@ msgstr "Fäll ihop verktygsfältet"
 msgid "Colombo"
 msgstr "Colombo"
 
-msgid "Color"
-msgstr "Färg"
-
 msgid "Color bars based on previous close"
 msgstr "Färga staplar efter föregående stängning"
 

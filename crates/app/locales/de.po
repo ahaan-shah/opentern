@@ -1629,9 +1629,6 @@ msgstr "Symbolleiste einklappen"
 msgid "Colombo"
 msgstr "Colombo"
 
-msgid "Color"
-msgstr "Farbe"
-
 msgid "Color bars based on previous close"
 msgstr "Balken nach vorherigem Schluss färben"
 

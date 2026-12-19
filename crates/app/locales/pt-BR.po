@@ -1629,9 +1629,6 @@ msgstr "Recolher barra de ferramentas"
 msgid "Colombo"
 msgstr "Colombo"
 
-msgid "Color"
-msgstr "Cor"
-
 msgid "Color bars based on previous close"
 msgstr "Colorir barras pelo fechamento anterior"
 

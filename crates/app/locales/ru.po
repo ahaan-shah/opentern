@@ -1629,9 +1629,6 @@ msgstr "Свернуть панель инструментов"
 msgid "Colombo"
 msgstr "Коломбо"
 
-msgid "Color"
-msgstr "Цвет"
-
 msgid "Color bars based on previous close"
 msgstr "Красить бары по предыдущему закрытию"
 

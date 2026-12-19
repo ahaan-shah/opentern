@@ -186,8 +186,10 @@ remembered, not copied from them. When you make the exports, also check these
   and one colour (#FB8C00) match TradingView's source. Periods of several years
   start in years that divide by their length. "Use daily-based values" (on by default) takes the levels from the
   symbol's daily bars and the chart's trading day; off, they come from the chart's own
-  bars with periods in UTC. Not done: TradingView also draws the next period's levels
-  once a market has closed for the last one, and colours each level separately.
+  bars with periods in UTC. Once the market has closed for a period's last
+  session, the next one's levels show in the chart's next slot (not Woodie's, which need
+  the open). Compared with TradingView on 19 Dec 2026 (AAPL, RELIANCE, GC1!, both the
+  current and the next session): the same. EURUSD is about 5 pips off: other prices.
 
 ## Making a golden test (TradingView export)
 

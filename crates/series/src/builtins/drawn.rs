@@ -769,13 +769,59 @@ struct PivotsStd {
     prices: bool,
     left: bool,
     width: f64,
-    color: u32,
+    /// Each of `PIVOT_LEVELS`: its colour, or `None` when it's off.
+    colors: [Option<u32>; 11],
+    about: crate::study::About,
+    /// The newest bar (its index and time) and the time from the one before
+    /// it: how far the chart puts the next one.
+    newest: (usize, i64),
+    gap: i64,
     cur: Option<Period>,
     /// Periods with their levels (from the period before).
     drawn: Vec<(i64, i64, Levels)>,
     /// The period the chart's first bar is in, drawn only when no other is
     /// (a chart that fits inside one period), as TradingView does.
     first: Option<(i64, i64, Levels)>,
+    /// The next period, once the market has closed for the last of this one.
+    next: Option<(i64, i64, Levels)>,
+}
+
+/// The levels: the input that shows each, its colour's, and its name.
+const PIVOT_LEVELS: [(&str, &str, &str); 11] = [
+    ("show_p", "color_p", "P"),
+    ("show_r1", "color_r1", "R1"),
+    ("show_s1", "color_s1", "S1"),
+    ("show_r2", "color_r2", "R2"),
+    ("show_s2", "color_s2", "S2"),
+    ("show_r3", "color_r3", "R3"),
+    ("show_s3", "color_s3", "S3"),
+    ("show_r4", "color_r4", "R4"),
+    ("show_s4", "color_s4", "S4"),
+    ("show_r5", "color_r5", "R5"),
+    ("show_s5", "color_s5", "S5"),
+];
+
+/// A switch and a colour for each level, R and S of a number on one row;
+/// greyed out when the type has no such level.
+fn pivot_level_inputs() -> Vec<InputSpec> {
+    const ROW: [&str; 11] = ["p", "1", "1", "2", "2", "3", "3", "4", "4", "5", "5"];
+    let mut v = Vec::new();
+    for (k, (show, color, name)) in PIVOT_LEVELS.iter().enumerate() {
+        for mut spec in [flag(show, name, true), colour(color, "", tv::AMBER)] {
+            spec.presentation.inline = Some(ROW[k]);
+            spec.presentation.active = Some(crate::study::InputCondition::new(move |i| {
+                let most = match i.text("type") {
+                    "DM" => 2,
+                    "Fibonacci" => 6,
+                    "Woodie" | "Classic" => 8,
+                    _ => 10,
+                };
+                k <= most
+            }));
+            v.push(spec.group("Levels"));
+        }
+    }
+    v
 }
 
 impl PivotsStd {
@@ -805,8 +851,44 @@ impl PivotsStd {
     }
 }
 
-impl Study for PivotsStd {
-    fn step(&mut self, c: &Ctx, _: &mut Out) {
+impl PivotsStd {
+    /// The next period's levels from this one so far, when the next session
+    /// is in it (Woodie's need that session's open first).
+    fn look_ahead(&self, c: &Ctx) -> Option<(i64, i64, Levels)> {
+        let (open, day) = c.about.next?;
+        let cur = self.cur.as_ref()?;
+        if c.index + 1 != c.count || open <= c.bar.time || self.kind == "Woodie" {
+            return None;
+        }
+        let daily = c.daily.filter(|_| self.daily);
+        let (start, end) = period(&self.unit, if daily.is_some() { day } else { open });
+        if start <= cur.start {
+            return None;
+        }
+        let lv = match daily {
+            Some(d) => {
+                // Not before this period's own days are in.
+                d.bars.last().filter(|b| b.time >= cur.start)?;
+                self.daily_levels(&d.bars, start, end, f64::NAN)?
+            }
+            None => pivot_levels(self.kind, cur.open, cur.high, cur.low, cur.close, f64::NAN),
+        };
+        // From the next slot on the chart, as the chart leaves no room for
+        // the hours between sessions.
+        let at = c.bar.time + self.gap;
+        let opens = if c.tf.is_intraday() { open } else { day };
+        Some((at, at + (end - opens).max(self.gap), lv))
+    }
+
+    /// A price on a label, rounded to the symbol's price step.
+    fn price(&self, y: f64) -> String {
+        match self.about.tick {
+            Some((tick, places)) if tick > 0.0 => format!("{:.places$}", (y / tick).round() * tick),
+            _ => price_text(y),
+        }
+    }
+
+    fn step_period(&mut self, c: &Ctx) {
         if self.unit == "Auto" {
             self.unit = match (c.tf.unit, c.tf.millis()) {
                 (_, Some(ms)) if ms <= 15 * 60_000 => "Daily",
@@ -846,6 +928,22 @@ impl Study for PivotsStd {
             }
         }
     }
+}
+
+impl Study for PivotsStd {
+    fn step(&mut self, c: &Ctx, _: &mut Out) {
+        self.about = c.about;
+        if c.index > self.newest.0 {
+            self.gap = c.bar.time - self.newest.1;
+        }
+        self.newest = (c.index, c.bar.time);
+        self.step_period(c);
+        self.next = self.look_ahead(c);
+    }
+
+    fn reads_next(&self) -> bool {
+        true
+    }
 
     /// Two whole periods before the chart: the one its first bar is in may
     /// have begun before it, and the levels come from the one before that.
@@ -864,23 +962,37 @@ impl Study for PivotsStd {
     fn drawings(&self) -> Option<Drawings> {
         let mut d = Drawings::default();
         let only = self.first.as_ref().filter(|_| self.drawn.is_empty());
-        for (start, end, lv) in self.drawn.iter().chain(only) {
-            for (name, y) in lv {
-                let mut l = line(*start, *y, *end, *y, self.color, self.width, "none");
+        let mut all: Vec<_> = self.drawn.iter().chain(only).map(|(a, b, lv)| (*a, *b, lv)).collect();
+        if let Some((at, end, lv)) = &self.next {
+            if let Some(last) = all.last_mut() {
+                last.1 = *at;
+            }
+            all.push((*at, *end, lv));
+            if all.len() > self.back {
+                all.remove(0);
+            }
+        }
+        for (start, end, lv) in &all {
+            for (name, y) in *lv {
+                let level = PIVOT_LEVELS.iter().position(|l| l.2 == *name);
+                let Some(color) = level.and_then(|k| self.colors[k]) else {
+                    continue;
+                };
+                let mut l = line(*start, *y, *end, *y, color, self.width, "none");
                 l.xloc = XLoc::BarTime;
                 d.lines.push(l);
                 if self.labels || self.prices {
                     let text = match (self.labels, self.prices) {
-                        (true, true) => format!("{name} ({})", price_text(*y)),
+                        (true, true) => format!("{name} ({})", self.price(*y)),
                         (true, false) => name.to_string(),
-                        _ => format!("({})", price_text(*y)),
+                        _ => format!("({})", self.price(*y)),
                     };
                     let (x, style) = if self.left {
                         (*start, "label_right")
                     } else {
                         (*end, "label_left")
                     };
-                    let mut lb = label(x, *y, text, style, 0xFFFF_FF00, self.color);
+                    let mut lb = label(x, *y, text, style, 0xFFFF_FF00, color);
                     lb.xloc = XLoc::BarTime;
                     d.labels.push(lb);
                 }
@@ -1168,17 +1280,20 @@ pub(super) fn metas() -> Vec<Meta> {
             "Pivot Points Standard",
             "Pivots",
             Category::Trend,
-            vec![
-                choice("type", "Type", "Traditional", PIVOT_TYPES),
-                choice("tf", "Pivots timeframe", "Auto", PIVOT_TFS),
-                int("back", "Number of pivots back", 15, 1, 5000),
-                flag("daily", "Use daily-based values", true),
-                flag("labels", "Show labels", true),
-                flag("prices", "Show prices", true),
-                choice("labels_pos", "Labels position", "Left", &["Left", "Right"]),
-                int("width", "Line width", 1, 1, 10),
-                colour("color", "Color", tv::AMBER),
-            ],
+            [
+                vec![
+                    choice("type", "Type", "Traditional", PIVOT_TYPES),
+                    choice("tf", "Pivots timeframe", "Auto", PIVOT_TFS),
+                    int("back", "Number of pivots back", 15, 1, 5000),
+                    flag("daily", "Use daily-based values", true),
+                    flag("labels", "Show labels", true),
+                    flag("prices", "Show prices", true),
+                    choice("labels_pos", "Labels position", "Left", &["Left", "Right"]),
+                    int("width", "Line width", 1, 1, 10),
+                ],
+                pivot_level_inputs(),
+            ]
+            .concat(),
             |i| {
                 Box::new(PivotsStd {
                     kind: PIVOT_TYPES
@@ -1193,10 +1308,14 @@ pub(super) fn metas() -> Vec<Meta> {
                     prices: i.bool("prices"),
                     left: i.text("labels_pos") == "Left",
                     width: i.int("width") as f64,
-                    color: colour_of(i, "color", tv::AMBER),
+                    colors: PIVOT_LEVELS.map(|(show, color, _)| i.bool(show).then(|| colour_of(i, color, tv::AMBER))),
+                    about: Default::default(),
+                    newest: (0, 0),
+                    gap: 0,
                     cur: None,
                     drawn: Vec::new(),
                     first: None,
+                    next: None,
                 })
             },
         ),
@@ -1419,6 +1538,82 @@ mod tests {
         // A chart inside one day still gets that day's.
         let d = run(days, &hourly[..3]);
         assert_eq!(d.lines.len(), 11);
+    }
+
+    /// Once the market has closed for a period's last session, the next
+    /// one's levels show from its open, worked out from this period.
+    #[test]
+    fn pivots_show_the_next_period_after_the_close() {
+        const HOUR: i64 = 3_600_000;
+        let hourly = bars(&(0..24 * 4).map(|i| 100.0 + (i % 24) as f64).collect::<Vec<_>>());
+        let last = hourly.last().unwrap().time;
+        let midnight = last.div_euclid(24 * HOUR) * 24 * HOUR;
+        let today: Vec<&Bar> = hourly.iter().filter(|b| b.time >= midnight).collect();
+        let m = by_id("pivots_std").unwrap();
+        let run = |kind: &str, next: Option<(i64, i64)>, set: &[(&str, Value)]| {
+            let mut ins = m.default_inputs();
+            ins.set("tf", Value::Text("Daily".into()));
+            ins.set("type", Value::Text(kind.into()));
+            ins.set("daily", Value::Bool(false));
+            for (id, v) in set {
+                ins.set(id, v.clone());
+            }
+            let mut inst = Instance::new(m, &ins);
+            inst.set_about(crate::study::About {
+                tick: Some((0.05, 2)),
+                next,
+            });
+            inst.update(&hourly, &[], Timeframe::new(1, Unit::Hour));
+            inst.drawings.map(|d| (*d).clone()).unwrap_or_default()
+        };
+        let next = midnight + 33 * HOUR;
+        let tomorrow = Some((next, midnight + 24 * HOUR));
+        let before = run("Traditional", None, &[]);
+        let after = run("Traditional", tomorrow, &[]);
+        assert_eq!(after.lines.len(), before.lines.len() + 11);
+        let p = &after.lines[after.lines.len() - 11];
+        let hi = today.iter().map(|b| b.high).fold(f64::MIN, f64::max);
+        let lo = today.iter().map(|b| b.low).fold(f64::MAX, f64::min);
+        let want = (hi + lo + today.last().unwrap().close) / 3.0;
+        // In the chart's next slot, not a closed night to the right.
+        assert!(p.x1 == last + HOUR && (p.y1 - want).abs() < 1e-9);
+        // This period's lines end where the next one's start.
+        assert_eq!(after.lines[after.lines.len() - 12].x2, last + HOUR);
+        // Labels are rounded to the price step.
+        let text = format!("P ({:.2})", (want / 0.05).round() * 0.05);
+        assert_eq!(after.labels[after.labels.len() - 11].text.as_ref(), text);
+        // Later the same day isn't a new period; Woodie waits for the open.
+        let same_day = run("Traditional", Some((last + HOUR / 2, midnight)), &[]);
+        assert_eq!(same_day.lines.len(), before.lines.len());
+        let woodie = run("Woodie", None, &[]).lines.len();
+        assert_eq!(run("Woodie", tomorrow, &[]).lines.len(), woodie);
+    }
+
+    /// Each pivot level has its own colour and switch; a chart saved with
+    /// one colour for all of them keeps it.
+    #[test]
+    fn pivot_levels_have_their_own_colours() {
+        let hourly = bars(&(0..24 * 4).map(|i| 100.0 + (i % 24) as f64).collect::<Vec<_>>());
+        let m = by_id("pivots_std").unwrap();
+        let run = |set: &[(&str, Value)]| {
+            let mut ins = Inputs::default();
+            ins.set("tf", Value::Text("Daily".into()));
+            for (id, v) in set {
+                ins.set(id, v.clone());
+            }
+            let mut inst = Instance::new(m, &ins.normalized(m));
+            inst.update(&hourly, &[], Timeframe::new(1, Unit::Hour));
+            inst.drawings.map(|d| (*d).clone()).unwrap_or_default().lines
+        };
+        let all = run(&[]);
+        let own = run(&[
+            ("color_r1", Value::Text("#FF0000FF".into())),
+            ("show_s5", Value::Bool(false)),
+        ]);
+        assert_eq!(own.len(), all.len() / 11 * 10);
+        assert_eq!((own[0].color, own[1].color), (all[0].color, 0xFF00_00FF));
+        let old = run(&[("color", Value::Text("#00FF00FF".into()))]);
+        assert!(old.len() == all.len() && old.iter().all(|l| l.color == 0x00FF_00FF));
     }
 
     #[test]

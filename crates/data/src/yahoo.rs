@@ -193,8 +193,10 @@ pub(crate) fn parse_chart(v: &serde_json::Value, daily: bool) -> Result<(Vec<Bar
 /// A pair trades round the clock, so a day closes where the next one opens;
 /// the latest day closes at the latest price. High and low take the close
 /// in. Weeks, months and every longer interval are built from these days,
-/// and the day change in quotes reads them too.
-fn fix_forex_days(bars: &mut [Bar], meta: &serde_json::Value) {
+/// and the day change in quotes reads them too. At the weekend Yahoo sends
+/// the latest price as a day of its own (19 Dec 2026, a Saturday): there's
+/// no such day, and once trading starts on Sunday evening it's Monday's.
+fn fix_forex_days(bars: &mut Vec<Bar>, meta: &serde_json::Value) {
     for i in 1..bars.len() {
         let next_open = bars[i].open;
         set_close(&mut bars[i - 1], next_open);
@@ -213,6 +215,19 @@ fn fix_forex_days(bars: &mut [Bar], meta: &serde_json::Value) {
     {
         set_close(last, price);
     }
+    if let Some(last) = bars.last_mut()
+        && weekday(last.time) == 0
+    {
+        last.time += DAY_MS;
+    }
+    bars.retain(|b| !matches!(weekday(b.time), 0 | 6));
+}
+
+const DAY_MS: i64 = 86_400_000;
+
+/// The weekday of a daily bar's date: 0 is Sunday, 6 Saturday.
+fn weekday(day: i64) -> i64 {
+    (day.div_euclid(DAY_MS) + 4).rem_euclid(7)
 }
 
 fn set_close(b: &mut Bar, close: f64) {
@@ -382,6 +397,11 @@ fn quote_from(bars: &[Bar], meta: &serde_json::Value, indian: bool) -> Result<(f
         .as_i64()
         .and_then(provider::secs_ms)
         .map(|t| to_utc_midnight(t, &tz))
+        // A currency pair's price on a Saturday is still Friday's.
+        .map(|d| match meta["instrumentType"].as_str() {
+            Some("CURRENCY") if weekday(d) == 6 => d - DAY_MS,
+            _ => d,
+        })
         .or(bars.last().map(|b| b.time));
     let prev = match today {
         Some(day) => bars.iter().rev().find(|b| b.time < day).map(|b| b.close),
@@ -1551,6 +1571,30 @@ mod tests {
         meta["regularMarketTime"] = serde_json::json!(1_765_670_400); // 14 Dec 2025
         fix_forex_days(&mut bars, &meta);
         assert_eq!(bars[2].close, 1.0790);
+    }
+
+    /// Yahoo's weekend point isn't a day: Saturday's closes Friday, and
+    /// Sunday evening's is Monday's.
+    #[test]
+    fn a_currency_pair_has_no_weekend_days() {
+        let reply = |day: i64| {
+            let t = 1_797_552_000 + day * 86_400; // day 0 is Friday, 18 Dec 2026
+            let v = serde_json::json!({"chart":{"result":[{
+                "meta":{"exchangeTimezoneName":"Europe/London","instrumentType":"CURRENCY",
+                        "regularMarketPrice":1.0669,"regularMarketTime":t + 80_000},
+                "timestamp":[1_797_465_600, 1_797_552_000, t + 80_000],
+                "indicators":{"quote":[{"open":[1.0672,1.0733,1.0669],"high":[1.0722,1.0747,1.0669],
+                    "low":[1.0668,1.0670,1.0669],"close":[1.0671,1.0730,1.0669],"volume":[0,0,0]}]}}],"error":null}});
+            let (mut bars, meta) = parse_chart(&v, true).unwrap();
+            fix_forex_days(&mut bars, &meta);
+            (
+                bars.iter().map(|b| b.time / DAY_MS - 20_805).collect::<Vec<_>>(),
+                bars[1].close,
+                quote_from(&bars, &meta, false).unwrap(),
+            )
+        };
+        assert_eq!(reply(1), (vec![-1, 0], 1.0669, (1.0669, 1.0733)));
+        assert_eq!(reply(2), (vec![-1, 0, 3], 1.0669, (1.0669, 1.0669)));
     }
 
     fn sbin() -> Symbol {

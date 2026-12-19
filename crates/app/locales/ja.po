@@ -1629,9 +1629,6 @@ msgstr "ツールバーをたたむ"
 msgid "Colombo"
 msgstr "コロンボ"
 
-msgid "Color"
-msgstr "色"
-
 msgid "Color bars based on previous close"
 msgstr "前の終値で足を色分け"
 

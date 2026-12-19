@@ -700,7 +700,13 @@ impl Inputs {
     pub fn normalized(&self, meta: &Meta) -> Inputs {
         let mut out = meta.default_inputs();
         for spec in &meta.inputs {
-            let Some(v) = self.values.get(spec.id) else { continue };
+            // Pivot Points Standard had one colour for every level until
+            // Dec 2026: a saved one still colours them all.
+            let one =
+                || (meta.id == "pivots_std" && matches!(spec.kind, InputKind::Color)).then(|| self.values.get("color"));
+            let Some(v) = self.values.get(spec.id).or_else(|| one().flatten()) else {
+                continue;
+            };
             let ok = match (&spec.kind, v) {
                 (InputKind::Int { min, max, .. }, Value::Int(x)) => Some(Value::Int((*x).clamp(*min, *max))),
                 (InputKind::Int { min, max, .. }, Value::Float(x)) => Some(Value::Int((*x as i64).clamp(*min, *max))),
@@ -783,6 +789,16 @@ pub struct Daily {
     pub day: std::sync::Arc<dyn Fn(i64) -> i64 + Send + Sync + std::panic::RefUnwindSafe>,
 }
 
+/// What the chart knows of its symbol beyond the bars.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct About {
+    /// The price step and its decimals.
+    pub tick: Option<(f64, usize)>,
+    /// While the market is closed: when it opens next, and that trading day
+    /// at 00:00 UTC. Only for studies that ask ([`Study::reads_next`]).
+    pub next: Option<(i64, i64)>,
+}
+
 /// What a study sees on each bar.
 pub struct Ctx<'a> {
     pub bar: &'a Bar,
@@ -808,6 +824,7 @@ pub struct Ctx<'a> {
     /// `None`: whoever runs the study has none to lend; no bars in it: they're
     /// on their way.
     pub daily: Option<&'a Daily>,
+    pub about: About,
     /// The bars start where the symbol's history does (the source has
     /// nothing older). If not, a longer interval built from them has a
     /// first period that may lack its start: a script leaves it out.
@@ -923,6 +940,12 @@ pub trait Study: StudyClone + Send {
     /// daily bars from ([`Ctx::daily`]); `None` when it doesn't read them.
     fn wants_daily(&self) -> Option<usize> {
         None
+    }
+
+    /// Whether it draws something for the next session once the market has
+    /// closed ([`About::next`]).
+    fn reads_next(&self) -> bool {
+        false
     }
 
     /// The price (and colour, when an input sets it) of each of the
@@ -1090,6 +1113,7 @@ pub struct Instance {
     real: Option<std::sync::Arc<Vec<Bar>>>,
     /// See [`Ctx::daily`].
     daily: Option<Daily>,
+    about: About,
     /// See [`Ctx::whole_history`].
     whole_history: bool,
     /// See [`Ctx::visible`].
@@ -1153,6 +1177,7 @@ impl Instance {
             links: Vec::new(),
             real: None,
             daily: None,
+            about: About::default(),
             whole_history: false,
             visible: None,
             meanwhile: None,
@@ -1196,6 +1221,16 @@ impl Instance {
     /// Lends the symbol's daily bars ([`Ctx::daily`]); set before a run.
     pub fn set_daily(&mut self, daily: Option<Daily>) {
         self.daily = daily;
+    }
+
+    /// What the chart knows of its symbol ([`Ctx::about`]); set before a run.
+    pub fn set_about(&mut self, about: About) {
+        self.about = about;
+    }
+
+    /// See [`Study::reads_next`].
+    pub fn reads_next(&self) -> bool {
+        self.committed.reads_next()
     }
 
     /// See [`Study::wants_daily`].
@@ -1423,6 +1458,7 @@ impl Instance {
                 links: &self.links,
                 real: real_at(&self.real, i, n),
                 daily: self.daily.as_ref(),
+                about: self.about,
                 whole_history: self.whole_history,
                 visible: self.visible,
             };
@@ -1452,6 +1488,7 @@ impl Instance {
             links: &self.links,
             real: real_at(&self.real, n - 1, n),
             daily: self.daily.as_ref(),
+            about: self.about,
             whole_history: self.whole_history,
             visible: self.visible,
         };

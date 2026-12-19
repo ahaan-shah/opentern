@@ -255,6 +255,16 @@ impl Cache {
             )?;
             c.set_meta("forex_closes", "1")?;
         }
+        // The latest price at a weekend was kept as a Saturday or Sunday
+        // (Dec 2026; `yahoo::fix_forex_days`): those go.
+        if c.meta("forex_weekends")?.is_none() {
+            c.conn.execute(
+                "DELETE FROM bars WHERE sym LIKE '%FX:%' AND tf = '1D'
+                   AND strftime('%w', t / 1000, 'unixepoch') IN ('0', '6')",
+                [],
+            )?;
+            c.set_meta("forex_weekends", "1")?;
+        }
         Ok(c)
     }
 

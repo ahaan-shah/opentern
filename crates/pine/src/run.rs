@@ -1810,6 +1810,7 @@ impl PineStudy {
                 loaded: bars.len() + 1,
                 links: &[],
                 daily: None,
+                about: Default::default(),
                 real: None,
                 whole_history: false,
                 visible: None,
