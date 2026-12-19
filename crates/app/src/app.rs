@@ -3249,7 +3249,7 @@ impl App {
             }
             Action::HideDrawings => self.layout.hide_drawings = !self.layout.hide_drawings,
             Action::Magnet => self.layout.magnet = !self.layout.magnet,
-            Action::Hold(_) => {}
+            Action::Hold(_) | Action::Editor(_) => {}
             Action::LogScale => self.toggle_log_scale(),
             Action::PercentScale => self.toggle_percent_scale(),
             Action::InvertScale => self.toggle_invert_scale(),

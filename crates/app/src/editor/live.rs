@@ -14,6 +14,7 @@
 use super::{App, CodeColors, code_colors, highlight_cached};
 use crate::i18n::{msg, nt};
 use crate::icons::ph;
+use crate::keys::Ed;
 use crate::scripting::Lang;
 use crate::theme::{self, Theme};
 use egui::text::{CCursor, CCursorRange, LayoutJob, TextFormat};
@@ -44,8 +45,6 @@ const CELL: Vec2 = vec2(12.0, 7.0);
 /// Room beside inline code, and above and below a callout.
 const WASH: f32 = 3.0;
 const CALLOUT: f32 = 9.0;
-/// How far a selection of several lines reaches past the text's sides.
-const SIDE: f32 = 6.0;
 
 // What a byte of the text is (`Page::style`); headings' level is in the low
 // three bits.
@@ -348,11 +347,18 @@ impl Page {
         let t = &text[r.clone()];
         match tag {
             Tag::Heading { level: h, .. } => {
-                self.add(&r, level(h));
                 if t.starts_with('#') {
+                    // To the line's end, spaces too: one just typed is
+                    // still the heading's.
+                    let r = r.start..self.lines[self.line_of(r.start)].at.end;
+                    let t = &text[r.clone()];
+                    self.add(&r, level(h));
                     let n = t.len() - t.trim_start_matches('#').trim_start().len();
                     self.mark(r.start..r.start + n, r.clone());
-                } else if let Some(k) = t.rfind('\n') {
+                    return;
+                }
+                self.add(&r, level(h));
+                if let Some(k) = t.rfind('\n') {
                     // Underlined with === or ---.
                     self.mark(r.start + k + 1..r.end, r.clone());
                 }
@@ -1048,43 +1054,61 @@ impl Laid {
         }
     }
 
-    /// The selection from character `a` to `b`: on one row its own part; over
-    /// several a block the page's width, its first and last rows cut to the
-    /// text. Nothing of the lines' own lengths shows, so it's one calm shape.
-    fn selected(&self, a: usize, b: usize, origin: Vec2) -> Vec<Rect> {
+    /// The selection from character `a` to `b`, as the code's looks: each
+    /// row washed as far as its own text, and a little more for the line's
+    /// end. The rows meet, with one straight left edge. `reach` is how far
+    /// across a line goes that shows something other than its text.
+    fn selected(&self, a: usize, b: usize, reach: impl Fn(usize) -> Option<f32>) -> Vec<Rect> {
         let at = |c: usize, next: bool| {
             let l = self.galley.layout_from_cursor(CCursor {
                 index: c.into(),
                 prefer_next_row: next,
             });
-            (l.row, self.galley.pos_from_layout_cursor(&l).left())
+            (l.row, l.column.0, self.galley.pos_from_layout_cursor(&l).left())
         };
-        let ((ra, xa), (rb, xb)) = (at(a, true), at(b, false));
-        let row = |k: usize| self.galley.rows[k].rect();
+        let ((ra, ca, xa), (rb, cb, xb)) = (at(a, true), at(b, false));
         // Rows sit a little low around their letters.
-        let y = |y: f32| y + origin.y - RISE;
-        let (left, right) = (origin.x - SIDE, origin.x + self.width + SIDE);
-        let (xa, xb) = (xa + origin.x, xb + origin.x);
-        if ra >= rb {
-            return match xb > xa {
-                true => vec![Rect::from_min_max(
-                    pos2(xa, y(row(ra).top())),
-                    pos2(xb, y(row(ra).bottom())),
-                )],
-                false => vec![],
+        let top = |k: usize| self.galley.rows[k].min_y() - RISE;
+        let row = |k: usize| {
+            let r = &self.galley.rows[k];
+            let i = self.rows.partition_point(|l| l.end <= k);
+            let starts = self.rows.get(i).is_some_and(|l| l.start == k);
+            let left = if k == ra && (ca > 0 || !starts || ra == rb) {
+                xa
+            } else {
+                0.0
             };
+            let right = match reach(i) {
+                _ if k == rb && cb == 0 => left,
+                Some(x) => x,
+                None if k == rb => xb,
+                None => r.rect().right() + if r.ends_with_newline { LINE / 2.0 } else { 0.0 },
+            };
+            let low = if k < rb { top(k + 1) } else { r.max_y() - RISE };
+            Rect::from_min_max(pos2(left, top(k)), pos2(right, low))
+        };
+        (ra..=rb).map(row).filter(|r| r.is_positive()).collect()
+    }
+
+    /// The text with characters `a` to `b` in `colour`, as egui shows what's
+    /// selected; what's hidden stays so.
+    fn lit(&self, a: usize, b: usize, colour: Color32) -> Arc<Galley> {
+        let mut g = (*self.galley).clone();
+        let min = g.layout_from_cursor(CCursor::new(a));
+        let max = g.layout_from_cursor(CCursor::new(b));
+        for k in min.row..=max.row {
+            let row = Arc::make_mut(&mut g.rows[k].row);
+            let end = row.visuals.glyph_vertex_range.end;
+            let vertex = |i: usize| row.glyphs.get(i).map_or(end, |g| g.first_vertex as usize);
+            let from = vertex(if k == min.row { min.column.0 } else { 0 });
+            let to = vertex(if k == max.row { max.column.0 } else { row.glyphs.len() });
+            for v in row.visuals.mesh.vertices.get_mut(from..to).into_iter().flatten() {
+                if v.color != Color32::TRANSPARENT {
+                    v.color = colour;
+                }
+            }
         }
-        let (top, low) = (row(ra + 1).top(), row(rb).top());
-        // From a line's start, the block starts at its side too.
-        let xa = if xa <= origin.x + 1.0 { left } else { xa };
-        let first = Rect::from_min_max(pos2(xa, y(row(ra).top())), pos2(right, y(top)));
-        let middle = Rect::from_min_max(pos2(left, y(top)), pos2(right, y(low)));
-        let last = Rect::from_min_max(pos2(left, y(low)), pos2(xb, y(row(rb).bottom())));
-        // (A last line only reached, not into, isn't picked.)
-        let mut out = vec![first];
-        out.extend((low > top).then_some(middle));
-        out.extend((xb > origin.x + row(rb).left()).then_some(last));
-        out
+        Arc::new(g)
     }
 
     /// Where the cursor is drawn: around the letters beside it.
@@ -1176,25 +1200,6 @@ fn shift(tb: &Table, i: usize, w: f32, cell: &Galley) -> f32 {
         Some(Alignment::Center) => spare / 2.0,
         _ => 0.0,
     }
-}
-
-/// Rows of a selection as one shape, round only where it turns.
-fn joined(rows: &[Rect], colour: Color32) -> Vec<egui::Shape> {
-    const R: u8 = 4;
-    // Whether row `n` reaches over x, so the corner there is inside.
-    let over = |n: Option<&Rect>, x: f32| n.is_some_and(|n| n.left() <= x + 0.5 && n.right() >= x - 0.5);
-    let shapes = rows.iter().enumerate().map(|(k, r)| {
-        let (up, down) = (k.checked_sub(1).and_then(|k| rows.get(k)), rows.get(k + 1));
-        let corner = |n, x| if over(n, x) { 0 } else { R };
-        let round = CornerRadius {
-            nw: corner(up, r.left()),
-            ne: corner(up, r.right()),
-            sw: corner(down, r.left()),
-            se: corner(down, r.right()),
-        };
-        egui::Shape::rect_filled(*r, round, colour)
-    });
-    shapes.collect()
 }
 
 // ----------------------------------------------------------- pictures
@@ -1369,6 +1374,28 @@ impl Live {
         }
     }
 
+    /// The picture `path` in the middle of `rect`: its own size, or smaller
+    /// to fit.
+    pub(super) fn picture(&mut self, ui: &mut Ui, t: &Theme, rect: Rect, path: &Path) {
+        self.poll(ui.ctx());
+        self.want(ui.ctx(), path);
+        match self.shown.get(path).map(|s| &s.slot) {
+            Some(Slot::Ready(tex, size)) => {
+                let room = rect.shrink(24.0).size().max(vec2(1.0, 1.0));
+                let size = *size * (room / *size).min_elem().min(1.0);
+                let r = Rect::from_center_size(rect.center(), size);
+                let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+                let shape = egui::epaint::RectShape::filled(r, CornerRadius::same(6), Color32::WHITE);
+                ui.painter().with_clip_rect(rect).add(shape.with_texture(tex.id(), uv));
+            }
+            Some(Slot::Bad) => {
+                let mut e = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink(20.0)));
+                crate::widgets::empty_state(&mut e, t, ph::IMAGE_BROKEN, crate::i18n::tr("Couldn't open this image"));
+            }
+            _ => {}
+        }
+    }
+
     /// Reads `path` if it's new or changed.
     fn want(&mut self, ctx: &egui::Context, path: &Path) {
         let changed = std::fs::metadata(path).and_then(|m| m.modified()).ok();
@@ -1474,28 +1501,15 @@ pub(super) fn pick_pictures() -> crossbeam_channel::Receiver<Vec<PathBuf>> {
 }
 
 impl App {
-    /// Leaves the attachments folder out of the explorer while it only
-    /// holds pictures, which the explorer doesn't list.
-    pub(super) fn hide_attachments(&self, files: &[String], dirs: &mut Vec<String>) {
-        let dir = self.attachments_dir();
-        let Ok(rel) = dir.strip_prefix(self.scripts_dir()) else {
-            return;
-        };
-        let rel = rel.to_string_lossy().replace('\\', "/");
-        let inside = format!("{rel}/");
-        if !files.iter().any(|f| f.starts_with(&inside)) && !dirs.iter().any(|d| d.starts_with(&inside)) {
-            dirs.retain(|d| *d != rel);
-        }
-    }
-
     fn live_keys(&mut self, ui: &Ui, id: Id) {
-        let (untab, tab, enter, bold, italic) = ui.input_mut(|i| {
+        let bold = self.keys.pressed(ui, Ed::Bold);
+        let italic = self.keys.pressed(ui, Ed::Italic);
+        super::no_line_keys(ui);
+        let (untab, tab, enter) = ui.input_mut(|i| {
             (
                 i.consume_key(Modifiers::SHIFT, Key::Tab),
                 i.consume_key(Modifiers::NONE, Key::Tab),
                 i.consume_key(Modifiers::NONE, Key::Enter),
-                i.consume_key(Modifiers::COMMAND, Key::B),
-                i.consume_key(Modifiers::COMMAND, Key::I),
             )
         });
         if !(untab || tab || enter || bold || italic) {
@@ -1604,7 +1618,7 @@ impl App {
 
     /// Copies pictures into the attachments folder (one that's in it, or
     /// beside the notes, stays where it is) and puts them in the open note.
-    fn add_pictures(&mut self, ctx: &egui::Context, id: Id, files: &[PathBuf]) {
+    pub(super) fn add_pictures(&mut self, ctx: &egui::Context, id: Id, files: &[PathBuf]) {
         let Some(key) = self.editor.doc().map(|d| d.key.clone()) else {
             return;
         };
@@ -1925,6 +1939,8 @@ impl App {
                 let bytes = page.lines[first].at.start..page.lines[last].at.end + 1;
                 let mut under: Vec<egui::Shape> = Vec::new();
                 let mut over: Vec<(egui::Pos2, &str, FontId, Color32)> = Vec::new();
+                // Callouts' first lines, and where their names end.
+                let mut named: Vec<(usize, f32)> = Vec::new();
                 let p = ui.painter().clone();
                 let rects = |r: &Range<usize>| -> Vec<Rect> {
                     let rs = laid.rects(page.char_of(r.start), page.char_of(r.end));
@@ -2025,12 +2041,11 @@ impl App {
                         let y = laid.span(lines.start).center() + origin.y - RISE;
                         let left = x + QUOTE;
                         over.push((pos2(left, y), icon, theme::regular(16.0), colour));
-                        over.push((
-                            pos2(left + 23.0, y),
-                            crate::i18n::tr(name),
-                            theme::semibold(SIZE),
-                            colour,
-                        ));
+                        let name = crate::i18n::tr(name);
+                        let font = theme::semibold(SIZE);
+                        let wide = p.layout_no_wrap(name.to_string(), font.clone(), colour).size().x;
+                        named.push((lines.start, left + 23.0 + wide));
+                        over.push((pos2(left + 23.0, y), name, font, colour));
                     }
                 }
                 // Quotes' bars, joined from line to line.
@@ -2069,18 +2084,39 @@ impl App {
                         ));
                     }
                 }
-                // The selection: one shape, over what's behind the text.
+                // The selection, over what's behind the text.
                 let picked = out.cursor_range.map(|r| r.as_sorted_char_range());
                 let picked = picked.map(|r| (r.start.0, r.end.0)).filter(|(a, b)| a < b);
                 let wash = ui.visuals().selection.bg_fill;
                 let chosen = |r: &Range<usize>| {
                     picked.is_some_and(|(a, b)| page.byte_of(a) <= r.start && page.byte_of(b) >= r.end)
                 };
+                let mut galley = laid.galley.clone();
                 if let Some((a, b)) = picked {
-                    under.extend(joined(&laid.selected(a, b, origin), wash));
+                    // Tables, rules and callouts' names stand in for their
+                    // lines' text.
+                    let reach = |i: usize| {
+                        let l = &page.lines[i];
+                        let x = l.quote as f32 * QUOTE + l.depth as f32 * LIST;
+                        match l.kind {
+                            Kind::Table(k) => laid.grids[k].as_ref().map(|g| x + g.widths.iter().sum::<f32>()),
+                            Kind::Rule if !touches(sel, &l.at) => Some(laid.width),
+                            _ => named
+                                .iter()
+                                .find(|(n, _)| *n == i)
+                                .map(|(_, x)| x - origin.x + LINE / 2.0),
+                        }
+                    };
+                    for r in laid.selected(a, b, reach) {
+                        let r = r.translate(origin);
+                        if r.intersects(view) {
+                            under.push(egui::Shape::rect_filled(r, 0, wash));
+                        }
+                    }
+                    galley = laid.lit(a, b, ui.visuals().selection.stroke.color);
                 }
                 p.add(egui::Shape::Vec(under));
-                p.galley(origin.to_pos2(), laid.galley.clone(), t.text);
+                p.galley(origin.to_pos2(), galley, t.text);
                 for (at, text, font, colour) in over {
                     p.text(at, Align2::LEFT_CENTER, text, font, colour);
                 }
@@ -2456,6 +2492,19 @@ mod tests {
         assert_eq!(hidden("\\*x\\*"), ["\\", "\\"]);
     }
 
+    /// A space just typed in a heading is part of it: nothing changes size
+    /// or goes into hiding until the next letter.
+    #[test]
+    fn a_heading_reaches_its_lines_end() {
+        for (text, n) in [("# So this ", 2), ("## ", 3), ("- # a  ", 2)] {
+            let p = Page::read(text, &[]);
+            let from = text.find('#').unwrap();
+            assert!(p.style[from..text.len()].iter().all(|s| s & HEADING != 0), "{text:?}");
+            let m = p.marks.iter().find(|m| m.at.start == from).unwrap();
+            assert_eq!((m.at.len(), m.near.end), (n, text.len()), "{text:?}");
+        }
+    }
+
     #[test]
     fn lists_tasks_tables_and_pictures_are_read() {
         let text = "- a\n  - b\n- [x] done\n\n| p | q |\n|:--|--:|\n| 1 | **2** |\n\n![c|200](a%20b.png)\n";
@@ -2625,6 +2674,26 @@ mod tests {
         assert_eq!(d.app.editor.live.near, Some((7, 7)));
     }
 
+    /// A selection is drawn row by row, as the code's is.
+    #[test]
+    fn a_selection_follows_its_lines() {
+        let text = "a much longer first line\n\nshort";
+        let (mut d, id) = note("live-rows", text);
+        pick(&mut d, id, 2, text.len());
+        let wash = d.ctx.global_style().visuals.selection.bg_fill;
+        let rows: Vec<Rect> = d
+            .filled_rects()
+            .into_iter()
+            .filter(|(_, c)| *c == wash)
+            .map(|(r, _)| r)
+            .collect();
+        assert_eq!(rows.len(), 3, "{rows:?}");
+        assert!(rows[0].left() > rows[1].left() && rows[1].left() == rows[2].left());
+        assert!(rows[0].right() > rows[2].right() && rows[2].right() > rows[1].right());
+        assert!(rows[1].width() > 6.0, "an empty line shows too");
+        assert!((rows[0].bottom() - rows[1].top()).abs() < 0.1 && (rows[1].bottom() - rows[2].top()).abs() < 0.1);
+    }
+
     #[test]
     fn pictures_are_kept_and_shown() {
         let (mut d, id) = note("live-pictures", "# Note\n");
@@ -2651,8 +2720,26 @@ mod tests {
                 .values()
                 .any(|s| matches!(s.slot, Slot::Ready(_, z) if z == vec2(60.0, 30.0)))
         });
-        // Only pictures in there: the explorer leaves the folder out.
-        assert!(d.text_rects("attachments").is_empty());
+        // The explorer has them too: the folder last, each opening as a
+        // picture, which is never saved over.
+        let (at, note) = (d.text_rect("attachments"), d.text_rects("n.md"));
+        let at = at.expect("the folder");
+        assert!(
+            note.iter().any(|n| n.left() < at.right() && n.bottom() <= at.top()),
+            "{at:?} {note:?}"
+        );
+        d.click(at.center());
+        for _ in 0..30 {
+            d.frame(vec![]);
+        }
+        let pic = d.text_rect("my shot.png").expect("the picture's row");
+        d.click(pic.center());
+        d.frame(vec![]);
+        assert_eq!(d.app.editor.doc().unwrap().lang, crate::scripting::Lang::Image);
+        let file = d.app.attachments_dir().join("my shot.png");
+        let was = std::fs::read(&file).unwrap();
+        assert!(!d.app.save_script());
+        assert_eq!(std::fs::read(&file).unwrap(), was);
         // One on the web is a link, never fetched.
         assert_eq!(d.app.picture_file("n.md", "https://x.example/a.png"), None);
     }

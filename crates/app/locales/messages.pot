@@ -98,6 +98,9 @@ msgstr ""
 msgid "1 day"
 msgstr ""
 
+msgid "1 file has unsaved changes. Save it to include them."
+msgstr ""
+
 msgid "1 hour"
 msgstr ""
 
@@ -108,9 +111,6 @@ msgid "1 month"
 msgstr ""
 
 msgid "1 more trade"
-msgstr ""
-
-msgid "1 script has unsaved changes. Save it to include them."
 msgstr ""
 
 msgid "1 second"
@@ -1015,6 +1015,9 @@ msgstr ""
 msgid "Bold"
 msgstr ""
 
+msgid "Bold in a note"
+msgstr ""
+
 msgid "Bollinger BandWidth"
 msgstr ""
 
@@ -1534,9 +1537,6 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
-msgid "Close ({0})"
-msgstr ""
-
 msgid "Close others"
 msgstr ""
 
@@ -1832,6 +1832,9 @@ msgstr ""
 
 #, message
 msgid "Couldn't open the clipboard: {e}"
+msgstr ""
+
+msgid "Couldn't open this image"
 msgstr ""
 
 #, message
@@ -2464,6 +2467,9 @@ msgstr ""
 msgid "Editor"
 msgstr ""
 
+msgid "Editor files"
+msgstr ""
+
 msgid "Efficiency"
 msgstr ""
 
@@ -2634,7 +2640,7 @@ msgid "Every time"
 msgstr ""
 
 #, message
-msgid "Everything else came in, but this computer can't save these scripts: {0}. Rename them on the other device and export again."
+msgid "Everything else came in, but this computer can't save these files: {0}. Rename them on the other device and export again."
 msgstr ""
 
 msgid "Exact prices and dates for drawings"
@@ -2974,9 +2980,6 @@ msgstr ""
 msgid "Go to line"
 msgstr ""
 
-msgid "Go to line ({0})"
-msgstr ""
-
 msgid "Good Friday"
 msgstr ""
 
@@ -3100,7 +3103,7 @@ msgstr ""
 msgid "Hide the drawing toolbar"
 msgstr ""
 
-msgid "Hide the sidebar ({0})"
+msgid "Hide the sidebar"
 msgstr ""
 
 msgid "Hide toolbar"
@@ -3256,6 +3259,9 @@ msgstr ""
 msgid "Id-Ul-Fitr"
 msgstr ""
 
+msgid "Image"
+msgstr ""
+
 msgid "Images"
 msgstr ""
 
@@ -3408,6 +3414,9 @@ msgid "It's on the chart. Deleting it takes it off the chart too."
 msgstr ""
 
 msgid "Italic"
+msgstr ""
+
+msgid "Italic in a note"
 msgstr ""
 
 msgid "Its cursor draws on your chart, runs the Screener and Strategy Lab, and types scripts into the editor. Turn it off in Settings → General."
@@ -4707,6 +4716,9 @@ msgstr ""
 msgid "No prices: the ticker may have been renamed or delisted. Left out of the index."
 msgstr ""
 
+msgid "No problems found."
+msgstr ""
+
 msgid "No problems. Running on the chart."
 msgstr ""
 
@@ -5986,9 +5998,6 @@ msgstr ""
 msgid "Replace"
 msgstr ""
 
-msgid "Replace ({0})"
-msgstr ""
-
 msgid "Replace all"
 msgstr ""
 
@@ -6275,10 +6284,10 @@ msgstr ""
 msgid "Save a snapshot"
 msgstr ""
 
-msgid "Save and add to the chart ({0})"
+msgid "Save and add to the chart"
 msgstr ""
 
-msgid "Save and update the chart ({0})"
+msgid "Save and update the chart"
 msgstr ""
 
 msgid "Save as"
@@ -6397,9 +6406,6 @@ msgid "Script"
 msgstr ""
 
 msgid "Script failed"
-msgstr ""
-
-msgid "Scripts"
 msgstr ""
 
 msgid "Scripts work through their history in the background, so prices and the rest of the app keep moving."
@@ -6660,7 +6666,7 @@ msgstr ""
 msgid "Show favorite drawings toolbar"
 msgstr ""
 
-msgid "Show files ({0})"
+msgid "Show files"
 msgstr ""
 
 msgid "Show history"
@@ -7320,6 +7326,10 @@ msgid "The Calendar shows a 24-hour clock of the forex sessions and your markets
 msgstr ""
 
 #, message
+msgid "The Editor's files are too big to export (1 GB at most)."
+msgstr ""
+
+#, message
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
 msgstr ""
 
@@ -7428,10 +7438,6 @@ msgid "The script crashed."
 msgstr ""
 
 msgid "The script failed on this symbol."
-msgstr ""
-
-#, message
-msgid "The scripts folder is too big to export."
 msgstr ""
 
 msgid "The small button under the chart's legend hides the indicator rows, so you can see the chart."
@@ -8451,6 +8457,9 @@ msgstr ""
 msgid "Your address"
 msgstr ""
 
+msgid "Your agent will follow what's written in {0}. Import it only from someone you trust."
+msgstr ""
+
 msgid "Your broker's symbols in search"
 msgstr ""
 
@@ -9010,7 +9019,7 @@ msgstr ""
 msgid "{title} {0} the price"
 msgstr ""
 
-msgid "{unsaved} scripts have unsaved changes. Save them to include them."
+msgid "{unsaved} files have unsaved changes. Save them to include them."
 msgstr ""
 
 #, message

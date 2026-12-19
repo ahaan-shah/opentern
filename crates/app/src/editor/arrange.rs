@@ -12,13 +12,23 @@ use crate::i18n::msg;
 /// names in order; "" is the scripts folder itself).
 const ORDER_KEY: &str = "editor_order";
 
+/// A row's name in its folder's order. The attachments folder (`last`) is
+/// kept as "name/", and only once it was moved itself: until then it stays
+/// at the bottom, whatever else is arranged.
+fn order_name(p: &str, last: &str) -> String {
+    let slash = if p == last { "/" } else { "" };
+    format!("{}{slash}", base_name(p))
+}
+
 /// What's in folder `at`, in the order the explorer shows it: `(is a
-/// folder, path)`.
+/// folder, path)`. The folder `last` (the attachments) is at the bottom
+/// until it's moved.
 pub(super) fn children<'a>(
     at: &str,
     files: &'a [String],
     dirs: &'a [String],
     order: &HashMap<String, Vec<String>>,
+    last: &str,
 ) -> Vec<(bool, &'a String)> {
     let mut kids: Vec<(bool, &String)> = dirs
         .iter()
@@ -26,11 +36,10 @@ pub(super) fn children<'a>(
         .map(|d| (true, d))
         .chain(files.iter().filter(|f| parent_dir(f) == at).map(|f| (false, f)))
         .collect();
-    if let Some(o) = order.get(at) {
-        let pos = |p: &str| o.iter().position(|n| n == base_name(p)).unwrap_or(usize::MAX);
-        // Stable: the rest keep folders first, alphabetical.
-        kids.sort_by_key(|(dir, p)| (pos(p), !*dir));
-    }
+    let o = order.get(at).map(Vec::as_slice).unwrap_or_default();
+    let pos = |p: &str| o.iter().position(|n| *n == order_name(p, last)).unwrap_or(usize::MAX);
+    // Stable: the rest keep folders first, alphabetical.
+    kids.sort_by_key(|(dir, p)| (pos(p), *dir && p.as_str() == last, !*dir));
     kids
 }
 
@@ -78,6 +87,14 @@ impl App {
             self.editor.order = Some(saved);
         }
         self.editor.order.as_ref().expect("loaded")
+    }
+
+    /// The attachments folder's path in the files folder ("" when it's
+    /// somewhere else).
+    pub(super) fn attachments_row(&self) -> String {
+        let dir = self.attachments_dir();
+        let rel = dir.strip_prefix(self.scripts_dir()).unwrap_or(std::path::Path::new(""));
+        rel.to_string_lossy().replace('\\', "/")
     }
 
     fn save_order(&mut self) {
@@ -142,6 +159,7 @@ impl App {
             .filter(|p| !all.iter().any(|q| q != p && p.starts_with(&format!("{q}/"))))
             .collect();
         let root = self.scripts_dir();
+        let last = self.attachments_row();
         let mut names = Vec::new();
         for p in &paths {
             if parent_dir(p) != dir {
@@ -152,7 +170,7 @@ impl App {
                     continue;
                 }
             }
-            names.push(base_name(p).to_string());
+            names.push(order_name(&join_path(&dir, base_name(p)), &last));
         }
         if names.is_empty() {
             return;
@@ -161,15 +179,18 @@ impl App {
             let files = self.explorer_files();
             let dirs = self.script_dirs();
             let order = self.explorer_order().clone();
-            children(&dir, &files, &dirs, &order)
+            let own = order_name(&last, &last);
+            let own = names.contains(&own) || order.get(&dir).is_some_and(|o| o.contains(&own));
+            children(&dir, &files, &dirs, &order, &last)
                 .into_iter()
-                .map(|(_, p)| base_name(p).to_string())
+                .filter(|(_, p)| own || **p != last)
+                .map(|(_, p)| order_name(p, &last))
                 .collect()
         };
         let (anchor, after) = match &place {
             Place::Into(_) => (None, false),
-            Place::Before(a) => (Some(base_name(a).to_string()), false),
-            Place::After(a) => (Some(base_name(a).to_string()), true),
+            Place::Before(a) => (Some(order_name(a, &last)), false),
+            Place::After(a) => (Some(order_name(a, &last)), true),
         };
         let order = self.editor.order.get_or_insert_with(Default::default);
         match anchor {
@@ -258,16 +279,19 @@ mod tests {
     #[test]
     fn a_folders_order_puts_its_names_first() {
         let files = s(&["a.pine", "b.pine", "c.md", "d/x.pine"]);
-        let dirs = s(&["d"]);
+        let dirs = s(&["d", "pics"]);
         let names = |o: &HashMap<String, Vec<String>>| -> Vec<String> {
-            children("", &files, &dirs, o)
+            children("", &files, &dirs, o, "pics")
                 .into_iter()
                 .map(|(_, p)| p.clone())
                 .collect()
         };
-        assert_eq!(names(&HashMap::new()), s(&["d", "a.pine", "b.pine", "c.md"]));
+        assert_eq!(names(&HashMap::new()), s(&["d", "a.pine", "b.pine", "c.md", "pics"]));
         let o = HashMap::from([("".to_string(), s(&["c.md", "a.pine", "d"]))]);
         // Names not in the order come after, as before.
-        assert_eq!(names(&o), s(&["c.md", "a.pine", "d", "b.pine"]));
+        assert_eq!(names(&o), s(&["c.md", "a.pine", "d", "b.pine", "pics"]));
+        // The attachments are last until they're moved.
+        let o = HashMap::from([("".to_string(), s(&["pics/", "a.pine"]))]);
+        assert_eq!(names(&o), s(&["pics", "a.pine", "d", "b.pine", "c.md"]));
     }
 }

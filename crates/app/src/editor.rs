@@ -9,6 +9,7 @@
 use crate::app::App;
 use crate::i18n::{msg, tr, trf, trm};
 use crate::icons::ph;
+use crate::keys::{Action, Ed};
 use crate::motion;
 use crate::scripting::Lang;
 use crate::theme::{self, Theme};
@@ -460,7 +461,7 @@ fn constants(lang: Lang) -> &'static [&'static str] {
         Lang::Pine => &["true", "false", "na"],
         Lang::Luau => &["true", "false", "nil"],
         Lang::Js | Lang::Ts => &["true", "false", "null", "undefined", "NaN", "Infinity"],
-        Lang::Text | Lang::Markdown | Lang::Csv => &[],
+        Lang::Text | Lang::Markdown | Lang::Csv | Lang::Image => &[],
     }
 }
 
@@ -510,7 +511,7 @@ pub fn highlight(text: &str, lang: Lang, t: &Theme, font: FontId) -> LayoutJob {
         Lang::Js | Lang::Ts => ("//", JS_KEYWORDS),
         // Text as it is: Markdown's headings stand out (while the agent
         // types it; else it's shown live, `live.rs`), nothing else.
-        Lang::Text | Lang::Markdown | Lang::Csv => {
+        Lang::Text | Lang::Markdown | Lang::Csv | Lang::Image => {
             for line in text.split_inclusive('\n') {
                 let head = lang == Lang::Markdown && line.trim_start().starts_with('#');
                 job.append(line, 0.0, fmt(if head { c.keyword } else { c.text }, false));
@@ -623,6 +624,7 @@ fn file_icon(lang: Lang) -> (&'static str, Color32) {
         Lang::Text => (ph::FILE_TXT, Color32::from_rgb(0x9A, 0xA0, 0xA6)),
         Lang::Markdown => (ph::FILE_MD, Color32::from_rgb(0x6E, 0xA8, 0xD8)),
         Lang::Csv => (ph::FILE_CSV, Color32::from_rgb(0x4C, 0xB0, 0x6A)),
+        Lang::Image => (ph::FILE_IMAGE, Color32::from_rgb(0xB4, 0x8E, 0xD6)),
     }
 }
 
@@ -636,6 +638,7 @@ fn lang_name(lang: Lang) -> &'static str {
         Lang::Text => tr("Text"),
         Lang::Markdown => "Markdown",
         Lang::Csv => "CSV",
+        Lang::Image => tr("Image"),
     }
 }
 
@@ -647,11 +650,24 @@ fn indent_unit(lang: Lang) -> &'static str {
 }
 
 /// "" for files with no comments (text, Markdown, CSV).
+/// Keeps the text field's own Ctrl H, K, U and W (delete the letter before,
+/// to the line's end, to its start, the word before) out of the Editor:
+/// they're shortcuts here, and one that was moved must not start deleting.
+fn no_line_keys(ui: &Ui) {
+    ui.input_mut(|i| {
+        for k in [Key::H, Key::K, Key::U, Key::W] {
+            if !i.modifiers.alt {
+                i.consume_key(Modifiers::COMMAND, k);
+            }
+        }
+    });
+}
+
 fn comment_prefix(lang: Lang) -> &'static str {
     match lang {
         Lang::Python => "#",
         Lang::Luau => "--",
-        Lang::Text | Lang::Markdown | Lang::Csv => "",
+        Lang::Text | Lang::Markdown | Lang::Csv | Lang::Image => "",
         _ => "//",
     }
 }
@@ -710,7 +726,7 @@ pub(crate) const CHORD_WAIT: f64 = 5.0;
 
 /// Ctrl+K's second keys, as in VS Code and TradingView's Pine Editor. More
 /// of the editor's tools can go here.
-const CHORDS: [(Key, Comment); 2] = [(Key::C, Comment::Add), (Key::U, Comment::Remove)];
+const CHORDS: [(Ed, Comment); 2] = [(Ed::AddComment, Comment::Add), (Ed::Uncomment, Comment::Remove)];
 
 /// Comments the lines out (at their shared indentation) or back in.
 fn toggle_comment(ls: &[&str], pre: &str, how: Comment) -> Vec<String> {
@@ -767,7 +783,7 @@ fn next_indent(line: &str, lang: Lang) -> String {
     let s = line.trim_end();
     let first = s.split_whitespace().next().unwrap_or("");
     let opens = match lang {
-        Lang::Text | Lang::Markdown | Lang::Csv => false,
+        Lang::Text | Lang::Markdown | Lang::Csv | Lang::Image => false,
         Lang::Python => s.ends_with(':'),
         Lang::Pine => {
             s.ends_with("=>")
@@ -805,6 +821,12 @@ fn join_path(dir: &str, name: &str) -> String {
     }
 }
 
+/// A file's name and its extension, dot and all ("a.b.md" is "a.b" and
+/// ".md").
+fn split_ext(name: &str) -> (&str, &str) {
+    name.split_at(name.rfind('.').unwrap_or(name.len()))
+}
+
 /// A row of the explorer's tree.
 enum Node {
     Dir {
@@ -830,15 +852,17 @@ fn tree(
     dirs: &[String],
     open: &std::collections::HashSet<String>,
     order: &std::collections::HashMap<String, Vec<String>>,
+    last: &str,
 ) -> Vec<Node> {
     struct Tree<'a> {
         files: &'a [String],
         dirs: &'a [String],
         open: &'a std::collections::HashSet<String>,
         order: &'a std::collections::HashMap<String, Vec<String>>,
+        last: &'a str,
     }
     fn level(at: &str, depth: usize, tr: &Tree, out: &mut Vec<Node>) {
-        let kids = arrange::children(at, tr.files, tr.dirs, tr.order);
+        let kids = arrange::children(at, tr.files, tr.dirs, tr.order, tr.last);
         for (dir, p) in kids {
             if dir {
                 let is_open = tr.open.contains(p);
@@ -863,6 +887,7 @@ fn tree(
         dirs,
         open,
         order,
+        last,
     };
     level("", 0, &tr, &mut out);
     out
@@ -911,7 +936,11 @@ impl App {
             return;
         }
         let path = self.scripts_dir().join(file);
-        let text = std::fs::read_to_string(&path).unwrap_or_default();
+        let picture = lang == Lang::Image;
+        let text = match picture {
+            true => String::new(),
+            false => std::fs::read_to_string(&path).unwrap_or_default(),
+        };
         self.editor.docs.push(Doc {
             key: file.to_string(),
             title: base_name(file).to_string(),
@@ -921,7 +950,7 @@ impl App {
             jump: None,
             kind: None,
             // A CSV opens as a table when there's something in it.
-            preview: preview::renders(lang) && !text.trim().is_empty(),
+            preview: picture || (preview::renders(lang) && !text.trim().is_empty()),
             saved: text.clone(),
             text,
         });
@@ -1032,9 +1061,11 @@ impl App {
     }
 
     fn duplicate_script(&mut self, file: &str) {
-        let Some(lang) = Lang::of_file(file) else { return };
-        let stem = base_name(file).strip_suffix(lang.ext()).unwrap_or(base_name(file));
-        let name = self.free_name(parent_dir(file), &format!("{stem} copy"), lang.ext());
+        if Lang::of_file(file).is_none() {
+            return;
+        }
+        let (stem, ext) = split_ext(base_name(file));
+        let name = self.free_name(parent_dir(file), &format!("{stem} copy"), ext);
         let root = self.scripts_dir();
         match std::fs::copy(root.join(file), root.join(&name)) {
             Ok(_) => self.open_in_editor(&name),
@@ -1088,9 +1119,13 @@ impl App {
         if to.is_empty() || to.contains(['/', '\\']) || to.starts_with('.') {
             return;
         }
-        // A script keeps its language: "My RSI" becomes "My RSI.pine".
-        let name = match Lang::of_file(from) {
-            Some(lang) if !is_dir && Lang::of_file(to).is_none() => format!("{to}{}", lang.ext()),
+        // A script keeps its language: "My RSI" becomes "My RSI.pine". A
+        // picture never turns into text, nor text into a picture.
+        let picture = |l: Option<Lang>| l == Some(Lang::Image);
+        let name = match (Lang::of_file(from), Lang::of_file(to)) {
+            (Some(was), is) if !is_dir && (is.is_none() || picture(Some(was)) != picture(is)) => {
+                format!("{to}{}", split_ext(from).1)
+            }
             _ => to.to_string(),
         };
         let dest = join_path(parent_dir(from), &name);
@@ -1235,7 +1270,8 @@ impl App {
             return false;
         };
         // Not while the agent types into it (it's writing the file itself).
-        if d.readonly || self.typing_view(&d.key).is_some() {
+        // A picture isn't text: writing it would empty the file.
+        if d.readonly || d.lang == Lang::Image || self.typing_view(&d.key).is_some() {
             return false;
         }
         let file = d.key.clone();
@@ -1310,7 +1346,7 @@ impl App {
             .editor
             .docs
             .iter_mut()
-            .filter(|d| !d.readonly && Some(&d.key) != typing.as_ref())
+            .filter(|d| !d.readonly && d.lang != Lang::Image && Some(&d.key) != typing.as_ref())
         {
             let now = std::fs::metadata(dir.join(&d.key)).and_then(|m| m.modified()).ok();
             // One that can't be read keeps what's open (it looked empty, and
@@ -1342,7 +1378,7 @@ impl App {
         if !self.editor.started {
             self.editor.started = true;
             if self.editor.docs.is_empty()
-                && let Some(f) = files.first()
+                && let Some(f) = files.iter().find(|f| Lang::of_file(f) != Some(Lang::Image))
             {
                 self.open_in_editor(&f.clone());
             }
@@ -1352,15 +1388,16 @@ impl App {
             .doc()
             .is_some_and(|d| d.lang == Lang::Markdown && ui.memory(|m| m.has_focus(Id::new(("code", &d.key)))));
         // Shortcuts that work anywhere in the tab.
-        let (run, save, close, side) = ui.input_mut(|i| {
-            (
-                i.consume_key(Modifiers::COMMAND, Key::Enter),
-                i.consume_key(Modifiers::COMMAND, Key::S),
-                i.consume_key(Modifiers::COMMAND, Key::W),
-                // Ctrl+B in a note makes the text bold.
-                !in_note && i.consume_key(Modifiers::COMMAND, Key::B),
-            )
-        });
+        let run = self.keys.pressed(ui, Ed::Run);
+        let save = self.keys.pressed(ui, Ed::Save);
+        let close = self.keys.pressed(ui, Ed::Close);
+        // Ctrl+B in a note makes the text bold.
+        let note_has = |e| {
+            self.keys
+                .editor(e)
+                .is_some_and(|c| self.keys.editor(Ed::Files) == Some(c))
+        };
+        let side = !(in_note && (note_has(Ed::Bold) || note_has(Ed::Italic))) && self.keys.pressed(ui, Ed::Files);
         if run {
             self.run_script();
         } else if save {
@@ -1541,6 +1578,10 @@ impl App {
                 .filter(|f| Lang::of_file(f).is_some() && !root.join(f).is_dir())
                 .cloned()
                 .collect();
+        // Pictures held over an open note go into it.
+        let note = self.editor.doc().filter(|d| d.lang == Lang::Markdown);
+        let note = note.filter(|_| files.iter().all(|f| Lang::of_file(f) == Some(Lang::Image)));
+        let note = note.map(|d| Id::new(("code", &d.key)));
         if files.is_empty() {
             return;
         }
@@ -1557,6 +1598,10 @@ impl App {
         );
         if ui.input(|i| i.pointer.any_released()) {
             egui::DragAndDrop::clear_payload(ui.ctx());
+            if let Some(id) = note {
+                let files: Vec<_> = files.iter().map(|f| root.join(f)).collect();
+                return self.add_pictures(ui.ctx(), id, &files);
+            }
             for f in &files {
                 self.open_in_editor(f);
             }
@@ -1657,7 +1702,7 @@ impl App {
                 .layout(egui::Layout::right_to_left(egui::Align::Center)),
         );
         bar.spacing_mut().item_spacing.x = 0.0;
-        let hide = trf!("Hide the sidebar ({})", shortcut!("B"));
+        let hide = self.keys.tip(tr("Hide the sidebar"), Action::Editor(Ed::Files));
         if w::tool_button(&mut bar, t, ph::SIDEBAR_SIMPLE, &hide, false, 26.0).clicked() {
             self.editor.sidebar = false;
         }
@@ -1718,6 +1763,7 @@ impl App {
         let mut open = None;
         let mut action: Option<(u8, String)> = None;
         let rows_order = self.explorer_order().clone();
+        let attachments = self.attachments_row();
         let (ctrl, shift) = ui.input(|i| (i.modifiers.command, i.modifiers.shift));
         // A Ctrl or Shift click (picking rows), handled once every row is
         // in `order`; where dragged rows would land, and where they did.
@@ -1734,8 +1780,7 @@ impl App {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 // The scripts folder as a tree; with a filter, matching
                 // scripts as a flat list of paths.
-                let mut dirs = self.script_dirs();
-                self.hide_attachments(files, &mut dirs);
+                let dirs = self.script_dirs();
                 // One row is lit: the one last clicked or moved to with the
                 // keys, else the open script.
                 let lit = match &self.editor.cursor {
@@ -1763,7 +1808,7 @@ impl App {
                         });
                     }
                     let rows: Vec<Node> = if q.is_empty() {
-                        tree(files, &dirs, &self.editor.open_dirs, &rows_order)
+                        tree(files, &dirs, &self.editor.open_dirs, &rows_order, &attachments)
                     } else {
                         files
                             .iter()
@@ -2332,15 +2377,16 @@ impl App {
 
     /// Copies a script into folder `dir` (a free name if it's taken).
     fn copy_script_to(&mut self, file: &str, dir: &str) {
-        let Some(lang) = Lang::of_file(file) else { return };
-        let name = base_name(file);
-        let stem = name.strip_suffix(lang.ext()).unwrap_or(name);
+        if Lang::of_file(file).is_none() {
+            return;
+        }
+        let (stem, ext) = split_ext(base_name(file));
         let stem = if parent_dir(file) == dir {
             format!("{stem} copy")
         } else {
             stem.to_string()
         };
-        let dest = self.free_name(dir, &stem, lang.ext());
+        let dest = self.free_name(dir, &stem, ext);
         let root = self.scripts_dir();
         match std::fs::copy(root.join(file), root.join(&dest)) {
             Ok(_) => {
@@ -2371,7 +2417,7 @@ impl App {
                 &mut b,
                 t,
                 ph::SIDEBAR_SIMPLE,
-                &trf!("Show files ({})", shortcut!("B")),
+                &self.keys.tip(tr("Show files"), Action::Editor(Ed::Files)),
                 false,
                 28.0,
             )
@@ -2414,10 +2460,7 @@ impl App {
         // Open, it's as tall as dragged, leaving the code a few lines.
         let tallest = (full.bottom() - crumbs.bottom() - 90.0).max(PANEL_H);
         // (Notes and data have no problems and print nothing.)
-        let runs = self
-            .editor
-            .doc()
-            .is_none_or(|d| !matches!(d.lang, Lang::Text | Lang::Markdown | Lang::Csv));
+        let runs = self.editor.doc().is_none_or(|d| d.lang.is_script());
         let panel_h = if !runs {
             0.0
         } else if self.editor.panel_open {
@@ -2588,7 +2631,11 @@ impl App {
                             motion::with_alpha(c.text2, shown),
                         );
                     }
-                    if xresp.on_hover_text(trf!("Close ({})", shortcut!("W"))).clicked() || resp.middle_clicked() {
+                    if xresp
+                        .on_hover_text(self.keys.tip(tr("Close"), Action::Editor(Ed::Close)))
+                        .clicked()
+                        || resp.middle_clicked()
+                    {
                         close = Some(i);
                     } else if resp.on_hover_text(&d.title).clicked() {
                         pick = Some(i);
@@ -2627,11 +2674,22 @@ impl App {
                 }
                 return;
             }
-            if w::menu_item(ui, t, Some(ph::FLOPPY_DISK), tr("Save"), shortcut!("S"), false).clicked() {
+            let lang = self.editor.doc().map(|d| d.lang);
+            if lang != Some(Lang::Image)
+                && w::menu_item(
+                    ui,
+                    t,
+                    Some(ph::FLOPPY_DISK),
+                    tr("Save"),
+                    &self.keys.label(Action::Editor(Ed::Save)),
+                    false,
+                )
+                .clicked()
+            {
                 self.save_script();
                 ui.close();
             }
-            if self.editor.doc().is_some_and(|d| d.lang == Lang::Markdown)
+            if lang == Some(Lang::Markdown)
                 && w::menu_item(ui, t, Some(ph::IMAGE), tr("Insert an image"), "", false).clicked()
             {
                 self.editor.live.picker = Some(live::pick_pictures());
@@ -2659,7 +2717,7 @@ impl App {
         let lang = self.editor.doc().map(|d| d.lang).unwrap_or(Lang::Pine);
         if !lang.is_script() {
             // Notes and data never run; a CSV shows as a table or as text.
-            if preview::renders(lang) {
+            if lang != Lang::Image && preview::renders(lang) {
                 let on = self.editor.doc().is_some_and(|d| d.preview);
                 let (icon, tip) = if on {
                     (ph::PENCIL_SIMPLE, tr("Edit"))
@@ -2675,10 +2733,11 @@ impl App {
             return;
         }
         let tip = if on_chart {
-            trf!("Save and update the chart ({})", shortcut!("Enter"))
+            tr("Save and update the chart")
         } else {
-            trf!("Save and add to the chart ({})", shortcut!("Enter"))
+            tr("Save and add to the chart")
         };
+        let tip = self.keys.tip(tip, Action::Editor(Ed::Run));
         // The run button, green like an IDE's.
         let (r, resp) = ui.allocate_exact_size(vec2(28.0, 28.0), Sense::click());
         let hov = motion::toggle(ui.ctx(), resp.id, resp.hovered(), motion::MICRO);
@@ -2796,18 +2855,22 @@ impl App {
         }
         // Editing keys, before the text field sees them.
         if focused && !readonly {
-            let (untab, tab, enter, comment) = ui.input_mut(|i| {
+            let comment = [
+                (Ed::Comment, Comment::Toggle),
+                (Ed::AddComment, Comment::Add),
+                (Ed::Uncomment, Comment::Remove),
+            ];
+            let comment = comment.into_iter().find(|(e, _)| self.keys.pressed(ui, *e));
+            no_line_keys(ui);
+            let (untab, tab, enter) = ui.input_mut(|i| {
                 (
                     i.consume_key(Modifiers::SHIFT, Key::Tab),
                     i.consume_key(Modifiers::NONE, Key::Tab),
                     i.consume_key(Modifiers::NONE, Key::Enter),
-                    i.consume_key(Modifiers::COMMAND, Key::Slash),
                 )
             });
-            // The text field's own Ctrl+U deletes to the line's start.
-            ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::U));
-            if comment {
-                self.comment_lines(ui, id, Comment::Toggle);
+            if let Some((_, how)) = comment {
+                self.comment_lines(ui, id, how);
             } else if untab || tab || enter {
                 self.edit_keys(ui, id, untab, tab, enter);
             }
@@ -3286,11 +3349,7 @@ impl App {
                         let msg = if on_chart {
                             tr("No problems. Running on the chart.")
                         } else {
-                            concat!(
-                                "No problems found. ",
-                                shortcut!("Enter"),
-                                " saves the script and puts it on the chart."
-                            )
+                            tr("No problems found.")
                         };
                         ui.label(egui::RichText::new(msg).font(theme::regular(12.5)).color(c.dim));
                     }
@@ -3418,13 +3477,18 @@ impl App {
             }
         }
         let now = ui.input(|i| i.time);
-        if self.editor.chord.as_ref().is_some_and(|(_, at)| now - at < CHORD_WAIT) {
+        let both = CHORDS
+            .iter()
+            .all(|(e, _)| self.keys.editor(*e).is_some_and(|c| c.then.is_some()));
+        if both && self.editor.chord.as_ref().is_some_and(|(_, at)| now - at < CHORD_WAIT) {
             let ctrl = if cfg!(target_os = "macos") { "Cmd" } else { "Ctrl" };
             put(&trf!("{ctrl} K: {ctrl} C comments, {ctrl} U uncomments"), c.text2);
         } else if !self.editor.status.is_empty() {
             put(&trm(&self.editor.status), c.text2);
         }
-        let Some(d) = self.editor.doc() else { return };
+        let Some(d) = self.editor.doc().filter(|d| d.lang != Lang::Image) else {
+            return;
+        };
         let (line, col) = self.editor.caret;
         let right = trf!(
             "Ln {line}, Col {col}      Spaces: {}      UTF-8      {}",
@@ -3456,7 +3520,7 @@ impl App {
                 .and_then(|s| s.cursor.char_range())
                 .map(|r| r.primary.index.0)
         };
-        if ui.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::Space))
+        if self.keys.pressed(ui, Ed::Suggest)
             && let Some(ci) = cursor()
             && let Some(doc) = self.editor.docs.get(self.editor.active)
         {
@@ -3725,9 +3789,9 @@ impl App {
         if !waiting {
             self.editor.chord = None;
         }
-        // Ctrl+K (again: still waiting). AltGr reads as Ctrl+Alt, and types.
-        // Its second key can come in the same frame (typed fast).
-        if ui.input_mut(|i| !i.modifiers.alt && i.consume_key(Modifiers::COMMAND, Key::K)) {
+        // Ctrl+K (again: still waiting). Its second key can come in the same
+        // frame (typed fast).
+        if CHORDS.iter().any(|(e, _)| self.keys.pressed_first(ui, *e)) {
             self.editor.chord = Some((file.to_string(), now));
             self.editor.status.clear();
         }
@@ -3767,7 +3831,8 @@ impl App {
         if key == Key::Escape {
             return;
         }
-        match CHORDS.iter().find(|(k, _)| *k == key) {
+        let second = |e: Ed| self.keys.editor(e).and_then(|c| c.then);
+        match CHORDS.iter().find(|(e, _)| second(*e) == Some(key)) {
             Some(&(_, how)) => self.comment_lines(ui, id, how),
             None => {
                 let name = key.name();
@@ -4449,13 +4514,27 @@ mod tests {
         // The tree: folders first, open ones show what's in them.
         let mut open = std::collections::HashSet::new();
         assert_eq!(
-            tree(&d.app.script_files(), &d.app.script_dirs(), &open, &Default::default()).len(),
+            tree(
+                &d.app.script_files(),
+                &d.app.script_dirs(),
+                &open,
+                &Default::default(),
+                ""
+            )
+            .len(),
             3
         );
         open.insert("ideas".to_string());
         open.insert("ideas/momentum".to_string());
         assert_eq!(
-            tree(&d.app.script_files(), &d.app.script_dirs(), &open, &Default::default()).len(),
+            tree(
+                &d.app.script_files(),
+                &d.app.script_dirs(),
+                &open,
+                &Default::default(),
+                ""
+            )
+            .len(),
             5
         );
 

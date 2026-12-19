@@ -12,7 +12,7 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   Python/Pine from templates, highlights, saves (Ctrl+S), adds to chart, opens in your
   own editor (the chart reloads on save), shows errors and prints. Errors also show in
   the study's legend row.
-- The explorer also lists `.txt`, `.md` and `.csv` (`Lang::Text/Markdown/Csv`;
+- The explorer also lists `.txt`, `.md`, `.csv` and pictures (`Lang::Text/Markdown/Csv/Image`;
   `Lang::of_file` vs `Lang::of`, which stays scripts only, so nothing else
   tries to run them). CSV opens as a grid parsed once per text
   (`editor/preview.rs`), with an Edit button. `AGENTS.md` in the scripts folder is named in every agent message.
@@ -22,9 +22,12 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   `lay` lays each line out by itself and moves the rows (indents, gaps), with
   hidden markup in a font too small to see. Rules to keep:
   - The field is drawn at zero opacity and we paint the galley, the selection
-    and the cursor ourselves: egui's selection recolours the text and shows
-    what's hidden. A selection over several rows is one block as wide as the
-    page (line by line it looked ragged).
+    and the cursor ourselves: egui's selection shows what's hidden. It looks
+    as in code (the maintainer's pick over one page-wide block): square, each
+    row as far as its text, a stub on empty lines (`Laid::selected`), the
+    text in the selection's colour (`Laid::lit`).
+  - A heading's style and its mark reach the line's end, trailing spaces too
+    (pulldown-cmark leaves them out, and it shrank at every space typed).
   - Markup shows only where the cursor is (`Live::near`), and never changes
     while the mouse is down, for 0.3 s after a click (a double click) or
     while something is selected: nothing may move under a selection.
@@ -36,9 +39,11 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
 - **Pictures** go into `App::attachments_dir()` (setting `attachments_dir`,
   default `<scripts>/attachments`), read and scaled on the rayon pool, with
   their room kept from the file's header. They're found beside the note, in
-  the files folder, or by name in the attachments folder. The explorer hides
-  that folder while it only holds pictures. Export doesn't carry notes or
-  pictures, only scripts.
+  the files folder, or by name in the attachments folder. The explorer
+  shows that folder last until it's dragged (kept as "name/" in
+  `editor_order`). A picture opens as a tab (`Live::picture`) that is never
+  saved: its text is empty. Dropped on an open note, it goes into the note.
+  Export carries the whole folder (`docs/notes/transfer-security.md`).
 - Rows arrange (`editor/arrange.rs`): a drop in a row's top or bottom part is
   before or after it (an accent line, as the watchlist's), a folder's middle is into it. Each
   folder's order is the workspace value `editor_order` (folder → names;
@@ -491,8 +496,8 @@ Cmd+Option+F (Cmd+H hides the window), Go to line Ctrl+G, and Cmd+G the next mat
 The `regex` crate can't hang on a bad pattern and has no lookarounds; `expand`
 reads replacements as VS Code does (`$1a` is group 1 and an "a"). Replacing adds
 an undo point first (`find_undo_point`), so typing just before isn't taken back
-with it. The keys are fixed; Settings → Keyboard
-shortcuts lists them under Editor. Go to line stays open after Enter, only Esc or ×
+with it. The keys are in Settings → Keyboard
+shortcuts, under Editor, and can be changed there (`keys::Ed`). Go to line stays open after Enter, only Esc or ×
 closes it. Match case, Whole word and Regular expression are named in a menu: as
 `Aa`, `ab` and `.*` buttons nobody could tell what they were.
 

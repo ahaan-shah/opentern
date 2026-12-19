@@ -252,7 +252,7 @@ fn builtins(lang: Lang) -> &'static [Item] {
             }
             v
         }),
-        Lang::Text | Lang::Markdown | Lang::Csv => &[],
+        Lang::Text | Lang::Markdown | Lang::Csv | Lang::Image => &[],
     }
 }
 

@@ -98,6 +98,9 @@ msgstr "1 график"
 msgid "1 day"
 msgstr "1 день"
 
+msgid "1 file has unsaved changes. Save it to include them."
+msgstr "В 1 файле есть несохранённые изменения. Сохраните его, чтобы включить их."
+
 msgid "1 hour"
 msgstr "1 час"
 
@@ -109,9 +112,6 @@ msgstr "1 месяц"
 
 msgid "1 more trade"
 msgstr "Ещё 1 сделка"
-
-msgid "1 script has unsaved changes. Save it to include them."
-msgstr "В 1 скрипте есть несохранённые изменения. Сохраните его, чтобы включить их."
 
 msgid "1 second"
 msgstr "1 секунда"
@@ -1015,6 +1015,9 @@ msgstr "Богота"
 msgid "Bold"
 msgstr "Жирный"
 
+msgid "Bold in a note"
+msgstr "Полужирный в заметке"
+
 msgid "Bollinger BandWidth"
 msgstr "Ширина полос Боллинджера"
 
@@ -1534,9 +1537,6 @@ msgstr "Нажмите + в заголовке раздела, чтобы доб
 msgid "Close"
 msgstr "Закрыть"
 
-msgid "Close ({0})"
-msgstr "Закрыть ({0})"
-
 msgid "Close others"
 msgstr "Закрыть остальные"
 
@@ -1833,6 +1833,9 @@ msgstr "Не удалось переместить: {e}"
 #, message
 msgid "Couldn't open the clipboard: {e}"
 msgstr "Не удалось открыть буфер обмена: {e}"
+
+msgid "Couldn't open this image"
+msgstr "Не удалось открыть это изображение"
 
 #, message
 msgid "Couldn't paste it: {e}"
@@ -2464,6 +2467,9 @@ msgstr "Изменено: {0}"
 msgid "Editor"
 msgstr "Редактор"
 
+msgid "Editor files"
+msgstr "Файлы редактора"
+
 msgid "Efficiency"
 msgstr "Эффективность"
 
@@ -2634,8 +2640,8 @@ msgid "Every time"
 msgstr "Каждый раз"
 
 #, message
-msgid "Everything else came in, but this computer can't save these scripts: {0}. Rename them on the other device and export again."
-msgstr "Остальное импортировано, но этот компьютер не может сохранить эти скрипты: {0}. Переименуйте их на другом устройстве и экспортируйте снова."
+msgid "Everything else came in, but this computer can't save these files: {0}. Rename them on the other device and export again."
+msgstr "Всё остальное импортировано, но этот компьютер не может сохранить эти файлы: {0}. Переименуйте их на другом устройстве и экспортируйте снова."
 
 msgid "Exact prices and dates for drawings"
 msgstr "Точные цены и даты для рисунков"
@@ -2974,9 +2980,6 @@ msgstr "Gmail, Outlook и большинство служб требуют па�
 msgid "Go to line"
 msgstr "Перейти к строке"
 
-msgid "Go to line ({0})"
-msgstr "Перейти к строке ({0})"
-
 msgid "Good Friday"
 msgstr "Страстная пятница"
 
@@ -3100,8 +3103,8 @@ msgstr "Скрыть легенду индикаторов"
 msgid "Hide the drawing toolbar"
 msgstr "Скрыть панель рисования"
 
-msgid "Hide the sidebar ({0})"
-msgstr "Скрыть боковую панель ({0})"
+msgid "Hide the sidebar"
+msgstr "Скрыть боковую панель"
 
 msgid "Hide toolbar"
 msgstr "Скрыть панель инструментов"
@@ -3256,6 +3259,9 @@ msgstr "Значки стоят на одном уровне со словами
 msgid "Id-Ul-Fitr"
 msgstr "Ураза-байрам"
 
+msgid "Image"
+msgstr "Изображение"
+
 msgid "Images"
 msgstr "Изображения"
 
@@ -3409,6 +3415,9 @@ msgstr "Он на графике. При удалении он будет убр
 
 msgid "Italic"
 msgstr "Курсив"
+
+msgid "Italic in a note"
+msgstr "Курсив в заметке"
 
 msgid "Its cursor draws on your chart, runs the Screener and Strategy Lab, and types scripts into the editor. Turn it off in Settings → General."
 msgstr "Его курсор рисует на графике, работает со скринером и лабораторией стратегий и набирает скрипты в редакторе. Отключается в разделе Настройки → Общие."
@@ -4707,6 +4716,9 @@ msgstr "Цены сейчас не пришли."
 msgid "No prices: the ticker may have been renamed or delisted. Left out of the index."
 msgstr "Нет цен: тикер мог быть переименован или снят с торгов. Не входит в индекс."
 
+msgid "No problems found."
+msgstr "Проблем не найдено."
+
 msgid "No problems. Running on the chart."
 msgstr "Ошибок нет. Работает на графике."
 
@@ -5986,9 +5998,6 @@ msgstr "Повтор"
 msgid "Replace"
 msgstr "Заменить"
 
-msgid "Replace ({0})"
-msgstr "Заменить ({0})"
-
 msgid "Replace all"
 msgstr "Заменить все"
 
@@ -6275,11 +6284,11 @@ msgstr "Сохраните отбор и запускайте его одним 
 msgid "Save a snapshot"
 msgstr "Сохранить снимок"
 
-msgid "Save and add to the chart ({0})"
-msgstr "Сохранить и добавить на график ({0})"
+msgid "Save and add to the chart"
+msgstr "Сохранить и добавить на график"
 
-msgid "Save and update the chart ({0})"
-msgstr "Сохранить и обновить график ({0})"
+msgid "Save and update the chart"
+msgstr "Сохранить и обновить график"
 
 msgid "Save as"
 msgstr "Сохранить как"
@@ -6398,9 +6407,6 @@ msgstr "Скрипт"
 
 msgid "Script failed"
 msgstr "Ошибка скрипта"
-
-msgid "Scripts"
-msgstr "Скрипты"
 
 msgid "Scripts work through their history in the background, so prices and the rest of the app keep moving."
 msgstr "Скрипты считают историю в фоне, так что цены и всё приложение продолжают работать."
@@ -6660,8 +6666,8 @@ msgstr "Показать все графики"
 msgid "Show favorite drawings toolbar"
 msgstr "Показать панель избранных инструментов"
 
-msgid "Show files ({0})"
-msgstr "Показать файлы ({0})"
+msgid "Show files"
+msgstr "Показать файлы"
 
 msgid "Show history"
 msgstr "Показать историю"
@@ -7320,6 +7326,10 @@ msgid "The Calendar shows a 24-hour clock of the forex sessions and your markets
 msgstr "В Календаре — 24-часовые часы с сессиями форекса и вашими рынками и временем, которое осталось каждой. Отметьте Показывать в строке состояния, чтобы видеть открытые рядом с часами."
 
 #, message
+msgid "The Editor's files are too big to export (1 GB at most)."
+msgstr "Файлы редактора слишком велики для экспорта (не более 1 ГБ)."
+
+#, message
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
 msgstr "Ставка по федеральным фондам публикуется раз в день. Выберите 1D или больше."
 
@@ -7429,10 +7439,6 @@ msgstr "Скрипт аварийно завершился."
 
 msgid "The script failed on this symbol."
 msgstr "Скрипт завершился ошибкой на этом символе."
-
-#, message
-msgid "The scripts folder is too big to export."
-msgstr "Папка скриптов слишком велика для экспорта."
 
 msgid "The small button under the chart's legend hides the indicator rows, so you can see the chart."
 msgstr "Маленькая кнопка под легендой скрывает строки индикаторов, чтобы был виден график."
@@ -8451,6 +8457,9 @@ msgstr "Свои уровни Fib и шаблоны рисунков"
 msgid "Your address"
 msgstr "Ваш адрес"
 
+msgid "Your agent will follow what's written in {0}. Import it only from someone you trust."
+msgstr "Ваш агент будет следовать тому, что написано в {0}. Импортируйте это только от того, кому доверяете."
+
 msgid "Your broker's symbols in search"
 msgstr "Символы вашего брокера в поиске"
 
@@ -9010,8 +9019,8 @@ msgstr "{tip}\nЩёлкните, чтобы применить лучшие на
 msgid "{title} {0} the price"
 msgstr "{title} {0} цену"
 
-msgid "{unsaved} scripts have unsaved changes. Save them to include them."
-msgstr "Скриптов с несохранёнными изменениями: {unsaved}. Сохраните их, чтобы включить."
+msgid "{unsaved} files have unsaved changes. Save them to include them."
+msgstr "Файлов с несохранёнными изменениями: {unsaved}. Сохраните их, чтобы включить."
 
 #, message
 msgid "{what} placed."

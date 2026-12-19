@@ -98,6 +98,9 @@ msgstr "1チャート"
 msgid "1 day"
 msgstr "1日"
 
+msgid "1 file has unsaved changes. Save it to include them."
+msgstr "1個のファイルに未保存の変更があります。含めるには保存してください。"
+
 msgid "1 hour"
 msgstr "1時間"
 
@@ -109,9 +112,6 @@ msgstr "1か月"
 
 msgid "1 more trade"
 msgstr "他 1 件のトレード"
-
-msgid "1 script has unsaved changes. Save it to include them."
-msgstr "1個のスクリプトに未保存の変更があります。含めるには保存してください。"
 
 msgid "1 second"
 msgstr "1秒"
@@ -1015,6 +1015,9 @@ msgstr "ボゴタ"
 msgid "Bold"
 msgstr "太字"
 
+msgid "Bold in a note"
+msgstr "メモで太字"
+
 msgid "Bollinger BandWidth"
 msgstr "ボリンジャーバンド幅"
 
@@ -1534,9 +1537,6 @@ msgstr "セクションの見出しの + をクリックすると、そのセク
 msgid "Close"
 msgstr "閉じる"
 
-msgid "Close ({0})"
-msgstr "閉じる ({0})"
-
 msgid "Close others"
 msgstr "他を閉じる"
 
@@ -1833,6 +1833,9 @@ msgstr "移動できません: {e}"
 #, message
 msgid "Couldn't open the clipboard: {e}"
 msgstr "クリップボードを開けません: {e}"
+
+msgid "Couldn't open this image"
+msgstr "この画像を開けませんでした"
 
 #, message
 msgid "Couldn't paste it: {e}"
@@ -2464,6 +2467,9 @@ msgstr "{0}を編集しました"
 msgid "Editor"
 msgstr "エディター"
 
+msgid "Editor files"
+msgstr "エディターのファイル"
+
 msgid "Efficiency"
 msgstr "効率"
 
@@ -2634,8 +2640,8 @@ msgid "Every time"
 msgstr "毎回"
 
 #, message
-msgid "Everything else came in, but this computer can't save these scripts: {0}. Rename them on the other device and export again."
-msgstr "ほかはすべて取り込みましたが、このコンピューターでは次のスクリプトを保存できません: {0}。もう一方のデバイスで名前を変えて再度エクスポートしてください。"
+msgid "Everything else came in, but this computer can't save these files: {0}. Rename them on the other device and export again."
+msgstr "ほかはすべて取り込みましたが、このコンピューターでは次のファイルを保存できません: {0}。もう一方のデバイスで名前を変更して、もう一度エクスポートしてください。"
 
 msgid "Exact prices and dates for drawings"
 msgstr "描画の正確な価格と日付"
@@ -2974,9 +2980,6 @@ msgstr "Gmail、Outlookなど多くのサービスではアプリパスワード
 msgid "Go to line"
 msgstr "行へ移動"
 
-msgid "Go to line ({0})"
-msgstr "行へ移動 ({0})"
-
 msgid "Good Friday"
 msgstr "聖金曜日"
 
@@ -3100,8 +3103,8 @@ msgstr "インジケーターのレジェンドを隠す"
 msgid "Hide the drawing toolbar"
 msgstr "描画ツールバーを隠す"
 
-msgid "Hide the sidebar ({0})"
-msgstr "サイドバーを隠す ({0})"
+msgid "Hide the sidebar"
+msgstr "サイドバーを隠す"
 
 msgid "Hide toolbar"
 msgstr "ツールバーを隠す"
@@ -3256,6 +3259,9 @@ msgstr "どの言語でも、アイコンが隣の文字と同じ高さにそろ
 msgid "Id-Ul-Fitr"
 msgstr "イード・アル＝フィトル"
 
+msgid "Image"
+msgstr "画像"
+
 msgid "Images"
 msgstr "画像"
 
@@ -3409,6 +3415,9 @@ msgstr "チャート上にあります。削除するとチャートからも外
 
 msgid "Italic"
 msgstr "斜体"
+
+msgid "Italic in a note"
+msgstr "メモで斜体"
 
 msgid "Its cursor draws on your chart, runs the Screener and Strategy Lab, and types scripts into the editor. Turn it off in Settings → General."
 msgstr "カーソルがチャートに描画し、スクリーナーとストラテジーラボを操作し、エディターにスクリプトを入力します。設定 → 一般でオフにできます。"
@@ -4707,6 +4716,9 @@ msgstr "今回は価格が届きませんでした。"
 msgid "No prices: the ticker may have been renamed or delisted. Left out of the index."
 msgstr "価格なし: ティッカーの変更または上場廃止の可能性があります。指数から除外しました。"
 
+msgid "No problems found."
+msgstr "問題は見つかりませんでした。"
+
 msgid "No problems. Running on the chart."
 msgstr "問題はありません。チャートで実行中です。"
 
@@ -5986,9 +5998,6 @@ msgstr "リピート"
 msgid "Replace"
 msgstr "置き換え"
 
-msgid "Replace ({0})"
-msgstr "置き換え ({0})"
-
 msgid "Replace all"
 msgstr "すべて置き換え"
 
@@ -6275,11 +6284,11 @@ msgstr "条件を保存してワンクリックで再実行したり、結果を
 msgid "Save a snapshot"
 msgstr "スナップショットを保存"
 
-msgid "Save and add to the chart ({0})"
-msgstr "保存してチャートに追加 ({0})"
+msgid "Save and add to the chart"
+msgstr "保存してチャートに追加"
 
-msgid "Save and update the chart ({0})"
-msgstr "保存してチャートを更新 ({0})"
+msgid "Save and update the chart"
+msgstr "保存してチャートを更新"
 
 msgid "Save as"
 msgstr "名前を付けて保存"
@@ -6398,9 +6407,6 @@ msgstr "スクリプト"
 
 msgid "Script failed"
 msgstr "スクリプト失敗"
-
-msgid "Scripts"
-msgstr "スクリプト"
 
 msgid "Scripts work through their history in the background, so prices and the rest of the app keep moving."
 msgstr "スクリプトは履歴をバックグラウンドで計算するので、価格もアプリの他の部分も動き続けます。"
@@ -6660,8 +6666,8 @@ msgstr "すべてのチャートを表示"
 msgid "Show favorite drawings toolbar"
 msgstr "お気に入り描画ツールバーを表示"
 
-msgid "Show files ({0})"
-msgstr "ファイルを表示 ({0})"
+msgid "Show files"
+msgstr "ファイルを表示"
 
 msgid "Show history"
 msgstr "履歴を表示"
@@ -7320,6 +7326,10 @@ msgid "The Calendar shows a 24-hour clock of the forex sessions and your markets
 msgstr "カレンダーに、FX のセッションとフォロー中の市場を示す 24 時間の時計と、それぞれの残り時間が表示されます。ステータスバーに表示をオンにすると、開いているセッションが時計の横に出ます。"
 
 #, message
+msgid "The Editor's files are too big to export (1 GB at most)."
+msgstr "エディターのファイルが大きすぎてエクスポートできません(最大1 GB)。"
+
+#, message
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
 msgstr "FF金利は1日1回公表されます。1D以上を選んでください。"
 
@@ -7429,10 +7439,6 @@ msgstr "スクリプトがクラッシュしました。"
 
 msgid "The script failed on this symbol."
 msgstr "この銘柄でスクリプトが失敗しました。"
-
-#, message
-msgid "The scripts folder is too big to export."
-msgstr "スクリプトフォルダーが大きすぎてエクスポートできません。"
 
 msgid "The small button under the chart's legend hides the indicator rows, so you can see the chart."
 msgstr "レジェンドの下の小さなボタンでインジケーターの行を隠し、チャートを見やすくします。"
@@ -8451,6 +8457,9 @@ msgstr "Fib の水準と描画テンプレート"
 msgid "Your address"
 msgstr "自分のアドレス"
 
+msgid "Your agent will follow what's written in {0}. Import it only from someone you trust."
+msgstr "エージェントは{0}に書かれた内容に従います。信頼できる人からのものだけをインポートしてください。"
+
 msgid "Your broker's symbols in search"
 msgstr "ブローカーの銘柄を検索に"
 
@@ -9010,8 +9019,8 @@ msgstr "{tip}\nクリックで最良の値をチャートに適用"
 msgid "{title} {0} the price"
 msgstr "{title} {0} 価格"
 
-msgid "{unsaved} scripts have unsaved changes. Save them to include them."
-msgstr "{unsaved}個のスクリプトに未保存の変更があります。含めるには保存してください。"
+msgid "{unsaved} files have unsaved changes. Save them to include them."
+msgstr "{unsaved}個のファイルに未保存の変更があります。含めるには保存してください。"
 
 #, message
 msgid "{what} placed."

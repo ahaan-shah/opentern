@@ -838,9 +838,9 @@ impl Transfer {
                 ui,
                 t,
                 if unsaved == 1 {
-                    tr("1 script has unsaved changes. Save it to include them.").to_string()
+                    tr("1 file has unsaved changes. Save it to include them.").to_string()
                 } else {
-                    trf!("{unsaved} scripts have unsaved changes. Save them to include them.")
+                    trf!("{unsaved} files have unsaved changes. Save them to include them.")
                 },
             );
         }
@@ -1537,6 +1537,21 @@ impl Review {
                     ui,
                     trf!(
                         "{what}, and Python has full access to this computer. Nothing will run until you press Run in the Editor."
+                    ),
+                );
+            }
+            if !r.seen.instructions.is_empty() && on(Item::Scripts) {
+                warn(
+                    ui,
+                    trf!(
+                        "Your agent will follow what's written in {}. Import it only from someone you trust.",
+                        r.seen
+                            .instructions
+                            .iter()
+                            .take(3)
+                            .cloned()
+                            .collect::<Vec<_>>()
+                            .join(", ")
                     ),
                 );
             }
@@ -2790,8 +2805,8 @@ mod tests {
     }
 
     #[test]
-    fn the_scripts_list_matches_the_editors() {
-        // `core` has its own walk (it can't see `Lang`): same files.
+    fn everything_the_editor_lists_travels() {
+        // `core` has its own walk (it can't see `Lang`).
         let mut d = Driver::new("transfer-scripts");
         let root = d.app.scripts_dir();
         std::fs::create_dir_all(root.join("sub/deep")).unwrap();
@@ -2808,13 +2823,14 @@ mod tests {
             "sub/deep/h.py",
             "notes.txt",
             "data.csv",
+            "sub/pic.webp",
             "__pycache__/x.py",
             ".git/hook.py",
             ".hidden.pine",
         ] {
             std::fs::write(root.join(f), "x").unwrap();
         }
-        let editor = d.app.script_files();
+        let editor = d.app.explorer_files();
         open_page(&mut d);
         with_page(&mut d, |x, _| {
             assert_eq!(x.counts[&Item::Scripts], editor.len(), "{editor:?}");
@@ -2823,7 +2839,7 @@ mod tests {
         transfer::export(&d.dir, &[Item::Scripts], &out).unwrap();
         let to = tempdir_near(&d);
         transfer::apply(&to, &out, &[Item::Scripts], Mode::Merge).unwrap();
-        let (mut got, _) = crate::scripting::scan_scripts(&to.join("scripts"));
+        let (mut got, _) = crate::scripting::scan_files(&to.join("scripts"));
         got.sort();
         let mut want = editor;
         want.sort();

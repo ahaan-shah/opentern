@@ -7,6 +7,7 @@ use super::{CRUMB_H, code_colors};
 use crate::app::App;
 use crate::i18n::{tr, trf};
 use crate::icons::ph;
+use crate::keys::{Action, Chord, Ed};
 use crate::motion;
 use crate::theme::{self, Theme};
 use crate::widgets as w;
@@ -463,37 +464,28 @@ impl App {
         if self.modal.is_some() || (on.is_some() && on != Some(id) && field.is_none()) {
             return;
         }
-        let mac = cfg!(target_os = "macos");
-        let (find, replace, line) = ui.input_mut(|i| {
-            // AltGr reads as Ctrl+Alt, and types.
-            if i.modifiers.alt && !mac {
-                return (false, false, false);
-            }
-            // Cmd+H hides the window on macOS, and Cmd+G is Find next there.
-            let replace = if mac {
-                i.consume_key(Modifiers::COMMAND | Modifiers::ALT, Key::F)
-            } else {
-                i.consume_key(Modifiers::COMMAND, Key::H)
-            };
-            (
-                i.consume_key(Modifiers::COMMAND, Key::F),
-                replace,
-                i.consume_key(if mac { Modifiers::CTRL } else { Modifiers::COMMAND }, Key::G),
-            )
-        });
+        let find = self.keys.pressed(ui, Ed::Find);
+        let replace = self.keys.pressed(ui, Ed::Replace);
+        let line = self.keys.pressed(ui, Ed::Line);
         if find || replace {
             self.open_find(&ctx, id, replace);
         } else if line {
             self.open_go_to_line();
         }
         if !self.editor.find.query.text.is_empty() && (self.editor.find.near || on.is_some()) {
-            let (back, next) = ui.input_mut(|i| {
-                let back = i.consume_key(Modifiers::SHIFT, Key::F3)
-                    || (mac && i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::G));
-                let next =
-                    i.consume_key(Modifiers::NONE, Key::F3) || (mac && i.consume_key(Modifiers::COMMAND, Key::G));
-                (back, next)
-            });
+            // (Cmd G and Cmd Shift G step too on macOS, until they're given
+            // to something.)
+            let mac = |e: Ed, m: Modifiers| {
+                let free = !Ed::ALL
+                    .iter()
+                    .any(|o| self.keys.editor(*o) == Some(Chord::new(Key::G, m)));
+                cfg!(target_os = "macos")
+                    && free
+                    && self.keys.is_default(Action::Editor(e))
+                    && ui.input_mut(|i| i.consume_key(m, Key::G))
+            };
+            let back = self.keys.pressed(ui, Ed::Previous) || mac(Ed::Previous, Modifiers::COMMAND | Modifiers::SHIFT);
+            let next = self.keys.pressed(ui, Ed::Next) || mac(Ed::Next, Modifiers::COMMAND);
             if back || next {
                 self.editor.find.bar = Some(Bar::Find);
                 self.find_step(&ctx, id, back);
@@ -661,11 +653,7 @@ impl App {
             let close = w::tool_button(&mut at(b, "close"), t, ph::X, tr("Close"), false, BTN).clicked();
             right -= BTN;
             if !readonly {
-                let tip = if cfg!(target_os = "macos") {
-                    trf!("Replace ({})", "Cmd Alt F")
-                } else {
-                    trf!("Replace ({})", "Ctrl H")
-                };
+                let tip = self.keys.tip(tr("Replace"), Action::Editor(Ed::Replace));
                 let b = square(right, top);
                 if w::tool_button(&mut at(b, "replace"), t, ph::REPEAT, &tip, replacing, BTN).clicked() {
                     self.editor.find.replacing = !replacing;
@@ -856,7 +844,7 @@ impl App {
         let resp = ui
             .interact(r, Id::new("editor-caret"), Sense::click())
             .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .on_hover_text(trf!("Go to line ({})", "Ctrl G"));
+            .on_hover_text(self.keys.tip(tr("Go to line"), Action::Editor(Ed::Line)));
         let c = if resp.hovered() { t.text } else { code_colors(t).dim };
         ui.painter()
             .text(r.left_center(), Align2::LEFT_CENTER, text, theme::regular(11.5), c);

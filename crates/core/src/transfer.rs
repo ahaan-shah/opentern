@@ -23,6 +23,13 @@ pub const FORMAT: u32 = 1;
 pub const EXTENSION: &str = "opentern";
 /// What a file may unpack to, so a hostile one can't fill the disk.
 const MAX_UNPACKED: u64 = 1 << 30;
+/// The Editor's files in one export, leaving room for the rest.
+const MAX_FOLDER: u64 = MAX_UNPACKED - (64 << 20);
+
+fn too_big() -> Error {
+    Error::Msg("The Editor's files are too big to export (1 GB at most).".into())
+}
+
 /// Backups kept in `<workspace>/backups`.
 const KEEP_BACKUPS: usize = 5;
 /// The extensions the Script Editor lists (`scripting::Lang::of`).
@@ -107,7 +114,7 @@ impl Item {
             Item::Alerts => "Alerts",
             Item::Indices => "Custom indices",
             Item::Paper => "Paper accounts",
-            Item::Scripts => "Scripts",
+            Item::Scripts => "Editor files",
             Item::Screener => "Screener settings",
             Item::Lab => "Strategy Lab settings",
         }
@@ -146,6 +153,11 @@ pub struct Manifest {
     /// Python scripts among them: they run with this computer's full access.
     #[serde(default)]
     pub python: usize,
+    /// It has everything in the Editor's folder, not only scripts (files
+    /// before 0.3.28) or scripts and notes (the daily backup). Replace only
+    /// clears everything when there's everything to put back.
+    #[serde(default)]
+    pub whole: bool,
 }
 
 impl Manifest {
@@ -256,21 +268,51 @@ fn is_script(name: &str) -> bool {
         .is_some_and(|e| SCRIPT_EXTENSIONS.contains(&e))
 }
 
-/// Script files under `root` as relative `/` paths, by the same rules as
-/// the Script Editor's list.
-fn script_files(root: &Path) -> Vec<String> {
-    fn walk(root: &Path, rel: &str, depth: usize, out: &mut Vec<String>) {
-        if depth > 8 {
+/// What never travels: programs, the compiled code Python loads by itself
+/// (it would run as part of a script that's already trusted), and
+/// OpenCode's config, which can name commands it starts when it opens in
+/// the folder. A file is untrusted whoever sent it; everything else in the
+/// folder only does something once it's opened.
+fn runs_by_itself(name: &str) -> bool {
+    const PROGRAMS: &[&str] = &[
+        "exe", "com", "bat", "cmd", "msi", "scr", "pif", "cpl", "hta", "lnk", "url", "ps1", "psm1", "vbs", "vbe",
+        "wsf", "wsh", "jse", "reg", "jar", "sh", "bash", "zsh", "fish", "command", "desktop", "appimage", "run", "deb",
+        "rpm", "pkg", "dmg", "apk", "pyw", "pyc", "pyo", "pyd", "pyz", "pth", "so", "dll", "dylib",
+    ];
+    let name = name.to_ascii_lowercase();
+    // ("x.so.1" is a library too.)
+    let ext = name
+        .split('.')
+        .skip(1)
+        .filter(|e| !e.bytes().all(|b| b.is_ascii_digit()));
+    ext.last().is_some_and(|e| PROGRAMS.contains(&e)) || matches!(name.as_str(), "opencode.json" | "opencode.jsonc")
+}
+
+/// Files under `root` that travel, as relative `/` paths: all of them
+/// (`whole`), or the scripts and notes. Left out are hidden ones, what
+/// [`runs_by_itself`], installed packages (they're put back by installing
+/// them), and Opentern's own data and exports, should they be kept there.
+fn folder_files(root: &Path, whole: bool) -> Vec<String> {
+    fn walk(root: &Path, rel: &str, depth: usize, whole: bool, out: &mut Vec<String>) {
+        if depth > 32 {
             return;
         }
-        let Ok(rd) = std::fs::read_dir(root.join(rel)) else {
+        let at = root.join(rel);
+        if depth > 0 && (at.join("pyvenv.cfg").exists() || at.join("opentern.db").exists()) {
+            return;
+        }
+        let Ok(rd) = std::fs::read_dir(at) else {
             return;
         };
         for e in rd.flatten() {
             let Ok(name) = e.file_name().into_string() else {
                 continue;
             };
-            if name.starts_with('.') || name == "__pycache__" {
+            if name.starts_with('.')
+                || name == "__pycache__"
+                || name == "node_modules"
+                || name.starts_with("opentern.db")
+            {
                 continue;
             }
             let path = if rel.is_empty() {
@@ -280,16 +322,31 @@ fn script_files(root: &Path) -> Vec<String> {
             };
             let Ok(ft) = e.file_type() else { continue };
             if ft.is_dir() {
-                walk(root, &path, depth + 1, out);
-            } else if is_script(&name) {
+                walk(root, &path, depth + 1, whole, out);
+            } else if safe_file_path(&path).is_some()
+                && (is_script(&name) || is_note(&name) || (whole && !name.ends_with(&format!(".{EXTENSION}"))))
+                // (A link to a file counts, one to a folder doesn't.)
+                && root.join(&path).is_file()
+            {
                 out.push(path);
             }
         }
     }
     let mut out = Vec::new();
-    walk(root, "", 0, &mut out);
+    walk(root, "", 0, whole, &mut out);
     out.sort();
     out
+}
+
+fn is_note(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    [".md", ".markdown", ".txt"].iter().any(|e| name.ends_with(e))
+}
+
+/// Files an agent reads as the user's own instructions.
+fn instructs_agents(rel: &str) -> bool {
+    let name = rel.rsplit('/').next().unwrap_or(rel).to_ascii_lowercase();
+    ["agents.", "claude.", "gemini."].iter().any(|p| name.starts_with(p)) && name.ends_with(".md")
 }
 
 fn read_only(dir: &Path) -> Result<Connection> {
@@ -439,7 +496,7 @@ fn gather(conn: &Connection, dir: &Path, item: Item) -> Result<(String, usize)> 
                 .into_iter()
                 .filter_map(|(k, v)| Some((k.strip_prefix(PROPS_PREFIX)?.to_string(), v)))
                 .collect();
-            let n = script_files(&scripts_dir(conn, dir)?).len();
+            let n = folder_files(&scripts_dir(conn, dir)?, true).len();
             (serde_json::to_string(&ScriptsMeta { props })?, n)
         }
         Item::Screener | Item::Lab => {
@@ -480,6 +537,12 @@ pub fn counts(dir: &Path) -> Result<BTreeMap<Item, usize>> {
 /// Writes the picked items to `out` (via a temporary file, so a failed
 /// export never leaves half a file). Returns its table of contents.
 pub fn export(dir: &Path, items: &[Item], out: &Path) -> Result<Manifest> {
+    export_files(dir, items, out, true)
+}
+
+/// [`export`], with the whole of the Editor's folder or only its scripts and
+/// notes.
+fn export_files(dir: &Path, items: &[Item], out: &Path, whole: bool) -> Result<Manifest> {
     let mut conn = read_only(dir)?;
     // One read transaction, so the file is one moment in time.
     let tx = conn.transaction()?;
@@ -487,7 +550,7 @@ pub fn export(dir: &Path, items: &[Item], out: &Path) -> Result<Manifest> {
     if let Some(parent) = out.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    let written = write_zip(&tx, dir, items, &part);
+    let written = write_zip(&tx, dir, items, &part, whole);
     let manifest = match written {
         Ok(m) => m,
         Err(e) => {
@@ -502,7 +565,7 @@ pub fn export(dir: &Path, items: &[Item], out: &Path) -> Result<Manifest> {
     Ok(manifest)
 }
 
-fn write_zip(conn: &Connection, dir: &Path, items: &[Item], part: &Path) -> Result<Manifest> {
+fn write_zip(conn: &Connection, dir: &Path, items: &[Item], part: &Path, whole: bool) -> Result<Manifest> {
     let file = std::fs::File::create(part)?;
     let mut zip = zip::ZipWriter::new(std::io::BufWriter::new(file));
     let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
@@ -512,25 +575,37 @@ fn write_zip(conn: &Connection, dir: &Path, items: &[Item], part: &Path) -> Resu
         created: jiff::Timestamp::now().as_millisecond(),
         items: BTreeMap::new(),
         python: 0,
+        whole,
     };
     let mut total = 0u64;
     let zip_err = |e: zip::result::ZipError| Error::Msg(format!("Couldn't write the file: {e}"));
     for &item in items {
-        let (json, n) = gather(conn, dir, item)?;
+        let (json, mut n) = gather(conn, dir, item)?;
+        let files = match item {
+            Item::Scripts => folder_files(&scripts_dir(conn, dir)?, whole),
+            _ => Vec::new(),
+        };
+        if item == Item::Scripts {
+            n = files.len();
+        }
         manifest.items.insert(item.key().to_string(), n);
         zip.start_file(format!("data/{}.json", item.key()), opts)
             .map_err(zip_err)?;
         zip.write_all(json.as_bytes())?;
         if item == Item::Scripts {
             let root = scripts_dir(conn, dir)?;
-            for rel in script_files(&root) {
-                let bytes = std::fs::read(root.join(&rel))
-                    .map_err(|e| Error::Msg(format!("Couldn't read the script {rel}: {e}")))?;
-                total += bytes.len() as u64;
-                if total > MAX_UNPACKED {
-                    return Err(Error::Msg("The scripts folder is too big to export.".into()));
+            if files.len() + 100 > MAX_ENTRIES {
+                return Err(too_big());
+            }
+            for rel in files {
+                let unread = |e: std::io::Error| Error::Msg(format!("Couldn't read the file {rel}: {e}"));
+                // Its size first: a huge one isn't read to find out.
+                total += std::fs::metadata(root.join(&rel)).map_err(unread)?.len();
+                if total > MAX_FOLDER {
+                    return Err(too_big());
                 }
-                if rel.ends_with(".py") {
+                let bytes = std::fs::read(root.join(&rel)).map_err(unread)?;
+                if is_python(&rel) {
                     manifest.python += 1;
                 }
                 zip.start_file(format!("scripts/{rel}"), opts).map_err(zip_err)?;
@@ -573,8 +648,6 @@ pub fn read_manifest(path: &Path) -> Result<Manifest> {
     Ok(m)
 }
 
-/// A script's path inside a file, if it's safe to write: relative, staying
-/// inside the scripts folder, and a script by its extension.
 /// Whether a script path from saved data stays inside the scripts folder.
 /// Layouts, alerts and screens name their scripts, and those can come from a
 /// file: an absolute path or `..` would reach anything on the computer.
@@ -596,6 +669,8 @@ pub fn script_hash(bytes: &[u8]) -> String {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Inspection {
     pub python: usize,
+    /// Files an agent would take as your instructions (`AGENTS.md`).
+    pub instructions: Vec<String>,
     /// Where its alerts would send things.
     pub webhook_hosts: Vec<String>,
 }
@@ -608,12 +683,13 @@ pub fn inspect(path: &Path) -> Inspection {
     else {
         return out;
     };
-    out.python = zip
+    let files: Vec<String> = zip
         .file_names()
         .flatten()
-        .filter_map(|n| n.strip_prefix("scripts/").map(str::to_string))
-        .filter(|n| n.ends_with(".py") && safe_script_path(n).is_some())
-        .count();
+        .filter_map(|n| safe_file_path(n.strip_prefix("scripts/")?).map(str::to_string))
+        .collect();
+    out.python = files.iter().filter(|n| is_python(n)).count();
+    out.instructions = files.into_iter().filter(|n| instructs_agents(n)).collect();
     if let Ok(e) = zip.by_name("data/alerts.json") {
         let mut text = String::new();
         let _ = e.take(MAX_UNPACKED).read_to_string(&mut text);
@@ -646,7 +722,7 @@ fn hold_python(tx: &Transaction, scripts: &[(String, Vec<u8>)]) -> Result<()> {
     let mut held: Vec<String> = value(tx, PYTHON_HELD_KEY)?
         .and_then(|v| serde_json::from_str(&v).ok())
         .unwrap_or_default();
-    for (_, bytes) in scripts.iter().filter(|(rel, _)| rel.ends_with(".py")) {
+    for (_, bytes) in scripts.iter().filter(|(rel, _)| is_python(rel)) {
         let hash = script_hash(bytes);
         if !held.contains(&hash) {
             held.push(hash);
@@ -655,12 +731,21 @@ fn hold_python(tx: &Transaction, scripts: &[(String, Vec<u8>)]) -> Result<()> {
     upsert_setting(tx, PYTHON_HELD_KEY, &serde_json::to_string(&held)?)
 }
 
-fn safe_script_path(rel: &str) -> Option<&str> {
+fn is_python(rel: &str) -> bool {
+    rel.to_ascii_lowercase().ends_with(".py")
+}
+
+/// A file's path inside an export, if it's safe to write: relative, staying
+/// inside the Editor's folder, and nothing that [`runs_by_itself`].
+fn safe_file_path(rel: &str) -> Option<&str> {
     let drive = matches!(rel.as_bytes(), [a, b':', ..] if a.is_ascii_alphabetic());
-    if rel.contains('\\') || rel.contains('\0') || drive || !is_script(rel) {
+    if rel.contains('\\') || rel.contains('\0') || drive {
         return None;
     }
-    stays_inside(rel).then_some(rel)
+    let name = rel.rsplit('/').next().unwrap_or(rel);
+    // (Windows drops dots and spaces at a name's end: "x.exe." is a program.)
+    let name = name.trim_end_matches(['.', ' ']);
+    (stays_inside(rel) && !runs_by_itself(name)).then_some(rel)
 }
 
 /// Whether Windows can save this path as it stands. Linux and macOS allow
@@ -712,8 +797,9 @@ fn read_contents(path: &Path) -> Result<Contents> {
         }
         left -= got;
         if let Some(rel) = name.strip_prefix("scripts/") {
-            // Anything that would land outside the folder is dropped.
-            if let Some(rel) = safe_script_path(rel) {
+            // Anything that would land outside the folder, or runs by
+            // itself, is dropped.
+            if let Some(rel) = safe_file_path(rel) {
                 scripts.push((rel.to_string(), bytes));
             }
         } else if let Some(key) = name.strip_prefix("data/").and_then(|n| n.strip_suffix(".json"))
@@ -1017,14 +1103,15 @@ fn apply_item(tx: &Transaction, item: Item, json: &str, mode: Mode) -> Result<()
     Ok(())
 }
 
-/// Writes the file's scripts into the folder. Replace removes the script
-/// files that are there first (and only script files; the backup has them).
-/// Writes the scripts, going on past any this computer can't save (names
-/// differ between systems). Returns the ones left out.
-fn apply_scripts(root: &Path, scripts: Vec<(String, Vec<u8>)>, mode: Mode) -> Result<Vec<String>> {
+/// Writes the file's files into the Editor's folder, going on past any this
+/// computer can't save (names differ between systems). Returns the ones left
+/// out. Replace first removes what's there: everything that travels (the
+/// backup has it) for a file with the `whole` folder, else only scripts, as
+/// the rest wouldn't come back.
+fn apply_scripts(root: &Path, scripts: Vec<(String, Vec<u8>)>, mode: Mode, whole: bool) -> Result<Vec<String>> {
     std::fs::create_dir_all(root)?;
     if mode == Mode::Replace {
-        for rel in script_files(root) {
+        for rel in folder_files(root, whole).into_iter().filter(|f| whole || is_script(f)) {
             let _ = std::fs::remove_file(root.join(rel));
         }
     }
@@ -1077,10 +1164,10 @@ pub fn apply(dir: &Path, file: &Path, items: &[Item], mode: Mode) -> Result<()> 
     )?;
     tx.commit()?;
     if wanted(Item::Scripts) {
-        let left_out = apply_scripts(&root, contents.scripts, mode)?;
+        let left_out = apply_scripts(&root, contents.scripts, mode, contents.manifest.whole)?;
         if !left_out.is_empty() {
             return Err(Error::Msg(format!(
-                "Everything else came in, but this computer can't save these scripts: {}. Rename them on the other device and export again.",
+                "Everything else came in, but this computer can't save these files: {}. Rename them on the other device and export again.",
                 left_out.join(", ")
             )));
         }
@@ -1149,21 +1236,24 @@ pub fn pending(dir: &Path) -> bool {
 }
 
 /// Saves everything here to a new file in `<workspace>/backups`, keeping
-/// the latest few. Importing that file puts it all back.
-pub fn backup(dir: &Path) -> Result<PathBuf> {
+/// the latest few. Importing that file puts it all back. `whole`: the
+/// Editor's whole folder, for an import that changes it.
+pub fn backup(dir: &Path, whole: bool) -> Result<PathBuf> {
     let stamp = jiff::Zoned::now().strftime("%Y-%m-%d-%H%M%S%.3f").to_string();
-    backup_named(dir, "before-import-", &stamp, KEEP_BACKUPS)
+    backup_named(dir, "before-import-", &stamp, KEEP_BACKUPS, whole)
 }
 
 /// The day's automatic backup in `<workspace>/backups` (`daily-<date>`),
 /// unless today's is there already; the latest week's are kept. Restored
-/// like any export (Settings → Export and import → From a file).
+/// like any export (Settings → Export and import → From a file). Of the
+/// Editor's files it has the scripts and notes: a week of every picture and
+/// data file would fill the disk.
 pub fn daily_backup(dir: &Path) -> Result<Option<PathBuf>> {
     let day = jiff::Zoned::now().strftime("%Y-%m-%d").to_string();
     if dir.join("backups").join(format!("daily-{day}.{EXTENSION}")).exists() || !dir.join("opentern.db").exists() {
         return Ok(None);
     }
-    backup_named(dir, "daily-", &day, KEEP_DAILY).map(Some)
+    backup_named(dir, "daily-", &day, KEEP_DAILY, false).map(Some)
 }
 
 /// How many daily backups are kept.
@@ -1278,7 +1368,12 @@ pub fn routine_backup(
         return Ok(last);
     }
     let path = folder.join(format!("{}{today}.{EXTENSION}", routine_prefix(device)));
-    export(dir, &Item::ALL, &path)?;
+    // With a folder too big for one file, the scripts and notes are still
+    // backed up, and everything else.
+    match export(dir, &Item::ALL, &path) {
+        Err(e) if e.to_string() == too_big().to_string() => export_files(dir, &Item::ALL, &path, false)?,
+        r => r?,
+    };
     let old = routine_files(folder, device);
     let extra = old.len().saturating_sub(KEEP_ROUTINE);
     for (_, p) in old.into_iter().take(extra) {
@@ -1287,11 +1382,11 @@ pub fn routine_backup(
     Ok(Some(today))
 }
 
-fn backup_named(dir: &Path, prefix: &str, stamp: &str, keep: usize) -> Result<PathBuf> {
+fn backup_named(dir: &Path, prefix: &str, stamp: &str, keep: usize, whole: bool) -> Result<PathBuf> {
     let backups = dir.join("backups");
     std::fs::create_dir_all(&backups)?;
     let path = backups.join(format!("{prefix}{stamp}.{EXTENSION}"));
-    export(dir, &Item::ALL, &path)?;
+    export_files(dir, &Item::ALL, &path, whole)?;
     let mut old: Vec<PathBuf> = std::fs::read_dir(&backups)?
         .flatten()
         .map(|e| e.path())
@@ -1315,7 +1410,7 @@ fn backup_named(dir: &Path, prefix: &str, stamp: &str, keep: usize) -> Result<Pa
 /// anywhere before it changes nothing).
 pub fn stage(dir: &Path, file: &Path, items: &[Item], mode: Mode) -> Result<()> {
     verify(file)?;
-    let backup = backup(dir)?;
+    let backup = backup(dir, items.contains(&Item::Scripts))?;
     std::fs::create_dir_all(import_dir(dir))?;
     let target = staged_file(dir);
     if file != target {
@@ -1406,7 +1501,8 @@ mod tests {
         std::fs::create_dir_all(scripts.join("sub")).unwrap();
         std::fs::write(scripts.join("rsi.pine"), "plot(close)").unwrap();
         std::fs::write(scripts.join("sub/py.py"), "print(1)").unwrap();
-        std::fs::write(scripts.join("notes.txt"), "not a script").unwrap();
+        std::fs::write(scripts.join("notes.txt"), "a note").unwrap();
+        std::fs::write(scripts.join("sub/pic.png"), [0u8, 159, 146]).unwrap();
     }
 
     fn file_in(dir: &Path) -> PathBuf {
@@ -1626,7 +1722,7 @@ mod tests {
         assert_eq!(c[&Item::Alerts], 1);
         assert_eq!(c[&Item::Indices], 1);
         assert_eq!(c[&Item::Paper], 2);
-        assert_eq!(c[&Item::Scripts], 2);
+        assert_eq!(c[&Item::Scripts], 4);
         assert_eq!(c[&Item::Screener], 1);
         assert_eq!(c[&Item::Lab], 1);
     }
@@ -1675,7 +1771,8 @@ mod tests {
             "plot(close)"
         );
         assert_eq!(std::fs::read_to_string(scripts.join("sub/py.py")).unwrap(), "print(1)");
-        assert!(!scripts.join("notes.txt").exists(), "only scripts travel");
+        assert_eq!(std::fs::read_to_string(scripts.join("notes.txt")).unwrap(), "a note");
+        assert_eq!(std::fs::read(scripts.join("sub/pic.png")).unwrap(), [0u8, 159, 146]);
         // Machine-specific settings stay behind.
         assert_eq!(s.value("snapshots_dir"), None);
         assert_eq!(s.value("alerts_at_login"), None);
@@ -1873,7 +1970,7 @@ mod tests {
         assert_eq!(s.value("paper_account"), None);
         let scripts = to.path().join("scripts");
         assert!(!scripts.join("own.pine").exists());
-        assert_eq!(std::fs::read_to_string(scripts.join("notes.txt")).unwrap(), "keep me");
+        assert_eq!(std::fs::read_to_string(scripts.join("notes.txt")).unwrap(), "a note");
         // Not picked: untouched.
         assert_eq!(s.layouts().len(), 2);
         assert_eq!(s.drawings("NSE:INFY"), Some("[9]"));
@@ -1938,15 +2035,74 @@ mod tests {
                 ("scripts/a\\..\\..\\win2.pine", b"bad"),
                 ("scripts/.hidden/x.pine", b"bad"),
                 ("scripts/run.sh", b"bad"),
+                ("scripts/tool.EXE", b"bad"),
+                ("scripts/tool.exe.", b"bad"),
+                ("scripts/numpy.pyc", b"bad"),
+                ("scripts/numpy.so.1", b"bad"),
+                ("scripts/opencode.json", b"bad"),
+                ("scripts/notes/a.md", b"good"),
             ],
         );
         apply(to.path(), &f, &[Item::Scripts], Mode::Merge).unwrap();
-        assert_eq!(script_files(&to.path().join("scripts")), ["ok.pine"]);
+        let root = to.path().join("scripts");
+        assert_eq!(folder_files(&root, true), ["notes/a.md", "ok.pine"]);
+        let mut there: Vec<_> = std::fs::read_dir(&root)
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        there.sort();
+        assert_eq!(there, ["notes", "ok.pine"]);
         assert!(!to.path().join("escape.pine").exists());
         assert!(!to.path().parent().unwrap().join("escape.pine").exists());
-        assert!(safe_script_path("sub/fine.py").is_some());
-        assert!(safe_script_path("../up.py").is_none());
-        assert!(safe_script_path("/abs.py").is_none());
+        assert!(safe_file_path("sub/fine.py").is_some());
+        assert!(safe_file_path("../up.py").is_none());
+        assert!(safe_file_path("/abs.py").is_none());
+    }
+
+    /// The whole folder travels, but for what's hidden, installed, or runs by
+    /// itself. Replace clears only what the file could put back.
+    #[test]
+    fn the_whole_folder_travels() {
+        let (from, to, tmp) = (
+            tempfile::tempdir().unwrap(),
+            tempfile::tempdir().unwrap(),
+            tempfile::tempdir().unwrap(),
+        );
+        let (a, b) = (from.path().join("scripts"), to.path().join("scripts"));
+        for (f, whole) in [
+            ("AGENTS.md", true),
+            ("attachments/p q.png", true),
+            ("data/prices.csv", true),
+            ("data/x.parquet", true),
+            ("README", true),
+            ("s.pine", true),
+            (".env", false),
+            (".git/config", false),
+            ("env/pyvenv.cfg", false),
+            ("env/lib/m.py", false),
+            ("node_modules/m/i.js", false),
+            ("run.sh", false),
+            ("old.opentern", false),
+        ] {
+            std::fs::create_dir_all(a.join(f).parent().unwrap()).unwrap();
+            std::fs::write(a.join(f), f).unwrap();
+            assert_eq!(folder_files(&a, true).contains(&f.to_string()), whole, "{f}");
+        }
+        assert_eq!(folder_files(&a, false), ["AGENTS.md", "s.pine"]);
+        let f = file_in(tmp.path());
+        assert!(export(from.path(), &[Item::Scripts], &f).unwrap().whole);
+        assert_eq!(inspect(&f).instructions, ["AGENTS.md"]);
+        std::fs::create_dir_all(&b).unwrap();
+        std::fs::write(b.join("mine.csv"), "1").unwrap();
+        std::fs::write(b.join("mine.sh"), "1").unwrap();
+        apply(to.path(), &f, &[Item::Scripts], Mode::Replace).unwrap();
+        assert_eq!(folder_files(&b, true), folder_files(&a, true));
+        assert!(b.join("mine.sh").exists(), "no file has it, so it stays");
+        // One with only scripts and notes (or from an older version).
+        std::fs::write(b.join("mine.pine"), "1").unwrap();
+        export_files(from.path(), &[Item::Scripts], &f, false).unwrap();
+        apply(to.path(), &f, &[Item::Scripts], Mode::Replace).unwrap();
+        assert!(b.join("data/prices.csv").exists() && !b.join("mine.pine").exists());
     }
 
     /// Damaged or doctored at random, a file gets refused or read: it never
@@ -2281,7 +2437,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         seeded(d.path());
         for _ in 0..KEEP_BACKUPS + 2 {
-            backup(d.path()).unwrap();
+            backup(d.path(), true).unwrap();
             std::thread::sleep(std::time::Duration::from_millis(3));
         }
         let n = std::fs::read_dir(d.path().join("backups")).unwrap().count();

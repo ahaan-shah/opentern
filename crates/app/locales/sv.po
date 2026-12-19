@@ -98,6 +98,9 @@ msgstr "1 diagram"
 msgid "1 day"
 msgstr "1 dag"
 
+msgid "1 file has unsaved changes. Save it to include them."
+msgstr "1 fil har osparade ändringar. Spara den för att ta med dem."
+
 msgid "1 hour"
 msgstr "1 timme"
 
@@ -109,9 +112,6 @@ msgstr "1 månad"
 
 msgid "1 more trade"
 msgstr "1 affär till"
-
-msgid "1 script has unsaved changes. Save it to include them."
-msgstr "1 skript har osparade ändringar. Spara det för att ta med dem."
 
 msgid "1 second"
 msgstr "1 sekund"
@@ -1015,6 +1015,9 @@ msgstr "Bogotá"
 msgid "Bold"
 msgstr "Fet"
 
+msgid "Bold in a note"
+msgstr "Fetstil i en anteckning"
+
 msgid "Bollinger BandWidth"
 msgstr "Bollingerbandens bredd"
 
@@ -1534,9 +1537,6 @@ msgstr "Klicka på + i ett avsnitts rubrik för att lägga till en symbol direkt
 msgid "Close"
 msgstr "Stäng"
 
-msgid "Close ({0})"
-msgstr "Stäng ({0})"
-
 msgid "Close others"
 msgstr "Stäng andra"
 
@@ -1833,6 +1833,9 @@ msgstr "Det gick inte att flytta: {e}"
 #, message
 msgid "Couldn't open the clipboard: {e}"
 msgstr "Det gick inte att öppna urklipp: {e}"
+
+msgid "Couldn't open this image"
+msgstr "Det gick inte att öppna bilden"
 
 #, message
 msgid "Couldn't paste it: {e}"
@@ -2464,6 +2467,9 @@ msgstr "Redigerade {0}"
 msgid "Editor"
 msgstr "Redigerare"
 
+msgid "Editor files"
+msgstr "Redigerarens filer"
+
 msgid "Efficiency"
 msgstr "Effektivitet"
 
@@ -2634,8 +2640,8 @@ msgid "Every time"
 msgstr "Varje gång"
 
 #, message
-msgid "Everything else came in, but this computer can't save these scripts: {0}. Rename them on the other device and export again."
-msgstr "Allt annat importerades, men den här datorn kan inte spara dessa skript: {0}. Byt namn på dem på den andra enheten och exportera igen."
+msgid "Everything else came in, but this computer can't save these files: {0}. Rename them on the other device and export again."
+msgstr "Allt annat kom in, men den här datorn kan inte spara de här filerna: {0}. Byt namn på dem på den andra enheten och exportera igen."
 
 msgid "Exact prices and dates for drawings"
 msgstr "Exakta priser och datum för ritningar"
@@ -2974,9 +2980,6 @@ msgstr "Gmail, Outlook och de flesta leverantörer kräver ett applösenord: ska
 msgid "Go to line"
 msgstr "Gå till rad"
 
-msgid "Go to line ({0})"
-msgstr "Gå till rad ({0})"
-
 msgid "Good Friday"
 msgstr "Långfredagen"
 
@@ -3100,8 +3103,8 @@ msgstr "Dölj indikatorförklaring"
 msgid "Hide the drawing toolbar"
 msgstr "Dölj ritverktygsfältet"
 
-msgid "Hide the sidebar ({0})"
-msgstr "Dölj sidofältet ({0})"
+msgid "Hide the sidebar"
+msgstr "Dölj sidofältet"
 
 msgid "Hide toolbar"
 msgstr "Dölj verktygsfältet"
@@ -3256,6 +3259,9 @@ msgstr "Ikonerna ligger i höjd med orden bredvid, på alla språk."
 msgid "Id-Ul-Fitr"
 msgstr "Id al-fitr"
 
+msgid "Image"
+msgstr "Bild"
+
 msgid "Images"
 msgstr "Bilder"
 
@@ -3409,6 +3415,9 @@ msgstr "Det finns i diagrammet. Tar du bort det försvinner det även från diag
 
 msgid "Italic"
 msgstr "Kursiv"
+
+msgid "Italic in a note"
+msgstr "Kursiv i en anteckning"
 
 msgid "Its cursor draws on your chart, runs the Screener and Strategy Lab, and types scripts into the editor. Turn it off in Settings → General."
 msgstr "Markören ritar på ditt diagram, använder Aktiefilter och Strategilabb och skriver skript i redigeraren. Stäng av i Inställningar → Allmänt."
@@ -4707,6 +4716,9 @@ msgstr "Inga priser kom den här gången."
 msgid "No prices: the ticker may have been renamed or delisted. Left out of the index."
 msgstr "Inga priser: symbolen kan ha bytt namn eller avnoterats. Utelämnad ur indexet."
 
+msgid "No problems found."
+msgstr "Inga problem hittades."
+
 msgid "No problems. Running on the chart."
 msgstr "Inga problem. Körs i diagrammet."
 
@@ -5986,9 +5998,6 @@ msgstr "Upprepa"
 msgid "Replace"
 msgstr "Ersätt"
 
-msgid "Replace ({0})"
-msgstr "Ersätt ({0})"
-
 msgid "Replace all"
 msgstr "Ersätt alla"
 
@@ -6275,11 +6284,11 @@ msgstr "Spara ett filter och kör det igen med ett klick, eller gör en bevaknin
 msgid "Save a snapshot"
 msgstr "Spara en ögonblicksbild"
 
-msgid "Save and add to the chart ({0})"
-msgstr "Spara och lägg till i diagrammet ({0})"
+msgid "Save and add to the chart"
+msgstr "Spara och lägg till i diagrammet"
 
-msgid "Save and update the chart ({0})"
-msgstr "Spara och uppdatera diagrammet ({0})"
+msgid "Save and update the chart"
+msgstr "Spara och uppdatera diagrammet"
 
 msgid "Save as"
 msgstr "Spara som"
@@ -6398,9 +6407,6 @@ msgstr "Skript"
 
 msgid "Script failed"
 msgstr "Skriptet misslyckades"
-
-msgid "Scripts"
-msgstr "Skript"
 
 msgid "Scripts work through their history in the background, so prices and the rest of the app keep moving."
 msgstr "Skript räknar igenom sin historik i bakgrunden, så priser och resten av appen fortsätter röra sig."
@@ -6660,8 +6666,8 @@ msgstr "Visa alla diagram"
 msgid "Show favorite drawings toolbar"
 msgstr "Visa favoritverktygsfältet"
 
-msgid "Show files ({0})"
-msgstr "Visa filer ({0})"
+msgid "Show files"
+msgstr "Visa filer"
 
 msgid "Show history"
 msgstr "Visa historik"
@@ -7320,6 +7326,10 @@ msgid "The Calendar shows a 24-hour clock of the forex sessions and your markets
 msgstr "Kalendern visar en 24-timmarsklocka med forexsessionerna och dina marknader, och hur länge var och en har kvar. Bocka i Visa i statusfältet för att se de öppna bredvid klockan."
 
 #, message
+msgid "The Editor's files are too big to export (1 GB at most)."
+msgstr "Redigerarens filer är för stora för att exportera (högst 1 GB)."
+
+#, message
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
 msgstr "Fed funds-räntan publiceras en gång om dagen. Välj 1D eller längre."
 
@@ -7429,10 +7439,6 @@ msgstr "Skriptet kraschade."
 
 msgid "The script failed on this symbol."
 msgstr "Skriptet misslyckades för symbolen."
-
-#, message
-msgid "The scripts folder is too big to export."
-msgstr "Skriptmappen är för stor för att exporteras."
 
 msgid "The small button under the chart's legend hides the indicator rows, so you can see the chart."
 msgstr "Den lilla knappen under förklaringen döljer indikatorraderna så att du ser diagrammet."
@@ -8451,6 +8457,9 @@ msgstr "Dina Fib-nivåer och ritmallar"
 msgid "Your address"
 msgstr "Din adress"
 
+msgid "Your agent will follow what's written in {0}. Import it only from someone you trust."
+msgstr "Din agent följer det som står i {0}. Importera det bara från någon du litar på."
+
 msgid "Your broker's symbols in search"
 msgstr "Din mäklares symboler i sökningen"
 
@@ -9010,8 +9019,8 @@ msgstr "{tip}\nKlicka för att använda de bästa i diagrammet"
 msgid "{title} {0} the price"
 msgstr "{title} {0} priset"
 
-msgid "{unsaved} scripts have unsaved changes. Save them to include them."
-msgstr "{unsaved} skript har osparade ändringar. Spara dem för att ta med dem."
+msgid "{unsaved} files have unsaved changes. Save them to include them."
+msgstr "{unsaved} filer har osparade ändringar. Spara dem för att ta med dem."
 
 #, message
 msgid "{what} placed."

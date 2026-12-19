@@ -98,6 +98,9 @@ msgstr "1 चार्ट"
 msgid "1 day"
 msgstr "1 दिन"
 
+msgid "1 file has unsaved changes. Save it to include them."
+msgstr "1 फ़ाइल में बिना सहेजे बदलाव हैं। उन्हें शामिल करने के लिए उसे सहेजें।"
+
 msgid "1 hour"
 msgstr "1 घंटा"
 
@@ -109,9 +112,6 @@ msgstr "1 महीना"
 
 msgid "1 more trade"
 msgstr "1 और ट्रेड"
-
-msgid "1 script has unsaved changes. Save it to include them."
-msgstr "1 स्क्रिप्ट में बिना सहेजे बदलाव हैं। शामिल करने के लिए सहेजें।"
 
 msgid "1 second"
 msgstr "1 सेकंड"
@@ -1015,6 +1015,9 @@ msgstr "बोगोटा"
 msgid "Bold"
 msgstr "बोल्ड"
 
+msgid "Bold in a note"
+msgstr "नोट में बोल्ड"
+
 msgid "Bollinger BandWidth"
 msgstr "बोलिंजर बैंड चौड़ाई"
 
@@ -1534,9 +1537,6 @@ msgstr "किसी सेक्शन के हेडर पर + क्ल�
 msgid "Close"
 msgstr "बंद करें"
 
-msgid "Close ({0})"
-msgstr "बंद करें ({0})"
-
 msgid "Close others"
 msgstr "बाकी बंद करें"
 
@@ -1833,6 +1833,9 @@ msgstr "स्थानांतरित नहीं हो सका: {e}"
 #, message
 msgid "Couldn't open the clipboard: {e}"
 msgstr "क्लिपबोर्ड नहीं खुल सका: {e}"
+
+msgid "Couldn't open this image"
+msgstr "यह चित्र नहीं खुल सका"
 
 #, message
 msgid "Couldn't paste it: {e}"
@@ -2464,6 +2467,9 @@ msgstr "{0} संपादित किया"
 msgid "Editor"
 msgstr "एडिटर"
 
+msgid "Editor files"
+msgstr "एडिटर की फ़ाइलें"
+
 msgid "Efficiency"
 msgstr "दक्षता"
 
@@ -2634,8 +2640,8 @@ msgid "Every time"
 msgstr "हर बार"
 
 #, message
-msgid "Everything else came in, but this computer can't save these scripts: {0}. Rename them on the other device and export again."
-msgstr "बाकी सब आ गया, पर यह कंप्यूटर ये स्क्रिप्ट नहीं सहेज सकता: {0}। दूसरे डिवाइस पर नाम बदलकर फिर निर्यात करें।"
+msgid "Everything else came in, but this computer can't save these files: {0}. Rename them on the other device and export again."
+msgstr "बाकी सब आ गया, लेकिन यह कंप्यूटर इन फ़ाइलों को सहेज नहीं सकता: {0}। दूसरे डिवाइस पर इनका नाम बदलें और फिर से एक्सपोर्ट करें।"
 
 msgid "Exact prices and dates for drawings"
 msgstr "ड्रॉइंग के लिए सटीक भाव और तारीख"
@@ -2974,9 +2980,6 @@ msgstr "Gmail, Outlook और अधिकतर सेवाओं में �
 msgid "Go to line"
 msgstr "लाइन पर जाएँ"
 
-msgid "Go to line ({0})"
-msgstr "लाइन पर जाएँ ({0})"
-
 msgid "Good Friday"
 msgstr "गुड फ़्राइडे"
 
@@ -3100,8 +3103,8 @@ msgstr "इंडिकेटर लेजेंड छिपाएँ"
 msgid "Hide the drawing toolbar"
 msgstr "ड्रॉइंग टूलबार छिपाएँ"
 
-msgid "Hide the sidebar ({0})"
-msgstr "साइडबार छिपाएँ ({0})"
+msgid "Hide the sidebar"
+msgstr "साइडबार छिपाएँ"
 
 msgid "Hide toolbar"
 msgstr "टूलबार छिपाएँ"
@@ -3256,6 +3259,9 @@ msgstr "हर भाषा में आइकन अपने पास के
 msgid "Id-Ul-Fitr"
 msgstr "ईद-उल-फ़ित्र"
 
+msgid "Image"
+msgstr "चित्र"
+
 msgid "Images"
 msgstr "चित्र"
 
@@ -3409,6 +3415,9 @@ msgstr "यह चार्ट पर है। हटाने से यह �
 
 msgid "Italic"
 msgstr "इटैलिक"
+
+msgid "Italic in a note"
+msgstr "नोट में इटैलिक"
 
 msgid "Its cursor draws on your chart, runs the Screener and Strategy Lab, and types scripts into the editor. Turn it off in Settings → General."
 msgstr "उसका कर्सर आपके चार्ट पर ड्रॉ करता है, स्क्रीनर और स्ट्रैटेजी लैब चलाता है और एडिटर में स्क्रिप्ट टाइप करता है। इसे सेटिंग्स → सामान्य में बंद करें।"
@@ -4707,6 +4716,9 @@ msgstr "इस बार भाव नहीं आए।"
 msgid "No prices: the ticker may have been renamed or delisted. Left out of the index."
 msgstr "भाव नहीं: टिकर का नाम बदला या डीलिस्ट हुआ हो सकता है। सूचकांक से बाहर रखा गया।"
 
+msgid "No problems found."
+msgstr "कोई समस्या नहीं मिली।"
+
 msgid "No problems. Running on the chart."
 msgstr "कोई समस्या नहीं। चार्ट पर चल रही है।"
 
@@ -5986,9 +5998,6 @@ msgstr "दोहराएँ"
 msgid "Replace"
 msgstr "बदलें"
 
-msgid "Replace ({0})"
-msgstr "बदलें ({0})"
-
 msgid "Replace all"
 msgstr "सभी बदलें"
 
@@ -6275,11 +6284,11 @@ msgstr "स्क्रीन सहेजें और एक क्लिक �
 msgid "Save a snapshot"
 msgstr "स्नैपशॉट सहेजें"
 
-msgid "Save and add to the chart ({0})"
-msgstr "सहेजें और चार्ट पर जोड़ें ({0})"
+msgid "Save and add to the chart"
+msgstr "सहेजें और चार्ट पर जोड़ें"
 
-msgid "Save and update the chart ({0})"
-msgstr "सहेजें और चार्ट अपडेट करें ({0})"
+msgid "Save and update the chart"
+msgstr "सहेजें और चार्ट अपडेट करें"
 
 msgid "Save as"
 msgstr "इस रूप में सहेजें"
@@ -6398,9 +6407,6 @@ msgstr "स्क्रिप्ट"
 
 msgid "Script failed"
 msgstr "स्क्रिप्ट विफल"
-
-msgid "Scripts"
-msgstr "स्क्रिप्ट"
 
 msgid "Scripts work through their history in the background, so prices and the rest of the app keep moving."
 msgstr "स्क्रिप्ट्स अपना इतिहास बैकग्राउंड में चलाती हैं, इसलिए कीमतें और बाकी ऐप चलते रहते हैं।"
@@ -6660,8 +6666,8 @@ msgstr "सभी चार्ट दिखाएँ"
 msgid "Show favorite drawings toolbar"
 msgstr "पसंदीदा ड्रॉइंग टूलबार दिखाएँ"
 
-msgid "Show files ({0})"
-msgstr "फ़ाइलें दिखाएँ ({0})"
+msgid "Show files"
+msgstr "फ़ाइलें दिखाएँ"
 
 msgid "Show history"
 msgstr "इतिहास दिखाएँ"
@@ -7320,6 +7326,10 @@ msgid "The Calendar shows a 24-hour clock of the forex sessions and your markets
 msgstr "कैलेंडर में फ़ॉरेक्स सेशन और आपके बाज़ारों की 24 घंटे की घड़ी है, साथ में हर एक का बचा समय। खुले सेशन घड़ी के पास देखने के लिए स्टेटस बार में दिखाएँ चुनें।"
 
 #, message
+msgid "The Editor's files are too big to export (1 GB at most)."
+msgstr "एडिटर की फ़ाइलें एक्सपोर्ट करने के लिए बहुत बड़ी हैं (अधिकतम 1 GB)।"
+
+#, message
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
 msgstr "फ़ेड फ़ंड्स दर दिन में एक बार प्रकाशित होती है। 1D या उससे लंबा चुनें।"
 
@@ -7429,10 +7439,6 @@ msgstr "स्क्रिप्ट क्रैश हुई।"
 
 msgid "The script failed on this symbol."
 msgstr "इस सिंबल पर स्क्रिप्ट विफल हुई।"
-
-#, message
-msgid "The scripts folder is too big to export."
-msgstr "स्क्रिप्ट फ़ोल्डर निर्यात के लिए बहुत बड़ा है।"
 
 msgid "The small button under the chart's legend hides the indicator rows, so you can see the chart."
 msgstr "लेजेंड के नीचे का छोटा बटन इंडिकेटर की पंक्तियाँ छिपा देता है, ताकि चार्ट दिखे।"
@@ -8451,6 +8457,9 @@ msgstr "आपके Fib स्तर और ड्रॉइंग टेम्�
 msgid "Your address"
 msgstr "आपका पता"
 
+msgid "Your agent will follow what's written in {0}. Import it only from someone you trust."
+msgstr "आपका एजेंट {0} में लिखी बातों का पालन करेगा। इसे केवल भरोसेमंद व्यक्ति से इंपोर्ट करें।"
+
 msgid "Your broker's symbols in search"
 msgstr "सर्च में आपके ब्रोकर के सिंबल"
 
@@ -9010,8 +9019,8 @@ msgstr "{tip}\nइनमें से सर्वोत्तम चार्�
 msgid "{title} {0} the price"
 msgstr "{title} {0} भाव"
 
-msgid "{unsaved} scripts have unsaved changes. Save them to include them."
-msgstr "{unsaved} स्क्रिप्ट में बिना सहेजे बदलाव हैं। शामिल करने के लिए सहेजें।"
+msgid "{unsaved} files have unsaved changes. Save them to include them."
+msgstr "{unsaved} फ़ाइलों में बिना सहेजे बदलाव हैं। उन्हें शामिल करने के लिए सहेजें।"
 
 #, message
 msgid "{what} placed."

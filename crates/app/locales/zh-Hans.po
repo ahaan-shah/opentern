@@ -98,6 +98,9 @@ msgstr "1 张图表"
 msgid "1 day"
 msgstr "1 天"
 
+msgid "1 file has unsaved changes. Save it to include them."
+msgstr "1 个文件有未保存的更改。保存后才会包含这些更改。"
+
 msgid "1 hour"
 msgstr "1 小时"
 
@@ -109,9 +112,6 @@ msgstr "1 个月"
 
 msgid "1 more trade"
 msgstr "另有 1 笔交易"
-
-msgid "1 script has unsaved changes. Save it to include them."
-msgstr "1 个脚本有未保存的更改。保存后才会包含在内。"
 
 msgid "1 second"
 msgstr "1 秒"
@@ -1015,6 +1015,9 @@ msgstr "波哥大"
 msgid "Bold"
 msgstr "粗体"
 
+msgid "Bold in a note"
+msgstr "笔记中加粗"
+
 msgid "Bollinger BandWidth"
 msgstr "布林带宽度"
 
@@ -1534,9 +1537,6 @@ msgstr "点击分组标题上的 +，即可把品种直接添加到该分组。"
 msgid "Close"
 msgstr "关闭"
 
-msgid "Close ({0})"
-msgstr "关闭 ({0})"
-
 msgid "Close others"
 msgstr "关闭其他"
 
@@ -1833,6 +1833,9 @@ msgstr "无法移动：{e}"
 #, message
 msgid "Couldn't open the clipboard: {e}"
 msgstr "无法打开剪贴板：{e}"
+
+msgid "Couldn't open this image"
+msgstr "无法打开此图片"
 
 #, message
 msgid "Couldn't paste it: {e}"
@@ -2464,6 +2467,9 @@ msgstr "已编辑 {0}"
 msgid "Editor"
 msgstr "编辑器"
 
+msgid "Editor files"
+msgstr "编辑器文件"
+
 msgid "Efficiency"
 msgstr "效率"
 
@@ -2634,8 +2640,8 @@ msgid "Every time"
 msgstr "每次"
 
 #, message
-msgid "Everything else came in, but this computer can't save these scripts: {0}. Rename them on the other device and export again."
-msgstr "其余内容已导入，但这台电脑无法保存这些脚本：{0}。请在另一台设备上重命名后重新导出。"
+msgid "Everything else came in, but this computer can't save these files: {0}. Rename them on the other device and export again."
+msgstr "其余内容均已导入，但此电脑无法保存这些文件：{0}。请在另一台设备上重命名后重新导出。"
 
 msgid "Exact prices and dates for drawings"
 msgstr "绘图的精确价格和日期"
@@ -2974,9 +2980,6 @@ msgstr "Gmail、Outlook 等多数邮箱需要应用专用密码：请在账户�
 msgid "Go to line"
 msgstr "转到行"
 
-msgid "Go to line ({0})"
-msgstr "转到行 ({0})"
-
 msgid "Good Friday"
 msgstr "耶稣受难日"
 
@@ -3100,8 +3103,8 @@ msgstr "隐藏指标图例"
 msgid "Hide the drawing toolbar"
 msgstr "隐藏绘图工具栏"
 
-msgid "Hide the sidebar ({0})"
-msgstr "隐藏侧栏 ({0})"
+msgid "Hide the sidebar"
+msgstr "隐藏侧栏"
 
 msgid "Hide toolbar"
 msgstr "隐藏工具栏"
@@ -3256,6 +3259,9 @@ msgstr "在所有语言中，图标都与旁边的文字对齐。"
 msgid "Id-Ul-Fitr"
 msgstr "开斋节"
 
+msgid "Image"
+msgstr "图片"
+
 msgid "Images"
 msgstr "图片"
 
@@ -3409,6 +3415,9 @@ msgstr "它在图表上。删除后也会从图表上移除。"
 
 msgid "Italic"
 msgstr "斜体"
+
+msgid "Italic in a note"
+msgstr "笔记中斜体"
 
 msgid "Its cursor draws on your chart, runs the Screener and Strategy Lab, and types scripts into the editor. Turn it off in Settings → General."
 msgstr "代理的光标会在图表上绘图、操作筛选器和策略实验室，并在编辑器中输入脚本。可在设置 → 常规中关闭。"
@@ -4707,6 +4716,9 @@ msgstr "这次未收到价格。"
 msgid "No prices: the ticker may have been renamed or delisted. Left out of the index."
 msgstr "没有价格：代码可能已更名或退市。已移出指数。"
 
+msgid "No problems found."
+msgstr "未发现问题。"
+
 msgid "No problems. Running on the chart."
 msgstr "没有问题，正在图表上运行。"
 
@@ -5986,9 +5998,6 @@ msgstr "重复"
 msgid "Replace"
 msgstr "替换"
 
-msgid "Replace ({0})"
-msgstr "替换 ({0})"
-
 msgid "Replace all"
 msgstr "全部替换"
 
@@ -6275,11 +6284,11 @@ msgstr "保存筛选条件，一键再次运行，或将结果变成自选列表
 msgid "Save a snapshot"
 msgstr "保存快照"
 
-msgid "Save and add to the chart ({0})"
-msgstr "保存并添加到图表 ({0})"
+msgid "Save and add to the chart"
+msgstr "保存并添加到图表"
 
-msgid "Save and update the chart ({0})"
-msgstr "保存并更新图表 ({0})"
+msgid "Save and update the chart"
+msgstr "保存并更新图表"
 
 msgid "Save as"
 msgstr "另存为"
@@ -6398,9 +6407,6 @@ msgstr "脚本"
 
 msgid "Script failed"
 msgstr "脚本失败"
-
-msgid "Scripts"
-msgstr "脚本"
 
 msgid "Scripts work through their history in the background, so prices and the rest of the app keep moving."
 msgstr "脚本在后台计算历史，价格和应用的其他部分照常运行。"
@@ -6660,8 +6666,8 @@ msgstr "显示所有图表"
 msgid "Show favorite drawings toolbar"
 msgstr "显示常用绘图工具栏"
 
-msgid "Show files ({0})"
-msgstr "显示文件 ({0})"
+msgid "Show files"
+msgstr "显示文件"
 
 msgid "Show history"
 msgstr "显示历史"
@@ -7320,6 +7326,10 @@ msgid "The Calendar shows a 24-hour clock of the forex sessions and your markets
 msgstr "日历显示外汇时段和你关注的市场的 24 小时时钟，以及各自的剩余时间。勾选在状态栏中显示，即可在时钟旁看到正在交易的时段。"
 
 #, message
+msgid "The Editor's files are too big to export (1 GB at most)."
+msgstr "编辑器的文件太大，无法导出（最多 1 GB）。"
+
+#, message
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
 msgstr "联邦基金利率每天公布一次。请选择 1D 或更长周期。"
 
@@ -7429,10 +7439,6 @@ msgstr "脚本崩溃了。"
 
 msgid "The script failed on this symbol."
 msgstr "脚本在此品种上失败。"
-
-#, message
-msgid "The scripts folder is too big to export."
-msgstr "脚本文件夹太大，无法导出。"
 
 msgid "The small button under the chart's legend hides the indicator rows, so you can see the chart."
 msgstr "图例下方的小按钮可隐藏指标行，让你看清图表。"
@@ -8451,6 +8457,9 @@ msgstr "自定义 Fib 价位和绘图模板"
 msgid "Your address"
 msgstr "你的地址"
 
+msgid "Your agent will follow what's written in {0}. Import it only from someone you trust."
+msgstr "你的代理会遵循 {0} 中的内容。请仅从你信任的人那里导入。"
+
 msgid "Your broker's symbols in search"
 msgstr "搜索中有你券商的品种"
 
@@ -9010,8 +9019,8 @@ msgstr "{tip}\n点击将其中最佳应用到图表"
 msgid "{title} {0} the price"
 msgstr "{title} {0} 价格"
 
-msgid "{unsaved} scripts have unsaved changes. Save them to include them."
-msgstr "{unsaved} 个脚本有未保存的更改。保存后才会包含在内。"
+msgid "{unsaved} files have unsaved changes. Save them to include them."
+msgstr "{unsaved} 个文件有未保存的更改。保存后才会包含这些更改。"
 
 #, message
 msgid "{what} placed."

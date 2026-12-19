@@ -6,8 +6,12 @@
 //!
 //! Keys that belong to typing or to a place stay as they are and aren't
 //! actions here: typing to search, a number for the interval, "/", the
-//! arrows, Delete, Esc, Shift-drag to measure, the editor's and the agent
-//! panel's keys.
+//! arrows, Delete, Esc, Shift-drag to measure and the agent panel's keys.
+//!
+//! The Editor's (`Ed`) are changed here too, but they're a world of their
+//! own: they work in the Editor only, so they share keys with the app's
+//! without a clash (Ctrl W closes a file there, a workspace elsewhere), and
+//! `Keymap::action` never gives them. The Editor takes them (`Keymap::pressed`).
 
 use crate::chart::draw::Tool;
 use crate::i18n::nt;
@@ -59,6 +63,100 @@ pub enum Action {
     /// A key held while drawing (`Keymap::hold`); listed on the sheet,
     /// never a chord.
     Hold(Hold),
+    /// One of the Editor's.
+    Editor(Ed),
+}
+
+/// What the Editor's shortcuts do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Ed {
+    Run,
+    Save,
+    Close,
+    Files,
+    Find,
+    Replace,
+    Next,
+    Previous,
+    Line,
+    Comment,
+    AddComment,
+    Uncomment,
+    Suggest,
+    Bold,
+    Italic,
+}
+
+impl Ed {
+    pub const ALL: [Ed; 15] = [
+        Ed::Run,
+        Ed::Save,
+        Ed::Close,
+        Ed::Files,
+        Ed::Find,
+        Ed::Replace,
+        Ed::Next,
+        Ed::Previous,
+        Ed::Line,
+        Ed::Comment,
+        Ed::AddComment,
+        Ed::Uncomment,
+        Ed::Suggest,
+        Ed::Bold,
+        Ed::Italic,
+    ];
+
+    fn name(self) -> &'static str {
+        match self {
+            Ed::Run => nt!("Run the script"),
+            Ed::Save => nt!("Save"),
+            Ed::Close => nt!("Close the file"),
+            Ed::Files => nt!("Show or hide the files"),
+            Ed::Find => nt!("Find"),
+            Ed::Replace => nt!("Replace"),
+            Ed::Next => nt!("Next match"),
+            Ed::Previous => nt!("Previous match"),
+            Ed::Line => nt!("Go to line"),
+            Ed::Comment => nt!("Comment or uncomment"),
+            Ed::AddComment => nt!("Comment lines"),
+            Ed::Uncomment => nt!("Uncomment lines"),
+            Ed::Suggest => nt!("Suggestions"),
+            Ed::Bold => nt!("Bold in a note"),
+            Ed::Italic => nt!("Italic in a note"),
+        }
+    }
+
+    fn default_chord(self) -> &'static str {
+        let mac = cfg!(target_os = "macos");
+        match self {
+            Ed::Run => "Ctrl Enter",
+            Ed::Save => "Ctrl S",
+            Ed::Close => "Ctrl W",
+            Ed::Files | Ed::Bold => "Ctrl B",
+            Ed::Find => "Ctrl F",
+            // Cmd H hides the window on macOS, Cmd G is Find next and Cmd
+            // Space is Spotlight.
+            Ed::Replace if mac => "Ctrl Alt F",
+            Ed::Replace => "Ctrl H",
+            Ed::Next => "F3",
+            Ed::Previous => "Shift F3",
+            Ed::Line => "Control G",
+            Ed::Comment => "Ctrl Slash",
+            Ed::AddComment => "Ctrl K Ctrl C",
+            Ed::Uncomment => "Ctrl K Ctrl U",
+            Ed::Suggest => "Control Space",
+            Ed::Italic => "Ctrl I",
+        }
+    }
+
+    /// Whether the two can't share keys: in a note Ctrl B is bold and
+    /// elsewhere it's the files, and code has its own keys and notes theirs.
+    fn meets(self, other: Ed) -> bool {
+        let note = |e| matches!(e, Ed::Bold | Ed::Italic);
+        let code = |e| matches!(e, Ed::Comment | Ed::AddComment | Ed::Uncomment | Ed::Suggest);
+        let apart = |a, b| note(a) && (code(b) || b == Ed::Files);
+        self != other && !apart(self, other) && !apart(other, self)
+    }
 }
 
 /// A key held while drawing or moving a drawing, as on TradingView.
@@ -175,7 +273,7 @@ impl Action {
     ];
 
     /// Every action: the general ones, the price scale's and the drawing
-    /// tools (all but the cursor, which is Esc).
+    /// tools (all but the cursor, which is Esc). Not the Editor's.
     pub fn all() -> impl Iterator<Item = Action> {
         Action::GENERAL
             .into_iter()
@@ -229,6 +327,7 @@ impl Action {
             Action::Tool(t) => t.name(),
             Action::Hold(Hold::Magnet) => nt!("Hold for magnet"),
             Action::Hold(Hold::Straight) => nt!("Hold for straight lines"),
+            Action::Editor(e) => e.name(),
         }
     }
 
@@ -237,6 +336,7 @@ impl Action {
         match self {
             Action::Tool(t) => format!("tool:{}", t.key()),
             Action::Hold(h) => h.id().to_string(),
+            Action::Editor(e) => format!("editor:{e:?}"),
             other => format!("{other:?}"),
         }
     }
@@ -245,7 +345,7 @@ impl Action {
         if let Some(k) = id.strip_prefix("tool:") {
             return Tool::from_key(k).map(Action::Tool);
         }
-        Action::all().find(|a| a.id() == id)
+        Action::all().chain(Ed::ALL.map(Action::Editor)).find(|a| a.id() == id)
     }
 
     fn default_chord(self) -> Option<Chord> {
@@ -277,25 +377,32 @@ impl Action {
             Action::ChartDown => "Alt ArrowDown",
             Action::MaximizeChart => "Alt Enter",
             Action::Tool(t) => t.shortcut(),
+            Action::Editor(e) => e.default_chord(),
             Action::Magnet | Action::Hold(_) => return None,
         };
         Chord::parse(s)
     }
 }
 
-/// A key with modifiers. `command` is Ctrl, or Cmd on macOS.
+/// A key with modifiers. `command` is Ctrl, or Cmd on macOS; `ctrl` is
+/// macOS's own Control key (false elsewhere).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Chord {
     pub key: Key,
     pub command: bool,
     pub alt: bool,
     pub shift: bool,
+    pub ctrl: bool,
+    /// A second key, with Ctrl (Cmd) too: Ctrl K, then Ctrl C.
+    pub then: Option<Key>,
 }
 
 impl Chord {
     pub fn new(key: Key, m: Modifiers) -> Chord {
         Chord {
             key,
+            then: None,
+            ctrl: cfg!(target_os = "macos") && m.ctrl,
             command: m.command,
             alt: m.alt,
             shift: m.shift,
@@ -303,20 +410,25 @@ impl Chord {
     }
 
     /// From "Ctrl Alt Shift K" (the stored and default form; "Cmd" is
-    /// Ctrl too).
+    /// Ctrl too, and "Control" is macOS's, Ctrl elsewhere), or two in a row,
+    /// "Ctrl K Ctrl C".
     pub fn parse(s: &str) -> Option<Chord> {
         let mut c = Chord {
             key: Key::A,
             command: false,
             alt: false,
             shift: false,
+            ctrl: false,
+            then: None,
         };
         let mut key = None;
         for word in s.split_whitespace() {
             match word {
-                "Ctrl" | "Cmd" => c.command = true,
+                "Control" if cfg!(target_os = "macos") => c.ctrl = true,
+                "Ctrl" | "Cmd" | "Control" => c.command = true,
                 "Alt" => c.alt = true,
                 "Shift" => c.shift = true,
+                k if key.is_some() => c.then = Some(Key::from_name(k)?),
                 k => key = Some(Key::from_name(k)?),
             }
         }
@@ -326,18 +438,21 @@ impl Chord {
 
     /// The stored form: "Ctrl Alt Shift K".
     fn text(self) -> String {
-        self.words("Ctrl", self.key.name())
+        self.words("Ctrl", Key::name)
     }
 
     /// As shown: "Ctrl Alt K" ("Cmd" on macOS), keys by their symbol
     /// where they have one.
     pub fn label(self) -> String {
         let cmd = if cfg!(target_os = "macos") { "Cmd" } else { "Ctrl" };
-        self.words(cmd, self.key.symbol_or_name())
+        self.words(cmd, Key::symbol_or_name)
     }
 
-    fn words(self, cmd: &str, key: &str) -> String {
+    fn words(self, cmd: &str, key: impl Fn(Key) -> &'static str) -> String {
         let mut out = Vec::new();
+        if self.ctrl {
+            out.push("Control");
+        }
         if self.command {
             out.push(cmd);
         }
@@ -347,8 +462,47 @@ impl Chord {
         if self.shift {
             out.push("Shift");
         }
-        out.push(key);
+        out.push(key(self.key));
+        if let Some(k) = self.then {
+            out.extend([cmd, key(k)]);
+        }
         out.join(" ")
+    }
+
+    /// Whether pressing `key` is this (its first part). A sign can need
+    /// Shift on some keyboards (Ctrl / on a German one), so that counts too.
+    fn is(self, key: Key, m: Modifiers) -> bool {
+        let sign = key.symbol_or_name().bytes().all(|b| b.is_ascii_punctuation());
+        let mut now = Chord::new(key, m);
+        now.shift &= self.shift || !sign;
+        now == Chord { then: None, ..self }
+    }
+
+    /// Takes every press of this from the frame's keys, with what it typed
+    /// (Alt and a letter types that letter). Whether there was one.
+    fn take(self, i: &mut egui::InputState) -> bool {
+        let mut found = false;
+        let mut typed = false;
+        i.events.retain(|e| match e {
+            egui::Event::Key {
+                key,
+                pressed: true,
+                modifiers,
+                ..
+            } if self.is(*key, *modifiers) => {
+                (found, typed) = (true, !modifiers.command);
+                false
+            }
+            egui::Event::Text(_) if typed => {
+                typed = false;
+                false
+            }
+            _ => {
+                typed = false;
+                true
+            }
+        });
+        found
     }
 
     /// Whether it can be given to an action: it needs Ctrl (Cmd) or Alt,
@@ -359,7 +513,7 @@ impl Chord {
         use Key::*;
         let fixed = matches!(self.key, Escape | Delete | Backspace);
         let function = matches!(self.key, F1 | F2 | F3 | F4 | F5 | F6 | F7 | F8 | F9 | F10 | F11 | F12);
-        !fixed && (self.command || self.alt || function)
+        !fixed && (self.command || self.ctrl || self.alt || function)
     }
 }
 
@@ -480,10 +634,44 @@ impl Keymap {
                 None => Vec::new(),
             };
         }
+        if let Action::Editor(e) = a {
+            // One that starts another (Ctrl K) is in its way as well.
+            let first = |c: Chord| Chord { then: None, ..c };
+            let same = |a: Chord, b: Chord| a == b || (first(a) == first(b) && (a.then.is_none() || b.then.is_none()));
+            let Some(c) = self.chord(a) else { return Vec::new() };
+            return Ed::ALL
+                .into_iter()
+                .filter(|o| o.meets(e))
+                .map(Action::Editor)
+                .filter(|o| self.chord(*o).is_some_and(|o| same(o, c)))
+                .collect();
+        }
         match self.chord(a) {
             Some(c) => Action::all().filter(|b| *b != a && self.chord(*b) == Some(c)).collect(),
             None => Vec::new(),
         }
+    }
+
+    /// The keys the Editor acts on for `e`: none when the user gave its
+    /// default ones to something else there.
+    pub fn editor(&self, e: Ed) -> Option<Chord> {
+        let a = Action::Editor(e);
+        let lost = self.is_default(a) && self.clashes(a).iter().any(|o| !self.is_default(*o));
+        self.chord(a).filter(|_| !lost)
+    }
+
+    /// Whether `e`'s keys were pressed this frame; they're taken, so nothing
+    /// else sees them. Two in a row are the Editor's to follow
+    /// (`chord_keys`).
+    pub fn pressed(&self, ui: &egui::Ui, e: Ed) -> bool {
+        let c = self.editor(e).filter(|c| c.then.is_none());
+        c.is_some_and(|c| ui.input_mut(|i| c.take(i)))
+    }
+
+    /// Whether the first of two keys in a row was pressed; taken.
+    pub fn pressed_first(&self, ui: &egui::Ui, e: Ed) -> bool {
+        let c = self.editor(e).filter(|c| c.then.is_some());
+        c.is_some_and(|c| ui.input_mut(|i| c.take(i)))
     }
 
     pub fn is_default(&self, a: Action) -> bool {
@@ -547,7 +735,15 @@ mod tests {
 
     #[test]
     fn chords_read_and_write() {
-        for s in ["Alt T", "Ctrl Alt H", "Ctrl Shift Z", "Shift F", "Alt Shift F", "F5"] {
+        for s in [
+            "Ctrl K Ctrl C",
+            "Alt T",
+            "Ctrl Alt H",
+            "Ctrl Shift Z",
+            "Shift F",
+            "Alt Shift F",
+            "F5",
+        ] {
             assert_eq!(Chord::parse(s).unwrap().text(), s);
         }
         assert_eq!(Chord::parse("Cmd Z"), Chord::parse("Ctrl Z"));
@@ -574,6 +770,34 @@ mod tests {
         assert!(km.clashes(Action::Snapshot).is_empty());
         assert_eq!(km.action(alt_t), Some(Action::Tool(Tool::TrendLine)));
         assert!(km.changed.is_empty(), "all back to the defaults");
+    }
+
+    #[test]
+    fn the_editors_keys_are_their_own() {
+        let mut km = Keymap::default();
+        for e in Ed::ALL {
+            let a = Action::Editor(e);
+            assert!(km.chord(a).is_some_and(Chord::usable), "{e:?}");
+            assert!(km.clashes(a).is_empty(), "{e:?}");
+            assert_eq!(Action::from_id(&a.id()), Some(a));
+        }
+        // Ctrl W closes a workspace outside it, whatever the Editor does.
+        let w = Chord::parse("Ctrl W").unwrap();
+        assert_eq!(km.action(w), Some(Action::CloseWorkspace));
+        assert!(km.clashes(Action::CloseWorkspace).is_empty());
+        // Given Save's keys, Close has them; Save has none until it's changed.
+        km.set(Action::Editor(Ed::Close), Chord::parse("Ctrl S"));
+        assert_eq!(km.clashes(Action::Editor(Ed::Save)), [Action::Editor(Ed::Close)]);
+        assert_eq!(km.editor(Ed::Save), None);
+        assert_eq!(km.editor(Ed::Close), Chord::parse("Ctrl S"));
+        // Ctrl K alone is in the way of Ctrl K Ctrl C.
+        km.set(Action::Editor(Ed::Find), Chord::parse("Ctrl K"));
+        assert_eq!(km.clashes(Action::Editor(Ed::Find)).len(), 2);
+        assert_eq!(km.editor(Ed::AddComment), None);
+        // A sign that needs Shift on this keyboard.
+        let shift = Modifiers::COMMAND | Modifiers::SHIFT;
+        assert!(Chord::parse("Ctrl Slash").unwrap().is(Key::Slash, shift));
+        assert!(!Chord::parse("Ctrl F").unwrap().is(Key::F, shift));
     }
 
     #[test]
@@ -715,6 +939,51 @@ mod in_the_app {
         d.frame(vec![]);
         press(&mut d, Key::T, alt());
         assert_eq!(d.app.layout.tool, Tool::TrendLine);
+    }
+
+    /// The Editor's are changed on the same sheet, and work there at once.
+    #[test]
+    fn the_editors_shortcuts_change_too() {
+        let mut d = Driver::new("keys-editor");
+        let root = d.app.scripts_dir();
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("a.pine"), "plot(close)").unwrap();
+        d.app.open_settings(Cat::Shortcuts);
+        d.app.settings.as_mut().unwrap().to_editor_keys = true;
+        for _ in 0..30 {
+            d.frame(vec![]);
+        }
+        record(&mut d, "Save", Key::D, alt());
+        record(&mut d, "Comment lines", Key::M, Modifiers::COMMAND);
+        d.app.settings = None;
+        d.app.open_in_editor("a.pine");
+        d.app.layout.tab = Some(crate::shell::Tab::Editor);
+        for _ in 0..30 {
+            d.frame(vec![]);
+        }
+        let id = egui::Id::new(("code", "a.pine"));
+        let ctx = d.ctx.clone();
+        ctx.memory_mut(|m| m.request_focus(id));
+        d.frame(vec![]);
+        press(&mut d, Key::M, Modifiers::COMMAND);
+        let text = |d: &Driver| d.app.editor.docs[0].text.clone();
+        assert!(text(&d).starts_with("//"), "{}", text(&d));
+        let saved = || std::fs::read_to_string(root.join("a.pine")).unwrap();
+        press(&mut d, Key::S, Modifiers::COMMAND);
+        assert_eq!(saved(), "plot(close)", "Ctrl S is nobody's now");
+        // Alt D also types a d, which is the shortcut's.
+        d.frame(vec![
+            Event::Key {
+                key: Key::D,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: alt(),
+            },
+            Event::Text("d".into()),
+        ]);
+        assert_eq!(saved(), text(&d));
+        assert!(!saved().contains('d'));
     }
 
     #[test]

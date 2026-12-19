@@ -98,6 +98,9 @@ msgstr "1 graphique"
 msgid "1 day"
 msgstr "1 jour"
 
+msgid "1 file has unsaved changes. Save it to include them."
+msgstr "1 fichier a des modifications non enregistrées. Enregistrez-le pour les inclure."
+
 msgid "1 hour"
 msgstr "1 heure"
 
@@ -109,9 +112,6 @@ msgstr "1 mois"
 
 msgid "1 more trade"
 msgstr "1 transaction de plus"
-
-msgid "1 script has unsaved changes. Save it to include them."
-msgstr "1 script a des modifications non enregistrées. Enregistrez-le pour les inclure."
 
 msgid "1 second"
 msgstr "1 seconde"
@@ -1015,6 +1015,9 @@ msgstr "Bogota"
 msgid "Bold"
 msgstr "Gras"
 
+msgid "Bold in a note"
+msgstr "Gras dans une note"
+
 msgid "Bollinger BandWidth"
 msgstr "Largeur des bandes de Bollinger"
 
@@ -1534,9 +1537,6 @@ msgstr "Cliquez sur le + dans l'en-tête d'une section pour y ajouter directemen
 msgid "Close"
 msgstr "Fermer"
 
-msgid "Close ({0})"
-msgstr "Fermer ({0})"
-
 msgid "Close others"
 msgstr "Fermer les autres"
 
@@ -1833,6 +1833,9 @@ msgstr "Déplacement impossible : {e}"
 #, message
 msgid "Couldn't open the clipboard: {e}"
 msgstr "Impossible d'ouvrir le presse-papiers : {e}"
+
+msgid "Couldn't open this image"
+msgstr "Impossible d'ouvrir cette image"
 
 #, message
 msgid "Couldn't paste it: {e}"
@@ -2464,6 +2467,9 @@ msgstr "{0} modifié"
 msgid "Editor"
 msgstr "Éditeur"
 
+msgid "Editor files"
+msgstr "Fichiers de l'Éditeur"
+
 msgid "Efficiency"
 msgstr "Efficacité"
 
@@ -2634,8 +2640,8 @@ msgid "Every time"
 msgstr "À chaque fois"
 
 #, message
-msgid "Everything else came in, but this computer can't save these scripts: {0}. Rename them on the other device and export again."
-msgstr "Tout le reste a été importé, mais cet ordinateur ne peut pas enregistrer ces scripts : {0}. Renommez-les sur l'autre appareil et exportez à nouveau."
+msgid "Everything else came in, but this computer can't save these files: {0}. Rename them on the other device and export again."
+msgstr "Tout le reste a été importé, mais cet ordinateur ne peut pas enregistrer ces fichiers : {0}. Renommez-les sur l'autre appareil et exportez à nouveau."
 
 msgid "Exact prices and dates for drawings"
 msgstr "Prix et dates exacts pour les dessins"
@@ -2974,9 +2980,6 @@ msgstr "Gmail, Outlook et la plupart des fournisseurs exigent un mot de passe d'
 msgid "Go to line"
 msgstr "Aller à la ligne"
 
-msgid "Go to line ({0})"
-msgstr "Aller à la ligne ({0})"
-
 msgid "Good Friday"
 msgstr "Vendredi saint"
 
@@ -3100,8 +3103,8 @@ msgstr "Masquer la légende des indicateurs"
 msgid "Hide the drawing toolbar"
 msgstr "Masquer la barre de dessin"
 
-msgid "Hide the sidebar ({0})"
-msgstr "Masquer la barre latérale ({0})"
+msgid "Hide the sidebar"
+msgstr "Masquer la barre latérale"
 
 msgid "Hide toolbar"
 msgstr "Masquer la barre d'outils"
@@ -3256,6 +3259,9 @@ msgstr "Les icônes sont à la hauteur des mots à côté, dans toutes les langu
 msgid "Id-Ul-Fitr"
 msgstr "Aïd el-Fitr"
 
+msgid "Image"
+msgstr "Image"
+
 msgid "Images"
 msgstr "Images"
 
@@ -3409,6 +3415,9 @@ msgstr "Il est sur le graphique. Le supprimer le retire aussi du graphique."
 
 msgid "Italic"
 msgstr "Italique"
+
+msgid "Italic in a note"
+msgstr "Italique dans une note"
 
 msgid "Its cursor draws on your chart, runs the Screener and Strategy Lab, and types scripts into the editor. Turn it off in Settings → General."
 msgstr "Son curseur dessine sur votre graphique, utilise le Filtre de valeurs et le Labo de stratégies et écrit les scripts dans l'éditeur. À désactiver dans Paramètres → Général."
@@ -4707,6 +4716,9 @@ msgstr "Aucun prix reçu cette fois."
 msgid "No prices: the ticker may have been renamed or delisted. Left out of the index."
 msgstr "Aucun prix : le symbole a peut-être été renommé ou radié. Exclu de l'indice."
 
+msgid "No problems found."
+msgstr "Aucun problème trouvé."
+
 msgid "No problems. Running on the chart."
 msgstr "Aucun problème. Actif sur le graphique."
 
@@ -5986,9 +5998,6 @@ msgstr "Répéter"
 msgid "Replace"
 msgstr "Remplacer"
 
-msgid "Replace ({0})"
-msgstr "Remplacer ({0})"
-
 msgid "Replace all"
 msgstr "Tout remplacer"
 
@@ -6275,11 +6284,11 @@ msgstr "Enregistrez un filtre et relancez-le en un clic, ou faites une liste de 
 msgid "Save a snapshot"
 msgstr "Enregistrer une capture"
 
-msgid "Save and add to the chart ({0})"
-msgstr "Enregistrer et ajouter au graphique ({0})"
+msgid "Save and add to the chart"
+msgstr "Enregistrer et ajouter au graphique"
 
-msgid "Save and update the chart ({0})"
-msgstr "Enregistrer et mettre à jour le graphique ({0})"
+msgid "Save and update the chart"
+msgstr "Enregistrer et mettre à jour le graphique"
 
 msgid "Save as"
 msgstr "Enregistrer sous"
@@ -6398,9 +6407,6 @@ msgstr "Script"
 
 msgid "Script failed"
 msgstr "Échec du script"
-
-msgid "Scripts"
-msgstr "Scripts"
 
 msgid "Scripts work through their history in the background, so prices and the rest of the app keep moving."
 msgstr "Les scripts parcourent leur historique en arrière-plan, les prix et le reste de l'app continuent de bouger."
@@ -6660,8 +6666,8 @@ msgstr "Afficher tous les graphiques"
 msgid "Show favorite drawings toolbar"
 msgstr "Afficher la barre d'outils favoris"
 
-msgid "Show files ({0})"
-msgstr "Afficher les fichiers ({0})"
+msgid "Show files"
+msgstr "Afficher les fichiers"
 
 msgid "Show history"
 msgstr "Afficher l'historique"
@@ -7320,6 +7326,10 @@ msgid "The Calendar shows a 24-hour clock of the forex sessions and your markets
 msgstr "Le Calendrier affiche une horloge de 24 heures des sessions forex et de vos marchés, avec le temps restant pour chacune. Cochez Afficher dans la barre d’état pour voir celles qui sont ouvertes à côté de l’horloge."
 
 #, message
+msgid "The Editor's files are too big to export (1 GB at most)."
+msgstr "Les fichiers de l'Éditeur sont trop volumineux pour être exportés (1 Go au maximum)."
+
+#, message
 msgid "The Fed funds rate is published once a day. Pick 1D or longer."
 msgstr "Le taux des fonds fédéraux est publié une fois par jour. Choisissez 1D ou plus."
 
@@ -7429,10 +7439,6 @@ msgstr "Le script a planté."
 
 msgid "The script failed on this symbol."
 msgstr "Le script a échoué sur ce symbole."
-
-#, message
-msgid "The scripts folder is too big to export."
-msgstr "Le dossier des scripts est trop volumineux pour être exporté."
 
 msgid "The small button under the chart's legend hides the indicator rows, so you can see the chart."
 msgstr "Le petit bouton sous la légende masque les lignes des indicateurs pour voir le graphique."
@@ -8451,6 +8457,9 @@ msgstr "Vos niveaux de Fib et modèles de tracé"
 msgid "Your address"
 msgstr "Votre adresse"
 
+msgid "Your agent will follow what's written in {0}. Import it only from someone you trust."
+msgstr "Votre agent suivra ce qui est écrit dans {0}. Ne l'importez que d'une personne de confiance."
+
 msgid "Your broker's symbols in search"
 msgstr "Les symboles de votre courtier dans la recherche"
 
@@ -9010,8 +9019,8 @@ msgstr "{tip}\nCliquez pour appliquer les meilleurs au graphique"
 msgid "{title} {0} the price"
 msgstr "{title} {0} le prix"
 
-msgid "{unsaved} scripts have unsaved changes. Save them to include them."
-msgstr "{unsaved} scripts ont des modifications non enregistrées. Enregistrez-les pour les inclure."
+msgid "{unsaved} files have unsaved changes. Save them to include them."
+msgstr "{unsaved} fichiers ont des modifications non enregistrées. Enregistrez-les pour les inclure."
 
 #, message
 msgid "{what} placed."

@@ -2810,29 +2810,33 @@ impl App {
         if std::mem::take(&mut self.claude.to_end) && self.claude.end_y > 0.0 {
             area = area.vertical_scroll_offset(self.claude.end_y);
         }
-        // The messages keep a gutter for their bar, so it can show while
-        // the pointer is over them (to grab and drag), not only while
-        // scrolling: it covers nothing.
-        let quiet = ui.style().spacing.scroll;
+        // The bar is in the panel's padding, right of the messages, so it
+        // never covers them. It shows while scrolling, as everywhere, or
+        // with the pointer right on it (to grab it).
+        const BESIDE: f32 = 9.0;
+        let slot = ui.max_rect();
+        let wide = slot.with_max_x(slot.right() + BESIDE);
+        let mut beside = ui.new_child(egui::UiBuilder::new().max_rect(wide));
+        beside.set_clip_rect(ui.clip_rect().with_max_x(wide.right()));
         {
-            let s = &mut ui.style_mut().spacing.scroll;
+            let shown = theme::scroll_shown(ui.ctx());
+            let s = &mut beside.style_mut().spacing.scroll;
             s.floating_width = 4.0;
-            s.bar_width = 8.0;
+            s.bar_width = 6.0;
+            s.bar_outer_margin = 1.0;
+            s.floating_allocated_width = 0.0;
             // In the text's colour: the widgets' fill is the panel's own
             // grey, and the bar couldn't be seen. Long enough to grab in a
             // long chat.
             s.foreground_color = true;
             s.handle_min_length = 36.0;
-            // There's room beside the messages, so it can stay in sight.
-            s.dormant_handle_opacity = 0.14;
-            s.active_handle_opacity = s.active_handle_opacity.max(0.28);
+            s.active_handle_opacity = 0.35 * shown;
             s.interact_handle_opacity = 0.5;
-            s.interact_background_opacity = 0.06;
         }
-        let scrolled = area.show(ui, |ui| {
-            // Room for the floating scrollbar on the right.
-            let width = ui.available_width() - 8.0;
-            ui.set_width(width);
+        let scrolled = area.show(&mut beside, |ui| {
+            let width = slot.width();
+            ui.set_max_width(width);
+            ui.set_clip_rect(ui.clip_rect().with_max_x(slot.right()));
             ui.spacing_mut().item_spacing.y = 8.0;
             let items = &chat.items;
             let mut i = 0;
@@ -2984,11 +2988,10 @@ impl App {
             }
             ui.add_space(6.0);
         });
-        ui.style_mut().spacing.scroll = quiet;
         // Scrolled up: a button back to the end.
         self.claude.end_y = (scrolled.content_size.y - scrolled.inner_rect.height()).max(0.0);
         let below = scrolled.content_size.y - scrolled.state.offset.y - scrolled.inner_rect.height();
-        if jump_button(ui, t, scrolled.inner_rect, below > 90.0) {
+        if jump_button(ui, t, scrolled.inner_rect.with_max_x(slot.right()), below > 90.0) {
             self.claude.to_end = true;
             ui.ctx().request_repaint();
         }
@@ -6041,6 +6044,7 @@ mod tests {
                 .find(|c| Some(c.id) == id)
                 .expect("the chat");
             c.items.push(Item::Assistant("A reply.".into()));
+            c.items.push(Item::User("good thats nice".into()));
         }
         d.app.claude.view = View::Chat;
         for _ in 0..90 {
@@ -6058,7 +6062,16 @@ mod tests {
             });
             thin.min_by(|a, b| a.height().total_cmp(&b.height()))
         };
-        let at = bar(&mut d).expect("the bar, the pointer elsewhere");
+        // Out of sight until the messages are scrolled.
+        let mid = d.app.claude.panel.expect("the panel").center();
+        d.move_to(mid);
+        assert_eq!(bar(&mut d), None, "nothing scrolls");
+        d.scroll(mid, 300.0);
+        let at = bar(&mut d).expect("the bar, while scrolling");
+        // Beside the messages, not over them.
+        let pill = d.text_rects("good thats nice");
+        let pill = pill.iter().map(|r| r.right() + 14.0).fold(0.0, f32::max);
+        assert!(pill > 14.0 && at.left() >= pill, "{at:?} {pill}");
         let c = at.center();
         d.drag(c, c - egui::vec2(0.0, 150.0));
         let after = bar(&mut d).expect("the bar");

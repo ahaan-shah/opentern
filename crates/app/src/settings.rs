@@ -253,7 +253,7 @@ pub struct SettingsPage {
     pub(crate) recording: Option<crate::keys::Action>,
     /// Start Keyboard shortcuts at its Editor section (the button in
     /// Settings → Editor).
-    to_editor_keys: bool,
+    pub(crate) to_editor_keys: bool,
 }
 
 impl SettingsPage {
@@ -1319,43 +1319,6 @@ impl App {
             ),
             fixed(nt!("Answer a prompt"), "1 2 3"),
         ];
-        let editor = [
-            fixed(nt!("Run the script"), shortcut!("Enter")),
-            fixed(nt!("Save"), shortcut!("S")),
-            fixed(nt!("Find"), shortcut!("F")),
-            fixed(
-                nt!("Replace"),
-                if cfg!(target_os = "macos") {
-                    "Cmd Alt F"
-                } else {
-                    "Ctrl H"
-                },
-            ),
-            fixed(nt!("Next match"), "F3"),
-            fixed(nt!("Previous match"), "Shift F3"),
-            fixed(nt!("Go to line"), "Ctrl G"),
-            fixed(nt!("Scroll a page"), "PgUp PgDn"),
-            fixed(nt!("Comment or uncomment"), shortcut!("/")),
-            fixed(
-                nt!("Comment lines"),
-                if cfg!(target_os = "macos") {
-                    "Cmd K  Cmd C"
-                } else {
-                    "Ctrl K  Ctrl C"
-                },
-            ),
-            fixed(
-                nt!("Uncomment lines"),
-                if cfg!(target_os = "macos") {
-                    "Cmd K  Cmd U"
-                } else {
-                    "Ctrl K  Ctrl U"
-                },
-            ),
-            fixed(nt!("Suggestions"), "Ctrl Space"),
-            fixed(nt!("Show or hide the files"), shortcut!("B")),
-            fixed(nt!("Close the file"), shortcut!("W")),
-        ];
         let mut clicked = false;
         crate::dialogs::section(ui, t, tr("General"));
         ui.spacing_mut().item_spacing.y = 0.0;
@@ -1404,9 +1367,10 @@ impl App {
             ui.scroll_to_cursor(Some(egui::Align::TOP));
         }
         crate::dialogs::section(ui, t, tr("Editor"));
-        for (what, keys) in editor {
-            shortcut_row(ui, t, None, tr(what), keys);
+        for e in crate::keys::Ed::ALL {
+            clicked |= self.shortcut_edit_row(ui, t, None, Action::Editor(e), recording);
         }
+        shortcut_row(ui, t, None, tr("Scroll a page"), "PgUp PgDn");
         ui.add_space(18.0);
         crate::dialogs::section(ui, t, tr("Agent panel"));
         for (what, keys) in agent {

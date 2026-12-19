@@ -80,6 +80,7 @@ pub(crate) fn lang_key(l: Lang) -> &'static str {
         Lang::Text => "txt",
         Lang::Markdown => "md",
         Lang::Csv => "csv",
+        Lang::Image => "image",
     }
 }
 

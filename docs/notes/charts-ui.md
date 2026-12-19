@@ -707,7 +707,13 @@ What's new reopens it. Still: `whatsnew`.
   changes, kept as JSON under `shortcuts` in settings, read once at launch.
 - `App::shortcuts` asks the keymap first (`run_shortcut`), then the fixed keys: typing
   to search, numbers, "/", arrows, Delete, Esc, Ctrl Shift Z (redo's second key). The
-  editor's and the agent panel's keys aren't in it: the sheet lists them as fixed rows.
+  agent panel's keys aren't in it: the sheet lists them as fixed rows.
+- **The Editor's** (`Action::Editor(Ed)`, Dec 2026) are changed on the same sheet but
+  clash only with each other, and `Keymap::action` never returns them. The Editor takes
+  them with `Keymap::pressed` where each belongs. Bold and the files share Ctrl B
+  (`Ed::meets`). A default whose keys the user gave to another does nothing. Only
+  defaults can be two keys in a row (`Chord::then`, Ctrl K Ctrl C); `Control` is macOS's
+  own key. The text field's Ctrl H/K/U/W (they delete) are always swallowed.
 - Every label of a shortcut comes from the keymap (`Keymap::label`, `tip`): tool
   flyouts, the favourites bar, undo/redo, scale buttons, hide drawings, overview.
 - The sheet (`settings.rs`): a pencil (or a click on the keys) records

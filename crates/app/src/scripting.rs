@@ -27,6 +27,8 @@ pub enum Lang {
     Text,
     Markdown,
     Csv,
+    /// A picture, shown and never edited as text.
+    Image,
 }
 
 impl Lang {
@@ -40,6 +42,8 @@ impl Lang {
             Some(Lang::Markdown)
         } else if lower.ends_with(".csv") {
             Some(Lang::Csv)
+        } else if crate::editor::live::is_picture(std::path::Path::new(file)) {
+            Some(Lang::Image)
         } else {
             None
         })
@@ -47,7 +51,7 @@ impl Lang {
 
     /// It runs (on the chart, in the screener, …): not a text file.
     pub fn is_script(self) -> bool {
-        !matches!(self, Lang::Text | Lang::Markdown | Lang::Csv)
+        !matches!(self, Lang::Text | Lang::Markdown | Lang::Csv | Lang::Image)
     }
 
     /// A script language by its file name. Only scripts.
@@ -78,6 +82,7 @@ impl Lang {
             Lang::Text => ".txt",
             Lang::Markdown => ".md",
             Lang::Csv => ".csv",
+            Lang::Image => ".png",
         }
     }
 
@@ -376,7 +381,7 @@ pub fn scan_scripts(root: &std::path::Path) -> (Vec<String>, Vec<String>) {
     scan(root, false)
 }
 
-/// Scripts, and the text, Markdown and CSV files the Script Editor opens.
+/// Scripts, and the text, Markdown, CSV and picture files the Editor opens.
 pub fn scan_files(root: &std::path::Path) -> (Vec<String>, Vec<String>) {
     scan(root, true)
 }

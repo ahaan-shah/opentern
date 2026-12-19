@@ -9,7 +9,7 @@ use crate::theme::{self, Theme};
 
 /// The kinds that have a rendered view.
 pub(crate) fn renders(lang: Lang) -> bool {
-    lang == Lang::Csv
+    matches!(lang, Lang::Csv | Lang::Image)
 }
 
 /// Splits CSV text into rows of cells: quoted cells may hold commas,
@@ -65,9 +65,13 @@ const ROW_H: f32 = 26.0;
 const PAD: f32 = 10.0;
 
 impl App {
-    /// The open CSV file as a table in `rect`.
+    /// The open CSV file as a table in `rect`, or the open picture.
     pub(super) fn preview_view(&mut self, ui: &mut Ui, t: &Theme, rect: Rect) {
         let Some(d) = self.editor.doc() else { return };
+        if d.lang == Lang::Image {
+            let path = self.scripts_dir().join(&d.key);
+            return self.editor.live.picture(ui, t, rect, &path);
+        }
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
         child.set_clip_rect(rect.intersect(ui.clip_rect()));
         csv_table(&mut child, t, &d.key, &d.text);

@@ -67,9 +67,8 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   one widened the whole message column, so every message after it was cut
   off at the pane's edge. Columns shrink to their longest word; when even
   that doesn't fit, each row becomes a card (`md_table_cards`).
-- **The chat's scrollbar** shows while the pointer is over the messages (they
-  keep an 8 px gutter for it, so it covers nothing); elsewhere in the app bars
-  show only while scrolling.
+- **The chat's scrollbar** shows only while scrolling, as everywhere, and sits in
+  the panel's padding, right of the messages, so it covers nothing.
 - **Tests start a stand-in CLI** either through the agent's variable
   (`OPENTERN_CLAUDE`, shared by tests) or from inside the test's own workspace
   (`claude.cli` set to a script there), never a real one.

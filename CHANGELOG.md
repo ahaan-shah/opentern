@@ -9,7 +9,8 @@
 - **More for the agent to work with:** bars of any symbol or interval without changing your chart; a symbol's facts (exchange, tick size, session hours); an indicator's values bar by bar; writing bars, indicator values, a strategy's trades or the screener's rows straight to a CSV file in the scripts folder; running a Pine script in the debugger to see why it misbehaves; and alerts it sets for you that note in its chat when they fire (it hears of them with your next message).
 - **Antigravity's models before the first message:** opening its model menu in a new chat lists them (it opens the chat's session, without sending anything), and picking one switches the chat at once.
 - **Markdown notes, written as they read:** a .md file in the Editor is its own live preview. Headings, lists, tables, code, quotes, callouts and links look finished as you type, and the markup shows only where the cursor is. Tick a task by clicking its box; Enter carries a list on, Tab nests it, Ctrl B and Ctrl I make text bold and italic.
-- **Images in notes:** paste one, drop it on the note, or pick "Insert an image" in the Editor's ⋯ menu. They're kept in an attachments folder beside your files. `![name|300](file.png)` sets a width, and `![[file.png]]` works too. Images on the web aren't loaded; they show as links.
+- **Images in notes:** paste one, drop it on the note, or pick "Insert an image" in the Editor's ⋯ menu. They're kept in an attachments folder beside your files, at the bottom of the explorer, and open in a tab of their own. `![name|300](file.png)` sets a width, and `![[file.png]]` works too. Images on the web aren't loaded; they show as links.
+- **The Editor's shortcuts can be changed** in Settings → Keyboard shortcuts, like the rest.
 - **Settings → Editor:** the folder for the Editor's files, the one for attachments, and a button to the Editor's keyboard shortcuts.
 - **Text and CSV files in the Editor:** + has a Text file group (.txt, .md, .csv). A CSV opens as a table, with a button to edit it as text. Renaming a file to .txt or .md turns it into one. An `AGENTS.md` in the scripts folder is passed to the agent as your instructions.
 - **Arranging the Editor's explorer:** drag files and folders above or below each other (a line shows where they'll go) and the order is kept; drag onto a folder to move them into it. Ctrl click picks several and Shift click a run of them, to drag, move or delete together. Holding a dragged row near the top or bottom scrolls the list. Dropping a file on the code opens it.
@@ -22,7 +23,8 @@
 - **Indicators that read a lower timeframe load much faster**, like Cumulative Volume Delta: the newest candles show in about a second, and the older ones fill in behind them.
 - **The agent's cursor** shows it changing an indicator's settings, as it does its other actions.
 - **Deleting scripts in the Editor** (issue #142): Delete in a script's menu deletes it at once, without a second click, and the menu always has it now. For a script on the chart, Delete (from the menu or the key) asks first, over the editor, and takes it off the chart too.
-- **The agent chat has a scrollbar** you can always see, grab and drag.
+- **The agent chat's scrollbar** can be seen and dragged, shows while you scroll, and never covers the messages.
+- **Export takes everything in the Editor's folder:** notes, data and images as well as scripts. Hidden files, installed packages and programs stay out. Importing a file with instructions for your agent (`AGENTS.md`) says so first.
 - **Ctrl K is a chord in the Editor**, as in VS Code and TradingView's Pine Editor (issue #134): Ctrl K then Ctrl C comments the lines, Ctrl K then Ctrl U uncomments them. Ctrl / still comments or uncomments in one go. The status bar shows what Ctrl K is waiting for. Thanks to the author of pull request #135 for the feedback.
 
 ### Fixed

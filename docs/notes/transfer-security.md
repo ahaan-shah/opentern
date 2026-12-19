@@ -13,6 +13,13 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   Never included: secrets (keychain), folder settings, login items, agent accounts and
   chats, bar cache. A **new setting that belongs to an item must be added to that item's
   `gather`/`apply_item`**, or it won't travel. Script paths are checked on the way in.
+- **The Editor's whole folder travels** (Dec 2026; `folder_files`), except hidden files,
+  installed packages (`node_modules`, a Python venv), exports, and what could run by
+  itself (`runs_by_itself`: programs, compiled Python, `opencode.json`), which is refused
+  on import too. Over 1 GB, Export says so and the routine backup keeps scripts and notes.
+  The daily backup always has only those two. `Manifest::whole` says which it is: Replace
+  clears everything only for a whole one. The review warns of `AGENTS.md`-like files
+  (`Inspection::instructions`): the agent follows them.
 - **Merge** matches by name (watchlists, layouts, templates, paper accounts), symbol
   (drawings), ticker (indices), path (scripts) or what the alert watches (`alert_identity`);
   the file wins and the rest stays. **Replace** clears the ticked items first.
