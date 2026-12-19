@@ -24,6 +24,8 @@
 - **Pine is stricter where TradingView is:** declaring a name twice, the wrong number of names for a tuple, text where a number goes, or a number used as true or false (v6) are errors instead of running with odd results.
 
 ### Fixed
+- **Antigravity in Auto** no longer asks before each of Opentern's own tools (its 1.6 update changed how it names them).
+- **Script tables that fill their pane** stay clear of the indicator's name and values, and their text shrinks to fit thin rows.
 - **Arrays, maps and objects inside `request.security` with lookahead** no longer collect the same bar again on every chart bar.
 - **A bracket that's never closed** is named, on its own line ("Missing ')'"), instead of "Expected ','".
 - **A script that doesn't work yet isn't added to the chart** as an empty row: it opens in the Editor at the line with the error. One that worked before keeps running as it last did. Reported in discussion #143.

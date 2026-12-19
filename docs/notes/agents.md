@@ -435,6 +435,10 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   on the free plan were Google's "HTTP 503: No capacity available for model
   gemini-4-hydrogen-high", retried by agy (its log:
   `~/.gemini/antigravity-cli/log/acp-worker-*.log`).
+- agy 1.6 (checked live on 1.6.1, 20 Dec 2026) calls MCP tools through `call_mcp_tool`:
+  kind "execute", title "MCP Tool <tool>", `rawInput {ServerName, ToolName, Arguments}`
+  (`acp::wrapped`). Its Auto lets a tool marked `readOnlyHint` through by itself and
+  still asks for the rest, so the panel's own answer is still needed.
 - **Review (1 Dec 2026):** Auto answers agy's ask only when the call names our
   server outright (`surely_ours`: "Run mcp_opentern_<tool>", "opentern/<tool>",
   …), never on a bare tool name another MCP server in agy could share. The MCP

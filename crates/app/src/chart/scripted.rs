@@ -17,7 +17,7 @@ use egui::{
 };
 use opentern_core::Bar;
 use opentern_series::Rgba;
-use opentern_series::drawings::{Drawings, Label, Line, PineBox, Polyline, Table, XLoc};
+use opentern_series::drawings::{Drawings, Label, Line, PineBox, Polyline, Table, TableCell, XLoc};
 use std::sync::Arc;
 
 fn col(c: u32) -> Color32 {
@@ -158,7 +158,7 @@ pub fn paint(p: &Painter, d: &Drawings, bars: &[Bar], x: &XMap, y: &YMap, rect: 
         }
     }
     for t in d.tables.iter().filter(|t| which.takes(t.overlay)) {
-        if let Some(t) = paint_table(p, rect, t, hover) {
+        if let Some(t) = paint_table(p, rect, t, hover, which == Which::Own) {
             tip = Some(t);
         }
     }
@@ -565,10 +565,14 @@ fn paint_marker(p: &Painter, style: &str, at: Pos2, s: f32, c: Color32) {
     }
 }
 
+/// What the legend's first row takes at the top of a pane.
+const LEGEND_ROOM: f32 = 32.0;
+
 /// Paints a table in its corner of the pane; returns the tooltip of the
-/// cell under `hover`, if it has one.
+/// cell under `hover`, if it has one. In a pane of its own (`below`), one
+/// sized to fill the pane stays below the legend.
 #[allow(clippy::needless_range_loop)]
-fn paint_table(p: &Painter, pane: Rect, t: &Table, hover: Option<Pos2>) -> Option<Arc<str>> {
+fn paint_table(p: &Painter, pane: Rect, t: &Table, hover: Option<Pos2>, below: bool) -> Option<Arc<str>> {
     let (cols, rows) = (t.columns, t.rows);
     if cols == 0 || rows == 0 || t.cells.len() < cols * rows {
         return None;
@@ -589,28 +593,25 @@ fn paint_table(p: &Painter, pane: Rect, t: &Table, hover: Option<Pos2>) -> Optio
     };
     let pad = vec2(6.0, 3.0);
     // Cells don't wrap: lines break only where the text does.
-    let galleys: Vec<_> = t
-        .cells
-        .iter()
-        .map(|c| {
-            (!c.text.is_empty()).then(|| {
-                let size = text_size(&c.text_size);
-                let font = if c.bold {
-                    theme::semibold(size)
-                } else {
-                    theme::regular(size)
-                };
-                layout(
-                    p,
-                    &c.text,
-                    font,
-                    col(c.text_color),
-                    f32::INFINITY,
-                    align(&c.text_halign),
-                )
-            })
+    let text = |c: &TableCell, shrink: f32| {
+        (!c.text.is_empty()).then(|| {
+            let size = text_size(&c.text_size) * shrink;
+            let font = if c.bold {
+                theme::semibold(size)
+            } else {
+                theme::regular(size)
+            };
+            layout(
+                p,
+                &c.text,
+                font,
+                col(c.text_color),
+                f32::INFINITY,
+                align(&c.text_halign),
+            )
         })
-        .collect();
+    };
+    let mut galleys: Vec<_> = t.cells.iter().map(|c| text(c, 1.0)).collect();
     // A cell's size: fixed ones are % of the pane.
     let size_of = |k: usize| {
         let cell = &t.cells[k];
@@ -667,7 +668,24 @@ fn paint_table(p: &Painter, pane: Rect, t: &Table, hover: Option<Pos2>) -> Optio
             h[r0..=r1].iter_mut().for_each(|v| *v += more);
         }
     }
-    let (tw, th) = (w.iter().sum::<f32>(), h.iter().sum::<f32>());
+    let (tw, mut th) = (w.iter().sum::<f32>(), h.iter().sum::<f32>());
+    let room = pane.height() - LEGEND_ROOM - 10.0;
+    let sized = || t.cells.iter().any(|c| c.height > 0.0);
+    if below && th > room && room > 0.0 && t.position.starts_with("bottom") && sized() {
+        h.iter_mut().for_each(|v| *v *= room / th);
+        th = room;
+    }
+    // Rows too thin for their text get smaller text.
+    if below {
+        for k in 0..cols * rows {
+            let Some(have) = galleys[k].as_ref().map(|g| g.size().y) else {
+                continue;
+            };
+            if h[k / cols] < have && merge_at(k % cols, k / cols).is_none() {
+                galleys[k] = text(&t.cells[k], (h[k / cols] / have).max(0.5));
+            }
+        }
+    }
     if tw <= 0.0 || th <= 0.0 {
         return None;
     }

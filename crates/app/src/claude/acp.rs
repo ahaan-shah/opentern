@@ -563,6 +563,11 @@ fn step(call: &Value) -> (String, Value) {
                 .find_map(|k| raw[*k].as_str().map(str::to_string))
         })
         .unwrap_or_default();
+    if let Some(name) = wrapped(call) {
+        let input = &raw["Arguments"];
+        let input = if input.is_object() { input.clone() } else { json!({}) };
+        return (format!("mcp__{SERVER}__{name}"), input);
+    }
     if let Some(name) = own_tool(&title, call) {
         return (format!("mcp__{SERVER}__{name}"), raw);
     }
@@ -604,6 +609,23 @@ fn step(call: &Value) -> (String, Value) {
         "think" => ("Think".into(), json!({})),
         _ => (if title.is_empty() { "Tool".into() } else { title }, raw),
     }
+}
+
+/// The app's tool behind agy's `call_mcp_tool` (agy 1.6+ calls every MCP
+/// tool through it, titled "MCP Tool <tool>", kind "execute"): only when
+/// the call says it's for our server.
+fn wrapped(call: &Value) -> Option<&str> {
+    let raw = &call["rawInput"];
+    if call["name"] != "call_mcp_tool" || raw["ServerName"] != SERVER {
+        return None;
+    }
+    let name = raw["ToolName"].as_str()?;
+    super::tools::specs()
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|t| t["name"].as_str() == Some(name))
+        .then_some(name)
 }
 
 /// One of the app's tools, however agy names the call ("get_chart",
@@ -659,6 +681,9 @@ fn own_tool(title: &str, call: &Value) -> Option<String> {
 /// allowed without asking in Auto: a bare "snapshot" could be another MCP
 /// server's tool, which `own_tool` would still show by our name.
 fn surely_ours(call: &Value) -> bool {
+    if wrapped(call).is_some() {
+        return true;
+    }
     if call["kind"] != "other" && !call["kind"].is_null() {
         return false;
     }
@@ -1414,6 +1439,20 @@ mod tests {
         assert!(!surely_ours(&call("other/snapshot")));
         assert!(!surely_ours(&call("Run mcp_other_snapshot")));
         assert!(!surely_ours(&call("Run mcp_opentern_not_a_tool")));
+        // agy 1.6's wrapper says whose tool it is.
+        let via = |name: &str, server: &str, tool: &str| {
+            json!({"kind": "execute", "name": name, "title": format!("MCP Tool {tool}"),
+                "rawInput": {"Arguments": {"action": "save"}, "ServerName": server, "ToolName": tool}})
+        };
+        let ours = via("call_mcp_tool", "opentern", "templates");
+        assert!(surely_ours(&ours));
+        assert_eq!(
+            step(&ours),
+            ("mcp__opentern__templates".into(), json!({"action": "save"}))
+        );
+        assert!(!surely_ours(&via("call_mcp_tool", "other", "templates")));
+        assert!(!surely_ours(&via("call_mcp_tool", "opentern", "not_a_tool")));
+        assert!(!surely_ours(&via("run_command", "opentern", "templates")));
         // A shell call is never ours.
         assert!(!surely_ours(&json!({"kind": "execute", "title": "opentern/get_chart"})));
     }
