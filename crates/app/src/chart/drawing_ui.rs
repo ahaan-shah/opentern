@@ -174,6 +174,7 @@ pub(super) fn geo<'a>(chart: &'a Chart, x: XMap, y: YMap, rect: Rect) -> Geo<'a>
         y,
         rect,
         decimals: chart.precision(),
+        chart: Some(chart),
     }
 }
 
@@ -758,6 +759,7 @@ mod tests {
             },
             rect: Rect::from_min_max(pos2(0.0, 0.0), pos2(100.0, 100.0)),
             decimals: 2,
+            chart: None,
         };
         let from = Anchor { t: 2 * h, p: 50.0 };
         let near = |x: f32, y: f32| straighten(&g, from, g.anchor(pos2(x, y)));

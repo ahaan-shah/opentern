@@ -175,23 +175,26 @@ impl NatDef {
 }
 
 pub(crate) fn lookup(name: &str) -> Option<&'static NatDef> {
+    table().get(name)
+}
+
+/// Every built-in there is, by name.
+pub(crate) fn table() -> &'static HashMap<&'static str, NatDef> {
     static TABLE: OnceLock<HashMap<&'static str, NatDef>> = OnceLock::new();
-    TABLE
-        .get_or_init(|| {
-            let mut m = HashMap::new();
-            for d in core_defs()
-                .into_iter()
-                .chain(ta::defs())
-                .chain(strategy::defs())
-                .chain(collections::defs())
-                .chain(draw::defs())
-                .chain(footprint::defs())
-            {
-                m.insert(d.name, d);
-            }
-            m
-        })
-        .get(name)
+    TABLE.get_or_init(|| {
+        let mut m = HashMap::new();
+        for d in core_defs()
+            .into_iter()
+            .chain(ta::defs())
+            .chain(strategy::defs())
+            .chain(collections::defs())
+            .chain(draw::defs())
+            .chain(footprint::defs())
+        {
+            m.insert(d.name, d);
+        }
+        m
+    })
 }
 
 /// Built-in candidates for one method name. The receiver still determines

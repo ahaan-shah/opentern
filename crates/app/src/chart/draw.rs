@@ -12,6 +12,7 @@ use egui::epaint::{PathShape, PathStroke};
 use egui::{Align2, Color32, CornerRadius, FontId, Painter, Pos2, Rect, Shape, Stroke, Vec2, pos2, vec2};
 use opentern_core::{Bar, Timeframe, Unit};
 use opentern_series::Rgba;
+use opentern_series::profile::volume_profile;
 use opentern_series::study::LineStyle;
 use serde::{Deserialize, Serialize};
 
@@ -1334,6 +1335,8 @@ pub struct Geo<'a> {
     pub y: YMap,
     pub rect: Rect,
     pub decimals: usize,
+    /// The chart it's on, for the smaller bars of a volume profile.
+    pub chart: Option<&'a super::Chart>,
 }
 
 impl Geo<'_> {
@@ -2635,12 +2638,12 @@ fn profile_look(st: &DrawStyle) -> super::profile::ProfileLook {
 
 /// The bars a volume-profile tool covers: between its two points, or
 /// from its point to the last bar.
-fn tool_range(d: &Drawing, g: &Geo) -> Option<(usize, usize)> {
-    let n = g.tm.bars.len();
+fn tool_range(d: &Drawing, tm: &TimeMap) -> Option<(usize, usize)> {
+    let n = tm.bars.len();
     if n == 0 {
         return None;
     }
-    let idx = |t: i64| g.tm.index(t).round().clamp(0.0, (n - 1) as f64) as usize;
+    let idx = |t: i64| tm.index(t).round().clamp(0.0, (n - 1) as f64) as usize;
     let a = idx(d.pts.first()?.t);
     let b = match (d.tool, d.pts.get(1)) {
         (Tool::FixedRangeVolumeProfile, Some(q)) => idx(q.t),
@@ -2649,16 +2652,36 @@ fn tool_range(d: &Drawing, g: &Geo) -> Option<(usize, usize)> {
     Some((a.min(b), a.max(b)))
 }
 
+/// The same, for a drawing that's a volume profile.
+pub fn profile_range(d: &Drawing, bars: &[Bar], tf: opentern_core::Timeframe) -> Option<(usize, usize)> {
+    if !matches!(d.tool, Tool::FixedRangeVolumeProfile | Tool::AnchoredVolumeProfile) {
+        return None;
+    }
+    let tm = TimeMap {
+        bars,
+        step: tf.millis().unwrap_or(30 * 86_400_000),
+        x: XMap {
+            right: 0.0,
+            right_index: 0.0,
+            bar_w: 1.0,
+        },
+    };
+    tool_range(d, &tm)
+}
+
 fn range_profile(d: &Drawing, g: &Geo) -> Option<(opentern_series::profile::Profile, f32, f32)> {
-    let (a, b) = tool_range(d, g)?;
-    let prof = opentern_series::profile::volume_profile(&g.tm.bars[a..=b], 24, 0.7)?;
+    let (a, b) = tool_range(d, &g.tm)?;
+    let prof = match g.chart {
+        Some(c) => volume_profile(&c.profile_bars(a, b), 24, 0.7, c.symbol.tick_size),
+        None => volume_profile(&g.tm.bars[a..=b], 24, 0.7, 0.0),
+    }?;
     let half = g.tm.x.bar_w / 2.0;
     Some((prof, g.tm.x.x(a as f64) - half, g.tm.x.x(b as f64) + half))
 }
 
 /// The anchored VWAP's line on screen.
 fn vwap_points(d: &Drawing, g: &Geo) -> Vec<Pos2> {
-    let Some((a, _)) = tool_range(d, g) else {
+    let Some((a, _)) = tool_range(d, &g.tm) else {
         return Vec::new();
     };
     opentern_series::profile::anchored_vwap(g.tm.bars, a)
@@ -3226,6 +3249,7 @@ mod tests {
             },
             rect: Rect::from_min_max(pos2(0.0, 0.0), pos2(1000.0, 100.0)),
             decimals: 2,
+            chart: None,
         }
     }
 

@@ -6552,6 +6552,9 @@ msgstr "ウェブを検索しました: {0}"
 msgid "Seasonality"
 msgstr "季節性"
 
+msgid "Seasonality by Year"
+msgstr "年別の季節性"
+
 msgid "Seconds"
 msgstr "秒"
 

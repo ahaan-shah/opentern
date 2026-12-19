@@ -2524,6 +2524,89 @@ mod tests {
         assert_eq!(d.app.panics, 0);
     }
 
+    /// A volume profile is built from smaller bars than the chart's.
+    #[test]
+    fn volume_profiles_read_smaller_bars() {
+        let mut d = Driver::new("profile-bars");
+        d.wait(|a| a.chart.bars.len() > 100);
+        let m = opentern_series::builtins::all()
+            .iter()
+            .find(|m| m.id == "vpvr")
+            .unwrap();
+        d.app.add_study(m);
+        d.wait(|a| !a.chart.inner.is_empty());
+        let n = d.app.chart.bars.len();
+        let part = d.app.chart.profile_bars(n - 30, n - 2);
+        assert!(part.len() > 29 * 3, "{}", part.len());
+        // Another interval's are no use, and they go with the indicator.
+        d.app.chart.studies.clear();
+        d.wait(|a| a.chart.inner.is_empty());
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// The Seasonality table: a row per year, and under each month the
+    /// average of its changes.
+    #[test]
+    fn seasonality_is_a_table() {
+        let mut d = Driver::new("seasonality-table");
+        d.wait(|a| a.chart.bars.len() > 100);
+        let b = crate::sources::BUNDLED
+            .iter()
+            .find(|b| b.name == "Seasonality")
+            .unwrap();
+        d.app.add_script(b.file);
+        let id = format!("pine:{}", b.file);
+        let rows = |a: &App| -> Vec<Vec<String>> {
+            let s = a.chart.studies.iter().find(|s| s.meta().id == id);
+            let Some(t) = s
+                .and_then(|s| s.inst.drawings.as_ref())
+                .and_then(|d| d.tables.first().cloned())
+            else {
+                return Vec::new();
+            };
+            t.cells
+                .chunks(t.columns)
+                .map(|r| r.iter().map(|c| c.text.to_string()).collect())
+                .collect()
+        };
+        d.wait(|a| rows(a).len() > 5);
+        let t = rows(&d.app);
+        let of = |s: &str| s.trim_end_matches('%').parse::<f64>().ok();
+        let blank = t.iter().position(|r| r[0].is_empty()).unwrap();
+        assert_eq!(
+            t[blank + 1..].iter().map(|r| r[0].as_str()).collect::<Vec<_>>(),
+            ["Average", "StDev", "Positive"]
+        );
+        // The demo's months are 30 days long, so now and then two start in one
+        // of the calendar's (real ones never do): those, and the month before, are left out.
+        let feeds = d.app.feeds.read().unwrap();
+        let key = opentern_pine::feed_key(&d.app.chart.symbol.id, opentern_core::Timeframe::parse("1M").unwrap());
+        let mut starts = std::collections::HashMap::new();
+        for b in feeds[&key].iter() {
+            let at = jiff::Timestamp::from_millisecond(b.time).unwrap();
+            let at = at.to_zoned(jiff::tz::TimeZone::UTC);
+            if at.year() >= 2015 {
+                *starts.entry((at.year(), at.month())).or_insert(0) += 1;
+            }
+        }
+        let mut checked = 0;
+        for m in 1..=12 {
+            if starts
+                .iter()
+                .any(|((_, k), n)| *n > 1 && [m, m % 12 + 1].contains(&(*k as usize)))
+            {
+                continue;
+            }
+            let v: Vec<f64> = t[1..blank].iter().filter_map(|r| of(&r[m])).collect();
+            let mean = v.iter().sum::<f64>() / v.len() as f64;
+            assert!((mean - of(&t[blank + 1][m]).unwrap()).abs() < 0.011, "month {m}: {t:?}");
+            checked += 1;
+        }
+        assert!(checked >= 4, "{checked}: {starts:?}");
+        drop(feeds);
+        assert_eq!(d.app.panics, 0);
+    }
+
     /// Up/Down Volume splits each bar's volume by the smaller bars inside
     /// it: up above zero, down below, the notch at their sum.
     #[test]

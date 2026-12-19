@@ -6552,6 +6552,9 @@ msgstr ""
 msgid "Seasonality"
 msgstr ""
 
+msgid "Seasonality by Year"
+msgstr ""
+
 msgid "Seconds"
 msgstr ""
 

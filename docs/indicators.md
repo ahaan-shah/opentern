@@ -118,10 +118,10 @@ What the automated tests already check for every built-in:
 | Majority Rule | `majority_rule` | Oscillators | Ported (Oct 2026); Pine twin matches; % of the last 14 bars whose close rose, to verify |
 | Pivot Points Standard | `pivots_std` | Trend | Ported (Phase 10, draws); all six types; Traditional levels matched TradingView's chart on BTCUSDT 1D |
 | Linear Regression Channel | `linreg_channel` | Trend | Ported line by line; values and colours match TradingView's source |
-| Volume Profile Visible Range | `vpvr` | Volume | Phase 11, drawn by the chart (`app/src/chart/profile.rs`); to verify |
-| Session Volume Profile | `vpsv` | Volume | Phase 11, drawn by the chart; to verify |
+| Volume Profile Visible Range | `vpvr` | Volume | Phase 11, drawn by the chart (`app/src/chart/profile.rs`); method from TradingView's help pages |
+| Session Volume Profile | `vpsv` | Volume | Phase 11, drawn by the chart; method from TradingView's help pages |
 | Visible Average Price | `vap` | Trend | Phase 11, drawn by the chart (mean close of visible bars); to verify |
-| Seasonality | `seasonality` | Trend | Phase 11, its own pane, % from the prior year's last close; to verify |
+| Seasonality by Year | `seasonality` | Trend | Phase 11, its own pane, % from the prior year's last close (see below) |
 | Fixed Range / Anchored Volume Profile | drawing tools | Volume | Phase 11, drawing tools (Forecasting group); 24 rows, 70% value area |
 | Anchored VWAP | drawing tool | Volume | Phase 11, drawing tool, hlc3 VWAP from the anchor bar |
 
@@ -158,6 +158,10 @@ in the editor.
   TradingView's `ta/14`. Intervals inside as Cumulative Volume Delta's, which is
   TradingView's documented rule. Checked against the same sums worked out apart
   (`up_down_volume_is_built_in`). Colours as in TradingView's source (19 Dec 2026).
+- Seasonality (`@opentern/seasonality.pine`, Trend): TradingView's monthly table and
+  expected-move box, written anew; every cell, average, StDev (sample) and the
+  expected price matched its chart on BINANCE:BTCUSDT (20 Dec 2026). It reads the
+  symbol's own monthly bars (`@all:`, `docs/notes/scripts.md`), so it's whole on any interval.
 - Technical Ratings (`@opentern/technical_ratings.pine`, Oscillators): TradingView's
   `TechnicalRating/3`, coloured strong past ±0.5 and neutral within ±0.1.
 
@@ -176,12 +180,21 @@ remembered, not copied from them. When you make the exports, also check these
   the leg, extend Right by default, and the levels on by default.
 - RSI: the "RSI-based MA" (SMA 14) is on by default, `color.yellow`.
 - Majority Rule: the default length (14 here) and whether a level is drawn at 50.
-- Volume profiles: without lower-timeframe data each bar's volume is spread evenly
-  over the rows its high–low covers (TradingView uses intrabar data); colours
-  (up #2962FF / down #FBC02D at 30%, value area 70%, POC red) and Session VP's
-  70% width are from memory.
+- Volume: inputs, colours and defaults match TradingView's dialog (20 Dec 2026).
+- Volume profiles (a paid feature there, so checked against its help pages, not a
+  chart, 20 Dec 2026): built from smaller bars (`chart/profile.rs` `need`): for a
+  range the smallest of 1, 5, 15, 30, 60, 240 and 1D with under 5,000 bars in it; for
+  sessions by the chart's interval (1 up to 15m, 5 to 30m, 10 to 1h, 15 to 2h, 30 to
+  4h, else 60). At most 20,000 are loaded back from now, else the next size up. Rows
+  are whole ticks (`row_ticks`). **On purpose different:** our value area holds at
+  least its 70%; TradingView's stops at the row that would pass it, so holds less.
+  Still from memory: the colours (up #2962FF / down #FBC02D at 30%, POC red) and
+  Session VP's 70% width.
 - Visible Average Price: mean of visible closes, as TradingView's source.
-- Seasonality: base is the prior year's last close; default 3 years.
+- Seasonality by Year and the bottom tab's lines start from the prior year's last close,
+  **on purpose different**: TradingView's Seasonals page starts from 1 January's close,
+  which leaves that day out (BTCUSDT 2024: 111.81% to the year's real 121.31%). Its
+  monthly table matches ours; both show the last 6 years at first (the indicator 3).
 - Pivot Points Standard: the Auto rule (≤15m → D, intraday → W, D → M, else 12M)
   and one colour (#FB8C00) match TradingView's source. Periods of several years
   start in years that divide by their length. "Use daily-based values" (on by default) takes the levels from the

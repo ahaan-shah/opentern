@@ -6552,6 +6552,9 @@ msgstr "Найдено в сети: {0}"
 msgid "Seasonality"
 msgstr "Сезонность"
 
+msgid "Seasonality by Year"
+msgstr "Сезонность по годам"
+
 msgid "Seconds"
 msgstr "Секунды"
 

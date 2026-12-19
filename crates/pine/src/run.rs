@@ -209,16 +209,9 @@ impl Frame {
     }
 
     pub fn refs(&self, out: &mut Vec<u32>) {
-        fn walk(v: &V, out: &mut Vec<u32>) {
-            match v {
-                V::Ref(r) => out.push(*r),
-                V::Tuple(t) => t.iter().for_each(|x| walk(x, out)),
-                _ => {}
-            }
-        }
-        self.v.iter().for_each(|v| walk(v, out));
+        self.v.iter().for_each(|v| v.refs(out));
         for r in self.hist.iter().flatten() {
-            r.iter().for_each(|v| walk(v, out));
+            r.iter().for_each(|v| v.refs(out));
         }
         for c in self.calls.iter().flatten() {
             c.refs(out);
@@ -1313,6 +1306,13 @@ impl X<'_> {
             S::LetTuple(slots, e) => {
                 let v = self.eval(e, f, root)?;
                 match &v {
+                    V::Tuple(items) if items.len() != slots.len() => {
+                        return Err(Stop::Err(format!(
+                            "There are {} names on the left, but {} values on the right.",
+                            slots.len(),
+                            items.len()
+                        )));
+                    }
                     V::Tuple(items) => {
                         for (k, s) in slots.iter().enumerate() {
                             if let Some(s) = s {

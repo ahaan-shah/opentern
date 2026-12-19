@@ -22,6 +22,24 @@ pub enum V {
 }
 
 impl V {
+    /// The objects it holds, its tuple's too.
+    pub(crate) fn refs(&self, out: &mut Vec<u32>) {
+        match self {
+            V::Ref(r) => out.push(*r),
+            V::Tuple(t) => t.iter().for_each(|x| x.refs(out)),
+            _ => {}
+        }
+    }
+
+    /// The same, holding the objects `to` says instead.
+    pub(crate) fn moved(&self, to: &std::collections::HashMap<u32, u32>) -> V {
+        match self {
+            V::Ref(r) => V::Ref(to.get(r).copied().unwrap_or(*r)),
+            V::Tuple(t) => V::Tuple(t.iter().map(|x| x.moved(to)).collect()),
+            v => v.clone(),
+        }
+    }
+
     pub fn str(s: impl Into<Arc<str>>) -> V {
         V::Str(s.into())
     }

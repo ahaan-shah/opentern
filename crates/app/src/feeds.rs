@@ -7,6 +7,7 @@
 //! only steps them over the newest bars (see `App::update_pine`).
 
 use crate::app::App;
+use crate::chart::profile::{Inner, Need};
 use opentern_core::calendar::Market;
 use opentern_core::{Bar, Symbol, Timeframe, Unit};
 use opentern_pine::PineStudy;
@@ -198,6 +199,8 @@ impl App {
         self.lend_next();
         let daily = self.daily_need();
         let now = Instant::now();
+        let inner = self.inner_needs();
+        self.lend_inner(&inner);
         let count_for = |tf| bars_needed(&self.chart.bars, self.chart.tf, tf);
         let left = (self.chart.view.right - self.visible_bars()).max(0.0) as usize;
         let mut sends = Vec::new();
@@ -264,6 +267,54 @@ impl App {
                 }
             }
         }
+        // The smaller bars its volume profiles are built from.
+        for (key, need) in &inner {
+            let st = &mut self.feeds_state;
+            // Some more than now, so moving back a little asks for nothing.
+            let count = need.count + need.count / 2;
+            match st.reqs.get_mut(key) {
+                Some(r) if r.pending => {}
+                Some(r) if r.count >= need.count => {
+                    // Only what's new; the rest stands.
+                    if now - r.asked > REFRESH {
+                        r.asked = now;
+                        r.pending = true;
+                        let had = self.feeds.read().unwrap_or_else(|e| e.into_inner());
+                        let since = had.get(key).and_then(|b| b.last()).map(|b| b.time);
+                        let ms = r.tf.millis().unwrap_or(60_000).max(1);
+                        let tail = since.map_or(r.count, |t| {
+                            let ago = jiff::Timestamp::now().as_millisecond() - t;
+                            (ago.max(0) / ms) as usize + 50
+                        });
+                        sends.push((r.seq, r.symbol.clone(), r.tf, tail.min(r.count)));
+                    }
+                }
+                Some(r) => {
+                    r.asked = now;
+                    r.pending = true;
+                    r.count = count;
+                    sends.push((r.seq, r.symbol.clone(), r.tf, count));
+                }
+                None => {
+                    st.next_seq += 1;
+                    let seq = SEQ_BASE + st.next_seq;
+                    let symbol = self.chart.symbol.id.clone();
+                    sends.push((seq, symbol.clone(), need.tf, count));
+                    st.reqs.insert(
+                        key.clone(),
+                        FeedReq {
+                            symbol,
+                            tf: need.tf,
+                            seq,
+                            first: None,
+                            asked: now,
+                            pending: true,
+                            count,
+                        },
+                    );
+                }
+            }
+        }
         // Refresh the minute-old feeds this chart's scripts read. Any other
         // is another chart's to refresh, or nobody's (issue #131).
         for (key, r) in &mut self.feeds_state.reqs {
@@ -276,6 +327,60 @@ impl App {
         for (seq, sym, tf, count) in sends {
             let symbol = self.feed_symbol(&sym);
             self.hub.send(opentern_data::Request::Fetch { seq, symbol, tf, count });
+        }
+    }
+
+    /// The smaller bars the chart's volume profiles need, with their feeds'
+    /// keys: their own, as a script's feed of the same interval may have to
+    /// reach further back.
+    fn inner_needs(&self) -> Vec<(String, Need)> {
+        let right = self.chart.view.right;
+        let left = (right - self.visible_bars()).max(0.0) as usize;
+        self.chart
+            .inner_needs(left, right.max(0.0).ceil() as usize)
+            .into_iter()
+            .map(|n| {
+                let key = opentern_pine::feed_key(&self.chart.symbol.id, n.tf);
+                (format!("{key}|profile"), n)
+            })
+            .collect()
+    }
+
+    /// Hands the chart the smaller bars that are in. The ones it had stay
+    /// until those it needs now are.
+    fn lend_inner(&mut self, needs: &[(String, Need)]) {
+        let chart = &mut self.chart;
+        let mine = |i: &Inner| i.symbol == chart.symbol.id && i.chart_tf == chart.tf;
+        if needs.is_empty() {
+            chart.inner.clear();
+            return;
+        }
+        chart.inner.retain(mine);
+        let feeds = self.feeds.read().unwrap_or_else(|e| e.into_inner());
+        if needs.iter().all(|(k, _)| feeds.contains_key(k)) {
+            chart.inner.retain(|i| needs.iter().any(|(_, n)| n.tf == i.tf));
+        }
+        for (key, need) in needs {
+            let Some(bars) = feeds.get(key) else { continue };
+            if chart.inner.iter().any(|i| Arc::ptr_eq(&i.bars, bars)) {
+                continue;
+            }
+            let market = Market::of(&chart.symbol);
+            let keys = bars
+                .iter()
+                .map(|b| match chart.tf.is_intraday() {
+                    true => b.time,
+                    false => crate::chart::trading_day(market, &chart.sym_tz, b.time),
+                })
+                .collect();
+            chart.inner.retain(|i| i.tf != need.tf);
+            chart.inner.push(Inner {
+                symbol: chart.symbol.id.clone(),
+                chart_tf: chart.tf,
+                tf: need.tf,
+                bars: bars.clone(),
+                keys,
+            });
         }
     }
 

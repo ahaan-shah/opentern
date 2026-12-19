@@ -2,10 +2,10 @@
 //! Anchored volume profiles), Seasonality and VWAP from an anchor: the
 //! numbers only, shared by the chart's built-ins and drawing tools.
 //!
-//! Without lower-timeframe data, each bar's volume is spread evenly over
-//! the price rows its high–low range covers (TradingView uses intrabar
-//! data where it has it, so rows can differ a little; see
-//! `docs/indicators.md`).
+//! As on TradingView, a profile is built from the smaller bars inside the
+//! chart's (`inside`), each one's volume spread evenly over the price rows
+//! its high–low range covers; the chart's own bars stand in where there are
+//! none (see `docs/indicators.md`).
 
 use opentern_core::Bar;
 
@@ -44,10 +44,49 @@ impl Profile {
     }
 }
 
-/// The profile of `bars` with `rows` price rows; `value_area` is a share
-/// (0.7 for TradingView's 70%).
-pub fn volume_profile(bars: &[Bar], rows: usize, value_area: f64) -> Option<Profile> {
-    let rows = rows.clamp(1, 1000);
+/// A row's height in whole ticks, by TradingView's rule: the height asked
+/// for rounded up or down, whichever gives nearer the rows asked for.
+fn row_ticks(ticks: f64, rows: usize) -> f64 {
+    let each = ticks / rows as f64;
+    let (a, b) = (each.floor().max(1.0), each.ceil().max(1.0));
+    let off = |h: f64| ((ticks / h).ceil() - rows as f64).abs();
+    if off(a) <= off(b) { a } else { b }
+}
+
+/// The bars a profile of `bars[a..=b]` is built from: for each, the smaller
+/// bars inside it (`keys` are their times on the chart's clock, in order),
+/// or itself when they don't reach back that far or have no volume. `step`
+/// is the last bar's length. What the chart's last bar has traded since the
+/// smaller ones came is added as it is.
+pub fn inside(bars: &[Bar], a: usize, b: usize, step: i64, small: &[Bar], keys: &[i64]) -> Vec<Bar> {
+    let mut out = Vec::new();
+    for i in a..=b.min(bars.len().saturating_sub(1)) {
+        let Some(bar) = bars.get(i) else { break };
+        let end = bars.get(i + 1).map_or(bar.time.saturating_add(step), |n| n.time);
+        let from = keys.partition_point(|k| *k < bar.time);
+        let to = keys.partition_point(|k| *k < end);
+        let part = small.get(from..to).unwrap_or(&[]);
+        let sum: f64 = part.iter().map(|s| s.volume).filter(|v| v.is_finite()).sum();
+        if sum <= 0.0 || keys.first().is_none_or(|k| *k > bar.time && from == 0) {
+            out.push(*bar);
+            continue;
+        }
+        out.extend_from_slice(part);
+        if i + 1 == bars.len() && bar.volume > sum {
+            out.push(Bar {
+                volume: bar.volume - sum,
+                ..*bar
+            });
+        }
+    }
+    out
+}
+
+/// The profile of `bars` with about `rows` price rows, each a whole number
+/// of `tick`s high (0: any height); `value_area` is a share (0.7 for
+/// TradingView's 70%).
+pub fn volume_profile(bars: &[Bar], rows: usize, value_area: f64, tick: f64) -> Option<Profile> {
+    let mut rows = rows.clamp(1, 1000);
     let lo = bars
         .iter()
         .map(|b| b.low)
@@ -62,7 +101,15 @@ pub fn volume_profile(bars: &[Bar], rows: usize, value_area: f64) -> Option<Prof
         return None;
     }
     let span = if hi > lo { hi - lo } else { lo.abs().max(1.0) * 1e-6 };
-    let step = span / rows as f64;
+    let mut step = span / rows as f64;
+    if tick > 0.0 && hi > lo {
+        let ticks = (span / tick).round();
+        if ticks >= 1.0 {
+            let each = row_ticks(ticks, rows);
+            rows = (ticks / each).ceil() as usize;
+            step = each * tick;
+        }
+    }
     let mut up = vec![0.0; rows];
     let mut down = vec![0.0; rows];
     for b in bars {
@@ -89,7 +136,9 @@ pub fn volume_profile(bars: &[Bar], rows: usize, value_area: f64) -> Option<Prof
         .max_by(|a, b| total(*a).partial_cmp(&total(*b)).unwrap_or(std::cmp::Ordering::Equal))
         .unwrap_or(0);
     // Value area: grow from the POC, adding whichever neighbour has more
-    // volume, until it holds `value_area` of the total (the usual method).
+    // volume, until it holds `value_area` of the total (the usual method;
+    // TradingView stops a row short of it). Of two alike, the one nearer the
+    // POC, then the one above.
     let sum: f64 = (0..rows).map(total).sum();
     let target = sum * value_area.clamp(0.0, 1.0);
     let (mut val, mut vah) = (poc, poc);
@@ -97,7 +146,8 @@ pub fn volume_profile(bars: &[Bar], rows: usize, value_area: f64) -> Option<Prof
     while acc < target && (val > 0 || vah + 1 < rows) {
         let below = if val > 0 { total(val - 1) } else { -1.0 };
         let above = if vah + 1 < rows { total(vah + 1) } else { -1.0 };
-        if above >= below {
+        let nearer = vah - poc <= poc - val;
+        if above > below || (above == below && nearer) {
             vah += 1;
             acc += above;
         } else {
@@ -258,7 +308,7 @@ mod tests {
             bar(0, 10.0, 20.0, 10.0, 15.0, 100.0),
             bar(1, 15.0, 15.0, 12.0, 12.0, 30.0),
         ];
-        let p = volume_profile(&bars, 10, 0.7).unwrap();
+        let p = volume_profile(&bars, 10, 0.7, 0.0).unwrap();
         let total: f64 = (0..p.rows()).map(|i| p.total(i)).sum();
         assert!((total - 130.0).abs() < 1e-9);
         // The up bar covers every row equally; the down bar rows 2..=4.
@@ -268,6 +318,43 @@ mod tests {
         assert!(p.val <= p.poc && p.vah >= p.poc);
         let va: f64 = (p.val..=p.vah).map(|i| p.total(i)).sum();
         assert!(va >= 0.7 * 130.0);
+    }
+
+    /// TradingView's own examples: 100 ticks in 25 rows are 4 ticks each;
+    /// in 30 rows, 3 ticks each and 34 rows.
+    #[test]
+    fn rows_are_whole_ticks() {
+        let bars = [bar(0, 10.0, 11.0, 10.0, 11.0, 5.0)];
+        for (asked, rows, ticks) in [(25, 25, 4.0), (30, 34, 3.0), (1000, 100, 1.0)] {
+            let p = volume_profile(&bars, asked, 0.7, 0.01).unwrap();
+            assert_eq!(p.rows(), rows);
+            assert!((p.step - ticks * 0.01).abs() < 1e-12);
+            let total: f64 = (0..p.rows()).map(|i| p.total(i)).sum();
+            assert!((total - 5.0).abs() < 1e-9);
+        }
+    }
+
+    #[test]
+    fn profiles_take_the_smaller_bars_inside() {
+        let hours = [
+            bar(0, 1.0, 9.0, 1.0, 9.0, 10.0),
+            bar(60, 9.0, 9.0, 1.0, 2.0, 10.0),
+            bar(120, 2.0, 5.0, 2.0, 5.0, 12.0),
+        ];
+        // They start in the second bar; the third has traded 4 more since.
+        let small = [
+            bar(60, 9.0, 9.0, 8.0, 8.0, 9.0),
+            bar(90, 8.0, 8.0, 1.0, 2.0, 1.0),
+            bar(120, 2.0, 3.0, 2.0, 3.0, 8.0),
+            bar(180, 5.0, 5.0, 5.0, 5.0, 99.0),
+        ];
+        let keys: Vec<i64> = small.iter().map(|b| b.time).collect();
+        let all = inside(&hours, 0, 2, 60, &small, &keys);
+        let volumes: Vec<f64> = all.iter().map(|b| b.volume).collect();
+        assert_eq!(volumes, [10.0, 9.0, 1.0, 8.0, 4.0]);
+        // A bar that isn't the chart's last gets nothing added.
+        assert_eq!(inside(&hours, 1, 1, 60, &small, &keys).len(), 2);
+        assert_eq!(inside(&hours, 0, 2, 60, &[], &[]), hours);
     }
 
     #[test]

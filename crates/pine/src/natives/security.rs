@@ -137,6 +137,10 @@ impl Contexts {
     }
 }
 
+/// Before a symbol, Opentern's own: its bars from the provider, even when
+/// they could be made of the chart's (which may not reach back as far).
+const ALL: &str = "@all:";
+
 /// Rough length, to tell higher from lower timeframes.
 pub(crate) fn approx_ms(tf: Timeframe) -> i64 {
     tf.millis().unwrap_or(match tf.unit {
@@ -164,7 +168,7 @@ pub(crate) fn security(x: &mut X, sec: &Sec, f: &mut Frame, root: Option<&Frame>
     } else {
         parse_tf(tf_s).ok_or_else(|| Stop::Err(format!("\"{tf_s}\" isn't a timeframe.")))?
     };
-    let mut ha = false;
+    let (mut ha, mut all) = (false, false);
     let symbol: Option<Arc<str>> = match &sec.symbol {
         Some(e) => {
             let v = x.eval(e, f, root)?;
@@ -172,6 +176,13 @@ pub(crate) fn security(x: &mut X, sec: &Sec, f: &mut Frame, root: Option<&Frame>
             let s = match s.strip_prefix(HEIKIN_ASHI) {
                 Some(rest) => {
                     ha = true;
+                    rest
+                }
+                None => s,
+            };
+            let s = match s.strip_prefix(ALL) {
+                Some(rest) => {
+                    all = true;
                     rest
                 }
                 None => s,
@@ -184,7 +195,7 @@ pub(crate) fn security(x: &mut X, sec: &Sec, f: &mut Frame, root: Option<&Frame>
     let body = sec.body(x.p);
     let gaps = !sec.lower && truthy(&x.eval(&sec.gaps, f, root)?);
     let lookahead = !sec.lower && truthy(&x.eval(&sec.lookahead, f, root)?);
-    let fed = sec.lower || symbol.is_some() || approx_ms(tf) < approx_ms(here);
+    let fed = all || sec.lower || symbol.is_some() || approx_ms(tf) < approx_ms(here);
 
     let contexts = &mut f.secs[sec.site as usize].0;
     let at = match contexts
@@ -345,7 +356,13 @@ fn finish(x: &mut X, sec: &SecBody, st: &mut SecState) -> Result<(), Stop> {
 fn peek(x: &mut X, sec: &SecBody, st: &SecState) -> Result<V, Stop> {
     let mut tmp = st.clone();
     let mut fr = std::mem::replace(&mut tmp.frame, Frame::new(&sec.layout));
-    run_on(x, sec, &mut tmp, &mut fr)
+    // Its variables are copies, but the arrays and maps in them are shared:
+    // what this run adds to one would stay.
+    let mut held = Vec::new();
+    fr.refs(&mut held);
+    let kept = x.g.heap.keep(held);
+    let v = run_on(x, sec, &mut tmp, &mut fr);
+    Ok(x.g.heap.put_back(kept, v?))
 }
 
 /// This symbol at the same or a longer interval, built from the bars here.

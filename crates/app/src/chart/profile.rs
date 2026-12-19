@@ -11,10 +11,162 @@ use crate::i18n::{nt, tr};
 use crate::theme;
 use egui::epaint::Mesh;
 use egui::{Align2, Color32, Painter, Rect, Stroke, pos2};
+use opentern_core::calendar::Market;
+use opentern_core::{Bar, Timeframe};
 use opentern_series::Rgba;
 use opentern_series::builtins::charted::{VP_DOWN, VP_POC, VP_UP, VP_VA_DOWN, VP_VA_UP};
 use opentern_series::builtins::colour_of;
-use opentern_series::profile::{Profile, SeasonYear, volume_profile};
+use opentern_series::profile::{Profile, SeasonYear, inside, volume_profile};
+use std::sync::Arc;
+
+/// Smaller bars than the chart's, for its volume profiles (`App::lend_inner`).
+pub struct Inner {
+    /// What they're for: another symbol's or interval's are no use.
+    pub symbol: String,
+    pub chart_tf: Timeframe,
+    pub tf: Timeframe,
+    pub bars: Arc<Vec<Bar>>,
+    /// Their times on the chart's clock: their trading day's on a daily or
+    /// longer chart.
+    pub keys: Vec<i64>,
+}
+
+/// Bars a range's profile may take, as on TradingView.
+const RANGE_BARS: f64 = 5_000.0;
+/// The most bars of one size to load, back from now.
+const MOST: f64 = 20_000.0;
+
+/// A size of smaller bars the chart's profiles need, and how many, back from
+/// the newest.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Need {
+    pub tf: Timeframe,
+    pub count: usize,
+}
+
+/// About how many bars of `ms` one of the chart's holds while trading.
+fn per_bar(market: Market, chart: Timeframe, ms: i64) -> f64 {
+    let (hours, week, month) = match market {
+        Market::Crypto => (24.0, 7.0, 30.5),
+        Market::Forex | Market::Other => (24.0, 5.0, 22.0),
+        Market::Us => (6.5, 5.0, 21.0),
+        Market::India => (6.25, 5.0, 21.0),
+        Market::Exchange(_) => (8.5, 5.0, 21.0),
+    };
+    let day = (hours * 3_600_000.0 / ms as f64).max(1.0);
+    let count = chart.count as f64;
+    match chart.unit {
+        opentern_core::Unit::Day => day * count,
+        opentern_core::Unit::Week => day * week * count,
+        opentern_core::Unit::Month => day * month * count,
+        _ => chart.millis().unwrap_or(ms) as f64 / ms as f64,
+    }
+}
+
+/// The smaller bars to build a profile of the chart's bars `a..=b` (of `n`)
+/// from: TradingView's rule for a range (the smallest size with under 5,000
+/// in it) or for sessions (by the chart's interval).
+fn need(market: Market, chart: Timeframe, (a, b, n): (usize, usize, usize), session: bool) -> Option<Need> {
+    let chart_ms = chart.millis().unwrap_or(30 * 86_400_000);
+    let mins = chart_ms / 60_000;
+    let least = match mins {
+        _ if !session => 1,
+        0..=15 => 1,
+        16..=30 => 5,
+        31..=60 => 10,
+        61..=120 => 15,
+        121..=240 => 30,
+        _ => 60,
+    };
+    [1i64, 5, 10, 15, 30, 60, 240, 1440].into_iter().find_map(|m| {
+        // 10 minutes are in the sessions' list only.
+        if m < least || m >= mins || (m == 10 && !session) {
+            return None;
+        }
+        let each = per_bar(market, chart, m * 60_000);
+        let fits = session || (b + 1 - a) as f64 * each < RANGE_BARS;
+        let count = (n - a) as f64 * each;
+        let label = if m == 1440 { "1D".to_string() } else { m.to_string() };
+        (fits && count <= MOST).then(|| Need {
+            tf: Timeframe::parse(&label).expect("a timeframe"),
+            count: count as usize + 50,
+        })
+    })
+}
+
+impl Chart {
+    /// Whether a bar stands for a stretch of time (not a brick or a column).
+    fn bars_are_time(&self) -> bool {
+        self.raw.len() == self.bars.len() && self.raw.first().map(|b| b.time) == self.bars.first().map(|b| b.time)
+    }
+
+    /// The smaller bars its volume profiles need, `first..=last` on screen.
+    pub(crate) fn inner_needs(&self, first: usize, last: usize) -> Vec<Need> {
+        let n = self.bars.len();
+        let last = last.min(n.saturating_sub(1));
+        if n == 0 || first > last || !self.bars_are_time() {
+            return Vec::new();
+        }
+        let market = Market::of(&self.symbol);
+        let mut out: Vec<Need> = Vec::new();
+        let mut add = |range: (usize, usize), session: bool| {
+            if let Some(x) = need(market, self.tf, (range.0, range.1, n), session) {
+                match out.iter_mut().find(|o| o.tf == x.tf) {
+                    Some(o) => o.count = o.count.max(x.count),
+                    None => out.push(x),
+                }
+            }
+        };
+        for s in self.studies.iter().filter(|s| s.pane == 0 && s.shown(self.tf)) {
+            match s.meta().id {
+                "vpvr" => add((first, last), false),
+                "vpsv" => add((self.session_start(first), last), true),
+                _ => {}
+            }
+        }
+        for d in &self.drawings {
+            if let Some(r) = super::draw::profile_range(d, &self.bars, self.tf) {
+                add(r, false);
+            }
+        }
+        out
+    }
+
+    /// The first bar of the session bar `i` is in.
+    fn session_start(&self, i: usize) -> usize {
+        (0..=i)
+            .rev()
+            .find(|k| self.sessions.get(*k).copied().unwrap_or(true))
+            .unwrap_or(0)
+    }
+
+    /// The bars to build a volume profile of `a..=b` from: the smallest
+    /// there are that reach back to `a`, or else the ones that reach furthest.
+    pub(crate) fn profile_bars(&self, a: usize, b: usize) -> Vec<Bar> {
+        let own = || self.bars.get(a..=b).map(<[Bar]>::to_vec).unwrap_or_default();
+        let Some(from) = self.bars.get(a).map(|b| b.time) else {
+            return Vec::new();
+        };
+        if !self.bars_are_time() {
+            return own();
+        }
+        let start = |i: &&Inner| i.keys.first().copied().unwrap_or(i64::MAX);
+        let mine = || {
+            self.inner
+                .iter()
+                .filter(|i| i.symbol == self.symbol.id && i.chart_tf == self.tf)
+        };
+        let inner = mine()
+            .filter(|i| start(i) <= from)
+            .min_by_key(|i| i.tf.millis())
+            .or_else(|| mine().min_by_key(start));
+        let step = self.tf.millis().unwrap_or(30 * 86_400_000);
+        match inner {
+            Some(i) => inside(&self.bars, a, b, step, &i.bars, &i.keys),
+            None => own(),
+        }
+    }
+}
 
 /// How a profile is drawn.
 pub struct ProfileLook {
@@ -135,8 +287,12 @@ pub fn paint_overlays(p: &Painter, chart: &Chart, y: &YMap, x: &XMap, first: usi
         let ins = &s.inst.inputs;
         match s.meta().id {
             "vpvr" => {
-                let Some(prof) = volume_profile(&chart.bars[first..=last], ins.len("rows"), ins.float("va") / 100.0)
-                else {
+                let Some(prof) = volume_profile(
+                    &chart.profile_bars(first, last),
+                    ins.len("rows"),
+                    ins.float("va") / 100.0,
+                    chart.symbol.tick_size,
+                ) else {
                     continue;
                 };
                 let width = rect.width() * (ins.float("width") / 100.0) as f32;
@@ -156,17 +312,18 @@ pub fn paint_overlays(p: &Painter, chart: &Chart, y: &YMap, x: &XMap, first: usi
             "vpsv" => {
                 let look = ProfileLook::from_study(s);
                 // Back to the start of the first visible session.
-                let mut start = first;
-                while start > 0 && !chart.sessions.get(start).copied().unwrap_or(true) {
-                    start -= 1;
-                }
-                let mut a = start;
+                let mut a = chart.session_start(first);
                 while a <= last {
                     let mut b = a + 1;
                     while b < n && !chart.sessions.get(b).copied().unwrap_or(true) {
                         b += 1;
                     }
-                    let Some(prof) = volume_profile(&chart.bars[a..b], ins.len("rows"), ins.float("va") / 100.0) else {
+                    let Some(prof) = volume_profile(
+                        &chart.profile_bars(a, b - 1),
+                        ins.len("rows"),
+                        ins.float("va") / 100.0,
+                        chart.symbol.tick_size,
+                    ) else {
                         a = b;
                         continue;
                     };
@@ -282,5 +439,29 @@ pub fn paint_seasonality(p: &Painter, years: &[SeasonYear], y: &YMap, rect: Rect
             theme::regular(10.5),
             text,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// TradingView's sizes: under 5,000 bars in a range, by the interval
+    /// for sessions, and never more than we load.
+    #[test]
+    fn profiles_pick_tradingviews_sizes() {
+        let tf = |s: &str| Timeframe::parse(s).unwrap();
+        let of = |m, c: &str, a, b, n, s| need(m, tf(c), (a, b, n), s).map(|x| x.tf.label());
+        let label = |s: &str| Some(tf(s).label());
+        // 200 days of a coin: 4,800 hours; of a US share, 2,600 half hours.
+        assert_eq!(of(Market::Crypto, "1D", 800, 999, 1000, false), label("60"));
+        assert_eq!(of(Market::Us, "1D", 800, 999, 1000, false), label("30"));
+        assert_eq!(of(Market::Crypto, "60", 920, 999, 1000, false), label("1"));
+        assert_eq!(of(Market::Crypto, "1", 0, 99, 100, false), None);
+        for (chart, small) in [("5", "1"), ("30", "5"), ("60", "10"), ("120", "15"), ("240", "30")] {
+            assert_eq!(of(Market::Crypto, chart, 950, 999, 1000, true), label(small), "{chart}");
+        }
+        // A short range long ago would mean loading everything since.
+        assert_eq!(of(Market::Crypto, "60", 0, 20, 10_000, false), label("30"));
     }
 }

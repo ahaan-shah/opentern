@@ -80,10 +80,15 @@ fn lex_line(s: &str, line: usize) -> Result<Vec<Tok>, Error> {
                 j += 1;
             }
             let hex: String = c[i + 1..j].iter().collect();
+            if hex.is_empty() && !c.get(j).is_some_and(|x| x.is_alphanumeric()) {
+                return Err(Error::at(line, "A comment starts with //, not #."));
+            }
             let v = match hex.len() {
                 6 => u32::from_str_radix(&hex, 16).map(|v| (v << 8) | 0xFF),
                 8 => u32::from_str_radix(&hex, 16),
                 _ => {
+                    let rest = c[j..].iter().take_while(|x| x.is_alphanumeric());
+                    let hex: String = hex.chars().chain(rest.copied()).collect();
                     return Err(Error::at(
                         line,
                         format!("\"#{hex}\" isn't a colour (use #RRGGBB or #RRGGBBAA)."),
@@ -115,6 +120,13 @@ fn lex_line(s: &str, line: usize) -> Result<Vec<Tok>, Error> {
                 }
             }
             let text: String = c[i..j].iter().filter(|x| **x != '_').collect();
+            if c.get(j).is_some_and(|x| x.is_alphabetic()) {
+                let name: String = c[i..]
+                    .iter()
+                    .take_while(|x| x.is_alphanumeric() || **x == '_')
+                    .collect();
+                return Err(Error::at(line, format!("A name can't start with a digit: \"{name}\".")));
+            }
             if float {
                 out.push(Tok::Float(
                     text.parse()
@@ -144,11 +156,23 @@ fn lex_line(s: &str, line: usize) -> Result<Vec<Tok>, Error> {
         }
         let rest: String = c[i..c.len().min(i + 2)].iter().collect();
         match OPS.iter().find(|op| rest.starts_with(**op)) {
+            Some(&"!") => return Err(Error::at(line, "Pine uses 'not' instead of '!'.")),
             Some(op) => {
                 out.push(Tok::Op(op));
                 i += op.len();
             }
-            None => return Err(Error::at(line, format!("Unexpected character '{ch}'."))),
+            None => {
+                return Err(Error::at(
+                    line,
+                    match ch {
+                        '&' => "Pine uses 'and' instead of '&&'.".into(),
+                        '|' => "Pine uses 'or' instead of '||'.".into(),
+                        ';' => "Pine lines don't end with ';': take it out.".into(),
+                        '“' | '”' | '‘' | '’' => format!("Use a straight quote (\" or ') instead of {ch}."),
+                        _ => format!("Unexpected character '{ch}'."),
+                    },
+                ));
+            }
         }
     }
     Ok(out)
@@ -216,6 +240,7 @@ pub fn lines(src: &str) -> Result<Vec<Line>, Error> {
     let mut open = false;
     // The brackets still open, and the lines they're on.
     let mut brackets: Vec<(&str, usize)> = Vec::new();
+    let mut last_line = 0;
     let mut phys = src.lines().enumerate();
     while let Some((n, raw)) = phys.next() {
         let line_no = n + 1;
@@ -256,11 +281,26 @@ pub fn lines(src: &str) -> Result<Vec<Line>, Error> {
         // multiple of four" indent.
         let cont = open || (spaces % 4 != 0 && !out.is_empty());
         if cont && let Some(prev) = out.last_mut() {
+            // Outside brackets a wrapped line is indented: at the very left
+            // it's a statement of its own, and the one before is cut short.
+            if spaces == 0 && depth(&prev.toks) <= 0 {
+                let says = match prev.toks.as_slice() {
+                    [.., Tok::Ident(n), Tok::Op(a @ ("+" | "-")), Tok::Op(b)] if a == b => {
+                        format!("Pine has no '{a}{a}': write {n} {a}= 1.")
+                    }
+                    [.., Tok::Op(o)] => format!("Something's missing after '{o}'."),
+                    [.., Tok::Ident(w)] => format!("Something's missing after '{w}'."),
+                    _ => "The line ends too early.".into(),
+                };
+                return Err(Error::at(last_line, says));
+            }
+            last_line = line_no;
             prev.toks.extend(toks);
             open = depth(&prev.toks) > 0 || ends_open(&prev.toks);
             continue;
         }
         open = depth(&toks) > 0 || ends_open(&toks);
+        last_line = line_no;
         out.push(Line {
             indent: spaces / 4,
             toks,
@@ -273,6 +313,9 @@ pub fn lines(src: &str) -> Result<Vec<Line>, Error> {
         && let Some((close, line)) = brackets.last()
     {
         return Err(Error::at(*line, format!("Missing '{close}'.")));
+    }
+    if let Some(Tok::Op(o)) = out.last().filter(|l| ends_open(&l.toks)).and_then(|l| l.toks.last()) {
+        return Err(Error::at(last_line, format!("Something's missing after '{o}'.")));
     }
     // A comma after a line's last statement says nothing more.
     for l in &mut out {

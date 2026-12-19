@@ -6552,6 +6552,9 @@ msgstr "Sökte på webben: {0}"
 msgid "Seasonality"
 msgstr "Säsongsmönster"
 
+msgid "Seasonality by Year"
+msgstr "Säsongsmönster per år"
+
 msgid "Seconds"
 msgstr "Sekunder"
 

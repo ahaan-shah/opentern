@@ -390,6 +390,8 @@ pub struct Chart {
     /// The symbol's daily bars (with its id), for the studies that read them
     /// on any interval (`App::lend_daily`).
     pub(crate) daily: Option<(String, opentern_series::study::Daily)>,
+    /// Smaller bars for its volume profiles (`App::lend_inner`).
+    pub(crate) inner: Vec<profile::Inner>,
     /// The next session the studies were last told of (`App::lend_next`).
     pub(crate) next_lent: Option<(i64, i64)>,
     in_view: InView,
@@ -687,6 +689,7 @@ impl Chart {
             raw: Vec::new(),
             real: None,
             daily: None,
+            inner: Vec::new(),
             next_lent: None,
             in_view: InView::default(),
             brick: 0.0,

@@ -382,6 +382,12 @@ keep their original pane.
   frame; `timing_heavy_script` in Pine's conformance tests the script itself.
 
 ## Feeds: other symbols and timeframes in Pine (Oct 2026)
+- `"@all:" + syminfo.tickerid` (ours, for the bundled scripts) reads the symbol's own
+  higher interval from a feed instead of building it from the chart's bars, which may
+  not reach back as far. A look ahead or at the forming bar (`security.rs` `peek`) runs
+  on a copy; `Heap::keep`/`put_back` put back the arrays, maps and objects it changed.
+- The chart's volume profiles take their smaller bars through the same store, under
+  keys of their own (`…|profile`; `App::lend_inner`, `Chart::inner`).
 - `opentern_pine::Env::feeds` (`Feeds` = shared map `"SYMBOL|tf"` → bars). A
   `request.security` on another symbol, or below the chart's timeframe, or
   `security_lower_tf`, reads its feed; a missing feed gives `na` and is listed

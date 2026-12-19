@@ -28,6 +28,12 @@ pub const BUNDLED: &[Bundled] = &[
         category: opentern_series::study::Category::Bands,
         source: include_str!("../assets/scripts/bollinger_bars.pine"),
     },
+    Bundled {
+        file: "@opentern/seasonality.pine",
+        name: "Seasonality",
+        category: opentern_series::study::Category::Trend,
+        source: include_str!("../assets/scripts/seasonality.pine"),
+    },
     // The chart's perpetual's `…_OI` ticker (`opentern_data::oi`).
     Bundled {
         file: "@opentern/open_interest.pine",

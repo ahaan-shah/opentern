@@ -429,6 +429,9 @@ fn compile_here(src: &str, file: &str, env: Env) -> Result<Script, Error> {
     let lines = lexer::lines(src)?;
     let version = version_of(src);
     let ast = parser::Parser::new(lines).program()?;
+    if version >= 5 {
+        compile::twice(&ast)?;
+    }
     let _repeats = args::Repeats::allow(version < 6);
     let prog = compile::compile(&ast, version, env, file)?;
     let meta = compile::meta(&prog, file);

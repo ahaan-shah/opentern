@@ -6552,6 +6552,9 @@ msgstr "वेब पर खोजा: {0}"
 msgid "Seasonality"
 msgstr "मौसमी रुझान"
 
+msgid "Seasonality by Year"
+msgstr "साल के अनुसार सीज़नैलिटी"
+
 msgid "Seconds"
 msgstr "सेकंड"
 

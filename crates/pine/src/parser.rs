@@ -247,7 +247,17 @@ impl Parser {
                 break;
             }
             if l.indent > indent {
-                return Err(Error::at(l.line, "This line is indented more than it should be."));
+                // `f(x)` and an indented line: a function without its arrow.
+                let call = matches!(out.last(), Some(Stmt::Expr(Expr::Call { callee, args }, _))
+                    if !callee.contains('.') && args.iter().all(|a| a.name.is_none() && matches!(a.value, Expr::Name(_))));
+                return Err(Error::at(
+                    l.line,
+                    if call {
+                        "This line is indented, but nothing above it starts a block (a function needs '=>' after its brackets)."
+                    } else {
+                        "This line is indented more than it should be."
+                    },
+                ));
             }
             out.push(self.statement(indent)?);
         }
@@ -268,6 +278,18 @@ impl Parser {
         } else {
             Ok(Vec::new())
         }
+    }
+
+    /// The block `what` (an `if`, a loop) has to have under it.
+    fn body(&mut self, indent: usize, what: &str, line: usize) -> Result<Block, Error> {
+        let b = self.sub_block(indent)?;
+        if b.is_empty() {
+            return Err(Error::at(
+                line,
+                format!("The '{what}' has nothing under it: indent its lines by 4 spaces."),
+            ));
+        }
+        Ok(b)
     }
 
     fn statement(&mut self, indent: usize) -> Result<Stmt, Error> {
@@ -301,6 +323,24 @@ impl Parser {
             line: line.line,
         };
         let ln = line.line;
+        if let Some(Tok::Ident(w)) = c.peek() {
+            let says = match (w.as_str(), c.peek_at(1)) {
+                ("else", _) => "This 'else' has no 'if' above it at the same indentation.",
+                ("def" | "function" | "func", Some(Tok::Ident(_))) => {
+                    "A function is written without a word before it: name(x) => …"
+                }
+                ("return", Some(t)) if !matches!(t, Tok::Op("=" | ":=" | "(" | "." | ",")) => {
+                    "Pine has no 'return': a function gives back its last line."
+                }
+                ("if" | "for" | "while" | "and" | "or" | "not" | "true" | "false", Some(Tok::Op("="))) => {
+                    return Err(c.err(format!("\"{w}\" is a word of Pine's own and can't be a name.")));
+                }
+                _ => "",
+            };
+            if !says.is_empty() {
+                return Err(c.err(says));
+            }
+        }
         // Library exports are ordinary declarations here.
         c.eat_word("export");
         if c.eat_word("import") {
@@ -540,7 +580,11 @@ impl Parser {
             c.pos = start;
         }
         if persist != Persist::No || ty.is_some() {
-            return Err(c.err("Expected a name and '=' here."));
+            let named = is_name(c.toks.get(save)) && is_name(c.toks.get(save + 1)) && c.toks.len() == save + 2;
+            return Err(match (named, c.toks.get(save + 1)) {
+                (true, Some(Tok::Ident(n))) => c.err(format!("Give \"{n}\" a value, for example {n} = na.")),
+                _ => c.err("Expected a name and '=' here."),
+            });
         }
         c.pos = save;
         if matches!(c.peek(), Some(Tok::Ident(w)) if w == "if" || w == "switch")
@@ -584,7 +628,7 @@ impl Parser {
                     return Err(c.err("Expected 'in'."));
                 }
                 let over = Self::expr(c)?;
-                let body = self.sub_block(indent)?;
+                let body = self.body(indent, "for", ln)?;
                 return Ok(Some(Stmt::ForIn {
                     idx: Some(i),
                     var: v,
@@ -601,7 +645,7 @@ impl Parser {
             let var = c.ident("the loop variable")?;
             if c.eat_word("in") {
                 let over = Self::expr(c)?;
-                let body = self.sub_block(indent)?;
+                let body = self.body(indent, "for", ln)?;
                 return Ok(Some(Stmt::ForIn {
                     idx: None,
                     var,
@@ -617,7 +661,7 @@ impl Parser {
             }
             let to = Self::expr(c)?;
             let step = if c.eat_word("by") { Some(Self::expr(c)?) } else { None };
-            let body = self.sub_block(indent)?;
+            let body = self.body(indent, "for", ln)?;
             return Ok(Some(Stmt::For {
                 var,
                 from,
@@ -629,7 +673,7 @@ impl Parser {
         }
         if c.eat_word("while") {
             let cond = Self::expr(c)?;
-            let body = self.sub_block(indent)?;
+            let body = self.body(indent, "while", ln)?;
             return Ok(Some(Stmt::While { cond, body, line: ln }));
         }
         Ok(None)
@@ -710,9 +754,14 @@ impl Parser {
     fn if_expr(&mut self, c: &mut Cursor, indent: usize) -> Result<Expr, Error> {
         let cond = Self::expr(c)?;
         if !c.done() {
-            return Err(c.err("Put the 'if' body on the following lines, indented."));
+            return Err(c.err(match c.peek() {
+                Some(Tok::Op("=")) => "Use '==' to compare; '=' gives a name its value.",
+                Some(Tok::Op(":")) => "Pine needs no ':' after an 'if': take it out.",
+                Some(Tok::Op("{")) => "Pine has no braces: put the 'if' body on the following lines, indented.",
+                _ => "Put the 'if' body on the following lines, indented.",
+            }));
         }
-        let mut branches = vec![(cond, self.sub_block(indent)?)];
+        let mut branches = vec![(cond, self.body(indent, "if", c.line)?)];
         let mut otherwise = None;
         while self.i < self.lines.len() && self.lines[self.i].indent == indent {
             let line = self.lines[self.i].clone();
@@ -727,9 +776,9 @@ impl Parser {
             };
             if lc.eat_word("if") {
                 let cond = Self::expr(&mut lc)?;
-                branches.push((cond, self.sub_block(indent)?));
+                branches.push((cond, self.body(indent, "else if", lc.line)?));
             } else {
-                otherwise = Some(self.sub_block(indent)?);
+                otherwise = Some(self.body(indent, "else", lc.line)?);
                 break;
             }
         }

@@ -92,7 +92,7 @@ pub(super) fn metas() -> Vec<Meta> {
         ),
         meta(
             "seasonality",
-            "Seasonality",
+            "Seasonality by Year",
             "Seasonality",
             Trend,
             Pane,

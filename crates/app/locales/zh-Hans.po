@@ -6552,6 +6552,9 @@ msgstr "已搜索网页：{0}"
 msgid "Seasonality"
 msgstr "季节性"
 
+msgid "Seasonality by Year"
+msgstr "按年份的季节性"
+
 msgid "Seconds"
 msgstr "秒"
 

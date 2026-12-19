@@ -597,6 +597,69 @@ impl Heap {
         Some(self.alloc(o))
     }
 
+    /// Everything `roots` reach.
+    fn reach(&self, roots: Vec<u32>) -> Vec<u32> {
+        let (mut seen, mut out, mut todo) = (HashSet::new(), Vec::new(), roots);
+        while let Some(r) = todo.pop() {
+            if let Some(o) = self.get(r).filter(|_| seen.insert(r)) {
+                out.push(r);
+                o.refs(&mut todo);
+            }
+        }
+        out
+    }
+
+    /// The collections and user types `roots` reach, as they are: for
+    /// [`Heap::put_back`] after a run that mustn't last.
+    pub fn keep(&self, roots: Vec<u32>) -> Vec<(u32, Arc<Obj>)> {
+        let held = |o: &Obj| matches!(o, Obj::Array(_) | Obj::Map(_) | Obj::Matrix { .. } | Obj::Udt { .. });
+        self.reach(roots)
+            .into_iter()
+            .filter_map(|r| Some((r, self.objs[r as usize].clone().filter(|o| held(o))?)))
+            .collect()
+    }
+
+    /// Puts what `keep` kept back as it was. What the run returned, `v`,
+    /// keeps what it made of them, in objects of its own.
+    pub fn put_back(&mut self, kept: Vec<(u32, Arc<Obj>)>, v: V) -> V {
+        let same = |h: &Heap, (r, o): &(u32, Arc<Obj>)| h.objs[*r as usize].as_ref().is_some_and(|n| Arc::ptr_eq(n, o));
+        if kept.iter().all(|k| same(self, k)) {
+            return v;
+        }
+        let ours: HashSet<u32> = kept.iter().map(|k| k.0).collect();
+        let mut roots = Vec::new();
+        v.refs(&mut roots);
+        let reached = self.reach(roots);
+        let mut moved = HashMap::new();
+        for r in reached.iter().filter(|r| ours.contains(r)) {
+            if let Some(n) = self.shallow_copy(*r) {
+                moved.insert(*r, n);
+            }
+        }
+        for r in reached {
+            let id = moved.get(&r).copied().unwrap_or(r);
+            match self.get_mut(id) {
+                Some(Obj::Array(v) | Obj::Matrix { data: v, .. } | Obj::Udt { fields: v, .. }) => {
+                    v.iter_mut().for_each(|v| *v = v.moved(&moved));
+                }
+                Some(Obj::Map(m)) => {
+                    let pairs: Vec<(V, V)> = m.keys.drain(..).zip(m.vals.drain(..)).collect();
+                    m.index.clear();
+                    for (k, v) in pairs {
+                        m.put(k.moved(&moved), v.moved(&moved));
+                    }
+                }
+                Some(Obj::Slice { of, .. }) => *of = moved.get(of).copied().unwrap_or(*of),
+                _ => {}
+            }
+        }
+        for (r, o) in kept {
+            self.mark(r);
+            self.objs[r as usize] = Some(o);
+        }
+        v.moved(&moved)
+    }
+
     /// What's on the chart now.
     pub fn drawings(&self) -> Drawings {
         let mut d = Drawings::default();

@@ -1300,13 +1300,13 @@ fn tradingview_ta_library() {
     let src = r#"//@version=6
 indicator("TA lib")
 import TradingView/ta/9 as ta
-[up, dn, osc] = ta.aroon(14)
+[up, dn] = ta.aroon(14)
 [st, dir] = ta.supertrend(3, 10)
 [st2, dir2] = ta.supertrend2(3, 10)
 [k, d] = ta.stochFull(14, 3, 3)
 [sk, sd] = ta.stochRsi(14, 14, 3, 3)
 [dU, dL, dM] = ta.donchian(20)
-[conv, base, lead1, lead2] = ta.ichimoku()
+[conv, base, lead1, lead2, lag] = ta.ichimoku()
 [kvo, kvoSig] = ta.kvo(34, 55, 13)
 [vip, vim] = ta.vi(14)
 [tr, trSig, trHist] = ta.trix(close, 18, 9)
@@ -1453,7 +1453,7 @@ fn tradingview_ta_matches_builtins() {
             true,
         ),
         (
-            "[a, b, x] = t.aroon(14)",
+            "[a, b] = t.aroon(14)",
             "c = 100 * (ta.highestbars(high, 15) + 14) / 14",
             true,
         ),
@@ -2330,4 +2330,263 @@ fn footprints_read_as_on_tradingview() {
     assert!(none.contains("check it with na()"), "{none}");
     let na = run_fed("f = request.footprint(10)\nplot(na(f) ? 1 : 0)", &b, env.clone()).0;
     assert!(na.iter().all(|v| *v == 1.0));
+}
+
+/// What common slips say, and the line they point at.
+#[test]
+fn mistakes_are_named() {
+    for (body, line, says) in [
+        ("plot(close, \"A)\nplot(open)", 3, "This string isn't closed."),
+        (
+            "f(x)\n    x + 1\nplot(f(close))",
+            4,
+            "This line is indented, but nothing above it starts a block (a function needs '=>' after its brackets).",
+        ),
+        ("f(x) =\n    x + 1\nplot(f(close))", 3, "Unexpected '=' here."),
+        (
+            "if close > open\nx = 1\nplot(close)",
+            3,
+            "The 'if' has nothing under it: indent its lines by 4 spaces.",
+        ),
+        (
+            "if close > open\n  x = 1\nplot(close)",
+            3,
+            "Put the 'if' body on the following lines, indented.",
+        ),
+        (
+            "x = 1\n    y = 2\nplot(x)",
+            4,
+            "This line is indented more than it should be.",
+        ),
+        (
+            "plot(ta.smaa(close, 10))",
+            3,
+            "Unknown function \"ta.smaa\". Did you mean ta.sma()?",
+        ),
+        (
+            "plot(at.sma(close, 10))",
+            3,
+            "Unknown function \"at.sma\". Did you mean ta.sma()?",
+        ),
+        (
+            "length = 10\nplot(ta.sma(close, lenght))",
+            4,
+            "Unknown name \"lenght\". Did you mean length?",
+        ),
+        ("plot(Close)", 3, "Unknown name \"Close\". Did you mean close?"),
+        ("x = close +\nplot(x)", 3, "Something's missing after '+'."),
+        ("x = close * / open\nplot(x)", 3, "Unexpected '/'."),
+        ("plot(close))", 3, "Unexpected ')' here."),
+        ("plot(close[1]])", 3, "Expected ',' or ')'."),
+        ("plot(close[1)\nplot(open)", 3, "Missing ']'."),
+        (
+            "if close = open\n    x = 1\nplot(close)",
+            3,
+            "Use '==' to compare; '=' gives a name its value.",
+        ),
+        (
+            "x := 1\nplot(x)",
+            3,
+            "\"x\" isn't declared yet. Declare it with \"=\" first.",
+        ),
+        (
+            "x = 1\nx = 2\nplot(x)",
+            4,
+            "\"x\" is already declared. Use := to change its value.",
+        ),
+        ("plot(ta.sma(close))", 3, "ta.sma() needs a value for \"length\"."),
+        ("plot(ta.sma(close, 10, 3))", 3, "Too many arguments for ta.sma()."),
+        (
+            "plot(close, colour = color.red)",
+            3,
+            "plot() has no argument called \"colour\".",
+        ),
+        (
+            "plot(ta.sma(close, \"10\"))",
+            3,
+            "ta.sma() takes numbers, and \"10\" is text.",
+        ),
+        (
+            "x = \"a\" + 1\nplot(close)",
+            3,
+            "Text and a number can't be joined: turn the number into text with str.tostring(x).",
+        ),
+        (
+            "else\n    x = 1\nplot(close)",
+            3,
+            "This 'else' has no 'if' above it at the same indentation.",
+        ),
+        (
+            "if close > open:\n    x = 1\nplot(close)",
+            3,
+            "Pine needs no ':' after an 'if': take it out.",
+        ),
+        (
+            "x = close > open && close > 1\nplot(x ? 1 : 0)",
+            3,
+            "Pine uses 'and' instead of '&&'.",
+        ),
+        (
+            "x = close > open || close > 1\nplot(x ? 1 : 0)",
+            3,
+            "Pine uses 'or' instead of '||'.",
+        ),
+        ("f(x) ==> x\nplot(f(1))", 3, "Unexpected '>'."),
+        ("x = close > open ? 1\nplot(x)", 3, "Expected ':'."),
+        ("x = close > open 1 : 2\nplot(x)", 3, "Unexpected 1 here."),
+        ("x = 1;\nplot(x)", 3, "Pine lines don't end with ';': take it out."),
+        ("for i = 0 10\n    x = i\nplot(close)", 3, "Expected 'to'."),
+        (
+            "if close > open {\n    x = 1\n}\nplot(close)",
+            3,
+            "Pine has no braces: put the 'if' body on the following lines, indented.",
+        ),
+        (
+            "def f(x) =>\n    x\nplot(f(1))",
+            3,
+            "A function is written without a word before it: name(x) => …",
+        ),
+        ("var x = 0\nx++\nplot(x)", 4, "Pine has no '++': write x += 1."),
+        ("plot(close \"A\")", 3, "Expected ',' or ')'."),
+        ("plot(close,, \"A\")", 3, "Unexpected ','."),
+        (
+            "if close > open\n    plot(close)",
+            4,
+            "plot() can't be used in a local block or function (Pine's rule).",
+        ),
+        ("x = !true\nplot(close)", 3, "Pine uses 'not' instead of '!'."),
+        (
+            "if close\n    x = 1\nplot(close)",
+            3,
+            "This needs true or false, not a number. Compare it with something, like x > 0.",
+        ),
+        (
+            "study(\"a\")\nplot(close)",
+            3,
+            "A script can only declare indicator(), strategy() or library() once.",
+        ),
+        (
+            "plot(close, color = color.rainbow)",
+            3,
+            "Unknown name \"color.rainbow\".",
+        ),
+        (
+            "plot(close, color = #GG0000)",
+            3,
+            "\"#GG0000\" isn't a colour (use #RRGGBB or #RRGGBBAA).",
+        ),
+        (
+            "plot(sma(close, 10))",
+            3,
+            "Unknown function \"sma\". Did you mean ta.sma()?",
+        ),
+        (
+            "x = switch\n    close > open : 1\n    => 2\nplot(x)",
+            4,
+            "Expected '=>'.",
+        ),
+        ("plot(close, “A”)", 3, "Use a straight quote (\" or ') instead of “."),
+        (
+            "if close > open\nplot(close)",
+            3,
+            "The 'if' has nothing under it: indent its lines by 4 spaces.",
+        ),
+        ("while\n    x = 1\nplot(close)", 3, "The line ends too early."),
+        ("x = input.int(10 \"Length\")\nplot(x)", 3, "Expected ',' or ')'."),
+        ("x = close.foo\nplot(x)", 3, "Unknown name \"close.foo\"."),
+        ("x = close.foo()\nplot(x)", 3, "Unknown function \"close.foo\"."),
+        (
+            "import foo\nplot(close)",
+            3,
+            "There's no library called \"foo\" in your scripts. Add a script that starts with library(\"foo\").",
+        ),
+        ("2x = 1\nplot(close)", 3, "A name can't start with a digit: \"2x\"."),
+        (
+            "if = 1\nplot(close)",
+            3,
+            "\"if\" is a word of Pine's own and can't be a name.",
+        ),
+        (
+            "[a, b] = ta.macd(close, 12, 26, 9)\nplot(a)",
+            3,
+            "There are 2 names on the left, but 3 values on the right.",
+        ),
+        ("(a, b) = ta.macd(close, 12, 26, 9)\nplot(a)", 3, "Expected ')'."),
+        ("float x\nplot(x)", 3, "Give \"x\" a value, for example x = na."),
+        (
+            "int x = \"a\"\nplot(x)",
+            3,
+            "\"x\" is declared as int, but its value is text.",
+        ),
+        (
+            "plot(ta.sma(close, -1))",
+            3,
+            "The length must be greater than 0 (got -1).",
+        ),
+        (
+            "f(x) =>\n    return x\nplot(f(1))",
+            4,
+            "Pine has no 'return': a function gives back its last line.",
+        ),
+        ("# hello\nplot(close)", 3, "A comment starts with //, not #."),
+    ] {
+        let e = err(body);
+        assert_eq!((e.line, e.message.as_str()), (line, says), "{body}");
+    }
+    // Wrapped lines and blocks that are fine stay fine.
+    for body in [
+        "x = close +\n  open\nplot(x)",
+        "x = ta.sma(close,\n10)\nplot(x)",
+        "x = (close +\nopen)\nplot(x)",
+        "x = 1\nif close > open\n    x := 2\nelse\n    // nothing yet\n    x := 3\nplot(x)",
+        "f(x) =>\n    y = x\n    y\ng(x) =>\n    y = x\n    y\nplot(f(1) + g(2))",
+        "[a, b, _] = ta.macd(close, 12, 26, 9)\nplot(a - b)",
+        "x = close > open ? \"up\" + \"!\" : \"down\"\nplot(close)",
+        "bool up = na(close[1])\nplot(up ? 1 : 0)",
+        "p = ta.pivot_point_levels(\"Traditional\", timeframe.change(\"1D\"))\nplot(p.get(0))",
+    ] {
+        run(body, 30);
+    }
+}
+
+/// Looking ahead runs the month under way again on every day of it: what
+/// that adds to an array, a map or an object mustn't stay.
+#[test]
+fn looking_ahead_leaves_collections_alone() {
+    let src = r#"//@version=6
+indicator("T")
+type Box
+    array<float> held
+kept() =>
+    var a = array.new<float>()
+    var m = map.new<int, int>()
+    var b = Box.new(array.new<float>())
+    a.push(close)
+    m.put(m.size(), 1)
+    b.held.push(close)
+    [a, m, b.held.size(), bar_index]
+[a, m, n, i] = request.security(syminfo.tickerid, "1M", kept(), lookahead = barmerge.lookahead_on)
+plot(a.size())
+plot(m.size())
+plot(n)
+plot(i + 1)
+plot(a.last() - close)
+"#;
+    let p = {
+        let s = compile(src, "t.pine", Env::default()).unwrap();
+        s.study(&Inputs::default())
+            .run(
+                &daily(jiff::civil::date(2024, 2, 1), 200),
+                Timeframe::parse("1D").unwrap(),
+            )
+            .plots
+    };
+    let last = p[3].iter().rev().find(|v| v.is_finite()).copied().unwrap();
+    assert!(last > 5.0, "{last}");
+    for day in 0..200 {
+        for k in 0..3 {
+            assert_eq!(p[k][day].to_bits(), p[3][day].to_bits(), "plot {k}, day {day}");
+        }
+        assert!(p[4][day].abs() < 1e-9, "day {day}");
+    }
 }

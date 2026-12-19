@@ -30,6 +30,69 @@ pub enum Kind {
     Library,
 }
 
+/// How many letters apart two names are (case aside), up to 3; names in
+/// different families (`ta.`, `math.`) never are one another's slip.
+fn slips(a: &str, b: &str) -> usize {
+    let (a, b): (Vec<char>, Vec<char>) = (a.to_lowercase().chars().collect(), b.to_lowercase().chars().collect());
+    if a.len().abs_diff(b.len()) > 2 || a.contains(&'.') != b.contains(&'.') {
+        return 3;
+    }
+    // Swapped neighbours count as one slip.
+    let mut rows = vec![vec![0usize; b.len() + 1]; a.len() + 1];
+    for i in 0..=a.len() {
+        for j in 0..=b.len() {
+            rows[i][j] = if i == 0 || j == 0 {
+                i + j
+            } else {
+                let same = usize::from(a[i - 1] != b[j - 1]);
+                let mut d = (rows[i - 1][j] + 1)
+                    .min(rows[i][j - 1] + 1)
+                    .min(rows[i - 1][j - 1] + same);
+                if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                    d = d.min(rows[i - 2][j - 2] + 1);
+                }
+                d
+            };
+        }
+    }
+    rows[a.len()][b.len()].min(3)
+}
+
+/// A name declared twice in one block (`=` where `:=` was meant).
+pub(crate) fn twice(block: &crate::ast::Block) -> Result<(), Error> {
+    fn value(e: &Expr) -> Result<(), Error> {
+        match e {
+            Expr::If(branches, other) => branches.iter().map(|b| &b.1).chain(other).try_for_each(twice),
+            Expr::Switch(_, cases) => cases.iter().map(|c| &c.1).try_for_each(twice),
+            _ => Ok(()),
+        }
+    }
+    let mut seen = HashSet::new();
+    for s in block {
+        match s {
+            Stmt::Decl {
+                names, value: v, line, ..
+            } => {
+                for n in names.iter().filter(|n| *n != "_") {
+                    if !seen.insert(n.as_str()) {
+                        return Err(Error::at(
+                            *line,
+                            format!("\"{n}\" is already declared. Use := to change its value."),
+                        ));
+                    }
+                }
+                value(v)?;
+            }
+            Stmt::Assign { value: v, .. } | Stmt::Expr(v, _) => value(v)?,
+            Stmt::For { body, .. } | Stmt::ForIn { body, .. } | Stmt::While { body, .. } | Stmt::Func { body, .. } => {
+                twice(body)?
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
 /// What `request.footprint` and the functions on what it gives return.
 fn print_type(name: &str) -> Option<&'static str> {
     Some(match name {
@@ -2047,6 +2110,15 @@ impl Cx {
             let ty = declared
                 .map(|t| self.full_type(t, &self.home))
                 .or_else(|| self.infer(value));
+            let odd = match (declared, value) {
+                (Some("int" | "float" | "bool" | "color"), Expr::Str(_)) => Some("text"),
+                (Some("string" | "color"), Expr::Int(_) | Expr::Float(_)) => Some("a number"),
+                (Some("int" | "float" | "string" | "color"), Expr::Bool(_)) => Some("true or false"),
+                _ => None,
+            };
+            if let (Some(t), Some(odd)) = (declared, odd) {
+                return Err(self.err(format!("\"{}\" is declared as {t}, but its value is {odd}.", names[0])));
+            }
             // `float x = 5` is 5.0 (it matters to v5's division).
             if declared == Some("float")
                 && let Some(V::Int(i)) = self.const_value(&e)
@@ -2648,6 +2720,21 @@ impl Cx {
                 if neg { E::Neg(Box::new(x)) } else { E::Not(Box::new(x)) }
             }
             Expr::Binary(op, a, b) => {
+                if matches!(*op, "and" | "or") {
+                    self.yes_or_no(a)?;
+                    self.yes_or_no(b)?;
+                }
+                let text = |x: &Expr| matches!(x, Expr::Str(_));
+                if matches!(*op, "+" | "-" | "*" | "/" | "%")
+                    && (text(a) || text(b))
+                    && [a, b]
+                        .iter()
+                        .any(|x| matches!(self.infer(x).as_deref(), Some("int" | "float" | "bool")))
+                {
+                    return Err(
+                        self.err("Text and a number can't be joined: turn the number into text with str.tostring(x).")
+                    );
+                }
                 let (a, b) = (self.expr(a)?, self.expr(b)?);
                 let lazy = self.home.version >= 6;
                 match *op {
@@ -2671,6 +2758,7 @@ impl Cx {
                 }
             }
             Expr::Ternary(c, a, b) => {
+                self.yes_or_no(c)?;
                 let c = self.expr(c)?;
                 let (a, b) = (self.expr(a)?, self.expr(b)?);
                 if let E::K(v) = &c {
@@ -2685,6 +2773,7 @@ impl Cx {
             Expr::If(branches, otherwise) => {
                 let mut bs = Vec::new();
                 for (c, b) in branches {
+                    self.yes_or_no(c)?;
                     let c = self.expr(c)?;
                     bs.push((c, self.local_block(b)?));
                 }
@@ -2915,7 +3004,68 @@ impl Cx {
                 "This function uses \"{n}\", a variable of the library itself; only its constants can be used."
             )));
         }
-        Err(self.err(format!("Unknown name \"{n}\".")))
+        Err(self.err(format!("Unknown name \"{n}\".{}", self.meant(n, false))))
+    }
+
+    /// " Did you mean …?", when a name there is differs by a slip.
+    fn meant(&self, n: &str, call: bool) -> String {
+        let mut best: Option<(usize, &str)> = None;
+        let mut weigh = |x| {
+            let d = slips(n, x);
+            // Own names win ties with built-ins; then the first by name.
+            if d <= (n.chars().count() / 4).clamp(1, 2) && best.is_none_or(|b| d < b.0) {
+                best = Some((d, x));
+            }
+        };
+        let mut own: Vec<&str> = if call {
+            self.fnames.keys().map(String::as_str).collect()
+        } else {
+            self.scopes
+                .iter()
+                .flat_map(|s| s.1.keys())
+                .map(String::as_str)
+                .collect()
+        };
+        own.sort_unstable();
+        own.into_iter().for_each(&mut weigh);
+        if !call {
+            [
+                "open",
+                "high",
+                "low",
+                "close",
+                "volume",
+                "hl2",
+                "hlc3",
+                "ohlc4",
+                "time",
+                "bar_index",
+            ]
+            .into_iter()
+            .for_each(&mut weigh);
+        }
+        let mut all: Vec<&str> = natives::table()
+            .values()
+            .filter(|d| d.var != call)
+            .map(|d| d.name)
+            .collect();
+        all.sort_unstable();
+        all.into_iter().for_each(&mut weigh);
+        match best {
+            Some((_, x)) if call => format!(" Did you mean {x}()?"),
+            Some((_, x)) => format!(" Did you mean {x}?"),
+            None => String::new(),
+        }
+    }
+
+    /// v6 no longer takes a number for true or false.
+    fn yes_or_no(&self, e: &Expr) -> R<()> {
+        match self.infer(e).as_deref() {
+            Some("int" | "float") if self.home.version >= 6 => {
+                Err(self.err("This needs true or false, not a number. Compare it with something, like x > 0."))
+            }
+            _ => Ok(()),
+        }
     }
 
     /// `a.b.c` → (expression for `a.b`, field `c`), checking that some
@@ -3209,10 +3359,17 @@ impl Cx {
             }
             return Err(self.err(format!("Unknown function \"{callee}\". Did you mean {full}()?")));
         }
-        Err(self.err(format!("Unknown function \"{callee}\".")))
+        Err(self.err(format!("Unknown function \"{callee}\".{}", self.meant(callee, true))))
     }
 
     fn nat_args(&mut self, def: &'static NatDef, args: &[Arg]) -> R<Vec<E>> {
+        // Nothing else in `ta.*` takes text.
+        if def.name.starts_with("ta.")
+            && def.name != "ta.pivot_point_levels"
+            && let Some(Expr::Str(s)) = args.iter().map(|a| &a.value).find(|v| matches!(v, Expr::Str(_)))
+        {
+            return Err(self.err(format!("{}() takes numbers, and \"{s}\" is text.", def.name)));
+        }
         if def.name == "timestamp" && args.iter().any(|a| a.name.is_some()) {
             const PARTS: &[&str] = &["timezone", "year", "month", "day", "hour", "minute", "second"];
             let zoned = args.iter().any(|a| a.name.as_deref() == Some("timezone"));

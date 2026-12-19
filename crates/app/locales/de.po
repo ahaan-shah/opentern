@@ -6552,6 +6552,9 @@ msgstr "Im Web gesucht: {0}"
 msgid "Seasonality"
 msgstr "Saisonalität"
 
+msgid "Seasonality by Year"
+msgstr "Saisonalität nach Jahr"
+
 msgid "Seconds"
 msgstr "Sekunden"
 

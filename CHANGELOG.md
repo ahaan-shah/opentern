@@ -10,6 +10,7 @@
 - **Dots in the Editor:** green on a script that's on the chart, amber on a file with unsaved changes.
 - **Coloured brackets** in the Editor: each pair in its own colour by depth, a stray one in red.
 - **Up/Down Volume** is in Indicators: each bar's volume split into up and down by the smaller bars inside it, with a notch at the difference, worked out with TradingView's own code.
+- **Seasonality** in Indicators is a table now, as on TradingView: each month's change by year, with the average, standard deviation and share of rises, and a box on the chart showing where an average month would end. The lines per year are still there as Seasonality by Year.
 - **Bollinger Bars** are in Indicators: the open to close in green or red, the rest of each bar up to its high and low in blue, as on TradingView.
 - **Pivot Points Standard:** pivots of 2, 3, 5 and 10 years, and "Use daily-based values", on by default as on TradingView: the levels come from the symbol's daily bars on any interval, so a stock's pivots on a 5-minute chart match its daily ones. Each level has its own switch and colour, and once the market has closed the next session's levels show.
 - **Reordering the Editor's tabs:** drag an open file's tab left or right.
@@ -18,8 +19,12 @@
 - Closing Opentern with several unsaved files offers **Save all**.
 - Settings → Editor: "Save files automatically" is now **Autosave**.
 - Buttons light up clearly under the pointer.
+- **Volume profiles** (Visible Range, Session, Fixed Range and Anchored) are built from the smaller bars inside the chart's, as on TradingView, so the volume sits at the prices where it traded. Rows are whole ticks high.
+- **Clearer Pine errors:** common slips say what's wrong and how to fix it, on the right line: `=` instead of `==`, `&&`, `;`, a missing `=>`, an `else` without its `if`, an empty `if`. Misspelt names get a suggestion ("Did you mean ta.sma()?").
+- **Pine is stricter where TradingView is:** declaring a name twice, the wrong number of names for a tuple, text where a number goes, or a number used as true or false (v6) are errors instead of running with odd results.
 
 ### Fixed
+- **Arrays, maps and objects inside `request.security` with lookahead** no longer collect the same bar again on every chart bar.
 - **A bracket that's never closed** is named, on its own line ("Missing ')'"), instead of "Expected ','".
 - **A script that doesn't work yet isn't added to the chart** as an empty row: it opens in the Editor at the line with the error. One that worked before keeps running as it last did. Reported in discussion #143.
 - **Strategies that reverse at full size actually reverse:** the short side of a long-and-short strategy at 100% of equity never opened (the exit commission left it a hair short of margin). It now opens at what the account can pay for, and orders are sized on equity after the open trade's commission.

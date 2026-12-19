@@ -1,0 +1,121 @@
+//@version=6
+// Seasonality: each month's change by year, with every month's average,
+// standard deviation and share of rises below, and a box on the price chart
+// from last month's close to where an average month would end. Works as
+// TradingView's does; the month under way is left out.
+// Written for Opentern (MIT).
+indicator("Seasonality", overlay = false, max_boxes_count = 500)
+
+startYear  = input.int(2015, "Starting year", minval = 1800, display = display.all - display.status_line)
+upColor    = input.color(#089981, "Positive color", group = "Color settings")
+downColor  = input.color(#F23645, "Negative color", group = "Color settings")
+cutoff     = input.int(10, "Color intensity cutoff (%)", minval = 1, tooltip = "A change this big or bigger gets the strongest color", group = "Color settings", display = display.all - display.status_line)
+place      = input.string("Center", "Table position", options = ["Left", "Center", "Right"], group = "Table settings", display = display.all - display.status_line)
+tableWidth = input.float(100, "Table width (%)", minval = 0, maxval = 100, group = "Table settings", display = display.all - display.status_line)
+tableHigh  = input.float(95, "Table height (%)", minval = 0, maxval = 100, group = "Table settings", display = display.all - display.status_line)
+showAvg    = input.bool(true, "Show averages", group = "Table settings")
+showDev    = input.bool(true, "Show standard deviation", group = "Table settings")
+showPos    = input.bool(true, "Show percent positive", group = "Table settings")
+showBox    = input.bool(true, "Show the expected move on the price chart", group = "Table settings")
+ignored    = input.text_area("", "Ignored months", tooltip = "Like 2020-03, 2020-04", group = "Additional settings", display = display.all - display.status_line)
+
+// The finished months so far: year × 100 + month, and the change in %.
+months() =>
+    var keys = array.new<int>()
+    var changes = array.new<float>()
+    change = 100 * (close[1] - close[2]) / math.abs(close[2])
+    ended = time_close[1] - 1
+    if barstate.isnew and not na(change) and year(ended) >= startYear
+        if not str.contains(ignored, str.format_time(ended, "yyyy-MM", syminfo.timezone))
+            keys.push(year(ended) * 100 + month(ended))
+            changes.push(change)
+    [keys, changes]
+
+// Every month there is, however little of them the chart has loaded. Looking
+// ahead is safe: months() only reads finished ones.
+[keys, changes] = request.security("@all:" + syminfo.tickerid, "1M", months(), lookahead = barmerge.lookahead_on)
+
+// One month's changes over the years.
+of(int m) =>
+    found = array.new<float>()
+    if not na(keys)
+        for [i, k] in keys
+            if k % 100 == m
+                found.push(changes.get(i))
+    found
+
+share(array<float> a) =>
+    rises = 0
+    for v in a
+        rises += v >= 0 ? 1 : 0
+    a.size() > 0 ? 100.0 * rises / a.size() : na
+
+tint(float v, float most) =>
+    base = v >= 0 ? upColor : downColor
+    na(v) ? color(na) : color.from_gradient(math.abs(v), 0, most, color.new(base, 90), color.new(base, 50))
+
+var float average = na
+var float deviation = na
+var float expected = na
+var int used = na
+if timeframe.change("1M")
+    a = of(month(time_close - 1))
+    used := a.size()
+    average := a.avg()
+    deviation := a.stdev(false)
+    expected := close[1] * (1 + average / 100)
+    if showBox and not na(expected)
+        box.new(time, math.max(expected, close[1]), time_close("1M"), math.min(expected, close[1]), xloc = xloc.bar_time, bgcolor = tint(average, cutoff), border_color = average >= 0 ? upColor : downColor, border_style = line.style_dashed, text = str.tostring(average, "0.00") + "%", text_color = color.new(chart.fg_color, 60), force_overlay = true)
+
+plot(expected, "Expected price for the month", average >= 0 ? upColor : downColor, display = display.data_window + display.status_line, format = format.price)
+plot(average, "Average for the month", average >= 0 ? upColor : downColor, display = display.data_window + display.status_line, format = format.percent)
+plot(deviation, "Standard deviation for the month", color.gray, display = display.data_window + display.status_line, precision = 2)
+plot(used, "Months in the average", color.gray, display = display.data_window, precision = 0)
+
+if barstate.islast and not na(keys)
+    years = array.new<int>()
+    for k in keys
+        if not years.includes(math.floor(k / 100))
+            years.push(math.floor(k / 100))
+    extra = (showAvg ? 1 : 0) + (showDev ? 1 : 0) + (showPos ? 1 : 0)
+    rows = 1 + years.size() + (extra > 0 ? extra + 1 : 0)
+    where = switch place
+        "Left"  => position.bottom_left
+        "Right" => position.bottom_right
+        => position.bottom_center
+    var table t = na
+    table.delete(t)
+    t := table.new(where, 13, rows)
+    w = tableWidth / 13
+    h = tableHigh / rows
+    head = color.new(color.gray, 80)
+    names = array.from("Year", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    for [c, name] in names
+        t.cell(c, 0, name, w, h, chart.fg_color, bgcolor = head)
+    for [r, y] in years
+        t.cell(0, r + 1, str.tostring(y, "0"), w, h, chart.fg_color, bgcolor = head)
+    for [i, k] in keys
+        v = changes.get(i)
+        t.cell(k % 100, years.indexof(math.floor(k / 100)) + 1, str.tostring(v, "0.00") + "%", w, h, chart.fg_color, bgcolor = tint(v, cutoff))
+    if extra > 0
+        first = years.size() + 2
+        for c = 0 to 12
+            t.cell(c, first - 1, "", w, h)
+        rowDev = first + (showAvg ? 1 : 0)
+        rowPos = rowDev + (showDev ? 1 : 0)
+        if showAvg
+            t.cell(0, first, "Average", w, h, chart.fg_color, bgcolor = head)
+        if showDev
+            t.cell(0, rowDev, "StDev", w, h, chart.fg_color, bgcolor = head)
+        if showPos
+            t.cell(0, rowPos, "Positive", w, h, chart.fg_color, bgcolor = head)
+        for m = 1 to 12
+            a = of(m)
+            if a.size() > 0
+                if showAvg
+                    t.cell(m, first, str.tostring(a.avg(), "0.00") + "%", w, h, chart.fg_color, bgcolor = tint(a.avg(), cutoff))
+                if showDev
+                    t.cell(m, rowDev, str.tostring(a.stdev(false), "0.00"), w, h, chart.fg_color, bgcolor = head)
+                if showPos
+                    p = share(a)
+                    t.cell(m, rowPos, str.tostring(p, "0") + "%", w, h, chart.fg_color, bgcolor = tint(p - 50, 50))
