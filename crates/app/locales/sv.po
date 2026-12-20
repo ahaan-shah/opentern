@@ -2240,6 +2240,9 @@ msgstr "Tog bort {0}."
 msgid "Deleted {f}."
 msgstr "Tog bort {f}."
 
+msgid "Delisted"
+msgstr "Avlistad"
+
 msgid "Delta"
 msgstr ""
 
@@ -8780,8 +8783,14 @@ msgstr ""
 msgid "open"
 msgstr "öppning"
 
+msgid "orders"
+msgstr "order"
+
 msgid "sell"
 msgstr "sälj"
+
+msgid "ticks"
+msgstr "ticks"
 
 msgid "to"
 msgstr "till"
@@ -9190,6 +9199,9 @@ msgstr "{title} {0} priset"
 
 msgid "{unsaved} files have unsaved changes. Save them to include them."
 msgstr "{unsaved} filer har osparade ändringar. Spara dem för att ta med dem."
+
+msgid "{venue} no longer trades this pair. Its chart ends where trading stopped."
+msgstr "{venue} handlar inte längre det här paret. Diagrammet slutar där handeln upphörde."
 
 #, message
 msgid "{what} placed."

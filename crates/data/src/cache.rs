@@ -460,10 +460,21 @@ impl Cache {
     }
 
     pub fn symbols(&self) -> Result<Vec<Symbol>> {
-        let mut q = self
-            .conn
-            .prepare("SELECT id, description, kind, currency, tick, tz, lot FROM symbols")?;
-        q.query_map([], |r| {
+        self.symbols_where(false)
+    }
+
+    /// The pairs exchanges stopped trading (their own lists of them), kept
+    /// apart so nothing takes them for trading ones; search offers them.
+    pub fn delisted(&self) -> Result<Vec<Symbol>> {
+        self.symbols_where(true)
+    }
+
+    fn symbols_where(&self, delisted: bool) -> Result<Vec<Symbol>> {
+        let mut q = self.conn.prepare(
+            "SELECT id, description, kind, currency, tick, tz, lot FROM symbols
+             WHERE (substr(source, -length(?1)) = ?1) = ?2",
+        )?;
+        q.query_map(params![crate::lists::DELISTED, delisted], |r| {
             let mut s = Symbol {
                 id: r.get(0)?,
                 description: r.get(1)?,
@@ -692,6 +703,20 @@ mod tests {
         assert!(c.last("BINANCE:BTCUSDT", tf, 10).unwrap().is_empty());
         assert!(size(dir.path()) < before / 4, "{} → {}", before, size(dir.path()));
         assert_eq!(c.symbols().unwrap().len(), 1);
+    }
+
+    /// An exchange's list of pairs it stopped trading stays apart from its
+    /// trading ones: search finds them, nothing takes them for trading.
+    #[test]
+    fn delisted_pairs_are_kept_apart() {
+        let dir = tempfile::tempdir().unwrap();
+        let c = Cache::open(dir.path()).unwrap();
+        c.save_symbols("binance", &[Symbol::bare("BINANCE:BTCUSDT")]).unwrap();
+        c.save_symbols("binance_delisted", &[Symbol::bare("BINANCE:CREAMUSDT")])
+            .unwrap();
+        let ids = |l: Vec<Symbol>| l.into_iter().map(|s| s.id).collect::<Vec<_>>();
+        assert_eq!(ids(c.symbols().unwrap()), ["BINANCE:BTCUSDT"]);
+        assert_eq!(ids(c.delisted().unwrap()), ["BINANCE:CREAMUSDT"]);
     }
 
     #[test]

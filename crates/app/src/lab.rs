@@ -1251,18 +1251,42 @@ impl App {
                 });
                 if s.method != MethodKind::Grid {
                     row(ui, t, tr("Runs"), |ui| {
-                        ui.add(egui::DragValue::new(&mut s.trials).range(10..=5000));
+                        crate::widgets::whole(ui, egui::Id::new("lab-trials"), &mut s.trials, 10.0, 10.0, 5000.0, "");
                     });
                 }
                 row(ui, t, tr("Fewest trades"), |ui| {
-                    ui.add(egui::DragValue::new(&mut s.min_trades).range(0..=10_000));
+                    crate::widgets::whole(
+                        ui,
+                        egui::Id::new("lab-min-trades"),
+                        &mut s.min_trades,
+                        1.0,
+                        0.0,
+                        10_000.0,
+                        "",
+                    );
                 });
                 if mode == Mode::WalkForward {
                     row(ui, t, tr("In-sample bars"), |ui| {
-                        ui.add(egui::DragValue::new(&mut s.in_sample).range(20..=1_000_000).speed(5));
+                        crate::widgets::whole(
+                            ui,
+                            egui::Id::new("lab-in-sample"),
+                            &mut s.in_sample,
+                            50.0,
+                            20.0,
+                            1_000_000.0,
+                            "",
+                        );
                     });
                     row(ui, t, tr("Out-of-sample bars"), |ui| {
-                        ui.add(egui::DragValue::new(&mut s.out_sample).range(5..=1_000_000).speed(2));
+                        crate::widgets::whole(
+                            ui,
+                            egui::Id::new("lab-out-sample"),
+                            &mut s.out_sample,
+                            10.0,
+                            5.0,
+                            1_000_000.0,
+                            "",
+                        );
                     });
                     row(ui, t, tr("Anchored"), |ui| {
                         crate::widgets::checkbox(ui, &mut s.anchored, "")
@@ -1299,7 +1323,15 @@ impl App {
             Mode::MonteCarlo => {
                 let s = &mut self.lab.setup.mc;
                 row(ui, t, tr("Runs"), |ui| {
-                    ui.add(egui::DragValue::new(&mut s.runs).range(100..=100_000).speed(10));
+                    crate::widgets::whole(
+                        ui,
+                        egui::Id::new("lab-mc-runs"),
+                        &mut s.runs,
+                        100.0,
+                        100.0,
+                        100_000.0,
+                        "",
+                    );
                 });
                 row(ui, t, tr("Method"), |ui| {
                     crate::widgets::combo("lab-mc")
@@ -1320,7 +1352,7 @@ impl App {
                         });
                 });
                 row(ui, t, tr("Ruin at drawdown"), |ui| {
-                    ui.add(egui::DragValue::new(&mut s.ruin_pct).range(1.0..=100.0).suffix(" %"));
+                    crate::widgets::amount(ui, egui::Id::new("lab-ruin"), &mut s.ruin_pct, 1.0, 1.0, 100.0, 2, "%");
                 });
             }
             Mode::Portfolio => {
@@ -1363,7 +1395,15 @@ impl App {
                         });
                 });
                 row(ui, t, tr("Bars per symbol"), |ui| {
-                    ui.add(egui::DragValue::new(&mut s.port_bars).range(100..=20_000).speed(10));
+                    crate::widgets::whole(
+                        ui,
+                        egui::Id::new("lab-port-bars"),
+                        &mut s.port_bars,
+                        100.0,
+                        100.0,
+                        20_000.0,
+                        "",
+                    );
                 });
                 ui.add_space(6.0);
             }
@@ -1408,24 +1448,22 @@ impl App {
                 match &mut r.range {
                     Range::Int { from, to, step } => {
                         word(ui, tr("from"));
-                        ui.add(egui::DragValue::new(from).speed(0.2));
+                        let by = (*step).max(1) as f64;
+                        crate::widgets::whole(ui, egui::Id::new(("lab-from", k)), from, by, -1e15, 1e15, "");
                         word(ui, tr("to"));
-                        ui.add(egui::DragValue::new(to).speed(0.2));
+                        crate::widgets::whole(ui, egui::Id::new(("lab-to", k)), to, by, -1e15, 1e15, "");
                         word(ui, tr("by"));
-                        ui.add(egui::DragValue::new(step).range(1..=1_000_000).speed(0.1));
+                        crate::widgets::whole(ui, egui::Id::new(("lab-step", k)), step, 1.0, 1.0, 1_000_000.0, "");
                     }
                     Range::Float { from, to, step } => {
                         word(ui, tr("from"));
-                        ui.add(egui::DragValue::new(from).speed(0.01).max_decimals(6));
+                        let by = *step;
+                        let amount = crate::widgets::amount;
+                        amount(ui, egui::Id::new(("lab-from", k)), from, by, -1e15, 1e15, 6, "");
                         word(ui, tr("to"));
-                        ui.add(egui::DragValue::new(to).speed(0.01).max_decimals(6));
+                        amount(ui, egui::Id::new(("lab-to", k)), to, by, -1e15, 1e15, 6, "");
                         word(ui, tr("by"));
-                        ui.add(
-                            egui::DragValue::new(step)
-                                .range(1e-9..=1e9)
-                                .speed(0.001)
-                                .max_decimals(6),
-                        );
+                        amount(ui, egui::Id::new(("lab-step", k)), step, by, 1e-9, 1e9, 6, "");
                     }
                     Range::Bool => word(ui, tr("Tries on and off")),
                     Range::Choice(c) => word(ui, &trf!("Tries all {} choices", c.len())),

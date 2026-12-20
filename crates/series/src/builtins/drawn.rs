@@ -1444,6 +1444,9 @@ mod tests {
             .map(|l| (l.y1, l.y2))
             .collect();
         let (a, b, c) = (legs[0].0, legs[0].1, legs[1].1);
+        // The latest pivot is a low: the legs run A → B → C, not from a
+        // pivot in between (issue #147; TradingView's source agrees).
+        assert_eq!((a, b, c), (99.5, 120.5, 107.5), "{legs:?}");
         let y = |lvl: f64| d.lines.iter().any(|l| (l.y1 - (c + (b - a) * lvl)).abs() < 1e-9);
         assert!(y(0.0) && y(0.618) && y(1.0) && y(1.618), "{a} {b} {c}");
     }

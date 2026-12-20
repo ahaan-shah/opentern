@@ -172,8 +172,8 @@ impl App {
                 ui.label(egui::RichText::new(trm(e)).color(t.text3));
             }
             Some(Ok(rows)) => {
-                // Binance's change is over a rolling 24 hours; Yahoo's is
-                // since the previous session's close.
+                // The exchanges' change is over a rolling 24 hours; Yahoo's
+                // is since the previous session's close.
                 let (chg, tip) = match self.side.market {
                     HotMarket::Crypto => (tr("Chg% 24h"), tr("Change over the last 24 hours")),
                     _ => (tr("Chg% today"), tr("Change since the previous close")),
@@ -228,10 +228,14 @@ impl App {
                                 theme::regular(12.5),
                                 t.text2,
                             );
-                            let resp = if r.symbol.description.is_empty() {
-                                resp
-                            } else {
-                                resp.on_hover_text(&r.symbol.description)
+                            // Crypto rows come from several exchanges: which one.
+                            let venue = crate::dialogs::symbol::venue_name(r.symbol.exchange());
+                            let resp = match (r.symbol.description.is_empty(), r.symbol.kind) {
+                                (true, _) => resp,
+                                (false, opentern_core::AssetKind::Crypto) => {
+                                    resp.on_hover_text(format!("{} · {venue}", r.symbol.description))
+                                }
+                                (false, _) => resp.on_hover_text(&r.symbol.description),
                             };
                             if resp.clicked() {
                                 open = Some(r.symbol.clone());

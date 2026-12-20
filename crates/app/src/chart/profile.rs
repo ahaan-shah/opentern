@@ -94,6 +94,26 @@ fn need(market: Market, chart: Timeframe, (a, b, n): (usize, usize, usize), sess
     })
 }
 
+/// The smaller bars' times on the chart's clock. On a daily or longer
+/// chart, an intraday bar counts on its trading day; daily bars already
+/// stand at their day's 00:00 UTC and stay there (read on New York's clock,
+/// that's the evening before: a weekly profile counted Monday in the week
+/// before, issue #147).
+pub(crate) fn inner_keys(
+    market: Market,
+    tz: &jiff::tz::TimeZone,
+    chart: Timeframe,
+    tf: Timeframe,
+    bars: &[Bar],
+) -> Vec<i64> {
+    bars.iter()
+        .map(|b| match chart.is_intraday() || !tf.is_intraday() {
+            true => b.time,
+            false => super::trading_day(market, tz, b.time),
+        })
+        .collect()
+}
+
 impl Chart {
     /// Whether a bar stands for a stretch of time (not a brick or a column).
     fn bars_are_time(&self) -> bool {
@@ -445,6 +465,34 @@ pub fn paint_seasonality(p: &Painter, years: &[SeasonYear], y: &YMap, rect: Rect
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Daily bars under a weekly or monthly US chart stay on their own day
+    /// (they used to count on the day before, New York's evening: Monday
+    /// fell into the week before); intraday ones count on their trading day.
+    #[test]
+    fn daily_bars_under_a_weekly_chart_keep_their_day() {
+        let tf = |s: &str| Timeframe::parse(s).unwrap();
+        let ny = jiff::tz::TimeZone::get("America/New_York").unwrap();
+        // Monday 14 Dec 2026, 00:00 UTC.
+        let monday = 1_797_206_400_000;
+        let bar = |time| Bar {
+            time,
+            open: 1.0,
+            high: 1.0,
+            low: 1.0,
+            close: 1.0,
+            volume: 1.0,
+            quote_volume: None,
+        };
+        let keys = inner_keys(Market::Us, &ny, tf("1W"), tf("1D"), &[bar(monday)]);
+        assert_eq!(keys, vec![monday]);
+        // An hour bar at 15:30 New York that Monday: on Monday.
+        let hour = monday + (20 * 60 + 30) * 60_000;
+        let keys = inner_keys(Market::Us, &ny, tf("1W"), tf("60"), &[bar(hour)]);
+        assert_eq!(keys, vec![monday]);
+        // On an intraday chart, times stay as they are.
+        assert_eq!(inner_keys(Market::Us, &ny, tf("60"), tf("5"), &[bar(hour)]), vec![hour]);
+    }
 
     /// TradingView's sizes: under 5,000 bars in a range, by the interval
     /// for sessions, and never more than we load.

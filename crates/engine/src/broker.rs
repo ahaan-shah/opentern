@@ -1251,6 +1251,7 @@ impl Broker {
     /// the quantity closed. Updates its trailing stop when nothing fills.
     fn try_exit(&mut self, o: &mut Order, a: f64, b: f64) -> f64 {
         let Some(levels) = self.exit_levels(o) else {
+            Self::update_trail(self.props.mintick, None, o, a, b);
             return 0.0;
         };
         if let Some((p, qty, buy, kind)) = self.exit_hit(o, levels, a, b, None) {
@@ -1303,6 +1304,12 @@ impl Broker {
     }
 
     fn update_trail(t: f64, levels: Option<ExitLevels>, o: &mut Order, a: f64, b: f64) {
+        // A trailing stop follows one position: with nothing open for it
+        // (closed by a reversal or another exit), the next entry starts
+        // afresh, as on TradingView.
+        if levels.is_none() {
+            o.trail_best = None;
+        }
         if let Some((long, _, avg, _, _)) = levels
             && o.has_trail()
         {
@@ -2134,6 +2141,51 @@ mod tests {
         let t = &b.trades[0];
         assert_eq!((t.exit_price, t.exit_bar), (109.0, 4));
         assert_eq!(t.exit_comment, "trail");
+    }
+
+    #[test]
+    fn a_trailing_stop_starts_afresh_for_the_next_position() {
+        let props = Props {
+            mintick: 1.0,
+            ..Props::default()
+        };
+        // The first long's trail activates (best 110, stop 107), then a
+        // reversal closes it. The next long, at 100, must not inherit it.
+        let bars = [
+            bar(0, 100.0, 100.0, 100.0, 100.0),
+            bar(1, 100.0, 101.0, 99.0, 100.0),
+            bar(2, 101.0, 110.0, 101.0, 109.0),
+            bar(3, 109.0, 109.0, 108.0, 108.0),
+            bar(4, 108.0, 108.0, 100.0, 100.0),
+            bar(5, 100.0, 101.0, 99.0, 100.0),
+            bar(6, 100.0, 101.0, 99.0, 100.0),
+        ];
+        let b = run(&bars, props, |i, b| {
+            if i == 0 || i == 4 {
+                b.submit(Order::market("L", OrderKind::Entry, true));
+            }
+            if i == 2 {
+                b.submit(Order::market("S", OrderKind::Entry, false));
+            }
+            if i <= 4 {
+                let mut x = Order::market("T", OrderKind::Exit, true);
+                x.from_entry = "L".into();
+                x.trail_points = Some(5.0);
+                x.trail_offset = Some(3.0);
+                // Placed again each bar, as a script does.
+                x.trail_best = b.pending.iter().find(|p| p.id == "T").and_then(|p| p.trail_best);
+                b.pending.retain(|p| p.id != "T");
+                b.submit(x);
+            }
+        });
+        // L closed by S, S closed by the second L; that L is still open.
+        assert_eq!(
+            b.trades.len(),
+            2,
+            "{:?}",
+            b.trades.iter().map(|t| &t.exit_id).collect::<Vec<_>>()
+        );
+        assert_eq!(b.lots.len(), 1);
     }
 
     #[test]

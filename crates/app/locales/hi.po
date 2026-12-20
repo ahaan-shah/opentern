@@ -2240,6 +2240,9 @@ msgstr "{0} हटाया गया।"
 msgid "Deleted {f}."
 msgstr "{f} हटाई गई।"
 
+msgid "Delisted"
+msgstr "डीलिस्टेड"
+
 msgid "Delta"
 msgstr "डेल्टा"
 
@@ -8780,8 +8783,14 @@ msgstr ""
 msgid "open"
 msgstr "खुला"
 
+msgid "orders"
+msgstr "ऑर्डर"
+
 msgid "sell"
 msgstr "बिक्री"
+
+msgid "ticks"
+msgstr "टिक"
 
 msgid "to"
 msgstr "तक"
@@ -9190,6 +9199,9 @@ msgstr "{title} {0} भाव"
 
 msgid "{unsaved} files have unsaved changes. Save them to include them."
 msgstr "{unsaved} फ़ाइलों में बिना सहेजे बदलाव हैं। उन्हें शामिल करने के लिए सहेजें।"
+
+msgid "{venue} no longer trades this pair. Its chart ends where trading stopped."
+msgstr "{venue} पर यह जोड़ी अब ट्रेड नहीं होती। इसका चार्ट वहीं खत्म होता है जहाँ ट्रेडिंग रुकी।"
 
 #, message
 msgid "{what} placed."

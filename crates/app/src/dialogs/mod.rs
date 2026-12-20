@@ -12,7 +12,7 @@ pub mod proxy;
 pub mod strategy_props;
 pub(crate) mod study;
 mod study_inputs;
-mod symbol;
+pub(crate) mod symbol;
 
 use crate::app::App;
 use crate::theme::{self, Theme};

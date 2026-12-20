@@ -108,14 +108,9 @@ impl App {
     }
 }
 
-fn number(ui: &mut Ui, v: &mut f64, speed: f64, min: f64, max: f64, suffix: &str) {
-    ui.add(
-        egui::DragValue::new(v)
-            .speed(speed)
-            .range(min..=max)
-            .max_decimals(6)
-            .suffix(suffix),
-    );
+/// A number box with its unit after it (none when `unit` is empty).
+fn number(ui: &mut Ui, key: &str, v: &mut f64, step: f64, min: f64, max: f64, unit: &str) {
+    crate::widgets::amount(ui, egui::Id::new(("props", key)), v, step, min, max, 6, unit);
 }
 
 impl StrategyProps {
@@ -179,11 +174,11 @@ impl StrategyProps {
         let p = &mut self.p;
         section(ui, t, tr("Capital and size"));
         form_row(ui, t, tr("Initial capital"), |ui| {
-            number(ui, &mut p.initial_capital, 100.0, 0.01, 1e15, "");
+            number(ui, "capital", &mut p.initial_capital, 100.0, 0.01, 1e15, "");
         });
         form_row(ui, t, tr("Order size"), |ui| {
-            let step = if p.qty_type == QtyType::Fixed { 0.1 } else { 1.0 };
-            number(ui, &mut p.qty_value, step, 0.0, 1e12, "");
+            let step = 1.0;
+            number(ui, "qty", &mut p.qty_value, step, 0.0, 1e12, "");
             crate::widgets::combo("props-qty")
                 .selected_text(match p.qty_type {
                     QtyType::Fixed => tr("Contracts"),
@@ -199,12 +194,12 @@ impl StrategyProps {
         });
         form_row(ui, t, tr("Pyramiding"), |ui| {
             let mut v = p.pyramiding.max(1) as f64;
-            number(ui, &mut v, 0.1, 1.0, 100.0, " orders");
+            number(ui, "pyramiding", &mut v, 1.0, 1.0, 100.0, tr("orders"));
             p.pyramiding = v as u32;
         });
         section(ui, t, tr("Costs"));
         form_row(ui, t, tr("Commission"), |ui| {
-            number(ui, &mut p.commission_value, 0.01, 0.0, 1e9, "");
+            number(ui, "commission", &mut p.commission_value, 0.01, 0.0, 1e9, "");
             crate::widgets::combo("props-comm")
                 .selected_text(match p.commission {
                     Commission::Percent => "%",
@@ -225,15 +220,15 @@ impl StrategyProps {
         });
         form_row(ui, t, tr("Slippage"), |ui| {
             let mut v = p.slippage as f64;
-            number(ui, &mut v, 0.1, 0.0, 10_000.0, " ticks");
+            number(ui, "slippage", &mut v, 1.0, 0.0, 10_000.0, tr("ticks"));
             p.slippage = v as u32;
         });
         section(ui, t, tr("Margin"));
         form_row(ui, t, tr("Margin for long positions"), |ui| {
-            number(ui, &mut p.margin_long, 1.0, 0.0, 100.0, " %");
+            number(ui, "margin-long", &mut p.margin_long, 1.0, 0.0, 100.0, "%");
         });
         form_row(ui, t, tr("Margin for short positions"), |ui| {
-            number(ui, &mut p.margin_short, 1.0, 0.0, 100.0, " %");
+            number(ui, "margin-short", &mut p.margin_short, 1.0, 0.0, 100.0, "%");
         });
         let maintenance_tip = tr(
             "A margin call comes when equity falls below half the margin in use. It sells just enough to cover the full margin again, at the price where equity crossed that line. A reversal a little short of margin opens smaller.",

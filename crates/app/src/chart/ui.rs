@@ -170,6 +170,18 @@ pub(super) struct PaneGeo {
     pub(super) pct_base: Option<f64>,
 }
 
+/// What's left of the last bar, for the countdown by the last price: only
+/// while that bar is forming, or ended within a bar (the next one not in
+/// yet). A pair that stopped trading long ago has none (it sat at 00:00).
+fn countdown_left(chart: &Chart) -> Option<i64> {
+    if !chart.style.countdown || chart.status != Status::Live || chart.style.kind.time_free() {
+        return None;
+    }
+    let (len, b) = (chart.tf.millis()?, chart.bars.last()?);
+    let left = b.time + len - jiff::Timestamp::now().as_millisecond();
+    (left > -len).then_some(left)
+}
+
 /// How long until a countdown showing `left` ms (whole seconds, rounded
 /// down) shows the next second, a few ms past so it has turned over.
 /// A label on the price scale: its height, text, colour, a second line
@@ -1774,11 +1786,7 @@ fn show_as(
                     Some(base) if base > 0.0 => format::signed_pct((b.close / base - 1.0) * 100.0),
                     _ => format::price(b.close, prec),
                 };
-                let countdown =
-                    (chart.style.countdown && chart.status == Status::Live && !chart.style.kind.time_free())
-                        .then(|| chart.tf.millis())
-                        .flatten()
-                        .map(|len| format::countdown(b.time + len - jiff::Timestamp::now().as_millisecond()));
+                let countdown = countdown_left(chart).map(format::countdown);
                 tags.push((yy, text, col, countdown, None));
             }
             // A Long or Short position moved by its body: a line across the
@@ -2036,12 +2044,7 @@ fn show_as(
     // Wake when the countdown's second turns over, not a second after this
     // frame: price updates land at any moment, and a timer counted from
     // them drifted against the clock (a 1.8 s pause, then a 0.2 s step).
-    if chart.style.countdown
-        && chart.status == Status::Live
-        && !chart.style.kind.time_free()
-        && let (Some(len), Some(b)) = (chart.tf.millis(), chart.bars.last())
-    {
-        let left = b.time + len - jiff::Timestamp::now().as_millisecond();
+    if let Some(left) = countdown_left(chart) {
         ui.ctx().request_repaint_after(next_second(left));
     }
 
@@ -4864,6 +4867,19 @@ fn legend(
                 };
                 ui.interact(r, ui.id().with("delayed"), Sense::hover())
                     .on_hover_text(tip);
+                xx = r.right() + 8.0;
+            }
+            // A pair its exchange stopped trading: why the chart ends.
+            if opentern_data::hub::is_delisted(&chart.symbol.id) {
+                let g = painter.layout_no_wrap(tr("Delisted").to_string(), theme::regular(11.0), t.warn);
+                let r = Rect::from_min_size(pos2(xx + 4.0, pos.y + 1.0), g.size() + vec2(10.0, 2.0));
+                painter.rect_filled(r, CornerRadius::same(4), t.warn.gamma_multiply(0.14));
+                painter.galley(r.min + vec2(5.0, 1.0), g, t.warn);
+                let venue = crate::dialogs::symbol::venue_name(chart.symbol.exchange());
+                ui.interact(r, ui.id().with("delisted"), Sense::hover())
+                    .on_hover_text(trf!(
+                        "{venue} no longer trades this pair. Its chart ends where trading stopped."
+                    ));
                 xx = r.right() + 8.0;
             }
             // After the title: a perpetual's funding, then the bar's values.

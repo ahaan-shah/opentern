@@ -153,6 +153,11 @@ pub enum Event {
         from: Symbol,
         to: Symbol,
     },
+    /// A pair asked for that its exchange no longer trades, found once the
+    /// exchanges' lists came in (`hub::is_delisted`): its chart says so.
+    Delisted {
+        id: String,
+    },
     /// A US stock's pre-market or after-hours price (`None` once those
     /// hours are over), for symbols in `Request::Quotes`.
     Extended {
@@ -362,8 +367,9 @@ fn manager(dir: PathBuf, demo: bool, rx: Receiver<Request>, out: Out) {
             }
             Request::Hotlist { seq, market, kind } => {
                 let out = out.clone();
+                let dir = dir.clone();
                 let _ = std::thread::Builder::new().name("data-hotlist".into()).spawn(move || {
-                    let result = crate::feeds::hotlist(market, kind, demo).map_err(|e| e.to_string());
+                    let result = crate::feeds::hotlist(market, kind, demo, &dir).map_err(|e| e.to_string());
                     out.send(Event::Hotlist { seq, result });
                 });
             }
@@ -833,7 +839,94 @@ fn funding(sym: &Symbol, demo: bool) -> crate::provider::Result<(f64, i64)> {
     }
 }
 
-/// Swaps delisted pairs for their successors, saying so once each.
+/// Whether `sym`'s exchange stopped trading it: its list of trading pairs
+/// (spot or perpetuals, as `sym` is) is in `known` and doesn't have it.
+pub fn stopped(known: &[Symbol], sym: &Symbol) -> bool {
+    if sym.kind != opentern_core::AssetKind::Crypto
+        || opentern_core::oi_perp(&sym.id).is_some()
+        || listed_source(sym.exchange()).is_none()
+    {
+        return false;
+    }
+    let prefix = format!("{}:", sym.exchange());
+    let perp = crate::binance::is_perp(sym);
+    let mut has_list = false;
+    for s in known {
+        if s.id == sym.id {
+            return false;
+        }
+        has_list |= s.kind == opentern_core::AssetKind::Crypto
+            && s.id.starts_with(&prefix)
+            && crate::binance::is_perp(s) == perp;
+    }
+    has_list
+}
+
+static DELISTED: OnceLock<RwLock<std::collections::HashSet<String>>> = OnceLock::new();
+
+fn delisted_ids() -> &'static RwLock<std::collections::HashSet<String>> {
+    DELISTED.get_or_init(Default::default)
+}
+
+/// The crypto pairs asked for this run with nowhere to carry on, so they
+/// can be checked again once newer lists are in.
+static ASKED: OnceLock<Mutex<HashMap<String, Symbol>>> = OnceLock::new();
+
+/// After the exchanges' lists changed: marks the pairs asked for this run
+/// that are delisted now, or listed again; a newly delisted one is sent
+/// out, so its chart shows it.
+fn recheck_delisted(known: &[Symbol], out: &Out) {
+    let asked: Vec<Symbol> = ASKED
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .values()
+        .cloned()
+        .collect();
+    for s in asked {
+        let now = stopped(known, &s);
+        let Ok(mut d) = delisted_ids().write() else { return };
+        let changed = if now { d.insert(s.id.clone()) } else { d.remove(&s.id) };
+        drop(d);
+        if changed && now {
+            out.send(Event::Delisted { id: s.id.clone() });
+        }
+    }
+}
+
+/// Whether a pair is one its exchange stopped trading: its own list of
+/// such pairs says so, or a pair asked for this run is missing from its
+/// list with nowhere else to carry on. Its chart ends where trading stopped.
+pub fn is_delisted(id: &str) -> bool {
+    delisted_ids().read().is_ok_and(|d| d.contains(id)) || ended_ids().read().is_ok_and(|d| d.contains(id))
+}
+
+/// The pairs exchanges list as no longer trading (`Cache::delisted`).
+static ENDED: OnceLock<RwLock<std::collections::HashSet<String>>> = OnceLock::new();
+
+fn ended_ids() -> &'static RwLock<std::collections::HashSet<String>> {
+    ENDED.get_or_init(Default::default)
+}
+
+/// Pairs picked knowing they're delisted (from search): opened as they
+/// are, not swapped for the same coin elsewhere.
+static KEPT: OnceLock<Mutex<std::collections::HashSet<String>>> = OnceLock::new();
+
+/// Opens `id` as it is from now on, though its exchange stopped trading it.
+pub fn keep(id: &str) {
+    KEPT.get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(id.to_string());
+}
+
+fn kept(id: &str) -> bool {
+    KEPT.get()
+        .is_some_and(|k| k.lock().unwrap_or_else(|e| e.into_inner()).contains(id))
+}
+
+/// Swaps delisted pairs for their successors, saying so once each; those
+/// with none are marked delisted (`is_delisted`).
 fn carry_on(dir: &std::path::Path, demo: bool, symbols: Vec<Symbol>, out: &Out) -> Vec<Symbol> {
     if demo || !symbols.iter().any(|s| s.kind == opentern_core::AssetKind::Crypto) {
         return symbols;
@@ -841,7 +934,7 @@ fn carry_on(dir: &std::path::Path, demo: bool, symbols: Vec<Symbol>, out: &Out) 
     let known = Cache::open(dir).ok().and_then(|c| c.symbols().ok()).unwrap_or_default();
     symbols
         .into_iter()
-        .map(|s| match successor(&known, &s) {
+        .map(|s| match (!kept(&s.id)).then(|| successor(&known, &s)).flatten() {
             Some(to) => {
                 out.send(Event::Replaced {
                     from: s,
@@ -849,7 +942,21 @@ fn carry_on(dir: &std::path::Path, demo: bool, symbols: Vec<Symbol>, out: &Out) 
                 });
                 to
             }
-            None => s,
+            None => {
+                ASKED
+                    .get_or_init(Default::default)
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .insert(s.id.clone(), s.clone());
+                if let Ok(mut d) = delisted_ids().write() {
+                    if stopped(&known, &s) {
+                        d.insert(s.id.clone());
+                    } else {
+                        d.remove(&s.id);
+                    }
+                }
+                s
+            }
         })
         .collect()
 }
@@ -2445,6 +2552,16 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String, SearchFilt
         known
     };
     let mut known = load(&cache);
+    // Pairs exchanges stopped trading: matched by search, never browsed,
+    // and after trading ones that rank the same.
+    let load_gone = |cache: &Option<Cache>| {
+        let gone = cache.as_ref().and_then(|c| c.delisted().ok()).unwrap_or_default();
+        if let Ok(mut g) = ended_ids().write() {
+            *g = gone.iter().map(|s| s.id.clone()).collect();
+        }
+        gone
+    };
+    let mut gone = load_gone(&cache);
     // Results from the symbols already known go out at once (`done:
     // false`); Binance lookups and Yahoo's search run on their own thread
     // and their merged answer follows (`done: true`). One typed search is
@@ -2520,6 +2637,7 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String, SearchFilt
         hits.retain(|(_, s)| f.admits(s));
         hits.sort_by(|a, b| {
             a.0.cmp(&b.0)
+                .then(is_delisted(&a.1.id).cmp(&is_delisted(&b.1.id)))
                 .then(exchange_rank(a.1.exchange()).cmp(&exchange_rank(b.1.exchange())))
                 .then(a.1.id.len().cmp(&b.1.id.len()))
         });
@@ -2542,6 +2660,8 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String, SearchFilt
             recv(fresh_rx) -> f => {
                 let Ok(()) = f else { continue };
                 known = load(&cache);
+                gone = load_gone(&cache);
+                recheck_delisted(&known, &out);
                 if let Some((seq, q, f, at)) = last.take()
                     && at.elapsed() < std::time::Duration::from_secs(60)
                 {
@@ -2617,6 +2737,8 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String, SearchFilt
             }
             if fresh_rx.try_recv().is_ok() {
                 known = load(&cache);
+                gone = load_gone(&cache);
+                recheck_delisted(&known, &out);
             }
             let (seq, query, filter) = req;
             if seq < SEARCH_ALL {
@@ -2677,6 +2799,7 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String, SearchFilt
             let oanda = creds().read().unwrap_or_else(|e| e.into_inner()).oanda.is_some();
             let mut hits: Vec<(u32, Symbol)> = known
                 .iter()
+                .chain(&gone)
                 .filter(|s| f.admits(s))
                 .filter(|s| oanda || s.exchange() != "OANDA")
                 .filter_map(|s| Some((rank(s, &q)?, s.clone())))
@@ -2980,6 +3103,30 @@ mod tests {
         let mut stock = pair("BINANCE:XMRUSDT");
         stock.kind = opentern_core::AssetKind::Stock;
         assert_eq!(successor(&known, &stock), None);
+    }
+
+    /// A pair is delisted when its exchange's list of trading pairs (of
+    /// its kind, spot or perpetual) is in and doesn't have it.
+    #[test]
+    fn a_pair_missing_from_its_exchange_list_is_stopped() {
+        let perp = |id: &str| Symbol {
+            description: "Perpetual".into(),
+            kind: opentern_core::AssetKind::Crypto,
+            ..Symbol::bare(id)
+        };
+        let cream = pair("BINANCE:CREAMUSDT");
+        let known = vec![pair("BINANCE:BTCUSDT"), perp("BYBIT:BTCUSDT.P")];
+        assert!(stopped(&known, &cream));
+        assert!(!stopped(&known, &pair("BINANCE:BTCUSDT")));
+        // No list for its exchange, or for its kind: no guessing.
+        assert!(!stopped(&known, &pair("OKX:CREAMUSDT")));
+        assert!(!stopped(&known, &perp("BINANCE:CREAMUSDT.P")));
+        assert!(stopped(&known, &perp("BYBIT:CREAMUSDT.P")));
+        // Exchanges without lists (Hyperliquid) and other kinds: never.
+        assert!(!stopped(&known, &perp("HYPERLIQUID:CREAMUSDC.P")));
+        let mut stock = pair("BINANCE:CREAMUSDT");
+        stock.kind = opentern_core::AssetKind::Stock;
+        assert!(!stopped(&known, &stock));
     }
 
     /// Kraken lists Nano as NANO; Binance and the rest as XNO. Same coin,

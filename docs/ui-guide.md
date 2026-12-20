@@ -59,7 +59,7 @@ light/dark work.
   inactive, dimmed days).
 - Accent `t.accent` sparingly: the one thing that's on or selected. Fills under
   something selected: `t.accent_soft()` with `t.accent_ink()` on top.
-- Buttons with a fill (`w::button`) shift their fill and get a soft ring under the pointer.
+- Buttons with a fill (`w::button`) shift their fill and border under the pointer; no ring around them (removed Dec 2026: it read as a glow and was clipped at panel edges).
 - Hover: `t.hover_wash()`. Edges: `t.edge()` / `t.border`.
 - Rising/falling, buy/sell, gains/losses: `t.up()` / `t.down()`, which follow
   Up/down colours (Settings → Chart, and Chart settings' Symbol tab; red up flips

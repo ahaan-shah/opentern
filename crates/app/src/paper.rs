@@ -581,37 +581,27 @@ impl App {
         let step = self.chart.symbol.tick_size.max(1e-8);
         let mut qty = self.paper.qty;
         row(ui, tr("Quantity"), &mut |ui| {
-            ui.add(
-                egui::DragValue::new(&mut qty)
-                    .range(0.0..=1e12)
-                    .speed(0.1)
-                    .max_decimals(6),
-            );
+            crate::widgets::amount(ui, egui::Id::new("paper-qty"), &mut qty, 1.0, 0.0, 1e12, 8, "");
         });
         self.paper.qty = qty;
         let (mut price, mut limit, mut offset) = (self.paper.price, self.paper.limit, self.paper.offset);
         match self.paper.kind {
             OrderType::Limit => row(ui, tr("Limit price"), &mut |ui| {
-                ui.add(egui::DragValue::new(&mut price).speed(step).max_decimals(8));
+                price_box(ui, "paper-price", &mut price, step, 0.0);
             }),
             OrderType::Stop => row(ui, tr("Stop price"), &mut |ui| {
-                ui.add(egui::DragValue::new(&mut price).speed(step).max_decimals(8));
+                price_box(ui, "paper-price", &mut price, step, 0.0);
             }),
             OrderType::StopLimit => {
                 row(ui, tr("Stop price"), &mut |ui| {
-                    ui.add(egui::DragValue::new(&mut price).speed(step).max_decimals(8));
+                    price_box(ui, "paper-price", &mut price, step, 0.0);
                 });
                 row(ui, tr("Limit price"), &mut |ui| {
-                    ui.add(egui::DragValue::new(&mut limit).speed(step).max_decimals(8));
+                    price_box(ui, "paper-limit", &mut limit, step, 0.0);
                 });
             }
             OrderType::Trailing => row(ui, tr("Trail by"), &mut |ui| {
-                ui.add(
-                    egui::DragValue::new(&mut offset)
-                        .speed(step)
-                        .max_decimals(8)
-                        .range(0.0..=1e12),
-                );
+                price_box(ui, "paper-offset", &mut offset, step, 0.0);
             }),
             OrderType::Market => {}
         }
@@ -638,7 +628,7 @@ impl App {
                 }
                 if let Some(v) = slot.as_mut() {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        ui.add(egui::DragValue::new(v).speed(step).max_decimals(8));
+                        price_box(ui, if tp { "paper-tp" } else { "paper-sl" }, v, step, 0.0);
                     });
                 }
             });
@@ -1188,6 +1178,21 @@ fn time_text(ms: i64, tz: &jiff::tz::TimeZone) -> String {
     jiff::Timestamp::from_millisecond(ms)
         .map(|ts| ts.to_zoned(tz.clone()).strftime("%Y-%m-%d %H:%M").to_string())
         .unwrap_or_default()
+}
+
+/// Places a tick of `step` needs: 0.01 → 2, 0.25 → 2, 0.00001 → 5.
+fn tick_places(step: f64) -> usize {
+    (0..=10)
+        .find(|&d| {
+            let x = step * 10f64.powi(d as i32);
+            (x - x.round()).abs() < 1e-9 * x.abs().max(1.0)
+        })
+        .unwrap_or(10)
+}
+
+/// A price box: the symbol's tick places, ↑/↓ a tick.
+fn price_box(ui: &mut Ui, key: &str, v: &mut f64, step: f64, min: f64) {
+    crate::widgets::number(ui, egui::Id::new(key), v, step, min, 1e15, tick_places(step));
 }
 
 #[cfg(test)]

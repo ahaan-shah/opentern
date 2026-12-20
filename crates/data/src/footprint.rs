@@ -773,7 +773,11 @@ fn run(sym: &Symbol, dir: &std::path::Path, demo: bool, sh: &Shared, wake: &Wake
     // Minutes the exchange doesn't list, and when to ask again.
     let mut absent: HashMap<i64, Instant> = HashMap::new();
     let (mut bytes, mut pages) = (MAX_BYTES, MAX_PAGES);
-    let mut asked = Instant::now() - Duration::from_secs(3600);
+    // When the minute being traded was last asked for (never yet: `None`;
+    // not `now - 1h`, which panics on Windows and macOS in the computer's
+    // first hour, issue #147).
+    let mut asked: Option<Instant> = None;
+    let since = |a: Option<Instant>| a.map_or(Duration::MAX, |a| a.elapsed());
     let mut oldest = i64::MAX;
     while !sh.stopped() {
         let ask = sh.wanted();
@@ -804,11 +808,11 @@ fn run(sym: &Symbol, dir: &std::path::Path, demo: bool, sh: &Shared, wake: &Wake
         // What's on screen includes now: its trades are followed.
         let live = ask.bars.last().is_some_and(|(_, end)| *end > now);
         let mut trouble = None;
-        if !live || asked.elapsed() > Duration::from_secs(120) {
+        if !live || since(asked) > Duration::from_secs(120) {
             tail = None;
         }
-        if live && asked.elapsed() >= src.every() {
-            asked = Instant::now();
+        if live && since(asked) >= src.every() {
+            asked = Some(Instant::now());
             let t = tail.get_or_insert_with(|| Tail::new(floor(now)));
             let mut got: Vec<Trade> = Vec::new();
             let mut few = 200;
@@ -926,10 +930,7 @@ fn run(sym: &Symbol, dir: &std::path::Path, demo: bool, sh: &Shared, wake: &Wake
         };
         sh.publish(sym, ticks, shown, state, wake);
         let Some(&newest) = missing.first() else {
-            let rest = src
-                .every()
-                .saturating_sub(asked.elapsed())
-                .max(Duration::from_millis(50));
+            let rest = src.every().saturating_sub(since(asked)).max(Duration::from_millis(50));
             sh.nap(&ask, if live { rest } else { Duration::from_secs(600) });
             continue;
         };

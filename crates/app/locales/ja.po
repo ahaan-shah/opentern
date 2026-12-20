@@ -2240,6 +2240,9 @@ msgstr "{0}を削除しました。"
 msgid "Deleted {f}."
 msgstr "{f}を削除しました。"
 
+msgid "Delisted"
+msgstr "上場廃止"
+
 msgid "Delta"
 msgstr "デルタ"
 
@@ -8780,8 +8783,14 @@ msgstr ""
 msgid "open"
 msgstr "始値"
 
+msgid "orders"
+msgstr "注文"
+
 msgid "sell"
 msgstr "売り"
+
+msgid "ticks"
+msgstr "ティック"
 
 msgid "to"
 msgstr "終了"
@@ -9190,6 +9199,9 @@ msgstr "{title} {0} 価格"
 
 msgid "{unsaved} files have unsaved changes. Save them to include them."
 msgstr "{unsaved}個のファイルに未保存の変更があります。含めるには保存してください。"
+
+msgid "{venue} no longer trades this pair. Its chart ends where trading stopped."
+msgstr "{venue}はこのペアの取引を終了しました。チャートは取引が止まった時点で終わります。"
 
 #, message
 msgid "{what} placed."

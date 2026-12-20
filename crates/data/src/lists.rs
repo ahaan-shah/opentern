@@ -44,6 +44,9 @@ fn public(_: &Credentials) -> Option<String> {
     Some(String::new())
 }
 
+/// The ending of a list of pairs an exchange stopped trading.
+pub(crate) const DELISTED: &str = "_delisted";
+
 pub(crate) const SOURCES: &[Source] = &[
     Source {
         name: "binance",
@@ -110,6 +113,21 @@ pub(crate) const SOURCES: &[Source] = &[
         coins: true,
         key: public,
         fetch: |_| crate::hyperliquid::Hyperliquid::default().perps(),
+    },
+    // Pairs the exchange stopped trading: found by search, marked delisted
+    // (`hub::is_delisted`). Their names end in `DELISTED`, so
+    // `Cache::symbols` leaves them out.
+    Source {
+        name: "binance_delisted",
+        coins: false,
+        key: public,
+        fetch: |_| crate::binance::Binance::default().delisted(),
+    },
+    Source {
+        name: "binance_perp_delisted",
+        coins: false,
+        key: public,
+        fetch: |_| crate::binance::Binance::perp().delisted_perps(),
     },
     // OANDA has no public list: the account's own instruments.
     Source {

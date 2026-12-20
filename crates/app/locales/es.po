@@ -2240,6 +2240,9 @@ msgstr "Se eliminó {0}."
 msgid "Deleted {f}."
 msgstr "Se eliminó {f}."
 
+msgid "Delisted"
+msgstr "Retirado"
+
 msgid "Delta"
 msgstr ""
 
@@ -8780,8 +8783,14 @@ msgstr ""
 msgid "open"
 msgstr "apertura"
 
+msgid "orders"
+msgstr "órdenes"
+
 msgid "sell"
 msgstr "venta"
+
+msgid "ticks"
+msgstr "ticks"
 
 msgid "to"
 msgstr "a"
@@ -9190,6 +9199,9 @@ msgstr "{title} {0} el precio"
 
 msgid "{unsaved} files have unsaved changes. Save them to include them."
 msgstr "{unsaved} archivos tienen cambios sin guardar. Guárdalos para incluirlos."
+
+msgid "{venue} no longer trades this pair. Its chart ends where trading stopped."
+msgstr "{venue} ya no negocia este par. Su gráfico termina donde se dejó de negociar."
 
 #, message
 msgid "{what} placed."

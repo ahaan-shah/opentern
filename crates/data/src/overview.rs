@@ -257,6 +257,8 @@ const SP500: &str = include_str!("../assets/overview/sp500.csv");
 const NIFTY500: &str = include_str!("../assets/overview/nifty500.csv");
 const SP500_URL: &str = "https://cdn.jsdelivr.net/gh/datasets/s-and-p-500-companies@main/data/constituents.csv";
 const NIFTY500_URLS: [&str; 1] = ["https://niftyindices.com/IndexConstituent/ind_nifty500list.csv"];
+const NIFTY50: &str = include_str!("../assets/overview/nifty50.csv");
+const NIFTY50_URL: &str = "https://niftyindices.com/IndexConstituent/ind_nifty50list.csv";
 const WEEK_MS: i64 = 7 * 86_400_000;
 
 /// Splits CSV text into rows of fields (quotes and doubled quotes
@@ -477,6 +479,15 @@ pub(crate) fn us_list(dir: &Path) -> Vec<Listed> {
 
 pub(crate) fn india_list(dir: &Path) -> Vec<Listed> {
     list(dir, "nifty500.csv", &NIFTY500_URLS, NIFTY500, 400, parse_nifty500)
+}
+
+/// The NIFTY 50's NSE tickers, from NSE's own list (fetched at most
+/// weekly, like the NIFTY 500's), so the India hotlist follows its changes.
+pub(crate) fn nifty50(dir: &Path) -> Vec<String> {
+    list(dir, "nifty50.csv", &[NIFTY50_URL], NIFTY50, 45, parse_nifty500)
+        .into_iter()
+        .map(|x| x.ticker)
+        .collect()
 }
 
 fn us_symbol(x: &Listed, exchange: &str) -> Symbol {
@@ -1358,6 +1369,9 @@ fn crypto_board(dir: &Path) -> Result<Board> {
         known.extend(list);
     }
     let pairs = crypto_pairs(&known);
+    // Binance's pairs trading now. Its tickers keep a delisted pair's last
+    // day, volume and all (CREAMUSDT, a year and a half after it stopped).
+    let trading: std::collections::HashSet<&str> = known.iter().filter_map(|s| s.id.strip_prefix("BINANCE:")).collect();
     let agent = provider::agent();
     let now_s = provider::now_ms() / 1000;
     // Binance's 24-hour tickers: the most traded coins, sized by volume.
@@ -1369,10 +1383,12 @@ fn crypto_board(dir: &Path) -> Result<Board> {
         .filter_map(|r| {
             let t = r["symbol"].as_str()?;
             let base = t.strip_suffix("USDT")?;
+            if !trading.is_empty() && !trading.contains(t) {
+                return None;
+            }
             let vol = provider::num(&r["quoteVolume"])?;
             let price = provider::num(&r["lastPrice"])?;
             let ch = provider::num(&r["priceChangePercent"])?;
-            // Pairs Binance stopped trading keep a last price but no volume.
             (!base.is_empty()
                 && price > 0.0
                 && vol > 0.0

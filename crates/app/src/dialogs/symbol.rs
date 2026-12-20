@@ -124,7 +124,9 @@ fn venues(
     VENUES.iter().filter(move |v| kind.is_none_or(|k| v.2.contains(&k)))
 }
 
-fn venue_name(id: &str) -> &str {
+/// An exchange's name as people know it ("BINANCE" → "Binance"); its
+/// prefix when it isn't one the filter offers.
+pub(crate) fn venue_name(id: &str) -> &str {
     VENUES.iter().find(|v| v.0 == id).map_or(id, |v| v.1)
 }
 
@@ -707,7 +709,21 @@ impl SymbolSearch {
                         // symbol, else fetched for the search.
                         let change_x = edge - TAG_W - 14.0;
                         let mut room = right.left() - 14.0;
+                        // A pair its exchange stopped trading: tagged where
+                        // its price would be (it has none).
+                        let delisted = matches!(row, Row::Sym(s, _) if opentern_data::hub::is_delisted(&s.id));
+                        if delisted {
+                            let g = p.layout_no_wrap(tr("Delisted").to_string(), theme::regular(11.0), t.warn);
+                            let r = egui::Rect::from_min_size(
+                                pos2(change_x - g.size().x - 10.0, y - g.size().y / 2.0 - 1.0),
+                                g.size() + vec2(10.0, 2.0),
+                            );
+                            p.rect_filled(r, CornerRadius::same(4), t.warn.gamma_multiply(0.14));
+                            p.galley(r.min + vec2(5.0, 1.0), g, t.warn);
+                            room = r.left() - 16.0;
+                        }
                         if let Row::Sym(s, _) = row
+                            && !delisted
                             && let Some(&(last, prev)) = app.quotes.get(&s.id).or_else(|| self.peek.get(&s.id))
                             && last.is_finite()
                             && last > 0.0
@@ -787,6 +803,10 @@ impl SymbolSearch {
             done = Done::Close;
         }
         if let Some(s) = pick {
+            // Picked knowing it's delisted: open it, not the same coin elsewhere.
+            if opentern_data::hub::is_delisted(&s.id) {
+                opentern_data::hub::keep(&s.id);
+            }
             app.remember_symbol(&s);
             match self.purpose {
                 Pick::Chart => app.open_symbol_synced(s),

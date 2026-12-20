@@ -190,6 +190,16 @@ impl Binance {
 
     /// Every USDⓈ-M perpetual trading now (`BINANCE:BTCUSDT.P`).
     pub fn perps(&self) -> Result<Vec<Symbol>> {
+        self.perps_where(|status| status == "TRADING")
+    }
+
+    /// The USDⓈ-M perpetuals Binance stopped trading (settled or closed):
+    /// search still finds them, marked delisted.
+    pub fn delisted_perps(&self) -> Result<Vec<Symbol>> {
+        self.perps_where(|status| !matches!(status, "TRADING" | "PENDING_TRADING"))
+    }
+
+    fn perps_where(&self, status: fn(&str) -> bool) -> Result<Vec<Symbol>> {
         let v = get_from(&self.agent, &FAPI, &FAPI_AT, "/fapi/v1/exchangeInfo")?;
         let list = v["symbols"]
             .as_array()
@@ -199,7 +209,7 @@ impl Binance {
             // Shares, commodities and currencies are `TRADIFI_PERPETUAL`.
             .filter(|s| {
                 matches!(s["contractType"].as_str(), Some("PERPETUAL" | "TRADIFI_PERPETUAL"))
-                    && s["status"] == "TRADING"
+                    && s["status"].as_str().is_some_and(status)
             })
             .filter_map(|s| {
                 let mut sym = listed(s)?;
@@ -247,6 +257,16 @@ impl Binance {
     /// Every symbol currently trading on Binance spot.
     pub fn symbols(&self) -> Result<Vec<Symbol>> {
         let v = get(&self.agent, "/api/v3/exchangeInfo?symbolStatus=TRADING")?;
+        let list = v["symbols"]
+            .as_array()
+            .ok_or_else(|| Error::Bad("Binance: unexpected symbol list".into()))?;
+        Ok(list.iter().filter_map(listed).collect())
+    }
+
+    /// The spot pairs Binance stopped trading (`BREAK`): search still finds
+    /// them, marked delisted, and their charts end where trading stopped.
+    pub fn delisted(&self) -> Result<Vec<Symbol>> {
+        let v = get(&self.agent, "/api/v3/exchangeInfo?symbolStatus=BREAK")?;
         let list = v["symbols"]
             .as_array()
             .ok_or_else(|| Error::Bad("Binance: unexpected symbol list".into()))?;

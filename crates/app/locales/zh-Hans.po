@@ -2240,6 +2240,9 @@ msgstr "已删除 {0}。"
 msgid "Deleted {f}."
 msgstr "已删除 {f}。"
 
+msgid "Delisted"
+msgstr "已下架"
+
 msgid "Delta"
 msgstr "差值"
 
@@ -8780,8 +8783,14 @@ msgstr ""
 msgid "open"
 msgstr "开盘"
 
+msgid "orders"
+msgstr "个订单"
+
 msgid "sell"
 msgstr "卖出"
+
+msgid "ticks"
+msgstr "跳动点"
 
 msgid "to"
 msgstr "到"
@@ -9190,6 +9199,9 @@ msgstr "{title} {0} 价格"
 
 msgid "{unsaved} files have unsaved changes. Save them to include them."
 msgstr "{unsaved} 个文件有未保存的更改。保存后才会包含这些更改。"
+
+msgid "{venue} no longer trades this pair. Its chart ends where trading stopped."
+msgstr "{venue} 已不再交易此交易对。图表止于交易停止之处。"
 
 #, message
 msgid "{what} placed."

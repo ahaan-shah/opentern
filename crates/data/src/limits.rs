@@ -245,7 +245,7 @@ pub(crate) fn service(url: &str) -> &'static Service {
         "fapi.binance.com" => &BINANCE_FUTURES,
         "api.bybit.com" => &BYBIT,
         "www.okx.com" | "app.okx.com" | "my.okx.com" => &OKX,
-        "api.exchange.coinbase.com" => &COINBASE,
+        "api.exchange.coinbase.com" | "api.coinbase.com" => &COINBASE,
         "api.kraken.com" => &KRAKEN,
         "data.binance.vision" | "public.bybit.com" | "static.okx.com" => &FILES,
         "api-pub.bitfinex.com" => &BITFINEX,

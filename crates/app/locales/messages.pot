@@ -2240,6 +2240,9 @@ msgstr ""
 msgid "Deleted {f}."
 msgstr ""
 
+msgid "Delisted"
+msgstr ""
+
 msgid "Delta"
 msgstr ""
 
@@ -8780,7 +8783,13 @@ msgstr ""
 msgid "open"
 msgstr ""
 
+msgid "orders"
+msgstr ""
+
 msgid "sell"
+msgstr ""
+
+msgid "ticks"
 msgstr ""
 
 msgid "to"
@@ -9189,6 +9198,9 @@ msgid "{title} {0} the price"
 msgstr ""
 
 msgid "{unsaved} files have unsaved changes. Save them to include them."
+msgstr ""
+
+msgid "{venue} no longer trades this pair. Its chart ends where trading stopped."
 msgstr ""
 
 #, message

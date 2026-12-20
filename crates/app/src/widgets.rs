@@ -549,17 +549,6 @@ pub fn button(ui: &mut Ui, kind: Kind, enabled: bool, icon: Option<&str>, label:
             ),
         };
         let fade = if enabled { 1.0 } else { 0.45 };
-        // Under the pointer: a soft ring around it, so it's clear which one
-        // a click presses.
-        if hover > 0.0 {
-            let ring = if kind == Kind::Danger { neg } else { a };
-            p.rect_stroke(
-                rect,
-                CornerRadius::same(8),
-                Stroke::new(2.5, motion::with_alpha(ring, 0.28 * hover)),
-                egui::StrokeKind::Outside,
-            );
-        }
         p.rect(
             rect,
             CornerRadius::same(8),
@@ -607,7 +596,72 @@ pub fn decimals_of(x: f64) -> usize {
 /// whole numbers). True when the value changed.
 #[allow(clippy::too_many_arguments)]
 pub fn number(ui: &mut Ui, id: egui::Id, value: &mut f64, step: f64, min: f64, max: f64, decimals: usize) -> bool {
-    let fmt = |v: f64| format!("{v:.decimals$}");
+    number_box(ui, id, value, (step, min, max), decimals, &|v| {
+        format!("{v:.decimals$}")
+    })
+}
+
+/// A number box that shows only the places its value has (up to `most`:
+/// 0.25, 1500, 0.00012), with a unit after it ("%", "×") unless `unit` is
+/// empty. Otherwise like [`number`].
+#[allow(clippy::too_many_arguments)]
+pub fn amount(
+    ui: &mut Ui,
+    id: egui::Id,
+    value: &mut f64,
+    step: f64,
+    min: f64,
+    max: f64,
+    most: usize,
+    unit: &str,
+) -> bool {
+    let show = |v: f64| {
+        let s = format!("{v:.most$}");
+        let s = if s.contains('.') {
+            s.trim_end_matches('0').trim_end_matches('.').to_string()
+        } else {
+            s
+        };
+        if s == "-0" { "0".to_string() } else { s }
+    };
+    if unit.is_empty() {
+        return number_box(ui, id, value, (step, min, max), most, &show);
+    }
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        let changed = number_box(ui, id, value, (step, min, max), most, &show);
+        ui.label(egui::RichText::new(unit).color(ui.visuals().weak_text_color()));
+        changed
+    })
+    .inner
+}
+
+/// A box for a whole number of any integer type (bars, runs, lines), with
+/// a unit after it unless `unit` is empty.
+pub fn whole<T>(ui: &mut Ui, id: egui::Id, v: &mut T, step: f64, min: f64, max: f64, unit: &str) -> bool
+where
+    T: Copy + TryInto<i64> + TryFrom<i64>,
+{
+    let mut x = (*v).try_into().unwrap_or(0) as f64;
+    if amount(ui, id, &mut x, step, min, max, 0, unit)
+        && let Ok(n) = T::try_from(x as i64)
+    {
+        *v = n;
+        return true;
+    }
+    false
+}
+
+/// [`number`] and [`amount`]: `decimals` is the most places a value keeps
+/// (0: whole numbers), `fmt` how it's shown.
+fn number_box(
+    ui: &mut Ui,
+    id: egui::Id,
+    value: &mut f64,
+    (step, min, max): (f64, f64, f64),
+    decimals: usize,
+    fmt: &dyn Fn(f64) -> String,
+) -> bool {
     let key = id.with("typed");
     let focused = ui.memory(|m| m.has_focus(id));
     // While it has the cursor, the text as typed (it may be half a number).

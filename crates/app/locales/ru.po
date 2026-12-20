@@ -2240,6 +2240,9 @@ msgstr "{0}: удалено."
 msgid "Deleted {f}."
 msgstr "{f}: удалено."
 
+msgid "Delisted"
+msgstr "Делистинг"
+
 msgid "Delta"
 msgstr "Дельта"
 
@@ -8780,8 +8783,14 @@ msgstr ""
 msgid "open"
 msgstr "открытие"
 
+msgid "orders"
+msgstr "ордеров"
+
 msgid "sell"
 msgstr "продажа"
+
+msgid "ticks"
+msgstr "тиков"
 
 msgid "to"
 msgstr "до"
@@ -9190,6 +9199,9 @@ msgstr "{title} {0} цену"
 
 msgid "{unsaved} files have unsaved changes. Save them to include them."
 msgstr "Файлов с несохранёнными изменениями: {unsaved}. Сохраните их, чтобы включить."
+
+msgid "{venue} no longer trades this pair. Its chart ends where trading stopped."
+msgstr "{venue} больше не торгует этой парой. График заканчивается там, где прекратились торги."
 
 #, message
 msgid "{what} placed."

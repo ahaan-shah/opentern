@@ -47,12 +47,12 @@ impl PaperAccountForm {
                 enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             });
             form_row(ui, t, tr("Starting capital"), |ui| {
-                let r = ui.add(
-                    egui::DragValue::new(&mut self.capital)
-                        .speed(100.0)
-                        .range(1.0..=1e15)
-                        .max_decimals(2),
-                );
+                let r = ui
+                    .scope(|ui| {
+                        let id = egui::Id::new("paper-capital");
+                        crate::widgets::amount(ui, id, &mut self.capital, 100.0, 1.0, 1e15, 2, "");
+                    })
+                    .response;
                 if !self.new {
                     r.on_hover_text(tr("Profit and loss made so far is kept"));
                 }
@@ -74,35 +74,29 @@ impl PaperAccountForm {
                 .on_hover_text(tr("Profit and loss in other currencies is converted at live rates"));
             });
             form_row(ui, t, tr("Commission"), |ui| {
-                ui.add(
-                    egui::DragValue::new(&mut self.commission)
-                        .speed(0.01)
-                        .range(0.0..=100.0)
-                        .max_decimals(4)
-                        .suffix(" %"),
-                )
+                ui.scope(|ui| {
+                    let id = egui::Id::new("paper-commission");
+                    crate::widgets::amount(ui, id, &mut self.commission, 0.01, 0.0, 100.0, 4, "%");
+                })
+                .response
                 .on_hover_text(tr("Of each fill's value"));
             });
             form_row(ui, t, tr("Slippage"), |ui| {
-                ui.add(
-                    egui::DragValue::new(&mut self.slippage)
-                        .speed(0.01)
-                        .range(0.0..=10.0)
-                        .max_decimals(4)
-                        .suffix(" %"),
-                )
+                ui.scope(|ui| {
+                    let id = egui::Id::new("paper-slippage");
+                    crate::widgets::amount(ui, id, &mut self.slippage, 0.01, 0.0, 10.0, 4, "%");
+                })
+                .response
                 .on_hover_text(tr(
                     "Against market, stop and trailing fills; limits fill at their price",
                 ));
             });
             form_row(ui, t, tr("Leverage"), |ui| {
-                ui.add(
-                    egui::DragValue::new(&mut self.leverage)
-                        .speed(0.1)
-                        .range(1.0..=100.0)
-                        .max_decimals(2)
-                        .suffix("×"),
-                )
+                ui.scope(|ui| {
+                    let id = egui::Id::new("paper-leverage");
+                    crate::widgets::amount(ui, id, &mut self.leverage, 0.5, 1.0, 100.0, 2, "×");
+                })
+                .response
                 .on_hover_text(tr(
                     "1× is cash only. Below half the margin in use, every position is closed",
                 ));

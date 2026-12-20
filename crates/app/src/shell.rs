@@ -1354,9 +1354,33 @@ impl App {
             self.updater.progress.clamp(0.0, 1.0)
         };
         let shown = motion::tween(ui.ctx(), resp.id.with("ring"), target, motion::STANDARD);
+        let c = rect.center();
+        // Pointed out from the "Update available" card: its highlight
+        // breathes a few times, so it's easy to find.
+        if let Some(at) = self.update_pulse {
+            const BREATHS: f32 = 3.0;
+            const BREATH: f32 = 1.6;
+            let el = at.elapsed().as_secs_f32();
+            if el >= BREATHS * BREATH || resp.clicked() {
+                self.update_pulse = None;
+            } else {
+                // 0 → 1 → 0 each breath, smooth at both ends.
+                let b = (std::f32::consts::PI * el / BREATH).sin().powi(2);
+                let p = ui.painter();
+                // A highlight on the button itself: a faint wash and a
+                // firmer edge, no wider than the button.
+                p.rect_filled(rect, CornerRadius::same(7), motion::with_alpha(t.accent, 0.12 * b));
+                p.rect_stroke(
+                    rect,
+                    CornerRadius::same(7),
+                    Stroke::new(2.0, motion::with_alpha(t.accent, 0.6 * b)),
+                    egui::StrokeKind::Inside,
+                );
+                ui.ctx().request_repaint();
+            }
+        }
         let p = ui.painter();
         p.rect_filled(rect, CornerRadius::same(7), motion::with_alpha(t.hover_wash(), hover));
-        let c = rect.center();
         let retry = matches!(self.updater.phase, Phase::Retry(..));
         let glyph = if ready || retry {
             ph::ARROW_CLOCKWISE

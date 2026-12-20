@@ -395,16 +395,7 @@ impl App {
         }
         if self.replaced_told.insert(from.id.clone()) {
             let name = |s: &Symbol| {
-                let e = match s.exchange() {
-                    "BINANCE" => "Binance",
-                    "COINBASE" => "Coinbase",
-                    "BYBIT" => "Bybit",
-                    "KRAKEN" => "Kraken",
-                    "BITFINEX" => "Bitfinex",
-                    "GEMINI" => "Gemini",
-                    "HYPERLIQUID" => "Hyperliquid",
-                    e => e,
-                };
+                let e = crate::dialogs::symbol::venue_name(s.exchange());
                 (e.to_string(), s.description.clone())
             };
             let ((fe, fd), (te, td)) = (name(&from), name(&to));

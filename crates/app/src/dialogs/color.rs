@@ -359,11 +359,9 @@ fn custom_picker(ui: &mut Ui, t: &Theme, color: &mut Rgba) -> bool {
         }
         for (k, label) in ["R", "G", "B"].iter().enumerate() {
             ui.label(egui::RichText::new(*label).font(theme::medium(12.0)).color(t.text3));
-            let mut v = next[k] as i32;
-            if ui
-                .add_sized([44.0, 32.0], egui::DragValue::new(&mut v).range(0..=255))
-                .changed()
-            {
+            let mut v = next[k] as f64;
+            let id = egui::Id::new(("color-rgb", k));
+            if crate::widgets::number(ui, id, &mut v, 1.0, 0.0, 255.0, 0) {
                 let mut n = typed.unwrap_or(next);
                 n[k] = v as u8;
                 typed = Some(n);

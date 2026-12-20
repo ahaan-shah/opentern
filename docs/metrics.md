@@ -74,6 +74,7 @@ so the same strategy reads differently here:
 |---|---|---|
 | A reversal a hair short of margin | opens full size, then margin-calls the shortfall at once (an extra trade and commission each time) | Maintenance: opens at what the account can pay for (Strict: as TradingView) |
 | Margin calls | as soon as equity is below the full margin, selling 4× the shortfall at a bar's high/low; at 100% margin every commission calls (144 on that strategy) | Maintenance: below half the margin, selling enough to cover the full margin, where equity crossed the line (1 on that strategy); Strict: as TradingView (144) |
+| Close-to-close run-up and drawdown | "Growth and decline": closed-trade equity per trade, periods of one trade left out (see Run-ups and drawdowns) | the bar-close equity curve, open trades included |
 | Net profit, commission | count the open trade's entry commission but not its profit | closed trades only (on that strategy with Strict: 55,052.24 to TradingView's 54,990.62, the open trade's 61.62 entry commission) |
 
 ## Performance
@@ -120,6 +121,16 @@ so they're still to verify.
 - Close-to-close: on the bar-close equity curve; a drawdown runs from a peak until
   equity regains it. Average drawdown and its average length in bars.
 - Close-to-close percentages are of the peak (trough) they start from — verify.
+- **TradingView's "Growth and decline"** (worked out 21 Dec 2026; every figure matched
+  on two BINANCE:BTCUSDT 1D strategies, an SMA 20/50 reversal with and without trailing
+  stops): on *closed-trade* equity, one point per closed trade (not per bar), starting
+  at initial capital. A drawdown runs from a peak to its lowest point before the next
+  new peak, % of the peak; the unfinished one counts. A run-up runs from a drawdown's
+  trough to the next drawdown's peak, % of the trough; the first climb from initial
+  capital isn't one. **A period spanning a single trade isn't counted**, up or down
+  (one 397% run-up and a 0.05% drawdown were left out that way). "Current run-up" is
+  from the last counted trough to the highest equity since. Max and average are over
+  the counted periods, the current ones included.
 - Return of max drawdown: net profit / max close-to-close drawdown.
 - Liquidated volume: total and largest quantity liquidated by margin calls.
 

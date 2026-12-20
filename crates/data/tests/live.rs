@@ -605,23 +605,57 @@ fn order_books_stay_in_sync() {
 fn india_hotlist() {
     use opentern_data::feeds::{HotKind, HotMarket, hotlist};
     for kind in [HotKind::Gainers, HotKind::Losers] {
-        let rows = hotlist(HotMarket::India, kind, false).expect("India hotlist");
+        let dir = tempfile::tempdir().unwrap();
+        let rows = hotlist(HotMarket::India, kind, false, dir.path()).expect("India hotlist");
         assert_eq!(rows.len(), 30, "the top 30 of the NIFTY 50");
         let top = &rows[0];
         println!("{kind:?}: {} {:.2} {:+.2}%", top.symbol.id, top.last, top.change_pct);
     }
 }
 
-/// Crypto hotlists: Binance's 24-hour tickers.
+/// Crypto hotlists: every exchange's 24-hour tickers, only pairs in their
+/// lists of trading pairs, each coin once.
 #[test]
 #[ignore]
 fn crypto_hotlist() {
     use opentern_data::feeds::{HotKind, HotMarket, hotlist};
+    let dir = tempfile::tempdir().unwrap();
+    let cache = opentern_data::cache::Cache::open(dir.path()).unwrap();
+    type Fetch = Box<dyn Fn() -> opentern_data::provider::Result<Vec<Symbol>>>;
+    let lists: [(&str, Fetch); 5] = [
+        (
+            "binance",
+            Box::new(|| opentern_data::binance::Binance::default().symbols()),
+        ),
+        ("bybit", Box::new(|| opentern_data::bybit::Bybit::default().symbols())),
+        ("okx", Box::new(|| opentern_data::okx::Okx::default().symbols())),
+        (
+            "coinbase",
+            Box::new(|| opentern_data::coinbase::Coinbase::default().symbols()),
+        ),
+        (
+            "bitfinex",
+            Box::new(|| opentern_data::bitfinex::Bitfinex::default().symbols()),
+        ),
+    ];
+    for (source, list) in lists {
+        match list() {
+            Ok(l) => cache.save_symbols(source, &l).unwrap(),
+            Err(e) => println!("{source}: no list ({e})"),
+        }
+    }
     for kind in [HotKind::Gainers, HotKind::Losers, HotKind::Volume] {
-        let rows = hotlist(HotMarket::Crypto, kind, false).expect("crypto hotlist");
+        let rows = hotlist(HotMarket::Crypto, kind, false, dir.path()).expect("crypto hotlist");
         assert!(!rows.is_empty(), "{kind:?}");
-        let top = &rows[0];
-        println!("{kind:?}: {} {} {:+.2}%", top.symbol.id, top.last, top.change_pct);
+        let mut coins = std::collections::HashSet::new();
+        for r in &rows {
+            println!("{kind:?}: {} {} {:+.2}%", r.symbol.id, r.last, r.change_pct);
+            assert!(
+                coins.insert(r.symbol.description.clone()),
+                "{} twice",
+                r.symbol.description
+            );
+        }
     }
 }
 

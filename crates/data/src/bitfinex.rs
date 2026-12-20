@@ -74,7 +74,7 @@ pub fn symbol(sym: &Symbol) -> String {
 
 /// A Bitfinex pair ("BTCUST", "AAVE:USD") as our ticker and its base and
 /// quote: ("BTCUSDT", "BTC", "USDT").
-fn ticker_of(pair: &str) -> Option<(String, String, String)> {
+pub(crate) fn ticker_of(pair: &str) -> Option<(String, String, String)> {
     let (b, q) = match pair.split_once(':') {
         Some((b, q)) => (b, q),
         None if pair.len() == 6 => pair.split_at(3),

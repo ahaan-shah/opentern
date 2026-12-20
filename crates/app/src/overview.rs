@@ -416,8 +416,8 @@ impl App {
         }
     }
 
-    /// The same for a newly fetched hotlist. Crypto rows' change is
-    /// Binance's rolling 24 hours, so only their price goes in, against
+    /// The same for a newly fetched hotlist. Crypto rows' change is their
+    /// exchange's rolling 24 hours, so only their price goes in, against
     /// the day's base the table already has.
     pub(crate) fn share_hotlist(&mut self) {
         let Some(Ok(rows)) = &self.side.hot else { return };
@@ -429,7 +429,7 @@ impl App {
                 if let Some((last, prev)) = known {
                     feed.push((id.clone(), last, prev));
                 }
-            } else if id.starts_with("BINANCE:") {
+            } else if r.symbol.kind == opentern_core::AssetKind::Crypto {
                 if let Some((_, prev)) = known {
                     fetched.push((id.clone(), r.last, prev));
                 }

@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Crypto hotlists from every exchange:** the movers come from Binance, Bybit, OKX, Coinbase and Bitfinex. Each coin shows once, from the exchange where it trades the most, with that exchange's own price and change, and only coins trading at least $1M a day. Hover a row to see its exchange.
+- **"Delisted"** shows in the legend of a pair its exchange stopped trading, so it's clear why the chart ends.
+- **Symbol search finds delisted pairs** on Binance (spot and perpetuals), tagged "Delisted", so their old charts can still be opened.
+- Clicking the **Update available** notification makes the update button in the right-hand bar light up and breathe a few times, so it's easy to find.
+
+### Changed
+- Buttons no longer get a ring under the pointer (it was cut off at the edges of some panels); their fill and border still change.
+- Every number box (Strategy Lab, paper trading, Chart settings, colours, strategy properties, indicator levels) is the app's own: click to type, ↑ and ↓ to step. Units sit after the box.
+- The India hotlist follows NSE's NIFTY 50 list, checked weekly. It had six companies that left the index and missed six that joined (Tata Motors' passenger car business, TMPV, was missing).
+
+### Fixed
+- **Hotlists and the crypto market map** no longer show pairs an exchange stopped trading (a delisted coin was the top gainer at +65%).
+- The **bar countdown** no longer sits at 00:00 on a pair that stopped trading.
+- **Footprints stuck loading** in the first hour after the computer starts (Windows and macOS; issue #147).
+- **Weekly and monthly volume profiles** on US shares counted each Monday in the week before (and the 1st of the month in the month before); issue #147.
+- **Older bars for volume profiles** are asked for again after a failed download, instead of never (issue #147).
+- **Trailing stops** (`strategy.exit` with `trail_points` or `trail_price`) no longer carry over from an earlier position: a position closed another way (a reversal, say) could leave its best price behind, and the next one exited on its first bar. A test strategy now matches TradingView trade for trade.
+
 ## 0.3.29 (2026-12-20)
 
 Footprint charts show what was bought and sold at each price, volume profiles are built from smaller bars, Pine errors say what's wrong and how to fix it, pivots and Seasonality do more, and backtests count more like a broker.

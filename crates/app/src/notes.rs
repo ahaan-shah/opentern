@@ -26,6 +26,8 @@ pub struct Note {
     /// An alert that fired: its id and the symbol it fired on (a click
     /// shows its chart).
     pub fired: Option<(i64, String)>,
+    /// About an update waiting in the rail (a click points to its button).
+    pub update: bool,
 }
 
 /// A card on screen.
@@ -61,6 +63,24 @@ impl App {
             alert: None,
             ring: None,
             fired: None,
+            update: false,
+        };
+        self.push_note(n);
+    }
+
+    /// The update waiting in the rail: a click on its card makes the rail's
+    /// update button pulse, so it's easy to find.
+    pub fn notify_update(&mut self, title: &str, body: &str) {
+        let n = Note {
+            time: jiff::Timestamp::now().as_millisecond(),
+            icon: ph::ARROW_CIRCLE_UP,
+            title: title.into(),
+            body: body.into(),
+            path: None,
+            alert: None,
+            ring: None,
+            fired: None,
+            update: true,
         };
         self.push_note(n);
     }
@@ -77,6 +97,7 @@ impl App {
             alert: None,
             ring,
             fired: Some(fired),
+            update: false,
         };
         // One card per ringing alert: a new firing takes the old one's place.
         if let Some(id) = ring {
@@ -98,6 +119,7 @@ impl App {
             alert: Some(key),
             ring: None,
             fired: None,
+            update: false,
         };
         self.push_note(n);
     }
@@ -134,6 +156,10 @@ impl App {
         }
         if let Some((id, symbol)) = n.fired {
             self.open_alert_chart(id, &symbol);
+        }
+        if n.update && self.updater.prompt() {
+            self.update_pulse = Some(Instant::now());
+            self.egui_ctx.request_repaint();
         }
     }
 
@@ -262,7 +288,7 @@ impl App {
                     let h = 16.0 + 18.0 + body.as_ref().map(|g| g.size().y + 2.0).unwrap_or(0.0) + 12.0;
                     let (r, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
                     let p = ui.painter();
-                    let opens = n.path.is_some() || n.fired.is_some();
+                    let opens = n.path.is_some() || n.fired.is_some() || (n.update && self.updater.prompt());
                     let hover = crate::motion::hover_if(&resp, ui.rect_contains_pointer(r) && opens);
                     if hover > 0.0 {
                         p.rect_filled(r, 8, crate::motion::with_alpha(t.hover_wash(), hover));
@@ -465,6 +491,35 @@ mod tests {
         d.app.proxy_changed(None);
         d.app.proxy_changed(Some(Down::Computer));
         assert_eq!(alerts(&d), 1);
+    }
+
+    /// A click on the "Update available" card points out the rail's update
+    /// button: it pulses for a few seconds.
+    #[test]
+    fn the_update_card_points_to_the_rail_button() {
+        let mut d = crate::drive::Driver::new("update-card");
+        d.frame(vec![]);
+        d.app.updater.phase = crate::updater::Phase::Available(opentern_core::update::Release {
+            version: "9.9.9".into(),
+            page: String::new(),
+            notes: String::new(),
+            assets: Vec::new(),
+            tag: "v9.9.9".into(),
+            gh: false,
+        });
+        d.app
+            .notify_update("Update available", "Opentern 9.9.9 is ready to install from the rail.");
+        d.frame(vec![]);
+        assert!(d.app.update_pulse.is_none());
+        let right = d.ctx.content_rect().right() - 12.0;
+        let top = d.ctx.content_rect().top() + 12.0;
+        d.click(egui::pos2(right - 220.0, top + 30.0));
+        assert!(d.app.update_pulse.is_some(), "pulsing");
+        assert!(d.app.notes.toasts.is_empty(), "the card is put away");
+        // It stops by itself.
+        d.app.update_pulse = Some(Instant::now() - Duration::from_secs(10));
+        d.frame(vec![]);
+        assert!(d.app.update_pulse.is_none());
     }
 
     /// An alert with its sound on: its card stays while it rings; Mute

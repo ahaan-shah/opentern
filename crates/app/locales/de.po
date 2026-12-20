@@ -2240,6 +2240,9 @@ msgstr "{0} gelöscht."
 msgid "Deleted {f}."
 msgstr "{f} gelöscht."
 
+msgid "Delisted"
+msgstr "Delisted"
+
 msgid "Delta"
 msgstr ""
 
@@ -8780,8 +8783,14 @@ msgstr "macOS fragt einmal. Falls Opentern nicht erlaubt ist, schalte es hier ei
 msgid "open"
 msgstr "Eröffnung"
 
+msgid "orders"
+msgstr "Orders"
+
 msgid "sell"
 msgstr "Verkauf"
+
+msgid "ticks"
+msgstr "Ticks"
 
 msgid "to"
 msgstr "bis"
@@ -9190,6 +9199,9 @@ msgstr "{title} {0} den Preis"
 
 msgid "{unsaved} files have unsaved changes. Save them to include them."
 msgstr "{unsaved} Dateien haben ungespeicherte Änderungen. Speichere sie, um sie einzuschließen."
+
+msgid "{venue} no longer trades this pair. Its chart ends where trading stopped."
+msgstr "{venue} handelt dieses Paar nicht mehr. Der Chart endet dort, wo der Handel aufhörte."
 
 #, message
 msgid "{what} placed."

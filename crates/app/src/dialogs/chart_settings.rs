@@ -602,26 +602,31 @@ fn symbol_tab(ui: &mut Ui, t: &Theme, s: &mut ChartStyle, exchange: &jiff::tz::T
         });
         match s.box_size.as_mut() {
             None => form_row(ui, t, tr("ATR length"), |ui| {
-                changed |= ui.add(egui::DragValue::new(&mut s.atr_length).range(1..=500)).changed();
+                changed |=
+                    crate::widgets::whole(ui, egui::Id::new("atr-length"), &mut s.atr_length, 1.0, 1.0, 500.0, "");
             }),
             Some(v) => form_row(ui, t, tr("Size"), |ui| {
-                changed |= ui
-                    .add(egui::DragValue::new(v).range(1e-8..=1e9).speed(0.1).max_decimals(8))
-                    .changed();
+                changed |= crate::widgets::amount(ui, egui::Id::new("box-size"), v, 1.0, 1e-8, 1e9, 8, "");
             }),
         }
         if s.kind == SeriesKind::PointFigure {
             form_row(ui, t, tr("Reversal"), |ui| {
-                changed |= ui
-                    .add(egui::DragValue::new(&mut s.pnf_reversal).range(1..=20))
-                    .changed();
+                changed |= crate::widgets::whole(
+                    ui,
+                    egui::Id::new("pnf-reversal"),
+                    &mut s.pnf_reversal,
+                    1.0,
+                    1.0,
+                    20.0,
+                    "",
+                );
             });
         }
     }
     if s.kind == SeriesKind::LineBreak {
         section(ui, t, tr("Line break"));
         form_row(ui, t, tr("Number of lines"), |ui| {
-            changed |= ui.add(egui::DragValue::new(&mut s.line_break).range(1..=10)).changed();
+            changed |= crate::widgets::whole(ui, egui::Id::new("line-break"), &mut s.line_break, 1.0, 1.0, 10.0, "");
         });
     }
     if s.kind == SeriesKind::Footprint {
@@ -638,13 +643,19 @@ fn symbol_tab(ui: &mut Ui, t: &Theme, s: &mut ChartStyle, exchange: &jiff::tz::T
                 s.row_ticks = None;
             } else {
                 let n = s.row_ticks.get_or_insert(app.chart.print_ticks.max(1));
-                changed |= ui.add(egui::DragValue::new(n).range(1..=1_000_000)).changed();
+                changed |= crate::widgets::whole(ui, egui::Id::new("row-ticks"), n, 1.0, 1.0, 1_000_000.0, "");
             }
         });
         form_row(ui, t, tr("Imbalance"), |ui| {
-            changed |= ui
-                .add(egui::DragValue::new(&mut s.imbalance).range(100..=1000).suffix("%"))
-                .changed();
+            changed |= crate::widgets::whole(
+                ui,
+                egui::Id::new("imbalance"),
+                &mut s.imbalance,
+                10.0,
+                100.0,
+                1000.0,
+                "%",
+            );
         });
     }
     section(ui, t, tr("Data modification"));

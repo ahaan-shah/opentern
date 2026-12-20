@@ -17,60 +17,6 @@ pub enum HotMarket {
     India,
 }
 
-/// The NIFTY 50, by NSE ticker.
-const NIFTY50: [&str; 50] = [
-    "RELIANCE",
-    "TCS",
-    "HDFCBANK",
-    "ICICIBANK",
-    "INFY",
-    "BHARTIARTL",
-    "ITC",
-    "SBIN",
-    "LT",
-    "HINDUNILVR",
-    "KOTAKBANK",
-    "AXISBANK",
-    "BAJFINANCE",
-    "MARUTI",
-    "SUNPHARMA",
-    "HCLTECH",
-    "TITAN",
-    "ASIANPAINT",
-    "WIPRO",
-    "ULTRACEMCO",
-    "NTPC",
-    "POWERGRID",
-    "ONGC",
-    "TATAMOTORS",
-    "TATASTEEL",
-    "JSWSTEEL",
-    "M&M",
-    "ADANIENT",
-    "ADANIPORTS",
-    "COALINDIA",
-    "BAJAJFINSV",
-    "NESTLEIND",
-    "TECHM",
-    "GRASIM",
-    "HINDALCO",
-    "CIPLA",
-    "DRREDDY",
-    "BRITANNIA",
-    "EICHERMOT",
-    "HEROMOTOCO",
-    "APOLLOHOSP",
-    "DIVISLAB",
-    "INDUSINDBK",
-    "SBILIFE",
-    "HDFCLIFE",
-    "TATACONSUM",
-    "BAJAJ-AUTO",
-    "SHRIRAMFIN",
-    "TRENT",
-    "BEL",
-];
-
 fn india_symbol(t: &str) -> Symbol {
     Symbol {
         id: format!("NSE:{t}"),
@@ -137,22 +83,6 @@ fn us_symbol(exchange: &str, t: &str, name: &str) -> Symbol {
     }
 }
 
-/// Stablecoins and leveraged tokens aren't worth listing as movers.
-fn listable(t: &str) -> bool {
-    let Some(base) = t.strip_suffix("USDT") else {
-        return false;
-    };
-    !base.is_empty()
-        && ![
-            "USDC", "FDUSD", "TUSD", "BUSD", "DAI", "USDP", "EUR", "PAX", "USDE", "AEUR",
-        ]
-        .contains(&base)
-        && !base.ends_with("UP")
-        && !base.ends_with("DOWN")
-        && !base.ends_with("BULL")
-        && !base.ends_with("BEAR")
-}
-
 fn sort_rows(rows: &mut Vec<HotRow>, kind: HotKind, n: usize) {
     match kind {
         HotKind::Gainers => rows.sort_by(|a, b| b.change_pct.total_cmp(&a.change_pct)),
@@ -162,35 +92,261 @@ fn sort_rows(rows: &mut Vec<HotRow>, kind: HotKind, n: usize) {
     rows.truncate(n);
 }
 
-/// Parses Binance's `/api/v3/ticker/24hr` reply.
-pub(crate) fn parse_binance_24h(v: &serde_json::Value, kind: HotKind) -> Vec<HotRow> {
-    let num = |x: &serde_json::Value| x.as_str().and_then(|s| s.parse::<f64>().ok());
-    let mut rows: Vec<HotRow> = v
-        .as_array()
-        .map(|a| a.as_slice())
-        .unwrap_or_default()
-        .iter()
+/// One pair's last 24 hours on one exchange, from its all-pairs tickers.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Tick {
+    /// As the exchange's symbol list has it ("BYBIT:SOLUSDT").
+    pub id: String,
+    pub last: f64,
+    /// Over the last 24 hours.
+    pub change_pct: f64,
+    /// Traded in the last 24 hours, in the quote currency.
+    pub turnover: f64,
+}
+
+/// The least a coin must trade in 24 hours (in dollars) to be a mover:
+/// tiny pairs swing the most and would fill the lists.
+const MIN_TURNOVER: f64 = 1_000_000.0;
+
+/// How long the crypto hotlist waits for the exchanges. One that's slower
+/// (blocked on this network) is left out this time.
+const EXCHANGES_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// Coins that aren't worth listing as movers: stablecoins, wrapped and
+/// staked coins (`overview::excluded`) and leveraged tokens.
+fn movable(coin: &str, price: f64) -> bool {
+    // Stablecoins under names `excluded` doesn't know: Bitfinex's UST is
+    // USDT; others are tied to a currency.
+    const PEGGED: [&str; 16] = [
+        "UST", "U", "AUDD", "XSGD", "EURQ", "EURR", "EURCV", "EURI", "BRZ", "ZCHF", "XCHF", "GYEN", "TRYB", "BIDR",
+        "IDRT", "MXNT",
+    ];
+    !coin.is_empty()
+        && !PEGGED.contains(&coin)
+        && !crate::overview::excluded(coin, "", price)
+        && !["3L", "3S", "5L", "5S", "BULL", "BEAR"]
+            .iter()
+            .any(|x| coin.len() > x.len() && coin.ends_with(x))
+}
+
+/// Binance's `/api/v3/ticker/24hr`.
+pub(crate) fn binance_ticks(v: &serde_json::Value) -> Vec<Tick> {
+    let num = provider::num;
+    v.as_array()
+        .into_iter()
+        .flatten()
         .filter_map(|t| {
-            let sym = t["symbol"].as_str()?;
-            if !listable(sym) {
-                return None;
-            }
-            let last = num(&t["lastPrice"])?;
-            let quote_vol = num(&t["quoteVolume"])?;
-            // Pairs that don't trade any more report zeros.
-            if last <= 0.0 || quote_vol <= 0.0 {
-                return None;
-            }
-            Some(HotRow {
-                symbol: crypto_symbol(sym),
-                last,
+            Some(Tick {
+                id: format!("BINANCE:{}", t["symbol"].as_str()?),
+                last: num(&t["lastPrice"])?,
                 change_pct: num(&t["priceChangePercent"])?,
-                volume: quote_vol / last,
+                turnover: num(&t["quoteVolume"])?,
             })
         })
+        .collect()
+}
+
+/// Bybit's `/v5/market/tickers?category=spot`.
+pub(crate) fn bybit_ticks(v: &serde_json::Value) -> Vec<Tick> {
+    let num = provider::num;
+    v["result"]["list"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|t| {
+            Some(Tick {
+                id: format!("BYBIT:{}", t["symbol"].as_str()?),
+                last: num(&t["lastPrice"])?,
+                change_pct: num(&t["price24hPcnt"])? * 100.0,
+                turnover: num(&t["turnover24h"])?,
+            })
+        })
+        .collect()
+}
+
+/// OKX's `/api/v5/market/tickers?instType=SPOT` (`volCcy24h` is in the
+/// quote currency for spot pairs).
+pub(crate) fn okx_ticks(v: &serde_json::Value) -> Vec<Tick> {
+    let num = provider::num;
+    v["data"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|t| {
+            let (base, quote) = t["instId"].as_str()?.split_once('-')?;
+            let (last, open) = (num(&t["last"])?, num(&t["open24h"]).filter(|o| *o > 0.0)?);
+            Some(Tick {
+                id: format!("OKX:{base}{quote}"),
+                last,
+                change_pct: (last / open - 1.0) * 100.0,
+                turnover: num(&t["volCcy24h"])?,
+            })
+        })
+        .collect()
+}
+
+/// Coinbase's public `/api/v3/brokerage/market/products` (Advanced Trade;
+/// the Exchange API has no all-pairs ticker).
+pub(crate) fn coinbase_ticks(v: &serde_json::Value) -> Vec<Tick> {
+    let num = provider::num;
+    v["products"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|p| p["product_type"] == "SPOT" && p["is_disabled"] != true && p["trading_disabled"] != true)
+        .filter_map(|p| {
+            let (base, quote) = (p["base_currency_id"].as_str()?, p["quote_currency_id"].as_str()?);
+            Some(Tick {
+                id: format!("COINBASE:{base}{quote}"),
+                last: num(&p["price"])?,
+                change_pct: num(&p["price_percentage_change_24h"])?,
+                turnover: num(&p["approximate_quote_24h_volume"])?,
+            })
+        })
+        .collect()
+}
+
+/// Bitfinex's `/v2/tickers?symbols=ALL`: `[SYMBOL, BID, BID_SIZE, ASK,
+/// ASK_SIZE, DAILY_CHANGE, DAILY_CHANGE_RELATIVE, LAST_PRICE, VOLUME, …]`,
+/// the volume in the base coin.
+pub(crate) fn bitfinex_ticks(v: &serde_json::Value) -> Vec<Tick> {
+    let num = provider::num;
+    v.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|t| {
+            let pair = t.get(0)?.as_str()?.strip_prefix('t')?;
+            let (ticker, _, _) = crate::bitfinex::ticker_of(pair)?;
+            let last = num(t.get(7)?)?;
+            Some(Tick {
+                id: format!("BITFINEX:{ticker}"),
+                last,
+                change_pct: num(t.get(6)?)? * 100.0,
+                turnover: num(t.get(8)?)? * last,
+            })
+        })
+        .collect()
+}
+
+/// The crypto movers from every exchange's tickers: only pairs in their
+/// exchange's list of pairs trading now (a delisted pair keeps its last
+/// day's numbers in some tickers: CREAMUSDT stayed Binance's top gainer a
+/// year and a half after it stopped), against dollars or their stablecoins,
+/// trading at least [`MIN_TURNOVER`]. Each coin once, from the exchange
+/// where it trades the most, with that exchange's own price and change.
+pub(crate) fn crypto_movers(ticks: &[Tick], known: &[Symbol], kind: HotKind) -> Vec<HotRow> {
+    let listed: std::collections::HashMap<&str, &Symbol> = known
+        .iter()
+        .filter(|s| s.kind == AssetKind::Crypto)
+        .map(|s| (s.id.as_str(), s))
         .collect();
+    let mut best: std::collections::HashMap<String, (f64, HotRow)> = std::collections::HashMap::new();
+    for t in ticks {
+        let Some(sym) = listed.get(t.id.as_str()) else {
+            continue;
+        };
+        let Some((base, quote)) = sym.description.split_once(" / ") else {
+            continue;
+        };
+        let coin = crate::overview::coin_ticker(base);
+        if !matches!(quote.trim(), "USD" | "USDT" | "USDC")
+            || !(t.last > 0.0 && t.last.is_finite() && t.change_pct.is_finite())
+            || t.turnover.is_nan()
+            || t.turnover < MIN_TURNOVER
+            || !movable(&coin, t.last)
+        {
+            continue;
+        }
+        if best.get(&coin).is_some_and(|(had, _)| *had >= t.turnover) {
+            continue;
+        }
+        let row = HotRow {
+            symbol: (*sym).clone(),
+            last: t.last,
+            change_pct: t.change_pct,
+            volume: t.turnover / t.last,
+        };
+        best.insert(coin, (t.turnover, row));
+    }
+    let mut rows: Vec<HotRow> = best.into_values().map(|(_, r)| r).collect();
     sort_rows(&mut rows, kind, 30);
     rows
+}
+
+/// Every exchange's tickers whose list of trading pairs is in `known`
+/// (without it, nothing tells a live pair from a dead one), fetched side by
+/// side; those that don't answer within [`EXCHANGES_WAIT`] are left out.
+fn crypto_hotlist(dir: &std::path::Path, kind: HotKind) -> Result<Vec<HotRow>> {
+    let mut known = crate::cache::Cache::open(dir)
+        .ok()
+        .and_then(|c| c.symbols().ok())
+        .unwrap_or_default();
+    // A new workspace's lists aren't in yet: Binance's trading pairs now.
+    if !known.iter().any(|s| s.id.starts_with("BINANCE:"))
+        && let Ok(list) = crate::binance::Binance::default().symbols()
+    {
+        known.extend(list);
+    }
+    type Fetch = fn(&ureq::Agent) -> Result<Vec<Tick>>;
+    let sources: [(&str, Fetch); 5] = [
+        ("BINANCE", |a| {
+            Ok(binance_ticks(&crate::binance::get(a, "/api/v3/ticker/24hr")?))
+        }),
+        ("BYBIT", |a| {
+            Ok(bybit_ticks(&provider::get_json(
+                a,
+                "https://api.bybit.com/v5/market/tickers?category=spot",
+            )?))
+        }),
+        ("OKX", |_| {
+            Ok(okx_ticks(
+                &crate::okx::Okx::default().get("/api/v5/market/tickers?instType=SPOT")?,
+            ))
+        }),
+        ("COINBASE", |a| {
+            let url = "https://api.coinbase.com/api/v3/brokerage/market/products?product_type=SPOT";
+            Ok(coinbase_ticks(&provider::get_json(a, url)?))
+        }),
+        ("BITFINEX", |a| {
+            Ok(bitfinex_ticks(&provider::get_json(
+                a,
+                "https://api-pub.bitfinex.com/v2/tickers?symbols=ALL",
+            )?))
+        }),
+    ];
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut asked = 0;
+    for (ex, fetch) in sources {
+        let prefix = format!("{ex}:");
+        if !known
+            .iter()
+            .any(|s| s.kind == AssetKind::Crypto && s.id.starts_with(&prefix))
+        {
+            continue;
+        }
+        asked += 1;
+        let tx = tx.clone();
+        let _ = std::thread::Builder::new()
+            .name("data-hotlist-ex".into())
+            .spawn(move || {
+                let _ = tx.send(fetch(&provider::agent()));
+            });
+    }
+    drop(tx);
+    let until = std::time::Instant::now() + EXCHANGES_WAIT;
+    let (mut ticks, mut failed) = (Vec::new(), None);
+    for _ in 0..asked {
+        let left = until.saturating_duration_since(std::time::Instant::now());
+        match rx.recv_timeout(left) {
+            Ok(Ok(t)) => ticks.extend(t),
+            Ok(Err(e)) => failed = failed.or(Some(e)),
+            Err(_) => break,
+        }
+    }
+    if ticks.is_empty() {
+        return Err(failed.unwrap_or(Error::Offline));
+    }
+    Ok(crypto_movers(&ticks, &known, kind))
 }
 
 /// Parses Yahoo's predefined screener reply.
@@ -213,16 +369,14 @@ pub(crate) fn parse_yahoo_screener(v: &serde_json::Value) -> Vec<HotRow> {
         .collect()
 }
 
-pub fn hotlist(market: HotMarket, kind: HotKind, demo: bool) -> Result<Vec<HotRow>> {
+/// `dir`: the workspace, whose exchange lists say which pairs trade.
+pub fn hotlist(market: HotMarket, kind: HotKind, demo: bool, dir: &std::path::Path) -> Result<Vec<HotRow>> {
     if demo {
         return Ok(demo_hotlist(market, kind));
     }
     let agent = provider::agent();
     match market {
-        HotMarket::Crypto => {
-            let v = crate::binance::get(&agent, "/api/v3/ticker/24hr")?;
-            Ok(parse_binance_24h(&v, kind))
-        }
+        HotMarket::Crypto => crypto_hotlist(dir, kind),
         HotMarket::UsStocks => {
             let id = match kind {
                 HotKind::Gainers => "day_gainers",
@@ -242,9 +396,10 @@ pub fn hotlist(market: HotMarket, kind: HotKind, demo: bool) -> Result<Vec<HotRo
         HotMarket::India => {
             // The shared spark batch: the same fetch (and the same numbers)
             // as the watchlist's quotes and the market overview.
-            let tickers: Vec<String> = NIFTY50.iter().map(|t| format!("{t}.NS")).collect();
+            let nifty50 = crate::overview::nifty50(dir);
+            let tickers: Vec<String> = nifty50.iter().map(|t| format!("{t}.NS")).collect();
             let sparks = crate::overview::sparks(&tickers, "5d");
-            let mut rows: Vec<HotRow> = NIFTY50
+            let mut rows: Vec<HotRow> = nifty50
                 .iter()
                 .zip(&tickers)
                 .filter_map(|(t, k)| {
@@ -277,7 +432,18 @@ fn demo_hotlist(market: HotMarket, kind: HotKind) -> Vec<HotRow> {
         HotMarket::UsStocks => &[
             "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA", "AMD", "NFLX", "JPM",
         ],
-        HotMarket::India => &NIFTY50[..10],
+        HotMarket::India => &[
+            "RELIANCE",
+            "TCS",
+            "HDFCBANK",
+            "ICICIBANK",
+            "INFY",
+            "BHARTIARTL",
+            "ITC",
+            "SBIN",
+            "LT",
+            "HINDUNILVR",
+        ],
     };
     let mut rows: Vec<HotRow> = names
         .iter()
@@ -659,23 +825,83 @@ mod tests {
 
     use super::*;
 
+    fn pair(id: &str, base: &str, quote: &str) -> Symbol {
+        Symbol {
+            id: id.into(),
+            description: format!("{base} / {quote}"),
+            kind: AssetKind::Crypto,
+            currency: quote.into(),
+            tick_size: 0.01,
+            min_qty: 0.0,
+            timezone: "UTC".into(),
+        }
+    }
+
+    /// Only pairs their exchange still trades (a dead one keeps its last
+    /// day in Binance's tickers), no stablecoins or tiny pairs, each coin
+    /// once from where it trades the most.
     #[test]
-    fn binance_movers_skip_stablecoins_and_dead_pairs() {
-        let v: serde_json::Value = serde_json::from_str(
+    fn crypto_movers_come_from_every_exchange_once_each() {
+        let binance: serde_json::Value = serde_json::from_str(
             r#"[
             {"symbol":"BTCUSDT","lastPrice":"60000","priceChangePercent":"2.5","quoteVolume":"900000000"},
             {"symbol":"USDCUSDT","lastPrice":"1","priceChangePercent":"0.01","quoteVolume":"999999999"},
-            {"symbol":"OLDUSDT","lastPrice":"0","priceChangePercent":"0","quoteVolume":"0"},
+            {"symbol":"CREAMUSDT","lastPrice":"3","priceChangePercent":"65","quoteVolume":"5000000"},
             {"symbol":"ETHBTC","lastPrice":"0.05","priceChangePercent":"9","quoteVolume":"10"},
-            {"symbol":"SOLUSDT","lastPrice":"150","priceChangePercent":"-4","quoteVolume":"300000000"}
+            {"symbol":"SOLUSDT","lastPrice":"150","priceChangePercent":"-4","quoteVolume":"300000000"},
+            {"symbol":"TINYUSDT","lastPrice":"0.1","priceChangePercent":"80","quoteVolume":"20000"}
         ]"#,
         )
         .unwrap();
-        let g = parse_binance_24h(&v, HotKind::Gainers);
-        assert_eq!(g.len(), 2);
-        assert_eq!(g[0].symbol.id, "BINANCE:BTCUSDT");
-        let l = parse_binance_24h(&v, HotKind::Losers);
+        let bybit: serde_json::Value = serde_json::from_str(
+            r#"{"result":{"list":[
+            {"symbol":"SOLUSDT","lastPrice":"150.2","price24hPcnt":"-0.03","turnover24h":"100000000"},
+            {"symbol":"NEWUSDT","lastPrice":"2","price24hPcnt":"0.4","turnover24h":"8000000"},
+            {"symbol":"BTC3LUSDT","lastPrice":"2","price24hPcnt":"0.9","turnover24h":"8000000"}
+        ]}}"#,
+        )
+        .unwrap();
+        let coinbase: serde_json::Value = serde_json::from_str(
+            r#"{"products":[
+            {"product_type":"SPOT","base_currency_id":"BTC","quote_currency_id":"USD","price":"60010","price_percentage_change_24h":"2.4","approximate_quote_24h_volume":"2000000000"}
+        ]}"#,
+        )
+        .unwrap();
+        let bitfinex: serde_json::Value = serde_json::from_str(r#"[["tSOLUST",1,1,1,1,1,0.1,150,10]]"#).unwrap();
+        let known = vec![
+            pair("BINANCE:BTCUSDT", "BTC", "USDT"),
+            pair("BINANCE:USDCUSDT", "USDC", "USDT"),
+            pair("BINANCE:ETHBTC", "ETH", "BTC"),
+            pair("BINANCE:SOLUSDT", "SOL", "USDT"),
+            pair("BINANCE:TINYUSDT", "TINY", "USDT"),
+            pair("BYBIT:SOLUSDT", "SOL", "USDT"),
+            pair("BYBIT:NEWUSDT", "NEW", "USDT"),
+            pair("BYBIT:BTC3LUSDT", "BTC3L", "USDT"),
+            pair("COINBASE:BTCUSD", "BTC", "USD"),
+            pair("BITFINEX:SOLUSDT", "SOL", "USDT"),
+        ];
+        let mut ticks = binance_ticks(&binance);
+        ticks.extend(bybit_ticks(&bybit));
+        ticks.extend(coinbase_ticks(&coinbase));
+        ticks.extend(bitfinex_ticks(&bitfinex));
+        let g = crypto_movers(&ticks, &known, HotKind::Gainers);
+        let ids: Vec<&str> = g.iter().map(|r| r.symbol.id.as_str()).collect();
+        // CREAM isn't in Binance's list of trading pairs; TINY trades too little.
+        assert_eq!(ids, ["BYBIT:NEWUSDT", "COINBASE:BTCUSD", "BINANCE:SOLUSDT"]);
+        // Coinbase's own price and change, where BTC trades the most.
+        assert_eq!((g[1].last, g[1].change_pct), (60010.0, 2.4));
+        let l = crypto_movers(&ticks, &known, HotKind::Losers);
         assert_eq!(l[0].symbol.id, "BINANCE:SOLUSDT");
+        assert!((bybit_ticks(&bybit)[0].change_pct + 3.0).abs() < 1e-9);
+        let v = crypto_movers(&ticks, &known, HotKind::Volume);
+        assert_eq!(v[0].symbol.id, "COINBASE:BTCUSD");
+        let okx: serde_json::Value = serde_json::from_str(
+            r#"{"data":[{"instId":"BTC-USDT","last":"110","open24h":"100","volCcy24h":"5000000"}]}"#,
+        )
+        .unwrap();
+        let o = &okx_ticks(&okx)[0];
+        assert_eq!(o.id, "OKX:BTCUSDT");
+        assert!((o.change_pct - 10.0).abs() < 1e-9);
     }
 
     #[test]

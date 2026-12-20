@@ -34,8 +34,14 @@ pub struct FeedReq {
     first: Option<u64>,
     asked: Instant,
     pending: bool,
-    /// The most bars asked for so far.
+    /// The most bars that came in so far.
     count: usize,
+    /// The most bars asked for: `count` once they're in. A failed fetch
+    /// leaves `count` as it was, so the history is asked for again
+    /// (issue #147: it used to count as had, and older bars never came).
+    want: usize,
+    /// The last whole fetch failed: tried again after `REFRESH`.
+    failed: bool,
 }
 
 #[derive(Default)]
@@ -229,7 +235,9 @@ impl App {
                     first,
                     asked: now,
                     pending: true,
-                    count,
+                    count: 0,
+                    want: count,
+                    failed: false,
                 },
             );
             sends.push((seq, sym, tf, count));
@@ -241,10 +249,11 @@ impl App {
             let st = &mut self.feeds_state;
             match st.reqs.get_mut(&key) {
                 Some(r) if r.pending || r.count >= count => {}
+                Some(r) if r.failed && now - r.asked <= REFRESH => {}
                 Some(r) => {
                     r.asked = now;
                     r.pending = true;
-                    r.count = count;
+                    r.want = count;
                     sends.push((r.seq, r.symbol.clone(), r.tf, count));
                 }
                 None => {
@@ -261,7 +270,9 @@ impl App {
                             first: None,
                             asked: now,
                             pending: true,
-                            count,
+                            count: 0,
+                            want: count,
+                            failed: false,
                         },
                     );
                 }
@@ -289,10 +300,11 @@ impl App {
                         sends.push((r.seq, r.symbol.clone(), r.tf, tail.min(r.count)));
                     }
                 }
+                Some(r) if r.failed && now - r.asked <= REFRESH => {}
                 Some(r) => {
                     r.asked = now;
                     r.pending = true;
-                    r.count = count;
+                    r.want = count;
                     sends.push((r.seq, r.symbol.clone(), r.tf, count));
                 }
                 None => {
@@ -309,7 +321,9 @@ impl App {
                             first: None,
                             asked: now,
                             pending: true,
-                            count,
+                            count: 0,
+                            want: count,
+                            failed: false,
                         },
                     );
                 }
@@ -366,13 +380,7 @@ impl App {
                 continue;
             }
             let market = Market::of(&chart.symbol);
-            let keys = bars
-                .iter()
-                .map(|b| match chart.tf.is_intraday() {
-                    true => b.time,
-                    false => crate::chart::trading_day(market, &chart.sym_tz, b.time),
-                })
-                .collect();
+            let keys = crate::chart::profile::inner_keys(market, &chart.sym_tz, chart.tf, need.tf, bars);
             chart.inner.retain(|i| i.tf != need.tf);
             chart.inner.push(Inner {
                 symbol: chart.symbol.id.clone(),
@@ -461,6 +469,13 @@ impl App {
             }
         } else {
             req.pending = false;
+            match &result {
+                Ok(_) => {
+                    req.count = req.count.max(req.want);
+                    req.failed = false;
+                }
+                Err(_) => req.failed = true,
+            }
         }
         let bars = match result {
             Ok(b) => b,
@@ -602,6 +617,8 @@ mod tests {
                 asked: old,
                 pending: false,
                 count: 0,
+                want: 0,
+                failed: false,
             },
         );
         d.app.feeds_state.reqs.get_mut(&used).unwrap().asked = old;
@@ -762,6 +779,8 @@ mod tests {
                 asked: now,
                 pending: true,
                 count: 0,
+                want: 0,
+                failed: false,
             },
         );
         let before = d.app.chart.changed;
@@ -813,6 +832,8 @@ mod tests {
                 asked: now,
                 pending: true,
                 count: 0,
+                want: 0,
+                failed: false,
             },
         );
         let before = d.app.chart.changed;
@@ -857,6 +878,8 @@ mod tests {
                 asked: now,
                 pending: true,
                 count: 0,
+                want: 0,
+                failed: false,
             },
         );
         let before = d.app.chart.changed;
@@ -885,6 +908,8 @@ mod tests {
                 asked: now,
                 pending: true,
                 count: 0,
+                want: 0,
+                failed: false,
             },
         );
         d.app.feed_fetched(seq, result);
@@ -964,6 +989,40 @@ mod tests {
         let now = plot_of(&d, "reads.pine", 0);
         assert!(now.iter().zip(&eth).all(|(a, b)| a == b || (a.is_nan() && b.is_nan())));
         assert_eq!(d.app.panics, 0);
+    }
+
+    /// A fetch for more history that fails doesn't count as had: the next
+    /// ask (after a pause) is for the whole history again, not just the
+    /// newest bars (issue #147).
+    #[test]
+    fn a_failed_fetch_for_more_history_is_asked_again() {
+        let mut d = crate::drive::Driver::new("feeds-failed-more");
+        d.frame(vec![]);
+        let key = "ETHUSDT|60|profile".to_string();
+        let seq = SEQ_BASE + 9_000;
+        let req = |count, want| FeedReq {
+            symbol: "BINANCE:ETHUSDT".into(),
+            tf: Timeframe::parse("60").unwrap(),
+            seq,
+            first: None,
+            asked: Instant::now(),
+            pending: true,
+            count,
+            want,
+            failed: false,
+        };
+        d.app.feeds_state.reqs.insert(key.clone(), req(1_000, 3_000));
+        d.app.feed_fetched(seq, Err("timed out".into()));
+        let r = &d.app.feeds_state.reqs[&key];
+        assert_eq!(
+            (r.count, r.pending, r.failed),
+            (1_000, false, true),
+            "still 1,000 bars had"
+        );
+        d.app.feeds_state.reqs.insert(key.clone(), req(1_000, 3_000));
+        d.app.feed_fetched(seq, Ok(Vec::new()));
+        let r = &d.app.feeds_state.reqs[&key];
+        assert_eq!((r.count, r.failed), (3_000, false));
     }
 
     /// A feed whose history changed re-runs only the scripts that read it,

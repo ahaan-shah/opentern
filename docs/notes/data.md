@@ -400,6 +400,29 @@ a pair with fewer.
   watchlists, charts, price alerts, one note). The overview fetches
   Binance's list itself before the lists are in, bisects refused
   `tradingDay` batches, and ignores closes older than 4 days.
+- **Hotlists and the crypto map skip delisted pairs** (20 Dec 2026):
+  Binance's `ticker/24hr` keeps a dead pair's last day with its volume
+  (CREAMUSDT stayed the top gainer at +65% for 20 months), so a pair
+  counts only when it's in its exchange's list of trading pairs. The crypto
+  hotlist reads Binance's, Bybit's, OKX's, Coinbase's (Advanced Trade's public
+  `market/products`; the Exchange API has no all-pairs ticker) and
+  Bitfinex's tickers side by side (10 s at most; a slow one is left out),
+  only for exchanges whose list is in, and keeps each coin once from where it
+  trades the most, at $1M a day or more (`feeds::crypto_movers`). Kraken's
+  ticker has today's open, not 24 hours, and Gemini's no volume: left out.
+  A pair with no successor is marked (`hub::is_delisted`, rechecked when
+  lists arrive) and its legend says "Delisted"; the bar countdown shows only
+  while the last bar is forming or just ended. The India hotlist reads NSE's
+  NIFTY 50 list (`overview::nifty50`, weekly, bundled copy as fallback).
+- **Search finds delisted pairs** (21 Dec 2026): Binance's own lists of
+  pairs it stopped (`exchangeInfo?symbolStatus=BREAK`, and perpetuals not
+  `TRADING`/`PENDING_TRADING`) are the sources `binance_delisted` and
+  `binance_perp_delisted`, daily. `Cache::symbols` leaves them out (hotlists,
+  successors and `stopped` see trading pairs only); `Cache::delisted` gives
+  them to search, which ranks them after trading pairs and tags them
+  "Delisted" (`hub::is_delisted`). One picked from search is opened as it is
+  (`hub::keep`), not swapped for the same coin elsewhere; the swap still
+  applies to saved pairs. Other exchanges aren't covered yet.
 - **Logos resolve on two threads** (0.3.2): `logos` answers bundled,
   drawn (commodities, flags) and kept logos at once (`local`); only misses
   go to `NET_WORKERS` (4) `logos-net` threads. With one queue, the crypto map's 150 coins and the

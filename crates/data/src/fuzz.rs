@@ -179,8 +179,14 @@ mod tests {
             "binance 24h",
             json!([{"symbol":"BTCUSDT","lastPrice":"60000","quoteVolume":"1e9","priceChangePercent":"1.2"}]),
             |v| {
+                let mut ticks = crate::feeds::binance_ticks(v);
+                ticks.extend(crate::feeds::bybit_ticks(v));
+                ticks.extend(crate::feeds::okx_ticks(v));
+                ticks.extend(crate::feeds::coinbase_ticks(v));
+                ticks.extend(crate::feeds::bitfinex_ticks(v));
+                let known = [opentern_core::Symbol::bare("BINANCE:BTCUSDT")];
                 for k in [HotKind::Gainers, HotKind::Losers, HotKind::Volume] {
-                    let _ = crate::feeds::parse_binance_24h(v, k);
+                    let _ = crate::feeds::crypto_movers(&ticks, &known, k);
                 }
             },
         );

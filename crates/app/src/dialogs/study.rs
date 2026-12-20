@@ -370,9 +370,8 @@ impl StudySettings {
                                     crate::widgets::option_value(ui, &mut h.style, s, tr(line_style_name(s))).changed();
                             }
                         });
-                    changed |= ui
-                        .add(egui::DragValue::new(&mut h.value).speed(0.1).max_decimals(4))
-                        .changed();
+                    let id = egui::Id::new(("hline-value", i));
+                    changed |= crate::widgets::amount(ui, id, &mut h.value, 1.0, -1e15, 1e15, 4, "");
                     changed |= color_button(ui, t, &mut h.color);
                 });
             });
