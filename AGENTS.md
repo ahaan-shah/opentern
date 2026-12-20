@@ -48,7 +48,7 @@ refers to a section of `docs/design.md`.
 | `docs/notes/transfer-security.md` | Export and import, device handoff, untrusted-input rules, fuzzing, cargo-deny |
 | `docs/notes/i18n.md` | Languages: how text is translated, catalogs, fonts, adding a text or a language |
 | `docs/notes/release.md` | CI and packaging, website and screenshots, the release checklist |
-| `docs/indicators.md`, `docs/ta-semantics.md`, `docs/metrics.md`, `docs/scripting.md`, `docs/ui-backlog.md` | Built-in status, `ta.*` semantics, report formulas, the script API, UI backlog |
+| `docs/indicators.md`, `docs/ta-semantics.md`, `docs/metrics.md`, `docs/scripting.md` | Built-in status, `ta.*` semantics, report formulas, the script API |
 | `CHANGELOG.md` | Release history |
 
 ## Decisions so far (from the maintainer, Oct 2026)
@@ -285,10 +285,10 @@ macOS runner (30 s; 2 s locally), so `Driver::wait` allows 120 s now.
 
 **What's left:** the to-do list is `todo.md` (repo root, git-ignored, shared by every
 session on this tree; a fresh clone doesn't have it). Read it when picking up work, add
-what comes up and delete what's done. It holds the next release, checks, dates and small
+what comes up and delete what's done. It holds the next release, dates, pending checks and small
 suggestions; later releases and unplanned ideas are in `docs/ideas.md` (git-ignored too).
 - On screen, use the Magpie-style widgets in `widgets.rs`, not egui's
-  checkbox/ComboBox/selectable_value/Button. Past passes: `docs/ui-backlog.md`,
+  checkbox/ComboBox/selectable_value/Button. Past passes:
   `docs/notes/charts-ui.md`.
 - The GHOST Market State Reader (MPL-2.0) is shared in Discussions #112. It sums OI
   across exchanges, so don't bundle it as a built-in without asking
@@ -358,8 +358,8 @@ workspace.
   `cargo test -p <crate> <test>` for the one or two tests that cover it, a still
   when it's on screen. No `cargo test --all`, workspace clippy or repeated release
   builds mid-task. `scripts/check-leaks.sh` is cheap: still run it before each commit.
-- **Log every change** in `pending-checks.md` (repo root, git-ignored, shared by
-  every session on this tree): commit or "uncommitted" · what changed · what was
+- **Log every change** in `todo.md` → Pending checks (no separate file, the
+  maintainer, 20 Dec 2026): commit or "uncommitted" · what changed · what was
   checked · what's left to look at.
 - **The full run happens once:** before a push or release, or when the maintainer
   says "run the checks": `cargo fmt --all --check`, clippy `-D warnings`,
