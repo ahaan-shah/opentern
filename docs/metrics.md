@@ -58,7 +58,10 @@ currency; percentages of initial capital unless stated.
     own commission counts toward what it needs.
   - **Strict** (TradingView's): when funds go negative,
     `TRUNCATE(funds / margin% / price)` × 4 is liquidated at that price; a
-    reversal opens at full size and is trimmed; only the margin counts. The
+    reversal whose margin is covered opens at full size and is trimmed (the exit's
+    commission can leave it short); one whose margin isn't covered (sized at the
+    signal's close, filled at a higher open) doesn't fill, and the position stays
+    (BTCUSDT 1D, no commission, 27 Apr 2018); only the margin counts. The
     manual's example (111,052 shares at 3.9) is a test.
 
 Orders sized by % of equity, and the margin check, use equity net of the open

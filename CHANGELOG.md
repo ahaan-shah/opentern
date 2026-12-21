@@ -18,6 +18,7 @@
 - The **bar countdown** no longer sits at 00:00 on a pair that stopped trading.
 - **Footprints stuck loading** in the first hour after the computer starts (Windows and macOS; issue #147).
 - **Weekly and monthly volume profiles** on US shares counted each Monday in the week before (and the 1st of the month in the month before); issue #147.
+- **Strict margin calls** match TradingView when a reversal can't cover its margin (say, sized at the close and filled at a slightly higher open): the order doesn't fill and the position stays, instead of reversing and trimming the new side.
 - **Older bars for volume profiles** are asked for again after a failed download, instead of never (issue #147).
 - **Trailing stops** (`strategy.exit` with `trail_points` or `trail_price`) no longer carry over from an earlier position: a position closed another way (a reversal, say) could leave its best price behind, and the next one exited on its first bar. A test strategy now matches TradingView trade for trade.
 

@@ -100,8 +100,11 @@ pub enum MarginCalls {
     #[default]
     Maintenance,
     /// As TradingView: below the full margin, sell four times the shortfall
-    /// at that price; a reversal opens at full size even a little short of
-    /// margin, and only the margin counts for whether an entry is affordable.
+    /// at that price; only the margin counts for whether an entry is
+    /// affordable. A reversal whose margin is covered opens at full size even
+    /// when the exit's commission leaves it short (a margin call trims it);
+    /// one whose margin isn't covered doesn't fill at all, and the position
+    /// stays.
     Strict,
 }
 
@@ -856,6 +859,24 @@ impl Broker {
         need <= have + 1e-9 * have.abs().max(1.0)
     }
 
+    /// Strict: a reversal to `o` at `price` that the account can't cover
+    /// the margin of, counted before the old side is closed. TradingView
+    /// leaves the position as it is (BTCUSDT 1D, no commission, 27 Apr
+    /// 2018: sized at a close of 9,266, filled at 9,267.03, the short kept).
+    fn strict_reversal_short(&self, o: &Order, price: f64) -> bool {
+        let pos = self.position_size();
+        if self.props.margin_calls != MarginCalls::Strict
+            || o.kind != OrderKind::Entry
+            || !((pos > 0.0 && !o.long) || (pos < 0.0 && o.long))
+        {
+            return false;
+        }
+        let r = self.margin_ratio(o.long);
+        let qty = o.qty.unwrap_or_else(|| self.default_qty(price));
+        let have = self.equity_net(price);
+        r > 0.0 && qty * price * r > have + 1e-9 * have.abs().max(1.0)
+    }
+
     /// Equity at `price` above the maintenance margin (`MAINTENANCE` of the
     /// margin in use, as the paper broker has it); below zero calls.
     fn over_maintenance(&self, price: f64) -> f64 {
@@ -1165,6 +1186,9 @@ impl Broker {
                         let q = self.open_qty("");
                         return self.close("", q, p, &o.id, &o.comment);
                     }
+                    return 0.0;
+                }
+                if self.strict_reversal_short(o, p) {
                     return 0.0;
                 }
                 let close_index = self.fills.len();
@@ -1810,6 +1834,9 @@ impl Broker {
         let pos = self.position_size();
         let opposite = (pos > 0.0 && !order.long) || (pos < 0.0 && order.long);
         let execution_price = self.fill_price(order, price);
+        if self.strict_reversal_short(order, execution_price) {
+            return 0.0;
+        }
         if opposite && matches!(order.kind, OrderKind::Entry | OrderKind::Order) {
             let qty = match order.kind {
                 OrderKind::Order => order.qty.unwrap_or_else(|| self.default_qty(execution_price)),
@@ -2467,6 +2494,36 @@ mod tests {
         assert!(!b.margin_calls.is_empty());
         let shorts: f64 = b.trades.iter().filter(|t| !t.long).map(|t| t.qty).sum();
         assert!((shorts - b.position_size() - sized).abs() < 1e-9, "opened at full size");
+        // A reversal whose margin isn't covered doesn't fill: short 100 at
+        // 10, a long sized at a close of 10 (100) fills at an open of 10.5,
+        // costing 1,050 of 950. The short stays (BTCUSDT 1D, 27 Apr 2018)
+        let bars = [
+            bar(0, 10.0, 10.0, 10.0, 10.0),
+            bar(1, 10.0, 10.0, 10.0, 10.0),
+            bar(2, 10.5, 10.5, 10.5, 10.5),
+            bar(3, 10.5, 10.5, 10.5, 10.5),
+        ];
+        let props = Props {
+            initial_capital: 1000.0,
+            qty_type: QtyType::PercentOfEquity,
+            qty_value: 100.0,
+            margin_calls: MarginCalls::Strict,
+            ..Props::default()
+        };
+        let b = run(&bars, props, |i, b| {
+            if i == 0 {
+                b.submit(Order::market("S", OrderKind::Entry, false));
+            }
+            if i == 1 {
+                let mut o = Order::market("L", OrderKind::Entry, true);
+                o.qty = Some(b.default_qty(10.0));
+                b.submit(o);
+            }
+        });
+        // (Its own margin call at 10.5 still trims it.)
+        assert!(b.position_size() < 0.0, "the short stays");
+        assert!(b.fills.iter().all(|f| f.id != "L"), "the long never filled");
+        assert!(b.trades.iter().all(|t| t.exit_comment == "Margin call"));
     }
 
     #[test]
