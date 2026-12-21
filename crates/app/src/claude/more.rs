@@ -691,7 +691,7 @@ impl App {
             id
         };
         let expires = num(a, "expires_days").filter(|d| *d > 0.0);
-        Ok(Alert {
+        let mut alert = Alert {
             name: st(a, "name").to_string(),
             symbol,
             tf,
@@ -701,7 +701,10 @@ impl App {
             list,
             expires: expires.map(|d| crate::alerts::now_ms() + (d * 86_400_000.0) as i64),
             ..Alert::default()
-        })
+        };
+        // Told the way the person's last new alert was.
+        self.last_notify(&mut alert);
+        Ok(alert)
     }
 
     /// `alerts` actions: move one to a price, delete them all.

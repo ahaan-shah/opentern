@@ -17,6 +17,13 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   body; logs only the host), Telegram (bot token in the OS keychain via `keyring`,
   service `opentern`; chat id in settings `telegram_chat_id`). Nothing is sent when
   `OPENTERN_HEADLESS` is set.
+- **New alerts start with the last new one's "Notify me" choices** (the maintainer, 21 Dec
+  2026): `NotifyChoices` (notification, sound, tone, repeat, webhook URL, Telegram,
+  email) is kept under the setting `alert_notify` when the dialog creates an alert
+  (`App::remember_notify`; editing doesn't), and `App::last_notify` starts the dialog's
+  new alerts and the agent's (`alert_from`) with it. A Telegram or email no longer set
+  up starts off, and the dialog still shows its "Set up … in Settings → Notifications"
+  line (`AlertForm::not_set_up`). Not in export files (it can hold a webhook URL).
 - UI: Create/Edit alert dialog (Alt+A, top-bar Alert, the widget's +), Alerts widget
   (state, pause/restart, edit, delete on hover); its clock button swaps the list for the History of what fired (`Alerts::history`, bin clears it). There is no Alerts log tab any more: an arrangement saved with it opens with no tab (`shell::known_tab`).
 - **What fired opens its chart** (`App::open_alert_chart`): a click on a

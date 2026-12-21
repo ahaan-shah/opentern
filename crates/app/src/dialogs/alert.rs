@@ -3,7 +3,7 @@
 //! the message, and where it's sent.
 
 use super::{Done, footer_rule, frame_icon};
-use crate::alerts::{TELEGRAM_CHAT, TELEGRAM_TOKEN, line_condition, now_ms};
+use crate::alerts::{NotSetUp, line_condition, now_ms};
 use crate::app::App;
 use crate::i18n::{nt, tr, trf, trl, trm};
 use crate::icons::ph;
@@ -75,6 +75,9 @@ pub struct AlertForm {
     value_text: Option<String>,
     /// The webhook chip (None until the form first shows: on when a URL is set).
     webhook_on: Option<bool>,
+    /// The last alert's Telegram or email, off because it isn't set up any
+    /// more.
+    not_set_up: NotSetUp,
 }
 
 impl App {
@@ -182,10 +185,7 @@ impl App {
                 groups.push(format!("{} #{}", tr(d.tool.name()), d.id));
             }
         }
-        let telegram_ready = opentern_core::secrets::get(TELEGRAM_TOKEN).is_some()
-            && self.store.value(TELEGRAM_CHAT).is_some_and(|c| !c.trim().is_empty());
-        let email_ready =
-            self.email_to().is_some() && opentern_core::secrets::get(crate::alerts::EMAIL_PASSWORD).is_some();
+        let (telegram_ready, email_ready) = (self.telegram_ready(), self.email_ready());
         let lists = self
             .watchlists
             .iter()
@@ -219,7 +219,11 @@ impl App {
             error: String::new(),
             value_text: None,
             webhook_on: None,
+            not_set_up: NotSetUp::default(),
         };
+        if edit.is_none() {
+            form.not_set_up = self.last_notify(&mut form.alert);
+        }
         if let Some(a) = edit {
             // Find the matching source, or add the alert's own.
             let k = form.sources.iter().position(|s| same_source(&s.cond, &a.condition));
@@ -806,10 +810,10 @@ impl AlertForm {
         let quiet = |ui: &mut Ui, text: &str| {
             ui.label(egui::RichText::new(text).color(t.text3).size(11.5));
         };
-        if self.alert.telegram && !self.telegram_ready {
+        if (self.alert.telegram || self.not_set_up.telegram) && !self.telegram_ready {
             quiet(ui, tr("Set up Telegram in Settings → Notifications."));
         }
-        if self.alert.email && !self.email_ready {
+        if (self.alert.email || self.not_set_up.email) && !self.email_ready {
             quiet(ui, tr("Set up email in Settings → Notifications."));
         }
         if self.alert.sound {
@@ -888,6 +892,9 @@ impl AlertForm {
                             if self.alert.email && !self.email_ready {
                                 self.error = nt!("Set up email in Settings → Notifications first.").into();
                                 return;
+                            }
+                            if !editing {
+                                app.remember_notify(&a);
                             }
                             for a in self.per_interval(a) {
                                 app.save_alert(a);
@@ -1097,6 +1104,91 @@ mod tests {
             texts.contains("Set up Telegram in Settings → Notifications first."),
             "{texts}"
         );
+    }
+
+    /// A new alert starts with the last new one's "Notify me" choices; a
+    /// Telegram that isn't set up any more starts off, saying where to set
+    /// it up. Editing an alert changes nothing for the next one.
+    #[test]
+    fn a_new_alert_starts_with_the_last_ones_choices() {
+        let mut d = Driver::new("alert-last-choices");
+        d.frame(vec![]);
+        let create = |d: &mut Driver| {
+            for _ in 0..30 {
+                d.frame(vec![]);
+            }
+            let r = d
+                .all_texts()
+                .into_iter()
+                .find(|(s, _)| s.trim() == "Create" || s.trim() == "Save")
+                .map(|(_, r)| r)
+                .expect("Create");
+            d.click(r.center());
+            for _ in 0..3 {
+                d.frame(vec![]);
+            }
+        };
+        d.app.open_alert_dialog(None);
+        let Some(Modal::Alert(f)) = &mut d.app.modal else {
+            panic!("the alert dialog")
+        };
+        assert!(
+            f.alert.notify && f.alert.sound && !f.alert.telegram,
+            "the defaults at first"
+        );
+        f.telegram_ready = true;
+        f.alert.notify = false;
+        f.alert.telegram = true;
+        f.alert.tone = Some("chime".into());
+        f.alert.webhook = "https://example.invalid/hook".into();
+        create(&mut d);
+        assert!(d.app.modal.is_none(), "created");
+        let made = d.app.alerts.list.last().unwrap().0.clone();
+        assert!(made.telegram && !made.notify);
+
+        d.app.open_alert_dialog(None);
+        let Some(Modal::Alert(f)) = &mut d.app.modal else {
+            panic!("the alert dialog")
+        };
+        assert!(!f.alert.notify && f.alert.sound);
+        assert_eq!(f.alert.tone.as_deref(), Some("chime"));
+        assert_eq!(f.alert.webhook, "https://example.invalid/hook");
+        if f.telegram_ready {
+            assert!(f.alert.telegram);
+        } else {
+            assert!(!f.alert.telegram && f.not_set_up.telegram, "off: not set up here");
+            for _ in 0..30 {
+                d.frame(vec![]);
+            }
+            let texts = d.texts().join("\n");
+            assert!(
+                texts.contains("Set up Telegram in Settings → Notifications."),
+                "{texts}"
+            );
+        }
+        d.app.modal = None;
+
+        // Editing doesn't change what the next one starts with.
+        let mut edited = made.clone();
+        edited.notify = true;
+        edited.webhook.clear();
+        d.app.open_alert_dialog(Some(edited));
+        create(&mut d);
+        d.app.open_alert_dialog(None);
+        let Some(Modal::Alert(f)) = &d.app.modal else {
+            panic!("the alert dialog")
+        };
+        assert!(!f.alert.notify && !f.alert.webhook.is_empty());
+
+        // The agent's alerts are told the same way.
+        d.app.modal = None;
+        let n = d.app.alerts.list.len();
+        let symbol = d.app.chart.symbol.id.clone();
+        d.app
+            .tool_alerts(&serde_json::json!({"action": "create", "symbol": symbol, "value": 1.0}));
+        assert_eq!(d.app.alerts.list.len(), n + 1, "the agent's alert");
+        let a = &d.app.alerts.list.last().unwrap().0;
+        assert!(!a.notify && a.webhook == "https://example.invalid/hook");
     }
 
     /// Every symbol in a watchlist: only what works on any symbol is

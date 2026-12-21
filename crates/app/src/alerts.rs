@@ -904,6 +904,88 @@ fn bucket(tf: &str, t: i64) -> i64 {
     t.div_euclid(ms) * ms
 }
 
+/// Where the last new alert's "Notify me" choices are kept.
+pub const NOTIFY_KEY: &str = "alert_notify";
+
+/// The "Notify me" choices a new alert starts with: the last created
+/// one's, so Telegram picked once isn't missed in a rush the next time.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct NotifyChoices {
+    notify: bool,
+    sound: bool,
+    tone: Option<String>,
+    repeat: Option<u32>,
+    webhook: String,
+    telegram: bool,
+    email: bool,
+}
+
+impl NotifyChoices {
+    fn of(a: &Alert) -> NotifyChoices {
+        NotifyChoices {
+            notify: a.notify,
+            sound: a.sound,
+            tone: a.tone.clone(),
+            repeat: a.repeat,
+            webhook: a.webhook.trim().to_string(),
+            telegram: a.telegram,
+            email: a.email,
+        }
+    }
+}
+
+/// Which remembered ways of telling the person aren't set up any more
+/// (they start off, with the line saying where to set them up).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct NotSetUp {
+    pub telegram: bool,
+    pub email: bool,
+}
+
+impl App {
+    /// Telegram's bot token and chat are set in Settings → Notifications.
+    pub(crate) fn telegram_ready(&self) -> bool {
+        opentern_core::secrets::get(TELEGRAM_TOKEN).is_some()
+            && self.store.value(TELEGRAM_CHAT).is_some_and(|c| !c.trim().is_empty())
+    }
+
+    /// Email's server and password are set in Settings → Notifications.
+    pub(crate) fn email_ready(&self) -> bool {
+        self.email_to().is_some() && opentern_core::secrets::get(EMAIL_PASSWORD).is_some()
+    }
+
+    /// Gives a new alert the last new alert's "Notify me" choices. A
+    /// Telegram or email no longer set up starts off.
+    pub(crate) fn last_notify(&self, a: &mut Alert) -> NotSetUp {
+        let Some(c) = self
+            .store
+            .value(NOTIFY_KEY)
+            .and_then(|v| serde_json::from_str::<NotifyChoices>(&v).ok())
+        else {
+            return NotSetUp::default();
+        };
+        let off = NotSetUp {
+            telegram: c.telegram && !self.telegram_ready(),
+            email: c.email && !self.email_ready(),
+        };
+        a.notify = c.notify;
+        a.sound = c.sound;
+        a.tone = c.tone;
+        a.repeat = c.repeat;
+        a.webhook = c.webhook;
+        a.telegram = c.telegram && !off.telegram;
+        a.email = c.email && !off.email;
+        off
+    }
+
+    /// Keeps a new alert's "Notify me" choices for the next one.
+    pub(crate) fn remember_notify(&mut self, a: &Alert) {
+        if let Ok(v) = serde_json::to_string(&NotifyChoices::of(a)) {
+            let _ = self.store.set_value(NOTIFY_KEY, &v);
+        }
+    }
+}
+
 impl App {
     /// Saves an alert (new ones get their id) and keeps it in the list.
     /// It also keeps what's needed to watch it with no chart: the
