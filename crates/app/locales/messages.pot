@@ -6453,7 +6453,7 @@ msgstr ""
 msgid "Save the template {0}"
 msgstr ""
 
-msgid "Saved in your keychain (paste to replace)"
+msgid "Saved in your keychain."
 msgstr ""
 
 msgid "Saved the layout"
@@ -8723,6 +8723,15 @@ msgstr ""
 msgid "crossed below"
 msgstr ""
 
+msgid "crossed down {0}"
+msgstr ""
+
+msgid "crossed up {0}"
+msgstr ""
+
+msgid "crossed {0}"
+msgstr ""
+
 msgid "e.g. Nifty Auto"
 msgstr ""
 
@@ -8768,6 +8777,12 @@ msgstr ""
 msgid "in {n} days"
 msgstr ""
 
+msgid "is above {0}"
+msgstr ""
+
+msgid "is below {0}"
+msgstr ""
+
 msgid "log"
 msgstr ""
 
@@ -8775,6 +8790,9 @@ msgid "low"
 msgstr ""
 
 msgid "macOS asks once. If Opentern isn't allowed, turn it on here, then try again."
+msgstr ""
+
+msgid "now"
 msgstr ""
 
 msgid "ohlc4"
@@ -8787,6 +8805,12 @@ msgid "orders"
 msgstr ""
 
 msgid "sell"
+msgstr ""
+
+msgid "the line"
+msgstr ""
+
+msgid "the price"
 msgstr ""
 
 msgid "ticks"

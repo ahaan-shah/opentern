@@ -6453,8 +6453,8 @@ msgstr "Spara resultaten som JSON"
 msgid "Save the template {0}"
 msgstr "Spara mallen {0}"
 
-msgid "Saved in your keychain (paste to replace)"
-msgstr "Sparat i din nyckelring (klistra in för att ersätta)"
+msgid "Saved in your keychain."
+msgstr "Sparat i din nyckelring."
 
 msgid "Saved the layout"
 msgstr "Sparade layouten"
@@ -8723,6 +8723,15 @@ msgstr "korsade uppåt"
 msgid "crossed below"
 msgstr "korsade nedåt"
 
+msgid "crossed down {0}"
+msgstr "korsade {0} nedåt"
+
+msgid "crossed up {0}"
+msgstr "korsade {0} uppåt"
+
+msgid "crossed {0}"
+msgstr "korsade {0}"
+
 msgid "e.g. Nifty Auto"
 msgstr "t.ex. Nifty Auto"
 
@@ -8768,6 +8777,12 @@ msgstr "om {m} min"
 msgid "in {n} days"
 msgstr "om {n} dagar"
 
+msgid "is above {0}"
+msgstr "är över {0}"
+
+msgid "is below {0}"
+msgstr "är under {0}"
+
 msgid "log"
 msgstr "log"
 
@@ -8776,6 +8791,9 @@ msgstr "lägsta"
 
 msgid "macOS asks once. If Opentern isn't allowed, turn it on here, then try again."
 msgstr "macOS frågar en gång. Om Opentern inte är tillåtet, slå på det här och försök igen."
+
+msgid "now"
+msgstr "nu"
 
 msgid "ohlc4"
 msgstr ""
@@ -8788,6 +8806,12 @@ msgstr "order"
 
 msgid "sell"
 msgstr "sälj"
+
+msgid "the line"
+msgstr "linjen"
+
+msgid "the price"
+msgstr "priset"
 
 msgid "ticks"
 msgstr "ticks"

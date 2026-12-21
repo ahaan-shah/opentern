@@ -11,6 +11,8 @@
 - Clicking the **Update available** notification makes the update button in the right-hand bar light up and breathe a few times, so it's easy to find.
 
 ### Changed
+- Telegram alerts look better: a coloured dot and a bold headline that says what happened ("🟢 BTCUSDT crossed up 45,627.68"), a box with the exchange, interval and price now, and your own message quoted below.
+- A saved Telegram token, email password or data provider key shows as a filled box of dots, so it's clear it's there; paste over it to replace it. Saving a new Telegram token or email password says "Saved in your keychain."
 - Buttons no longer get a ring under the pointer (it was cut off at the edges of some panels); their fill and border still change.
 - Every number box (Strategy Lab, paper trading, Chart settings, colours, strategy properties, indicator levels) is the app's own: click to type, ↑ and ↓ to step. Units sit after the box.
 - The India hotlist follows NSE's NIFTY 50 list, checked weekly. It had six companies that left the index and missed six that joined (Tata Motors' passenger car business, TMPV, was missing).

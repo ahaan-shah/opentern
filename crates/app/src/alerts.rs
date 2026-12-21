@@ -93,6 +93,8 @@ pub struct Delivery {
     pub webhook: String,
     pub telegram: bool,
     pub telegram_chat: Option<String>,
+    /// The Telegram message, in Telegram's HTML ([`telegram_text`]).
+    pub telegram_text: String,
     pub email_on: bool,
     pub email: Option<EmailTo>,
 }
@@ -277,7 +279,93 @@ fn deliver(d: &Delivery) -> Vec<Report> {
 }
 
 fn send_telegram(d: &Delivery) -> Result<(), String> {
-    telegram_send(d.telegram_chat.as_deref(), &format!("{}\n{}", d.title, d.body))
+    telegram_send(d.telegram_chat.as_deref(), &d.telegram_text)
+}
+
+/// Escapes text for Telegram's HTML.
+fn tg_escape(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+}
+
+/// A fired alert as a Telegram message: a coloured dot and a headline
+/// that says what happened ("🟢 BTCUSDT crossed up 45,627.68"), a box with
+/// the rest (where, the price now), and the person's own message quoted.
+pub(crate) fn telegram_text(a: &Alert, price: f64, note: &str, list: Option<&str>) -> String {
+    use opentern_engine::alerts::{Dir, Op};
+    let ticker = a.symbol.rsplit(':').next().unwrap_or(&a.symbol);
+    let exchange = a.symbol.split_once(':').map(|x| x.0).unwrap_or("");
+    let tick = alert_symbol(a, &a.symbol).map(|s| s.tick_size).unwrap_or(0.0);
+    let d = if tick > 0.0 {
+        crate::format::decimals_for(tick, 0)
+    } else {
+        crate::widgets::decimals_of(price).max(2)
+    };
+    let n = |v: f64| {
+        format!(
+            "<b>{}</b>",
+            crate::format::grouped(v, d.max(crate::widgets::decimals_of(v)))
+        )
+    };
+    let what = |o: Op, x: String, up: Option<bool>| -> (&'static str, String) {
+        match (o, up) {
+            (Op::CrossingUp, _) | (Op::Crossing, Some(true)) => ("🟢", trf!("crossed up {}", x)),
+            (Op::CrossingDown, _) | (Op::Crossing, Some(false)) => ("🔴", trf!("crossed down {}", x)),
+            (Op::Crossing, None) => ("🟠", trf!("crossed {}", x)),
+            (Op::GreaterThan, _) => ("🟢", trf!("is above {}", x)),
+            (Op::LessThan, _) => ("🔴", trf!("is below {}", x)),
+        }
+    };
+    let (dot, head) = match &a.condition {
+        Condition::Price { op, value } => what(*op, n(*value), Some(price >= *value)),
+        Condition::Line { op, .. } => what(*op, tr("the line").to_string(), None),
+        Condition::Plot {
+            title,
+            op,
+            value: Some(v),
+            ..
+        } => {
+            // A study's level reads as set ("70"), not in the price's decimals.
+            let level = crate::format::grouped(*v, crate::widgets::decimals_of(*v));
+            let (dot, h) = what(*op, format!("<b>{level}</b>"), None);
+            (dot, format!("{} {h}", tg_escape(title)))
+        }
+        Condition::Plot { title, op, .. } => {
+            let (dot, h) = what(*op, tr("the price").to_string(), None);
+            (dot, format!("{} {h}", tg_escape(title)))
+        }
+        Condition::Script { .. } => ("🟠", tg_escape(&condition(&a.condition))),
+        Condition::Move { dir, pct, bars } => (
+            match dir {
+                Dir::Up => "🟢",
+                Dir::Down => "🔴",
+                Dir::Either => "🟠",
+            },
+            tg_escape(&moved(*dir, *pct, *bars).to_lowercase()),
+        ),
+    };
+    let mut label: Vec<String> = Vec::new();
+    if !exchange.is_empty() {
+        label.push(exchange.to_string());
+    }
+    if let Some(tf) = interval(a) {
+        label.push(tf.to_string());
+    }
+    if let Some(l) = list {
+        label.push(l.to_string());
+    }
+    let label = tg_escape(&label.join(" · "));
+    let now = crate::format::grouped(price, d);
+    let mut out = format!("{dot} <b>{}</b> {head}\n", tg_escape(ticker));
+    if label.is_empty() {
+        out += &format!("<pre>{} {now}</pre>", tr("now"));
+    } else {
+        out += &format!("<pre><code class=\"language-{label}\">{} {now}</code></pre>", tr("now"));
+    }
+    let note: String = note.trim().chars().take(3000).collect();
+    if !note.is_empty() {
+        out += &format!("\n<blockquote>{}</blockquote>", tg_escape(&note));
+    }
+    out
 }
 
 /// Sends a Telegram message with the bot in the keychain.
@@ -291,7 +379,7 @@ pub(crate) fn telegram_send(chat: Option<&str>, text: &str) -> Result<(), String
         .config()
         .http_status_as_error(false)
         .build()
-        .send_form([("chat_id", chat), ("text", text)]);
+        .send_form([("chat_id", chat), ("text", text), ("parse_mode", "HTML")]);
     match r {
         Ok(resp) if resp.status().is_success() => Ok(()),
         // Telegram says why ("Bad Request: chat not found").
@@ -744,7 +832,8 @@ impl Alerts {
             opentern_engine::alerts::fill_message(&a.message, &ticker, &exchange, &a.tf, price, &time)
         };
         // Kept in English, sent in the interface's language.
-        let body = if message == format!("{ticker} — {}", a.condition.summary()) {
+        let custom = message != format!("{ticker} — {}", a.condition.summary());
+        let body = if !custom {
             format!("{ticker} — {}", condition(&a.condition))
         } else {
             message.clone()
@@ -788,6 +877,7 @@ impl Alerts {
                 webhook: a.webhook.clone(),
                 telegram: a.telegram,
                 telegram_chat: chat,
+                telegram_text: telegram_text(&a, price, if custom { &message } else { "" }, list.as_deref()),
                 email_on: a.email,
                 email,
             });
@@ -1979,6 +2069,59 @@ mod tests {
         }
         assert_eq!(fired, 1, "fired again in the same bar");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Telegram gets a dot, a headline that says what happened, a box with
+    /// where and the price now, and the person's message quoted.
+    #[test]
+    fn telegram_messages_lead_with_what_happened() {
+        use opentern_engine::alerts::{Dir, Op};
+        let price = |op, value| Alert {
+            symbol: "BINANCE:BTCUSDT".into(),
+            tf: "1h".into(),
+            condition: Condition::Price { op, value },
+            ..Alert::default()
+        };
+        let t = telegram_text(&price(Op::Crossing, 45627.68), 45712.3, "", None);
+        assert_eq!(
+            t,
+            "🟢 <b>BTCUSDT</b> crossed up <b>45,627.68</b>\n\
+             <pre><code class=\"language-BINANCE\">now 45,712.30</code></pre>"
+        );
+        let t = telegram_text(&price(Op::Crossing, 44900.0), 44862.15, "Watch <the> 4h & more", None);
+        assert!(t.starts_with("🔴 <b>BTCUSDT</b> crossed down <b>44,900.00</b>"), "{t}");
+        assert!(
+            t.ends_with("<blockquote>Watch &lt;the&gt; 4h &amp; more</blockquote>"),
+            "{t}"
+        );
+        let rsi = Alert {
+            symbol: "BINANCE:ETHUSDT".into(),
+            tf: "4h".into(),
+            condition: Condition::Plot {
+                uid: 1,
+                study: "RSI".into(),
+                plot: 0,
+                title: "RSI".into(),
+                op: Op::GreaterThan,
+                value: Some(70.0),
+            },
+            ..Alert::default()
+        };
+        let t = telegram_text(&rsi, 2486.1, "", None);
+        assert!(t.starts_with("🟢 <b>ETHUSDT</b> RSI is above <b>70</b>"), "{t}");
+        assert!(t.contains("language-BINANCE · 4h"), "{t}");
+        let mv = Alert {
+            symbol: "BINANCE:SOLUSDT".into(),
+            condition: Condition::Move {
+                dir: Dir::Down,
+                pct: 5.0,
+                bars: 1,
+            },
+            ..Alert::default()
+        };
+        let t = telegram_text(&mv, 94.2, "", Some("Crypto"));
+        assert!(t.starts_with("🔴 <b>SOLUSDT</b> moving down 5% in 1 bar"), "{t}");
+        assert!(t.contains("language-BINANCE · Crypto"), "{t}");
     }
 
     /// A watchlist alert on a change in %: each symbol is watched on its

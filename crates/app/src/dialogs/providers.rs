@@ -76,7 +76,7 @@ pub struct Providers {
     upstox_token: String,
     ibkr_on: bool,
     ibkr_url: String,
-    /// Which secrets are already saved (fields stay empty: paste to replace).
+    /// Which secrets are already saved (their fields show dots; paste to replace).
     have: [bool; 4],
     error: String,
     /// Saved from the Settings page (shows "Saved.").
@@ -197,9 +197,9 @@ impl App {
 
 fn secret_field(ui: &mut Ui, value: &mut String, saved: bool, hint: &str) -> bool {
     let hint = if saved {
-        tr("Saved in your keychain (paste to replace)")
+        crate::widgets::saved_secret(ui)
     } else {
-        hint
+        egui::RichText::new(hint)
     };
     ui.add(
         crate::widgets::field(value)

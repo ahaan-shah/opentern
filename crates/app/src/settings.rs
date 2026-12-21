@@ -248,7 +248,7 @@ pub struct SettingsPage {
     chart: Option<ChartSettings>,
     /// Its flows stop when Settings closes.
     pub(crate) transfer: Option<crate::transfer::Transfer>,
-    notify: Option<crate::notify_page::NotifyPage>,
+    pub(crate) notify: Option<crate::notify_page::NotifyPage>,
     /// The shortcut waiting for its new keys.
     pub(crate) recording: Option<crate::keys::Action>,
     /// Start Keyboard shortcuts at its Editor section (the button in

@@ -15,7 +15,11 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   delivery thread: desktop notification (`notify-rust`; Windows: `tauri-winrt-notification`
   directly, for its dismissed event), the sound (`sound.rs`), webhook (JSON or text
   body; logs only the host), Telegram (bot token in the OS keychain via `keyring`,
-  service `opentern`; chat id in settings `telegram_chat_id`). Nothing is sent when
+  service `opentern`; chat id in settings `telegram_chat_id`; the message is
+  `telegram_text`, in Telegram's HTML: a dot (green up, red down, orange either), a
+  headline saying what happened, a `<pre>` box labelled exchange · interval · list with
+  the price now, and the person's own message as a quote: design "E1", picked by the
+  maintainer on 21 Dec 2026). Nothing is sent when
   `OPENTERN_HEADLESS` is set.
 - **New alerts start with the last new one's "Notify me" choices** (the maintainer, 21 Dec
   2026): `NotifyChoices` (notification, sound, tone, repeat, webhook URL, Telegram,

@@ -6453,8 +6453,8 @@ msgstr "Ergebnisse als JSON speichern"
 msgid "Save the template {0}"
 msgstr "Vorlage {0} speichern"
 
-msgid "Saved in your keychain (paste to replace)"
-msgstr "Im Schlüsselbund gespeichert (zum Ersetzen einfügen)"
+msgid "Saved in your keychain."
+msgstr "Im Schlüsselbund gespeichert."
 
 msgid "Saved the layout"
 msgstr "Layout gespeichert"
@@ -8723,6 +8723,15 @@ msgstr "kreuzte nach oben"
 msgid "crossed below"
 msgstr "kreuzte nach unten"
 
+msgid "crossed down {0}"
+msgstr "hat {0} nach unten gekreuzt"
+
+msgid "crossed up {0}"
+msgstr "hat {0} nach oben gekreuzt"
+
+msgid "crossed {0}"
+msgstr "hat {0} gekreuzt"
+
 msgid "e.g. Nifty Auto"
 msgstr "z. B. Nifty Auto"
 
@@ -8768,6 +8777,12 @@ msgstr "in {m} Min."
 msgid "in {n} days"
 msgstr "in {n} Tagen"
 
+msgid "is above {0}"
+msgstr "liegt über {0}"
+
+msgid "is below {0}"
+msgstr "liegt unter {0}"
+
 msgid "log"
 msgstr "log"
 
@@ -8776,6 +8791,9 @@ msgstr "Tief"
 
 msgid "macOS asks once. If Opentern isn't allowed, turn it on here, then try again."
 msgstr "macOS fragt einmal. Falls Opentern nicht erlaubt ist, schalte es hier ein und versuche es erneut."
+
+msgid "now"
+msgstr "jetzt"
 
 msgid "ohlc4"
 msgstr "macOS fragt einmal. Falls Opentern nicht erlaubt ist, schalte es hier ein und versuche es erneut."
@@ -8788,6 +8806,12 @@ msgstr "Orders"
 
 msgid "sell"
 msgstr "Verkauf"
+
+msgid "the line"
+msgstr "die Linie"
+
+msgid "the price"
+msgstr "den Preis"
 
 msgid "ticks"
 msgstr "Ticks"

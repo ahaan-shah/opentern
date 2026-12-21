@@ -583,6 +583,13 @@ pub fn field(text: &mut dyn egui::TextBuffer) -> egui::TextEdit<'_> {
     egui::TextEdit::singleline(text).margin(vec2(12.0, 8.0))
 }
 
+/// What a password box holds while its secret is saved in the keychain
+/// and nothing new is typed: the dots of a filled box, so it's clear the
+/// key is there (pasting over them replaces it). Never the secret itself.
+pub fn saved_secret(ui: &Ui) -> egui::RichText {
+    egui::RichText::new("•".repeat(24)).color(ui.visuals().text_color())
+}
+
 /// Decimal places worth showing for `x` (up to 4): 2.5 → 1, 0.25 → 2.
 pub fn decimals_of(x: f64) -> usize {
     (0..4)

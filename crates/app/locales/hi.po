@@ -6453,8 +6453,8 @@ msgstr "परिणाम JSON में सहेजें"
 msgid "Save the template {0}"
 msgstr "टेम्पलेट {0} सहेजें"
 
-msgid "Saved in your keychain (paste to replace)"
-msgstr "कीचेन में सहेजा है (बदलने के लिए पेस्ट करें)"
+msgid "Saved in your keychain."
+msgstr "कीचेन में सहेजा गया।"
 
 msgid "Saved the layout"
 msgstr "लेआउट सहेजा"
@@ -8723,6 +8723,15 @@ msgstr "ऊपर पार किया"
 msgid "crossed below"
 msgstr "नीचे पार किया"
 
+msgid "crossed down {0}"
+msgstr "{0} को नीचे की ओर पार किया"
+
+msgid "crossed up {0}"
+msgstr "{0} को ऊपर की ओर पार किया"
+
+msgid "crossed {0}"
+msgstr "{0} को पार किया"
+
 msgid "e.g. Nifty Auto"
 msgstr "जैसे Nifty Auto"
 
@@ -8768,6 +8777,12 @@ msgstr "{m} मिनट में"
 msgid "in {n} days"
 msgstr "{n} दिन में"
 
+msgid "is above {0}"
+msgstr "{0} से ऊपर है"
+
+msgid "is below {0}"
+msgstr "{0} से नीचे है"
+
 msgid "log"
 msgstr "लॉग"
 
@@ -8776,6 +8791,9 @@ msgstr "निम्न"
 
 msgid "macOS asks once. If Opentern isn't allowed, turn it on here, then try again."
 msgstr "macOS एक बार पूछता है। अगर Opentern को अनुमति नहीं है, तो यहाँ चालू करके फिर कोशिश करें।"
+
+msgid "now"
+msgstr "अभी"
 
 msgid "ohlc4"
 msgstr ""
@@ -8788,6 +8806,12 @@ msgstr "ऑर्डर"
 
 msgid "sell"
 msgstr "बिक्री"
+
+msgid "the line"
+msgstr "रेखा"
+
+msgid "the price"
+msgstr "कीमत"
 
 msgid "ticks"
 msgstr "टिक"

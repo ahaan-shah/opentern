@@ -6453,8 +6453,8 @@ msgstr "将结果保存为 JSON"
 msgid "Save the template {0}"
 msgstr "保存模板 {0}"
 
-msgid "Saved in your keychain (paste to replace)"
-msgstr "已保存在钥匙串中（粘贴可替换）"
+msgid "Saved in your keychain."
+msgstr "已保存在钥匙串中。"
 
 msgid "Saved the layout"
 msgstr "已保存布局"
@@ -8723,6 +8723,15 @@ msgstr "上穿"
 msgid "crossed below"
 msgstr "下穿"
 
+msgid "crossed down {0}"
+msgstr "向下穿过 {0}"
+
+msgid "crossed up {0}"
+msgstr "向上穿过 {0}"
+
+msgid "crossed {0}"
+msgstr "穿过 {0}"
+
 msgid "e.g. Nifty Auto"
 msgstr "如 Nifty Auto"
 
@@ -8768,6 +8777,12 @@ msgstr "{m} 分钟后"
 msgid "in {n} days"
 msgstr "{n} 天后"
 
+msgid "is above {0}"
+msgstr "高于 {0}"
+
+msgid "is below {0}"
+msgstr "低于 {0}"
+
 msgid "log"
 msgstr "对数"
 
@@ -8776,6 +8791,9 @@ msgstr "最低"
 
 msgid "macOS asks once. If Opentern isn't allowed, turn it on here, then try again."
 msgstr "macOS 只询问一次。如果 Opentern 未获允许，请在此开启后重试。"
+
+msgid "now"
+msgstr "现价"
 
 msgid "ohlc4"
 msgstr ""
@@ -8788,6 +8806,12 @@ msgstr "个订单"
 
 msgid "sell"
 msgstr "卖出"
+
+msgid "the line"
+msgstr "线"
+
+msgid "the price"
+msgstr "价格"
 
 msgid "ticks"
 msgstr "跳动点"

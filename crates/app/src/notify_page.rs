@@ -175,9 +175,9 @@ impl App {
     fn telegram_settings(&mut self, ui: &mut Ui, t: &Theme, page: &mut NotifyPage) {
         form_row(ui, t, tr("Bot token"), |ui| {
             let hint = if page.has_token {
-                tr("Saved in your keychain (paste to replace)")
+                widgets::saved_secret(ui)
             } else {
-                tr("From @BotFather")
+                egui::RichText::new(tr("From @BotFather"))
             };
             ui.add(
                 widgets::field(&mut page.token)
@@ -197,7 +197,10 @@ impl App {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
             if widgets::secondary(ui, tr("Save")).clicked() {
+                // A new token goes to the keychain, not Opentern: say so.
+                let token = !page.token.trim().is_empty();
                 match page.save_telegram(self) {
+                    Ok(()) if token => set(&page.telegram_status, nt!("Saved in your keychain.")),
                     Ok(()) => set(&page.telegram_status, nt!("Saved.")),
                     Err(e) => set(&page.telegram_status, e),
                 }
@@ -212,7 +215,8 @@ impl App {
                             ui.ctx().clone(),
                         );
                         let _ = std::thread::Builder::new().name("test-telegram".into()).spawn(move || {
-                            let r = crate::alerts::telegram_send(Some(&chat), "Opentern test\nTelegram alerts work.");
+                            let r =
+                                crate::alerts::telegram_send(Some(&chat), "🟢 <b>Opentern</b> Telegram alerts work.");
                             set(
                                 &status,
                                 match r {
@@ -248,9 +252,9 @@ impl App {
         }
         form_row(ui, t, tr("Password"), |ui| {
             let hint = if page.has_password {
-                tr("Saved in your keychain (paste to replace)")
+                widgets::saved_secret(ui)
             } else {
-                tr("An app password, not your login")
+                egui::RichText::new(tr("An app password, not your login"))
             };
             ui.add(
                 widgets::field(&mut page.email_password)
@@ -266,7 +270,9 @@ impl App {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
             if widgets::secondary(ui, tr("Save")).clicked() {
+                let password = !page.email_password.trim().is_empty();
                 match page.save_email(self) {
+                    Ok(()) if password => set(&page.email_status, nt!("Saved in your keychain.")),
                     Ok(()) => set(&page.email_status, nt!("Saved.")),
                     Err(e) => set(&page.email_status, e),
                 }
@@ -350,5 +356,27 @@ mod tests {
         let spec = crate::sound::defaults(&d.app.store);
         assert_eq!(spec.tone, crate::sound::Tone::Chime);
         assert_eq!(spec.repeat, crate::sound::Repeat::Until);
+    }
+
+    /// A saved token or password shows as a filled box's dots, never the
+    /// secret and no "saved in your keychain" line.
+    #[test]
+    fn a_saved_secret_shows_as_dots() {
+        let mut d = Driver::new("settings-saved-secret");
+        d.app.open_settings(Cat::Notifications);
+        d.frame(vec![]);
+        {
+            let n = d.app.settings.as_mut().unwrap().notify.as_mut().unwrap();
+            n.has_token = true;
+            n.has_password = true;
+        }
+        d.frame(vec![]);
+        d.frame(vec![]);
+        let texts = d.texts().join("\n");
+        assert!(texts.contains(&"•".repeat(24)), "{texts}");
+        assert!(
+            !texts.contains("From @BotFather") && !texts.contains("keychain"),
+            "{texts}"
+        );
     }
 }

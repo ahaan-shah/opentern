@@ -6453,8 +6453,8 @@ msgstr "Сохранить результаты в JSON"
 msgid "Save the template {0}"
 msgstr "Сохранить шаблон {0}"
 
-msgid "Saved in your keychain (paste to replace)"
-msgstr "Сохранено в связке ключей (вставьте для замены)"
+msgid "Saved in your keychain."
+msgstr "Сохранено в связке ключей."
 
 msgid "Saved the layout"
 msgstr "Макет сохранён"
@@ -8723,6 +8723,15 @@ msgstr "пересёк вверх"
 msgid "crossed below"
 msgstr "пересёк вниз"
 
+msgid "crossed down {0}"
+msgstr "пересёк {0} вниз"
+
+msgid "crossed up {0}"
+msgstr "пересёк {0} вверх"
+
+msgid "crossed {0}"
+msgstr "пересёк {0}"
+
 msgid "e.g. Nifty Auto"
 msgstr "напр. Nifty Auto"
 
@@ -8768,6 +8777,12 @@ msgstr "через {m} мин"
 msgid "in {n} days"
 msgstr "через {n} дн."
 
+msgid "is above {0}"
+msgstr "выше {0}"
+
+msgid "is below {0}"
+msgstr "ниже {0}"
+
 msgid "log"
 msgstr "лог"
 
@@ -8776,6 +8791,9 @@ msgstr "минимум"
 
 msgid "macOS asks once. If Opentern isn't allowed, turn it on here, then try again."
 msgstr "macOS спрашивает один раз. Если Opentern не разрешён, включите его здесь и попробуйте снова."
+
+msgid "now"
+msgstr "сейчас"
 
 msgid "ohlc4"
 msgstr ""
@@ -8788,6 +8806,12 @@ msgstr "ордеров"
 
 msgid "sell"
 msgstr "продажа"
+
+msgid "the line"
+msgstr "линию"
+
+msgid "the price"
+msgstr "цену"
 
 msgid "ticks"
 msgstr "тиков"

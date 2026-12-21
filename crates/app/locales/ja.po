@@ -6453,8 +6453,8 @@ msgstr "結果をJSONで保存"
 msgid "Save the template {0}"
 msgstr "テンプレート{0}を保存"
 
-msgid "Saved in your keychain (paste to replace)"
-msgstr "キーチェーンに保存済み (貼り付けで置き換え)"
+msgid "Saved in your keychain."
+msgstr "キーチェーンに保存しました。"
 
 msgid "Saved the layout"
 msgstr "レイアウトを保存しました"
@@ -8723,6 +8723,15 @@ msgstr "上抜け"
 msgid "crossed below"
 msgstr "下抜け"
 
+msgid "crossed down {0}"
+msgstr "{0} を下抜け"
+
+msgid "crossed up {0}"
+msgstr "{0} を上抜け"
+
+msgid "crossed {0}"
+msgstr "{0} をクロス"
+
 msgid "e.g. Nifty Auto"
 msgstr "例: Nifty Auto"
 
@@ -8768,6 +8777,12 @@ msgstr "{m} 分後"
 msgid "in {n} days"
 msgstr "{n}日後"
 
+msgid "is above {0}"
+msgstr "{0} を上回っています"
+
+msgid "is below {0}"
+msgstr "{0} を下回っています"
+
 msgid "log"
 msgstr "対数"
 
@@ -8776,6 +8791,9 @@ msgstr "安値"
 
 msgid "macOS asks once. If Opentern isn't allowed, turn it on here, then try again."
 msgstr "macOSは一度だけ確認します。Openternが許可されていない場合は、ここでオンにして再度お試しください。"
+
+msgid "now"
+msgstr "現在"
 
 msgid "ohlc4"
 msgstr ""
@@ -8788,6 +8806,12 @@ msgstr "注文"
 
 msgid "sell"
 msgstr "売り"
+
+msgid "the line"
+msgstr "ライン"
+
+msgid "the price"
+msgstr "価格"
 
 msgid "ticks"
 msgstr "ティック"
