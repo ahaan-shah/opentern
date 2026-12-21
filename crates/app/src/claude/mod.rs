@@ -5967,6 +5967,23 @@ fn login_box(ui: &mut Ui, t: &Theme, command: &str, width: f32, id: egui::Id) {
 #[cfg(test)]
 mod use_tests;
 
+/// Writes a stand-in agent CLI and makes it runnable. A child process
+/// writes it: had this process held it open for writing, another test
+/// thread's fork could inherit that, and running the file would then fail
+/// with "Text file busy" (it did, about once in 150 runs).
+#[cfg(all(test, unix))]
+pub(crate) fn write_exe(path: &std::path::Path, src: impl AsRef<[u8]>) {
+    use std::io::Write;
+    let mut child = std::process::Command::new("sh")
+        .args(["-c", "cat > \"$1\" && chmod 755 \"$1\"", "sh"])
+        .arg(path)
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(src.as_ref()).unwrap();
+    assert!(child.wait().unwrap().success(), "couldn't write {}", path.display());
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -6082,11 +6099,10 @@ mod tests {
     #[cfg(unix)]
     fn up_edits_the_queue_and_ctrl_enter_sends_now() {
         use egui::{Key, Modifiers};
-        use std::os::unix::fs::PermissionsExt;
         let mut d = crate::drive::Driver::new("claude-send-now");
         // A turn that only ends when interrupted; the next one echoes.
         let fake = d.dir.join("fake_busy.py");
-        std::fs::write(
+        crate::claude::write_exe(
             &fake,
             r#"#!/usr/bin/env python3
 import json, sys
@@ -6110,9 +6126,7 @@ for line in sys.stdin:
         out({"type": "stream_event", "parent_tool_use_id": None, "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "got " + text}}})
         out({"type": "result", "subtype": "success", "is_error": False, "total_cost_usd": 0.0, "usage": {}})
 "#,
-        )
-        .unwrap();
-        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+        );
         d.app.layout.widget = Some(crate::shell::Widget::Claude);
         d.app.claude_load();
         d.app.claude.agent = Some(Agent::Claude);
@@ -6174,11 +6188,9 @@ for line in sys.stdin:
     #[cfg(unix)]
     #[test]
     fn a_turn_with_a_fake_cli() {
-        use std::os::unix::fs::PermissionsExt;
         let mut d = crate::drive::Driver::new("claude");
         let fake = d.dir.join("fake_claude.py");
-        std::fs::write(&fake, include_str!("fake_claude.py")).unwrap();
-        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+        crate::claude::write_exe(&fake, include_str!("fake_claude.py"));
         // SAFETY: only this test reads OPENTERN_CLAUDE.
         unsafe {
             std::env::set_var("OPENTERN_CLAUDE", &fake);
@@ -7048,12 +7060,11 @@ for line in sys.stdin:
     #[cfg(unix)]
     #[test]
     fn signing_in_happens_in_a_terminal() {
-        use std::os::unix::fs::PermissionsExt;
         let mut d = crate::drive::Driver::new("agent-sign-in");
         let log = d.dir.join("runs.txt");
         for agent in Agent::ALL {
             let exe = d.dir.join(agent.command());
-            std::fs::write(
+            crate::claude::write_exe(
                 &exe,
                 format!(
                     "#!/bin/sh\necho \"{} $*\" >> '{}'\n[ -f '{}.in' ] && {{ echo '{{\"loggedIn\": true}}'; exit 0; }}\n[ \"$1\" = auth ] && echo '{{\"loggedIn\": false}}' || echo 'Not logged in'; exit 1\n",
@@ -7061,9 +7072,7 @@ for line in sys.stdin:
                     log.display(),
                     exe.display(),
                 ),
-            )
-            .unwrap();
-            std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+            );
         }
         d.app.layout.widget = Some(crate::shell::Widget::Claude);
         d.app.claude_load();
@@ -7174,15 +7183,12 @@ for line in sys.stdin:
     #[cfg(unix)]
     #[test]
     fn the_codex_menu_loads_new_models() {
-        use std::os::unix::fs::PermissionsExt;
         let mut d = crate::drive::Driver::new("codex-models");
         let exe = d.dir.join("codex");
-        std::fs::write(
+        crate::claude::write_exe(
             &exe,
             "#!/usr/bin/env python3\nimport json, sys\nfor line in sys.stdin:\n    q = json.loads(line)\n    if q.get('method') == 'initialize': r = {}\n    elif q.get('method') == 'model/list': r = {'data': [{'id': 'gpt-7', 'displayName': 'GPT-7', 'isDefault': True}]}\n    else: continue\n    print(json.dumps({'id': q['id'], 'result': r}), flush=True)\n",
-        )
-        .unwrap();
-        std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+        );
         d.app.layout.widget = Some(crate::shell::Widget::Claude);
         d.app.claude.codex_cli = Some(Some(exe));
         d.app.claude.auth.insert(Agent::Codex, auth::Auth::In);

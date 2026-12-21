@@ -278,12 +278,10 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_shell_runs_the_command() {
-        use std::os::unix::fs::PermissionsExt;
         let dir = std::env::temp_dir().join(format!("opentern login's {}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let exe = dir.join("claude");
-        std::fs::write(&exe, "#!/bin/sh\necho \"${CLAUDE_CONFIG_DIR-unset}|$*\"\n").unwrap();
-        std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+        crate::claude::write_exe(&exe, "#!/bin/sh\necho \"${CLAUDE_CONFIG_DIR-unset}|$*\"\n");
         let run = |account: &str, inherited| {
             let text = login_text(Agent::Claude, &exe.to_string_lossy(), false, account, inherited, false);
             let out = Command::new("sh")

@@ -861,13 +861,11 @@ mod tests {
     /// A stand-in `codex` whose replies are `script`'s.
     #[cfg(unix)]
     fn fake(dir: &std::path::Path, body: &str) -> std::path::PathBuf {
-        use std::os::unix::fs::PermissionsExt;
         let exe = dir.join("codex");
         let src = format!(
             "#!/usr/bin/env python3\nimport json, sys, time\ndef say(x): print(json.dumps(x), flush=True)\nfor line in sys.stdin:\n    q = json.loads(line)\n    i, m, p = q.get('id'), q.get('method'), q.get('params') or {{}}\n{body}"
         );
-        std::fs::write(&exe, src).unwrap();
-        std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+        crate::claude::write_exe(&exe, src);
         exe
     }
 

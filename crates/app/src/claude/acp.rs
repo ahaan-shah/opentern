@@ -1541,7 +1541,6 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_session_lists_models_before_a_message() {
-        use std::os::unix::fs::PermissionsExt;
         let dir = std::env::temp_dir().join(format!("opentern-agy-early-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let exe = dir.join("agy");
@@ -1565,8 +1564,7 @@ for line in sys.stdin:
     elif i is not None:
         say({'jsonrpc': '2.0', 'id': i, 'result': {}})
 "#;
-        std::fs::write(&exe, src).unwrap();
-        std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+        crate::claude::write_exe(&exe, src);
         let l = Launch {
             agent: super::super::Agent::Antigravity,
             exe,
@@ -1607,7 +1605,6 @@ for line in sys.stdin:
     #[cfg(unix)]
     #[test]
     fn a_turn_with_a_fake_agy() {
-        use std::os::unix::fs::PermissionsExt;
         let dir = std::env::temp_dir().join(format!("opentern-agy-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let exe = dir.join("agy");
@@ -1653,8 +1650,7 @@ for line in sys.stdin:
         say({'jsonrpc': '2.0', 'method': 'session/update', 'params': {'sessionId': 'S1', 'update': {'sessionUpdate': 'agent_message_chunk', 'content': {'type': 'text', 'text': 'Done.'}}}})
         say({'jsonrpc': '2.0', 'id': i, 'result': {'stopReason': 'end_turn'}})
 "#;
-        std::fs::write(&exe, src).unwrap();
-        std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+        crate::claude::write_exe(&exe, src);
         let l = Launch {
             agent: super::super::Agent::Antigravity,
             exe,

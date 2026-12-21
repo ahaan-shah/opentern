@@ -887,20 +887,17 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_picked_effort_is_passed() {
-        use std::os::unix::fs::PermissionsExt;
         let dir = std::env::temp_dir().join(format!("opentern-effort-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let exe = dir.join("claude");
         let log = dir.join("log");
-        std::fs::write(
+        crate::claude::write_exe(
             &exe,
             format!(
                 "#!/bin/sh\necho \"$*\" > '{0}.tmp'\nmv '{0}.tmp' '{0}'\ncat > /dev/null\n",
                 log.display()
             ),
-        )
-        .unwrap();
-        std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+        );
         let run = |effort: Option<&str>| {
             let _ = std::fs::remove_file(&log);
             let l = Launch {
@@ -982,7 +979,6 @@ mod tests {
     #[test]
     #[ignore = "needs Claude Code"]
     fn live_client_app() {
-        use std::os::unix::fs::PermissionsExt;
         let real = super::super::Agent::Claude.find().expect("claude");
         let dir = std::env::temp_dir().join(format!("opentern-client-app-{}", std::process::id()));
         let (home, second) = (dir.join("home"), dir.join("home").join(".claude-work"));
@@ -1013,16 +1009,14 @@ mod tests {
         });
         // The real CLI with nothing of the user's: no home, no login.
         let exe = dir.join("claude");
-        std::fs::write(
+        crate::claude::write_exe(
             &exe,
             format!(
                 "#!/bin/sh\nexec env HOME='{}' ANTHROPIC_BASE_URL=http://127.0.0.1:{port} ANTHROPIC_API_KEY=stand-in DISABLE_TELEMETRY=1 DISABLE_AUTOUPDATER=1 DISABLE_ERROR_REPORTING=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 '{}' \"$@\"\n",
                 home.display(),
                 real.display()
             ),
-        )
-        .unwrap();
-        std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+        );
         for account in [String::new(), second.to_string_lossy().to_string()] {
             let mut child = command(&exe, &account)
                 .args(["-p", "hi", "--model", "claude-haiku-5-5"])

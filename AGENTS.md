@@ -285,6 +285,9 @@ the × click landed on an empty cell). The test now groups the ladder at its
 coarsest step and reads the rows just before each click (3 full runs green).
 `lab::tests::strategy_settings_and_every_lab_mode` timed out once on a
 macOS runner (30 s; 2 s locally), so `Driver::wait` allows 120 s now.
+A test that writes a stand-in CLI and runs it uses `claude::write_exe`: written
+in this process, another test thread's fork could keep it open and running it
+failed with "Text file busy" (about 1 in 150 runs, 21 Dec 2026).
 
 **What's left:** the to-do list is `todo.md` (repo root, git-ignored, shared by every
 session on this tree; a fresh clone doesn't have it). Read it when picking up work, add
