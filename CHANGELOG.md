@@ -16,7 +16,7 @@
 - **Slash commands in the agent panel:** type `/` and the agent's own commands show above the message box, narrowing as you type. Arrow keys pick one, Tab fills it in and Enter runs it, as in the agents' terminal apps. Codex gets `/compact`, `/review` and your skills.
 
 ### Changed
-- **The agent's cursor** is a small glowing dot in the agent's own colour, with no name tag covering what it points at. It trails light as it moves and ripples when it presses.
+- **The agent's cursor** is a small glowing dot in the agent's own colour, its name beside it and clear of what it points at. It trails light as it moves and ripples when it presses.
 - **Agents are cheaper and quicker on every message:** Opentern's tools take about a third of the space they did, the full how-to is read only when needed, and answers are compact. The agent gets only a few lines about Opentern, so a chat works like the same agent in a terminal.
 - Telegram alerts look better: a coloured dot and a bold headline that says what happened ("🟢 BTCUSDT crossed up 45,627.68"), then lined-up rows with the price now, today's change (when the symbol is in a watchlist), the exchange, interval and list, and your own message below.
 - A saved Telegram token, email password or data provider key shows as a filled box of dots, so it's clear it's there; paste over it to replace it. Saving a new Telegram token or email password says "Saved in your keychain."

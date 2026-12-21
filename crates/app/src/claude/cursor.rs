@@ -521,6 +521,8 @@ pub struct Cursor {
     shown: f64,
     idle: Option<f64>,
     trail: VecDeque<(f64, Pos2)>,
+    /// The place it's going to, or was at last.
+    on: Option<Spot>,
     /// When and where it last pressed.
     press: Option<(f64, Pos2)>,
     /// Played this much faster (many steps queued).
@@ -792,7 +794,17 @@ impl Cursor {
                 egui::StrokeKind::Outside,
             );
         }
-        self.paint(&p, t, now);
+        // Where it's headed or rests, and all that's written there.
+        let place = self.on.and_then(|s| {
+            let r = *marks.get(&s)?;
+            // The countdown is under the price.
+            let all = match s {
+                Spot::Setting(_, Place::Price) => r.with_max_y(r.bottom() + 16.0),
+                _ => r,
+            };
+            (r.height() >= 14.0).then_some((all, tip(s, r)))
+        });
+        self.paint(&p, t, now, place);
         ctx.request_repaint();
     }
 
@@ -800,11 +812,15 @@ impl Cursor {
         let pace = self.pace.max(1.0);
         let (mut then, mut done) = (None, false);
         if let Some(c) = &mut self.cur {
-            let find = |s: Spot| marks.get(&s).map(|r| tip(s, *r));
+            let find = |s: Spot| marks.get(&s).map(|r| (s, tip(s, *r)));
             let mut target = find(c.step.spot);
             if target.is_none() && (c.go.is_some() || now - c.since > 0.03) {
                 target = c.step.or.and_then(find);
             }
+            if let Some((s, _)) = target {
+                self.on = Some(s);
+            }
+            let target = target.map(|(_, at)| at);
             match (c.go, target) {
                 (None, Some(to)) => {
                     let start = self.at.or(from).unwrap_or(to + vec2(-90.0, 60.0));
@@ -883,7 +899,7 @@ impl Cursor {
         }
     }
 
-    fn paint(&mut self, p: &egui::Painter, t: &Theme, now: f64) {
+    fn paint(&mut self, p: &egui::Painter, t: &Theme, now: f64, place: Option<(Rect, Pos2)>) {
         let Some(at) = self.at else {
             self.trail.clear();
             return;
@@ -906,6 +922,9 @@ impl Cursor {
             alpha,
             pressed: self.press,
             now,
+            rest: place.map_or(at, |(_, rest)| rest),
+            place: place.map(|(r, _)| r),
+            bounds: p.ctx().content_rect(),
         };
         super::dot::paint(p, t, dot);
     }
@@ -1692,7 +1711,7 @@ mod drive_tests {
         assert!(!seen(&d, 0) && !seen(&d, 1), "added as the cursor gets there");
         frames(&mut d, 0.2);
         assert!(d.app.cursor.at.is_some(), "on its way");
-        assert!(d.text_rect("Claude").is_none(), "no name over what it points at");
+        assert!(d.text_rect("Claude").is_some(), "its name beside it");
         frames(&mut d, 0.45);
         assert!(seen(&d, 0) && !seen(&d, 1), "one after the other");
         frames(&mut d, 4.0);

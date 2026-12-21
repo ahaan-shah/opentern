@@ -2733,7 +2733,7 @@ impl App {
                         r.right()
                     };
                     let at = pos2(x + 14.0, r.center().y - 10.0);
-                    crate::chart::agent::pill_at(&p, t, at, v.agent, 1.0, true);
+                    crate::chart::agent::pill_at(&p, t, at, v.agent, 1.0);
                     ui.scroll_to_rect(r.expand2(vec2(0.0, LINE * 3.0)), None);
                 }
 

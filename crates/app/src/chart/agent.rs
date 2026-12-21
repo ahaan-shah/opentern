@@ -40,7 +40,7 @@ const SWEEP: f64 = 0.9;
 /// One chart's agent cursor and the drawings it has yet to draw.
 #[derive(Default)]
 pub struct Show {
-    /// The agent's name (the dot's colour goes by it).
+    /// The agent's name, beside its dot.
     pub name: String,
     /// Drawings waiting their turn (ids).
     queue: VecDeque<u64>,
@@ -432,6 +432,9 @@ impl Show {
                 Some((*when, g.pos(*d.pts.last()?)))
             }),
             now,
+            rest: at,
+            place: None,
+            bounds: g.rect,
         };
         crate::claude::dot::paint(&p, t, dot);
     }
@@ -465,26 +468,30 @@ fn pan_for(chart: &Chart, pts: &[Anchor], plot_w: f32) -> Option<(f64, f64)> {
     Some((right, to))
 }
 
-/// A pill with the agent's name, its top left at `at` (the Editor's caret
-/// has it), in the accent with a soft glow.
-pub(crate) fn pill_at(p: &Painter, t: &Theme, at: Pos2, name: &str, alpha: f32, glow: bool) {
-    let font = theme::medium(11.5);
+/// Around the name in its pill.
+const PILL_ROOM: egui::Vec2 = vec2(16.0, 6.0);
+
+/// How big the pill with `name` is.
+pub(crate) fn pill_size(p: &Painter, name: &str) -> egui::Vec2 {
+    let text = p.layout_no_wrap(name.to_string(), theme::medium(11.5), Color32::WHITE);
+    text.size() + PILL_ROOM
+}
+
+/// A pill with the agent's name, its top left at `at` (its dot and the
+/// Editor's caret have it), in the accent with a soft glow.
+pub(crate) fn pill_at(p: &Painter, t: &Theme, at: Pos2, name: &str, alpha: f32) {
     let ink = crate::widgets::ink_on(t.accent);
-    let gal = p.layout_no_wrap(name.to_string(), font, ink);
-    let size = gal.size() + vec2(16.0, 6.0);
+    let gal = p.layout_no_wrap(name.to_string(), theme::medium(11.5), ink);
+    let size = gal.size() + PILL_ROOM;
     let r = Rect::from_min_size(at, size);
     let round = CornerRadius::same((size.y / 2.0) as u8);
-    if glow {
-        p.add(
-            egui::Shadow {
-                offset: [0, 0],
-                blur: 18,
-                spread: 1,
-                color: motion::with_alpha(t.accent, 0.55 * alpha),
-            }
-            .as_shape(r, round),
-        );
-    }
+    let glow = egui::Shadow {
+        offset: [0, 0],
+        blur: 18,
+        spread: 1,
+        color: motion::with_alpha(t.accent, 0.55 * alpha),
+    };
+    p.add(glow.as_shape(r, round));
     p.rect_filled(r, round, motion::with_alpha(t.accent, alpha));
     p.rect_stroke(
         r,
@@ -492,7 +499,6 @@ pub(crate) fn pill_at(p: &Painter, t: &Theme, at: Pos2, name: &str, alpha: f32, 
         Stroke::new(1.0, motion::with_alpha(Color32::WHITE, 0.35 * alpha)),
         egui::StrokeKind::Inside,
     );
-    if glow {
-        p.galley(r.center() - gal.size() / 2.0, gal, motion::with_alpha(ink, alpha));
-    }
+    let at = r.center() - gal.size() / 2.0;
+    p.galley_with_override_text_color(at, gal, motion::with_alpha(ink, alpha));
 }

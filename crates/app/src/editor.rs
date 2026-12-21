@@ -3380,7 +3380,7 @@ impl App {
                 ui.painter().add(egui::Shape::Vec(over));
                 if let (Some((r, eol)), Some(v)) = (agent_caret, &typing) {
                     let p = ui.painter().with_clip_rect(view);
-                    crate::chart::agent::pill_at(&p, t, pos2(eol + 14.0, r.center().y - 10.0), v.agent, 1.0, true);
+                    crate::chart::agent::pill_at(&p, t, pos2(eol + 14.0, r.center().y - 10.0), v.agent, 1.0);
                     // Keep it in sight, clear of the gutter.
                     let near = Rect::from_min_max(
                         pos2(r.left() - gutter_w - 24.0, r.top() - row_h * 3.0),

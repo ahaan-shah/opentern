@@ -711,9 +711,13 @@ General → "Agent animations" (`App::agent_anim`, store key
     it odd).
   - **The cursor is a dot** (`claude/dot.rs`; the maintainer, 22 Dec 2026: the
     arrow sat under its own name tag, and it doesn't have to be a cursor): a
-    bead of light in the agent's own colour, nothing written beside it, a wisp
-    of light behind it as it moves, a dip and one ripple on a press. It
-    rests beside text or on a button's lower edge, never on it (`cursor::tip`). The
+    point of light in the agent's own colour with its name beside it in the
+    accent's glowing pill (without a name it was hard to follow, and as plain
+    text it looked like nothing), a wisp of light behind it as it
+    moves, a dip and one ripple on a press. No outline or shine, which looked
+    artificial: only its glow. It rests beside text or on a button's lower
+    edge, never on it (`cursor::tip`), and the name takes the first side
+    that's clear of the place (`dot::beside`). The
     Editor's caret keeps its name tag, at the end of the line.
   - **Motion has to mean something** (the maintainer, 22 Dec 2026: not "just
     doing some motion randomly"). The cursor goes only to what changes, or to
