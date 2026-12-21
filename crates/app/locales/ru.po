@@ -1306,6 +1306,9 @@ msgstr "Изменение за последние три месяца"
 msgid "Change over the last year"
 msgstr "Изменение за последний год"
 
+msgid "Change settings"
+msgstr "Изменить настройки"
+
 msgid "Change since the last close"
 msgstr "Изменение с последнего закрытия"
 
@@ -1334,6 +1337,9 @@ msgstr "Изменить {0}"
 #, message
 msgid "Change {0}'s inputs"
 msgstr "Изменить параметры {0}"
+
+msgid "Changed settings"
+msgstr "Настройки изменены"
 
 msgid "Changed the layout"
 msgstr "Макет изменён"
@@ -3917,6 +3923,9 @@ msgstr "Посмотреть рисунки"
 msgid "Look at the paper account"
 msgstr "Посмотреть демосчёт"
 
+msgid "Look at the settings"
+msgstr "Посмотреть настройки"
+
 msgid "Look at your layouts"
 msgstr "Посмотреть ваши макеты"
 
@@ -3947,6 +3956,9 @@ msgstr "Просмотрены рисунки"
 
 msgid "Looked at the paper account"
 msgstr "Просмотрен демосчёт"
+
+msgid "Looked at the settings"
+msgstr "Просмотрены настройки"
 
 msgid "Looked at your layouts"
 msgstr "Просмотрены ваши макеты"
@@ -5876,6 +5888,10 @@ msgstr "Луч"
 msgid "Read from cache"
 msgstr "Прочитано из кэша"
 
+#, message
+msgid "Read how to use {0}"
+msgstr "Прочитано, как использовать {0}"
+
 msgid "Read the Strategy Report"
 msgstr "Прочитать отчёт о стратегии"
 
@@ -5906,6 +5922,9 @@ msgstr "Прочитать руководство по скриптам"
 
 msgid "Read the seasonality"
 msgstr "Прочитать сезонность"
+
+msgid "Read the tools' list"
+msgstr "Прочитан список инструментов"
 
 msgid "Read the trades"
 msgstr "Прочитать сделки"

@@ -33,7 +33,7 @@ impl Scope {
         })
     }
 
-    fn on(self) -> &'static str {
+    pub(super) fn on(self) -> &'static str {
         match self {
             Scope::Chart => "the active chart",
             Scope::Workspace => "every chart in this workspace",
@@ -265,7 +265,7 @@ impl App {
 
     /// Changes the looks in `scope`, each its own (what `f` leaves alone
     /// stays as that chart has it).
-    fn restyle(&mut self, scope: Scope, f: &dyn Fn(&mut ChartStyle)) {
+    pub(super) fn restyle(&mut self, scope: Scope, f: &dyn Fn(&mut ChartStyle)) {
         let t = self.theme_now();
         let one = |s: &mut ChartStyle| {
             s.follow_theme(&t);
@@ -400,6 +400,22 @@ impl App {
                     if t.red_up { ", red up and green down" } else { "" }
                 ))
             }
+            "font" => {
+                let want = norm(st(a, "name"));
+                let Some(f) = crate::theme::FONTS.iter().find(|f| norm(f.name) == want) else {
+                    let all: Vec<&str> = crate::theme::FONTS.iter().map(|f| f.name).collect();
+                    return error(format!("No font \"{}\". Fonts: {}.", st(a, "name"), all.join(", ")));
+                };
+                crate::theme::install_fonts(&self.egui_ctx, f.name);
+                let s = opentern_core::Settings {
+                    font: f.name.into(),
+                    ..self.store.settings().clone()
+                };
+                if let Err(e) = self.store.set_settings(s) {
+                    return error(format!("Couldn't save the font: {e}"));
+                }
+                text(format!("The app's font is {}.", f.name))
+            }
             "get" | "" => {
                 let t = self.theme_now();
                 let of = |dark: bool| {
@@ -414,11 +430,13 @@ impl App {
                     "up_colour": if t.red_up { "red" } else { "green" },
                     "dark_themes": of(true),
                     "light_themes": of(false),
+                    "font": crate::theme::font_by_name(&self.store.settings().font).name,
+                    "fonts": crate::theme::FONTS.iter().map(|f| f.name).collect::<Vec<_>>(),
                     "chart_look": look_json(&self.look_with(|_| {})),
                 }))
             }
             o => error(format!(
-                "appearance has no action \"{o}\". Use get, set, reset or theme."
+                "appearance has no action \"{o}\". Use get, set, reset, theme or font."
             )),
         }
     }

@@ -620,7 +620,7 @@ fn wrapped(call: &Value) -> Option<&str> {
         return None;
     }
     let name = raw["ToolName"].as_str()?;
-    super::tools::specs()
+    super::surface::surface()
         .as_array()
         .into_iter()
         .flatten()
@@ -631,7 +631,7 @@ fn wrapped(call: &Value) -> Option<&str> {
 /// One of the app's tools, however agy names the call ("get_chart",
 /// "opentern/get_chart", "mcp_opentern_get_chart", …).
 fn own_tool(title: &str, call: &Value) -> Option<String> {
-    let names = super::tools::specs();
+    let names = super::surface::surface();
     let known = |n: &str| {
         names
             .as_array()
@@ -705,7 +705,7 @@ fn surely_ours(call: &Value) -> bool {
             .iter()
             .filter_map(|p| w.strip_prefix(p.as_str()))
             .any(|name| {
-                super::tools::specs()
+                super::surface::surface()
                     .as_array()
                     .into_iter()
                     .flatten()
@@ -1133,7 +1133,7 @@ fn code_of(u: &Value) -> Option<&str> {
 /// app's tools it calls (`tools.opentern.get_chart({...})`, its input when
 /// that is plain JSON), or a tool lookup (`tools.search`, not shown).
 fn code_step(code: &str) -> Option<(String, Value)> {
-    let names = super::tools::specs();
+    let names = super::surface::surface();
     let known = |n: &str| {
         names
             .as_array()
@@ -1420,8 +1420,8 @@ mod tests {
         assert_eq!(n, "Write");
         let (n, i) = step(&json!({"kind": "other", "title": "opentern/get_bars", "rawInput": {"count": 5}}));
         assert_eq!((n.as_str(), i["count"].as_u64()), ("mcp__opentern__get_bars", Some(5)));
-        let (n, _) = step(&json!({"kind": "other", "title": "Run mcp_opentern_strategy_report"}));
-        assert_eq!(n, "mcp__opentern__strategy_report");
+        let (n, _) = step(&json!({"kind": "other", "title": "Run mcp_opentern_strategy"}));
+        assert_eq!(n, "mcp__opentern__strategy");
         let (n, _) = step(&json!({"kind": "other", "title": "mcp_opentern_snapshot"}));
         assert_eq!(n, "mcp__opentern__snapshot");
         // A shell call named like a tool is still a shell call.

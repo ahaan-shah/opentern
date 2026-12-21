@@ -108,7 +108,7 @@ impl Codex {
         ));
         let stdout = child.stdout.take().ok_or_else(|| std::io::Error::other("no stdout"))?;
         let mut stderr = child.stderr.take().ok_or_else(|| std::io::Error::other("no stderr"))?;
-        let tools: Vec<Value> = super::tools::specs()
+        let tools: Vec<Value> = super::surface::surface()
             .as_array()
             .into_iter()
             .flatten()

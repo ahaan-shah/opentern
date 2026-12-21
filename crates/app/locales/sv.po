@@ -1306,6 +1306,9 @@ msgstr "Förändring senaste tre månaderna"
 msgid "Change over the last year"
 msgstr "Förändring senaste året"
 
+msgid "Change settings"
+msgstr "Ändra inställningarna"
+
 msgid "Change since the last close"
 msgstr "Förändring sedan senaste stängning"
 
@@ -1334,6 +1337,9 @@ msgstr "Ändra {0}"
 #, message
 msgid "Change {0}'s inputs"
 msgstr "Ändra indata för {0}"
+
+msgid "Changed settings"
+msgstr "Ändrade inställningarna"
 
 msgid "Changed the layout"
 msgstr "Ändrade layouten"
@@ -3917,6 +3923,9 @@ msgstr "Titta på ritningarna"
 msgid "Look at the paper account"
 msgstr "Titta på övningskontot"
 
+msgid "Look at the settings"
+msgstr "Titta på inställningarna"
+
 msgid "Look at your layouts"
 msgstr "Titta på dina layouter"
 
@@ -3947,6 +3956,9 @@ msgstr "Tittade på ritningarna"
 
 msgid "Looked at the paper account"
 msgstr "Tittade på övningskontot"
+
+msgid "Looked at the settings"
+msgstr "Tittade på inställningarna"
 
 msgid "Looked at your layouts"
 msgstr "Tittade på dina layouter"
@@ -5876,6 +5888,10 @@ msgstr "Stråle"
 msgid "Read from cache"
 msgstr "Läst från cache"
 
+#, message
+msgid "Read how to use {0}"
+msgstr "Läste hur {0} används"
+
 msgid "Read the Strategy Report"
 msgstr "Läs strategirapporten"
 
@@ -5906,6 +5922,9 @@ msgstr "Läs skriptguiden"
 
 msgid "Read the seasonality"
 msgstr "Läs säsongsmönstret"
+
+msgid "Read the tools' list"
+msgstr "Läste listan över verktyg"
 
 msgid "Read the trades"
 msgstr "Läs affärerna"

@@ -739,6 +739,27 @@ impl App {
     /// "New charts"): the active one whole, or its symbol and interval with
     /// nothing on it, in the workspace's look (the active chart's: a
     /// chart's Settings changes its whole workspace).
+    /// What's kept in step between the charts (the layout menu's "Keep
+    /// in sync"). Turning symbol or interval sync on brings the others in
+    /// line.
+    pub(crate) fn set_sync(&mut self, s: Sync) {
+        if s == self.multi.sync {
+            return;
+        }
+        let was = self.multi.sync;
+        self.multi.sync = s;
+        self.multi.changed += 1;
+        self.multi.last_view = None;
+        if s.symbol && !was.symbol {
+            let sym = self.chart.symbol.clone();
+            self.open_symbol_synced(sym);
+        }
+        if s.interval && !was.interval {
+            let tf = self.chart.tf;
+            self.set_interval_synced(tf);
+        }
+    }
+
     pub(crate) fn new_chart(&mut self) -> Chart {
         if self.layout.new_chart == NewChart::CopyActive {
             return Chart::from_state(0, self.chart.state());
@@ -1343,21 +1364,7 @@ impl App {
         crate::widgets::checkbox(ui, &mut s.crosshair, tr("Crosshair"));
         crate::widgets::checkbox(ui, &mut s.time, tr("Time"));
         crate::widgets::checkbox(ui, &mut s.date_range, tr("Date range"));
-        if s != self.multi.sync {
-            // Turning symbol or interval sync on brings the others in line.
-            let was = self.multi.sync;
-            self.multi.sync = s;
-            self.multi.changed += 1;
-            self.multi.last_view = None;
-            if s.symbol && !was.symbol {
-                let sym = self.chart.symbol.clone();
-                self.open_symbol_synced(sym);
-            }
-            if s.interval && !was.interval {
-                let tf = self.chart.tf;
-                self.set_interval_synced(tf);
-            }
-        }
+        self.set_sync(s);
         crate::widgets::menu_rule(ui, t);
         crate::widgets::menu_heading(ui, t, tr("NEW CHARTS"));
         let mut choice = self.layout.new_chart;

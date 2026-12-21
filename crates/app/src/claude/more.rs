@@ -5,7 +5,7 @@
 //! alerts.
 
 use super::control::{flag, norm, num, snake, st};
-use super::tools::{error, pretty, text};
+use super::tools::{error, json_text, pretty, text};
 use crate::app::App;
 use crate::chart::draw::{Along, DrawStyle, Drawing, FibLevel, Fork, Side, Sizing, TextAt, Tool};
 use crate::dialogs::TemplateKind;
@@ -480,6 +480,68 @@ impl App {
                     "The active chart fills the chart area (the others are kept)."
                 } else {
                     "All charts are shown."
+                })
+            }
+            "sync" => {
+                let mut s = self.multi.sync;
+                for (k, to) in [
+                    ("symbol", &mut s.symbol),
+                    ("interval", &mut s.interval),
+                    ("crosshair", &mut s.crosshair),
+                    ("time", &mut s.time),
+                    ("date_range", &mut s.date_range),
+                ] {
+                    if let Some(v) = flag(a, k) {
+                        *to = v;
+                    }
+                }
+                self.set_sync(s);
+                json_text(&json!({
+                    "symbol": s.symbol, "interval": s.interval, "crosshair": s.crosshair,
+                    "time": s.time, "date_range": s.date_range,
+                }))
+            }
+            "new_charts" => {
+                use crate::multi::NewChart;
+                let to = match norm(st(a, "mode")).as_str() {
+                    "copy" | "copyactive" | "copythischart" => NewChart::CopyActive,
+                    "blank" | "blankchart" => NewChart::Blank,
+                    _ => return Some(error("new_charts takes mode: copy (the active chart whole) or blank.")),
+                };
+                if to != self.layout.new_chart {
+                    self.layout.new_chart = to;
+                    self.multi.changed += 1;
+                }
+                text(match to {
+                    NewChart::CopyActive => "New charts in the grid copy the active chart.",
+                    NewChart::Blank => "New charts in the grid start blank, on the active chart's symbol and interval.",
+                })
+            }
+            "drawings_visible" => {
+                let on = flag(a, "on").unwrap_or(self.layout.hide_drawings);
+                self.layout.hide_drawings = !on;
+                text(if on {
+                    "Drawings are shown."
+                } else {
+                    "Drawings are hidden (not deleted)."
+                })
+            }
+            "lock_drawings" => {
+                let on = flag(a, "on").unwrap_or(!self.layout.lock_drawings);
+                self.layout.lock_drawings = on;
+                text(if on {
+                    "Every drawing is locked: the user can't move them by accident."
+                } else {
+                    "Drawings are unlocked."
+                })
+            }
+            "magnet" => {
+                let on = flag(a, "on").unwrap_or(!self.layout.magnet);
+                self.layout.magnet = on;
+                text(if on {
+                    "The magnet is on: the user's drawing points snap to the bars' prices."
+                } else {
+                    "The magnet is off."
                 })
             }
             "reset_sizes" => {

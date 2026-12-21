@@ -1306,6 +1306,9 @@ msgstr "过去三个月涨跌"
 msgid "Change over the last year"
 msgstr "过去一年涨跌"
 
+msgid "Change settings"
+msgstr "更改设置"
+
 msgid "Change since the last close"
 msgstr "较上一收盘涨跌"
 
@@ -1334,6 +1337,9 @@ msgstr "更改 {0}"
 #, message
 msgid "Change {0}'s inputs"
 msgstr "更改 {0} 的参数"
+
+msgid "Changed settings"
+msgstr "已更改设置"
 
 msgid "Changed the layout"
 msgstr "已更改布局"
@@ -3917,6 +3923,9 @@ msgstr "查看绘图"
 msgid "Look at the paper account"
 msgstr "查看模拟账户"
 
+msgid "Look at the settings"
+msgstr "查看设置"
+
 msgid "Look at your layouts"
 msgstr "查看你的布局"
 
@@ -3947,6 +3956,9 @@ msgstr "已查看绘图"
 
 msgid "Looked at the paper account"
 msgstr "已查看模拟账户"
+
+msgid "Looked at the settings"
+msgstr "已查看设置"
 
 msgid "Looked at your layouts"
 msgstr "已查看你的布局"
@@ -5876,6 +5888,10 @@ msgstr "射线"
 msgid "Read from cache"
 msgstr "从缓存读取"
 
+#, message
+msgid "Read how to use {0}"
+msgstr "已阅读 {0} 的用法"
+
 msgid "Read the Strategy Report"
 msgstr "读取策略报告"
 
@@ -5906,6 +5922,9 @@ msgstr "读取脚本指南"
 
 msgid "Read the seasonality"
 msgstr "读取季节性"
+
+msgid "Read the tools' list"
+msgstr "已阅读工具列表"
 
 msgid "Read the trades"
 msgstr "读取成交"

@@ -130,6 +130,8 @@ pub enum Spot {
     AlertTo,
     /// The bar a replay starts from.
     ReplayCut,
+    /// A workspace's pill (0-based).
+    Workspace(usize),
 }
 
 impl Spot {
@@ -920,7 +922,7 @@ impl App {
         let (tool, _) = alias(tool, a);
         match tool {
             _ if !self.agent_anim => {}
-            "appearance" | "templates" | "undo" => b.look = Some(self.looks_now()),
+            "appearance" | "templates" | "undo" | "settings" | "chart_view" => b.look = Some(self.looks_now()),
             "screener" => b.screen = Some((self.screener.setup.clone(), self.universe_label())),
             "strategy_lab" => b.lab = Some((self.lab_mode(), self.lab_rows())),
             "market_overview" => b.overview = self.overview_open(),
@@ -940,7 +942,7 @@ impl App {
     /// Where the cursor goes before a tool call runs: what the user would
     /// press for it. Nothing when it changes nothing they'd see change, or
     /// is wrong.
-    fn agent_leads(&mut self, tool: &str, a: &Value) -> Vec<Step> {
+    pub(super) fn agent_leads(&mut self, tool: &str, a: &Value) -> Vec<Step> {
         let (tool, action) = alias(tool, a);
         let has = |k: &str| a.get(k).is_some_and(|v| !v.is_null());
         let on = self.layout.tab;
@@ -994,6 +996,17 @@ impl App {
                 _ => Vec::new(),
             },
             "replay" => self.agent_leads_replay(&action, a),
+            // App settings and the font: the gear (the page doesn't open:
+            // the change shows where it applies).
+            "settings" if action == "set" && has("app") => one(Spot::Bar("settings")),
+            "appearance" if action == "font" => one(Spot::Bar("settings")),
+            "workspaces" => self.agent_leads_workspaces(&action, a),
+            "layouts" if !matches!(action.as_str(), "" | "list") => one(Spot::Bar("layout")),
+            "chart_view" => self.agent_leads_view(&action, a),
+            "snapshot" if !matches!(norm(st(a, "to")).as_str(), "" | "agent" | "me") => one(Spot::Bar("snapshot")),
+            "templates" if action == "apply" && norm(st(a, "kind")).starts_with("indicator") => {
+                one(Spot::Bar("templates"))
+            }
             "alerts" if action == "create" => {
                 let Ok(alert) = self.alert_from(a) else {
                     return Vec::new();
@@ -1044,6 +1057,59 @@ impl App {
                 let gone = self.watch_matches(k, a).into_iter().take(ERASES);
                 gone.map(|id| Step::erase(Spot::watch(&id))).collect()
             }
+            _ => Vec::new(),
+        }
+    }
+
+    /// A workspace's pill, or "+" for a new one; only when it changes
+    /// something.
+    fn agent_leads_workspaces(&self, action: &str, a: &Value) -> Vec<Step> {
+        let n = self.ws.list.len();
+        let pick = num(a, "number")
+            .map(|v| v.round() as usize)
+            .filter(|v| (1..=n).contains(v))
+            .map(|v| v - 1);
+        let here = self.ws.current;
+        let pill = |i: usize| vec![Step::press(Spot::Workspace(i))];
+        match action {
+            "switch" => pick.filter(|i| *i != here).map(pill).unwrap_or_default(),
+            "new" | "reopen" => vec![Step::press(Spot::Bar("new_workspace"))],
+            "close" if n > 1 => pill(pick.unwrap_or(here)),
+            "rename" | "duplicate" => pill(pick.unwrap_or(here)),
+            "move" => pick.map(pill).unwrap_or_default(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// The top bar's or the drawing toolbar's button for a chart_view
+    /// call; only when it changes something. `action` is `norm`ed.
+    fn agent_leads_view(&self, action: &str, a: &Value) -> Vec<Step> {
+        let flag = |k: &str| a.get(k).and_then(Value::as_bool);
+        let one = |b: &'static str| vec![Step::press(Spot::Bar(b))];
+        let l = &self.layout;
+        match action {
+            "charttype" => {
+                let want = norm(st(a, "type"));
+                let k = crate::chart::style::SeriesKind::ALL
+                    .into_iter()
+                    .find(|k| norm(k.name()) == want || norm(&format!("{k:?}")) == want);
+                match k {
+                    Some(k) if k != self.chart.style.kind => one("bars"),
+                    _ => Vec::new(),
+                }
+            }
+            "layout" => match num(a, "charts") {
+                Some(c) if c.round() as usize != self.chart_count() => one("grid"),
+                _ => Vec::new(),
+            },
+            "maximize" | "resetsizes" | "sync" | "newcharts" if self.chart_count() > 1 || action != "maximize" => {
+                one("grid")
+            }
+            "compare" | "removecompare" => one("compare"),
+            "indicatortemplate" => one("templates"),
+            "magnet" if flag("on") != Some(l.magnet) => one("magnet"),
+            "drawingsvisible" if flag("on").is_some_and(|on| on == l.hide_drawings) => one("hide_drawings"),
+            "lockdrawings" if flag("on").unwrap_or(!l.lock_drawings) != l.lock_drawings => one("lock_drawings"),
             _ => Vec::new(),
         }
     }
@@ -1282,7 +1348,7 @@ impl App {
                     steps.push(Step::press(Spot::LabRun));
                 }
             }
-            "appearance" | "templates" | "undo" => {
+            "appearance" | "templates" | "undo" | "settings" | "chart_view" if before.look.is_some() => {
                 let (theme, mut was) = before.look.unwrap_or_default();
                 let (now, looks) = self.looks_now();
                 // A new theme fades in over the whole window instead.
@@ -1664,7 +1730,7 @@ mod drive_tests {
             .map(Value::to_string)
             .collect::<String>();
         assert!(all.contains("The chart is on 1D now"), "{all}");
-        assert!(all.contains("\\\"timeframe\\\": \\\"1D\\\""), "{all}");
+        assert!(all.contains("\\\"timeframe\\\":\\\"1D\\\""), "{all}");
         // Already on it: nothing to press.
         assert!(
             d.app
@@ -1834,7 +1900,7 @@ mod drive_tests {
             d.app.claude.answers[asked]["content"][0]["text"]
                 .as_str()
                 .unwrap()
-                .contains("\"stepped\": 10")
+                .contains("\"stepped\":10")
         );
         call(&mut d, "replay", json!({"action": "play", "speed": "10s"}));
         assert!(d.app.chart.replay.as_ref().unwrap().playing);

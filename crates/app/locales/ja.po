@@ -1306,6 +1306,9 @@ msgstr "過去3か月の変化"
 msgid "Change over the last year"
 msgstr "過去1年の変化"
 
+msgid "Change settings"
+msgstr "設定を変更"
+
 msgid "Change since the last close"
 msgstr "直近終値からの変化"
 
@@ -1334,6 +1337,9 @@ msgstr "{0}を変更"
 #, message
 msgid "Change {0}'s inputs"
 msgstr "{0}の入力を変更"
+
+msgid "Changed settings"
+msgstr "設定を変更しました"
 
 msgid "Changed the layout"
 msgstr "レイアウトを変更しました"
@@ -3917,6 +3923,9 @@ msgstr "描画を見る"
 msgid "Look at the paper account"
 msgstr "デモ口座を見る"
 
+msgid "Look at the settings"
+msgstr "設定を見る"
+
 msgid "Look at your layouts"
 msgstr "レイアウトを見る"
 
@@ -3947,6 +3956,9 @@ msgstr "描画を見ました"
 
 msgid "Looked at the paper account"
 msgstr "デモ口座を見ました"
+
+msgid "Looked at the settings"
+msgstr "設定を見ました"
 
 msgid "Looked at your layouts"
 msgstr "レイアウトを見ました"
@@ -5876,6 +5888,10 @@ msgstr "レイ"
 msgid "Read from cache"
 msgstr "キャッシュから読み込み"
 
+#, message
+msgid "Read how to use {0}"
+msgstr "{0} の使い方を読みました"
+
 msgid "Read the Strategy Report"
 msgstr "ストラテジーレポートを読む"
 
@@ -5906,6 +5922,9 @@ msgstr "スクリプトガイドを読む"
 
 msgid "Read the seasonality"
 msgstr "季節性を読む"
+
+msgid "Read the tools' list"
+msgstr "ツールの一覧を読みました"
 
 msgid "Read the trades"
 msgstr "約定を読む"

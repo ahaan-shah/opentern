@@ -67,6 +67,11 @@ pub struct Show {
     held: bool,
     /// The view's right edge scrolling there: from, to, since when.
     slide: Option<(f64, f64, Option<f64>)>,
+    /// Its bars' width going from one to the other along with it (the
+    /// agent zoomed).
+    zoom: Option<(f32, f32)>,
+    /// Where a glide cut short ends: the view goes straight there.
+    land: Option<(f64, Option<f32>)>,
 }
 
 struct Cur {
@@ -163,6 +168,13 @@ impl Show {
         self.slide = Some((from, to, None));
     }
 
+    /// The view moves from one place and zoom to another (the agent went
+    /// to a date, panned or zoomed): (right edge, bar width).
+    pub fn glide(&mut self, from: (f64, f32), to: (f64, f32)) {
+        self.slide = Some((from.0, to.0, None));
+        self.zoom = (from.1 != to.1).then_some((from.1, to.1));
+    }
+
     /// The chart is scrolling there.
     pub fn sliding(&self) -> bool {
         self.slide.is_some()
@@ -186,7 +198,9 @@ impl Show {
     /// Plays everything at once (the user started drawing, or the
     /// animations were turned off).
     pub fn finish(&mut self) {
+        let land = self.slide.map(|(_, to, _)| (to, self.zoom.map(|z| z.1)));
         *self = Show::default();
+        self.land = land;
     }
 
     pub fn stage(&self, d: &Drawing, now: f64) -> Stage {
@@ -302,14 +316,26 @@ impl Show {
             .agent
             .sweeps
             .retain(|(uid, start, _)| studies.iter().any(|s| s.uid == *uid) && start.is_none_or(|t| now - t < SWEEP));
+        if let Some((right, w)) = chart.agent.land.take() {
+            chart.view.right = right;
+            if let Some(w) = w {
+                chart.view.bar_w = w;
+            }
+        }
         if !chart.agent.active() {
             return;
         }
         if let Some((from, to, since)) = &mut chart.agent.slide {
             let u = (now - *since.get_or_insert(now)) / PAN;
             chart.view.right = *from + (*to - *from) * ease(u);
+            // Zoom eases on a log scale, so it doesn't lurch at either end.
+            if let Some((w0, w1)) = chart.agent.zoom {
+                let k = ease(u) as f32;
+                chart.view.bar_w = (w0.ln() + (w1.ln() - w0.ln()) * k).exp();
+            }
             if u >= 1.0 {
                 chart.agent.slide = None;
+                chart.agent.zoom = None;
             }
         }
         // The current drawing done (or gone: undone, deleted)?

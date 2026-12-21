@@ -1306,6 +1306,9 @@ msgstr "Variation sur les trois derniers mois"
 msgid "Change over the last year"
 msgstr "Variation sur la dernière année"
 
+msgid "Change settings"
+msgstr "Modifier les paramètres"
+
 msgid "Change since the last close"
 msgstr "Variation depuis la dernière clôture"
 
@@ -1334,6 +1337,9 @@ msgstr "Modifier {0}"
 #, message
 msgid "Change {0}'s inputs"
 msgstr "Modifier les paramètres de {0}"
+
+msgid "Changed settings"
+msgstr "Paramètres modifiés"
 
 msgid "Changed the layout"
 msgstr "Disposition modifiée"
@@ -3917,6 +3923,9 @@ msgstr "Regarder les dessins"
 msgid "Look at the paper account"
 msgstr "Regarder le compte fictif"
 
+msgid "Look at the settings"
+msgstr "Regarder les paramètres"
+
 msgid "Look at your layouts"
 msgstr "Regarder vos dispositions"
 
@@ -3947,6 +3956,9 @@ msgstr "A regardé les dessins"
 
 msgid "Looked at the paper account"
 msgstr "A regardé le compte fictif"
+
+msgid "Looked at the settings"
+msgstr "A regardé les paramètres"
 
 msgid "Looked at your layouts"
 msgstr "A regardé vos dispositions"
@@ -5876,6 +5888,10 @@ msgstr "Rayon"
 msgid "Read from cache"
 msgstr "Lu depuis le cache"
 
+#, message
+msgid "Read how to use {0}"
+msgstr "A lu comment utiliser {0}"
+
 msgid "Read the Strategy Report"
 msgstr "Lire le Rapport de stratégie"
 
@@ -5906,6 +5922,9 @@ msgstr "Lire le guide des scripts"
 
 msgid "Read the seasonality"
 msgstr "Lire la saisonnalité"
+
+msgid "Read the tools' list"
+msgstr "A lu la liste des outils"
 
 msgid "Read the trades"
 msgstr "Lire les transactions"

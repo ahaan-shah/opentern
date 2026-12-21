@@ -406,7 +406,9 @@ impl App {
         // right rail, the window buttons above all three (`titlebar.rs`).
         ui.spacing_mut().item_spacing.x = w::SQUARE_GAP;
         let open = self.settings.is_some();
-        if w::bar_square(ui, t, ph::GEAR_SIX, "", open).clicked() {
+        let gear = w::bar_square(ui, t, ph::GEAR_SIX, "", open);
+        cursor::mark(ui, Spot::Bar("settings"), gear.rect);
+        if gear.clicked() {
             if open {
                 self.settings = None;
             } else {
@@ -414,6 +416,7 @@ impl App {
             }
         }
         let snap = w::bar_square(ui, t, ph::CAMERA, tr("Take a snapshot (Alt+S)"), false);
+        cursor::mark(ui, Spot::Bar("snapshot"), snap.rect);
         egui::Popup::menu(&snap).show(|ui| {
             ui.set_width(220.0);
             ui.spacing_mut().item_spacing.y = 1.0;
@@ -453,6 +456,7 @@ impl App {
                 false,
             )
         };
+        cursor::mark(ui, Spot::Bar("layout"), resp.rect);
         self.still_open(ui, &resp, "layout");
         egui::Popup::menu(&resp)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
@@ -465,6 +469,7 @@ impl App {
             tr("Multi-chart view"),
             self.chart_count() > 1,
         );
+        cursor::mark(ui, Spot::Bar("grid"), resp.rect);
         egui::Popup::menu(&resp)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| self.grid_menu(ui, t));
@@ -601,6 +606,9 @@ impl App {
                             "ticker" => Some("ticker"),
                             // An interval without a button of its own.
                             "iv-menu" => Some("interval"),
+                            "bars" => Some("bars"),
+                            "compare" => Some("compare"),
+                            "templates" => Some("templates"),
                             _ => None,
                         }
                         .map(Spot::Bar);
@@ -1103,8 +1111,10 @@ impl App {
             // Lit as it works now: flipped while its key is held.
             let held = self.keys.held(Hold::Magnet, ui.input(|i| i.modifiers));
             let l = &mut self.layout;
-            if w::tool_button(ui, t, ph::MAGNET, &tip, l.magnet != held, 36.0).clicked() {
-                l.magnet = !l.magnet;
+            let magnet = w::tool_button(ui, t, ph::MAGNET, &tip, l.magnet != held, 36.0);
+            cursor::mark(ui, Spot::Bar("magnet"), magnet.rect);
+            if magnet.clicked() {
+                self.layout.magnet = !self.layout.magnet;
             }
             // TradingView's pencil: the same switch as Settings → Drawings →
             // After drawing (on = keep the tool).
@@ -1126,22 +1136,27 @@ impl App {
             } else {
                 ph::LOCK_SIMPLE_OPEN
             };
-            if w::tool_button(ui, t, lock, tr("Lock all drawings"), l.lock_drawings, 36.0).clicked() {
-                l.lock_drawings = !l.lock_drawings;
+            let locked = w::tool_button(ui, t, lock, tr("Lock all drawings"), l.lock_drawings, 36.0);
+            cursor::mark(ui, Spot::Bar("lock_drawings"), locked.rect);
+            if locked.clicked() {
+                self.layout.lock_drawings = !self.layout.lock_drawings;
             }
+            let l = &mut self.layout;
             let eye = if l.hide_drawings { ph::EYE_SLASH } else { ph::EYE };
-            if w::tool_button(
+            let hide = l.hide_drawings;
+            let eye = w::tool_button(
                 ui,
                 t,
                 eye,
                 &self.keys.tip(tr("Hide all drawings"), Action::HideDrawings),
-                l.hide_drawings,
+                hide,
                 36.0,
-            )
-            .clicked()
-            {
-                l.hide_drawings = !l.hide_drawings;
+            );
+            cursor::mark(ui, Spot::Bar("hide_drawings"), eye.rect);
+            if eye.clicked() {
+                self.layout.hide_drawings = !self.layout.hide_drawings;
             }
+            let l = &mut self.layout;
             let fav_tip = if l.fav_toolbar {
                 tr("Hide favorite drawings toolbar")
             } else {

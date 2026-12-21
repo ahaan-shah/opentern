@@ -765,6 +765,7 @@ impl App {
                                 let (r, resp) =
                                     ui.allocate_exact_size(vec2(text_w + 35.0, 24.0), Sense::click_and_drag());
                                 solid.push(r.intersect(ui.clip_rect()));
+                                crate::claude::cursor::mark(ui, crate::claude::cursor::Spot::Workspace(i), r);
                                 if on {
                                     cur_rect = Some(r);
                                 }
@@ -877,6 +878,11 @@ impl App {
                             }
                             let tip = self.keys.tip(tr("New workspace"), Action::NewWorkspace);
                             let plus = w::tool_button(ui, t, ph::PLUS, &tip, false, 24.0);
+                            crate::claude::cursor::mark(
+                                ui,
+                                crate::claude::cursor::Spot::Bar("new_workspace"),
+                                plus.rect,
+                            );
                             solid.push(plus.rect.intersect(ui.clip_rect()));
                             if plus.clicked() {
                                 self.new_workspace();

@@ -1306,6 +1306,9 @@ msgstr "पिछले तीन महीनों में बदलाव"
 msgid "Change over the last year"
 msgstr "पिछले वर्ष में बदलाव"
 
+msgid "Change settings"
+msgstr "सेटिंग्स बदलें"
+
 msgid "Change since the last close"
 msgstr "पिछले बंद से बदलाव"
 
@@ -1334,6 +1337,9 @@ msgstr "{0} बदलें"
 #, message
 msgid "Change {0}'s inputs"
 msgstr "{0} के इनपुट बदलें"
+
+msgid "Changed settings"
+msgstr "सेटिंग्स बदलीं"
 
 msgid "Changed the layout"
 msgstr "लेआउट बदला"
@@ -3917,6 +3923,9 @@ msgstr "ड्रॉइंग देखें"
 msgid "Look at the paper account"
 msgstr "पेपर खाता देखें"
 
+msgid "Look at the settings"
+msgstr "सेटिंग्स देखें"
+
 msgid "Look at your layouts"
 msgstr "आपके लेआउट देखें"
 
@@ -3947,6 +3956,9 @@ msgstr "ड्रॉइंग देखीं"
 
 msgid "Looked at the paper account"
 msgstr "पेपर खाता देखा"
+
+msgid "Looked at the settings"
+msgstr "सेटिंग्स देखीं"
 
 msgid "Looked at your layouts"
 msgstr "आपके लेआउट देखे"
@@ -5876,6 +5888,10 @@ msgstr "किरण"
 msgid "Read from cache"
 msgstr "कैश से पढ़ा"
 
+#, message
+msgid "Read how to use {0}"
+msgstr "{0} का उपयोग पढ़ा"
+
 msgid "Read the Strategy Report"
 msgstr "स्ट्रैटेजी रिपोर्ट पढ़ें"
 
@@ -5906,6 +5922,9 @@ msgstr "स्क्रिप्टिंग गाइड पढ़ें"
 
 msgid "Read the seasonality"
 msgstr "मौसमी रुझान पढ़ें"
+
+msgid "Read the tools' list"
+msgstr "टूल्स की सूची पढ़ी"
 
 msgid "Read the trades"
 msgstr "ट्रेड पढ़ें"

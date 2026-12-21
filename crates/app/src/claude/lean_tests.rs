@@ -1,0 +1,262 @@
+//! The agent's tools as it sees them now (Dec 2026): the short list and
+//! `help`, a wrong call's how-to, settings, the newer chart_view actions,
+//! the context sent with each message, and the cursor's presses for them.
+
+use super::cursor::{Spot, Step};
+use crate::drive::Driver;
+use serde_json::{Value, json};
+
+fn start(name: &str) -> Driver {
+    let mut d = Driver::new(name);
+    d.wait(|a| a.chart.bars.len() > 80);
+    d
+}
+
+/// A call as an agent makes it: an MCP `tools/call` to a public tool.
+#[track_caller]
+fn mcp(d: &mut Driver, chat: u64, name: &str, args: Value) -> Value {
+    let n = d.app.claude.answers.len();
+    let msg = json!({"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": name, "arguments": args}});
+    match d.app.claude_mcp(chat, "r", &msg) {
+        Some(r) => r["result"].clone(),
+        None => {
+            d.wait(|a| a.claude.answers.len() > n);
+            d.app.claude.answers[n].clone()
+        }
+    }
+}
+
+fn said(r: &Value) -> String {
+    r["content"][0]["text"].as_str().unwrap_or("").to_string()
+}
+
+fn failed(r: &Value) -> bool {
+    r["isError"].as_bool().unwrap_or(false)
+}
+
+#[test]
+fn the_agent_gets_the_short_list_and_reads_help_when_it_needs_it() {
+    let mut d = start("lean-tools");
+    let chat = d.app.new_chat();
+    let list = d
+        .app
+        .claude_mcp(chat, "r", &json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}))
+        .unwrap();
+    let names: Vec<&str> = list["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t["name"].as_str())
+        .collect();
+    for n in ["indicator", "strategy", "settings", "help", "drawings"] {
+        assert!(names.contains(&n), "{n} in {names:?}");
+    }
+    for n in ["add_indicator", "strategy_report", "scripting_guide", "list_scripts"] {
+        assert!(!names.contains(&n), "{n} is folded into another");
+    }
+    // A merged tool reaches its handler.
+    let n = d.app.chart.studies.len();
+    let r = mcp(&mut d, chat, "indicator", json!({"action": "add", "name": "rsi"}));
+    assert!(!failed(&r), "{r}");
+    assert_eq!(d.app.chart.studies.len(), n + 1);
+    let r = mcp(&mut d, chat, "indicator", json!({"action": "list", "query": "macd"}));
+    assert!(said(&r).contains("MACD"), "{r}");
+    // A wrong first try brings the how-to along, once.
+    let wrong = json!({"action": "add", "drawings": [{"tool": "squiggle", "points": [{"price": 1}]}]});
+    let r = mcp(&mut d, chat, "drawings", wrong.clone());
+    assert!(
+        failed(&r) && said(&r).contains("How to use drawings") && said(&r).contains("- points"),
+        "{r}"
+    );
+    let r = mcp(&mut d, chat, "drawings", wrong);
+    assert!(failed(&r) && !said(&r).contains("How to use"), "{r}");
+    // Read first, it isn't sent again either.
+    let r = mcp(&mut d, chat, "help", json!({"topic": "replay"}));
+    assert!(said(&r).contains("start") && said(&r).contains("- speed"), "{r}");
+    let r = mcp(&mut d, chat, "replay", json!({"action": "step"}));
+    assert!(failed(&r) && !said(&r).contains("How to use"), "{r}");
+    // Scripting is a topic; the old tool's name still answers older chats.
+    assert!(said(&mcp(&mut d, chat, "help", json!({"topic": "scripting"}))).contains("Pine"));
+    assert!(said(&mcp(&mut d, chat, "scripting_guide", json!({}))).contains("Pine"));
+    // Answers are compact JSON.
+    let r = mcp(&mut d, chat, "get_chart", json!({}));
+    assert!(said(&r).starts_with("{\"") && !said(&r).contains("\n  "), "{r}");
+}
+
+#[test]
+fn settings_change_the_chart_and_the_app() {
+    let mut d = start("lean-settings");
+    let chat = d.app.new_chat();
+    let r = mcp(&mut d, chat, "settings", json!({"action": "get"}));
+    let v: Value = serde_json::from_str(&said(&r)).unwrap();
+    assert_eq!(v["chart"]["show_volume"][0], json!(d.app.chart.style.show_volume));
+    assert!(v["app"]["alert_sound_takes"]["tone"].as_array().unwrap().len() > 3);
+
+    let r = mcp(
+        &mut d,
+        chat,
+        "settings",
+        json!({"action": "set", "scope": "chart", "chart": {"show_volume": false, "countdown": false, "timezone": "utc", "top_margin": 20}}),
+    );
+    assert!(!failed(&r), "{r}");
+    let s = &d.app.chart.style;
+    assert!(!s.show_volume && !s.countdown && s.top_margin == 20);
+    assert_eq!(s.timezone, crate::chart::style::TimeZoneChoice::Utc);
+
+    let r = mcp(
+        &mut d,
+        chat,
+        "settings",
+        json!({"action": "set", "app": {"symbol_logos": false, "alert_sound": {"tone": "harp", "repeat": 2, "volume": 40}}}),
+    );
+    assert!(!failed(&r), "{r}");
+    assert!(!d.app.logos.enabled);
+    let spec = crate::sound::defaults(&d.app.store);
+    assert_eq!(spec.tone, crate::sound::Tone::Harp);
+    assert_eq!(spec.repeat, crate::sound::Repeat::Times(2));
+    assert!((spec.volume - 0.4).abs() < 1e-6);
+
+    // Colours and the user's own settings aren't here.
+    let r = mcp(
+        &mut d,
+        chat,
+        "settings",
+        json!({"action": "set", "chart": {"up_body": "#ff0000"}}),
+    );
+    assert!(failed(&r) && said(&r).contains("appearance"), "{r}");
+    let r = mcp(
+        &mut d,
+        chat,
+        "settings",
+        json!({"action": "set", "app": {"language": "fr"}}),
+    );
+    assert!(failed(&r) && said(&r).contains("user's to change"), "{r}");
+    // Nothing changed by a refused call.
+    assert!(!d.app.chart.style.show_volume);
+}
+
+#[test]
+fn chart_view_keeps_charts_in_step_and_minds_the_drawings() {
+    let mut d = start("lean-view");
+    let chat = d.app.new_chat();
+    let ok = |d: &mut Driver, a: Value| {
+        let r = mcp(d, chat, "chart_view", a);
+        assert!(!failed(&r), "{r}");
+        said(&r)
+    };
+    ok(&mut d, json!({"action": "layout", "charts": 2}));
+    let r = ok(&mut d, json!({"action": "sync", "symbol": true, "crosshair": false}));
+    assert!(d.app.multi.sync.symbol && !d.app.multi.sync.crosshair, "{r}");
+    ok(&mut d, json!({"action": "new_charts", "mode": "blank"}));
+    assert_eq!(d.app.layout.new_chart, crate::multi::NewChart::Blank);
+    ok(&mut d, json!({"action": "drawings_visible", "on": false}));
+    assert!(d.app.layout.hide_drawings);
+    ok(&mut d, json!({"action": "lock_drawings", "on": true}));
+    assert!(d.app.layout.lock_drawings);
+    let was = d.app.layout.magnet;
+    ok(&mut d, json!({"action": "magnet"}));
+    assert_ne!(d.app.layout.magnet, was);
+
+    // Zooming glides there, and ends exactly where the call put it.
+    let r = mcp(&mut d, chat, "chart_view", json!({"action": "zoom", "bars": 30}));
+    assert!(!failed(&r), "{r}");
+    let to = (d.app.chart.view.right, d.app.chart.view.bar_w);
+    assert!(d.app.chart.agent.sliding());
+    for _ in 0..60 {
+        d.frame(vec![]);
+    }
+    assert!(!d.app.chart.agent.sliding());
+    assert_eq!((d.app.chart.view.right, d.app.chart.view.bar_w), to);
+}
+
+#[test]
+fn each_message_says_only_what_the_agent_cant_see() {
+    let mut d = start("lean-context");
+    let dir = d.app.scripts_dir();
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("AGENTS.md"), "Be brief.").unwrap();
+    let chat = d.app.new_chat();
+    d.app.claude.active = Some(chat);
+    d.app.claude.chat_mut(chat).unwrap().folder = Some(dir.clone());
+    let c = d.app.claude_context();
+    assert!(
+        c.contains("Active chart: ") && !c.contains("AGENTS") && !c.contains("folder"),
+        "{c}"
+    );
+    // Started elsewhere (the folder moved): then it's said.
+    d.app.claude.chat_mut(chat).unwrap().folder = Some(dir.join("old"));
+    assert!(d.app.claude_context().contains("The scripts folder is now"));
+    let s = d.app.claude_system(super::agent::Agent::Claude);
+    assert!(s.contains("help {tool}") && s.len() < 1200, "{} chars", s.len());
+}
+
+#[test]
+fn the_cursor_presses_what_the_newer_tools_change() {
+    let mut d = start("lean-leads");
+    let press = |s: Spot| vec![Step::press(s)];
+    let leads = |d: &mut Driver, name: &str, a: Value| d.app.agent_leads(name, &a);
+    assert_eq!(
+        leads(
+            &mut d,
+            "settings",
+            json!({"action": "set", "app": {"symbol_logos": false}})
+        ),
+        press(Spot::Bar("settings"))
+    );
+    assert_eq!(
+        leads(&mut d, "appearance", json!({"action": "font", "name": "Inter"})),
+        press(Spot::Bar("settings"))
+    );
+    // A chart setting sweeps across the chart instead.
+    assert!(
+        leads(
+            &mut d,
+            "settings",
+            json!({"action": "set", "chart": {"countdown": false}})
+        )
+        .is_empty()
+    );
+    let line = leads(&mut d, "chart_view", json!({"action": "chart_type", "type": "line"}));
+    assert_eq!(line, press(Spot::Bar("bars")));
+    let kind = d.app.chart.style.kind.name().to_string();
+    assert!(
+        leads(&mut d, "chart_view", json!({"action": "chart_type", "type": kind})).is_empty(),
+        "already that type"
+    );
+    assert_eq!(
+        leads(&mut d, "chart_view", json!({"action": "layout", "charts": 2})),
+        press(Spot::Bar("grid"))
+    );
+    let magnet = !d.app.layout.magnet;
+    assert_eq!(
+        leads(&mut d, "chart_view", json!({"action": "magnet", "on": magnet})),
+        press(Spot::Bar("magnet"))
+    );
+    assert!(leads(&mut d, "chart_view", json!({"action": "magnet", "on": !magnet})).is_empty());
+    assert_eq!(
+        leads(&mut d, "snapshot", json!({"to": "file"})),
+        press(Spot::Bar("snapshot"))
+    );
+    assert!(
+        leads(&mut d, "snapshot", json!({})).is_empty(),
+        "its own look needs a clear screen"
+    );
+    assert_eq!(
+        leads(&mut d, "layouts", json!({"action": "save_as", "name": "x"})),
+        press(Spot::Bar("layout"))
+    );
+    assert_eq!(
+        leads(&mut d, "workspaces", json!({"action": "new"})),
+        press(Spot::Bar("new_workspace"))
+    );
+    d.app.new_workspace();
+    d.app.modal = None;
+    assert_eq!(
+        leads(&mut d, "workspaces", json!({"action": "switch", "number": 1})),
+        press(Spot::Workspace(0))
+    );
+    assert!(
+        leads(&mut d, "workspaces", json!({"action": "switch", "number": 2})).is_empty(),
+        "it's shown"
+    );
+}

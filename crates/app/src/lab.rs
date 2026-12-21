@@ -912,7 +912,7 @@ impl App {
             "params": params,
             "status": self.lab.status,
         });
-        json!({"content": [{"type": "text", "text": serde_json::to_string_pretty(&out).unwrap_or_default()}]})
+        json!({"content": [{"type": "text", "text": serde_json::to_string(&out).unwrap_or_default()}]})
     }
 
     /// The latest results of the current mode, trimmed for the agent.
@@ -989,7 +989,7 @@ impl App {
         let mut o = out.unwrap_or_else(|| json!({"results": null}));
         o["mode"] = json!(self.lab.setup.mode.title());
         o["status"] = json!(self.lab.status);
-        json!({"content": [{"type": "text", "text": serde_json::to_string_pretty(&o).unwrap_or_default()}]})
+        json!({"content": [{"type": "text", "text": serde_json::to_string(&o).unwrap_or_default()}]})
     }
 
     /// Puts the optimizer's `rank`th result on the chart.

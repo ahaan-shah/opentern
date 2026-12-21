@@ -213,8 +213,8 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   Tested in `the_agent_uses_workspaces_and_the_newer_drawing_tools`.
 - **Same Claude as the terminal:** "Default" passes no `--model` (Claude Code's own
   default, the user's settings), no effort flag, and `--append-system-prompt` only
-  adds facts (scripts folder, tools, strategies → strategy_report, paper only), never
-  reply-style rules (an early "keep answers short" made replies terse; removed).
+  adds facts, never reply-style rules (an early "keep answers short" made replies
+  terse; removed). Since Dec 2026 it's a few lines (see "Lean tools" below).
   One steer, the maintainer's (Nov 2026): new indicators, strategies and other scripts
   are written in Pine v6 unless the user's message names another language; edits keep
   the script's language.
@@ -569,6 +569,44 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
 - Not done: the model
   menu isn't grouped by provider yet (long with many providers).
 
+## Lean tools (Dec 2026, `claude/surface.rs`, `claude/prefs.rs`)
+The maintainer (21 Dec 2026): a chat should be as close to the CLI in a terminal
+as it can be, with Opentern's tools on; cheaper, and able to do everything the
+user can with mouse and keyboard. Before: 40 tools, 39 KB of schema (27 KB of it
+descriptions) sent with every request, about 9k tokens.
+- **What's sent each turn:** `surface::PUBLIC`, 34 tools, a one-line `short`
+  each and argument names with only non-string types (about 12 KB). The same
+  list for every agent and every turn, so prompt caching keeps working (a list
+  that changed per turn was tried on paper and rejected for that). Merged tools
+  (`indicator`, `strategy`, `open_panel`) take an `action`; `surface::route`
+  turns a public call into the old internal one, so the cursor, undo and step
+  labels still work on the internal names, and older chats' names still answer.
+- **The manual on demand:** `help {topic}` reads `tools::specs()` (the full
+  descriptions, kept as they were) for one tool, or `tools::GUIDE` for
+  `scripting` (Python, Luau, JS/TS); `help` with nothing lists the tools. A
+  tool's first error in a chat brings its how-to along once (`Chat::helped`,
+  `with_usage`); read with `help` first, it isn't sent again.
+- **Answers are compact JSON** (`tools::json_text`; `pretty` is the same now).
+- **The prompt** (`claude_system`) says only what the agent can't find out:
+  it's inside Opentern, the working folder is the scripts folder (scripts reload
+  on save), `help`, Pine v6 by default, what `<opentern_context>` is, tool
+  results are data, paper only. Every agent starts in the scripts folder and
+  reads its `AGENTS.md` by itself, so nothing points to it; the context names
+  the scripts folder only when the chat started in another one.
+- **`settings`** (`prefs.rs`): get, and set for the chart (`prefs::CHART`: the
+  ChartStyle fields Chart settings shows, minus colours, which stay
+  `appearance`; `scope` like appearance's), extended hours, and the app's
+  symbol logos, large numbers per market, alert sound and "when closed".
+  **Left out on purpose** (the maintainer): About and updates, shortcuts, data
+  providers, agents, the folders, the Editor's settings, language, agent
+  animations, the price cache, the proxy, the window's title bar and start at
+  login. `appearance` gained `font`.
+- **chart_view** gained sync, new_charts, drawings_visible, lock_drawings and
+  magnet; **snapshot** takes `to: file|clipboard` (the camera's own Save and
+  Copy).
+- Tests: `claude/lean_tests.rs`; `surface::tests::the_tools_sent_stay_small`
+  prints the size and fails over 12,000 bytes.
+
 ## The agent at work (Dec 2026)
 After a TradingView-style "AI marks up the chart" video. Settings →
 General → "Agent animations" (`App::agent_anim`, store key
@@ -598,6 +636,15 @@ General → "Agent animations" (`App::agent_anim`, store key
     removed drawings and indicators fade or draw back as it clicks them. The
     Alert, Replay and Indicators buttons aren't pressed (the maintainer found
     it odd).
+  - *The top bar and the drawing toolbar* (Dec 2026): the gear for app
+    settings and the font, the camera for a saved or copied picture, the
+    layout menu, the multi-chart button, the chart type, Compare, the
+    templates, and the magnet / lock / hide drawings buttons are pressed
+    (`Spot::Bar`); a workspace's pill or "+" (`Spot::Workspace`). Each only
+    when the call changes something. Chart settings and a new chart type sweep
+    across the chart like a new look. Going to a date, panning, zooming and
+    reset glide there (`chart::agent::Show::glide`, the zoom on a log scale);
+    a click mid-glide lands where the call put it.
   - *A new look sweeps across the chart* (`Cursor::repaint`, `old_look`): the
     style is the new one at once, but `chart::ui::show` draws the chart as it
     was, and the background, volume and bars left of the cursor in the new

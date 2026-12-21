@@ -1306,6 +1306,9 @@ msgstr ""
 msgid "Change over the last year"
 msgstr ""
 
+msgid "Change settings"
+msgstr ""
+
 msgid "Change since the last close"
 msgstr ""
 
@@ -1333,6 +1336,9 @@ msgstr ""
 
 #, message
 msgid "Change {0}'s inputs"
+msgstr ""
+
+msgid "Changed settings"
 msgstr ""
 
 msgid "Changed the layout"
@@ -3917,6 +3923,9 @@ msgstr ""
 msgid "Look at the paper account"
 msgstr ""
 
+msgid "Look at the settings"
+msgstr ""
+
 msgid "Look at your layouts"
 msgstr ""
 
@@ -3946,6 +3955,9 @@ msgid "Looked at the drawings"
 msgstr ""
 
 msgid "Looked at the paper account"
+msgstr ""
+
+msgid "Looked at the settings"
 msgstr ""
 
 msgid "Looked at your layouts"
@@ -5876,6 +5888,10 @@ msgstr ""
 msgid "Read from cache"
 msgstr ""
 
+#, message
+msgid "Read how to use {0}"
+msgstr ""
+
 msgid "Read the Strategy Report"
 msgstr ""
 
@@ -5905,6 +5921,9 @@ msgid "Read the scripting guide"
 msgstr ""
 
 msgid "Read the seasonality"
+msgstr ""
+
+msgid "Read the tools' list"
 msgstr ""
 
 msgid "Read the trades"

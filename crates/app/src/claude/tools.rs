@@ -192,21 +192,22 @@ pub fn specs() -> Value {
         ),
         tool(
             "chart_view",
-            "Changes how the active chart looks. Actions: chart_type {type: candles, hollow candles, bars, heikin ashi, line, area, baseline, renko, …}; go_to {from, to?} scrolls and zooms to a date range, loading older history; view (what's in view now: dates, bars, price range); pan {bars: negative = back in time, positive = forward}; zoom {bars: how many to show, or factor: 2 = closer, 0.5 = further}; price_range {low, high} fixes the price scale (neither = fit the bars again); reset (back to the latest bar); scale {log?, percent?, auto?, invert?: upside down, high at the bottom, price_only?: auto fits the candles only, indicators may go off screen}; layout {charts: 1-8} splits the window into that many charts; activate {chart: 1-based number} picks which one the tools act on; maximize {on?} shows the active chart alone (or all again); reset_sizes evens out charts the user resized; compare {symbol, mode: percent|scale|pane}; remove_compare {symbol}; indicator_template {name}; alert_lines {on?, scale?, color?, width?, line_style?}: on shows the price alerts as lines on the chart (dragging one moves its alert); scale (on by default) shows each as a tag with its price on the price scale (the user clicks it to edit the alert, drags it to move it).",
+            "Changes how the active chart looks. Actions: chart_type {type: candles, hollow candles, bars, heikin ashi, line, area, baseline, renko, …}; go_to {from, to?} scrolls and zooms to a date range, loading older history; view (what's in view now: dates, bars, price range); pan {bars: negative = back in time, positive = forward}; zoom {bars: how many to show, or factor: 2 = closer, 0.5 = further}; price_range {low, high} fixes the price scale (neither = fit the bars again); reset (back to the latest bar); scale {log?, percent?, auto?, invert?: upside down, high at the bottom, price_only?: auto fits the candles only, indicators may go off screen}; layout {charts: 1-8} splits the window into that many charts; activate {chart: 1-based number} picks which one the tools act on; maximize {on?} shows the active chart alone (or all again); reset_sizes evens out charts the user resized; compare {symbol, mode: percent|scale|pane}; remove_compare {symbol}; indicator_template {name}; alert_lines {on?, scale?, color?, width?, line_style?}: on shows the price alerts as lines on the chart (dragging one moves its alert); scale (on by default) shows each as a tag with its price on the price scale (the user clicks it to edit the alert, drags it to move it); sync {symbol?, interval?, crosshair?, time?, date_range?: true or false} what a multi-chart layout keeps in step (answers with all five); new_charts {mode: copy|blank} what a new chart in the grid starts as; drawings_visible {on} hides or shows every drawing (nothing is deleted); lock_drawings {on?} locks or unlocks every drawing; magnet {on?} snaps the user's drawing points to prices.",
             json!({
-                "action": s("chart_type, go_to, view, pan, zoom, price_range, reset, scale, layout, activate, maximize, reset_sizes, compare, remove_compare, indicator_template or alert_lines."),
+                "action": s("chart_type, go_to, view, pan, zoom, price_range, reset, scale, layout, activate, maximize, reset_sizes, compare, remove_compare, indicator_template, alert_lines, sync, new_charts, drawings_visible, lock_drawings or magnet."),
                 "on": t("boolean"), "color": t("string"), "width": t("number"), "line_style": t("string"),
                 "type": t("string"), "from": t("string"), "to": t("string"),
                 "bars": t("number"), "factor": t("number"), "low": t("number"), "high": t("number"),
                 "log": t("boolean"), "percent": t("boolean"), "auto": t("boolean"), "invert": t("boolean"), "price_only": t("boolean"),
                 "charts": t("integer"), "chart": t("integer"),
+                "interval": t("boolean"), "crosshair": t("boolean"), "time": t("boolean"), "date_range": t("boolean"),
                 "symbol": t("string"), "mode": t("string"), "name": t("string"),
             }),
             &["action"]
         ),
         tool(
             "appearance",
-            "How the app and the charts look. Actions: get (the theme, every theme's name, the active chart's look); set {look, scope?} changes only what look names; reset {scope?} puts the theme's own colours back; theme {name: a theme's name, light, dark or toggle; up_colour?: green or red (which colour means up, app-wide)}. look: up, down (a candle's body, border and wick at once) or up_body, down_body, up_border, down_border, up_wick, down_wick; line (line and area charts); baseline_up, baseline_down; background, background_bottom (makes it a gradient); grid, grid_vertical, grid_horizontal (a colour, or false to hide); crosshair; scale_text; and true/false: bodies, borders, wicks, watermark, countdown, color_on_prev_close. Colours: #RRGGBB, #RRGGBBAA or a name (blue, orange, teal, …); \"theme\" gives the background, grid, crosshair or scale_text back to the theme. scope: workspace (default: every chart in this workspace), chart (the active one) or all (every workspace, and new charts). Colours are kept per theme, so set the theme first. For candles coloured by a rule (volume, a trend), write a script with barcolor() instead.",
+            "How the app and the charts look. Actions: get (the theme, every theme's name, the font and the fonts there are, the active chart's look); set {look, scope?} changes only what look names; reset {scope?} puts the theme's own colours back; theme {name: a theme's name, light, dark or toggle; up_colour?: green or red (which colour means up, app-wide)}. font {name}: the app's font (get lists them). look: up, down (a candle's body, border and wick at once) or up_body, down_body, up_border, down_border, up_wick, down_wick; line (line and area charts); baseline_up, baseline_down; background, background_bottom (makes it a gradient); grid, grid_vertical, grid_horizontal (a colour, or false to hide); crosshair; scale_text; and true/false: bodies, borders, wicks, watermark, countdown, color_on_prev_close. Colours: #RRGGBB, #RRGGBBAA or a name (blue, orange, teal, …); \"theme\" gives the background, grid, crosshair or scale_text back to the theme. scope: workspace (default: every chart in this workspace), chart (the active one) or all (every workspace, and new charts). Colours are kept per theme, so set the theme first. For candles coloured by a rule (volume, a trend), write a script with barcolor() instead.",
             json!({
                 "action": s("get, set, reset or theme."),
                 "look": {"type": "object", "description": "For set, e.g. {\"up\": \"#2962FF\", \"down\": \"orange\", \"grid\": false}."},
@@ -305,8 +306,8 @@ pub fn specs() -> Value {
         ),
         tool(
             "snapshot",
-            "A picture of the charts as the user sees them now (drawings, indicators, replay). Use it to check your drawings or to look at a pattern.",
-            json!({}),
+            "A picture of the charts as the user sees them now (drawings, indicators, replay), for you to look at: to check your drawings or a pattern. to: file saves one for the user in their snapshots folder instead (they get a notification), clipboard copies it.",
+            json!({"to": s("Optional: file or clipboard, for the user.")}),
             &[]
         ),
         tool(
@@ -460,6 +461,23 @@ pub fn specs() -> Value {
             json!({}),
             &[]
         ),
+        tool(
+            "help",
+            "How to use one of Opentern's tools: what each action does and every argument it takes. Without topic, every tool in a line. Topic scripting: the scripting API for Luau, JavaScript, TypeScript and Python scripts, and notes on Pine (bundled libraries, where others go).",
+            json!({"topic": s("A tool's name (e.g. drawings), or scripting.")}),
+            &[]
+        ),
+        tool(
+            "settings",
+            "Settings as the user changes them in Settings and the Chart settings dialog. get: every setting below with its value now and what it takes. set {chart?: {…}, scope?, app?: {…}}. chart (the Chart settings dialog; scope: chart = the active one, workspace = every chart in this workspace (default), all = every chart and new ones): line_width, baseline_level, box_size, atr_length, pnf_reversal, line_break, row_ticks, imbalance, precision, timezone (exchange, utc, local or e.g. Asia/Kolkata), extended_hours (pre- and after-market bars), show_body, show_borders, show_wick, color_on_prev_close; the status line: show_title, show_ohlc, show_bar_change, show_volume, show_study_titles, show_study_inputs, show_study_values; scales and lines: last_price_line, last_price_label, countdown, ext_price_label, ext_price_line, study_labels, high_low_labels, price_only, alert_tags, alert_lines, alert_width, alert_style, scale_font; the canvas: top_margin, bottom_margin, right_margin, gradient, show_grid_vert, show_grid_horz, crosshair_style, watermark. Colours are appearance's and the chart type chart_view's. app: symbol_logos (bool), large_numbers {us?, india?, crypto?: millions or lakhs}, alert_sound {tone?, repeat?: until_stopped or a count, volume?: 0-100}, when_closed: pause, keep_checking or keep_checking_after_restart (alerts while Opentern is closed). The rest of Settings (shortcuts, data providers, agents, folders, language, the proxy, updates) is the user's to change.",
+            json!({
+                "action": s("get or set."),
+                "chart": {"type": "object", "description": "For set: chart settings by name, e.g. {\"show_volume\": false, \"timezone\": \"utc\"}."},
+                "scope": s("chart, workspace (default) or all."),
+                "app": {"type": "object", "description": "For set: e.g. {\"symbol_logos\": false, \"alert_sound\": {\"tone\": \"harp\"}}."},
+            }),
+            &["action"]
+        ),
     ])
 }
 
@@ -471,8 +489,14 @@ pub(super) fn error(t: impl Into<String>) -> Value {
     json!({"content": [{"type": "text", "text": t.into()}], "isError": true})
 }
 
+/// JSON for the agent: compact, as indentation is a fifth or more of a
+/// big answer's tokens and models read it just as well.
+pub(super) fn json_text(v: &Value) -> Value {
+    text(serde_json::to_string(v).unwrap_or_default())
+}
+
 pub(super) fn pretty(v: &Value) -> Value {
-    text(serde_json::to_string_pretty(v).unwrap_or_default())
+    json_text(v)
 }
 
 /// A path an agent gave, as the scripts folder's own name for the file:
@@ -507,13 +531,18 @@ impl App {
                 "capabilities": {"tools": {}},
                 "serverInfo": {"name": SERVER, "version": env!("CARGO_PKG_VERSION")},
             })),
-            "tools/list" => reply(json!({"tools": specs()})),
+            "tools/list" => reply(json!({"tools": super::surface::surface()})),
             "tools/call" => {
-                let name = msg["params"]["name"].as_str().unwrap_or("").to_string();
+                let public = msg["params"]["name"].as_str().unwrap_or("").to_string();
                 let args = msg["params"]["arguments"].clone();
-                crate::diag::crumb(format!("claude tool {name}"));
+                let args = if args.is_null() { json!({}) } else { args };
+                crate::diag::crumb(format!("claude tool {public}"));
+                let (name, args) = super::surface::route(&public, &args);
+                if name == "help" {
+                    return reply(self.tool_help(chat, &args));
+                }
                 match self.claude_tool(chat, request, &id, &name, &args) {
-                    Some(r) => reply(r),
+                    Some(r) => reply(self.with_usage(chat, &public, r)),
                     None => None,
                 }
             }
@@ -717,6 +746,8 @@ impl App {
                 text(format!("{f} is open in the Editor."))
             }
             "scripting_guide" => text(GUIDE),
+            "help" => self.tool_help(chat, a),
+            "settings" => self.tool_settings(a),
             "chart_view" => match self.tool_chart_view_more(a) {
                 Some(v) => v,
                 None => return self.tool_chart_view((chat, request, id), a),
@@ -727,7 +758,7 @@ impl App {
                 None => return self.tool_drawings((chat, request, id), a),
             },
             "replay" => return self.tool_replay((chat, request, id), a),
-            "snapshot" => return self.tool_snapshot((chat, request, id)),
+            "snapshot" => return self.tool_snapshot((chat, request, id), a),
             "watchlist" => return self.tool_watchlist((chat, request, id), a),
             "screener" => return self.tool_screener((chat, request, id), a),
             "strategy_settings" => self.tool_strategy_settings(a),
@@ -770,6 +801,43 @@ impl App {
             "market_overview" => return self.tool_overview((chat, request, id), a),
             other => error(format!("Opentern has no tool called {other}.")),
         })
+    }
+
+    /// `help {topic}`: a tool's how-to, which this chat then has.
+    pub(super) fn tool_help(&mut self, chat: u64, a: &Value) -> Value {
+        let topic = ["topic", "tool", "name"]
+            .iter()
+            .find_map(|k| a.get(*k).and_then(Value::as_str))
+            .unwrap_or("");
+        match super::surface::help(topic) {
+            Ok(t) => {
+                if let Some(c) = self.claude.chat_mut(chat) {
+                    c.helped.insert(super::control::norm(topic));
+                }
+                text(t)
+            }
+            Err(e) => error(e),
+        }
+    }
+
+    /// A public tool's first failed call in a chat brings its how-to along,
+    /// so a wrong guess at its arguments costs one round, not two.
+    pub(super) fn with_usage(&mut self, chat: u64, public: &str, mut r: Value) -> Value {
+        if !r["isError"].as_bool().unwrap_or(false) || !super::surface::is_public(public) {
+            return r;
+        }
+        let key = super::control::norm(public);
+        let Some(c) = self.claude.chat_mut(chat) else { return r };
+        if !c.helped.insert(key) {
+            return r;
+        }
+        let Ok(how) = super::surface::help(public) else {
+            return r;
+        };
+        if let Some(t) = r["content"][0]["text"].as_str() {
+            r["content"][0]["text"] = json!(format!("{t}\n\nHow to use {public}:\n{how}"));
+        }
+        r
     }
 
     /// A script argument, however Claude names it (`file`, `path`,
@@ -1041,7 +1109,7 @@ impl App {
 }
 
 /// `scripting_guide`: the scripting API and the Pine notes.
-const GUIDE: &str = concat!(
+pub(super) const GUIDE: &str = concat!(
     "# Pine Script\n\nOpentern runs Pine Script v5 and v6 natively (indicator, strategy and library scripts, ",
     "request.security, drawings, arrays/maps/matrices, UDTs, methods, enums). These libraries are bundled, so ",
     "`import` just works: TradingView/ta/14 (also 5, 7, 8, 9, 10, 12), TradingView/Color/2, TradingView/RelativeValue/4, ",

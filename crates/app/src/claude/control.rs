@@ -540,6 +540,20 @@ impl App {
     // ------------------------------------------------------- chart_view
 
     pub(crate) fn tool_chart_view(&mut self, ctx: (u64, &str, &Value), a: &Value) -> Option<Value> {
+        // Going to a date, panning, zooming and back to the latest glide
+        // there, as the user's own scroll would.
+        let before = (self.chart.view.right, self.chart.view.bar_w);
+        let r = self.tool_chart_view_now(ctx, a);
+        let after = (self.chart.view.right, self.chart.view.bar_w);
+        let moves = matches!(st(a, "action"), "go_to" | "pan" | "zoom" | "reset");
+        let ok = r.as_ref().is_some_and(|r| !r["isError"].as_bool().unwrap_or(false));
+        if moves && ok && self.agent_anim && after != before {
+            self.chart.agent.glide(before, after);
+        }
+        r
+    }
+
+    fn tool_chart_view_now(&mut self, ctx: (u64, &str, &Value), a: &Value) -> Option<Value> {
         Some(match st(a, "action") {
             "chart_type" => {
                 let want = norm(st(a, "type"));
@@ -1126,7 +1140,28 @@ impl App {
 
     // --------------------------------------------------------- snapshot
 
-    pub(crate) fn tool_snapshot(&mut self, (chat, request, id): (u64, &str, &Value)) -> Option<Value> {
+    pub(crate) fn tool_snapshot(&mut self, (chat, request, id): (u64, &str, &Value), a: &Value) -> Option<Value> {
+        // For the user, as the camera button's menu does: a file in the
+        // snapshots folder (they get a notification) or the clipboard.
+        match norm(st(a, "to")).as_str() {
+            "" | "agent" | "me" => {}
+            "file" | "folder" | "download" | "save" => {
+                self.take_snapshot(crate::snapshot::Snap::Save);
+                return Some(text(format!(
+                    "Saved a picture of the charts in the snapshots folder ({}).",
+                    self.snapshots_dir().display()
+                )));
+            }
+            "clipboard" | "copy" => {
+                self.take_snapshot(crate::snapshot::Snap::Copy);
+                return Some(text("Copied a picture of the charts to the clipboard."));
+            }
+            o => {
+                return Some(error(format!(
+                    "to is file or clipboard, not \"{o}\" (none: a picture for you)."
+                )));
+            }
+        }
         // The agent looks at the window: all of it has to be there.
         self.cursor.finish();
         if crate::app::headless() && std::env::var_os("OPENTERN_CLAUDE").is_none() {
@@ -2391,7 +2426,7 @@ mod drive_tests {
             json!({"action": "rename", "number": 2, "name": "Scratch"}),
         ));
         let l = ok(&call(&mut d, "workspaces", json!({"action": "list"})));
-        assert!(l.contains("Scratch") && l.contains("\"shown\": true"), "{l}");
+        assert!(l.contains("Scratch") && l.contains("\"shown\":true"), "{l}");
         ok(&call(&mut d, "workspaces", json!({"action": "switch", "number": 1})));
         assert_eq!(d.app.ws.current, 0);
         ok(&call(
@@ -2424,7 +2459,7 @@ mod drive_tests {
         assert_eq!(ds[2].style.levels.as_ref().map(|l| l.len()), Some(4));
         let list = ok(&call(&mut d, "drawings", json!({"action": "list"})));
         // 2% of 5,000 is 100; a 10 stop takes 10, in whole lots.
-        assert!(list.contains("\"qty\": 10.0"), "{list}");
+        assert!(list.contains("\"qty\":10.0"), "{list}");
         assert!(list.contains("#AA0000"), "the stop colour: {list}");
 
         // Edit one, set a default, back to the cursor after drawing.
@@ -2471,7 +2506,7 @@ mod drive_tests {
             "chart_view",
             json!({"action": "alert_lines", "on": true, "line_style": "solid"}),
         ));
-        assert!(r.contains("\"alert_lines\": true"), "{r}");
+        assert!(r.contains("\"alert_lines\":true"), "{r}");
         ok(&call(&mut d, "alerts", json!({"action": "create", "value": 100.0})));
         let aid = d.app.alerts.list[0].0.id;
         ok(&call(
@@ -2661,7 +2696,7 @@ mod drive_tests {
         // Replay: start back in time, step, stop.
         let start = super::iso(d.app.chart.bars[n - 30].time);
         let r = ok(&call(&mut d, "replay", json!({"action": "start", "time": start})));
-        assert!(r.contains("\"replaying\": true"), "{r}");
+        assert!(r.contains("\"replaying\":true"), "{r}");
         assert_eq!(d.app.chart.bars.len(), n - 29);
         ok(&call(&mut d, "replay", json!({"action": "step", "bars": 5})));
         assert_eq!(d.app.chart.bars.len(), n - 24);
@@ -2690,7 +2725,7 @@ mod drive_tests {
             "screener",
             json!({"action": "run", "universe": "Majors", "timeframe": "1D", "filters": [{"field": "rsi", "op": "above", "value": 0}]}),
         ));
-        assert!(r.contains("\"symbols\": 1"), "{r}");
+        assert!(r.contains("\"symbols\":1"), "{r}");
         assert_eq!(d.app.layout.tab, Some(crate::shell::Tab::Screener));
         // Two indicators with their own settings, and cross filters: on a
         // value, against another column, within bars, closed bars only.
@@ -2713,7 +2748,7 @@ mod drive_tests {
         assert_eq!((f[1].op, f[1].against), (Op::CrossedBelow, Some(Field::Script(1))));
         let r = ok(&call(&mut d, "screener", json!({"action": "get"})));
         assert!(
-            r.contains("\"crossed_above\"") && r.contains("\"against\": \"script_2\""),
+            r.contains("\"crossed_above\"") && r.contains("\"against\":\"script_2\""),
             "{r}"
         );
         assert!(r.contains("RSI 7"), "{r}");
@@ -2778,7 +2813,7 @@ mod drive_tests {
             json!({"action": "run", "mode": "optimize", "objective": "net_profit",
                    "params": [{"input": "Fast", "from": 3, "to": 9, "step": 2}, {"input": "slow", "from": 15, "to": 30, "step": 5}]}),
         ));
-        assert!(r.contains("\"runs\": 16"), "{r}");
+        assert!(r.contains("\"runs\":16"), "{r}");
         ok(&call(&mut d, "strategy_lab", json!({"action": "apply", "rank": 1})));
         let r = ok(&call(
             &mut d,
@@ -2808,7 +2843,7 @@ mod drive_tests {
             "market_overview",
             json!({"action": "get", "market": "india", "sector": "auto"}),
         ));
-        assert!(r.contains("\"sector\": \"Automobiles\""), "{r}");
+        assert!(r.contains("\"sector\":\"Automobiles\""), "{r}");
         let r = call(
             &mut d,
             "market_overview",
@@ -3167,7 +3202,7 @@ mod drive_tests {
             "custom_index",
             json!({"action": "exclude", "name": "Big Tech", "symbols": ["NVDA"]}),
         ));
-        assert!(r.contains("\"left_out\": true"), "{r}");
+        assert!(r.contains("\"left_out\":true"), "{r}");
         assert!(d.app.indices.defs[0].ready());
         assert_eq!(d.app.indices.defs[0].segments[0].members.len(), 1);
         let r = call(
@@ -3320,8 +3355,8 @@ mod drive_tests {
         assert!(ds[2].style.stats);
         assert_eq!(ds[3].tool, Tool::HeadShoulders);
         let list = ok(&call(&mut d, "drawings", json!({"action": "list"})));
-        assert!(list.contains("\"pitchfork_style\": \"modified_schiff\""), "{list}");
-        assert!(list.contains("\"deviation\": 1.5"), "{list}");
+        assert!(list.contains("\"pitchfork_style\":\"modified_schiff\""), "{list}");
+        assert!(list.contains("\"deviation\":1.5"), "{list}");
 
         for (bad, says) in [
             (

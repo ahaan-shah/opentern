@@ -1,0 +1,376 @@
+//! `settings`: what the user changes in Settings and in the Chart settings
+//! dialog, for the agent. Left out on purpose (the maintainer, 21 Dec 2026):
+//! About and updates, keyboard shortcuts, data providers, agents, the
+//! folders, the Editor's page, the language, agent animations, the price
+//! cache, the proxy, the title bar, starting at login, notification
+//! accounts and export/import. Colours are `appearance`'s and the chart
+//! type `chart_view`'s.
+
+use super::control::{norm, st};
+use super::looks::Scope;
+use super::tools::{error, json_text, text};
+use crate::app::App;
+use crate::chart::ChartStyle;
+use crate::sound::{self, Repeat, Tone};
+use opentern_data::overview::Market;
+use serde_json::{Map, Value, json};
+
+/// Chart settings the agent may set, by `ChartStyle`'s own field names,
+/// with what each takes (shown by `get`).
+const CHART: &[(&str, &str)] = &[
+    ("line_width", "1-4"),
+    ("baseline_level", "0-100, % of the pane from the bottom"),
+    ("box_size", "renko, kagi, point & figure; null = ATR"),
+    ("atr_length", "bars"),
+    ("pnf_reversal", "boxes"),
+    ("line_break", "lines"),
+    ("row_ticks", "footprint ticks per row; null = auto"),
+    ("imbalance", "footprint imbalance, %"),
+    ("precision", "decimals 0-8; null = the symbol's"),
+    ("timezone", "exchange, utc, local or a zone like Asia/Kolkata"),
+    ("show_body", "bool"),
+    ("show_borders", "bool"),
+    ("show_wick", "bool"),
+    ("color_on_prev_close", "bool"),
+    ("show_title", "bool"),
+    ("show_ohlc", "bool"),
+    ("show_bar_change", "bool"),
+    ("show_volume", "bool"),
+    ("show_study_titles", "bool"),
+    ("show_study_inputs", "bool"),
+    ("show_study_values", "bool"),
+    ("last_price_line", "bool"),
+    ("last_price_label", "bool"),
+    ("countdown", "bool"),
+    ("ext_price_label", "bool"),
+    ("ext_price_line", "bool"),
+    ("study_labels", "bool"),
+    ("high_low_labels", "bool"),
+    ("price_only", "bool: auto-scale fits the candles only"),
+    ("alert_tags", "bool"),
+    ("alert_lines", "bool"),
+    ("alert_width", "1-4"),
+    ("alert_style", "solid, dashed or dotted"),
+    ("scale_font", "px"),
+    ("top_margin", "%"),
+    ("bottom_margin", "%"),
+    ("right_margin", "bars"),
+    ("gradient", "bool"),
+    ("show_grid_vert", "bool"),
+    ("show_grid_horz", "bool"),
+    ("crosshair_style", "solid, dashed or dotted"),
+    ("watermark", "bool"),
+];
+
+/// What alerts do while Opentern is closed, as Settings → Notifications
+/// words it.
+const CLOSED: [&str; 3] = ["pause", "keep_checking", "keep_checking_after_restart"];
+
+/// A chart setting as the agent writes it, in `ChartStyle`'s JSON.
+fn chart_value(key: &str, v: &Value) -> Result<Value, String> {
+    let style = |s: &str| match norm(s).as_str() {
+        "solid" => Ok(json!("Solid")),
+        "dashed" => Ok(json!("Dashed")),
+        "dotted" => Ok(json!("Dotted")),
+        _ => Err(format!("{key} is solid, dashed or dotted.")),
+    };
+    Ok(match key {
+        "alert_style" | "crosshair_style" => style(v.as_str().unwrap_or(""))?,
+        "timezone" => {
+            let s = v.as_str().unwrap_or("").trim();
+            match norm(s).as_str() {
+                "exchange" | "" => json!("Exchange"),
+                "utc" | "gmt" => json!("Utc"),
+                "local" | "computer" => json!("Local"),
+                _ if jiff::tz::TimeZone::get(s).is_ok() => {
+                    json!({"Zone": s})
+                }
+                _ => {
+                    return Err(format!(
+                        "\"{s}\" isn't a timezone: use exchange, utc, local or e.g. Asia/Kolkata."
+                    ));
+                }
+            }
+        }
+        _ => v.clone(),
+    })
+}
+
+/// A chart setting as `get` shows it.
+fn chart_shown(key: &str, v: &Value) -> Value {
+    match (key, v) {
+        ("alert_style" | "crosshair_style", Value::String(s)) => json!(s.to_lowercase()),
+        ("timezone", Value::String(s)) => json!(s.to_lowercase()),
+        ("timezone", Value::Object(o)) => o.get("Zone").cloned().unwrap_or(Value::Null),
+        _ => v.clone(),
+    }
+}
+
+/// `style` with `patch` (checked keys and values) applied.
+fn patched(style: &ChartStyle, patch: &Map<String, Value>) -> Result<ChartStyle, String> {
+    let mut v = serde_json::to_value(style).map_err(|e| e.to_string())?;
+    for (k, val) in patch {
+        if k == "extended_hours" {
+            continue;
+        }
+        if !CHART.iter().any(|(c, _)| c == k) {
+            let all: Vec<&str> = CHART.iter().map(|(c, _)| *c).collect();
+            return Err(format!(
+                "chart has no \"{k}\". It takes: {}, extended_hours. Colours are appearance's, the chart type chart_view's.",
+                all.join(", ")
+            ));
+        }
+        v[k] = chart_value(k, val)?;
+    }
+    serde_json::from_value(v).map_err(|e| {
+        let what = patch.keys().cloned().collect::<Vec<_>>().join(", ");
+        format!("Couldn't set {what}: {e}. help settings lists what each takes.")
+    })
+}
+
+impl App {
+    pub(crate) fn tool_settings(&mut self, a: &Value) -> Value {
+        match norm(st(a, "action")).as_str() {
+            "" | "get" => json_text(&self.settings_now()),
+            "set" => {
+                let mut done = Vec::new();
+                if let Some(c) = a.get("chart") {
+                    match self.set_chart_settings(c, a) {
+                        Ok(s) => done.push(s),
+                        Err(e) => return error(e),
+                    }
+                }
+                if let Some(x) = a.get("app") {
+                    match self.set_app_settings(x) {
+                        Ok(s) => done.extend(s),
+                        Err(e) => return error(e),
+                    }
+                }
+                if done.is_empty() {
+                    return error("set takes chart {…} and/or app {…}: help settings lists them.");
+                }
+                text(done.join(" "))
+            }
+            o => error(format!("settings has no action \"{o}\": use get or set.")),
+        }
+    }
+
+    /// Every setting the agent may change, with its value now.
+    fn settings_now(&self) -> Value {
+        let style = serde_json::to_value(&self.chart.style).unwrap_or_default();
+        let mut chart = Map::new();
+        for (k, what) in CHART {
+            chart.insert((*k).into(), json!([chart_shown(k, &style[*k]), what]));
+        }
+        chart.insert("extended_hours".into(), json!([self.chart.ext, "bool"]));
+        let spec = sound::defaults(&self.store);
+        let numbers: Map<String, Value> = Market::ALL
+            .iter()
+            .map(|m| {
+                let n = crate::format::numbers(*m);
+                let word = if n == crate::format::Numbers::Indian {
+                    "lakhs"
+                } else {
+                    "millions"
+                };
+                (m.key().to_string(), json!(word))
+            })
+            .collect();
+        json!({
+            "chart": chart,
+            "chart_note": "[value, what it takes] on the active chart. set {chart: {…}, scope?: chart | workspace (default) | all (every chart, and new ones)}.",
+            "app": {
+                "symbol_logos": self.logos.enabled,
+                "large_numbers": numbers,
+                "large_numbers_takes": "millions or lakhs, per market",
+                "alert_sound": {
+                    "tone": spec.tone.key(),
+                    "repeat": match spec.repeat { Repeat::Until => json!("until_stopped"), Repeat::Times(n) => json!(n) },
+                    "volume": (spec.volume * 100.0).round(),
+                },
+                "alert_sound_takes": {
+                    "tone": Tone::ALL.iter().map(|t| t.key()).collect::<Vec<_>>(),
+                    "repeat": "until_stopped, or 1, 2, 3, 5 or 10 times",
+                    "volume": "0-100",
+                },
+                "when_closed": CLOSED[self.when_closed()],
+                "when_closed_takes": CLOSED,
+            },
+        })
+    }
+
+    /// 0, 1 or 2: `CLOSED`.
+    fn when_closed(&self) -> usize {
+        let bg = crate::daemon::background_on(&self.store);
+        let login = self.store.value(crate::daemon::AT_LOGIN).as_deref() == Some("on");
+        match (bg, login) {
+            (false, _) => 0,
+            (true, false) => 1,
+            (true, true) => 2,
+        }
+    }
+
+    fn set_chart_settings(&mut self, c: &Value, a: &Value) -> Result<String, String> {
+        let scope = Scope::of(a)?;
+        let Some(patch) = c.as_object() else {
+            return Err("chart is an object, e.g. {\"show_volume\": false, \"countdown\": true}.".into());
+        };
+        // Checked once on the active chart before anything changes.
+        patched(&self.chart.style, patch)?;
+        let ext = match patch.get("extended_hours") {
+            None => None,
+            Some(v) => Some(v.as_bool().ok_or("extended_hours is true or false.")?),
+        };
+        if patch.keys().any(|k| k != "extended_hours") {
+            self.restyle(scope, &|s| {
+                if let Ok(n) = patched(s, patch) {
+                    *s = n;
+                }
+            });
+        }
+        if let Some(on) = ext {
+            match scope {
+                Scope::Chart => self.set_ext(on),
+                Scope::Workspace => self.each_chart(|a| a.set_ext(on)),
+                Scope::All => {
+                    self.set_app_chart_ext(on);
+                    self.ext_everywhere(on);
+                }
+            }
+        }
+        let names: Vec<&str> = patch.keys().map(String::as_str).collect();
+        Ok(format!("Set {} on {}.", names.join(", "), scope.on()))
+    }
+
+    fn set_app_settings(&mut self, x: &Value) -> Result<Vec<String>, String> {
+        let Some(o) = x.as_object() else {
+            return Err("app is an object, e.g. {\"symbol_logos\": false}.".into());
+        };
+        let known = ["symbol_logos", "large_numbers", "alert_sound", "when_closed"];
+        if let Some(k) = o.keys().find(|k| !known.contains(&k.as_str())) {
+            return Err(format!(
+                "app has no \"{k}\". It takes: {}. The rest of Settings (shortcuts, providers, agents, folders, language, the proxy, …) is the user's to change.",
+                known.join(", ")
+            ));
+        }
+        let mut done = Vec::new();
+        if let Some(v) = o.get("symbol_logos") {
+            let on = v.as_bool().ok_or("symbol_logos is true or false.")?;
+            self.logos.enabled = on;
+            let _ = self.store.set_value("symbol_logos", if on { "on" } else { "off" });
+            done.push(format!("Symbol logos are {}.", if on { "on" } else { "off" }));
+        }
+        if let Some(v) = o.get("large_numbers") {
+            let m = v
+                .as_object()
+                .ok_or("large_numbers is {us|india|crypto: millions or lakhs}.")?;
+            for (k, n) in m {
+                let market = Market::ALL
+                    .into_iter()
+                    .find(|x| x.key() == norm(k))
+                    .ok_or(format!("large_numbers has no market \"{k}\": us, india or crypto."))?;
+                let style = match norm(n.as_str().unwrap_or("")).as_str() {
+                    "millions" | "billions" | "intl" | "international" => crate::format::Numbers::Intl,
+                    "lakhs" | "crores" | "indian" => crate::format::Numbers::Indian,
+                    _ => return Err("large_numbers takes millions or lakhs.".into()),
+                };
+                crate::format::set_numbers(market, style);
+            }
+            let _ = self
+                .store
+                .set_value(crate::format::NUMBERS_KEY, &crate::format::numbers_json());
+            done.push("Large numbers are set.".into());
+        }
+        if let Some(v) = o.get("alert_sound") {
+            let mut spec = sound::defaults(&self.store);
+            if let Some(t) = v.get("tone") {
+                spec.tone = Tone::from_key(&norm(t.as_str().unwrap_or(""))).ok_or_else(|| {
+                    let all: Vec<&str> = Tone::ALL.iter().map(|t| t.key()).collect();
+                    format!("tone is one of {}.", all.join(", "))
+                })?;
+                let _ = self.store.set_value(sound::TONE_KEY, spec.tone.key());
+            }
+            if let Some(r) = v.get("repeat") {
+                spec.repeat = match (r.as_u64(), norm(r.as_str().unwrap_or("")).as_str()) {
+                    (Some(n), _) => Repeat::from_code(n as u32),
+                    (None, "untilstopped" | "until" | "forever") => Repeat::Until,
+                    (None, "once") => Repeat::Times(1),
+                    _ => return Err("repeat is until_stopped or a number of times.".into()),
+                };
+                let _ = self.store.set_value(sound::REPEAT_KEY, &spec.repeat.code().to_string());
+            }
+            if let Some(vol) = v.get("volume").and_then(Value::as_f64) {
+                spec.volume = (vol / 100.0).clamp(0.0, 1.0) as f32;
+                let _ = self.store.set_value(sound::VOLUME_KEY, &format!("{:.2}", spec.volume));
+            }
+            done.push(format!(
+                "Alerts ring with {} at {:.0}%.",
+                spec.tone.key(),
+                spec.volume * 100.0
+            ));
+        }
+        if let Some(v) = o.get("when_closed") {
+            let want = norm(v.as_str().unwrap_or(""));
+            let k = CLOSED
+                .iter()
+                .position(|c| norm(c) == want)
+                .ok_or(format!("when_closed is {}.", CLOSED.join(", ")))?;
+            self.set_when_closed(k)?;
+            done.push(format!(
+                "While Opentern is closed, alerts {}.",
+                CLOSED[k].replace('_', " ")
+            ));
+        }
+        Ok(done)
+    }
+
+    /// Settings → Notifications → "When Opentern is closed".
+    fn set_when_closed(&mut self, k: usize) -> Result<(), String> {
+        use crate::daemon::{AT_LOGIN, BACKGROUND};
+        let _ = self.store.set_value(BACKGROUND, if k > 0 { "on" } else { "off" });
+        let at_login = self.store.value(AT_LOGIN).as_deref() == Some("on");
+        let want = k == 2;
+        if want != at_login {
+            let dir = self.store.dir().to_path_buf();
+            let separate = dir != opentern_core::data_dir();
+            crate::daemon::set_at_login(&dir, separate, want)
+                .map_err(|e| format!("Couldn't set alerts to start at login: {e}"))?;
+            let _ = self.store.set_value(AT_LOGIN, if want { "on" } else { "off" });
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn chart_settings_patch_only_what_they_name() {
+        let s = ChartStyle::default();
+        let p: Map<String, Value> =
+            serde_json::from_value(json!({"show_volume": false, "timezone": "Asia/Kolkata", "alert_style": "dashed"}))
+                .unwrap();
+        let n = patched(&s, &p).unwrap();
+        assert!(!n.show_volume);
+        assert_eq!(
+            n.timezone,
+            crate::chart::style::TimeZoneChoice::Zone("Asia/Kolkata".into())
+        );
+        assert_eq!(n.alert_style, opentern_series::study::LineStyle::Dashed);
+        assert_eq!(n.countdown, s.countdown);
+        let bad: Map<String, Value> = serde_json::from_value(json!({"up_body": 1})).unwrap();
+        assert!(patched(&s, &bad).unwrap_err().contains("appearance"));
+        let bad: Map<String, Value> = serde_json::from_value(json!({"show_volume": "maybe"})).unwrap();
+        assert!(patched(&s, &bad).is_err());
+    }
+
+    /// Every chart setting offered is a real field of the chart's look.
+    #[test]
+    fn every_chart_setting_is_a_field() {
+        let v = serde_json::to_value(ChartStyle::default()).unwrap();
+        for (k, _) in CHART {
+            assert!(v.get(*k).is_some(), "{k}");
+        }
+    }
+}
