@@ -171,10 +171,18 @@ fn input_kind_text(kind: &InputKind) -> Value {
 
 impl App {
     pub(crate) fn tool_indicator(&mut self, a: &Value) -> Value {
-        let Some(uid) = self.find_study(st(a, "name")) else {
+        // Named as add names it (`id`), or by its title.
+        let name = ["name", "title", "study", "id", "file"]
+            .iter()
+            .map(|k| st(a, k))
+            .find(|v| !v.is_empty())
+            .unwrap_or("");
+        if name.is_empty() {
+            return error("Which indicator? Give \"name\": its title as get_chart lists it, e.g. \"EMA 50\".");
+        }
+        let Some(uid) = self.find_study(name) else {
             return error(format!(
-                "Nothing called \"{}\" is on the chart. get_chart lists what is.",
-                st(a, "name")
+                "Nothing called \"{name}\" is on the chart. get_chart lists what is."
             ));
         };
         let Some(sv) = self.chart.studies.iter().find(|s| s.uid == uid) else {
@@ -215,7 +223,7 @@ impl App {
             .unwrap_or_default()
     }
 
-    fn indicator_inputs(&mut self, uid: u64, a: &Value) -> Value {
+    pub(super) fn indicator_inputs(&mut self, uid: u64, a: &Value) -> Value {
         let Some(vals) = a.get("inputs").and_then(Value::as_object) else {
             return error("set needs \"inputs\": an object of input id or title → value.");
         };
@@ -370,7 +378,7 @@ impl App {
         }))
     }
 
-    fn indicator_style(&mut self, uid: u64, a: &Value) -> Value {
+    pub(super) fn indicator_style(&mut self, uid: u64, a: &Value) -> Value {
         let Some(sv) = self.chart.studies.iter().find(|s| s.uid == uid) else {
             return error("That study just went away.");
         };

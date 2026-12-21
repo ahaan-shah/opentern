@@ -55,7 +55,7 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "chart_view",
-        short: "The chart's view and grid. Actions: chart_type, go_to, view, pan, zoom, price_range, reset, scale, layout, activate, maximize, reset_sizes, compare, remove_compare, indicator_template, alert_lines, sync, new_charts, drawings_visible, lock_drawings, magnet.",
+        short: "View and grid: chart_type, go_to, view, pan, zoom, price_range, reset, scale, layout {charts}, activate, maximize, reset_sizes, compare, remove_compare, indicator_template, alert_lines, sync {symbol?}, new_charts, drawings_visible, lock_drawings, magnet.",
         from: &["chart_view"],
     },
     Public {
@@ -65,7 +65,7 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "indicator",
-        short: "Indicators and scripts on the chart. Actions: list (built-ins), add, remove, get, values, set (inputs), style, visibility, defaults, show, hide.",
+        short: "Indicators and scripts on the chart. Actions: list (built-ins), add (inputs and style too), remove, get, values, set (inputs), style, visibility, defaults, show, hide.",
         from: &[
             "indicator",
             "list_indicators",
@@ -91,7 +91,7 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "drawings",
-        short: "Draws on the chart as the user would (lines, channels, fibs, positions, patterns, text, …). Actions: add, list, edit, remove, clear, defaults, templates, template.",
+        short: "Draws on the chart as the user would (lines, channels, fibs, positions, patterns, text, …). Actions: add {drawings: [{tool: horizontal_line, points: [{price}]}]} (points take time or bars_ago, and price), list, edit, remove, clear, defaults, templates, template.",
         from: &["drawings"],
     },
     Public {
@@ -101,7 +101,7 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "alerts",
-        short: "Alerts on a price, % move, drawing, indicator or script, for a symbol or a watchlist. Actions: list, create, delete, pause, resume, move, delete_all.",
+        short: "Alerts on a price, % move, drawing, indicator or script, for a symbol or a watchlist. Actions: list, create (e.g. {value: 60000, op: crossing}; or change_pct, drawing, indicator), delete, pause, resume, move, delete_all.",
         from: &["alerts"],
     },
     Public {
@@ -151,7 +151,7 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "settings",
-        short: "Chart settings (status line, scales, margins, precision, timezone, session, …) and app ones (symbol logos, large numbers, alert sound, alerts while closed). Actions: get, set.",
+        short: "Chart settings (status line, scales, margins, precision, timezone, session, …) and app ones (symbol logos, large numbers, alert sound, alerts while closed). Actions: get, set (e.g. {chart: {countdown: false}}).",
         from: &["settings"],
     },
     Public {
@@ -403,7 +403,7 @@ mod tests {
     fn the_tools_sent_stay_small() {
         let s = serde_json::to_string(&surface()).unwrap();
         eprintln!("tools sent: {} bytes", s.len());
-        assert!(s.len() < 12_000, "{} bytes", s.len());
+        assert!(s.len() < 12_500, "{} bytes", s.len());
     }
 
     /// Every public tool is answered, its parts are real tools, and every
@@ -422,7 +422,7 @@ mod tests {
                 assert!(names.contains(f), "{} draws on {f}, which isn't a tool", p.name);
             }
             assert!(help(p.name).is_ok(), "{}", p.name);
-            assert!(p.short.len() < 260, "{}'s line is long", p.name);
+            assert!(p.short.len() < 300, "{}'s line is long", p.name);
         }
         let reached: Vec<&str> = PUBLIC.iter().flat_map(|p| p.from.iter().copied()).collect();
         for n in names {

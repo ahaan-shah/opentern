@@ -59,6 +59,23 @@ fn the_agent_gets_the_short_list_and_reads_help_when_it_needs_it() {
     let r = mcp(&mut d, chat, "indicator", json!({"action": "add", "name": "rsi"}));
     assert!(!failed(&r), "{r}");
     assert_eq!(d.app.chart.studies.len(), n + 1);
+    // With its inputs, in the same call.
+    let r = mcp(
+        &mut d,
+        chat,
+        "indicator",
+        json!({"action": "add", "name": "ema", "inputs": {"Length": 50}}),
+    );
+    assert!(!failed(&r), "{r}");
+    assert!(d.app.chart.studies.last().unwrap().title(true).contains("50"), "{r}");
+    // Found by the name add took, too.
+    let r = mcp(
+        &mut d,
+        chat,
+        "indicator",
+        json!({"action": "set", "id": "EMA 50", "inputs": {"Length": 60}}),
+    );
+    assert!(!failed(&r) && said(&r).contains("60"), "{r}");
     let r = mcp(&mut d, chat, "indicator", json!({"action": "list", "query": "macd"}));
     assert!(said(&r).contains("MACD"), "{r}");
     // A wrong first try brings the how-to along, once.

@@ -1155,8 +1155,9 @@ impl App {
              sees what you do in the app.\n\n\
              Your working directory is their scripts folder ({}). Scripts there (Pine .pine, Luau, JavaScript, \
              TypeScript, Python) can go on the chart, and reload when their file is saved. The opentern tools \
-             see and do what the user can in the app; help {{tool}} tells how to use one, and help scripting \
-             covers the non-Pine scripting API.\n\n\
+             see and do what the user can in the app. Call them directly: a call that goes wrong answers with \
+             how to use its tool, help {{tool}} gives a tool's full reference, and help scripting covers the \
+             non-Pine scripting API.\n\n\
              New indicators, strategies and other scripts are Pine Script v6 unless the user asks for another \
              language; edits keep a script's language.\n\n\
              Each user message starts with an <opentern_context> block the app wrote: the chart at that moment. \
@@ -5967,6 +5968,8 @@ fn login_box(ui: &mut Ui, t: &Theme, command: &str, width: f32, id: egui::Id) {
     ui.data_mut(|d| d.insert_temp(egui::Id::new("agent-login-copy"), button));
 }
 
+#[cfg(test)]
+mod bench;
 #[cfg(test)]
 mod lean_tests;
 #[cfg(test)]

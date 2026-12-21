@@ -165,8 +165,10 @@ pub fn specs() -> Value {
         ),
         tool(
             "add_indicator",
-            "Adds a built-in indicator to the active chart.",
-            json!({"id": s("Its id or name from list_indicators.")}),
+            "Adds a built-in indicator to the active chart, optionally with its inputs and style set at once (as indicator set and style take them).",
+            json!({"id": s("Its id or name from list_indicators."),
+                   "inputs": {"type": "object", "description": "Optional: input id or title → value, e.g. {\"Length\": 50}."},
+                   "style": {"type": "object", "description": "Optional: as indicator style takes it."}}),
             &["id"]
         ),
         tool(
@@ -692,8 +694,25 @@ impl App {
                 match m {
                     Some(m) => {
                         self.agent_adds_study();
+                        let had: Vec<u64> = self.chart.studies.iter().map(|s| s.uid).collect();
                         self.add_study(m);
-                        text(format!("Added {} to the chart.", m.name))
+                        let uid = self.chart.studies.iter().map(|s| s.uid).find(|u| !had.contains(u));
+                        // Its inputs and look in the same call.
+                        let mut said = vec![format!("Added {} to the chart.", m.name)];
+                        for (k, f) in [
+                            ("inputs", Self::indicator_inputs as fn(&mut Self, u64, &Value) -> Value),
+                            ("style", Self::indicator_style),
+                        ] {
+                            if let (Some(uid), true) = (uid, a.get(k).is_some_and(|v| v.is_object())) {
+                                let r = f(self, uid, a);
+                                let t = r["content"][0]["text"].as_str().unwrap_or("").to_string();
+                                if r["isError"].as_bool().unwrap_or(false) {
+                                    return Some(error(format!("{} But: {t}", said.join(" "))));
+                                }
+                                said.push(t);
+                            }
+                        }
+                        text(said.join(" "))
                     }
                     None => error(format!(
                         "There's no built-in called \"{}\". Try list_indicators.",

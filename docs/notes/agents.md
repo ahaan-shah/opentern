@@ -601,11 +601,28 @@ descriptions) sent with every request, about 9k tokens.
   providers, agents, the folders, the Editor's settings, language, agent
   animations, the price cache, the proxy, the window's title bar and start at
   login. `appearance` gained `font`.
+- **indicator add** takes `inputs` and `style` too (the benchmark: agents added
+  an EMA, then set its length, in two calls).
 - **chart_view** gained sync, new_charts, drawings_visible, lock_drawings and
   magnet; **snapshot** takes `to: file|clipboard` (the camera's own Save and
   Copy).
+- **Benchmark** (`claude/bench.rs`, ignored; uses the accounts, run by hand):
+  9 prompts (read RSI, symbol + interval, two EMAs, a line at the 100-bar
+  high, an alert, an EMA-cross strategy, chart settings, three watchlist
+  symbols, two synced charts), each in a new chat on demo data, then a check
+  of the app's state. It builds on older trees too: copy it into a worktree
+  of the old commit to compare. 21 Dec 2026, against main (9c5f780), one run
+  each on the default models: every prompt passed (main failed the synced
+  charts: no tool), total tokens Claude −25% (cost −10%), Codex −32%,
+  Antigravity −17%, OpenCode −70% (−2% without main's one runaway chat);
+  per-request context Codex and OpenCode −28%, Claude −6%, Antigravity −9%.
+  Claude Code and Antigravity hold MCP tools back themselves (Claude Code's
+  hidden ToolSearch), so the shorter list saves them less than fewer turns
+  do. Told to look things up, agents called `help` before most calls and
+  lost the gain: the prompt now says to call tools directly, and four short
+  lines carry an example call.
 - Tests: `claude/lean_tests.rs`; `surface::tests::the_tools_sent_stay_small`
-  prints the size and fails over 12,000 bytes.
+  prints the size and fails over 12,500 bytes.
 
 ## The agent at work (Dec 2026)
 After a TradingView-style "AI marks up the chart" video. Settings →
