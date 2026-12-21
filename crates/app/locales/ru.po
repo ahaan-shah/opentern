@@ -304,6 +304,9 @@ msgstr "Абсолютное"
 msgid "Accept and restart"
 msgstr "Принять и перезапустить"
 
+msgid "Accept edits"
+msgstr "Принимать правки"
+
 msgid "Access token"
 msgstr "Токен доступа"
 
@@ -615,8 +618,14 @@ msgstr "Не удалось запустить Antigravity."
 msgid "Antigravity didn't share your usage."
 msgstr "Antigravity не сообщил ваше использование."
 
+msgid "Antigravity edits files in your scripts folder without asking, and asks before commands."
+msgstr "Antigravity правит файлы в папке скриптов без вопросов и спрашивает перед командами."
+
 msgid "Antigravity in the agent panel"
 msgstr "Antigravity в панели агента"
+
+msgid "Antigravity plans carefully before it does the task."
+msgstr "Antigravity тщательно планирует, прежде чем выполнять задачу."
 
 msgid "Antigravity took too long to answer."
 msgstr "Antigravity слишком долго не отвечал."
@@ -1112,6 +1121,9 @@ msgstr "День рождения Будды"
 msgid "Buenos Aires"
 msgstr "Буэнос-Айрес"
 
+msgid "Build"
+msgstr "Сборка"
+
 msgid "Built-in indicators"
 msgstr "Встроенные индикаторы"
 
@@ -1518,6 +1530,12 @@ msgstr "Claude Code сам решает, что безопасно, и спра�
 
 msgid "Claude asks before it edits files or runs commands."
 msgstr "Claude спрашивает перед изменением файлов и запуском команд."
+
+msgid "Claude edits files without asking, and asks before commands."
+msgstr "Claude правит файлы без вопросов и спрашивает перед командами."
+
+msgid "Claude plans first and changes nothing until you agree to the plan."
+msgstr "Claude сначала составляет план и ничего не меняет, пока вы его не одобрите."
 
 msgid "Cleaner candles"
 msgstr "Аккуратные свечи"
@@ -5143,6 +5161,9 @@ msgstr "OpenCode спрашивает, прежде чем менять файл
 msgid "OpenCode follows its own permission settings: by default it works without asking."
 msgstr "OpenCode следует своим настройкам разрешений: по умолчанию работает, не спрашивая."
 
+msgid "OpenCode plans and reads, and changes nothing."
+msgstr "OpenCode планирует и читает, ничего не меняя."
+
 msgid "OpenCode, and a page for your agents"
 msgstr "OpenCode и страница для ваших агентов"
 
@@ -5578,6 +5599,9 @@ msgstr "Выставлена"
 
 msgid "Placement"
 msgstr "Размещение"
+
+msgid "Plan"
+msgstr "План"
 
 msgid "Play"
 msgstr "Воспроизвести"

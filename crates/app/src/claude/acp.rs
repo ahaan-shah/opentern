@@ -60,6 +60,9 @@ struct State {
     /// The session's modes: (id, name), and the one it's in.
     modes: Vec<(String, String)>,
     current_mode: String,
+    /// The config option the modes are set through, when the session has
+    /// no `modes` list (OpenCode: `mode`, build or plan).
+    mode_option: Option<String>,
     /// The `session/new` (or resume) parameters, and the session to resume.
     launch: Option<(Value, Option<String>)>,
     /// The model picked (`None`: agy's own).
@@ -321,7 +324,8 @@ impl Acp {
     /// Whether it must start again for `mode` (OpenCode takes Ask first
     /// only at its start).
     pub fn restart_for(&self, mode: Mode) -> bool {
-        self.st.lock().is_ok_and(|s| s.agent == Agent::OpenCode) && mode != self.launched
+        self.st.lock().is_ok_and(|s| s.agent == Agent::OpenCode)
+            && (mode == Mode::Manual) != (self.launched == Mode::Manual)
     }
 
     /// Takes effect at once (`session/set_mode`).
@@ -369,7 +373,13 @@ fn apply_effort(stdin: &Mutex<ChildStdin>, st: &mut State) {
 /// with the facts about Opentern.
 fn prompt_params(session: &str, prompt: Value, st: &mut State) -> Value {
     let mut blocks = prompt.as_array().cloned().unwrap_or_default();
-    if std::mem::take(&mut st.fresh) && !st.system.is_empty() {
+    // A slash command goes as typed: the facts wait for the next message.
+    let command = blocks
+        .first()
+        .and_then(|b| b["text"].as_str())
+        .and_then(super::slash::parse)
+        .is_some();
+    if !command && std::mem::take(&mut st.fresh) && !st.system.is_empty() {
         blocks.insert(
             0,
             json!({"type": "text", "text": format!("<opentern_about>\n{}\n</opentern_about>", st.system)}),
@@ -417,8 +427,16 @@ fn choose(options: &Value, allow: bool, always: bool) -> Option<String> {
 fn mode_for(modes: &[(String, String)], mode: Mode) -> Option<String> {
     let has = |id: &str| modes.iter().any(|(m, _)| m == id);
     let pick = match mode {
-        Mode::Auto => ["auto", "accept-edits", "acceptEdits"].into_iter().find(|m| has(m)),
-        Mode::Manual => ["default", "ask"].into_iter().find(|m| has(m)),
+        // OpenCode's Build works as its own settings say.
+        Mode::Auto => ["auto", "build", "accept-edits", "acceptEdits"]
+            .into_iter()
+            .find(|m| has(m)),
+        Mode::AcceptEdits => ["accept-edits", "acceptEdits", "acceptedits"]
+            .into_iter()
+            .find(|m| has(m)),
+        Mode::Plan => ["plan"].into_iter().find(|m| has(m)),
+        // OpenCode asks first in Build, started to (`OPENCODE_ASK`).
+        Mode::Manual => ["default", "ask", "build"].into_iter().find(|m| has(m)),
     };
     pick.map(str::to_string).or_else(|| match mode {
         // Anything that isn't auto, accept-edits or plan asks.
@@ -432,7 +450,7 @@ fn mode_for(modes: &[(String, String)], mode: Mode) -> Option<String> {
                 )
             })
             .map(str::to_string),
-        Mode::Auto => None,
+        Mode::Auto | Mode::AcceptEdits | Mode::Plan => None,
     })
 }
 
@@ -442,13 +460,14 @@ fn apply_mode(stdin: &Mutex<ChildStdin>, st: &mut State) {
         && m != st.current_mode
     {
         st.current_mode = m.clone();
-        request(
-            stdin,
-            st,
-            "mode",
-            "session/set_mode",
-            json!({"sessionId": s, "modeId": m}),
-        );
+        let (method, p) = match st.mode_option.clone() {
+            Some(o) => (
+                "session/set_config_option",
+                json!({"sessionId": s, "configId": o, "value": m}),
+            ),
+            None => ("session/set_mode", json!({"sessionId": s, "modeId": m})),
+        };
+        request(stdin, st, "mode", method, p);
     }
 }
 
@@ -529,6 +548,28 @@ fn thinking_of(r: &Value) -> Option<(String, super::effort::Levels)> {
             all,
         },
     ))
+}
+
+/// A session's modes as a config option (`category: mode`): its id, the
+/// modes and the one it's on.
+/// A session's modes as (id, name) pairs.
+type Modes = Vec<(String, String)>;
+
+fn mode_option_of(r: &Value) -> Option<(String, Modes, String)> {
+    let o = r["configOptions"]
+        .as_array()?
+        .iter()
+        .find(|o| o["category"] == "mode" || o["id"] == "mode")?;
+    let list: Modes = o["options"]
+        .as_array()?
+        .iter()
+        .filter_map(|x| {
+            let v = x["value"].as_str()?;
+            Some((v.to_string(), x["name"].as_str().unwrap_or(v).to_string()))
+        })
+        .collect();
+    let now = o["currentValue"].as_str().unwrap_or("").to_string();
+    Some((o["id"].as_str()?.to_string(), list, now))
 }
 
 fn modes_of(r: &Value) -> (Vec<(String, String)>, String) {
@@ -888,6 +929,11 @@ fn handle(v: &Value, stdin: &Mutex<ChildStdin>, st: &mut State) -> Vec<Event> {
                     }
                 }
                 (st.modes, st.current_mode) = modes_of(r);
+                if st.modes.is_empty()
+                    && let Some((id, list, now)) = mode_option_of(r)
+                {
+                    (st.mode_option, st.modes, st.current_mode) = (Some(id), list, now);
+                }
                 if !models.is_empty() {
                     out.push(Event::Models(models));
                 }
@@ -1098,15 +1144,18 @@ fn handle(v: &Value, stdin: &Mutex<ChildStdin>, st: &mut State) -> Vec<Event> {
                 out.push(Event::ToolResult { id, text, error: e });
             }
         }
-        "available_commands_update" if !st.commands_logged => {
-            st.commands_logged = true;
-            let names: Vec<&str> = u["availableCommands"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|c| c["name"].as_str())
-                .collect();
-            crate::diag::note(&format!("{} commands", st.agent.name()), &names.join(", "));
+        "available_commands_update" => {
+            if !st.commands_logged {
+                st.commands_logged = true;
+                let names: Vec<&str> = u["availableCommands"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|c| c["name"].as_str())
+                    .collect();
+                crate::diag::note(&format!("{} commands", st.agent.name()), &names.join(", "));
+            }
+            out.push(Event::Commands(super::slash::of_acp(&u["availableCommands"])));
         }
         "current_mode_update" => {
             st.current_mode = u["currentModeId"].as_str().unwrap_or("").to_string();
@@ -1358,6 +1407,27 @@ fn serve(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn modes_map_to_each_agents_own() {
+        let agy: Vec<(String, String)> = ["default", "accept-edits", "auto", "plan"]
+            .iter()
+            .map(|m| (m.to_string(), m.to_string()))
+            .collect();
+        let pick = |l: &[(String, String)], m| mode_for(l, m);
+        assert_eq!(pick(&agy, Mode::Manual).as_deref(), Some("default"));
+        assert_eq!(pick(&agy, Mode::AcceptEdits).as_deref(), Some("accept-edits"));
+        assert_eq!(pick(&agy, Mode::Plan).as_deref(), Some("plan"));
+        // OpenCode's are a config option: build (asking first when it was
+        // started to) and plan.
+        let r = serde_json::json!({"configOptions": [{"id": "mode", "category": "mode", "currentValue": "build",
+            "options": [{"value": "build", "name": "Build"}, {"value": "plan", "name": "Plan"}]}]});
+        let (id, oc, now) = mode_option_of(&r).unwrap();
+        assert_eq!((id.as_str(), now.as_str(), oc.len()), ("mode", "build", 2));
+        assert_eq!(pick(&oc, Mode::Manual).as_deref(), Some("build"));
+        assert_eq!(pick(&oc, Mode::Auto).as_deref(), Some("build"));
+        assert_eq!(pick(&oc, Mode::Plan).as_deref(), Some("plan"));
+    }
 
     #[test]
     fn permission_answers_pick_agys_options() {

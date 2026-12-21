@@ -30,6 +30,7 @@ pub mod prefs;
 pub mod process;
 pub mod proxy;
 pub mod setup;
+pub mod slash;
 pub mod study;
 pub mod style;
 pub mod surface;
@@ -254,6 +255,9 @@ struct Saved {
     /// The effort last picked for each agent.
     #[serde(default)]
     efforts: Vec<(Agent, String)>,
+    /// The permission mode last picked for each agent.
+    #[serde(default)]
+    modes: Vec<(Agent, Mode)>,
     /// Names given to accounts in Opentern: (agent, folder, name).
     #[serde(default)]
     account_names: Vec<(Agent, String, String)>,
@@ -441,6 +445,17 @@ pub struct Claude {
     levels: HashMap<String, effort::Levels>,
     /// The effort last picked for each agent (new chats start with it).
     efforts: HashMap<Agent, String>,
+    /// The mode last picked for each agent (new chats start in it).
+    modes: HashMap<Agent, Mode>,
+    /// Each agent's slash commands, once listed (`slash.rs`).
+    pub slash: HashMap<Agent, Vec<slash::Slash>>,
+    /// Lists asked for this run, and the answers on their way.
+    slash_asked: std::collections::HashSet<Agent>,
+    slash_rx: Vec<(Agent, crossbeam_channel::Receiver<Vec<slash::Slash>>)>,
+    /// The highlighted row of the `/` list, and the text it was closed at
+    /// (Esc: hidden until the text changes).
+    slash_pick: usize,
+    slash_closed: Option<String>,
     /// The effort each agent's own settings name.
     configured_effort: HashMap<Agent, String>,
     /// A turn ended while the panel was closed.
@@ -778,6 +793,50 @@ impl Claude {
             .or_else(|| l.default.filter(|d| l.all.iter().any(|x| x == d)))
     }
 
+    /// Made-up commands for every agent (stills): nothing is asked.
+    pub fn slash_sample(&mut self) {
+        let c = |name: &str, about: &str, hint: &str| slash::Slash {
+            name: name.into(),
+            about: about.into(),
+            hint: hint.into(),
+            path: String::new(),
+        };
+        let list = vec![
+            c(
+                "compact",
+                "Free up context by summarizing the conversation so far",
+                "<optional custom summarization instructions>",
+            ),
+            c("context", "Show current context usage", ""),
+            c(
+                "goal",
+                "Set a goal — keep working until the condition is met",
+                "<condition>",
+            ),
+            c(
+                "init",
+                "Initialize a new AGENTS.md file with the folder's documentation",
+                "",
+            ),
+            c(
+                "review",
+                "Review the current changes, a branch or a commit",
+                "[branch | commit]",
+            ),
+            c("usage", "Show session cost and plan usage", ""),
+        ];
+        for a in Agent::ALL {
+            self.slash.insert(a, list.clone());
+            self.slash_asked.insert(a);
+        }
+    }
+
+    /// The mode new chats with `a` start in: the last picked for it, or
+    /// the one picked before modes were per agent.
+    pub fn mode_for(&self, a: Agent) -> Mode {
+        self.modes.get(&a).copied().unwrap_or(self.mode).fit(a)
+    }
+
     fn effort_for(&self, a: Agent) -> &str {
         self.efforts.get(&a).map_or("", String::as_str)
     }
@@ -915,6 +974,7 @@ impl App {
         // default, Ask first, for every chat).
         c.mode_picked = s.mode_picked;
         c.mode = if s.mode_picked { s.mode } else { Mode::Auto };
+        c.modes = s.modes.into_iter().collect();
         if !s.mode_picked {
             for chat in &mut c.chats {
                 chat.mode = Mode::Auto;
@@ -987,6 +1047,7 @@ impl App {
             defaults: c.defaults.iter().map(|(a, m)| (*a, m.clone())).collect(),
             levels: c.levels.iter().map(|(m, l)| (m.clone(), l.clone())).collect(),
             efforts: c.efforts.iter().map(|(a, e)| (*a, e.clone())).collect(),
+            modes: c.modes.iter().map(|(a, m)| (*a, *m)).collect(),
             account_names: accounts::aliases_saved(),
             opencode_catalog: c.opencode_catalog.clone(),
         };
@@ -1010,7 +1071,7 @@ impl App {
         let chat = Chat::new(
             id,
             agent,
-            self.claude.mode,
+            self.claude.mode_for(agent),
             self.claude.model_for(agent),
             self.claude.effort_for(agent),
         );
@@ -1287,7 +1348,14 @@ impl App {
         if !self.claude.clients.contains_key(&id) && !self.claude_start(id, agent, exe) {
             return false;
         }
-        let context = self.claude_context();
+        // A slash command goes as typed, as in the terminal: the context
+        // block would hide it (Claude Code reads a command only at the
+        // message's start).
+        let context = if slash::parse(&text).is_some() {
+            String::new()
+        } else {
+            self.claude_context()
+        };
         if let Some(c) = self.claude.clients.get(&id) {
             c.send(&context, &files, &text);
         }
@@ -1325,26 +1393,76 @@ impl App {
         if self.claude.agy_session_asked {
             return;
         }
+        if self.claude_open_acp(Agent::Antigravity) {
+            self.claude.agy_session_asked = true;
+        }
+    }
+
+    /// Opens the active chat's session with ACP agent `agent` (no message):
+    /// it lists its models and slash commands. False when it couldn't.
+    fn claude_open_acp(&mut self, agent: Agent) -> bool {
         let id = match self.claude.active {
-            Some(id)
-                if self
-                    .claude
-                    .chat()
-                    .is_some_and(|c| c.agent == Agent::Antigravity && !c.busy) =>
-            {
-                id
-            }
-            Some(_) => return,
+            Some(id) if self.claude.chat().is_some_and(|c| c.agent == agent && !c.busy) => id,
+            Some(_) => return false,
             None => self.new_chat(),
         };
         if self.claude.clients.contains_key(&id) {
+            return true;
+        }
+        let Some(exe) = self.claude.cli_for(agent) else {
+            return false;
+        };
+        self.claude_start(id, agent, exe)
+    }
+
+    /// Asks `agent` for its slash commands, once a run: `/` was typed.
+    fn claude_ask_commands(&mut self, agent: Agent) {
+        self.claude_poll_commands();
+        if self.claude.slash.contains_key(&agent) || !self.claude.slash_asked.insert(agent) {
             return;
         }
-        let Some(exe) = self.claude.cli_for(Agent::Antigravity) else {
-            return;
-        };
-        self.claude.agy_session_asked = true;
-        self.claude_start(id, Agent::Antigravity, exe);
+        let dir = self.scripts_dir();
+        match agent {
+            Agent::Claude => {
+                if let Some(exe) = self.claude.cli_for(agent) {
+                    self.claude.slash_rx.push((agent, process::commands(exe, dir)));
+                }
+            }
+            Agent::Codex => {
+                self.claude.slash.insert(agent, slash::codex_own());
+                if let Some(exe) = self.claude.cli_for(agent) {
+                    self.claude.slash_rx.push((agent, codex::skills(exe, dir)));
+                }
+            }
+            // Their own list comes once the session opens.
+            Agent::Antigravity | Agent::OpenCode => {
+                if !self.claude_open_acp(agent) {
+                    // Tried again on the next `/`.
+                    self.claude.slash_asked.remove(&agent);
+                }
+            }
+        }
+    }
+
+    /// Lists that came in (Codex's skills join its own commands).
+    fn claude_poll_commands(&mut self) {
+        let mut got = Vec::new();
+        self.claude.slash_rx.retain(|(a, rx)| match rx.try_recv() {
+            Ok(list) => {
+                got.push((*a, list));
+                false
+            }
+            Err(crossbeam_channel::TryRecvError::Empty) => true,
+            Err(_) => false,
+        });
+        for (a, list) in got {
+            let all = self.claude.slash.entry(a).or_default();
+            for s in list {
+                if !all.iter().any(|x| x.name == s.name) {
+                    all.push(s);
+                }
+            }
+        }
     }
 
     /// Starts chat `id`'s agent (no message yet: an ACP agent opens its
@@ -1464,6 +1582,10 @@ impl App {
             }
             self.claude.limits_at = now_ms();
             self.claude.dirty = true;
+            return;
+        }
+        if let Event::Commands(list) = e {
+            self.claude.slash.insert(agent, list);
             return;
         }
         if let Event::Models(list) = e {
@@ -1620,6 +1742,7 @@ impl App {
             Event::Mcp { .. }
             | Event::Limits(_)
             | Event::Models(_)
+            | Event::Commands(_)
             | Event::Effort { .. }
             | Event::ToolStart { .. }
             | Event::ToolDelta { .. } => {}
@@ -1685,7 +1808,8 @@ impl App {
     }
 
     fn claude_set_mode(&mut self, mode: Mode) {
-        self.claude.mode = mode;
+        let agent = self.claude.chat().map(|c| c.agent).unwrap_or(self.claude.current());
+        self.claude.modes.insert(agent, mode);
         self.claude.mode_picked = true;
         if let Some(id) = self.claude.active {
             if let Some(c) = self.claude.clients.get_mut(&id) {
@@ -3148,7 +3272,11 @@ impl App {
             self.opencode_catalog();
         }
         let accent = t.accent;
-        let mode = self.claude.chat().map(|c| c.mode).unwrap_or(self.claude.mode);
+        let mode = self
+            .claude
+            .chat()
+            .map(|c| c.mode.fit(c.agent))
+            .unwrap_or(self.claude.mode_for(agent));
         let model = self
             .claude
             .chat()
@@ -3168,10 +3296,12 @@ impl App {
             .unwrap_or(self.claude.effort_for(agent).to_string());
         let input_id = egui::Id::new("claude-input");
         let focused = ui.memory(|m| m.has_focus(input_id));
+        // The `/` list: the agent's commands for what's typed so far.
+        let commands = self.claude_slash_keys(ui, agent, input_id, focused, &mut send);
         let focus = crate::motion::toggle(ui.ctx(), input_id.with("ring"), focused, crate::motion::STANDARD);
         let top = self.claude.composer.map_or(0.0, |r| r.top());
         let frame = egui::Frame::new()
-                        .fill(style::surface(t))
+            .fill(style::surface(t))
             .stroke(Stroke::new(1.5, crate::motion::with_alpha(accent, 0.85 * focus)))
             .corner_radius(CornerRadius::same(22))
             .inner_margin(Margin {
@@ -3180,7 +3310,7 @@ impl App {
                 top: 12,
                 bottom: 10,
             })
-.show(ui, |ui| {
+            .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 let now = ui.input(|i| i.time);
                 // Pasted files (a file manager copies them as paths) attach.
@@ -3318,11 +3448,8 @@ impl App {
                 ui.horizontal(|ui| {
                     ui.set_height(34.0);
                     ui.spacing_mut().item_spacing.x = 4.0;
-                                        let icon = match mode {
-Mode::Manual => ph::HAND_PALM,
-Mode::Auto => ph::LIGHTNING,
-};
-let ticked = if model.is_empty() {
+                    let icon = mode_icon(mode);
+                    let ticked = if model.is_empty() {
                         self.claude.default_model(agent).unwrap_or_default()
                     } else {
                         model.clone()
@@ -3331,7 +3458,7 @@ let ticked = if model.is_empty() {
                     let effort_now = self.claude.effort_shown(agent, &ticked, &effort);
                     let full_label = self.claude.current_label(agent, &model);
                     let full_effort = effort_now.as_deref().map(effort::name).unwrap_or_default();
-                                        // Files and mode at the left; the model, with its effort,
+                    // Files and mode at the left; the model, with its effort,
                     // and Send at the right. A narrow pane drops the model's
                     // version, then the effort. Send always keeps its room.
                     let mut label = full_label.clone();
@@ -3361,16 +3488,16 @@ let ticked = if model.is_empty() {
                         label.clear();
                         model_icon = Some(ph::CPU);
                     }
-self.claude.footer.clear();
+                    self.claude.footer.clear();
                     let clip = style::icon_button(ui, t, ph::PAPERCLIP, 30.0, 16.0);
                     if clip.clicked() && self.claude.picker.is_none() {
                         self.claude.picker = Some(attach::pick());
                     }
                     self.claude.footer.push(clip.rect);
                     // Mode.
-                                        let resp = style::icon_button(ui, t, icon, 30.0, 16.0);
+                    let resp = style::icon_button(ui, t, icon, 30.0, 16.0);
                     self.claude.footer.push(resp.rect);
-self.claude_still_menu(ui, &resp, "mode");
+                    self.claude_still_menu(ui, &resp, "mode");
                     egui::Popup::menu(&resp)
                         .anchor(above(&resp, top))
                         .align(egui::RectAlign::TOP_START)
@@ -3378,38 +3505,8 @@ self.claude_still_menu(ui, &resp, "mode");
                         .width(160.0)
                         .show(|ui| {
                             ui.spacing_mut().item_spacing.y = 2.0;
-                            for (m, icon, title, body) in [
-                                (
-                                    Mode::Manual,
-                                    ph::HAND_PALM,
-                                    tr("Ask first"),
-                                    match agent {
-                                        Agent::Claude => tr("Claude asks before it edits files or runs commands."),
-                                        Agent::Codex => tr("Codex asks before it edits files or runs anything it doesn't know is safe."),
-                                        Agent::Antigravity => tr("Antigravity asks before it edits files or runs commands."),
-                                        Agent::OpenCode => tr("OpenCode asks before it edits files, runs commands or fetches pages."),
-                                    },
-                                ),
-                                (
-                                    Mode::Auto,
-                                    ph::LIGHTNING,
-                                    tr("Auto"),
-                                    match agent {
-                                        Agent::Claude => {
-                                            tr("Claude Code decides what's safe and asks only when it isn't sure.")
-                                        }
-                                        Agent::Codex => {
-                                            tr("Codex works freely in your scripts folder and asks before going outside it.")
-                                        }
-                                        Agent::Antigravity => {
-                                            tr("Antigravity's auto mode: it decides what's safe and asks when it isn't.")
-                                        }
-                                        Agent::OpenCode => {
-                                            tr("OpenCode follows its own permission settings: by default it works without asking.")
-                                        }
-                                    },
-                                ),
-                            ] {
+                            for &m in Mode::offered(agent) {
+                                let (icon, title, body) = (mode_icon(m), mode_title(agent, m), mode_about(agent, m));
                                 if menu_pick(ui, t, &format!("{icon}  {title}"), "", m == mode)
                                     .on_hover_text(body)
                                     .clicked()
@@ -3420,7 +3517,7 @@ self.claude_still_menu(ui, &resp, "mode");
                             }
                         });
 
-ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.spacing_mut().item_spacing.x = 4.0;
                         let can_send = !self.claude.input.trim().is_empty() || !self.claude.attached.is_empty();
                         let send_resp = send_button(ui, t, busy, can_send);
@@ -3439,12 +3536,12 @@ ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         let resp = ui
                             .add_enabled_ui(!busy, |ui| model_pill(ui, t, model_icon, &label, &level))
                             .inner;
-                                                let resp = if label != full_label || level != full_effort {
+                        let resp = if label != full_label || level != full_effort {
                             resp.on_hover_text(format!("{full_label} {full_effort}").trim().to_string())
                         } else {
                             resp
                         };
-self.claude.footer.push(resp.rect);
+                        self.claude.footer.push(resp.rect);
                         self.claude_still_menu(ui, &resp, "model");
                         // The agent's current models, when the menu opens.
                         let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&resp));
@@ -3470,7 +3567,11 @@ self.claude.footer.push(resp.rect);
                             self.claude.models_asked = false;
                         }
                         let widest = if agent == Agent::OpenCode { 290.0 } else { 230.0 };
-                        let menu_w = self.claude.composer.map_or(220.0, |r| r.width() - 24.0).clamp(150.0, widest);
+                        let menu_w = self
+                            .claude
+                            .composer
+                            .map_or(220.0, |r| r.width() - 24.0)
+                            .clamp(150.0, widest);
                         // Anchored to the composer's right edge, so it stays in the pane.
                         let edge = self.claude.composer.map_or(resp.rect.right(), |c| c.right());
                         let y = above(&resp, top).top();
@@ -3501,10 +3602,10 @@ self.claude.footer.push(resp.rect);
                                 }
                                 if levels.all.len() > 1 {
                                     effort::rule(ui, t);
-                                                                        if let Some(l) = effort::slider(ui, t, &levels.all, effort_now.as_deref()) {
+                                    if let Some(l) = effort::slider(ui, t, &levels.all, effort_now.as_deref()) {
                                         set_effort = Some(l);
                                     }
-}
+                                }
                             });
                     });
                 });
@@ -3527,6 +3628,16 @@ self.claude.footer.push(resp.rect);
             ui.ctx().request_repaint();
         }
         self.claude.composer = Some(frame.response.rect);
+        if !commands.is_empty()
+            && let Some((k, go)) = slash_list(ui, t, frame.response.rect, &commands, self.claude.slash_pick)
+        {
+            self.claude.slash_pick = k;
+            if go {
+                fill_command(ui.ctx(), input_id, &mut self.claude.input, &commands[k]);
+                send |= !commands[k].needs_more();
+                ui.memory_mut(|m| m.request_focus(input_id));
+            }
+        }
         if let Some(m) = set_mode {
             self.claude_set_mode(m);
         }
@@ -4326,6 +4437,222 @@ fn tool_icon(name: &str) -> &'static str {
         "order_flow" => ph::ROWS,
         "custom_index" => ph::CHART_PIE_SLICE,
         _ => ph::WRENCH,
+    }
+}
+
+impl App {
+    /// The commands to list for the box as it is (none unless it starts
+    /// with `/`), after its keys: arrows move the highlight, Tab fills it
+    /// in, Enter fills it in and sends one that takes nothing after it, Esc
+    /// closes the list.
+    fn claude_slash_keys(
+        &mut self,
+        ui: &mut Ui,
+        agent: Agent,
+        input_id: egui::Id,
+        focused: bool,
+        send: &mut bool,
+    ) -> Vec<slash::Slash> {
+        let Some(q) = slash::typed(&self.claude.input).map(str::to_string) else {
+            self.claude.slash_closed = None;
+            self.claude.slash_pick = 0;
+            return Vec::new();
+        };
+        self.claude_ask_commands(agent);
+        if !self.claude.slash_rx.is_empty() || !self.claude.slash.contains_key(&agent) {
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(150));
+        }
+        if self.claude.slash_closed.as_deref() == Some(self.claude.input.as_str()) {
+            return Vec::new();
+        }
+        self.claude.slash_closed = None;
+        let all = self.claude.slash.get(&agent).map(Vec::as_slice).unwrap_or(&[]);
+        let shown: Vec<slash::Slash> = slash::matching(all, &q).into_iter().cloned().collect();
+        if shown.is_empty() {
+            return shown;
+        }
+        let n = shown.len();
+        let mut pick = self.claude.slash_pick.min(n - 1);
+        // Esc: egui has already taken the box's focus (it drops a text
+        // field's focus on Esc), so it's read whatever has focus, and the
+        // box gets it back.
+        if ui.input(|i| i.key_pressed(egui::Key::Escape))
+            && ui.memory(|m| m.has_focus(input_id) || m.focused().is_none())
+        {
+            self.claude.slash_closed = Some(self.claude.input.clone());
+            ui.memory_mut(|m| m.request_focus(input_id));
+            return Vec::new();
+        }
+        if focused {
+            let none = egui::Modifiers::NONE;
+            let (down, up, tab, enter) = ui.input_mut(|i| {
+                (
+                    i.consume_key(none, egui::Key::ArrowDown),
+                    i.consume_key(none, egui::Key::ArrowUp),
+                    i.consume_key(none, egui::Key::Tab),
+                    i.consume_key(none, egui::Key::Enter),
+                )
+            });
+            if down {
+                pick = (pick + 1) % n;
+            }
+            if up {
+                pick = (pick + n - 1) % n;
+            }
+            self.claude.slash_pick = pick;
+            if tab || enter {
+                fill_command(ui.ctx(), input_id, &mut self.claude.input, &shown[pick]);
+                // Enter on one that takes nothing runs it, as in the CLIs.
+                *send |= enter && !shown[pick].needs_more();
+                return Vec::new();
+            }
+        }
+        self.claude.slash_pick = pick;
+        shown
+    }
+}
+
+/// Puts `/name ` in the box, the cursor after it.
+fn fill_command(ctx: &egui::Context, id: egui::Id, input: &mut String, c: &slash::Slash) {
+    *input = format!("/{} ", c.name);
+    if let Some(mut st) = egui::TextEdit::load_state(ctx, id) {
+        let end = egui::text::CCursor::new(input.chars().count());
+        st.cursor.set_char_range(Some(egui::text::CCursorRange::one(end)));
+        st.store(ctx, id);
+    }
+}
+
+/// The `/` list, opening upwards from the message box at its width: each
+/// command's name, what follows it, and what it does. The row the pointer
+/// is on, and whether it was clicked.
+fn slash_list(ui: &Ui, t: &Theme, boxed: egui::Rect, list: &[slash::Slash], pick: usize) -> Option<(usize, bool)> {
+    const ROW: f32 = 44.0;
+    const MOST: usize = 7;
+    let h = ROW * list.len().min(MOST) as f32 + 12.0;
+    let mut out = None;
+    egui::Area::new(egui::Id::new("claude-slash"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(egui::pos2(boxed.left(), boxed.top() - h - 6.0))
+        .show(ui.ctx(), |ui| {
+            egui::Frame::new()
+                .fill(style::surface(t))
+                .stroke(Stroke::new(1.0, t.border))
+                .corner_radius(CornerRadius::same(16))
+                .inner_margin(Margin::same(6))
+                .shadow(ui.style().visuals.popup_shadow)
+                .show(ui, |ui| {
+                    ui.set_width(boxed.width() - 12.0);
+                    egui::ScrollArea::vertical()
+                        .id_salt("claude-slash-scroll")
+                        .max_height(h - 12.0)
+                        .show(ui, |ui| {
+                            ui.spacing_mut().item_spacing.y = 0.0;
+                            for (k, c) in list.iter().enumerate() {
+                                let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click());
+                                let on = k == pick;
+                                if on
+                                    && ui.input(|i| {
+                                        i.key_pressed(egui::Key::ArrowDown) || i.key_pressed(egui::Key::ArrowUp)
+                                    })
+                                {
+                                    ui.scroll_to_rect(r, None);
+                                }
+                                let p = ui.painter();
+                                if on {
+                                    p.rect_filled(r, style::RADIUS + 3, style::tint(t));
+                                } else if resp.hovered() {
+                                    p.rect_filled(r, style::RADIUS + 3, t.hover_wash());
+                                }
+                                let x = r.left() + 12.0;
+                                let room = r.right() - x - 10.0;
+                                let name_font = theme::medium(13.0);
+                                let g = p.text(
+                                    egui::pos2(x, r.top() + 13.0),
+                                    egui::Align2::LEFT_CENTER,
+                                    format!("/{}", c.name),
+                                    name_font,
+                                    if on { t.text } else { t.text2 },
+                                );
+                                if !c.hint.is_empty() {
+                                    let hint_font = theme::regular(11.5);
+                                    let left = room - (g.right() - x) - 8.0;
+                                    if left > 30.0 {
+                                        let hint = crate::format::elide_to(p, &c.hint, &hint_font, left);
+                                        p.text(
+                                            egui::pos2(g.right() + 8.0, r.top() + 13.0),
+                                            egui::Align2::LEFT_CENTER,
+                                            hint,
+                                            hint_font,
+                                            t.text3,
+                                        );
+                                    }
+                                }
+                                let about_font = theme::regular(11.5);
+                                let about = crate::format::elide_to(p, &c.about, &about_font, room);
+                                p.text(
+                                    egui::pos2(x, r.top() + 31.0),
+                                    egui::Align2::LEFT_CENTER,
+                                    about,
+                                    about_font,
+                                    t.text3,
+                                );
+                                let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+                                if resp.clicked() {
+                                    out = Some((k, true));
+                                } else if resp.hovered() && ui.input(|i| i.pointer.delta() != vec2(0.0, 0.0)) {
+                                    out = out.or(Some((k, false)));
+                                }
+                            }
+                        });
+                });
+        });
+    out
+}
+
+fn mode_icon(m: Mode) -> &'static str {
+    match m {
+        Mode::Manual => ph::HAND_PALM,
+        Mode::AcceptEdits => ph::PENCIL_SIMPLE,
+        Mode::Auto => ph::LIGHTNING,
+        Mode::Plan => ph::LIST_CHECKS,
+    }
+}
+
+/// A mode as `agent` names it (OpenCode's auto is Build).
+fn mode_title(agent: Agent, m: Mode) -> &'static str {
+    match m {
+        Mode::Manual => tr("Ask first"),
+        Mode::AcceptEdits => tr("Accept edits"),
+        Mode::Auto if agent == Agent::OpenCode => tr("Build"),
+        Mode::Auto => tr("Auto"),
+        Mode::Plan => tr("Plan"),
+    }
+}
+
+/// What a mode does, in `agent`'s own terms (the menu's tooltips).
+fn mode_about(agent: Agent, m: Mode) -> &'static str {
+    match (m, agent) {
+        (Mode::Manual, Agent::Claude) => tr("Claude asks before it edits files or runs commands."),
+        (Mode::Manual, Agent::Codex) => {
+            tr("Codex asks before it edits files or runs anything it doesn't know is safe.")
+        }
+        (Mode::Manual, Agent::Antigravity) => tr("Antigravity asks before it edits files or runs commands."),
+        (Mode::Manual, Agent::OpenCode) => tr("OpenCode asks before it edits files, runs commands or fetches pages."),
+        (Mode::AcceptEdits, Agent::Antigravity) => {
+            tr("Antigravity edits files in your scripts folder without asking, and asks before commands.")
+        }
+        (Mode::AcceptEdits, _) => tr("Claude edits files without asking, and asks before commands."),
+        (Mode::Auto, Agent::Claude) => tr("Claude Code decides what's safe and asks only when it isn't sure."),
+        (Mode::Auto, Agent::Codex) => tr("Codex works freely in your scripts folder and asks before going outside it."),
+        (Mode::Auto, Agent::Antigravity) => {
+            tr("Antigravity's auto mode: it decides what's safe and asks when it isn't.")
+        }
+        (Mode::Auto, Agent::OpenCode) => {
+            tr("OpenCode follows its own permission settings: by default it works without asking.")
+        }
+        (Mode::Plan, Agent::Claude) => tr("Claude plans first and changes nothing until you agree to the plan."),
+        (Mode::Plan, Agent::Antigravity) => tr("Antigravity plans carefully before it does the task."),
+        (Mode::Plan, _) => tr("OpenCode plans and reads, and changes nothing."),
     }
 }
 

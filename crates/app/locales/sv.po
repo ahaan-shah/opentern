@@ -304,6 +304,9 @@ msgstr "Absolut"
 msgid "Accept and restart"
 msgstr "Godkänn och starta om"
 
+msgid "Accept edits"
+msgstr "Godkänn ändringar"
+
 msgid "Access token"
 msgstr "Åtkomsttoken"
 
@@ -615,8 +618,14 @@ msgstr "Antigravity kunde inte startas."
 msgid "Antigravity didn't share your usage."
 msgstr "Antigravity delade inte din användning."
 
+msgid "Antigravity edits files in your scripts folder without asking, and asks before commands."
+msgstr "Antigravity ändrar filer i din skriptmapp utan att fråga, och frågar före kommandon."
+
 msgid "Antigravity in the agent panel"
 msgstr "Antigravity i agentpanelen"
+
+msgid "Antigravity plans carefully before it does the task."
+msgstr "Antigravity planerar noga innan uppgiften görs."
 
 msgid "Antigravity took too long to answer."
 msgstr "Antigravity tog för lång tid att svara."
@@ -1112,6 +1121,9 @@ msgstr "Buddhas födelsedag"
 msgid "Buenos Aires"
 msgstr "Buenos Aires"
 
+msgid "Build"
+msgstr "Bygg"
+
 msgid "Built-in indicators"
 msgstr "Inbyggda indikatorer"
 
@@ -1518,6 +1530,12 @@ msgstr "Claude Code avgör vad som är säkert och frågar bara när det är os�
 
 msgid "Claude asks before it edits files or runs commands."
 msgstr "Claude frågar innan det redigerar filer eller kör kommandon."
+
+msgid "Claude edits files without asking, and asks before commands."
+msgstr "Claude ändrar filer utan att fråga, och frågar före kommandon."
+
+msgid "Claude plans first and changes nothing until you agree to the plan."
+msgstr "Claude planerar först och ändrar inget förrän du godkänner planen."
 
 msgid "Cleaner candles"
 msgstr "Renare ljus"
@@ -5143,6 +5161,9 @@ msgstr "OpenCode frågar innan det redigerar filer, kör kommandon eller hämtar
 msgid "OpenCode follows its own permission settings: by default it works without asking."
 msgstr "OpenCode följer sina egna behörighetsinställningar: som standard arbetar det utan att fråga."
 
+msgid "OpenCode plans and reads, and changes nothing."
+msgstr "OpenCode planerar och läser, och ändrar inget."
+
 msgid "OpenCode, and a page for your agents"
 msgstr "OpenCode, och en sida för dina agenter"
 
@@ -5578,6 +5599,9 @@ msgstr "Lagd"
 
 msgid "Placement"
 msgstr "Placering"
+
+msgid "Plan"
+msgstr "Planera"
 
 msgid "Play"
 msgstr "Spela"

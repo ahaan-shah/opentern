@@ -728,6 +728,12 @@ impl App {
             } else if let Some(f) = part.strip_prefix("claude-attach:") {
                 self.layout.widget = Some(crate::shell::Widget::Claude);
                 self.claude.attached.push(f.to_string());
+            } else if let Some(q) = part.strip_prefix("claude-slash").map(|q| q.trim_start_matches(':')) {
+                // The `/` list with sample commands, `q` typed after the `/`.
+                self.layout.widget = Some(crate::shell::Widget::Claude);
+                self.claude_load();
+                self.claude.input = format!("/{q}");
+                self.claude.slash_sample();
             } else if let Some(m) = part.strip_prefix("claude-menu:") {
                 self.layout.widget = Some(crate::shell::Widget::Claude);
                 self.claude.still_menu = Some(m.to_string());

@@ -19,22 +19,50 @@ pub const SERVER: &str = "opentern";
 /// Names the app to Claude Code (see `command`).
 const CLIENT_APP: &str = "CLAUDE_AGENT_SDK_CLIENT_APP";
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Mode {
-    /// Claude asks before anything that changes files or runs commands.
+    /// Ask first: the agent asks before anything that changes files or
+    /// runs commands.
     Manual,
-    /// Claude Code's auto mode: it decides what's safe and asks less (the
-    /// default, as in a terminal set up that way).
+    /// Edits files without asking; asks before commands (Claude Code,
+    /// Antigravity).
+    AcceptEdits,
+    /// The agent's auto mode: it decides what's safe and asks less (the
+    /// default, as in a terminal set up that way). OpenCode's Build.
     #[default]
     Auto,
+    /// Plans first and changes nothing until the plan is agreed (Claude
+    /// Code, Antigravity, OpenCode).
+    Plan,
 }
 
 impl Mode {
     pub fn cli(self) -> &'static str {
         match self {
             Mode::Manual => "manual",
+            Mode::AcceptEdits => "acceptEdits",
             Mode::Auto => "auto",
+            Mode::Plan => "plan",
         }
+    }
+
+    /// The modes `agent` has, in its own order; Ask first is in every one.
+    pub fn offered(agent: super::agent::Agent) -> &'static [Mode] {
+        use super::agent::Agent;
+        match agent {
+            Agent::Claude | Agent::Antigravity => &[Mode::Manual, Mode::AcceptEdits, Mode::Auto, Mode::Plan],
+            Agent::Codex => &[Mode::Manual, Mode::Auto],
+            Agent::OpenCode => &[Mode::Manual, Mode::Auto, Mode::Plan],
+        }
+    }
+
+    /// This mode, or the closest one `agent` has (asking more, not less).
+    pub fn fit(self, agent: super::agent::Agent) -> Mode {
+        let has = Mode::offered(agent);
+        if has.contains(&self) {
+            return self;
+        }
+        Mode::Manual
     }
 }
 
@@ -142,6 +170,8 @@ pub enum Event {
     Limits(Vec<Window>),
     /// The models the account can use (Codex, Antigravity).
     Models(Vec<Model>),
+    /// The slash commands the agent lists (ACP's `available_commands_update`).
+    Commands(Vec<super::slash::Slash>),
     /// What a model runs at when no effort is picked.
     Effort {
         model: String,
@@ -396,10 +426,17 @@ impl ClaudeCode {
         if !context.is_empty() {
             content.push(json!({"type": "text", "text": context}));
         }
+        let alone = context.is_empty() && files.is_empty();
         content.extend(files);
         if !text.is_empty() {
             content.push(json!({"type": "text", "text": text}));
         }
+        // A slash command alone goes as plain text, as the terminal sends it.
+        let content = if alone && super::slash::parse(text).is_some() {
+            json!(text)
+        } else {
+            json!(content)
+        };
         self.write(&json!({"type": "user", "message": {"role": "user", "content": content}}));
     }
 
@@ -571,6 +608,70 @@ pub fn models(exe: PathBuf, cwd: PathBuf) -> Receiver<Vec<Model>> {
     rx
 }
 
+/// Claude Code's slash commands, asked of a short-lived `claude -p` (its
+/// `initialize` answer lists the ones that work outside its terminal; no
+/// request goes to the model). Empty on any failure.
+pub fn commands(exe: PathBuf, cwd: PathBuf) -> Receiver<Vec<super::slash::Slash>> {
+    let (tx, rx) = unbounded();
+    let _ = std::thread::Builder::new()
+        .name("claude-commands".into())
+        .spawn(move || {
+            let mut list = Vec::new();
+            let _ = std::fs::create_dir_all(&cwd);
+            let mut cmd = command(&exe, &super::accounts::current(super::Agent::Claude));
+            let _relay = super::proxy::apply(&mut cmd);
+            cmd.args([
+                "-p",
+                "--input-format",
+                "stream-json",
+                "--output-format",
+                "stream-json",
+                "--verbose",
+            ]);
+            let child = cmd
+                .current_dir(&cwd)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null())
+                .spawn();
+            if let Ok(mut child) = child
+                && let (Some(mut sin), Some(sout)) = (child.stdin.take(), child.stdout.take())
+            {
+                let _ = writeln!(
+                    sin,
+                    "{}",
+                    json!({"type": "control_request", "request_id": "commands", "request": {"subtype": "initialize"}})
+                );
+                let _ = sin.flush();
+                let (lines_tx, lines) = unbounded();
+                let _ = std::thread::Builder::new()
+                    .name("claude-commands-read".into())
+                    .spawn(move || {
+                        for line in BufReader::new(sout).lines() {
+                            let Ok(line) = line else { break };
+                            if let Ok(v) = serde_json::from_str::<Value>(&line)
+                                && lines_tx.send(v).is_err()
+                            {
+                                break;
+                            }
+                        }
+                    });
+                let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
+                while let Ok(v) = lines.recv_deadline(end) {
+                    if v["type"] == "control_response" && v["response"]["request_id"] == "commands" {
+                        list = super::slash::of_claude(&v["response"]["response"]);
+                        break;
+                    }
+                }
+                drop(sin);
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+            let _ = tx.send(list);
+        });
+    rx
+}
+
 /// Asks a running Claude Code what it runs as; `parse` reads the answer.
 fn get_settings() -> Value {
     json!({"type": "control_request", "request_id": EFFORT, "request": {"subtype": "get_settings"}})
@@ -694,8 +795,14 @@ pub fn parse(v: &Value) -> Vec<Event> {
         }
         "assistant" if !nested => {
             let m = &v["message"];
+            // A local command's answer (`/context`, `/usage`): not streamed,
+            // and no model request behind it.
+            let local = m["model"] == "<synthetic>";
             for b in m["content"].as_array().into_iter().flatten() {
-                if b["type"] == "tool_use" {
+                if local && b["type"] == "text" {
+                    out.push(Event::TextStart);
+                    out.push(Event::Text(b["text"].as_str().unwrap_or("").to_string()));
+                } else if b["type"] == "tool_use" {
                     out.push(Event::ToolUse {
                         id: b["id"].as_str().unwrap_or("").to_string(),
                         name: b["name"].as_str().unwrap_or("").to_string(),
@@ -703,7 +810,7 @@ pub fn parse(v: &Value) -> Vec<Event> {
                     });
                 }
             }
-            if m.get("usage").is_some() {
+            if m.get("usage").is_some() && !local {
                 out.push(Event::Request(Usage::of(&m["usage"])));
             }
         }

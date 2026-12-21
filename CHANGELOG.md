@@ -12,6 +12,9 @@
 
 - **The agent can do more of what you can:** change the chart and app settings (volume, countdown, time zone, margins, extended hours, logos, number style, alert sound, what happens when Opentern is closed), the font, multi-chart sync and how new charts start, the magnet, and hide or lock every drawing. It can also save or copy a chart picture. You see each change happen: the agent's cursor presses the button, settings sweep across the chart, and going to a date or zooming glides there.
 
+- **Each agent's own modes:** Claude and Antigravity offer Ask first, Accept edits, Auto and Plan; Codex Ask first and Auto; OpenCode Ask first, Build and Plan. Each agent remembers the one you picked.
+- **Slash commands in the agent panel:** type `/` and the agent's own commands show above the message box, narrowing as you type. Arrow keys pick one, Tab fills it in and Enter runs it, as in the agents' terminal apps. Codex gets `/compact`, `/review` and your skills.
+
 ### Changed
 - **Agents are cheaper and quicker on every message:** Opentern's tools take about a third of the space they did, the full how-to is read only when needed, and answers are compact. The agent gets only a few lines about Opentern, so a chat works like the same agent in a terminal.
 - Telegram alerts look better: a coloured dot and a bold headline that says what happened ("🟢 BTCUSDT crossed up 45,627.68"), then lined-up rows with the price now, today's change (when the symbol is in a watchlist), the exchange, interval and list, and your own message below.

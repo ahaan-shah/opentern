@@ -304,6 +304,9 @@ msgstr "Absoluto"
 msgid "Accept and restart"
 msgstr "Aceptar y reiniciar"
 
+msgid "Accept edits"
+msgstr "Aceptar ediciones"
+
 msgid "Access token"
 msgstr "Token de acceso"
 
@@ -615,8 +618,14 @@ msgstr "No se pudo iniciar Antigravity."
 msgid "Antigravity didn't share your usage."
 msgstr "Antigravity no compartió tu uso."
 
+msgid "Antigravity edits files in your scripts folder without asking, and asks before commands."
+msgstr "Antigravity edita archivos en tu carpeta de scripts sin preguntar, y pregunta antes de ejecutar comandos."
+
 msgid "Antigravity in the agent panel"
 msgstr "Antigravity en el panel del agente"
+
+msgid "Antigravity plans carefully before it does the task."
+msgstr "Antigravity planifica con cuidado antes de hacer la tarea."
 
 msgid "Antigravity took too long to answer."
 msgstr "Antigravity tardó demasiado en responder."
@@ -1112,6 +1121,9 @@ msgstr "Cumpleaños de Buda"
 msgid "Buenos Aires"
 msgstr "Buenos Aires"
 
+msgid "Build"
+msgstr "Construir"
+
 msgid "Built-in indicators"
 msgstr "Indicadores integrados"
 
@@ -1518,6 +1530,12 @@ msgstr "Claude Code decide qué es seguro y pregunta solo si no está seguro."
 
 msgid "Claude asks before it edits files or runs commands."
 msgstr "Claude pregunta antes de editar archivos o ejecutar comandos."
+
+msgid "Claude edits files without asking, and asks before commands."
+msgstr "Claude edita archivos sin preguntar, y pregunta antes de ejecutar comandos."
+
+msgid "Claude plans first and changes nothing until you agree to the plan."
+msgstr "Claude planifica primero y no cambia nada hasta que aceptes el plan."
 
 msgid "Cleaner candles"
 msgstr "Velas más limpias"
@@ -5143,6 +5161,9 @@ msgstr "OpenCode pregunta antes de editar archivos, ejecutar comandos u obtener 
 msgid "OpenCode follows its own permission settings: by default it works without asking."
 msgstr "OpenCode sigue su propia configuración de permisos: por defecto trabaja sin preguntar."
 
+msgid "OpenCode plans and reads, and changes nothing."
+msgstr "OpenCode planifica y lee, y no cambia nada."
+
 msgid "OpenCode, and a page for your agents"
 msgstr "OpenCode y una página para tus agentes"
 
@@ -5578,6 +5599,9 @@ msgstr "Enviada"
 
 msgid "Placement"
 msgstr "Ubicación"
+
+msgid "Plan"
+msgstr "Planificar"
 
 msgid "Play"
 msgstr "Reproducir"

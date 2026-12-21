@@ -304,6 +304,9 @@ msgstr ""
 msgid "Accept and restart"
 msgstr ""
 
+msgid "Accept edits"
+msgstr ""
+
 msgid "Access token"
 msgstr ""
 
@@ -615,7 +618,13 @@ msgstr ""
 msgid "Antigravity didn't share your usage."
 msgstr ""
 
+msgid "Antigravity edits files in your scripts folder without asking, and asks before commands."
+msgstr ""
+
 msgid "Antigravity in the agent panel"
+msgstr ""
+
+msgid "Antigravity plans carefully before it does the task."
 msgstr ""
 
 msgid "Antigravity took too long to answer."
@@ -1112,6 +1121,9 @@ msgstr ""
 msgid "Buenos Aires"
 msgstr ""
 
+msgid "Build"
+msgstr ""
+
 msgid "Built-in indicators"
 msgstr ""
 
@@ -1517,6 +1529,12 @@ msgid "Claude Code decides what's safe and asks only when it isn't sure."
 msgstr ""
 
 msgid "Claude asks before it edits files or runs commands."
+msgstr ""
+
+msgid "Claude edits files without asking, and asks before commands."
+msgstr ""
+
+msgid "Claude plans first and changes nothing until you agree to the plan."
 msgstr ""
 
 msgid "Cleaner candles"
@@ -5143,6 +5161,9 @@ msgstr ""
 msgid "OpenCode follows its own permission settings: by default it works without asking."
 msgstr ""
 
+msgid "OpenCode plans and reads, and changes nothing."
+msgstr ""
+
 msgid "OpenCode, and a page for your agents"
 msgstr ""
 
@@ -5577,6 +5598,9 @@ msgid "Placed"
 msgstr ""
 
 msgid "Placement"
+msgstr ""
+
+msgid "Plan"
 msgstr ""
 
 msgid "Play"

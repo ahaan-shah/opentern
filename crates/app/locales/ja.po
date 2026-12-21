@@ -304,6 +304,9 @@ msgstr "絶対値"
 msgid "Accept and restart"
 msgstr "受け入れて再起動"
 
+msgid "Accept edits"
+msgstr "編集を許可"
+
 msgid "Access token"
 msgstr "アクセストークン"
 
@@ -615,8 +618,14 @@ msgstr "Antigravity を起動できませんでした。"
 msgid "Antigravity didn't share your usage."
 msgstr "Antigravity から使用量を取得できませんでした。"
 
+msgid "Antigravity edits files in your scripts folder without asking, and asks before commands."
+msgstr "Antigravity はスクリプトフォルダー内のファイルを確認なしで編集し、コマンドの前には確認します。"
+
 msgid "Antigravity in the agent panel"
 msgstr "エージェントパネルに Antigravity"
+
+msgid "Antigravity plans carefully before it does the task."
+msgstr "Antigravity はタスクを行う前にしっかり計画します。"
 
 msgid "Antigravity took too long to answer."
 msgstr "Antigravity の応答に時間がかかりすぎました。"
@@ -1112,6 +1121,9 @@ msgstr "釈迦誕生日"
 msgid "Buenos Aires"
 msgstr "ブエノスアイレス"
 
+msgid "Build"
+msgstr "ビルド"
+
 msgid "Built-in indicators"
 msgstr "内蔵インジケーター"
 
@@ -1518,6 +1530,12 @@ msgstr "Claude Codeが安全性を判断し、確信がないときだけ確認�
 
 msgid "Claude asks before it edits files or runs commands."
 msgstr "Claudeはファイル編集やコマンド実行の前に確認します。"
+
+msgid "Claude edits files without asking, and asks before commands."
+msgstr "Claude はファイルを確認なしで編集し、コマンドの前には確認します。"
+
+msgid "Claude plans first and changes nothing until you agree to the plan."
+msgstr "Claude はまず計画を立て、計画に同意するまで何も変更しません。"
 
 msgid "Cleaner candles"
 msgstr "すっきりしたローソク足"
@@ -5143,6 +5161,9 @@ msgstr "OpenCodeはファイルの編集、コマンドの実行、ページの�
 msgid "OpenCode follows its own permission settings: by default it works without asking."
 msgstr "OpenCodeは自身の権限設定に従います。初期設定では確認せずに作業します。"
 
+msgid "OpenCode plans and reads, and changes nothing."
+msgstr "OpenCode は計画と読み取りだけを行い、何も変更しません。"
+
 msgid "OpenCode, and a page for your agents"
 msgstr "OpenCodeとエージェントのページ"
 
@@ -5578,6 +5599,9 @@ msgstr "発注時刻"
 
 msgid "Placement"
 msgstr "配置"
+
+msgid "Plan"
+msgstr "計画"
 
 msgid "Play"
 msgstr "再生"

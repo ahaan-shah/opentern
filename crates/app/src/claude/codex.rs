@@ -16,8 +16,9 @@ use std::sync::{Arc, Mutex};
 
 fn policy(mode: Mode) -> &'static str {
     match mode {
-        // Asks before anything it doesn't know is safe.
-        Mode::Manual => "untrusted",
+        // Asks before anything it doesn't know is safe (a chat in a mode
+        // Codex hasn't got asks too).
+        Mode::Manual | Mode::AcceptEdits | Mode::Plan => "untrusted",
         // Works freely in the scripts folder; asks to go outside it.
         Mode::Auto => "on-request",
     }
@@ -50,6 +51,8 @@ struct State {
     launch: Option<(Value, Option<String>)>,
     /// Pages of the model list so far.
     pages: Vec<Value>,
+    /// The user's skills: (name, its file), for `/name` messages.
+    skills: Vec<(String, String)>,
 }
 
 pub struct Codex {
@@ -183,12 +186,10 @@ impl Codex {
             input.push(json!({"type": "text", "text": text}));
         }
         let Ok(mut st) = self.st.lock() else { return };
+        let item = command(text, &st.skills).unwrap_or_else(|| json!(input));
         match st.thread.clone() {
-            Some(thread) => {
-                let p = turn(&thread, json!(input), &st);
-                request(&self.stdin, &mut st, "turn", "turn/start", p);
-            }
-            None => st.queued.push(json!(input)),
+            Some(thread) => go(&self.stdin, &mut st, &thread, item),
+            None => st.queued.push(item),
         }
     }
 
@@ -256,6 +257,138 @@ impl Codex {
             st.effort = (!level.is_empty()).then(|| level.to_string());
         }
     }
+}
+
+/// Sends a queued or new message: a turn, or one of Codex's own requests
+/// (`{"call", "params"}`, from `command`).
+fn go(stdin: &Mutex<ChildStdin>, st: &mut State, thread: &str, item: Value) {
+    match item["call"].as_str() {
+        Some(method) => {
+            let mut p = item["params"].clone();
+            p["threadId"] = json!(thread);
+            request(stdin, st, "command", method, p);
+        }
+        None => {
+            let p = turn(thread, item, st);
+            request(stdin, st, "turn", "turn/start", p);
+        }
+    }
+}
+
+/// A `/command` message as Codex takes it: compact and review are its
+/// own requests, a skill goes as a skill input. None for plain text.
+fn command(text: &str, skills: &[(String, String)]) -> Option<Value> {
+    let (name, args) = super::slash::parse(text)?;
+    match name {
+        "compact" => Some(json!({"call": "thread/compact/start", "params": {}})),
+        "review" => {
+            let target = if args.is_empty() {
+                json!({"type": "uncommittedChanges"})
+            } else if (7..=40).contains(&args.len()) && args.chars().all(|c| c.is_ascii_hexdigit()) {
+                json!({"type": "commit", "sha": args})
+            } else {
+                json!({"type": "baseBranch", "branch": args})
+            };
+            Some(json!({"call": "review/start", "params": {"target": target}}))
+        }
+        _ => {
+            let (n, path) = skills.iter().find(|(n, _)| n == name)?;
+            let mut input = vec![json!({"type": "skill", "name": n, "path": path})];
+            if !args.is_empty() {
+                input.push(json!({"type": "text", "text": args}));
+            }
+            Some(json!(input))
+        }
+    }
+}
+
+/// The user's skills, asked of a short-lived app server (no request goes
+/// to the model), with Codex's own commands first. Just those on failure.
+pub fn skills(exe: std::path::PathBuf, cwd: std::path::PathBuf) -> Receiver<Vec<super::slash::Slash>> {
+    let (tx, rx) = unbounded();
+    let _ = std::thread::Builder::new().name("codex-skills".into()).spawn(move || {
+        let r = ask_once(&exe, &cwd, "skills/list", json!({}), std::time::Duration::from_secs(20));
+        let _ = tx.send(r.map(|r| super::slash::of_codex_skills(&r)).unwrap_or_default());
+    });
+    rx
+}
+
+/// One request to a short-lived app server: its result.
+fn ask_once(
+    exe: &std::path::Path,
+    cwd: &std::path::Path,
+    method: &str,
+    params: Value,
+    limit: std::time::Duration,
+) -> Option<Value> {
+    let _ = std::fs::create_dir_all(cwd);
+    let mut cmd = Command::new(exe);
+    super::accounts::apply(
+        &mut cmd,
+        super::Agent::Codex,
+        &super::accounts::current(super::Agent::Codex),
+    );
+    let _relay = super::proxy::apply(&mut cmd);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    let mut child = cmd
+        .arg("app-server")
+        .current_dir(cwd)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let (Some(mut sin), Some(sout)) = (child.stdin.take(), child.stdout.take()) else {
+        let _ = child.kill();
+        return None;
+    };
+    let (lines_tx, lines) = unbounded();
+    let _ = std::thread::Builder::new()
+        .name("codex-once-read".into())
+        .spawn(move || {
+            for line in BufReader::new(sout).lines() {
+                let Ok(line) = line else { break };
+                if let Ok(v) = serde_json::from_str::<Value>(&line)
+                    && lines_tx.send(v).is_err()
+                {
+                    break;
+                }
+            }
+        });
+    let mut say = |v: Value| {
+        let _ = writeln!(sin, "{v}");
+        let _ = sin.flush();
+    };
+    say(
+        json!({"id": 1, "method": "initialize", "params": {"clientInfo": {"name": "opentern", "title": "Opentern", "version": env!("CARGO_PKG_VERSION")}}}),
+    );
+    let end = std::time::Instant::now() + limit;
+    let mut out = None;
+    while let Ok(v) = lines.recv_deadline(end) {
+        if v.get("method").is_some() {
+            continue;
+        }
+        match v["id"].as_u64() {
+            Some(_) if v.get("error").is_some() => break,
+            Some(1) => {
+                say(json!({"method": "initialized"}));
+                say(json!({"id": 2, "method": method, "params": params}));
+            }
+            Some(2) => {
+                out = Some(v["result"].clone());
+                break;
+            }
+            _ => {}
+        }
+    }
+    drop(sin);
+    let _ = child.kill();
+    let _ = child.wait();
+    out
 }
 
 /// A `turn/start`'s parameters.
@@ -643,11 +776,29 @@ fn handle(v: &Value, stdin: &Mutex<ChildStdin>, st: &mut State) -> Vec<Event> {
                         level: level.to_string(),
                     });
                 }
-                for input in std::mem::take(&mut st.queued) {
-                    let p = turn(&thread, input, st);
-                    request(stdin, st, "turn", "turn/start", p);
+                for item in std::mem::take(&mut st.queued) {
+                    go(stdin, st, &thread, item);
                 }
+                // The user's skills, for their `/` commands.
+                request(stdin, st, "skills", "skills/list", json!({}));
             }
+            ("skills", None) => {
+                let list = super::slash::of_codex_skills(&v["result"]);
+                st.skills = list.iter().map(|s| (s.name.clone(), s.path.clone())).collect();
+                let mut all = super::slash::codex_own();
+                all.extend(list);
+                out.push(Event::Commands(all));
+            }
+            ("command", Some(e)) => out.push(Event::Done {
+                usage: Usage::default(),
+                cost: 0.0,
+                error: true,
+                message: if e.is_empty() {
+                    "Codex couldn't do that.".to_string()
+                } else {
+                    e.to_string()
+                },
+            }),
             // An old thread that's gone: start a new one.
             ("resume", Some(_)) => {
                 if let Some((start, _)) = st.launch.clone() {
@@ -777,6 +928,10 @@ fn handle(v: &Value, stdin: &Mutex<ChildStdin>, st: &mut State) -> Vec<Event> {
                 if !st.streamed.remove(&id) {
                     out.push(Event::Text(item["text"].as_str().unwrap_or("").to_string()));
                 }
+            } else if item["type"] == "exitedReviewMode" {
+                // A review's findings (`/review`).
+                out.push(Event::TextStart);
+                out.push(Event::Text(item["review"].as_str().unwrap_or("").to_string()));
             } else if let Some((text, error)) = outcome(item) {
                 out.push(Event::ToolResult { id, text, error });
             }
@@ -848,6 +1003,31 @@ mod tests {
         assert_eq!(diff_of(&ch), "- a\n+ b\n  c");
         let ch = json!([{"path": "/s/hi.txt", "kind": {"type": "add"}, "diff": "hi\n"}]);
         assert_eq!(diff_of(&ch), "+ hi");
+    }
+
+    #[test]
+    fn slash_commands_become_codex_requests() {
+        let skills = [("pdf".to_string(), "/s/pdf/SKILL.md".to_string())];
+        assert_eq!(command("/compact", &skills).unwrap()["call"], "thread/compact/start");
+        let r = command("/review", &skills).unwrap();
+        assert_eq!(
+            (r["call"].as_str(), r["params"]["target"]["type"].as_str()),
+            (Some("review/start"), Some("uncommittedChanges"))
+        );
+        assert_eq!(
+            command("/review main", &skills).unwrap()["params"]["target"]["branch"],
+            "main"
+        );
+        assert_eq!(
+            command("/review 9c5f780", &skills).unwrap()["params"]["target"]["sha"],
+            "9c5f780"
+        );
+        let r = command("/pdf make one", &skills).unwrap();
+        assert_eq!(
+            (r[0]["type"].as_str(), r[0]["path"].as_str(), r[1]["text"].as_str()),
+            (Some("skill"), Some("/s/pdf/SKILL.md"), Some("make one"))
+        );
+        assert!(command("/nope", &skills).is_none() && command("hello", &skills).is_none());
     }
 
     #[test]

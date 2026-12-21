@@ -304,6 +304,9 @@ msgstr "निरपेक्ष"
 msgid "Accept and restart"
 msgstr "स्वीकार करें और फिर से शुरू करें"
 
+msgid "Accept edits"
+msgstr "बदलाव स्वीकारें"
+
 msgid "Access token"
 msgstr "एक्सेस टोकन"
 
@@ -615,8 +618,14 @@ msgstr "Antigravity शुरू नहीं हो सका।"
 msgid "Antigravity didn't share your usage."
 msgstr "Antigravity ने आपका उपयोग नहीं बताया।"
 
+msgid "Antigravity edits files in your scripts folder without asking, and asks before commands."
+msgstr "Antigravity आपके स्क्रिप्ट फ़ोल्डर में फ़ाइलें बिना पूछे बदलता है, और कमांड से पहले पूछता है।"
+
 msgid "Antigravity in the agent panel"
 msgstr "एजेंट पैनल में Antigravity"
+
+msgid "Antigravity plans carefully before it does the task."
+msgstr "Antigravity काम करने से पहले ध्यान से योजना बनाता है।"
 
 msgid "Antigravity took too long to answer."
 msgstr "Antigravity ने जवाब देने में बहुत देर लगाई।"
@@ -1112,6 +1121,9 @@ msgstr "बुद्ध जयंती"
 msgid "Buenos Aires"
 msgstr "ब्यूनस आयर्स"
 
+msgid "Build"
+msgstr "बनाएँ"
+
 msgid "Built-in indicators"
 msgstr "अंतर्निहित इंडिकेटर"
 
@@ -1518,6 +1530,12 @@ msgstr "Claude Code खुद तय करता है कि क्या स
 
 msgid "Claude asks before it edits files or runs commands."
 msgstr "Claude फ़ाइल बदलने या कमांड चलाने से पहले पूछता है।"
+
+msgid "Claude edits files without asking, and asks before commands."
+msgstr "Claude फ़ाइलें बिना पूछे बदलता है, और कमांड से पहले पूछता है।"
+
+msgid "Claude plans first and changes nothing until you agree to the plan."
+msgstr "Claude पहले योजना बनाता है और जब तक आप योजना न मानें, कुछ नहीं बदलता।"
 
 msgid "Cleaner candles"
 msgstr "साफ़ कैंडल"
@@ -5143,6 +5161,9 @@ msgstr "OpenCode फ़ाइलें बदलने, कमांड चल�
 msgid "OpenCode follows its own permission settings: by default it works without asking."
 msgstr "OpenCode अपनी अनुमति सेटिंग मानता है: डिफ़ॉल्ट रूप से यह बिना पूछे काम करता है।"
 
+msgid "OpenCode plans and reads, and changes nothing."
+msgstr "OpenCode योजना बनाता और पढ़ता है, कुछ नहीं बदलता।"
+
 msgid "OpenCode, and a page for your agents"
 msgstr "OpenCode, और आपके एजेंट के लिए एक पेज"
 
@@ -5578,6 +5599,9 @@ msgstr "लगाया गया"
 
 msgid "Placement"
 msgstr "स्थान"
+
+msgid "Plan"
+msgstr "योजना"
 
 msgid "Play"
 msgstr "चलाएँ"

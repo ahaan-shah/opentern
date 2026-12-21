@@ -277,3 +277,112 @@ fn the_cursor_presses_what_the_newer_tools_change() {
         "it's shown"
     );
 }
+
+fn command(name: &str, hint: &str) -> super::slash::Slash {
+    super::slash::Slash {
+        name: name.into(),
+        about: format!("What {name} does"),
+        hint: hint.into(),
+        path: String::new(),
+    }
+}
+
+#[test]
+fn slash_lists_the_agents_commands_as_you_type() {
+    use super::Agent;
+    let mut d = start("lean-slash");
+    d.app.layout.widget = Some(crate::shell::Widget::Claude);
+    d.app.claude_load();
+    d.app.claude.added = Agent::ALL.to_vec();
+    d.app.claude.agent = Some(Agent::Claude);
+    // Listed already: nothing is asked of the CLI.
+    d.app.claude.slash_asked.insert(Agent::Claude);
+    d.app.claude.slash.insert(
+        Agent::Claude,
+        vec![
+            command("compact", "<optional instructions>"),
+            command("context", ""),
+            command("review", "<pr>"),
+        ],
+    );
+    let id = egui::Id::new("claude-input");
+    for _ in 0..3 {
+        d.ctx.memory_mut(|m| m.request_focus(id));
+        d.frame(vec![]);
+    }
+    let set = |d: &mut Driver, s: &str| {
+        d.app.claude.input = s.into();
+        d.frame(vec![]);
+        d.frame(vec![]);
+    };
+    set(&mut d, "/");
+    let texts = d.texts();
+    assert!(
+        ["/compact", "/context", "/review"]
+            .iter()
+            .all(|n| texts.iter().any(|t| t == n)),
+        "{texts:?}"
+    );
+    // Above the box, as wide as it.
+    let row = d.text_rect("/compact").unwrap();
+    let boxed = d.app.claude.composer.unwrap();
+    assert!(
+        row.bottom() < boxed.top() && row.left() < boxed.left() + 30.0,
+        "{row:?} {boxed:?}"
+    );
+    set(&mut d, "/con");
+    let texts = d.texts();
+    assert!(
+        texts.iter().any(|t| t == "/context") && !texts.iter().any(|t| t == "/review"),
+        "{texts:?}"
+    );
+    // Down, then Tab: the second one is filled in.
+    set(&mut d, "/co");
+    d.key(egui::Key::ArrowDown, egui::Modifiers::NONE);
+    d.key(egui::Key::Tab, egui::Modifiers::NONE);
+    d.frame(vec![]);
+    assert_eq!(d.app.claude.input, "/context ");
+    assert!(!d.texts().iter().any(|t| t == "/compact"), "closed once filled in");
+    // Esc closes it until the text changes.
+    set(&mut d, "/re");
+    d.key(egui::Key::Escape, egui::Modifiers::NONE);
+    d.frame(vec![]);
+    assert!(!d.texts().iter().any(|t| t == "/review"));
+    set(&mut d, "/rev");
+    assert!(d.texts().iter().any(|t| t == "/review"));
+    // Enter on one that needs more fills it in and waits.
+    d.key(egui::Key::Enter, egui::Modifiers::NONE);
+    d.frame(vec![]);
+    assert_eq!(d.app.claude.input, "/review ");
+    // Plain text: no list.
+    set(&mut d, "hello /compact");
+    assert!(!d.texts().iter().any(|t| t == "/compact"));
+}
+
+#[test]
+fn each_agent_offers_its_own_modes() {
+    use super::Agent;
+    use super::process::Mode;
+    assert_eq!(
+        Mode::offered(Agent::Claude),
+        [Mode::Manual, Mode::AcceptEdits, Mode::Auto, Mode::Plan]
+    );
+    assert_eq!(Mode::offered(Agent::Codex), [Mode::Manual, Mode::Auto]);
+    assert_eq!(Mode::offered(Agent::OpenCode), [Mode::Manual, Mode::Auto, Mode::Plan]);
+    // A mode an agent hasn't got asks first.
+    assert_eq!(Mode::Plan.fit(Agent::Codex), Mode::Manual);
+    assert_eq!(Mode::AcceptEdits.fit(Agent::OpenCode), Mode::Manual);
+    let mut d = start("lean-modes");
+    d.app.claude_load();
+    d.app.claude.agent = Some(Agent::Claude);
+    d.app.claude_set_mode(Mode::Plan);
+    d.app.claude.agent = Some(Agent::Codex);
+    assert_eq!(
+        d.app.claude.mode_for(Agent::Codex),
+        Mode::Auto,
+        "each remembers its own"
+    );
+    assert_eq!(d.app.claude.mode_for(Agent::Claude), Mode::Plan);
+    let chat = d.app.new_chat();
+    assert_eq!(d.app.claude.chat_mut(chat).unwrap().mode, Mode::Auto);
+}

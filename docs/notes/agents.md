@@ -624,6 +624,47 @@ descriptions) sent with every request, about 9k tokens.
 - Tests: `claude/lean_tests.rs`; `surface::tests::the_tools_sent_stay_small`
   prints the size and fails over 12,500 bytes.
 
+## Modes and slash commands per agent (Dec 2026, `claude/slash.rs`)
+The maintainer (22 Dec 2026): each agent's own modes, and its `/` commands
+listed as you type, "exactly like the CLIs", in the panel's own look.
+- **Modes** (`process::Mode`, `Mode::offered`): Claude Code and Antigravity
+  Ask first, Accept edits, Auto, Plan (Claude's `manual`, `acceptEdits`,
+  `auto`, `plan`; agy's `default`, `accept-edits`, `auto`, `plan`, checked
+  live from its `session/new`); Codex Ask first (`untrusted`) and Auto
+  (`on-request`); OpenCode Ask first (Build, started with `OPENCODE_ASK`),
+  Build and Plan, through its `mode` config option (`mode_option_of`; it
+  has no `modes` list). Ask first is in every one. Each agent remembers its
+  own (`Claude::modes`, saved like efforts); a mode an agent hasn't got
+  falls back to Ask first (`Mode::fit`). Modes that never ask (bypass,
+  don't ask, full access) aren't offered.
+- **Where the lists come from**, asked once a run when `/` is first typed:
+  Claude Code's `initialize` answer from a short-lived `claude -p`
+  (`process::commands`; no model request); Antigravity's and OpenCode's
+  `available_commands_update`, so `/` opens the chat's session early, as
+  agy's model menu does (`claude_open_acp`); Codex's app server has no
+  list, so the panel offers its own requests, `/compact`
+  (`thread/compact/start`) and `/review [branch|commit]` (`review/start`,
+  the review shown from `exitedReviewMode`), and the user's skills
+  (`skills/list`, sent as a `skill` input). Codex's `/goal` is left out: it
+  wasn't checked that it starts a turn. Claude's `/model`, `/effort`,
+  `/fast` (the panel's menus), `/clear` (New chat) and screen-only ones
+  (color, focus, rename, heapdump) are left out (`slash::LEFT_OUT`).
+- **Sent as typed:** a message that's a command goes without the context
+  block and, for ACP, before the `<opentern_about>` facts, which wait for
+  the next message; Claude Code gets it as plain text (it reads a command
+  only at a message's start). Its local commands (`/context`, `/usage`)
+  answer with a `<synthetic>` message, not streamed: the panel shows it.
+- **The list** (`slash_list`): opens upwards from the message box at its
+  width; names that start with the text first, then names with it inside,
+  then descriptions (from 3 letters). Up/Down move, Tab fills it in, Enter
+  fills it in and runs one whose argument is optional, Esc closes it until
+  the text changes (egui drops a field's focus on Esc first, so it's read
+  regardless). Still: `claude-slash[:text]` (made-up commands).
+- Tests: `lean_tests::slash_lists_the_agents_commands_as_you_type`,
+  `each_agent_offers_its_own_modes`, `slash::tests`,
+  `codex::tests::slash_commands_become_codex_requests`,
+  `acp::tests::modes_map_to_each_agents_own`.
+
 ## The agent at work (Dec 2026)
 After a TradingView-style "AI marks up the chart" video. Settings →
 General → "Agent animations" (`App::agent_anim`, store key
