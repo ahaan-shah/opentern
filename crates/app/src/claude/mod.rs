@@ -17,6 +17,7 @@ pub mod charts;
 pub mod codex;
 pub mod control;
 pub mod cursor;
+pub mod dot;
 pub mod effort;
 pub mod flow;
 pub mod locate;

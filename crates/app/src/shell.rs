@@ -1569,12 +1569,12 @@ impl App {
                 let on = !self.chart.adj;
                 self.chart.set_adj(on);
             }
-            if self.chart.can_ext()
-                && small_button(ui, t, tr("EXT"), self.chart.ext)
-                    .on_hover_text(tr("Extended trading hours"))
-                    .clicked()
-            {
-                self.toggle_ext();
+            if self.chart.can_ext() {
+                let ext = small_button(ui, t, tr("EXT"), self.chart.ext).on_hover_text(tr("Extended trading hours"));
+                cursor::mark(ui, Spot::Bar("ext"), ext.rect);
+                if ext.clicked() {
+                    self.toggle_ext();
+                }
             }
             if small_button(ui, t, "%", self.chart.percent)
                 .on_hover_text(self.keys.tip(tr("Percent scale"), Action::PercentScale))
@@ -1594,6 +1594,7 @@ impl App {
                 );
                 let resp = small_button(ui, t, &clock, false)
                     .on_hover_text(crate::timezones::choice_name(&self.chart.style.timezone));
+                cursor::mark(ui, Spot::Bar("clock"), resp.rect);
                 self.still_open(ui, &resp, "timezone");
                 egui::Popup::menu(&resp)
                     .align(egui::RectAlign::TOP_END)

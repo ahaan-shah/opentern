@@ -184,7 +184,7 @@ pub struct App {
     still_measure: bool,
     /// `agent-draw`: the agent's cursor drawing sample markup.
     still_agent: bool,
-    /// `agent-use:<screener|columns|lab|report|indices|overview|charts|panel|side|paint|theme|flags|alert|replay|remove>`: the agent
+    /// `agent-use:<screener|columns|lab|report|indices|overview|charts|panel|side|paint|settings|hide|bars|theme|flags|alert|replay|remove>`: the agent
     /// using that part of the app.
     still_use: Option<String>,
     /// `agent-type`: a made-up agent writing a script, then editing it:
@@ -3683,6 +3683,12 @@ impl App {
                 "appearance",
                 json!({"action": "set", "look": {"up": "#2962FF", "down": "#FF9800", "background": "#10141F"}}),
             )],
+            "settings" => vec![(
+                "settings",
+                json!({"action": "set", "chart": {"show_volume": false, "countdown": false, "timezone": "America/New_York"}}),
+            )],
+            "hide" => vec![("indicator", json!({"action": "hide", "name": "Volume"}))],
+            "bars" => vec![("chart_view", json!({"action": "chart_type", "type": "heikin_ashi"}))],
             "theme" => vec![("appearance", json!({"action": "theme", "name": "toggle"}))],
             "flags" => {
                 let all = self.watchlist();

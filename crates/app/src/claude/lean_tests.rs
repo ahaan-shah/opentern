@@ -2,7 +2,7 @@
 //! `help`, a wrong call's how-to, settings, the newer chart_view actions,
 //! the context sent with each message, and the cursor's presses for them.
 
-use super::cursor::{Spot, Step};
+use super::cursor::{Place, Spot, Step};
 use crate::drive::Driver;
 use serde_json::{Value, json};
 
@@ -212,27 +212,35 @@ fn the_cursor_presses_what_the_newer_tools_change() {
     let mut d = start("lean-leads");
     let press = |s: Spot| vec![Step::press(s)];
     let leads = |d: &mut Driver, name: &str, a: Value| d.app.agent_leads(name, &a);
+    let id = d.app.chart.id;
+    // A setting: where it shows, and nowhere when it shows nowhere.
+    let logos = !d.app.logos.enabled;
     assert_eq!(
         leads(
             &mut d,
             "settings",
-            json!({"action": "set", "app": {"symbol_logos": false}})
+            json!({"action": "set", "app": {"symbol_logos": logos}})
         ),
-        press(Spot::Bar("settings"))
+        press(Spot::Setting(id, Place::Legend))
     );
-    assert_eq!(
-        leads(&mut d, "appearance", json!({"action": "font", "name": "Inter"})),
-        press(Spot::Bar("settings"))
-    );
-    // A chart setting sweeps across the chart instead.
-    assert!(
-        leads(
-            &mut d,
+    for (tool, a) in [
+        (
             "settings",
-            json!({"action": "set", "chart": {"countdown": false}})
-        )
-        .is_empty()
+            json!({"action": "set", "app": {"alert_sound": {"volume": 50}}}),
+        ),
+        ("settings", json!({"action": "set", "chart": {"right_margin": 30}})),
+        ("appearance", json!({"action": "font", "name": "Inter"})),
+        ("chart_view", json!({"action": "sync", "symbol": true})),
+    ] {
+        assert!(leads(&mut d, tool, a.clone()).is_empty(), "{a}");
+    }
+    let on = d.app.chart.style.countdown;
+    let countdown = |on: bool| json!({"action": "set", "chart": {"countdown": on}});
+    assert_eq!(
+        leads(&mut d, "settings", countdown(!on)),
+        press(Spot::Setting(id, Place::Price))
     );
+    assert!(leads(&mut d, "settings", countdown(on)).is_empty(), "already so");
     let line = leads(&mut d, "chart_view", json!({"action": "chart_type", "type": "line"}));
     assert_eq!(line, press(Spot::Bar("bars")));
     let kind = d.app.chart.style.kind.name().to_string();
@@ -276,6 +284,93 @@ fn the_cursor_presses_what_the_newer_tools_change() {
         leads(&mut d, "workspaces", json!({"action": "switch", "number": 2})).is_empty(),
         "it's shown"
     );
+}
+
+#[test]
+fn a_setting_changes_as_the_cursor_presses_where_it_shows() {
+    let mut d = start("lean-setting");
+    d.app.agent_anim = true;
+    d.app.chart.style.show_volume = true;
+    d.app.chart.style.countdown = true;
+    d.frame(vec![]);
+    let vol = |d: &mut Driver| d.texts().iter().any(|t| t.starts_with("Vol ") && t != "Vol 20");
+    assert!(vol(&mut d));
+    let a = json!({"action": "set", "chart": {"show_volume": false, "countdown": false}});
+    assert!(
+        d.app.claude_tool(1, "r", &json!(1), "settings", &a).is_none(),
+        "it waits"
+    );
+    d.frame(vec![]);
+    assert!(vol(&mut d), "not before the press");
+    // One place after the other, each changed as it's pressed.
+    let mut steps = Vec::new();
+    for _ in 0..180 {
+        d.frame(vec![]);
+        let s = (d.app.chart.style.show_volume, d.app.chart.style.countdown);
+        if steps.last() != Some(&s) {
+            steps.push(s);
+        }
+    }
+    assert_eq!(steps, [(true, true), (true, false), (false, false)]);
+    assert!(!vol(&mut d));
+}
+
+#[test]
+fn an_indicator_fades_where_it_is_when_hidden() {
+    let mut d = start("lean-hide");
+    d.app.agent_anim = true;
+    let id = d.app.chart.id;
+    let vol = |d: &Driver| {
+        let s = d.app.chart.studies.iter().find(|s| s.meta().id == "volume").unwrap();
+        (s.uid, s.visible)
+    };
+    let uid = vol(&d).0;
+    let a = |on: bool| json!({"action": if on { "show" } else { "hide" }, "name": "Volume"});
+    assert_eq!(
+        d.app.agent_leads("indicator", &a(false)),
+        [Step::erase(Spot::Study(id, uid))]
+    );
+    assert!(d.app.agent_leads("indicator", &a(true)).is_empty(), "already shown");
+    assert!(d.app.claude_tool(1, "r", &json!(1), "indicator", &a(false)).is_none());
+    d.frame(vec![]);
+    assert!(vol(&d).1, "not before the press");
+    for _ in 0..120 {
+        d.frame(vec![]);
+    }
+    assert!(!vol(&d).1);
+    assert_eq!(
+        d.app.agent_leads("indicator", &a(true)),
+        [Step::press(Spot::Study(id, uid))]
+    );
+}
+
+#[test]
+fn chart_types_melt_into_each_other() {
+    let mut d = start("lean-melt");
+    d.app.agent_anim = true;
+    let id = d.app.chart.id;
+    let set = |d: &mut Driver, kind: &str| {
+        let a = json!({"action": "chart_type", "type": kind});
+        let _ = d.app.claude_tool(1, "r", &json!(1), "chart_view", &a);
+        let was = d.app.chart.style.kind;
+        for _ in 0..120 {
+            d.frame(vec![]);
+            if d.app.chart.style.kind != was {
+                break;
+            }
+        }
+        d.app.cursor.melting(id)
+    };
+    // Heikin Ashi has bars of its own, one for each; bricks don't.
+    assert!(set(&mut d, "heikin_ashi"));
+    let bars = d.app.chart.bars.clone();
+    for _ in 0..60 {
+        d.frame(vec![]);
+    }
+    assert!(!d.app.cursor.melting(id), "done");
+    assert_eq!(d.app.chart.bars.len(), bars.len(), "its bars are its own again");
+    assert!(set(&mut d, "line"));
+    assert!(!set(&mut d, "renko"));
 }
 
 fn command(name: &str, hint: &str) -> super::slash::Slash {

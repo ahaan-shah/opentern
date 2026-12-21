@@ -1,5 +1,5 @@
-//! The agent at work on the chart: its cursor (a pointer and a pill with
-//! its name, a short trail of ghosts behind it) glides to each drawing it
+//! The agent at work on the chart: its cursor (a dot of light in its colour,
+//! `claude/dot.rs`) glides to each drawing it
 //! adds and drags it out point by point, as a person would. The drawings
 //! are already in the chart (the tool answered at once); this only plays
 //! them back, so the agent never waits on it. A drawing still waiting its
@@ -12,7 +12,7 @@ use super::Chart;
 use super::draw::{Anchor, Drawing, Geo};
 use crate::motion;
 use crate::theme::{self, Theme};
-use egui::{Color32, CornerRadius, Painter, Pos2, Rect, Stroke, pos2, vec2};
+use egui::{Color32, CornerRadius, Painter, Pos2, Rect, Stroke, vec2};
 use std::collections::VecDeque;
 
 /// The cursor's move to a drawing's first point.
@@ -36,13 +36,11 @@ const LINGER: f64 = 1.4;
 const FADE: f64 = 0.4;
 /// A study the agent added draws in from the left over this long.
 const SWEEP: f64 = 0.9;
-/// The trail: ghosts this far behind (s).
-const GHOSTS: [f64; 3] = [0.05, 0.1, 0.15];
 
 /// One chart's agent cursor and the drawings it has yet to draw.
 #[derive(Default)]
 pub struct Show {
-    /// The agent's name on the pill.
+    /// The agent's name (the dot's colour goes by it).
     pub name: String,
     /// Drawings waiting their turn (ids).
     queue: VecDeque<u64>,
@@ -423,25 +421,19 @@ impl Show {
             self.trail.pop_front();
         }
         let p = p.with_clip_rect(g.rect.expand(2.0));
-        let name = if self.name.is_empty() {
-            "Agent"
-        } else {
-            self.name.as_str()
+        let dot = crate::claude::dot::Dot {
+            name: &self.name,
+            at,
+            trail: &self.trail,
+            alpha,
+            // It lets go of what it just drew.
+            pressed: self.fresh.last().and_then(|(id, when)| {
+                let d = chart.drawings.iter().find(|d| d.id == *id)?;
+                Some((*when, g.pos(*d.pts.last()?)))
+            }),
+            now,
         };
-        // Ghosts where it was a moment ago, fainter the older.
-        for (k, back) in GHOSTS.iter().enumerate().rev() {
-            let when = now - back;
-            let Some(&(_, q)) = self.trail.iter().rev().find(|(w, _)| *w <= when) else {
-                continue;
-            };
-            if q.distance(at) < 6.0 {
-                continue;
-            }
-            let a = alpha * [0.32, 0.18, 0.09][k];
-            pill(&p, t, q, name, a, false);
-        }
-        pill(&p, t, at, name, alpha, true);
-        pointer(&p, at, alpha);
+        crate::claude::dot::paint(&p, t, dot);
     }
 }
 
@@ -473,24 +465,8 @@ fn pan_for(chart: &Chart, pts: &[Anchor], plot_w: f32) -> Option<(f64, f64)> {
     Some((right, to))
 }
 
-/// The pill with the agent's name: the accent, a soft glow (a ghost in the
-/// trail is the pill alone).
-pub(crate) fn pill(p: &Painter, t: &Theme, tip: Pos2, name: &str, alpha: f32, glow: bool) {
-    // By the window's right or bottom edge it moves in, so the name still
-    // reads.
-    let w = p.layout_no_wrap(name.to_string(), theme::medium(11.5), t.text).size().x + 20.0;
-    let edge = p.ctx().content_rect().max - vec2(w, 26.0);
-    let at = (tip + vec2(11.0, 15.0)).min(edge);
-    // Beside the pointer, not under it.
-    let at = if at.x < tip.x + 11.0 && at.y < tip.y + 11.0 {
-        pos2(tip.x - w - 2.0, at.y)
-    } else {
-        at
-    };
-    pill_at(p, t, at, name, alpha, glow);
-}
-
-/// The pill with its top left at `at` (the Script Editor's caret has it).
+/// A pill with the agent's name, its top left at `at` (the Editor's caret
+/// has it), in the accent with a soft glow.
 pub(crate) fn pill_at(p: &Painter, t: &Theme, at: Pos2, name: &str, alpha: f32, glow: bool) {
     let font = theme::medium(11.5);
     let ink = crate::widgets::ink_on(t.accent);
@@ -519,31 +495,4 @@ pub(crate) fn pill_at(p: &Painter, t: &Theme, at: Pos2, name: &str, alpha: f32, 
     if glow {
         p.galley(r.center() - gal.size() / 2.0, gal, motion::with_alpha(ink, alpha));
     }
-}
-
-/// An arrow pointer with its tip at `tip`.
-pub(crate) fn pointer(p: &Painter, tip: Pos2, alpha: f32) {
-    let pts: Vec<Pos2> = [
-        (0.0, 0.0),
-        (0.0, 15.0),
-        (3.9, 11.4),
-        (6.6, 17.0),
-        (8.9, 16.0),
-        (6.3, 10.5),
-        (11.2, 10.5),
-    ]
-    .iter()
-    .map(|(x, y)| pos2(tip.x + x, tip.y + y))
-    .collect();
-    p.add(egui::Shape::convex_polygon(
-        pts.clone(),
-        Color32::TRANSPARENT,
-        Stroke::new(3.0, motion::with_alpha(Color32::from_black_alpha(90), alpha)),
-    ));
-    p.add(egui::Shape::Path(egui::epaint::PathShape {
-        points: pts,
-        closed: true,
-        fill: motion::with_alpha(Color32::WHITE, alpha),
-        stroke: Stroke::new(1.1, motion::with_alpha(Color32::from_gray(20), alpha)).into(),
-    }));
 }

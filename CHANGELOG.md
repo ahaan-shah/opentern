@@ -10,12 +10,13 @@
 - **New alerts remember how to tell you:** each new alert starts with the last one's "Notify me" choices (notification, sound and its tone, webhook, Telegram, email), so Telegram picked once isn't missed the next time. This includes alerts the agent sets. If Telegram or email isn't set up any more, it starts off and says where to set it up.
 - Clicking the **Update available** notification makes the update button in the right-hand bar light up and breathe a few times, so it's easy to find.
 
-- **The agent can do more of what you can:** change the chart and app settings (volume, countdown, time zone, margins, extended hours, logos, number style, alert sound, what happens when Opentern is closed), the font, multi-chart sync and how new charts start, the magnet, and hide or lock every drawing. It can also save or copy a chart picture. You see each change happen: the agent's cursor presses the button, settings sweep across the chart, and going to a date or zooming glides there.
+- **The agent can do more of what you can:** change the chart and app settings (volume, countdown, time zone, margins, extended hours, logos, number style, alert sound, what happens when Opentern is closed), the font, multi-chart sync and how new charts start, the magnet, and hide or lock every drawing. It can also save or copy a chart picture. You see each change happen where it shows: the agent's cursor presses the button, the price tag or the clock, chart types melt into each other, and going to a date or zooming glides there.
 
 - **Each agent's own modes:** Claude and Antigravity offer Ask first, Accept edits, Auto and Plan; Codex Ask first and Auto; OpenCode Ask first, Build and Plan. Each agent remembers the one you picked.
 - **Slash commands in the agent panel:** type `/` and the agent's own commands show above the message box, narrowing as you type. Arrow keys pick one, Tab fills it in and Enter runs it, as in the agents' terminal apps. Codex gets `/compact`, `/review` and your skills.
 
 ### Changed
+- **The agent's cursor** is a small glowing dot in the agent's own colour, with no name tag covering what it points at. It trails light as it moves and ripples when it presses.
 - **Agents are cheaper and quicker on every message:** Opentern's tools take about a third of the space they did, the full how-to is read only when needed, and answers are compact. The agent gets only a few lines about Opentern, so a chat works like the same agent in a terminal.
 - Telegram alerts look better: a coloured dot and a bold headline that says what happened ("🟢 BTCUSDT crossed up 45,627.68"), then lined-up rows with the price now, today's change (when the symbol is in a watchlist), the exchange, interval and list, and your own message below.
 - A saved Telegram token, email password or data provider key shows as a filled box of dots, so it's clear it's there; paste over it to replace it. Saving a new Telegram token or email password says "Saved in your keychain."
@@ -24,6 +25,7 @@
 - The India hotlist follows NSE's NIFTY 50 list, checked weekly. It had six companies that left the index and missed six that joined (Tata Motors' passenger car business, TMPV, was missing).
 
 ### Fixed
+- **See-through candles** no longer make the open, high, low and close values, the bar change and the last price's label and line see-through too (issue #149).
 - **Symbol search:** typing a ticker and pressing Enter opens exactly that ticker at once, instead of waiting a second and sometimes opening a near match. Results also show up about ten times faster as you type.
 - **Hotlists and the crypto market map** no longer show pairs an exchange stopped trading (a delisted coin was the top gainer at +65%).
 - The **bar countdown** no longer sits at 00:00 on a pair that stopped trading.

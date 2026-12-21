@@ -14,6 +14,12 @@ pub fn c32(c: Rgba) -> Color32 {
     Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), c.a())
 }
 
+/// The colour without its transparency: text and tags in the bars' colours,
+/// which must read however see-through the bars are.
+pub fn solid(c: Rgba) -> Color32 {
+    Color32::from_rgb(c.r(), c.g(), c.b())
+}
+
 pub fn rgba(c: Color32) -> Rgba {
     let [r, g, b, a] = c.to_srgba_unmultiplied();
     Rgba(u32::from_be_bytes([r, g, b, a]))

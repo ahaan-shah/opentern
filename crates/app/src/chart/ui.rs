@@ -6,9 +6,9 @@ use super::input_markers::InputMarkers;
 use super::paint::{self, XMap, YMap, band_quad, polyline, rect_mesh, snap, styled_hline, styled_vline};
 use super::scale;
 use super::scripted::Which;
-use super::style::{ChartStyle, Palette, SeriesKind, c32};
+use super::style::{ChartStyle, Palette, SeriesKind, c32, solid};
 use super::{Chart, CompareMode, PaneScale, StudyView};
-use crate::claude::cursor::{self, Spot};
+use crate::claude::cursor::{self, Place, Spot};
 use crate::format;
 use crate::i18n::{date, tr, trc, trf, trm};
 use crate::icons::ph;
@@ -1603,7 +1603,25 @@ fn show_as(
                 cursor::mark_at(&p, Spot::PaintFrom(chart.id), pos2(g.rect.left() + 12.0, mid));
                 cursor::mark_at(&p, Spot::PaintTo(chart.id), pos2(g.rect.right() - 4.0, mid));
             }
-            None => draw_series(&p, chart, &g.y, &x, first, last, ppp, g.rect, &pal),
+            None => match cursor::fading(ui, chart.id) {
+                // The agent changed the chart type: one melts into the other.
+                Some((was, u)) => {
+                    let mut old = p.clone();
+                    old.multiply_opacity(1.0 - u * u);
+                    let style = std::mem::replace(&mut chart.style, (*was.style).clone());
+                    let bars = was.bars.map(|b| std::mem::replace(&mut chart.bars, (*b).clone()));
+                    let end = last.min(chart.bars.len().saturating_sub(1));
+                    draw_series(&old, chart, &g.y, &x, first, end, ppp, g.rect, &pal);
+                    chart.style = style;
+                    if let Some(b) = bars {
+                        chart.bars = b;
+                    }
+                    let mut new = p.clone();
+                    new.multiply_opacity(1.0 - (1.0 - u) * (1.0 - u));
+                    draw_series(&new, chart, &g.y, &x, first, last, ppp, g.rect, &pal);
+                }
+                None => draw_series(&p, chart, &g.y, &x, first, last, ppp, g.rect, &pal),
+            },
         }
         draw_compares(&p, chart, &g.y, &x, first, last, &owns);
         super::profile::paint_overlays(&p, chart, &g.y, &x, first, last, g.rect);
@@ -1769,8 +1787,17 @@ fn show_as(
             && let Some(b) = chart.bars.last()
         {
             let up = bar_color(chart, n - 1, b);
-            let col = c32(if up { chart.style.up_body } else { chart.style.down_body });
+            let col = solid(if up { chart.style.up_body } else { chart.style.down_body });
             let yy = g.y.y(b.close);
+            if yy >= g.rect.top() && yy <= g.rect.bottom() {
+                let tag = Rect::from_min_size(
+                    pos2(scale_col.left() + 1.0, yy - tag_h / 2.0),
+                    vec2(scale_w - 2.0, tag_h),
+                );
+                cursor::mark_free(ui, Spot::Setting(chart.id, Place::Price), tag);
+            }
+            let scale = Rect::from_x_y_ranges(scale_col.x_range(), g.rect.y_range());
+            cursor::mark_free(ui, Spot::Setting(chart.id, Place::Scale), scale);
             if chart.style.last_price_line && yy >= g.rect.top() && yy <= g.rect.bottom() {
                 styled_hline(
                     &clip_painter(g.rect),
@@ -3485,13 +3512,18 @@ fn replay_cut_line(p: &Painter, xx: f32, plot: Rect, pal: &Palette, t: &Theme) {
 /// A study's painter, cut to the part the agent's sweep has reached (or
 /// left, when it's taking the study off).
 fn swept(p: &Painter, chart: &Chart, uid: u64, rect: Rect, now: f64) -> Painter {
+    // One it hides or takes away fades where it is.
     let left = cursor::shown_in(p.ctx(), Spot::Study(chart.id, uid));
-    match chart.agent.sweep(uid, now).or((left < 1.0).then_some(left)) {
+    let mut p = p.clone();
+    if left < 1.0 {
+        p.multiply_opacity(left);
+    }
+    match chart.agent.sweep(uid, now) {
         Some(f) => p.with_clip_rect(Rect::from_min_max(
             rect.min,
             pos2(rect.left() + rect.width() * f, rect.bottom()),
         )),
-        None => p.clone(),
+        None => p,
     }
 }
 
@@ -4909,7 +4941,7 @@ fn legend(
             if let (true, Some(i)) = (st.show_ohlc, idx) {
                 let b = chart.bars[i];
                 let up = bar_color(chart, i, &b);
-                let vc = c32(if up { st.up_body } else { st.down_body });
+                let vc = solid(if up { st.up_body } else { st.down_body });
                 let lay = |s: String, c: Color32| painter.layout_no_wrap(s, font.clone(), c);
                 let pair = |l: &str, v: f64| LegendCell {
                     parts: vec![lay(l.to_string(), pal.text2), lay(format::price(v, prec), vc)],
@@ -4967,11 +4999,14 @@ fn legend(
             };
             let mut right = xx - 10.0;
             let mut rows = 0;
+            // The volume is the last cell.
+            let mut last_cell = None;
             for (k, (group, at)) in groups.into_iter().zip(places).enumerate() {
                 for (cell, (row, x)) in group.into_iter().zip(at) {
                     let r = cell.paint(&painter, pos2(x, row_y(row) + 1.0));
                     right = right.max(r.right());
                     rows = rows.max(row);
+                    last_cell = Some(r);
                     if funding_tip && k == 0 {
                         ui.interact(r, ui.id().with("funding"), Sense::hover())
                             .on_hover_text(tr(
@@ -4982,6 +5017,11 @@ fn legend(
             }
             let height = LEGEND_ROW + 2.0 + rows as f32 * LEGEND_SUB_ROW;
             legend_backing(&painter, slot, pos, right, height, pal, t, false);
+            let whole = Rect::from_min_max(pos, pos2(right, pos.y + height));
+            cursor::mark(ui, Spot::Setting(chart.id, Place::Legend), whole);
+            if let Some(r) = last_cell.filter(|_| st.show_volume && idx.is_some()) {
+                cursor::mark(ui, Spot::Setting(chart.id, Place::Volume), r.expand(3.0));
+            }
             pos.y += height;
             let note = match &chart.status {
                 Status::Offline(m) => Some(m.clone()),

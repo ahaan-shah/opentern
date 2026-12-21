@@ -601,6 +601,9 @@ descriptions) sent with every request, about 9k tokens.
   providers, agents, the folders, the Editor's settings, language, agent
   animations, the price cache, the proxy, the window's title bar and start at
   login. `appearance` gained `font`.
+- **"Hide the volume" is the Volume indicator**, not `show_volume` (the figure
+  in the status line, off by default): the tool's text and answer say so, as
+  agents picked the setting and nothing seemed to happen.
 - **indicator add** takes `inputs` and `style` too (the benchmark: agents added
   an EMA, then set its length, in two calls).
 - **chart_view** gained sync, new_charts, drawings_visible, lock_drawings and
@@ -706,13 +709,29 @@ General → "Agent animations" (`App::agent_anim`, store key
     removed drawings and indicators fade or draw back as it clicks them. The
     Alert, Replay and Indicators buttons aren't pressed (the maintainer found
     it odd).
-  - *The top bar and the drawing toolbar* (Dec 2026): the gear for app
-    settings and the font, the camera for a saved or copied picture, the
+  - **The cursor is a dot** (`claude/dot.rs`; the maintainer, 22 Dec 2026: the
+    arrow sat under its own name tag, and it doesn't have to be a cursor): a
+    bead of light in the agent's own colour, nothing written beside it, a wisp
+    of light behind it as it moves, a dip and one ripple on a press. It
+    rests beside text or on a button's lower edge, never on it (`cursor::tip`). The
+    Editor's caret keeps its name tag, at the end of the line.
+  - **Motion has to mean something** (the maintainer, 22 Dec 2026: not "just
+    doing some motion randomly"). The cursor goes only to what changes, or to
+    the button the user would press for it, and the change happens there as it
+    presses; what shows nowhere (sounds, number styles, the font, chart sync,
+    margins) has no cursor at all. Chart settings go by `prefs::setting_spot`:
+    the legend, the volume figure, the price tag, the scale, the clock and EXT
+    (`Spot::Setting`, `Place`), each part of the call done as its place is
+    pressed (`settings_pressed`). Never the drag across the chart: that's a
+    brush, for new colours only.
+  - *Chart types melt* into each other in place (`Cursor::melt`, `fading`;
+    Heikin Ashi from its old bars; Renko and the like just change). An
+    indicator hidden or removed fades where it is.
+  - *The top bar and the drawing toolbar* (Dec 2026): the camera for a saved or copied picture, the
     layout menu, the multi-chart button, the chart type, Compare, the
     templates, and the magnet / lock / hide drawings buttons are pressed
     (`Spot::Bar`); a workspace's pill or "+" (`Spot::Workspace`). Each only
-    when the call changes something. Chart settings and a new chart type sweep
-    across the chart like a new look. Going to a date, panning, zooming and
+    when the call changes something. Going to a date, panning, zooming and
     reset glide there (`chart::agent::Show::glide`, the zoom on a log scale);
     a click mid-glide lands where the call put it.
   - *A new look sweeps across the chart* (`Cursor::repaint`, `old_look`): the
@@ -748,8 +767,7 @@ General → "Agent animations" (`App::agent_anim`, store key
   `scripts` = every indicator's), `hide`, `show`.
 - **Chart** (`chart/agent.rs`): drawings the agent adds are in the chart at
   once (the tool answers straight away); `Chart::agent` (`Show`) plays them
-  back: a pointer with the agent's name in an accent pill (ghost pills
-  trail it) glides to each one and drags it out point by point; a drawing
+  back: the agent's dot glides to each one and drags it out point by point; a drawing
   waiting its turn isn't painted. The chart scrolls first when a drawing is
   out of view. Studies the agent adds draw in from the left once they have
   values (`expect_studies`, `swept` in `chart/ui.rs`).
@@ -770,7 +788,7 @@ General → "Agent animations" (`App::agent_anim`, store key
   the first 3,000 bytes of a change are typed.
 - Stills: `agent-draw` (sample markup plus Bollinger Bands, 2.5 s in) and
   `agent-type` (a made-up Write, then an Edit);
-  `agent-use:<screener|columns|lab|walk|report|indices|overview|panel|side|alert|replay|remove>`
+  `agent-use:<screener|columns|lab|walk|report|indices|overview|panel|side|paint|settings|hide|bars|alert|replay|remove>`
   for the rest.
 - Checked with simulated calls (the stills) and the maintainer's own try
   with Claude; not yet with Codex, Antigravity or OpenCode.

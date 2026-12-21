@@ -130,6 +130,33 @@ impl Driver {
         texts
     }
 
+    /// Runs a frame and returns every shape it painted.
+    pub fn shapes(&mut self) -> Vec<egui::Shape> {
+        fn walk(shape: egui::Shape, out: &mut Vec<egui::Shape>) {
+            match shape {
+                egui::Shape::Vec(v) => v.into_iter().for_each(|s| walk(s, out)),
+                s => out.push(s),
+            }
+        }
+        self.time += 1.0 / 60.0;
+        let raw = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.screen)),
+            time: Some(self.time),
+            ..Default::default()
+        };
+        let app = &mut self.app;
+        let mut out = self.ctx.run_ui(raw, |ui| {
+            app.run_logic(ui.ctx());
+            app.frame(ui)
+        });
+        out.textures_delta.clear();
+        let mut shapes = Vec::new();
+        for c in out.shapes {
+            walk(c.shape, &mut shapes);
+        }
+        shapes
+    }
+
     /// Runs a frame and returns every text painted, with where and the
     /// clip rect it was painted in (which tells layers and panels apart).
     pub fn labelled_rects(&mut self) -> Vec<(String, Rect, Rect)> {
@@ -392,6 +419,37 @@ impl Drop for Driver {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Issue #149: see-through candles left the prices in their colours
+    /// see-through too.
+    #[test]
+    fn prices_read_with_see_through_candles() {
+        let mut d = Driver::new("solid-prices");
+        d.wait(|a| a.chart.bars.len() > 80);
+        let c = opentern_series::Rgba::hex(0x2962FF);
+        let s = &mut d.app.chart.style;
+        (s.up_body, s.down_body) = (c.transp(90), c.transp(90));
+        (s.last_price_label, s.show_ohlc) = (true, true);
+        let solid = egui::Color32::from_rgb(0x29, 0x62, 0xFF);
+        let last = d.app.chart.bars.last().unwrap().close;
+        let price = crate::format::price(last, d.app.chart.precision());
+        let shapes = d.shapes();
+        let inks: Vec<_> = shapes
+            .iter()
+            .filter_map(|s| match s {
+                egui::Shape::Text(t) if t.galley.text() == price => {
+                    t.galley.job.sections.first().map(|s| s.format.color)
+                }
+                _ => None,
+            })
+            .collect();
+        assert!(inks.contains(&solid), "the legend's close: {inks:?}");
+        let tag = shapes
+            .iter()
+            .any(|s| matches!(s, egui::Shape::Rect(r) if r.fill == solid && r.rect.height() < 40.0));
+        assert!(tag, "the last price's tag");
+        assert_eq!(d.app.chart.style.up_body, c.transp(90), "the candles stay as set");
+    }
 
     #[test]
     fn hotlists_say_what_period_the_change_covers() {

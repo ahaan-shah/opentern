@@ -7,6 +7,7 @@
 //! type `chart_view`'s.
 
 use super::control::{norm, st};
+use super::cursor::{Place, Spot, Step};
 use super::looks::Scope;
 use super::tools::{error, json_text, text};
 use crate::app::App;
@@ -35,7 +36,10 @@ const CHART: &[(&str, &str)] = &[
     ("show_title", "bool"),
     ("show_ohlc", "bool"),
     ("show_bar_change", "bool"),
-    ("show_volume", "bool"),
+    (
+        "show_volume",
+        "bool: the figure in the status line; the volume bars are the Volume indicator (indicator hide)",
+    ),
     ("show_study_titles", "bool"),
     ("show_study_inputs", "bool"),
     ("show_study_values", "bool"),
@@ -129,6 +133,72 @@ fn patched(style: &ChartStyle, patch: &Map<String, Value>) -> Result<ChartStyle,
 }
 
 impl App {
+    /// Where chart setting `key` shows on the active chart; `None` when
+    /// it's no one place (the bars, the grid, the margins).
+    fn setting_spot(&self, key: &str) -> Option<Spot> {
+        let c = &self.chart;
+        Some(match key {
+            "show_volume" => Spot::Setting(c.id, Place::Volume),
+            "show_title" | "show_ohlc" | "show_bar_change" => Spot::Setting(c.id, Place::Legend),
+            "show_study_titles" | "show_study_inputs" | "show_study_values" => {
+                Spot::Study(c.id, c.studies.first()?.uid)
+            }
+            "last_price_label" | "last_price_line" | "countdown" => Spot::Setting(c.id, Place::Price),
+            "precision" | "scale_font" | "study_labels" | "high_low_labels" => Spot::Setting(c.id, Place::Scale),
+            "timezone" => Spot::Bar("clock"),
+            "extended_hours" => Spot::Bar("ext"),
+            _ => return None,
+        })
+    }
+
+    /// Where the cursor goes for a `set`: to each place it changes, once.
+    /// None for what shows nowhere (sounds, number styles).
+    pub(super) fn agent_leads_settings(&self, a: &Value) -> Vec<Step> {
+        let legend = Spot::Setting(self.chart.id, Place::Legend);
+        let mut spots = Vec::new();
+        if let Some(patch) = a.get("chart").and_then(Value::as_object)
+            && let Ok(new) = patched(&self.chart.style, patch)
+        {
+            let (was, new) = (json!(self.chart.style), json!(new));
+            for (k, v) in patch {
+                let changes = match k.as_str() {
+                    "extended_hours" => v.as_bool().is_some_and(|on| on != self.chart.ext),
+                    _ => was[k] != new[k],
+                };
+                spots.extend(self.setting_spot(k).filter(|s| changes && !spots.contains(s)));
+            }
+        }
+        let logos = a["app"]["symbol_logos"].as_bool();
+        if logos.is_some_and(|on| on != self.logos.enabled) && !spots.contains(&legend) {
+            spots.push(legend);
+        }
+        // A volume that isn't there yet comes in at the legend's end.
+        let volume = Spot::Setting(self.chart.id, Place::Volume);
+        spots
+            .into_iter()
+            .map(|s| match s {
+                s if s == volume => Step::press(s).or(legend),
+                s => Step::press(s),
+            })
+            .collect()
+    }
+
+    /// The cursor pressed `spot`: the chart settings that show there.
+    pub(super) fn settings_pressed(&mut self, spot: Spot, a: &Value) {
+        let Some(patch) = a.get("chart").and_then(Value::as_object) else {
+            return;
+        };
+        let here: Map<String, Value> = patch
+            .iter()
+            .filter(|(k, _)| self.setting_spot(k) == Some(spot))
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        if !here.is_empty() {
+            // The call itself reports anything wrong.
+            let _ = self.set_chart_settings(&Value::Object(here), a);
+        }
+    }
+
     pub(crate) fn tool_settings(&mut self, a: &Value) -> Value {
         match norm(st(a, "action")).as_str() {
             "" | "get" => json_text(&self.settings_now()),
@@ -239,7 +309,11 @@ impl App {
             }
         }
         let names: Vec<&str> = patch.keys().map(String::as_str).collect();
-        Ok(format!("Set {} on {}.", names.join(", "), scope.on()))
+        let mut said = format!("Set {} on {}.", names.join(", "), scope.on());
+        if names.contains(&"show_volume") {
+            said += " show_volume is only the figure in the status line: for the volume bars, use indicator show or hide on Volume.";
+        }
+        Ok(said)
     }
 
     fn set_app_settings(&mut self, x: &Value) -> Result<Vec<String>, String> {

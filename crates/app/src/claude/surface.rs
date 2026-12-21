@@ -65,7 +65,7 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "indicator",
-        short: "Indicators and scripts on the chart. Actions: list (built-ins), add (inputs and style too), remove, get, values, set (inputs), style, visibility, defaults, show, hide.",
+        short: "Indicators and scripts on the chart. Actions: list (built-ins), add (inputs and style too), remove, get, values, set (inputs), style, visibility, defaults, show, hide (the volume bars: Volume).",
         from: &[
             "indicator",
             "list_indicators",
