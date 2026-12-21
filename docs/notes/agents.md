@@ -711,8 +711,9 @@ General → "Agent animations" (`App::agent_anim`, store key
     it odd).
   - **The cursor is a dot** (`claude/dot.rs`; the maintainer, 22 Dec 2026: the
     arrow sat under its own name tag, and it doesn't have to be a cursor): a
-    point of light in the agent's own colour with its name beside it in the
-    accent's glowing pill (without a name it was hard to follow, and as plain
+    point of light in the agent's own colour with its name beside it in a
+    glowing pill of the same colour (the accent's green read as part of the
+    chart; softer for Codex and OpenCode, whose colour is the text's) (without a name it was hard to follow, and as plain
     text it looked like nothing), a wisp of light behind it as it
     moves, a dip and one ripple on a press. No outline or shine, which looked
     artificial: only its glow. It rests beside text or on a button's lower

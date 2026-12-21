@@ -478,21 +478,24 @@ pub(crate) fn pill_size(p: &Painter, name: &str) -> egui::Vec2 {
 }
 
 /// A pill with the agent's name, its top left at `at` (its dot and the
-/// Editor's caret have it), in the accent with a soft glow.
+/// Editor's caret have it), in the agent's colour with a soft glow.
 pub(crate) fn pill_at(p: &Painter, t: &Theme, at: Pos2, name: &str, alpha: f32) {
-    let ink = crate::widgets::ink_on(t.accent);
+    let fill = crate::claude::dot::ink(name, t);
+    let ink = crate::claude::dot::on_ink(name, t);
     let gal = p.layout_no_wrap(name.to_string(), theme::medium(11.5), ink);
     let size = gal.size() + PILL_ROOM;
     let r = Rect::from_min_size(at, size);
     let round = CornerRadius::same((size.y / 2.0) as u8);
+    // Codex's and OpenCode's is the text's colour, which would glare.
+    let glow = if fill == t.text { 0.22 } else { 0.55 };
     let glow = egui::Shadow {
         offset: [0, 0],
         blur: 18,
         spread: 1,
-        color: motion::with_alpha(t.accent, 0.55 * alpha),
+        color: motion::with_alpha(fill, glow * alpha),
     };
     p.add(glow.as_shape(r, round));
-    p.rect_filled(r, round, motion::with_alpha(t.accent, alpha));
+    p.rect_filled(r, round, motion::with_alpha(fill, alpha));
     p.rect_stroke(
         r,
         round,

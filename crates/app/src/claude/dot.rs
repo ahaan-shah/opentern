@@ -43,12 +43,18 @@ pub struct Dot<'a> {
     pub bounds: Rect,
 }
 
+fn called(name: &str) -> Option<Agent> {
+    Agent::ALL.into_iter().find(|a| a.name() == name)
+}
+
 /// The colour of the agent called `name`.
 pub fn ink(name: &str, t: &Theme) -> Color32 {
-    Agent::ALL
-        .into_iter()
-        .find(|a| a.name() == name)
-        .map_or(t.accent, |a| a.accent(t))
+    called(name).map_or(t.accent, |a| a.accent(t))
+}
+
+/// Text on that colour.
+pub fn on_ink(name: &str, t: &Theme) -> Color32 {
+    called(name).map_or_else(|| crate::widgets::ink_on(t.accent), |a| a.on_accent(t))
 }
 
 pub fn paint(p: &Painter, t: &Theme, d: Dot) {
