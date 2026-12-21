@@ -24,6 +24,7 @@
 - The India hotlist follows NSE's NIFTY 50 list, checked weekly. It had six companies that left the index and missed six that joined (Tata Motors' passenger car business, TMPV, was missing).
 
 ### Fixed
+- **Symbol search:** typing a ticker and pressing Enter opens exactly that ticker at once, instead of waiting a second and sometimes opening a near match. Results also show up about ten times faster as you type.
 - **Hotlists and the crypto market map** no longer show pairs an exchange stopped trading (a delisted coin was the top gainer at +65%).
 - The **bar countdown** no longer sits at 00:00 on a pair that stopped trading.
 - **Footprints stuck loading** in the first hour after the computer starts (Windows and macOS; issue #147).

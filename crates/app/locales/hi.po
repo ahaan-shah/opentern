@@ -3859,6 +3859,9 @@ msgstr "पंक्ति {line}, स्तंभ {col}      स्पेस: {
 msgid "Loaded {0} of {1}…"
 msgstr "{1} में से {0} लोड हुए…"
 
+msgid "Loading commands"
+msgstr "कमांड लोड हो रहे हैं"
+
 msgid "Loading models"
 msgstr "मॉडल लोड हो रहे हैं"
 

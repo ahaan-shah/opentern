@@ -3859,6 +3859,9 @@ msgstr "第 {line} 行，第 {col} 列      空格：{0}      UTF-8      {1}"
 msgid "Loaded {0} of {1}…"
 msgstr "已加载 {0}/{1}…"
 
+msgid "Loading commands"
+msgstr "正在加载命令"
+
 msgid "Loading models"
 msgstr "正在加载模型"
 

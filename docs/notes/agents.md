@@ -654,8 +654,15 @@ listed as you type, "exactly like the CLIs", in the panel's own look.
   the next message; Claude Code gets it as plain text (it reads a command
   only at a message's start). Its local commands (`/context`, `/usage`)
   answer with a `<synthetic>` message, not streamed: the panel shows it.
-- **The list** (`slash_list`): opens upwards from the message box at its
-  width; names that start with the text first, then names with it inside,
+- **Kept between runs** (`Saved::slash`): the last list shows at once, and
+  the first `/` of a run asks again; until any list has come, one row says
+  "Loading commands".
+- **The list** (`slash_list`): grows up out of the message box at its
+  width (eased open, its height following the filter; at most 7 rows, then
+  it scrolls: the scroll area is given its full height, or egui shrinks it
+  to 64 px, which showed 1½ rows, Dec 2026). The box asks for a frame as
+  soon as its text changes (the list is worked out before it, so `/` showed
+  only at the cursor's next blink); names that start with the text first, then names with it inside,
   then descriptions (from 3 letters). Up/Down move, Tab fills it in, Enter
   fills it in and runs one whose argument is optional, Esc closes it until
   the text changes (egui drops a field's focus on Esc first, so it's read

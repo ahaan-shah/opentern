@@ -2205,7 +2205,19 @@ fn oi_query(q: &str) -> Option<String> {
 /// Ranks a symbol against a query: lower is better, None is no match. A
 /// crypto pair whose base asset is the query ("ETH" → ETHUSDT) ranks just
 /// after an exact ticker, with USDT pairs first.
-fn rank(s: &Symbol, q: &str) -> Option<u32> {
+/// What search compares a symbol by, worked out once per list (not per
+/// keystroke): its ticker and name in capitals without accents, the same
+/// without punctuation, and a coin's full name.
+struct Keys {
+    full: String,
+    t: String,
+    d: String,
+    ct: String,
+    cd: String,
+    coin: Option<String>,
+}
+
+fn keys(s: &Symbol) -> Keys {
     let full = s.ticker().to_uppercase();
     let mut t = full.clone();
     // A Hyperliquid builder dex's market ranks by its own name: "GOLD"
@@ -2217,9 +2229,49 @@ fn rank(s: &Symbol, q: &str) -> Option<u32> {
     }
     // "ITAUSA" finds "Itaúsa S.A.", "PETRÓLEO" finds "Petroleo".
     let d = unaccent(&s.description.to_uppercase());
-    let plain = unaccent(q);
-    let q = plain.as_str();
-    if t == q {
+    let coin = (s.kind == opentern_core::AssetKind::Crypto)
+        .then(|| d.split_once(" / "))
+        .flatten()
+        .and_then(|(base, _)| {
+            let base = base.trim();
+            crate::feeds::COINS
+                .iter()
+                .find(|(b, n)| *b == base || n.to_uppercase() == base)
+                .map(|(_, n)| n.to_uppercase())
+        });
+    Keys {
+        ct: compact(&t),
+        cd: compact(&d),
+        full,
+        t,
+        d,
+        coin,
+    }
+}
+
+fn rank(s: &Symbol, q: &str) -> Option<u32> {
+    rank_by(s, &keys(s), &unaccent(q))
+}
+
+/// `work` on `items` split across the cores, the parts' answers joined in
+/// order (search ranks tens of thousands of symbols per keystroke).
+fn in_parts<T: Sync, R: Send>(items: &[T], work: impl Fn(&[T]) -> Vec<R> + Sync) -> Vec<R> {
+    let n = std::thread::available_parallelism().map_or(4, |n| n.get()).min(8);
+    if items.len() < 4096 || n < 2 {
+        return work(items);
+    }
+    let size = items.len().div_ceil(n);
+    std::thread::scope(|sc| {
+        let parts: Vec<_> = items.chunks(size).map(|c| sc.spawn(|| work(c))).collect();
+        parts.into_iter().flat_map(|h| h.join().unwrap_or_default()).collect()
+    })
+}
+
+/// `rank` with the symbol's keys already worked out (`q` in capitals,
+/// without accents).
+fn rank_by(s: &Symbol, k: &Keys, q: &str) -> Option<u32> {
+    let (full, t, d) = (&k.full, &k.t, &k.d);
+    if *t == q {
         return Some(0);
     }
     // Other names for it ("fed funds" → EFFR).
@@ -2242,18 +2294,18 @@ fn rank(s: &Symbol, q: &str) -> Option<u32> {
         20 + (t.len() - q.len()) as u32
     } else if full != t && full.starts_with(q) {
         20 + (full.len() - q.len()) as u32
-    } else if let Some(r) = coin_name_rank(s, &d, q) {
+    } else if let Some(r) = coin_name_rank(s, k, q) {
         r
     } else if d.starts_with(q) {
         50
-    } else if word_starts(&d, q) {
+    } else if word_starts(d, q) {
         55
     } else if t.contains(q) {
         70
     } else if d.contains(q) {
         90
     } else {
-        return loose_rank(s, &t, &d, q).or_else(|| typo_rank(&t, &d, q));
+        return loose_rank(s, k, q).or_else(|| typo_rank(&k.ct, d, q));
     };
     Some(score)
 }
@@ -2284,19 +2336,15 @@ fn word_starts(d: &str, q: &str) -> bool {
 /// A coin found by its name ("BITCOIN", "SOL" → "SOLANA" too): the
 /// exchanges describe pairs as "BTC / USDT", without it. Ranked like a
 /// ticker match, preferring the same quotes.
-fn coin_name_rank(s: &Symbol, d: &str, q: &str) -> Option<u32> {
-    if s.kind != opentern_core::AssetKind::Crypto || q.len() < 3 {
+fn coin_name_rank(s: &Symbol, k: &Keys, q: &str) -> Option<u32> {
+    if q.len() < 3 {
         return None;
     }
-    let (base, quote) = d.split_once(" / ")?;
     // "BTC / USDT" from the exchanges, "Bitcoin / TetherUS" in the starter
-    // list (TradingView's wording): either names the coin.
-    let base = base.trim();
-    let (_, name) = crate::feeds::COINS
-        .iter()
-        .find(|(b, n)| *b == base || n.to_uppercase() == base)?;
-    let name = name.to_uppercase();
-    if !(name.starts_with(q) || compact(&name).starts_with(&compact(q))) {
+    // list (TradingView's wording): either names the coin (`keys`).
+    let name = k.coin.as_ref()?;
+    let (_, quote) = k.d.split_once(" / ")?;
+    if !(name.starts_with(q) || compact(name).starts_with(&compact(q))) {
         return None;
     }
     let pref = ["USDT", "USDC", "FDUSD", "BTC", "ETH", "EUR", "TRY"];
@@ -2305,7 +2353,7 @@ fn coin_name_rank(s: &Symbol, d: &str, q: &str) -> Option<u32> {
         q => q,
     };
     // The whole name first: "BITCOIN" is BTC before Bitcoin Cash.
-    let whole = if compact(&name) == compact(q) { 30 } else { 45 };
+    let whole = if compact(name) == compact(q) { 30 } else { 45 };
     Some(whole + pref.iter().position(|p| *p == quote).unwrap_or(9) as u32 + 10 * u32::from(s.ticker().ends_with(".P")))
 }
 
@@ -2313,7 +2361,7 @@ fn coin_name_rank(s: &Symbol, d: &str, q: &str) -> Option<u32> {
 /// ("RELAINCE", "TESLE"): ranked after every real match. One edit for
 /// short queries, two from seven letters; the start of a word is
 /// compared too, so it works while still typing ("RELAIN").
-fn typo_rank(t: &str, d: &str, q: &str) -> Option<u32> {
+fn typo_rank(ct: &str, d: &str, q: &str) -> Option<u32> {
     let n = q.chars().count();
     if n < 4 || !q.chars().all(|c| c.is_ascii_alphabetic()) {
         return None;
@@ -2327,7 +2375,7 @@ fn typo_rank(t: &str, d: &str, q: &str) -> Option<u32> {
         let whole = edits(&w, q, most) <= most;
         whole || (w.len() > n && edits(&w[..n], q, most) <= most)
     };
-    if close(&compact(t)) {
+    if close(ct) {
         return Some(97);
     }
     d.split(|c: char| !c.is_alphanumeric())
@@ -2378,9 +2426,9 @@ fn compact(s: &str) -> String {
 /// ticker, the name or the exchange ("NSE VIX" → India VIX, "nifty bank",
 /// "apple nasdaq"), or the query with spaces and punctuation dropped
 /// ("SP 500"). Ranks after whole matches.
-fn loose_rank(s: &Symbol, t: &str, d: &str, q: &str) -> Option<u32> {
+fn loose_rank(s: &Symbol, k: &Keys, q: &str) -> Option<u32> {
     let ex = s.exchange().to_uppercase();
-    let (ct, cd) = (compact(t), compact(d));
+    let (ct, cd) = (&k.ct, &k.cd);
     let cq = compact(q);
     if !cq.is_empty() && (ct.contains(&cq) || cd.contains(&cq)) {
         return Some(if ct.starts_with(&cq) || cd.starts_with(&cq) {
@@ -2562,6 +2610,9 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String, SearchFilt
         gone
     };
     let mut gone = load_gone(&cache);
+    // Every symbol's search keys (`known`, then `gone`), worked out again
+    // only when the lists change.
+    let mut index: Option<Vec<Keys>> = None;
     // Results from the symbols already known go out at once (`done:
     // false`); Binance lookups and Yahoo's search run on their own thread
     // and their merged answer follows (`done: true`). One typed search is
@@ -2661,6 +2712,7 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String, SearchFilt
                 let Ok(()) = f else { continue };
                 known = load(&cache);
                 gone = load_gone(&cache);
+                index = None;
                 recheck_delisted(&known, &out);
                 if let Some((seq, q, f, at)) = last.take()
                     && at.elapsed() < std::time::Duration::from_secs(60)
@@ -2680,6 +2732,7 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String, SearchFilt
                                 hits.push((r, s.clone()));
                             }
                             known.push(s);
+                            index = None;
                         }
                         None => {
                             missed.insert(t, std::time::Instant::now());
@@ -2738,6 +2791,7 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String, SearchFilt
             if fresh_rx.try_recv().is_ok() {
                 known = load(&cache);
                 gone = load_gone(&cache);
+                index = None;
                 recheck_delisted(&known, &out);
             }
             let (seq, query, filter) = req;
@@ -2797,13 +2851,17 @@ fn search_worker(dir: PathBuf, demo: bool, rx: Receiver<(u64, String, SearchFilt
             }
             // OANDA's spot commodities only once there's a key to chart them.
             let oanda = creds().read().unwrap_or_else(|e| e.into_inner()).oanda.is_some();
-            let mut hits: Vec<(u32, Symbol)> = known
-                .iter()
-                .chain(&gone)
-                .filter(|s| f.admits(s))
-                .filter(|s| oanda || s.exchange() != "OANDA")
-                .filter_map(|s| Some((rank(s, &q)?, s.clone())))
-                .collect();
+            let all: Vec<&Symbol> = known.iter().chain(&gone).collect();
+            let index = index.get_or_insert_with(|| in_parts(&all, |s| s.iter().map(|s| keys(s)).collect()));
+            let plain = unaccent(&q);
+            let pairs: Vec<(&Symbol, &Keys)> = all.iter().copied().zip(index.iter()).collect();
+            let mut hits: Vec<(u32, Symbol)> = in_parts(&pairs, |part| {
+                part.iter()
+                    .filter(|(s, _)| f.admits(s))
+                    .filter(|(s, _)| oanda || s.exchange() != "OANDA")
+                    .filter_map(|(s, k)| Some((rank_by(s, k, &plain)?, (*s).clone())))
+                    .collect()
+            });
             // Sources without a symbol list: take "OANDA:EURUSD" as typed.
             if let Some(e) = want_ex.as_deref()
                 && matches!(e, "OANDA" | "IBKR")

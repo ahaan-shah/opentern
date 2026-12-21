@@ -76,8 +76,9 @@ const PEEK_ROWS: usize = 14;
 const TAG_W: f32 = 140.0;
 const CHANGE_W: f32 = 64.0;
 
-/// How long Enter waits for the network's matches (seconds).
-const ENTER_WAIT: f64 = 1.0;
+/// How long Enter waits for the network's matches when nothing shown has
+/// the ticker typed (seconds). The ticker typed opens at once.
+const ENTER_WAIT: f64 = 3.0;
 
 const FILTERS: [(&str, Option<AssetKind>); 8] = [
     (nt!("All"), None),
@@ -576,7 +577,23 @@ impl SymbolSearch {
             // blocked service never holds it up).
             let now = ui.input(|i| i.time);
             let waited = self.enter_pending && self.quick == self.seq && now - self.enter_at >= ENTER_WAIT;
-            let ready = self.got == self.seq || local || waited;
+            // The very ticker typed ("ANT", "NSE:ANT") opens at once, never
+            // a near one the network suggests instead.
+            let typed = self.query.trim().to_uppercase();
+            let exact = (completing.is_none() && !self.moved && self.quick == self.seq && !typed.is_empty())
+                .then(|| {
+                    shown.iter().position(|r| {
+                        matches!(r, Row::Sym(s, _) if s.ticker().to_uppercase() == typed || s.id.to_uppercase() == typed)
+                    })
+                })
+                .flatten();
+            if let Some(k) = exact
+                && (enter || self.enter_pending)
+            {
+                self.selected = k;
+            }
+            let ready =
+                self.got == self.seq || local || waited || exact.is_some() || (self.moved && self.quick == self.seq);
             if enter && !self.query.trim().is_empty() && !ready {
                 if !self.enter_pending {
                     self.enter_at = now;

@@ -3859,6 +3859,9 @@ msgstr "Z. {line}, Sp. {col}      Leerzeichen: {0}      UTF-8      {1}"
 msgid "Loaded {0} of {1}…"
 msgstr "{0} von {1} geladen…"
 
+msgid "Loading commands"
+msgstr "Befehle werden geladen"
+
 msgid "Loading models"
 msgstr "Modelle werden geladen"
 

@@ -7,7 +7,7 @@
 
 use serde_json::Value;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Slash {
     pub name: String,
     pub about: String,
@@ -38,6 +38,20 @@ const LEFT_OUT: &[&str] = &[
 ];
 
 impl Slash {
+    /// The row shown while the agent is still listing its commands.
+    pub fn loading() -> Slash {
+        Slash {
+            name: String::new(),
+            about: String::new(),
+            hint: String::new(),
+            path: String::new(),
+        }
+    }
+
+    pub fn is_loading(&self) -> bool {
+        self.name.is_empty()
+    }
+
     /// Whether it must have something after its name (a `<required>`
     /// hint); optional ones (`[…]`, "optional") run as they are.
     pub fn needs_more(&self) -> bool {

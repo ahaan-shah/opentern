@@ -312,8 +312,12 @@ fn slash_lists_the_agents_commands_as_you_type() {
     }
     let set = |d: &mut Driver, s: &str| {
         d.app.claude.input = s.into();
-        d.frame(vec![]);
-        d.frame(vec![]);
+        d.ctx.memory_mut(|m| m.request_focus(egui::Id::new("claude-input")));
+        // Past its opening.
+        for _ in 0..25 {
+            d.frame(vec![]);
+            std::thread::sleep(std::time::Duration::from_millis(12));
+        }
     };
     set(&mut d, "/");
     let texts = d.texts();
@@ -330,6 +334,17 @@ fn slash_lists_the_agents_commands_as_you_type() {
         row.bottom() < boxed.top() && row.left() < boxed.left() + 30.0,
         "{row:?} {boxed:?}"
     );
+    // Long lists scroll at 7 rows, the list's top edge 7 rows above the box.
+    d.app
+        .claude
+        .slash
+        .get_mut(&Agent::Claude)
+        .unwrap()
+        .extend((0..9).map(|k| command(&format!("cmd{k}"), "")));
+    set(&mut d, "/");
+    let row = d.text_rect("/compact").unwrap();
+    assert!(boxed.top() - row.top() > 6.0 * 44.0, "{row:?} {boxed:?}");
+    assert!(!d.texts().iter().any(|t| t == "/cmd8"), "the rest scroll");
     set(&mut d, "/con");
     let texts = d.texts();
     assert!(

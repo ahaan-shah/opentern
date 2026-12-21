@@ -3859,6 +3859,9 @@ msgstr ""
 msgid "Loaded {0} of {1}…"
 msgstr ""
 
+msgid "Loading commands"
+msgstr ""
+
 msgid "Loading models"
 msgstr ""
 

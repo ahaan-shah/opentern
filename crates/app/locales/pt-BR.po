@@ -3859,6 +3859,9 @@ msgstr "Lin. {line}, col. {col}      Espaços: {0}      UTF-8      {1}"
 msgid "Loaded {0} of {1}…"
 msgstr "{0} de {1} carregados…"
 
+msgid "Loading commands"
+msgstr "Carregando comandos"
+
 msgid "Loading models"
 msgstr "Carregando modelos"
 

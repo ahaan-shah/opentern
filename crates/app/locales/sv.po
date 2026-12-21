@@ -3859,6 +3859,9 @@ msgstr "Rad {line}, kol {col}      Blanksteg: {0}      UTF-8      {1}"
 msgid "Loaded {0} of {1}…"
 msgstr "Laddat {0} av {1}…"
 
+msgid "Loading commands"
+msgstr "Läser in kommandon"
+
 msgid "Loading models"
 msgstr "Laddar modeller"
 

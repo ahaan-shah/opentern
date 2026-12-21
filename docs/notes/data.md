@@ -223,8 +223,14 @@ a pair with fewer.
   S&P 500 and NIFTY 500 via `overview::listed_stocks`) answer at once with
   `Event::Search { done: false }`; Binance lookups and Yahoo search run on a
   thread, one typed query at a time (the latest waits), merged answer
-  `done: true` (the agent waits for it; Enter waits at most
-  `ENTER_WAIT`, 1 s, then takes the highlighted row). Empty query: recent picks
+  `done: true` (the agent waits for it). Enter opens a shown symbol whose
+  ticker or id is exactly what was typed at once; otherwise it waits for the
+  network at most `ENTER_WAIT`, 3 s, then takes the highlighted row (a 1 s
+  wait opened a near match, ANTHEM for "ANT", when Yahoo was slow; Dec
+  2026). Each symbol's search keys (`hub::Keys`: capitals, no accents, no
+  punctuation, a coin's name) are worked out once per list change, and a
+  query ranks them across the cores (`in_parts`): 5–18 ms for 80,000
+  symbols, was 50–110 ms. Empty query: recent picks
   per tab (`App::recent_symbols`, settings key `recent_symbols`, 40).
   Ranking (`hub::rank`): exact ticker, ticker prefix, coin names
   (`feeds::COINS`: "bitcoin"), name start, a word of the name, then

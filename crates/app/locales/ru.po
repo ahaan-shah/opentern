@@ -3859,6 +3859,9 @@ msgstr "Стр {line}, стлб {col}      Пробелы: {0}      UTF-8      {
 msgid "Loaded {0} of {1}…"
 msgstr "Загружено {0} из {1}…"
 
+msgid "Loading commands"
+msgstr "Загрузка команд"
+
 msgid "Loading models"
 msgstr "Загрузка моделей"
 

@@ -3244,7 +3244,8 @@ mod formula_tests {
     }
 
     /// Enter never waits long for the network's matches: once this query's
-    /// quick results show, it takes the highlighted row after `ENTER_WAIT`
+    /// quick results show and none has the ticker typed, it takes the
+    /// highlighted row after `ENTER_WAIT`
     /// (a slow or blocked service held it until a click, Nov 2026).
     #[test]
     fn enter_opens_the_highlighted_row_when_the_network_is_slow() {
@@ -3268,11 +3269,38 @@ mod formula_tests {
             matches!(&d.app.modal, Some(Modal::Symbol(_))),
             "Enter didn't wait at all"
         );
-        for _ in 0..60 {
+        for _ in 0..180 {
             d.frame(vec![]);
         }
-        assert!(d.app.modal.is_none(), "Enter still waiting after a second");
+        assert!(d.app.modal.is_none(), "Enter still waiting after three seconds");
         assert_eq!(d.app.chart.symbol.id, first);
+    }
+
+    /// The ticker typed opens on Enter at once, while the network is still
+    /// out, and never a near match it might suggest (the maintainer, Dec
+    /// 2026: "ANT" waited a second, then opened ANTHEM).
+    #[test]
+    fn enter_opens_the_ticker_typed_at_once() {
+        use crate::dialogs::Modal;
+        let mut d = Driver::new("search-exact-enter");
+        for ch in "ethusdt".chars() {
+            d.frame(vec![Event::Text(ch.to_string())]);
+        }
+        d.wait(|a| matches!(&a.modal, Some(Modal::Symbol(s)) if s.quick == s.seq && !s.results.is_empty()));
+        let Some(Modal::Symbol(s)) = &mut d.app.modal else {
+            unreachable!()
+        };
+        // The network part hasn't answered, and a near match leads the list.
+        s.got = s.seq - 1;
+        let near = opentern_core::Symbol {
+            description: "Ethusdt Holdings".into(),
+            ..opentern_core::Symbol::bare("NYSE:ETHUSDTX")
+        };
+        s.results.insert(0, near);
+        d.key(Key::Enter, Modifiers::NONE);
+        d.frame(vec![]);
+        assert!(d.app.modal.is_none(), "Enter waited");
+        assert_eq!(d.app.chart.symbol.ticker(), "ETHUSDT");
     }
 
     /// The search's highlighted row for `query` (upper case): its results

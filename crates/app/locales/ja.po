@@ -3859,6 +3859,9 @@ msgstr "{line}行、{col}列      スペース: {0}      UTF-8      {1}"
 msgid "Loaded {0} of {1}…"
 msgstr "{1}件中{0}件を読み込み済み…"
 
+msgid "Loading commands"
+msgstr "コマンドを読み込み中"
+
 msgid "Loading models"
 msgstr "モデルを読み込み中"
 

@@ -200,6 +200,10 @@ impl Chat {
 /// What's saved to `<workspace>/claude/chats.json`.
 #[derive(Default, Serialize, Deserialize)]
 struct Saved {
+    /// Each agent's slash commands as it last listed them (shown at once,
+    /// refreshed on the first `/` of a run).
+    #[serde(default)]
+    slash: Vec<(Agent, Vec<slash::Slash>)>,
     chats: Vec<Chat>,
     active: Option<u64>,
     mode: Mode,
@@ -824,6 +828,12 @@ impl Claude {
                 "[branch | commit]",
             ),
             c("usage", "Show session cost and plan usage", ""),
+            c("doctor", "Check the installation and settings", ""),
+            c("export", "Save the conversation to a file", "[filename]"),
+            c("memory", "Edit the memory files", ""),
+            c("plan", "Plan the work before doing it", "<task>"),
+            c("security-review", "Review the pending changes for security issues", ""),
+            c("skills", "List the skills you can use", ""),
         ];
         for a in Agent::ALL {
             self.slash.insert(a, list.clone());
@@ -975,6 +985,7 @@ impl App {
         c.mode_picked = s.mode_picked;
         c.mode = if s.mode_picked { s.mode } else { Mode::Auto };
         c.modes = s.modes.into_iter().collect();
+        c.slash = s.slash.into_iter().collect();
         if !s.mode_picked {
             for chat in &mut c.chats {
                 chat.mode = Mode::Auto;
@@ -1048,6 +1059,7 @@ impl App {
             levels: c.levels.iter().map(|(m, l)| (m.clone(), l.clone())).collect(),
             efforts: c.efforts.iter().map(|(a, e)| (*a, e.clone())).collect(),
             modes: c.modes.iter().map(|(a, m)| (*a, *m)).collect(),
+            slash: c.slash.iter().map(|(a, l)| (*a, l.clone())).collect(),
             account_names: accounts::aliases_saved(),
             opencode_catalog: c.opencode_catalog.clone(),
         };
@@ -1418,7 +1430,8 @@ impl App {
     /// Asks `agent` for its slash commands, once a run: `/` was typed.
     fn claude_ask_commands(&mut self, agent: Agent) {
         self.claude_poll_commands();
-        if self.claude.slash.contains_key(&agent) || !self.claude.slash_asked.insert(agent) {
+        // A list kept from the last run shows meanwhile.
+        if !self.claude.slash_asked.insert(agent) {
             return;
         }
         let dir = self.scripts_dir();
@@ -1429,7 +1442,7 @@ impl App {
                 }
             }
             Agent::Codex => {
-                self.claude.slash.insert(agent, slash::codex_own());
+                self.claude.slash.entry(agent).or_insert_with(slash::codex_own);
                 if let Some(exe) = self.claude.cli_for(agent) {
                     self.claude.slash_rx.push((agent, codex::skills(exe, dir)));
                 }
@@ -1455,13 +1468,18 @@ impl App {
             Err(crossbeam_channel::TryRecvError::Empty) => true,
             Err(_) => false,
         });
+        let fresh = !got.is_empty();
         for (a, list) in got {
-            let all = self.claude.slash.entry(a).or_default();
-            for s in list {
-                if !all.iter().any(|x| x.name == s.name) {
-                    all.push(s);
-                }
-            }
+            // Codex's list is skills only: its own come first.
+            let all = if a == Agent::Codex {
+                slash::codex_own().into_iter().chain(list).collect()
+            } else {
+                list
+            };
+            self.claude.slash.insert(a, all);
+        }
+        if fresh {
+            self.claude_save();
         }
     }
 
@@ -1585,7 +1603,10 @@ impl App {
             return;
         }
         if let Event::Commands(list) = e {
-            self.claude.slash.insert(agent, list);
+            if self.claude.slash.get(&agent) != Some(&list) {
+                self.claude.slash.insert(agent, list);
+                self.claude_save();
+            }
             return;
         }
         if let Event::Models(list) = e {
@@ -3425,7 +3446,7 @@ impl App {
                     .stick_to_bottom(true)
                     .show(ui, |ui| {
                         self.claude.prompt_shown = true;
-                        ui.add(
+                        let typed = ui.add(
                             egui::TextEdit::multiline(&mut self.claude.input)
                                 .id(input_id)
                                 // A little air between the cursor and the hint.
@@ -3435,6 +3456,11 @@ impl App {
                                 .frame(egui::Frame::NONE)
                                 .desired_width(ui.available_width()),
                         );
+                        // The `/` list is worked out before the box: show
+                        // it now, not at the cursor's next blink.
+                        if typed.changed() {
+                            ui.ctx().request_repaint();
+                        }
                         crate::widgets::drag_autoscroll(ui, input_id, ui.clip_rect());
                     });
                 // While the agent works, Enter queues the message.
@@ -3628,8 +3654,8 @@ impl App {
             ui.ctx().request_repaint();
         }
         self.claude.composer = Some(frame.response.rect);
-        if !commands.is_empty()
-            && let Some((k, go)) = slash_list(ui, t, frame.response.rect, &commands, self.claude.slash_pick)
+        if let Some((k, go)) = slash_list(ui, t, agent, frame.response.rect, &commands, self.claude.slash_pick)
+            && !commands[k].is_loading()
         {
             self.claude.slash_pick = k;
             if go {
@@ -4466,7 +4492,20 @@ impl App {
             return Vec::new();
         }
         self.claude.slash_closed = None;
-        let all = self.claude.slash.get(&agent).map(Vec::as_slice).unwrap_or(&[]);
+        let Some(all) = self.claude.slash.get(&agent) else {
+            // Not listed yet: one row says so while the agent answers.
+            let asking = !self.claude.slash_rx.is_empty() || self.claude.slash_asked.contains(&agent);
+            if !(asking && q.is_empty()) {
+                return Vec::new();
+            }
+            if focused {
+                ui.input_mut(|i| {
+                    i.consume_key(egui::Modifiers::NONE, egui::Key::Enter);
+                    i.consume_key(egui::Modifiers::NONE, egui::Key::Tab);
+                });
+            }
+            return vec![slash::Slash::loading()];
+        };
         let shown: Vec<slash::Slash> = slash::matching(all, &q).into_iter().cloned().collect();
         if shown.is_empty() {
             return shown;
@@ -4522,88 +4561,132 @@ fn fill_command(ctx: &egui::Context, id: egui::Id, input: &mut String, c: &slash
     }
 }
 
-/// The `/` list, opening upwards from the message box at its width: each
-/// command's name, what follows it, and what it does. The row the pointer
-/// is on, and whether it was clicked.
-fn slash_list(ui: &Ui, t: &Theme, boxed: egui::Rect, list: &[slash::Slash], pick: usize) -> Option<(usize, bool)> {
+/// The `/` list, opening upwards out of the message box at its width (at
+/// most `MOST` rows, then it scrolls): each command's name, what follows
+/// it, and what it does. The row the pointer is on, and whether it was
+/// clicked.
+fn slash_list(
+    ui: &Ui,
+    t: &Theme,
+    agent: Agent,
+    boxed: egui::Rect,
+    list: &[slash::Slash],
+    pick: usize,
+) -> Option<(usize, bool)> {
     const ROW: f32 = 44.0;
     const MOST: usize = 7;
-    let h = ROW * list.len().min(MOST) as f32 + 12.0;
+    const PAD: f32 = 6.0;
+    let ctx = ui.ctx();
+    let id = egui::Id::new("claude-slash");
+    let open = crate::motion::toggle(ctx, id.with("open"), !list.is_empty(), crate::motion::STANDARD);
+    if list.is_empty() || open <= 0.0 {
+        return None;
+    }
+    // Its height follows the filter smoothly; it grows out of the box.
+    let full = ROW * list.len().min(MOST) as f32 + 2.0 * PAD;
+    let h = ctx.animate_value_with_time(id.with("h"), full, crate::motion::MICRO) * open;
+    let rect = egui::Rect::from_min_max(
+        egui::pos2(boxed.left(), boxed.top() - 6.0 - h),
+        egui::pos2(boxed.right(), boxed.top() - 6.0),
+    );
     let mut out = None;
-    egui::Area::new(egui::Id::new("claude-slash"))
+    egui::Area::new(id)
         .order(egui::Order::Foreground)
-        .fixed_pos(egui::pos2(boxed.left(), boxed.top() - h - 6.0))
-        .show(ui.ctx(), |ui| {
-            egui::Frame::new()
-                .fill(style::surface(t))
-                .stroke(Stroke::new(1.0, t.border))
-                .corner_radius(CornerRadius::same(16))
-                .inner_margin(Margin::same(6))
-                .shadow(ui.style().visuals.popup_shadow)
-                .show(ui, |ui| {
-                    ui.set_width(boxed.width() - 12.0);
-                    egui::ScrollArea::vertical()
-                        .id_salt("claude-slash-scroll")
-                        .max_height(h - 12.0)
-                        .show(ui, |ui| {
-                            ui.spacing_mut().item_spacing.y = 0.0;
-                            for (k, c) in list.iter().enumerate() {
-                                let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click());
-                                let on = k == pick;
-                                if on
-                                    && ui.input(|i| {
-                                        i.key_pressed(egui::Key::ArrowDown) || i.key_pressed(egui::Key::ArrowUp)
-                                    })
-                                {
-                                    ui.scroll_to_rect(r, None);
-                                }
-                                let p = ui.painter();
-                                if on {
-                                    p.rect_filled(r, style::RADIUS + 3, style::tint(t));
-                                } else if resp.hovered() {
-                                    p.rect_filled(r, style::RADIUS + 3, t.hover_wash());
-                                }
-                                let x = r.left() + 12.0;
-                                let room = r.right() - x - 10.0;
-                                let name_font = theme::medium(13.0);
-                                let g = p.text(
-                                    egui::pos2(x, r.top() + 13.0),
-                                    egui::Align2::LEFT_CENTER,
-                                    format!("/{}", c.name),
-                                    name_font,
-                                    if on { t.text } else { t.text2 },
-                                );
-                                if !c.hint.is_empty() {
-                                    let hint_font = theme::regular(11.5);
-                                    let left = room - (g.right() - x) - 8.0;
-                                    if left > 30.0 {
-                                        let hint = crate::format::elide_to(p, &c.hint, &hint_font, left);
-                                        p.text(
-                                            egui::pos2(g.right() + 8.0, r.top() + 13.0),
-                                            egui::Align2::LEFT_CENTER,
-                                            hint,
-                                            hint_font,
-                                            t.text3,
-                                        );
-                                    }
-                                }
-                                let about_font = theme::regular(11.5);
-                                let about = crate::format::elide_to(p, &c.about, &about_font, room);
+        .fixed_pos(rect.min)
+        .interactable(open > 0.99)
+        .show(ctx, |ui| {
+            ui.set_clip_rect(rect.expand(24.0).intersect(ui.ctx().content_rect()));
+            let mut shadow = ui.style().visuals.popup_shadow;
+            shadow.color = crate::motion::with_alpha(shadow.color, open);
+            ui.painter().add(shadow.as_shape(rect, CornerRadius::same(16)));
+            ui.painter().rect(
+                rect,
+                CornerRadius::same(16),
+                style::surface(t),
+                Stroke::new(1.0, t.border),
+                egui::StrokeKind::Inside,
+            );
+            let inner = rect.shrink(PAD);
+            let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(inner));
+            ui.set_clip_rect(inner);
+            if list[0].is_loading() {
+                let r = egui::Rect::from_min_size(inner.min, vec2(inner.width(), ROW));
+                let mut row = ui.new_child(
+                    egui::UiBuilder::new()
+                        .max_rect(r.shrink2(vec2(12.0, 0.0)))
+                        .layout(egui::Layout::left_to_right(egui::Align::Center)),
+                );
+                row.spacing_mut().item_spacing.x = 8.0;
+                super::claude::agent::spinner(&mut row, 14.0, agent, t.text3);
+                row.label(
+                    RichText::new(tr("Loading commands"))
+                        .font(theme::regular(12.5))
+                        .color(t.text3),
+                );
+                return;
+            }
+            egui::ScrollArea::vertical()
+                .id_salt("claude-slash-scroll")
+                .max_height(inner.height())
+                .min_scrolled_height(inner.height())
+                .auto_shrink([false, true])
+                .show(&mut ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    for (k, c) in list.iter().enumerate() {
+                        let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click());
+                        let on = k == pick;
+                        if on && ui.input(|i| i.key_pressed(egui::Key::ArrowDown) || i.key_pressed(egui::Key::ArrowUp))
+                        {
+                            ui.scroll_to_rect(r, None);
+                        }
+                        if !ui.is_rect_visible(r) {
+                            continue;
+                        }
+                        let p = ui.painter();
+                        if on {
+                            p.rect_filled(r, style::RADIUS + 3, style::tint(t));
+                        } else if resp.hovered() {
+                            p.rect_filled(r, style::RADIUS + 3, t.hover_wash());
+                        }
+                        let x = r.left() + 12.0;
+                        let room = r.right() - x - 10.0;
+                        let g = p.text(
+                            egui::pos2(x, r.top() + 13.0),
+                            egui::Align2::LEFT_CENTER,
+                            format!("/{}", c.name),
+                            theme::medium(13.0),
+                            if on { t.text } else { t.text2 },
+                        );
+                        if !c.hint.is_empty() {
+                            let hint_font = theme::regular(11.5);
+                            let left = room - (g.right() - x) - 8.0;
+                            if left > 30.0 {
+                                let hint = crate::format::elide_to(p, &c.hint, &hint_font, left);
                                 p.text(
-                                    egui::pos2(x, r.top() + 31.0),
+                                    egui::pos2(g.right() + 8.0, r.top() + 13.0),
                                     egui::Align2::LEFT_CENTER,
-                                    about,
-                                    about_font,
+                                    hint,
+                                    hint_font,
                                     t.text3,
                                 );
-                                let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
-                                if resp.clicked() {
-                                    out = Some((k, true));
-                                } else if resp.hovered() && ui.input(|i| i.pointer.delta() != vec2(0.0, 0.0)) {
-                                    out = out.or(Some((k, false)));
-                                }
                             }
-                        });
+                        }
+                        let about_font = theme::regular(11.5);
+                        let about = crate::format::elide_to(p, &c.about, &about_font, room);
+                        p.text(
+                            egui::pos2(x, r.top() + 31.0),
+                            egui::Align2::LEFT_CENTER,
+                            about,
+                            about_font,
+                            t.text3,
+                        );
+                        let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+                        if resp.clicked() {
+                            out = Some((k, true));
+                        } else if resp.hovered() && ui.input(|i| i.pointer.delta() != vec2(0.0, 0.0)) {
+                            out = out.or(Some((k, false)));
+                        }
+                    }
                 });
         });
     out
