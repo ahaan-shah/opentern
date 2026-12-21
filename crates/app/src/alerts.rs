@@ -373,7 +373,9 @@ pub(crate) fn telegram_text(a: &Alert, price: f64, day: Option<f64>, note: &str,
         .iter()
         .map(|(k, v)| format!("<code>{}</code>", tg_escape(&format!("{:<w$}{v}", format!("{k}:")))))
         .collect();
-    let mut out = format!("{dot} <b>{}</b> {head}\n\n{}", tg_escape(ticker), rows.join("\n"));
+    // One line break: Telegram already leaves a gap above the monospace
+    // rows, and a blank line on top read as two.
+    let mut out = format!("{dot} <b>{}</b> {head}\n{}", tg_escape(ticker), rows.join("\n"));
     let note: String = note.trim().chars().take(3000).collect();
     if !note.is_empty() {
         out += &format!("\n{}", tg_escape(&note));
@@ -2105,7 +2107,7 @@ mod tests {
         let t = telegram_text(&price(Op::Crossing, 45627.68), 45712.3, Some(2.413), "", None);
         assert_eq!(
             t,
-            "🟢 <b>BTCUSDT</b> crossed up <b>45,627.68</b>\n\n\
+            "🟢 <b>BTCUSDT</b> crossed up <b>45,627.68</b>\n\
              <code>now:       45,712.30</code>\n\
              <code>today:     ▲ +2.41%</code>\n\
              <code>exchange:  BINANCE</code>"
