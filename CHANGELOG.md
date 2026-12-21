@@ -21,6 +21,7 @@
 - **Hotlists and the crypto market map** no longer show pairs an exchange stopped trading (a delisted coin was the top gainer at +65%).
 - The **bar countdown** no longer sits at 00:00 on a pair that stopped trading.
 - **Footprints stuck loading** in the first hour after the computer starts (Windows and macOS; issue #147).
+- **Footprints on Binance perpetuals** show up in seconds instead of over a minute on busy pairs like BTCUSDT.P: today's trades come in 10 minutes at a time, newest first.
 - **Weekly and monthly volume profiles** on US shares counted each Monday in the week before (and the 1st of the month in the month before); issue #147.
 - **Strict margin calls** match TradingView when a reversal can't cover its margin (say, sized at the close and filled at a slightly higher open): the order doesn't fill and the position stays, instead of reversing and trimming the new side.
 - **Older bars for volume profiles** are asked for again after a failed download, instead of never (issue #147).

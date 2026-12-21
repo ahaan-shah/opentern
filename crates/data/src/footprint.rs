@@ -417,6 +417,17 @@ impl Source {
         })
     }
 
+    /// The most minutes fetched by the page before they're saved and
+    /// shown: Binance's perpetuals allow 2 pages a second, and a busy hour
+    /// of them is over a minute's paging.
+    fn span(&self) -> i64 {
+        if self.venue == Venue::Binance && self.perp {
+            10 * MIN
+        } else {
+            60 * MIN
+        }
+    }
+
     /// Coins in one unit of size.
     fn coins(&mut self) -> Result<f64> {
         if self.venue != Venue::Okx || !self.perp {
@@ -1018,7 +1029,7 @@ fn fetch(
     // The run of missing minutes that ends at the newest.
     let mut from = newest;
     for t in &missing[1..] {
-        if *t != from - MIN || newest - *t >= 60 * MIN {
+        if *t != from - MIN || newest - *t >= src.span() {
             break;
         }
         from = *t;

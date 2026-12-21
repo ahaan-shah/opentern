@@ -2079,8 +2079,9 @@ fn more_bars_than_the_history_is_fine() {
 fn footprints_add_up_to_the_bars() {
     use opentern_data::footprint::{Ask, Footprints, State};
     let picked = std::env::var("FOOTPRINTS").ok();
+    let mut wrong = Vec::new();
     let all = "BINANCE:BTCUSDT@5m BINANCE:ATOMUSDT@4h KRAKEN:ETHUSD@15m BYBIT:ATOMUSDT@1D BYBIT:ATOMUSDT.P@1h \
-               BYBIT:BTCUSDT.P@1m";
+               BYBIT:BTCUSDT.P@1m BINANCE:BTCUSDT.P@5m BINANCE:ATOMUSDT.P@1h";
     for one in picked.as_deref().unwrap_or(all).split_whitespace() {
         let (id, tf) = one.split_once('@').unwrap();
         let tf = Timeframe::parse(tf).unwrap();
@@ -2090,6 +2091,7 @@ fn footprints_add_up_to_the_bars() {
             "BYBIT" if id.ends_with(".P") => Box::new(opentern_data::bybit::Bybit::perp()),
             "BYBIT" => Box::new(opentern_data::bybit::Bybit::default()),
             "OKX" => Box::new(opentern_data::okx::Okx::default()),
+            _ if id.ends_with(".P") => Box::new(opentern_data::binance::Binance::perp()),
             _ => Box::new(opentern_data::binance::Binance::default()),
         };
         let tick_size = if id.contains("ATOM") { 0.001 } else { 0.01 };
@@ -2124,13 +2126,22 @@ fn footprints_add_up_to_the_bars() {
         let (shot, last) = (f.shot(), p.latest(&sym, tf, 30).unwrap());
         let mut off = Vec::new();
         let mut n = 0;
+        // Binance's perpetual candles count a few fills a minute in the
+        // next minute or the one before (their own 1m klines and aggTrades
+        // differ by up to 0.3% a minute, 21 Dec 2026); the footprints
+        // follow the trades exactly.
+        let slack = if id.starts_with("BINANCE:") && id.ends_with(".P") {
+            1e-3
+        } else {
+            1e-6
+        };
         for b in last.iter().filter(|b| b.time + ms < now - 5_000) {
             let Some(x) = shot.bars.get(&b.time) else { continue };
             n += 1;
             let v = x.buy() + x.sell();
             let lo = x.rows.first().map_or(b.low, |r| r.at as f64 * shot.size);
             let hi = x.rows.last().map_or(b.high, |r| (r.at + 1) as f64 * shot.size);
-            if (v - b.volume).abs() > b.volume * 1e-6 || lo > b.low + 1e-9 || hi < b.high - 1e-9 {
+            if (v - b.volume).abs() > b.volume * slack || lo > b.low + 1e-9 || hi < b.high - 1e-9 {
                 off.push((b.time, v, b.volume, lo, b.low, hi, b.high));
             }
         }
@@ -2146,5 +2157,9 @@ fn footprints_add_up_to_the_bars() {
         for o in off.iter().take(4) {
             println!("   {o:?}");
         }
+        if !off.is_empty() {
+            wrong.push(one);
+        }
     }
+    assert!(wrong.is_empty(), "footprints that don't add up to the bars: {wrong:?}");
 }

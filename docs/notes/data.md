@@ -1010,6 +1010,11 @@ with a minute missing gets none. So no stocks (Alpaca's and IBKR's trades don't 
   the id tells them apart.
 - One look downloads at most 400 MB and 1,500 pages; scrolling further back starts again.
 - `footprints_add_up_to_the_bars` (live, ignored) compares with the exchanges' own candles:
-  Binance spot, Kraken, Bybit spot and perpetuals match on every bar (19 Dec 2026).
-  Not checked live: Binance perpetuals' and OKX's trades API (no route from that
-  network); their files' columns are in `every_exchanges_files_read`.
+  Binance spot, Kraken, Bybit spot and perpetuals match on every bar (19 Dec 2026);
+  Binance perpetuals too, files and trades API (21 Dec 2026), but **their candles
+  aren't exact**: Binance's own 1m perpetual klines and aggTrades differ by a few fills
+  a minute (up to 0.3%), so the test allows 0.1% there and the footprints keep
+  following the trades. Binance perpetuals allow 2 trade pages a second, so they're
+  paged 10 minutes at a time (`Source::span`), not an hour, or a busy pair shows
+  nothing for over a minute. Not checked live: OKX's trades API (no route from this
+  network); its files' columns are in `every_exchanges_files_read`.
