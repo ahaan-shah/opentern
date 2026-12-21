@@ -460,6 +460,10 @@ pub struct Claude {
     /// (Esc: hidden until the text changes).
     slash_pick: usize,
     slash_closed: Option<String>,
+    /// What the list was last filtered by, and whether the highlight moved
+    /// other than by the pointer (the list scrolls to it).
+    slash_query: String,
+    slash_moved: bool,
     /// The effort each agent's own settings name.
     configured_effort: HashMap<Agent, String>,
     /// A turn ended while the panel was closed.
@@ -1468,7 +1472,7 @@ impl App {
             Err(crossbeam_channel::TryRecvError::Empty) => true,
             Err(_) => false,
         });
-        let fresh = !got.is_empty();
+        let mut fresh = false;
         for (a, list) in got {
             // Codex's list is skills only: its own come first.
             let all = if a == Agent::Codex {
@@ -1476,7 +1480,11 @@ impl App {
             } else {
                 list
             };
-            self.claude.slash.insert(a, all);
+            // The same as last run's: nothing to save.
+            if self.claude.slash.get(&a) != Some(&all) {
+                self.claude.slash.insert(a, all);
+                fresh = true;
+            }
         }
         if fresh {
             self.claude_save();
@@ -3654,8 +3662,16 @@ impl App {
             ui.ctx().request_repaint();
         }
         self.claude.composer = Some(frame.response.rect);
-        if let Some((k, go)) = slash_list(ui, t, agent, frame.response.rect, &commands, self.claude.slash_pick)
-            && !commands[k].is_loading()
+        let moved = !commands.is_empty() && std::mem::take(&mut self.claude.slash_moved);
+        if let Some((k, go)) = slash_list(
+            ui,
+            t,
+            agent,
+            frame.response.rect,
+            &commands,
+            self.claude.slash_pick,
+            moved,
+        ) && !commands[k].is_loading()
         {
             self.claude.slash_pick = k;
             if go {
@@ -4482,8 +4498,16 @@ impl App {
         let Some(q) = slash::typed(&self.claude.input).map(str::to_string) else {
             self.claude.slash_closed = None;
             self.claude.slash_pick = 0;
+            self.claude.slash_query.clear();
+            self.claude.slash_moved = true;
             return Vec::new();
         };
+        // Another filter starts from its best match.
+        if self.claude.slash_query != q {
+            self.claude.slash_query = q.clone();
+            self.claude.slash_pick = 0;
+            self.claude.slash_moved = true;
+        }
         self.claude_ask_commands(agent);
         if !self.claude.slash_rx.is_empty() || !self.claude.slash.contains_key(&agent) {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(150));
@@ -4538,6 +4562,7 @@ impl App {
             if up {
                 pick = (pick + n - 1) % n;
             }
+            self.claude.slash_moved |= down || up;
             self.claude.slash_pick = pick;
             if tab || enter {
                 fill_command(ui.ctx(), input_id, &mut self.claude.input, &shown[pick]);
@@ -4561,10 +4586,39 @@ fn fill_command(ctx: &egui::Context, id: egui::Id, input: &mut String, c: &slash
     }
 }
 
+/// The `/` list's height on its way from one size to another.
+#[derive(Clone, Copy, Default)]
+struct SlashGrow {
+    from: f32,
+    to: f32,
+    p: f32,
+}
+
+/// The `/` list's height now, easing to `full` (from nothing when it
+/// opens). A slow frame (the agent starting) holds it up, not skips it.
+fn slash_height(ctx: &egui::Context, id: egui::Id, full: f32) -> f32 {
+    let at = |g: &SlashGrow| crate::motion::lerp(g.from, g.to, crate::motion::ease_out(g.p));
+    let mut g: SlashGrow = ctx.data(|d| d.get_temp(id)).unwrap_or_default();
+    if g.to != full {
+        g = SlashGrow {
+            from: at(&g),
+            to: full,
+            p: 0.0,
+        };
+    }
+    if g.p < 1.0 {
+        let dt = ctx.input(|i| i.stable_dt).min(1.0 / 40.0);
+        g.p = (g.p + dt / crate::motion::STANDARD).min(1.0);
+        ctx.request_repaint();
+    }
+    ctx.data_mut(|d| d.insert_temp(id, g));
+    at(&g)
+}
+
 /// The `/` list, opening upwards out of the message box at its width (at
-/// most `MOST` rows, then it scrolls): each command's name, what follows
-/// it, and what it does. The row the pointer is on, and whether it was
-/// clicked.
+/// most `MOST` rows, then it scrolls): each command's name and what follows
+/// it. `moved`: the highlight moved, so it's scrolled to. The row the
+/// pointer is on, and whether it was clicked.
 fn slash_list(
     ui: &Ui,
     t: &Theme,
@@ -4572,33 +4626,39 @@ fn slash_list(
     boxed: egui::Rect,
     list: &[slash::Slash],
     pick: usize,
+    moved: bool,
 ) -> Option<(usize, bool)> {
-    const ROW: f32 = 44.0;
+    const ROW: f32 = 32.0;
     const MOST: usize = 7;
     const PAD: f32 = 6.0;
     let ctx = ui.ctx();
     let id = egui::Id::new("claude-slash");
-    let open = crate::motion::toggle(ctx, id.with("open"), !list.is_empty(), crate::motion::STANDARD);
-    if list.is_empty() || open <= 0.0 {
+    if list.is_empty() {
+        ctx.data_mut(|d| d.remove::<SlashGrow>(id));
         return None;
     }
-    // Its height follows the filter smoothly; it grows out of the box.
+    // The rows are laid out once, where they end up; only the panel's top
+    // edge moves, uncovering them.
     let full = ROW * list.len().min(MOST) as f32 + 2.0 * PAD;
-    let h = ctx.animate_value_with_time(id.with("h"), full, crate::motion::MICRO) * open;
-    let rect = egui::Rect::from_min_max(
-        egui::pos2(boxed.left(), boxed.top() - 6.0 - h),
-        egui::pos2(boxed.right(), boxed.top() - 6.0),
-    );
+    let h = slash_height(ctx, id, full);
+    let up = |h: f32| {
+        egui::Rect::from_min_max(
+            egui::pos2(boxed.left(), boxed.top() - 6.0 - h),
+            egui::pos2(boxed.right(), boxed.top() - 6.0),
+        )
+    };
+    let (rect, settled) = (up(h), up(full));
     let mut out = None;
     egui::Area::new(id)
         .order(egui::Order::Foreground)
-        .fixed_pos(rect.min)
-        .interactable(open > 0.99)
+        .fixed_pos(settled.min)
+        .fade_in(false)
         .show(ctx, |ui| {
+            ui.expand_to_include_rect(settled);
             ui.set_clip_rect(rect.expand(24.0).intersect(ui.ctx().content_rect()));
-            let mut shadow = ui.style().visuals.popup_shadow;
-            shadow.color = crate::motion::with_alpha(shadow.color, open);
-            ui.painter().add(shadow.as_shape(rect, CornerRadius::same(16)));
+            ui.set_opacity((h / (ROW + 2.0 * PAD)).min(1.0));
+            ui.painter()
+                .add(ui.style().visuals.popup_shadow.as_shape(rect, CornerRadius::same(16)));
             ui.painter().rect(
                 rect,
                 CornerRadius::same(16),
@@ -4606,9 +4666,9 @@ fn slash_list(
                 Stroke::new(1.0, t.border),
                 egui::StrokeKind::Inside,
             );
-            let inner = rect.shrink(PAD);
+            let inner = settled.shrink(PAD);
             let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(inner));
-            ui.set_clip_rect(inner);
+            ui.set_clip_rect(inner.intersect(rect.shrink(PAD.min(h / 2.0))));
             if list[0].is_loading() {
                 let r = egui::Rect::from_min_size(inner.min, vec2(inner.width(), ROW));
                 let mut row = ui.new_child(
@@ -4635,8 +4695,7 @@ fn slash_list(
                     for (k, c) in list.iter().enumerate() {
                         let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click());
                         let on = k == pick;
-                        if on && ui.input(|i| i.key_pressed(egui::Key::ArrowDown) || i.key_pressed(egui::Key::ArrowUp))
-                        {
+                        if on && moved {
                             ui.scroll_to_rect(r, None);
                         }
                         if !ui.is_rect_visible(r) {
@@ -4651,7 +4710,7 @@ fn slash_list(
                         let x = r.left() + 12.0;
                         let room = r.right() - x - 10.0;
                         let g = p.text(
-                            egui::pos2(x, r.top() + 13.0),
+                            egui::pos2(x, r.center().y),
                             egui::Align2::LEFT_CENTER,
                             format!("/{}", c.name),
                             theme::medium(13.0),
@@ -4663,7 +4722,7 @@ fn slash_list(
                             if left > 30.0 {
                                 let hint = crate::format::elide_to(p, &c.hint, &hint_font, left);
                                 p.text(
-                                    egui::pos2(g.right() + 8.0, r.top() + 13.0),
+                                    egui::pos2(g.right() + 8.0, r.center().y),
                                     egui::Align2::LEFT_CENTER,
                                     hint,
                                     hint_font,
@@ -4671,15 +4730,6 @@ fn slash_list(
                                 );
                             }
                         }
-                        let about_font = theme::regular(11.5);
-                        let about = crate::format::elide_to(p, &c.about, &about_font, room);
-                        p.text(
-                            egui::pos2(x, r.top() + 31.0),
-                            egui::Align2::LEFT_CENTER,
-                            about,
-                            about_font,
-                            t.text3,
-                        );
                         let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
                         if resp.clicked() {
                             out = Some((k, true));

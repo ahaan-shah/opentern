@@ -658,8 +658,13 @@ listed as you type, "exactly like the CLIs", in the panel's own look.
   the first `/` of a run asks again; until any list has come, one row says
   "Loading commands".
 - **The list** (`slash_list`): grows up out of the message box at its
-  width (eased open, its height following the filter; at most 7 rows, then
-  it scrolls: the scroll area is given its full height, or egui shrinks it
+  width, names only (no descriptions: the maintainer, 22 Dec 2026). One
+  eased height (`slash_height`) opens it and follows the filter; the rows
+  are laid out where they end up and only the top edge moves, or it
+  stutters. The arrows wrap round and the list scrolls to the highlight
+  (`slash_moved`; the keys are consumed before the list is drawn, so it
+  can't look for them itself). At most 7 rows, then
+  it scrolls (the scroll area is given its full height, or egui shrinks it
   to 64 px, which showed 1½ rows, Dec 2026). The box asks for a frame as
   soon as its text changes (the list is worked out before it, so `/` showed
   only at the cursor's next blink); names that start with the text first, then names with it inside,

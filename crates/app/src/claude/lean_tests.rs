@@ -343,8 +343,31 @@ fn slash_lists_the_agents_commands_as_you_type() {
         .extend((0..9).map(|k| command(&format!("cmd{k}"), "")));
     set(&mut d, "/");
     let row = d.text_rect("/compact").unwrap();
-    assert!(boxed.top() - row.top() > 6.0 * 44.0, "{row:?} {boxed:?}");
-    assert!(!d.texts().iter().any(|t| t == "/cmd8"), "the rest scroll");
+    assert!(boxed.top() - row.top() > 6.0 * 32.0, "{row:?} {boxed:?}");
+    let texts = d.texts();
+    assert!(!texts.iter().any(|t| t == "/cmd8"), "the rest scroll");
+    assert!(!texts.iter().any(|t| t == "What compact does"), "names only");
+    // Down goes on past the rows in view, the list following, and round
+    // from the last to the first.
+    let settle = |d: &mut Driver| {
+        for _ in 0..40 {
+            d.frame(vec![]);
+        }
+    };
+    for _ in 0..11 {
+        d.key(egui::Key::ArrowDown, egui::Modifiers::NONE);
+    }
+    settle(&mut d);
+    assert_eq!(d.app.claude.slash_pick, 11);
+    assert!(d.texts().iter().any(|t| t == "/cmd8"), "the last one is in view");
+    d.key(egui::Key::ArrowDown, egui::Modifiers::NONE);
+    settle(&mut d);
+    assert_eq!(d.app.claude.slash_pick, 0);
+    let texts = d.texts();
+    assert!(
+        texts.iter().any(|t| t == "/compact") && !texts.iter().any(|t| t == "/cmd8"),
+        "back at the top: {texts:?}"
+    );
     set(&mut d, "/con");
     let texts = d.texts();
     assert!(
