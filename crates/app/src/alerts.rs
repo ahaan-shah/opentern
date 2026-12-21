@@ -290,7 +290,7 @@ fn tg_escape(s: &str) -> String {
 /// A fired alert as a Telegram message: a coloured dot and a headline
 /// that says what happened ("🟢 BTCUSDT crossed up 45,627.68"), a box with
 /// the rest (where, the price now), and the person's own message quoted.
-pub(crate) fn telegram_text(a: &Alert, price: f64, note: &str, list: Option<&str>) -> String {
+pub(crate) fn telegram_text(a: &Alert, price: f64, day: Option<f64>, note: &str, list: Option<&str>) -> String {
     use opentern_engine::alerts::{Dir, Op};
     let ticker = a.symbol.rsplit(':').next().unwrap_or(&a.symbol);
     let exchange = a.symbol.split_once(':').map(|x| x.0).unwrap_or("");
@@ -343,27 +343,40 @@ pub(crate) fn telegram_text(a: &Alert, price: f64, note: &str, list: Option<&str
             tg_escape(&moved(*dir, *pct, *bars).to_lowercase()),
         ),
     };
-    let mut label: Vec<String> = Vec::new();
+    // Label and value rows under the headline, in monospace so the values
+    // line up: inline code, which has no box or copy button.
+    let mut rows: Vec<(String, String)> = vec![(tr("now").to_string(), crate::format::grouped(price, d))];
+    if let Some(p) = day.filter(|p| p.is_finite()) {
+        let arrow = if p > 0.0 {
+            "▲"
+        } else if p < 0.0 {
+            "▼"
+        } else {
+            "•"
+        };
+        rows.push((
+            tr("today").to_string(),
+            format!("{arrow} {}", crate::format::signed_pct(p)),
+        ));
+    }
     if !exchange.is_empty() {
-        label.push(exchange.to_string());
+        rows.push((tr("exchange").to_string(), exchange.to_string()));
     }
     if let Some(tf) = interval(a) {
-        label.push(tf.to_string());
+        rows.push((tr("interval").to_string(), tf.to_string()));
     }
     if let Some(l) = list {
-        label.push(l.to_string());
+        rows.push((tr("list").to_string(), l.to_string()));
     }
-    let label = tg_escape(&label.join(" · "));
-    let now = crate::format::grouped(price, d);
-    let mut out = format!("{dot} <b>{}</b> {head}\n", tg_escape(ticker));
-    if label.is_empty() {
-        out += &format!("<pre>{} {now}</pre>", tr("now"));
-    } else {
-        out += &format!("<pre><code class=\"language-{label}\">{} {now}</code></pre>", tr("now"));
-    }
+    let w = rows.iter().map(|(k, _)| k.chars().count()).max().unwrap_or(0) + 3;
+    let rows: Vec<String> = rows
+        .iter()
+        .map(|(k, v)| format!("<code>{}</code>", tg_escape(&format!("{:<w$}{v}", format!("{k}:")))))
+        .collect();
+    let mut out = format!("{dot} <b>{}</b> {head}\n\n{}", tg_escape(ticker), rows.join("\n"));
     let note: String = note.trim().chars().take(3000).collect();
     if !note.is_empty() {
-        out += &format!("\n<blockquote>{}</blockquote>", tg_escape(&note));
+        out += &format!("\n{}", tg_escape(&note));
     }
     out
 }
@@ -803,6 +816,7 @@ impl Alerts {
         store: &mut opentern_core::Store,
         i: usize,
         price: f64,
+        day: Option<f64>,
         script_message: String,
         symbol: Option<&str>,
     ) -> Fired {
@@ -877,7 +891,7 @@ impl Alerts {
                 webhook: a.webhook.clone(),
                 telegram: a.telegram,
                 telegram_chat: chat,
-                telegram_text: telegram_text(&a, price, if custom { &message } else { "" }, list.as_deref()),
+                telegram_text: telegram_text(&a, price, day, if custom { &message } else { "" }, list.as_deref()),
                 email_on: a.email,
                 email,
             });
@@ -1468,9 +1482,15 @@ impl App {
             .or_else(|| self.alerts.watcher.price(&symbol))
             .or_else(|| self.quotes.get(&symbol).map(|q| q.0))
             .unwrap_or(f64::NAN);
+        // The day's change, when the symbol's quote is in (watchlists).
+        let day = self
+            .quotes
+            .get(&symbol)
+            .filter(|q| q.1 > 0.0 && price.is_finite())
+            .map(|q| (price / q.1 - 1.0) * 100.0);
         let f = self
             .alerts
-            .fire(&mut self.store, i, price, script_message, on.as_deref());
+            .fire(&mut self.store, i, price, day, script_message, on.as_deref());
         let body = shown(&f.symbol, &f.message);
         let id = self.alerts.list[i].0.id;
         self.claude_alert_fired(id, &f.name, &body);
@@ -2063,7 +2083,7 @@ mod tests {
         let mut fired = 0;
         for price in [11.0, 11.5, 12.0, 12.5] {
             for h in alerts.evaluate(&mut store, |_, _, _| crate::watcher::Probe::Values(price, 10.0, bar)) {
-                alerts.fire(&mut store, h.i, price, h.message, None);
+                alerts.fire(&mut store, h.i, price, None, h.message, None);
                 fired += 1;
             }
         }
@@ -2082,18 +2102,24 @@ mod tests {
             condition: Condition::Price { op, value },
             ..Alert::default()
         };
-        let t = telegram_text(&price(Op::Crossing, 45627.68), 45712.3, "", None);
+        let t = telegram_text(&price(Op::Crossing, 45627.68), 45712.3, Some(2.413), "", None);
         assert_eq!(
             t,
-            "🟢 <b>BTCUSDT</b> crossed up <b>45,627.68</b>\n\
-             <pre><code class=\"language-BINANCE\">now 45,712.30</code></pre>"
+            "🟢 <b>BTCUSDT</b> crossed up <b>45,627.68</b>\n\n\
+             <code>now:       45,712.30</code>\n\
+             <code>today:     ▲ +2.41%</code>\n\
+             <code>exchange:  BINANCE</code>"
         );
-        let t = telegram_text(&price(Op::Crossing, 44900.0), 44862.15, "Watch <the> 4h & more", None);
+        let t = telegram_text(
+            &price(Op::Crossing, 44900.0),
+            44862.15,
+            None,
+            "Watch <the> 4h & more",
+            None,
+        );
         assert!(t.starts_with("🔴 <b>BTCUSDT</b> crossed down <b>44,900.00</b>"), "{t}");
-        assert!(
-            t.ends_with("<blockquote>Watch &lt;the&gt; 4h &amp; more</blockquote>"),
-            "{t}"
-        );
+        assert!(t.ends_with("BINANCE</code>\nWatch &lt;the&gt; 4h &amp; more"), "{t}");
+        assert!(!t.contains("today"), "no change known: {t}");
         let rsi = Alert {
             symbol: "BINANCE:ETHUSDT".into(),
             tf: "4h".into(),
@@ -2107,9 +2133,9 @@ mod tests {
             },
             ..Alert::default()
         };
-        let t = telegram_text(&rsi, 2486.1, "", None);
+        let t = telegram_text(&rsi, 2486.1, None, "", None);
         assert!(t.starts_with("🟢 <b>ETHUSDT</b> RSI is above <b>70</b>"), "{t}");
-        assert!(t.contains("language-BINANCE · 4h"), "{t}");
+        assert!(t.contains("<code>interval:  4h</code>"), "{t}");
         let mv = Alert {
             symbol: "BINANCE:SOLUSDT".into(),
             condition: Condition::Move {
@@ -2119,9 +2145,9 @@ mod tests {
             },
             ..Alert::default()
         };
-        let t = telegram_text(&mv, 94.2, "", Some("Crypto"));
+        let t = telegram_text(&mv, 94.2, None, "", Some("Crypto"));
         assert!(t.starts_with("🔴 <b>SOLUSDT</b> moving down 5% in 1 bar"), "{t}");
-        assert!(t.contains("language-BINANCE · Crypto"), "{t}");
+        assert!(t.contains("<code>list:      Crypto</code>"), "{t}");
     }
 
     /// A watchlist alert on a change in %: each symbol is watched on its
@@ -2191,7 +2217,14 @@ mod tests {
         let hits = alerts.evaluate(&mut store, |a, w, now| w.probe(a, now));
         let on: Vec<_> = hits.iter().map(|h| h.symbol.clone()).collect();
         assert_eq!(on, [Some("TEST:AAA".to_string())]);
-        let f = alerts.fire(&mut store, hits[0].i, 108.0, String::new(), hits[0].symbol.as_deref());
+        let f = alerts.fire(
+            &mut store,
+            hits[0].i,
+            108.0,
+            None,
+            String::new(),
+            hits[0].symbol.as_deref(),
+        );
         assert_eq!(f.symbol, "TEST:AAA");
         assert!(f.message.starts_with("AAA — Moving up 5%"), "{}", f.message);
         // The alert itself still covers the whole list.

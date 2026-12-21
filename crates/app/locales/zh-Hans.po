@@ -8738,6 +8738,9 @@ msgstr "如 Nifty Auto"
 msgid "e.g. Swing setup"
 msgstr "如 波段配置"
 
+msgid "exchange"
+msgstr "交易所"
+
 msgid "from"
 msgstr "从"
 
@@ -8777,11 +8780,17 @@ msgstr "{m} 分钟后"
 msgid "in {n} days"
 msgstr "{n} 天后"
 
+msgid "interval"
+msgstr "周期"
+
 msgid "is above {0}"
 msgstr "高于 {0}"
 
 msgid "is below {0}"
 msgstr "低于 {0}"
+
+msgid "list"
+msgstr "列表"
 
 msgid "log"
 msgstr "对数"
@@ -8818,6 +8827,9 @@ msgstr "跳动点"
 
 msgid "to"
 msgstr "到"
+
+msgid "today"
+msgstr "今日"
 
 #, message
 msgid "view to {0}"

@@ -8738,6 +8738,9 @@ msgstr "напр. Nifty Auto"
 msgid "e.g. Swing setup"
 msgstr "напр. Свинг-набор"
 
+msgid "exchange"
+msgstr "биржа"
+
 msgid "from"
 msgstr "от"
 
@@ -8777,11 +8780,17 @@ msgstr "через {m} мин"
 msgid "in {n} days"
 msgstr "через {n} дн."
 
+msgid "interval"
+msgstr "интервал"
+
 msgid "is above {0}"
 msgstr "выше {0}"
 
 msgid "is below {0}"
 msgstr "ниже {0}"
+
+msgid "list"
+msgstr "список"
 
 msgid "log"
 msgstr "лог"
@@ -8818,6 +8827,9 @@ msgstr "тиков"
 
 msgid "to"
 msgstr "до"
+
+msgid "today"
+msgstr "за день"
 
 #, message
 msgid "view to {0}"

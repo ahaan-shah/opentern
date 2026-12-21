@@ -8738,6 +8738,9 @@ msgstr ""
 msgid "e.g. Swing setup"
 msgstr ""
 
+msgid "exchange"
+msgstr ""
+
 msgid "from"
 msgstr ""
 
@@ -8777,10 +8780,16 @@ msgstr ""
 msgid "in {n} days"
 msgstr ""
 
+msgid "interval"
+msgstr ""
+
 msgid "is above {0}"
 msgstr ""
 
 msgid "is below {0}"
+msgstr ""
+
+msgid "list"
 msgstr ""
 
 msgid "log"
@@ -8817,6 +8826,9 @@ msgid "ticks"
 msgstr ""
 
 msgid "to"
+msgstr ""
+
+msgid "today"
 msgstr ""
 
 #, message

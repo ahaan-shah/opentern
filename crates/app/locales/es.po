@@ -8738,6 +8738,9 @@ msgstr "p. ej. Nifty Auto"
 msgid "e.g. Swing setup"
 msgstr "p. ej. Configuración swing"
 
+msgid "exchange"
+msgstr "exchange"
+
 msgid "from"
 msgstr "de"
 
@@ -8777,11 +8780,17 @@ msgstr "en {m} min"
 msgid "in {n} days"
 msgstr "en {n} días"
 
+msgid "interval"
+msgstr "intervalo"
+
 msgid "is above {0}"
 msgstr "está por encima de {0}"
 
 msgid "is below {0}"
 msgstr "está por debajo de {0}"
+
+msgid "list"
+msgstr "lista"
 
 msgid "log"
 msgstr "log"
@@ -8818,6 +8827,9 @@ msgstr "ticks"
 
 msgid "to"
 msgstr "a"
+
+msgid "today"
+msgstr "hoy"
 
 #, message
 msgid "view to {0}"

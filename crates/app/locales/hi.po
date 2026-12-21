@@ -8738,6 +8738,9 @@ msgstr "जैसे Nifty Auto"
 msgid "e.g. Swing setup"
 msgstr "जैसे स्विंग सेटअप"
 
+msgid "exchange"
+msgstr "एक्सचेंज"
+
 msgid "from"
 msgstr "से"
 
@@ -8777,11 +8780,17 @@ msgstr "{m} मिनट में"
 msgid "in {n} days"
 msgstr "{n} दिन में"
 
+msgid "interval"
+msgstr "अंतराल"
+
 msgid "is above {0}"
 msgstr "{0} से ऊपर है"
 
 msgid "is below {0}"
 msgstr "{0} से नीचे है"
+
+msgid "list"
+msgstr "सूची"
 
 msgid "log"
 msgstr "लॉग"
@@ -8818,6 +8827,9 @@ msgstr "टिक"
 
 msgid "to"
 msgstr "तक"
+
+msgid "today"
+msgstr "आज"
 
 #, message
 msgid "view to {0}"

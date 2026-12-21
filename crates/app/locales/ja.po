@@ -8738,6 +8738,9 @@ msgstr "例: Nifty Auto"
 msgid "e.g. Swing setup"
 msgstr "例: スイング設定"
 
+msgid "exchange"
+msgstr "取引所"
+
 msgid "from"
 msgstr "開始"
 
@@ -8777,11 +8780,17 @@ msgstr "{m} 分後"
 msgid "in {n} days"
 msgstr "{n}日後"
 
+msgid "interval"
+msgstr "時間足"
+
 msgid "is above {0}"
 msgstr "{0} を上回っています"
 
 msgid "is below {0}"
 msgstr "{0} を下回っています"
+
+msgid "list"
+msgstr "リスト"
 
 msgid "log"
 msgstr "対数"
@@ -8818,6 +8827,9 @@ msgstr "ティック"
 
 msgid "to"
 msgstr "終了"
+
+msgid "today"
+msgstr "本日"
 
 #, message
 msgid "view to {0}"
