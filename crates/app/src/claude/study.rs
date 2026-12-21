@@ -316,6 +316,9 @@ impl App {
                 {
                     o["style"] = json!(plot_style_text(l.style(spec)));
                     o["width"] = json!(l.width(spec));
+                    if l.draws_line(spec) {
+                        o["line_style"] = json!(line_style_text(l.line_style(spec)));
+                    }
                 }
                 Some(o)
             })
@@ -448,6 +451,16 @@ impl App {
                     )),
                 }
             }
+            if let Some(s) = p.get("line_style") {
+                match s.as_str().and_then(line_style_of) {
+                    Some(ls) if !fixed_style && l.draws_line(spec) => {
+                        l.line_style = Some(ls);
+                        did += 1;
+                    }
+                    Some(_) => bad.push(format!("{}: its style draws no line", spec.title)),
+                    None => bad.push(format!("{}: line_style is solid, dashed or dotted", spec.title)),
+                }
+            }
         }
 
         let level_titles: Vec<&str> = meta
@@ -575,7 +588,7 @@ impl App {
         }
         if did == 0 && bad.is_empty() {
             return error(
-                "style needs plots [{plot, visible?, color?|colors?, width?, style?}], levels [{level, visible?, value?, color?, line_style?, width?}], fills [{fill, visible?, color?|colors?}], labels_on_scale or precision.",
+                "style needs plots [{plot, visible?, color?|colors?, width?, style?, line_style?}], levels [{level, visible?, value?, color?, line_style?, width?}], fills [{fill, visible?, color?|colors?}], labels_on_scale or precision.",
             );
         }
         if did > 0

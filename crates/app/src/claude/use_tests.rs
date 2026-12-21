@@ -670,6 +670,28 @@ fn it_sets_everything_in_an_indicators_settings() {
     ok(&mut d, "undo", json!({}));
     assert_eq!(rsi(&d), was);
 
+    // Dashed and dotted lines (issue #148): a line can be, a histogram can't.
+    ok(
+        &mut d,
+        "indicator",
+        json!({"action": "style", "name": "RSI", "plots": [{"plot": "RSI", "line_style": "dotted"}]}),
+    );
+    assert_eq!(
+        rsi(&d).plots[0].line_style,
+        Some(opentern_series::study::LineStyle::Dotted)
+    );
+    let got = data(&mut d, "indicator", json!({"action": "get", "name": "RSI"}));
+    assert_eq!(got["style"]["plots"][0]["line_style"], "dotted");
+    let e = fails(
+        &mut d,
+        "indicator",
+        json!({"action": "style", "name": "RSI", "plots": [{"plot": "RSI", "style": "histogram", "line_style": "dashed"}]}),
+    );
+    assert!(e.contains("draws no line"), "{e}");
+    ok(&mut d, "undo", json!({}));
+    ok(&mut d, "undo", json!({}));
+    assert_eq!(rsi(&d), was);
+
     // Visibility.
     ok(
         &mut d,

@@ -1220,8 +1220,14 @@ impl App {
                 look: None,
             }),
             s => s.strip_prefix("study:").and_then(|id| {
+                // `study:<id>:style` opens on the Style tab.
+                let (id, style) = id.strip_suffix(":style").map_or((id, false), |id| (id, true));
                 let uid = self.chart.studies.iter().find(|x| x.meta().id == id)?.uid;
-                crate::dialogs::StudySettings::new(self, uid).map(Modal::Study)
+                let mut d = crate::dialogs::StudySettings::new(self, uid)?;
+                if style {
+                    d.show_style();
+                }
+                Some(Modal::Study(d))
             }),
         };
     }

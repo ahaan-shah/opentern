@@ -543,6 +543,9 @@ pub struct PlotLook {
     pub width: Option<u8>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub style: Option<PlotStyle>,
+    /// Solid, dashed or dotted (issue #148).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line_style: Option<LineStyle>,
 }
 
 impl PlotLook {
@@ -554,6 +557,27 @@ impl PlotLook {
 
     pub fn width(&self, spec: &PlotSpec) -> u8 {
         self.width.filter(|_| spec.editable()).unwrap_or(spec.width)
+    }
+
+    /// Whether its style draws a line, which can be dashed or dotted (a
+    /// script's area draws one along its edge).
+    pub fn draws_line(&self, spec: &PlotSpec) -> bool {
+        let style = self.style(spec);
+        matches!(
+            style,
+            PlotStyle::Line
+                | PlotStyle::LineBr
+                | PlotStyle::StepLine
+                | PlotStyle::StepLineDiamond
+                | PlotStyle::StepLineBr
+        ) || (style == PlotStyle::Area && spec.options.is_some())
+    }
+
+    /// The line's dashes: the user's, else the script's `linestyle`.
+    pub fn line_style(&self, spec: &PlotSpec) -> LineStyle {
+        self.line_style
+            .filter(|_| spec.editable())
+            .unwrap_or_else(|| spec.options.as_ref().map_or(LineStyle::Solid, |o| o.linestyle))
     }
 
     /// Where the plot shows. Ticking a plot on in the Style tab shows it
@@ -658,6 +682,7 @@ impl StudyLook {
                     colors: p.colors.iter().map(|c| c.1).collect(),
                     width: None,
                     style: None,
+                    line_style: None,
                 })
                 .collect(),
             hlines: meta
@@ -710,6 +735,7 @@ impl StudyLook {
             a.visible = b.visible;
             a.width = b.width;
             a.style = b.style;
+            a.line_style = b.line_style;
             if self.version < LOOK_VERSION {
                 a.visible = a.visible.filter(|v| *v != spec.display().contains(Display::PANE));
                 a.width = a.width.filter(|w| *w != spec.width);

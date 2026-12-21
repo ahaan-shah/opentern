@@ -57,6 +57,13 @@ pub(crate) fn link_choices(chart: &crate::chart::Chart, me: u64) -> Vec<(String,
         .collect()
 }
 
+impl StudySettings {
+    /// Opens on the Style tab (for screenshots).
+    pub(crate) fn show_style(&mut self) {
+        self.tab = Tab::Style;
+    }
+}
+
 pub fn line_style_name(s: LineStyle) -> &'static str {
     match s {
         LineStyle::Solid => nt!("Solid"),
@@ -289,6 +296,11 @@ impl StudySettings {
 
     fn style_tab(&mut self, ui: &mut Ui, t: &Theme, meta: &opentern_series::Meta) -> bool {
         let mut changed = false;
+        let any_line = meta.plots.iter().enumerate().any(|(i, d)| {
+            let r = d.resolved(&self.inputs);
+            let spec = r.as_ref().unwrap_or(d);
+            spec.editable() && self.look.plots.get(i).is_some_and(|l| l.draws_line(spec))
+        });
         for (i, declared) in meta.plots.iter().enumerate() {
             let resolved = declared.resolved(&self.inputs);
             let spec = resolved.as_ref().unwrap_or(declared);
@@ -335,6 +347,28 @@ impl StudySettings {
                                     }
                                 }
                             });
+                        // Solid, dashed or dotted, for the styles that draw a
+                        // line (issue #148); where another plot has one, the
+                        // space is kept so the colours line up (not on a row
+                        // of several colours, which would reach its name).
+                        if look.draws_line(spec) {
+                            let mut dash = look.line_style(spec);
+                            crate::widgets::combo(("plot-line", i))
+                                .width(80.0)
+                                .selected_text(tr(line_style_name(dash)))
+                                .show_ui(ui, |ui| {
+                                    for s in [LineStyle::Solid, LineStyle::Dashed, LineStyle::Dotted] {
+                                        if crate::widgets::option_value(ui, &mut dash, s, tr(line_style_name(s)))
+                                            .changed()
+                                        {
+                                            look.line_style = Some(dash);
+                                            changed = true;
+                                        }
+                                    }
+                                });
+                        } else if any_line && look.colors.len() == 1 {
+                            ui.add_space(80.0 + ui.spacing().item_spacing.x);
+                        }
                     }
                     for c in look.colors.iter_mut().rev() {
                         changed |= color_button(ui, t, c);

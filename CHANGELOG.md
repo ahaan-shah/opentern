@@ -6,6 +6,7 @@
 - **Crypto hotlists from every exchange:** the movers come from Binance, Bybit, OKX, Coinbase and Bitfinex. Each coin shows once, from the exchange where it trades the most, with that exchange's own price and change, and only coins trading at least $1M a day. Hover a row to see its exchange.
 - **"Delisted"** shows in the legend of a pair its exchange stopped trading, so it's clear why the chart ends.
 - **Symbol search finds delisted pairs** on Binance (spot and perpetuals), tagged "Delisted", so their old charts can still be opened.
+- **Dashed and dotted indicator lines** (issue #148): each line in an indicator's Style tab has a Solid / Dashed / Dotted picker beside its colour and width, so lines like EMA 9, EMA 21 and VWAP are easy to tell apart. It's kept with layouts, templates and indicator defaults, and the agent can set it too.
 - **New alerts remember how to tell you:** each new alert starts with the last one's "Notify me" choices (notification, sound and its tone, webhook, Telegram, email), so Telegram picked once isn't missed the next time. This includes alerts the agent sets. If Telegram or email isn't set up any more, it starts off and says where to set it up.
 - Clicking the **Update available** notification makes the update button in the right-hand bar light up and breathe a few times, so it's easy to find.
 

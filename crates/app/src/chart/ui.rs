@@ -3658,7 +3658,7 @@ fn draw_plot(
                 style,
                 PlotStyle::StepLine | PlotStyle::StepLineDiamond | PlotStyle::StepLineBr
             );
-            let linestyle = options.map_or(LineStyle::Solid, |o| o.linestyle);
+            let linestyle = look.line_style(spec);
             let mut run: Vec<Pos2> = Vec::new();
             let mut run_col = Col::Pal(0);
             let mut prev_j: Option<usize> = None;
@@ -3726,9 +3726,9 @@ fn draw_plot(
         PlotStyle::Area | PlotStyle::AreaBr => {
             let base = y.y(spec.base).clamp(rect.top(), rect.bottom());
             let mut mesh = Mesh::default();
-            if let Some(options) = options {
+            if options.is_some() {
                 let linestyle = if style == PlotStyle::Area {
-                    options.linestyle
+                    look.line_style(spec)
                 } else {
                     LineStyle::Solid
                 };
@@ -6673,6 +6673,24 @@ x = bar_index == 2 ? na : close
             segments("plot(x, style=plot.style_circles, join=true)") > segments("plot(x, style=plot.style_circles)")
         );
         assert!(segments("plot(x, linestyle=plot.linestyle_dashed)") > 0);
+        // The Style tab's choice wins over the script's, both ways (issue #148).
+        // (Dashes are segments, dots circles.)
+        let restyled = |plot: &str, dash: LineStyle| {
+            let (mut s, bars) = study(&script(plot));
+            s.look.plots[0].line_style = Some(dash);
+            let shapes = paint_study(&s, &bars);
+            let count = |f: fn(&egui::Shape) -> bool| shapes.iter().filter(|s| f(s)).count();
+            (
+                count(|s| matches!(s, egui::Shape::LineSegment { .. })),
+                count(|s| matches!(s, egui::Shape::Circle(_))),
+            )
+        };
+        assert!(restyled("plot(x)", LineStyle::Dashed).0 > 0);
+        assert!(restyled("plot(x)", LineStyle::Dotted).1 > 0);
+        assert_eq!(
+            restyled("plot(x, linestyle=plot.linestyle_dashed)", LineStyle::Solid),
+            (0, 0)
+        );
         let dots = |plot: &str| {
             painted(&script(plot))
                 .iter()
