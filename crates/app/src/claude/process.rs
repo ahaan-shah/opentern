@@ -84,6 +84,9 @@ pub struct Launch {
     pub account: String,
     /// The effort picked, or `None` for the CLI's default (`effort.rs`).
     pub effort: Option<String>,
+    /// Codex: the user's skills as last listed (name, file), so a `/skill`
+    /// sent before this run's list is in works.
+    pub skills: Vec<(String, String)>,
 }
 
 /// One window of the account's usage limits (`five_hour`, `seven_day`, …).
@@ -302,6 +305,16 @@ impl Client {
                 true
             }
         }
+    }
+}
+
+/// The end of a message that was stopped before the agent got it.
+pub(super) fn stopped() -> Event {
+    Event::Done {
+        usage: Usage::default(),
+        cost: 0.0,
+        error: true,
+        message: nt!("Stopped.").to_string(),
     }
 }
 
@@ -610,7 +623,7 @@ pub fn models(exe: PathBuf, cwd: PathBuf) -> Receiver<Vec<Model>> {
 
 /// Claude Code's slash commands, asked of a short-lived `claude -p` (its
 /// `initialize` answer lists the ones that work outside its terminal; no
-/// request goes to the model). Empty on any failure.
+/// request goes to the model). Nothing is sent on a failure.
 pub fn commands(exe: PathBuf, cwd: PathBuf) -> Receiver<Vec<super::slash::Slash>> {
     let (tx, rx) = unbounded();
     let _ = std::thread::Builder::new()
@@ -667,7 +680,9 @@ pub fn commands(exe: PathBuf, cwd: PathBuf) -> Receiver<Vec<super::slash::Slash>
                 let _ = child.kill();
                 let _ = child.wait();
             }
-            let _ = tx.send(list);
+            if !list.is_empty() {
+                let _ = tx.send(list);
+            }
         });
     rx
 }
@@ -1018,6 +1033,7 @@ mod tests {
                 system: "test".into(),
                 account: String::new(),
                 effort: effort.map(str::to_string),
+                skills: Vec::new(),
             };
             let cc = ClaudeCode::start(&l, Arc::new(|| {})).unwrap();
             let end = std::time::Instant::now() + std::time::Duration::from_secs(20);

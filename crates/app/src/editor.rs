@@ -34,6 +34,8 @@ pub struct Doc {
     pub text: String,
     saved: String,
     mtime: Option<SystemTime>,
+    /// The other edit Save has warned about: once more replaces it.
+    warned: Option<SystemTime>,
     pub readonly: bool,
     /// A line to move the cursor to on the next frame (0-based).
     pub(crate) jump: Option<usize>,
@@ -63,6 +65,34 @@ impl Doc {
     pub(crate) fn revert(&mut self) {
         self.text = self.saved.clone();
     }
+}
+
+/// Writes a file so it's always whole: the new text goes beside it and takes
+/// its place, so a full disk or a crash in the middle leaves the old one.
+/// (Where a file can't be made there, it's written in place.)
+fn write_whole(path: &std::path::Path, text: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    // A link stays one: what it points to is replaced.
+    let to = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let name = to.file_name().unwrap_or_default().to_string_lossy();
+    let part = to.with_file_name(format!(".{name}.saving"));
+    let Ok(mut f) = std::fs::File::create(&part) else {
+        return std::fs::write(&to, text);
+    };
+    let written = f.write_all(text.as_bytes()).and_then(|_| f.sync_all());
+    drop(f);
+    if let Err(e) = written {
+        let _ = std::fs::remove_file(&part);
+        return Err(e);
+    }
+    if let Ok(m) = std::fs::metadata(&to) {
+        let _ = std::fs::set_permissions(&part, m.permissions());
+    }
+    if std::fs::rename(&part, &to).is_err() {
+        let _ = std::fs::remove_file(&part);
+        return std::fs::write(&to, text);
+    }
+    Ok(())
 }
 
 pub struct Editor {
@@ -1068,6 +1098,7 @@ impl App {
                 text: b.source.to_string(),
                 saved: b.source.to_string(),
                 mtime: None,
+                warned: None,
                 readonly: true,
                 jump: None,
                 kind: None,
@@ -1089,6 +1120,7 @@ impl App {
             title: base_name(file).to_string(),
             lang,
             mtime: std::fs::metadata(&path).and_then(|m| m.modified()).ok(),
+            warned: None,
             readonly: false,
             jump: None,
             kind: None,
@@ -1119,6 +1151,7 @@ impl App {
             text: src.to_string(),
             saved: src.to_string(),
             mtime: None,
+            warned: None,
             readonly: true,
             jump: None,
             kind: None,
@@ -1507,7 +1540,19 @@ impl App {
         }
         let file = d.key.clone();
         let path = self.scripts_dir().join(&file);
-        match std::fs::write(&path, &d.text) {
+        // Somebody else (another editor, an agent) wrote it since it was
+        // read here: their edit isn't replaced without a word.
+        let now = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
+        if now.is_some()
+            && now != d.mtime
+            && now != d.warned
+            && std::fs::read_to_string(&path).is_ok_and(|t| t != d.saved && t != d.text)
+        {
+            self.editor.docs[at].warned = now;
+            self.editor.status = msg!("{file} was changed outside Opentern. Save again to replace it with yours.");
+            return false;
+        }
+        match write_whole(&path, &d.text) {
             Ok(()) => {
                 let d = &mut self.editor.docs[at];
                 d.saved = d.text.clone();
@@ -4627,6 +4672,33 @@ pub fn outline(text: &str, lang: Lang) -> Vec<(usize, String, Outline)> {
 mod tests {
     use super::*;
 
+    /// A save replaces the file whole, keeps what it was (a link, who may
+    /// run it) and leaves nothing beside it.
+    #[test]
+    fn a_save_replaces_the_whole_file() {
+        let dir = std::env::temp_dir().join(format!("opentern-save-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("a.py");
+        write_whole(&file, "one").unwrap();
+        write_whole(&file, "two\n").unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "two\n");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o750)).unwrap();
+            let link = dir.join("b.py");
+            std::os::unix::fs::symlink(&file, &link).unwrap();
+            write_whole(&link, "three").unwrap();
+            assert!(link.symlink_metadata().unwrap().is_symlink());
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), "three");
+            assert_eq!(file.metadata().unwrap().permissions().mode() & 0o777, 0o750);
+            std::fs::remove_file(link).unwrap();
+        }
+        let left = std::fs::read_dir(&dir).unwrap().count();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(left, 1);
+    }
+
     #[test]
     fn comments_lines_indented_with_any_whitespace() {
         let on = toggle_comment(&[" a", "\u{3000}b", "\u{00A0}\u{00A0}c", ""], "//", Comment::Toggle);
@@ -5550,6 +5622,17 @@ mod tests {
         std::fs::write(&file, "theirs").unwrap();
         frames(&mut d, 90);
         assert_eq!(on_disk(), "theirs");
+        // Nor by Save, until it's asked again.
+        d.app.editor.autosave = false;
+        assert!(!d.app.save_script());
+        assert!(
+            d.app.editor.status.contains("changed outside"),
+            "{}",
+            d.app.editor.status
+        );
+        assert_eq!(on_disk(), "theirs");
+        assert!(d.app.save_script());
+        assert_eq!(on_disk(), "one\nxyz");
     }
 
     /// Closing Opentern with unsaved files: it stays, and asks.

@@ -163,6 +163,10 @@ const PATIENCE: Duration = if cfg!(test) {
     Duration::from_secs(3 * 60)
 };
 
+/// How soon a script that didn't load is tried again, at first and at most.
+const RETRY_FIRST: Duration = Duration::from_secs(1);
+const RETRY_MOST: Duration = Duration::from_secs(30);
+
 struct Process {
     child: Child,
     stdin: ChildStdin,
@@ -380,6 +384,10 @@ fn worker(
     // or every new tick would start another long wait.
     let mut hung_load = false;
     let mut hung_inputs: Option<serde_json::Value> = None;
+    // A script that doesn't load is tried again by itself (what it imports
+    // may be installed meanwhile), ever less often, and says so only when
+    // the reason is a new one.
+    let mut broken: Option<(String, Instant, Duration)> = None;
     loop {
         // The newest job wins; check the file every second meanwhile.
         let job = match pending.take() {
@@ -403,6 +411,7 @@ fn worker(
             described = false;
             hung_load = false;
             hung_inputs = None;
+            broken = None;
         }
         // While waiting on Python: stop when the script is edited (it's
         // loaded again) or the runner is gone; keep only the newest job.
@@ -437,20 +446,30 @@ fn worker(
             }
         }
         let p = proc.as_mut().expect("started");
-        if !described {
+        if !described && broken.as_ref().is_none_or(|(_, at, wait)| at.elapsed() >= *wait) {
             match p.ask(&serde_json::json!({"cmd": "describe"}), || stop(&mut pending)) {
                 Ok(r) => {
-                    if !r.log.is_empty() {
-                        send(Event::Log(r.log));
-                    }
-                    match (r.ok, r.meta) {
-                        (true, Some(m)) => {
-                            described = true;
-                            send(Event::Described(m));
+                    let log = |text: String| {
+                        if !text.is_empty() {
+                            send(Event::Log(text));
                         }
-                        _ => send(Event::Error(
-                            r.error.unwrap_or_else(|| "The script didn't load.".into()),
-                        )),
+                    };
+                    if let (true, Some(m)) = (r.ok, r.meta) {
+                        described = true;
+                        broken = None;
+                        log(r.log);
+                        send(Event::Described(m));
+                    } else {
+                        let why = r.error.unwrap_or_else(|| "The script didn't load.".into());
+                        let (told, wait) = match &broken {
+                            Some((e, _, w)) => (*e == why, (*w * 2).min(RETRY_MOST)),
+                            None => (false, RETRY_FIRST),
+                        };
+                        if !told {
+                            log(r.log);
+                            send(Event::Error(why.clone()));
+                        }
+                        broken = Some((why, Instant::now(), wait));
                     }
                 }
                 Err(e) => {
@@ -600,6 +619,30 @@ mod tests {
             unreachable!()
         };
         assert!(!meta.overlay);
+    }
+
+    /// A script that doesn't load says so once, not every second, and
+    /// starts by itself once what it needs is there.
+    #[test]
+    fn a_script_that_doesnt_load_says_so_once() {
+        if interpreter().is_none() {
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let (script, flag) = (dir.path().join("late.py"), dir.path().join("there"));
+        let need = serde_json::to_string(&flag.to_string_lossy()).unwrap();
+        std::fs::write(
+            &script,
+            format!("from opentern import *\nopen({need}).close()\nindicator('Late')\ndef compute(bars):\n    pass\n"),
+        )
+        .unwrap();
+        let r = Runner::start(script, dir.path().join("sdk"), Arc::new(|| {}));
+        std::thread::sleep(Duration::from_millis(4500));
+        let said = r.poll();
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(matches!(&said[0], Event::Error(e) if e.contains("there")), "{said:?}");
+        std::fs::write(&flag, "").unwrap();
+        wait(&r, |e| matches!(e, Event::Described(m) if m.name == "Late"));
     }
 
     #[test]

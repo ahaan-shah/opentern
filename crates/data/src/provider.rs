@@ -46,14 +46,14 @@ pub const KEY_REFUSED: &str = "The data service refused the key. Check it in Set
 /// The start of what Yahoo's 404 says: a symbol it no longer has.
 pub const GONE: &str = "Yahoo has no data for this symbol";
 
-/// What a service says when it won't serve this region at all (HTTP 451, as
-/// Binance answers the United States, to REST and to its streams alike):
-/// asking again or asking its mirror changes nothing, only another exit does.
 /// How long a source that refused this region waits before asking again:
 /// long enough not to fill the log, short enough to come back by itself once
 /// the connection leaves through somewhere else (another VPN server).
 pub const BLOCKED_RETRY: Duration = Duration::from_secs(300);
 
+/// What a service says when it won't serve this region at all (HTTP 451, as
+/// Binance answers the United States, to REST and to its streams alike):
+/// asking again or asking its mirror changes nothing, only another exit does.
 pub const REGION_BLOCKED: &str = "This data service doesn't serve your region. Another proxy or VPN server may work.";
 
 impl std::fmt::Display for Error {
@@ -771,7 +771,6 @@ pub(crate) fn rfc3339(ms: i64) -> String {
         .unwrap_or_default()
 }
 
-/// RFC 3339 / ISO text (any offset, any fraction) → ms.
 /// Unix seconds from a reply → ms, for a time a market could have (1900
 /// to 2200); None for anything else (a hostile or broken reply's
 /// `i64::MAX` would overflow the multiplication).
@@ -784,6 +783,7 @@ pub(crate) fn sane_ms(ms: i64) -> Option<i64> {
     (-2_208_988_800_000..=7_258_118_400_000).contains(&ms).then_some(ms)
 }
 
+/// RFC 3339 / ISO text (any offset, any fraction) → ms.
 pub(crate) fn parse_time(s: &str) -> Option<i64> {
     s.parse::<jiff::Timestamp>().ok().map(|t| t.as_millisecond())
 }

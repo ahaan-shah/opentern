@@ -338,9 +338,15 @@ fn inputs_json(i: &Inputs) -> serde_json::Value {
     serde_json::Value::Object(m)
 }
 
-/// Walks the scripts folder: (script files, folders), relative paths with
-/// `/`, sorted case-blind. Hidden folders and Python's caches are skipped;
-/// depth is capped so a link loop can't run away.
+/// The last `n` bytes of a log, or a few less: never half a character.
+fn keep_end(log: &mut String, n: usize) {
+    let mut cut = log.len().saturating_sub(n);
+    while !log.is_char_boundary(cut) {
+        cut += 1;
+    }
+    log.drain(..cut);
+}
+
 /// The study id prefixes of scripts (`pine:ideas/rsi.pine`).
 const SCRIPT_IDS: [&str; 5] = ["pine", "py", "luau", "js", "ts"];
 
@@ -379,6 +385,9 @@ fn rewrite_ids(v: &mut serde_json::Value, id: &dyn Fn(&str) -> Option<String>) -
 /// The folder for notes' pictures, in the scripts folder unless moved.
 pub const ATTACHMENTS: &str = "attachments";
 
+/// Walks the scripts folder: (script files, folders), relative paths with
+/// `/`, sorted case-blind. Hidden folders and Python's caches are skipped;
+/// depth is capped so a link loop can't run away.
 pub fn scan_scripts(root: &std::path::Path) -> (Vec<String>, Vec<String>) {
     scan(root, false)
 }
@@ -536,13 +545,11 @@ impl App {
                 }
             }
         });
-        for w in &mut self.ws.list {
-            for c in w.saved.iter_mut().flat_map(|l| l.charts.iter_mut()) {
-                for s in &mut c.studies {
-                    if let Some(n) = id(&s.id) {
-                        s.id = n;
-                    }
-                }
+        // (Charts in their own windows and those a smaller grid hides too.)
+        let away = (self.ws.list.iter_mut()).flat_map(|w| w.saved.iter_mut().flat_map(|l| l.all_charts_mut()));
+        for s in away.chain(self.multi.hidden()).flat_map(|c| &mut c.studies) {
+            if let Some(n) = id(&s.id) {
+                s.id = n;
             }
         }
         // Saved layouts name their scripts too.
@@ -554,8 +561,10 @@ impl App {
             let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&json) else {
                 continue;
             };
-            if rewrite_ids(&mut v, &id) {
-                let _ = self.store.save_layout(lid, &name, &v.to_string());
+            if rewrite_ids(&mut v, &id)
+                && let Err(e) = self.store.save_layout(lid, &name, &v.to_string())
+            {
+                self.couldnt_save(e);
             }
         }
         for file in self.script_files() {
@@ -808,9 +817,7 @@ impl App {
                     }
                     python::Event::Log(l) => {
                         run.log.push_str(&l);
-                        if run.log.len() > 8000 {
-                            run.log.drain(..run.log.len() - 8000);
-                        }
+                        keep_end(&mut run.log, 8000);
                     }
                 }
             }
@@ -995,5 +1002,50 @@ mod bar_time_tests {
         assert_eq!(script_bars(c)[0].time, at("2024-01-02T14:30:00Z"));
         c.tf = Timeframe::parse("1h").unwrap();
         assert_eq!(script_bars(c)[0].time, stamp);
+    }
+
+    /// A long log is cut between characters, whatever they are.
+    #[test]
+    fn a_long_log_keeps_its_end() {
+        let mut log = "é😀".repeat(3000);
+        let end = log[log.len() - 7990..].to_string();
+        keep_end(&mut log, 8000);
+        assert!(log.len() <= 8000 && log.ends_with(&end));
+        keep_end(&mut log, 9000);
+        assert!(log.len() > 7990);
+    }
+
+    /// A renamed script stays on charts that aren't on screen: in another
+    /// workspace's own windows, and where a smaller grid hides them.
+    #[test]
+    fn a_renamed_script_is_followed_on_charts_out_of_sight() {
+        let mut d = crate::drive::Driver::new("script-move-hidden");
+        d.app.save_layout_now();
+        let json = d.app.store.layout_json(d.app.layout_id).unwrap().unwrap();
+        let mut state = crate::multi::LayoutState::parse(&json).unwrap();
+        let v = opentern_series::builtins::by_id("volume").unwrap();
+        let mut chart = state.charts[0].clone();
+        chart.studies = vec![SavedStudy {
+            id: "pine:old.pine".into(),
+            inputs: v.default_inputs(),
+            look: StudyLook::defaults(v),
+            visible: true,
+            pane: 0,
+            uid: 5,
+            main: false,
+        }];
+        state.windows = vec![crate::multi::WindowState {
+            chart: chart.clone(),
+            rect: None,
+            maximized: false,
+        }];
+        d.app.new_workspace();
+        d.app.ws.list[0].saved = Some(state);
+        d.app.multi.dormant = vec![Some(chart)];
+        d.app.follow_script_move("old.pine", "ideas/new.pine");
+        let w = &d.app.ws.list[0].saved.as_ref().unwrap().windows[0];
+        assert_eq!(w.chart.studies[0].id, "pine:ideas/new.pine");
+        let c = d.app.multi.dormant[0].as_ref().unwrap();
+        assert_eq!(c.studies[0].id, "pine:ideas/new.pine");
     }
 }

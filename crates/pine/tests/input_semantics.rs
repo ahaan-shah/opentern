@@ -425,3 +425,19 @@ plot(str.length(notes))
     inputs.set("preset", Value::Text("1M".into()));
     assert_eq!(inputs.normalized(meta).text("preset"), "1D");
 }
+
+/// Limits the wrong way round are the script's mistake, not a crash when
+/// the saved settings are read back.
+#[test]
+fn limits_the_wrong_way_round_never_crash() {
+    let script = script("a = input.int(5, \"A\", minval = 10, maxval = 1)\nb = input.float(5.0, \"B\", minval = 3.0, maxval = -3.0)\nplot(a + b)")
+        .unwrap();
+    let meta = script.meta();
+    let mut saved = Inputs::default();
+    for spec in &meta.inputs {
+        saved.set(spec.id, Value::Int(7));
+    }
+    let read = saved.normalized(meta);
+    assert_eq!(read.values.get(meta.inputs[0].id), Some(&Value::Int(10)));
+    assert_eq!(read.values.get(meta.inputs[1].id), Some(&Value::Float(3.0)));
+}

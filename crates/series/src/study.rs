@@ -134,6 +134,14 @@ pub enum InputKind {
     Symbol,
 }
 
+/// `x` kept within an input's limits. A script writes them, and can have
+/// them the wrong way round (`minval = 10, maxval = 1`), where `clamp`
+/// would panic: the lower limit wins.
+pub fn within<T: PartialOrd>(x: T, min: T, max: T) -> T {
+    let x = if x > max { max } else { x };
+    if x < min { min } else { x }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum InputDisplay {
     #[default]
@@ -708,13 +716,13 @@ impl Inputs {
                 continue;
             };
             let ok = match (&spec.kind, v) {
-                (InputKind::Int { min, max, .. }, Value::Int(x)) => Some(Value::Int((*x).clamp(*min, *max))),
-                (InputKind::Int { min, max, .. }, Value::Float(x)) => Some(Value::Int((*x as i64).clamp(*min, *max))),
+                (InputKind::Int { min, max, .. }, Value::Int(x)) => Some(Value::Int(within(*x, *min, *max))),
+                (InputKind::Int { min, max, .. }, Value::Float(x)) => Some(Value::Int(within(*x as i64, *min, *max))),
                 (InputKind::Float { min, max, .. } | InputKind::Price { min, max, .. }, Value::Float(x)) => {
-                    Some(Value::Float(x.clamp(*min, *max)))
+                    Some(Value::Float(within(*x, *min, *max)))
                 }
                 (InputKind::Float { min, max, .. } | InputKind::Price { min, max, .. }, Value::Int(x)) => {
-                    Some(Value::Float((*x as f64).clamp(*min, *max)))
+                    Some(Value::Float(within(*x as f64, *min, *max)))
                 }
                 (InputKind::Bool, Value::Bool(_)) => Some(v.clone()),
                 (InputKind::Source, Value::Text(s))

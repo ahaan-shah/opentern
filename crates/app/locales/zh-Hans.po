@@ -179,6 +179,9 @@ msgstr "快速、本地优先的市场分析终端。"
 msgid "A full check of the Pine engine and the other languages fixed many errors and added over 80 missing functions."
 msgstr "全面检查了 Pine 引擎和其他语言，修复了许多错误，并补充了 80 多个缺失的函数。"
 
+msgid "A headline says what happened, with the price and today's change below. New alerts remember how you like to be told."
+msgstr "标题说明发生了什么，下方显示价格和今日涨跌。新提醒会记住你喜欢的通知方式。"
+
 msgid "A layout for each workspace"
 msgstr "每个工作区一个布局"
 
@@ -452,6 +455,9 @@ msgstr "代理"
 
 msgid "Agents are easier to find"
 msgstr "更容易找到代理"
+
+msgid "Agents can do more"
+msgstr "代理能做的更多"
 
 msgid "Alarm"
 msgstr "警报"
@@ -1570,6 +1576,9 @@ msgstr "清除价格缓存？"
 msgid "Clearer Pine errors"
 msgstr "更清楚的 Pine 错误"
 
+msgid "Clearer Telegram alerts"
+msgstr "更清晰的 Telegram 提醒"
+
 msgid "Clearing…"
 msgstr "正在清除…"
 
@@ -2117,6 +2126,9 @@ msgstr "货币对日K线重新有了实体，4小时K线每天（包括周一）
 
 msgid "Dashed"
 msgstr "虚线"
+
+msgid "Dashed and dotted lines"
+msgstr "虚线和点线"
 
 msgid "Data modification"
 msgstr "数据调整"
@@ -3055,6 +3067,9 @@ msgstr "GitHub 正在限制来自你网络的更新检查。请一小时后再�
 msgid "Give a trend line, a line or a rectangle text from the T on its bar. Drag a text's handles to size or turn it."
 msgstr "用工具栏上的 T 给趋势线、直线或矩形加上文字。拖动文字的控制点来调整大小或旋转。"
 
+msgid "Give each indicator line its own style, next to its colour and width in the Style tab."
+msgstr "在样式标签页中，颜色和宽度旁边可以为每条指标线选择各自的线型。"
+
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr "Gmail、Outlook 等多数邮箱需要应用专用密码：请在账户的安全设置中创建。"
 
@@ -3273,6 +3288,9 @@ msgstr "找不到主机"
 
 msgid "Hotlists"
 msgstr "热门榜"
+
+msgid "Hotlists from every crypto exchange"
+msgstr "来自各大加密货币交易所的热门榜"
 
 msgid "Hours"
 msgstr "小时"
@@ -6959,6 +6977,9 @@ msgstr "按 24h 成交量定大小，来自 {0}"
 msgid "Sized by market cap, from {0}"
 msgstr "按市值定大小，来自 {0}"
 
+msgid "Slash commands and modes"
+msgstr "斜杠命令和模式"
+
 msgid "Slippage"
 msgstr "滑点"
 
@@ -7335,6 +7356,9 @@ msgstr "品种搜索"
 msgid "Symbol search (start typing anywhere)"
 msgstr "品种搜索（随处直接输入）"
 
+msgid "Symbol search that keeps up"
+msgstr "更快的品种搜索"
+
 msgid "Symbol watermark"
 msgstr "品种水印"
 
@@ -7597,6 +7621,9 @@ msgstr "连接中断时，安装命令会自动重试；临时文件夹已满时
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr "市场概览和指数页新增图表：表现、领涨领跌、轮动、相关性、估值等。在热力图旁选择。"
 
+msgid "The movers come from Binance, Bybit, OKX, Coinbase and Bitfinex, without coins that stopped trading."
+msgstr "涨跌榜来自 Binance、Bybit、OKX、Coinbase 和 Bitfinex，不含已停止交易的币种。"
+
 msgid "The other device runs a different version of Opentern. Update both, then try again."
 msgstr "另一台设备的 Opentern 版本不同。请更新两台设备后重试。"
 
@@ -7620,6 +7647,9 @@ msgstr "脚本崩溃了。"
 
 msgid "The script failed on this symbol."
 msgstr "脚本在此品种上失败。"
+
+msgid "The script reads other symbols or shorter intervals, which a portfolio run doesn't load."
+msgstr "脚本读取了其他品种或更短的周期，而投资组合运行不会加载这些数据。"
 
 msgid "The small button under the chart's legend hides the indicator rows, so you can see the chart."
 msgstr "图例下方的小按钮可隐藏指标行，让你看清图表。"
@@ -7667,6 +7697,9 @@ msgstr "此市场没有免费的订单簿。加密货币交易所有。"
 msgid "There's no image or file on the clipboard."
 msgstr "剪贴板中没有图片或文件。"
 
+msgid "They can change settings, sync your charts, lock drawings and save pictures, and a glowing dot shows where they're working."
+msgstr "它们可以更改设置、同步图表、锁定绘图和保存图片，还有一个发光的圆点显示它们正在哪里操作。"
+
 msgid "They're built from the smaller bars inside each candle, so the volume sits at the prices where it traded."
 msgstr "由每根K线内更小的K线构成，成交量会落在实际成交的价格上。"
 
@@ -7708,6 +7741,9 @@ msgstr "此策略无法为其他品种编译。"
 
 msgid "This strategy has no inputs to vary."
 msgstr "此策略没有可变化的参数。"
+
+msgid "This strategy reads another indicator, so it can't run on other symbols."
+msgstr "此策略读取了另一个指标，因此无法在其他品种上运行。"
 
 msgid "This week"
 msgstr "本周"
@@ -7972,6 +8008,9 @@ msgstr "前方两年的空白图表"
 msgid "Type"
 msgstr "类型"
 
+msgid "Type / in the agent panel for the agent's own commands, and pick how much each agent may do without asking."
+msgstr "在代理面板中输入 / 即可查看该代理自己的命令，并选择每个代理无需询问就能做多少事。"
+
 msgid "Type a horizontal line's price in its toolbar, or any drawing's points under Coordinates, with a calendar for the date."
 msgstr "在工具栏中输入水平线的价格，或在坐标中输入任何绘图的点，日期可用日历选择。"
 
@@ -7980,6 +8019,9 @@ msgstr "输入数字"
 
 msgid "Type a position's prices"
 msgstr "输入持仓价格"
+
+msgid "Type a ticker and press Enter to open exactly that one, at once. Delisted Binance pairs can be found too."
+msgstr "输入代码并按 Enter，立即打开该品种。Binance 已下架的交易对也能找到。"
 
 msgid "Type anywhere"
 msgstr "随处输入"
@@ -9113,10 +9155,6 @@ msgid "{d} d {h} h"
 msgstr "{d}天{h}小时"
 
 #, message
-msgid "{e} Left out of the index."
-msgstr "{e} 已移出指数。"
-
-#, message
 msgid "{fe} no longer trades {fd}"
 msgstr "{fe} 已不再交易 {fd}"
 
@@ -9131,6 +9169,10 @@ msgstr "{file} 不是脚本"
 #, message
 msgid "{file} isn't in the scripts folder"
 msgstr "{file} 不在脚本文件夹中"
+
+#, message
+msgid "{file} was changed outside Opentern. Save again to replace it with yours."
+msgstr "{file} 已在 Opentern 之外被修改。再次保存即可用你的版本替换它。"
 
 #, message
 msgid "{file} was imported, and Python has full access to this computer. Press Run again if you trust it."

@@ -52,6 +52,9 @@ const BARS: usize = 10_000;
 /// Members' data that failed is asked for again after this (good data:
 /// once a day; the live price keeps today's numbers moving meanwhile).
 const RETRY: Duration = Duration::from_secs(15 * 60);
+/// The same for prices the network or a busy service kept back: the index
+/// waits for them.
+const RETRY_SOON: Duration = Duration::from_secs(60);
 const SETTINGS_KEY: &str = "custom_indices";
 /// The current way of building an index's segments (`IndexDef::chain`).
 const CHAIN: u32 = 1;
@@ -469,12 +472,32 @@ impl Default for MemberData {
 
 /// Whether something asked for at `asked` should be asked for again: once
 /// a day when the last answer was good, else after a quarter of an hour.
-fn due(asked: Option<(Instant, jiff::civil::Date)>, ok: bool, today: jiff::civil::Date) -> bool {
+fn due(asked: Option<(Instant, jiff::civil::Date)>, ok: bool, retry: Duration, today: jiff::civil::Date) -> bool {
     match asked {
         None => true,
         Some((at, day)) if ok => day != today || at.elapsed() >= Duration::from_secs(24 * 3600),
-        Some((at, _)) => at.elapsed() >= RETRY,
+        Some((at, _)) => at.elapsed() >= retry,
     }
+}
+
+/// Whether an error says the symbol has no prices any more, rather than
+/// that they couldn't be had just now.
+fn gone(e: &str) -> bool {
+    e.contains("(404)") || e.contains(opentern_data::provider::GONE)
+}
+
+/// Members whose prices are gone for good: the index does without them. One
+/// that only failed to load isn't, or a dropped connection would change the
+/// index's members and weights, and save that.
+fn without_prices(data: &HashMap<String, MemberData>) -> BTreeSet<String> {
+    data.iter()
+        .filter(|(_, d)| match &d.bars {
+            Some(Err(e)) => gone(e),
+            Some(Ok(b)) => b.is_empty(),
+            None => false,
+        })
+        .map(|(id, _)| id.clone())
+        .collect()
 }
 
 /// One member's price measures, kept until its data changes.
@@ -847,6 +870,13 @@ fn settle(
     let Some(&first) = times.first() else { return changed };
     let due = def.segments.last().and_then(|s| rebalance_due(s.made, now));
     let _ = first;
+    // Weights held in a member that's gone for good can't be valued any
+    // more, and the whole index with them: it's worked out again without it.
+    let lost = |id: &String| failed.contains(id) && !bars.contains_key(id);
+    if def.segments.iter().any(|s| s.members.iter().any(lost)) {
+        def.segments.clear();
+        changed = true;
+    }
     if def.segments.is_empty() {
         let share: HashMap<String, f64> = ids.iter().cloned().zip(shares.iter().copied()).collect();
         if let Some((segs, fb)) = chain(def, &ids, bars, &share, now) {
@@ -1092,10 +1122,10 @@ fn board_for(
             }
             Some(Ok(_)) => row.error = Some(nt!("No prices came back.").into()),
             Some(Err(e)) => {
-                row.error = Some(if e.contains("(404)") || e.contains(opentern_data::provider::GONE) {
+                row.error = Some(if gone(e) {
                     nt!("No prices: the ticker may have been renamed or delisted. Left out of the index.").into()
                 } else {
-                    msg!("{e} Left out of the index.")
+                    e.clone()
                 })
             }
             None => board.waiting += 1,
@@ -1412,7 +1442,7 @@ impl Indices {
     pub fn load(store: &opentern_core::Store) -> Indices {
         let mut defs: Vec<IndexDef> = store
             .value(SETTINGS_KEY)
-            .and_then(|j| serde_json::from_str(&j).ok())
+            .and_then(|j| crate::saving::read_each(&j))
             .unwrap_or_default();
         for d in &mut defs {
             d.migrate();
@@ -1874,10 +1904,15 @@ impl App {
         self.indices.by_ticker(t)
     }
 
+    pub(crate) fn write_indices(&mut self) {
+        let result = serde_json::to_string(&self.indices.defs)
+            .map_err(|e| e.to_string())
+            .and_then(|j| self.store.set_value(SETTINGS_KEY, &j).map_err(|e| e.to_string()));
+        self.saving(crate::saving::Unsaved::Indices, result);
+    }
+
     pub(crate) fn save_indices(&mut self) {
-        if let Ok(j) = serde_json::to_string(&self.indices.defs) {
-            let _ = self.store.set_value(SETTINGS_KEY, &j);
-        }
+        self.write_indices();
         self.indices.register();
         self.indices.version += 1;
     }
@@ -1918,8 +1953,14 @@ impl App {
                 break;
             }
             let d = self.indices.data.entry(m.id.clone()).or_default();
-            let bars = bars_out < BARS_OUT && due(d.bars_asked, matches!(d.bars, Some(Ok(_))), today);
-            let fund = fund_out < FUND_OUT && due(d.fund_asked, matches!(d.fund, Some(Ok(_))), today);
+            let bars = bars_out < BARS_OUT && {
+                let retry = match &d.bars {
+                    Some(Err(e)) if !gone(e) => RETRY_SOON,
+                    _ => RETRY,
+                };
+                due(d.bars_asked, matches!(d.bars, Some(Ok(_))), retry, today)
+            };
+            let fund = fund_out < FUND_OUT && due(d.fund_asked, matches!(d.fund, Some(Ok(_))), RETRY, today);
             if !(bars || fund) {
                 continue;
             }
@@ -2031,12 +2072,7 @@ impl App {
             .iter()
             .filter_map(|(id, d)| d.fund.as_ref().map(|f| (id.clone(), f.as_ref().ok())))
             .collect();
-        let failed: BTreeSet<String> = ix
-            .data
-            .iter()
-            .filter(|(_, d)| matches!(&d.bars, Some(Err(_))) || matches!(&d.bars, Some(Ok(b)) if b.is_empty()))
-            .map(|(id, _)| id.clone())
-            .collect();
+        let failed = without_prices(&ix.data);
         let mut settled = Vec::new();
         for def in &mut ix.defs {
             if settle(def, &bars, &funds, &failed, now) {
@@ -4153,6 +4189,40 @@ mod tests {
         assert_eq!(d.segments[0].members, ["A"]);
         let s = index_series(&d.segments, &map);
         assert!((s[1].close - 1100.0).abs() < 1e-9);
+    }
+
+    /// Prices that only failed to load (no connection, a busy service)
+    /// change nothing: the index waits, with its members and weights.
+    #[test]
+    fn a_member_that_failed_to_load_stays_in() {
+        let a = bars(&[100.0, 110.0, 120.0]);
+        let b = bars(&[50.0, 50.0, 100.0]);
+        let with = |r: Result<Vec<Bar>, String>| MemberData {
+            bars: Some(r),
+            ..Default::default()
+        };
+        let funds = HashMap::new();
+        let mut d = def(&["A", "B"], Weighting::Equal);
+        let both: HashMap<String, MemberData> = [("A".into(), with(Ok(a.clone()))), ("B".into(), with(Ok(b)))].into();
+        assert!(settle(&mut d, &bars_of(&both), &funds, &without_prices(&both), 0));
+        let before = serde_json::to_string(&d.segments).unwrap();
+        for e in ["Couldn't reach Yahoo. Check the connection.", "Yahoo is busy (429)."] {
+            let one: HashMap<String, MemberData> =
+                [("A".into(), with(Ok(a.clone()))), ("B".into(), with(Err(e.into())))].into();
+            assert!(!settle(&mut d, &bars_of(&one), &funds, &without_prices(&one), 0));
+            assert_eq!(serde_json::to_string(&d.segments).unwrap(), before);
+            // Nor does a new index start without it.
+            let mut new = def(&["A", "B"], Weighting::Equal);
+            assert!(!settle(&mut new, &bars_of(&one), &funds, &without_prices(&one), 0));
+            assert!(!new.ready());
+        }
+        let e = format!(
+            "{}. It may have been renamed or delisted.",
+            opentern_data::provider::GONE
+        );
+        let one: HashMap<String, MemberData> = [("A".into(), with(Ok(a))), ("B".into(), with(Err(e)))].into();
+        assert!(settle(&mut d, &bars_of(&one), &funds, &without_prices(&one), 0));
+        assert_eq!(d.segments.last().unwrap().members, ["A"]);
     }
 
     #[test]

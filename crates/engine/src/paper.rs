@@ -201,6 +201,17 @@ impl Account {
             .filter(|r| *r > 0.0 && r.is_finite())
     }
 
+    /// Whether the rates for `symbol`'s position and orders are in. Until
+    /// they are (right after a launch), its orders and margin wait.
+    pub fn knows_rates(&self, symbol: &str) -> bool {
+        let positions = self.positions.iter().map(|p| (&p.symbol, &p.currency));
+        let orders = self.orders.iter().map(|o| (&o.symbol, &o.currency));
+        positions
+            .chain(orders)
+            .filter(|(s, _)| *s == symbol)
+            .all(|(_, c)| self.rate(c).is_some())
+    }
+
     /// The currencies the account needs rates for.
     pub fn currencies(&self) -> Vec<String> {
         let mut v: Vec<String> = self
@@ -403,11 +414,18 @@ impl Account {
         Ok(())
     }
 
-    /// Closes a position at market (and cancels its bracket legs).
-    pub fn close_position(&mut self, symbol: &str, last: f64, now: i64) {
+    /// Closes a position at market (and cancels its bracket legs); an
+    /// error while its exchange rate isn't known.
+    pub fn close_position(&mut self, symbol: &str, last: f64, now: i64) -> Result<(), String> {
         let Some(p) = self.position(symbol).cloned() else {
-            return;
+            return Ok(());
         };
+        if self.rate(&p.currency).is_none() {
+            return Err(format!(
+                "No {}/{} exchange rate yet; try again in a moment.",
+                p.currency, self.currency
+            ));
+        }
         self.orders.retain(|o| !(o.symbol == symbol && o.reduce_only));
         let id = self.next_id.max(1);
         self.next_id = id + 1;
@@ -426,6 +444,7 @@ impl Account {
         };
         self.marks.insert(symbol.to_string(), last);
         self.fill(o, last, now);
+        Ok(())
     }
 
     /// Whether filling `o` at `price` stays within the margin the equity
@@ -439,9 +458,15 @@ impl Account {
         if o.reduce_only || (!flips && after.abs() <= pos.abs() + 1e-12) {
             return Ok(());
         }
-        let Some(rate) = self.rate(&o.currency) else {
-            return Err(format!("No {}/{} exchange rate yet.", o.currency, self.currency));
+        let known = |c: &str| {
+            self.rate(c)
+                .ok_or_else(|| format!("No {}/{} exchange rate yet.", c, self.currency))
         };
+        let rate = known(&o.currency)?;
+        // The other positions' margin needs theirs.
+        for p in &self.positions {
+            known(&p.currency)?;
+        }
         let lev = self.leverage.max(1.0);
         // The margin this symbol would take, in place of what it takes now.
         let mark = self.marks.get(&o.symbol).copied().unwrap_or(price);
@@ -456,8 +481,12 @@ impl Account {
     }
 
     /// Closes every position at its last price when equity is below
-    /// `MAINTENANCE` of the margin in use.
+    /// `MAINTENANCE` of the margin in use. Not while a position's exchange
+    /// rate is missing: its margin can't be told (₹100 isn't $100).
     fn margin_call(&mut self, now: i64) -> Vec<PaperFill> {
+        if self.positions.iter().any(|p| self.rate(&p.currency).is_none()) {
+            return Vec::new();
+        }
         let used = self.margin_used();
         if self.positions.is_empty() || used <= 0.0 || self.equity_at_marks() >= used * MAINTENANCE {
             return Vec::new();
@@ -470,7 +499,7 @@ impl Account {
             .collect();
         for (sym, px) in held {
             let before = self.fills.len();
-            self.close_position(&sym, px, now);
+            let _ = self.close_position(&sym, px, now);
             out.extend(self.fills[before..].iter().cloned());
         }
         self.notices
@@ -479,16 +508,23 @@ impl Account {
     }
 
     /// A new price for `symbol`: triggers what it reaches. Returns the
-    /// fills it caused.
+    /// fills it caused (none while its exchange rate is missing:
+    /// [`Account::knows_rates`]).
     pub fn on_price(&mut self, symbol: &str, price: f64, now: i64) -> Vec<PaperFill> {
         if !(price > 0.0 && price.is_finite()) {
             return Vec::new();
         }
         self.marks.insert(symbol.to_string(), price);
+        if !self.knows_rates(symbol) {
+            return Vec::new();
+        }
+        // Whether the account has room for an opening order can't be told
+        // while another position's rate is missing: it goes on working.
+        let known = self.positions.iter().all(|p| self.rate(&p.currency).is_some());
         let mut out = Vec::new();
         let mut i = 0;
         while i < self.orders.len() {
-            if self.orders[i].symbol != symbol {
+            if self.orders[i].symbol != symbol || (!known && !self.orders[i].reduce_only) {
                 i += 1;
                 continue;
             }
@@ -599,10 +635,10 @@ impl Account {
             }
         }
         self.balance += realized;
-        // Bracket legs of a closed position go with it.
-        if self.position(&o.symbol).is_none() {
-            self.orders.retain(|x| !(x.symbol == o.symbol && x.reduce_only));
-        }
+        // Bracket legs of a closed (or flipped) position go with it.
+        let held = self.position(&o.symbol).map_or(0.0, |p| p.qty);
+        self.orders
+            .retain(|x| !(x.symbol == o.symbol && x.reduce_only && (held == 0.0 || x.buy == (held > 0.0))));
         if o.take_profit.is_some() || o.stop_loss.is_some() {
             let group = self.next_id.max(1);
             self.next_id = group + 1;
@@ -841,7 +877,7 @@ mod tests {
         let mut t = ticket(false, 10.0, Kind::Market);
         t.stop_loss = Some(12.0);
         a.place(t, Some(10.0), 0).unwrap();
-        a.close_position("X", 9.0, 1);
+        a.close_position("X", 9.0, 1).unwrap();
         assert!(a.orders.is_empty());
         // +10 on the short, minus 0.1 + 0.09 commission.
         assert!((a.balance - (1000.0 + 10.0 - 0.1 - 0.09)).abs() < 1e-9);
@@ -914,10 +950,53 @@ mod tests {
         a.place(t, Some(2000.0), 0).unwrap();
         // ₹100 a share on 10 shares = ₹1000 = $12.
         assert!((a.unrealized(|_| Some(2100.0)) - 12.0).abs() < 1e-9);
-        a.close_position("X", 2100.0, 1);
+        a.close_position("X", 2100.0, 1).unwrap();
         assert!((a.balance - 1012.0).abs() < 1e-9);
         // Stablecoins are dollars.
         assert_eq!(a.rate("USDT"), Some(1.0));
+    }
+
+    /// After a launch the prices can come in before the exchange rates: ₹
+    /// aren't dollars meanwhile, so nothing is called, filled or cancelled.
+    #[test]
+    fn nothing_happens_before_the_exchange_rates_are_in() {
+        let mut a = Account::new("t", 100_000.0);
+        a.currency = "USD".into();
+        a.fx.insert("INR".into(), 0.012);
+        let mut t = ticket(true, 100.0, Kind::Market);
+        (t.symbol, t.currency) = ("NSE:RELIANCE".into(), "INR".into());
+        t.stop_loss = Some(2400.0);
+        a.place(t.clone(), Some(2500.0), 0).unwrap();
+        (t.kind, t.stop_loss) = (Kind::Limit(2450.0), None);
+        a.place(t, Some(2500.0), 0).unwrap();
+        // Saved and loaded: rates aren't saved.
+        let mut a: Account = serde_json::from_str(&serde_json::to_string(&a).unwrap()).unwrap();
+        assert!(!a.knows_rates("NSE:RELIANCE"));
+        assert!(a.on_price("NSE:RELIANCE", 2390.0, 1).is_empty());
+        assert!(a.close_position("NSE:RELIANCE", 2390.0, 1).is_err());
+        assert_eq!((a.positions.len(), a.orders.len(), a.notices.len()), (1, 2, 0));
+        // The rate comes in: the price does what it should have.
+        a.fx.insert("INR".into(), 0.012);
+        let f = a.on_price("NSE:RELIANCE", 2390.0, 2);
+        assert!(!f.is_empty());
+        let stop = f.iter().find(|f| !f.buy).unwrap();
+        assert!(
+            (stop.realized - (2390.0 - 2500.0) * 100.0 * 0.012).abs() < 1e-6,
+            "{f:?}"
+        );
+    }
+
+    /// Selling past a long with a bracket: the long's legs go with it.
+    #[test]
+    fn a_flip_takes_the_old_sides_bracket_with_it() {
+        let mut a = Account::new("t", 1_000_000.0);
+        let mut t = ticket(true, 1.0, Kind::Market);
+        (t.take_profit, t.stop_loss) = (Some(120.0), Some(90.0));
+        a.place(t, Some(100.0), 0).unwrap();
+        assert_eq!(a.orders.len(), 2);
+        a.place(ticket(false, 3.0, Kind::Market), Some(100.0), 1).unwrap();
+        assert_eq!(a.positions[0].qty, -2.0);
+        assert!(a.orders.is_empty(), "{:?}", a.orders);
     }
 
     #[test]
@@ -931,7 +1010,7 @@ mod tests {
     fn new_starting_capital_keeps_the_profit_made() {
         let mut a = Account::new("t", 1000.0);
         a.place(ticket(true, 10.0, Kind::Market), Some(10.0), 0).unwrap();
-        a.close_position("X", 12.0, 1);
+        a.close_position("X", 12.0, 1).unwrap();
         assert!((a.balance - 1020.0).abs() < 1e-9);
         a.set_initial(5000.0);
         assert!((a.balance - 5020.0).abs() < 1e-9);

@@ -593,12 +593,17 @@ impl Broker {
     /// The price at which the position would be margin-called.
     pub fn liquidation_price(&self) -> Option<f64> {
         let pos = self.position_size();
-        let r = self.margin_ratio(pos > 0.0);
+        let mut r = self.margin_ratio(pos > 0.0);
         if pos == 0.0 || r == 0.0 {
             return None;
         }
+        // Where `margin_call` acts: below the maintenance margin, or
+        // (Strict) as soon as it's below the full one.
+        if self.props.margin_calls == MarginCalls::Maintenance {
+            r *= crate::paper::MAINTENANCE;
+        }
         // Equity at p equals the margin p needs.
-        let cash = self.equity_at(0.0);
+        let cash = self.equity_net(0.0);
         let p = cash / (pos.abs() * r - pos);
         (p.is_finite() && p > 0.0).then_some(p)
     }
@@ -1002,19 +1007,6 @@ impl Broker {
         Some(hit)
     }
 
-    /// Where an entry or order fills on the way from `a` to `b`, if it does.
-    fn order_hit(&self, o: &mut Order, a: f64, b: f64) -> Option<f64> {
-        match (o.limit, o.stop) {
-            (Some(l), Some(s)) if !o.armed => {
-                let at = Self::trigger(None, Some(s), o.long, a, b)?;
-                o.armed = true;
-                self.limit_hit(l, o.long, at, b).map(|hit| hit.fill)
-            }
-            (Some(l), _) => self.limit_hit(l, o.long, a, b).map(|hit| hit.fill),
-            (None, stop) => Self::trigger(None, stop, o.long, a, b),
-        }
-    }
-
     pub(crate) fn slip(&self, price: f64, buy: bool) -> f64 {
         let s = self.props.slippage as f64 * self.props.mintick;
         if buy { price + s } else { price - s }
@@ -1271,20 +1263,6 @@ impl Broker {
         }
     }
 
-    /// Tries an exit order on one segment of the intrabar path; returns
-    /// the quantity closed. Updates its trailing stop when nothing fills.
-    fn try_exit(&mut self, o: &mut Order, a: f64, b: f64) -> f64 {
-        let Some(levels) = self.exit_levels(o) else {
-            Self::update_trail(self.props.mintick, None, o, a, b);
-            return 0.0;
-        };
-        if let Some((p, qty, buy, kind)) = self.exit_hit(o, levels, a, b, None) {
-            return self.fill_exit(o, p.fill, qty, buy, kind);
-        }
-        Self::update_trail(self.props.mintick, Some(levels), o, a, b);
-        0.0
-    }
-
     fn exit_hit(
         &self,
         o: &Order,
@@ -1427,65 +1405,21 @@ impl Broker {
 
     /// [`Broker::open_bar`] along `path`, the prices the bar went through
     /// from its open (the bar magnifier's: each lower-timeframe bar's own
-    /// open → high/low → close, one after another).
+    /// open → high/low → close, one after another). The same walk as with
+    /// `calc_on_order_fills`, without running the script between fills:
+    /// orders fill in the order price reaches them, and one that follows
+    /// another (an entry's exit) only sees the prices after it.
     pub fn open_bar_on(&mut self, index: usize, bar: &Bar, path: &[f64]) {
-        self.bar = index;
-        self.time = bar.time;
+        if self.pending.is_empty() && self.lots.is_empty() && !self.risk.watching() {
+            self.bar = index;
+            self.time = bar.time;
+        } else {
+            self.begin_fill_bar_on(index, bar, path.to_vec());
+            while self.next_bar_fill_group() {}
+            self.execution = None;
+        }
+        // What the script orders now is sized at the close.
         self.mark = bar.close;
-        // Market orders at the open.
-        let pending = std::mem::take(&mut self.pending);
-        let (market, mut waiting): (Vec<Order>, Vec<Order>) = pending.into_iter().partition(|o| {
-            matches!(o.kind, OrderKind::Close) || (o.kind != OrderKind::Exit && o.limit.is_none() && o.stop.is_none())
-        });
-        self.fill_batch(market, bar.open, &mut waiting);
-        self.margin_call(bar.open, bar.open);
-        self.check_risk(bar.open);
-        // Then stops and limits along the intrabar path.
-        for seg in 0..path.len().saturating_sub(1) {
-            let (a, b) = (path[seg], path[seg + 1]);
-            let mut k = 0;
-            if self.halted() {
-                waiting.clear();
-            }
-            while k < waiting.len() {
-                // An exit fills (or not); an entry/order that triggers is
-                // used up even if pyramiding turns it away.
-                let (done, filled) = match waiting[k].kind {
-                    OrderKind::Exit => {
-                        let mut o = waiting[k].clone();
-                        let q = self.try_exit(&mut o, a, b);
-                        waiting[k] = o;
-                        (q > 0.0, q)
-                    }
-                    _ => {
-                        let mut o = waiting[k].clone();
-                        let hit = self.order_hit(&mut o, a, b);
-                        waiting[k].armed = o.armed;
-                        match hit {
-                            Some(p) => (true, self.execute(&o, p)),
-                            None => (false, 0.0),
-                        }
-                    }
-                };
-                if done {
-                    let o = waiting.remove(k);
-                    Self::oca(&o, filled, &mut waiting);
-                } else {
-                    k += 1;
-                }
-            }
-            // Margin is checked at each point of the path, after the
-            // orders that price passed on the way there.
-            self.margin_call(a, b);
-            self.check_risk(b);
-        }
-        // Unfilled orders (exits included) wait for later bars.
-        self.pending = if self.halted() { Vec::new() } else { waiting };
-        // Track run-up and drawdown of open lots.
-        for l in &mut self.lots {
-            l.hi = l.hi.max(bar.high);
-            l.lo = l.lo.min(bar.low);
-        }
     }
 
     /// The prices a run of lower-timeframe bars went through, each one
@@ -2087,6 +2021,77 @@ mod tests {
         assert_eq!(b.trades[0].exit_price, 92.0);
     }
 
+    /// Orders inside a bar fill in the order price reaches them, and an
+    /// entry's exits see only the prices after it filled, with or without
+    /// `calc_on_order_fills`.
+    #[test]
+    fn exits_inside_a_bar_follow_their_entry() {
+        type Fills = Vec<(String, f64)>;
+        let stop = |id: &str, kind, long, at: f64| Order {
+            stop: Some(at),
+            ..Order::market(id, kind, long)
+        };
+        let limit = |id: &str, kind, long, at: f64| Order {
+            limit: Some(at),
+            ..Order::market(id, kind, long)
+        };
+        let run = |walk: bool, bars: &[Bar], first: &[Order], second: &[Order]| -> Fills {
+            let mut b = Broker::new(Props {
+                mintick: 1.0,
+                margin_long: 0.0,
+                margin_short: 0.0,
+                ..Props::default()
+            });
+            for (i, x) in bars.iter().enumerate() {
+                if walk {
+                    b.begin_fill_bar(i, x);
+                    while b.next_bar_fill_group() {}
+                } else {
+                    b.open_bar(i, x);
+                }
+                for o in [first, second].get(i).copied().unwrap_or_default() {
+                    b.submit(o.clone());
+                }
+                if walk {
+                    b.finish_fill_bar(x);
+                } else {
+                    b.close_bar(x);
+                }
+            }
+            b.fills.iter().map(|f| (f.id.clone(), f.price)).collect()
+        };
+        let flat = bar(0, 100.0, 100.0, 100.0, 100.0);
+        let fills = |l: &[(&str, f64)]| -> Fills { l.iter().map(|(i, p)| (i.to_string(), *p)).collect() };
+        for walk in [false, true] {
+            // Up through the entry at 105, never back to its stop at 103.
+            let up = bar(1, 100.0, 110.0, 99.0, 109.0);
+            let mut x = stop("X", OrderKind::Exit, true, 103.0);
+            x.from_entry = "L".into();
+            let got = run(walk, &[flat, up], &[stop("L", OrderKind::Entry, true, 105.0), x], &[]);
+            assert_eq!(got, fills(&[("L", 105.0)]), "walk {walk}");
+            // Down through the entry at 95, then short of its target at 97.
+            let down = bar(1, 100.0, 101.0, 90.0, 96.0);
+            let mut x = limit("X", OrderKind::Exit, true, 97.0);
+            x.from_entry = "L".into();
+            let got = run(walk, &[flat, down], &[limit("L", OrderKind::Entry, true, 95.0), x], &[]);
+            assert_eq!(got, fills(&[("L", 95.0)]), "walk {walk}");
+            // A fall reaches the long's stop at 95 before the reversal's at
+            // 90, though the reversal was placed first; the stop isn't
+            // the short's.
+            let fall = bar(2, 100.0, 101.0, 85.0, 86.0);
+            let got = run(
+                walk,
+                &[flat, bar(1, 100.0, 101.0, 99.0, 100.0), fall],
+                &[Order::market("L", OrderKind::Entry, true)],
+                &[
+                    stop("S", OrderKind::Entry, false, 90.0),
+                    stop("X", OrderKind::Exit, true, 95.0),
+                ],
+            );
+            assert_eq!(got, fills(&[("L", 100.0), ("X", 95.0), ("S", 90.0)]), "walk {walk}");
+        }
+    }
+
     #[test]
     fn tick_based_exits_commission_and_slippage() {
         let props = Props {
@@ -2419,6 +2424,7 @@ mod tests {
         assert_eq!(b.fills[0].qty, 682_438.0);
         assert_eq!(b.fills[0].price, 4.43);
         assert!(b.margin_calls.is_empty(), "equity 638,308 over a maintenance of 83,172");
+        let told = b.liquidation_price().unwrap();
         // A fall to 3.0: equity is 1,000,000 − 682,438 × (4.43 − p), the
         // maintenance 682,438 × p × 12.5%; they meet at p = 3.3564…
         bars.push(bar(3, 3.9, 3.9, 3.0, 3.1));
@@ -2428,6 +2434,7 @@ mod tests {
         let t = &b.trades[0];
         assert_eq!(t.exit_id, "Margin call");
         assert!((t.exit_price - p).abs() < 1e-9, "{} vs {p}", t.exit_price);
+        assert!((told - p).abs() < 1e-9, "the script was told {told}, called at {p}");
         // It sells enough to cover the full margin again.
         let left = b.position_size();
         let equity = 1_000_000.0 - q * (4.43 - p);

@@ -179,6 +179,9 @@ msgstr "Быстрый локальный терминал для анализа
 msgid "A full check of the Pine engine and the other languages fixed many errors and added over 80 missing functions."
 msgstr "Полная проверка движка Pine и других языков исправила множество ошибок и добавила более 80 недостающих функций."
 
+msgid "A headline says what happened, with the price and today's change below. New alerts remember how you like to be told."
+msgstr "Заголовок говорит, что произошло, а ниже видны цена и изменение за сегодня. Новые оповещения помнят, как вас лучше уведомлять."
+
 msgid "A layout for each workspace"
 msgstr "Свой макет у каждой рабочей области"
 
@@ -452,6 +455,9 @@ msgstr "Агенты"
 
 msgid "Agents are easier to find"
 msgstr "Агентов легче найти"
+
+msgid "Agents can do more"
+msgstr "Агенты умеют больше"
 
 msgid "Alarm"
 msgstr "Будильник"
@@ -1570,6 +1576,9 @@ msgstr "Очистить кэш цен?"
 msgid "Clearer Pine errors"
 msgstr "Понятные ошибки Pine"
 
+msgid "Clearer Telegram alerts"
+msgstr "Понятные оповещения в Telegram"
+
 msgid "Clearing…"
 msgstr "Очистка…"
 
@@ -2117,6 +2126,9 @@ msgstr "У дневных свечей валютных пар снова ест
 
 msgid "Dashed"
 msgstr "Штриховая"
+
+msgid "Dashed and dotted lines"
+msgstr "Штриховые и пунктирные линии"
 
 msgid "Data modification"
 msgstr "Изменение данных"
@@ -3055,6 +3067,9 @@ msgstr "GitHub ограничивает проверку обновлений и
 msgid "Give a trend line, a line or a rectangle text from the T on its bar. Drag a text's handles to size or turn it."
 msgstr "Добавьте текст к линии тренда, линии или прямоугольнику кнопкой T на их панели. Тяните за ручки текста, чтобы менять размер или поворачивать."
 
+msgid "Give each indicator line its own style, next to its colour and width in the Style tab."
+msgstr "Задайте каждой линии индикатора свой стиль рядом с цветом и толщиной на вкладке «Стиль»."
+
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr "Gmail, Outlook и большинство служб требуют пароль приложения: создайте его в настройках безопасности своей учётной записи."
 
@@ -3273,6 +3288,9 @@ msgstr "Хост не найден"
 
 msgid "Hotlists"
 msgstr "Лидеры рынка"
+
+msgid "Hotlists from every crypto exchange"
+msgstr "Лидеры рынка со всех криптобирж"
 
 msgid "Hours"
 msgstr "Часы"
@@ -6959,6 +6977,9 @@ msgstr "Размер по объёму за 24ч, {0}"
 msgid "Sized by market cap, from {0}"
 msgstr "Размер по капитализации, {0}"
 
+msgid "Slash commands and modes"
+msgstr "Команды через / и режимы"
+
 msgid "Slippage"
 msgstr "Проскальзывание"
 
@@ -7335,6 +7356,9 @@ msgstr "Поиск символа"
 msgid "Symbol search (start typing anywhere)"
 msgstr "Поиск символа (просто начните печатать)"
 
+msgid "Symbol search that keeps up"
+msgstr "Поиск символа без ожидания"
+
 msgid "Symbol watermark"
 msgstr "Водяной знак символа"
 
@@ -7597,6 +7621,9 @@ msgstr "Команда установки повторяет попытку пр
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr "Обзор рынка и вкладка «Индексы» получили графики: доходность, лидеры и аутсайдеры, ротация, корреляция, оценка и другое. Выберите рядом с тепловой картой."
 
+msgid "The movers come from Binance, Bybit, OKX, Coinbase and Bitfinex, without coins that stopped trading."
+msgstr "Самые сильные движения собраны с Binance, Bybit, OKX, Coinbase и Bitfinex, без монет, торги которыми прекращены."
+
 msgid "The other device runs a different version of Opentern. Update both, then try again."
 msgstr "На другом устройстве другая версия Opentern. Обновите обе и попробуйте снова."
 
@@ -7620,6 +7647,9 @@ msgstr "Скрипт аварийно завершился."
 
 msgid "The script failed on this symbol."
 msgstr "Скрипт завершился ошибкой на этом символе."
+
+msgid "The script reads other symbols or shorter intervals, which a portfolio run doesn't load."
+msgstr "Скрипт читает другие символы или более короткие интервалы, а прогон по портфелю их не загружает."
 
 msgid "The small button under the chart's legend hides the indicator rows, so you can see the chart."
 msgstr "Маленькая кнопка под легендой скрывает строки индикаторов, чтобы был виден график."
@@ -7667,6 +7697,9 @@ msgstr "Для этого рынка нет бесплатного стакан�
 msgid "There's no image or file on the clipboard."
 msgstr "В буфере обмена нет изображения или файла."
 
+msgid "They can change settings, sync your charts, lock drawings and save pictures, and a glowing dot shows where they're working."
+msgstr "Они могут менять настройки, синхронизировать графики, блокировать рисунки и сохранять изображения, а светящаяся точка показывает, где они работают."
+
 msgid "They're built from the smaller bars inside each candle, so the volume sits at the prices where it traded."
 msgstr "Они строятся по меньшим барам внутри каждой свечи, поэтому объём стоит на тех ценах, где шла торговля."
 
@@ -7708,6 +7741,9 @@ msgstr "Эту стратегию нельзя скомпилировать дл
 
 msgid "This strategy has no inputs to vary."
 msgstr "У этой стратегии нет параметров для перебора."
+
+msgid "This strategy reads another indicator, so it can't run on other symbols."
+msgstr "Эта стратегия читает другой индикатор, поэтому её нельзя запустить на других символах."
 
 msgid "This week"
 msgstr "На этой неделе"
@@ -7972,6 +8008,9 @@ msgstr "Два года пустого графика впереди"
 msgid "Type"
 msgstr "Тип"
 
+msgid "Type / in the agent panel for the agent's own commands, and pick how much each agent may do without asking."
+msgstr "Введите / в панели агента, чтобы увидеть его собственные команды, и выберите, сколько каждый агент может делать без вопросов."
+
 msgid "Type a horizontal line's price in its toolbar, or any drawing's points under Coordinates, with a calendar for the date."
 msgstr "Введите цену горизонтальной линии в её панели или точки любого рисунка в разделе Координаты, с календарём для даты."
 
@@ -7980,6 +8019,9 @@ msgstr "Введите число"
 
 msgid "Type a position's prices"
 msgstr "Цены позиции вручную"
+
+msgid "Type a ticker and press Enter to open exactly that one, at once. Delisted Binance pairs can be found too."
+msgstr "Введите тикер и нажмите Enter: сразу откроется именно он. Делистингованные пары Binance тоже находятся."
 
 msgid "Type anywhere"
 msgstr "Печатайте где угодно"
@@ -9113,10 +9155,6 @@ msgid "{d} d {h} h"
 msgstr "{d} д {h} ч"
 
 #, message
-msgid "{e} Left out of the index."
-msgstr "{e} Не входит в индекс."
-
-#, message
 msgid "{fe} no longer trades {fd}"
 msgstr "{fe} больше не торгует {fd}"
 
@@ -9131,6 +9169,10 @@ msgstr "{file} — не скрипт"
 #, message
 msgid "{file} isn't in the scripts folder"
 msgstr "{file} не в папке скриптов"
+
+#, message
+msgid "{file} was changed outside Opentern. Save again to replace it with yours."
+msgstr "{file} изменён вне Opentern. Сохраните ещё раз, чтобы заменить его своей версией."
 
 #, message
 msgid "{file} was imported, and Python has full access to this computer. Press Run again if you trust it."

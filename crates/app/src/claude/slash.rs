@@ -178,14 +178,12 @@ pub fn matching<'a>(list: &'a [Slash], typed: &str) -> Vec<&'a Slash> {
     out
 }
 
-/// A message that's a command: (name, what follows).
+/// A message that's a command: (name, what follows). One that starts with
+/// a file's path (`/tmp/a.csv …`) isn't.
 pub fn parse(text: &str) -> Option<(&str, &str)> {
     let rest = text.trim_start().strip_prefix('/')?;
-    if rest.starts_with('/') {
-        return None;
-    }
     let (name, args) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
-    (!name.is_empty()).then_some((name, args.trim()))
+    (!name.is_empty() && !name.contains('/')).then_some((name, args.trim()))
 }
 
 #[cfg(test)]
@@ -241,6 +239,7 @@ mod tests {
         assert_eq!(parse("/compact"), Some(("compact", "")));
         assert_eq!(parse("// a comment"), None);
         assert_eq!(parse("plain"), None);
+        assert_eq!(parse("/tmp/a.csv what's this?"), None);
         let hint = |h: &str| Slash {
             hint: h.into(),
             ..s("x", "")

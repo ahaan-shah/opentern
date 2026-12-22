@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.30 (2026-12-22)
+
+Agents can change far more of the app, with a glowing dot showing where they work, their own modes and `/` commands, and lighter, quicker messages; symbol search opens exactly what you type; hotlists cover every crypto exchange; indicator lines can be dashed or dotted; Telegram alerts are easier to read.
 
 ### Added
 - **Crypto hotlists from every exchange:** the movers come from Binance, Bybit, OKX, Coinbase and Bitfinex. Each coin shows once, from the exchange where it trades the most, with that exchange's own price and change, and only coins trading at least $1M a day. Hover a row to see its exchange.
@@ -9,9 +11,7 @@
 - **Dashed and dotted indicator lines** (issue #148): each line in an indicator's Style tab has a Solid / Dashed / Dotted picker beside its colour and width, so lines like EMA 9, EMA 21 and VWAP are easy to tell apart. It's kept with layouts, templates and indicator defaults, and the agent can set it too.
 - **New alerts remember how to tell you:** each new alert starts with the last one's "Notify me" choices (notification, sound and its tone, webhook, Telegram, email), so Telegram picked once isn't missed the next time. This includes alerts the agent sets. If Telegram or email isn't set up any more, it starts off and says where to set it up.
 - Clicking the **Update available** notification makes the update button in the right-hand bar light up and breathe a few times, so it's easy to find.
-
 - **The agent can do more of what you can:** change the chart and app settings (volume, countdown, time zone, margins, extended hours, logos, number style, alert sound, what happens when Opentern is closed), the font, multi-chart sync and how new charts start, the magnet, and hide or lock every drawing. It can also save or copy a chart picture. You see each change happen where it shows: the agent's cursor presses the button, the price tag or the clock, chart types melt into each other, and going to a date or zooming glides there.
-
 - **Each agent's own modes:** Claude and Antigravity offer Ask first, Accept edits, Auto and Plan; Codex Ask first and Auto; OpenCode Ask first, Build and Plan. Each agent remembers the one you picked.
 - **Slash commands in the agent panel:** type `/` and the agent's own commands show above the message box, narrowing as you type. Arrow keys pick one, Tab fills it in and Enter runs it, as in the agents' terminal apps. Codex gets `/compact`, `/review` and your skills.
 
@@ -35,6 +35,21 @@
 - **Strict margin calls** match TradingView when a reversal can't cover its margin (say, sized at the close and filled at a slightly higher open): the order doesn't fill and the position stays, instead of reversing and trimming the new side.
 - **Older bars for volume profiles** are asked for again after a failed download, instead of never (issue #147).
 - **Trailing stops** (`strategy.exit` with `trail_points` or `trail_price`) no longer carry over from an earlier position: a position closed another way (a reversal, say) could leave its best price behind, and the next one exited on its first bar. A test strategy now matches TradingView trade for trade.
+- **Backtests with stop or limit entries:** an entry's stop loss or target could fill at a price from before the entry, inside the same bar. Exits now see only the prices after it. `strategy.margin_liquidation_price` follows the margin rule you picked.
+- **Paper trading in another currency:** until a position's exchange rate had loaded, the account could look out of money and a false margin call could close everything. Nothing is closed on a guess now. Flipping a position also drops the old side's stop loss and take profit, and the order form's prices follow the chart when you change symbol.
+- **"Once per bar" price and line alerts** set on another interval than the chart's count that interval's bars.
+- **Strategy Lab** gives the same numbers as the Strategy Report, and Portfolio says so when it can't run a strategy on other symbols.
+- **Screener filters** on closed bars use the last bar as soon as its market closes.
+- **Custom indices:** a member whose prices only failed to load is asked for again after a minute instead of being taken for delisted; a new index waits for it; and an index whose member really is gone carries on without it instead of staying blank.
+- **Seasonality** no longer crashes when you point at the chart with many years on it, and tries again after a failed download.
+- **One damaged entry** no longer loses a whole watchlist, layout, paper account, index list or agent chat history: everything else opens. Custom indices and paired devices that couldn't be saved are saved once they can be.
+- **The Editor** writes files whole, so a crash or a full disk can't leave half of one, and asks before Save replaces a file that was changed outside Opentern.
+- **Python scripts** that don't load are tried less and less often, with one message instead of one a second, and long logs with accents or emoji no longer crash.
+- **Renaming a script** is followed by charts in other windows and ones a smaller grid hides.
+- **Panes and templates:** removing an indicator that shares a pane with a compared symbol keeps the pane, chart templates remember a compared symbol's pane, and Renko and similar charts stay where they are when older bars load.
+- **Pine:** `array.percentrank` with an `na`, `ta.alma` with a huge length and an input whose limits are the wrong way round no longer stop a script.
+- **Stop** in the agent panel works while Codex, Antigravity or OpenCode is still starting. The agent can draw ahead of the latest bar, and deleting a watchlist for you no longer switches the one that's open.
+- **Yahoo and Bybit** follow a changed proxy without a restart, and symbol search has all of Bybit's pairs.
 
 ## 0.3.29 (2026-12-20)
 

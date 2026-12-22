@@ -134,9 +134,10 @@ impl App {
         }
     }
 
-    fn nearby_save(&mut self) {
+    pub(crate) fn nearby_save(&mut self) {
         let json = serde_json::to_string(&self.nearby.peers).unwrap_or_default();
-        let _ = self.store.set_value(PAIRED_KEY, &json);
+        let result = self.store.set_value(PAIRED_KEY, &json).map_err(|e| e.to_string());
+        self.saving(crate::saving::Unsaved::Paired, result);
         if let Some(s) = &self.nearby.service {
             s.set_paired(&self.nearby.peers);
         }

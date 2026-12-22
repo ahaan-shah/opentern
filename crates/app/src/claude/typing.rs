@@ -188,7 +188,7 @@ pub fn fields(json: &str) -> Vec<(String, String, bool)> {
                                 let rest: String = it.by_ref().take(6).collect();
                                 let lo = rest.strip_prefix("\\u").and_then(|h| u32::from_str_radix(h, 16).ok());
                                 match lo {
-                                    Some(lo) if rest.len() == 6 => {
+                                    Some(lo) if (0xDC00..0xE000).contains(&lo) => {
                                         let c = 0x10000 + ((u - 0xD800) << 10) + (lo - 0xDC00);
                                         s.extend(char::from_u32(c));
                                     }
@@ -688,6 +688,15 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::fields;
+
+    /// Half a surrogate pair, or a wrong one, ends what's read there.
+    #[test]
+    fn a_broken_surrogate_pair_is_left_off() {
+        let v = |j: &str| fields(j).first().map(|f| (f.1.clone(), f.2));
+        assert_eq!(v(r#"{"a": "x\ud83d\ude00"}"#), Some(("x\u{1F600}".into(), true)));
+        assert_eq!(v(r#"{"a": "x\ud83d\u0041y"}"#), Some(("x".into(), false)));
+        assert_eq!(v(r#"{"a": "x\ud83d"#), Some(("x".into(), false)));
+    }
 
     #[test]
     fn reads_a_call_cut_anywhere() {

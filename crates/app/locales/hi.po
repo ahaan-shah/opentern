@@ -179,6 +179,9 @@ msgstr "तेज़, लोकल-फ़र्स्ट मार्केट �
 msgid "A full check of the Pine engine and the other languages fixed many errors and added over 80 missing functions."
 msgstr "Pine इंजन और दूसरी भाषाओं की पूरी जाँच से कई गलतियाँ ठीक हुईं और 80 से ज़्यादा छूटे हुए फ़ंक्शन जुड़े।"
 
+msgid "A headline says what happened, with the price and today's change below. New alerts remember how you like to be told."
+msgstr "शीर्षक बताता है कि क्या हुआ, और नीचे कीमत और आज का बदलाव दिखता है। नए अलर्ट याद रखते हैं कि आप कैसे सूचना पाना पसंद करते हैं।"
+
 msgid "A layout for each workspace"
 msgstr "हर वर्कस्पेस का अपना लेआउट"
 
@@ -452,6 +455,9 @@ msgstr "एजेंट"
 
 msgid "Agents are easier to find"
 msgstr "एजेंट ढूँढना आसान"
+
+msgid "Agents can do more"
+msgstr "एजेंट अब और भी करते हैं"
 
 msgid "Alarm"
 msgstr "अलार्म"
@@ -1570,6 +1576,9 @@ msgstr "भाव कैश साफ़ करें?"
 msgid "Clearer Pine errors"
 msgstr "Pine की साफ़ त्रुटियाँ"
 
+msgid "Clearer Telegram alerts"
+msgstr "ज़्यादा साफ़ Telegram अलर्ट"
+
 msgid "Clearing…"
 msgstr "साफ़ हो रहा है…"
 
@@ -2117,6 +2126,9 @@ msgstr "करेंसी की दैनिक कैंडल में फ�
 
 msgid "Dashed"
 msgstr "डैश वाली"
+
+msgid "Dashed and dotted lines"
+msgstr "डैश वाली और बिंदीदार लाइनें"
 
 msgid "Data modification"
 msgstr "डेटा संशोधन"
@@ -3055,6 +3067,9 @@ msgstr "GitHub आपके नेटवर्क से अपडेट जा�
 msgid "Give a trend line, a line or a rectangle text from the T on its bar. Drag a text's handles to size or turn it."
 msgstr "ट्रेंड लाइन, लाइन या रेक्टेंगल में उसके बार के T से टेक्स्ट जोड़ें। टेक्स्ट के हैंडल खींचकर उसका आकार बदलें या घुमाएँ।"
 
+msgid "Give each indicator line its own style, next to its colour and width in the Style tab."
+msgstr "हर इंडिकेटर लाइन को उसकी अपनी शैली दें, शैली टैब में उसके रंग और मोटाई के बगल में।"
+
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr "Gmail, Outlook और अधिकतर सेवाओं में ऐप पासवर्ड चाहिए: अपने खाते की सुरक्षा सेटिंग्स में बनाएँ।"
 
@@ -3273,6 +3288,9 @@ msgstr "होस्ट नहीं मिला"
 
 msgid "Hotlists"
 msgstr "हॉटलिस्ट"
+
+msgid "Hotlists from every crypto exchange"
+msgstr "हर क्रिप्टो एक्सचेंज की हॉटलिस्ट"
 
 msgid "Hours"
 msgstr "घंटे"
@@ -6959,6 +6977,9 @@ msgstr "24घं वॉल्यूम के अनुसार आकार, {
 msgid "Sized by market cap, from {0}"
 msgstr "मार्केट कैप के अनुसार आकार, {0}"
 
+msgid "Slash commands and modes"
+msgstr "स्लैश कमांड और मोड"
+
 msgid "Slippage"
 msgstr "स्लिपेज"
 
@@ -7335,6 +7356,9 @@ msgstr "सिंबल खोज"
 msgid "Symbol search (start typing anywhere)"
 msgstr "सिंबल खोज (कहीं भी टाइप करें)"
 
+msgid "Symbol search that keeps up"
+msgstr "तेज़ सिंबल खोज"
+
 msgid "Symbol watermark"
 msgstr "सिंबल वॉटरमार्क"
 
@@ -7597,6 +7621,9 @@ msgstr "कनेक्शन टूटने पर इंस्टॉल क�
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr "मार्केट ओवरव्यू और इंडेक्स टैब में चार्ट आए: प्रदर्शन, सबसे आगे और पीछे, रोटेशन, सहसंबंध, मूल्यांकन और भी। हीटमैप के पास से चुनें।"
 
+msgid "The movers come from Binance, Bybit, OKX, Coinbase and Bitfinex, without coins that stopped trading."
+msgstr "सबसे ज़्यादा चलने वाले कॉइन Binance, Bybit, OKX, Coinbase और Bitfinex से आते हैं, उन कॉइन के बिना जिनकी ट्रेडिंग बंद हो चुकी है।"
+
 msgid "The other device runs a different version of Opentern. Update both, then try again."
 msgstr "दूसरे डिवाइस पर Opentern का अलग संस्करण है। दोनों अपडेट करके फिर कोशिश करें।"
 
@@ -7620,6 +7647,9 @@ msgstr "स्क्रिप्ट क्रैश हुई।"
 
 msgid "The script failed on this symbol."
 msgstr "इस सिंबल पर स्क्रिप्ट विफल हुई।"
+
+msgid "The script reads other symbols or shorter intervals, which a portfolio run doesn't load."
+msgstr "स्क्रिप्ट दूसरे सिंबल या छोटे अंतराल पढ़ती है, जिन्हें पोर्टफ़ोलियो रन लोड नहीं करता।"
 
 msgid "The small button under the chart's legend hides the indicator rows, so you can see the chart."
 msgstr "लेजेंड के नीचे का छोटा बटन इंडिकेटर की पंक्तियाँ छिपा देता है, ताकि चार्ट दिखे।"
@@ -7667,6 +7697,9 @@ msgstr "इस मार्केट की कोई मुफ़्त ऑर�
 msgid "There's no image or file on the clipboard."
 msgstr "क्लिपबोर्ड पर चित्र या फ़ाइल नहीं है।"
 
+msgid "They can change settings, sync your charts, lock drawings and save pictures, and a glowing dot shows where they're working."
+msgstr "वे सेटिंग्स बदल सकते हैं, आपके चार्ट सिंक कर सकते हैं, ड्रॉइंग लॉक कर सकते हैं और तस्वीरें सहेज सकते हैं, और एक चमकता बिंदु दिखाता है कि वे कहाँ काम कर रहे हैं।"
+
 msgid "They're built from the smaller bars inside each candle, so the volume sits at the prices where it traded."
 msgstr "ये हर कैंडल के अंदर के छोटे बार से बनते हैं, इसलिए वॉल्यूम उन्हीं कीमतों पर दिखता है जहाँ सौदे हुए।"
 
@@ -7708,6 +7741,9 @@ msgstr "यह स्ट्रैटेजी दूसरे सिंबल �
 
 msgid "This strategy has no inputs to vary."
 msgstr "इस स्ट्रैटेजी में बदलने योग्य इनपुट नहीं हैं।"
+
+msgid "This strategy reads another indicator, so it can't run on other symbols."
+msgstr "यह स्ट्रैटेजी दूसरा संकेतक पढ़ती है, इसलिए दूसरे सिंबल पर नहीं चल सकती।"
 
 msgid "This week"
 msgstr "इस हफ़्ते"
@@ -7972,6 +8008,9 @@ msgstr "आगे दो साल का खाली चार्ट"
 msgid "Type"
 msgstr "प्रकार"
 
+msgid "Type / in the agent panel for the agent's own commands, and pick how much each agent may do without asking."
+msgstr "एजेंट के अपने कमांड देखने के लिए एजेंट पैनल में / टाइप करें, और चुनें कि हर एजेंट बिना पूछे कितना कर सकता है।"
+
 msgid "Type a horizontal line's price in its toolbar, or any drawing's points under Coordinates, with a calendar for the date."
 msgstr "क्षैतिज रेखा का भाव उसके टूलबार में लिखें, या किसी भी ड्रॉइंग के पॉइंट निर्देशांक में, तारीख के लिए कैलेंडर के साथ।"
 
@@ -7980,6 +8019,9 @@ msgstr "संख्या टाइप करें"
 
 msgid "Type a position's prices"
 msgstr "पोज़िशन की कीमतें टाइप करें"
+
+msgid "Type a ticker and press Enter to open exactly that one, at once. Delisted Binance pairs can be found too."
+msgstr "टिकर टाइप करके Enter दबाएँ और ठीक वही तुरंत खुलेगा। Binance के डीलिस्टेड पेयर भी मिल जाते हैं।"
 
 msgid "Type anywhere"
 msgstr "कहीं भी टाइप करें"
@@ -9113,10 +9155,6 @@ msgid "{d} d {h} h"
 msgstr "{d} दिन {h} घं"
 
 #, message
-msgid "{e} Left out of the index."
-msgstr "{e} सूचकांक से बाहर रखा गया।"
-
-#, message
 msgid "{fe} no longer trades {fd}"
 msgstr "{fe} पर {fd} अब ट्रेड नहीं होता"
 
@@ -9131,6 +9169,10 @@ msgstr "{file} स्क्रिप्ट नहीं है"
 #, message
 msgid "{file} isn't in the scripts folder"
 msgstr "{file} स्क्रिप्ट फ़ोल्डर में नहीं है"
+
+#, message
+msgid "{file} was changed outside Opentern. Save again to replace it with yours."
+msgstr "{file} Opentern के बाहर बदली गई है। इसकी जगह अपना संस्करण रखने के लिए फिर से सहेजें।"
 
 #, message
 msgid "{file} was imported, and Python has full access to this computer. Press Run again if you trust it."

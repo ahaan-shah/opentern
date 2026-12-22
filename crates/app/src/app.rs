@@ -1506,7 +1506,7 @@ impl App {
     pub(crate) fn legacy_drawings(&self) -> std::collections::BTreeMap<String, Vec<Drawing>> {
         self.store
             .all_drawings()
-            .filter_map(|(sym, j)| Some((sym.to_string(), serde_json::from_str::<Vec<Drawing>>(j).ok()?)))
+            .filter_map(|(sym, j)| Some((sym.to_string(), crate::saving::read_each::<Drawing>(j)?)))
             .filter(|(_, list)| !list.is_empty())
             .collect()
     }

@@ -791,10 +791,11 @@ pub(crate) fn close_at(bars: &[Bar], t: i64) -> Option<f64> {
 
 /// Every column for one symbol: its last `KEEP` values (the latest is the
 /// table's).
-fn measure(bars: &[Bar], tf: Timeframe, tz: &jiff::tz::TimeZone, jobs: &[Job]) -> Result<Measured, String> {
+fn measure(bars: &[Bar], tf: Timeframe, symbol: &Symbol, jobs: &[Job]) -> Result<Measured, String> {
     let n = bars.len();
     let last = bars.last().ok_or(nt!("No bars came back."))?;
-    let sess = sessions(bars, tf, tz);
+    let tz = jiff::tz::TimeZone::get(&symbol.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
+    let sess = sessions(bars, tf, &tz);
     let from = n.saturating_sub(KEEP);
     let mut series: HashMap<Field, Vec<f64>> = HashMap::new();
     // A column from a value for bar i.
@@ -850,8 +851,10 @@ fn measure(bars: &[Bar], tf: Timeframe, tz: &jiff::tz::TimeZone, jobs: &[Job]) -
             f64::NAN
         }
     });
+    // A stock's daily bar is done when its session closes, not at midnight.
     let now = jiff::Timestamp::now().as_millisecond();
-    let forming = tf.millis().is_some_and(|ms| last.time + ms > now);
+    let market = opentern_core::calendar::Market::of(symbol);
+    let forming = now < opentern_core::bartime::close_in(tf, last.time, &tz, market);
     for (k, job) in jobs.iter().enumerate().take(MAX_SCRIPTS) {
         let field = Field::Script(k as u8);
         let plot = match job {
@@ -876,6 +879,8 @@ fn measure(bars: &[Bar], tf: Timeframe, tz: &jiff::tz::TimeZone, jobs: &[Job]) -
                     inst.recompute(bars, &sess, tf);
                     inst.out.plots.get(*plot).cloned().unwrap_or_default()
                 } else {
+                    // As its Strategy Report has it.
+                    let forming = crate::strategy::last_bar_forming(symbol, tf, bars, false);
                     inst.recompute_with_last(bars, &sess, tf, forming);
                     let mut plot = inst.out.plots.get(*plot).cloned().unwrap_or_default();
                     // A strategy that hasn't run on the forming bar (it
@@ -999,9 +1004,8 @@ impl App {
         let (tx, run) = (sc.tx.clone(), sc.run);
         let ctx = self.egui_ctx.clone();
         rayon::spawn(move || {
-            let tz = jiff::tz::TimeZone::get(&symbol.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
             let (measured, error) = match result.and_then(|bars| {
-                std::panic::catch_unwind(|| measure(&bars, tf, &tz, &jobs))
+                std::panic::catch_unwind(|| measure(&bars, tf, &symbol, &jobs))
                     .unwrap_or_else(|_| Err(nt!("The script crashed.").into()))
             }) {
                 Ok(m) => (m, None),
@@ -2248,7 +2252,9 @@ mod tests {
     #[test]
     fn measures_and_filters() {
         let tf = Timeframe::parse("1D").unwrap();
-        let v = measure(&bars(300), tf, &jiff::tz::TimeZone::UTC, &[]).unwrap().values;
+        let v = measure(&bars(300), tf, &sym("BINANCE:X", AssetKind::Crypto), &[])
+            .unwrap()
+            .values;
         assert!((v[&Field::Last] - 249.5).abs() < 1e-9);
         assert!(v[&Field::Change] > 0.0);
         assert!(v[&Field::Rsi] > 70.0, "a steady climb is overbought");
@@ -2302,7 +2308,7 @@ mod tests {
             })
             .collect::<Vec<_>>();
         for (bars, is_forming, strategy_value) in [(&forming, true, 0.0), (&closed, false, 1.0)] {
-            let result = measure(bars, tf, &jiff::tz::TimeZone::UTC, &jobs).unwrap();
+            let result = measure(bars, tf, &sym("BINANCE:X", AssetKind::Crypto), &jobs).unwrap();
             assert_eq!(result.forming, is_forming);
             assert_eq!(
                 result.values[&Field::Script(1)],
@@ -2330,7 +2336,7 @@ mod tests {
         };
         let src = "//@version=5\nindicator(\"t\")\nplot(close - close[10])\n";
         let job = pine_job(src, &env, None);
-        let v = measure(&bars(100), tf, &jiff::tz::TimeZone::UTC, &[job])
+        let v = measure(&bars(100), tf, &sym("BINANCE:X", AssetKind::Crypto), &[job])
             .unwrap()
             .values;
         assert!((v[&Field::Script(0)] - 5.0).abs() < 1e-9);
@@ -2339,7 +2345,9 @@ mod tests {
         let mut ins = Inputs::default();
         ins.set("n", Value::Int(4));
         let jobs = [pine_job(src, &env, None), pine_job(src, &env, Some(ins))];
-        let v = measure(&bars(100), tf, &jiff::tz::TimeZone::UTC, &jobs).unwrap().values;
+        let v = measure(&bars(100), tf, &sym("BINANCE:X", AssetKind::Crypto), &jobs)
+            .unwrap()
+            .values;
         assert!((v[&Field::Script(0)] - 5.0).abs() < 1e-9);
         assert!(
             (v[&Field::Script(1)] - 2.0).abs() < 1e-9,
@@ -2361,7 +2369,9 @@ mod tests {
         b[119].close = c - 30.0;
         b[119].low = c - 31.0;
         let jobs = [Job::Builtin(m, m.default_inputs(), 0), Job::Builtin(m, short, 0)];
-        let v = measure(&b, tf, &jiff::tz::TimeZone::UTC, &jobs).unwrap().values;
+        let v = measure(&b, tf, &sym("BINANCE:X", AssetKind::Crypto), &jobs)
+            .unwrap()
+            .values;
         let (r14, r2) = (v[&Field::Script(0)], v[&Field::Script(1)]);
         assert!((r14 - v[&Field::Rsi]).abs() < 1e-9, "the default is the fixed RSI (14)");
         assert!(r2 < r14, "{r2} vs {r14}");
@@ -2479,12 +2489,46 @@ mod tests {
         assert!(!r.meets(&f));
     }
 
+    /// Whether the last bar is done goes by its market's hours.
+    #[test]
+    fn a_stocks_daily_bar_is_done_when_its_session_closes() {
+        use opentern_core::{bartime::close_in, calendar::Market};
+        let day = |d: &str| {
+            let d: jiff::civil::Date = d.parse().unwrap();
+            d.to_zoned(jiff::tz::TimeZone::UTC)
+                .unwrap()
+                .timestamp()
+                .as_millisecond()
+        };
+        let (d, tcs) = (Timeframe::parse("1D").unwrap(), sym("NSE:TCS", AssetKind::Stock));
+        let tz = jiff::tz::TimeZone::get(&tcs.timezone).unwrap();
+        // Friday 18 Dec 2026: 15:30 in India is 10:00 UTC.
+        let friday = day("2026-12-18");
+        assert_eq!(close_in(d, friday, &tz, Market::of(&tcs)), friday + 10 * 3_600_000);
+        // A month still under way isn't done.
+        let this_month = jiff::Timestamp::now()
+            .to_zoned(jiff::tz::TimeZone::UTC)
+            .date()
+            .first_of_month();
+        let bar = Bar {
+            time: this_month
+                .to_zoned(jiff::tz::TimeZone::UTC)
+                .unwrap()
+                .timestamp()
+                .as_millisecond(),
+            ..bars(1)[0]
+        };
+        let m = Timeframe::parse("1M").unwrap();
+        let coin = sym("BINANCE:X", AssetKind::Crypto);
+        assert!(measure(&[bar], m, &coin, &[]).unwrap().forming);
+    }
+
     /// The table's latest values are the series' ends, and the series line
     /// up bar for bar.
     #[test]
     fn series_end_on_the_latest_values() {
         let tf = Timeframe::parse("1D").unwrap();
-        let m = measure(&bars(300), tf, &jiff::tz::TimeZone::UTC, &[]).unwrap();
+        let m = measure(&bars(300), tf, &sym("BINANCE:X", AssetKind::Crypto), &[]).unwrap();
         for (f, s) in &m.series {
             assert_eq!(s.len(), KEEP, "{f:?}");
             if let Some(v) = m.values.get(f) {

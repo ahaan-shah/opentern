@@ -276,6 +276,11 @@ impl Hma {
 #[derive(Clone, Debug)]
 pub struct Alma {
     h: Hist,
+    len: usize,
+    centre: f64,
+    spread: f64,
+    /// Worked out once there are `len` values: a script picks the length,
+    /// and one no chart fills mustn't take the memory for it.
     weights: Vec<f64>,
     norm: f64,
 }
@@ -287,24 +292,29 @@ impl Alma {
         if floor {
             m = m.floor();
         }
-        let s = len as f64 / sigma;
-        // weights[i] applies to x[len - 1 - i] (oldest first).
-        let weights: Vec<f64> = (0..len)
-            .map(|i| (-(i as f64 - m).powi(2) / (2.0 * s * s)).exp())
-            .collect();
-        let norm = weights.iter().sum();
         Alma {
             h: Hist::new(len),
-            weights,
-            norm,
+            len,
+            centre: m,
+            spread: len as f64 / sigma,
+            weights: Vec::new(),
+            norm: 0.0,
         }
     }
 
     pub fn update(&mut self, x: f64) -> f64 {
         self.h.push(x);
-        let len = self.weights.len();
+        let len = self.len;
         if self.h.window(len).is_none() {
             return NA;
+        }
+        if self.weights.is_empty() {
+            let (m, s) = (self.centre, self.spread);
+            // weights[i] applies to x[len - 1 - i] (oldest first).
+            self.weights = (0..len)
+                .map(|i| (-(i as f64 - m).powi(2) / (2.0 * s * s)).exp())
+                .collect();
+            self.norm = self.weights.iter().sum();
         }
         let sum: f64 = (0..len).map(|i| self.h.get(len - 1 - i) * self.weights[i]).sum();
         sum / self.norm

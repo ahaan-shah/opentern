@@ -20,6 +20,7 @@ const KEY: &str = "paper_accounts";
 /// What's saved: every account, and which one is in use.
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Saved {
+    #[serde(deserialize_with = "crate::saving::each_that_reads")]
     accounts: Vec<Account>,
     active: usize,
 }
@@ -76,6 +77,9 @@ pub struct Paper {
     pub offset: f64,
     pub tp: Option<f64>,
     pub sl: Option<f64>,
+    /// The symbol the order form's prices are for, and whether they still
+    /// have to be filled in from its price (it may not be in yet).
+    priced: (String, bool),
     pub status: String,
     /// The last price fed per symbol (only new prices are fed).
     fed: HashMap<String, f64>,
@@ -115,6 +119,7 @@ impl Paper {
             offset: 0.0,
             tp: None,
             sl: None,
+            priced: Default::default(),
             status: String::new(),
             fed: HashMap::new(),
             subscribed: Vec::new(),
@@ -251,8 +256,15 @@ impl App {
             if self.paper.fed.get(s) == Some(&p) {
                 continue;
             }
-            self.paper.fed.insert(s.clone(), p);
             let paper = &mut self.paper;
+            // An account still waiting for an exchange rate gets the price
+            // again once it's in.
+            if std::iter::once(&paper.account)
+                .chain(&paper.others)
+                .all(|a| a.knows_rates(s))
+            {
+                paper.fed.insert(s.clone(), p);
+            }
             let many = !paper.others.is_empty();
             for acc in std::iter::once(&mut paper.account).chain(paper.others.iter_mut()) {
                 let fills = acc.on_price(s, p, now());
@@ -365,8 +377,10 @@ impl App {
     pub(crate) fn paper_close(&mut self, symbol: &str) {
         match self.last_price(symbol) {
             Some(l) => {
-                self.paper.account.close_position(symbol, l, now());
-                self.paper.status = msg!("Closed {}.", short(symbol));
+                self.paper.status = match self.paper.account.close_position(symbol, l, now()) {
+                    Ok(()) => msg!("Closed {}.", short(symbol)),
+                    Err(e) => e,
+                };
                 self.save_paper();
             }
             None => self.paper.status = nt!("No price yet for this symbol.").into(),
@@ -509,9 +523,30 @@ impl App {
         });
     }
 
+    /// Keeps the order form's prices with the chart's symbol: another
+    /// symbol's limit or stop-loss mustn't stay behind (a limit far through
+    /// the new one's price would fill at once).
+    fn price_ticket(&mut self, sym: &str, last: Option<f64>) {
+        let tick = self.chart.symbol.tick_size;
+        let p = &mut self.paper;
+        if p.priced.0 != sym {
+            p.priced = (sym.to_string(), true);
+            (p.price, p.limit, p.offset, p.tp, p.sl) = (0.0, 0.0, 0.0, None, None);
+        }
+        if p.priced.1
+            && let Some(l) = last
+        {
+            p.priced.1 = false;
+            p.price = round_to(l, tick);
+            p.limit = p.price;
+            p.offset = round_to(l * 0.01, tick);
+        }
+    }
+
     fn ticket(&mut self, ui: &mut Ui, t: &Theme) {
         let sym = self.chart.symbol.id.clone();
         let last = self.last_price(&sym);
+        self.price_ticket(&sym, last);
         ui.horizontal(|ui| {
             ui.label(egui::RichText::new(short(&sym)).font(theme::semibold(14.0)));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -572,11 +607,8 @@ impl App {
         });
         if kind != self.paper.kind {
             self.paper.kind = kind;
-            if let Some(l) = last {
-                self.paper.price = round_to(l, self.chart.symbol.tick_size);
-                self.paper.limit = self.paper.price;
-                self.paper.offset = round_to(l * 0.01, self.chart.symbol.tick_size);
-            }
+            self.paper.priced.1 = true;
+            self.price_ticket(&sym, last);
         }
         let step = self.chart.symbol.tick_size.max(1e-8);
         let mut qty = self.paper.qty;
@@ -916,19 +948,12 @@ impl App {
                         (pnl.map(signed).unwrap_or("—".into()), tone(t, pnl.unwrap_or(0.0))),
                     ];
                     if row_with_action(ui, t, &cols, &cells, trc("position", "Close")) {
-                        close = Some((p.symbol.clone(), last));
+                        close = Some(p.symbol.clone());
                     }
                 }
             });
-        if let Some((s, last)) = close {
-            match last {
-                Some(l) => {
-                    self.paper.account.close_position(&s, l, now());
-                    self.paper.status = msg!("Closed {}.", short(&s));
-                    self.save_paper();
-                }
-                None => self.paper.status = nt!("No price yet for this symbol.").into(),
-            }
+        if let Some(s) = close {
+            self.paper_close(&s);
         }
     }
 
@@ -1207,6 +1232,25 @@ mod tests {
         assert_eq!(num(1.5), "1.50");
         assert_eq!(signed(-2.0), "−2.0000".replace("2.0000", &num(2.0)));
         assert_eq!(short("BINANCE:BTCUSDT"), "BTCUSDT");
+    }
+
+    /// Prices typed for one symbol don't stay in the form for the next.
+    #[test]
+    fn the_order_forms_prices_follow_the_symbol() {
+        let mut d = crate::drive::Driver::new("paper-form-symbol");
+        d.frame(vec![]);
+        let app = &mut d.app;
+        app.price_ticket("BINANCE:BTCUSDT", Some(60_000.0));
+        assert_eq!(app.paper.price, 60_000.0);
+        (app.paper.price, app.paper.tp, app.paper.sl) = (59_000.0, Some(65_000.0), Some(58_000.0));
+        // The same symbol, a new price: what was typed stays.
+        app.price_ticket("BINANCE:BTCUSDT", Some(60_500.0));
+        assert_eq!((app.paper.price, app.paper.tp), (59_000.0, Some(65_000.0)));
+        // Another symbol, its price not in yet, then in.
+        app.price_ticket("BINANCE:ETHUSDT", None);
+        assert_eq!((app.paper.price, app.paper.tp, app.paper.sl), (0.0, None, None));
+        app.price_ticket("BINANCE:ETHUSDT", Some(3_000.0));
+        assert_eq!((app.paper.price, app.paper.limit), (3_000.0, 3_000.0));
     }
 
     /// An order's currency comes from any open chart that has the symbol's

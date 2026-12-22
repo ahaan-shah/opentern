@@ -53,7 +53,7 @@ pub fn meter(p: &Painter, t: &Theme, r: Rect, frac: f32, fill: Color32, mark: Op
 
 /// An upright mark on a meter, with a little room cut out around it.
 pub fn marker(p: &Painter, r: Rect, x: f32, color: Color32, behind: Color32) {
-    let x = x.clamp(r.left() + 2.0, r.right() - 2.0);
+    let x = x.min(r.right() - 2.0).max(r.left() + 2.0);
     let c = pos2(x, r.center().y);
     p.rect_filled(Rect::from_center_size(c, vec2(8.0, r.height() + 2.0)), 0, behind);
     p.rect_filled(Rect::from_center_size(c, vec2(3.0, r.height() + 7.0)), 1.5, color);

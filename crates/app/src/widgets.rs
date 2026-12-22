@@ -7,6 +7,7 @@ use crate::icons::ph;
 use crate::motion;
 use crate::theme::{self, Theme};
 use egui::{Align2, Color32, CornerRadius, Rect, Response, Sense, Stroke, Ui, vec2};
+use opentern_series::study::within;
 
 /// A square icon button, as in the drawing toolbar and the widget rail.
 /// `active` marks the selected tool or open widget.
@@ -703,7 +704,7 @@ fn number_box(
             // Rounded to what it shows, so steps of 0.1 never drift.
             let places = decimals.max(decimals_of(step)) as i32;
             let k = 10f64.powi(places);
-            let v = (((base + by) * k).round() / k).clamp(min, max);
+            let v = within(((base + by) * k).round() / k, min, max);
             if v != *value {
                 *value = v;
                 changed = true;
@@ -721,7 +722,7 @@ fn number_box(
         && let Ok(v) = text.trim().parse::<f64>()
         && v.is_finite()
     {
-        let v = if decimals == 0 { v.round() } else { v }.clamp(min, max);
+        let v = within(if decimals == 0 { v.round() } else { v }, min, max);
         if v != *value {
             *value = v;
             changed = true;

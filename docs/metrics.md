@@ -14,6 +14,10 @@ currency; percentages of initial capital unless stated.
   same close with `process_orders_on_close` / `immediately`.
 - Stops and limits fill along the intrabar path: open → the nearer of high/low → the
   other → close. A gap through the level fills at the open.
+  Orders fill in the order price reaches them, and an entry's exits see only the
+  prices after it filled: the same walk with and without `calc_on_order_fills`
+  (`Broker::open_bar_on`, since 0.3.30; before, exits placed with a stop or limit entry
+  could fill at a price from before it).
 - Entries in the opposite direction reverse the position; `pyramiding` is the most
   same-direction entries (0 and 1 both mean one, as TradingView's manual says); exits
   close FIFO, whichever entry they name, unless `close_entries_rule = "ANY"`; limits
@@ -29,7 +33,8 @@ currency; percentages of initial capital unless stated.
 - OCA groups: `strategy.oca.cancel` cancels the group's other orders when one fills;
   `reduce` lowers their quantity by the filled amount.
 - `strategy.risk.allow_entry_in`: an entry the other way closes the position instead.
-  The other `strategy.risk.*` rules are accepted but not enforced yet.
+  The other `strategy.risk.*` rules close everything and stop new orders (for the
+  day, or for good) once broken.
 - Slippage: ticks × mintick against market and stop fills. Commission per fill:
   percent of notional, cash per contract, or cash per order.
 - Qty: fixed, cash / price, or percent of equity, **worked out when the order is
@@ -76,7 +81,7 @@ so the same strategy reads differently here:
 | | TradingView | Opentern |
 |---|---|---|
 | A reversal a hair short of margin | opens full size, then margin-calls the shortfall at once (an extra trade and commission each time) | Maintenance: opens at what the account can pay for (Strict: as TradingView) |
-| Margin calls | as soon as equity is below the full margin, selling 4× the shortfall at a bar's high/low; at 100% margin every commission calls (144 on that strategy) | Maintenance: below half the margin, selling enough to cover the full margin, where equity crossed the line (1 on that strategy); Strict: as TradingView (144) |
+| Margin calls | as soon as equity is below the full margin, selling 4× the shortfall at a bar's high/low; at 100% margin every commission calls (144 on that strategy) | Maintenance: below half the margin, selling enough to cover the full margin, where equity crossed the line (1 on that strategy); Strict: as TradingView (144). `strategy.margin_liquidation_price` is the price where the picked rule calls |
 | Close-to-close run-up and drawdown | "Growth and decline": closed-trade equity per trade, periods of one trade left out (see Run-ups and drawdowns) | the bar-close equity curve, open trades included |
 | Net profit, commission | count the open trade's entry commission but not its profit | closed trades only (on that strategy with Strict: 55,052.24 to TradingView's 54,990.62, the open trade's 61.62 entry commission) |
 

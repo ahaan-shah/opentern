@@ -8,7 +8,7 @@ or the right note in the same commit. `CLAUDE.md` only imports this file (`@AGEN
 so Claude Code reads it too. Sibling project and design reference: `~/projects/magpie`
 (read its `CLAUDE.md`; a lot is reused from it, see `docs/design.md` §3).
 
-**Status (Dec 2026, v0.3.29):** Phases 0–13 built and committed (one commit per phase, as the
+**Status (Dec 2026, v0.3.30):** Phases 0–13 built and committed (one commit per phase, as the
 maintainer asked), plus most loose ends. Phase 14 (ship) has started: the repo is
 public on GitHub (since v0.1.2, 21 Oct 2026); releases build for Linux, macOS and Windows.
 Read "Resume here" below first.
@@ -251,7 +251,7 @@ The scripts, attachments and snapshots folders are settings (`scripts_dir`,
 scripts folder "Files" (the maintainer, 19 Dec 2026). A Claude
 chat resumes in the folder it started in (`Chat::folder`: Claude Code finds sessions
 per folder) with `--add-dir` for a moved scripts folder; Codex resumes in the current
-one; every message's context names the scripts folder. Add new
+one; the context names the scripts folder only when a chat started in another. Add new
 user-facing changes to a fresh `## Unreleased` section at the top of
 `CHANGELOG.md` as they land; at release time rename it and follow
 `docs/notes/release.md`.

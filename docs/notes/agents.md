@@ -58,7 +58,8 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   in `Chat::queued` (dimmed bubbles under the spinner, × removes one); when the
   turn's `Done` arrives they all go as one message (`claude_send_queued`), as in
   Claude Code. Stop, or the CLI exiting, puts them back in the input box
-  (`claude_unqueue`). Queued in the app, not written to the CLI mid-turn, so
+  (`claude_unqueue`). Stop also works while the CLI is still starting
+  (`process::stopped`): nothing is sent then. Queued in the app, not written to the CLI mid-turn, so
   Claude and Codex behave the same. Not saved. Up at the start of the box
   takes them back into it to edit (`claude_unqueue`); Ctrl+Enter sends now
   (`claude_send_now`): while the agent works it queues the box and

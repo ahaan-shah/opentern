@@ -183,7 +183,10 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   segments (`expr::set_customs(id → [(from, formula)])`,
   `ExprProvider::from_segments`; live bars stream the current segment's
   legs only); custom ids are never cached. Old saves (one set of
-  `units`) migrate to a first segment. Not done: caps (the maintainer
+  `units`) migrate to a first segment. A member that only failed to load
+  isn't delisted: it's asked for again after 60 s and a new index waits for
+  it; one that's really gone (404) is left out and the index worked out
+  again without it. Not done: caps (the maintainer
   left them out), NSE's IWF banding, historical float (past segments use
   the float known when they were made).
 - Board: tiles for the index's own numbers (one row when names fit, else

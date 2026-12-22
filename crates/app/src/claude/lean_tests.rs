@@ -390,6 +390,9 @@ fn slash_lists_the_agents_commands_as_you_type() {
     d.app.claude_load();
     d.app.claude.added = Agent::ALL.to_vec();
     d.app.claude.agent = Some(Agent::Claude);
+    // Another test's stand-in CLI (OPENTERN_CLAUDE is the whole process's)
+    // would have the sign-in checked, the box gone meanwhile.
+    d.app.claude.auth.insert(Agent::Claude, super::auth::Auth::In);
     // Listed already: nothing is asked of the CLI.
     d.app.claude.slash_asked.insert(Agent::Claude);
     d.app.claude.slash.insert(
@@ -453,7 +456,8 @@ fn slash_lists_the_agents_commands_as_you_type() {
         d.key(egui::Key::ArrowDown, egui::Modifiers::NONE);
     }
     settle(&mut d);
-    assert_eq!(d.app.claude.slash_pick, 11);
+    let (focus, texts) = (d.ctx.memory(|m| m.focused()), d.texts());
+    assert_eq!(d.app.claude.slash_pick, 11, "focus {focus:?}, {texts:?}");
     assert!(d.texts().iter().any(|t| t == "/cmd8"), "the last one is in view");
     d.key(egui::Key::ArrowDown, egui::Modifiers::NONE);
     settle(&mut d);

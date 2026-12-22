@@ -190,7 +190,7 @@ impl App {
                 Some(Watchlist {
                     id: w.id,
                     name: w.name.clone(),
-                    items: serde_json::from_str(&w.json).ok()?,
+                    items: crate::saving::read_each(&w.json)?,
                 })
             })
             .collect();
@@ -219,7 +219,7 @@ impl App {
     pub(crate) fn load_flags(store: &opentern_core::Store) -> Vec<Flagged> {
         store
             .value(FLAGS_KEY)
-            .and_then(|v| serde_json::from_str(&v).ok())
+            .and_then(|v| crate::saving::read_each(&v))
             .unwrap_or_default()
     }
 

@@ -490,7 +490,9 @@ fn download_with(url: &str, to: &Path, l: &Limits, progress: &dyn Fn(f32), retry
                 again = true;
             }
         }
-        if done > before {
+        // (A server without ranges starts from the top each time: that's no
+        // progress, and one that keeps dropping would be asked for ever.)
+        if done > before && !whole {
             fails = 0;
         } else {
             fails += 1;
@@ -978,6 +980,20 @@ mod tests {
         r.unwrap();
         assert_eq!(got, body());
         assert_eq!(p, 1.0);
+    }
+
+    /// One without ranges that drops every time starts from the top each
+    /// time: it gives up too, rather than ask for ever.
+    #[test]
+    fn a_server_without_ranges_that_keeps_dropping_gives_up() {
+        let l = quick();
+        let url = server(move |s, _, _| {
+            let _ = s.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 300000\r\nConnection: close\r\n\r\n");
+            let _ = s.write_all(&body()[..100_000]);
+        });
+        let (r, _, retries, _) = fetch(&url, &l);
+        assert!(matches!(r, Err(Error::Http(m)) if m == OFFLINE));
+        assert_eq!(retries, 3);
     }
 
     /// One that never gets anywhere gives up after its tries, with the

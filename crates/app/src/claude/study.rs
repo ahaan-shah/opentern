@@ -8,7 +8,7 @@ use super::tools::{error, pretty, text};
 use crate::app::App;
 use crate::chart::style::{PlotLook, StudyLook, UNIT_NAMES};
 use opentern_series::color::Rgba;
-use opentern_series::study::{Display, InputKind, LineStyle, PlotStyle, Value as In};
+use opentern_series::study::{Display, InputKind, LineStyle, PlotStyle, Value as In, within};
 use serde_json::{Map, Value, json};
 
 /// The interval kinds of the Visibility tab, as the agent names them.
@@ -108,9 +108,9 @@ fn input_value(kind: &InputKind, v: &Value) -> Option<In> {
             .map(|o| In::Text(o.to_string()))
     };
     match kind {
-        InputKind::Int { min, max, .. } => number().map(|x| In::Int((x.round() as i64).clamp(*min, *max))),
+        InputKind::Int { min, max, .. } => number().map(|x| In::Int(within(x.round() as i64, *min, *max))),
         InputKind::Float { min, max, .. } | InputKind::Price { min, max, .. } => {
-            number().map(|x| In::Float(x.clamp(*min, *max)))
+            number().map(|x| In::Float(within(x, *min, *max)))
         }
         InputKind::Bool => v.as_bool().or_else(|| as_text.parse().ok()).map(In::Bool),
         // Another indicator's plot is matched by the caller.

@@ -179,6 +179,9 @@ msgstr "Ein schnelles, lokales Terminal zur Marktanalyse."
 msgid "A full check of the Pine engine and the other languages fixed many errors and added over 80 missing functions."
 msgstr "Eine vollständige Prüfung der Pine-Engine und der anderen Sprachen hat viele Fehler behoben und über 80 fehlende Funktionen ergänzt."
 
+msgid "A headline says what happened, with the price and today's change below. New alerts remember how you like to be told."
+msgstr "Eine Überschrift sagt, was passiert ist, darunter stehen der Preis und die heutige Veränderung. Neue Alarme merken sich, wie du benachrichtigt werden möchtest."
+
 msgid "A layout for each workspace"
 msgstr "Ein Layout pro Arbeitsbereich"
 
@@ -452,6 +455,9 @@ msgstr "Agenten"
 
 msgid "Agents are easier to find"
 msgstr "Agenten werden leichter gefunden"
+
+msgid "Agents can do more"
+msgstr "Agenten können mehr"
 
 msgid "Alarm"
 msgstr "Wecker"
@@ -1570,6 +1576,9 @@ msgstr "Den Kurs-Cache leeren?"
 msgid "Clearer Pine errors"
 msgstr "Klarere Pine-Fehler"
 
+msgid "Clearer Telegram alerts"
+msgstr "Übersichtlichere Telegram-Alarme"
+
 msgid "Clearing…"
 msgstr "Wird geleert…"
 
@@ -2117,6 +2126,9 @@ msgstr "Tageskerzen von Währungspaaren haben wieder ihre Körper, und 4-Stunden
 
 msgid "Dashed"
 msgstr "Gestrichelt"
+
+msgid "Dashed and dotted lines"
+msgstr "Gestrichelte und gepunktete Linien"
 
 msgid "Data modification"
 msgstr "Datenanpassung"
@@ -3055,6 +3067,9 @@ msgstr "GitHub begrenzt Update-Prüfungen aus deinem Netzwerk. Versuche es in ei
 msgid "Give a trend line, a line or a rectangle text from the T on its bar. Drag a text's handles to size or turn it."
 msgstr "Gib einer Trendlinie, Linie oder einem Rechteck Text über das T in ihrer Leiste. Zieh an den Griffen eines Texts, um ihn zu vergrößern oder zu drehen."
 
+msgid "Give each indicator line its own style, next to its colour and width in the Style tab."
+msgstr "Gib jeder Indikatorlinie ihren eigenen Stil, neben Farbe und Breite im Tab Stil."
+
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr "Gmail, Outlook und die meisten Anbieter verlangen ein App-Passwort: Erstelle eines in den Sicherheitseinstellungen deines Kontos."
 
@@ -3273,6 +3288,9 @@ msgstr "Host nicht gefunden"
 
 msgid "Hotlists"
 msgstr "Hotlists"
+
+msgid "Hotlists from every crypto exchange"
+msgstr "Hotlists von jeder Krypto-Börse"
 
 msgid "Hours"
 msgstr "Stunden"
@@ -6959,6 +6977,9 @@ msgstr "Größe nach 24h-Volumen, von {0}"
 msgid "Sized by market cap, from {0}"
 msgstr "Größe nach Marktkapitalisierung, von {0}"
 
+msgid "Slash commands and modes"
+msgstr "Slash-Befehle und Modi"
+
 msgid "Slippage"
 msgstr "Slippage"
 
@@ -7335,6 +7356,9 @@ msgstr "Symbolsuche"
 msgid "Symbol search (start typing anywhere)"
 msgstr "Symbolsuche (einfach lostippen)"
 
+msgid "Symbol search that keeps up"
+msgstr "Symbolsuche, die mithält"
+
 msgid "Symbol watermark"
 msgstr "Symbol-Wasserzeichen"
 
@@ -7597,6 +7621,9 @@ msgstr "Der Installationsbefehl versucht es erneut, wenn eine Verbindung abbrich
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr "Die Marktübersicht und der Tab Indizes bekommen Charts: Performance, Gewinner und Verlierer, Rotation, Korrelation, Bewertung und mehr. Wähle einen neben der Heatmap."
 
+msgid "The movers come from Binance, Bybit, OKX, Coinbase and Bitfinex, without coins that stopped trading."
+msgstr "Die größten Bewegungen kommen von Binance, Bybit, OKX, Coinbase und Bitfinex, ohne Coins, die nicht mehr gehandelt werden."
+
 msgid "The other device runs a different version of Opentern. Update both, then try again."
 msgstr "Auf dem anderen Gerät läuft eine andere Version von Opentern. Aktualisiere beide und versuche es erneut."
 
@@ -7620,6 +7647,9 @@ msgstr "Das Skript ist abgestürzt."
 
 msgid "The script failed on this symbol."
 msgstr "Das Skript schlug bei diesem Symbol fehl."
+
+msgid "The script reads other symbols or shorter intervals, which a portfolio run doesn't load."
+msgstr "Das Skript liest andere Symbole oder kürzere Intervalle, die ein Portfolio-Lauf nicht lädt."
 
 msgid "The small button under the chart's legend hides the indicator rows, so you can see the chart."
 msgstr "Die kleine Schaltfläche unter der Legende blendet die Indikatorzeilen aus, damit du den Chart siehst."
@@ -7667,6 +7697,9 @@ msgstr "Für diesen Markt gibt es kein freies Orderbuch. Kryptobörsen haben ein
 msgid "There's no image or file on the clipboard."
 msgstr "Kein Bild und keine Datei in der Zwischenablage."
 
+msgid "They can change settings, sync your charts, lock drawings and save pictures, and a glowing dot shows where they're working."
+msgstr "Sie können Einstellungen ändern, deine Charts synchronisieren, Zeichnungen sperren und Bilder speichern, und ein leuchtender Punkt zeigt, wo sie gerade arbeiten."
+
 msgid "They're built from the smaller bars inside each candle, so the volume sits at the prices where it traded."
 msgstr "Sie entstehen aus den kleineren Kerzen in jeder Kerze, sodass das Volumen bei den Preisen liegt, zu denen gehandelt wurde."
 
@@ -7708,6 +7741,9 @@ msgstr "Diese Strategie lässt sich nicht für andere Symbole kompilieren."
 
 msgid "This strategy has no inputs to vary."
 msgstr "Diese Strategie hat keine Eingaben zum Variieren."
+
+msgid "This strategy reads another indicator, so it can't run on other symbols."
+msgstr "Diese Strategie liest einen anderen Indikator und kann deshalb nicht auf anderen Symbolen laufen."
 
 msgid "This week"
 msgstr "Diese Woche"
@@ -7972,6 +8008,9 @@ msgstr "Zwei Jahre leerer Chart voraus"
 msgid "Type"
 msgstr "Typ"
 
+msgid "Type / in the agent panel for the agent's own commands, and pick how much each agent may do without asking."
+msgstr "Tippe / im Agentenbereich, um die eigenen Befehle des Agenten zu sehen, und wähle, wie viel jeder Agent ohne Nachfrage tun darf."
+
 msgid "Type a horizontal line's price in its toolbar, or any drawing's points under Coordinates, with a calendar for the date."
 msgstr "Gib den Preis einer horizontalen Linie in ihrer Leiste ein oder die Punkte jeder Zeichnung unter Koordinaten, mit einem Kalender für das Datum."
 
@@ -7980,6 +8019,9 @@ msgstr "Zahl tippen"
 
 msgid "Type a position's prices"
 msgstr "Preise einer Position eingeben"
+
+msgid "Type a ticker and press Enter to open exactly that one, at once. Delisted Binance pairs can be found too."
+msgstr "Tippe einen Ticker und drücke Enter, um sofort genau diesen zu öffnen. Auch delistete Binance-Paare lassen sich finden."
 
 msgid "Type anywhere"
 msgstr "Einfach tippen"
@@ -9113,10 +9155,6 @@ msgid "{d} d {h} h"
 msgstr "{d} T. {h} Std."
 
 #, message
-msgid "{e} Left out of the index."
-msgstr "{e} Nicht im Index."
-
-#, message
 msgid "{fe} no longer trades {fd}"
 msgstr "{fe} handelt {fd} nicht mehr"
 
@@ -9131,6 +9169,10 @@ msgstr "{file} ist kein Skript"
 #, message
 msgid "{file} isn't in the scripts folder"
 msgstr "{file} liegt nicht im Skriptordner"
+
+#, message
+msgid "{file} was changed outside Opentern. Save again to replace it with yours."
+msgstr "{file} wurde außerhalb von Opentern geändert. Speichere noch einmal, um sie durch deine Version zu ersetzen."
 
 #, message
 msgid "{file} was imported, and Python has full access to this computer. Press Run again if you trust it."

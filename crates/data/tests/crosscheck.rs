@@ -133,8 +133,9 @@ fn crypto_closes_agree_across_exchanges() {
 }
 
 /// The same company on NSE and on BSE (both from Yahoo): the same trading
-/// days, closes within 0.5%. Yahoo's history for some BSE tickers is a
-/// single bar (a known Yahoo problem): those are skipped, not failed.
+/// days, closes within 0.5% on nine days in ten. Yahoo's history for some
+/// BSE tickers is a single bar (a known Yahoo problem): those are skipped,
+/// not failed.
 #[test]
 #[ignore]
 fn indian_closes_agree_across_nse_and_bse() {
@@ -164,10 +165,20 @@ fn indian_closes_agree_across_nse_and_bse() {
             println!("DIFF {t}: NSE only {only_n:?}, BSE only {only_b:?}");
         }
         assert_eq!(nd, bd, "{t}: NSE and BSE trading days differ");
-        for d in &nd {
-            let gap = rel(n[d].close, b[d].close);
-            assert!(gap < 0.005, "{t} {d}: NSE {} vs BSE {}", n[d].close, b[d].close);
+        // Highs and lows agree, but BSE trades a tenth as much or less, so
+        // its close strays on a wild day (TCS on 17 Nov 2026: 2406.6 and
+        // 2441.0 in Yahoo's own data). A day out of place or a missed split
+        // moves the middle day too, or one day a lot.
+        let gaps: Vec<f64> = nd.iter().map(|d| rel(n[d].close, b[d].close)).collect();
+        for (d, gap) in nd.iter().zip(&gaps) {
+            assert!(*gap < 0.02, "{t} {d}: NSE {} vs BSE {}", n[d].close, b[d].close);
         }
+        let far = gaps.iter().filter(|g| **g >= 0.005).count();
+        assert!(far * 10 <= nd.len(), "{t}: {far} of {} days over 0.5% apart", nd.len());
+        let mut sorted = gaps;
+        sorted.sort_by(f64::total_cmp);
+        let median = sorted[sorted.len() / 2];
+        assert!(median < 0.002, "{t}: median gap {:.3}%", median * 100.0);
         println!("{t}: {} days agree", nd.len());
         checked += 1;
     }

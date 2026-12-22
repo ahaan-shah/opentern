@@ -23,7 +23,7 @@ use opentern_engine::quant::optimize::{self, Method, Outcome, Setup};
 use opentern_engine::quant::portfolio::{self, PortfolioResult};
 use opentern_engine::quant::walkforward::{self, WalkResult, WalkSetup};
 use opentern_engine::quant::{Objective, PValue, Param, Progress, Range, export};
-use opentern_series::study::{Factory, InputKind, Inputs, Instance, Meta, Source, Value, sessions};
+use opentern_series::study::{Factory, InputKind, Inputs, Instance, Meta, Source, Value, sessions, within};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -180,6 +180,41 @@ type LegRun = Result<(Vec<Bar>, Broker), String>;
 pub(crate) type Build =
     Arc<dyn Fn(&Symbol, &serde_json::Value) -> Result<(&'static Meta, Factory), String> + Send + Sync>;
 
+/// What the chart lends a study's run besides its bars, so a run here gives
+/// what the Strategy Report shows.
+#[derive(Clone, Default)]
+struct Lent {
+    /// The chart's bars: the rest has a value for each.
+    on: Arc<Vec<Bar>>,
+    /// The lines it reads from other indicators.
+    links: opentern_series::study::Links,
+    /// The bars as they traded, on a Heikin Ashi chart.
+    real: Option<Arc<Vec<Bar>>>,
+}
+
+impl Lent {
+    /// Lends `inst` the part that goes with `bars`, a stretch of `on`.
+    fn lend(&self, inst: &mut Instance, bars: &[Bar]) {
+        let Some(first) = bars.first().filter(|_| !self.links.is_empty() || self.real.is_some()) else {
+            return;
+        };
+        // (Renko and the like have several bars at one time.)
+        let mut from = self.on.partition_point(|b| b.time < first.time);
+        while self.on.get(from).is_some_and(|b| b.time == first.time && b != first) {
+            from += 1;
+        }
+        fn cut<T: Clone>(v: &Arc<Vec<T>>, from: usize, n: usize) -> Arc<Vec<T>> {
+            if from == 0 && v.len() == n {
+                return v.clone();
+            }
+            Arc::new(v.iter().skip(from).take(n).cloned().collect())
+        }
+        let n = bars.len();
+        inst.set_links(self.links.iter().map(|(id, v)| (id.clone(), cut(v, from, n))).collect());
+        inst.set_real(self.real.as_ref().map(|r| cut(r, from, n)));
+    }
+}
+
 #[derive(Clone)]
 struct Target {
     uid: u64,
@@ -187,7 +222,9 @@ struct Target {
     inputs: Inputs,
     factory: Factory,
     build: Option<Build>,
+    lent: Lent,
     tf: Timeframe,
+    /// The exchange's time zone: its trading days.
     tz: jiff::tz::TimeZone,
     /// The chart's forming bar's time, so a run ending there uses the
     /// Strategy Report's forming-bar projection.
@@ -214,24 +251,56 @@ fn inputs_with(meta: &Meta, base: &Inputs, params: &[Param], values: &[PValue]) 
 }
 
 /// Runs the study on `bars` and returns its broker.
+#[allow(clippy::too_many_arguments)]
 fn run_study(
     meta: &'static Meta,
     inputs: &Inputs,
     factory: &Factory,
+    lent: &Lent,
     bars: &[Bar],
     tf: Timeframe,
     tz: &jiff::tz::TimeZone,
     forming_at: Option<i64>,
 ) -> Option<Broker> {
+    run_instance(meta, inputs, factory, lent, bars, tf, tz, forming_at).map(|(_, b)| b)
+}
+
+/// [`run_study`] with the study as the run left it.
+#[allow(clippy::too_many_arguments)]
+fn run_instance(
+    meta: &'static Meta,
+    inputs: &Inputs,
+    factory: &Factory,
+    lent: &Lent,
+    bars: &[Bar],
+    tf: Timeframe,
+    tz: &jiff::tz::TimeZone,
+    forming_at: Option<i64>,
+) -> Option<(Instance, Broker)> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let mut inst = Instance::with_factory(meta, inputs, factory.clone());
+        lent.lend(&mut inst, bars);
         let sess = sessions(bars, tf, tz);
         let forming = forming_at.is_some() && bars.last().map(|b| b.time) == forming_at;
         inst.recompute_with_last(bars, &sess, tf, forming || !crate::strategy::is_pine_strategy(&inst));
-        closed_broker(&inst, bars, forming)
+        let broker = closed_broker(&inst, bars, forming)?;
+        Some((inst, broker))
     }))
     .ok()
     .flatten()
+}
+
+/// Whether a run read bars it didn't get: another symbol's, or shorter ones
+/// (the bar magnifier's only make fills finer).
+fn missed_bars(state: Option<&dyn std::any::Any>, own: &str, tf: Timeframe) -> bool {
+    let Some(p) = state.and_then(|s| s.downcast_ref::<opentern_pine::PineStudy>()) else {
+        return false;
+    };
+    let finer = p
+        .broker()
+        .filter(|b| b.props.magnifier)
+        .and_then(|_| opentern_engine::magnifier_tf(tf));
+    p.wanted().iter().any(|(s, t)| !(s == own && Some(*t) == finer))
 }
 
 /// A sensible starting range for an input.
@@ -244,7 +313,7 @@ fn default_row(spec: &opentern_series::study::InputSpec) -> Option<ParamRow> {
                 _ => 10,
             };
             let (from, to) = if d > 0 { ((d / 2).max(1), d * 2) } else { (0, 10) };
-            let (from, to) = (from.clamp(*min, *max), to.clamp(*min, *max));
+            let (from, to) = (within(from, *min, *max), within(to, *min, *max));
             Range::Int {
                 from,
                 to,
@@ -258,7 +327,7 @@ fn default_row(spec: &opentern_series::study::InputSpec) -> Option<ParamRow> {
                 _ => 1.0,
             };
             let (from, to) = if d != 0.0 { (d / 2.0, d * 2.0) } else { (0.0, 1.0) };
-            let (from, to) = (from.min(to).clamp(*min, *max), from.max(to).clamp(*min, *max));
+            let (from, to) = (within(from.min(to), *min, *max), within(from.max(to), *min, *max));
             let raw = (to - from) / 10.0;
             let mag = 10f64.powf(raw.abs().max(1e-9).log10().floor());
             let st = ((raw / mag).round().max(1.0) * mag).max(*step);
@@ -345,8 +414,16 @@ impl App {
             inputs: study.inst.inputs.clone(),
             factory,
             build,
+            lent: {
+                let (links, real) = self.chart.lent_to(run.uid);
+                Lent {
+                    on: Arc::new(self.chart.bars.clone()),
+                    links,
+                    real,
+                }
+            },
             tf: self.chart.tf,
-            tz: self.chart.tz.clone(),
+            tz: self.chart.sym_tz.clone(),
             forming_at: crate::strategy::last_bar_forming(
                 &self.chart.symbol,
                 self.chart.tf,
@@ -520,6 +597,10 @@ impl App {
             self.lab.status = nt!("This strategy can't be compiled for other symbols.").into();
             return;
         }
+        if !target.lent.links.is_empty() {
+            self.lab.status = nt!("This strategy reads another indicator, so it can't run on other symbols.").into();
+            return;
+        }
         let symbols = match &self.lab.setup.universe {
             crate::screener::Universe::Watchlist(id) => self
                 .watchlists
@@ -596,8 +677,18 @@ impl App {
                         let (meta, factory) = build(&sym, &extra)?;
                         let tz = jiff::tz::TimeZone::get(&sym.timezone).unwrap_or(jiff::tz::TimeZone::UTC);
                         let ins = f.target.inputs.normalized(meta);
-                        let b = run_study(meta, &ins, &factory, &bars, f.tf, &tz, None)
-                            .ok_or(nt!("The script failed on this symbol."))?;
+                        let forming_at = crate::strategy::last_bar_forming(&sym, f.tf, &bars, false)
+                            .then(|| bars.last().map(|b| b.time))
+                            .flatten();
+                        let (inst, b) =
+                            run_instance(meta, &ins, &factory, &Lent::default(), &bars, f.tf, &tz, forming_at)
+                                .ok_or(nt!("The script failed on this symbol."))?;
+                        if missed_bars(inst.latest_state(), &sym.id, f.tf) {
+                            return Err(
+                                nt!("The script reads other symbols or shorter intervals, which a portfolio run doesn't load.")
+                                    .into(),
+                            );
+                        }
                         Ok((bars, b))
                     });
                     p.tick();
@@ -2029,10 +2120,11 @@ fn date(ms: i64, tz: &jiff::tz::TimeZone) -> String {
 /// The headless runner for the optimizer: the chart's strategy with some
 /// inputs replaced.
 fn runner(target: &Target, params: &[Param]) -> impl Fn(&[PValue], &[Bar]) -> Option<Broker> + Sync + use<> {
-    let (meta, base, factory, tf, tz, forming_at) = (
+    let (meta, base, factory, lent, tf, tz, forming_at) = (
         target.meta,
         target.inputs.clone(),
         target.factory.clone(),
+        target.lent.clone(),
         target.tf,
         target.tz.clone(),
         target.forming_at,
@@ -2040,7 +2132,7 @@ fn runner(target: &Target, params: &[Param]) -> impl Fn(&[PValue], &[Bar]) -> Op
     let params = params.to_vec();
     move |values: &[PValue], bars: &[Bar]| {
         let ins = inputs_with(meta, &base, &params, values);
-        run_study(meta, &ins, &factory, bars, tf, &tz, forming_at)
+        run_study(meta, &ins, &factory, &lent, bars, tf, &tz, forming_at)
     }
 }
 
@@ -2407,6 +2499,7 @@ if ta.crossunder(ta.sma(close, fast), ta.sma(close, slow))
             inputs: meta.default_inputs(),
             factory: script.factory(),
             build: None,
+            lent: Lent::default(),
             tf: Timeframe::parse("1h").expect("tf"),
             tz: jiff::tz::TimeZone::UTC,
             forming_at: None,
@@ -2443,7 +2536,17 @@ if ta.crossunder(ta.sma(close, fast), ta.sma(close, slow))
         assert!(out.trials.iter().all(|t| !t.failed));
         let best = out.best().expect("best");
         let ins = inputs_with(meta, &meta.default_inputs(), &setup.params, &best.values);
-        let b = run_study(meta, &ins, &script.factory(), &bars, target.tf, &target.tz, None).expect("runs");
+        let b = run_study(
+            meta,
+            &ins,
+            &script.factory(),
+            &target.lent,
+            &bars,
+            target.tf,
+            &target.tz,
+            None,
+        )
+        .expect("runs");
         let s = opentern_engine::quant::Summary::of_run(&b, &bars);
         assert_eq!(s.net_profit, best.summary.net_profit);
         // Different inputs give different results.
@@ -2453,6 +2556,79 @@ if ta.crossunder(ta.sma(close, fast), ta.sma(close, slow))
             .map(|t| format!("{:.6}", t.summary.net_profit))
             .collect();
         assert!(distinct.len() > 4, "{distinct:?}");
+    }
+
+    /// A strategy that reads another indicator, or fills on a Heikin Ashi
+    /// chart's traded bars, gives in the lab what its Strategy Report has,
+    /// whatever time zone the chart shows.
+    #[test]
+    fn a_lab_run_matches_the_report() {
+        let mut d = crate::drive::Driver::new("lab-lent");
+        let dir = d.app.scripts_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("lent.pine"),
+            "//@version=6\nstrategy(\"Lent\", overlay = true, fill_orders_on_standard_ohlc = true)\n\
+             src = input.source(close, \"Source\")\nlen = input.int(5, \"Length\")\n\
+             if ta.crossover(src, ta.sma(src, len))\n    strategy.entry(\"L\", strategy.long)\n\
+             if session.isfirstbar\n    strategy.close(\"L\")\n",
+        )
+        .unwrap();
+        d.app.set_interval(Timeframe::parse("1h").unwrap());
+        let mut style = d.app.chart.style.clone();
+        style.kind = crate::chart::style::SeriesKind::HeikinAshi;
+        d.app.set_chart_style(style);
+        d.app.add_study(opentern_series::builtins::by_id("rsi").unwrap());
+        d.app.add_script("lent.pine");
+        d.wait(|a| a.strategies.runs.iter().any(|r| !r.broker.trades.is_empty()));
+        let rsi = d
+            .app
+            .chart
+            .studies
+            .iter()
+            .find(|s| s.inst.meta.id == "rsi")
+            .unwrap()
+            .uid;
+        let uid = d.app.strategies.runs[0].uid;
+        let study = d.app.chart.studies.iter().find(|s| s.uid == uid).unwrap();
+        let (meta, mut ins) = (study.inst.meta, study.inst.inputs.clone());
+        ins.set(meta.inputs[0].id, Value::Text(format!("study:{rsi}:0")));
+        let before = d.app.strategies.runs[0].broker.trades.len();
+        d.app.chart.set_inputs(uid, &ins);
+        d.app.chart.tz = jiff::tz::TimeZone::get("Asia/Kolkata").unwrap();
+        d.wait(|a| a.strategies.runs[0].broker.trades.len() != before);
+        for _ in 0..5 {
+            d.frame(vec![]);
+        }
+        let target = d.app.lab_target().unwrap();
+        let bars = d.app.chart.bars.clone();
+        let run = |bars: &[Bar]| runner(&target, &[])(&[], bars).unwrap();
+        let (lab, report) = (run(&bars), &d.app.strategies.runs[0].broker);
+        assert!(report.trades.len() > 5, "{}", report.trades.len());
+        assert_eq!(lab.trades.len(), report.trades.len());
+        for (a, b) in lab.trades.iter().zip(&report.trades) {
+            assert_eq!(
+                (a.entry_time, a.entry_price, a.exit_price),
+                (b.entry_time, b.entry_price, b.exit_price)
+            );
+        }
+        // A stretch of the bars reads the same stretch of the RSI: with the
+        // average warmed up, it trades where the whole run does.
+        let from = bars.len() / 2;
+        let part = run(&bars[from..]);
+        let settled = bars[from + 60].time;
+        let after =
+            |b: &Broker| -> Vec<i64> { b.trades.iter().map(|t| t.entry_time).filter(|t| *t > settled).collect() };
+        assert!(!after(&part).is_empty());
+        assert_eq!(after(&part), after(&lab));
+        // Another symbol has no such line: the portfolio says so.
+        d.app.lab.setup.mode = Mode::Portfolio;
+        d.app.lab_run();
+        assert!(
+            d.app.lab.status.contains("reads another indicator"),
+            "{}",
+            d.app.lab.status
+        );
     }
 
     /// The whole flow in the real app: Strategy settings override the

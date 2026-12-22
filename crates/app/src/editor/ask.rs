@@ -544,7 +544,7 @@ impl App {
             } else if let Ok(text) = std::fs::read_to_string(&path) {
                 let new = super::live::without(&text, &marks);
                 if new != text
-                    && let Err(e) = std::fs::write(&path, new)
+                    && let Err(e) = super::write_whole(&path, &new)
                 {
                     self.editor.status = msg!("Couldn't save: {e}");
                 }

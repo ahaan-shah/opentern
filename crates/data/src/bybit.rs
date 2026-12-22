@@ -11,7 +11,7 @@ pub(crate) const WS_HOST: &str = "stream.bybit.com";
 const PAGE: usize = 1000;
 
 pub struct Bybit {
-    agent: ureq::Agent,
+    agent: provider::Shared,
     /// Linear perpetuals instead of spot.
     perp: bool,
 }
@@ -19,7 +19,7 @@ pub struct Bybit {
 impl Default for Bybit {
     fn default() -> Self {
         Bybit {
-            agent: provider::agent(),
+            agent: provider::Shared,
             perp: false,
         }
     }
@@ -101,6 +101,25 @@ pub(crate) fn parse_ws(v: &serde_json::Value) -> Vec<Bar> {
         .unwrap_or_default()
 }
 
+/// Every row of a list that comes in pages, each naming the next
+/// (`nextPageCursor`, empty on the last).
+fn pages(mut get: impl FnMut(&str) -> Result<serde_json::Value>) -> Result<Vec<serde_json::Value>> {
+    let mut rows = Vec::new();
+    let mut cursor = String::new();
+    for _ in 0..20 {
+        let mut v = get(&cursor)?;
+        if let serde_json::Value::Array(a) = v["result"]["list"].take() {
+            rows.extend(a);
+        }
+        let next = v["result"]["nextPageCursor"].as_str().unwrap_or_default();
+        if next.is_empty() || next == cursor {
+            break;
+        }
+        cursor = next.to_string();
+    }
+    Ok(rows)
+}
+
 impl Bybit {
     /// Linear (USDT) perpetuals.
     pub fn perp() -> Bybit {
@@ -126,9 +145,14 @@ impl Bybit {
 
     /// Every linear perpetual trading now (`BYBIT:BTCUSDT.P`).
     pub fn perps(&self) -> Result<Vec<Symbol>> {
-        let url = format!("{REST}/v5/market/instruments-info?category=linear&limit=1000");
-        let v = provider::get_json(&self.agent, &url)?;
-        let list = v["result"]["list"].as_array().cloned().unwrap_or_default();
+        // A thousand a page (945 markets on 22 Dec 2026).
+        let list = pages(|cursor| {
+            let mut url = format!("{REST}/v5/market/instruments-info?category=linear&limit=1000");
+            if !cursor.is_empty() {
+                url += &format!("&cursor={}", crate::yahoo::urlencode(cursor));
+            }
+            provider::get_json(&self.agent, &url)
+        })?;
         Ok(list
             .iter()
             .filter(|s| s["status"] == "Trading" && s["contractType"] == "LinearPerpetual")
@@ -245,6 +269,22 @@ impl Provider for Bybit {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A list longer than one page is read to its end.
+    #[test]
+    fn long_lists_are_read_to_the_end() {
+        let mut asked = Vec::new();
+        let rows = pages(|c| {
+            asked.push(c.to_string());
+            Ok(match c {
+                "" => serde_json::json!({"result": {"list": [1, 2], "nextPageCursor": "second"}}),
+                _ => serde_json::json!({"result": {"list": [3], "nextPageCursor": ""}}),
+            })
+        })
+        .unwrap();
+        assert_eq!((rows.len(), asked), (3, vec![String::new(), "second".into()]));
+        assert!(pages(|_| Err(Error::Offline)).is_err());
+    }
 
     #[test]
     fn parses_rest_and_ws() {

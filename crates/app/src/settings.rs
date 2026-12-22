@@ -1782,11 +1782,16 @@ mod tests {
         )
         .unwrap();
         assert_eq!(d.app.script_files(), ["moved.pine"]);
-        assert!(
-            d.app
-                .claude_context()
-                .contains(&format!("Scripts folder: {}.", scripts.display()))
-        );
+        // The agent starts there; only a chat from before the move is told.
+        let told = format!("The scripts folder is now {}.", scripts.display());
+        d.app.claude_load();
+        d.app.claude.added = vec![crate::claude::Agent::Claude];
+        d.app.claude_new_chat();
+        let chat = d.app.claude.chat().unwrap().id;
+        d.app.claude.chat_mut(chat).unwrap().folder = Some(scripts.clone());
+        assert!(!d.app.claude_context().contains(&told));
+        d.app.claude.chat_mut(chat).unwrap().folder = Some(ws.join("scripts"));
+        assert!(d.app.claude_context().contains(&told));
 
         // Snapshots save there.
         let img = egui::ColorImage::new([4, 4], vec![egui::Color32::WHITE; 16]);

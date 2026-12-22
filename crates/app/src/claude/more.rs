@@ -429,7 +429,9 @@ impl App {
                         let tpl = crate::chart::draw::DrawingTemplate::of(&d, keep);
                         match serde_json::to_string(&tpl) {
                             Ok(j) => {
-                                let _ = self.store.save_template(&kind.key(), name, &j);
+                                if let Err(e) = self.store.save_template(&kind.key(), name, &j) {
+                                    return Some(error(format!("Couldn't save it: {e}")));
+                                }
                                 let what = if tpl.text.is_empty() { "look" } else { "look and text" };
                                 text(format!("Saved {}'s {what} as \"{name}\".", d.tool.name()))
                             }

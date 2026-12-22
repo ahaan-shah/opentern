@@ -298,12 +298,20 @@ pub struct LayoutState {
     pub cells: Option<Vec<[f32; 4]>>,
     pub charts: Vec<ChartState>,
     /// Charts in their own windows, with where those were.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "crate::saving::each_that_reads"
+    )]
     pub windows: Vec<WindowState>,
     /// The layout's drawings, by symbol id. None in layouts saved before
     /// drawings belonged to layouts: they show the workspace-wide ones
     /// (the old `drawings` table) until saved again.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::saving::drawings_that_read"
+    )]
     pub drawings: Option<std::collections::BTreeMap<String, Vec<crate::chart::draw::Drawing>>>,
 }
 
@@ -687,8 +695,11 @@ impl App {
         let n = l.grid.count();
         let mut charts: Vec<ChartState> = l.charts;
         while charts.len() < n {
-            let c = charts[0].clone();
-            charts.push(c);
+            let first = ChartState {
+                key: 0,
+                ..charts[0].clone()
+            };
+            charts.push(first);
         }
         let active = l.active.min(n - 1);
         // Cells this layout keeps beyond the grid it shows: a bigger grid
@@ -735,10 +746,6 @@ impl App {
         self.multi.changed += 1;
     }
 
-    /// The chart a cell that was never shown starts with (the layout menu's
-    /// "New charts"): the active one whole, or its symbol and interval with
-    /// nothing on it, in the workspace's look (the active chart's: a
-    /// chart's Settings changes its whole workspace).
     /// What's kept in step between the charts (the layout menu's "Keep
     /// in sync"). Turning symbol or interval sync on brings the others in
     /// line.
@@ -760,6 +767,10 @@ impl App {
         }
     }
 
+    /// The chart a cell that was never shown starts with (the layout menu's
+    /// "New charts"): the active one whole, or its symbol and interval with
+    /// nothing on it, in the workspace's look (the active chart's: a
+    /// chart's Settings changes its whole workspace).
     pub(crate) fn new_chart(&mut self) -> Chart {
         if self.layout.new_chart == NewChart::CopyActive {
             return Chart::from_state(0, self.chart.state());

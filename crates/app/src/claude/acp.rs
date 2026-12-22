@@ -100,6 +100,7 @@ pub struct Acp {
     child: Child,
     stdin: Arc<Mutex<ChildStdin>>,
     st: Arc<Mutex<State>>,
+    tx: Sender<Event>,
     pub events: Receiver<Event>,
     mcp: Mcp,
     /// The proxy relay, while the CLI runs.
@@ -222,7 +223,7 @@ impl Acp {
                 *e = s;
             }
         });
-        let (sin, sst) = (stdin.clone(), st.clone());
+        let (sin, sst, own) = (stdin.clone(), st.clone(), tx.clone());
         let _ = std::thread::Builder::new()
             .name("acp".into())
             .spawn(move || read(stdout, sin, sst, tx, wake, err_text));
@@ -231,6 +232,7 @@ impl Acp {
             child,
             stdin,
             st,
+            tx: own,
             events,
             mcp,
             _relay: relay,
@@ -277,8 +279,15 @@ impl Acp {
     /// Stop: ACP's `session/cancel`; prompts waiting are answered "cancelled".
     pub fn interrupt(&mut self) {
         let Ok(mut st) = self.st.lock() else { return };
-        st.queued.clear();
-        let Some(s) = st.session.clone() else { return };
+        let unsent = !std::mem::take(&mut st.queued).is_empty();
+        let Some(s) = st.session.clone() else {
+            // Still starting: the message was never sent, so agy has
+            // nothing to say about it.
+            if unsent {
+                let _ = self.tx.send(super::process::stopped());
+            }
+            return;
+        };
         for (_, (id, _)) in st.open.drain() {
             write(
                 &self.stdin,
@@ -550,11 +559,11 @@ fn thinking_of(r: &Value) -> Option<(String, super::effort::Levels)> {
     ))
 }
 
-/// A session's modes as a config option (`category: mode`): its id, the
-/// modes and the one it's on.
 /// A session's modes as (id, name) pairs.
 type Modes = Vec<(String, String)>;
 
+/// A session's modes as a config option (`category: mode`): its id, the
+/// modes and the one it's on.
 fn mode_option_of(r: &Value) -> Option<(String, Modes, String)> {
     let o = r["configOptions"]
         .as_array()?
@@ -1646,6 +1655,7 @@ for line in sys.stdin:
             system: "facts".into(),
             account: String::new(),
             effort: None,
+            skills: Vec::new(),
         };
         let mut agy = Acp::start(&l, Arc::new(|| {})).unwrap();
         let mut models = Vec::new();
@@ -1732,6 +1742,7 @@ for line in sys.stdin:
             system: "facts".into(),
             account: String::new(),
             effort: Some("high".into()),
+            skills: Vec::new(),
         };
         let agy = Acp::start(&l, Arc::new(|| {})).unwrap();
         agy.send("<opentern_context>…</opentern_context>", &[], "list my scripts");

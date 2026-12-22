@@ -877,7 +877,9 @@ fn apply_lists(tx: &Transaction, table: &str, active_key: &str, lists: Lists, mo
                 id
             }
             None => {
-                let id = if taken.contains(&row.id) {
+                // (An id no app makes, from a mangled file, would leave no
+                // room for the next one.)
+                let id = if taken.contains(&row.id) || !(1..1 << 53).contains(&row.id) {
                     taken.iter().max().copied().unwrap_or(0) + 1
                 } else {
                     row.id

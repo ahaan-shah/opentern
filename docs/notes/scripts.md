@@ -56,7 +56,9 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   Opentern: `hold_for_unsaved` answers the close with `CancelClose`, `leaving` lets the
   next one through, and Cancel clears the updater's restart), the new file's type (Ctrl T). Autosave
   (`editor_autosave`, off) waits for 1 s without typing and never writes over a file that
-  changed on disk. `editor_new_file` holds Ctrl T's ending, empty to ask.
+  changed on disk; Save on one asks first (`Doc::warned`: a second Save replaces it).
+  Files are written beside themselves and renamed into place (`write_whole`).
+  `editor_new_file` holds Ctrl T's ending, empty to ask.
 - **Pictures** go into `App::attachments_dir()` (setting `attachments_dir`,
   default `<scripts>/attachments`), read and scaled on the rayon pool, with
   their room kept from the file's header. They're found beside the note, in
@@ -83,7 +85,8 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   (`delete_script_everywhere`); Cancel, Esc or a click beside it keeps it.
 - Python runs re-trigger on new data at most twice a second, immediately on new
   inputs. The worker polls the file's mtime every second (the `notify`
-  crate is only used for the Python notice, `pywatch.rs`).
+  crate is only used for the Python notice, `pywatch.rs`). A script that
+  doesn't load is retried after 1 s, doubling to 30 s, its error said once.
 - **A Python script can't hang** (issue #59): replies are read on a thread of
   their own, and a request still unanswered after `python::PATIENCE` (3 min, generous for old computers)
   kills the process with a plain error. That run (same inputs) or a stuck

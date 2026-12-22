@@ -179,6 +179,9 @@ msgstr "高速でローカルファーストな市場分析ターミナル。"
 msgid "A full check of the Pine engine and the other languages fixed many errors and added over 80 missing functions."
 msgstr "Pine エンジンとほかの言語を全面的に点検し、多くのエラーを修正して、不足していた80以上の関数を追加しました。"
 
+msgid "A headline says what happened, with the price and today's change below. New alerts remember how you like to be told."
+msgstr "見出しで何が起きたかがわかり、その下に価格と今日の変化が並びます。新しいアラートは前回の通知方法を覚えています。"
+
 msgid "A layout for each workspace"
 msgstr "ワークスペースごとのレイアウト"
 
@@ -452,6 +455,9 @@ msgstr "エージェント"
 
 msgid "Agents are easier to find"
 msgstr "エージェントが見つかりやすく"
+
+msgid "Agents can do more"
+msgstr "エージェントにできることがさらに増えました"
 
 msgid "Alarm"
 msgstr "アラーム"
@@ -1570,6 +1576,9 @@ msgstr "価格キャッシュを消去しますか?"
 msgid "Clearer Pine errors"
 msgstr "わかりやすいPineのエラー"
 
+msgid "Clearer Telegram alerts"
+msgstr "見やすくなった Telegram アラート"
+
 msgid "Clearing…"
 msgstr "消去中…"
 
@@ -2117,6 +2126,9 @@ msgstr "通貨ペアの日足に実体が戻り、4時間足は月曜も含め�
 
 msgid "Dashed"
 msgstr "破線"
+
+msgid "Dashed and dotted lines"
+msgstr "破線と点線"
 
 msgid "Data modification"
 msgstr "データの調整"
@@ -3055,6 +3067,9 @@ msgstr "GitHub がお使いのネットワークからの更新確認を制限�
 msgid "Give a trend line, a line or a rectangle text from the T on its bar. Drag a text's handles to size or turn it."
 msgstr "トレンドライン、ライン、四角形にバーのTからテキストを付けられます。テキストのハンドルをドラッグして大きさや向きを変えます。"
 
+msgid "Give each indicator line its own style, next to its colour and width in the Style tab."
+msgstr "インジケーターのラインごとに、スタイルタブの色と太さの横で線の種類を選べます。"
+
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr "Gmail、Outlookなど多くのサービスではアプリパスワードが必要です。アカウントのセキュリティ設定で作成してください。"
 
@@ -3273,6 +3288,9 @@ msgstr "ホストが見つかりません"
 
 msgid "Hotlists"
 msgstr "ホットリスト"
+
+msgid "Hotlists from every crypto exchange"
+msgstr "すべての暗号資産取引所のホットリスト"
 
 msgid "Hours"
 msgstr "時間"
@@ -6959,6 +6977,9 @@ msgstr "24時間出来高による大きさ、{0}"
 msgid "Sized by market cap, from {0}"
 msgstr "時価総額による大きさ、{0}"
 
+msgid "Slash commands and modes"
+msgstr "スラッシュコマンドとモード"
+
 msgid "Slippage"
 msgstr "スリッページ"
 
@@ -7335,6 +7356,9 @@ msgstr "銘柄検索"
 msgid "Symbol search (start typing anywhere)"
 msgstr "銘柄検索 (どこでも入力を開始)"
 
+msgid "Symbol search that keeps up"
+msgstr "待たせない銘柄検索"
+
 msgid "Symbol watermark"
 msgstr "銘柄の透かし"
 
@@ -7597,6 +7621,9 @@ msgstr "インストールコマンドは接続が切れると再試行し、一
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr "マーケット概要と指数タブにチャートが加わりました: パフォーマンス、上昇・下落ランキング、ローテーション、相関、バリュエーションなど。ヒートマップの横から選べます。"
 
+msgid "The movers come from Binance, Bybit, OKX, Coinbase and Bitfinex, without coins that stopped trading."
+msgstr "値動きの大きい銘柄を Binance、Bybit、OKX、Coinbase、Bitfinex から表示し、取引が終了したコインは除きます。"
+
 msgid "The other device runs a different version of Opentern. Update both, then try again."
 msgstr "もう一方のデバイスのOpenternはバージョンが異なります。両方を更新して再度お試しください。"
 
@@ -7620,6 +7647,9 @@ msgstr "スクリプトがクラッシュしました。"
 
 msgid "The script failed on this symbol."
 msgstr "この銘柄でスクリプトが失敗しました。"
+
+msgid "The script reads other symbols or shorter intervals, which a portfolio run doesn't load."
+msgstr "スクリプトが他の銘柄や短い時間足を読み込みますが、ポートフォリオの実行では読み込まれません。"
 
 msgid "The small button under the chart's legend hides the indicator rows, so you can see the chart."
 msgstr "レジェンドの下の小さなボタンでインジケーターの行を隠し、チャートを見やすくします。"
@@ -7667,6 +7697,9 @@ msgstr "この市場には無料の板情報がありません。暗号資産の
 msgid "There's no image or file on the clipboard."
 msgstr "クリップボードに画像もファイルもありません。"
 
+msgid "They can change settings, sync your charts, lock drawings and save pictures, and a glowing dot shows where they're working."
+msgstr "設定の変更、チャートの同期、描画のロック、画像の保存ができ、光る点がどこで作業しているかを示します。"
+
 msgid "They're built from the smaller bars inside each candle, so the volume sits at the prices where it traded."
 msgstr "各ローソク足の中の小さい足から作るので、出来高は実際に取引された価格に表示されます。"
 
@@ -7708,6 +7741,9 @@ msgstr "このストラテジーは他の銘柄向けにコンパイルできま
 
 msgid "This strategy has no inputs to vary."
 msgstr "このストラテジーには変化させる入力がありません。"
+
+msgid "This strategy reads another indicator, so it can't run on other symbols."
+msgstr "このストラテジーは別のインジケーターを読み込むため、他の銘柄では実行できません。"
 
 msgid "This week"
 msgstr "今週"
@@ -7972,6 +8008,9 @@ msgstr "2年先までの空白のチャート"
 msgid "Type"
 msgstr "種類"
 
+msgid "Type / in the agent panel for the agent's own commands, and pick how much each agent may do without asking."
+msgstr "エージェントパネルで / を入力するとエージェント独自のコマンドが表示されます。確認なしでどこまで任せるかもエージェントごとに選べます。"
+
 msgid "Type a horizontal line's price in its toolbar, or any drawing's points under Coordinates, with a calendar for the date."
 msgstr "水平線の価格はツールバーで、どの描画のポイントも座標で入力できます。日付にはカレンダーがあります。"
 
@@ -7980,6 +8019,9 @@ msgstr "数字を入力"
 
 msgid "Type a position's prices"
 msgstr "ポジションの価格を入力"
+
+msgid "Type a ticker and press Enter to open exactly that one, at once. Delisted Binance pairs can be found too."
+msgstr "ティッカーを入力して Enter を押すと、その銘柄がすぐに開きます。上場廃止になった Binance のペアも見つかります。"
 
 msgid "Type anywhere"
 msgstr "どこでも入力"
@@ -9113,10 +9155,6 @@ msgid "{d} d {h} h"
 msgstr "{d}日{h}時間"
 
 #, message
-msgid "{e} Left out of the index."
-msgstr "{e} 指数から除外しました。"
-
-#, message
 msgid "{fe} no longer trades {fd}"
 msgstr "{fe}は{fd}の取引を終了しました"
 
@@ -9131,6 +9169,10 @@ msgstr "{file}はスクリプトではありません"
 #, message
 msgid "{file} isn't in the scripts folder"
 msgstr "{file}はスクリプトフォルダーにありません"
+
+#, message
+msgid "{file} was changed outside Opentern. Save again to replace it with yours."
+msgstr "{file} は Opentern の外で変更されました。自分の内容で置き換えるには、もう一度保存してください。"
 
 #, message
 msgid "{file} was imported, and Python has full access to this computer. Press Run again if you trust it."

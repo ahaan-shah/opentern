@@ -388,10 +388,11 @@ pub(crate) fn defs() -> Vec<NatDef> {
             let k = index(arg(a, 1), x.len())?;
             let v = x[k].f();
             let n = nums(x);
-            if n.len() < 2 {
+            // (An `na` element ranks nowhere.)
+            if n.len() < 2 || v.is_nan() {
                 return Ok(V::Na);
             }
-            let le = n.iter().filter(|y| **y <= v).count() - 1;
+            let le = n.iter().filter(|y| **y <= v).count().saturating_sub(1);
             Ok(V::Float(100.0 * le as f64 / (n.len() - 1) as f64))
         }),
         d("array.standardize", &["id"], |g, a, _| {

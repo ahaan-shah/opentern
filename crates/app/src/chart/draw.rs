@@ -2076,7 +2076,7 @@ pub fn paint(p: &Painter, d: &Drawing, g: &Geo, sel: bool, bg: Color32) {
                     let end = pos2(g.tm.x.x(f.i1 as f64), g.y.y(f.at1));
                     let at = pos2(
                         end.x.min(r.right() - 30.0),
-                        end.y.clamp(r.top() + 4.0, r.bottom() - 24.0),
+                        end.y.min(r.bottom() - 24.0).max(r.top() + 4.0),
                     );
                     tag(p, at, false, &format!("R {:.2}", f.r), s.color, bg);
                 }

@@ -756,7 +756,7 @@ pub fn show(
         let text = axis_date(c.time[i.min(n - 1)], span_ms, f);
         let g = p.layout_no_wrap(text, font.clone(), t.text3);
         let x = xs(i as f64);
-        let left = (x - g.size().x / 2.0).clamp(body.left(), body.right() - g.size().x);
+        let left = (x - g.size().x / 2.0).min(body.right() - g.size().x).max(body.left());
         if left < last_right + 12.0 {
             continue;
         }

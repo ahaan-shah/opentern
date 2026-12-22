@@ -1003,13 +1003,6 @@ pub(crate) fn email_to(store: &opentern_core::Store) -> Option<EmailTo> {
     })
 }
 
-/// The open time of the `tf` bar containing `t` (fixed-length intervals;
-/// months fall back to days).
-fn bucket(tf: &str, t: i64) -> i64 {
-    let ms = Timeframe::parse(tf).and_then(|t| t.millis()).unwrap_or(86_400_000);
-    t.div_euclid(ms) * ms
-}
-
 /// Where the last new alert's "Notify me" choices are kept.
 pub const NOTIFY_KEY: &str = "alert_notify";
 
@@ -1319,7 +1312,9 @@ impl App {
             // Counted in the alert's own bars: the chart's, when it shows
             // that interval.
             Condition::Move { .. } => a.tf == self.chart.tf.label(),
-            _ => true,
+            // "Once per bar" counts the alert's bars too (a week starts on
+            // Monday, NSE's hours at 9:15); once, or every time, needs none.
+            _ => matches!(a.freq, Freq::Once | Freq::EveryTime) || a.tf == self.chart.tf.label(),
         }
     }
 
@@ -1356,15 +1351,13 @@ impl App {
         let Some(price) = self.chart.last_price() else {
             return Probe::Nothing;
         };
-        let b = if a.tf == self.chart.tf.label() {
-            self.chart
-                .bars
-                .last()
-                .map(|b| b.time)
-                .unwrap_or_else(|| bucket(&a.tf, now))
-        } else {
-            bucket(&a.tf, now)
+        // The bar they're counted in, as it traded too; a study's is the
+        // chart's.
+        let b = match &a.condition {
+            Condition::Plot { .. } => self.chart.bars.last().map(|b| b.time),
+            _ => self.chart.raw_time(),
         };
+        let b = b.unwrap_or(0);
         match &a.condition {
             Condition::Price { value, .. } => Probe::Values(price, *value, b),
             Condition::Line { drawing, .. } => {
@@ -2081,7 +2074,7 @@ mod tests {
                 ..Alert::default()
             },
         );
-        let bar = bucket("1h", now_ms());
+        let bar = 3_600_000;
         let mut fired = 0;
         for price in [11.0, 11.5, 12.0, 12.5] {
             for h in alerts.evaluate(&mut store, |_, _, _| crate::watcher::Probe::Values(price, 10.0, bar)) {
@@ -2348,10 +2341,25 @@ mod tests {
         assert_eq!(d.app.panics, 0);
     }
 
+    /// A price alert counted per bar is the chart's only on its own
+    /// interval; else the watcher counts the alert's real bars.
     #[test]
-    fn buckets() {
-        assert_eq!(bucket("1h", 3_600_000 * 5 + 10), 3_600_000 * 5);
-        assert_eq!(bucket("nonsense", 86_400_000 + 1), 86_400_000);
+    fn once_per_bar_counts_the_alerts_own_bars() {
+        let d = crate::drive::Driver::new("alert-own-bars");
+        let tf = d.app.chart.tf.label();
+        let a = |freq, tf: &str| Alert {
+            symbol: d.app.chart.symbol.id.clone(),
+            tf: tf.into(),
+            freq,
+            ..Alert::default()
+        };
+        let other = if tf == "1W" { "1D" } else { "1W" };
+        for freq in [Freq::OncePerBar, Freq::OncePerBarClose] {
+            assert!(d.app.on_chart(&a(freq, &tf)) && !d.app.on_chart(&a(freq, other)));
+        }
+        for freq in [Freq::Once, Freq::EveryTime] {
+            assert!(d.app.on_chart(&a(freq, &tf)) && d.app.on_chart(&a(freq, other)));
+        }
     }
 
     /// Closing the window waits for alerts still being sent, but not for

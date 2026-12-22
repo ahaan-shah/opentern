@@ -546,7 +546,9 @@ pub struct ChartState {
     pub tf: Timeframe,
     #[serde(default)]
     pub style: ChartStyle,
-    #[serde(default)]
+    /// One that can't be read (a newer Opentern's) is left out, not the
+    /// whole layout.
+    #[serde(default, deserialize_with = "crate::saving::each_that_reads")]
     pub studies: Vec<SavedStudy>,
     #[serde(default)]
     pub panes: Vec<Pane>,
@@ -556,7 +558,7 @@ pub struct ChartState {
     pub adj: bool,
     #[serde(default)]
     pub ext: bool,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::saving::each_that_reads")]
     pub compares: Vec<SavedCompare>,
     #[serde(default)]
     pub percent: bool,
@@ -977,8 +979,8 @@ impl Chart {
         let Some(c) = self.compares.get(i) else { return };
         let (old, old_pane) = (c.mode, c.pane);
         if old_pane != 0 && mode != CompareMode::Pane {
-            self.panes.retain(|p| p.id != old_pane);
             self.compares[i].pane = 0;
+            self.drop_empty_pane(old_pane);
         }
         if mode == CompareMode::Pane && old_pane == 0 {
             let id = self.new_uid();
@@ -1006,9 +1008,7 @@ impl Chart {
             return None;
         }
         let c = self.compares.remove(i);
-        if c.pane != 0 {
-            self.panes.retain(|p| p.id != c.pane);
-        }
+        self.drop_empty_pane(c.pane);
         if c.mode == CompareMode::Percent && !self.compares.iter().any(|c| c.mode == CompareMode::Percent) {
             self.percent = false;
         }
@@ -1223,6 +1223,19 @@ impl Chart {
             .into_iter()
             .map(|(id, v)| (inputs.text(&id).to_string(), v))
             .collect()
+    }
+
+    /// What study `uid`'s runs are lent besides the bars, for running it
+    /// elsewhere on them: the lines it reads (by input) and, on a Heikin
+    /// Ashi chart, the bars as they traded.
+    pub(crate) fn lent_to(&self, uid: u64) -> (opentern_series::study::Links, Option<std::sync::Arc<Vec<Bar>>>) {
+        let links = self
+            .studies
+            .iter()
+            .position(|s| s.uid == uid)
+            .map(|i| self.links_for(i))
+            .unwrap_or_default();
+        (links, self.real.clone())
     }
 
     /// Runs study `i` over the bars, from the first (`full`) or only the
@@ -1527,10 +1540,16 @@ impl Chart {
         if old == pane {
             return;
         }
-        if old != 0 && !self.studies.iter().any(|s| s.pane == old) && !self.compares.iter().any(|c| c.pane == old) {
-            self.panes.retain(|p| p.id != old);
-        }
+        self.drop_empty_pane(old);
         self.touch();
+    }
+
+    /// Takes pane `id` away once nothing's left in it: an indicator can
+    /// share a compared symbol's pane, and either can go first.
+    fn drop_empty_pane(&mut self, id: u64) {
+        if id != 0 && !self.studies.iter().any(|s| s.pane == id) && !self.compares.iter().any(|c| c.pane == id) {
+            self.panes.retain(|p| p.id != id);
+        }
     }
 
     /// Where study `uid` can move (Move to, in its menu), top to bottom.
@@ -1542,7 +1561,9 @@ impl Chart {
             return Vec::new();
         };
         // Alone in its pane, a new pane would only be that pane again.
-        let alone = k > 0 && self.studies.iter().filter(|o| o.pane == s.pane).count() == 1;
+        let alone = k > 0
+            && self.studies.iter().filter(|o| o.pane == s.pane).count() == 1
+            && !self.compares.iter().any(|c| c.pane == s.pane);
         let mut v = Vec::new();
         if k > 0 {
             v.push(MoveTo::Above);
@@ -1593,6 +1614,21 @@ impl Chart {
     /// Replaces all studies with a template's.
     pub fn apply_study_template(&mut self, t: &StudyTemplate) {
         self.studies.clear();
+        self.jobs.clear();
+        // The compared symbols' panes stay, below the template's, under ids
+        // the template doesn't use (its links name its own).
+        let ids = t.panes.iter().map(|p| p.id);
+        let ids = ids.chain(t.studies.iter().map(|s| s.uid.max(s.pane)));
+        self.next_uid = self.next_uid.max(ids.max().unwrap_or(0) + 1);
+        let mut kept = Vec::new();
+        for i in 0..self.compares.len() {
+            let old = self.compares[i].pane;
+            if let Some(p) = self.panes.iter().find(|p| old != 0 && p.id == old).cloned() {
+                let id = self.new_uid();
+                self.compares[i].pane = id;
+                kept.push(Pane { id, ..p });
+            }
+        }
         self.panes.retain(|p| p.id == 0);
         for p in &t.panes {
             if p.id != 0 {
@@ -1601,13 +1637,16 @@ impl Chart {
                 main.weight = p.weight;
             }
         }
+        self.panes.extend(kept);
         for s in &t.studies {
             self.add_saved(s);
         }
+        // (Scripts still to start keep theirs.)
         let used: Vec<u64> = self
             .studies
             .iter()
             .map(|s| s.pane)
+            .chain(self.pending_scripts.iter().map(|s| s.pane))
             .chain(self.compares.iter().map(|c| c.pane))
             .collect();
         self.panes.retain(|p| p.id == 0 || used.contains(&p.id));
@@ -1621,9 +1660,7 @@ impl Chart {
         let pane = self.studies.remove(i).pane;
         self.jobs.retain(|j| j.uid != uid);
         self.crashed.remove(&uid);
-        if pane != 0 && !self.studies.iter().any(|s| s.pane == pane) {
-            self.panes.retain(|p| p.id != pane);
-        }
+        self.drop_empty_pane(pane);
         // Studies that read it go back to their own default source.
         let direct: Vec<(u64, Inputs)> = self
             .studies
@@ -1662,9 +1699,7 @@ impl Chart {
             let pane = self.studies.remove(i).pane;
             self.jobs.retain(|j| j.uid != uid);
             self.crashed.remove(&uid);
-            if pane != 0 && !self.studies.iter().any(|s| s.pane == pane) {
-                self.panes.retain(|p| p.id != pane);
-            }
+            self.drop_empty_pane(pane);
         }
     }
 
@@ -1924,6 +1959,11 @@ impl Chart {
         self.raw[k..].iter().map(|b| b.close).collect()
     }
 
+    /// The time of the last bar as it traded.
+    pub fn raw_time(&self) -> Option<i64> {
+        self.raw.last().map(|b| b.time)
+    }
+
     pub fn last_price(&self) -> Option<f64> {
         (!self.replaying()).then(|| self.raw.last().map(|b| b.close)).flatten()
     }
@@ -2045,16 +2085,21 @@ impl Chart {
 
     fn replace_bars(&mut self, bars: Vec<Bar>, complete: bool) {
         let was_empty = self.bars.is_empty();
-        // Older history arrived at the front: keep the view where it was.
-        let shift = match (self.bars.first(), bars.first()) {
-            (Some(old), Some(_)) => bars.iter().position(|b| b.time == old.time).unwrap_or(0) as f64,
-            _ => 0.0,
-        };
         let following = self.following();
         self.raw = bars;
         self.rebuild_due = false;
         let shown = self.display();
         let old = std::mem::replace(&mut self.bars, shown);
+        // Older history arrived at the front: the bar at the right edge
+        // stays there. (Counted in the bars shown: a Renko chart gets fewer
+        // or more bricks than bars.)
+        let shift = match old.get((self.view.right.max(0.0) as usize).min(old.len().saturating_sub(1))) {
+            Some(edge) => {
+                let at = |bars: &[Bar]| bars.partition_point(|b| b.time < edge.time) as f64;
+                at(&self.bars) - at(&old)
+            }
+            None => 0.0,
+        };
         self.complete = complete;
         self.asked_more = false;
         self.sessions = sessions(&self.bars, self.tf, &self.sym_tz);
@@ -2495,6 +2540,75 @@ mod tests {
     fn chart() -> Chart {
         let sym = opentern_core::starter_watchlist().remove(0);
         Chart::new(1, sym, Timeframe::parse("1h").unwrap())
+    }
+
+    /// An indicator moved into a compared symbol's pane: whichever goes
+    /// first, the other stays on screen.
+    #[test]
+    fn an_indicator_and_a_compared_symbol_can_share_a_pane() {
+        let shared = || {
+            let mut c = chart();
+            let eth = opentern_core::starter_watchlist().remove(1);
+            let k = c.add_compare(eth, CompareMode::Pane);
+            let m = by_id("rsi").unwrap();
+            let rsi = c.add_study(m, &m.default_inputs(), StudyLook::defaults(m), None);
+            c.move_study(rsi, MoveTo::Above);
+            let pane = c.compares[k].pane;
+            assert_eq!(c.studies[0].pane, pane, "in the compared symbol's pane");
+            assert_eq!(c.panes.len(), 2);
+            assert!(c.moves(rsi).contains(&MoveTo::NewBelow), "it can have its own again");
+            (c, rsi, pane)
+        };
+        let has = |c: &Chart, id: u64| c.panes.iter().any(|p| p.id == id);
+        let (mut c, rsi, pane) = shared();
+        c.remove_study(rsi);
+        assert!(has(&c, pane), "the compared symbol keeps its pane");
+        c.remove_compare(0);
+        assert!(!has(&c, pane));
+        let (mut c, _, pane) = shared();
+        c.remove_compare(0);
+        assert!(has(&c, pane), "the indicator keeps its pane");
+        let (mut c, _, pane) = shared();
+        c.set_compare_mode(0, CompareMode::Percent);
+        assert!(has(&c, pane));
+        // A template replaces the indicators, not what's compared.
+        let (mut c, ..) = shared();
+        let t = {
+            let mut o = chart();
+            for id in ["rsi", "macd"] {
+                let m = by_id(id).unwrap();
+                o.add_study(m, &m.default_inputs(), StudyLook::defaults(m), None);
+            }
+            StudyTemplate {
+                version: 1,
+                studies: o.saved_studies(),
+                panes: o.panes.clone(),
+            }
+        };
+        c.apply_study_template(&t);
+        assert_eq!(c.panes.len(), 4);
+        let pane = c.compares[0].pane;
+        assert_eq!(c.panes.iter().filter(|p| p.id == pane).count(), 1);
+        assert!(c.studies.iter().all(|s| s.pane != pane && has(&c, s.pane)));
+    }
+
+    /// Older history coming in leaves the chart where it was, whatever its
+    /// type: a Renko chart has another number of bricks than bars.
+    #[test]
+    fn older_history_leaves_the_view_where_it_was() {
+        for kind in [style::SeriesKind::Candles, style::SeriesKind::Renko] {
+            let mut c = chart();
+            c.style.kind = kind;
+            c.replace_bars(bars(1_000, 1_000), false);
+            assert!(c.bars.len() > 60, "{kind:?}: {}", c.bars.len());
+            c.view.right = 40.5;
+            let edge = c.bars[40].time;
+            c.replace_bars(bars(2_000, 0), false);
+            let now = c.bars[c.view.right as usize].time;
+            // (Bricks built from an earlier start land a few bars apart.)
+            let near = if kind == style::SeriesKind::Renko { 12 } else { 0 };
+            assert!((now - edge).abs() <= near * 3_600_000, "{kind:?}: {edge} → {now}");
+        }
     }
 
     /// Move to: an RSI onto the price chart, volume and a moving average

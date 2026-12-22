@@ -1765,7 +1765,7 @@ fn rotation(ui: &mut Ui, t: &Theme, set: &Set, rect: Rect) -> Option<String> {
         if *k < tails_for || hot {
             let pts: Vec<Pos2> = v.iter().map(|(x, y)| pt(*x, *y)).collect();
             pr.add(egui::Shape::line(pts.clone(), Stroke::new(1.4, with_alpha(col, 0.7))));
-            for q in &pts[..pts.len() - 1] {
+            for q in pts.iter().rev().skip(1) {
                 pr.circle_filled(*q, 2.0, with_alpha(col, 0.6));
             }
         }

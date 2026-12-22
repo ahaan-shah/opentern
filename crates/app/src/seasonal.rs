@@ -62,9 +62,12 @@ pub struct Seasonal {
     daily: Option<Result<Vec<SeasonYear>, String>>,
     daily_seq: u64,
     daily_for: String,
+    daily_asked: Option<std::time::Instant>,
     pub rows: Vec<MonthRow>,
     error: Option<String>,
     loading: bool,
+    /// When the monthly history was last asked for.
+    asked: Option<std::time::Instant>,
     /// The years shown, inclusive; `None` = the last `years` (6, as
     /// TradingView).
     pub range: Option<(i16, i16)>,
@@ -76,19 +79,25 @@ impl App {
     /// Asks for the chart symbol's monthly bars when they aren't here.
     pub(crate) fn seasonal_want(&mut self) {
         let sym = self.chart.symbol.clone();
-        if self.seasonal.symbol == sym.id {
+        let s = &mut self.seasonal;
+        // What failed is asked for again after a minute (the network may be
+        // back), its message up until then.
+        let again = s.error.is_some() && s.asked.is_none_or(|t| t.elapsed().as_secs() >= 60);
+        if s.symbol == sym.id && !again {
             return;
         }
-        let s = &mut self.seasonal;
+        s.loading = s.symbol != sym.id;
+        s.asked = Some(std::time::Instant::now());
         s.symbol = sym.id.clone();
         s.seq += 1;
         s.monthly_seq = s.seq;
         s.daily = None;
         s.daily_for.clear();
         s.rows.clear();
-        s.error = None;
-        s.loading = true;
-        s.range = None;
+        if s.loading {
+            s.error = None;
+            s.range = None;
+        }
         self.hub.send(Request::Fetch {
             seq: SEQ_BASE + self.seasonal.seq,
             symbol: sym,
@@ -101,11 +110,17 @@ impl App {
     fn seasonal_want_daily(&mut self) {
         let sym = self.chart.symbol.clone();
         let s = &mut self.seasonal;
-        if s.daily_for == sym.id {
+        // One that failed is asked for again after a minute.
+        let failed = matches!(s.daily, Some(Err(_)));
+        if s.daily_for == sym.id && !(failed && s.daily_asked.is_none_or(|t| t.elapsed().as_secs() >= 60)) {
             return;
         }
+        s.daily_asked = Some(std::time::Instant::now());
+        // (Its error stays on screen meanwhile.)
+        if s.daily_for != sym.id {
+            s.daily = None;
+        }
         s.daily_for = sym.id.clone();
-        s.daily = None;
         s.seq += 1;
         s.daily_seq = s.seq;
         self.hub.send(Request::Fetch {
@@ -135,7 +150,10 @@ impl App {
         }
         s.loading = false;
         match result {
-            Ok(bars) if !bars.is_empty() => s.rows = monthly_returns(&bars, &tz),
+            Ok(bars) if !bars.is_empty() => {
+                s.error = None;
+                s.rows = monthly_returns(&bars, &tz);
+            }
             Ok(_) => s.error = Some(nt!("No monthly history for this symbol.").into()),
             Err(e) => s.error = Some(e),
         }
@@ -746,7 +764,8 @@ fn year_chart(ui: &mut Ui, t: &Theme, years: &[&SeasonYear]) {
     if at.x + size.x > plot.right() {
         at.x = x - 14.0 - size.x;
     }
-    at.y = at.y.clamp(rect.top() + 2.0, rect.bottom() - size.y - 2.0);
+    // (With many years it's taller than the chart: from the top then.)
+    at.y = at.y.min(rect.bottom() - size.y - 2.0).max(rect.top() + 2.0);
     let card = Rect::from_min_size(at, size);
     p.rect(
         card,
@@ -922,6 +941,53 @@ mod tests {
         assert!((row.months[1] - 10.0).abs() < 1e-9, "{:?}", row.months);
         assert!(row.months[2].abs() < 1e-9, "{:?}", row.months);
         assert_eq!(d.app.seasonal.rows.len(), 1, "no 2025 row from 1 January");
+    }
+
+    /// Pointing at the chart with every year since 1980 on it: the readout
+    /// is taller than the panel (it crashed).
+    #[test]
+    fn a_long_readout_fits_a_short_chart() {
+        use opentern_series::profile::SeasonYear;
+        let mut d = crate::drive::Driver::new("season-readout");
+        d.app.layout.tab = Some(crate::shell::Tab::Seasonality);
+        d.app.layout.panel_h = 240.0;
+        d.frame(vec![]);
+        let row = |year| super::MonthRow {
+            year,
+            months: [1.0; 12],
+            year_pct: 12.0,
+        };
+        let id = d.app.chart.symbol.id.clone();
+        let s = &mut d.app.seasonal;
+        // (The demo's own history, still on its way, is left out.)
+        s.symbol = id.clone();
+        (s.monthly_seq, s.daily_seq) = (u64::MAX / 2, u64::MAX / 2);
+        s.loading = false;
+        s.rows = (1980..=2026).rev().map(row).collect();
+        s.range = Some((1980, 2026));
+        s.view = super::View::Chart;
+        s.daily_for = id;
+        let year = |year| SeasonYear {
+            year,
+            points: (0..=10).map(|k| (k as f64 / 10.0, k as f64)).collect(),
+        };
+        s.daily = Some(Ok((1980..=2026).map(year).collect()));
+        d.app.panics = 0;
+        for _ in 0..3 {
+            d.frame(vec![]);
+        }
+        // Over the panel, wherever its chart is in it.
+        let screen = d.app.egui_ctx.content_rect();
+        let mut shown = false;
+        for up in 4..30 {
+            let at = egui::pos2(screen.left() + 300.0, screen.bottom() - 10.0 * up as f32);
+            d.frame(vec![egui::Event::PointerMoved(at)]);
+            d.frame(vec![]);
+            // Every year's in the readout; the slider only names a few.
+            shown |= (1980..=2026).all(|y| d.texts().contains(&y.to_string()));
+        }
+        assert_eq!(d.app.panics, 0);
+        assert!(shown, "no readout: {:?}", d.texts());
     }
 
     #[test]

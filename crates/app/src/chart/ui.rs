@@ -229,7 +229,7 @@ fn next_second(left: i64) -> std::time::Duration {
 fn plus_rect(pane: Rect, y: f32) -> Rect {
     // Small, so it stays out of the way of the bars.
     const S: f32 = 18.0;
-    let y = y.clamp(pane.top() + S / 2.0, pane.bottom() - S / 2.0);
+    let y = y.min(pane.bottom() - S / 2.0).max(pane.top() + S / 2.0);
     Rect::from_min_size(pos2(pane.right() - S - 3.0, y - S / 2.0), vec2(S, S))
 }
 
@@ -1352,7 +1352,7 @@ fn show_as(
             let dy = resp.drag_delta().y;
             let per_px = total_w / plot_all.height().max(1.0);
             let (a, b) = (chart.panes[k - 1].weight, chart.panes[k].weight);
-            let dw = (dy * per_px).clamp(-(a - 0.1), b - 0.1);
+            let dw = (dy * per_px).min(b - 0.1).max(0.1 - a);
             chart.panes[k - 1].weight = a + dw;
             chart.panes[k].weight = b - dw;
             chart.touch();

@@ -632,7 +632,7 @@ impl App {
                 let last = self.chart.last_index();
                 let span = self.visible_bars();
                 let max = self.chart.max_right(self.plot_width());
-                self.chart.view.right = (self.chart.view.right + n).clamp((span * 0.1).min(last), max);
+                self.chart.view.right = (self.chart.view.right + n).min(max).max((span * 0.1).min(last));
                 text(self.view_note())
             }
             "zoom" => {
@@ -830,12 +830,14 @@ impl App {
         let bars = &self.chart.bars;
         let last = bars.last().ok_or("The chart has no bars yet.")?;
         let t = if let Some(k) = p.get("bars_ago").and_then(Value::as_f64) {
-            let k = k.round() as i64;
-            let i = bars.len() as i64 - 1 - k;
-            if i >= 0 {
-                bars[i as usize].time
+            let k = k.round();
+            if k < 0.0 {
+                // Ahead of the latest bar.
+                last.time.saturating_add((-k * self.bar_spacing()) as i64)
             } else {
-                return Err(format!("bars_ago {k} is before the first loaded bar."));
+                let i = (bars.len() - 1).checked_sub(k as usize);
+                let i = i.ok_or_else(|| format!("bars_ago {k} is before the first loaded bar."))?;
+                bars[i].time
             }
         } else if p.get("time").is_none() {
             // Only a price (a horizontal line): the latest bar.
@@ -1278,10 +1280,11 @@ impl App {
                 _ if self.watchlists.len() <= 1 => error("That's the only watchlist; it can't go."),
                 Some(k) if !name.is_empty() => {
                     let gone = self.watchlists.remove(k).name;
-                    self.active_list = self.active_list.min(self.watchlists.len() - 1);
+                    // The list that was open stays open.
                     if k < self.active_list {
                         self.active_list -= 1;
                     }
+                    self.active_list = self.active_list.min(self.watchlists.len() - 1);
                     self.save_watchlists();
                     text(format!("Deleted {gone}."))
                 }
@@ -1692,14 +1695,12 @@ impl App {
                 }
                 let n = out.len();
                 self.screener.setup.scripts = out;
-                self.screener
-                    .setup
+                let gone = |f: &Field| matches!(f, Field::Script(i) if *i as usize >= n);
+                let setup = &mut self.screener.setup;
+                setup
                     .filters
-                    .retain(|f| !matches!(f.field, Field::Script(i) if i as usize >= n));
-                self.screener
-                    .setup
-                    .hidden
-                    .retain(|f| !matches!(f, Field::Script(i) if *i as usize >= n));
+                    .retain(|f| !gone(&f.field) && !f.against.as_ref().is_some_and(gone));
+                setup.hidden.retain(|f| !gone(f));
                 self.screener.editing = None;
             }
             match self.screen_hidden(a) {
@@ -1982,10 +1983,9 @@ impl App {
                 match (self.paper.account.position(&symbol).is_some(), self.last_price(&symbol)) {
                     (false, _) => Err(format!("No open position in {symbol}.")),
                     (true, None) => Err(format!("No price for {symbol} yet.")),
-                    (true, Some(p)) => {
-                        self.paper.account.close_position(&symbol, p, now);
-                        Ok(format!("Closed {symbol} at {p}."))
-                    }
+                    (true, Some(p)) => (self.paper.account)
+                        .close_position(&symbol, p, now)
+                        .map(|()| format!("Closed {symbol} at {p}.")),
                 }
             }
             "create_account" | "account_settings" => {
@@ -2410,6 +2410,31 @@ mod drive_tests {
         let t = r["content"][0]["text"].as_str().unwrap_or("").to_string();
         assert!(!r["isError"].as_bool().unwrap_or(false), "tool failed: {t}");
         t
+    }
+
+    /// A point ahead of the latest bar is drawn there, and deleting a
+    /// watchlist leaves the open one open.
+    #[test]
+    fn points_ahead_and_a_list_deleted_before_the_open_one() {
+        let mut d = Driver::new("agent-ahead");
+        d.wait(|a| a.chart.bars.len() > 50);
+        let r = call(
+            &mut d,
+            "drawings",
+            json!({"action": "add", "drawings": [{"tool": "trend_line",
+                "points": [{"bars_ago": 10, "price": "low"}, {"bars_ago": -5, "price": 100}]}]}),
+        );
+        ok(&r);
+        let (last, step) = (d.app.chart.bars.last().unwrap().time, d.app.bar_spacing() as i64);
+        assert_eq!(d.app.chart.drawings[0].pts[1].t, last + 5 * step);
+        for n in ["One", "Two", "Three"] {
+            ok(&call(&mut d, "watchlist", json!({"action": "create", "name": n})));
+        }
+        assert_eq!(d.app.watchlists[d.app.active_list].name, "Three");
+        ok(&call(&mut d, "watchlist", json!({"action": "delete", "name": "One"})));
+        assert_eq!(d.app.watchlists[d.app.active_list].name, "Three");
+        ok(&call(&mut d, "watchlist", json!({"action": "delete", "name": "Three"})));
+        assert_eq!(d.app.watchlists[d.app.active_list].name, "Two");
     }
 
     #[test]

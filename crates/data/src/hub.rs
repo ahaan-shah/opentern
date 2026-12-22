@@ -1536,7 +1536,6 @@ impl Session {
         }
     }
 
-    /// Drains pending commands. Returns false when the chart closed.
     /// Waits `d` before the next attempt, still answering More and Stop.
     /// False once the chart has closed.
     fn wait(&mut self, d: Duration) -> bool {
@@ -1550,6 +1549,7 @@ impl Session {
         true
     }
 
+    /// Drains pending commands. Returns false when the chart closed.
     fn handle_cmds(&mut self) -> bool {
         while let Ok(cmd) = self.cmds.try_recv() {
             match cmd {
@@ -2202,9 +2202,6 @@ fn oi_query(q: &str) -> Option<String> {
     (!base.is_empty()).then(|| base.to_string())
 }
 
-/// Ranks a symbol against a query: lower is better, None is no match. A
-/// crypto pair whose base asset is the query ("ETH" → ETHUSDT) ranks just
-/// after an exact ticker, with USDT pairs first.
 /// What search compares a symbol by, worked out once per list (not per
 /// keystroke): its ticker and name in capitals without accents, the same
 /// without punctuation, and a coin's full name.
@@ -2249,6 +2246,9 @@ fn keys(s: &Symbol) -> Keys {
     }
 }
 
+/// Ranks a symbol against a query: lower is better, None is no match. A
+/// crypto pair whose base asset is the query ("ETH" → ETHUSDT) ranks just
+/// after an exact ticker, with USDT pairs first.
 fn rank(s: &Symbol, q: &str) -> Option<u32> {
     rank_by(s, &keys(s), &unaccent(q))
 }

@@ -39,7 +39,7 @@ fn poll_due(m: opentern_core::calendar::Market, at: i64, now: i64) -> bool {
 }
 
 pub struct Yahoo {
-    agent: ureq::Agent,
+    agent: provider::Shared,
     /// Pre- and after-hours bars too (US stocks).
     prepost: bool,
 }
@@ -47,7 +47,7 @@ pub struct Yahoo {
 impl Default for Yahoo {
     fn default() -> Self {
         Yahoo {
-            agent: provider::agent(),
+            agent: provider::Shared,
             prepost: false,
         }
     }

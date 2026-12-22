@@ -205,6 +205,8 @@ struct Saved {
     /// refreshed on the first `/` of a run).
     #[serde(default)]
     slash: Vec<(Agent, Vec<slash::Slash>)>,
+    /// One that can't be read doesn't take the others with it.
+    #[serde(deserialize_with = "crate::saving::each_that_reads")]
     chats: Vec<Chat>,
     active: Option<u64>,
     mode: Mode,
@@ -456,6 +458,9 @@ pub struct Claude {
     pub slash: HashMap<Agent, Vec<slash::Slash>>,
     /// Lists asked for this run, and the answers on their way.
     slash_asked: std::collections::HashSet<Agent>,
+    /// Agents that couldn't be asked: asked again on the next `/` (not
+    /// each frame while this one is typed).
+    slash_failed: std::collections::HashSet<Agent>,
     slash_rx: Vec<(Agent, crossbeam_channel::Receiver<Vec<slash::Slash>>)>,
     /// The highlighted row of the `/` list, and the text it was closed at
     /// (Esc: hidden until the text changes).
@@ -969,8 +974,16 @@ impl App {
         let Ok(text) = std::fs::read_to_string(self.claude_file()) else {
             return;
         };
-        let Ok(mut s) = serde_json::from_str::<Saved>(&text) else {
-            return;
+        let mut s = match serde_json::from_str::<Saved>(&text) {
+            Ok(s) => s,
+            Err(e) => {
+                // A newer Opentern's, or damaged: the next save replaces it,
+                // so it's kept beside.
+                let kept = self.claude_file().with_extension("json.unread");
+                crate::diag::crumb(format!("couldn't read the chats: {e}"));
+                let _ = std::fs::write(kept, text);
+                return;
+            }
         };
         for c in &mut s.chats {
             for it in &mut c.items {
@@ -1064,7 +1077,10 @@ impl App {
             levels: c.levels.iter().map(|(m, l)| (m.clone(), l.clone())).collect(),
             efforts: c.efforts.iter().map(|(a, e)| (*a, e.clone())).collect(),
             modes: c.modes.iter().map(|(a, m)| (*a, *m)).collect(),
-            slash: c.slash.iter().map(|(a, l)| (*a, l.clone())).collect(),
+            slash: (c.slash.iter())
+                .filter(|(_, l)| !l.is_empty())
+                .map(|(a, l)| (*a, l.clone()))
+                .collect(),
             account_names: accounts::aliases_saved(),
             opencode_catalog: c.opencode_catalog.clone(),
         };
@@ -1155,7 +1171,9 @@ impl App {
             error: false,
         });
         chat.fired.push(format!("{name} at {when}: {body}"));
-        chat.fired.truncate(20);
+        // The latest 20.
+        let old = chat.fired.len().saturating_sub(20);
+        chat.fired.drain(..old);
         chat.updated = now_ms();
         self.claude.dirty = true;
         if self.claude.active == Some(chat.id) {
@@ -1292,13 +1310,15 @@ impl App {
         }
     }
 
-    /// Sends everything queued in a chat as one message.
+    /// Sends everything queued in a chat as one message. A slash command
+    /// goes on its own (the agents read one only as the whole message):
+    /// what's queued after it waits for the next turn.
     fn claude_send_queued(&mut self, id: u64) {
         let Some(chat) = self.claude.chat_mut(id) else { return };
         if chat.busy || chat.queued.is_empty() {
             return;
         }
-        let queued = std::mem::take(&mut chat.queued);
+        let queued = next_batch(&mut chat.queued);
         let text = queued
             .iter()
             .map(|q| q.text.as_str())
@@ -1309,7 +1329,7 @@ impl App {
         if !self.claude_dispatch(id, text, files) {
             // Not sent (no CLI, or it couldn't start): keep it.
             if let Some(chat) = self.claude.chat_mut(id) {
-                chat.queued = queued;
+                chat.queued.splice(0..0, queued);
             }
             self.claude_unqueue(id);
         }
@@ -1455,8 +1475,7 @@ impl App {
             // Their own list comes once the session opens.
             Agent::Antigravity | Agent::OpenCode => {
                 if !self.claude_open_acp(agent) {
-                    // Tried again on the next `/`.
-                    self.claude.slash_asked.remove(&agent);
+                    self.claude.slash_failed.insert(agent);
                 }
             }
         }
@@ -1464,15 +1483,24 @@ impl App {
 
     /// Lists that came in (Codex's skills join its own commands).
     fn claude_poll_commands(&mut self) {
-        let mut got = Vec::new();
+        let (mut got, mut failed) = (Vec::new(), Vec::new());
         self.claude.slash_rx.retain(|(a, rx)| match rx.try_recv() {
             Ok(list) => {
                 got.push((*a, list));
                 false
             }
             Err(crossbeam_channel::TryRecvError::Empty) => true,
-            Err(_) => false,
+            // It didn't answer (offline, or not signed in): the last list
+            // stays.
+            Err(_) => {
+                failed.push(*a);
+                false
+            }
         });
+        for a in failed {
+            self.claude.slash.entry(a).or_default();
+            self.claude.slash_failed.insert(a);
+        }
         let mut fresh = false;
         for (a, list) in got {
             // Codex's list is skills only: its own come first.
@@ -1515,6 +1543,10 @@ impl App {
             c.folder = Some(cwd.clone());
         }
         let system = self.claude_system(agent);
+        let skills = (self.claude.slash.get(&agent).into_iter().flatten())
+            .filter(|s| !s.path.is_empty())
+            .map(|s| (s.name.clone(), s.path.clone()))
+            .collect();
         let chat = self.claude.chat_mut(id).expect("chat");
         let launch = Launch {
             agent,
@@ -1527,6 +1559,7 @@ impl App {
             system,
             account: chat_account(chat),
             effort: (!chat.effort.is_empty()).then(|| chat.effort.clone()),
+            skills,
         };
         let _ = std::fs::create_dir_all(&launch.cwd);
         let ctx = self.egui_ctx.clone();
@@ -4497,6 +4530,9 @@ impl App {
         send: &mut bool,
     ) -> Vec<slash::Slash> {
         let Some(q) = slash::typed(&self.claude.input).map(str::to_string) else {
+            for a in std::mem::take(&mut self.claude.slash_failed) {
+                self.claude.slash_asked.remove(&a);
+            }
             self.claude.slash_closed = None;
             self.claude.slash_pick = 0;
             self.claude.slash_query.clear();
@@ -4520,6 +4556,7 @@ impl App {
         let Some(all) = self.claude.slash.get(&agent) else {
             // Not listed yet: one row says so while the agent answers.
             let asking = !self.claude.slash_rx.is_empty() || self.claude.slash_asked.contains(&agent);
+            let asking = asking && !self.claude.slash_failed.contains(&agent);
             if !(asking && q.is_empty()) {
                 return Vec::new();
             }
@@ -4575,6 +4612,16 @@ impl App {
         self.claude.slash_pick = pick;
         shown
     }
+}
+
+/// The queued messages that go together now: all up to the first slash
+/// command, or that command alone.
+fn next_batch(queued: &mut Vec<Queued>) -> Vec<Queued> {
+    let n = match queued.iter().position(|q| slash::parse(&q.text).is_some()) {
+        Some(k) => k.max(1),
+        None => queued.len(),
+    };
+    queued.drain(..n).collect()
 }
 
 /// Puts `/name ` in the box, the cursor after it.
@@ -6506,6 +6553,25 @@ mod tests {
         assert_eq!(script_link("rsi_bands", &scripts), None);
     }
 
+    /// A slash command queued between messages goes as its own message: the
+    /// agents read one only as the whole of it.
+    #[test]
+    fn a_queued_command_goes_alone() {
+        let mut q: Vec<Queued> = ["one", "two", "/compact", "/review main", "three"]
+            .iter()
+            .map(|t| Queued {
+                text: (*t).into(),
+                files: Vec::new(),
+            })
+            .collect();
+        let mut sent = Vec::new();
+        while !q.is_empty() {
+            let b: Vec<String> = next_batch(&mut q).into_iter().map(|q| q.text).collect();
+            sent.push(b.join("+"));
+        }
+        assert_eq!(sent, ["one+two", "/compact", "/review main", "three"]);
+    }
+
     /// While the agent works: Up takes queued messages back into the box,
     /// and Ctrl+Enter stops the turn and sends what's queued at once.
     #[cfg(unix)]
@@ -7483,6 +7549,34 @@ for line in sys.stdin:
         d.app.layout.widget = Some(crate::shell::Widget::Claude);
         d.frame(vec![]);
         assert_eq!(d.app.claude.dot(&t), None);
+    }
+
+    /// A chat that can't be read is left out, the others stay; a file that
+    /// can't be read at all is kept beside the new one.
+    #[test]
+    fn a_damaged_chat_doesnt_take_the_others_with_it() {
+        let mut d = crate::drive::Driver::new("agent-damaged");
+        d.app.claude_load();
+        d.app.claude.agent = Some(Agent::Claude);
+        for t in ["one", "two"] {
+            let id = d.app.new_chat();
+            d.app.claude.chat_mut(id).unwrap().title = t.into();
+        }
+        d.app.claude_save();
+        let file = d.app.claude_file();
+        let good = std::fs::read_to_string(&file).unwrap();
+        let mut j: Value = serde_json::from_str(&good).unwrap();
+        j["chats"][0]["items"] = serde_json::json!([{"Hologram": 1}]);
+        std::fs::write(&file, j.to_string()).unwrap();
+        d.app.claude = Default::default();
+        d.app.claude_load();
+        let titles: Vec<&str> = d.app.claude.chats.iter().map(|c| c.title.as_str()).collect();
+        assert_eq!(titles, ["two"]);
+        std::fs::write(&file, &good[..good.len() / 2]).unwrap();
+        d.app.claude = Default::default();
+        d.app.claude_save();
+        let kept = std::fs::read_to_string(file.with_extension("json.unread")).unwrap();
+        assert_eq!(kept, good[..good.len() / 2]);
     }
 
     /// Moving the pointer over the replies shows their copy buttons without

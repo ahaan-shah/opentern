@@ -236,7 +236,9 @@ impl App {
         }
         if let Some(k) = held {
             // Kept fully shown while it's being read.
-            self.notes.toasts[k].born = Instant::now() - std::time::Duration::from_millis(200);
+            // (In a computer's first moments there's no 200 ms ago.)
+            let now = Instant::now();
+            self.notes.toasts[k].born = now.checked_sub(std::time::Duration::from_millis(200)).unwrap_or(now);
         }
         if let Some(k) = mute {
             let x = &mut self.notes.toasts[k];

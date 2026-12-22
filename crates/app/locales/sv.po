@@ -179,6 +179,9 @@ msgstr "En snabb, lokal terminal för marknadsanalys."
 msgid "A full check of the Pine engine and the other languages fixed many errors and added over 80 missing functions."
 msgstr "En fullständig genomgång av Pine-motorn och de andra språken rättade många fel och lade till över 80 saknade funktioner."
 
+msgid "A headline says what happened, with the price and today's change below. New alerts remember how you like to be told."
+msgstr "En rubrik säger vad som hände, med priset och dagens förändring under. Nya larm minns hur du vill bli meddelad."
+
 msgid "A layout for each workspace"
 msgstr "En layout för varje arbetsyta"
 
@@ -452,6 +455,9 @@ msgstr "Agenter"
 
 msgid "Agents are easier to find"
 msgstr "Agenter hittas lättare"
+
+msgid "Agents can do more"
+msgstr "Agenterna kan mer"
 
 msgid "Alarm"
 msgstr "Larm"
@@ -1570,6 +1576,9 @@ msgstr "Tömma priscachen?"
 msgid "Clearer Pine errors"
 msgstr "Tydligare Pine-fel"
 
+msgid "Clearer Telegram alerts"
+msgstr "Tydligare Telegram-larm"
+
 msgid "Clearing…"
 msgstr "Rensar…"
 
@@ -2117,6 +2126,9 @@ msgstr "Dagsljus för valutapar har sina kroppar igen, och 4-timmarsljus börjar
 
 msgid "Dashed"
 msgstr "Streckad"
+
+msgid "Dashed and dotted lines"
+msgstr "Streckade och prickade linjer"
 
 msgid "Data modification"
 msgstr "Datajustering"
@@ -3055,6 +3067,9 @@ msgstr "GitHub begränsar uppdateringskontroller från ditt nätverk. Försök i
 msgid "Give a trend line, a line or a rectangle text from the T on its bar. Drag a text's handles to size or turn it."
 msgstr "Ge en trendlinje, en linje eller en rektangel text med T:et i dess fält. Dra i en texts handtag för att ändra storlek eller vrida den."
 
+msgid "Give each indicator line its own style, next to its colour and width in the Style tab."
+msgstr "Ge varje indikatorlinje sin egen stil, bredvid färg och bredd på fliken Stil."
+
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr "Gmail, Outlook och de flesta leverantörer kräver ett applösenord: skapa ett i kontots säkerhetsinställningar."
 
@@ -3273,6 +3288,9 @@ msgstr "Värden hittades inte"
 
 msgid "Hotlists"
 msgstr "Topplistor"
+
+msgid "Hotlists from every crypto exchange"
+msgstr "Topplistor från alla kryptobörser"
 
 msgid "Hours"
 msgstr "Timmar"
@@ -6959,6 +6977,9 @@ msgstr "Storlek efter 24h-volym, från {0}"
 msgid "Sized by market cap, from {0}"
 msgstr "Storlek efter börsvärde, från {0}"
 
+msgid "Slash commands and modes"
+msgstr "Snedstreckskommandon och lägen"
+
 msgid "Slippage"
 msgstr "Glidning"
 
@@ -7335,6 +7356,9 @@ msgstr "Symbolsökning"
 msgid "Symbol search (start typing anywhere)"
 msgstr "Symbolsökning (börja skriva var som helst)"
 
+msgid "Symbol search that keeps up"
+msgstr "En symbolsökning som hänger med"
+
 msgid "Symbol watermark"
 msgstr "Symbolens vattenstämpel"
 
@@ -7597,6 +7621,9 @@ msgstr "Installationskommandot försöker igen när en anslutning bryts och ladd
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr "Marknadsöversikten och fliken Index får diagram: utveckling, vinnare och förlorare, rotation, korrelation, värdering med mera. Välj ett bredvid värmekartan."
 
+msgid "The movers come from Binance, Bybit, OKX, Coinbase and Bitfinex, without coins that stopped trading."
+msgstr "De största rörelserna kommer från Binance, Bybit, OKX, Coinbase och Bitfinex, utan mynt som slutat handlas."
+
 msgid "The other device runs a different version of Opentern. Update both, then try again."
 msgstr "Den andra enheten kör en annan version av Opentern. Uppdatera båda och försök igen."
 
@@ -7620,6 +7647,9 @@ msgstr "Skriptet kraschade."
 
 msgid "The script failed on this symbol."
 msgstr "Skriptet misslyckades för symbolen."
+
+msgid "The script reads other symbols or shorter intervals, which a portfolio run doesn't load."
+msgstr "Skriptet läser andra symboler eller kortare intervall, som en portföljkörning inte laddar."
 
 msgid "The small button under the chart's legend hides the indicator rows, so you can see the chart."
 msgstr "Den lilla knappen under förklaringen döljer indikatorraderna så att du ser diagrammet."
@@ -7667,6 +7697,9 @@ msgstr "Det finns ingen gratis orderbok för den här marknaden. Kryptobörser h
 msgid "There's no image or file on the clipboard."
 msgstr "Ingen bild eller fil i urklipp."
 
+msgid "They can change settings, sync your charts, lock drawings and save pictures, and a glowing dot shows where they're working."
+msgstr "De kan ändra inställningar, synka dina diagram, låsa ritningar och spara bilder, och en lysande prick visar var de arbetar."
+
 msgid "They're built from the smaller bars inside each candle, so the volume sits at the prices where it traded."
 msgstr "De byggs av de mindre staplarna i varje ljus, så volymen hamnar på priserna där den handlades."
 
@@ -7708,6 +7741,9 @@ msgstr "Strategin kan inte kompileras för andra symboler."
 
 msgid "This strategy has no inputs to vary."
 msgstr "Strategin har inga indata att variera."
+
+msgid "This strategy reads another indicator, so it can't run on other symbols."
+msgstr "Strategin läser en annan indikator och kan därför inte köras på andra symboler."
 
 msgid "This week"
 msgstr "Den här veckan"
@@ -7972,6 +8008,9 @@ msgstr "Två år tomt diagram framåt"
 msgid "Type"
 msgstr "Typ"
 
+msgid "Type / in the agent panel for the agent's own commands, and pick how much each agent may do without asking."
+msgstr "Skriv / i agentpanelen för att se agentens egna kommandon, och välj hur mycket varje agent får göra utan att fråga."
+
 msgid "Type a horizontal line's price in its toolbar, or any drawing's points under Coordinates, with a calendar for the date."
 msgstr "Skriv en horisontell linjes pris i dess verktygsfält, eller punkterna för vilken ritning som helst under Koordinater, med en kalender för datumet."
 
@@ -7980,6 +8019,9 @@ msgstr "Skriv ett tal"
 
 msgid "Type a position's prices"
 msgstr "Skriv in en positions priser"
+
+msgid "Type a ticker and press Enter to open exactly that one, at once. Delisted Binance pairs can be found too."
+msgstr "Skriv en ticker och tryck på Enter för att öppna just den direkt. Avlistade Binance-par går också att hitta."
 
 msgid "Type anywhere"
 msgstr "Skriv var som helst"
@@ -9113,10 +9155,6 @@ msgid "{d} d {h} h"
 msgstr "{d} d {h} h"
 
 #, message
-msgid "{e} Left out of the index."
-msgstr "{e} Utelämnad ur indexet."
-
-#, message
 msgid "{fe} no longer trades {fd}"
 msgstr "{fe} handlar inte längre {fd}"
 
@@ -9131,6 +9169,10 @@ msgstr "{file} är inget skript"
 #, message
 msgid "{file} isn't in the scripts folder"
 msgstr "{file} finns inte i skriptmappen"
+
+#, message
+msgid "{file} was changed outside Opentern. Save again to replace it with yours."
+msgstr "{file} har ändrats utanför Opentern. Spara igen för att ersätta den med din version."
 
 #, message
 msgid "{file} was imported, and Python has full access to this computer. Press Run again if you trust it."

@@ -23,6 +23,50 @@ pub(crate) enum Unsaved {
     Flags,
     Paper,
     Alerts,
+    Indices,
+    /// The devices paired for sending workspaces.
+    Paired,
+}
+
+/// A saved list, without the entries that can't be read (written by a newer
+/// Opentern, or damaged): one of them mustn't take the others with it the
+/// next time the list is saved. `None` when it isn't a list at all.
+pub(crate) fn read_each<T: serde::de::DeserializeOwned>(json: &str) -> Option<Vec<T>> {
+    each_that_reads(&mut serde_json::Deserializer::from_str(json)).ok()
+}
+
+/// [`read_each`] for a list inside something saved (`deserialize_with`).
+pub(crate) fn each_that_reads<'de, D, T>(d: D) -> Result<Vec<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::de::DeserializeOwned,
+{
+    let list: Vec<serde_json::Value> = serde::Deserialize::deserialize(d)?;
+    let n = list.len();
+    let read: Vec<T> = list
+        .into_iter()
+        .filter_map(|v| serde_json::from_value(v).ok())
+        .collect();
+    if read.len() < n {
+        crate::diag::crumb(format!("left out {} saved entries that can't be read", n - read.len()));
+    }
+    Ok(read)
+}
+
+/// [`each_that_reads`] for a layout's drawings, by symbol.
+pub(crate) fn drawings_that_read<'de, D, T>(
+    d: D,
+) -> Result<Option<std::collections::BTreeMap<String, Vec<T>>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::de::DeserializeOwned,
+{
+    let map: Option<std::collections::BTreeMap<String, serde_json::Value>> = serde::Deserialize::deserialize(d)?;
+    Ok(map.map(|m| {
+        m.into_iter()
+            .map(|(k, v)| (k, each_that_reads(v).unwrap_or_default()))
+            .collect()
+    }))
 }
 
 #[derive(Default)]
@@ -102,6 +146,8 @@ impl App {
                 }
                 Unsaved::Flags => self.save_flags(),
                 Unsaved::Paper => self.save_paper_now(),
+                Unsaved::Indices => self.write_indices(),
+                Unsaved::Paired => self.nearby_save(),
             }
         }
         if !self.alerts.unsaved.is_empty() || self.is_unsaved(Unsaved::Alerts) {
@@ -142,6 +188,78 @@ mod tests {
     fn other_tf(d: &Driver) -> opentern_core::Timeframe {
         let label = if d.app.chart.tf.label() == "1D" { "4h" } else { "1D" };
         opentern_core::Timeframe::parse(label).unwrap()
+    }
+
+    /// One entry that can't be read (a newer Opentern's, or damaged) is
+    /// left out; the rest of the list stays.
+    #[test]
+    fn one_unreadable_entry_doesnt_take_the_list_with_it() {
+        use crate::watchlists::Item;
+        let btc = opentern_core::Symbol::bare("BINANCE:BTCUSDT");
+        let ok = serde_json::to_string(&btc).unwrap();
+        let odd = ok.replace("\"kind\":\"Crypto\"", "\"kind\":\"Bond\"");
+        assert_ne!(ok, odd);
+        let items: Vec<Item> = read_each(&format!("[{ok},{odd},{{\"section\":\"A\"}}]")).unwrap();
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0], Item::Symbol(btc));
+        assert!(read_each::<Item>("{}").is_none());
+        // Paper accounts are read the same way.
+        let mut d = Driver::new("save-one-odd-account");
+        let good = serde_json::to_string(&d.app.paper.account).unwrap();
+        let json = format!("{{\"accounts\":[{{\"balance\":\"?\"}},{good}],\"active\":1}}");
+        d.app.store.set_value("paper_accounts", &json).unwrap();
+        let paper = crate::paper::Paper::load(&d.app.store);
+        assert_eq!(paper.account, d.app.paper.account);
+        assert!(paper.others.is_empty());
+    }
+
+    /// The same in a layout: a drawing or an indicator that can't be read
+    /// goes, the charts and everything else on them stay.
+    #[test]
+    fn a_layout_opens_without_what_it_cant_read() {
+        let mut d = Driver::new("save-odd-layout");
+        let volume = opentern_series::builtins::by_id("volume").unwrap();
+        d.app.add_study(volume);
+        d.app.save_layout_now();
+        let json = d.app.store.layout_json(d.app.layout_id).unwrap().unwrap();
+        let mut v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let studies = v["charts"][0]["studies"].as_array().unwrap().len();
+        assert!(studies > 0);
+        let line = serde_json::json!({"id": 1, "tool": "TrendLine", "pts": [], "style": {"color": 0, "width": 1}});
+        let odd = serde_json::json!({"id": 2, "tool": "Hologram", "pts": [], "style": {}});
+        v["drawings"] = serde_json::json!({"BINANCE:BTCUSDT": [line, odd], "NASDAQ:AAPL": 3});
+        (v["charts"][0]["studies"].as_array_mut().unwrap()).push(serde_json::json!({"id": 7}));
+        let l = crate::multi::LayoutState::parse(&v.to_string()).unwrap();
+        assert_eq!(l.charts[0].studies.len(), studies);
+        let drawn = l.drawings.unwrap();
+        assert_eq!((drawn["BINANCE:BTCUSDT"].len(), drawn["NASDAQ:AAPL"].len()), (1, 0));
+        // None and nothing at all still read.
+        v["drawings"] = serde_json::Value::Null;
+        assert!(
+            crate::multi::LayoutState::parse(&v.to_string())
+                .unwrap()
+                .drawings
+                .is_none()
+        );
+        v.as_object_mut().unwrap().remove("drawings");
+        assert!(
+            crate::multi::LayoutState::parse(&v.to_string())
+                .unwrap()
+                .drawings
+                .is_none()
+        );
+    }
+
+    /// Custom indices that couldn't be saved are tried again.
+    #[test]
+    fn indices_are_saved_once_they_can_be() {
+        let mut d = Driver::new("save-fails-indices");
+        break_table(&d, "settings");
+        d.app.save_indices();
+        assert!(d.app.is_unsaved(Unsaved::Indices) && card(&d));
+        mend(&d, "settings");
+        d.app.retry_saves(true);
+        assert!(!d.app.is_unsaved(Unsaved::Indices));
     }
 
     /// Issue #128: Save that fails keeps the layout open and unsaved; once

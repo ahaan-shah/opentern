@@ -179,6 +179,9 @@ msgstr ""
 msgid "A full check of the Pine engine and the other languages fixed many errors and added over 80 missing functions."
 msgstr ""
 
+msgid "A headline says what happened, with the price and today's change below. New alerts remember how you like to be told."
+msgstr ""
+
 msgid "A layout for each workspace"
 msgstr ""
 
@@ -451,6 +454,9 @@ msgid "Agents"
 msgstr ""
 
 msgid "Agents are easier to find"
+msgstr ""
+
+msgid "Agents can do more"
 msgstr ""
 
 msgid "Alarm"
@@ -1570,6 +1576,9 @@ msgstr ""
 msgid "Clearer Pine errors"
 msgstr ""
 
+msgid "Clearer Telegram alerts"
+msgstr ""
+
 msgid "Clearing…"
 msgstr ""
 
@@ -2116,6 +2125,9 @@ msgid "Daily currency candles have their bodies back, and 4-hour candles start a
 msgstr ""
 
 msgid "Dashed"
+msgstr ""
+
+msgid "Dashed and dotted lines"
 msgstr ""
 
 msgid "Data modification"
@@ -3055,6 +3067,9 @@ msgstr ""
 msgid "Give a trend line, a line or a rectangle text from the T on its bar. Drag a text's handles to size or turn it."
 msgstr ""
 
+msgid "Give each indicator line its own style, next to its colour and width in the Style tab."
+msgstr ""
+
 msgid "Gmail, Outlook and most providers need an app password: make one in your account's security settings."
 msgstr ""
 
@@ -3272,6 +3287,9 @@ msgid "Host not found"
 msgstr ""
 
 msgid "Hotlists"
+msgstr ""
+
+msgid "Hotlists from every crypto exchange"
 msgstr ""
 
 msgid "Hours"
@@ -6959,6 +6977,9 @@ msgstr ""
 msgid "Sized by market cap, from {0}"
 msgstr ""
 
+msgid "Slash commands and modes"
+msgstr ""
+
 msgid "Slippage"
 msgstr ""
 
@@ -7335,6 +7356,9 @@ msgstr ""
 msgid "Symbol search (start typing anywhere)"
 msgstr ""
 
+msgid "Symbol search that keeps up"
+msgstr ""
+
 msgid "Symbol watermark"
 msgstr ""
 
@@ -7597,6 +7621,9 @@ msgstr ""
 msgid "The market overview and the Indices tab get charts: performance, leaders and laggards, rotation, correlation, valuation and more. Pick one beside the heatmap."
 msgstr ""
 
+msgid "The movers come from Binance, Bybit, OKX, Coinbase and Bitfinex, without coins that stopped trading."
+msgstr ""
+
 msgid "The other device runs a different version of Opentern. Update both, then try again."
 msgstr ""
 
@@ -7619,6 +7646,9 @@ msgid "The script crashed."
 msgstr ""
 
 msgid "The script failed on this symbol."
+msgstr ""
+
+msgid "The script reads other symbols or shorter intervals, which a portfolio run doesn't load."
 msgstr ""
 
 msgid "The small button under the chart's legend hides the indicator rows, so you can see the chart."
@@ -7667,6 +7697,9 @@ msgstr ""
 msgid "There's no image or file on the clipboard."
 msgstr ""
 
+msgid "They can change settings, sync your charts, lock drawings and save pictures, and a glowing dot shows where they're working."
+msgstr ""
+
 msgid "They're built from the smaller bars inside each candle, so the volume sits at the prices where it traded."
 msgstr ""
 
@@ -7707,6 +7740,9 @@ msgid "This strategy can't be compiled for other symbols."
 msgstr ""
 
 msgid "This strategy has no inputs to vary."
+msgstr ""
+
+msgid "This strategy reads another indicator, so it can't run on other symbols."
 msgstr ""
 
 msgid "This week"
@@ -7972,6 +8008,9 @@ msgstr ""
 msgid "Type"
 msgstr ""
 
+msgid "Type / in the agent panel for the agent's own commands, and pick how much each agent may do without asking."
+msgstr ""
+
 msgid "Type a horizontal line's price in its toolbar, or any drawing's points under Coordinates, with a calendar for the date."
 msgstr ""
 
@@ -7979,6 +8018,9 @@ msgid "Type a number"
 msgstr ""
 
 msgid "Type a position's prices"
+msgstr ""
+
+msgid "Type a ticker and press Enter to open exactly that one, at once. Delisted Binance pairs can be found too."
 msgstr ""
 
 msgid "Type anywhere"
@@ -9113,10 +9155,6 @@ msgid "{d} d {h} h"
 msgstr ""
 
 #, message
-msgid "{e} Left out of the index."
-msgstr ""
-
-#, message
 msgid "{fe} no longer trades {fd}"
 msgstr ""
 
@@ -9130,6 +9168,10 @@ msgstr ""
 
 #, message
 msgid "{file} isn't in the scripts folder"
+msgstr ""
+
+#, message
+msgid "{file} was changed outside Opentern. Save again to replace it with yours."
 msgstr ""
 
 #, message

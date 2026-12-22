@@ -33,6 +33,57 @@ pub struct Notes {
 /// changed and why it helps, not how it works.
 pub const RELEASES: &[Notes] = &[
     Notes {
+        version: "0.3.30",
+        items: &[
+            Item {
+                icon: ph::CURSOR_CLICK,
+                title: nt!("Agents can do more"),
+                body: nt!(
+                    "They can change settings, sync your charts, lock drawings and save pictures, and a glowing dot shows where they're working."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::TERMINAL_WINDOW,
+                title: nt!("Slash commands and modes"),
+                body: nt!(
+                    "Type / in the agent panel for the agent's own commands, and pick how much each agent may do without asking."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::MAGNIFYING_GLASS,
+                title: nt!("Symbol search that keeps up"),
+                body: nt!(
+                    "Type a ticker and press Enter to open exactly that one, at once. Delisted Binance pairs can be found too."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::FIRE,
+                title: nt!("Hotlists from every crypto exchange"),
+                body: nt!(
+                    "The movers come from Binance, Bybit, OKX, Coinbase and Bitfinex, without coins that stopped trading."
+                ),
+                image: None,
+            },
+            Item {
+                icon: ph::LINE_SEGMENTS,
+                title: nt!("Dashed and dotted lines"),
+                body: nt!("Give each indicator line its own style, next to its colour and width in the Style tab."),
+                image: None,
+            },
+            Item {
+                icon: ph::PAPER_PLANE_TILT,
+                title: nt!("Clearer Telegram alerts"),
+                body: nt!(
+                    "A headline says what happened, with the price and today's change below. New alerts remember how you like to be told."
+                ),
+                image: None,
+            },
+        ],
+    },
+    Notes {
         version: "0.3.29",
         items: &[
             Item {

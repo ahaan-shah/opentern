@@ -32,6 +32,8 @@ struct State {
     asked: HashMap<u64, &'static str>,
     thread: Option<String>,
     turn: Option<String>,
+    /// Stop was pressed before the turn had begun: it's stopped as it does.
+    stop: bool,
     /// Turns sent before the thread was ready.
     queued: Vec<Value>,
     mode: Mode,
@@ -59,6 +61,7 @@ pub struct Codex {
     child: Child,
     stdin: Arc<Mutex<ChildStdin>>,
     st: Arc<Mutex<State>>,
+    tx: Sender<Event>,
     pub events: Receiver<Event>,
     /// The proxy relay, while Codex runs.
     _relay: super::proxy::Lease,
@@ -138,6 +141,7 @@ impl Codex {
         let st = Arc::new(Mutex::new(State {
             mode: l.mode,
             effort: l.effort.clone(),
+            skills: l.skills.clone(),
             launch: Some((start, l.resume.clone())),
             ..Default::default()
         }));
@@ -163,7 +167,7 @@ impl Codex {
                 *e = s;
             }
         });
-        let (sin, sst) = (stdin.clone(), st.clone());
+        let (sin, sst, own) = (stdin.clone(), st.clone(), tx.clone());
         let _ = std::thread::Builder::new()
             .name("codex".into())
             .spawn(move || read(stdout, sin, sst, tx, wake, err_text));
@@ -171,6 +175,7 @@ impl Codex {
             child,
             stdin,
             st,
+            tx: own,
             events,
             _relay: relay,
         })
@@ -181,12 +186,13 @@ impl Codex {
         if !context.is_empty() {
             input.push(json!({"type": "text", "text": context}));
         }
-        input.extend(inputs(files));
+        let attached = inputs(files);
+        input.extend(attached.iter().cloned());
         if !text.is_empty() {
             input.push(json!({"type": "text", "text": text}));
         }
         let Ok(mut st) = self.st.lock() else { return };
-        let item = command(text, &st.skills).unwrap_or_else(|| json!(input));
+        let item = command(text, &st.skills, &attached).unwrap_or_else(|| json!(input));
         match st.thread.clone() {
             Some(thread) => go(&self.stdin, &mut st, &thread, item),
             None => st.queued.push(item),
@@ -233,15 +239,14 @@ impl Codex {
 
     pub fn interrupt(&mut self) {
         let Ok(mut st) = self.st.lock() else { return };
-        if let (Some(thread), Some(turn)) = (st.thread.clone(), st.turn.clone()) {
-            request(
-                &self.stdin,
-                &mut st,
-                "interrupt",
-                "turn/interrupt",
-                json!({"threadId": thread, "turnId": turn}),
-            );
+        // Still starting: the message was never sent, so Codex has nothing
+        // to say about it.
+        if !std::mem::take(&mut st.queued).is_empty() {
+            let _ = self.tx.send(super::process::stopped());
+            return;
         }
+        st.stop = true;
+        stop(&self.stdin, &mut st);
     }
 
     /// Takes effect from the next message.
@@ -259,9 +264,20 @@ impl Codex {
     }
 }
 
+/// Stops the turn under way, if Stop was pressed; before it has begun, that
+/// waits for `turn/started`.
+fn stop(stdin: &Mutex<ChildStdin>, st: &mut State) {
+    if let (true, Some(thread), Some(turn)) = (st.stop, st.thread.clone(), st.turn.clone()) {
+        st.stop = false;
+        let p = json!({"threadId": thread, "turnId": turn});
+        request(stdin, st, "interrupt", "turn/interrupt", p);
+    }
+}
+
 /// Sends a queued or new message: a turn, or one of Codex's own requests
 /// (`{"call", "params"}`, from `command`).
 fn go(stdin: &Mutex<ChildStdin>, st: &mut State, thread: &str, item: Value) {
+    st.stop = false;
     match item["call"].as_str() {
         Some(method) => {
             let mut p = item["params"].clone();
@@ -276,10 +292,12 @@ fn go(stdin: &Mutex<ChildStdin>, st: &mut State, thread: &str, item: Value) {
 }
 
 /// A `/command` message as Codex takes it: compact and review are its
-/// own requests, a skill goes as a skill input. None for plain text.
-fn command(text: &str, skills: &[(String, String)]) -> Option<Value> {
+/// own requests (without files: they take none), a skill goes as a skill
+/// input with the files after it. None for plain text.
+fn command(text: &str, skills: &[(String, String)], files: &[Value]) -> Option<Value> {
     let (name, args) = super::slash::parse(text)?;
     match name {
+        "compact" | "review" if !files.is_empty() => None,
         "compact" => Some(json!({"call": "thread/compact/start", "params": {}})),
         "review" => {
             let target = if args.is_empty() {
@@ -294,6 +312,7 @@ fn command(text: &str, skills: &[(String, String)]) -> Option<Value> {
         _ => {
             let (n, path) = skills.iter().find(|(n, _)| n == name)?;
             let mut input = vec![json!({"type": "skill", "name": n, "path": path})];
+            input.extend(files.iter().cloned());
             if !args.is_empty() {
                 input.push(json!({"type": "text", "text": args}));
             }
@@ -303,12 +322,14 @@ fn command(text: &str, skills: &[(String, String)]) -> Option<Value> {
 }
 
 /// The user's skills, asked of a short-lived app server (no request goes
-/// to the model), with Codex's own commands first. Just those on failure.
+/// to the model). Nothing is sent on a failure.
 pub fn skills(exe: std::path::PathBuf, cwd: std::path::PathBuf) -> Receiver<Vec<super::slash::Slash>> {
     let (tx, rx) = unbounded();
     let _ = std::thread::Builder::new().name("codex-skills".into()).spawn(move || {
         let r = ask_once(&exe, &cwd, "skills/list", json!({}), std::time::Duration::from_secs(20));
-        let _ = tx.send(r.map(|r| super::slash::of_codex_skills(&r)).unwrap_or_default());
+        if let Some(r) = r {
+            let _ = tx.send(super::slash::of_codex_skills(&r));
+        }
     });
     rx
 }
@@ -900,6 +921,7 @@ fn handle(v: &Value, stdin: &Mutex<ChildStdin>, st: &mut State) -> Vec<Event> {
             st.turn = p["turn"]["id"].as_str().map(str::to_string);
             st.base = st.total.clone();
             st.error = None;
+            stop(stdin, st);
         }
         "item/started" => {
             let item = &p["item"];
@@ -1008,26 +1030,29 @@ mod tests {
     #[test]
     fn slash_commands_become_codex_requests() {
         let skills = [("pdf".to_string(), "/s/pdf/SKILL.md".to_string())];
-        assert_eq!(command("/compact", &skills).unwrap()["call"], "thread/compact/start");
-        let r = command("/review", &skills).unwrap();
+        let none = |t: &str| command(t, &skills, &[]);
+        assert_eq!(none("/compact").unwrap()["call"], "thread/compact/start");
+        let r = none("/review").unwrap();
         assert_eq!(
             (r["call"].as_str(), r["params"]["target"]["type"].as_str()),
             (Some("review/start"), Some("uncommittedChanges"))
         );
-        assert_eq!(
-            command("/review main", &skills).unwrap()["params"]["target"]["branch"],
-            "main"
-        );
-        assert_eq!(
-            command("/review 9c5f780", &skills).unwrap()["params"]["target"]["sha"],
-            "9c5f780"
-        );
-        let r = command("/pdf make one", &skills).unwrap();
+        assert_eq!(none("/review main").unwrap()["params"]["target"]["branch"], "main");
+        assert_eq!(none("/review 9c5f780").unwrap()["params"]["target"]["sha"], "9c5f780");
+        let r = none("/pdf make one").unwrap();
         assert_eq!(
             (r[0]["type"].as_str(), r[0]["path"].as_str(), r[1]["text"].as_str()),
             (Some("skill"), Some("/s/pdf/SKILL.md"), Some("make one"))
         );
-        assert!(command("/nope", &skills).is_none() && command("hello", &skills).is_none());
+        assert!(none("/nope").is_none() && none("hello").is_none());
+        // Files go with a skill; compact and review take none.
+        let file = [json!({"type": "localImage", "path": "/a.png"})];
+        let r = command("/pdf make one", &skills, &file).unwrap();
+        assert_eq!(
+            (r[1]["path"].as_str(), r[2]["text"].as_str()),
+            (Some("/a.png"), Some("make one"))
+        );
+        assert!(command("/review", &skills, &file).is_none());
     }
 
     #[test]
@@ -1036,6 +1061,71 @@ mod tests {
         assert!(turn("t", json!([]), &st).get("effort").is_none());
         st.effort = Some("high".into());
         assert_eq!(turn("t", json!([]), &st)["effort"], "high");
+    }
+
+    #[cfg(unix)]
+    fn started(dir: &std::path::Path, body: &str) -> Codex {
+        let l = Launch {
+            exe: fake(dir, body),
+            agent: super::super::Agent::Codex,
+            cwd: dir.to_path_buf(),
+            add_dirs: Vec::new(),
+            mode: Mode::Auto,
+            model: None,
+            resume: None,
+            system: String::new(),
+            account: String::new(),
+            effort: None,
+            skills: Vec::new(),
+        };
+        Codex::start(&l, Arc::new(|| {})).unwrap()
+    }
+
+    #[cfg(unix)]
+    fn end(c: &Codex) -> String {
+        loop {
+            let e = c
+                .events
+                .recv_timeout(std::time::Duration::from_secs(10))
+                .expect("an end");
+            if let Event::Done { message, .. } = e {
+                return message;
+            }
+        }
+    }
+
+    /// Stop works from the moment a message is sent: before Codex is up
+    /// (the message is never sent) and before the turn has begun.
+    #[cfg(unix)]
+    #[test]
+    fn stop_works_before_the_turn_has_begun() {
+        let dir = std::env::temp_dir().join(format!("opentern-codex-stop-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // Never answers.
+        let mut c = started(&dir, "    pass\n");
+        c.send("", &[], "hello");
+        c.interrupt();
+        assert_eq!(end(&c), "Stopped.");
+        drop(c);
+        // Begins the turn half a second after it's asked to.
+        let mut c = started(
+            &dir,
+            r#"    if m == 'initialize': say({'id': i, 'result': {}})
+    if m == 'thread/start': say({'id': i, 'result': {'thread': {'id': 't'}, 'model': 'm', 'reasoningEffort': 'low'}})
+    if m == 'turn/start':
+        time.sleep(0.5)
+        say({'method': 'turn/started', 'params': {'turn': {'id': 'u'}}})
+    if m == 'turn/interrupt' and p.get('turnId') == 'u': say({'method': 'turn/completed', 'params': {'turn': {'id': 'u', 'status': 'interrupted'}}})
+"#,
+        );
+        c.send("", &[], "hello");
+        while c.st.lock().unwrap().thread.is_none() {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        c.interrupt();
+        assert_eq!(end(&c), "Stopped.");
+        drop(c);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A stand-in `codex` whose replies are `script`'s.
