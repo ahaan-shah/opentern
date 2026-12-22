@@ -390,6 +390,8 @@ fn slash_lists_the_agents_commands_as_you_type() {
     d.app.claude_load();
     d.app.claude.added = Agent::ALL.to_vec();
     d.app.claude.agent = Some(Agent::Claude);
+    // As if it's installed (GitHub's machines don't have it).
+    d.app.claude.cli = Some(Some("claude".into()));
     // Another test's stand-in CLI (OPENTERN_CLAUDE is the whole process's)
     // would have the sign-in checked, the box gone meanwhile.
     d.app.claude.auth.insert(Agent::Claude, super::auth::Auth::In);
