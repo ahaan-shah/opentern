@@ -133,6 +133,19 @@ impl SeriesKind {
         )
     }
 
+    /// What a script is told the chart is.
+    pub fn for_scripts(self) -> opentern_series::study::ChartKind {
+        use opentern_series::study::ChartKind;
+        match self {
+            SeriesKind::HeikinAshi => ChartKind::HeikinAshi,
+            SeriesKind::Renko => ChartKind::Renko,
+            SeriesKind::LineBreak => ChartKind::LineBreak,
+            SeriesKind::Kagi => ChartKind::Kagi,
+            SeriesKind::PointFigure => ChartKind::PointFigure,
+            _ => ChartKind::Standard,
+        }
+    }
+
     /// The bars aren't the symbol's time bars (no countdown, no paging by
     /// time).
     pub fn time_free(self) -> bool {

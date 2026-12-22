@@ -1900,6 +1900,9 @@ msgstr "クリップボードを開けません: {e}"
 msgid "Couldn't open this image"
 msgstr "この画像を開けませんでした"
 
+msgid "Couldn't open this layout"
+msgstr "このレイアウトを開けませんでした"
+
 #, message
 msgid "Couldn't paste it: {e}"
 msgstr "貼り付けできません: {e}"
@@ -9206,6 +9209,10 @@ msgstr "{name} が拒否しました"
 #, message
 msgid "{name} didn't trust this device."
 msgstr "{name} はこのデバイスを信頼しませんでした。"
+
+#, message
+msgid "{name} is damaged, or saved by a newer Opentern."
+msgstr "{name} は破損しているか、新しいバージョンの Opentern で保存されています。"
 
 #, message
 msgid "{name} is limiting requests. Trying again in {min} min."

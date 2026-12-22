@@ -1900,6 +1900,9 @@ msgstr "无法打开剪贴板：{e}"
 msgid "Couldn't open this image"
 msgstr "无法打开此图片"
 
+msgid "Couldn't open this layout"
+msgstr "无法打开此布局"
+
 #, message
 msgid "Couldn't paste it: {e}"
 msgstr "无法粘贴：{e}"
@@ -9206,6 +9209,10 @@ msgstr "{name} 已拒绝"
 #, message
 msgid "{name} didn't trust this device."
 msgstr "{name} 未信任此设备。"
+
+#, message
+msgid "{name} is damaged, or saved by a newer Opentern."
+msgstr "{name} 已损坏，或由更新版本的 Opentern 保存。"
 
 #, message
 msgid "{name} is limiting requests. Trying again in {min} min."

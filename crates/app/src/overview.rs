@@ -326,7 +326,7 @@ impl App {
     }
 
     pub(crate) fn save_overview(&mut self) {
-        let _ = self.store.set_value("overview", &self.overview.json());
+        self.save_value("overview", &self.overview.json());
     }
 
     /// Asks for a market's board unless one is on its way.

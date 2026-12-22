@@ -2665,7 +2665,7 @@ impl App {
             return;
         }
         accounts::set_current(agent, dir);
-        let _ = self.store.set_value(&account_key(agent), dir);
+        self.save_value(&account_key(agent), dir);
         let c = &mut self.claude;
         c.auth.remove(&agent);
         c.defaults.remove(&agent);

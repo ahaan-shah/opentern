@@ -1900,6 +1900,9 @@ msgstr "Det gick inte att öppna urklipp: {e}"
 msgid "Couldn't open this image"
 msgstr "Det gick inte att öppna bilden"
 
+msgid "Couldn't open this layout"
+msgstr "Det gick inte att öppna layouten"
+
 #, message
 msgid "Couldn't paste it: {e}"
 msgstr "Det gick inte att klistra in: {e}"
@@ -9206,6 +9209,10 @@ msgstr "{name} avböjde"
 #, message
 msgid "{name} didn't trust this device."
 msgstr "{name} litade inte på den här enheten."
+
+#, message
+msgid "{name} is damaged, or saved by a newer Opentern."
+msgstr "{name} är skadad eller sparad av en nyare Opentern."
 
 #, message
 msgid "{name} is limiting requests. Trying again in {min} min."

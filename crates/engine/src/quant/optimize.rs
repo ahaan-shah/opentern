@@ -5,7 +5,7 @@
 //! - **Random** tries a fixed number of distinct random combinations.
 //! - **Bayesian** starts with random ones, then fits a Gaussian process to
 //!   the scores so far and tries where expected improvement is highest, a
-//!   batch at a time (one per core, spread out with the "believer" trick).
+//!   batch at a time ([`BATCH`], spread out with the "believer" trick).
 
 use super::gp::Gp;
 use super::{Objective, PValue, Param, Progress, Rng, Runner, Summary};
@@ -237,6 +237,11 @@ pub fn sort(trials: &mut [Trial]) {
     });
 }
 
+/// Bayesian runs between two fits. The same on every computer, whatever its
+/// cores: each fit learns from the runs before it, so another size would
+/// search elsewhere and end with other results.
+const BATCH: usize = 8;
+
 fn bayesian(
     setup: &Setup,
     bars: &[Bar],
@@ -261,7 +266,6 @@ fn bayesian(
     }
     let batch: Vec<Vec<PValue>> = first.iter().map(|p| pick(axes, p)).collect();
     tried.extend(first.into_iter().zip(run_batch(setup, bars, run, batch, progress)));
-    let width = rayon::current_num_threads().clamp(1, 8);
     while tried.len() < budget && !progress.cancelled() {
         // Unscored runs count as a bit worse than the worst scored one.
         let scored: Vec<f64> = tried.iter().map(|(_, t)| t.score).filter(|s| !s.is_nan()).collect();
@@ -306,7 +310,7 @@ fn bayesian(
                 None => break,
             }
         }
-        let take = width.min(budget - tried.len());
+        let take = BATCH.min(budget - tried.len());
         let mut picks: Vec<Vec<usize>> = Vec::new();
         for _ in 0..take {
             let Some(gp) = Gp::fit(&xs, &ys) else { break };
@@ -483,6 +487,35 @@ pub(crate) mod tests {
             .filter(|v| !v.is_nan())
             .fold(f64::NEG_INFINITY, f64::max);
         assert_eq!(top, out.best().expect("best").score);
+    }
+
+    /// The same runs in the same order on a computer with one core or many.
+    #[test]
+    fn bayesian_is_the_same_on_every_computer() {
+        let bars = bars(300);
+        let on = |cores: usize| {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(cores)
+                .build()
+                .expect("pool");
+            let out = pool.install(|| {
+                optimize(
+                    &setup(Method::Bayesian { trials: 40 }),
+                    &bars,
+                    &ma_cross,
+                    &Progress::default(),
+                )
+            });
+            let trials = out.expect("runs").trials;
+            trials
+                .iter()
+                .map(|t| format!("{:?} {}", t.values, t.score))
+                .collect::<Vec<_>>()
+        };
+        let one = on(1);
+        assert_eq!(one.len(), 40);
+        assert_eq!(one, on(3));
+        assert_eq!(one, on(12));
     }
 
     #[test]

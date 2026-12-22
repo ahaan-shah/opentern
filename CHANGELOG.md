@@ -27,7 +27,7 @@ Agents can change far more of the app, with a glowing dot showing where they wor
 ### Fixed
 - **See-through candles** no longer make the open, high, low and close values, the bar change and the last price's label and line see-through too (issue #149).
 - **Symbol search:** typing a ticker and pressing Enter opens exactly that ticker at once, instead of waiting a second and sometimes opening a near match. Results also show up about ten times faster as you type.
-- **Hotlists and the crypto market map** no longer show pairs an exchange stopped trading (a delisted coin was the top gainer at +65%).
+- **Hotlists and the crypto market map** no longer show pairs an exchange stopped trading (a delisted coin was the top gainer at +65%), and coins with the same change keep their places.
 - The **bar countdown** no longer sits at 00:00 on a pair that stopped trading.
 - **Footprints stuck loading** in the first hour after the computer starts (Windows and macOS; issue #147).
 - **Footprints on Binance perpetuals** show up in seconds instead of over a minute on busy pairs like BTCUSDT.P: today's trades come in 10 minutes at a time, newest first.
@@ -38,18 +38,20 @@ Agents can change far more of the app, with a glowing dot showing where they wor
 - **Backtests with stop or limit entries:** an entry's stop loss or target could fill at a price from before the entry, inside the same bar. Exits now see only the prices after it. `strategy.margin_liquidation_price` follows the margin rule you picked.
 - **Paper trading in another currency:** until a position's exchange rate had loaded, the account could look out of money and a false margin call could close everything. Nothing is closed on a guess now. Flipping a position also drops the old side's stop loss and take profit, and the order form's prices follow the chart when you change symbol.
 - **"Once per bar" price and line alerts** set on another interval than the chart's count that interval's bars.
-- **Strategy Lab** gives the same numbers as the Strategy Report, and Portfolio says so when it can't run a strategy on other symbols.
+- **Strategy Lab** gives the same numbers as the Strategy Report, a Bayesian search finds the same results on every computer, and Portfolio says so when it can't run a strategy on other symbols.
 - **Screener filters** on closed bars use the last bar as soon as its market closes.
 - **Custom indices:** a member whose prices only failed to load is asked for again after a minute instead of being taken for delisted; a new index waits for it; and an index whose member really is gone carries on without it instead of staying blank.
 - **Seasonality** no longer crashes when you point at the chart with many years on it, and tries again after a failed download.
+- **A layout that can't be read** says so instead of doing nothing, and is never saved over: if it's the one open at launch, you get an untitled layout.
+- **Settings that couldn't be saved** (the Screener's, Strategy Lab's, Order flow's, the ones in Settings) say so and are tried again.
 - **One damaged entry** no longer loses a whole watchlist, layout, paper account, index list or agent chat history: everything else opens. Custom indices and paired devices that couldn't be saved are saved once they can be.
 - **The Editor** writes files whole, so a crash or a full disk can't leave half of one, and asks before Save replaces a file that was changed outside Opentern.
 - **Python scripts** that don't load are tried less and less often, with one message instead of one a second, and long logs with accents or emoji no longer crash.
 - **Renaming a script** is followed by charts in other windows and ones a smaller grid hides.
 - **Panes and templates:** removing an indicator that shares a pane with a compared symbol keeps the pane, chart templates remember a compared symbol's pane, and Renko and similar charts stay where they are when older bars load.
-- **Pine:** `array.percentrank` with an `na`, `ta.alma` with a huge length and an input whose limits are the wrong way round no longer stop a script.
+- **Pine:** `chart.is_heikinashi`, `chart.is_renko`, `chart.is_standard` and the like say what the chart really is. `array.percentrank` with an `na`, `ta.alma` with a huge length and an input whose limits are the wrong way round no longer stop a script.
 - **Stop** in the agent panel works while Codex, Antigravity or OpenCode is still starting. The agent can draw ahead of the latest bar, and deleting a watchlist for you no longer switches the one that's open.
-- **Yahoo and Bybit** follow a changed proxy without a restart, and symbol search has all of Bybit's pairs.
+- **Yahoo, Bybit and Interactive Brokers** (a gateway on another computer) follow a changed proxy without a restart, and symbol search has all of Bybit's pairs.
 
 ## 0.3.29 (2026-12-20)
 

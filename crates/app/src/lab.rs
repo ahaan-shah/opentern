@@ -190,11 +190,17 @@ struct Lent {
     links: opentern_series::study::Links,
     /// The bars as they traded, on a Heikin Ashi chart.
     real: Option<Arc<Vec<Bar>>>,
+    /// The chart's type, as a script reads it.
+    kind: opentern_series::study::ChartKind,
 }
 
 impl Lent {
     /// Lends `inst` the part that goes with `bars`, a stretch of `on`.
     fn lend(&self, inst: &mut Instance, bars: &[Bar]) {
+        inst.set_about(opentern_series::study::About {
+            kind: self.kind,
+            ..Default::default()
+        });
         let Some(first) = bars.first().filter(|_| !self.links.is_empty() || self.real.is_some()) else {
             return;
         };
@@ -383,7 +389,7 @@ impl App {
 
     fn lab_save(&mut self) {
         if let Ok(j) = serde_json::to_string(&self.lab.setup) {
-            let _ = self.store.set_value("lab", &j);
+            self.save_value("lab", &j);
         }
     }
 
@@ -420,6 +426,7 @@ impl App {
                     on: Arc::new(self.chart.bars.clone()),
                     links,
                     real,
+                    kind: self.chart.style.kind.for_scripts(),
                 }
             },
             tf: self.chart.tf,
@@ -2570,7 +2577,7 @@ if ta.crossunder(ta.sma(close, fast), ta.sma(close, slow))
             dir.join("lent.pine"),
             "//@version=6\nstrategy(\"Lent\", overlay = true, fill_orders_on_standard_ohlc = true)\n\
              src = input.source(close, \"Source\")\nlen = input.int(5, \"Length\")\n\
-             if ta.crossover(src, ta.sma(src, len))\n    strategy.entry(\"L\", strategy.long)\n\
+             if chart.is_heikinashi and ta.crossover(src, ta.sma(src, len))\n    strategy.entry(\"L\", strategy.long)\n\
              if session.isfirstbar\n    strategy.close(\"L\")\n",
         )
         .unwrap();

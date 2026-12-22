@@ -509,7 +509,7 @@ impl App {
         ));
         if on != self.agent_anim {
             self.agent_anim = on;
-            let _ = self.store.set_value(AGENT_ANIM, if on { "on" } else { "off" });
+            self.save_value(AGENT_ANIM, if on { "on" } else { "off" });
             if !on {
                 self.chart.agent.finish();
                 self.cursor.finish();
@@ -557,7 +557,7 @@ impl App {
             let separate = dir != opentern_core::data_dir();
             match crate::daemon::set_login(Login::App, &dir, separate, on) {
                 Ok(()) => {
-                    let _ = self.store.set_value(OPEN_AT_LOGIN, if on { "on" } else { "off" });
+                    self.save_value(OPEN_AT_LOGIN, if on { "on" } else { "off" });
                     ui.data_mut(|d| d.remove::<String>(err_id));
                 }
                 Err(e) => {
@@ -611,14 +611,14 @@ impl App {
         }
         let err_id = egui::Id::new("alerts-at-login-error");
         if pick != was {
-            let _ = self.store.set_value(BACKGROUND, if pick > 0 { "on" } else { "off" });
+            self.save_value(BACKGROUND, if pick > 0 { "on" } else { "off" });
             let want_login = pick == 2;
             if want_login != at_login {
                 let dir = self.store.dir().to_path_buf();
                 let separate = dir != opentern_core::data_dir();
                 match crate::daemon::set_at_login(&dir, separate, want_login) {
                     Ok(()) => {
-                        let _ = self.store.set_value(AT_LOGIN, if want_login { "on" } else { "off" });
+                        self.save_value(AT_LOGIN, if want_login { "on" } else { "off" });
                         ui.data_mut(|d| d.remove::<String>(err_id));
                     }
                     Err(e) => {
@@ -658,7 +658,7 @@ impl App {
             Folder::Snapshots => self.store.dir().join("snapshots"),
         };
         let dir = dir.filter(|d| *d != own);
-        let _ = self.store.set_value(
+        self.save_value(
             f.key(),
             &dir.as_ref()
                 .map(|d| d.to_string_lossy().into_owned())
@@ -876,9 +876,7 @@ impl App {
             });
         }
         if changed {
-            let _ = self
-                .store
-                .set_value(crate::format::NUMBERS_KEY, &crate::format::numbers_json());
+            self.save_value(crate::format::NUMBERS_KEY, &crate::format::numbers_json());
         }
     }
 
@@ -934,7 +932,7 @@ impl App {
         let mut on = self.logos.enabled;
         if crate::widgets::checkbox(ui, &mut on, tr("Show symbol logos")).changed() {
             self.logos.enabled = on;
-            let _ = self.store.set_value("symbol_logos", if on { "on" } else { "off" });
+            self.save_value("symbol_logos", if on { "on" } else { "off" });
         }
         ui.add_space(10.0);
         if crate::widgets::secondary(ui, tr("Clear saved logos")).clicked() {
@@ -1090,9 +1088,7 @@ impl App {
             .on_hover_text(tr("Each drawing is one go; pick the tool again for the next."));
         if back != self.back_to_cursor {
             self.back_to_cursor = back;
-            let _ = self
-                .store
-                .set_value(AFTER_DRAWING, if back { "cursor" } else { "keep" });
+            self.save_value(AFTER_DRAWING, if back { "cursor" } else { "keep" });
         }
         ui.add_space(22.0);
         crate::dialogs::section(ui, t, tr("Default look"));

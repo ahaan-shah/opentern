@@ -2,7 +2,7 @@
 //! panes) saved under a name, autosaved, and switchable from the top bar.
 
 use crate::app::App;
-use crate::i18n::{tr, trf};
+use crate::i18n::{msg, nt, tr, trf};
 use crate::icons::ph;
 use crate::multi::LayoutState;
 use crate::saving::Unsaved;
@@ -31,7 +31,7 @@ impl App {
 
     pub(crate) fn set_layout_autosave(&mut self, on: bool) {
         self.layout_autosave = on;
-        let _ = self.store.set_value(AUTOSAVE, if on { "on" } else { "off" });
+        self.save_value(AUTOSAVE, if on { "on" } else { "off" });
         if on {
             self.save_layout_now();
             self.save_other_workspaces();
@@ -79,7 +79,7 @@ impl App {
             return false;
         }
         self.saved_layout = (self.layout_id, self.layout_name.clone(), j);
-        let _ = self.store.set_value("layout_id", &self.layout_id.to_string());
+        self.save_value("layout_id", &self.layout_id.to_string());
         self.mark_clean();
         true
     }
@@ -133,6 +133,18 @@ impl App {
         self.open_layout_here(id);
     }
 
+    /// Says that a saved layout can't be opened. It stays in the list as it
+    /// is: a newer Opentern may read it.
+    pub(crate) fn unreadable_layout(&mut self, name: &str) {
+        crate::diag::crumb("a saved layout can't be read");
+        self.notify(
+            ph::WARNING,
+            nt!("Couldn't open this layout"),
+            &msg!("{name} is damaged, or saved by a newer Opentern."),
+            None,
+        );
+    }
+
     /// Opens saved layout `id` in the shown workspace, as it was saved.
     pub(crate) fn open_layout_here(&mut self, id: i64) {
         let Some(info) = self.store.layouts().iter().find(|l| l.id == id).cloned() else {
@@ -145,6 +157,7 @@ impl App {
             .flatten()
             .and_then(|j| crate::workspaces::parse_layout(&j))
         else {
+            self.unreadable_layout(&info.name);
             return;
         };
         if !self.save_if_auto() {
@@ -201,7 +214,7 @@ impl App {
         };
         self.layout_id = id;
         self.layout_name = name;
-        let _ = self.store.set_value("layout_id", &id.to_string());
+        self.save_value("layout_id", &id.to_string());
         self.mark_clean();
         self.ws.changed += 1;
     }
@@ -587,6 +600,49 @@ mod step_tests {
         assert_eq!(again.app.ws.current, 1, "the one shown");
         assert_eq!(again.app.layout_name, "Main", "keeps the layout's name");
         assert_eq!(again.app.chart.drawings.len(), 1, "the old drawings show");
+    }
+
+    /// A layout that can't be read says so and stays as it is, also when
+    /// it's the one open at launch: what's done next isn't saved over it.
+    #[test]
+    fn an_unreadable_layout_says_so_and_is_kept() {
+        let said = |a: &crate::app::App| {
+            a.notes
+                .list
+                .iter()
+                .filter(|n| n.title == "Couldn't open this layout")
+                .count()
+        };
+        let dir;
+        let (was, bad);
+        {
+            let mut d = crate::drive::Driver::new("layout-unreadable");
+            dir = d.dir.clone();
+            d.app.save_layout_now();
+            was = d.app.layout_id;
+            bad = d.app.store.create_layout("Odd", "{\"charts\": 7}").unwrap();
+            d.app.load_layout(bad);
+            assert_eq!((d.app.layout_id, said(&d.app)), (was, 1));
+            assert!(d.app.notes.list.iter().any(|n| n.body.starts_with("Odd is damaged")));
+            // The one open, too, by the next launch.
+            d.app.on_exit_for_tests();
+            let mut store = opentern_core::Store::open(&dir).unwrap();
+            store.save_layout(was, "Main", "{\"charts\": 7}").unwrap();
+            drop(store);
+            std::mem::forget(d);
+        }
+        let mut again = crate::drive::Driver::open(dir);
+        assert!(again.app.untitled());
+        assert_eq!(said(&again.app), 1);
+        let tf = if again.app.chart.tf.label() == "1D" { "4h" } else { "1D" };
+        again.app.set_interval(opentern_core::Timeframe::parse(tf).unwrap());
+        again.app.on_exit_for_tests();
+        for id in [was, bad] {
+            assert_eq!(
+                again.app.store.layout_json(id).unwrap().as_deref(),
+                Some("{\"charts\": 7}")
+            );
+        }
     }
 
     /// Opening a layout asks nothing later unless something was changed,

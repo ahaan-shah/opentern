@@ -462,9 +462,7 @@ impl App {
     /// Settings → Drawings: after drawing, back to the cursor or not.
     pub(crate) fn set_after_drawing(&mut self, cursor: bool) {
         self.back_to_cursor = cursor;
-        let _ = self
-            .store
-            .set_value(crate::settings::AFTER_DRAWING, if cursor { "cursor" } else { "keep" });
+        self.save_value(crate::settings::AFTER_DRAWING, if cursor { "cursor" } else { "keep" });
     }
 
     /// `chart_view` actions for the multi-chart and alert lines.

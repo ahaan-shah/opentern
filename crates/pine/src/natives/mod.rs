@@ -18,6 +18,7 @@ use crate::run::G;
 use crate::value::{self, V};
 use jiff::Timestamp;
 use opentern_core::{Timeframe, Unit};
+use opentern_series::study::ChartKind;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
@@ -709,13 +710,26 @@ fn core_defs() -> Vec<NatDef> {
         // The theme isn't known to a script: a dark chart, as the app's default.
         d("chart.bg_color", &[], |_, _, _| Ok(V::Color(0x131722FF))).var(),
         d("chart.fg_color", &[], |_, _, _| Ok(V::Color(0xFFFFFFFF))).var(),
-        d("chart.is_standard", &[], |_, _, _| Ok(V::Bool(true))).var(),
-        d("chart.is_heikinashi", &[], |_, _, _| Ok(V::Bool(false))).var(),
-        d("chart.is_kagi", &[], |_, _, _| Ok(V::Bool(false))).var(),
-        d("chart.is_linebreak", &[], |_, _, _| Ok(V::Bool(false))).var(),
-        d("chart.is_pnf", &[], |_, _, _| Ok(V::Bool(false))).var(),
+        d("chart.is_standard", &[], |g, _, _| {
+            Ok(V::Bool(g.kind == ChartKind::Standard))
+        })
+        .var(),
+        d("chart.is_heikinashi", &[], |g, _, _| {
+            Ok(V::Bool(g.kind == ChartKind::HeikinAshi))
+        })
+        .var(),
+        d("chart.is_kagi", &[], |g, _, _| Ok(V::Bool(g.kind == ChartKind::Kagi))).var(),
+        d("chart.is_linebreak", &[], |g, _, _| {
+            Ok(V::Bool(g.kind == ChartKind::LineBreak))
+        })
+        .var(),
+        d("chart.is_pnf", &[], |g, _, _| {
+            Ok(V::Bool(g.kind == ChartKind::PointFigure))
+        })
+        .var(),
+        d("chart.is_renko", &[], |g, _, _| Ok(V::Bool(g.kind == ChartKind::Renko))).var(),
+        // There are no range charts.
         d("chart.is_range", &[], |_, _, _| Ok(V::Bool(false))).var(),
-        d("chart.is_renko", &[], |_, _, _| Ok(V::Bool(false))).var(),
         // Away from a chart every bar counts as in view.
         d("chart.left_visible_bar_time", &[], |g, _, _| {
             let t = g.visible.map_or(g.first_time, |(left, _)| left.max(g.first_time));

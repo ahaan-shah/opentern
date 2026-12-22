@@ -1900,6 +1900,9 @@ msgstr "Zwischenablage konnte nicht geöffnet werden: {e}"
 msgid "Couldn't open this image"
 msgstr "Dieses Bild konnte nicht geöffnet werden"
 
+msgid "Couldn't open this layout"
+msgstr "Dieses Layout konnte nicht geöffnet werden"
+
 #, message
 msgid "Couldn't paste it: {e}"
 msgstr "Einfügen nicht möglich: {e}"
@@ -9206,6 +9209,10 @@ msgstr "{name} hat abgelehnt"
 #, message
 msgid "{name} didn't trust this device."
 msgstr "{name} hat diesem Gerät nicht vertraut."
+
+#, message
+msgid "{name} is damaged, or saved by a newer Opentern."
+msgstr "{name} ist beschädigt oder wurde mit einem neueren Opentern gespeichert."
 
 #, message
 msgid "{name} is limiting requests. Trying again in {min} min."

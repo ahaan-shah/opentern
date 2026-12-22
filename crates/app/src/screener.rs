@@ -985,7 +985,7 @@ impl App {
         // Never write over a save that hasn't been read yet.
         self.screener_load();
         if let Ok(j) = serde_json::to_string(&self.screener.setup) {
-            let _ = self.store.set_value("screener", &j);
+            self.save_value("screener", &j);
         }
     }
 

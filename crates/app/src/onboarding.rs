@@ -395,7 +395,7 @@ impl App {
             .position(|m| m.symbols().iter().any(|s| s.id == pick.id))
             .unwrap_or(0);
         self.save_watchlists();
-        let _ = self.store.set_value(crate::onboarding::DONE_KEY, "1");
+        self.save_value(crate::onboarding::DONE_KEY, "1");
         if pick.id != self.chart.symbol.id {
             self.open_symbol(pick);
         }

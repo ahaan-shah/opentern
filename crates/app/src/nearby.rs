@@ -128,7 +128,7 @@ impl App {
     pub(crate) fn nearby_set_findable(&mut self, on: bool) {
         self.nearby_load();
         self.nearby.findable = on;
-        let _ = self.store.set_value(FINDABLE_KEY, if on { "1" } else { "0" });
+        self.save_value(FINDABLE_KEY, if on { "1" } else { "0" });
         if let Some(s) = &self.nearby.service {
             s.set_findable(on);
         }

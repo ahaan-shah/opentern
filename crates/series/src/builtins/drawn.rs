@@ -1565,6 +1565,7 @@ mod tests {
             inst.set_about(crate::study::About {
                 tick: Some((0.05, 2)),
                 next,
+                ..Default::default()
             });
             inst.update(&hourly, &[], Timeframe::new(1, Unit::Hour));
             inst.drawings.map(|d| (*d).clone()).unwrap_or_default()

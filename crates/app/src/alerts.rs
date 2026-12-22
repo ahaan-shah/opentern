@@ -1080,7 +1080,7 @@ impl App {
     /// Keeps a new alert's "Notify me" choices for the next one.
     pub(crate) fn remember_notify(&mut self, a: &Alert) {
         if let Ok(v) = serde_json::to_string(&NotifyChoices::of(a)) {
-            let _ = self.store.set_value(NOTIFY_KEY, &v);
+            self.save_value(NOTIFY_KEY, &v);
         }
     }
 }

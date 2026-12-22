@@ -262,7 +262,7 @@ impl App {
             None => list.push(key.to_string()),
         }
         let json = serde_json::to_string(list).unwrap_or_default();
-        let _ = self.store.set_value(FX_KEY, &json);
+        self.save_value(FX_KEY, &json);
     }
 
     pub(crate) fn sessions_in_bar(&mut self) -> bool {
@@ -275,7 +275,7 @@ impl App {
 
     fn set_sessions_in_bar(&mut self, on: bool) {
         self.side.sessions.bar = Some(on);
-        let _ = self.store.set_value(BAR_KEY, if on { "1" } else { "0" });
+        self.save_value(BAR_KEY, if on { "1" } else { "0" });
     }
 
     /// The Calendar's Sessions view.

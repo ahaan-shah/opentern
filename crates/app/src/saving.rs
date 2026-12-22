@@ -26,6 +26,8 @@ pub(crate) enum Unsaved {
     Indices,
     /// The devices paired for sending workspaces.
     Paired,
+    /// Small settings by key (`save_value`).
+    Values,
 }
 
 /// A saved list, without the entries that can't be read (written by a newer
@@ -72,6 +74,8 @@ where
 #[derive(Default)]
 pub(crate) struct Saving {
     unsaved: Vec<Unsaved>,
+    /// The settings that failed, as they should be saved.
+    values: std::collections::BTreeMap<String, String>,
     tried: Option<Instant>,
     /// A retry nobody asked for: it doesn't bring the card back.
     pub(crate) quiet: bool,
@@ -93,6 +97,18 @@ impl App {
             self.notify_alert(CARD, ph::WARNING, nt!("Couldn't save your changes"), &e);
         }
         false
+    }
+
+    /// Saves a small setting; one that fails is said and tried again.
+    pub(crate) fn save_value(&mut self, key: &str, value: &str) {
+        let result = self.store.set_value(key, value);
+        match &result {
+            Ok(()) => self.saves.values.remove(key),
+            Err(_) => self.saves.values.insert(key.into(), value.into()),
+        };
+        if result.is_err() || self.saves.values.is_empty() {
+            self.saving(Unsaved::Values, result.map_err(|e| e.to_string()));
+        }
     }
 
     /// `what` still has to be saved (the user has been told).
@@ -148,6 +164,11 @@ impl App {
                 Unsaved::Paper => self.save_paper_now(),
                 Unsaved::Indices => self.write_indices(),
                 Unsaved::Paired => self.nearby_save(),
+                Unsaved::Values => {
+                    for (key, value) in self.saves.values.clone() {
+                        self.save_value(&key, &value);
+                    }
+                }
             }
         }
         if !self.alerts.unsaved.is_empty() || self.is_unsaved(Unsaved::Alerts) {
@@ -290,6 +311,27 @@ mod tests {
         d.app.modal = None;
         d.app.load_layout(id);
         assert_eq!(d.app.chart.tf, tf, "the retry saved it");
+    }
+
+    /// A small setting that couldn't be saved says so, and the newest value
+    /// is written once it can be.
+    #[test]
+    fn a_failed_setting_says_so_and_is_tried_again() {
+        let mut d = Driver::new("save-fails-setting");
+        break_table(&d, "settings");
+        d.app.screener.setup.tf = "4h".into();
+        d.app.save_screener();
+        assert!(d.app.is_unsaved(Unsaved::Values) && card(&d));
+        d.app.save_value("lab", "old");
+        d.app.save_value("lab", "new");
+        d.app.on_exit_for_tests();
+        let stored = |d: &Driver, k: &str| opentern_core::Store::open(&d.dir).unwrap().value(k);
+        assert_eq!(stored(&d, "lab"), None);
+        mend(&d, "settings");
+        d.app.on_exit_for_tests();
+        assert_eq!(stored(&d, "lab").as_deref(), Some("new"));
+        assert!(stored(&d, "screener").unwrap().contains("4h"));
+        assert_eq!(d.app.saves.unsaved, []);
     }
 
     /// With Autosave on, a change that couldn't be written is written later

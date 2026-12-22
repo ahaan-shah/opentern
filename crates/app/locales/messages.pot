@@ -1900,6 +1900,9 @@ msgstr ""
 msgid "Couldn't open this image"
 msgstr ""
 
+msgid "Couldn't open this layout"
+msgstr ""
+
 #, message
 msgid "Couldn't paste it: {e}"
 msgstr ""
@@ -9205,6 +9208,10 @@ msgstr ""
 
 #, message
 msgid "{name} didn't trust this device."
+msgstr ""
+
+#, message
+msgid "{name} is damaged, or saved by a newer Opentern."
 msgstr ""
 
 #, message

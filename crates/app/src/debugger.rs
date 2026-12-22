@@ -79,6 +79,7 @@ fn run(
     tf: Timeframe,
     stop: &AtomicBool,
     chart: (String, Timeframe),
+    kind: opentern_series::study::ChartKind,
 ) -> Result<Option<Trace>, String> {
     let script = opentern_pine::compile(src, key, env).map_err(|e| e.to_string())?;
     let meta = script.meta();
@@ -86,6 +87,10 @@ fn run(
         .map(|i| i.normalized(meta))
         .unwrap_or_else(|| meta.default_inputs());
     let mut inst = opentern_series::study::Instance::with_factory(meta, &inputs, script.factory());
+    inst.set_about(opentern_series::study::About {
+        kind,
+        ..Default::default()
+    });
     let n = bars.len();
     let first = n.saturating_sub(MAX_BARS);
     let mut trace = Trace {
@@ -154,6 +159,7 @@ impl App {
             &self.chart.sym_tz,
         ));
         let (tf, chart) = (self.chart.tf, (self.chart.symbol.id.clone(), self.chart.tf));
+        let kind = self.chart.style.kind.for_scripts();
         let stop = Arc::new(AtomicBool::new(false));
         let (tx, rx) = mpsc::channel();
         let ctx = self.egui_ctx.clone();
@@ -163,7 +169,7 @@ impl App {
             .stack_size(32 << 20)
             .spawn(move || {
                 let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    run(&src, &key, env, inputs, &bars, &sessions, tf, &halt, chart)
+                    run(&src, &key, env, inputs, &bars, &sessions, tf, &halt, chart, kind)
                 }));
                 let r = match r {
                     Ok(Ok(Some(t))) => Ok(t),
@@ -405,7 +411,7 @@ mod tests {
             })
             .collect();
         let sess = vec![false; bars.len()];
-        let src = "//@version=6\nindicator(\"d\")\nvar n = 0\nn += 1\nx = close * 2\nplot(x)\n";
+        let src = "//@version=6\nindicator(\"d\")\nvar n = 0\nn += 1\nx = close * 2\nk = chart.is_kagi\nplot(x)\n";
         let tf = Timeframe::parse("1h").unwrap();
         let t = run(
             src,
@@ -417,13 +423,14 @@ mod tests {
             tf,
             &AtomicBool::new(false),
             ("X".into(), tf),
+            opentern_series::study::ChartKind::Kagi,
         )
         .unwrap()
         .unwrap();
-        assert_eq!(t.vars.iter().map(|v| v.0.as_str()).collect::<Vec<_>>(), ["n", "x"]);
+        assert_eq!(t.vars.iter().map(|v| v.0.as_str()).collect::<Vec<_>>(), ["n", "x", "k"]);
         assert_eq!(t.times.len(), 50);
-        assert_eq!(t.values[0], ["1", "200"]);
-        assert_eq!(t.values[49], ["50", "298"]);
+        assert_eq!(t.values[0], ["1", "200", "true"]);
+        assert_eq!(t.values[49], ["50", "298", "true"]);
         assert!(t.error.is_none());
         // A runtime error stops it on its bar.
         let src = "//@version=6\nindicator(\"d\")\na = array.new<float>(0)\nv = bar_index > 10 ? array.get(a, 3) : 0.0\nplot(v)\n";
@@ -437,6 +444,7 @@ mod tests {
             tf,
             &AtomicBool::new(false),
             ("X".into(), tf),
+            Default::default(),
         )
         .unwrap()
         .unwrap();
@@ -453,6 +461,7 @@ mod tests {
             tf,
             &AtomicBool::new(false),
             ("X".into(), tf),
+            Default::default(),
         )
         .err()
         .expect("an error");

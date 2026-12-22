@@ -331,7 +331,7 @@ impl App {
         if let Some(v) = o.get("symbol_logos") {
             let on = v.as_bool().ok_or("symbol_logos is true or false.")?;
             self.logos.enabled = on;
-            let _ = self.store.set_value("symbol_logos", if on { "on" } else { "off" });
+            self.save_value("symbol_logos", if on { "on" } else { "off" });
             done.push(format!("Symbol logos are {}.", if on { "on" } else { "off" }));
         }
         if let Some(v) = o.get("large_numbers") {
@@ -350,9 +350,7 @@ impl App {
                 };
                 crate::format::set_numbers(market, style);
             }
-            let _ = self
-                .store
-                .set_value(crate::format::NUMBERS_KEY, &crate::format::numbers_json());
+            self.save_value(crate::format::NUMBERS_KEY, &crate::format::numbers_json());
             done.push("Large numbers are set.".into());
         }
         if let Some(v) = o.get("alert_sound") {
@@ -362,7 +360,7 @@ impl App {
                     let all: Vec<&str> = Tone::ALL.iter().map(|t| t.key()).collect();
                     format!("tone is one of {}.", all.join(", "))
                 })?;
-                let _ = self.store.set_value(sound::TONE_KEY, spec.tone.key());
+                self.save_value(sound::TONE_KEY, spec.tone.key());
             }
             if let Some(r) = v.get("repeat") {
                 spec.repeat = match (r.as_u64(), norm(r.as_str().unwrap_or("")).as_str()) {
@@ -371,11 +369,11 @@ impl App {
                     (None, "once") => Repeat::Times(1),
                     _ => return Err("repeat is until_stopped or a number of times.".into()),
                 };
-                let _ = self.store.set_value(sound::REPEAT_KEY, &spec.repeat.code().to_string());
+                self.save_value(sound::REPEAT_KEY, &spec.repeat.code().to_string());
             }
             if let Some(vol) = v.get("volume").and_then(Value::as_f64) {
                 spec.volume = (vol / 100.0).clamp(0.0, 1.0) as f32;
-                let _ = self.store.set_value(sound::VOLUME_KEY, &format!("{:.2}", spec.volume));
+                self.save_value(sound::VOLUME_KEY, &format!("{:.2}", spec.volume));
             }
             done.push(format!(
                 "Alerts ring with {} at {:.0}%.",
@@ -401,7 +399,7 @@ impl App {
     /// Settings → Notifications → "When Opentern is closed".
     fn set_when_closed(&mut self, k: usize) -> Result<(), String> {
         use crate::daemon::{AT_LOGIN, BACKGROUND};
-        let _ = self.store.set_value(BACKGROUND, if k > 0 { "on" } else { "off" });
+        self.save_value(BACKGROUND, if k > 0 { "on" } else { "off" });
         let at_login = self.store.value(AT_LOGIN).as_deref() == Some("on");
         let want = k == 2;
         if want != at_login {
@@ -409,7 +407,7 @@ impl App {
             let separate = dir != opentern_core::data_dir();
             crate::daemon::set_at_login(&dir, separate, want)
                 .map_err(|e| format!("Couldn't set alerts to start at login: {e}"))?;
-            let _ = self.store.set_value(AT_LOGIN, if want { "on" } else { "off" });
+            self.save_value(AT_LOGIN, if want { "on" } else { "off" });
         }
         Ok(())
     }

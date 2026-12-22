@@ -1900,6 +1900,9 @@ msgstr "Não foi possível abrir a área de transferência: {e}"
 msgid "Couldn't open this image"
 msgstr "Não foi possível abrir esta imagem"
 
+msgid "Couldn't open this layout"
+msgstr "Não foi possível abrir este layout"
+
 #, message
 msgid "Couldn't paste it: {e}"
 msgstr "Não foi possível colar: {e}"
@@ -9206,6 +9209,10 @@ msgstr "{name} recusou"
 #, message
 msgid "{name} didn't trust this device."
 msgstr "{name} não confiou neste dispositivo."
+
+#, message
+msgid "{name} is damaged, or saved by a newer Opentern."
+msgstr "{name} está danificado ou foi salvo por uma versão mais recente do Opentern."
 
 #, message
 msgid "{name} is limiting requests. Trying again in {min} min."

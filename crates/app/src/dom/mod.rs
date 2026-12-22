@@ -150,7 +150,7 @@ impl App {
 
     fn save_dom_settings(&mut self, s: DomSettings) {
         if let Ok(j) = serde_json::to_string(&s) {
-            let _ = self.store.set_value(KEY, &j);
+            self.save_value(KEY, &j);
         }
         self.dom.settings = Some(s);
     }

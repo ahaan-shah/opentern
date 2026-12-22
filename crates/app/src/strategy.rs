@@ -456,7 +456,7 @@ impl App {
                 jump = overview(ui, t, run, &mut view, colors, &ctx);
                 if view.from_first_trade != from_first {
                     let start = if view.from_first_trade { "first" } else { "all" };
-                    let _ = self.store.set_value(crate::equity::START_KEY, start);
+                    self.save_value(crate::equity::START_KEY, start);
                 }
                 self.strategies.equity = view;
             }

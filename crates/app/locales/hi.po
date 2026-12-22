@@ -1900,6 +1900,9 @@ msgstr "क्लिपबोर्ड नहीं खुल सका: {e}"
 msgid "Couldn't open this image"
 msgstr "यह चित्र नहीं खुल सका"
 
+msgid "Couldn't open this layout"
+msgstr "यह लेआउट नहीं खुल सका"
+
 #, message
 msgid "Couldn't paste it: {e}"
 msgstr "पेस्ट नहीं हो सका: {e}"
@@ -9206,6 +9209,10 @@ msgstr "{name} ने अस्वीकार किया"
 #, message
 msgid "{name} didn't trust this device."
 msgstr "{name} ने इस डिवाइस पर भरोसा नहीं किया।"
+
+#, message
+msgid "{name} is damaged, or saved by a newer Opentern."
+msgstr "{name} खराब है या Opentern के नए संस्करण में सहेजा गया है।"
 
 #, message
 msgid "{name} is limiting requests. Trying again in {min} min."

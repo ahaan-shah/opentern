@@ -480,6 +480,42 @@ fn standard_ohlc_fills_on_the_traded_bars() {
     assert_eq!(entry(false), shown[3].open, "fills at the chart's open");
 }
 
+/// `chart.is_*` say what the chart is, whatever interval is asked for.
+#[test]
+fn scripts_know_the_chart_type() {
+    use opentern_series::study::{About, ChartKind};
+    let names = ["standard", "heikinashi", "renko", "linebreak", "kagi", "pnf", "range"];
+    let mut src = String::from("//@version=6\nindicator(\"K\")\n");
+    for n in names {
+        src += &format!("plot(chart.is_{n} ? 1 : 0)\n");
+    }
+    src += "plot(request.security(syminfo.tickerid, \"240\", chart.is_renko ? 1 : 0))\n";
+    let s = compile(&src, "k.pine", Env::default()).unwrap();
+    let meta = s.meta();
+    let b = bars(12);
+    let kinds = [
+        ChartKind::Standard,
+        ChartKind::HeikinAshi,
+        ChartKind::Renko,
+        ChartKind::LineBreak,
+        ChartKind::Kagi,
+        ChartKind::PointFigure,
+    ];
+    for (k, kind) in kinds.into_iter().enumerate() {
+        let mut inst = Instance::with_factory(meta, &meta.default_inputs(), s.factory());
+        inst.set_about(About {
+            kind,
+            ..Default::default()
+        });
+        inst.recompute(&b, &vec![false; b.len()], H1);
+        let last: Vec<f64> = inst.out.plots.iter().map(|p| *p.last().unwrap()).collect();
+        for (j, n) in names.iter().enumerate() {
+            assert_eq!(last[j], f64::from(j == k), "{kind:?}: chart.is_{n}");
+        }
+        assert_eq!(last[names.len()], f64::from(kind == ChartKind::Renko), "{kind:?}");
+    }
+}
+
 #[test]
 fn strategy_exits_and_variables() {
     let src = "//@version=5\nstrategy(\"Bracket\", process_orders_on_close = false)\n\

@@ -84,10 +84,16 @@ fn us_symbol(exchange: &str, t: &str, name: &str) -> Symbol {
 }
 
 fn sort_rows(rows: &mut Vec<HotRow>, kind: HotKind, n: usize) {
+    // Equal ones keep their places from one refresh to the next.
+    let by_id = |a: &HotRow, b: &HotRow| a.symbol.id.cmp(&b.symbol.id);
     match kind {
-        HotKind::Gainers => rows.sort_by(|a, b| b.change_pct.total_cmp(&a.change_pct)),
-        HotKind::Losers => rows.sort_by(|a, b| a.change_pct.total_cmp(&b.change_pct)),
-        HotKind::Volume => rows.sort_by(|a, b| (b.volume * b.last).total_cmp(&(a.volume * a.last))),
+        HotKind::Gainers => rows.sort_by(|a, b| b.change_pct.total_cmp(&a.change_pct).then_with(|| by_id(a, b))),
+        HotKind::Losers => rows.sort_by(|a, b| a.change_pct.total_cmp(&b.change_pct).then_with(|| by_id(a, b))),
+        HotKind::Volume => rows.sort_by(|a, b| {
+            (b.volume * b.last)
+                .total_cmp(&(a.volume * a.last))
+                .then_with(|| by_id(a, b))
+        }),
     }
     rows.truncate(n);
 }
@@ -257,7 +263,11 @@ pub(crate) fn crypto_movers(ticks: &[Tick], known: &[Symbol], kind: HotKind) -> 
         {
             continue;
         }
-        if best.get(&coin).is_some_and(|(had, _)| *had >= t.turnover) {
+        // (The exchanges answer in any order: equals go by name.)
+        if best
+            .get(&coin)
+            .is_some_and(|(had, r)| *had > t.turnover || (*had == t.turnover && r.symbol.id <= sym.id))
+        {
             continue;
         }
         let row = HotRow {
@@ -834,6 +844,39 @@ mod tests {
             tick_size: 0.01,
             min_qty: 0.0,
             timezone: "UTC".into(),
+        }
+    }
+
+    /// Coins that moved the same keep their places, whatever order the
+    /// exchanges answer in.
+    #[test]
+    fn equal_movers_keep_their_places() {
+        let coins = ["ADA", "BNB", "DOT", "LTC", "SOL", "XRP"];
+        let mut known = Vec::new();
+        let mut ticks = Vec::new();
+        for c in coins {
+            for e in ["BINANCE", "BYBIT"] {
+                let id = format!("{e}:{c}USDT");
+                known.push(pair(&id, c, "USDT"));
+                ticks.push(Tick {
+                    id,
+                    last: 10.0,
+                    change_pct: 5.0,
+                    turnover: 2e6,
+                });
+            }
+        }
+        let want: Vec<String> = coins.iter().map(|c| format!("BINANCE:{c}USDT")).collect();
+        for kind in [HotKind::Gainers, HotKind::Losers, HotKind::Volume] {
+            for _ in 0..5 {
+                ticks.reverse();
+                ticks.rotate_left(5);
+                let got: Vec<String> = crypto_movers(&ticks, &known, kind)
+                    .into_iter()
+                    .map(|r| r.symbol.id)
+                    .collect();
+                assert_eq!(got, want);
+            }
         }
     }
 

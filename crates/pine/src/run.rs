@@ -280,6 +280,8 @@ pub(crate) struct G {
     /// The first bar's time, and the bars in view (`Ctx::visible`).
     pub first_time: i64,
     pub visible: Option<(i64, i64)>,
+    /// The chart's type (`chart.is_*`).
+    pub kind: opentern_series::study::ChartKind,
     pub forming: bool,
     pub new_session: bool,
     pub tf: Timeframe,
@@ -351,6 +353,7 @@ impl G {
             whole_history: false,
             first_time: 0,
             visible: None,
+            kind: Default::default(),
             forming: false,
             new_session: false,
             tf: Timeframe::new(1, Unit::Day),
@@ -2178,6 +2181,7 @@ impl Study for PineStudy {
         g.loaded = c.loaded;
         g.whole_history = c.whole_history;
         g.visible = c.visible;
+        g.kind = c.about.kind;
         if c.index == 0 {
             g.first_time = c.bar.time;
         }

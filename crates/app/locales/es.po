@@ -1900,6 +1900,9 @@ msgstr "No se pudo abrir el portapapeles: {e}"
 msgid "Couldn't open this image"
 msgstr "No se pudo abrir esta imagen"
 
+msgid "Couldn't open this layout"
+msgstr "No se pudo abrir este diseño"
+
 #, message
 msgid "Couldn't paste it: {e}"
 msgstr "No se pudo pegar: {e}"
@@ -9206,6 +9209,10 @@ msgstr "{name} lo rechazó"
 #, message
 msgid "{name} didn't trust this device."
 msgstr "{name} no confió en este dispositivo."
+
+#, message
+msgid "{name} is damaged, or saved by a newer Opentern."
+msgstr "{name} está dañado o se guardó con una versión más reciente de Opentern."
 
 #, message
 msgid "{name} is limiting requests. Trying again in {min} min."

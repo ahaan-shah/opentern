@@ -1900,6 +1900,9 @@ msgstr "Impossible d'ouvrir le presse-papiers : {e}"
 msgid "Couldn't open this image"
 msgstr "Impossible d'ouvrir cette image"
 
+msgid "Couldn't open this layout"
+msgstr "Impossible d'ouvrir cette disposition"
+
 #, message
 msgid "Couldn't paste it: {e}"
 msgstr "Collage impossible : {e}"
@@ -9206,6 +9209,10 @@ msgstr "{name} a refusé"
 #, message
 msgid "{name} didn't trust this device."
 msgstr "{name} n'a pas fait confiance à cet appareil."
+
+#, message
+msgid "{name} is damaged, or saved by a newer Opentern."
+msgstr "{name} est endommagée ou a été enregistrée par une version plus récente d'Opentern."
 
 #, message
 msgid "{name} is limiting requests. Trying again in {min} min."

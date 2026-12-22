@@ -17,7 +17,9 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 pub struct Ibkr {
-    agent: ureq::Agent,
+    /// For a gateway on this machine; one elsewhere uses the shared agent,
+    /// which follows the proxy.
+    local: Option<ureq::Agent>,
     base: String,
     /// Pre-market and after-hours bars and prices too (EXT on).
     outside_rth: bool,
@@ -217,23 +219,18 @@ fn is_loopback(url: &str) -> bool {
 impl Ibkr {
     pub fn new(base: &str) -> Ibkr {
         let base = base.trim_end_matches('/').to_string();
-        // The gateway uses a self-signed certificate; only trust that on
-        // this machine.
-        let local = is_loopback(&base);
-        // The gateway on this machine is reached directly; one elsewhere
-        // through the proxy, if there is one.
-        let builder = if local {
-            ureq::Agent::config_builder().proxy(None)
-        } else {
-            opentern_core::net::agent_builder()
-        };
-        let agent: ureq::Agent = builder
-            .timeout_global(Some(Duration::from_secs(20)))
-            .tls_config(ureq::tls::TlsConfig::builder().disable_verification(local).build())
-            .build()
-            .into();
+        // The gateway on this machine is reached directly, and its
+        // self-signed certificate trusted; one elsewhere is neither.
+        let local = is_loopback(&base).then(|| {
+            ureq::Agent::config_builder()
+                .proxy(None)
+                .timeout_global(Some(Duration::from_secs(20)))
+                .tls_config(ureq::tls::TlsConfig::builder().disable_verification(true).build())
+                .build()
+                .into()
+        });
         Ibkr {
-            agent,
+            local,
             base,
             outside_rth: false,
         }
@@ -247,8 +244,13 @@ impl Ibkr {
         }
     }
 
+    fn agent(&self) -> &ureq::Agent {
+        static SHARED: provider::Shared = provider::Shared;
+        self.local.as_ref().unwrap_or(&SHARED)
+    }
+
     fn get(&self, path: &str) -> Result<serde_json::Value> {
-        provider::get_json(&self.agent, &format!("{}/v1/api{path}", self.base)).map_err(|e| match e {
+        provider::get_json(self.agent(), &format!("{}/v1/api{path}", self.base)).map_err(|e| match e {
             Error::Offline => Error::Bad(
                 "Can't reach the IBKR gateway. Start the Client Portal gateway and log in, then try again.".into(),
             ),
@@ -281,7 +283,7 @@ impl Ibkr {
     /// Whether the gateway answers and is logged in (`check`): Offline
     /// when it doesn't answer.
     pub fn logged_in(&self) -> Result<bool> {
-        let v = provider::get_json(&self.agent, &format!("{}/v1/api/iserver/auth/status", self.base))?;
+        let v = provider::get_json(self.agent(), &format!("{}/v1/api/iserver/auth/status", self.base))?;
         Ok(v["authenticated"].as_bool() == Some(true))
     }
 
@@ -416,6 +418,18 @@ impl Provider for Ibkr {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A gateway on this machine is reached directly; one elsewhere through
+    /// the agent every source shares, which follows a changed proxy.
+    #[test]
+    fn a_gateway_elsewhere_follows_the_proxy() {
+        let here = Ibkr::new("https://localhost:5000");
+        assert!(here.agent().config().proxy().is_none());
+        assert!(here.local.is_some());
+        let away = Ibkr::new("https://gateway.example.com:5000/").outside_rth(true);
+        assert!(away.local.is_none());
+        assert!(!away.agent().config().tls_config().disable_verification());
+    }
 
     #[test]
     fn a_market_source_uses_the_exact_listing() {

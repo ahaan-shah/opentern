@@ -230,7 +230,7 @@ impl App {
             if !self.saving(Unsaved::Rows, result.map_err(|e| e.to_string())) {
                 return;
             }
-            let _ = self.store.set_value("layout_id", &self.layout_id.to_string());
+            self.save_value("layout_id", &self.layout_id.to_string());
         }
         self.ws.rows_saved = self.ws.changed;
     }
@@ -241,6 +241,7 @@ impl App {
     pub(crate) fn install_rows(&mut self, rows: Rows) -> bool {
         let mut current = rows.current;
         let mut list: Vec<Ws> = Vec::new();
+        let mut unreadable = Vec::new();
         for (k, r) in rows.list.into_iter().enumerate() {
             if r.layout == UNTITLED {
                 list.push(Ws {
@@ -267,12 +268,19 @@ impl App {
                     layout_name: info.name,
                     clean: None,
                 }),
-                _ if k < rows.current => current = current.saturating_sub(1),
-                _ => {}
+                (info, _) => {
+                    unreadable.extend(info.map(|l| l.name));
+                    if k < rows.current {
+                        current = current.saturating_sub(1);
+                    }
+                }
             }
         }
         if list.is_empty() {
             return false;
+        }
+        for name in unreadable {
+            self.unreadable_layout(&name);
         }
         let current = current.min(list.len() - 1);
         let shown = list[current].saved.take();

@@ -797,6 +797,19 @@ pub struct Daily {
     pub day: std::sync::Arc<dyn Fn(i64) -> i64 + Send + Sync + std::panic::RefUnwindSafe>,
 }
 
+/// What the chart made of the symbol's bars (Pine's `chart.is_*`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ChartKind {
+    /// The bars as they traded, however they're drawn.
+    #[default]
+    Standard,
+    HeikinAshi,
+    Renko,
+    LineBreak,
+    Kagi,
+    PointFigure,
+}
+
 /// What the chart knows of its symbol beyond the bars.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct About {
@@ -805,6 +818,7 @@ pub struct About {
     /// While the market is closed: when it opens next, and that trading day
     /// at 00:00 UTC. Only for studies that ask ([`Study::reads_next`]).
     pub next: Option<(i64, i64)>,
+    pub kind: ChartKind,
 }
 
 /// What a study sees on each bar.

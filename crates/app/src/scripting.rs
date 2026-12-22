@@ -607,7 +607,7 @@ impl App {
             let hash = opentern_core::transfer::script_hash(&bytes);
             let held: Vec<String> = self.held_python().into_iter().filter(|h| *h != hash).collect();
             let json = serde_json::to_string(&held).unwrap_or_default();
-            let _ = self.store.set_value(opentern_core::transfer::PYTHON_HELD_KEY, &json);
+            self.save_value(opentern_core::transfer::PYTHON_HELD_KEY, &json);
         }
         let waiting = self.scripts.iter().position(|r| r.file == file && r.runner.is_none());
         let restore = waiting.and_then(|i| self.scripts.remove(i).restore);

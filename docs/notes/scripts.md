@@ -289,6 +289,10 @@ keep their original pane.
 - **The visible range** (`chart.left_visible_bar_time`, `right_…`; `Ctx::visible`): a
   script that reads them (`reads_view`) reruns once the chart has stopped moving
   (`chart/jobs.rs`, `rerun_view_readers`).
+- **The chart's type** (`chart.is_heikinashi`, `is_renko`, …; `About::kind`, set from
+  `SeriesKind::for_scripts`) is lent to each run, so it needs no new compile. Strategy Lab
+  and the debugger lend it too; the Screener and background alerts run on plain bars, so
+  there it's standard. `chart.is_range` is always false (no range charts).
 - **What old scripts get away with** (`tests::loose_syntax`): before v6 an argument given
   twice keeps the first (`args::Repeats`), a number as a strategy's direction (0 is
   short), `linktoseries`, `//@version = 4`, a comma ending a line. In any version:

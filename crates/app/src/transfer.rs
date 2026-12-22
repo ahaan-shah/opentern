@@ -1622,7 +1622,7 @@ impl App {
         let Some(json) = self.store.value(transfer::RESULT_KEY).filter(|v| !v.is_empty()) else {
             return;
         };
-        let _ = self.store.set_value(transfer::RESULT_KEY, "");
+        self.save_value(transfer::RESULT_KEY, "");
         let Ok(o) = serde_json::from_str::<transfer::Outcome>(&json) else {
             return;
         };

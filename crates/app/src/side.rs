@@ -369,7 +369,7 @@ impl App {
             None => list.push(key.to_string()),
         }
         let json = serde_json::to_string(list).unwrap_or_default();
-        let _ = self.store.set_value(MARKETS_KEY, &json);
+        self.save_value(MARKETS_KEY, &json);
     }
 
     /// The market picker at the top right of the Calendar: the markets
@@ -522,7 +522,7 @@ impl App {
                 }
             }
             let json = serde_json::to_string(&set.iter().collect::<Vec<_>>()).unwrap_or_default();
-            let _ = self.store.set_value(FOLDED_KEY, &json);
+            self.save_value(FOLDED_KEY, &json);
         }
     }
 

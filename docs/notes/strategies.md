@@ -230,7 +230,8 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
 - **Strategy Lab** bottom tab (`app/src/lab.rs`) on the strategy picked in the
   Strategy Report: **Optimize** (tick inputs, from/to/by; maximize net profit, PF,
   Sharpe, Sortino, % profitable, smallest DD, profit÷DD or CAGR; every combination
-  up to 50,000, Random, or Bayesian; a fewest-trades floor; list or heatmap; double-
+  up to 50,000, Random, or Bayesian (8 runs between fits on any computer, so results
+  don't depend on its cores); a fewest-trades floor; list or heatmap; double-
   click a row or click a cell to put those inputs on the chart), **Walk-forward**
   (rolling or anchored in-sample/out-of-sample windows, stitched OOS equity,
   efficiency = OOS profit per bar ÷ IS profit per bar), **Monte Carlo** (shuffle or

@@ -1324,6 +1324,7 @@ impl Chart {
         opentern_series::study::About {
             tick: Some((self.symbol.tick_size, self.symbol.precision())),
             next: self.studies[i].inst.reads_next().then(|| self.next_session()).flatten(),
+            kind: self.style.kind.for_scripts(),
         }
     }
 

@@ -157,14 +157,14 @@ impl App {
             spec.volume = v as f32 / 100.0;
         });
         if spec.tone != before.tone {
-            let _ = self.store.set_value(sound::TONE_KEY, spec.tone.key());
+            self.save_value(sound::TONE_KEY, spec.tone.key());
             sound::preview(spec);
         }
         if spec.repeat != before.repeat {
-            let _ = self.store.set_value(sound::REPEAT_KEY, &spec.repeat.code().to_string());
+            self.save_value(sound::REPEAT_KEY, &spec.repeat.code().to_string());
         }
         if spec.volume != before.volume {
-            let _ = self.store.set_value(sound::VOLUME_KEY, &format!("{:.2}", spec.volume));
+            self.save_value(sound::VOLUME_KEY, &format!("{:.2}", spec.volume));
         }
         if let Some(p) = sound::problem() {
             ui.add_space(6.0);

@@ -1900,6 +1900,9 @@ msgstr "Не удалось открыть буфер обмена: {e}"
 msgid "Couldn't open this image"
 msgstr "Не удалось открыть это изображение"
 
+msgid "Couldn't open this layout"
+msgstr "Не удалось открыть этот макет"
+
 #, message
 msgid "Couldn't paste it: {e}"
 msgstr "Не удалось вставить: {e}"
@@ -9206,6 +9209,10 @@ msgstr "{name}: отклонено"
 #, message
 msgid "{name} didn't trust this device."
 msgstr "{name} не доверяет этому устройству."
+
+#, message
+msgid "{name} is damaged, or saved by a newer Opentern."
+msgstr "Макет «{name}» повреждён или сохранён более новой версией Opentern."
 
 #, message
 msgid "{name} is limiting requests. Trying again in {min} min."

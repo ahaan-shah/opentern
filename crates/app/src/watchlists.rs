@@ -315,7 +315,7 @@ impl App {
             return false;
         }
         let id = self.watchlists[self.active_list].id;
-        let _ = self.store.set_value("watchlist_id", &id.to_string());
+        self.save_value("watchlist_id", &id.to_string());
         true
     }
 

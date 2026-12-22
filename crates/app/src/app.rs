@@ -556,6 +556,14 @@ impl App {
             app.layout_drawings = app.legacy_drawings();
             app.load_drawings();
             app.open_chart();
+            // The layout there is can't be read: what's done now mustn't be
+            // saved over it.
+            if fresh && app.store.layouts().iter().any(|l| l.id == app.layout_id) {
+                let name = app.layout_name.clone();
+                app.unreadable_layout(&name);
+                app.layout_id = crate::workspaces::UNTITLED;
+                app.layout_name = tr("Untitled").to_string();
+            }
         }
         // The first layout is in the store from the start, so a layout made
         // for a new workspace never takes its id.
@@ -1339,7 +1347,7 @@ impl App {
         list.insert(0, s.clone());
         list.truncate(RECENTS_MAX);
         if let Ok(j) = serde_json::to_string(&list) {
-            let _ = self.store.set_value(RECENTS_KEY, &j);
+            self.save_value(RECENTS_KEY, &j);
         }
         self.recents = Some(list);
     }
@@ -1363,7 +1371,7 @@ impl App {
 
     pub(crate) fn set_search_filter(&mut self, f: &opentern_core::SearchFilter) {
         if let Ok(j) = serde_json::to_string(f) {
-            let _ = self.store.set_value(SEARCH_FILTER_KEY, &j);
+            self.save_value(SEARCH_FILTER_KEY, &j);
         }
     }
 
@@ -1793,7 +1801,7 @@ impl App {
     /// Sets the app's chart look (Settings → Chart).
     pub(crate) fn set_app_chart_look(&mut self, style: &ChartStyle) {
         if let Ok(json) = serde_json::to_string(style) {
-            let _ = self.store.set_value(NEW_CHART_LOOK, &json);
+            self.save_value(NEW_CHART_LOOK, &json);
         }
     }
 
@@ -1804,7 +1812,7 @@ impl App {
 
     /// Sets whether new charts show extended hours (Settings → Chart).
     pub(crate) fn set_app_chart_ext(&mut self, on: bool) {
-        let _ = self.store.set_value(NEW_CHART_EXT, if on { "1" } else { "0" });
+        self.save_value(NEW_CHART_EXT, if on { "1" } else { "0" });
     }
 
     pub(crate) fn app_chart_ext(&self) -> bool {

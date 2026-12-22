@@ -540,8 +540,11 @@ a pair with fewer.
   that chart's bar count. A feed nobody reads stays in `reqs`, idle.
 - **Failed saves** go through `App::saving(Unsaved::…, result)` (`app/src/saving.rs`):
   one red card until it's all in, retried every 2 s and on exit. Never drop a store
-  error for something the user made; a one-off (a template) uses `couldnt_save`. Nothing
+  error for something the user made; a one-off (a template) uses `couldnt_save`, a small
+  setting `App::save_value` (never `let _ = store.set_value`). Nothing
   leaves a layout whose save failed (`save_if_auto` and `save_layout_now` return false).
+- **A layout that can't be read** is said (`unreadable_layout`) and never saved over: if
+  it's the only one there at launch, an Untitled one opens instead.
 
 ## Request limits and one quote worker (issue #76, Dec 2026)
 A user switching coins a few times got blocked by Bybit: every
@@ -830,7 +833,7 @@ asked again at once.
   `provider::Shared`, which derefs to the agent for the current route, so a
   change applies at once. Live streams: `provider::websocket` dials through
   `net::dial` (CONNECT or SOCKS5 handshake, then TLS). IBKR's gateway on this
-  machine, and anything on localhost, goes direct.
+  machine, and anything on localhost, goes direct; a gateway elsewhere uses `Shared`.
 - UI: never blocks on a check (`system_now`, `answering_now` ask in the
   background). `proxywatch.rs`: a thread asks every 10 s (`net::check`) and wakes the UI only when the answer changes; the frame then shows
   or clears a red notice (`App::notify_alert`/`clear_alert`, key "proxy"): typed
