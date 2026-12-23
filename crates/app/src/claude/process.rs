@@ -163,6 +163,11 @@ pub enum Event {
     },
     /// One model request's usage (the latest is the context size).
     Request(Usage),
+    /// How much context each model the chat used can hold, in tokens, by
+    /// its id ("" for the one it's on).
+    Room(Vec<(String, u64)>),
+    /// What was said so far was summarized to make room.
+    Compacted,
     Done {
         usage: Usage,
         cost: f64,
@@ -192,6 +197,9 @@ pub enum Event {
         request: String,
         message: Value,
     },
+    /// Something Claude Code asks of its host that the panel can't do (a
+    /// form an MCP server wants filled in): it's told so, or it would wait.
+    Unknown(String),
     /// The CLI withdrew a permission prompt (the turn was interrupted).
     Cancel(String),
     Exited(String),
@@ -246,6 +254,14 @@ impl Client {
             Client::Claude(c) => c.deny(request),
             Client::Codex(c) => c.answer(request, false, false),
             Client::Acp(c) => c.answer(request, false, false),
+        }
+    }
+
+    /// Says no to something the panel can't do (the others' clients answer
+    /// that themselves).
+    pub fn refuse(&self, request: &str) {
+        if let Client::Claude(c) = self {
+            c.refuse(request);
         }
     }
 
@@ -366,6 +382,9 @@ impl ClaudeCode {
         for d in &l.add_dirs {
             cmd.arg("--add-dir").arg(d);
         }
+        if super::accounts::chrome(&l.account) {
+            cmd.arg("--chrome");
+        }
         // If the app dies without closing it (a crash, a kill), the kernel
         // ends Claude Code too, instead of leaving it waiting.
         #[cfg(target_os = "linux")]
@@ -466,6 +485,13 @@ impl ClaudeCode {
             request,
             json!({"behavior": "deny", "message": "The user declined this in Opentern."}),
         );
+    }
+
+    /// The panel can't do what `request` asks.
+    pub fn refuse(&self, request: &str) {
+        self.write(&json!({"type": "control_response", "response": {
+            "subtype": "error", "request_id": request, "error": "Opentern doesn't support this."
+        }}));
     }
 
     pub fn mcp_reply(&self, request: &str, response: Value) {
@@ -770,6 +796,7 @@ pub fn parse(v: &Value) -> Vec<Event> {
             session: s("session_id").to_string(),
             model: s("model").to_string(),
         }),
+        "system" if s("subtype") == "compact_boundary" && !nested => out.push(Event::Compacted),
         "control_response" if v["response"]["request_id"] == EFFORT => {
             let a = &v["response"]["response"]["applied"];
             if let (Some(model), Some(level)) = (a["model"].as_str(), a["effort"].as_str()) {
@@ -854,6 +881,15 @@ pub fn parse(v: &Value) -> Vec<Event> {
                     r.to_string()
                 }
             };
+            let room: Vec<(String, u64)> = v["modelUsage"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .filter_map(|(k, m)| Some((k.clone(), m["contextWindow"].as_u64().filter(|n| *n > 0)?)))
+                .collect();
+            if !room.is_empty() {
+                out.push(Event::Room(room));
+            }
             out.push(Event::Done {
                 usage: Usage::of(&v["usage"]),
                 cost: v["total_cost_usd"].as_f64().unwrap_or(0.0),
@@ -900,7 +936,7 @@ pub fn parse(v: &Value) -> Vec<Event> {
                     request: id,
                     message: r["message"].clone(),
                 }),
-                _ => {}
+                _ => out.push(Event::Unknown(id)),
             }
         }
         "control_cancel_request" => out.push(Event::Cancel(s("request_id").to_string())),
@@ -1020,7 +1056,7 @@ mod tests {
                 log.display()
             ),
         );
-        let run = |effort: Option<&str>| {
+        let run = |effort: Option<&str>, account: &str| {
             let _ = std::fs::remove_file(&log);
             let l = Launch {
                 agent: super::super::Agent::Claude,
@@ -1031,7 +1067,7 @@ mod tests {
                 model: None,
                 resume: None,
                 system: "test".into(),
-                account: String::new(),
+                account: account.to_string(),
                 effort: effort.map(str::to_string),
                 skills: Vec::new(),
             };
@@ -1043,8 +1079,21 @@ mod tests {
             drop(cc);
             std::fs::read_to_string(&log).unwrap()
         };
-        assert!(run(Some("xhigh")).contains("--effort xhigh"));
-        assert!(!run(None).contains("--effort"));
+        // The account opens with Claude in Chrome, or doesn't.
+        let account = dir.join("account");
+        std::fs::create_dir_all(&account).unwrap();
+        let at = account.to_string_lossy().to_string();
+        assert!(run(Some("xhigh"), &at).contains("--effort xhigh"));
+        let plain = run(None, &at);
+        assert!(!plain.contains("--effort") && !plain.contains("--chrome"), "{plain}");
+        let set = |on: bool| {
+            let v = json!({"claudeInChromeDefaultEnabled": on});
+            std::fs::write(account.join(".claude.json"), v.to_string()).unwrap();
+        };
+        set(false);
+        assert!(!run(None, &at).contains("--chrome"));
+        set(true);
+        assert!(run(None, &at).contains("--chrome"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1265,6 +1314,25 @@ mod tests {
             &p(r#"{"type":"control_request","request_id":"r2","request":{"subtype":"mcp_message","server_name":"opentern","message":{"method":"tools/list","id":1}}}"#)[0],
             Event::Mcp { request, .. } if request == "r2"
         ));
+        // Messages as Claude Code 2.1.357 sent them (23 Dec 2026).
+        assert_eq!(
+            p(
+                r#"{"type":"system","subtype":"compact_boundary","session_id":"s","compact_metadata":{"trigger":"manual","pre_tokens":23537,"post_tokens":7477}}"#
+            ),
+            [Event::Compacted]
+        );
+        assert!(p(r#"{"type":"system","subtype":"status","status":"compacting"}"#).is_empty());
+        assert_eq!(
+            p(
+                r#"{"type":"result","subtype":"success","is_error":false,"usage":{},"modelUsage":{"m":{"contextWindow":1000000},"old":{}}}"#
+            )[0],
+            Event::Room(vec![("m".into(), 1_000_000)])
+        );
+        // What the panel can't do is answered, or Claude Code would wait.
+        assert_eq!(
+            p(r#"{"type":"control_request","request_id":"r3","request":{"subtype":"elicitation"}}"#),
+            [Event::Unknown("r3".into())]
+        );
         match &p(
             r#"{"type":"result","subtype":"error_during_execution","is_error":true,"total_cost_usd":0.5,"usage":{"input_tokens":1,"output_tokens":2}}"#,
         )[0]

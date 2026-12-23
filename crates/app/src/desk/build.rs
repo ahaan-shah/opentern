@@ -263,6 +263,8 @@ impl App {
             Some(k) => {
                 self.rename_desk(k, &b.name);
                 self.desks.list[k].tree = Some(tree);
+                // (A workspace that had its own shows the desk again.)
+                self.desks.list[k].base = None;
                 self.save_desks();
             }
             None => {

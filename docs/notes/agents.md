@@ -537,15 +537,33 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   (`opencode::tests::live_catalog`, ignored). HTTP MCP servers
   (`mcpCapabilities.http`). Updates as agy's, plus `usage_update` with
   context size. No plan limits (no usage ring).
-- **Ask first:** OpenCode asks before nothing by default, and no ACP mode
-  asks. Ask first starts it with `OPENCODE_CONFIG_CONTENT` =
-  `acp::OPENCODE_ASK` (edit, bash and webfetch "ask"); it then sends
+- **Ask first** (`oc_rules.rs`): OpenCode asks before nothing by default, and no
+  ACP mode asks. Its rules are a list where the last match wins, and what the app
+  passes in `OPENCODE_CONFIG_CONTENT` comes after the user's own, so a plain
+  "ask" would loosen their "deny". `oc_rules::ask_first` therefore reads each
+  agent's rules (`opencode debug agents`, under a second, no model) and passes
+  them back in order with every "allow" of something that acts made "ask": edits,
+  the shell, web fetches, the browser and other MCP servers' tools
+  (`<server>_<tool>`, `*_*`). Reading and the app's own tools stay as they are.
+  Without an answer (1.x) it's the short list, `PLAIN`. It then sends
   `session/request_permission` (allow once / always / reject), shown as the
-  usual cards. Auto sets nothing, so the user's own OpenCode settings
+  usual cards; one for a script names the other server's tool in it
+  (`acp::others_tool`). Never print those rules or the config: they can hold keys.
+  Auto sets nothing, so the user's own OpenCode settings
   decide (overriding them could auto-allow what they denied). The setting
   holds only for that process (checked: a later run without it didn't ask),
   so a chat whose mode changed restarts OpenCode on its next message
   (`Client::restart_for`), resuming its session.
+- **Its thread:** reading the rules first means OpenCode starts on a thread, and
+  on Linux an agent dies with the *thread* that started it (`PR_SET_PDEATHSIG`),
+  not the app. So that thread stays, as the one that reads its output
+  (`acp::Boot`).
+- **OpenCode's terms** (read 23 Dec 2026): they cover its hosted services (the
+  website and its models, the free ones too); the program is MIT. They forbid
+  extracting data or output from the services automatically. The app only sends
+  what the user sends, through documented ways (`acp`, `api`, `debug agents`, its
+  config). **Tests and scripts never use its hosted models**: a local one
+  (Ollama) with the `opencode` provider off, or none.
 - **The app's tools:** OpenCode 2.x calls MCP tools from a script in an
   "execute" step (`tools.opentern.get_chart({})`, after `tools.search`);
   the script comes in a later update. The panel waits for it and shows the
@@ -635,7 +653,7 @@ listed as you type, "exactly like the CLIs", in the panel's own look.
   Ask first, Accept edits, Auto, Plan (Claude's `manual`, `acceptEdits`,
   `auto`, `plan`; agy's `default`, `accept-edits`, `auto`, `plan`, checked
   live from its `session/new`); Codex Ask first (`untrusted`) and Auto
-  (`on-request`); OpenCode Ask first (Build, started with `OPENCODE_ASK`),
+  (`on-request`); OpenCode Ask first (Build, started with `oc_rules::ask_first`),
   Build and Plan, through its `mode` config option (`mode_option_of`; it
   has no `modes` list). Ask first is in every one. Each agent remembers its
   own (`Claude::modes`, saved like efforts); a mode an agent hasn't got
@@ -880,3 +898,37 @@ never takes it off screen for a job.
 - **A visit** (`Visit`) opens a workspace of its own on the other desk with a copy of the
   chart, and goes home 2.5 s after the turn ends, taking changes to the chart along. A chip
   in the title row goes home at once. If the user went elsewhere meanwhile, nobody is moved.
+
+## Context, compactions and the user's other tools (23 Dec 2026)
+All seen live that day (Claude Code 2.1.357, Codex 0.179, agy 1.6.3, OpenCode 2.6.4).
+
+| | How much the model holds (`Event::Room`) | A compaction (`Event::Compacted`) |
+|---|---|---|
+| Claude Code | `result.modelUsage[<model>].contextWindow` (helpers' models are listed too: `room_of` picks the chat's) | `system` / `compact_boundary`, for its own and for `/compact` |
+| Codex | `thread/tokenUsage/updated` → `modelContextWindow` | a `contextCompaction` item completed (`thread/compacted` is the old way, not read) |
+| Antigravity | `usage_update.size` | never says so: no line |
+| OpenCode | `usage_update.size` | `session_info_update` with `_meta["opencode/compaction"].status` "completed" |
+
+- The usage card shows the context as a meter once both numbers are known, else
+  the "Context now" row. A compaction sets the context to 0 (not known) until the
+  next request: Claude Code's `post_tokens` leaves out the system prompt and tools.
+  Codex gives only `last.totalTokens` right after one.
+- The line in the chat is an `Item::Note` with `line: true`, saved with the chat.
+- **Claude in Chrome:** `claude -p` leaves it out unless started with `--chrome`; the
+  terminal adds it by the user's own setting (`claudeInChromeDefaultEnabled` in the
+  account's `.claude.json`, from `/chrome`). The panel reads that setting
+  (`accounts::chrome`) and passes the flag; it never turns it on by itself.
+  Connectors, plugins and the user's own MCP servers load by themselves, and ask
+  through `can_use_tool` like any tool.
+- **Codex asks before another server's tool** with `mcpServer/elicitation/request`
+  (`_meta.codex_approval_kind: "mcp_tool_call"`), answered `{action, content, _meta:
+  {persist: "session"}}`, not with a `decision`. Refusing it (as before) failed every
+  such call. Real forms and pages are declined.
+- A request Claude Code makes of its host that the panel doesn't know (an MCP
+  server's form) is answered with an error (`Event::Unknown`), or it would wait.
+- **Antigravity** asks before other servers' tools itself. **OpenCode** loads them too,
+  but doesn't ask in Ask first: its rules go by name (`"<server>_*": "ask"`), and a
+  catch-all `"*": "ask"` would need "allow" rules that undo the user's own stricter ones.
+- Other servers' tools read "Gmail: search threads" (`other_tool`).
+- `live_desk` (ignored; uses the account, Haiku) drives a real agent over desks, groups,
+  a compaction and Chrome's list of browsers.

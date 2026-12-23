@@ -229,8 +229,7 @@ impl App {
             return;
         }
         let shown: Vec<String> = {
-            let files = self.explorer_files();
-            let dirs = self.script_dirs();
+            let (files, dirs) = self.explorer_shows();
             let order = self.explorer_order().clone();
             let own = order_name(&last, &last);
             let own = names.contains(&own) || order.get(&dir).is_some_and(|o| o.contains(&own));

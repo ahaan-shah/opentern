@@ -1767,6 +1767,12 @@ msgstr "憲法記念日"
 msgid "Constitution Memorial Day"
 msgstr "憲法記念日"
 
+msgid "Context"
+msgstr "コンテキスト"
+
+msgid "Context compacted"
+msgstr "コンテキストを要約しました"
+
 msgid "Context now"
 msgstr "現在のコンテキスト"
 
@@ -3160,11 +3166,17 @@ msgstr "総利益"
 msgid "Group"
 msgstr "グループ化"
 
+msgid "Group drawings"
+msgstr "描画をグループ化"
+
 msgid "Group selected drawings"
 msgstr "選択した描画をグループ化"
 
 msgid "Group {n}"
 msgstr "グループ {n}"
+
+msgid "Grouped drawings"
+msgstr "描画をグループ化しました"
 
 msgid "Groups of drawings"
 msgstr "描画のグループ"
@@ -6224,6 +6236,12 @@ msgstr "上でチェックした項目の既存データを削除します。先
 msgid "Rename"
 msgstr "名前を変更"
 
+msgid "Rename a group"
+msgstr "グループの名前を変更"
+
+msgid "Renamed a group"
+msgstr "グループの名前を変更しました"
+
 msgid "Renko"
 msgstr "練行足"
 
@@ -6441,6 +6459,9 @@ msgstr "IBKRのClient Portalゲートウェイを起動してログインし、I
 msgid "Run a command"
 msgstr "コマンドを実行"
 
+msgid "Run on"
+msgstr "実行先"
+
 msgid "Run the Strategy Lab"
 msgstr "ストラテジーラボを実行"
 
@@ -6461,6 +6482,10 @@ msgstr "ランアップ"
 
 msgid "Running total from the best price"
 msgstr "最良気配からの累計"
+
+#, message
+msgid "Running {file} on {chart} in {place}."
+msgstr "{place}の{chart}で{file}を実行しています。"
 
 msgid "Running…"
 msgstr "実行中…"
@@ -6539,6 +6564,9 @@ msgstr "すべて保存"
 
 msgid "Save and add to the chart"
 msgstr "保存してチャートに追加"
+
+msgid "Save and run on {name} in {place}"
+msgstr "保存して{place}の{name}で実行"
 
 msgid "Save and update the chart"
 msgstr "保存してチャートを更新"
@@ -6963,6 +6991,9 @@ msgstr "表示する時間足"
 
 msgid "Show or hide"
 msgstr "表示/非表示"
+
+msgid "Show or hide hidden files"
+msgstr "隠しファイルの表示を切り替え"
 
 msgid "Show or hide the files"
 msgstr "ファイルの表示を切り替え"
@@ -8172,6 +8203,12 @@ msgstr "データサービスから予期しない応答がありました。"
 
 msgid "Ungroup"
 msgstr "グループ解除"
+
+msgid "Ungroup drawings"
+msgstr "描画のグループを解除"
+
+msgid "Ungrouped drawings"
+msgstr "描画のグループを解除しました"
 
 msgid "Union Budget session"
 msgstr "連邦予算セッション"

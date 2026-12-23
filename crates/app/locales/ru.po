@@ -1767,6 +1767,12 @@ msgstr "День Конституции"
 msgid "Constitution Memorial Day"
 msgstr "День памяти Конституции"
 
+msgid "Context"
+msgstr "Контекст"
+
+msgid "Context compacted"
+msgstr "Контекст сжат"
+
 msgid "Context now"
 msgstr "Контекст сейчас"
 
@@ -3160,11 +3166,17 @@ msgstr "Валовая прибыль"
 msgid "Group"
 msgstr "Сгруппировать"
 
+msgid "Group drawings"
+msgstr "Сгруппировать рисунки"
+
 msgid "Group selected drawings"
 msgstr "Сгруппировать выбранные рисунки"
 
 msgid "Group {n}"
 msgstr "Группа {n}"
+
+msgid "Grouped drawings"
+msgstr "Рисунки сгруппированы"
 
 msgid "Groups of drawings"
 msgstr "Группы рисунков"
@@ -6224,6 +6236,12 @@ msgstr "Удаляет имеющееся для отмеченных выше �
 msgid "Rename"
 msgstr "Переименовать"
 
+msgid "Rename a group"
+msgstr "Переименовать группу"
+
+msgid "Renamed a group"
+msgstr "Группа переименована"
+
 msgid "Renko"
 msgstr "Ренко"
 
@@ -6441,6 +6459,9 @@ msgstr "Запустите шлюз Client Portal IBKR и войдите; зат
 msgid "Run a command"
 msgstr "Выполнить команду"
 
+msgid "Run on"
+msgstr "Запустить на"
+
 msgid "Run the Strategy Lab"
 msgstr "Запустить лабораторию стратегий"
 
@@ -6461,6 +6482,10 @@ msgstr "Рост"
 
 msgid "Running total from the best price"
 msgstr "Накопленный итог от лучшей цены"
+
+#, message
+msgid "Running {file} on {chart} in {place}."
+msgstr "{file} работает на {chart} ({place})."
 
 msgid "Running…"
 msgstr "Выполняется…"
@@ -6539,6 +6564,9 @@ msgstr "Сохранить все"
 
 msgid "Save and add to the chart"
 msgstr "Сохранить и добавить на график"
+
+msgid "Save and run on {name} in {place}"
+msgstr "Сохранить и запустить на {name} ({place})"
 
 msgid "Save and update the chart"
 msgstr "Сохранить и обновить график"
@@ -6963,6 +6991,9 @@ msgstr "Показывать на интервалах"
 
 msgid "Show or hide"
 msgstr "Показать или скрыть"
+
+msgid "Show or hide hidden files"
+msgstr "Показать или скрыть скрытые файлы"
 
 msgid "Show or hide the files"
 msgstr "Показать или скрыть файлы"
@@ -8172,6 +8203,12 @@ msgstr "Неожиданный ответ службы данных."
 
 msgid "Ungroup"
 msgstr "Разгруппировать"
+
+msgid "Ungroup drawings"
+msgstr "Разгруппировать рисунки"
+
+msgid "Ungrouped drawings"
+msgstr "Рисунки разгруппированы"
 
 msgid "Union Budget session"
 msgstr "Сессия бюджета Индии"

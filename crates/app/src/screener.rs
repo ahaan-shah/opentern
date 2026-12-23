@@ -685,6 +685,22 @@ impl Default for Screener {
     }
 }
 
+/// A coin's price step, from its closes: the lists here know only the pairs'
+/// names, and a coin at 0.2834 isn't "0.28". (Stocks' prices come with
+/// rounding noise, and their step is known.)
+fn finer_tick(s: &Symbol, closes: &[f64]) -> f64 {
+    let places = |x: f64| {
+        (0..=10).find(|&d| {
+            let v = x * 10f64.powi(d);
+            (v - v.round()).abs() < 1e-6
+        })
+    };
+    match (s.kind, closes.iter().filter_map(|x| places(*x)).max()) {
+        (AssetKind::Crypto, Some(d)) => s.tick_size.min(10f64.powi(-d)),
+        _ => s.tick_size,
+    }
+}
+
 fn sym(id: &str, kind: AssetKind) -> Symbol {
     let ex = id.split(':').next().unwrap_or("");
     Symbol {
@@ -1336,6 +1352,7 @@ impl App {
             }
             got = true;
             if let Some(r) = sc.rows.iter_mut().find(|r| r.symbol.id == c.id && !r.done) {
+                r.symbol.tick_size = finer_tick(&r.symbol, &c.measured.trend);
                 r.values = c.measured.values;
                 r.series = c.measured.series;
                 r.trend = c.measured.trend;
@@ -2805,6 +2822,16 @@ mod tests {
 
     /// Save template, change the setup, then one click brings it back and
     /// runs it; Create new list keeps the matches in a list of their own.
+    #[test]
+    fn a_cheap_coin_keeps_its_decimals() {
+        let coin = sym("BINANCE:TRXUSDT", AssetKind::Crypto);
+        assert_eq!(finer_tick(&coin, &[0.2834, 0.28, 0.281]), 1e-4);
+        assert_eq!(finer_tick(&coin, &[47_162.19, 47_000.0]), 0.01);
+        assert_eq!(finer_tick(&coin, &[]), 0.01);
+        let stock = sym("NASDAQ:AAPL", AssetKind::Stock);
+        assert_eq!(finer_tick(&stock, &[341.820_007_3]), 0.01);
+    }
+
     #[test]
     fn templates_and_a_list_of_the_matches() {
         use crate::drive::Driver;

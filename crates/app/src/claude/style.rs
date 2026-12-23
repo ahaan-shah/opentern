@@ -4,7 +4,7 @@
 
 use crate::motion;
 use crate::theme::{self, Theme};
-use egui::{Align2, Color32, Painter, Rect, Response, Sense, Stroke, Ui, pos2, vec2};
+use egui::{Align2, Color32, Painter, Pos2, Rect, Response, Sense, Stroke, Ui, pos2, vec2};
 
 /// A card's rounding.
 pub const CARD: u8 = 18;
@@ -57,6 +57,21 @@ pub fn marker(p: &Painter, r: Rect, x: f32, color: Color32, behind: Color32) {
     let c = pos2(x, r.center().y);
     p.rect_filled(Rect::from_center_size(c, vec2(8.0, r.height() + 2.0)), 0, behind);
     p.rect_filled(Rect::from_center_size(c, vec2(3.0, r.height() + 7.0)), 1.5, color);
+}
+
+/// Send's arrow: short and thick, its ends and corners round (the icon
+/// font's is a hairline at this size).
+pub fn arrow_up(p: &Painter, c: Pos2, ink: Color32) {
+    const W: f32 = 2.4;
+    let (tip, foot) = (c - vec2(0.0, 5.6), c + vec2(0.0, 5.6));
+    let (l, r) = (tip + vec2(-5.0, 5.0), tip + vec2(5.0, 5.0));
+    // (Paths: a straight segment would snap to the pixels, off its ends.)
+    for path in [vec![tip, c, foot], vec![l, tip, r]] {
+        p.add(egui::Shape::line(path, Stroke::new(W, ink)));
+    }
+    for q in [tip, foot, l, r] {
+        p.circle_filled(q, W / 2.0, ink);
+    }
 }
 
 /// An icon button, highlighted like the app's other ones.

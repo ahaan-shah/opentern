@@ -71,9 +71,14 @@ pub fn fetch(
 
 /// One call of OpenCode's API, given up on after 30 s.
 fn api(exe: &Path, cwd: &Path, op: &str) -> Option<Value> {
+    call(exe, cwd, &["api", op], Duration::from_secs(30))
+}
+
+/// What an OpenCode command that prints JSON says, waited for up to `most`.
+pub(super) fn call(exe: &Path, cwd: &Path, args: &[&str], most: Duration) -> Option<Value> {
     let mut cmd = Command::new(exe);
     let _relay = super::proxy::apply(&mut cmd);
-    cmd.args(["api", op])
+    cmd.args(args)
         .current_dir(cwd)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -91,7 +96,7 @@ fn api(exe: &Path, cwd: &Path, op: &str) -> Option<Value> {
         let _ = out.read_to_string(&mut s);
         let _ = tx.send(s);
     });
-    let text = rx.recv_timeout(Duration::from_secs(30));
+    let text = rx.recv_timeout(most);
     let _ = child.kill();
     let _ = child.wait();
     serde_json::from_str(&text.ok()?).ok()

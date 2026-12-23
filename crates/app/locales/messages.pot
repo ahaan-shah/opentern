@@ -1767,6 +1767,12 @@ msgstr ""
 msgid "Constitution Memorial Day"
 msgstr ""
 
+msgid "Context"
+msgstr ""
+
+msgid "Context compacted"
+msgstr ""
+
 msgid "Context now"
 msgstr ""
 
@@ -3160,10 +3166,16 @@ msgstr ""
 msgid "Group"
 msgstr ""
 
+msgid "Group drawings"
+msgstr ""
+
 msgid "Group selected drawings"
 msgstr ""
 
 msgid "Group {n}"
+msgstr ""
+
+msgid "Grouped drawings"
 msgstr ""
 
 msgid "Groups of drawings"
@@ -6224,6 +6236,12 @@ msgstr ""
 msgid "Rename"
 msgstr ""
 
+msgid "Rename a group"
+msgstr ""
+
+msgid "Renamed a group"
+msgstr ""
+
 msgid "Renko"
 msgstr ""
 
@@ -6441,6 +6459,9 @@ msgstr ""
 msgid "Run a command"
 msgstr ""
 
+msgid "Run on"
+msgstr ""
+
 msgid "Run the Strategy Lab"
 msgstr ""
 
@@ -6460,6 +6481,10 @@ msgid "Run-up"
 msgstr ""
 
 msgid "Running total from the best price"
+msgstr ""
+
+#, message
+msgid "Running {file} on {chart} in {place}."
 msgstr ""
 
 msgid "Running…"
@@ -6538,6 +6563,9 @@ msgid "Save all"
 msgstr ""
 
 msgid "Save and add to the chart"
+msgstr ""
+
+msgid "Save and run on {name} in {place}"
 msgstr ""
 
 msgid "Save and update the chart"
@@ -6962,6 +6990,9 @@ msgid "Show on intervals"
 msgstr ""
 
 msgid "Show or hide"
+msgstr ""
+
+msgid "Show or hide hidden files"
 msgstr ""
 
 msgid "Show or hide the files"
@@ -8171,6 +8202,12 @@ msgid "Unexpected reply from the data service."
 msgstr ""
 
 msgid "Ungroup"
+msgstr ""
+
+msgid "Ungroup drawings"
+msgstr ""
+
+msgid "Ungrouped drawings"
 msgstr ""
 
 msgid "Union Budget session"

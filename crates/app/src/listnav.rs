@@ -72,6 +72,13 @@ pub fn has(ctx: &Context, id: Id) -> bool {
     owner(ctx).is_some_and(|o| o.id == id)
 }
 
+/// Whether keys pressed now go to list `id`: it has the keyboard and was on
+/// screen last frame. For keys of its own beyond its `Claim`.
+pub fn hears(ctx: &Context, id: Id) -> bool {
+    let pass = ctx.cumulative_pass_nr();
+    owner(ctx).is_some_and(|o| o.id == id && pass.saturating_sub(o.pass) <= 1) && free(ctx)
+}
+
 /// Puts list `id`'s cursor on `key` before `List::begin`, for a list
 /// that also moves it by other means (the explorer's paste).
 pub fn put_cursor<K: Clone + PartialEq + Send + Sync + 'static>(ctx: &Context, id: Id, key: Option<K>) {

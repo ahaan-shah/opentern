@@ -1022,6 +1022,16 @@ The outermost level, the maintainer's idea: desk > workspaces > layouts. Code in
   the toolbar and date ranges with them; either can be taken off.
 - **A panel that isn't on the desk** still opens when something asks for it (a shortcut,
   an alert, the agent): as a drawer over the desk, resizable, with "Add to desk".
+- **The chart over a desk without one** (`glance.rs`, the maintainer, 23 Dec 2026): Run
+  brings it up, on the side away from the Editor, and so does Charts in the Panels menu.
+  "Open in new workspace" gives that workspace an arrangement of its own
+  (`Panels::own`): while it shows, `Desk::tree` is the workspace's and `Desk::base` the
+  desk's, put back on leaving (`wear_tree`). **What's saved or offered as the desk's is
+  `Desk::kept()`**, never `tree`.
+- **Run on** (`reach.rs`, `editor/run_on.rs`): `open_charts` lists every desk's charts by
+  `Chart::key`; a desk not visited yet is read into `Desks::parked` for it. A script sent
+  to one waits in `Desks::to_run` until that chart is polled (`sync_scripts`), at once if
+  it's on screen. Run keeps to the picked chart until Opentern closes.
 - **Workspaces are independent** (`work.rs`): each holds the Editor's files, the agent's
   chat and `Panels` (what's open, in front or folded, and what each panel shows: market,
   Screener setup, watchlist, tabs). **State a panel shows and the user picks goes in

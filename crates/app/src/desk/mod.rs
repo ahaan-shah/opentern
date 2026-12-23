@@ -12,12 +12,15 @@
 mod agent;
 mod build;
 mod dock;
+mod glance;
+mod reach;
 mod tree;
 mod wall;
 mod window;
 
 pub(crate) use agent::Visit;
 pub(crate) use build::Builder;
+pub(crate) use reach::ChartAt;
 pub use tree::{Node, Piece};
 pub(crate) use window::{charts, charts_mut};
 
@@ -58,6 +61,9 @@ const FOLD_ROOM: f32 = 38.0;
 pub(crate) struct Open {
     pub(crate) widget: Option<Widget>,
     pub(crate) tab: Option<Tab>,
+    /// The chart, over a desk that has none (`glance.rs`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) chart: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -69,6 +75,9 @@ pub struct Desk {
     /// What's on it; none is the main desk, which has everything.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tree: Option<Node>,
+    /// Its own tree, while the workspace shown has another (`glance.rs`).
+    #[serde(skip)]
+    base: Option<Node>,
     /// The main desk's own arrangement, once its docks were moved.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     plan: Option<Node>,
@@ -92,6 +101,7 @@ impl Desk {
             id: MAIN,
             name: String::new(),
             tree: None,
+            base: None,
             plan: None,
             layouts: Vec::new(),
             open: Open::default(),
@@ -102,8 +112,21 @@ impl Desk {
 
     /// What its small pictures show: its panels where they are.
     fn picture(&self) -> Node {
-        let own = self.tree.as_ref().or(self.plan.as_ref());
+        let own = self.kept().or(self.plan.as_ref());
         own.cloned().unwrap_or_else(Node::classic)
+    }
+
+    /// As it's saved.
+    fn without_own(mut self) -> Desk {
+        if let Some(b) = self.base.take() {
+            self.tree = Some(b);
+        }
+        self
+    }
+
+    /// What's on it, whatever the workspace shown has.
+    fn kept(&self) -> Option<&Node> {
+        self.base.as_ref().or(self.tree.as_ref())
     }
 
     pub fn title(&self) -> String {
@@ -234,6 +257,10 @@ pub struct Desks {
     to_open: Vec<window::SavedWindow>,
     /// The agent took the user somewhere for a job (`agent.rs`).
     pub(crate) visit: Option<Visit>,
+    /// The chart is over the desk, which has none (`glance.rs`).
+    pub(crate) glance: bool,
+    /// Scripts for charts on other desks, by the chart's key (`reach.rs`).
+    to_run: Vec<(u64, String)>,
 }
 
 impl Desks {
@@ -299,6 +326,8 @@ impl Desks {
             asked: Vec::new(),
             to_open: saved.windows,
             visit: None,
+            glance: false,
+            to_run: Vec::new(),
         }
     }
 
@@ -414,6 +443,7 @@ impl App {
         self.desks.list[k].open = Open {
             widget: self.layout.widget,
             tab: self.layout.tab,
+            chart: self.desks.glance,
         };
         let row = self.park_row();
         self.desks.parked.insert(self.desks.list[k].id, row);
@@ -433,6 +463,7 @@ impl App {
         let open = self.desks.list[k].open;
         self.layout.widget = open.widget;
         self.layout.tab = open.tab;
+        self.desks.glance = open.chart;
         self.desks.asked_for = open;
         self.panel_rect = None;
         self.save_desks();
@@ -496,19 +527,24 @@ impl App {
     }
 
     fn show_its_charts(&mut self, k: usize) {
+        self.parked_row(k);
         let id = self.desks.list[k].id;
-        if let Some(row) = self.desks.parked.remove(&id) {
-            self.show_row(row);
-            return;
+        let row = self.desks.parked.remove(&id);
+        let row = row.unwrap_or_else(|| Workspaces::untitled(self.blank_state()));
+        self.show_row(row);
+    }
+
+    /// The workspaces of a desk that isn't on screen, read from where
+    /// they're saved the first time. None: it has none yet.
+    fn parked_row(&mut self, k: usize) -> Option<&mut Workspaces> {
+        let id = self.desks.list[k].id;
+        if !self.desks.parked.contains_key(&id) {
+            let rows = self.store.value(&Desks::key_of(id));
+            let rows = rows.and_then(|j| serde_json::from_str(&j).ok())?;
+            let row = self.read_rows(rows)?;
+            self.desks.parked.insert(id, row);
         }
-        let rows = self
-            .store
-            .value(&self.desks.rows_key())
-            .and_then(|j| serde_json::from_str(&j).ok());
-        if !rows.is_some_and(|r| self.install_rows(r)) {
-            let state = self.blank_state();
-            self.show_row(Workspaces::untitled(state));
-        }
+        self.desks.parked.get_mut(&id)
     }
 
     /// A new desk with `tree` on it, shown. It starts with the charts that
@@ -553,7 +589,8 @@ impl App {
     /// `desk:agent`, `desk:code`, `desk:tabs`, `desk:scan` or
     /// `desk:many` (twelve small tiles; a desk in use),
     /// `desk:window` (one in a window of its own), `desk:folded` (a side
-    /// panel folded), `desk:below`, `desk:side` or `desk:swap` (the main
+    /// panel folded), `desk:glance` (the chart over a desk without one;
+    /// `desk:own` in a workspace of its own), `desk:below`, `desk:side` or `desk:swap` (the main
     /// desk's docks moved), and `desk:visit` (the agent on another desk;
     /// look within two seconds).
     pub(crate) fn desk_still(&mut self, what: &str) {
@@ -692,6 +729,19 @@ impl App {
                 }
                 let _ = self.desk_visit(0, &serde_json::json!({"desk": "Optimize"}));
             }
+            // A chart over a desk that has none.
+            "glance" => {
+                if let Some(n) = made(&[EDITOR, WATCH]) {
+                    self.add_desk("Code", n);
+                    self.glance_at_chart();
+                }
+            }
+            "own" => {
+                if let Some(n) = made(&[EDITOR, WATCH]) {
+                    self.add_desk("Code", n);
+                    self.chart_to_workspace();
+                }
+            }
             "folded" => {
                 if let Some(n) = build {
                     self.add_desk("Watch", n);
@@ -810,7 +860,8 @@ impl App {
         }
         // Esc gives the desk back, when nothing else wants it.
         let drawers = !self.desks.docked
-            && (self.layout.widget.is_some_and(|x| !self.desk_shows(Piece::Widget(x)))
+            && (self.glancing()
+                || self.layout.widget.is_some_and(|x| !self.desk_shows(Piece::Widget(x)))
                 || self.layout.tab.is_some_and(|x| !self.desk_shows(Piece::Tab(x))));
         if self.desks.max.is_some() && !self.desks.building && !drawers && self.esc_is_free(ui.ctx()) {
             self.leave_whole();
@@ -831,6 +882,7 @@ impl App {
     /// another's stacks.
     pub(crate) fn show_open(&mut self, open: Open, max: Option<Piece>, before: Open, fronts: &[(Piece, bool)]) {
         (self.layout.widget, self.layout.tab) = (open.widget, open.tab);
+        self.desks.glance = open.chart;
         self.desks.asked_for = open;
         self.desks.clicked = None;
         (self.desks.max, self.desks.before) = (max, before);
@@ -897,6 +949,7 @@ impl App {
         let now = Open {
             widget: self.layout.widget,
             tab: self.layout.tab,
+            chart: self.desks.glance,
         };
         self.desks.asked_for = now;
         // The whole desk is one panel's: asking for another gives it back.
@@ -1143,6 +1196,7 @@ impl App {
             self.desks.before = Open {
                 widget: self.layout.widget.filter(|_| !matches!(p, Piece::Widget(_))),
                 tab: self.layout.tab.filter(|_| !matches!(p, Piece::Tab(_))),
+                ..Open::default()
             };
             if self.desks.before.widget.is_some() {
                 self.layout.widget = None;
@@ -1301,9 +1355,13 @@ impl App {
             self.layout.widget = None;
         } else if esc && tab.is_some() {
             self.layout.tab = None;
+        } else if esc {
+            self.desks.glance = false;
         }
         let k = motion::glide(ctx, Id::new("desk-drawer-tab"), tab.is_some());
         self.desks.drawer.tab = tab.or(self.desks.drawer.tab);
+        let up = (self.layout.panel_h + DRAWER_H).min(area.height() * 0.9);
+        self.chart_drawer(ctx, t, area, area.bottom() - up * k);
         if k > 0.001
             && let Some(x) = self.desks.drawer.tab
         {
@@ -1311,7 +1369,7 @@ impl App {
             let h = (self.layout.panel_h + DRAWER_H).min(most);
             let r = Rect::from_min_max(pos2(area.left(), area.bottom() - h), area.max).shrink(GAP);
             let r = r.translate(vec2(0.0, (1.0 - k) * 40.0));
-            let d = self.desk_drawer(ctx, t, Piece::Tab(x), r, k);
+            let d = self.desk_drawer(ctx, t, Piece::Tab(x), tree::Side::Bottom, r, k);
             if d != 0.0 {
                 self.layout.panel_h = (h - DRAWER_H - d).clamp(140.0, (most - DRAWER_H).max(140.0));
             }
@@ -1325,7 +1383,7 @@ impl App {
             let wide = self.layout.widget_w.min(most);
             let r = Rect::from_min_max(pos2(area.right() - wide, area.top()), area.max).shrink(GAP);
             let r = r.translate(vec2((1.0 - k) * 40.0, 0.0));
-            let d = self.desk_drawer(ctx, t, Piece::Widget(x), r, k);
+            let d = self.desk_drawer(ctx, t, Piece::Widget(x), tree::Side::Right, r, k);
             if d != 0.0 {
                 self.layout.widget_w = (wide - d).clamp(SIDE_MIN, SIDE_MAX.min(most).max(SIDE_MIN));
             }
@@ -1333,12 +1391,12 @@ impl App {
     }
 
     /// Returns how far its inner edge was dragged this frame.
-    fn desk_drawer(&mut self, ctx: &egui::Context, t: &Theme, p: Piece, r: Rect, k: f32) -> f32 {
-        let side = matches!(p, Piece::Widget(_));
+    fn desk_drawer(&mut self, ctx: &egui::Context, t: &Theme, p: Piece, from: tree::Side, r: Rect, k: f32) -> f32 {
         let mut shut = false;
         let mut keep = false;
+        let mut apart = false;
         let mut pulled = 0.0;
-        egui::Area::new(drawer_id(side))
+        egui::Area::new(drawer_id(p))
             .order(egui::Order::Middle)
             .constrain(false)
             .fixed_pos(r.min)
@@ -1362,6 +1420,9 @@ impl App {
                         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                             keep =
                                 small_button(ui, t, &format!("{}  {}", ph::PLUS, tr("Add to desk")), false).clicked();
+                            if p == Piece::Charts {
+                                apart = glance::apart_button(ui, t);
+                            }
                         });
                     });
                 });
@@ -1370,21 +1431,20 @@ impl App {
                 self.desk_piece(ui, t, p, r.with_min_y(strip.bottom()).shrink2(vec2(1.0, 1.0)));
                 round_edge(ui, t, r);
                 // Its inner edge sizes it.
-                let edge = if side {
-                    r.with_max_x(r.left() + 6.0)
-                } else {
-                    r.with_max_y(r.top() + 6.0)
-                };
-                pulled = w::quiet_handle(ui, t, edge, "desk-drawer-edge", side);
+                let edge = glance::inner_edge(r, from);
+                pulled = w::quiet_handle(ui, t, edge, "desk-drawer-edge", from.across());
             });
         if keep {
             self.put_on_desk(p, None);
         }
+        if apart {
+            self.chart_to_workspace();
+        }
         if shut {
-            if side {
-                self.layout.widget = None;
-            } else {
-                self.layout.tab = None;
+            match p {
+                Piece::Widget(_) => self.layout.widget = None,
+                Piece::Tab(_) => self.layout.tab = None,
+                _ => self.desks.glance = false,
             }
         }
         pulled
@@ -1393,7 +1453,7 @@ impl App {
     /// The click landed in the drawer with the bottom panels (the Editor's,
     /// say), which isn't in the window's own layer.
     pub(crate) fn in_tab_drawer(&self, layer: egui::LayerId) -> bool {
-        self.desk_tree().is_some() && layer.id == drawer_id(false)
+        self.desk_tree().is_some() && layer.id == drawer_id(Piece::Tab(Tab::Editor))
     }
 
     // ------------------------------------------------- the title row's
@@ -1585,13 +1645,13 @@ impl App {
             Some(Do::Show(k)) => self.switch_desk(k),
             Some(Do::New) => self.open_builder(None, None),
             Some(Do::Copy(k)) => {
-                let tree = self.desks.list[k].tree.clone().unwrap_or_else(Node::classic);
+                let tree = self.desks.list[k].kept().cloned().unwrap_or_else(Node::classic);
                 self.open_builder(Some(tree), None);
             }
             Some(Do::Change(k)) => {
                 self.switch_desk(k);
                 if self.desks.current == k {
-                    self.open_builder(self.desks.list[k].tree.clone(), Some(k));
+                    self.open_builder(self.desks.list[k].kept().cloned(), Some(k));
                 }
             }
             // The menu stays: it shows the desk is gone.
@@ -1642,14 +1702,15 @@ impl App {
         done
     }
 
-    /// A piece that isn't on the desk: a panel opens over it, the charts and
-    /// their bars take their usual place on it.
+    /// A piece that isn't on the desk: a panel or the chart opens over it,
+    /// the charts' bars take their usual place on it.
     fn open_missing(&mut self, p: Piece) {
         self.settings = None;
         match p {
             Piece::Tab(x) => self.layout.tab = Some(x),
             Piece::Widget(x) => self.layout.widget = Some(x),
             Piece::Overview => self.set_overview(true),
+            Piece::Charts => self.glance_at_chart(),
             // The charts' bars come with the charts.
             _ if p.is_bar() && !self.desk_has_charts() => {
                 self.put_on_desk(Piece::Charts, None);
@@ -1679,6 +1740,10 @@ impl App {
             }
         };
         self.desks.list[k].tree = Some(new.unwrap_or(old));
+        // Onto the desk too, where this workspace has its own.
+        if let Some(b) = self.desks.list[k].base.take_if(|b| !b.has(p)) {
+            self.desks.list[k].base = Node::with_usual(Some(b.clone()), p).or(Some(b));
+        }
         self.desks.max = None;
         self.ws.changed += 1;
         self.save_desks();
@@ -1736,8 +1801,13 @@ fn corner_at(p: Piece) -> egui::Vec2 {
     }
 }
 
-fn drawer_id(side: bool) -> Id {
-    Id::new(("desk-drawer", side))
+fn drawer_id(p: Piece) -> Id {
+    let kind = match p {
+        Piece::Widget(_) => 0,
+        Piece::Tab(_) => 1,
+        _ => 2,
+    };
+    Id::new(("desk-drawer", kind))
 }
 
 /// Shortens `s` to `max` characters with an ellipsis.

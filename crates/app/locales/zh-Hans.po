@@ -1767,6 +1767,12 @@ msgstr "宪法日"
 msgid "Constitution Memorial Day"
 msgstr "宪法纪念日"
 
+msgid "Context"
+msgstr "上下文"
+
+msgid "Context compacted"
+msgstr "上下文已总结"
+
 msgid "Context now"
 msgstr "当前上下文"
 
@@ -3160,11 +3166,17 @@ msgstr "总盈利"
 msgid "Group"
 msgstr "编组"
 
+msgid "Group drawings"
+msgstr "将绘图编组"
+
 msgid "Group selected drawings"
 msgstr "将所选绘图编组"
 
 msgid "Group {n}"
 msgstr "组 {n}"
+
+msgid "Grouped drawings"
+msgstr "已将绘图编组"
 
 msgid "Groups of drawings"
 msgstr "绘图编组"
@@ -6224,6 +6236,12 @@ msgstr "删除上方勾选项目的现有内容。会先保存备份。"
 msgid "Rename"
 msgstr "重命名"
 
+msgid "Rename a group"
+msgstr "重命名编组"
+
+msgid "Renamed a group"
+msgstr "已重命名编组"
+
 msgid "Renko"
 msgstr "砖形图"
 
@@ -6441,6 +6459,9 @@ msgstr "运行 IBKR 的 Client Portal 网关并登录，然后使用 IBKR:AAPL �
 msgid "Run a command"
 msgstr "运行命令"
 
+msgid "Run on"
+msgstr "运行于"
+
 msgid "Run the Strategy Lab"
 msgstr "运行策略实验室"
 
@@ -6461,6 +6482,10 @@ msgstr "上涨"
 
 msgid "Running total from the best price"
 msgstr "从最优价起的累计"
+
+#, message
+msgid "Running {file} on {chart} in {place}."
+msgstr "{file} 正在 {place} 的 {chart} 上运行。"
 
 msgid "Running…"
 msgstr "运行中…"
@@ -6539,6 +6564,9 @@ msgstr "全部保存"
 
 msgid "Save and add to the chart"
 msgstr "保存并添加到图表"
+
+msgid "Save and run on {name} in {place}"
+msgstr "保存并在 {place} 的 {name} 上运行"
 
 msgid "Save and update the chart"
 msgstr "保存并更新图表"
@@ -6963,6 +6991,9 @@ msgstr "显示的周期"
 
 msgid "Show or hide"
 msgstr "显示或隐藏"
+
+msgid "Show or hide hidden files"
+msgstr "显示或隐藏隐藏文件"
 
 msgid "Show or hide the files"
 msgstr "显示或隐藏文件"
@@ -8172,6 +8203,12 @@ msgstr "数据服务返回了意外的响应。"
 
 msgid "Ungroup"
 msgstr "取消编组"
+
+msgid "Ungroup drawings"
+msgstr "取消绘图编组"
+
+msgid "Ungrouped drawings"
+msgstr "已取消绘图编组"
 
 msgid "Union Budget session"
 msgstr "联邦预算特别时段"

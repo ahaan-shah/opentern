@@ -980,14 +980,10 @@ impl App {
                 pretty(&json!({"added": ids, "note": "The user can undo with Ctrl+Z."}))
             }
             "remove" => {
-                let ids: Vec<u64> = a
-                    .get("ids")
-                    .and_then(Value::as_array)
-                    .map(|v| v.iter().filter_map(Value::as_u64).collect())
-                    .unwrap_or_default();
-                if ids.is_empty() {
-                    return Some(error("remove needs \"ids\" (from list or add)."));
-                }
+                let ids = match self.drawing_ids(a) {
+                    Ok(v) => v,
+                    Err(e) => return Some(error(e)),
+                };
                 self.chart.push_undo();
                 let before = self.chart.drawings.len();
                 self.chart.drawings.retain(|d| !ids.contains(&d.id));
@@ -1021,6 +1017,7 @@ impl App {
                             "hidden": d.hidden,
                             "on_this_interval": d.shows_on(self.chart.tf),
                             "locked": d.locked,
+                            "group": d.group.as_ref().map(|g| json!({"id": g.id, "name": g.name})),
                             "style": super::more::style_json(d),
                         })
                     })
@@ -2435,6 +2432,64 @@ mod drive_tests {
         assert_eq!(d.app.watchlists[d.app.active_list].name, "Three");
         ok(&call(&mut d, "watchlist", json!({"action": "delete", "name": "Three"})));
         assert_eq!(d.app.watchlists[d.app.active_list].name, "Two");
+    }
+
+    /// Groups: made, added to, renamed, taken out of and broken up, seen in
+    /// the list, and the agent's own undo puts them back.
+    #[test]
+    fn the_agent_groups_drawings() {
+        let mut d = Driver::new("agent-groups");
+        d.wait(|a| a.chart.bars.len() > 50);
+        let draw = |d: &mut Driver, a: serde_json::Value| call(d, "drawings", a);
+        let line = |k: i64| json!({"tool": "horizontal_line", "points": [{"price": 100 + k}]});
+        ok(&draw(
+            &mut d,
+            json!({"action": "add", "drawings": [line(0), line(1), line(2), line(3)]}),
+        ));
+        let ids: Vec<u64> = d.app.chart.drawings.iter().map(|x| x.id).collect();
+        let group = |d: &Driver, id: u64| {
+            let x = d.app.chart.drawings.iter().find(|x| x.id == id).unwrap();
+            x.group.as_ref().map(|g| g.name.clone())
+        };
+        let named = |s: &str| Some(s.to_string());
+        assert!(draw(&mut d, json!({"action": "group", "ids": [ids[0]]}))["isError"] == true);
+        ok(&draw(
+            &mut d,
+            json!({"action": "group", "ids": [ids[0], ids[2]], "name": "Levels"}),
+        ));
+        assert_eq!((group(&d, ids[0]), group(&d, ids[1])), (named("Levels"), None));
+        let list = ok(&draw(&mut d, json!({"action": "list"})));
+        assert!(list.contains("\"name\":\"Levels\""), "{list}");
+        // One more into it, by its name; then one out.
+        ok(&draw(
+            &mut d,
+            json!({"action": "group", "ids": [ids[3]], "group": "levels"}),
+        ));
+        assert_eq!(group(&d, ids[3]), named("Levels"));
+        ok(&draw(&mut d, json!({"action": "ungroup", "ids": [ids[0]]})));
+        assert_eq!((group(&d, ids[0]), group(&d, ids[2])), (None, named("Levels")));
+        let id = d.app.chart.drawings.iter().find_map(|x| x.group.as_ref()).unwrap().id;
+        ok(&draw(
+            &mut d,
+            json!({"action": "rename_group", "group": id, "name": "Zones"}),
+        ));
+        assert_eq!(group(&d, ids[3]), named("Zones"));
+        // All of a group at once.
+        ok(&draw(
+            &mut d,
+            json!({"action": "edit", "group": "Zones", "hidden": true}),
+        ));
+        assert_eq!(d.app.chart.drawings.iter().filter(|x| x.hidden).count(), 2);
+        ok(&draw(&mut d, json!({"action": "ungroup", "group": "Zones"})));
+        assert!(d.app.chart.drawings.iter().all(|x| x.group.is_none()));
+        assert!(draw(&mut d, json!({"action": "ungroup", "group": "Zones"}))["isError"] == true);
+        // Each was one step of undo.
+        d.app.chart.undo();
+        assert_eq!(group(&d, ids[2]), named("Zones"));
+        d.app.chart.undo();
+        d.app.chart.undo();
+        assert_eq!(group(&d, ids[2]), named("Levels"));
+        assert_eq!(d.app.panics, 0);
     }
 
     #[test]

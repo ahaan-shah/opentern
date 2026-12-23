@@ -1396,3 +1396,140 @@ mod agent {
         assert_eq!(d.app.panics, 0);
     }
 }
+
+const STRAT: &str = "//@version=6\nstrategy(\"Glance\", overlay = true)\nif bar_index % 20 == 0\n    strategy.entry(\"L\", strategy.long)\nif bar_index % 20 == 10\n    strategy.close(\"L\")\nplot(close)\n";
+
+/// A desk with these and `glance.pine` open in the Editor.
+fn with_script(name: &str, all: &[Piece]) -> Driver {
+    let mut d = plain(name, all);
+    let dir = d.app.scripts_dir();
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("glance.pine"), STRAT).unwrap();
+    d.app.open_in_editor("glance.pine");
+    settle(&mut d, 20);
+    d
+}
+
+fn press(d: &mut Driver, icon: &str, text: &str) {
+    let all = d.text_rects(&format!("{icon}  {text}"));
+    let at = all.first().unwrap_or_else(|| panic!("no {text}")).center();
+    d.click(at);
+    settle(d, 60);
+}
+
+/// Run on a desk without charts: the chart comes up over it with the
+/// script on it, goes away again, and can be put on the desk.
+#[test]
+fn a_script_run_without_charts_shows_the_chart_over_the_desk() {
+    use crate::icons::ph;
+    let mut d = with_script("desk-glance", &[EDITOR]);
+    assert!(!d.app.glancing());
+    d.app.run_script();
+    settle(&mut d, 60);
+    d.wait(|a| a.scripts.iter().any(|r| r.uid.is_some()) && !a.chart.bars.is_empty());
+    assert!(d.app.glancing() && !d.app.desk_has_charts());
+    assert!(d.app.grid_rect.width() > 300.0 && d.app.grid_rect.right() > d.screen.x - 20.0);
+    // The Editor stays in sight beside it.
+    assert!(d.app.grid_rect.left() > 200.0);
+    // Put away, the next run brings it back.
+    d.key(Key::Escape, Modifiers::NONE);
+    settle(&mut d, 60);
+    assert!(!d.app.glancing());
+    d.app.run_script();
+    settle(&mut d, 60);
+    assert!(d.app.glancing());
+    press(&mut d, ph::PLUS, "Add to desk");
+    assert!(d.app.desk_has_charts() && !d.app.glancing());
+    assert_eq!(d.app.scripts.len(), 1, "the same chart, the script on it");
+    // A script that doesn't work has nothing to show.
+    let mut d = with_script("desk-glance-broken", &[EDITOR]);
+    std::fs::write(
+        d.app.scripts_dir().join("bad.pine"),
+        "//@version=6\nindicator(\"x\")\nplot(\n",
+    )
+    .unwrap();
+    d.app.open_in_editor("bad.pine");
+    settle(&mut d, 5);
+    d.app.run_script();
+    settle(&mut d, 20);
+    assert!(!d.app.glancing());
+    assert_eq!(d.app.panics, 0);
+}
+
+/// The chart over a desk goes to a new workspace, beside the desk's panels:
+/// the desk itself, and its other workspaces, stay without one.
+#[test]
+fn the_chart_over_a_desk_goes_to_a_workspace_of_its_own() {
+    use crate::icons::ph;
+    let mut d = with_script("desk-glance-own", &[EDITOR, WATCH]);
+    d.app.run_script();
+    settle(&mut d, 60);
+    press(&mut d, ph::BROWSERS, "Open in new workspace");
+    let k = d.app.desks.current;
+    let bare = |d: &Driver| {
+        let on = |n: Option<&Node>| n.is_some_and(|n| n.has(Piece::Charts));
+        let saved: serde_json::Value = serde_json::from_str(&d.app.store.value("desks").unwrap()).unwrap();
+        !on(d.app.desks.list[k].kept()) && !saved["list"][k]["tree"].to_string().contains("Charts")
+    };
+    assert_eq!((d.app.ws.list.len(), d.app.ws.current), (2, 1));
+    assert!(d.app.desk_has_charts() && !d.app.glancing());
+    assert_eq!(d.app.work_now().files, ["glance.pine"], "still at hand");
+    d.wait(|a| a.scripts.iter().any(|r| r.uid.is_some()));
+    d.app.save_all_desks();
+    assert!(bare(&d));
+    d.app.switch_workspace(0);
+    settle(&mut d, 40);
+    assert!(!d.app.desk_has_charts() && !d.app.glancing());
+    d.app.switch_workspace(1);
+    settle(&mut d, 40);
+    assert!(d.app.desk_has_charts());
+    // Another desk and back, and a restart.
+    d.app.switch_desk(0);
+    settle(&mut d, 20);
+    assert!(d.app.desks.list[k].base.is_none() && bare(&d));
+    d.app.switch_desk(k);
+    settle(&mut d, 20);
+    assert!(d.app.desk_has_charts() && bare(&d));
+    let mut d = again(&mut d);
+    settle(&mut d, 20);
+    assert!(d.app.desk_has_charts() && bare(&d));
+    // A panel added there is the desk's too, but not the chart.
+    d.app.put_on_desk(AGENT, None);
+    assert!(d.app.desks.list[k].kept().unwrap().has(AGENT) && bare(&d));
+    d.app.close_workspace(1);
+    settle(&mut d, 40);
+    assert!(!d.app.desk_has_charts() && d.app.desk_tree().unwrap().has(AGENT));
+    assert_eq!(d.app.panics, 0);
+}
+
+/// Its strip has room for its buttons in every language, however narrow.
+#[test]
+fn the_chart_over_a_desk_fits_its_buttons() {
+    use crate::i18n::Lang;
+    for lang in ["en", "de", "fr", "ru", "hi"] {
+        let mut d = plain(&format!("desk-glance-{lang}"), &[EDITOR]);
+        crate::i18n::set(Lang::from_code(lang).unwrap());
+        d.screen = vec2(1000.0, 640.0);
+        for share in [0.01, 0.35, 0.55, 0.9] {
+            d.app.layout.glance_w = share;
+            d.app.glance_at_chart();
+            settle(&mut d, 60);
+            let r = d.app.grid_rect;
+            assert!(r.width() >= 300.0 && r.right() < 1000.0 && r.bottom() < 640.0, "{r:?}");
+            let strip = egui::Rect::from_x_y_ranges(r.x_range(), r.top() - super::DRAWER_H..=r.top() - 1.0);
+            let on = |x: &egui::Rect| x.width() > 0.0 && x.width() < 600.0 && strip.contains(x.center());
+            let mut all: Vec<_> = (d.inked().into_iter())
+                // (What the desk's own tiles draw is behind it.)
+                .filter(|(_, x, clip)| on(x) && clip.width() > 900.0)
+                .collect();
+            all.retain(|(s, _, _)| !s.is_empty());
+            all.sort_by(|a, b| a.1.left().total_cmp(&b.1.left()));
+            assert_eq!(all.len(), 3, "{lang} {share}: {all:?}");
+            for two in all.windows(2) {
+                assert!(two[0].1.right() + 4.0 < two[1].1.left(), "{lang} {share}: {two:?}");
+            }
+        }
+        crate::i18n::set(Lang::from_code("en").unwrap());
+        assert_eq!(d.app.panics, 0);
+    }
+}

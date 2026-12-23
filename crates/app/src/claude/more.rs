@@ -8,7 +8,9 @@ use super::control::{flag, norm, num, snake, st};
 use super::tools::{error, json_text, pretty, text};
 use crate::app::App;
 use crate::chart::draw::{Along, DrawStyle, Drawing, FibLevel, Fork, Side, Sizing, TextAt, Tool};
+use crate::chart::groups;
 use crate::dialogs::TemplateKind;
+use crate::i18n::trf;
 use opentern_engine::alerts::{Alert, Condition, Dir, Freq, ListTarget, Op};
 use opentern_series::Rgba;
 use opentern_series::study::LineStyle;
@@ -280,13 +282,43 @@ fn tool_named(name: &str) -> Result<Tool, String> {
 impl App {
     /// `drawings` actions beyond add, list, remove and clear: edit,
     /// defaults, templates and template.
+    /// The drawings a call means: `ids`, `id`, or all of a `group`.
+    pub(super) fn drawing_ids(&self, a: &Value) -> Result<Vec<u64>, String> {
+        let ids: Vec<u64> = match (a.get("ids").and_then(Value::as_array), num(a, "id")) {
+            (Some(v), _) => v.iter().filter_map(Value::as_u64).collect(),
+            (None, Some(id)) => vec![id as u64],
+            _ if a.get("group").is_some_and(|g| !g.is_null()) => {
+                groups::members(&self.chart.drawings, self.drawing_group(a)?.id)
+            }
+            _ => return Err(format!("{} needs \"ids\" or a \"group\", from list.", st(a, "action"))),
+        };
+        let here = |id: &u64| self.chart.drawings.iter().any(|d| d.id == *id);
+        let ids: Vec<u64> = ids.into_iter().filter(here).collect();
+        match ids.is_empty() {
+            true => Err("No drawing with that id on this chart (see list).".into()),
+            false => Ok(ids),
+        }
+    }
+
+    /// The group a call names, by its id or its name.
+    fn drawing_group(&self, a: &Value) -> Result<groups::Tag, String> {
+        let want = &a["group"];
+        let name = want.as_str().unwrap_or("").trim();
+        let id = want.as_u64().or_else(|| name.parse().ok());
+        let all = || self.chart.drawings.iter().filter_map(|d| d.group.as_ref());
+        all()
+            .find(|g| Some(g.id) == id)
+            .or_else(|| all().find(|g| !name.is_empty() && g.name.eq_ignore_ascii_case(name)))
+            .cloned()
+            .ok_or_else(|| "No such group on this chart (see list: each drawing's group has an id and a name).".into())
+    }
+
     pub(crate) fn tool_drawings_more(&mut self, a: &Value) -> Option<Value> {
         Some(match st(a, "action") {
             "edit" => {
-                let ids: Vec<u64> = match (a.get("ids").and_then(Value::as_array), num(a, "id")) {
-                    (Some(v), _) => v.iter().filter_map(Value::as_u64).collect(),
-                    (None, Some(id)) => vec![id as u64],
-                    _ => return Some(error("edit needs \"id\" (or \"ids\"), from list.")),
+                let ids = match self.drawing_ids(a) {
+                    Ok(v) => v,
+                    Err(e) => return Some(error(e)),
                 };
                 let points = match a.get("points").and_then(Value::as_array) {
                     Some(p) => match p.iter().map(|x| self.anchor_of(x)).collect::<Result<Vec<_>, _>>() {
@@ -329,6 +361,85 @@ impl App {
                 self.chart.drawings = list;
                 self.chart.drawings_changed += 1;
                 text(format!("Changed {done}. The user can undo with Ctrl+Z."))
+            }
+            // Groups, as the Object tree has them: a new one, or more
+            // drawings into one that's there.
+            "group" => {
+                let ids = match self.drawing_ids(a) {
+                    Ok(v) => v,
+                    Err(e) => return Some(error(e)),
+                };
+                let mut list = self.chart.drawings.clone();
+                let tag = if a.get("group").is_some_and(|g| !g.is_null()) {
+                    let tag = match self.drawing_group(a) {
+                        Ok(g) => g,
+                        Err(e) => return Some(error(e)),
+                    };
+                    // In front of those there, so the group stays where it is.
+                    let above = groups::members(&list, tag.id).into_iter().rfind(|id| !ids.contains(id));
+                    for d in list.iter_mut().filter(|d| ids.contains(&d.id)) {
+                        d.group = Some(tag.clone());
+                    }
+                    if above.is_some() {
+                        groups::place(&mut list, &ids, above);
+                    }
+                    tag
+                } else {
+                    if ids.len() < 2 {
+                        return Some(error(
+                            "A new group needs two drawings or more in \"ids\" (or \"group\", to add to one).",
+                        ));
+                    }
+                    let n = groups::next_id(&list);
+                    let name = match st(a, "name").trim() {
+                        "" => trf!("Group {n}"),
+                        n => n.to_string(),
+                    };
+                    groups::group(&mut list, &ids, name)
+                };
+                self.chart.push_undo();
+                self.chart.drawings = list;
+                self.chart.drawings_changed += 1;
+                pretty(&json!({
+                    "group": {"id": tag.id, "name": tag.name},
+                    "ids": groups::members(&self.chart.drawings, tag.id),
+                }))
+            }
+            // A whole group, or some drawings out of theirs.
+            "ungroup" => {
+                let ids = match self.drawing_ids(a) {
+                    Ok(v) => v,
+                    Err(e) => return Some(error(e)),
+                };
+                let mut list = self.chart.drawings.clone();
+                let mut done = 0;
+                for d in list.iter_mut().filter(|d| ids.contains(&d.id)) {
+                    done += d.group.take().is_some() as usize;
+                }
+                if done == 0 {
+                    return Some(error("Those drawings aren't in a group (see list)."));
+                }
+                groups::tidy(&mut list);
+                self.chart.push_undo();
+                self.chart.drawings = list;
+                self.chart.drawings_changed += 1;
+                text(format!(
+                    "Took {done} out of their group. The user can undo with Ctrl+Z."
+                ))
+            }
+            "rename_group" => {
+                let tag = match self.drawing_group(a) {
+                    Ok(g) => g,
+                    Err(e) => return Some(error(e)),
+                };
+                let name = st(a, "name").trim();
+                if name.is_empty() {
+                    return Some(error("rename_group needs \"group\" and \"name\"."));
+                }
+                self.chart.push_undo();
+                groups::rename(&mut self.chart.drawings, tag.id, name);
+                self.chart.drawings_changed += 1;
+                text(format!("\"{}\" is now \"{name}\".", tag.name))
             }
             // Settings → Drawings: the look new drawings of a kind get, and
             // what happens after a drawing.

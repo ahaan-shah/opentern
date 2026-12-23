@@ -26,6 +26,7 @@ pub mod mark;
 pub mod markets;
 pub mod more;
 pub mod news;
+mod oc_rules;
 pub mod opencode;
 pub mod prefs;
 pub mod process;
@@ -90,6 +91,9 @@ pub enum Item {
     Note {
         text: String,
         error: bool,
+        /// A line across the chat, its text in the middle.
+        #[serde(default)]
+        line: bool,
     },
     /// A note with something to copy under it. Antigravity's settings
     /// hint used it (1 Dec 2026, before Auto answered for the app's tools);
@@ -125,8 +129,11 @@ pub struct Chat {
     pub items: Vec<Item>,
     pub usage: Usage,
     pub cost: f64,
-    /// The latest request's context size, in tokens.
+    /// The latest request's context size, in tokens (0: not known).
     pub context: u64,
+    /// How much its model can hold, in tokens (0: the agent hasn't said).
+    #[serde(default)]
+    pub room: u64,
     /// The account it runs as (`accounts.rs`); chats saved before accounts
     /// ran as the app's launch account.
     #[serde(default)]
@@ -185,6 +192,7 @@ impl Chat {
             usage: Usage::default(),
             cost: 0.0,
             context: 0,
+            room: 0,
             account: Some(accounts::current(agent)),
             folder: None,
             busy: false,
@@ -426,6 +434,8 @@ pub struct Claude {
     /// Where the panel was drawn and whether its prompt box showed, last
     /// frame.
     pub panel: Option<egui::Rect>,
+    /// How far right it shows: less than all of it while it closes.
+    edge: f32,
     pub prompt_shown: bool,
     /// The last click was in the panel (on a message, selecting text):
     /// typing then goes to the prompt box, not to symbol search.
@@ -1284,6 +1294,7 @@ impl App {
         chat.items.push(Item::Note {
             text: msg!("Alert fired at {when}: {name}. {body}"),
             error: false,
+            line: false,
         });
         chat.fired.push(format!("{name} at {when}: {body}"));
         // The latest 20.
@@ -1695,6 +1706,7 @@ impl App {
                     chat.items.push(Item::Note {
                         text: msg!("Couldn't start {}: {e}", agent.product()),
                         error: true,
+                        line: false,
                     });
                 }
                 return false;
@@ -1744,6 +1756,12 @@ impl App {
                 && let Some(c) = self.claude.clients.get(&id)
             {
                 c.mcp_reply(request, reply);
+            }
+            return;
+        }
+        if let Event::Unknown(request) = &e {
+            if let Some(c) = self.claude.clients.get(&id) {
+                c.refuse(request);
             }
             return;
         }
@@ -1810,6 +1828,9 @@ impl App {
                     self.claude.defaults.insert(a, model.clone());
                 }
                 let Some(chat) = self.claude.chat_mut(id) else { return };
+                if chat.model_name != model {
+                    chat.room = 0;
+                }
                 chat.model_name = model;
             }
             Event::TextStart => {
@@ -1856,6 +1877,17 @@ impl App {
                 }
             }
             Event::Request(u) => chat.context = u.context(),
+            Event::Room(models) => chat.room = room_of(&models, &chat.model_name),
+            Event::Compacted => {
+                // How much is left of it comes with the next request.
+                chat.context = 0;
+                drop_empty(chat);
+                chat.items.push(Item::Note {
+                    text: nt!("Context compacted").into(),
+                    error: false,
+                    line: true,
+                });
+            }
             Event::Done {
                 usage,
                 cost,
@@ -1873,6 +1905,7 @@ impl App {
                     chat.items.push(Item::Note {
                         text: message,
                         error: true,
+                        line: false,
                     });
                 }
                 expire_asks(chat);
@@ -1915,6 +1948,7 @@ impl App {
                     chat.items.push(Item::Note {
                         text: exit_message(agent, &err),
                         error: true,
+                        line: false,
                     });
                 }
                 chat.busy = false;
@@ -1923,6 +1957,7 @@ impl App {
                 drop_empty(chat);
             }
             Event::Mcp { .. }
+            | Event::Unknown(_)
             | Event::Limits(_)
             | Event::Models(_)
             | Event::Commands(_)
@@ -2134,6 +2169,7 @@ impl App {
         let now = ui.input(|i| i.time);
         let full = ui.max_rect();
         self.claude.panel = Some(full);
+        self.claude.edge = ui.clip_rect().right();
         self.claude.prompt_shown = false;
         if self.claude.agent.is_none() {
             // With one agent set up, there's nothing to pick.
@@ -3116,7 +3152,9 @@ impl App {
         let slot = ui.max_rect();
         let wide = slot.with_max_x(slot.right() + BESIDE);
         let mut beside = ui.new_child(egui::UiBuilder::new().max_rect(wide));
-        beside.set_clip_rect(ui.clip_rect().with_max_x(wide.right()));
+        // (Never past what's in sight of the panel: closing, that's less.)
+        let seen = ui.clip_rect();
+        beside.set_clip_rect(seen.with_max_x(wide.right().min(self.claude.edge)));
         {
             let shown = theme::scroll_shown(ui.ctx());
             let s = &mut beside.style_mut().spacing.scroll;
@@ -3135,7 +3173,8 @@ impl App {
         let scrolled = area.show(&mut beside, |ui| {
             let width = slot.width();
             ui.set_max_width(width);
-            ui.set_clip_rect(ui.clip_rect().with_max_x(slot.right()));
+            let seen = ui.clip_rect();
+            ui.set_clip_rect(seen.with_max_x(slot.right().min(seen.right())));
             ui.spacing_mut().item_spacing.y = 8.0;
             let items = &chat.items;
             let mut i = 0;
@@ -3249,7 +3288,8 @@ impl App {
                             answer = Some((i, allow, always));
                         }
                     }
-                    Item::Note { text, error } => {
+                    Item::Note { text, line: true, .. } => chat_line(ui, t, &trm(text)),
+                    Item::Note { text, error, .. } => {
                         ui.horizontal_top(|ui| {
                             ui.spacing_mut().item_spacing.x = 8.0;
                             let c = if *error { t.warn } else { t.text3 };
@@ -3999,7 +4039,8 @@ impl App {
                             .size(12.0),
                     );
                 }
-                usage_meters(ui, t, limits, ui.visuals().window_fill);
+                let behind = ui.visuals().window_fill;
+                usage_meters(ui, t, limits, behind);
                 let Some(c) = self
                     .claude
                     .chat()
@@ -4007,6 +4048,17 @@ impl App {
                 else {
                     return;
                 };
+                // How full the chat's context is, where the agent says how
+                // much it holds.
+                let full = c.context > 0 && c.room > 0;
+                if full {
+                    if !limits.is_empty() {
+                        ui.add_space(8.0);
+                    }
+                    let used = c.context as f64 / c.room as f64;
+                    let of = format!("{} / {}", tokens(c.context), tokens(c.room));
+                    usage_meter(ui, t, tr("Context"), used, &of, None, behind);
+                }
                 ui.add_space(10.0);
                 let row = |ui: &mut Ui, k: &str, v: String| {
                     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 20.0), Sense::hover());
@@ -4026,7 +4078,9 @@ impl App {
                 if !c.model_name.is_empty() {
                     row(ui, tr("Model"), self.claude.model_label(c.agent, &c.model_name));
                 }
-                row(ui, tr("Context now"), tokens(c.context));
+                if !full && c.context > 0 {
+                    row(ui, tr("Context now"), tokens(c.context));
+                }
                 row(ui, tr("Input"), tokens(c.usage.input + c.usage.cache_write));
                 row(ui, tr("Read from cache"), tokens(c.usage.cache_read));
                 row(ui, tr("Output"), tokens(c.usage.output));
@@ -4048,50 +4102,48 @@ fn usage_meters(ui: &mut Ui, t: &Theme, limits: &[Window], behind: Color32) {
         if k > 0 {
             ui.add_space(8.0);
         }
-        let high = l.used >= HIGH;
-        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 20.0), Sense::hover());
-        let p = ui.painter();
-        p.text(
-            r.left_center(),
-            egui::Align2::LEFT_CENTER,
-            process::window_name(&l.name),
-            theme::medium(12.5),
-            t.text,
-        );
-        let mut right = r.right();
         let left = l.resets - now;
-        if left > 0 {
-            let g = p.text(
-                egui::pos2(right, r.center().y),
-                egui::Align2::RIGHT_CENTER,
-                time_left(left),
-                FontId::monospace(11.5),
-                t.text3,
-            );
-            right = g.left() - 7.0;
-        }
-        p.text(
-            egui::pos2(right, r.center().y),
-            egui::Align2::RIGHT_CENTER,
-            format!("{:.0}%", l.used * 100.0),
-            theme::semibold(12.5),
-            if high { t.neg } else { t.accent },
-        );
-        let (m, _) = ui.allocate_exact_size(vec2(ui.available_width(), 14.0), Sense::hover());
-        let bar = egui::Rect::from_center_size(m.center(), vec2(m.width(), 7.0));
         let mark = process::window_minutes(&l.name)
             .filter(|_| left > 0)
             .map(|w| 1.0 - (left as f32 / 60.0 / w as f32).clamp(0.0, 1.0));
-        style::meter(
-            ui.painter(),
-            t,
-            bar,
-            l.used as f32,
-            if high { t.neg } else { t.accent },
-            mark,
-            behind,
-        );
+        let note = if left > 0 { time_left(left) } else { String::new() };
+        usage_meter(ui, t, &process::window_name(&l.name), l.used, &note, mark, behind);
     }
+}
+
+/// One meter: its name, how much is used and a note after it, over the bar.
+fn usage_meter(ui: &mut Ui, t: &Theme, name: &str, used: f64, note: &str, mark: Option<f32>, behind: Color32) {
+    let fill = if used >= HIGH { t.neg } else { t.accent };
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 20.0), Sense::hover());
+    let p = ui.painter();
+    p.text(
+        r.left_center(),
+        egui::Align2::LEFT_CENTER,
+        name,
+        theme::medium(12.5),
+        t.text,
+    );
+    let mut right = r.right();
+    if !note.is_empty() {
+        let g = p.text(
+            egui::pos2(right, r.center().y),
+            egui::Align2::RIGHT_CENTER,
+            note,
+            FontId::monospace(11.5),
+            t.text3,
+        );
+        right = g.left() - 7.0;
+    }
+    p.text(
+        egui::pos2(right, r.center().y),
+        egui::Align2::RIGHT_CENTER,
+        format!("{:.0}%", used * 100.0),
+        theme::semibold(12.5),
+        fill,
+    );
+    let (m, _) = ui.allocate_exact_size(vec2(ui.available_width(), 14.0), Sense::hover());
+    let bar = egui::Rect::from_center_size(m.center(), vec2(m.width(), 7.0));
+    style::meter(ui.painter(), t, bar, used as f32, fill, mark, behind);
 }
 
 /// Time left as people say it: "42m", "1h 53m", "4d 18h".
@@ -4102,6 +4154,17 @@ fn time_left(secs: i64) -> String {
         60..1440 => format!("{}h {}m", m / 60, m % 60),
         _ => format!("{}d {}h", m / 1440, (m % 1440) / 60),
     }
+}
+
+/// How much `on` (the chat's model) holds, of what each model holds: other
+/// models are its helpers'. Claude Code's names may end in a "[1m]".
+fn room_of(models: &[(String, u64)], on: &str) -> u64 {
+    let plain = |s: &str| s.split('[').next().unwrap_or("").to_string();
+    let find = |f: &dyn Fn(&str) -> bool| models.iter().find(|(m, _)| m.is_empty() || f(m)).map(|(_, n)| *n);
+    find(&|m| m == on)
+        .or_else(|| find(&|m| plain(m) == plain(on)))
+        .or_else(|| (models.len() == 1).then(|| models[0].1))
+        .unwrap_or(0)
 }
 
 fn expire_asks(chat: &mut Chat) {
@@ -4385,6 +4448,9 @@ pub fn tool_label(name: &str, input: &Value, asking: bool) -> Option<String> {
                 (msg!("Drew {what}"), msg!("Draw {what}"))
             }
             "remove" | "clear" => (nt!("Removed drawings").into(), nt!("Remove drawings").into()),
+            "group" => (nt!("Grouped drawings").into(), nt!("Group drawings").into()),
+            "ungroup" => (nt!("Ungrouped drawings").into(), nt!("Ungroup drawings").into()),
+            "rename_group" => (nt!("Renamed a group").into(), nt!("Rename a group").into()),
             _ => (nt!("Looked at the drawings").into(), nt!("Look at the drawings").into()),
         },
         "replay" => match s("action").as_str() {
@@ -4553,9 +4619,29 @@ pub fn tool_label(name: &str, input: &Value, asking: bool) -> Option<String> {
             _ if s("name").is_empty() => (nt!("Used the indices").into(), nt!("Use the indices").into()),
             _ => (msg!("Looked at {}", s("name")), msg!("Look at {}", s("name"))),
         },
-        other => (other.replace('_', " "), other.replace('_', " ")),
+        other => {
+            let label = other_tool(other).unwrap_or_else(|| other.replace('_', " "));
+            (label.clone(), label)
+        }
     };
     Some(if asking { ask } else { done })
+}
+
+/// A tool of another MCP server (`mcp__<server>__<tool>`), as people would
+/// name it: "Gmail: search threads".
+fn other_tool(name: &str) -> Option<String> {
+    let (server, tool) = name.strip_prefix("mcp__")?.split_once("__")?;
+    let server = server.strip_prefix("claude_ai_").unwrap_or(server);
+    let server = match server.strip_prefix("plugin_") {
+        // A plugin's: `plugin_<plugin>_<server>`.
+        Some(s) => s.rsplit('_').next().unwrap_or(s),
+        None => server,
+    };
+    let server = match server {
+        "claude-in-chrome" => "Claude in Chrome".to_string(),
+        s => s.replace('_', " "),
+    };
+    Some(format!("{server}: {}", tool.replace(['_', '-'], " ")))
 }
 
 /// The part of a permission prompt worth showing: the command, or the
@@ -4565,6 +4651,10 @@ fn ask_detail(tool: &str, input: &Value, description: &str) -> String {
     // Codex sends its change as a ready diff.
     if !s("diff").is_empty() {
         return s("diff");
+    }
+    // OpenCode, the script it calls a tool from.
+    if !s("code").is_empty() {
+        return s("code");
     }
     match tool {
         "Bash" | "PowerShell" => s("command"),
@@ -4592,6 +4682,18 @@ fn ask_detail(tool: &str, input: &Value, description: &str) -> String {
         _ if description.is_empty() => serde_json::to_string_pretty(input).unwrap_or_default(),
         _ => description.to_string(),
     }
+}
+
+/// A line across the chat with `text` in its middle.
+fn chat_line(ui: &mut Ui, t: &Theme, text: &str) {
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 20.0), Sense::hover());
+    let p = ui.painter();
+    let g = p.layout_no_wrap(text.to_string(), theme::regular(12.0), t.text3);
+    let half = g.size().x / 2.0 + 10.0;
+    let line = egui::Stroke::new(1.0, t.border);
+    p.hline(r.left()..=r.center().x - half, r.center().y, line);
+    p.hline(r.center().x + half..=r.right(), r.center().y, line);
+    p.galley(r.center() - g.size() / 2.0, g, t.text3);
 }
 
 /// A permission choice: its key, words and answer.
@@ -4660,6 +4762,7 @@ fn tool_icon(name: &str) -> &'static str {
         "calendar" => ph::CALENDAR_DOTS,
         "order_flow" => ph::ROWS,
         "custom_index" => ph::CHART_PIE_SLICE,
+        n if n.starts_with("mcp__claude-in-chrome__") => ph::GLOBE,
         _ => ph::WRENCH,
     }
 }
@@ -5027,7 +5130,7 @@ fn block_sig(
             Item::Ask {
                 label, detail, state, ..
             } => (label.len(), detail.len(), *state as u8).hash(&mut h),
-            Item::Note { text, error } => (text.len(), *error).hash(&mut h),
+            Item::Note { text, error, .. } => (text.len(), *error).hash(&mut h),
             Item::Hint { text, code, .. } => (text.len(), code.len()).hash(&mut h),
         }
     }
@@ -5657,7 +5760,7 @@ fn model_pill(ui: &mut Ui, t: &Theme, icon: Option<&str>, name: &str, level: &st
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
-/// The round send button, or Stop while the agent works.
+/// Send, or Stop while the agent works.
 fn send_button(ui: &mut Ui, t: &Theme, busy: bool, can_send: bool) -> egui::Response {
     let (r, resp) = ui.allocate_exact_size(vec2(34.0, 34.0), Sense::click());
     let hover = crate::motion::toggle(ui.ctx(), resp.id, ui.rect_contains_pointer(r), crate::motion::MICRO);
@@ -5665,17 +5768,17 @@ fn send_button(ui: &mut Ui, t: &Theme, busy: bool, can_send: bool) -> egui::Resp
     let c = r.center();
     let lift = if t.dark { Color32::WHITE } else { Color32::BLACK };
     let accent = crate::motion::lerp_color(t.accent, lift, 0.1 * hover);
-    if busy && !can_send {
-        p.circle_filled(c, 17.0, accent);
-        p.rect_filled(egui::Rect::from_center_size(c, vec2(11.0, 11.0)), 2.5, t.on_accent);
+    let stop = busy && !can_send;
+    let (fill, ink) = if stop || can_send {
+        (accent, t.on_accent)
     } else {
-        let (fill, ink) = if can_send {
-            (accent, t.on_accent)
-        } else {
-            (style::raised(t), t.text3)
-        };
-        p.circle_filled(c, 17.0, fill);
-        p.text(c, egui::Align2::CENTER_CENTER, ph::ARROW_UP, theme::semibold(16.0), ink);
+        (style::raised(t), t.text3)
+    };
+    p.rect_filled(egui::Rect::from_center_size(c, vec2(32.0, 32.0)), 10, fill);
+    if stop {
+        p.rect_filled(egui::Rect::from_center_size(c, vec2(11.0, 11.0)), 3.5, ink);
+    } else {
+        style::arrow_up(p, c, ink);
     }
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
@@ -7163,6 +7266,80 @@ for line in sys.stdin:
         );
     }
 
+    /// A real agent (Haiku) on desks, with groups of drawings, a compaction
+    /// and Claude in Chrome (only which browsers are connected):
+    /// `cargo test -p opentern --bin opentern live_desk -- --ignored --nocapture`
+    #[test]
+    #[ignore = "uses the account"]
+    fn live_desk() {
+        let mut d = crate::drive::Driver::new("claude-desk");
+        let cli = Agent::Claude.find().expect("claude installed");
+        // SAFETY: only this test reads OPENTERN_CLAUDE here.
+        unsafe {
+            std::env::set_var("OPENTERN_CLAUDE", &cli);
+        }
+        d.app.claude_load();
+        d.app.claude.mode = Mode::Auto;
+        d.app.claude.model = "claude-haiku-5-5".into();
+        for ask in [
+            "Make a new desk called Night with the charts, and the Editor below them at 40%. Then add the Watchlist \
+             on its right and move the Editor to the left side. Tell me in one line what's on it now.",
+            "Draw three horizontal lines at recent lows and group them as Supports. Then rename the group Floors.",
+            "Switch me back to TernDesk, to stay.",
+            "/compact",
+            "Which desks are there? Then use Claude in Chrome's list_connected_browsers (only that) and tell me how \
+             many are connected, as a number.",
+        ] {
+            eprintln!("\n> {ask}");
+            let from = d.app.claude.chat().map_or(0, |c| c.items.len());
+            d.app.claude.input = ask.into();
+            d.app.claude_send();
+            let start = std::time::Instant::now();
+            loop {
+                d.frame(vec![]);
+                let chat = d.app.claude.chat().unwrap().clone();
+                if let Some(i) = chat.items.iter().position(is_waiting) {
+                    eprintln!("ASKED {:?}", chat.items[i]);
+                    // Nothing here should have to ask.
+                    d.app.claude_answer(chat.id, i, false, false);
+                }
+                if !chat.busy {
+                    break;
+                }
+                assert!(start.elapsed().as_secs() < 100, "timed out");
+                std::thread::sleep(std::time::Duration::from_millis(30));
+            }
+            let chat = d.app.claude.chat().unwrap().clone();
+            for it in &chat.items[from.min(chat.items.len())..] {
+                match it {
+                    Item::Tool {
+                        label, error, result, ..
+                    } => eprintln!(
+                        "STEP {label}{}",
+                        match error {
+                            true => format!("  ERROR {}", result.clone().unwrap_or_default()),
+                            false => String::new(),
+                        }
+                    ),
+                    Item::Assistant(t) => eprintln!("REPLY {t}"),
+                    Item::Note { text, .. } => eprintln!("NOTE {text}"),
+                    _ => {}
+                }
+            }
+            eprintln!("CONTEXT {} of {}", chat.context, chat.room);
+            let desks: Vec<&str> = d.app.desks.list.iter().map(|x| x.name.as_str()).collect();
+            let groups: Vec<_> = d
+                .app
+                .chart
+                .drawings
+                .iter()
+                .map(|x| x.group.as_ref().map(|g| &g.name))
+                .collect();
+            eprintln!("DESKS {desks:?} ON {:?} GROUPS {groups:?}", d.app.desks.current);
+        }
+        assert_eq!(d.app.panics, 0);
+    }
+
     /// The first open shows the agent picker; picking one moves into its
     /// panel, and each agent keeps its own open chat.
     #[test]
@@ -7701,6 +7878,118 @@ for line in sys.stdin:
         d.app.layout.widget = Some(crate::shell::Widget::Claude);
         d.frame(vec![]);
         assert_eq!(d.app.claude.dot(&t), None);
+    }
+
+    /// Closing, a panel slides in under the icons beside it: nothing in it is
+    /// painted over them (the chat's text once was).
+    #[test]
+    fn a_closing_panel_goes_in_under_the_icons() {
+        use crate::shell::{RAIL_W, Widget};
+        let mut d = crate::drive::Driver::new("fold-under");
+        d.app.onboarding = None;
+        d.app.claude_load();
+        d.app.claude.agent = Some(Agent::Claude);
+        d.app.claude.added = Agent::ALL.to_vec();
+        d.app.claude.cli = Some(Some(PathBuf::from("claude")));
+        d.app.claude.auth.insert(Agent::Claude, auth::Auth::In);
+        let id = d.app.new_chat();
+        let long = "Words that go all the way to the panel's right edge, line after line. ".repeat(12);
+        let c = d.app.claude.chat_mut(id).unwrap();
+        c.items.push(Item::User(long.clone()));
+        c.items.push(Item::Assistant(long));
+        // What shows where the icons are.
+        let over = |d: &mut crate::drive::Driver| -> Vec<String> {
+            let edge = d.screen.x - RAIL_W + 1.0;
+            let seen = d.inked();
+            let there = seen.into_iter().filter(|(_, ink, clip)| {
+                let r = ink.intersect(*clip);
+                r.is_positive() && r.right() > edge && r.top() > 60.0
+            });
+            there.map(|x| x.0).collect()
+        };
+        for w in Widget::ALL {
+            d.app.layout.widget = Some(w);
+            for _ in 0..60 {
+                d.frame(vec![]);
+            }
+            d.app.layout.widget = None;
+            let mut during = Vec::new();
+            for _ in 0..40 {
+                during.extend(over(&mut d));
+            }
+            let closed = over(&mut d);
+            during.retain(|x| !closed.contains(x));
+            assert!(during.is_empty(), "{w:?} over the icons: {during:?}");
+        }
+        assert_eq!(d.app.panics, 0);
+    }
+
+    /// A compaction leaves a line in the chat, kept with it; the usage card
+    /// shows how full the context is where the agent says how much it holds.
+    #[test]
+    fn compactions_and_the_context_show() {
+        let mut d = crate::drive::Driver::new("agent-context");
+        d.app.layout.widget = Some(crate::shell::Widget::Claude);
+        d.app.claude_load();
+        d.app.claude.agent = Some(Agent::Claude);
+        d.app.claude.added = Agent::ALL.to_vec();
+        d.app.claude.cli = Some(Some(PathBuf::from("claude")));
+        d.app.claude.auth.insert(Agent::Claude, auth::Auth::In);
+        let id = d.app.new_chat();
+        let c = d.app.claude.chat_mut(id).unwrap();
+        c.items.push(Item::User("hello".into()));
+        c.items.push(Item::Assistant("hi".into()));
+        let card = |d: &mut crate::drive::Driver| {
+            d.app.claude.still_menu = Some("usage".into());
+            for _ in 0..20 {
+                d.frame(vec![]);
+            }
+        };
+        let read = |n: u64| {
+            Event::Request(Usage {
+                input: n,
+                ..Default::default()
+            })
+        };
+        // Not told how much it holds: the number alone.
+        d.app.claude_event(id, read(50_000));
+        card(&mut d);
+        assert!(d.text_rect("Context now").is_some() && d.text_rect("Context").is_none());
+        // Its helper's model isn't the chat's.
+        let models = vec![("small".to_string(), 100_000), ("big[1m]".to_string(), 200_000)];
+        d.app.claude.chat_mut(id).unwrap().model_name = "big".into();
+        d.app.claude_event(id, Event::Room(models));
+        for _ in 0..3 {
+            d.frame(vec![]);
+        }
+        assert!(d.text_rect("Context").is_some() && d.text_rect("25%").is_some());
+        assert!(d.text_rect("Context now").is_none());
+        // Compacted between messages: the line, and nothing known until the
+        // next request.
+        d.app.claude_event(id, Event::Compacted);
+        for _ in 0..3 {
+            d.frame(vec![]);
+        }
+        assert!(d.text_rect("Context compacted").is_some());
+        assert!(d.text_rect("Context").is_none() && d.text_rect("Context now").is_none());
+        d.app.claude_save();
+        d.app.claude = Default::default();
+        d.app.claude_load();
+        let c = d.app.claude.chat_mut(id).unwrap();
+        assert!(matches!(c.items.last(), Some(Item::Note { line: true, .. })));
+        // A chat saved before there were such lines.
+        let old = r#"{"Note":{"text":"a","error":true}}"#;
+        assert!(matches!(serde_json::from_str(old), Ok(Item::Note { line: false, .. })));
+        assert_eq!(d.app.panics, 0);
+    }
+
+    #[test]
+    fn other_servers_tools_have_plain_names() {
+        let name = |n: &str| tool_label(n, &Value::Null, false).unwrap();
+        assert_eq!(name("mcp__claude_ai_Gmail__search_threads"), "Gmail: search threads");
+        assert_eq!(name("mcp__claude-in-chrome__navigate"), "Claude in Chrome: navigate");
+        assert_eq!(name("mcp__plugin_claude-platform_docs__get_doc"), "docs: get doc");
+        assert_eq!(name("mcp__tiny__write_word"), "tiny: write word");
     }
 
     /// A chat that can't be read is left out, the others stay; a file that

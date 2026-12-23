@@ -1767,6 +1767,12 @@ msgstr "संविधान दिवस"
 msgid "Constitution Memorial Day"
 msgstr "संविधान स्मृति दिवस"
 
+msgid "Context"
+msgstr "संदर्भ"
+
+msgid "Context compacted"
+msgstr "संदर्भ संक्षिप्त किया गया"
+
 msgid "Context now"
 msgstr "वर्तमान संदर्भ"
 
@@ -3160,11 +3166,17 @@ msgstr "सकल लाभ"
 msgid "Group"
 msgstr "समूह बनाएँ"
 
+msgid "Group drawings"
+msgstr "ड्रॉइंग का समूह बनाएँ"
+
 msgid "Group selected drawings"
 msgstr "चुनी गई ड्रॉइंग का समूह बनाएँ"
 
 msgid "Group {n}"
 msgstr "समूह {n}"
+
+msgid "Grouped drawings"
+msgstr "ड्रॉइंग का समूह बनाया"
 
 msgid "Groups of drawings"
 msgstr "ड्रॉइंग के समूह"
@@ -6224,6 +6236,12 @@ msgstr "ऊपर चुनी चीज़ों का मौजूदा ड�
 msgid "Rename"
 msgstr "नाम बदलें"
 
+msgid "Rename a group"
+msgstr "समूह का नाम बदलें"
+
+msgid "Renamed a group"
+msgstr "समूह का नाम बदला"
+
 msgid "Renko"
 msgstr "रेन्को"
 
@@ -6441,6 +6459,9 @@ msgstr "IBKR का Client Portal गेटवे चलाकर लॉग इ�
 msgid "Run a command"
 msgstr "कमांड चलाएँ"
 
+msgid "Run on"
+msgstr "इस पर चलाएँ"
+
 msgid "Run the Strategy Lab"
 msgstr "स्ट्रैटेजी लैब चलाएँ"
 
@@ -6461,6 +6482,10 @@ msgstr "रन-अप"
 
 msgid "Running total from the best price"
 msgstr "सबसे अच्छे भाव से चलता जोड़"
+
+#, message
+msgid "Running {file} on {chart} in {place}."
+msgstr "{file} {place} में {chart} पर चल रही है।"
 
 msgid "Running…"
 msgstr "चल रहा है…"
@@ -6539,6 +6564,9 @@ msgstr "सभी सेव करें"
 
 msgid "Save and add to the chart"
 msgstr "सहेजें और चार्ट पर जोड़ें"
+
+msgid "Save and run on {name} in {place}"
+msgstr "सहेजें और {place} में {name} पर चलाएँ"
 
 msgid "Save and update the chart"
 msgstr "सहेजें और चार्ट अपडेट करें"
@@ -6963,6 +6991,9 @@ msgstr "इन अंतरालों पर दिखाएँ"
 
 msgid "Show or hide"
 msgstr "दिखाएँ या छिपाएँ"
+
+msgid "Show or hide hidden files"
+msgstr "छिपी हुई फ़ाइलें दिखाएँ या छिपाएँ"
 
 msgid "Show or hide the files"
 msgstr "फ़ाइलें दिखाएँ या छिपाएँ"
@@ -8172,6 +8203,12 @@ msgstr "डेटा सेवा से अनपेक्षित जवा�
 
 msgid "Ungroup"
 msgstr "समूह हटाएँ"
+
+msgid "Ungroup drawings"
+msgstr "ड्रॉइंग का समूह हटाएँ"
+
+msgid "Ungrouped drawings"
+msgstr "ड्रॉइंग का समूह हटाया"
 
 msgid "Union Budget session"
 msgstr "केंद्रीय बजट सत्र"

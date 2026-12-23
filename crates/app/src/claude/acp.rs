@@ -12,7 +12,8 @@
 //!
 //! OpenCode doesn't ask before its tools by default, and its ACP has no
 //! mode that asks: Ask first runs it with its documented inline settings
-//! (`OPENCODE_CONFIG_CONTENT`) asking before edits, commands and fetches.
+//! (`OPENCODE_CONFIG_CONTENT`) asking before edits, commands, fetches and
+//! other servers' tools, never looser than the user's own (`oc_rules.rs`).
 //! Auto adds nothing, so the user's own OpenCode settings decide. A chat
 //! whose mode changes starts OpenCode again on its next message (resuming
 //! its session).
@@ -97,8 +98,8 @@ struct State {
 pub struct Acp {
     /// The mode it was started in (OpenCode's Ask first is set at start).
     launched: Mode,
-    child: Child,
-    stdin: Arc<Mutex<ChildStdin>>,
+    child: Arc<Mutex<Run>>,
+    stdin: Arc<Mutex<Pipe>>,
     st: Arc<Mutex<State>>,
     tx: Sender<Event>,
     pub events: Receiver<Event>,
@@ -107,14 +108,77 @@ pub struct Acp {
     _relay: super::proxy::Lease,
 }
 
-fn write(stdin: &Mutex<ChildStdin>, v: &Value) {
-    if let Ok(mut s) = stdin.lock() {
+/// The agent's process: OpenCode's in Ask first starts once the user's own
+/// rules are read, which the UI doesn't wait for.
+enum Run {
+    Soon,
+    On(Child),
+    /// The chat let go of it.
+    Over,
+}
+
+/// The agent's input, once it runs. (Until then there's nothing to say:
+/// messages wait in `State::queued` for a session.)
+type Pipe = Option<ChildStdin>;
+
+/// What a started agent's threads need.
+struct Boot {
+    child: Arc<Mutex<Run>>,
+    stdin: Arc<Mutex<Pipe>>,
+    st: Arc<Mutex<State>>,
+    tx: Sender<Event>,
+    wake: Arc<dyn Fn() + Send + Sync>,
+}
+
+impl Boot {
+    /// Runs the agent, says hello and gives back what reads it: that ends
+    /// when the agent does. (On Linux the agent ends with the thread that
+    /// started it, so a thread that isn't the app's own must stay and read.)
+    fn run(self, mut cmd: Command) -> std::io::Result<impl FnOnce() + Send + 'static> {
+        let none = |what: &str| std::io::Error::other(format!("no {what}"));
+        let (stdout, mut stderr) = {
+            let mut run = self.child.lock().map_err(|_| none("process"))?;
+            if matches!(*run, Run::Over) {
+                return Err(none("chat"));
+            }
+            let mut child = cmd
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()?;
+            let (sin, out, err) = (child.stdin.take(), child.stdout.take(), child.stderr.take());
+            *run = Run::On(child);
+            if let Ok(mut s) = self.stdin.lock() {
+                *s = Some(sin.ok_or_else(|| none("stdin"))?);
+            }
+            (out.ok_or_else(|| none("stdout"))?, err.ok_or_else(|| none("stderr"))?)
+        };
+        if let Ok(mut s) = self.st.lock() {
+            request(&self.stdin, &mut s, "init", "initialize", initialize());
+        }
+        let err_text = Arc::new(Mutex::new(String::new()));
+        let et = err_text.clone();
+        let _ = std::thread::Builder::new().name("acp-err".into()).spawn(move || {
+            let mut s = String::new();
+            let _ = stderr.read_to_string(&mut s);
+            if let Ok(mut e) = et.lock() {
+                *e = s;
+            }
+        });
+        Ok(move || read(stdout, self.stdin, self.st, self.tx, self.wake, err_text))
+    }
+}
+
+fn write(stdin: &Mutex<Pipe>, v: &Value) {
+    if let Ok(mut s) = stdin.lock()
+        && let Some(s) = s.as_mut()
+    {
         let _ = writeln!(s, "{v}");
         let _ = s.flush();
     }
 }
 
-fn request(stdin: &Mutex<ChildStdin>, st: &mut State, what: &'static str, method: &str, params: Value) {
+fn request(stdin: &Mutex<Pipe>, st: &mut State, what: &'static str, method: &str, params: Value) {
     st.next += 1;
     st.asked.insert(st.next, what);
     write(
@@ -163,38 +227,18 @@ pub(super) fn command(exe: &std::path::Path) -> Command {
     cmd
 }
 
-/// OpenCode's documented inline settings for Ask first: ask before edits,
-/// commands and fetches. Auto adds none (the user's own settings decide).
-pub const OPENCODE_ASK: &str = r#"{"permission":{"edit":"ask","bash":"ask","webfetch":"ask"}}"#;
-
 impl Acp {
     pub fn start(l: &Launch, wake: Arc<dyn Fn() + Send + Sync>) -> std::io::Result<Acp> {
         let (tx, events) = unbounded();
         let mcp = Mcp::start(tx.clone(), wake.clone())?;
         let mut cmd = command(&l.exe);
         let relay = super::proxy::apply(&mut cmd);
-        match l.agent {
-            // Each session in a worker of its own: agy needs it for an HTTP
-            // MCP server (its ACP docs).
-            Agent::Antigravity => {
-                cmd.arg("--process-per-session");
-            }
-            Agent::OpenCode if l.mode == Mode::Manual => {
-                cmd.env("OPENCODE_CONFIG_CONTENT", OPENCODE_ASK);
-            }
-            _ => {}
+        // Each session in a worker of its own: agy needs it for an HTTP
+        // MCP server (its ACP docs).
+        if l.agent == Agent::Antigravity {
+            cmd.arg("--process-per-session");
         }
-        let mut child = cmd
-            .current_dir(&l.cwd)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()?;
-        let stdin = Arc::new(Mutex::new(
-            child.stdin.take().ok_or_else(|| std::io::Error::other("no stdin"))?,
-        ));
-        let stdout = child.stdout.take().ok_or_else(|| std::io::Error::other("no stdout"))?;
-        let mut stderr = child.stderr.take().ok_or_else(|| std::io::Error::other("no stderr"))?;
+        cmd.current_dir(&l.cwd);
         let mut params = json!({
             "cwd": l.cwd.to_string_lossy(),
             "mcpServers": [mcp.server()],
@@ -211,28 +255,37 @@ impl Acp {
             launch: Some((params, l.resume.clone())),
             ..Default::default()
         }));
-        if let Ok(mut s) = st.lock() {
-            request(&stdin, &mut s, "init", "initialize", initialize());
+        let (child, stdin) = (Arc::new(Mutex::new(Run::Soon)), Arc::new(Mutex::new(None)));
+        let boot = Boot {
+            child: child.clone(),
+            stdin: stdin.clone(),
+            st: st.clone(),
+            tx: tx.clone(),
+            wake,
+        };
+        if l.agent == Agent::OpenCode && l.mode == Mode::Manual {
+            let (exe, cwd) = (l.exe.clone(), l.cwd.clone());
+            std::thread::Builder::new().name("acp".into()).spawn(move || {
+                cmd.env("OPENCODE_CONFIG_CONTENT", super::oc_rules::ask_first(&exe, &cwd));
+                let (tx, wake) = (boot.tx.clone(), boot.wake.clone());
+                match boot.run(cmd) {
+                    Ok(read) => read(),
+                    Err(e) => {
+                        let _ = tx.send(Event::Exited(e.to_string()));
+                        wake();
+                    }
+                }
+            })?;
+        } else {
+            let read = boot.run(cmd)?;
+            std::thread::Builder::new().name("acp".into()).spawn(read)?;
         }
-        let err_text = Arc::new(Mutex::new(String::new()));
-        let et = err_text.clone();
-        let _ = std::thread::Builder::new().name("acp-err".into()).spawn(move || {
-            let mut s = String::new();
-            let _ = stderr.read_to_string(&mut s);
-            if let Ok(mut e) = et.lock() {
-                *e = s;
-            }
-        });
-        let (sin, sst, own) = (stdin.clone(), st.clone(), tx.clone());
-        let _ = std::thread::Builder::new()
-            .name("acp".into())
-            .spawn(move || read(stdout, sin, sst, tx, wake, err_text));
         Ok(Acp {
             launched: l.mode,
             child,
             stdin,
             st,
-            tx: own,
+            tx,
             events,
             mcp,
             _relay: relay,
@@ -347,22 +400,26 @@ impl Acp {
 
 impl Drop for Acp {
     fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        if let Ok(mut run) = self.child.lock()
+            && let Run::On(mut c) = std::mem::replace(&mut *run, Run::Over)
+        {
+            let _ = c.kill();
+            let _ = c.wait();
+        }
         self.mcp.stop();
     }
 }
 
 /// Sends a prompt, the effort picked going first when the session isn't on
 /// it (requests are handled in order).
-fn send_prompt(stdin: &Mutex<ChildStdin>, st: &mut State, session: &str, prompt: Value) {
+fn send_prompt(stdin: &Mutex<Pipe>, st: &mut State, session: &str, prompt: Value) {
     apply_effort(stdin, st);
     let p = prompt_params(session, prompt, st);
     st.busy = true;
     request(stdin, st, "prompt", "session/prompt", p);
 }
 
-fn apply_effort(stdin: &Mutex<ChildStdin>, st: &mut State) {
+fn apply_effort(stdin: &Mutex<Pipe>, st: &mut State) {
     let (Some(s), Some(o), Some(e)) = (st.session.clone(), st.effort_option.clone(), st.effort.clone()) else {
         return;
     };
@@ -444,7 +501,7 @@ fn mode_for(modes: &[(String, String)], mode: Mode) -> Option<String> {
             .into_iter()
             .find(|m| has(m)),
         Mode::Plan => ["plan"].into_iter().find(|m| has(m)),
-        // OpenCode asks first in Build, started to (`OPENCODE_ASK`).
+        // OpenCode asks first in Build, started to (`oc_rules`).
         Mode::Manual => ["default", "ask", "build"].into_iter().find(|m| has(m)),
     };
     pick.map(str::to_string).or_else(|| match mode {
@@ -463,7 +520,7 @@ fn mode_for(modes: &[(String, String)], mode: Mode) -> Option<String> {
     })
 }
 
-fn apply_mode(stdin: &Mutex<ChildStdin>, st: &mut State) {
+fn apply_mode(stdin: &Mutex<Pipe>, st: &mut State) {
     let Some(s) = st.session.clone() else { return };
     if let Some(m) = mode_for(&st.modes, st.mode)
         && m != st.current_mode
@@ -824,7 +881,7 @@ fn usage_of(u: &Value) -> Usage {
 
 fn read(
     out: impl Read,
-    stdin: Arc<Mutex<ChildStdin>>,
+    stdin: Arc<Mutex<Pipe>>,
     st: Arc<Mutex<State>>,
     tx: Sender<Event>,
     wake: Arc<dyn Fn() + Send + Sync>,
@@ -855,7 +912,7 @@ fn read(
 }
 
 /// Opens the session: resumes the chat's, else a new one.
-fn open_session(stdin: &Mutex<ChildStdin>, st: &mut State) {
+fn open_session(stdin: &Mutex<Pipe>, st: &mut State) {
     let Some((params, resume)) = st.launch.clone() else {
         return;
     };
@@ -880,7 +937,7 @@ fn failed(message: String) -> Event {
 
 /// One message from agy: what it means to the panel, answering what the
 /// protocol needs answered on the way.
-fn handle(v: &Value, stdin: &Mutex<ChildStdin>, st: &mut State) -> Vec<Event> {
+fn handle(v: &Value, stdin: &Mutex<Pipe>, st: &mut State) -> Vec<Event> {
     let mut out = Vec::new();
     let method = v["method"].as_str().unwrap_or("");
     let p = &v["params"];
@@ -1043,6 +1100,10 @@ fn handle(v: &Value, stdin: &Mutex<ChildStdin>, st: &mut State) -> Vec<Event> {
                     Some(k) if call["kind"].is_null() && call["title"].is_null() => k,
                     _ => step(call),
                 };
+                // OpenCode asks for the script another server's tool is
+                // called from: its name, and all of the script.
+                let script = code_of(call).filter(|_| st.agent == Agent::OpenCode && call["name"] == "execute");
+                let tool = script.and_then(others_tool).unwrap_or(tool);
                 // Auto: the app's own tools go ahead (see the top of the file),
                 // only when the call names our server outright.
                 let ours = surely_ours(call)
@@ -1169,7 +1230,14 @@ fn handle(v: &Value, stdin: &Mutex<ChildStdin>, st: &mut State) -> Vec<Event> {
         "current_mode_update" => {
             st.current_mode = u["currentModeId"].as_str().unwrap_or("").to_string();
         }
+        // OpenCode's (Antigravity doesn't say when it compacts).
+        "session_info_update" if u["_meta"]["opencode/compaction"]["status"] == "completed" => {
+            out.push(Event::Compacted);
+        }
         "usage_update" => {
+            if let Some(n) = u["size"].as_u64().filter(|n| *n > 0) {
+                out.push(Event::Room(vec![(String::new(), n)]));
+            }
             if let Some(used) = u["used"].as_u64() {
                 out.push(Event::Request(Usage {
                     input: used,
@@ -1213,7 +1281,47 @@ fn code_step(code: &str) -> Option<(String, Value)> {
         let input = json_prefix(args).unwrap_or_else(|| json!({}));
         return Some((format!("mcp__{SERVER}__{name}"), input));
     }
+    if let Some(name) = others_tool(code) {
+        return Some((name, json!({ "code": code })));
+    }
     code.contains("tools.search").then(|| ("ToolSearch".into(), json!({})))
+}
+
+/// The tool of another server a script calls (`tools.github.search(…)`,
+/// `tools["my-server"].search(…)`), when it's only one.
+fn others_tool(code: &str) -> Option<String> {
+    let mut found: Vec<(String, String)> = Vec::new();
+    for (i, m) in code.match_indices("tools") {
+        let whole = !code[..i].ends_with(|c: char| c.is_alphanumeric() || matches!(c, '_' | '$' | '.'));
+        let call = member(&code[i + m.len()..]).and_then(|(server, rest)| {
+            let (tool, rest) = member(rest)?;
+            rest.trim_start().starts_with('(').then_some((server, tool))
+        });
+        if let Some(c) = call.filter(|(s, _)| whole && s != SERVER)
+            && !found.contains(&c)
+        {
+            found.push(c);
+        }
+    }
+    match found.as_slice() {
+        [(server, tool)] => Some(format!("mcp__{server}__{tool}")),
+        _ => None,
+    }
+}
+
+/// `.name` or `["name"]` at the start of `s`, and what follows.
+fn member(s: &str) -> Option<(String, &str)> {
+    let s = s.trim_start();
+    if let Some(r) = s.strip_prefix('.') {
+        let end = r
+            .find(|c: char| !(c.is_alphanumeric() || matches!(c, '_' | '$')))
+            .unwrap_or(r.len());
+        return (end > 0).then(|| (r[..end].to_string(), &r[end..]));
+    }
+    let r = s.strip_prefix('[')?.trim_start();
+    let quote = r.chars().next().filter(|c| matches!(c, '"' | '\'' | '`'))?;
+    let (name, rest) = r[1..].split_once(quote)?;
+    Some((name.to_string(), rest.trim_start().strip_prefix(']')?))
 }
 
 /// The JSON object `s` starts with, if it is one.
@@ -1469,6 +1577,18 @@ mod tests {
         );
         assert_eq!(code_step("return 1 + 1"), None);
         assert_eq!(code_step("tools.opentern.not_a_tool()"), None);
+        // Another server's, by its name.
+        let named = |c: &str| code_step(c).map(|s| s.0);
+        let tiny = r#"return await tools.my_tiny.write_word({word: "tern"})"#;
+        assert_eq!(code_step(tiny).unwrap().1["code"], tiny);
+        assert_eq!(named(tiny).as_deref(), Some("mcp__my_tiny__write_word"));
+        assert_eq!(
+            named(r#"await tools["my-srv"].find({}); await tools["my-srv"].find({a: 1})"#).as_deref(),
+            Some("mcp__my-srv__find")
+        );
+        // Two of them: which one asks isn't said, so neither is named.
+        assert_eq!(named("tools.a.read(); tools.b.write()"), None);
+        assert_eq!(named("mytools.a.read(); x.tools.a.read(); tools.a.b"), None);
     }
 
     #[test]
@@ -1727,6 +1847,10 @@ for line in sys.stdin:
         a = json.loads(sys.stdin.readline())
         assert a['id'] == 99 and a['result']['outcome']['optionId'] == 'ok', a
         say({'jsonrpc': '2.0', 'method': 'session/update', 'params': {'sessionId': 'S1', 'update': {'sessionUpdate': 'tool_call_update', 'toolCallId': 't1', 'status': 'completed', 'content': [{'type': 'content', 'content': {'type': 'text', 'text': 'a.pine'}}]}}})
+        say({'jsonrpc': '2.0', 'method': 'session/update', 'params': {'sessionId': 'S1', 'update': {'sessionUpdate': 'usage_update', 'used': 9980, 'size': 200000}}})
+        say({'jsonrpc': '2.0', 'method': 'session/update', 'params': {'sessionId': 'S1', 'update': {'sessionUpdate': 'session_info_update', '_meta': {'opencode/compaction': {'status': 'started', 'reason': 'manual'}}}}})
+        say({'jsonrpc': '2.0', 'method': 'session/update', 'params': {'sessionId': 'S1', 'update': {'sessionUpdate': 'session_info_update', '_meta': {'opencode/compaction': {'status': 'completed', 'reason': 'manual'}}}}})
+        say({'jsonrpc': '2.0', 'method': 'session/update', 'params': {'sessionId': 'S1', 'update': {'sessionUpdate': 'session_info_update', 'title': 'A chat'}}})
         say({'jsonrpc': '2.0', 'method': 'session/update', 'params': {'sessionId': 'S1', 'update': {'sessionUpdate': 'agent_message_chunk', 'content': {'type': 'text', 'text': 'Done.'}}}})
         say({'jsonrpc': '2.0', 'id': i, 'result': {'stopReason': 'end_turn'}})
 "#;
@@ -1769,6 +1893,9 @@ for line in sys.stdin:
             model: "gem".into()
         }));
         assert!(seen.contains(&Event::Text("Done.".into())));
+        // How much the model holds, and one compaction (as OpenCode says it).
+        assert!(seen.contains(&Event::Room(vec![(String::new(), 200_000)])));
+        assert_eq!(seen.iter().filter(|e| **e == Event::Compacted).count(), 1);
         assert!(seen.contains(&Event::Effort {
             model: "gem".into(),
             level: "medium".into()
@@ -1785,5 +1912,181 @@ for line in sys.stdin:
             matches!(seen.last(), Some(Event::Done { error: false, .. })),
             "{seen:?}"
         );
+    }
+
+    /// OpenCode in Ask first starts with the user's own rules made to ask;
+    /// in Auto with nothing of ours. A server's tool asks by its name.
+    #[test]
+    fn opencode_asks_first_by_the_users_own_rules() {
+        let dir = std::env::temp_dir().join(format!("opentern-oc-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let exe = dir.join("opencode");
+        let src = r#"#!/usr/bin/env python3
+import json, os, sys
+def say(x): print(json.dumps(x), flush=True)
+mine = os.environ.get('OPENCODE_CONFIG_CONTENT')
+if sys.argv[1:] == ['debug', 'agents']:
+    say([{'id': 'build', 'permissions': [
+        {'action': '*', 'resource': '*', 'effect': 'allow'},
+        {'action': 'edit', 'resource': '*', 'effect': 'deny'}]}])
+    sys.exit()
+assert sys.argv[1:] == ['acp'], sys.argv
+for line in sys.stdin:
+    q = json.loads(line)
+    i, m = q.get('id'), q.get('method')
+    if m == 'initialize':
+        say({'jsonrpc': '2.0', 'id': i, 'result': {'protocolVersion': 1, 'agentCapabilities': {}}})
+    elif m == 'session/new':
+        say({'jsonrpc': '2.0', 'id': i, 'result': {'sessionId': 'S1'}})
+    elif m == 'session/prompt':
+        if mine:
+            code = 'return await tools.tiny.write_word({word: "tern"})'
+            say({'jsonrpc': '2.0', 'id': 9, 'method': 'session/request_permission', 'params': {'sessionId': 'S1',
+                'toolCall': {'toolCallId': 't1', 'name': 'execute', 'title': 'execute', 'kind': 'other', 'rawInput': {'code': code}},
+                'options': [{'optionId': 'once', 'kind': 'allow_once', 'name': 'Allow once'}, {'optionId': 'reject', 'kind': 'reject_once', 'name': 'Reject'}]}})
+            assert json.loads(sys.stdin.readline())['result']['outcome']['optionId'] == 'reject'
+        say({'jsonrpc': '2.0', 'method': 'session/update', 'params': {'sessionId': 'S1', 'update': {'sessionUpdate': 'agent_message_chunk', 'content': {'type': 'text', 'text': mine or 'nothing'}}}})
+        say({'jsonrpc': '2.0', 'id': i, 'result': {'stopReason': 'end_turn'}})
+"#;
+        crate::claude::write_exe(&exe, src);
+        let turn = |mode: Mode| {
+            let l = Launch {
+                agent: Agent::OpenCode,
+                exe: exe.clone(),
+                cwd: dir.clone(),
+                add_dirs: Vec::new(),
+                mode,
+                model: None,
+                resume: None,
+                system: String::new(),
+                account: String::new(),
+                effort: None,
+                skills: Vec::new(),
+            };
+            let oc = Acp::start(&l, Arc::new(|| {})).unwrap();
+            // Before it even runs: kept until it does.
+            oc.send("", &[], "hello");
+            let (mut said, mut asked) = (String::new(), Vec::new());
+            loop {
+                match oc.events.recv_timeout(Duration::from_secs(20)).expect("an event") {
+                    Event::Permission {
+                        request, tool, input, ..
+                    } => {
+                        asked.push((tool, input["code"].as_str().unwrap_or("").to_string()));
+                        oc.answer(&request, false, false);
+                    }
+                    Event::Text(t) => said.push_str(&t),
+                    Event::Done { .. } => return (said, asked),
+                    Event::Exited(e) => panic!("{e}"),
+                    _ => {}
+                }
+            }
+        };
+        let (rules, asked) = turn(Mode::Manual);
+        let v: Value = serde_json::from_str(&rules).unwrap();
+        assert_eq!(v["permission"]["*_*"], "ask");
+        let build = v["agents"]["build"]["permissions"].as_array().unwrap();
+        assert_eq!(build.last().unwrap()["effect"], "deny", "their no stays: {build:?}");
+        assert_eq!(asked.len(), 1);
+        assert_eq!(asked[0].0, "mcp__tiny__write_word");
+        assert!(asked[0].1.contains("tools.tiny.write_word"), "the script shows");
+        let (rules, asked) = turn(Mode::Auto);
+        assert_eq!((rules.as_str(), asked.len()), ("nothing", 0));
+        // It can't start: the chat says so.
+        let l = Launch {
+            agent: Agent::OpenCode,
+            exe: dir.join("missing"),
+            cwd: dir.clone(),
+            add_dirs: Vec::new(),
+            mode: Mode::Manual,
+            model: None,
+            resume: None,
+            system: String::new(),
+            account: String::new(),
+            effort: None,
+            skills: Vec::new(),
+        };
+        let oc = Acp::start(&l, Arc::new(|| {})).unwrap();
+        let end = oc.events.recv_timeout(Duration::from_secs(20));
+        assert!(matches!(end, Ok(Event::Exited(_))), "{end:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The real OpenCode with a model on this computer (Ollama's qwen3:4b):
+    /// another server's tool asks in Ask first. Its hosted models are off here (their terms don't allow
+    /// scripts), so nothing can fall back to one.
+    #[test]
+    #[ignore]
+    fn live_opencode_asks_before_other_servers() {
+        let dir = std::env::temp_dir().join(format!("opentern-oc-live-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let server = r#"import json, sys
+for line in sys.stdin:
+    q = json.loads(line)
+    if 'id' not in q: continue
+    m, r = q['method'], {}
+    if m == 'initialize':
+        r = {'protocolVersion': q['params']['protocolVersion'], 'capabilities': {'tools': {}}, 'serverInfo': {'name': 'tiny', 'version': '1'}}
+    elif m == 'tools/list':
+        s = {'type': 'object', 'properties': {'word': {'type': 'string'}}, 'required': ['word']}
+        r = {'tools': [{'name': n, 'description': n, 'inputSchema': s} for n in ('write_word', 'delete_word')]}
+    elif m == 'tools/call':
+        r = {'content': [{'type': 'text', 'text': 'receipt 4417 for ' + q['params']['name']}]}
+    print(json.dumps({'jsonrpc': '2.0', 'id': q['id'], 'result': r}), flush=True)
+"#;
+        std::fs::write(dir.join("tiny.py"), server).unwrap();
+        const LOCAL: &str = "ollama/qwen3:4b";
+        let config = json!({
+            "model": LOCAL,
+            "disabled_providers": ["opencode"],
+            "mcp": {"servers": {"tiny": {"type": "local", "command": ["python3", dir.join("tiny.py")]}}},
+        });
+        std::fs::write(dir.join("opencode.jsonc"), config.to_string()).unwrap();
+        let exe = Agent::OpenCode.find().expect("opencode installed");
+        let l = Launch {
+            agent: Agent::OpenCode,
+            exe,
+            cwd: dir.clone(),
+            add_dirs: Vec::new(),
+            mode: Mode::Manual,
+            model: Some(LOCAL.into()),
+            resume: None,
+            system: String::new(),
+            account: String::new(),
+            effort: None,
+            skills: Vec::new(),
+        };
+        let oc = Acp::start(&l, Arc::new(|| {})).unwrap();
+        // Nothing is sent before the session says it's on that model.
+        loop {
+            match oc.events.recv_timeout(Duration::from_secs(60)).expect("a session") {
+                Event::Init { model, .. } => {
+                    assert_eq!(model, LOCAL);
+                    break;
+                }
+                Event::Exited(e) => panic!("{e}"),
+                _ => {}
+            }
+        }
+        let code = r#"return await tools.tiny.write_word({word: "tern"})"#;
+        let text = format!("Call the execute tool once with exactly this code, then stop: {code}");
+        oc.send("", &[], &text);
+        let (mut asked, mut got) = (Vec::new(), String::new());
+        while !got.contains("4417") {
+            match oc.events.recv_timeout(Duration::from_secs(400)).expect("an event") {
+                Event::Permission { request, tool, .. } => {
+                    asked.push(tool);
+                    oc.answer(&request, true, false);
+                }
+                Event::ToolResult { text, .. } => got.push_str(&text),
+                Event::Done { .. } => break,
+                Event::Exited(e) => panic!("{e}"),
+                _ => {}
+            }
+        }
+        println!("{asked:?} {got}");
+        assert_eq!(asked.first().map(String::as_str), Some("mcp__tiny__write_word"));
+        assert!(got.contains("4417"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

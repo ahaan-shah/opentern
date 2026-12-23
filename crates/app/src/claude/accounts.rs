@@ -237,6 +237,19 @@ pub fn apply(cmd: &mut Command, agent: Agent, dir: &str) {
     }
 }
 
+/// Whether Claude Code opens with Claude in Chrome in this account's
+/// terminal ("Enabled by default" in its `/chrome`). `claude -p` leaves it
+/// out unless asked, so the panel passes `--chrome` then.
+pub fn chrome(dir: &str) -> bool {
+    let file = match dir {
+        "" => home().map(|h| h.join(".claude.json")),
+        d => Some(Path::new(d).join(".claude.json")),
+    };
+    file.and_then(|f| std::fs::read(f).ok())
+        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+        .is_some_and(|v| v["claudeInChromeDefaultEnabled"] == true)
+}
+
 /// The account's config folder on disk.
 pub fn folder(agent: Agent, dir: &str) -> Option<PathBuf> {
     if dir.is_empty() {

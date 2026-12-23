@@ -41,6 +41,9 @@ struct State {
     effort: Option<String>,
     /// Requests from Codex waiting for the user or the app: our key → its id.
     open: HashMap<String, Value>,
+    /// Those of them that ask before an MCP server's tool (answered another
+    /// way than commands and changes).
+    tools: HashSet<String>,
     /// File changes by item, for their approval cards.
     changes: HashMap<String, Value>,
     /// Commands by item.
@@ -203,6 +206,16 @@ impl Codex {
     pub fn answer(&self, key: &str, allow: bool, always: bool) {
         let Ok(mut st) = self.st.lock() else { return };
         let Some(id) = st.open.remove(key) else { return };
+        if st.tools.remove(key) {
+            let mut r = json!({"action": if allow { "accept" } else { "decline" }});
+            if allow {
+                r["content"] = json!({});
+            }
+            if allow && always {
+                r["_meta"] = json!({"persist": "session"});
+            }
+            return write(&self.stdin, &json!({"id": id, "result": r}));
+        }
         let decision = match (allow, always) {
             (true, true) => "acceptForSession",
             (true, false) => "accept",
@@ -904,6 +917,31 @@ fn handle(v: &Value, stdin: &Mutex<ChildStdin>, st: &mut State) -> Vec<Event> {
                     suggestions: json!(["session"]),
                 });
             }
+            // Before a tool of one of the user's own MCP servers.
+            "mcpServer/elicitation/request" if p["_meta"]["codex_approval_kind"] == "mcp_tool_call" => {
+                st.open.insert(key.clone(), id.clone());
+                st.tools.insert(key.clone());
+                let m = &p["_meta"];
+                let session = m["persist"]
+                    .as_array()
+                    .is_some_and(|a| a.iter().any(|x| x == "session"))
+                    || m["persist"] == "session";
+                out.push(Event::Permission {
+                    request: key,
+                    tool: format!(
+                        "mcp__{}__{}",
+                        p["serverName"].as_str().unwrap_or(""),
+                        m["tool_name"].as_str().unwrap_or("")
+                    ),
+                    input: m["tool_params"].clone(),
+                    description: String::new(),
+                    suggestions: if session { json!(["session"]) } else { json!([]) },
+                });
+            }
+            // A form or a page a server wants the user to see: not here.
+            "mcpServer/elicitation/request" => {
+                write(stdin, &json!({"id": id, "result": {"action": "decline"}}));
+            }
             "currentTime/read" => {
                 let now = jiff::Timestamp::now().as_second();
                 write(stdin, &json!({"id": id, "result": {"currentTimeAt": now}}));
@@ -954,6 +992,8 @@ fn handle(v: &Value, stdin: &Mutex<ChildStdin>, st: &mut State) -> Vec<Event> {
                 // A review's findings (`/review`).
                 out.push(Event::TextStart);
                 out.push(Event::Text(item["review"].as_str().unwrap_or("").to_string()));
+            } else if item["type"] == "contextCompaction" {
+                out.push(Event::Compacted);
             } else if let Some((text, error)) = outcome(item) {
                 out.push(Event::ToolResult { id, text, error });
             }
@@ -961,7 +1001,15 @@ fn handle(v: &Value, stdin: &Mutex<ChildStdin>, st: &mut State) -> Vec<Event> {
         "thread/tokenUsage/updated" => {
             let u = &p["tokenUsage"];
             st.total = usage_of(&u["total"]);
-            out.push(Event::Request(usage_of(&u["last"])));
+            let mut last = usage_of(&u["last"]);
+            // After a compaction only the total is given.
+            if last.context() == 0 {
+                last.input = u["last"]["totalTokens"].as_u64().unwrap_or(0);
+            }
+            if let Some(n) = u["modelContextWindow"].as_u64().filter(|n| *n > 0) {
+                out.push(Event::Room(vec![(String::new(), n)]));
+            }
+            out.push(Event::Request(last));
         }
         "account/rateLimits/updated" => {
             let r = &p["rateLimits"];
@@ -1124,6 +1172,76 @@ mod tests {
         }
         c.interrupt();
         assert_eq!(end(&c), "Stopped.");
+        drop(c);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Codex asks before the tools of the user's own MCP servers with a
+    /// request of its own (as 0.179 sends it), and says how much the model
+    /// holds and when it compacts.
+    #[cfg(unix)]
+    #[test]
+    fn other_servers_tools_ask_and_compactions_show() {
+        let dir = std::env::temp_dir().join(format!("opentern-codex-asks-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let c = started(
+            &dir,
+            r#"    if m == 'initialize': say({'id': i, 'result': {}})
+    if m == 'thread/start': say({'id': i, 'result': {'thread': {'id': 't'}, 'model': 'm', 'reasoningEffort': 'low'}})
+    ask = lambda k, meta: say({'id': k, 'method': 'mcpServer/elicitation/request', 'params': {'serverName': 'tiny', 'mode': 'form', '_meta': meta, 'message': 'Allow?', 'requestedSchema': {'type': 'object', 'properties': {}}}})
+    tool = {'codex_approval_kind': 'mcp_tool_call', 'persist': ['session', 'always'], 'tool_name': 'write_word', 'tool_params': {'word': 'tern'}}
+    if m == 'turn/start':
+        say({'method': 'turn/started', 'params': {'turn': {'id': 'u'}}})
+        ask(70, tool)
+    if m is None and i in (70, 71, 72):
+        say({'method': 'item/agentMessage/delta', 'params': {'itemId': 'a', 'delta': json.dumps(q['result'], sort_keys=True)}})
+        if i == 70: ask(71, tool)
+        if i == 71: ask(72, None)
+        if i == 72:
+            say({'method': 'thread/tokenUsage/updated', 'params': {'tokenUsage': {'total': {}, 'last': {'totalTokens': 15522, 'inputTokens': 0}, 'modelContextWindow': 258400}}})
+            say({'method': 'item/completed', 'params': {'item': {'type': 'contextCompaction', 'id': 'c'}}})
+            say({'method': 'turn/completed', 'params': {'turn': {'id': 'u', 'status': 'completed'}}})
+"#,
+        );
+        c.send("", &[], "hello");
+        let (mut asked, mut said, mut room, mut context, mut compacted) = (0, Vec::new(), 0, 0, 0);
+        loop {
+            match c.events.recv_timeout(std::time::Duration::from_secs(20)).unwrap() {
+                Event::Permission {
+                    request,
+                    tool,
+                    input,
+                    suggestions,
+                    ..
+                } => {
+                    assert_eq!(tool, "mcp__tiny__write_word");
+                    assert_eq!(input, json!({"word": "tern"}));
+                    assert_eq!(suggestions, json!(["session"]));
+                    // Allowed for this chat, then declined.
+                    c.answer(&request, asked == 0, asked == 0);
+                    asked += 1;
+                }
+                Event::Text(t) => said.push(t),
+                Event::Room(r) => room = r[0].1,
+                Event::Request(u) => context = u.context(),
+                Event::Compacted => compacted += 1,
+                Event::Done { error, .. } => {
+                    assert!(!error);
+                    break;
+                }
+                _ => {}
+            }
+        }
+        assert_eq!(
+            said,
+            [
+                r#"{"_meta": {"persist": "session"}, "action": "accept", "content": {}}"#,
+                r#"{"action": "decline"}"#,
+                // A form isn't something the panel shows.
+                r#"{"action": "decline"}"#,
+            ]
+        );
+        assert_eq!((asked, room, context, compacted), (2, 258_400, 15_522, 1));
         drop(c);
         let _ = std::fs::remove_dir_all(&dir);
     }

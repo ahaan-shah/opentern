@@ -91,7 +91,7 @@ const PUBLIC: &[Public] = &[
     },
     Public {
         name: "drawings",
-        short: "Draws on the chart as the user would (lines, channels, fibs, positions, patterns, text, …). Actions: add {drawings: [{tool: horizontal_line, points: [{price}]}]} (points take time or bars_ago, and price), list, edit, remove, clear, defaults, templates, template.",
+        short: "Draws on the chart (lines, channels, fibs, positions, patterns, text). Actions: add {drawings: [{tool: horizontal_line, points: [{price}]}]} (points: time or bars_ago; price), list, edit, remove, clear, group, ungroup, defaults, templates, template.",
         from: &["drawings"],
     },
     Public {

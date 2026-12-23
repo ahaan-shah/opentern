@@ -12,6 +12,10 @@ Moved out of `AGENTS.md` (Nov 2026) to keep the briefing short. Keep it current:
   Python/Pine from templates, highlights, saves (Ctrl+S), adds to chart, opens in your
   own editor (the chart reloads on save), shows errors and prints. Errors also show in
   the study's legend row.
+- **Hidden files** show with Ctrl+H while the explorer has the keyboard (`listnav::hears`; in
+  the code it's Replace), remembered as `editor_hidden`. Only the explorer's rows take them in
+  (`explorer_shows`); links, script lists and the agent's file list don't. A hidden folder is read only
+  while it's open (`.venv` holds thousands), and `.git` never shows.
 - The explorer also lists `.txt`, `.md`, `.csv` and pictures (`Lang::Text/Markdown/Csv/Image`;
   `Lang::of_file` vs `Lang::of`, which stays scripts only, so nothing else
   tries to run them). CSV opens as a grid parsed once per text

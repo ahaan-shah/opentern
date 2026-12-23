@@ -1767,6 +1767,12 @@ msgstr "Día de la Constitución"
 msgid "Constitution Memorial Day"
 msgstr "Día de la Constitución"
 
+msgid "Context"
+msgstr "Contexto"
+
+msgid "Context compacted"
+msgstr "Contexto compactado"
+
 msgid "Context now"
 msgstr "Contexto actual"
 
@@ -3160,11 +3166,17 @@ msgstr "Beneficio bruto"
 msgid "Group"
 msgstr "Agrupar"
 
+msgid "Group drawings"
+msgstr "Agrupar dibujos"
+
 msgid "Group selected drawings"
 msgstr "Agrupar los dibujos seleccionados"
 
 msgid "Group {n}"
 msgstr "Grupo {n}"
+
+msgid "Grouped drawings"
+msgstr "Agrupó dibujos"
 
 msgid "Groups of drawings"
 msgstr "Grupos de dibujos"
@@ -6224,6 +6236,12 @@ msgstr "Quita lo que hay de los elementos marcados arriba. Antes se guarda una c
 msgid "Rename"
 msgstr "Cambiar nombre"
 
+msgid "Rename a group"
+msgstr "Cambiar el nombre de un grupo"
+
+msgid "Renamed a group"
+msgstr "Cambió el nombre de un grupo"
+
 msgid "Renko"
 msgstr "Renko"
 
@@ -6441,6 +6459,9 @@ msgstr "Ejecuta la pasarela Client Portal de IBKR e inicia sesión; luego usa s�
 msgid "Run a command"
 msgstr "Ejecutar un comando"
 
+msgid "Run on"
+msgstr "Ejecutar en"
+
 msgid "Run the Strategy Lab"
 msgstr "Usar el Laboratorio de estrategias"
 
@@ -6461,6 +6482,10 @@ msgstr "Run-up"
 
 msgid "Running total from the best price"
 msgstr "Total acumulado desde el mejor precio"
+
+#, message
+msgid "Running {file} on {chart} in {place}."
+msgstr "{file} se ejecuta en {chart}, en {place}."
 
 msgid "Running…"
 msgstr "Ejecutando…"
@@ -6539,6 +6564,9 @@ msgstr "Guardar todo"
 
 msgid "Save and add to the chart"
 msgstr "Guardar y añadir al gráfico"
+
+msgid "Save and run on {name} in {place}"
+msgstr "Guardar y ejecutar en {name}, en {place}"
 
 msgid "Save and update the chart"
 msgstr "Guardar y actualizar el gráfico"
@@ -6963,6 +6991,9 @@ msgstr "Mostrar en intervalos"
 
 msgid "Show or hide"
 msgstr "Mostrar u ocultar"
+
+msgid "Show or hide hidden files"
+msgstr "Mostrar u ocultar los archivos ocultos"
 
 msgid "Show or hide the files"
 msgstr "Mostrar u ocultar los archivos"
@@ -8172,6 +8203,12 @@ msgstr "Respuesta inesperada del servicio de datos."
 
 msgid "Ungroup"
 msgstr "Desagrupar"
+
+msgid "Ungroup drawings"
+msgstr "Desagrupar dibujos"
+
+msgid "Ungrouped drawings"
+msgstr "Desagrupó dibujos"
 
 msgid "Union Budget session"
 msgstr "Sesión del presupuesto de la Unión"

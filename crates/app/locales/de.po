@@ -1767,6 +1767,12 @@ msgstr "Tag der Verfassung"
 msgid "Constitution Memorial Day"
 msgstr "Verfassungsgedenktag"
 
+msgid "Context"
+msgstr "Kontext"
+
+msgid "Context compacted"
+msgstr "Kontext komprimiert"
+
 msgid "Context now"
 msgstr "Aktueller Kontext"
 
@@ -3160,11 +3166,17 @@ msgstr "Bruttogewinn"
 msgid "Group"
 msgstr "Gruppieren"
 
+msgid "Group drawings"
+msgstr "Zeichnungen gruppieren"
+
 msgid "Group selected drawings"
 msgstr "Ausgewählte Zeichnungen gruppieren"
 
 msgid "Group {n}"
 msgstr "Gruppe {n}"
+
+msgid "Grouped drawings"
+msgstr "Zeichnungen gruppiert"
 
 msgid "Groups of drawings"
 msgstr "Gruppen von Zeichnungen"
@@ -6224,6 +6236,12 @@ msgstr "Entfernt Vorhandenes für die oben angekreuzten Elemente. Vorher wird ei
 msgid "Rename"
 msgstr "Umbenennen"
 
+msgid "Rename a group"
+msgstr "Eine Gruppe umbenennen"
+
+msgid "Renamed a group"
+msgstr "Eine Gruppe umbenannt"
+
 msgid "Renko"
 msgstr "Renko"
 
@@ -6441,6 +6459,9 @@ msgstr "Starte das Client-Portal-Gateway von IBKR und melde dich an; nutze dann 
 msgid "Run a command"
 msgstr "Einen Befehl ausführen"
 
+msgid "Run on"
+msgstr "Ausführen auf"
+
 msgid "Run the Strategy Lab"
 msgstr "Strategielabor ausführen"
 
@@ -6461,6 +6482,10 @@ msgstr "Run-up"
 
 msgid "Running total from the best price"
 msgstr "Laufende Summe ab dem besten Kurs"
+
+#, message
+msgid "Running {file} on {chart} in {place}."
+msgstr "{file} läuft auf {chart} in {place}."
 
 msgid "Running…"
 msgstr "Läuft…"
@@ -6539,6 +6564,9 @@ msgstr "Alle speichern"
 
 msgid "Save and add to the chart"
 msgstr "Speichern und zum Chart hinzufügen"
+
+msgid "Save and run on {name} in {place}"
+msgstr "Speichern und auf {name} in {place} ausführen"
 
 msgid "Save and update the chart"
 msgstr "Speichern und Chart aktualisieren"
@@ -6963,6 +6991,9 @@ msgstr "Auf Intervallen anzeigen"
 
 msgid "Show or hide"
 msgstr "Ein- oder ausblenden"
+
+msgid "Show or hide hidden files"
+msgstr "Versteckte Dateien ein- oder ausblenden"
 
 msgid "Show or hide the files"
 msgstr "Dateien ein- oder ausblenden"
@@ -8172,6 +8203,12 @@ msgstr "Unerwartete Antwort vom Datendienst."
 
 msgid "Ungroup"
 msgstr "Gruppierung aufheben"
+
+msgid "Ungroup drawings"
+msgstr "Gruppierung der Zeichnungen aufheben"
+
+msgid "Ungrouped drawings"
+msgstr "Gruppierung der Zeichnungen aufgehoben"
 
 msgid "Union Budget session"
 msgstr "Sitzung zum Unionshaushalt"

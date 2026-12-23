@@ -31,6 +31,14 @@ pub enum Lang {
     Image,
 }
 
+/// A hidden file that's plain text with no ending of its own (`.env`,
+/// `.gitignore`).
+fn dotfile(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    name.strip_prefix('.')
+        .is_some_and(|n| !n.is_empty() && !n.contains('.') && n != "ds_store")
+}
+
 impl Lang {
     /// A file the Script Editor opens: a script, or a text, Markdown or
     /// CSV file.
@@ -44,6 +52,8 @@ impl Lang {
             Some(Lang::Csv)
         } else if crate::editor::live::is_picture(std::path::Path::new(file)) {
             Some(Lang::Image)
+        } else if dotfile(&lower) {
+            Some(Lang::Text)
         } else {
             None
         })
@@ -389,20 +399,33 @@ pub const ATTACHMENTS: &str = "attachments";
 /// `/`, sorted case-blind. Hidden folders and Python's caches are skipped;
 /// depth is capped so a link loop can't run away.
 pub fn scan_scripts(root: &std::path::Path) -> (Vec<String>, Vec<String>) {
-    scan(root, false)
+    scan(root, false, None)
 }
 
 /// Scripts, and the text, Markdown, CSV and picture files the Editor opens.
 pub fn scan_files(root: &std::path::Path) -> (Vec<String>, Vec<String>) {
-    scan(root, true)
+    scan(root, true, None)
 }
 
-fn scan(root: &std::path::Path, all: bool) -> (Vec<String>, Vec<String>) {
+/// `scan_files` with the hidden ones too. What's inside a hidden folder is
+/// read only once its folder is `open`: they can hold thousands (`.venv`).
+fn scan_hidden(root: &std::path::Path, open: &std::collections::HashSet<String>) -> (Vec<String>, Vec<String>) {
+    scan(root, true, Some(open))
+}
+
+fn scan(
+    root: &std::path::Path,
+    all: bool,
+    hidden: Option<&std::collections::HashSet<String>>,
+) -> (Vec<String>, Vec<String>) {
+    #[allow(clippy::too_many_arguments)]
     fn walk(
         root: &std::path::Path,
         rel: &str,
         depth: usize,
         all: bool,
+        hidden: Option<&std::collections::HashSet<String>>,
+        inside: bool,
         files: &mut Vec<String>,
         dirs: &mut Vec<String>,
     ) {
@@ -416,7 +439,9 @@ fn scan(root: &std::path::Path, all: bool) -> (Vec<String>, Vec<String>) {
             let Ok(name) = e.file_name().into_string() else {
                 continue;
             };
-            if name.starts_with('.') || name == "__pycache__" {
+            let dot = name.starts_with('.');
+            // (Git's own folder never shows, as in other editors.)
+            if name == "__pycache__" || name == ".git" || (dot && hidden.is_none()) {
                 continue;
             }
             let path = if rel.is_empty() {
@@ -427,7 +452,10 @@ fn scan(root: &std::path::Path, all: bool) -> (Vec<String>, Vec<String>) {
             let Ok(ft) = e.file_type() else { continue };
             if ft.is_dir() {
                 dirs.push(path.clone());
-                walk(root, &path, depth + 1, all, files, dirs);
+                let inside = inside || dot;
+                if !inside || hidden.is_some_and(|open| open.contains(&path)) {
+                    walk(root, &path, depth + 1, all, hidden, inside, files, dirs);
+                }
             } else if if all {
                 Lang::of_file(&name).is_some()
             } else {
@@ -438,7 +466,7 @@ fn scan(root: &std::path::Path, all: bool) -> (Vec<String>, Vec<String>) {
         }
     }
     let (mut files, mut dirs) = (Vec::new(), Vec::new());
-    walk(root, "", 0, all, &mut files, &mut dirs);
+    walk(root, "", 0, all, hidden, false, &mut files, &mut dirs);
     files.sort_by_key(|n| n.to_lowercase());
     dirs.sort_by_key(|n| n.to_lowercase());
     (files, dirs)
@@ -490,10 +518,13 @@ impl App {
         files
     }
 
-    /// The scripts folder's subfolders (relative paths, empty ones too).
-    pub fn script_dirs(&self) -> Vec<String> {
-        let (_, dirs) = scan_scripts(&self.scripts_dir());
-        dirs
+    /// The files and folders the explorer shows: with the hidden ones once
+    /// they're asked for (Ctrl+H).
+    pub(crate) fn explorer_shows(&self) -> (Vec<String>, Vec<String>) {
+        match self.editor.hidden {
+            Some(true) => scan_hidden(&self.scripts_dir(), &self.editor.open_dirs),
+            _ => scan_files(&self.scripts_dir()),
+        }
     }
 
     /// Puts a script on the chart.
@@ -546,7 +577,8 @@ impl App {
             }
         });
         // (Charts in their own windows and those a smaller grid hides too.)
-        let away = (self.ws.list.iter_mut()).flat_map(|w| w.saved.iter_mut().flat_map(|l| l.all_charts_mut()));
+        let rows = self.ws.list.iter_mut().chain(self.desks.other_rows());
+        let away = rows.flat_map(|w| w.saved.iter_mut().flat_map(|l| l.all_charts_mut()));
         for s in away.chain(self.multi.hidden()).flat_map(|c| &mut c.studies) {
             if let Some(n) = id(&s.id) {
                 s.id = n;
@@ -603,12 +635,22 @@ impl App {
     /// The person pressed Run, asked twice: this script may run from now on.
     /// A script waiting on the chart's layout starts where it was saved.
     pub(crate) fn trust_python(&mut self, file: &str) {
+        self.release_python(file);
+        self.start_held(file);
+    }
+
+    pub(crate) fn release_python(&mut self, file: &str) {
         if let Ok(bytes) = std::fs::read(self.scripts_dir().join(file)) {
             let hash = opentern_core::transfer::script_hash(&bytes);
             let held: Vec<String> = self.held_python().into_iter().filter(|h| *h != hash).collect();
             let json = serde_json::to_string(&held).unwrap_or_default();
             self.save_value(opentern_core::transfer::PYTHON_HELD_KEY, &json);
         }
+    }
+
+    /// Starts a script that isn't on this chart, or that waited to be
+    /// trusted there.
+    fn start_held(&mut self, file: &str) {
         let waiting = self.scripts.iter().position(|r| r.file == file && r.runner.is_none());
         let restore = waiting.and_then(|i| self.scripts.remove(i).restore);
         if waiting.is_some() || !self.scripts.iter().any(|r| r.file == file) {
@@ -617,13 +659,18 @@ impl App {
     }
 
     fn start_script(&mut self, file: &str, restore: Option<SavedStudy>) -> bool {
+        self.start_script_with(file, restore, true)
+    }
+
+    /// `ask`: a new one may ask for its inputs first.
+    fn start_script_with(&mut self, file: &str, restore: Option<SavedStudy>, ask: bool) -> bool {
         let Some(lang) = Lang::of(file) else { return false };
         // Saved layouts name their scripts, and layouts can come from a file.
         if !opentern_core::transfer::stays_inside(file) {
             crate::diag::crumb("a saved script path leaves the scripts folder: not started");
             return false;
         }
-        let confirm = lang == Lang::Pine && restore.is_none();
+        let confirm = ask && lang == Lang::Pine && restore.is_none();
         let held = self.python_held(file);
         if held {
             self.notify(
@@ -698,6 +745,14 @@ impl App {
         for s in pending {
             let file = s.id.split_once(':').map(|(_, f)| f.to_string()).unwrap_or_default();
             self.start_script(&file, Some(s));
+        }
+        // (Not asking: a dialog would open away from this chart.)
+        for file in self.take_sent_scripts() {
+            if Lang::of(&file) == Some(Lang::Python) {
+                self.start_held(&file);
+            } else if !self.scripts.iter().any(|r| r.file == file) {
+                self.start_script_with(&file, None, false);
+            }
         }
         let uids: Vec<u64> = self.chart.studies.iter().map(|s| s.uid).collect();
         self.scripts.retain(|r| r.uid.is_none_or(|u| uids.contains(&u)));

@@ -1767,6 +1767,12 @@ msgstr "Grundlagsdagen"
 msgid "Constitution Memorial Day"
 msgstr "Grundlagsdagen"
 
+msgid "Context"
+msgstr "Kontext"
+
+msgid "Context compacted"
+msgstr "Kontexten komprimerades"
+
 msgid "Context now"
 msgstr "Kontext nu"
 
@@ -3160,11 +3166,17 @@ msgstr "Bruttovinst"
 msgid "Group"
 msgstr "Gruppera"
 
+msgid "Group drawings"
+msgstr "Gruppera ritningar"
+
 msgid "Group selected drawings"
 msgstr "Gruppera valda ritningar"
 
 msgid "Group {n}"
 msgstr "Grupp {n}"
+
+msgid "Grouped drawings"
+msgstr "Grupperade ritningar"
 
 msgid "Groups of drawings"
 msgstr "Grupper av ritningar"
@@ -6224,6 +6236,12 @@ msgstr "Tar bort det som finns för de markerade posterna ovan. En säkerhetskop
 msgid "Rename"
 msgstr "Byt namn"
 
+msgid "Rename a group"
+msgstr "Byt namn på en grupp"
+
+msgid "Renamed a group"
+msgstr "Bytte namn på en grupp"
+
 msgid "Renko"
 msgstr "Renko"
 
@@ -6441,6 +6459,9 @@ msgstr "Kör IBKR:s Client Portal-gateway och logga in; använd sedan symboler s
 msgid "Run a command"
 msgstr "Kör ett kommando"
 
+msgid "Run on"
+msgstr "Kör på"
+
 msgid "Run the Strategy Lab"
 msgstr "Kör Strategilabbet"
 
@@ -6461,6 +6482,10 @@ msgstr "Uppgång"
 
 msgid "Running total from the best price"
 msgstr "Löpande summa från bästa pris"
+
+#, message
+msgid "Running {file} on {chart} in {place}."
+msgstr "{file} körs på {chart} i {place}."
 
 msgid "Running…"
 msgstr "Kör…"
@@ -6539,6 +6564,9 @@ msgstr "Spara alla"
 
 msgid "Save and add to the chart"
 msgstr "Spara och lägg till i diagrammet"
+
+msgid "Save and run on {name} in {place}"
+msgstr "Spara och kör på {name} i {place}"
 
 msgid "Save and update the chart"
 msgstr "Spara och uppdatera diagrammet"
@@ -6963,6 +6991,9 @@ msgstr "Visa på intervall"
 
 msgid "Show or hide"
 msgstr "Visa eller dölj"
+
+msgid "Show or hide hidden files"
+msgstr "Visa eller dölj dolda filer"
 
 msgid "Show or hide the files"
 msgstr "Visa eller dölj filerna"
@@ -8172,6 +8203,12 @@ msgstr "Oväntat svar från datatjänsten."
 
 msgid "Ungroup"
 msgstr "Dela upp grupp"
+
+msgid "Ungroup drawings"
+msgstr "Dela upp grupperade ritningar"
+
+msgid "Ungrouped drawings"
+msgstr "Delade upp grupperade ritningar"
 
 msgid "Union Budget session"
 msgstr "Budgetsession"

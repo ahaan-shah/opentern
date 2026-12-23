@@ -150,6 +150,9 @@ pub struct Arrangement {
     /// height under them (the main desk's docks can be moved).
     pub panel_w: f32,
     pub widget_h: f32,
+    /// How much of a desk without charts the chart over it takes (0: the
+    /// usual).
+    pub glance_w: f32,
     pub tool: Tool,
     /// The tool each toolbar group shows (the last one picked from it).
     pub group_tools: Vec<(Group, Tool)>,
@@ -200,6 +203,7 @@ impl Default for Arrangement {
             panel_h: 280.0,
             panel_w: 480.0,
             widget_h: 280.0,
+            glance_w: 0.0,
             tool: Tool::Cross,
             group_tools: Vec::new(),
             magnet: false,

@@ -79,6 +79,7 @@ pub enum Ed {
     Save,
     Close,
     Files,
+    Hidden,
     Find,
     Replace,
     Next,
@@ -97,7 +98,7 @@ pub enum Ed {
 }
 
 impl Ed {
-    pub const ALL: [Ed; 19] = [
+    pub const ALL: [Ed; 20] = [
         Ed::Run,
         Ed::New,
         Ed::Save,
@@ -106,6 +107,7 @@ impl Ed {
         Ed::Undo,
         Ed::Redo,
         Ed::Files,
+        Ed::Hidden,
         Ed::Find,
         Ed::Replace,
         Ed::Next,
@@ -129,6 +131,7 @@ impl Ed {
             Ed::Undo => nt!("Undo"),
             Ed::Redo => nt!("Redo"),
             Ed::Files => nt!("Show or hide the files"),
+            Ed::Hidden => nt!("Show or hide hidden files"),
             Ed::Find => nt!("Find"),
             Ed::Replace => nt!("Replace"),
             Ed::Next => nt!("Next match"),
@@ -159,6 +162,8 @@ impl Ed {
             // Space is Spotlight.
             Ed::Replace if mac => "Ctrl Alt F",
             Ed::Replace => "Ctrl H",
+            // Only while the explorer has the keyboard.
+            Ed::Hidden => "Control H",
             Ed::Next => "F3",
             Ed::Previous => "Shift F3",
             Ed::Line => "Control G",
@@ -172,10 +177,12 @@ impl Ed {
 
     /// Whether the two can't share keys: in a note Ctrl B is bold and
     /// elsewhere it's the files, and code has its own keys and notes theirs.
+    /// Hidden files are the explorer's, while it has the keyboard; Replace
+    /// is the code's.
     fn meets(self, other: Ed) -> bool {
         let note = |e| matches!(e, Ed::Bold | Ed::Italic);
         let code = |e| matches!(e, Ed::Comment | Ed::AddComment | Ed::Uncomment | Ed::Suggest);
-        let apart = |a, b| note(a) && (code(b) || b == Ed::Files);
+        let apart = |a, b| (note(a) && (code(b) || b == Ed::Files)) || (a == Ed::Hidden && b == Ed::Replace);
         self != other && !apart(self, other) && !apart(other, self)
     }
 }

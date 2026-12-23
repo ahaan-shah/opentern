@@ -121,6 +121,7 @@ struct Live {
     renaming: Option<(u64, String)>,
     build: Option<super::Builder>,
     building: bool,
+    glance: bool,
 }
 
 impl Live {
@@ -188,6 +189,7 @@ impl Live {
             renaming: None,
             build: None,
             building: false,
+            glance: false,
         }
     }
 
@@ -201,7 +203,7 @@ impl Live {
             last_tab, settings, titlebar_drag, typing_last, panel_rect, snap, snap_read, grid_rect, favbar, editor,
             dom, side, seasonal, screener, active_list, flag_view);
         swap_all!(a.desks; who, current, shown_at, seam, drawer, tabs, area, max, before, view, docked, asked_for,
-            last_widget, glide, clicked, renaming, build, building);
+            last_widget, glide, clicked, renaming, build, building, glance);
         let (overview, index) = (a.overview.shown(), a.indices.shown());
         a.overview.show(std::mem::replace(&mut self.overview, overview));
         a.indices.show(&std::mem::replace(&mut self.index, index));
@@ -268,6 +270,20 @@ impl Desks {
         main.map_or(0, |(_, k)| k)
     }
 
+    /// Every other desk's workspaces, as far as they were read.
+    pub(crate) fn other_rows(&mut self) -> impl Iterator<Item = &mut crate::workspaces::Ws> {
+        let away = self.windows.iter_mut().map(|w| &mut w.live.ws);
+        self.parked.values_mut().chain(away).flat_map(|w| w.list.iter_mut())
+    }
+
+    /// The workspaces of desk `k`, on screen in another window, and the
+    /// charts it shows.
+    pub(super) fn window_row(&mut self, k: usize) -> Option<(&mut Workspaces, super::reach::Row)> {
+        let l = &mut self.windows.iter_mut().find(|w| w.live.current == k)?.live;
+        let now = super::reach::shown(&l.chart, &l.slots, l.active);
+        Some((&mut l.ws, now))
+    }
+
     /// A desk no window shows, for the main one to go to.
     fn free(&self) -> Option<usize> {
         (0..self.list.len()).find(|k| self.on_screen().all(|(_, c)| c != *k))
@@ -308,7 +324,8 @@ impl Desks {
         Saved {
             current: self.list.get(main).map_or(MAIN, |d| d.id),
             windows: windows.collect(),
-            list: self.list.clone(),
+            // (As they are, not as a workspace has them.)
+            list: self.list.iter().cloned().map(super::Desk::without_own).collect(),
         }
     }
 }

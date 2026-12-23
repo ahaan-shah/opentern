@@ -24,6 +24,7 @@ pub(crate) mod find;
 mod history;
 pub(crate) mod live;
 mod preview;
+mod run_on;
 
 /// An open file (a tab).
 pub struct Doc {
@@ -99,6 +100,11 @@ pub struct Editor {
     pub docs: Vec<Doc>,
     pub active: usize,
     pub status: String,
+    /// The chart picked for a script ("Run on"), by the chart's key.
+    run_on: std::collections::HashMap<String, u64>,
+    /// The ⋯ beside Run.
+    #[cfg(test)]
+    more_at: egui::Rect,
     /// An imported Python script Run has asked about once.
     pub trust_asked: Option<String>,
     filter: String,
@@ -127,6 +133,9 @@ pub struct Editor {
     /// closed (read the first time the explorer shows).
     outline_open: bool,
     outline_read: bool,
+    /// Hidden files show in the explorer (Ctrl+H there); read from the
+    /// workspace the first time it shows.
+    pub(crate) hidden: Option<bool>,
     /// Problems / Output under the code: open, and which (0, 1).
     pub(crate) panel_open: bool,
     pub(crate) panel_tab: u8,
@@ -145,7 +154,7 @@ pub struct Editor {
     /// The last error shown, so a new one opens Problems once.
     seen_error: Option<String>,
     /// Folders open in the explorer (paths in the scripts folder).
-    open_dirs: std::collections::HashSet<String>,
+    pub(crate) open_dirs: std::collections::HashSet<String>,
     /// Where new scripts go: the folder last picked ("" is the top).
     new_dir: String,
     /// Tried opening the first script once (an empty editor stays empty
@@ -211,6 +220,9 @@ impl Default for Editor {
             docs: Vec::new(),
             active: 0,
             status: String::new(),
+            run_on: Default::default(),
+            #[cfg(test)]
+            more_at: egui::Rect::NOTHING,
             trust_asked: None,
             filter: String::new(),
             show_builtins: false,
@@ -226,6 +238,7 @@ impl Default for Editor {
             scripts_open: true,
             outline_open: true,
             outline_read: false,
+            hidden: None,
             panel_open: false,
             panel_tab: 0,
             panel_h: PANEL_H,
@@ -286,6 +299,7 @@ impl Editor {
             sidebar: self.sidebar,
             panel_h: self.panel_h,
             open_dirs: self.open_dirs.clone(),
+            hidden: self.hidden,
             ..Default::default()
         }
     }
@@ -295,7 +309,9 @@ impl Editor {
         macro_rules! back {
             ($($f:ident),*) => { $(std::mem::swap(&mut self.$f, &mut other.$f);)* };
         }
-        back!(aside, autosave, new_type, new_last, broken, pins, order, clip, leaving);
+        back!(
+            aside, autosave, new_type, new_last, broken, pins, order, clip, leaving, run_on
+        );
     }
 
     /// The open files' keys, and the shown one's.
@@ -1472,7 +1488,9 @@ impl App {
         let to = to.trim();
         let root = self.scripts_dir();
         let is_dir = root.join(from).is_dir();
-        if to.is_empty() || to.contains(['/', '\\']) || to.starts_with('.') {
+        // (A hidden name only while they show: the file would vanish.)
+        let hides = to.starts_with('.') && self.editor.hidden != Some(true);
+        if to.is_empty() || to.contains(['/', '\\']) || hides {
             return;
         }
         // A script keeps its language: "My RSI" becomes "My RSI.pine". A
@@ -1703,12 +1721,20 @@ impl App {
                 return;
             }
             self.editor.trust_asked = None;
+            if let Some(to) = self.run_target(&file) {
+                self.release_python(&file);
+                return self.run_there(&file, &to);
+            }
             self.trust_python(&file);
             self.editor.status = msg!("Added {file} to the chart.");
+            self.glance_at_chart();
             return;
         }
         if !self.save_script() {
             return;
+        }
+        if let Some(to) = self.run_target(&file) {
+            return self.run_there(&file, &to);
         }
         if !self.scripts.iter().any(|r| r.file == file) {
             if self.add_script(&file) {
@@ -1721,6 +1747,9 @@ impl App {
         } else {
             // A Python script that never ran starts over by itself.
             self.editor.status.clear();
+        }
+        if self.script_error(&file).is_none() {
+            self.glance_at_chart();
         }
     }
 
@@ -1763,9 +1792,22 @@ impl App {
         }
     }
 
+    /// Shows or hides hidden files in the explorer, and remembers it.
+    fn toggle_hidden_files(&mut self) {
+        let on = self.editor.hidden != Some(true);
+        self.editor.hidden = Some(on);
+        if let Err(e) = self.store.set_value("editor_hidden", if on { "shown" } else { "" }) {
+            self.editor.status = msg!("Couldn't save: {e}");
+        }
+        self.egui_ctx.request_repaint();
+    }
+
     pub(crate) fn editor_tab(&mut self, ui: &mut Ui, t: &Theme) {
         self.sync_editor_files();
-        let files = self.explorer_files();
+        if self.editor.hidden.is_none() {
+            self.editor.hidden = Some(self.store.value("editor_hidden").as_deref() == Some("shown"));
+        }
+        let (files, _) = self.explorer_shows();
         if !self.editor.started {
             self.editor.started = true;
             if self.editor.docs.is_empty()
@@ -1826,6 +1868,10 @@ impl App {
                 .is_some_and(|c| self.keys.editor(Ed::Files) == Some(c))
         };
         let side = !(in_note && (note_has(Ed::Bold) || note_has(Ed::Italic))) && pressed(self, Ed::Files);
+        // The same keys are Replace's in the code (Ctrl+H).
+        if crate::listnav::hears(ui.ctx(), Id::new("explorer-keys")) && pressed(self, Ed::Hidden) {
+            self.toggle_hidden_files();
+        }
         if run {
             self.run_script();
         } else if save {
@@ -2118,7 +2164,7 @@ impl App {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 // The scripts folder as a tree; with a filter, matching
                 // scripts as a flat list of paths.
-                let dirs = self.script_dirs();
+                let dirs = self.explorer_shows().1;
                 // One row is lit: the one last clicked or moved to with the
                 // keys, else the open script.
                 let lit = match &self.editor.cursor {
@@ -2459,7 +2505,7 @@ impl App {
             });
 
         // A script being dragged follows the pointer as a small chip.
-        let dirs = self.script_dirs();
+        let dirs = self.explorer_shows().1;
         if let Some(l) = egui::DragAndDrop::payload::<Lifted>(ui.ctx())
             && let Some(f) = l.0.first()
             && (files.contains(f) || dirs.contains(f))
@@ -3106,6 +3152,11 @@ impl App {
         let (file, readonly) = (d.key.clone(), d.readonly);
         let on_chart = self.runs_here(&file);
         let more = w::tool_button(ui, t, ph::DOTS_THREE, "", false, 28.0);
+        self.still_open(ui, &more, "editor");
+        #[cfg(test)]
+        {
+            self.editor.more_at = more.rect;
+        }
         egui::Popup::menu(&more).show(|ui| {
             ui.set_width(230.0);
             ui.spacing_mut().item_spacing.y = 1.0;
@@ -3117,6 +3168,9 @@ impl App {
                 return;
             }
             let lang = self.editor.doc().map(|d| d.lang);
+            if lang.is_some_and(Lang::is_script) {
+                self.run_on_menu(ui, t, &file);
+            }
             if lang == Some(Lang::Markdown)
                 && w::menu_item(ui, t, Some(ph::IMAGE), tr("Insert an image"), "", false).clicked()
             {
@@ -3168,7 +3222,6 @@ impl App {
         } else {
             tr("Save and add to the chart")
         };
-        let tip = self.keys.tip(tip, Action::Editor(Ed::Run));
         // The run button, green like an IDE's.
         let (r, resp) = ui.allocate_exact_size(vec2(28.0, 28.0), Sense::click());
         let hov = motion::toggle(ui.ctx(), resp.id, resp.hovered(), motion::MICRO);
@@ -3183,8 +3236,13 @@ impl App {
         ];
         ui.painter()
             .add(egui::Shape::closed_line(rounded(&tri), Stroke::new(1.5, t.pos)));
+        let to = resp.hovered().then(|| self.run_target(&file)).flatten();
+        let tip = match to {
+            Some(crate::desk::ChartAt { name, place, .. }) => trf!("Save and run on {name} in {place}"),
+            None => tip.to_string(),
+        };
         if resp
-            .on_hover_text(tip)
+            .on_hover_text(self.keys.tip(&tip, Action::Editor(Ed::Run)))
             .on_hover_cursor(egui::CursorIcon::PointingHand)
             .clicked()
         {
@@ -4949,6 +5007,72 @@ mod tests {
         assert_eq!(d.app.panics, 0);
     }
 
+    /// Ctrl+H in the explorer shows its hidden files, and is still Replace
+    /// in the code; what's shown is remembered.
+    #[test]
+    fn ctrl_h_shows_hidden_files_in_the_explorer() {
+        use egui::{Key, Modifiers};
+        let mut d = crate::drive::Driver::new("explorer-hidden");
+        let root = d.app.scripts_dir();
+        for dir in [".notes/deep", ".git"] {
+            std::fs::create_dir_all(root.join(dir)).unwrap();
+        }
+        for f in [
+            "plain.md",
+            ".env",
+            ".notes/in.md",
+            ".notes/deep/far.md",
+            ".git/config.txt",
+        ] {
+            std::fs::write(root.join(f), "x").unwrap();
+        }
+        d.app.open_in_editor("plain.md");
+        d.app.layout.tab = Some(crate::shell::Tab::Editor);
+        d.app.layout.panel_h = 420.0;
+        for _ in 0..60 {
+            d.frame(vec![]);
+        }
+        let mods = if cfg!(target_os = "macos") {
+            Modifiers::CTRL
+        } else {
+            Modifiers::COMMAND
+        };
+        let row = d
+            .text_rects("plain.md")
+            .into_iter()
+            .min_by(|a, b| a.left().total_cmp(&b.left()))
+            .expect("its row")
+            .center();
+        assert!(d.text_rect(".env").is_none());
+        d.click(row);
+        d.key(Key::H, mods);
+        d.frame(vec![]);
+        assert!(
+            d.text_rect(".env").is_some() && d.text_rect(".notes").is_some(),
+            "shown"
+        );
+        assert!(d.app.editor.find.bar.is_none(), "Replace stays closed");
+        // A hidden folder is read once it's open, and Git's never shows.
+        let (files, dirs) = d.app.explorer_shows();
+        assert!(!files.iter().any(|f| f.starts_with(".notes/")), "{files:?}");
+        assert!(!dirs.iter().any(|f| f.starts_with(".git")), "{dirs:?}");
+        d.app.editor.open_dirs.insert(".notes".into());
+        let (files, dirs) = d.app.explorer_shows();
+        assert!(files.contains(&".notes/in.md".to_string()), "{files:?}");
+        assert!(!files.contains(&".notes/deep/far.md".to_string()), "{files:?}");
+        assert!(dirs.contains(&".notes/deep".to_string()), "{dirs:?}");
+        // Only the explorer: scripts lists and links don't take them in.
+        assert!(!d.app.explorer_files().iter().any(|f| f.starts_with('.')));
+        // Remembered, and hidden again with the same keys.
+        d.app.editor.hidden = None;
+        d.frame(vec![]);
+        assert_eq!(d.app.editor.hidden, Some(true));
+        d.key(Key::H, mods);
+        d.frame(vec![]);
+        assert!(d.text_rect(".env").is_none(), "hidden again");
+        assert_eq!(d.app.panics, 0);
+    }
+
     #[test]
     fn the_explorer_works_from_the_keyboard() {
         use egui::{Event, Key, Modifiers};
@@ -5087,13 +5211,13 @@ mod tests {
         std::fs::write(root.join("ideas/momentum/rsi.pine"), PINE_TEMPLATE).unwrap();
         std::fs::write(root.join("top.pine"), PINE_TEMPLATE).unwrap();
         assert_eq!(d.app.script_files(), ["ideas/momentum/rsi.pine", "top.pine"]);
-        assert_eq!(d.app.script_dirs(), ["empty", "ideas", "ideas/momentum"]);
+        assert_eq!(d.app.explorer_shows().1, ["empty", "ideas", "ideas/momentum"]);
         // The tree: folders first, open ones show what's in them.
         let mut open = std::collections::HashSet::new();
         assert_eq!(
             tree(
                 &d.app.script_files(),
-                &d.app.script_dirs(),
+                &d.app.explorer_shows().1,
                 &open,
                 &Default::default(),
                 ""
@@ -5106,7 +5230,7 @@ mod tests {
         assert_eq!(
             tree(
                 &d.app.script_files(),
-                &d.app.script_dirs(),
+                &d.app.explorer_shows().1,
                 &open,
                 &Default::default(),
                 ""

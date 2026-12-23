@@ -310,6 +310,13 @@ impl App {
     /// one live. Workspaces whose layout is gone are left out; false when
     /// none is left.
     pub(crate) fn install_rows(&mut self, rows: Rows) -> bool {
+        let Some(row) = self.read_rows(rows) else { return false };
+        self.show_row(row);
+        true
+    }
+
+    /// A saved row, none of it shown yet. None when no layout of it is left.
+    pub(crate) fn read_rows(&mut self, rows: Rows) -> Option<Workspaces> {
         let mut current = rows.current;
         let mut list: Vec<Ws> = Vec::new();
         let mut unreadable = Vec::new();
@@ -350,30 +357,16 @@ impl App {
             }
         }
         if list.is_empty() {
-            return false;
+            return None;
         }
         for name in unreadable {
             self.unreadable_layout(&name);
         }
-        let current = current.min(list.len() - 1);
-        let shown = list[current].saved.take();
-        let work = list[current].work.take();
-        self.layout_id = list[current].layout_id;
-        self.layout_name = list[current].layout_name.clone();
-        self.ws = Workspaces {
+        Some(Workspaces {
+            current: current.min(list.len() - 1),
             list,
-            current,
-            changed: self.ws.changed + 1,
             ..Workspaces::default()
-        };
-        if let Some(l) = shown {
-            self.install_layout(l);
-        }
-        self.mark_clean();
-        if let Some(w) = work {
-            self.show_work(&w);
-        }
-        true
+        })
     }
 
     /// Takes the whole row off the screen, the shown workspace as its state
@@ -382,6 +375,7 @@ impl App {
         let state = self.layout_state();
         let clean = self.layout_clean.take();
         let work = self.work_now();
+        self.wear_tree(None);
         self.nothing_unsaved(Unsaved::Layout);
         let w = &mut self.ws.list[self.ws.current];
         w.saved = Some(state);
@@ -489,6 +483,7 @@ impl App {
         let state = self.layout_state();
         let clean = self.layout_clean.take();
         let work = self.work_now();
+        self.wear_tree(None);
         let leaving = &mut self.ws.list[cur];
         leaving.work = Some(work);
         leaving.saved = Some(state);

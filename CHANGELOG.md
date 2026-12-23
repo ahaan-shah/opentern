@@ -10,6 +10,12 @@
 - **Every workspace is its own:** it remembers its panels and what they show (the Overview's market, the Screener's filters), its Editor files and its agent chat. A new one doesn't ask for a symbol.
 - **The agent knows your desks:** ask it to add, move, resize or remove a panel, or to make, switch or rename a desk. When a job needs a panel your desk doesn't have, it works in the background and tells you the result. If you have a desk for that job, it can take you there and bring you back when it's done.
 - **Desks in Export and import,** with the layouts saved on them.
+- **The agent's other tools work in Opentern:** Claude in Chrome (when it's on by default in your Claude Code), and in Codex the tools of your own MCP servers, which now ask you first instead of failing.
+- **How full a chat is:** the agent's usage card shows its context as a bar beside your limits, and a line in the chat marks where it was compacted.
+- **The agent can group drawings,** add to a group, rename it and break it up, as you can in the Object tree.
+- **Run a script on a desk without a chart** and the chart comes up over it. Have a look and close it, add it to the desk, or open it in a new workspace, which has the chart beside your panels until you close it.
+- **Run on:** the ⋯ menu beside Run lists every chart open on any desk, so you can edit a script on one desk and watch it on another. Run keeps to the chart you picked.
+- **Hidden files in the Editor's explorer:** `Ctrl H` there shows and hides them.
 - **A default timezone** in Settings → General. Charts use it unless you gave them their own from the clock below the chart.
 
 ### Changed
@@ -17,10 +23,15 @@
 - **Themes fade into each other** when you switch, instead of flickering.
 - **Everything that opens and folds glides** the way panels do: sections, filters, folders, the chart's legend.
 - **Small panels fold their buttons** into icons and menus, so nothing overlaps or gets cut off.
+- **A softer Send button** in the agent panel, in the shape of the app's other buttons.
 - The rows at the top stand closer together, for a taller chart.
 - **The bottom panels are one rounded card,** like the side panel. Short of room, its tabs are icons.
 - **Market overview is now Overview.** It sits with the theme switch and Settings at the top right.
 - Log, auto and % are only on the price scale now, not in the date range bar too.
+
+### Fixed
+- **OpenCode in Ask first** now asks before the tools of your other MCP servers too, and what you denied in your own OpenCode settings stays denied.
+- The Screener showed cheap coins with only two decimals (TRX at 0.28).
 
 ## 0.3.30 (2026-12-22)
 
