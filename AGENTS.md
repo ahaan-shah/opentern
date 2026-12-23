@@ -256,7 +256,7 @@ user-facing changes to a fresh `## Unreleased` section at the top of
 `CHANGELOG.md` as they land; at release time rename it and follow
 `docs/notes/release.md`.
 
-**Desks** (0.4.0, branch `ui-rework`): desk > workspaces > layouts; every panel is a tile
+**Desks** (0.4.0): desk > workspaces > layouts; every panel is a tile
 (`docs/notes/charts-ui.md` → Desks, `docs/notes/agents.md` → Desks). A new panel must be a
 `Piece`, work at any size, keep what it shows in `work::Panels`, and leave `desks.corner` free.
 
