@@ -18,14 +18,23 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 
 /// How long tiles take to a new arrangement.
 const GLIDE: f32 = motion::GLIDE;
-/// A click on an open dock's own icon folds it once it can't be the first of
-/// a double-click (which gives it the whole desk).
-pub(super) const SECOND_CLICK: f64 = 0.22;
 /// The fold button, and the room a panel's own header leaves it.
 const FOLD: f32 = 26.0;
 pub(super) const CORNER: f32 = 28.0;
 /// The least the bottom dock's contents get.
 const TABS_MIN: f32 = 140.0;
+
+/// A panel's icon that was clicked. The panel folds or opens at once, which
+/// can take the icon from under the pointer, so a second click where it was
+/// makes it a double-click too.
+pub(super) struct Clicked {
+    piece: Piece,
+    at: Rect,
+    /// A press from then on is a click of its own.
+    until: f64,
+    /// It had the whole desk.
+    whole: bool,
+}
 
 /// A tile as it's drawn: on its way, or there.
 pub(super) struct Drawn {
@@ -343,7 +352,7 @@ impl App {
 
     /// Folds the stack with `p`, or opens it with `p` in front.
     pub(crate) fn fold_panel(&mut self, p: Piece, away: bool) {
-        self.desks.fold_at = None;
+        self.desks.clicked = None;
         let main = self.desk_tree().is_none();
         if let Some(whole) = self.desks.max {
             // The one with the whole desk folds: the rest are back. (Another
@@ -423,7 +432,10 @@ impl App {
         }
         let slim = if rect.contains_rect(d.to) { d.to } else { rect };
         let bar = ui.interact(slim, ui.id().with(("desk-rail", all[0])), Sense::click_and_drag());
-        let mut open = bar.clicked().then_some(all[on]);
+        let mut open = bar.clicked().then(|| {
+            let at = bar.interact_pointer_pos().unwrap_or(slim.center());
+            (all[on], Rect::from_center_size(at, vec2(FOLD, FOLD)))
+        });
         let mut grab = bar.drag_started().then(|| all.to_vec());
         let mut place = ui.new_child(egui::UiBuilder::new().id_salt(("desk-folded", all[0])).max_rect(slim));
         place.set_clip_rect(slim.intersect(ui.clip_rect()));
@@ -438,7 +450,7 @@ impl App {
             pos2(slim.right() - 7.0 - FOLD / 2.0, slim.center().y)
         };
         if button && fold_button(&place, t, ui.id().with(("desk-unfold", all[0])), end, side, false).clicked() {
-            open = Some(all[on]);
+            open = Some((all[on], Rect::from_center_size(end, vec2(FOLD, FOLD))));
         }
         let names = !upright && names_fit(&place, all, slim.width() - if button { 60.0 } else { 20.0 });
         let mut x = slim.left() + 5.0;
@@ -473,7 +485,7 @@ impl App {
             };
             self.desks.tabs.push((*p, resp.rect));
             if resp.clicked() {
-                open = Some(*p);
+                open = Some((*p, resp.rect));
             }
             if resp.drag_started() {
                 grab = Some(vec![*p]);
@@ -481,8 +493,8 @@ impl App {
             self.panel_menu(t, &resp, *p);
         }
         desk_card(ui, t, rect);
-        if let Some(p) = open {
-            self.fold_panel(p, false);
+        if let Some((p, at)) = open {
+            self.click_panel(ui.ctx(), p, at, false);
         } else if let Some(v) = grab {
             self.grab_panel(&v, slim);
         }
@@ -566,28 +578,75 @@ impl App {
         if resp.drag_started() {
             return self.grab_panel(all, resp.rect);
         }
-        if resp.double_clicked() {
-            if self.desks.max.is_none() {
-                self.fold_panel(p, false);
+        if resp.clicked() {
+            self.click_panel(ui.ctx(), p, resp.rect, active);
+            if !active {
+                // Opened to work in it.
+                self.editor.home = p == Piece::Tab(Tab::Editor);
             }
-            self.toggle_whole(p);
-        } else if resp.clicked() && active {
-            self.desks.fold_at = Some((p, ui.input(|i| i.time) + SECOND_CLICK));
-        } else if resp.clicked() {
-            self.fold_panel(p, false);
-            // Opened to work in it.
-            self.editor.home = p == Piece::Tab(Tab::Editor);
         }
     }
 
-    /// Folds the dock whose icon was clicked, once no second click came.
-    pub(super) fn fold_when_due(&mut self, ctx: &egui::Context) {
-        let Some((p, at)) = self.desks.fold_at else { return };
-        let left = at - ctx.input(|i| i.time);
-        if left <= 0.0 {
-            self.fold_panel(p, true);
-        } else {
-            ctx.request_repaint_after(std::time::Duration::from_secs_f64(left));
+    /// A click on the icon of `p`, at `at`: the panel folds (`away`) or
+    /// opens at once, and a second click gives it the whole desk, whether it
+    /// was open or folded (or puts it back, if it had that).
+    pub(super) fn click_panel(&mut self, ctx: &egui::Context, p: Piece, at: Rect, away: bool) {
+        let (now, twice) = (ctx.input(|i| i.time), self.desks.clicked.take());
+        if let Some(c) = twice.filter(|c| c.piece == p && now < c.until) {
+            return self.second_click(&c);
+        }
+        let whole = self
+            .desks
+            .max
+            .is_some_and(|m| self.arrangement().stack_of(m).contains(&p));
+        self.fold_panel(p, away);
+        let until = now + ctx.options(|o| o.input_options.max_double_click_delay);
+        self.desks.clicked = Some(Clicked {
+            piece: p,
+            at,
+            until,
+            whole,
+        });
+    }
+
+    fn second_click(&mut self, c: &Clicked) {
+        if !c.whole {
+            self.leave_whole();
+        }
+        self.fold_panel(c.piece, false);
+        if !c.whole {
+            self.toggle_whole(c.piece);
+        }
+    }
+
+    /// Where a clicked icon was, once it's gone from under the pointer: takes
+    /// the second click, over whatever is there now.
+    pub(super) fn catch_second_click(&mut self, ui: &Ui) {
+        let Some(c) = &self.desks.clicked else { return };
+        let id = Id::new("desk-second-click");
+        let (now, at) = ui.input(|i| (i.time, i.pointer.latest_pos()));
+        let held = ui
+            .ctx()
+            .read_response(id)
+            .is_some_and(|r| r.is_pointer_button_down_on() || r.clicked());
+        if now >= c.until && !held {
+            self.desks.clicked = None;
+            return;
+        }
+        let left = (c.until - now).max(0.0);
+        ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(left));
+        // (Still under the pointer, it takes the click itself.)
+        let there = |(p, r): &(Piece, Rect)| *p == c.piece && at.is_some_and(|at| r.contains(at));
+        if !held && self.desks.tabs.iter().any(there) {
+            return;
+        }
+        let resp = ui
+            .interact(c.at, id, Sense::click_and_drag())
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        if resp.clicked()
+            && let Some(c) = self.desks.clicked.take()
+        {
+            self.second_click(&c);
         }
     }
 

@@ -212,8 +212,8 @@ pub struct Desks {
     /// The widget the main desk's side panel opens with.
     pub(crate) last_widget: Widget,
     glide: dock::Glide,
-    /// The open icon that was clicked, and when that folds its dock.
-    fold_at: Option<(Piece, f64)>,
+    /// The panel's icon just clicked, till a second click can't come.
+    clicked: Option<dock::Clicked>,
     /// The room a panel's first row leaves at its right for the button that
     /// folds it.
     pub(crate) corner: f32,
@@ -288,7 +288,7 @@ impl Desks {
             asked_for: Open::default(),
             last_widget: Widget::Watchlist,
             glide: dock::Glide::default(),
-            fold_at: None,
+            clicked: None,
             corner: 0.0,
             renaming: None,
             who: None,
@@ -429,7 +429,7 @@ impl App {
         self.desks.max = None;
         self.desks.before = Open::default();
         self.desks.glide = dock::Glide::default();
-        self.desks.fold_at = None;
+        self.desks.clicked = None;
         let open = self.desks.list[k].open;
         self.layout.widget = open.widget;
         self.layout.tab = open.tab;
@@ -710,7 +710,6 @@ impl App {
 
     /// The whole window: the title row, and the desk under it.
     pub(crate) fn desk_shell(&mut self, ui: &mut Ui, t: &Theme) {
-        self.fold_when_due(ui.ctx());
         self.desk_follow();
         self.workspace_panel(ui, t);
         let area = ui.available_rect_before_wrap();
@@ -750,6 +749,7 @@ impl App {
                 if self.desks.max.is_none() || self.desks.docked {
                     self.desk_seams(ui, t, &seams);
                 }
+                self.catch_second_click(ui);
                 self.desk_drawers(ui.ctx(), t, area);
             });
     }
@@ -832,7 +832,7 @@ impl App {
     pub(crate) fn show_open(&mut self, open: Open, max: Option<Piece>, before: Open, fronts: &[(Piece, bool)]) {
         (self.layout.widget, self.layout.tab) = (open.widget, open.tab);
         self.desks.asked_for = open;
-        self.desks.fold_at = None;
+        self.desks.clicked = None;
         (self.desks.max, self.desks.before) = (max, before);
         let k = self.desks.current;
         if let Some(tree) = self.desks.list.get_mut(k).and_then(|d| d.tree.as_mut()) {
@@ -1018,6 +1018,7 @@ impl App {
         let mut picked = None;
         let mut grab = None;
         let mut whole = None;
+        let mut fold = None;
         let folds = !self.desks.building && self.desks.max.is_none() && self.fold_side(front).is_some();
         let place = egui::UiBuilder::new()
             .id_salt(("desk-tabs", pieces[0]))
@@ -1034,15 +1035,13 @@ impl App {
                         if *p == front && reveal {
                             resp.scroll_to_me(Some(Align::Center));
                         }
-                        if resp.clicked() && *p != front {
-                            picked = Some(*p);
-                        } else if resp.clicked() && folds {
-                            // The one in front again: it folds, unless a
-                            // second click comes.
-                            self.desks.fold_at = Some((*p, ui.input(|i| i.time) + dock::SECOND_CLICK));
-                        }
                         if resp.double_clicked() {
                             whole = Some(*p);
+                        } else if resp.clicked() && *p != front {
+                            picked = Some(*p);
+                        } else if resp.clicked() && folds {
+                            // The one in front again.
+                            fold = Some((*p, resp.rect));
                         }
                         if resp.drag_started() {
                             grab = Some((vec![*p], resp.rect));
@@ -1063,6 +1062,8 @@ impl App {
         }
         if let Some(p) = whole {
             self.toggle_whole(p);
+        } else if let Some((p, at)) = fold {
+            self.click_panel(ui.ctx(), p, at, true);
         }
         if let Some((pieces, from)) = grab {
             self.grab_panel(&pieces, from);
@@ -1132,7 +1133,7 @@ impl App {
 
     /// A panel over the whole desk, or back in its place.
     pub(crate) fn toggle_whole(&mut self, p: Piece) {
-        self.desks.fold_at = None;
+        self.desks.clicked = None;
         if self.desks.max.is_some() {
             return self.leave_whole();
         }

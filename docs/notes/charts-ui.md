@@ -1007,7 +1007,7 @@ The outermost level, the maintainer's idea: desk > workspaces > layouts. Code in
 - **Docks** (`dock.rs`): a stack's tabs. Beside the charts (upright) they're a strip of
   icons at the right edge; below, they're names, then icons when short of room. A click on the
   tab in front folds the panel to its icons (`Node::Stack::away`), one on any icon opens
-  it, and a double-click fills the window (so folding waits `SECOND_CLICK`); a custom
+  it, and a double-click fills the window, folded or not; a custom
   desk's stacks do the same. The last open panel can't fold. **Only a panel on its own has
   the fold button** (the maintainer, 23 Dec 2026): its first row leaves `desks.corner`
   free for it.

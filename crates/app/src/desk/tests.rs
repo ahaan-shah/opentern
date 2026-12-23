@@ -631,6 +631,152 @@ fn a_click_on_the_front_tab_folds_the_panel() {
     assert_eq!(d.app.panics, 0);
 }
 
+/// The first click acts at once, and a second one where it was still gives
+/// the panel the whole desk (or takes that back), wherever its icon went:
+/// open or folded, on a custom desk or the main one, below or beside.
+#[test]
+fn a_double_click_fills_the_window_from_open_or_folded() {
+    let screener = Piece::Tab(Tab::Screener);
+    let news = Piece::Widget(Widget::News);
+    let main = |name: &str| {
+        let mut d = Driver::new(name);
+        d.app.onboarding = None;
+        d.app.modal = None;
+        d.app.layout.tab = Some(Tab::Screener);
+        d.app.layout.widget = Some(Widget::News);
+        settle(&mut d, 40);
+        d
+    };
+    let desk = |name: &str| {
+        let mut d = plain(name, &[Piece::Charts, WATCH, news, EDITOR, screener]);
+        d.app.layout.tab = Some(Tab::Screener);
+        d.app.layout.widget = Some(Widget::News);
+        settle(&mut d, 40);
+        d
+    };
+    for (mut d, p) in [
+        (desk("desk-twice-below"), screener),
+        (desk("desk-twice-side"), news),
+        (main("desk-twice-main-below"), screener),
+        (main("desk-twice-main-side"), news),
+    ] {
+        let folded = |d: &Driver| d.app.arrangement().is_folded(p);
+        let twice = |d: &mut Driver| {
+            let at = tab_at(d, p);
+            d.click(at);
+            let after = (folded(d), d.app.desks.max);
+            settle(d, 5);
+            d.click(at);
+            settle(d, 60);
+            after
+        };
+        assert!(!folded(&d));
+        assert_eq!(twice(&mut d), (true, None), "{p:?} folds on the first click");
+        assert_eq!((d.app.desks.max, folded(&d)), (Some(p), false), "{p:?} from open");
+        // Again: back in its place, open.
+        twice(&mut d);
+        assert_eq!((d.app.desks.max, folded(&d)), (None, false), "{p:?} back");
+        // From folded.
+        let at = tab_at(&d, p);
+        d.click(at);
+        settle(&mut d, 60);
+        assert!(folded(&d));
+        assert_eq!(twice(&mut d), (false, None), "{p:?} opens on the first click");
+        assert_eq!((d.app.desks.max, folded(&d)), (Some(p), false), "{p:?} from folded");
+        twice(&mut d);
+        assert_eq!((d.app.desks.max, folded(&d)), (None, false), "{p:?} back again");
+        // Two slow clicks are two clicks.
+        let at = tab_at(&d, p);
+        d.click(at);
+        settle(&mut d, 30);
+        assert!(folded(&d));
+        let at = tab_at(&d, p);
+        d.click(at);
+        settle(&mut d, 60);
+        assert_eq!((d.app.desks.max, folded(&d)), (None, false), "{p:?}, slowly");
+        assert_eq!(d.app.panics, 0);
+    }
+}
+
+/// A panel alone in its tile: twice on its folded card fills the window too.
+#[test]
+fn a_double_click_on_a_folded_card_fills_the_window() {
+    let mut d = plain("desk-twice-card", &[Piece::Charts, WATCH, EDITOR]);
+    for p in [WATCH, EDITOR] {
+        d.app.fold_panel(p, true);
+        settle(&mut d, 60);
+        let card = tile(&d, p);
+        // Clear of its icon and button.
+        let at = card.min + card.size() * 0.6;
+        d.click(at);
+        d.click(at);
+        settle(&mut d, 60);
+        assert_eq!(d.app.desks.max, Some(p));
+        d.key(Key::Escape, Modifiers::NONE);
+        settle(&mut d, 60);
+        assert_eq!(d.app.desks.max, None);
+    }
+    assert_eq!(d.app.panics, 0);
+}
+
+/// Tiles go straight to their places when a held one snaps and when it's let
+/// go: nothing goes past its place and comes back, which shook the chart.
+#[test]
+fn a_tile_snaps_without_shaking_the_chart() {
+    for (main, hold) in [(false, 60), (true, 60), (false, 4), (true, 4)] {
+        let name = format!("desk-snap-{main}-{hold}");
+        let mut d = if main {
+            let mut d = Driver::new(&name);
+            d.app.onboarding = None;
+            d.app.modal = None;
+            d.app.layout.widget = Some(Widget::Watchlist);
+            d.app.layout.tab = Some(Tab::Screener);
+            d
+        } else {
+            plain(&name, &[Piece::Charts, WATCH, EDITOR])
+        };
+        settle(&mut d, 60);
+        let w = tile(&d, WATCH);
+        let from = if main {
+            tab_at(&d, WATCH)
+        } else {
+            pos2(w.center().x, w.top() + 5.0)
+        };
+        let charts = tile(&d, Piece::Charts);
+        let to = pos2(charts.left() + 40.0, charts.center().y);
+        d.move_to(from);
+        d.frame(vec![Driver::button(from, true)]);
+        for k in 1..=6 {
+            d.frame(vec![Event::PointerMoved(from + (to - from) * (k as f32 / 6.0))]);
+        }
+        let mut seen: Vec<[f32; 4]> = Vec::new();
+        for k in 0..hold + 90 {
+            let up = if k == hold {
+                vec![Driver::button(to, false)]
+            } else {
+                vec![]
+            };
+            d.frame(up);
+            let r = d.app.chart_ui.main_rect;
+            seen.push([r.left(), r.right(), r.top(), r.bottom()]);
+        }
+        assert!(!d.app.desks.building);
+        assert!((seen[0][0] - seen.last().unwrap()[0]).abs() > 50.0, "it moved over");
+        for side in 0..4 {
+            let v: Vec<f32> = seen.iter().map(|s| s[side]).collect();
+            let way = (v.last().unwrap() - v[0]).signum();
+            // The furthest it ever was, and how far back it came from there.
+            let mut most = f32::NEG_INFINITY;
+            let back = v.iter().fold(0.0_f32, |b, x| {
+                most = most.max(x * way);
+                b.max(most - x * way)
+            });
+            assert!(back < 0.05, "{name}: side {side} came back {back}: {v:?}");
+        }
+        assert_eq!(d.app.panics, 0);
+    }
+}
+
 /// One click on a desk's bin deletes it; a double-click doesn't take the
 /// next one with it.
 #[test]

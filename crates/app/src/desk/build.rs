@@ -57,15 +57,21 @@ impl Spring {
     /// Moves towards `to`; true while it's still on its way.
     fn step(&mut self, to: Rect, dt: f32, stiff: f32) -> bool {
         let to = sides(to);
-        // A touch under critical: it arrives, with the least overshoot.
-        let damp = 1.7 * stiff.sqrt();
+        // Straight there, never past it: a chart hangs on its right edge, and
+        // a pixel too far and back shook every candle.
+        let damp = 2.0 * stiff.sqrt();
         let mut moving = false;
         for k in 0..4 {
             // In small steps, so a slow frame can't throw it.
             for _ in 0..4 {
                 let h = dt.min(0.05) / 4.0;
-                self.speed[k] += (stiff * (to[k] - self.at[k]) - damp * self.speed[k]) * h;
+                let left = to[k] - self.at[k];
+                self.speed[k] += (stiff * left - damp * self.speed[k]) * h;
                 self.at[k] += self.speed[k] * h;
+                // (Its place came nearer while it was fast.)
+                if left != 0.0 && (to[k] - self.at[k]) * left <= 0.0 {
+                    (self.at[k], self.speed[k]) = (to[k], 0.0);
+                }
             }
             if (to[k] - self.at[k]).abs() < 0.3 && self.speed[k].abs() < 4.0 {
                 self.at[k] = to[k];
@@ -193,7 +199,7 @@ impl App {
             return;
         }
         self.leave_whole();
-        self.desks.fold_at = None;
+        self.desks.clicked = None;
         self.chart_ui.draw.cancel();
         let ctx = self.egui_ctx.clone();
         let tree = self.arrangement();
@@ -430,7 +436,7 @@ impl App {
             let s = b.shown.entry(k).or_insert_with(|| Spring::new(start));
             if out > 0.0 && !b.quick {
                 *s = Spring::new(tile.rect);
-            } else if s.step(tile.rect, dt, 420.0) {
+            } else if s.step(tile.rect, dt, 580.0) {
                 ui.ctx().request_repaint();
             }
             let rect = s.rect();
@@ -486,7 +492,7 @@ impl App {
             return;
         };
         let s = b.slot.get_or_insert_with(|| Spring::new(h.ghost.rect()));
-        if s.step(whole, dt, 520.0) {
+        if s.step(whole, dt, 720.0) {
             ui.ctx().request_repaint();
         }
         let r = s.rect();
@@ -820,7 +826,7 @@ impl App {
         let Some(h) = b.held.as_mut() else { return };
         ctx.set_cursor_icon(egui::CursorIcon::Grabbing);
         let at = pointer.unwrap_or(desk.center());
-        if h.ghost.step(Rect::from_center_size(at, GHOST), dt, 900.0) {
+        if h.ghost.step(Rect::from_center_size(at, GHOST), dt, 1250.0) {
             ctx.request_repaint();
         }
         let r = h.ghost.rect();

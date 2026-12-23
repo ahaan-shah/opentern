@@ -114,7 +114,7 @@ struct Live {
     asked_for: Open,
     last_widget: crate::shell::Widget,
     glide: super::dock::Glide,
-    fold_at: Option<(Piece, f64)>,
+    clicked: Option<super::dock::Clicked>,
     tabs: Vec<(Piece, Rect)>,
     area: Rect,
     max: Option<Piece>,
@@ -181,7 +181,7 @@ impl Live {
             asked_for: Open::default(),
             last_widget: crate::shell::Widget::Watchlist,
             glide: super::dock::Glide::default(),
-            fold_at: None,
+            clicked: None,
             tabs: Vec::new(),
             area: Rect::NOTHING,
             max: None,
@@ -201,7 +201,7 @@ impl Live {
             last_tab, settings, titlebar_drag, typing_last, panel_rect, snap, snap_read, grid_rect, favbar, editor,
             dom, side, seasonal, screener, active_list, flag_view);
         swap_all!(a.desks; who, current, shown_at, seam, drawer, tabs, area, max, before, view, docked, asked_for,
-            last_widget, glide, fold_at, renaming, build, building);
+            last_widget, glide, clicked, renaming, build, building);
         let (overview, index) = (a.overview.shown(), a.indices.shown());
         a.overview.show(std::mem::replace(&mut self.overview, overview));
         a.indices.show(&std::mem::replace(&mut self.index, index));
